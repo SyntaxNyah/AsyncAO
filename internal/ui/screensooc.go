@@ -681,7 +681,8 @@ func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) [
 
 // arupStatusText renders an area's ARUP status/lock/CM fields (courtroom.AreaInfo, AO2-Client arup_modify) as a
 // "  ·  STATUS  ·  locked  ·  CM: Phoenix"-style suffix, in ARUP field order; "" if nothing is reported.
-// The leading separator is deliberate: callers glue it onto a headline; drawCurrentAreaStatusStrip trims it.
+// The leading separator is deliberate: callers glue it onto a headline; drawCurrentAreaStatusStrip trims it only
+// when the headline is empty.
 // Status colours (areaStatusColor) stay simpler than AO2's five-way split (courtroom.cpp:1858-1877).
 func arupStatusText(info *courtroom.AreaInfo) string {
 	if info == nil {
