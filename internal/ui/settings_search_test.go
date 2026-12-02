@@ -39,6 +39,8 @@ func TestSettingsSearchMatch(t *testing.T) {
 		{"keybind", tabHotkeys},
 		{"discord", tabAccount},
 		{"password", tabAccount},
+		{"master list", tabGeneral},
+		{"server list", tabGeneral},
 		{"video", tabStudio},
 		{"replay", tabStudio},
 		// Tab-name direct hits.

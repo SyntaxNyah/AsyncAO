@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
@@ -217,8 +218,8 @@ const (
 // Keep terms lowercase; when adding a settings section, add its title here.
 var settingsSearchKeywords = [numSettingsTabs][]string{
 	tabGeneral: {
-		// Identity, Display & behaviour, Application, Log colours, Stage, Scale & text size, Window, Extras box, Wardrobe,
-		// Fonts.
+		// Identity, Display & behaviour, Application, Master list, Log colours, Stage, Scale & text size, Window,
+		// Extras box, Wardrobe, Fonts.
 		"identity", "showname", "ooc name", "default showname", "force char names", "anti-impersonation",
 		"your profile", "profile", "character profile", "pronouns", "bio", "tagline", "theme song", "card",
 		"display", "behaviour", "behavior", "animation", "reduce motion", "accessibility",
@@ -228,6 +229,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		// takes bare "preview"; Theme keeps the qualified "theme preview".
 		"preview", "sprite preview", "hover preview", "preview box", "pin preview", "pinned preview", "preview pin",
 		"application", "streamer mode", "debug", "performance", "perf hud", "fps", "notify ooc", "unread badge",
+		"master list", "master server", "server list", "masterlist", "masterserver",
 		"log colours", "log colors", "selection highlight", "highlight colour", "name colour", "name colours",
 		"stage", "desk", "hide desk", "scale", "text size", "ui scale", "dpi", "zoom",
 		"window", "fullscreen", "window size", "resolution", "extras box", "extras", "tear off",
@@ -310,9 +312,9 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"mod tools", "moderator", "modcall", "ipid",
 	},
 	tabAccount: {
-		// Login, Master list, Discord; TLS and Asset Origin are on Power user.
+		// Login, Discord; TLS and Asset Origin are on Power user.
 		"login", "password", "username", "credential", "auto login",
-		"master list", "server list", "discord", "presence", "rich presence",
+		"discord", "presence", "rich presence",
 	},
 	tabHotkeys: {
 		// Hotkeys, Macros, IC quick-phrases.
@@ -1355,6 +1357,15 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RestoreTabs = next })
 	}
 	y += 30
+	y = a.settingsSection(y, w, "Master list")
+	// Master list override (blank = official). Refresh in the lobby applies.
+	c.Label(pad, y+4, "URL:", ColTextDim)
+	master := a.d.Prefs.Load().MasterListURL
+	if next, _ := c.TextField("masterurl", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, master, network.DefaultMasterServerURL); next != master {
+		a.d.Prefs.SetMasterList(next)
+	}
+	y += 34
+
 	y = a.settingsSection(y, w, "Log colours")
 	// Log-selection highlight colour: hue/saturation wheel, brightness slider and hex field.
 	y = a.drawHighlightPicker(y, w)

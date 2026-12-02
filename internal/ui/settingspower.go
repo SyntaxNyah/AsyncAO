@@ -7,7 +7,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
-	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -547,22 +546,11 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 }
 
 func (a *App) drawSettingsAccount(y, _ int32) int32 {
-	c := a.ctx
-	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Login")
 	// Auto-login: per-server creds with a detected wire flow; fires on join or via hotkey/button.
 	y = a.drawLoginSettings(y, w)
 	y += 8
-
-	y = a.settingsSection(y, w, "Master list")
-	// Master list override (blank = official). Refresh in the lobby applies.
-	c.Label(pad, y+4, "URL:", ColTextDim)
-	master := a.d.Prefs.Load().MasterListURL
-	if next, _ := c.TextField("masterurl", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, master, network.DefaultMasterServerURL); next != master {
-		a.d.Prefs.SetMasterList(next)
-	}
-	y += 34
 
 	y = a.drawDiscordSection(y, w)
 	return y
