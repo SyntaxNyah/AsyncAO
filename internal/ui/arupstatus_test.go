@@ -94,10 +94,9 @@ func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sd
 	}
 }
 
-// TestDrawCurrentAreaStatusStripShowsARUPStatus is the flat-roster half: a
-// bare strip before ARUP has reported anything (matching the Areas tab's own
-// empty-detail degrade), non-blank once a status lands.
-func TestDrawCurrentAreaStatusStripShowsARUPStatus(t *testing.T) {
+// TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus is the flat-roster half: the strip leads with the
+// room's name and 0-based server id before ARUP has reported anything, then adds the ARUP detail once it lands.
+func TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus(t *testing.T) {
 	a, ct, rect, cleanup := arupPixelFixture(t, 300, 24)
 	defer cleanup()
 	a.curArea = "Lobby"
@@ -106,13 +105,13 @@ func TestDrawCurrentAreaStatusStripShowsARUPStatus(t *testing.T) {
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}},
 	}
 
-	blank, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) { a.drawCurrentAreaStatusStrip(rect) })
+	identity, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) { a.drawCurrentAreaStatusStrip(rect) })
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
 	}
-	if !allBlackPix(blank) {
-		t.Fatal("drawCurrentAreaStatusStrip painted something before ARUP ever reported a status — " +
-			"it must degrade to a blank strip, matching the Areas tab's own empty-detail degrade")
+	if allBlackPix(identity) {
+		t.Fatal("drawCurrentAreaStatusStrip stayed blank before ARUP reported a status — the flat roster " +
+			"must still show the room's name and server id")
 	}
 
 	a.sess.AreaInfo[0].Status = "LOOKING-FOR-PLAYERS"
@@ -123,6 +122,10 @@ func TestDrawCurrentAreaStatusStripShowsARUPStatus(t *testing.T) {
 	if allBlackPix(lit) {
 		t.Fatal("drawCurrentAreaStatusStrip stayed blank after ARUP reported a status — the /ga flat " +
 			"roster would show nothing for casing/locked/gaming/etc., the exact gap this item closes")
+	}
+	if bytes.Equal(identity.Pix, lit.Pix) {
+		t.Fatal("drawCurrentAreaStatusStrip painted identical pixels after an ARUP-only status change — " +
+			"it must read a.sess.AreaInfo live on every call")
 	}
 }
 

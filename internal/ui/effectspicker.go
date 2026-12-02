@@ -12,7 +12,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
-	"github.com/SyntaxNyah/AsyncAO/internal/network"
+	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -175,7 +175,7 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 		if manifestURL != "" && mgr != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), overlayFetchTimeout)
 			// Layered: a pack in the user's own folders ships its effects.ini beside its art.
-			if data, ferr := mgr.FetchRaw(ctx, manifestURL); ferr == nil {
+			if data, ferr := assets.Raw(ctx, mgr.Media(), manifestURL); ferr == nil {
 				if remote, perr := theme.ParseOverlayFX(bytes.NewReader(data)); perr == nil {
 					remoteNames = theme.OverlayFXNames(remote)
 					// Last in the property pass: a manifest beside the art is the most specific file in the ladder.
@@ -354,7 +354,7 @@ func (a *App) overlayResolve(name, folder string) (courtroom.OverlayResolved, bo
 	}
 	out.Base = cands[0]
 	// AssetType: Effect (the one network rung of the effect ladder)
-	a.d.Manager.PrefetchChain(cands[0], cands[1:], assets.AssetTypeEffect, network.PriorityHigh)
+	a.d.Manager.Media().Get(assets.ChainKey(cands[0], assets.AssetTypeEffect), media.Now, 0, cands[1:]...)
 	return out, true
 }
 

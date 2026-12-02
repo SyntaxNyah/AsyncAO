@@ -520,3 +520,65 @@ func TestJumpToAreaArmsFollow(t *testing.T) {
 		t.Errorf("follow deadline = %v, want now+window %v", a.areaJumpFollowUntil, want)
 	}
 }
+
+// TestAreaIDByName pins the room-id lookup: a name resolves to its index in the server's area list (0 = the
+// first room), and an unknown/empty name or a session-less App resolves nothing rather than guessing room 0.
+func TestAreaIDByName(t *testing.T) {
+	a := &App{}
+	if _, ok := a.areaIDByName("Lobby"); ok {
+		t.Error("nil session must not resolve an area id")
+	}
+	a.sess = &courtroom.Session{Areas: []string{"Lobby", "Courtroom 2"}}
+	if id, ok := a.areaIDByName("Lobby"); !ok || id != 0 {
+		t.Errorf("Lobby = %d,%v, want 0,true (the first room is ID 0)", id, ok)
+	}
+	if id, ok := a.areaIDByName("Courtroom 2"); !ok || id != 1 {
+		t.Errorf("Courtroom 2 = %d,%v, want 1,true", id, ok)
+	}
+	if _, ok := a.areaIDByName("Nowhere"); ok {
+		t.Error("an unknown area name must not resolve")
+	}
+	if _, ok := a.areaIDByName(""); ok {
+		t.Error("a nameless block must not resolve")
+	}
+}
+
+// TestAreaHeaderText pins the grouped header's label: name, room id when known, player count.
+func TestAreaHeaderText(t *testing.T) {
+	cases := []struct {
+		name   string
+		areaID int
+		count  int
+		want   string
+	}{
+		{"Lobby", 0, 3, "Lobby  ·  ID 0  ·  3 player(s)"},
+		{"Basement", 4, 1, "Basement  ·  ID 4  ·  1 player(s)"},
+		{"Lobby", noAreaID, 2, "Lobby  ·  2 player(s)"}, // unresolved id: no fake ID 0
+		{"", noAreaID, 1, "(unnamed area)  ·  1 player(s)"},
+	}
+	for _, tc := range cases {
+		if got := areaHeaderText(tc.name, tc.areaID, tc.count); got != tc.want {
+			t.Errorf("areaHeaderText(%q, %d, %d) = %q, want %q", tc.name, tc.areaID, tc.count, got, tc.want)
+		}
+	}
+}
+
+// TestRoomIdentity pins the shared name+id formatter the header and the flat strip both use.
+func TestRoomIdentity(t *testing.T) {
+	cases := []struct {
+		name  string
+		id    int
+		hasID bool
+		want  string
+	}{
+		{"Lobby", 0, true, "Lobby  ·  ID 0"},
+		{"", 2, true, "ID 2"},
+		{"Lobby", 0, false, "Lobby"},
+		{"", 0, false, ""},
+	}
+	for _, tc := range cases {
+		if got := roomIdentity(tc.name, tc.id, tc.hasID); got != tc.want {
+			t.Errorf("roomIdentity(%q, %d, %v) = %q, want %q", tc.name, tc.id, tc.hasID, got, tc.want)
+		}
+	}
+}

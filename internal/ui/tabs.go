@@ -451,6 +451,7 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 		}
 		s.oocLog = appendCapped(s.oocLog, line, icLogCap)
 		s.oocSpeakers = appendCapped(s.oocSpeakers, ev.Name, icLogCap) // parallel: for name colours
+		s.oocFromServer = appendCapped(s.oocFromServer, ev.FromServer, icLogCap)
 		s.oocSeq++
 		a.logDetailedOOC(s.serverName, s.logSession, line) // detailed transcript (opt-in), the PARKED tab's own file
 		// OOC doesn't bump unread by default because servers post auto-messages there. Opt in through Settings.
@@ -466,6 +467,7 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 		modcallLine := "[MOD CALL] " + ev.Text
 		s.oocLog = appendCapped(s.oocLog, modcallLine, icLogCap)
 		s.oocSpeakers = appendCapped(s.oocSpeakers, "", icLogCap) // system line — no name tint
+		s.oocFromServer = appendCapped(s.oocFromServer, false, icLogCap)
 		s.oocSeq++
 		a.logDetailedOOC(s.serverName, s.logSession, modcallLine) // detailed transcript (opt-in), the PARKED tab's own file
 		t.unread++
@@ -494,6 +496,7 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 		disconnectLine := "SERVER: disconnected: " + ev.Text
 		s.oocLog = appendCapped(s.oocLog, disconnectLine, icLogCap)
 		s.oocSpeakers = appendCapped(s.oocSpeakers, "", icLogCap) // system line
+		s.oocFromServer = appendCapped(s.oocFromServer, false, icLogCap)
 		s.oocSeq++
 		a.logDetailedOOC(s.serverName, s.logSession, disconnectLine) // detailed transcript (opt-in), the PARKED tab's own file
 	}
@@ -701,7 +704,7 @@ func (a *App) tabStripOrigin(def sdl.Rect, w, h int32) sdl.Rect {
 // Excludes gif export, replay and scene maker: they keep a.screen == Courtroom but rebuild the shared layout cache at
 // the export's own dimensions.
 func (a *App) tabStripThemeRect() (sdl.Rect, bool) {
-	if a.screen != ScreenCourtroom || a.room == nil || a.theaterOn || a.screenDispatchPreempted() {
+	if a.screen != ScreenCourtroom || a.room == nil || a.screenDispatchPreempted() {
 		return sdl.Rect{}, false
 	}
 	if !a.themeLay.valid || !a.d.Prefs.Load().ThemeLayoutOn {
