@@ -24,7 +24,9 @@ const (
 	FeatureAuthPacket       = "auth_packet"        // 2.9.1
 	FeaturePrezoom          = "prezoom"
 	FeatureCustomBlips      = "custom_blips"
-	FeatureGroupPair        = "grouppair" // Nyathena extension: group pairing (GP + additional_chars)
+	FeatureGroupPair        = "grouppair"       // Nyathena extension: group pairing (GP + additional_chars)
+	FeatureCommandPackets   = "command_packets" // Akashi extension: commands as packets (CMD) and their list (CML)
+	FeatureSeveralPlayers   = "several_players" // Akashi extension: more players on one connection (AP, RP)
 )
 
 // FeatureSet is the set of features a server advertised.

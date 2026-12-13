@@ -7,7 +7,7 @@ import (
 )
 
 // registerInbound wires the session's typed hooks so every inbound packet reaches the backlog.
-func (c *Conn) registerInbound() {
+func (c *socket) registerInbound() {
 	s := c.sess
 	enq := func(p aolib.Outgoing) {
 		c.enqueue(Packet{Header: p.Header(), Fields: unescapeArgs(p.Args()), typed: p})

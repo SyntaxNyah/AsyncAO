@@ -68,6 +68,9 @@ type tabChipKey struct {
 	active bool
 	dead   bool
 	unread int
+	// added and player tell the tabs of one connection apart: an added player's chip shows its number.
+	added  bool
+	player int
 }
 
 // notebookLoad routes an off-thread notebook read to the right tab.
@@ -156,13 +159,24 @@ func (a *App) allocateTab() bool {
 	if reaped {
 		a.reapTranscripts() // a reaped dead tab's transcript writer goes with it (F4)
 	}
-	if lim := a.d.Prefs.Load().TabCap(); len(a.tabs) >= lim {
-		a.connErr = fmt.Sprintf("%d tabs max — close one first (click its ✕)", lim)
+	if a.tabsFull() {
+		a.connErr = fmt.Sprintf("%d tabs max — close one first (click its ✕)", a.d.Prefs.Load().TabCap())
 		return false
 	}
 	a.tabs = append(a.tabs, &courtTab{})
 	a.activeTab = len(a.tabs) - 1
 	return true
+}
+
+// tabsFull reports whether allocateTab would find no room; dead tabs give theirs up.
+func (a *App) tabsFull() bool {
+	open := 0
+	for _, t := range a.tabs {
+		if !t.dead || t.state.conn != nil {
+			open++
+		}
+	}
+	return open >= a.d.Prefs.Load().TabCap()
 }
 
 // parkActive moves the live session into its tab, dropping the room and message raster first.
@@ -490,6 +504,12 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 		if url, ok := a.backgroundMusicFollow(s); ok {
 			a.d.Audio.PlayMusic(url, ev.Loop, ev.MusicEffects) // AssetType: Music
 		}
+	case courtroom.EventPlayerAdded:
+		a.noteAddedPlayer(s, ev)
+	case courtroom.EventPlayerRefused:
+		a.showWarning(ev.Text)
+	case courtroom.EventCommandsUpdated, courtroom.EventPlayersUpdated:
+		s.cmdHints.stale = true
 	case courtroom.EventDisconnect:
 		t.dead = true
 		t.deadReason = ev.Text // "Kicked: …" / "Banned: …" — the dialog names it on activation
@@ -532,7 +552,7 @@ func (a *App) tabBarRects(w, h int32) (rects []sdl.Rect, add sdl.Rect) {
 	}
 	showAdd := len(a.tabs) < a.d.Prefs.Load().TabCap() // no "+" once every slot is full
 	if showAdd {
-		total += addTabChipW + tabChipGapX
+		total += addTabChipW + tabChipGapX + a.addPlayerChipW()
 	}
 	// ensureClassicOv loads the override map slotRect reads.
 	a.ensureClassicOv()
@@ -573,7 +593,7 @@ func (a *App) tabStripTotalW() int32 {
 		total += a.tabChipW(i) + tabChipGapX
 	}
 	if len(a.tabs) < a.d.Prefs.Load().TabCap() {
-		total += addTabChipW + tabChipGapX
+		total += addTabChipW + tabChipGapX + a.addPlayerChipW()
 	}
 	return total
 }
@@ -727,6 +747,9 @@ func buildTabChipLabel(key tabChipKey) string {
 	if len(name) > tabChipMaxName {
 		name = name[:tabChipMaxName] + "…"
 	}
+	if key.added {
+		name = fmt.Sprintf("%s · player %d", name, key.player)
+	}
 	if !key.active {
 		if key.dead {
 			return name + " ✕"
@@ -742,6 +765,13 @@ func buildTabChipLabel(key tabChipKey) string {
 func (a *App) tabChipLabel(i int) string {
 	t := a.tabs[i]
 	key := tabChipKey{name: a.tabName(i), active: i == a.activeTab, dead: t.dead, unread: t.unread}
+	s := &t.state
+	if key.active {
+		s = &a.sessionState
+	}
+	if s.isAddedPlayer && s.sess != nil {
+		key.added, key.player = true, s.sess.PlayerID
+	}
 	if t.chipLabel == "" || t.chipKey != key {
 		t.chipLabel = buildTabChipLabel(key)
 		t.chipKey = key
@@ -814,6 +844,11 @@ func (a *App) handleTabBar(w, h int32) {
 		a.ensureThemeForSession()
 		a.screen = ScreenLobby
 		a.updatePresence()
+		c.clicked = false
+		return
+	}
+	if c.hovering(a.addPlayerChipRect(add)) {
+		a.requestAddPlayer()
 		c.clicked = false
 		return
 	}
@@ -966,6 +1001,12 @@ func (a *App) drawTabBar(w, h int32) {
 		c.Border(add, ColAccent)
 		c.Label(add.X+9, add.Y+3, "+", ColAccent)
 		c.Tooltip(add, "Open another server in a new tab")
+	}
+	if r := a.addPlayerChipRect(add); r.W > 0 {
+		c.Fill(r, sdl.Color{R: ColPanel.R, G: ColPanel.G, B: ColPanel.B, A: 235})
+		c.Border(r, ColAccent)
+		c.Label(r.X+6, r.Y+3, addPlayerChipText, ColAccent)
+		c.Tooltip(r, "Play another character on this server in its own tab")
 	}
 }
 

@@ -120,7 +120,7 @@ func TestLobbyListActionsAreOnTheLobby(t *testing.T) {
 	// is the dead weight this change set out to remove.
 	for _, row := range menuServersItems {
 		switch row.label {
-		case "Disconnect", "Quit AsyncAO", "Direct connect…",
+		case "Add a player on this server", "Disconnect", "Quit AsyncAO", "Direct connect…",
 			"Refresh server list", "Phone Book", "":
 		default:
 			t.Errorf("unexpected Servers row %q — decide whether it is lobby-only and move it", row.label)

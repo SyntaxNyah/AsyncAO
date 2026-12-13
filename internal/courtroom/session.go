@@ -3,6 +3,7 @@ package courtroom
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -176,6 +177,12 @@ const (
 	EventPlayersUpdated
 	// EventGroupPair signals the group-pair roster changed (GP).
 	EventGroupPair
+	// EventCommandsUpdated signals a new list of the commands we may use (CML); read Commands.
+	EventCommandsUpdated
+	// EventPlayerAdded carries one more player on this connection (AP): Conn is its side, Int its number.
+	EventPlayerAdded
+	// EventPlayerRefused answers a request for one more player with the server's reason in Text.
+	EventPlayerRefused
 )
 
 const (
@@ -201,6 +208,8 @@ type Event struct {
 	// Wipe is set_background's display parameter (packet_distribution.cpp:352, courtroom.cpp:1427): a BN with a pos.
 	// Only the reducer sets it; client-made EventBackgrounds must leave it false or they erase what they re-seed.
 	Wipe bool
+	// Conn is the new player's side of the connection; only EventPlayerAdded sets it, and its receiver owns it.
+	Conn *protocol.Conn
 }
 
 // LivePlayer is one entry of the list PlayerStateObserver streams as PR and PU (../akashi/src/playerstateobserver.cpp).
@@ -364,6 +373,9 @@ type Session struct {
 	// GroupPair is the active roster (GP), ordered front to back including the speaker; nil when not in a group.
 	GroupPair *protocol.GroupPair
 
+	// Commands is what the server lets us do right now (CML), nil on servers that don't send it.
+	Commands []Command
+
 	// Rehearsal marks an offline session: picks resolve locally and sends are swallowed.
 	Rehearsal bool
 
@@ -386,6 +398,27 @@ func NewSession(send func(protocol.Packet) error, hdid string) *Session {
 	}
 }
 
+// ForAddedPlayer starts the session of one more player on the same connection. The server skips the handshake for it,
+// so what the handshake brought is copied; everything else follows as for any join, up to DONE.
+func (s *Session) ForAddedPlayer(send func(protocol.Packet) error, playerID int) *Session {
+	added := NewSession(send, s.HDID)
+	added.PlayerID = playerID
+	added.Software = s.Software
+	added.Features = s.Features
+	added.AssetURL = s.AssetURL
+	added.Chars = slices.Clone(s.Chars)
+	added.Music = slices.Clone(s.Music)
+	added.Areas = slices.Clone(s.Areas)
+	added.AreaInfo = slices.Clone(s.AreaInfo)
+	// The server streams the player list to the connection, not to each player.
+	for id, player := range s.players {
+		*added.touchPlayer(id) = *player
+	}
+	added.ModGranted = s.ModGranted // a login is the connection's
+	added.phase = PhaseLoading
+	return added
+}
+
 // NewRehearsalSession builds an offline session over remembered state; picks resolve locally, sends are swallowed.
 func NewRehearsalSession(origin string, chars []string) *Session {
 	s := NewSession(func(protocol.Packet) error { return nil }, "")
@@ -397,6 +430,14 @@ func NewRehearsalSession(origin string, chars []string) *Session {
 		s.Chars[i] = CharacterSlot{Name: name}
 	}
 	return s
+}
+
+func (s *Session) becomeReady() []Event {
+	s.phase = PhaseReady
+	if s.Features.Has(protocol.FeatureCommandPackets) {
+		s.reply(protocol.NewPacket(headerCommandList)) // from here on the server sends every change by itself
+	}
+	return []Event{{Kind: EventReady}}
 }
 
 func (s *Session) Phase() SessionPhase { return s.phase }
@@ -509,8 +550,7 @@ func (s *Session) handleTyped(t aolib.Outgoing) (ev []Event, ok bool) {
 		return nil, true
 
 	case *aolib.DONE:
-		s.phase = PhaseReady
-		return []Event{{Kind: EventReady}}, true
+		return s.becomeReady(), true
 
 	case *aolib.PV:
 		s.MyCharID = v.CharID
@@ -662,6 +702,16 @@ func (s *Session) HandlePacket(p protocol.Packet) []Event {
 		}
 		return []Event{{Kind: EventGroupPair}}
 
+	case headerCommandList:
+		s.Commands = parseCommands(p.Fields)
+		return []Event{{Kind: EventCommandsUpdated}}
+
+	case protocol.HeaderAddPlayer:
+		if added := p.AddedPlayer(); added != nil {
+			return []Event{{Kind: EventPlayerAdded, Int: parse.AtoiOr(p.Field(0), 0), Conn: added}}
+		}
+		return []Event{{Kind: EventPlayerRefused, Text: capServerText(p.Field(1))}}
+
 	case "PN":
 		// Client-initiated from here: webAO sends askchaa on PN, AO2 at join (networkmanager.cpp join_to_server).
 		// Re-broadcasts must not reload the lists.
@@ -780,8 +830,7 @@ func (s *Session) HandlePacket(p protocol.Packet) []Event {
 		return []Event{{Kind: EventAreasUpdated}}
 
 	case "DONE":
-		s.phase = PhaseReady
-		return []Event{{Kind: EventReady}}
+		return s.becomeReady()
 
 	case "MS":
 		msg, err := protocol.ParseMS(p.Fields, s.Features, len(s.Chars))
@@ -1173,8 +1222,14 @@ func (s *Session) SendChat(msg protocol.OutgoingMS) {
 	s.reply(msg.Packet(s.Features))
 }
 
-// SendOOC sends an out-of-character line.
+// SendOOC sends an out-of-character line, a slash command as its own packet where the server takes it.
 func (s *Session) SendOOC(name, text string) {
+	if s.Features.Has(protocol.FeatureCommandPackets) {
+		if p, ok := commandPacket(name, text); ok {
+			s.reply(p)
+			return
+		}
+	}
 	s.reply(protocol.NewTypedPacket(&aolib.CTToServer{Name: name, Message: text}))
 }
 

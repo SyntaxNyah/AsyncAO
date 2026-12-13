@@ -38,13 +38,16 @@ type paletteMatch struct {
 type paletteExtra struct {
 	label, desc string
 	run         func(a *App)
+	// offered hides the row while it answers false; nil is always shown.
+	offered func(a *App) bool
 }
 
 // paletteExtraActions is the fixed set of palette-only actions, merged ahead of the server commands. They reuse the
 // compact* method values so the palette, hotkey and toolbox chip behave identically.
 var paletteExtraActions = []paletteExtra{
-	{"Edit Layout", "Rearrange the courtroom — drag & resize every box", (*App).compactEditLayout},
-	{"Hide UI pieces", "Per-piece show/hide list for the courtroom chrome", (*App).compactHideUI},
+	{"Edit Layout", "Rearrange the courtroom — drag & resize every box", (*App).compactEditLayout, nil},
+	{"Hide UI pieces", "Per-piece show/hide list for the courtroom chrome", (*App).compactHideUI, nil},
+	{"Add a player on this server", "Play a second character here in its own tab, over the same connection", (*App).requestAddPlayer, (*App).canAddPlayer},
 }
 
 // fuzzyMatch reports whether every rune of query appears in s in order (case-insensitive).
@@ -91,11 +94,25 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 			return out
 		}
 		e := &paletteExtraActions[i]
+		if e.offered != nil && !e.offered(a) {
+			continue
+		}
 		if fuzzyMatch(e.label+" "+e.desc, query) {
 			out = append(out, paletteMatch{label: e.label, hint: e.desc, widget: -1, run: e.run})
 		}
 	}
-	if a.sess != nil {
+	if a.sess != nil && len(a.sess.Commands) > 0 { // the server's own list beats our reference
+		for _, command := range a.sess.Commands {
+			for _, form := range command.Forms {
+				if len(out) >= paletteMaxN {
+					return out
+				}
+				if fuzzyMatch(form.Usage+" "+command.Description, query) {
+					out = append(out, paletteMatch{label: form.Usage, hint: command.Description, widget: -1, cmd: "/" + command.Name + " "})
+				}
+			}
+		}
+	} else if a.sess != nil {
 		for _, line := range courtroom.CommandReference(a.detectedSoftware()) {
 			if len(out) >= paletteMaxN {
 				return out

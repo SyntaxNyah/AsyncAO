@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -66,6 +67,8 @@ func friendlyDisconnectReason(raw string) disconnectReason {
 	case strings.HasPrefix(raw, "Banned"):
 		// BD surfaces as "Banned: <reason>"; never auto-reconnects.
 		r.friendly = "The server banned you."
+	case raw == protocol.ErrFirstPlayerLeft.Error():
+		r.friendly = "You closed this connection's first player, and the others leave with it."
 	case strings.Contains(low, "network is unreachable") || strings.Contains(low, "no route"):
 		// The local link is down, distinct from the server going away.
 		r.friendly = "Your network is unreachable — check your internet connection."

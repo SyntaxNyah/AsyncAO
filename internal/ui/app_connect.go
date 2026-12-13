@@ -179,6 +179,40 @@ func friendlyConnError(wsURL string, err error) string {
 	}
 }
 
+// loadServerSettings fills a fresh tab with what depends on its server; serverKey must be set.
+func (a *App) loadServerSettings() {
+	a.connAt = time.Now()
+	a.refreshShownameKeys()
+	a.refreshICPhraseKeys()
+	a.syncLoginBuffers() // settings/dialog boxes show this server's creds
+	a.themeBound = a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey).Theme
+	a.ensureThemeForSession()
+	// Case notebook: per-server pins load off-thread; the payload carries the key so it routes even after a tab switch.
+	ch := a.notebookRes
+	go func(key string) {
+		if nb, err := config.LoadNotebook(key); err == nil {
+			select {
+			case ch <- notebookLoad{key: key, nb: nb}:
+			default:
+			}
+		}
+	}(a.serverKey)
+}
+
+// attachSession makes a connected session the active tab's, at the character selection.
+func (a *App) attachSession(conn *protocol.Conn, sess *courtroom.Session) {
+	a.conn = conn
+	// Wake the render loop the instant a packet lands (event-driven loop); the wake is never treated as user input.
+	conn.SetNotify(PushWake)
+	a.pkts.reset() // a fresh connection starts a clean packet history
+	a.pktConn = conn
+	a.sess = sess
+	// Prime the keepalive goroutine immediately so the CH ping flows even if the first frame is delayed or the window
+	// is minimized; pumpConnection refreshes it as MyCharID changes.
+	conn.SetKeepalive(a.sess.KeepalivePacket())
+	a.screen = ScreenCharSelect
+}
+
 // connectWith opens the tab and session for a finished dial, or reports the dial's failure in the lobby.
 func (a *App) connectWith(name, wsURL string, conn *protocol.Conn, err error) {
 	a.connErr = ""                              // a fresh attempt clears any stale lobby error/reason
@@ -195,22 +229,7 @@ func (a *App) connectWith(name, wsURL string, conn *protocol.Conn, err error) {
 	a.resetSessionState()
 	a.serverName = name
 	a.serverKey = wsURL
-	a.connAt = time.Now()
-	a.refreshShownameKeys()
-	a.refreshICPhraseKeys()
-	a.syncLoginBuffers() // settings/dialog boxes show this server's creds
-	a.themeBound = a.d.Prefs.Load().ServerWarmInfoFor(wsURL).Theme
-	a.ensureThemeForSession()
-	// Case notebook: per-server pins load off-thread; the payload carries the key so it routes even after a tab switch.
-	ch := a.notebookRes
-	go func(key string) {
-		if nb, err := config.LoadNotebook(key); err == nil {
-			select {
-			case ch <- notebookLoad{key: key, nb: nb}:
-			default:
-			}
-		}
-	}(wsURL)
+	a.loadServerSettings()
 	if err != nil {
 		a.connErr = friendlyConnError(wsURL, err) // #9: human guidance, not a raw Go error
 		a.pushDebug("connect failed: " + err.Error())
@@ -226,24 +245,10 @@ func (a *App) connectWith(name, wsURL string, conn *protocol.Conn, err error) {
 		}
 		return
 	}
-	a.conn = conn
 	// Rejoin a pending carry from this server's own drop only after the dial succeeds, so a failed auto-reconnect
 	// attempt doesn't burn the one-shot carry. No-ops unless wsURL matches the server the carry was captured from.
 	a.applySessionCarryIfPending(wsURL)
-	// Wake the render loop the instant a packet lands (event-driven loop); the wake is never treated as user input.
-	conn.SetNotify(PushWake)
-	a.pkts.reset() // a fresh connection starts a clean packet history
-	a.pktConn = conn
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
-		if conn == a.conn { // record only the ACTIVE connection's sends (a parked tab's Ping won't match)
-			a.recordPacket(p, true)
-		}
-		return conn.Send(p)
-	}, hdid(wsURL))
-	// Prime the keepalive goroutine immediately so the CH ping flows even if the first frame is delayed or the window
-	// is minimized; pumpConnection refreshes it as MyCharID changes.
-	conn.SetKeepalive(a.sess.KeepalivePacket())
-	a.screen = ScreenCharSelect
+	a.attachSession(conn, courtroom.NewSession(a.senderFor(conn), hdid(wsURL)))
 }
 
 // pumpTabRestore reconnects remembered tabs one dial at a time, each on a short budget, so tabs reopen in order.
@@ -694,6 +699,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			a.amICMNow = a.amICM() // the ARUP CM column may have changed — refresh the cached flag
 			a.areaInfoSeq++        // invalidate the area-list word-wrap cache (screens.go areaWrapped)
 		case courtroom.EventPlayersUpdated:
+			a.cmdHints.stale = true // the hints offer players
 			a.rebuildLiveRoster()
 			a.amICMNow = a.amICM() // a PU may have moved us to another area — refresh the cached flag  // server-pushed PR/PU: the live roster's primary source
 			a.maybeFollowJump()    // follow-a-player (M3): trail the followed UID across areas
@@ -874,6 +880,15 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			// room.
 			a.handleInvoluntaryDrop(ev.Text)
 			return
+		case courtroom.EventPlayerAdded:
+			a.noteAddedPlayer(&a.sessionState, ev)
+			continue
+		case courtroom.EventPlayerRefused:
+			a.showWarning(ev.Text)
+			continue
+		case courtroom.EventCommandsUpdated:
+			a.cmdHints.stale = true
+			continue
 		case courtroom.EventDebug:
 			// Protocol-level diagnostics (unhandled headers, dropped MS): debug overlay only.
 			a.pushDebug("server: " + ev.Text)

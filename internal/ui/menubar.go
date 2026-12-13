@@ -143,6 +143,7 @@ var menuServersItems = []menuItem{
 	{kind: menuItemCheck, label: "Phone Book", checked: menuPhoneBookOn, act: menuTogglePhoneBook},
 	{kind: menuItemAction, label: "Direct connect…", act: menuActDirectConnect},
 	{kind: menuItemSeparator},
+	{kind: menuItemAction, label: "Add a player on this server", enabled: menuCanAddPlayer, act: menuActAddPlayer},
 	{kind: menuItemAction, label: "Disconnect", enabled: menuInSession, act: menuActDisconnect},
 	{kind: menuItemSeparator},
 	{kind: menuItemAction, label: "Quit AsyncAO", act: menuActQuit},
@@ -248,6 +249,9 @@ func menuActDirectConnect(a *App, _ int) {
 	a.setPhoneBookPage(false)
 	a.ctx.FocusField(directConnectFieldID)
 }
+
+func menuCanAddPlayer(a *App, _ int) bool { return a.canAddPlayer() }
+func menuActAddPlayer(a *App, _ int)      { a.requestAddPlayer() }
 
 func menuInSession(a *App, _ int) bool { return a.sess != nil }
 

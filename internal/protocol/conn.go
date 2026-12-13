@@ -58,20 +58,42 @@ var errWriteQueueFull = errors.New("protocol: outgoing packet queue full (connec
 type sizedPacket struct {
 	p Packet
 	n int
+	// player is who the packet is for, noPlayer for everybody on the connection.
+	player int
 }
 
-// Conn is a WebSocket AO2 connection: one text frame in, one packet out on Incoming.
+// Conn is one player's side of a WebSocket AO2 connection: its packets arrive on Incoming, and Send writes for it.
+// A connection starts with one player; AddPlayer asks the server for more, which share the socket (see players.go).
 type Conn struct {
-	ws       *websocket.Conn
+	*socket
 	incoming chan Packet
-	readErr  atomic.Pointer[error]
-	closed   chan struct{}
-	once     sync.Once
+	// player is the server's number for this player, noPlayer until it is known; only deliverLoop uses it.
+	player int
+	// mark goes in front of what an added player sends; the first player sends unmarked and it stays empty.
+	mark string
+	// left closes when an added player leaves while the connection goes on.
+	left  chan struct{}
+	leave sync.Once
+}
+
+// socket is what the players of one connection share.
+type socket struct {
+	ws      *websocket.Conn
+	readErr atomic.Pointer[error]
+	closed  chan struct{}
+	once    sync.Once
+
+	// players is everybody on this connection, the first player first; only deliverLoop uses it after Dial.
+	players []*Conn
+	// playersAsked counts unanswered AddPlayer calls, so a server cannot add players nobody asked for.
+	playersAsked atomic.Int32
 
 	// sess decodes inbound frames; Receive is called only by readLoop, and the handlers run on that goroutine.
 	sess *aolib.ServerSession
-	// frameBytes is the current frame's wire size, for the byte bound; only the readLoop goroutine touches it.
-	frameBytes int
+	// frameBytes and framePlayer are the current frame's size, for the byte bound, and the player it is marked for;
+	// only the readLoop goroutine touches them.
+	frameBytes  int
+	framePlayer int
 	// jsonMode is the outbound format (true is JSON); it flips on the first JSON frame or the decryptor flag.
 	jsonMode atomic.Bool
 
@@ -99,7 +121,7 @@ type Conn struct {
 }
 
 // SetNotify installs or, with nil, clears the packet-arrival callback; safe from any goroutine.
-func (c *Conn) SetNotify(f func()) {
+func (c *socket) SetNotify(f func()) {
 	if f == nil {
 		c.notify.Store(nil)
 		return
@@ -107,7 +129,7 @@ func (c *Conn) SetNotify(f func()) {
 	c.notify.Store(&f)
 }
 
-func (c *Conn) wake() {
+func (c *socket) wake() {
 	if f := c.notify.Load(); f != nil {
 		(*f)()
 	}
@@ -171,13 +193,15 @@ func Dial(ctx context.Context, sockets *netproxy.Factory, wsURL string, opts ...
 	if len(opts) > 0 && opts[0].ReadBacklogCap > 0 {
 		backlogCap = opts[0].ReadBacklogCap
 	}
-	c := &Conn{
-		ws:       ws,
-		incoming: make(chan Packet, incomingQueueCap),
-		backlog:  make(chan sizedPacket, backlogCap),
-		writes:   make(chan []byte, writeQueueCap),
-		closed:   make(chan struct{}),
+	c := &socket{
+		ws:          ws,
+		framePlayer: noPlayer,
+		backlog:     make(chan sizedPacket, backlogCap),
+		writes:      make(chan []byte, writeQueueCap),
+		closed:      make(chan struct{}),
 	}
+	first := newPlayerConn(c, noPlayer)
+	c.players = []*Conn{first}
 	c.sess = aolib.NewServer(aolib.SessionConfig{
 		Send: func(wire []byte) { _ = c.queueWrite(wire) },
 		// Headers aolib doesn't model (MU, UM, SD, CASEA, checkconnection) are framed positionally from the Fanta wire.
@@ -198,7 +222,7 @@ func Dial(ctx context.Context, sockets *netproxy.Factory, wsURL string, opts ...
 	go c.writeLoop()
 	go c.deliverLoop()   // backlog → Incoming hand-off; exits when backlog closes or on Close (§17.4)
 	go c.keepaliveLoop() // fires the CH ping off the render loop; exits on Close (no per-conn leak, §17.4)
-	return c, nil
+	return first, nil
 }
 
 // Incoming returns the channel of parsed server packets; it closes when the connection dies, and Err then reports why.
@@ -206,18 +230,25 @@ func (c *Conn) Incoming() <-chan Packet {
 	return c.incoming
 }
 
-// Err reports the terminal read error after Incoming closes (nil after Close).
+// Err reports why Incoming closed (nil after Close).
 func (c *Conn) Err() error {
 	if p := c.readErr.Load(); p != nil {
 		return *p
+	}
+	if c.mark != "" && !c.hasLeft() {
+		select {
+		case <-c.closed:
+			return ErrFirstPlayerLeft
+		default:
+		}
 	}
 	return nil
 }
 
 // SetJSONMode forces the outbound wire format, for a server that advertises JSON before sending it.
-func (c *Conn) SetJSONMode(enabled bool) { c.jsonMode.Store(enabled) }
+func (c *socket) SetJSONMode(enabled bool) { c.jsonMode.Store(enabled) }
 
-func (c *Conn) JSONMode() bool { return c.jsonMode.Load() }
+func (c *socket) JSONMode() bool { return c.jsonMode.Load() }
 
 // Send queues a packet and never waits on the network; a failed write is reported by later sends and by Err.
 func (c *Conn) Send(p Packet) error {
@@ -230,6 +261,12 @@ func (c *Conn) Send(p Packet) error {
 		// A packet failing aolib validation falls back to positional framing, accepted in either wire mode.
 		raw = []byte(p.String())
 	}
+	if c.mark != "" {
+		if c.hasLeft() {
+			return fmt.Errorf("protocol: sending %s: %w", p.Header, net.ErrClosed)
+		}
+		raw = append([]byte(c.mark), raw...)
+	}
 	if err := c.queueWrite(raw); err != nil {
 		return fmt.Errorf("protocol: sending %s: %w", p.Header, err)
 	}
@@ -237,7 +274,7 @@ func (c *Conn) Send(p Packet) error {
 }
 
 // encode serializes typed forms through aolib, custom headers (GP) by codec, and the rest as Fanta.
-func (c *Conn) encode(p Packet, mode aolib.WireMode) ([]byte, error) {
+func (c *socket) encode(p Packet, mode aolib.WireMode) ([]byte, error) {
 	if p.typed != nil {
 		if packetutil.IsCustom(p.Header) {
 			return packetutil.EncodeCustom(p.Header, p.typed, mode)
@@ -253,7 +290,7 @@ func (c *Conn) encode(p Packet, mode aolib.WireMode) ([]byte, error) {
 }
 
 // queueWrite hands one encoded frame to writeLoop without blocking; a full queue ends the connection.
-func (c *Conn) queueWrite(raw []byte) error {
+func (c *socket) queueWrite(raw []byte) error {
 	if p := c.writeErr.Load(); p != nil {
 		return *p
 	}
@@ -267,14 +304,14 @@ func (c *Conn) queueWrite(raw []byte) error {
 		return nil
 	default:
 		c.readErr.CompareAndSwap(nil, &errWriteQueueFull)
-		c.Close()
+		c.close()
 		return errWriteQueueFull
 	}
 }
 
 // writeLoop keeps a stalled socket off every other thread. A failed write leaves the socket unusable: closing it ends
 // readLoop with parked packets intact, so a kick the server sent just before dropping still reaches the UI.
-func (c *Conn) writeLoop() {
+func (c *socket) writeLoop() {
 	defer func() { _ = c.ws.Close(websocket.StatusGoingAway, "client closing") }()
 	for {
 		select {
@@ -301,7 +338,7 @@ func (c *Conn) writeLoop() {
 }
 
 // drainWrites sends what was queued before Close, such as a parting packet, within closeDrainTimeout.
-func (c *Conn) drainWrites() {
+func (c *socket) drainWrites() {
 	ctx, cancel := context.WithTimeout(context.Background(), closeDrainTimeout)
 	defer cancel()
 	for {
@@ -318,7 +355,11 @@ func (c *Conn) drainWrites() {
 }
 
 // SetKeepalive sets the CH ping payload, or with an empty string stops the ping; safe from any goroutine.
+// One ping keeps the whole connection open, so the first player sends it and an added player's call does nothing.
 func (c *Conn) SetKeepalive(payload string) {
+	if c.mark != "" {
+		return
+	}
 	if payload == "" {
 		c.keepalive.Store(nil)
 		return
@@ -328,7 +369,7 @@ func (c *Conn) SetKeepalive(payload string) {
 
 // keepaliveLoop has its own goroutine because Windows stalls the frame loop of an occluded app.
 // It exits on Close or a failed write, so reconnects can't leak it (hard rule 4).
-func (c *Conn) keepaliveLoop() {
+func (c *socket) keepaliveLoop() {
 	every := c.keepaliveEvery
 	if every <= 0 {
 		every = keepaliveInterval
@@ -352,14 +393,26 @@ func (c *Conn) keepaliveLoop() {
 }
 
 // Close starts the teardown and returns at once; writeLoop closes the socket. Safe to call more than once.
+// The server ties the connection to its first player: closing that one ends all, an added player only leaves.
 func (c *Conn) Close() {
+	if c.mark == "" {
+		c.close()
+		return
+	}
+	c.leave.Do(func() {
+		_ = c.queueWrite([]byte(c.mark + NewPacket(headerRemovePlayer).String()))
+		close(c.left)
+	})
+}
+
+func (c *socket) close() {
 	c.once.Do(func() { close(c.closed) })
 }
 
 // readLoop must always return to ws.Read promptly: the library answers pings only inside Read, and an
 // unanswered ping drops a healthy client. So packets go to backlog, and deliverLoop does the blocking hand-off.
 // Backlog exhaustion is the deliberate exception:
-func (c *Conn) readLoop() {
+func (c *socket) readLoop() {
 	// Closing backlog lets deliverLoop finish parked packets and close Incoming. Transport errors below
 	// deliberately don't Close: closing c.closed would make deliverLoop abandon parked packets.
 	defer close(c.backlog)
@@ -377,43 +430,47 @@ func (c *Conn) readLoop() {
 		if msgType != websocket.MessageText {
 			continue // AO is a text protocol; ignore stray binary frames
 		}
+		var body []byte
+		c.framePlayer, body = splitPlayerMark(data)
 		// A JSON frame flips the outbound mode so we answer the server in kind.
-		if packetutil.IsJSON(data) {
+		if packetutil.IsJSON(body) {
 			c.jsonMode.Store(true)
 		}
 		// The registerInbound handlers enqueue without blocking; the decryptor handler flips jsonMode.
 		c.frameBytes = len(data)
-		c.sess.Receive(data)
+		c.sess.Receive(body)
 	}
 }
 
 // enqueue closes the connection if the bound is exhausted; it runs only on the readLoop goroutine.
-func (c *Conn) enqueue(p Packet) {
+func (c *socket) enqueue(p Packet) {
 	c.received.Add(1)
 	n := c.frameBytes
 	if c.backlogBytes.Load()+int64(n) > readBacklogMaxBytes {
 		c.readErr.CompareAndSwap(nil, &errReadBacklogOverflow)
-		c.Close()
+		c.close()
 		return
 	}
 	select {
-	case c.backlog <- sizedPacket{p: p, n: n}:
+	case c.backlog <- sizedPacket{p: p, n: n, player: c.framePlayer}:
 		c.backlogBytes.Add(int64(n))
 	case <-c.closed:
 		return
 	default:
 		// Backlog full: Incoming went undrained for the whole bound, so the app is wedged.
 		c.readErr.CompareAndSwap(nil, &errReadBacklogOverflow)
-		c.Close()
+		c.close()
 	}
 }
 
 // deliverLoop is Incoming's only closer; blocking here keeps the reader answering pings during a stall.
 // After a transport drop every parked packet is delivered before the close; after Close parked packets
 // may be abandoned, since a reconnect resyncs full server state.
-func (c *Conn) deliverLoop() {
+func (c *socket) deliverLoop() {
 	defer func() {
-		close(c.incoming)
+		for _, player := range c.players {
+			close(player.incoming)
+		}
 		c.wake() // the close wake: a drop must surface as fast as a packet would
 	}()
 	for {
@@ -423,13 +480,11 @@ func (c *Conn) deliverLoop() {
 			if !ok {
 				return
 			}
-			select {
-			case c.incoming <- item.p:
-				c.backlogBytes.Add(-int64(item.n))
-				c.wake()
-			case <-c.closed:
+			if !c.deliver(item) {
 				return // deliberate Close / overflow teardown: stop delivering
 			}
+			c.backlogBytes.Add(-int64(item.n))
+			c.wake()
 		case <-c.closed:
 			return
 		}
@@ -437,7 +492,7 @@ func (c *Conn) deliverLoop() {
 }
 
 // Ping returns a WebSocket ping's round-trip time; coder/websocket allows it alongside reads and Send.
-func (c *Conn) Ping(ctx context.Context) (time.Duration, error) {
+func (c *socket) Ping(ctx context.Context) (time.Duration, error) {
 	start := time.Now()
 	if err := c.ws.Ping(ctx); err != nil {
 		return 0, err
@@ -450,6 +505,6 @@ type ConnStats struct {
 	Received int64
 }
 
-func (c *Conn) Stats() ConnStats {
+func (c *socket) Stats() ConnStats {
 	return ConnStats{Sent: c.sent.Load(), Received: c.received.Load()}
 }

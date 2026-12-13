@@ -332,8 +332,10 @@ type App struct {
 	lastPktAt  time.Time
 
 	// Packet inspector: the Debug panel's live packet ring and counts.
-	pkts    packetLog      // bounded ring + per-header in/out counts (active conn)
-	pktConn *protocol.Conn // the conn pkts currently reflects; a change resets it
+	pkts packetLog // bounded ring + per-header in/out counts (active conn)
+	// addedPlayers were granted by the server and wait for their tabs this frame (addplayer.go).
+	addedPlayers []addedPlayer
+	pktConn      *protocol.Conn // the conn pkts currently reflects; a change resets it
 
 	// Server format manifest (extensions.json autodetect).
 	manifestRes chan manifestFetch

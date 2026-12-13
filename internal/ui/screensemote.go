@@ -1216,8 +1216,7 @@ func (a *App) recallIC() {
 func (a *App) recordSentOOC(raw string) { recordSentLine(raw, &a.oocSentHist, &a.oocRecallIdx) }
 
 func (a *App) recallOOC() {
-	f := a.ctx.focusID
-	recallLine(a.ctx, f == "ooc" || f == "oocmsg", &a.oocInput, a.oocSentHist, &a.oocRecallIdx, &a.oocRecallDraft)
+	recallLine(a.ctx, isOOCField(a.ctx.focusID), &a.oocInput, a.oocSentHist, &a.oocRecallIdx, &a.oocRecallDraft)
 }
 
 // Area card fills: locked dark red with a brighter outline, current area a dim accent.

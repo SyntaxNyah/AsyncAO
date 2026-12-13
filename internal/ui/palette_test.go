@@ -80,10 +80,10 @@ func TestPaletteExtraActions(t *testing.T) {
 			t.Errorf("%q must carry a run method value so runPaletteMatch can fire it", want)
 		}
 	}
-	// The two actions must also be package-level (no per-App closure): the table
+	// The actions must also be package-level (no per-App closure): the table
 	// is a fixed slice, so a nil-ctx App can enumerate it. Guard the count so a
 	// future edit can't silently drop one.
-	if len(paletteExtraActions) != 2 {
-		t.Fatalf("paletteExtraActions = %d rows, want 2 (Edit Layout / Hide UI pieces)", len(paletteExtraActions))
+	if len(paletteExtraActions) != 3 {
+		t.Fatalf("paletteExtraActions = %d rows, want 3 (Edit Layout / Hide UI pieces / Add a player)", len(paletteExtraActions))
 	}
 }

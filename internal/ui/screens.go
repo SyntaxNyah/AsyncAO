@@ -621,7 +621,11 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 	c.Fill(m, ColPanel)
 	c.Border(m, ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", ColText)
-	c.Label(m.X+pad, m.Y+50, "Yes will disconnect you from the server (you'll return to the lobby).", ColText)
+	question := "Yes will disconnect you from the server (you'll return to the lobby)."
+	if a.endsOtherPlayers(a.conn) {
+		question = "This also ends your other players on this connection."
+	}
+	c.Label(m.X+pad, m.Y+50, question, ColText)
 	// "Don't ask again" ticks the Instant-disconnect pref, which requestDisconnect reads.
 	inst := a.d.Prefs.Load().InstantDisconnect
 	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
@@ -667,7 +671,11 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		name = "this server"
 	}
 	c.Heading(m.X+pad, m.Y+pad, "Close this tab?", ColText)
-	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, "Close and disconnect from "+name+"? You'll stay where you are.", ColText)
+	question := "Close and disconnect from " + name + "? You'll stay where you are."
+	if a.endsOtherPlayers(t.state.conn) {
+		question = "This also ends your other players on this connection to " + name + "."
+	}
+	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, ColText)
 	// "Don't ask again" ticks the same Instant-disconnect pref as the disconnect modal.
 	inst := a.d.Prefs.Load().InstantDisconnect
 	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {

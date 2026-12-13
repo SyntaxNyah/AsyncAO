@@ -29,8 +29,10 @@ type sessionState struct {
 	cmSoftwareOverride courtroom.ServerSoftware
 	// autoLoginTried makes the auto-login fire once per session; some servers re-send DONE mid-session.
 	autoLoginTried bool
-	showModDash    bool // the mod (ban/kick) dashboard panel is open
-	showCMPanel    bool // the separate CM (area control) panel is open
+	// isAddedPlayer marks a further player on the connection of another tab (addplayer.go).
+	isAddedPlayer bool
+	showModDash   bool // the mod (ban/kick) dashboard panel is open
+	showCMPanel   bool // the separate CM (area control) panel is open
 	// Debug panel (Extras → Debug): packet inspector, perf and log sections.
 	showDebugPanel bool
 	debugSection   int         // active tab: 0 Session · 1 Packets · 2 Perf · 3 Cache · 4 Log · 5 Fonts
@@ -249,6 +251,8 @@ type sessionState struct {
 	icPendingSent string
 	// oocInput is shared by every OOC field.
 	oocInput string
+	// cmdHints is the help for the slash command in oocInput.
+	cmdHints commandHints
 	// oocName is this tab's OOC name, seeded from the saved default in resetSessionState; only Settings writes the
 	// default.
 	oocName string

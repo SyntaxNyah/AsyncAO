@@ -569,11 +569,13 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 		// The OOC message bar lives inside the box.
 		var sent bool
 		oocPrimary, oocEmoji := a.icFieldFonts(a.oocInput)
-		a.oocInput, sent = c.TextFieldEmoji("oocmsg", sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}, a.oocInput, "OOC chat… (Enter to send)", oocPrimary, oocEmoji)
+		field := sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}
+		a.oocInput, sent = c.TextFieldEmoji("oocmsg", field, a.oocInput, "OOC chat… (Enter to send)", oocPrimary, oocEmoji)
 		if sent {
 			a.submitOOC()
 		}
 		a.recallOOC() // Up/Down recall recently-sent OOC lines when this field is focused
+		a.noteOOCField("oocmsg", field)
 		fy += fH + 6
 	}
 	// OOC carries only an OOC name and the OOC chat. The field is tab-local; the permanent default is in Settings.
