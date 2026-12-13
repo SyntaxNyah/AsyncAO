@@ -540,6 +540,20 @@ func (a *App) areaInfoByName(name string) (*courtroom.AreaInfo, bool) {
 	return nil, false
 }
 
+// areaIDByName returns the server's 0-based room id for an area name: its index in sess.Areas.
+// ok=false without a session, for a nameless block, or when the name is not in the list (a stale /gas row).
+func (a *App) areaIDByName(name string) (int, bool) {
+	if a.sess == nil || name == "" {
+		return 0, false
+	}
+	for i, nm := range a.sess.Areas {
+		if nm == name {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // curAreaPlayers returns the live ARUP head-count for the area we are in; ok=false when unknown.
 func (a *App) curAreaPlayers() (int, bool) {
 	if a.sess == nil || len(a.sess.AreaInfo) == 0 {
@@ -718,14 +732,33 @@ func (a *App) areaHighlightCol() sdl.Color {
 	return areaCurrentDefault
 }
 
+// noAreaID marks a header whose area name did not resolve against the server's list, so no room id is drawn.
+const noAreaID = -1
+
+// roomIdentity formats an area's name and server room id, either of which may be missing: "Lobby  ·  ID 0".
+func roomIdentity(name string, id int, hasID bool) string {
+	switch {
+	case hasID && name != "":
+		return name + "  ·  ID " + strconv.Itoa(id)
+	case hasID:
+		return "ID " + strconv.Itoa(id)
+	default:
+		return name
+	}
+}
+
+// areaHeaderText is a group header's label: the area name, its server room id when known, and the player count.
+func areaHeaderText(name string, areaID, count int) string {
+	if name == "" {
+		name = "(unnamed area)"
+	}
+	return roomIdentity(name, areaID, areaID != noAreaID) + "  ·  " + strconv.Itoa(count) + " player(s)"
+}
+
 // drawAreaHeaderRow draws a /gas area-group header, clickable to jump there; inert with no live session.
 func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 	c := a.ctx
 	c.Fill(r, ColPanelHi)
-	name := hr.area
-	if name == "" {
-		name = "(unnamed area)"
-	}
 	// The current area floats to the top of the /gas order, so mark it with a row wash, edge bar and "(current)".
 	current := a.sess != nil && hr.area != "" && hr.area == a.myAreaName()
 	nameCol := ColText
@@ -747,7 +780,11 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 	}
 	// The header is part of the roster, so it takes the roster's font.
 	font := a.elemFont(elemPlayerList, a.playerPct)
-	base := name + "  ·  " + strconv.Itoa(hr.count) + " player(s)"
+	areaID := noAreaID
+	if id, ok := a.areaIDByName(hr.area); ok {
+		areaID = id // live lookup: an FA refresh renumbers the list without rebuilding the roster memo
+	}
+	base := areaHeaderText(hr.area, areaID, hr.count)
 	maxW := r.W - 132
 	c.LabelClippedFont(font, r.X+8, r.Y+6, maxW, base, nameCol)
 
@@ -769,28 +806,34 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 	}
 }
 
-// drawCurrentAreaStatusStrip draws the flat roster's ARUP status line, read live as drawAreaHeaderRow explains.
-// Blank with no session, a name mismatch mid-transfer, or nothing reported yet.
+// drawCurrentAreaStatusStrip draws the flat roster's room identity (name + id) and its ARUP status line, both
+// read live as drawAreaHeaderRow explains. Blank only before the session resolves an area.
 func (a *App) drawCurrentAreaStatusStrip(r sdl.Rect) {
 	c := a.ctx
-	info, ok := a.areaInfoByName(a.myAreaName())
-	if !ok {
-		return
+	name := a.myAreaName()
+	info, hasInfo := a.areaInfoByName(name)
+	id, hasID := a.areaIDByName(name)
+	line := roomIdentity(name, id, hasID)
+	extra := ""
+	if hasInfo {
+		extra = arupStatusText(info)
 	}
-	extra := arupStatusText(info)
-	if extra == "" {
+	if line == "" {
+		line = strings.TrimPrefix(extra, "  ·  ") // no headline: drop the orphaned separator
+	} else {
+		line += extra
+	}
+	if line == "" {
 		return
 	}
 	col := ColTextDim
 	switch {
-	case strings.EqualFold(info.Lock, "LOCKED"):
+	case hasInfo && strings.EqualFold(info.Lock, "LOCKED"):
 		col = areaLockedBorder
-	case info.Status != "" && !strings.EqualFold(info.Status, "IDLE"):
+	case hasInfo && info.Status != "" && !strings.EqualFold(info.Status, "IDLE"):
 		col = areaStatusColor(info.Status)
 	}
-	// arupStatusText's leading separator follows a headline; alone on this strip it would be an orphaned dot.
-	text := strings.TrimPrefix(extra, "  ·  ")
-	c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+3, r.W, text, col)
+	c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+3, r.W, line, col)
 }
 
 // jumpToArea transfers us to area by name through the music list (MC#<area name>#<char id>).

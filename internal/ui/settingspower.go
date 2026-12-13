@@ -7,7 +7,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
-	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -543,33 +542,15 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y += 10
 
 	y = a.drawProxySettings(y, w)
-
-	// Image formats have their own tab, not here: art failing to render is a first-week problem. The pointer stays
-	// because the casing control above is the other reason a server's art fetches nothing.
-	y = a.settingsSection(y, w, "Image & audio formats")
-	y = a.settingsDesc(pad, y, "Which file types AsyncAO asks a server for — and the one-click fix for a server whose art isn't loading — live on their own tab now.", ColTextDim)
-	y += 6
-	y = a.formatsTabPointer(y)
 	return y
 }
 
 func (a *App) drawSettingsAccount(y, _ int32) int32 {
-	c := a.ctx
-	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Login")
 	// Auto-login: per-server creds with a detected wire flow; fires on join or via hotkey/button.
 	y = a.drawLoginSettings(y, w)
 	y += 8
-
-	y = a.settingsSection(y, w, "Master list")
-	// Master list override (blank = official). Refresh in the lobby applies.
-	c.Label(pad, y+4, "URL:", ColTextDim)
-	master := a.d.Prefs.Load().MasterListURL
-	if next, _ := c.TextField("masterurl", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, master, network.DefaultMasterServerURL); next != master {
-		a.d.Prefs.SetMasterList(next)
-	}
-	y += 34
 
 	y = a.drawDiscordSection(y, w)
 	return y

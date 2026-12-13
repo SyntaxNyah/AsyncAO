@@ -771,12 +771,14 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		}
 		oocPrimary, oocEmoji := a.icFieldFonts(a.oocInput) // #M5: emoji/unicode in the OOC bar too
 		var sendOOC bool
-		a.oocInput, sendOOC = c.TextFieldEmoji("ooc", sdl.Rect{X: oocBar.X, Y: oocRowY, W: oocBar.W, H: fH}, a.oocInput, "OOC chat…  (set your OOC name in the OOC tab)", oocPrimary, oocEmoji)
+		field := sdl.Rect{X: oocBar.X, Y: oocRowY, W: oocBar.W, H: fH}
+		a.oocInput, sendOOC = c.TextFieldEmoji("ooc", field, a.oocInput, "OOC chat…  (set your OOC name in the OOC tab)", oocPrimary, oocEmoji)
 		if sendOOC {
 			a.submitOOC() // shared OOC send: uses your OOC name (or the server default) + clears
 		}
 		a.recallOOC() // Up/Down recall recently-sent OOC lines when the bar is focused
-		if c.ctrlHeld && c.wheelY != 0 && c.hovering(sdl.Rect{X: oocBar.X, Y: oocRowY, W: oocBar.W, H: fH}) {
+		a.noteOOCField("ooc", field)
+		if c.ctrlHeld && c.wheelY != 0 && c.hovering(field) {
 			a.oocPct = value.Clamp(a.oocPct+int(c.wheelY)*config.ScaleStepPercent,
 				config.MinLogScalePercent, config.MaxLogScalePercent)
 			a.saveLayout()

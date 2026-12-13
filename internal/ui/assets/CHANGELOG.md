@@ -4,6 +4,74 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.2.0 - 2026-12-13
+
+Play several characters on one server over one connection, see and complete a
+server's commands while you type, and hear music while it still downloads.
+Servers with many missing files load much faster, and busy rooms need far less
+memory.
+
+### Before you update
+- **Theater mode is gone**, with its menu entry, hotkey and toolbox button.
+- **The Formats tab is gone from Settings.** AsyncAO works out by itself which
+  file types a server has. What it learned can be cleared under Settings ▸
+  Assets ▸ Cache, where **Fix stuck images** is too.
+- **Exporting and importing learned formats is gone**, and so are the file type
+  orders set by hand for a server. Formats learned by older versions are not
+  taken over; they are learned again as you play.
+
+### Commands and players
+These two need a server that supports them, such as Akashi 2.1.0. On every other
+server nothing changes.
+
+- **Help while you type a command.** Type `/` in the OOC field to see every
+  command you may use. Scroll with the mouse wheel or the Up and Down keys; Tab
+  or a click takes one. After that it shows what the command expects and offers
+  the players or choices that fit. The list follows your rights, so it grows when
+  you log in. The command palette (Ctrl+Space) uses the same list.
+- **Several characters over one connection.** **+ player** beside the tabs, or
+  Servers ▸ Add a player on this server, opens another character in its own tab.
+  Closing the first character's tab ends the others on that connection too.
+  Tabs for other servers work as before.
+
+### Music
+- **Music starts playing while it downloads** instead of after the whole file has
+  arrived, and tracks are no longer held whole in memory.
+- A crossfade waits until the new song plays, so a slow download leaves no gap.
+
+### Assets and memory
+- **Fewer requests for missing files.** On servers that show their folder
+  contents but have no `extensions.json`, AsyncAO reads a character's folder once
+  and stops asking for files that aren't there. In our test a first visit took
+  half the time.
+- **What AsyncAO learns about a server is kept** between sessions, so the first
+  messages after a restart load without searching again.
+- **Busy rooms use much less memory.** In our test with 112 animated sprites the
+  peak fell from about 950 MB to about 155 MB. Short animations no longer wait
+  behind long ones.
+- Files already in the disk cache are no longer downloaded again right after
+  AsyncAO starts.
+- Scene archives and exports find your own files in every format, such as a PNG
+  character on a server that lists only WebP.
+
+### Chat and player list
+- OOC names the server uses are coloured differently from players' names, with
+  the theme's own colours where it sets them.
+- Long OOC lines use the full width instead of being indented.
+- The player list shows each room's server ID.
+- Links in a server's description can be clicked where they stand in the text.
+
+### Fixes
+- A pair no longer shows the same character twice while a sprite loads.
+- A sprite that can't be read counts as missing at once, instead of holding the
+  message for 10 seconds.
+- Colours in the IC log land on the right letters, also with timestamps on.
+- The last row of the IC log, the OOC logs and the notebook no longer disappears
+  when the bottom edge cuts through it.
+- The emote page arrows are hidden where there is no further page, as in AO2.
+- The Wardrobe has square corners under the Sharp UI shape.
+- The master list address is now in Settings ▸ General instead of Account.
+
 ## v2.1.1 - 2026-11-28
 
 A bug-fix release for v2.1.0.

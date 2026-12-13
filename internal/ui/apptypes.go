@@ -29,8 +29,10 @@ type sessionState struct {
 	cmSoftwareOverride courtroom.ServerSoftware
 	// autoLoginTried makes the auto-login fire once per session; some servers re-send DONE mid-session.
 	autoLoginTried bool
-	showModDash    bool // the mod (ban/kick) dashboard panel is open
-	showCMPanel    bool // the separate CM (area control) panel is open
+	// isAddedPlayer marks a further player on the connection of another tab (addplayer.go).
+	isAddedPlayer bool
+	showModDash   bool // the mod (ban/kick) dashboard panel is open
+	showCMPanel   bool // the separate CM (area control) panel is open
 	// Debug panel (Extras → Debug): packet inspector, perf and log sections.
 	showDebugPanel bool
 	debugSection   int         // active tab: 0 Session · 1 Packets · 2 Perf · 3 Cache · 4 Log · 5 Fonts
@@ -161,12 +163,10 @@ type sessionState struct {
 	areaLogs     map[string][]icEntry
 	areaLogOrder []string
 	lastICSend   time.Time // chat_ratelimit window
-	// manifestFor: Settings writes "" to force fetchManifestAsync to re-fetch the session origin's extensions.json.
-	manifestFor string
 	// manifestSeeded holds origins whose extensions.json was already fetched and seeded this session, so each is
 	// seeded once. Bounded by the distinct asset origins visited.
 	manifestSeeded map[string]struct{}
-	// manifestStatus records per asset host how the extensions.json probe ended; Settings → Formats reads it.
+	// manifestStatus records per asset host how the extensions.json probe ended; Settings → Assets reads it.
 	// Render thread only, same bound as manifestSeeded.
 	manifestStatus map[string]seedStatus
 	// assetHosts are the connected server's extra asset hosts as last handed to the media system;
@@ -251,6 +251,8 @@ type sessionState struct {
 	icPendingSent string
 	// oocInput is shared by every OOC field.
 	oocInput string
+	// cmdHints is the help for the slash command in oocInput.
+	cmdHints commandHints
 	// oocName is this tab's OOC name, seeded from the saved default in resetSessionState; only Settings writes the
 	// default.
 	oocName string
@@ -448,6 +450,7 @@ type sessionState struct {
 	oocSeq            uint64
 	oocLog            []string
 	oocSpeakers       []string // parallel to oocLog: speaker per line ("" = system line); for name colours
+	oocFromServer     []bool   // parallel to oocLog: CT's server flag, which colours the speaker as the server
 	oocScroll         int32
 	musicScroll       int32
 	// Music-list search: the query plus a memoized filter. musicFiltered holds matching indices into a.sess.Music.

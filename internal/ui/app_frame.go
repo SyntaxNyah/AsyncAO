@@ -285,6 +285,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.handleUpdateInput(winW, winH) // modal/chip clicks resolve before screens
 	a.pumpConnection()
 	a.pumpBackgroundTabs()
+	a.openAddedPlayers()       // after both pumps: it parks and opens tabs
 	a.handleTabBar(winW, winH) // chip clicks resolve BEFORE screens see them
 	if a.pendingControlSwap {  // a click on the floating client last frame → take control now (before any draw)
 		a.pendingControlSwap = false
@@ -333,13 +334,14 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollStylePresetBind() // #126
 	// After every bind-capture poll, which owns the next keypress; before the draws, so the first character lands.
 	a.claimTypingForIC()
-	a.pollAutoReconnect() // M2: due auto-retry fires from the lobby; a single time-compare otherwise
-	a.pollTimer()         // #97 local alarm: one compare while running, zero cost when idle
-	a.pollMakerExport()   // M16: deliver the self-contained archive export result
-	a.tickContentJob()    // content report / package: drain probe results + poll the package goroutine (no-op when idle)
-	a.pollGifExport()     // M16: deliver the off-thread GIF encode result
-	a.pollCharMeta()      // land remote char.ini fetches (per-character blips + chatbox skins)
-	a.pollBgList()        // drain bg discovery even when the picker is closed (slideshow)
+	a.handleCommandHints() // Tab or a click on a hint, before any screen sees it
+	a.pollAutoReconnect()  // M2: due auto-retry fires from the lobby; a single time-compare otherwise
+	a.pollTimer()          // #97 local alarm: one compare while running, zero cost when idle
+	a.pollMakerExport()    // M16: deliver the self-contained archive export result
+	a.tickContentJob()     // content report / package: drain probe results + poll the package goroutine (no-op when idle)
+	a.pollGifExport()      // M16: deliver the off-thread GIF encode result
+	a.pollCharMeta()       // land remote char.ini fetches (per-character blips + chatbox skins)
+	a.pollBgList()         // drain bg discovery even when the picker is closed (slideshow)
 	a.processOOCQueue()
 	a.iconAskBudget = charIconAskPerFrame // shared demand budget (icons, emote buttons)
 	switch {
@@ -458,7 +460,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.drawCourtroom(winW, winH)      // primary always full-screen; the pinned server floats on top
 			a.drawFloatingPanels(winW, winH) // non-blocking Extras + Pair + the floating client window, on top of the live courtroom (input already restored)
 			// Here because boxFencesPointer runs the courtroom pass pointer-blind while the cursor is over the panel.
-			// It checks toolboxPinned and toolboxPieces itself, so theater and modals suppress it.
+			// It checks toolboxPinned and toolboxPieces itself, so modals suppress it.
 			// The editor block sets c.modalOn for the whole pass, and unblocking leaves it: release it for this draw.
 			editingLayout := a.classicEdit || a.layoutEdit
 			if editingLayout {
@@ -480,6 +482,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			} else {
 				a.drawToolboxPieces(winW, winH)
 			}
+			a.drawCommandHints(winW, winH)     // help for the slash command being typed, above panels
 			a.drawPalette(winW, winH)          // #39: command palette (Ctrl+Space), above panels, below pickers
 			a.drawEmojiPicker(winW, winH)      // #M2 S1: emoji picker overlay (modal-fenced in drawCourtroom)
 			a.drawReactPalette(winW, winH)     // #2: reaction palette overlay (modal-fenced)

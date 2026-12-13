@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
 // fireAutoConnect dials the last server once on launch; autoConnectPending is armed in NewApp only with no tab restore.
@@ -65,6 +67,9 @@ func autoReconnectDelay(tries int) time.Duration {
 // does a kick or ban (matched by the EventDisconnect reason prefixes): reconnecting after a ban reads as ban evasion.
 func shouldAutoReconnect(reason string, deliberate bool) bool {
 	if deliberate {
+		return false
+	}
+	if reason == protocol.ErrFirstPlayerLeft.Error() { // we closed that tab ourselves
 		return false
 	}
 	if strings.HasPrefix(reason, "Banned") || strings.HasPrefix(reason, "Kicked") {

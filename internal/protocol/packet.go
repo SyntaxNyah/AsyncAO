@@ -48,6 +48,8 @@ type Packet struct {
 
 	// typed is the optional aolib form Conn.Send prefers; Fields stays set (unescaped) for the Fanta fallback.
 	typed aolib.Outgoing
+	// added is the player an AP answer brought (see AddPlayer).
+	added *Conn
 }
 
 // NewPacket builds a packet from a header and raw (unescaped) fields.
@@ -93,6 +95,9 @@ func (p Packet) Field(i int) string {
 	}
 	return p.Fields[i]
 }
+
+// AddedPlayer returns the new player of a successful AP answer, else nil. The receiver must drain or Close it.
+func (p Packet) AddedPlayer() *Conn { return p.added }
 
 // Typed returns the packet's aolib form, or nil for positional-only packets.
 func (p Packet) Typed() aolib.Outgoing { return p.typed }

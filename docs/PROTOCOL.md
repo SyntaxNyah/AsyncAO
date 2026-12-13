@@ -141,7 +141,8 @@ state; see KNOWN-ISSUES.md for the disconnect this caused when it didn't.
 `yellowtext flipping customobjections fastloading noencryption deskmod
 evidence cccc_ic_support arup casing_alerts modcall_reason looping_sfx
 additive effects y_offset expanded_desk_mods auth_packet prezoom
-custom_blips` — matching is case-insensitive.
+custom_blips`, and from Akashi `command_packets several_players` — matching
+is case-insensitive.
 
 Gating rules implemented:
 - MS fields ≥ 15 are honored only with `cccc_ic_support`.
@@ -149,6 +150,48 @@ Gating rules implemented:
 - `x&y` offsets are sent only with `y_offset` (else x-only).
 - Custom objection names (`4&name`) require `customobjections`.
 - `flipping` gates whether pair/self flips are rendered.
+
+## Commands as packets (`command_packets`, Akashi)
+
+`CMD#<ooc name>#<command>#<argument>…#%` runs a slash command without an OOC
+line around it. The command has no slash, and the line is split at every single
+space with empty parts kept: the server can put it together again, which a
+password starting with `/` needs. Without the feature the line goes out as `CT`.
+
+`CML#%` (sent after `DONE`) asks for the commands we may use. The server answers
+`CML#<json>#<json>…#%` and from then on sends the whole list again whenever it
+changes: another area, a login or logout, changed permissions. Each field is one
+command:
+
+```json
+{"name": "area_lock", "aliases": [], "description": "…", "forms": [
+  {"usage": "/area_lock <mode>", "description": "…", "arguments": [
+    {"name": "mode", "type": "choice", "description": "…", "choices": ["open", "closed"]}]}]}
+```
+
+Argument types are `text number yes_no choice duration person` or any other name
+the server defines; optional keys are `optional rest secret default choices min
+max`. The list drives the hints above the OOC field (wheel or Up/Down to go
+through them, Tab or a click takes one)
+and the command palette. It is only a help: the server checks every command.
+
+## Several players on one connection (`several_players`, Akashi)
+
+| Client → server | Server → client |
+|---|---|
+| `AP#%` asks for one more player | `AP#<id>#%`, or `AP#-1#<reason>#%` |
+| `@<id>#RP#%` makes an added player leave | |
+
+After the answer the new player gets what joining shows, from `CharsCheck` to
+`DONE`; the handshake and its lists are not repeated. While a connection has
+more than one player, a packet about one of them starts with its number, in both
+directions: `@12#MC#song.opus#3#%`. An unmarked packet from the server is for
+all of them (`PR`, `PU`, `KK`, `AUTH`, …); an unmarked one from the client is
+from the first player. With a single player nothing is marked.
+
+The connection belongs to its first player: when that one leaves, all do. In
+AsyncAO each player is a `protocol.Conn` of its own over one shared socket, and
+a tab of its own beside the tabs of other servers.
 
 ## MS — in-character message
 

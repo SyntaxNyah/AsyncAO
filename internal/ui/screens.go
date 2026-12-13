@@ -256,11 +256,10 @@ func (a *App) drawCourtroom(w, h int32) {
 	fenceMark := c.overlayFenceMark()
 	defer c.overlayFenceRelease(fenceMark)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
-	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic or theater toolbox, which draws
+	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic toolbox, which draws
 	// post-court in app.go.
 	a.toolboxThemeRectOn = false
-	// Only fenceCompactToolbox sets this, so a theater, dropped-session or lobby frame can't replay last frame's
-	// answer.
+	// Only fenceCompactToolbox sets this, so a dropped-session or lobby frame can't replay last frame's answer.
 	a.toolboxFence = compactToolboxLatch{}
 	// Decided once here and replayed by both paint sites (chrometop.go). It must precede anything that arms or disarms
 	// an editor mid-pass, or the strip paints twice or not at all.
@@ -272,15 +271,6 @@ func (a *App) drawCourtroom(w, h int32) {
 			a.stopClassicEdit() // session dropped mid-edit — release the fence so the lobby isn't stuck
 		}
 		a.screen = ScreenLobby
-		return
-	}
-
-	// Theater mode preempts both layouts.
-	if a.theaterOn {
-		if a.classicEdit {
-			a.stopClassicEdit() // can't edit the layout from theater mode — release the fence
-		}
-		a.drawTheater(w, h)
 		return
 	}
 
@@ -631,7 +621,11 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 	c.Fill(m, ColPanel)
 	c.Border(m, ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", ColText)
-	c.Label(m.X+pad, m.Y+50, "Yes will disconnect you from the server (you'll return to the lobby).", ColText)
+	question := "Yes will disconnect you from the server (you'll return to the lobby)."
+	if a.endsOtherPlayers(a.conn) {
+		question = "This also ends your other players on this connection."
+	}
+	c.Label(m.X+pad, m.Y+50, question, ColText)
 	// "Don't ask again" ticks the Instant-disconnect pref, which requestDisconnect reads.
 	inst := a.d.Prefs.Load().InstantDisconnect
 	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
@@ -677,7 +671,11 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		name = "this server"
 	}
 	c.Heading(m.X+pad, m.Y+pad, "Close this tab?", ColText)
-	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, "Close and disconnect from "+name+"? You'll stay where you are.", ColText)
+	question := "Close and disconnect from " + name + "? You'll stay where you are."
+	if a.endsOtherPlayers(t.state.conn) {
+		question = "This also ends your other players on this connection to " + name + "."
+	}
+	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, ColText)
 	// "Don't ask again" ticks the same Instant-disconnect pref as the disconnect modal.
 	inst := a.d.Prefs.Load().InstantDisconnect
 	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {
