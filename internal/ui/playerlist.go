@@ -260,10 +260,10 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	// scroll, and before the draw loop reads playerScroll.
 	a.applyAreaJumpFollow(rows, r.H)
 	// While the profile popover is hovered, rows beneath ignore the pointer: a click must not press what is behind it.
-	cardFenced := false
-	if a.profileCardShow && pointIn(c.mouseX, c.mouseY, profileCardRect(r)) {
-		c.fencePointer()
-		cardFenced = true
+	mouse := c.pointer()
+	overCard := a.profileCardShow && pointIn(mouse.x, mouse.y, profileCardRect(r))
+	if overCard {
+		c.hidePointer()
 	}
 	clipPrev, clipHad := c.pushClip(r)
 	y := r.Y - a.playerScroll
@@ -282,8 +282,8 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		y += rh
 	}
 	c.popClip(clipPrev, clipHad)
-	if cardFenced {
-		c.unfencePointer() // the card's own pass (Close button) gets the real pointer
+	if overCard {
+		c.restorePointer(mouse) // the card's own pass (Close button) gets the real pointer
 	}
 	a.drawProfileCardOverlay(r) // #101: the profile popover sits on top of the list
 }

@@ -2,14 +2,14 @@ package ui
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 )
 
-// TestBringTornToFront pins the tear-off panel z-order: the default draw order
-// is the table order, and a click inside a panel's rect promotes it to the front
-// so it draws over the others (the Players-tab-always-on-top fix).
+// Torn-off tabs open in table order, and a click brings one to the front.
 func TestBringTornToFront(t *testing.T) {
 	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
 	if err != nil {
@@ -18,22 +18,21 @@ func TestBringTornToFront(t *testing.T) {
 	t.Cleanup(func() { _ = prefs.Close() })
 
 	a := &App{d: Deps{Prefs: prefs}, ctx: &Ctx{}}
+	a.sess, a.room = &courtroom.Session{}, &courtroom.Courtroom{} // torn tabs need a live courtroom
 	a.classicOv = map[string][4]float64{
 		"tab:music":   {0.1, 0.1, 0.2, 0.2},
-		"tab:players": {0.3, 0.1, 0.2, 0.2},
+		"tab:players": {0.2, 0.1, 0.2, 0.2},
+	}
+	const music, players = 0, 2 // tornTabTable indices
+	a.findMouseOwner(1000, 800)
+	if want := []floatID{{floatTornTab, music}, {floatTornTab, players}}; !slices.Equal(a.floatZ, want) {
+		t.Fatalf("order = %v, want %v", a.floatZ, want)
 	}
 
-	if got := a.tornTabOrder(); got != [len(tornTabTable)]int{0, 1, 2, 3, 4} {
-		t.Fatalf("default order = %v, want table order", got)
-	}
-
-	// A click inside the Players panel (index 2) promotes it to front.
 	a.ctx.clicked = true
-	a.ctx.mouseX, a.ctx.mouseY = 350, 120 // inside {300,80,200,160}
-	a.bringTornToFront(1000, 800)
-
-	got := a.tornTabOrder()
-	if got[len(got)-1] != 2 {
-		t.Errorf("after clicking Players the front panel is %d, want Players (2): %v", got[len(got)-1], got)
+	a.ctx.mouseX, a.ctx.mouseY = 120, 120 // inside Music, left of Players
+	a.findMouseOwner(1000, 800)
+	if got := a.floatZ[len(a.floatZ)-1]; got.item != music {
+		t.Errorf("after clicking Music the front tab is %d, want %d", got.item, music)
 	}
 }

@@ -67,7 +67,7 @@ func (a *App) collectOpenPanelRects(w, h int32) {
 		sr, _ := a.styleBoxRect(w, h)
 		add(sr)
 	}
-	// Torn-off tabs are passive targets; mirror drawTornTabs' visibility so an undrawn tab is not an invisible target.
+	// Torn-off tabs are passive targets; mirror drawTornTab's visibility so an undrawn tab is not an invisible target.
 	if len(a.classicOv) > 0 {
 		for i := range tornTabTable {
 			if a.tabHidden(tornTabTable[i].id) {

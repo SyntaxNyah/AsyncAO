@@ -744,8 +744,8 @@ type App struct {
 	classicEdit     bool
 	classicOv       map[string][4]float64
 	classicOvLoaded bool
-	// tornZ is the tear-off panel z-order, a permutation of tornTabTable indices back-to-front; empty = table order.
-	tornZ []int
+	// floatZ is the open floating windows, back to front (floatorder.go).
+	floatZ []floatID
 	// classicAnchor holds per-element window pins: a pinned override rebases to pixel offsets from its window corner or
 	// centre on resize instead of scaling with the fractions.
 	classicAnchor map[string]anchorRef
@@ -854,6 +854,8 @@ type App struct {
 	extrasDragging             bool
 	extrasGrabDX, extrasGrabDY int32
 	extrasPrevDown             bool
+	mouseOwner                 floatID // the floating window that has the mouse this frame
+	mouseHeld                  bool    // the button was already down when mouseOwner was settled
 	// Torn-off widgets, each in its own floating box; closing one returns it to the grid. The zero App is idle.
 	extrasDetached       []detachedWidget // bounded: one box per widget at most
 	extrasTornRebuilt    bool             // one-shot latch: torn widgets reconstructed from persisted slots this session (reset by applyProfile)

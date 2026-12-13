@@ -6,6 +6,8 @@ package ui
 // Log and OOC are not tear-offable: Log is the fallback tab and OOC is its own box by default.
 
 import (
+	"slices"
+
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -196,99 +198,55 @@ func (a *App) tearOffTab(id int, w, h int32) {
 	a.d.Prefs.SetClassicSlot(key, frac)
 }
 
-// tornTabOrder returns the back-to-front draw order of the tear-off tabs as tornTabTable indices; tornZ records the
-// bring-to-front clicks and empty means table order. A fixed-size value so the draw loop allocates nothing.
-func (a *App) tornTabOrder() [len(tornTabTable)]int {
-	var order [len(tornTabTable)]int
-	if len(a.tornZ) == 0 {
-		for i := range tornTabTable {
-			order[i] = i
-		}
-		return order
-	}
-	copy(order[:], a.tornZ)
-	return order
-}
-
-// bringTornToFront promotes the topmost torn panel under a fresh left-click to the front of the z-order.
-func (a *App) bringTornToFront(w, h int32) {
+// drawTornTabsWhileEditing draws the torn-off tabs inside the courtroom pass, where the classic editor gives them
+// handles; in normal play they are ordinary floating windows. A click still brings one to the front.
+func (a *App) drawTornTabsWhileEditing(w, h int32) {
 	c := a.ctx
-	if !c.clicked {
-		return
+	a.updateFloatOrder()
+	if c.clicked {
+		for _, id := range slices.Backward(a.floatZ) {
+			if id.layer == floatTornTab && pointIn(c.mouseX, c.mouseY, a.floatRect(id, w, h)) {
+				a.raiseFloat(id)
+				break
+			}
+		}
 	}
-	order := a.tornTabOrder()
-	// Scan front-to-back: the panel already on top under the cursor wins, and
-	// promoting it is a no-op when it is already front.
-	for j := len(order) - 1; j >= 0; j-- {
-		idx := order[j]
-		t := tornTabTable[idx]
-		if _, torn := a.classicOv[t.key]; !torn || a.tabHidden(t.id) {
-			continue
-		}
-		r, ok := a.tornTabRect(t.key, w, h)
-		if !ok || r.W < classicMinPx || r.H < classicMinPx {
-			continue
-		}
-		if pointIn(c.mouseX, c.mouseY, r) {
-			if j == len(order)-1 {
-				return // already front
-			}
-			z := make([]int, 0, len(order))
-			for _, o := range order {
-				if o != idx {
-					z = append(z, o)
-				}
-			}
-			z = append(z, idx)
-			a.tornZ = z
-			return
+	for _, id := range a.floatZ {
+		if id.layer == floatTornTab {
+			a.drawTornTab(id.item, w, h)
 		}
 	}
 }
 
-// drawTornTabs paints every torn-off tab as a floating panel: a titled header (the editor's drag handle) over the
-// tab's content. slotRect returns the override and registers the slot only while editing.
-// Called post-courtroom in normal mode (blocked via boxFencesPointer); in the courtroom pass during edit (inert).
-func (a *App) drawTornTabs(w, h int32) {
-	if len(a.classicOv) == 0 {
+// drawTornTab draws one torn-off tab: a titled header, the editor's drag handle, over the tab's content. slotRect
+// returns the override and registers the slot only while editing.
+func (a *App) drawTornTab(idx int, w, h int32) {
+	c, t := a.ctx, tornTabTable[idx]
+	r := a.slotRect(t.key, a.tornTabDefaultRect(idx, w, h), w, h)
+	if r.W < classicMinPx || r.H < classicMinPx {
 		return
 	}
-	c := a.ctx
-	a.bringTornToFront(w, h)
-	for _, idx := range a.tornTabOrder() {
-		t := tornTabTable[idx]
-		if _, torn := a.classicOv[t.key]; !torn {
-			continue
+	c.Fill(r, ColPanel)
+	c.Border(r, ColAccent)
+	hdr := sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: tornTabHeaderH}
+	c.Fill(hdr, ColPanelHi)
+	c.Label(hdr.X+7, hdr.Y+3, t.title, ColText)
+	// Redock is a right-click on the header; in edit mode the tray chip or right-click-reset does it.
+	if !a.classicEdit {
+		c.TooltipAfter("redock:"+t.key, hdr, "Right-click to redock this panel")
+		if c.rightClicked && c.hovering(hdr) {
+			a.clearClassicSlot(t.key)
+			return // redocked — skip its body; other panels still draw
 		}
-		if a.tabHidden(t.id) {
-			continue // fully hidden: don't draw it even though it has a torn-out override
-		}
-		r := a.slotRect(t.key, a.tornTabDefaultRect(idx, w, h), w, h)
-		if r.W < classicMinPx || r.H < classicMinPx {
-			continue
-		}
-		c.Fill(r, ColPanel)
-		c.Border(r, ColAccent)
-		hdr := sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: tornTabHeaderH}
-		c.Fill(hdr, ColPanelHi)
-		c.Label(hdr.X+7, hdr.Y+3, t.title, ColText)
-		// Redock is a right-click on the header; in edit mode the tray chip or right-click-reset does it.
-		if !a.classicEdit {
-			c.TooltipAfter("redock:"+t.key, hdr, "Right-click to redock this panel")
-			if c.rightClicked && c.hovering(hdr) {
-				a.clearClassicSlot(t.key)
-				continue // redocked — skip its body; other panels still draw
-			}
-		}
-		inner := sdl.Rect{
-			X: r.X + boxBodyInsetPx,
-			Y: r.Y + tornTabHeaderH + boxHeaderGapPx,
-			W: r.W - 2*boxBodyInsetPx,
-			H: r.H - tornTabHeaderH - boxHeaderGapPx - boxBodyInsetPx,
-		}
-		if inner.W > 8 && inner.H > 8 {
-			a.drawTabContent(t.id, inner)
-		}
+	}
+	inner := sdl.Rect{
+		X: r.X + boxBodyInsetPx,
+		Y: r.Y + tornTabHeaderH + boxHeaderGapPx,
+		W: r.W - 2*boxBodyInsetPx,
+		H: r.H - tornTabHeaderH - boxHeaderGapPx - boxBodyInsetPx,
+	}
+	if inner.W > 8 && inner.H > 8 {
+		a.drawTabContent(t.id, inner)
 	}
 }
 

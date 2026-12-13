@@ -645,6 +645,9 @@ func (a *App) drawToolboxPieces(w, h int32) {
 		return
 	}
 	c := a.ctx
+	if !a.ownsMouse(floatID{layer: floatPieces}) {
+		defer c.restorePointer(c.hidePointer())
+	}
 	panel := a.toolboxPiecesRect(w, h)
 	c.Fill(panel, ColPanel)
 	c.Border(panel, ColAccent)

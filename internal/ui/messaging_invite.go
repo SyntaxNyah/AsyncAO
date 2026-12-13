@@ -83,6 +83,11 @@ func (a *App) removePendingInvite(gid uint32) {
 // before either strip paints, so it starts below topChromeH like everything else at the top of the window.
 const inviteToastGapY = int32(8)
 
+func (a *App) inviteToastRect(w int32) sdl.Rect {
+	const bw, bh = int32(430), int32(58)
+	return sdl.Rect{X: (w - bw) / 2, Y: a.topChromeH() + inviteToastGapY, W: bw, H: bh}
+}
+
 // drawGroupInviteToast shows the newest pending invite as a banner under the top
 // chrome band, with Accept / Decline. Non-blocking; drawn over the courtroom only,
 // and only when an invite is pending (zero cost otherwise).
@@ -92,8 +97,8 @@ func (a *App) drawGroupInviteToast(w, h int32) {
 	}
 	c := a.ctx
 	inv := a.pendingInvites[len(a.pendingInvites)-1]
-	const bw, bh = int32(430), int32(58)
-	r := sdl.Rect{X: (w - bw) / 2, Y: a.topChromeH() + inviteToastGapY, W: bw, H: bh}
+	r := a.inviteToastRect(w)
+	bw, bh := r.W, r.H
 	c.Fill(r, ColPanel)
 	c.Border(r, ColAccent)
 	c.LabelClipped(r.X+10, r.Y+8, bw-20, inv.ownerName+" invited you to a group chat:", ColTextDim)

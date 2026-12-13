@@ -174,6 +174,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	// checkbox must flip the piece to hidden — proof the panel gets real input.
 	c.mouseX, c.mouseY = rowX, rowY
 	c.clicked = true
+	a.findMouseOwner(w, h)
 	a.drawToolboxPieces(w, h)
 	if !a.panelHidden(firstID) {
 		t.Fatalf("a click on the first pieces-panel checkbox must hide %q — the panel is blind to input", firstID)
@@ -244,6 +245,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	c.mouseX, c.mouseY = rowX, rowY
 	c.clicked = true
 	c.modalOn = false // app.go saves+clears modalOn while editing, then restores
+	a.findMouseOwner(w, h)
 	a.drawToolboxPieces(w, h)
 	if !a.panelHidden(firstID) {
 		t.Fatalf("with modalOn released (app.go edit path), a click must hide %q", firstID)

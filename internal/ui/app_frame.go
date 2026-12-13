@@ -439,6 +439,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// It claims nothing unless an editor's draw reaches the screen.
 	a.editorNudgeKeys(winW, winH)
 
+	a.findMouseOwner(winW, winH)
 	if a.gifExporting {
 		// Owns the viewport and renders offscreen. Precedence: gif, replay, maker, screen.
 		a.tickGifExport()
@@ -468,9 +469,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				a.ctx.modalOn = false
 				a.drawCompactToolboxOverEditor(winW, winH)
 				a.ctx.modalOn = savedModal
-			}
-			if a.extrasSurfaceLive() { // torn-off tab panels: live court, no modal, not editing (edit-mode draws them inside drawCourtroom)
-				a.drawTornTabs(winW, winH) // interactive content, fenced by boxFencesPointer (torntabs.go)
 			}
 			// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
 			if editingLayout {
@@ -571,6 +569,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.ctx.unfencePointer()
 		a.drawDemoBrowser(winW, winH)
 	}
+	a.ctx.unfencePointer() // whatever hid the mouse may have closed itself this frame
 	a.ctx.FinishFrame()
 	a.ctx.drawTooltip(winW, winH)
 }

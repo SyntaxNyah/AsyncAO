@@ -404,10 +404,8 @@ type Ctx struct {
 
 	// Pointer blocking: the floating panel runs the courtroom pass blind while the cursor is over it, then restores
 	// state.
-	ptrFenced               bool
-	fMouseX, fMouseY        int32
-	fClicked, fRight, fDown bool
-	fWheel                  int32
+	ptrFenced     bool
+	fencedPointer pointerState
 
 	// hover preview tracking
 	hoverID    string
@@ -1766,28 +1764,43 @@ func (c *Ctx) ClickedIn(r sdl.Rect) bool {
 		c.downX >= r.X && c.downX < r.X+r.W && c.downY >= r.Y && c.downY < r.Y+r.H
 }
 
-// fencePointer stashes and blanks the pointer so a pass draws as if the mouse were absent: the kit has no z-aware
-// input, so a floating panel hides it from the courtroom pass. Keyboard is untouched. Idempotent, no closure,
-// allocation-free.
-func (c *Ctx) fencePointer() {
-	if c.ptrFenced {
-		return
-	}
-	c.ptrFenced = true
-	c.fMouseX, c.fMouseY = c.mouseX, c.mouseY
-	c.fClicked, c.fRight, c.fDown, c.fWheel = c.clicked, c.rightClicked, c.mouseDown, c.wheelY
-	c.mouseX, c.mouseY = -1, -1
-	c.clicked, c.rightClicked, c.mouseDown, c.wheelY = false, false, false, 0
+// pointerState is the mouse as one part of the frame sees it.
+type pointerState struct {
+	x, y, wheelY         int32
+	clicked, right, down bool
 }
 
-// unfencePointer restores the stashed state; a no-op when not blanked, so safe to defer.
-func (c *Ctx) unfencePointer() {
+func (c *Ctx) pointer() pointerState {
+	return pointerState{x: c.mouseX, y: c.mouseY, wheelY: c.wheelY, clicked: c.clicked, right: c.rightClicked, down: c.mouseDown}
+}
+
+// hidePointer makes the next widgets draw as if the mouse were absent and returns the state for restorePointer. The
+// kit has no z-aware input, so this is how what lies underneath loses the mouse. Pairs nest. Keyboard is untouched.
+func (c *Ctx) hidePointer() pointerState {
+	was := c.pointer()
+	c.restorePointer(pointerState{x: -1, y: -1})
+	return was
+}
+
+func (c *Ctx) restorePointer(p pointerState) {
+	c.mouseX, c.mouseY, c.wheelY = p.x, p.y, p.wheelY
+	c.clicked, c.rightClicked, c.mouseDown = p.clicked, p.right, p.down
+}
+
+// fencePointer hides the mouse from everything until unfencePointer, for a dialog that outlasts one draw pass.
+// Idempotent.
+func (c *Ctx) fencePointer() {
 	if !c.ptrFenced {
-		return
+		c.ptrFenced, c.fencedPointer = true, c.hidePointer()
 	}
-	c.ptrFenced = false
-	c.mouseX, c.mouseY = c.fMouseX, c.fMouseY
-	c.clicked, c.rightClicked, c.mouseDown, c.wheelY = c.fClicked, c.fRight, c.fDown, c.fWheel
+}
+
+// unfencePointer gives the mouse back; a no-op when it wasn't hidden.
+func (c *Ctx) unfencePointer() {
+	if c.ptrFenced {
+		c.ptrFenced = false
+		c.restorePointer(c.fencedPointer)
+	}
 }
 
 // Fill draws a solid rect.

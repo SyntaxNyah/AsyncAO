@@ -238,8 +238,6 @@ func (a *App) closeTopOverlay() bool {
 		a.stopClassicEdit()
 	case a.updateShow:
 		a.updateShow = false
-	case a.showLogin:
-		a.showLogin = false
 	case a.rosterMenuOpen:
 		a.rosterMenuOpen = false // the player-row … menu (anchored popup, like the pickers)
 	case a.musicMenuOpen:
@@ -254,40 +252,13 @@ func (a *App) closeTopOverlay() bool {
 		a.closeWardrobeTop()
 	case a.showJukebox:
 		a.closeJukebox()
-	case a.showTimer:
-		a.showTimer = false
 	case a.toolboxPinned && a.toolboxPieces:
 		a.toolboxPieces = false // A1: Esc closes the pinned per-piece panel first
-	case a.pairPopupOpen:
-		a.pairPopupOpen = false
 	case a.showHotkeys:
 		a.showHotkeys, a.hkCache = false, nil
-	// Non-blocking floating panels.
-	case a.showMessages:
-		a.showMessages = false
-	case a.showEvid:
-		a.showEvid = false
-	case a.showModcall:
-		a.showModcall = false
-	case a.showModDash:
-		a.showModDash = false
-	case a.showDebugPanel:
-		a.showDebugPanel = false
-	case a.showICColorWheel:
-		a.showICColorWheel = false
-	case a.showFxPicker:
-		a.showFxPicker = false
-	case a.showCMPanel:
-		a.showCMPanel = false
-	case a.showPair:
-		a.showPair = false
 	case a.showSfxBrowser:
 		a.showSfxBrowser = false
-	case a.showStyleBox:
-		a.showStyleBox = false
-	// Extras box last: a picker opened from it closes first.
-	case a.showWidgets:
-		a.showWidgets = false
+	case a.closeFrontFloat():
 	// A pinned sprite preview paints inside the courtroom pass, under the panels above; unpinned boxes close on leave.
 	case a.previewBase != "" && a.previewIsPinned():
 		a.closeSpritePreview()
@@ -397,10 +368,10 @@ func (a *App) widgetDetached(id int) bool {
 }
 
 // boxFencesPointer reports whether the courtroom pass should run pointer-blind: a box is under the cursor or a drag or
-// resize is in flight. Gated on extrasSurfaceLive so torn-off boxes fence with the main box closed.
+// resize is in flight. floatorder.go decides which one.
 func (a *App) boxFencesPointer(w, h int32) bool {
-	if !a.extrasSurfaceLive() {
-		return false
+	if a.pinnedPass { // the pinned server's view draws inside a floating window, with the mouse already parked
+		return true
 	}
 	// An open dropdown's list paints above the panels and resolves clicks with raw pointIn, so with the cursor over it
 	// the courtroom pass must not run pointer-blind, or the list's rows go dead.
@@ -409,98 +380,11 @@ func (a *App) boxFencesPointer(w, h int32) bool {
 	}
 	// The sprite preview fences during its gesture, because blanking mouseDown ends a log drag-selection underneath;
 	// not while merely hovered, since it paints inside the courtroom pass and a fence would kill its own zoom buttons.
-	if a.previewDrag || a.previewResize {
+	if a.extrasSurfaceLive() && (a.previewDrag || a.previewResize) {
 		return true
 	}
-	if a.extrasDragging || a.extrasDetachDragging || a.extrasPressing || a.extrasResizing || a.extrasDetachResizing || a.favBoxDragging || a.styleBoxDragging || a.styleBoxResizing ||
-		a.pairWin.dragging || a.pairWin.resizing || a.modWin.dragging || a.modWin.resizing || a.cmWin.dragging || a.cmWin.resizing ||
-		a.evidWin.dragging || a.evidWin.resizing || a.modcallWin.dragging || a.modcallWin.resizing || a.msgWin.dragging || a.msgWin.resizing ||
-		a.banWin.dragging || a.banWin.resizing || a.debugWin.dragging || a.debugWin.resizing ||
-		a.hkWin.dragging || a.hkWin.resizing ||
-		a.timerWin.dragging || a.timerWin.resizing || a.loginWin.dragging || a.loginWin.resizing ||
-		a.pairPopWin.dragging || a.pairPopWin.resizing ||
-		a.clientWin.dragging || a.clientWin.resizing || a.clientPanning {
-		return true
-	}
-	mx, my := a.ctx.mouseX, a.ctx.mouseY
-	if a.splitActive() && pointIn(mx, my, a.clientWinRect(w, h)) { // the floating client window fences too
-		return true
-	}
-	if a.showWidgets && pointIn(mx, my, a.extrasBoxRect(w, h)) {
-		return true
-	}
-	if a.showPair && pointIn(mx, my, a.pairPanelRect(w, h)) { // the Pair / Mod / CM boxes fence too
-		return true
-	}
-	if a.showModDash && a.banBoxKind == 0 && pointIn(mx, my, a.modDashRect(w, h)) { // dashboard hides while its ban box is open
-		return true
-	}
-	if a.showDebugPanel && pointIn(mx, my, a.debugPanelRect(w, h)) { // the Debug panel fences too
-		return true
-	}
-	if a.showFxPicker && pointIn(mx, my, a.fxPickerRect(w, h)) { // the Text FX picker fences too
-		return true
-	}
-	if a.showICColorWheel && pointIn(mx, my, a.icColorWheelRect(w, h)) { // the free-hex colour wheel fences too (v1.52.0)
-		return true
-	}
-	if a.banBoxKind != 0 && pointIn(mx, my, a.banBoxRect(w, h)) { // the ban/kick box fences too
-		return true
-	}
-	if a.showCMPanel && pointIn(mx, my, a.cmPanelRect(w, h)) {
-		return true
-	}
-	if a.showEvid && pointIn(mx, my, a.evidPanelRect(w, h)) { // the floating evidence box fences too (#5)
-		return true
-	}
-	if a.showEvid && a.evidInspectorDetached && pointIn(mx, my, a.evidInspectorRect(w, h)) { // popped-out inspector
-		return true
-	}
-	if a.showModcall && pointIn(mx, my, a.modcallPanelRect(w, h)) { // Call Mod box
-		return true
-	}
-	if a.showMessages && pointIn(mx, my, a.msgPanelRect(w, h)) { // Group Chat / DMs box
-		return true
-	}
-	if a.showHotkeys && pointIn(mx, my, a.hkSheetRect(w, h)) { // the floating hotkey sheet fences too
-		return true
-	}
-	// Timer, login and pair popup fence by footprint so a click cannot also land on the scene.
-	if a.showTimer && pointIn(mx, my, a.timerPanelRect(w, h)) {
-		return true
-	}
-	if a.showLogin && pointIn(mx, my, a.loginPanelRect(w, h)) {
-		return true
-	}
-	if a.pairPopupOpen && pointIn(mx, my, a.pairPopPanelRect(w, h)) {
-		return true
-	}
-	// Pinned pieces panel: same geometry as its draw; !paletteOpen matches the draw's stand-down, else a dead zone.
-	if a.toolboxPinned && a.toolboxPieces && !a.paletteOpen && pointIn(mx, my, a.toolboxPiecesRect(w, h)) {
-		return true
-	}
-	for i := range a.extrasDetached {
-		if pointIn(mx, my, a.detachedBoxRect(i, w, h)) {
-			return true
-		}
-	}
-	if a.d.Prefs.Load().FavEmoteBox && pointIn(mx, my, a.favBoxRect(w, h)) {
-		return true
-	}
-	if a.showStyleBox {
-		if sr, _ := a.styleBoxRect(w, h); pointIn(mx, my, sr) {
-			return true
-		}
-	}
-	// Torn-off tab panels have clickable lists, so they fence too.
-	if len(a.classicOv) > 0 {
-		for i := range tornTabTable {
-			if r, ok := a.tornTabRect(tornTabTable[i].key, w, h); ok && pointIn(mx, my, r) {
-				return true
-			}
-		}
-	}
-	return false
+	a.updateFloatOrder()
+	return a.mouseOwner.layer != floatNone || a.movingFloat().layer != floatNone || a.floatAtCursor(w, h).layer != floatNone
 }
 
 // handleExtrasDrag moves the main box by its title bar; pressed is zeroed when this handle grabs it, one press one box.
@@ -567,6 +451,7 @@ func (a *App) detachWidget(id int, mx, my int32) {
 	a.extrasDetached = append(a.extrasDetached, detachedWidget{id: id, x: x, y: y})
 	a.extrasDetachDragging = true
 	a.extrasDetachIdx = len(a.extrasDetached) - 1
+	a.mouseOwner = floatID{floatTornWidget, id} // the drag carries on in the new box
 	a.extrasGrabDX, a.extrasGrabDY = mx-x, my-y
 }
 
@@ -681,84 +566,71 @@ func (a *App) drawFloatingPanels(w, h int32) {
 	}
 	if !c.mouseDown {
 		a.extrasPressing = false // a cell press can't outlive the button
-		if a.extrasDragging || a.extrasDetachDragging || a.extrasResizing || a.extrasDetachResizing ||
-			a.favBoxDragging || a.styleBoxDragging || a.styleBoxResizing ||
-			a.pairWin.dragging || a.pairWin.resizing || a.modWin.dragging || a.modWin.resizing || a.cmWin.dragging || a.cmWin.resizing ||
-			a.evidWin.dragging || a.evidWin.resizing || a.modcallWin.dragging || a.modcallWin.resizing || a.msgWin.dragging || a.msgWin.resizing ||
-			a.banWin.dragging || a.banWin.resizing || a.debugWin.dragging || a.debugWin.resizing ||
-			a.timerWin.dragging || a.timerWin.resizing || a.loginWin.dragging || a.loginWin.resizing ||
-			a.pairPopWin.dragging || a.pairPopWin.resizing ||
-			a.clientWin.dragging || a.clientWin.resizing || a.clientPanning {
+		if a.movingFloat().layer != floatNone {
 			c.clicked = false // a finished drag/resize isn't a click on whatever's now underneath
 		}
 	}
-	// The client window draws first, at the bottom of the float stack; drawing first gives input priority.
-	if a.splitActive() {
-		a.drawFloatClient(w, h, &pressed)
+	// A menu or picker above the windows blocks their widgets, but title bars and grips test the press directly.
+	if a.aboveFloats() {
+		pressed = false
 	}
-	a.drawFloatingExtras(w, h, &pressed)
-	if a.showPair {
-		a.drawPairPanel(w, h, &pressed)
-	}
-	if a.showModDash && a.banBoxKind == 0 { // the dashboard hides while its ban/kick box is open (below)
-		a.drawModDashPanel(w, h, &pressed)
-	}
-	if a.showDebugPanel {
-		a.drawDebugPanel(w, h, &pressed)
-	}
-	if a.showFxPicker {
-		a.drawFxPicker(w, h)
-	}
-	if a.showICColorWheel {
-		a.drawICColorWheel(w, h)
-	}
-	if a.showCMPanel {
-		a.drawCMPanel(w, h, &pressed)
-	}
-	if a.showEvid { // evidence is a floating box now (#5) — chat stays live behind it
-		a.drawEvidencePanel(w, h, &pressed)
-		if a.evidInspectorDetached { // the inspector popped out into its own window
-			a.drawEvidenceInspectorWindow(w, h, &pressed)
+	a.updateFloatOrder()
+	for i := 0; i < len(a.floatZ); i++ {
+		if a.floatOpen(a.floatZ[i]) { // one drawn before it may have closed it
+			a.drawFloat(a.floatZ[i], w, h, &pressed)
+			a.addOpenedFloats() // a window this one opened shows in the same frame
 		}
-	}
-	if a.showTimer {
-		a.drawTimerPanel(w, h, &pressed)
-	}
-	if a.showLogin {
-		a.drawLoginDialog(w, h, &pressed)
-	}
-	if a.pairPopupOpen {
-		a.drawPairPopup(w, h, &pressed)
-	}
-	if a.showModcall { // call-mod is a floating box now — chat stays live behind it
-		a.drawModcallPanel(w, h, &pressed)
-	}
-	if a.showMessages { // Group Chat / DMs — non-blocking floating panel
-		a.drawMessagesPanel(w, h, &pressed)
-	}
-	// The ban box draws last, topmost, instead of the dashboard.
-	if a.banBoxKind != 0 {
-		a.drawModDashBanBox(w, h, &pressed)
 	}
 	// Alignment guides last, over every panel; a no-op on a settled frame.
 	a.drawPanelAlignGuides(w, h)
 }
 
-// drawFloatingExtras draws the Extras, favourite-emotes and Sprite Style boxes, sharing the press edge.
-func (a *App) drawFloatingExtras(w, h int32, pressed *bool) {
-	favOpen := a.d.Prefs.Load().FavEmoteBox
-	if !a.showWidgets && len(a.extrasDetached) == 0 && !favOpen && !a.showStyleBox {
-		return // every Extras box closed — nothing to draw
+// drawFloat draws one floating window. pressed is the frame's press edge, which the window that takes it clears.
+func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
+	if c := a.ctx; !a.ownsMouse(id) {
+		defer c.restorePointer(c.hidePointer())
 	}
-	if a.showWidgets {
+	switch id.layer {
+	case floatClient:
+		a.drawFloatClient(w, h, pressed)
+	case floatExtras:
 		a.drawExtrasMainBox(w, h, pressed)
-	}
-	a.drawExtrasDetached(w, h, pressed) // torn-off widgets persist even with the main box closed
-	if favOpen {
+	case floatTornWidget:
+		a.drawTornWidget(a.tornWidgetIndex(id.item), w, h, pressed)
+	case floatFavEmotes:
 		a.drawFavEmoteBox(w, h, pressed)
-	}
-	if a.showStyleBox {
+	case floatStyle:
 		a.drawSpriteStyleBox(w, h, pressed)
+	case floatPair:
+		a.drawPairPanel(w, h, pressed)
+	case floatModDash:
+		a.drawModDashPanel(w, h, pressed)
+	case floatDebug:
+		a.drawDebugPanel(w, h, pressed)
+	case floatFxPicker:
+		a.drawFxPicker(w, h)
+	case floatColorWheel:
+		a.drawICColorWheel(w, h)
+	case floatCM:
+		a.drawCMPanel(w, h, pressed)
+	case floatEvidence:
+		a.drawEvidencePanel(w, h, pressed)
+	case floatEvidInspector:
+		a.drawEvidenceInspectorWindow(w, h, pressed)
+	case floatTimer:
+		a.drawTimerPanel(w, h, pressed)
+	case floatLogin:
+		a.drawLoginDialog(w, h, pressed)
+	case floatPairPopup:
+		a.drawPairPopup(w, h, pressed)
+	case floatModcall:
+		a.drawModcallPanel(w, h, pressed)
+	case floatMessages:
+		a.drawMessagesPanel(w, h, pressed)
+	case floatBan:
+		a.drawModDashBanBox(w, h, pressed)
+	case floatTornTab:
+		a.drawTornTab(id.item, w, h)
 	}
 }
 
@@ -999,40 +871,33 @@ func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed 
 	}
 }
 
-// drawExtrasDetached paints every torn-off widget as a draggable, closable box.
-func (a *App) drawExtrasDetached(w, h int32, pressed *bool) {
+// drawTornWidget draws the i-th torn-off box, draggable and closable.
+func (a *App) drawTornWidget(i int, w, h int32, pressed *bool) {
 	c := a.ctx
-	widgets := a.extrasWidgets()
+	wd := a.extrasWidgets()[a.extrasDetached[i].id]
 	pal := a.extrasPalette() // torn-off boxes share the main box's theme
-	for i := 0; i < len(a.extrasDetached); i++ {
-		id := a.extrasDetached[i].id
-		if id < 0 || id >= len(widgets) {
-			continue
-		}
-		wd := widgets[id]
-		r := a.detachedBoxRect(i, w, h)
-		if pal.gradient {
-			c.FillGradient(r, pal.bg, pal.bg2)
-		} else {
-			c.Fill(r, pal.bg)
-		}
-		c.Border(r, pal.border)
-		// Title strip = drag handle + close. Identity lives on the body button.
-		c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
-		if c.ButtonCol(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
-			a.reattachWidget(i)
-			return // slice mutated — stop drawing this frame
-		}
-		a.handleDetachedDrag(i, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 28, H: extrasTitleH}, w, h, pressed)
-		// Handled before the body button so a corner press resizes instead of running the widget.
-		grip := sdl.Rect{X: r.X + r.W - detachedGripSz, Y: r.Y + r.H - detachedGripSz, W: detachedGripSz, H: detachedGripSz}
-		a.handleDetachedResize(i, grip, r, w, h, pressed)
-		body := sdl.Rect{X: r.X + 8, Y: r.Y + extrasTitleH + 6, W: r.W - 16, H: r.H - extrasTitleH - 12}
-		if c.ButtonCol(body, wd.label, pal.bg, pal.title, pal.border, pal.text) {
-			wd.run()
-			return
-		}
-		a.drawResizeGrip(grip) // over the body's corner, so it's always visible
-		c.TooltipAfter("fdetach:"+wd.label, body, wd.desc)
+	r := a.detachedBoxRect(i, w, h)
+	if pal.gradient {
+		c.FillGradient(r, pal.bg, pal.bg2)
+	} else {
+		c.Fill(r, pal.bg)
 	}
+	c.Border(r, pal.border)
+	// Title strip = drag handle + close. Identity lives on the body button.
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
+	if c.ButtonCol(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
+		a.reattachWidget(i)
+		return
+	}
+	a.handleDetachedDrag(i, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 28, H: extrasTitleH}, w, h, pressed)
+	// Handled before the body button so a corner press resizes instead of running the widget.
+	grip := sdl.Rect{X: r.X + r.W - detachedGripSz, Y: r.Y + r.H - detachedGripSz, W: detachedGripSz, H: detachedGripSz}
+	a.handleDetachedResize(i, grip, r, w, h, pressed)
+	body := sdl.Rect{X: r.X + 8, Y: r.Y + extrasTitleH + 6, W: r.W - 16, H: r.H - extrasTitleH - 12}
+	if c.ButtonCol(body, wd.label, pal.bg, pal.title, pal.border, pal.text) {
+		wd.run()
+		return
+	}
+	a.drawResizeGrip(grip) // over the body's corner, so it's always visible
+	c.TooltipAfter("fdetach:"+wd.label, body, wd.desc)
 }

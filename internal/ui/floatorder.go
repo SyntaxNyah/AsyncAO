@@ -1,0 +1,369 @@
+package ui
+
+import (
+	"slices"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+)
+
+// The order of the floating windows, and which of them has the mouse. The kit has no z-order, so every window drawn
+// under the cursor would react to the same click; only the topmost one gets the real mouse, and the rest draw as if it
+// were elsewhere.
+
+// floatLayer is one kind of floating window. Windows that open together stack in this order.
+type floatLayer int
+
+const (
+	floatNone floatLayer = iota
+	floatClient
+	floatExtras
+	floatTornWidget // item = the Extras widget's id
+	floatFavEmotes
+	floatStyle
+	floatPair
+	floatModDash
+	floatDebug
+	floatFxPicker
+	floatColorWheel
+	floatCM
+	floatEvidence
+	floatEvidInspector
+	floatTimer
+	floatLogin
+	floatPairPopup
+	floatModcall
+	floatMessages
+	floatBan
+	floatTornTab // item = index in tornTabTable
+
+	// These stay above the windows in floatZ, the later one on top.
+	floatPieces
+	floatPalette
+	floatInvite
+	floatHotkeys
+	floatLayerCount
+)
+
+// floatID names one floating window; item tells apart the kinds that can be open several times.
+type floatID struct {
+	layer floatLayer
+	item  int
+}
+
+// floatOpen reports whether a window is open, even if a full-screen popup hides it for now.
+func (a *App) floatOpen(id floatID) bool {
+	switch id.layer {
+	case floatClient:
+		return a.splitActive()
+	case floatExtras:
+		return a.showWidgets
+	case floatTornWidget:
+		return a.tornWidgetIndex(id.item) >= 0
+	case floatFavEmotes:
+		return a.d.Prefs.Load().FavEmoteBox
+	case floatStyle:
+		return a.showStyleBox
+	case floatPair:
+		return a.showPair
+	case floatModDash:
+		return a.showModDash && a.banBoxKind == 0 // the dashboard hides while its ban box is open
+	case floatDebug:
+		return a.showDebugPanel
+	case floatFxPicker:
+		return a.showFxPicker
+	case floatColorWheel:
+		return a.showICColorWheel
+	case floatCM:
+		return a.showCMPanel
+	case floatEvidence:
+		return a.showEvid
+	case floatEvidInspector:
+		return a.showEvid && a.evidInspectorDetached
+	case floatTimer:
+		return a.showTimer
+	case floatLogin:
+		return a.showLogin
+	case floatPairPopup:
+		return a.pairPopupOpen
+	case floatModcall:
+		return a.showModcall
+	case floatMessages:
+		return a.showMessages
+	case floatBan:
+		return a.banBoxKind != 0
+	case floatTornTab:
+		t := tornTabTable[id.item]
+		_, torn := a.classicOv[t.key]
+		return torn && !a.tabHidden(t.id)
+	case floatPieces:
+		return a.toolboxPinned && a.toolboxPieces && !a.paletteOpen // it steps aside for the palette
+	case floatPalette:
+		return a.paletteOpen
+	case floatInvite:
+		return len(a.pendingInvites) > 0
+	case floatHotkeys:
+		return a.showHotkeys
+	}
+	return false
+}
+
+// floatRect is an open window's rect.
+func (a *App) floatRect(id floatID, w, h int32) sdl.Rect {
+	switch id.layer {
+	case floatClient:
+		return a.clientWinRect(w, h)
+	case floatExtras:
+		return a.extrasBoxRect(w, h)
+	case floatTornWidget:
+		return a.detachedBoxRect(a.tornWidgetIndex(id.item), w, h)
+	case floatFavEmotes:
+		return a.favBoxRect(w, h)
+	case floatStyle:
+		r, _ := a.styleBoxRect(w, h)
+		return r
+	case floatPair:
+		return a.pairPanelRect(w, h)
+	case floatModDash:
+		return a.modDashRect(w, h)
+	case floatDebug:
+		return a.debugPanelRect(w, h)
+	case floatFxPicker:
+		return a.fxPickerRect(w, h)
+	case floatColorWheel:
+		return a.icColorWheelRect(w, h)
+	case floatCM:
+		return a.cmPanelRect(w, h)
+	case floatEvidence:
+		return a.evidPanelRect(w, h)
+	case floatEvidInspector:
+		return a.evidInspectorRect(w, h)
+	case floatTimer:
+		return a.timerPanelRect(w, h)
+	case floatLogin:
+		return a.loginPanelRect(w, h)
+	case floatPairPopup:
+		return a.pairPopPanelRect(w, h)
+	case floatModcall:
+		return a.modcallPanelRect(w, h)
+	case floatMessages:
+		return a.msgPanelRect(w, h)
+	case floatBan:
+		return a.banBoxRect(w, h)
+	case floatTornTab:
+		if r, ok := a.tornTabRect(tornTabTable[id.item].key, w, h); ok && r.W >= classicMinPx && r.H >= classicMinPx {
+			return r
+		}
+	case floatPieces:
+		return a.toolboxPiecesRect(w, h)
+	case floatPalette:
+		return sdl.Rect{W: w, H: h} // a click outside closes it, so it owns the whole window
+	case floatInvite:
+		return a.inviteToastRect(w)
+	case floatHotkeys:
+		return a.hkSheetRect(w, h)
+	}
+	return sdl.Rect{}
+}
+
+// floatMoving reports whether a window is being dragged or resized; it keeps the mouse even when the cursor outruns it.
+func (a *App) floatMoving(id floatID) bool {
+	busy := func(fw *floatWin) bool { return fw.dragging || fw.resizing }
+	switch id.layer {
+	case floatClient:
+		return busy(&a.clientWin) || a.clientPanning
+	case floatExtras:
+		return a.extrasDragging || a.extrasPressing || a.extrasResizing
+	case floatTornWidget:
+		return (a.extrasDetachDragging || a.extrasDetachResizing) && a.tornWidgetIndex(id.item) == a.extrasDetachIdx
+	case floatFavEmotes:
+		return a.favBoxDragging
+	case floatStyle:
+		return a.styleBoxDragging || a.styleBoxResizing
+	case floatPair:
+		return busy(&a.pairWin)
+	case floatModDash:
+		return busy(&a.modWin)
+	case floatDebug:
+		return busy(&a.debugWin)
+	case floatCM:
+		return busy(&a.cmWin)
+	case floatEvidence:
+		return busy(&a.evidWin)
+	case floatEvidInspector:
+		return busy(&a.evidInspectorWin)
+	case floatTimer:
+		return busy(&a.timerWin)
+	case floatLogin:
+		return busy(&a.loginWin)
+	case floatPairPopup:
+		return busy(&a.pairPopWin)
+	case floatModcall:
+		return busy(&a.modcallWin)
+	case floatMessages:
+		return busy(&a.msgWin)
+	case floatBan:
+		return busy(&a.banWin)
+	case floatPieces:
+		return busy(&a.piecesWin)
+	case floatHotkeys:
+		return busy(&a.hkWin)
+	}
+	return false
+}
+
+// tornWidgetIndex finds an Extras widget's torn-off box in extrasDetached, or -1.
+func (a *App) tornWidgetIndex(widget int) int {
+	return slices.IndexFunc(a.extrasDetached, func(d detachedWidget) bool { return d.id == widget })
+}
+
+// updateFloatOrder drops closed windows from floatZ and puts newly opened ones on top.
+func (a *App) updateFloatOrder() {
+	a.floatZ = slices.DeleteFunc(a.floatZ, func(id floatID) bool { return !a.floatOpen(id) })
+	a.addOpenedFloats()
+}
+
+func (a *App) addOpenedFloats() {
+	add := func(id floatID) {
+		if a.floatOpen(id) && !slices.Contains(a.floatZ, id) {
+			a.floatZ = append(a.floatZ, id)
+		}
+	}
+	for l := floatNone + 1; l < floatPieces; l++ {
+		switch l {
+		case floatTornWidget:
+			for _, d := range a.extrasDetached {
+				if d.id >= 0 && d.id < len(a.extrasWidgets()) {
+					add(floatID{l, d.id})
+				}
+			}
+		case floatTornTab:
+			for i := range tornTabTable {
+				add(floatID{l, i})
+			}
+		default:
+			add(floatID{layer: l})
+		}
+	}
+}
+
+// raiseFloat brings a window to the front; the always-on-top ones aren't in floatZ and stay where they are.
+func (a *App) raiseFloat(id floatID) {
+	if i := slices.Index(a.floatZ, id); i >= 0 {
+		a.floatZ = append(slices.Delete(a.floatZ, i, i+1), id)
+	}
+}
+
+// movingFloat returns the window being dragged or resized, else floatNone. A window closed mid-drag keeps its flag, so
+// only open ones count.
+func (a *App) movingFloat() floatID {
+	if a.extrasSurfaceLive() {
+		for _, id := range a.floatZ {
+			if a.floatMoving(id) && a.floatOpen(id) {
+				return id
+			}
+		}
+	}
+	for l := floatPieces; l < floatLayerCount; l++ {
+		if id := (floatID{layer: l}); a.floatMoving(id) && a.floatOpen(id) {
+			return id
+		}
+	}
+	return floatID{}
+}
+
+// floatAtCursor returns the topmost window under the cursor, else floatNone.
+func (a *App) floatAtCursor(w, h int32) floatID {
+	mx, my := a.ctx.mouseX, a.ctx.mouseY
+	live := a.extrasSurfaceLive()
+	for l := floatLayerCount - 1; l >= floatPieces; l-- {
+		if l == floatPieces && !live {
+			continue
+		}
+		if id := (floatID{layer: l}); a.floatOpen(id) && pointIn(mx, my, a.floatRect(id, w, h)) {
+			return id
+		}
+	}
+	if !live {
+		return floatID{}
+	}
+	for _, id := range slices.Backward(a.floatZ) {
+		if a.floatOpen(id) && pointIn(mx, my, a.floatRect(id, w, h)) {
+			return id
+		}
+	}
+	return floatID{}
+}
+
+// findMouseOwner settles which window has the mouse for this frame: the one being moved, else the one a held press
+// began in, else the topmost one under the cursor. A new press also brings that window to the front. It runs before any
+// screen draws, so a window opened by a click can't also receive that click, and dragging a slider across another
+// window can't press that one.
+func (a *App) findMouseOwner(w, h int32) {
+	c := a.ctx
+	a.updateFloatOrder()
+	wasHeld := a.mouseHeld
+	a.mouseHeld = c.mouseDown
+	if moving := a.movingFloat(); moving.layer != floatNone {
+		a.mouseOwner = moving
+	} else if !c.mouseDown || !wasHeld {
+		a.mouseOwner = a.floatAtCursor(w, h)
+	}
+	// A quick click can arrive pressed and released within one frame.
+	newPress := (c.mouseDown || c.clicked) && !wasHeld
+	if newPress && !a.aboveFloats() {
+		a.raiseFloat(a.mouseOwner)
+	}
+}
+
+// aboveFloats reports whether a menu, picker or open dropdown over the windows takes a press at the cursor.
+func (a *App) aboveFloats() bool {
+	c := a.ctx
+	return c.overlayFenced(c.mouseX, c.mouseY) || (c.modalOn && !a.layoutEdit)
+}
+
+// ownsMouse reports whether floating window id may react to the mouse; every other one draws with it hidden.
+func (a *App) ownsMouse(id floatID) bool {
+	// An open dropdown already blocks every other widget, and its own window must see the click that closes it.
+	return a.ctx.ddOpen != "" || id == a.mouseOwner
+}
+
+// closeFrontFloat closes the frontmost window that Esc can close and reports whether there was one.
+func (a *App) closeFrontFloat() bool {
+	a.updateFloatOrder()
+	for _, id := range slices.Backward(a.floatZ) {
+		switch id.layer {
+		case floatExtras:
+			a.showWidgets = false
+		case floatStyle:
+			a.showStyleBox = false
+		case floatPair:
+			a.showPair = false
+		case floatModDash:
+			a.showModDash = false
+		case floatDebug:
+			a.showDebugPanel = false
+		case floatFxPicker:
+			a.showFxPicker = false
+		case floatColorWheel:
+			a.showICColorWheel = false
+		case floatCM:
+			a.showCMPanel = false
+		case floatEvidence:
+			a.showEvid = false
+		case floatTimer:
+			a.showTimer = false
+		case floatLogin:
+			a.showLogin = false
+		case floatPairPopup:
+			a.pairPopupOpen = false
+		case floatModcall:
+			a.showModcall = false
+		case floatMessages:
+			a.showMessages = false
+		default:
+			continue
+		}
+		return true
+	}
+	return false
+}

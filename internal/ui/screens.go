@@ -248,9 +248,8 @@ func (a *App) drawCourtroom(w, h int32) {
 	// While the pointer is over the Extras box, this pass runs pointer-blind so a click can't also land on the scene or
 	// log.
 	if a.boxFencesPointer(w, h) {
-		c.fencePointer()
+		defer c.restorePointer(c.hidePointer())
 	}
-	defer c.unfencePointer()
 	// Rects published during this pass release when it returns, because the post-courtroom overlays paint above the
 	// toolbox and must not inherit them. A mark, not a clear, lets the menu bar outlive this pass.
 	fenceMark := c.overlayFenceMark()
@@ -378,7 +377,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// The strip replays the paint decision taken at the top, because this pass can force-stop the classic editor.
 	a.drawTabBarInPass(w, h)
 	if a.classicEdit {
-		a.drawTornTabs(w, h)
+		a.drawTornTabsWhileEditing(w, h)
 		a.drawMessagesSlotGhost(w, h) // Group Chat panel: inert placeholder so the editor gives it handles
 		a.drawClassicEditor(w, h)
 	}

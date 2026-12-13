@@ -300,11 +300,14 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	}
 	// A dialog or menu on top takes the pointer from everything under it.
 	overlay := ward.addOpen || ward.moveMenu || ward.moreMenu
+	mouse := c.pointer()
 	if overlay {
-		c.fencePointer()
+		c.hidePointer()
 	}
 	if a.drawWardrobeBanner(panel) {
-		c.unfencePointer()
+		if overlay {
+			c.restorePointer(mouse)
+		}
 		return
 	}
 	body := sdl.Rect{X: panel.X + 1, Y: panel.Y + wardBannerH, W: panel.W - 2, H: panel.H - wardBannerH - 1}
@@ -314,7 +317,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	content := sdl.Rect{X: body.X + drawerW, Y: body.Y + 1, W: body.W - drawerW, H: body.H - 1}
 	a.drawWardrobeContent(content)
 	if overlay {
-		c.unfencePointer()
+		c.restorePointer(mouse)
 		switch {
 		case ward.addOpen:
 			a.drawWardrobeAdd(panel)
