@@ -4,6 +4,32 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.3.0-rc.1 - 2026-12-14
+
+A test build for v2.3.0. Only players with **Include pre-releases** switched on
+get this update. It changes how windows, buttons and sliders react to the mouse,
+so please report anything that no longer responds to a click.
+
+### Windows
+- **Clicks no longer go through a window.** With two windows over each other,
+  such as Pair and Restyle, one click could press buttons in both. Now only the
+  front one reacts.
+- **Clicking a window brings it to the front**, and a newly opened window starts
+  there.
+- Esc closes the front window first.
+- Windows behind the quit question can no longer be clicked.
+
+### Buttons and sliders
+- **A button only reacts if you pressed the mouse on it.** Letting go over a
+  button after selecting text no longer presses it, and sliding off a button
+  before letting go cancels the click. Checkboxes, dropdowns and list rows work
+  the same way.
+- Sliders and scrollbars no longer jump when you grab them near the edge of the
+  handle, or when a drag from somewhere else passes over them.
+- Buttons darken while held, and checkboxes light up under the mouse.
+- The mouse cursor changes over text fields and over the edges and corners that
+  resize something.
+
 ## v2.2.0 - 2026-12-13
 
 Play several characters on one server over one connection, see and complete a
