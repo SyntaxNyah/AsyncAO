@@ -7,8 +7,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
-const commandHintLimit = 8
-
 // commandSession is a session that has joined a server with the given features; sent collects what it sends.
 func commandSession(sent *[]string, features ...string) *Session {
 	s := NewSession(func(p protocol.Packet) error {
@@ -88,7 +86,7 @@ func TestCommandHints(t *testing.T) {
 		{"/unknown x", nil, ""},
 		{"hello", nil, ""},
 	} {
-		hints := s.CommandHints(tc.line, commandHintLimit)
+		hints := s.CommandHints(tc.line)
 		if !slices.Equal(hintTexts(hints), tc.texts) {
 			t.Errorf("%q offers %q, want %q", tc.line, hintTexts(hints), tc.texts)
 			continue
@@ -100,7 +98,7 @@ func TestCommandHints(t *testing.T) {
 
 	// A new list replaces the old one, as after a logout.
 	s.HandlePacket(protocol.NewPacket("CML", `{"name":"pm","forms":[]}`))
-	if got := hintTexts(s.CommandHints("/", commandHintLimit)); !slices.Equal(got, []string{"/pm"}) {
+	if got := hintTexts(s.CommandHints("/")); !slices.Equal(got, []string{"/pm"}) {
 		t.Errorf("after the new list: %q", got)
 	}
 }

@@ -171,7 +171,8 @@ command:
 
 Argument types are `text number yes_no choice duration person` or any other name
 the server defines; optional keys are `optional rest secret default choices min
-max`. The list drives the hints above the OOC field (Tab or a click takes one)
+max`. The list drives the hints above the OOC field (wheel or Up/Down to go
+through them, Tab or a click takes one)
 and the command palette. It is only a help: the server checks every command.
 
 ## Several players on one connection (`several_players`, Akashi)

@@ -2,31 +2,74 @@ package ui
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // Help while a slash command is typed into an OOC field, from the list the server sent (courtroom.Session.Commands).
-// Tab or a click takes a row; on a server without the list nothing shows and Tab moves on as always.
+// The wheel and Up/Down go through the rows, and Tab or a click takes one. On a server without the list nothing shows
+// and the keys keep their usual meaning.
 
 const (
-	commandHintRows = 8
-	commandHintRowH = int32(22)
-	commandHintPad  = int32(4)
-	commandHintGap  = int32(2) // between the rows and the field
-	commandHintMinW = int32(360)
-	commandHintSepW = int32(14) // between a row's text and its explanation
+	commandHintRows = 8 // rows in view, the usage rows included
+	// commandHintUsageRows caps the usage rows that stay in view under a list of values.
+	commandHintUsageRows = 3
+	commandHintWheelRows = 3 // rows per wheel step
+	commandHintRowH      = int32(22)
+	commandHintPad       = int32(4)
+	commandHintGap       = int32(2) // between the rows and the field
+	commandHintMinW      = int32(360)
+	commandHintSepW      = int32(14) // between a row's text and its explanation
+	commandHintScrollID  = "cmdhints"
 )
 
 // commandHints is the state of the help shown for one tab's OOC line.
 type commandHints struct {
-	rows []courtroom.CommandHint
-	line string
+	// list scrolls; usage stays below it.
+	list, usage []courtroom.CommandHint
+	// selected is the row Tab takes, top the first one in view; both index list.
+	selected, top int
+	line          string
 	// stale asks for new rows although the line is the same: the commands or the players changed.
 	stale bool
-	// panel is where the rows were last drawn, for clicks on the next frame; W is 0 while none show.
+	// panel is where the help was last drawn, for input on the next frame; W is 0 while none shows.
 	panel sdl.Rect
 	// field is the focused OOC field's rect this frame, W 0 when none is focused.
 	field sdl.Rect
+}
+
+// set splits the rows: those that can be taken scroll, and the explanations after them stay in view. With nothing to
+// take, the explanations are the list.
+func (h *commandHints) set(line string, rows []courtroom.CommandHint) {
+	takeable := 0
+	for takeable < len(rows) && rows[takeable].Line != "" {
+		takeable++
+	}
+	if takeable == 0 {
+		takeable = len(rows)
+	}
+	h.list, h.usage = rows[:takeable], rows[takeable:min(len(rows), takeable+commandHintUsageRows)]
+	if line != h.line {
+		h.selected, h.top = 0, 0
+	}
+	h.line, h.stale = line, false
+	h.selected = value.Clamp(h.selected, 0, max(len(h.list)-1, 0))
+	h.scrollTo(h.top)
+}
+
+// inView is how many list rows show at once.
+func (h *commandHints) inView() int { return min(len(h.list), commandHintRows-len(h.usage)) }
+
+func (h *commandHints) scrollTo(top int) { h.top = value.Clamp(top, 0, len(h.list)-h.inView()) }
+
+// selectRow moves the selection and scrolls only as far as needed to show it.
+func (h *commandHints) selectRow(row int) {
+	h.selected = value.Clamp(row, 0, len(h.list)-1)
+	if h.selected < h.top {
+		h.scrollTo(h.selected)
+	} else if h.selected >= h.top+h.inView() {
+		h.scrollTo(h.selected - h.inView() + 1)
+	}
 }
 
 func isOOCField(id string) bool { return id == "ooc" || id == "oocmsg" }
@@ -38,42 +81,58 @@ func (a *App) noteOOCField(id string, r sdl.Rect) {
 	}
 }
 
-// currentCommandHints is recomputed only when something changed, so an idle frame does no work.
-func (a *App) currentCommandHints() []courtroom.CommandHint {
+// updateCommandHints reports whether there is help for the line. An unchanged line does no work.
+func (a *App) updateCommandHints() bool {
 	if a.sess == nil || !isOOCField(a.ctx.focusID) {
-		return nil
+		return false
 	}
-	h := &a.cmdHints
-	if h.stale || h.line != a.oocInput {
-		h.rows = a.sess.CommandHints(a.oocInput, commandHintRows)
-		h.line, h.stale = a.oocInput, false
+	if h := &a.cmdHints; h.stale || h.line != a.oocInput {
+		h.set(a.oocInput, a.sess.CommandHints(a.oocInput))
 	}
-	return h.rows
+	return len(a.cmdHints.list) > 0
 }
 
-// handleCommandHints takes a row by Tab or click. It runs before the screens draw, so neither reaches anything else.
+// handleCommandHints runs before the screens draw, so the input it uses reaches nothing else.
 func (a *App) handleCommandHints() {
-	c := a.ctx
-	panel := a.cmdHints.panel
-	a.cmdHints.field = sdl.Rect{}
-	rows := a.currentCommandHints()
-	if len(rows) == 0 || panel.W == 0 {
+	c, h := a.ctx, &a.cmdHints
+	h.field = sdl.Rect{}
+	if !a.updateCommandHints() || h.panel.W == 0 {
 		return
 	}
-	if c.hovering(panel) {
+	if c.hovering(h.panel) {
 		a.logSelPressed = false // a press here must not start a selection in the log underneath
+		if c.wheelY != 0 {
+			h.scrollTo(h.top - int(c.wheelY)*commandHintWheelRows)
+			c.wheelY, c.wheelTaken = 0, true
+		}
 		if c.clicked {
 			c.clicked = false
-			if i := int((c.mouseY - panel.Y - commandHintPad) / commandHintRowH); i >= 0 && i < len(rows) {
-				a.takeCommandHint(rows[i])
+			row := (c.mouseY - h.panel.Y - commandHintPad) / commandHintRowH
+			list := a.commandHintListRect()
+			// The press counts too: letting go of the scrollbar over a row must not take it.
+			if pointIn(c.mouseX, c.mouseY, list) && pointIn(c.downX, c.downY, list) {
+				a.takeCommandHint(h.list[h.top+int(row)])
 			}
 			return
 		}
 	}
-	// Values come before the rows that only explain, so the first row says whether Tab has something to take.
-	if c.tabPressed && !c.tabShift && rows[0].Line != "" {
+	if h.list[0].Line == "" {
+		return // nothing to choose from, only explanations
+	}
+	// While sent lines are being recalled, Up and Down go on doing that.
+	if a.oocRecallIdx == -1 {
+		switch c.keyPressed {
+		case sdl.K_UP:
+			h.selectRow(h.selected - 1)
+			c.keyPressed = 0
+		case sdl.K_DOWN:
+			h.selectRow(h.selected + 1)
+			c.keyPressed = 0
+		}
+	}
+	if c.tabPressed && !c.tabShift {
 		c.tabPressed = false
-		a.takeCommandHint(rows[0])
+		a.takeCommandHint(h.list[h.selected])
 	}
 }
 
@@ -82,39 +141,74 @@ func (a *App) takeCommandHint(hint courtroom.CommandHint) {
 		return
 	}
 	a.oocInput = hint.Line
+	a.oocRecallIdx = -1   // a taken hint is a new draft
 	a.ctx.caretField = "" // the caret goes to the end of the new line
 }
 
-// drawCommandHints draws the rows above the OOC field, or below it when there is no room.
+// commandHintListRect is the scrolling rows' part of the panel, without the scrollbar.
+func (a *App) commandHintListRect() sdl.Rect {
+	h := &a.cmdHints
+	r := sdl.Rect{X: h.panel.X + commandHintPad, Y: h.panel.Y + commandHintPad, W: h.panel.W - 2*commandHintPad, H: int32(h.inView()) * commandHintRowH}
+	if h.inView() < len(h.list) {
+		r.W -= scrollBarW + scrollBarGap
+	}
+	return r
+}
+
+// drawCommandHints draws the help above the OOC field, or below it when there is no room.
 func (a *App) drawCommandHints(w, h int32) {
-	c := a.ctx
-	a.cmdHints.panel = sdl.Rect{}
-	field := a.cmdHints.field
-	rows := a.currentCommandHints()
-	if field.W == 0 || len(rows) == 0 || a.paletteOpen {
+	c, hints := a.ctx, &a.cmdHints
+	hints.panel = sdl.Rect{}
+	field := hints.field
+	if field.W == 0 || a.paletteOpen || !a.updateCommandHints() {
 		return
 	}
-	panel := sdl.Rect{X: field.X, W: max(field.W, commandHintMinW), H: int32(len(rows))*commandHintRowH + 2*commandHintPad}
+	rows := int32(hints.inView() + len(hints.usage))
+	panel := sdl.Rect{X: field.X, W: max(field.W, commandHintMinW), H: rows*commandHintRowH + 2*commandHintPad}
 	panel.X = max(min(panel.X, w-panel.W), 0)
 	panel.Y = field.Y - panel.H - commandHintGap
 	if panel.Y < 0 {
 		panel.Y = min(field.Y+field.H+commandHintGap, max(h-panel.H, 0))
 	}
-	a.cmdHints.panel = panel
+	hints.panel = panel
 	c.Fill(panel, ColBackground)
 	c.Border(panel, ColAccent)
-	for i, row := range rows {
-		r := sdl.Rect{X: panel.X + commandHintPad, Y: panel.Y + commandHintPad + int32(i)*commandHintRowH, W: panel.W - 2*commandHintPad, H: commandHintRowH}
-		ink := ColText
-		if row.Line == "" {
-			ink = ColTextDim
-		} else if i == 0 || c.hovering(r) {
+
+	list := a.commandHintListRect()
+	if hidden := len(hints.list) - hints.inView(); hidden > 0 {
+		track := sdl.Rect{X: list.X + list.W + scrollBarGap, Y: list.Y, W: scrollBarW, H: list.H}
+		was := int32(hints.top) * commandHintRowH
+		now := c.VScrollbar(commandHintScrollID, track, was, int32(len(hints.list))*commandHintRowH, list.H)
+		if now != was {
+			hints.scrollTo(int((now + commandHintRowH/2) / commandHintRowH))
+		}
+	}
+	row := sdl.Rect{X: list.X, Y: list.Y, W: list.W, H: commandHintRowH}
+	for i := hints.top; i < hints.top+hints.inView(); i++ {
+		a.drawCommandHint(row, hints.list[i], i == hints.selected)
+		row.Y += commandHintRowH
+	}
+	row.W = panel.W - 2*commandHintPad
+	for _, usage := range hints.usage {
+		a.drawCommandHint(row, usage, false)
+		row.Y += commandHintRowH
+	}
+}
+
+func (a *App) drawCommandHint(r sdl.Rect, hint courtroom.CommandHint, selected bool) {
+	c := a.ctx
+	ink := ColTextDim
+	if hint.Line != "" {
+		ink = ColText
+		if selected {
 			c.Fill(r, ColPanelHi)
+		} else if c.hovering(r) {
+			c.Fill(r, ColPanel)
 		}
-		c.LabelClipped(r.X+commandHintPad, r.Y+commandHintGap, r.W-2*commandHintPad, row.Text, ink)
-		used := c.TextWidth(row.Text) + commandHintSepW + 2*commandHintPad
-		if row.Detail != "" && used < r.W {
-			c.LabelClipped(r.X+used, r.Y+commandHintGap, r.W-used, row.Detail, ColTextDim)
-		}
+	}
+	c.LabelClipped(r.X+commandHintPad, r.Y+commandHintGap, r.W-2*commandHintPad, hint.Text, ink)
+	used := c.TextWidth(hint.Text) + commandHintSepW + 2*commandHintPad
+	if hint.Detail != "" && used < r.W {
+		c.LabelClipped(r.X+used, r.Y+commandHintGap, r.W-used, hint.Detail, ColTextDim)
 	}
 }

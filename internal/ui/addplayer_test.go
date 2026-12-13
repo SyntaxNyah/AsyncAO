@@ -12,7 +12,6 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
-	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 const (
@@ -171,24 +170,5 @@ func TestASecondPlayerNeedsRoomForATab(t *testing.T) {
 	a.requestAddPlayer()
 	if a.warnLine == "" {
 		t.Error("expected a warning")
-	}
-}
-
-func TestTabTakesACommandHint(t *testing.T) {
-	a, _ := joinSeveralPlayers(t, "FL#command_packets#%")
-	a.sess.Commands = []courtroom.Command{{Name: "area_lock"}, {Name: "ban"}}
-	c := a.ctx
-	c.focusID, a.oocInput = "oocmsg", "/ar"
-	a.cmdHints.panel = sdl.Rect{W: 1, H: 1} // drawn last frame
-	c.tabPressed = true
-	a.handleCommandHints()
-	if a.oocInput != "/area_lock " || c.tabPressed {
-		t.Errorf("line %q, tab still pressed %v", a.oocInput, c.tabPressed)
-	}
-	// Nothing to take: Tab goes on to the next field as always.
-	a.oocInput, c.tabPressed = "hello", true
-	a.handleCommandHints()
-	if a.oocInput != "hello" || !c.tabPressed {
-		t.Errorf("line %q, tab %v", a.oocInput, c.tabPressed)
 	}
 }

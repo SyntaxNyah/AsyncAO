@@ -86,9 +86,9 @@ type CommandHint struct {
 	Detail string
 }
 
-// CommandHints answers what can follow in line, at most limit rows: commands while the name is typed, then the values
-// of the argument under way and how the command is used. A line that is no known command has none.
-func (s *Session) CommandHints(line string, limit int) []CommandHint {
+// CommandHints answers what can follow in line: commands while the name is typed, then the values of the argument under
+// way and, after them, how the command is used. A line that is no known command has none.
+func (s *Session) CommandHints(line string) []CommandHint {
 	typed, ok := strings.CutPrefix(line, commandPrefix)
 	if !ok || len(s.Commands) == 0 {
 		return nil
@@ -96,7 +96,7 @@ func (s *Session) CommandHints(line string, limit int) []CommandHint {
 	name, rest, hasArguments := strings.Cut(typed, " ")
 	name = strings.ToLower(name)
 	if !hasArguments {
-		return s.nameHints(name, limit)
+		return s.nameHints(name)
 	}
 	i := slices.IndexFunc(s.Commands, func(c Command) bool { return c.Name == name || slices.Contains(c.Aliases, name) })
 	if i < 0 {
@@ -125,17 +125,12 @@ func (s *Session) CommandHints(line string, limit int) []CommandHint {
 			}
 		}
 	}
-	// The usage rows matter more than a long list of values, so they keep their place.
-	usages = usages[:min(len(usages), limit)]
-	return append(values[:min(len(values), limit-len(usages))], usages...)
+	return append(values, usages...)
 }
 
-func (s *Session) nameHints(prefix string, limit int) []CommandHint {
+func (s *Session) nameHints(prefix string) []CommandHint {
 	var hints []CommandHint
 	for _, command := range s.Commands {
-		if len(hints) == limit {
-			break
-		}
 		name := command.Name
 		if !strings.HasPrefix(name, prefix) {
 			i := slices.IndexFunc(command.Aliases, func(alias string) bool { return strings.HasPrefix(alias, prefix) })
