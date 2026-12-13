@@ -223,7 +223,7 @@ func (a *App) drawPalette(w, h int32) {
 		if hintW := r.W - 12 - labW - 14; hintW > 60 {
 			c.LabelClipped(r.X+6+labW+14, r.Y+3, hintW, m.hint, ColTextDim)
 		}
-		if c.clicked && c.hovering(r) {
+		if c.ClickedIn(r) {
 			a.runPaletteMatch(m)
 			c.clicked = false
 			return

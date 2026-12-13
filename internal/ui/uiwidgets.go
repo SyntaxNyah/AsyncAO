@@ -156,6 +156,25 @@ func (c *Ctx) devTextWidthWeight(f *ttf.Font, text string, bold bool) (int32, bo
 	return int32(w), true
 }
 
+// pressedShadePct darkens a control's hover colour while the mouse button holds it down.
+const pressedShadePct = 75
+
+// pressedIn reports whether the held mouse button went down inside r.
+func (c *Ctx) pressedIn(r sdl.Rect) bool {
+	return c.mouseDown && pointIn(c.downX, c.downY, r)
+}
+
+// faceColor is a clickable control's fill: idle, hovered, or held down.
+func (c *Ctx) faceColor(r sdl.Rect, idle, hover sdl.Color) sdl.Color {
+	switch {
+	case !c.hovering(r):
+		return idle
+	case c.pressedIn(r):
+		return scaleColor(hover, pressedShadePct)
+	}
+	return hover
+}
+
 // Button draws a clickable button; returns true on click.
 func (c *Ctx) Button(r sdl.Rect, label string) bool {
 	return c.ButtonCol(r, label, ColPanel, ColPanelHi, ColAccent, ColText)
@@ -165,11 +184,7 @@ func (c *Ctx) Button(r sdl.Rect, label string) bool {
 // themed panel can colour its own buttons. Same look, click semantics and cost
 // as Button; Button is just ButtonCol in the stock palette.
 func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.Color) bool {
-	hover := c.hovering(r)
-	col := bg
-	if hover {
-		col = hoverBg
-	}
+	col := c.faceColor(r, bg, hoverBg)
 	// A non-sharp chrome shape draws 9-sliced alpha masks and insets the label by shapeLabelInset so glyphs avoid the
 	// corner curve. Sharp, or before the masks are resident, draws plain Fill+Border+label.
 	shaped := !c.sharp() && c.shapeMaskReady
@@ -196,7 +211,7 @@ func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.
 		}
 		c.blitLabel(t, x, r.Y+(r.H-lh)/2, w)
 	}
-	return hover && c.clicked
+	return c.ClickedIn(r)
 }
 
 // Checkbox draws a toggle; returns the (possibly flipped) value. checkboxBoxPx is the tick box side, checkboxLabelGapPx
@@ -276,8 +291,17 @@ func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
 	if c.muted {
 		frame, tick, text = ColPanelHi, ColPanelHi, ColTextDim
 	}
+	labelX := x + box + checkboxLabelGapPx
+	// Honour the container's right edge; unbracketed callers get the label back verbatim.
+	shown, fit := c.fitRowLabel(labelX, label)
+	w := c.Label(labelX, y, shown, text)
+	hit := sdl.Rect{X: x, Y: y, W: box + checkboxLabelGapPx + w, H: box}
 	r := sdl.Rect{X: x, Y: y, W: box, H: box}
-	c.Fill(r, ColPanel)
+	face := ColPanel
+	if !c.muted {
+		face = c.faceColor(hit, ColPanel, ColPanelHi)
+	}
+	c.Fill(r, face)
 	c.Border(r, frame)
 	if value {
 		inner := sdl.Rect{
@@ -286,15 +310,10 @@ func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
 		}
 		c.Fill(inner, tick)
 	}
-	labelX := x + box + checkboxLabelGapPx
-	// Honour the container's right edge; unbracketed callers get the label back verbatim.
-	shown, fit := c.fitRowLabel(labelX, label)
-	w := c.Label(labelX, y, shown, text)
-	hit := sdl.Rect{X: x, Y: y, W: box + checkboxLabelGapPx + w, H: box}
 	if !fit {
 		c.Tooltip(hit, label) // the sentence the row could not fit is one hover away
 	}
-	if !c.muted && c.hovering(hit) && c.clicked {
+	if !c.muted && c.ClickedIn(hit) {
 		return !value
 	}
 	return value
@@ -388,7 +407,7 @@ func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
 	}
 	box := checkboxBoxPx
 	b := sdl.Rect{X: r.X, Y: checkboxBoxY(r), W: box, H: box}
-	c.Fill(b, ColPanel)
+	c.Fill(b, c.faceColor(r, ColPanel, ColPanelHi))
 	c.Border(b, ColAccent)
 	if value {
 		inner := sdl.Rect{
@@ -403,7 +422,7 @@ func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
 	// The hit area is the theme's rect, not the ink, so a truncated label does not shrink the click target. The click
 	// is consumed because AO2 design rects can overlap (aceattorney2x guard and additive overlap by 58 px) and
 	// immediate mode would otherwise fire both.
-	if c.hovering(r) && c.clicked {
+	if c.ClickedIn(r) {
 		c.clicked = false
 		return !value
 	}
@@ -655,6 +674,9 @@ func editStep(value string, caret int, in editInput) (string, int) {
 func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string, mask bool, fb fieldOpts) (string, bool) {
 	c.fieldSeq = append(c.fieldSeq, id) // Tab-cycle order = draw order
 	hover := c.hovering(r)
+	if hover {
+		c.cursor = sdl.CursorText
+	}
 	// Out-of-band changes (macro fill, palette template, own-echo IC clear) enter the history here so Ctrl+Z restores
 	// them (fieldhistory.go).
 	hist := c.fieldTrack(id, value)
@@ -1263,7 +1285,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	c.Label(r.X+r.W-14, r.Y+(r.H-int32(c.chromeFace().Height()))/2, "▾", ColTextDim)
 
 	if !open {
-		if c.hovering(r) && c.clicked {
+		if c.ClickedIn(r) {
 			c.ddOpen = id
 			c.ddScroll = 0
 		}
@@ -1534,6 +1556,7 @@ func (c *Ctx) drawTooltip(w, h int32) {
 }
 
 func (c *Ctx) FinishFrame() {
+	c.applyCursor()
 	for i := range c.ddDraws {
 		d := &c.ddDraws[i]
 		c.Fill(d.list, ColPanel)
@@ -1591,6 +1614,31 @@ func (c *Ctx) WrapText(s string, maxW int32, maxLines int) []string {
 	return append(lines, line)
 }
 
+// thumbDrag is a slider's or scrollbar's geometry along the axis its thumb moves on.
+type thumbDrag struct {
+	mouse, press int32 // the cursor now, and where the button went down
+	track, thumb int32 // the track's start and the thumb's length
+	span         int32 // how far the thumb can travel
+}
+
+// dragThumb returns the value after this frame's drag. Only a press that began on the control takes it. A press on the
+// thumb moves it from where it is; one on the bare track brings the thumb's centre there first.
+func (c *Ctx) dragThumb(id string, grab sdl.Rect, value, maxVal int32, d thumbDrag) int32 {
+	if !c.mouseDown || d.span <= 0 {
+		return value
+	}
+	if c.dragID == "" && c.hovering(grab) && c.pressedIn(grab) {
+		c.dragID, c.dragFrom = id, value
+		if at := d.press - d.track - value*d.span/maxVal; at < 0 || at >= d.thumb {
+			c.dragFrom = hvalue.Clamp(d.press-d.track-d.thumb/2, 0, d.span) * maxVal / d.span
+		}
+	}
+	if c.dragID != id {
+		return value
+	}
+	return hvalue.Clamp(c.dragFrom+(d.mouse-d.press)*maxVal/d.span, 0, maxVal)
+}
+
 // VScrollbar draws a proportional vertical scrollbar and returns the scroll offset, updated by thumb drags: pressing
 // the track centres the thumb there. content and visible are pixel heights; the result is clamped to [0,
 // content-visible]. Draws nothing when everything fits.
@@ -1611,14 +1659,7 @@ func (c *Ctx) VScrollbar(id string, track sdl.Rect, scroll, content, visible int
 	span := track.H - thumbH
 
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y, W: track.W + 2*scrollGrabSlopPx, H: track.H}
-	if c.mouseDown && (c.dragID == id || (c.dragID == "" && c.hovering(grab))) {
-		c.dragID = id
-		if span > 0 {
-			pos := c.mouseY - track.Y - thumbH/2
-			pos = hvalue.Clamp(pos, 0, span)
-			scroll = pos * maxScroll / span
-		}
-	}
+	scroll = c.dragThumb(id, grab, scroll, maxScroll, thumbDrag{mouse: c.mouseY, press: c.downY, track: track.Y, thumb: thumbH, span: span})
 
 	c.Fill(track, ColPanel)
 	thumbY := track.Y + scroll*span/maxScroll
@@ -1646,14 +1687,7 @@ func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
 		span = 0
 	}
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y - scrollGrabSlopPx, W: track.W + 2*scrollGrabSlopPx, H: track.H + 2*scrollGrabSlopPx}
-	if c.mouseDown && (c.dragID == id || (c.dragID == "" && c.hovering(grab))) {
-		c.dragID = id
-		if span > 0 {
-			pos := c.mouseX - track.X - sliderThumbW/2
-			pos = hvalue.Clamp(pos, 0, span)
-			value = pos * maxVal / span
-		}
-	}
+	value = c.dragThumb(id, grab, value, maxVal, thumbDrag{mouse: c.mouseX, press: c.downX, track: track.X, thumb: sliderThumbW, span: span})
 	// Wheel over the track nudges the value by 1/sliderWheelDivisor of the range, at least 1. Claiming the wheel keeps
 	// the page beneath from scrolling.
 	if !c.wheelTaken && c.wheelY != 0 && c.hovering(grab) {
@@ -1716,6 +1750,10 @@ func (c *Ctx) SetHoverPreview(on bool, delay time.Duration) {
 
 // Destroy frees cached textures and fonts.
 func (c *Ctx) Destroy() {
+	for i, cur := range c.cursors {
+		cur.Destroy()
+		c.cursors[i] = nil
+	}
 	c.purgeTextCache()
 	for _, s := range []*fontSet{&c.chatSet, &c.logSet} {
 		for _, f := range s.fonts {

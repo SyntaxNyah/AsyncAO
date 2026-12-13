@@ -61,8 +61,7 @@ func TestLobbyStarRemoveNoPanic(t *testing.T) {
 	// The SAME helper drawLobby uses. This was a duplicated literal and broke the
 	// moment the list's Refresh/Sort strip pushed the list down.
 	listTop := lobbyListTop(a.topChromeH())
-	ctx.mouseX, ctx.mouseY = pad+22+11, listTop+2+(rowH-6)/2
-	ctx.clicked = true
+	clickAt(ctx, pad+22+11, listTop+2+(rowH-6)/2)
 
 	// drawLobby has no internal recover (Frame's crash-log guard is above it and
 	// not on this call path), so the index panic would propagate and fail here —

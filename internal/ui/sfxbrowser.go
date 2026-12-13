@@ -213,7 +213,7 @@ func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 		a.previewSFX(name)
 		return
 	}
-	if !consumed && c.hovering(r) && c.clicked {
+	if !consumed && c.ClickedIn(r) {
 		a.selectSFXOverride(name)
 		a.warnLine = clampLine("SFX for your next message: " + name)
 		a.warnAt = a.now()

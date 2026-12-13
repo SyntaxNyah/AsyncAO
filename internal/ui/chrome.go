@@ -265,7 +265,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 			ring = ColAccent
 		}
 		c.Border(sw, ring)
-		if c.clicked && c.hovering(sw) {
+		if c.ClickedIn(sw) {
 			a.chromeEditSlot = i
 		}
 		c.TooltipAfter("chromeslot"+strconv.Itoa(i), sw, labels[i])

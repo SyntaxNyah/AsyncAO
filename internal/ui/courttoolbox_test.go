@@ -172,8 +172,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 
 	// Case 1 (the fixed path): real pointer over the row, a committed click. The
 	// checkbox must flip the piece to hidden — proof the panel gets real input.
-	c.mouseX, c.mouseY = rowX, rowY
-	c.clicked = true
+	clickAt(c, rowX, rowY)
 	a.findMouseOwner(w, h)
 	a.drawToolboxPieces(w, h)
 	if !a.panelHidden(firstID) {
@@ -188,8 +187,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	if a.panelHidden(firstID) {
 		t.Fatal("test setup: piece should be re-shown before the fenced case")
 	}
-	c.mouseX, c.mouseY = rowX, rowY
-	c.clicked = true
+	clickAt(c, rowX, rowY)
 	c.fencePointer() // what the courtroom pass did over the panel
 	a.drawToolboxPieces(w, h)
 	c.unfencePointer()
@@ -231,8 +229,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	// Case 1 (the edit-mode fence): modalOn set (as the editor's fence leaves it) —
 	// the checkbox must NOT toggle, because hovering() is blanked. This is exactly
 	// why a naive "just un-suppress the panel in edit" would ship a dead panel.
-	c.mouseX, c.mouseY = rowX, rowY
-	c.clicked = true
+	clickAt(c, rowX, rowY)
 	c.modalOn = true
 	a.drawToolboxPieces(w, h)
 	c.modalOn = false
@@ -242,8 +239,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 
 	// Case 2 (app.go's release path): clear modalOn around the draw, as the
 	// post-courtroom edit block does — the same click must now toggle the piece.
-	c.mouseX, c.mouseY = rowX, rowY
-	c.clicked = true
+	clickAt(c, rowX, rowY)
 	c.modalOn = false // app.go saves+clears modalOn while editing, then restores
 	a.findMouseOwner(w, h)
 	a.drawToolboxPieces(w, h)

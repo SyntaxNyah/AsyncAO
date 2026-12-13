@@ -100,7 +100,7 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 	c.Fill(sr, ColPanelHi)
 	c.IconLabel(sr, "★", ColStar)
 	c.Tooltip(sr, "Remove from favorites")
-	if c.hovering(sr) && c.clicked {
+	if c.ClickedIn(sr) {
 		a.juke.SetEntryFav(ref.pl, ref.e, false)
 	}
 
@@ -115,7 +115,7 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
 	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, ColText)
-	if c.hovering(titleHit) && c.clicked {
+	if c.ClickedIn(titleHit) {
 		a.jukePlay(e.URL)
 	}
 }

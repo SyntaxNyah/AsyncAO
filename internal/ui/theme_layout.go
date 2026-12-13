@@ -717,7 +717,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		c.Fill(swatch, sw)
 		c.Border(swatch, ColPanelHi)
 		a.icSwatchRect = swatch // the free-hex wheel anchors here (v1.52.0)
-		if a.icCustomOn && c.clicked && c.hovering(swatch) {
+		if a.icCustomOn && c.ClickedIn(swatch) {
 			a.showICColorWheel = !a.showICColorWheel // re-open to adjust (same as the classic row)
 		}
 		// Freeze the IC field's selection so a picked colour can wrap it (AO2's on_text_color_changed).

@@ -834,6 +834,9 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 // drawResizeGrip paints a bottom-right resize handle: a small plate with accent nicks up the diagonal.
 func (a *App) drawResizeGrip(grip sdl.Rect) {
 	c := a.ctx
+	if c.hovering(grip) {
+		c.cursor = sdl.CursorResizeCorner
+	}
 	c.Fill(grip, ColPanelHi)
 	for i := int32(0); i < 3; i++ { // dots along the bottom-right diagonal
 		d := 3 + i*4

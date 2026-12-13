@@ -123,17 +123,17 @@ func (a *App) handlePreviewInput() {
 	}
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
-	if c.clicked && c.hovering(detachB) {
+	if c.ClickedIn(detachB) {
 		a.toggleDetachPreview()
 		c.clicked = false
 		return
 	}
-	if c.clicked && c.hovering(pinB) {
+	if c.ClickedIn(pinB) {
 		a.togglePreviewPin()
 		c.clicked = false
 		return
 	}
-	if c.clicked && c.hovering(closeB) {
+	if c.ClickedIn(closeB) {
 		a.closeSpritePreview()
 		c.clicked = false
 		return
@@ -147,6 +147,9 @@ func (a *App) handlePreviewInput() {
 	// Corner-grip resize: drag vertically to change the height; width follows the art's aspect on the next draw. Claims
 	// the press before the body drag below.
 	grip := previewGripRect(box)
+	if c.hovering(grip) {
+		c.cursor = sdl.CursorResizeCorner
+	}
 	if c.mouseDown && !a.previewResize && !a.previewDrag && c.hovering(grip) {
 		a.previewResize = true
 		a.previewResizeFrom = c.mouseY
@@ -220,13 +223,13 @@ func (a *App) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 	}
 	c.Tooltip(minus, "Zoom out (or scroll the wheel over the box)")
 	c.Tooltip(plus, "Zoom in (or scroll the wheel) — at >1× move the mouse to pan. Drag the box to move it.")
-	if c.hovering(minus) && c.clicked {
+	if c.ClickedIn(minus) {
 		if a.previewZoom > 1 {
 			a.previewZoom--
 		}
 		c.clicked = false
 	}
-	if c.hovering(plus) && c.clicked {
+	if c.ClickedIn(plus) {
 		if a.previewZoom < previewZoomMax {
 			a.previewZoom++
 		}
@@ -496,6 +499,9 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	handle := sdl.Rect{X: vp.X + vp.W - 4, Y: vp.Y, W: 12, H: vp.H}
 	hot := c.hovering(handle)
 	grip := ColPanelHi
+	if hot {
+		c.cursor = sdl.CursorResizeWidth
+	}
 	if hot || a.dragVpDivider {
 		grip = ColAccent
 	}

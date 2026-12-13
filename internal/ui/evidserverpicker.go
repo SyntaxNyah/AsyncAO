@@ -192,7 +192,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		}
 		c.Border(rc, ColPanelHi)
 		c.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, ColTextDim)
-		if c.hovering(rc) && c.clicked {
+		if c.ClickedIn(rc) {
 			a.evidImage = name
 			a.evidServerPickerOpen = false
 		}

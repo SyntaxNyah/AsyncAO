@@ -161,7 +161,7 @@ func (a *App) drawReplayChapters(stage sdl.Rect, w int32) {
 			cur = "·" // already passed — a subtle progress tick
 		}
 		a.labelName(r.X+4, r.Y+3, r.W-8, cur+" "+ch.label, ColText) // CJK-safe (embeds showname / bg / music names)
-		if c.clicked && c.hovering(r) {
+		if c.ClickedIn(r) {
 			a.replayJumpTo(ch.idx)
 			a.replayChaptersOpen = false
 			return // the jump rebuilt the room — stop touching this frame's list

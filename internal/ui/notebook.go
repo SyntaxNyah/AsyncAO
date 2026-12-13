@@ -88,7 +88,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 				// ✕ on the hovered row only — zero chrome at rest.
 				x := sdl.Rect{X: row.X + row.W - 16, Y: y + 1, W: 14, H: lineH - 2}
 				c.Label(x.X+3, y+2, "✕", ColDanger)
-				if c.hovering(x) && c.clicked {
+				if c.ClickedIn(x) {
 					removeIdx = i
 				}
 			}

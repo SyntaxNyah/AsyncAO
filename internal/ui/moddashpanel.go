@@ -699,12 +699,12 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 		if checked {
 			c.Fill(sdl.Rect{X: cb.X + 4, Y: cb.Y + 4, W: cbSz - 8, H: cbSz - 8}, modDashChipOn)
 		}
-		if c.hovering(cb) && c.clicked {
+		if c.ClickedIn(cb) {
 			a.toggleModSelected(p.uid)
 			clickedCB = true
 		}
 	}
-	if !clickedCB && c.hovering(rrow) && c.clicked && p.uid != "" {
+	if !clickedCB && c.ClickedIn(rrow) && p.uid != "" {
 		a.modDashTargetUID = p.uid
 	}
 

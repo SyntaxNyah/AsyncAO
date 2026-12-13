@@ -1161,7 +1161,7 @@ func (a *App) drawICColorStrip(colorBox sdl.Rect) {
 	c.Fill(swatch, sw)
 	c.Border(swatch, ColPanelHi)
 	a.icSwatchRect = swatch // the free-hex wheel anchors here
-	if a.icCustomOn && c.clicked && c.hovering(swatch) {
+	if a.icCustomOn && c.ClickedIn(swatch) {
 		a.showICColorWheel = !a.showICColorWheel // re-open to adjust (re-picking "Custom…" in the dropdown doesn't fire changed)
 	}
 	colorDDW := colorBox.W - 32

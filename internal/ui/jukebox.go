@@ -360,7 +360,7 @@ func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
 	a.drawJukeKeyBadge(sdl.Rect{X: bx, Y: r.Y, W: 46, H: r.H}, pl.Key, fmt.Sprintf("p:%d", idx))
 	nameHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
 	c.LabelClipped(r.X+8, r.Y+6, nameHit.W-12, fmt.Sprintf("%s  (%d)", pl.Name, len(pl.Entries)), ColText)
-	if c.hovering(nameHit) && c.clicked {
+	if c.ClickedIn(nameHit) {
 		a.openJukePlaylist(idx)
 	}
 
@@ -514,7 +514,7 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 	c.Fill(sr, ColPanelHi)
 	c.IconLabel(sr, "★", starCol)
 	c.Tooltip(sr, "Favorite this song (★) — find it fast in the Favorites view")
-	if c.hovering(sr) && c.clicked {
+	if c.ClickedIn(sr) {
 		a.juke.SetEntryFav(a.jukeOpen, idx, !e.Fav)
 	}
 	label := e.Title
@@ -527,7 +527,7 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
 	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, ColText)
-	if c.hovering(titleHit) && c.clicked {
+	if c.ClickedIn(titleHit) {
 		a.jukePlay(e.URL)
 	}
 }

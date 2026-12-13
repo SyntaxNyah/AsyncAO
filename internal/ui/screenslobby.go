@@ -408,7 +408,7 @@ func (a *App) drawServerRow(e *network.ServerEntry, idx int, y, w int32) {
 		starCol = ColStar
 	}
 	c.IconLabel(starRect, "★", starCol)
-	if c.hovering(starRect) && c.clicked {
+	if c.ClickedIn(starRect) {
 		a.toggleFavorite(e)
 		return
 	}

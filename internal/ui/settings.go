@@ -493,7 +493,7 @@ func (a *App) drawSettings(w, h int32) {
 			col = ColAccent
 		}
 		c.LabelClipped(r.X+14, r.Y+8, r.W-20, name, col)
-		if c.hovering(r) && c.clicked {
+		if c.ClickedIn(r) {
 			settings.tab = i
 		}
 		navY += settNavItemH + 2
@@ -677,7 +677,7 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 		tw := c.TextWidth(tabName)
 		c.Label(r.X+6, r.Y+4, tabName, ColAccent)
 		c.LabelClipped(r.X+6+tw+10, r.Y+4, r.W-tw-24, m.label, ColText)
-		if c.clicked && c.hovering(r) {
+		if c.ClickedIn(r) {
 			jump(m)
 			c.clicked = false
 			return
@@ -695,7 +695,7 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 				c.Border(r, ColAccent)
 			}
 			c.LabelClipped(r.X+6, r.Y+4, r.W-12, "→ the "+settingsTabNames[mt]+" tab covers this — open it", ColAccent)
-			if enter || (c.clicked && c.hovering(r)) {
+			if enter || c.ClickedIn(r) {
 				settings.tab = mt
 				settings.search = ""
 				settings.indexBuilt = false

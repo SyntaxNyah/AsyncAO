@@ -38,6 +38,7 @@ func testOffsetApp(t *testing.T) *App {
 func offsetFrame(a *App, val *int, mx, my int32, click bool, wheel int32) {
 	a.ctx.BeginFrame(16 * time.Millisecond)
 	a.ctx.mouseX, a.ctx.mouseY = mx, my
+	a.ctx.downX, a.ctx.downY = mx, my
 	a.ctx.clicked = click
 	a.ctx.wheelY = wheel
 	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", *val, &a.pairOffXText); next != *val {

@@ -360,7 +360,7 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	}
 	c.IconLabel(star, "★", starCol)
 	c.Tooltip(star, "Favorite this background (saved per server)")
-	if c.hovering(star) && c.clicked {
+	if c.ClickedIn(star) {
 		if starred {
 			a.d.Prefs.RemoveFavBackground(a.serverKey, name)
 		} else {
@@ -375,7 +375,7 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 		a.previewBase = base
 		a.d.Manager.Media().Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (preview)
 	}
-	if c.hovering(cell) && c.clicked {
+	if c.ClickedIn(cell) {
 		a.bgPick.sel = name
 		a.bgPick.status = ""
 		a.previewBase = base

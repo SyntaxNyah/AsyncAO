@@ -444,6 +444,13 @@ type Ctx struct {
 
 	// cgo scratch rects: the address of a stack rect for Ren.Copy forces a heap escape per draw.
 	drawSrc, drawDst sdl.Rect
+
+	dragFrom int32 // a slider's or scrollbar's value when its drag began
+	// cursor is the shape this frame's widgets ask for; cursorShown is the one SDL shows. cursorHeld keeps it for as
+	// long as the button is down, since a drag often outruns the handle it started on.
+	cursor, cursorShown sdl.SystemCursor
+	cursorHeld          bool
+	cursors             [sdl.CursorCount]*sdl.Cursor
 }
 
 func loadEmbeddedFont(size int) (*ttf.Font, error) {
@@ -1460,6 +1467,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 // allocating.
 func (c *Ctx) BeginDraw() {
 	c.drawnFieldSeq, c.fieldSeq = c.fieldSeq, c.drawnFieldSeq[:0]
+	c.cursor = sdl.CursorArrow
 }
 
 // NextCaretFlip reports the time until the focused caret toggles (ok=false with no focus), so the loop can wake then.
@@ -1772,6 +1780,22 @@ type pointerState struct {
 
 func (c *Ctx) pointer() pointerState {
 	return pointerState{x: c.mouseX, y: c.mouseY, wheelY: c.wheelY, clicked: c.clicked, right: c.rightClicked, down: c.mouseDown}
+}
+
+// applyCursor shows the cursor shape this frame asked for. A shape the system lacks keeps the one on screen.
+func (c *Ctx) applyCursor() {
+	keep := c.cursorHeld && c.mouseDown
+	c.cursorHeld = c.mouseDown
+	if keep || c.cursor == c.cursorShown {
+		return
+	}
+	if c.cursors[c.cursor] == nil {
+		c.cursors[c.cursor] = sdl.CreateSystemCursor(c.cursor)
+	}
+	c.cursorShown = c.cursor
+	if cur := c.cursors[c.cursor]; cur != nil {
+		_ = sdl.SetCursor(cur)
+	}
 }
 
 // hidePointer makes the next widgets draw as if the mouse were absent and returns the state for restorePointer. The

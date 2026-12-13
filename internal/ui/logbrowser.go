@@ -399,7 +399,7 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 				c.Fill(rr, ColPanelHi)
 			}
 			a.labelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
-			if c.hovering(rr) && c.clicked {
+			if c.ClickedIn(rr) {
 				clicked = i
 			}
 		}

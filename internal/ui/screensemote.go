@@ -501,7 +501,7 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 			c.LabelClipped(btn.X+3, strip.Y+1, btn.W-6, label, ColText)
 		}
 	}
-	return c.hovering(btn) && c.clicked
+	return c.ClickedIn(btn)
 }
 
 // sendPairOrder issues /pairorder to reorder the active group roster; op is front, back, up or down.

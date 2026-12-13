@@ -309,7 +309,7 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 	editing := a.classicEdit || a.layoutEdit
 	// Not consumed: overlay blocking already keeps widgets drawn under us from the press, and consuming would invert Z
 	// for anything drawn later. The one double-fire is closed by drawCompactToolboxOverEditor's check.
-	if !editing && c.hovering(grip) && c.clicked {
+	if !editing && c.ClickedIn(grip) {
 		a.compactTogglePin()
 	}
 	gripTip := "Toolbox — click to pin/unpin"

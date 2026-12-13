@@ -243,7 +243,7 @@ func (a *App) drawThemeAuthoringHint(y, w int32) int32 {
 		c.Fill(r, ColPanelHi)
 	}
 	c.LabelClipped(r.X, y+4, r.W, themeAuthoringHintText, ColAccent)
-	if c.clicked && c.hovering(r) {
+	if c.ClickedIn(r) {
 		settings.tab = tabThemeEditor
 		// The index is rebuilt on the next search: stored row offsets are per-tab and a stale index would scroll to a
 		// moved row.

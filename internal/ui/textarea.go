@@ -33,6 +33,9 @@ type taLine struct {
 func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) string {
 	c.fieldSeq = append(c.fieldSeq, id) // Tab-cycle order = draw order
 	hover := c.hovering(r)
+	if hover {
+		c.cursor = sdl.CursorText
+	}
 	press := c.mouseDown && !c.prevMouseDown
 	if press && hover && c.dragID == "" {
 		c.selectAll = false

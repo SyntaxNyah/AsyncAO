@@ -526,8 +526,7 @@ func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 		t.Fatal("fixture did not start with the AO2 default (checked = show taken)")
 	}
 	a.charScroll, a.charListScroll = 500, 700
-	a.ctx.mouseX, a.ctx.mouseY = r.X+checkboxBoxPx/2, r.Y+r.H/2
-	a.ctx.clicked = true
+	clickAt(a.ctx, r.X+checkboxBoxPx/2, r.Y+r.H/2)
 	if a.drawCharSelectControls(lay, g) {
 		t.Fatal("the taken checkbox changed the screen")
 	}
@@ -559,8 +558,7 @@ func TestCharSelectPageArrowsStepWholePages(t *testing.T) {
 	if wantPage < g.pitchY {
 		t.Fatal("fixture viewport holds no whole row")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = right.X+right.W/2, right.Y+right.H/2
-	a.ctx.clicked = true
+	clickAt(a.ctx, right.X+right.W/2, right.Y+right.H/2)
 	a.drawCharSelectPageArrows(lay, g)
 	if a.charScroll != wantPage {
 		t.Errorf("the next-page arrow moved %d px, want one whole page of rows (%d)", a.charScroll, wantPage)
@@ -572,8 +570,7 @@ func TestCharSelectPageArrowsStepWholePages(t *testing.T) {
 	if !ok {
 		t.Fatal("char_select_left did not resolve")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = left.X+left.W/2, left.Y+left.H/2
-	a.ctx.clicked = true
+	clickAt(a.ctx, left.X+left.W/2, left.Y+left.H/2)
 	a.drawCharSelectPageArrows(lay, g)
 	if a.charScroll != 0 {
 		t.Errorf("the previous-page arrow left the grid at %d, want the top", a.charScroll)

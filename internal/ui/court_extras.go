@@ -1072,7 +1072,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		}
 		c.Border(iconR, ColPanelHi)
 		c.LabelClipped(row.X+icon+8, row.Y+(rowH-evidNameLineH)/2, rowW-icon-12, item.Name, ColText)
-		if c.hovering(row) && c.clicked {
+		if c.ClickedIn(row) {
 			a.requestEvidenceSelection(i)
 			a.evidCtxMenu = false
 		}
@@ -1138,7 +1138,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 			c.LabelClipped(cx+(cell-lw)/2, ny, cell, line, ColTextDim)
 			ny += evidNameLineH
 		}
-		if c.hovering(rc) && c.clicked {
+		if c.ClickedIn(rc) {
 			a.requestEvidenceSelection(i)
 			a.evidCtxMenu = false
 		}

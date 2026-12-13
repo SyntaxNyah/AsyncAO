@@ -887,7 +887,7 @@ func (a *App) drawMakerOpenPicker(x, y, w, h int32) {
 			break
 		}
 		row := sdl.Rect{X: x + 4, Y: y + 4 + int32(i)*rowH, W: w - 8, H: rowH - 2}
-		if c.hovering(row) && c.clicked {
+		if c.ClickedIn(row) {
 			a.editRecordingInMaker(recs[i].path) // loads + closes the picker (openSceneMaker)
 		}
 		if c.hovering(row) {
@@ -932,7 +932,7 @@ func (a *App) drawMakerList(x, y, w, h int32) {
 		if i == a.makerSel {
 			c.Fill(rowRect, ColPanelHi)
 		}
-		if c.hovering(rowRect) && c.clicked {
+		if c.ClickedIn(rowRect) {
 			a.makerSel = i
 		}
 		// Crop visuals: in-range rows get an accent stripe; excluded rows dim.

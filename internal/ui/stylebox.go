@@ -479,7 +479,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			} else {
 				c.Border(sq, ColBackground)
 			}
-			if c.clicked && c.hovering(sq) {
+			if c.ClickedIn(sq) {
 				p.R, p.G, p.B = pr.r, pr.g, pr.b
 				a.d.Prefs.SetSpriteStyle(p)
 			}
@@ -758,7 +758,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			} else {
 				c.Border(sq, ColBackground)
 			}
-			if c.clicked && c.hovering(sq) {
+			if c.ClickedIn(sq) {
 				p.GlitchAR, p.GlitchAG, p.GlitchAB = pr.ar, pr.ag, pr.ab
 				p.GlitchBR, p.GlitchBG, p.GlitchBB = pr.br, pr.bg, pr.bb
 				a.d.Prefs.SetSpriteStyle(p)
@@ -806,6 +806,9 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 
 	// Height stays content-driven. The hit strip is in the right margin, clear of every control.
 	grip := sdl.Rect{X: r.X + r.W - styleGripW, Y: r.Y + extrasTitleH, W: styleGripW, H: r.H - extrasTitleH}
+	if c.hovering(grip) {
+		c.cursor = sdl.CursorResizeWidth
+	}
 	a.handleStyleResize(grip, r, pressed)
 	for i := int32(0); i < 3; i++ { // three nubs down the right-edge centre so it reads as draggable
 		c.Fill(sdl.Rect{X: r.X + r.W - 4, Y: r.Y + r.H/2 - 8 + i*8, W: 2, H: 3}, ColAccent)
