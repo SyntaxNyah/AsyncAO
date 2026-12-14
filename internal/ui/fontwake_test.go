@@ -31,6 +31,8 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 		return woke
 	}
 	drainWake() // start from an empty queue
+	// A wake of an earlier test went away with its SDL, and while it counts as queued no other is pushed.
+	wakePending.Store(false)
 
 	c := &Ctx{}
 	c.noteScript("★ Saved")
