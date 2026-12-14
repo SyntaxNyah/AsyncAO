@@ -14,7 +14,7 @@ import (
 // and the queue is bounded.
 func TestMacroQueuePacing(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil) // swallows sends
+	a.sess = courtroom.NewOfflineSession() // swallows sends
 	t0 := time.Now()
 	a.frameNow = t0
 
@@ -72,7 +72,7 @@ func TestMacroQueuePacing(t *testing.T) {
 // line, and clearing a backlog must take one oocSendMinGap per line.
 func TestOOCQueueNeverBursts(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil) // swallows sends
+	a.sess = courtroom.NewOfflineSession() // swallows sends
 	t0 := time.Now()
 	a.frameNow = t0
 
@@ -111,7 +111,7 @@ func TestOOCQueueNeverBursts(t *testing.T) {
 // can hammer the Players panel's refresh.
 func TestFetchRosterDoesNotStackDuplicates(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	t0 := time.Now()
 	a.frameNow = t0
 
@@ -176,7 +176,7 @@ func TestInLoginGrace(t *testing.T) {
 // vs the one-line form everyone else (and unknown servers) uses.
 func TestLoginLines(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 
 	a.sess.Software = "Akashi 1.8"
 	got := a.loginLines("admin", "hunter2")
@@ -209,7 +209,7 @@ func TestLoginLines(t *testing.T) {
 func TestAutoLoginFiresOnce(t *testing.T) {
 	newApp := func(software string) *App {
 		a := testTabApp(t)
-		a.sess = courtroom.NewRehearsalSession("", nil)
+		a.sess = courtroom.NewOfflineSession()
 		a.sess.Software = software
 		a.frameNow = time.Now()
 		a.serverKey = "ws://login.test"

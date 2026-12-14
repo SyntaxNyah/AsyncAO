@@ -15,7 +15,7 @@ import (
 // still play but are NOT recorded; Discord records only audio files.
 func TestNoteMusicHistory(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix", "Maya"})
+	a.sess = courtroom.NewOfflineSession("Phoenix", "Maya")
 
 	// A catbox link (allowlisted): recorded, attributed via the MC showname.
 	cat := "https://files.catbox.moe/ab12cd.mp3"
@@ -71,7 +71,7 @@ func TestNoteMusicHistoryCap(t *testing.T) {
 // off, an otherwise-allowlisted link is not captured.
 func TestNoteMusicHistoryDisabled(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {

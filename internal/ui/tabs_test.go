@@ -224,9 +224,8 @@ func TestTabParkActivateRoundTrip(t *testing.T) {
 	}
 	a.serverName = "Skrapegropen"
 	a.serverKey = "wss://skra.example:2096"
-	// A session must exist or activation treats the tab as dead. The
-	// rehearsal constructor gives a real offline session without a conn.
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	// A session must exist or activation treats the tab as dead.
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.icInput = "half-typed message"
 	a.icLog = append(a.icLog, icEntry{text: "Phoenix: hold it", color: 2})
 	a.icLogSeq = 7
@@ -292,7 +291,7 @@ func TestMusicTabDuckOnPark(t *testing.T) {
 		t.Fatal("allocate")
 	}
 	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 
 	// Default (pref OFF): parking ducks the backgrounded stream to silence.
 	a.parkActive()
@@ -428,7 +427,7 @@ func TestMusicAwaitClearedOnParkAndStop(t *testing.T) {
 		t.Fatal("allocate")
 	}
 	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.musicAwaitURL = "http://cdn/stale.opus"
 	a.parkActive()
 	if a.musicAwaitURL != "" {
@@ -546,7 +545,7 @@ func TestStageRestoreMsg(t *testing.T) {
 	if a.stageRestoreMsg() != nil {
 		t.Fatal("no session: want nil")
 	}
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	if a.stageRestoreMsg() != nil {
 		t.Fatal("no LastIC: want nil")
 	}
@@ -585,7 +584,7 @@ func TestTabSwitchNoLogCrossover(t *testing.T) {
 		t.Fatal("allocate tab A")
 	}
 	a.serverName, a.serverKey = "Alpha", "wss://alpha:2096"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Apollo"})
+	a.sess = courtroom.NewOfflineSession("Apollo")
 	a.icLog = []icEntry{{text: "ALPHA-IC-only line", color: 2}}
 	a.icLogSeq = 1
 	a.oocLog, a.oocSpeakers = []string{"ALPHA-OOC-only line"}, []string{"amod"}
@@ -604,7 +603,7 @@ func TestTabSwitchNoLogCrossover(t *testing.T) {
 		t.Fatal("allocate tab B")
 	}
 	a.serverName, a.serverKey = "Beta", "wss://beta:2096"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Klavier"})
+	a.sess = courtroom.NewOfflineSession("Klavier")
 	a.icLog = []icEntry{{text: "BETA-IC-only line", color: 4}}
 	a.icLogSeq = 1
 	a.oocLog, a.oocSpeakers = []string{"BETA-OOC-only line"}, []string{"bmod"}
@@ -725,10 +724,10 @@ func TestControlPinnedClientSwaps(t *testing.T) {
 		t.Fatal("allocate primary tab")
 	}
 	a.serverName, a.serverKey = "Primary", "wss://primary"
-	a.sess = courtroom.NewRehearsalSession("", []string{"P"})
+	a.sess = courtroom.NewOfflineSession("P")
 	a.tabs = append(a.tabs, &courtTab{state: sessionState{
 		serverName: "Pinned", serverKey: "wss://pinned",
-		sess: courtroom.NewRehearsalSession("", []string{"Q"}),
+		sess: courtroom.NewOfflineSession("Q"),
 	}})
 	a.activeTab, a.tabDragFrom = 0, -1
 	a.pinToSplit(a.tabs[1])
@@ -894,7 +893,7 @@ func TestTabTearOffToSplit(t *testing.T) {
 	c := a.ctx
 	a.tabs = []*courtTab{
 		{}, // index 0: the active (left) tab — its live session lives in a.sessionState
-		{state: sessionState{serverName: "Pinned", sess: courtroom.NewRehearsalSession("", []string{"X"})}},
+		{state: sessionState{serverName: "Pinned", sess: courtroom.NewOfflineSession("X")}},
 	}
 	a.activeTab = 0
 	a.tabDragFrom = -1 // NewApp seeds this idle sentinel; the raw test App needs it too
@@ -963,7 +962,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	// Primary (left) session: a distinct identity that must survive the send.
 	a.serverName = "PrimaryServer"
 	a.icInput = "primary draft"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.sess.MyCharID = 1
 
 	// Pinned (right) session on a send-capturing conn, with a distinctive char id
@@ -987,7 +986,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	a.sendICSplit()
 
 	// 1. Exactly one MS went out, and on the PINNED conn (the primary's send is a
-	//    no-op rehearsal func, so capturing it here proves the routing).
+	//    no-op, so capturing it here proves the routing).
 	if len(sent) != 1 || sent[0].Header != "MS" {
 		t.Fatalf("want one MS on the pinned conn, got %d packets: %+v", len(sent), sent)
 	}
@@ -1398,7 +1397,7 @@ func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
 	a := testTabApp(t)
 	pinned := &courtTab{state: sessionState{
 		serverName: "Pinned",
-		sess:       courtroom.NewRehearsalSession("", []string{"X"}),
+		sess:       courtroom.NewOfflineSession("X"),
 	}}
 	a.tabs = []*courtTab{{}, pinned}
 	a.activeTab = 0
@@ -1593,7 +1592,7 @@ func TestRederiveMessageDuckClearsStale(t *testing.T) {
 // the fix only the 10s timeout (frozen while minimized) released it, orphaning the duck.
 func TestEventMusicStopClearsAwait(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	// Mid-resume: an await is armed for a prior track.
 	a.musicTabDucked = true
 	a.musicAwaitURL = "http://cdn/prior.opus"
@@ -1630,7 +1629,7 @@ func TestParkClearsMessageDuckBeforeVolumes(t *testing.T) {
 		t.Fatal("allocate")
 	}
 	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.musicDucked = true // a message was on stage when the user switched away
 
 	a.parkActive()

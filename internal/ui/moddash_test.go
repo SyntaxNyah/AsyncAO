@@ -10,7 +10,7 @@ import (
 // mod status (AUTH), and CM status (ARUP CM column names us).
 func TestDashDetection(t *testing.T) {
 	a := &App{}
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 
 	// Software: auto-detect from the ID-packet string, then the override wins.
 	a.sess.Software = "Akashi 1.8"

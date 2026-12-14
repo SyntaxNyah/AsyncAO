@@ -155,7 +155,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	// draw gate.
 	a.ctx = c
 	a.hidden = map[string]bool{}
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	a.toolboxPinned, a.toolboxPieces = true, true
 
@@ -213,7 +213,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	a := testTabApp(t)
 	a.ctx = c
 	a.hidden = map[string]bool{}
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	a.toolboxPinned, a.toolboxPieces = true, true
 

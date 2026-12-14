@@ -115,7 +115,7 @@ func TestOwnerMusicInputs(t *testing.T) {
 func TestOwnerClearedOnStop(t *testing.T) {
 	a := testTabApp(t)
 	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 
 	// A real track: the active tab becomes the audible owner.
 	a.sess.MusicTrack = "Trial.opus"
@@ -142,7 +142,7 @@ func TestBackgroundMusicFollow(t *testing.T) {
 	const bgKey = "wss://bg:2096"
 	newSession := func(track string) *sessionState {
 		s := &sessionState{serverName: "BG", serverKey: bgKey, urls: courtroom.NewURLBuilder("https://cdn.example/base/")}
-		s.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+		s.sess = courtroom.NewOfflineSession("Phoenix")
 		s.sess.MusicTrack = track // HandlePacket already advanced this on the real path
 		return s
 	}
@@ -246,7 +246,7 @@ func TestRouteBackgroundEventMusicPreservesLatch(t *testing.T) {
 	})
 
 	tab := &courtTab{state: sessionState{serverName: "BG", serverKey: "wss://bg:2096", urls: courtroom.NewURLBuilder("https://cdn.example/base/")}}
-	tab.state.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	tab.state.sess = courtroom.NewOfflineSession("Phoenix")
 	tab.state.sess.MusicTrack = "Song.opus"
 	a.musicOwnerKey = "wss://bg:2096"
 

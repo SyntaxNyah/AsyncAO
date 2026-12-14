@@ -36,7 +36,7 @@ func TestTwoTabsOnOneServerGetTwoLogSessions(t *testing.T) {
 	// use. Without it activateTab takes its "died while backgrounded" arm (a.sess ==
 	// nil) and Disconnects instead of restoring — which would make the id assertion
 	// below measure the teardown path rather than the park/activate hand-off.
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 
 	// Park tab one and open tab two on the SAME server.
 	a.tabs = append(a.tabs, &courtTab{})

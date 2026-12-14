@@ -10,7 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
 
-// froomApp builds a headless App parked in a courtroom: a rehearsal session
+// froomApp builds a headless App parked in a courtroom: an offline session
 // (Ready, no char picked so loadCharINI/music resume stay inert), a live room, a
 // viewport for buildRoom, and the applied theme matched so a Disconnect() in-test
 // is a no-op (no async theme reload). One live tab holds the session.
@@ -24,7 +24,7 @@ func froomApp(t *testing.T) *App {
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 	a.tabs = []*courtTab{{}}
 	a.activeTab = 0
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
 	a.screen = ScreenCourtroom
 	return a
@@ -361,7 +361,7 @@ func TestActivateDeadInCourtTabOpensDialog(t *testing.T) {
 		dead:    true,
 		inCourt: true,
 	}
-	dead.state.sess = courtroom.NewRehearsalSession("", []string{"Edgeworth"})
+	dead.state.sess = courtroom.NewOfflineSession("Edgeworth")
 	dead.deadReason = "Banned: naughty"
 	a.tabs = append(a.tabs, dead) // index 1
 

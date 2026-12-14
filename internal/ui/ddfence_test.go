@@ -15,7 +15,7 @@ import (
 // the list), the panel fence behaves exactly as before.
 func TestOpenDropdownPunchesThroughPanelFence(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
 

@@ -258,9 +258,7 @@ const charCellStarAlpha uint8 = 130
 
 // spectate joins the courtroom without a character.
 func (a *App) spectate() {
-	if !a.sess.Rehearsal {
-		a.sess.PickCharacter(protocol.UnpairedCharID)
-	}
+	a.sess.PickCharacter(protocol.UnpairedCharID)
 	a.enterCourtroom()
 }
 

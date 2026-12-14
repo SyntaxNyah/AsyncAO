@@ -1060,17 +1060,11 @@ func (a *App) rebuildAssetOrigin() {
 	a.fetchManifestAsync()
 }
 
-// pickCharacter routes a char-select pick: live sessions ask the server (CC -> PV -> EventCharPicked); an offline
-// one resolves locally, since no PV arrives.
+// pickCharacter asks the server for a character (CC -> PV -> EventCharPicked).
 func (a *App) pickCharacter(idx int) {
 	// Log the char_id we put on the wire in CC, to compare with the server-assigned id logged at EventCharPicked.
 	if idx >= 0 && idx < len(a.sess.Chars) {
 		a.pushDebug(fmt.Sprintf("char pick → CC char_id=%d (%s)", idx, a.sess.Chars[idx].Name))
-	}
-	if a.sess.Rehearsal {
-		a.sess.MyCharID = idx
-		a.enterCourtroom()
-		return
 	}
 	// Warm this character's char.ini as we send CC so the fetch overlaps the CC -> PV round-trip (/randomchar and
 	// Ctrl+R never pre-warm on hover). warmCharINI's iniWarmed guard makes hover-then-click a no-op.

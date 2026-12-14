@@ -678,8 +678,6 @@ type ServerWarmInfo struct {
 	AudioMusic  *int `json:"audioMusic,omitempty"`
 	AudioSFX    *int `json:"audioSFX,omitempty"`
 	AudioBlip   *int `json:"audioBlip,omitempty"`
-	// Chars was the character list of the rehearsal mode, which is gone. Only old settings files have it.
-	Chars []string `json:"chars,omitempty"`
 	// Backgrounds seeds the picker and slideshow instantly on connect, until a fresh autoindex fetch refreshes it.
 	Backgrounds []string `json:"backgrounds,omitempty"`
 	// Friends are highlighted shownames, per server.

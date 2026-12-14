@@ -11,7 +11,7 @@ import (
 // live courtroom, and not shadowed by a blocking popup.
 func TestExtrasBoxVisibility(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 
 	a.showWidgets = true
@@ -34,7 +34,7 @@ func TestExtrasBoxVisibility(t *testing.T) {
 // don't leak through, but the courtroom stays live everywhere else.
 func TestBoxFencesPointer(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
@@ -60,7 +60,7 @@ func TestBoxFencesPointer(t *testing.T) {
 // and release ends the drag.
 func TestExtrasDrag(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
@@ -168,7 +168,7 @@ func TestExtrasReattach(t *testing.T) {
 // regardless of position, and the cursor clear of every box does not.
 func TestBoxFencesPointerDetached(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
@@ -198,7 +198,7 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 // the closed main box does not.
 func TestExtrasDetachedPersistsClosed(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
@@ -225,7 +225,7 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 // and a release ends it.
 func TestExtrasResize(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
@@ -266,7 +266,7 @@ func TestExtrasResize(t *testing.T) {
 // minimum, and release ends it.
 func TestDetachedResize(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 500, y: 300}}

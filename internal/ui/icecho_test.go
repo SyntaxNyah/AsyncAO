@@ -121,7 +121,7 @@ func TestOwnEchoStripsAppendedContinuation_EmptyPending(t *testing.T) {
 // test instead of silently reverting to the old exact-match behavior.
 func TestActiveTabOwnEchoStripsAppendedContinuation(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.sess.MyCharID = 0
 	a.icInput, a.icPendingSent = "gotcha and here's more", "gotcha"
 
@@ -143,7 +143,7 @@ func TestActiveTabOwnEchoStripsAppendedContinuation(t *testing.T) {
 // that a single shared method covers both tabs, pinned rather than assumed.
 func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
 	a := testTabApp(t)
-	sess := courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
 	tab := &courtTab{state: sessionState{
 		sess:          sess,
@@ -168,7 +168,7 @@ func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
 // a foreign speaker (the race winner) must never touch it.
 func TestBackgroundEchoClearsParkedInput(t *testing.T) {
 	a := testTabApp(t)
-	sess := courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
 	tab := &courtTab{state: sessionState{
 		sess:          sess,

@@ -42,7 +42,7 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix", "Edgeworth"})
+			a.sess = courtroom.NewOfflineSession("Phoenix", "Edgeworth")
 			a.sess.Areas = []string{"Courtroom"}
 			tc.setup(a)
 			t0 := time.Now()
@@ -71,7 +71,7 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 // presses still collapse to one command.
 func TestAManualRosterFetchStillWorksAndShowsItsReply(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.frameNow = time.Now()
 
 	a.fetchRoster()

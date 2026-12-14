@@ -11,7 +11,7 @@ import (
 // chatting / follow the log) — only the cursor being OVER the panel fences.
 func TestEvidencePanelNonBlocking(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
 

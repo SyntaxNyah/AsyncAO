@@ -54,7 +54,7 @@ func TestModBulkSelectionCap(t *testing.T) {
 // selection cleared after. Whisker kicks by UID, so no IPID fetch is needed for the test.
 func TestSendBulk(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil) // swallows sends
+	a.sess = courtroom.NewOfflineSession() // swallows sends
 	a.frameNow = time.Now()
 	a.cmSoftwareOverride = courtroom.SoftwareWhisker // "/kick <uid> <reason>" — builds from UID alone
 	a.rosterLegacy = true

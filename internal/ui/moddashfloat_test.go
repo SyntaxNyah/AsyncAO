@@ -35,7 +35,7 @@ func TestBanActionSummary(t *testing.T) {
 // TestEvidencePanelNonBlocking (#5) for the moderation box.
 func TestBanBoxNonBlocking(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
 
@@ -65,7 +65,7 @@ func TestBanBoxNonBlocking(t *testing.T) {
 // dashboard fence from silently fencing an invisible panel.
 func TestBanBoxHidesDashboard(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewRehearsalSession("", nil)
+	a.sess = courtroom.NewOfflineSession()
 	a.room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
 

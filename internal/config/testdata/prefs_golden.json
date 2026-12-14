@@ -523,9 +523,6 @@
       "audioMusic": 1,
       "audioSFX": 2,
       "audioBlip": 1,
-      "chars": [
-        "v192"
-      ],
       "backgrounds": [
         "v292"
       ],

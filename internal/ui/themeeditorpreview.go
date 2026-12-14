@@ -118,9 +118,7 @@ func (a *App) enterEditorPreview() {
 	p.wasOffline = a.d.Manager.Offline()
 	a.d.Manager.SetOffline(true)
 
-	// NewRehearsalSession is the offline session: Ready, no transport, no characters, discarded sends.
-	// Origin "" names no host.
-	p.state.sess = courtroom.NewRehearsalSession("", nil)
+	p.state.sess = courtroom.NewOfflineSession()
 	p.state.urls = courtroom.NewURLBuilder("")
 	p.state.serverName = editorPreviewShowname
 	// A viewing room under the author's own preferences, so ReduceMotion still reaches it.

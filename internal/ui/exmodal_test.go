@@ -36,7 +36,7 @@ func TestExModalsNoLongerTakeTheScreen(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.sess = courtroom.NewRehearsalSession("", nil)
+			a.sess = courtroom.NewOfflineSession()
 			a.room = &courtroom.Courtroom{}
 			a.showWidgets = true
 			p.open(a)
@@ -65,7 +65,7 @@ func TestExModalsFenceTheirFootprint(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.sess = courtroom.NewRehearsalSession("", nil)
+			a.sess = courtroom.NewOfflineSession()
 			a.room = &courtroom.Courtroom{}
 			p.open(a)
 			r := p.rect(a, w, h)

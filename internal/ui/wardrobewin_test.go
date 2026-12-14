@@ -189,11 +189,23 @@ func TestListFontNamesAndSuggestions(t *testing.T) {
 	}
 }
 
+// joinGivingServer gives a the session of a server that hands out every character one asks for.
+func joinGivingServer(a *App, chars ...string) {
+	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
+		if p.Header == "CC" {
+			a.handleSessionEvents(a.sess.HandlePacket(protocol.Packet{Header: "PV", Fields: []string{"0", "CID", p.Field(1)}}))
+		}
+		return nil
+	}, "hdid")
+	a.sess.HandlePacket(protocol.Packet{Header: "SC", Fields: chars})
+	a.sess.HandlePacket(protocol.Packet{Header: "DONE"})
+}
+
 func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	const freeSlot = 1
 	a := emotePreviewFollowTestApp(t) // entering the courtroom fetches the char.ini, so it needs a real Manager
 	a.iniChar = ""
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix", "Maya"})
+	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewViewport(nil, false)
 	const charINILoads = 2 // entering and then wearing each load a char.ini, and nothing polls them here
 	a.charINIres = make(chan charINIFetch, charINILoads)
@@ -209,7 +221,7 @@ func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 
 func TestWardrobeWearWithEveryCharacterTakenWearsNothing(t *testing.T) {
 	a := wardrobeTestApp(t)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.sess.Chars[0].Taken = true
 	a.room, a.screen = nil, ScreenCharSelect
 	if a.wardrobeWear("Godot") || a.ward.wearAfter != "" || a.warnLine == "" {
@@ -223,7 +235,7 @@ func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	const charINILoads = 2
 	a := emotePreviewFollowTestApp(t) // switching enters the courtroom, which fetches the char.ini
 	a.iniChar = ""
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix", "Maya"})
+	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewViewport(nil, false)
 	a.charINIres = make(chan charINIFetch, charINILoads)
 	a.room, a.screen = nil, ScreenCharSelect
@@ -287,7 +299,7 @@ func iniswapWearingApp(t *testing.T) *App {
 	t.Helper()
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.sess.MyCharID = 0
 	const charINILoads = 2 // wearing and taking off each load a char.ini, and nothing polls them here
 	a.charINIres = make(chan charINIFetch, charINILoads)
@@ -345,7 +357,7 @@ func charSelectApp(t *testing.T) *App {
 	const charINILoads = 4 // each pick loads a char.ini, and nothing polls them here
 	a.charINIres = make(chan charINIFetch, charINILoads)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
-	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix", "Maya", "Godot"})
+	joinGivingServer(a, "Phoenix", "Maya", "Godot")
 	a.sess.Chars[1].Taken = true
 	a.room, a.iniChar, a.charShowTaken, a.screen = nil, "", true, ScreenCharSelect
 	a.resetWardrobeForSession()

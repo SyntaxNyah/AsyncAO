@@ -385,9 +385,6 @@ type Session struct {
 	settings         map[string][]Setting // by page, only those that were asked for
 	settingsRevision uint64
 
-	// Rehearsal marks an offline session: picks resolve locally and sends are swallowed.
-	Rehearsal bool
-
 	phase   SessionPhase
 	sendErr error
 }
@@ -428,12 +425,10 @@ func (s *Session) ForAddedPlayer(send func(protocol.Packet) error, playerID int)
 	return added
 }
 
-// NewRehearsalSession builds an offline session over remembered state; picks resolve locally, sends are swallowed.
-func NewRehearsalSession(origin string, chars []string) *Session {
+// NewOfflineSession is a session without a server: ready at once, and what it sends goes nowhere.
+func NewOfflineSession(chars ...string) *Session {
 	s := NewSession(func(protocol.Packet) error { return nil }, "")
-	s.Rehearsal = true
 	s.phase = PhaseReady
-	s.AssetURL = origin
 	s.Chars = make([]CharacterSlot, len(chars))
 	for i, name := range chars {
 		s.Chars[i] = CharacterSlot{Name: name}

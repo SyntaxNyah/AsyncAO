@@ -1577,12 +1577,6 @@ func snapCloneServerWarmInfo(src ServerWarmInfo) ServerWarmInfo {
 	} else {
 		dst.AudioBlip = nil
 	}
-	if src.Chars != nil {
-		dst.Chars = make([]string, len(src.Chars))
-		copy(dst.Chars, src.Chars)
-	} else {
-		dst.Chars = nil
-	}
 	if src.Backgrounds != nil {
 		dst.Backgrounds = make([]string, len(src.Backgrounds))
 		copy(dst.Backgrounds, src.Backgrounds)
@@ -1796,25 +1790,14 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 			return false
 		}
 	}
-	if (a.Chars == nil) != (b.Chars == nil) {
-		return false
-	}
-	if len(a.Chars) != len(b.Chars) {
-		return false
-	}
-	for i119 := range a.Chars {
-		if a.Chars[i119] != b.Chars[i119] {
-			return false
-		}
-	}
 	if (a.Backgrounds == nil) != (b.Backgrounds == nil) {
 		return false
 	}
 	if len(a.Backgrounds) != len(b.Backgrounds) {
 		return false
 	}
-	for i120 := range a.Backgrounds {
-		if a.Backgrounds[i120] != b.Backgrounds[i120] {
+	for i119 := range a.Backgrounds {
+		if a.Backgrounds[i119] != b.Backgrounds[i119] {
 			return false
 		}
 	}
@@ -1824,8 +1807,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Friends) != len(b.Friends) {
 		return false
 	}
-	for i121 := range a.Friends {
-		if a.Friends[i121] != b.Friends[i121] {
+	for i120 := range a.Friends {
+		if a.Friends[i120] != b.Friends[i120] {
 			return false
 		}
 	}
@@ -1835,8 +1818,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Ignored) != len(b.Ignored) {
 		return false
 	}
-	for i122 := range a.Ignored {
-		if a.Ignored[i122] != b.Ignored[i122] {
+	for i121 := range a.Ignored {
+		if a.Ignored[i121] != b.Ignored[i121] {
 			return false
 		}
 	}
