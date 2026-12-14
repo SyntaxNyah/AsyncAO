@@ -1458,6 +1458,8 @@ func (c *Courtroom) startTalking() {
 	}
 	c.phase = PhaseTalking
 	c.playBlips()
+	c.Typewriter.Update(0) // the first character appears with the first blip
+	c.Scene.VisibleRunes = c.Typewriter.Visible()
 }
 
 // enterLinger starts TextStay, leaving an immediate preanim (anim_state 4) to tickImmediatePreanim.

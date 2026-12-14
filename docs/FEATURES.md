@@ -155,6 +155,9 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   low frame cap nor a stall of the program moves them, and the text follows the
   same times. Sounds, pings and music start when their file arrives, without
   waiting for a frame, and music keeps decoding on its own (`internal/audio`).
+- **AO2's typing rhythm**: the first letter and blip come at once, the text pauses
+  three letters long after `. , ? ! : ;` (not at the two fastest speeds), and blips
+  ring out over each other, at most five at a time.
 - **Network / decode / texture / pacing knob suite** (Settings → Power user,
   each with an in-depth WHAT-IT-DOES): 404 negative-cache TTL
   (`NewClientNotFoundTTL`, restart-applied), per-host adaptive-deadline

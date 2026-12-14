@@ -38,6 +38,9 @@ func blippedRunes(t *testing.T, tw Typewriter) (runes []int) {
 		if i < 0 {
 			t.Fatalf("a blip at %v, when no character appears (%v)", at, reveals)
 		}
+		for i+1 < len(reveals) && reveals[i+1] == at {
+			i++ // of characters that appear together the last one counts: those without a delay are silent
+		}
 		runes = append(runes, i)
 	}
 	return runes
@@ -125,5 +128,43 @@ func TestTheSpeedPreferenceDrivesTextAndBlips(t *testing.T) {
 				t.Errorf("crawl %v: blips %v apart, want %v", crawl, gap, DefaultBlipRate*crawl)
 			}
 		}
+	}
+}
+
+// The delays of chat_tick (courtroom.cpp:4491-4606), worked out by hand at a crawl of 40 ms.
+func TestLettersAppearWhenTheyDoInAO2(t *testing.T) {
+	ms := func(at ...time.Duration) []time.Duration {
+		for i := range at {
+			at[i] *= time.Millisecond
+		}
+		return at
+	}
+	for _, test := range []struct {
+		text string
+		want []time.Duration
+		why  string
+	}{
+		{"abc", ms(0, 40, 80), "the first letter at once (start(0), :4260)"},
+		{"a.b", ms(0, 40, 160), "three delays after punctuation"},
+		{"a?!b", ms(0, 40, 160, 280), "after each one"},
+		{"a{.b", ms(0, 40, 175), "50 times 3 is more than 40 times 2.25 times 1.5, which is 135"},
+		{"}a.b", ms(0, 26, 104), "0.65 at the first faster speed, which still pauses"},
+		{"}}a.b", ms(0, 10, 20), "no pause at the second"},
+		{"a\\p300b", ms(0, 340), "\\p waits on top of the letter's delay"},
+		{"a\\nb", ms(0, 40, 40), "a line break has no delay of its own"},
+	} {
+		tw := NewTypewriter()
+		tw.Interval = crawl40
+		tw.Start(test.text)
+		if got := revealTimes(tw, time.Millisecond); !slices.Equal(got, test.want) {
+			t.Errorf("%q: %v, want %v: %s", test.text, got, test.want, test.why)
+		}
+	}
+}
+
+func TestTheFirstLetterShowsWithTheFirstBlip(t *testing.T) {
+	room, audio := typingRoom(t)
+	if room.Scene.VisibleRunes != 1 || audio.blips[0].at[0] != 0 {
+		t.Errorf("%d letters shown, first blip after %v; want one at once", room.Scene.VisibleRunes, audio.blips[0].at[0])
 	}
 }

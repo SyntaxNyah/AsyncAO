@@ -24,10 +24,30 @@ const (
 	// since our base is 18 ms and an absolute copy would gate at another speed step.
 	blipSpamCrawlNum = 25
 	blipSpamCrawlDen = 40
+
+	// After punctuation the crawl pauses for punctuationPause delays, but only so long as the slowest speed times
+	// punctuationPauseMax, and not above speed step punctuationSpeedStep (courtroom.cpp:4575-4584).
+	punctuation          = ".,?!:;"
+	punctuationPause     = 3
+	punctuationPauseMax  = 1.5
+	punctuationSpeedStep = 1
 )
 
-// speedMultipliers scales the base interval per speed step; index 3 is 1.0 (AO2's 40 ms maps to our 18 ms).
-var speedMultipliers = [...]float64{0, 0.25, 0.625, 1.0, 1.25, 1.75, 2.25}
+// speedMultipliers scales the base interval per speed step, as message_display_mult (courtroom.h:334).
+var speedMultipliers = [...]float64{0, 0.25, 0.65, 1.0, 1.25, 1.75, 2.25}
+
+// delayAfter is how long the crawl waits after r, whose own delay is delay, before the next character.
+func (t *Typewriter) delayAfter(r rune, delay time.Duration, speed int) time.Duration {
+	switch {
+	case r == '\n': // a formatting_char: the next tick comes at once
+		return 0
+	case speed > punctuationSpeedStep && strings.ContainsRune(punctuation, r):
+		slowest := speedMultipliers[len(speedMultipliers)-1]
+		return min(delay*punctuationPause, time.Duration(float64(t.Interval)*slowest*punctuationPauseMax))
+	default:
+		return delay
+	}
+}
 
 // Inline-color sentinels for StyleRun.Color (real palette colors are 0..N-1).
 const (
@@ -184,7 +204,7 @@ func parseInlineHex(rs []rune, at int) (rgb int, ok bool) {
 	return int(c.R)<<redShift | int(c.G)<<greenShift | int(c.B), true
 }
 
-// EffectKind is an inline \s or \f; \p folds into intervals and \n is a real rune.
+// EffectKind is an inline \s or \f; \p folds into waits and \n is a real rune.
 type EffectKind uint8
 
 const (
@@ -242,11 +262,12 @@ type StyleRun struct {
 
 // Typewriter reveals text at AO cadence and schedules blips; rasterizing and audio live elsewhere.
 type Typewriter struct {
-	runes     []rune
-	intervals []time.Duration // per-rune delay (speed codes pre-applied)
-	styles    []StyleRun      // inline-color runs over runes (partition, in order)
-	effects   []EffectMark    // inline \s/\f screen-effect marks, in reveal order
-	midMarks  []MidEmoteMark  // inline <e:...>/<s:...> markers, in reveal order
+	runes    []rune
+	delays   []time.Duration // AO2's msg_delay of each rune, by its speed step
+	waits    []time.Duration // how long after the rune before each one appears; the first does at once
+	styles   []StyleRun      // inline-color runs over runes (partition, in order)
+	effects  []EffectMark    // inline \s/\f screen-effect marks, in reveal order
+	midMarks []MidEmoteMark  // inline <e:...>/<s:...> markers, in reveal order
 
 	visible      int
 	accumulator  time.Duration
@@ -273,7 +294,8 @@ func (t *Typewriter) Start(message string) { t.startJoined("", message) }
 // startJoined parses prefix+message in one pass, carrying colour and speed across the join as AO2's HTML does.
 func (t *Typewriter) startJoined(prefix, message string) {
 	t.runes = t.runes[:0]
-	t.intervals = t.intervals[:0]
+	t.delays = t.delays[:0]
+	t.waits = t.waits[:0]
 	t.styles = t.styles[:0]
 	t.effects = t.effects[:0]
 	t.midMarks = t.midMarks[:0]
@@ -297,12 +319,14 @@ func (t *Typewriter) startJoined(prefix, message string) {
 	color := curColor() // the colour of the run currently being built
 	bold, italic := false, false
 	runLen := 0
-	// pendingPause holds a \p delay until the next rune, riding its interval.
-	pendingPause := time.Duration(0)
+	// wait is for the next rune: the delay after the last one, and any \p between.
+	wait := time.Duration(0)
 	emit := func(r rune) {
+		delay := time.Duration(float64(t.Interval) * speedMultipliers[speed])
 		t.runes = append(t.runes, r)
-		t.intervals = append(t.intervals, time.Duration(float64(t.Interval)*speedMultipliers[speed])+pendingPause)
-		pendingPause = 0
+		t.delays = append(t.delays, delay)
+		t.waits = append(t.waits, wait)
+		wait = t.delayAfter(r, delay, speed)
 		runLen++
 	}
 	// flush closes the current run; each run has one (color, bold, italic).
@@ -327,6 +351,7 @@ func (t *Typewriter) startJoined(prefix, message string) {
 	for i := 0; i < len(rs); i++ {
 		if !tailOpen && i >= join {
 			tailOpen = true
+			wait = 0 // the message's first character appears at once, whatever stands before it
 			t.effectMarkBase = len(t.effects)
 		}
 		r := rs[i]
@@ -395,7 +420,7 @@ func (t *Typewriter) startJoined(prefix, message string) {
 				continue
 			case n == 'p': // \p / \p<n> → pause before the next rune (timing modifier)
 				ms, digits := parsePauseDuration(rs, i+2)
-				pendingPause += time.Duration(ms) * time.Millisecond
+				wait += time.Duration(ms) * time.Millisecond
 				i += 1 + digits
 				continue
 			case isAO2Delim(n):
@@ -592,7 +617,7 @@ func (t *Typewriter) Update(dt time.Duration) (revealed int) {
 	}
 	t.accumulator += dt
 	for !t.Done() {
-		need := t.intervals[t.visible]
+		need := t.waits[t.visible]
 		if need > 0 && t.accumulator < need {
 			break
 		}
@@ -609,7 +634,7 @@ func (t *Typewriter) AppendBlips(at []time.Duration) []time.Duration {
 	ahead := *t // its own blip counter, over the same text
 	due := -t.accumulator
 	for i := t.visible; i < len(t.runes); i++ {
-		due += t.intervals[i]
+		due += t.waits[i]
 		if ahead.countBlip(i) {
 			at = append(at, due)
 		}
@@ -619,7 +644,7 @@ func (t *Typewriter) AppendBlips(at []time.Duration) []time.Duration {
 
 // countBlip counts character i, which has to be the next one, and reports whether it blips.
 func (t *Typewriter) countBlip(i int) bool {
-	need := t.intervals[i]
+	need := t.delays[i]
 	if need <= 0 && i+1 < len(t.runes) {
 		return false // AO2's zero-delay fast path: no sound, no ticker
 	}

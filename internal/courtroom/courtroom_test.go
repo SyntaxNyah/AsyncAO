@@ -306,7 +306,7 @@ func TestDeskModExHidesPairPerPhase(t *testing.T) {
 }
 
 // TestAdditiveText pins #14: an ADDITIVE=1 line pre-reveals the prior accumulated
-// text (typewriter starts at the prefix's rune count, so only the tail crawls),
+// text (the typewriter starts after the prefix, so only the tail crawls, its first rune at once),
 // matching AO2's additive_previous accumulator — which appends on ANY additive
 // line with NO char-id gate (courtroom.cpp:4225-4330) and resets only on a
 // non-additive line. A non-additive line, or the pref OFF, both fall back to replace.
@@ -319,8 +319,8 @@ func TestAdditiveText(t *testing.T) {
 	if room.additivePrefix != "" {
 		t.Fatalf("first line must not append, prefix=%q", room.additivePrefix)
 	}
-	if room.Scene.MessageText != "Hello" || room.Scene.VisibleRunes != 0 {
-		t.Fatalf("first line: text=%q visible=%d, want Hello/0", room.Scene.MessageText, room.Scene.VisibleRunes)
+	if room.Scene.MessageText != "Hello" || room.Scene.VisibleRunes != 1 {
+		t.Fatalf("first line: text=%q visible=%d, want Hello/1", room.Scene.MessageText, room.Scene.VisibleRunes)
 	}
 
 	// Same speaker, ADDITIVE=1 → appends. The prior "Hello" (5 runes) is pre-revealed.
@@ -333,33 +333,33 @@ func TestAdditiveText(t *testing.T) {
 	if room.Scene.MessageText != "Hello world" {
 		t.Errorf("appended text=%q, want 'Hello world'", room.Scene.MessageText)
 	}
-	if room.Scene.VisibleRunes != 5 {
-		t.Errorf("pre-revealed runes=%d, want 5 (the prior 'Hello')", room.Scene.VisibleRunes)
+	if room.Scene.VisibleRunes != 6 {
+		t.Errorf("revealed runes=%d, want 6 (the prior 'Hello' and the first new one)", room.Scene.VisibleRunes)
 	}
 
 	// A DIFFERENT speaker with ADDITIVE=1 STILL appends — AO2 has no char-id gate on
 	// the accumulator. Here the accumulated "Hello world" ends with a non-space rune
 	// and "Objection" starts with one, so the auto-joiner inserts a single space:
-	// the prefix becomes "Hello world " (12 runes, pre-revealed) and the display reads
+	// the prefix becomes "Hello world " (12 runes, pre-revealed, and one new) and the display reads
 	// "Hello world Objection", not the glued "Hello worldObjection".
 	room.begin(&protocol.ChatMessage{CharName: "Edgeworth", Emote: "normal", CharID: 4, Additive: true, Message: "Objection"})
 	if room.additivePrefix != "Hello world " {
 		t.Errorf("cross-speaker additive must append + auto-join: prefix=%q, want 'Hello world '", room.additivePrefix)
 	}
-	if room.Scene.MessageText != "Hello world Objection" || room.Scene.VisibleRunes != 12 {
-		t.Errorf("cross-speaker append: text=%q visible=%d, want 'Hello world Objection'/12", room.Scene.MessageText, room.Scene.VisibleRunes)
+	if room.Scene.MessageText != "Hello world Objection" || room.Scene.VisibleRunes != 13 {
+		t.Errorf("cross-speaker append: text=%q visible=%d, want 'Hello world Objection'/13", room.Scene.MessageText, room.Scene.VisibleRunes)
 	}
 
 	// A NON-additive line resets the accumulator (AO2 additive_previous = "" at :4229).
 	room.begin(&protocol.ChatMessage{CharName: "Edgeworth", Emote: "normal", CharID: 4, Message: "Take that!"})
-	if room.additivePrefix != "" || room.Scene.MessageText != "Take that!" || room.Scene.VisibleRunes != 0 {
+	if room.additivePrefix != "" || room.Scene.MessageText != "Take that!" || room.Scene.VisibleRunes != 1 {
 		t.Errorf("non-additive line must reset: prefix=%q text=%q visible=%d", room.additivePrefix, room.Scene.MessageText, room.Scene.VisibleRunes)
 	}
 
 	// Pref OFF: additive is ignored entirely (replace behavior), even from the same speaker.
 	room.AdditiveText = false
 	room.begin(&protocol.ChatMessage{CharName: "Edgeworth", Emote: "normal", CharID: 4, Additive: true, Message: "!"})
-	if room.additivePrefix != "" || room.Scene.MessageText != "!" || room.Scene.VisibleRunes != 0 {
+	if room.additivePrefix != "" || room.Scene.MessageText != "!" || room.Scene.VisibleRunes != 1 {
 		t.Errorf("pref-off additive still appended: prefix=%q text=%q visible=%d",
 			room.additivePrefix, room.Scene.MessageText, room.Scene.VisibleRunes)
 	}
@@ -1386,10 +1386,10 @@ func TestTypewriter144HzZeroMiss(t *testing.T) {
 	msg := strings.Repeat("The court finds the defendant... ", 8) // ~264 runes
 	tw.Start(msg)
 
-	// Ideal reveal times: rune i completes at Σ intervals[0..i].
+	// Ideal reveal times: rune i completes at Σ waits[0..i].
 	deadlines := make([]time.Duration, len(tw.runes))
 	var acc time.Duration
-	for i, iv := range tw.intervals {
+	for i, iv := range tw.waits {
 		acc += iv
 		deadlines[i] = acc
 	}
