@@ -1188,6 +1188,9 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.OOCScalePct != o.OOCScalePct {
 		return false
 	}
+	if s.WardrobeIconPxVal != o.WardrobeIconPxVal {
+		return false
+	}
 	if s.WardrobeNameAbove != o.WardrobeNameAbove {
 		return false
 	}

@@ -36,7 +36,6 @@ const (
 	wardBarH       int32 = 52
 	wardCardGap    int32 = 12
 	wardCardTextH  int32 = 18
-	wardListRowH         = iconCell + 2*wardPanelPad
 	wardGroupHeadH int32 = 34
 	wardIconPx     int32 = 16
 	wardToolBtn    int32 = 24
@@ -289,6 +288,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	c := a.ctx
 	ward := &a.ward
 	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemWardrobe, DefaultScalePct)))
+	ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
 	ward.nameAbove = a.d.Prefs.Load().WardrobeNameAbove
 	rgb := a.d.Prefs.Load().WardrobeAccentRGB()
 	ward.accent = sdl.Color{R: uint8(rgb >> 16), G: uint8(rgb >> 8), B: uint8(rgb), A: 255}
@@ -1142,7 +1142,7 @@ func (a *App) wardrobeReorderable() bool {
 
 // wardCardH is a grid card's height.
 func (a *App) wardCardH() int32 {
-	return iconCell + 2*wardPanelPad + wardPanelPad/2 + 2*a.wardLineH()
+	return a.ward.iconPx + 2*wardPanelPad + wardPanelPad/2 + 2*a.wardLineH()
 }
 
 // drawWardrobeItems lays the groups out as cards or rows inside r, scrolling.
@@ -1177,7 +1177,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 	trackR := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	inner := sdl.Rect{X: r.X, Y: r.Y, W: r.W - scrollBarW - scrollBarGap, H: r.H}
 	cardH := a.wardCardH()
-	minCardW := iconCell + 4*wardPanelPad
+	minCardW, listRowH := ward.iconPx+4*wardPanelPad, ward.iconPx+2*wardPanelPad
 	cols := max((inner.W+wardCardGap)/(minCardW+wardCardGap), 1)
 	cardW := (inner.W - (cols-1)*wardCardGap) / cols // cards stretch to fill the row, as the mockup's grid does
 	rowH := cardH + wardCardGap
@@ -1188,7 +1188,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 		}
 		n := int32(len(g.Items))
 		if ward.listView {
-			contentH += n * wardListRowH
+			contentH += n * listRowH
 		} else {
 			contentH += (n + cols - 1) / cols * rowH
 		}
@@ -1206,7 +1206,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 		for i, it := range g.Items {
 			var cell sdl.Rect
 			if ward.listView {
-				cell = sdl.Rect{X: inner.X, Y: y + int32(i)*wardListRowH, W: inner.W, H: wardListRowH - wardRowGap}
+				cell = sdl.Rect{X: inner.X, Y: y + int32(i)*listRowH, W: inner.W, H: listRowH - wardRowGap}
 			} else {
 				col, row := int32(i)%cols, int32(i)/cols
 				cell = sdl.Rect{X: inner.X + col*(cardW+wardCardGap), Y: y + row*rowH, W: cardW, H: cardH}
@@ -1218,7 +1218,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 		}
 		n := int32(len(g.Items))
 		if ward.listView {
-			y += n * wardListRowH
+			y += n * listRowH
 		} else {
 			y += (n + cols - 1) / cols * rowH
 		}
@@ -1260,7 +1260,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		case hover:
 			c.FillRound(r, a.wardRad(wardRadRow), wcHover)
 		}
-		icon = sdl.Rect{X: r.X + wardPanelPad + wardOutline, Y: r.Y + (r.H-iconCell)/2, W: iconCell, H: iconCell}
+		icon = sdl.Rect{X: r.X + wardPanelPad + wardOutline, Y: r.Y + (r.H-ward.iconPx)/2, W: ward.iconPx, H: ward.iconPx}
 	} else {
 		fill, edge := wcCard, wcLine
 		switch {
@@ -1272,9 +1272,9 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		c.RoundRect(r, a.wardRad(wardRadCard), wardOutline, fill, edge)
 		iconY := r.Y + wardPanelPad + wardOutline
 		if ward.nameAbove {
-			iconY = r.Y + r.H - wardPanelPad - wardOutline - iconCell
+			iconY = r.Y + r.H - wardPanelPad - wardOutline - ward.iconPx
 		}
-		icon = sdl.Rect{X: r.X + (r.W-iconCell)/2, Y: iconY, W: iconCell, H: iconCell}
+		icon = sdl.Rect{X: r.X + (r.W-ward.iconPx)/2, Y: iconY, W: ward.iconPx, H: ward.iconPx}
 	}
 	a.drawWardrobeCharIcon(&ward.pages, &ward.pagesGen, &ward.ask, len(ward.flat), idx, it.Char, icon)
 	a.drawWardrobeIconMarks(it, icon)

@@ -14,8 +14,6 @@ character select, and adds windows for commands and server settings.
 - **The Phone Book page is gone.** Your saved servers are in the server list
   itself now, and so is connecting by address.
 - **Rehearsal mode is gone.**
-- **The Wardrobe's icon size setting is gone.** Icons are always as large as in
-  the character select.
 - **The courtroom's Character button is gone.** The Wardrobe button, the hotkey
   and the Extras menu open the same window.
 
@@ -39,6 +37,8 @@ character select, and adds windows for commands and server settings.
   character select keep it.
 - Settings ▸ General ▸ Wardrobe ▸ Opens on chooses between the server's characters
   and your favourites.
+- **Icons in the Wardrobe are 64 px now**, as in the old character select. Settings ▸
+  General ▸ Wardrobe ▸ Icon size also has 40, 80 and 120, for both views.
 - **Take off an iniswap with one click**, on the X of the courtroom's Wardrobe
   button or in the Wardrobe.
 

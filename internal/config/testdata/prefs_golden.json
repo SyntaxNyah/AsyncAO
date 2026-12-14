@@ -456,6 +456,7 @@
   "emoteCaptions": true,
   "viewportExactW": 256,
   "oocScalePercent": 75,
+  "wardrobeIconPx": 40,
   "wardrobeNameAbove": true,
   "wardrobeAccent": 1,
   "customChrome": [

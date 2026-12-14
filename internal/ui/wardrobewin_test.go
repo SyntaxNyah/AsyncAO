@@ -201,6 +201,20 @@ func joinGivingServer(a *App, chars ...string) {
 	a.sess.HandlePacket(protocol.Packet{Header: "DONE"})
 }
 
+// TestWardrobeIconSize: icons start at 64 px, and the size the player picked is kept.
+func TestWardrobeIconSize(t *testing.T) {
+	var sn config.Settings
+	if got := int32(sn.WardrobeIconPx()); got != iconCell {
+		t.Errorf("default icon size %d, want %d", got, iconCell)
+	}
+	for _, ch := range wardrobeIconChoices {
+		sn.WardrobeIconPxVal = ch.px
+		if got := sn.WardrobeIconPx(); got != ch.px {
+			t.Errorf("picked %s, got %d", ch.label, got)
+		}
+	}
+}
+
 func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	const freeSlot = 1
 	a := emotePreviewFollowTestApp(t) // entering the courtroom fetches the char.ini, so it needs a real Manager

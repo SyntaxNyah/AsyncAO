@@ -14,6 +14,17 @@ import (
 // wardrobePanelFontID is the Wardrobe's key in the per-panel font settings.
 const wardrobePanelFontID = "wardrobe"
 
+// wardrobeIconChoices are the default and whole multiples of the 40 px char_icon convention, which scale evenly.
+var wardrobeIconChoices = [...]struct {
+	px    int
+	label string
+}{
+	{config.WardrobeIconMinPx, "Small (40)"},
+	{config.WardrobeIconDefaultPx, "Medium (64)"},
+	{2 * config.WardrobeIconMinPx, "Large (80)"},
+	{config.WardrobeIconMaxPx, "Huge (120)"},
+}
+
 // Settings row geometry.
 const (
 	wardSetChoiceW int32 = 140
@@ -57,6 +68,7 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	c.Label(sizeRect.X+sizeRect.W+wardSetGap, y+wardSetLabelY, "px", ColTextDim)
 	y += fieldH + wardSetRowGap
 
+	y = a.drawWardrobeIconSize(y)
 	y = a.drawWardrobeChoice(y, "Opens on", "Server characters", "Favourites",
 		"The list you see when you join a server or open the character list. A theme's own character select screen isn't affected.",
 		func(sn *config.Settings) *bool { return &sn.WardrobeOpenFavourites })
@@ -67,6 +79,27 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 		"What one click on a character does. Wears: it switches to the character, or wears it as an iniswap when its slot is taken, as double-click does. A free character in the server's list always takes one click.",
 		func(sn *config.Settings) *bool { return &sn.WardrobeSingleClick })
 	return a.drawWardrobeAccentPicker(y)
+}
+
+func (a *App) drawWardrobeIconSize(y int32) int32 {
+	c, x := a.ctx, a.formX+panelFontLabelW
+	c.Label(a.formX, y+wardSetLabelY, "Icon size", ColText)
+	cur := a.d.Prefs.Load().WardrobeIconPx()
+	const choices = int32(len(wardrobeIconChoices))
+	w := min(wardSetChoiceW, (a.formW-panelFontLabelW)/choices-wardSetGap) // a narrow window shrinks them to fit
+	for _, ch := range wardrobeIconChoices {
+		bg, fg := ColPanel, ColText
+		if ch.px == cur {
+			bg, fg = ColAccent, ColBackground
+		}
+		if c.ButtonCol(sdl.Rect{X: x, Y: y, W: w, H: btnH}, ch.label, bg, ColPanelHi, ColAccent, fg) && ch.px != cur {
+			a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeIconPxVal = ch.px })
+		}
+		x += w + wardSetGap
+	}
+	c.Tooltip(sdl.Rect{X: a.formX + panelFontLabelW, Y: y, W: x - a.formX - panelFontLabelW, H: btnH},
+		"The size of the characters in the Wardrobe. Most icons are made at 40 × 40, so Small is the sharpest.")
+	return y + btnH + wardSetRowGap
 }
 
 // drawWardrobeChoice is a row of two buttons for a yes/no setting, off then on.
