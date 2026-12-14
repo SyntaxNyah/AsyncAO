@@ -487,6 +487,14 @@ func (a *App) wardrobeWear(char string) bool {
 	return true
 }
 
+// takeOffIniswap goes back to the character we hold, if any.
+func (a *App) takeOffIniswap() {
+	a.setIniswap("")
+	if own := a.myCharName(); own != "" {
+		a.wardWarn("Back to " + own)
+	}
+}
+
 // wardrobeFreeSlot is the first character nobody is using, or -1.
 func (a *App) wardrobeFreeSlot() int {
 	if a.sess == nil {

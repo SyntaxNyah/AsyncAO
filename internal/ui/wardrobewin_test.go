@@ -317,3 +317,57 @@ func TestWardrobeIconSize(t *testing.T) {
 		}
 	}
 }
+
+// iniswapWearingApp is a courtroom App holding Phoenix and wearing Godot.
+func iniswapWearingApp(t *testing.T) *App {
+	t.Helper()
+	a, cleanup := stageFrameDrivenApp(t)
+	t.Cleanup(cleanup)
+	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix"})
+	a.sess.MyCharID = 0
+	const charINILoads = 2 // wearing and taking off each load a char.ini, and nothing polls them here
+	a.charINIres = make(chan charINIFetch, charINILoads)
+	a.ward.store = config.OpenWardrobe(filepath.Join(t.TempDir(), config.WardrobeFileName), nil)
+	t.Cleanup(func() { _ = a.ward.store.Close() })
+	a.setIniswap("Godot")
+	return a
+}
+
+func TestCourtWardrobeButtonTakesTheIniswapOff(t *testing.T) {
+	a := iniswapWearingApp(t)
+	r := sdl.Rect{X: 100, Y: 100, W: 90, H: btnH}
+	clickAt(a.ctx, r.X+r.W-1, r.Y+r.H/2)
+	a.courtWardrobeButton(r)
+	if a.activeCharName() != "Phoenix" || a.ward.show {
+		t.Fatalf("the X left %q worn, Wardrobe open %v; want Phoenix and closed", a.activeCharName(), a.ward.show)
+	}
+	a.courtWardrobeButton(r) // nothing worn: the same spot is the Wardrobe button again
+	if !a.ward.show {
+		t.Error("with nothing worn the whole button must open the Wardrobe")
+	}
+}
+
+func TestWardrobeBarOffersTakeOffOnlyForTheWornCharacter(t *testing.T) {
+	a := iniswapWearingApp(t)
+	offers := func(char string) bool {
+		var buf [wardActCount]wardBarAction
+		return slices.ContainsFunc(a.wardrobeBarActions(wardrobe.Item{Char: char}, &buf), func(act wardBarAction) bool { return act.id == wardActTakeOff })
+	}
+	if !offers("godot") || offers("Maya") {
+		t.Errorf("take off offered for the worn one %v and for another %v, want true and false", offers("godot"), offers("Maya"))
+	}
+	a.doWardrobeAction(wardActTakeOff, wardrobe.Item{Char: "Godot"})
+	if a.wornIniswap() != "" || offers("Godot") {
+		t.Errorf("still wearing %q after taking it off", a.wornIniswap())
+	}
+}
+
+func TestTakingOffWithNoCharacterClearsTheEmotes(t *testing.T) {
+	a := iniswapWearingApp(t)
+	a.sess.MyCharID = -1 // spectating
+	a.emotes = []courtroom.Emote{{Anim: "normal"}}
+	a.takeOffIniswap()
+	if a.activeCharName() != "" || len(a.emotes) != 0 {
+		t.Errorf("a spectator kept %q with %d emotes", a.activeCharName(), len(a.emotes))
+	}
+}

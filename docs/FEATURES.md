@@ -1847,6 +1847,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   - **Sort**: Custom (drag cards to reorder), Name, Last worn, or Folder (grouped under folder headings).
     Search covers every folder and matches nicknames too.
   - **Drag** a card onto a folder: from All favourites it adds that folder, from inside a folder it moves there.
+  - **Take off iniswap** (top of the window, or the X on the courtroom's Wardrobe button) goes back to your own
+    character.
   - **Add**: type folder names (one per line or comma-separated; names the server has no slot for become
     iniswaps), or tick them from the server's list.
   - **Character Select ★** saves or removes a character in one click.

@@ -1341,7 +1341,18 @@ func (a *App) setIniswap(name string) {
 	a.charDefaultSide = "" // the new folder's char.ini decides the default side; until it lands there is none
 	a.emoteAsk, a.emoteOnAsk = nil, nil
 	a.emoteIdx, a.emoteRow = 0, 0 // new active folder = new emote list: start at the first
+	if a.activeCharName() == "" {
+		a.emotes = nil // a spectator has no character to go back to
+	}
 	a.loadCharINI()
+}
+
+// wornIniswap is the iniswap being worn, or "" in our own character.
+func (a *App) wornIniswap() string {
+	if strings.EqualFold(a.iniChar, a.myCharName()) {
+		return ""
+	}
+	return a.iniChar
 }
 
 // cachedPage resolves a grid cell's texture page through a generation-keyed cache: evictions bump the generation

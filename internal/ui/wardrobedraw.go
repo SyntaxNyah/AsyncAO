@@ -45,6 +45,8 @@ const (
 	wardBtnH       int32 = 30
 	wardFieldH     int32 = 30
 	wardCloseW     int32 = 70
+	// wardTakeOffW is the X on the courtroom's Wardrobe button.
+	wardTakeOffW   int32 = 20
 	wardSearchW    int32 = 280
 	wardSearchMinW int32 = 140
 	wardSortW      int32 = 170
@@ -395,8 +397,56 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 	const lead = "THE WARDROBE FOR"
 	c.Label(x, textY, lead, wcDim)
 	x += c.TextWidth(lead) + wardPanelPad
-	c.LabelClippedFontWeight(c.chromeFace(), x, textY, srcTrack.X-x-pad, name, wcText, true)
+	nameRight := a.drawWardrobeTakeOff(srcTrack.X-pad, midY)
+	c.LabelClippedFontWeight(c.chromeFace(), x, textY, nameRight-x-pad, name, wcText, true)
 	return false
+}
+
+// drawWardrobeTakeOff draws the button that takes off the worn iniswap, ending at right, and returns its left edge.
+func (a *App) drawWardrobeTakeOff(right, midY int32) int32 {
+	worn := a.wornIniswap()
+	if worn == "" {
+		return right
+	}
+	const label = "Take off iniswap"
+	w := a.wardButtonW(label)
+	r := sdl.Rect{X: right - w, Y: midY - wardBtnH/2, W: w, H: wardBtnH}
+	if a.wardButton(r, label, wbPrimary) {
+		a.takeOffIniswap()
+	}
+	if c := a.ctx; c.hovering(r) {
+		c.Tooltip(r, a.takeOffTip(worn))
+	}
+	return r.X
+}
+
+// takeOffTip says what taking the worn iniswap off does.
+func (a *App) takeOffTip(worn string) string {
+	if own := a.myCharName(); own != "" {
+		return "You're wearing " + worn + ". Go back to " + own + "."
+	}
+	return "You're wearing " + worn + ". Take it off."
+}
+
+// courtWardrobeButton draws the courtroom's Wardrobe button. While an iniswap is worn its right end is an X that takes
+// it off; the two share r, so the rest of the row stays put.
+func (a *App) courtWardrobeButton(r sdl.Rect) {
+	c := a.ctx
+	if worn := a.wornIniswap(); worn != "" {
+		offR := sdl.Rect{X: r.X + r.W - wardTakeOffW, Y: r.Y, W: wardTakeOffW, H: r.H}
+		r.W -= wardTakeOffW
+		if c.ButtonCol(offR, "X", ColPanel, ColPanelHi, ColDanger, ColDanger) {
+			a.takeOffIniswap()
+		}
+		if c.hovering(offR) {
+			c.Tooltip(offR, a.takeOffTip(worn))
+		}
+	}
+	if c.Button(r, "Wardrobe") {
+		a.openWardrobe()
+	}
+	c.Border(r, ColAccent)
+	c.Tooltip(r, "Wardrobe — your saved characters and the server's iniswaps")
 }
 
 // wardIconSegment is a segment showing an icon instead of a label.
@@ -1242,6 +1292,7 @@ func wardrobeWornLabel(worn, now int64) string {
 const (
 	wardActSwitch = iota
 	wardActWear
+	wardActTakeOff
 	wardActFolders
 	wardActNickname
 	wardActRemove
@@ -1260,12 +1311,17 @@ type wardBarAction struct {
 func (a *App) wardrobeBarActions(it wardrobe.Item, dst *[wardActCount]wardBarAction) []wardBarAction {
 	ward := &a.ward
 	out := dst[:0]
+	worn := a.wornIniswap() != "" && strings.EqualFold(it.Char, a.wornIniswap())
 	wearLook := wbPrimary
 	if a.wardrobeCanSwitch(it.Char) {
 		out = append(out, wardBarAction{wardActSwitch, "Switch to character", wbPrimary})
 		wearLook = wbNormal
 	}
-	out = append(out, wardBarAction{wardActWear, "Wear as iniswap", wearLook})
+	if worn {
+		out = append(out, wardBarAction{wardActTakeOff, "Take off", wearLook})
+	} else {
+		out = append(out, wardBarAction{wardActWear, "Wear as iniswap", wearLook})
+	}
 	if ward.source == wardrobe.SourceServer {
 		if !it.Saved {
 			out = append(out, wardBarAction{wardActAddServer, "Add to a folder…", wbNormal})
@@ -1291,6 +1347,8 @@ func (a *App) doWardrobeAction(id int, it wardrobe.Item) {
 		a.wardrobeSwitch(it.Char)
 	case wardActWear:
 		a.wardrobeWear(it.Char)
+	case wardActTakeOff:
+		a.takeOffIniswap()
 	case wardActFolders, wardActAddServer:
 		ward.moveMenu = true
 	case wardActNickname:
