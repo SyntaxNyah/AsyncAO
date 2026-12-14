@@ -35,6 +35,11 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	y += 30
 
 	y = a.settingsSection(y, w, "Text & typing")
+	suggest := !a.d.Prefs.Load().HideCommandHints
+	if next := c.Checkbox(pad, y, "Suggest commands and their values while you type a / command in OOC (ON by default)", suggest); next != suggest {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.HideCommandHints = !next })
+	}
+	y += 28
 	// Hold-to-clear: hold a key (default Backspace, rebindable) to wipe a text box at once.
 	hcOn, hcKey, hcMs := a.d.Prefs.Load().HoldClear()
 	if next := c.Checkbox(pad, y, "Hold a key to clear a text box (a fast wipe — no holding backspace char-by-char)", hcOn); next != hcOn {

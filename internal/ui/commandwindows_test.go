@@ -73,6 +73,24 @@ func TestCommandLookupRunsAForm(t *testing.T) {
 	}
 }
 
+func TestValuesAreAddedAndTakenOut(t *testing.T) {
+	argument := &courtroom.CommandArgument{Separator: ","}
+	fill := &commandFill{typed: []string{"4,1"}}
+	for _, step := range []struct{ pick, want string }{
+		{"12", "4,12"}, // in place of the half-typed 1
+		{"7", "4,12,7"},
+		{"12", "4,7"},
+		{"7", "4"},
+		{"4", ""},
+		{"4", "4"},
+	} {
+		fill.toggleValue(argument, step.pick)
+		if fill.typed[0] != step.want {
+			t.Errorf("after %s: %q, want %q", step.pick, fill.typed[0], step.want)
+		}
+	}
+}
+
 func TestCommandLookupFindsAndStars(t *testing.T) {
 	var sent []string
 	a := commandApp(t, &sent, areaCommand, aboutCommand, banCommand)

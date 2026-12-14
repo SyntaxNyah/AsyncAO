@@ -416,6 +416,9 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.HideSpriteStyles != o.HideSpriteStyles {
 		return false
 	}
+	if s.HideCommandHints != o.HideCommandHints {
+		return false
+	}
 	if s.ValidateTLSCerts != o.ValidateTLSCerts {
 		return false
 	}

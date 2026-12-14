@@ -2,6 +2,7 @@ package courtroom
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
@@ -100,6 +101,56 @@ func TestCommandHints(t *testing.T) {
 	s.HandlePacket(protocol.NewPacket("CML", `{"name":"pm","forms":[]}`))
 	if got := hintTexts(s.CommandHints("/")); !slices.Equal(got, []string{"/pm"}) {
 		t.Errorf("after the new list: %q", got)
+	}
+}
+
+func TestHintsForSeveralValues(t *testing.T) {
+	var sent []string
+	s := commandSession(&sent, protocol.FeatureCommandPackets)
+	s.Chars = []CharacterSlot{{Name: "Phoenix Wright"}, {Name: "Apollo"}}
+	s.HandlePacket(protocol.NewPacket("CML",
+		`{"name":"kick","forms":[{"usage":"k","arguments":[{"name":"uids","type":"person","separator":","},{"name":"reason","type":"text","rest":true}]}]}`,
+		`{"name":"pair","forms":[{"usage":"p","arguments":[{"name":"uids","type":"person","rest":true,"separator":" "}]}]}`,
+		`{"name":"curse","forms":[{"usage":"c","arguments":[{"name":"characters","type":"text","rest":true,"separator":",","list":"character"}]}]}`,
+	))
+	for _, id := range []string{"4", "7", "40"} {
+		s.HandlePacket(protocol.NewPacket("PR", id, "0"))
+	}
+	for _, tc := range []struct {
+		line string
+		want []string // the lines after taking each row
+	}{
+		{"/kick ", []string{"/kick 4", "/kick 7", "/kick 40"}},
+		{"/kick 4", []string{"/kick 4,", "/kick 40"}},
+		{"/kick 4,", []string{"/kick 4,7", "/kick 4,40"}},
+		{"/kick 4,7", []string{"/kick 4,7,"}},
+		{"/kick 4,7 ", nil},
+		{"/pair 4 ", []string{"/pair 4 7 ", "/pair 4 40 "}},
+		{"/curse Apollo, pho", []string{"/curse Apollo, Phoenix Wright"}},
+	} {
+		var got []string
+		for _, hint := range s.CommandHints(tc.line) {
+			if hint.Line != "" {
+				got = append(got, hint.Line)
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%q offers %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestPlayersOfOurAreaComeFirst(t *testing.T) {
+	var sent []string
+	s := commandSession(&sent, protocol.FeatureCommandPackets)
+	s.HandlePacket(protocol.NewPacket("CML", `{"name":"pm","forms":[{"usage":"p","arguments":[{"name":"uid","type":"person"}]}]}`))
+	s.PlayerID = 5
+	for id, area := range []string{"0", "2", "0", "2", "1", "2"} {
+		s.HandlePacket(protocol.NewPacket("PR", strconv.Itoa(id), "0"))
+		s.HandlePacket(protocol.NewPacket("PU", strconv.Itoa(id), "3", area))
+	}
+	if got, want := hintTexts(s.CommandHints("/pm ")), []string{"1", "3", "5", "0", "2", "4", "p"}; !slices.Equal(got, want) {
+		t.Errorf("offers %q, want %q", got, want)
 	}
 }
 

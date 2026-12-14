@@ -64,6 +64,7 @@ type Settings struct {
 	MySpriteStyle          SpriteStylePref      `json:"mySpriteStyle"`
 	SavedStyles            []StylePreset        `json:"stylePresets,omitempty"`
 	HideSpriteStyles       bool                 `json:"hideSpriteStyles"`
+	HideCommandHints       bool                 `json:"hideCommandHints"`
 	ValidateTLSCerts       bool                 `json:"validateTLSCerts"`
 	AssetOrigin            string               `json:"assetOrigin,omitempty"`
 	WSOrigin               string               `json:"wsOrigin,omitempty"`

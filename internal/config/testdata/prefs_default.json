@@ -74,6 +74,7 @@
     ]
   },
   "hideSpriteStyles": false,
+  "hideCommandHints": false,
   "validateTLSCerts": false,
   "proxyMode": 0,
   "legacyDevTheme": false,

@@ -575,6 +575,7 @@
         "v372"
       ],
       "hideDesk": true,
+      "hideCommandHints": true,
       "hideSpriteStyles": true,
       "highlightColor": 2,
       "holdClearKey": "v522",
@@ -1141,6 +1142,7 @@
         "v372"
       ],
       "hideDesk": true,
+      "hideCommandHints": true,
       "hideSpriteStyles": true,
       "highlightColor": 2,
       "holdClearKey": "v522",

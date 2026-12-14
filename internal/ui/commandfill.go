@@ -89,7 +89,7 @@ func commandFieldID(argument int) string { return commandFieldMark + strconv.Ito
 func (a *App) commandValues(fill *commandFill, form *courtroom.CommandForm, argument int) []courtroom.CommandHint {
 	typed := slices.Clone(fill.typed[:argument+1])
 	if fill.picked {
-		typed[argument] = ""
+		typed[argument] = "" // all values
 	}
 	values := a.sess.ArgumentValues(*form, typed)
 	return values[:min(len(values), commandChips)]
@@ -97,6 +97,9 @@ func (a *App) commandValues(fill *commandFill, form *courtroom.CommandForm, argu
 
 // fixedValues are the values of an argument that can only be picked.
 func fixedValues(argument *courtroom.CommandArgument) []string {
+	if argument.Separator != "" {
+		return nil // a field, with the values to click below it
+	}
 	switch argument.Type {
 	case courtroom.ArgumentChoice:
 		return argument.Choices
@@ -155,7 +158,7 @@ func (a *App) drawCommandFields(fill *commandFill, command *courtroom.Command, f
 			y += setGap / 2
 		}
 		if fill.active == i && !isFixed {
-			y += a.drawCommandChips(fill, a.commandValues(fill, form, i), argument.Optional, sdl.Rect{X: x, Y: y + cmdChipGap, W: w})
+			y += a.drawCommandChips(fill, argument, a.commandValues(fill, form, i), sdl.Rect{X: x, Y: y + cmdChipGap, W: w})
 		}
 		y += setGap + cmdChipGap
 	}
@@ -173,7 +176,7 @@ func (a *App) drawCommandArgument(fill *commandFill, argument *courtroom.Command
 	switch {
 	case argument.Secret && argument.List == "":
 		next, enter = a.wardSecretField(id, r, value, argument.Default)
-	case argument.Type == courtroom.SettingNumber && argument.List == "" && len(argument.Choices) == 0:
+	case argument.Type == courtroom.SettingNumber && argument.Separator == "" && argument.List == "" && len(argument.Choices) == 0:
 		edge := wcLine
 		if c.focusID == id {
 			edge = a.ward.accent
@@ -221,11 +224,12 @@ func (a *App) drawCommandChoice(fill *commandFill, argument *courtroom.CommandAr
 }
 
 // drawCommandChips draws values that can be clicked and returns the height they take below the field.
-func (a *App) drawCommandChips(fill *commandFill, values []courtroom.CommandHint, isOptional bool, r sdl.Rect) int32 {
+func (a *App) drawCommandChips(fill *commandFill, argument *courtroom.CommandArgument, values []courtroom.CommandHint, r sdl.Rect) int32 {
 	if len(values) == 0 {
 		return 0
 	}
 	c, x, y, active := a.ctx, r.X, r.Y, fill.active
+	given, current := argument.Values(fill.typed[active])
 	for _, value := range values {
 		textW := c.TextWidth(value.Text)
 		w := textW + 2*cmdChipPad
@@ -238,7 +242,7 @@ func (a *App) drawCommandChips(fill *commandFill, values []courtroom.CommandHint
 		}
 		chip := sdl.Rect{X: x, Y: y, W: w, H: cmdChipH}
 		x += w + cmdChipGap
-		isOn := value.Text == fill.typed[active]
+		isOn := value.Text == current || slices.Contains(given, value.Text)
 		edge, ink := wcLine, wcSoft
 		if isOn || c.hovering(chip) {
 			edge, ink = a.ward.accent, wcText
@@ -250,14 +254,32 @@ func (a *App) drawCommandChips(fill *commandFill, values []courtroom.CommandHint
 			c.LabelClipped(chip.X+cmdChipPad+textW+setGap, textY, left+1, value.Detail, wcDim)
 		}
 		if c.ClickedIn(chip) {
+			if argument.Separator != "" {
+				fill.toggleValue(argument, value.Text)
+				continue // there may be more to pick
+			}
 			fill.typed[active], fill.picked = value.Text, true
-			if isOn && isOptional {
+			if isOn && argument.Optional {
 				fill.typed[active] = ""
 			}
 			a.focusNextArgument(fill)
 		}
 	}
 	return y + cmdChipH + cmdChipGap - r.Y
+}
+
+// toggleValue adds a value to the active argument, in place of one that is half typed, or takes it out again.
+func (fill *commandFill) toggleValue(argument *courtroom.CommandArgument, picked string) {
+	values, current := argument.Values(fill.typed[fill.active])
+	if current == picked || (fill.picked && current != "") {
+		values = append(values, current)
+	}
+	if at := slices.Index(values, picked); at >= 0 {
+		values = slices.Delete(values, at, at+1)
+	} else {
+		values = append(values, picked)
+	}
+	fill.typed[fill.active], fill.picked = strings.Join(values, argument.Separator), true
 }
 
 // shownLine is the line for reading: secrets have stars, and what is missing stands in brackets.

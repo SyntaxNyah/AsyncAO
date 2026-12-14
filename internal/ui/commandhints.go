@@ -83,7 +83,7 @@ func (a *App) noteOOCField(id string, r sdl.Rect) {
 
 // updateCommandHints reports whether there is help for the line. An unchanged line does no work.
 func (a *App) updateCommandHints() bool {
-	if a.sess == nil || !isOOCField(a.ctx.focusID) {
+	if a.sess == nil || !isOOCField(a.ctx.focusID) || a.d.Prefs.Load().HideCommandHints {
 		return false
 	}
 	if h := &a.cmdHints; h.stale || h.line != a.oocInput {

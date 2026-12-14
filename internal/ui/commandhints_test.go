@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -27,6 +28,16 @@ func pressHintKey(a *App, key sdl.Keycode, times int) {
 	for range times {
 		a.ctx.keyPressed = key
 		a.handleCommandHints()
+	}
+}
+
+func TestSwitchedOffHintsLeaveTheKeysAlone(t *testing.T) {
+	a := hintApp(t, "/")
+	a.d.Prefs.Update(func(s *config.Settings) { s.HideCommandHints = true })
+	a.ctx.tabPressed = true
+	pressHintKey(a, sdl.K_DOWN, 1)
+	if a.updateCommandHints() || !a.ctx.tabPressed || a.ctx.keyPressed != sdl.K_DOWN || a.oocInput != "/" {
+		t.Errorf("line %q, tab %v, key %v", a.oocInput, a.ctx.tabPressed, a.ctx.keyPressed)
 	}
 }
 

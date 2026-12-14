@@ -15,12 +15,12 @@ import (
 )
 
 const (
-	loadGoldenSHA256     = "fa0a97c34c7e8fe81dab0c9e39df7b30031302a29e79134bad66a24803c56850"
-	loadGoldenCompactSHA = "7ef9b0dac88b6deb597bbaaa2c54afd0a0f41f095257b4a451322700ebf517d3"
-	malformedGoldenSHA   = "6e224a0ffd430ed10c7b25e96536ae364a0ca8979bb79f7125cb0006ceee2c27"
+	loadGoldenSHA256     = "f2ab392ca7e30a745ce0da7bf720adf37a43359a45efcf5661e27334f86ac4eb"
+	loadGoldenCompactSHA = "eef0193daf5a58c6f1535c1b17050f1818b2d582c9d28a724ffc64ffe67c5b8e"
+	malformedGoldenSHA   = "821e1873eaede0affc4fe82c74605a54b3244d96c572d2682fe59352936df06f"
 	malformedCompactSHA  = "a20792b6c36e1dc8730f83d8949d47d84f3dad3d3ea9d608beda113a3f8a1715"
-	defaultPrefsSHA      = "68faf5dea3fba188377c63c67b2a215ecdecf97b3e8b78e16c207db3fd63a19b"
-	prefsGoldenSHA256    = "7cbebd9f765b5a1eb395d2d85e0ef7c642488cc6f9628ca12d25ce804b682f09"
+	defaultPrefsSHA      = "d250d6383f2e14de70c499ac00efbc4f51f41e651de595f4ffb174ebc35aecd0"
+	prefsGoldenSHA256    = "6758813a3dc14244c19e11f64517fc27aa850d38ce40d68a5fcd11f38bba53b3"
 	settersGoldenSHA     = "effe39c9fdeb0d08614ee8afe9b15d54d6695c3246ecd4e9504c8f64376f8b79"
 	settersCompactSHA    = "f56b5a3cacfa52fd5056a7674fa5b1cd7c753b6b909238622735d5b2bb2e2025"
 )

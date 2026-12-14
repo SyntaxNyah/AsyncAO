@@ -68,7 +68,9 @@ type CommandArgument struct {
 	Optional    bool   `json:"optional"`
 	Rest        bool   `json:"rest"` // takes the rest of the line
 	Secret      bool   `json:"secret"`
-	Default     string `json:"default"`
+	// Separator stands between the values of an argument that takes several, "" for one that takes a single value.
+	Separator string `json:"separator"`
+	Default   string `json:"default"`
 	// Choices are all values there are for ArgumentChoice, and suggestions for other types. Meanings runs parallel to
 	// it and may be shorter.
 	Min      *float64 `json:"min"`
@@ -154,15 +156,40 @@ func (s *Session) CommandHints(line string) []CommandHint {
 		if argument == nil {
 			continue
 		}
-		current := typed[len(typed)-1]
+		given, current := argument.Values(typed[len(typed)-1])
+		before, after := strings.TrimSuffix(line, current), " "
+		if argument.Separator != "" && argument.Separator != after {
+			after = "" // the separator may follow, or a space to go on
+		}
 		for _, value := range s.ArgumentValues(form, typed) {
-			value.Line = strings.TrimSuffix(line, current) + value.Text + " "
-			if value.Text != current && !slices.Contains(values, value) {
+			if value.Text == current && after == "" {
+				// Complete, so Tab goes on to the next one instead of making 40 out of a 4.
+				next := CommandHint{Line: line + argument.Separator, Text: value.Text + argument.Separator, Detail: "add another"}
+				values = append([]CommandHint{next}, values...)
+				continue
+			}
+			value.Line = before + value.Text + after
+			if value.Text != current && !slices.Contains(given, value.Text) && !slices.Contains(values, value) {
 				values = append(values, value)
 			}
 		}
 	}
 	return append(values, usages...)
+}
+
+// Values takes typed apart: the values that are complete, and the one under way, which may be empty. An argument that
+// takes a single value has only that one.
+func (a *CommandArgument) Values(typed string) (given []string, current string) {
+	if a.Separator == "" {
+		return nil, typed
+	}
+	parts := strings.Split(typed, a.Separator)
+	for _, part := range parts[:len(parts)-1] {
+		if part = strings.TrimSpace(part); part != "" {
+			given = append(given, part)
+		}
+	}
+	return given, strings.TrimLeft(parts[len(parts)-1], " ")
 }
 
 // FindCommand returns the command with this name or alias, nil when there is none.
@@ -214,8 +241,14 @@ func (f CommandForm) fits(typed []string) bool {
 	}
 	for i, word := range typed[:len(typed)-1] {
 		argument := &f.Arguments[i]
-		if argument.Type == ArgumentChoice && !slices.ContainsFunc(argument.Choices, func(choice string) bool { return strings.EqualFold(choice, word) }) {
-			return false
+		if argument.Type != ArgumentChoice {
+			continue
+		}
+		given, last := argument.Values(word)
+		for _, value := range append(given, last) {
+			if !slices.ContainsFunc(argument.Choices, func(choice string) bool { return strings.EqualFold(choice, value) }) {
+				return false
+			}
 		}
 	}
 	return true
@@ -288,7 +321,8 @@ func (s *Session) ArgumentValues(form CommandForm, typed []string) []CommandHint
 	if at < 0 || at >= len(form.Arguments) {
 		return nil
 	}
-	current := strings.ToLower(typed[at])
+	_, current := form.Arguments[at].Values(typed[at])
+	current = strings.ToLower(current)
 	var first, second []CommandHint
 	for _, value := range s.allValues(form, typed) {
 		text := strings.ToLower(value.Text)
@@ -332,7 +366,7 @@ func (s *Session) allValues(form CommandForm, typed []string) []CommandHint {
 	}
 	switch list {
 	case ArgumentPerson:
-		for _, player := range s.Players() {
+		for _, player := range s.playersNearbyFirst() {
 			values = append(values, CommandHint{Text: strconv.Itoa(player.ID), Detail: strings.TrimSpace(player.Char + " " + player.OOCName)})
 		}
 	case listCharacter:
@@ -375,6 +409,25 @@ func (s *Session) allValues(form CommandForm, typed []string) []CommandHint {
 		}
 	}
 	return values
+}
+
+// playersNearbyFirst are all players by ID, those in our area before the others.
+func (s *Session) playersNearbyFirst() []LivePlayer {
+	players := s.Players()
+	area, known := s.PlayerArea(s.PlayerID)
+	if !known {
+		return players
+	}
+	slices.SortStableFunc(players, func(a, b LivePlayer) int {
+		switch isHere := a.AreaID == area; {
+		case isHere == (b.AreaID == area):
+			return 0
+		case isHere:
+			return -1
+		}
+		return 1
+	})
+	return players
 }
 
 // settingsToComplete returns the settings of a page that exists, and asks for them when nobody did yet.

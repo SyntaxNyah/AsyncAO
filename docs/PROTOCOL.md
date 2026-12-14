@@ -170,12 +170,17 @@ command:
 ```
 
 Argument types are `text number yes_no choice duration person` or any other name
-the server defines; optional keys are `optional rest secret default min max
-choices meanings list`. `choices` are all values of a `choice`, and suggestions
+the server defines; optional keys are `optional rest separator secret default min
+max choices meanings list`. `choices` are all values of a `choice`, and suggestions
 for every other type; `meanings` runs parallel to them, like the names of areas
 for their numbers. `list` names where values come from. For `person character
 song command` the server sends only the name, because the client has them, and
 for `setting_page setting setting_value` they come from `STL`.
+
+An argument with a `separator` takes several values with that text between them:
+`","` for `/kick 4,7,12 loud`, `" "` for `/grouppair 4 7 12`. All other keys then
+describe one value. With a space it is always the last argument and has `rest` too;
+with a comma, `rest` says that the values may contain spaces, like character names.
 
 `group`, `icon` and `section` of a command are optional: the group it shows in, the
 picture of that group (the names are under Settings below, and also `home hammer gag`)
@@ -183,7 +188,7 @@ and the heading above several groups. The groups show in the order in which they
 come in the list.
 
 The list drives the hints above the OOC field (wheel or Up/Down to go through them, Tab
-or a click takes one), the `Ctrl+Space` palette, Extras → Commands and Extras → Quick
+or a click takes one; a setting turns them off), the `Ctrl+Space` palette, Extras → Commands and Extras → Quick
 commands. It is only a help: the server checks every command.
 
 ## Settings (`settings_list`, Akashi)
@@ -245,7 +250,7 @@ a tab of its own beside the tabs of other servers.
 
 ## Sprite look and animated text (`message_extras`)
 
-**A draft: neither AsyncAO nor a server has it yet.** `MEX` carries what AsyncAO
+**Akashi and Nyathena have it, AsyncAO does not use it yet.** `MEX` carries what AsyncAO
 used to hide as invisible characters in the chat text. `MS` stays as it is.
 
 | Client → server | Server → client |
@@ -294,10 +299,12 @@ sparkle`.
 - It sends `MEX` only to players who asked, and only for messages they get.
 - It copies both fields without reading them, so new options need no new server.
   A field longer than 500 characters is left out.
-- It leaves the text effects out when it changed the message text.
+- It leaves the text effects out when it changed the message text. Spaces at the start
+  and the end don't count as a change, and effects don't count spaces at the start.
 - It remembers the look of a player's last message, and adds it as the partner's
   look when the message shows that player as the partner.
-- If it hides who is speaking, it leaves out both looks.
+- If it hides who is speaking or shows another character, it leaves the look out.
+- `MEX` has this form on JSON connections too.
 - A `MEX` and the `MS` after it count as one packet for the rate limit.
 
 Without `message_extras` in `FL`, AsyncAO sends neither the look nor the effects.
