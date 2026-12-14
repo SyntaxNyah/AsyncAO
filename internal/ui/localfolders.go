@@ -85,7 +85,7 @@ func (a *App) startFolderChangeCheck() {
 	folders := a.d.Folders
 	go func() {
 		a.folderChangeRes <- folders.ChangedURLs()
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 

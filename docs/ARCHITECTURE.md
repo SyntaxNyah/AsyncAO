@@ -74,39 +74,37 @@ silent no-op with no decode event to catch. One feed per pick, not per frame.
 
 ## Frame pacing & the event-driven loop
 
-The main loop is not vsync-bound. Each pass computes a pacing budget from
-`App.FramePace(focused)` (the adaptive tier — full while interacting/animating, the
-idle rate on a static screen) and `App.HardCapBudget(focused)` (the INVIOLABLE
-active/background ceiling). The budget is slept in two tiers: the hard-cap floor
-UNINTERRUPTIBLY (so an input flood — mouse motion streams an event every few ms —
-can never bust the cap), then any surplus INTERRUPTIBLY (input during a slow idle
-tier renders within one ceiling instead of waiting the whole budget out).
+`platform.FrameScheduler` decides when the main loop draws and how long it sleeps. Whatever needs a
+frame says why and from when; the frame cap then says how soon that can be. Nothing asked means
+nothing drawn, so with the idle rate off a still screen costs no frames at all.
 
-With the **event-driven loop** a static screen
-(`SkipFrame` true: no input, nothing animating, nobody talking) renders nothing and
-parks on `sdl.WaitEventTimeout`. It wakes on real input, on the cross-thread
-`PushWake` doorbell (a user event pushed by the WS read loop / decode delivery — the
-one sanctioned cross-thread SDL touch, `wake.go`), or when `NextWakeDelay` reports a
-real redraw deadline (idle-rate tick, caret flip, the next animation flip via
-`Viewport.NextAnimDue`). idle=off then means genuinely zero redraws until something
-changes; `NoteDeadline` / `uiDirty` / `NoteAnimating` are the "redraw one frame"
-hooks producers use so an off-thread change still appears at idle=0. `NoteAnimating`
-is a **retrospective, self-clearing census**: a clock-driven on-screen surface
-(animated theme chrome, a looping sprite preview, animated chatbox Text FX) marks it
-from its DRAW site every frame it moves, and `SkipFrame` / `FramePace` read the last
-frame's tally — never a bare state flag that can outlive its draw. Keying the skip on
-such a flag broke both ways (fixed v1.55.2): a sprite preview orphaned across a screen
-switch latched the pace ON with no draw left to clear it, and idle Text FX animated
-but reported nothing so the loop parked and froze it.
+A pass of the loop in `cmd/asyncao/main.go`:
 
-**Audio is decoupled from the present rate.** While the live courtroom is typing
-(`App.AudioActive`), the loop spends its pacing budget advancing the room — and
-playing its blips — at a fine ~60 Hz cadence via `Background` (room `Update` + audio
-drain, no draw), threaded through the SAME two-tier split-sleep; the next `Frame`
-draws the already-current room (`roomPreAdvanced` makes it skip its own
-`room.Update`). So blips play at their natural cadence even at a 1 fps cap, with the
-hard-cap floor still uninterruptible. SDL_mixer stays on this thread (rule zero) —
-there is no separate audio thread.
+1. Read the events. An event always draws, since its input is gone with the pass.
+2. Draw with `App.Frame` if a frame is due (`Due`), else run `App.Background`: packets, uploads, room.
+3. `App.RequestFrames` sets the cap and each reason's next frame (`internal/ui/frames.go`): the
+   stage's next picture, the message, the caret's blink, a timer's next second and so on. A reason
+   that has ended drops its request.
+4. After a frame, sleep out the cap without reading events, so a flood of mouse motion can't beat it.
+   Then sleep until something is due (`Sleep`), at most `App.MaxSleep`; an event or a wake ends it.
+
+Who asks, and how:
+
+- **A one-off change** calls `App.Scheduler.Invalidate(reasonDamage)`, from any goroutine. It wakes the
+  loop if it sleeps past that. `PushWake` alone only runs a pass: it is for results that `Background`
+  picks up, which then asks for a frame if something changed.
+- **Something that moves outside the stage** (animated theme art, a looping preview, text effects) calls
+  `App.NoteAnimating` from where it draws, on every frame it moves. Never from a state flag: a preview
+  left behind by a screen switch has nobody to clear its flag, and the client would draw forever.
+- **The stage** answers `Viewport.NextAnimDue`. Every pass gives it the time that passed, drawn or not, so
+  it runs at its own speed at any frame rate.
+
+With the background rate off, an unfocused window is paused: requests wait until it has the focus again.
+
+**Audio does not follow the frame rate.** While a message types (`App.AudioActive`), the loop sleeps at
+most `ui.AudioStep` at a time and advances the room in between: with `AdvanceRoom` while it sleeps out the
+cap, with `Background` after that. So blips come evenly even at a cap of 1 fps. SDL_mixer stays on this
+thread (rule zero).
 
 ### Wire producers are never gated on window state
 

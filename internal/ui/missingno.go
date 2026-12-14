@@ -201,7 +201,7 @@ func (a *App) browseForErrorSprite() {
 	}, func(paths []string, err error) {
 		// errorSpritePickBusy leaves the channel's one place free, so SDL's callback never blocks here.
 		settings.errorSpritePickRes <- dialogPick{paths: paths, err: err}
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	})
 }
 

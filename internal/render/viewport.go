@@ -597,7 +597,12 @@ func (v *Viewport) overlayAnimating(scene *courtroom.Scene) bool {
 	return scene.Overlay.Loop || !v.overlayAnim.finished
 }
 
-// NextAnimDue returns the next animation deadline: 0 during a ramp, ok=false when nothing is scheduled.
+// MinAnimFrameDelay is the least time to leave between frames drawn for NextAnimDue's pictures (~60 fps). Decoders keep
+// any positive delay, so a 1-10 ms asset would stop the main loop's sleep.
+const MinAnimFrameDelay = 16667 * time.Microsecond
+
+// NextAnimDue returns how long the stage shows what it shows now: 0 during a transition, which moves every frame, more
+// until a layer's next picture, and ok=false when nothing moves.
 func (v *Viewport) NextAnimDue(scene *courtroom.Scene) (time.Duration, bool) {
 	// A slide moves the stage every frame.
 	if scene.Slide.Active {
@@ -626,10 +631,7 @@ func (v *Viewport) NextAnimDue(scene *courtroom.Scene) (time.Duration, bool) {
 		if delay <= 0 {
 			return // advance() treats a non-positive delay as frozen — not animating
 		}
-		d := delay - a.elapsed
-		if d < 0 {
-			d = 0
-		}
+		d := max(delay-a.elapsed, 1)
 		if due < 0 || d < due {
 			due = d
 		}
@@ -647,15 +649,8 @@ func (v *Viewport) NextAnimDue(scene *courtroom.Scene) (time.Duration, bool) {
 	if due < 0 {
 		return 0, false
 	}
-	// Decoders keep any positive delay, so a 1-10 ms asset would stop the pacing sleep and free-run the loop.
-	if due < minAnimFrameDelay {
-		due = minAnimFrameDelay
-	}
 	return due, true
 }
-
-// minAnimFrameDelay floors NextAnimDue's deadlines (~60 fps); transitions keep their unfloored path above.
-const minAnimFrameDelay = 16667 * time.Microsecond
 
 // fadeRunning reports an advancing crossfade; one armed toward a 404 sprite must not hold uncapped redraws.
 func fadeRunning(a *animState) bool {

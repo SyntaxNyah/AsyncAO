@@ -71,7 +71,7 @@ func (a *App) ensureFontNames() {
 		ch := fp.res
 		go func() {
 			ch <- listFontNames(systemFontDirs())
-			PushWake()
+			a.Scheduler.Invalidate(reasonDamage)
 		}()
 	}
 	if fp.loading {

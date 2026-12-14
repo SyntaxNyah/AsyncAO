@@ -383,7 +383,7 @@ gamepad track below._
   follow-ups from that conversation **shipped in v1.55.0**: the **wake-on-input /
   event-driven loop** (`SDL_WaitEventTimeout` instead of poll+sleep, so idle input
   latency is ~0) and **skip-when-nothing-changed rendering** (a static screen skips
-  render+present entirely — `SkipFrame` — so idle=off is genuinely zero GPU, not
+  render+present entirely, so idle=off is genuinely zero GPU, not
   just paced), together with a real frame limiter (inviolable active/idle/background
   caps) and audio decoupled from the frame rate. A finer per-tile damage/dirty-rect
   pass (only re-composite the changed region of a *rendered* frame) remains the SDL3

@@ -179,7 +179,14 @@ in **Status**. Update Status in the same commit that completes a step.
         release on the first frame, as stilling them each message would re-decode them each time
   - [x] dial off the main thread (#115): `startDial` runs it on a worker and the lobby shows Connecting with Cancel; nothing about
         the session changes until `connectWith` takes the result
-  - [ ] `FrameScheduler` beside the existing loop, then producers move to it and `SkipFrame` goes last
+  - [x] `platform.FrameScheduler` (2026-12-14): every reason says when it needs its frame, the scheduler applies the caps.
+        It replaces `SkipFrame`, `FramePace`, `HardCapBudget`, `NextWakeDelay` and `uiDirty`. In one step rather than beside
+        the old loop, as both would have had to decide every frame. Each request carries its reason, for the debug
+        panel and for partial redraws; methods take the time instead of holding a clock. `App` still asks on behalf of the
+        stage, the room and the widgets (`ui/frames.go`); they ask themselves once they are features of their own (step 7)
+    - [x] fixed with it: the stage lost the time of passes that drew nothing, so sprites ran slow in a busy room; results of
+          background work (folder pickers, proxy test, cache size) waited for the next input on an idle screen; a
+          background rate below 60 was ignored with `-vsync=false`
   - [ ] blips on the audio clock
   - [ ] extract chat extras: marker decoding (duplicated in `begin` and `beginCaughtUp`) and per-player memory
   - Off-thread rendering is allowed by hard rule 1 and wanted, so textures are ready before a streamed asset first draws.

@@ -116,7 +116,7 @@ func (a *App) browseCacheFolder() {
 	a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.win, Title: "Pick a folder for the cache"}, func(paths []string, err error) {
 		// cachePickBusy keeps the channel's one place free, so SDL's callback never blocks here.
 		ch <- dialogPick{paths: paths, err: err}
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	})
 }
 
@@ -137,7 +137,7 @@ func (a *App) startCacheMove(dir string, move bool) {
 	go func() {
 		err := disk.Relocate(root, move)
 		ch <- cacheMoveResult{dir: dir, moved: disk.Root() == root, err: err}
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 

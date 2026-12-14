@@ -283,7 +283,7 @@ func (a *App) measureCachesIfDue() {
 		var s cacheSizes
 		s.bytes, s.files = folderSize(root)
 		settings.cacheSizeRes <- s
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 

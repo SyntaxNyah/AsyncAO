@@ -142,7 +142,7 @@ func (a *App) openThemeEditor(from Screen) bool {
 		return false
 	}
 	a.screen = ScreenThemeEditor
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 	// Save needs the catalog's answer on whether this theme is writable; the scan is off-thread and rate limited.
 	a.requestThemeCatalog(themeScanOnOpen)
 	return true
@@ -199,7 +199,7 @@ func (a *App) closeThemeEditor() {
 		back = ScreenSettings
 	}
 	a.screen = back
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // themeEditorOpen reports the editor armed and on screen; on frames preempting the dispatch it must not eat the
@@ -225,7 +225,7 @@ func (a *App) editorApply(op themeEditOp) bool {
 	}
 	a.te.ring.push(done, time.Now())
 	a.editorInvalidateLive()
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 	return true
 }
 
@@ -254,7 +254,7 @@ func (a *App) setEditorLive(on bool) {
 	}
 	a.invalidateThemeCanvases()
 	a.editorSyncArt()
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // editorUndo steps back one op or one whole group; it refuses during preview, as does editorRedo.
@@ -285,7 +285,7 @@ func (a *App) editorUndo() bool {
 	}
 	if moved {
 		a.editorInvalidateLive()
-		a.uiDirty = true
+		a.Scheduler.Invalidate(reasonDamage)
 	}
 	return moved
 }
@@ -317,7 +317,7 @@ func (a *App) editorRedo() bool {
 	}
 	if moved {
 		a.editorInvalidateLive()
-		a.uiDirty = true
+		a.Scheduler.Invalidate(reasonDamage)
 	}
 	return moved
 }
@@ -481,7 +481,7 @@ func (a *App) closeEditorPanels() {
 	a.te.fontsOpen = false
 	a.te.gallery = nil
 	a.te.report = nil
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // drawEditorCanvas paints the theme full bleed: the real courtroom with a live room, else the fitted geometry canvas.

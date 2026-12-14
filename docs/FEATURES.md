@@ -131,17 +131,15 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   **background/unfocused = 5 fps**; minimized draws nothing. Each is a slider (the
   ∞ / off sentinels included), nuke-scoped. The active and background caps are
   INVIOLABLE ceilings, slept uninterruptibly, so an input flood — above all mouse
-  motion, which streams an event every few ms — can never bust them
-  (`HardCapBudget`). vsync stays on for tear-free presents but is no longer the
+  motion, which streams an event every few ms — can never bust them. vsync stays on for tear-free presents but is no longer the
   throttle (165 Hz panels burned GPU idle; some windowed present paths never
   blocked at all). A LIVE stage animation keeps its own frame schedule
-  (`Viewport.NextAnimDue`): the pacer wakes exactly at the next flip.
-  With the **event-driven renderer** (default ON; the kill switch reverts to the
-  classic sleep-paced loop), a static screen stops redrawing *entirely* between
+  (`Viewport.NextAnimDue`): the loop wakes exactly at the next flip.
+  A static screen stops redrawing *entirely* between
   real signals — input wakes an OS-level event wait instantly, network packets and
   finished decodes push a wake event (`PushWake`), and a blinking caret / ticking
   clock / due animation redraws exactly one frame when it's scheduled
-  (`NextWakeDelay`, `NoteDeadline`). idle = off then means *genuinely zero* redraws
+  (`platform.FrameScheduler`, `App.RequestFrames`). idle = off then means *genuinely zero* redraws
   until something changes. A **per-event mouse redraw** (default ON as of v1.55.1)
   renders one frame per motion event instead of holding full rate while the cursor
   moves. **v1.55.2** hardened the census that decides "is anything moving": a
@@ -150,18 +148,17 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   site, a self-clearing per-frame census, never a bare state flag that can outlive
   its draw. That fixed a sprite preview left open across a screen switch, which
   latched the pace at the active cap until restart, and idle Text FX that animated
-  without keeping frames coming. `TestFramePace`, `TestHardCapBudget`,
-  `TestMotionGrace`, `TestAnimatedTextAnimates` and the `TestSkipFrame*` set pin the
-  transitions.
+  without keeping frames coming. `platform/framescheduler_test.go` and `ui/frames_test.go`
+  pin all of it.
 - **Audio independent of the frame rate** (v1.55.1): while a message types, the
   courtroom advances — and plays its blips — at a fine ~60 Hz cadence even when the
   present rate is capped low, so audio never batches to the frame rate ("blips only
   once per screen refresh at a 1 fps cap"). It's threaded through the same two-tier
   split-sleep as the caps, so the inviolable hard-cap floor stays uninterruptible;
   incoming SFX and pings wake the parked loop and play the instant they arrive.
-  `App.AudioActive` / `AudioPaceActive`, `Courtroom.AudioActive`. SDL_mixer stays
+  `App.AudioActive` / `AdvanceRoom`, `Courtroom.AudioActive`. SDL_mixer stays
   on the render thread — no separate audio thread (rule §17.1). Pinned by
-  `TestAudioPaceActive` + `TestAudioActive`.
+  `TestATypingMessageKeepsTheSleepsShort` + `TestAudioActive`.
 - **Network / decode / texture / pacing knob suite** (Settings → Power user,
   each with an in-depth WHAT-IT-DOES): 404 negative-cache TTL
   (`NewClientNotFoundTTL`, restart-applied), per-host adaptive-deadline

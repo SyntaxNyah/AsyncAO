@@ -97,7 +97,7 @@ func (a *App) ensureFallbackFontLoad() {
 }
 
 // fontWorkPending reports font loading the next frame has to act on: a request a label raised while drawing, runes
-// queued for the font scan, or a finished load waiting to be installed. SkipFrame renders a static screen only for a
+// queued for the font scan, or a finished load waiting to be installed. A static screen draws only for a
 // reason, and a wake event alone is not one. Cheap: field reads and channel lengths.
 func (a *App) fontWorkPending() bool {
 	if c := a.ctx; c != nil && (c.wantFallback || c.wantCJK || c.missingN > 0) {

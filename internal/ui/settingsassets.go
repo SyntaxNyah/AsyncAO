@@ -161,7 +161,7 @@ func (a *App) drawAssetSourceSettings(y, _ int32) int32 {
 	a.noteSearchRow(asrcUseFolders, y)
 	y += settRowH
 
-	checkFolders(mounts, a.d.AutoMounts)
+	a.checkFolders(mounts, a.d.AutoMounts)
 	y, changed := a.drawMountRows(y, mounts, useFolders)
 	if changed {
 		return y

@@ -86,7 +86,7 @@ type serverDrag struct {
 // sayServers shows a message at the bottom of the list.
 func (a *App) sayServers(text string) {
 	a.lobby.note, a.lobby.noteAt = text, a.now()
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 func (a *App) serverNoteIsOn() bool {

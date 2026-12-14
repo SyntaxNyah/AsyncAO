@@ -231,9 +231,11 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	c.LabelClipped(r.X, y, r.W, a.RedrawSummary(), ColTextDim)
 	y += debugLineH
 
-	// Pacer: the last FramePace tier and why. focusSuffix reads focus now while the tier was stamped last frame,
-	// so a focus flip can briefly show a mismatched pair.
-	c.LabelClipped(r.X, y, r.W, "Pacer: "+pacerTierLabel(a.lastPacerTier)+focusSuffix(a.ctx.WindowFocused()), ColTextDim)
+	next := "nothing"
+	if a.nextFrameFor != 0 {
+		next = frameReasonLabels[a.nextFrameFor.First()]
+	}
+	c.LabelClipped(r.X, y, r.W, "Next frame for: "+next+focusSuffix(a.ctx.WindowFocused()), ColTextDim)
 	y += debugLineH
 
 	// Pump: GPU upload errors and transient network errors; rising uploads mean the texture budget is over-subscribed.

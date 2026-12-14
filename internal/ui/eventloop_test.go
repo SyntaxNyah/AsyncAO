@@ -4,291 +4,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 )
 
-// expApp is testTabApp with a fresh lastFrameDrawn, so SkipFrame decisions
-// reflect the tested condition and not the idle-rate re-render. The experimental
-// event-driven loop pref defaults ON.
-func expApp(t *testing.T) *App {
-	t.Helper()
-	a := testTabApp(t)
-	a.lastFrameDrawn = time.Now()
-	return a
-}
-
-// TestSkipFrameExpExtendsToMenus pins the experimental loop's widened gate:
-// static menu screens (Settings included) skip; async lobby sweeps, a live
-// Settings surface, and the classic mode keep rendering.
-func TestSkipFrameExpExtendsToMenus(t *testing.T) {
-	a := expApp(t)
-
-	if !a.SkipFrame(true, false) {
-		t.Error("a static lobby must skip")
-	}
-	a.lobbyFetching = true
-	if a.SkipFrame(true, false) {
-		t.Error("a lobby refresh in flight must keep rendering (spinner + row repaints)")
-	}
-	a.lobbyFetching = false
-
-	// Settings now skips when static (the user's ask: a still screen must not redraw).
-	a.screen = ScreenSettings
-	if !a.SkipFrame(true, false) {
-		t.Error("a static Settings screen must skip")
-	}
-	// …but a live surface on Settings still forces frames through the later
-	// gates (the mic-test meter, streaming damage, or a DRAWN animated preview
-	// via the anim-chrome census). A bare previewBase must NOT refuse anymore:
-	// previews orphaned by a screen switch have no draw tail left to close
-	// them, and the old state check held the event-driven loop at the ACTIVE
-	// cap until restart (the stuck-at-active-cap report).
-	a.previewBase = "srv/characters/witch/(a)normal"
-	if !a.SkipFrame(true, false) {
-		t.Error("a bare previewBase (no drawn box) must skip — the orphan cap latch")
-	}
-	a.drawnAnimChrome = true // what an actually-DRAWN animated preview reports
-	if a.SkipFrame(true, false) {
-		t.Error("a drawn animated preview must keep rendering (census)")
-	}
-	a.drawnAnimChrome = false
-	a.previewBase = ""
-	a.screen = ScreenAbout
-	if !a.SkipFrame(true, false) {
-		t.Error("a static About screen must skip")
-	}
-
-}
-
-// TestSkipFrameCaretScheduled pins the caret conversion: in BOTH loop modes a
-// focused field SKIPS while its blink state matches the drawn frame, and
-// refuses the moment a flip is showable. (Classic's old blanket "a field is
-// focused" refusal made the habitually-focused IC input render the courtroom
-// every pass forever — with the ∞ default cap, a zero-sleep spin: the
-// idle-CPU-burn report. The classic skip nap re-polls well inside a blink
-// period, so the caret still flips on time.)
-func TestSkipFrameCaretScheduled(t *testing.T) {
-	a := expApp(t)
-	a.ctx.focusID = "field"
-	a.ctx.caretOn = true
-	a.drawnCaretOn = true
-
-	if !a.SkipFrame(true, false) {
-		t.Error("a focused field with an un-flipped caret must skip (the flip wake is scheduled)")
-	}
-	a.ctx.caretOn = false // BeginFrame flipped it: the drawn frame is stale now
-	if a.SkipFrame(true, false) {
-		t.Error("a pending caret flip must render")
-	}
-	if !a.RenderNeeded() {
-		t.Error("a caret flip is redraw-worthy damage")
-	}
-
-	a.ctx.caretOn = true // matches drawn again
-}
-
-// TestSkipFrameDamageRefuses pins the damage sources: drained packets
-// (uiDirty) refuse the skip until a real frame absorbs them.
-func TestSkipFrameDamageRefuses(t *testing.T) {
-	a := expApp(t)
-	if !a.SkipFrame(true, false) {
-		t.Fatal("precondition: the static lobby should skip")
-	}
-	a.uiDirty = true
-	if a.SkipFrame(true, false) {
-		t.Error("pending packet damage must render")
-	}
-	if !a.RenderNeeded() {
-		t.Error("uiDirty is redraw-worthy damage")
-	}
-}
-
-// TestSkipFrameSharedRefusals pins the refusals shared by BOTH modes: input
-// this pass and on-screen
-// animated chrome — which is also how a DRAWN animated sprite preview holds
-// frames now; the bare previewBase state must not (the orphan cap latch).
-func TestSkipFrameSharedRefusals(t *testing.T) {
-	a := expApp(t)
-	a.room = &courtroom.Courtroom{}
-	a.sess = &courtroom.Session{}
-
-	if a.SkipFrame(true, true) {
-		t.Errorf("input this pass must render")
-	}
-	if !a.SkipFrame(true, false) {
-		t.Fatalf("precondition — static courtroom should skip")
-	}
-	// A bare previewBase must NOT hold frames in either mode: an orphaned
-	// preview (screen switched under it) has no draw tail left to close it,
-	// and keying the skip on the state latched the pace at the active cap.
-	a.previewBase = "srv/characters/witch/(a)normal"
-	if !a.SkipFrame(true, false) {
-		t.Errorf("a bare previewBase (no drawn box) must skip — the orphan cap latch")
-	}
-	a.previewBase = ""
-	a.drawnAnimChrome = true
-	if a.SkipFrame(true, false) {
-		t.Errorf("animated chrome on screen (theme art, splash, badge, a DRAWN animated preview) must keep frames coming")
-	}
-	a.drawnAnimChrome = false
-}
-
-// TestSkipFrameIdleCadence pins the heartbeat rework: the fixed 500 ms heartbeat
-// is gone. A static courtroom SKIPS however stale it
-// gets — NextWakeDelay's idle-rate wake redraws it (or nothing does at idle=off);
-// the park owns the cadence, not SkipFrame.
-func TestSkipFrameIdleCadence(t *testing.T) {
-	a := expApp(t)
-	a.room = &courtroom.Courtroom{}
-	a.sess = &courtroom.Session{}
-
-	// Event-driven: however stale, a static courtroom keeps skipping.
-	a.lastFrameDrawn = time.Now().Add(-time.Hour)
-	if !a.SkipFrame(true, false) {
-		t.Error("a stale static courtroom still skips (NextWakeDelay owns the idle re-render, not a heartbeat)")
-	}
-}
-
-// TestSkipFrameBackgroundOff pins the 0-fps background cap: an UNFOCUSED window
-// with UnfocusedFPS=off skips everything — even a full-rate input grace that
-// would normally force a frame — so a stage animation can't drive frames while
-// tabbed out. A FOCUSED window is unaffected, and a live event always renders.
-func TestSkipFrameBackgroundOff(t *testing.T) {
-	a := expApp(t)
-	{
-		pv1 := config.FPSOff
-		a.d.Prefs.Update(func(sn *config.Settings) {
-			sn.UnfocusedFPSVal =
-				// full-rate input grace active: would normally force a render
-				pv1
-		})
-	}
-	a.NoteInput()
-
-	if !a.SkipFrame(false, false) {
-		t.Error("bg-off + unfocused must skip even during the input grace (0-fps ceiling)")
-	}
-	if a.SkipFrame(true, false) {
-		t.Error("bg-off must not make a FOCUSED window skip (it ignores the unfocused cap)")
-	}
-	if a.SkipFrame(false, true) {
-		t.Error("a live event must render even when unfocused + bg-off")
-	}
-}
-
-// TestNextWakeDelay pins the park math and the render-vs-housekeeping flag: the
-// idle-rate tick bounds an empty schedule and marks render, a focused caret and
-// a RUNNING server clock pull the wake in (render — the clock tick MUST draw, the
-// timer-freeze guard), idle=off falls back to the Background-only housekeeping
-// floor with NO render (how idle=0 reaches zero redraws), and the floor guards a
-// busy-spin on an overdue deadline.
-func TestNextWakeDelay(t *testing.T) {
-	a := expApp(t)
-
-	// Idle-rate tick bounds an empty schedule and marks render.
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			IdleFPSVal =
-
-			4
-
-	})
-
-	// 250 ms idle budget
-	if d, render := a.NextWakeDelay(true); d > 250*time.Millisecond || d < 150*time.Millisecond || !render {
-		t.Errorf("idle schedule: wake = %v render=%v, want ≈ 250ms + render", d, render)
-	}
-
-	// Isolate each scheduled deadline with the idle tick OFF.
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			IdleFPSVal =
-
-			config.
-				FPSOff
-
-	})
-
-	// A focused caret mid-blink: the flip pulls the wake in (render).
-	a.ctx.focusID = "field"
-	a.ctx.caretAcc = 300 * time.Millisecond
-	if d, render := a.NextWakeDelay(true); d <= 0 || d >= caretBlink || !render {
-		t.Errorf("caret flip: wake = %v render=%v, want a pending flip + render", d, render)
-	}
-	a.ctx.focusID = ""
-
-	// A running server clock with 2.4 s left: wake just past the 0.4 s boundary (render).
-	a.sess = &courtroom.Session{}
-	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Running: true, Deadline: time.Now().Add(2400 * time.Millisecond)}
-	if d, render := a.NextWakeDelay(true); d < 300*time.Millisecond || d > 400*time.Millisecond+2*timerTickSlack || !render {
-		t.Errorf("running clock at x.4s: wake = %v render=%v, want ≈ 400ms+slack + render", d, render)
-	}
-	// Paused: frozen readout, nothing scheduled — the housekeeping floor, no render.
-	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Left: 90 * time.Second}
-	if d, render := a.NextWakeDelay(true); d != maxHousekeepingGap || render {
-		t.Errorf("paused clock (idle=off): wake = %v render=%v, want the %v floor + no render", d, maxHousekeepingGap, render)
-	}
-	a.sess = nil
-
-	// A demand-streamed grid with blank cells keeps the pump alive at idle=off:
-	// wake at the demand cadence and MARK render (so the re-run draw re-demands).
-	// The interval must beat the housekeeping floor or considerRender won't draw.
-	a.drawnDemandPending = true
-	if d, render := a.NextWakeDelay(true); d != assetDemandWakeInterval || !render {
-		t.Errorf("demand pending (idle=off): wake = %v render=%v, want %v + render", d, render, assetDemandWakeInterval)
-	}
-	a.drawnDemandPending = false
-	if d, render := a.NextWakeDelay(true); d != maxHousekeepingGap || render {
-		t.Errorf("demand cleared (idle=off): wake = %v render=%v, want the %v floor + no render", d, render, maxHousekeepingGap)
-	}
-
-	// Overdue idle tick: floored, never zero/negative (busy-spin guard), render.
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			IdleFPSVal =
-
-			4
-
-	})
-
-	a.lastFrameDrawn = time.Now().Add(-time.Hour)
-	if d, render := a.NextWakeDelay(true); d != minWakeDelay || !render {
-		t.Errorf("overdue: wake = %v render=%v, want the %v floor + render", d, minWakeDelay, render)
-	}
-	{
-		pv2 :=
-
-			// Background OFF + unfocused: NO render wakes at all — even with an idle rate
-			// set and a long-overdue idle tick, the window is asleep while tabbed out (a
-			// 0-fps background cap reaches a true 0 fps). A FOCUSED window ignores it.
-			config.FPSOff
-		a.d.Prefs.Update(func(sn *config.Settings) {
-			sn.UnfocusedFPSVal = pv2
-		})
-	}
-	if d, render := a.NextWakeDelay(false); d != maxHousekeepingGap || render {
-		t.Errorf("bg-off unfocused: wake = %v render=%v, want the %v floor + no render", d, render, maxHousekeepingGap)
-	}
-	if _, render := a.NextWakeDelay(true); !render {
-		t.Error("bg-off must not silence a FOCUSED window's idle tick")
-	}
-}
-
 // TestPollCharINIForcesRedraw pins the emote-load redraw: draining the async
-// char.ini result clears the "Loading emotes…" state AND marks uiDirty, so the
-// event-driven loop renders the freshly-loaded emote list at idle=0 instead of
+// char.ini result clears the "Loading emotes…" state AND asks for a frame, so the
+// loop renders the freshly-loaded emote list at idle=0 instead of
 // leaving it stranded until cursor motion. A nil-ini result takes the default
-// (empty char.ini) branch — enough to exercise the clear + the dirty flag
+// (empty char.ini) branch — enough to exercise the clear and the request
 // without firing the success path's network prefetch.
 // Wearing an iniswap from Character Select fetches the slot's char.ini and the iniswap's at once; the iniswap's emote
 // list must survive the slot's landing second.
@@ -320,20 +44,19 @@ func TestPollCharINIForcesRedraw(t *testing.T) {
 		a.charINIres = make(chan charINIFetch, 1)
 	}
 	a.charINIBusy = true
-	a.uiDirty = false
 	a.charINIres <- charINIFetch{key: a.serverKey, char: a.activeCharName()}
 	a.pollCharINI()
 	if a.charINIBusy {
 		t.Error("pollCharINI must clear charINIBusy on a matching result")
 	}
-	if !a.uiDirty {
-		t.Error("pollCharINI must mark uiDirty so the loaded emote list forces a redraw at idle=0")
+	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonDamage) == 0 {
+		t.Error("the loaded emote list asked for no frame")
 	}
 }
 
 // TestPollUpdateForcesRedraw pins the self-update redraw: when the download +
-// stage finishes, pollUpdate clears busy, marks the binary staged, AND marks
-// uiDirty — so the modal's button flips "Downloading…" → "Restart to apply" at
+// stage finishes, pollUpdate clears busy, marks the binary staged, AND asks for
+// a frame — so the modal's button flips "Downloading…" → "Restart to apply" at
 // idle=0 instead of waiting for cursor motion.
 func TestPollUpdateForcesRedraw(t *testing.T) {
 	a := testTabApp(t)
@@ -342,14 +65,13 @@ func TestPollUpdateForcesRedraw(t *testing.T) {
 	}
 	a.updateBusy = true
 	a.updateStaged = false
-	a.uiDirty = false
 	a.updateApplyRes <- nil // download + stage succeeded
 	a.pollUpdate()
 	if a.updateBusy || !a.updateStaged {
 		t.Errorf("pollUpdate must clear busy and stage on success: busy=%v staged=%v", a.updateBusy, a.updateStaged)
 	}
-	if !a.uiDirty {
-		t.Error("pollUpdate must mark uiDirty so the modal flips to Restart-to-apply at idle=0")
+	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonDamage) == 0 {
+		t.Error("the finished download asked for no frame")
 	}
 }
 

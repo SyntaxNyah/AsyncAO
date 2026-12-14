@@ -222,7 +222,7 @@ func (a *App) startWardrobeLoad() {
 	go func() {
 		if s, err := config.LoadWardrobe(old); err == nil {
 			ch <- s
-			PushWake()
+			a.Scheduler.Invalidate(reasonDamage)
 		}
 	}()
 }
@@ -385,7 +385,7 @@ func (a *App) fetchWardrobeServerList() {
 		} else {
 			ch <- wardrobeListFetch{key: key, names: wardrobe.ParseServerList(data)}
 		}
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 
@@ -818,7 +818,7 @@ func (a *App) wardrobeImagePage(name string) (*render.TexturePage, bool) {
 		}
 		res.err = err
 		ch <- res
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 	return nil, false
 }
@@ -884,7 +884,7 @@ func (a *App) importWardrobeImage(folder, path string) {
 			return os.WriteFile(filepath.Join(dir, res.name), b, wardrobeImageFilePerm)
 		}()
 		ch <- res
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 
@@ -903,7 +903,7 @@ func (a *App) browseWardrobeImage(folder string) {
 		Filters: wardrobeImageFilters,
 	}, func(paths []string, err error) {
 		ch <- dialogPick{paths: paths, err: err}
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	})
 }
 

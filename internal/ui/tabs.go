@@ -377,7 +377,7 @@ func (a *App) pumpBackgroundTabs() {
 		for drained := 0; drained < tabPumpBudget; drained++ {
 			select {
 			case p, ok := <-s.conn.Incoming():
-				a.uiDirty = true // unread badges / tab chips / the pinned pane change with parked-tab traffic
+				a.Scheduler.Invalidate(reasonDamage) // unread badges / tab chips / the pinned pane change with parked-tab traffic
 				if !ok {
 					t.dead = true
 					// Recorded for the disconnect dialog shown when the user activates this tab; same shape as

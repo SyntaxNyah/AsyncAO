@@ -7,7 +7,8 @@ import (
 )
 
 // The render-loop wake event: background producers (websocket read loop, decode pool) push one SDL user event so a
-// main loop parked in WaitEventTimeout runs at once instead of waiting out its idle tick. SDL_PushEvent is thread-safe
+// main loop asleep in WaitEventTimeout runs a pass at once. A pass draws only what asked for a frame, so a producer whose
+// result Background does not pick up calls App.Scheduler.Invalidate instead, which wakes the loop too. SDL_PushEvent is thread-safe
 // and is the one sanctioned cross-thread call into SDL. wakePending collapses bursts into one event and clears when
 // the loop consumes it, so a wake is never missed.
 var (

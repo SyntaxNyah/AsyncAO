@@ -204,8 +204,8 @@ func TestNextAnimDueIncludesTheOverlayDeadline(t *testing.T) {
 	// The per-frame clamp shortens the DEADLINE too, or the pacer would sleep
 	// through frames advanceMax is about to spend.
 	scene.Overlay.MaxFrameDelay = 50 * time.Millisecond
-	if due, ok = v.NextAnimDue(scene); !ok || due != minAnimFrameDelay {
-		t.Fatalf("clamped deadline: due=%v ok=%v, want the schedule floor %v", due, ok, minAnimFrameDelay)
+	if due, ok = v.NextAnimDue(scene); !ok || due != 10*time.Millisecond {
+		t.Fatalf("clamped deadline: due=%v ok=%v, want 10ms", due, ok)
 	}
 	// A cleared overlay drops off the schedule.
 	scene.Overlay = courtroom.SceneOverlay{}

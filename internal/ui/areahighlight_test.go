@@ -2,8 +2,9 @@ package ui
 
 import (
 	"fmt"
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 )
 
 // TestAreaHighlightColor pins the current-area highlight resolution: stock

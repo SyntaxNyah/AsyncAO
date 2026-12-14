@@ -319,7 +319,7 @@ func TestPreviewFeedNeeded(t *testing.T) {
 // TestAdvanceDetachedPreviewAnimatesWithoutFrame is THE encapsulation test
 // for problem 2 (the freeze-on-idle bug the still-frame fix alone would
 // expose): it drives ONLY the real AdvanceDetachedPreview entry point — the
-// one cmd/asyncao's minimized and SkipFrame branches call — and NEVER calls
+// one cmd/asyncao's passes that draw nothing call — and NEVER calls
 // Frame() at all, proving the popped-out window's animation can progress on
 // a pass the main loop draws nothing for. If a future edit moved the feed
 // step back to running only inside Frame()/handlePreviewInput (reintroducing
@@ -343,7 +343,7 @@ func TestAdvanceDetachedPreviewAnimatesWithoutFrame(t *testing.T) {
 
 	seenFrames := map[int]bool{a.previewWinFedFrame: true}
 	// Walk the clock across two full loops purely through AdvanceDetachedPreview
-	// — the same call cmd/asyncao's run() makes from its minimized/SkipFrame
+	// — the same call cmd/asyncao's run() makes from its undrawn
 	// branches, never app.Frame().
 	for step := 1; step <= 12; step++ {
 		a.frameNow = base.Add(time.Duration(step) * (previewAnimFrameDelay / 2))
@@ -358,20 +358,20 @@ func TestAdvanceDetachedPreviewAnimatesWithoutFrame(t *testing.T) {
 	}
 }
 
-// TestPreviewAnimWakeCapZeroWhenClosedOrStatic pins PreviewAnimWakeCap's
+// TestPreviewAnimWakeCapZeroWhenClosedOrStatic pins previewAnimWakeCap's
 // "no extra constraint" default: closed, or showing a static/1-frame pick,
 // it must report 0 so cmd/asyncao's main loop applies no cap at all.
 func TestPreviewAnimWakeCapZeroWhenClosedOrStatic(t *testing.T) {
 	a := newPreviewFeedApp(t) // previewBase points at the STATIC single-frame fixture
-	if cap := a.PreviewAnimWakeCap(); cap != 0 {
-		t.Errorf("PreviewAnimWakeCap() = %v while closed, want 0", cap)
+	if cap := a.previewAnimWakeCap(); cap != 0 {
+		t.Errorf("previewAnimWakeCap() = %v while closed, want 0", cap)
 	}
 	a.toggleDetachPreview()
 	if !a.previewIsDetached() {
 		t.Fatal("setup: toggle did not detach")
 	}
-	if cap := a.PreviewAnimWakeCap(); cap != 0 {
-		t.Errorf("PreviewAnimWakeCap() = %v for a detached STATIC pick, want 0 (no extra wake pressure needed)", cap)
+	if cap := a.previewAnimWakeCap(); cap != 0 {
+		t.Errorf("previewAnimWakeCap() = %v for a detached STATIC pick, want 0 (no extra wake pressure needed)", cap)
 	}
 }
 
@@ -387,15 +387,15 @@ func TestPreviewAnimWakeCapPositiveWhenAnimating(t *testing.T) {
 	if !a.previewIsDetached() {
 		t.Fatal("setup: toggle did not detach")
 	}
-	if cap := a.PreviewAnimWakeCap(); cap != previewAnimWakeCap {
-		t.Errorf("PreviewAnimWakeCap() = %v for a detached ANIMATED pick, want %v", cap, previewAnimWakeCap)
+	if cap := a.previewAnimWakeCap(); cap != detachedPreviewWake {
+		t.Errorf("previewAnimWakeCap() = %v for a detached ANIMATED pick, want %v", cap, detachedPreviewWake)
 	}
 }
 
 // TestAdvanceDetachedPreviewClosedIsZeroAlloc is AdvanceDetachedPreview's own
 // "closed = free" pin, mirroring TestSyncPreviewWindowClosedIsZeroAlloc —
 // this is the exact call cmd/asyncao's main loop now makes on EVERY pass
-// (minimized and SkipFrame branches), so its closed-path cost must stay a
+// (passes that draw nothing), so its closed-path cost must stay a
 // no-alloc nil check, the same as every other preview touch point.
 func TestAdvanceDetachedPreviewClosedIsZeroAlloc(t *testing.T) {
 	a := &App{ctx: &Ctx{}, activeTab: -1}

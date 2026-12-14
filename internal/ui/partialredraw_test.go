@@ -31,15 +31,23 @@ func contains(outer, inner sdl.Rect) bool {
 func TestPartialRedraw(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
-	const focused, noEvent, sawEvent = true, false, true
+	const noEvent, sawEvent = false, true
+	// ask moves the clock to the next frame, where the main loop asks for the region.
+	ask := func(event bool) (sdl.Rect, bool) {
+		wait, _ := nextFrame(a, true)
+		if wait != notSoon {
+			time.Sleep(time.Until(a.lastFrameDrawn.Add(wait)))
+		}
+		return a.PartialRedraw(event)
+	}
 
 	driveFrames(a, 1)
 	a.warnLine = "" // the first themed frame's hint draws every frame while it shows
 	driveFrames(a, 1)
-	if _, ok := a.PartialRedraw(focused, noEvent); ok {
+	if _, ok := ask(noEvent); ok {
 		t.Fatal("a still stage asked for a partial frame; it should skip")
 	}
-	if !a.SkipFrame(focused, noEvent) {
+	if isDue(a, true) {
 		t.Fatal("a settled courtroom with a still stage did not skip")
 	}
 
@@ -52,27 +60,24 @@ func TestPartialRedraw(t *testing.T) {
 	}
 	driveFrames(a, 2) // the upload is damage; the second frame sees the stage where the first drew it
 
-	region, ok := a.PartialRedraw(focused, noEvent)
+	region, ok := ask(noEvent)
 	if !ok {
 		t.Fatal("an animated background with nothing else to draw did not ask for a partial frame")
 	}
 	if region != a.stageRect || region.W <= 0 || region.H <= 0 {
 		t.Errorf("partial region = %+v, want the drawn stage %+v", region, a.stageRect)
 	}
-	if a.SkipFrame(focused, noEvent) {
-		t.Error("an animated background skipped its frame")
-	}
-	if _, ok := a.PartialRedraw(focused, sawEvent); ok {
+	if _, ok := ask(sawEvent); ok {
 		t.Error("a pass with input asked for a partial frame")
 	}
-	a.uiDirty = true
-	if _, ok := a.PartialRedraw(focused, noEvent); ok {
+	a.Scheduler.Invalidate(reasonDamage)
+	if _, ok := ask(noEvent); ok {
 		t.Error("pending UI changes asked for a partial frame")
 	}
 
 	a.showDebugPanel = true
 	driveFrames(a, 1)
-	region, ok = a.PartialRedraw(focused, noEvent)
+	region, ok = ask(noEvent)
 	if !ok || !contains(region, a.stageRect) || !contains(region, a.debugRect) {
 		t.Errorf("with the F8 panel open the partial region = %+v (ok %v), want the stage %+v and the panel %+v",
 			region, ok, a.stageRect, a.debugRect)
@@ -81,13 +86,13 @@ func TestPartialRedraw(t *testing.T) {
 	driveFrames(a, 1)
 
 	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", partialMessageText)})
-	for i := 0; i < partialMessageFrames && !(a.roomBusy() && a.chatRectOK && !a.RenderNeeded()); i++ {
+	for i := 0; i < partialMessageFrames && !(a.roomBusy() && a.chatRectOK); i++ {
 		driveFrame(a)
 	}
 	if !a.roomBusy() || !a.chatRectOK {
 		t.Fatalf("the message never started typing with a chatbox (busy %v, chatbox %v)", a.roomBusy(), a.chatRectOK)
 	}
-	region, ok = a.PartialRedraw(focused, noEvent)
+	region, ok = ask(noEvent)
 	if !ok || !contains(region, a.stageRect) || !contains(region, a.chatRect) {
 		t.Errorf("a typing message's partial region = %+v (ok %v), want the stage %+v and the chatbox %+v",
 			region, ok, a.stageRect, a.chatRect)
@@ -97,7 +102,7 @@ func TestPartialRedraw(t *testing.T) {
 	shown := a.chatRect
 	a.room.Scene.IsBlankPost = true
 	driveFrame(a)
-	region, ok = a.PartialRedraw(focused, noEvent)
+	region, ok = ask(noEvent)
 	if !a.roomBusy() {
 		t.Fatal("the message finished before the hidden-chatbox frame")
 	}
@@ -106,8 +111,8 @@ func TestPartialRedraw(t *testing.T) {
 			region, ok, shown)
 	}
 
-	a.NoteRedraw(true, focused, noEvent)
-	a.NoteRedraw(false, focused, sawEvent)
+	a.NoteRedraw(true, noEvent)
+	a.NoteRedraw(false, sawEvent)
 	const want = "Redraws, last 2: 1 partial · 1 full — input 1" // the ring's empty slots count for nothing
 	if got := a.RedrawSummary(); got != want {
 		t.Errorf("redraw summary = %q, want %q", got, want)

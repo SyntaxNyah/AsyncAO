@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -60,36 +61,40 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 	}
 }
 
-// TestSkipFrameRendersPendingFontWork pins the other half: a wake event is not a
+// TestPendingFontWorkGetsAFrame pins the other half: a wake event is not a
 // reason to render, so a static screen that skips frames must still render one
 // while font work is pending — a request a label raised, or a finished load to
 // install — and go back to skipping once it is handled. The request is raised once
 // per session: raised again on every draw, a machine without the faces would keep
 // the loop rendering forever.
-func TestSkipFrameRendersPendingFontWork(t *testing.T) {
-	a := expApp(t)
-	if !a.SkipFrame(true, false) {
+func TestPendingFontWorkGetsAFrame(t *testing.T) {
+	a := testTabApp(t)
+	asksForFonts := func() bool {
+		a.RequestFrames(time.Now(), true)
+		return a.Scheduler.Pending() != 0
+	}
+	if asksForFonts() {
 		t.Fatal("precondition: a static lobby must skip")
 	}
 
 	a.ctx.noteScript("★ Saved")
-	if a.SkipFrame(true, false) {
+	if !asksForFonts() {
 		t.Error("a label's font request did not get a frame to start the load")
 	}
 	if !a.ctx.TakeWantsFallback() {
 		t.Fatal("the label did not raise a font request")
 	}
-	if !a.SkipFrame(true, false) {
+	if asksForFonts() {
 		t.Error("with the request taken, the static lobby must skip again")
 	}
 	a.ctx.noteScript("★ Saved")
-	if !a.SkipFrame(true, false) {
+	if asksForFonts() {
 		t.Error("the request was raised a second time — on a machine without the faces the loop would never rest")
 	}
 
 	a.fallbackFontRes = make(chan [][]byte, 1)
 	a.fallbackFontRes <- [][]byte{[]byte("font bytes")}
-	if a.SkipFrame(true, false) {
+	if !asksForFonts() {
 		t.Error("a finished font load did not get a frame to install it")
 	}
 }

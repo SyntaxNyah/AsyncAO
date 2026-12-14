@@ -348,6 +348,9 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		AutoMounts:       autoMounts,
 	})
 	defer app.CloseToolWindows()
+	if !vsync {
+		app.Scheduler.MinGap = frameCap
+	}
 	pump := render.NewPump(store, results, cached, folders, app.IsLiveBase)
 	app.SetPump(pump)
 	app.SetSpriteCapBase(spriteCapBase)     // the Settings downscale sliders re-derive the cap from this live
@@ -388,6 +391,54 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		preview.Present()
 	}
 	var lastRedrawLog time.Time
+	drawFrame := func(dt time.Duration, sawEvent bool) {
+		// SDL's software renderer keeps the window's pixels, so a frame only the stage's animation or a playing message
+		// asked for redraws that region alone.
+		region, partial := sdl.Rect{}, false
+		if graphics.Software && retinaScale == 1 {
+			region, partial = app.PartialRedraw(sawEvent)
+		}
+
+		// Draw at logical size and let the GPU scale the frame; the kit unprojects the mouse to match.
+		w, h := window.GetSize()
+		app.SetAutoScaleFromWindow(w, h) // window-relative auto scale (when auto-scale is on)
+		scale := float32(app.UIScale()) / 100
+		_ = ren.SetScale(scale*retinaScale, scale*retinaScale)
+		lw := int32(float32(w) / scale)
+		lh := int32(float32(h) / scale)
+		stalls.FrameStart()
+		partial = partial && partialFrame.Begin(ren, region, int32(app.UIScale()), w, h)
+		app.NoteRedraw(partial, sawEvent)
+		if partial {
+			app.Frame(dt, lw, lh)
+			partialFrame.End(ren)
+		} else {
+			_ = ren.SetDrawColor(0, 0, 0, 255)
+			_ = ren.Clear()
+			app.Frame(dt, lw, lh)
+		}
+		recoverGPU(gpuWatcher.Observe(ren.Present()))
+		if debugMode && time.Since(lastRedrawLog) >= redrawLogEvery {
+			log.Printf("redraws: %s", app.RedrawSummary())
+			lastRedrawLog = time.Now()
+		}
+		app.DrawToolWindows()
+		preview.Present()
+		stalls.FrameDone()
+	}
+	// sleepUntilAllowed sleeps to the next frame the cap allows. While a message types the courtroom and its blips go on
+	// in small steps, or a low cap plays a whole gap's blips at once.
+	sleepUntilAllowed := func(total time.Duration) {
+		for end := time.Now().Add(total); total > 0; total = time.Until(end) {
+			if !app.AudioActive() {
+				time.Sleep(total)
+				return
+			}
+			step := min(total, ui.AudioStep)
+			app.AdvanceRoom(step)
+			time.Sleep(step)
+		}
+	}
 	for running {
 		now := time.Now()
 		dt := now.Sub(last)
@@ -462,14 +513,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			app.Background(dt) // keep the session alive, draw nothing
 			// The preview is its own OS window and must keep animating while this one is minimized.
 			drawOtherWindows()
-			nap := minimizedNap
-			// Don't freeze an animating preview for the whole nap.
-			if wakeCap := app.PreviewAnimWakeCap(); wakeCap > 0 && nap > wakeCap {
-				nap = wakeCap
-			}
-			if wakeCap := app.ToolWakeCap(); wakeCap > 0 && nap > wakeCap {
-				nap = wakeCap
-			}
+			nap := min(minimizedNap, app.MaxSleep())
 			scheduledNap = nap
 			// Interruptible, so restoring the window redraws at once.
 			if ev := sdl.WaitEventTimeout(int(nap / time.Millisecond)); ev != nil {
@@ -478,143 +522,35 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			continue
 		}
 
-		// Nothing new to show: skip render and present, and keep the session pumping.
 		focused := window.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0 || app.ToolWindowFocused()
-		// Limiter off: render every pass and let vsync pace.
-		limiterOff := prefs.Load().DisableFrameLimiter
-		if !limiterOff && app.SkipFrame(focused, sawEvent) {
-			app.Background(dt)
-			// Keep the preview animating on passes the main window skips.
-			drawOtherWindows()
-			// Background may have produced work: render it. Otherwise wait for input, a wake or a deadline.
-			if app.RenderNeeded() && !app.RenderSuppressed(focused) {
-				continue
+		// An event always draws, whatever the cap: its input is gone with the pass.
+		draws := sawEvent || app.Scheduler.Due(now) != 0
+		if draws {
+			drawFrame(dt, sawEvent)
+			// A click's state change only appears on the next frame, so ask for one.
+			if sawInput {
+				app.NoteInteraction()
 			}
-			wait, renderDue := app.NextWakeDelay(focused)
-			// Only shortens the wait; it never forces a main-window redraw.
-			if wakeCap := app.PreviewAnimWakeCap(); wakeCap > 0 && wait > wakeCap {
-				wait = wakeCap
-			}
-			if wakeCap := app.ToolWakeCap(); wakeCap > 0 && wait > wakeCap {
-				wait, renderDue = wakeCap, false
-			}
-			scheduledNap = wait
-			if ev := sdl.WaitEventTimeout(int(wait / time.Millisecond)); ev != nil {
-				pendingEv = ev
-			} else if renderDue {
-				app.NoteDeadline() // a real deadline is due — draw one frame for it
-			}
-			continue
-		}
-
-		// SDL's software renderer keeps the window's pixels, so a frame only the stage's animation or a playing message
-		// asked for redraws that region alone.
-		region, partial := sdl.Rect{}, false
-		if graphics.Software && !limiterOff && retinaScale == 1 {
-			region, partial = app.PartialRedraw(focused, sawEvent)
-		}
-
-		// Draw at logical size and let the GPU scale the frame; the kit unprojects the mouse to match.
-		w, h := window.GetSize()
-		app.SetAutoScaleFromWindow(w, h) // window-relative auto scale (when auto-scale is on)
-		scale := float32(app.UIScale()) / 100
-		_ = ren.SetScale(scale*retinaScale, scale*retinaScale)
-		lw := int32(float32(w) / scale)
-		lh := int32(float32(h) / scale)
-		stalls.FrameStart()
-		partial = partial && partialFrame.Begin(ren, region, int32(app.UIScale()), w, h)
-		app.NoteRedraw(partial, focused, sawEvent)
-		if partial {
-			app.Frame(dt, lw, lh)
-			partialFrame.End(ren)
 		} else {
-			_ = ren.SetDrawColor(0, 0, 0, 255)
-			_ = ren.Clear()
-			app.Frame(dt, lw, lh)
+			app.Background(dt)
+			drawOtherWindows()
 		}
-		recoverGPU(gpuWatcher.Observe(ren.Present()))
-		if debugMode && now.Sub(lastRedrawLog) >= redrawLogEvery {
-			log.Printf("redraws: %s", app.RedrawSummary())
-			lastRedrawLog = now
-		}
-		app.DrawToolWindows()
-		preview.Present()
-		stalls.FrameDone()
-		// A click's state change only appears on the next frame, so force one.
-		if sawInput {
-			app.NoteInteraction()
-		}
+		app.RequestFrames(now, focused)
 
-		// vsync can't be the throttle: it follows the panel's rate, and some windowed presents don't block.
-		pace := app.FramePace(focused)
-		hardCap := app.HardCapBudget(focused)
-		if limiterOff {
-			pace, hardCap = 0, 0 // #5 bypass: no adaptive cap AND no ceiling — vsync paces the presents
+		// The cap, uninterruptibly: an event read now would have to draw at once.
+		if draws {
+			scheduledNap = app.Scheduler.UntilAllowed(time.Now())
+			sleepUntilAllowed(scheduledNap)
 		}
-		if !vsync {
-			if pace == 0 || pace > frameCap {
-				pace = frameCap // -vsync=false keeps at least its old 60 fps sleep (bypass included)
-			}
-			if hardCap == 0 || hardCap > frameCap {
-				hardCap = frameCap
-			}
+		// Then until something is due; an event or a wake ends it.
+		wait := app.Scheduler.Sleep(time.Now(), app.MaxSleep())
+		scheduledNap += wait
+		if ms := int(wait / time.Millisecond); ms > 0 {
+			pendingEv = sdl.WaitEventTimeout(ms)
+		} else {
+			time.Sleep(wait) // too short for SDL, which waits whole milliseconds
 		}
-		elapsed := time.Since(now)
-		budget := pace
-		if hardCap > budget {
-			budget = hardCap // unfocused: the ceiling can be slower than the tier
-		}
-		if nap := budget - elapsed; nap > 0 {
-			scheduledNap = nap // total intended sleep — the stall guard must allow it in full
-		}
-		// While a message types, advance the room and blips in fine steps through the sleep, or a low
-		// frame cap fires a whole period of blips at once. The hard cap stays uninterruptible.
-		audioPace := !limiterOff && app.AudioPaceActive(budget)
-		// fineAdvance sleeps total in audio-sized steps; only the surplus tier yields to input.
-		fineAdvance := func(total time.Duration, interruptible bool) {
-			end := time.Now().Add(total)
-			for {
-				rem := time.Until(end)
-				if rem <= 0 {
-					return
-				}
-				step := app.AudioFineTick()
-				if step > rem {
-					step = rem
-				}
-				app.Background(step)      // advance room + audio at the fine cadence, no draw
-				app.MarkRoomPreAdvanced() // the next Frame draws the advanced room without re-advancing it
-				if interruptible {
-					if ev := sdl.WaitEventTimeout(int(step / time.Millisecond)); ev != nil {
-						pendingEv = ev // input / background wake: render the next frame now
-						return
-					}
-				} else {
-					time.Sleep(step)
-				}
-			}
-		}
-		// The ceiling, uninterruptibly: nothing renders faster than the cap.
-		if s := hardCap - elapsed; s > 0 {
-			if audioPace {
-				fineAdvance(s, false) // cap floor preserved; audio still advances finely
-			} else {
-				time.Sleep(s)
-			}
-		}
-		// Surplus beyond the cap: input or a wake renders at once.
-		if pace > hardCap {
-			if sleep := pace - time.Since(now); sleep > 0 {
-				switch {
-				case audioPace:
-					fineAdvance(sleep, true)
-				default:
-					if ev := sdl.WaitEventTimeout(int(sleep / time.Millisecond)); ev != nil {
-						pendingEv = ev
-					}
-				}
-			}
-		}
+		app.Scheduler.Woke()
 	}
 
 	app.RememberOpenTabs() // restore-on-launch: snapshot tabs before the final flush (no-op when off)

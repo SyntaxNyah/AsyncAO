@@ -65,10 +65,6 @@ type sessionState struct {
 	lastInputAt time.Time
 	// lastMotionAt is the most recent bare pointer motion; it holds full rate only through motionInputGrace.
 	lastMotionAt time.Time
-	// lastFrameDrawn is when Frame last rendered; both loops measure idle cadence from it.
-	lastFrameDrawn time.Time
-	// uiDirty marks UI-visible state changed since the last drawn frame. Render thread only; Frame clears it.
-	uiDirty bool
 	// drawnGen is the texture-store generation at the last drawn frame; a mismatch means a redraw is due.
 	drawnGen uint64
 	// drawnCaretOn is the caret blink state at the last drawn frame; a flip schedules a redraw.
@@ -80,8 +76,7 @@ type sessionState struct {
 	// state on a screen switch. The same edge detects lobby entry for the master-list auto-refresh.
 	drawnScreen Screen
 	// frameAnimChrome is set via NoteAnimating when a draw pass renders a self-driven timed UI animation outside the
-	// viewport's scheduler. drawnAnimChrome is the last frame's value: while true, SkipFrame and FramePace use the
-	// active cap.
+	// viewport's schedule. drawnAnimChrome is the last frame's value: while true, frames keep coming.
 	frameAnimChrome bool
 	drawnAnimChrome bool
 	// What this frame drew where, for a partial redraw of the next: frameStages counts the courtroom stage draws and
@@ -103,16 +98,12 @@ type sessionState struct {
 	chatRectOK  bool
 	debugRect   sdl.Rect
 	debugRectOK bool
-	// lastPacerTier records which FramePace branch set the last budget — a
-	// lastPacerTier records which FramePace branch set the last budget; diagnostic only, never read by pacing.
-	lastPacerTier pacerTier
-	// roomPreAdvanced is set by the audio-paced sub-stepping in the main loop: the room is already current, so the
-	// next Frame skips room.Update and clears it.
+	// roomPreAdvanced is set by AdvanceRoom: the room is already current, so the next pass does not advance it again.
 	roomPreAdvanced bool
 	// lastSpeakerDiagBase is the speaker sprite base last written to the debug log, so it logs once per change.
 	lastSpeakerDiagBase string
 	// frameDemandPending is set when a draw pass leaves a demand-streamed emote cell blank; drawnDemandPending is the
-	// last frame's value and makes NextWakeDelay schedule a re-render so demandAsset keeps asking. A batch of
+	// last frame's value and asks for another frame, so demandAsset keeps asking. A batch of
 	// 404s uploads nothing and bumps no generation, so nothing else would wake it.
 	frameDemandPending bool
 	drawnDemandPending bool

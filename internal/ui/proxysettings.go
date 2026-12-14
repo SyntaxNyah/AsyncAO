@@ -24,7 +24,7 @@ func (a *App) applyProxyPrefs() {
 	}
 	sockets, prefs := a.sockets(), a.d.Prefs
 	go func() {
-		defer PushWake()
+		defer a.Scheduler.Invalidate(reasonDamage)
 		for {
 			a.proxyApplyAgain.Store(false)
 			p := sockets.Apply(netproxy.Mode(prefs.Load().ProxyModeVal), prefs.Load().ProxyURL, prefs.Load().ProxyBypass)
@@ -87,7 +87,7 @@ func (a *App) startProxyTest() {
 	a.proxyTestResult.Store(nil)
 	sockets := a.sockets()
 	go func() {
-		defer PushWake()
+		defer a.Scheduler.Invalidate(reasonDamage)
 		defer a.proxyTestBusy.Store(false)
 		ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 		defer cancel()

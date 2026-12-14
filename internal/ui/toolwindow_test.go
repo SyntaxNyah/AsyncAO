@@ -29,12 +29,12 @@ func TestToolWindow(t *testing.T) {
 		t.Errorf("wheel: main %d, tool %d", main.wheelY, tool.ctx.wheelY)
 	}
 	a.DrawToolWindows()
-	if a.ctx != main || tool.drawnAt.IsZero() || a.ToolWakeCap() != toolAwakeRate {
+	if a.ctx != main || tool.drawnAt.IsZero() || a.toolWakeCap() != toolAwakeRate {
 		t.Error("not drawn, or the main Ctx is gone")
 	}
 	a.HandleToolEvent(&sdl.WindowEvent{Type: sdl.WINDOWEVENT, Event: sdl.WINDOWEVENT_CLOSE, WindowID: tool.id}, tool.id)
 	a.BeginToolFrames(frameHarnessDt)
-	if tool.win != nil || tool.isShown || a.ToolWakeCap() != 0 {
+	if tool.win != nil || tool.isShown || a.toolWakeCap() != 0 {
 		t.Error("still open")
 	}
 }

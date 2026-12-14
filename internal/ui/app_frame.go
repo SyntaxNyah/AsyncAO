@@ -84,7 +84,13 @@ func (a *App) mergedFavorites() []network.ServerEntry {
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
 	a.frameNow = time.Now()
-	a.lastFrameDrawn = a.frameNow // SkipFrame's heartbeat: a real frame was drawn
+	// Before anything is drawn, so a change made during this frame earns the next one.
+	a.Scheduler.Begin(a.frameNow)
+	a.lastFrameDrawn = a.frameNow
+	// frameDt is the time since the last drawn frame, dt only since the loop's last pass. Bounded, so what it drives
+	// does not jump after a long idle stretch.
+	frameDt := dt + min(a.undrawnTime, maxHousekeepingGap)
+	a.undrawnTime = 0
 
 	if a.d.Audio != nil {
 		for _, line := range render.PollDebugLogs() {
@@ -93,7 +99,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 
 	// Snapshot the store generation at frame start: uploads during this frame earn at most one follow-up frame.
-	a.uiDirty = false
 	if a.d.Store != nil {
 		a.drawnGen = a.d.Store.Generation()
 	}
@@ -102,9 +107,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// Read once per frame: themeFrame reads it at theme-chrome sites on screens that never open an element pass.
 	a.themeFXFrozen = a.reduceMotionNow()
 	a.drawnCaretOn = a.ctx.caretOn
-	// The draw sites below set this; it is promoted at frame end so SkipFrame reads what this frame drew.
+	// The draw sites below set this; it is promoted at frame end so RequestFrames reads what this frame drew.
 	a.frameAnimChrome = false
-	// A draw leaving a streaming cell blank sets this, so NextWakeDelay keeps re-rendering until it fills.
+	// A draw leaving a streaming cell blank sets this, so frames keep coming until it fills.
 	a.frameDemandPending = false
 	a.frameStages, a.frameChatDrawn, a.frameChatRotated, a.frameDebugDrawn = 0, false, false, false
 	defer func() {
@@ -128,7 +133,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}()
 	a.ctx.BeginDraw()           // the visible-field order rebuilds as this frame's TextFields register
 	a.winW, a.winH = winW, winH // cached for deep draw helpers (preview clamp)
-	a.frameDtMs = float32(dt.Seconds() * 1000)
+	a.frameDtMs = float32(frameDt.Seconds() * 1000)
 	a.recordFrameDt(a.frameDtMs)
 	// Push the initial Discord presence so it appears on launch; updatePresence no-ops when unset or toggled off.
 	if !a.presenceInit {
@@ -333,18 +338,18 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		// GIF export drives the viewport in its draw-phase tick; driving the scene too would fight over it.
 	case a.replaying && a.replayRoom != nil:
 		// Feed the next event when the room goes idle; wrapped so a panic stops only the replay.
-		a.driveReplay(dt)
+		a.driveReplay(frameDt)
 	case a.makerOpen:
 		// Drive the preview room, so the shared viewport's animation state tracks the previewed line.
-		a.driveMakerPreview(dt)
+		a.driveMakerPreview(frameDt)
 	case a.editorPreviewOn():
 		// As with the maker: the viewport must track the room on screen. The live room is not advanced, or a message
 		// playing out behind the preview would lose the frames it needed.
-		a.driveEditorPreview(dt)
+		a.driveEditorPreview(frameDt)
 	case a.room != nil:
 		a.healScenery()
 		if a.roomPreAdvanced {
-			a.roomPreAdvanced = false // the audio-paced loop already advanced the room this present cycle; just draw it
+			a.roomPreAdvanced = false // AdvanceRoom already did while the loop slept
 		} else {
 			a.room.Update(dt)
 		}
@@ -363,7 +368,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		// This frame is the forced draw and the viewport is bound to the new overlay, so just sync (noteOverlayStart).
 		a.drawnOverlayGen = a.room.Scene.Overlay.Gen
 		if a.splitActive() { // drive the pinned right-pane stage on its OWN viewport
-			a.splitRoom.Update(dt)
+			a.splitRoom.Update(frameDt)
 			a.applySpriteOverridesTo(a.splitRoom) // Hide-desk / Missingno / offsets are user choices, not per-room ones
 			a.splitVP.SetSpriteFX(a.spriteFX())
 			a.splitVP.SetSpriteLoadMode(a.vpSpriteLoadMode())
@@ -372,7 +377,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.splitVP.SetHoldDebugTint(a.d.Prefs.Load().HoldDebugTint)
 			a.splitVP.SetMissingno(a.d.Prefs.Load().ShowMissingPlaceholder)
 			a.splitVP.SetCrossfade(a.crossfadeDur())
-			a.splitVP.Update(&a.splitRoom.Scene, dt)
+			a.splitVP.Update(&a.splitRoom.Scene, frameDt)
 		}
 		// Changes volumes only when the duck state flips, so it costs nothing between messages.
 		a.rederiveMessageDuck()

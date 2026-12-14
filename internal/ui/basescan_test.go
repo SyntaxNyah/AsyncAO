@@ -193,11 +193,11 @@ func TestBaseScanFolderNamesMatchTheURLBuilder(t *testing.T) {
 }
 
 // waitFolderChecks runs checkFolders until every listed folder has a report.
-func waitFolderChecks(t *testing.T, mounts, auto []string) {
+func waitFolderChecks(t *testing.T, a *App, mounts, auto []string) {
 	t.Helper()
 	deadline := time.Now().Add(folderCheckWait)
 	for time.Now().Before(deadline) {
-		checkFolders(mounts, auto)
+		a.checkFolders(mounts, auto)
 		if _, pending := firstUnscanned(mounts, auto); !pending && !settings.folderScanRunning {
 			return
 		}
@@ -216,7 +216,7 @@ func TestFolderChecksCoverEveryListedFolderAndForgetRemovedOnes(t *testing.T) {
 	empty := t.TempDir()
 	auto := writeBaseTree(t, t.TempDir(), map[string]string{"sounds/music/": ""})
 
-	waitFolderChecks(t, []string{good, empty}, []string{auto})
+	waitFolderChecks(t, &App{}, []string{good, empty}, []string{auto})
 	if !settings.folderScans[good].looksLikeBase() || !settings.folderScans[auto].looksLikeBase() {
 		t.Error("a base folder was not recognised")
 	}
@@ -225,7 +225,7 @@ func TestFolderChecksCoverEveryListedFolderAndForgetRemovedOnes(t *testing.T) {
 	}
 
 	settings.folderOpen[empty] = true
-	waitFolderChecks(t, []string{good}, nil)
+	waitFolderChecks(t, &App{}, []string{good}, nil)
 	if _, kept := settings.folderScans[empty]; kept {
 		t.Error("a removed folder kept its report")
 	}
@@ -256,7 +256,7 @@ func TestDropOnTheAssetsTabAddsAFolder(t *testing.T) {
 	file := filepath.Join(fileDir, "characters", "witch", "char.ini")
 
 	for _, drop := range []string{folder, pack, file} {
-		resolveDroppedMount(drop)
+		a.resolveDroppedMount(drop)
 		select {
 		case path := <-settings.mountDropRes:
 			settings.mountDropRes <- path

@@ -112,7 +112,7 @@ func (a *App) pollLogBrowser() {
 			return // a newer request superseded this one
 		}
 		lb.loading = false
-		a.uiDirty = true // the log scope just loaded: force a redraw so the session list + log area appear at idle=0 (not just the chrome)
+		a.Scheduler.Invalidate(reasonDamage) // the log scope just loaded: force a redraw so the session list + log area appear at idle=0 (not just the chrome)
 		lb.servers = out.Servers
 		lb.sessions = out.Sessions
 		lb.lines = out.Lines

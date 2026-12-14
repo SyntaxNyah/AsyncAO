@@ -96,15 +96,8 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 
 	// …and the pacer acts on it: no static skip, and the anim-chrome tier, not idle.
 	a.drawnAnimChrome = a.frameAnimChrome // App.Frame's end-of-frame promotion
-	if a.SkipFrame(true, false) {
-		t.Error("a frame that drew a live effect must not be skipped")
-	}
-	if got, idle := a.FramePace(true), time.Second/10; got >= idle {
-		t.Errorf("pace with a live effect = %v, want well under the %v idle rate", got, idle)
-	}
-	if a.lastPacerTier != pacerAnimChrome {
-		t.Errorf("pacer tier = %v, want the anim-chrome census tier", pacerTierLabel(a.lastPacerTier))
-	}
+	drawn(a)
+	expectFrame(t, a, true, time.Second/60, reasonAnimChrome)
 
 	// The other direction — the release. A ONE-SHOT effect that has played out is a
 	// still picture: it must stop holding frames, or an effect leaves the client at
@@ -130,9 +123,8 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 }
 
 // TestAParkedLoopWakesForAnEffect covers the half a draw-site census structurally
-// cannot: the event-driven loop parked on its OS event wait takes no pass at all, so
-// SkipFrame's refusal never runs. Only NextWakeDelay decides when a frame comes back,
-// and it used to know about carets, clocks and the idle tick — nothing about the stage.
+// cannot: a loop asleep on its OS event wait takes no pass at all, so only the requests
+// made before decide when a frame comes back.
 // Both directions are pinned: the TRIGGER rings immediately (noteOverlayStart, the
 // NotifyPreanimStarted precedent), and a running clip's next frame is a scheduled wake
 // instead of an idle-rate one.
@@ -164,8 +156,8 @@ func TestAParkedLoopWakesForAnEffect(t *testing.T) {
 	a.lastMotionAt = a.lastInputAt
 
 	// Static stage, no damage: the park is the Background-only housekeeping floor.
-	a.uiDirty = false
-	if _, render := a.NextWakeDelay(true); render {
+	drawn(a)
+	if wait, _ := nextFrame(a, true); wait != notSoon {
 		t.Fatal("a static stage with idle renders off must schedule NO redraw wake")
 	}
 
@@ -173,20 +165,14 @@ func TestAParkedLoopWakesForAnEffect(t *testing.T) {
 	// room advances from Background. The Gen bump must ring the doorbell.
 	a.room.Scene.Overlay = courtroom.SceneOverlay{Base: "theme://fx-loop", Loop: true, Gen: 1}
 	a.noteOverlayStart()
-	if !a.RenderNeeded() {
+	if !isDue(a, true) {
 		t.Error("an effect trigger seen from Background must mark damage, or the first frame waits " +
 			"out a whole idle period (and forever at idle=off)")
 	}
-	a.uiDirty = false // the frame it forced has now been drawn
+	drawn(a) // the frame it asked for
 
 	// With the clip resident and bound, the parked loop must wake for its NEXT frame,
 	// at the clip's own cadence — not at the idle knob, which is off here.
 	overlayPace(t, store, a, "theme://fx-loop", 80*time.Millisecond, true)
-	wait, wantRender := a.NextWakeDelay(true)
-	if !wantRender {
-		t.Fatal("a live effect must schedule a redraw wake — parked, nothing else brings a frame back")
-	}
-	if wait > 80*time.Millisecond {
-		t.Errorf("wake in %v, want no later than the clip's own 80ms flip", wait)
-	}
+	expectFrame(t, a, true, 80*time.Millisecond, reasonStage)
 }

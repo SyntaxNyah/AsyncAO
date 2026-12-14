@@ -31,14 +31,14 @@ var packFilters = []sdl.DialogFilter{{Name: ".zip packs", Pattern: "zip"}}
 // browseForMounts shows the folder dialog; the result lands on mountPickRes for pollMountPick.
 func (a *App) browseForMounts(many bool) {
 	if a.mountPickOpen() {
-		a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.win, Title: mountPickLabel(many), Many: many}, deliverMountPick)
+		a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.win, Title: mountPickLabel(many), Many: many}, a.deliverMountPick)
 	}
 }
 
 // browseForPacks shows the file dialog for .zip packs; the picks land on mountPickRes like picked folders.
 func (a *App) browseForPacks() {
 	if a.mountPickOpen() {
-		a.d.Desktop.PickFiles(sdl.DialogOptions{Window: a.ctx.win, Title: "Add .zip packs", Many: true, Filters: packFilters}, deliverMountPick)
+		a.d.Desktop.PickFiles(sdl.DialogOptions{Window: a.ctx.win, Title: "Add .zip packs", Many: true, Filters: packFilters}, a.deliverMountPick)
 	}
 }
 
@@ -54,9 +54,9 @@ func (a *App) mountPickOpen() bool {
 
 // deliverMountPick hands a dialog's answer to pollMountPick; mountPickBusy leaves the channel's one place free, so
 // SDL's callback never blocks here.
-func deliverMountPick(paths []string, err error) {
+func (a *App) deliverMountPick(paths []string, err error) {
 	settings.mountPickRes <- dialogPick{paths: paths, err: err}
-	PushWake()
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // pollMountPick adds the chosen folders or packs to the mount list on the render thread.

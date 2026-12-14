@@ -245,13 +245,23 @@ type App struct {
 	perfHUD    bool
 	frameDts   [perfHUDFrames]float32 // milliseconds
 	frameDtIdx int
+	// lastFrameDrawn is when Frame last rendered.
+	lastFrameDrawn time.Time
+	// undrawnTime is the time that passed without a frame since then.
+	undrawnTime time.Duration
+	// stageChange is when the stage changes next, or when it did if no frame has shown it yet.
+	stageChange time.Time
+	// Scheduler holds what needs a frame and when; the main loop draws and sleeps by it.
+	Scheduler platform.FrameScheduler
 	// frameReasons is why each of the same frames was drawn, and framePartial whether it redrew one region alone;
 	// frameReasonsFilled counts the slots recorded so far, as the ring starts empty.
-	frameReasons       [perfHUDFrames]frameReason
+	frameReasons       [perfHUDFrames]platform.FrameReason
 	framePartial       [perfHUDFrames]bool
 	frameReasonIdx     int
 	frameReasonsFilled int
-	previewBase        string
+	// nextFrameFor is what asked for the next frame, for the debug panel.
+	nextFrameFor platform.FrameReasons
+	previewBase  string
 	// previewName is the display name of the emote behind previewBase, stamped by previewEmote so the caption never
 	// scans a.emotes per frame. previewNameFor is that base: consumers return the name only while it equals
 	// previewBase, so every other previewBase setter invalidates the caption automatically.
@@ -1160,6 +1170,7 @@ func NewApp(ctx *Ctx, d Deps) *App {
 		tabDragFrom:         -1,
 		macroBind:           -1,
 		themeTex:            map[string]bool{},
+		Scheduler:           platform.FrameScheduler{Wake: PushWake},
 		themeMediaKeys:      map[string]bool{},
 		themePages:          map[string]*render.TexturePage{},
 		hidden:              map[string]bool{},
@@ -1411,8 +1422,28 @@ func (a *App) charSelectTitle() string {
 	return a.charSelTitle
 }
 
-// Background runs the per-frame engine work without drawing, called instead of Frame while minimized.
+// Background runs the per-frame work of a pass that draws nothing. The time counts for the stage as it was before this
+// pass: what a packet starts now has not been running for dt.
 func (a *App) Background(dt time.Duration) {
+	a.undrawnTime += dt
+	if a.room != nil && !a.gifExporting && !a.replaying && !a.makerOpen && !a.editorPreviewOn() {
+		a.d.Viewport.Update(&a.room.Scene, dt)
+	}
+	if a.roomPreAdvanced {
+		a.roomPreAdvanced, dt = false, 0
+	}
+	a.runUndrawn(dt)
+}
+
+// AdvanceRoom advances the courtroom by step and plays its blips while the loop sleeps between two frames, so a low
+// frame cap does not play a whole gap's blips at once.
+func (a *App) AdvanceRoom(step time.Duration) {
+	a.runUndrawn(step)
+	a.roomPreAdvanced = true
+}
+
+// runUndrawn does what both share, advancing the courtroom by dt.
+func (a *App) runUndrawn(dt time.Duration) {
 	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
 	// deadline, including the music-await release in settleAwaitedMusic, and a failed music fetch would stay silent
 	// forever.
@@ -1454,7 +1485,7 @@ func (a *App) Background(dt time.Duration) {
 func (a *App) noteOverlayStart() {
 	if gen := a.room.Scene.Overlay.Gen; gen != a.drawnOverlayGen {
 		a.drawnOverlayGen = gen
-		a.NoteDeadline() // damage → the main loop renders on the very next pass
+		a.Scheduler.Invalidate(reasonDamage)
 	}
 }
 

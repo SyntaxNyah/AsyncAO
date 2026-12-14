@@ -18,7 +18,7 @@ import (
 const crawl40 = 40 * time.Millisecond
 
 // frame60 is a healthy 60 Hz frame. It is NOT derived from the crawl on purpose: with idle
-// rendering off (config.IdleFPSDefault == FPSOff, the shipped default) FramePace's talk tier
+// rendering off (config.IdleFPSDefault == FPSOff, the shipped default) the client's message pace
 // hands back the ACTIVE cap, not min(staticTalkFPS, Interval) — internal/ui/app.go, the
 // `case idleOff || idleUnlimited: talk = full` arm — so on defaults a message plays at
 // whatever vsync gives. Nothing may assume frames arrive at least as often as runes are due.

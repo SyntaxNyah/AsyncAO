@@ -13,7 +13,7 @@ import (
 // cancelled or failed dialog changes nothing.
 func TestErrorSpritePickSwitchesTheCustomImageOn(t *testing.T) {
 	const loadWait = 5 * time.Second
-	a := expApp(t)
+	a := testTabApp(t)
 	a.errorSpriteRes = make(chan errorSpriteLoad, 1)
 	t.Cleanup(func() { settings.errorSpritePickBusy = false })
 

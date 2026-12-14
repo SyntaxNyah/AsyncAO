@@ -17,7 +17,7 @@ const (
 )
 
 // checkFolders lands a finished scan, forgets folders no longer listed and starts the next missing scan.
-func checkFolders(mounts, auto []string) {
+func (a *App) checkFolders(mounts, auto []string) {
 	listed := func(path string) bool { return slices.Contains(mounts, path) || slices.Contains(auto, path) }
 	select {
 	case res := <-settings.folderScanRes:
@@ -45,7 +45,7 @@ func checkFolders(mounts, auto []string) {
 				res := scanBaseFolder(path)
 				res.gen = gen
 				settings.folderScanRes <- res
-				PushWake()
+				a.Scheduler.Invalidate(reasonDamage)
 			}()
 		}
 	}
@@ -82,13 +82,13 @@ func (a *App) replaceMount(i int, path string) {
 
 // resolveDroppedMount turns a drop on the Assets tab into a folder off-thread, as a stat on a network share must not
 // stall the frame. A dropped file means its folder, except a .zip, which is a pack itself.
-func resolveDroppedMount(path string) {
+func (a *App) resolveDroppedMount(path string) {
 	go func() {
 		if !strings.EqualFold(filepath.Ext(path), ".zip") && !isDir(path) {
 			path = filepath.Dir(path)
 		}
 		settings.mountDropRes <- path
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 

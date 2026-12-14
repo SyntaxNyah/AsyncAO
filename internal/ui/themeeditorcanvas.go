@@ -445,7 +445,7 @@ func (a *App) editorEndGesture() {
 	a.te.ring.end()
 	a.te.drag = editGesture{}
 	a.alignGuides = a.alignGuides[:0]
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // drawEditorCanvasOverlay outlines what is editable, draws the handles and readout. Drawn after the canvas and before

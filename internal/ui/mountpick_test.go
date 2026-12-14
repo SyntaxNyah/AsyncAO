@@ -27,7 +27,7 @@ func TestMergeMountsSkipsDuplicatesAndStopsAtTheLimit(t *testing.T) {
 }
 
 func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
-	a := expApp(t)
+	a := testTabApp(t)
 	a.d.Prefs.SetLocalAssets(false, nil)
 	t.Cleanup(func() { settings.mountPickBusy = false })
 
@@ -53,7 +53,7 @@ func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
 // TestPickedPacksJoinTheList: .zip packs from the pack dialog join the list like picked folders, and only one
 // folder-or-pack dialog opens at a time.
 func TestPickedPacksJoinTheList(t *testing.T) {
-	a := expApp(t)
+	a := testTabApp(t)
 	a.d.Prefs.SetLocalAssets(false, nil)
 	t.Cleanup(func() { settings.mountPickBusy = false })
 
@@ -64,7 +64,11 @@ func TestPickedPacksJoinTheList(t *testing.T) {
 		t.Error("a second dialog opened while one was up")
 	}
 	packs := []string{`C:\packs\witches.zip`, `C:\packs\music.zip`}
-	deliverMountPick(packs, nil)
+	drawn(a)
+	a.deliverMountPick(packs, nil)
+	if !isDue(a, true) {
+		t.Error("the answer of the dialog waits for the next input to show")
+	}
 	a.pollMountPick()
 	if settings.mountPickBusy {
 		t.Error("the picker still counts as open")

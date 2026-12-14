@@ -14,8 +14,9 @@ package ui
 // question rather than trusting a list of teardown sites to stay complete.
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 )
 
 // transcriptTestApp is a headless App with detailed logging on. It skips the whole

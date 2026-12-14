@@ -99,7 +99,7 @@ func (a *App) pollUpdate() {
 	select {
 	case out := <-a.updateRes:
 		a.updateChecking = false
-		a.uiDirty = true // the Updates tab or modal changed: force a redraw at idle=0
+		a.Scheduler.Invalidate(reasonDamage) // the Updates tab or modal changed: force a redraw at idle=0
 		if out.prerelease != a.d.Prefs.Load().UpdatePrerelease {
 			a.startUpdateCheck() // the pre-release choice changed mid-check: ask the one now chosen
 			break
@@ -120,7 +120,7 @@ func (a *App) pollUpdate() {
 	select {
 	case err := <-a.updateApplyRes:
 		a.updateBusy = false
-		a.uiDirty = true // download/stage finished ("Restart to apply" or an error): force a redraw so the button updates at idle=0 instead of staying "Downloading…"
+		a.Scheduler.Invalidate(reasonDamage) // download/stage finished ("Restart to apply" or an error): force a redraw so the button updates at idle=0 instead of staying "Downloading…"
 		if err != nil {
 			a.updateErr = "Update failed: " + err.Error()
 		} else {

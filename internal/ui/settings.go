@@ -439,7 +439,7 @@ func (a *App) drawSettings(w, h int32) {
 		// folder.
 		claim := claimDroppedFile(c.dropped, settings.importArmed)
 		if settings.tab == tabAssets && claim == dropClaimNone {
-			resolveDroppedMount(c.dropped)
+			a.resolveDroppedMount(c.dropped)
 		} else {
 			switch settingsDropAction(claim) {
 			case settingsDropImportSettings:

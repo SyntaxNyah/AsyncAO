@@ -68,7 +68,7 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
 		cancel: cancel, res: make(chan dialResult, 1),
 	}
 	a.dial = d
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 	sockets := a.sockets()
 	// TLS: default off accepts self-signed wss certs (most community AO servers); the Security toggle enables strict
 	// verification.
@@ -91,7 +91,7 @@ func (a *App) cancelDial() {
 		return
 	}
 	a.dial = nil
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 	if d.retry {
 		a.cancelAutoReconnect()
 	}
@@ -119,7 +119,7 @@ func (a *App) pollDial() {
 
 func (a *App) finishDial(d *pendingDial, r dialResult) {
 	a.dial = nil
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 	a.connectWith(d.name, d.url, r.conn, r.err)
 	if !d.retry {
 		return
@@ -608,7 +608,7 @@ func (a *App) pumpConnection() {
 		}
 		select {
 		case p, ok := <-a.conn.Incoming():
-			a.uiDirty = true // packets (or the drop below) change UI-visible state — redraw-worthy damage
+			a.Scheduler.Invalidate(reasonDamage) // packets (or the drop below) change UI-visible state — redraw-worthy damage
 			if !ok {
 				// The Incoming channel closed: a transport drop (network blip, server restart, read error). A
 				// deliberate Disconnect nils a.conn first and never reaches here; this is the case auto-reconnect

@@ -173,8 +173,8 @@ func (t *toolWindow) isDue(now time.Time) bool {
 	return t.sawEvent || now.Before(t.awakeUntil) || now.Sub(t.drawnAt) >= toolIdleRate
 }
 
-// ToolWakeCap is how long the loop may sleep at most, 0 when no window is open.
-func (a *App) ToolWakeCap() time.Duration {
+// toolWakeCap is how long the loop may sleep at most, 0 when no window is open.
+func (a *App) toolWakeCap() time.Duration {
 	wait := time.Duration(0)
 	now := time.Now()
 	for i := range a.tools {

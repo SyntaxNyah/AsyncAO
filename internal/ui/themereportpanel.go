@@ -88,7 +88,7 @@ func (a *App) openThemeReport() {
 		return
 	}
 	a.te.report = &themeReportPanel{}
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // themeReportPanelUp is the one test, so the pointer blocking and the draw cannot disagree.
@@ -122,7 +122,7 @@ func (a *App) drawThemeReportPanel(w, h int32) {
 	closeR := sdl.Rect{X: r.X + r.W - editReportCloseW - editRowPad, Y: r.Y + 2, W: editReportCloseW, H: editReportRowH - 2}
 	if c.Button(closeR, "Close") {
 		a.te.report = nil
-		a.uiDirty = true
+		a.Scheduler.Invalidate(reasonDamage)
 		return
 	}
 

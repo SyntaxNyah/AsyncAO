@@ -128,20 +128,19 @@ func previewFeedNeeded(fedBase, base string, fedPage, page *render.TexturePage, 
 	return animated && idx != fedIdx
 }
 
-// AdvanceDetachedPreview runs syncPreviewWindow on the main loop's non-Frame passes (minimized, SkipFrame), or the
+// AdvanceDetachedPreview runs syncPreviewWindow on the passes that draw no frame, or the
 // popped-out animation freezes in exactly the case it exists for: watching while alt-tabbed.
 func (a *App) AdvanceDetachedPreview() {
 	a.syncPreviewWindow()
 }
 
-// previewAnimWakeCap bounds a non-drawing pass's sleep while the detached window animates, or the long idle nap freezes
-// it. A coarse wake, not NextWakeDelay's render-forcing contract, which would redraw the main window for a small one.
-// ~10 Hz reads as smooth for typical AO idle sprites.
-const previewAnimWakeCap = 100 * time.Millisecond
+// detachedPreviewWake bounds the loop's sleep while the detached window animates, or a long sleep freezes it. ~10 Hz
+// reads as smooth for typical AO idle sprites.
+const detachedPreviewWake = 100 * time.Millisecond
 
-// PreviewAnimWakeCap returns the longest the main loop should sleep on a non-Frame pass, or 0 for no constraint.
-// It only bounds a sleep and never changes the decision not to draw. Render thread only.
-func (a *App) PreviewAnimWakeCap() time.Duration {
+// previewAnimWakeCap is how long the loop may sleep at most for the detached window, 0 when it does not animate. It
+// asks for no frame, which would redraw the main window for a small one. Render thread only.
+func (a *App) previewAnimWakeCap() time.Duration {
 	if !a.previewIsDetached() || a.d.Store == nil {
 		return 0
 	}
@@ -149,7 +148,7 @@ func (a *App) PreviewAnimWakeCap() time.Duration {
 	if !ok || !page.Animated || len(page.Frames) < 2 {
 		return 0
 	}
-	return previewAnimWakeCap
+	return detachedPreviewWake
 }
 
 // readTexturePixels reads an uploaded main-renderer texture to CPU memory for another renderer's SetFrame. A second

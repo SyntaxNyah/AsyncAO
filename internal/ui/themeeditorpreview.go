@@ -135,7 +135,7 @@ func (a *App) enterEditorPreview() {
 	a.startEditorPreviewBeat()
 
 	a.bindViewportToPreview()
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // exitEditorPreview leaves the demo, restoring the selection, viewport callbacks and the offline flag.
@@ -170,7 +170,7 @@ func (a *App) exitEditorPreview() {
 			a.d.Viewport.OnFrameShown = nil
 		}
 	}
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // toggleEditorPreview is what the button presses, so caption and act cannot disagree.

@@ -50,12 +50,10 @@ func TestNextAnimDue(t *testing.T) {
 	}
 	scene.Speaker.Visible = true
 
-	// An overdue frame (elapsed past its delay) is never negative — it lands on
-	// the schedule floor (a sustained-overdue asset must not free-run the loop;
-	// a legit one-off overdue flip draws at most one floor late, sub-frame).
+	// An overdue picture is due at once, but not 0, which means a transition.
 	v.bgAnim.elapsed = 80 * time.Millisecond
-	if due, ok = v.NextAnimDue(scene); !ok || due != minAnimFrameDelay {
-		t.Fatalf("overdue flip must clamp to the schedule floor: due=%v ok=%v, want %v true", due, ok, minAnimFrameDelay)
+	if due, ok = v.NextAnimDue(scene); !ok || due <= 0 || due > time.Microsecond {
+		t.Fatalf("overdue picture: due=%v ok=%v, want it at once", due, ok)
 	}
 
 	// A finished one-shot (preanim on its last frame) stops scheduling.
@@ -101,31 +99,6 @@ func TestNextAnimDueClampsStaleCursor(t *testing.T) {
 	due, ok := v.NextAnimDue(scene)
 	if !ok || due != 100*time.Millisecond {
 		t.Fatalf("stale cursor: due=%v ok=%v, want 100ms true", due, ok)
-	}
-}
-
-// TestNextAnimDueFloor pins the schedule floor: an asset authored below
-// minAnimFrameDelay (decoders honor any positive delay verbatim — a delay=1
-// GIF is 10 ms, WebP/APNG/AVIF can author 1 ms) must schedule redraws at the
-// floor, never free-run the loop (with the ∞ default cap the pacing sleep
-// never fired and vsync — unreliable for windowed presents — was the only
-// brake: the idle-CPU-burn class). Playback speed is untouched: advance()
-// folds every elapsed frame per step.
-func TestNextAnimDueFloor(t *testing.T) {
-	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	v.speakerAnim.page = &TexturePage{
-		Frames: make([]*sdl.Texture, 2),
-		Delays: []time.Duration{5 * time.Millisecond, 5 * time.Millisecond},
-	}
-	if due, ok := v.NextAnimDue(scene); !ok || due != minAnimFrameDelay {
-		t.Fatalf("sub-floor delays must schedule at the floor: due=%v ok=%v, want %v true", due, ok, minAnimFrameDelay)
-	}
-	// At-or-above-floor delays pace at their own authored cadence, untouched.
-	v.speakerAnim.page.Delays = []time.Duration{80 * time.Millisecond, 80 * time.Millisecond}
-	if due, ok := v.NextAnimDue(scene); !ok || due != 80*time.Millisecond {
-		t.Fatalf("a normal delay must keep its authored cadence: due=%v ok=%v", due, ok)
 	}
 }
 

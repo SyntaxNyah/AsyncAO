@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/coder/websocket"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 )
 
 // wsTestServer starts a minimal AO-shaped WebSocket server that accepts and

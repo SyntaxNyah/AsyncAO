@@ -374,7 +374,7 @@ func (a *App) openThemesFolder(dir string) {
 	go func() {
 		_ = os.MkdirAll(dir, themesDirPerm)
 		a.themesDirReady.Store(&dir)
-		PushWake()
+		a.Scheduler.Invalidate(reasonDamage)
 	}()
 }
 

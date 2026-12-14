@@ -55,7 +55,7 @@ func (a *App) editorSyncArt() {
 	a.landEditorGenTiles()
 	// The bake caches the resolved page per element, so the keys only mean anything once the layout is rebuilt.
 	a.invalidateThemeCanvases()
-	a.uiDirty = true
+	a.Scheduler.Invalidate(reasonDamage)
 }
 
 // pruneEditorGenTiles drops every generator tile the new plan no longer wants.

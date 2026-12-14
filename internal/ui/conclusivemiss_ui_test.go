@@ -174,7 +174,7 @@ func TestRetryMissingAssetsResumesTheDemand(t *testing.T) {
 //
 // A cell with neither emotions/button<N> art nor a char_icon draws a permanently
 // grey box. It used to set frameDemandPending unconditionally on blankness, which
-// tells NextWakeDelay to keep re-rendering at the demand cadence — so an idle
+// asks for more frames at the demand cadence — so an idle
 // client with such a grid on screen never settled, forever, for art that could not
 // arrive. Now the flag rides demandAsset's answer.
 //

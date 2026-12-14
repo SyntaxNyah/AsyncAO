@@ -303,7 +303,7 @@ func (a *App) browseForFolder() bool {
 		// SDL's callback must not block, and a dropped folder may hold folderRes's one place.
 		go func() {
 			settings.folderRes <- folderPickResult(paths, err)
-			PushWake()
+			a.Scheduler.Invalidate(reasonDamage)
 		}()
 	})
 	return true

@@ -1,0 +1,527 @@
+package ui
+
+import (
+	"image"
+	"testing"
+	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
+)
+
+// notSoon is past every wait these tests expect.
+const notSoon = time.Hour
+
+// drawn makes the app's last frame now.
+func drawn(a *App) {
+	a.lastFrameDrawn = time.Now()
+	a.Scheduler.Begin(a.lastFrameDrawn)
+}
+
+// nextFrame asks for frames as the main loop does. It returns how long after the last frame the next one comes, notSoon
+// when none does, and what asked for it.
+func nextFrame(a *App, isFocused bool) (time.Duration, platform.FrameReasons) {
+	a.RequestFrames(time.Now(), isFocused)
+	now := time.Now()
+	wait := a.Scheduler.Sleep(now, notSoon)
+	a.Scheduler.Woke()
+	if wait == notSoon {
+		return notSoon, 0
+	}
+	return now.Add(wait).Sub(a.lastFrameDrawn), a.nextFrameFor
+}
+
+func isDue(a *App, isFocused bool) bool {
+	a.RequestFrames(time.Now(), isFocused)
+	return a.Scheduler.Due(time.Now()) != 0
+}
+
+// setRates sets the active, idle and background frame rates.
+func setRates(a *App, active, idle, unfocused int) {
+	a.d.Prefs.Update(func(s *config.Settings) { s.FPSCapVal, s.IdleFPSVal, s.UnfocusedFPSVal = active, idle, unfocused })
+}
+
+// courtApp is in a courtroom with an empty stage.
+func courtApp(t *testing.T) *App {
+	a := testTabApp(t)
+	a.room, a.sess, a.screen = &courtroom.Courtroom{}, &courtroom.Session{}, ScreenCourtroom
+	return a
+}
+
+func expectFrame(t *testing.T, a *App, isFocused bool, want time.Duration, reason platform.FrameReason) {
+	t.Helper()
+	got, reasons := nextFrame(a, isFocused)
+	const tolerance = 2 * time.Millisecond // what is measured from now rather than from the last frame
+	if got < want-tolerance || got > want+tolerance {
+		t.Errorf("next frame after %v, want %v", got, want)
+	}
+	if reasons&platform.FrameReasonsOf(reason) == 0 {
+		t.Errorf("next frame for %b, want it for %q", reasons, frameReasonLabels[reason])
+	}
+}
+
+func TestAStillScreenDrawsNothing(t *testing.T) {
+	a := testTabApp(t)
+	for _, screen := range []Screen{ScreenLobby, ScreenSettings, ScreenAbout, ScreenHelp, ScreenLogs} {
+		a.screen = screen
+		drawn(a)
+		if wait, reasons := nextFrame(a, true); wait != notSoon {
+			t.Errorf("screen %d asks for a frame after %v for %b", screen, wait, reasons)
+		}
+	}
+	a = courtApp(t)
+	drawn(a)
+	// The box of a preview left behind by a screen switch is drawn by nobody, so its state asks for nothing.
+	a.previewBase = "srv/characters/witch/(a)normal"
+	if wait, reasons := nextFrame(a, true); wait != notSoon {
+		t.Errorf("a still courtroom asks for a frame after %v for %b", wait, reasons)
+	}
+}
+
+// The looks that animate count once they are drawn on a stage, not while they are only switched on.
+func TestEffectSettingsAloneDrawNothing(t *testing.T) {
+	a := testTabApp(t)
+	a.d.Prefs.Update(func(s *config.Settings) {
+		s.RainbowSprites, s.SpriteWobble, s.SpriteSpin, s.IdleBreath = true, true, true, true
+	})
+	a.d.Prefs.SetWeatherType(1)
+	drawn(a)
+	if wait, reasons := nextFrame(a, true); wait != notSoon {
+		t.Errorf("a frame after %v for %b", wait, reasons)
+	}
+}
+
+func TestWhatMovesKeepsDrawing(t *testing.T) {
+	const active = 60
+	cases := []struct {
+		name   string
+		start  func(a *App)
+		reason platform.FrameReason
+	}{
+		{"a lobby refresh", func(a *App) { a.lobbyFetching = true }, reasonScreen},
+		{"animated UI", func(a *App) { a.drawnAnimChrome = true }, reasonAnimChrome},
+		{"a replay", func(a *App) { a.replaying = true }, reasonTool},
+		{"the F3 overlay", func(a *App) { a.perfHUD = true }, reasonPerfHUD},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			a := testTabApp(t)
+			setRates(a, active, 2, 10)
+			drawn(a)
+			c.start(a)
+			expectFrame(t, a, true, time.Second/active, c.reason)
+			expectFrame(t, a, false, time.Second/10, c.reason)
+		})
+	}
+}
+
+// Without a cap, what moves forever still gets a rate: vsync does not block on every system.
+func TestAnimatedUIHasARateWithoutACap(t *testing.T) {
+	a := testTabApp(t)
+	setRates(a, config.FPSUnlimited, config.FPSOff, config.FPSUnlimited)
+	drawn(a)
+	a.drawnAnimChrome = true
+	expectFrame(t, a, true, time.Second/config.FPSCapUnlimitedOff, reasonAnimChrome)
+	a.drawnAnimChrome = false
+	setRates(a, config.FPSUnlimited, config.FPSUnlimited, config.FPSUnlimited)
+	expectFrame(t, a, true, time.Second/config.FPSCapUnlimitedOff, reasonIdle)
+}
+
+func TestInputDrawsAtOnce(t *testing.T) {
+	a := testTabApp(t)
+	setRates(a, config.FPSUnlimited, config.FPSOff, 5)
+	drawn(a)
+	a.NoteInput()
+	if !isDue(a, true) {
+		t.Error("input waits for its frame")
+	}
+	drawn(a)
+	a.NoteInteraction()
+	if !isDue(a, true) {
+		t.Error("no frame after a click to show what it changed")
+	}
+}
+
+func TestPointerMotion(t *testing.T) {
+	a := testTabApp(t)
+	a.NoteMotion()
+	drawn(a)
+	if isDue(a, true) {
+		t.Error("with a redraw per motion event, motion holds the rate after its own frame")
+	}
+	a.d.Prefs.Update(func(s *config.Settings) { s.MotionRedrawPerEvent = false })
+	a.NoteMotion()
+	drawn(a)
+	if !isDue(a, true) {
+		t.Error("a moving pointer does not hold the rate")
+	}
+	a.lastMotionAt = time.Now().Add(-2 * motionInputGrace)
+	if isDue(a, true) {
+		t.Error("a pointer that stopped holds the rate")
+	}
+}
+
+func TestTheCapsHoldBackConstantChanges(t *testing.T) {
+	a := testTabApp(t)
+	setRates(a, 30, config.FPSOff, 5)
+	drawn(a)
+	a.Scheduler.Invalidate(reasonDamage)
+	expectFrame(t, a, true, time.Second/30, reasonDamage)
+	expectFrame(t, a, false, time.Second/5, reasonDamage)
+	// Full rate in the background treats the window as focused.
+	a.d.Prefs.Update(func(s *config.Settings) { s.UnfocusedFullRate = true })
+	expectFrame(t, a, false, time.Second/30, reasonDamage)
+	a.d.Prefs.Update(func(s *config.Settings) { s.DisableFrameLimiter = true })
+	if !isDue(a, true) {
+		t.Error("a frame waits although the limiter is off")
+	}
+}
+
+func TestUnfocusedFullRateShipsOff(t *testing.T) {
+	if testTabApp(t).d.Prefs.Load().UnfocusedFullRate {
+		t.Error("full rate in the background must be a choice")
+	}
+}
+
+func TestNothingIsDrawnWithTheBackgroundRateOff(t *testing.T) {
+	a := testTabApp(t)
+	setRates(a, 60, 10, config.FPSOff)
+	drawn(a)
+	a.replaying = true
+	a.Scheduler.Invalidate(reasonDamage)
+	if wait, _ := nextFrame(a, false); wait != notSoon {
+		t.Errorf("a frame after %v", wait)
+	}
+	expectFrame(t, a, true, time.Second/60, reasonDamage)
+}
+
+func TestIdleRate(t *testing.T) {
+	a := testTabApp(t)
+	setRates(a, 60, 4, 5)
+	drawn(a)
+	expectFrame(t, a, true, time.Second/4, reasonIdle)
+}
+
+func TestAnUploadDraws(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	driveFrames(a, 2)
+	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	if err := a.d.Store.Upload("picture", &assets.Decoded{Width: 2, Height: 2, Frames: []*image.RGBA{frame}}); err != nil {
+		t.Fatal(err)
+	}
+	a.RequestFrames(time.Now(), true)
+	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonUpload) == 0 {
+		t.Fatal("an uploaded picture asks for no frame")
+	}
+	driveFrame(a)
+	a.RequestFrames(time.Now(), true)
+	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonUpload) != 0 {
+		t.Error("the picture still asks for a frame after one")
+	}
+}
+
+func TestTheCaretDrawsAtItsBlink(t *testing.T) {
+	a := testTabApp(t)
+	drawn(a)
+	a.ctx.focusID, a.ctx.caretOn, a.drawnCaretOn = "field", true, true
+	a.ctx.caretAcc = 300 * time.Millisecond
+	expectFrame(t, a, true, caretBlink-a.ctx.caretAcc, reasonCaret)
+	a.ctx.caretOn = false
+	if !isDue(a, true) {
+		t.Error("a blink that is not on screen yet waits")
+	}
+}
+
+func TestARunningTimerDrawsEachSecond(t *testing.T) {
+	a := courtApp(t)
+	drawn(a)
+	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Running: true, Deadline: time.Now().Add(2400 * time.Millisecond)}
+	expectFrame(t, a, true, 400*time.Millisecond+timerTickSlack, reasonClock)
+	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Left: 90 * time.Second}
+	if wait, _ := nextFrame(a, true); wait != notSoon {
+		t.Errorf("a paused timer asks for a frame after %v", wait)
+	}
+}
+
+func TestBlankCellsKeepAsking(t *testing.T) {
+	a := testTabApp(t)
+	drawn(a)
+	a.drawnDemandPending = true
+	expectFrame(t, a, true, assetDemandWakeInterval, reasonLoading)
+	a.drawnDemandPending = false
+	if wait, _ := nextFrame(a, true); wait != notSoon {
+		t.Errorf("a filled grid asks for a frame after %v", wait)
+	}
+}
+
+// stageApp is in a courtroom whose stage the tests animate.
+func stageApp(t *testing.T) (*App, *render.TextureStore) {
+	t.Helper()
+	ren, cleanup := newCaptureHarness(t)
+	t.Cleanup(cleanup)
+	store, err := render.NewTextureStoreBudget(ren, 0)
+	if err != nil {
+		t.Skipf("texture store unavailable: %v", err)
+	}
+	a := courtApp(t)
+	a.d.Viewport = render.NewViewport(store, false)
+	return a, store
+}
+
+func TestTheStageDrawsAtItsOwnSpeed(t *testing.T) {
+	a, store := stageApp(t)
+	const flip = 80 * time.Millisecond
+	setRates(a, 60, config.FPSOff, 10)
+	animSpeaker(t, store, a, "anim://speaker", flip)
+	drawn(a)
+	expectFrame(t, a, true, flip, reasonStage)
+	expectFrame(t, a, false, time.Second/10, reasonStage) // the background cap is slower
+	setRates(a, 5, config.FPSOff, 10)
+	expectFrame(t, a, true, time.Second/5, reasonStage)
+}
+
+// A pass that draws nothing, such as one a packet woke, gives its time to the stage.
+func TestTheStageLosesNoTimeBetweenFrames(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	const flip, pass = 100 * time.Millisecond, 20 * time.Millisecond
+	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: "animated"})
+	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	if err := a.d.Store.Upload(a.room.Scene.BackgroundBase, &assets.Decoded{Width: 2, Height: 2,
+		Frames: []*image.RGBA{frame, frame}, Delays: []time.Duration{flip, flip}, Animated: true}); err != nil {
+		t.Fatal(err)
+	}
+	driveFrame(a)
+	before, ok := a.d.Viewport.NextAnimDue(&a.room.Scene)
+	if !ok {
+		t.Fatal("the background does not animate")
+	}
+	a.Background(pass)
+	a.Background(pass)
+	if after, _ := a.d.Viewport.NextAnimDue(&a.room.Scene); after != before-2*pass {
+		t.Errorf("next picture in %v after two passes of %v, want %v", after, pass, before-2*pass)
+	}
+}
+
+// The stage moves on in passes that may not draw, such as below a background cap. What they moved past stays due.
+func TestAPictureReachedWithoutAFrameIsStillDrawn(t *testing.T) {
+	a, store := stageApp(t)
+	setRates(a, 60, config.FPSOff, 5)
+	const flip, pastFlip = 150 * time.Millisecond, 160 * time.Millisecond // the change after it is past the cap
+	animSpeaker(t, store, a, "anim://speaker", flip)
+	a.room.Scene.Speaker.PlayOnce = true // its second picture is the last change
+	start := time.Now()
+	a.lastFrameDrawn = start
+	a.Scheduler.Begin(start)
+	a.RequestFrames(start, false)
+
+	pass := start.Add(pastFlip)
+	if a.Scheduler.Due(pass) != 0 {
+		t.Fatal("a frame is due below the background cap")
+	}
+	a.d.Viewport.Update(&a.room.Scene, pastFlip)
+	a.RequestFrames(pass, false)
+	allowed := start.Add(time.Second / 5)
+	if a.Scheduler.Due(allowed)&platform.FrameReasonsOf(reasonStage) == 0 {
+		t.Error("the picture is not drawn once the cap allows it")
+	}
+
+	a.d.Viewport.Update(&a.room.Scene, flip)
+	a.lastFrameDrawn = allowed
+	a.Scheduler.Begin(allowed)
+	a.RequestFrames(allowed, false)
+	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonStage) != 0 {
+		t.Error("the finished animation still asks for frames after its last picture was drawn")
+	}
+}
+
+// The sleep ends a little early or late, and the stage has to be asked from the time it was moved to.
+func TestTheStagesNextPictureCountsFromThePass(t *testing.T) {
+	a, store := stageApp(t)
+	const flip, late = 100 * time.Millisecond, 10 * time.Millisecond
+	animSpeaker(t, store, a, "anim://speaker", flip)
+	start := time.Now()
+	a.lastFrameDrawn = start
+	a.Scheduler.Begin(start)
+	a.RequestFrames(start, true)
+	early := start.Add(flip - time.Millisecond/2)
+	a.d.Viewport.Update(&a.room.Scene, early.Sub(start))
+	a.RequestFrames(early, true)
+	if wait := a.Scheduler.Sleep(early, notSoon); wait != time.Millisecond/2 {
+		t.Errorf("after waking half a millisecond early the loop waits %v, want the rest", wait)
+	}
+	a.Scheduler.Woke()
+	drawnAt := start.Add(flip + late)
+	a.d.Viewport.Update(&a.room.Scene, drawnAt.Sub(early))
+	a.lastFrameDrawn = drawnAt
+	a.Scheduler.Begin(drawnAt)
+	a.RequestFrames(drawnAt, true)
+	if wait := a.Scheduler.Sleep(drawnAt, notSoon); wait != flip-late {
+		t.Errorf("after a late frame the loop waits %v, want %v", wait, flip-late)
+	}
+	a.Scheduler.Woke()
+}
+
+// Playback speed stays right below this, as the stage moves by the time that passed.
+func TestAVeryFastAnimationIsDrawnAtSixty(t *testing.T) {
+	a, store := stageApp(t)
+	setRates(a, config.FPSUnlimited, config.FPSOff, 5)
+	animSpeaker(t, store, a, "anim://fast", 5*time.Millisecond)
+	drawn(a)
+	expectFrame(t, a, true, render.MinAnimFrameDelay, reasonStage)
+}
+
+// A message plays at its own rate over a slow animation, and a faster animation still gets its frames.
+func TestAMessageIsNotSlowedByTheStage(t *testing.T) {
+	a, store := stageApp(t)
+	a.room = newRoomForTest(t)
+	setRates(a, config.FPSUnlimited, 10, 5)
+	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(1, "Witch", "the text must keep crawling")})
+	if !a.roomBusy() {
+		t.Fatal("the message never started")
+	}
+	a.room.Typewriter.Interval = 50 * time.Millisecond
+	animSpeaker(t, store, a, "anim://slowtalk", 200*time.Millisecond)
+	drawn(a)
+	expectFrame(t, a, true, time.Second/staticTalkFPS, reasonMessage)
+	animSpeaker(t, store, a, "anim://fasttalk", 20*time.Millisecond)
+	drawn(a)
+	expectFrame(t, a, true, 20*time.Millisecond, reasonStage)
+}
+
+// While a message types the loop never sleeps longer than one step, so blips come evenly at any cap.
+func TestATypingMessageKeepsTheSleepsShort(t *testing.T) {
+	a := testTabApp(t)
+	if got := a.MaxSleep(); got != maxHousekeepingGap {
+		t.Errorf("sleeps up to %v with nothing going on, want %v", got, maxHousekeepingGap)
+	}
+	a.room = newRoomForTest(t)
+	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", "hello there")})
+	if got := a.MaxSleep(); got != AudioStep {
+		t.Errorf("sleeps up to %v while a message types, want %v", got, AudioStep)
+	}
+	a.replaying = true // plays in its own room
+	if a.AudioActive() {
+		t.Error("the live room counts as typing during a replay")
+	}
+}
+
+func TestRequestingFramesAllocatesNothing(t *testing.T) {
+	a := courtApp(t)
+	if got := testing.AllocsPerRun(100, func() { a.RequestFrames(time.Now(), true) }); got != 0 {
+		t.Errorf("%.0f allocations a pass, want 0", got)
+	}
+}
+
+// animSpeaker uploads a looping frames×delay speaker under base and binds it
+// as the visible speaker (shared by the ceremony-ordering tests).
+func animSpeaker(t *testing.T, store *render.TextureStore, a *App, base string, delay time.Duration) {
+	t.Helper()
+	dec := &assets.Decoded{
+		Frames:   []*image.RGBA{image.NewRGBA(image.Rect(0, 0, 4, 4)), image.NewRGBA(image.Rect(0, 0, 4, 4))},
+		Delays:   []time.Duration{delay, delay},
+		Animated: true,
+		Width:    4, Height: 4,
+	}
+	if err := store.Upload(base, dec); err != nil {
+		t.Fatalf("upload %s: %v", base, err)
+	}
+	a.room.Scene.Speaker.Visible = true
+	a.room.Scene.Speaker.Active = base
+	a.d.Viewport.Update(&a.room.Scene, 0) // bind the page (fresh frame: full delay due)
+}
+
+// TestEaseICScrollAnimates pins the IC-log smooth scroll onto the anim-chrome
+// hook: mid-glide it marks frameAnimChrome, so at idle=0 the loop keeps
+// rendering until the ease settles instead of freezing a message half-scrolled
+// (the "the chat log jumps then stops" report). A settled offset or a 1:1
+// scrollbar-drag snap marks nothing.
+func TestEaseICScrollAnimates(t *testing.T) {
+	a := &App{}
+	a.frameDtMs = 16 // frame-rate-independent ease constant (promoted from sessionState)
+
+	// Target far from the visual offset → still easing → animates, advancing partway.
+	a.icScroll, a.icScrollVis, a.frameAnimChrome = 500, 0, false
+	if got := a.easeICScroll(1000, false); got <= 0 || a.icScrollVis >= 500 {
+		t.Errorf("ease should advance partway toward the target, got %v (vis=%v)", got, a.icScrollVis)
+	}
+	if !a.frameAnimChrome {
+		t.Error("mid-ease must mark frameAnimChrome so the glide keeps rendering at idle=0")
+	}
+
+	// Settled within the deadband → no animation.
+	a.icScroll, a.icScrollVis, a.frameAnimChrome = 500, 500, false
+	a.easeICScroll(1000, false)
+	if a.frameAnimChrome {
+		t.Error("a settled scroll must not keep rendering")
+	}
+
+	// A scrollbar drag snaps 1:1 (no ease) → no animation even when far from target.
+	a.icScroll, a.icScrollVis, a.frameAnimChrome = 0, 500, false
+	a.easeICScroll(1000, true)
+	if a.frameAnimChrome || a.icScrollVis != 0 {
+		t.Errorf("a 1:1 drag snap must pin vis to target and not animate (vis=%v anim=%v)", a.icScrollVis, a.frameAnimChrome)
+	}
+}
+
+// TestTalkBudget pins the blip-cadence floor (playtest: the blip rate fell with
+// the frame rate): while a message plays, the frame
+// budget must never be slower than the typewriter's rune interval — one rune
+// per frame keeps every blip boundary on its own frame — and never faster than
+// the user's cap.
+func TestTalkBudget(t *testing.T) {
+	a := &App{}
+	full := paceBudget(60)
+
+	// No room: the flat staticTalkFPS cadence.
+	if got, want := a.talkBudget(full), paceBudget(staticTalkFPS); got != want {
+		t.Fatalf("no-room talk budget = %v, want %v", got, want)
+	}
+
+	// A faster typewriter tightens the budget to its rune interval.
+	a.room = &courtroom.Courtroom{}
+	a.room.Typewriter.Interval = 20 * time.Millisecond
+	if got := a.talkBudget(full); got != 20*time.Millisecond {
+		t.Fatalf("fast text talk budget = %v, want the 20ms rune interval", got)
+	}
+
+	// …but never past the frame cap.
+	a.room.Typewriter.Interval = 5 * time.Millisecond
+	if got := a.talkBudget(full); got != full {
+		t.Fatalf("talk budget must floor at the cap budget: got %v, want %v", got, full)
+	}
+
+	// A slower typewriter than staticTalkFPS keeps the base cadence (the crawl
+	// doesn't need MORE frames, but motion between runes still reads smoother).
+	a.room.Typewriter.Interval = 200 * time.Millisecond
+	if got, want := a.talkBudget(full), paceBudget(staticTalkFPS); got != want {
+		t.Fatalf("slow text talk budget = %v, want the base %v", got, want)
+	}
+}
+
+// TestPaceHelpers pins the tiny pace math: non-positive fps = uncapped for
+// paceBudget and rateBudget's off/∞ trichotomy.
+func TestPaceHelpers(t *testing.T) {
+	if paceBudget(0) != 0 || paceBudget(-3) != 0 {
+		t.Error("non-positive fps must mean uncapped (0)")
+	}
+	if paceBudget(50) != 20*time.Millisecond {
+		t.Errorf("paceBudget(50) = %v, want 20ms", paceBudget(50))
+	}
+
+	// rateBudget: the landmine guard — a 0 budget must be distinguishable as
+	// "uncapped" (∞) vs "off" (FPSOff), never conflated.
+	if b, off := rateBudget(config.FPSUnlimited); b != 0 || off {
+		t.Errorf("rateBudget(∞) = (%v,%v), want (0,false) uncapped", b, off)
+	}
+	if b, off := rateBudget(config.FPSOff); b != 0 || !off {
+		t.Errorf("rateBudget(off) = (%v,%v), want (0,true) off", b, off)
+	}
+	if b, off := rateBudget(4); b != 250*time.Millisecond || off {
+		t.Errorf("rateBudget(4) = (%v,%v), want (250ms,false)", b, off)
+	}
+}
