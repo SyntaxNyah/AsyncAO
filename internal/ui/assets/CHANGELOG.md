@@ -4,6 +4,51 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.3.0-rc.3 - 2026-12-15
+
+The third test build for v2.3.0. Only players with **Include pre-releases**
+switched on get this update. Popups can have windows of their own, and sound no
+longer depends on how fast AsyncAO draws. Please report blips, music or sprites
+that play at the wrong time.
+
+### Before you update
+- **Reactions, character profiles and the AFK / Busy status are gone**, and so is
+  the mark for other AsyncAO users. They travelled as hidden characters in the
+  chat, which other clients typed out with blips.
+- Group Chat offers every player in your area now, as it can't tell who uses
+  AsyncAO.
+- The place of the old sprite preview window is forgotten once.
+
+### Windows
+- **Popups can open in windows of their own**, for example on a second monitor:
+  the sprite preview, Sprite Style, Pair, favourite emotes, evidence, the timer,
+  Mod / CM and Debug. They look the same there, without a system title bar, and
+  their place and size are remembered. On Linux with Wayland the place is not.
+- Settings ▸ General ▸ **Open popups in windows of their own** decides for all of
+  them and is off by default. The arrow button on a popup switches only that one.
+- The sprite preview in its own window stays open and follows the emotes you pick.
+
+### Servers and commands
+- **The + button can join a server you are already on again.** In rc.2 it
+  could only go to the open tab.
+- **Command suggestions in OOC can be switched off** under Settings ▸ Chat ▸
+  Text & typing.
+- Suggestions list the players in your own area first.
+- Where a command takes several values, such as `4,7,12`, suggestions go on after
+  each one. It needs a server that says so in its command list.
+
+### Wardrobe
+- Settings ▸ General ▸ Wardrobe ▸ **Spacing** sets the space between characters in
+  the Grid view, from 0 to 48 px.
+
+### Sound and drawing
+- **Blips, emote sounds and music keep their time** when AsyncAO draws slowly, at a
+  low frame rate cap or in the background. Blips no longer come in batches.
+- Shouts are no longer cut off when many sounds play.
+- **Messages type in AO2's rhythm**, with its pauses after punctuation.
+- Sprites no longer run slow in busy rooms.
+- **Memory no longer grows by gigabytes** while AsyncAO is minimized in a busy area.
+
 ## v2.3.0-rc.2 - 2026-12-14
 
 The second test build for v2.3.0. Only players with **Include pre-releases**
