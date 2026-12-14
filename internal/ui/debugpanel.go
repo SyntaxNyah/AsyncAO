@@ -366,15 +366,12 @@ func (a *App) drawDebugWorkers(r sdl.Rect) {
 	}
 	decoding, audio, refused := a.d.Decoder.Running(), a.d.Results.Audio(), a.d.Media.Refused()
 	line(fmt.Sprintf("Decode: %d/%d busy", len(decoding), assets.DecodeWorkers()), ColText)
-	line(fmt.Sprintf("Waiting for the frame loop: audio %d/%d", len(audio), cap(audio)), ColText)
+	line(fmt.Sprintf("Waiting to be loaded: audio %d/%d", len(audio), cap(audio)), ColText)
 	col := ColText
 	if refused > 0 {
 		col = ColDanger
 	}
 	line(fmt.Sprintf("Requests refused by a full queue: %d", refused), col)
-	if a.d.Audio != nil {
-		line(fmt.Sprintf("Audio load on the main thread: longest %v", a.d.Audio.LongestLoad().Round(time.Millisecond)), ColText)
-	}
 	y += debugLineH / 2
 	work := func(title string, items []network.WorkItem) {
 		line(fmt.Sprintf("%s now (%d):", title, len(items)), ColAccent)

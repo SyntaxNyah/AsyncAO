@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"time"
 
@@ -393,20 +394,44 @@ func TestAMessageIsNotSlowedByTheStage(t *testing.T) {
 	expectFrame(t, a, true, 20*time.Millisecond, reasonStage)
 }
 
-// While a message types the loop never sleeps longer than one step, so blips come evenly at any cap.
-func TestATypingMessageKeepsTheSleepsShort(t *testing.T) {
+// The loop is back when a phase of the live message ends, so that the next one begins in time.
+func TestTheLoopIsBackWhenAPhaseEnds(t *testing.T) {
 	a := testTabApp(t)
 	if got := a.MaxSleep(); got != maxHousekeepingGap {
 		t.Errorf("sleeps up to %v with nothing going on, want %v", got, maxHousekeepingGap)
 	}
 	a.room = newRoomForTest(t)
 	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", "hello there")})
-	if got := a.MaxSleep(); got != AudioStep {
-		t.Errorf("sleeps up to %v while a message types, want %v", got, AudioStep)
+	const stay = 30 * time.Millisecond
+	a.room.TextStay = stay
+	for a.room.Phase() == courtroom.PhaseTalking {
+		a.room.Update(time.Millisecond)
 	}
-	a.replaying = true // plays in its own room
-	if a.AudioActive() {
-		t.Error("the live room counts as typing during a replay")
+	if got := a.MaxSleep(); got != stay {
+		t.Errorf("sleeps up to %v, want the %v the message stays", got, stay)
+	}
+	a.makerOpen = true // the live room stands still, so its timer never ends
+	if got := a.MaxSleep(); got != maxHousekeepingGap {
+		t.Errorf("sleeps up to %v under the scene maker, want %v", got, maxHousekeepingGap)
+	}
+}
+
+// Sounds go on while the main loop is held up, so the text catches up; after the computer slept it must not.
+func TestTheRoomCatchesUpAfterAStallButNotAfterSleep(t *testing.T) {
+	for _, test := range []struct{ stall, want time.Duration }{
+		{200 * time.Millisecond, 200 * time.Millisecond},
+		{time.Hour, 0},
+	} {
+		a := testTabApp(t)
+		a.room = newRoomForTest(t)
+		a.room.Typewriter.Interval = 10 * time.Millisecond
+		a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", strings.Repeat("a", 100))})
+		before := a.room.Typewriter.Visible()
+		a.NoteStall(test.stall)
+		a.advanceRoom(a.takeStalled())
+		if got := time.Duration(a.room.Typewriter.Visible()-before) * a.room.Typewriter.Interval; got != test.want {
+			t.Errorf("a stall of %v moved the text by %v, want %v", test.stall, got, test.want)
+		}
 	}
 }
 

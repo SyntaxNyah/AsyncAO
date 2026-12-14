@@ -84,9 +84,6 @@ func (a *App) captureComicPanel(j *gifExportJob, ev recEvent) {
 	j.room.HandleEvent(eventFromRec(ev))
 	// Stop at PhaseLinger (full text, still on stage); the viewport advances too, so the sprite shows its talking pose.
 	for i := 0; i < comicAdvanceSteps && j.room.Phase() != courtroom.PhaseLinger && j.room.Phase() != courtroom.PhaseIdle; i++ {
-		// SkipToEnd rather than relying on comicBigStep, which would reveal the text but leave blips dribbling out
-		// under
-		// courtroom.blipsPerUpdate. Harmless before the text phase.
 		j.room.Typewriter.SkipToEnd()
 		j.room.Update(comicBigStep) // collapse the room's phase timers (no spin: it clamps)
 		a.d.Viewport.SetSpriteFX(a.spriteFX())

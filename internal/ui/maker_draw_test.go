@@ -1,14 +1,15 @@
 package ui
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
 
 // TestRebuildBgListOffline pins the edit-maker-offline crash: opening the Scene
@@ -232,46 +233,40 @@ func TestSpriteOverridesReachEveryLiveRoom(t *testing.T) {
 	a.applySpriteOverridesTo(nil)
 }
 
-// TestEverySecondaryRoomDrawPathAppliesOverrides is the WIRING half of the test
-// above, and it has to read source to do its job: the behaviour test proves the
-// helper works on any room, but the actual bug was a call site that was never
-// written. Only a census of the draw paths can see that.
-//
-// Rule: every Update of a room that is NOT a.room must be followed closely by
-// applySpriteOverridesTo for that same room. a.room is exempt — it goes through
-// the applySpriteOverrides() wrapper, and its Background-loop Update draws
-// nothing (Frame re-applies before the viewport ever sees the scene).
-func TestEverySecondaryRoomDrawPathAppliesOverrides(t *testing.T) {
-	// How far after the Update the apply may sit. The call belongs directly
-	// after it; the slack absorbs a comment line without inviting a whole block.
-	const applyWithinLines = 3
-
-	secondary := []string{"splitRoom", "replayRoom", "makerPreviewRoom"}
-	for _, file := range []string{"app.go", "replay.go", "scenemaker.go"} {
-		src, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatalf("read %s: %v", file, err)
-		}
-		lines := strings.Split(string(src), "\n")
-		for i, line := range lines {
-			for _, room := range secondary {
-				if !strings.Contains(line, "a."+room+".Update(dt)") {
-					continue
+// A desk hidden by the toggle stays hidden on every frame of a replay and of the maker's preview, also the one a new
+// line begins on, which stages its desk again.
+func TestHiddenDesksStayHiddenInPlayback(t *testing.T) {
+	for _, isHidden := range []bool{false, true} {
+		a, cleanup := roomFactoryApp(t)
+		a.d.Audio = &render.Audio{} // no device
+		a.d.Prefs.Update(func(s *config.Settings) { s.HideDesk = isHidden })
+		scene := gateScene()
+		scene.Events[0].Message.DeskMod = protocol.DeskShow
+		for name, drive := range map[string]func() *courtroom.Courtroom{
+			"replay": func() *courtroom.Courtroom { a.driveReplay(0); return a.replayRoom },
+			"maker":  func() *courtroom.Courtroom { a.driveMakerPreview(0); return a.makerPreviewRoom },
+		} {
+			if name == "replay" {
+				a.startReplay(scene, "test")
+			} else {
+				a.makerScene, a.makerSel = scene, 0
+			}
+			room := drive()
+			// It may wait for its sprites first, which the room bounds.
+			for i := 0; room.Phase() == courtroom.PhaseIdle; i++ {
+				if i == 1000 {
+					t.Fatalf("%s: the line never began", name)
 				}
-				want := "a.applySpriteOverridesTo(a." + room + ")"
-				found := false
-				for j := i + 1; j < len(lines) && j <= i+applyWithinLines; j++ {
-					if strings.Contains(lines[j], want) {
-						found = true
-						break
-					}
+				time.Sleep(time.Millisecond)
+				room = drive()
+			}
+			for range 2 { // as it begins, and as it goes on
+				if room.Scene.ShowDesk == isHidden {
+					t.Errorf("%s, hide desk %v: the desk shows: %v", name, isHidden, room.Scene.ShowDesk)
 				}
-				if !found {
-					t.Errorf("%s:%d updates %s but never applies the user's hide/move overrides "+
-						"within %d lines — add %s. A desk hidden by the toggle would still draw there.",
-						file, i+1, room, applyWithinLines, want)
-				}
+				room = drive()
 			}
 		}
+		cleanup()
 	}
 }

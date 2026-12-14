@@ -531,7 +531,7 @@ func mixChannels(master, music, sfx, blip, alert int, masterMute, musicMute, sfx
 }
 
 // settleAwaitedMusic lifts the cross-tab duck once the track the active tab requested is what the mixer is playing.
-// Runs once per frame right after a.d.Audio.Frame() drains delivered audio, in both the Frame and Background loops.
+// Runs once per pass of the main loop; a song that starts wakes the loop for it.
 func (a *App) settleAwaitedMusic() {
 	// The usual case is nothing awaited: one field read, no Audio call.
 	if a.musicAwaitURL == "" || a.d.Audio == nil {

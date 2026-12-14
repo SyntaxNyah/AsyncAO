@@ -272,6 +272,9 @@ func (a *App) ensureMakerPreview() {
 	if e := a.makerScene.Events[sel]; courtroom.EventKind(e.Kind) == courtroom.EventMessage && e.Message != nil {
 		room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: cloneEvent(e).Message}) // copy: the room must not alias the edit buffer
 	}
+	if a.makerPreviewRoom != nil {
+		a.makerPreviewRoom.Silence()
+	}
 	a.makerPreviewRoom = room
 	a.makerPreviewOrig = a.makerScene.Origin
 	a.makerPreviewIdx = sel
@@ -284,6 +287,9 @@ func (a *App) driveMakerPreview(dt time.Duration) {
 	if a.makerPickerOpen { // the picker covers the body — no pane to drive
 		return
 	}
+	if a.makerPreviewRoom != nil { // before a new line starts, which has not been typing for dt
+		a.makerPreviewRoom.Update(dt)
+	}
 	a.ensureMakerPreview()
 	if a.makerPreviewRoom == nil {
 		return
@@ -295,7 +301,6 @@ func (a *App) driveMakerPreview(dt time.Duration) {
 		a.d.Viewport.OnFrameShown = a.makerPreviewRoom.NotifyFrameShown // #17: same rebind for frame effects
 		a.d.Viewport.SetSpriteFX(a.spriteFX())
 	}
-	a.makerPreviewRoom.Update(dt)
 	a.applySpriteOverridesTo(a.makerPreviewRoom) // the preview must match what a real room would draw
 	if a.d.Viewport != nil {
 		a.d.Viewport.Update(&a.makerPreviewRoom.Scene, dt)
@@ -371,7 +376,10 @@ func (a *App) drawMakerPreviewPane(x, y, w, h int32) {
 
 // teardownMakerPreview disposes the preview-pane room and restores the viewport's preanim callback.
 func (a *App) teardownMakerPreview() {
-	a.makerPreviewRoom = nil
+	if a.makerPreviewRoom != nil {
+		a.makerPreviewRoom.Silence()
+		a.makerPreviewRoom = nil
+	}
 	a.makerPreviewOrig = ""
 	a.makerPreviewIdx = -1
 	if a.d.Viewport != nil {

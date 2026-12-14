@@ -249,6 +249,8 @@ type App struct {
 	lastFrameDrawn time.Time
 	// undrawnTime is the time that passed without a frame since then.
 	undrawnTime time.Duration
+	// stalled is the time NoteStall told of, for the next pass.
+	stalled time.Duration
 	// stageChange is when the stage changes next, or when it did if no frame has shown it yet.
 	stageChange time.Time
 	// Scheduler holds what needs a frame and when; the main loop draws and sleeps by it.
@@ -1422,32 +1424,75 @@ func (a *App) charSelectTitle() string {
 	return a.charSelTitle
 }
 
+// asleepAfter is how long a stall has to be to mean that the computer slept.
+const asleepAfter = 5 * time.Second
+
+// NoteStall tells of time the main loop was held up that the next dt leaves out. The sounds went on meanwhile, so the
+// rooms catch up; but while the computer sleeps the sounds stand still as well, and both go on where they were.
+func (a *App) NoteStall(d time.Duration) {
+	if d < asleepAfter {
+		a.stalled += d
+		return
+	}
+	if a.room != nil {
+		a.room.Silence()
+	}
+	a.silencePreviews()
+}
+
+// silencePreviews silences the rooms only a drawn frame advances, until it does again.
+func (a *App) silencePreviews() {
+	if a.replayRoom != nil {
+		a.replayRoom.Silence()
+	}
+	if a.makerPreviewRoom != nil {
+		a.makerPreviewRoom.Silence()
+	}
+}
+
+func (a *App) takeStalled() time.Duration {
+	d := a.stalled
+	a.stalled = 0
+	return d
+}
+
+// roomIsLive reports that the courtroom has the stage; under a replay, the maker, an export or a preview it stands still.
+func (a *App) roomIsLive() bool {
+	return a.room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen && !a.editorPreviewOn()
+}
+
+// UntilPhaseEnd is how long the live courtroom needs no pass of the main loop for its message to go on in time.
+func (a *App) UntilPhaseEnd() time.Duration {
+	if a.roomIsLive() {
+		if left, ok := a.room.UntilPhaseEnd(); ok {
+			return min(left, maxHousekeepingGap)
+		}
+	}
+	return maxHousekeepingGap
+}
+
+// advanceRoom advances the courtroom by dt, or keeps it silent. It comes before the pass reads the network: a message
+// that arrives now has not been typing for dt.
+func (a *App) advanceRoom(dt time.Duration) {
+	if a.roomIsLive() {
+		a.room.Update(dt)
+	} else if a.room != nil {
+		a.room.Silence()
+	}
+}
+
 // Background runs the per-frame work of a pass that draws nothing. The time counts for the stage as it was before this
 // pass: what a packet starts now has not been running for dt.
 func (a *App) Background(dt time.Duration) {
 	a.undrawnTime += dt
-	if a.room != nil && !a.gifExporting && !a.replaying && !a.makerOpen && !a.editorPreviewOn() {
+	if a.roomIsLive() {
 		a.d.Viewport.Update(&a.room.Scene, dt)
 	}
-	if a.roomPreAdvanced {
-		a.roomPreAdvanced, dt = false, 0
-	}
-	a.runUndrawn(dt)
-}
-
-// AdvanceRoom advances the courtroom by step and plays its blips while the loop sleeps between two frames, so a low
-// frame cap does not play a whole gap's blips at once.
-func (a *App) AdvanceRoom(step time.Duration) {
-	a.runUndrawn(step)
-	a.roomPreAdvanced = true
-}
-
-// runUndrawn does what both share, advancing the courtroom by dt.
-func (a *App) runUndrawn(dt time.Duration) {
 	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
 	// deadline, including the music-await release in settleAwaitedMusic, and a failed music fetch would stay silent
 	// forever.
 	a.frameNow = time.Now()
+	a.advanceRoom(dt + a.takeStalled())
 	a.pollDial()
 	a.pumpConnection()
 	a.pumpBackgroundTabs()
@@ -1464,12 +1509,10 @@ func (a *App) runUndrawn(dt time.Duration) {
 	a.pollLogBrowser() // same for the log browser's off-thread scope load (session list + log area) — else it stays blank at idle=0 until cursor motion
 	a.pollUpdate()     // and the self-update result — else "Downloading…" never flips to "Restart to apply" at idle=0 until cursor motion
 	if a.room != nil {
-		a.room.Update(dt)
 		// Re-derive the duck here too, or a message finishing while minimized leaves music quiet until restore.
 		a.rederiveMessageDuck()
 		a.noteOverlayStart()
 	}
-	a.d.Audio.Frame()
 	a.settleAwaitedMusic() // delivery-time cross-tab un-duck: lift once the awaited track is what's playing
 	a.d.Pump.Frame()
 	// After the upload pump, so the touch wins recency over this tick's upload burst, as on a drawn frame.

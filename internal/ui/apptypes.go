@@ -98,8 +98,6 @@ type sessionState struct {
 	chatRectOK  bool
 	debugRect   sdl.Rect
 	debugRectOK bool
-	// roomPreAdvanced is set by AdvanceRoom: the room is already current, so the next pass does not advance it again.
-	roomPreAdvanced bool
 	// lastSpeakerDiagBase is the speaker sprite base last written to the debug log, so it logs once per change.
 	lastSpeakerDiagBase string
 	// frameDemandPending is set when a draw pass leaves a demand-streamed emote cell blank; drawnDemandPending is the

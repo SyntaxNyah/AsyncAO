@@ -8,11 +8,10 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
-	"github.com/SyntaxNyah/AsyncAO/internal/mix"
 )
 
 const (
-	// minLoopWindowSec is the shortest window: a narrower one could be skipped by one idle Frame gap (~500 ms).
+	// minLoopWindowSec is the shortest loop: a narrower one is a broken sidecar.
 	minLoopWindowSec = 1.0
 
 	// loopMetaCacheMaxAge is how long a missing sidecar stays cached (rule 6); new uploads must appear in a session.
@@ -25,12 +24,7 @@ const (
 	loopFetchCap = 4
 	// loopHeaderBytes is read from a song's start to find its sample rate; it covers an MP3's ID3 tag in front.
 	loopHeaderBytes = 256 << 10
-
-	unknownDurationSec = -1.0
 )
-
-// sidecarFetcher fetches one complete URL, off the render thread.
-type sidecarFetcher func(ctx context.Context, url string) ([]byte, error)
 
 // loopMeta holds a track's loop points or the fact that none exist, keyed by full music URL (rule 6).
 type loopMeta struct {
@@ -45,126 +39,83 @@ type loopMetaResult struct {
 	meta loopMeta
 }
 
-// requestLoopMeta fetches a looping song's sidecars in the background; stepLoopMeta applies them on arrival.
-func (a *Audio) requestLoopMeta(url string, src media.Stream) {
-	if !courtroom.HasLoopSidecars(url) {
-		return
-	}
-	if meta, cached := a.loopMeta[url]; cached && time.Since(meta.fetchedAt) <= loopMetaCacheMaxAge {
-		return
-	}
-	if _, fetching := a.loopFetches[url]; fetching || len(a.loopFetches) >= loopFetchCap {
-		return
-	}
-	a.loopFetches[url] = struct{}{}
-	go func() {
-		// The sample rate is in the header; a read of a stream closed meanwhile gives nothing, and 48 kHz is assumed.
-		head := make([]byte, loopHeaderBytes)
-		n, _ := src.ReadAt(head, 0)
-		a.loopResults <- loopMetaResult{url: url, meta: fetchLoopMeta(a.loopFetchCtx, a.fetchSidecar, url, head[:n])}
-		a.wake()
-	}()
+// loopPoints are what the songs' sidecar files say, and the fetches of them. Audio.mu guards meta and fetching.
+type loopPoints struct {
+	// fetch fetches one complete URL.
+	fetch    func(ctx context.Context, url string) ([]byte, error)
+	meta     map[string]loopMeta
+	fetching map[string]struct{}
+	results  chan loopMetaResult // holds one for each fetch, so that none waits
 }
 
-// stepLoopMeta stores finished sidecar fetches and applies new loop points to the song playing.
-func (a *Audio) stepLoopMeta() {
-	for {
-		select {
-		case result := <-a.loopResults:
-			delete(a.loopFetches, result.url)
-			previous := a.loopMeta[result.url]
-			a.storeLoopMeta(result)
-			if result.meta.found && (!previous.found || previous.points != result.meta.points) {
-				a.loopRearmURL = result.url
-			}
-		default:
-			a.rearmLoopPoints()
-			return
-		}
+func newLoopPoints() loopPoints {
+	return loopPoints{
+		meta:     map[string]loopMeta{},
+		fetching: map[string]struct{}{},
+		results:  make(chan loopMetaResult, loopFetchCap),
 	}
 }
 
-// rearmLoopPoints replays the live song from where it is, because SDL3_mixer takes loop points only at play time.
-func (a *Audio) rearmLoopPoints() {
-	url := a.loopRearmURL
-	if url == "" {
-		return
+// of returns the known points for url that can be played: zero ones loop the whole file.
+func (l *loopPoints) of(url string) courtroom.LoopPoints {
+	p := l.meta[url].points // found can come without points, for a DRO .ini without loop keys
+	if !p.HaveEnd {
+		return courtroom.LoopPoints{}
 	}
-	if url != a.musicURL || !a.musicLoop || !a.music.loaded() {
-		a.loopRearmURL = ""
-		return
+	if window := p.EndSec - p.StartSec; window > 0 && window < minLoopWindowSec {
+		log.Printf("render: loop of %q refused: %.2fs to %.2fs is too short", url, p.StartSec, p.EndSec)
+		return courtroom.LoopPoints{}
 	}
-	// A streamed song's decoder reads the loop points at each chunk, so they apply without a restart.
-	if ms := a.music.stream; ms != nil {
-		a.loopRearmURL = ""
-		_, durSec, haveDur := ms.clock()
-		if points, ok := a.loopPointsFor(url, durSec, haveDur, 0); ok {
-			ms.setLoop(points.StartSec, points.EndSec)
-		}
-		return
-	}
-	// Replaying during a fade-in would restart the ramp from silence.
-	if time.Now().Before(a.musicFadeInEnd) {
-		return
-	}
-	a.loopRearmURL = ""
-	pos, ok := a.music.track.Position()
-	if !ok {
-		return
-	}
-	durSec, haveDur := a.music.audio.Duration()
-	points, ok := a.loopPointsFor(url, durSec, haveDur, pos)
-	if !ok {
-		return
-	}
-	err := a.music.track.Play(mix.PlayOptions{
-		Loops: mix.LoopForever, StartSec: pos, LoopStartSec: points.StartSec, LoopEndSec: points.EndSec,
-	})
-	if err != nil {
-		log.Printf("render: applying loop points to %q: %v", url, err)
-	}
+	return p
 }
 
-func (a *Audio) storeLoopMeta(result loopMetaResult) {
-	if _, replacing := a.loopMeta[result.url]; !replacing && len(a.loopMeta) >= loopMetaCacheCap {
+func (l *loopPoints) store(result loopMetaResult) {
+	if _, isReplacing := l.meta[result.url]; !isReplacing && len(l.meta) >= loopMetaCacheCap {
 		// No order slice, so evict arbitrarily.
-		for k := range a.loopMeta {
-			delete(a.loopMeta, k)
+		for k := range l.meta {
+			delete(l.meta, k)
 			break
 		}
 	}
-	a.loopMeta[result.url] = result.meta
+	l.meta[result.url] = result.meta
 }
 
-// loopPointsFor returns cached loop points or ok=false, without fetching.
-func (a *Audio) loopPointsFor(url string, durSec float64, haveDur bool, startSec float64) (courtroom.LoopPoints, bool) {
-	meta, cached := a.loopMeta[url]
-	// Most tracks take this path, so logging would be spam.
-	if !cached || !meta.found {
-		return courtroom.LoopPoints{}, false
+// requestLoopPoints fetches a looping song's sidecars in the background, unless they are known.
+func (a *Audio) requestLoopPoints(url string, song media.Stream) {
+	if !courtroom.HasLoopSidecars(url) {
+		return
 	}
-	if !haveDur {
-		durSec = unknownDurationSec
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if meta, cached := a.loops.meta[url]; cached && time.Since(meta.fetchedAt) <= loopMetaCacheMaxAge {
+		return
 	}
+	if _, isFetching := a.loops.fetching[url]; isFetching || len(a.loops.fetching) >= loopFetchCap {
+		return
+	}
+	a.loops.fetching[url] = struct{}{}
+	go func() {
+		// The sample rate is in the header; a read of a stream closed meanwhile gives nothing, and 48 kHz is assumed.
+		head := make([]byte, loopHeaderBytes)
+		n, _ := song.ReadAt(head, 0)
+		a.loops.results <- loopMetaResult{url: url, meta: fetchLoopMeta(a.ctx, a.loops.fetch, url, head[:n])}
+	}()
+}
 
-	// Refuse a narrow or empty window: an all-zero LoopPoints is found=true when a DRO .ini has no loop keys.
-	p := meta.points
-	p.StartSec, p.EndSec = courtroom.ClampLoopPoints(p.StartSec, p.EndSec, durSec)
-	if !p.HaveEnd || p.EndSec-p.StartSec < minLoopWindowSec || p.StartSec >= p.EndSec {
-		log.Printf("render: loop arm REFUSED (HaveEnd=%v start=%.2fs end=%.2fs)", p.HaveEnd, p.StartSec, p.EndSec)
-		return courtroom.LoopPoints{}, false
+// takeInLoop keeps a finished fetch and gives its points to the song, if it still plays.
+func (a *Audio) takeInLoop(result loopMetaResult) {
+	a.mu.Lock()
+	delete(a.loops.fetching, result.url)
+	a.loops.store(result)
+	points := a.loops.of(result.url)
+	a.mu.Unlock()
+	if a.enabled() {
+		a.music.SetLoop(result.url, points.StartSec, points.EndSec)
 	}
-	// A resume that starts past the loop end would end the song at once.
-	if startSec >= p.EndSec {
-		log.Printf("render: loop arm REFUSED (start %.2fs is past the loop end %.2fs)", startSec, p.EndSec)
-		return courtroom.LoopPoints{}, false
-	}
-	log.Printf("render: loop points start=%.2fs end=%.2fs for %q", p.StartSec, p.EndSec, url)
-	return p, true
 }
 
 // fetchLoopMeta fetches and parses a track's sidecars, off the render thread.
-func fetchLoopMeta(ctx context.Context, fetch sidecarFetcher, url string, data []byte) loopMeta {
+func fetchLoopMeta(ctx context.Context, fetch func(context.Context, string) ([]byte, error), url string, data []byte) loopMeta {
 	// Both sidecar formats convert samples to seconds; Opus or unknown defaults to 48000 (best effort).
 	sampleRate, ok := assets.SniffAudioSampleRate(data)
 	if !ok {

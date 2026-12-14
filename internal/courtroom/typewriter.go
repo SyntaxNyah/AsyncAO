@@ -24,9 +24,6 @@ const (
 	// since our base is 18 ms and an absolute copy would gate at another speed step.
 	blipSpamCrawlNum = 25
 	blipSpamCrawlDen = 40
-
-	// blipsPerUpdate caps only sound: capping the reveal would couple the crawl to the caller's step rate.
-	blipsPerUpdate = 1
 )
 
 // speedMultipliers scales the base interval per speed step; index 3 is 1.0 (AO2's 40 ms maps to our 18 ms).
@@ -588,10 +585,10 @@ func (t *Typewriter) NextMidEmote() (MidEmoteMark, bool) {
 	return MidEmoteMark{}, false
 }
 
-// Update advances the reveal; only blips have a per-call budget, one per chat_tick (courtroom.cpp:4545, :4586).
-func (t *Typewriter) Update(dt time.Duration) (revealed, blips int) {
+// Update advances the reveal and returns how many characters it added.
+func (t *Typewriter) Update(dt time.Duration) (revealed int) {
 	if t.Done() {
-		return 0, 0
+		return 0
 	}
 	t.accumulator += dt
 	for !t.Done() {
@@ -600,20 +597,36 @@ func (t *Typewriter) Update(dt time.Duration) (revealed, blips int) {
 			break
 		}
 		t.accumulator -= need
-		r := t.runes[t.visible]
+		t.countBlip(t.visible)
 		t.visible++
 		revealed++
-		if need <= 0 && !t.Done() {
-			continue // AO2's zero-delay fast path: no sound, no ticker (see above)
-		}
-		if t.tickBlip(r, need) && blips < blipsPerUpdate {
-			blips++ // due AND within this delivery's audible budget
-		}
 	}
-	return revealed, blips
+	return revealed
 }
 
-// tickBlip advances blip_ticker and reports a due blip (chat_tick, courtroom.cpp:4540-4555), keeping phase if dropped.
+// AppendBlips appends when the rest of the text blips, counted from now; Update reveals those characters then.
+func (t *Typewriter) AppendBlips(at []time.Duration) []time.Duration {
+	ahead := *t // its own blip counter, over the same text
+	due := -t.accumulator
+	for i := t.visible; i < len(t.runes); i++ {
+		due += t.intervals[i]
+		if ahead.countBlip(i) {
+			at = append(at, due)
+		}
+	}
+	return at
+}
+
+// countBlip counts character i, which has to be the next one, and reports whether it blips.
+func (t *Typewriter) countBlip(i int) bool {
+	need := t.intervals[i]
+	if need <= 0 && i+1 < len(t.runes) {
+		return false // AO2's zero-delay fast path: no sound, no ticker
+	}
+	return t.tickBlip(t.runes[i], need)
+}
+
+// tickBlip advances blip_ticker and reports a due blip (chat_tick, courtroom.cpp:4540-4555).
 func (t *Typewriter) tickBlip(r rune, need time.Duration) bool {
 	if r == '\n' {
 		// AO2: `\n` is a formatting_char (:4436-4439) and never reaches the blip block (:4479).

@@ -150,15 +150,11 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   latched the pace at the active cap until restart, and idle Text FX that animated
   without keeping frames coming. `platform/framescheduler_test.go` and `ui/frames_test.go`
   pin all of it.
-- **Audio independent of the frame rate** (v1.55.1): while a message types, the
-  courtroom advances — and plays its blips — at a fine ~60 Hz cadence even when the
-  present rate is capped low, so audio never batches to the frame rate ("blips only
-  once per screen refresh at a 1 fps cap"). It's threaded through the same two-tier
-  split-sleep as the caps, so the inviolable hard-cap floor stays uninterruptible;
-  incoming SFX and pings wake the parked loop and play the instant they arrive.
-  `App.AudioActive` / `AdvanceRoom`, `Courtroom.AudioActive`. SDL_mixer stays
-  on the render thread — no separate audio thread (rule §17.1). Pinned by
-  `TestATypingMessageKeepsTheSleepsShort` + `TestAudioActive`.
+- **Sound independent of the frame rate**: a message's blips are planned when it
+  begins to type and kept to the sample by a goroutine of their own, so neither a
+  low frame cap nor a stall of the program moves them, and the text follows the
+  same times. Sounds, pings and music start when their file arrives, without
+  waiting for a frame, and music keeps decoding on its own (`internal/audio`).
 - **Network / decode / texture / pacing knob suite** (Settings → Power user,
   each with an in-depth WHAT-IT-DOES): 404 negative-cache TTL
   (`NewClientNotFoundTTL`, restart-applied), per-host adaptive-deadline

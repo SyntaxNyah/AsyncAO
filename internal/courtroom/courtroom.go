@@ -175,11 +175,11 @@ type Scene struct {
 type AudioSink interface {
 	// PlayShout plays a character's shout cry (base lacks extension).
 	PlayShout(base string)
-	// PlaySFX plays an emote sound effect after delay.
-	PlaySFX(base string, delay time.Duration)
-	// PlayBlip fires one chat blip.
-	PlayBlip(base string)
-	// SetBlipScale sets the speaker's blip attenuation (0-100, 100 = none) for later blips.
+	// PlaySFX plays an effect after delay.
+	PlaySFX(base string, delay time.Duration) Sound
+	// PlayBlips plays base at each of the times, counted from now, in place of the blips before; at may be reused.
+	PlayBlips(base string, at []time.Duration) Sound
+	// SetBlipScale sets the speaker's blip attenuation (0-100, 100 = none) for the next PlayBlips.
 	SetBlipScale(pct int)
 	// PlayMusic streams a full URL; loop=false plays once, effects carries the musicEffect* flags.
 	PlayMusic(url string, loop bool, effects int)
@@ -187,14 +187,24 @@ type AudioSink interface {
 	StopMusic()
 }
 
+// Sound is one handed over ahead of its time, so that it sounds then whatever the frame loop does.
+type Sound interface {
+	// Stop drops what has not sounded yet.
+	Stop()
+}
+
 type NopAudio struct{}
 
-func (NopAudio) PlayShout(string)              {}
-func (NopAudio) PlaySFX(string, time.Duration) {}
-func (NopAudio) PlayBlip(string)               {}
-func (NopAudio) SetBlipScale(int)              {}
-func (NopAudio) PlayMusic(string, bool, int)   {}
-func (NopAudio) StopMusic()                    {}
+func (NopAudio) PlayShout(string)                        {}
+func (NopAudio) PlaySFX(string, time.Duration) Sound     { return NopSound{} }
+func (NopAudio) PlayBlips(string, []time.Duration) Sound { return NopSound{} }
+func (NopAudio) SetBlipScale(int)                        {}
+func (NopAudio) PlayMusic(string, bool, int)             {}
+func (NopAudio) StopMusic()                              {}
+
+type NopSound struct{}
+
+func (NopSound) Stop() {}
 
 // BlipResolver is the audio lookup: per-SFX mute, blip attenuation, char.ini blip-set fallback. nil = AO defaults.
 type BlipResolver interface {
@@ -351,8 +361,16 @@ type Courtroom struct {
 	// begin() clears these so a superseded message's SFX can't fire late.
 	sfxArmed bool          // a delayed SFX/shake is waiting to fire
 	sfxLeft  time.Duration // countdown to the fire moment (SFXDelay × sfxDelayUnit)
-	sfxBase  string        // resolved SFX URL to play at the deadline ("" = shake only)
-	sfxShake bool          // also fire the screenshake at the deadline (preanim mods)
+	sfxBase  string        // resolved SFX URL that plays at the deadline ("" = shake only)
+	sfx      Sound         // that sound, handed over when it was armed
+
+	sfxShake bool // also fire the screenshake at the deadline (preanim mods)
+
+	// blips are the typing message's, and blipAt a buffer for their times.
+	blips  Sound
+	blipAt []time.Duration
+	// isSilenced is set by Silence until the next Update.
+	isSilenced bool
 
 	// overlayPending is the one deferred screen-effect request, re-asked on Update until it lands or expires.
 	overlayPending overlayPendingFX
@@ -428,6 +446,8 @@ func NewCourtroom(urls URLBuilder, m *media.Manager, pin ScenePinner, sess *Sess
 		pin:        pin,
 		sess:       sess,
 		audio:      audio,
+		sfx:        NopSound{},
+		blips:      NopSound{},
 		Typewriter: NewTypewriter(),
 		// Default on; the App pushes the pref, and export and replay contexts keep them on.
 		ScreenEffects: true,
@@ -452,9 +472,54 @@ func NewCourtroom(urls URLBuilder, m *media.Manager, pin ScenePinner, sess *Sess
 
 func (c *Courtroom) Phase() MessagePhase { return c.phase }
 
-// AudioActive reports the typewriter is revealing text; the main loop then ticks finely so blips never batch to frames.
-func (c *Courtroom) AudioActive() bool {
-	return c.phase == PhaseTalking && !c.Typewriter.Done()
+// isTyping reports that the text is being revealed.
+func (c *Courtroom) isTyping() bool { return c.phase == PhaseTalking && !c.Typewriter.Done() }
+
+// Silence stops the sounds still to come, for a room that is closed or not advanced for now; the next Update goes on
+// with them where the message is.
+func (c *Courtroom) Silence() {
+	c.blips.Stop()
+	c.sfx.Stop()
+	c.isSilenced = true
+}
+
+// goOnSounding hands over again what Silence stopped.
+func (c *Courtroom) goOnSounding() {
+	c.isSilenced = false
+	c.sfx.Stop()
+	if c.isTyping() {
+		c.playBlips()
+	}
+	if c.sfxArmed && c.sfxBase != "" {
+		c.sfx = c.audio.PlaySFX(c.sfxBase, c.sfxLeft) // AssetType: SFX
+	}
+}
+
+// playBlips hands over the blips of the text still to be typed.
+func (c *Courtroom) playBlips() {
+	c.blips = NopSound{}
+	if c.blipRef.Base == "" { // held while in flight, never the wrong set
+		return
+	}
+	if c.blipAt = c.Typewriter.AppendBlips(c.blipAt[:0]); len(c.blipAt) > 0 {
+		c.blips = c.audio.PlayBlips(c.blipRef.Base, c.blipAt) // AssetType: Blip
+	}
+}
+
+// UntilPhaseEnd is how long the message's phase has yet to go, for a loop that wants to be there when the next one
+// begins; ok is false when that isn't a matter of time.
+func (c *Courtroom) UntilPhaseEnd() (left time.Duration, ok bool) {
+	switch c.phase {
+	case PhasePreanim:
+		if c.preanimDone {
+			return 0, true
+		}
+		return max(0, c.timer), true
+	case PhaseShout, PhaseSlide, PhaseLinger:
+		return max(0, c.timer), true
+	default:
+		return 0, false
+	}
 }
 
 func (c *Courtroom) QueueLen() int { return len(c.queue) }
@@ -749,6 +814,8 @@ func (c *Courtroom) wipeStage() {
 	c.preanimDone = false
 	c.imPreLeft = 0
 	c.waitFor, c.waitLeft = nil, 0
+	c.blips.Stop()
+	c.sfx.Stop()
 	c.sfxArmed, c.sfxLeft, c.sfxBase, c.sfxShake = false, 0, "", false
 	c.frameTriggers = frameTriggerTable{}
 	c.pendingEffects = c.pendingEffects[:0]
@@ -836,6 +903,8 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	c.current = msg
 	c.waitFor = nil // beginning ends any armed wait-gate hold
 	// Drop any armed SFX or shake so a superseded message can't fire late; enterAfterShout re-arms.
+	c.blips.Stop()
+	c.sfx.Stop()
 	c.sfxArmed, c.sfxLeft, c.sfxBase, c.sfxShake = false, 0, "", false
 	// A backlog means the stage is behind: fast-forward. At threshold 1, only an unqueued message plays in full.
 	if c.CatchUp && len(c.queue) >= c.CatchUpThreshold {
@@ -1298,13 +1367,13 @@ func (c *Courtroom) armSFXDelay(msg *protocol.ChatMessage) {
 	c.sfxLeft = time.Duration(msg.SFXDelay) * sfxDelayUnit
 	c.sfxBase = base
 	c.sfxShake = shake
+	if base != "" {
+		c.sfx = c.audio.PlaySFX(base, c.sfxLeft) // AssetType: SFX
+	}
 }
 
-// fireSFXDelay plays the armed SFX and shake, then disarms.
+// fireSFXDelay shakes as the armed SFX sounds, then disarms.
 func (c *Courtroom) fireSFXDelay() {
-	if c.sfxBase != "" {
-		c.audio.PlaySFX(c.sfxBase, 0) // AssetType: SFX (deadline reached; delay already elapsed)
-	}
 	if c.sfxShake {
 		c.Scene.ShakeLeft = ScreenshakeDuration
 	}
@@ -1388,6 +1457,7 @@ func (c *Courtroom) startTalking() {
 		return
 	}
 	c.phase = PhaseTalking
+	c.playBlips()
 }
 
 // enterLinger starts TextStay, leaving an immediate preanim (anim_state 4) to tickImmediatePreanim.
@@ -1510,6 +1580,8 @@ func (c *Courtroom) SkipToIdle() {
 		c.preanimDone = true
 		c.Update(bigStep)
 	}
+	c.blips.Stop()
+	c.sfx.Stop()
 }
 
 // RestoreMessage re-stages a message settled, for a rebuilt room. Audio goes to NopAudio, as sounds must not replay;
@@ -1584,7 +1656,7 @@ func (c *Courtroom) Update(dt time.Duration) {
 		}
 
 	case PhaseTalking:
-		_, blips := c.Typewriter.Update(dt)
+		c.Typewriter.Update(dt)
 		c.Scene.VisibleRunes = c.Typewriter.Visible()
 		// Inline codes fire as the crawl reaches them (chat_tick); a skip drops any unreached.
 		for {
@@ -1595,11 +1667,9 @@ func (c *Courtroom) Update(dt time.Duration) {
 			c.fireInlineEffect(m)
 		}
 		if c.blipPending {
-			c.resolveBlip() // the speaker's char.ini may have landed since begin()
-		}
-		for i := 0; i < blips; i++ {
-			if c.blipRef.Base != "" { // held while in flight — never the wrong set
-				c.audio.PlayBlip(c.blipRef.Base) // AssetType: Blip
+			// The speaker's char.ini may have landed since begin().
+			if c.resolveBlip(); !c.blipPending {
+				c.playBlips()
 			}
 		}
 		// Text completion ends occupancy: AO2 starts text_queue_timer here (courtroom.cpp:4332-4338, :4208-4213).
@@ -1623,6 +1693,9 @@ func (c *Courtroom) Update(dt time.Duration) {
 		if len(c.queue) > 0 && !c.waitHolds(c.queue[0], len(c.queue)-1, dt) {
 			c.dequeue()
 		}
+	}
+	if c.isSilenced {
+		c.goOnSounding()
 	}
 }
 

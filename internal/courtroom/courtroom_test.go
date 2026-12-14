@@ -30,10 +30,20 @@ func (r *sentRecorder) headers() []string {
 	return out
 }
 
+// recordedBlips is one PlayBlips call.
+type recordedBlips struct {
+	base      string
+	at        []time.Duration
+	isStopped bool
+}
+
+func (b *recordedBlips) Stop() { b.isStopped = true }
+
 type audioRecorder struct {
-	shouts, sfx, blips, music []string
-	stops                     int
-	blipScale                 int
+	shouts, sfx, music []string
+	blips              []*recordedBlips
+	stops              int
+	blipScale          int
 	// musicLoop/musicEffects record the last PlayMusic call's 2.9 semantics (#15).
 	musicLoop    []bool
 	musicEffects []int
@@ -42,11 +52,16 @@ type audioRecorder struct {
 }
 
 func (a *audioRecorder) PlayShout(base string) { a.shouts = append(a.shouts, base) }
-func (a *audioRecorder) PlaySFX(b string, d time.Duration) {
+func (a *audioRecorder) PlaySFX(b string, d time.Duration) Sound {
 	a.sfx = append(a.sfx, b)
 	a.sfxDelays = append(a.sfxDelays, d)
+	return NopSound{}
 }
-func (a *audioRecorder) PlayBlip(base string) { a.blips = append(a.blips, base) }
+func (a *audioRecorder) PlayBlips(base string, at []time.Duration) Sound {
+	b := &recordedBlips{base: base, at: slices.Clone(at)}
+	a.blips = append(a.blips, b)
+	return b
+}
 func (a *audioRecorder) SetBlipScale(pct int) { a.blipScale = pct }
 func (a *audioRecorder) PlayMusic(url string, loop bool, effects int) {
 	a.music = append(a.music, url)
@@ -1383,7 +1398,7 @@ func TestTypewriter144HzZeroMiss(t *testing.T) {
 	revealedAt := make([]time.Duration, 0, len(tw.runes))
 	for !tw.Done() {
 		elapsed += framePeriod
-		n, _ := tw.Update(framePeriod)
+		n := tw.Update(framePeriod)
 		for i := 0; i < n; i++ {
 			revealedAt = append(revealedAt, elapsed)
 		}
@@ -2336,12 +2351,8 @@ func TestTypewriterRevealAndBlips(t *testing.T) {
 	if tw.Done() {
 		t.Fatal("done before start")
 	}
-	// FOUR frames of one interval, not one frame of four: AO2's chat_tick emits one
-	// grapheme per timer delivery and re-arms from the handling instant
-	// (courtroom.cpp:4271/:4586), so one tick revealing four is not a behaviour this
-	// ever meant to pin. Every assertion below is unchanged — same four runes, same
-	// two blips.
-	revealed, blips, _, _ := stepTypewriter(&tw, DefaultCharInterval, 4)
+	blips := len(tw.AppendBlips(nil))
+	revealed := tw.Update(4 * DefaultCharInterval)
 	if revealed != 4 || !tw.Done() {
 		t.Errorf("revealed = %d done=%v", revealed, tw.Done())
 	}
@@ -2359,11 +2370,11 @@ func TestTypewriterSpeedCodes(t *testing.T) {
 	// First two at 1.0×: one frame each. c,d at 0×: instant — they ride out of the
 	// SAME frame that reveals b, because AO2 burns a 0-delay run inside one event-loop
 	// spin too (`chat_tick_timer->start(0)`, courtroom.cpp:4479-4484). e at 0.25×.
-	_, _, _, _ = stepTypewriter(&tw, DefaultCharInterval, 2)
+	tw.Update(2 * DefaultCharInterval)
 	if tw.Visible() < 4 {
 		t.Errorf("visible = %d, want ≥4 (instant chars after }}})", tw.Visible())
 	}
-	_, _ = tw.Update(DefaultCharInterval)
+	tw.Update(DefaultCharInterval)
 	if !tw.Done() {
 		t.Error("not done after slack time")
 	}
@@ -2708,17 +2719,14 @@ func TestTypewriterInlineEffectCodes(t *testing.T) {
 	if _, ok := tw.NextEffect(); ok {
 		t.Fatal("no effect should be due before any reveal")
 	}
-	// Exactly one base interval per call, so the reveal lands one rune at a time and the
-	// mark's position can be checked at each step (Update's reveal is proportional to dt,
-	// so a bigger step would jump past both marks at once).
-	stepTypewriter(&tw, DefaultCharInterval, 2) // reveal "ab" → the shake (At=2) is due
+	tw.Update(2 * DefaultCharInterval) // reveal "ab" → the shake (At=2) is due
 	if m, ok := tw.NextEffect(); !ok || m.Kind != EffectShake || m.At != 2 {
 		t.Fatalf("first mark = %+v ok=%v, want {At:2 Shake}", m, ok)
 	}
 	if _, ok := tw.NextEffect(); ok {
 		t.Fatal("flash must wait until its position is revealed")
 	}
-	stepTypewriter(&tw, DefaultCharInterval, 10) // reveal the rest → flash (At=4) is due
+	tw.Update(10 * DefaultCharInterval) // reveal the rest → flash (At=4) is due
 	if m, ok := tw.NextEffect(); !ok || m.Kind != EffectFlash || m.At != 4 {
 		t.Fatalf("second mark = %+v ok=%v, want {At:4 Flash}", m, ok)
 	}
@@ -2762,8 +2770,8 @@ func TestTypewriterInlineEffectCodes(t *testing.T) {
 
 func TestTypewriterSpacesDontBlipByDefault(t *testing.T) {
 	tw := NewTypewriter()
-	tw.Start("a b c d")                                            // 4 letters, 3 spaces
-	_, blips, _, _ := stepTypewriter(&tw, DefaultCharInterval, 10) // one frame per character
+	tw.Start("a b c d") // 4 letters, 3 spaces
+	blips := len(tw.AppendBlips(nil))
 	// AO2 blips on all four letters here, and the spaces are the reason. blip_ticker
 	// starts at 0 and is TESTED BEFORE it advances, so 'a' (ticker 0) blips; each space
 	// then lands on a non-due tick and takes the `else { ++blip_ticker; }` branch
@@ -2789,8 +2797,8 @@ func TestTextStayConfigurable(t *testing.T) {
 	}
 }
 
-// TestSFXDelayDeadline pins #12: a message's emote SFX fires at SFX_DELAY × 40ms
-// (AO2 sfx_delay_timer), not at message start, so a whip-crack lands mid-preanim.
+// TestSFXDelayDeadline pins #12: a message's emote SFX sounds at SFX_DELAY × 40ms (AO2 sfx_delay_timer), not at message
+// start, so a whip-crack lands mid-preanim. It is handed over with that delay when it is armed.
 func TestSFXDelayDeadline(t *testing.T) {
 	room, _, _, audio := newCourtroomRig(t)
 	// Idle-mod message (no preanim block) so it enters PhaseTalking immediately;
@@ -2811,16 +2819,14 @@ func TestSFXDelayDeadline(t *testing.T) {
 	if want := 3 * sfxDelayUnit; room.sfxLeft != want {
 		t.Fatalf("armed sfxLeft = %v, want %v (SFXDelay × 40ms)", room.sfxLeft, want)
 	}
-	// Before the deadline: nothing played.
+	if len(audio.sfx) != 1 || audio.sfxDelays[0] != 3*sfxDelayUnit {
+		t.Fatalf("handed over %v after %v, want one after %v", audio.sfx, audio.sfxDelays, 3*sfxDelayUnit)
+	}
 	room.Update(100 * time.Millisecond)
-	if len(audio.sfx) != 0 {
-		t.Fatalf("SFX played early at 100ms (deadline 120ms): %v", audio.sfx)
+	if !room.sfxArmed {
+		t.Error("SFX disarmed at 100ms, before its deadline at 120ms")
 	}
-	// Cross the deadline: it fires exactly once, resolved to the SFX URL.
 	room.Update(30 * time.Millisecond) // total 130ms > 120ms
-	if len(audio.sfx) != 1 {
-		t.Fatalf("SFX plays = %d, want 1 after the deadline", len(audio.sfx))
-	}
 	if !strings.Contains(strings.ToLower(audio.sfx[0]), "whack") {
 		t.Errorf("played SFX %q, want the whack URL", audio.sfx[0])
 	}

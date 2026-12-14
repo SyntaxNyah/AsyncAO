@@ -17,12 +17,21 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
+// dropRoom lets go of the live courtroom and the sounds it has still to make.
+func (a *App) dropRoom() {
+	if a.room != nil {
+		a.room.Silence()
+		a.room = nil
+	}
+}
+
 // buildRoom rebuilds the courtroom from session state, keeping iniChar and sidePref so a tab keeps its iniswap and /pos.
 // hpPrev re-arms at the current bars because background tabs apply HP without the penalty sound.
 func (a *App) buildRoom() {
 	if a.sess == nil {
 		return
 	}
+	a.dropRoom()
 	a.room = a.newRoom(a.urls, a.sess, a.d.Audio) // construction IS wiring (newroom.go): char.ini callbacks, the overlay engine, the visual prefs
 	// Apply this server's volume profile before the music below is re-seeded.
 	a.applyAudioVolumes()

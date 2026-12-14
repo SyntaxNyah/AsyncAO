@@ -190,7 +190,7 @@ func (a *App) parkActive() {
 	}
 	a.msAnim, a.msAnimFont = nil, nil // #M5: drop the parked tab's animated message too
 	a.tabs[a.activeTab].inCourt = a.room != nil
-	a.room = nil
+	a.dropRoom()
 	// Keep the single music stream rolling in the background, ducked to 0 unless MusicAcrossTabs, so its position
 	// survives and a switch back just un-ducks. Tab close and Disconnect stop it, so it can't leak.
 	a.musicTabDucked = !a.d.Prefs.Load().MusicAcrossTabs
@@ -1020,6 +1020,7 @@ func (a *App) resetSessionState() {
 	// Minted here, the one place a pristine state is built, so no tab can share another's log file; ids are never
 	// reused.
 	a.nextLogSession++
+	a.dropRoom()
 	a.sessionState = sessionState{
 		logSession: a.nextLogSession,
 		// Pair placement is per-session and deliberately not persisted; a fresh session starts centered and unflipped.

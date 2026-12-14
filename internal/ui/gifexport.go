@@ -1053,6 +1053,9 @@ func (a *App) finishGifExport() {
 	if j == nil {
 		return
 	}
+	if j.room != nil {
+		j.room.Silence()
+	}
 	if j.ct != nil {
 		j.ct.Close()
 	}

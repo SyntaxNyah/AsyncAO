@@ -5,7 +5,7 @@
 ```
 ┌────────────────────────────── main / render thread (LockOSThread) ─────────────────────────────┐
 │ SDL init → event poll → session reducer → courtroom Update(dt) → viewport anim clocks          │
-│ → audio.Frame (chunk loads, pending plays) → pump.Frame (texture uploads, budgeted)            │
+│ → pump.Frame (texture uploads, budgeted)                                                       │
 │ → destroy-queue drain (budgeted) → UI screens → Render → Present                               │
 └───────────────▲───────────────────────▲──────────────────────────▲────────────────────────────┘
                 │ decoded chan (64)      │ audio chan (64)          │ warning chan (32)
@@ -101,10 +101,25 @@ Who asks, and how:
 
 With the background rate off, an unfocused window is paused: requests wait until it has the focus again.
 
-**Audio does not follow the frame rate.** While a message types (`App.AudioActive`), the loop sleeps at
-most `ui.AudioStep` at a time and advances the room in between: with `AdvanceRoom` while it sleeps out the
-cap, with `Background` after that. So blips come evenly even at a cap of 1 fps. SDL_mixer stays on this
-thread (rule zero).
+### Sound has its own clock
+
+No sound waits for a frame. `internal/audio` plays them, and `render.Audio` fetches and keeps the files on a
+goroutine of its own, so one that arrives starts there and then.
+
+- **`SoundChannel`** plays short sounds, now or at times given in advance, which it keeps to the sample. There is
+  one each for blips, shouts, effects and alerts. `SoundOptions` says what happens when every voice is taken or
+  a file comes late.
+- **`MusicChannel`** plays a song while it downloads, with loop points and a crossfade. The song's goroutine decodes
+  ahead and starts, restarts and ends it.
+- **Every sound has a track of its own**: SDL3_mixer keeps a little of a track's last sound prepared, which would be
+  heard in front of the next one.
+- **Text and blips share one set of times.** When a message begins to type, `Courtroom` hands all its blips over
+  at once; the text then shows what belongs to the time that passed. After a stall it catches up with the sound
+  (`App.NoteStall`); after the computer slept, both go on where they were.
+- **A phase ends on time.** `App.UntilPhaseEnd` brings the loop back when a shout, a slide or a pause is over, also
+  while it sleeps out a low frame cap.
+- A room that stands still, as the live one does during a replay, is silent (`Courtroom.Silence`) and goes on from
+  where its text is.
 
 ### Wire producers are never gated on window state
 
@@ -188,7 +203,7 @@ media.Get(assets.ChainKey(base, type), Now|Later, flags, alts...)     any thread
                4 MiB per frame (bytes protect 16 ms; the count just bounds
                tiny-upload bursts). A page the LRU refuses is destroyed +
                reported, never leaked.
-  audio types skip decode entirely: bytes → SDL_mixer (C decodes opus/ogg/mp3/wav)
+  audio types skip decode entirely: bytes → `render.Audio` (SDL3_mixer decodes opus/ogg/mp3/wav)
 ```
 
 ### Sprite name chain (AO2-Client `CharLayer::load_image`)
@@ -551,8 +566,8 @@ so a release hit-tests where it actually happened.
 - **OOC tab** (Log | Music | Areas | OOC): full scrollable OOC history
   plus the IC showname (live — outgoing messages read it per send) and
   the permanent OOC name, both persisted.
-- **Volumes** (Settings): music/SFX/blip 0–100, applied via SDL_mixer —
-  music globally, chunks per playing channel.
+- **Volumes** (Settings): music/SFX/blip 0–100, heard at once,
+  also by what already plays.
 - **Format order** (Settings): ticking picks the probe set, clicking an
   order chip promotes that extension one slot toward "probed first".
 - The pairing panel picks partners from a searchable click-to-pick list

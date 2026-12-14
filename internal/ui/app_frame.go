@@ -90,6 +90,10 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// frameDt is the time since the last drawn frame, dt only since the loop's last pass. Bounded, so what it drives
 	// does not jump after a long idle stretch.
 	frameDt := dt + min(a.undrawnTime, maxHousekeepingGap)
+	if a.undrawnTime > maxHousekeepingGap {
+		a.silencePreviews() // they stood still for what is left out
+	}
+	stalled := a.takeStalled()
 	a.undrawnTime = 0
 
 	if a.d.Audio != nil {
@@ -261,6 +265,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	if a.themeEditorOpen() {
 		a.editorUndoChord()
 	}
+	a.advanceRoom(dt + stalled)
 	a.pollDial()
 	a.pumpTabRestore()  // restore-on-launch: one dial at a time, then idle
 	a.fireAutoConnect() // one-shot: auto-connect to the last server on launch (opt-in)
@@ -338,21 +343,16 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		// GIF export drives the viewport in its draw-phase tick; driving the scene too would fight over it.
 	case a.replaying && a.replayRoom != nil:
 		// Feed the next event when the room goes idle; wrapped so a panic stops only the replay.
-		a.driveReplay(frameDt)
+		a.driveReplay(frameDt + stalled)
 	case a.makerOpen:
 		// Drive the preview room, so the shared viewport's animation state tracks the previewed line.
-		a.driveMakerPreview(frameDt)
+		a.driveMakerPreview(frameDt + stalled)
 	case a.editorPreviewOn():
 		// As with the maker: the viewport must track the room on screen. The live room is not advanced, or a message
 		// playing out behind the preview would lose the frames it needed.
-		a.driveEditorPreview(frameDt)
+		a.driveEditorPreview(frameDt + stalled)
 	case a.room != nil:
 		a.healScenery()
-		if a.roomPreAdvanced {
-			a.roomPreAdvanced = false // AdvanceRoom already did while the loop slept
-		} else {
-			a.room.Update(dt)
-		}
 		a.applySpriteOverrides()
 		a.d.Viewport.SetSpriteFX(a.spriteFX())
 		a.d.Viewport.SetSpriteLoadMode(a.vpSpriteLoadMode())                                                  // cold-load flash mitigation (default hold-previous = webAO-style bridge; Blank = the original byte-identical gap)
@@ -383,7 +383,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.rederiveMessageDuck()
 		a.updateSlideshow(a.room.Phase())
 	}
-	a.d.Audio.Frame()
 	a.settleAwaitedMusic() // delivery-time cross-tab un-duck: lift once the awaited track is what's playing
 	a.d.Pump.Frame()
 	// After the pump so the live stage wins recency over this tick's uploads and eviction cannot blank the picture.

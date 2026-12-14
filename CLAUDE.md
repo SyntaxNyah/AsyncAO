@@ -154,7 +154,8 @@ heap corruption.
 | `internal/theme` | AO2 theme INIs (design/fonts/sounds), asset lookup ladder | no |
 | `internal/metrics` | 1 Hz sampler (heap, GC p99, hit rates), cold-load report | no |
 | `internal/sdl`, `ttf`, `mix` | our cgo binding to SDL3, SDL3_ttf and SDL3_mixer (Go-style names, Rect/event/display conversion at the boundary); `mix.Decoder` reads a Go reader, for music decoded off the main thread | **yes** |
-| `internal/render` | TextureStore (T1), viewport compositor, message raster, upload pump, SDL3_mixer audio | **yes** |
+| `internal/audio` | plays sounds and music apart from the frame loop: `SoundChannel` (short sounds, now or at planned times) and `MusicChannel` (songs while they download, loops, crossfades) | **yes** (mixer) |
+| `internal/render` | TextureStore (T1), viewport compositor, message raster, upload pump, `Audio` (the sound files, and the channels that play them) | **yes** |
 | `internal/ui` | immediate-mode kit + screens (server list, char select, courtroom, settings, about) | **yes** |
 | `internal/ui/wardrobe` | what the Wardrobe window lists: filtering, sorting and grouping saved characters, and parsing the server's `iniswaps.ini` | no |
 | `internal/platform`, `platform/host` | what the machine is and can do (no SDL); process setup, SDL startup, hardware and shutdown (host only) | host only |

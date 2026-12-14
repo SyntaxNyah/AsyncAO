@@ -412,35 +412,6 @@ func TestParseDROLoopSidecarNoMatchReturnsNotOK(t *testing.T) {
 	}
 }
 
-// TestClampLoopPointsIndependentBounds pins binding decision D19 exactly: start
-// and end are clamped INDEPENDENTLY, so a bad bound on one side never discards a
-// good, author-intended bound on the other — the flaw one earlier design shipped
-// by collapsing both to 0 together.
-func TestClampLoopPointsIndependentBounds(t *testing.T) {
-	cases := []struct {
-		name            string
-		start, end, dur float64
-		wantS, wantE    float64
-	}{
-		{"bad end alone leaves a good start untouched", 5, 999, 100, 5, 100},
-		{"bad start alone leaves a good end untouched", 150, 50, 100, 0, 50},
-		{"both bad", 150, 999, 100, 0, 100},
-		{"both fine, untouched", 10, 50, 100, 10, 50},
-		{"end exactly at duration is fine, not reset", 0, 100, 100, 0, 100},
-		{"start exactly at duration resets to 0", 100, 50, 100, 0, 50},
-		{"end at or before start is reset to duration", 20, 20, 100, 20, 100},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			gotS, gotE := ClampLoopPoints(c.start, c.end, c.dur)
-			if gotS != c.wantS || gotE != c.wantE {
-				t.Errorf("ClampLoopPoints(%v, %v, %v) = (%v, %v), want (%v, %v)",
-					c.start, c.end, c.dur, gotS, gotE, c.wantS, c.wantE)
-			}
-		})
-	}
-}
-
 // TestDROLoopManifestURLMatchesTheIssuesOwnExample pins decision D26 against the
 // issue's own worked example: a track's manifest lives at
 // sounds/music/<folder>/<folder>.ini, named after the folder it ships in.

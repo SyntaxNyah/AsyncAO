@@ -187,7 +187,9 @@ in **Status**. Update Status in the same commit that completes a step.
     - [x] fixed with it: the stage lost the time of passes that drew nothing, so sprites ran slow in a busy room; results of
           background work (folder pickers, proxy test, cache size) waited for the next input on an idle screen; a
           background rate below 60 was ignored with `-vsync=false`
-  - [ ] blips on the audio clock
+  - [x] blips on the audio clock (2026-12-14), and with them every sound: `internal/audio` has `SoundChannel` and
+        `MusicChannel`, which run on their own goroutines; `render.Audio` keeps the files and needs no `Frame` call.
+        There was one way to play complete songs and one for songs still downloading; now one serves both
   - [ ] extract chat extras: marker decoding (duplicated in `begin` and `beginCaughtUp`) and per-player memory
   - Off-thread rendering is allowed by hard rule 1 and wanted, so textures are ready before a streamed asset first draws.
     `SDL_CreateTexture` and `SDL_UpdateTexture` are main-thread only, so `Pump` and `TextureStore` can't simply move:

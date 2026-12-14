@@ -64,8 +64,6 @@ const (
 	// motionInputGrace holds full rate after bare pointer motion: drags keep renewing it, and waving over dead space
 	// stops costing frames soon after.
 	motionInputGrace = 200 * time.Millisecond
-	// AudioStep is how often the courtroom advances and plays blips while a message types, whatever the frame rate.
-	AudioStep = time.Second / 60
 	// staticTalkFPS paces a message over all-static art: runes reveal at about 40 ms or slower, so 30 fps samples them.
 	staticTalkFPS = 30
 	// maxHousekeepingGap is the longest the loop sleeps when nothing is due: Background must keep pumping (keepalive at
@@ -228,21 +226,13 @@ func (a *App) requestUIClocks(ask func(platform.FrameReason, bool, time.Time), n
 
 // MaxSleep is the longest the main loop may sleep when no frame is due sooner.
 func (a *App) MaxSleep() time.Duration {
-	longest := maxHousekeepingGap
-	if a.AudioActive() {
-		longest = AudioStep
-	}
+	longest := a.UntilPhaseEnd()
 	for _, limit := range [...]time.Duration{a.previewAnimWakeCap(), a.toolWakeCap()} {
 		if limit > 0 {
 			longest = min(longest, limit)
 		}
 	}
 	return longest
-}
-
-// AudioActive reports whether the live courtroom is typing a message; replay, maker and GIF export pace themselves.
-func (a *App) AudioActive() bool {
-	return !a.replaying && !a.makerOpen && !a.gifExporting && a.room != nil && a.room.AudioActive()
 }
 
 // PartialRedraw returns the one region that can change when only the stage's animation or a playing message is due, so a

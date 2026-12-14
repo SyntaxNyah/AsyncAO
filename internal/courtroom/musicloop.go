@@ -293,17 +293,6 @@ func ParseDROLoopSidecar(data []byte, trackRel string, sampleRate int) (DROTrack
 	return DROTrackMeta{}, false
 }
 
-// ClampLoopPoints applies DRO's clamp (draudiostream.cpp:319-329), so a bad end can't discard a good start.
-func ClampLoopPoints(start, end, dur float64) (float64, float64) {
-	if start >= dur {
-		start = 0
-	}
-	if end <= start || end > dur {
-		end = dur
-	}
-	return start, end
-}
-
 // IsDirectMusicURL wraps isMusicURL. Direct links get no sidecar lookup, as in aomusicplayer.cpp and DRO
 // (draudiotrackmetadata.cpp:98-109). Pass the raw wire name: a resolved URL also starts with http(s).
 func IsDirectMusicURL(url string) bool {

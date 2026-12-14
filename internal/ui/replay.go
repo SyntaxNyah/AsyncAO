@@ -548,6 +548,7 @@ func (a *App) startReplay(rec *sceneRecording, name string) {
 	defer a.recoverReplay("start") // building the room / seeding must never crash the app
 	// Constructed and wired through newRoom (newroom.go), so speakers blip, skin and flash as they do live, under the
 	// viewer's own visual prefs.
+	a.dropReplayRoom()
 	a.replayRoom = a.newRoom(courtroom.NewURLBuilder(rec.Origin), nil, a.d.Audio)
 	a.replayRoom.Typewriter.Interval, a.replayRoom.TextStay = a.replayTiming() // slower than live + slider-driven
 	a.replayRoom.CatchUp = false                                               // play every recorded line in full; the driver feeds one at a time
@@ -643,6 +644,13 @@ func (a *App) advanceReplay(dt time.Duration) {
 	a.replayIdx++
 }
 
+func (a *App) dropReplayRoom() {
+	if a.replayRoom != nil {
+		a.replayRoom.Silence()
+		a.replayRoom = nil
+	}
+}
+
 // stopReplay tears down the replay and returns the stage to the live room.
 func (a *App) stopReplay() {
 	if !a.replaying {
@@ -651,7 +659,7 @@ func (a *App) stopReplay() {
 	a.endBundledReplay() // drop the archive source override if this was a bundled replay
 	a.endReplayWarm()    // H5: drop any in-flight pre-warm phase
 	a.replaying = false
-	a.replayRoom = nil
+	a.dropReplayRoom()
 	a.replayEvents = nil
 	a.replayIdx = 0
 	a.replayName = ""
@@ -683,7 +691,7 @@ func (a *App) recoverReplay(where string) {
 	a.endBundledReplay()
 	a.endReplayWarm() // H5: drop any in-flight pre-warm phase
 	a.replaying = false
-	a.replayRoom = nil
+	a.dropReplayRoom()
 	a.replayEvents = nil
 	a.replayIdx = 0
 	a.replayName = ""
@@ -722,10 +730,14 @@ func (a *App) driveReplay(dt time.Duration) {
 		return
 	}
 	if a.replayPaused {
+		a.replayRoom.Silence()
 		return // ⏸ frozen — the overlay keeps drawing the last frame; Next/Restart still act
 	}
-	a.advanceReplay(dt)
 	a.replayRoom.Update(dt)
+	a.advanceReplay(dt)
+	if a.replayRoom == nil {
+		return // that was the last event
+	}
 	a.applySpriteOverridesTo(a.replayRoom) // a hidden sprite / hidden desk stays hidden in playback too
 	a.d.Viewport.SetSpriteFX(a.spriteFX())
 	a.d.Viewport.SetPostFX(a.postFX()) // #10 retro overlays in replay viewing

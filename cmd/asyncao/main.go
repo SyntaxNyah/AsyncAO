@@ -36,7 +36,7 @@ const (
 	debugPprofAddr = "localhost:6060"
 	// minimizedNap paces the loop while nothing draws; the session still pumps.
 	minimizedNap = 50 * time.Millisecond
-	// maxFrameDelta clamps dt after a stall so the typewriter and blips don't burst.
+	// maxFrameDelta clamps dt after a stall, so that animations don't jump; what is left out goes to NoteStall.
 	maxFrameDelta = 100 * time.Millisecond
 )
 
@@ -426,28 +426,20 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		preview.Present()
 		stalls.FrameDone()
 	}
-	// sleepUntilAllowed sleeps to the next frame the cap allows. While a message types the courtroom and its blips go on
-	// in small steps, or a low cap plays a whole gap's blips at once.
-	sleepUntilAllowed := func(total time.Duration) {
-		for end := time.Now().Add(total); total > 0; total = time.Until(end) {
-			if !app.AudioActive() {
-				time.Sleep(total)
-				return
-			}
-			step := min(total, ui.AudioStep)
-			app.AdvanceRoom(step)
-			time.Sleep(step)
-		}
-	}
-	for running {
-		now := time.Now()
+	// nextDelta is the time since the last pass, clamped after a stall (window drag, driver freeze, sleep wake).
+	nextDelta := func(now time.Time) time.Duration {
 		dt := now.Sub(last)
 		last = now
-		// Clamp a stall (window drag, driver freeze, sleep wake) so the typewriter doesn't burst.
 		if limit := scheduledNap + maxFrameDelta; dt > limit {
+			app.NoteStall(dt - limit)
 			dt = limit
 		}
 		scheduledNap = 0
+		return dt
+	}
+	for running {
+		now := time.Now()
+		dt := nextDelta(now)
 
 		// BeginFrame resets the input snapshot HandleEvent fills, so it must run first.
 		app.BeginToolFrames(dt)
@@ -537,10 +529,16 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		}
 		app.RequestFrames(now, focused)
 
-		// The cap, uninterruptibly: an event read now would have to draw at once.
+		// The cap: no event is read, as it would have to draw at once. But a message goes on in time under any cap.
 		if draws {
-			scheduledNap = app.Scheduler.UntilAllowed(time.Now())
-			sleepUntilAllowed(scheduledNap)
+			for nap := app.Scheduler.UntilAllowed(time.Now()); nap > 0; nap = app.Scheduler.UntilAllowed(time.Now()) {
+				part := min(nap, app.UntilPhaseEnd())
+				scheduledNap += part
+				time.Sleep(part)
+				if part < nap {
+					app.Background(nextDelta(time.Now()))
+				}
+			}
 		}
 		// Then until something is due; an event or a wake ends it.
 		wait := app.Scheduler.Sleep(time.Now(), app.MaxSleep())

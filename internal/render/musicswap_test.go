@@ -9,11 +9,9 @@ import (
 // TestSwapSnapBookkeeping pins the takeover-snapshot map (wave 13): record →
 // lookup round-trips the exact values, a re-record of an existing URL updates in
 // place WITHOUT growing the insertion-order slice (so order can't desync from the
-// map), and overflow past musicSwapSnapCap evicts the OLDEST entry. Pure map
-// logic — the Audio is constructed directly (no SDL device), like
-// TestCurrentMusicURLReflectsLiveStream.
+// map), and overflow past musicSwapSnapCap evicts the OLDEST entry.
 func TestSwapSnapBookkeeping(t *testing.T) {
-	a := &Audio{}
+	a := newAudio(nil, nil, nil)
 	at := time.Unix(1_700_000_000, 0)
 
 	// Record → lookup round-trips the values.
@@ -31,18 +29,12 @@ func TestSwapSnapBookkeeping(t *testing.T) {
 		t.Error("an unrecorded URL must report ok=false")
 	}
 
-	// Empty URL is ignored (never recorded).
-	a.recordSwapSnap("", 1, 2, at)
-	if _, _, _, ok := a.SwappedOutSnap(""); ok {
-		t.Error("an empty URL must never be recorded")
-	}
-
 	// Re-record of an existing URL updates in place and does NOT grow the order
 	// slice (a duplicate order entry would evict the wrong key at cap).
-	orderBefore := len(a.swapSnapOrder)
+	orderBefore := len(a.swapOrder)
 	a.recordSwapSnap("http://cdn/a.opus", 99, 200, at.Add(time.Minute))
-	if len(a.swapSnapOrder) != orderBefore {
-		t.Errorf("re-record grew swapSnapOrder to %d, want %d (update-in-place)", len(a.swapSnapOrder), orderBefore)
+	if len(a.swapOrder) != orderBefore {
+		t.Errorf("re-record grew swapOrder to %d, want %d (update-in-place)", len(a.swapOrder), orderBefore)
 	}
 	pos, dur, _, _ = a.SwappedOutSnap("http://cdn/a.opus")
 	if pos != 99 || dur != 200 {
@@ -53,7 +45,7 @@ func TestSwapSnapBookkeeping(t *testing.T) {
 // TestSwapSnapEvictsOldestAtCap fills the map past musicSwapSnapCap and asserts
 // the FIRST-inserted URL is the one evicted, and the map never exceeds the cap.
 func TestSwapSnapEvictsOldestAtCap(t *testing.T) {
-	a := &Audio{}
+	a := newAudio(nil, nil, nil)
 	at := time.Unix(1_700_000_000, 0)
 	// Insert cap+1 distinct URLs; url0 is the oldest and must be evicted.
 	for i := 0; i <= musicSwapSnapCap; i++ {
@@ -62,8 +54,8 @@ func TestSwapSnapEvictsOldestAtCap(t *testing.T) {
 	if len(a.swapSnaps) != musicSwapSnapCap {
 		t.Errorf("map size = %d, want cap %d", len(a.swapSnaps), musicSwapSnapCap)
 	}
-	if len(a.swapSnapOrder) != musicSwapSnapCap {
-		t.Errorf("order size = %d, want cap %d", len(a.swapSnapOrder), musicSwapSnapCap)
+	if len(a.swapOrder) != musicSwapSnapCap {
+		t.Errorf("order size = %d, want cap %d", len(a.swapOrder), musicSwapSnapCap)
 	}
 	if _, _, _, ok := a.SwappedOutSnap("http://cdn/0.opus"); ok {
 		t.Error("oldest URL (0) must have been evicted at cap")
