@@ -189,7 +189,7 @@ func (a *App) drawSourceHelp(y int32, title, kind string, mounts []string, mode 
 	c.Border(r, ColTextDim)
 	c.Label(r.X+(r.W-c.TextWidth("?"))/2, r.Y+settBadgeDY, "?", ColTextDim)
 	if c.hovering(r) {
-		summary := mountSummary(mounts, len(a.packagesInUse()), a.d.Manager.Stats().MountFetches)
+		summary := mountSummary(mounts, len(a.packagesInUse()), a.d.Folders.Served())
 		c.Tooltip(r, summary+"\n"+mountOrderHint+"\n"+assetModeHint(mode))
 	}
 }
@@ -693,11 +693,10 @@ func isWebAddress(s string) bool {
 // drawFolderProblems lists folder files that failed to decode and mounts that could not open.
 func (a *App) drawFolderProblems(y int32) int32 {
 	pad := a.formX
-	if n := a.d.Manager.Stats().PackQuarantined; n > 0 {
+	if n := a.d.Folders.Unreadable(); n > 0 {
 		y = a.settingsDesc(pad, y, plural(int(n), "file")+" in your folders couldn't be read and are streaming instead.", ColTierYellow)
 	}
-	_, _, errs := a.d.Manager.FolderStatus()
-	for _, err := range errs {
+	for _, err := range a.d.Folders.Errors() {
 		y = a.settingsDesc(pad, y, "Can't use: "+err.Error(), ColDanger)
 	}
 	return y

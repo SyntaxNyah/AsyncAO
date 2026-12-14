@@ -108,9 +108,11 @@ type Deps struct {
 	// Memory is the cache of downloaded files in memory.
 	Memory *cache.ByteBudgetLRU[string, []byte]
 	// Disk is the disk cache tier, which Settings can move to another folder while the client runs.
-	Disk     *cache.DiskCache
-	Client   *network.Client
-	Decoder  *assets.Decoder
+	Disk    *cache.DiskCache
+	Client  *network.Client
+	Decoder *assets.Decoder
+	// Folders are the player's folders and .zip packs.
+	Folders  *assets.Folders
 	Store    *render.TextureStore
 	Viewport *render.Viewport
 	// FlushLayers makes every viewport the App creates run SDL's queued draws after each layer (-debug).

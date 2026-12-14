@@ -78,12 +78,13 @@ func newCourtroomRig(t testing.TB) (*Courtroom, *Session, *sentRecorder, *audioR
 	t.Cleanup(disk.Close)
 	decoder := assets.NewDecoder()
 	local := assets.NewLocalFetcher([]string{t.TempDir()})
+	folders := assets.NewFolders()
+	folders.Set(local.Mounts(), nil)
 	mgr := assets.NewManager(assets.ManagerDeps{
 		Prefs: prefs, T2: t2, Disk: disk,
-		Source: local, Decoder: decoder,
+		Source: local, Decoder: decoder, Folders: folders,
 	})
 	t.Cleanup(mgr.CloseMedia)
-	mgr.SetFolders(local.Mounts(), nil)
 
 	rec := &sentRecorder{}
 	sess := NewSession(rec.send, "test-hdid")

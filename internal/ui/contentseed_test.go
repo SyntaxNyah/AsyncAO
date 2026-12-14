@@ -249,7 +249,8 @@ func TestContentSeedLocalMountResolves(t *testing.T) {
 	// default is [.webp], so only the full-chain walk finds it.
 	seedMount(t, mount, "characters/phoenix/(a)normal.png", pngBytes())
 
-	mgr, origin := localMgr(t, mount)
+	a, origin := testTabApp(t), assets.LocalOriginFor([]string{mount})
+	addAssets(t, a, assets.NewLocalFetcher([]string{mount}), mount)
 	if !strings.HasPrefix(origin, assets.LocalScheme) {
 		t.Fatalf("mount origin %q is not a local:// origin", origin)
 	}
@@ -258,7 +259,7 @@ func TestContentSeedLocalMountResolves(t *testing.T) {
 	// mounted .png sprite must resolve through the full-chain walk against the
 	// local mounts (the seed path correctly skips a non-http origin).
 	ref := charSpriteRef(t, origin, "Phoenix", "normal")
-	url, status, _ := probeRef(mgr, ref)
+	url, status, _ := probeRef(a.d.Manager.Media(), a.d.Folders, ref)
 	if status != StatusFound {
 		t.Fatalf("mounted .png sprite status = %v, want found (probe must honor local mounts)", status)
 	}

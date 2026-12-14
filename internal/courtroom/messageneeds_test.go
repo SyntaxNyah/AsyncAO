@@ -137,7 +137,7 @@ func recordingRoom(t *testing.T) (*Courtroom, *recordingSource, *assets.Manager)
 	src := &recordingSource{}
 	mgr := assets.NewManager(assets.ManagerDeps{
 		Prefs: prefs, T2: t2, Disk: disk,
-		Source: src, Decoder: decoder,
+		Source: src, Decoder: decoder, Folders: assets.NewFolders(),
 	})
 	t.Cleanup(mgr.CloseMedia)
 	sess := NewSession((&sentRecorder{}).send, "test-hdid")

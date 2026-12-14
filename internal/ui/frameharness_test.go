@@ -85,7 +85,7 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 
 	// --- the three dependencies App.Frame dereferences unconditionally ---
 	addAssets(t, a, assets.NewLocalFetcher([]string{t.TempDir()}), t.TempDir())
-	a.d.Pump = render.NewPump(a.d.Store, a.d.Manager, nil)
+	a.d.Pump = render.NewPump(a.d.Store, a.d.Manager, a.d.Folders, nil)
 	// The REAL audio sink, built exactly as cmd/asyncao builds it. A nil mixer gives
 	// a disabled-but-functional device (which is the headless case), and Frame drains the manager's audio channel through it
 	// either way — a zero-value &render.Audio{} would nil-deref on that drain.

@@ -33,7 +33,7 @@ func TestExportPackConfirmFiresOnlyWhenThePackContributes(t *testing.T) {
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), false)
 
 	// No mounts at all: nothing to warn about.
-	if n := packContribution(a.d.Manager, packScene(origin, "witch")); n != 0 {
+	if n := packContribution(a.d.Folders, packScene(origin, "witch")); n != 0 {
 		t.Errorf("packContribution = %d with no mounts, want 0", n)
 	}
 
@@ -43,11 +43,11 @@ func TestExportPackConfirmFiresOnlyWhenThePackContributes(t *testing.T) {
 	a.setSources(true, true, []string{dir})
 
 	// A scene using the packed character must be flagged...
-	if n := packContribution(a.d.Manager, packScene(origin, "witch")); n == 0 {
+	if n := packContribution(a.d.Folders, packScene(origin, "witch")); n == 0 {
 		t.Error("packContribution = 0 for a scene whose sprite only exists in the pack")
 	}
 	// ...and one that doesn't touch it must not be.
-	if n := packContribution(a.d.Manager, packScene(origin, "someone-else")); n != 0 {
+	if n := packContribution(a.d.Folders, packScene(origin, "someone-else")); n != 0 {
 		t.Errorf("packContribution = %d for a scene the pack does not cover, want 0", n)
 	}
 }

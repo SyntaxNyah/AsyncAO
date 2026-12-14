@@ -31,14 +31,15 @@ func buildManager(t *testing.T, source assets.Fetcher, localMode bool) *assets.M
 	}
 	t.Cleanup(disk.Close)
 	decoder := assets.NewDecoder()
+	folders := assets.NewFolders()
+	if lf, ok := source.(*assets.LocalFetcher); ok && localMode {
+		folders.Set(lf.Mounts(), nil)
+	}
 	mgr := assets.NewManager(assets.ManagerDeps{
 		Prefs: prefs, T2: t2, Disk: disk,
-		Source: source, Decoder: decoder,
+		Source: source, Decoder: decoder, Folders: folders,
 	})
 	t.Cleanup(mgr.CloseMedia)
-	if lf, ok := source.(*assets.LocalFetcher); ok && localMode {
-		mgr.SetFolders(lf.Mounts(), nil)
-	}
 	return mgr
 }
 

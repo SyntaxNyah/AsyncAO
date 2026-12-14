@@ -21,16 +21,15 @@ func addAssets(t testing.TB, a *App, source assets.Fetcher, mounts ...string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.d.Disk.Close)
-	a.d.Decoder = assets.NewDecoder()
+	a.d.Decoder, a.d.Folders = assets.NewDecoder(), assets.NewFolders()
+	a.d.Folders.Set(mounts, nil)
 	a.d.Manager = assets.NewManager(assets.ManagerDeps{
 		Prefs:   a.d.Prefs,
 		T2:      a.d.Memory,
 		Disk:    a.d.Disk,
 		Source:  source,
 		Decoder: a.d.Decoder,
+		Folders: a.d.Folders,
 	})
 	t.Cleanup(a.d.Manager.CloseMedia)
-	if len(mounts) > 0 {
-		a.d.Manager.SetFolders(mounts, nil)
-	}
 }

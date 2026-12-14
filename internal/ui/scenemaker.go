@@ -640,11 +640,11 @@ func (a *App) exportSceneArchive(scene *sceneRecording, name string) {
 	a.makerExporting = true
 	a.warnLine = "Exporting self-contained archive… downloading assets (this can take a moment)."
 	a.warnAt = time.Now()
-	mgr := a.d.Manager
+	mgr, folders := a.d.Manager, a.d.Folders
 	ch := a.makerExportCh
 	go func() {
 		if !asked {
-			if n := packContribution(mgr, snap); n > 0 {
+			if n := packContribution(folders, snap); n > 0 {
 				ch <- makerExportOutcome{packFiles: n}
 				return
 			}
@@ -1238,11 +1238,11 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 
 // packContribution counts how many of the scene's assets would be bundled from the user's own local folders
 // rather than the server. It reads the folders, so the export goroutine calls it.
-func packContribution(mgr *assets.Manager, scene *sceneRecording) int {
-	if mgr == nil || scene == nil {
+func packContribution(folders *assets.Folders, scene *sceneRecording) int {
+	if folders == nil || scene == nil {
 		return 0
 	}
-	if mounts, _, _ := mgr.FolderStatus(); len(mounts) == 0 {
+	if len(folders.Mounts()) == 0 {
 		return 0
 	}
 	events := make([]courtroom.Event, len(scene.Events))
@@ -1252,12 +1252,12 @@ func packContribution(mgr *assets.Manager, scene *sceneRecording) int {
 	urls := courtroom.NewURLBuilder(scene.Origin)
 	n := 0
 	for _, ref := range courtroom.SceneAssets(urls, scene.StartBg, events) {
-		if mgr.PackCovers(ref.Base) {
+		if folders.FindStem(ref.Base) {
 			n++
 			continue
 		}
 		for _, alt := range ref.Alts {
-			if alt != "" && mgr.PackCovers(alt) {
+			if alt != "" && folders.FindStem(alt) {
 				n++
 				break
 			}

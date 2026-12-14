@@ -33,7 +33,7 @@ func packApp(t *testing.T, files map[string]string) *App {
 
 	dir := t.TempDir()
 	writePackFiles(t, dir, files)
-	a.d.Manager.SetFolders([]string{dir}, []string{packAppOrigin})
+	a.d.Folders.Set([]string{dir}, []string{packAppOrigin})
 
 	a.urls = courtroom.NewURLBuilder(packAppOrigin)
 	a.sess = &courtroom.Session{}

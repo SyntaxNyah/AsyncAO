@@ -14,45 +14,46 @@ import (
 // folderBadCap bounds the folder files set aside after a decode failure (hard rule 4).
 const folderBadCap = 256
 
-// bridgeFolders is media.Folders with the files whose decode failed set aside, so the server's copy is fetched.
-type bridgeFolders struct {
+// Folders is the player's folders and .zip packs. It is media.Folders with the files whose decode failed set aside, so
+// the server's copy is fetched instead.
+type Folders struct {
 	*media.Folders
-	m   *Manager
-	bad quarantine
+	bad      quarantine
+	served   atomic.Int64
+	setAside atomic.Int64
 }
 
-func newBridgeFolders(m *Manager) *bridgeFolders {
-	return &bridgeFolders{Folders: media.NewFolders(time.Now), m: m}
-}
+// NewFolders has nothing mounted yet.
+func NewFolders() *Folders { return &Folders{Folders: media.NewFolders(time.Now)} }
 
-// Data serves a file unless its decode failed; a hit counts as served from the folders.
-func (f *bridgeFolders) Data(file media.File) ([]byte, error) {
+// Data serves a file unless its decode failed.
+func (f *Folders) Data(file media.File) ([]byte, error) {
 	if f.bad.has(string(file)) {
 		return nil, media.ErrAbsent
 	}
 	b, err := f.Folders.Data(file)
 	if err == nil {
-		f.m.mountFetches.Add(1)
+		f.served.Add(1)
 	}
 	return b, err
 }
 
 // Open is Data for a music track, opened where it lies.
-func (f *bridgeFolders) Open(file media.File) (media.Stream, error) {
+func (f *Folders) Open(file media.File) (media.Stream, error) {
 	if f.bad.has(string(file)) {
 		return nil, media.ErrAbsent
 	}
 	st, err := f.Folders.Open(file)
 	if err == nil {
-		f.m.mountFetches.Add(1)
+		f.served.Add(1)
 	}
 	return st, err
 }
 
-// SetFolders mounts the player's folders and .zip packs, in order, for their local:// origin and for each server
-// asset origin given, when they layer over streaming. It reads nothing, so it is safe on the render thread.
-func (m *Manager) SetFolders(mounts, serverOrigins []string) {
-	f := m.bridge.folders
+// Set mounts folders and .zip packs, in order, for their local:// origin and for each server asset origin given, when
+// they layer over streaming. It reads nothing, so it is safe on the render thread. True means the folders changed and
+// may now hold what was missing, so the caller asks again with ForgetMissing.
+func (f *Folders) Set(mounts, serverOrigins []string) bool {
 	before := f.Mounts()
 	var origins []string
 	if len(mounts) > 0 {
@@ -60,31 +61,15 @@ func (m *Manager) SetFolders(mounts, serverOrigins []string) {
 	}
 	f.Mount(mounts, origins)
 	if slices.Equal(before, f.Mounts()) {
-		return
+		return false
 	}
 	f.bad.reset() // the files set aside belonged to the old folders
-	// The folders may now hold what was missing; the web's 404 memory stays (hard rule 6).
-	m.bridge.forgetMissingAssets()
+	return true
 }
 
-// RecheckFolders makes the next request for each folder look at the disk again and asks again for assets
-// remembered as missing, for when the player may have just changed the folders. The web's 404 memory stays.
-func (m *Manager) RecheckFolders() {
-	m.bridge.folders.Stale()
-	m.bridge.forgetMissingAssets()
-}
-
-// FolderStatus reports the mounted folders, how many folders have been read, and the mounts that could not open.
-func (m *Manager) FolderStatus() (mounts []string, folders int, errs []error) {
-	f := m.bridge.folders
-	return f.Mounts(), f.Size().Entries, f.Errors()
-}
-
-// ChangedFolderFiles reports the files read from the player's folders whose copy on disk changed or went away since,
-// releasing any set aside after a failed decode so the new copy is tried. It stats every file read, so call it off
-// the render thread.
-func (m *Manager) ChangedFolderFiles() []string {
-	f := m.bridge.folders
+// ChangedURLs lists the files read from the folders whose copy on disk changed or went away since, releasing any set
+// aside after a failed decode so the new copy is tried. It stats every file read, so call it off the render thread.
+func (f *Folders) ChangedURLs() []string {
 	changed := f.Changed()
 	urls := make([]string, 0, len(changed))
 	for _, file := range changed {
@@ -94,21 +79,26 @@ func (m *Manager) ChangedFolderFiles() []string {
 	return urls
 }
 
-// PackCovers reports whether the player's folders hold any format of base; it may read the disk, so workers only.
-func (m *Manager) PackCovers(base string) bool { return m.bridge.folders.FindStem(base) }
-
-// PackHeld is PackCovers from the folders already read, with no I/O, so on any thread.
-func (m *Manager) PackHeld(base string) bool { return m.bridge.folders.HeldStem(base) }
-
-// QuarantinePack sets aside a folder file whose decode failed, so the server's copy is fetched; false means it is
-// not a folder file or is already set aside, and the caller must then record nothing.
-func (m *Manager) QuarantinePack(url string) bool {
-	f := m.bridge.folders
+// SetAside stops serving a file whose decode failed, so the server's copy is fetched; false means it is not a folder
+// file or is already set aside, and the caller must then record nothing.
+func (f *Folders) SetAside(url string) bool {
 	if _, ok := f.RelOf(url); !ok || !f.bad.mark(url) {
 		return false
 	}
-	m.packQuarantined.Add(1)
+	f.setAside.Add(1)
 	return true
+}
+
+// Served counts the files answered from the folders this session.
+func (f *Folders) Served() int64 { return f.served.Load() }
+
+// Unreadable counts the files set aside this session.
+func (f *Folders) Unreadable() int64 { return f.setAside.Load() }
+
+// ForgetMissing asks again for every missing asset, as when the player's folders may hold them by now. The web's 404
+// memory stays (hard rule 6).
+func ForgetMissing(m *media.Manager) {
+	m.ForgetIf(func(a *media.Asset) bool { return a.State() == media.Missing })
 }
 
 // quarantine is the bounded set of folder files whose decode failed, written by render, read by workers.

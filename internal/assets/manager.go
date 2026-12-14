@@ -71,6 +71,7 @@ type Manager struct {
 	disk    *cache.DiskCache
 	client  Fetcher
 	decoder *Decoder
+	folders *Folders
 	// learnedPath is where the media system's learned formats and winners are kept between sessions.
 	learnedPath string
 
@@ -92,13 +93,11 @@ type Manager struct {
 	// archiveSrc answers a bundled replay's own local:// origin; set by UI, read by workers.
 	archiveSrc atomic.Pointer[Fetcher]
 
-	t1Hits          atomic.Int64
-	t2Hits          atomic.Int64
-	diskHits        atomic.Int64
-	netFetches      atomic.Int64
-	missing         atomic.Int64
-	mountFetches    atomic.Int64
-	packQuarantined atomic.Int64
+	t1Hits     atomic.Int64
+	t2Hits     atomic.Int64
+	diskHits   atomic.Int64
+	netFetches atomic.Int64
+	missing    atomic.Int64
 	// failed counts requests that ended in a fetch failure rather than a missing file.
 	failed atomic.Int64
 }
@@ -154,6 +153,7 @@ type ManagerDeps struct {
 	// Source is the network client, or a fake in tests.
 	Source     Fetcher
 	Decoder    *Decoder
+	Folders    *Folders
 	T1Contains func(url string) bool
 	T1Failed   func(base string) bool
 	// LearnedPath is the learned.json the media system's learned formats and winners are kept in; "" keeps none.
@@ -168,6 +168,7 @@ func NewManager(deps ManagerDeps) *Manager {
 		disk:        deps.Disk,
 		client:      deps.Source,
 		decoder:     deps.Decoder,
+		folders:     deps.Folders,
 		t1Contains:  deps.T1Contains,
 		t1Failed:    deps.T1Failed,
 		learnedPath: deps.LearnedPath,
@@ -342,10 +343,6 @@ type ManagerStats struct {
 	DiskHits   int64
 	NetFetches int64
 	Missing    int64
-	// MountFetches counts assets served from the player's folders.
-	MountFetches int64
-	// PackQuarantined counts folder files withdrawn after a decode failure.
-	PackQuarantined int64
 	// Failed counts requests that ended in a fetch failure rather than a missing file.
 	Failed int64
 }
@@ -353,13 +350,11 @@ type ManagerStats struct {
 // Stats snapshots the manager's counters.
 func (m *Manager) Stats() ManagerStats {
 	return ManagerStats{
-		T1Hits:          m.t1Hits.Load(),
-		T2Hits:          m.t2Hits.Load(),
-		DiskHits:        m.diskHits.Load(),
-		NetFetches:      m.netFetches.Load(),
-		Missing:         m.missing.Load(),
-		MountFetches:    m.mountFetches.Load(),
-		PackQuarantined: m.packQuarantined.Load(),
-		Failed:          m.failed.Load(),
+		T1Hits:     m.t1Hits.Load(),
+		T2Hits:     m.t2Hits.Load(),
+		DiskHits:   m.diskHits.Load(),
+		NetFetches: m.netFetches.Load(),
+		Missing:    m.missing.Load(),
+		Failed:     m.failed.Load(),
 	}
 }

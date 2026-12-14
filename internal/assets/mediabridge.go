@@ -43,7 +43,7 @@ type mediaBridge struct {
 	builder *media.CandidateBuilder
 	remote  *media.RemoteSource
 	disk    *media.DiskSource
-	folders *bridgeFolders
+	folders *Folders
 	diskP   *media.Pool
 	network *media.Pool
 	compute *media.Pool
@@ -65,14 +65,13 @@ type mediaBridge struct {
 
 func newMediaBridge(m *Manager) *mediaBridge {
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &mediaBridge{m: m, cancel: cancel, builder: media.NewCandidateBuilder(),
+	b := &mediaBridge{m: m, cancel: cancel, folders: m.folders, builder: media.NewCandidateBuilder(),
 		diskP:   media.NewPool("disk", mediaDiskWorkers, mediaDiskKept),
 		network: media.NewPool("network", mediaNetworkWorkers, 0),
 		compute: media.NewPool("compute", DecodeWorkers(), mediaComputeKept),
 		disk:    media.NewDiskSource(m.disk),
 		pin:     newSceneryPin(),
 	}
-	b.folders = newBridgeFolders(m)
 	b.learned = saver.New(m.learnedPath, learnedSaveDelay, b.encodeLearned)
 	cfg := media.Config{Candidates: b.builder.Build, AllFormats: media.EveryFormat, Found: b.found,
 		Finished: b.finished, Delivered: m.NotifyDelivery, Skip: b.skip, Asked: b.asked, MissingAgain: b.missingAgain,
@@ -295,12 +294,6 @@ func (b *mediaBridge) forgetMissing(prefix string) int {
 	})
 	b.media.Do(func() { b.remote.ForgetMissing(prefix) })
 	return n
-}
-
-// forgetMissingAssets asks again for every missing asset, keeping the remote's 404 memory (hard rule 6), for when
-// the player's folders may now hold them.
-func (b *mediaBridge) forgetMissingAssets() {
-	b.media.ForgetIf(func(a *media.Asset) bool { return a.State() == media.Missing })
 }
 
 // finished ends a request on the Manager's goroutine, so anything that can block goes to a worker.

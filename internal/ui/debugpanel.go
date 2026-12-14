@@ -310,9 +310,9 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 		line("Asset sources this session:", ColAccent)
 		// pack is its own column so a local-mount hit isn't mistaken for a network fetch.
 		line(fmt.Sprintf("  T1 %d · T2 %d · disk %d · pack %d · network %d · missing %d",
-			ms.T1Hits, ms.T2Hits, ms.DiskHits, ms.MountFetches, ms.NetFetches, ms.Missing), ColText)
-		if ms.PackQuarantined > 0 {
-			line(fmt.Sprintf("  pack files withdrawn after a decode failure: %d", ms.PackQuarantined), ColTierYellow)
+			ms.T1Hits, ms.T2Hits, ms.DiskHits, a.d.Folders.Served(), ms.NetFetches, ms.Missing), ColText)
+		if n := a.d.Folders.Unreadable(); n > 0 {
+			line(fmt.Sprintf("  pack files withdrawn after a decode failure: %d", n), ColTierYellow)
 		}
 	}
 	// T1 — decoded textures (render side).

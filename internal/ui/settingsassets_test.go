@@ -114,7 +114,7 @@ func TestAssetSourceLayeredCoversTheServer(t *testing.T) {
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
 	a.setSources(true, true, []string{dir})
 
-	if !a.d.Manager.PackCovers(origin + "characters/witch/(a)normal") {
+	if !a.d.Folders.FindStem(origin + "characters/witch/(a)normal") {
 		t.Error("the layered folder does not answer for the server's asset")
 	}
 }
@@ -129,7 +129,7 @@ func TestAssetSourceStreamModeNeverLayers(t *testing.T) {
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
 	a.setSources(false, true, []string{dir})
 
-	if a.d.Manager.PackCovers(origin + "characters/witch/(a)normal") {
+	if a.d.Folders.FindStem(origin + "characters/witch/(a)normal") {
 		t.Error("Stream mode layered the folder over the server")
 	}
 	if _, mounts := a.d.Prefs.LocalAssets(); len(mounts) != 1 {
@@ -183,7 +183,7 @@ func TestMoveMountChangesTheSearchOrder(t *testing.T) {
 	if _, saved := a.d.Prefs.LocalAssets(); !slices.Equal(saved, want) {
 		t.Errorf("saved order %v, want %v", saved, want)
 	}
-	if mounted, _, _ := a.d.Manager.FolderStatus(); !slices.Equal(mounted, want) {
+	if mounted := a.d.Folders.Mounts(); !slices.Equal(mounted, want) {
 		t.Errorf("search order %v, want %v", mounted, want)
 	}
 	if a.assetSourceMode() != assetSrcLayered {

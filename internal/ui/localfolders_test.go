@@ -35,7 +35,7 @@ func TestFolderOriginIsTheNormalizedServerOrigin(t *testing.T) {
 	a, dir := layeredFolderApp(t, "http://h/base") // an ASS field without its trailing slash
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
 
-	if !a.d.Manager.PackCovers("http://h/base/characters/witch/(a)normal") {
+	if !a.d.Folders.FindStem("http://h/base/characters/witch/(a)normal") {
 		t.Error("the folder does not answer for the server's asset")
 	}
 }
@@ -44,7 +44,7 @@ func TestNoFoldersUnmountsEverything(t *testing.T) {
 	a, _ := layeredFolderApp(t, "http://h/base/")
 
 	a.setSources(true, true, nil)
-	if mounts, _, _ := a.d.Manager.FolderStatus(); len(mounts) != 0 {
+	if mounts := a.d.Folders.Mounts(); len(mounts) != 0 {
 		t.Errorf("mounts %v after the last folder was removed", mounts)
 	}
 }
@@ -56,23 +56,23 @@ func TestFocusGainFindsAFileDroppedIn(t *testing.T) {
 	happy := origin + "characters/witch/(a)happy"
 
 	writeUIPack(t, dir, "characters/witch/(a)other.png")
-	if a.d.Manager.PackCovers(normal) {
+	if a.d.Folders.FindStem(normal) {
 		t.Fatal("found a file that isn't there")
 	}
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
-	if a.d.Manager.PackCovers(normal) {
+	if a.d.Folders.FindStem(normal) {
 		t.Fatal("the folder was read again before its check expired, so this test proves nothing")
 	}
 
 	a.NoteFocusGained()
-	if !a.d.Manager.PackCovers(normal) {
+	if !a.d.Folders.FindStem(normal) {
 		t.Error("focus gain did not look at the folder again")
 	}
 
 	// A second focus gain right away is rate limited.
 	writeUIPack(t, dir, "characters/witch/(a)happy.png")
 	a.NoteFocusGained()
-	if a.d.Manager.PackCovers(happy) {
+	if a.d.Folders.FindStem(happy) {
 		t.Error("a focus gain inside the minimum interval re-checked the folders")
 	}
 }

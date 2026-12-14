@@ -25,6 +25,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/archive"
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 )
 
@@ -410,6 +411,7 @@ type contentJob struct {
 	seedDone  chan seedResult
 	seedItems []contentProbeItem
 	seedMgr   *assets.Manager
+	folders   *assets.Folders
 
 	// Package phase (one goroutine to render thread).
 	pkgDone chan contentPackageResult
@@ -508,7 +510,7 @@ func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 		}
 	}
 	j.seedItems = items
-	j.seedMgr = a.d.Manager
+	j.seedMgr, j.folders = a.d.Manager, a.d.Folders
 	a.content = j
 	a.contentBusy = true
 
@@ -575,7 +577,7 @@ func (a *App) startAutoBundle(rec *sceneRecording, stem string) {
 		}
 	}
 	j.seedItems = items
-	j.seedMgr = a.d.Manager
+	j.seedMgr, j.folders = a.d.Manager, a.d.Folders
 	a.content = j
 	a.contentBusy = true
 
@@ -617,7 +619,7 @@ func (a *App) startProbePhase(j *contentJob) {
 	j.stop = make(chan struct{})
 
 	items := j.seedItems
-	mgr := j.seedMgr
+	mgr, folders := j.seedMgr, j.folders
 	resultCh := j.resultCh
 	workCh := j.workCh
 	stop := j.stop
@@ -641,7 +643,7 @@ func (a *App) startProbePhase(j *contentJob) {
 		j.probeLive.Add(1)
 		go func() {
 			defer j.probeLive.Add(-1)
-			contentProbeWorker(mgr, workCh, resultCh, stop)
+			contentProbeWorker(mgr.Media(), folders, workCh, resultCh, stop)
 		}()
 	}
 
@@ -653,9 +655,9 @@ func (a *App) startProbePhase(j *contentJob) {
 
 // contentProbeWorker resolves each work item once and sends the finding. It exits when workCh or stop closes; the
 // send selects on stop so it never wedges on a full resultCh. Off the render thread only.
-func contentProbeWorker(mgr *assets.Manager, workCh <-chan contentProbeItem, resultCh chan<- contentProbeResult, stop <-chan struct{}) {
+func contentProbeWorker(m *media.Manager, folders *assets.Folders, workCh <-chan contentProbeItem, resultCh chan<- contentProbeResult, stop <-chan struct{}) {
 	for item := range workCh {
-		url, status, fromPack := probeRef(mgr, item.ref)
+		url, status, fromPack := probeRef(m, folders, item.ref)
 		select {
 		case resultCh <- contentProbeResult{
 			cat:      item.cat,
@@ -678,19 +680,18 @@ func contentProbeWorker(mgr *assets.Manager, workCh <-chan contentProbeItem, res
 // deliberately won't do this. Still one probe per candidate (404-TTL and singleflight dedupe), and the winner is
 // learned for the export warm and later re-reports. A transport failure surfaces as StatusUnreachable via the hard
 // cap, distinct from an all-formats 404 (StatusMissing).
-func probeRef(mgr *assets.Manager, ref courtroom.AssetRef) (string, AssetStatus, bool) {
-	if mgr == nil {
+func probeRef(m *media.Manager, folders *assets.Folders, ref courtroom.AssetRef) (string, AssetStatus, bool) {
+	if m == nil {
 		return "", StatusUnreachable, false
 	}
 	// The user's own folders answer first, as while playing, so the report matches what this client renders.
-	// PackCovers is a pure index lookup.
-	fromPack := mgr.PackCovers(ref.Base)
+	fromPack := folders.FindStem(ref.Base)
 	if ref.Exact {
 		// A bounded fetch (a dead host must not stall a worker past the hard cap). A clean not-found is Missing; any
 		// other error is a transport fault, Unreachable. Empty without error is Missing.
 		ctx, cancel := context.WithTimeout(context.Background(), exactFetchTimeout)
 		defer cancel()
-		data, err := assets.Raw(ctx, mgr.Media(), ref.Base)
+		data, err := assets.Raw(ctx, m, ref.Base)
 		if err != nil {
 			if fromPack {
 				return ref.Base, StatusFound, true // your folders have it even though the server does not
@@ -708,14 +709,14 @@ func probeRef(mgr *assets.Manager, ref courtroom.AssetRef) (string, AssetStatus,
 		}
 		return ref.Base, StatusFound, fromPack
 	}
-	if f, ok := assets.Resolve(context.Background(), mgr.Media(), ref.Base, ref.Type, true); ok {
+	if f, ok := assets.Resolve(context.Background(), m, ref.Base, ref.Type, true); ok {
 		return f.URL, StatusFound, fromPack
 	}
 	for _, alt := range ref.Alts {
 		if alt == "" {
 			continue
 		}
-		if f, ok := assets.Resolve(context.Background(), mgr.Media(), alt, ref.Type, true); ok {
+		if f, ok := assets.Resolve(context.Background(), m, alt, ref.Type, true); ok {
 			return f.URL, StatusFound, fromPack
 		}
 	}

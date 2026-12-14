@@ -74,7 +74,7 @@ func newBridgeRig(t *testing.T, host *bridgeFakeHost) *testRig {
 	}
 	t.Cleanup(disk.Close)
 	decoder := NewDecoder()
-	m := NewManager(ManagerDeps{Prefs: prefs, T2: t2, Disk: disk, Source: host, Decoder: decoder})
+	m := NewManager(ManagerDeps{Prefs: prefs, T2: t2, Disk: disk, Source: host, Decoder: decoder, Folders: NewFolders()})
 	t.Cleanup(m.CloseMedia)
 	return &testRig{prefs: prefs, manager: m, decoder: decoder, disk: disk, t2: t2}
 }

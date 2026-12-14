@@ -45,12 +45,13 @@ func newBGRig(t *testing.T) *bgRig {
 
 	mount := t.TempDir()
 	local := assets.NewLocalFetcher([]string{mount})
+	folders := assets.NewFolders()
+	folders.Set(local.Mounts(), nil)
 	mgr := assets.NewManager(assets.ManagerDeps{
 		Prefs: prefs, T2: t2, Disk: disk,
-		Source: local, Decoder: decoder,
+		Source: local, Decoder: decoder, Folders: folders,
 	})
 	t.Cleanup(mgr.CloseMedia)
-	mgr.SetFolders(local.Mounts(), nil)
 	sess := NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
 	sess.Background = "court"
 	room := NewCourtroom(NewURLBuilder(local.BaseURL()), mgr.Media(), mgr, sess, nil)

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 )
 
 // localRecheckMinInterval stops rapid alt-tabbing from re-asking for every missing asset each time.
@@ -16,12 +18,12 @@ const localRecheckMinInterval = 2 * time.Second
 // applyFolders mounts the player's folders for the local:// origin, which recordings, evidence images and the
 // "only use my folders" mode read through, and for every live server's asset origin when they layer over streaming.
 func (a *App) applyFolders() {
-	if a.d.Manager == nil || a.d.Prefs == nil {
+	if a.d.Folders == nil || a.d.Prefs == nil {
 		return
 	}
 	_, mounts := a.localAssets()
 	if len(mounts) == 0 {
-		a.d.Manager.SetFolders(nil, nil)
+		a.setFolders(nil, nil)
 		return
 	}
 	var origins []string
@@ -39,24 +41,33 @@ func (a *App) applyFolders() {
 			}
 		}
 	}
-	a.d.Manager.SetFolders(mounts, origins)
+	a.setFolders(mounts, origins)
+}
+
+func (a *App) setFolders(mounts, origins []string) {
+	if a.d.Folders.Set(mounts, origins) {
+		assets.ForgetMissing(a.d.Manager.Media())
+	}
+}
+
+// lookInFoldersAgain makes the next request for each folder look at the disk again, also for assets known as missing.
+func (a *App) lookInFoldersAgain() {
+	a.d.Folders.Stale()
+	assets.ForgetMissing(a.d.Manager.Media())
 }
 
 // recheckLocalFiles runs on focus gain, as the player may have just added or edited files: the next request for a
 // missing asset looks in the folders again, files already shown are checked for edits off-thread, and the Asset
 // source list's folder checks run again. It reads no disk itself.
 func (a *App) recheckLocalFiles() {
-	if a.d.Manager == nil {
-		return
-	}
-	if mounts, _, _ := a.d.Manager.FolderStatus(); len(mounts) == 0 {
+	if a.d.Folders == nil || len(a.d.Folders.Mounts()) == 0 {
 		return
 	}
 	if time.Since(a.lastLocalRecheck) < localRecheckMinInterval {
 		return
 	}
 	a.lastLocalRecheck = time.Now()
-	a.d.Manager.RecheckFolders()
+	a.lookInFoldersAgain()
 	if a.d.Store != nil { // nil only in headless tests
 		a.d.Store.ForgetMissing() // or the viewport keeps drawing placeholders without asking again
 	}
@@ -71,9 +82,9 @@ func (a *App) startFolderChangeCheck() {
 		return
 	}
 	a.folderChangeRunning = true
-	mgr := a.d.Manager
+	folders := a.d.Folders
 	go func() {
-		a.folderChangeRes <- mgr.ChangedFolderFiles()
+		a.folderChangeRes <- folders.ChangedURLs()
 		PushWake()
 	}()
 }
@@ -117,10 +128,10 @@ func (a *App) reloadChangedFiles(changed []string) {
 // It doesn't rebuild the room: buildRoom re-arms the live-roster poll, whose OOC /gas is a known server flood-kick
 // vector. It doesn't cancel queued work either, which would take live message work with it.
 func (a *App) reloadFromFolders() {
-	if a.d.Manager == nil {
+	if a.d.Folders == nil {
 		return
 	}
-	a.d.Manager.RecheckFolders()
+	a.lookInFoldersAgain()
 	a.forgetParsedINIs()
 	if a.d.Store == nil {
 		return
@@ -128,7 +139,7 @@ func (a *App) reloadFromFolders() {
 	// A missing or undecodable server copy is what a folder file is added to supply.
 	a.d.Store.ForgetMissing()
 	a.d.Store.ForgetFailed()
-	if n := a.d.Store.RemoveWhere(a.d.Manager.PackHeld); n > 0 {
+	if n := a.d.Store.RemoveWhere(a.d.Folders.HeldStem); n > 0 {
 		a.pushDebug("local folders: dropped " + strconv.Itoa(n) + " texture(s) drawn from them to reload")
 	}
 }

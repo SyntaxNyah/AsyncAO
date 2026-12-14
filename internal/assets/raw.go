@@ -11,7 +11,7 @@ import (
 // playerFiles marks the source of the player's own folders and packs, so a lookup can say a file came from them.
 type playerFiles interface{ playerFiles() }
 
-func (f *bridgeFolders) playerFiles() {}
+func (f *Folders) playerFiles() {}
 
 // Raw reads a complete URL through the media system without decoding it, waiting for it, so call it off the render
 // thread. A file found nowhere is network.ErrAssetNotFound; it is asked quietly, as no one shows a missing raw file.

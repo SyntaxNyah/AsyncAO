@@ -56,8 +56,15 @@ func newPackRig(tb testing.TB, server, pack map[string]string) *packRig {
 	pr.dir = tb.TempDir()
 	writePack(tb, pr.dir, pack)
 	pr.rig = newRig(tb, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
-	pr.rig.manager.SetFolders([]string{pr.dir}, []string{pr.origin})
+	pr.setFolders([]string{pr.dir}, []string{pr.origin})
 	return pr
+}
+
+// setFolders mounts as the interface does.
+func (pr *packRig) setFolders(mounts, origins []string) {
+	if pr.rig.folders.Set(mounts, origins) {
+		ForgetMissing(pr.rig.manager.Media())
+	}
 }
 
 func (pr *packRig) base(rel string) string { return pr.origin + rel }
@@ -112,8 +119,8 @@ func TestFolderServesCharINI(t *testing.T) {
 	if n := pr.hitsFor("/base/characters/witch/char.ini"); n != 0 {
 		t.Errorf("the server was asked %d time(s) for a file the folder holds", n)
 	}
-	if got := pr.rig.manager.Stats().MountFetches; got != 1 {
-		t.Errorf("MountFetches = %d, want 1", got)
+	if got := pr.rig.folders.Served(); got != 1 {
+		t.Errorf("Served() = %d, want 1", got)
 	}
 }
 
@@ -151,8 +158,8 @@ func TestFolderMissFallsThroughToServer(t *testing.T) {
 	if string(data) != "SERVER INI" {
 		t.Errorf("got %q, want the server's copy", data)
 	}
-	if st := pr.rig.manager.Stats(); st.MountFetches != 0 || st.NetFetches != 1 {
-		t.Errorf("MountFetches = %d, NetFetches = %d; want 0 and 1", st.MountFetches, st.NetFetches)
+	if served, fetched := pr.rig.folders.Served(), pr.rig.manager.Stats().NetFetches; served != 0 || fetched != 1 {
+		t.Errorf("Served() = %d, NetFetches = %d; want 0 and 1", served, fetched)
 	}
 }
 
@@ -251,11 +258,12 @@ func TestFileDroppedInAfterAMissIsFoundOnRecheck(t *testing.T) {
 	if err := os.Chtimes(filepath.Join(pr.dir, "characters", "witch"), later, later); err != nil {
 		t.Fatal(err)
 	}
-	pr.rig.manager.RecheckFolders()
+	pr.rig.folders.Stale()
+	ForgetMissing(pr.rig.manager.Media())
 
 	data, err := Raw(context.Background(), pr.rig.manager.Media(), url)
 	if err != nil || string(data) != "DROPPED IN" {
-		t.Fatalf("after RecheckFolders: %q, %v", data, err)
+		t.Fatalf("after looking again: %q, %v", data, err)
 	}
 	if n := pr.hitsFor("/base/characters/witch/char.ini"); n != asked {
 		t.Errorf("the web was asked again (%d → %d) for a file the folder now holds", asked, n)
@@ -294,16 +302,16 @@ func TestRawAnswersFromMemoryBeforeTheFolders(t *testing.T) {
 	)
 	url := pr.base("characters/witch/char.ini")
 	ctx := context.Background()
-	pr.rig.manager.SetFolders(nil, nil)
+	pr.setFolders(nil, nil)
 	if data, err := Raw(ctx, pr.rig.manager.Media(), url); err != nil || string(data) != "SERVER INI" {
 		t.Fatalf("priming from the server: %q, %v", data, err)
 	}
-	pr.rig.manager.SetFolders([]string{pr.dir}, []string{pr.origin})
+	pr.setFolders([]string{pr.dir}, []string{pr.origin})
 	data, err := Raw(ctx, pr.rig.manager.Media(), url)
 	if err != nil || string(data) != "SERVER INI" {
 		t.Fatalf("got %q, %v; want the copy already in memory", data, err)
 	}
-	if n := pr.rig.manager.Stats().MountFetches; n != 0 {
+	if n := pr.rig.folders.Served(); n != 0 {
 		t.Fatalf("the folders were read %d time(s) for a file memory held", n)
 	}
 }

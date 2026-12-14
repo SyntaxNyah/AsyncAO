@@ -254,12 +254,14 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	if err != nil {
 		log.Printf("learned formats won't be kept: %v", err)
 	}
+	folders := assets.NewFolders()
 	manager := assets.NewManager(assets.ManagerDeps{
 		Prefs:       prefs,
 		T2:          t2,
 		Disk:        disk,
 		Source:      client,
 		Decoder:     decoder,
+		Folders:     folders,
 		T1Contains:  store.ContainsAnimated,
 		T1Failed:    store.FailedRecently,
 		LearnedPath: learnedPath,
@@ -317,6 +319,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		Disk:             disk,
 		Client:           client,
 		Decoder:          decoder,
+		Folders:          folders,
 		Store:            store,
 		Viewport:         viewport,
 		FlushLayers:      debugMode,
@@ -337,7 +340,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		AutoMounts:       autoMounts,
 	})
 	defer app.CloseToolWindows()
-	pump := render.NewPump(store, manager, app.IsLiveBase)
+	pump := render.NewPump(store, manager, folders, app.IsLiveBase)
 	app.SetPump(pump)
 	app.SetSpriteCapBase(spriteCapBase)     // the Settings downscale sliders re-derive the cap from this live
 	uiCtx.SetDeviceScaleFactor(retinaScale) // macOS Retina: device pixel scale for text raster only (no-op off macOS)

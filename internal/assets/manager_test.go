@@ -25,6 +25,7 @@ const managerWait = 5 * time.Second
 type testRig struct {
 	prefs   *config.AssetPreferences
 	manager *Manager
+	folders *Folders
 	decoder *Decoder
 	disk    *cache.DiskCache
 	t2      *cache.ByteBudgetLRU[string, []byte]
@@ -63,19 +64,21 @@ func newRigAt(tb testing.TB, source Fetcher, localMode bool, learnedPath string)
 	tb.Cleanup(disk.Close)
 	decoder := NewDecoder()
 
+	folders := NewFolders()
+	if lf, ok := source.(*LocalFetcher); ok && localMode {
+		folders.Set(lf.Mounts(), nil)
+	}
 	m := NewManager(ManagerDeps{
 		Prefs:       prefs,
 		T2:          t2,
 		Disk:        disk,
 		Source:      source,
 		Decoder:     decoder,
+		Folders:     folders,
 		LearnedPath: learnedPath,
 	})
 	tb.Cleanup(m.CloseMedia)
-	if lf, ok := source.(*LocalFetcher); ok && localMode {
-		m.SetFolders(lf.Mounts(), nil)
-	}
-	return &testRig{prefs: prefs, manager: m, decoder: decoder, disk: disk, t2: t2}
+	return &testRig{prefs: prefs, manager: m, folders: folders, decoder: decoder, disk: disk, t2: t2}
 }
 
 // TestResolveFromLocalArchive is the load-bearing round-trip proof for the

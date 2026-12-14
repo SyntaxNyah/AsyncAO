@@ -259,7 +259,7 @@ those changes so no call site can forget them:
 |---|---|
 | `config.FormatGeneration` moves (format order, fallback toggles) | all |
 | `installAssetOrigin` (connect / reconnect / mounts change) | that origin |
-| `SetFolders` with a **different** mount set, `RecheckFolders` (focus gain, reordering the folders) | all |
+| `App.setFolders` with a **different** mount set, `App.lookInFoldersAgain` (focus gain, reordering the folders) | all |
 | Settings > Cache > **Retry missing assets** | all |
 
 The first row is not a call at all: every entry carries the format generation
@@ -338,7 +338,7 @@ changes under a page afterwards. No mounts: nothing is read.
    `extensions.json`, and never writes T3 or T2 under the server's
    URL: those would outlive the folder as the server's own content.
 3. **A folder failure is never a server failure.** A decode error sets the file
-   aside (`QuarantinePack`, cap `folderBadCap`) so the server's copy is fetched,
+   aside (`Folders.SetAside`, cap `folderBadCap`) so the server's copy is fetched,
    and never marks the server's base failed. Mounting a different set clears
    the set-aside files.
 4. **A folder change asks again for missing assets**, keeping the web's 404
@@ -353,7 +353,7 @@ rebuilding the room, because `buildRoom` re-arms the roster poll whose OOC
 `/gas` is the known flood-kick vector.
 
 **Edits.** `Folders` records each file it reads (path, modified time, size; a
-`.zip` member by its pack's). On focus gain the UI asks `ChangedFolderFiles` off
+`.zip` member by its pack's). On focus gain the UI asks `Folders.ChangedURLs` off
 the render thread and drops only the textures of files whose copy on disk
 changed, so an alt-tab with nothing edited reloads nothing.
 

@@ -25,7 +25,7 @@ import (
 // buildPumpManager wires a minimal asset manager over the given source —
 // the same shape the app uses, enough to fetch + decode + emit on Decoded().
 // localMode true = a mount-folder source; false = a real network client.
-func buildPumpManager(t *testing.T, source assets.Fetcher, localMode bool) *assets.Manager {
+func buildPumpManager(t *testing.T, source assets.Fetcher, localMode bool) (*assets.Manager, *assets.Folders) {
 	t.Helper()
 	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
 	if err != nil {
@@ -42,15 +42,16 @@ func buildPumpManager(t *testing.T, source assets.Fetcher, localMode bool) *asse
 	}
 	t.Cleanup(disk.Close)
 	decoder := assets.NewDecoder()
+	folders := assets.NewFolders()
+	if lf, ok := source.(*assets.LocalFetcher); ok && localMode {
+		folders.Set(lf.Mounts(), nil)
+	}
 	mgr := assets.NewManager(assets.ManagerDeps{
 		Prefs: prefs, T2: t2, Disk: disk,
-		Source: source, Decoder: decoder,
+		Source: source, Decoder: decoder, Folders: folders,
 	})
 	t.Cleanup(mgr.CloseMedia)
-	if lf, ok := source.(*assets.LocalFetcher); ok && localMode {
-		mgr.SetFolders(lf.Mounts(), nil)
-	}
-	return mgr
+	return mgr, folders
 }
 
 func writeTestPNG(t *testing.T, path string) {
@@ -92,7 +93,7 @@ func TestPumpUploadsPrefetchByBase(t *testing.T) {
 	rel, _ := strings.CutPrefix(base, origin)
 	writeTestPNG(t, filepath.Join(dir, filepath.FromSlash(rel+config.ExtPNG)))
 
-	mgr := buildPumpManager(t, local, true)
+	mgr, folders := buildPumpManager(t, local, true)
 	// The default probe list is webp-only; this fixture is PNG, so seed the host's
 	// learned format (what a real extensions.json / a prior learned hit provides).
 	mgr.AllowFormats(local.BaseURL(), map[assets.AssetType]string{assets.AssetTypeCharSprite: config.ExtPNG})
@@ -102,7 +103,7 @@ func TestPumpUploadsPrefetchByBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Purge()
-	pump := NewPump(store, mgr, nil)
+	pump := NewPump(store, mgr, folders, nil)
 
 	mgr.Media().Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (warm-gate prefetch)
 
@@ -138,13 +139,13 @@ func TestPumpTransientErrorsDontPin(t *testing.T) {
 	}))
 	defer srvCorrupt.Close()
 
-	mgr := buildPumpManager(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
+	mgr, folders := buildPumpManager(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	store, err := NewTextureStoreBudget(ren, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Purge()
-	pump := NewPump(store, mgr, nil)
+	pump := NewPump(store, mgr, folders, nil)
 
 	// Sick origin: the fetch (with its bounded retry) fails at the network
 	// stage → counted as a failed fetch, NOT pinned.
@@ -189,13 +190,13 @@ func TestPumpUndecodableReportsMissing(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	mgr := buildPumpManager(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
+	mgr, folders := buildPumpManager(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	store, err := NewTextureStoreBudget(ren, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Purge()
-	pump := NewPump(store, mgr, nil)
+	pump := NewPump(store, mgr, folders, nil)
 
 	base := srv.URL + "/characters/patty/(a)embarrassed"
 	mgr.Media().Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)

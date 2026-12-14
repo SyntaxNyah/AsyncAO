@@ -11,6 +11,8 @@ import (
 type Pump struct {
 	store *TextureStore
 	mgr   *assets.Manager
+	// folders sets aside the player's files that don't decode.
+	folders *assets.Folders
 	// carry holds budget-deferred uploads; each still holds its request, so the media system's claim limit bounds it.
 	carry []assets.Delivery
 	// IsLive reports whether a base belongs to the message on screen, which bypasses the budget.
@@ -30,11 +32,11 @@ func (p *Pump) Stats() PumpStats {
 	return PumpStats{UploadErrs: p.uploadErrs.Load()}
 }
 
-func NewPump(store *TextureStore, mgr *assets.Manager, isLive func(base string) bool) *Pump {
+func NewPump(store *TextureStore, mgr *assets.Manager, folders *assets.Folders, isLive func(base string) bool) *Pump {
 	if isLive == nil {
 		isLive = func(string) bool { return false }
 	}
-	return &Pump{store: store, mgr: mgr, IsLive: isLive}
+	return &Pump{store: store, mgr: mgr, folders: folders, IsLive: isLive}
 }
 
 // Frame uploads pending decodes within budget; render thread only.
@@ -59,7 +61,7 @@ func (p *Pump) Frame() {
 			}
 			// d.Base is the server's URL even for pack bytes, so MarkFailed would hide the server's good copy.
 			if d.Err != nil && d.FromPack {
-				if p.mgr.QuarantinePack(d.URL) {
+				if p.folders.SetAside(d.URL) {
 					log.Printf("render: local pack file %s failed to decode (%v) — using the server's copy instead", d.URL, d.Err)
 				}
 				// A partial page left resident after the full set fails would stop the server's copy being fetched.
