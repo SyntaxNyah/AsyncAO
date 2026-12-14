@@ -4,6 +4,58 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.3.0-rc.2 - 2026-12-14
+
+The second test build for v2.3.0. Only players with **Include pre-releases**
+switched on get this update. It brings a new server list, makes the Wardrobe the
+character select, and adds windows for commands and server settings.
+
+### Before you update
+- **The Phone Book page is gone.** Your saved servers are in the server list
+  itself now, and so is connecting by address.
+- **Rehearsal mode is gone.**
+- **The Wardrobe's icon size setting is gone.** Icons are always as large as in
+  the character select.
+- **The courtroom's Character button is gone.** The Wardrobe button, the hotkey
+  and the Extras menu open the same window.
+
+### Server list
+- **Saved servers, public servers and connecting by address are in one list.**
+  Settings ▸ General ▸ Server list chooses whether saved or public servers come
+  first.
+- A click shows a server's whole description. A second click or **Join** joins it,
+  and pressing the button again while it connects stops that.
+- Put saved servers in order by dragging them, or with Alt+Up and Alt+Down. Copy
+  them as text to share them, and add servers from copied text.
+- The search looks at names, descriptions and addresses.
+- Servers AsyncAO cannot connect to are hidden until you ask for them.
+- Servers you visited are remembered, and shown when the public list does not
+  load.
+
+### Characters
+- **The Wardrobe is now the character select.** It lists the server's characters
+  next to its iniswaps and your own folders. One click takes a free character; a
+  double-click on a taken one wears it as an iniswap. Themes with their own
+  character select keep it.
+- Settings ▸ General ▸ Wardrobe ▸ Opens on chooses between the server's characters
+  and your favourites.
+- **Take off an iniswap with one click**, on the X of the courtroom's Wardrobe
+  button or in the Wardrobe.
+
+### Commands and settings
+These windows are in the Extras menu and stay open beside the courtroom.
+
+- **Quick commands**, on every server: your macros as buttons, with your favourite
+  and last used commands. **New** lets you pick a command and keep it as a button.
+  What you leave empty is asked for when you press it.
+- **Export** copies your quick commands as text and **Import** adds them from text.
+  Commands that may hold a password, and the keys, are left out.
+- **Commands**: every command you may use, with a field for each thing it needs,
+  and the server's answer. It needs a server that sends its command list, such as
+  Akashi 2.1.0 or a recent Nyathena.
+- **Server settings**: the settings of your area and of the server in one form, as
+  far as you may see them. It needs Akashi 2.1.0.
+
 ## v2.3.0-rc.1 - 2026-12-14
 
 A test build for v2.3.0. Only players with **Include pre-releases** switched on
