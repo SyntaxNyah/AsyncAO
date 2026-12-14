@@ -1445,6 +1445,7 @@ func (a *App) Background(dt time.Duration) {
 	a.keepActiveAssetsWarm()
 	a.keepSceneAssetsWarm() // the un-drawn stage must survive the burst too
 	a.d.Store.DrainDestroyQueue()
+	a.ctx.Ren.Submit() // no Present follows, which would free the graphics memory of what was dropped
 }
 
 // noteOverlayStart wakes the renderer the moment a screen effect is triggered while nothing is drawn.

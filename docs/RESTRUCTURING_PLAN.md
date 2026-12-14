@@ -171,6 +171,8 @@ in **Status**. Update Status in the same commit that completes a step.
       - [x] the rest: `assets.Cache` and `assets.Results`, each counting its own. `cmd/asyncao/main.go` builds the parts
             and `assets.NewMedia` joins them, rather than `main.go` listing sources and formats itself: the tests then run
             the order the client runs, through `assets/assetstest`
+  - [x] a minimized client grew to several GB (found 2026-12-14): Direct3D 11 frees dropped textures only at a flush or a
+        `Present`, so `App.Background` now flushes
   - [ ] off-thread texture preparation: waits for the renderer overhaul (decided 2026-11-02). See below
   - [x] a sprite sometimes shows its old animation for a frame before the right one (reported 2026-11-01): the wait gate
         released on a first frame or a reduced page. The speaker's sprites now wait for every frame; a pair partner's still

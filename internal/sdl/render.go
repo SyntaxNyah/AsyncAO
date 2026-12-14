@@ -1,7 +1,26 @@
 package sdl
 
 /*
+#ifdef _WIN32
+#define COBJMACROS
+#include <d3d11.h>
+#endif
 #include <SDL3/SDL.h>
+
+// SDL_FlushRenderer hands the queued draws to Direct3D but does not flush Direct3D itself.
+static void asyncaoSubmit(SDL_Renderer *renderer) {
+	SDL_FlushRenderer(renderer);
+#ifdef _WIN32
+	ID3D11Device *device = SDL_GetPointerProperty(SDL_GetRendererProperties(renderer),
+		SDL_PROP_RENDERER_D3D11_DEVICE_POINTER, NULL);
+	if (device) {
+		ID3D11DeviceContext *context = NULL;
+		ID3D11Device_GetImmediateContext(device, &context);
+		ID3D11DeviceContext_Flush(context);
+		ID3D11DeviceContext_Release(context);
+	}
+#endif
+}
 
 static SDL_Renderer *asyncaoCreateRenderer(SDL_Window *window, bool software) {
 	return SDL_CreateRenderer(window, software ? SDL_SOFTWARE_RENDERER : NULL);
@@ -203,6 +222,10 @@ func (r *Renderer) Destroy() error {
 	C.SDL_DestroyRenderer(r.c())
 	return nil
 }
+
+// Submit sends the renderer's pending work to the graphics card without showing a frame. Direct3D 11 frees destroyed
+// textures and the copies made for uploads only at a flush or a Present, so work done between frames needs one.
+func (r *Renderer) Submit() { C.asyncaoSubmit(r.c()) }
 
 // GetInfo reports the renderer's name and the texture formats it accepts.
 func (r *Renderer) GetInfo() (RendererInfo, error) {
