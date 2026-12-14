@@ -62,12 +62,12 @@ func newCourtroomRig(t testing.TB) (*Courtroom, *Session, *sentRecorder, *audioR
 	t.Helper()
 	mount := t.TempDir()
 	local := assets.NewLocalFetcher([]string{mount})
-	mgr := assetstest.New(t, nil, local, mount).Manager
+	p := assetstest.New(t, nil, local, mount)
 
 	rec := &sentRecorder{}
 	sess := NewSession(rec.send, "test-hdid")
 	audio := &audioRecorder{}
-	room := NewCourtroom(NewURLBuilder(local.BaseURL()), mgr.Media(), mgr, sess, audio)
+	room := NewCourtroom(NewURLBuilder(local.BaseURL()), p.Media, p.Cache, sess, audio)
 	return room, sess, rec, audio
 }
 

@@ -141,7 +141,7 @@ in **Status**. Update Status in the same commit that completes a step.
             collection) and APNG decodes one frame at a time (`assets/apng.go`, output identical to `kettek/apng`):
             same burst, peak ~220 → ~155 MiB, heap after it ~85 → 18 MiB, 2.2 → 2.0 s
       - [ ] still open: a profile from the real client
-    - [ ] move callers (decided 2026-11-15): callers call `media.Manager` directly with keys from small assets helpers,
+    - [x] move callers (decided 2026-11-15): callers call `media.Manager` directly with keys from small assets helpers,
           and the bridge goes at the end. Order: `Pump` on `TakeResults`, then courtroom, screens, theme and audio;
           music streaming after them
       - [x] `Pump` on `TakeResults`: images decode on the Compute worker holding the request, and an animation's opening
@@ -161,14 +161,16 @@ in **Status**. Update Status in the same commit that completes a step.
             downloading or held in memory (.zip packs) is decoded on its own goroutine into an SDL audio stream on the
             music track, ahead of playback, reopening at each loop so loops stay gapless; a download that falls behind
             pauses only the music. No track is held whole in memory
-    - [ ] delete the bridge (decided 2026-11-15): `assets.Manager` goes; `assets` exports the parts (formats, the T2 and
-          disk sources, the web fetcher with offline and archive handling, the folders source, the hooks, learned.json)
-          and `cmd/asyncao/main.go` wires `media.Manager` from them. One commit per group:
+    - [x] delete the bridge (decided 2026-11-15, done 2026-12-14): `assets.Manager` is gone. One commit per group:
       - [x] raw lookups: `assets.Raw` (a raw key) and `assets.Resolve` (a chain on a raw key; `media.Unlisted` also asks
             the formats the host's list leaves out) replace `FetchRaw` and `ResolveRaw*`; `media.Manager.Load` is `Get`
             plus `Asset.Wait`, which also returns when the media system stops, and `Asset.Hit` says which file answered
-      - [ ] settings pass-throughs, folders, learned formats and hosts, stats
-      - [ ] the wiring moves to `main.go` and the bridge goes
+      - [x] settings pass-throughs: callers reach the decoder, the client and the caches directly
+      - [x] folders: `assets.Folders`, also what sets a file aside that doesn't decode
+      - [x] learned formats and hosts: `assets.Hosts`; offline and the replay archive: `assets.Web`
+      - [x] the rest: `assets.Cache` and `assets.Results`, each counting its own. `cmd/asyncao/main.go` builds the parts
+            and `assets.NewMedia` joins them, rather than `main.go` listing sources and formats itself: the tests then run
+            the order the client runs, through `assets/assetstest`
   - [ ] off-thread texture preparation: waits for the renderer overhaul (decided 2026-11-02). See below
   - [x] a sprite sometimes shows its old animation for a frame before the right one (reported 2026-11-01): the wait gate
         released on a first frame or a reduced page. The speaker's sprites now wait for every frame; a pair partner's still

@@ -408,7 +408,7 @@ func (c *Client) ForgetNotFound(url string) {
 	c.notFound.Remove(url)
 }
 
-// ClearNotFound forgets every 404; Settings pairs it with the manager's conclusive-miss memory.
+// ClearNotFound forgets every 404; Settings pairs it with assets.Hosts.ForgetMissing.
 func (c *Client) ClearNotFound() {
 	c.notFound.Purge()
 }

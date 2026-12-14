@@ -30,7 +30,7 @@ func (a *App) backgroundDesign(url string) (*theme.INI, bool) {
 	if design, ok := a.bgDesigns[url]; ok {
 		return design, true
 	}
-	if a.bgDesignReading[url] || len(a.bgDesignReading) >= bgDesignReads || a.d.Manager == nil {
+	if a.bgDesignReading[url] || len(a.bgDesignReading) >= bgDesignReads || a.d.Media == nil {
 		return nil, false
 	}
 	if a.bgDesignReading == nil {
@@ -38,13 +38,13 @@ func (a *App) backgroundDesign(url string) (*theme.INI, bool) {
 		a.bgDesignRes = make(chan bgDesignRead, bgDesignReads)
 	}
 	a.bgDesignReading[url] = true
-	mgr, res := a.d.Manager, a.bgDesignRes
+	mgr, res := a.d.Media, a.bgDesignRes
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), bgDesignTimeout)
 		defer cancel()
 		var design *theme.INI
 		// Layered: a pack in the user's own folders ships its design.ini beside its art.
-		if data, err := assets.Raw(ctx, mgr.Media(), url); err == nil {
+		if data, err := assets.Raw(ctx, mgr, url); err == nil {
 			design, _ = theme.ParseINI(bytes.NewReader(data))
 		}
 		res <- bgDesignRead{url, design}

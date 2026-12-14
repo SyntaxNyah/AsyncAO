@@ -39,7 +39,7 @@ func TestCharMetaStaleMarkerRefetches(t *testing.T) {
 		t.Fatal("a re-armed fetch must still be an in-flight marker, not settled")
 	}
 
-	// Drain the two in-flight fetch results so the goroutines read a.d.Manager
+	// Drain the two in-flight fetch results so the goroutines read a.d.Media
 	// BEFORE teardown (a fetch that runs after cleanup reads a torn-down Manager
 	// and panics). Local-mode fetch of a non-http origin settles immediately.
 	deadline := time.After(5 * time.Second)

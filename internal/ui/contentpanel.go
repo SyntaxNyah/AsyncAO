@@ -398,7 +398,7 @@ func (a *App) useLocalSetupPath() {
 		return // empty input: nothing to set
 	}
 	_, mounts := a.d.Prefs.LocalAssets()
-	a.saveMounts(append(mounts, path)) // pushes the new overlay into the Manager
+	a.saveMounts(append(mounts, path)) // mounts the new folder
 	s.originLocal = a.mountOrigin()    // recompute against the now-configured base
 	s.localSetupInput = ""
 	s.localSetupOpen = false

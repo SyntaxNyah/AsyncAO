@@ -318,8 +318,8 @@ func newWarmHarness(t *testing.T) (*App, *render.TextureStore) {
 		for {
 			releaseDeliveries(a)
 			select {
-			case <-a.d.Manager.Audio():
-			case <-a.d.Manager.Warnings():
+			case <-a.d.Results.Audio():
+			case <-a.d.Results.Warnings():
 			case <-stopDrain:
 				return
 			case <-time.After(time.Millisecond):

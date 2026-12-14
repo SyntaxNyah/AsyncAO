@@ -174,7 +174,7 @@ func TestContentFullChainProbeFindsPNG(t *testing.T) {
 	// from T2 (already fetched) so the wire count does NOT grow.
 	base := rec.Origin + "characters/phoenix/(a)normal"
 	before := probeCount("/characters/phoenix/(a)normal.png")
-	if _, ok := assets.Resolve(context.Background(), a.d.Manager.Media(), base, assets.AssetTypeCharSprite, false); !ok {
+	if _, ok := assets.Resolve(context.Background(), a.d.Media, base, assets.AssetTypeCharSprite, false); !ok {
 		t.Fatal("learned-first lookup should still find the .png sprite")
 	}
 	if got := probeCount("/characters/phoenix/(a)normal.png"); got != before {
@@ -259,7 +259,7 @@ func TestContentSeedLocalMountResolves(t *testing.T) {
 	// mounted .png sprite must resolve through the full-chain walk against the
 	// local mounts (the seed path correctly skips a non-http origin).
 	ref := charSpriteRef(t, origin, "Phoenix", "normal")
-	url, status, _ := probeRef(a.d.Manager.Media(), a.d.Folders, ref)
+	url, status, _ := probeRef(a.d.Media, a.d.Folders, ref)
 	if status != StatusFound {
 		t.Fatalf("mounted .png sprite status = %v, want found (probe must honor local mounts)", status)
 	}
@@ -320,7 +320,7 @@ func TestExportSeedBeforeWarm(t *testing.T) {
 	mu.Lock()
 	asked = nil
 	mu.Unlock()
-	assets.Resolve(context.Background(), a.d.Manager.Media(), origin+"characters/x/(a)y", assets.AssetTypeCharSprite, false)
+	assets.Resolve(context.Background(), a.d.Media, origin+"characters/x/(a)y", assets.AssetTypeCharSprite, false)
 	mu.Lock()
 	defer mu.Unlock()
 	if len(asked) == 0 || asked[0] != "/characters/x/(a)y"+config.ExtGIF {

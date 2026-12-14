@@ -11,11 +11,11 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 )
 
-// TestManagerDeliveryNotify pins the decode-delivery wake hook (the
+// TestADecodeWakesTheFrameLoop pins the decode-delivery wake hook (the
 // experimental event-driven render loop's doorbell): the callback fires when a
 // prefetched asset lands on the Decoded channel, so a parked loop uploads it
 // immediately instead of waiting out an idle tick.
-func TestManagerDeliveryNotify(t *testing.T) {
+func TestADecodeWakesTheFrameLoop(t *testing.T) {
 	dir := t.TempDir()
 	full := filepath.Join(dir, "characters", "witch", "emotions", "button1_off.png")
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -28,16 +28,16 @@ func TestManagerDeliveryNotify(t *testing.T) {
 	local := NewLocalFetcher([]string{dir})
 	rig := newRig(t, local, true)
 	wakes := make(chan struct{}, 8)
-	rig.manager.SetDeliveryNotify(func() {
+	rig.wake = func() {
 		select {
 		case wakes <- struct{}{}:
 		default:
 		}
-	})
+	}
 
 	base := local.BaseURL() + "characters/witch/emotions/button1_off"
 	rig.hosts.AllowFormats(local.BaseURL(), map[AssetType]string{AssetTypeEmoteButton: config.ExtPNG})
-	rig.manager.Media().Get(ChainKey(base, AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (test)
+	rig.media.Get(ChainKey(base, AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (test)
 
 	deadline := time.After(managerWait)
 	select {

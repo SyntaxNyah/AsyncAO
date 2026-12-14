@@ -82,9 +82,9 @@ func TestPumpUploadsPrefetchByBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Purge()
-	pump := NewPump(store, p.Manager, p.Folders, nil)
+	pump := NewPump(store, p.Results, p.Cache, p.Folders, nil)
 
-	p.Manager.Media().Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (warm-gate prefetch)
+	p.Media.Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (warm-gate prefetch)
 
 	// Pump every "frame" until the async decode lands in T1 — the same loop the
 	// export's warm phase runs (Pump.Frame() takes the waiting deliveries each frame).
@@ -124,18 +124,18 @@ func TestPumpTransientErrorsDontPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Purge()
-	pump := NewPump(store, p.Manager, p.Folders, nil)
+	pump := NewPump(store, p.Results, p.Cache, p.Folders, nil)
 
 	// Sick origin: the fetch (with its bounded retry) fails at the network
 	// stage → counted as a failed fetch, NOT pinned.
 	sick := srvSick.URL + "/characters/witch/(a)sick"
-	p.Manager.Media().Get(assets.ChainKey(sick, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)
+	p.Media.Get(assets.ChainKey(sick, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)
 	deadline := time.Now().Add(5 * time.Second)
-	for p.Manager.Stats().Failed == 0 && time.Now().Before(deadline) {
+	for p.Results.Failed() == 0 && time.Now().Before(deadline) {
 		pump.Frame()
 		time.Sleep(5 * time.Millisecond)
 	}
-	if p.Manager.Stats().Failed == 0 {
+	if p.Results.Failed() == 0 {
 		t.Fatal("the network failure was never counted")
 	}
 	if store.FailedRecently(sick) {
@@ -144,7 +144,7 @@ func TestPumpTransientErrorsDontPin(t *testing.T) {
 
 	// Corrupt bytes: a genuine decode failure still pins (the cache's job).
 	corrupt := srvCorrupt.URL + "/characters/witch/(a)corrupt"
-	p.Manager.Media().Get(assets.ChainKey(corrupt, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)
+	p.Media.Get(assets.ChainKey(corrupt, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)
 	deadline = time.Now().Add(5 * time.Second)
 	for !store.FailedRecently(corrupt) && time.Now().Before(deadline) {
 		pump.Frame()
@@ -175,15 +175,15 @@ func TestPumpUndecodableReportsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Purge()
-	pump := NewPump(store, p.Manager, p.Folders, nil)
+	pump := NewPump(store, p.Results, p.Cache, p.Folders, nil)
 
 	base := srv.URL + "/characters/patty/(a)embarrassed"
-	p.Manager.Media().Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)
+	p.Media.Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (test)
 	deadline := time.Now().Add(waitLimit)
 	for time.Now().Before(deadline) {
 		pump.Frame()
 		select {
-		case w := <-p.Manager.Warnings():
+		case w := <-p.Results.Warnings():
 			if w.Base != base || w.Type != assets.AssetTypeCharSprite {
 				t.Fatalf("warning for %q (%v), want %q as a character sprite", w.Base, w.Type, base)
 			}

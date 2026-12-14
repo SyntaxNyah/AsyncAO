@@ -89,11 +89,3 @@ func (p *sceneryPin) get(file string) ([]byte, bool) {
 	data, ok := p.files[file]
 	return data, ok
 }
-
-// PinScenery keeps the files under folder, a room's background folder, in memory until another room's replaces it.
-func (m *Manager) PinScenery(folder string) {
-	if m == nil || m.bridge == nil || folder == "" {
-		return
-	}
-	m.bridge.pin.pin(folder)
-}

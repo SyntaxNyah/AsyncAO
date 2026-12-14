@@ -33,7 +33,7 @@ func TestSelectedEmoteButtonWithoutOnArtLoadsItsOffArt(t *testing.T) {
 		}
 		for drained := false; !drained; {
 			select {
-			case <-a.d.Manager.Warnings():
+			case <-a.d.Results.Warnings():
 			default:
 				drained = true
 			}

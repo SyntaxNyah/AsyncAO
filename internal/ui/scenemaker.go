@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -241,7 +242,7 @@ func (a *App) makerPreviewKeyFor(sel int) makerPreviewKey {
 // ensureMakerPreview rebuilds the preview-pane room only when the origin, selection or the line's visual identity
 // changed. It feeds the background context, then the selected message.
 func (a *App) ensureMakerPreview() {
-	if a.makerScene == nil || a.d.Manager == nil {
+	if a.makerScene == nil || a.d.Media == nil {
 		return
 	}
 	sel := a.makerSel
@@ -640,7 +641,7 @@ func (a *App) exportSceneArchive(scene *sceneRecording, name string) {
 	a.makerExporting = true
 	a.warnLine = "Exporting self-contained archive… downloading assets (this can take a moment)."
 	a.warnAt = time.Now()
-	mgr, folders := a.d.Manager, a.d.Folders
+	mgr, folders := a.d.Media, a.d.Folders
 	ch := a.makerExportCh
 	go func() {
 		if !asked {
@@ -662,7 +663,7 @@ type makerExportOutcome struct {
 
 // runArchiveExport (off-thread) writes every asset the scene needs into recordings\<stem>\ plus a bundled
 // .aorec, and returns a status line for the UI.
-func runArchiveExport(mgr *assets.Manager, scene *sceneRecording, stem string) string {
+func runArchiveExport(mgr *media.Manager, scene *sceneRecording, stem string) string {
 	dir := recordingsDir()
 	if dir == "" {
 		return "Export failed: no recordings folder."

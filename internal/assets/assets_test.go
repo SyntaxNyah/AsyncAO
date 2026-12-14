@@ -24,18 +24,24 @@ const managerWait = 5 * time.Second
 // testRig wires a full pipeline against an httptest server.
 type testRig struct {
 	prefs   *config.AssetPreferences
-	manager *Manager
-	folders *Folders
-	web     *Web
-	hosts   *Hosts
-	decoder *Decoder
-	disk    *cache.DiskCache
-	t2      *cache.ByteBudgetLRU[string, []byte]
+	media   *media.Manager
+	stop    func()
+	cache   *Cache
+	results *Results
+	// uploaded and wake may be set before anything is asked.
+	uploaded func(string) bool
+	wake     func()
+	folders  *Folders
+	web      *Web
+	hosts    *Hosts
+	decoder  *Decoder
+	disk     *cache.DiskCache
+	t2       *cache.ByteBudgetLRU[string, []byte]
 	// pending holds pages taken from the media system but not yet read, as TakeDeliveries hands over all at once.
 	pending []DecodedAsset
 }
 
-// newRig builds a Manager on source; localMode mounts a LocalFetcher source's folders, as "only use my folders" does.
+// newRig builds the pipeline on source; localMode mounts a LocalFetcher source's folders, as "only use my folders" does.
 func newTestPrefs(tb testing.TB) *config.AssetPreferences {
 	tb.Helper()
 	p, err := config.New(filepath.Join(tb.TempDir(), config.PrefsFileName))
@@ -72,17 +78,24 @@ func newRigAt(tb testing.TB, source Fetcher, localMode bool, learnedPath string)
 	}
 	web := NewWeb(source)
 	hosts := NewHosts(web, learnedPath)
-	m := NewManager(ManagerDeps{
-		Prefs:   prefs,
-		T2:      t2,
-		Disk:    disk,
-		Web:     web,
-		Hosts:   hosts,
-		Decoder: decoder,
-		Folders: folders,
+	r := &testRig{prefs: prefs, folders: folders, web: web, hosts: hosts, decoder: decoder, disk: disk, t2: t2, cache: NewCache(t2, disk)}
+	r.results = NewResults(func() {
+		if r.wake != nil {
+			r.wake()
+		}
 	})
-	tb.Cleanup(m.CloseMedia)
-	return &testRig{prefs: prefs, manager: m, folders: folders, web: web, hosts: hosts, decoder: decoder, disk: disk, t2: t2}
+	r.media, r.stop = NewMedia(Parts{
+		Prefs:    prefs,
+		Cache:    r.cache,
+		Results:  r.results,
+		Uploaded: func(url string) bool { return r.uploaded != nil && r.uploaded(url) },
+		Web:      web,
+		Hosts:    hosts,
+		Decoder:  decoder,
+		Folders:  folders,
+	})
+	tb.Cleanup(r.stop)
+	return r
 }
 
 // TestResolveFromLocalArchive is the load-bearing round-trip proof for the
@@ -111,7 +124,7 @@ func TestResolveFromLocalArchive(t *testing.T) {
 	// to (export/replay symmetry).
 	write("characters/Phoenix/(a)normal.webp", []byte("WEBP"))
 	base := local.BaseURL() + "characters/Phoenix/(a)normal"
-	found, ok := Resolve(context.Background(), rig.manager.Media(), base, AssetTypeCharSprite, false)
+	found, ok := Resolve(context.Background(), rig.media, base, AssetTypeCharSprite, false)
 	url, data := found.URL, found.Data
 	if !ok || url != base+config.ExtWebP || string(data) != "WEBP" {
 		t.Fatalf("webp archive asset not resolved: ok=%v url=%q", ok, url)
@@ -124,7 +137,7 @@ func TestResolveFromLocalArchive(t *testing.T) {
 	// host nothing.
 	write("characters/Edgeworth/(a)normal.png", []byte("PNG"))
 	pbase := local.BaseURL() + "characters/Edgeworth/(a)normal"
-	if f, ok := Resolve(context.Background(), rig.manager.Media(), pbase, AssetTypeCharSprite, false); !ok || string(f.Data) != "PNG" {
+	if f, ok := Resolve(context.Background(), rig.media, pbase, AssetTypeCharSprite, false); !ok || string(f.Data) != "PNG" {
 		t.Fatalf("folder .png not resolved: ok=%v url=%q", ok, f.URL)
 	}
 	if n := rig.hosts.Learned(); n != 0 {
@@ -179,9 +192,9 @@ func (r *testRig) takeDecoded(wait time.Duration) (DecodedAsset, bool) {
 			r.pending = r.pending[1:]
 			return d, true
 		}
-		r.manager.TakeDeliveries(func(d Delivery) {
+		r.results.Take(func(d Delivery) {
 			r.pending = append(r.pending, d.DecodedAsset)
-			r.manager.Done(d)
+			r.results.Done(d)
 		})
 		if len(r.pending) == 0 {
 			if !time.Now().Before(deadline) {
@@ -201,10 +214,10 @@ func waitDecoded(t *testing.T, r *testRig) DecodedAsset {
 	return d
 }
 
-func waitWarning(t *testing.T, m *Manager) Warning {
+func waitWarning(t *testing.T, r *testRig) Warning {
 	t.Helper()
 	select {
-	case w := <-m.Warnings():
+	case w := <-r.results.Warnings():
 		return w
 	case <-time.After(managerWait):
 		t.Fatal("no warning delivered")
@@ -215,7 +228,7 @@ func waitWarning(t *testing.T, m *Manager) Warning {
 // TestManagerWebPOnlyServerOneProbePerAsset is integration scenario §15.1:
 // fallbacks OFF against a server shipping the preferred format — probe count
 // must equal asset count exactly. (Payloads carry PNG magic so the test
-// runs without CGO; the manager sniffs payloads, never extensions.)
+// runs without CGO; the decoder sniffs payloads, never extensions.)
 func TestManagerWebPOnlyServerOneProbePerAsset(t *testing.T) {
 	sprite := encodePNG(t, 8, 8, color.RGBA{G: 255, A: 255})
 	cs := newCountingServer(t, map[string][]byte{
@@ -234,7 +247,7 @@ func TestManagerWebPOnlyServerOneProbePerAsset(t *testing.T) {
 		{cs.srv.URL + "/background/court/defenseempty", AssetTypeBackground},
 	}
 	for _, b := range bases {
-		rig.manager.Media().Get(ChainKey(b.base, b.typ), media.Now, 0) // AssetType: mixed (test)
+		rig.media.Get(ChainKey(b.base, b.typ), media.Now, 0) // AssetType: mixed (test)
 	}
 	for range bases {
 		d := waitDecoded(t, rig)
@@ -266,9 +279,9 @@ func TestManagerT1ShortCircuitUsesBaseKey(t *testing.T) {
 	// Simulate the render side: textures land keyed by base. Safe to set
 	// post-construction (same package, before any Prefetch).
 	resident := map[string]bool{}
-	rig.manager.t1Contains = func(key string) bool { return resident[key] }
+	rig.uploaded = func(key string) bool { return resident[key] }
 
-	rig.manager.Media().Get(ChainKey(base, AssetTypeCharIcon), media.Now, 0) // AssetType: CharIcon
+	rig.media.Get(ChainKey(base, AssetTypeCharIcon), media.Now, 0) // AssetType: CharIcon
 	d := waitDecoded(t, rig)
 	if d.Err != nil {
 		t.Fatalf("decode error: %v", d.Err)
@@ -285,11 +298,11 @@ func TestManagerT1ShortCircuitUsesBaseKey(t *testing.T) {
 	// keeps the test deterministic while the probe/decode assertions
 	// below still pin the actual contract.
 	deadline := time.Now().Add(managerWait)
-	for rig.manager.Stats().T1Hits == 0 {
+	for rig.results.Uploaded() == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("T1 short-circuit never hit for a resident base")
 		}
-		rig.manager.Media().Get(ChainKey(base, AssetTypeCharIcon), media.Now, 0) // AssetType: CharIcon
+		rig.media.Get(ChainKey(base, AssetTypeCharIcon), media.Now, 0) // AssetType: CharIcon
 		time.Sleep(5 * time.Millisecond)
 	}
 	if got := cs.total(); got != firstLoad {
@@ -316,9 +329,9 @@ func TestManagerUnprefixedSpriteFallback(t *testing.T) {
 	bare := cs.srv.URL + "/characters/tung/1"
 
 	resident := map[string]bool{}
-	rig.manager.t1Contains = func(key string) bool { return resident[key] }
+	rig.uploaded = func(key string) bool { return resident[key] }
 
-	rig.manager.Media().Get(ChainKey(primary, AssetTypeCharSprite), media.Now, 0, []string{bare}...) // AssetType: CharSprite
+	rig.media.Get(ChainKey(primary, AssetTypeCharSprite), media.Now, 0, []string{bare}...) // AssetType: CharSprite
 	d := waitDecoded(t, rig)
 	if d.Err != nil {
 		t.Fatalf("decode error: %v", d.Err)
@@ -335,11 +348,11 @@ func TestManagerUnprefixedSpriteFallback(t *testing.T) {
 	// dedupes away without consulting T1, and slow CI runners hit that window.
 	resident[primary] = true
 	deadline := time.Now().Add(managerWait)
-	for rig.manager.Stats().T1Hits == 0 {
+	for rig.results.Uploaded() == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("T1 short-circuit never hit for the resident primary base")
 		}
-		rig.manager.Media().Get(ChainKey(primary, AssetTypeCharSprite), media.Now, 0, []string{bare}...) // AssetType: CharSprite
+		rig.media.Get(ChainKey(primary, AssetTypeCharSprite), media.Now, 0, []string{bare}...) // AssetType: CharSprite
 		time.Sleep(5 * time.Millisecond)
 	}
 	if got := cs.total(); got != firstLoad {
@@ -365,7 +378,7 @@ func TestManagerPrefetchChain(t *testing.T) {
 		cs.srv.URL + "/misc/yttd/chatbox", // duplicate: skipped, no re-probe
 	}
 
-	rig.manager.Media().Get(ChainKey(identity, AssetTypeMisc), media.Now, 0, alts...) // AssetType: Misc (test chain)
+	rig.media.Get(ChainKey(identity, AssetTypeMisc), media.Now, 0, alts...) // AssetType: Misc (test chain)
 	d := waitDecoded(t, rig)
 	if d.Err != nil {
 		t.Fatalf("decode error: %v", d.Err)
@@ -385,9 +398,9 @@ func TestManagerAudioBypassesDecode(t *testing.T) {
 	})
 	rig := newRig(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 
-	rig.manager.Media().Get(ChainKey(cs.srv.URL+"/sounds/blips/male", AssetTypeBlip), media.Now, 0) // AssetType: Blip
+	rig.media.Get(ChainKey(cs.srv.URL+"/sounds/blips/male", AssetTypeBlip), media.Now, 0) // AssetType: Blip
 	select {
-	case a := <-rig.manager.Audio():
+	case a := <-rig.results.Audio():
 		if string(a.Data) != string(opus) {
 			t.Error("audio payload mangled")
 		}
@@ -435,7 +448,7 @@ func TestManagerLocalMounts(t *testing.T) {
 	rig := newRig(t, local, true)
 	origin := local.BaseURL()
 
-	rig.manager.Media().Get(ChainKey(origin+"characters/phoenix/(a)normal", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	rig.media.Get(ChainKey(origin+"characters/phoenix/(a)normal", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	d := waitDecoded(t, rig)
 	if d.Err != nil {
 		t.Fatalf("local decode error: %v", d.Err)
@@ -445,7 +458,7 @@ func TestManagerLocalMounts(t *testing.T) {
 	}
 	d.Asset.Release()
 
-	rig.manager.Media().Get(ChainKey(origin+"characters/phoenix/(b)normal", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	rig.media.Get(ChainKey(origin+"characters/phoenix/(b)normal", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	d = waitDecoded(t, rig)
 	if d.Err != nil {
 		t.Fatalf("local decode error: %v", d.Err)
@@ -456,8 +469,8 @@ func TestManagerLocalMounts(t *testing.T) {
 	d.Asset.Release()
 
 	// Missing asset → the same §4 warning machinery.
-	rig.manager.Media().Get(ChainKey(origin+"characters/phoenix/(a)void", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
-	w := waitWarning(t, rig.manager)
+	rig.media.Get(ChainKey(origin+"characters/phoenix/(a)void", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	w := waitWarning(t, rig)
 	if !strings.HasSuffix(w.Base, "(a)void") {
 		t.Errorf("warning base = %q", w.Base)
 	}
@@ -482,7 +495,7 @@ func TestManagerInflightDedup(t *testing.T) {
 	base := cs.srv.URL + "/characters/godot/(a)normal"
 
 	for i := 0; i < 4; i++ {
-		rig.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+		rig.media.Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	}
 	d := waitDecoded(t, rig)
 	if d.Err != nil {
@@ -512,7 +525,7 @@ func TestManagerPrefetchRawWarmsTiers(t *testing.T) {
 	rig := newRig(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	url := cs.srv.URL + "/characters/tung/char.ini"
 
-	rig.manager.Media().Get(RawKey(url), media.Later, media.Quiet) // raw text: char.ini
+	rig.media.Get(RawKey(url), media.Later, media.Quiet) // raw text: char.ini
 	deadline := time.Now().Add(managerWait)
 	for {
 		if _, ok := rig.t2.Get(url); ok {
@@ -527,7 +540,7 @@ func TestManagerPrefetchRawWarmsTiers(t *testing.T) {
 		t.Fatalf("probes = %d, want 1", got)
 	}
 
-	data, err := Raw(context.Background(), rig.manager.Media(), url)
+	data, err := Raw(context.Background(), rig.media, url)
 	if err != nil || string(data) != string(ini) {
 		t.Fatalf("Raw after warm: %v / %q", err, data)
 	}
@@ -550,7 +563,7 @@ func TestPurgeCorruptEvictsTiers(t *testing.T) {
 	base := cs.srv.URL + "/characters/torn/(a)normal"
 	wantURL := base + ".webp" // the format probed first — the T2/T3 key
 
-	rig.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	rig.media.Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	d := waitDecoded(t, rig)
 	if d.Err == nil {
 		t.Fatal("corrupt payload decoded without error")
@@ -580,7 +593,7 @@ func TestPurgeCorruptEvictsTiers(t *testing.T) {
 	}
 
 	// The pump calls this on the non-transient decode failure.
-	rig.manager.PurgeCorrupt(d.URL)
+	rig.cache.Purge(d.URL)
 
 	if _, ok := rig.t2.Get(wantURL); ok {
 		t.Error("corrupt bytes survived PurgeCorrupt in T2")

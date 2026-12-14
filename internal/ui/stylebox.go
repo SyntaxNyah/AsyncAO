@@ -420,7 +420,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		} else {
 			c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
 			if a.sess.Background != "" {
-				a.d.Manager.Media().Get(assets.ChainKey(bgBase, assets.AssetTypeBackground), media.Now, 0, scenery.Alts...) // AssetType: Background (style preview)
+				a.d.Media.Get(assets.ChainKey(bgBase, assets.AssetTypeBackground), media.Now, 0, scenery.Alts...) // AssetType: Background (style preview)
 			}
 		}
 		if me := a.activeCharName(); me != "" && a.d.Viewport != nil {
@@ -431,7 +431,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			sbase := a.urls.Emote(me, anim, courtroom.EmoteIdle)
 			if a.stylePrevWarm != sbase { // warm once per emote base, not per frame
 				a.stylePrevWarm = sbase
-				a.d.Manager.Media().Get(assets.ChainKey(sbase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(me, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (style preview)
+				a.d.Media.Get(assets.ChainKey(sbase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(me, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (style preview)
 			}
 			a.d.Viewport.RenderStylePreview(c.Ren, sbase, styleFromPref(p), pv)
 		} else {

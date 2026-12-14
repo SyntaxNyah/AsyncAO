@@ -16,7 +16,7 @@ func TestPlayMusicAtIdempotent(t *testing.T) {
 		songSec = 2.0
 		seekSec = 30
 	)
-	off := newAudio(nil, nil)
+	off := newAudio(nil, nil, nil)
 	off.PlayMusicAt(url, true, 0, seekSec)
 	if len(off.pending) != 0 {
 		t.Error("a disabled device must not queue a pending music fetch")

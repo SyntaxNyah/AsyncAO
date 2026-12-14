@@ -109,7 +109,7 @@ func TestSceneWarmNoMissingnoForFolderOnlySprite(t *testing.T) {
 			gotDecode = true
 		}
 		select {
-		case w := <-a.d.Manager.Warnings():
+		case w := <-a.d.Results.Warnings():
 			t.Fatalf("a folder-only sprite must NOT report missing (no-blip guarantee); got Warning for %q", w.Base)
 		default:
 			time.Sleep(2 * time.Millisecond)
@@ -149,7 +149,7 @@ func TestHealSpriteLayerFolderOnlySprite(t *testing.T) {
 			gotDecode = true
 		}
 		select {
-		case w := <-a.d.Manager.Warnings():
+		case w := <-a.d.Results.Warnings():
 			t.Fatalf("a folder-only sprite must NOT report missing via healSpriteLayer; got Warning for %q", w.Base)
 		default:
 			time.Sleep(2 * time.Millisecond)
@@ -206,7 +206,7 @@ func TestSceneWarmNoMissingnoForBareOnlySprite(t *testing.T) {
 			gotDecode = true
 		}
 		select {
-		case w := <-a.d.Manager.Warnings():
+		case w := <-a.d.Results.Warnings():
 			t.Fatalf("a bare-only sprite must NOT report missing (no-blip guarantee); got Warning for %q", w.Base)
 		default:
 			time.Sleep(2 * time.Millisecond)

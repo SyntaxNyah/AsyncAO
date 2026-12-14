@@ -9,8 +9,9 @@ import (
 
 // Pump uploads decoded assets each frame: live-message assets at once, speculative ones within budget.
 type Pump struct {
-	store *TextureStore
-	mgr   *assets.Manager
+	store   *TextureStore
+	results *assets.Results
+	cache   *assets.Cache
 	// folders sets aside the player's files that don't decode.
 	folders *assets.Folders
 	// carry holds budget-deferred uploads; each still holds its request, so the media system's claim limit bounds it.
@@ -32,11 +33,11 @@ func (p *Pump) Stats() PumpStats {
 	return PumpStats{UploadErrs: p.uploadErrs.Load()}
 }
 
-func NewPump(store *TextureStore, mgr *assets.Manager, folders *assets.Folders, isLive func(base string) bool) *Pump {
+func NewPump(store *TextureStore, results *assets.Results, cache *assets.Cache, folders *assets.Folders, isLive func(base string) bool) *Pump {
 	if isLive == nil {
 		isLive = func(string) bool { return false }
 	}
-	return &Pump{store: store, mgr: mgr, folders: folders, IsLive: isLive}
+	return &Pump{store: store, results: results, cache: cache, folders: folders, IsLive: isLive}
 }
 
 // Frame uploads pending decodes within budget; render thread only.
@@ -52,12 +53,12 @@ func (p *Pump) Frame() {
 			uploadedBytes < speculativeUploadMaxBytes
 	}
 	upload := func(delivery assets.Delivery) {
-		defer p.mgr.Done(delivery)
+		defer p.results.Done(delivery)
 		d := delivery.DecodedAsset
 		if d.Err != nil || d.Asset == nil {
 			// Bad cached bytes: purge T2/T3 by d.URL (their key, never d.Base), or the same blob re-promotes forever.
 			if d.Err != nil {
-				p.mgr.PurgeCorrupt(d.URL)
+				p.cache.Purge(d.URL)
 			}
 			// d.Base is the server's URL even for pack bytes, so MarkFailed would hide the server's good copy.
 			if d.Err != nil && d.FromPack {
@@ -75,7 +76,7 @@ func (p *Pump) Frame() {
 			}
 			// Shown as missing, so a message waiting on it starts and the sprite draws the placeholder.
 			if !d.FromPack {
-				p.mgr.ReportUndecodable(d.Base, d.Type)
+				p.results.Warn(d.Base, d.Type)
 			}
 			return
 		}
@@ -121,7 +122,7 @@ func (p *Pump) Frame() {
 	}
 	p.carry = kept
 
-	p.mgr.TakeDeliveries(func(d assets.Delivery) {
+	p.results.Take(func(d assets.Delivery) {
 		if withinBudget(&d) {
 			upload(d)
 		} else {

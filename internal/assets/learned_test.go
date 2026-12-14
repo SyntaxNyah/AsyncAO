@@ -41,9 +41,9 @@ func TestLearnedFormatOutlivesTheSession(t *testing.T) {
 
 	first := newRigAt(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false, learned)
 	waitRecalled(t, first.hosts)
-	first.manager.Media().Get(ChainKey(cs.srv.URL+"/characters/a/(a)x", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	first.media.Get(ChainKey(cs.srv.URL+"/characters/a/(a)x", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	waitDecoded(t, first).Asset.Release()
-	first.manager.CloseMedia()
+	first.stop()
 	if _, err := os.Stat(learned); err != nil {
 		t.Fatalf("learned.json not written: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestLearnedFormatOutlivesTheSession(t *testing.T) {
 	next := newRigAt(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false, learned)
 	waitRecalled(t, next.hosts)
 	before := cs.total()
-	next.manager.Media().Get(ChainKey(cs.srv.URL+"/characters/a/(a)y", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	next.media.Get(ChainKey(cs.srv.URL+"/characters/a/(a)y", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	waitDecoded(t, next).Asset.Release()
 	if n := cs.total() - before; n != 1 {
 		t.Errorf("the next session needed %d requests, want 1", n)

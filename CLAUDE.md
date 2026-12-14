@@ -146,7 +146,7 @@ heap corruption.
 | `internal/config` | preferences + debounced atomic saver; favorites; local mounts; the Wardrobe's `wardrobe.json` | no |
 | `internal/cache` | ByteBudgetLRU (T1/T2) + async disk tier (T3, xxhash full-URL keys; downloads arrive in `partial/` and are adopted when complete) | no |
 | `internal/network` | dedup HTTP client (singleflight, 404 TTL, backoff, DNS warm), master list + tiers + direct connect | no |
-| `internal/assets` | AssetType enum, `Manager` over `internal/media` (the bridge; learned formats and winners kept in `learned.json`), the player's folders as a media source, decode pool (magic-byte sniffing), WebP/AVIF CGO binding + fallback, Markov prefetcher | no (decoder is SDL-free by rule) |
+| `internal/assets` | AssetType enum and the parts `NewMedia` builds `media.Manager` from: `Cache` (memory, disk, pinned scenery), `Folders` (the player's), `Web` (the only way to the network), `Hosts` (formats, extra hosts, `learned.json`), `Results` (what the render thread and audio get); decode pool (magic-byte sniffing), WebP/AVIF CGO binding + fallback, Markov prefetcher | no (decoder is SDL-free by rule) |
 | `internal/media` | the media system every asset request goes through: `Manager` owns every table on one goroutine, `Get` is safe from any thread, pools run single steps; sources memory → disk cache → `Folders` (the player's folders and .zip packs) → web; music opens as a `Stream` (downloaded as it plays) instead of bytes | no |
 | `internal/protocol` | AO wire (delegated to aolib-go: FantaCode + JSON), MS 2.6/2.8 parse/build, pairing semantics, FeatureSet, WebSocket conn | no |
 | `internal/packetutil` | thin bridge over aolib-go: FantaCode primitives, enum maps, typed-parser dispatch, MS both-wire codec | no |

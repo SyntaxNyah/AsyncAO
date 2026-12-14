@@ -12,6 +12,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
 )
 
@@ -26,7 +27,7 @@ type Result struct {
 
 // ExportAssets writes every asset SceneAssets enumerates through mgr, which knows the learned formats.
 // A missing asset is skipped rather than aborting: it just 404s on replay too.
-func ExportAssets(ctx context.Context, mgr *assets.Manager, origin, startBg string, events []courtroom.Event, destDir string) (*Result, error) {
+func ExportAssets(ctx context.Context, m *media.Manager, origin, startBg string, events []courtroom.Event, destDir string) (*Result, error) {
 	urls := courtroom.NewURLBuilder(origin)
 	refs := courtroom.SceneAssets(urls, startBg, events)
 	res := &Result{Formats: make(map[string]string)}
@@ -34,7 +35,7 @@ func ExportAssets(ctx context.Context, mgr *assets.Manager, origin, startBg stri
 		if err := ctx.Err(); err != nil {
 			return res, err // cancelled — keep what we wrote
 		}
-		url, data, fromPack, ok := resolveRef(ctx, mgr, ref)
+		url, data, fromPack, ok := resolveRef(ctx, m, ref)
 		if !ok {
 			continue
 		}
@@ -63,9 +64,9 @@ func ExportAssets(ctx context.Context, mgr *assets.Manager, origin, startBg stri
 
 // resolveRef probes candidates and alternate sprite spellings (EmoteAlts order). assets.Resolve checks local packs but
 // never teaches learned formats or writes pack bytes into server-keyed caches.
-func resolveRef(ctx context.Context, mgr *assets.Manager, ref courtroom.AssetRef) (string, []byte, bool, bool) {
+func resolveRef(ctx context.Context, m *media.Manager, ref courtroom.AssetRef) (string, []byte, bool, bool) {
 	if ref.Exact {
-		if data, err := assets.Raw(ctx, mgr.Media(), ref.Base); err == nil && len(data) > 0 {
+		if data, err := assets.Raw(ctx, m, ref.Base); err == nil && len(data) > 0 {
 			return ref.Base, data, false, true
 		}
 		return "", nil, false, false
@@ -74,7 +75,7 @@ func resolveRef(ctx context.Context, mgr *assets.Manager, ref courtroom.AssetRef
 		if base == "" {
 			continue
 		}
-		found, ok := assets.Resolve(ctx, mgr.Media(), base, ref.Type, false)
+		found, ok := assets.Resolve(ctx, m, base, ref.Type, false)
 		if !ok {
 			continue
 		}

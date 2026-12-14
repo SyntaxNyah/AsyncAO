@@ -147,7 +147,7 @@ func (a *App) tickReplayWarm() {
 			if r.Base == "" {
 				continue
 			}
-			a.d.Manager.Media().Get(assets.ChainKey(r.Base, r.Type), media.Now, 0, r.Alts...) // AssetType: from SceneAssets
+			a.d.Media.Get(assets.ChainKey(r.Base, r.Type), media.Now, 0, r.Alts...) // AssetType: from SceneAssets
 			if w.warmInFlight == nil {
 				w.warmInFlight = make(map[string]struct{})
 			}
@@ -161,7 +161,7 @@ func (a *App) tickReplayWarm() {
 	// Exact URLs (music carries its extension) use PrefetchExact, not the format-probing path.
 	if !w.musicDone {
 		for _, m := range w.musicRefs {
-			a.d.Manager.Media().Get(assets.ExactKey(m.Base, assets.AssetTypeMusic), media.Now, 0) // AssetType: Music (Exact)
+			a.d.Media.Get(assets.ExactKey(m.Base, assets.AssetTypeMusic), media.Now, 0) // AssetType: Music (Exact)
 		}
 		w.musicDone = true
 	}

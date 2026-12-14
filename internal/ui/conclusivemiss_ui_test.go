@@ -36,7 +36,7 @@ func drainManager(a *App) {
 	releaseDeliveries(a)
 	for {
 		select {
-		case <-a.d.Manager.Warnings():
+		case <-a.d.Results.Warnings():
 		default:
 			return
 		}
@@ -49,12 +49,12 @@ func releaseDeliveries(a *App) { deliveredBase(a, "") }
 // deliveredBase finishes every decoded page waiting and reports whether base arrived without an error.
 func deliveredBase(a *App, base string) bool {
 	got := false
-	a.d.Manager.TakeDeliveries(func(d assets.Delivery) {
+	a.d.Results.Take(func(d assets.Delivery) {
 		got = got || base != "" && d.Base == base && d.Err == nil
 		if d.Asset != nil {
 			d.Asset.Release()
 		}
-		a.d.Manager.Done(d)
+		a.d.Results.Done(d)
 	})
 	return got
 }
@@ -65,7 +65,7 @@ func settleMissUI(t *testing.T, a *App, base string, typ assets.AssetType) {
 	deadline := time.Now().Add(missGateSettle)
 	for time.Now().Before(deadline) {
 		drainManager(a)
-		if a.d.Manager.IsMissing(base, typ) {
+		if assets.IsMissing(a.d.Media, base, typ) {
 			return
 		}
 		time.Sleep(missGatePollStep)
@@ -156,7 +156,7 @@ func TestRetryMissingAssetsResumesTheDemand(t *testing.T) {
 	if n := a.d.Hosts.ForgetMissing(""); n == 0 {
 		t.Fatal("nothing was remembered, so the flush has nothing to prove")
 	}
-	if a.d.Manager.IsMissing(base, assets.AssetTypeCharIcon) {
+	if assets.IsMissing(a.d.Media, base, assets.AssetTypeCharIcon) {
 		t.Fatal("the icon survived the flush")
 	}
 
@@ -216,8 +216,8 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 		a.emoteAsk, a.emoteIconAsk = nil, nil // reopen the retry window
 		a.drawEmoteImageButton(btn, me, 0, false, "normal")
 		drainManager(a)
-		if a.d.Manager.IsMissing(buttonBase, assets.AssetTypeEmoteButton) &&
-			a.d.Manager.IsMissing(iconBase, assets.AssetTypeCharIcon) {
+		if assets.IsMissing(a.d.Media, buttonBase, assets.AssetTypeEmoteButton) &&
+			assets.IsMissing(a.d.Media, iconBase, assets.AssetTypeCharIcon) {
 			settled = true
 			break
 		}

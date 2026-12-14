@@ -257,25 +257,27 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	folders := assets.NewFolders()
 	web := assets.NewWeb(client)
 	hosts := assets.NewHosts(web, learnedPath)
-	manager := assets.NewManager(assets.ManagerDeps{
-		Prefs:      prefs,
-		T2:         t2,
-		Disk:       disk,
-		Web:        web,
-		Hosts:      hosts,
-		Decoder:    decoder,
-		Folders:    folders,
-		T1Contains: store.ContainsAnimated,
-		T1Failed:   store.FailedRecently,
+	cached := assets.NewCache(t2, disk)
+	results := assets.NewResults(ui.PushWake)
+	assetMedia, stopMedia := assets.NewMedia(assets.Parts{
+		Prefs:        prefs,
+		Cache:        cached,
+		Folders:      folders,
+		Web:          web,
+		Hosts:        hosts,
+		Decoder:      decoder,
+		Results:      results,
+		Uploaded:     store.ContainsAnimated,
+		FailedLately: store.FailedRecently,
 	})
-	defer manager.CloseMedia()
+	defer stopMedia()
 
 	viewport := render.NewViewport(store, debugMode)
 	mixer, err := rt.Audio.OpenMixer()
 	if err != nil {
 		log.Printf("audio disabled: %v", err)
 	}
-	audio := render.NewAudio(manager, mixer)
+	audio := render.NewAudio(assetMedia, results, mixer)
 	defer audio.Close()
 	audio.SetVolumes(prefs.Load().AudioVolumes())
 
@@ -316,7 +318,9 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	app := ui.NewApp(uiCtx, ui.Deps{
 		Profiler:         profiler,
 		Prefs:            prefs,
-		Manager:          manager,
+		Media:            assetMedia,
+		Results:          results,
+		Cache:            cached,
 		Memory:           t2,
 		Disk:             disk,
 		Client:           client,
@@ -344,7 +348,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		AutoMounts:       autoMounts,
 	})
 	defer app.CloseToolWindows()
-	pump := render.NewPump(store, manager, folders, app.IsLiveBase)
+	pump := render.NewPump(store, results, cached, folders, app.IsLiveBase)
 	app.SetPump(pump)
 	app.SetSpriteCapBase(spriteCapBase)     // the Settings downscale sliders re-derive the cap from this live
 	uiCtx.SetDeviceScaleFactor(retinaScale) // macOS Retina: device pixel scale for text raster only (no-op off macOS)

@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/media"
 )
 
 // Pipeline is every part of the asset pipeline.
@@ -18,7 +19,9 @@ type Pipeline struct {
 	Folders *assets.Folders
 	Web     *assets.Web
 	Hosts   *assets.Hosts
-	Manager *assets.Manager
+	Cache   *assets.Cache
+	Results *assets.Results
+	Media   *media.Manager
 }
 
 // New builds a pipeline whose web is source and whose player's folders are mounts; nil prefs makes new ones.
@@ -43,9 +46,12 @@ func New(tb testing.TB, prefs *config.AssetPreferences, source assets.Fetcher, m
 	p := &Pipeline{Memory: memory, Disk: disk, Decoder: assets.NewDecoder(), Folders: assets.NewFolders(), Web: assets.NewWeb(source)}
 	p.Folders.Set(mounts, nil)
 	p.Hosts = assets.NewHosts(p.Web, "")
-	p.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs: prefs, T2: memory, Disk: disk, Web: p.Web, Hosts: p.Hosts, Decoder: p.Decoder, Folders: p.Folders,
+	p.Cache = assets.NewCache(memory, disk)
+	p.Results = assets.NewResults(nil)
+	var stop func()
+	p.Media, stop = assets.NewMedia(assets.Parts{
+		Prefs: prefs, Cache: p.Cache, Folders: p.Folders, Web: p.Web, Hosts: p.Hosts, Decoder: p.Decoder, Results: p.Results,
 	})
-	tb.Cleanup(p.Manager.CloseMedia)
+	tb.Cleanup(stop)
 	return p
 }

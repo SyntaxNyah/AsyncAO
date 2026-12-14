@@ -112,7 +112,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 		settings.statusLine = "Asking again for " + plural(n, "missing asset") + "."
 	}
 	y = a.drawCacheRow(y, cacheRowMissing, "Missing assets",
-		plural(int(a.d.Manager.Stats().Missing), "asset")+" not found this session", a.drawMissingSettings)
+		plural(int(a.d.Results.Missing()), "asset")+" not found this session", a.drawMissingSettings)
 
 	if a.drawCacheAction(y, "Clear") {
 		a.d.Hosts.ForgetLearned()

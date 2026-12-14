@@ -91,20 +91,20 @@ func TestBackgroundDecodesWaitForUploads(t *testing.T) {
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
 	}
-	host := &bridgeFakeHost{files: map[string][]byte{}}
+	host := &fakeHost{files: map[string][]byte{}}
 	var bases []string
 	for i := range claimBigAsks + 1 {
-		base := fmt.Sprintf("%sbackground/b/%d", bridgeTestOrigin, i)
+		base := fmt.Sprintf("%sbackground/b/%d", testOrigin, i)
 		host.files[base+".png"] = buf.Bytes()
 		bases = append(bases, base)
 	}
 	rig := newRig(t, host, false)
 	for _, base := range bases[:claimBigAsks] {
-		rig.manager.Media().Get(ChainKey(base, AssetTypeBackground), media.Later, 0) // AssetType: Background
+		rig.media.Get(ChainKey(base, AssetTypeBackground), media.Later, 0) // AssetType: Background
 	}
 
 	var held []Delivery
-	take := func() { rig.manager.TakeDeliveries(func(d Delivery) { held = append(held, d) }) }
+	take := func() { rig.results.Take(func(d Delivery) { held = append(held, d) }) }
 	waitWithin(t, "the first background decodes", claimTestWait, func() bool { take(); return len(held) >= claimBigShare })
 	time.Sleep(claimTestQuiet)
 	take()
@@ -112,19 +112,19 @@ func TestBackgroundDecodesWaitForUploads(t *testing.T) {
 		t.Fatalf("%d background decodes delivered while none were uploaded, want %d", len(held), claimBigShare)
 	}
 
-	rig.manager.Media().Get(ChainKey(bases[claimBigAsks], AssetTypeBackground), media.Now, 0) // AssetType: Background
+	rig.media.Get(ChainKey(bases[claimBigAsks], AssetTypeBackground), media.Now, 0) // AssetType: Background
 	waitWithin(t, "the current message's decode", claimTestWait, func() bool { take(); return len(held) > claimBigShare })
 
 	for _, d := range held {
 		d.Asset.Release()
-		rig.manager.Done(d)
+		rig.results.Done(d)
 	}
 	done := len(held)
 	held = nil
 	waitWithin(t, "the rest after uploads", claimTestWait, func() bool {
-		rig.manager.TakeDeliveries(func(d Delivery) {
+		rig.results.Take(func(d Delivery) {
 			d.Asset.Release()
-			rig.manager.Done(d)
+			rig.results.Done(d)
 			done++
 		})
 		return done == claimBigAsks+1

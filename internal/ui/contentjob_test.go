@@ -527,7 +527,7 @@ func TestCancelContentJobStopsPackaging(t *testing.T) {
 	old := packageWriteBundle
 	started := make(chan struct{})
 	sawCancel := make(chan struct{})
-	packageWriteBundle = func(_ *assets.Manager, _, _ string, _ *sceneRecording, _, _ []string, cancel <-chan struct{}) contentPackageResult {
+	packageWriteBundle = func(_ *media.Manager, _, _ string, _ *sceneRecording, _, _ []string, cancel <-chan struct{}) contentPackageResult {
 		close(started)
 		<-cancel
 		close(sawCancel)
@@ -1106,12 +1106,12 @@ func headlessProbeApp(t *testing.T, source assets.Fetcher, localMode bool) *App 
 // localMgr builds a bare Manager over a LocalFetcher mount and returns it plus
 // the mount's origin (BaseURL). assets.Raw over that origin reads files written by
 // seedMount — standing in for the cache tiers the probe would have filled.
-func localMgr(t *testing.T, mount string) (*assets.Manager, string) {
+func localMgr(t *testing.T, mount string) (*media.Manager, string) {
 	t.Helper()
 	a := testTabApp(t) // reuse its prefs (a real config); we only need the Manager
 	local := assets.NewLocalFetcher([]string{mount})
 	addAssets(t, a, local, mount)
-	return a.d.Manager, local.BaseURL()
+	return a.d.Media, local.BaseURL()
 }
 
 // seedMount writes an asset file into a LocalFetcher mount at its forward-slash

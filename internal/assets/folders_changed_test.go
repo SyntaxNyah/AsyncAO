@@ -14,9 +14,9 @@ import (
 func TestAnEditedFolderFileIsReadAgain(t *testing.T) {
 	const before, after = "[Options]\nshowname = Old\n", "[Options]\nshowname = New\n"
 	pr := newPackRig(t, nil, map[string]string{"characters/witch/char.ini": before})
-	m, folders := pr.rig.manager, pr.rig.folders
+	m, folders := pr.rig.media, pr.rig.folders
 	url := pr.base("characters/witch/char.ini")
-	if data, err := Raw(context.Background(), m.Media(), url); err != nil || string(data) != before {
+	if data, err := Raw(context.Background(), m, url); err != nil || string(data) != before {
 		t.Fatalf("first read = %q, %v", data, err)
 	}
 	if got := folders.ChangedURLs(); len(got) != 0 {
@@ -37,7 +37,7 @@ func TestAnEditedFolderFileIsReadAgain(t *testing.T) {
 	if got := folders.ChangedURLs(); !slices.Equal(got, []string{url}) {
 		t.Fatalf("ChangedURLs() = %v, want [%s]", got, url)
 	}
-	if data, err := Raw(context.Background(), m.Media(), url); err != nil || string(data) != after {
+	if data, err := Raw(context.Background(), m, url); err != nil || string(data) != after {
 		t.Errorf("read after the edit = %q, %v; want the new copy", data, err)
 	}
 }

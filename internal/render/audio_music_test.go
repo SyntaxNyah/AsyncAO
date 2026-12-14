@@ -30,7 +30,7 @@ func newTestAudio(t *testing.T) *Audio {
 	if err != nil {
 		t.Skipf("SDL3_mixer unavailable: %v", err)
 	}
-	a := newAudio(nil, m)
+	a := newAudio(nil, nil, m)
 	if !a.enabled() {
 		t.Fatal("a headless mixer must give an enabled Audio")
 	}
@@ -183,7 +183,7 @@ func TestReapFinishedMusic(t *testing.T) {
 		t.Error("a looping song must never be reaped")
 	}
 
-	off := newAudio(nil, nil)
+	off := newAudio(nil, nil, nil)
 	off.reapFinishedMusic() // disabled: nothing to do, must not panic
 }
 
@@ -194,7 +194,7 @@ func TestMusicClock(t *testing.T) {
 		playedSec = 0.5
 		tolerance = 0.1
 	)
-	for name, a := range map[string]*Audio{"disabled": newAudio(nil, nil), "empty": newTestAudio(t)} {
+	for name, a := range map[string]*Audio{"disabled": newAudio(nil, nil, nil), "empty": newTestAudio(t)} {
 		if _, _, ok := a.MusicClock(); ok {
 			t.Errorf("%s: MusicClock ok=true with no song", name)
 		}

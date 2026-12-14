@@ -68,8 +68,8 @@ texture belongs to the renderer that made it, and the decoded `image.RGBA` is
 released after upload). It is fed by reading the already-uploaded frame back
 off the *main* renderer through a scratch render target (`readTexturePixels`)
 and handing those pixels to the second renderer. Re-entering
-`internal/assets` for a second decode would not work anyway: `Manager`'s
-T1-residency short-circuit makes a repeat `Prefetch` for a resident asset a
+`internal/assets` for a second decode would not work anyway: `media.Get`
+asks nothing for a texture already uploaded, so a repeat ask is a
 silent no-op with no decode event to catch. One feed per pick, not per frame.
 
 ## Frame pacing & the event-driven loop
@@ -162,23 +162,15 @@ which loop — and instruments the client before it interprets the close.
 ## Asset pipeline (spec §8)
 
 ```
-Prefetch(base, type, prio)            PrefetchWithFallback(base, altBase, ...)
-  └─ fetch pool job (epoch-tagged; room change cancels speculation)
-       inflight dedup (one pass per primary base)
-       T1 contains primary base? → done       ← textures key by BASE, so the
-                                                 check is by base, pre-chain
-       per base in {primary, alt}:
-         resolver.BuildCandidates(base, type, host)
-           learned hit → exactly 1 URL        ← atomic snapshot, no locks
-           miss        → FormatList(type)     ← zero-fallback default = 1 format
-         per candidate: T2 bytes?    → decode
-                        T3 disk?     → promote to T2 + learn + decode
-                        source fetch → T2 + async T3 + learn + decode
-         every candidate 404 + learned was used → invalidate + one full-list retry
-       still nothing → remember the exhausted CHAIN (media Missing)
-                       → Warning{base, formats tried} → UI banner (12 s,
-                                                        courtroom + char select)
-       chain already exhausted → warn, submit nothing  ← the gate, above the pool
+media.Get(assets.ChainKey(base, type), Now|Later, flags, alts...)     any thread, never blocks
+  └─ asked already → the same Asset; texture uploaded, or failed to decode lately → nothing is asked
+     known missing → warns again, costs no request          (textures are kept by BASE, so the check is by base)
+  on the media goroutine, one name at a time (base, then each alt):
+       its files: the format the host was seen to use first, then the formats it lists (assets.Hosts)
+       memory → disk cache → the player's folders, in every format → web (assets.Web)
+       found → the format is learned, the bytes stay in memory (web files on disk too) → decode
+       every name absent → Missing → assets.Results.Warnings → the debug log
+       a host failed     → Failed: counted, and the next ask tries again
   decode pool: sniff magic bytes (never extensions) → RGBA frames;
                STILL assets capped at maxDecodedAssetBytes (T1 budget / 4, the
                cache.MaxDecodedAssetBytes single source of truth — one landing
@@ -205,7 +197,7 @@ Prefetch(base, type, prio)            PrefetchWithFallback(base, altBase, ...)
 
 Packs ship idle/talk sprites as `(a)<emote>`/`(b)<emote>` **or** as bare
 `<emote>` files (`1.webp`, `2.webp`, …). `Courtroom.begin` therefore uses
-`PrefetchWithFallback(prefixed, bare)`: the bare spelling is probed only
+`media.Get` with the prefixed name and the bare one as an alt: the bare spelling is probed only
 after every format of the prefixed one 404s, the asset keeps the prefixed
 base as its identity (scene layers, T1 key), the 404 cache stops the extra
 probe from repeating inside its TTL, and once resident the T1 short-circuit
@@ -227,8 +219,7 @@ holds the last-resident scenery (`syncAnimSticky`) until the replacement
 texture actually lands — a position flip never blanks the viewport.
 
 Hovering any character cell warms its
-char.ini through the decode-free raw lane (`Manager.PrefetchRaw`:
-pool-bounded, inflight-deduped, T2 + disk), so the eventual pick loads
+char.ini as raw bytes (`media.Get` with `assets.RawKey`: memory + disk), so the eventual pick loads
 its emote list from memory instead of paying an RTT.
 
 ### Conclusive misses (the cadence has to terminate)
@@ -239,8 +230,8 @@ ship no `char_icon` and no `emotions/button<N>_off` art therefore re-asked
 for every one of them every 2 s for as long as the grid was on screen.
 
 The media system's `Missing` state records the resolution chain — base + type + the alt spellings probed after
-it — the first time every candidate 404s. Every `Prefetch*` entry point
-consults it before submitting; a hit warns and returns without a pool job.
+it — the first time every candidate 404s. `media.Get`
+consults it first; a hit warns and costs no request.
 `demandAsset` consults it too and reports "this can never arrive", which is
 what lets a permanently blank cell stop holding the frame pump awake.
 
@@ -380,7 +371,7 @@ is stdlib.
   upstream call; a caller's context cancels only that caller's wait.
 - Negative cache: expirable LRU (1024 entries / 5 min). Cached 404s never
   touch the wire. It is the last line, not the first: the pipeline stops a
-  known-absent asset at the Manager (see *Conclusive misses*) so a repeat
+  known-absent asset in `media.Get` (see *Conclusive misses*) so a repeat
   demand costs no pool job either.
 - Transport: 16 conns/host, 8 idle, 90 s idle timeout, compression off
   (assets are pre-compressed), TLS session cache, 2 s TLS handshake cap.

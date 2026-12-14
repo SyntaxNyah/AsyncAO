@@ -151,7 +151,7 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 	if folder != "" && a.urls.Origin() != "" {
 		manifestURL = a.urls.OverlayEffectManifest(folder)
 	}
-	mgr := a.d.Manager
+	mgr := a.d.Media
 	// Captured so the worker reads nothing off App (hard rule 8).
 	res := a.overlayRosterRes
 	go func() {
@@ -175,7 +175,7 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 		if manifestURL != "" && mgr != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), overlayFetchTimeout)
 			// Layered: a pack in the user's own folders ships its effects.ini beside its art.
-			if data, ferr := assets.Raw(ctx, mgr.Media(), manifestURL); ferr == nil {
+			if data, ferr := assets.Raw(ctx, mgr, manifestURL); ferr == nil {
 				if remote, perr := theme.ParseOverlayFX(bytes.NewReader(data)); perr == nil {
 					remoteNames = theme.OverlayFXNames(remote)
 					// Last in the property pass: a manifest beside the art is the most specific file in the ladder.
@@ -345,7 +345,7 @@ func (a *App) overlayResolve(name, folder string) (courtroom.OverlayResolved, bo
 	// key.
 	// Known limit: a .demo watched while connected resolves rung 8 against the connected host, not the recording's,
 	// until the roster cache is keyed by the room's origin; the local ladder is unaffected.
-	if a.urls.Origin() == "" || a.d.Manager == nil {
+	if a.urls.Origin() == "" || a.d.Media == nil {
 		return out, false
 	}
 	cands := a.urls.OverlayEffectMisc(folder, name)
@@ -354,7 +354,7 @@ func (a *App) overlayResolve(name, folder string) (courtroom.OverlayResolved, bo
 	}
 	out.Base = cands[0]
 	// AssetType: Effect (the one network rung of the effect ladder)
-	a.d.Manager.Media().Get(assets.ChainKey(cands[0], assets.AssetTypeEffect), media.Now, 0, cands[1:]...)
+	a.d.Media.Get(assets.ChainKey(cands[0], assets.AssetTypeEffect), media.Now, 0, cands[1:]...)
 	return out, true
 }
 

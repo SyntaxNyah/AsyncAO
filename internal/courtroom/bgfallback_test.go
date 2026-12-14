@@ -19,21 +19,21 @@ import (
 // bgRig is newCourtroomRig with a mount folder the test controls, so a
 // background can be present or absent by construction.
 type bgRig struct {
-	room  *Courtroom
-	sess  *Session
-	mgr   *assets.Manager
-	mount string
+	room    *Courtroom
+	sess    *Session
+	results *assets.Results
+	mount   string
 }
 
 func newBGRig(t *testing.T) *bgRig {
 	t.Helper()
 	mount := t.TempDir()
 	local := assets.NewLocalFetcher([]string{mount})
-	mgr := assetstest.New(t, nil, local, mount).Manager
+	p := assetstest.New(t, nil, local, mount)
 	sess := NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
 	sess.Background = "court"
-	room := NewCourtroom(NewURLBuilder(local.BaseURL()), mgr.Media(), mgr, sess, nil)
-	return &bgRig{room: room, sess: sess, mgr: mgr, mount: mount}
+	room := NewCourtroom(NewURLBuilder(local.BaseURL()), p.Media, p.Cache, sess, nil)
+	return &bgRig{room: room, sess: sess, results: p.Results, mount: mount}
 }
 
 // seedBG writes a real PNG payload at background/<bg>/<stem>.webp. The .webp
@@ -59,25 +59,25 @@ func (r *bgRig) seedBG(t *testing.T, bg, stem string) {
 
 // awaitDelivery waits for one decoded asset whose Base is want, returning the
 // candidate URL that actually answered.
-func awaitDelivery(t *testing.T, mgr *assets.Manager, want string) string {
+func awaitDelivery(t *testing.T, results *assets.Results, want string) string {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {
 		answered := ""
-		mgr.TakeDeliveries(func(d assets.Delivery) {
+		results.Take(func(d assets.Delivery) {
 			if d.Base == want && answered == "" {
 				answered = d.URL
 			}
-			mgr.Done(d)
+			results.Done(d)
 		})
 		if answered != "" {
 			return answered
 		}
 		select {
 		case <-time.After(time.Millisecond):
-		case w := <-mgr.Warnings():
+		case w := <-results.Warnings():
 			if w.Base == want {
-				t.Fatalf("the background chain reported %q missing instead of falling back (tried %v)", w.Base, w.Tried)
+				t.Fatalf("the background chain reported %q missing instead of falling back", w.Base)
 			}
 		case <-deadline:
 			t.Fatalf("no delivery for %q", want)
@@ -111,7 +111,7 @@ func TestMissingPositionBackgroundFallsBackToTheWitnessView(t *testing.T) {
 	if r.room.Scene.BackgroundBase != want {
 		t.Fatalf("Scene.BackgroundBase = %q, want the position's own base %q", r.room.Scene.BackgroundBase, want)
 	}
-	got := awaitDelivery(t, r.mgr, want)
+	got := awaitDelivery(t, r.results, want)
 	if wantURL := want[:len(want)-len("night")] + defaultPosBackground + ".webp"; got != wantURL {
 		t.Fatalf("the fallback served %q, want %q", got, wantURL)
 	}
@@ -129,7 +129,7 @@ func TestAreaChangeRevalidatesThePositionBackground(t *testing.T) {
 	r.room.Scene.Position = "night"
 
 	r.room.HandleEvent(Event{Kind: EventBackground, Text: "old"})
-	if got := awaitDelivery(t, r.mgr, r.room.urls.Background("old", "night")); got == "" {
+	if got := awaitDelivery(t, r.results, r.room.urls.Background("old", "night")); got == "" {
 		t.Fatal("the starting area's own art must resolve")
 	}
 
@@ -138,7 +138,7 @@ func TestAreaChangeRevalidatesThePositionBackground(t *testing.T) {
 	if r.room.Scene.BackgroundBase != want {
 		t.Fatalf("after the area change Scene.BackgroundBase = %q, want %q", r.room.Scene.BackgroundBase, want)
 	}
-	got := awaitDelivery(t, r.mgr, want)
+	got := awaitDelivery(t, r.results, want)
 	if wantURL := want[:len(want)-len("night")] + defaultPosBackground + ".webp"; got != wantURL {
 		t.Fatalf("the new area's scenery served %q, want the witness fallback %q", got, wantURL)
 	}
@@ -159,7 +159,7 @@ func TestLegacyWitBackgroundAnswersTheWitnessPosition(t *testing.T) {
 	}})
 
 	want := r.room.urls.PositionScenery("court", "wit", nil).Background
-	got := awaitDelivery(t, r.mgr, want)
+	got := awaitDelivery(t, r.results, want)
 	if wantURL := r.room.urls.Background("court", legacyPosBackground) + ".webp"; got != wantURL {
 		t.Fatalf("the witness position served %q, want the legacy %q", got, wantURL)
 	}
@@ -241,15 +241,15 @@ func TestTheDeskKeepsItsNoFallbackContract(t *testing.T) {
 	}
 	deadline := time.After(5 * time.Second)
 	for {
-		r.mgr.TakeDeliveries(func(d assets.Delivery) {
+		r.results.Take(func(d assets.Delivery) {
 			if d.Base == deskBase {
 				t.Errorf("the desk must NOT fall back; it was served %q", d.URL)
 			}
-			r.mgr.Done(d)
+			r.results.Done(d)
 		})
 		select {
 		case <-time.After(time.Millisecond):
-		case w := <-r.mgr.Warnings():
+		case w := <-r.results.Warnings():
 			if w.Base == deskBase {
 				return // conclusively missing → DeskDrawn hides the layer. Correct.
 			}

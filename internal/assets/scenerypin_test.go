@@ -48,14 +48,14 @@ func TestPinnedSceneryStaysWithinItsCaps(t *testing.T) {
 
 func TestAFetchedBackgroundIsServedFromThePinAfterTheSharedCacheDropsIt(t *testing.T) {
 	webp := fixture(t, "sprite_256x192.webp")
-	base := bridgeTestOrigin + "background/court/defenseempty"
-	host := &bridgeFakeHost{files: map[string][]byte{base + ".webp": webp}}
+	base := testOrigin + "background/court/defenseempty"
+	host := &fakeHost{files: map[string][]byte{base + ".webp": webp}}
 	r := newRig(t, host, false)
-	r.manager.PinScenery(bridgeTestOrigin + "background/court/")
-	r.manager.Media().Get(ChainKey(base, AssetTypeBackground), media.Now, 0, nil...) // AssetType: Background
+	r.cache.PinScenery(testOrigin + "background/court/")
+	r.media.Get(ChainKey(base, AssetTypeBackground), media.Now, 0, nil...) // AssetType: Background
 	nextDecoded(t, r, base)
 	r.t2.Purge()
-	if (bridgeMemory{r.t2, r.manager.bridge.pin, r.manager}).Has(media.File(base+".webp")) != media.Yes {
+	if (memorySource{r.cache}).Has(media.File(base+".webp")) != media.Yes {
 		t.Fatal("the room's background left memory with the shared cache")
 	}
 }

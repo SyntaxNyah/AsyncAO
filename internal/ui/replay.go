@@ -480,10 +480,9 @@ func (a *App) playRecording(rec *sceneRecording, path string) {
 	a.startReplay(rec, filepath.Base(path))
 }
 
-// beginBundledReplay points the shared Manager at the archive folder (local:// asset URLs resolve from disk) and seeds
-// the resolver with the archive's formats. rec.Origin is rewritten to the archive's local base so the courtroom builds
-// matching URLs. It must be the shared Manager: its Decoded channel is the one the render Pump drains, so textures
-// upload. Undone by endBundledReplay.
+// beginBundledReplay has the web answer from the archive folder first and gives the archive's formats to its origin.
+// rec.Origin is rewritten to the archive's local base so the courtroom builds matching URLs. Undone by
+// endBundledReplay.
 func (a *App) beginBundledReplay(rec *sceneRecording, dir string) {
 	local := assets.NewLocalFetcher([]string{dir})
 	rec.Origin = local.BaseURL()

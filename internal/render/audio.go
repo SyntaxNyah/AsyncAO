@@ -63,7 +63,8 @@ type pendingPlay struct {
 
 // Audio implements courtroom.AudioSink over SDL3_mixer, with no Go audio decoding; render thread only.
 type Audio struct {
-	mgr *assets.Manager
+	media   *media.Manager
+	results *assets.Results
 
 	// mixer is nil when no device opened (headless CI), making every method a no-op.
 	mixer      *mix.Mixer
@@ -174,16 +175,17 @@ func (a *Audio) HasChunk(base string) bool {
 	return a.chunks[base] != nil
 }
 
-// NewAudio builds the sink on mixer m and takes ownership of it; a nil m gives a disabled but working sink.
-func NewAudio(mgr *assets.Manager, m *mix.Mixer) *Audio {
+// NewAudio builds the sink on mixer and takes ownership of it; a nil mixer gives a disabled but working sink.
+func NewAudio(m *media.Manager, results *assets.Results, mixer *mix.Mixer) *Audio {
 	EnableDebugLogCapture()
-	return newAudio(mgr, m)
+	return newAudio(m, results, mixer)
 }
 
-// newAudio builds the sink on mixer m (nil = disabled).
-func newAudio(mgr *assets.Manager, m *mix.Mixer) *Audio {
+// newAudio builds the sink on mixer (nil = disabled).
+func newAudio(m *media.Manager, results *assets.Results, mixer *mix.Mixer) *Audio {
 	a := &Audio{
-		mgr:       mgr,
+		media:     m,
+		results:   results,
 		chunks:    map[string]*mix.Audio{},
 		pending:   map[string]pendingPlay{},
 		loopMeta:  map[string]loopMeta{},
@@ -198,12 +200,11 @@ func newAudio(mgr *assets.Manager, m *mix.Mixer) *Audio {
 		loopResults: make(chan loopMetaResult, loopFetchCap),
 	}
 	a.loopFetchCtx, a.cancelLoopFetch = context.WithCancel(context.Background())
-	if mgr != nil {
-		m := mgr.Media()
+	if m != nil {
 		a.fetchSidecar = func(ctx context.Context, url string) ([]byte, error) { return assets.Raw(ctx, m, url) }
-		a.wake = mgr.NotifyDelivery
+		a.wake = results.Wake
 	}
-	if m == nil {
+	if mixer == nil {
 		return a
 	}
 	var err error
@@ -212,7 +213,7 @@ func newAudio(mgr *assets.Manager, m *mix.Mixer) *Audio {
 			return nil
 		}
 		var t *mix.Track
-		t, err = m.NewTrack()
+		t, err = mixer.NewTrack()
 		return t
 	}
 	a.blipTrack, a.alertTrack = track(), track()
@@ -223,10 +224,10 @@ func newAudio(mgr *assets.Manager, m *mix.Mixer) *Audio {
 	}
 	if err != nil {
 		log.Printf("render: audio disabled: %v", err)
-		m.Close() // frees the tracks made so far
-		return newAudio(mgr, nil)
+		mixer.Close() // frees the tracks made so far
+		return newAudio(m, results, nil)
 	}
-	a.mixer = m
+	a.mixer = mixer
 	a.loadAlert()
 	a.loadModSounds()
 	return a
@@ -454,7 +455,7 @@ func (a *Audio) Close() {
 func (a *Audio) Frame() {
 	for {
 		select {
-		case asset := <-a.mgr.Audio():
+		case asset := <-a.results.Audio():
 			a.onAudioBytes(asset)
 		default:
 			a.stepLoopMeta()
@@ -598,8 +599,8 @@ func (a *Audio) request(base string, kind pendingKind) {
 	}
 	a.pending[base] = pendingPlay{kind: kind, deadline: time.Now().Add(pendingPlayTTL)}
 	// Nothing else prefetches SFX and shouts; without this the pending entry just expires and the sound never plays.
-	if (kind == pendingSFX || kind == pendingShout) && a.mgr != nil {
-		a.mgr.Media().Get(assets.ChainKey(base, assets.AssetTypeSFX), media.Now, 0) // AssetType: SFX
+	if (kind == pendingSFX || kind == pendingShout) && a.media != nil {
+		a.media.Get(assets.ChainKey(base, assets.AssetTypeSFX), media.Now, 0) // AssetType: SFX
 	}
 }
 
@@ -656,7 +657,7 @@ func (a *Audio) PlayMusic(url string, loop bool, effects int) {
 	// At most one music entry may be pending, or a late fetch of a previous track would revert playback to it.
 	a.purgePendingMusic(url)
 	a.pending[url] = pendingPlay{kind: pendingMusic, deadline: time.Now().Add(pendingPlayTTL), loop: loop, effects: effects, seekSec: syncPosSec}
-	a.mgr.Media().Get(assets.ExactKey(url, assets.AssetTypeMusic), media.Now, 0) // AssetType: Music
+	a.media.Get(assets.ExactKey(url, assets.AssetTypeMusic), media.Now, 0) // AssetType: Music
 }
 
 // purgePendingMusic drops pending music except keep ("" = all), so a late delivery is ignored; render thread only.
@@ -731,7 +732,7 @@ func (a *Audio) PlayMusicAt(url string, loop bool, effects int, seekSec float64)
 	}
 	a.purgePendingMusic(url)
 	a.pending[url] = pendingPlay{kind: pendingMusic, deadline: time.Now().Add(pendingPlayTTL), loop: loop, effects: effects, seekSec: seekSec}
-	a.mgr.Media().Get(assets.ExactKey(url, assets.AssetTypeMusic), media.Now, 0) // AssetType: Music
+	a.media.Get(assets.ExactKey(url, assets.AssetTypeMusic), media.Now, 0) // AssetType: Music
 }
 
 // startMusic plays a fetched track, following AO2's effects (aomusicplayer.cpp:24-160): a complete file through

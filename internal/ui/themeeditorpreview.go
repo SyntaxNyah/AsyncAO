@@ -4,7 +4,7 @@ package ui
 // It is a distinct state from the Live/Frozen toggle, which does less work when off; this does more.
 // The demo builds its own room through App.newRoom and draws the real drawCourtroom with the demo session installed,
 // as renderFullClientTexture does, because the courtroom reads a.room, a.sess and a.icLog through promoted fields.
-// Offline two ways: the scene has no fetchable content and a nil audio sink, and the manager is held offline for the
+// Offline two ways: the scene has no fetchable content and a nil audio sink, and the web is held offline for the
 // demo's lifetime, because courtroom.stageMessage's prefetch fan-out is unconditional and URLBuilder always mints a
 // URL.
 // The character is a procedural silhouette, avoiding the licence and size costs of bundled art. Render thread only.

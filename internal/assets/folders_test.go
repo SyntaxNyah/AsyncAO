@@ -24,7 +24,7 @@ const (
 	packLater = time.Minute
 )
 
-// packRig wires a Manager against a real httptest origin plus the player's folder.
+// packRig wires the pipeline against a real httptest origin plus the player's folder.
 type packRig struct {
 	rig    *testRig
 	origin string
@@ -63,7 +63,7 @@ func newPackRig(tb testing.TB, server, pack map[string]string) *packRig {
 // setFolders mounts as the interface does.
 func (pr *packRig) setFolders(mounts, origins []string) {
 	if pr.rig.folders.Set(mounts, origins) {
-		ForgetMissing(pr.rig.manager.Media())
+		ForgetMissing(pr.rig.media)
 	}
 }
 
@@ -109,7 +109,7 @@ func TestFolderServesCharINI(t *testing.T) {
 		map[string]string{"characters/witch/char.ini": ini},
 	)
 
-	data, err := Raw(context.Background(), pr.rig.manager.Media(), pr.base("characters/witch/char.ini"))
+	data, err := Raw(context.Background(), pr.rig.media, pr.base("characters/witch/char.ini"))
 	if err != nil {
 		t.Fatalf("Raw: %v", err)
 	}
@@ -131,12 +131,12 @@ func TestCachedServerCopyBeatsTheFolders(t *testing.T) {
 		map[string]string{},
 	)
 	url := pr.base("characters/witch/char.ini")
-	if _, err := Raw(context.Background(), pr.rig.manager.Media(), url); err != nil {
+	if _, err := Raw(context.Background(), pr.rig.media, url); err != nil {
 		t.Fatalf("seeding the server copy: %v", err)
 	}
 	writePack(t, pr.dir, map[string]string{"characters/witch/char.ini": "FOLDER INI"})
 
-	data, err := Raw(context.Background(), pr.rig.manager.Media(), url)
+	data, err := Raw(context.Background(), pr.rig.media, url)
 	if err != nil {
 		t.Fatalf("Raw: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestFolderMissFallsThroughToServer(t *testing.T) {
 		map[string]string{"characters/witch/char.ini": "PACK INI"},
 	)
 
-	data, err := Raw(context.Background(), pr.rig.manager.Media(), pr.base("characters/other/char.ini"))
+	data, err := Raw(context.Background(), pr.rig.media, pr.base("characters/other/char.ini"))
 	if err != nil {
 		t.Fatalf("Raw: %v", err)
 	}
@@ -172,13 +172,13 @@ func TestFolderTextWritesNoServerKeyedCache(t *testing.T) {
 	)
 	url := pr.base("characters/witch/char.ini")
 
-	if _, err := Raw(context.Background(), pr.rig.manager.Media(), url); err != nil {
+	if _, err := Raw(context.Background(), pr.rig.media, url); err != nil {
 		t.Fatalf("Raw: %v", err)
 	}
-	if _, ok := pr.rig.manager.t2.Get(url); ok {
+	if _, ok := pr.rig.t2.Get(url); ok {
 		t.Error("folder bytes were cached in memory under the server's URL")
 	}
-	if _, ok := pr.rig.manager.disk.Get(url); ok {
+	if _, ok := pr.rig.disk.Get(url); ok {
 		t.Error("folder bytes were written to the disk cache under the server's URL")
 	}
 }
@@ -188,7 +188,7 @@ func TestFolderTextNeverTeachesLearnedFormats(t *testing.T) {
 		map[string]string{},
 		map[string]string{"characters/witch/char.ini": "PACK INI"},
 	)
-	if _, err := Raw(context.Background(), pr.rig.manager.Media(), pr.base("characters/witch/char.ini")); err != nil {
+	if _, err := Raw(context.Background(), pr.rig.media, pr.base("characters/witch/char.ini")); err != nil {
 		t.Fatalf("Raw: %v", err)
 	}
 	if n := pr.rig.hosts.Learned(); n != 0 {
@@ -204,7 +204,7 @@ func TestFolderNeverAnswersTheServerFormatList(t *testing.T) {
 		map[string]string{media.ManifestFile: "PACK MANIFEST"},
 	)
 
-	data, err := Raw(context.Background(), pr.rig.manager.Media(), pr.base(media.ManifestFile))
+	data, err := Raw(context.Background(), pr.rig.media, pr.base(media.ManifestFile))
 	if err != nil {
 		t.Fatalf("Raw(%s): %v", media.ManifestFile, err)
 	}
@@ -220,7 +220,7 @@ func TestPrefetchRawSkipsWhatTheFolderHolds(t *testing.T) {
 		map[string]string{"characters/witch/char.ini": "PACK INI"},
 	)
 
-	pr.rig.manager.Media().Get(RawKey(pr.base("characters/witch/char.ini")), media.Later, media.Quiet)
+	pr.rig.media.Get(RawKey(pr.base("characters/witch/char.ini")), media.Later, media.Quiet)
 
 	if awaitNetFetches(t, pr.rig.web, 1) {
 		t.Error("the warm asked the server for a file the folder holds")
@@ -233,7 +233,7 @@ func TestPrefetchRawStillWarmsWhatTheFolderLacks(t *testing.T) {
 		map[string]string{"characters/witch/char.ini": "PACK INI"},
 	)
 
-	pr.rig.manager.Media().Get(RawKey(pr.base("characters/other/char.ini")), media.Later, media.Quiet)
+	pr.rig.media.Get(RawKey(pr.base("characters/other/char.ini")), media.Later, media.Quiet)
 
 	if !awaitNetFetches(t, pr.rig.web, 1) {
 		t.Error("the server was never asked — mounting a folder disarmed the warm for everything else")
@@ -248,7 +248,7 @@ func TestFileDroppedInAfterAMissIsFoundOnRecheck(t *testing.T) {
 		map[string]string{"characters/witch/(a)normal.png": "x"},
 	)
 	url := pr.base("characters/witch/char.ini")
-	if _, err := Raw(context.Background(), pr.rig.manager.Media(), url); err == nil {
+	if _, err := Raw(context.Background(), pr.rig.media, url); err == nil {
 		t.Fatal("found a char.ini that is not there yet")
 	}
 	asked := pr.hitsFor("/base/characters/witch/char.ini")
@@ -259,9 +259,9 @@ func TestFileDroppedInAfterAMissIsFoundOnRecheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	pr.rig.folders.Stale()
-	ForgetMissing(pr.rig.manager.Media())
+	ForgetMissing(pr.rig.media)
 
-	data, err := Raw(context.Background(), pr.rig.manager.Media(), url)
+	data, err := Raw(context.Background(), pr.rig.media, url)
 	if err != nil || string(data) != "DROPPED IN" {
 		t.Fatalf("after looking again: %q, %v", data, err)
 	}
@@ -282,7 +282,7 @@ func TestFolderSpriteIsFoundInAFormatTheServerDoesNotList(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := pr.base("characters/witch/normal")
-	pr.rig.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
+	pr.rig.media.Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	if d := nextDecoded(t, pr.rig, base); d.Err != nil {
 		t.Fatalf("the folder's .png was not used: %v", d.Err)
 	}
@@ -303,11 +303,11 @@ func TestRawAnswersFromMemoryBeforeTheFolders(t *testing.T) {
 	url := pr.base("characters/witch/char.ini")
 	ctx := context.Background()
 	pr.setFolders(nil, nil)
-	if data, err := Raw(ctx, pr.rig.manager.Media(), url); err != nil || string(data) != "SERVER INI" {
+	if data, err := Raw(ctx, pr.rig.media, url); err != nil || string(data) != "SERVER INI" {
 		t.Fatalf("priming from the server: %q, %v", data, err)
 	}
 	pr.setFolders([]string{pr.dir}, []string{pr.origin})
-	data, err := Raw(ctx, pr.rig.manager.Media(), url)
+	data, err := Raw(ctx, pr.rig.media, url)
 	if err != nil || string(data) != "SERVER INI" {
 		t.Fatalf("got %q, %v; want the copy already in memory", data, err)
 	}

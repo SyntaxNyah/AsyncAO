@@ -243,7 +243,7 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 		if ps.UploadErrs > 0 {
 			col = ColTierYellow
 		}
-		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Pump: %d upload errors · %d failed fetches", ps.UploadErrs, a.d.Manager.Stats().Failed), col)
+		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Pump: %d upload errors · %d failed fetches", ps.UploadErrs, a.d.Results.Failed()), col)
 		y += debugLineH
 	}
 
@@ -305,12 +305,12 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 	}
 
 	// Source breakdown: which tier served each demand this session.
-	if a.d.Manager != nil {
-		ms := a.d.Manager.Stats()
+	if a.d.Results != nil {
 		line("Asset sources this session:", ColAccent)
 		// pack is its own column so a local-mount hit isn't mistaken for a network fetch.
 		line(fmt.Sprintf("  T1 %d · T2 %d · disk %d · pack %d · network %d · missing %d",
-			ms.T1Hits, ms.T2Hits, ms.DiskHits, a.d.Folders.Served(), a.d.Web.Fetched(), ms.Missing), ColText)
+			a.d.Results.Uploaded(), a.d.Cache.MemoryHits(), a.d.Cache.DiskHits(), a.d.Folders.Served(),
+			a.d.Web.Fetched(), a.d.Results.Missing()), ColText)
 		if n := a.d.Folders.Unreadable(); n > 0 {
 			line(fmt.Sprintf("  pack files withdrawn after a decode failure: %d", n), ColTierYellow)
 		}
@@ -353,7 +353,7 @@ const debugWorkListMax = 6
 
 // drawDebugWorkers shows what the asset and audio pipeline is waiting on and working on.
 func (a *App) drawDebugWorkers(r sdl.Rect) {
-	if a.d.Manager == nil {
+	if a.d.Media == nil {
 		return
 	}
 	c := a.ctx
@@ -362,7 +362,7 @@ func (a *App) drawDebugWorkers(r sdl.Rect) {
 		c.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
-	decoding, audio, refused := a.d.Decoder.Running(), a.d.Manager.Audio(), a.d.Manager.Media().Refused()
+	decoding, audio, refused := a.d.Decoder.Running(), a.d.Results.Audio(), a.d.Media.Refused()
 	line(fmt.Sprintf("Decode: %d/%d busy", len(decoding), assets.DecodeWorkers()), ColText)
 	line(fmt.Sprintf("Waiting for the frame loop: audio %d/%d", len(audio), cap(audio)), ColText)
 	col := ColText

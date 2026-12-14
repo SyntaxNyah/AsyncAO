@@ -24,8 +24,7 @@ func newRoomForTest(t testing.TB) *courtroom.Courtroom {
 	local := assets.NewLocalFetcher([]string{mount})
 	a := &App{d: Deps{Prefs: prefs}}
 	addAssets(t, a, local, mount)
-	mgr := a.d.Manager
-	return courtroom.NewCourtroom(courtroom.NewURLBuilder(local.BaseURL()), mgr.Media(), mgr, nil, courtroom.NopAudio{})
+	return courtroom.NewCourtroom(courtroom.NewURLBuilder(local.BaseURL()), a.d.Media, a.d.Cache, nil, courtroom.NopAudio{})
 }
 
 func msgFor(charID int, name, text string) *protocol.ChatMessage {

@@ -345,8 +345,10 @@ func (a *App) Disconnect() {
 	case <-a.bgPick.res:
 	default:
 	}
-	a.d.Manager.CancelRoomWork() // nil-safe; cancels queued work for the old server
-	a.updatePresence()           // sess is nil now → clears the Discord activity
+	if a.d.Media != nil { // nil only in headless tests
+		a.d.Media.WithdrawIf(func(asset *media.Asset) bool { return !asset.Sticky() }) // queued work for the old server
+	}
+	a.updatePresence() // sess is nil now → clears the Discord activity
 	// A bound theme leaves with its server; the global pick returns.
 	a.ensureThemeForSession()
 	a.screen = ScreenLobby
@@ -991,7 +993,7 @@ func (a *App) friendNick(m *protocol.ChatMessage) string {
 
 // installAssetOrigin points this session's URL builder at origin, the one place rebuildAssetOrigin mints one. It also
 // clears that origin's remembered misses, so reconnecting is the moment a repacked server gets a clean slate. Scoped to this origin because
-// one Manager serves every open tab. Both jobs live here so an origin can't be installed without the flush.
+// one media system serves every open tab. Both jobs live here so an origin can't be installed without the flush.
 func (a *App) installAssetOrigin(origin string) {
 	a.urls = courtroom.NewURLBuilder(origin).WithCharCase(a.charCasingFor(origin))
 	a.d.Hosts.ForgetMissing(origin) // nil-safe: a headless App has no hosts and nothing to forget
@@ -1140,7 +1142,7 @@ func (a *App) probeCasing(host, name, origin string) {
 		base := courtroom.NewURLBuilder(origin).WithCharCase(cc).CharIcon(name)
 		found := false
 		for _, ext := range []string{config.ExtPNG, config.ExtWebP} {
-			if _, err := assets.Raw(ctx, a.d.Manager.Media(), base+ext); err == nil {
+			if _, err := assets.Raw(ctx, a.d.Media, base+ext); err == nil {
 				found = true
 				break
 			}
@@ -1436,7 +1438,7 @@ func (a *App) prefetchCharIcons() {
 		if i >= charIconWarmup {
 			break
 		}
-		a.d.Manager.Media().Get(assets.ChainKey(a.urls.CharIcon(c.Name), assets.AssetTypeCharIcon), media.Later, 0) // AssetType: CharIcon
+		a.d.Media.Get(assets.ChainKey(a.urls.CharIcon(c.Name), assets.AssetTypeCharIcon), media.Later, 0) // AssetType: CharIcon
 	}
 }
 

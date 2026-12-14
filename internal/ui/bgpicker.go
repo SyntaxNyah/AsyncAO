@@ -99,7 +99,7 @@ func (a *App) ensureBgList() {
 	listURL := a.urls.BackgroundsRoot()
 	key := a.serverKey
 	ch := a.bgPick.res
-	mgr := a.d.Manager
+	mgr := a.d.Media
 	go func() {
 		// Off the main thread, so no caller recovers a panic here: log it and show no listing.
 		defer func() {
@@ -110,7 +110,7 @@ func (a *App) ensureBgList() {
 		}()
 		ctx, cancel := context.WithTimeout(context.Background(), bgFetchTimeout)
 		defer cancel()
-		data, err := assets.Raw(ctx, mgr.Media(), listURL)
+		data, err := assets.Raw(ctx, mgr, listURL)
 		if err != nil {
 			ch <- bgFetch{key: key, err: err}
 			return
@@ -367,13 +367,13 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	// Hover shows the large preview at high priority; click selects the /bg target.
 	if c.HoverPreview("bg:"+name, cell) {
 		a.previewBase = base
-		a.d.Manager.Media().Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (preview)
+		a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (preview)
 	}
 	if c.ClickedIn(cell) {
 		a.bgPick.sel = name
 		a.bgPick.status = ""
 		a.previewBase = base
-		a.d.Manager.Media().Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (selected preview)
+		a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (selected preview)
 	}
 }
 

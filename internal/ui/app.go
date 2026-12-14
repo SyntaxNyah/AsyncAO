@@ -103,8 +103,13 @@ const (
 
 // Deps wires the app to the engine singletons built in main.
 type Deps struct {
-	Prefs   *config.AssetPreferences
-	Manager *assets.Manager
+	Prefs *config.AssetPreferences
+	// Media answers every asset request, with keys from package assets.
+	Media *media.Manager
+	// Results brings back what was asked for.
+	Results *assets.Results
+	// Cache is the files already downloaded, over Memory and Disk.
+	Cache *assets.Cache
 	// Memory is the cache of downloaded files in memory.
 	Memory *cache.ByteBudgetLRU[string, []byte]
 	// Disk is the disk cache tier, which Settings can move to another folder while the client runs.
@@ -1163,10 +1168,6 @@ func NewApp(ctx *Ctx, d Deps) *App {
 	// A dropdown row or lobby label can be the first emoji on screen, so the widget kit must be able to start the face
 	// read.
 	ctx.emojiLoad = a.ensureEmojiFontLoad
-	// Wake the event-driven render loop when a payload delivers, so the pump uploads it on the next pass.
-	if d.Manager != nil {
-		d.Manager.SetDeliveryNotify(PushWake)
-	}
 	// Held-frame bridge: when the LRU must evict an on-screen stage layer to fit a cap-sized page, the store moves one
 	// frame to its pinned tier and the viewport draws that instead of exposing the black stage fill
 	// (render/textures.go).
@@ -1570,7 +1571,7 @@ func (a *App) warmBase(base string, t assets.AssetType) {
 	}
 	a.activeWarmDemands[base]++
 	a.activeWarmLastDemand = time.Now()
-	a.d.Manager.Media().Get(assets.ChainKey(base, t), media.Now, 0)
+	a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0)
 }
 
 // sceneWarmRedemandEvery throttles re-requests across the scene so the per-frame warm can't spam the pool during
@@ -1630,11 +1631,11 @@ func (a *App) keepSceneAssetsWarm() {
 		if throttleOpen && !demanded && a.sceneHealAllowed(base) {
 			switch t {
 			case assets.AssetTypeCharSprite:
-				a.d.Manager.Media().Get(assets.ChainKey(base, t), media.Now, 0, courtroom.SpriteHealAlts(base)...) // AssetType: CharSprite (folder + bare, so no spelling ever false-flags missing)
+				a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0, courtroom.SpriteHealAlts(base)...) // AssetType: CharSprite (folder + bare, so no spelling ever false-flags missing)
 			case assets.AssetTypeBackground:
-				a.d.Manager.Media().Get(assets.ChainKey(base, t), media.Now, 0, sc.BackgroundAlts...) // AssetType: Background (every name AO2 tries)
+				a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0, sc.BackgroundAlts...) // AssetType: Background (every name AO2 tries)
 			default:
-				a.d.Manager.Media().Get(assets.ChainKey(base, t), media.Now, 0)
+				a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0)
 			}
 			demanded = true
 			a.sceneWarmLastDemand = now

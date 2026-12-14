@@ -23,14 +23,14 @@ func TestMappedCharacterSkipsMissingSpellings(t *testing.T) {
 	ask := func(name string) {
 		t.Helper()
 		base := cs.srv.URL + "/characters/c/"
-		rig.manager.Media().Get(ChainKey(base+"(a)"+name, AssetTypeCharSprite), media.Now, 0, []string{base + name}...) // AssetType: CharSprite
+		rig.media.Get(ChainKey(base+"(a)"+name, AssetTypeCharSprite), media.Now, 0, []string{base + name}...) // AssetType: CharSprite
 		waitDecoded(t, rig).Asset.Release()
 	}
 	ask("first")
 	root := media.File(cs.srv.URL + "/characters/c/")
 	deadline := time.Now().Add(managerWait)
 	for mapped := false; !mapped; {
-		rig.manager.bridge.media.Call(func() { mapped = rig.manager.bridge.remote.Mapped(root) })
+		rig.media.Call(func() { mapped = rig.hosts.remote.Mapped(root) })
 		if time.Now().After(deadline) {
 			t.Fatal("the character was never mapped")
 		}

@@ -711,7 +711,7 @@ func (a *App) tickGifWarm(j *gifExportJob) {
 			if r.Base == "" {
 				continue // prefetchChain drops an empty base — don't count a no-op submit
 			}
-			a.d.Manager.Media().Get(assets.ChainKey(r.Base, r.Type), media.Now, 0, r.Alts...) // AssetType: from SceneAssets
+			a.d.Media.Get(assets.ChainKey(r.Base, r.Type), media.Now, 0, r.Alts...) // AssetType: from SceneAssets
 			if j.warmInFlight == nil {
 				j.warmInFlight = make(map[string]struct{})
 			}

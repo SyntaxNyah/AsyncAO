@@ -95,12 +95,6 @@ func (f *Folders) Served() int64 { return f.served.Load() }
 // Unreadable counts the files set aside this session.
 func (f *Folders) Unreadable() int64 { return f.setAside.Load() }
 
-// ForgetMissing asks again for every missing asset, as when the player's folders may hold them by now. The web's 404
-// memory stays (hard rule 6).
-func ForgetMissing(m *media.Manager) {
-	m.ForgetIf(func(a *media.Asset) bool { return a.State() == media.Missing })
-}
-
 // quarantine is the bounded set of folder files whose decode failed, written by render, read by workers.
 type quarantine struct {
 	n   atomic.Int64

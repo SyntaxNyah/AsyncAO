@@ -46,14 +46,14 @@ func (a *App) applyFolders() {
 
 func (a *App) setFolders(mounts, origins []string) {
 	if a.d.Folders.Set(mounts, origins) {
-		assets.ForgetMissing(a.d.Manager.Media())
+		assets.ForgetMissing(a.d.Media)
 	}
 }
 
 // lookInFoldersAgain makes the next request for each folder look at the disk again, also for assets known as missing.
 func (a *App) lookInFoldersAgain() {
 	a.d.Folders.Stale()
-	assets.ForgetMissing(a.d.Manager.Media())
+	assets.ForgetMissing(a.d.Media)
 }
 
 // recheckLocalFiles runs on focus gain, as the player may have just added or edited files: the next request for a

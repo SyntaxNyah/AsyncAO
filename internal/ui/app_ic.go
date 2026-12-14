@@ -587,13 +587,13 @@ func (a *App) pushDebugAt(line string, now time.Time) {
 	}
 }
 
-// drainWarnings empties the manager's bounded missing-asset lane into the debug log.
+// drainWarnings empties the bounded missing-asset lane into the debug log.
 func (a *App) drainWarnings() {
 	for {
 		select {
-		case w := <-a.d.Manager.Warnings():
+		case w := <-a.d.Results.Warnings():
 			// A missing preanimation must not hold the stage for PreanimTimeout (AO2-Client skips it).
-			// One Manager serves every room, so this relays to all; each room ignores bases that are not its own.
+			// One media system serves every room, so this relays to all; each room ignores bases that are not its own.
 			if w.Type == assets.AssetTypeCharSprite {
 				if a.room != nil {
 					a.room.NotifyAssetMissing(w.Base)
@@ -652,11 +652,7 @@ func (a *App) drainWarnings() {
 					a.makerPreviewRoom.NotifyAssetMissing(w.Base)
 				}
 			}
-			line := "Missing asset: " + w.Base
-			if len(w.Tried) > 0 {
-				line += " (tried " + strings.Join(w.Tried, " ") + " — see Settings → formats)"
-			}
-			a.pushDebug(line) // the Debug ▸ Log tab is the detail view
+			a.pushDebug("Missing asset: " + w.Base) // the Debug ▸ Log tab is the detail view
 		default:
 			return
 		}
@@ -667,7 +663,7 @@ func (a *App) drainWarnings() {
 func (a *App) drainMusicFailures() {
 	for {
 		select {
-		case f := <-a.d.Manager.MusicFailures():
+		case f := <-a.d.Results.MusicFailures():
 			line := "Music didn't load (network) — " + shortMusicName(f.URL)
 			a.pushDebug(line + ": " + f.Err.Error())
 			a.jukeWarn(line)
@@ -794,13 +790,13 @@ func (a *App) healScenery() {
 	// each heal would evict another live base forever.
 	if sc.BackgroundBase != "" && !(sc.BackgroundBase == a.bgAskBase && now.Sub(a.bgAskAt) < charIconRetryInterval) && !a.d.Store.Contains(sc.BackgroundBase) && a.sceneHealAllowed(sc.BackgroundBase) {
 		a.bgAskBase, a.bgAskAt = sc.BackgroundBase, now
-		a.d.Manager.Media().Get(assets.ChainKey(sc.BackgroundBase, assets.AssetTypeBackground), media.Now, 0, sc.BackgroundAlts...) // AssetType: Background
+		a.d.Media.Get(assets.ChainKey(sc.BackgroundBase, assets.AssetTypeBackground), media.Now, 0, sc.BackgroundAlts...) // AssetType: Background
 	}
 	// A conclusively 404'd base never becomes Contains, so without IsMissing this re-demands a known-absent desk.
 	// The background arm skips the check: Background is never marked, to keep the viewport's hold-previous behaviour.
 	if sc.DeskBase != "" && !(sc.DeskBase == a.deskAskBase && now.Sub(a.deskAskAt) < charIconRetryInterval) && !a.d.Store.Contains(sc.DeskBase) && !a.d.Store.IsMissing(sc.DeskBase) && a.sceneHealAllowed(sc.DeskBase) {
 		a.deskAskBase, a.deskAskAt = sc.DeskBase, now
-		a.d.Manager.Media().Get(assets.ChainKey(sc.DeskBase, assets.AssetTypeDeskOverlay), media.Now, 0) // AssetType: DeskOverlay
+		a.d.Media.Get(assets.ChainKey(sc.DeskBase, assets.AssetTypeDeskOverlay), media.Now, 0) // AssetType: DeskOverlay
 	}
 	a.healSpriteLayer(&sc.Speaker, &a.spkAskBase, &a.spkAskAt, now)
 	a.healSpriteLayer(&sc.Pair, &a.pairAskBase, &a.pairAskAt, now)
@@ -822,7 +818,7 @@ func (a *App) healSpriteLayer(layer *courtroom.SpriteLayer, askBase *string, ask
 		return // per-scene futility budget spent (over-tier churn / permanent 404) — quiet until the scene changes
 	}
 	*askBase, *askAt = layer.Active, now
-	a.d.Manager.Media().Get(assets.ChainKey(layer.Active, assets.AssetTypeCharSprite), media.Now, 0, courtroom.SpriteHealAlts(layer.Active)...) // AssetType: CharSprite (heal evicted live sprite: bare + folder)
+	a.d.Media.Get(assets.ChainKey(layer.Active, assets.AssetTypeCharSprite), media.Now, 0, courtroom.SpriteHealAlts(layer.Active)...) // AssetType: CharSprite (heal evicted live sprite: bare + folder)
 }
 
 // icEntry is one IC log line with its AO text color preserved.

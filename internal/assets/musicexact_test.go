@@ -40,10 +40,10 @@ func TestMP3MusicFetchesExactlyTheURLItWasGiven(t *testing.T) {
 
 	rig := newRig(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	url := srv.URL + "/sounds/music/cornered.mp3"
-	rig.manager.Media().Get(ExactKey(url, AssetTypeMusic), media.Now, 0) // AssetType: Music (Exact)
+	rig.media.Get(ExactKey(url, AssetTypeMusic), media.Now, 0) // AssetType: Music (Exact)
 
 	select {
-	case a := <-rig.manager.Audio():
+	case a := <-rig.results.Audio():
 		if a.URL != url {
 			t.Errorf("delivered URL = %q, want the exact %q", a.URL, url)
 		}

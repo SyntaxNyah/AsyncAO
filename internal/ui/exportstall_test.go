@@ -61,7 +61,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	a.d.Audio = &render.Audio{} // disabled device: a safe no-op AudioSink
 
 	addAssets(t, a, network.NewClientNotFoundTTL(0, netproxy.Direct())) // stream over HTTP: every request 404s (the all-404 origin)
-	a.d.Pump = render.NewPump(store, a.d.Manager, a.d.Folders, nil)
+	a.d.Pump = render.NewPump(store, a.d.Results, a.d.Cache, a.d.Folders, nil)
 
 	// Channel ownership during the drive is split to avoid two consumers on one
 	// channel (a data race): the drive loop's Pump.Frame() owns Decoded and its
@@ -72,7 +72,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	go func() {
 		for {
 			select {
-			case <-a.d.Manager.Audio():
+			case <-a.d.Results.Audio():
 			case <-stopDrain:
 				return
 			}

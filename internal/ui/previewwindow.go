@@ -153,7 +153,7 @@ func (a *App) PreviewAnimWakeCap() time.Duration {
 }
 
 // readTexturePixels reads an uploaded main-renderer texture to CPU memory for another renderer's SetFrame. A second
-// decode won't do: Manager's T1 check makes a repeat Prefetch a silent no-op. Render thread only; every step is an SDL
+// decode won't do: media's check for an uploaded texture makes a repeat ask a silent no-op. Render thread only; every step is an SDL
 // call, and the blit and readback are the only way to get pixels out of an SDL texture.
 func readTexturePixels(ren *sdl.Renderer, tex *sdl.Texture, w, h int32) (*image.RGBA, error) {
 	if ren == nil || tex == nil || w <= 0 || h <= 0 {

@@ -66,7 +66,7 @@ func TestDrainWarningsRelaysDeskMissing(t *testing.T) {
 	sess := courtroom.NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
 	sess.Background = "gs4"
 	urls := courtroom.NewURLBuilder(local.BaseURL())
-	room := courtroom.NewCourtroom(urls, a.d.Manager.Media(), a.d.Manager, sess, nil)
+	room := courtroom.NewCourtroom(urls, a.d.Media, a.d.Cache, sess, nil)
 	a.room = room
 	// The def background loaded as its legacy file, so the desk follows to defensedesk.
 	room.Assets = loadedAs{spriteProbe(func(string) bool { return false }), urls.Background("gs4", "defenseempty") + config.ExtPNG}
@@ -97,7 +97,7 @@ func TestDrainWarningsRelaysDeskMissing(t *testing.T) {
 	if bgBase == deskBase {
 		t.Fatal("test setup: the bg and desk bases must differ for the type-gate control")
 	}
-	a.d.Manager.Media().Get(assets.ChainKey(bgBase, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background
+	a.d.Media.Get(assets.ChainKey(bgBase, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background
 	ctrl := time.Now().Add(500 * time.Millisecond)
 	for time.Now().Before(ctrl) {
 		a.drainWarnings()
@@ -127,7 +127,7 @@ func TestDrainWarningsRelaysBackgroundMissToGate(t *testing.T) {
 
 	sess := courtroom.NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
 	sess.Background = "gs4"
-	room := courtroom.NewCourtroom(urls, a.d.Manager.Media(), a.d.Manager, sess, nil)
+	room := courtroom.NewCourtroom(urls, a.d.Media, a.d.Cache, sess, nil)
 	a.room = room
 	room.SequentialWait = true
 	// Everything but the position background resolves as "settled", so the gate

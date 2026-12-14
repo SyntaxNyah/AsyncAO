@@ -115,12 +115,12 @@ func (s *recordingSource) askedFor(base string) bool {
 	return found
 }
 
-func recordingRoom(t *testing.T) (*Courtroom, *recordingSource, *assets.Manager) {
+func recordingRoom(t *testing.T) (*Courtroom, *recordingSource, *assets.Results) {
 	t.Helper()
 	src := &recordingSource{}
-	mgr := assetstest.New(t, nil, src).Manager
+	p := assetstest.New(t, nil, src)
 	sess := NewSession((&sentRecorder{}).send, "test-hdid")
-	return NewCourtroom(NewURLBuilder("https://h.example/"), mgr.Media(), mgr, sess, &audioRecorder{}), src, mgr
+	return NewCourtroom(NewURLBuilder("https://h.example/"), p.Media, p.Cache, sess, &audioRecorder{}), src, p.Results
 }
 
 // TestWaitGateRequestsANeedThatJoinsLater: the chat skin is known only once char.ini lands, often after the gate armed,
@@ -196,7 +196,7 @@ func TestWaitGateAsksAgainWhileItHolds(t *testing.T) {
 		tick = 16 * time.Millisecond
 		wait = 5 * time.Second
 	)
-	room, _, mgr := recordingRoom(t)
+	room, _, results := recordingRoom(t)
 	room.SequentialWait = true
 	room.Assets = assetFake{sprite: func(string) bool { return false }}
 	idle := room.urls.Emote("Phoenix", "normal", EmoteIdle)
@@ -204,7 +204,7 @@ func TestWaitGateAsksAgainWhileItHolds(t *testing.T) {
 		deadline := time.After(wait)
 		for {
 			select {
-			case w := <-mgr.Warnings():
+			case w := <-results.Warnings():
 				if w.Base == idle {
 					return true
 				}

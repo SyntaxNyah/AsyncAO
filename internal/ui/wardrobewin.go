@@ -369,7 +369,7 @@ func (a *App) fetchWardrobeServerList() {
 	if w.source == wardrobe.SourceIniswaps {
 		a.showWardrobeDefault() // the last server's list is gone
 	}
-	url, key, mgr, ch := a.urls.Origin()+wardrobe.ServerListFileName, a.serverKey, a.d.Manager, w.serverRes
+	url, key, mgr, ch := a.urls.Origin()+wardrobe.ServerListFileName, a.serverKey, a.d.Media, w.serverRes
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
@@ -379,7 +379,7 @@ func (a *App) fetchWardrobeServerList() {
 		}()
 		ctx, cancel := context.WithTimeout(context.Background(), wardrobeListTimeout)
 		defer cancel()
-		data, err := assets.Raw(ctx, mgr.Media(), url)
+		data, err := assets.Raw(ctx, mgr, url)
 		if err != nil {
 			ch <- wardrobeListFetch{key: key, err: err}
 		} else {

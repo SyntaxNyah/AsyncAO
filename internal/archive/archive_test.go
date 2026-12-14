@@ -66,7 +66,7 @@ func TestExportReplayRoundTrip(t *testing.T) {
 
 	// EXPORT into a fresh archive folder.
 	archDir := t.TempDir()
-	res, err := ExportAssets(context.Background(), srcMgr.Manager, origin, "", events, archDir)
+	res, err := ExportAssets(context.Background(), srcMgr.Media, origin, "", events, archDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestExportReplayRoundTrip(t *testing.T) {
 
 	repUrls := courtroom.NewURLBuilder(repLocal.BaseURL())
 	idle := repUrls.Emote("Phoenix", "normal", courtroom.EmoteIdle)
-	found, ok := assets.Resolve(context.Background(), repMgr.Manager.Media(), idle, assets.AssetTypeCharSprite, false)
+	found, ok := assets.Resolve(context.Background(), repMgr.Media, idle, assets.AssetTypeCharSprite, false)
 	data := found.Data
 	if !ok {
 		t.Fatal("speaker idle sprite did NOT resolve from the archive — round-trip broken")
@@ -123,7 +123,7 @@ func TestExportNestedBackgroundSubfolder(t *testing.T) {
 	}
 
 	archDir := t.TempDir()
-	if _, err := ExportAssets(context.Background(), srcMgr.Manager, origin, "", events, archDir); err != nil {
+	if _, err := ExportAssets(context.Background(), srcMgr.Media, origin, "", events, archDir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -172,7 +172,7 @@ func TestExportDecodesBundleNames(t *testing.T) {
 		{Kind: courtroom.EventMessage, Message: &protocol.ChatMessage{CharName: char, Emote: "normal", Side: "wit"}},
 	}
 	archDir := t.TempDir()
-	if _, err := ExportAssets(context.Background(), srcMgr.Manager, origin, "", events, archDir); err != nil {
+	if _, err := ExportAssets(context.Background(), srcMgr.Media, origin, "", events, archDir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -194,7 +194,7 @@ func TestExportDecodesBundleNames(t *testing.T) {
 	repLocal := assets.NewLocalFetcher([]string{archDir})
 	repMgr := buildManager(t, repLocal, true)
 	repUrls := courtroom.NewURLBuilder(repLocal.BaseURL())
-	found, ok := assets.Resolve(context.Background(), repMgr.Manager.Media(), repUrls.Emote(char, "normal", courtroom.EmoteIdle),
+	found, ok := assets.Resolve(context.Background(), repMgr.Media, repUrls.Emote(char, "normal", courtroom.EmoteIdle),
 		assets.AssetTypeCharSprite, false)
 	data := found.Data
 	if !ok {

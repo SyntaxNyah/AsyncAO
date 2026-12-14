@@ -511,7 +511,7 @@ func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 		}
 	}
 	j.seedItems = items
-	j.hosts, j.media, j.folders = a.d.Hosts, a.d.Manager.Media(), a.d.Folders
+	j.hosts, j.media, j.folders = a.d.Hosts, a.d.Media, a.d.Folders
 	a.content = j
 	a.contentBusy = true
 
@@ -578,7 +578,7 @@ func (a *App) startAutoBundle(rec *sceneRecording, stem string) {
 		}
 	}
 	j.seedItems = items
-	j.hosts, j.media, j.folders = a.d.Hosts, a.d.Manager.Media(), a.d.Folders
+	j.hosts, j.media, j.folders = a.d.Hosts, a.d.Media, a.d.Folders
 	a.content = j
 	a.contentBusy = true
 
@@ -913,7 +913,7 @@ func (a *App) PackageContentBundle(rec *sceneRecording) bool {
 	urls := snapshotFoundURLs(j.report)
 	reportLines := FormatReport(j.report)
 	recCopy := *rec // shallow copy; Events slice shared read-only, never mutated
-	mgr := a.d.Manager
+	mgr := a.d.Media
 
 	j.phase = phasePackaging
 	j.pkgDone = make(chan contentPackageResult, contentDoneBuf)
@@ -977,7 +977,7 @@ func (a *App) tickContentPackage(j *contentJob) {
 // writeContentBundle writes the self-contained folder off the render thread: every found asset at its
 // origin-relative path, a bundled .aorec and the gap list, compatible with archive.ExportAssets /
 // beginBundledReplay. contentPackageMaxBytes aborts honestly; per-file write errors are collected, not fatal.
-func writeContentBundle(mgr *assets.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string) contentPackageResult {
+func writeContentBundle(mgr *media.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string) contentPackageResult {
 	return writeContentBundleCancel(mgr, destDir, stem, rec, foundURLs, reportLines, nil)
 }
 
@@ -1005,7 +1005,7 @@ func removePartial(destDir string, created bool) {
 var packageWriteBundle = writeContentBundleCancel
 
 // writeContentBundleCancel is writeContentBundle that stops when cancel closes, deleting a folder it created.
-func writeContentBundleCancel(mgr *assets.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string, cancel <-chan struct{}) contentPackageResult {
+func writeContentBundleCancel(mgr *media.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string, cancel <-chan struct{}) contentPackageResult {
 	if packageCancelled(cancel) {
 		return contentPackageResult{msg: "Packaging cancelled."}
 	}
@@ -1112,13 +1112,13 @@ func writeContentBundleCancel(mgr *assets.Manager, destDir, stem string, rec *sc
 const exactFetchTimeout = 30 * time.Second
 
 // Bounded by exactFetchTimeout.
-func fetchBundleBytes(mgr *assets.Manager, url string) ([]byte, error) {
+func fetchBundleBytes(mgr *media.Manager, url string) ([]byte, error) {
 	if mgr == nil {
-		return nil, fmt.Errorf("contentjob: no asset manager")
+		return nil, fmt.Errorf("contentjob: no media system")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), exactFetchTimeout)
 	defer cancel()
-	return assets.Raw(ctx, mgr.Media(), url)
+	return assets.Raw(ctx, mgr, url)
 }
 
 // assetTypeFromBundlePath infers the AssetType from the origin-relative directory so the Formats manifest can seed

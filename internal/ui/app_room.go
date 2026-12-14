@@ -1392,7 +1392,7 @@ func (a *App) demandAsset(stamps *[]time.Time, n, idx int, base string, t assets
 	if idx < 0 || idx >= n {
 		return false
 	}
-	if a.d.Manager.IsMissing(base, t) {
+	if assets.IsMissing(a.d.Media, base, t) {
 		return false
 	}
 	if a.iconAskBudget <= 0 {
@@ -1407,7 +1407,7 @@ func (a *App) demandAsset(stamps *[]time.Time, n, idx int, base string, t assets
 	}
 	(*stamps)[idx] = now
 	a.iconAskBudget--
-	a.d.Manager.Media().Get(assets.ChainKey(base, t), media.Later, 0, alts...)
+	a.d.Media.Get(assets.ChainKey(base, t), media.Later, 0, alts...)
 	return true
 }
 
@@ -1427,7 +1427,7 @@ func (a *App) warmCharINI(name string) {
 		return
 	}
 	a.iniWarmed = name
-	a.d.Manager.Media().Get(assets.RawKey(a.charINIURL(name)), media.Later, media.Quiet) // raw text: char.ini
+	a.d.Media.Get(assets.RawKey(a.charINIURL(name)), media.Later, media.Quiet) // raw text: char.ini
 }
 
 // previewEmoteCap bounds one previewed character's parsed emote list (hard rule 4).
@@ -1446,13 +1446,13 @@ func (a *App) ensurePreviewEmotes(name string) {
 	a.previewAnims = nil
 	url := a.charINIURL(name)
 	key := a.serverKey
-	mgr := a.d.Manager
+	mgr := a.d.Media
 	ch := a.previewEmoteRes
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), smallFetchTimeout)
 		defer cancel()
 		// Layered: a character from the user's own pack must show their emotes, not the server's.
-		data, err := assets.Raw(ctx, mgr.Media(), url)
+		data, err := assets.Raw(ctx, mgr, url)
 		if err != nil {
 			return
 		}
@@ -1509,7 +1509,7 @@ func (a *App) setCharPortraitPreview(name string) {
 	anim := a.previewPortraitAnim(name)
 	a.previewBase = a.urls.Emote(name, anim, courtroom.EmoteIdle)
 	a.notePreviewChar(name)
-	a.d.Manager.Media().Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(name, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (preview)
+	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(name, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (preview)
 }
 
 // correctPortraitPreview moves an open portrait only if "normal" is still shown and the pack has no such emote.
@@ -1540,11 +1540,11 @@ func (a *App) loadCharINI() {
 	url := a.charINIURL(name)
 	a.charINIBusy = true
 	key := a.serverKey
-	mgr := a.d.Manager
+	mgr := a.d.Media
 	ch := a.charINIres
 	go func() {
 		// Layered: a character from the user's own folders must bring its own emote list.
-		data, err := assets.Raw(context.Background(), mgr.Media(), url)
+		data, err := assets.Raw(context.Background(), mgr, url)
 		if err != nil {
 			ch <- charINIFetch{key: key, char: name, err: err}
 			PushWake() // wake the event-driven loop so Background drains this at idle=0
@@ -1610,7 +1610,7 @@ func (a *App) pollCharINI() {
 				break
 			}
 			// A mixed-naming pack may ship this emote unprefixed; one spelling would 404 and flag it missing.
-			a.d.Manager.Media().Get(assets.ChainKey(a.urls.Emote(me, e.Anim, courtroom.EmoteIdle), assets.AssetTypeCharSprite), media.Later, 0, a.urls.EmoteAlts(me, e.Anim, courtroom.EmoteIdle)...) // AssetType: CharSprite
+			a.d.Media.Get(assets.ChainKey(a.urls.Emote(me, e.Anim, courtroom.EmoteIdle), assets.AssetTypeCharSprite), media.Later, 0, a.urls.EmoteAlts(me, e.Anim, courtroom.EmoteIdle)...) // AssetType: CharSprite
 		}
 	default:
 	}

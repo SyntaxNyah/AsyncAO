@@ -85,12 +85,12 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 
 	// --- the three dependencies App.Frame dereferences unconditionally ---
 	addAssets(t, a, assets.NewLocalFetcher([]string{t.TempDir()}), t.TempDir())
-	a.d.Pump = render.NewPump(a.d.Store, a.d.Manager, a.d.Folders, nil)
+	a.d.Pump = render.NewPump(a.d.Store, a.d.Results, a.d.Cache, a.d.Folders, nil)
 	// The REAL audio sink, built exactly as cmd/asyncao builds it. A nil mixer gives
 	// a disabled-but-functional device (which is the headless case), and Frame drains the manager's audio channel through it
 	// either way — a zero-value &render.Audio{} would nil-deref on that drain.
 	mixer, _ := host.AudioDevices{}.OpenMixer()
-	a.d.Audio = render.NewAudio(a.d.Manager, mixer)
+	a.d.Audio = render.NewAudio(a.d.Media, a.d.Results, mixer)
 	// The device closes before the courtroom's SDL teardown, as in the app: an
 	// SDL3_mixer device destroyed after SDL_Quit crashes the process.
 	sdlCleanup := cleanup

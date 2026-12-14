@@ -63,7 +63,7 @@ func (a *App) fetchServerEvidenceIndex() {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), evidServerFetchTO)
 	defer cancel()
-	data, err := assets.Raw(ctx, a.d.Manager.Media(), a.urls.EvidenceRoot())
+	data, err := assets.Raw(ctx, a.d.Media, a.urls.EvidenceRoot())
 	if err != nil {
 		a.evidServerRes <- nil
 		return
@@ -188,7 +188,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 			c.copy(page.Frames[0], nil, &rc)
 		} else {
 			c.Fill(rc, ColPanelHi)
-			a.d.Manager.Media().Get(assets.ExactKey(url, assets.AssetTypeMisc), media.Later, 0) // AssetType: Misc (server evidence picker thumbnail)
+			a.d.Media.Get(assets.ExactKey(url, assets.AssetTypeMisc), media.Later, 0) // AssetType: Misc (server evidence picker thumbnail)
 		}
 		c.Border(rc, ColPanelHi)
 		c.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, ColTextDim)
