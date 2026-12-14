@@ -18,7 +18,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/saver"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -408,69 +407,6 @@ type StylePreset struct {
 }
 
 const stylePresetCap = 48
-
-// Character profile length caps; art and song are URLs, never data.
-const (
-	profileNameMax     = 40
-	profilePronounsMax = 32
-	profileTagMax      = 80
-	profileBioMax      = 400
-	profileURLMax      = 300
-)
-
-// ProfilePref is the profile card shown on the player list to AsyncAO clients; standard clients are unaffected.
-type ProfilePref struct {
-	Enabled    bool   `json:"enabled,omitempty"`
-	ShowOnList bool   `json:"showOnList,omitempty"`
-	Name       string `json:"name,omitempty"` // card title (blank = use showname/character)
-	Pronouns   string `json:"pronouns,omitempty"`
-	Tag        string `json:"tag,omitempty"`       // one-line status / tagline
-	Bio        string `json:"bio,omitempty"`       // short free text
-	ThemeSong  string `json:"themeSong,omitempty"` // URL
-	ArtURL     string `json:"artURL,omitempty"`    // URL to a profile picture
-}
-
-// clampProfile bounds field lengths so a hand-edited prefs file can't smuggle in an oversized field.
-func clampProfile(p ProfilePref) ProfilePref {
-	p.Name = text.Truncate(p.Name, profileNameMax)
-	p.Pronouns = text.Truncate(p.Pronouns, profilePronounsMax)
-	p.Tag = text.Truncate(p.Tag, profileTagMax)
-	p.Bio = text.Truncate(p.Bio, profileBioMax)
-	p.ThemeSong = text.Truncate(p.ThemeSong, profileURLMax)
-	p.ArtURL = text.Truncate(p.ArtURL, profileURLMax)
-	return p
-}
-
-// AutoStatusPref sets presence from typed IC words; one field per courtroom.Status as config can't import it.
-type AutoStatusPref struct {
-	Enabled      bool   `json:"enabled,omitempty"`
-	ClearWords   string `json:"clearWords,omitempty"` // → no status (e.g. "back")
-	AFKWords     string `json:"afkWords,omitempty"`
-	BusyWords    string `json:"busyWords,omitempty"`
-	WritingWords string `json:"writingWords,omitempty"`
-	LFRPWords    string `json:"lfrpWords,omitempty"`
-}
-
-// autoStatusWordsMax bounds each field against a hand-edited prefs file.
-const autoStatusWordsMax = 200
-
-// defaultAutoStatusPref is off with word lists pre-filled, so enabling just works.
-func defaultAutoStatusPref() AutoStatusPref {
-	return AutoStatusPref{
-		ClearWords: "back",
-		AFKWords:   "brb, afk, away",
-		BusyWords:  "busy, dnd",
-	}
-}
-
-func sanitizeAutoStatus(a AutoStatusPref) AutoStatusPref {
-	a.ClearWords = text.Truncate(a.ClearWords, autoStatusWordsMax)
-	a.AFKWords = text.Truncate(a.AFKWords, autoStatusWordsMax)
-	a.BusyWords = text.Truncate(a.BusyWords, autoStatusWordsMax)
-	a.WritingWords = text.Truncate(a.WritingWords, autoStatusWordsMax)
-	a.LFRPWords = text.Truncate(a.LFRPWords, autoStatusWordsMax)
-	return a
-}
 
 // Per-speaker name colours by stable name hash; value has a floor so a name can't go unreadably dark.
 const (
@@ -926,7 +862,6 @@ func defaultSettings() *Settings {
 		SpriteLoadModeVal:            defaultSpriteLoadMode,       // Default mode (strict sequencing) by default
 		MotionRedrawPerEvent:         defaultMotionRedrawPerEvent, // per-event motion redraw ON by default (less GPU on a moving cursor)
 		DiscordRPC:                   defaultDiscordPrefs(),
-		MyAutoStatus:                 defaultAutoStatusPref(),
 		ChromeThemeKey:               "dark",
 		ChromeShapeKey:               defaultChromeShape, // A5: "sharp" — byte-identical to today's flat chrome
 		ViewportPct:                  DefaultViewportPercent,
@@ -1589,13 +1524,6 @@ func (p *AssetPreferences) SetAssetCharCasing(c uint8) {
 	})
 }
 
-func (p *AssetPreferences) SetProfile(pr ProfilePref) {
-	pr = clampProfile(pr)
-	p.Update(func(sn *Settings) {
-		sn.MyProfile = pr
-	})
-}
-
 // Spotlight dim bounds stay off 0 and 100 so on always reads as a usable shadow.
 
 const (
@@ -1771,13 +1699,6 @@ func (p *AssetPreferences) SetCasing(enabled bool, roles int) {
 	p.Update(func(sn *Settings) {
 		sn.CasingEnabled = enabled
 		sn.CasingRoles = roles
-	})
-}
-
-func (p *AssetPreferences) SetAutoStatus(a AutoStatusPref) {
-	a = sanitizeAutoStatus(a)
-	p.Update(func(sn *Settings) {
-		sn.MyAutoStatus = a
 	})
 }
 

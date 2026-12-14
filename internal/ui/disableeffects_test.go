@@ -116,39 +116,6 @@ func TestDisableEffectsSuppressesEveryLocalFX(t *testing.T) {
 	}
 }
 
-// TestDisableEffectsSuppressesIncomingReactions pins the transmitted half: another
-// player's emoji reaction must not float when the viewer asked for no effects, even
-// though the dedicated HideReactions opt-out is untouched.
-func TestDisableEffectsSuppressesIncomingReactions(t *testing.T) {
-	a, prefs := newEffectsRig(t)
-	a.icLog = []icEntry{{speaker: "Phoenix", ref: 4242}}
-
-	a.onIncomingReaction(courtroom.WireReaction{Ref: 4242, Index: 2})
-	if len(a.reactionFloats) != 1 {
-		t.Fatalf("baseline reaction didn't float (got %d)", len(a.reactionFloats))
-	}
-
-	a.reactionFloats = a.reactionFloats[:0]
-	prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			DisableEffects =
-
-			true
-
-	})
-
-	a.onIncomingReaction(courtroom.WireReaction{Ref: 4242, Index: 2})
-	if len(a.reactionFloats) != 0 {
-		t.Error("the master off-switch didn't suppress an incoming reaction float")
-	}
-	if prefs.Load().HideReactions {
-		t.Error("the master off-switch rewrote HideReactions; it must only overrule it")
-	}
-}
-
 // TestDisableEffectsRoundTrips pins the save/load half — the bug class where a new
 // preference persists but is never read back (see TestEverySavedPreferenceIsAlsoLoaded).
 func TestDisableEffectsRoundTrips(t *testing.T) {

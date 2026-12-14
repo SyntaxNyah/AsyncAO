@@ -177,7 +177,6 @@
     }
   ],
   "hideSpriteStyles": true,
-  "hideReactions": true,
   "validateTLSCerts": true,
   "assetOrigin": "v501",
   "wsOrigin": "v601",
@@ -196,16 +195,6 @@
   "quitConfirmSkip": true,
   "legacyDevTheme": true,
   "oocInLogTab": true,
-  "profile": {
-    "enabled": true,
-    "showOnList": true,
-    "name": "v511",
-    "pronouns": "v611",
-    "tag": "v711",
-    "bio": "v811",
-    "themeSong": "v911",
-    "artURL": "v021"
-  },
   "chatboxOpacity": 2,
   "rainbowSpriteVividness": 1,
   "rainbowSpriteGlow": true,
@@ -552,14 +541,6 @@
     "showName": true,
     "showArea": true,
     "appId": "v103"
-  },
-  "autoStatus": {
-    "enabled": true,
-    "clearWords": "v203",
-    "afkWords": "v303",
-    "busyWords": "v403",
-    "writingWords": "v503",
-    "lfrpWords": "v603"
   },
   "chromeTheme": "v703",
   "chromeShape": "sharp",

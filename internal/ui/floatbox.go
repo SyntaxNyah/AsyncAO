@@ -249,8 +249,6 @@ func (a *App) closeTopOverlay() bool {
 		a.musicMenuOpen = false // the music panel's ⋮ menu (same anchored-popup contract)
 	case a.showEmojiPicker:
 		a.showEmojiPicker = false
-	case a.showReactPicker:
-		a.showReactPicker = false
 	case a.bgPick.show:
 		a.bgPick.show = false
 	case a.ward.show:

@@ -109,7 +109,7 @@ type msgEntry struct {
 }
 
 // msgEntries builds the left column: groups first (alphabetical, "# name"), then DM
-// threads, then AsyncAO-detected players in the room without a thread yet ("+ name").
+// threads, then the other players of our area without a thread yet ("+ name").
 func (a *App) msgEntries() []msgEntry {
 	var out []msgEntry
 	if len(a.msgGroups) > 0 {
@@ -133,11 +133,12 @@ func (a *App) msgEntries() []msgEntry {
 		out = append(out, msgEntry{label: k, name: k})
 	}
 	if a.room != nil {
-		roster := a.rosterView()
+		roster, me, area := a.rosterView(), strconv.Itoa(a.myUID()), a.myAreaName()
 		for i := range roster {
 			name := strings.TrimSpace(roster[i].name)
 			lk := strings.ToLower(name)
-			if name == "" || seen[lk] || !a.room.RemoteIsAsyncAO(name) {
+			elsewhere := roster[i].area != "" && area != "" && roster[i].area != area
+			if name == "" || seen[lk] || roster[i].uid == me || elsewhere {
 				continue
 			}
 			seen[lk] = true
@@ -220,7 +221,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	}
 }
 
-// drawDMView renders the selected 1:1 conversation: profile card, thread, compose.
+// drawDMView renders the selected 1:1 conversation: thread and compose.
 func (a *App) drawDMView(rx, top, rw, bottom int32) {
 	c := a.ctx
 	hy := top
@@ -228,14 +229,6 @@ func (a *App) drawDMView(rx, top, rw, bottom int32) {
 	a.drawMsgCharIcon(partnerChar, a.msgSel, sdl.Rect{X: rx, Y: hy - 2, W: 22, H: 22})
 	a.labelName(rx+28, hy, rw-28, a.msgSel, nameColor(a.msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
 	hy += 22
-	if a.room != nil {
-		if p, ok := a.room.RemoteProfile(a.msgSel); ok {
-			if line := strings.TrimSpace(p.Pronouns + "   " + p.Tag); line != "" {
-				c.LabelClipped(rx, hy, rw, line, ColTextDim)
-				hy += 16
-			}
-		}
-	}
 	composeY := bottom - fieldH
 	sendW := c.TextWidth("Send") + 16
 	var send bool
@@ -320,12 +313,11 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 	y = box.Y + box.H/2
 	c.Label(box.X, y, "Invite players in this area:", ColTextDim)
 	y += 16
-	c.LabelClipped(box.X, y, box.W-8, "Green = on AsyncAO (gets the full group chat). Others can still be invited — they get a one-off PM.", ColTierYellow)
+	c.LabelClipped(box.X, y, box.W-8, "Group chat needs AsyncAO. Other clients get the invite and the messages as ordinary PMs.", ColTierYellow)
 	y += 18
 	if a.room == nil {
 		return
 	}
-	// Show everyone in the room: AsyncAO detection needs a marked IC message, so it usually showed nobody.
 	// Inviting rides /pm; AsyncAO clients get the rich invite, others a readable PM.
 	roster := a.rosterView()
 	me := a.myUID()
@@ -340,15 +332,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 		if name == "" || p.uid == "" || uid == me || g.hasMember(uid) {
 			continue
 		}
-		isAO := a.room.RemoteIsAsyncAO(name)
-		// AsyncAO users get the full group chat, so their row is green; others get a one-off PM.
-		if isAO {
-			c.Fill(sdl.Rect{X: box.X, Y: y, W: box.W, H: rowH - 2}, sdl.Color{R: ColTierGreen.R, G: ColTierGreen.G, B: ColTierGreen.B, A: 46})
-		}
 		tx := box.X + 8
-		if isAO { // blue "AO" chip, same as the player list
-			tx += a.drawRosterChip(tx, y+2, "AO", ColAccent, ColBackground) + 5
-		}
 		disp := strings.TrimSpace(p.showname)
 		if disp == "" {
 			disp = name

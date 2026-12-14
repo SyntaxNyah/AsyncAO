@@ -21,7 +21,6 @@ const (
 	reasonScreenEffect                             // a screen shake or flash
 	reasonTool                                     // a replay, the scene maker or a GIF export
 	reasonPerfHUD                                  // the F3 overlay
-	reasonReactions                                // emoji reactions floating
 	reasonPinnedTab                                // a pinned tab drawing beside this one
 	reasonWarning                                  // a warning showing
 	reasonFonts                                    // fonts loading
@@ -43,7 +42,7 @@ const (
 var frameReasonLabels = [reasonCount]string{
 	reasonInput: "input", reasonNoLimit: "no limit", reasonScreen: "screen", reasonInputGrace: "input hold",
 	reasonPointer: "pointer moving", reasonScreenEffect: "shake or flash", reasonTool: "replay or export",
-	reasonPerfHUD: "F3 overlay", reasonReactions: "reactions", reasonPinnedTab: "pinned tab", reasonWarning: "warning",
+	reasonPerfHUD: "F3 overlay", reasonPinnedTab: "pinned tab", reasonWarning: "warning",
 	reasonFonts: "fonts", reasonAnimChrome: "animated UI", reasonDamage: "changes", reasonUpload: "pictures",
 	reasonCaret: "caret", reasonHover: "tooltip", reasonClock: "timer", reasonServers: "server list",
 	reasonLoading: "loading", reasonIdle: "idle rate", reasonMessage: "message", reasonStage: "stage",
@@ -348,8 +347,6 @@ func (a *App) fullRateReason() platform.FrameReason {
 		return reasonTool
 	case a.perfHUD:
 		return reasonPerfHUD
-	case len(a.reactionFloats) > 0:
-		return reasonReactions
 	case a.splitActive():
 		return reasonPinnedTab
 	}

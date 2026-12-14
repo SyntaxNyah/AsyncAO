@@ -81,8 +81,5 @@ These are an **override tier**: where one overlaps an AO2 key for the same
 control, the `asyncao_` key wins. They are opt-in, so a stock AO2 theme that
 declares none of them is unaffected by their existence.
 
-`asyncao_ic_react` was removed — the React button no longer exists, so the key is
-ignored.
-
 In the DEFAULT (non-themed) layout these same pieces are instead each draggable
 in the in-app **Edit Layout** editor.

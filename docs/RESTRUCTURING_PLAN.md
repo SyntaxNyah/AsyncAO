@@ -191,6 +191,8 @@ in **Status**. Update Status in the same commit that completes a step.
         `MusicChannel`, which run on their own goroutines; `render.Audio` keeps the files and needs no `Frame` call.
         There was one way to play complete songs and one for songs still downloading; now one serves both
   - [ ] extract chat extras: marker decoding (duplicated in `begin` and `beginCaughtUp`) and per-player memory
+    - [x] character profile, presence status, AsyncAO detection and reactions removed (2026-12-14). What is left in the
+          hidden characters is the sprite style and the animated text
   - Off-thread rendering is allowed by hard rule 1 and wanted, so textures are ready before a streamed asset first draws.
     `SDL_CreateTexture` and `SDL_UpdateTexture` are main-thread only, so `Pump` and `TextureStore` can't simply move:
     workers prepare the pixels (decode, convert, downscale) and the main thread only uploads

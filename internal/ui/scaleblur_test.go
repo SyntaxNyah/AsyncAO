@@ -31,16 +31,6 @@ package ui
 //     textDevPct), but blitting them through Draw threw that precision away by
 //     projecting back to logical BEFORE ren.SetScale multiplied it up again, the
 //     exact rounding mismatch deviceExact's own doc measures for the chatbox crawl.
-//   - Floating reaction badges (#2) rasterize at the device scale and blit
-//     device-exact too (TestEnsureReactBadgeBuildsFromDeviceFont,
-//     TestReactionBadgeCachePurgesOnDeviceScaleChange,
-//     TestBadgeDeviceExactDiffersFromResampleAtFractionalScale in
-//     internal/render/badge_test.go). ensureReactBadge used to build from EmojiFont
-//     (a fixed logical pixel size) and Badge.Draw had no SetScale bracket at all, so
-//     every float softened at any UI scale other than 100% — and the badge cache
-//     never invalidated on a scale change, so ensureReactBadge now purges it on a
-//     textDevPct mismatch (the same idiom SetTextDevScale uses for the label/emoji
-//     caches).
 
 import (
 	"bytes"
@@ -268,43 +258,6 @@ func TestLabelCoveringCenteredDeviceExactAtFractionalScale(t *testing.T) {
 				t.Error("at 105% labelCoveringCentered's output is byte-identical to a direct Draw call on the same raster — the device-exact bracket isn't firing (the #1 blur gap is back)")
 			}
 		})
-	}
-}
-
-// TestReactionBadgeCachePurgesOnDeviceScaleChange drives ensureReactBadge (not a
-// reimplementation of it) across a real UI-scale change and proves the WHOLE chain
-// actually moved: a new badge object is built (the cache purge fired), its DEVICE pixel
-// footprint (RawSize) grew with the scale, and its LOGICAL footprint (Size) — what the
-// float's on-screen position and spread math uses — stayed the same, so a reaction float
-// does not visibly change size just because the window's UI scale changed.
-func TestReactionBadgeCachePurgesOnDeviceScaleChange(t *testing.T) {
-	a := scaleTestApp(t)
-	c := a.ctx
-	c.SetEmojiFont(twemojiTTF)
-
-	c.SetUIScale(100)
-	b100 := a.ensureReactBadge(0)
-	if b100 == nil {
-		t.Fatal("ensureReactBadge returned nil at 100% with a real emoji face loaded")
-	}
-	w100, h100 := b100.RawSize()
-	lw100, lh100 := b100.Size()
-
-	c.SetUIScale(150)
-	b150 := a.ensureReactBadge(0)
-	if b150 == nil {
-		t.Fatal("ensureReactBadge returned nil at 150%")
-	}
-	if b150 == b100 {
-		t.Error("the reaction badge survived a UI-scale change — ensureReactBadge's purge-on-mismatch didn't fire, so it will blit a stale-scale texture through the non-exact fallback forever")
-	}
-	w150, h150 := b150.RawSize()
-	if w150 <= w100 || h150 <= h100 {
-		t.Errorf("badge RAW (device) size did not grow with the UI scale: 100%%=%dx%d 150%%=%dx%d", w100, h100, w150, h150)
-	}
-	lw150, lh150 := b150.Size()
-	if abs32(lw150-lw100) > 1 || abs32(lh150-lh100) > 1 {
-		t.Errorf("LOGICAL badge size drifted across a UI-scale change: 100%%=%dx%d 150%%=%dx%d — a reaction float must not visibly change size just because the scale changed", lw100, lh100, lw150, lh150)
 	}
 }
 

@@ -75,7 +75,6 @@ var setterFieldMap = map[string]setterField{
 	"SetGhostCrawlText":        {field: "GhostCrawlText"},
 	"SetGroupChatButton":       {field: "GroupChatButton"},
 	"SetHideDesk":              {field: "HideDesk"},
-	"SetHideReactions":         {field: "HideReactions"},
 	"SetHideSpriteStyles":      {field: "HideSpriteStyles"},
 	"SetHighlightColor":        {field: "HighlightColor"},
 	"SetHoldClearOn":           {field: "HoldClearOn"},

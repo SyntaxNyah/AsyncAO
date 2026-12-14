@@ -125,7 +125,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   (v1.55.0): active = ∞ / vsync** while you interact (`NoteInput`, an
   input-responsiveness hold measured in FRAMES, `NoteMotion`) or anything animates
   (`wantsFullRate` / `NoteAnimating`: message ceremony/queue, shake/flash,
-  transmitted sprite motion, replay/maker/export, reaction floats, toasts,
+  transmitted sprite motion, replay/maker/export, toasts,
   the pinned second courtroom, the perf HUD, always-animating FX), **idle = off** —
   a static screen renders *nothing at all* (near-zero GPU) — and
   **background/unfocused = 5 fps**; minimized draws nothing. Each is a slider (the
@@ -488,28 +488,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   **mood**; click to apply, or **bind a bare key** to it (a key-capture flow like the
   showname keybinds) and **swap moods hands-free** in the courtroom. Bounded, persisted;
   the bind machinery keeps one key → one preset.
-- **Character profile** (#101, **Settings → General → Your profile**, OFF by
-  default): a small **card** — name, **pronouns**, a one-line **tagline**, a short
-  **bio**, and **URLs** for art / theme-song — that other AsyncAO players will see
-  on the list, while AO2 / webAO are unaffected (they just see the normal list).
-  **Configurable**: an **Enable** master switch and a "**Show my profile on the
-  player list**" toggle. Every field is **length-clamped** (the pref file stays
-  bounded), and the editor shows a **live preview** of the card. **Cross-client
-  (slice 2):** your **pronouns + tagline** ride an invisible **zero-width marker** on
-  your IC messages (the same channel as the transmitted sprite style), so other
-  AsyncAO players see them on your card **after you speak** — sent **only on change**,
-  so the marker rides at most your first post-join message. Standard AO2 / webAO
-  clients render nothing and are unaffected. The bigger fields (**bio, theme song,
-  art image**) stay **local** — too large for the message channel — so the remote card
-  shows name · pronouns / tagline only. *(A richer hosted version with the full card
-  is a possible later slice.)*
-- **Player-list status flags** (#M1, the **"Status:"** button in the Players-tab
-  header): set yourself **AFK / Busy / Writing / LFRP** (cycle the button) and other
-  AsyncAO players see a **coloured chip** on your roster row. Like the profile it rides
-  the invisible **zero-width** IC channel, **send-on-change**, so AO2 / webAO see clean
-  text and the chip updates for others **after you next speak**. Your own chip shows
-  immediately. Standard clients are unaffected; **0-alloc** on the render path (a plain
-  map lookup per row, chip drawn only when a status is set).
 - **Animated chat text — transmitted, cross-AsyncAO** (#M5): make spans of your
   IC message **shake**, **wave**, or **rainbow**. **One-click** from the **IC-bar
   emoji button → Text FX strip** (wraps your whole message), or per-word with
@@ -548,23 +526,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   red/blue ghost copies for the glitch; the scratch rects live on the viewport and both
   colour **and** alpha mods are restored on the shared page, so a received effect is
   **0-alloc** and an unset one is byte-identical.
-- **Real reactions — transmitted, cross-AsyncAO** (#2, the **React button** on the IC
-  bar): react to the last message with an emoji from a fixed palette; every AsyncAO
-  player sees it **float up over the stage** (rise + fade), while AO2 / webAO see clean
-  text. AO has no immediate side-channel (the wall that killed an earlier reactions
-  attempt), so the reaction **piggybacks on your next IC message** as an **invisible
-  zero-width frame** (a new magic byte, alongside style / profile / status / effects).
-  It names its target by a **content-stable hash** of the message's character name +
-  clean text — computed identically on every client — so the float anchors to the right
-  message everywhere; a stray / late-join reference simply matches nothing (benign). The
-  active-float ring is **bounded** and the overlay is a **0-alloc early return when
-  nothing is floating** (and 0-alloc with floats active — pinned by a dedicated ui test,
-  since the overlay isn't on `render.Viewport`). The target is **snapshotted when you
-  open the palette**, so a message landing mid-pick can't shift it; the pick **rides your
-  next message** and clears (your own reaction floats when that message echoes back, so
-  there's no separate local echo). Drawn in **both** the classic and themed courtroom.
-  **Viewer opt-out:** Settings → "Hide other players' emoji reactions" (default OFF =
-  show), like received sprite styles.
 - **Inline emotes** (#18): Discord-style **`:joy:` / `:fire:` / `:thumbsup:`** shortcodes
   render as a **colour emoji** in **both the IC log and the live chatbox** (~31
   built-ins). **No wire** — the shortcode text travels **literally**, so AO2 / webAO show
@@ -578,7 +539,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   blankpost test, and the raster all consume the same text — and it is **gated off when
   the message carries `[shake]`/`[wave]` spans** (whose wire indices were measured over
   the literal text). Expansion is **display-only**: the input box still shows `:joy:` as
-  you type, and the wire `msg.Message` stays literal, so the reaction ref and recordings
+  you type, and the wire `msg.Message` stays literal, so recordings
   are unaffected. *(Custom image-URL emotes — an actual fetched picture instead of an
   emoji — are a possible later slice.)*
 - **Local viewport FX** (Settings, all **OFF by default**, pure local eye-candy —

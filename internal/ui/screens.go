@@ -301,7 +301,6 @@ func (a *App) drawCourtroom(w, h int32) {
 	a.drawChatOverlay(vp, true, w, h) // classic layout: the chatbox is a movable slot
 	a.drawOverlayChatLayer(vp)        // effects.ini layer=chat: over the chatbox (courtroom.cpp:3234-3237)
 	a.drawCourtOverlays(vp, nil)      // HP bars, clocks, badges, splashes
-	a.drawReactionFloats(vp)          // #2: emoji reactions rising over the stage (0-alloc when none)
 
 	// The kit has no z-aware input, so controls under a modal simply don't draw. Skipped for either layout editor; see
 	// modalReturnSkippedWhileEditing.

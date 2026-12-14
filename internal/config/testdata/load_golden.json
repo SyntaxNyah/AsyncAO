@@ -427,14 +427,6 @@
       "autoLoginToast": true,
       "autoReconnect": true,
       "autoReconnectDefaultMigrated": true,
-      "autoStatus": {
-        "afkWords": "v303",
-        "busyWords": "v403",
-        "clearWords": "v203",
-        "enabled": true,
-        "lfrpWords": "v603",
-        "writingWords": "v503"
-      },
       "bgSlideshow": true,
       "bgSlideshowSecs": 3,
       "blipOnSpaces": true,
@@ -583,7 +575,6 @@
         "v372"
       ],
       "hideDesk": true,
-      "hideReactions": true,
       "hideSpriteStyles": true,
       "highlightColor": 2,
       "holdClearKey": "v522",
@@ -783,16 +774,6 @@
       "previewWinRectW": 1,
       "previewWinRectX": 1,
       "previewWinRectY": 2,
-      "profile": {
-        "artURL": "v021",
-        "bio": "v811",
-        "enabled": true,
-        "name": "v511",
-        "pronouns": "v611",
-        "showOnList": true,
-        "tag": "v711",
-        "themeSong": "v911"
-      },
       "proxyBypass": "v011",
       "proxyMode": 1,
       "proxyUrl": "v901",
@@ -1034,14 +1015,6 @@
       "assetOrigin": "v501",
       "autoConnectOnLaunch": true,
       "autoReconnect": true,
-      "autoStatus": {
-        "afkWords": "v303",
-        "busyWords": "v403",
-        "clearWords": "v203",
-        "enabled": true,
-        "lfrpWords": "v603",
-        "writingWords": "v503"
-      },
       "bgSlideshow": true,
       "bgSlideshowSecs": 3,
       "blipOnSpaces": true,
@@ -1168,7 +1141,6 @@
         "v372"
       ],
       "hideDesk": true,
-      "hideReactions": true,
       "hideSpriteStyles": true,
       "highlightColor": 2,
       "holdClearKey": "v522",
@@ -1361,16 +1333,6 @@
       "previewWinRectW": 1,
       "previewWinRectX": 1,
       "previewWinRectY": 2,
-      "profile": {
-        "artURL": "v021",
-        "bio": "v811",
-        "enabled": true,
-        "name": "v511",
-        "pronouns": "v611",
-        "showOnList": true,
-        "tag": "v711",
-        "themeSong": "v911"
-      },
       "proxyBypass": "v011",
       "proxyMode": 1,
       "proxyUrl": "v901",

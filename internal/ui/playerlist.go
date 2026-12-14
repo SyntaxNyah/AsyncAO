@@ -152,8 +152,6 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	// Labels are built here because they come from App state, keeping the planner pure.
 	labels := plToolbarLabels{
 		sort: "Sort: " + playerSortLabel(a.playerSort),
-		// The status transmits on your next IC message; AsyncAO players see a chip on your row, other clients nothing.
-		status: playerStatusButtonLabel(a.myStatus),
 	}
 	// Built only when the roster spans areas: a single-area list has nothing to order and would waste a concatenation.
 	multiArea := a.rosterMultiArea()
@@ -189,11 +187,6 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 				}
 			}
 			c.Tooltip(it.r, "Order the area groups: /gas (the server's own order), A–Z, or most players first.")
-		case plItemStatus:
-			if c.Button(it.r, it.label) {
-				a.myStatus = (a.myStatus + 1) % courtroom.StatusCount
-			}
-			c.Tooltip(it.r, "Set your status (AFK / Busy / Writing / LFRP). Other AsyncAO players see a chip on your row after your next message; standard clients are unaffected.")
 		case plItemMenu:
 			// Same helper as the Music header, click consumption included, or click-away closes the menu at once.
 			// themed is derived: inside the theme's music_list, drawMusicList discards the Volume-sliders row.
@@ -259,12 +252,6 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	// Placed after the wheel and scrollbar disarms so a user scroll wins, after VScrollbar so the nudge sets the final
 	// scroll, and before the draw loop reads playerScroll.
 	a.applyAreaJumpFollow(rows, r.H)
-	// While the profile popover is hovered, rows beneath ignore the pointer: a click must not press what is behind it.
-	mouse := c.pointer()
-	overCard := a.profileCardShow && pointIn(mouse.x, mouse.y, profileCardRect(r))
-	if overCard {
-		c.hidePointer()
-	}
 	clipPrev, clipHad := c.pushClip(r)
 	y := r.Y - a.playerScroll
 	for i := range rows {
@@ -282,10 +269,6 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		y += rh
 	}
 	c.popClip(clipPrev, clipHad)
-	if overCard {
-		c.restorePointer(mouse) // the card's own pass (Close button) gets the real pointer
-	}
-	a.drawProfileCardOverlay(r) // #101: the profile popover sits on top of the list
 }
 
 // rowHeight is the display height of one roster row; player rows scale with the Players-tab text zoom.
@@ -423,22 +406,6 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	if isSpec {
 		cx += a.drawRosterChip(cx, row.Y+4, "SPEC", chipSpecColor, ColText) + 5
 	}
-	// This player sent the zero-width channel, which AO2 and webAO never emit; a hint, not proof (it can be faked).
-	if a.room != nil && (isMe || a.room.RemoteIsAsyncAO(p.name)) {
-		cx += a.drawRosterChip(cx, row.Y+4, "AO", ColAccent, ColBackground) + 5
-	}
-	// Yours from a.myStatus, others from the room's per-character memory; only a set status draws a chip.
-	st := courtroom.StatusNone
-	if isMe {
-		st = a.myStatus
-	} else if a.room != nil {
-		if rs, ok := a.room.RemoteStatus(p.name); ok {
-			st = rs
-		}
-	}
-	if lbl := statusLabel(st); lbl != "" {
-		cx += a.drawRosterChip(cx, row.Y+4, lbl, statusColor(st), ColText) + 5
-	}
 	// Pair chip: who this player is paired with, from their IC messages.
 	if a.pairStatusShow {
 		if partner := a.pairPartnerOf(p); partner != "" {
@@ -490,7 +457,7 @@ func (a *App) drawPlayerIcon(p *areaPlayer, idx int, cell sdl.Rect, isSpec bool)
 	c.Label(cell.X+4, cell.Y+cell.H/2-8, initial, ColTextDim)
 }
 
-// chipPairColor is the pair-status chip's fill, distinct from the CM, SPEC and status chips.
+// chipPairColor is the pair-status chip's fill, distinct from the CM and SPEC chips.
 var chipPairColor = sdl.Color{R: 168, G: 140, B: 224, A: 255}
 
 // drawRosterChip draws a small filled pill and returns its width so the caller can advance the cursor.

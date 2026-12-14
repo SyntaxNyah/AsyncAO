@@ -33,7 +33,6 @@ const (
 	slotICEmoji    = "icbar.emoji"    // the emoji-picker button
 	slotICFx       = "icbar.fx"       // the Text-FX cycle button
 	slotICFlip     = "icbar.flip"     // the "Flip" toggle — mirror your emotes (AO2 ui_flip); shown only on flipping servers, mirrors the Pair panel's flip checkbox
-	slotICReact    = "icbar.react"    // the React button
 	slotICInput    = "icbar.input"    // the IC text input field itself
 	slotChatbox    = "chatbox"        // the in-stage message box (showname + text); move it off the sprites
 	slotOOCBar     = "oocbar"         // the bottom OOC bar (name + full-width input; shown when OOC is a tab)
@@ -253,8 +252,6 @@ func classicSlotLabel(k string) string {
 		return "Text-FX button"
 	case slotICFlip:
 		return "Flip toggle"
-	case slotICReact:
-		return "React button"
 	case slotICInput:
 		return "IC text input"
 	case slotMessages:

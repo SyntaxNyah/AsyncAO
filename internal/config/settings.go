@@ -64,7 +64,6 @@ type Settings struct {
 	MySpriteStyle          SpriteStylePref      `json:"mySpriteStyle"`
 	SavedStyles            []StylePreset        `json:"stylePresets,omitempty"`
 	HideSpriteStyles       bool                 `json:"hideSpriteStyles"`
-	HideReactions          bool                 `json:"hideReactions"`
 	ValidateTLSCerts       bool                 `json:"validateTLSCerts"`
 	AssetOrigin            string               `json:"assetOrigin,omitempty"`
 	WSOrigin               string               `json:"wsOrigin,omitempty"`
@@ -77,7 +76,6 @@ type Settings struct {
 	QuitConfirmSkip        bool                 `json:"quitConfirmSkip,omitempty"`
 	LegacyDevTheme         bool                 `json:"legacyDevTheme"`
 	OOCInLogTab            bool                 `json:"oocInLogTab"`
-	MyProfile              ProfilePref          `json:"profile"`
 	ChatboxOpacity         int                  `json:"chatboxOpacity"`
 	RainbowSpriteVividness int                  `json:"rainbowSpriteVividness"`
 	RainbowSpriteGlow      bool                 `json:"rainbowSpriteGlow"`
@@ -282,7 +280,6 @@ type Settings struct {
 	CallWordList                 []string                  `json:"callWords"`
 	HotkeyMap                    map[string]string         `json:"hotkeys"`
 	DiscordRPC                   DiscordPrefs              `json:"discord"`
-	MyAutoStatus                 AutoStatusPref            `json:"autoStatus"`
 	ChromeThemeKey               string                    `json:"chromeTheme,omitempty"`
 	ChromeShapeKey               string                    `json:"chromeShape,omitempty"`
 	ChromeShapeTierIdx           int                       `json:"chromeShapeTier,omitempty"`

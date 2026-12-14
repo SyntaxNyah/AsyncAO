@@ -28,7 +28,7 @@ type emojiKey struct {
 	color sdl.Color
 	font  *ttf.Font // the primary (text) face
 	emoji *ttf.Font // the colour-emoji face — DISTINCT per size, so the same emoji at two
-	// sizes (picker, IC-bar button, reaction float) can't share a raster and render at the wrong size.
+	// sizes (picker, IC-bar button) can't share a raster and render at the wrong size.
 	// bold is the raster's weight: bold and plain draws of one showname must not share a raster.
 	bold bool
 }

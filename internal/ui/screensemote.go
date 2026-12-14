@@ -1015,8 +1015,6 @@ func (a *App) sendIC() {
 	if strings.TrimSpace(text) == "" && shout == 0 {
 		text, effectSpans = " ", nil
 	}
-	// A typed trigger word flips status on the raw text, before markers, so the change rides this message.
-	a.applyAutoStatus(text)
 	customRGB := -1
 	if a.icCustomOn {
 		customRGB = a.icCustomRGB
@@ -1029,18 +1027,6 @@ func (a *App) sendIC() {
 		text += marker
 	}
 	a.lastSentStyle = curStyle
-	// Character profile: same channel, on change, after the style marker because older AsyncAO clients read only the
-	// first zero-width run.
-	curProfile := a.myWireProfile()
-	if pm := curProfile.EncodeChangeMarker(a.lastSentProfile); pm != "" {
-		text += pm
-	}
-	a.lastSentProfile = curProfile
-	// Presence status: same invisible channel, sent on change.
-	if sm := courtroom.EncodeStatusChangeMarker(a.myStatus, a.lastSentStatus); sm != "" {
-		text += sm
-	}
-	a.lastSentStatus = a.myStatus
 	// The additive prepend below shifts visible runes right by one but spans were indexed without it, so shift before
 	// EncodeEffectsMarker bakes them. Same predicate as the prepend; the first visible rune is unchanged until there.
 	if a.icAdditive && courtroom.AdditiveWantsLeadingSpace(text) {
@@ -1048,16 +1034,9 @@ func (a *App) sendIC() {
 			effectSpans[i].Start++
 		}
 	}
-	// Effect spans: same channel, appended last; unlike the markers above they are per-message content.
+	// Effect spans: same channel, appended last; unlike the style they belong to this message only.
 	if marker := courtroom.EncodeEffectsMarker(effectSpans); marker != "" {
 		text += marker
-	}
-	// A queued reaction rides this message as an invisible frame, then clears; your own echo shows it, no local echo.
-	if a.pendingReactSet {
-		if marker := a.pendingReact.EncodeMarker(); marker != "" {
-			text += marker
-		}
-		a.pendingReactSet = false
 	}
 	// AO2 additive parity (courtroom.cpp:2320-2326, 6563-6573): prepend the separating space at packet build, not the
 	// field, so a.icInput stays clean. Applied last: markers ride the tail, and the helper sees past funColor markup.

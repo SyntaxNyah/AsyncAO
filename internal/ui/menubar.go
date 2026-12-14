@@ -748,7 +748,7 @@ func (a *App) menuBarModalFence(c *Ctx) {
 // otherModalFenceHeld reports whether a sibling popup holds c.modalOn. They all run above the bar in App.Frame, so
 // their flags are this frame's answer.
 func (a *App) otherModalFenceHeld() bool {
-	return a.emojiFenceOn || a.reactFenceOn || a.rosterMenuFenceOn || a.musicMenuFenceOn || a.updateFenceOn
+	return a.emojiFenceOn || a.rosterMenuFenceOn || a.musicMenuFenceOn || a.updateFenceOn
 }
 
 // menuBarInput resolves the bar's own interaction, with raw pointIn because the modal state blanks hovering().

@@ -69,11 +69,10 @@ const (
 	panelTabFriends = "tab.friends"
 	// Players-list per-row actions. Each id hides its entry in the per-row "…" / right-click menu (rostermenu.go).
 	// The Friend action has its own Settings toggle (FriendButtonShown).
-	rosterBtnPair    = "roster.pair"
-	rosterBtnUID     = "roster.uid"
-	rosterBtnIPID    = "roster.ipid"
-	rosterBtnIgnore  = "roster.ignore"
-	rosterBtnProfile = "roster.profile"
+	rosterBtnPair   = "roster.pair"
+	rosterBtnUID    = "roster.uid"
+	rosterBtnIPID   = "roster.ipid"
+	rosterBtnIgnore = "roster.ignore"
 )
 
 // hideableRosterButtons drives the "Players-list row buttons" grid in the UI popup.
@@ -82,7 +81,6 @@ var hideableRosterButtons = []struct{ id, label string }{
 	{rosterBtnUID, "UID copy"},
 	{rosterBtnIPID, "IPID copy (mods)"},
 	{rosterBtnIgnore, "Ignore"},
-	{rosterBtnProfile, "Profile"},
 }
 
 // hideablePanels drives the UI popup and the editor toolbox: id, checkbox label, short toolbox chip label, draw

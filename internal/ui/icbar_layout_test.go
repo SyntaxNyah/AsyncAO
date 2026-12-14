@@ -25,10 +25,10 @@ func TestICBarUnderStage(t *testing.T) {
 }
 
 // TestICBarSlotsAreEditable pins #4a: each IC-bar piece pulled out (colour, showname,
-// Immediate, Additive, SFX, emoji, FX, React, input) has a distinct editor label, and an
+// Immediate, Additive, SFX, emoji, FX, input) has a distinct editor label, and an
 // override repositions it through slotRect — so users can drag them apart in Edit Layout.
 func TestICBarSlotsAreEditable(t *testing.T) {
-	slots := []string{slotICColor, slotICShowname, slotICImmediate, slotICPre, slotICAdditive, slotICFlip, slotICSFX, slotICEmoji, slotICFx, slotICReact, slotICInput}
+	slots := []string{slotICColor, slotICShowname, slotICImmediate, slotICPre, slotICAdditive, slotICFlip, slotICSFX, slotICEmoji, slotICFx, slotICInput}
 	seen := map[string]bool{}
 	for _, s := range slots {
 		label := classicSlotLabel(s)
@@ -95,13 +95,6 @@ func TestICOptionalDrawsOverrideWins(t *testing.T) {
 // TestThemeKeysExposeAsyncICControls pins #4b: the AsyncAO-only IC controls are listed
 // in themeLayoutKeys, so a custom theme that defines asyncao_ic_<x> in its design.ini has
 // those rects loaded — letting theme-makers place colour/SFX/buttons separately.
-//
-// asyncao_ic_react is deliberately NOT in that list any more (#21). The React button was
-// removed by request and the key was left ingested "as a no-op for compatibility"
-// (theme_layout.go), which meant the themed layout editor kept offering a drag box for a
-// widget that does not exist — the ghost-box class the themeSlots registry exists to end.
-// A theme may still declare the key; it simply resolves to nothing, exactly as it did when
-// the button was live-but-removed.
 func TestThemeKeysExposeAsyncICControls(t *testing.T) {
 	want := []string{
 		"asyncao_ic_color", "asyncao_ic_immediate", "asyncao_ic_pre", "asyncao_ic_sfx",
@@ -115,9 +108,6 @@ func TestThemeKeysExposeAsyncICControls(t *testing.T) {
 		if !have[k] {
 			t.Errorf("themeLayoutKeys missing %q — a theme can't position it (#4b)", k)
 		}
-	}
-	if have["asyncao_ic_react"] {
-		t.Error("asyncao_ic_react is back in themeLayoutKeys — nothing paints it, so the editor would offer a ghost box")
 	}
 	// Every asyncao_* key is an AUTHOR OVERRIDE tier, so each must be a real painted
 	// slot: a key that reached no widget could never win over the AO2 key it overrides.

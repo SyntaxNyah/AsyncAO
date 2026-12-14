@@ -1000,14 +1000,6 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 8
 
-	y = a.settingsSection(y, w, "Your profile")
-	y = a.drawProfileSettings(y, w)
-	y += 8
-
-	y = a.settingsSection(y, w, "Auto-status")
-	y = a.drawAutoStatusSettings(y, w)
-	y += 8
-
 	y = a.settingsSection(y, w, "AsyncAO appearance")
 	y = a.drawChromeSettings(y, w)
 	y = a.drawShapeSettings(y)     // A5 chrome SHAPE presets (sharp/rounded/pill)
@@ -1059,22 +1051,6 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		if a.room != nil {
 			a.room.HideSpriteStyles = next
 		}
-	}
-	y += 26
-	// Viewer opt-out of incoming reaction floats; sending your own is unaffected.
-	hideReact := a.d.Prefs.Load().HideReactions
-	if next := c.Checkbox(pad, y, "Hide other players' emoji reactions: don't float their reaction emoji over the stage (#2)", hideReact); next != hideReact {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				HideReactions =
-
-				next
-
-		})
-
 	}
 	y += 26
 	emoteImgs := a.d.Prefs.Load().EmoteButtonImages

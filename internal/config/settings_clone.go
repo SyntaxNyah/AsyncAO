@@ -416,9 +416,6 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.HideSpriteStyles != o.HideSpriteStyles {
 		return false
 	}
-	if s.HideReactions != o.HideReactions {
-		return false
-	}
 	if s.ValidateTLSCerts != o.ValidateTLSCerts {
 		return false
 	}
@@ -469,9 +466,6 @@ func (s *Settings) equal(o *Settings) bool {
 		return false
 	}
 	if s.OOCInLogTab != o.OOCInLogTab {
-		return false
-	}
-	if s.MyProfile != o.MyProfile {
 		return false
 	}
 	if s.ChatboxOpacity != o.ChatboxOpacity {
@@ -1309,9 +1303,6 @@ func (s *Settings) equal(o *Settings) bool {
 		}
 	}
 	if s.DiscordRPC != o.DiscordRPC {
-		return false
-	}
-	if s.MyAutoStatus != o.MyAutoStatus {
 		return false
 	}
 	if s.ChromeThemeKey != o.ChromeThemeKey {

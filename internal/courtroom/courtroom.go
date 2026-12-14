@@ -394,15 +394,6 @@ type Courtroom struct {
 	// styleByChar remembers each speaker's last style by CharID; a clear frees the entry. Bounded.
 	styleByChar map[int]SpriteStyle
 
-	// profileByName remembers each speaker's WireProfile by bare character name; a clear frees the entry. Bounded.
-	profileByName map[string]WireProfile
-
-	// asyncAOByName flags characters seen on the zero-width channel. Bounded by maxDetectedAsyncAO.
-	asyncAOByName map[string]struct{}
-
-	// statusByName remembers each speaker's Status by bare character name; a clear frees the entry. Bounded.
-	statusByName map[string]Status
-
 	// preanimDone is set by NotifyPreanimDone.
 	preanimDone bool
 
@@ -920,17 +911,6 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	} else {
 		style = c.RecalledStyle(msg.CharID)
 	}
-	// The speaker's profile, on the same channel; an empty one frees the entry.
-	if hasMarker(msg.Message) {
-		c.rememberAsyncAO(msg.CharName) // any cross-client frame ⇒ this speaker is on AsyncAO
-	}
-	if prof, ok := DecodeProfileMarker(msg.Message); ok {
-		c.rememberProfile(msg.CharName, prof)
-	}
-	// The speaker's status, on the same channel.
-	if st, ok := DecodeStatusMarker(msg.Message); ok {
-		c.rememberStatus(msg.CharName, st)
-	}
 	// Animated-text spans are per-message, kept until the text shows (startTalking).
 	c.pendingEffects = c.pendingEffects[:0]
 	if spans, ok := DecodeEffectsMarker(msg.Message); ok {
@@ -939,7 +919,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	// Strip "~~" and realign effect spans before the blankpost test, emote expansion and reveal.
 	c.applyCenterPrefix()
 	// Expand only with no effect spans, as substitution shifts rune counts. Must run after the pendingEffects decode
-	// and before IsBlankPost and Typewriter.Start; msg.Message stays literal, keeping reaction refs stable.
+	// and before IsBlankPost and Typewriter.Start; msg.Message stays literal, as recordings need it.
 	if c.Env != nil && len(c.pendingEffects) == 0 {
 		c.currentText = ExpandInlineEmotes(c.currentText, c.Env.InlineEmote)
 	}
@@ -1217,15 +1197,6 @@ func (c *Courtroom) beginCaughtUp(msg *protocol.ChatMessage) {
 	}
 	if HasStyleMarker(msg.Message) {
 		c.rememberStyle(msg.CharID, caStyle) // keep the per-speaker style memory consistent through a catch-up
-	}
-	if hasMarker(msg.Message) {
-		c.rememberAsyncAO(msg.CharName) // any cross-client frame ⇒ this speaker is on AsyncAO
-	}
-	if prof, ok := DecodeProfileMarker(msg.Message); ok {
-		c.rememberProfile(msg.CharName, prof) // and the per-character profile memory (#101)
-	}
-	if st, ok := DecodeStatusMarker(msg.Message); ok {
-		c.rememberStatus(msg.CharName, st) // and the per-character status (#M1)
 	}
 	c.Typewriter.Start(c.currentText)
 	c.Typewriter.SkipToEnd()

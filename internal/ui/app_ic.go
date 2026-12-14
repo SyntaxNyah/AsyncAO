@@ -831,7 +831,6 @@ type icEntry struct {
 	speaker     string // displayed name prefix (for per-speaker name colours); "" = system/evidence line
 	pos         string // sender's courtroom position (wire Side, lowercased+trimmed); "" = system line — keys the pos filter
 	stamp       string // local arrival time ("15:04"), formatted once on append; prefixed in the log when ICTimestamps is on
-	ref         uint32 // content-stable reaction ref (#2): MakeReactionRef(CharName, clean text); 0 = system line
 	// speech marks a line from an IC message, which has a counterpart in the play queue (see ghosttext.go).
 	speech bool
 	// speechExtra counts additional queued messages folded into this entry's repeated blankposts, so ghost

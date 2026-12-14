@@ -542,7 +542,6 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	a.drawOverlayChatLayer(vp) // effects.ini layer=chat: over the chatbox (courtroom.cpp:3234-3237)
 	a.drawCourtOverlays(vp, lay)
-	a.drawReactionFloats(vp) // #2: emoji reactions rising over the stage (0-alloc when none)
 
 	// Band 2 of 3: over the viewport and chatbox, behind the logs and panels.
 	// Before the modal return because it dresses the stage, which stays on screen under a modal.

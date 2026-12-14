@@ -38,6 +38,8 @@ const (
 	// toolbarClassicWidthPx stands in for the classic docked right-hand panel, which
 	// is comfortably wide — the width at which the OLD code looked correct.
 	toolbarClassicWidthPx = int32(500)
+	// toolbarNarrowWidthPx holds any one control, but not all of them in a row.
+	toolbarNarrowWidthPx = int32(150)
 )
 
 // toolbarTestMeasure is the injected text measurement: proportional to rune count so
@@ -48,9 +50,8 @@ func toolbarTestMeasure(s string) int32 { return int32(len([]rune(s))) * toolbar
 // session shows, at their real lengths.
 func toolbarTestLabels() plToolbarLabels {
 	return plToolbarLabels{
-		sort:   "Sort: " + playerSortLabel(playerSortUID),
-		rooms:  "Rooms: " + areaSortLabel(areaSortGas),
-		status: playerStatusButtonLabel(courtroom.StatusNone),
+		sort:  "Sort: " + playerSortLabel(playerSortUID),
+		rooms: "Rooms: " + areaSortLabel(areaSortGas),
 	}
 }
 
@@ -62,8 +63,6 @@ func toolbarItemName(id int) string {
 		return "Sort"
 	case plItemRooms:
 		return "Rooms"
-	case plItemStatus:
-		return "Status"
 	case plItemMenu:
 		return "⋮ overflow"
 	}
@@ -130,14 +129,14 @@ func TestPlayerToolbarNeverOverlapsAtAnyWidth(t *testing.T) {
 // (the ● LIVE / Refresh / Legacy mode row, the Pairs/Follow row and the
 // "12 here · live" readout) had to collapse to ONE. On any panel AsyncAO itself
 // creates — the classic dock, a freshly torn-off tab — the whole toolbar is a single
-// line of Sort · Rooms · Status · ⋮, and it reserves the one row's worth of height
+// line of Sort · Rooms · ⋮, and it reserves the one row's worth of height
 // (plStripLinePitch + plStripBodyGapPx) that the old strip spent per row.
 //
 // It goes red if a control creeps back into the strip, or if the metrics change so
 // that a comfortable panel starts wrapping again.
 func TestPlayerToolbarIsOneRowOnARealPanel(t *testing.T) {
 	const oneRowHeight = plStripLinePitch + plStripBodyGapPx
-	// A SINGLE-AREA roster (the ordinary case: Sort · Status · ⋮) fits one line from a
+	// A SINGLE-AREA roster (the ordinary case: Sort · ⋮) fits one line from a
 	// freshly torn-off tab upwards. With area groups the Rooms button joins it and the
 	// line needs a docked panel's width — which is where the roster actually lives.
 	for _, tc := range []struct {
@@ -145,11 +144,11 @@ func TestPlayerToolbarIsOneRowOnARealPanel(t *testing.T) {
 		multiArea bool
 		want      int
 	}{
-		{tornTabDefaultW, false, 3},
-		{toolbarClassicWidthPx, false, 3},
-		{toolbarClassicWidthPx, true, 4},
-		{900, true, 4},
-		{1600, true, 4},
+		{tornTabDefaultW, false, 2},
+		{toolbarClassicWidthPx, false, 2},
+		{toolbarClassicWidthPx, true, 3},
+		{900, true, 3},
+		{1600, true, 3},
 	} {
 		panel := sdl.Rect{X: 0, Y: 0, W: tc.w, H: 400}
 		plan := planPlayerToolbar(panel, toolbarTestLabels(), tc.multiArea, toolbarTestMeasure)
@@ -180,7 +179,7 @@ func TestPlayerToolbarIsOneRowOnARealPanel(t *testing.T) {
 func TestPlayerToolbarKeepsEveryControlInAThemesPanel(t *testing.T) {
 	panel := sdl.Rect{X: 0, Y: 0, W: toolbarThemeWidthPx, H: toolbarThemeHeightPx}
 	plan := planPlayerToolbar(panel, toolbarTestLabels(), true, toolbarTestMeasure)
-	for _, id := range []int{plItemSort, plItemRooms, plItemStatus, plItemMenu} {
+	for _, id := range []int{plItemSort, plItemRooms, plItemMenu} {
 		if _, ok := toolbarPlanRect(plan, id); !ok {
 			t.Errorf("%s is missing from a %d px panel — a theme user cannot reach it at all",
 				toolbarItemName(id), toolbarThemeWidthPx)
@@ -192,7 +191,7 @@ func TestPlayerToolbarKeepsEveryControlInAThemesPanel(t *testing.T) {
 	if _, ok := toolbarPlanRect(single, plItemRooms); ok {
 		t.Error("Rooms was placed for a single-area roster — there is nothing for it to order")
 	}
-	for _, id := range []int{plItemSort, plItemStatus, plItemMenu} {
+	for _, id := range []int{plItemSort, plItemMenu} {
 		if _, ok := toolbarPlanRect(single, id); !ok {
 			t.Errorf("%s is missing from a single-area %d px panel", toolbarItemName(id), toolbarThemeWidthPx)
 		}
@@ -201,31 +200,28 @@ func TestPlayerToolbarKeepsEveryControlInAThemesPanel(t *testing.T) {
 }
 
 // TestPlayerToolbarWrapsRatherThanClipsWhenNarrow pins the chosen degradation
-// STRATEGY, not just its absence of overlap: between the classic width and a theme's,
+// STRATEGY, not just its absence of overlap: from the classic width to a narrow panel,
 // the strip must gain lines rather than start clamping controls to slivers. A plan
 // that silently narrowed every button to a third of its label would satisfy the
 // overlap sweep and be unusable.
 func TestPlayerToolbarWrapsRatherThanClipsWhenNarrow(t *testing.T) {
-	panel := sdl.Rect{X: 0, Y: 0, W: toolbarThemeWidthPx, H: toolbarThemeHeightPx}
+	panel := sdl.Rect{X: 0, Y: 0, W: toolbarNarrowWidthPx, H: toolbarThemeHeightPx}
 	wide := planPlayerToolbar(sdl.Rect{X: 0, Y: 0, W: toolbarClassicWidthPx, H: toolbarThemeHeightPx},
 		toolbarTestLabels(), true, toolbarTestMeasure)
 	narrow := planPlayerToolbar(panel, toolbarTestLabels(), true, toolbarTestMeasure)
 	if narrow.h <= wide.h {
 		t.Errorf("a %d px panel took %d px of strip and a %d px panel %d — the narrow one must WRAP, not squeeze",
-			toolbarThemeWidthPx, narrow.h, toolbarClassicWidthPx, wide.h)
+			toolbarNarrowWidthPx, narrow.h, toolbarClassicWidthPx, wide.h)
 	}
 	if narrow.n != wide.n {
 		t.Errorf("wrapping lost controls: %d placed at %d px vs %d at %d px",
-			narrow.n, toolbarThemeWidthPx, wide.n, toolbarClassicWidthPx)
+			narrow.n, toolbarNarrowWidthPx, wide.n, toolbarClassicWidthPx)
 	}
 	// Every control must be its full measured width — nothing in this strip flexes.
 	for i := 0; i < narrow.n; i++ {
 		it := &narrow.items[i]
 		want := plBtnW(it.label, toolbarTestMeasure)
-		switch it.id {
-		case plItemStatus:
-			want = plBtnW(plStatusWidestLabel, toolbarTestMeasure) // sized to the widest, not the current
-		case plItemMenu:
+		if it.id == plItemMenu {
 			want = plStripMenuPx
 		}
 		if it.r.W != want {
@@ -233,8 +229,8 @@ func TestPlayerToolbarWrapsRatherThanClipsWhenNarrow(t *testing.T) {
 				toolbarItemName(it.id), it.r.W, want)
 		}
 	}
-	t.Logf("theme panel %dpx: %d controls over %d px of strip (wide: %d px)",
-		toolbarThemeWidthPx, narrow.n, narrow.h, wide.h)
+	t.Logf("narrow panel %dpx: %d controls over %d px of strip (wide: %d px)",
+		toolbarNarrowWidthPx, narrow.n, narrow.h, wide.h)
 }
 
 // TestPlayerToolbarStopsBeforeEatingTheRoster is the VERTICAL half of the
@@ -283,29 +279,6 @@ func TestPlayerToolbarDegradesToNothingWhenAbsurdlyNarrow(t *testing.T) {
 	panel := sdl.Rect{X: 0, Y: 0, W: plStripMinItemPx, H: toolbarThemeHeightPx}
 	if plan := planPlayerToolbar(panel, toolbarTestLabels(), false, toolbarTestMeasure); plan.n == 0 {
 		t.Errorf("W=%d (exactly the floor): nothing placed, so the floor is off by one", plStripMinItemPx)
-	}
-}
-
-// TestStatusButtonIsSizedToItsWidestLabel pins the reason the Status button measures
-// a string it may not be drawing. Its width must not change as the status cycles: in
-// a WRAPPING strip a width change does not merely nudge one button, it can reflow
-// every control after it onto a different line, so the toolbar would visibly jump
-// each time you set yourself AFK.
-//
-// It goes red when a new courtroom.Status gets a label longer than "Writing" and
-// plStatusWidestLabel is not updated with it.
-func TestStatusButtonIsSizedToItsWidestLabel(t *testing.T) {
-	widest := toolbarTestMeasure(plStatusWidestLabel)
-	for s := courtroom.Status(0); s < courtroom.StatusCount; s++ {
-		label := playerStatusButtonLabel(s)
-		if got := toolbarTestMeasure(label); got > widest {
-			t.Errorf("%q measures %d px, wider than plStatusWidestLabel %q at %d — the button would jump on that status",
-				label, got, plStatusWidestLabel, widest)
-		}
-	}
-	// StatusNone has no label of its own; a bare "Status: " reads as a broken widget.
-	if got := playerStatusButtonLabel(courtroom.StatusNone); got != plStatusPrefix+plStatusNoneLabel {
-		t.Errorf("StatusNone renders as %q, want %q", got, plStatusPrefix+plStatusNoneLabel)
 	}
 }
 

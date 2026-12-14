@@ -17,11 +17,11 @@ const (
 	benchFramesRun = 64
 )
 
-// benchMarkedText carries every marker a real message can: style, profile and status.
+// benchMarkedText carries every marker a message can: style and animated text.
 func benchMarkedText() string {
 	style := SpriteStyle{Tint: true, R: benchTintRed, Glow: true}
 	return "Take that! This is an ordinary line of chat." + style.EncodeMarker() +
-		WireProfile{Pronouns: "they/them", Tag: "attorney"}.EncodeMarker()
+		EncodeEffectsMarker([]TextEffectSpan{{Start: 0, Len: 4, Effect: TextEffectShake}})
 }
 
 func benchMessage(text string) *protocol.ChatMessage {
@@ -54,8 +54,6 @@ func BenchmarkDecodeMarkers(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		_, _ = DecodeSpriteStyle(text)
-		_, _ = DecodeProfileMarker(text)
-		_, _ = DecodeStatusMarker(text)
 		_, _ = DecodeEffectsMarker(text)
 	}
 }

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -48,5 +49,28 @@ func TestGroupTextUnknownIgnored(t *testing.T) {
 	a.applyGroupText(999, 3, "X", "ghost")
 	if len(a.msgGroups) != 0 {
 		t.Error("group text for an unknown group must not create one")
+	}
+}
+
+func TestTheChatListOffersTheOthersOfOurArea(t *testing.T) {
+	a := testTabApp(t)
+	a.room = &courtroom.Courtroom{}
+	a.sess = &courtroom.Session{PlayerID: 7}
+	a.curArea = "Lobby"
+	a.pmThreads = map[string][]pmLine{"edgeworth": nil}
+	a.livePlayersOn = true
+	a.liveRoster = []areaPlayer{
+		{uid: "7", name: "Phoenix", area: "Lobby"}, // us
+		{uid: "3", name: "Maya", area: "Lobby"},
+		{uid: "4", name: "Edgeworth", area: "Lobby"}, // has a thread already
+		{uid: "5", name: "Gumshoe", area: "Courtroom 1"},
+		{uid: "6", area: "Lobby"}, // without a character
+	}
+	var got []string
+	for _, e := range a.msgEntries() {
+		got = append(got, e.label)
+	}
+	if want := []string{"edgeworth", "+ Maya"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
 	}
 }

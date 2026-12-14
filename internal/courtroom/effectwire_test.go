@@ -99,46 +99,34 @@ func TestNewEffectsParseAndDegrade(t *testing.T) {
 	}
 }
 
-// TestEffectsFourFrameCoexist proves the four zero-width frame types (style / profile /
-// status / effects) ride one message together and each decodes independently — the channel
-// is magic-byte discriminated.
-func TestEffectsFourFrameCoexist(t *testing.T) {
+// Older AsyncAO versions also hide a profile (0x70), a status (0x71) and a reaction (0x73) in the text. They are taken
+// out like all hidden characters, and do not get in the way of the style and the effects.
+func TestHiddenDataOfOlderVersionsIsSkipped(t *testing.T) {
 	style := SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Glow: true}
-	prof := WireProfile{Pronouns: "he/him", Tag: "lawyer"}
 	spans := []TextEffectSpan{{0, 2, TextEffectShake}, {3, 4, TextEffectRainbow}}
 	msg := "hi there" +
+		packZeroWidth([]byte{0x70, 1, 2, 'h', 'e', 0}) +
+		packZeroWidth([]byte{0x71, 1, 1}) +
 		style.EncodeMarker() +
-		prof.EncodeMarker() +
-		EncodeStatusChangeMarker(StatusAFK, StatusNone) +
+		packZeroWidth([]byte{0x73, 1, 0, 0, 0, 9, 3}) +
 		EncodeEffectsMarker(spans)
-
 	gotStyle, clean := DecodeSpriteStyle(msg)
-	if clean != "hi there" {
-		t.Errorf("clean = %q, want \"hi there\"", clean)
+	if clean != "hi there" || gotStyle != style || !HasStyleMarker(msg) {
+		t.Errorf("text %q, style %+v", clean, gotStyle)
 	}
-	if gotStyle != style || !HasStyleMarker(msg) {
-		t.Errorf("style frame lost: %+v", gotStyle)
-	}
-	if gotProf, ok := DecodeProfileMarker(msg); !ok || gotProf != prof {
-		t.Errorf("profile frame lost: %+v ok=%v", gotProf, ok)
-	}
-	if st, ok := DecodeStatusMarker(msg); !ok || st != StatusAFK {
-		t.Errorf("status frame lost: %v ok=%v", st, ok)
-	}
-	if gotSpans, ok := DecodeEffectsMarker(msg); !ok || !reflect.DeepEqual(gotSpans, spans) {
-		t.Errorf("effects frame lost: %v ok=%v", gotSpans, ok)
+	if got, ok := DecodeEffectsMarker(msg); !ok || !reflect.DeepEqual(got, spans) {
+		t.Errorf("effects %v, want %v", got, spans)
 	}
 }
 
 // TestEffectsMarkerBenign: a malformed / absent frame yields no spans and never panics, and
-// a profile-only message is not misread as effects.
+// another kind of frame is not misread as effects.
 func TestEffectsMarkerBenign(t *testing.T) {
 	if _, ok := DecodeEffectsMarker("no markers here"); ok {
 		t.Error("plain text decoded effects")
 	}
-	prof := WireProfile{Pronouns: "they/them"}
-	if _, ok := DecodeEffectsMarker("msg" + prof.EncodeMarker()); ok {
-		t.Error("a profile frame was misread as effects")
+	if _, ok := DecodeEffectsMarker("msg" + SpriteStyle{Tint: true}.EncodeMarker()); ok {
+		t.Error("a style frame was misread as effects")
 	}
 	// Truncated effects frame (claims 8 spans, carries none) → benign nil.
 	short := packZeroWidth([]byte{effectsMarkerMagic, 8})

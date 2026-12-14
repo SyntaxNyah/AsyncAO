@@ -74,12 +74,10 @@
     ]
   },
   "hideSpriteStyles": false,
-  "hideReactions": false,
   "validateTLSCerts": false,
   "proxyMode": 0,
   "legacyDevTheme": false,
   "oocInLogTab": false,
-  "profile": {},
   "chatboxOpacity": 84,
   "rainbowSpriteVividness": 65,
   "rainbowSpriteGlow": false,
@@ -236,11 +234,6 @@
     "showName": true,
     "showArea": false,
     "appId": "1519625107188744222"
-  },
-  "autoStatus": {
-    "clearWords": "back",
-    "afkWords": "brb, afk, away",
-    "busyWords": "busy, dnd"
   },
   "chromeTheme": "dark",
   "chromeShape": "sharp",

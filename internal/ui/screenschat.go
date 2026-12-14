@@ -1351,7 +1351,6 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 		}
 		icX += fH + 4
 	}
-	// No React button on the IC bar; incoming reaction floats still render (Hide-reactions hides them).
 	icW := icBar.W - (icX - icBar.X)
 	if icW < minICInputW {
 		icW = minICInputW // defensive floor: never collapse the input, even on a tiny stage

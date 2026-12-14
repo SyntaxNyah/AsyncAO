@@ -21,7 +21,6 @@ const (
 	rosterActCopyIPID
 	rosterActFriend // add/remove friend (showname-else-char key)
 	rosterActIgnore // ignore/unignore (same key)
-	rosterActProfile
 )
 
 // rosterMenuItem is one menu row: a kind plus its label, resolved at open since any action closes the menu.
@@ -90,9 +89,6 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 			il = "Unignore"
 		}
 		items = append(items, rosterMenuItem{rosterActIgnore, il})
-	}
-	if _, ok := a.profileFor(p, isMe); ok && !a.panelHidden(rosterBtnProfile) {
-		items = append(items, rosterMenuItem{rosterActProfile, "Profile"})
 	}
 	a.rosterMenuItems = items
 	if len(items) == 0 {
@@ -207,9 +203,5 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 		a.toggleServerFriend(fk)
 	case rosterActIgnore:
 		a.toggleServerIgnore(fk)
-	case rosterActProfile:
-		if prof, ok := a.profileFor(p, a.rosterMenuMe); ok {
-			a.openProfileCard(prof, display)
-		}
 	}
 }

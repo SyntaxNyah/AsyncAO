@@ -214,27 +214,6 @@ type sessionState struct {
 	emojiFenceOn    bool
 	emojiBtnRect    sdl.Rect
 
-	// Reactions: reactionFloats is the bounded ring of floating emoji; reactBadges caches one fadeable texture per
-	// palette index; reactRect is reused draw scratch (a fresh local would heap-escape through cgo).
-	// reactBadgeDevScale is the ctx.textDevPct the badges were built at; ensureReactBadge purges the map on a
-	// mismatch. It lives here with reactBadges so the two invalidate together.
-	reactionFloats     []reactionFloat
-	reactBadges        map[uint8]*render.Badge
-	reactBadgeDevScale int32
-	reactRect          sdl.Rect
-	reactSpawnSeq      int32
-	// React picker: reactFenceOn tracks our modal fence; reactTarget{Ref,Name} is the message snapshotted when the
-	// palette opened; pendingReact rides the next IC send; lastReact{Ref,Name} is the latest IC message.
-	showReactPicker bool
-	reactFenceOn    bool
-	reactBtnRect    sdl.Rect
-	reactTargetRef  uint32
-	reactTargetName string
-	pendingReact    courtroom.WireReaction
-	pendingReactSet bool
-	lastReactRef    uint32
-	lastReactName   string
-
 	// --- courtroom chrome ---
 	icInput string
 	// icPendingSent is icInput at send time. The box clears only when the server echoes our message
@@ -268,15 +247,8 @@ type sessionState struct {
 	// lastSentStyle is the sprite style we last transmitted. The style marker is appended only when the current style
 	// differs (EncodeChangeMarker); the zero value means nothing sent yet.
 	lastSentStyle courtroom.SpriteStyle
-	// lastSentProfile is the cross-client character profile we last transmitted; it is sent on change like
-	// lastSentStyle.
-	lastSentProfile courtroom.WireProfile
-	// myStatus is our chosen presence flag; lastSentStatus is what we last transmitted. A fresh connect starts at
-	// None.
-	myStatus       courtroom.Status
-	lastSentStatus courtroom.Status
-	iniWarmed      string // last char.ini hover-warmed (dedupe)
-	icColor        int    // outgoing MS text_color (dropdown)
+	iniWarmed     string // last char.ini hover-warmed (dedupe)
+	icColor       int    // outgoing MS text_color (dropdown)
 	// icExtColor selects an extended AsyncAO colour, 1-based into render.ExtColorAt; 0 = none. Mutually exclusive
 	// with the wire palette, Rainbow and Random.
 	icExtColor int
@@ -676,10 +648,6 @@ type sessionState struct {
 	// pairPartners maps a lowercased character to who they last spoke paired with (opt-in player-list chip). A paired
 	// IC message sets it; a solo one clears it. Per tab; bounded by pairPartnersCap.
 	pairPartners map[string]string
-	// Player-list profile card popover: which profile to show and its title.
-	profileCardShow bool
-	profileCardPr   config.ProfilePref
-	profileCardName string
 	// Player-row action menu (rostermenu.go), the "…" / right-click popup. Holds an identity snapshot because the
 	// roster can refresh under an open menu, plus the modal-fence flag.
 	rosterMenuOpen    bool

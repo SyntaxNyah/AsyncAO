@@ -5,7 +5,6 @@ package ui
 // Refresh, Legacy, Pairs and Follow live in the panel's overflow menu (musicheader.go).
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -32,32 +31,20 @@ const (
 	plStripMenuPx = plStripRowH
 )
 
-// Fixed control labels, so the planner and the draw loop measure and paint the same strings.
-const (
-	// plStatusPrefix + a statusLabel is the Status button's text; plStatusNoneLabel replaces StatusNone's empty label.
-	plStatusPrefix    = "Status: "
-	plStatusNoneLabel = "none"
-	// plStatusWidestLabel sizes the Status button whatever the status, so cycling it cannot reflow the strip.
-	// It must be the widest label statusLabel can return.
-	plStatusWidestLabel = plStatusPrefix + "Writing"
-)
-
 // Toolbar control ids; the plan carries ids rather than closures so it stays a plain value with no allocation.
 const (
 	plItemSort = iota + 1
 	plItemRooms
-	plItemStatus
 	plItemMenu
 )
 
-// plToolbarMaxItems is the longest the strip can get: Sort, Rooms, Status and the overflow button.
-const plToolbarMaxItems = 4
+// plToolbarMaxItems is the longest the strip can get: Sort, Rooms and the overflow button.
+const plToolbarMaxItems = 3
 
 // plToolbarLabels carries the labels that change per frame; the caller builds them so the planner stays pure.
 type plToolbarLabels struct {
-	sort   string // "Sort: UID"
-	rooms  string // "Rooms: /gas" — only placed when the roster spans areas
-	status string // "Status: none" — DRAWN text; the button is sized to plStatusWidestLabel
+	sort  string // "Sort: UID"
+	rooms string // "Rooms: /gas" — only placed when the roster spans areas
 }
 
 // plToolbarItem is one placed control: what it is, what it says, and where it goes.
@@ -177,22 +164,9 @@ func planPlayerToolbar(r sdl.Rect, lb plToolbarLabels, multiArea bool, measure f
 			p.add(plItemRooms, lb.rooms, rc)
 		}
 	}
-	// Sized to plStatusWidestLabel, not the drawn label: a width that changed with the status would reflow the strip.
-	if rc, ok := s.place(plBtnW(plStatusWidestLabel, measure)); ok {
-		p.add(plItemStatus, lb.status, rc)
-	}
 	if rc, ok := s.place(plStripMenuPx); ok {
 		p.add(plItemMenu, "", rc)
 	}
 	p.h = s.height()
 	return p
-}
-
-// playerStatusButtonLabel is the Status button's text; plStatusNoneLabel avoids a bare "Status: " that reads as broken.
-func playerStatusButtonLabel(s courtroom.Status) string {
-	lbl := statusLabel(s)
-	if lbl == "" {
-		lbl = plStatusNoneLabel
-	}
-	return plStatusPrefix + lbl
 }

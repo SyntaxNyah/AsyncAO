@@ -276,24 +276,6 @@ func (p *AssetPreferences) normalizeSnapshot(s *Settings, presence map[string]bo
 	if presence["discord"] && !presence["discord.appId"] {
 		s.DiscordRPC.AppID = ""
 	}
-	if presence["autoStatus"] {
-		if !presence["autoStatus.clearWords"] {
-			s.MyAutoStatus.ClearWords = ""
-		}
-		if !presence["autoStatus.afkWords"] {
-			s.MyAutoStatus.AFKWords = ""
-		}
-		if !presence["autoStatus.busyWords"] {
-			s.MyAutoStatus.BusyWords = ""
-		}
-		if !presence["autoStatus.writingWords"] {
-			s.MyAutoStatus.WritingWords = ""
-		}
-		if !presence["autoStatus.lfrpWords"] {
-			s.MyAutoStatus.LFRPWords = ""
-		}
-	}
-	s.MyAutoStatus = sanitizeAutoStatus(s.MyAutoStatus)
 	// Clamp as the setters do so getters can be plain reads; a clamp never sets changed, so nothing rewrites.
 	normalizeSettings(s)
 	return changed

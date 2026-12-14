@@ -40,7 +40,7 @@ func logicalFromDevice(device, devScale int32) int32 {
 // LogicalFromDevice exposes the rounding rule so the ui package can check its copy agrees; no draw path uses it.
 func LogicalFromDevice(device, devScale int32) int32 { return logicalFromDevice(device, devScale) }
 
-// deviceFromLogicalAt is the inverse of logicalFromDevice, shared with Badge so the arithmetic can't drift.
+// deviceFromLogicalAt is the inverse of logicalFromDevice.
 func deviceFromLogicalAt(v, devScale int32) int32 {
 	if devScale <= 0 || devScale == DefaultDevScale {
 		return v

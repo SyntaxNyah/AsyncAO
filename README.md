@@ -37,7 +37,7 @@ everything in memory and on disk, and renders without allocating.
   zoom + pan). Drag a tab downward to tear it off, Chrome-style.
 - **Live layout editor** — drag and resize *every* box on both the default and
   Legacy layouts: the viewport, log, music, the IC input and each of its controls
-  (colour, showname, sound, the emoji / FX / React buttons), the movable evidence
+  (colour, showname, sound, the emoji / FX buttons), the movable evidence
   window, even torn-off panels — with undo/redo and Tab-cycle. Custom themes can
   position the IC controls separately too (via `courtroom_design.ini`). Your layout
   persists across sessions.
@@ -60,14 +60,14 @@ everything in memory and on disk, and renders without allocating.
   sets the family, size and weight of the chat, log and list text), chrome colour presets
   including eye-friendly **Soft Dark** and **Warm**, plus optional visual FX:
   shout punch, chatbox tint, outlines & shadows, vignette / scanlines / grain,
-  animated chat text, reactions and inline emoji.
+  animated chat text and inline emoji.
 - **Accessible by default** — colour emoji, broad Unicode + CJK font fallback,
   an **OpenDyslexic** font option, adjustable UI scale, and desktop toasts.
 - **Audio that obeys you** — master + per-channel volume with *per-server* and
   *per-character* mixing, per-channel and per-SFX mute, an **SFX picker + browser**
   (preview and saved favourites) on the IC bar, callword alerts on a dedicated
   channel, and a cross-server **jukebox** (with history) for the `/play` links DJs share.
-- **Plays well with others** — cross-client character profiles, reactions and
+- **Plays well with others** — sprite styles, animated text and
   inline emoji ride a side-channel that **degrades gracefully** on stock
   AO2/webAO clients. Export a scene to **MP4/WebM**, or a replay to a **comic
   strip**.

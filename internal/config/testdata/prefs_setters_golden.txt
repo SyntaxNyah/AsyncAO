@@ -45,8 +45,6 @@ SetAutoLoginToast|zero|AutoLoginToast=false
 SetAutoLoginToast|valid|
 SetAutoReconnect|zero|
 SetAutoReconnect|valid|AutoReconnect=true
-SetAutoStatus|zero|MyAutoStatus.AFKWords=;MyAutoStatus.BusyWords=;MyAutoStatus.ClearWords=
-SetAutoStatus|valid|MyAutoStatus.AFKWords=;MyAutoStatus.BusyWords=;MyAutoStatus.ClearWords=
 SetBgSlideshow|zero|
 SetBgSlideshow|valid|BgSlideshow=true
 SetBgSlideshowSeconds|zero|BgSlideshowSecs=3
@@ -248,8 +246,6 @@ SetHiddenPanels|valid|HiddenPanelIDs=[v]
 SetHiddenPanels|nil|
 SetHideDesk|zero|
 SetHideDesk|valid|HideDesk=true
-SetHideReactions|zero|
-SetHideReactions|valid|HideReactions=true
 SetHideSpriteStyles|zero|
 SetHideSpriteStyles|valid|HideSpriteStyles=true
 SetHighlightColor|zero|HighlightColor=0
@@ -445,8 +441,6 @@ SetPreviewPinned|zero|
 SetPreviewPinned|valid|PreviewPinned=true
 SetPreviewWindowRect|zero|PreviewWinRectValid=true
 SetPreviewWindowRect|valid|PreviewWinRectH=1;PreviewWinRectValid=true;PreviewWinRectW=1;PreviewWinRectX=1;PreviewWinRectY=1
-SetProfile|zero|
-SetProfile|valid|
 SetProxyMode|zero|
 SetProxyMode|valid|ProxyModeVal=1
 SetProxyMode|neg|

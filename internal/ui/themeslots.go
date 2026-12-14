@@ -167,7 +167,6 @@ var themeSlots = [...]themeSlot{
 	{key: "clock_4", phase: phasePanels, state: slotStateInert},
 
 	// AsyncAO-only opt-ins with no AO2 equivalent: an author override tier that wins over the AO2 key a theme declares.
-	// asyncao_ic_react is deliberately absent because nothing draws it.
 	{key: "asyncao_ic_color", phase: phasePanels, state: slotStateHandDrawn},
 	{key: "asyncao_ic_immediate", phase: phasePanels, state: slotStateHandDrawn},
 	{key: "asyncao_ic_pre", phase: phasePanels, state: slotStateHandDrawn},

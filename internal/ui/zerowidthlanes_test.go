@@ -2,7 +2,7 @@ package ui
 
 // Gates for the zero-width sidechannel's DISPLAY boundary.
 //
-// AsyncAO transmits sprite styles, profiles, reactions and status as an invisible
+// AsyncAO transmits sprite styles and text effects as an invisible
 // run of zero-width runes appended to an IC/OOC body (courtroom/spritestyle.go).
 // The receiver deliberately keeps msg.Message literal so a recording replays the
 // same marker, and hands the chatbox a separately-decoded clean lane
