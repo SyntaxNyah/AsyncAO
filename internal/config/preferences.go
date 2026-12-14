@@ -181,9 +181,9 @@ const (
 // WardrobeDefaultAccent is the Wardrobe's highlight colour until the player picks one: the client's accent blue.
 const WardrobeDefaultAccent = defaultHighlightColor
 
-// Wardrobe icon sizes: the 40 px char_icon convention, up to three times it.
+// Wardrobe icon sizes: from the 40 px char_icon convention up to three times it. The default is Character Select's size.
 const (
-	WardrobeIconDefaultPx = 40
+	WardrobeIconDefaultPx = 64
 	WardrobeIconMinPx     = 40
 	WardrobeIconMaxPx     = 120
 )

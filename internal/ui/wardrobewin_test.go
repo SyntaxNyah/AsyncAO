@@ -303,3 +303,17 @@ func TestWardrobeCornersFollowSharp(t *testing.T) {
 		}
 	}
 }
+
+// TestWardrobeIconSize: icons start at Character Select's size, and a size the player picked stays.
+func TestWardrobeIconSize(t *testing.T) {
+	var sn config.Settings
+	if got := int32(sn.WardrobeIconPx()); got != iconCell {
+		t.Errorf("default icon size %d, want Character Select's %d", got, iconCell)
+	}
+	for _, ch := range wardrobeIconChoices {
+		sn.WardrobeIconPxVal = ch.px
+		if got := sn.WardrobeIconPx(); got != ch.px {
+			t.Errorf("picked %s, got %d", ch.label, got)
+		}
+	}
+}
