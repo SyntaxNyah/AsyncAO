@@ -1,4 +1,4 @@
-// Package wardrobe builds what the Wardrobe window shows from the saved entries and the server's iniswaps.ini: the
+// Package wardrobe builds what the Wardrobe window shows from the saved entries and the server's two lists: the
 // filtering, sorting and grouping, with no drawing, so the window only paints the result.
 package wardrobe
 
@@ -43,15 +43,19 @@ func ParseServerList(data []byte) []string {
 type Source int
 
 const (
+	// SourceUser is the player's saved characters.
 	SourceUser Source = iota
-	SourceServer
+	// SourceCharacters is the server's character list, one item per slot.
+	SourceCharacters
+	// SourceIniswaps is the server's iniswaps.ini.
+	SourceIniswaps
 )
 
 // Sort is the order items are shown in.
 type Sort int
 
 const (
-	// SortCustom is the player's own order (the server's order for the server list).
+	// SortCustom is the player's own order, or the server's order for its lists.
 	SortCustom Sort = iota
 	SortName
 	SortLastWorn
@@ -76,6 +80,8 @@ type Query struct {
 	Sort   Sort
 	// Reverse turns the order around, folders included; the saved custom order itself never changes.
 	Reverse bool
+	// Hidden leaves server characters out by slot; nil shows them all.
+	Hidden func(slot int) bool
 }
 
 // Item is one card or row.
@@ -86,13 +92,15 @@ type Item struct {
 	Name string
 	// HasNickname says Char is shown smaller under Name.
 	HasNickname bool
-	// Folders are the entry's folder ids; none for an unfiled entry and for server items.
+	// Folders are the saved entry's folder ids; none for an unfiled or unsaved one.
 	Folders []string
+	// Slot is the server's character slot for Char, or -1.
+	Slot int
 	// Iniswap says the server has no character slot for Char.
 	Iniswap bool
 	// LastWorn is Unix seconds; 0 is never.
 	LastWorn int64
-	// Saved says a server item is already in the player's favourites.
+	// Saved says Char is in the player's favourites.
 	Saved bool
 }
 
@@ -103,38 +111,40 @@ type Group struct {
 	Items  []Item
 }
 
-// Build returns the groups the window shows. onServer reports whether the server has a slot for a character folder.
-func Build(entries []config.WardrobeEntry, folders []config.WardrobeFolder, server []string, onServer func(string) bool, q Query) []Group {
+// Build returns the groups the window shows. server is the list q.Source names, in slot order for the characters;
+// slotOf finds the server's slot for a character folder, or -1.
+func Build(entries []config.WardrobeEntry, folders []config.WardrobeFolder, server []string, slotOf func(string) int, q Query) []Group {
 	search := strings.ToLower(strings.TrimSpace(q.Search))
 	var items []Item
-	if q.Source == SourceServer {
-		saved := map[string]bool{}
-		for _, e := range entries {
-			saved[strings.ToLower(e.Char)] = true
-		}
-		for _, c := range server {
-			it := Item{Char: c, Name: c, Iniswap: !onServer(c), Saved: saved[strings.ToLower(c)]}
-			if matches(it, search) {
-				items = append(items, it)
-			}
-		}
-	} else {
+	if q.Source == SourceUser {
 		for _, e := range entries {
 			if search == "" && !InFolder(e.Folders, q.Folder) {
 				continue
 			}
-			it := Item{Char: e.Char, Name: e.Char, Folders: e.Folders, Iniswap: !onServer(e.Char), LastWorn: e.LastWorn}
+			it := Item{Char: e.Char, Name: e.Char, Folders: e.Folders, Slot: slotOf(e.Char), LastWorn: e.LastWorn, Saved: true}
 			if e.Nickname != "" {
 				it.Name, it.HasNickname = e.Nickname, true
 			}
-			if matches(it, search) {
-				items = append(items, it)
+			items = appendMatch(items, it, search)
+		}
+	} else {
+		saved := make(map[string][]string, len(entries))
+		for _, e := range entries {
+			saved[strings.ToLower(e.Char)] = e.Folders
+		}
+		for i, c := range server {
+			it := Item{Char: c, Name: c, Slot: i}
+			if q.Source == SourceIniswaps {
+				it.Slot = slotOf(c)
+			} else if q.Hidden != nil && q.Hidden(i) {
+				continue
 			}
+			it.Folders, it.Saved = saved[strings.ToLower(c)]
+			items = appendMatch(items, it, search)
 		}
 	}
-
 	sortBy := q.Sort
-	if q.Source == SourceServer && sortBy == SortFolder {
+	if q.Source != SourceUser && sortBy == SortFolder {
 		sortBy = SortName
 	}
 	switch sortBy {
@@ -164,8 +174,13 @@ func Build(entries []config.WardrobeEntry, folders []config.WardrobeFolder, serv
 	return groups
 }
 
-func matches(it Item, search string) bool {
-	return search == "" || strings.Contains(strings.ToLower(it.Name), search) || strings.Contains(strings.ToLower(it.Char), search)
+// appendMatch adds it when the search matches its shown name or its character folder.
+func appendMatch(items []Item, it Item, search string) []Item {
+	if search != "" && !strings.Contains(strings.ToLower(it.Name), search) && !strings.Contains(strings.ToLower(it.Char), search) {
+		return items
+	}
+	it.Iniswap = it.Slot < 0
+	return append(items, it)
 }
 
 // InFolder reports whether an entry filed in folders belongs under filter: AllFolders, Unfiled, or a folder id.

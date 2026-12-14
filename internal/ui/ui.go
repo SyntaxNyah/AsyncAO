@@ -2247,6 +2247,18 @@ func (c *Ctx) blitLabel(t cachedText, x, y, wLog int32) {
 	c.blitLabelScaled(t, x, y, wLog)
 }
 
+// LabelRotated draws text in bold, centred on (cx, cy) and turned clockwise by angle degrees.
+func (c *Ctx) LabelRotated(cx, cy int32, text string, col sdl.Color, angle float64) {
+	t, ok := c.textTextureBold(text, col, c.chromeFaceFor(text), true)
+	if !ok {
+		return
+	}
+	w, h := t.logicalW(), uiLogicalFromDevice(t.h, t.devPct)
+	c.drawSrc = sdl.Rect{X: t.src.X, Y: t.src.Y, W: t.w, H: t.h}
+	c.drawDst = sdl.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}
+	_ = c.Ren.CopyEx(t.tex, &c.drawSrc, &c.drawDst, angle, nil, sdl.FLIP_NONE)
+}
+
 // copy draws src of tex into dst as Ren.Copy does, through the copy cache.
 func (c *Ctx) copy(tex *sdl.Texture, src, dst *sdl.Rect) { _ = c.copies.Copy(c.Ren, tex, src, dst) }
 

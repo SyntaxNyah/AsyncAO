@@ -1154,6 +1154,9 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.WardrobeNameAbove != o.WardrobeNameAbove {
 		return false
 	}
+	if s.WardrobeOpenFavourites != o.WardrobeOpenFavourites {
+		return false
+	}
 	if s.WardrobeSingleClick != o.WardrobeSingleClick {
 		return false
 	}

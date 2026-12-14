@@ -5,11 +5,14 @@ package ui
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui/wardrobe"
 )
@@ -48,6 +51,8 @@ const (
 	wardSearchW    int32 = 280
 	wardSearchMinW int32 = 140
 	wardSortW      int32 = 170
+	// wardYouH is the drawer's own-character block without its take-off button.
+	wardYouH int32 = iconCell + 2*wardPanelPad
 	// wardSortArrowW is the room a sort segment keeps for its direction arrow.
 	wardSortArrowW int32 = 14
 	wardSwatch     int32 = 22
@@ -86,6 +91,9 @@ const (
 	wardMadeHereTint = 16
 	// wardDimAlpha covers a card while it is dragged.
 	wardDimAlpha uint8 = 150
+	// wardTakenAlpha greys out a taken character's icon; the word over it runs up the icon's diagonal.
+	wardTakenAlpha uint8   = 190
+	wardTakenAngle float64 = -45
 	// Seconds in the last-worn steps.
 	secondsPerMinute = 60
 	secondsPerHour   = 60 * secondsPerMinute
@@ -116,6 +124,7 @@ var (
 	wcGreen      = sdl.Color{R: 111, G: 217, B: 138, A: 255}
 	wcYellow     = sdl.Color{R: 230, G: 195, B: 92, A: 255}
 	wcYellowInk  = sdl.Color{R: 28, G: 24, B: 16, A: 255}
+	wcTaken      = sdl.Color{R: 70, G: 70, B: 76, A: wardTakenAlpha}
 	wcOverlay    = sdl.Color{R: 12, G: 12, B: 15, A: 184}
 )
 
@@ -153,7 +162,7 @@ var wardrobeIcons = [...]struct {
 }
 
 // wardrobeReservedNames are the drawer's built-in rows; a folder can't take their names.
-var wardrobeReservedNames = [...]string{"All favourites", "Unfiled", "Server list"}
+var wardrobeReservedNames = [...]string{"All favourites", "Unfiled"}
 
 func wardrobeColorOf(id string) sdl.Color {
 	for _, c := range wardrobeColors {
@@ -275,7 +284,7 @@ func (a *App) wardField(id string, r sdl.Rect, value, placeholder string) (strin
 	return c.TextFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, placeholder)
 }
 
-// drawWardrobePanel is the courtroom modal's draw.
+// drawWardrobePanel draws the whole Wardrobe, as a window over the courtroom or as the character select screen.
 func (a *App) drawWardrobePanel(w, h int32) {
 	c := a.ctx
 	ward := &a.ward
@@ -284,19 +293,22 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	rgb := a.d.Prefs.Load().WardrobeAccentRGB()
 	ward.accent = sdl.Color{R: uint8(rgb >> 16), G: uint8(rgb >> 8), B: uint8(rgb), A: 255}
 	ward.selected = mixColor(wcPanel, ward.accent, wardSelectedMix)
+	if a.charSelectReady() {
+		a.fetchWardrobeServerList()
+	}
+	a.pollPreviewEmotes()
+	worn := ""
+	if a.room != nil {
+		worn = a.wornIniswap()
+	}
+	if worn != ward.worn {
+		ward.worn, ward.wearNote = worn, "Wearing "+worn
+	}
 	a.refreshWardrobeView()
 	a.updateWardrobeDrag()
 	chromeH := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: chromeH + pad*3, W: w - pad*6, H: h - chromeH - pad*6}
 	c.RoundRect(panel, a.wardRad(wardRadPanel), 1, wcPanel, a.ward.accent)
-	if ward.store == nil {
-		c.Heading(panel.X+pad, panel.Y+pad, "Wardrobe", wcText)
-		c.Label(panel.X+pad, panel.Y+wardBannerH, "Loading your Wardrobe…", wcDim)
-		if a.wardButton(sdl.Rect{X: panel.X + panel.W - wardCloseW - pad, Y: panel.Y + pad, W: wardCloseW, H: wardBtnH}, "Close", wbNormal) {
-			a.closeWardrobe()
-		}
-		return
-	}
 	// A dialog or menu on top takes the pointer from everything under it.
 	overlay := ward.addOpen || ward.moveMenu || ward.moreMenu
 	mouse := c.pointer()
@@ -336,22 +348,31 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		c.RoundRect(g, a.wardRad(wardRadRow), 1, wcInset, a.ward.accent)
 		c.Label(g.X+wardPanelPad, g.Y+(g.H-a.wardLineH())/2, label, a.ward.accent)
 	}
+	if a.previewBase != "" {
+		a.drawSpritePreview(w, h, "")
+		a.closeSpritePreviewOnLeave()
+	}
 }
 
-// drawWardrobeBanner draws the title row and reports whether Close was pressed.
+// drawWardrobeBanner draws the title row and reports whether one of its buttons left the Wardrobe.
 func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 	c := a.ctx
 	ward := &a.ward
 	right := panel.X + panel.W - pad
 	midY := panel.Y + wardBannerH/2
-	closeR := sdl.Rect{X: right - wardCloseW, Y: midY - wardBtnH/2, W: wardCloseW, H: wardBtnH}
-	if a.wardButton(closeR, "Close", wbNormal) {
+	button := func(label string, look int) bool {
+		r := sdl.Rect{X: right - a.wardButtonW(label), Y: midY - wardBtnH/2, W: a.wardButtonW(label), H: wardBtnH}
+		right = r.X - wardPanelPad
+		return a.wardButton(r, label, look)
+	}
+	// Without a courtroom to go back to, character select can only be left by picking, spectating or disconnecting.
+	if (ward.show || a.room != nil) && button("Close", wbNormal) {
 		a.closeWardrobe()
 		return true
 	}
 	// Grid / List.
-	trackH := wardTrackH
-	togTrack := sdl.Rect{X: closeR.X - pad - 2*wardToggleW - 3*wardOutline, Y: midY - trackH/2, W: 2*wardToggleW + 3*wardOutline, H: trackH}
+	togTrack := sdl.Rect{X: right - 2*wardToggleW - 3*wardOutline, Y: midY - wardTrackH/2, W: 2*wardToggleW + 3*wardOutline, H: wardTrackH}
+	right = togTrack.X - wardPanelPad
 	a.wardPillGroup(togTrack)
 	gridR := sdl.Rect{X: togTrack.X + wardOutline, Y: midY - wardSegH/2, W: wardToggleW, H: wardSegH}
 	listR := sdl.Rect{X: gridR.X + wardToggleW + wardOutline, Y: gridR.Y, W: wardToggleW, H: wardSegH}
@@ -363,58 +384,108 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 		ward.listView = true
 	}
 	c.Tooltip(listR, "List view")
-	// User / Server.
-	serverOK := len(ward.serverList) > 0
-	usrW, srvW := a.wardButtonW("User"), a.wardButtonW("Server")
-	srcTrack := sdl.Rect{X: togTrack.X - pad - usrW - srvW - 3*wardOutline, Y: togTrack.Y, W: usrW + srvW + 3*wardOutline, H: trackH}
-	a.wardPillGroup(srcTrack)
-	usrR := sdl.Rect{X: srcTrack.X + wardOutline, Y: gridR.Y, W: usrW, H: wardSegH}
-	srvR := sdl.Rect{X: usrR.X + usrW + wardOutline, Y: gridR.Y, W: srvW, H: wardSegH}
-	if a.wardSegment(usrR, "User", ward.source == wardrobe.SourceUser, true) {
-		a.setWardrobeSource(wardrobe.SourceUser)
+	if button("Disconnect", wbDanger) {
+		a.requestDisconnect()
+		return true
 	}
-	if a.wardSegment(srvR, "Server", ward.source == wardrobe.SourceServer, serverOK) {
-		a.setWardrobeSource(wardrobe.SourceServer)
+	if a.charSelectReady() && (a.room == nil || a.myCharName() != "") && button("Spectate", wbNormal) {
+		a.closeWardrobe()
+		a.spectate()
+		return true
 	}
-	switch {
-	case ward.serverBusy:
-		c.Tooltip(srvR, "Loading this server's iniswaps.ini…")
-	case !serverOK:
-		c.Tooltip(srvR, "This server publishes no iniswaps.ini")
-	default:
-		c.Tooltip(srvR, "The characters this server lists in its iniswaps.ini")
+	if button("Privacy", wbNormal) {
+		a.prevScreen = a.screen
+		a.openHelp(1)
+		return true
+	}
+	x := panel.X + pad + wardPanelPad
+	textY := midY - a.wardLineH()/2
+	if a.warnActive() {
+		c.LabelClipped(x, textY, right-x, a.warnLine, wcYellow)
+		return false
 	}
 	name := a.serverName
 	if name == "" {
 		name = "this server"
 	}
-	// One line: the dim label, then the server's name.
-	x := panel.X + pad + wardPanelPad
-	textY := midY - a.wardLineH()/2
 	const lead = "THE WARDROBE FOR"
-	c.Label(x, textY, lead, wcDim)
+	c.LabelClipped(x, textY, right-x, lead, wcDim)
 	x += c.TextWidth(lead) + wardPanelPad
-	nameRight := a.drawWardrobeTakeOff(srcTrack.X-pad, midY)
-	c.LabelClippedFontWeight(c.chromeFace(), x, textY, nameRight-x-pad, name, wcText, true)
+	if x < right {
+		c.LabelClippedFontWeight(c.chromeFace(), x, textY, right-x, name, wcText, true)
+	}
 	return false
 }
 
-// drawWardrobeTakeOff draws the button that takes off the worn iniswap, ending at right, and returns its left edge.
-func (a *App) drawWardrobeTakeOff(right, midY int32) int32 {
-	worn := a.wornIniswap()
-	if worn == "" {
-		return right
+// drawWardrobeYou is the top of the drawer: who we are, what we wear, and the button that takes it off. It returns the
+// y below it.
+func (a *App) drawWardrobeYou(r sdl.Rect) int32 {
+	c := a.ctx
+	ward := &a.ward
+	own := a.myCharName()
+	name, note := own, "Your character"
+	switch {
+	case ward.worn != "" && own != "":
+		note = ward.wearNote
+	case ward.worn != "":
+		name, note = ward.worn, "Worn while spectating"
+	case own != "":
+	case a.room != nil:
+		name, note = "Spectating", "Pick a character to play"
+	default:
+		name, note = "No character yet", "Pick one to join in"
 	}
-	const label = "Take off iniswap"
-	w := a.wardButtonW(label)
-	r := sdl.Rect{X: right - w, Y: midY - wardBtnH/2, W: w, H: wardBtnH}
-	if a.wardButton(r, label, wbPrimary) {
-		a.takeOffIniswap()
+	x := r.X + wardPanelPad + wardPanelPad/2
+	textX := x
+	shown := ward.worn
+	if shown == "" {
+		shown = own
 	}
-	if c := a.ctx; c.hovering(r) {
-		c.Tooltip(r, a.takeOffTip(worn))
+	if shown != "" {
+		if shown != ward.youFor {
+			ward.youFor, ward.youPages, ward.youAsk = shown, nil, nil
+		}
+		a.drawWardrobeCharIcon(&ward.youPages, &ward.youPagesGen, &ward.youAsk, 1, 0, shown, sdl.Rect{X: x, Y: r.Y + wardPanelPad, W: iconCell, H: iconCell})
+		textX += iconCell + wardPanelPad
 	}
-	return r.X
+	textW := r.X + r.W - wardPanelPad - textX
+	names, notes := ward.youName.fit(c, name, textW, wardNameLines), ward.youNote.fit(c, note, textW, wardNameLines)
+	lh := a.wardLineH()
+	textH := int32(0)
+	for i := range wardNameLines {
+		if names[i] != "" {
+			textH += lh
+		}
+		if notes[i] != "" {
+			textH += lh
+		}
+	}
+	y := r.Y + max((wardYouH-textH)/2, 0)
+	for _, l := range names {
+		if l != "" {
+			c.Label(textX, y, l, wcText)
+			y += lh
+		}
+	}
+	for _, l := range notes {
+		if l != "" {
+			c.Label(textX, y, l, wcDim)
+			y += lh
+		}
+	}
+	bottom := max(r.Y+wardYouH, y)
+	if ward.worn != "" {
+		b := sdl.Rect{X: x, Y: bottom, W: r.W - 3*wardPanelPad, H: wardBtnH}
+		if a.wardButton(b, "Take off iniswap", wbPrimary) {
+			a.takeOffIniswap()
+		}
+		if c.hovering(b) {
+			c.Tooltip(b, a.takeOffTip(ward.worn))
+		}
+		bottom = b.Y + b.H + wardPanelPad
+	}
+	c.Fill(sdl.Rect{X: r.X, Y: bottom, W: r.W, H: 1}, wcLine)
+	return bottom + 1
 }
 
 // takeOffTip says what taking the worn iniswap off does.
@@ -443,7 +514,7 @@ func (a *App) courtWardrobeButton(r sdl.Rect) {
 		a.openWardrobe()
 	}
 	c.Border(r, ColAccent)
-	c.Tooltip(r, "Wardrobe — your saved characters and the server's iniswaps")
+	c.Tooltip(r, "Wardrobe: pick a character, wear an iniswap, or use your saved ones")
 }
 
 // wardIconSegment is a segment showing an icon instead of a label.
@@ -466,8 +537,8 @@ func (a *App) setWardrobeSource(s wardrobe.Source) {
 	}
 	ward.source, ward.sel, ward.scroll = s, "", 0
 	ward.confirmRemove, ward.nickOpen, ward.moveMenu = false, false, false
-	if s == wardrobe.SourceServer && (ward.sort == wardrobe.SortCustom || ward.sort == wardrobe.SortFolder) {
-		ward.sort, ward.reverse = wardrobe.SortName, false
+	if s != wardrobe.SourceUser && ward.sort != wardrobe.SortName { // a server list has only its own order and by name
+		ward.sort, ward.reverse = wardrobe.SortCustom, false
 	}
 }
 
@@ -504,6 +575,8 @@ func (a *App) drawWardrobeFolderIcon(f config.WardrobeFolder, r sdl.Rect) {
 
 // wardrobeDrawerRow is one drawer row: a folder, or a built-in list.
 type wardrobeDrawerRow struct {
+	head     string // the section heading above this row, or ""
+	source   wardrobe.Source
 	folder   config.WardrobeFolder
 	builtin  bool
 	dropOK   bool // a dragged character can be filed here
@@ -514,8 +587,13 @@ type wardrobeDrawerRow struct {
 
 func (a *App) wardrobeDrawerRows() []wardrobeDrawerRow {
 	ward := &a.ward
-	if ward.source == wardrobe.SourceServer {
-		return []wardrobeDrawerRow{{folder: config.WardrobeFolder{ID: wardrobe.AllFolders, Name: "Server list", Icon: "folder", Color: "grey"}, builtin: true, count: len(ward.serverList), countS: strconv.Itoa(len(ward.serverList))}}
+	characters := 0
+	if a.charSelectReady() {
+		characters = len(a.sess.Chars)
+	}
+	rows := []wardrobeDrawerRow{
+		{head: "THIS SERVER", source: wardrobe.SourceCharacters, folder: config.WardrobeFolder{Name: "Characters", Icon: "person", Color: "blue"}, builtin: true, count: characters},
+		{source: wardrobe.SourceIniswaps, folder: config.WardrobeFolder{Name: "Iniswaps", Icon: "folder", Color: "grey"}, builtin: true, count: len(ward.serverList)},
 	}
 	counts := map[string]int{}
 	for _, e := range ward.entries {
@@ -526,8 +604,7 @@ func (a *App) wardrobeDrawerRows() []wardrobeDrawerRow {
 			counts[f]++
 		}
 	}
-	rows := make([]wardrobeDrawerRow, 0, len(ward.folders)+2)
-	rows = append(rows, wardrobeDrawerRow{folder: config.WardrobeFolder{ID: wardrobe.AllFolders, Name: "All favourites", Icon: "star", Color: "yellow"}, builtin: true, count: len(ward.entries)})
+	rows = append(rows, wardrobeDrawerRow{head: "MY FOLDERS", folder: config.WardrobeFolder{ID: wardrobe.AllFolders, Name: "All favourites", Icon: "star", Color: "yellow"}, builtin: true, count: len(ward.entries)})
 	for _, f := range ward.folders {
 		rows = append(rows, wardrobeDrawerRow{folder: f, dropOK: true, count: counts[f.ID], madeHere: f.Server != "" && f.Server == a.serverKey})
 	}
@@ -544,37 +621,34 @@ func (a *App) drawWardrobeDrawer(r sdl.Rect) {
 	ward := &a.ward
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
-	head := "MY FOLDERS"
-	if ward.source == wardrobe.SourceServer {
-		head = "SERVER"
-	}
-	c.Label(r.X+2*wardPanelPad, r.Y+2*wardPanelPad, head, wcDim)
+	listTop := a.drawWardrobeYou(sdl.Rect{X: r.X, Y: r.Y, W: r.W - 1})
 	footH := wardBtnH + 3*wardPanelPad
 	if ward.creating {
 		footH = wardFieldH + a.wardLineH() + 4*wardPanelPad + wardBtnH
 	}
-	if ward.source == wardrobe.SourceServer {
-		footH = 3 * a.wardLineH()
+	if ward.store == nil {
+		footH = 0 // no folders to add to yet
 	}
-	listTop := r.Y + 2*wardPanelPad + a.wardLineH() + wardPanelPad
 	listR := sdl.Rect{X: r.X, Y: listTop, W: r.W - 1, H: r.Y + r.H - footH - listTop}
 	ward.drawerScroll = max(ward.drawerScroll-c.WheelIn(listR)*scrollStepPx, 0)
 	prev, had := c.pushClip(listR)
 	y := listR.Y - ward.drawerScroll
 	for _, row := range ward.rows {
+		if row.head != "" {
+			c.Label(r.X+2*wardPanelPad, y+wardPanelPad+wardRowGap, row.head, wcDim)
+			y += a.wardLineH() + 2*wardPanelPad
+		}
 		y = a.drawWardrobeDrawerRow(row, sdl.Rect{X: r.X + wardPanelPad, Y: y, W: r.W - 2*wardPanelPad - 1, H: wardRowH}) + wardRowGap
 	}
 	c.popClip(prev, had)
 	if over := y + ward.drawerScroll - listR.Y - listR.H; ward.drawerScroll > max(over, 0) {
 		ward.drawerScroll = max(over, 0)
 	}
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - footH, W: r.W - 1, H: 1}, wcLine)
-	foot := sdl.Rect{X: r.X + wardPanelPad + wardPanelPad/2, Y: r.Y + r.H - footH + wardPanelPad + wardPanelPad/2, W: r.W - 3*wardPanelPad - 1, H: footH - 2*wardPanelPad}
-	if ward.source == wardrobe.SourceServer {
-		c.LabelClipped(foot.X, foot.Y, foot.W, "Published by the server in its", wcDim)
-		c.LabelClipped(foot.X, foot.Y+a.wardLineH(), foot.W, "iniswaps.ini.", wcDim)
+	if ward.store == nil {
 		return
 	}
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - footH, W: r.W - 1, H: 1}, wcLine)
+	foot := sdl.Rect{X: r.X + wardPanelPad + wardPanelPad/2, Y: r.Y + r.H - footH + wardPanelPad + wardPanelPad/2, W: r.W - 3*wardPanelPad - 1, H: footH - 2*wardPanelPad}
 	a.drawWardrobeNewFolder(foot)
 }
 
@@ -587,7 +661,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 		return a.drawWardrobeRename(f, r)
 	}
 	col := wardrobeColorOf(f.Color)
-	active := ward.source == wardrobe.SourceServer || ward.folder == f.ID
+	active := ward.source == row.source && (row.source != wardrobe.SourceUser || ward.folder == f.ID)
 	hover := c.hovering(r)
 	canDrop := (ward.dragKind == wardDragChar && row.dropOK) || (ward.dragKind == wardDragFolder && !row.builtin && ward.dragID != f.ID)
 	dropping := canDrop && a.offerWardrobeDrop(r, wardDragFolder, f.ID)
@@ -639,8 +713,12 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 		case !row.builtin && (c.dblClick || (c.focusID == "" && c.keyPressed == sdl.K_F2)):
 			ward.renaming, ward.renameText, ward.lookFor, ward.deleting = f.ID, f.Name, "", ""
 			c.FocusField("wardrename")
-		case c.ClickedIn(r) && ward.source == wardrobe.SourceUser:
-			ward.folder, ward.sel, ward.scroll = f.ID, "", 0
+		case c.ClickedIn(r):
+			a.setWardrobeSource(row.source)
+			if row.source == wardrobe.SourceUser {
+				ward.folder = f.ID
+			}
+			ward.sel, ward.scroll = "", 0
 			ward.confirmRemove, ward.nickOpen = false, false
 		}
 		if !row.builtin && c.mouseDown && !c.prevMouseDown {
@@ -882,6 +960,7 @@ func (a *App) drawWardrobeNewFolder(r sdl.Rect) {
 	case ok:
 		color := wardrobeColors[(len(ward.folders)+1)%len(wardrobeColors)].id
 		if id, err := ward.store.AddFolder(ward.newName, a.serverKey, wardrobeIcons[0].id, color); err == nil {
+			a.setWardrobeSource(wardrobe.SourceUser)
 			ward.folder, ward.sel, ward.scroll = id, "", 0
 		}
 		ward.creating = false
@@ -900,31 +979,49 @@ func (a *App) drawWardrobeContent(r sdl.Rect) {
 	a.drawWardrobeBar(sdl.Rect{X: r.X, Y: r.Y + r.H - wardBarH, W: r.W, H: wardBarH})
 	// Enter on a selection with no field focused does what a double-click does.
 	if ward.sel != "" && c.focusID == "" && c.keyPressed == sdl.K_RETURN && !ward.addOpen {
-		if _, ok := a.wardrobeSelected(); ok {
-			a.wardrobeUse(ward.sel)
+		if it, ok := a.wardrobeSelected(); ok {
+			a.wardrobeUse(it)
 		}
 	}
 }
 
-// wardrobeSorts are the Sort dropdown's entries, in order.
-var wardrobeSorts = [...]wardrobe.Sort{wardrobe.SortCustom, wardrobe.SortName, wardrobe.SortLastWorn, wardrobe.SortFolder}
+// wardrobeSortChoices are the sorts a list offers: segs label the pill buttons and menu the dropdown's entries.
+type wardrobeSortChoices struct {
+	sorts      []wardrobe.Sort
+	segs, menu []string
+}
 
-// wardrobeSortLabels label wardrobeSorts; the server list offers only the middle two.
 var (
-	wardrobeSortLabels       = []string{"Sort: Custom", "Sort: Name", "Sort: Last worn", "Sort: Folder"}
-	wardrobeServerSortLabels = []string{"Sort: Name", "Sort: Last worn"}
+	wardrobeUserSorts = wardrobeSortChoices{
+		sorts: []wardrobe.Sort{wardrobe.SortCustom, wardrobe.SortName, wardrobe.SortLastWorn, wardrobe.SortFolder},
+		segs:  []string{"Custom", "Name", "Last worn", "Folder"},
+		menu:  []string{"Sort: Custom", "Sort: Name", "Sort: Last worn", "Sort: Folder"},
+	}
+	wardrobeServerSorts = wardrobeSortChoices{
+		sorts: []wardrobe.Sort{wardrobe.SortCustom, wardrobe.SortName},
+		segs:  []string{"Server order", "Name"},
+		menu:  []string{"Sort: Server order", "Sort: Name"},
+	}
 )
 
 func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
 	y := r.Y + (r.H-wardBtnH)/2
+	// After the search box comes Add or Import…, or the Show taken tick on the server's characters.
+	const takenLabel = "Show taken"
 	label := "Add"
-	if ward.source == wardrobe.SourceServer {
+	if ward.source == wardrobe.SourceIniswaps {
 		label = "Import…"
 	}
 	addW := c.TextWidth(label) + 2*wardSegPad + wardIconPx
-	// Right to left: the sort buttons (a dropdown when they don't fit), then the Add button and count; the search
+	switch {
+	case ward.source == wardrobe.SourceCharacters:
+		addW = wardCheckPx + wardPanelPad + c.TextWidth(takenLabel)
+	case ward.store == nil:
+		addW = 0
+	}
+	// Right to left: the sort buttons (a dropdown when they don't fit), then that control and the count; the search
 	// takes what's left.
 	sortR := a.drawWardrobeSort(r, r.X+2*wardPanelPad+wardSearchMinW+addW+3*wardPanelPad)
 	countW := c.TextWidth(ward.countLabel)
@@ -944,6 +1041,20 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	ward.search, _ = c.TextFieldBare("wardsearch", sdl.Rect{X: fieldX, Y: box.Y + (box.H-fieldH)/2, W: box.X + box.W - fieldX - wardPanelPad/2, H: fieldH}, ward.search, "Search characters")
 	x += searchW + wardPanelPad + wardRowGap
 	addR := sdl.Rect{X: x, Y: y, W: addW, H: wardBtnH}
+	if countW > 0 {
+		c.Label(x+addW+wardPanelPad+wardRowGap, y+(wardBtnH-a.wardLineH())/2, ward.countLabel, wcDim)
+	}
+	if ward.source == wardrobe.SourceCharacters {
+		a.wardCheck(x, y+(wardBtnH-wardCheckPx)/2, a.charShowTaken)
+		c.Label(x+wardCheckPx+wardPanelPad, y+(wardBtnH-a.wardLineH())/2, takenLabel, wcText)
+		if c.ClickedIn(addR) {
+			a.charShowTaken, ward.scroll = !a.charShowTaken, 0
+		}
+		return
+	}
+	if addW == 0 {
+		return
+	}
 	fill := wcButton
 	if c.hovering(addR) {
 		fill = wcLineHi
@@ -952,24 +1063,34 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	c.Icon(iconShapePlus, sdl.Rect{X: addR.X + wardSegPad - wardRowGap, Y: addR.Y + (addR.H-wardCheckIcon-wardOutline)/2, W: wardCheckIcon + wardOutline, H: wardCheckIcon + wardOutline}, wcText)
 	c.LabelClippedFontWeight(c.chromeFace(), addR.X+wardSegPad+wardIconPx-wardRowGap, addR.Y+(addR.H-a.wardLineH())/2, addR.W, label, wcText, true)
 	if c.ClickedIn(addR) {
-		a.openWardrobeAdd(ward.source == wardrobe.SourceServer)
-	}
-	if countW > 0 {
-		c.Label(x+addW+wardPanelPad+wardRowGap, y+(wardBtnH-a.wardLineH())/2, ward.countLabel, wcDim)
+		a.openWardrobeAdd(ward.source == wardrobe.SourceIniswaps)
 	}
 }
 
-// wardrobeSortSegs label wardrobeSorts as pill buttons.
-var wardrobeSortSegs = [...]string{"Custom", "Name", "Last worn", "Folder"}
+// wardCheck draws a tick box.
+func (a *App) wardCheck(x, y int32, ticked bool) {
+	c := a.ctx
+	box := sdl.Rect{X: x, Y: y, W: wardCheckPx, H: wardCheckPx}
+	if !ticked {
+		c.RoundRect(box, a.wardRad(wardRadBadge), 1, wcInset, wcLineHi)
+		return
+	}
+	c.FillRound(box, a.wardRad(wardRadBadge), a.ward.accent)
+	c.Icon(iconShapeCheck, sdl.Rect{X: box.X + (box.W-wardCheckIcon)/2, Y: box.Y + (box.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcAccentInk)
+}
 
 // drawWardrobeSort draws the sort control at the toolbar's right, as pill buttons when they fit right of minLeft and
 // as a dropdown otherwise, and returns the space it took.
 func (a *App) drawWardrobeSort(r sdl.Rect, minLeft int32) sdl.Rect {
 	c := a.ctx
 	ward := &a.ward
+	choices := &wardrobeServerSorts
+	if ward.source == wardrobe.SourceUser {
+		choices = &wardrobeUserSorts
+	}
 	const lead = "Sort"
-	groupW := c.TextWidth(lead) + 2*wardPanelPad + int32(len(wardrobeSortSegs)+1)*wardOutline
-	for _, l := range wardrobeSortSegs {
+	groupW := c.TextWidth(lead) + 2*wardPanelPad + int32(len(choices.segs)+1)*wardOutline
+	for _, l := range choices.segs {
 		groupW += a.wardButtonW(l) + wardSortArrowW
 	}
 	right := r.X + r.W - 2*wardPanelPad
@@ -978,17 +1099,15 @@ func (a *App) drawWardrobeSort(r sdl.Rect, minLeft int32) sdl.Rect {
 		a.wardPillGroup(track)
 		c.Label(track.X+wardPanelPad+wardOutline, track.Y+(track.H-a.wardLineH())/2, lead, wcDim)
 		x := track.X + c.TextWidth(lead) + 2*wardPanelPad
-		for i, l := range wardrobeSortSegs {
-			s := wardrobeSorts[i]
+		for i, l := range choices.segs {
+			s := choices.sorts[i]
 			seg := sdl.Rect{X: x, Y: track.Y + (track.H-wardSegH)/2, W: a.wardButtonW(l) + wardSortArrowW, H: wardSegH}
-			enabled := ward.source == wardrobe.SourceUser || (s != wardrobe.SortCustom && s != wardrobe.SortFolder)
-			on := ward.sort == s
-			if !on {
-				if a.wardSegment(seg, l, false, enabled) {
+			if ward.sort != s {
+				if a.wardSegment(seg, l, false, true) {
 					a.pickWardrobeSort(s)
 				}
 			} else {
-				if a.wardSegment(seg, "", true, enabled) {
+				if a.wardSegment(seg, "", true, true) {
 					a.pickWardrobeSort(s)
 				}
 				lx := seg.X + (seg.W-c.TextWidth(l)-wardSortArrowW)/2
@@ -996,9 +1115,6 @@ func (a *App) drawWardrobeSort(r sdl.Rect, minLeft int32) sdl.Rect {
 				arrow := sdl.Rect{X: lx + c.TextWidth(l) + wardSortArrowW - wardCheckIcon, Y: seg.Y + (seg.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}
 				c.Icon(a.wardSortArrow(), arrow, wcAccentInk)
 				c.Tooltip(seg, "Click again to reverse the order")
-			}
-			if !enabled {
-				c.Tooltip(seg, "The server list keeps the server's order and has no folders")
 			}
 			x += seg.W + wardOutline
 		}
@@ -1011,18 +1127,9 @@ func (a *App) drawWardrobeSort(r sdl.Rect, minLeft int32) sdl.Rect {
 	}
 	c.Icon(a.wardSortArrow(), sdl.Rect{X: dirR.X + (dirR.W-wardCheckIcon)/2, Y: dirR.Y + (dirR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcText)
 	c.Tooltip(dirR, "Reverse the order")
-	labels, first := wardrobeSortLabels, 0
-	if ward.source == wardrobe.SourceServer {
-		labels, first = wardrobeServerSortLabels, 1
-	}
-	cur := 0
-	for i, s := range wardrobeSorts[first : first+len(labels)] {
-		if s == ward.sort {
-			cur = i
-		}
-	}
-	if next, changed := c.Dropdown("wardsort", sortR, labels, cur); changed {
-		a.pickWardrobeSort(wardrobeSorts[first+next])
+	cur := max(slices.Index(choices.sorts, ward.sort), 0)
+	if next, changed := c.Dropdown("wardsort", sortR, choices.menu, cur); changed {
+		a.pickWardrobeSort(choices.sorts[next])
 	}
 	return sdl.Rect{X: dirR.X, Y: sortR.Y, W: sortR.X + sortR.W - dirR.X, H: sortR.H}
 }
@@ -1042,9 +1149,22 @@ func (a *App) wardCardH() int32 {
 func (a *App) drawWardrobeItems(r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
-	if len(ward.flat) == 0 {
+	connecting := a.room == nil && !a.charSelectReady() // nothing can be picked yet, saved characters included
+	if connecting || len(ward.flat) == 0 {
 		msg := "No characters match."
 		switch {
+		case connecting && a.sess == nil:
+			msg = "Loading…"
+		case connecting:
+			msg = "Handshaking with server…"
+		case ward.source == wardrobe.SourceCharacters && (a.sess == nil || len(a.sess.Chars) == 0):
+			msg = "This server has no characters. You can still spectate."
+		case ward.source == wardrobe.SourceIniswaps && ward.serverBusy:
+			msg = "Loading this server's iniswaps.ini…"
+		case ward.source == wardrobe.SourceIniswaps && len(ward.serverList) == 0:
+			msg = "This server publishes no iniswaps.ini."
+		case ward.source == wardrobe.SourceUser && ward.store == nil:
+			msg = "Loading your Wardrobe…"
 		case ward.source == wardrobe.SourceUser && len(ward.entries) == 0:
 			msg = "Your Wardrobe is empty. Use Add to save characters, or import them from the server."
 		case ward.source == wardrobe.SourceUser && ward.search == "":
@@ -1156,39 +1276,45 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		}
 		icon = sdl.Rect{X: r.X + (r.W-iconCell)/2, Y: iconY, W: iconCell, H: iconCell}
 	}
-	a.drawWardrobeCharIcon(idx, it, icon)
+	a.drawWardrobeCharIcon(&ward.pages, &ward.pagesGen, &ward.ask, len(ward.flat), idx, it.Char, icon)
+	a.drawWardrobeIconMarks(it, icon)
+	card := &ward.cards[idx]
+	fromServer := ward.source != wardrobe.SourceUser
+	star := sdl.Rect{X: r.X + r.W - charCellStarPx - wardOutline - wardRowGap, Y: r.Y + wardOutline + wardRowGap, W: charCellStarPx, H: charCellStarPx}
 	if ward.listView {
+		star.X, star.Y = r.X+r.W-charCellStarPx-2*wardPanelPad, r.Y+(r.H-charCellStarPx)/2
 		textX := icon.X + icon.W + wardPanelPad + wardPanelPad/2
 		textW := r.X + r.W - wardFolderColW - wardWornColW - wardPanelPad*4 - textX
 		textY := r.Y + (r.H-lh)/2
 		if it.HasNickname {
 			textY = r.Y + r.H/2 - lh + wardRowGap
-			c.LabelClipped(textX, textY+lh-wardRowGap, textW, it.Char, wcDim)
+			c.Label(textX, textY+lh-wardRowGap, card.char.fit(c, it.Char, textW, 1)[0], wcDim)
 		}
-		c.LabelClipped(textX, textY, textW, it.Name, wcText)
-		folder := ward.folderLabels[it.Char]
-		if ward.source == wardrobe.SourceServer {
-			folder = "Server list"
+		c.Label(textX, textY, card.name.fit(c, it.Name, textW, 1)[0], wcText)
+		c.LabelClipped(r.X+r.W-wardWornColW-wardFolderColW-wardPanelPad*2, r.Y+(r.H-lh)/2, wardFolderColW, ward.folderLabels[it.Char], wcDim)
+		if !fromServer {
+			worn := wardrobeWornLabel(it.LastWorn, a.now().Unix())
+			c.Label(r.X+r.W-wardPanelPad*2-c.TextWidth(worn), r.Y+(r.H-lh)/2, worn, wcDim)
 		}
-		c.LabelClipped(r.X+r.W-wardWornColW-wardFolderColW-wardPanelPad*2, r.Y+(r.H-lh)/2, wardFolderColW, folder, wcDim)
-		worn := wardrobeWornLabel(it.LastWorn, a.now().Unix())
-		c.Label(r.X+r.W-wardPanelPad*2-c.TextWidth(worn), r.Y+(r.H-lh)/2, worn, wcDim)
 	} else {
 		textW := r.W - wardPanelPad
+		lines, second := card.name.lines, wcText
+		if it.HasNickname { // one line each for the nickname and the real name
+			lines = [...]string{card.name.fit(c, it.Name, textW, 1)[0], card.char.fit(c, it.Char, textW, 1)[0]}
+			second = wcDim
+		} else {
+			lines = card.name.fit(c, it.Name, textW, wardNameLines)
+		}
 		textY := icon.Y + icon.H + wardPanelPad - wardRowGap
 		if ward.nameAbove {
-			// Mirrored: the text block sits on the icon, so the name rises when the real name goes under it.
+			// Mirrored: the text block sits on the icon, so the name rises when there is a second line under it.
 			textY = icon.Y - wardPanelPad + wardRowGap - lh
-			if it.HasNickname {
+			if lines[1] != "" {
 				textY -= lh - wardRowGap
 			}
 		}
-		nameW := min(c.TextWidth(it.Name), textW)
-		c.LabelClipped(r.X+(r.W-nameW)/2, textY, textW, it.Name, wcText)
-		if it.HasNickname {
-			realW := min(c.TextWidth(it.Char), textW)
-			c.LabelClipped(r.X+(r.W-realW)/2, textY+lh-wardRowGap, textW, it.Char, wcDim)
-		}
+		c.Label(r.X+(r.W-c.TextWidth(lines[0]))/2, textY, lines[0], wcText)
+		c.Label(r.X+(r.W-c.TextWidth(lines[1]))/2, textY+lh-wardRowGap, lines[1], second)
 	}
 	if ward.dragging && ward.dragKind == wardDragChar && ward.dragID == it.Char {
 		rad := a.wardRad(wardRadCard)
@@ -1197,66 +1323,41 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		}
 		c.FillRound(r, rad, sdl.Color{R: wcPanel.R, G: wcPanel.G, B: wcPanel.B, A: wardDimAlpha})
 	}
+	if fromServer && ward.store != nil && a.drawSaveStar(it.Char, it.Saved, star) {
+		return
+	}
+	if card.hoverID == "" {
+		card.hoverID = wardHoverIDPrefix + it.Char
+	}
+	if c.HoverPreview(card.hoverID, r) && !ward.dragging {
+		// AssetType: CharSprite (preview)
+		a.ensurePreviewEmotes(it.Char)
+		a.setCharPortraitPreview(it.Char)
+	}
 	a.wardrobeItemInput(it, r)
 }
 
-// wardrobeItemInput selects on click, uses on double-click (or on click with single click on), and arms a drag on press.
-func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
+// drawWardrobeIconMarks draws what an icon says about its character: taken, ours, worn, or an iniswap.
+func (a *App) drawWardrobeIconMarks(it wardrobe.Item, r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
-	if !c.hovering(r) {
-		return
-	}
-	tip := it.Char
-	if it.Iniswap {
-		tip += " — iniswap: worn without taking a server slot"
-	}
-	if a.wardrobeReorderable() {
-		tip += " · drag to reorder or onto a folder"
-	} else if ward.source == wardrobe.SourceUser {
-		tip += " · drag onto a folder to file it"
-	}
-	c.Tooltip(r, tip)
-	if ward.dragging {
-		return
-	}
-	if c.mouseDown && !c.prevMouseDown && ward.source == wardrobe.SourceUser {
-		a.startWardrobeDrag(wardDragChar, it.Char)
-	}
-	single := a.d.Prefs.Load().WardrobeSingleClick
+	badge := ""
 	switch {
-	case c.dblClick && !single:
-		c.dblClick = false
-		a.wardrobeUse(it.Char)
-	case c.ClickedIn(r):
-		if ward.sel != it.Char {
-			ward.sel, ward.confirmRemove, ward.nickOpen, ward.moveMenu = it.Char, false, false, false
-		}
-		// Only a streak's first click wears: the second click of a double-click would wear it again, or as an iniswap.
-		if single && c.clickStreak == 1 {
-			a.wardrobeUse(it.Char)
-		}
-		c.dblClick = false
+	case ward.worn != "" && strings.EqualFold(it.Char, ward.worn):
+		badge = "Wearing"
+	case a.wardrobeMine(it):
+		badge = "You"
+	case a.wardrobeTaken(it):
+		c.FillRound(r, a.wardRad(wardRadBadge), wcTaken)
+		c.LabelRotated(r.X+r.W/2, r.Y+r.H/2, "Taken", wcText, wardTakenAngle)
+		return
 	}
-}
-
-// drawWardrobeCharIcon draws a character's char_icon, or its initials until it loads, with the yellow tag on iniswaps.
-func (a *App) drawWardrobeCharIcon(idx int, it wardrobe.Item, r sdl.Rect) {
-	c := a.ctx
-	ward := &a.ward
-	rad := a.wardRad(wardRadBadge)
-	c.FillRound(r, rad, wcInset)
-	base := a.urls.CharIcon(it.Char)
-	if page, ok := a.cachedPage(&ward.pages, &ward.pagesGen, len(ward.flat), idx, base); ok && len(page.Frames) > 0 {
-		c.cgoRect = r
-		c.copy(page.Frames[0], nil, &c.cgoRect)
-	} else {
-		a.demandAsset(&ward.ask, len(ward.flat), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon (wardrobe)
-		initials := it.Char
-		if len(initials) > 2 {
-			initials = initials[:2]
-		}
-		c.LabelClippedFontWeight(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
+	if badge != "" {
+		h := a.wardLineH()
+		strip := sdl.Rect{X: r.X, Y: r.Y + r.H - h, W: r.W, H: h}
+		c.FillRound(strip, a.wardRad(wardRadBadge), ward.accent)
+		c.LabelClipped(strip.X+(strip.W-min(c.TextWidth(badge), strip.W))/2, strip.Y, strip.W, badge, wcAccentInk)
+		return
 	}
 	if !it.Iniswap {
 		return
@@ -1264,6 +1365,73 @@ func (a *App) drawWardrobeCharIcon(idx int, it wardrobe.Item, r sdl.Rect) {
 	tag := sdl.Rect{X: r.X + r.W - wardTagPx + wardOutline + 1, Y: r.Y + r.H - wardTagPx + wardOutline + 1, W: wardTagPx, H: wardTagPx}
 	c.FillRound(tag, wardOutline+1, wcYellow)
 	c.Icon(iconShapeSwap, sdl.Rect{X: tag.X + (tag.W-wardTagIcon)/2, Y: tag.Y + (tag.H-wardTagIcon)/2, W: wardTagIcon, H: wardTagIcon}, wcYellowInk)
+}
+
+// wardrobeItemInput selects on click, uses on double-click (or on click with single click on), and arms a drag on press.
+// Among the server's characters one click takes a free one.
+func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
+	c := a.ctx
+	ward := &a.ward
+	if !c.hovering(r) {
+		return
+	}
+	a.warmCharINI(it.Char) // using it is then a memory hit
+	takes := ward.source == wardrobe.SourceCharacters && a.wardrobeFree(it)
+	tip := it.Char
+	switch {
+	case it.Iniswap:
+		tip += " — iniswap: worn without taking a server slot"
+	case a.wardrobeTaken(it):
+		tip += " — taken: double-click wears it as an iniswap"
+	}
+	switch {
+	case ward.store == nil:
+	case a.wardrobeReorderable():
+		tip += " · drag to reorder or onto a folder"
+	default:
+		tip += " · drag onto a folder to file it"
+	}
+	c.Tooltip(r, tip)
+	if ward.dragging {
+		return
+	}
+	if c.mouseDown && !c.prevMouseDown && ward.store != nil {
+		a.startWardrobeDrag(wardDragChar, it.Char)
+	}
+	single := a.d.Prefs.Load().WardrobeSingleClick
+	switch {
+	case c.dblClick && !single && !takes:
+		c.dblClick = false
+		a.wardrobeUse(it)
+	case c.ClickedIn(r):
+		if ward.sel != it.Char {
+			ward.sel, ward.confirmRemove, ward.nickOpen, ward.moveMenu = it.Char, false, false, false
+		}
+		// Only a streak's first click uses it: the second of a double-click would use it again, or wear it.
+		if (single || takes) && c.clickStreak == 1 {
+			a.wardrobeUse(it)
+		}
+		c.dblClick = false
+	}
+}
+
+// drawWardrobeCharIcon draws character char's char_icon, or its initials until it loads. pages, gen and ask are an icon
+// cache of n entries, and idx is char's place in it.
+func (a *App) drawWardrobeCharIcon(pages *[]*render.TexturePage, gen *uint64, ask *[]time.Time, n, idx int, char string, r sdl.Rect) {
+	c := a.ctx
+	c.FillRound(r, a.wardRad(wardRadBadge), wcInset)
+	base := a.urls.CharIcon(char)
+	if page, ok := a.cachedPage(pages, gen, n, idx, base); ok && len(page.Frames) > 0 {
+		c.cgoRect = r
+		c.copy(page.Frames[0], nil, &c.cgoRect)
+		return
+	}
+	a.demandAsset(ask, n, idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon (wardrobe)
+	initials := char
+	if len(initials) > 2 {
+		initials = initials[:2]
+	}
+	c.LabelClippedFontWeight(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
 }
 
 // wardrobeWornLabel is "5 min ago" style text for a last-worn time, "Never" for none.
@@ -1293,7 +1461,6 @@ const (
 	wardActFolders
 	wardActNickname
 	wardActRemove
-	wardActAddServer
 	wardActCount
 )
 
@@ -1308,31 +1475,39 @@ type wardBarAction struct {
 func (a *App) wardrobeBarActions(it wardrobe.Item, dst *[wardActCount]wardBarAction) []wardBarAction {
 	ward := &a.ward
 	out := dst[:0]
-	worn := a.wornIniswap() != "" && strings.EqualFold(it.Char, a.wornIniswap())
+	worn := a.wornIniswap()
 	wearLook := wbPrimary
-	if a.wardrobeCanSwitch(it.Char) {
-		out = append(out, wardBarAction{wardActSwitch, "Switch to character", wbPrimary})
+	if a.wardrobeFree(it) {
+		label := "Switch to character"
+		if a.myCharName() == "" {
+			label = "Pick character"
+		}
+		out = append(out, wardBarAction{wardActSwitch, label, wbPrimary})
 		wearLook = wbNormal
 	}
-	if worn {
+	switch {
+	case worn != "" && strings.EqualFold(it.Char, worn):
 		out = append(out, wardBarAction{wardActTakeOff, "Take off", wearLook})
-	} else {
+	case !a.wardrobeMine(it):
 		out = append(out, wardBarAction{wardActWear, "Wear as iniswap", wearLook})
+	case worn != "":
+		out = append(out, wardBarAction{wardActTakeOff, "Back to this character", wearLook})
 	}
-	if ward.source == wardrobe.SourceServer {
-		if !it.Saved {
-			out = append(out, wardBarAction{wardActAddServer, "Add to a folder…", wbNormal})
-		}
+	if ward.store == nil {
 		return out
 	}
+	if !it.Saved {
+		return append(out, wardBarAction{wardActFolders, "Add to a folder…", wbNormal})
+	}
 	folders := "Move to folder…"
-	if a.wardrobeFolderChecklist() {
+	if a.wardrobeFolderChecklist(it) {
 		folders = "Folders…"
 	}
-	return append(out,
-		wardBarAction{wardActFolders, folders, wbNormal},
-		wardBarAction{wardActNickname, "Nickname…", wbNormal},
-		wardBarAction{wardActRemove, "Remove…", wbDanger})
+	out = append(out, wardBarAction{wardActFolders, folders, wbNormal})
+	if ward.source == wardrobe.SourceUser {
+		out = append(out, wardBarAction{wardActNickname, "Nickname…", wbNormal})
+	}
+	return append(out, wardBarAction{wardActRemove, "Remove…", wbDanger})
 }
 
 // doWardrobeAction runs a bottom-bar action on the selection.
@@ -1341,12 +1516,12 @@ func (a *App) doWardrobeAction(id int, it wardrobe.Item) {
 	ward.moreMenu = false
 	switch id {
 	case wardActSwitch:
-		a.wardrobeSwitch(it.Char)
+		a.wardrobeTake(it.Slot)
 	case wardActWear:
 		a.wardrobeWear(it.Char)
 	case wardActTakeOff:
 		a.takeOffIniswap()
-	case wardActFolders, wardActAddServer:
+	case wardActFolders:
 		ward.moveMenu = true
 	case wardActNickname:
 		ward.nickOpen, ward.nickText = true, ""
@@ -1374,7 +1549,10 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 	ward.moreN = 0
 	if !ok {
 		hint := "Select a character to see what you can do with it. Double-click wears it."
-		if a.d.Prefs.Load().WardrobeSingleClick {
+		switch {
+		case ward.source == wardrobe.SourceCharacters:
+			hint = "Click a free character to play it. Double-click a taken one to wear it as an iniswap."
+		case a.d.Prefs.Load().WardrobeSingleClick:
 			hint = "Click a character to wear it; what else you can do with it shows here."
 		}
 		c.LabelClipped(x, r.Y+(r.H-lh)/2, r.W-4*wardPanelPad, hint, wcDim)
@@ -1513,11 +1691,11 @@ func (a *App) drawWardrobeNickname(it wardrobe.Item, r sdl.Rect) {
 	}
 }
 
-// wardrobeFolderChecklist reports whether the folder menu ticks folders on and off (in All favourites and Unfiled)
-// rather than moving the character out of the folder being viewed.
-func (a *App) wardrobeFolderChecklist() bool {
+// wardrobeFolderChecklist reports whether the folder menu ticks folders on and off for it, rather than moving it out of
+// the folder being viewed or saving it.
+func (a *App) wardrobeFolderChecklist(it wardrobe.Item) bool {
 	ward := &a.ward
-	return ward.source == wardrobe.SourceUser && (ward.folder == wardrobe.AllFolders || ward.folder == wardrobe.Unfiled)
+	return it.Saved && (ward.source != wardrobe.SourceUser || ward.folder == wardrobe.AllFolders || ward.folder == wardrobe.Unfiled)
 }
 
 // wardrobeMenuRow is one row of the folder menu: a folder id (Unfiled for none) and whether it is ticked.
@@ -1532,7 +1710,7 @@ type wardrobeMenuRow struct {
 func (a *App) wardrobeMenuRows(it wardrobe.Item) []wardrobeMenuRow {
 	ward := &a.ward
 	rows := make([]wardrobeMenuRow, 0, len(ward.folders)+1)
-	checklist := a.wardrobeFolderChecklist()
+	checklist := a.wardrobeFolderChecklist(it)
 	if !checklist {
 		rows = append(rows, wardrobeMenuRow{folder: wardrobe.Unfiled, name: "Unfiled"})
 	}
@@ -1555,7 +1733,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 		ward.moveMenu = false
 		return
 	}
-	checklist := a.wardrobeFolderChecklist()
+	checklist := a.wardrobeFolderChecklist(it)
 	rows := a.wardrobeMenuRows(it)
 	if len(rows) == 0 {
 		rows = append(rows, wardrobeMenuRow{name: "Make a folder first"})
@@ -1571,13 +1749,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 		}
 		x := row.X + wardPanelPad
 		if checklist {
-			box := sdl.Rect{X: x, Y: row.Y + (row.H-wardCheckPx)/2, W: wardCheckPx, H: wardCheckPx}
-			if mr.ticked {
-				c.FillRound(box, a.wardRad(wardRadBadge), a.ward.accent)
-				c.Icon(iconShapeCheck, sdl.Rect{X: box.X + (box.W-wardCheckIcon)/2, Y: box.Y + (box.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcAccentInk)
-			} else {
-				c.RoundRect(box, a.wardRad(wardRadBadge), 1, wcInset, wcLineHi)
-			}
+			a.wardCheck(x, row.Y+(row.H-wardCheckPx)/2, mr.ticked)
 			x += wardCheckPx + wardPanelPad
 		}
 		c.LabelClipped(x, row.Y+(row.H-a.wardLineH())/2, row.X+row.W-x-wardPanelPad, mr.name, wcText)
@@ -1585,7 +1757,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 			continue
 		}
 		switch {
-		case ward.source == wardrobe.SourceServer:
+		case !it.Saved:
 			ward.store.Add([]string{it.Char}, mr.folder)
 		case checklist && mr.ticked:
 			ward.store.RemoveFromFolder(it.Char, mr.folder)

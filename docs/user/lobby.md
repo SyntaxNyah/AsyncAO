@@ -42,7 +42,12 @@ you join private servers that never appear on the master list.
 
 ## Character select
 
+This is the Wardrobe window, unless your theme has its own character select screen.
+
+- Click a free character to play it. Double-click a taken one to wear it as an iniswap.
+- Your saved characters are on the left, under **My folders**. The star on a character saves it.
+- **Settings ▸ General ▸ Wardrobe ▸ Opens on** picks whether you see the server's characters or your favourites first.
 - Search box filters the list live; icons stream in as they download.
-- Taken characters are dimmed; **Spectate** joins without a character.
+- Taken characters are greyed out; **Spectate** joins without a character.
 - Hover an icon for 3 seconds — or right-click it — to pop up the full-size
   character sprite. Same for emote buttons in the courtroom.

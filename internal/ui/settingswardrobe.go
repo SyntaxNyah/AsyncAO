@@ -1,7 +1,7 @@
 package ui
 
-// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, name placement, click and highlight colour. Font and
-// text size are the "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
+// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, opening list, name placement, click and highlight
+// colour. Font and text size are the "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
 
 import (
 	"fmt"
@@ -16,7 +16,7 @@ const wardrobePanelFontID = "wardrobe"
 
 // Settings row geometry.
 const (
-	wardSetChoiceW int32 = 120
+	wardSetChoiceW int32 = 140
 	wardSetGap     int32 = 6
 	wardSetRowGap  int32 = 8
 	wardSetLabelY  int32 = 4
@@ -57,62 +57,40 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	c.Label(sizeRect.X+sizeRect.W+wardSetGap, y+wardSetLabelY, "px", ColTextDim)
 	y += fieldH + wardSetRowGap
 
-	y = a.drawWardrobeNamePlacement(y)
-	y = a.drawWardrobeClick(y)
+	y = a.drawWardrobeChoice(y, "Opens on", "Server characters", "Favourites",
+		"The list you see when you join a server or open the character list. A theme's own character select screen isn't affected.",
+		func(sn *config.Settings) *bool { return &sn.WardrobeOpenFavourites })
+	y = a.drawWardrobeChoice(y, "Name", "Below icon", "Above icon",
+		"Where a card's name sits in the Grid view; the List view always shows it beside the icon.",
+		func(sn *config.Settings) *bool { return &sn.WardrobeNameAbove })
+	y = a.drawWardrobeChoice(y, "Click", "Selects", "Wears",
+		"What one click on a character does. Wears: it switches to the character, or wears it as an iniswap when its slot is taken, as double-click does. A free character in the server's list always takes one click.",
+		func(sn *config.Settings) *bool { return &sn.WardrobeSingleClick })
 	return a.drawWardrobeAccentPicker(y)
 }
 
-// drawWardrobeNamePlacement picks whether a grid card's name goes under its icon or above it.
-func (a *App) drawWardrobeNamePlacement(y int32) int32 {
+// drawWardrobeChoice is a row of two buttons for a yes/no setting, off then on.
+func (a *App) drawWardrobeChoice(y int32, label, off, on, tip string, field func(*config.Settings) *bool) int32 {
 	c := a.ctx
 	pad := a.formX
-	c.Label(pad, y+wardSetLabelY, "Name", ColText)
-	above := a.d.Prefs.Load().WardrobeNameAbove
+	c.Label(pad, y+wardSetLabelY, label, ColText)
+	cur := *field(a.d.Prefs.Load())
 	x := pad + panelFontLabelW
 	for _, ch := range [...]struct {
-		above bool
+		value bool
 		label string
-	}{{false, "Below icon"}, {true, "Above icon"}} {
+	}{{false, off}, {true, on}} {
 		r := sdl.Rect{X: x, Y: y, W: wardSetChoiceW, H: btnH}
 		bg, fg := ColPanel, ColText
-		if ch.above == above {
+		if ch.value == cur {
 			bg, fg = ColAccent, ColBackground
 		}
-		if c.ButtonCol(r, ch.label, bg, ColPanelHi, ColAccent, fg) && ch.above != above {
-			next := ch.above
-			a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeNameAbove = next })
+		if c.ButtonCol(r, ch.label, bg, ColPanelHi, ColAccent, fg) && ch.value != cur {
+			a.d.Prefs.Update(func(sn *config.Settings) { *field(sn) = ch.value })
 		}
 		x += wardSetChoiceW + wardSetGap
 	}
-	c.Tooltip(sdl.Rect{X: pad + panelFontLabelW, Y: y, W: x - pad - panelFontLabelW, H: btnH},
-		"Where a card's name sits in the Grid view; the List view always shows it beside the icon.")
-	return y + btnH + wardSetRowGap
-}
-
-// drawWardrobeClick picks whether one click on a character selects it or wears it.
-func (a *App) drawWardrobeClick(y int32) int32 {
-	c := a.ctx
-	pad := a.formX
-	c.Label(pad, y+wardSetLabelY, "Click", ColText)
-	single := a.d.Prefs.Load().WardrobeSingleClick
-	x := pad + panelFontLabelW
-	for _, ch := range [...]struct {
-		single bool
-		label  string
-	}{{false, "Selects"}, {true, "Wears"}} {
-		r := sdl.Rect{X: x, Y: y, W: wardSetChoiceW, H: btnH}
-		bg, fg := ColPanel, ColText
-		if ch.single == single {
-			bg, fg = ColAccent, ColBackground
-		}
-		if c.ButtonCol(r, ch.label, bg, ColPanelHi, ColAccent, fg) && ch.single != single {
-			next := ch.single
-			a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeSingleClick = next })
-		}
-		x += wardSetChoiceW + wardSetGap
-	}
-	c.Tooltip(sdl.Rect{X: pad + panelFontLabelW, Y: y, W: x - pad - panelFontLabelW, H: btnH},
-		"What one click on a character does. Wears: it switches to the character, or wears it as an iniswap when its slot is taken, as double-click does.")
+	c.Tooltip(sdl.Rect{X: pad + panelFontLabelW, Y: y, W: x - pad - panelFontLabelW, H: btnH}, tip)
 	return y + btnH + wardSetRowGap
 }
 

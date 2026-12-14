@@ -26,7 +26,7 @@ func nativeCharSelect(t *testing.T, d charSelectDesign, w, h int32) (*App, *char
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 	a.charSelLay.valid = false
 	lay := a.charSelectLayoutIn(w, h, 0)
-	return a, lay, a.charSelectGridPlan(w, h, 0, lay)
+	return a, lay, a.charSelectGridPlan(w, 0, lay)
 }
 
 // TestCharNameColumnCoversTheOrphanSlotFrames is C1's whole reason to exist. Six
@@ -136,7 +136,7 @@ func TestCharSelectThemedRowNeedsItsThreeEssentials(t *testing.T) {
 	// canvas layout for it to be consistent with.
 	a := testTabApp(t)
 	lay := a.charSelectLayout(w, h)
-	if a.charSelectWidgetsThemed(lay, a.charSelectGridPlan(w, h, 0, lay)) {
+	if a.charSelectWidgetsThemed(lay, a.charSelectGridPlan(w, 0, lay)) {
 		t.Error("a themeless install claimed the themed control row")
 	}
 }
@@ -180,7 +180,7 @@ func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	if offScreen == 0 {
 		t.Fatal("crop kept every essential control on screen — the regression cannot be exercised")
 	}
-	g := a.charSelectGridPlan(w, h, a.topChromeH(), lay)
+	g := a.charSelectGridPlan(w, a.topChromeH(), lay)
 	if a.charSelectWidgetsThemed(lay, g) {
 		t.Errorf("%d of %d essential controls are off the paint region, but the screen still "+
 			"dropped its own header row", offScreen, len(charSelectEssentialKeys))
@@ -189,7 +189,7 @@ func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 	a.charSelLay.valid = false
 	nat := a.charSelectLayout(w, h)
-	if !a.charSelectWidgetsThemed(nat, a.charSelectGridPlan(w, h, a.topChromeH(), nat)) {
+	if !a.charSelectWidgetsThemed(nat, a.charSelectGridPlan(w, a.topChromeH(), nat)) {
 		t.Error("the on-screen test cost Native its themed control row")
 	}
 }
@@ -215,11 +215,8 @@ func TestCharSelectTinyCellFallsBackToTheClassicScreen(t *testing.T) {
 		t.Fatalf("fixture cell is %d px, at or above the %d px floor — it proves nothing", cell, charCellMinPx)
 	}
 	if g.themed {
-		t.Errorf("a %d px cell kept the themed grid; the classic screen draws %d px captioned cells",
+		t.Errorf("a %d px cell kept the themed grid; the Wardrobe draws %d px icons with names",
 			int32(float64(charSelectButtonPx)*lay.cellScale()), iconCell)
-	}
-	if g.cell != iconCell || !g.caption {
-		t.Errorf("the fallback is not the classic plan (cell %d, caption %v)", g.cell, g.caption)
 	}
 	// The floor has to be a size a face is actually recognisable at, which is why it
 	// is pinned to the kit's own smallest character-icon draw site rather than to a
@@ -368,7 +365,7 @@ func TestCharSelectTakenFilterDefaultsToShowing(t *testing.T) {
 // an already-visible cell moves nothing; a cell above or below scrolls exactly far
 // enough to bring it in.
 func TestRevealRowInGridMovesTheLeastPossible(t *testing.T) {
-	g := charGridPlan{cols: 7, pitchY: 67, cell: 60, view: sdl.Rect{Y: 100, H: 596}}
+	g := charGridPlan{cols: 7, pitchY: 67, designPitchY: 67, cell: 60, view: sdl.Rect{Y: 100, H: 596}}
 	// Row 0 while parked at the top: nothing to do.
 	if got := revealRowInGrid(g, 0, 0); got != 0 {
 		t.Errorf("row 0 at scroll 0 moved to %d", got)
@@ -432,7 +429,7 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	// Pointer over the NAME COLUMN: the grid must not take the wheel.
 	ctx.mouseX, ctx.mouseY = col.X+col.W/2, col.Y+col.H/2
 	ctx.wheelY, ctx.wheelTaken = -1, false
-	if got := a.charGridScroll(w, "charscroll", g, 0, 1000); got != 0 {
+	if got := a.charGridScroll("charscroll", g, 0, 1000); got != 0 {
 		t.Errorf("the grid scrolled to %d on a wheel notch aimed at the name column", got)
 	}
 	if ctx.wheelTaken {
@@ -441,7 +438,7 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	// Pointer over the GRID: it does take the wheel.
 	ctx.mouseX, ctx.mouseY = g.view.X+g.view.W/2, g.view.Y+g.view.H/2
 	ctx.wheelY, ctx.wheelTaken = -1, false
-	if got := a.charGridScroll(w, "charscroll", g, 0, 1000); got == 0 {
+	if got := a.charGridScroll("charscroll", g, 0, 1000); got == 0 {
 		t.Error("the grid ignored a wheel notch aimed at itself")
 	}
 }

@@ -18,9 +18,9 @@ func chars(groups []Group) []string {
 	return out
 }
 
-func onServerOf(names ...string) func(string) bool {
-	return func(c string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, c) })
+func onServerOf(names ...string) func(string) int {
+	return func(c string) int {
+		return slices.IndexFunc(names, func(n string) bool { return strings.EqualFold(n, c) })
 	}
 }
 
@@ -157,13 +157,31 @@ func TestBuildGroupsByFolderInFolderOrder(t *testing.T) {
 }
 
 func TestBuildServerListMarksSavedOnes(t *testing.T) {
-	groups := Build(testEntries, testFolders, []string{"Adrian", "phoenix"}, onServerOf("Phoenix"), Query{Source: SourceServer, Sort: SortFolder})
+	groups := Build(testEntries, testFolders, []string{"Adrian", "phoenix"}, onServerOf("Phoenix"), Query{Source: SourceIniswaps, Sort: SortFolder})
 	items := groups[0].Items
 	if len(groups) != 1 || groups[0].Titled {
 		t.Fatalf("the server list has no folders, so no headings: %+v", groups)
 	}
 	if items[0].Char != "Adrian" || items[0].Saved || !items[0].Iniswap || !items[1].Saved || items[1].Iniswap {
 		t.Fatalf("server items: %+v", items)
+	}
+}
+
+func TestBuildServerCharactersKeepTheirSlots(t *testing.T) {
+	server := []string{"Maya", "Godot", "Maya"} // a server can list a character twice
+	q := Query{Source: SourceCharacters}
+	items := Build(testEntries, testFolders, server, onServerOf(server...), q)[0].Items
+	for i, it := range items {
+		if it.Slot != i || it.Char != server[i] || it.Iniswap {
+			t.Errorf("item %d = %+v, want slot %d of %v", i, it, i, server)
+		}
+	}
+	if godot := items[1]; !godot.Saved || !slices.Equal(godot.Folders, []string{"f2", "f1"}) || items[0].Saved {
+		t.Errorf("only Godot is saved, with his folders: %+v", items)
+	}
+	q.Hidden = func(slot int) bool { return slot == 0 }
+	if items = Build(testEntries, testFolders, server, onServerOf(server...), q)[0].Items; len(items) != 2 || items[1].Slot != 2 {
+		t.Errorf("with slot 0 hidden: %+v", items)
 	}
 }
 

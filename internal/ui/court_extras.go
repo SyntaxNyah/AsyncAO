@@ -116,7 +116,6 @@ const ctrlSettingsSlot = "ctrl.settings"
 // hides the button. "UI…" is absent (it opens this popup) as are the contextual buttons (Mod/CM/Group/Disconnect)
 // that appear on their own.
 var hideableButtons = []struct{ id, label string }{
-	{"ctrl.character", "Character"},
 	{"ctrl.wardrobe", "Wardrobe"},
 	{"ctrl.restyle", "Restyle"},
 	{"ctrl.background", "Background"},

@@ -17,7 +17,6 @@ const (
 	fieldH   int32 = 21
 	btnH     int32 = 22
 	iconCell int32 = 64
-	iconGap  int32 = 8
 	// previewZoomMax caps the preview magnifier (× the fit scale).
 	previewZoomMax = 8
 	// Every character previews at the same height (config.Settings.PreviewHeightPx); the corner grip resizes per

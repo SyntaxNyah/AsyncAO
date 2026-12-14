@@ -91,7 +91,7 @@ var panelSlotTable = []panelSlot{
 func (a *App) extrasWidgets() []extrasWidget {
 	if a.extrasWidgetCache == nil {
 		a.extrasWidgetCache = []extrasWidget{
-			{"Character", "Open character select", hotkeyCharMenu, func() { a.screen = ScreenCharSelect }},
+			{"Character", "Open character select", hotkeyCharMenu, func() { a.openCharSelect() }},
 			{"Random char", "Swap to a random free character", hotkeyRandomChar, func() { a.randomChar() }},
 			{"Jukebox", "Your saved music playlists", hotkeyJukebox, func() { a.openJukebox() }},
 			{"Background", "Change the courtroom background", hotkeyBackground, func() { a.openBgPicker() }},
@@ -225,6 +225,8 @@ func (a *App) closeTopOverlay() bool {
 		a.pendingCloseTab = nil
 	case a.showQuitConfirm:
 		a.showQuitConfirm = false
+	case a.confirmDisconnect:
+		a.confirmDisconnect = false
 	case a.banBoxKind != 0:
 		a.banBoxKind = 0
 	case a.showReset:
@@ -250,6 +252,7 @@ func (a *App) closeTopOverlay() bool {
 		a.bgPick.show = false
 	case a.ward.show:
 		a.closeWardrobeTop()
+	case a.charSelectIsWardrobe() && a.closeWardrobeLayer(): // the window itself is the screen's to close
 	case a.showJukebox:
 		a.closeJukebox()
 	case a.toolboxPinned && a.toolboxPieces:

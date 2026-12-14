@@ -616,33 +616,47 @@ func (a *App) directConnect() {
 	a.Connect(a.directInput, url)
 }
 
+// charSelectPlanned is how character select is laid out this frame.
+type charSelectPlanned struct {
+	lay *charSelectLayoutCache
+	// grid is the theme's grid; when it isn't themed, the Wardrobe is the character select.
+	grid charGridPlan
+	// controls says the theme also places the controls, so AsyncAO's header row is left out.
+	controls bool
+}
+
+// charSelectPlan lays character select out for a (w, h) window. It decides the controls with the grid at its full
+// height, then starts the grid below AsyncAO's header when the theme can't place them.
+func (a *App) charSelectPlan(w, h int32) charSelectPlanned {
+	top := a.topChromeH()
+	p := charSelectPlanned{lay: a.charSelectLayout(w, h)}
+	p.grid = a.charSelectGridPlan(w, top, p.lay)
+	p.controls = a.charSelectWidgetsThemed(p.lay, p.grid)
+	if !p.controls {
+		p.grid = a.charSelectGridPlan(w, top+pad+charSelectHeaderH, p.lay)
+	}
+	return p
+}
+
 func (a *App) drawCharSelect(w, h int32) {
 	c := a.ctx
 	// Under a theme the backdrop is blitted into AO2's fixed canvas so art and layout share one transform.
-	csLay := a.charSelectLayout(w, h)
+	plan := a.charSelectPlan(w, h)
+	csLay, g, themedUI := plan.lay, plan.grid, plan.controls
 	a.drawCharSelectBackdrop(w, h, csLay)
 	// Drain preview parses here, or the goroutine blocks on its result channel and the portrait stays empty.
 	a.pollPreviewEmotes()
-	if a.ward.show {
+	if !g.themed {
+		a.ward.show = false // the Wardrobe is the screen itself here, not a window over it
+	}
+	if a.ward.show || !g.themed {
 		a.drawWardrobePanel(w, h)
 		return
 	}
 	// Content starts below the app-chrome band.
 	hdrY := a.topChromeH() + pad
 
-	// If the theme's canvas can carry the controls they sit at its rects with no AsyncAO header; otherwise the header
-	// stays.
-	// The predicate needs a grid plan, so the themed plan is built first; charSelectGridPlan is pure and alloc-free.
-	themedTop := a.topChromeH()
-	themedUI := csLay.valid && a.charSelectWidgetsThemed(csLay, a.charSelectGridPlan(w, h, themedTop, csLay))
-	gridTop := themedTop
-	if !themedUI {
-		gridTop = hdrY + charSelectHeaderH
-	}
-	// AO2's grid inside char_buttons under a theme (charselectgrid.go), else the full-window grid.
-	g := a.charSelectGridPlan(w, h, gridTop, csLay)
-
-	// Status sits under the client row when classic, at the top-left of the grid when themed.
+	// Status sits under AsyncAO's header row, or at the top-left of the grid without one.
 	statusX, statusY := pad, hdrY+40
 	if themedUI {
 		statusX, statusY = g.view.X, g.view.Y
@@ -701,10 +715,7 @@ func (a *App) drawCharSelect(w, h int32) {
 
 		specX := pad + 240
 		if c.Button(sdl.Rect{X: specX, Y: hdrY + 36, W: 90, H: btnH}, "Spectate") {
-			if !a.sess.Rehearsal {
-				a.sess.PickCharacter(protocol.UnpairedCharID)
-			}
-			a.enterCourtroom()
+			a.spectate()
 			return
 		}
 		if a.warnActive() {
@@ -728,7 +739,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	}
 	// Pre-count matches so the scrollbar knows the content height.
 	matches := rows.matches(query, showTaken)
-	a.charScroll = a.charGridScroll(w, "charscroll", g, a.charScroll, matches)
+	a.charScroll = a.charGridScroll("charscroll", g, a.charScroll, matches)
 
 	n := int32(0)
 	// AO2 raises char_selector above every button (aocharbutton.cpp); paint it after the loop or the next cell covers
@@ -747,7 +758,7 @@ func (a *App) drawCharSelect(w, h int32) {
 			if c.hovering(cell) {
 				hoverCell = cell
 			}
-			a.drawCharCell(slot, cell, i, g)
+			a.drawCharCell(slot, cell, i)
 			if i == a.charListSel {
 				// The name column's selection, shown on the grid too (charselectwidgets.go).
 				c.Border(cell, ColStar)
@@ -761,7 +772,7 @@ func (a *App) drawCharSelect(w, h int32) {
 			}
 		}
 	}
-	if g.themed && hoverCell.W > 0 {
+	if hoverCell.W > 0 {
 		a.drawCharSelectorHalo(hoverCell, g.haloPx)
 	}
 	c.popClip(prev, had)
@@ -771,7 +782,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	}
 }
 
-func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int, g charGridPlan) {
+func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int) {
 	c := a.ctx
 	c.Fill(cell, ColPanel)
 	base := a.urls.CharIcon(slot.Name)
@@ -793,19 +804,18 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	}
 	if slot.Taken {
 		// AO2's char_taken is a full-cover child of the button (aocharbutton.cpp:14-17, :31-32); no art gets a scrim.
-		if !g.themed || !a.drawCharOverlayArt(themeStemCharTaken, cell) {
+		if !a.drawCharOverlayArt(themeStemCharTaken, cell) {
 			c.Fill(sdl.Rect{X: cell.X, Y: cell.Y, W: cell.W, H: cell.H}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 			c.Label(cell.X+6, cell.Y+cell.H/2-8, "taken", ColDanger)
 		}
 	}
-	if g.caption {
-		c.LabelClipped(cell.X, cell.Y+cell.H+1, cell.W, slot.Name, ColTextDim)
-	} else {
-		// No caption on a theme's grid: it would print across the next row. AO2 uses a tooltip (charselect.cpp:304).
-		c.Tooltip(cell, slot.Name)
-	}
-	if a.drawCharCellStar(slot.Name, idx, cell) {
-		return
+	// No caption on a theme's grid: it would print across the next row. AO2 uses a tooltip (charselect.cpp:304).
+	c.Tooltip(cell, slot.Name)
+	if a.ward.store != nil && cellFitsCornerChrome(cell) { // left off cells too small to carry it
+		starR := sdl.Rect{X: cell.X + cell.W - charCellStarPx - charCellStarInsetPx, Y: cell.Y + charCellStarInsetPx, W: charCellStarPx, H: charCellStarPx}
+		if a.drawSaveStar(slot.Name, idx < len(a.charLower) && a.wardrobeHas(a.charLower[idx]), starR) {
+			return
+		}
 	}
 	if c.hovering(cell) {
 		a.warmCharINI(slot.Name) // pick = memory hit, not an RTT
@@ -815,16 +825,10 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	}
 }
 
-// drawCharCellStar draws the ★ that saves a character to the Wardrobe or removes it, and reports a click on it, which
-// is consumed so it can't also pick the character. It works on taken characters too, and is left off cells too small
-// to carry it.
-func (a *App) drawCharCellStar(name string, idx int, cell sdl.Rect) bool {
+// drawSaveStar draws the ★ that saves a character to the Wardrobe or removes it, and reports a click on it, which is
+// consumed so it can't also pick the character. It works on taken characters too.
+func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
 	c := a.ctx
-	if a.ward.store == nil || !cellFitsCornerChrome(cell) {
-		return false
-	}
-	saved := idx >= 0 && idx < len(a.charLower) && a.wardrobeHas(a.charLower[idx])
-	starR := sdl.Rect{X: cell.X + cell.W - charCellStarPx - charCellStarInsetPx, Y: cell.Y + charCellStarInsetPx, W: charCellStarPx, H: charCellStarPx}
 	c.FillRound(starR, charCellStarRad, sdl.Color{R: 0, G: 0, B: 0, A: charCellStarAlpha})
 	col := ColTextDim
 	if saved {
@@ -840,7 +844,7 @@ func (a *App) drawCharCellStar(name string, idx int, cell sdl.Rect) bool {
 	} else {
 		c.Tooltip(starR, "★ Save to your Wardrobe")
 	}
-	if !c.clicked {
+	if !c.ClickedIn(starR) {
 		return false
 	}
 	if saved {
@@ -854,6 +858,14 @@ func (a *App) drawCharCellStar(name string, idx int, cell sdl.Rect) bool {
 
 // charCellStarAlpha darkens the art under the ★.
 const charCellStarAlpha uint8 = 130
+
+// spectate joins the courtroom without a character.
+func (a *App) spectate() {
+	if !a.sess.Rehearsal {
+		a.sess.PickCharacter(protocol.UnpairedCharID)
+	}
+	a.enterCourtroom()
+}
 
 // randomChar swaps to a uniformly random untaken character other than the current one; reservoir sampling never
 // allocates.

@@ -41,7 +41,7 @@ func themedStockPlan(t *testing.T) (*App, *charSelectLayoutCache, charGridPlan) 
 	if lay.scaleX != 1 || lay.scaleY != 1 {
 		t.Fatalf("fixture must be 1:1, got (%v,%v)", lay.scaleX, lay.scaleY)
 	}
-	return a, lay, a.charSelectGridPlan(w, h, charSelectGridTop(a), lay)
+	return a, lay, a.charSelectGridPlan(w, charSelectGridTop(a), lay)
 }
 
 // TestCharGridReproducesAO2ColumnMaths is the core of issue #20: fed the stock table
@@ -142,7 +142,7 @@ func TestCharGridRidesTheCanvasTransformAtEveryScale(t *testing.T) {
 		if !lay.valid {
 			t.Fatalf("%dx%d: canvas did not build", win.w, win.h)
 		}
-		g := a.charSelectGridPlan(win.w, win.h, band, lay)
+		g := a.charSelectGridPlan(win.w, band, lay)
 		if !g.themed {
 			t.Fatalf("%dx%d (band %d): the stock table did not produce a themed grid", win.w, win.h, band)
 		}
@@ -211,7 +211,7 @@ func TestCharGridColumnCountIsScaleInvariant(t *testing.T) {
 			a.charSelLay.valid = false
 			top := a.topChromeH()
 			lay := a.charSelectLayout(win.w, win.h)
-			g := a.charSelectGridPlan(win.w, win.h, top, lay)
+			g := a.charSelectGridPlan(win.w, top, lay)
 			if !g.themed {
 				continue
 			}
@@ -266,49 +266,21 @@ func TestCharGridOverhangIsClippedNotShifted(t *testing.T) {
 	}
 }
 
-// TestCharGridClassicPlanIsThePreThemeScreen pins that a themeless install is
-// untouched. The values on the right are the literal expressions drawCharSelect used
-// before #20 — if any of them drift, every existing screenshot of this screen is wrong.
-func TestCharGridClassicPlanIsThePreThemeScreen(t *testing.T) {
+// TestCharSelectWithoutAThemeIsTheWardrobe: a theme with no character select of its own gets no grid, and the Wardrobe
+// stands in.
+func TestCharSelectWithoutAThemeIsTheWardrobe(t *testing.T) {
 	const w, h int32 = 1152, 864
 	a := testTabApp(t)
-	lay := a.charSelectLayout(w, h)
-	if lay.valid {
-		t.Fatal("themeless fixture built a canvas")
+	a.winW, a.winH = w, h
+	a.screen = ScreenCharSelect
+	if a.charSelectPlan(w, h).grid.themed || !a.charSelectIsWardrobe() {
+		t.Error("no theme, but character select isn't the Wardrobe")
 	}
-	gridTop := charSelectGridTop(a)
-	g := a.charSelectGridPlan(w, h, gridTop, lay)
-	if g.themed {
-		t.Fatal("no canvas, but the plan claims the theme grid")
-	}
-	if !g.caption {
-		t.Error("the classic cell lost its name caption")
-	}
-	wantCols := (w - 2*pad - scrollBarW - scrollBarGap) / (iconCell + iconGap)
-	if g.cols != wantCols {
-		t.Errorf("cols = %d, want %d", g.cols, wantCols)
-	}
-	if g.cell != iconCell || g.pitchX != iconCell+iconGap || g.pitchY != iconCell+iconGap+charCellCaptionH {
-		t.Errorf("cell/pitch = %d/(%d,%d), want %d/(%d,%d)",
-			g.cell, g.pitchX, g.pitchY, iconCell, iconCell+iconGap, iconCell+iconGap+charCellCaptionH)
-	}
-	if g.originX != pad || g.originY != gridTop {
-		t.Errorf("origin = (%d,%d), want (%d,%d)", g.originX, g.originY, pad, gridTop)
-	}
-	if want := (sdl.Rect{X: 0, Y: gridTop, W: w, H: h - gridTop - pad}); g.view != want {
-		t.Errorf("viewport = %+v, want %+v", g.view, want)
-	}
-	if want := w - pad - scrollBarW; g.trackX != want {
-		t.Errorf("scrollbar lane x=%d, want %d", g.trackX, want)
-	}
-	// And the placement the old loop did by hand.
-	if got, want := g.cellAt(1, 0), (sdl.Rect{X: pad + (iconCell + iconGap), Y: gridTop, W: iconCell, H: iconCell}); got != want {
-		t.Errorf("cell 1 = %+v, want %+v", got, want)
-	}
-	// A window too narrow for one column still yields one, never zero (the old
-	// `if cols < 1 { cols = 1 }`).
-	if narrow := a.charSelectGridPlan(40, h, gridTop, lay); narrow.cols != 1 {
-		t.Errorf("narrow window gave %d columns, want 1", narrow.cols)
+	themed := stageCharSelect(t, stockCharSelectDesign())
+	themed.winW, themed.winH = w, h
+	themed.screen = ScreenCharSelect
+	if !themed.charSelectPlan(w, h).grid.themed || themed.charSelectIsWardrobe() {
+		t.Error("the theme's own character select was replaced")
 	}
 }
 
@@ -324,7 +296,7 @@ func TestCharGridSurvivesHostileSpacing(t *testing.T) {
 		a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 		a.charSelLay.valid = false
 		lay := a.charSelectLayout(1920, 1080)
-		g := a.charSelectGridPlan(1920, 1080, charSelectGridTop(a), lay) // must not panic
+		g := a.charSelectGridPlan(1920, charSelectGridTop(a), lay) // must not panic
 		if g.pitchX < charGridMinPitchPx || g.pitchY < charGridMinPitchPx {
 			t.Errorf("spacing %v: pitch (%d,%d) fell through the floor", sp, g.pitchX, g.pitchY)
 		}
@@ -363,7 +335,7 @@ func TestCharGridStartsOnAWholeLatticeRow(t *testing.T) {
 		a.charSelLay.valid = false
 		lay := a.charSelectLayout(w, h)
 		gridTop := charSelectGridTop(a)
-		g := a.charSelectGridPlan(w, h, gridTop, lay)
+		g := a.charSelectGridPlan(w, gridTop, lay)
 		if !g.themed {
 			continue // too cramped for a themed grid at all: the classic fallback
 		}
@@ -413,7 +385,7 @@ func TestCharGridScrolledCellsStayOnTheArtworkLattice(t *testing.T) {
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 	a.charSelLay.valid = false
 	lay := a.charSelectLayout(w, h)
-	g := a.charSelectGridPlan(w, h, a.topChromeH(), lay)
+	g := a.charSelectGridPlan(w, a.topChromeH(), lay)
 	if !g.themed {
 		t.Fatal("fixture did not produce a themed grid")
 	}
@@ -507,7 +479,7 @@ func TestCharGridCellScalesWithTheCanvas(t *testing.T) {
 	if cs >= 1 {
 		t.Fatalf("fixture failed to downscale: cellScale = %v", cs)
 	}
-	g := a.charSelectGridPlan(w, h, charSelectGridTop(a), lay)
+	g := a.charSelectGridPlan(w, charSelectGridTop(a), lay)
 	if !g.themed {
 		t.Skip("canvas too small for a themed grid at this window size")
 	}
@@ -539,12 +511,9 @@ func TestCharGridFallsBackWhenTheThemeHasNoUsableGrid(t *testing.T) {
 		a.d.Prefs.SetThemeFit(config.ThemeFitLetterbox)
 		a.charSelLay.valid = false
 		lay := a.charSelectLayout(w, h)
-		g := a.charSelectGridPlan(w, h, charSelectGridTop(a), lay)
+		g := a.charSelectGridPlan(w, charSelectGridTop(a), lay)
 		if g.themed {
-			t.Errorf("%s: expected the classic fallback, got a themed grid %+v", name, g)
-		}
-		if g.cell != iconCell || !g.caption {
-			t.Errorf("%s: fallback is not the classic plan (cell %d, caption %v)", name, g.cell, g.caption)
+			t.Errorf("%s: expected no themed grid, got %+v", name, g)
 		}
 	}
 }
@@ -649,7 +618,7 @@ func TestCharGridPlanIsAllocFree(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a, lay, g := themedStockPlan(t)
 	gridTop := charSelectGridTop(a)
-	if n := testing.AllocsPerRun(200, func() { a.charSelectGridPlan(w, h, gridTop, lay) }); n != 0 {
+	if n := testing.AllocsPerRun(200, func() { a.charSelectGridPlan(w, gridTop, lay) }); n != 0 {
 		dumpDirtyWindow(t)
 		t.Errorf("charSelectGridPlan allocates %v per call, want 0", n)
 	}

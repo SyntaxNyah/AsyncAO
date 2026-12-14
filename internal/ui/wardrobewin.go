@@ -1,7 +1,8 @@
 package ui
 
-// The Wardrobe window: the player's saved characters in folders, and the server's iniswaps.ini. What it lists comes
-// from internal/ui/wardrobe; this file owns the window's state and actions, wardrobedraw.go paints it.
+// The Wardrobe window: the server's characters and iniswaps, and the player's saved characters in folders. It is also
+// the character select screen unless the theme has its own. What it lists comes from internal/ui/wardrobe; this file
+// owns the window's state and actions, wardrobedraw.go paints it.
 
 import (
 	"context"
@@ -14,8 +15,11 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui/wardrobe"
 )
 
@@ -58,8 +62,10 @@ type wardrobeViewKey struct {
 	reverse    bool
 	folder     string
 	search     string
-	serverKey  string
-	slots      int
+	sess       *courtroom.Session
+	rosterRev  int
+	me         int
+	hideTaken  bool
 	serverList int
 }
 
@@ -98,6 +104,7 @@ type wardrobeWindow struct {
 
 	key     wardrobeViewKey
 	groups  []wardrobe.Group
+	cards   []wardrobeCard  // per flat item
 	flat    []wardrobe.Item // every shown item in draw order: the icon cache's index space
 	entries []config.WardrobeEntry
 	folders []config.WardrobeFolder
@@ -175,9 +182,22 @@ type wardrobeWindow struct {
 	members    map[string]bool
 	membersRev int64
 
-	slots    map[string]int // lowercased character folder → server slot
-	slotsFor string
-	slotsN   int
+	// rosterRev counts changes to the server's character list or its taken marks.
+	rosterRev int
+	slots     map[string]int // lowercased character folder → server slot
+	slotsFor  *courtroom.Session
+	slotsRev  int
+
+	// worn is the iniswap worn this frame, and wearNote its "Wearing …" line.
+	worn     string
+	wearNote string
+	// The drawer's own-character block; youFor is the character its icon was fetched for.
+	youFor      string
+	youName     cutName
+	youNote     cutName
+	youPages    []*render.TexturePage
+	youPagesGen uint64
+	youAsk      []time.Time
 
 	images    map[string]int // image file name → load state
 	imageRes  chan wardrobeImageLoad
@@ -212,25 +232,60 @@ func (a *App) CloseWardrobe() {
 	}
 }
 
-// openWardrobe shows the window and starts the server's list fetch once per server.
-func (a *App) openWardrobe() {
-	w := &a.ward
-	w.show = true
-	w.confirmRemove, w.nickOpen, w.moveMenu = false, false, false
-	a.fetchWardrobeServerList()
+// charSelectIsWardrobe reports whether the character select on screen is the Wardrobe rather than a theme's own.
+func (a *App) charSelectIsWardrobe() bool {
+	return a.screen == ScreenCharSelect && !a.charSelectPlan(a.winW, a.winH).grid.themed
 }
 
-// closeWardrobe hides the window and drops every half-finished edit in it.
+// openCharSelect opens the theme's character select, or the Wardrobe when the theme has none.
+func (a *App) openCharSelect() {
+	if a.room == nil || a.charSelectPlan(a.winW, a.winH).grid.themed {
+		a.screen = ScreenCharSelect
+		return
+	}
+	a.showWardrobeDefault()
+	a.openWardrobe()
+}
+
+// showWardrobeDefault turns the window to the list the player wants it to open on.
+func (a *App) showWardrobeDefault() {
+	if a.d.Prefs.Load().WardrobeOpenFavourites {
+		a.ward.folder = wardrobe.AllFolders
+		a.setWardrobeSource(wardrobe.SourceUser)
+	} else {
+		a.setWardrobeSource(wardrobe.SourceCharacters)
+	}
+}
+
+// resetWardrobeForSession starts the window over for a server that was just joined.
+func (a *App) resetWardrobeForSession() {
+	a.closeWardrobe()
+	a.ward.search, a.ward.sel, a.ward.scroll = "", "", 0
+	a.showWardrobeDefault()
+}
+
+// openWardrobe shows the window; over a character select that already is the Wardrobe there is nothing to open.
+func (a *App) openWardrobe() {
+	w := &a.ward
+	w.show = !a.charSelectIsWardrobe()
+	w.confirmRemove, w.nickOpen, w.moveMenu = false, false, false
+}
+
+// closeWardrobe hides the window and drops every half-finished edit in it. A character select with a courtroom behind
+// it closes too.
 func (a *App) closeWardrobe() {
 	w := &a.ward
+	if a.room != nil && a.charSelectIsWardrobe() {
+		a.screen = ScreenCourtroom
+	}
 	w.show = false
 	w.addOpen, w.confirmRemove, w.nickOpen, w.moveMenu, w.moreMenu = false, false, false, false, false
 	w.lookFor, w.renaming, w.deleting, w.creating = "", "", "", false
 	w.dragKind, w.dragging = wardDragNone, false
 }
 
-// closeWardrobeTop peels one layer for Esc: an open dialog, menu or editor first, then the window.
-func (a *App) closeWardrobeTop() {
+// closeWardrobeLayer closes the topmost dialog, menu or editor in the window, and reports whether one was open.
+func (a *App) closeWardrobeLayer() bool {
 	w := &a.ward
 	switch {
 	case w.addOpen:
@@ -240,6 +295,14 @@ func (a *App) closeWardrobeTop() {
 	case w.lookFor != "" || w.renaming != "" || w.deleting != "" || w.creating:
 		w.lookFor, w.renaming, w.deleting, w.creating = "", "", "", false
 	default:
+		return false
+	}
+	return true
+}
+
+// closeWardrobeTop is Esc: the topmost layer, then the window.
+func (a *App) closeWardrobeTop() {
+	if !a.closeWardrobeLayer() {
 		a.closeWardrobe()
 	}
 }
@@ -301,8 +364,8 @@ func (a *App) fetchWardrobeServerList() {
 		return
 	}
 	w.serverFor, w.serverList, w.serverErr, w.serverBusy = a.serverKey, nil, "", true
-	if w.source == wardrobe.SourceServer {
-		w.source = wardrobe.SourceUser
+	if w.source == wardrobe.SourceIniswaps {
+		a.showWardrobeDefault() // the last server's list is gone
 	}
 	url, key, mgr, ch := a.urls.Origin()+wardrobe.ServerListFileName, a.serverKey, a.d.Manager, w.serverRes
 	go func() {
@@ -350,12 +413,12 @@ func (a *App) wardrobeSlot(char string) int {
 	if a.sess == nil {
 		return -1
 	}
-	if w.slots == nil || w.slotsFor != a.serverKey || w.slotsN != len(a.sess.Chars) {
+	if w.slots == nil || w.slotsFor != a.sess || w.slotsRev != w.rosterRev {
 		w.slots = make(map[string]int, len(a.sess.Chars))
 		for i := range a.sess.Chars {
 			w.slots[strings.ToLower(a.sess.Chars[i].Name)] = i
 		}
-		w.slotsFor, w.slotsN = a.serverKey, len(a.sess.Chars)
+		w.slotsFor, w.slotsRev = a.sess, w.rosterRev
 	}
 	if i, ok := w.slots[strings.ToLower(char)]; ok {
 		return i
@@ -366,32 +429,53 @@ func (a *App) wardrobeSlot(char string) int {
 // refreshWardrobeView rebuilds the shown list when anything it depends on changed.
 func (a *App) refreshWardrobeView() {
 	w := &a.ward
-	if w.store == nil {
-		return
-	}
-	a.wardrobeSlot("") // refresh the slot table first, so the key below sees its size
 	key := wardrobeViewKey{
-		rev: w.store.Rev(), source: w.source, sort: w.sort, reverse: w.reverse, folder: w.folder, search: w.search,
-		serverKey: a.serverKey, slots: w.slotsN, serverList: len(w.serverList),
+		source: w.source, sort: w.sort, reverse: w.reverse, folder: w.folder, search: w.search,
+		sess: a.sess, rosterRev: w.rosterRev, me: protocol.UnpairedCharID,
+		hideTaken: !a.charShowTaken, serverList: len(w.serverList),
+	}
+	if w.store != nil {
+		key.rev = w.store.Rev()
+	}
+	if a.sess != nil {
+		key.me = a.sess.MyCharID
 	}
 	if key == w.key && w.flat != nil {
 		return
 	}
 	w.key = key
-	w.entries, w.folders = w.store.Snapshot()
+	if w.store != nil {
+		w.entries, w.folders = w.store.Snapshot()
+	}
 	if w.folder != wardrobe.AllFolders && w.folder != wardrobe.Unfiled && a.wardrobeFolderIndex(w.folder) < 0 {
 		w.folder = wardrobe.AllFolders // the open folder was deleted
 		w.key.folder = w.folder
 	}
-	onServer := func(c string) bool { return a.wardrobeSlot(c) >= 0 }
-	w.groups = wardrobe.Build(w.entries, w.folders, w.serverList, onServer,
-		wardrobe.Query{Source: w.source, Folder: w.folder, Search: w.search, Sort: w.sort, Reverse: w.reverse})
+	q := wardrobe.Query{Source: w.source, Folder: w.folder, Search: w.search, Sort: w.sort, Reverse: w.reverse}
+	list := w.serverList
+	if w.source == wardrobe.SourceCharacters {
+		list = nil
+		if a.charSelectReady() {
+			list = make([]string, len(a.sess.Chars))
+			for i := range a.sess.Chars {
+				list[i] = a.sess.Chars[i].Name
+			}
+		}
+		if key.hideTaken {
+			q.Hidden = func(slot int) bool { return a.sess.Chars[slot].Taken && slot != a.sess.MyCharID }
+		}
+	}
+	w.groups = wardrobe.Build(w.entries, w.folders, list, a.wardrobeSlot, q)
+	if w.flat == nil {
+		w.flat = []wardrobe.Item{} // an empty list counts as built
+	}
 	w.flat = w.flat[:0]
 	w.groupHeads = w.groupHeads[:0]
 	for _, g := range w.groups {
 		w.flat = append(w.flat, g.Items...)
 		w.groupHeads = append(w.groupHeads, strings.ToUpper(a.wardrobeFolderName(g.Folder))+"  "+strconv.Itoa(len(g.Items)))
 	}
+	w.cards = make([]wardrobeCard, len(w.flat))
 	w.countLabel = strconv.Itoa(len(w.flat)) + " characters"
 	if len(w.flat) == 1 {
 		w.countLabel = "1 character"
@@ -414,6 +498,63 @@ func (a *App) refreshWardrobeView() {
 	w.choices = a.wardrobeFolderChoices()
 	// cachedPage keys pages by index without re-checking the URL, so a reorder must drop them.
 	w.pages, w.ask = nil, nil
+}
+
+// wardrobeCard is the text a card shows that takes work to build, kept until the list changes.
+type wardrobeCard struct {
+	hoverID string // the sprite preview's id
+	name    cutName
+	char    cutName // the real name under a nickname
+}
+
+// wardHoverIDPrefix keeps the cards' sprite preview ids apart from other widgets'.
+const wardHoverIDPrefix = "ward:"
+
+// wardNameLines is how many lines a name may take before it is cut short.
+const wardNameLines = 2
+
+// cutName is text wrapped to width in face, kept until either changes; an unused line is "".
+type cutName struct {
+	text  string
+	width int32
+	face  *ttf.Font
+	lines [wardNameLines]string
+}
+
+// fit returns text on at most maxLines lines of width.
+func (n *cutName) fit(c *Ctx, text string, width int32, maxLines int) [wardNameLines]string {
+	if face := c.chromeFace(); n.text != text || n.width != width || n.face != face {
+		*n = cutName{text: text, width: width, face: face}
+		cutToLines(n.lines[:maxLines], text, width, c.ellipsisFor(face), c.TextWidth)
+	}
+	return n.lines
+}
+
+// cutToLines fills lines with text, breaking after a space, hyphen or underscore where it can and inside a word where
+// it can't. Text that doesn't fit ends in marker.
+func cutToLines(lines []string, text string, width int32, marker string, measure func(string) int32) {
+	for i := range lines {
+		if measure(text) <= width {
+			lines[i] = text
+			return
+		}
+		if i == len(lines)-1 {
+			lines[i] = truncateLabelToMarker(text, width, marker, measure)
+			return
+		}
+		at := 0
+		for j, r := range text {
+			end := j + len(string(r))
+			if at > 0 && measure(strings.TrimRight(text[:end], " ")) > width {
+				break
+			}
+			at = min(end, len(text))
+		}
+		if sep := strings.LastIndexAny(text[:at], " -_"); sep > 0 {
+			at = sep + 1
+		}
+		lines[i], text = strings.TrimRight(text[:at], " "), strings.TrimLeft(text[at:], " ")
+	}
 }
 
 func (a *App) wardrobeFolderIndex(id string) int {
@@ -443,20 +584,24 @@ func (a *App) wardrobeSelected() (wardrobe.Item, bool) {
 	return wardrobe.Item{}, false
 }
 
-// wardrobeCanSwitch reports whether char has a free server slot that isn't already ours.
-func (a *App) wardrobeCanSwitch(char string) bool {
-	slot := a.wardrobeSlot(char)
-	ok, _ := wardrobeUseChoice(slot, slot >= 0 && a.sess.Chars[slot].Taken, slot >= 0 && slot == a.sess.MyCharID)
-	return ok
+// wardrobeMine reports whether it is the character we hold on the server.
+func (a *App) wardrobeMine(it wardrobe.Item) bool {
+	return it.Slot >= 0 && a.sess != nil && it.Slot == a.sess.MyCharID
 }
 
-// wardrobeSwitch takes char's server slot.
-func (a *App) wardrobeSwitch(char string) {
-	slot := a.wardrobeSlot(char)
-	if slot < 0 {
-		return
-	}
-	a.markWardrobeWorn(char)
+// wardrobeTaken reports whether somebody else is using it.
+func (a *App) wardrobeTaken(it wardrobe.Item) bool {
+	return it.Slot >= 0 && a.sess != nil && a.sess.Chars[it.Slot].Taken && !a.wardrobeMine(it)
+}
+
+// wardrobeFree reports whether the server would give us it.
+func (a *App) wardrobeFree(it wardrobe.Item) bool {
+	return it.Slot >= 0 && a.sess != nil && !a.sess.Chars[it.Slot].Taken && !a.wardrobeMine(it)
+}
+
+// wardrobeTake asks the server for a character slot.
+func (a *App) wardrobeTake(slot int) {
+	a.markWardrobeWorn(a.sess.Chars[slot].Name)
 	a.closeWardrobe()
 	a.pickCharacter(slot) // CC → PV → enterCourtroom, which clears any worn iniswap
 }
@@ -519,32 +664,26 @@ func (a *App) applyWardrobeWear() {
 	w.wearAfter = ""
 }
 
-// wardrobeUseChoice is what double-click does with a character: switch when its slot exists, is free and isn't ours,
-// else wear it, with the reason.
-func wardrobeUseChoice(slot int, taken, mine bool) (switchSlot bool, why string) {
+// wardrobeUse is double-click and Enter: switch when the character is free, go back to our own from an iniswap, else
+// wear it, saying why.
+func (a *App) wardrobeUse(it wardrobe.Item) {
 	switch {
-	case slot < 0:
-		return false, " isn't a character on this server"
-	case mine:
-		return false, " is already your character"
-	case taken:
-		return false, " is taken"
-	}
-	return true, ""
-}
-
-// wardrobeUse is double-click and Enter: switch when the slot is free, else wear it, saying which.
-func (a *App) wardrobeUse(char string) {
-	slot := a.wardrobeSlot(char)
-	taken := slot >= 0 && a.sess.Chars[slot].Taken
-	switchSlot, why := wardrobeUseChoice(slot, taken, slot >= 0 && slot == a.sess.MyCharID)
-	if switchSlot {
-		a.wardrobeSwitch(char)
-		a.wardWarn("Switched to " + char)
-		return
-	}
-	if a.wardrobeWear(char) {
-		a.wardWarn(char + why + ", so it's worn as an iniswap")
+	case a.wardrobeFree(it):
+		a.wardrobeTake(it.Slot)
+		a.wardWarn("Switched to " + it.Char)
+	case a.wardrobeMine(it):
+		if a.wornIniswap() != "" {
+			a.closeWardrobe()
+			a.takeOffIniswap()
+		}
+	default:
+		why := " isn't a character on this server"
+		if a.wardrobeTaken(it) {
+			why = " is taken"
+		}
+		if a.wardrobeWear(it.Char) {
+			a.wardWarn(it.Char + why + ", so it's worn as an iniswap")
+		}
 	}
 }
 
@@ -627,12 +766,13 @@ func (a *App) finishWardrobeDrag() {
 	w.dragKind, w.dragID, w.dragging = wardDragNone, "", false
 }
 
-// dropWardrobeOnFolder files a dragged character onto a drawer row: from All favourites or Unfiled it adds that
-// folder (Unfiled clears them all); from inside a folder it moves out of that folder into the target.
+// dropWardrobeOnFolder files a dragged character onto a drawer row: from a server list, All favourites or Unfiled it
+// adds that folder (Unfiled clears them all); from inside a folder it moves out of that folder into the target.
 func (a *App) dropWardrobeOnFolder(char, target string) {
 	w := &a.ward
 	switch {
-	case w.folder == wardrobe.AllFolders || w.folder == wardrobe.Unfiled:
+	case w.source != wardrobe.SourceUser || w.folder == wardrobe.AllFolders || w.folder == wardrobe.Unfiled:
+		w.store.Add([]string{char}, target) // a server character may not be saved yet
 		if target == wardrobe.Unfiled {
 			w.store.ClearFolders(char)
 		} else {

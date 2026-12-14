@@ -210,6 +210,7 @@ func (a *App) attachSession(conn *protocol.Conn, sess *courtroom.Session) {
 	// Prime the keepalive goroutine immediately so the CH ping flows even if the first frame is delayed or the window
 	// is minimized; pumpConnection refreshes it as MyCharID changes.
 	conn.SetKeepalive(a.sess.KeepalivePacket())
+	a.resetWardrobeForSession()
 	a.screen = ScreenCharSelect
 }
 
@@ -693,6 +694,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 		// liveroster.go).
 		case courtroom.EventCharsUpdated:
 			a.charLower = nil     // names may have changed; rebuild lazily
+			a.ward.rosterRev++    // and the Wardrobe's list
 			a.rebuildLiveRoster() // pre-snapshot fallback only
 		case courtroom.EventAreasUpdated:
 			a.rebuildLiveRoster()
@@ -1089,6 +1091,7 @@ func (a *App) startRehearsal(name, key string, info config.ServerWarmInfo) {
 	a.refreshICPhraseKeys()
 	a.themeBound = info.Theme // rehearsal wears the server's bound theme too
 	a.ensureThemeForSession()
+	a.resetWardrobeForSession()
 	a.screen = ScreenCharSelect
 	ch := a.notebookRes
 	go func(k string) {

@@ -601,7 +601,9 @@ The Wardrobe saves characters for the player, across servers:
   server through `assets.Raw` (a media request: memory, disk cache, folders, web), at most 4096 names.
 - **Drawing:** rounded shapes and line icons come from `ui/shapes.go`, white masks rasterised once with
   `golang.org/x/image/vector` and tinted per draw, so they cost a few copies and no allocation.
-- **Character Select's ★** reads a lowercase membership set rebuilt only when the store's revision moves.
+- **Character select** is the same panel, drawn as the `ScreenCharSelect` screen when the theme has no usable
+  character grid (`charSelectPlan`). It lists the server's characters before `wardrobe.json` has loaded.
+- **The themed grid's ★** reads a lowercase membership set rebuilt only when the store's revision moves.
 
 `docs/WARDROBE_REMOVED.md` lists what the previous Wardrobe did and what the new one left out.
 

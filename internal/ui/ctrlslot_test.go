@@ -19,7 +19,7 @@ func TestCtrlSlotCompaction(t *testing.T) {
 		key      string
 		wdt, adv int32
 	}{
-		{"ctrl.character", 100, 106},
+		{"ctrl.wardrobe", 90, 96},
 		{"ctrl.restyle", 84, 100},
 		{"ctrl.background", 100, 106},
 	}
@@ -64,8 +64,8 @@ func TestCtrlSlotCompaction(t *testing.T) {
 	if _, shown := at2["ctrl.restyle"]; shown {
 		t.Error("a hidden button must not be drawn")
 	}
-	if at2["ctrl.character"] != startX {
-		t.Errorf("the button before the hidden one moved: X=%d, want %d", at2["ctrl.character"], startX)
+	if at2["ctrl.wardrobe"] != startX {
+		t.Errorf("the button before the hidden one moved: X=%d, want %d", at2["ctrl.wardrobe"], startX)
 	}
 	if got, want := at2["ctrl.background"], at["ctrl.background"]-restyleAdv; got != want {
 		t.Errorf("background did not compact: X=%d, want %d", got, want)

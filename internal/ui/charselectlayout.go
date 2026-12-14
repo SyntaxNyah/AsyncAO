@@ -115,7 +115,7 @@ func (d charSelectDesign) canvasSize() (int32, int32) {
 // charSelectLayoutCache is the window-scaled char-select geometry, the twin of themeLayoutCache.
 // Rebuilt when window size, chrome band, fit mode or theme changes; render reads are map probes.
 type charSelectLayoutCache struct {
-	// valid means this screen draws on the theme's canvas. False keeps the classic full-window layout.
+	// valid means this screen draws on the theme's canvas. False makes the Wardrobe the character select.
 	valid      bool
 	winW, winH int32
 	// topOff is the chrome band above the canvas; in the key because a tab opening can change it alone.
@@ -196,7 +196,7 @@ func (a *App) charSelectLayoutIn(w, h, top int32) *charSelectLayoutCache {
 	}
 	*lay = charSelectLayoutCache{winW: w, winH: h, topOff: top, fit: fit}
 	if !a.charSelectThemed() {
-		return lay // classic full-window char select; nothing to scale
+		return lay // the Wardrobe is the character select; nothing to scale
 	}
 	designW, designH := a.charSelDesign.canvasSize()
 	f := a.fitDesignCanvas(designW, designH, w, h, top, fit)

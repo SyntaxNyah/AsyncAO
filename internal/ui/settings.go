@@ -233,7 +233,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"log colours", "log colors", "selection highlight", "highlight colour", "name colour", "name colours",
 		"stage", "desk", "hide desk", "scale", "text size", "ui scale", "dpi", "zoom",
 		"window", "fullscreen", "window size", "resolution", "extras box", "extras", "tear off",
-		"wardrobe", "wardrobe font", "wardrobe text",
+		"wardrobe", "wardrobe font", "wardrobe text", "opens on", "favourites first", "character select",
 		"fonts", "font", "cjk", "dyslexia", "dyslexic", "emoji", "smooth scaling", "tabs", "server tabs", "max tabs",
 		// The system-font toggle is on this tab, under Fonts.
 		"system fonts", "installed fonts", "use fonts installed",

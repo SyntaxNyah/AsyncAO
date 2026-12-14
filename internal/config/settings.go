@@ -256,6 +256,8 @@ type Settings struct {
 	OOCScalePct    int  `json:"oocScalePercent"`
 	// WardrobeNameAbove puts a grid card's name above its icon instead of below.
 	WardrobeNameAbove bool `json:"wardrobeNameAbove,omitempty"`
+	// WardrobeOpenFavourites makes the Wardrobe open on the player's favourites instead of the server's characters.
+	WardrobeOpenFavourites bool `json:"wardrobeOpenFavourites,omitempty"`
 	// WardrobeSingleClick makes one click on a character wear it, as double-click does.
 	WardrobeSingleClick bool `json:"wardrobeSingleClick,omitempty"`
 	// WardrobeAccentVal is the Wardrobe's highlight colour, packed 0xRRGGBB; 0 is the default blue.

@@ -888,11 +888,6 @@ func (a *App) drawICShoutRow(clusterX, y, w, h int32) {
 func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (int32, bool) {
 	c := a.ctx
 	x := clusterX
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 100, H: btnH}, "Character") {
-		// Back to char select; the server re-picks via CC -> PV and EventCharPicked rebuilds the courtroom.
-		a.screen = ScreenCharSelect
-	}
-	x += 106
 	a.courtWardrobeButton(sdl.Rect{X: x, Y: y2, W: 90, H: btnH})
 	x += 96
 	if c.Button(sdl.Rect{X: x, Y: y2, W: 100, H: btnH}, "Background") {
@@ -1012,11 +1007,6 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 		evLabel = "Evidence ●"
 	}
 	// Character: each button is hideable and hidden ones compact away.
-	if r, ok := a.ctrlSlot(&x, y2, 100, 106, w, h, "ctrl.character"); ok {
-		if c.Button(r, "Character") {
-			a.screen = ScreenCharSelect
-		}
-	}
 	if r, ok := a.ctrlSlot(&x, y2, 90, 96, w, h, "ctrl.wardrobe"); ok {
 		a.courtWardrobeButton(r)
 	}

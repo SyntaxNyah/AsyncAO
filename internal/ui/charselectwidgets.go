@@ -16,7 +16,6 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
-	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -47,7 +46,7 @@ func (s charListRows) taken(i int) bool { return s.chars[i].Taken }
 
 // hidden is AO2's filter_character_list (charselect.cpp:347-372): the taken checkbox, then the search text.
 //
-// showTaken is passed, not read off App: the classic screen has no checkbox and passes true.
+// showTaken is passed, not read off App: a theme without the checkbox passes true.
 func (s charListRows) hidden(i int, query string, showTaken bool) bool {
 	if !showTaken && s.taken(i) {
 		return true
@@ -158,7 +157,7 @@ func (a *App) charSelectNameListRect(lay *charSelectLayoutCache) (sdl.Rect, bool
 // screen, in which case drawCharSelect must return immediately.
 //
 // Each is an existing control moved to a theme rect (same search field id, Spectate action, disconnect
-// confirmation and Back rule as the classic header).
+// confirmation and Back rule as AsyncAO's header row).
 func (a *App) drawCharSelectControls(lay *charSelectLayoutCache, g charGridPlan) bool {
 	c := a.ctx
 	// The canvas region under the app-chrome band: under Crop and Custom the canvas runs off the window edges, and
@@ -194,10 +193,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	// Spectate needs a session; this row draws before the handshake completes, so the button is absent until then.
 	if r, ok := lay.rect(charSelectSpectatorKey); ok && a.sess != nil {
 		if c.Button(r, "Spectate") {
-			if !a.sess.Rehearsal {
-				a.sess.PickCharacter(protocol.UnpairedCharID)
-			}
-			a.enterCourtroom()
+			a.spectate()
 			return true
 		}
 	}

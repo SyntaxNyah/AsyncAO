@@ -22,16 +22,12 @@ const (
 	// too.
 	charSelectHeaderH int32 = 76
 
-	// charCellCaptionH is the name strip under a classic cell. AO2's name is a tooltip instead (charselect.cpp:304
-	// setToolTip), as is the themed cell's: a caption would spill into the next row's frame at spacing 7.
-	charCellCaptionH int32 = 14
-
 	// charGridMinPitchPx floors the divisor in AO2's column/row formula. AO2 does not guard it (compare
 	// evidence.cpp:211), so char_button_spacing = -60 divides by zero there; in Go a theme file must not panic the
 	// client.
 	charGridMinPitchPx int32 = 1
 
-	// charCellMinPx is the smallest themed cell worth drawing; below it the screen uses its classic grid. 20 px matches
+	// charCellMinPx is the smallest themed cell worth drawing; below it the Wardrobe takes over. 20 px matches
 	// the smallest character icons we draw (msgBubbleIconPx), the size at which a face is still recognisable.
 	charCellMinPx int32 = 20
 
@@ -67,29 +63,27 @@ const (
 // charGridPlan is the char-select grid's cell metrics.
 // A plain value: it is passed per cell and must never reach the heap.
 type charGridPlan struct {
-	// view is the scrolling viewport in window pixels, the clip for the cell loop. Themed: char_buttons intersected
-	// with the canvas clip, advanced to the first whole lattice row below the client header.
+	// view is the scrolling viewport in window pixels, the clip for the cell loop: char_buttons intersected with the
+	// canvas clip, advanced to the first whole lattice row below the client header.
 	view sdl.Rect
-	// originX/originY is cell (0,0) before scroll. Themed, it is never clamped or shifted: the stock char_buttons
+	// originX/originY is cell (0,0) before scroll. It is never clamped or shifted: the stock char_buttons
 	// overhangs its canvas by 30 px by design, and shifting it would walk every column off the art.
 	originX, originY int32
-	// cell is the button edge: iconCell classic, button_width x cellScale themed.
+	// cell is the button edge, button_width x cellScale.
 	cell int32
-	// pitchX/pitchY are AO2's (size + spacing). Classic pitchY adds the caption and places cells;
-	// themed it is only the wheel and page step, because a rounded pitch times a column index walks off the art.
+	// pitchX/pitchY are AO2's (size + spacing), used only for the wheel and page step: a rounded pitch times a column
+	// index walks off the art.
 	pitchX, pitchY int32
-	// cols is AO2's char_columns, evaluated in design pixels on the themed path so it cannot change with window size.
+	// cols is AO2's char_columns, evaluated in design pixels so it cannot change with window size.
 	cols int32
-	// trackX is the scrollbar lane's left edge, so both tabs put the bar in the same place.
+	// trackX is the scrollbar lane's left edge.
 	trackX int32
-	// caption draws the name under the cell (classic only; themed cells get AO2's tooltip).
-	caption bool
-	// themed selects AO2 behaviour: theme overlay art, row-quantised scrolling, no caption.
+	// themed says the theme has a usable grid; the other fields are empty without one.
 	themed bool
 	// haloPx is the hover selector's per-side overhang at this scale.
 	haloPx int32
 
-	// The design lattice (themed only): each cell is `canvas.<origin> + scaleToCanvas(design coordinate)`.
+	// The design lattice: each cell is `canvas.<origin> + scaleToCanvas(design coordinate)`.
 	// canvas is lay.area, the rectangle SDL blits the backdrop into.
 	canvas sdl.Rect
 	// designW/designH are the canvas in design pixels (char_select's w/h).
@@ -114,14 +108,6 @@ func scaleToCanvas(design, canvasExtent, designExtent int32) int32 {
 // n counts only cells passing the search filter, as AO2 indexes ui_char_button_list_filtered.
 func (g charGridPlan) cellAt(n, scroll int32) sdl.Rect {
 	col, row := n%g.cols, n/g.cols
-	if !g.themed {
-		return sdl.Rect{
-			X: g.originX + col*g.pitchX,
-			Y: g.originY + row*g.pitchY - scroll,
-			W: g.cell,
-			H: g.cell,
-		}
-	}
 	return sdl.Rect{
 		X: g.canvas.X + scaleToCanvas(g.designX+col*g.designPitchX, g.canvas.W, g.designW),
 		Y: g.canvas.Y + scaleToCanvas(g.designY+row*g.designPitchY, g.canvas.H, g.designH) - scroll,
@@ -131,11 +117,8 @@ func (g charGridPlan) cellAt(n, scroll int32) sdl.Rect {
 }
 
 // rowOffset is how far `row` sits below row 0 on this plan's lattice.
-// Themed rows alternate between floor and ceil of the fractional pitch, so a multiple of a rounded pitch would drift.
+// Rows alternate between floor and ceil of the fractional pitch, so a multiple of a rounded pitch would drift.
 func (g charGridPlan) rowOffset(row int32) int32 {
-	if !g.themed {
-		return row * g.pitchY
-	}
 	return scaleToCanvas(g.designY+row*g.designPitchY, g.canvas.H, g.designH) -
 		scaleToCanvas(g.designY, g.canvas.H, g.designH)
 }
@@ -167,37 +150,21 @@ func (g charGridPlan) rows(n int32) int32 {
 	return (n + g.cols - 1) / g.cols
 }
 
-// charSelectGridPlan resolves the cell metrics for a frame: the classic grid, or AO2's grid inside a usable theme
-// canvas. The header widgets draw first, so the themed viewport advances to the first whole lattice row at or below
-// gridTop. Any unmet themed condition falls back to the classic plan rather than drawing a broken grid.
-func (a *App) charSelectGridPlan(w, h, gridTop int32, lay *charSelectLayoutCache) charGridPlan {
-	// The classic grid: iconCell cells from x=pad, rows also spaced by the caption, scrollbar in the right gutter.
-	classic := charGridPlan{
-		view:    sdl.Rect{X: 0, Y: gridTop, W: w, H: h - gridTop - pad},
-		originX: pad,
-		originY: gridTop,
-		cell:    iconCell,
-		pitchX:  iconCell + iconGap,
-		pitchY:  iconCell + iconGap + charCellCaptionH,
-		cols:    1,
-		trackX:  w - pad - scrollBarW,
-		caption: true,
-	}
-	if cols := (w - 2*pad - scrollBarW - scrollBarGap) / (iconCell + iconGap); cols > 1 {
-		classic.cols = cols
-	}
+// charSelectGridPlan resolves AO2's grid inside a usable theme canvas, or a plan that isn't themed when there is none.
+// Any header widgets draw first, so the viewport advances to the first whole lattice row at or below gridTop.
+func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) charGridPlan {
 	if !lay.valid {
-		return classic
+		return charGridPlan{}
 	}
 	// The scaled rect is only the check: rect() enforces the 11037 hide convention and the size floor.
 	if _, ok := lay.rect(charSelectButtonsKey); !ok {
-		return classic
+		return charGridPlan{}
 	}
 	// One uniform factor, as AO2 uses one themeScalingFactor(): a per-axis cell stops being square and loses a column.
 	cs := lay.cellScale()
 	cell := int32(float64(charSelectButtonPx) * cs)
 	if cell < charCellMinPx {
-		return classic
+		return charGridPlan{}
 	}
 	pitchX, pitchY := cell+lay.spacingX, cell+lay.spacingY
 	if pitchX < charGridMinPitchPx {
@@ -249,7 +216,7 @@ func (a *App) charSelectGridPlan(w, h, gridTop int32, lay *charSelectLayoutCache
 	view.H -= originY - view.Y
 	view.Y = originY
 	if view.W < cell || view.H < cell {
-		return classic // no room for a single cell: the themed grid has nothing to say
+		return charGridPlan{} // no room for a single cell
 	}
 	// Scrollbar lane: in the letterbox bar right of the canvas if there is one, else the right gutter, never left of
 	// the grid's edge.
@@ -323,33 +290,23 @@ func intersectRect(a, b sdl.Rect) sdl.Rect {
 	return sdl.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
 }
 
-// charGridScroll runs one tab's scroll: wheel band, scrollbar, and on the themed path snapping to whole rows.
+// charGridScroll runs the grid's scroll: wheel, scrollbar, and snapping to whole rows.
 // AO2 pages, so buttons always sit on frames; a pixel-scrolled grid would drift off them.
 // maxRow rounds up so the last row can always come fully into view.
-func (a *App) charGridScroll(w int32, id string, g charGridPlan, scroll, matches int32) int32 {
+func (a *App) charGridScroll(id string, g charGridPlan, scroll, matches int32) int32 {
 	c := a.ctx
 	contentH := g.contentHeight(matches)
-	// Themed band is the grid's own viewport: the char_list name column shares that Y range, WheelIn is
+	// Only the grid's own viewport takes the wheel: the char_list name column shares its Y range, WheelIn is
 	// single-consumer, and the grid draws first, so a full-width band would swallow every notch aimed at the column.
-	band := sdl.Rect{X: 0, Y: g.view.Y, W: w, H: g.view.H}
-	// Themed step is one row: scrollStepPx (32 px) is under half the stock 67 px pitch, so a notch would snap back to
-	// its start.
-	step := int32(scrollStepPx)
-	if g.themed {
-		band = g.view
-		step = g.pitchY
-	}
-	scroll -= c.WheelIn(band) * step
+	// The step is one row: scrollStepPx (32 px) is under half the stock 67 px pitch, so a notch would snap back.
+	scroll -= c.WheelIn(g.view) * g.pitchY
 	scroll = c.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: scrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
 	return g.snapScroll(scroll, contentH)
 }
 
-// snapScroll quantises a scroll offset onto the row lattice; classic plans are returned untouched.
+// snapScroll quantises a scroll offset onto the row lattice.
 // It snaps in design pixels and maps the row back to the art; a degenerate lattice uses the uniform arithmetic.
 func (g charGridPlan) snapScroll(scroll, contentH int32) int32 {
-	if !g.themed {
-		return scroll
-	}
 	if g.designPitchY < 1 || g.canvas.H < 1 || g.designH < 1 {
 		return snapScrollToRows(scroll, contentH, g.view.H, g.pitchY)
 	}

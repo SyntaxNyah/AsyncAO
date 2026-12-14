@@ -35,29 +35,6 @@ func wardrobeFoldersOf(t *testing.T, a *App, char string) []string {
 	return nil
 }
 
-func TestWardrobeUseChoice(t *testing.T) {
-	const freeSlot = 3
-	for _, tc := range []struct {
-		name        string
-		slot        int
-		taken, mine bool
-		switches    bool
-	}{
-		{"free server character", freeSlot, false, false, true},
-		{"taken", freeSlot, true, false, false},
-		{"already ours", freeSlot, true, true, false},
-		{"not on the server", -1, false, false, false},
-	} {
-		switches, why := wardrobeUseChoice(tc.slot, tc.taken, tc.mine)
-		if switches != tc.switches {
-			t.Errorf("%s: switch = %v, want %v", tc.name, switches, tc.switches)
-		}
-		if !switches && why == "" {
-			t.Errorf("%s: wearing instead must say why", tc.name)
-		}
-	}
-}
-
 func TestWardrobeDropAddsFromAllAndMovesInsideAFolder(t *testing.T) {
 	a := wardrobeTestApp(t)
 	s := a.ward.store
@@ -261,7 +238,7 @@ func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 func wardrobeClickOn(a *App, card sdl.Rect, nth int) {
 	const double = 2
 	a.ctx.clicked, a.ctx.clickStreak, a.ctx.dblClick = true, nth, nth == double
-	a.wardrobeItemInput(wardrobe.Item{Char: "Maya"}, card)
+	a.wardrobeItemInput(wardrobe.Item{Char: "Maya", Slot: 1}, card)
 	a.ctx.clicked, a.ctx.dblClick = false, false
 }
 
@@ -337,12 +314,12 @@ func TestWardrobeBarOffersTakeOffOnlyForTheWornCharacter(t *testing.T) {
 	a := iniswapWearingApp(t)
 	offers := func(char string) bool {
 		var buf [wardActCount]wardBarAction
-		return slices.ContainsFunc(a.wardrobeBarActions(wardrobe.Item{Char: char}, &buf), func(act wardBarAction) bool { return act.id == wardActTakeOff })
+		return slices.ContainsFunc(a.wardrobeBarActions(wardrobe.Item{Char: char, Slot: -1}, &buf), func(act wardBarAction) bool { return act.id == wardActTakeOff })
 	}
 	if !offers("godot") || offers("Maya") {
 		t.Errorf("take off offered for the worn one %v and for another %v, want true and false", offers("godot"), offers("Maya"))
 	}
-	a.doWardrobeAction(wardActTakeOff, wardrobe.Item{Char: "Godot"})
+	a.doWardrobeAction(wardActTakeOff, wardrobe.Item{Char: "Godot", Slot: -1})
 	if a.wornIniswap() != "" || offers("Godot") {
 		t.Errorf("still wearing %q after taking it off", a.wornIniswap())
 	}
@@ -356,4 +333,189 @@ func TestTakingOffWithNoCharacterClearsTheEmotes(t *testing.T) {
 	if a.activeCharName() != "" || len(a.emotes) != 0 {
 		t.Errorf("a spectator kept %q with %d emotes", a.activeCharName(), len(a.emotes))
 	}
+}
+
+// charSelectApp is a headless App on the character select screen of a server with Phoenix (free), Maya (taken) and
+// Godot (free). Its Wardrobe file hasn't loaded.
+func charSelectApp(t *testing.T) *App {
+	t.Helper()
+	a, cleanup := stageFrameDrivenApp(t)
+	t.Cleanup(cleanup)
+	const charINILoads = 4 // each pick loads a char.ini, and nothing polls them here
+	a.charINIres = make(chan charINIFetch, charINILoads)
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
+	a.sess = courtroom.NewRehearsalSession("", []string{"Phoenix", "Maya", "Godot"})
+	a.sess.Chars[1].Taken = true
+	a.room, a.iniChar, a.charShowTaken, a.screen = nil, "", true, ScreenCharSelect
+	a.resetWardrobeForSession()
+	a.refreshWardrobeView()
+	return a
+}
+
+func shownChars(a *App) []string {
+	a.refreshWardrobeView()
+	out := []string{}
+	for _, it := range a.ward.flat {
+		out = append(out, it.Char)
+	}
+	return out
+}
+
+func openTestWardrobe(t *testing.T, a *App) {
+	t.Helper()
+	a.ward.store = config.OpenWardrobe(filepath.Join(t.TempDir(), config.WardrobeFileName), nil)
+	t.Cleanup(func() { _ = a.ward.store.Close() })
+}
+
+func TestCharactersCanBePickedBeforeTheWardrobeFileLoads(t *testing.T) {
+	const godot = 2
+	a := charSelectApp(t)
+	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix", "Maya", "Godot"}) {
+		t.Fatalf("the character select lists %v, want the server's characters in order", got)
+	}
+	const side = 100
+	card := sdl.Rect{X: side, Y: side, W: side, H: side}
+	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
+	a.ctx.clickStreak = 1
+	a.wardrobeItemInput(a.ward.flat[godot], card)
+	if a.sess.MyCharID != godot || a.screen != ScreenCourtroom {
+		t.Errorf("one click on a free character left slot %d on screen %v", a.sess.MyCharID, a.screen)
+	}
+}
+
+func TestATakenCharacterIsOnlySelectedByAClick(t *testing.T) {
+	const maya = 1
+	a := charSelectApp(t)
+	const side = 100
+	card := sdl.Rect{X: side, Y: side, W: side, H: side}
+	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
+	a.ctx.clickStreak = 1
+	a.wardrobeItemInput(a.ward.flat[maya], card)
+	if a.sess.MyCharID >= 0 || a.screen != ScreenCharSelect || a.ward.sel != "Maya" {
+		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.sess.MyCharID, a.screen, a.ward.sel)
+	}
+}
+
+func TestShowTakenHidesOtherPlayersCharactersOnly(t *testing.T) {
+	a := charSelectApp(t)
+	a.sess.MyCharID, a.sess.Chars[0].Taken = 0, true
+	a.charShowTaken = false
+	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix", "Godot"}) {
+		t.Fatalf("shown without taken ones: %v, want our own Phoenix and the free Godot", got)
+	}
+	a.sess.Chars[2].Taken = true
+	a.ward.rosterRev++ // what EventCharsUpdated does
+	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix"}) {
+		t.Errorf("after Godot was taken: %v", got)
+	}
+}
+
+func TestWardrobeOpensOnTheChosenList(t *testing.T) {
+	a := charSelectApp(t)
+	openTestWardrobe(t, a)
+	a.ward.store.Add([]string{"Edgeworth"}, "")
+	for _, tc := range []struct {
+		favourites bool
+		want       []string
+	}{
+		{false, []string{"Phoenix", "Maya", "Godot"}},
+		{true, []string{"Edgeworth"}},
+	} {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeOpenFavourites = tc.favourites })
+		a.ward.folder = wardrobe.Unfiled
+		a.resetWardrobeForSession()
+		if got := shownChars(a); !slices.Equal(got, tc.want) {
+			t.Errorf("favourites first %v: opened on %v, want %v", tc.favourites, got, tc.want)
+		}
+	}
+}
+
+func TestWardrobeWindowKeepsItsListAndCharacterSelectResetsIt(t *testing.T) {
+	a := iniswapWearingApp(t)
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
+	a.showWardrobeDefault()
+	a.setWardrobeSource(wardrobe.SourceUser)
+	a.openWardrobe()
+	if !a.ward.show || a.ward.source != wardrobe.SourceUser {
+		t.Fatal("the Wardrobe button must open the list last looked at")
+	}
+	a.closeWardrobe()
+	a.openCharSelect()
+	if !a.ward.show || a.ward.source != wardrobe.SourceCharacters || a.screen != ScreenCourtroom {
+		t.Errorf("opening character select in court: window %v, source %v, screen %v", a.ward.show, a.ward.source, a.screen)
+	}
+}
+
+func TestEscOnTheCharacterSelectClosesWhatIsOpenFirst(t *testing.T) {
+	a := charSelectApp(t)
+	openTestWardrobe(t, a)
+	a.ward.addOpen = true
+	if !a.closeTopOverlay() || a.ward.addOpen || a.screen != ScreenCharSelect {
+		t.Error("Esc must close the Add window and stay on character select")
+	}
+	if a.closeTopOverlay() {
+		t.Error("with nothing open, Esc is the screen's to handle")
+	}
+	a.ward.addOpen, a.confirmDisconnect = true, true
+	if !a.closeTopOverlay() || a.confirmDisconnect || !a.ward.addOpen {
+		t.Error("Esc must cancel the disconnect question before anything under it")
+	}
+}
+
+func TestServerCharactersDroppedOnAFolderAreSaved(t *testing.T) {
+	a := charSelectApp(t)
+	openTestWardrobe(t, a)
+	defense, _ := a.ward.store.AddFolder("Defense", "", "", "")
+	a.dropWardrobeOnFolder("Phoenix", defense)
+	if got := wardrobeFoldersOf(t, a, "Phoenix"); !slices.Equal(got, []string{defense}) {
+		t.Errorf("dropped on Defense, saved in %v", got)
+	}
+}
+
+func TestBarActionsForServerCharacters(t *testing.T) {
+	a := charSelectApp(t)
+	openTestWardrobe(t, a)
+	a.ward.store.Add([]string{"Maya"}, "")
+	a.refreshWardrobeView()
+	ids := func(i int) []int {
+		var buf [wardActCount]wardBarAction
+		out := []int{}
+		for _, act := range a.wardrobeBarActions(a.ward.flat[i], &buf) {
+			out = append(out, act.id)
+		}
+		return out
+	}
+	if got, want := ids(0), []int{wardActSwitch, wardActWear, wardActFolders}; !slices.Equal(got, want) {
+		t.Errorf("free, unsaved: %v, want %v", got, want)
+	}
+	if got, want := ids(1), []int{wardActWear, wardActFolders, wardActRemove}; !slices.Equal(got, want) {
+		t.Errorf("taken, saved: %v, want %v", got, want)
+	}
+}
+
+func TestCutToLines(t *testing.T) {
+	const width = 10
+	measure := func(s string) int32 { return int32(len([]rune(s))) }
+	for _, tc := range []struct{ name, first, second string }{
+		{"phoenix", "phoenix", ""},
+		{"beatrice elder", "beatrice", "elder"},
+		{"eva-beatrice", "eva-", "beatrice"},
+		{"beatrice (ougon muso)", "beatrice", "(ougon mu…"},
+		{"featherineaugustus", "featherine", "augustus"},
+		{"featherineaugustusaurora", "featherine", "augustusa…"},
+	} {
+		var lines [2]string
+		cutToLines(lines[:], tc.name, width, "…", measure)
+		if lines != [2]string{tc.first, tc.second} {
+			t.Errorf("%q = %q, want %q and %q", tc.name, lines, tc.first, tc.second)
+		}
+	}
+}
+
+func TestWardrobePanelDrawsWithoutASessionOrAFile(t *testing.T) {
+	const w, h = 1280, 720
+	a := charSelectApp(t)
+	a.drawWardrobePanel(w, h)
+	a.sess = nil
+	a.drawWardrobePanel(w, h) // still connecting
 }

@@ -607,7 +607,7 @@ func TestCharSelectCanvasFollowsCustomZoomAndPan(t *testing.T) {
 			zoomed.area.W, zoomed.area.H, panned.area.W, panned.area.H)
 	}
 	// And the grid follows, which is the half the user actually sees.
-	g := a.charSelectGridPlan(w, h, a.topChromeH(), &zoomed)
+	g := a.charSelectGridPlan(w, a.topChromeH(), &zoomed)
 	if g.themed && g.canvas != zoomed.area {
 		t.Errorf("the grid is laid out on canvas %+v, not the current %+v", g.canvas, zoomed.area)
 	}

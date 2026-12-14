@@ -992,7 +992,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// AO2's three utility buttons beside Call Mod; labels match AO2's setText (courtroom.cpp:1036-1056).
 	if r, ok := lay.rect("change_character"); ok {
 		if a.drawThemeButton("change_character", "Change character", r) {
-			a.screen = ScreenCharSelect // hotkeyCharMenu (qol.go)
+			a.openCharSelect() // hotkeyCharMenu (qol.go)
 		}
 	}
 	if r, ok := lay.rect("reload_theme"); ok {

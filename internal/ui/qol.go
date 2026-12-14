@@ -332,7 +332,7 @@ func (a *App) handleHotkeys() {
 	case a.hotkeyFor(hotkeyExtras):
 		a.toggleExtrasBox()
 	case a.hotkeyFor(hotkeyCharMenu):
-		a.screen = ScreenCharSelect
+		a.openCharSelect()
 	case a.hotkeyFor(hotkeyWardrobe):
 		a.openWardrobe()
 	case a.hotkeyFor(hotkeyJukebox):

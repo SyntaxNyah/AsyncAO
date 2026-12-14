@@ -1832,10 +1832,15 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   **character** name instead of their custom showname, in both the chatbox and
   the IC log — true-roleplay immersion and anti-impersonation for casing.
 - **Wardrobe** (courtroom **Wardrobe** button or `ctrl.wardrobe`, **Extras ▸ Wardrobe…**, the Extras box, or
-  **Ctrl+6**): your saved characters, kept across servers in their own `wardrobe.json`.
-  - **User / Server**: your own favourites, or the characters the server lists in its `iniswaps.ini` (greyed out when
-    it has none). **Grid / List** switches between cards and rows; icons are the native 40 × 40.
-  - **Folders** on the left: All favourites, your folders, Unfiled. A character can be in **several folders**.
+  **Ctrl+6**): the server's characters, its iniswaps, and your saved characters, kept across servers in their own
+  `wardrobe.json`. It is also the **character select** when you join, unless your theme has a character select of its
+  own.
+  - **Characters** lists the server's characters. One click takes a free one. A taken one is greyed out with "Taken"
+    across its icon; a click selects it and a double-click wears it as an iniswap. **Show taken** hides them.
+    **Spectate**, **Disconnect** and **Privacy** are in the title row.
+  - **Iniswaps** lists the characters the server publishes in its `iniswaps.ini`.
+  - **Grid / List** switches between cards and rows. A long name wraps onto a second line and is then cut with "…".
+  - **My folders**: All favourites, your folders, Unfiled. A character can be in **several folders**.
     Folders made on the server you're on carry a green ✓. Hover a folder for its pencil (name, icon, colour, or your
     own PNG/WebP/GIF image, also by dropping a file on it) and its ×, which asks whether to delete the characters too
     (only those in no other folder) or keep them. Double-click or F2 renames; drag folders to reorder.
@@ -1846,14 +1851,15 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
     (asks first). Buttons that don't fit a narrow window move into **More…**.
   - **Sort**: Custom (drag cards to reorder), Name, Last worn, or Folder (grouped under folder headings).
     Search covers every folder and matches nicknames too.
-  - **Drag** a card onto a folder: from All favourites it adds that folder, from inside a folder it moves there.
-  - **Take off iniswap** (top of the window, or the X on the courtroom's Wardrobe button) goes back to your own
+  - **Drag** a card onto a folder: from the server's lists it saves the character there, from All favourites it adds
+    that folder, from inside a folder it moves there.
+  - **Take off iniswap** (top left, under your character, or the X on the courtroom's Wardrobe button) goes back to your own
     character.
   - **Add**: type folder names (one per line or comma-separated; names the server has no slot for become
     iniswaps), or tick them from the server's list.
-  - **Character Select ★** saves or removes a character in one click.
-  - **Settings ▸ General ▸ Wardrobe**: font (with suggestions from your installed fonts), text size, name placement,
-    what a click does, and the highlight colour. Icons are Character Select's size, 64 px, in both views.
+  - The **★** on the server's characters and iniswaps saves or removes one in one click.
+  - **Settings ▸ General ▸ Wardrobe**: font (with suggestions from your installed fonts), text size, which list it
+    opens on (the server's characters or your favourites), name placement, what a click does, and the highlight colour. Icons are 64 px in both views.
 - **Settings export/import**: Export writes the complete preferences
   file (knobs, favorites, wardrobes, keybinds, learned formats) beside
   the exe; Import = arm the button and drop the .json — applied on
