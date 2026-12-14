@@ -8,6 +8,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui/wardrobe"
@@ -407,6 +408,24 @@ func TestShowTakenHidesOtherPlayersCharactersOnly(t *testing.T) {
 	a.ward.rosterRev++ // what EventCharsUpdated does
 	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix"}) {
 		t.Errorf("after Godot was taken: %v", got)
+	}
+}
+
+// The characters come before the server says it is done. A frame drawn in between must not leave the list empty.
+func TestCharactersShowOnceTheServerIsDone(t *testing.T) {
+	a := charSelectApp(t)
+	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "hdid")
+	receive := func(header string, fields ...string) {
+		a.sess.HandlePacket(protocol.Packet{Header: header, Fields: fields})
+		a.ward.rosterRev++ // what EventCharsUpdated does
+	}
+	receive("SC", "Phoenix", "Maya")
+	if got := shownChars(a); len(got) != 0 {
+		t.Fatalf("shown before the server is done: %v", got)
+	}
+	a.sess.HandlePacket(protocol.Packet{Header: "DONE"})
+	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix", "Maya"}) {
+		t.Errorf("shown after the server is done: %v", got)
 	}
 }
 

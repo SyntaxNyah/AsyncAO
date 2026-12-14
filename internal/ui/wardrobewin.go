@@ -67,6 +67,7 @@ type wardrobeViewKey struct {
 	me         int
 	hideTaken  bool
 	serverList int
+	isReady    bool
 }
 
 type wardrobeListFetch struct {
@@ -432,7 +433,7 @@ func (a *App) refreshWardrobeView() {
 	key := wardrobeViewKey{
 		source: w.source, sort: w.sort, reverse: w.reverse, folder: w.folder, search: w.search,
 		sess: a.sess, rosterRev: w.rosterRev, me: protocol.UnpairedCharID,
-		hideTaken: !a.charShowTaken, serverList: len(w.serverList),
+		hideTaken: !a.charShowTaken, serverList: len(w.serverList), isReady: a.charSelectReady(),
 	}
 	if w.store != nil {
 		key.rev = w.store.Rev()
@@ -455,7 +456,7 @@ func (a *App) refreshWardrobeView() {
 	list := w.serverList
 	if w.source == wardrobe.SourceCharacters {
 		list = nil
-		if a.charSelectReady() {
+		if key.isReady {
 			list = make([]string, len(a.sess.Chars))
 			for i := range a.sess.Chars {
 				list[i] = a.sess.Chars[i].Name
