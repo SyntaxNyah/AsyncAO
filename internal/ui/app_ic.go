@@ -13,7 +13,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
-	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -1252,15 +1251,4 @@ func hostOfURL(u string) string {
 		return rest[:j]
 	}
 	return rest
-}
-
-func tierColor(e network.ServerEntry) sdl.Color {
-	switch e.Security() {
-	case network.SecurityWSS:
-		return ColTierGreen
-	case network.SecurityWS:
-		return ColTierYellow
-	default:
-		return ColTierBlack
-	}
 }

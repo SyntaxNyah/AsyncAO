@@ -187,15 +187,12 @@ func (a *App) rebuildBgList() {
 	a.bgPick.pages = nil
 }
 
-// requestBackground applies a pick: a live session asks the server via /bg; rehearsal applies it locally.
+// requestBackground applies a pick: a live session asks the server via /bg; without one it applies locally.
 func (a *App) requestBackground(name string) {
 	if name == "" {
 		return
 	}
-	if a.rehearsal || a.sess == nil {
-		if a.sess != nil {
-			a.sess.Background = name
-		}
+	if a.sess == nil {
 		if a.room != nil {
 			a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: name})
 		}
@@ -228,9 +225,6 @@ func (a *App) drawBgPanel(w, h int32) {
 	c.LabelClipped(panel.X+pad, y+4, 300, "Current: "+cur, ColAccent)
 	if a.bgPick.sel != "" {
 		label := "Change to '" + clampLine(a.bgPick.sel) + "' (/bg)"
-		if a.rehearsal {
-			label = "Show '" + clampLine(a.bgPick.sel) + "' (local)"
-		}
 		bw := c.TextWidth(label) + 24
 		if c.Button(sdl.Rect{X: panel.X + panel.W - pad - bw, Y: y, W: bw, H: btnH}, label) {
 			a.requestBackground(a.bgPick.sel)

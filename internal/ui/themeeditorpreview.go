@@ -91,7 +91,7 @@ type editorPreview struct {
 	sel  [themeSelCap]editTarget
 	selN int
 
-	// wasOffline is the manager's offline flag as found, so a preview inside rehearsal leaves rehearsal offline.
+	// wasOffline is the manager's offline flag as found, so that leaving the preview puts it back.
 	wasOffline bool
 
 	// rest counts down between plays in the demo's own dt, so a slowed frame lengthens the pause instead of skipping
@@ -121,7 +121,6 @@ func (a *App) enterEditorPreview() {
 	// NewRehearsalSession is the offline session: Ready, no transport, no characters, discarded sends.
 	// Origin "" names no host.
 	p.state.sess = courtroom.NewRehearsalSession("", nil)
-	p.state.rehearsal = true
 	p.state.urls = courtroom.NewURLBuilder("")
 	p.state.serverName = editorPreviewShowname
 	// A viewing room under the author's own preferences, so ReduceMotion still reaches it.

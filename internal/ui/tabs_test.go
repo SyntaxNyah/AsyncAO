@@ -1163,7 +1163,7 @@ func TestTabBackgroundRouting(t *testing.T) {
 
 // TestCollectOpenTabs pins the restore-on-launch snapshot (M7): the live active
 // tab comes from the session fields, parked tabs from their stored state, in
-// order, and dead / rehearsal / blank-URL / duplicate-URL slots are skipped.
+// order, and dead / blank-URL / duplicate-URL slots are skipped.
 func TestCollectOpenTabs(t *testing.T) {
 	a := &App{activeTab: 1}
 	a.serverName = "Active"
@@ -1172,7 +1172,6 @@ func TestCollectOpenTabs(t *testing.T) {
 		{state: sessionState{serverName: "Parked", serverKey: "wss://parked:2096"}},
 		{}, // index 1 = the active tab (its session lives in a.sessionState)
 		{state: sessionState{serverName: "Dead", serverKey: "wss://dead:2096"}, dead: true},
-		{state: sessionState{serverName: "Reh", serverKey: "wss://reh:2096", rehearsal: true}},
 		{state: sessionState{serverName: "NoURL"}},                               // blank URL → skipped
 		{state: sessionState{serverName: "Dup", serverKey: "wss://active:2096"}}, // dup of active
 	}

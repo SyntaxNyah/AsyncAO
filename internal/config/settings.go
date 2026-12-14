@@ -135,6 +135,8 @@ type Settings struct {
 	CatchUpThreshold       int                  `json:"catchUpThreshold"`
 	MultiTabCap            int                  `json:"multiTabCap"`
 	RestoreTabs            bool                 `json:"restoreTabs"`
+	PublicServersFirst     bool                 `json:"publicServersFirst,omitempty"`
+	ServerVisits           []ServerVisit        `json:"serverVisits,omitempty"`
 	VolStripOn             bool                 `json:"volStripOn"`
 	ChangelogSeen          string               `json:"changelogSeenVersion,omitempty"`
 	SpriteLoadModeVal      int                  `json:"spriteLoadMode"`

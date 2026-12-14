@@ -182,9 +182,6 @@ type sessionState struct {
 	// themeBound is this server's bound theme ("" = the global pick);
 	// themeBound is this server's bound theme ("" = the global pick); it wins in applyThemeAsync.
 	themeBound string
-	// rehearsal marks the offline cached-asset browser; the manager's network access is closed while set, so it never
-	// parks.
-	rehearsal bool
 
 	// --- char select ---
 	charSearch string

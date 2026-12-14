@@ -1,44 +1,40 @@
-# Lobby, server phone book & direct connect
+# Server list
 
-## The list
+This is the first screen. It shows your saved servers, the public list, and lets you connect by address.
 
-The lobby merges your **server phone book** with the live master list.
-Every row shows the server's name, player count, security tier and — on
-hover — its full **description** at the bottom of the screen. Descriptions
-come straight from the master list and are saved into your phone book when
-you star a server, so they stay visible even if the master list is down.
+- **Click** a server to read about it. A second click, **Enter** or the **Join** button joins it.
+- The number on the right is how many players are on it.
+- Type to search. The search looks at names, texts and addresses.
+- The button at the top right loads the list again.
 
-Color tiers:
-
-| Color | Meaning |
+| Shield | Meaning |
 |---|---|
-| 🟩 Green | `wss` (TLS WebSocket) — the fastest and secure (https) |
-| 🟨 Yellow | plain `ws` only — joinable, but the connection is unencrypted |
-| ⬛ Black (bottom) | legacy TCP only — **not supported**; server owners should upgrade their software to WebSockets if they want people to join |
+| Green, filled | The connection is encrypted (`wss`). |
+| Yellow, empty | The connection is not encrypted (`ws`). You can still join. |
 
-Sort order: ★ favorites first, then joinable servers by player count,
-legacy always pinned to the bottom under a NOT SUPPORTED banner.
+Some servers only take old connections, which AsyncAO cannot make. They are hidden; tick
+**Show incompatible** to see them. Their owners find a guide there under **Is one of these yours?**
 
-## Phone book (favorites)
+## Saved servers
 
-- Click the ★ on any row to save it (name, address **and description**) or
-  remove it.
-- Favorites pin to the very top and survive restarts.
-- Private servers saved via direct connect live here too.
+- The star saves a server or removes it.
+- Drag saved servers to reorder them, or press **Alt+Up** and **Alt+Down**.
+- **Share saved servers** copies them as text for a friend, or adds the ones a friend sent you.
+- **Settings ▸ General ▸ Server list** puts the saved or the public servers first.
 
-## Direct connect
+## Connect by address
 
-Type any of these into the direct-connect box:
+The last rows of the saved servers have **Connect by address**, for servers that are not in the list:
 
 ```
-51.81.186.2:27014          → connects as ws:// (tick "TLS (wss)" for wss://)
+51.81.186.2:27014          → connects as ws:// (tick "Encrypted" for wss://)
 my.private.server:50001
 ws://host:port
 wss://host:port
 ```
 
-The port is required. Tick **Save to phone book** to keep it. This is how
-you join private servers that never appear on the master list.
+The port is required. Give the server a name to save it. To change or remove it later, click it and
+press **Edit**.
 
 ## Character select
 

@@ -667,7 +667,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	const wantURL = "ws://127.0.0.1:1"
 	a.screen = ScreenLobby
 	a.servers = []network.ServerEntry{{Name: "Refuser", IP: "127.0.0.1", WSPort: 1}}
-	a.selServer = 0
+	a.lobby.mark(wantURL)
 	a.ctx.focusID = "" // the arrow/Enter block only runs when no field holds the caret
 	// Arm the on-open auto-refresh's cap. lastLobbyRefreshAt is zero in a fresh fixture,
 	// which lobbyAutoRefreshDue reads as "maximally due", and a real master-list fetch
@@ -686,7 +686,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	}
 
 	a.closeServerNotice()
-	a.selServer = 0
+	a.lobby.mark(wantURL)
 	a.ctx.focusID = ""
 	driveEnter(a)
 	if a.dial == nil || a.dial.url != wantURL {

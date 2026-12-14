@@ -32,7 +32,7 @@ var themeReportGaps = [...]struct {
 }{
 	{
 		on: func(s *theme.Sidecar) bool { return s.Import.LobbyDesign },
-		line: "this theme ships a lobby_design.ini — AsyncAO's lobby is a phone book, not AO2's, " +
+		line: "this theme ships a lobby_design.ini — AsyncAO has its own server list, " +
 			"so its rects are preserved but not applied",
 	},
 	{

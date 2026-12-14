@@ -33,8 +33,9 @@ func (a *App) Connect(name, wsURL string) {
 // pendingDial is the one dial in progress; nothing about the session changes until it finishes.
 type pendingDial struct {
 	name, url string
-	// label is the lobby line, built once because the lobby draws every frame.
-	label string
+	// label is the line at the bottom of the server list, built once because the list draws every frame.
+	label     string
+	startedAt time.Time
 	// retry marks an auto-reconnect attempt, so its result drives the backoff.
 	retry  bool
 	cancel context.CancelFunc
@@ -63,7 +64,7 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
 		ctx, cancel = context.WithTimeout(context.Background(), timeout)
 	}
 	d := &pendingDial{
-		name: name, url: wsURL, label: "Connecting to " + name + "…", retry: retry,
+		name: name, url: wsURL, label: "Joining " + name + ". Press the button again or Escape to stop.", startedAt: a.now(), retry: retry,
 		cancel: cancel, res: make(chan dialResult, 1),
 	}
 	a.dial = d
@@ -250,6 +251,7 @@ func (a *App) connectWith(name, wsURL string, conn *protocol.Conn, err error) {
 	// attempt doesn't burn the one-shot carry. No-ops unless wsURL matches the server the carry was captured from.
 	a.applySessionCarryIfPending(wsURL)
 	a.attachSession(conn, courtroom.NewSession(a.senderFor(conn), hdid(wsURL)))
+	a.enterFromServerList()
 }
 
 // pumpTabRestore reconnects remembered tabs one dial at a time, each on a short budget, so tabs reopen in order.
@@ -263,12 +265,12 @@ func (a *App) pumpTabRestore() {
 }
 
 // collectOpenTabs snapshots the open server tabs (name + ws URL) for restore-on-launch: the active tab from the session
-// fields, parked tabs from their stored state. Skips rehearsal, dead and blank-URL tabs and dedups by URL.
+// fields, parked tabs from their stored state. Skips dead and blank-URL tabs and dedups by URL.
 func (a *App) collectOpenTabs() []config.OpenTab {
 	out := make([]config.OpenTab, 0, len(a.tabs))
 	seen := make(map[string]struct{}, len(a.tabs))
-	add := func(name, url string, dead, rehearse bool) {
-		if dead || rehearse || url == "" {
+	add := func(name, url string, dead bool) {
+		if dead || url == "" {
 			return
 		}
 		if _, dup := seen[url]; dup {
@@ -279,9 +281,9 @@ func (a *App) collectOpenTabs() []config.OpenTab {
 	}
 	for i, t := range a.tabs {
 		if i == a.activeTab {
-			add(a.serverName, a.serverKey, false, a.rehearsal)
+			add(a.serverName, a.serverKey, false)
 		} else {
-			add(t.state.serverName, t.state.serverKey, t.dead, t.state.rehearsal)
+			add(t.state.serverName, t.state.serverKey, t.dead)
 		}
 	}
 	return out
@@ -314,9 +316,6 @@ func (a *App) Disconnect() {
 		a.musicAwaitURL = ""            // stream stopped: drop any pending un-duck (invariant: stopped ⇒ no await)
 		a.musicAwaitSince = time.Time{} // and its timeout stamp
 	}
-	if a.rehearsal {
-		a.d.Manager.SetOffline(false)
-	}
 	if a.notebook != nil {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(a.notebook)
 	}
@@ -332,14 +331,14 @@ func (a *App) Disconnect() {
 		a.d.Viewport.PurgePostFX()      // #10: free the cached retro-overlay textures
 	}
 	// Remember which server dropped so the lobby's Reconnect and auto-reconnect target it even with other tabs
-	// connected (lastConn* is global). Guarded on a live socket so rehearsal or a dead tab can't claim a phantom
+	// connected (lastConn* is global). Guarded on a live socket so a dead tab can't claim a phantom
 	// target.
 	if a.conn != nil {
 		a.lastConnName, a.lastConnURL = a.serverName, a.serverKey
 	}
 	a.closeActiveTab()
 	a.resetSessionState()
-	a.selServer, a.descLines = -1, nil
+	a.lobby.mark("") // Enter must not join a server nobody picked
 	a.bgPick.show = false
 	// Drain in-flight fetches so stale payloads can't land later.
 	select {
@@ -641,13 +640,8 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			a.prefetchCharIcons()
 			a.sendCasingPrefs()
 			a.prewarmServer()
-			// Remember enough to rehearse this server offline later.
 			a.d.Prefs.RememberServerOrigin(a.serverKey, a.sess.AssetURL)
-			names := make([]string, len(a.sess.Chars))
-			for i := range a.sess.Chars {
-				names[i] = a.sess.Chars[i].Name
-			}
-			a.d.Prefs.RememberServerChars(a.serverKey, names)
+			a.d.Prefs.RememberServerVisit(a.serverKey, a.serverName, a.now())
 			a.autoLoginOnReady()
 		case courtroom.EventBackground:
 			// Remember it for next visit's pre-warm; the room still consumes the event below.
@@ -1033,7 +1027,7 @@ func (a *App) logHostLists() {
 // rebuildAssetOrigin wires the URL builder to local mounts or the server's
 // asset URL, in that priority (the no-streaming checkbox wins).
 func (a *App) rebuildAssetOrigin() {
-	// Deferred and first: this function has four exits (local-mode, no-asset-URL error, rehearsal, normal tail), and
+	// Deferred and first: this function has three exits (local-mode, no-asset-URL error, normal tail), and
 	// the folders need the origin the body installs. This is the one funnel settings.go routes mount changes through.
 	defer a.applyFolders()
 	// Cache the local:// origin the evidence panel's "stream from server" toggle reads local images from ("" when no
@@ -1059,9 +1053,6 @@ func (a *App) rebuildAssetOrigin() {
 		return
 	}
 	a.installAssetOrigin(origin)
-	if a.rehearsal {
-		return // offline: no DNS warm, no manifest fetch
-	}
 	a.applyAssetHosts()
 	if host := hostOfURL(origin); host != "" {
 		a.d.Client.PreResolve(context.Background(), strings.Split(host, ":")[0])
@@ -1069,44 +1060,8 @@ func (a *App) rebuildAssetOrigin() {
 	a.fetchManifestAsync()
 }
 
-// rehearsalBadge labels the offline mode in the courtroom viewport.
-const rehearsalBadge = "REHEARSAL — offline, nothing sends"
-
-// startRehearsal enters the offline cached-asset browser for a previously visited server: the remembered characters and
-// asset origin, with the manager's network gate closed. Disconnect or any connect exits the mode.
-func (a *App) startRehearsal(name, key string, info config.ServerWarmInfo) {
-	a.parkActive()
-	if !a.allocateTab() {
-		return
-	}
-	a.resetSessionState()
-	a.serverName = name + " (rehearsal)"
-	a.serverKey = key
-	a.connAt = time.Now()
-	a.rehearsal = true
-	a.d.Manager.SetOffline(true)
-	a.sess = courtroom.NewRehearsalSession(info.Origin, info.Chars)
-	a.rebuildAssetOrigin()
-	a.refreshShownameKeys()
-	a.refreshICPhraseKeys()
-	a.themeBound = info.Theme // rehearsal wears the server's bound theme too
-	a.ensureThemeForSession()
-	a.resetWardrobeForSession()
-	a.screen = ScreenCharSelect
-	ch := a.notebookRes
-	go func(k string) {
-		if nb, err := config.LoadNotebook(k); err == nil {
-			select {
-			case ch <- notebookLoad{key: k, nb: nb}:
-			default:
-			}
-		}
-	}(key)
-	a.pushDebug("rehearsal: offline browse of " + name + " (cached assets only)")
-}
-
-// pickCharacter routes a char-select pick: live sessions ask the server (CC -> PV -> EventCharPicked); rehearsal
-// resolves locally, since no PV arrives offline.
+// pickCharacter routes a char-select pick: live sessions ask the server (CC -> PV -> EventCharPicked); an offline
+// one resolves locally, since no PV arrives.
 func (a *App) pickCharacter(idx int) {
 	// Log the char_id we put on the wire in CC, to compare with the server-assigned id logged at EventCharPicked.
 	if idx >= 0 && idx < len(a.sess.Chars) {

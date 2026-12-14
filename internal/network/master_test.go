@@ -294,15 +294,6 @@ func TestAdaptiveTimeout(t *testing.T) {
 	}
 }
 
-func TestUnsupportedReasonMentionsUpgrade(t *testing.T) {
-	// The lobby copy must tell legacy server owners what to do.
-	for _, needle := range []string{"not supported", "upgrade", "WebSockets"} {
-		if !containsFold(UnsupportedReason, needle) {
-			t.Errorf("UnsupportedReason missing %q: %s", needle, UnsupportedReason)
-		}
-	}
-}
-
 func TestParseDirectAddress(t *testing.T) {
 	cases := []struct {
 		in     string
@@ -337,7 +328,7 @@ func TestDirectEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !e.Favorite || e.Security() != SecurityWSS || e.WebSocketURL() != "wss://hidden.example.com:2096" {
+	if e.Security() != SecurityWSS || e.WebSocketURL() != "wss://hidden.example.com:2096" {
 		t.Errorf("DirectEntry = %+v", e)
 	}
 	if e.Description != "Invite only." {
@@ -360,17 +351,18 @@ func TestMergeFavoritesAndSort(t *testing.T) {
 	if len(entries) != 6 {
 		t.Fatalf("entries = %d, want 6 (5 master + 1 direct)", len(entries))
 	}
-	// Favorites pinned to the very top, ahead of higher-player servers.
-	top2 := map[string]bool{entries[0].Name: true, entries[1].Name: true}
-	if !top2["Killing Fever Online"] || !top2["Secret Hideout"] {
-		t.Errorf("top of list = %v, want both favorites first", names(entries)[:3])
+	want := map[string]ServerEntry{
+		"Killing Fever Online": {SavedAs: "ws://135.148.43.158:50000", Listed: true},
+		"Secret Hideout":       {SavedAs: "wss://secret.example.com:443"},
 	}
-	if !entries[0].Favorite || !entries[1].Favorite {
-		t.Error("top entries not flagged favorite")
+	for _, e := range entries {
+		if w := want[e.Name]; e.SavedAs != w.SavedAs || (w.SavedAs != "" && e.Listed != w.Listed) {
+			t.Errorf("%s: saved as %q, listed %v; want %q, %v", e.Name, e.SavedAs, e.Listed, w.SavedAs, w.Listed)
+		}
 	}
 	for _, e := range entries {
 		if e.Name == "Secret Hideout" && e.Description != "Invite only." {
-			t.Errorf("phone-book description lost in merge: %+v", e)
+			t.Errorf("saved description lost in merge: %+v", e)
 		}
 		if e.Name == "Killing Fever Online" && e.Description == "" {
 			t.Error("master-list description lost on a starred server")
@@ -380,28 +372,4 @@ func TestMergeFavoritesAndSort(t *testing.T) {
 	if entries[len(entries)-1].Joinable() || entries[len(entries)-2].Joinable() {
 		t.Errorf("bottom of list = %v, want the two legacy servers", names(entries))
 	}
-}
-
-func containsFold(haystack, needle string) bool {
-	h, n := []rune(haystack), []rune(needle)
-	for i := 0; i+len(n) <= len(h); i++ {
-		match := true
-		for j := range n {
-			a, b := h[i+j], n[j]
-			if 'A' <= a && a <= 'Z' {
-				a += 'a' - 'A'
-			}
-			if 'A' <= b && b <= 'Z' {
-				b += 'a' - 'A'
-			}
-			if a != b {
-				match = false
-				break
-			}
-		}
-		if match {
-			return true
-		}
-	}
-	return false
 }

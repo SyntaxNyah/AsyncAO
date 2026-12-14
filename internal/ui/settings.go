@@ -923,6 +923,8 @@ func (a *App) settingsDesc(pad, y int32, text string, col sdl.Color) int32 {
 	return y
 }
 
+var serversFirstLabels = []string{"Saved servers", "Public servers"}
+
 func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	c := a.ctx
 	pad := a.formX // rebase every pad-relative box into the content card
@@ -1357,6 +1359,16 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RestoreTabs = next })
 	}
 	y += 30
+	y = a.settingsSection(y, w, "Server list")
+	c.Label(pad, y+4, "Show first:", ColText)
+	first := 0
+	if a.d.Prefs.Load().PublicServersFirst {
+		first = 1
+	}
+	if next, changed := c.Dropdown("serversfirst", sdl.Rect{X: pad + 130, Y: y, W: 200, H: btnH}, serversFirstLabels, first); changed {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.PublicServersFirst = next == 1 })
+	}
+	y += 34
 	y = a.settingsSection(y, w, "Master list")
 	// Master list override (blank = official). Refresh in the lobby applies.
 	c.Label(pad, y+4, "URL:", ColTextDim)

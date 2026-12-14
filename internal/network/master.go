@@ -67,8 +67,10 @@ type ServerEntry struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 
-	// Favorite pins the entry to the top; favorites missing from the master list come from DirectEntry.
-	Favorite bool `json:"-"`
+	// SavedAs is the address the player saved the server under, "" when it is not saved.
+	SavedAs string `json:"-"`
+	// Listed is false for a saved server that is not on the master list.
+	Listed bool `json:"-"`
 }
 
 // DirectEntry synthesizes an entry for a server not on the master list.
@@ -77,7 +79,7 @@ func DirectEntry(name, wsURL, description string) (ServerEntry, error) {
 	if err != nil {
 		return ServerEntry{}, err
 	}
-	e := ServerEntry{IP: host, Name: name, Description: description, Favorite: true}
+	e := ServerEntry{IP: host, Name: name, Description: description}
 	if scheme == "wss" {
 		e.WSSPort = port
 	} else {
@@ -114,9 +116,6 @@ func (e ServerEntry) WebSocketURL() string {
 		return ""
 	}
 }
-
-// UnsupportedReason is the lobby message for black-tier entries.
-const UnsupportedReason = "Legacy TCP servers are not supported. Server owners should upgrade their software to WebSockets if they want people to join."
 
 // ParseDirectAddress keeps ws:// and wss://, and gives "host:port" ws:// (wss:// when secure); the port is
 // required, as AO servers have no conventional default.
@@ -277,7 +276,7 @@ func FetchServerLists(ctx context.Context, sockets *netproxy.Factory, urls []str
 	return merged, nil
 }
 
-// SortServers puts favorites first, then joinable servers by player count and name, and legacy TCP last.
+// SortServers puts joinable servers first, by player count and name, and legacy TCP last.
 func SortServers(entries []ServerEntry) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
@@ -286,9 +285,6 @@ func SortServers(entries []ServerEntry) {
 		if aLegacy != bLegacy {
 			return bLegacy // joinable before legacy
 		}
-		if !aLegacy && a.Favorite != b.Favorite {
-			return a.Favorite // stars float joinable favorites to the top
-		}
 		if a.Players != b.Players {
 			return a.Players > b.Players
 		}
@@ -296,36 +292,27 @@ func SortServers(entries []ServerEntry) {
 	})
 }
 
-// MergeFavorites flags phone book entries and appends missing favorites; the live description wins.
+// MergeFavorites marks the saved servers among the master list's entries and adds the others at the end.
 func MergeFavorites(entries []ServerEntry, favs []config.FavoriteServer) []ServerEntry {
-	byURL := make(map[string]config.FavoriteServer, len(favs))
-	for _, f := range favs {
-		byURL[f.URL] = f
-	}
-	seen := map[string]struct{}{}
+	listed := make(map[string]int, 2*len(entries))
 	for i := range entries {
-		url := entries[i].WebSocketURL()
-		if url == "" {
-			continue
+		e := &entries[i]
+		e.Listed = true
+		if url := e.WebSocketURL(); url != "" {
+			listed[url] = i
 		}
-		if _, ok := byURL[url]; ok {
-			entries[i].Favorite = true
-			seen[url] = struct{}{}
-		}
-		// A favorite may use the plain ws URL while the list now advertises wss too, so match the ws form as well.
-		if entries[i].WSPort > 0 {
-			alt := "ws://" + entries[i].IP + ":" + strconv.Itoa(entries[i].WSPort)
-			if _, ok := byURL[alt]; ok {
-				entries[i].Favorite = true
-				seen[alt] = struct{}{}
-			}
+		// A server may have been saved under its plain ws URL while the list now has wss too.
+		if e.WSPort > 0 {
+			listed["ws://"+e.IP+":"+strconv.Itoa(e.WSPort)] = i
 		}
 	}
-	for url, fav := range byURL {
-		if _, ok := seen[url]; ok {
+	for _, fav := range favs {
+		if i, ok := listed[fav.URL]; ok {
+			entries[i].SavedAs = fav.URL
 			continue
 		}
-		if e, err := DirectEntry(fav.Name, url, fav.Description); err == nil {
+		if e, err := DirectEntry(fav.Name, fav.URL, fav.Description); err == nil {
+			e.SavedAs = fav.URL
 			entries = append(entries, e)
 		}
 	}

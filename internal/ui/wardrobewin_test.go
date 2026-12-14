@@ -217,7 +217,7 @@ func TestWardrobeWearWithEveryCharacterTakenWearsNothing(t *testing.T) {
 	}
 }
 
-// wardrobeClickTestApp is a rehearsal App whose pointer rests on a Wardrobe card; slot 1 (Maya) is free.
+// wardrobeClickTestApp is an offline App whose pointer rests on a Wardrobe card; slot 1 (Maya) is free.
 func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	t.Helper()
 	const charINILoads = 2

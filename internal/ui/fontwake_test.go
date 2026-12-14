@@ -32,7 +32,7 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 	drainWake() // start from an empty queue
 
 	c := &Ctx{}
-	c.noteScript("★ Phone Book")
+	c.noteScript("★ Saved")
 	if !drainWake() {
 		t.Error("a label asking for the fallback faces did not wake the loop")
 	}
@@ -72,7 +72,7 @@ func TestSkipFrameRendersPendingFontWork(t *testing.T) {
 		t.Fatal("precondition: a static lobby must skip")
 	}
 
-	a.ctx.noteScript("★ Phone Book")
+	a.ctx.noteScript("★ Saved")
 	if a.SkipFrame(true, false) {
 		t.Error("a label's font request did not get a frame to start the load")
 	}
@@ -82,7 +82,7 @@ func TestSkipFrameRendersPendingFontWork(t *testing.T) {
 	if !a.SkipFrame(true, false) {
 		t.Error("with the request taken, the static lobby must skip again")
 	}
-	a.ctx.noteScript("★ Phone Book")
+	a.ctx.noteScript("★ Saved")
 	if !a.SkipFrame(true, false) {
 		t.Error("the request was raised a second time — on a machine without the faces the loop would never rest")
 	}

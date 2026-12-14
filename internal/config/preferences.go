@@ -668,7 +668,7 @@ type ServerWarmInfo struct {
 	CharKeys map[string]string `json:"charKeys,omitempty"`
 	// WardrobeFolder maps a lowercased wardrobe character to its folder; absent = unsorted.
 	WardrobeFolder map[string]string `json:"wardrobeFolder,omitempty"`
-	// Origin is the last asset URL; rehearsal mode rebuilds asset paths from it without connecting.
+	// Origin is the last asset URL.
 	Origin string `json:"origin,omitempty"`
 	// AssetHosts are the user's extra asset origins, asked in this order after Origin misses.
 	AssetHosts []string `json:"assetHosts,omitempty"`
@@ -678,7 +678,7 @@ type ServerWarmInfo struct {
 	AudioMusic  *int `json:"audioMusic,omitempty"`
 	AudioSFX    *int `json:"audioSFX,omitempty"`
 	AudioBlip   *int `json:"audioBlip,omitempty"`
-	// Chars is the last character list, for rehearsal char select.
+	// Chars was the character list of the rehearsal mode, which is gone. Only old settings files have it.
 	Chars []string `json:"chars,omitempty"`
 	// Backgrounds seeds the picker and slideshow instantly on connect, until a fresh autoindex fetch refreshes it.
 	Backgrounds []string `json:"backgrounds,omitempty"`
@@ -753,10 +753,7 @@ func sanitizeMacros(in []MacroSpec) []MacroSpec {
 // CommandFavouritesCap bounds the starred slash commands.
 const CommandFavouritesCap = 128
 
-// WarmCharsCap bounds one server's character list, covering 4000-char servers at about 60 KiB of JSON.
-const WarmCharsCap = 4096
-
-// WarmBgsCap matches WarmCharsCap; big servers have comparable background counts.
+// WarmBgsCap bounds one server's background list, at about 60 KiB of JSON.
 const WarmBgsCap = 4096
 
 const WarmFriendsCap = 256
@@ -766,11 +763,18 @@ const WarmIgnoredCap = 256
 // serverWarmCap bounds the per-server table; when full, new servers don't record until entries are cleared.
 const serverWarmCap = 64
 
-// FavoriteServer is a phone-book entry; Description keeps it informative when the master list is unreachable.
+// FavoriteServer is a saved server; Description keeps it informative when the master list is unreachable.
 type FavoriteServer struct {
 	Name        string `json:"name"`
 	URL         string `json:"url"`
 	Description string `json:"description,omitempty"`
+}
+
+// ServerVisit is the last time a server let us in, in Unix seconds.
+type ServerVisit struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	At   int64  `json:"at"`
 }
 
 // OpenTab is a remembered tab for restore-on-launch.
@@ -1035,10 +1039,11 @@ func (p *AssetPreferences) saverLoop() {
 
 // resetContentFields names the content fields ResetSettings keeps, keyed by Go field name.
 var resetContentFields = map[string]bool{
-	"Favorites":          true, // saved servers (phone book)
+	"Favorites":          true, // saved servers
 	"Wardrobe":           true, // legacy flat wardrobe
 	"EmoteFavs":          true, // per-character favourited emotes
 	"ServerWarm":         true, // per-server: char/bg/wardrobe/folders/LOGINS/friends
+	"ServerVisits":       true,
 	"UserMacros":         true,
 	"CommandFavourites":  true,
 	"CallWordList":       true,
@@ -2087,16 +2092,19 @@ func (p *AssetPreferences) SetServerAudioVolumes(key string, master, music, sfx,
 	})
 }
 
-// RememberServerChars records the list for rehearsal mode, capped.
-func (p *AssetPreferences) RememberServerChars(key string, chars []string) {
-	if len(chars) == 0 {
+// ServerVisitsCap bounds the remembered visits; the oldest one makes room.
+const ServerVisitsCap = 100
+
+// RememberServerVisit puts a server that let us in at the front of the visits.
+func (p *AssetPreferences) RememberServerVisit(url, name string, at time.Time) {
+	if url == "" {
 		return
 	}
-	if len(chars) > WarmCharsCap {
-		chars = chars[:WarmCharsCap]
-	}
-	copied := cloneStrings(chars)
-	p.rememberServer(key, func(w *ServerWarmInfo) { w.Chars = copied })
+	p.Update(func(sn *Settings) {
+		kept := slices.DeleteFunc(sn.ServerVisits, func(v ServerVisit) bool { return v.URL == url })
+		kept = slices.Insert(kept, 0, ServerVisit{Name: name, URL: url, At: at.Unix()})
+		sn.ServerVisits = kept[:min(len(kept), ServerVisitsCap)]
+	})
 }
 
 // RememberServerBackgrounds caches the list so the next session's picker seeds instantly, capped.
@@ -3769,7 +3777,7 @@ func (p *AssetPreferences) RemoveFavorite(url string) {
 	})
 }
 
-// ExportFavoritesJSON marshals the phone book as shareable JSON.
+// ExportFavoritesJSON marshals the saved servers as shareable JSON.
 func (p *AssetPreferences) ExportFavoritesJSON() ([]byte, error) {
 	return json.MarshalIndent(p.Load().FavoriteServers(), jsonMarshalPrefix, jsonMarshalIndent)
 }

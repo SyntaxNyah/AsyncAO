@@ -100,6 +100,8 @@ func fontSetLabel(c *Ctx, font *ttf.Font) (name string, slot, slotOf int) {
 		return "log", idx, len(s.fonts)
 	case &c.chromeSet:
 		return "chrome", idx, len(s.fonts)
+	case &c.listSet:
+		return "list", idx, len(s.fonts)
 	}
 	for i := range c.themeElemSets {
 		if s == &c.themeElemSets[i] {

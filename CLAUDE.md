@@ -20,7 +20,7 @@ millisecond counts** (lock-free hot paths, three cache tiers, zero-allocation
 render loop, every cache capped). Plus full AO2 ≥ 2.6/2.8 **pairing**.
 
 WebSocket-only. **Legacy raw-TCP AO servers are deliberately unsupported** —
-the lobby shows them black, pinned to the bottom, with an upgrade note. Never
+the server list hides them unless asked, with a guide for their owners. Never
 add TCP framing back.
 
 ## Hard rules (violations get rejected — spec §17, kept in force)
@@ -155,7 +155,7 @@ heap corruption.
 | `internal/metrics` | 1 Hz sampler (heap, GC p99, hit rates), cold-load report | no |
 | `internal/sdl`, `ttf`, `mix` | our cgo binding to SDL3, SDL3_ttf and SDL3_mixer (Go-style names, Rect/event/display conversion at the boundary); `mix.Decoder` reads a Go reader, for music decoded off the main thread | **yes** |
 | `internal/render` | TextureStore (T1), viewport compositor, message raster, upload pump, SDL3_mixer audio | **yes** |
-| `internal/ui` | immediate-mode kit + screens (lobby/phone book, char select, courtroom, settings, about) | **yes** |
+| `internal/ui` | immediate-mode kit + screens (server list, char select, courtroom, settings, about) | **yes** |
 | `internal/ui/wardrobe` | what the Wardrobe window lists: filtering, sorting and grouping saved characters, and parsing the server's `iniswaps.ini` | no |
 | `internal/platform`, `platform/host` | what the machine is and can do (no SDL); process setup, SDL startup, hardware and shutdown (host only) | host only |
 | `internal/platform/toast` | desktop notifications: WinRT toasts under AsyncAO's own AppUserModelID and icon on Windows, none elsewhere until SDL 3.6 | no |

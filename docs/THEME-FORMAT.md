@@ -572,7 +572,7 @@ Provenance, written by convert-to-editable-copy. Never authored by hand.
 | `derived_hash` | a hash of the original |
 | `subthemes` | subtheme folders found in the original |
 | `per_misc` | the original used per-character `misc/` scaling — recorded, not applied |
-| `lobby_design` | the original shipped a `lobby_design.ini` — recorded, not applied (AsyncAO's lobby is a phone book, not AO2's lobby) |
+| `lobby_design` | the original shipped a `lobby_design.ini` — recorded, not applied (AsyncAO has its own server list) |
 
 ### `[x.<vendor>.*]` — the reserved vendor namespace
 

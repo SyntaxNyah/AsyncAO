@@ -160,6 +160,9 @@ type Ctx struct {
 	// Device-scaled siblings of chatSet/logSet; the logical sets stay the wrap/measure baseline.
 	chatSetDev fontSet
 	logSetDev  fontSet
+	// listSet and its device sibling are the larger text of the server list.
+	listSet    fontSet
+	listSetDev fontSet
 	// The chrome set: the same chain headed by the chrome face, so plain labels can fall back to a covering face
 	// instead of drawing tofu. Built on the first non-ASCII chrome label.
 	chromeSet    fontSet
@@ -558,6 +561,11 @@ func (c *Ctx) ChatFontFor(pct int, text string) *ttf.Font {
 	return c.pickSet(&c.chatSet, pct, text)
 }
 
+// ListFont returns the server list's primary font at pct percent.
+func (c *Ctx) ListFont(pct int) *ttf.Font {
+	return c.fontsFor(&c.listSet, pct)[0]
+}
+
 // LogFont returns the log/OOC list primary font at pct percent.
 func (c *Ctx) LogFont(pct int) *ttf.Font {
 	return c.fontsFor(&c.logSet, pct)[0]
@@ -763,8 +771,8 @@ func (c *Ctx) coversFace(primary *ttf.Font, text string) bool {
 	return !ok || r.covered
 }
 
-// setPairCount is every (logical, device) pair: chat, log, chrome, plus one per theme-dressable element.
-const setPairCount = 3 + int(themeFontElemCount)
+// setPairCount is every (logical, device) pair: chat, log, chrome, list, plus one per theme-dressable element.
+const setPairCount = 4 + int(themeFontElemCount)
 
 // setPairs returns every pair in one place, so setOf, setIndexOf, Destroy and SetChromeFont can't miss a set.
 // A fixed array, walked only on raster-build paths and font swaps.
@@ -773,8 +781,9 @@ func (c *Ctx) setPairs() [setPairCount][2]*fontSet {
 	out[0] = [2]*fontSet{&c.chatSet, &c.chatSetDev}
 	out[1] = [2]*fontSet{&c.logSet, &c.logSetDev}
 	out[2] = [2]*fontSet{&c.chromeSet, &c.chromeSetDev}
+	out[3] = [2]*fontSet{&c.listSet, &c.listSetDev}
 	for i := 0; i < int(themeFontElemCount); i++ {
-		out[3+i] = [2]*fontSet{&c.themeElemSets[i], &c.themeElemSetsDev[i]}
+		out[4+i] = [2]*fontSet{&c.themeElemSets[i], &c.themeElemSetsDev[i]}
 	}
 	return out
 }
@@ -1013,7 +1022,7 @@ func (c *Ctx) SetChromeFont(data []byte) bool {
 	// Drop the sets before swapping: they may share c.font (the pct==100 path in fontsFor), and the close guards
 	// compare against the current c.font, so swapping first would close the shared face twice. Device sets share
 	// c.fontDev likewise.
-	for _, s := range []*fontSet{&c.chatSet, &c.logSet} {
+	for _, s := range []*fontSet{&c.chatSet, &c.logSet, &c.listSet} {
 		for _, f := range s.fonts {
 			if f != c.font && f != nil {
 				f.Close()
@@ -1021,7 +1030,7 @@ func (c *Ctx) SetChromeFont(data []byte) bool {
 		}
 		s.fonts, s.cover = nil, nil
 	}
-	for _, s := range []*fontSet{&c.chatSetDev, &c.logSetDev} {
+	for _, s := range []*fontSet{&c.chatSetDev, &c.logSetDev, &c.listSetDev} {
 		for _, f := range s.fonts {
 			if f != c.fontDev && f != nil {
 				f.Close()

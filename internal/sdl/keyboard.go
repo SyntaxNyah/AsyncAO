@@ -65,6 +65,8 @@ const (
 	K_F9        = C.SDLK_F9
 	K_F11       = C.SDLK_F11
 	K_HOME      = C.SDLK_HOME
+	K_PAGEDOWN  = C.SDLK_PAGEDOWN
+	K_PAGEUP    = C.SDLK_PAGEUP
 	K_END       = C.SDLK_END
 	K_LEFT      = C.SDLK_LEFT
 	K_RIGHT     = C.SDLK_RIGHT

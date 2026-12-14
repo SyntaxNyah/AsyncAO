@@ -52,47 +52,6 @@ const (
 	courtBottomFurnitureH int32 = 220
 )
 
-// The lobby header's right-hand utility cluster, laid out by a right-to-left cursor so it stays on screen at
-// config.MinWindowW.
-// The Phone Book toggle stays here: its label flips to "← All servers", and it is the phone-book page's only way back.
-const (
-	// lobbyUtilBtnW is the width when the window has room for the whole cluster.
-	lobbyUtilBtnW int32 = 110
-	// lobbyUtilBtnGap separates two buttons of the cluster.
-	lobbyUtilBtnGap int32 = 10
-	// lobbyUtilBtnMinW is the floor the shared-width shrink stops at, so a squeezed button still shows a few glyphs.
-	lobbyUtilBtnMinW int32 = 64
-	// lobbyUtilBtnCount must match the number of cursor steps in drawLobby. More buttons would squeeze the shared
-	// header row to nothing at config.MinWindowW, stranding What's New, so Refresh and Sort sit on their own strip.
-	lobbyUtilBtnCount int32 = 1
-	// lobbyDirectRowDropY is how far below the header the direct-connect row sits; lobbyListActionsDropY how far below
-	// that the Refresh strip sits; lobbyListActionW each button's width there. Named so lobbyListTop is the
-	// single source.
-	lobbyDirectRowDropY   int32 = 56
-	lobbyListActionsDropY int32 = 34
-	lobbyListActionW      int32 = 110
-	// lobbyListActionsGapY is the gap under the action strip.
-	lobbyListActionsGapY int32 = 8
-	// directConnectFieldID is named because the Servers menu focuses it from outside this file.
-	directConnectFieldID = "direct"
-)
-
-// The direct-connect row's sizes; Connect is the row's whole point, so it is the one control that may never leave the
-// window.
-const (
-	// dcFieldWMax is the input's comfortable width; dcFieldWMin is the squeeze floor, enough for "127.0.0.1:50001".
-	dcFieldWMax int32 = 280
-	dcFieldWMin int32 = 120
-	// dcGapPx is the gap between any two controls of the row.
-	dcGapPx int32 = 10
-	// dcConnectW is the Connect button's width.
-	dcConnectW int32 = 100
-	// dcLabelFull / dcLabelShort are the row's caption; a squeezed window gets the short one instead of losing the
-	// button.
-	dcLabelFull  = "Direct connect (ip:port, url:port, ws:// or wss://):"
-	dcLabelShort = "Direct connect:"
-)
-
 // previewOwnerMark is the mark for pushOverlayOwner: our publication, else the current registry depth, which suspends
 // nothing. A zero mark would suspend every rect in the registry.
 func (a *App) previewOwnerMark() int {
@@ -338,10 +297,7 @@ func (a *App) drawCourtroom(w, h int32) {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
 	}
-	a.handleHotkeys() // Ctrl-chords (shouts, pos, music, screenshot...)
-	if a.rehearsal {
-		c.Label(vp.X+8, vp.Y+8, rehearsalBadge, ColTierYellow)
-	}
+	a.handleHotkeys()                 // Ctrl-chords (shouts, pos, music, screenshot...)
 	a.drawChatOverlay(vp, true, w, h) // classic layout: the chatbox is a movable slot
 	a.drawOverlayChatLayer(vp)        // effects.ini layer=chat: over the chatbox (courtroom.cpp:3234-3237)
 	a.drawCourtOverlays(vp, nil)      // HP bars, clocks, badges, splashes

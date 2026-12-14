@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"errors"
 	"testing"
 	"time"
 
@@ -144,59 +143,29 @@ func TestLobbyEntryDrainsParkedFetch(t *testing.T) {
 	<-a.lobbyResult // reap the new (instantly failed) fetch so its goroutine is done
 }
 
-// TestPollLobbyFetchKeepsSelectionByIdentity pins that a landing refresh
-// re-matches the selected row by WebSocketURL in the re-sorted list instead of
-// wiping the selection — a background auto-refresh must not cancel the user's
-// click-1 or their Enter-to-join target — while a server that VANISHED from
-// the list still clears it (index carry-over through a re-sort could join a
-// different server, so identity is the only safe key).
-func TestPollLobbyFetchKeepsSelectionByIdentity(t *testing.T) {
-	a := testTabApp(t)
+// The mark stays on its server when a new list puts it in another place, and goes with a server that is gone.
+func TestNewListKeepsMark(t *testing.T) {
+	a, cleanup := stageServerList(t)
+	defer cleanup()
 	a.lobbyResult = make(chan lobbyFetch, 1)
-	alpha := network.ServerEntry{IP: "a.example", WSPort: 1001, Name: "Alpha", Players: 1}
-	beta := network.ServerEntry{IP: "b.example", WSPort: 1002, Name: "Beta", Players: 9}
-	a.servers = []network.ServerEntry{alpha, beta}
-	a.selServer = 1 // Beta
-	wantURL := beta.WebSocketURL()
-
-	// The new list still contains Beta (extra entry, different sort order).
+	beta := *serverEntry(t, a, "Beta")
+	a.lobby.mark(serverID(&beta))
+	marked := func() string {
+		a.layOutServers(testListW, false)
+		if row := a.lobby.row(a.lobby.sel); row != nil {
+			return row.entry.Name
+		}
+		return ""
+	}
 	gamma := network.ServerEntry{IP: "c.example", WSPort: 1003, Name: "Gamma", Players: 20}
-	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{gamma, alpha, beta}}
+	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{gamma, beta}}
 	a.pollLobbyFetch()
-	if a.selServer < 0 || a.selServer >= len(a.servers) {
-		t.Fatalf("selection must survive a refresh containing the same server, got selServer=%d", a.selServer)
+	if got := marked(); got != "Beta" {
+		t.Errorf("%q is marked after a new list, want Beta", got)
 	}
-	if got := a.servers[a.selServer].WebSocketURL(); got != wantURL {
-		t.Errorf("selection must follow the server's identity through the re-sort: got %s, want %s", got, wantURL)
-	}
-
-	// A new list WITHOUT Beta: the selection must clear — any carried index
-	// would now point at a different server (the wrong-join hazard).
-	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{gamma, alpha}}
+	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{gamma}}
 	a.pollLobbyFetch()
-	if a.selServer != -1 {
-		t.Errorf("a vanished server must clear the selection, got selServer=%d", a.selServer)
-	}
-}
-
-// TestErrorLandingKeepsList pins that a FAILED fetch landing leaves the visible
-// list untouched: the on-open auto-refresh fires with zero user action, so a
-// transient master hiccup must not erase a stale-but-fully-joinable list (or
-// the selection on it) mid-glance. Only the status line changes.
-func TestErrorLandingKeepsList(t *testing.T) {
-	a := testTabApp(t)
-	a.lobbyResult = make(chan lobbyFetch, 1)
-	alpha := network.ServerEntry{IP: "a.example", WSPort: 1001, Name: "Alpha", Players: 1}
-	a.masterEntries = []network.ServerEntry{alpha}
-	a.servers = []network.ServerEntry{alpha}
-	a.selServer = 0
-
-	a.lobbyResult <- lobbyFetch{err: errors.New("master down")}
-	a.pollLobbyFetch()
-	if len(a.servers) != 1 || len(a.masterEntries) != 1 {
-		t.Errorf("an error landing must keep the visible list, got servers=%d master=%d", len(a.servers), len(a.masterEntries))
-	}
-	if a.selServer != 0 {
-		t.Errorf("an error landing must not touch the selection, got selServer=%d", a.selServer)
+	if got := marked(); got != "" {
+		t.Errorf("%q is marked although Beta is gone", got)
 	}
 }

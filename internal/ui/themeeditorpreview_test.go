@@ -291,14 +291,12 @@ func TestEditorPreviewProbesNothing(t *testing.T) {
 	}
 }
 
-// TestPreviewRestoresARehearsalSessionsOfflineGate is the other half of the
-// bracket: entering a preview from inside rehearsal mode (which is ALREADY
-// offline) must not re-open the network on the way out.
-func TestPreviewRestoresARehearsalSessionsOfflineGate(t *testing.T) {
+// A preview that starts while the network is closed must not open it on the way out.
+func TestPreviewKeepsNetworkClosed(t *testing.T) {
 	a, cleanup := stageEditorApp(t)
 	defer cleanup()
 	driveFrame(a)
-	a.d.Manager.SetOffline(true) // as startRehearsal leaves it
+	a.d.Manager.SetOffline(true)
 	enterPreviewByButton(t, a)
 	driveFrames(a, 3)
 	pressEscFrame(a)

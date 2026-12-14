@@ -180,14 +180,8 @@ func (a *App) tabsFull() bool {
 }
 
 // parkActive moves the live session into its tab, dropping the room and message raster first.
-// Rehearsal sessions never park: backgrounding one would keep the manager's global offline mode on under a live tab.
 func (a *App) parkActive() {
 	if a.activeTab < 0 || a.activeTab >= len(a.tabs) {
-		return
-	}
-	if a.rehearsal {
-		a.deliberateClose = true // ending rehearsal mode is deliberate — never auto-reconnect (#1)
-		a.Disconnect()           // rehearsal never parks (global offline gate)
 		return
 	}
 	if a.msRaster != nil {

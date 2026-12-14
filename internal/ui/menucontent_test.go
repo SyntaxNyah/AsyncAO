@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -17,61 +16,6 @@ import (
 
 // --- Servers: the migrated lobby buttons ---------------------------------------------
 
-// TestMenuServersRowsReachTheLobby pins that the three lobby rows work from a screen
-// that draws no lobby. They are reachable from the courtroom (the tab strip
-// advertises "click to browse the lobby"), so a Phone Book flip or a focused
-// direct-connect field that landed on a screen drawing neither would be a silent
-// no-op — exactly what the disabled-not-absent rule exists to prevent.
-func TestMenuServersRowsReachTheLobby(t *testing.T) {
-	a := stageMenuBarApp(t)
-	a.screen = ScreenCourtroom
-
-	a.fireMenuItem(menuRow(t, menuServersTitle, "Phone Book"))
-	if a.screen != ScreenLobby {
-		t.Fatalf("the Phone Book row must go to the lobby first, screen=%v", a.screen)
-	}
-	if !a.phoneBookPage {
-		t.Error("and it must actually switch the page on")
-	}
-	if !menuRow(t, menuServersTitle, "Phone Book").checked(a, 0) {
-		t.Error("the row must then read as checked")
-	}
-
-	// Direct connect leaves the Phone Book page, because the field only draws on the
-	// all-servers page and FocusField silently drops an id nothing draws.
-	a.screen = ScreenCourtroom
-	a.fireMenuItem(menuRow(t, menuServersTitle, "Direct connect…"))
-	if a.screen != ScreenLobby || a.phoneBookPage {
-		t.Fatalf("Direct connect must land on the all-servers lobby page (screen=%v phoneBook=%v)", a.screen, a.phoneBookPage)
-	}
-	if a.ctx.focusNext != directConnectFieldID {
-		t.Errorf("Direct connect must queue focus onto %q, got %q", directConnectFieldID, a.ctx.focusNext)
-	}
-}
-
-// TestMenuServersPhoneBookSharesTheLobbySetter pins the no-second-copy rule: the
-// header button and the menu row both call setPhoneBookPage, which is what drops the
-// stale row selection when the list is re-filtered. A menu row that only flipped the
-// bool would leave selServer pointing at a row that is no longer there.
-func TestMenuServersPhoneBookSharesTheLobbySetter(t *testing.T) {
-	a := stageMenuBarApp(t)
-	a.selServer, a.descLines, a.lobbyScroll = 4, []string{"stale"}, 120
-
-	a.fireMenuItem(menuRow(t, menuServersTitle, "Phone Book"))
-	if a.selServer != -1 || a.descLines != nil || a.lobbyScroll != 0 {
-		t.Errorf("the page swap must clear the selection/description/scroll: sel=%d desc=%v scroll=%d",
-			a.selServer, a.descLines, a.lobbyScroll)
-	}
-
-	// Idempotent: asking for the page you are already on must not wipe a selection
-	// the user is reading (the Direct-connect row leaves the page unconditionally).
-	a.selServer = 7
-	a.setPhoneBookPage(true)
-	if a.selServer != 7 {
-		t.Errorf("a no-op page set cleared the selection (sel=%d)", a.selServer)
-	}
-}
-
 // TestMenuServersRefreshGatesOnItsOwnState: RefreshServers coalesces a click during a fetch, so the row dims instead.
 func TestMenuServersRefreshGatesOnItsOwnState(t *testing.T) {
 	a := stageMenuBarApp(t)
@@ -85,31 +29,20 @@ func TestMenuServersRefreshGatesOnItsOwnState(t *testing.T) {
 	}
 }
 
-// TestLobbyListActionsAreOnTheLobby pins where the SERVER-LIST actions live.
-//
-// Refresh acts on the server list, so it belongs beside the thing it refreshes. The
-// cluster's count MUST match the number of cursor steps drawLobby takes, because
-// that constant is what turns "does the row fit?" into arithmetic instead of a
-// measured pass.
-//
-// Both surfaces survive on purpose and call the same setters, so they cannot
-// drift — this test is what stops one of them quietly growing a second copy.
-func TestLobbyListActionsAreOnTheLobby(t *testing.T) {
-	// The HEADER cluster keeps exactly one button. Refresh deliberately does
-	// NOT join it: that row is shared with the Privacy/Glossary/What's New trio, and
-	// more buttons there squeezed the trio to nothing at MinWindowW — which would
-	// strand What's New, whose only other home is that row. It lives on the list's
-	// own strip instead. TestLobbyHeaderRowSheds... is what caught that.
-	if lobbyUtilBtnCount != 1 {
-		t.Errorf("the header cluster lays out %d buttons, want 1 — Refresh belongs on the list strip", lobbyUtilBtnCount)
+// The menu reaches the server list from every screen.
+func TestMenuConnectByAddress(t *testing.T) {
+	a := stageMenuBarApp(t)
+	a.screen = ScreenCourtroom
+	a.fireMenuItem(menuRow(t, menuServersTitle, "Connect by address…"))
+	if a.screen != ScreenLobby || !a.lobby.isByAddress || a.ctx.focusNext != serverAddressID {
+		t.Errorf("the form is not open: screen %v, form %v, field %q", a.screen, a.lobby.isByAddress, a.ctx.focusNext)
 	}
-	if !strings.Contains(readSourceFile(t, "screens.go"), "lobbyListActionsDropY") {
-		t.Error("the server list's action strip is gone — Refresh would be menu-only again")
-	}
+}
+
+func TestMenuRows(t *testing.T) {
 	// Still reachable from the menu, for the keyboard and for muscle memory.
 	for _, tc := range []struct{ menuTitle, label string }{
 		{menuServersTitle, "Refresh server list"},
-		{menuServersTitle, "Phone Book"},
 		{menuExtrasTitle, "Settings"},
 		{menuHelpTitle, "About AsyncAO"},
 		{menuHelpTitle, "Chat logs"},
@@ -120,8 +53,8 @@ func TestLobbyListActionsAreOnTheLobby(t *testing.T) {
 	// is the dead weight this change set out to remove.
 	for _, row := range menuServersItems {
 		switch row.label {
-		case "Add a player on this server", "Disconnect", "Quit AsyncAO", "Direct connect…",
-			"Refresh server list", "Phone Book", "":
+		case "Add a player on this server", "Disconnect", "Quit AsyncAO", "Connect by address…",
+			"Refresh server list", "":
 		default:
 			t.Errorf("unexpected Servers row %q — decide whether it is lobby-only and move it", row.label)
 		}

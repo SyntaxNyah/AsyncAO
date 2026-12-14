@@ -110,6 +110,10 @@ func (c *Ctx) devTextWidth(text string) int32 {
 	if c.font == nil {
 		return 0 // headless tests; real Ctx always has the chrome font
 	}
+	if c.panelFont != nil {
+		w, _ := c.devTextWidthWeight(c.panelFont, text, false)
+		return w
+	}
 	if w, ok := c.devWidthCache[text]; ok {
 		return w
 	}
@@ -1147,16 +1151,23 @@ func scrollKeep(cur, fullW, caretX, avail int32) int32 {
 	return s
 }
 
+// firstRunes is the first n runes of text.
+func firstRunes(text string, n int) string {
+	for i := range text {
+		if n == 0 {
+			return text[:i]
+		}
+		n--
+	}
+	return text
+}
+
 // caretPixelX is the x-pixel offset of the caret (a rune index) within display.
 func (c *Ctx) caretPixelX(display string, caret int) int32 {
 	if caret <= 0 || display == "" {
 		return 0
 	}
-	runes := []rune(display)
-	if caret > len(runes) {
-		caret = len(runes)
-	}
-	return c.TextWidth(string(runes[:caret]))
+	return c.TextWidth(firstRunes(display, caret))
 }
 
 // caretIndexAtX returns the rune index nearest pixel relX (relative to the text's left edge), measured on display.
@@ -1183,11 +1194,7 @@ func (c *Ctx) caretPixelXDev(display string, caret int) int32 {
 	if caret <= 0 || display == "" {
 		return 0
 	}
-	runes := []rune(display)
-	if caret > len(runes) {
-		caret = len(runes)
-	}
-	return c.devTextWidth(string(runes[:caret]))
+	return c.devTextWidth(firstRunes(display, caret))
 }
 
 // caretIndexAtXDev is caretIndexAtX on the device-face metric folded to logical: relX is a logical click offset,
@@ -1764,7 +1771,7 @@ func (c *Ctx) Destroy() {
 		c.cursors[i] = nil
 	}
 	c.purgeTextCache()
-	for _, s := range []*fontSet{&c.chatSet, &c.logSet} {
+	for _, s := range []*fontSet{&c.chatSet, &c.logSet, &c.listSet} {
 		for _, f := range s.fonts {
 			if f != c.font && f != nil {
 				f.Close()
@@ -1773,7 +1780,7 @@ func (c *Ctx) Destroy() {
 		s.fonts = nil
 	}
 	// Device-scaled sets share c.fontDev for their non-shared faces.
-	for _, s := range []*fontSet{&c.chatSetDev, &c.logSetDev} {
+	for _, s := range []*fontSet{&c.chatSetDev, &c.logSetDev, &c.listSetDev} {
 		for _, f := range s.fonts {
 			if f != c.fontDev && f != nil {
 				f.Close()

@@ -76,19 +76,29 @@ const (
 	iconShapeHome
 	iconShapeHammer
 	iconShapeGag
+	iconShapeRefresh
+	iconShapeHelp
+	iconShapeShare
+	iconShapeShieldFull
+	iconShapeStarFull
 	iconShapeCount
+)
+
+var (
+	starPts   = []vec2{{8, 1.8}, {9.9, 5.8}, {14.2, 6.2}, {11, 9.1}, {11.9, 13.4}, {8, 11.2}, {4.1, 13.4}, {5, 9.1}, {1.8, 6.2}, {6.1, 5.8}}
+	shieldPts = concatPts(
+		[]vec2{{8, 1.8}, {13, 3.6}, {13, 7.6}},
+		cubicPts(vec2{13, 7.6}, vec2{13, 10.8}, vec2{10.8, 13}, vec2{8, 14.2}),
+		cubicPts(vec2{8, 14.2}, vec2{5.2, 13}, vec2{3, 10.8}, vec2{3, 7.6}),
+		[]vec2{{3, 3.6}},
+	)
 )
 
 // shapeIcons are the mockup's SVG icons as outlines. Curves are flattened when the mask is built.
 var shapeIcons = [iconShapeCount]shapeIcon{
 	iconShapeFolder: {16, []shapePart{{closed: true, pts: []vec2{{1.5, 4.5}, {2.5, 3.5}, {6.1, 3.5}, {7.5, 5.1}, {13.5, 5.1}, {14.5, 6.1}, {14.5, 12.5}, {13.5, 13.5}, {2.5, 13.5}, {1.5, 12.5}}}}},
-	iconShapeStar:   {16, []shapePart{{closed: true, pts: []vec2{{8, 1.8}, {9.9, 5.8}, {14.2, 6.2}, {11, 9.1}, {11.9, 13.4}, {8, 11.2}, {4.1, 13.4}, {5, 9.1}, {1.8, 6.2}, {6.1, 5.8}}}}},
-	iconShapeShield: {16, []shapePart{{closed: true, pts: concatPts(
-		[]vec2{{8, 1.8}, {13, 3.6}, {13, 7.6}},
-		cubicPts(vec2{13, 7.6}, vec2{13, 10.8}, vec2{10.8, 13}, vec2{8, 14.2}),
-		cubicPts(vec2{8, 14.2}, vec2{5.2, 13}, vec2{3, 10.8}, vec2{3, 7.6}),
-		[]vec2{{3, 3.6}},
-	)}}},
+	iconShapeStar:   {16, []shapePart{{closed: true, pts: starPts}}},
+	iconShapeShield: {16, []shapePart{{closed: true, pts: shieldPts}}},
 	iconShapeScales: {16, []shapePart{
 		{pts: []vec2{{8, 2.5}, {8, 13.5}}},
 		{pts: []vec2{{5, 13.5}, {11, 13.5}}},
@@ -168,9 +178,21 @@ var shapeIcons = [iconShapeCount]shapeIcon{
 	iconShapeGag: {16, []shapePart{
 		{closed: true, pts: []vec2{{2, 6}, {4.5, 6}, {8, 3}, {8, 13}, {4.5, 10}, {2, 10}}},
 		{pts: []vec2{{10.5, 6}, {14.5, 10}}}, {pts: []vec2{{14.5, 6}, {10.5, 10}}}}},
-	iconShapeChevron:   {10, []shapePart{{pts: []vec2{{2, 3.5}, {5, 6.5}, {8, 3.5}}}}},
-	iconShapeMinus:     {14, []shapePart{{pts: []vec2{{2, 7}, {12, 7}}}}},
-	iconShapeArrowDown: {10, []shapePart{{pts: []vec2{{5, 1.5}, {5, 8.5}}}, {pts: []vec2{{2, 5.5}, {5, 8.5}, {8, 5.5}}}}},
+	iconShapeRefresh: {16, []shapePart{
+		{pts: arcPts(vec2{8, 8}, 5, 0.2, 2*math.Pi-0.9)},
+		{pts: []vec2{{13, 1.8}, {13, 5.3}, {9.5, 5.3}}}}},
+	iconShapeHelp: {16, []shapePart{
+		{closed: true, pts: circlePts(vec2{8, 8}, 6)},
+		{pts: concatPts(arcPts(vec2{8, 6.6}, 1.8, math.Pi, 2*math.Pi+0.9), []vec2{{8, 9.3}})},
+		{fill: true, pts: circlePts(vec2{8, 11.4}, 0.8)}}},
+	iconShapeShare: {16, []shapePart{
+		{pts: []vec2{{5, 13}, {5, 3}}}, {pts: []vec2{{2.5, 5.5}, {5, 3}, {7.5, 5.5}}},
+		{pts: []vec2{{11, 3}, {11, 13}}}, {pts: []vec2{{8.5, 10.5}, {11, 13}, {13.5, 10.5}}}}},
+	iconShapeShieldFull: {16, []shapePart{{fill: true, pts: shieldPts}, {closed: true, pts: shieldPts}}},
+	iconShapeStarFull:   {16, []shapePart{{fill: true, pts: starPts}, {closed: true, pts: starPts}}},
+	iconShapeChevron:    {10, []shapePart{{pts: []vec2{{2, 3.5}, {5, 6.5}, {8, 3.5}}}}},
+	iconShapeMinus:      {14, []shapePart{{pts: []vec2{{2, 7}, {12, 7}}}}},
+	iconShapeArrowDown:  {10, []shapePart{{pts: []vec2{{5, 1.5}, {5, 8.5}}}, {pts: []vec2{{2, 5.5}, {5, 8.5}, {8, 5.5}}}}},
 }
 
 func concatPts(runs ...[]vec2) []vec2 {

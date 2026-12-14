@@ -1074,6 +1074,9 @@ func (a *App) NextWakeDelay(focused bool) (wait time.Duration, render bool) {
 			considerRender(rem%time.Second + timerTickSlack)
 		}
 	}
+	if due, ok := a.nextServerListDue(now); ok {
+		considerRender(due)
+	}
 	// SkipFrame refusing does nothing for a parked loop, so schedule the stage's next frame flip here, or animation
 	// runs at the idle rate, and not at all with idle off. A static stage answers ok=false and still parks.
 	if a.d.Viewport != nil && a.room != nil {

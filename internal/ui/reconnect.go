@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strconv"
 	"strings"
 	"time"
 
@@ -86,14 +85,12 @@ func (a *App) scheduleAutoReconnect() {
 	}
 	a.autoReconnectTries = 0
 	a.autoReconnectAt = a.now().Add(autoReconnectDelay(0))
-	a.autoReconnectMsg = "Auto-reconnecting to " + a.lastConnName + "…"
 }
 
 // cancelAutoReconnect stops any pending retry: a Disconnect, a manual Reconnect or a fresh Join takes over.
 func (a *App) cancelAutoReconnect() {
 	a.autoReconnectAt = time.Time{}
 	a.autoReconnectTries = 0
-	a.autoReconnectMsg = ""
 }
 
 // pollAutoReconnect starts a due retry; finishDial applies its result. It calls startDial, not Connect, so the backoff
@@ -104,7 +101,5 @@ func (a *App) pollAutoReconnect() {
 		return
 	}
 	a.autoReconnectTries++
-	a.autoReconnectMsg = "Auto-reconnecting to " + a.lastConnName + "… (attempt " +
-		strconv.Itoa(a.autoReconnectTries) + ")"
 	a.startDial(a.lastConnName, a.lastConnURL, restoreDialTimeout, true)
 }

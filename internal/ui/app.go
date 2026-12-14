@@ -79,8 +79,6 @@ const (
 	// restoreDialTimeout bounds each restore-on-launch reconnect so a dead server can't freeze boot.
 	restoreDialTimeout = 4 * time.Second
 
-	// maxDescLines caps the expanded lobby description box.
-	maxDescLines = 6
 	// spriteOvCap bounds the client-side sprite override table.
 	spriteOvCap = 128
 
@@ -176,10 +174,9 @@ type App struct {
 	lastConnName string // M2: the server we were dropped from, for one-click Reconnect
 	lastConnURL  string // its ws URL (serverKey); set on connect, re-captured at Disconnect
 	// After an unexpected drop, retry lastConnURL with backoff. autoReconnectAt is the next attempt (zero = not
-	// retrying); autoReconnectMsg is the cached lobby status, rebuilt per attempt.
+	// retrying).
 	autoReconnectAt    time.Time
 	autoReconnectTries int
-	autoReconnectMsg   string
 	// deliberateClose marks the current teardown as user-initiated so the drop paths suppress auto-reconnect;
 	// cleared on a fresh connect.
 	deliberateClose bool
@@ -192,28 +189,12 @@ type App struct {
 	// --- lobby state ---
 	masterEntries []network.ServerEntry // raw master list (no favorites)
 	servers       []network.ServerEntry
-	lobbyStatus   string
 	lobbyFetching bool
 	lobbyResult   chan lobbyFetch
 	// lastLobbyRefreshAt is when the last master-list fetch started, stamped in RefreshServers past its dedup check.
 	lastLobbyRefreshAt time.Time
-	directInput        string
-	directSecure       bool
-	directSave         bool
-	lobbyScroll        int32
-	// The phone book is a lobby page over the saved Favorites servers, with its own export and import.
-	phoneBookPage bool
-	pbName, pbURL string // phone-book "add server" form
-	// pbEditURL is the stored URL of the row open for editing (empty = none); the buffers hold edits until Save.
-	pbEditURL, pbEditName, pbEditAddr string
-	// "Phone Fanat" chip on the phone-book page: phoneFanatLine lingers for fanatShowDuration after phoneFanatShownAt.
-	phoneFanatLine    string
-	phoneFanatShownAt time.Time
-	// First click opens the full description under the row; a second click on the same row joins.
-	selServer  int
-	descLines  []string
-	descLinks  []linkSpan // clickable URLs in descLines
-	helpScroll int32      // ScreenServerHelp scroll position
+	lobby              serverList
+	helpScroll         int32 // ScreenServerHelp scroll position
 
 	// --- the active server session (every per-server field) ---
 	// sessionState is embedded so the whole session parks and restores as one struct move on tab switch.
@@ -1161,7 +1142,6 @@ func NewApp(ctx *Ctx, d Deps) *App {
 		jukeIORes:           make(chan string, 4),
 		jukeOpen:            -1,
 		jukeDelPlaylist:     -1,
-		selServer:           -1,
 		activeTab:           -1,
 		tabDragFrom:         -1,
 		macroBind:           -1,

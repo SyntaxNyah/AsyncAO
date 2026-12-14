@@ -273,7 +273,7 @@ and for the rest of the session.
 A transport error is never recorded: `walkCandidates` reports it and ends the
 pass before the exhaustion path, so a timeout or a 5xx leaves the asset
 probeable. Only "every candidate returned 404" is a finding — and not even
-that in rehearsal mode, where the offline gate manufactures the 404s.
+that while the offline gate is closed, as it manufactures the 404s.
 
 ## Cache tiers (§9)
 
@@ -611,7 +611,7 @@ The Wardrobe saves characters for the player, across servers:
 
 The master list JSON is parsed in full — `ip`, ports, `players`, `name` and
 `description`. Starring a server persists name + URL + **description** into
-the phone book (`config.FavoriteServer`), and `MergeFavorites` synthesizes
+the saved servers (`config.FavoriteServer`), and `MergeFavorites` synthesizes
 entries for private servers so the lobby shows their descriptions even with
 the master list unreachable. The live master description wins for servers
 still listed.

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -22,7 +21,6 @@ func (a *App) RefreshServers() {
 	// Stamped here so every fetch start pushes out the on-open auto-refresh cap, or entering the lobby after a manual
 	// refresh fires a second request. Below the dedup check: a coalesced call started nothing.
 	a.lastLobbyRefreshAt = a.now()
-	a.lobbyStatus = "Fetching server list..."
 	urls := a.masterListURLs()
 	ch := a.lobbyResult
 	sockets := a.sockets()
@@ -57,40 +55,24 @@ func (a *App) pollLobbyFetch() {
 		if res.err != nil {
 			// A failed fetch keeps the list: a master hiccup with no user action must not erase a joinable list.
 			// Only a boot failure rebuilds, so favorites still show.
-			a.lobbyStatus = "Master list error: " + res.err.Error()
+			a.lobby.isFailed, a.lobby.isReload = true, false
 			if len(a.servers) == 0 {
 				a.servers = a.mergedFavorites()
 			}
+			a.sayServers("The public list did not load: " + res.err.Error())
 			return
 		}
-		// Carry the selection by WebSocketURL: mergedFavorites re-sorts, so an index could join another server.
-		prevSel := ""
-		if a.selServer >= 0 && a.selServer < len(a.servers) {
-			prevSel = a.servers[a.selServer].WebSocketURL()
-		}
-		a.lobbyStatus = fmt.Sprintf("%d servers", len(res.entries))
 		a.masterEntries = res.entries
 		a.servers = a.mergedFavorites()
-		a.reselectServer(prevSel)
+		if a.lobby.isReload {
+			a.sayServers("The list is up to date.")
+		}
+		a.lobby.isFailed, a.lobby.isReload = false, false
 	default:
 	}
 }
 
-// reselectServer restores the selection to the row matching url, or clears it if gone, and rebuilds the description.
-func (a *App) reselectServer(url string) {
-	a.selServer, a.descLines, a.descLinks = -1, nil, nil
-	if url == "" {
-		return
-	}
-	for i := range a.servers {
-		if a.servers[i].WebSocketURL() == url {
-			a.selectServerRow(i, a.winW)
-			return
-		}
-	}
-}
-
-// mergedFavorites merges the phone book into a copy of the master list, sorted favorites first and legacy last.
+// mergedFavorites merges the saved servers into a copy of the master list, sorted by players and legacy last.
 func (a *App) mergedFavorites() []network.ServerEntry {
 	entries := make([]network.ServerEntry, len(a.masterEntries))
 	copy(entries, a.masterEntries)
@@ -218,8 +200,10 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				}
 				handled = true
 			case ScreenLobby:
-				// Esc offers to quit, the way out when fullscreen hides the window's close button.
-				a.requestQuit()
+				// With nothing left to close, Esc offers to quit, the way out when fullscreen hides the close button.
+				if !a.closeServerPart() {
+					a.requestQuit()
+				}
 				handled = true
 			case ScreenCourtroom:
 				// Esc toggles the Extras box, whose Disconnect entry confirms; leaving must not be a reflex key.

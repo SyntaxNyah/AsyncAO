@@ -351,7 +351,6 @@ func TestDrawLobbyZeroAlloc(t *testing.T) {
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.screen = ScreenLobby
-	a.lobbyStatus = "Servers loaded."
 
 	const w, h = 1280, 720
 	// noteScreenTransition rides inside the gated closure: its settled-frame

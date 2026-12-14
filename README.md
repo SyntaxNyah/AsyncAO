@@ -47,8 +47,8 @@ everything in memory and on disk, and renders without allocating.
 - **Talks to every modern AO server** — KFO-Server, tsuserver3 / tsuserverCC,
   Athena / Nyathena, Akashi, witches and Ferris-AO, including a dedicated **KFO
   compatibility mode**. WebSocket-only (AO2 2.11-compatible); legacy raw-TCP
-  servers are intentionally unsupported (the lobby pins them to the bottom in
-  black with a note to upgrade).
+  servers are intentionally unsupported (the server list hides them, and has a
+  guide for their owners).
 - **Speaks both wire formats** — the classic FantaCode (`HEADER#a#b#…#%`) *and*
   the JSON wire (`{"$header":"MS",…}`) used by Nyathena and LemmyAO, via the
   [aolib-go](https://github.com/AO-Underground/aolib/tree/main/go) library. The
@@ -74,8 +74,8 @@ everything in memory and on disk, and renders without allocating.
 - **Mod & CM tools** — a standalone Mod/CM dashboard with an **area-grouped roster
   and character icons**, single or **bulk** ban/kick with a live command preview,
   reason templates and a session audit log — speaking each server family's syntax.
-- **Phone book & local mode** — favourite and pin any server (master-list or
-  private), direct-connect by `ip:port` / `url:port` / `ws(s)://`, or turn
+- **Server list & local mode** — save any server (public or
+  private) and put them in order, connect by `ip:port` / `url:port` / `ws(s)://`, or turn
   streaming off entirely and read from local AO2 asset folders.
 - **Discord Rich Presence (optional, no DLL)** — show server, character,
   showname and area on your profile, with per-field privacy toggles. On by
@@ -121,7 +121,7 @@ asyncao -debug          # pprof on localhost:6060
 | [docs/adr/0001-zero-fallback-by-default.md](docs/adr/0001-zero-fallback-by-default.md) | Why zero fallbacks |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The AO2 wire protocol as implemented |
 | [docs/DISCORD.md](docs/DISCORD.md) | Discord Rich Presence: setup, privacy, building without it |
-| [docs/user/lobby.md](docs/user/lobby.md) | Lobby, phone book, direct connect |
+| [docs/user/lobby.md](docs/user/lobby.md) | Server list, connecting by address, character select |
 | [docs/user/themes.md](docs/user/themes.md) | Using AO2 themes + the `asyncao_ic_*` keys for placing IC controls |
 | [docs/user/asset-preferences.md](docs/user/asset-preferences.md) | Format settings guide |
 | [docs/user/pairing.md](docs/user/pairing.md) | Pairing guide |

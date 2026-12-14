@@ -618,7 +618,7 @@ func (a *App) wardrobeWear(char string) bool {
 		}
 		a.markWardrobeWorn(char)
 		a.closeWardrobe()
-		a.ward.wearAfter, a.ward.wearSlot = char, slot // set before the pick: rehearsal enters the courtroom at once
+		a.ward.wearAfter, a.ward.wearSlot = char, slot // set before the pick: an offline session enters the courtroom at once
 		a.pickCharacter(slot)
 		return true
 	}

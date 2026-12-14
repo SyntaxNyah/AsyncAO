@@ -1,6 +1,9 @@
 package config
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Collection mutators on *Settings; the *AssetPreferences callers normalize input, run Update and bump generations.
 
@@ -133,6 +136,17 @@ func (s *Settings) RemoveFavorite(url string) {
 		kept = append(kept, f)
 	}
 	s.Favorites = kept
+}
+
+// SortFavorites puts the saved servers in the order of urls; those not in it keep their order at the end.
+func (s *Settings) SortFavorites(urls []string) {
+	place := func(f FavoriteServer) int {
+		if i := slices.Index(urls, f.URL); i >= 0 {
+			return i
+		}
+		return len(urls)
+	}
+	slices.SortStableFunc(s.Favorites, func(a, b FavoriteServer) int { return place(a) - place(b) })
 }
 
 // UpdateFavorite edits in place; false when oldURL is absent or newURL is another entry's (no silent merge).

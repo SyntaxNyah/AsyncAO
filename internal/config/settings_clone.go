@@ -32,6 +32,12 @@ func (s *Settings) Clone() *Settings {
 	} else {
 		c.FontWarnThemes = nil
 	}
+	if s.ServerVisits != nil {
+		c.ServerVisits = make([]ServerVisit, len(s.ServerVisits))
+		copy(c.ServerVisits, s.ServerVisits)
+	} else {
+		c.ServerVisits = nil
+	}
 	if s.OpenTabs != nil {
 		c.OpenTabs = make([]OpenTab, len(s.OpenTabs))
 		copy(c.OpenTabs, s.OpenTabs)
@@ -639,6 +645,20 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.RestoreTabs != o.RestoreTabs {
 		return false
 	}
+	if s.PublicServersFirst != o.PublicServersFirst {
+		return false
+	}
+	if (s.ServerVisits == nil) != (o.ServerVisits == nil) {
+		return false
+	}
+	if len(s.ServerVisits) != len(o.ServerVisits) {
+		return false
+	}
+	for i36 := range s.ServerVisits {
+		if s.ServerVisits[i36] != o.ServerVisits[i36] {
+			return false
+		}
+	}
 	if s.VolStripOn != o.VolStripOn {
 		return false
 	}
@@ -750,8 +770,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.OpenTabs) != len(o.OpenTabs) {
 		return false
 	}
-	for i36 := range s.OpenTabs {
-		if s.OpenTabs[i36] != o.OpenTabs[i36] {
+	for i37 := range s.OpenTabs {
+		if s.OpenTabs[i37] != o.OpenTabs[i37] {
 			return false
 		}
 	}
@@ -803,8 +823,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.UserMacros) != len(o.UserMacros) {
 		return false
 	}
-	for i37 := range s.UserMacros {
-		if !snapEqualMacroSpec(s.UserMacros[i37], o.UserMacros[i37]) {
+	for i38 := range s.UserMacros {
+		if !snapEqualMacroSpec(s.UserMacros[i38], o.UserMacros[i38]) {
 			return false
 		}
 	}
@@ -814,8 +834,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.CommandFavourites) != len(o.CommandFavourites) {
 		return false
 	}
-	for i38 := range s.CommandFavourites {
-		if s.CommandFavourites[i38] != o.CommandFavourites[i38] {
+	for i39 := range s.CommandFavourites {
+		if s.CommandFavourites[i39] != o.CommandFavourites[i39] {
 			return false
 		}
 	}
@@ -825,19 +845,19 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ThemeRectOv) != len(o.ThemeRectOv) {
 		return false
 	}
-	for k39, v40 := range s.ThemeRectOv {
-		ov41, ok42 := o.ThemeRectOv[k39]
-		if !ok42 {
+	for k40, v41 := range s.ThemeRectOv {
+		ov42, ok43 := o.ThemeRectOv[k40]
+		if !ok43 {
 			return false
 		}
-		if (v40 == nil) != (ov41 == nil) {
+		if (v41 == nil) != (ov42 == nil) {
 			return false
 		}
-		if len(v40) != len(ov41) {
+		if len(v41) != len(ov42) {
 			return false
 		}
-		for k43, v44 := range v40 {
-			if ov41[k43] != v44 {
+		for k44, v45 := range v41 {
+			if ov42[k44] != v45 {
 				return false
 			}
 		}
@@ -848,19 +868,19 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ThemeRectRotations) != len(o.ThemeRectRotations) {
 		return false
 	}
-	for k45, v46 := range s.ThemeRectRotations {
-		ov47, ok48 := o.ThemeRectRotations[k45]
-		if !ok48 {
+	for k46, v47 := range s.ThemeRectRotations {
+		ov48, ok49 := o.ThemeRectRotations[k46]
+		if !ok49 {
 			return false
 		}
-		if (v46 == nil) != (ov47 == nil) {
+		if (v47 == nil) != (ov48 == nil) {
 			return false
 		}
-		if len(v46) != len(ov47) {
+		if len(v47) != len(ov48) {
 			return false
 		}
-		for k49, v50 := range v46 {
-			if ov47[k49] != v50 {
+		for k50, v51 := range v47 {
+			if ov48[k50] != v51 {
 				return false
 			}
 		}
@@ -871,8 +891,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ClassicLayout) != len(o.ClassicLayout) {
 		return false
 	}
-	for k51, v52 := range s.ClassicLayout {
-		if o.ClassicLayout[k51] != v52 {
+	for k52, v53 := range s.ClassicLayout {
+		if o.ClassicLayout[k52] != v53 {
 			return false
 		}
 	}
@@ -882,12 +902,12 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.LayoutProfiles) != len(o.LayoutProfiles) {
 		return false
 	}
-	for k53, v54 := range s.LayoutProfiles {
-		ov55, ok56 := o.LayoutProfiles[k53]
-		if !ok56 {
+	for k54, v55 := range s.LayoutProfiles {
+		ov56, ok57 := o.LayoutProfiles[k54]
+		if !ok57 {
 			return false
 		}
-		if !snapEqualLayoutProfile(v54, ov55) {
+		if !snapEqualLayoutProfile(v55, ov56) {
 			return false
 		}
 	}
@@ -900,8 +920,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ClassicAnchors) != len(o.ClassicAnchors) {
 		return false
 	}
-	for k57, v58 := range s.ClassicAnchors {
-		if o.ClassicAnchors[k57] != v58 {
+	for k58, v59 := range s.ClassicAnchors {
+		if o.ClassicAnchors[k58] != v59 {
 			return false
 		}
 	}
@@ -911,8 +931,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ClassicRotations) != len(o.ClassicRotations) {
 		return false
 	}
-	for k59, v60 := range s.ClassicRotations {
-		if o.ClassicRotations[k59] != v60 {
+	for k60, v61 := range s.ClassicRotations {
+		if o.ClassicRotations[k60] != v61 {
 			return false
 		}
 	}
@@ -1036,8 +1056,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ShownamePresets) != len(o.ShownamePresets) {
 		return false
 	}
-	for i61 := range s.ShownamePresets {
-		if s.ShownamePresets[i61] != o.ShownamePresets[i61] {
+	for i62 := range s.ShownamePresets {
+		if s.ShownamePresets[i62] != o.ShownamePresets[i62] {
 			return false
 		}
 	}
@@ -1047,8 +1067,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ShownameKeys) != len(o.ShownameKeys) {
 		return false
 	}
-	for k62, v63 := range s.ShownameKeys {
-		if o.ShownameKeys[k62] != v63 {
+	for k63, v64 := range s.ShownameKeys {
+		if o.ShownameKeys[k63] != v64 {
 			return false
 		}
 	}
@@ -1058,8 +1078,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ICPhraseKeys) != len(o.ICPhraseKeys) {
 		return false
 	}
-	for k64, v65 := range s.ICPhraseKeys {
-		if o.ICPhraseKeys[k64] != v65 {
+	for k65, v66 := range s.ICPhraseKeys {
+		if o.ICPhraseKeys[k65] != v66 {
 			return false
 		}
 	}
@@ -1069,8 +1089,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.MutedSFX) != len(o.MutedSFX) {
 		return false
 	}
-	for i66 := range s.MutedSFX {
-		if s.MutedSFX[i66] != o.MutedSFX[i66] {
+	for i67 := range s.MutedSFX {
+		if s.MutedSFX[i67] != o.MutedSFX[i67] {
 			return false
 		}
 	}
@@ -1080,8 +1100,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.SfxFavorites) != len(o.SfxFavorites) {
 		return false
 	}
-	for i67 := range s.SfxFavorites {
-		if s.SfxFavorites[i67] != o.SfxFavorites[i67] {
+	for i68 := range s.SfxFavorites {
+		if s.SfxFavorites[i68] != o.SfxFavorites[i68] {
 			return false
 		}
 	}
@@ -1091,8 +1111,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ModReasonTemplates) != len(o.ModReasonTemplates) {
 		return false
 	}
-	for i68 := range s.ModReasonTemplates {
-		if s.ModReasonTemplates[i68] != o.ModReasonTemplates[i68] {
+	for i69 := range s.ModReasonTemplates {
+		if s.ModReasonTemplates[i69] != o.ModReasonTemplates[i69] {
 			return false
 		}
 	}
@@ -1102,8 +1122,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ModDurations) != len(o.ModDurations) {
 		return false
 	}
-	for i69 := range s.ModDurations {
-		if s.ModDurations[i69] != o.ModDurations[i69] {
+	for i70 := range s.ModDurations {
+		if s.ModDurations[i70] != o.ModDurations[i70] {
 			return false
 		}
 	}
@@ -1113,8 +1133,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.BlipVols) != len(o.BlipVols) {
 		return false
 	}
-	for k70, v71 := range s.BlipVols {
-		if o.BlipVols[k70] != v71 {
+	for k71, v72 := range s.BlipVols {
+		if o.BlipVols[k71] != v72 {
 			return false
 		}
 	}
@@ -1124,19 +1144,19 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.EmoteFavs) != len(o.EmoteFavs) {
 		return false
 	}
-	for k72, v73 := range s.EmoteFavs {
-		ov74, ok75 := o.EmoteFavs[k72]
-		if !ok75 {
+	for k73, v74 := range s.EmoteFavs {
+		ov75, ok76 := o.EmoteFavs[k73]
+		if !ok76 {
 			return false
 		}
-		if (v73 == nil) != (ov74 == nil) {
+		if (v74 == nil) != (ov75 == nil) {
 			return false
 		}
-		if len(v73) != len(ov74) {
+		if len(v74) != len(ov75) {
 			return false
 		}
-		for i76 := range v73 {
-			if v73[i76] != ov74[i76] {
+		for i77 := range v74 {
+			if v74[i77] != ov75[i77] {
 				return false
 			}
 		}
@@ -1204,8 +1224,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.LocalAssetsPaths) != len(o.LocalAssetsPaths) {
 		return false
 	}
-	for i77 := range s.LocalAssetsPaths {
-		if s.LocalAssetsPaths[i77] != o.LocalAssetsPaths[i77] {
+	for i78 := range s.LocalAssetsPaths {
+		if s.LocalAssetsPaths[i78] != o.LocalAssetsPaths[i78] {
 			return false
 		}
 	}
@@ -1215,8 +1235,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.Favorites) != len(o.Favorites) {
 		return false
 	}
-	for i78 := range s.Favorites {
-		if s.Favorites[i78] != o.Favorites[i78] {
+	for i79 := range s.Favorites {
+		if s.Favorites[i79] != o.Favorites[i79] {
 			return false
 		}
 	}
@@ -1226,8 +1246,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.Wardrobe) != len(o.Wardrobe) {
 		return false
 	}
-	for i79 := range s.Wardrobe {
-		if s.Wardrobe[i79] != o.Wardrobe[i79] {
+	for i80 := range s.Wardrobe {
+		if s.Wardrobe[i80] != o.Wardrobe[i80] {
 			return false
 		}
 	}
@@ -1243,8 +1263,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.HiddenPanelIDs) != len(o.HiddenPanelIDs) {
 		return false
 	}
-	for i80 := range s.HiddenPanelIDs {
-		if s.HiddenPanelIDs[i80] != o.HiddenPanelIDs[i80] {
+	for i81 := range s.HiddenPanelIDs {
+		if s.HiddenPanelIDs[i81] != o.HiddenPanelIDs[i81] {
 			return false
 		}
 	}
@@ -1254,12 +1274,12 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.ServerWarm) != len(o.ServerWarm) {
 		return false
 	}
-	for k81, v82 := range s.ServerWarm {
-		ov83, ok84 := o.ServerWarm[k81]
-		if !ok84 {
+	for k82, v83 := range s.ServerWarm {
+		ov84, ok85 := o.ServerWarm[k82]
+		if !ok85 {
 			return false
 		}
-		if !snapEqualServerWarmInfo(v82, ov83) {
+		if !snapEqualServerWarmInfo(v83, ov84) {
 			return false
 		}
 	}
@@ -1269,8 +1289,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.CallWordList) != len(o.CallWordList) {
 		return false
 	}
-	for i85 := range s.CallWordList {
-		if s.CallWordList[i85] != o.CallWordList[i85] {
+	for i86 := range s.CallWordList {
+		if s.CallWordList[i86] != o.CallWordList[i86] {
 			return false
 		}
 	}
@@ -1280,8 +1300,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.HotkeyMap) != len(o.HotkeyMap) {
 		return false
 	}
-	for k86, v87 := range s.HotkeyMap {
-		if o.HotkeyMap[k86] != v87 {
+	for k87, v88 := range s.HotkeyMap {
+		if o.HotkeyMap[k87] != v88 {
 			return false
 		}
 	}
@@ -1432,8 +1452,8 @@ func (s *Settings) equal(o *Settings) bool {
 	if len(s.MusicHosts) != len(o.MusicHosts) {
 		return false
 	}
-	for i88 := range s.MusicHosts {
-		if s.MusicHosts[i88] != o.MusicHosts[i88] {
+	for i89 := range s.MusicHosts {
+		if s.MusicHosts[i89] != o.MusicHosts[i89] {
 			return false
 		}
 	}
@@ -1445,16 +1465,16 @@ func snapCloneLayoutProfile(src LayoutProfile) LayoutProfile {
 	dst = src
 	if src.Classic != nil {
 		dst.Classic = make(map[string][4]float64, len(src.Classic))
-		for k89, v90 := range src.Classic {
-			dst.Classic[k89] = v90
+		for k90, v91 := range src.Classic {
+			dst.Classic[k90] = v91
 		}
 	} else {
 		dst.Classic = nil
 	}
 	if src.Anchors != nil {
 		dst.Anchors = make(map[string]ClassicAnchor, len(src.Anchors))
-		for k91, v92 := range src.Anchors {
-			dst.Anchors[k91] = v92
+		for k92, v93 := range src.Anchors {
+			dst.Anchors[k92] = v93
 		}
 	} else {
 		dst.Anchors = nil
@@ -1467,8 +1487,8 @@ func snapCloneLayoutProfile(src LayoutProfile) LayoutProfile {
 	}
 	if src.Rotations != nil {
 		dst.Rotations = make(map[string]uint8, len(src.Rotations))
-		for k93, v94 := range src.Rotations {
-			dst.Rotations[k93] = v94
+		for k94, v95 := range src.Rotations {
+			dst.Rotations[k94] = v95
 		}
 	} else {
 		dst.Rotations = nil
@@ -1505,24 +1525,24 @@ func snapCloneServerWarmInfo(src ServerWarmInfo) ServerWarmInfo {
 	}
 	if src.FavBackgroundFolder != nil {
 		dst.FavBackgroundFolder = make(map[string]string, len(src.FavBackgroundFolder))
-		for k95, v96 := range src.FavBackgroundFolder {
-			dst.FavBackgroundFolder[k95] = v96
+		for k96, v97 := range src.FavBackgroundFolder {
+			dst.FavBackgroundFolder[k96] = v97
 		}
 	} else {
 		dst.FavBackgroundFolder = nil
 	}
 	if src.CharKeys != nil {
 		dst.CharKeys = make(map[string]string, len(src.CharKeys))
-		for k97, v98 := range src.CharKeys {
-			dst.CharKeys[k97] = v98
+		for k98, v99 := range src.CharKeys {
+			dst.CharKeys[k98] = v99
 		}
 	} else {
 		dst.CharKeys = nil
 	}
 	if src.WardrobeFolder != nil {
 		dst.WardrobeFolder = make(map[string]string, len(src.WardrobeFolder))
-		for k99, v100 := range src.WardrobeFolder {
-			dst.WardrobeFolder[k99] = v100
+		for k100, v101 := range src.WardrobeFolder {
+			dst.WardrobeFolder[k100] = v101
 		}
 	} else {
 		dst.WardrobeFolder = nil
@@ -1591,8 +1611,8 @@ func snapEqualLayoutProfile(a, b LayoutProfile) bool {
 	if len(a.Classic) != len(b.Classic) {
 		return false
 	}
-	for k101, v102 := range a.Classic {
-		if b.Classic[k101] != v102 {
+	for k102, v103 := range a.Classic {
+		if b.Classic[k102] != v103 {
 			return false
 		}
 	}
@@ -1602,8 +1622,8 @@ func snapEqualLayoutProfile(a, b LayoutProfile) bool {
 	if len(a.Anchors) != len(b.Anchors) {
 		return false
 	}
-	for k103, v104 := range a.Anchors {
-		if b.Anchors[k103] != v104 {
+	for k104, v105 := range a.Anchors {
+		if b.Anchors[k104] != v105 {
 			return false
 		}
 	}
@@ -1613,8 +1633,8 @@ func snapEqualLayoutProfile(a, b LayoutProfile) bool {
 	if len(a.Hidden) != len(b.Hidden) {
 		return false
 	}
-	for i105 := range a.Hidden {
-		if a.Hidden[i105] != b.Hidden[i105] {
+	for i106 := range a.Hidden {
+		if a.Hidden[i106] != b.Hidden[i106] {
 			return false
 		}
 	}
@@ -1627,8 +1647,8 @@ func snapEqualLayoutProfile(a, b LayoutProfile) bool {
 	if len(a.Rotations) != len(b.Rotations) {
 		return false
 	}
-	for k106, v107 := range a.Rotations {
-		if b.Rotations[k106] != v107 {
+	for k107, v108 := range a.Rotations {
+		if b.Rotations[k107] != v108 {
 			return false
 		}
 	}
@@ -1648,8 +1668,8 @@ func snapEqualMacroSpec(a, b MacroSpec) bool {
 	if len(a.Lines) != len(b.Lines) {
 		return false
 	}
-	for i108 := range a.Lines {
-		if a.Lines[i108] != b.Lines[i108] {
+	for i109 := range a.Lines {
+		if a.Lines[i109] != b.Lines[i109] {
 			return false
 		}
 	}
@@ -1678,8 +1698,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Wardrobe) != len(b.Wardrobe) {
 		return false
 	}
-	for i109 := range a.Wardrobe {
-		if a.Wardrobe[i109] != b.Wardrobe[i109] {
+	for i110 := range a.Wardrobe {
+		if a.Wardrobe[i110] != b.Wardrobe[i110] {
 			return false
 		}
 	}
@@ -1689,8 +1709,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.FavBackgrounds) != len(b.FavBackgrounds) {
 		return false
 	}
-	for i110 := range a.FavBackgrounds {
-		if a.FavBackgrounds[i110] != b.FavBackgrounds[i110] {
+	for i111 := range a.FavBackgrounds {
+		if a.FavBackgrounds[i111] != b.FavBackgrounds[i111] {
 			return false
 		}
 	}
@@ -1700,8 +1720,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.FavBackgroundFolder) != len(b.FavBackgroundFolder) {
 		return false
 	}
-	for k111, v112 := range a.FavBackgroundFolder {
-		if b.FavBackgroundFolder[k111] != v112 {
+	for k112, v113 := range a.FavBackgroundFolder {
+		if b.FavBackgroundFolder[k112] != v113 {
 			return false
 		}
 	}
@@ -1711,8 +1731,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.CharKeys) != len(b.CharKeys) {
 		return false
 	}
-	for k113, v114 := range a.CharKeys {
-		if b.CharKeys[k113] != v114 {
+	for k114, v115 := range a.CharKeys {
+		if b.CharKeys[k114] != v115 {
 			return false
 		}
 	}
@@ -1722,8 +1742,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.WardrobeFolder) != len(b.WardrobeFolder) {
 		return false
 	}
-	for k115, v116 := range a.WardrobeFolder {
-		if b.WardrobeFolder[k115] != v116 {
+	for k116, v117 := range a.WardrobeFolder {
+		if b.WardrobeFolder[k116] != v117 {
 			return false
 		}
 	}
@@ -1736,8 +1756,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.AssetHosts) != len(b.AssetHosts) {
 		return false
 	}
-	for i117 := range a.AssetHosts {
-		if a.AssetHosts[i117] != b.AssetHosts[i117] {
+	for i118 := range a.AssetHosts {
+		if a.AssetHosts[i118] != b.AssetHosts[i118] {
 			return false
 		}
 	}
@@ -1782,8 +1802,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Chars) != len(b.Chars) {
 		return false
 	}
-	for i118 := range a.Chars {
-		if a.Chars[i118] != b.Chars[i118] {
+	for i119 := range a.Chars {
+		if a.Chars[i119] != b.Chars[i119] {
 			return false
 		}
 	}
@@ -1793,8 +1813,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Backgrounds) != len(b.Backgrounds) {
 		return false
 	}
-	for i119 := range a.Backgrounds {
-		if a.Backgrounds[i119] != b.Backgrounds[i119] {
+	for i120 := range a.Backgrounds {
+		if a.Backgrounds[i120] != b.Backgrounds[i120] {
 			return false
 		}
 	}
@@ -1804,8 +1824,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Friends) != len(b.Friends) {
 		return false
 	}
-	for i120 := range a.Friends {
-		if a.Friends[i120] != b.Friends[i120] {
+	for i121 := range a.Friends {
+		if a.Friends[i121] != b.Friends[i121] {
 			return false
 		}
 	}
@@ -1815,8 +1835,8 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	if len(a.Ignored) != len(b.Ignored) {
 		return false
 	}
-	for i121 := range a.Ignored {
-		if a.Ignored[i121] != b.Ignored[i121] {
+	for i122 := range a.Ignored {
+		if a.Ignored[i122] != b.Ignored[i122] {
 			return false
 		}
 	}

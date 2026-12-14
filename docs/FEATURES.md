@@ -711,8 +711,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   an AO2 lobby image (built for AO2's own list) often renders our server list
   unreadable. Untick it to use the theme's lobby; the **courtroom still uses the
   theme** either way, so you keep the rest of the theme for free.
-- **"For server owners" help screen** (the button beside the legacy-servers
-  notice in the lobby): explains how to get a raw-TCP-era server speaking
+- **"For server owners" help screen** ("Is one of these yours?" above the
+  incompatible servers in the server list): explains how to get a raw-TCP-era server speaking
   WebSockets (and WSS for the green lobby tier), then a **scrollable catalog of
   every modern AO2 server software**. Each entry shows **WS / WSS / Players** as
   colour-coded chips — **WS** a yellow ✓ (all of them), **WSS** a green ✓ when
@@ -811,7 +811,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
 
 - **App-wide menu bar** (#14): a persistent strip along the top of **every**
   screen with real dropdown menus — **Servers** (refresh,
-  Phone Book, direct connect, disconnect, quit), **View** (keep aspect ratio, a
+  connect by address, disconnect, quit), **View** (keep aspect ratio, a
   **Theme fit ▸** submenu, plain backdrops, the F3 performance overlay),
   **Window** (restore default size, **Theme's design size**, fit to screen,
   fullscreen), **Extras** (edit layout, hide UI pieces, the floating
@@ -822,9 +822,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   an imported theme overwrites — client furniture stays readable over arbitrary
   theme art. Click or hover to walk the titles, **Escape** closes. Menus gather
   what used to be scattered across a lobby button row, a corner toolbox and the
-  Settings screen; the lobby's remaining right-hand cluster is laid out from a
-  cursor, so it can no longer run off the edge of a minimum-size window (several
-  of its buttons used to sit at negative coordinates there and were unclickable).
+  Settings screen.
 - **Chrome can't leak your click to what's under it** (#26/#37). The kit is
   immediate-mode and single-pass, so a widget drawn early has no way of knowing a
   widget drawn later will paint over it — pressing a floating-toolbox chip also
@@ -1197,7 +1195,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   because a client that behaves shouldn't be dropping in the first place. (The
   full diagnosis is in docs/KNOWN-ISSUES.md.)
 - **Reconnect, manual + automatic** (M2): when a connection drops or a join fails,
-  the lobby shows a **"Reconnect to &lt;server&gt;"** button that re-dials the last
+  the server list shows the reason with a **"Join again"** button that re-dials the last
   server you tried (the name + ws URL are remembered on every connect attempt).
   **Auto-reconnect is OFF by default** (user request — and forced off once on
   update): a drop returns you to the lobby and stays there so you're never
@@ -1752,8 +1750,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   next session's picker and slideshow show it **instantly** while a fresh
   listing refreshes in the background.
   Each cell shows a `defenseempty` thumbnail; hover or click previews it
-  large; a `/bg <name>` button asks the server to change it for the area
-  (rehearsal applies the pick locally). Hosts with directory listing off
+  large; a `/bg <name>` button asks the server to change it for the area. Hosts with directory listing off
   just show a clean "no listing" note and the seeds. Thumbnails are
   full-resolution backgrounds, so to stay inside the 64 MiB texture budget
   the picker only loads as many as fit (byte-budgeted off the observed size);
@@ -1941,7 +1938,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   completes; manual mode fires the same saved flow only when you
   trigger it (courtroom Login... button or the Ctrl+G hotkey).
   Settings → Auto-login configures ANY known server ahead of time via
-  a server picker (lobby + phone-book entries, the connected server
+  a server picker (public and saved servers, the connected server
   first) — no connection needed; the flow preview names exactly what
   will be sent. Auto-login fires **at most once per join** — the "ready"
   (`DONE`) signal can arrive more than once (the WAP/Akashi fork and area
@@ -1969,7 +1966,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   whitespace-only or markup-only message counts as a blankpost.
 - **Per-server theme bindings** (Settings → "Bind theme to server"):
   pick any known server and bind the selected theme to it — joining
-  that server always applies it (tabs and rehearsal included), leaving
+  that server always applies it (tabs included), leaving
   restores the global theme. Unbind any time; the row shows the current
   binding.
 - **Live layout editor** (UI... → Edit layout, themed courtrooms): drag
@@ -2115,8 +2112,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   per-session setting — your **iniswap, /pos side, and pair placement**
   included — is parked with its tab, so switching servers never carries one
   tab's character or pairing into another. Caches need nothing: asset keys
-  are full URLs, per-server separation is structural. Rehearsal never
-  backgrounds (it owns the offline gate).
+  are full URLs, per-server separation is structural.
   **Keep music playing across tabs** (Settings → Audio): with it on, the single
   music stream stays audible while you read another tab — and it's robust: the
   continuity stream survives a stalled or missing destination track (it is never
@@ -2138,25 +2134,23 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   startup). Off by default and zero boot cost when off: nothing is read or
   reconnected, and nothing is persisted, so the default launch is byte-identical.
   A dead remembered server just shows its error and is skipped.
-- **Connect-time ("Ping") sort** (lobby **Ping** button, opt-in): probes every
-  joinable server's TCP-connect RTT on a bounded worker pool (8 at a time, 2 s
-  cap each) and re-sorts the list by it — favorites still pinned, then fastest
-  first, unprobed/unreachable last. Each row shows `NNms` (`…` while probing,
-  `✕` unreachable); press again for the player-count order. It's a *connect*
-  time (rough relative latency, not ICMP, and undercounts the TLS leg) — the
-  button tooltip says so. Nothing probes until you press it (default lobby is
-  byte-identical), and the cache clears on Refresh.
-- **AsyncAO Server Phone Book** (lobby **★ Phone Book** toggle): a dedicated page
-  showing **only your saved servers** (the list filters to favorites), with an
-  **Add server** form (name + `host:port` / `ws://` / `wss://`). Saved servers
-  live in Favorites — which **survives "Reset settings"** and is cleared only by
-  **"Wipe everything"** — so they stay forever. Click a row to connect; the ★
-  removes it. **Copy/Paste export-import** shares the whole book via the
-  clipboard (additive, dedup by URL) — render-thread-safe, no file needed.
-- **Rehearsal mode** (lobby → select a visited server → Rehearse):
-  browse its character roster and play emotes entirely offline from the
-  cache — the manager's network gate closes structurally, nothing
-  probes, nothing sends. The viewport carries a REHEARSAL badge.
+- **Server list** (the first screen): your saved servers, the public list and connecting
+  by address are in one list.
+  - **Click** a server to read its whole text, with clickable links, its address and your
+    last visit. A second click, **Enter** or the **Join** button joins it. While it is
+    connecting the button says "Joining…", and another press or Escape stops it.
+  - The **star** saves a server. Drag saved servers to reorder them, or move the marked one
+    with **Alt+Up** and **Alt+Down**. Saved servers survive "Reset settings".
+  - **Connect by address**, at the end of the saved servers, takes `host:port`, `ws://` and
+    `wss://`. With a name the server is saved too. A saved server that is not in the public
+    list can be changed with **Edit**.
+  - **Share saved servers** copies them as text, or adds the ones of such a text from the clipboard.
+  - **Search** looks at names, texts and addresses. Just start typing.
+  - A filled green **shield** means the connection is encrypted, an empty yellow one that it is not.
+  - Servers that AsyncAO cannot connect to are hidden. **Show incompatible** shows them, with a
+    guide for their owners.
+  - When the public list does not load, the servers you visited before are still there.
+  - **Settings → General → Server list** puts the saved or the public servers first.
 - **`asyncao-cache` companion CLI** (pure Go, `CGO_ENABLED=0`): stats /
   inspect / prune (-older, -max-bytes, -all) / warm a URL list or char
   icons via a server's `extensions.json` into T3 — pre-seed a fresh

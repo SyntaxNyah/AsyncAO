@@ -16,7 +16,7 @@ import (
 func TestReturnedCollectionsNeverAlias(t *testing.T) {
 	p := defaultPrefs("")
 	p.SetMacros([]MacroSpec{{Name: "m", Lines: []string{"a", "b"}}})
-	p.RememberServerChars("s", []string{"ch"})
+	p.RememberServerBackgrounds("s", []string{"bg"})
 
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
@@ -34,8 +34,8 @@ func TestReturnedCollectionsNeverAlias(t *testing.T) {
 				if len(snap.UserMacros) > 0 && len(snap.UserMacros[0].Lines) > 0 {
 					_ = snap.UserMacros[0].Lines[0]
 				}
-				if sw := snap.ServerWarm["s"]; len(sw.Chars) > 0 {
-					_ = sw.Chars[0]
+				if sw := snap.ServerWarm["s"]; len(sw.Backgrounds) > 0 {
+					_ = sw.Backgrounds[0]
 				}
 			}
 		}()
@@ -44,8 +44,8 @@ func TestReturnedCollectionsNeverAlias(t *testing.T) {
 		if m := p.Load().Macros(); len(m) > 0 && len(m[0].Lines) > 0 {
 			m[0].Lines[0] = "mutated"
 		}
-		if s := p.Load().ServerWarmInfoFor("s"); len(s.Chars) > 0 {
-			s.Chars[0] = "mutated"
+		if s := p.Load().ServerWarmInfoFor("s"); len(s.Backgrounds) > 0 {
+			s.Backgrounds[0] = "mutated"
 		}
 	}
 	close(stop)

@@ -846,7 +846,6 @@ func stageMenuBarDrawApp(t *testing.T) (*App, func()) {
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.screen = ScreenLobby
-	a.lobbyStatus = "Servers loaded."
 	return a, cleanup
 }
 

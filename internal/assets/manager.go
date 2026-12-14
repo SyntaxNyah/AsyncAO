@@ -107,7 +107,7 @@ type Manager struct {
 // SetOffline opens or closes the network block.
 func (m *Manager) SetOffline(on bool) { m.offline.Store(on) }
 
-// Offline reports the network block's state, so a temporary closer can restore it, not end rehearsal mode.
+// Offline reports the network block's state, so that one who closes the network for a while can restore it.
 func (m *Manager) Offline() bool { return m.offline.Load() }
 
 // netFetch is the manager's only network egress, so every path respects the offline block.

@@ -137,11 +137,9 @@ const (
 	menuHelpTitle    = "Help"
 )
 
-// menuServersItems is the lobby's server plumbing. "Direct connect…" focuses the field the lobby draws.
 var menuServersItems = []menuItem{
 	{kind: menuItemAction, label: "Refresh server list", enabled: menuCanRefreshServers, act: menuActRefreshServers},
-	{kind: menuItemCheck, label: "Phone Book", checked: menuPhoneBookOn, act: menuTogglePhoneBook},
-	{kind: menuItemAction, label: "Direct connect…", act: menuActDirectConnect},
+	{kind: menuItemAction, label: "Connect by address…", act: menuActConnectByAddress},
 	{kind: menuItemSeparator},
 	{kind: menuItemAction, label: "Add a player on this server", enabled: menuCanAddPlayer, act: menuActAddPlayer},
 	{kind: menuItemAction, label: "Disconnect", enabled: menuInSession, act: menuActDisconnect},
@@ -233,24 +231,13 @@ func buildThemeFitMenu() []menuItem {
 	return out
 }
 
-// The Phone Book and Direct-connect rows jump to the lobby first: they are reachable from the courtroom, and on a
-// screen that draws neither they would be a silent no-op.
-
 func menuCanRefreshServers(a *App, _ int) bool { return !a.lobbyFetching }
 func menuActRefreshServers(a *App, _ int)      { a.RefreshServers() }
 
-func menuPhoneBookOn(a *App, _ int) bool { return a.phoneBookPage }
-func menuTogglePhoneBook(a *App, _ int) {
+// menuActConnectByAddress goes to the server list first, as the menu is on every screen.
+func menuActConnectByAddress(a *App, _ int) {
 	a.menuGoto(ScreenLobby)
-	a.setPhoneBookPage(!a.phoneBookPage)
-}
-
-// menuActDirectConnect focuses the lobby's direct-connect field. The field only draws on the all-servers page, and
-// FocusField silently drops an id nothing draws.
-func menuActDirectConnect(a *App, _ int) {
-	a.menuGoto(ScreenLobby)
-	a.setPhoneBookPage(false)
-	a.ctx.FocusField(directConnectFieldID)
+	a.openAddressForm()
 }
 
 func menuCanAddPlayer(a *App, _ int) bool { return a.canAddPlayer() }
