@@ -307,8 +307,8 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	a.refreshWardrobeView()
 	a.updateWardrobeDrag()
 	chromeH := a.topChromeH()
-	panel := sdl.Rect{X: pad * 3, Y: chromeH + pad*3, W: w - pad*6, H: h - chromeH - pad*6}
-	c.RoundRect(panel, a.wardRad(wardRadPanel), 1, wcPanel, a.ward.accent)
+	panel := sdl.Rect{Y: chromeH, W: w, H: h - chromeH}
+	c.Fill(panel, wcPanel)
 	// A dialog or menu on top takes the pointer from everything under it.
 	overlay := ward.addOpen || ward.moveMenu || ward.moreMenu
 	mouse := c.pointer()
@@ -321,7 +321,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		}
 		return
 	}
-	body := sdl.Rect{X: panel.X + 1, Y: panel.Y + wardBannerH, W: panel.W - 2, H: panel.H - wardBannerH - 1}
+	body := sdl.Rect{X: panel.X, Y: panel.Y + wardBannerH, W: panel.W, H: panel.H - wardBannerH}
 	c.Fill(sdl.Rect{X: body.X, Y: body.Y, W: body.W, H: 1}, wcLine)
 	drawerW := min(max(body.W/wardDrawerShare, wardDrawerMinW), wardDrawerW) // narrower on small windows
 	a.drawWardrobeDrawer(sdl.Rect{X: body.X, Y: body.Y + 1, W: drawerW, H: body.H - 1})

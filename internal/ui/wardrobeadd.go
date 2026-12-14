@@ -62,7 +62,7 @@ func (a *App) wardrobeAddNames() []string {
 func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
-	c.FillRound(panel, a.wardRad(wardRadPanel), wcOverlay)
+	c.Fill(panel, wcOverlay)
 	h := min(wardAddH, panel.H-2*pad)
 	dw := min(wardAddW, panel.W-2*pad) // the dialog narrows with a small window
 	d := sdl.Rect{X: panel.X + (panel.W-dw)/2, Y: panel.Y + (panel.H-h)/2, W: dw, H: h}
