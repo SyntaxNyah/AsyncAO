@@ -1216,6 +1216,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewPinned = next })
 	}
 	y += 26
+	popups := a.d.Prefs.Load().PopupsInWindows
+	if next := c.Checkbox(pad, y, "Open popups in windows of their own, which can leave AsyncAO's: sprite preview, Sprite Style, Pair, favourite emotes, evidence, timer, Mod / CM and Debug (the arrow on a popup changes only that one)", popups); next != popups {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(next) })
+	}
+	y += 26
 	// Name-only tooltip on an emote button, independent of the sprite pop-up above.
 	names := a.d.Prefs.Load().EmoteHoverNamesOn
 	if next := c.Checkbox(pad, y, "Emote name tooltips (ON by default): hovering an emote button shows its name after a short delay", names); next != names {

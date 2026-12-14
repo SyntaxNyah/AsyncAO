@@ -140,6 +140,7 @@ func filledSettings() *Settings {
 		CallWordList: []string{"cw"},
 		HotkeyMap:    map[string]string{"hk": "hv"},
 		MusicHosts:   []string{"mh"},
+		Popups:       map[string]PopupPref{"p": {Switched: true, HasPlace: true, X: 1, Y: 2, W: 3, H: 4}},
 	}
 	return s
 }

@@ -819,6 +819,11 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 // handleStyleBoxDrag moves the box by its title bar, mirroring handleFavBoxDrag.
 func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
+	handle = a.popupButton(handle)
+	if a.drawnPopup != nil {
+		a.movePopup(handle, pressed)
+		return
+	}
 	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
 		*pressed = false
 		r, _ := a.styleBoxRect(w, h)

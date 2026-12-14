@@ -93,7 +93,13 @@ func (a *App) NoteInteraction() { a.Scheduler.Invalidate(reasonInput) }
 
 // NoteAnimating marks that this draw rendered a self-driven UI animation, so frames continue at the active cap. Each
 // animating frame arms the next. For a one-off change invalidate reasonDamage instead.
-func (a *App) NoteAnimating() { a.frameAnimChrome = true }
+func (a *App) NoteAnimating() {
+	if a.drawnPopup != nil { // only its window goes on
+		a.drawnPopup.isAnimated = true
+		return
+	}
+	a.frameAnimChrome = true
+}
 
 // RequestFrames tells the scheduler the frame cap and when each reason needs its next frame. The main loop calls it
 // after every pass, so a reason that has ended drops its request. now is when the pass began, the time the stage and the
@@ -226,10 +232,8 @@ func (a *App) requestUIClocks(ask func(platform.FrameReason, bool, time.Time), n
 // MaxSleep is the longest the main loop may sleep when no frame is due sooner.
 func (a *App) MaxSleep() time.Duration {
 	longest := a.UntilPhaseEnd()
-	for _, limit := range [...]time.Duration{a.previewAnimWakeCap(), a.toolWakeCap()} {
-		if limit > 0 {
-			longest = min(longest, limit)
-		}
+	if limit := a.toolWakeCap(); limit > 0 {
+		longest = min(longest, limit)
 	}
 	return longest
 }
@@ -249,7 +253,7 @@ func (a *App) PartialRedraw(sawEvent bool) (sdl.Rect, bool) {
 		}
 		region = region.Union(&a.chatRect)
 	}
-	if a.showDebugPanel {
+	if a.floatOpen(floatID{layer: floatDebug}) {
 		if !a.debugRectOK {
 			return sdl.Rect{}, false
 		}

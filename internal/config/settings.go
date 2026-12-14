@@ -291,11 +291,8 @@ type Settings struct {
 	PreviewHoverMs               int                       `json:"previewHoverMs"`
 	PreviewHeightPxVal           int                       `json:"previewHeightPx"`
 	PreviewPinned                bool                      `json:"previewPinned"`
-	PreviewWinRectValid          bool                      `json:"previewWinRectValid"`
-	PreviewWinRectX              int                       `json:"previewWinRectX"`
-	PreviewWinRectY              int                       `json:"previewWinRectY"`
-	PreviewWinRectW              int                       `json:"previewWinRectW"`
-	PreviewWinRectH              int                       `json:"previewWinRectH"`
+	PopupsInWindows              bool                      `json:"popupsInWindows"`
+	Popups                       map[string]PopupPref      `json:"popups,omitempty"`
 	EmoteHoverNamesOn            bool                      `json:"emoteHoverNames"`
 	EmoteHoverNamesMs            int                       `json:"emoteHoverNamesMs"`
 	EmoteGridGapPx               int                       `json:"emoteGridGapPx"`

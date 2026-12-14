@@ -303,10 +303,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		return err
 	}
 	defer uiCtx.Destroy()
-	uiCtx.SetWindow(window) // modcall/case-alert taskbar flashing
-	// preview stays closed, at no cost, until the user pops it out.
-	preview := render.NewPreviewWindow(host.OpenExtraWindow)
-	defer preview.Close()
+	uiCtx.SetWindow(window)  // modcall/case-alert taskbar flashing
 	ui.SetWindowIcon(window) // window / taskbar icon = the Mayo mascot (mascot.go)
 
 	// Enabled is checked in updatePresence, so dialing here is safe; it idles without Discord.
@@ -337,8 +334,8 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		Desktop:          rt.Desktop,
 		Sockets:          sockets,
 		Capabilities:     rt.Platform.Capabilities,
-		Preview:          preview,
 		OpenWindow:       host.OpenExtraWindow,
+		OpenPopup:        host.OpenPopupWindow,
 		Presence:         pres,
 		Toasts:           toasts,
 		MasterURL:        masterURL,
@@ -384,12 +381,6 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			app.RequestRelaunch(gpuRecoveryArgs(recovery, masterURL, gpuOpts, gpuRecoveries, debugMode), true)
 		}
 	}
-	// The windows besides the main one keep going while it is minimized or has nothing new.
-	drawOtherWindows := func() {
-		app.DrawToolWindows()
-		app.AdvanceDetachedPreview()
-		preview.Present()
-	}
 	var lastRedrawLog time.Time
 	drawFrame := func(dt time.Duration, sawEvent bool) {
 		// SDL's software renderer keeps the window's pixels, so a frame only the stage's animation or a playing message
@@ -423,7 +414,6 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			lastRedrawLog = time.Now()
 		}
 		app.DrawToolWindows()
-		preview.Present()
 		stalls.FrameDone()
 	}
 	// nextDelta is the time since the last pass, clamped after a stall (window drag, driver freeze, sleep wake).
@@ -453,13 +443,11 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			if mainWindowShouldQuit(ev, mainWindowID) {
 				running = false
 			}
-			// What belongs to another window stays out of uiCtx and the main-window state below (see dispatchEvent).
+			// What belongs to another window stays out of uiCtx and the main-window state below (see HandleToolEvent).
 			if id, ok := eventWindowID(ev); ok && app.HandleToolEvent(ev, id) {
 				return
 			}
-			if dispatchEvent(ev, uiCtx, preview) {
-				return
-			}
+			uiCtx.HandleEvent(ev)
 			switch e := ev.(type) {
 			case *sdl.RenderEvent:
 				if e.Type == sdl.RENDER_DEVICE_RESET || e.Type == sdl.RENDER_DEVICE_LOST {
@@ -503,8 +491,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 
 		if window.GetFlags()&sdl.WINDOW_MINIMIZED != 0 {
 			app.Background(dt) // keep the session alive, draw nothing
-			// The preview is its own OS window and must keep animating while this one is minimized.
-			drawOtherWindows()
+			app.DrawToolWindows()
 			nap := min(minimizedNap, app.MaxSleep())
 			scheduledNap = nap
 			// Interruptible, so restoring the window redraws at once.
@@ -525,7 +512,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			}
 		} else {
 			app.Background(dt)
-			drawOtherWindows()
+			app.DrawToolWindows() // they go on while the main one has nothing new
 		}
 		app.RequestFrames(now, focused)
 

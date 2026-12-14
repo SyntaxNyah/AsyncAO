@@ -65,9 +65,6 @@ func (a *App) previewOwnerMark() int {
 // frame's box rect, so it claims input ahead of the widgets the box overlaps.
 func (a *App) handlePreviewInput() {
 	c := a.ctx
-	// Before either early return: the detached window must keep receiving frames and get its close reconciled when the
-	// in-app box doesn't draw.
-	a.syncPreviewWindow()
 	// Clear before any early return, so a pass that publishes nothing can't replay a courtroom frame's stale mark into
 	// pushOverlayOwner.
 	a.previewFence = previewFenceLatch{}
@@ -82,7 +79,7 @@ func (a *App) handlePreviewInput() {
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
 	if c.ClickedIn(detachB) {
-		a.toggleDetachPreview()
+		a.switchPopup(popupPreview)
 		c.clicked = false
 		return
 	}
@@ -128,6 +125,11 @@ func (a *App) handlePreviewInput() {
 	// Left-drag to reposition, starting only on the body. Chrome buttons are excluded: a press on one has c.clicked
 	// false until release, so it would start a drag and return above with previewDrag still set.
 	body := sdl.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H - previewDragBottomReserve}
+	if a.drawnPopup != nil {
+		chrome, pressed := detachB.Y+detachB.H-box.Y, c.mouseDown && !c.prevMouseDown
+		a.movePopup(sdl.Rect{X: body.X, Y: body.Y + chrome, W: body.W, H: body.H - chrome}, &pressed)
+		return
+	}
 	if c.mouseDown && !a.previewDrag && c.hovering(body) && !c.hovering(detachB) && !c.hovering(pinB) && !c.hovering(closeB) {
 		a.previewDrag = true
 		a.previewDragMoved = false

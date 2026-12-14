@@ -439,8 +439,6 @@ SetPreviewHoverMs|neg|PreviewHoverMs=500
 SetPreviewHoverMs|huge|PreviewHoverMs=15000
 SetPreviewPinned|zero|
 SetPreviewPinned|valid|PreviewPinned=true
-SetPreviewWindowRect|zero|PreviewWinRectValid=true
-SetPreviewWindowRect|valid|PreviewWinRectH=1;PreviewWinRectValid=true;PreviewWinRectW=1;PreviewWinRectX=1;PreviewWinRectY=1
 SetProxyMode|zero|
 SetProxyMode|valid|ProxyModeVal=1
 SetProxyMode|neg|

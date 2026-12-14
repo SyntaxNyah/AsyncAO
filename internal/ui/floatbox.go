@@ -264,7 +264,7 @@ func (a *App) closeTopOverlay() bool {
 		a.showSfxBrowser = false
 	case a.closeFrontFloat():
 	// A pinned sprite preview paints inside the courtroom pass, under the panels above; unpinned boxes close on leave.
-	case a.previewBase != "" && a.previewIsPinned():
+	case a.previewBase != "" && a.previewIsPinned() && !a.previewIsOut():
 		a.closeSpritePreview()
 	default:
 		return false
@@ -554,7 +554,7 @@ func (a *App) drawFloatingPanels(w, h int32) {
 		for i := range panelSlotTable {
 			row := &panelSlotTable[i]
 			fw := row.fw(a)
-			if !row.open(a) || fw.placed || fw.deSeeded {
+			if !row.open(a) || fw.isOut || fw.placed || fw.deSeeded {
 				continue
 			}
 			r := fw.rect(row.defW, row.defH, row.minW, row.minH, w, h)
@@ -594,6 +594,8 @@ func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
 	if c := a.ctx; !a.ownsMouse(id) {
 		defer c.restorePointer(c.hidePointer())
 	}
+	a.drawnFloat = id.layer
+	defer func() { a.drawnFloat = floatNone }()
 	switch id.layer {
 	case floatClient:
 		a.drawFloatClient(w, h, pressed)

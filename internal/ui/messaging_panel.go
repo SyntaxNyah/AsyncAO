@@ -45,6 +45,9 @@ func (a *App) seedPanelFromSlot(fw *floatWin, slot string, defW, defH, minW, min
 // memory and through the debounced saver, so a drag/resize survives relaunch. Call it only on the drag/resize-end
 // frame.
 func (a *App) persistPanelSlot(slot string, r sdl.Rect, w, h int32) {
+	if a.drawnPopup != nil { // rememberPopup saves that place
+		return
+	}
 	frac := rectToFrac(r, w, h)
 	if a.classicOv == nil {
 		a.classicOv = make(map[string][4]float64, classicSlotRegCap)

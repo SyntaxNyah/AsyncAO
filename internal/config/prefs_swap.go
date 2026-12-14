@@ -244,6 +244,9 @@ func (p *AssetPreferences) normalizeSnapshot(s *Settings, presence map[string]bo
 	s.PanelFontsVal = sanitizePanelFonts(s.PanelFontsVal)
 	s.UserMacros = sanitizeMacros(s.UserMacros)
 	s.CommandFavourites = s.CommandFavourites[:min(len(s.CommandFavourites), CommandFavouritesCap)]
+	if len(s.Popups) > popupCap {
+		s.Popups = nil
+	}
 	s.HiddenPanelIDs = sanitizeHiddenPanels(s.HiddenPanelIDs)
 	s.ClassicLayout = sanitizeClassicLayout(s.ClassicLayout)
 	s.ClassicAnchors = sanitizeClassicAnchors(s.ClassicAnchors)

@@ -1101,26 +1101,6 @@ func (p *AssetPreferences) SetPreviewHeightPx(n int) {
 	})
 }
 
-// PreviewWindowRect returns the saved rect; ok is false if never saved, as a zero rect can't mean that.
-func (s *Settings) PreviewWindowRect() (x, y, w, h int, ok bool) {
-
-	if !s.PreviewWinRectValid {
-		return 0, 0, 0, 0, false
-	}
-	return s.PreviewWinRectX, s.PreviewWinRectY, s.PreviewWinRectW, s.PreviewWinRectH, true
-}
-
-// SetPreviewWindowRect is called only when the window closes, never per move or resize (hard rules 2 and 3).
-func (p *AssetPreferences) SetPreviewWindowRect(x, y, w, h int) {
-	p.Update(func(sn *Settings) {
-		sn.PreviewWinRectValid = true
-		sn.PreviewWinRectX = x
-		sn.PreviewWinRectY = y
-		sn.PreviewWinRectW = w
-		sn.PreviewWinRectH = h
-	})
-}
-
 // EmoteHoverNamesMillis returns the clamped dwell for the Settings readout.
 func (s *Settings) EmoteHoverNamesMillis() int {
 	return value.Clamp(orDefault(s.EmoteHoverNamesMs, DefaultEmoteHoverNamesMs), minEmoteHoverNamesMs, maxEmoteHoverNamesMs)

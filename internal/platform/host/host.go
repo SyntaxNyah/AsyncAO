@@ -67,12 +67,26 @@ func (r *Runtime) OpenMainWindow(spec WindowSpec) (*sdl.Window, error) {
 
 // OpenExtraWindow opens a window beyond the main one with its own renderer; the caller destroys both.
 func OpenExtraWindow(title string, w, h int32) (*sdl.Window, *sdl.Renderer, error) {
-	win, err := sdl.CreateWindow(title, sdl.WINDOWPOS_UNDEFINED, sdl.WINDOWPOS_UNDEFINED,
-		w, h, sdl.WINDOW_SHOWN|sdl.WINDOW_RESIZABLE)
+	return openWindow(title, w, h, sdl.WINDOW_SHOWN|sdl.WINDOW_RESIZABLE, sdl.RENDERER_PRESENTVSYNC)
+}
+
+// OpenPopupWindow opens a hidden window without a frame and without a place in the taskbar. One that takes no keys
+// leaves the keyboard where it is when it is clicked. The caller destroys both.
+func OpenPopupWindow(title string, w, h int32, takesKeys bool) (*sdl.Window, *sdl.Renderer, error) {
+	flags := uint32(sdl.WINDOW_HIDDEN | sdl.WINDOW_BORDERLESS | sdl.WINDOW_UTILITY)
+	if !takesKeys {
+		flags |= sdl.WINDOW_NOT_FOCUSABLE
+	}
+	// No vsync: waiting for it here would slow down the main window, which is drawn by the same thread.
+	return openWindow(title, w, h, flags, 0)
+}
+
+func openWindow(title string, w, h int32, windowFlags, rendererFlags uint32) (*sdl.Window, *sdl.Renderer, error) {
+	win, err := sdl.CreateWindow(title, sdl.WINDOWPOS_UNDEFINED, sdl.WINDOWPOS_UNDEFINED, w, h, windowFlags)
 	if err != nil {
 		return nil, nil, fmt.Errorf("window: %w", err)
 	}
-	ren, err := sdl.CreateRenderer(win, -1, sdl.RENDERER_ACCELERATED|sdl.RENDERER_PRESENTVSYNC)
+	ren, err := sdl.CreateRenderer(win, -1, sdl.RENDERER_ACCELERATED|rendererFlags)
 	if err != nil {
 		// VMs and the dummy video driver have no accelerated backend.
 		ren, err = sdl.CreateRenderer(win, -1, sdl.RENDERER_SOFTWARE)

@@ -1641,17 +1641,12 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   it anywhere on screen (it stays put across previews) if it covers something.
   (The courtroom **stage** has its own zoom: **Ctrl+wheel** zooms toward the
   cursor, Ctrl+drag pans — the "hyperfocus" camera.)
-- **Pop the preview out into its own OS window** (v1.93.0): the pop-out button in
-  the preview's top chrome detaches the sprite into a **real second window** with
-  its own titlebar, freely draggable **outside AsyncAO's borders** and onto a
-  second monitor. Its position and size persist across launches (clamped back to
-  an existing display if you unplug the monitor it was on). The in-app box stops
-  drawing while detached, so there is exactly one preview on screen; **closing the
-  detached window is the re-attach gesture**. It follows every emote pick through
-  the same `followPinnedPreview` path the in-app box uses, and shows a **still**
-  per pick rather than playing the animation. Closed costs nothing measurable:
-  event routing is one `uint32` compare and the per-frame touch points are
-  zero-allocation while closed (`TestSyncPreviewWindowClosedIsZeroAlloc`).
+- **Popups in windows of their own**: the sprite preview, Sprite Style, Pair, favourite emotes, evidence, the timer,
+  Mod / CM and Debug can leave AsyncAO's window, for example to a second monitor. They look the same there: no system
+  title bar, dragged by their own one (the preview by its picture). **Settings → "Open popups in windows of their
+  own"** decides for all of them, off by default; the **arrow button** on a popup switches only that one, and both are
+  remembered, as are the place and the size of each window. Opening one leaves the keyboard in the chat field. The
+  preview in its own window stays open and follows every emote you pick until you close it.
 - **Sprite hover-previews are configurable** (Settings → General): the preview
   pop-up is **ON by default** with a **5 s hover dwell** you tune with a slider
   (0.5–15 s), or switch off entirely.

@@ -12,6 +12,9 @@ import (
 // one is drawn or handles an event, a.ctx is that one. What is open stays open when the tab changes, and then shows
 // the new tab. Main thread only.
 
+// WindowOpener opens a window with its own renderer; the caller destroys both.
+type WindowOpener func(title string, w, h int32) (*sdl.Window, *sdl.Renderer, error)
+
 // The tool windows, indexes of App.tools.
 const (
 	toolSettings = iota
@@ -108,11 +111,26 @@ func (t *toolWindow) close() {
 	*t = toolWindow{isShown: t.isShown}
 }
 
-// CloseToolWindows closes them all, before SDL quits.
+// CloseToolWindows closes them all and the popups too, before SDL quits.
 func (a *App) CloseToolWindows() {
 	for i := range a.tools {
 		a.tools[i].close()
 	}
+	for i := range a.popups {
+		a.popups[i].close()
+	}
+	a.dropPopupCanvas()
+}
+
+// otherWindowCount is how many windows there can be beside the main one.
+const otherWindowCount = int(toolCount) + popupCount
+
+// otherWindow returns one of them: the tools, then the popups.
+func (a *App) otherWindow(i int) *toolWindow {
+	if i < toolCount {
+		return &a.tools[i]
+	}
+	return &a.popups[i-toolCount].toolWindow
 }
 
 // BeginToolFrames starts a pass: it opens and closes windows and resets the input of those that are open.
@@ -126,11 +144,29 @@ func (a *App) BeginToolFrames(dt time.Duration) {
 		case t.win == nil && a.d.OpenWindow != nil:
 			a.openTool(i)
 		}
-		if t.win != nil {
+	}
+	a.updatePopups()
+	for i := range otherWindowCount {
+		if t := a.otherWindow(i); t.win != nil {
 			t.ctx.BeginFrame(dt)
 			a.ctx.winID = a.mainWindowID()
 		}
 	}
+	a.letClicksThrough(a.ctx.winID != 0 && (a.ToolWindowFocused() || a.ctx.win.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0))
+}
+
+// letClicksThrough decides whether the click that moves the keyboard to another window counts. Between our own windows
+// it has to, or every change of window would cost a click.
+func (a *App) letClicksThrough(on bool) {
+	if on == a.clicksGoThrough {
+		return
+	}
+	a.clicksGoThrough = on
+	value := "0"
+	if on {
+		value = "1"
+	}
+	sdl.SetHint(sdl.HINT_MOUSE_FOCUS_CLICKTHROUGH, value)
 }
 
 func (a *App) mainWindowID() uint32 {
@@ -143,13 +179,16 @@ func (a *App) mainWindowID() uint32 {
 
 // HandleToolEvent takes an event that belongs to one of the windows.
 func (a *App) HandleToolEvent(ev sdl.Event, windowID uint32) bool {
-	for i := range a.tools {
-		t := &a.tools[i]
+	for i := range otherWindowCount {
+		t := a.otherWindow(i)
 		if t.win == nil || t.id != windowID {
 			continue
 		}
 		if w, ok := ev.(*sdl.WindowEvent); ok && w.Event == sdl.WINDOWEVENT_CLOSE {
 			t.isShown = false
+			if i >= toolCount {
+				a.closePopup(i - toolCount)
+			}
 		}
 		t.ctx.HandleEvent(ev)
 		t.sawEvent = true
@@ -160,8 +199,8 @@ func (a *App) HandleToolEvent(ev sdl.Event, windowID uint32) bool {
 
 // ToolWindowFocused reports whether the keyboard is in one of the windows.
 func (a *App) ToolWindowFocused() bool {
-	for i := range a.tools {
-		if t := &a.tools[i]; t.win != nil && t.win.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0 {
+	for i := range otherWindowCount {
+		if t := a.otherWindow(i); t.win != nil && t.win.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0 {
 			return true
 		}
 	}
@@ -177,12 +216,15 @@ func (t *toolWindow) isDue(now time.Time) bool {
 func (a *App) toolWakeCap() time.Duration {
 	wait := time.Duration(0)
 	now := time.Now()
-	for i := range a.tools {
-		t := &a.tools[i]
+	for i := range otherWindowCount {
+		t := a.otherWindow(i)
 		if t.win == nil {
 			continue
 		}
 		next := toolIdleRate
+		if i >= toolCount && a.popups[i-toolCount].isAnimated {
+			next = popupAnimRate
+		}
 		if now.Before(t.awakeUntil) {
 			next = toolAwakeRate
 		}
@@ -209,32 +251,43 @@ func (a *App) DrawToolWindows() {
 			a.drawTool(t, &toolKinds[i])
 		}
 	}
+	for i := range a.popups {
+		if p := &a.popups[i]; p.win != nil && a.popupIsDue(p, &popupKinds[i], now) {
+			a.drawPopup(i, now)
+		}
+	}
 }
 
 func (a *App) drawTool(t *toolWindow, k *toolKind) {
-	pct := a.UIScale()
-	a.shareFonts(t)
-	if int(t.ctx.uiPct) != pct {
-		t.ctx.SetUIScale(pct)
-	}
-	t.ctx.SetDeviceScaleFactor(a.ctx.devScale)
-	t.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
-	t.ctx.activeShape = a.ctx.activeShape
-
+	a.prepareWindowCtx(t)
 	w, h := t.win.GetSize()
-	scale := float32(pct) / DefaultScalePct
+	scale := float32(a.UIScale()) / DefaultScalePct
 	_ = t.ren.SetScale(scale*a.ctx.devScale, scale*a.ctx.devScale)
 	_ = t.ren.SetDrawColor(0, 0, 0, 255)
 	_ = t.ren.Clear()
 	// What does not fit in a small window is cut off rather than squeezed into itself.
 	a.paintTool(t.ctx, k, max(int32(float32(w)/scale), k.minW), max(int32(float32(h)/scale), k.minH))
 	_ = t.ren.Present()
+	a.askForFonts(t.ctx)
+}
 
-	// A script we have no face for: the main Ctx loads it, and shareFonts brings it here.
-	if t.ctx.wantFallback && !a.ctx.fallbackAsked {
+// prepareWindowCtx gives the Ctx of a window the fonts and the settings of the main one.
+func (a *App) prepareWindowCtx(t *toolWindow) {
+	a.shareFonts(t)
+	if pct := a.UIScale(); int(t.ctx.uiPct) != pct {
+		t.ctx.SetUIScale(pct)
+	}
+	t.ctx.SetDeviceScaleFactor(a.ctx.devScale)
+	t.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
+	t.ctx.activeShape = a.ctx.activeShape
+}
+
+// askForFonts makes the main Ctx load the faces for a script that a window has none for; shareFonts brings them there.
+func (a *App) askForFonts(ctx *Ctx) {
+	if ctx.wantFallback && !a.ctx.fallbackAsked {
 		a.ctx.wantFallback, a.ctx.fallbackAsked = true, true
 	}
-	if t.ctx.wantCJK && !a.ctx.cjkAsked {
+	if ctx.wantCJK && !a.ctx.cjkAsked {
 		a.ctx.wantCJK, a.ctx.cjkAsked = true, true
 	}
 }

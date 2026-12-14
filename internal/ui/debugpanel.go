@@ -58,7 +58,9 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	}
 	wasActive := a.debugWin.dragging || a.debugWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.debugPanelRect(w, h)
-	a.frameDebug, a.frameDebugDrawn = panel, true
+	if a.drawnPopup == nil {
+		a.frameDebug, a.frameDebugDrawn = panel, true
+	}
 	pw, ph := panel.W, panel.H
 	c.Fill(panel, ColPanel)
 	c.Border(panel, ColAccent)

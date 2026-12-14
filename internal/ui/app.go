@@ -136,10 +136,10 @@ type Deps struct {
 	Desktop host.Desktop
 	// GraphicsName says what is drawing, for the perf HUD and the About screen.
 	GraphicsName string
-	// Preview is the detachable emote-preview OS window; consumers must stay nil-safe for headless tests.
-	Preview *render.PreviewWindow
 	// OpenWindow opens an OS window beside the main one; nil in headless tests, which then have none.
-	OpenWindow render.WindowOpener
+	OpenWindow WindowOpener
+	// OpenPopup opens the window of a popup; with nil, as in headless tests, all popups stay inside.
+	OpenPopup PopupOpener
 	// Presence is the optional Discord Rich Presence client; nil in tests.
 	Presence *presence.Client
 	// Toasts shows desktop notifications; nil in tests.
@@ -888,7 +888,18 @@ type App struct {
 	// Timer, login and pair popups are floating too, so the scene stays visible while they are open.
 	timerWin, loginWin, pairPopWin floatWin
 	// The windows of their own (toolwindow.go).
-	tools [toolCount]toolWindow
+	tools           [toolCount]toolWindow
+	clicksGoThrough bool
+	// The popups that can have one too (popupwindow.go). floatIsOut tells which floating panels are out of the main
+	// window; drawnPopup is the one drawn right now, and drawnFloat the floating panel.
+	popups     [popupCount]popupWindow
+	floatIsOut [floatLayerCount]bool
+	drawnPopup *popupWindow
+	drawnFloat floatLayer
+	// popupCanvas is what popups are drawn on, at least as large as the largest one open; popupPixels is for the copy.
+	popupCanvas                *sdl.Texture
+	popupCanvasW, popupCanvasH int32
+	popupPixels                []byte
 	// commandsUsed are the slash commands run from the windows, the last one first.
 	commandsUsed []string
 	// makerExportPack > 0 means the "include your own files?" dialog holds the scene until answered.
@@ -1050,20 +1061,10 @@ type App struct {
 	previewTriggerRect sdl.Rect
 	previewEntered     bool
 	previewPinned      bool // right-click pins the sprite-preview box open until you close it (its x)
-	// previewWinFedBase is the previewBase whose current frame the detached window was last fed, so a new pick feeds
-	// once and going not-ready clears it. App-level because previewBase is this package's concept, not the window's.
-	previewWinFedBase string
-	// previewWinFedPage is the page last fed from. A T1 eviction and re-decode of the same base makes a new page
-	// pointer, which must trigger a feed even on the same frame index, or the window keeps showing stale content.
-	previewWinFedPage *render.TexturePage
-	// previewWinFedFrame is the frame index last fed, always 0 for a static page. feedDetachedPreviewFrame does GPU
-	// work only when the index differs, so a looping animation's readback follows actual frame changes.
-	previewWinFedFrame int
-	// previewWinWasOpen detects the single frame the detached window closed, so its position and size persist once.
-	// It is not a second "is detached" state: those queries go to a.d.Preview.IsOpen().
-	previewWinWasOpen bool
-	vpExactBuf        string // edit buffer for the Settings exact-stage-width px field (commit on Enter)
-	hidden            map[string]bool
+	// previewOutName is the caption of the emote preview while it has its own window.
+	previewOutName string
+	vpExactBuf     string // edit buffer for the Settings exact-stage-width px field (commit on Enter)
+	hidden         map[string]bool
 
 	// Layout scales in percent; mirror prefs, saved on change.
 	vpPct, chatPct, boxPct, logPct, inputPct int

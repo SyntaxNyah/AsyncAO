@@ -121,6 +121,13 @@ func GetMouseFocusID() uint32 {
 	return uint32(C.SDL_GetWindowID(w))
 }
 
+// GetGlobalMouseState returns the pointer position on the desktop. Wayland does not tell it.
+func GetGlobalMouseState() (x, y int32) {
+	var cx, cy C.float
+	C.SDL_GetGlobalMouseState(&cx, &cy)
+	return int32(cx), int32(cy)
+}
+
 // GetMouseState returns the pointer position in the focused window and the
 // held buttons.
 func GetMouseState() (x, y int32, state uint32) {

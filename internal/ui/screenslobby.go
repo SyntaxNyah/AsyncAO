@@ -292,10 +292,8 @@ func (a *App) randomChar() {
 // drawSpritePreview shows the previewed sprite, captioned with name when it is not empty.
 func (a *App) drawSpritePreview(w, h int32, name string) {
 	c := a.ctx
-	// Detached: the sprite lives in its own OS window. previewFrameRect is zeroed so handlePreviewInput stands down
-	// too.
-	if a.previewIsDetached() {
-		a.previewFrameRect = sdl.Rect{}
+	if a.previewIsOut() && a.drawnPopup == nil { // its own window draws it (popupwindow.go)
+		a.previewOutName, a.previewFrameRect = name, sdl.Rect{}
 		return
 	}
 	// fenceSpritePreview would also block this box's own buttons, so suspend it for them.
@@ -404,11 +402,9 @@ func (a *App) drawSpritePreview(w, h int32, name string) {
 		// Always reserve the chrome width: the pin button is always there.
 		c.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, ColAccent)
 	}
-	// Pop-out always means detach: the box stops drawing once detached, and closing the OS window re-attaches.
-	detachB := previewDetachRect(frame)
-	c.Fill(detachB, ColPanelHi)
-	drawToolIcon(c, iconPopOut, detachB, ColText)
-	c.Tooltip(detachB, "Pop out into its own window — drag it anywhere, even a second monitor. Close that window to bring it back.")
+	if a.d.OpenPopup != nil {
+		a.drawPopupButton(popupPreview, previewDetachRect(frame))
+	}
 	// Pin toggle, lit accent while pinned.
 	pinB := previewPinRect(frame)
 	pinBg := ColPanelHi
@@ -481,18 +477,16 @@ func previewPinRect(frame sdl.Rect) sdl.Rect {
 	return r
 }
 
-// previewDetachRect is left of the pin button; only clickable attached, since closing the OS window is how to
-// re-attach.
+// previewDetachRect is left of the pin button, for the pop-out button.
 func previewDetachRect(frame sdl.Rect) sdl.Rect {
 	r := previewPinRect(frame)
 	r.X -= previewChromeBtn + previewChromeGap
 	return r
 }
 
-// previewIsPinned is the box's stays-open state: the session flag, the preference, or detached.
-// The detached arm lets followPinnedPreview's three callers retarget the detached window.
+// previewIsPinned is the box's stays-open state: the session flag, the preference, or its own window.
 func (a *App) previewIsPinned() bool {
-	return a.previewPinned || a.d.Prefs.Load().PreviewPinned || a.previewIsDetached()
+	return a.previewPinned || a.d.Prefs.Load().PreviewPinned || a.previewIsOut()
 }
 
 // togglePreviewPin flips both flag and preference; clearing the flag alone would leave a pref-pinned box up.
@@ -568,8 +562,12 @@ func (a *App) noteScreenTransition() {
 		return // settled frame: one int compare, nothing below runs (the lobby draw is 0-alloc-gated)
 	}
 	a.drawnScreen = a.screen
-	a.applyProxyFields()   // leaving Settings ends an edit of the manual proxy
-	a.closeSpritePreview() // also clears the trigger id — no cross-screen dwell carry-over
+	a.applyProxyFields() // leaving Settings ends an edit of the manual proxy
+	if a.previewIsOut() {
+		a.ctx.hoverID = "" // its window stays, whatever the main one shows
+	} else {
+		a.closeSpritePreview() // also clears the trigger id — no cross-screen dwell carry-over
+	}
 	a.previewFrameRect = sdl.Rect{}
 	a.previewTriggerRect = sdl.Rect{}
 	// Entry edge for auto-refresh, catching every path to the lobby here rather than at each a.screen = ScreenLobby.

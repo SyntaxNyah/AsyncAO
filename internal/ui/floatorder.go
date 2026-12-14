@@ -50,8 +50,11 @@ type floatID struct {
 	item  int
 }
 
-// floatOpen reports whether a window is open, even if a full-screen popup hides it for now.
-func (a *App) floatOpen(id floatID) bool {
+// floatOpen reports whether a panel is open in the main window, even if a full-screen popup hides it for now.
+func (a *App) floatOpen(id floatID) bool { return !a.floatIsOut[id.layer] && a.panelShown(id) }
+
+// panelShown reports whether the user has a panel open, here or in its own window.
+func (a *App) panelShown(id floatID) bool {
 	switch id.layer {
 	case floatClient:
 		return a.splitActive()
@@ -331,39 +334,46 @@ func (a *App) ownsMouse(id floatID) bool {
 func (a *App) closeFrontFloat() bool {
 	a.updateFloatOrder()
 	for _, id := range slices.Backward(a.floatZ) {
-		switch id.layer {
-		case floatExtras:
-			a.showWidgets = false
-		case floatStyle:
-			a.showStyleBox = false
-		case floatPair:
-			a.showPair = false
-		case floatModDash:
-			a.showModDash = false
-		case floatDebug:
-			a.showDebugPanel = false
-		case floatFxPicker:
-			a.showFxPicker = false
-		case floatColorWheel:
-			a.showICColorWheel = false
-		case floatCM:
-			a.showCMPanel = false
-		case floatEvidence:
-			a.showEvid = false
-		case floatTimer:
-			a.showTimer = false
-		case floatLogin:
-			a.showLogin = false
-		case floatPairPopup:
-			a.pairPopupOpen = false
-		case floatModcall:
-			a.showModcall = false
-		case floatMessages:
-			a.showMessages = false
-		default:
-			continue
+		if a.closeFloat(id.layer) {
+			return true
 		}
-		return true
 	}
 	return false
+}
+
+// closeFloat closes a floating panel, if it is one that Esc can close.
+func (a *App) closeFloat(layer floatLayer) bool {
+	switch layer {
+	case floatExtras:
+		a.showWidgets = false
+	case floatStyle:
+		a.showStyleBox = false
+	case floatPair:
+		a.showPair = false
+	case floatModDash:
+		a.showModDash = false
+	case floatDebug:
+		a.showDebugPanel = false
+	case floatFxPicker:
+		a.showFxPicker = false
+	case floatColorWheel:
+		a.showICColorWheel = false
+	case floatCM:
+		a.showCMPanel = false
+	case floatEvidence:
+		a.showEvid = false
+	case floatTimer:
+		a.showTimer = false
+	case floatLogin:
+		a.showLogin = false
+	case floatPairPopup:
+		a.pairPopupOpen = false
+	case floatModcall:
+		a.showModcall = false
+	case floatMessages:
+		a.showMessages = false
+	default:
+		return false
+	}
+	return true
 }

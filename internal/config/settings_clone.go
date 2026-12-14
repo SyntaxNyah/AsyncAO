@@ -5,6 +5,8 @@
 
 package config
 
+import "maps"
+
 // Clone returns a deep copy of s. Mutating the returned Settings (including its
 // maps, slices and pointed-to values) never touches s.
 func (s *Settings) Clone() *Settings {
@@ -104,6 +106,7 @@ func (s *Settings) Clone() *Settings {
 	} else {
 		c.LayoutProfiles = nil
 	}
+	c.Popups = maps.Clone(s.Popups)
 	if s.ClassicAnchors != nil {
 		c.ClassicAnchors = make(map[string]ClassicAnchor, len(s.ClassicAnchors))
 		for k16, v17 := range s.ClassicAnchors {
@@ -414,6 +417,9 @@ func (s *Settings) equal(o *Settings) bool {
 		}
 	}
 	if s.HideSpriteStyles != o.HideSpriteStyles {
+		return false
+	}
+	if s.PopupsInWindows != o.PopupsInWindows || !maps.Equal(s.Popups, o.Popups) {
 		return false
 	}
 	if s.HideCommandHints != o.HideCommandHints {
@@ -1336,21 +1342,6 @@ func (s *Settings) equal(o *Settings) bool {
 		return false
 	}
 	if s.PreviewPinned != o.PreviewPinned {
-		return false
-	}
-	if s.PreviewWinRectValid != o.PreviewWinRectValid {
-		return false
-	}
-	if s.PreviewWinRectX != o.PreviewWinRectX {
-		return false
-	}
-	if s.PreviewWinRectY != o.PreviewWinRectY {
-		return false
-	}
-	if s.PreviewWinRectW != o.PreviewWinRectW {
-		return false
-	}
-	if s.PreviewWinRectH != o.PreviewWinRectH {
 		return false
 	}
 	if s.EmoteHoverNamesOn != o.EmoteHoverNamesOn {

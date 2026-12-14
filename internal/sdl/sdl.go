@@ -109,6 +109,15 @@ func errorOr(ok C.bool) error {
 
 var errUnknown = errors.New("sdl: call failed without an error message")
 
+// GetCurrentVideoDriver names the video driver in use, like "windows" or "wayland".
+func GetCurrentVideoDriver() string { return C.GoString(C.SDL_GetCurrentVideoDriver()) }
+
+// HINT_WINDOW_ACTIVATE_WHEN_SHOWN says whether a window takes the keyboard when it is shown.
+const HINT_WINDOW_ACTIVATE_WHEN_SHOWN = C.SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN
+
+// HINT_MOUSE_FOCUS_CLICKTHROUGH says whether the click that brings the keyboard to a window also counts as a click.
+const HINT_MOUSE_FOCUS_CLICKTHROUGH = C.SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH
+
 // SetHint sets an SDL configuration hint. It reports whether the hint was set.
 func SetHint(name, value string) bool {
 	cname, cvalue := C.CString(name), C.CString(value)

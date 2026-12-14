@@ -320,16 +320,18 @@ type Ctx struct {
 	// bareBox leaves the frame of a closed dropdown or a text area to the caller.
 	bareBox bool
 	// winID is the window of this kit while several are open, else 0; pointerAway means the mouse is in another one.
-	winID           uint32
-	pointerAway     bool
-	shapeFillTex    *sdl.Texture // fill silhouette mask (nil ⇒ sharp fall-through)
-	shapeStrokeTex  *sdl.Texture // 1px stroke-ring mask (nil ⇒ no border pass)
-	shapeMaskDim    int32        // source mask side length in px (square)
-	shapeMaskR      int32        // source corner-quadrant radius in px
-	shapePill       bool         // pill preset: corner = min(w,h)/2 at draw time
-	shapeSrcScratch sdl.Rect     // 9-slice source-rect scratch (never &local)
-	shapeDstScratch sdl.Rect     // 9-slice dest-rect scratch (never &local)
-	tipText         string       // hover hint to paint at end-of-frame ("" = none)
+	winID       uint32
+	pointerAway bool
+	// originX and originY are what is at the corner of a popup's window, in the coordinates the popup is drawn with.
+	originX, originY int32
+	shapeFillTex     *sdl.Texture // fill silhouette mask (nil ⇒ sharp fall-through)
+	shapeStrokeTex   *sdl.Texture // 1px stroke-ring mask (nil ⇒ no border pass)
+	shapeMaskDim     int32        // source mask side length in px (square)
+	shapeMaskR       int32        // source corner-quadrant radius in px
+	shapePill        bool         // pill preset: corner = min(w,h)/2 at draw time
+	shapeSrcScratch  sdl.Rect     // 9-slice source-rect scratch (never &local)
+	shapeDstScratch  sdl.Rect     // 9-slice dest-rect scratch (never &local)
+	tipText          string       // hover hint to paint at end-of-frame ("" = none)
 	// tipAnchor is what the armed tip describes, unioned with any group rect; drawTooltip keeps the box off it. Zero =
 	// none.
 	tipAnchor sdl.Rect
@@ -1452,7 +1454,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	// Per-frame too: a stale anchor would push a tooltip away from a widget no longer there.
 	c.tipAnchor, c.tipGroup = sdl.Rect{}, sdl.Rect{}
 	x, y, _ := sdl.GetMouseState()
-	c.mouseX, c.mouseY = c.toLogical(x), c.toLogical(y)
+	c.setMouse(x, y)
 	c.notePointerWindow()
 	mods := sdl.GetModState()
 	c.ctrlHeld = mods&sdl.KMOD_CTRL != 0
@@ -1528,9 +1530,9 @@ func (c *Ctx) NextHoverDue() (time.Duration, bool) {
 func (c *Ctx) HandleEvent(ev sdl.Event) {
 	switch e := ev.(type) {
 	case *sdl.MouseMotionEvent:
-		c.mouseX, c.mouseY = c.toLogical(e.X), c.toLogical(e.Y)
+		c.setMouse(e.X, e.Y)
 	case *sdl.MouseButtonEvent:
-		c.mouseX, c.mouseY = c.toLogical(e.X), c.toLogical(e.Y)
+		c.setMouse(e.X, e.Y)
 		switch e.Type {
 		case sdl.MOUSEBUTTONDOWN:
 			switch e.Button {
@@ -1752,6 +1754,10 @@ func (c *Ctx) rebuildDeviceChrome() {
 }
 
 // toLogical converts window pixels to logical coordinates by dividing by the global scale.
+func (c *Ctx) setMouse(x, y int32) {
+	c.mouseX, c.mouseY = c.toLogical(x)+c.originX, c.toLogical(y)+c.originY
+}
+
 func (c *Ctx) toLogical(v int32) int32 {
 	if c.uiPct == 0 || c.uiPct == DefaultScalePct {
 		return v

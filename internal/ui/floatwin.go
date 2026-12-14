@@ -11,6 +11,7 @@ type floatWin struct {
 	x, y, w, h     int32 // current rect; w/h ≤ 0 = use the caller's default size
 	placed         bool  // dragged/resized at least once (else centered default)
 	deSeeded       bool  // de-overlap seed pass ran once for this open (A1 Phase 2)
+	isOut          bool  // it has a window of its own for now, so it takes no place in the main one
 	dragging       bool
 	resizing       bool
 	grabDX, grabDY int32
@@ -85,6 +86,11 @@ func (fw *floatWin) snapToEdges() {
 // floatWinDrag moves a window by its handle; pressed is zeroed when grabbed, so one press moves one window.
 func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 	c := a.ctx
+	handle = a.popupButton(handle)
+	if a.drawnPopup != nil {
+		a.movePopup(handle, pressed)
+		return
+	}
 	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
 		*pressed = false
 		fw.dragging = true

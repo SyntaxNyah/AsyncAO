@@ -231,15 +231,15 @@
   "callwordOSToast": true,
   "friendGlowPulse": true,
   "friendSound": true,
-  "friendSoundFile": "v131",
+  "friendSoundFile": "v521",
   "modBanSFX": true,
   "modKickSFX": true,
   "modMuteSFX": true,
-  "modBanSoundFile": "v231",
-  "modKickSoundFile": "v331",
-  "modMuteSoundFile": "v431",
+  "modBanSoundFile": "v621",
+  "modKickSoundFile": "v721",
+  "modMuteSoundFile": "v821",
   "modcallToast": true,
-  "callwordSoundFile": "v531",
+  "callwordSoundFile": "v921",
   "debugOverlay": true,
   "themeLayout": true,
   "themeFit": 1,
@@ -253,9 +253,17 @@
   "catchUpThreshold": 1,
   "multiTabCap": 2,
   "restoreTabs": true,
+  "publicServersFirst": true,
+  "serverVisits": [
+    {
+      "name": "v631",
+      "url": "v731",
+      "at": 1
+    }
+  ],
   "volStripOn": true,
-  "changelogSeenVersion": "v241",
-  "spriteLoadMode": 2,
+  "changelogSeenVersion": "v931",
+  "spriteLoadMode": 1,
   "spriteWaitMs": 50,
   "spriteWaitPair": true,
   "spriteWaitPreanim": true,
@@ -266,32 +274,32 @@
   "shoutDurationMs": 100,
   "preanimTimeoutMs": 200,
   "icQueueCap": 8,
-  "icLogDepth": 2,
-  "catchUpLingerMs": 1,
+  "icLogDepth": 1,
+  "catchUpLingerMs": 2,
   "diskCacheBudgetMiB": 128,
-  "cacheDir": "v251",
+  "cacheDir": "v941",
   "notFoundTTLSec": 30,
   "adaptiveLatMultiple": 2,
   "spriteDownscaleOff": true,
-  "fpsCap": 2,
-  "idleFps": 1,
-  "unfocusedFps": 2,
-  "inputGraceFrames": 1,
+  "fpsCap": 1,
+  "idleFps": 2,
+  "unfocusedFps": 1,
+  "inputGraceFrames": 2,
   "disableFrameLimiter": true,
   "motionRedrawPerEvent": true,
   "spriteDownscalePct": 50,
   "animatedSpriteCapPx": 240,
   "texBudgetMiB": 32,
   "animatedBudgetMiB": 64,
-  "animDecodeConcurrency": 2,
-  "texCompression": 1,
+  "animDecodeConcurrency": 1,
+  "texCompression": 2,
   "crossfadeMs": 50,
   "musicVolMode": true,
-  "musicFlags": 1,
+  "musicFlags": 2,
   "openTabs": [
     {
-      "name": "v761",
-      "url": "v861"
+      "name": "v461",
+      "url": "v561"
     }
   ],
   "reduceMotion": true,
@@ -307,15 +315,21 @@
   "autoClipModcall": true,
   "groupChatButton": true,
   "charChatbox": true,
-  "fontPaths": "v961",
+  "fontPaths": "v661",
   "macros": [
     {
-      "name": "v071",
-      "key": "v171",
+      "name": "v761",
+      "key": "v861",
       "lines": [
-        "v271"
-      ]
+        "v961"
+      ],
+      "icon": "v071",
+      "color": "v171",
+      "asks": true
     }
+  ],
+  "commandFavourites": [
+    "v271"
   ],
   "themeRectOverrides": {
     "v371": {
@@ -448,6 +462,8 @@
   "oocScalePercent": 75,
   "wardrobeIconPx": 40,
   "wardrobeNameAbove": true,
+  "wardrobeOpenFavourites": true,
+  "wardrobeSingleClick": true,
   "wardrobeAccent": 1,
   "customChrome": [
     "v552",
@@ -515,25 +531,25 @@
       "audioSFX": 2,
       "audioBlip": 1,
       "backgrounds": [
-        "v292"
+        "v192"
       ],
       "friends": [
-        "v392"
+        "v292"
       ],
       "ignored": [
-        "v492"
+        "v392"
       ],
-      "loginUser": "v592",
-      "loginPass": "v692",
+      "loginUser": "v492",
+      "loginPass": "v592",
       "autoLogin": true,
-      "theme": "v792"
+      "theme": "v692"
     }
   },
   "callWords": [
-    "v892"
+    "v792"
   ],
   "hotkeys": {
-    "v992": "v003"
+    "v892": "v992"
   },
   "discord": {
     "enabled": true,
@@ -541,9 +557,9 @@
     "showChar": true,
     "showName": true,
     "showArea": true,
-    "appId": "v103"
+    "appId": "v003"
   },
-  "chromeTheme": "v703",
+  "chromeTheme": "v103",
   "chromeShape": "sharp",
   "chromeShapeTier": 2,
   "toolboxSeen": true,
@@ -553,14 +569,20 @@
   "previewHoverMs": 500,
   "previewHeightPx": 96,
   "previewPinned": true,
-  "previewWinRectValid": true,
-  "previewWinRectX": 1,
-  "previewWinRectY": 2,
-  "previewWinRectW": 1,
-  "previewWinRectH": 2,
+  "popupsInWindows": true,
+  "popups": {
+    "v603": {
+      "switched": true,
+      "hasPlace": true,
+      "x": 2,
+      "y": 1,
+      "w": 2,
+      "h": 1
+    }
+  },
   "emoteHoverNames": true,
   "emoteHoverNamesMs": 500,
-  "emoteGridGapPx": 2,
+  "emoteGridGapPx": 1,
   "autoLoginToast": true,
   "callwordToast": true,
   "messageCounter": true,
@@ -587,8 +609,8 @@
   "musicAcrossTabs": true,
   "showMissingPlaceholder": true,
   "errorSpriteCustom": true,
-  "errorSpritePath": "v813",
+  "errorSpritePath": "v313",
   "musicHosts": [
-    "v913"
+    "v413"
   ]
 }

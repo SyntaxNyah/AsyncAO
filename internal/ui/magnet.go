@@ -42,7 +42,7 @@ func (a *App) collectOpenPanelRects(w, h int32) {
 	for i := range panelSlotTable {
 		row := &panelSlotTable[i]
 		fw := row.fw(a)
-		if !row.open(a) || fw.dragging {
+		if !row.open(a) || fw.isOut || fw.dragging {
 			continue
 		}
 		add(fw.rect(row.defW, row.defH, row.minW, row.minH, w, h))
@@ -60,10 +60,10 @@ func (a *App) collectOpenPanelRects(w, h int32) {
 		}
 		add(a.detachedBoxRect(i, w, h))
 	}
-	if a.d.Prefs.Load().FavEmoteBox && !a.favBoxDragging {
+	if a.floatOpen(floatID{layer: floatFavEmotes}) && !a.favBoxDragging {
 		add(a.favBoxRect(w, h))
 	}
-	if a.showStyleBox && !a.styleBoxDragging {
+	if a.floatOpen(floatID{layer: floatStyle}) && !a.styleBoxDragging {
 		sr, _ := a.styleBoxRect(w, h)
 		add(sr)
 	}

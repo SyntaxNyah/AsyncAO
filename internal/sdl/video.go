@@ -17,6 +17,28 @@ static SDL_Window *asyncaoCreateWindow(const char *title, int x, int y, int w, i
 	return window;
 }
 
+static SDL_HitTestResult SDLCALL asyncaoDragArea(SDL_Window *window, const SDL_Point *at, void *area) {
+	return SDL_PointInRect(at, (const SDL_Rect *)area) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+}
+
+static void SDLCALL asyncaoFreeArea(void *userdata, void *area) { SDL_free(area); }
+
+static bool asyncaoSetDragArea(SDL_Window *window, int x, int y, int w, int h) {
+	static const char *key = "asyncao.drag_area";
+	SDL_PropertiesID props = SDL_GetWindowProperties(window);
+	SDL_Rect *area = SDL_GetPointerProperty(props, key, NULL);
+	if (area == NULL) {
+		area = SDL_malloc(sizeof(*area));
+		if (area == NULL || !SDL_SetPointerPropertyWithCleanup(props, key, area, asyncaoFreeArea, NULL)) {
+			return false; // the cleanup has run when setting it failed
+		}
+		*area = (SDL_Rect){x, y, w, h};
+		return SDL_SetWindowHitTest(window, asyncaoDragArea, area);
+	}
+	*area = (SDL_Rect){x, y, w, h};
+	return true;
+}
+
 static void *asyncaoWin32Handle(SDL_Window *window) {
 	return SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
 }
@@ -41,6 +63,9 @@ const (
 	WINDOW_INPUT_FOCUS        = C.SDL_WINDOW_INPUT_FOCUS
 	WINDOW_ALLOW_HIGHDPI      = C.SDL_WINDOW_HIGH_PIXEL_DENSITY
 	WINDOW_FULLSCREEN_DESKTOP = C.SDL_WINDOW_FULLSCREEN
+	WINDOW_BORDERLESS         = C.SDL_WINDOW_BORDERLESS
+	WINDOW_UTILITY            = C.SDL_WINDOW_UTILITY
+	WINDOW_NOT_FOCUSABLE      = C.SDL_WINDOW_NOT_FOCUSABLE
 )
 
 // Window positions. A CENTERED or UNDEFINED position may carry a display
@@ -204,6 +229,19 @@ func (w *Window) GetSize() (width, height int32) {
 // SetSize resizes the window.
 func (w *Window) SetSize(width, height int32) {
 	C.SDL_SetWindowSize(w.c(), C.int(width), C.int(height))
+}
+
+// Show shows a hidden window.
+func (w *Window) Show() error { return errorOr(C.SDL_ShowWindow(w.c())) }
+
+// SetParent keeps w above parent. SDL destroys it together with its parent.
+func (w *Window) SetParent(parent *Window) error {
+	return errorOr(C.SDL_SetWindowParent(w.c(), parent.c()))
+}
+
+// SetDragArea makes area, in window coordinates, move the window like a title bar. A later call replaces it.
+func (w *Window) SetDragArea(area Rect) error {
+	return errorOr(C.asyncaoSetDragArea(w.c(), C.int(area.X), C.int(area.Y), C.int(area.W), C.int(area.H)))
 }
 
 // Restore un-minimises or un-maximises the window.
