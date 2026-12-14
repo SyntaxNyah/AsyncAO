@@ -5,6 +5,10 @@ package mix
 #include <SDL3_mixer/SDL_mixer.h>
 
 SDL_IOStream *asyncaoOpenIO(uintptr_t handle);
+
+static Sint64 asyncaoDecoderFrames(MIX_AudioDecoder *decoder) {
+	return SDL_GetNumberProperty(MIX_GetAudioDecoderProperties(decoder), MIX_PROP_METADATA_DURATION_FRAMES_NUMBER, 0);
+}
 */
 import "C"
 
@@ -106,6 +110,11 @@ func (d *Decoder) Rate() int { return d.rate }
 
 // Channels is the file's channel count; samples interleave them.
 func (d *Decoder) Channels() int { return d.channels }
+
+// Length is the file's length in seconds, 0 when its header doesn't tell.
+func (d *Decoder) Length() float64 {
+	return float64(max(0, C.asyncaoDecoderFrames(d.c))) / float64(d.rate)
+}
 
 // Decode fills out with interleaved samples at the file's rate and returns how many it wrote; io.EOF ends the file.
 func (d *Decoder) Decode(out []float32) (int, error) {
