@@ -102,13 +102,11 @@ type wardrobeWindow struct {
 	entries []config.WardrobeEntry
 	folders []config.WardrobeFolder
 
-	// iconPx is the grid's character icon size this frame, and accent and selected the highlight colour and a
-	// selected card's fill, all from Settings.
-	iconPx int32
 	// nameAbove puts a grid card's name above its icon, from Settings.
 	nameAbove bool
-	accent    sdl.Color
-	selected  sdl.Color
+	// accent is the highlight colour and selected a selected card's fill, from Settings.
+	accent   sdl.Color
+	selected sdl.Color
 
 	pages        []*render.TexturePage
 	pagesGen     uint64

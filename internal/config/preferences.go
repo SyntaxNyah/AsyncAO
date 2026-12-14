@@ -181,13 +181,6 @@ const (
 // WardrobeDefaultAccent is the Wardrobe's highlight colour until the player picks one: the client's accent blue.
 const WardrobeDefaultAccent = defaultHighlightColor
 
-// Wardrobe icon sizes: from the 40 px char_icon convention up to three times it. The default is Character Select's size.
-const (
-	WardrobeIconDefaultPx = 64
-	WardrobeIconMinPx     = 40
-	WardrobeIconMaxPx     = 120
-)
-
 const (
 	DefaultPreviewHeightPx = 384
 	MinPreviewHeightPx     = 96
@@ -1136,11 +1129,6 @@ func (s *Settings) PreviewHeightPx() int {
 // CacheDir is the folder the player chose for the disk cache, "" for the system's cache folder. The cache itself lives
 // in an AsyncAO folder inside it (cache.DiskRootIn).
 func (s *Settings) CacheDir() string { return s.CacheDirVal }
-
-// WardrobeIconPx is the size the Wardrobe draws character icons at.
-func (s *Settings) WardrobeIconPx() int {
-	return value.Clamp(orDefault(s.WardrobeIconPxVal, WardrobeIconDefaultPx), WardrobeIconMinPx, WardrobeIconMaxPx)
-}
 
 func (p *AssetPreferences) SetPreviewHeightPx(n int) {
 	n = value.Clamp(n, MinPreviewHeightPx, MaxPreviewHeightPx)

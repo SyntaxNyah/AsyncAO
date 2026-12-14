@@ -1852,8 +1852,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   - **Add**: type folder names (one per line or comma-separated; names the server has no slot for become
     iniswaps), or tick them from the server's list.
   - **Character Select ★** saves or removes a character in one click.
-  - **Settings ▸ General ▸ Wardrobe**: font (with suggestions from your installed fonts), text size, icon size
-    (40 / 64 / 80 / 120; 64 matches Character Select) and the highlight colour.
+  - **Settings ▸ General ▸ Wardrobe**: font (with suggestions from your installed fonts), text size, name placement,
+    what a click does, and the highlight colour. Icons are Character Select's size, 64 px, in both views.
 - **Settings export/import**: Export writes the complete preferences
   file (knobs, favorites, wardrobes, keybinds, learned formats) beside
   the exe; Import = arm the button and drop the .json — applied on

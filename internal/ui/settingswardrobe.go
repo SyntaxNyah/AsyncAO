@@ -1,7 +1,7 @@
 package ui
 
-// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, icon size and name placement. Font and text size are the
-// "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
+// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, name placement, click and highlight colour. Font and
+// text size are the "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
 
 import (
 	"fmt"
@@ -13,18 +13,6 @@ import (
 
 // wardrobePanelFontID is the Wardrobe's key in the per-panel font settings.
 const wardrobePanelFontID = "wardrobe"
-
-// wardrobeIconChoices are the icon sizes offered: Character Select's, and whole multiples of the 40 px char_icon
-// convention, which scale evenly.
-var wardrobeIconChoices = [...]struct {
-	px    int
-	label string
-}{
-	{config.WardrobeIconMinPx, "Small (40)"},
-	{config.WardrobeIconDefaultPx, "Medium (64)"},
-	{2 * config.WardrobeIconMinPx, "Large (80)"},
-	{config.WardrobeIconMaxPx, "Huge (120)"},
-}
 
 // Settings row geometry.
 const (
@@ -69,26 +57,6 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	c.Label(sizeRect.X+sizeRect.W+wardSetGap, y+wardSetLabelY, "px", ColTextDim)
 	y += fieldH + wardSetRowGap
 
-	c.Label(pad, y+wardSetLabelY, "Icon size", ColText)
-	x := pad + panelFontLabelW
-	iconPx := a.d.Prefs.Load().WardrobeIconPx()
-	const choices = int32(len(wardrobeIconChoices))
-	choiceW := min(wardSetChoiceW, (a.formW-panelFontLabelW)/choices-wardSetGap) // a narrow window shrinks them to fit
-	for _, ch := range wardrobeIconChoices {
-		r := sdl.Rect{X: x, Y: y, W: choiceW, H: btnH}
-		bg, fg := ColPanel, ColText
-		if ch.px == iconPx {
-			bg, fg = ColAccent, ColBackground
-		}
-		if c.ButtonCol(r, ch.label, bg, ColPanelHi, ColAccent, fg) && ch.px != iconPx {
-			px := ch.px
-			a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeIconPxVal = px })
-		}
-		x += choiceW + wardSetGap
-	}
-	c.Tooltip(sdl.Rect{X: pad + panelFontLabelW, Y: y, W: x - pad - panelFontLabelW, H: btnH},
-		"Medium matches Character Select. Most icons are made at 40 × 40, so Small is the sharpest. The List view keeps them at 40.")
-	y += btnH + wardSetRowGap
 	y = a.drawWardrobeNamePlacement(y)
 	y = a.drawWardrobeClick(y)
 	return a.drawWardrobeAccentPicker(y)
