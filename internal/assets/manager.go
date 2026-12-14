@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -147,43 +146,6 @@ func (m *Manager) archiveServes(url string) bool {
 	return ok && strings.HasPrefix(url, lf.BaseURL())
 }
 
-// SetAssetOrigin sets the Origin / CORS header override on the network source.
-func (m *Manager) SetAssetOrigin(origin string) {
-	if c, ok := m.client.(*network.Client); ok {
-		c.SetAssetOrigin(origin)
-	}
-}
-
-// SetAdaptiveLatencyMultiple sets the per-host deadline multiple (0 = default).
-func (m *Manager) SetAdaptiveLatencyMultiple(n int) {
-	if c, ok := m.client.(*network.Client); ok {
-		c.SetAdaptiveLatencyMultiple(n)
-	}
-}
-
-// SetSpriteCap sets the decode-downscale height cap (0 = no cap) for new decodes.
-func (m *Manager) SetSpriteCap(px int) { m.decoder.SetSpriteCap(px) }
-
-// SetAnimatedSpriteCap sets the animated-only height cap (0 = off) for new decodes.
-func (m *Manager) SetAnimatedSpriteCap(px int) { m.decoder.SetAnimatedSpriteCap(px) }
-
-// SetAnimatedBudgetMiB sets the per-animated-asset decode budget for new decodes.
-func (m *Manager) SetAnimatedBudgetMiB(mib int) { m.decoder.SetAnimatedBudgetMiB(mib) }
-
-// SetAnimatedDecodeConcurrency sets the concurrent-animated-decode bound.
-func (m *Manager) SetAnimatedDecodeConcurrency(n int) { m.decoder.SetAnimatedDecodeConcurrency(n) }
-
-// SetTextureCompression sets the texture-compression mode (CompressOff, CompressDXT5, CompressDXT1).
-func (m *Manager) SetTextureCompression(mode int) { m.decoder.SetTextureCompression(mode) }
-
-// ColdLoadStats reports the fetch and decode EWMAs; zero until samples exist.
-func (m *Manager) ColdLoadStats() (fetch, decode time.Duration) {
-	if c, ok := m.client.(*network.Client); ok {
-		fetch = c.AvgTTFB()
-	}
-	return fetch, m.decoder.Stats().AvgDecode
-}
-
 // ManagerDeps wires a Manager; every field is required except T1Contains and T1Failed.
 type ManagerDeps struct {
 	Prefs *config.AssetPreferences
@@ -215,25 +177,6 @@ func NewManager(deps ManagerDeps) *Manager {
 	}
 	m.bridge = newMediaBridge(m)
 	return m
-}
-
-// WorkStats shows what the decoders and handoffs hold, for diagnostics.
-type WorkStats struct {
-	Refused               int64
-	DecodeWorkers         int
-	AudioQueued, AudioCap int
-	Decoding              []network.WorkItem
-}
-
-// WorkStats snapshots the decoders and handoffs; it allocates, so call it only while the debug panel shows it.
-func (m *Manager) WorkStats() WorkStats {
-	return WorkStats{
-		Refused:       m.bridge.media.Refused(),
-		DecodeWorkers: DecodeWorkers(),
-		AudioQueued:   len(m.audioCh),
-		AudioCap:      cap(m.audioCh),
-		Decoding:      m.decoder.running.Snapshot(),
-	}
 }
 
 // SetDeliveryNotify installs or clears the callback fired after each Decoded/Audio delivery, from any goroutine.
@@ -364,42 +307,6 @@ func (m *Manager) PurgeCorrupt(url string) {
 	if !skipDisk(url) && m.disk != nil {
 		m.disk.Delete(url)
 	}
-}
-
-// ClearDisk wipes the disk cache.
-func (m *Manager) ClearDisk() error {
-	return m.disk.Clear()
-}
-
-// DiskRoot returns the disk cache's directory.
-func (m *Manager) DiskRoot() string {
-	if m.disk == nil {
-		return ""
-	}
-	return m.disk.Root()
-}
-
-// SetDiskBudget sets the disk cache's auto-prune byte cap; 0 = unlimited, so no cache is silently deleted.
-func (m *Manager) SetDiskBudget(bytes int64) {
-	if m.disk != nil {
-		m.disk.SetBudget(bytes)
-	}
-}
-
-// T2Stats snapshots the memory cache's counters.
-func (m *Manager) T2Stats() cache.MemoryStats {
-	if m.t2 == nil {
-		return cache.MemoryStats{}
-	}
-	return m.t2.Stats()
-}
-
-// DiskStats snapshots the disk cache's counters from cached atomics, without a directory walk, so it is safe per frame.
-func (m *Manager) DiskStats() cache.DiskStats {
-	if m.disk == nil {
-		return cache.DiskStats{}
-	}
-	return m.disk.Stats()
 }
 
 // reportMissing raises the missing-asset warning, which may be dropped under flood.

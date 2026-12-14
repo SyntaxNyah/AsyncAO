@@ -265,8 +265,6 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		LearnedPath: learnedPath,
 	})
 	defer manager.CloseMedia()
-	// 0 = unlimited.
-	manager.SetDiskBudget(int64(prefs.Load().DiskCacheBudgetMiBVal) << 20)
 
 	viewport := render.NewViewport(store, debugMode)
 	mixer, err := rt.Audio.OpenMixer()
@@ -315,8 +313,10 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		Profiler:         profiler,
 		Prefs:            prefs,
 		Manager:          manager,
+		Memory:           t2,
 		Disk:             disk,
 		Client:           client,
+		Decoder:          decoder,
 		Store:            store,
 		Viewport:         viewport,
 		FlushLayers:      debugMode,

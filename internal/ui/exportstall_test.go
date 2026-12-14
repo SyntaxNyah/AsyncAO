@@ -5,12 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
@@ -63,24 +60,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	a.d.Viewport = render.NewViewport(store, false)
 	a.d.Audio = &render.Audio{} // disabled device: a safe no-op AudioSink
 
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  network.NewClientNotFoundTTL(0, netproxy.Direct()), // stream over HTTP: every request 404s (the all-404 origin)
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
+	addAssets(t, a, network.NewClientNotFoundTTL(0, netproxy.Direct())) // stream over HTTP: every request 404s (the all-404 origin)
 	a.d.Pump = render.NewPump(store, a.d.Manager, nil)
 
 	// Channel ownership during the drive is split to avoid two consumers on one

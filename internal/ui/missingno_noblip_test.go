@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
@@ -30,29 +29,8 @@ func wireLocalManager(t *testing.T, a *App, dir string) (*assets.LocalFetcher, f
 	}
 	a.d.Store = store
 
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		cleanup()
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		cleanup()
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-
 	local := assets.NewLocalFetcher([]string{dir})
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  local,
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	a.d.Manager.SetFolders(local.Mounts(), nil)
+	addAssets(t, a, local, dir)
 	return local, cleanup
 }
 

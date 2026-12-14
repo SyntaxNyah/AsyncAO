@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
@@ -1096,27 +1095,11 @@ func existingAorecs(t *testing.T) map[string]bool {
 func headlessProbeApp(t *testing.T, source assets.Fetcher, localMode bool) *App {
 	t.Helper()
 	a := testTabApp(t)
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
+	if !localMode {
+		addAssets(t, a, source)
+		return a
 	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  source,
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	if lf, ok := source.(*assets.LocalFetcher); ok && localMode {
-		a.d.Manager.SetFolders(lf.Mounts(), nil)
-	}
+	addAssets(t, a, source, source.(*assets.LocalFetcher).Mounts()...)
 	return a
 }
 
@@ -1126,28 +1109,9 @@ func headlessProbeApp(t *testing.T, source assets.Fetcher, localMode bool) *App 
 func localMgr(t *testing.T, mount string) (*assets.Manager, string) {
 	t.Helper()
 	a := testTabApp(t) // reuse its prefs (a real config); we only need the Manager
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
 	local := assets.NewLocalFetcher([]string{mount})
-	mgr := assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  local,
-		Decoder: decoder,
-	})
-	t.Cleanup(mgr.CloseMedia)
-	t.Cleanup(mgr.CloseMedia)
-	mgr.SetFolders(local.Mounts(), nil)
-	return mgr, local.BaseURL()
+	addAssets(t, a, local, mount)
+	return a.d.Manager, local.BaseURL()
 }
 
 // seedMount writes an asset file into a LocalFetcher mount at its forward-slash

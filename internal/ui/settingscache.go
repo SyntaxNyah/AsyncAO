@@ -81,7 +81,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	}
 	y = a.drawCacheRow(y, cacheRowArt, "Art in memory", artHolds, a.drawArtMemorySettings)
 
-	files := a.d.Manager.T2Stats()
+	files := a.d.Memory.Stats()
 	found := 0
 	if total := files.Hits + files.Misses; total > 0 {
 		found = int(files.Hits * percent / total)
@@ -94,7 +94,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 		disk = formatBytes(sizes.bytes) + " in " + plural(sizes.files, "file")
 	}
 	if a.drawCacheAction(y, "Clear") {
-		if err := a.d.Manager.ClearDisk(); err != nil {
+		if err := a.d.Disk.Clear(); err != nil {
 			settings.statusLine = "Couldn't clear the disk cache: " + err.Error()
 		} else {
 			settings.statusLine = "Disk cache cleared."
@@ -182,7 +182,7 @@ func (a *App) drawDiskCacheSettings(y int32) int32 {
 	a.cacheSliderValue(y, text)
 	if next != cur {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.DiskCacheBudgetMiBVal = next })
-		a.d.Manager.SetDiskBudget(int64(next) * bytesPerMiB)
+		a.d.Disk.SetBudget(int64(next) * bytesPerMiB)
 	}
 	return a.drawCacheFolderSettings(y + settRowH)
 }
@@ -218,7 +218,7 @@ func (a *App) drawLearnedSettings(y int32) int32 {
 	if c.Button(r, fixLabel) {
 		a.d.Manager.ForgetLearned()
 		settings.statusLine = "Cleared learned formats and the disk cache, so images load fresh."
-		if err := a.d.Manager.ClearDisk(); err != nil {
+		if err := a.d.Disk.Clear(); err != nil {
 			settings.statusLine = "Cleared learned formats, but the disk cache couldn't clear: " + err.Error()
 		}
 		settings.cacheMeasuredAt = time.Time{}
@@ -277,7 +277,7 @@ func (a *App) measureCachesIfDue() {
 		return
 	}
 	settings.cacheMeasuring = true
-	root := a.d.Manager.DiskRoot()
+	root := a.d.Disk.Root()
 	go func() {
 		var s cacheSizes
 		s.bytes, s.files = folderSize(root)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
@@ -329,10 +330,11 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 				si.MinDelay/time.Millisecond, si.AvgDelay/time.Millisecond, si.MaxDelay/time.Millisecond), ColText)
 		}
 	}
-	// T2 raw bytes + T3 on-disk cache (both owned by the asset manager).
-	if a.d.Manager != nil {
-		line("T2 raw bytes — "+memTierLine(a.d.Manager.T2Stats()), ColText)
-		d := a.d.Manager.DiskStats()
+	if a.d.Memory != nil {
+		line("T2 raw bytes — "+memTierLine(a.d.Memory.Stats()), ColText)
+	}
+	if a.d.Disk != nil {
+		d := a.d.Disk.Stats()
 		line(fmt.Sprintf("T3 disk cache — hit %d · miss %d · writes %d · dropped %d · errors %d",
 			d.Hits, d.Misses, d.Writes, d.Dropped, d.WriteErrors), ColText)
 	}
@@ -360,14 +362,14 @@ func (a *App) drawDebugWorkers(r sdl.Rect) {
 		c.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
-	s := a.d.Manager.WorkStats()
-	line(fmt.Sprintf("Decode: %d/%d busy", len(s.Decoding), s.DecodeWorkers), ColText)
-	line(fmt.Sprintf("Waiting for the frame loop: audio %d/%d", s.AudioQueued, s.AudioCap), ColText)
+	decoding, audio, refused := a.d.Decoder.Running(), a.d.Manager.Audio(), a.d.Manager.Media().Refused()
+	line(fmt.Sprintf("Decode: %d/%d busy", len(decoding), assets.DecodeWorkers()), ColText)
+	line(fmt.Sprintf("Waiting for the frame loop: audio %d/%d", len(audio), cap(audio)), ColText)
 	col := ColText
-	if s.Refused > 0 {
+	if refused > 0 {
 		col = ColDanger
 	}
-	line(fmt.Sprintf("Requests refused by a full queue: %d", s.Refused), col)
+	line(fmt.Sprintf("Requests refused by a full queue: %d", refused), col)
 	if a.d.Audio != nil {
 		line(fmt.Sprintf("Audio load on the main thread: longest %v", a.d.Audio.LongestLoad().Round(time.Millisecond)), ColText)
 	}
@@ -382,7 +384,7 @@ func (a *App) drawDebugWorkers(r sdl.Rect) {
 			line(fmt.Sprintf("  %v  %s  %s", now.Sub(it.Since).Round(time.Millisecond), it.Kind, it.Name), ColTextDim)
 		}
 	}
-	work("Decoding", s.Decoding)
+	work("Decoding", decoding)
 }
 
 // memTierLine formats a byte-budgeted memory tier (T1/T2) for the cache

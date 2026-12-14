@@ -774,6 +774,9 @@ type DecoderStats struct {
 	AvgDecode time.Duration
 }
 
+// Running lists the decodes in progress; it allocates, so only while something shows it.
+func (p *Decoder) Running() []network.WorkItem { return p.running.Snapshot() }
+
 // Stats snapshots the pool's counters.
 func (p *Decoder) Stats() DecoderStats {
 	return DecoderStats{

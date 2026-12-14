@@ -4,13 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
@@ -229,25 +227,7 @@ func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 	// on the SAME renderer as the capture target: the warm refs simply won't
 	// resolve, which is fine — this test asserts the PHASE transition and that the
 	// refs were QUEUED (not blasted at the pool), not that they load.
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  assets.NewLocalFetcher([]string{t.TempDir()}),
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	a.d.Manager.SetFolders([]string{t.TempDir()}, nil)
+	addAssets(t, a, assets.NewLocalFetcher([]string{t.TempDir()}), t.TempDir())
 
 	// This test isolates the load→WARM transition; turn OFF format auto-detect so
 	// the new pre-warm format-seed phase doesn't interpose (it's covered by
@@ -329,25 +309,7 @@ func newWarmHarness(t *testing.T) (*App, *render.TextureStore) {
 	}
 	a.d.Store = store
 
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  assets.NewLocalFetcher([]string{t.TempDir()}),
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	a.d.Manager.SetFolders([]string{t.TempDir()}, nil)
+	addAssets(t, a, assets.NewLocalFetcher([]string{t.TempDir()}), t.TempDir())
 	// Stand-in for the app's per-frame channel drains: soak everything the
 	// submitted probes emit (transient errors, decodes, warnings) so pool
 	// workers can never block on a full channel. The test asserts on T1

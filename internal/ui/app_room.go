@@ -1128,10 +1128,10 @@ func (a *App) SetSpriteCapBase(px int) { a.spriteCapBase = px }
 
 // applySpriteCap pushes the effective decode-downscale cap to the decoder pool; decoded textures keep their size.
 func (a *App) applySpriteCap() {
-	a.d.Manager.SetSpriteCap(config.EffectiveSpriteCap(a.spriteCapBase, a.d.Prefs.Load().SpriteDownscaleOff, a.d.Prefs.Load().SpriteDownscalePctVal))
-	a.d.Manager.SetAnimatedSpriteCap(a.d.Prefs.Load().AnimatedSpriteCapPxVal)
-	a.d.Manager.SetAnimatedBudgetMiB(a.d.Prefs.Load().AnimatedBudgetMiB())
-	a.d.Manager.SetAnimatedDecodeConcurrency(a.d.Prefs.Load().AnimDecodeConcurrency())
+	a.d.Decoder.SetSpriteCap(config.EffectiveSpriteCap(a.spriteCapBase, a.d.Prefs.Load().SpriteDownscaleOff, a.d.Prefs.Load().SpriteDownscalePctVal))
+	a.d.Decoder.SetAnimatedSpriteCap(a.d.Prefs.Load().AnimatedSpriteCapPxVal)
+	a.d.Decoder.SetAnimatedBudgetMiB(a.d.Prefs.Load().AnimatedBudgetMiB())
+	a.d.Decoder.SetAnimatedDecodeConcurrency(a.d.Prefs.Load().AnimDecodeConcurrency())
 }
 
 // webAOSpriteHold lets a cached sprite finish decoding, so it doesn't start on the previous sprite; too short to notice.

@@ -80,7 +80,7 @@ func (a *App) debugDiagLine() string {
 // debugColdLoadLine is the cold-load readout: per-stage averages of an uncached asset (network fetch, decode and
 // downscale, GPU upload); the largest is the bottleneck. A stage with no samples reads "â€”".
 func (a *App) debugColdLoadLine() string {
-	fetch, decode := a.d.Manager.ColdLoadStats()
+	fetch, decode := a.d.Client.AvgTTFB(), a.d.Decoder.Stats().AvgDecode
 	up := a.d.Store.AvgUpload()
 	ms := func(d time.Duration) string {
 		if d <= 0 {

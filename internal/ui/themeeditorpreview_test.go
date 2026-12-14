@@ -29,7 +29,6 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
@@ -311,32 +310,13 @@ func TestPreviewKeepsNetworkClosed(t *testing.T) {
 }
 
 // stageCountingFetcher rebuilds the App's Manager around the canary, keeping every
-// other dependency the frame harness built. It is the production constructor with
-// one substituted collaborator — nothing here re-implements the manager.
+// other dependency the frame harness built.
 func stageCountingFetcher(t *testing.T, a *App) *countingFetcher {
 	t.Helper()
 	canary := &countingFetcher{}
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	// The production constructor with ONE substituted collaborator. Streaming mode
-	// (no folders), because that is the mode a real install runs in and the mode
-	// whose egress the offline gate stands in front of.
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  canary,
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
+	// Streaming mode (no folders), because that is the mode a real install runs in and the mode whose egress the
+	// offline gate stands in front of.
+	addAssets(t, a, canary)
 	return canary
 }
 

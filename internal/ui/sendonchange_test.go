@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
@@ -21,23 +20,11 @@ func newRoomForTest(t testing.TB) *courtroom.Courtroom {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	local := assets.NewLocalFetcher([]string{t.TempDir()})
-	mgr := assets.NewManager(assets.ManagerDeps{
-		Prefs: prefs, T2: t2, Disk: disk,
-		Source: local, Decoder: decoder,
-	})
-	t.Cleanup(mgr.CloseMedia)
-	mgr.SetFolders(local.Mounts(), nil)
+	mount := t.TempDir()
+	local := assets.NewLocalFetcher([]string{mount})
+	a := &App{d: Deps{Prefs: prefs}}
+	addAssets(t, a, local, mount)
+	mgr := a.d.Manager
 	return courtroom.NewCourtroom(courtroom.NewURLBuilder(local.BaseURL()), mgr.Media(), mgr, nil, courtroom.NopAudio{})
 }
 

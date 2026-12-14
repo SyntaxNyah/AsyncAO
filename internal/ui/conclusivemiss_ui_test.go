@@ -4,12 +4,10 @@ package ui
 // frame pump awake.
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -27,27 +25,9 @@ const (
 // would draw textures created on a different renderer.
 func wireEmptyPackManager(t *testing.T, a *App) *assets.LocalFetcher {
 	t.Helper()
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-
-	local := assets.NewLocalFetcher([]string{t.TempDir()}) // empty: nothing resolves
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  local,
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	a.d.Manager.SetFolders(local.Mounts(), nil)
+	mount := t.TempDir() // empty: nothing resolves
+	local := assets.NewLocalFetcher([]string{mount})
+	addAssets(t, a, local, mount)
 	return local
 }
 

@@ -51,7 +51,6 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -85,27 +84,7 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 	a, cleanup := stageThemedCourtroom(t)
 
 	// --- the three dependencies App.Frame dereferences unconditionally ---
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		cleanup()
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		cleanup()
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  assets.NewLocalFetcher([]string{t.TempDir()}),
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	a.d.Manager.SetFolders([]string{t.TempDir()}, nil)
+	addAssets(t, a, assets.NewLocalFetcher([]string{t.TempDir()}), t.TempDir())
 	a.d.Pump = render.NewPump(a.d.Store, a.d.Manager, nil)
 	// The REAL audio sink, built exactly as cmd/asyncao builds it. A nil mixer gives
 	// a disabled-but-functional device (which is the headless case), and Frame drains the manager's audio channel through it

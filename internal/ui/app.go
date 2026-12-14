@@ -105,9 +105,12 @@ const (
 type Deps struct {
 	Prefs   *config.AssetPreferences
 	Manager *assets.Manager
+	// Memory is the cache of downloaded files in memory.
+	Memory *cache.ByteBudgetLRU[string, []byte]
 	// Disk is the disk cache tier, which Settings can move to another folder while the client runs.
 	Disk     *cache.DiskCache
 	Client   *network.Client
+	Decoder  *assets.Decoder
 	Store    *render.TextureStore
 	Viewport *render.Viewport
 	// FlushLayers makes every viewport the App creates run SDL's queued draws after each layer (-debug).

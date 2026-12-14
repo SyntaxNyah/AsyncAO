@@ -48,11 +48,11 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
 		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
-			a.d.Manager.SetAssetOrigin("")            // the live network override too, not just the pref
-			a.rebuildAssetOrigin()                    // re-derive the URL builder (character casing reset)
-			a.applyTimingToRoom()                     // push the reset renderer/timing knobs to the live room
-			a.d.Manager.SetAdaptiveLatencyMultiple(0) // back to the ×8 default, live
-			a.applySpriteCap()                        // re-derive the downscale cap from defaults
+			a.d.Client.SetAssetOrigin("")            // the live network override too, not just the pref
+			a.rebuildAssetOrigin()                   // re-derive the URL builder (character casing reset)
+			a.applyTimingToRoom()                    // push the reset renderer/timing knobs to the live room
+			a.d.Client.SetAdaptiveLatencyMultiple(0) // back to the ×8 default, live
+			a.applySpriteCap()                       // re-derive the downscale cap from defaults
 			a.warnLine = "Power-user options reset to defaults."
 			a.warnAt = a.now()
 		}
@@ -410,7 +410,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	origin := a.d.Prefs.Load().AssetOrigin
 	if next, _ := c.TextField("assetorigin", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, origin, "https://webao.example  (blank = off)"); next != origin {
 		a.d.Prefs.SetAssetOriginHeader(next)
-		a.d.Manager.SetAssetOrigin(next)
+		a.d.Client.SetAssetOrigin(next)
 	}
 	y += 24
 	y = a.settingsDesc(pad, y, "Sends this Origin/Referer header on asset downloads, so a server that only serves its base to its own web client still streams to AsyncAO. Wrong value = assets stop loading — leave it blank unless you know you need it.", ColDanger)
@@ -451,7 +451,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 		})
 
-		a.d.Manager.SetAdaptiveLatencyMultiple(a.d.Prefs.Load().AdaptiveLatMultipleVal)
+		a.d.Client.SetAdaptiveLatencyMultiple(a.d.Prefs.Load().AdaptiveLatMultipleVal)
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "Each asset host's request deadline is N × its average response time, so one dying mirror can't stall the download lane. Lower gives up sooner (jittery links may see spurious timeouts); higher is more patient.", ColTextDim)

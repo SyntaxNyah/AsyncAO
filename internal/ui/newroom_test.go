@@ -26,11 +26,9 @@ package ui
 // None restates what the wiring does; all five call it.
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
@@ -61,27 +59,7 @@ func roomFactoryAppMounted(t *testing.T) (*App, string, func()) {
 	t.Helper()
 	a, cleanup := stageSettledCourtroom(t)
 	mount := t.TempDir()
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		cleanup()
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		cleanup()
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	a.d.Manager = assets.NewManager(assets.ManagerDeps{
-		Prefs:   a.d.Prefs,
-		T2:      t2,
-		Disk:    disk,
-		Source:  assets.NewLocalFetcher([]string{mount}),
-		Decoder: decoder,
-	})
-	t.Cleanup(a.d.Manager.CloseMedia)
-	a.d.Manager.SetFolders([]string{mount}, nil)
+	addAssets(t, a, assets.NewLocalFetcher([]string{mount}), mount)
 	return a, mount, cleanup
 }
 
