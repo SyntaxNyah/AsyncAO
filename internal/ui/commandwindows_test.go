@@ -169,6 +169,34 @@ func TestKeepQuickCommand(t *testing.T) {
 	}
 }
 
+// A command without arguments runs on a click, but not while one picks the command for a new button.
+func TestPickCommandForQuickButton(t *testing.T) {
+	var sent []string
+	a := commandApp(t, &sent, aboutCommand, areaCommand)
+	toolFrame(a, toolQuick, -1, -1, false)
+	clickTool(a, toolQuick, setGap+quickPad, 2*quickPad+quickSearchH+quickHeadH+quickTileH/2) // New
+	quick := &a.cmdQuick
+	if !quick.isPicking {
+		t.Fatal("New does not show the commands")
+	}
+	rows := a.quickParts(nil)[1].rows
+	if len(rows) != 2 {
+		t.Fatalf("%d commands to pick from, want 2", len(rows))
+	}
+	clickTool(a, toolQuick, setGap+quickPad, 2*quickPad+quickSearchH+quickHeadH+wardRowH/2) // the first, /about
+	if quick.fill.name != "about" || !quick.fill.naming || len(sent) != 0 {
+		t.Fatalf("open %q, naming %v, sent %q", quick.fill.name, quick.fill.naming, sent)
+	}
+	toolFrame(a, toolQuick, -1, -1, false)
+	a.ctx.BeginFrame(0)
+	a.ctx.focusID, a.ctx.enter = commandLabelID, true
+	a.drawQuickCommands(toolKinds[toolQuick].w, toolKinds[toolQuick].h)
+	macros := a.d.Prefs.Load().Macros()
+	if len(macros) != 1 || macros[0].Lines[0] != "/about" || quick.isPicking || len(sent) != 0 {
+		t.Errorf("kept %+v, still picking %v, sent %q", macros, quick.isPicking, sent)
+	}
+}
+
 func TestEditQuickCommands(t *testing.T) {
 	a := commandApp(t, &[]string{}, aboutCommand)
 	a.d.Prefs.SetMacros([]config.MacroSpec{{Name: "one", Lines: []string{"/about"}}, {Name: "two", Key: "q", Lines: []string{"/a", "/b"}}, {Name: "three", Lines: []string{"/c"}}})

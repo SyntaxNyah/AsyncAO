@@ -203,9 +203,12 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
 - **Quick commands** (**Extras → Quick commands**, on every server): a small window with
   your own buttons, your favourites, what you used last, and a search through all of it
   (Up, Down and Enter work). **Keep as quick command** makes a button out of whatever you
-  filled in, under a label you choose; **Edit** changes the labels and removes buttons.
+  filled in, under a label you choose, and **New** lets you pick the command for one without
+  running it; **Edit** changes the labels and removes buttons.
   What you leave empty is asked for when you press the button, which shows a "…". The
   buttons are the macros from the settings, so each can have a key there too.
+  **Export** copies them as text and **Import** adds those of a copied text. Buttons that
+  may hold a password (logins, accounts, `/config`) and the keys stay out of it.
 - **Server settings window** (**Extras → Server settings**, on servers with the
   `settings_list` feature, which is Akashi): a window of its own with the settings of the
   area you stand in, of the server and of its plugins, as far as you may see them. The

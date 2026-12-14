@@ -36,10 +36,12 @@ type commandQuick struct {
 	fill    commandFill
 	editing bool
 	labels  []string // while editing, by macro
-	foot    string   // "" for the hint
-	isGood  bool     // what foot says worked
-	isSent  bool     // foot says that something was sent, and the answer follows it
-	sentAt  uint64   // oocSeq then
+	// isPicking shows all commands to make a button of one; a click then runs nothing.
+	isPicking bool
+	foot      string // "" for the hint
+	isGood    bool   // what foot says worked
+	isSent    bool   // foot says that something was sent, and the answer follows it
+	sentAt    uint64 // oocSeq then
 }
 
 // quickRow is something the window lists: a macro, or a command.
@@ -67,13 +69,16 @@ func (a *App) sentQuick(what string, at uint64) {
 // backToQuickList closes the open command and shows everything again.
 func (a *App) backToQuickList() {
 	quick := &a.cmdQuick
-	quick.fill, quick.search, quick.marked, quick.scroll = commandFill{}, "", 0, 0
+	quick.fill, quick.search, quick.marked, quick.scroll, quick.isPicking = commandFill{}, "", 0, 0, false
 	a.ctx.FocusField(commandSearchID)
 }
 
 func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 	search := commandSearch(a.cmdQuick.search)
 	parts := []quickPart{{head: "QUICK COMMANDS"}}
+	if a.cmdQuick.isPicking {
+		macros = nil
+	}
 	for i := range macros {
 		if strings.Contains(strings.ToLower(macros[i].Name+" "+strings.Join(macros[i].Lines, " ")), search) {
 			parts[0].rows = append(parts[0].rows, quickRow{macro: i})
@@ -90,6 +95,10 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 		if len(part.rows) > 0 {
 			parts = append(parts, part)
 		}
+	}
+	if a.cmdQuick.isPicking {
+		add("PICK A COMMAND", a.foundCommands(search))
+		return parts
 	}
 	if search != "" {
 		found := a.foundCommands(search)
@@ -150,7 +159,7 @@ func (a *App) leaveQuickCommands() {
 		quick.fill.naming = false
 	case quick.editing:
 		a.finishQuickEdit()
-	case quick.fill.name != "" || quick.search != "":
+	case quick.fill.name != "" || quick.search != "" || quick.isPicking:
 		a.backToQuickList()
 		a.sayQuick("", false)
 	default:
@@ -186,7 +195,11 @@ func (a *App) takeQuickRow(macros []config.MacroSpec, row quickRow) {
 	a.sayQuick("", false)
 	_, form := a.filledCommand(&quick.fill)
 	if form != nil && len(row.command.Forms) == 1 && len(form.Arguments) == 0 {
-		a.runQuickFill()
+		if quick.isPicking {
+			a.startNaming(&quick.fill, row.command, form)
+		} else {
+			a.runQuickFill()
+		}
 		return
 	}
 	a.focusNextArgument(&quick.fill)
@@ -273,12 +286,12 @@ func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quick
 	y, at := top+wardOutline, 0
 	for i, part := range parts {
 		isMacros := i == 0
-		if isMacros && len(part.rows) == 0 && quick.search != "" {
+		if isMacros && len(part.rows) == 0 && (quick.search != "" || quick.isPicking) {
 			continue
 		}
 		c.Label(x+setGap/2, y+setGap, part.head, wcDim)
 		if isMacros {
-			a.drawQuickEdit(sdl.Rect{X: x, Y: y, W: w, H: quickHeadH})
+			a.drawQuickActions(sdl.Rect{X: x, Y: y, W: w, H: quickHeadH})
 		}
 		y += quickHeadH
 		if isMacros {
@@ -288,6 +301,12 @@ func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quick
 		}
 		for _, row := range part.rows {
 			b := sdl.Rect{X: x, Y: y, W: w, H: wardRowH}
+			isInView := y < r.Y+r.H && y+b.H > r.Y
+			if !isInView && at != quick.marked && row.command.Name != quick.fill.name {
+				y += b.H + wardRowGap
+				at++
+				continue
+			}
 			b.H += a.drawQuickCommand(row, b, at == quick.marked)
 			if at == quick.marked {
 				a.revealQuick(b, r)
@@ -316,26 +335,38 @@ func (a *App) revealQuick(row, view sdl.Rect) {
 	}
 }
 
-// drawQuickEdit draws the Edit at the right of the heading.
-func (a *App) drawQuickEdit(r sdl.Rect) {
-	c, quick, label := a.ctx, &a.cmdQuick, "Edit"
+// drawQuickActions draws what can be done with all the buttons, at the right of the heading.
+func (a *App) drawQuickActions(r sdl.Rect) {
+	quick, right := &a.cmdQuick, r.X+r.W
 	if quick.editing {
-		label = "Done"
+		if a.drawQuickAction(&right, r, "Done", "Keep the labels") {
+			a.finishQuickEdit()
+		}
+		return
 	}
+	if a.drawQuickAction(&right, r, "Edit", "Change labels and remove buttons") {
+		a.startQuickEdit()
+	}
+	if a.drawQuickAction(&right, r, "Export", "Copy your quick commands as text, without the ones that log in") {
+		a.exportQuick()
+	}
+	if a.drawQuickAction(&right, r, "Import", "Add quick commands from copied text") {
+		a.importQuick()
+	}
+}
+
+// drawQuickAction draws a word to click that ends at right, and moves right in front of it.
+func (a *App) drawQuickAction(right *int32, r sdl.Rect, label, hint string) bool {
+	c := a.ctx
 	w := c.TextWidth(label) + setGap
-	b, ink := sdl.Rect{X: r.X + r.W - w, Y: r.Y, W: w, H: r.H}, wcDim
+	b, ink := sdl.Rect{X: *right - w, Y: r.Y, W: w, H: r.H}, wcDim
+	*right = b.X
 	if c.hovering(b) {
 		ink = wcText
 	}
 	c.Label(b.X+setGap/2, r.Y+setGap, label, ink)
-	if !c.ClickedIn(b) {
-		return
-	}
-	if quick.editing {
-		a.finishQuickEdit()
-	} else {
-		a.startQuickEdit()
-	}
+	c.Tooltip(b, hint)
+	return c.ClickedIn(b)
 }
 
 // drawQuickTiles draws the buttons in two columns and returns where they end.
@@ -399,6 +430,9 @@ func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) 
 	}
 	x := r.X + quickPad + wardIconPx + setGap
 	c.LabelClipped(x, r.Y+(r.H-a.wardLineH())/2, r.X+r.W-x-setGap/2, label, wcText)
+	if c.hovering(r) && !a.isPrivateMacro(macro) {
+		label += ": " + strings.Join(macro.Lines, "  ")
+	}
 	c.Tooltip(r, label)
 	return c.ClickedIn(r)
 }
@@ -446,9 +480,10 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 		return
 	}
 	a.finishQuickEdit()
-	c.FocusField(commandSearchID)
+	a.backToQuickList()
 	if a.hasCommandList() {
-		a.sayQuick("Pick a command, fill it in, keep it", false)
+		a.cmdQuick.isPicking = true
+		a.sayQuick("Nothing runs while you pick", false)
 	} else {
 		a.sayQuick("Add it in Settings, under Macros", false)
 	}
@@ -518,6 +553,12 @@ func (a *App) drawQuickButtons(command *courtroom.Command, form *courtroom.Comma
 		return height + wardBtnH
 	}
 	kind, midY := wbPrimary, r.Y+wardBtnH/2
+	if a.cmdQuick.isPicking {
+		if a.drawButtonBefore(&right, midY, "Keep as quick command", wbPrimary) || enter {
+			a.startNaming(fill, command, form)
+		}
+		return wardBtnH
+	}
 	if _, missing := form.Line(command.Name, fill.typed); missing != "" {
 		kind = wbDisabled
 	}

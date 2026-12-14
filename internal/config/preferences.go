@@ -715,6 +715,9 @@ const (
 	MacroLineMax  = 256 // chars per line
 )
 
+// CleanMacros keeps what can be saved of macros from elsewhere.
+func CleanMacros(in []MacroSpec) []MacroSpec { return sanitizeMacros(in) }
+
 // sanitizeMacros enforces the caps and drops empty entries.
 func sanitizeMacros(in []MacroSpec) []MacroSpec {
 	if len(in) > MacroCap {
