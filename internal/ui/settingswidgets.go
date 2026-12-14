@@ -272,21 +272,23 @@ func (a *App) emoteNameDelayRow(y int32, ms int) int {
 // a.formX like every settings draw helper, or the row renders under the sidebar. The range starts at 0 (icons flush)
 // and the value is not snapped, because every pixel in range must be reachable.
 func (a *App) emoteGridGapRow(y int32, gap int) int {
-	c := a.ctx
 	pad := a.formX
-	c.Label(pad, y+4, "Emote icon spacing:", ColText)
-	track := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
-	if span := config.MaxEmoteGridGapPx - config.MinEmoteGridGapPx; span > 0 {
-		gap = config.MinEmoteGridGapPx + int(c.Slider("emotegridgap", track,
-			int32(gap-config.MinEmoteGridGapPx), int32(span)))
-	}
-	if c.hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.wheelY != 0 {
+	a.ctx.Label(pad, y+4, "Emote icon spacing:", ColText)
+	return a.pixelSlider("emotegridgap", pad+170, y, gap, config.MaxEmoteGridGapPx)
+}
+
+// pixelSlider picks 0 to most pixels by dragging or with the wheel, and returns the new number.
+func (a *App) pixelSlider(id string, x, y int32, now, most int) int {
+	c := a.ctx
+	track := sdl.Rect{X: x, Y: y + 5, W: 120, H: 16}
+	now = int(c.Slider(id, track, int32(now), int32(most)))
+	if c.hovering(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}) && c.wheelY != 0 {
 		c.wheelTaken = true // a hovered control owns the wheel — no page scroll
-		gap += int(c.wheelY)
+		now += int(c.wheelY)
 	}
-	gap = hvalue.Clamp(gap, config.MinEmoteGridGapPx, config.MaxEmoteGridGapPx)
-	c.Label(track.X+track.W+8, y+4, strconv.Itoa(gap)+" px", ColAccent)
-	return gap
+	now = hvalue.Clamp(now, 0, most)
+	c.Label(track.X+track.W+8, y+4, strconv.Itoa(now)+" px", ColAccent)
+	return now
 }
 
 // browseForFolder shows the theme-folder picker; the result lands on folderRes. Returns false when one is already open.

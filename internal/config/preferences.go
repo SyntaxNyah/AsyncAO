@@ -186,6 +186,9 @@ const (
 	WardrobeIconDefaultPx = 64
 	WardrobeIconMinPx     = 40
 	WardrobeIconMaxPx     = 120
+	// The space between two characters in the Wardrobe's grid.
+	WardrobeGapDefaultPx = 12
+	WardrobeGapMaxPx     = 48
 )
 
 const (
@@ -807,6 +810,7 @@ func defaultSettings() *Settings {
 		EmoteHoverNamesOn:      defaultEmoteHoverNames,
 		EmoteHoverNamesMs:      DefaultEmoteHoverNamesMs,
 		EmoteGridGapPx:         DefaultEmoteGridGapPx,
+		WardrobeGapPx:          WardrobeGapDefaultPx,
 		AutoLoginToast:         defaultAutoLoginToast,
 		ScreenEffects:          defaultScreenEffects,
 		FontCensus:             defaultFontCensus,

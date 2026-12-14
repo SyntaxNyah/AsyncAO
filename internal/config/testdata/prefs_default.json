@@ -200,6 +200,7 @@
   "emoteCaptions": false,
   "viewportExactW": 0,
   "oocScalePercent": 100,
+  "wardrobeGapPx": 12,
   "customChrome": [
     "",
     "",

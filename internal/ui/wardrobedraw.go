@@ -34,7 +34,6 @@ const (
 	wardRowGap     int32 = 2
 	wardToolbarH   int32 = 50
 	wardBarH       int32 = 52
-	wardCardGap    int32 = 12
 	wardCardTextH  int32 = 18
 	wardGroupHeadH int32 = 34
 	wardIconPx     int32 = 16
@@ -1178,9 +1177,10 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 	inner := sdl.Rect{X: r.X, Y: r.Y, W: r.W - scrollBarW - scrollBarGap, H: r.H}
 	cardH := a.wardCardH()
 	minCardW, listRowH := ward.iconPx+4*wardPanelPad, ward.iconPx+2*wardPanelPad
-	cols := max((inner.W+wardCardGap)/(minCardW+wardCardGap), 1)
-	cardW := (inner.W - (cols-1)*wardCardGap) / cols // cards stretch to fill the row, as the mockup's grid does
-	rowH := cardH + wardCardGap
+	gap := int32(a.d.Prefs.Load().WardrobeGapPx)
+	cols := max((inner.W+gap)/(minCardW+gap), 1)
+	cardW := (inner.W - (cols-1)*gap) / cols // cards stretch to fill the row, as the mockup's grid does
+	rowH := cardH + gap
 	contentH := int32(0)
 	for _, g := range ward.groups {
 		if g.Titled {
@@ -1209,7 +1209,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 				cell = sdl.Rect{X: inner.X, Y: y + int32(i)*listRowH, W: inner.W, H: listRowH - wardRowGap}
 			} else {
 				col, row := int32(i)%cols, int32(i)/cols
-				cell = sdl.Rect{X: inner.X + col*(cardW+wardCardGap), Y: y + row*rowH, W: cardW, H: cardH}
+				cell = sdl.Rect{X: inner.X + col*(cardW+gap), Y: y + row*rowH, W: cardW, H: cardH}
 			}
 			if cell.Y+cell.H > r.Y && cell.Y < r.Y+r.H {
 				a.drawWardrobeItem(idx, it, cell)

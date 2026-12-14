@@ -227,6 +227,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"emote button", "favourite emotes", "favorite emotes", "fav emotes",
 		// The table is scanned in tab order with substring matching, so this tab, with four preview settings,
 		// takes bare "preview"; Theme keeps the qualified "theme preview".
+		"popups", "popup windows", "own window", "pop out",
 		"preview", "sprite preview", "hover preview", "preview box", "pin preview", "pinned preview", "preview pin",
 		"application", "streamer mode", "debug", "performance", "perf hud", "fps", "notify ooc", "unread badge",
 		"master list", "master server", "server list", "masterlist", "masterserver",

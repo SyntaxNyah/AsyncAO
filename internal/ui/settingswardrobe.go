@@ -1,6 +1,6 @@
 package ui
 
-// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, opening list, name placement, click and highlight
+// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, icon size, spacing, opening list, name placement, click and highlight
 // colour. Font and text size are the "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
 
 import (
@@ -69,6 +69,13 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	y += fieldH + wardSetRowGap
 
 	y = a.drawWardrobeIconSize(y)
+	c.Label(pad, y+wardSetLabelY, "Spacing", ColText)
+	gap := a.d.Prefs.Load().WardrobeGapPx
+	if next := a.pixelSlider("wardsetgap", pad+panelFontLabelW, y, gap, config.WardrobeGapMaxPx); next != gap {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeGapPx = next })
+	}
+	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 2 * panelFontLabelW, H: btnH}, "The space between the characters in the Grid view. With less of it, more of them fit into a row.")
+	y += btnH + wardSetRowGap
 	y = a.drawWardrobeChoice(y, "Opens on", "Server characters", "Favourites",
 		"The list you see when you join a server or open the character list. A theme's own character select screen isn't affected.",
 		func(sn *config.Settings) *bool { return &sn.WardrobeOpenFavourites })
