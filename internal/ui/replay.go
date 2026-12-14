@@ -487,15 +487,15 @@ func (a *App) playRecording(rec *sceneRecording, path string) {
 func (a *App) beginBundledReplay(rec *sceneRecording, dir string) {
 	local := assets.NewLocalFetcher([]string{dir})
 	rec.Origin = local.BaseURL()
-	a.d.Manager.SetArchiveSource(local)
-	archive.SeedFormats(a.d.Manager, rec.Origin, rec.Formats)
+	a.d.Web.SetArchive(local)
+	archive.SeedFormats(a.d.Hosts, rec.Origin, rec.Formats)
 	a.replayBundled = true
 }
 
 // endBundledReplay removes the archive source override (replay teardown).
 func (a *App) endBundledReplay() {
 	if a.replayBundled {
-		a.d.Manager.ClearArchiveSource()
+		a.d.Web.SetArchive(nil)
 		a.replayBundled = false
 	}
 }

@@ -89,8 +89,8 @@ func (a *App) startReplayWarm(rec *sceneRecording) {
 		w.seedOrigin = rec.Origin
 		w.seedDone = make(chan seedResult, gifSeedBuf) // 1-buffered: leak-free like the export seed
 		done := w.seedDone
-		mgr := a.d.Manager
-		go func() { done <- seedOriginFormats(mgr, rec.Origin) }()
+		hosts := a.d.Hosts
+		go func() { done <- seedOriginFormats(hosts, rec.Origin) }()
 	}
 	a.replayWarm = w
 }

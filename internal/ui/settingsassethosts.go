@@ -49,7 +49,7 @@ func (a *App) drawHostRows(y int32, key string, first int, on bool) int32 {
 	for i, h := range hosts {
 		hovered := a.hoverRow(y)
 		mirror := sourceLine{pos: first + 1 + i, text: h, kind: "Mirror", col: col}
-		mirror.note, mirror.noteCol = hostNote(a.d.Manager.HostListState(h), hovered)
+		mirror.note, mirror.noteCol = hostNote(a.d.Hosts.ExtraState(h), hovered)
 		a.drawSourceLine(y, mirror)
 		act := rowKeep
 		if hovered {

@@ -98,7 +98,7 @@ func TestBackgroundDecodesWaitForUploads(t *testing.T) {
 		host.files[base+".png"] = buf.Bytes()
 		bases = append(bases, base)
 	}
-	rig := newBridgeRig(t, host)
+	rig := newRig(t, host, false)
 	for _, base := range bases[:claimBigAsks] {
 		rig.manager.Media().Get(ChainKey(base, AssetTypeBackground), media.Later, 0) // AssetType: Background
 	}

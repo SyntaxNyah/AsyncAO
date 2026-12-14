@@ -128,12 +128,12 @@ func DiskPath(rel string) string {
 }
 
 // SeedFormats gives a replay's origin the archive's recorded formats, so non-webp files resolve on the first probe.
-func SeedFormats(mgr *assets.Manager, origin string, formats map[string]string) {
+func SeedFormats(hosts *assets.Hosts, origin string, formats map[string]string) {
 	byType := make(map[assets.AssetType]string, len(formats))
 	for name, ext := range formats {
 		if t, ok := assets.TypeFromName(name); ok {
 			byType[t] = ext
 		}
 	}
-	mgr.AllowFormats(origin, byType)
+	hosts.AllowFormats(origin, byType)
 }

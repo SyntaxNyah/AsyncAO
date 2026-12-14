@@ -502,9 +502,9 @@ func (a *App) startExportSeed(j *gifExportJob, origin string) {
 	j.seedOriginTo = origin
 	j.seedDone = make(chan seedResult, gifSeedBuf)
 	done := j.seedDone
-	mgr := a.d.Manager
+	hosts := a.d.Hosts
 	go func() {
-		done <- seedOriginFormats(mgr, origin) // 1-buffered: always accepts
+		done <- seedOriginFormats(hosts, origin) // 1-buffered: always accepts
 	}()
 }
 

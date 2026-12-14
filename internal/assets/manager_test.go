@@ -26,6 +26,8 @@ type testRig struct {
 	prefs   *config.AssetPreferences
 	manager *Manager
 	folders *Folders
+	web     *Web
+	hosts   *Hosts
 	decoder *Decoder
 	disk    *cache.DiskCache
 	t2      *cache.ByteBudgetLRU[string, []byte]
@@ -68,17 +70,19 @@ func newRigAt(tb testing.TB, source Fetcher, localMode bool, learnedPath string)
 	if lf, ok := source.(*LocalFetcher); ok && localMode {
 		folders.Set(lf.Mounts(), nil)
 	}
+	web := NewWeb(source)
+	hosts := NewHosts(web, learnedPath)
 	m := NewManager(ManagerDeps{
-		Prefs:       prefs,
-		T2:          t2,
-		Disk:        disk,
-		Source:      source,
-		Decoder:     decoder,
-		Folders:     folders,
-		LearnedPath: learnedPath,
+		Prefs:   prefs,
+		T2:      t2,
+		Disk:    disk,
+		Web:     web,
+		Hosts:   hosts,
+		Decoder: decoder,
+		Folders: folders,
 	})
 	tb.Cleanup(m.CloseMedia)
-	return &testRig{prefs: prefs, manager: m, folders: folders, decoder: decoder, disk: disk, t2: t2}
+	return &testRig{prefs: prefs, manager: m, folders: folders, web: web, hosts: hosts, decoder: decoder, disk: disk, t2: t2}
 }
 
 // TestResolveFromLocalArchive is the load-bearing round-trip proof for the
@@ -123,7 +127,7 @@ func TestResolveFromLocalArchive(t *testing.T) {
 	if f, ok := Resolve(context.Background(), rig.manager.Media(), pbase, AssetTypeCharSprite, false); !ok || string(f.Data) != "PNG" {
 		t.Fatalf("folder .png not resolved: ok=%v url=%q", ok, f.URL)
 	}
-	if n := rig.manager.LearnedHosts(); n != 0 {
+	if n := rig.hosts.Learned(); n != 0 {
 		t.Errorf("folder hits taught %d hosts a format", n)
 	}
 }

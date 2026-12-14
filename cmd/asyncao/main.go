@@ -255,16 +255,18 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		log.Printf("learned formats won't be kept: %v", err)
 	}
 	folders := assets.NewFolders()
+	web := assets.NewWeb(client)
+	hosts := assets.NewHosts(web, learnedPath)
 	manager := assets.NewManager(assets.ManagerDeps{
-		Prefs:       prefs,
-		T2:          t2,
-		Disk:        disk,
-		Source:      client,
-		Decoder:     decoder,
-		Folders:     folders,
-		T1Contains:  store.ContainsAnimated,
-		T1Failed:    store.FailedRecently,
-		LearnedPath: learnedPath,
+		Prefs:      prefs,
+		T2:         t2,
+		Disk:       disk,
+		Web:        web,
+		Hosts:      hosts,
+		Decoder:    decoder,
+		Folders:    folders,
+		T1Contains: store.ContainsAnimated,
+		T1Failed:   store.FailedRecently,
 	})
 	defer manager.CloseMedia()
 
@@ -320,6 +322,8 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		Client:           client,
 		Decoder:          decoder,
 		Folders:          folders,
+		Web:              web,
+		Hosts:            hosts,
 		Store:            store,
 		Viewport:         viewport,
 		FlushLayers:      debugMode,

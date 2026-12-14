@@ -1,22 +1,13 @@
 package assets
 
 import (
-	"bytes"
 	"context"
-	"errors"
-	"io"
 	"os"
-	"slices"
-	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
-	"github.com/SyntaxNyah/AsyncAO/internal/network"
-	"github.com/SyntaxNyah/AsyncAO/internal/saver"
 )
 
 const (
@@ -26,21 +17,14 @@ const (
 	mediaDiskKept       = 2
 	mediaNetworkWorkers = 32
 	mediaComputeKept    = 1
-	// learnedSaveDelay is how long after a find learned.json is written, so a busy room writes it once.
-	learnedSaveDelay = 10 * time.Second
 )
-
-// errLearnedNotRecalled refuses a write before the saved file was read, which would replace it with this session alone.
-var errLearnedNotRecalled = errors.New("assets: learned.json not read yet")
-
-// errMediaStopped refuses a write after the media system stopped.
-var errMediaStopped = errors.New("assets: media system stopped")
 
 // mediaBridge runs the Manager's requests on internal/media, so every caller moves at once; it goes when callers use media directly.
 type mediaBridge struct {
 	m       *Manager
 	media   *media.Manager
-	builder *media.CandidateBuilder
+	hosts   *Hosts
+	web     *Web
 	remote  *media.RemoteSource
 	disk    *media.DiskSource
 	folders *Folders
@@ -49,34 +33,22 @@ type mediaBridge struct {
 	compute *media.Pool
 	cancel  context.CancelFunc
 	closing sync.Once
-	// hostLists maps each extra host in use to its media.ManifestState; written on the Manager's goroutine.
-	// hostListsGen counts its changes, so a reader can skip it while nothing changed.
-	hostLists    sync.Map
-	hostListsGen atomic.Uint64
-	pin          *sceneryPin
-	// learned keeps learned.json. recalled and foundEarly are the Manager's goroutine's: whether the saved file was
-	// read, and whether something was found before it was.
-	learned    *saver.Saver
-	recalled   bool
-	foundEarly bool
-	// learnedHosts mirrors builder.LearnedOrigins for other threads.
-	learnedHosts atomic.Int64
+	pin     *sceneryPin
 }
 
 func newMediaBridge(m *Manager) *mediaBridge {
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &mediaBridge{m: m, cancel: cancel, folders: m.folders, builder: media.NewCandidateBuilder(),
+	b := &mediaBridge{m: m, cancel: cancel, folders: m.folders, hosts: m.hosts, web: m.web,
 		diskP:   media.NewPool("disk", mediaDiskWorkers, mediaDiskKept),
 		network: media.NewPool("network", mediaNetworkWorkers, 0),
 		compute: media.NewPool("compute", DecodeWorkers(), mediaComputeKept),
 		disk:    media.NewDiskSource(m.disk),
 		pin:     newSceneryPin(),
 	}
-	b.learned = saver.New(m.learnedPath, learnedSaveDelay, b.encodeLearned)
-	cfg := media.Config{Candidates: b.builder.Build, AllFormats: media.EveryFormat, Found: b.found,
-		Finished: b.finished, Delivered: m.NotifyDelivery, Skip: b.skip, Asked: b.asked, MissingAgain: b.missingAgain,
+	cfg := media.Config{Candidates: b.hosts.builder.Build, AllFormats: media.EveryFormat, Found: b.hosts.found,
+		Finished: b.finished, Delivered: m.NotifyDelivery, Skip: b.skip, Asked: b.hosts.mapCharacter, MissingAgain: b.missingAgain,
 		Compute: b.compute, ClaimLimit: imageClaimLimit}
-	b.remote = media.NewRemoteSource(ctx, bridgeFetcher{m}, media.DefaultMissingTTL, time.Now)
+	b.remote = media.NewRemoteSource(ctx, downloader{m.web, b}, media.DefaultMissingTTL, time.Now)
 	cfg.Chains = map[media.Place]*media.Chain{media.PlaceServer: media.NewChain(
 		media.Entry{Source: bridgeMemory{m.t2, b.pin, m}},
 		media.Entry{Source: bridgeDisk{b.disk, m.t2, b.pin, m}, Pool: b.diskP},
@@ -86,99 +58,8 @@ func newMediaBridge(m *Manager) *mediaBridge {
 	cfg.Formats = map[media.Kind]media.Format{media.KindImage: bridgeImage{b}, media.KindSound: bridgeSound{b}}
 	b.media = media.NewManager(cfg)
 	b.scanDisk()
-	b.recallLearned()
+	b.hosts.start(b.media, b.remote, b.diskP, b.network)
 	return b
-}
-
-// found learns the format a key turned up in, and schedules a save.
-func (b *mediaBridge) found(k media.Key, f media.File) {
-	b.builder.Found(k, f)
-	if !b.recalled {
-		b.foundEarly = true
-	}
-	b.learnedHosts.Store(int64(b.builder.LearnedOrigins()))
-	b.learned.Changed()
-}
-
-// learn is found for a raw walk on a worker: url turned up for base.
-// AllowFormats gives origin a format list per asset type, as its extensions.json would, such as a replay archive's
-// recorded formats.
-func (m *Manager) AllowFormats(origin string, byType map[AssetType]string) {
-	allowed := map[media.Class][]string{}
-	for t, ext := range byType {
-		if c := classOf(t); c != media.ClassExact && !slices.Contains(allowed[c], ext) {
-			allowed[c] = append(allowed[c], ext)
-		}
-	}
-	m.bridge.media.Do(func() { m.bridge.builder.Allow(origin, allowed) })
-}
-
-// AllowManifest gives origin the formats an extensions.json lists, for a host known to publish none; false when it
-// doesn't parse.
-func (m *Manager) AllowManifest(origin string, data []byte) bool {
-	allowed, err := media.ParseManifest(data)
-	if err != nil {
-		return false
-	}
-	m.bridge.media.Do(func() { m.bridge.builder.Allow(origin, allowed) })
-	return true
-}
-
-// ForgetLearned drops every learned format and remembered file, here and in learned.json.
-func (m *Manager) ForgetLearned() {
-	b := m.bridge
-	b.media.Do(func() {
-		b.builder.ForgetLearned()
-		b.media.ForgetWinners(func(media.Key, media.File) bool { return true })
-		b.learnedHosts.Store(0)
-		b.learned.Changed()
-	})
-}
-
-// LearnedHosts counts the hosts a format was learned for; safe from any thread.
-func (m *Manager) LearnedHosts() int {
-	return int(m.bridge.learnedHosts.Load())
-}
-
-// recallLearned reads learned.json on a disk worker and adds it to what this session knows.
-func (b *mediaBridge) recallLearned() {
-	path := b.m.learnedPath
-	b.media.Run(b.diskP, media.Later, func() any {
-		var l media.Learned
-		if path != "" {
-			if data, err := os.ReadFile(path); err == nil {
-				l, _ = media.DecodeLearned(data) // a damaged file is a fresh start
-			}
-		}
-		return l.Memory()
-	}, func(v any) {
-		media.Recall(b.media, b.builder, b.remote, v.(media.Memory))
-		b.recalled = true
-		b.learnedHosts.Store(int64(b.builder.LearnedOrigins()))
-		if b.foundEarly {
-			b.learned.Changed()
-		}
-	})
-}
-
-// encodeLearned snapshots the learned formats and winners on the Manager's goroutine for the saver.
-func (b *mediaBridge) encodeLearned() ([]byte, error) {
-	var mem media.Memory
-	var err error
-	ran := b.media.Call(func() {
-		if !b.recalled {
-			err = errLearnedNotRecalled
-			return
-		}
-		mem = media.Remember(b.media, b.builder, b.remote)
-	})
-	if !ran {
-		return nil, errMediaStopped
-	}
-	if err != nil {
-		return nil, err
-	}
-	return media.EncodeLearned(mem.Learned())
 }
 
 // scanDisk fills the disk index; until it lands, a cached file is fetched again, which is only slower.
@@ -187,13 +68,6 @@ func (b *mediaBridge) scanDisk() {
 		keys, _ := media.ScanDiskIndex(b.m.disk.Root())
 		return keys
 	}, func(v any) { b.disk.Adopt(v.([]string)) })
-}
-
-// RescanDisk rebuilds the disk index, after something other than the media system has written the cache.
-func (m *Manager) RescanDisk() {
-	if m != nil {
-		m.bridge.scanDisk()
-	}
 }
 
 func classOf(t AssetType) media.Class {
@@ -256,18 +130,6 @@ func (b *mediaBridge) skip(k media.Key) bool {
 	return b.m.t1Failed != nil && b.m.t1Failed(k.Path)
 }
 
-// asked is Config.Asked: a character's first sprite or emote button maps its folder, so everyone who appears is mapped
-// and a roster of icons is not.
-func (b *mediaBridge) asked(k media.Key) {
-	t := AssetType(k.Tag)
-	if k.Kind == media.KindRaw || t != AssetTypeCharSprite && t != AssetTypeEmoteButton || !strings.HasPrefix(k.Path, "http") {
-		return
-	}
-	if root := media.CharacterRoot(k.Path); root != "" {
-		media.MapCharacter(b.media, b.network, b.remote, b.builder, root)
-	}
-}
-
 // missingAgain is Config.MissingAgain: asked again inside its missing time costs no request, and the warning still
 // fires.
 func (b *mediaBridge) missingAgain(a *media.Asset) {
@@ -281,28 +143,13 @@ func (b *mediaBridge) isMissing(base string, t AssetType) bool {
 	return a != nil && a.State() == media.Missing
 }
 
-// forgetMissing asks again for the missing assets under prefix, including the remote's 404 memory, and reports how
-// many it forgot.
-func (b *mediaBridge) forgetMissing(prefix string) int {
-	n := 0
-	b.media.ForgetIf(func(a *media.Asset) bool {
-		match := a.State() == media.Missing && strings.HasPrefix(a.Key().Path, prefix)
-		if match {
-			n++
-		}
-		return match
-	})
-	b.media.Do(func() { b.remote.ForgetMissing(prefix) })
-	return n
-}
-
 // finished ends a request on the Manager's goroutine, so anything that can block goes to a worker.
 func (b *mediaBridge) finished(a *media.Asset) {
 	k := a.Key()
 	t := AssetType(k.Tag)
 	switch a.State() {
 	case media.Missing:
-		if b.m.offline.Load() {
+		if b.web.Offline() {
 			b.media.ForgetAsset(a) // offline says nothing about the file, so it isn't remembered as missing
 		}
 		if k.Kind == media.KindRaw {
@@ -342,85 +189,6 @@ func (b *mediaBridge) sendStream(k media.Key, t AssetType, st media.Stream) {
 	}
 }
 
-// FetchManifest reads a server's extensions.json straight from its host, so a change is seen and the answer proves it is alive.
-func (m *Manager) FetchManifest(ctx context.Context, origin string) ([]byte, error) {
-	file := origin + media.ManifestFile
-	data, err := m.netFetch(ctx, file)
-	m.bridge.noteManifest(origin, file, data, err)
-	return data, err
-}
-
-func (b *mediaBridge) noteManifest(origin, file string, data []byte, err error) {
-	answered := err == nil || errors.Is(err, network.ErrAssetNotFound) || errors.Is(err, network.ErrUnexpectedStatus)
-	var allowed map[media.Class][]string
-	if err == nil {
-		allowed, _ = media.ParseManifest(data)
-	}
-	b.media.Do(func() {
-		if answered {
-			b.remote.Confirm(HostOf(file))
-		}
-		if allowed != nil {
-			b.builder.Allow(origin, allowed)
-		}
-	})
-}
-
-// SetAssetHosts sets the hosts asked, in order, after origin misses. A changed list reads each host's
-// extensions.json and lets files already missing be searched again.
-func (m *Manager) SetAssetHosts(origin string, hosts []string) {
-	if m == nil || origin == "" {
-		return
-	}
-	b := m.bridge
-	clean := slices.DeleteFunc(config.CleanAssetHosts(hosts), func(h string) bool { return h == origin })
-	b.media.Do(func() {
-		if !b.builder.SetHosts(origin, clean) {
-			return
-		}
-		// Only hosts still in some list keep a state, so the table stays as small as the lists.
-		b.hostLists.Range(func(k, _ any) bool {
-			if !b.builder.Uses(k.(string)) {
-				b.hostLists.Delete(k)
-			}
-			return true
-		})
-		for _, host := range clean {
-			b.hostLists.Store(host, media.ManifestUnchecked)
-			media.Join(b.media, b.network, b.remote, bridgeFetcher{m}, b.builder, host, func(s media.ManifestState) {
-				if b.builder.Uses(host) {
-					b.hostLists.Store(host, s)
-					b.hostListsGen.Add(1)
-				}
-			})
-		}
-		b.media.ForgetIf(func(a *media.Asset) bool {
-			return a.State() == media.Missing && strings.HasPrefix(a.Key().Path, origin)
-		})
-		b.media.ForgetWinners(func(k media.Key, _ media.File) bool { return strings.HasPrefix(k.Path, origin) })
-		b.remote.ForgetMissing(origin)
-	})
-}
-
-// HostListsChanged counts changes to the extra hosts' format-list states.
-func (m *Manager) HostListsChanged() uint64 {
-	if m == nil {
-		return 0
-	}
-	return m.bridge.hostListsGen.Load()
-}
-
-// HostListState says what reading an extra host's extensions.json found; safe from any thread.
-func (m *Manager) HostListState(host string) media.ManifestState {
-	if m == nil {
-		return media.ManifestUnchecked
-	}
-	if v, ok := m.bridge.hostLists.Load(host); ok {
-		return v.(media.ManifestState)
-	}
-	return media.ManifestUnchecked
-}
-
 // CancelRoomWork withdraws everything not started that isn't sticky, when leaving a server.
 func (m *Manager) CancelRoomWork() {
 	if m == nil {
@@ -437,7 +205,7 @@ func (m *Manager) CloseMedia() {
 	b := m.bridge
 	b.closing.Do(func() {
 		b.cancel()
-		_ = b.learned.Close() // before the media system stops, as the snapshot is taken on its goroutine
+		_ = b.hosts.learned.Close() // before the media system stops, as the snapshot is taken on its goroutine
 		b.media.Close()
 		// A worker blocked delivering to a channel nobody drains at exit must not hold the process open.
 		go func() {
@@ -448,62 +216,25 @@ func (m *Manager) CloseMedia() {
 	})
 }
 
-type bridgeFetcher struct{ m *Manager }
-
-var _ media.Downloader = bridgeFetcher{}
-
-// streamer is an HTTP client that hands a body over as it arrives, as *network.Client does.
-type streamer interface {
-	Open(ctx context.Context, url string) (*network.Body, error)
-	ReadRange(ctx context.Context, url string, from, n int64) ([]byte, error)
+// downloader is Web keeping what it downloads in the disk cache.
+type downloader struct {
+	*Web
+	b *mediaBridge
 }
 
-// Open is netFetch for a body read as it arrives; a replay archive or a client that can't stream answers whole.
-func (f bridgeFetcher) Open(ctx context.Context, url string) (io.ReadCloser, int64, error) {
-	s, ok := f.m.client.(streamer)
-	if !ok || f.m.archiveServes(url) || f.m.offline.Load() || strings.HasPrefix(url, LocalScheme) {
-		data, err := f.Fetch(ctx, url)
-		if err != nil {
-			return nil, 0, err
-		}
-		return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
-	}
-	body, err := s.Open(ctx, url)
-	if err != nil {
-		return nil, 0, err
-	}
-	f.m.netFetches.Add(1)
-	return body, body.Size, nil
-}
-
-// ReadRange fetches one span when the client can; without it, reads of a track's end wait for its download.
-func (f bridgeFetcher) ReadRange(ctx context.Context, url string, from, n int64) ([]byte, error) {
-	if s, ok := f.m.client.(streamer); ok && !f.m.offline.Load() {
-		return s.ReadRange(ctx, url, from, n)
-	}
-	return nil, network.ErrNoRanges
-}
+var _ media.Downloader = downloader{}
 
 // PartialFile is where a download arrives.
-func (f bridgeFetcher) PartialFile() (*os.File, error) { return f.m.disk.PartialFile() }
+func (d downloader) PartialFile() (*os.File, error) { return d.b.m.disk.PartialFile() }
 
 // Adopt gives a finished download to the disk cache.
-func (f bridgeFetcher) Adopt(url, path string) {
+func (d downloader) Adopt(url, path string) {
 	if skipDisk(url) {
 		_ = os.Remove(path)
 		return
 	}
-	f.m.disk.Adopt(url, path)
-	b := f.m.bridge
-	b.media.Call(func() { b.disk.Index(media.File(url)) })
-}
-
-func (f bridgeFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
-	data, err := f.m.netFetch(ctx, url)
-	if err == nil {
-		f.m.netFetches.Add(1)
-	}
-	return data, err
+	d.b.m.disk.Adopt(url, path)
+	d.b.media.Call(func() { d.b.disk.Index(media.File(url)) })
 }
 
 // bridgeMemory is T2 as a source, shared with the raw fetch paths, with the pinned room scenery in front.
@@ -563,21 +294,21 @@ func (s bridgeDisk) Observe(f media.File, data []byte, err error) {
 }
 
 // bridgeRemote keeps what it fetches, and records nothing offline, where every answer is a pretend 404. A local://
-// file is never on the web; only a replay archive's own origin is asked here, as its folder answers through netFetch.
+// file is never on the web; only a replay archive's own origin is asked here, as its folder answers through Web.
 type bridgeRemote struct {
 	*media.RemoteSource
 	b *mediaBridge
 }
 
 func (s bridgeRemote) Has(f media.File) media.Answer {
-	if skipDisk(string(f)) && !s.b.m.archiveServes(string(f)) {
+	if skipDisk(string(f)) && !s.b.web.archiveServes(string(f)) {
 		return media.No
 	}
 	return s.RemoteSource.Has(f)
 }
 
 func (s bridgeRemote) Observe(f media.File, data []byte, err error) {
-	if s.b.m.offline.Load() {
+	if s.b.web.Offline() {
 		return
 	}
 	s.RemoteSource.Observe(f, data, err)

@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 )
@@ -61,24 +59,6 @@ func (h *bridgeFakeHost) askedFor() []string {
 	return slices.Clone(h.asked)
 }
 
-func newBridgeRig(t *testing.T, host *bridgeFakeHost) *testRig {
-	t.Helper()
-	prefs := newTestPrefs(t)
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := NewDecoder()
-	m := NewManager(ManagerDeps{Prefs: prefs, T2: t2, Disk: disk, Source: host, Decoder: decoder, Folders: NewFolders()})
-	t.Cleanup(m.CloseMedia)
-	return &testRig{prefs: prefs, manager: m, decoder: decoder, disk: disk, t2: t2}
-}
-
 // nextDecoded waits for the final page of base, releasing partial ones as the upload pump does.
 func nextDecoded(t *testing.T, rig *testRig, base string) DecodedAsset {
 	t.Helper()
@@ -102,7 +82,7 @@ func nextDecoded(t *testing.T, rig *testRig, base string) DecodedAsset {
 func TestBridgeDeliversAndLearns(t *testing.T) {
 	webp := fixture(t, "sprite_256x192.webp")
 	host := &bridgeFakeHost{files: map[string][]byte{bridgeTestOrigin + "c/(a)e.webp": webp}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	base := bridgeTestOrigin + "c/(a)e"
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0, []string{bridgeTestOrigin + "c/e"}...)
 	d := nextDecoded(t, r, base)
@@ -114,7 +94,7 @@ func TestBridgeDeliversAndLearns(t *testing.T) {
 func TestBridgeAsksAgainAfterDelivery(t *testing.T) {
 	webp := fixture(t, "sprite_256x192.webp")
 	host := &bridgeFakeHost{files: map[string][]byte{bridgeTestOrigin + "e.webp": webp}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	base := bridgeTestOrigin + "e"
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	nextDecoded(t, r, base)
@@ -142,7 +122,7 @@ func TestBridgeAsksAgainAfterDelivery(t *testing.T) {
 
 func TestBridgeMissingWarnsAndDoesNotAskAgain(t *testing.T) {
 	host := &bridgeFakeHost{files: map[string][]byte{}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	base := bridgeTestOrigin + "none"
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	select {
@@ -166,7 +146,7 @@ func TestBridgeMissingWarnsAndDoesNotAskAgain(t *testing.T) {
 	if got := len(host.askedFor()); got != asked {
 		t.Fatalf("a repeat ask cost %d requests", got-asked)
 	}
-	r.manager.ForgetMissingUnder(bridgeTestOrigin)
+	r.hosts.ForgetMissing(bridgeTestOrigin)
 	if r.manager.IsMissing(base, AssetTypeCharSprite) {
 		t.Fatal("forgetting left the miss")
 	}
@@ -175,7 +155,7 @@ func TestBridgeMissingWarnsAndDoesNotAskAgain(t *testing.T) {
 // A host that can't be reached is counted as a failed fetch, never shown as a broken or missing asset.
 func TestBridgeTransportFailureIsTransient(t *testing.T) {
 	host := &bridgeFakeHost{files: map[string][]byte{}, broken: errors.New("refused")}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	base := bridgeTestOrigin + "e"
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	deadline := time.Now().Add(bridgeTestTimeout)
@@ -198,7 +178,7 @@ func TestBridgeHungHostDoesNotBlockOtherWork(t *testing.T) {
 	webp := fixture(t, "sprite_256x192.webp")
 	host := &bridgeFakeHost{files: map[string][]byte{bridgeTestOrigin + "e.webp": webp}, hung: bridgeHungOrigin, hold: make(chan struct{})}
 	t.Cleanup(func() { close(host.hold) })
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	for i := range bridgeHungAsks {
 		r.manager.Media().Get(ChainKey(fmt.Sprintf("%sc%d", bridgeHungOrigin, i), AssetTypeCharSprite), media.Now, 0)
 	}
@@ -211,7 +191,7 @@ func TestBridgeHungHostDoesNotBlockOtherWork(t *testing.T) {
 
 func TestBridgeRawWarmsMemorySilently(t *testing.T) {
 	host := &bridgeFakeHost{files: map[string][]byte{bridgeTestOrigin + "char.ini": []byte("[Options]")}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	url := bridgeTestOrigin + "char.ini"
 	r.manager.Media().Get(RawKey(url), media.Later, media.Quiet)
 	deadline := time.Now().Add(bridgeTestTimeout)
@@ -237,9 +217,9 @@ func TestBridgeManifestSetsOrderAndIsFetchedFresh(t *testing.T) {
 		bridgeTestOrigin + media.ManifestFile: []byte(`{"emote_extensions": [".png", ".webp"]}`),
 		bridgeTestOrigin + "e.webp":           webp,
 	}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	for range bridgeTestWorkers {
-		if _, err := r.manager.FetchManifest(context.Background(), bridgeTestOrigin); err != nil {
+		if _, err := r.hosts.FetchManifest(context.Background(), bridgeTestOrigin); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -255,9 +235,9 @@ func TestBridgeManifestSetsOrderAndIsFetchedFresh(t *testing.T) {
 func TestBridgeOfflineRecordsNothing(t *testing.T) {
 	webp := fixture(t, "sprite_256x192.webp")
 	host := &bridgeFakeHost{files: map[string][]byte{bridgeTestOrigin + "e.webp": webp}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	base := bridgeTestOrigin + "e"
-	r.manager.SetOffline(true)
+	r.web.SetOffline(true)
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	select {
 	case <-r.manager.Warnings():
@@ -268,7 +248,7 @@ func TestBridgeOfflineRecordsNothing(t *testing.T) {
 		t.Fatalf("offline asked the host: %v", asked)
 	}
 	time.Sleep(bridgeSettle)
-	r.manager.SetOffline(false)
+	r.web.SetOffline(false)
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	if d := nextDecoded(t, r, base); d.Err != nil {
 		t.Fatalf("a file offline said nothing about was not fetched: %v", d.Err)
@@ -279,7 +259,7 @@ func TestBridgeExtraHostServesWhatTheServerLacks(t *testing.T) {
 	const mirror = "http://mirror.test/ao/"
 	webp := fixture(t, "sprite_256x192.webp")
 	host := &bridgeFakeHost{files: map[string][]byte{mirror + "c/e.webp": webp}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	base := bridgeTestOrigin + "c/e"
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	select {
@@ -287,7 +267,7 @@ func TestBridgeExtraHostServesWhatTheServerLacks(t *testing.T) {
 	case <-time.After(bridgeTestTimeout):
 		t.Fatal("no missing warning without the mirror")
 	}
-	r.manager.SetAssetHosts(bridgeTestOrigin, []string{mirror})
+	r.hosts.SetExtra(bridgeTestOrigin, []string{mirror})
 	waitUntil(t, "the miss to be forgotten", func() bool { return !r.manager.IsMissing(base, AssetTypeCharSprite) })
 	r.manager.Media().Get(ChainKey(base, AssetTypeCharSprite), media.Now, 0)
 	d := nextDecoded(t, r, base)
@@ -297,18 +277,18 @@ func TestBridgeExtraHostServesWhatTheServerLacks(t *testing.T) {
 	if !slices.Contains(host.askedFor(), mirror+media.ManifestFile) {
 		t.Fatal("the mirror's extensions.json was not read")
 	}
-	waitUntil(t, "the mirror to report no list", func() bool { return r.manager.HostListState(mirror) == media.ManifestAbsent })
+	waitUntil(t, "the mirror to report no list", func() bool { return r.hosts.ExtraState(mirror) == media.ManifestAbsent })
 }
 
 func TestBridgeReportsAnExtraHostsListAndForgetsARemovedHost(t *testing.T) {
 	const mirror = "http://mirror.test/ao/"
 	host := &bridgeFakeHost{files: map[string][]byte{mirror + media.ManifestFile: []byte(`{"emote_extensions": [".png"]}`)}}
-	r := newBridgeRig(t, host)
-	if s := r.manager.HostListState(mirror); s != media.ManifestUnchecked {
+	r := newRig(t, host, false)
+	if s := r.hosts.ExtraState(mirror); s != media.ManifestUnchecked {
 		t.Fatalf("before joining: %d, want unchecked", s)
 	}
-	r.manager.SetAssetHosts(bridgeTestOrigin, []string{mirror})
-	waitUntil(t, "the mirror's list to be read", func() bool { return r.manager.HostListState(mirror) == media.ManifestRead })
-	r.manager.SetAssetHosts(bridgeTestOrigin, nil)
-	waitUntil(t, "the removed mirror to be forgotten", func() bool { return r.manager.HostListState(mirror) == media.ManifestUnchecked })
+	r.hosts.SetExtra(bridgeTestOrigin, []string{mirror})
+	waitUntil(t, "the mirror's list to be read", func() bool { return r.hosts.ExtraState(mirror) == media.ManifestRead })
+	r.hosts.SetExtra(bridgeTestOrigin, nil)
+	waitUntil(t, "the removed mirror to be forgotten", func() bool { return r.hosts.ExtraState(mirror) == media.ManifestUnchecked })
 }

@@ -159,7 +159,7 @@ func TestContentFullChainProbeFindsPNG(t *testing.T) {
 	}
 
 	// The winner must have been learned so a repeat resolve is single-probe.
-	if n := a.d.Manager.LearnedHosts(); n == 0 {
+	if n := a.d.Hosts.Learned(); n == 0 {
 		t.Error("the .png winner taught no host a format")
 	}
 

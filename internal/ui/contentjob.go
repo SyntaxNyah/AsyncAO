@@ -406,11 +406,12 @@ type contentJob struct {
 	// deltas are polluted by HTTP keep-alive goroutines.
 	probeLive atomic.Int32
 
-	// Seed phase (one goroutine to render thread). seedItems and seedMgr are snapshotted on the render thread so
+	// Seed phase (one goroutine to render thread). seedItems, hosts, media and folders are snapshotted on the render thread so
 	// startProbePhase can run after the seed lands or immediately.
 	seedDone  chan seedResult
 	seedItems []contentProbeItem
-	seedMgr   *assets.Manager
+	hosts     *assets.Hosts
+	media     *media.Manager
 	folders   *assets.Folders
 
 	// Package phase (one goroutine to render thread).
@@ -510,7 +511,7 @@ func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 		}
 	}
 	j.seedItems = items
-	j.seedMgr, j.folders = a.d.Manager, a.d.Folders
+	j.hosts, j.media, j.folders = a.d.Hosts, a.d.Manager.Media(), a.d.Folders
 	a.content = j
 	a.contentBusy = true
 
@@ -577,7 +578,7 @@ func (a *App) startAutoBundle(rec *sceneRecording, stem string) {
 		}
 	}
 	j.seedItems = items
-	j.seedMgr, j.folders = a.d.Manager, a.d.Folders
+	j.hosts, j.media, j.folders = a.d.Hosts, a.d.Manager.Media(), a.d.Folders
 	a.content = j
 	a.contentBusy = true
 
@@ -598,12 +599,12 @@ func (a *App) startContentSeed(j *contentJob) {
 	j.phase = phaseSeeding
 	j.seedDone = make(chan seedResult, contentSeedBuf)
 	done := j.seedDone
-	mgr := j.seedMgr
+	hosts := j.hosts
 	origin := j.report.Origin
 	j.probeLive.Add(1)
 	go func() {
 		defer j.probeLive.Add(-1)
-		done <- seedOriginFormats(mgr, origin) // 1-buffered: always accepts
+		done <- seedOriginFormats(hosts, origin) // 1-buffered: always accepts
 	}()
 }
 
@@ -619,7 +620,7 @@ func (a *App) startProbePhase(j *contentJob) {
 	j.stop = make(chan struct{})
 
 	items := j.seedItems
-	mgr, folders := j.seedMgr, j.folders
+	m, folders := j.media, j.folders
 	resultCh := j.resultCh
 	workCh := j.workCh
 	stop := j.stop
@@ -643,7 +644,7 @@ func (a *App) startProbePhase(j *contentJob) {
 		j.probeLive.Add(1)
 		go func() {
 			defer j.probeLive.Add(-1)
-			contentProbeWorker(mgr.Media(), folders, workCh, resultCh, stop)
+			contentProbeWorker(m, folders, workCh, resultCh, stop)
 		}()
 	}
 

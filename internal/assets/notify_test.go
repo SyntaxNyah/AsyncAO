@@ -36,7 +36,7 @@ func TestManagerDeliveryNotify(t *testing.T) {
 	})
 
 	base := local.BaseURL() + "characters/witch/emotions/button1_off"
-	rig.manager.AllowFormats(local.BaseURL(), map[AssetType]string{AssetTypeEmoteButton: config.ExtPNG})
+	rig.hosts.AllowFormats(local.BaseURL(), map[AssetType]string{AssetTypeEmoteButton: config.ExtPNG})
 	rig.manager.Media().Get(ChainKey(base, AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (test)
 
 	deadline := time.After(managerWait)

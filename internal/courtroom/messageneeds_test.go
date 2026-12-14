@@ -2,15 +2,13 @@ package courtroom
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/assets/assetstest"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
@@ -119,27 +117,8 @@ func (s *recordingSource) askedFor(base string) bool {
 
 func recordingRoom(t *testing.T) (*Courtroom, *recordingSource, *assets.Manager) {
 	t.Helper()
-	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = prefs.Close() })
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
 	src := &recordingSource{}
-	mgr := assets.NewManager(assets.ManagerDeps{
-		Prefs: prefs, T2: t2, Disk: disk,
-		Source: src, Decoder: decoder, Folders: assets.NewFolders(),
-	})
-	t.Cleanup(mgr.CloseMedia)
+	mgr := assetstest.New(t, nil, src).Manager
 	sess := NewSession((&sentRecorder{}).send, "test-hdid")
 	return NewCourtroom(NewURLBuilder("https://h.example/"), mgr.Media(), mgr, sess, &audioRecorder{}), src, mgr
 }

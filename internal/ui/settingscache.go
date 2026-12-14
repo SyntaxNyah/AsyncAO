@@ -104,7 +104,8 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	y = a.drawCacheRow(y, cacheRowDisk, "Disk", disk, a.drawDiskCacheSettings)
 
 	if a.drawCacheAction(y, "Retry") {
-		n := a.d.Manager.ForgetMissing()
+		n := a.d.Hosts.ForgetMissing("")
+		a.d.Client.ClearNotFound()
 		if a.d.Store != nil { // nil only in headless tests
 			a.d.Store.ForgetMissing() // the render side's copy, or the viewport keeps drawing placeholders
 		}
@@ -114,11 +115,11 @@ func (a *App) drawCacheSettings(y int32) int32 {
 		plural(int(a.d.Manager.Stats().Missing), "asset")+" not found this session", a.drawMissingSettings)
 
 	if a.drawCacheAction(y, "Clear") {
-		a.d.Manager.ForgetLearned()
+		a.d.Hosts.ForgetLearned()
 		settings.statusLine = "Learned formats cleared."
 	}
 	y = a.drawCacheRow(y, cacheRowLearned, "Learned formats",
-		"for "+plural(a.d.Manager.LearnedHosts(), "server"), a.drawLearnedSettings)
+		"for "+plural(a.d.Hosts.Learned(), "server"), a.drawLearnedSettings)
 
 	return a.settingsDesc(a.formX, y+settDetailGap,
 		"Clear the disk cache if a server updated its art and you still see the old version.", ColTextDim) + settSectionGap
@@ -216,7 +217,7 @@ func (a *App) drawLearnedSettings(y int32) int32 {
 	// A server repack or stale CDN needs the learned format and the cached file dropped together; either alone
 	// leaves the other stuck.
 	if c.Button(r, fixLabel) {
-		a.d.Manager.ForgetLearned()
+		a.d.Hosts.ForgetLearned()
 		settings.statusLine = "Cleared learned formats and the disk cache, so images load fresh."
 		if err := a.d.Disk.Clear(); err != nil {
 			settings.statusLine = "Cleared learned formats, but the disk cache couldn't clear: " + err.Error()

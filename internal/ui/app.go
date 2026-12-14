@@ -112,7 +112,11 @@ type Deps struct {
 	Client  *network.Client
 	Decoder *assets.Decoder
 	// Folders are the player's folders and .zip packs.
-	Folders  *assets.Folders
+	Folders *assets.Folders
+	// Web is how assets leave for the network, with its offline switch and the replay archive.
+	Web *assets.Web
+	// Hosts is what is known about each asset host: its formats, extra hosts and missing files.
+	Hosts    *assets.Hosts
 	Store    *render.TextureStore
 	Viewport *render.Viewport
 	// FlushLayers makes every viewport the App creates run SDL's queued draws after each layer (-debug).

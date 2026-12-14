@@ -12,13 +12,13 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 )
 
-// waitRecalled waits until a Manager has read its learned.json.
-func waitRecalled(t *testing.T, m *Manager) {
+// waitRecalled waits until h has read its learned.json.
+func waitRecalled(t *testing.T, h *Hosts) {
 	t.Helper()
 	deadline := time.Now().Add(managerWait)
 	for {
 		recalled := false
-		m.bridge.media.Call(func() { recalled = m.bridge.recalled })
+		h.media.Call(func() { recalled = h.recalled })
 		if recalled {
 			return
 		}
@@ -40,7 +40,7 @@ func TestLearnedFormatOutlivesTheSession(t *testing.T) {
 	learned := filepath.Join(t.TempDir(), "learned.json")
 
 	first := newRigAt(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false, learned)
-	waitRecalled(t, first.manager)
+	waitRecalled(t, first.hosts)
 	first.manager.Media().Get(ChainKey(cs.srv.URL+"/characters/a/(a)x", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	waitDecoded(t, first).Asset.Release()
 	first.manager.CloseMedia()
@@ -49,7 +49,7 @@ func TestLearnedFormatOutlivesTheSession(t *testing.T) {
 	}
 
 	next := newRigAt(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false, learned)
-	waitRecalled(t, next.manager)
+	waitRecalled(t, next.hosts)
 	before := cs.total()
 	next.manager.Media().Get(ChainKey(cs.srv.URL+"/characters/a/(a)y", AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite
 	waitDecoded(t, next).Asset.Release()

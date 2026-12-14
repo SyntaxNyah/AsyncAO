@@ -8,39 +8,18 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
+	"github.com/SyntaxNyah/AsyncAO/internal/assets/assetstest"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
-func buildManager(t *testing.T, source assets.Fetcher, localMode bool) *assets.Manager {
+func buildManager(t *testing.T, source assets.Fetcher, localMode bool) *assetstest.Pipeline {
 	t.Helper()
-	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = prefs.Close() })
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	folders := assets.NewFolders()
 	if lf, ok := source.(*assets.LocalFetcher); ok && localMode {
-		folders.Set(lf.Mounts(), nil)
+		return assetstest.New(t, nil, source, lf.Mounts()...)
 	}
-	mgr := assets.NewManager(assets.ManagerDeps{
-		Prefs: prefs, T2: t2, Disk: disk,
-		Source: source, Decoder: decoder, Folders: folders,
-	})
-	t.Cleanup(mgr.CloseMedia)
-	return mgr
+	return assetstest.New(t, nil, source)
 }
 
 func writeFixture(t *testing.T, dir, rel string, data []byte) {
@@ -87,7 +66,7 @@ func TestExportReplayRoundTrip(t *testing.T) {
 
 	// EXPORT into a fresh archive folder.
 	archDir := t.TempDir()
-	res, err := ExportAssets(context.Background(), srcMgr, origin, "", events, archDir)
+	res, err := ExportAssets(context.Background(), srcMgr.Manager, origin, "", events, archDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +81,11 @@ func TestExportReplayRoundTrip(t *testing.T) {
 	// the export's format manifest — exactly what replaying a bundled .aorec does.
 	repLocal := assets.NewLocalFetcher([]string{archDir})
 	repMgr := buildManager(t, repLocal, true)
-	SeedFormats(repMgr, repLocal.BaseURL(), res.Formats)
+	SeedFormats(repMgr.Hosts, repLocal.BaseURL(), res.Formats)
 
 	repUrls := courtroom.NewURLBuilder(repLocal.BaseURL())
 	idle := repUrls.Emote("Phoenix", "normal", courtroom.EmoteIdle)
-	found, ok := assets.Resolve(context.Background(), repMgr.Media(), idle, assets.AssetTypeCharSprite, false)
+	found, ok := assets.Resolve(context.Background(), repMgr.Manager.Media(), idle, assets.AssetTypeCharSprite, false)
 	data := found.Data
 	if !ok {
 		t.Fatal("speaker idle sprite did NOT resolve from the archive — round-trip broken")
@@ -144,7 +123,7 @@ func TestExportNestedBackgroundSubfolder(t *testing.T) {
 	}
 
 	archDir := t.TempDir()
-	if _, err := ExportAssets(context.Background(), srcMgr, origin, "", events, archDir); err != nil {
+	if _, err := ExportAssets(context.Background(), srcMgr.Manager, origin, "", events, archDir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -193,7 +172,7 @@ func TestExportDecodesBundleNames(t *testing.T) {
 		{Kind: courtroom.EventMessage, Message: &protocol.ChatMessage{CharName: char, Emote: "normal", Side: "wit"}},
 	}
 	archDir := t.TempDir()
-	if _, err := ExportAssets(context.Background(), srcMgr, origin, "", events, archDir); err != nil {
+	if _, err := ExportAssets(context.Background(), srcMgr.Manager, origin, "", events, archDir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -215,7 +194,7 @@ func TestExportDecodesBundleNames(t *testing.T) {
 	repLocal := assets.NewLocalFetcher([]string{archDir})
 	repMgr := buildManager(t, repLocal, true)
 	repUrls := courtroom.NewURLBuilder(repLocal.BaseURL())
-	found, ok := assets.Resolve(context.Background(), repMgr.Media(), repUrls.Emote(char, "normal", courtroom.EmoteIdle),
+	found, ok := assets.Resolve(context.Background(), repMgr.Manager.Media(), repUrls.Emote(char, "normal", courtroom.EmoteIdle),
 		assets.AssetTypeCharSprite, false)
 	data := found.Data
 	if !ok {

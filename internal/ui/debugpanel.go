@@ -310,7 +310,7 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 		line("Asset sources this session:", ColAccent)
 		// pack is its own column so a local-mount hit isn't mistaken for a network fetch.
 		line(fmt.Sprintf("  T1 %d · T2 %d · disk %d · pack %d · network %d · missing %d",
-			ms.T1Hits, ms.T2Hits, ms.DiskHits, a.d.Folders.Served(), ms.NetFetches, ms.Missing), ColText)
+			ms.T1Hits, ms.T2Hits, ms.DiskHits, a.d.Folders.Served(), a.d.Web.Fetched(), ms.Missing), ColText)
 		if n := a.d.Folders.Unreadable(); n > 0 {
 			line(fmt.Sprintf("  pack files withdrawn after a decode failure: %d", n), ColTierYellow)
 		}
@@ -338,8 +338,8 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 		line(fmt.Sprintf("T3 disk cache — hit %d · miss %d · writes %d · dropped %d · errors %d",
 			d.Hits, d.Misses, d.Writes, d.Dropped, d.WriteErrors), ColText)
 	}
-	if a.d.Manager != nil {
-		line(fmt.Sprintf("Learned formats — %d hosts", a.d.Manager.LearnedHosts()), ColTextDim)
+	if a.d.Hosts != nil {
+		line(fmt.Sprintf("Learned formats — %d hosts", a.d.Hosts.Learned()), ColTextDim)
 	}
 	// Network client — total probes + cached 404s (never re-probed inside TTL).
 	if a.d.Client != nil {

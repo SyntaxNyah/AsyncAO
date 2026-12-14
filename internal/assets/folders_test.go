@@ -88,12 +88,12 @@ func writePack(tb testing.TB, root string, files map[string]string) {
 	}
 }
 
-// awaitNetFetches polls the manager's own counter, which a warm can be observed through without racing the handler.
-func awaitNetFetches(t *testing.T, m *Manager, want int64) bool {
+// awaitNetFetches polls the web's own counter, which a warm can be observed through without racing the handler.
+func awaitNetFetches(t *testing.T, w *Web, want int64) bool {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		if m.Stats().NetFetches >= want {
+		if w.Fetched() >= want {
 			return true
 		}
 		time.Sleep(time.Millisecond)
@@ -158,8 +158,8 @@ func TestFolderMissFallsThroughToServer(t *testing.T) {
 	if string(data) != "SERVER INI" {
 		t.Errorf("got %q, want the server's copy", data)
 	}
-	if served, fetched := pr.rig.folders.Served(), pr.rig.manager.Stats().NetFetches; served != 0 || fetched != 1 {
-		t.Errorf("Served() = %d, NetFetches = %d; want 0 and 1", served, fetched)
+	if served, fetched := pr.rig.folders.Served(), pr.rig.web.Fetched(); served != 0 || fetched != 1 {
+		t.Errorf("Served() = %d, Fetched() = %d; want 0 and 1", served, fetched)
 	}
 }
 
@@ -191,7 +191,7 @@ func TestFolderTextNeverTeachesLearnedFormats(t *testing.T) {
 	if _, err := Raw(context.Background(), pr.rig.manager.Media(), pr.base("characters/witch/char.ini")); err != nil {
 		t.Fatalf("Raw: %v", err)
 	}
-	if n := pr.rig.manager.LearnedHosts(); n != 0 {
+	if n := pr.rig.hosts.Learned(); n != 0 {
 		t.Errorf("the folder taught %d hosts a format", n)
 	}
 }
@@ -222,7 +222,7 @@ func TestPrefetchRawSkipsWhatTheFolderHolds(t *testing.T) {
 
 	pr.rig.manager.Media().Get(RawKey(pr.base("characters/witch/char.ini")), media.Later, media.Quiet)
 
-	if awaitNetFetches(t, pr.rig.manager, 1) {
+	if awaitNetFetches(t, pr.rig.web, 1) {
 		t.Error("the warm asked the server for a file the folder holds")
 	}
 }
@@ -235,7 +235,7 @@ func TestPrefetchRawStillWarmsWhatTheFolderLacks(t *testing.T) {
 
 	pr.rig.manager.Media().Get(RawKey(pr.base("characters/other/char.ini")), media.Later, media.Quiet)
 
-	if !awaitNetFetches(t, pr.rig.manager, 1) {
+	if !awaitNetFetches(t, pr.rig.web, 1) {
 		t.Error("the server was never asked — mounting a folder disarmed the warm for everything else")
 	}
 }
@@ -278,7 +278,7 @@ func TestFolderSpriteIsFoundInAFormatTheServerDoesNotList(t *testing.T) {
 		map[string]string{"/base/" + media.ManifestFile: `{"emote_extensions": [".webp"]}`},
 		map[string]string{"characters/witch/normal.png": string(encodePNG(t, spritePx, spritePx, color.White))},
 	)
-	if _, err := pr.rig.manager.FetchManifest(context.Background(), pr.origin); err != nil {
+	if _, err := pr.rig.hosts.FetchManifest(context.Background(), pr.origin); err != nil {
 		t.Fatal(err)
 	}
 	base := pr.base("characters/witch/normal")

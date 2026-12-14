@@ -280,13 +280,13 @@ func TestEditorPreviewProbesNothing(t *testing.T) {
 	}
 	if got := canary.n.Load() - before; got != 0 {
 		t.Errorf("a driven demo made %d probe(s) on the fetch path, want 0 — the preview is not offline. "+
-			"Both guarantees have to hold: no fetchable content in the canned scene, and the manager's own "+
+			"Both guarantees have to hold: no fetchable content in the canned scene, and the "+
 			"egress gate closed for the demo's lifetime", got)
 	}
 	// And the gate is put back exactly as it was found.
 	a.exitEditorPreview()
-	if a.d.Manager.Offline() {
-		t.Error("the demo left the manager offline — a preview taken from a live session would silently stop streaming assets")
+	if a.d.Web.Offline() {
+		t.Error("the demo left the client offline — a preview taken from a live session would silently stop streaming assets")
 	}
 }
 
@@ -295,18 +295,18 @@ func TestPreviewKeepsNetworkClosed(t *testing.T) {
 	a, cleanup := stageEditorApp(t)
 	defer cleanup()
 	driveFrame(a)
-	a.d.Manager.SetOffline(true)
+	a.d.Web.SetOffline(true)
 	enterPreviewByButton(t, a)
 	driveFrames(a, 3)
 	pressEscFrame(a)
 	if a.editorPreviewOn() {
 		t.Fatal("Esc did not leave the demo")
 	}
-	if !a.d.Manager.Offline() {
+	if !a.d.Web.Offline() {
 		t.Error("leaving the demo re-opened the network on a session that was offline before it — " +
 			"a save/restore pair that assumes the prior state instead of reading it")
 	}
-	a.d.Manager.SetOffline(false)
+	a.d.Web.SetOffline(false)
 }
 
 // stageCountingFetcher rebuilds the App's Manager around the canary, keeping every

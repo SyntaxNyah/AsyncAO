@@ -50,7 +50,7 @@ func TestAFetchedBackgroundIsServedFromThePinAfterTheSharedCacheDropsIt(t *testi
 	webp := fixture(t, "sprite_256x192.webp")
 	base := bridgeTestOrigin + "background/court/defenseempty"
 	host := &bridgeFakeHost{files: map[string][]byte{base + ".webp": webp}}
-	r := newBridgeRig(t, host)
+	r := newRig(t, host, false)
 	r.manager.PinScenery(bridgeTestOrigin + "background/court/")
 	r.manager.Media().Get(ChainKey(base, AssetTypeBackground), media.Now, 0, nil...) // AssetType: Background
 	nextDecoded(t, r, base)

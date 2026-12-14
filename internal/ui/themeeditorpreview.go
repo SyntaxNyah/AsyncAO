@@ -91,7 +91,7 @@ type editorPreview struct {
 	sel  [themeSelCap]editTarget
 	selN int
 
-	// wasOffline is the manager's offline flag as found, so that leaving the preview puts it back.
+	// wasOffline is the offline flag as found, so that leaving the preview puts it back.
 	wasOffline bool
 
 	// rest counts down between plays in the demo's own dt, so a slowed frame lengthens the pause instead of skipping
@@ -105,7 +105,7 @@ func (a *App) editorPreviewOn() bool { return a.te != nil && a.te.preview != nil
 // enterEditorPreview stages the demo; the only place editorPreview is constructed.
 // Panels, the drag and the selection go first: a gesture surviving under the demo would resume against unseen pixels.
 func (a *App) enterEditorPreview() {
-	if a.te == nil || a.te.preview != nil || a.d.Manager == nil {
+	if a.te == nil || a.te.preview != nil || a.d.Web == nil {
 		return
 	}
 	a.closeEditorPanels()
@@ -115,8 +115,8 @@ func (a *App) enterEditorPreview() {
 	a.te.peek = false
 
 	// Prefetch fan-out is unconditional, so offline is asserted here, saved so exit restores what it found.
-	p.wasOffline = a.d.Manager.Offline()
-	a.d.Manager.SetOffline(true)
+	p.wasOffline = a.d.Web.Offline()
+	a.d.Web.SetOffline(true)
 
 	p.state.sess = courtroom.NewOfflineSession()
 	p.state.urls = courtroom.NewURLBuilder("")
@@ -138,14 +138,14 @@ func (a *App) enterEditorPreview() {
 	a.uiDirty = true
 }
 
-// exitEditorPreview leaves the demo, restoring the selection, viewport callbacks and the manager's offline flag.
+// exitEditorPreview leaves the demo, restoring the selection, viewport callbacks and the offline flag.
 func (a *App) exitEditorPreview() {
 	if a.te == nil || a.te.preview == nil {
 		return
 	}
 	p := a.te.preview
-	if a.d.Manager != nil {
-		a.d.Manager.SetOffline(p.wasOffline)
+	if a.d.Web != nil {
+		a.d.Web.SetOffline(p.wasOffline)
 	}
 	// Free the demo's own chat textures: the pass parks them in p.state, so dropping the pointer would leak them per
 	// press.

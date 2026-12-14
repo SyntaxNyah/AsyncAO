@@ -1,15 +1,13 @@
 package courtroom
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/cache"
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/assets/assetstest"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
@@ -62,29 +60,9 @@ func (a *audioRecorder) StopMusic() { a.stops++ }
 // lifecycle ignores).
 func newCourtroomRig(t testing.TB) (*Courtroom, *Session, *sentRecorder, *audioRecorder) {
 	t.Helper()
-	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = prefs.Close() })
-	t2, err := cache.NewByteBudgetLRU[string, []byte](cache.DefaultMaxEntries, cache.DefaultT2BudgetBytes, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	disk, err := cache.NewDiskCache(filepath.Join(t.TempDir(), "assets"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disk.Close)
-	decoder := assets.NewDecoder()
-	local := assets.NewLocalFetcher([]string{t.TempDir()})
-	folders := assets.NewFolders()
-	folders.Set(local.Mounts(), nil)
-	mgr := assets.NewManager(assets.ManagerDeps{
-		Prefs: prefs, T2: t2, Disk: disk,
-		Source: local, Decoder: decoder, Folders: folders,
-	})
-	t.Cleanup(mgr.CloseMedia)
+	mount := t.TempDir()
+	local := assets.NewLocalFetcher([]string{mount})
+	mgr := assetstest.New(t, nil, local, mount).Manager
 
 	rec := &sentRecorder{}
 	sess := NewSession(rec.send, "test-hdid")

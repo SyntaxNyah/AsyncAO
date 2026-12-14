@@ -153,7 +153,7 @@ func TestRetryMissingAssetsResumesTheDemand(t *testing.T) {
 	a.demandAsset(&stamps, 1, 0, base, assets.AssetTypeCharIcon)
 	settleMissUI(t, a, base, assets.AssetTypeCharIcon)
 
-	if n := a.d.Manager.ForgetMissing(); n == 0 {
+	if n := a.d.Hosts.ForgetMissing(""); n == 0 {
 		t.Fatal("nothing was remembered, so the flush has nothing to prove")
 	}
 	if a.d.Manager.IsMissing(base, assets.AssetTypeCharIcon) {

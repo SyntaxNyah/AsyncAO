@@ -1,14 +1,12 @@
 package assets
 
 import (
-	"context"
 	"strings"
 	"sync/atomic"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
-	"github.com/SyntaxNyah/AsyncAO/internal/network"
 )
 
 const (
@@ -57,11 +55,6 @@ type MusicFailure struct {
 	Err error
 }
 
-// Fetcher is a byte source: the network client, or a replay archive's folder.
-type Fetcher interface {
-	Fetch(ctx context.Context, url string) ([]byte, error)
-}
-
 // Manager answers asset requests through internal/media, in the order memory, disk cache, the player's folders,
 // then the web, and hands results to the render thread and the audio system.
 type Manager struct {
@@ -69,11 +62,10 @@ type Manager struct {
 	prefs   *config.AssetPreferences
 	t2      *cache.ByteBudgetLRU[string, []byte]
 	disk    *cache.DiskCache
-	client  Fetcher
+	web     *Web
+	hosts   *Hosts
 	decoder *Decoder
 	folders *Folders
-	// learnedPath is where the media system's learned formats and winners are kept between sessions.
-	learnedPath string
 
 	// t1Contains reports whether a texture is uploaded; pass the upload's key: base if probed, full URL if exact.
 	t1Contains func(url string) bool
@@ -87,77 +79,28 @@ type Manager struct {
 	// deliveryNotify wakes the event-driven render loop; on workers, so cheap, non-blocking and SDL-free.
 	deliveryNotify atomic.Pointer[func()]
 
-	// offline blocks every network fetch; caches and folders still read, and misses learn no 404s.
-	offline atomic.Bool
-
-	// archiveSrc answers a bundled replay's own local:// origin; set by UI, read by workers.
-	archiveSrc atomic.Pointer[Fetcher]
-
-	t1Hits     atomic.Int64
-	t2Hits     atomic.Int64
-	diskHits   atomic.Int64
-	netFetches atomic.Int64
-	missing    atomic.Int64
+	t1Hits   atomic.Int64
+	t2Hits   atomic.Int64
+	diskHits atomic.Int64
+	missing  atomic.Int64
 	// failed counts requests that ended in a fetch failure rather than a missing file.
 	failed atomic.Int64
-}
-
-// SetOffline opens or closes the network block.
-func (m *Manager) SetOffline(on bool) { m.offline.Store(on) }
-
-// Offline reports the network block's state, so that one who closes the network for a while can restore it.
-func (m *Manager) Offline() bool { return m.offline.Load() }
-
-// netFetch is the manager's only network egress, so every path respects the offline block.
-func (m *Manager) netFetch(ctx context.Context, url string) ([]byte, error) {
-	// Above the offline check on purpose: archive reads are disk, not network.
-	if ov := m.archiveSrc.Load(); ov != nil {
-		if data, err := (*ov).Fetch(ctx, url); err == nil && len(data) > 0 {
-			return data, nil
-		}
-	}
-	// A local:// URL the folders and the archive could not answer is absent, never a network request.
-	if strings.HasPrefix(url, LocalScheme) {
-		return nil, network.ErrAssetNotFound
-	}
-	if m.offline.Load() {
-		return nil, network.ErrAssetNotFound
-	}
-	return m.client.Fetch(ctx, url)
 }
 
 // skipDisk reports whether url bypasses the disk cache: local:// URLs are already on disk.
 func skipDisk(url string) bool { return strings.HasPrefix(url, LocalScheme) }
 
-// SetArchiveSource routes fetches through f first during a bundled-scene replay.
-func (m *Manager) SetArchiveSource(f Fetcher) { m.archiveSrc.Store(&f) }
-
-// ClearArchiveSource removes the bundled-archive source.
-func (m *Manager) ClearArchiveSource() { m.archiveSrc.Store(nil) }
-
-// archiveServes reports whether a bundled replay's folder owns url's origin.
-func (m *Manager) archiveServes(url string) bool {
-	ov := m.archiveSrc.Load()
-	if ov == nil {
-		return false
-	}
-	lf, ok := (*ov).(*LocalFetcher)
-	return ok && strings.HasPrefix(url, lf.BaseURL())
-}
-
 // ManagerDeps wires a Manager; every field is required except T1Contains and T1Failed.
 type ManagerDeps struct {
-	Prefs *config.AssetPreferences
-	T2    *cache.ByteBudgetLRU[string, []byte]
-	Disk  *cache.DiskCache
-	// Source is the network client, or a fake in tests.
-	Source     Fetcher
+	Prefs      *config.AssetPreferences
+	T2         *cache.ByteBudgetLRU[string, []byte]
+	Disk       *cache.DiskCache
+	Web        *Web
+	Hosts      *Hosts
 	Decoder    *Decoder
 	Folders    *Folders
 	T1Contains func(url string) bool
 	T1Failed   func(base string) bool
-	// LearnedPath is the learned.json the media system's learned formats and winners are kept in; "" keeps none.
-	LearnedPath string
 }
 
 // NewManager builds the Manager and starts its media system; CloseMedia stops it.
@@ -166,12 +109,12 @@ func NewManager(deps ManagerDeps) *Manager {
 		prefs:       deps.Prefs,
 		t2:          deps.T2,
 		disk:        deps.Disk,
-		client:      deps.Source,
+		web:         deps.Web,
+		hosts:       deps.Hosts,
 		decoder:     deps.Decoder,
 		folders:     deps.Folders,
 		t1Contains:  deps.T1Contains,
 		t1Failed:    deps.T1Failed,
-		learnedPath: deps.LearnedPath,
 		audioCh:     make(chan AudioAsset, audioChanCap),
 		warningCh:   make(chan Warning, warningChanCap),
 		musicFailCh: make(chan MusicFailure, musicFailChanCap),
@@ -260,27 +203,6 @@ func (m *Manager) IsMissing(base string, t AssetType) bool {
 	return m.bridge.isMissing(base, t)
 }
 
-// ForgetMissing asks again for everything remembered as missing, including the web's 404 memory, and reports how
-// many assets that was: the "Retry missing assets" button, a deliberate re-ask.
-func (m *Manager) ForgetMissing() int {
-	if m == nil {
-		return 0
-	}
-	n := m.bridge.forgetMissing("")
-	if c, ok := m.client.(*network.Client); ok {
-		c.ClearNotFound()
-	}
-	return n
-}
-
-// ForgetMissingUnder asks again for one origin's missing assets on (re)connect, leaving other tabs' servers alone.
-func (m *Manager) ForgetMissingUnder(origin string) {
-	if m == nil {
-		return
-	}
-	m.bridge.forgetMissing(origin)
-}
-
 // skipExhausted replaces a request for a missing asset: no fetch, and the warning still fires.
 func (m *Manager) skipExhausted(base string, t AssetType, quiet bool) {
 	if quiet {
@@ -320,29 +242,12 @@ func (m *Manager) reportMissing(base string, t AssetType, tried []string) {
 	}
 }
 
-// HostOf returns the host of an asset URL, the key of the learned-format table.
-func HostOf(url string) string { return hostOf(url) }
-
-func hostOf(base string) string {
-	const sep = "://"
-	i := strings.Index(base, sep)
-	if i < 0 {
-		return ""
-	}
-	rest := base[i+len(sep):]
-	if j := strings.IndexAny(rest, "/?#"); j >= 0 {
-		return rest[:j]
-	}
-	return rest
-}
-
 // ManagerStats is a point-in-time counter snapshot.
 type ManagerStats struct {
-	T1Hits     int64
-	T2Hits     int64
-	DiskHits   int64
-	NetFetches int64
-	Missing    int64
+	T1Hits   int64
+	T2Hits   int64
+	DiskHits int64
+	Missing  int64
 	// Failed counts requests that ended in a fetch failure rather than a missing file.
 	Failed int64
 }
@@ -350,11 +255,10 @@ type ManagerStats struct {
 // Stats snapshots the manager's counters.
 func (m *Manager) Stats() ManagerStats {
 	return ManagerStats{
-		T1Hits:     m.t1Hits.Load(),
-		T2Hits:     m.t2Hits.Load(),
-		DiskHits:   m.diskHits.Load(),
-		NetFetches: m.netFetches.Load(),
-		Missing:    m.missing.Load(),
-		Failed:     m.failed.Load(),
+		T1Hits:   m.t1Hits.Load(),
+		T2Hits:   m.t2Hits.Load(),
+		DiskHits: m.diskHits.Load(),
+		Missing:  m.missing.Load(),
+		Failed:   m.failed.Load(),
 	}
 }

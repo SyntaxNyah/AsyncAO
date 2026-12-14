@@ -994,24 +994,24 @@ func (a *App) friendNick(m *protocol.ChatMessage) string {
 // one Manager serves every open tab. Both jobs live here so an origin can't be installed without the flush.
 func (a *App) installAssetOrigin(origin string) {
 	a.urls = courtroom.NewURLBuilder(origin).WithCharCase(a.charCasingFor(origin))
-	a.d.Manager.ForgetMissingUnder(origin) // nil-safe: a headless App has no Manager and nothing to forget
+	a.d.Hosts.ForgetMissing(origin) // nil-safe: a headless App has no hosts and nothing to forget
 }
 
 // applyAssetHosts hands the connected server's extra asset hosts to the media system.
 func (a *App) applyAssetHosts() {
 	a.assetHosts = a.d.Prefs.Load().ServerAssetHosts(a.serverKey)
-	a.d.Manager.SetAssetHosts(a.urls.Origin(), a.assetHosts)
+	a.d.Hosts.SetExtra(a.urls.Origin(), a.assetHosts)
 }
 
 // logHostLists writes each extra host's format-list result to the debug log once it lands.
 func (a *App) logHostLists() {
-	gen := a.d.Manager.HostListsChanged()
+	gen := a.d.Hosts.ExtraChanges()
 	if gen == a.hostListsSeen {
 		return
 	}
 	a.hostListsSeen = gen
 	for _, host := range a.assetHosts {
-		state := a.d.Manager.HostListState(host)
+		state := a.d.Hosts.ExtraState(host)
 		if state == media.ManifestUnchecked || a.hostListsLogged[host] == state {
 			continue
 		}
@@ -1205,14 +1205,14 @@ func (a *App) fetchManifestAsync() {
 	a.markOriginSeeded(origin)
 	host := hostOfURL(origin)
 	if a.isOfficialVanilla(host) {
-		a.d.Manager.AllowManifest(origin, []byte(vanillaManifest))
+		a.d.Hosts.AllowManifest(origin, []byte(vanillaManifest))
 		a.pushDebug("formats: the vanilla server's built-in list for " + host)
 		return
 	}
-	mgr := a.d.Manager
+	hosts := a.d.Hosts
 	ch := a.manifestRes
 	go func() {
-		res := seedOriginFormats(mgr, origin)
+		res := seedOriginFormats(hosts, origin)
 		mf := manifestFetch{host: host, seeded: res.seeded, status: res.status, err: res.err}
 		// pollManifest treats a nil err as "seeded". A host with no manifest or an unreadable one is not a seed, so
 		// surface it as an error and let pollManifest log "learn per probe instead".
@@ -1271,13 +1271,13 @@ type seedResult struct {
 // seedOriginFormats reads origin's extensions.json into the media system; it blocks, so the connect path and the
 // diagnostic passes (content report, export loader) run it off the render thread. absent (a clean 404) is distinct
 // from failed (transport or parse fault) so the panel can say which.
-func seedOriginFormats(mgr *assets.Manager, origin string) seedResult {
-	if mgr == nil || !strings.HasPrefix(origin, "http") || hostOfURL(origin) == "" {
+func seedOriginFormats(hosts *assets.Hosts, origin string) seedResult {
+	if hosts == nil || !strings.HasPrefix(origin, "http") || hostOfURL(origin) == "" {
 		return seedResult{status: seedSkipped}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), smallFetchTimeout)
 	defer cancel()
-	data, err := mgr.FetchManifest(ctx, origin)
+	data, err := hosts.FetchManifest(ctx, origin)
 	if err != nil {
 		if errors.Is(err, network.ErrAssetNotFound) {
 			return seedResult{status: seedAbsent} // host ships no extensions.json
