@@ -179,6 +179,8 @@ const (
 	EventGroupPair
 	// EventCommandsUpdated signals a new list of the commands we may use (CML); read Commands.
 	EventCommandsUpdated
+	// EventSettingsUpdated signals a page of settings (STL): its name in Text, "" for the list of pages.
+	EventSettingsUpdated
 	// EventPlayerAdded carries one more player on this connection (AP): Conn is its side, Int its number.
 	EventPlayerAdded
 	// EventPlayerRefused answers a request for one more player with the server's reason in Text.
@@ -375,6 +377,13 @@ type Session struct {
 
 	// Commands is what the server lets us do right now (CML), nil on servers that don't send it.
 	Commands []Command
+	// CommandGroups are the groups of those, in the order of the server.
+	CommandGroups []CommandGroup
+
+	// SettingPages is what Settings can be asked for, once WatchSettings("") has its answer.
+	SettingPages     []SettingPage
+	settings         map[string][]Setting // by page, only those that were asked for
+	settingsRevision uint64
 
 	// Rehearsal marks an offline session: picks resolve locally and sends are swallowed.
 	Rehearsal bool
@@ -703,8 +712,11 @@ func (s *Session) HandlePacket(p protocol.Packet) []Event {
 		return []Event{{Kind: EventGroupPair}}
 
 	case headerCommandList:
-		s.Commands = parseCommands(p.Fields)
+		s.Commands, s.CommandGroups = parseCommands(p.Fields)
 		return []Event{{Kind: EventCommandsUpdated}}
+
+	case headerSettingList:
+		return s.handleSettingList(p.Fields)
 
 	case protocol.HeaderAddPlayer:
 		if added := p.AddedPlayer(); added != nil {

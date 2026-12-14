@@ -696,11 +696,17 @@ type ServerWarmInfo struct {
 
 const charKeyCap = 36
 
-// MacroSpec is a name, optional key bind and OOC lines, paced by the UI for flows like Akashi's two-step login.
+// MacroSpec is a name, optional key bind and OOC lines, paced by the UI for flows like Akashi's two-step login. The
+// quick commands window shows them as buttons.
 type MacroSpec struct {
 	Name  string   `json:"name"`
 	Key   string   `json:"key,omitempty"`
 	Lines []string `json:"lines"`
+	// The picture and the color of the button, by name; empty for the usual ones.
+	Icon  string `json:"icon,omitempty"`
+	Color string `json:"color,omitempty"`
+	// Asks means that a "?" in the only line stands for something to fill in first.
+	Asks bool `json:"asks,omitempty"`
 }
 
 const (
@@ -740,6 +746,9 @@ func sanitizeMacros(in []MacroSpec) []MacroSpec {
 	}
 	return out
 }
+
+// CommandFavouritesCap bounds the starred slash commands.
+const CommandFavouritesCap = 128
 
 // WarmCharsCap bounds one server's character list, covering 4000-char servers at about 60 KiB of JSON.
 const WarmCharsCap = 4096
@@ -1028,6 +1037,7 @@ var resetContentFields = map[string]bool{
 	"EmoteFavs":          true, // per-character favourited emotes
 	"ServerWarm":         true, // per-server: char/bg/wardrobe/folders/LOGINS/friends
 	"UserMacros":         true,
+	"CommandFavourites":  true,
 	"CallWordList":       true,
 	"ThemeRectOv":        true, // layout-editor overrides
 	"ThemeRectRotations": true, // layout-editor rotation overrides (A4) — user content, survives a settings reset like ThemeRectOv (ClassicRotations is NOT preserved, mirroring ClassicLayout/ClassicAnchors)

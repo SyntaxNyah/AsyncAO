@@ -1,0 +1,555 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+)
+
+// The small window for the commands one uses all the time (toolwindow.go): the macros as buttons, the starred commands
+// and the last used ones, and a search through all of them.
+
+const (
+	quickPad      int32 = 10
+	quickSearchH  int32 = 34
+	quickTileH    int32 = 38
+	quickTileGap  int32 = 6
+	quickFootH    int32 = 46
+	quickHeadH    int32 = 28
+	quickTileTint       = 13 // percent of a button's color
+	quickTileEdge       = 34
+	quickTileOver       = 24
+	quickFoundCap       = 12 // commands that a search shows
+	quickHint           = "Esc goes back"
+)
+
+// commandQuick is the window's state, per tab.
+type commandQuick struct {
+	search  string
+	marked  int  // the row that Enter takes
+	reveal  bool // scroll to it
+	scroll  int32
+	height  int32 // of the content, when it was last drawn
+	fill    commandFill
+	editing bool
+	labels  []string // while editing, by macro
+	foot    string   // "" for the hint
+	isGood  bool     // what foot says worked
+	isSent  bool     // foot says that something was sent, and the answer follows it
+	sentAt  uint64   // oocSeq then
+}
+
+// quickRow is something the window lists: a macro, or a command.
+type quickRow struct {
+	macro   int
+	command *courtroom.Command
+}
+
+// quickPart is a heading with the rows below it. The first part always has the macros.
+type quickPart struct {
+	head string
+	rows []quickRow
+}
+
+func (a *App) sayQuick(foot string, isGood bool) {
+	quick := &a.cmdQuick
+	quick.foot, quick.isGood, quick.isSent = foot, isGood, false
+}
+
+func (a *App) sentQuick(what string, at uint64) {
+	a.sayQuick("Sent "+what, true)
+	a.cmdQuick.isSent, a.cmdQuick.sentAt = true, at
+}
+
+// backToQuickList closes the open command and shows everything again.
+func (a *App) backToQuickList() {
+	quick := &a.cmdQuick
+	quick.fill, quick.search, quick.marked, quick.scroll = commandFill{}, "", 0, 0
+	a.ctx.FocusField(commandSearchID)
+}
+
+func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
+	search := commandSearch(a.cmdQuick.search)
+	parts := []quickPart{{head: "QUICK COMMANDS"}}
+	for i := range macros {
+		if strings.Contains(strings.ToLower(macros[i].Name+" "+strings.Join(macros[i].Lines, " ")), search) {
+			parts[0].rows = append(parts[0].rows, quickRow{macro: i})
+		}
+	}
+	if !a.hasCommandList() {
+		return parts
+	}
+	add := func(head string, commands []*courtroom.Command) {
+		part := quickPart{head: head}
+		for _, command := range commands {
+			part.rows = append(part.rows, quickRow{command: command})
+		}
+		if len(part.rows) > 0 {
+			parts = append(parts, part)
+		}
+	}
+	if search != "" {
+		found := a.foundCommands(search)
+		add("COMMANDS", found[:min(len(found), quickFoundCap)])
+		return parts
+	}
+	favourites := a.groupCommands(cmdFavourites)
+	add("FAVOURITES", favourites)
+	var used []*courtroom.Command
+	for _, name := range a.commandsUsed {
+		if command := a.sess.FindCommand(name); command != nil && !slices.Contains(favourites, command) {
+			used = append(used, command)
+		}
+	}
+	add("LAST USED", used)
+	return parts
+}
+
+func (a *App) drawQuickCommands(w, h int32) {
+	c, quick := a.ctx, &a.cmdQuick
+	if c.escPressed {
+		a.leaveQuickCommands()
+	}
+	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
+	c.Fill(sdl.Rect{W: w, H: h}, wcPanel)
+	if a.sess == nil {
+		c.Label(quickPad, quickPad, "Join a server first.", wcDim)
+		return
+	}
+	box := sdl.Rect{X: quickPad, Y: quickPad, W: w - 2*quickPad, H: quickSearchH}
+	search, enter := a.drawToolSearch(box, commandSearchID, quick.search, "Find a command")
+	if search != quick.search {
+		quick.search, quick.marked, quick.scroll, quick.fill = search, 0, 0, commandFill{}
+	}
+	macros := a.d.Prefs.Load().Macros()
+	parts := a.quickParts(macros)
+	var rows []quickRow
+	for _, part := range parts {
+		rows = append(rows, part.rows...)
+	}
+	a.moveQuickMark(len(rows))
+	if enter && !quick.editing && quick.marked < len(rows) {
+		a.takeQuickRow(macros, rows[quick.marked])
+	}
+	top := box.Y + box.H + quickPad
+	c.Fill(sdl.Rect{Y: top, W: w, H: 1}, wcLine)
+	a.drawQuickFoot(sdl.Rect{Y: h - quickFootH, W: w, H: quickFootH})
+	a.drawQuickList(sdl.Rect{Y: top + 1, W: w, H: h - quickFootH - top - 1}, macros, parts)
+}
+
+// leaveQuickCommands is Escape: the label first, then the open command, the search and the window.
+func (a *App) leaveQuickCommands() {
+	c, quick := a.ctx, &a.cmdQuick
+	switch {
+	case c.ddOpen != "":
+		c.ddOpen, c.modalRelease = "", true
+	case quick.fill.naming:
+		quick.fill.naming = false
+	case quick.editing:
+		a.finishQuickEdit()
+	case quick.fill.name != "" || quick.search != "":
+		a.backToQuickList()
+		a.sayQuick("", false)
+	default:
+		a.tools[toolQuick].isShown = false
+	}
+}
+
+func (a *App) moveQuickMark(count int) {
+	c, quick := a.ctx, &a.cmdQuick
+	quick.marked = max(min(quick.marked, count-1), 0)
+	if c.focusID != commandSearchID {
+		return
+	}
+	switch c.keyPressed {
+	case sdl.K_DOWN:
+		quick.marked = min(quick.marked+1, max(count-1, 0))
+	case sdl.K_UP:
+		quick.marked = max(quick.marked-1, 0)
+	default:
+		return
+	}
+	c.keyPressed, quick.reveal = 0, true
+}
+
+// takeQuickRow runs what can run, and opens what has to be filled in first.
+func (a *App) takeQuickRow(macros []config.MacroSpec, row quickRow) {
+	if row.command == nil {
+		a.runQuick(macros, row.macro)
+		return
+	}
+	quick := &a.cmdQuick
+	quick.fill = commandFill{name: row.command.Name}
+	a.sayQuick("", false)
+	_, form := a.filledCommand(&quick.fill)
+	if form != nil && len(row.command.Forms) == 1 && len(form.Arguments) == 0 {
+		a.runQuickFill()
+		return
+	}
+	a.focusNextArgument(&quick.fill)
+}
+
+// runQuick runs a macro, or opens its command when it asks for something first.
+func (a *App) runQuick(macros []config.MacroSpec, macro int) {
+	quick, m := &a.cmdQuick, macros[macro]
+	if !m.Asks || len(m.Lines) != 1 {
+		at := a.oocSeq
+		a.runMacro(m)
+		a.sentQuick(m.Name, at)
+		return
+	}
+	if !a.openLine(&quick.fill, m.Lines[0]) {
+		name, _, _ := strings.Cut(m.Lines[0], " ")
+		a.sayQuick("This server has no "+name, false)
+		return
+	}
+	a.sayQuick("", false)
+	// The search brings the command into the list, below the buttons that fit too.
+	quick.search, quick.marked, quick.reveal = quick.fill.name, 0, true
+	for _, part := range a.quickParts(macros) {
+		at := slices.IndexFunc(part.rows, func(row quickRow) bool { return row.command != nil && row.command.Name == quick.fill.name })
+		if at >= 0 {
+			quick.marked += at
+			return
+		}
+		quick.marked += len(part.rows)
+	}
+}
+
+// runQuickFill runs the open command and goes back to the list.
+func (a *App) runQuickFill() {
+	quick := &a.cmdQuick
+	command, form := a.filledCommand(&quick.fill)
+	if command == nil || !a.runCommand(&quick.fill, command, form) {
+		return
+	}
+	a.sentQuick(quick.fill.sent, quick.fill.sentAt)
+	a.backToQuickList()
+}
+
+func (a *App) startQuickEdit() {
+	quick := &a.cmdQuick
+	quick.editing, quick.labels = true, nil
+	for _, macro := range a.d.Prefs.Load().UserMacros {
+		quick.labels = append(quick.labels, macro.Name)
+	}
+	a.sayQuick("Type a new label, the cross removes", false)
+}
+
+// finishQuickEdit keeps the new labels; an empty one stays as it was.
+func (a *App) finishQuickEdit() {
+	quick := &a.cmdQuick
+	macros := a.d.Prefs.Load().Macros()
+	if quick.editing && len(quick.labels) == len(macros) {
+		for i, label := range quick.labels {
+			if label = strings.TrimSpace(label); label != "" {
+				macros[i].Name = label
+			}
+		}
+		a.d.Prefs.SetMacros(macros)
+	}
+	quick.editing, quick.labels = false, nil
+	a.sayQuick("", false)
+}
+
+func (a *App) removeQuick(macro int) {
+	a.finishQuickEdit()
+	if macros := a.d.Prefs.Load().Macros(); macro < len(macros) {
+		a.d.Prefs.SetMacros(slices.Delete(macros, macro, macro+1))
+	}
+	a.startQuickEdit()
+}
+
+func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quickPart) {
+	c, quick := a.ctx, &a.cmdQuick
+	quick.scroll = a.toolScroll(commandFieldMark+"quick", r, quick.scroll, quick.height)
+	clipPrev, clipHad := c.pushClip(r)
+	defer c.popClip(clipPrev, clipHad)
+	x, w := r.X+setGap, r.W-setGap-scrollBarW-wardOutline
+	top := r.Y - quick.scroll
+	y, at := top+wardOutline, 0
+	for i, part := range parts {
+		isMacros := i == 0
+		if isMacros && len(part.rows) == 0 && quick.search != "" {
+			continue
+		}
+		c.Label(x+setGap/2, y+setGap, part.head, wcDim)
+		if isMacros {
+			a.drawQuickEdit(sdl.Rect{X: x, Y: y, W: w, H: quickHeadH})
+		}
+		y += quickHeadH
+		if isMacros {
+			y = a.drawQuickTiles(macros, part.rows, sdl.Rect{X: x, Y: y, W: w}, r)
+			at += len(part.rows)
+			continue
+		}
+		for _, row := range part.rows {
+			b := sdl.Rect{X: x, Y: y, W: w, H: wardRowH}
+			b.H += a.drawQuickCommand(row, b, at == quick.marked)
+			if at == quick.marked {
+				a.revealQuick(b, r)
+			}
+			y += b.H + wardRowGap
+			at++
+		}
+	}
+	if at == 0 && quick.search != "" {
+		c.Label(x+setGap/2, y+setGap, "Nothing matches your search.", wcDim)
+	}
+	quick.height = y - top + setGap
+}
+
+// revealQuick scrolls to the marked row after the keyboard moved the mark.
+func (a *App) revealQuick(row, view sdl.Rect) {
+	quick := &a.cmdQuick
+	if !quick.reveal {
+		return
+	}
+	quick.reveal = false
+	if row.Y < view.Y {
+		quick.scroll += row.Y - view.Y
+	} else if below := row.Y + row.H - view.Y - view.H; below > 0 {
+		quick.scroll += min(below, row.Y-view.Y)
+	}
+}
+
+// drawQuickEdit draws the Edit at the right of the heading.
+func (a *App) drawQuickEdit(r sdl.Rect) {
+	c, quick, label := a.ctx, &a.cmdQuick, "Edit"
+	if quick.editing {
+		label = "Done"
+	}
+	w := c.TextWidth(label) + setGap
+	b, ink := sdl.Rect{X: r.X + r.W - w, Y: r.Y, W: w, H: r.H}, wcDim
+	if c.hovering(b) {
+		ink = wcText
+	}
+	c.Label(b.X+setGap/2, r.Y+setGap, label, ink)
+	if !c.ClickedIn(b) {
+		return
+	}
+	if quick.editing {
+		a.finishQuickEdit()
+	} else {
+		a.startQuickEdit()
+	}
+}
+
+// drawQuickTiles draws the buttons in two columns and returns where they end.
+func (a *App) drawQuickTiles(macros []config.MacroSpec, rows []quickRow, r, view sdl.Rect) int32 {
+	quick := &a.cmdQuick
+	w, count := (r.W-quickTileGap)/2, 0
+	next := func() sdl.Rect {
+		tile := sdl.Rect{X: r.X + int32(count%2)*(w+quickTileGap), Y: r.Y + int32(count/2)*(quickTileH+quickTileGap), W: w, H: quickTileH}
+		count++
+		return tile
+	}
+	for i, row := range rows {
+		tile := next()
+		if quick.editing {
+			a.drawQuickTileEdit(&macros[row.macro], row.macro, tile)
+			continue
+		}
+		if a.drawQuickTile(&macros[row.macro], tile, i == quick.marked) {
+			a.runQuick(macros, row.macro)
+		}
+		if i == quick.marked {
+			a.revealQuick(tile, view)
+		}
+	}
+	if quick.search == "" {
+		a.drawQuickNew(next())
+	}
+	return r.Y + int32((count+1)/2)*(quickTileH+quickTileGap)
+}
+
+func (a *App) drawQuickIcon(icon int, r sdl.Rect, col sdl.Color) {
+	a.ctx.Icon(icon, sdl.Rect{X: r.X + quickPad, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, col)
+}
+
+func quickLook(macro *config.MacroSpec) (icon int, col sdl.Color) {
+	name := macro.Color
+	if name == "" {
+		name = commandColor
+	}
+	if macro.Icon == "" {
+		return iconShapeChat, wardrobeColorOf(name)
+	}
+	return commandIcon(macro.Icon), wardrobeColorOf(name)
+}
+
+func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) bool {
+	c := a.ctx
+	icon, col := quickLook(macro)
+	tint, edge := quickTileTint, mixColor(wcCard, col, quickTileEdge)
+	if c.hovering(r) {
+		tint = quickTileOver
+	}
+	if isMarked {
+		edge = col
+	}
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, mixColor(wcCard, col, tint), edge)
+	a.drawQuickIcon(icon, r, col)
+	label := macro.Name
+	if macro.Asks {
+		label += " …"
+	}
+	x := r.X + quickPad + wardIconPx + setGap
+	c.LabelClipped(x, r.Y+(r.H-a.wardLineH())/2, r.X+r.W-x-setGap/2, label, wcText)
+	c.Tooltip(r, label)
+	return c.ClickedIn(r)
+}
+
+// drawQuickTileEdit draws a button whose label can be typed, with a cross that removes it.
+func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
+	c, quick := a.ctx, &a.cmdQuick
+	if i >= len(quick.labels) {
+		return
+	}
+	icon, col := quickLook(macro)
+	id := commandFieldMark + "tile" + commandFieldID(i)
+	edge := mixColor(wcCard, col, wardSelectedEdge)
+	if c.focusID == id {
+		edge = a.ward.accent
+	}
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
+	a.drawQuickIcon(icon, r, col)
+	cross := sdl.Rect{X: r.X + r.W - cmdStarW, Y: r.Y, W: cmdStarW, H: r.H}
+	x := r.X + quickPad + wardIconPx + setGap/2
+	label, enter := c.TextFieldBare(id, sdl.Rect{X: x, Y: r.Y + (r.H-fieldH)/2, W: cross.X - x, H: fieldH}, quick.labels[i], "")
+	quick.labels[i] = cutLabel(label)
+	ink := wcDangerSoft
+	if c.hovering(cross) {
+		ink = wcDanger
+	}
+	c.Icon(iconShapeCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
+	c.Tooltip(cross, "Remove")
+	if c.ClickedIn(cross) {
+		a.removeQuick(i)
+	} else if enter {
+		a.finishQuickEdit()
+	}
+}
+
+func (a *App) drawQuickNew(r sdl.Rect) {
+	c, fill := a.ctx, wcPanel
+	if c.hovering(r) {
+		fill = wcHover
+	}
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, wcLineHi)
+	a.drawQuickIcon(iconShapePlus, r, wcDim)
+	c.Label(r.X+quickPad+wardIconPx+setGap, r.Y+(r.H-a.wardLineH())/2, "New", wcDim)
+	if !c.ClickedIn(r) {
+		return
+	}
+	a.finishQuickEdit()
+	c.FocusField(commandSearchID)
+	if a.hasCommandList() {
+		a.sayQuick("Pick a command, fill it in, keep it", false)
+	} else {
+		a.sayQuick("Add it in Settings, under Macros", false)
+	}
+}
+
+// drawQuickCommand draws a command, with its fields below when it is open, and returns how high those are.
+func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
+	c, quick, command := a.ctx, &a.cmdQuick, row.command
+	isOpen, whole := command.Name == quick.fill.name, r
+	if isOpen {
+		whole.H += quick.fill.height
+	}
+	switch {
+	case isMarked || isOpen:
+		c.RoundRect(whole, a.wardRad(wardRadRow), 1, mixColor(wcPanel, a.ward.accent, wardSelectedTint), mixColor(wcPanel, a.ward.accent, wardSelectedEdge))
+	case c.hovering(r):
+		c.FillRound(r, a.wardRad(wardRadRow), wcHover)
+	}
+	name, x, y := "/"+command.Name, r.X+quickPad, r.Y+(r.H-a.wardLineH())/2
+	nameW, _ := c.fontTextWidthWeight(c.chromeFace(), name, true)
+	c.LabelClippedFontWeight(c.chromeFace(), x, y, r.W-2*quickPad, name, wcText, true)
+	x += nameW + setGap
+	c.LabelClipped(x, y, r.X+r.W-quickPad-x, command.Description, wcDim)
+	c.Tooltip(r, command.Description)
+	if c.ClickedIn(r) {
+		if isOpen {
+			quick.fill = commandFill{}
+		} else {
+			a.takeQuickRow(nil, row)
+		}
+		return whole.H - r.H
+	}
+	_, form := a.filledCommand(&quick.fill)
+	if !isOpen || form == nil {
+		return 0
+	}
+	inside := sdl.Rect{X: r.X + quickPad, Y: r.Y + r.H, W: r.W - 2*quickPad}
+	fieldsH, enter := a.drawCommandFields(&quick.fill, command, form, inside, true)
+	inside.Y += fieldsH
+	fieldsH += a.drawQuickButtons(command, form, inside, enter) + quickPad
+	quick.fill.height = fieldsH
+	return whole.H - r.H
+}
+
+// drawQuickButtons draws what is below the fields of the open command, and returns its height.
+func (a *App) drawQuickButtons(command *courtroom.Command, form *courtroom.CommandForm, r sdl.Rect, enter bool) int32 {
+	c, fill, right := a.ctx, &a.cmdQuick.fill, r.X+r.W
+	if fill.naming {
+		height := a.wardLineH() + wardRowGap
+		c.Label(r.X, r.Y, "Label of the quick command", wcDim)
+		label, added := a.wardField(commandLabelID, sdl.Rect{X: r.X, Y: r.Y + height, W: r.W, H: wardFieldH}, fill.label, "")
+		fill.label = cutLabel(label)
+		height += wardFieldH + setGap
+		midY := r.Y + height + wardBtnH/2
+		if a.drawButtonBefore(&right, midY, "Add", wbPrimary) || added {
+			news, ok := a.keepQuick(fill, command, form)
+			if news != "" {
+				a.sayQuick(news, ok)
+			}
+			if ok {
+				a.backToQuickList()
+			}
+		}
+		if a.drawButtonBefore(&right, midY, "Cancel", wbGhost) {
+			fill.naming = false
+		}
+		return height + wardBtnH
+	}
+	kind, midY := wbPrimary, r.Y+wardBtnH/2
+	if _, missing := form.Line(command.Name, fill.typed); missing != "" {
+		kind = wbDisabled
+	}
+	if a.drawButtonBefore(&right, midY, "Run", kind) || enter {
+		a.runQuickFill()
+	} else if a.drawButtonBefore(&right, midY, "Keep as quick command", wbGhost) {
+		a.startNaming(fill, command, form)
+	}
+	return wardBtnH
+}
+
+// drawQuickFoot says what happened last: that a line went out, and then what the server answered.
+func (a *App) drawQuickFoot(r sdl.Rect) {
+	c, quick := a.ctx, &a.cmdQuick
+	c.Fill(r, wcDrawer)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
+	x, midY, right := r.X+quickPad+setGap/2, r.Y+r.H/2, r.X+r.W-quickPad
+	if a.hasCommandList() && a.drawButtonBefore(&right, midY, "All commands", wbGhost) && !a.tools[toolCommands].isShown {
+		a.toggleTool(toolCommands)
+	}
+	text, ink := quick.foot, wcDim
+	if text == "" {
+		text = quickHint
+	} else if quick.isGood {
+		ink = wcGreen
+	}
+	if quick.isSent {
+		if answer := a.serverLineSince(quick.sentAt, ""); answer != "" {
+			text, ink = answer, wcSoft
+		}
+	}
+	at := sdl.Rect{X: x, Y: midY - a.wardLineH()/2, W: right - x, H: a.wardLineH()}
+	c.LabelClipped(at.X, at.Y, at.W, text, ink)
+	c.Tooltip(at, text)
+}

@@ -126,6 +126,8 @@ type Deps struct {
 	GraphicsName string
 	// Preview is the detachable emote-preview OS window; consumers must stay nil-safe for headless tests.
 	Preview *render.PreviewWindow
+	// OpenWindow opens an OS window beside the main one; nil in headless tests, which then have none.
+	OpenWindow render.WindowOpener
 	// Presence is the optional Discord Rich Presence client; nil in tests.
 	Presence *presence.Client
 	// Toasts shows desktop notifications; nil in tests.
@@ -878,6 +880,10 @@ type App struct {
 	pairWin, modWin, cmWin, hkWin, evidWin, modcallWin, msgWin, banWin, debugWin floatWin
 	// Timer, login and pair popups are floating too, so the scene stays visible while they are open.
 	timerWin, loginWin, pairPopWin floatWin
+	// The windows of their own (toolwindow.go).
+	tools [toolCount]toolWindow
+	// commandsUsed are the slash commands run from the windows, the last one first.
+	commandsUsed []string
 	// makerExportPack > 0 means the "include your own files?" dialog holds the scene until answered.
 	// makerExportPackOK is the one-shot consent it grants.
 	makerExportPack   int

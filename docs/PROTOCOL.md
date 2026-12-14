@@ -141,7 +141,7 @@ state; see KNOWN-ISSUES.md for the disconnect this caused when it didn't.
 `yellowtext flipping customobjections fastloading noencryption deskmod
 evidence cccc_ic_support arup casing_alerts modcall_reason looping_sfx
 additive effects y_offset expanded_desk_mods auth_packet prezoom
-custom_blips`, and from Akashi `command_packets several_players` — matching
+custom_blips`, and from Akashi `command_packets several_players settings_list` — matching
 is case-insensitive.
 
 Gating rules implemented:
@@ -170,10 +170,60 @@ command:
 ```
 
 Argument types are `text number yes_no choice duration person` or any other name
-the server defines; optional keys are `optional rest secret default choices min
-max`. The list drives the hints above the OOC field (wheel or Up/Down to go
-through them, Tab or a click takes one)
-and the command palette. It is only a help: the server checks every command.
+the server defines; optional keys are `optional rest secret default min max
+choices meanings list`. `choices` are all values of a `choice`, and suggestions
+for every other type; `meanings` runs parallel to them, like the names of areas
+for their numbers. `list` names where values come from. For `person character
+song command` the server sends only the name, because the client has them, and
+for `setting_page setting setting_value` they come from `STL`.
+
+`group`, `icon` and `section` of a command are optional: the group it shows in, the
+picture of that group (the names are under Settings below, and also `home hammer gag`)
+and the heading above several groups. The groups show in the order in which they first
+come in the list.
+
+The list drives the hints above the OOC field (wheel or Up/Down to go through them, Tab
+or a click takes one), the `Ctrl+Space` palette, Extras → Commands and Extras → Quick
+commands. It is only a help: the server checks every command.
+
+## Settings (`settings_list`, Akashi)
+
+`STL#%` asks for the pages of settings we may open and `STL#<page>#%` for one of
+them. The answers are `STL##<json>…#%` with `{"page": "server", "title":
+"Server"}` and `STL#<page>#<json>…#%`. The page is `area` (the one we stand in),
+`server` or `plugin/<id>`. After the first question the server sends a list again
+whenever it changes; a page without entries is one we may not open (any more).
+
+```json
+{"name": "Dice/max_dice", "title": "Max dice", "group": "Dice", "type": "number", "description": "…",
+ "value": "100", "min": 1, "command": ["config", "server", "Dice/max_dice"]}
+```
+
+`group` is the heading a setting belongs under, and may be missing. `icon` is the
+picture of that group, on its first setting: `gear`, `person`, `chat`, `dice`,
+`page`, `lock`, `shield`, `list`, `disk`, `globe`, `picture`, `scales`, `note`,
+`grid`, `star`, `heart` or `folder`. `STL` only shows. A change is a slash command, sent as `CMD`:
+
+- `command`: append the new value.
+- `commands`: whole commands for single values, like `{"locked": ["area_lock"]}`;
+  the key `""` clears the setting. They go before `command`.
+- `refusal`: why we may not change it; there is no command then.
+
+| `type` | Value |
+|---|---|
+| `yes_no` | `yes` or `no` |
+| `choice` | one of `choices` |
+| `number`, `decimal` | a whole number, or one with decimals; maybe with `min` and `max` |
+| `time` | a time of day like `04:30` |
+| `text`, `long_text` | one line, or several |
+| `url` | a web address |
+| `color` | the number of an RGB color, `16711680` is red |
+| `list` | texts with commas between them |
+| `table` | a JSON list of objects, only to look at |
+
+An unknown type is edited as `text`. `secret` entries have `is_set` in place of a
+value, and `restart` means that a change counts after a restart. Refusals by the
+command itself come as OOC text. The window is Extras → Server settings.
 
 ## Several players on one connection (`several_players`, Akashi)
 

@@ -51,12 +51,14 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	}
 	focused := c.focusID == id
 
-	c.Fill(r, ColPanel)
-	border := ColTextDim
-	if focused {
-		border = ColAccent
+	if !c.bareBox {
+		c.Fill(r, ColPanel)
+		border := ColTextDim
+		if focused {
+			border = ColAccent
+		}
+		c.Border(r, border)
 	}
-	c.Border(r, border)
 
 	rc := utf8.RuneCountInString(value)
 	if focused {

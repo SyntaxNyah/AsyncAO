@@ -193,6 +193,28 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   bg/desk already fill the stage) and only when nothing else owns a clip, so
   screenshake and the reflection's own clip are untouched; **off → no `SetClipRect`
   at all → byte-identical** (`TestSpriteMaskClipsToStage`, 0-alloc with the mask on).
+- **Commands window** (**Extras → Commands**, or a command in the `Ctrl+Space` palette,
+  on servers with the `command_packets` feature, which is Akashi): a window of its own
+  with every command you may use, in the groups of the server and with a search. A
+  command opens in place: each argument has its own field, with the values that fit below
+  it (players, areas, characters, songs, roles and so on), the bar at the bottom shows
+  the line that will be sent, and the server's answer shows below the command. The star
+  makes a favourite of it.
+- **Quick commands** (**Extras → Quick commands**, on every server): a small window with
+  your own buttons, your favourites, what you used last, and a search through all of it
+  (Up, Down and Enter work). **Keep as quick command** makes a button out of whatever you
+  filled in, under a label you choose; **Edit** changes the labels and removes buttons.
+  What you leave empty is asked for when you press the button, which shows a "…". The
+  buttons are the macros from the settings, so each can have a key there too.
+- **Server settings window** (**Extras → Server settings**, on servers with the
+  `settings_list` feature, which is Akashi): a window of its own with the settings of the
+  area you stand in, of the server and of its plugins, as far as you may see them. The
+  list on the left has their groups, the search looks through all of them. Switches and
+  choices change at once; numbers, times, addresses, texts, lists and colors wait in the
+  bar at the bottom until you press **Save** (or Enter) or **Undo**. What you may not change is
+  listed below, with the reason. Every change is a slash command, so the server checks
+  it, and the window says **Saved** once the server has sent the new value, or shows what
+  the server answered instead.
 - **CM / mod dashboard — server-software-aware** (#130, **Extras → Mod / CM**, or
   `Ctrl+/`; a standalone panel, never bloats the player list): one place to moderate
   that **builds each command for the server you're actually on**. AO moderation is

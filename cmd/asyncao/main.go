@@ -327,6 +327,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		Sockets:          sockets,
 		Capabilities:     rt.Platform.Capabilities,
 		Preview:          preview,
+		OpenWindow:       host.OpenExtraWindow,
 		Presence:         pres,
 		Toasts:           toasts,
 		MasterURL:        masterURL,
@@ -335,6 +336,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		ConfigQuarantine: configQuarantine,
 		AutoMounts:       autoMounts,
 	})
+	defer app.CloseToolWindows()
 	pump := render.NewPump(store, manager, app.IsLiveBase)
 	app.SetPump(pump)
 	app.SetSpriteCapBase(spriteCapBase)     // the Settings downscale sliders re-derive the cap from this live
@@ -368,6 +370,12 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			app.RequestRelaunch(gpuRecoveryArgs(recovery, masterURL, gpuOpts, gpuRecoveries, debugMode), true)
 		}
 	}
+	// The windows besides the main one keep going while it is minimized or has nothing new.
+	drawOtherWindows := func() {
+		app.DrawToolWindows()
+		app.AdvanceDetachedPreview()
+		preview.Present()
+	}
 	var lastRedrawLog time.Time
 	for running {
 		now := time.Now()
@@ -380,6 +388,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		scheduledNap = 0
 
 		// BeginFrame resets the input snapshot HandleEvent fills, so it must run first.
+		app.BeginToolFrames(dt)
 		uiCtx.BeginFrame(dt)
 		sawEvent := false
 		sawInput := false // any non-motion event (click, key, wheel, window)
@@ -390,7 +399,10 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			if mainWindowShouldQuit(ev, mainWindowID) {
 				running = false
 			}
-			// Preview events stay out of uiCtx and the main-window state below (see dispatchEvent).
+			// What belongs to another window stays out of uiCtx and the main-window state below (see dispatchEvent).
+			if id, ok := eventWindowID(ev); ok && app.HandleToolEvent(ev, id) {
+				return
+			}
 			if dispatchEvent(ev, uiCtx, preview) {
 				return
 			}
@@ -438,11 +450,13 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		if window.GetFlags()&sdl.WINDOW_MINIMIZED != 0 {
 			app.Background(dt) // keep the session alive, draw nothing
 			// The preview is its own OS window and must keep animating while this one is minimized.
-			app.AdvanceDetachedPreview()
-			preview.Present()
+			drawOtherWindows()
 			nap := minimizedNap
 			// Don't freeze an animating preview for the whole nap.
 			if wakeCap := app.PreviewAnimWakeCap(); wakeCap > 0 && nap > wakeCap {
+				nap = wakeCap
+			}
+			if wakeCap := app.ToolWakeCap(); wakeCap > 0 && nap > wakeCap {
 				nap = wakeCap
 			}
 			scheduledNap = nap
@@ -454,14 +468,13 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		}
 
 		// Nothing new to show: skip render and present, and keep the session pumping.
-		focused := window.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0
+		focused := window.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0 || app.ToolWindowFocused()
 		// Limiter off: render every pass and let vsync pace.
 		limiterOff := prefs.Load().DisableFrameLimiter
 		if !limiterOff && app.SkipFrame(focused, sawEvent) {
 			app.Background(dt)
 			// Keep the preview animating on passes the main window skips.
-			app.AdvanceDetachedPreview()
-			preview.Present()
+			drawOtherWindows()
 			// Background may have produced work: render it. Otherwise wait for input, a wake or a deadline.
 			if app.RenderNeeded() && !app.RenderSuppressed(focused) {
 				continue
@@ -470,6 +483,9 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			// Only shortens the wait; it never forces a main-window redraw.
 			if wakeCap := app.PreviewAnimWakeCap(); wakeCap > 0 && wait > wakeCap {
 				wait = wakeCap
+			}
+			if wakeCap := app.ToolWakeCap(); wakeCap > 0 && wait > wakeCap {
+				wait, renderDue = wakeCap, false
 			}
 			scheduledNap = wait
 			if ev := sdl.WaitEventTimeout(int(wait / time.Millisecond)); ev != nil {
@@ -510,6 +526,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			log.Printf("redraws: %s", app.RedrawSummary())
 			lastRedrawLog = now
 		}
+		app.DrawToolWindows()
 		preview.Present()
 		stalls.FrameDone()
 		// A click's state change only appears on the next frame, so force one.

@@ -103,12 +103,12 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 	}
 	if a.sess != nil && len(a.sess.Commands) > 0 { // the server's own list beats our reference
 		for _, command := range a.sess.Commands {
-			for _, form := range command.Forms {
+			for i, form := range command.Forms {
 				if len(out) >= paletteMaxN {
 					return out
 				}
 				if fuzzyMatch(form.Usage+" "+command.Description, query) {
-					out = append(out, paletteMatch{label: form.Usage, hint: command.Description, widget: -1, cmd: "/" + command.Name + " "})
+					out = append(out, paletteMatch{label: form.Usage, hint: command.Description, widget: -1, run: func(a *App) { a.openCommandForm(command.Name, i) }})
 				}
 			}
 		}

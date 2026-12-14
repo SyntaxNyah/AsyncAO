@@ -312,8 +312,13 @@ type Ctx struct {
 	// lookup. activeShape=="" or shapeSharp disables the shaped path. shapeMaskReady also needs resident masks, so an
 	// unbuilt frame renders sharp. Masks are white-RGB straight-alpha, tinted per draw; the rects are 9-slice scratch,
 	// as for cgoRect.
-	activeShape     string
-	shapeMaskReady  bool
+	activeShape    string
+	shapeMaskReady bool
+	// bareBox leaves the frame of a closed dropdown or a text area to the caller.
+	bareBox bool
+	// winID is the window of this kit while several are open, else 0; pointerAway means the mouse is in another one.
+	winID           uint32
+	pointerAway     bool
 	shapeFillTex    *sdl.Texture // fill silhouette mask (nil ⇒ sharp fall-through)
 	shapeStrokeTex  *sdl.Texture // 1px stroke-ring mask (nil ⇒ no border pass)
 	shapeMaskDim    int32        // source mask side length in px (square)
@@ -1439,6 +1444,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	c.tipAnchor, c.tipGroup = sdl.Rect{}, sdl.Rect{}
 	x, y, _ := sdl.GetMouseState()
 	c.mouseX, c.mouseY = c.toLogical(x), c.toLogical(y)
+	c.notePointerWindow()
 	mods := sdl.GetModState()
 	c.ctrlHeld = mods&sdl.KMOD_CTRL != 0
 	c.shiftHeld = mods&sdl.KMOD_SHIFT != 0
@@ -1784,6 +1790,9 @@ func (c *Ctx) pointer() pointerState {
 
 // applyCursor shows the cursor shape this frame asked for. A shape the system lacks keeps the one on screen.
 func (c *Ctx) applyCursor() {
+	if c.pointerAway {
+		return
+	}
 	keep := c.cursorHeld && c.mouseDown
 	c.cursorHeld = c.mouseDown
 	if keep || c.cursor == c.cursorShown {

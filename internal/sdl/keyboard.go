@@ -110,6 +110,15 @@ func GetModState() Keymod { return Keymod(C.SDL_GetModState()) }
 // SetModState overrides the held modifiers (tests use it to simulate keys).
 func SetModState(mod Keymod) { C.SDL_SetModState(C.SDL_Keymod(mod)) }
 
+// GetMouseFocusID returns the ID of the window under the pointer, 0 for none of ours.
+func GetMouseFocusID() uint32 {
+	w := C.SDL_GetMouseFocus()
+	if w == nil {
+		return 0
+	}
+	return uint32(C.SDL_GetWindowID(w))
+}
+
 // GetMouseState returns the pointer position in the focused window and the
 // held buttons.
 func GetMouseState() (x, y int32, state uint32) {

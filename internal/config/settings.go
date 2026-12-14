@@ -187,6 +187,7 @@ type Settings struct {
 	CharChatbox              bool                         `json:"charChatbox"`
 	FontOverridePaths        string                       `json:"fontPaths"`
 	UserMacros               []MacroSpec                  `json:"macros,omitempty"`
+	CommandFavourites        []string                     `json:"commandFavourites,omitempty"`
 	ThemeRectOv              map[string]map[string][4]int `json:"themeRectOverrides,omitempty"`
 	ThemeRectRotations       map[string]map[string]uint8  `json:"themeRectRotations,omitempty"`
 	ClassicLayout            map[string][4]float64        `json:"classicLayout,omitempty"`

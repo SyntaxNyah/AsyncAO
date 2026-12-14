@@ -508,7 +508,7 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 		a.noteAddedPlayer(s, ev)
 	case courtroom.EventPlayerRefused:
 		a.showWarning(ev.Text)
-	case courtroom.EventCommandsUpdated, courtroom.EventPlayersUpdated:
+	case courtroom.EventCommandsUpdated, courtroom.EventSettingsUpdated, courtroom.EventPlayersUpdated:
 		s.cmdHints.stale = true
 	case courtroom.EventDisconnect:
 		t.dead = true

@@ -126,6 +126,9 @@ func (a *App) extrasWidgets() []extrasWidget {
 			{"Disconnect", "Leave this server", "", func() { a.requestDisconnect() }},
 			// Last on purpose: torn-off boxes are saved by their place in this table, so a new entry goes at the end.
 			{"Wardrobe", "Your saved characters, in folders, and the server's iniswaps", hotkeyWardrobe, func() { a.openWardrobe() }},
+			{"Server settings", "What you can change about this area, the server and its plugins (servers with the settings_list feature)", "", func() { a.toggleServerSettings() }},
+			{"Commands", "Every command you may use here, in groups, with fields to fill in (servers with the command_packets feature)", "", func() { a.toggleTool(toolCommands) }},
+			{"Quick commands", "A small window with your own buttons, your favourite commands and a search", "", func() { a.toggleTool(toolQuick) }},
 		}
 	}
 	return a.extrasWidgetCache

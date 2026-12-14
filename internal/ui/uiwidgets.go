@@ -1272,8 +1272,10 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	if c.hovering(r) || open {
 		bg = ColPanelHi
 	}
-	c.Fill(r, bg)
-	c.Border(r, ColAccent)
+	if !c.bareBox {
+		c.Fill(r, bg)
+		c.Border(r, ColAccent)
+	}
 	labelX := r.X + 6
 	if thumbW > 0 && thumb != nil { // a thumbnail of the CURRENT pick on the closed control, sized to its height
 		tw := (r.H - 4) * 4 / 3
@@ -1282,7 +1284,9 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	}
 	// The pick can be server or user text, so it goes through the covering path; plain ASCII keeps the texture blit.
 	c.labelCoveringCentered(labelX, r.Y, r.H, r.X+r.W-16-labelX, options[cur], ColText)
-	c.Label(r.X+r.W-14, r.Y+(r.H-int32(c.chromeFace().Height()))/2, "▾", ColTextDim)
+	if !c.bareBox {
+		c.Label(r.X+r.W-14, r.Y+(r.H-int32(c.chromeFace().Height()))/2, "▾", ColTextDim)
+	}
 
 	if !open {
 		if c.ClickedIn(r) {
@@ -1661,9 +1665,14 @@ func (c *Ctx) VScrollbar(id string, track sdl.Rect, scroll, content, visible int
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y, W: track.W + 2*scrollGrabSlopPx, H: track.H}
 	scroll = c.dragThumb(id, grab, scroll, maxScroll, thumbDrag{mouse: c.mouseY, press: c.downY, track: track.Y, thumb: thumbH, span: span})
 
-	c.Fill(track, ColPanel)
+	if !c.bareBox {
+		c.Fill(track, ColPanel)
+	}
 	thumbY := track.Y + scroll*span/maxScroll
 	col := sliderIdleThumbColor()
+	if c.bareBox {
+		col = wcLineHi
+	}
 	if c.dragID == id || c.hovering(grab) {
 		col = ColAccent
 	}

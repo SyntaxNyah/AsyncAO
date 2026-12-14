@@ -182,6 +182,9 @@ var menuExtrasItems = []menuItem{
 	{kind: menuItemSeparator},
 	{kind: menuItemCheck, label: "Mod dashboard", checked: menuModDashOpen, enabled: menuAmIMod, act: menuActModDash},
 	{kind: menuItemCheck, label: "CM area controls", checked: menuCMPanelOpen, enabled: menuAmICM, act: menuActCMPanel},
+	{kind: menuItemCheck, label: "Server settings…", checked: menuServerSettingsOpen, enabled: menuHasServerSettings, act: menuActServerSettings},
+	{kind: menuItemCheck, label: "Commands…", checked: menuCommandsOpen, enabled: menuHasCommandList, act: menuActCommands},
+	{kind: menuItemCheck, label: "Quick commands…", checked: menuQuickOpen, enabled: menuInCourtroom, act: menuActQuick},
 	{kind: menuItemSeparator},
 	{kind: menuItemAction, label: "Edit layout…", enabled: menuInCourtroom, act: menuActEditLayout},
 	{kind: menuItemCheck, label: "Hide UI pieces…", checked: menuToolboxPiecesOpen, enabled: menuInCourtroom, act: menuActHideUIPieces},
@@ -337,6 +340,16 @@ func menuActModDash(a *App, _ int)       { a.toggleModDash() }
 func menuAmICM(a *App, _ int) bool       { return a.amICMNow }
 func menuCMPanelOpen(a *App, _ int) bool { return a.showCMPanel }
 func menuActCMPanel(a *App, _ int)       { a.toggleCMPanel() }
+
+func menuHasCommandList(a *App, _ int) bool { return a.hasCommandList() }
+func menuCommandsOpen(a *App, _ int) bool   { return a.tools[toolCommands].isShown }
+func menuActCommands(a *App, _ int)         { a.toggleTool(toolCommands) }
+func menuQuickOpen(a *App, _ int) bool      { return a.tools[toolQuick].isShown }
+func menuActQuick(a *App, _ int)            { a.toggleTool(toolQuick) }
+
+func menuHasServerSettings(a *App, _ int) bool  { return a.hasServerSettings() }
+func menuServerSettingsOpen(a *App, _ int) bool { return a.tools[toolSettings].isShown }
+func menuActServerSettings(a *App, _ int)       { a.toggleServerSettings() }
 
 func menuToolboxShown(a *App, _ int) bool { return !a.panelHidden(panelToolbox) }
 func menuToggleToolbox(a *App, _ int) {

@@ -33,6 +33,11 @@ type sessionState struct {
 	isAddedPlayer bool
 	showModDash   bool // the mod (ban/kick) dashboard panel is open
 	showCMPanel   bool // the separate CM (area control) panel is open
+	// What the server settings window shows (settingspanel.go).
+	srvSettings serverSettings
+	// The two windows with commands (commandlookup.go, commandquick.go).
+	cmdLookup commandLookup
+	cmdQuick  commandQuick
 	// Debug panel (Extras → Debug): packet inspector, perf and log sections.
 	showDebugPanel bool
 	debugSection   int         // active tab: 0 Session · 1 Packets · 2 Perf · 3 Cache · 4 Log · 5 Fonts

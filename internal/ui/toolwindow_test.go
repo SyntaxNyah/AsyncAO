@@ -1,0 +1,40 @@
+package ui
+
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+)
+
+// A tool window opens, takes its own events only, draws through its own Ctx and closes by its X.
+func TestToolWindow(t *testing.T) {
+	var sent []string
+	a := settingsApp(t, &sent, `{"name":"document","type":"url","command":["doc"]}`)
+	a.d.OpenWindow = host.OpenExtraWindow
+	defer a.CloseToolWindows()
+	tool, main := &a.tools[toolSettings], a.ctx
+
+	a.BeginToolFrames(frameHarnessDt)
+	if tool.win == nil {
+		t.Fatal("no window")
+	}
+	if a.HandleToolEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, WindowID: tool.id + 1, Y: 1}, tool.id+1) {
+		t.Error("took the event of another window")
+	}
+	if !a.HandleToolEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, WindowID: tool.id, Y: 1}, tool.id) {
+		t.Error("left its own event")
+	}
+	if main.wheelY != 0 || tool.ctx.wheelY == 0 {
+		t.Errorf("wheel: main %d, tool %d", main.wheelY, tool.ctx.wheelY)
+	}
+	a.DrawToolWindows()
+	if a.ctx != main || tool.drawnAt.IsZero() || a.ToolWakeCap() != toolAwakeRate {
+		t.Error("not drawn, or the main Ctx is gone")
+	}
+	a.HandleToolEvent(&sdl.WindowEvent{Type: sdl.WINDOWEVENT, Event: sdl.WINDOWEVENT_CLOSE, WindowID: tool.id}, tool.id)
+	a.BeginToolFrames(frameHarnessDt)
+	if tool.win != nil || tool.isShown || a.ToolWakeCap() != 0 {
+		t.Error("still open")
+	}
+}

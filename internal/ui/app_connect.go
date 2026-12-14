@@ -888,7 +888,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 		case courtroom.EventPlayerRefused:
 			a.showWarning(ev.Text)
 			continue
-		case courtroom.EventCommandsUpdated:
+		case courtroom.EventCommandsUpdated, courtroom.EventSettingsUpdated:
 			a.cmdHints.stale = true
 			continue
 		case courtroom.EventDebug:
