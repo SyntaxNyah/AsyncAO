@@ -243,6 +243,67 @@ The connection belongs to its first player: when that one leaves, all do. In
 AsyncAO each player is a `protocol.Conn` of its own over one shared socket, and
 a tab of its own beside the tabs of other servers.
 
+## Sprite look and animated text (`message_extras`)
+
+**A draft: neither AsyncAO nor a server has it yet.** `MEX` carries what AsyncAO
+used to hide as invisible characters in the chat text. `MS` stays as it is.
+
+| Client → server | Server → client |
+|---|---|
+| `MEX#%` (sent after `DONE`) asks for them | |
+| `MEX#<look>#<text effects>#%` right before our `MS` | `MEX#<look>#<text effects>#<partner's look>#%` right before that `MS` |
+
+```
+Client:  MEX#tint=ff8800;opacity=80#0.5.shake#%
+Server:  MEX#tint=ff8800;opacity=80#0.5.shake#opacity=50#%
+```
+
+A `MEX` belongs to the packet that follows it. If that is not an `MS` of the same
+player, it is dropped. A message without a `MEX` has no look and no effects:
+nothing is remembered from earlier messages, so a client sends its look with
+every message. With nothing to say there is no `MEX`.
+
+**Look**: options with `;` between them, each at most once. An option without `=`
+is a switch. A client skips options and values it doesn't know, and brings
+numbers into their range.
+
+| Option | Value |
+|---|---|
+| `tint` | a color like `ff8800` |
+| `filter` | `grayscale invert sepia posterize red green blue solarize threshold duotone warm cool neon infrared pixelart` |
+| `split` | `<percent>.<color>`: with `tint` and `filter=grayscale`, the color below that height (1 to 99, from the top) |
+| `rainbow` | switch: goes through the colors, in place of `tint` |
+| `opacity` | percent, 25 to 100 |
+| `brightness` | percent, 20 to 200 |
+| `scale` | percent, 50 to 150 |
+| `rotate` | degrees, 0 to 359 |
+| `mirror`, `glow`, `wobble`, `spin`, `shadow` | switches |
+| `outline` | a color, or a switch for white |
+| `motion` | `orbit bounce sway drift shake spiral pendulum` |
+| `path` | 2 to 16 points of two hex digits, x and y on a 16 × 16 grid with `88` in the middle: `path=4888c8`. In place of `motion` |
+| `glitch` | `classic heavy torn static echo`, and maybe its two colors: `heavy.ff0000.0000ff` |
+
+**Text effects**: `<start>.<length>.<effect>` with `;` between them, at most 8. They
+count the Unicode characters of the message in this `MS` as it is sent, color codes
+and other markup included, after `<num>` and the other escapes are undone. The effects
+are `shake wave rainbow bounce sway shiver wobble tremble float pulse gradient blink
+sparkle`.
+
+**What the server does**
+
+- It sends `MEX` only to players who asked, and only for messages they get.
+- It copies both fields without reading them, so new options need no new server.
+  A field longer than 500 characters is left out.
+- It leaves the text effects out when it changed the message text.
+- It remembers the look of a player's last message, and adds it as the partner's
+  look when the message shows that player as the partner.
+- If it hides who is speaking, it leaves out both looks.
+- A `MEX` and the `MS` after it count as one packet for the rate limit.
+
+Without `message_extras` in `FL`, AsyncAO sends neither the look nor the effects.
+Invisible characters from older AsyncAO versions are taken out of the text and
+ignored; only recordings still show them.
+
 ## MS — in-character message
 
 Incoming indices (AO2-Client `CHAT_MESSAGE` enum): minimum **15** fields,
