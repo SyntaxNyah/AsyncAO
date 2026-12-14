@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // awaitDial finishes the dial in progress, as a frame does once its result has arrived.
@@ -118,5 +119,38 @@ func TestTabRestoreDialsOneAtATime(t *testing.T) {
 	a.pumpTabRestore()
 	if a.dial != first || len(a.restoreQueue) != 1 {
 		t.Errorf("the second tab must wait for the first: queue=%d", len(a.restoreQueue))
+	}
+}
+
+// The "+" button opens another tab, also on a server that has one. Without it, joining goes to the open tab.
+func TestThePlusButtonJoinsTheSameServerAgain(t *testing.T) {
+	a := lobbyApp(t)
+	url := wsTestServer(t)
+	a.joinServer("Test Server", url)
+	awaitDial(t, a)
+	if len(a.tabs) != 1 || a.activeTab != 0 {
+		t.Fatalf("%d tabs, active %d", len(a.tabs), a.activeTab)
+	}
+	browse := func(at sdl.Rect) {
+		a.ctx.mouseX, a.ctx.mouseY, a.ctx.clicked = at.X+tabChipGapX, at.Y+at.H/2, true
+		a.handleTabBar(testListW, testListH)
+	}
+	tabs, _ := a.tabBarRects(testListW, testListH)
+	browse(tabs[0]) // a look at the list from the open tab
+	a.joinServer("Test Server", url)
+	if a.dial != nil || a.activeTab != 0 {
+		t.Fatalf("joining from the list must go to the open tab (active %d)", a.activeTab)
+	}
+
+	_, plus := a.tabBarRects(testListW, testListH)
+	browse(plus)
+	a.joinServer("Test Server", url)
+	awaitDial(t, a)
+	if len(a.tabs) != 2 || a.activeTab != 1 || a.tabKey(0) != url || a.tabKey(1) != url {
+		t.Errorf("%d tabs, active %d, want a second one on the same server", len(a.tabs), a.activeTab)
+	}
+	defer a.closeParkedTab(0)
+	if a.lobby.isForNewTab {
+		t.Error("the next look at the list must go to open tabs again")
 	}
 }

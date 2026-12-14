@@ -117,6 +117,8 @@ type serverList struct {
 	sel      string
 	isOpen   bool
 	isMarked bool
+	// isForNewTab says the player came with the "+" button: joining opens another tab, also for a server that has one.
+	isForNewTab bool
 	// wantShow scrolls to the marked row once the rows are laid out.
 	wantShow bool
 

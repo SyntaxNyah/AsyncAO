@@ -411,12 +411,20 @@ func (a *App) serverTab(url string) int {
 	return -1
 }
 
+// tabToGoTo is the tab that joining a server leads to, -1 when it connects.
+func (a *App) tabToGoTo(url string) int {
+	if a.lobby.isForNewTab {
+		return -1
+	}
+	return a.serverTab(url)
+}
+
 // joinServer connects to a server, or goes to its tab. While it is connecting, a second press stops it.
 func (a *App) joinServer(name, url string) {
 	if url == "" {
 		return
 	}
-	switch tab := a.serverTab(url); {
+	switch tab := a.tabToGoTo(url); {
 	case tab < 0:
 	case tab != a.activeTab:
 		a.activateTab(tab)
@@ -443,7 +451,7 @@ func (a *App) joinServer(name, url string) {
 func (a *App) enterFromServerList() {
 	list := &a.lobby
 	a.closeAddressForm()
-	list.isOpen, list.editURL, list.note = false, "", ""
+	list.isOpen, list.editURL, list.note, list.isForNewTab = false, "", "", false
 	a.setSearch("")
 }
 

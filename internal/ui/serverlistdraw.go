@@ -161,7 +161,7 @@ func (a *App) drawLastServer(x, right, midY int32, hasLead bool) {
 	switch {
 	case a.isJoining(url):
 		label, look = "Joining…", a.joiningLook()
-	case a.serverTab(url) >= 0:
+	case a.tabToGoTo(url) >= 0:
 		label = "Go to tab"
 	}
 	face, textY := c.chromeFace(), midY-a.wardLineH()/2

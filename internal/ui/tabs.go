@@ -228,6 +228,7 @@ func (a *App) activateTab(i int) {
 	t.state = sessionState{}
 	t.unread = 0
 	a.activeTab = i
+	a.lobby.isForNewTab = false
 	// Bump the epoch so the shared log caches can't serve the parked tab's lines, even on a rapid A→B→A round trip.
 	a.logViewEpoch++
 	a.warnLine = "" // warnings are per-session context
@@ -837,6 +838,7 @@ func (a *App) handleTabBar(w, h int32) {
 		a.parkActive()
 		a.ensureThemeForSession()
 		a.screen = ScreenLobby
+		a.lobby.isForNewTab = true
 		a.updatePresence()
 		c.clicked = false
 		return
@@ -994,7 +996,7 @@ func (a *App) drawTabBar(w, h int32) {
 		c.Fill(add, sdl.Color{R: ColPanel.R, G: ColPanel.G, B: ColPanel.B, A: 235})
 		c.Border(add, ColAccent)
 		c.Label(add.X+9, add.Y+3, "+", ColAccent)
-		c.Tooltip(add, "Open another server in a new tab")
+		c.Tooltip(add, "Open a server in a new tab, also one you are already on")
 	}
 	if r := a.addPlayerChipRect(add); r.W > 0 {
 		c.Fill(r, sdl.Color{R: ColPanel.R, G: ColPanel.G, B: ColPanel.B, A: 235})

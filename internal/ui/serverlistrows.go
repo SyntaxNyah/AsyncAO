@@ -270,7 +270,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 		switch {
 		case a.isJoining(row.id):
 			label, look, isBold = "Joining…", a.joiningLook(), false
-		case tab >= 0:
+		case tab >= 0 && !list.isForNewTab:
 			label = "Go to"
 		}
 		if a.serverButton(sdl.Rect{X: p.cols.button.x, Y: midY - serverButtonH/2, W: p.cols.button.w, H: serverButtonH}, label, look, isBold) {
