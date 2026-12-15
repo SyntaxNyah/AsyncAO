@@ -10,16 +10,18 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 const (
 	// DefaultShoutDuration approximates the AO objection bubble; the render side may finish earlier.
 	DefaultShoutDuration = 724 * time.Millisecond
-	// DefaultPreanimTimeout bounds a preanim wait only while the asset decodes; NotifyPreanimDone or NotifyAssetMissing
-	// cut it short, and NotifyPreanimStarted extends it to the real duration.
+	// DefaultPreanimTimeout bounds a preanim wait only while the asset decodes; notifyPreanimDone or NotifyAssetMissing
+	// cut it short, and notifyPreanimStarted extends it to the real duration.
 	DefaultPreanimTimeout = 2500 * time.Millisecond
-	// preanimPlaybackSlack pads past a preanim's duration, so NotifyPreanimDone wins the race, not the fallback.
+	// preanimPlaybackSlack pads past a preanim's duration, so notifyPreanimDone wins the race, not the fallback.
 	preanimPlaybackSlack = 250 * time.Millisecond
 	// DefaultTextStayTime holds a finished message before the queue advances (AO2 text_stay_time).
 	DefaultTextStayTime = 200 * time.Millisecond
@@ -46,11 +48,6 @@ const (
 	// catchUpLinger is zero so a backlog drains one per frame; the IC log keeps every message.
 	catchUpLinger = 0 * time.Millisecond
 
-	// RealizationFlashDuration approximates do_flash's one-shot animation on stock themes.
-	RealizationFlashDuration = 250 * time.Millisecond
-	// ScreenshakeDuration approximates do_screenshake's elastic UI wobble.
-	ScreenshakeDuration = 350 * time.Millisecond
-
 	// sfxDelayUnit is AO2's time_mod (courtroom.cpp:4052, courtroom.h:428), so a sound lands mid-preanim.
 	sfxDelayUnit = 40 * time.Millisecond
 )
@@ -68,117 +65,14 @@ const (
 	PhaseSlide
 )
 
-// SlideScene is a pan across a panorama from the last position to the message's, with the last speaker and pair held
-// where they stood (courtroom.cpp:3007-3155); the stage eases from origin From to To over Total, and every character
-// is paused, as AO2 pauses them.
-type SlideScene struct {
-	Active      bool
-	From, To    int
-	Left, Total time.Duration
-	Previous    SpriteLayer
-	// PreviousPair is the last message's pair, drawn when PreviousPaired, in front of Previous unless PreviousInFront.
-	PreviousPair    SpriteLayer
-	PreviousPaired  bool
-	PreviousInFront bool
-}
-
-// SpriteLayer describes one character layer; bases are extension-less URL bases.
-type SpriteLayer struct {
-	// Name is the character folder, the key client-side position overrides attach to.
-	Name        string
-	IdleBase    string
-	TalkBase    string
-	PreanimBase string
-	// Active selects which base renders right now.
-	Active string
-	// PlayOnce means this is the speaker's preanimation, nothing else: drawSprite exempts such layers from the
-	// missing-sprite placeholder, so setting it elsewhere would suppress a wanted one.
-	PlayOnce bool
-	Flip     bool
-	// OffsetX/Y are percent of viewport dimensions (-100..100).
-	OffsetX, OffsetY int
-	// Side is a group member's position, for their own bench; speaker and pair inherit scene.Position.
-	Side    string
-	Visible bool
-	// Style is the transmitted look: the speaker's from this message, a partner's recalled by char id.
-	Style SpriteStyle
-	// Scaling is this layer's filter, per AO2's per-sprite model; ScalingAuto is settled by the geometry rule.
-	Scaling ScalingMode
-}
-
-// Scene is the renderer's whole input: plain data, mutated only by Courtroom on the game thread.
-type Scene struct {
-	Position       string
-	BackgroundBase string
-	// BackgroundAlts are the background's other names in AO2's order, so a repair asks for the same names.
-	BackgroundAlts []string
-	DeskBase       string
-	ShowDesk       bool
-	// SceneryStretch and SceneryScaling are the background design.ini's stretch and scaling; SceneryPanorama says the
-	// position sits on a panorama at x SceneryOrigin. They place the background and desk as set_scene does.
-	SceneryStretch  bool
-	SceneryScaling  ScalingMode
-	SceneryPanorama bool
-	SceneryOrigin   int
-	Slide           SlideScene
-
-	Speaker SpriteLayer
-	Pair    SpriteLayer
-	// Group holds the extra group-pair members, drawn behind speaker and pair in roster z-order.
-	Group          []SpriteLayer
-	PairActive     bool
-	SpeakerInFront bool
-
-	ShoutBase string // active shout bubble base ("" = none)
-	// ShoutFallbackBase is the misc/default bubble for characters with no custom art, as AO2 falls back.
-	ShoutFallbackBase string
-	ShoutCustom       bool
-	// SpeedlinesChain is the zoom overlay candidates, most specific first; the renderer draws the first resident one.
-	SpeedlinesChain []string
-	// SpeedlinesSide is the zoom side, "" only when not zooming; it maps to the bundled fallback.
-	SpeedlinesSide string
-
-	// MusicTrack is the playing track (raw MC text; "" = nothing, stopped or an area transfer).
-	MusicTrack string
-
-	// Chat box state.
-	ShownameText string
-	MessageText  string // full text (markup stripped); VisibleRunes gates the reveal
-	VisibleRunes int
-	TextColor    int
-	// ChatSkinBase is the speaker's chatbox art (char.ini chat=<misc>), "" for the normal box.
-	ChatSkinBase string
-	// ChatSkinMsgColor and ChatSkinNameColor come from chat_config.ini c0 and courtroom_fonts.ini; false means theme.
-	ChatSkinMsgColor  theme.RGB
-	ChatSkinMsgHas    bool
-	ChatSkinNameColor theme.RGB
-	ChatSkinNameHas   bool
-	// MessageStyles colors runs of MessageText. MessageRaw keys the raster cache: colors can differ over equal text.
-	MessageStyles []StyleRun
-	MessageRaw    string
-	// MessageEffects tags rune spans of MessageText with an animated effect; empty keeps the plain raster fast path.
-	MessageEffects []TextEffectSpan
-	// Centered centre-aligns the text (webAO's "~~" prefix, stripped from display).
-	Centered bool
-	// IsBlankPost marks empty or whitespace text; the UI hides the chatbox. Set in begin() so the box never flashes.
-	IsBlankPost bool
-
-	// Full-viewport effects: Update counts these down and the renderer reads the remainders.
-	FlashLeft time.Duration
-	ShakeLeft time.Duration
-
-	// Overlay is the active effects.ini overlay; fireOverlay sets it, three sites clear it, not message end (canon).
-	Overlay SceneOverlay
-}
-
 // AudioSink receives playback triggers.
 type AudioSink interface {
 	// PlayShout plays a character's shout cry (base lacks extension).
 	PlayShout(base string)
 	// PlaySFX plays an effect after delay.
-	PlaySFX(base string, delay time.Duration) Sound
+	PlaySFX(base string, delay time.Duration) sound.Sound
 	// PlayBlips plays base at each of the times, counted from now, in place of the blips before; at may be reused.
-	PlayBlips(base string, at []time.Duration) Sound
+	PlayBlips(base string, at []time.Duration) sound.Sound
 	// SetBlipScale sets the speaker's blip attenuation (0-100, 100 = none) for the next PlayBlips.
 	SetBlipScale(pct int)
 	// PlayMusic streams a full URL; loop=false plays once, effects carries the musicEffect* flags.
@@ -187,24 +81,14 @@ type AudioSink interface {
 	StopMusic()
 }
 
-// Sound is one handed over ahead of its time, so that it sounds then whatever the frame loop does.
-type Sound interface {
-	// Stop drops what has not sounded yet.
-	Stop()
-}
-
 type NopAudio struct{}
 
-func (NopAudio) PlayShout(string)                        {}
-func (NopAudio) PlaySFX(string, time.Duration) Sound     { return NopSound{} }
-func (NopAudio) PlayBlips(string, []time.Duration) Sound { return NopSound{} }
-func (NopAudio) SetBlipScale(int)                        {}
-func (NopAudio) PlayMusic(string, bool, int)             {}
-func (NopAudio) StopMusic()                              {}
-
-type NopSound struct{}
-
-func (NopSound) Stop() {}
+func (NopAudio) PlayShout(string)                              {}
+func (NopAudio) PlaySFX(string, time.Duration) sound.Sound     { return sound.NopSound{} }
+func (NopAudio) PlayBlips(string, []time.Duration) sound.Sound { return sound.NopSound{} }
+func (NopAudio) SetBlipScale(int)                              {}
+func (NopAudio) PlayMusic(string, bool, int)                   {}
+func (NopAudio) StopMusic()                                    {}
 
 // BlipResolver is the audio lookup: per-SFX mute, blip attenuation, char.ini blip-set fallback. nil = AO defaults.
 type BlipResolver interface {
@@ -241,7 +125,7 @@ type AssetResolver interface {
 	SpritePlayable(base string) bool
 	// AudioReady reports a cached decoded chunk; same thread, a plain map probe.
 	AudioReady(base string) bool
-	SpriteScaling(charName string) ScalingMode
+	SpriteScaling(charName string) scene.ScalingMode
 }
 
 // EnvResolver covers our side, shortcode emoji and the preanim-end notice. nil side degrades to Scene.Position.
@@ -261,7 +145,7 @@ type Courtroom struct {
 	sess  *Session
 	audio AudioSink
 
-	Scene      Scene
+	Scene      scene.Scene
 	Typewriter Typewriter
 	// TextStay holds a finished message before the queue advances.
 	TextStay time.Duration
@@ -304,8 +188,8 @@ type Courtroom struct {
 	// slideFrom and the slideSpeaker, slidePair, slidePaired and slideInFront are the last message's position and
 	// characters, which a slide starts from.
 	slideFrom    string
-	slideSpeaker SpriteLayer
-	slidePair    SpriteLayer
+	slideSpeaker scene.SpriteLayer
+	slidePair    scene.SpriteLayer
 	slidePaired  bool
 	slideInFront bool
 	// design is designBg's design.ini once read, nil when absent; designURL is asked until designRead.
@@ -362,12 +246,12 @@ type Courtroom struct {
 	sfxArmed bool          // a delayed SFX/shake is waiting to fire
 	sfxLeft  time.Duration // countdown to the fire moment (SFXDelay × sfxDelayUnit)
 	sfxBase  string        // resolved SFX URL that plays at the deadline ("" = shake only)
-	sfx      Sound         // that sound, handed over when it was armed
+	sfx      sound.Sound   // that sound, handed over when it was armed
 
 	sfxShake bool // also fire the screenshake at the deadline (preanim mods)
 
 	// blips are the typing message's, and blipAt a buffer for their times.
-	blips  Sound
+	blips  sound.Sound
 	blipAt []time.Duration
 	// isSilenced is set by Silence until the next Update.
 	isSilenced bool
@@ -380,7 +264,7 @@ type Courtroom struct {
 	// overlayPending is the one deferred screen-effect request, re-asked on Update until it lands or expires.
 	overlayPending overlayPendingFX
 
-	// frameTriggers holds this message's FRAME_* effects, fired by NotifyFrameShown; usually empty.
+	// frameTriggers holds this message's FRAME_* effects, fired by notifyFrameShown; usually empty.
 	frameTriggers frameTriggerTable
 
 	current *protocol.ChatMessage
@@ -394,12 +278,12 @@ type Courtroom struct {
 	blipSpeaker string
 	blipPending bool
 	// pendingEffects holds this message's animated-text spans until startTalking; per-message content, never recalled.
-	pendingEffects []TextEffectSpan
+	pendingEffects []scene.TextEffectSpan
 
 	// styleByChar remembers each speaker's last style by CharID; a clear frees the entry. Bounded.
-	styleByChar map[int]SpriteStyle
+	styleByChar map[int]scene.SpriteStyle
 
-	// preanimDone is set by NotifyPreanimDone.
+	// preanimDone is set by notifyPreanimDone.
 	preanimDone bool
 
 	// imPreLeft bounds an immediate-mode preanim, decoration over a ticking message (courtroom.cpp:4093-4096);
@@ -443,8 +327,8 @@ func NewCourtroom(urls URLBuilder, m *media.Manager, pin ScenePinner, sess *Sess
 		sess:       sess,
 		audio:      audio,
 		audible:    audio,
-		sfx:        NopSound{},
-		blips:      NopSound{},
+		sfx:        sound.NopSound{},
+		blips:      sound.NopSound{},
 		Typewriter: NewTypewriter(),
 		// Default on; the App pushes the pref, and export and replay contexts keep them on.
 		ScreenEffects: true,
@@ -494,7 +378,7 @@ func (c *Courtroom) goOnSounding() {
 
 // playBlips hands over the blips of the text still to be typed.
 func (c *Courtroom) playBlips() {
-	c.blips = NopSound{}
+	c.blips = sound.NopSound{}
 	if c.blipRef.Base == "" { // held while in flight, never the wrong set
 		return
 	}
@@ -774,9 +658,9 @@ func (c *Courtroom) wipeStage() {
 	// Report a one-shot before the layer is zeroed, as nothing shows one was playing after that.
 	c.endPreanim(PreanimEndStageWiped)
 	// drawSprite returns early on `!Visible || Active == ""`, so a zeroed layer can't leak a frame.
-	c.Scene.Speaker = SpriteLayer{}
-	c.Scene.Pair = SpriteLayer{}
-	c.Scene.Slide = SlideScene{}
+	c.Scene.Speaker = scene.SpriteLayer{}
+	c.Scene.Pair = scene.SpriteLayer{}
+	c.Scene.Slide = scene.SlideScene{}
 	c.Scene.Group = nil
 	c.Scene.PairActive = false
 	c.Scene.SpeakerInFront = true
@@ -898,7 +782,7 @@ func isNoSpaceRune(r rune) bool {
 }
 
 // lookOf returns the speaker's style, the text without hidden characters and the spans over what shows of it.
-func (c *Courtroom) lookOf(msg *protocol.ChatMessage) (style SpriteStyle, text string, effects []TextEffectSpan) {
+func (c *Courtroom) lookOf(msg *protocol.ChatMessage) (style scene.SpriteStyle, text string, effects []scene.TextEffectSpan) {
 	style, text = DecodeSpriteStyle(msg.Message)
 	if msg.HasMEX {
 		return ParseLook(msg.Look), text, DisplaySpans(text, ReadTextEffects(msg.TextEffects, text))
@@ -914,7 +798,7 @@ func (c *Courtroom) lookOf(msg *protocol.ChatMessage) (style SpriteStyle, text s
 }
 
 // partnerStyle is the look of the speaker's partner.
-func (c *Courtroom) partnerStyle(msg *protocol.ChatMessage) SpriteStyle {
+func (c *Courtroom) partnerStyle(msg *protocol.ChatMessage) scene.SpriteStyle {
 	if msg.HasMEX {
 		return ParseLook(msg.PartnerLook)
 	}
@@ -1052,7 +936,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	// Clear site 1 of 3: display_character hides ui_vp_effect (courtroom.cpp:2755-2761); no clear at message end.
 	c.clearOverlay()
 
-	c.Scene.Speaker = SpriteLayer{
+	c.Scene.Speaker = scene.SpriteLayer{
 		Name:        speakerName,
 		IdleBase:    idle,
 		TalkBase:    talk,
@@ -1075,7 +959,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 		c.ask(c.Scene.SpeedlinesChain[0], c.Scene.SpeedlinesChain[1:], assets.AssetTypeMisc) // AssetType: Misc (zoom speedlines)
 	}
 
-	// Parse FRAME_* once here, never per frame, after the Speaker bases so NotifyFrameShown can bind the group.
+	// Parse FRAME_* once here, never per frame, after the Speaker bases so notifyFrameShown can bind the group.
 	c.frameTriggers = c.buildFrameTriggers(msg)
 
 	// A zoom is a solo shot, so the pair layer stays zeroed. A group roster (additional_chars) supersedes the pair,
@@ -1084,7 +968,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	c.Scene.PairActive = msg.Pair.Active() && !zoomEmote(msg.EmoteMod) && !hasGroup
 	c.Scene.SpeakerInFront = msg.Pair.SpeakerInFront()
 	if c.Scene.PairActive {
-		c.Scene.Pair = SpriteLayer{
+		c.Scene.Pair = scene.SpriteLayer{
 			Name:     msg.Pair.Name,
 			IdleBase: pairIdle,
 			Active:   pairIdle,
@@ -1096,7 +980,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 			Scaling:  c.scalingFor(msg.Pair.Name),
 		}
 	} else {
-		c.Scene.Pair = SpriteLayer{}
+		c.Scene.Pair = scene.SpriteLayer{}
 	}
 
 	// Stage other group members behind speaker and pair, in roster z-order.
@@ -1107,7 +991,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 		}
 		base := c.urls.Emote(m.Name, m.Emote, EmoteIdle)
 		c.ask(base, c.spriteAlts(m.Name, m.Emote, EmoteIdle), assets.AssetTypeCharSprite)
-		c.Scene.Group = append(c.Scene.Group, SpriteLayer{
+		c.Scene.Group = append(c.Scene.Group, scene.SpriteLayer{
 			Name:     m.Name,
 			IdleBase: base,
 			Active:   base,
@@ -1200,7 +1084,7 @@ func (c *Courtroom) shoutBases(msg *protocol.ChatMessage) (charBase, defaultBase
 
 // beginCaughtUp shows a backlog message for about a frame with no ceremony; the sprite stays, as it is never seen.
 func (c *Courtroom) beginCaughtUp(msg *protocol.ChatMessage) {
-	// No ceremony means no frame triggers: clear the prior message's so NotifyFrameShown can't fire them.
+	// No ceremony means no frame triggers: clear the prior message's so notifyFrameShown can't fire them.
 	c.frameTriggers = frameTriggerTable{}
 	c.Scene.ShoutBase = ""
 	c.Scene.ShoutFallbackBase = ""
@@ -1267,7 +1151,7 @@ func (c *Courtroom) startSlide() bool {
 	previous, previousPair := c.slideSpeaker, c.slidePair
 	previous.Active, previous.PlayOnce = previous.IdleBase, false
 	previousPair.Active, previousPair.PlayOnce = previousPair.IdleBase, false
-	c.Scene.Slide = SlideScene{Active: true, From: fromOrigin, To: toOrigin, Left: total, Total: total,
+	c.Scene.Slide = scene.SlideScene{Active: true, From: fromOrigin, To: toOrigin, Left: total, Total: total,
 		Previous: previous, PreviousPair: previousPair, PreviousPaired: c.slidePaired, PreviousInFront: c.slideInFront}
 	c.Scene.Speaker.Active = c.Scene.Speaker.IdleBase
 	c.Scene.Pair.Active = c.Scene.Pair.IdleBase
@@ -1360,7 +1244,7 @@ func (c *Courtroom) armSFXDelay(msg *protocol.ChatMessage) {
 // fireSFXDelay shakes as the armed SFX sounds, then disarms.
 func (c *Courtroom) fireSFXDelay() {
 	if c.sfxShake {
-		c.Scene.ShakeLeft = ScreenshakeDuration
+		c.Scene.ShakeLeft = scene.ScreenshakeDuration
 	}
 	c.sfxArmed, c.sfxLeft, c.sfxBase, c.sfxShake = false, 0, "", false
 }
@@ -1369,7 +1253,7 @@ func (c *Courtroom) fireSFXDelay() {
 func (c *Courtroom) fireMessageEffects(msg *protocol.ChatMessage) {
 	// Reduce-motion gates only the visuals; sounds still play.
 	if msg.Effects != "" {
-		fx, folder, sound := parseEffectsField(msg.Effects)
+		fx, folder, snd := parseEffectsField(msg.Effects)
 		if folder == "" {
 			// 1- and 2-part fields omit it: use the sender's char.ini (text_file_functions.cpp:836-839).
 			folder = c.OverlayEffectsFolderFor(msg.CharName)
@@ -1377,12 +1261,12 @@ func (c *Courtroom) fireMessageEffects(msg *protocol.ChatMessage) {
 		// One helper, so a resolve that had to wait settles the message identically.
 		c.applyEffectField(fx, folder, msg.Flip, msg.SelfOffsetX, msg.SelfOffsetY)
 		// The sound plays even if art is unresolved or visuals are off (courtroom.cpp:3196 precedes :3202).
-		if OverlaySoundPlayable(sound) {
-			c.audio.PlaySFX(c.urls.SFX(sound), 0) // AssetType: SFX (2.8 effect sound)
+		if OverlaySoundPlayable(snd) {
+			c.audio.PlaySFX(c.urls.SFX(snd), 0) // AssetType: SFX (2.8 effect sound)
 		}
 	} else if msg.Realization {
 		if c.effectsVisible() {
-			c.Scene.FlashLeft = RealizationFlashDuration
+			c.Scene.FlashLeft = scene.RealizationFlashDuration
 		}
 		// The sender's realization wins over the theme's (courtroom.cpp:4175, text_file_functions.cpp:896-903).
 		if sfx := c.realizationSFXFor(msg.CharName); sfx != "" {
@@ -1390,7 +1274,7 @@ func (c *Courtroom) fireMessageEffects(msg *protocol.ChatMessage) {
 		}
 	}
 	if c.effectsVisible() && msg.Screenshake && (msg.EmoteMod == protocol.EmoteModIdle || msg.EmoteMod == protocol.EmoteModZoom) {
-		c.Scene.ShakeLeft = ScreenshakeDuration
+		c.Scene.ShakeLeft = scene.ScreenshakeDuration
 	}
 }
 
@@ -1404,9 +1288,9 @@ func (c *Courtroom) fireInlineEffect(m EffectMark) {
 	}
 	switch m.Kind {
 	case EffectShake:
-		c.Scene.ShakeLeft = ScreenshakeDuration
+		c.Scene.ShakeLeft = scene.ScreenshakeDuration
 	case EffectFlash:
-		c.Scene.FlashLeft = RealizationFlashDuration
+		c.Scene.FlashLeft = scene.RealizationFlashDuration
 	}
 }
 
@@ -1484,17 +1368,17 @@ func (c *Courtroom) tickImmediatePreanim(dt time.Duration) {
 	c.Scene.Speaker.Active = c.Scene.Speaker.IdleBase
 }
 
-// NotifyPreanimDone reports a finished one-shot from the render side; PlayOnce shows this room selected it.
-func (c *Courtroom) NotifyPreanimDone() {
+// notifyPreanimDone reports a finished one-shot from the render side; PlayOnce shows this room selected it.
+func (c *Courtroom) notifyPreanimDone() {
 	if !c.Scene.Speaker.PlayOnce {
 		return // no one-shot on stage here — a stale report from a shared viewport
 	}
 	c.preanimDone = true
 }
 
-// NotifyPreanimStarted extends the phase timer to the real duration, as PreanimTimeout is only a fallback.
+// notifyPreanimStarted extends the phase timer to the real duration, as PreanimTimeout is only a fallback.
 // Extend-only and phase-guarded, so a stale callback from a shared viewport is a no-op.
-func (c *Courtroom) NotifyPreanimStarted(total time.Duration) {
+func (c *Courtroom) notifyPreanimStarted(total time.Duration) {
 	want := total + preanimPlaybackSlack
 	// Extend imPreLeft, not the phase timer, which is by then the linger clock; lengthening it would stall the queue.
 	if c.imPreLeft > 0 {
@@ -1522,7 +1406,7 @@ func (c *Courtroom) NotifyAssetMissing(base string) {
 	if c.current == nil || base != c.Scene.Speaker.PreanimBase {
 		return
 	}
-	// As NotifyPreanimDone: PhasePreanim exits next Update, and enterAfterShout reads the flag too.
+	// As notifyPreanimDone: PhasePreanim exits next Update, and enterAfterShout reads the flag too.
 	c.preanimDone = true
 	// Move Active off the missing base now: draws can skip this room's Update (audio-paced present, restored window,
 	// split or replay rooms), which would flash a placeholder for one frame.
@@ -1626,7 +1510,7 @@ func (c *Courtroom) Update(dt time.Duration) {
 		c.timer -= dt
 		c.Scene.Slide.Left = max(c.timer, 0)
 		if c.timer <= 0 {
-			c.Scene.Slide = SlideScene{}
+			c.Scene.Slide = scene.SlideScene{}
 			c.playEmote()
 		}
 
@@ -1826,7 +1710,7 @@ func fileStem(file string) string {
 // and the origin AO2 reads from "court:<pos>" when name is the court and from "<pos>" otherwise
 // (path_functions.cpp:86-103, animationlayer.cpp:614-616).
 func (c *Courtroom) placeScenery(name string) {
-	c.Scene.SceneryStretch, c.Scene.SceneryScaling, c.Scene.SceneryPanorama, c.Scene.SceneryOrigin = false, ScalingAuto, false, 0
+	c.Scene.SceneryStretch, c.Scene.SceneryScaling, c.Scene.SceneryPanorama, c.Scene.SceneryOrigin = false, scene.ScalingAuto, false, 0
 	if c.design == nil {
 		return
 	}

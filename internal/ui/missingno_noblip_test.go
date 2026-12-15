@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // wireLocalManager builds a real streaming-shaped Manager over a LocalFetcher
@@ -137,7 +138,7 @@ func TestHealSpriteLayerFolderOnlySprite(t *testing.T) {
 
 	glued := local.BaseURL() + "characters/hobo/(a)normal"
 
-	layer := &courtroom.SpriteLayer{Visible: true, Active: glued}
+	layer := &scene.SpriteLayer{Visible: true, Active: glued}
 	var askBase string
 	var askAt time.Time
 	a.healSpriteLayer(layer, &askBase, &askAt, time.Now())

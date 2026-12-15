@@ -3,6 +3,8 @@ package courtroom
 import (
 	"encoding/binary"
 	"strings"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // Animated text spans ride the zero-width channel on every message with an effect, as per-message content.
@@ -28,13 +30,6 @@ const (
 	// TextEffectCount must stay last: the decoder drops ids >= it, so a newer effect is plain text on an older client.
 	TextEffectCount
 )
-
-// TextEffectSpan tags Len runes from Start, an index into the clean text (after zero-width and \cN strips).
-type TextEffectSpan struct {
-	Start  int
-	Len    int
-	Effect uint8
-}
 
 const (
 	// effectsMarkerMagic is the frame's first byte, distinct from sprite style (1), profile (0x70) and status (0x71).
@@ -73,7 +68,7 @@ var effectTags = map[string]uint8{
 
 // ParseTextEffects splits raw input into wire text and spans; StripChatMarkup keeps brackets, so spans stay aligned.
 // One accepted hole: chat markup inside a bracket tag ("[sh~ake]") can misalign or re-form a tag.
-func ParseTextEffects(raw string) (wire string, spans []TextEffectSpan) {
+func ParseTextEffects(raw string) (wire string, spans []scene.TextEffectSpan) {
 	if !strings.ContainsRune(raw, '[') {
 		return raw, nil // no possible tag → nothing to strip or index (0-alloc common case)
 	}
@@ -83,13 +78,13 @@ func ParseTextEffects(raw string) (wire string, spans []TextEffectSpan) {
 }
 
 // parseEffectTags removes [tag] runs; unknown brackets stay literal, and a new tag closes the previous (no nesting).
-func parseEffectTags(s string) (string, []TextEffectSpan) {
+func parseEffectTags(s string) (string, []scene.TextEffectSpan) {
 	if !strings.ContainsRune(s, '[') {
 		return s, nil
 	}
 	rs := []rune(s)
 	out := make([]rune, 0, len(rs))
-	var spans []TextEffectSpan
+	var spans []scene.TextEffectSpan
 	active := TextEffectNone
 	start := 0
 	for i := 0; i < len(rs); {
@@ -148,7 +143,7 @@ func matchTag(rs []rune, i int) (name string, isClose bool, n int, ok bool) {
 }
 
 // appendEffectSpan adds a [start,end) span, dropping empty ones and applying the per-message cap and field ceilings.
-func appendEffectSpan(spans []TextEffectSpan, start, end int, eff uint8) []TextEffectSpan {
+func appendEffectSpan(spans []scene.TextEffectSpan, start, end int, eff uint8) []scene.TextEffectSpan {
 	if end <= start || len(spans) >= maxEffectSpans || start > maxEffectStart {
 		return spans
 	}
@@ -156,11 +151,11 @@ func appendEffectSpan(spans []TextEffectSpan, start, end int, eff uint8) []TextE
 	if ln > maxEffectLen {
 		ln = maxEffectLen
 	}
-	return append(spans, TextEffectSpan{Start: start, Len: ln, Effect: eff})
+	return append(spans, scene.TextEffectSpan{Start: start, Len: ln, Effect: eff})
 }
 
 // EncodeEffectsMarker returns the invisible run for these spans, "" when there are none.
-func EncodeEffectsMarker(spans []TextEffectSpan) string {
+func EncodeEffectsMarker(spans []scene.TextEffectSpan) string {
 	if len(spans) == 0 {
 		return ""
 	}
@@ -188,7 +183,7 @@ func EncodeEffectsMarker(spans []TextEffectSpan) string {
 }
 
 // DecodeEffectsMarker returns known non-empty spans; a corrupt or empty frame yields (nil, false).
-func DecodeEffectsMarker(text string) ([]TextEffectSpan, bool) {
+func DecodeEffectsMarker(text string) ([]scene.TextEffectSpan, bool) {
 	if !hasMarker(text) {
 		return nil, false
 	}
@@ -200,7 +195,7 @@ func DecodeEffectsMarker(text string) ([]TextEffectSpan, bool) {
 		if n == 0 || n > maxEffectSpans || len(fr) < 2+n*effectSpanBytes {
 			return nil, false
 		}
-		spans := make([]TextEffectSpan, 0, n)
+		spans := make([]scene.TextEffectSpan, 0, n)
 		for i := 0; i < n; i++ {
 			off := 2 + i*effectSpanBytes
 			eff := fr[off]
@@ -208,7 +203,7 @@ func DecodeEffectsMarker(text string) ([]TextEffectSpan, bool) {
 			if eff == TextEffectNone || eff >= TextEffectCount || ln == 0 {
 				continue // unknown effect or empty span → drop it
 			}
-			spans = append(spans, TextEffectSpan{
+			spans = append(spans, scene.TextEffectSpan{
 				Start:  int(binary.BigEndian.Uint16(fr[off+1:])),
 				Len:    ln,
 				Effect: eff,

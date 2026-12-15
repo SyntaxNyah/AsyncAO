@@ -55,8 +55,8 @@ func TestLogHangingIndent(t *testing.T) {
 	if len(lines) < 3 {
 		t.Fatalf("OOC fixture must wrap, got %d rows", len(lines))
 	}
-	if len(a.oocWrapSrc) != len(lines) {
-		t.Fatalf("src indices = %d, rows = %d — must stay parallel (both append sites)", len(a.oocWrapSrc), len(lines))
+	if len(a.drawingPane().oocWrapSrc) != len(lines) {
+		t.Fatalf("src indices = %d, rows = %d — must stay parallel (both append sites)", len(a.drawingPane().oocWrapSrc), len(lines))
 	}
 	for li := range lines {
 		if got := a.logRowIndent(logSelOOC, li); got != 0 {
@@ -72,7 +72,7 @@ func TestLogHangingIndent(t *testing.T) {
 // wrapped-across-rows case), row 5 holds two distinct links side by side.
 func TestOOCHoverSpan(t *testing.T) {
 	a := testTabApp(t)
-	a.oocWrapLink = []linkSpan{
+	a.drawingPane().oocWrapLink = []linkSpan{
 		{row: 1, x0: 0, x1: 100, link: 0, url: "u1"},
 		{row: 2, x0: 0, x1: 100, link: 0, url: "u1"},
 		{row: 3, x0: 0, x1: 40, link: 0, url: "u1"},
@@ -80,7 +80,7 @@ func TestOOCHoverSpan(t *testing.T) {
 		{row: 5, x0: 80, x1: 120, link: 2, url: "u3"},
 	}
 	// linkAt[r] = index of row r's first span; 7 display rows → 8 entries.
-	a.oocWrapLinkAt = []int32{0, 0, 1, 2, 3, 3, 5, 5}
+	a.drawingPane().oocWrapLinkAt = []int32{0, 0, 1, 2, 3, 3, 5, 5}
 	list := sdl.Rect{X: 0, Y: 0, W: 200, H: 140}
 	const lineH, wrapW = 20, 190
 	c := a.ctx
@@ -244,10 +244,10 @@ func TestOOCWrapLongHelpNoLoss(t *testing.T) {
 	}
 	// Parallel slices stay in lockstep at the new budget (the link index carries
 	// one extra entry by construction — it holds each row's span START).
-	if len(a.oocWrapName) != len(rows) ||
-		len(a.oocWrapSrc) != len(rows) || len(a.oocWrapLinkAt) != len(rows)+1 {
+	if len(a.drawingPane().oocWrapName) != len(rows) ||
+		len(a.drawingPane().oocWrapSrc) != len(rows) || len(a.drawingPane().oocWrapLinkAt) != len(rows)+1 {
 		t.Fatalf("parallel slices desynced: out=%d name=%d src=%d linkAt=%d",
-			len(rows), len(a.oocWrapName), len(a.oocWrapSrc), len(a.oocWrapLinkAt))
+			len(rows), len(a.drawingPane().oocWrapName), len(a.drawingPane().oocWrapSrc), len(a.drawingPane().oocWrapLinkAt))
 	}
 	if got, want := stripSpaces(strings.Join(rows, "")), stripSpaces(help); got != want {
 		t.Fatalf("text lost in wrap: reassembled %d chars, original %d", len(got), len(want))
@@ -320,10 +320,10 @@ func TestOOCWrapPathologicalMarker(t *testing.T) {
 		t.Fatalf("row count %d exceeds budget+marker (%d)", len(rows), oocWrapMaxLinesPerEntry+1)
 	}
 	// Parallel slices include the marker row.
-	if len(a.oocWrapName) != len(rows) ||
-		len(a.oocWrapSrc) != len(rows) || len(a.oocWrapLinkAt) != len(rows)+1 {
+	if len(a.drawingPane().oocWrapName) != len(rows) ||
+		len(a.drawingPane().oocWrapSrc) != len(rows) || len(a.drawingPane().oocWrapLinkAt) != len(rows)+1 {
 		t.Fatalf("marker desynced parallel slices: out=%d name=%d src=%d linkAt=%d",
-			len(rows), len(a.oocWrapName), len(a.oocWrapSrc), len(a.oocWrapLinkAt))
+			len(rows), len(a.drawingPane().oocWrapName), len(a.drawingPane().oocWrapSrc), len(a.drawingPane().oocWrapLinkAt))
 	}
 	// A NORMAL width never trips the marker for the same content.
 	a.oocSeq++ // force a cache rebuild at the new width

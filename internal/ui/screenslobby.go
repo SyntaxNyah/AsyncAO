@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -183,14 +184,15 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	c := a.ctx
 	c.Fill(cell, ColPanel)
 	base := a.urls.CharIcon(slot.Name)
-	if page, ok := a.cachedPage(&a.iconPages, &a.iconPagesGen, len(a.sess.Chars), idx, base); ok && len(page.Frames) > 0 {
+	pn := a.drawingPane()
+	if page, ok := a.cachedPage(&pn.iconPages, &pn.iconPagesGen, len(a.sess.Chars), idx, base); ok && len(page.Frames) > 0 {
 		// Shared scratch, since &cell into cgo would heap-allocate per visible cell.
 		// SDL copies the rect and never retains it.
 		c.cgoRect = cell
 		c.copy(page.Frames[0], nil, &c.cgoRect)
 	} else {
 		// Not resident: demand it (visible, not speculation) and draw the initials placeholder.
-		a.demandAsset(&a.iconAsk, len(a.sess.Chars), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
+		a.demandAsset(&pn.iconAsk, len(a.sess.Chars), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
 		// AO2 also sets the character's name on the button with no char_icon (aocharbutton.cpp:55-58).
 		// Centred off the cell.
 		initial := slot.Name
@@ -424,7 +426,7 @@ func (a *App) drawSpritePreview(w, h int32, name string) {
 // previewScaling is the char.ini filter of the character behind one preview base; settled once its char.ini answered.
 type previewScaling struct {
 	base, char string
-	mode       courtroom.ScalingMode
+	mode       scene.ScalingMode
 	settled    bool
 }
 
@@ -447,7 +449,7 @@ func (a *App) applyPreviewScaleMode(page *render.TexturePage, nativeH, targetH i
 		m := a.charMetaFor(a.urls, ps.char)
 		ps.mode, ps.settled = m.scaling, m.done
 	}
-	user := courtroom.ScalingMode(a.d.Prefs.SpriteScalingMode())
+	user := scene.ScalingMode(a.d.Prefs.SpriteScalingMode())
 	page.ApplyScaleMode(a.ctx.Ren, render.SpriteScaleMode(user, ps.mode, nativeH, targetH))
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -163,22 +164,22 @@ func TestFunColor(t *testing.T) {
 // colour. The cross-AsyncAO guarantee depends on both clients agreeing letter→
 // colour, and these tables live in different packages, so this can't drift.
 func TestExtColorCodesConsistent(t *testing.T) {
-	if len(courtroom.ExtColorCodes) != render.ExtColorCount() {
+	if len(scene.ExtColorCodes) != render.ExtColorCount() {
 		t.Fatalf("courtroom.ExtColorCodes has %d letters, render has %d ext colours — must match 1:1",
-			len(courtroom.ExtColorCodes), render.ExtColorCount())
+			len(scene.ExtColorCodes), render.ExtColorCount())
 	}
 	for i := 0; i < render.ExtColorCount(); i++ {
 		e := render.ExtColorAt(i)
-		if strings.IndexByte(courtroom.ExtColorCodes, e.Code) < 0 {
+		if strings.IndexByte(scene.ExtColorCodes, e.Code) < 0 {
 			t.Errorf("render ext colour %q (%c) is not parser-gated — it would never render", e.Name, e.Code)
 		}
 		if e.Wire < 0 || e.Wire >= render.TextColorCount {
 			t.Errorf("ext colour %q wire fallback %d out of standard range 0..%d", e.Name, e.Wire, render.TextColorCount-1)
 		}
 	}
-	for i := 0; i < len(courtroom.ExtColorCodes); i++ {
-		if _, ok := render.ExtColorByCode(courtroom.ExtColorCodes[i]); !ok {
-			t.Errorf("gated code %c has no render colour", courtroom.ExtColorCodes[i])
+	for i := 0; i < len(scene.ExtColorCodes); i++ {
+		if _, ok := render.ExtColorByCode(scene.ExtColorCodes[i]); !ok {
+			t.Errorf("gated code %c has no render colour", scene.ExtColorCodes[i])
 		}
 	}
 }
@@ -801,11 +802,12 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	// Distinctive primary state that must survive the pinned pass untouched.
 	a.serverName = "PrimaryServer"
 	a.screen = ScreenCourtroom
-	primaryVP := render.NewViewport(nil, false)
+	primaryVP := render.NewStageView(nil, false)
 	a.d.Viewport = primaryVP
+	a.mainPane = paneForStage(primaryVP)
 	// A pinned client whose swapped-in session is nil → the inner drawCourtroom
 	// early-returns (and sets a.screen=lobby, which the snapshot must undo).
-	a.splitVP = render.NewViewport(nil, false)
+	a.splitPane = paneForStage(render.NewStageView(nil, false))
 	a.splitRoom = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, nil, courtroom.NopAudio{})
 	a.splitTab = &courtTab{state: &sessionState{serverName: "PinnedServer"}} // sess stays nil
 

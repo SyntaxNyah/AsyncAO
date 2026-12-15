@@ -69,14 +69,9 @@ func (a *App) putRoomOnScreen() {
 	a.applyTimingTo(a.room)
 	a.pushRealizationToRoom()
 	a.room.SetView(courtroom.ViewAudible)
-	a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-	a.d.Viewport.OnPreanimStart = a.room.NotifyPreanimStarted // extend the fallback for long decoded preanims (phase-guarded — safe if a preview later shares this viewport)
-	// Must track the room owning the on-screen sprite, like OnPreanimDone: NotifyFrameShown has no stale check,
-	// so a replay sprite's frames would otherwise fire SFX from the live room's trigger table.
-	a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown
-	// The viewport is App-global and its scenery is sticky until the new background is resident, so without this
-	// a tab switch keeps painting the previous tab's background. A brief blank beats the wrong background.
-	a.d.Viewport.RebindScenery(a.room.Scene.BackgroundBase, a.room.Scene.DeskBase)
+	// The pane is reused across tabs and its scenery/animation state is sticky until the new assets are resident, so
+	// without this a switch keeps painting the previous tab's stage. A brief blank beats the wrong picture.
+	a.mainDrawingPane().stage.Rebind()
 	// The track was announced before this room existed or while it was hidden, so without this the music stays
 	// silent.
 	if a.sess.MusicTrack != "" {
@@ -136,22 +131,20 @@ const (
 
 // splitActive reports whether a pinned background tab with a live session and room should render.
 func (a *App) splitActive() bool {
-	return a.splitTab != nil && a.splitRoom != nil && a.splitVP != nil &&
+	return a.splitTab != nil && a.splitRoom != nil && a.splitPane != nil &&
 		a.splitTab.state.sess != nil && !a.splitTab.dead
 }
 
-// clearSplit closes the floating client, keeping the viewport for reuse; this tab alone owns its chat raster. Its
-// room goes back to hidden, as a background tab's.
+// clearSplit closes the floating client, keeping the pin pane for reuse; the pinned stage's chat textures are freed.
+// Its room goes back to hidden, as a background tab's.
 func (a *App) clearSplit() {
-	if a.splitTab != nil && a.splitTab.state.msRaster != nil {
-		a.splitTab.state.msRaster.Destroy()
-		a.splitTab.state.msRaster = nil
+	if a.splitPane != nil {
+		a.splitPane.stage.Rebind()
+		a.splitPane.stage.PurgeChat()
+		a.splitPane.clearAllPageCaches()
 	}
 	if a.splitRoom != nil {
 		a.splitRoom.SetView(courtroom.ViewHidden)
-	}
-	if a.splitVP != nil {
-		a.splitVP.OnPreanimDone, a.splitVP.OnPreanimStart, a.splitVP.OnFrameShown = nil, nil, nil
 	}
 	a.splitTab, a.splitRoom = nil, nil
 	if a.ctx != nil && a.ctx.focusID == "ic-split" {
@@ -205,9 +198,11 @@ func (a *App) pinToSplit(t *courtTab) {
 		a.clearSplit()
 		return
 	}
-	if a.splitVP == nil {
-		a.splitVP = render.NewViewport(a.d.Store, a.d.FlushLayers)
+	if a.splitPane == nil {
+		a.splitPane = newPane(a.d.Store, a.d.FlushLayers)
 	}
+	// The pin pane is reused across pins; its index-keyed page caches must re-resolve for the newly pinned tab.
+	a.splitPane.clearAllPageCaches()
 	a.splitTab = t
 	// The split row cache is keyed by the pinned session's icLogSeq, which can collide across tabs.
 	a.splitPinEpoch++
@@ -220,12 +215,10 @@ func (a *App) pinToSplit(t *courtTab) {
 	}
 	a.splitRoom = t.state.room
 	a.splitRoom.SetView(courtroom.ViewSilent)
-	a.splitVP.OnPreanimDone = a.splitRoom.NotifyPreanimDone
-	a.splitVP.OnPreanimStart = a.splitRoom.NotifyPreanimStarted
-	a.splitVP.OnFrameShown = a.splitRoom.NotifyFrameShown              // #17 (silent view → shake/flash only)
 	a.clientZoom, a.clientPanX, a.clientPanY = clientZoomMin, 0.5, 0.5 // fresh pin starts at fit
-	// The split viewport is reused across pins, so without this its sticky scenery keeps the previous tab's background.
-	a.splitVP.RebindScenery(a.splitRoom.Scene.BackgroundBase, a.splitRoom.Scene.DeskBase)
+	// The pin pane is reused across pins, so without this its sticky scenery and sprite state hold the previous
+	// tab's picture until the new assets land.
+	a.splitPane.stage.Rebind()
 }
 
 // placeClientAt centres the floating client under (mx,my), for dropping a torn-off tab.
@@ -305,7 +298,7 @@ func (a *App) drawClientBody(r sdl.Rect) {
 		sceneH = maxH
 	}
 	stage := sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: sceneH}
-	a.splitVP.Render(c.Ren, &a.splitRoom.Scene, stage)
+	a.splitPane.stage.Render(c.Ren, &a.splitRoom.Scene, stage)
 	a.clientControlClick(stage) // click the stage → take control of this server
 	logTop := stage.Y + stage.H + 3
 	logRect := sdl.Rect{X: r.X, Y: logTop, W: r.W, H: inputRow.Y - logTop}
@@ -460,8 +453,9 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	_ = c.Ren.SetDrawColor(0, 0, 0, 255)
 	_ = c.Ren.Clear()
 
-	// msRaster lives in sessionState, so pointing at the pinned tab's state gives the pass that tab's own.
+	// The pin pane owns its chat text and viewport, so pointing the pass at it gives the pinned tab its own graphics.
 	savedSess := a.sessionState
+	savedPane := a.pane
 	savedVP := a.d.Viewport
 	savedScreen := a.screen // view-only pass must not change the primary's screen…
 	// …tooltip. c.tipAnchor needs no save: the mouse is parked off-screen and only Tooltip's hover check writes it.
@@ -470,14 +464,16 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	savedSeqLen := len(c.fieldSeq)
 	in := a.snapshotInput() // …focus order, or handle any input
 
-	a.sessionState = a.splitTab.state // promotes a.sess / a.room / a.icInput / a.emote* / msRaster … to the pinned tab
-	a.d.Viewport = a.splitVP
+	a.sessionState = a.splitTab.state // promotes a.sess / a.room / a.icInput / a.emote* … to the pinned tab
+	a.pane = a.splitPane
+	a.d.Viewport = a.splitPane.stage
 	a.pinnedPass = true
 
 	a.drawCourtroom(w, h)
 
 	a.pinnedPass = false
 	a.sessionState = savedSess // back to the primary; the pass's side effects stayed on the pinned tab's state
+	a.pane = savedPane
 	a.d.Viewport = savedVP
 	a.screen = savedScreen
 	c.tipText = savedTip
@@ -588,11 +584,11 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 	font := c.LogFont(a.logPct)
 	lineH := int32(font.Height()) + logRowGapPx
 	wrapW := r.W - 8
-	if wrapW != a.splitWrapW || s.icLogSeq != a.splitWrapSeq || a.splitPinEpoch != a.splitWrapEpoch ||
-		a.logPct != a.splitWrapPct || c.fontChainGen != a.splitWrapGen {
-		a.splitWrapW, a.splitWrapSeq, a.splitWrapEpoch = wrapW, s.icLogSeq, a.splitPinEpoch
-		a.splitWrapPct, a.splitWrapGen = a.logPct, c.fontChainGen
-		a.splitWrapRows = a.splitWrapRows[:0]
+	if wrapW != a.splitPane.splitWrapW || s.icLogSeq != a.splitPane.splitWrapSeq || a.splitPinEpoch != a.splitPane.splitWrapEpoch ||
+		a.logPct != a.splitPane.splitWrapPct || c.fontChainGen != a.splitPane.splitWrapGen {
+		a.splitPane.splitWrapW, a.splitPane.splitWrapSeq, a.splitPane.splitWrapEpoch = wrapW, s.icLogSeq, a.splitPinEpoch
+		a.splitPane.splitWrapPct, a.splitPane.splitWrapGen = a.logPct, c.fontChainGen
+		a.splitPane.splitWrapRows = a.splitPane.splitWrapRows[:0]
 		for i := range s.icLog {
 			e := &s.icLog[i]
 			col := ColText
@@ -602,11 +598,11 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 			// Measure in the face this pane draws in, not WrapText's: they differ with a custom font or zoom.
 			// constFont because every row uses the log's primary face, with no per-row font pick or emoji raster.
 			for _, ln := range wrapToWidth(constFont(font), e.text, wrapW, splitLogWrapMaxLines) {
-				a.splitWrapRows = append(a.splitWrapRows, splitLogRow{text: ln, col: col})
+				a.splitPane.splitWrapRows = append(a.splitPane.splitWrapRows, splitLogRow{text: ln, col: col})
 			}
 		}
 	}
-	rows := a.splitWrapRows
+	rows := a.splitPane.splitWrapRows
 	clipPrev, clipHad := c.pushClip(r)
 	y := r.Y + r.H - lineH // newest line pinned to the bottom, drawing upward
 	for ri := len(rows) - 1; ri >= 0; ri-- {
@@ -846,7 +842,7 @@ func (a *App) activeCharName() string {
 func (a *App) setIniswap(name string) {
 	a.iniChar = name
 	a.charDefaultSide = "" // the new folder's char.ini decides the default side; until it lands there is none
-	a.emoteAsk, a.emoteOnAsk = nil, nil
+	a.drawingPane().clearEmoteDemand()
 	a.emoteIdx, a.emoteRow = 0, 0 // new active folder = new emote list: start at the first
 	if a.activeCharName() == "" {
 		a.emotes = nil // a spectator has no character to go back to
@@ -1072,7 +1068,7 @@ func (a *App) pollCharINI() {
 		a.charINIBusy = false
 		a.Scheduler.Invalidate(reasonDamage) // the emote list just changed (and "Loading emotes…" must clear): force one redraw, like the character list does on its packet
 		// The page caches key by index, so a same-length iniswap would show the old character's buttons.
-		a.emoteBtnOff, a.emoteBtnOn, a.emoteIconPages = nil, nil, nil
+		a.drawingPane().clearEmotePages()
 		if res.err != nil || res.ini == nil {
 			// Say why the emote list is a bare default.
 			reason := "empty char.ini"
@@ -1109,7 +1105,7 @@ func (a *App) pollCharINI() {
 		a.customName = res.ini.CustomName
 		// Keep the selection across a reactivation reload. A real character change zeroes these before the fetch.
 		a.emoteIdx, a.emoteRow = clampEmoteSel(a.emoteIdx, a.emoteRow, len(a.emotes))
-		a.emoteAsk, a.emoteOnAsk = nil, nil // fresh char: re-demand its button art from scratch
+		a.drawingPane().clearEmoteDemand() // fresh char: re-demand its button art from scratch
 		// LOW priority sheds under load: the first few emotes' idle sprites.
 		me := a.activeCharName()
 		for i, e := range a.emotes {

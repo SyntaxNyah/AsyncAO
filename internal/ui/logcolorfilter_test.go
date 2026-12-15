@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestICEntryUsesColor drives the pure colour-filter matcher (#49): the mapping
@@ -27,19 +28,19 @@ func TestICEntryUsesColor(t *testing.T) {
 		t.Error("message colour 2 must not match the green filter")
 	}
 
-	if !icEntryUsesColor(&icEntry{color: 0, styles: []courtroom.StyleRun{{Len: 5, Color: 2}}}, red) {
+	if !icEntryUsesColor(&icEntry{color: 0, styles: []scene.StyleRun{{Len: 5, Color: 2}}}, red) {
 		t.Error("an inline red span must match the red filter")
 	}
-	if icEntryUsesColor(&icEntry{color: 0, styles: []courtroom.StyleRun{{Len: 5, Color: 2}}}, green) {
+	if icEntryUsesColor(&icEntry{color: 0, styles: []scene.StyleRun{{Len: 5, Color: 2}}}, green) {
 		t.Error("an inline red span must not match the green filter")
 	}
 
 	code := int(render.ExtColorAt(0).Code)
-	if !icEntryUsesColor(&icEntry{color: 0, styles: []courtroom.StyleRun{{Len: 3, Color: courtroom.ColorExtBase + code}}}, ext) {
+	if !icEntryUsesColor(&icEntry{color: 0, styles: []scene.StyleRun{{Len: 3, Color: courtroom.ColorExtBase + code}}}, ext) {
 		t.Error("an inline extended-colour span must match its filter")
 	}
 
-	if !icEntryUsesColor(&icEntry{color: 0, styles: []courtroom.StyleRun{{Len: 4, Color: courtroom.ColorRainbow}}}, rainbow) {
+	if !icEntryUsesColor(&icEntry{color: 0, styles: []scene.StyleRun{{Len: 4, Color: courtroom.ColorRainbow}}}, rainbow) {
 		t.Error("a rainbow run must match the rainbow filter")
 	}
 }

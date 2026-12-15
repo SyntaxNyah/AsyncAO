@@ -9,6 +9,8 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/assets/assetstest"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 )
 
 // --- helpers -------------------------------------------------------------------
@@ -52,12 +54,12 @@ type audioRecorder struct {
 }
 
 func (a *audioRecorder) PlayShout(base string) { a.shouts = append(a.shouts, base) }
-func (a *audioRecorder) PlaySFX(b string, d time.Duration) Sound {
+func (a *audioRecorder) PlaySFX(b string, d time.Duration) sound.Sound {
 	a.sfx = append(a.sfx, b)
 	a.sfxDelays = append(a.sfxDelays, d)
-	return NopSound{}
+	return sound.NopSound{}
 }
-func (a *audioRecorder) PlayBlips(base string, at []time.Duration) Sound {
+func (a *audioRecorder) PlayBlips(base string, at []time.Duration) sound.Sound {
 	b := &recordedBlips{base: base, at: slices.Clone(at)}
 	a.blips = append(a.blips, b)
 	return b
@@ -176,16 +178,16 @@ func TestReduceMotionGatesEffects(t *testing.T) {
 	room.ReduceMotion = false
 	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
 	room.fireMessageEffects(&protocol.ChatMessage{Effects: "screenshake"})
-	if room.Scene.ShakeLeft != ScreenshakeDuration {
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
 		t.Errorf("screenshake must fire without reduce-motion, ShakeLeft=%v", room.Scene.ShakeLeft)
 	}
 	room.fireMessageEffects(&protocol.ChatMessage{Realization: true})
-	if room.Scene.FlashLeft != RealizationFlashDuration {
+	if room.Scene.FlashLeft != scene.RealizationFlashDuration {
 		t.Errorf("flash must fire without reduce-motion, FlashLeft=%v", room.Scene.FlashLeft)
 	}
 	room.Scene.ShakeLeft = 0
 	room.fireMessageEffects(&protocol.ChatMessage{Screenshake: true, EmoteMod: protocol.EmoteModZoom})
-	if room.Scene.ShakeLeft != ScreenshakeDuration {
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
 		t.Errorf("emote-mod screenshake must fire without reduce-motion, ShakeLeft=%v", room.Scene.ShakeLeft)
 	}
 }
@@ -199,16 +201,16 @@ func TestReduceMotionGatesEffects(t *testing.T) {
 func TestReduceMotionStripsAllTransmittedMotion(t *testing.T) {
 	// A style that exercises every animating field at once, plus a static tint that
 	// must survive. A valid path needs PathLen>=2 real bytes so it round-trips the codec.
-	styled := SpriteStyle{
+	styled := scene.SpriteStyle{
 		Tint: true, R: 255, G: 128, B: 0, // static recolour — stays
-		Wobble: true, Spin: true, Motion: MotionOrbit,
-		Path: [maxPathPoints]uint8{0x11, 0x88, 0xEE}, PathLen: 3, // custom path OVERRIDES Motion
+		Wobble: true, Spin: true, Motion: scene.MotionOrbit,
+		Path: [scene.MaxPathPoints]uint8{0x11, 0x88, 0xEE}, PathLen: 3, // custom path OVERRIDES Motion
 		HueCycle: true,
-		Glitch:   true, GlitchMode: GlitchStatic, // the flicker look
+		Glitch:   true, GlitchMode: scene.GlitchStatic, // the flicker look
 	}
 	msg := &protocol.ChatMessage{
 		CharName: "Phoenix", Emote: "normal", Side: "def", CharID: 0,
-		Message: styled.EncodeChangeMarker(SpriteStyle{}) + "Objection!",
+		Message: EncodeStyleChangeMarker(styled, scene.SpriteStyle{}) + "Objection!",
 	}
 
 	room, _, _, _ := newCourtroomRig(t)
@@ -227,8 +229,8 @@ func TestReduceMotionStripsAllTransmittedMotion(t *testing.T) {
 	room2, _, _, _ := newCourtroomRig(t)
 	room2.ReduceMotion = false
 	room2.begin(msg)
-	if st2 := room2.Scene.Speaker.Style; !st2.Wobble || !st2.Spin || st2.Motion != MotionOrbit ||
-		st2.PathLen != 3 || !st2.HueCycle || !st2.Glitch || st2.GlitchMode != GlitchStatic {
+	if st2 := room2.Scene.Speaker.Style; !st2.Wobble || !st2.Spin || st2.Motion != scene.MotionOrbit ||
+		st2.PathLen != 3 || !st2.HueCycle || !st2.Glitch || st2.GlitchMode != scene.GlitchStatic {
 		t.Errorf("without ReduceMotion the transmitted motion must survive intact, got %+v", st2)
 	}
 }
@@ -277,7 +279,7 @@ func TestDeskModExHidesPairPerPhase(t *testing.T) {
 	// restored in talk (AO2 start_chat_ticking restores set_self_offset only).
 	room, _, _, _ := newCourtroomRig(t)
 	room.current = mk(protocol.DeskEmoteOnlyEx)
-	room.Scene.Speaker = SpriteLayer{}
+	room.Scene.Speaker = scene.SpriteLayer{}
 	room.applyDeskMods(true) // preanim
 	if room.Scene.PairActive || room.Scene.Speaker.OffsetX != 0 || room.Scene.Speaker.OffsetY != 0 {
 		t.Errorf("mod4 preanim: want pair hidden + offset zeroed, got PairActive=%v off=(%d,%d)",
@@ -292,7 +294,7 @@ func TestDeskModExHidesPairPerPhase(t *testing.T) {
 	// Mod 5 (PRE_ONLY_EX): the inverse — solo during TALK, paired during the preanim.
 	room2, _, _, _ := newCourtroomRig(t)
 	room2.current = mk(protocol.DeskPreOnlyEx)
-	room2.Scene.Speaker = SpriteLayer{}
+	room2.Scene.Speaker = scene.SpriteLayer{}
 	room2.applyDeskMods(false) // talk
 	if room2.Scene.PairActive || room2.Scene.Speaker.OffsetX != 0 {
 		t.Errorf("mod5 talk: want pair hidden + offset zeroed, got PairActive=%v offX=%d",
@@ -430,7 +432,7 @@ func TestAdditiveJoiner(t *testing.T) {
 	// The wire fragment is "Wow!" plus an invisible effects frame (shake over runes
 	// 0..3). begin() strips the frame from the visible text and shifts the span past
 	// the pre-revealed prefix — including the auto-joiner.
-	frag := "Wow!" + EncodeEffectsMarker([]TextEffectSpan{{Start: 0, Len: 3, Effect: TextEffectShake}})
+	frag := "Wow!" + EncodeEffectsMarker([]scene.TextEffectSpan{{Start: 0, Len: 3, Effect: TextEffectShake}})
 	room2.begin(&protocol.ChatMessage{CharName: "Phoenix", Emote: "normal", CharID: 3, Additive: true, Message: frag})
 	if room2.additivePrefix != "Prev " {
 		t.Fatalf("span case prefix=%q, want 'Prev '", room2.additivePrefix)
@@ -512,7 +514,7 @@ func TestAdditiveOutgoingSpanShift(t *testing.T) {
 	// The sender emits this for a `[shake]Wow[/shake]!` typed with the additive box
 	// on: visible "Wow!" → space-prefixed " Wow!"; the [shake] span over runes 0..3
 	// of "Wow!" is shifted +1 to Start=1 so it points at 'W' inside " Wow!".
-	shifted := EncodeEffectsMarker([]TextEffectSpan{{Start: 1, Len: 3, Effect: TextEffectShake}})
+	shifted := EncodeEffectsMarker([]scene.TextEffectSpan{{Start: 1, Len: 3, Effect: TextEffectShake}})
 	frag := " Wow!" + shifted
 
 	// First fragment: empty accumulator. The receiver adds no joiner (the fragment
@@ -633,11 +635,11 @@ func TestScreenEffectsGatesEffects(t *testing.T) {
 	room.ScreenEffects = true
 	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
 	room.fireMessageEffects(&protocol.ChatMessage{Effects: "flash"})
-	if room.Scene.FlashLeft != RealizationFlashDuration {
+	if room.Scene.FlashLeft != scene.RealizationFlashDuration {
 		t.Errorf("flash must fire with ScreenEffects on, FlashLeft=%v", room.Scene.FlashLeft)
 	}
 	room.fireInlineEffect(EffectMark{Kind: EffectShake})
-	if room.Scene.ShakeLeft != ScreenshakeDuration {
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
 		t.Errorf("inline \\s must fire with ScreenEffects on, ShakeLeft=%v", room.Scene.ShakeLeft)
 	}
 }
@@ -1499,8 +1501,8 @@ func TestPairedPartnerKeepsOwnStyle(t *testing.T) {
 	// vacuously (SpriteStyle is ==-comparable). A is the speaker (char id 0), B the
 	// pair partner (char id 1); the fed message carries no marker, so both styles come
 	// purely from recall.
-	speakerStyle := SpriteStyle{Tint: true, R: 20, G: 40, B: 255}
-	pairStyle := SpriteStyle{Tint: true, R: 255, G: 40, B: 20}
+	speakerStyle := scene.SpriteStyle{Tint: true, R: 20, G: 40, B: 255}
+	pairStyle := scene.SpriteStyle{Tint: true, R: 255, G: 40, B: 20}
 	room.rememberStyle(0, speakerStyle)
 	room.rememberStyle(1, pairStyle)
 
@@ -1529,8 +1531,8 @@ func TestPairedPartnerStyleHonorsHideSpriteStyles(t *testing.T) {
 	room.HandleEvent(Event{Kind: EventBackground, Text: sess.Background})
 	room.HideSpriteStyles = true // viewer opted out of others' styles
 
-	room.rememberStyle(0, SpriteStyle{Tint: true, R: 20, G: 40, B: 255}) // speaker
-	room.rememberStyle(1, SpriteStyle{Tint: true, R: 255, G: 40, B: 20}) // pair partner
+	room.rememberStyle(0, scene.SpriteStyle{Tint: true, R: 20, G: 40, B: 255}) // speaker
+	room.rememberStyle(1, scene.SpriteStyle{Tint: true, R: 255, G: 40, B: 20}) // pair partner
 
 	room.HandleEvent(Event{Kind: EventMessage, Message: pairedMS(t, sess, "Take that!")})
 
@@ -1780,7 +1782,7 @@ func TestPreanimBlocksUntilDone(t *testing.T) {
 	if room.Phase() != PhasePreanim {
 		t.Fatal("preanim ended early")
 	}
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	room.Update(time.Millisecond)
 	if room.Phase() != PhaseTalking {
 		t.Errorf("phase after preanim = %v, want talking", room.Phase())
@@ -1977,28 +1979,28 @@ func preanimMsg(t *testing.T, sess *Session, text string) *protocol.ChatMessage 
 
 // TestLongPreanimNotCutByTimeout pins the fix for "long preanims play a second
 // or two then skip to the end": once the render reports a decoded preanim's real
-// duration (NotifyPreanimStarted), the fallback PreanimTimeout is EXTENDED to
+// duration (notifyPreanimStarted), the fallback PreanimTimeout is EXTENDED to
 // cover it, so a preanim longer than the 2.5 s default plays to its natural
-// NotifyPreanimDone instead of being cut at the timeout. A report outside
+// notifyPreanimDone instead of being cut at the timeout. A report outside
 // PhasePreanim (a stale callback from a shared viewport) is a safe no-op.
 func TestLongPreanimNotCutByTimeout(t *testing.T) {
 	room, sess, _, _ := newCourtroomRig(t)
 	setupReadySession(t, sess)
 
-	room.NotifyPreanimStarted(9 * time.Second) // no preanim on stage yet: phase-guarded no-op
+	room.notifyPreanimStarted(9 * time.Second) // no preanim on stage yet: phase-guarded no-op
 
 	room.HandleEvent(Event{Kind: EventMessage, Message: preanimMsg(t, sess, "Long one")})
 	if room.Phase() != PhasePreanim {
 		t.Fatalf("phase = %v, want preanim", room.Phase())
 	}
 
-	room.NotifyPreanimStarted(5 * time.Second) // the render is playing a 5 s decoded preanim
+	room.notifyPreanimStarted(5 * time.Second) // the render is playing a 5 s decoded preanim
 	room.Update(DefaultPreanimTimeout + 500*time.Millisecond)
 	if room.Phase() != PhasePreanim {
 		t.Fatalf("preanim cut at the %v default timeout despite a 5 s reported duration (phase = %v)", DefaultPreanimTimeout, room.Phase())
 	}
 
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	room.Update(time.Millisecond)
 	if room.Phase() != PhaseTalking {
 		t.Errorf("phase after the natural finish = %v, want talking", room.Phase())
@@ -2050,7 +2052,7 @@ func TestImmediatePreanimTransitions(t *testing.T) {
 		t.Fatalf("immediate speaker not on the preanim: active=%q playOnce=%v", room.Scene.Speaker.Active, room.Scene.Speaker.PlayOnce)
 	}
 	room.Update(10 * time.Millisecond) // still crawling
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	room.Update(time.Millisecond)
 	if room.Scene.Speaker.PlayOnce || room.Scene.Speaker.Active != room.Scene.Speaker.TalkBase {
 		t.Errorf("preanim finishing mid-text must swap to the talk sprite: active=%q playOnce=%v", room.Scene.Speaker.Active, room.Scene.Speaker.PlayOnce)
@@ -2071,7 +2073,7 @@ func TestImmediatePreanimTransitions(t *testing.T) {
 	if room2.Scene.Speaker.Active != room2.Scene.Speaker.PreanimBase || !room2.Scene.Speaker.PlayOnce {
 		t.Fatalf("the immediate preanim must keep playing over the settled box: active=%q playOnce=%v", room2.Scene.Speaker.Active, room2.Scene.Speaker.PlayOnce)
 	}
-	room2.NotifyPreanimDone()
+	room2.notifyPreanimDone()
 	room2.Update(time.Millisecond)
 	if room2.Scene.Speaker.PlayOnce {
 		t.Error("the animation reporting done must clear PlayOnce")
@@ -2084,7 +2086,7 @@ func TestImmediatePreanimTransitions(t *testing.T) {
 // TestImmediateDoesNotHoldTheQueueForThePreanim is the field report itself: with
 // a LONG immediate preanim still playing, the next message must take the stage
 // at TEXT completion + TextStay, not at preanim completion.
-// The room is given a decoded 5 s preanim (NotifyPreanimStarted) and a zero
+// The room is given a decoded 5 s preanim (notifyPreanimStarted) and a zero
 // TextStay, so the only thing that could delay the second message is the
 // animation. AO2 arms text_queue_timer from chat_tick regardless of anim_state
 // (../AO2-Client/src/courtroom.cpp:4332-4338).
@@ -2092,7 +2094,7 @@ func TestImmediateDoesNotHoldTheQueueForThePreanim(t *testing.T) {
 	room, _, _, _ := newCourtroomRig(t)
 	room.TextStay = 0
 	room.HandleEvent(Event{Kind: EventMessage, Message: immediatePreanimMsg("first")})
-	room.NotifyPreanimStarted(5 * time.Second) // a long, real, decoded preanim
+	room.notifyPreanimStarted(5 * time.Second) // a long, real, decoded preanim
 
 	second := immediatePreanimMsg("second")
 	second.Emote = "thinking" // distinguishable from the first message
@@ -2142,7 +2144,7 @@ func TestBlankImmediatePostSettlesWithoutWaitingForThePreanim(t *testing.T) {
 // TestImmediatePreanimTransitions): an immediate preanim that never reports done
 // (still decoding, or absent) must not leave the speaker parked on the preanim
 // base forever — PreanimTimeout releases it to idle — while a decoded long
-// preanim that DOES report its duration (NotifyPreanimStarted) still plays in
+// preanim that DOES report its duration (notifyPreanimStarted) still plays in
 // full.
 func TestImmediatePreanimBounded(t *testing.T) {
 	// Never reports done: bounded release, no permanently frozen sprite.
@@ -2161,13 +2163,13 @@ func TestImmediatePreanimBounded(t *testing.T) {
 	// A long DECODED preanim (reports its duration) plays past the plain timeout.
 	room2, _, _, _ := newCourtroomRig(t)
 	room2.HandleEvent(Event{Kind: EventMessage, Message: immediatePreanimMsg("hi")})
-	room2.NotifyPreanimStarted(5 * time.Second) // render reports a 5 s decoded preanim
+	room2.notifyPreanimStarted(5 * time.Second) // render reports a 5 s decoded preanim
 	room2.Typewriter.SkipToEnd()
 	room2.Update(DefaultPreanimTimeout + 500*time.Millisecond) // past the plain bound
 	if !room2.Scene.Speaker.PlayOnce {
 		t.Errorf("a 5 s decoded immediate preanim was cut at the plain timeout")
 	}
-	room2.NotifyPreanimDone()
+	room2.notifyPreanimDone()
 	room2.Update(time.Millisecond)
 	if room2.Scene.Speaker.PlayOnce {
 		t.Error("the reported preanim finishing must clear PlayOnce")
@@ -2178,7 +2180,7 @@ func TestImmediatePreanimBounded(t *testing.T) {
 // IMMEDIATE plays the preanim ALONGSIDE the text by parking Active on the
 // preanim base with PlayOnce. A conclusively-missing preanim would leave the
 // speaker invisible for the whole message (no one-shot ever completes, so
-// OnPreanimDone never fires) — the miss must restore the talk loop instead.
+// the room never hears it finished) — the miss must restore the talk loop instead.
 func TestMissingImmediatePreanimRestoresTalkLoop(t *testing.T) {
 	room, sess, _, _ := newCourtroomRig(t)
 	setupReadySession(t, sess)
@@ -2246,7 +2248,7 @@ func TestPreanimSettlesOnCollidedBase(t *testing.T) {
 
 	// The preanim completes → the machine must leave PhasePreanim, clear PlayOnce,
 	// and land the (collided) talk base — never freeze in PhasePreanim.
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	room.Update(time.Millisecond)
 	if room.Phase() != PhaseTalking {
 		t.Fatalf("phase after preanim done = %v, want talking (must settle despite the collision)", room.Phase())
@@ -2388,7 +2390,7 @@ func TestTypewriterInlineColors(t *testing.T) {
 	if got := tw.Text(); got != "hello world" {
 		t.Fatalf("plain Text = %q", got)
 	}
-	if s := tw.Styles(); len(s) != 1 || s[0] != (StyleRun{Len: 11, Color: ColorDefault}) {
+	if s := tw.Styles(); len(s) != 1 || s[0] != (scene.StyleRun{Len: 11, Color: ColorDefault}) {
 		t.Fatalf("plain styles = %v, want one default run of 11", s)
 	}
 
@@ -2397,7 +2399,7 @@ func TestTypewriterInlineColors(t *testing.T) {
 	if got := tw.Text(); got != "hi red white" {
 		t.Fatalf("colored Text = %q (markup must strip)", got)
 	}
-	want := []StyleRun{{Len: 3, Color: ColorDefault}, {Len: 3, Color: 2}, {Len: 6, Color: 0}}
+	want := []scene.StyleRun{{Len: 3, Color: ColorDefault}, {Len: 3, Color: 2}, {Len: 6, Color: 0}}
 	if got := tw.Styles(); len(got) != len(want) {
 		t.Fatalf("colored styles = %v, want %v", got, want)
 	} else {
@@ -2415,7 +2417,7 @@ func TestTypewriterInlineColors(t *testing.T) {
 
 	// Rainbow tag, no spurious empty default run when color is set before any text.
 	tw.Start("\\crwow")
-	if got := tw.Styles(); len(got) != 1 || got[0] != (StyleRun{Len: 3, Color: ColorRainbow}) {
+	if got := tw.Styles(); len(got) != 1 || got[0] != (scene.StyleRun{Len: 3, Color: ColorRainbow}) {
 		t.Fatalf("rainbow styles = %v, want one rainbow run of 3", got)
 	}
 
@@ -2424,7 +2426,7 @@ func TestTypewriterInlineColors(t *testing.T) {
 	if got := tw.Text(); got != "aboldx" {
 		t.Fatalf("bold/italic Text = %q, want \"aboldx\"", got)
 	}
-	bi := []StyleRun{
+	bi := []scene.StyleRun{
 		{Len: 1, Color: ColorDefault},
 		{Len: 4, Color: ColorDefault, Bold: true},
 		{Len: 1, Color: ColorDefault, Italic: true},
@@ -2445,7 +2447,7 @@ func TestTypewriterInlineColors(t *testing.T) {
 	if got := tw.Text(); got != "hi" {
 		t.Fatalf("ext-color Text = %q, want \"hi\"", got)
 	}
-	if got := tw.Styles(); len(got) != 1 || got[0] != (StyleRun{Len: 2, Color: ColorExtBase + int('p')}) {
+	if got := tw.Styles(); len(got) != 1 || got[0] != (scene.StyleRun{Len: 2, Color: ColorExtBase + int('p')}) {
 		t.Fatalf("ext-color styles = %v, want one run of 2 @ ColorExtBase+'p'", got)
 	}
 	// An undefined \c<letter> (in a-z but not a code) is kept literal, not eaten.
@@ -2480,7 +2482,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "green" {
 		t.Fatalf("toggle Text = %q, want \"green\" (backticks consumed)", got)
 	}
-	if got := tw.Styles(); len(got) != 1 || got[0] != (StyleRun{Len: 5, Color: 1}) {
+	if got := tw.Styles(); len(got) != 1 || got[0] != (scene.StyleRun{Len: 5, Color: 1}) {
 		t.Fatalf("toggle styles = %v, want one run of 5 @ colour 1", got)
 	}
 
@@ -2489,7 +2491,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "aredborc" {
 		t.Fatalf("multi-toggle Text = %q, want \"aredborc\"", got)
 	}
-	wantMT := []StyleRun{
+	wantMT := []scene.StyleRun{
 		{Len: 1, Color: ColorDefault}, {Len: 3, Color: 2}, {Len: 1, Color: ColorDefault},
 		{Len: 2, Color: 3}, {Len: 1, Color: ColorDefault},
 	}
@@ -2502,7 +2504,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "x(blue)y" {
 		t.Fatalf("pair Text = %q, want \"x(blue)y\" (brackets kept)", got)
 	}
-	wantPair := []StyleRun{
+	wantPair := []scene.StyleRun{
 		{Len: 1, Color: ColorDefault}, {Len: 6, Color: 4}, {Len: 1, Color: ColorDefault},
 	}
 	if got := tw.Styles(); !equalStyleRuns(got, wantPair) {
@@ -2523,7 +2525,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "hi unclosed" {
 		t.Fatalf("unterminated Text = %q, want \"hi unclosed\"", got)
 	}
-	wantUnc := []StyleRun{{Len: 3, Color: ColorDefault}, {Len: 8, Color: 2}}
+	wantUnc := []scene.StyleRun{{Len: 3, Color: ColorDefault}, {Len: 8, Color: 2}}
 	if got := tw.Styles(); !equalStyleRuns(got, wantUnc) {
 		t.Fatalf("unterminated styles = %v, want %v (runs to end)", got, wantUnc)
 	}
@@ -2533,7 +2535,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "abc" {
 		t.Fatalf("nested Text = %q, want \"abc\"", got)
 	}
-	wantNest := []StyleRun{{Len: 1, Color: 1}, {Len: 1, Color: 2}, {Len: 1, Color: 1}}
+	wantNest := []scene.StyleRun{{Len: 1, Color: 1}, {Len: 1, Color: 2}, {Len: 1, Color: 1}}
 	if got := tw.Styles(); !equalStyleRuns(got, wantNest) {
 		t.Fatalf("nested styles = %v, want %v (green→red→green)", got, wantNest)
 	}
@@ -2553,7 +2555,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "redgreenred" {
 		t.Fatalf("compose Text = %q, want \"redgreenred\"", got)
 	}
-	wantComp := []StyleRun{{Len: 3, Color: 2}, {Len: 5, Color: 1}, {Len: 3, Color: 2}}
+	wantComp := []scene.StyleRun{{Len: 3, Color: 2}, {Len: 5, Color: 1}, {Len: 3, Color: 2}}
 	if got := tw.Styles(); !equalStyleRuns(got, wantComp) {
 		t.Fatalf("compose styles = %v, want %v (red base, green span, back to red)", got, wantComp)
 	}
@@ -2574,7 +2576,7 @@ func TestAO2InlineColors(t *testing.T) {
 	if got := tw.Text(); got != "hello" {
 		t.Fatalf("leading ~~ Text = %q, want \"hello\" (empty toggle, no crash)", got)
 	}
-	if got := tw.Styles(); len(got) != 1 || got[0] != (StyleRun{Len: 5, Color: ColorDefault}) {
+	if got := tw.Styles(); len(got) != 1 || got[0] != (scene.StyleRun{Len: 5, Color: ColorDefault}) {
 		t.Fatalf("leading ~~ styles = %v, want one default run of 5 (no spurious red span)", got)
 	}
 }
@@ -2601,7 +2603,7 @@ func TestAO2ParseNoExtraAlloc(t *testing.T) {
 }
 
 // equalStyleRuns compares two StyleRun slices element-wise (test helper).
-func equalStyleRuns(a, b []StyleRun) bool {
+func equalStyleRuns(a, b []scene.StyleRun) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -2665,7 +2667,7 @@ func TestStripMatchesTypewriter(t *testing.T) {
 func TestHexColorRun(t *testing.T) {
 	tw := NewTypewriter()
 	tw.Start("\\c#ff8800hi")
-	if got := tw.Styles(); len(got) != 1 || got[0] != (StyleRun{Len: 2, Color: ColorHexBase + 0xff8800}) {
+	if got := tw.Styles(); len(got) != 1 || got[0] != (scene.StyleRun{Len: 2, Color: ColorHexBase + 0xff8800}) {
 		t.Fatalf("hex styles = %v, want one run of 2 @ ColorHexBase+0xff8800", got)
 	}
 	if tw.Text() != "hi" {
@@ -2686,7 +2688,7 @@ func TestHexColorRun(t *testing.T) {
 // chatbox or IC log on a current build. (A playtester seeing a literal "\cg" is
 // on a stale pre-#98 exe, which doesn't know the code and emits it verbatim.)
 func TestExtColorCodesStripped(t *testing.T) {
-	for _, code := range ExtColorCodes {
+	for _, code := range scene.ExtColorCodes {
 		in := "Objection\\c" + string(code) + "!"
 		if got := StripChatMarkup(in); got != "Objection!" {
 			t.Errorf("StripChatMarkup(%q) = %q, want %q — ext code \\c%c not stripped", in, got, "Objection!", code)
@@ -2868,7 +2870,7 @@ func TestPreanimScreenshakeAtDeadline(t *testing.T) {
 	}
 	// After the deadline: shake fires, no audible SFX.
 	room.Update(20 * time.Millisecond) // total 90ms > 80ms
-	if room.Scene.ShakeLeft != ScreenshakeDuration {
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
 		t.Errorf("preanim shake must fire at the deadline, ShakeLeft=%v", room.Scene.ShakeLeft)
 	}
 	if len(audio.sfx) != 0 {

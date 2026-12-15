@@ -12,6 +12,8 @@ package courtroom
 import (
 	"testing"
 	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // effectTick is one lifecycle step for these tests: long enough that a message
@@ -41,8 +43,8 @@ func TestBareInlineEffectFiresWithoutText(t *testing.T) {
 		wantFlash time.Duration
 		wantShake time.Duration
 	}{
-		{name: `bare \f`, text: `\f`, wantFlash: RealizationFlashDuration, wantShake: 0},
-		{name: `bare \s`, text: `\s`, wantShake: ScreenshakeDuration, wantFlash: 0},
+		{name: `bare \f`, text: `\f`, wantFlash: scene.RealizationFlashDuration, wantShake: 0},
+		{name: `bare \s`, text: `\s`, wantShake: scene.ScreenshakeDuration, wantFlash: 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -87,7 +89,7 @@ func TestBareInlineEffectFiresWithoutText(t *testing.T) {
 func TestBareInlineEffectsBothFireInOrder(t *testing.T) {
 	room := stageIC(t, `\s\f`)
 	room.Update(effectTick)
-	if room.Scene.ShakeLeft != ScreenshakeDuration || room.Scene.FlashLeft != RealizationFlashDuration {
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration || room.Scene.FlashLeft != scene.RealizationFlashDuration {
 		t.Errorf(`bare "\s\f": shake=%v flash=%v, want both armed`, room.Scene.ShakeLeft, room.Scene.FlashLeft)
 	}
 

@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -14,7 +15,7 @@ import (
 func TestBuildColorSpans(t *testing.T) {
 	def := sdl.Color{R: 1, G: 2, B: 3, A: 255}
 
-	got := buildColorSpans([]courtroom.StyleRun{
+	got := buildColorSpans([]scene.StyleRun{
 		{Len: 3, Color: courtroom.ColorDefault},
 		{Len: 2, Color: 2},
 	}, def)
@@ -29,7 +30,7 @@ func TestBuildColorSpans(t *testing.T) {
 	}
 
 	// Rainbow expands into per-rune spans (each Len 1), covering every rune.
-	rb := buildColorSpans([]courtroom.StyleRun{{Len: 4, Color: courtroom.ColorRainbow}}, def)
+	rb := buildColorSpans([]scene.StyleRun{{Len: 4, Color: courtroom.ColorRainbow}}, def)
 	if len(rb) != 4 {
 		t.Fatalf("rainbow spans = %d, want 4 per-rune", len(rb))
 	}
@@ -48,22 +49,22 @@ func TestBuildColorSpans(t *testing.T) {
 // TestSceneNeedsStyled: only non-default color OR bold/italic routes to the
 // styled raster; a plain run keeps the cheap single-color path.
 func TestSceneNeedsStyled(t *testing.T) {
-	if sceneNeedsStyled([]courtroom.StyleRun{{Len: 5, Color: courtroom.ColorDefault}}) {
+	if sceneNeedsStyled([]scene.StyleRun{{Len: 5, Color: courtroom.ColorDefault}}) {
 		t.Error("a single default run must use the plain raster")
 	}
 	if sceneNeedsStyled(nil) {
 		t.Error("no styles must use the plain raster")
 	}
-	if !sceneNeedsStyled([]courtroom.StyleRun{{Len: 2, Color: courtroom.ColorDefault}, {Len: 2, Color: 4}}) {
+	if !sceneNeedsStyled([]scene.StyleRun{{Len: 2, Color: courtroom.ColorDefault}, {Len: 2, Color: 4}}) {
 		t.Error("a palette run must route to the styled raster")
 	}
-	if !sceneNeedsStyled([]courtroom.StyleRun{{Len: 2, Color: courtroom.ColorRainbow}}) {
+	if !sceneNeedsStyled([]scene.StyleRun{{Len: 2, Color: courtroom.ColorRainbow}}) {
 		t.Error("a rainbow run must route to the styled raster")
 	}
-	if !sceneNeedsStyled([]courtroom.StyleRun{{Len: 2, Color: courtroom.ColorDefault, Bold: true}}) {
+	if !sceneNeedsStyled([]scene.StyleRun{{Len: 2, Color: courtroom.ColorDefault, Bold: true}}) {
 		t.Error("a bold run (default color) must route to the styled raster")
 	}
-	if !sceneNeedsStyled([]courtroom.StyleRun{{Len: 2, Color: courtroom.ColorDefault, Italic: true}}) {
+	if !sceneNeedsStyled([]scene.StyleRun{{Len: 2, Color: courtroom.ColorDefault, Italic: true}}) {
 		t.Error("an italic run (default color) must route to the styled raster")
 	}
 }

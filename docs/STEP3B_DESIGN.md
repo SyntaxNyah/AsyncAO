@@ -4,6 +4,7 @@ Written by an agent from `docs/STEP3B_REQUIREMENTS.md` (version 3) and `CLAUDE.m
 restructuring plan's target, then compared with it and amended on 2026-12-15; the amendments are in
 "Changes after the comparison" at the end and override the text above them. Requirement numbers are
 written R1, R2, ... and RJ1 ... for section J. Diagrams: https://claude.ai/artifact/FBfQhh37MZL7L4FCJtQs8M
+Block diagrams in the tree: `docs/STEP3B_ARCHITECTURE.md`.
 
 ## 0. What today's code does that drives this design
 
@@ -441,4 +442,16 @@ Each step ends with `go test -race ./...` passing, the client working, and the b
 - **Step 3 is one handler inside `ui`** (`handleTabEvent`, `tabevents.go`). The logs it writes are still fields of
   `sessionState`, so a separate `internal/tab` package would have to reach back into `ui`; it moves out with the logs
   in step 7, when `tab.Logs` exists.
+- **Step 4 in progress: the chat's graphics live on a pane, not a tab** — `render.StageView` wraps one `Viewport` and
+  owns the cached chat raster/animated text, its glyph cache and its cache key; `ui.pane` holds one per visible stage
+  (main, pinned, replay, editor preview), and `App.pane` follows the pass that is drawing. A parked tab therefore
+  releases its chat text and icon/emote/player page caches, and a preview or replay pass can never write into the live
+  tab's raster. `StageView.Rebind` clears every layer's animation state, held-previous sprite and sticky scenery (and
+  releases the chat text) when a pane moves to another tab or replay; it runs on tab park, room activation, pin change
+  and replay start. The IC/OOC/area wrapped-log caches and the pinned pane's own wrap cache also live on the pane, so
+  main, pinned and preview stages never share wrapped rows. Still in `ui`: the chatbox skin/showname/egg drawing, which
+  moves into `StageView.Draw` with the rest of step 4; the golden-picture check is not written yet.
+- **Step 8 is partly done early** — the theme editor preview and replay already own their panes; the scene maker preview
+  now has its own `makerPane`, and each GIF/WebP/comic export job owns a pane (`exportGraphPane`) that is released on
+  finish/cancel. They no longer borrow or mutate the live tab's viewport.
 

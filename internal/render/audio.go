@@ -9,10 +9,10 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/audio"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/mix"
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 )
 
 const (
@@ -290,17 +290,17 @@ func (a *Audio) PlayShout(base string) {
 }
 
 // PlaySFX plays an effect after delay. // AssetType: SFX
-func (a *Audio) PlaySFX(base string, delay time.Duration) courtroom.Sound {
+func (a *Audio) PlaySFX(base string, delay time.Duration) sound.Sound {
 	if base == "" || !a.enabled() {
-		return courtroom.NopSound{}
+		return sound.NopSound{}
 	}
 	return a.effects.Play(a.fetched(base), delay)
 }
 
 // PlayBlips plays base at each of the times, counted from now, in place of the blips before. // AssetType: Blip
-func (a *Audio) PlayBlips(base string, at []time.Duration) courtroom.Sound {
+func (a *Audio) PlayBlips(base string, at []time.Duration) sound.Sound {
 	if base == "" || len(at) == 0 || !a.enabled() {
-		return courtroom.NopSound{}
+		return sound.NopSound{}
 	}
 	file, _ := a.sound(base) // the courtroom fetches blips itself
 	return a.blips.Play(file, at...)
@@ -328,8 +328,8 @@ func (a *Audio) PlayModAction(action ModAction, customPath string) {
 		a.PlayFile(customPath)
 		return
 	}
-	if sound := a.modSounds[action]; sound != nil && a.enabled() {
-		a.alerts.Play(sound)
+	if snd := a.modSounds[action]; snd != nil && a.enabled() {
+		a.alerts.Play(snd)
 	}
 }
 

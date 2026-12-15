@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 func TestSessionLabel(t *testing.T) {
@@ -107,7 +108,7 @@ func TestLoadScope(t *testing.T) {
 // gone. The browser reads HISTORY — logs written by older builds that still carry
 // the runes — so the strip has to happen at read time, not just at write time.
 func TestLoadStripsTheSidechannel(t *testing.T) {
-	marker := courtroom.SpriteStyle{Glow: true}.EncodeMarker()
+	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Glow: true})
 	root := t.TempDir()
 	dir := filepath.Join(root, "miku.pizza")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

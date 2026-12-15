@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
@@ -461,19 +462,20 @@ func gridRows(h, cellH, gap int32) int32 {
 // drawEmoteImageButton draws one emotions/button<N> cell with _off art, then character icon fallbacks; reports clicks.
 func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool, label string) bool {
 	c := a.ctx
+	pn := a.drawingPane()
 	var page *render.TexturePage
 	ok := false
 	if selected {
 		on := a.urls.EmoteButton(me, i+1, true)
-		if page, ok = a.cachedPage(&a.emoteBtnOn, &a.emoteBtnOnGen, len(a.emotes), i, on); !ok {
-			a.demandAsset(&a.emoteOnAsk, len(a.emotes), i, on, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
+		if page, ok = a.cachedPage(&pn.emoteBtnOn, &pn.emoteBtnOnGen, len(a.emotes), i, on); !ok {
+			a.demandAsset(&pn.emoteOnAsk, len(a.emotes), i, on, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
 		}
 	}
 	// A selected button without _on art shows its _off art, as AO2 does (aoemotebutton.cpp:51).
 	if !ok {
 		off := a.urls.EmoteButton(me, i+1, false)
-		if page, ok = a.cachedPage(&a.emoteBtnOff, &a.emoteBtnOffGen, len(a.emotes), i, off); !ok {
-			a.demandAsset(&a.emoteAsk, len(a.emotes), i, off, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
+		if page, ok = a.cachedPage(&pn.emoteBtnOff, &pn.emoteBtnOffGen, len(a.emotes), i, off); !ok {
+			a.demandAsset(&pn.emoteAsk, len(a.emotes), i, off, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
 		}
 	}
 	if ok && len(page.Frames) > 0 {
@@ -482,10 +484,10 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 	} else {
 		// No button art (404 or still streaming): fall back to the character icon, one small image per character.
 		iconBase := a.urls.CharIcon(me)
-		if ip, iok := a.cachedPage(&a.emoteIconPages, &a.emoteIconGen, 1, 0, iconBase); iok && len(ip.Frames) > 0 {
+		if ip, iok := a.cachedPage(&pn.emoteIconPages, &pn.emoteIconGen, 1, 0, iconBase); iok && len(ip.Frames) > 0 {
 			c.copy(ip.Frames[0], nil, &btn)
 		} else {
-			pending := a.demandAsset(&a.emoteIconAsk, 1, 0, iconBase, assets.AssetTypeCharIcon) // AssetType: CharIcon
+			pending := a.demandAsset(&pn.emoteIconAsk, 1, 0, iconBase, assets.AssetTypeCharIcon) // AssetType: CharIcon
 			c.Fill(btn, ColPanel)
 			c.Border(btn, ColPanelHi)
 			if pending {
@@ -726,10 +728,11 @@ func (a *App) drawPairGhost(pv, grip sdl.Rect) {
 	// Real background behind the ghosts, from your own position; a flat fill until it streams in.
 	scenery := a.urls.PositionScenery(a.sess.Background, a.mySide(), nil)
 	base := scenery.Background
+	pn := a.drawingPane()
 	if base != a.pairBgKey {
-		a.pairBgPages, a.pairBgKey = nil, base
+		pn.pairBgPages, a.pairBgKey = nil, base
 	}
-	if page, ok := a.cachedPage(&a.pairBgPages, &a.pairBgGen, 1, 0, base); ok && len(page.Frames) > 0 {
+	if page, ok := a.cachedPage(&pn.pairBgPages, &pn.pairBgGen, 1, 0, base); ok && len(page.Frames) > 0 {
 		c.copy(page.Frames[0], nil, &pv)
 	} else {
 		c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
@@ -1025,10 +1028,10 @@ func (a *App) sendIC() {
 	curStyle := a.mySpriteStyle()
 	mex, hidden := a.styleTravels()
 	if hidden {
-		text += curStyle.EncodeChangeMarker(a.lastSentStyle)
+		text += courtroom.EncodeStyleChangeMarker(curStyle, a.lastSentStyle)
 		a.lastSentStyle = curStyle
 	} else {
-		a.lastSentStyle = courtroom.SpriteStyle{} // so the style goes out again once hidden characters are back
+		a.lastSentStyle = scene.SpriteStyle{} // so the style goes out again once hidden characters are back
 	}
 	// The additive prepend below shifts visible runes right by one but spans were indexed without it, so shift before
 	// EncodeEffectsMarker bakes them. Same predicate as the prepend; the first visible rune is unchanged until there.
@@ -1048,7 +1051,7 @@ func (a *App) sendIC() {
 	}
 	look, textEffects := "", ""
 	if mex {
-		look, textEffects = curStyle.Look(), courtroom.WriteTextEffects(text, courtroom.SentSpans(text, effectSpans))
+		look, textEffects = courtroom.StyleLook(curStyle), courtroom.WriteTextEffects(text, courtroom.SentSpans(text, effectSpans))
 	}
 	out := protocol.OutgoingMS{
 		Look:        look,
@@ -1280,7 +1283,7 @@ func (a *App) handleChatCommand(text string) bool {
 }
 
 // renderRaster rasterizes the current message; comicInk forces the default colour dark for the comic's white bubble.
-func renderRaster(a *App, sc *courtroom.Scene, wrapW int32, skinned bool, pct int, comicInk bool) (*render.MessageRaster, error) {
+func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, comicInk bool) (*render.MessageRaster, error) {
 	col := chatBaseColor(a, sc, skinned, comicInk)
 	// The theme's "message" family when declared, else the first covering font; the export passes a frame-fitted size.
 	logFont := a.messageFontFor(pct, sc.MessageText)
@@ -1315,7 +1318,7 @@ func renderRaster(a *App, sc *courtroom.Scene, wrapW int32, skinned bool, pct in
 }
 
 // centerRaster applies webAO "~~" centring (Scene.Centered) and the theme's row pitch to a freshly built raster.
-func centerRaster(m *render.MessageRaster, err error, sc *courtroom.Scene, wrapW int32, rowPitch int32) (*render.MessageRaster, error) {
+func centerRaster(m *render.MessageRaster, err error, sc *scene.Scene, wrapW int32, rowPitch int32) (*render.MessageRaster, error) {
 	if err != nil || m == nil {
 		return m, err
 	}
@@ -1329,7 +1332,7 @@ func centerRaster(m *render.MessageRaster, err error, sc *courtroom.Scene, wrapW
 
 // chatBaseColor resolves a message's default colour: the theme's "message" colour replaces only code 0, and only while
 // the theme's own skin is drawn (its colours assume that skin); comicInk forces dark ink.
-func chatBaseColor(a *App, sc *courtroom.Scene, skinned, comicInk bool) sdl.Color {
+func chatBaseColor(a *App, sc *scene.Scene, skinned, comicInk bool) sdl.Color {
 	col := render.TextColor(sc.TextColor)
 	switch {
 	case sc.TextColor != 0:
@@ -1349,7 +1352,7 @@ func chatBaseColor(a *App, sc *courtroom.Scene, skinned, comicInk bool) sdl.Colo
 const glyphCacheCap = 512
 
 // renderAnimated builds the per-glyph layout for an effects message and returns it with the glyph cache's face.
-func renderAnimated(a *App, sc *courtroom.Scene, wrapW int32, skinned bool, pct int) (*render.AnimatedText, *ttf.Font) {
+func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int) (*render.AnimatedText, *ttf.Font) {
 	col := chatBaseColor(a, sc, skinned, false)
 	// Logical face: pen positions and effect offsets are not scale-aware, so this path draws 1:1, soft above 100%.
 	font := a.messageFontFor(pct, sc.MessageText) // #39: the theme's "message" family, if it names one
@@ -1363,7 +1366,7 @@ func renderAnimated(a *App, sc *courtroom.Scene, wrapW int32, skinned bool, pct 
 
 // animColors flattens inline-colour runs into a per-rune slice; an unstyled message returns one element that
 // RasterizeAnimated clamps to. Bold and italic do not compose with effects.
-func animColors(sc *courtroom.Scene, base sdl.Color) []sdl.Color {
+func animColors(sc *scene.Scene, base sdl.Color) []sdl.Color {
 	if !sceneNeedsStyled(sc.MessageStyles) {
 		return []sdl.Color{base}
 	}
@@ -1382,7 +1385,7 @@ func animColors(sc *courtroom.Scene, base sdl.Color) []sdl.Color {
 }
 
 // toRenderEffectSpans maps courtroom spans to render spans; effect ids are equal, so this is a straight copy.
-func toRenderEffectSpans(spans []courtroom.TextEffectSpan) []render.EffectSpan {
+func toRenderEffectSpans(spans []scene.TextEffectSpan) []render.EffectSpan {
 	if len(spans) == 0 {
 		return nil
 	}
@@ -1394,7 +1397,7 @@ func toRenderEffectSpans(spans []courtroom.TextEffectSpan) []render.EffectSpan {
 }
 
 // effectsSig folds effect spans into a cache key because the effects frame is stripped from MessageRaw.
-func effectsSig(spans []courtroom.TextEffectSpan) uint64 {
+func effectsSig(spans []scene.TextEffectSpan) uint64 {
 	const fnvOffset, fnvPrime = 1469598103934665603, 1099511628211
 	h := uint64(fnvOffset)
 	for _, s := range spans {
@@ -1406,7 +1409,7 @@ func effectsSig(spans []courtroom.TextEffectSpan) uint64 {
 }
 
 // sceneNeedsStyled reports whether any style run has a non-default colour, bold or italic (multi-span raster).
-func sceneNeedsStyled(styles []courtroom.StyleRun) bool {
+func sceneNeedsStyled(styles []scene.StyleRun) bool {
 	for _, s := range styles {
 		if s.Color != courtroom.ColorDefault || s.Bold || s.Italic {
 			return true
@@ -1563,7 +1566,7 @@ var chatRainbow = []sdl.Color{
 }
 
 // buildColorSpans resolves style runs into render spans; rainbow expands into per-rune spans across the message.
-func buildColorSpans(styles []courtroom.StyleRun, def sdl.Color) []render.ColorSpan {
+func buildColorSpans(styles []scene.StyleRun, def sdl.Color) []render.ColorSpan {
 	out := make([]render.ColorSpan, 0, len(styles))
 	rb := 0
 	for _, s := range styles {

@@ -1,6 +1,10 @@
 package courtroom
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+)
 
 // TestSpriteStyleOutlineWire pins #8's backward-compatible payload extension: outline +
 // drop-shadow round-trip (a v2 frame), a plain style still emits the original 9-byte frame,
@@ -8,8 +12,8 @@ import "testing"
 // edit can't silently break mixed-build compatibility.
 func TestSpriteStyleOutlineWire(t *testing.T) {
 	// v2 round-trip: the new flags survive alongside a base field.
-	s := SpriteStyle{Tint: true, R: 10, G: 20, B: 30, Outline: true, DropShadow: true, Glitch: true}
-	got, clean := DecodeSpriteStyle("hi" + s.EncodeMarker())
+	s := scene.SpriteStyle{Tint: true, R: 10, G: 20, B: 30, Outline: true, DropShadow: true, Glitch: true}
+	got, clean := DecodeSpriteStyle("hi" + EncodeStyleMarker(s))
 	if clean != "hi" {
 		t.Fatalf("clean = %q, want hi", clean)
 	}
@@ -19,15 +23,15 @@ func TestSpriteStyleOutlineWire(t *testing.T) {
 
 	// A style with NO outline/shadow must still encode the original 9-byte frame (so older
 	// clients + existing behaviour are untouched).
-	plain := SpriteStyle{Glow: true}
-	if len(plain.payloadBytes()) != spriteStyleBytes {
-		t.Errorf("plain payload = %d bytes, want %d (no flags2 appended)", len(plain.payloadBytes()), spriteStyleBytes)
+	plain := scene.SpriteStyle{Glow: true}
+	if len(stylePayloadBytes(plain)) != spriteStyleBytes {
+		t.Errorf("plain payload = %d bytes, want %d (no flags2 appended)", len(stylePayloadBytes(plain)), spriteStyleBytes)
 	}
-	if g, _ := DecodeSpriteStyle("x" + plain.EncodeMarker()); g != plain {
+	if g, _ := DecodeSpriteStyle("x" + EncodeStyleMarker(plain)); g != plain {
 		t.Errorf("plain round-trip changed: %+v", g)
 	}
-	if len(s.payloadBytes()) != spriteStyleBytesV2 {
-		t.Errorf("outline payload = %d bytes, want %d", len(s.payloadBytes()), spriteStyleBytesV2)
+	if len(stylePayloadBytes(s)) != spriteStyleBytesV2 {
+		t.Errorf("outline payload = %d bytes, want %d", len(stylePayloadBytes(s)), spriteStyleBytesV2)
 	}
 
 	// Hand-built v1 (9 bytes) decodes WITHOUT outline/shadow; v1+flags2 (10 bytes) decodes

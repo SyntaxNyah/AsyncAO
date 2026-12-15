@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
@@ -318,7 +319,7 @@ func (a *App) pollThemeApply() {
 	a.pushRealizationToRoom()
 	a.themeMsgCol, a.themeHasMsg = res.msgCol, res.hasMsg
 	a.themeNameCol, a.themeHasName = res.nameCol, res.hasName
-	a.rasterText = "" // re-raster the current message with theme colors
+	a.stage().InvalidateChatText() // re-raster the current message with theme colors
 	a.themeAppliedName = res.name
 	// Re-resolve only on a change, so a same-font theme switch doesn't re-kick the off-thread font read.
 	if a.themeFontFile != res.fontPath {
@@ -359,8 +360,7 @@ func (a *App) pollThemeApply() {
 	}
 	// Pinned uploads can evict emote-button art from T1; force a fresh demand so the grid heals at once
 	// rather than after demandAsset's retry window (pollCharINI does the same).
-	a.emoteBtnOff, a.emoteBtnOn, a.emoteIconPages = nil, nil, nil
-	a.emoteAsk, a.emoteOnAsk, a.emoteIconAsk = nil, nil, nil
+	a.drawingPane().clearEmotePages()
 	// Last: it needs the landed geometry and a resize is disruptive; no-op unless a user pick armed this generation.
 	a.maybeResizeToThemeDesign(res.gen)
 	// Also one-shot: the editor can only open over a theme that has applied, which is this landing.
@@ -690,7 +690,7 @@ func (a *App) spriteFX() render.SpriteFX {
 	if a.d.Prefs.Load().DisableEffects {
 		// The master off-switch keeps UserScaling:
 		// it sets how big a sprite is drawn, and zeroing it would resize every character.
-		return render.SpriteFX{UserScaling: courtroom.ScalingMode(a.d.Prefs.SpriteScalingMode())}
+		return render.SpriteFX{UserScaling: scene.ScalingMode(a.d.Prefs.SpriteScalingMode())}
 	}
 	fx := render.SpriteFX{
 		Rainbow:         a.d.Prefs.Load().RainbowSprites,
@@ -714,7 +714,7 @@ func (a *App) spriteFX() render.SpriteFX {
 		BreathAmp:       a.d.Prefs.Load().BreathAmp(),
 		BreathSpeed:     a.d.Prefs.Load().BreathSpeed(),
 		ReflectStrength: a.d.Prefs.Load().ReflectStrength(),
-		UserScaling:     courtroom.ScalingMode(a.d.Prefs.SpriteScalingMode()), // #21 label 15: Auto defers to char.ini, then to the enlarging rule
+		UserScaling:     scene.ScalingMode(a.d.Prefs.SpriteScalingMode()), // #21 label 15: Auto defers to char.ini, then to the enlarging rule
 	}
 	if fx.Solid && !fx.Rainbow { // colour only matters for the solid wash, and rainbow wins
 		rgb := a.d.Prefs.Load().SpriteTintColorRGB()
@@ -762,7 +762,7 @@ func (a *App) applySpriteOverridesTo(room *courtroom.Courtroom) {
 	if hideDesk {
 		sc.ShowDesk = false // hide-desk option (Settings toggle)
 	}
-	for _, layer := range [...]*courtroom.SpriteLayer{&sc.Speaker, &sc.Pair} {
+	for _, layer := range [...]*scene.SpriteLayer{&sc.Speaker, &sc.Pair} {
 		if layer.Name == "" {
 			continue
 		}
@@ -804,7 +804,7 @@ func (a *App) healScenery() {
 
 // healSpriteLayer re-demands one visible sprite layer evicted from T1, through courtroom.SpriteHealAlts,
 // paced per layer.
-func (a *App) healSpriteLayer(layer *courtroom.SpriteLayer, askBase *string, askAt *time.Time, now time.Time) {
+func (a *App) healSpriteLayer(layer *scene.SpriteLayer, askBase *string, askAt *time.Time, now time.Time) {
 	if !layer.Visible || layer.Active == "" {
 		return
 	}
@@ -835,7 +835,7 @@ type icEntry struct {
 	// text still pairs one log row with every message the log collapsed.
 	speechExtra int
 	// styles holds inline-colour runs over the body; bodyRuneStart is the rune offset of the body within text.
-	styles        []courtroom.StyleRun
+	styles        []scene.StyleRun
 	bodyRuneStart int
 }
 

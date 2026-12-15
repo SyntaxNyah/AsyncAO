@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 const viewTestStep = 10 * time.Millisecond
@@ -96,5 +97,36 @@ func TestHiddenWipeClearsTheEarlierMessage(t *testing.T) {
 	room.SetView(ViewAudible)
 	if room.Scene.Speaker.Visible {
 		t.Error("the message from before the wipe came back on stage")
+	}
+}
+
+// What the drawing reports reaches the room through Apply: a finished preanim moves the message on to talking.
+func TestApplyFinishesThePreanim(t *testing.T) {
+	room, sess, _, _ := newCourtroomRig(t)
+	setupReadySession(t, sess)
+	fields := []string{
+		"1", "intro", "Phoenix", "normal", "Take that!", "def", "0",
+		"1", // EMOTE_MOD preanim
+		"0", "0", "0", "0", "0", "0", "0",
+		"", "-1", "", "", "0", "0", "0",
+		"0",
+	}
+	msg, err := protocol.ParseMS(fields, sess.Features, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	room.HandleEvent(Event{Kind: EventMessage, Message: msg})
+	if room.Phase() != PhasePreanim {
+		t.Fatalf("phase = %v, want preanim", room.Phase())
+	}
+	room.Apply(scene.Feedback{})
+	room.Update(time.Millisecond)
+	if room.Phase() != PhasePreanim {
+		t.Fatal("empty feedback ended the preanim")
+	}
+	room.Apply(scene.Feedback{PreanimDone: true})
+	room.Update(time.Millisecond)
+	if room.Phase() != PhaseTalking {
+		t.Errorf("phase after a finished preanim = %v, want talking", room.Phase())
 	}
 }

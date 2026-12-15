@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // The values of a MEX packet, which says how the character and the text of the next message look. docs/PROTOCOL.md has
@@ -24,21 +26,21 @@ const (
 	hexBase     = 16
 )
 
-var lookFilters = map[VariantEffect]string{
-	VariantGrayscale: "grayscale", VariantInvert: "invert", VariantSepia: "sepia", VariantPosterize: "posterize",
-	VariantRedscale: "red", VariantGreenscale: "green", VariantBluescale: "blue", VariantSolarize: "solarize",
-	VariantThreshold: "threshold", VariantDuotone: "duotone", VariantWarm: "warm", VariantCool: "cool",
-	VariantNeon: "neon", VariantInfrared: "infrared", VariantPixelArt: "pixelart",
+var lookFilters = map[scene.VariantEffect]string{
+	scene.VariantGrayscale: "grayscale", scene.VariantInvert: "invert", scene.VariantSepia: "sepia", scene.VariantPosterize: "posterize",
+	scene.VariantRedscale: "red", scene.VariantGreenscale: "green", scene.VariantBluescale: "blue", scene.VariantSolarize: "solarize",
+	scene.VariantThreshold: "threshold", scene.VariantDuotone: "duotone", scene.VariantWarm: "warm", scene.VariantCool: "cool",
+	scene.VariantNeon: "neon", scene.VariantInfrared: "infrared", scene.VariantPixelArt: "pixelart",
 }
 
 // Both run parallel to their constants; a drawn path and no motion have no name.
 var (
-	lookMotions  = [MotionCount]string{"", "orbit", "bounce", "sway", "drift", "shake", "spiral", "pendulum"}
-	lookGlitches = [GlitchModeCount]string{"classic", "heavy", "torn", "static", "echo"}
+	lookMotions  = [scene.MotionCount]string{"", "orbit", "bounce", "sway", "drift", "shake", "spiral", "pendulum"}
+	lookGlitches = [scene.GlitchModeCount]string{"classic", "heavy", "torn", "static", "echo"}
 )
 
-// Look writes the style as the look of a MEX, "" when it does nothing.
-func (s SpriteStyle) Look() string {
+// StyleLook writes the style as the look of a MEX, "" when it does nothing.
+func StyleLook(s scene.SpriteStyle) string {
 	if !s.Active() {
 		return ""
 	}
@@ -49,7 +51,7 @@ func (s SpriteStyle) Look() string {
 		}
 	}
 	percent := func(name string, value uint8) {
-		add(value != 0 && value != percentMax, name+"="+strconv.Itoa(int(value)))
+		add(value != 0 && value != scene.PercentMax, name+"="+strconv.Itoa(int(value)))
 	}
 	add(s.Tint, "tint="+fmt.Sprintf(extrasColor, s.R, s.G, s.B))
 	filter := lookFilters[s.Variant()]
@@ -72,13 +74,13 @@ func (s SpriteStyle) Look() string {
 		add(s.Outline, outline)
 	}
 	switch {
-	case s.PathLen >= 2 && s.PathLen <= maxPathPoints:
+	case s.PathLen >= 2 && s.PathLen <= scene.MaxPathPoints:
 		add(true, "path="+fmt.Sprintf("%02x", s.Path[:s.PathLen]))
-	case s.Motion != MotionNone && s.Motion < MotionCount:
+	case s.Motion != scene.MotionNone && s.Motion < scene.MotionCount:
 		add(true, "motion="+lookMotions[s.Motion])
 	}
 	if s.Glitch {
-		glitch := "glitch=" + lookGlitches[min(s.GlitchMode, GlitchModeCount-1)]
+		glitch := "glitch=" + lookGlitches[min(s.GlitchMode, scene.GlitchModeCount-1)]
 		ghosts := [...]uint8{s.GlitchAR, s.GlitchAG, s.GlitchAB, s.GlitchBR, s.GlitchBG, s.GlitchBB}
 		if ghosts != [len(ghosts)]uint8{} {
 			glitch += fmt.Sprintf("."+extrasColor+"."+extrasColor, ghosts[0], ghosts[1], ghosts[2], ghosts[3], ghosts[4], ghosts[5])
@@ -89,25 +91,25 @@ func (s SpriteStyle) Look() string {
 }
 
 // ParseLook reads the look of a MEX.
-func ParseLook(look string) SpriteStyle {
-	var s SpriteStyle
+func ParseLook(look string) scene.SpriteStyle {
+	var s scene.SpriteStyle
 	for look != "" {
 		var option string
 		option, look, _ = strings.Cut(look, extrasSeparator)
 		name, value, _ := strings.Cut(option, "=")
-		s.setLook(name, value)
+		setStyleLook(&s, name, value)
 	}
 	return s
 }
 
-func (s *SpriteStyle) setLook(name, value string) {
+func setStyleLook(s *scene.SpriteStyle, name, value string) {
 	switch name {
 	case "tint":
 		s.R, s.G, s.B, s.Tint = lookColor(value)
 	case "filter":
 		for filter, known := range lookFilters {
 			if known == value {
-				s.setFilter(filter)
+				setStyleFilter(s, filter)
 			}
 		}
 	case "split":
@@ -118,15 +120,15 @@ func (s *SpriteStyle) setLook(name, value string) {
 	case "rainbow":
 		s.HueCycle = true
 	case "opacity":
-		s.Opacity = lookNumber(value, minVisibleOpacity, percentMax)
+		s.Opacity = lookNumber(value, scene.MinVisibleOpacity, scene.PercentMax)
 	case "brightness":
-		s.Brightness = lookNumber(value, minStyleBrightness, maxStyleBrightness)
+		s.Brightness = lookNumber(value, scene.MinStyleBrightness, scene.MaxStyleBrightness)
 	case "scale":
-		s.Scale = lookNumber(value, minStyleScale, maxStyleScale)
+		s.Scale = lookNumber(value, scene.MinStyleScale, scene.MaxStyleScale)
 	case "rotate":
 		if degrees, err := strconv.Atoi(value); err == nil {
-			degrees = min(max(degrees, 0), degreesPerTurn-1)
-			s.Rotation = uint8(int(math.Round(float64(degrees)*rotationSteps/degreesPerTurn)) % rotationSteps)
+			degrees = min(max(degrees, 0), scene.DegreesPerTurn-1)
+			s.Rotation = uint8(int(math.Round(float64(degrees)*scene.RotationSteps/scene.DegreesPerTurn)) % scene.RotationSteps)
 		}
 	case "mirror":
 		s.FlipH = true
@@ -146,33 +148,33 @@ func (s *SpriteStyle) setLook(name, value string) {
 			s.Motion = uint8(at)
 		}
 	case "path":
-		s.setPath(value)
+		setStylePath(s, value)
 	case "glitch":
-		s.setGlitch(value)
+		setStyleGlitch(s, value)
 	}
 }
 
-func (s *SpriteStyle) setFilter(filter VariantEffect) {
+func setStyleFilter(s *scene.SpriteStyle, filter scene.VariantEffect) {
 	switch filter {
-	case VariantGrayscale:
+	case scene.VariantGrayscale:
 		s.Grayscale = true
-	case VariantInvert:
+	case scene.VariantInvert:
 		s.Invert = true
-	case VariantSepia:
+	case scene.VariantSepia:
 		s.Sepia = true
-	case VariantPosterize:
+	case scene.VariantPosterize:
 		s.Posterize = true
 	default:
 		s.Restyle = uint8(filter)
 	}
 }
 
-func (s *SpriteStyle) setPath(points string) {
+func setStylePath(s *scene.SpriteStyle, points string) {
 	n := len(points) / pathPointDigits
-	if len(points)%pathPointDigits != 0 || n < 2 || n > maxPathPoints {
+	if len(points)%pathPointDigits != 0 || n < 2 || n > scene.MaxPathPoints {
 		return
 	}
-	var path [maxPathPoints]uint8
+	var path [scene.MaxPathPoints]uint8
 	for i := range n {
 		point, err := strconv.ParseUint(points[i*pathPointDigits:(i+1)*pathPointDigits], hexBase, 8)
 		if err != nil {
@@ -183,7 +185,7 @@ func (s *SpriteStyle) setPath(points string) {
 	s.Path, s.PathLen = path, uint8(n)
 }
 
-func (s *SpriteStyle) setGlitch(value string) {
+func setStyleGlitch(s *scene.SpriteStyle, value string) {
 	s.Glitch = true
 	mode, colors, _ := strings.Cut(value, ".")
 	if at := slices.Index(lookGlitches[:], mode); at > 0 {
@@ -214,7 +216,7 @@ func lookNumber(text string, least, most int) uint8 {
 
 // WriteTextEffects writes spans over the text of an MS as the text effects of a MEX. They don't count spaces at the
 // start, as servers may take those away.
-func WriteTextEffects(text string, spans []TextEffectSpan) string {
+func WriteTextEffects(text string, spans []scene.TextEffectSpan) string {
 	spaces := leadingSpaces(text)
 	var effects []string
 	for _, span := range spans {
@@ -227,12 +229,12 @@ func WriteTextEffects(text string, spans []TextEffectSpan) string {
 }
 
 // ReadTextEffects reads the text effects of a MEX as spans over the text of its MS.
-func ReadTextEffects(effects, text string) []TextEffectSpan {
+func ReadTextEffects(effects, text string) []scene.TextEffectSpan {
 	if effects == "" {
 		return nil
 	}
 	spaces, size := leadingSpaces(text), utf8.RuneCountInString(text)
-	var spans []TextEffectSpan
+	var spans []scene.TextEffectSpan
 	for effects != "" && len(spans) < maxEffectSpans {
 		var effect string
 		effect, effects, _ = strings.Cut(effects, extrasSeparator)
@@ -247,7 +249,7 @@ func ReadTextEffects(effects, text string) []TextEffectSpan {
 			continue
 		}
 		start += spaces
-		spans = append(spans, TextEffectSpan{Start: start, Len: min(length, size-start), Effect: id})
+		spans = append(spans, scene.TextEffectSpan{Start: start, Len: min(length, size-start), Effect: id})
 	}
 	return spans
 }
@@ -266,7 +268,7 @@ func effectName(effect uint8) string {
 }
 
 // DisplaySpans turns spans over the text of an MS into spans over what shows of it, without color codes and other markup.
-func DisplaySpans(text string, spans []TextEffectSpan) []TextEffectSpan {
+func DisplaySpans(text string, spans []scene.TextEffectSpan) []scene.TextEffectSpan {
 	if len(spans) == 0 {
 		return nil
 	}
@@ -274,11 +276,11 @@ func DisplaySpans(text string, spans []TextEffectSpan) []TextEffectSpan {
 	shown := func(at int) int {
 		return utf8.RuneCountInString(StripChatMarkup(string(runes[:min(at, len(runes))])))
 	}
-	display := make([]TextEffectSpan, 0, len(spans))
+	display := make([]scene.TextEffectSpan, 0, len(spans))
 	for _, span := range spans {
 		start, end := shown(span.Start), shown(span.Start+span.Len)
 		if end > start {
-			display = append(display, TextEffectSpan{Start: start, Len: end - start, Effect: span.Effect})
+			display = append(display, scene.TextEffectSpan{Start: start, Len: end - start, Effect: span.Effect})
 		}
 	}
 	return display
@@ -286,7 +288,7 @@ func DisplaySpans(text string, spans []TextEffectSpan) []TextEffectSpan {
 
 // SentSpans turns spans over what shows of a text into spans over the text itself, color codes and other markup
 // included, as a MEX counts them.
-func SentSpans(text string, display []TextEffectSpan) []TextEffectSpan {
+func SentSpans(text string, display []scene.TextEffectSpan) []scene.TextEffectSpan {
 	if len(display) == 0 {
 		return nil
 	}
@@ -296,12 +298,12 @@ func SentSpans(text string, display []TextEffectSpan) []TextEffectSpan {
 	for i := range runes {
 		shown[i+1] = utf8.RuneCountInString(StripChatMarkup(string(runes[:i+1])))
 	}
-	sent := make([]TextEffectSpan, 0, len(display))
+	sent := make([]scene.TextEffectSpan, 0, len(display))
 	for _, span := range display {
 		start := sort.Search(len(runes), func(i int) bool { return shown[i+1] > span.Start })
 		end := sort.SearchInts(shown, span.Start+span.Len)
 		if end > start {
-			sent = append(sent, TextEffectSpan{Start: start, Len: end - start, Effect: span.Effect})
+			sent = append(sent, scene.TextEffectSpan{Start: start, Len: end - start, Effect: span.Effect})
 		}
 	}
 	return sent

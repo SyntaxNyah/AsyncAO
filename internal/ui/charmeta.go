@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -43,7 +44,7 @@ type charMeta struct {
 	// (courtroom.cpp:4175).
 	realization string
 	// scaling is [Options] scaling, the texture filter this character asks for (get_scaling); ScalingAuto until set.
-	scaling courtroom.ScalingMode
+	scaling scene.ScalingMode
 	// showname is get_showname's answer: [Options] showname, the folder name, or "" for needs_showname=false
 	// (courtroom.ShownameOrFolder). Empty is a legitimate answer, so check done, not showname != "".
 	showname string
@@ -65,7 +66,7 @@ type charMetaFetch struct {
 	realization string
 	showname    string
 	idle        string
-	scaling     courtroom.ScalingMode
+	scaling     scene.ScalingMode
 	chatMsgRGB  theme.RGB
 	chatMsgHas  bool
 	chatNameRGB theme.RGB
@@ -274,7 +275,7 @@ func (r roomAssetResolver) AudioReady(base string) bool { return r.a.d.Audio.Has
 
 // SpriteScaling is the speaker's char.ini [Options] scaling= request; auto until the fetch lands, and the renderer's
 // geometry rule covers the gap.
-func (r roomAssetResolver) SpriteScaling(charName string) courtroom.ScalingMode {
+func (r roomAssetResolver) SpriteScaling(charName string) scene.ScalingMode {
 	return r.meta(charName).scaling
 }
 

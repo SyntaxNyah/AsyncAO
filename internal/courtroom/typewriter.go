@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 const (
@@ -61,12 +62,9 @@ const (
 	ColorHexBase = 0x2000
 )
 
-// ExtColorCodes lists consumed `\c<letter>` codes; 'r' is rainbow, and 'b', 'i', 'c' stay clear of other markup.
-const ExtColorCodes = "pmtlgokv"
-
 // isExtColorCode reports a consumed letter; the ASCII guard stops a non-ASCII rune's low byte matching.
 func isExtColorCode(r rune) bool {
-	return r >= 'a' && r <= 'z' && strings.IndexByte(ExtColorCodes, byte(r)) >= 0
+	return r >= 'a' && r <= 'z' && strings.IndexByte(scene.ExtColorCodes, byte(r)) >= 0
 }
 
 // ao2Markup is one AO2 colour delimiter; these stay in the sent text, so others render the colour. From AO2-Client:
@@ -252,22 +250,14 @@ func parsePauseDuration(rs []rune, at int) (ms, digits int) {
 	return n, pos - at
 }
 
-// StyleRun styles a span of the clean runes; runs partition the message. A literal AO2 delimiter needs a leading `\`.
-type StyleRun struct {
-	Len    int  // clean runes covered
-	Color  int  // palette index, ColorDefault / ColorRainbow, or ColorExtBase+code
-	Bold   bool // \b
-	Italic bool // \i
-}
-
 // Typewriter reveals text at AO cadence and schedules blips; rasterizing and audio live elsewhere.
 type Typewriter struct {
 	runes    []rune
-	delays   []time.Duration // AO2's msg_delay of each rune, by its speed step
-	waits    []time.Duration // how long after the rune before each one appears; the first does at once
-	styles   []StyleRun      // inline-color runs over runes (partition, in order)
-	effects  []EffectMark    // inline \s/\f screen-effect marks, in reveal order
-	midMarks []MidEmoteMark  // inline <e:...>/<s:...> markers, in reveal order
+	delays   []time.Duration  // AO2's msg_delay of each rune, by its speed step
+	waits    []time.Duration  // how long after the rune before each one appears; the first does at once
+	styles   []scene.StyleRun // inline-color runs over runes (partition, in order)
+	effects  []EffectMark     // inline \s/\f screen-effect marks, in reveal order
+	midMarks []MidEmoteMark   // inline <e:...>/<s:...> markers, in reveal order
 
 	visible      int
 	accumulator  time.Duration
@@ -332,7 +322,7 @@ func (t *Typewriter) startJoined(prefix, message string) {
 	// flush closes the current run; each run has one (color, bold, italic).
 	flush := func() {
 		if runLen > 0 {
-			t.styles = append(t.styles, StyleRun{Len: runLen, Color: color, Bold: bold, Italic: italic})
+			t.styles = append(t.styles, scene.StyleRun{Len: runLen, Color: color, Bold: bold, Italic: italic})
 			runLen = 0
 		}
 	}
@@ -570,7 +560,7 @@ func StripChatMarkup(message string) string {
 func (t *Typewriter) Text() string { return string(t.runes) }
 
 // Styles returns the inline-color runs (read-only).
-func (t *Typewriter) Styles() []StyleRun { return t.styles }
+func (t *Typewriter) Styles() []scene.StyleRun { return t.styles }
 
 func (t *Typewriter) Visible() int { return t.visible }
 

@@ -8,7 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -68,14 +68,14 @@ func readWindow(t *testing.T, ren *sdl.Renderer) []byte {
 }
 
 // renderOnce clears the window and draws scene through v at the render scale.
-func renderOnce(t *testing.T, ren *sdl.Renderer, v *Viewport, scene *courtroom.Scene, vp sdl.Rect, scale float32) []byte {
+func renderOnce(t *testing.T, ren *sdl.Renderer, v *Viewport, sc *scene.Scene, vp sdl.Rect, scale float32) []byte {
 	t.Helper()
 	_ = ren.SetScale(1, 1)
 	_ = ren.SetDrawColor(0, 0, 0, channelMax)
 	_ = ren.Clear()
 	_ = ren.SetScale(scale, scale)
-	v.Update(scene, 0)
-	v.Render(ren, scene, vp)
+	v.Update(sc, 0)
+	v.Render(ren, sc, vp)
 	_ = ren.SetScale(1, 1)
 	return readWindow(t, ren)
 }
@@ -127,8 +127,8 @@ func TestPrescaledDrawMatchesDirectDraw(t *testing.T) {
 	}
 	full := sdl.Rect{X: 0, Y: 0, W: prescaleWinW, H: prescaleWinH}
 	small := sdl.Rect{X: 40, Y: 30, W: 400, H: 300}
-	scene := &courtroom.Scene{BackgroundBase: "bg",
-		Speaker: courtroom.SpriteLayer{Active: "spk", Visible: true}}
+	sc := &scene.Scene{BackgroundBase: "bg",
+		Speaker: scene.SpriteLayer{Active: "spk", Visible: true}}
 	steps := []struct {
 		name  string
 		edit  func()
@@ -136,24 +136,24 @@ func TestPrescaledDrawMatchesDirectDraw(t *testing.T) {
 		scale float32
 	}{
 		{"first draw", func() {}, full, 1},
-		{"mirrored", func() { scene.Speaker.Flip = true }, full, 1},
+		{"mirrored", func() { sc.Speaker.Flip = true }, full, 1},
 		{"reflection", func() {
 			cached.SetSpriteFX(SpriteFX{Reflection: true, ReflectStrength: prescaleReflectStrength})
 		}, full, 1},
 		{"render scale", func() {}, small, 1.5},
 		{"smaller stage", func() {}, small, 1},
-		{"another sprite", func() { scene.Speaker.Active = "other" }, small, 1},
+		{"another sprite", func() { sc.Speaker.Active = "other" }, small, 1},
 		{"dimmed pair", func() {
-			scene.PairActive = true
-			scene.Pair = courtroom.SpriteLayer{Active: "pair", Visible: true, OffsetX: 20}
+			sc.PairActive = true
+			sc.Pair = scene.SpriteLayer{Active: "pair", Visible: true, OffsetX: 20}
 			cached.SetSpriteFX(SpriteFX{Spotlight: true, SpotlightLevel: 1})
 		}, full, 1},
 	}
 	for _, st := range steps {
 		st.edit()
 		direct := &Viewport{store: store, fx: cached.fx}
-		want := renderOnce(t, ren, direct, scene, st.vp, st.scale)
-		got := renderOnce(t, ren, cached, scene, st.vp, st.scale)
+		want := renderOnce(t, ren, direct, sc, st.vp, st.scale)
+		got := renderOnce(t, ren, cached, sc, st.vp, st.scale)
 		if pct := offPct(got, want); pct > prescaleMaxOffPct {
 			t.Errorf("%s: %d%% of pixels differ from a direct draw", st.name, pct)
 		}
@@ -182,22 +182,22 @@ func TestCoversStage(t *testing.T) {
 	}
 	vp := sdl.Rect{X: 0, Y: 0, W: prescaleWinW, H: prescaleWinH}
 	cases := []struct {
-		name  string
-		scene courtroom.Scene
-		want  bool
+		name string
+		sc   scene.Scene
+		want bool
 	}{
-		{"opaque and filling", courtroom.Scene{BackgroundBase: "opaque"}, true},
-		{"translucent", courtroom.Scene{BackgroundBase: "translucent"}, false},
-		{"narrower than the stage", courtroom.Scene{BackgroundBase: "narrow"}, false},
-		{"narrow but stretched", courtroom.Scene{BackgroundBase: "narrow", SceneryStretch: true}, true},
-		{"shaking", courtroom.Scene{BackgroundBase: "opaque", ShakeLeft: time.Second}, false},
-		{"not loaded", courtroom.Scene{BackgroundBase: "missing"}, false},
-		{"no background", courtroom.Scene{}, false},
+		{"opaque and filling", scene.Scene{BackgroundBase: "opaque"}, true},
+		{"translucent", scene.Scene{BackgroundBase: "translucent"}, false},
+		{"narrower than the stage", scene.Scene{BackgroundBase: "narrow"}, false},
+		{"narrow but stretched", scene.Scene{BackgroundBase: "narrow", SceneryStretch: true}, true},
+		{"shaking", scene.Scene{BackgroundBase: "opaque", ShakeLeft: time.Second}, false},
+		{"not loaded", scene.Scene{BackgroundBase: "missing"}, false},
+		{"no background", scene.Scene{}, false},
 	}
 	for _, tc := range cases {
 		v := NewViewport(store, false)
-		v.Update(&tc.scene, 0)
-		if got := v.CoversStage(&tc.scene, vp); got != tc.want {
+		v.Update(&tc.sc, 0)
+		if got := v.CoversStage(&tc.sc, vp); got != tc.want {
 			t.Errorf("%s: CoversStage = %v, want %v", tc.name, got, tc.want)
 		}
 	}

@@ -1,6 +1,10 @@
 package courtroom
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
+)
 
 // TestParseAOLoopSidecarMatchesCanonLineOrder pins the SINGLE-FORWARD-PASS,
 // order-dependent contract at the heart of the parser (aomusicplayer.cpp:71-123):
@@ -10,7 +14,7 @@ import "testing"
 // second it actually is — the fatal-flaw regression this test exists to catch.
 func TestParseAOLoopSidecarMatchesCanonLineOrder(t *testing.T) {
 	data := []byte("loop_start=44100\nseconds=true\n")
-	pts, ok := ParseAOLoopSidecar(data, 44100)
+	pts, ok := sound.ParseAOLoopSidecar(data, 44100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -26,7 +30,7 @@ func TestParseAOLoopSidecarMatchesCanonLineOrder(t *testing.T) {
 // default of 0 — never against the 50 that loop_start is set to two lines later.
 func TestParseAOLoopSidecarLoopLengthIsOrderDependent(t *testing.T) {
 	data := []byte("loop_length=100\nloop_start=50\n")
-	pts, ok := ParseAOLoopSidecar(data, 1) // sampleRate=1: samples convert 1:1 to seconds
+	pts, ok := sound.ParseAOLoopSidecar(data, 1) // sampleRate=1: samples convert 1:1 to seconds
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -45,7 +49,7 @@ func TestParseAOLoopSidecarLoopLengthIsOrderDependent(t *testing.T) {
 // a wildly different legacy sample count must not survive.
 func TestSecFormsWinOutrightOverLegacyKeysForTheSameBound(t *testing.T) {
 	data := []byte("loop_start=999999\nloop_start_sec=1.5\n")
-	pts, ok := ParseAOLoopSidecar(data, 44100)
+	pts, ok := sound.ParseAOLoopSidecar(data, 44100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -61,7 +65,7 @@ func TestSecFormsWinOutrightOverLegacyKeysForTheSameBound(t *testing.T) {
 // at 44100Hz (a tiny fraction of a second), never 1.0 second outright.
 func TestBareLoopStartIsNeverMistakenForSeconds(t *testing.T) {
 	data := []byte("loop_start=1\n")
-	pts, ok := ParseAOLoopSidecar(data, 44100)
+	pts, ok := sound.ParseAOLoopSidecar(data, 44100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -79,7 +83,7 @@ func TestBareLoopStartIsNeverMistakenForSeconds(t *testing.T) {
 // never any duration-scaled value.
 func TestBareFractionStaysSamplesNeverAPercentageOfDuration(t *testing.T) {
 	data := []byte("loop_start=0.25\n")
-	pts, ok := ParseAOLoopSidecar(data, 44100)
+	pts, ok := sound.ParseAOLoopSidecar(data, 44100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -99,7 +103,7 @@ func TestBareFractionStaysSamplesNeverAPercentageOfDuration(t *testing.T) {
 // 1.0 or 4.0 here, never the correct 2.0.
 func TestSampleModeNeverInheritsAO2sChannelMultiplier(t *testing.T) {
 	data := []byte("loop_start=88200\n")
-	pts, ok := ParseAOLoopSidecar(data, 44100)
+	pts, ok := sound.ParseAOLoopSidecar(data, 44100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -116,7 +120,7 @@ func TestSampleModeNeverInheritsAO2sChannelMultiplier(t *testing.T) {
 // case because no real file can already depend on their exact spelling.
 func TestLegacyKeysAreCaseSensitiveConvenienceKeysAreNot(t *testing.T) {
 	data := []byte("Loop_Start=100\nloop_start_SEC=2.5\n")
-	pts, ok := ParseAOLoopSidecar(data, 1)
+	pts, ok := sound.ParseAOLoopSidecar(data, 1)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -136,7 +140,7 @@ func TestLegacyKeysAreCaseSensitiveConvenienceKeysAreNot(t *testing.T) {
 // intended 1.5/2.5 seconds.
 func TestExplicitSecondsUnitSuffixOnALegacyValue(t *testing.T) {
 	data := []byte("loop_start=1.5s\nloop_end=2.5SEC\n")
-	pts, ok := ParseAOLoopSidecar(data, 44100)
+	pts, ok := sound.ParseAOLoopSidecar(data, 44100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -158,7 +162,7 @@ func TestExplicitSecondsUnitSuffixOnALegacyValue(t *testing.T) {
 // '=', matching aomusicplayer.cpp:75-79 exactly).
 func TestParseAOLoopSidecarLineTokenizing(t *testing.T) {
 	data := []byte("\r\n; a bare comment with no equals sign\r\nloop_start=1=2\r\n\r\nloop_end=3\r\n")
-	pts, ok := ParseAOLoopSidecar(data, 1)
+	pts, ok := sound.ParseAOLoopSidecar(data, 1)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -189,7 +193,7 @@ func TestParseAOLoopSidecarGarbageAndExtremeValues(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			pts, ok := ParseAOLoopSidecar([]byte(c.data), c.rate)
+			pts, ok := sound.ParseAOLoopSidecar([]byte(c.data), c.rate)
 			if !ok {
 				t.Fatal("ok = false, want true")
 			}
@@ -205,7 +209,7 @@ func TestParseAOLoopSidecarGarbageAndExtremeValues(t *testing.T) {
 // left UNSET rather than divide by zero or fabricate a bogus 0-second bound,
 // while a *_sec key (which never needs the rate at all) is unaffected.
 func TestUnresolvedSampleRateDegradesSampleModeToUnset(t *testing.T) {
-	pts, ok := ParseAOLoopSidecar([]byte("loop_start=100\nloop_end=200\n"), 0)
+	pts, ok := sound.ParseAOLoopSidecar([]byte("loop_start=100\nloop_end=200\n"), 0)
 	if !ok {
 		t.Fatal("ok = false, want true (the file itself parsed fine)")
 	}
@@ -216,7 +220,7 @@ func TestUnresolvedSampleRateDegradesSampleModeToUnset(t *testing.T) {
 		t.Errorf("StartSec = %v, want 0 (untouched default, not a fabricated conversion)", pts.StartSec)
 	}
 
-	pts2, ok := ParseAOLoopSidecar([]byte("loop_start=100\nloop_start_sec=5\n"), 0)
+	pts2, ok := sound.ParseAOLoopSidecar([]byte("loop_start=100\nloop_start_sec=5\n"), 0)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -231,7 +235,7 @@ func TestUnresolvedSampleRateDegradesSampleModeToUnset(t *testing.T) {
 // was overridden away.
 func TestLoopLengthSecUsesTheFinalStartBound(t *testing.T) {
 	data := []byte("loop_start=999\nloop_start_sec=10\nloop_length_sec=5\n")
-	pts, ok := ParseAOLoopSidecar(data, 1)
+	pts, ok := sound.ParseAOLoopSidecar(data, 1)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -249,7 +253,7 @@ func TestLoopLengthSecUsesTheFinalStartBound(t *testing.T) {
 // must win.
 func TestLoopEndSecBeatsLoopLengthSec(t *testing.T) {
 	data := []byte("loop_start=0\nloop_end_sec=7\nloop_length_sec=100\n")
-	pts, ok := ParseAOLoopSidecar(data, 1)
+	pts, ok := sound.ParseAOLoopSidecar(data, 1)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -263,7 +267,7 @@ func TestLoopEndSecBeatsLoopLengthSec(t *testing.T) {
 // absent end is reported through HaveEnd == false, never through ok == false —
 // the file itself was perfectly readable, it simply never defined an end.
 func TestParseAOLoopSidecarAbsentEndIsHaveEndFalseNotOkFalse(t *testing.T) {
-	pts, ok := ParseAOLoopSidecar([]byte("loop_start=1\n"), 1)
+	pts, ok := sound.ParseAOLoopSidecar([]byte("loop_start=1\n"), 1)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -276,13 +280,13 @@ func TestParseAOLoopSidecarAbsentEndIsHaveEndFalseNotOkFalse(t *testing.T) {
 // half: ok is false only when there is genuinely nothing to report — an empty
 // payload, or a file with no '=' anywhere at all.
 func TestParseAOLoopSidecarRejectsEmptyOrUnparseableData(t *testing.T) {
-	if _, ok := ParseAOLoopSidecar(nil, 44100); ok {
+	if _, ok := sound.ParseAOLoopSidecar(nil, 44100); ok {
 		t.Error("nil data: ok = true, want false")
 	}
-	if _, ok := ParseAOLoopSidecar([]byte{}, 44100); ok {
+	if _, ok := sound.ParseAOLoopSidecar([]byte{}, 44100); ok {
 		t.Error("empty data: ok = true, want false")
 	}
-	if _, ok := ParseAOLoopSidecar([]byte("just some prose\nwith no equals signs at all\n"), 44100); ok {
+	if _, ok := sound.ParseAOLoopSidecar([]byte("just some prose\nwith no equals signs at all\n"), 44100); ok {
 		t.Error("no '=' anywhere: ok = true, want false")
 	}
 }
@@ -308,7 +312,7 @@ loop_end=300
 // against SEVERAL groups: the requested trackRel is cased differently from the
 // manifest's own `filename`/`Filename` key spelling in BOTH directions.
 func TestParseDROLoopSidecarMatchesByFilenameCaseInsensitively(t *testing.T) {
-	meta, ok := ParseDROLoopSidecar([]byte(droManifestFixture), "INTRO.OPUS", 100)
+	meta, ok := sound.ParseDROLoopSidecar([]byte(droManifestFixture), "INTRO.OPUS", 100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -316,7 +320,7 @@ func TestParseDROLoopSidecarMatchesByFilenameCaseInsensitively(t *testing.T) {
 		t.Errorf("[0] loop = %+v, want start=0 end=1.0", meta.Loop)
 	}
 
-	meta2, ok := ParseDROLoopSidecar([]byte(droManifestFixture), "boss fight.opus", 100)
+	meta2, ok := sound.ParseDROLoopSidecar([]byte(droManifestFixture), "boss fight.opus", 100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -330,7 +334,7 @@ func TestParseDROLoopSidecarMatchesByFilenameCaseInsensitively(t *testing.T) {
 // "parsed but never applied", and this test only pins the PARSE half; the render
 // package is responsible for the apply half (suppressing the arm).
 func TestParseDROLoopSidecarPlayOnce(t *testing.T) {
-	meta, ok := ParseDROLoopSidecar([]byte(droManifestFixture), "Boss Fight.opus", 100)
+	meta, ok := sound.ParseDROLoopSidecar([]byte(droManifestFixture), "Boss Fight.opus", 100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -342,7 +346,7 @@ func TestParseDROLoopSidecarPlayOnce(t *testing.T) {
 			"play_once is set; suppression is the render side's job, not the parser's")
 	}
 
-	meta2, ok := ParseDROLoopSidecar([]byte(droManifestFixture), "Intro.opus", 100)
+	meta2, ok := sound.ParseDROLoopSidecar([]byte(droManifestFixture), "Intro.opus", 100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -361,7 +365,7 @@ seconds = true
 loop_start = 1.5
 loop_end = 9.75
 `)
-	meta, ok := ParseDROLoopSidecar(data, "Track.opus", 100)
+	meta, ok := sound.ParseDROLoopSidecar(data, "Track.opus", 100)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -386,8 +390,8 @@ play_once = true
 loop_start = 441000
 loop_end = 882000
 `)
-	q, qOK := ParseDROLoopSidecar(quoted, "Track.opus", 441000)
-	u, uOK := ParseDROLoopSidecar(unquoted, "Track.opus", 441000)
+	q, qOK := sound.ParseDROLoopSidecar(quoted, "Track.opus", 441000)
+	u, uOK := sound.ParseDROLoopSidecar(unquoted, "Track.opus", 441000)
 	if !qOK || !uOK {
 		t.Fatalf("ok = (%v, %v), want (true, true)", qOK, uOK)
 	}
@@ -404,10 +408,10 @@ loop_end = 882000
 // report ok=false rather than a zero-value meta that could be mistaken for a
 // genuine (if empty) match.
 func TestParseDROLoopSidecarNoMatchReturnsNotOK(t *testing.T) {
-	if _, ok := ParseDROLoopSidecar([]byte(droManifestFixture), "Nonexistent.opus", 100); ok {
+	if _, ok := sound.ParseDROLoopSidecar([]byte(droManifestFixture), "Nonexistent.opus", 100); ok {
 		t.Error("unmatched filename: ok = true, want false")
 	}
-	if _, ok := ParseDROLoopSidecar([]byte{}, "Intro.opus", 100); ok {
+	if _, ok := sound.ParseDROLoopSidecar([]byte{}, "Intro.opus", 100); ok {
 		t.Error("empty manifest: ok = true, want false")
 	}
 }
@@ -418,7 +422,7 @@ func TestParseDROLoopSidecarNoMatchReturnsNotOK(t *testing.T) {
 func TestDROLoopManifestURLMatchesTheIssuesOwnExample(t *testing.T) {
 	u := NewURLBuilder("https://miku.pizza/base/")
 	track := u.MusicURL("dro_castlevania/Belmont The Legend.opus")
-	got, ok := DROLoopManifestURL(track)
+	got, ok := sound.DROLoopManifestURL(track)
 	if !ok {
 		t.Fatal("ok = false, want true")
 	}
@@ -433,7 +437,7 @@ func TestDROLoopManifestURLMatchesTheIssuesOwnExample(t *testing.T) {
 func TestDROLoopManifestURLRefusesATrackWithNoFolder(t *testing.T) {
 	u := NewURLBuilder("https://miku.pizza/base/")
 	track := u.MusicURL("Trial.opus")
-	if _, ok := DROLoopManifestURL(track); ok {
+	if _, ok := sound.DROLoopManifestURL(track); ok {
 		t.Errorf("DROLoopManifestURL(%q): ok = true, want false (no folder segment)", track)
 	}
 }
@@ -451,10 +455,10 @@ func TestDirectMusicURLNeverGetsEitherSidecarLookup(t *testing.T) {
 	if !IsDirectMusicURL(direct) {
 		t.Fatal("fixture is not even recognized as a direct URL — the rest of this test proves nothing")
 	}
-	if rel, ok := MusicRelPath(direct); ok {
+	if rel, ok := sound.MusicRelPath(direct); ok {
 		t.Errorf("MusicRelPath(%q) = (%q, true), want ok=false", direct, rel)
 	}
-	if manifest, ok := DROLoopManifestURL(direct); ok {
+	if manifest, ok := sound.DROLoopManifestURL(direct); ok {
 		t.Errorf("DROLoopManifestURL(%q) = (%q, true), want ok=false", direct, manifest)
 	}
 }
@@ -471,10 +475,10 @@ func TestMusicRelPathAndDROLoopManifestURLAcceptALegitimateResolvedURL(t *testin
 	// track is http(s)-prefixed too (the origin is), which is exactly why
 	// MusicRelPath/DROLoopManifestURL cannot use IsDirectMusicURL as their gate —
 	// see hasRawQueryOrFragment's own doc comment.
-	if _, ok := MusicRelPath(track); !ok {
+	if _, ok := sound.MusicRelPath(track); !ok {
 		t.Fatalf("MusicRelPath(%q): ok = false, want true", track)
 	}
-	if _, ok := DROLoopManifestURL(track); !ok {
+	if _, ok := sound.DROLoopManifestURL(track); !ok {
 		t.Fatalf("DROLoopManifestURL(%q): ok = false, want true", track)
 	}
 }

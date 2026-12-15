@@ -114,7 +114,7 @@ func (a *App) recEventFrom(ev courtroom.Event) recEvent {
 		!courtroom.HasStyleMarker(ev.Message.Message) {
 		if style := a.room.RecalledStyle(ev.Message.CharID); style.Active() {
 			msgCopy := *ev.Message
-			msgCopy.Message = ev.Message.Message + style.EncodeMarker()
+			msgCopy.Message = ev.Message.Message + courtroom.EncodeStyleMarker(style)
 			ev.Message = &msgCopy // record the self-contained copy, not the bare line
 		}
 	}
@@ -549,6 +549,9 @@ func (a *App) startReplay(rec *sceneRecording, name string) {
 	// Constructed and wired through newRoom (newroom.go), so speakers blip, skin and flash as they do live, under the
 	// viewer's own visual prefs.
 	a.dropReplayRoom()
+	rp := a.replayDrawingPane()
+	rp.stage.Rebind()
+	rp.stage.PurgeChat()
 	a.replayRoom = a.newRoom(courtroom.NewURLBuilder(rec.Origin), nil, a.d.Audio, nil)
 	a.replayRoom.Typewriter.Interval, a.replayRoom.TextStay = a.replayTiming() // slower than live + slider-driven
 	a.replayRoom.CatchUp = false                                               // play every recorded line in full; the driver feeds one at a time
@@ -560,10 +563,6 @@ func (a *App) startReplay(rec *sceneRecording, name string) {
 		a.applyAuthoringVisualsToRoom(a.replayRoom)
 	}
 
-	if a.d.Viewport != nil { // one-shot preanim completion must notify the REPLAY room now
-		a.d.Viewport.OnPreanimDone = a.replayRoom.NotifyPreanimDone
-		a.d.Viewport.OnFrameShown = a.replayRoom.NotifyFrameShown // #17: frame effects follow the room that owns the on-screen sprite
-	}
 	if rec.StartBg != "" {
 		a.replayRoom.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: rec.StartBg})
 	}
@@ -645,6 +644,9 @@ func (a *App) advanceReplay(dt time.Duration) {
 }
 
 func (a *App) dropReplayRoom() {
+	if a.replayPane != nil {
+		a.replayPane.stage.PurgeChat()
+	}
 	if a.replayRoom != nil {
 		a.replayRoom.Silence()
 		a.replayRoom = nil
@@ -667,15 +669,6 @@ func (a *App) stopReplay() {
 	a.replayRec = nil
 	a.replayChapters = nil
 	a.replayChaptersOpen = false
-	if a.d.Viewport != nil { // rebind preanim completion to the live room (or clear it)
-		if a.room != nil {
-			a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-			a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown // #17: frame effects back to the live room
-		} else {
-			a.d.Viewport.OnPreanimDone = nil
-			a.d.Viewport.OnFrameShown = nil
-		}
-	}
 	a.warnLine = "Replay ended."
 	a.warnAt = time.Now()
 }
@@ -699,15 +692,6 @@ func (a *App) recoverReplay(where string) {
 	a.replayRec = nil
 	a.replayChapters = nil
 	a.replayChaptersOpen = false
-	if a.d.Viewport != nil {
-		if a.room != nil {
-			a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-			a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown // #17: frame effects back to the live room
-		} else {
-			a.d.Viewport.OnPreanimDone = nil
-			a.d.Viewport.OnFrameShown = nil
-		}
-	}
 	a.warnLine = "Replay stopped (error) — open the debug overlay for details."
 	a.warnAt = time.Now()
 }
@@ -717,6 +701,7 @@ func (a *App) recoverReplay(where string) {
 func (a *App) driveReplay(dt time.Duration) {
 	defer a.recoverReplay("update")
 	a.replayRoom.Typewriter.Interval, a.replayRoom.TextStay = a.replayTiming() // live Playback-speed slider
+	rp := a.replayDrawingPane()
 	// Pre-warm: while a flat recording's sprites and music load, hold the first event off-stage (advanceReplay skipped)
 	// but still Update the room and viewport so the stage draws under the loading overlay. The phase self-ends or Skip
 	// clears it; the next frame feeds the first event.
@@ -724,9 +709,9 @@ func (a *App) driveReplay(dt time.Duration) {
 		a.tickReplayWarm()
 		a.replayRoom.Update(dt)
 		a.applySpriteOverridesTo(a.replayRoom) // the warm-up stage draws under the overlay — apply here too
-		a.d.Viewport.SetSpriteFX(a.spriteFX())
-		a.d.Viewport.SetPostFX(a.postFX())
-		a.d.Viewport.Update(&a.replayRoom.Scene, dt)
+		rp.stage.SetSpriteFX(a.spriteFX())
+		rp.stage.SetPostFX(a.postFX())
+		a.replayRoom.Apply(rp.stage.Update(&a.replayRoom.Scene, dt))
 		return
 	}
 	if a.replayPaused {
@@ -739,9 +724,9 @@ func (a *App) driveReplay(dt time.Duration) {
 		return // that was the last event
 	}
 	a.applySpriteOverridesTo(a.replayRoom) // a hidden sprite / hidden desk stays hidden in playback too
-	a.d.Viewport.SetSpriteFX(a.spriteFX())
-	a.d.Viewport.SetPostFX(a.postFX()) // #10 retro overlays in replay viewing
-	a.d.Viewport.Update(&a.replayRoom.Scene, dt)
+	rp.stage.SetSpriteFX(a.spriteFX())
+	rp.stage.SetPostFX(a.postFX()) // #10 retro overlays in replay viewing
+	a.replayRoom.Apply(rp.stage.Update(&a.replayRoom.Scene, dt))
 }
 
 // drawStageRecordButton draws the optional on-stage control at the viewport's top-left: Stop replay while replaying,
@@ -818,10 +803,15 @@ func (a *App) drawReplayOverlay(w, h int32) {
 	}
 	stage := sdl.Rect{X: (w - stageW) / 2, Y: 46, W: stageW, H: stageH}
 	c.Fill(stage, sdl.Color{R: 0, G: 0, B: 0, A: 255})
-	a.d.Viewport.Render(c.Ren, &a.replayRoom.Scene, stage)
-	a.drawStageFrame(stage)               // #56: the viewer stage wears the same frame as live
+	rp := a.replayDrawingPane()
+	rp.stage.Render(c.Ren, &a.replayRoom.Scene, stage)
+	a.drawStageFrame(stage) // #56: the viewer stage wears the same frame as live
+	// The replay stage has its own pane, so drawing its chat text never touches the live tab's raster.
+	savedPane := a.pane
+	a.pane = rp
 	a.drawChatOverlay(stage, false, 0, 0) // M16: the spoken text (reads the replay scene via renderScene)
-	a.drawReplayWarmBanner(stage)         // H5: "Loading scene…" + Skip while the FLAT-replay pre-warm runs
+	a.pane = savedPane
+	a.drawReplayWarmBanner(stage) // H5: "Loading scene…" + Skip while the FLAT-replay pre-warm runs
 	c.Label(20, 16, "▶ Replaying — "+a.replayName, ColText)
 	if c.Button(sdl.Rect{X: w - 136, Y: 12, W: 120, H: 26}, "■ Stop replay") {
 		a.stopReplay()

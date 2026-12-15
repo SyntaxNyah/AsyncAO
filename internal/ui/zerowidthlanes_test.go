@@ -32,6 +32,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -127,12 +128,12 @@ func encoderRunes(t *testing.T) map[rune]bool {
 	t.Helper()
 	seen := map[rune]bool{}
 	for v := 0; v < 256; v++ {
-		for _, s := range []courtroom.SpriteStyle{
+		for _, s := range []scene.SpriteStyle{
 			{Tint: true, R: uint8(v), G: uint8(255 - v), B: uint8(v * 3), Opacity: uint8(v), Rotation: uint8(v)},
 			{Glow: true, Grayscale: true, Brightness: uint8(v), Scale: uint8(v), Restyle: uint8(v % 8)},
 			{Outline: true, OutlineR: uint8(v), OutlineG: uint8(255 - v), Glitch: true, GlitchMode: uint8(v % 4)},
 		} {
-			for _, r := range s.EncodeMarker() {
+			for _, r := range courtroom.EncodeStyleMarker(s) {
 				seen[r] = true
 			}
 		}
@@ -165,8 +166,8 @@ func TestDisplayLanesStripTheZeroWidthSidechannel(t *testing.T) {
 
 	// A real, Active style — the send-on-change encoder returns "" for an inactive one,
 	// so an inactive style would make this whole test pass vacuously.
-	style := courtroom.SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Opacity: 60, Rotation: 12}
-	marker := style.EncodeMarker()
+	style := scene.SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Opacity: 60, Rotation: 12}
+	marker := courtroom.EncodeStyleMarker(style)
 	if marker == "" {
 		t.Fatal("EncodeMarker returned nothing for an active style — the fixture carries no sidechannel")
 	}
@@ -242,7 +243,7 @@ func TestTheStripTakesTheBodyAndNeverTheName(t *testing.T) {
 	// A showname holding a ZWJ emoji cluster. U+200D is in the codec alphabet, so a
 	// whole-line strip breaks the flag into two glyphs.
 	const name = "Nick \U0001F3F3️‍\U0001F308"
-	marker := courtroom.SpriteStyle{Tint: true, R: 200, G: 40, B: 40}.EncodeMarker()
+	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Tint: true, R: 200, G: 40, B: 40})
 	if marker == "" {
 		t.Fatal("EncodeMarker returned nothing for an active style — nothing would be under test")
 	}
@@ -282,7 +283,7 @@ func TestTheStripTakesTheBodyAndNeverTheName(t *testing.T) {
 // into it, and that string is what the tooltip shows and what openBrowser is handed.
 func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 	runes := codecRunes(t)
-	marker := courtroom.SpriteStyle{Tint: true, R: 9, G: 9, B: 9}.EncodeMarker()
+	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Tint: true, R: 9, G: 9, B: 9})
 	const url = "https://example.test/x"
 
 	a := &App{}
@@ -359,12 +360,12 @@ func TestIsInvisibleRuneCoversTheWholeZeroWidthCodec(t *testing.T) {
 	}
 	cover := []*sfnt.Font{emb, nil, nil}
 	var buf sfnt.Buffer
-	for _, s := range []courtroom.SpriteStyle{
+	for _, s := range []scene.SpriteStyle{
 		{Tint: true, R: 200, G: 40, B: 40, Opacity: 60, Rotation: 12},
 		{Glow: true, Grayscale: true, Brightness: 40, Scale: 150},
 		{Outline: true, OutlineR: 255, Glitch: true},
 	} {
-		marker := s.EncodeMarker()
+		marker := courtroom.EncodeStyleMarker(s)
 		if marker == "" {
 			t.Fatal("EncodeMarker returned nothing for an active style — nothing would be under test")
 		}
@@ -384,7 +385,7 @@ func TestIsInvisibleRuneCoversTheWholeZeroWidthCodec(t *testing.T) {
 // Hermetic: pickFont only compares and returns the font pointers, never dereferences
 // them, so empty sentinels stand in for real faces and this runs with no SDL at all.
 func TestPickFontKeepsThePrimaryFace(t *testing.T) {
-	marker := courtroom.SpriteStyle{Tint: true, R: 10, G: 20, B: 30}.EncodeMarker()
+	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Tint: true, R: 10, G: 20, B: 30})
 	if marker == "" {
 		t.Fatal("EncodeMarker returned nothing for an active style — nothing would be under test")
 	}

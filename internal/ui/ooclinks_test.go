@@ -17,10 +17,10 @@ import (
 // spanText is the drawn text a span covers — the assertion that matters most,
 // since a span's whole job is to point at the characters the user sees.
 func spanText(a *App, s linkSpan) string {
-	if int(s.row) >= len(a.oocWrap) {
+	if int(s.row) >= len(a.drawingPane().oocWrap) {
 		return ""
 	}
-	row := a.oocWrap[s.row]
+	row := a.drawingPane().oocWrap[s.row]
 	if s.lo < 0 || s.hi > int32(len(row)) || s.lo > s.hi {
 		return ""
 	}
@@ -83,7 +83,7 @@ func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 		if idx < 0 {
 			t.Fatalf("mid-link hover on link %d missed entirely", i)
 		}
-		if got := a.oocWrapLink[idx]; got.url != want || id != spans[i].link {
+		if got := a.drawingPane().oocWrapLink[idx]; got.url != want || id != spans[i].link {
 			t.Errorf("hover inside link %d resolved to %q (id %d), want %q (id %d)",
 				i, got.url, id, want, spans[i].link)
 		}
@@ -93,7 +93,7 @@ func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 	c.mouseX = spans[0].x1 + (spans[1].x0-spans[0].x1)/2
 	if idx, _ := a.oocHoverSpan(list, 0, lineH, wrapW, len(rows)); idx >= 0 {
 		t.Errorf("plain text between links resolved to span %d (%q); it must miss",
-			idx, a.oocWrapLink[idx].url)
+			idx, a.drawingPane().oocWrapLink[idx].url)
 	}
 	// So does the trailing sentence period after the last link.
 	c.mouseX = spans[2].x1 + wrapFallbackCharPx/2
@@ -110,11 +110,11 @@ func TestOOCLinkSpansNoURL(t *testing.T) {
 	a.pushOOC("Nyah: no links here, just a colon: and a dot.", "Nyah", false)
 
 	rows := a.oocWrapped(2000)
-	if len(a.oocWrapLink) != 0 {
-		t.Fatalf("a link-free message produced %d spans: %v", len(a.oocWrapLink), a.oocWrapLink)
+	if len(a.drawingPane().oocWrapLink) != 0 {
+		t.Fatalf("a link-free message produced %d spans: %v", len(a.drawingPane().oocWrapLink), a.drawingPane().oocWrapLink)
 	}
-	if len(a.oocWrapLinkAt) != len(rows)+1 {
-		t.Fatalf("link index = %d entries, want rows+1 = %d", len(a.oocWrapLinkAt), len(rows)+1)
+	if len(a.drawingPane().oocWrapLinkAt) != len(rows)+1 {
+		t.Fatalf("link index = %d entries, want rows+1 = %d", len(a.drawingPane().oocWrapLinkAt), len(rows)+1)
 	}
 	for li := range rows {
 		if s := a.oocRowLinks(li); len(s) != 0 {
@@ -137,7 +137,7 @@ func TestOOCLinkSpansWrapContiguous(t *testing.T) {
 	if len(rows) < 3 {
 		t.Fatalf("fixture must wrap, got %d rows: %v", len(rows), rows)
 	}
-	spans := a.oocWrapLink
+	spans := a.drawingPane().oocWrapLink
 	if len(spans) < 2 {
 		t.Fatalf("a hard-split link must leave one span per row, got %d", len(spans))
 	}
@@ -170,7 +170,7 @@ func TestOOCLinkSpansWrapContiguous(t *testing.T) {
 	}
 	// The last piece ends before the trailing " ok" that shares its row.
 	last := spans[len(spans)-1]
-	if tail := a.oocWrap[last.row][last.hi:]; tail != " ok" {
+	if tail := a.drawingPane().oocWrap[last.row][last.hi:]; tail != " ok" {
 		t.Errorf("text after the final piece = %q, want %q (the link must stop at its own end)", tail, " ok")
 	}
 }
@@ -183,11 +183,11 @@ func TestOOCRowLinksNoAlloc(t *testing.T) {
 	a.oocPct = DefaultScalePct
 	a.pushOOC("Nyah: see https://example.com/one and https://example.com/two", "Nyah", false)
 	rows := a.oocWrapped(2000)
-	if len(a.oocWrapLink) != 2 {
-		t.Fatalf("fixture must produce 2 spans, got %d", len(a.oocWrapLink))
+	if len(a.drawingPane().oocWrapLink) != 2 {
+		t.Fatalf("fixture must produce 2 spans, got %d", len(a.drawingPane().oocWrapLink))
 	}
 	list := sdl.Rect{X: 0, Y: 0, W: 2100, H: 100}
-	a.ctx.mouseX, a.ctx.mouseY = (a.oocWrapLink[1].x0+a.oocWrapLink[1].x1)/2, 5
+	a.ctx.mouseX, a.ctx.mouseY = (a.drawingPane().oocWrapLink[1].x0+a.drawingPane().oocWrapLink[1].x1)/2, 5
 	if n := testing.AllocsPerRun(200, func() {
 		_ = a.oocRowLinks(0)
 		_, _ = a.oocHoverSpan(list, 0, 20, 2090, len(rows))

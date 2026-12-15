@@ -14,6 +14,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -86,6 +87,8 @@ const (
 type editorPreview struct {
 	// state is the demo's own session: whole, because half a swap leaks a view-only pass into the live one.
 	state *sessionState
+	// pane owns the demo's stage graphics, so its chat raster and glyph textures never mix with the live stage's.
+	pane *pane
 
 	// sel and selN are the selection when Preview was pressed, restored on the way out.
 	sel  [themeSelCap]editTarget
@@ -125,6 +128,7 @@ func (a *App) enterEditorPreview() {
 	// A viewing room under the author's own preferences, so ReduceMotion still reaches it.
 	// A nil audio sink becomes NopAudio: blip cadence runs as live, while nothing fetches a sound.
 	p.state.room = a.newRoom(p.state.urls, nil, nil, p.state)
+	p.pane = newPane(a.d.Store, a.d.FlushLayers)
 	a.te.preview = p
 
 	// The scrollback and first beats use the real append and event path, with the demo session installed.
@@ -135,7 +139,6 @@ func (a *App) enterEditorPreview() {
 	a.endEditorPreviewPass(saved)
 	a.startEditorPreviewBeat()
 
-	a.bindViewportToPreview()
 	a.Scheduler.Invalidate(reasonDamage)
 }
 
@@ -148,29 +151,13 @@ func (a *App) exitEditorPreview() {
 	if a.d.Web != nil {
 		a.d.Web.SetOffline(p.wasOffline)
 	}
-	// Free the demo's own chat textures: the pass parks them in p.state, so dropping the pointer would leak them per
-	// press.
-	// clearSplit releases the pinned tab's parked state for the same reason.
-	if p.state.msRaster != nil {
-		p.state.msRaster.Destroy()
-		p.state.msRaster = nil
-	}
-	if p.state.glyphCache != nil {
-		p.state.glyphCache.Purge() // the white-glyph textures the effects path uploads
-		p.state.glyphCache = nil
+	// Free the demo's own chat textures: its pane holds them, so dropping the pointer would leak them per press.
+	if p.pane != nil {
+		p.pane.stage.PurgeChat()
+		p.pane = nil
 	}
 	a.te.sel, a.te.selN = p.sel, p.selN
 	a.te.preview = nil
-	// Back to the live room: a viewport pointed at a room nobody holds delivers preanim-done to a dead scene.
-	if a.d.Viewport != nil {
-		if a.room != nil {
-			a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-			a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown
-		} else {
-			a.d.Viewport.OnPreanimDone = nil
-			a.d.Viewport.OnFrameShown = nil
-		}
-	}
 	a.Scheduler.Invalidate(reasonDamage)
 }
 
@@ -181,17 +168,6 @@ func (a *App) toggleEditorPreview() {
 		return
 	}
 	a.enterEditorPreview()
-}
-
-// bindViewportToPreview points the viewport's one-shot callbacks at the demo room.
-// Reasserted every driven frame, because a replay's start and stopReplay rebind them.
-func (a *App) bindViewportToPreview() {
-	if a.d.Viewport == nil || !a.editorPreviewOn() {
-		return
-	}
-	room := a.te.preview.state.room
-	a.d.Viewport.OnPreanimDone = room.NotifyPreanimDone
-	a.d.Viewport.OnFrameShown = room.NotifyFrameShown // #17: frame effects follow the demo's sprite
 }
 
 // startEditorPreviewBeat feeds the opening beats through room.HandleEvent, so the real state machine stages the demo.
@@ -235,13 +211,12 @@ func (a *App) driveEditorPreview(dt time.Duration) {
 	if a.reduceMotionNow() {
 		return // frozen: no clock, no loop, no census
 	}
-	a.bindViewportToPreview()
-	if a.d.Viewport != nil {
-		a.d.Viewport.SetSpriteFX(a.spriteFX())
+	if p.pane != nil {
+		p.pane.stage.SetSpriteFX(a.spriteFX())
 	}
 	room.Update(dt)
-	if a.d.Viewport != nil {
-		a.d.Viewport.Update(&room.Scene, dt)
+	if p.pane != nil {
+		room.Apply(p.pane.stage.Update(&room.Scene, dt))
 	}
 	// Loop: the rest counts only while idle, so it is measured from when the line settled.
 	if room.Phase() == courtroom.PhaseIdle && room.QueueLen() == 0 {
@@ -258,6 +233,8 @@ func (a *App) driveEditorPreview(dt time.Duration) {
 // editorPreviewSaved is what the demo pass borrows and gives back, carried by value between the two halves.
 type editorPreviewSaved struct {
 	state     *sessionState
+	pane      *pane
+	viewport  *render.StageView
 	screen    Screen
 	tip       string
 	seqLen    int
@@ -274,6 +251,8 @@ func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 	c := a.ctx
 	saved := editorPreviewSaved{
 		state:     a.sessionState,
+		pane:      a.pane,
+		viewport:  a.d.Viewport,
 		screen:    a.screen,
 		tip:       c.tipText,
 		seqLen:    len(c.fieldSeq),
@@ -281,6 +260,10 @@ func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 	}
 	saved.in = a.snapshotInput()
 	a.sessionState = a.te.preview.state
+	a.pane = a.te.preview.pane
+	if a.te.preview.pane != nil {
+		a.d.Viewport = a.te.preview.pane.stage
+	}
 	a.pinnedPass = true
 	return saved
 }
@@ -290,6 +273,8 @@ func (a *App) endEditorPreviewPass(saved editorPreviewSaved) {
 	c := a.ctx
 	a.pinnedPass = saved.prevPinne
 	a.sessionState = saved.state
+	a.pane = saved.pane
+	a.d.Viewport = saved.viewport
 	a.screen = saved.screen
 	c.tipText = saved.tip
 	if len(c.fieldSeq) > saved.seqLen {

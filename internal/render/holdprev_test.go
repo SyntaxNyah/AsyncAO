@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -15,7 +15,7 @@ import (
 // uncached sprite is still streaming (webAO-style), instead of flashing empty
 // (SpriteLoadBlank, the default). It also pins the isolation guarantees the design
 // leans on — lastGood survives the base swap, the held path never advances the
-// held animation (so OnPreanimDone can't fire for the wrong sprite and corrupt the
+// held animation (so a finished preanim can't be reported for the wrong sprite and corrupt the
 // message state machine), and holding stays 0-alloc.
 func TestSpriteLoadHoldPrevious(t *testing.T) {
 	ren, cleanup := newHeadlessRenderer(t)
@@ -37,18 +37,19 @@ func TestSpriteLoadHoldPrevious(t *testing.T) {
 
 	vp := NewViewport(store, false)
 	preanims := 0
-	vp.OnPreanimDone = func() { preanims++ }
 
-	scene := &courtroom.Scene{} // speaker-only: no background/desk/pair, so the stage centre is sprite-or-black
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "spk"
+	sc := &scene.Scene{} // speaker-only: no background/desk/pair, so the stage centre is sprite-or-black
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "spk"
 
 	// spriteAtCentre captures a frame and reports whether the bottom-centered sprite
 	// drew at the stage centre — its uniform red fixture (R>0) over the black clear.
 	spriteAtCentre := func() bool {
 		img, err := ct.Capture(ren, func(dst sdl.Rect) {
-			vp.Update(scene, 16*time.Millisecond)
-			vp.Render(ren, scene, dst)
+			if vp.Update(sc, 16*time.Millisecond).PreanimDone {
+				preanims++
+			}
+			vp.Render(ren, sc, dst)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -66,7 +67,7 @@ func TestSpriteLoadHoldPrevious(t *testing.T) {
 
 	// 2) Switch to an UNCACHED sprite. Blank (default) draws nothing in the gap, and
 	//    lastGood must survive the base swap for hold-previous to have something to show.
-	scene.Speaker.Active = "ghost"
+	sc.Speaker.Active = "ghost"
 	vp.SetSpriteLoadMode(SpriteLoadBlank)
 	if spriteAtCentre() {
 		t.Error("SpriteLoadBlank drew a sprite for an uncached base (want the empty cold-load gap)")
@@ -84,12 +85,12 @@ func TestSpriteLoadHoldPrevious(t *testing.T) {
 	// Isolation: an uncached sprite is never resolved by Update, so it's never
 	// advanced and no preanim can complete — the message state machine is untouched.
 	if preanims != 0 {
-		t.Errorf("held/uncached path fired OnPreanimDone %d times, want 0", preanims)
+		t.Errorf("held/uncached path reported a finished preanim %d times, want 0", preanims)
 	}
 
 	// Zero performance degradation: actively holding (miss → store.Get → blit) allocates nothing.
 	allocs := testing.AllocsPerRun(200, func() {
-		vp.Render(ren, scene, sdl.Rect{X: 0, Y: 0, W: 512, H: 384})
+		vp.Render(ren, sc, sdl.Rect{X: 0, Y: 0, W: 512, H: 384})
 	})
 	if allocs != 0 {
 		t.Errorf("hold-previous render allocates %.1f/op, want 0", allocs)
@@ -136,13 +137,13 @@ func TestHoldPreviousYieldsToFirstFrame(t *testing.T) {
 
 	vp := NewViewport(store, false)
 	vp.SetSpriteLoadMode(SpriteLoadHoldPrev)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "red"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "red"
 	centre := func() (r, g uint8) {
 		img, err := ct.Capture(ren, func(dst sdl.Rect) {
-			vp.Update(scene, step)
-			vp.Render(ren, scene, dst)
+			vp.Update(sc, step)
+			vp.Render(ren, sc, dst)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -153,7 +154,7 @@ func TestHoldPreviousYieldsToFirstFrame(t *testing.T) {
 	if r, _ := centre(); r == 0 {
 		t.Fatal("setup: the previous sprite did not draw")
 	}
-	scene.Speaker.Active = "green"
+	sc.Speaker.Active = "green"
 	if r, g := centre(); r != 0 || g == 0 {
 		t.Errorf("the new sprite's first frame must replace the previous sprite, got r=%d g=%d", r, g)
 	}
@@ -192,42 +193,42 @@ func TestSpeakerSwapCrossfade(t *testing.T) {
 
 	vp := NewViewport(store, false)
 	vp.SetCrossfade(400 * time.Millisecond)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "red"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "red"
 	centre := func() (r, g uint8) {
-		img, err := ct.Capture(ren, func(dst sdl.Rect) { vp.Render(ren, scene, dst) })
+		img, err := ct.Capture(ren, func(dst sdl.Rect) { vp.Render(ren, sc, dst) })
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
 		}
 		px := img.RGBAAt(256, 192)
 		return px.R, px.G
 	}
-	vp.Update(scene, 16*time.Millisecond) // draw + remember red
+	vp.Update(sc, 16*time.Millisecond) // draw + remember red
 	if r, _ := centre(); r == 0 {
 		t.Fatal("setup: red sprite did not draw")
 	}
 
-	scene.Speaker.Active = "green"         // swap: both resident → the fade arms
-	vp.Update(scene, 200*time.Millisecond) // halfway through the 400ms fade
+	sc.Speaker.Active = "green"         // swap: both resident → the fade arms
+	vp.Update(sc, 200*time.Millisecond) // halfway through the 400ms fade
 	if r, g := centre(); r == 0 || g == 0 {
 		t.Fatalf("mid-fade both sprites must contribute, got r=%d g=%d", r, g)
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		vp.Render(ren, scene, sdl.Rect{X: 0, Y: 0, W: 512, H: 384})
+		vp.Render(ren, sc, sdl.Rect{X: 0, Y: 0, W: 512, H: 384})
 	})
 	if allocs != 0 {
 		t.Errorf("crossfade render allocates %.1f/op, want 0", allocs)
 	}
-	vp.Update(scene, 400*time.Millisecond) // fade done
+	vp.Update(sc, 400*time.Millisecond) // fade done
 	if r, g := centre(); r != 0 || g == 0 {
 		t.Errorf("after the fade only the new sprite draws, got r=%d g=%d", r, g)
 	}
 
 	// Off = the default hard cut: swap back with the knob off.
 	vp.SetCrossfade(0)
-	scene.Speaker.Active = "red"
-	vp.Update(scene, 16*time.Millisecond)
+	sc.Speaker.Active = "red"
+	vp.Update(sc, 16*time.Millisecond)
 	if r, g := centre(); r == 0 || g != 0 {
 		t.Errorf("crossfade off must hard-swap, got r=%d g=%d", r, g)
 	}
@@ -270,33 +271,33 @@ func TestHoldMaxAgeAndTint(t *testing.T) {
 
 	vp := NewViewport(store, false)
 	vp.SetSpriteLoadMode(SpriteLoadHoldPrev)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "white"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "white"
 
 	centreG := func() uint8 {
-		img, err := ct.Capture(ren, func(dst sdl.Rect) { vp.Render(ren, scene, dst) })
+		img, err := ct.Capture(ren, func(dst sdl.Rect) { vp.Render(ren, sc, dst) })
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
 		}
 		return img.RGBAAt(256, 192).G
 	}
 
-	vp.Update(scene, 16*time.Millisecond) // resolve + remember the cached sprite
+	vp.Update(sc, 16*time.Millisecond) // resolve + remember the cached sprite
 	plainG := centreG()
 	if plainG != 0xFF {
 		t.Fatalf("setup: the white sprite should draw G=255, got %d", plainG)
 	}
 
-	scene.Speaker.Active = "ghost" // swap to an uncached base → the hold engages
-	vp.Update(scene, 16*time.Millisecond)
+	sc.Speaker.Active = "ghost" // swap to an uncached base → the hold engages
+	vp.Update(sc, 16*time.Millisecond)
 	if centreG() == 0 {
 		t.Fatal("setup: hold-previous should be bridging")
 	}
 
 	// Max age: once the layer has been cold past the cap, the stand-in gives up.
 	vp.SetHoldMaxAge(50 * time.Millisecond)
-	vp.Update(scene, 100*time.Millisecond) // cold time accrues past the cap
+	vp.Update(sc, 100*time.Millisecond) // cold time accrues past the cap
 	if centreG() != 0 {
 		t.Error("a stand-in past its max age must give up to blank")
 	}
@@ -311,8 +312,8 @@ func TestHoldMaxAgeAndTint(t *testing.T) {
 	if got := centreG(); got != heldTintG {
 		t.Errorf("tinted stand-in G = %d, want the amber wash %d", got, heldTintG)
 	}
-	scene.Speaker.Active = "white" // back to the resolved sprite: a normal draw
-	vp.Update(scene, 16*time.Millisecond)
+	sc.Speaker.Active = "white" // back to the resolved sprite: a normal draw
+	vp.Update(sc, 16*time.Millisecond)
 	if got := centreG(); got != plainG {
 		t.Errorf("tint bled onto the shared page: plain draw G=%d, want %d", got, plainG)
 	}
@@ -340,9 +341,9 @@ func TestSpriteMaskClipsToStage(t *testing.T) {
 	defer ct.Close()
 
 	vp := NewViewport(store, false)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "spk"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "spk"
 
 	// A 256-wide stage centred in the 512 target. The 64×64 sprite scales to the
 	// stage HEIGHT (384) → 384 wide, so it naturally overflows the 256-wide stage on
@@ -352,8 +353,8 @@ func TestSpriteMaskClipsToStage(t *testing.T) {
 
 	spillsPastStage := func() bool {
 		img, err := ct.Capture(ren, func(sdl.Rect) {
-			vp.Update(scene, 16*time.Millisecond)
-			vp.Render(ren, scene, stage)
+			vp.Update(sc, 16*time.Millisecond)
+			vp.Render(ren, sc, stage)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -373,7 +374,7 @@ func TestSpriteMaskClipsToStage(t *testing.T) {
 		t.Error("the sprite mask did not clip an overflowing sprite to the stage")
 	}
 
-	allocs := testing.AllocsPerRun(200, func() { vp.Render(ren, scene, stage) })
+	allocs := testing.AllocsPerRun(200, func() { vp.Render(ren, sc, stage) })
 	if allocs != 0 {
 		t.Errorf("sprite-mask render allocates %.1f/op, want 0", allocs)
 	}
@@ -419,13 +420,13 @@ func TestHoldPreviousNeverShowsThePartner(t *testing.T) {
 
 	vp := NewViewport(store, false)
 	vp.SetSpriteLoadMode(SpriteLoadHoldPrev)
-	scene := &courtroom.Scene{PairActive: true}
-	scene.Speaker = courtroom.SpriteLayer{Name: "Patty", Active: "patty", Visible: true, OffsetX: rightPct}
-	scene.Pair = courtroom.SpriteLayer{Name: "Chihiro", Active: "chihiro", Visible: true, OffsetX: leftPct}
+	sc := &scene.Scene{PairActive: true}
+	sc.Speaker = scene.SpriteLayer{Name: "Patty", Active: "patty", Visible: true, OffsetX: rightPct}
+	sc.Pair = scene.SpriteLayer{Name: "Chihiro", Active: "chihiro", Visible: true, OffsetX: leftPct}
 	pairSide := func() (r, g uint8) {
 		img, err := ct.Capture(ren, func(dst sdl.Rect) {
-			vp.Update(scene, step)
-			vp.Render(ren, scene, dst)
+			vp.Update(sc, step)
+			vp.Render(ren, sc, dst)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -441,18 +442,18 @@ func TestHoldPreviousNeverShowsThePartner(t *testing.T) {
 	}
 
 	// Chihiro now speaks; Patty's sprite on the pair side has not arrived.
-	scene.Speaker = courtroom.SpriteLayer{Name: "Chihiro", Active: "chihiro", Visible: true, OffsetX: rightPct}
-	scene.Pair = courtroom.SpriteLayer{Name: "Patty", Active: "patty-cold", Visible: true, OffsetX: leftPct}
+	sc.Speaker = scene.SpriteLayer{Name: "Chihiro", Active: "chihiro", Visible: true, OffsetX: rightPct}
+	sc.Pair = scene.SpriteLayer{Name: "Patty", Active: "patty-cold", Visible: true, OffsetX: leftPct}
 	if r, g := pairSide(); r != 0 || g != 0 {
 		t.Errorf("Patty's cold slot drew another character (r=%d g=%d), want it empty", r, g)
 	}
 
 	// Patty's own previous sprite still bridges her next cold one.
-	scene.Pair.Active = "patty"
+	sc.Pair.Active = "patty"
 	if r, _ := pairSide(); r == 0 {
 		t.Fatal("setup: Patty's sprite did not draw on the pair side")
 	}
-	scene.Pair.Active = "patty-cold"
+	sc.Pair.Active = "patty-cold"
 	if r, _ := pairSide(); r == 0 {
 		t.Error("the same character's previous sprite must still hold while the new one loads")
 	}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -159,7 +160,7 @@ func TestStreamingPreanimHoldsOnPrefix(t *testing.T) {
 	}
 	for i := 0; i < 5; i++ {
 		if v.advanceSpeaker(prefix, 100*time.Millisecond, true) {
-			t.Fatalf("a growing prefix must not fire OnPreanimDone (step %d)", i)
+			t.Fatalf("a growing prefix must not report a finished preanim (step %d)", i)
 		}
 		if v.speakerAnim.finished {
 			t.Fatalf("a growing prefix must not latch finished (step %d)", i)
@@ -188,8 +189,6 @@ func TestStreamingPreanimHoldsOnPrefix(t *testing.T) {
 func TestReportSpeakerFrameIdentityWhileStreaming(t *testing.T) {
 	v := NewViewport(nil, false)
 	v.speakerAnim.reset("x")
-	var got int
-	v.OnFrameShown = func(src int) { got = src }
 
 	page := &TexturePage{
 		Frames:       make([]*sdl.Texture, 3),
@@ -199,14 +198,17 @@ func TestReportSpeakerFrameIdentityWhileStreaming(t *testing.T) {
 	}
 	v.speakerAnim.frame = 2
 	v.speakerAnim.shownSrc = -1
-	v.reportSpeakerFrame(page)
+	var fb scene.Feedback
+	v.reportSpeakerFrame(page, &fb)
+	got := fb.FrameShown
 	if got != 2 {
 		t.Fatalf("streaming identity mapping = %d, want 2", got)
 	}
 
 	page.Partial = false
 	v.speakerAnim.shownSrc = -1
-	v.reportSpeakerFrame(page)
+	v.reportSpeakerFrame(page, &fb)
+	got = fb.FrameShown
 	if want := assets.FrameKeepIndex(2, 100, 3); got != want {
 		t.Fatalf("completed decimation mapping = %d, want %d", got, want)
 	}

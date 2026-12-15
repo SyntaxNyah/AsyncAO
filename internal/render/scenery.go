@@ -1,7 +1,7 @@
 package render
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -21,11 +21,11 @@ func sceneryRect(vp sdl.Rect, w, h int32, stretch, panorama bool, origin int) sd
 
 // sceneryScaleMode is AO2's filter for the background and desk (animationlayer.cpp:233-270): the user's mode, else
 // design.ini's, else point-sampled when a fitted image is enlarged and smooth otherwise.
-func sceneryScaleMode(user, design courtroom.ScalingMode, stretch bool, nativeH, targetH int32) sdl.ScaleMode {
-	switch courtroom.ResolveScalingMode(user, design) {
-	case courtroom.ScalingPixel:
+func sceneryScaleMode(user, design scene.ScalingMode, stretch bool, nativeH, targetH int32) sdl.ScaleMode {
+	switch scene.ResolveScalingMode(user, design) {
+	case scene.ScalingPixel:
 		return sdl.ScaleModeNearest
-	case courtroom.ScalingSmooth:
+	case scene.ScalingSmooth:
 		return sdl.ScaleModeLinear
 	}
 	if !stretch && nativeH < targetH {
@@ -36,7 +36,7 @@ func sceneryScaleMode(user, design courtroom.ScalingMode, stretch bool, nativeH,
 
 // drawScenery draws the background or desk with the background design.ini's geometry and filter; dimPct's ColorMod is
 // restored as the page is shared.
-func (v *Viewport) drawScenery(ren *sdl.Renderer, scene *courtroom.Scene, base string, anim *animState, vp sdl.Rect, dimPct int) {
+func (v *Viewport) drawScenery(ren *sdl.Renderer, sc *scene.Scene, base string, anim *animState, vp sdl.Rect, dimPct int) {
 	defer v.flushLayer(ren)
 	if base == "" {
 		return
@@ -45,8 +45,8 @@ func (v *Viewport) drawScenery(ren *sdl.Renderer, scene *courtroom.Scene, base s
 	if !ok {
 		return
 	}
-	v.fillRect = sceneryRect(vp, page.W, page.H, scene.SceneryStretch, v.panorama, v.origin)
-	page.ApplyScaleMode(ren, sceneryScaleMode(v.fx.UserScaling, scene.SceneryScaling, scene.SceneryStretch, page.H, v.fillRect.H))
+	v.fillRect = sceneryRect(vp, page.W, page.H, sc.SceneryStretch, v.panorama, v.origin)
+	page.ApplyScaleMode(ren, sceneryScaleMode(v.fx.UserScaling, sc.SceneryScaling, sc.SceneryStretch, page.H, v.fillRect.H))
 	tex := page.Frames[frame]
 	d := uint8(channelMax)
 	if dimPct < percentMax {
@@ -63,8 +63,8 @@ func (v *Viewport) drawScenery(ren *sdl.Renderer, scene *courtroom.Scene, base s
 
 // CoversStage reports that Render's background will paint every pixel of vp opaquely, so a fill under the stage can
 // be skipped; any doubt, such as a shake, punch, slide or depth of field moving or fading it, says no.
-func (v *Viewport) CoversStage(scene *courtroom.Scene, vp sdl.Rect) bool {
-	if scene.BackgroundBase == "" || scene.ShakeLeft > 0 || scene.Slide.Active || v.fx.DoF ||
+func (v *Viewport) CoversStage(sc *scene.Scene, vp sdl.Rect) bool {
+	if sc.BackgroundBase == "" || sc.ShakeLeft > 0 || sc.Slide.Active || v.fx.DoF ||
 		(v.fx.ShoutPunch && v.punchLeft > 0) {
 		return false
 	}
@@ -72,15 +72,15 @@ func (v *Viewport) CoversStage(scene *courtroom.Scene, vp sdl.Rect) bool {
 	if !ok || !page.Opaque {
 		return false
 	}
-	r := sceneryRect(vp, page.W, page.H, scene.SceneryStretch, scene.SceneryPanorama, scene.SceneryOrigin)
+	r := sceneryRect(vp, page.W, page.H, sc.SceneryStretch, sc.SceneryPanorama, sc.SceneryOrigin)
 	return r.X <= vp.X && r.Y <= vp.Y && r.X+r.W >= vp.X+vp.W && r.Y+r.H >= vp.Y+vp.H
 }
 
 // placeStage sets this frame's panorama placement, the slide's eased origin while one runs, and returns how far the
 // new and the last position's characters sit from the stage's centre, as they ride the pan (courtroom.cpp:3072-3089).
-func (v *Viewport) placeStage(scene *courtroom.Scene, vp sdl.Rect) (newDX, lastDX int32) {
-	v.panorama, v.origin = scene.SceneryPanorama, scene.SceneryOrigin
-	slide := &scene.Slide
+func (v *Viewport) placeStage(sc *scene.Scene, vp sdl.Rect) (newDX, lastDX int32) {
+	v.panorama, v.origin = sc.SceneryPanorama, sc.SceneryOrigin
+	slide := &sc.Slide
 	if !slide.Active || slide.Total <= 0 {
 		return 0, 0
 	}

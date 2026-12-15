@@ -1,6 +1,10 @@
 package courtroom
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+)
 
 // TestParseScalingModeMatchesAO2 pins the char.ini spellings AO2 accepts,
 // including "fast" — which looks like a typo for pixel but is AO2's own Qt-side
@@ -9,16 +13,16 @@ import "testing"
 func TestParseScalingModeMatchesAO2(t *testing.T) {
 	for _, tc := range []struct {
 		raw  string
-		want ScalingMode
+		want scene.ScalingMode
 	}{
-		{"pixel", ScalingPixel},
-		{"fast", ScalingPixel}, // get_scaling treats it as pixel
-		{"smooth", ScalingSmooth},
-		{"Pixel", ScalingPixel}, // char.inis are hand-edited
-		{" smooth ", ScalingSmooth},
-		{"", ScalingAuto},        // absent key
-		{"nearest", ScalingAuto}, // NOT a spelling AO2 knows: fall through, don't guess
-		{"linear", ScalingAuto},
+		{"pixel", scene.ScalingPixel},
+		{"fast", scene.ScalingPixel}, // get_scaling treats it as pixel
+		{"smooth", scene.ScalingSmooth},
+		{"Pixel", scene.ScalingPixel}, // char.inis are hand-edited
+		{" smooth ", scene.ScalingSmooth},
+		{"", scene.ScalingAuto},        // absent key
+		{"nearest", scene.ScalingAuto}, // NOT a spelling AO2 knows: fall through, don't guess
+		{"linear", scene.ScalingAuto},
 	} {
 		if got := ParseScalingMode(tc.raw); got != tc.want {
 			t.Errorf("ParseScalingMode(%q) = %d, want %d", tc.raw, got, tc.want)
@@ -34,16 +38,16 @@ func TestParseScalingModeMatchesAO2(t *testing.T) {
 func TestUserModeOverridesCharINI(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		user, char ScalingMode
-		want       ScalingMode
+		user, char scene.ScalingMode
+		want       scene.ScalingMode
 	}{
-		{"user smooth beats char pixel", ScalingSmooth, ScalingPixel, ScalingSmooth},
-		{"user pixel beats char smooth", ScalingPixel, ScalingSmooth, ScalingPixel},
-		{"auto user defers to char", ScalingAuto, ScalingPixel, ScalingPixel},
-		{"auto user defers to char (smooth)", ScalingAuto, ScalingSmooth, ScalingSmooth},
-		{"neither decides", ScalingAuto, ScalingAuto, ScalingAuto},
+		{"user smooth beats char pixel", scene.ScalingSmooth, scene.ScalingPixel, scene.ScalingSmooth},
+		{"user pixel beats char smooth", scene.ScalingPixel, scene.ScalingSmooth, scene.ScalingPixel},
+		{"auto user defers to char", scene.ScalingAuto, scene.ScalingPixel, scene.ScalingPixel},
+		{"auto user defers to char (smooth)", scene.ScalingAuto, scene.ScalingSmooth, scene.ScalingSmooth},
+		{"neither decides", scene.ScalingAuto, scene.ScalingAuto, scene.ScalingAuto},
 	} {
-		if got := ResolveScalingMode(tc.user, tc.char); got != tc.want {
+		if got := scene.ResolveScalingMode(tc.user, tc.char); got != tc.want {
 			t.Errorf("%s: ResolveScalingMode(%d, %d) = %d, want %d", tc.name, tc.user, tc.char, got, tc.want)
 		}
 	}
@@ -59,7 +63,7 @@ func TestCharINIScalingRoundTrip(t *testing.T) {
 	if ini.Scaling != "pixel" {
 		t.Errorf("raw [Options] scaling not captured: got %q", ini.Scaling)
 	}
-	if got := ini.ScalingMode(); got != ScalingPixel {
+	if got := ini.ScalingMode(); got != scene.ScalingPixel {
 		t.Errorf("ScalingMode() = %d, want ScalingPixel", got)
 	}
 	// A char.ini with no scaling key is the overwhelmingly common case.
@@ -67,10 +71,10 @@ func TestCharINIScalingRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if got := plain.ScalingMode(); got != ScalingAuto {
+	if got := plain.ScalingMode(); got != scene.ScalingAuto {
 		t.Errorf("a char.ini with no scaling key must be Auto, got %d", got)
 	}
-	if got := (*CharINI)(nil).ScalingMode(); got != ScalingAuto {
+	if got := (*CharINI)(nil).ScalingMode(); got != scene.ScalingAuto {
 		t.Errorf("nil char.ini must be Auto, got %d", got) // the pre-char.ini frames
 	}
 }

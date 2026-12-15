@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -26,13 +26,13 @@ func overlayPage(frames int, delay time.Duration, w, h int32) *TexturePage {
 func TestOverlayStretchGeometry(t *testing.T) {
 	vp := sdl.Rect{X: 10, Y: 20, W: 800, H: 600}
 
-	fill := overlayDstRect(&courtroom.SceneOverlay{Stretch: true}, vp, 100, 100)
+	fill := overlayDstRect(&scene.SceneOverlay{Stretch: true}, vp, 100, 100)
 	if fill != vp {
 		t.Errorf("stretch=true dst = %+v, want the whole viewport %+v", fill, vp)
 	}
 
 	// 2:1 art in a 800x600 box: height wins, width follows the aspect, centred.
-	fit := overlayDstRect(&courtroom.SceneOverlay{}, vp, 200, 100)
+	fit := overlayDstRect(&scene.SceneOverlay{}, vp, 200, 100)
 	if fit.H != vp.H {
 		t.Errorf("dst.H = %d, want the viewport height %d", fit.H, vp.H)
 	}
@@ -48,7 +48,7 @@ func TestOverlayStretchGeometry(t *testing.T) {
 
 	// A page with no dimensions cannot be fitted: fall back to the viewport rect
 	// rather than dividing by zero.
-	if got := overlayDstRect(&courtroom.SceneOverlay{}, vp, 0, 0); got != vp {
+	if got := overlayDstRect(&scene.SceneOverlay{}, vp, 0, 0); got != vp {
 		t.Errorf("dimensionless page dst = %+v, want %+v", got, vp)
 	}
 }
@@ -56,7 +56,7 @@ func TestOverlayStretchGeometry(t *testing.T) {
 // TestOverlayRespectOffsetIsPercentOfViewport (courtroom.cpp:3264-3266).
 func TestOverlayRespectOffsetIsPercentOfViewport(t *testing.T) {
 	vp := sdl.Rect{X: 0, Y: 0, W: 800, H: 600}
-	got := overlayDstRect(&courtroom.SceneOverlay{Stretch: true, OffsetX: 25, OffsetY: -10}, vp, 100, 100)
+	got := overlayDstRect(&scene.SceneOverlay{Stretch: true, OffsetX: 25, OffsetY: -10}, vp, 100, 100)
 	if got.X != 200 {
 		t.Errorf("dst.X = %d, want 200 (25%% of 800)", got.X)
 	}
@@ -124,7 +124,7 @@ func TestOverlayAdvanceIsUnchangedWithoutAClamp(t *testing.T) {
 // as the base, because animState.reset only fires on a base change.
 func TestOverlaySyncRestartsOnGenBump(t *testing.T) {
 	v := NewViewport(nil, false)
-	o := courtroom.SceneOverlay{Base: "fx://wash", Gen: 1}
+	o := scene.SceneOverlay{Base: "fx://wash", Gen: 1}
 	v.syncOverlay(&o)
 	if v.overlayAnim.base != "fx://wash" {
 		t.Fatalf("base = %q, want fx://wash", v.overlayAnim.base)
@@ -144,7 +144,7 @@ func TestOverlaySyncRestartsOnGenBump(t *testing.T) {
 		t.Error("a Gen bump must restart the clip even when the base is identical")
 	}
 	// Cleared.
-	o = courtroom.SceneOverlay{Gen: 3}
+	o = scene.SceneOverlay{Gen: 3}
 	v.syncOverlay(&o)
 	if v.overlayAnim.base != "" {
 		t.Errorf("a cleared overlay must unbind the layer, base = %q", v.overlayAnim.base)
@@ -156,31 +156,31 @@ func TestOverlaySyncRestartsOnGenBump(t *testing.T) {
 // (a still picture with no next deadline).
 func TestAmbientAnimatingReportsALiveOverlay(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
-	if v.AmbientAnimating(scene) {
+	sc := &scene.Scene{}
+	if v.AmbientAnimating(sc) {
 		t.Fatal("an empty stage must not report animating")
 	}
-	scene.Overlay = courtroom.SceneOverlay{Base: "fx://wash", Loop: true, Gen: 1}
-	if v.AmbientAnimating(scene) {
+	sc.Overlay = scene.SceneOverlay{Base: "fx://wash", Loop: true, Gen: 1}
+	if v.AmbientAnimating(sc) {
 		t.Fatal("a COLD overlay (no page yet) has nothing to animate")
 	}
 	v.overlayAnim.base = "fx://wash"
 	v.overlayAnim.page = overlayPage(1, 100*time.Millisecond, 8, 8)
-	if v.AmbientAnimating(scene) {
+	if v.AmbientAnimating(sc) {
 		t.Fatal("a single-frame overlay is a still picture — it must not hold the frame pacer")
 	}
 	v.overlayAnim.page = overlayPage(3, 100*time.Millisecond, 8, 8)
-	if !v.AmbientAnimating(scene) {
+	if !v.AmbientAnimating(sc) {
 		t.Fatal("a live looping overlay must report animating")
 	}
 	// A finished one-shot stops reporting; a looping one never finishes.
-	scene.Overlay.Loop = false
+	sc.Overlay.Loop = false
 	v.overlayAnim.finished = true
-	if v.AmbientAnimating(scene) {
+	if v.AmbientAnimating(sc) {
 		t.Fatal("a finished one-shot overlay must stop holding the pacer")
 	}
-	scene.Overlay.Loop = true
-	if !v.AmbientAnimating(scene) {
+	sc.Overlay.Loop = true
+	if !v.AmbientAnimating(sc) {
 		t.Fatal("cull/finished are inert while looping")
 	}
 }
@@ -189,27 +189,27 @@ func TestAmbientAnimatingReportsALiveOverlay(t *testing.T) {
 // an idle-capped client must wake exactly when the next overlay frame is due.
 func TestNextAnimDueIncludesTheOverlayDeadline(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
-	if _, ok := v.NextAnimDue(scene); ok {
+	sc := &scene.Scene{}
+	if _, ok := v.NextAnimDue(sc); ok {
 		t.Fatal("an empty stage schedules nothing")
 	}
-	scene.Overlay = courtroom.SceneOverlay{Base: "fx://wash", Loop: true, Gen: 1}
+	sc.Overlay = scene.SceneOverlay{Base: "fx://wash", Loop: true, Gen: 1}
 	v.overlayAnim.base = "fx://wash"
 	v.overlayAnim.page = overlayPage(3, 100*time.Millisecond, 8, 8)
 	v.overlayAnim.elapsed = 40 * time.Millisecond
-	due, ok := v.NextAnimDue(scene)
+	due, ok := v.NextAnimDue(sc)
 	if !ok || due != 60*time.Millisecond {
 		t.Fatalf("overlay deadline: due=%v ok=%v, want 60ms true", due, ok)
 	}
 	// The per-frame clamp shortens the DEADLINE too, or the pacer would sleep
 	// through frames advanceMax is about to spend.
-	scene.Overlay.MaxFrameDelay = 50 * time.Millisecond
-	if due, ok = v.NextAnimDue(scene); !ok || due != 10*time.Millisecond {
+	sc.Overlay.MaxFrameDelay = 50 * time.Millisecond
+	if due, ok = v.NextAnimDue(sc); !ok || due != 10*time.Millisecond {
 		t.Fatalf("clamped deadline: due=%v ok=%v, want 10ms", due, ok)
 	}
 	// A cleared overlay drops off the schedule.
-	scene.Overlay = courtroom.SceneOverlay{}
-	if _, ok = v.NextAnimDue(scene); ok {
+	sc.Overlay = scene.SceneOverlay{}
+	if _, ok = v.NextAnimDue(sc); ok {
 		t.Fatal("a cleared overlay must not schedule redraws")
 	}
 }
@@ -218,8 +218,8 @@ func TestNextAnimDueIncludesTheOverlayDeadline(t *testing.T) {
 // clip; without cull the last frame is HELD (animationlayer.cpp:660-666).
 func TestFinishedCulledOverlayStopsHoldingFrames(t *testing.T) {
 	v := NewViewport(nil, false)
-	culled := &courtroom.SceneOverlay{Base: "fx://x", Cull: true}
-	plain := &courtroom.SceneOverlay{Base: "fx://x"}
+	culled := &scene.SceneOverlay{Base: "fx://x", Cull: true}
+	plain := &scene.SceneOverlay{Base: "fx://x"}
 	v.overlayAnim.finished = false
 	if v.overlayHidden(culled) || v.overlayHidden(plain) {
 		t.Fatal("a running clip is never hidden")
@@ -248,20 +248,20 @@ func TestFinishedCulledOverlayStopsHoldingFrames(t *testing.T) {
 // own request, which beats the geometry rule (internal/courtroom/scaling.go).
 func TestOverlayScaleModePrecedence(t *testing.T) {
 	v := NewViewport(nil, false)
-	o := &courtroom.SceneOverlay{Scaling: courtroom.ScalingSmooth}
+	o := &scene.SceneOverlay{Scaling: scene.ScalingSmooth}
 	if got := v.overlayScaleMode(o, 64, 600); got != sdl.ScaleModeLinear {
 		t.Errorf("effect asked smooth, got %v", got)
 	}
-	o.Scaling = courtroom.ScalingPixel
+	o.Scaling = scene.ScalingPixel
 	if got := v.overlayScaleMode(o, 64, 600); got != sdl.ScaleModeNearest {
 		t.Errorf("effect asked pixel, got %v", got)
 	}
-	v.SetSpriteFX(SpriteFX{UserScaling: courtroom.ScalingSmooth})
+	v.SetSpriteFX(SpriteFX{UserScaling: scene.ScalingSmooth})
 	if got := v.overlayScaleMode(o, 64, 600); got != sdl.ScaleModeLinear {
 		t.Error("an explicit USER mode is not overridable by an asset")
 	}
 	v.SetSpriteFX(SpriteFX{})
-	o.Scaling = courtroom.ScalingAuto
+	o.Scaling = scene.ScalingAuto
 	if got := v.overlayScaleMode(o, 64, 600); got != sdl.ScaleModeNearest {
 		t.Error("auto + art being ENLARGED must point-sample (the geometry rule)")
 	}
@@ -280,17 +280,17 @@ func TestOverlayScaleModePrecedence(t *testing.T) {
 // m_resize_mode block runs after the geometry rule).
 func TestStretchedOverlayKeepsSmoothScaling(t *testing.T) {
 	v := NewViewport(nil, false)
-	stretched := &courtroom.SceneOverlay{Stretch: true} // Scaling auto
+	stretched := &scene.SceneOverlay{Stretch: true} // Scaling auto
 	if got := v.overlayScaleMode(stretched, 64, 600); got != sdl.ScaleModeLinear {
 		t.Errorf("a STRETCHED overlay scaled %v — canon's enlarge→nearest rule lives inside the "+
 			"non-stretch branch (animationlayer.cpp:246-260)", got)
 	}
 	// The same art, not stretched, still point-samples: the rule did not vanish.
-	if got := v.overlayScaleMode(&courtroom.SceneOverlay{}, 64, 600); got != sdl.ScaleModeNearest {
+	if got := v.overlayScaleMode(&scene.SceneOverlay{}, 64, 600); got != sdl.ScaleModeNearest {
 		t.Errorf("a fit-to-height overlay being ENLARGED scaled %v, want nearest", got)
 	}
 	// And an explicit request still overrides, stretched or not.
-	stretched.Scaling = courtroom.ScalingPixel
+	stretched.Scaling = scene.ScalingPixel
 	if got := v.overlayScaleMode(stretched, 64, 600); got != sdl.ScaleModeNearest {
 		t.Errorf("a stretched overlay asking for pixel scaled %v", got)
 	}
@@ -304,19 +304,19 @@ func TestStretchedOverlayKeepsSmoothScaling(t *testing.T) {
 // either would panic here, and anything that scheduled a blit could not.
 func TestNoOverlayFrameIsByteIdentical(t *testing.T) {
 	v := NewViewport(nil, false) // nil store: resolve() would deref it
-	scene := &courtroom.Scene{}
+	sc := &scene.Scene{}
 	vp := sdl.Rect{X: 0, Y: 0, W: 800, H: 600}
 	layers := []uint8{
-		courtroom.OverlayLayerChat, courtroom.OverlayLayerBehind,
-		courtroom.OverlayLayerCharacter, courtroom.OverlayLayerOver,
+		scene.OverlayLayerChat, scene.OverlayLayerBehind,
+		scene.OverlayLayerCharacter, scene.OverlayLayerOver,
 	}
 	draw := func() {
 		for _, l := range layers {
-			v.drawOverlay(nil, scene, vp, l) // nil renderer: any draw call panics
+			v.drawOverlay(nil, sc, vp, l) // nil renderer: any draw call panics
 			// The contained rungs must be just as free: their clip bracket has to
 			// sit BEHIND the "is this my rung" gate, or an idle frame would pay two
 			// cgo calls per rung (and deref this nil renderer).
-			v.drawOverlayInStage(nil, scene, vp, vp, l)
+			v.drawOverlayInStage(nil, sc, vp, vp, l)
 		}
 	}
 	draw()
@@ -325,13 +325,13 @@ func TestNoOverlayFrameIsByteIdentical(t *testing.T) {
 	}
 	// The census hook must agree: nothing on stage is nothing to animate, so the
 	// idle pacer is not woken by an overlay that does not exist.
-	if v.AmbientAnimating(scene) {
+	if v.AmbientAnimating(sc) {
 		t.Error("an empty scene reported a live overlay — the frame pacer would never idle")
 	}
 	// And a CLEARED overlay (an effect that played and was taken down) is the same
 	// no-op: the residue in overlayAnim must not resurrect a blit.
-	v.syncOverlay(&courtroom.SceneOverlay{Base: "fx://played", Gen: 1})
-	scene.Overlay = courtroom.SceneOverlay{Gen: 1} // clearOverlay's shape: Base "", Gen kept
+	v.syncOverlay(&scene.SceneOverlay{Base: "fx://played", Gen: 1})
+	sc.Overlay = scene.SceneOverlay{Gen: 1} // clearOverlay's shape: Base "", Gen kept
 	draw()
 	if n := testing.AllocsPerRun(200, draw); n != 0 {
 		t.Fatalf("a frame after a cleared overlay allocates %.1f/op, want 0", n)
@@ -357,18 +357,18 @@ func TestOverlayDrawZeroAlloc(t *testing.T) {
 		t.Fatalf("upload: %v", err)
 	}
 	v := NewViewport(store, false)
-	scene := &courtroom.Scene{Overlay: courtroom.SceneOverlay{
-		Base: base, Layer: courtroom.OverlayLayerOver, Loop: true, Gen: 1,
+	sc := &scene.Scene{Overlay: scene.SceneOverlay{
+		Base: base, Layer: scene.OverlayLayerOver, Loop: true, Gen: 1,
 	}}
-	v.syncOverlay(&scene.Overlay)
+	v.syncOverlay(&sc.Overlay)
 	vp := sdl.Rect{X: 0, Y: 0, W: 800, H: 600}
-	draw := func() { v.drawOverlay(ren, scene, vp, courtroom.OverlayLayerOver) }
+	draw := func() { v.drawOverlay(ren, sc, vp, scene.OverlayLayerOver) }
 	draw() // warm the page pointer and latch the page's scale mode
 	if n := testing.AllocsPerRun(200, draw); n != 0 {
 		t.Fatalf("a live overlay allocates %.1f/frame, want 0", n)
 	}
 	// The flipped path is the other cgo call site (CopyEx) and must be just as free.
-	scene.Overlay.Flip = true
+	sc.Overlay.Flip = true
 	draw()
 	if n := testing.AllocsPerRun(200, draw); n != 0 {
 		t.Fatalf("a flipped live overlay allocates %.1f/frame, want 0", n)
@@ -376,9 +376,9 @@ func TestOverlayDrawZeroAlloc(t *testing.T) {
 	// And so must the contained path the three in-viewport rungs actually use: the
 	// clip rect rides the persistent v.ovClip scratch for the same reason ovRect
 	// exists — &localRect would heap-escape into SetClipRect every frame.
-	scene.Overlay.Flip = false
+	sc.Overlay.Flip = false
 	stage := vp
-	drawIn := func() { v.drawOverlayInStage(ren, scene, vp, stage, courtroom.OverlayLayerOver) }
+	drawIn := func() { v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerOver) }
 	drawIn()
 	if n := testing.AllocsPerRun(200, drawIn); n != 0 {
 		t.Fatalf("a contained live overlay allocates %.1f/frame, want 0", n)
@@ -440,24 +440,24 @@ func TestOverlayIsClippedToTheStage(t *testing.T) {
 
 	// The three shapes that leave the stage: art wider than a 4:3 box, a
 	// respect_offset shift, and the flipped (CopyEx) blit — one per rung.
-	fitWide := courtroom.SceneOverlay{Base: base, Layer: courtroom.OverlayLayerBehind, Gen: 1}
-	offset := courtroom.SceneOverlay{Base: base, Layer: courtroom.OverlayLayerCharacter, Stretch: true, OffsetX: 25, OffsetY: -10, Gen: 1}
-	flipped := courtroom.SceneOverlay{Base: base, Layer: courtroom.OverlayLayerOver, Flip: true, Gen: 1}
+	fitWide := scene.SceneOverlay{Base: base, Layer: scene.OverlayLayerBehind, Gen: 1}
+	offset := scene.SceneOverlay{Base: base, Layer: scene.OverlayLayerCharacter, Stretch: true, OffsetX: 25, OffsetY: -10, Gen: 1}
+	flipped := scene.SceneOverlay{Base: base, Layer: scene.OverlayLayerOver, Flip: true, Gen: 1}
 
 	for _, tc := range []struct {
 		name string
-		o    courtroom.SceneOverlay
+		o    scene.SceneOverlay
 	}{
 		{"fit-to-height art wider than the stage", fitWide},
 		{"respect_offset moves the layer off-stage", offset},
 		{"flipped blit (CopyEx) is contained too", flipped},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			scene := &courtroom.Scene{Overlay: tc.o}
+			sc := &scene.Scene{Overlay: tc.o}
 			v := NewViewport(store, false)
-			v.syncOverlay(&scene.Overlay)
+			v.syncOverlay(&sc.Overlay)
 
-			dst := overlayDstRect(&scene.Overlay, stage, page.W, page.H)
+			dst := overlayDstRect(&sc.Overlay, stage, page.W, page.H)
 			if dst.X >= stage.X && dst.Y >= stage.Y &&
 				dst.X+dst.W <= stage.X+stage.W && dst.Y+dst.H <= stage.Y+stage.H {
 				t.Fatalf("dst %+v is already inside stage %+v — this case proves nothing", dst, stage)
@@ -466,7 +466,7 @@ func TestOverlayIsClippedToTheStage(t *testing.T) {
 			_ = ren.SetClipRect(nil)
 			_ = ren.SetDrawColor(0, 0, 0, 255)
 			_ = ren.Clear()
-			v.drawOverlayInStage(ren, scene, stage, stage, scene.Overlay.Layer)
+			v.drawOverlayInStage(ren, sc, stage, stage, sc.Overlay.Layer)
 
 			pix := make([]byte, winW*winH*4)
 			if err := ren.ReadPixels(&sdl.Rect{X: 0, Y: 0, W: winW, H: winH},
@@ -509,14 +509,14 @@ func TestOverlayIsClippedToTheStage(t *testing.T) {
 	// stage: containment must defer to it rather than stomping it, exactly like
 	// the sprite mask and the reflection.
 	t.Run("an existing clip is neither stomped nor restored away", func(t *testing.T) {
-		scene := &courtroom.Scene{Overlay: courtroom.SceneOverlay{
-			Base: base, Layer: courtroom.OverlayLayerBehind, Loop: true, Gen: 4,
+		sc := &scene.Scene{Overlay: scene.SceneOverlay{
+			Base: base, Layer: scene.OverlayLayerBehind, Loop: true, Gen: 4,
 		}}
 		v := NewViewport(store, false)
-		v.syncOverlay(&scene.Overlay)
+		v.syncOverlay(&sc.Overlay)
 		outer := sdl.Rect{X: 8, Y: 9, W: 100, H: 101}
 		_ = ren.SetClipRect(&outer)
-		v.drawOverlayInStage(ren, scene, stage, stage, courtroom.OverlayLayerBehind)
+		v.drawOverlayInStage(ren, sc, stage, stage, scene.OverlayLayerBehind)
 		if got := ren.GetClipRect(); got != outer {
 			t.Errorf("the caller's clip came back as %+v, want %+v", got, outer)
 		}

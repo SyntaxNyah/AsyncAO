@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // updateSlideshow advances the rotation, clearing the override when the slideshow is off or the room isn't idle.
@@ -40,7 +41,7 @@ func (a *App) updateSlideshow(phase courtroom.MessagePhase) {
 // renderScene returns the scene to draw: the replay, the live scene, or a copy with the rotating background and no
 // desk.
 // The copy lives in slideScene so taking its address adds no per-frame allocation.
-func (a *App) renderScene() *courtroom.Scene {
+func (a *App) renderScene() *scene.Scene {
 	if a.replaying && a.replayRoom != nil { // M16: the stage shows the replay, not the live room
 		return &a.replayRoom.Scene
 	}

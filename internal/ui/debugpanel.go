@@ -142,7 +142,7 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 	}
 	// Chatbox geometry: "fits" compares the room under the showname strip with the wrapped text's height.
 	// CUT means the box is too short; "fits" with text still missing means the fault is in drawing.
-	d := &a.chatDiag
+	d := &a.drawingPane().chatDiag
 	need := d.lines * d.lineH
 	room := d.boxY + d.boxH - d.textY
 	grew := ""

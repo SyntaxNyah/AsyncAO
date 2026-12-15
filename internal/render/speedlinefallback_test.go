@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestSpeedlineFallbackKey pins the ZoomSide → bundled speedline key mapping (#126).
@@ -27,7 +27,7 @@ func TestSpeedlineFallbackKey(t *testing.T) {
 // draws nothing (#126).
 func TestEffectiveSpeedlineBase(t *testing.T) {
 	// No zoom → empty (the side check short-circuits before the store is touched).
-	if got := effectiveSpeedlineBase(&courtroom.Scene{}, nil); got != "" {
+	if got := effectiveSpeedlineBase(&scene.Scene{}, nil); got != "" {
 		t.Fatalf("no zoom = %q, want empty", got)
 	}
 
@@ -44,13 +44,13 @@ func TestEffectiveSpeedlineBase(t *testing.T) {
 	if err := store.Upload(sideBase, decodedFixture()); err != nil {
 		t.Fatal(err)
 	}
-	scene := &courtroom.Scene{
+	sc := &scene.Scene{
 		SpeedlinesSide:  "defense",
 		SpeedlinesChain: []string{posBase, sideBase},
 	}
 	// Only the SIDE stem is resident: the chain's first entry misses and the
 	// second wins — the chain is a walk, not a single lookup.
-	if got := effectiveSpeedlineBase(scene, store); got != sideBase {
+	if got := effectiveSpeedlineBase(sc, store); got != sideBase {
 		t.Fatalf("chain walk = %q, want the resident side stem %q", got, sideBase)
 	}
 
@@ -58,23 +58,23 @@ func TestEffectiveSpeedlineBase(t *testing.T) {
 	if err := store.Upload(posBase, decodedFixture()); err != nil {
 		t.Fatal(err)
 	}
-	if got := effectiveSpeedlineBase(scene, store); got != posBase {
+	if got := effectiveSpeedlineBase(sc, store); got != posBase {
 		t.Fatalf("resident <pos> art = %q, want %q (most specific first)", got, posBase)
 	}
 
 	// Nothing in the chain is resident → the bundled stock burst for the side.
-	scene.SpeedlinesChain = []string{
+	sc.SpeedlinesChain = []string{
 		"http://x/base/characters/other/jud_speedlines",
 		"http://x/base/characters/other/defense_speedlines",
 	}
-	if got := effectiveSpeedlineBase(scene, store); got != SpeedlineDefenseKey {
+	if got := effectiveSpeedlineBase(sc, store); got != SpeedlineDefenseKey {
 		t.Fatalf("missing char speedline = %q, want %q", got, SpeedlineDefenseKey)
 	}
 
 	// An EMPTY chain is what a zoom can no longer produce (ZoomSide never returns
 	// ""), but the bundled tier must still answer if one ever arrives.
-	scene.SpeedlinesChain = nil
-	if got := effectiveSpeedlineBase(scene, store); got != SpeedlineDefenseKey {
+	sc.SpeedlinesChain = nil
+	if got := effectiveSpeedlineBase(sc, store); got != SpeedlineDefenseKey {
 		t.Fatalf("empty chain = %q, want the bundled fallback %q", got, SpeedlineDefenseKey)
 	}
 }

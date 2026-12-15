@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -21,7 +21,7 @@ func TestSpriteNativeHLatchesToTheIdle(t *testing.T) {
 	talk := &TexturePage{H: 384}  // decoded larger: must NOT re-decide the filter
 	zoom := &TexturePage{H: 1024} // the big close-up a zoom preanim ships
 
-	phoenix := &courtroom.SpriteLayer{Name: "Phoenix", IdleBase: "idle", TalkBase: "talk", Active: "idle"}
+	phoenix := &scene.SpriteLayer{Name: "Phoenix", IdleBase: "idle", TalkBase: "talk", Active: "idle"}
 	var a animState
 	if got := a.spriteNativeH(phoenix, idle); got != 192 {
 		t.Fatalf("the idle draw = %d, want 192 (it latches)", got)
@@ -36,14 +36,14 @@ func TestSpriteNativeHLatchesToTheIdle(t *testing.T) {
 	}
 
 	// A speaker swap re-arms: the new character measures from its own art.
-	edgeworth := &courtroom.SpriteLayer{Name: "Edgeworth", IdleBase: "e_idle", Active: "e_idle"}
+	edgeworth := &scene.SpriteLayer{Name: "Edgeworth", IdleBase: "e_idle", Active: "e_idle"}
 	if got := a.spriteNativeH(edgeworth, &TexturePage{H: 720}); got != 720 {
 		t.Errorf("a new character must measure from its own art: got %d, want 720", got)
 	}
 
 	// A preanim-first message has no idle yet, so the preanim page decides itself.
 	var b animState
-	pre := &courtroom.SpriteLayer{Name: "Phoenix", IdleBase: "idle", Active: "idle_zoom"}
+	pre := &scene.SpriteLayer{Name: "Phoenix", IdleBase: "idle", Active: "idle_zoom"}
 	if got := b.spriteNativeH(pre, zoom); got != 1024 {
 		t.Errorf("a preanim-first draw = %d, want 1024 (its own page)", got)
 	}
@@ -66,27 +66,27 @@ func TestSpriteScaleModeFollowsAO2(t *testing.T) {
 
 	for _, tc := range []struct {
 		name       string
-		user, char courtroom.ScalingMode
+		user, char scene.ScalingMode
 		nativeH    int32
 		want       sdl.ScaleMode
 	}{
 		// The reported case: small hand-pixelled art on a big stage, nothing configured.
-		{"tiny art enlarged onto the stage", courtroom.ScalingAuto, courtroom.ScalingAuto, 256, sdl.ScaleModeNearest},
+		{"tiny art enlarged onto the stage", scene.ScalingAuto, scene.ScalingAuto, 256, sdl.ScaleModeNearest},
 		// Art already at or above stage height is being shrunk — AO2 keeps that smooth.
-		{"art shrunk to the stage", courtroom.ScalingAuto, courtroom.ScalingAuto, 2000, sdl.ScaleModeLinear},
-		{"art exactly stage height", courtroom.ScalingAuto, courtroom.ScalingAuto, stageH, sdl.ScaleModeLinear},
+		{"art shrunk to the stage", scene.ScalingAuto, scene.ScalingAuto, 2000, sdl.ScaleModeLinear},
+		{"art exactly stage height", scene.ScalingAuto, scene.ScalingAuto, stageH, sdl.ScaleModeLinear},
 
 		// char.ini speaks while the user is on Auto.
-		{"char asks for pixel", courtroom.ScalingAuto, courtroom.ScalingPixel, 2000, sdl.ScaleModeNearest},
-		{"char asks for smooth", courtroom.ScalingAuto, courtroom.ScalingSmooth, 256, sdl.ScaleModeLinear},
+		{"char asks for pixel", scene.ScalingAuto, scene.ScalingPixel, 2000, sdl.ScaleModeNearest},
+		{"char asks for smooth", scene.ScalingAuto, scene.ScalingSmooth, 256, sdl.ScaleModeLinear},
 
 		// An explicit user choice wins over both char.ini and geometry.
-		{"user pixel beats geometry", courtroom.ScalingPixel, courtroom.ScalingAuto, 2000, sdl.ScaleModeNearest},
-		{"user smooth beats geometry", courtroom.ScalingSmooth, courtroom.ScalingAuto, 256, sdl.ScaleModeLinear},
-		{"user smooth beats char pixel", courtroom.ScalingSmooth, courtroom.ScalingPixel, 256, sdl.ScaleModeLinear},
+		{"user pixel beats geometry", scene.ScalingPixel, scene.ScalingAuto, 2000, sdl.ScaleModeNearest},
+		{"user smooth beats geometry", scene.ScalingSmooth, scene.ScalingAuto, 256, sdl.ScaleModeLinear},
+		{"user smooth beats char pixel", scene.ScalingSmooth, scene.ScalingPixel, 256, sdl.ScaleModeLinear},
 
 		// A page with no known height must not be read as "infinitely small".
-		{"unknown native height", courtroom.ScalingAuto, courtroom.ScalingAuto, 0, sdl.ScaleModeLinear},
+		{"unknown native height", scene.ScalingAuto, scene.ScalingAuto, 0, sdl.ScaleModeLinear},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := SpriteScaleMode(tc.user, tc.char, tc.nativeH, stageH); got != tc.want {
@@ -162,7 +162,7 @@ func TestApplyScaleModeIsMemoised(t *testing.T) {
 // zero-allocation render loop (CLAUDE.md hard rule). It runs per sprite per frame.
 func TestSpriteScaleModeZeroAlloc(t *testing.T) {
 	if n := testing.AllocsPerRun(200, func() {
-		_ = SpriteScaleMode(courtroom.ScalingAuto, courtroom.ScalingAuto, 256, 1080)
+		_ = SpriteScaleMode(scene.ScalingAuto, scene.ScalingAuto, 256, 1080)
 	}); n != 0 {
 		t.Errorf("SpriteScaleMode allocates %v/op, want 0", n)
 	}

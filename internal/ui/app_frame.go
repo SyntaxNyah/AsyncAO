@@ -364,21 +364,21 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.d.Viewport.SetCrossfade(a.crossfadeDur())                                                           // speaker-swap blend (0 = off; zeroed under Reduce motion)
 		a.d.Viewport.SetPostFX(a.postFX())                                                                    // #10 retro overlays
 		a.d.Viewport.SetWeather(render.Weather(a.d.Prefs.WeatherType()), a.d.Prefs.Load().WeatherIntensity()) // #124 ambient weather
-		a.d.Viewport.Update(&a.room.Scene, dt)
+		a.room.Apply(a.d.Viewport.Update(&a.room.Scene, dt))
 		a.logSpeakerAnimDiag() // #110: log the speaker sprite's frame/delay stats once per base change
 		// This frame is the forced draw and the viewport is bound to the new overlay, so just sync (noteOverlayStart).
 		a.drawnOverlayGen = a.room.Scene.Overlay.Gen
 		if a.splitActive() { // drive the pinned right-pane stage on its OWN viewport
 			a.splitRoom.Update(frameDt)
 			a.applySpriteOverridesTo(a.splitRoom) // Hide-desk / Missingno / offsets are user choices, not per-room ones
-			a.splitVP.SetSpriteFX(a.spriteFX())
-			a.splitVP.SetSpriteLoadMode(a.vpSpriteLoadMode())
-			a.splitVP.SetClipSprites(a.d.Prefs.Load().ClipSpritesToStage)
-			a.splitVP.SetHoldMaxAge(time.Duration(a.d.Prefs.Load().HoldPrevMaxAgeMsVal) * time.Millisecond)
-			a.splitVP.SetHoldDebugTint(a.d.Prefs.Load().HoldDebugTint)
-			a.splitVP.SetMissingno(a.d.Prefs.Load().ShowMissingPlaceholder)
-			a.splitVP.SetCrossfade(a.crossfadeDur())
-			a.splitVP.Update(&a.splitRoom.Scene, frameDt)
+			a.splitPane.stage.SetSpriteFX(a.spriteFX())
+			a.splitPane.stage.SetSpriteLoadMode(a.vpSpriteLoadMode())
+			a.splitPane.stage.SetClipSprites(a.d.Prefs.Load().ClipSpritesToStage)
+			a.splitPane.stage.SetHoldMaxAge(time.Duration(a.d.Prefs.Load().HoldPrevMaxAgeMsVal) * time.Millisecond)
+			a.splitPane.stage.SetHoldDebugTint(a.d.Prefs.Load().HoldDebugTint)
+			a.splitPane.stage.SetMissingno(a.d.Prefs.Load().ShowMissingPlaceholder)
+			a.splitPane.stage.SetCrossfade(a.crossfadeDur())
+			a.splitRoom.Apply(a.splitPane.stage.Update(&a.splitRoom.Scene, frameDt))
 		}
 		// Changes volumes only when the duck state flips, so it costs nothing between messages.
 		a.rederiveMessageDuck()

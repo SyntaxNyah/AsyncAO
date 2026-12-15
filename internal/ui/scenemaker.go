@@ -262,10 +262,6 @@ func (a *App) ensureMakerPreview() {
 	// Post-construction override (newroom.go): the pane shows screenshake/flash/overlays and recorded sprite styles
 	// even with reduce-motion, screen effects or sprite styles off, so the preview matches the export.
 	a.applyAuthoringVisualsToRoom(room)
-	if a.d.Viewport != nil {
-		a.d.Viewport.OnPreanimDone = room.NotifyPreanimDone
-		a.d.Viewport.OnFrameShown = room.NotifyFrameShown // #17: frame effects follow the preview room's sprite
-	}
 	if key.bg != "" {
 		room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: key.bg})
 	}
@@ -275,6 +271,7 @@ func (a *App) ensureMakerPreview() {
 	if a.makerPreviewRoom != nil {
 		a.makerPreviewRoom.Silence()
 	}
+	a.makerDrawingPane().stage.Rebind() // the preview stage moves to a new room; never keep the old picture
 	a.makerPreviewRoom = room
 	a.makerPreviewOrig = a.makerScene.Origin
 	a.makerPreviewIdx = sel
@@ -294,16 +291,11 @@ func (a *App) driveMakerPreview(dt time.Duration) {
 	if a.makerPreviewRoom == nil {
 		return
 	}
-	if a.d.Viewport != nil {
-		// Re-assert each frame: a full Preview (replay) rebinds this to the replay room and stopReplay
-		// points it at the live room.
-		a.d.Viewport.OnPreanimDone = a.makerPreviewRoom.NotifyPreanimDone
-		a.d.Viewport.OnFrameShown = a.makerPreviewRoom.NotifyFrameShown // #17: same rebind for frame effects
-		a.d.Viewport.SetSpriteFX(a.spriteFX())
-	}
-	a.applySpriteOverridesTo(a.makerPreviewRoom) // the preview must match what a real room would draw
-	if a.d.Viewport != nil {
-		a.d.Viewport.Update(&a.makerPreviewRoom.Scene, dt)
+	if a.d.Store != nil {
+		gp := a.makerDrawingPane()
+		gp.stage.SetSpriteFX(a.spriteFX())
+		a.applySpriteOverridesTo(a.makerPreviewRoom) // the preview must match what a real room would draw
+		a.makerPreviewRoom.Apply(gp.stage.Update(&a.makerPreviewRoom.Scene, dt))
 	}
 }
 
@@ -362,11 +354,11 @@ func (a *App) drawMakerPreviewPane(x, y, w, h int32) {
 	}
 	stage := sdl.Rect{X: x + (w-stageW)/2, Y: y, W: stageW, H: stageH}
 	c.Fill(stage, sdl.Color{R: 0, G: 0, B: 0, A: 255})
-	if a.makerPreviewRoom == nil || a.d.Viewport == nil {
+	if a.makerPreviewRoom == nil || a.d.Store == nil {
 		c.Label(stage.X+10, stage.Y+10, "Set an Origin/CDN above to preview.", ColTextDim)
 		return
 	}
-	a.d.Viewport.Render(c.Ren, &a.makerPreviewRoom.Scene, stage)
+	a.makerDrawingPane().stage.Render(c.Ren, &a.makerPreviewRoom.Scene, stage)
 	sc := &a.makerPreviewRoom.Scene
 	if sc.ShownameText != "" || sc.MessageText != "" {
 		line := strings.TrimSpace(sc.ShownameText + ": " + sc.MessageText)
@@ -380,17 +372,12 @@ func (a *App) teardownMakerPreview() {
 		a.makerPreviewRoom.Silence()
 		a.makerPreviewRoom = nil
 	}
+	if a.makerPane != nil {
+		a.makerPane.stage.Rebind()
+		a.makerPane.clearAllPageCaches()
+	}
 	a.makerPreviewOrig = ""
 	a.makerPreviewIdx = -1
-	if a.d.Viewport != nil {
-		if a.room != nil {
-			a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-			a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown // #17: frame effects back to the live room
-		} else {
-			a.d.Viewport.OnPreanimDone = nil
-			a.d.Viewport.OnFrameShown = nil
-		}
-	}
 }
 
 // makerInsert adds an event just after the selection (bounded by the recording cap) and selects it.

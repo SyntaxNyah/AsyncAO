@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -151,7 +151,7 @@ func TestHeldSpeakerBridge(t *testing.T) {
 	if _, ok := anim.resolve(store); ok {
 		t.Fatal("the speaker's real page must be evicted (resolve misses)")
 	}
-	layer := &courtroom.SpriteLayer{Active: speaker, Visible: true}
+	layer := &scene.SpriteLayer{Active: speaker, Visible: true}
 	vp := sdl.Rect{X: 0, Y: 0, W: 1600, H: 900}
 	v.dstRect = sdl.Rect{} // clear so we can prove drawSprite wrote it
 	v.drawSprite(ren, layer, anim, vp, 0, 100)

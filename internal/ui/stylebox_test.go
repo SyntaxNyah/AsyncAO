@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestStyleBoxScrollableWhenOverflowing pins the #C fix: with many saved presets and
@@ -129,25 +129,25 @@ func TestTwoTonePrefGating(t *testing.T) {
 // every value, and each wraps correctly at both ends (None↔PixelArt, None↔last motion,
 // Classic↔Echo).
 func TestPrevCycleHelpers(t *testing.T) {
-	if prevRestyle(0) != uint8(courtroom.VariantPixelArt) {
+	if prevRestyle(0) != uint8(scene.VariantPixelArt) {
 		t.Errorf("prevRestyle(0) = %d, want PixelArt", prevRestyle(0))
 	}
-	for r := uint8(courtroom.VariantRedscale); r <= uint8(courtroom.VariantPixelArt); r++ {
+	for r := uint8(scene.VariantRedscale); r <= uint8(scene.VariantPixelArt); r++ {
 		if nextRestyle(prevRestyle(r)) != r {
 			t.Errorf("nextRestyle(prevRestyle(%d)) != %d", r, r)
 		}
 	}
-	if prevRestyle(uint8(courtroom.VariantRedscale)) != 0 {
+	if prevRestyle(uint8(scene.VariantRedscale)) != 0 {
 		t.Errorf("prevRestyle(Redscale) should wrap back to None")
 	}
 
-	for m := uint8(0); m < courtroom.MotionCount; m++ {
-		if prevMotion((m+1)%courtroom.MotionCount) != m {
+	for m := uint8(0); m < scene.MotionCount; m++ {
+		if prevMotion((m+1)%scene.MotionCount) != m {
 			t.Errorf("prevMotion((%d+1)%%N) != %d", m, m)
 		}
 	}
-	for m := uint8(0); m < courtroom.GlitchModeCount; m++ {
-		if prevGlitchMode((m+1)%courtroom.GlitchModeCount) != m {
+	for m := uint8(0); m < scene.GlitchModeCount; m++ {
+		if prevGlitchMode((m+1)%scene.GlitchModeCount) != m {
 			t.Errorf("prevGlitchMode((%d+1)%%N) != %d", m, m)
 		}
 	}
@@ -157,11 +157,11 @@ func TestPrevCycleHelpers(t *testing.T) {
 // colour pair reach the courtroom style only while Glitch itself is on, and an
 // out-of-range stored mode falls back to Classic (matching the wire decoder).
 func TestGlitchPrefGating(t *testing.T) {
-	on := config.SpriteStylePref{Glitch: true, GlitchMode: courtroom.GlitchTorn, GlitchAR: 9, GlitchBB: 8}
-	if s := styleFromPref(on); !s.Glitch || s.GlitchMode != courtroom.GlitchTorn || s.GlitchAR != 9 || s.GlitchBB != 8 {
+	on := config.SpriteStylePref{Glitch: true, GlitchMode: scene.GlitchTorn, GlitchAR: 9, GlitchBB: 8}
+	if s := styleFromPref(on); !s.Glitch || s.GlitchMode != scene.GlitchTorn || s.GlitchAR != 9 || s.GlitchBB != 8 {
 		t.Errorf("glitch options lost on the active path: %+v", s)
 	}
-	off := config.SpriteStylePref{GlitchMode: courtroom.GlitchTorn, GlitchAR: 9, GlitchBB: 8}
+	off := config.SpriteStylePref{GlitchMode: scene.GlitchTorn, GlitchAR: 9, GlitchBB: 8}
 	if s := styleFromPref(off); s.GlitchMode != 0 || s.GlitchAR != 0 || s.GlitchBB != 0 {
 		t.Errorf("glitch options leaked with Glitch off: %+v", s)
 	}

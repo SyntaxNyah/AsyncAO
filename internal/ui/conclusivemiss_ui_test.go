@@ -213,7 +213,7 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 	deadline := time.Now().Add(missGateSettle)
 	for time.Now().Before(deadline) && !settled {
 		a.iconAskBudget = charIconAskPerFrame
-		a.emoteAsk, a.emoteIconAsk = nil, nil // reopen the retry window
+		a.drawingPane().emoteAsk, a.drawingPane().emoteIconAsk = nil, nil // reopen the retry window
 		a.drawEmoteImageButton(btn, me, 0, false, "normal")
 		drainManager(a)
 		if assets.IsMissing(a.d.Media, buttonBase, assets.AssetTypeEmoteButton) &&
@@ -231,7 +231,7 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 	// The permanently-grey frame: still blank, but nothing can change that, so the
 	// pump is free to sleep.
 	a.iconAskBudget = charIconAskPerFrame
-	a.emoteAsk, a.emoteIconAsk = nil, nil
+	a.drawingPane().emoteAsk, a.drawingPane().emoteIconAsk = nil, nil
 	a.frameDemandPending = false
 	a.drawEmoteImageButton(btn, me, 0, false, "normal")
 	if a.frameDemandPending {

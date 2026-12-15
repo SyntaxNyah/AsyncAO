@@ -427,11 +427,12 @@ func (a *App) drawPlayerIcon(p *areaPlayer, idx int, cell sdl.Rect, isSpec bool)
 		return
 	}
 	base := a.urls.CharIcon(p.name)
-	if page, ok := a.cachedPage(&a.playerIconPages, &a.playerIconPagesGen, len(a.rosterView()), idx, base); ok && len(page.Frames) > 0 {
+	pn := a.drawingPane()
+	if page, ok := a.cachedPage(&pn.playerIconPages, &pn.playerIconPagesGen, len(a.rosterView()), idx, base); ok && len(page.Frames) > 0 {
 		c.copy(page.Frames[0], nil, &cell)
 		return
 	}
-	a.demandAsset(&a.playerIconAsk, len(a.rosterView()), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
+	a.demandAsset(&pn.playerIconAsk, len(a.rosterView()), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
 	initial := p.name
 	if len(initial) > 2 {
 		initial = initial[:2]

@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 )
 
 const (
@@ -28,9 +28,9 @@ const (
 
 // loopMeta holds a track's loop points or the fact that none exist, keyed by full music URL (rule 6).
 type loopMeta struct {
-	points    courtroom.LoopPoints // zero value when none found or fetch/parse failed
-	found     bool                 // true = real points; false = conclusively missing
-	fetchedAt time.Time            // when this entry was written; drives TTL expiry
+	points    sound.LoopPoints // zero value when none found or fetch/parse failed
+	found     bool             // true = real points; false = conclusively missing
+	fetchedAt time.Time        // when this entry was written; drives TTL expiry
 }
 
 // loopMetaResult is one finished sidecar fetch.
@@ -57,14 +57,14 @@ func newLoopPoints() loopPoints {
 }
 
 // of returns the known points for url that can be played: zero ones loop the whole file.
-func (l *loopPoints) of(url string) courtroom.LoopPoints {
+func (l *loopPoints) of(url string) sound.LoopPoints {
 	p := l.meta[url].points // found can come without points, for a DRO .ini without loop keys
 	if !p.HaveEnd {
-		return courtroom.LoopPoints{}
+		return sound.LoopPoints{}
 	}
 	if window := p.EndSec - p.StartSec; window > 0 && window < minLoopWindowSec {
 		log.Printf("render: loop of %q refused: %.2fs to %.2fs is too short", url, p.StartSec, p.EndSec)
-		return courtroom.LoopPoints{}
+		return sound.LoopPoints{}
 	}
 	return p
 }
@@ -82,7 +82,7 @@ func (l *loopPoints) store(result loopMetaResult) {
 
 // requestLoopPoints fetches a looping song's sidecars in the background, unless they are known.
 func (a *Audio) requestLoopPoints(url string, song media.Stream) {
-	if !courtroom.HasLoopSidecars(url) {
+	if !sound.HasLoopSidecars(url) {
 		return
 	}
 	a.mu.Lock()
@@ -126,11 +126,11 @@ func fetchLoopMeta(ctx context.Context, fetch func(context.Context, string) ([]b
 	}
 
 	// DRO .ini first (courtroom.DROLoopManifestURL), case-insensitive; a matching section wins over AO .txt.
-	if droURL, ok := courtroom.DROLoopManifestURL(url); ok {
-		if relPath, ok := courtroom.MusicRelPath(url); ok {
+	if droURL, ok := sound.DROLoopManifestURL(url); ok {
+		if relPath, ok := sound.MusicRelPath(url); ok {
 			droData, err := fetch(ctx, droURL)
 			if err == nil && len(droData) > 0 {
-				if droMeta, ok := courtroom.ParseDROLoopSidecar(droData, relPath, sampleRate); ok {
+				if droMeta, ok := sound.ParseDROLoopSidecar(droData, relPath, sampleRate); ok {
 					// DRO play_once suppresses arming even when the wire said loop=true.
 					if droMeta.PlayOnce {
 						return loopMeta{found: true, fetchedAt: time.Now()}
@@ -144,7 +144,7 @@ func fetchLoopMeta(ctx context.Context, fetch func(context.Context, string) ([]b
 	// AO .txt: same path with ".txt", reached only when DRO has no matching section.
 	txtURL := url + ".txt"
 	if data, err := fetch(ctx, txtURL); err == nil && len(data) > 0 {
-		if points, ok := courtroom.ParseAOLoopSidecar(data, sampleRate); ok {
+		if points, ok := sound.ParseAOLoopSidecar(data, sampleRate); ok {
 			return loopMeta{points: points, found: true, fetchedAt: time.Now()}
 		}
 	}

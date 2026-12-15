@@ -3,7 +3,7 @@ package render
 // Per-texture scale mode, for AO2's `scaling` key (text_file_functions.cpp:175-191); render thread only.
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -13,11 +13,11 @@ func setTextureScaleMode(tex *sdl.Texture, mode sdl.ScaleMode) bool {
 }
 
 // SpriteScaleMode applies AO2's rule (animationlayer.cpp:229-273): smooth, but point-sampled when enlarged.
-func SpriteScaleMode(user, char courtroom.ScalingMode, nativeH, targetH int32) sdl.ScaleMode {
-	switch courtroom.ResolveScalingMode(user, char) {
-	case courtroom.ScalingPixel:
+func SpriteScaleMode(user, char scene.ScalingMode, nativeH, targetH int32) sdl.ScaleMode {
+	switch scene.ResolveScalingMode(user, char) {
+	case scene.ScalingPixel:
 		return sdl.ScaleModeNearest
-	case courtroom.ScalingSmooth:
+	case scene.ScalingSmooth:
 		return sdl.ScaleModeLinear
 	}
 	if nativeH > 0 && nativeH < targetH {

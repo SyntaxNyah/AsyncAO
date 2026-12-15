@@ -44,8 +44,8 @@ func oocRowSelectionFixture(t *testing.T, text, speaker string) (a *App, wide in
 	if len(lines) != 1 || lines[0] != text {
 		t.Fatalf("fixture must wrap to exactly one row equal to the source text, got %d rows: %v", len(lines), lines)
 	}
-	if len(a.oocWrapName) != 1 || a.oocWrapName[0] != speaker {
-		t.Fatalf("fixture's speaker didn't reach oocWrapName: got %v, want [%q]", a.oocWrapName, speaker)
+	if len(a.drawingPane().oocWrapName) != 1 || a.drawingPane().oocWrapName[0] != speaker {
+		t.Fatalf("fixture's speaker didn't reach oocWrapName: got %v, want [%q]", a.drawingPane().oocWrapName, speaker)
 	}
 	return a, fixtureWidth
 }

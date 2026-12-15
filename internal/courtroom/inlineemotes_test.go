@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // stubEmotes is a tiny resolver for the tests — ASCII replacements so the assertions don't
@@ -84,7 +85,7 @@ func TestChatboxExpandsInlineEmotes(t *testing.T) {
 	// Effect spans present → gated off (left literal), so the spans stay aligned.
 	gated, _, _, _ := newCourtroomRig(t)
 	gated.Env = envFake{emote: stubEmotes}
-	withFX := ":joy: hi" + EncodeEffectsMarker([]TextEffectSpan{{Start: 0, Len: 2, Effect: TextEffectShake}})
+	withFX := ":joy: hi" + EncodeEffectsMarker([]scene.TextEffectSpan{{Start: 0, Len: 2, Effect: TextEffectShake}})
 	gated.HandleEvent(Event{Kind: EventMessage, Message: icMsg(withFX)})
 	gated.SkipToIdle()
 	if gated.Scene.MessageText != ":joy: hi" {
@@ -125,7 +126,7 @@ func TestCenterPrefix(t *testing.T) {
 	// ~~ + an effect span over "shake" (index 2..6 in "~~shake me") → stripped, centred,
 	// and the span shifts to 0..4 so it still covers "shake" in the displayed "shake me".
 	fx, _, _, _ := newCourtroomRig(t)
-	withFX := "~~shake me" + EncodeEffectsMarker([]TextEffectSpan{{Start: 2, Len: 5, Effect: TextEffectShake}})
+	withFX := "~~shake me" + EncodeEffectsMarker([]scene.TextEffectSpan{{Start: 2, Len: 5, Effect: TextEffectShake}})
 	fx.HandleEvent(Event{Kind: EventMessage, Message: icMsg(withFX)})
 	fx.SkipToIdle()
 	if !fx.Scene.Centered || fx.Scene.MessageText != "shake me" {

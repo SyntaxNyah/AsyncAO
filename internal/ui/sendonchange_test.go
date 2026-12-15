@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // newRoomForTest builds a real Courtroom over a local-mode Manager (mirrors the
@@ -42,10 +43,10 @@ func msgFor(charID int, name, text string) *protocol.ChatMessage {
 func TestRecEventSelfContainsStyle(t *testing.T) {
 	a := withSession(&App{})
 	a.room = newRoomForTest(t)
-	style := courtroom.SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Glow: true}
+	style := scene.SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Glow: true}
 
 	// Feed a styled message so the room remembers char 5's style.
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(5, "Phoenix", "hi"+style.EncodeMarker())})
+	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(5, "Phoenix", "hi"+courtroom.EncodeStyleMarker(style))})
 	a.room.SkipToIdle()
 
 	// A NO-marker line from char 5 is recorded WITH the style re-injected.

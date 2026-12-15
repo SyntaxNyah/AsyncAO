@@ -185,11 +185,11 @@ func (a *App) parkActive() {
 	if a.activeTab < 0 || a.activeTab >= len(a.tabs) {
 		return
 	}
-	if a.msRaster != nil {
-		a.msRaster.Destroy()
-		a.msRaster = nil
-	}
-	a.msAnim, a.msAnimFont = nil, nil // #M5: drop the parked tab's animated message too
+	// The main pane is a stage, not a tab: rebind it away from this tab (chat text, animation state, held sprites and
+	// icon pages) while keeping the pane's bounded white-glyph cache. No background tab owns graphics memory.
+	mp := a.mainDrawingPane()
+	mp.stage.Rebind()
+	mp.clearAllPageCaches()
 	a.tabs[a.activeTab].inCourt = a.room != nil
 	if a.room != nil {
 		a.room.SetView(courtroom.ViewHidden) // the room lives with its tab and stages what arrives when shown again
@@ -205,11 +205,7 @@ func (a *App) parkActive() {
 	// resetSessionState clears the flag without re-applying volumes. buildRoom recomputes it on return.
 	a.musicDucked = false
 	a.applyAudioVolumes() // push the duck (or its absence) to the mixer (no-op if no Audio)
-	if a.d.Viewport != nil {
-		a.d.Viewport.OnPreanimDone = nil
-		a.d.Viewport.OnFrameShown = nil // #17: parked tab's room no longer owns the viewport
-	}
-	a.activeTab = -1 // first, so the fresh state below is not given to the parked tab
+	a.activeTab = -1      // first, so the fresh state below is not given to the parked tab
 	a.resetSessionState()
 }
 
@@ -1060,6 +1056,11 @@ func (a *App) resetSessionState() {
 	// Bump the epoch so shared log caches miss: seqs start at 0 in every tab, so a matching seq would be a cross-tab
 	// hit.
 	a.logViewEpoch++
+	// A fresh session re-resolves icon and emote art: the pane caches key by index, so a new roster or character list
+	// must not reuse the previous one's entries.
+	if a.mainPane != nil {
+		a.mainPane.clearAllPageCaches()
+	}
 	// Field undo histories too: a fresh session must not Ctrl+Z into another session's drafts.
 	if a.ctx != nil {
 		a.ctx.ClearFieldHistories()

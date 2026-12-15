@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -61,6 +61,15 @@ type animState struct {
 	reflected scaledFrame
 }
 
+// clear drops every trace of the layer's current picture, including the held-previous sprite and the pre-scaled
+// frames. reset keeps lastGood so a cold load within one stage can bridge; clear is for rebinding the view to a
+// different stage, where keeping the old picture would show another tab's character.
+func (a *animState) clear() {
+	a.scaled.release()
+	a.reflected.release()
+	*a = animState{}
+}
+
 // reset rebinds the state to a new asset base, keeping lastGood for the cold-load hold.
 func (a *animState) reset(base string) {
 	a.base = base
@@ -87,7 +96,7 @@ func (a *animState) restart() {
 }
 
 // spriteNativeH is the idle page height, which AO2's per-sprite filter rule uses (m_frame_size.height()).
-func (a *animState) spriteNativeH(layer *courtroom.SpriteLayer, page *TexturePage) int32 {
+func (a *animState) spriteNativeH(layer *scene.SpriteLayer, page *TexturePage) int32 {
 	if a.scaleName != layer.Name {
 		a.scaleName, a.scaleIdleH = layer.Name, 0
 	}
@@ -188,9 +197,9 @@ func (v *Viewport) advanceSpeaker(page *TexturePage, dt time.Duration, playOnce 
 	return a.advance(page, dt, playOnce) && playOnce
 }
 
-// reportSpeakerFrame fires OnFrameShown with the source frame index when it changes.
-func (v *Viewport) reportSpeakerFrame(page *TexturePage) {
-	if v.OnFrameShown == nil || page == nil || len(page.Frames) == 0 {
+// reportSpeakerFrame reports the speaker's source frame index in fb when it changes.
+func (v *Viewport) reportSpeakerFrame(page *TexturePage, fb *scene.Feedback) {
+	if page == nil || len(page.Frames) == 0 {
 		return
 	}
 	a := &v.speakerAnim
@@ -202,7 +211,7 @@ func (v *Viewport) reportSpeakerFrame(page *TexturePage) {
 		return // same source frame still on screen — nothing new to fire
 	}
 	a.shownSrc = src
-	v.OnFrameShown(src)
+	fb.FrameChanged, fb.FrameShown = true, src
 }
 
 // pageDuration is the sum of a page's frame delays, zero for a single-frame page.
@@ -279,7 +288,7 @@ type SpriteFX struct {
 	SolidR, SolidG, SolidB uint8 // fixed tint colour (Solid)
 
 	// UserScaling is the viewer's texture filter; it lives here because SpriteFX already reaches all seven draw paths.
-	UserScaling courtroom.ScalingMode
+	UserScaling scene.ScalingMode
 }
 
 // tinted reports whether any wash is active, so drawSprite can skip colour-mod work.
@@ -322,15 +331,6 @@ type Viewport struct {
 
 	// shownBases is last frame's on-screen bases, so ReduceAnimatedExcept runs only when they change.
 	shownBases [shownLayers]string
-
-	// OnPreanimDone forwards one-shot completion to the courtroom.
-	OnPreanimDone func()
-
-	// OnPreanimStart reports a multi-frame preanim's duration once, so the fallback timeout doesn't cut it short.
-	OnPreanimStart func(time.Duration)
-
-	// OnFrameShown reports the speaker's source frame index, for networked effects (AO2-Client FRAME_* fields).
-	OnFrameShown func(src int)
 
 	// curCycle is derived from fx.Speed each frame and kept above 0 so the rainbowPhase modulo can't panic.
 	fx           SpriteFX
@@ -398,7 +398,7 @@ type Viewport struct {
 
 	// Style preview state: its own animState loops apart from the stage; a stack address passed to cgo escapes.
 	prevAnim      animState
-	prevLayer     courtroom.SpriteLayer
+	prevLayer     scene.SpriteLayer
 	prevClockMark time.Duration
 	prevVPClip    sdl.Rect
 	prevClipSave  sdl.Rect
@@ -408,7 +408,7 @@ type Viewport struct {
 const previewMaxStep = 250 * time.Millisecond
 
 // RenderStylePreview uses the live drawSprite path, so it can't drift from a real message; render thread only.
-func (v *Viewport) RenderStylePreview(ren *sdl.Renderer, base string, st courtroom.SpriteStyle, vp sdl.Rect) {
+func (v *Viewport) RenderStylePreview(ren *sdl.Renderer, base string, st scene.SpriteStyle, vp sdl.Rect) {
 	dt := v.fxClock - v.prevClockMark
 	v.prevClockMark = v.fxClock
 	if dt < 0 || dt > previewMaxStep {
@@ -421,7 +421,7 @@ func (v *Viewport) RenderStylePreview(ren *sdl.Renderer, base string, st courtro
 	v.prevClipSave = ren.GetClipRect()
 	v.prevVPClip = vp
 	_ = ren.SetClipRect(&v.prevVPClip)
-	v.prevLayer = courtroom.SpriteLayer{Visible: true, Active: base, Style: st}
+	v.prevLayer = scene.SpriteLayer{Visible: true, Active: base, Style: st}
 	v.drawSprite(ren, &v.prevLayer, &v.prevAnim, vp, 0, percentMax /* dimPct 100 = no spotlight dim */)
 	if v.prevClipSave.W > 0 || v.prevClipSave.H > 0 {
 		_ = ren.SetClipRect(&v.prevClipSave)
@@ -469,7 +469,9 @@ func (v *Viewport) SetSpriteFX(fx SpriteFX) { v.fx = fx }
 // AnimClock returns the motion clock Update advances, so text and sprite motion stay in step.
 func (v *Viewport) AnimClock() time.Duration { return v.fxClock }
 
-func (v *Viewport) Update(scene *courtroom.Scene, dt time.Duration) {
+// Update advances the stage animations by dt for scene and returns what the room that made the scene must hear:
+// give it to that room's Apply.
+func (v *Viewport) Update(sc *scene.Scene, dt time.Duration) (fb scene.Feedback) {
 	// Advance the rainbow clock unconditionally; the modulo bounds it, and cycleForSpeed's floor can't panic.
 	v.curCycle = cycleForSpeed(v.fx.Speed)
 	v.rainbowPhase = (v.rainbowPhase + dt) % v.curCycle
@@ -477,7 +479,7 @@ func (v *Viewport) Update(scene *courtroom.Scene, dt time.Duration) {
 	v.particles.update(dt) // #124 advance the weather pool (no-op when off)
 
 	// Fire the punch once when a shout appears; Render applies it only when fx.ShoutPunch is on.
-	shoutOn := scene.ShoutBase != ""
+	shoutOn := sc.ShoutBase != ""
 	if shoutOn && !v.prevShoutOn {
 		v.punchLeft = shoutPunchDuration
 	}
@@ -487,7 +489,7 @@ func (v *Viewport) Update(scene *courtroom.Scene, dt time.Duration) {
 	}
 
 	// A new speaker name arms the slide-in; Render applies it only when fx.Entrance is on.
-	if sp := scene.Speaker.Name; sp != "" && sp != v.prevSpeaker {
+	if sp := sc.Speaker.Name; sp != "" && sp != v.prevSpeaker {
 		if v.prevSpeaker != "" { // don't slide the very first speaker of a fresh session
 			v.entranceLeft = entranceDuration
 		}
@@ -497,31 +499,31 @@ func (v *Viewport) Update(scene *courtroom.Scene, dt time.Duration) {
 		v.entranceLeft = 0
 	}
 
-	shoutBase := effectiveShoutBase(scene, v.store)
-	v.syncAnimSticky(&v.bgAnim, scene.BackgroundBase)
+	shoutBase := effectiveShoutBase(sc, v.store)
+	v.syncAnimSticky(&v.bgAnim, sc.BackgroundBase)
 	// Desk after background: syncAnimDesk reads the bg's fresh base, so both swap in the same frame.
-	v.syncAnimDesk(scene.DeskBase, scene.BackgroundBase)
+	v.syncAnimDesk(sc.DeskBase, sc.BackgroundBase)
 	v.syncAnim(&v.shoutAnim, shoutBase)
-	v.syncAnim(&v.speakerAnim, scene.Speaker.Active)
-	v.syncAnim(&v.pairAnim, scene.Pair.Active)
-	v.syncAnim(&v.slideAnim, scene.Slide.Previous.Active)
-	v.syncAnim(&v.slidePairAnim, scene.Slide.PreviousPair.Active)
-	if len(v.groupAnims) != len(scene.Group) {
+	v.syncAnim(&v.speakerAnim, sc.Speaker.Active)
+	v.syncAnim(&v.pairAnim, sc.Pair.Active)
+	v.syncAnim(&v.slideAnim, sc.Slide.Previous.Active)
+	v.syncAnim(&v.slidePairAnim, sc.Slide.PreviousPair.Active)
+	if len(v.groupAnims) != len(sc.Group) {
 		for i := range v.groupAnims {
 			v.groupAnims[i].scaled.release()
 			v.groupAnims[i].reflected.release()
 		}
-		v.groupAnims = make([]animState, len(scene.Group))
+		v.groupAnims = make([]animState, len(sc.Group))
 	}
-	for i := range scene.Group {
-		v.syncAnim(&v.groupAnims[i], scene.Group[i].Active)
+	for i := range sc.Group {
+		v.syncAnim(&v.groupAnims[i], sc.Group[i].Active)
 	}
-	v.syncAnim(&v.speedlineAnim, effectiveSpeedlineBase(scene, v.store))
-	v.reduceInactiveAnimations(scene)
+	v.syncAnim(&v.speedlineAnim, effectiveSpeedlineBase(sc, v.store))
+	v.reduceInactiveAnimations(sc)
 	// Hold-previous max-age clock.
 	v.tickCold(&v.speakerAnim, dt)
 	v.tickCold(&v.pairAnim, dt)
-	for i := range scene.Group {
+	for i := range sc.Group {
 		v.tickCold(&v.groupAnims[i], dt)
 	}
 
@@ -540,44 +542,41 @@ func (v *Viewport) Update(scene *courtroom.Scene, dt time.Duration) {
 		}
 	}
 	// A slide pauses every character, as do_transition pauses their playback (courtroom.cpp:3082).
-	paused := scene.Slide.Active
-	if scene.Speaker.Visible && !paused {
+	paused := sc.Slide.Active
+	if sc.Speaker.Visible && !paused {
 		if page, ok := v.speakerAnim.resolve(v.store); ok {
 			// Report a multi-frame preanim's duration once, so the fallback timeout can't cut it short.
-			if scene.Speaker.PlayOnce && !v.speakerAnim.startReported && v.OnPreanimStart != nil && !page.Partial && len(page.Frames) > 1 {
+			if sc.Speaker.PlayOnce && !v.speakerAnim.startReported && !page.Partial && len(page.Frames) > 1 {
 				v.speakerAnim.startReported = true
-				v.OnPreanimStart(pageDuration(page))
+				fb.PreanimStarted, fb.PreanimLength = true, pageDuration(page)
 			}
-			if v.advanceSpeaker(page, dt, scene.Speaker.PlayOnce) {
-				if v.OnPreanimDone != nil {
-					v.OnPreanimDone()
-				}
-			}
+			fb.PreanimDone = v.advanceSpeaker(page, dt, sc.Speaker.PlayOnce)
 			// Report after advance so it reflects this step's landing frame.
-			v.reportSpeakerFrame(page)
+			v.reportSpeakerFrame(page, &fb)
 		}
 	}
-	if scene.PairActive && !paused {
+	if sc.PairActive && !paused {
 		if page, ok := v.pairAnim.resolve(v.store); ok {
 			v.pairAnim.advance(page, dt, false)
 		}
 	}
-	for i := range scene.Group {
+	for i := range sc.Group {
 		if page, ok := v.groupAnims[i].resolve(v.store); ok && !paused {
 			v.groupAnims[i].advance(page, dt, false)
 		}
 	}
 	// loop=true makes cull inert; loop=false holds its last frame unless culled (animationlayer.cpp:342-348, 660-666).
-	v.syncOverlay(&scene.Overlay)
-	if scene.Overlay.Active() {
+	v.syncOverlay(&sc.Overlay)
+	if sc.Overlay.Active() {
 		if page, ok := v.overlayAnim.resolve(v.store); ok {
-			v.overlayAnim.advanceMax(page, dt, !scene.Overlay.Loop, scene.Overlay.MaxFrameDelay)
+			v.overlayAnim.advanceMax(page, dt, !sc.Overlay.Loop, sc.Overlay.MaxFrameDelay)
 		}
 	}
+	return fb
 }
 
 // syncOverlay rebinds the overlay and also watches Gen, so the same effect twice in a row restarts.
-func (v *Viewport) syncOverlay(o *courtroom.SceneOverlay) {
+func (v *Viewport) syncOverlay(o *scene.SceneOverlay) {
 	if v.overlayAnim.base == o.Base && v.overlayGen == o.Gen {
 		return
 	}
@@ -586,15 +585,15 @@ func (v *Viewport) syncOverlay(o *courtroom.SceneOverlay) {
 }
 
 // overlayAnimating reports a live multi-frame overlay; a single frame must not hold the frame pacer up.
-func (v *Viewport) overlayAnimating(scene *courtroom.Scene) bool {
-	if !scene.Overlay.Active() {
+func (v *Viewport) overlayAnimating(sc *scene.Scene) bool {
+	if !sc.Overlay.Active() {
 		return false
 	}
 	page := v.overlayAnim.page
 	if page == nil || len(page.Frames) <= 1 {
 		return false
 	}
-	return scene.Overlay.Loop || !v.overlayAnim.finished
+	return sc.Overlay.Loop || !v.overlayAnim.finished
 }
 
 // MinAnimFrameDelay is the least time to leave between frames drawn for NextAnimDue's pictures (~60 fps). Decoders keep
@@ -603,9 +602,9 @@ const MinAnimFrameDelay = 16667 * time.Microsecond
 
 // NextAnimDue returns how long the stage shows what it shows now: 0 during a transition, which moves every frame, more
 // until a layer's next picture, and ok=false when nothing moves.
-func (v *Viewport) NextAnimDue(scene *courtroom.Scene) (time.Duration, bool) {
+func (v *Viewport) NextAnimDue(sc *scene.Scene) (time.Duration, bool) {
 	// A slide moves the stage every frame.
-	if scene.Slide.Active {
+	if sc.Slide.Active {
 		return 0, true
 	}
 	// Each ramp checks its enabling option, so a countdown tracked in Update but invisible doesn't hold the rate up.
@@ -642,10 +641,10 @@ func (v *Viewport) NextAnimDue(scene *courtroom.Scene) (time.Duration, bool) {
 	// The zoom speedline is scheduled too; without a deadline its frames flip only when something else forces a redraw.
 	consider(&v.speedlineAnim, v.speedlineAnim.base != "")
 	consider(&v.shoutAnim, v.shoutAnim.base != "")
-	consider(&v.speakerAnim, scene.Speaker.Visible)
-	consider(&v.pairAnim, scene.PairActive)
+	consider(&v.speakerAnim, sc.Speaker.Visible)
+	consider(&v.pairAnim, sc.PairActive)
 	// The overlay's next frame, so an idle-capped client wakes for it instead of sleeping through the clip.
-	considerMax(&v.overlayAnim, scene.Overlay.Active(), scene.Overlay.MaxFrameDelay)
+	considerMax(&v.overlayAnim, sc.Overlay.Active(), sc.Overlay.MaxFrameDelay)
 	if due < 0 {
 		return 0, false
 	}
@@ -658,15 +657,15 @@ func fadeRunning(a *animState) bool {
 }
 
 // AmbientAnimating reports stage animation on the FX clock, which NextAnimDue can't see: it has no deadline.
-func (v *Viewport) AmbientAnimating(scene *courtroom.Scene) bool {
-	if scene == nil {
+func (v *Viewport) AmbientAnimating(sc *scene.Scene) bool {
+	if sc == nil {
 		return false
 	}
 	if v.particles.weather != WeatherNone && v.particles.n > 0 {
 		return true // live weather rides the clock across the whole stage
 	}
 	breath := v.fx.IdleBreath && (v.fx.BreathBob || v.fx.BreathScale)
-	layerAnimates := func(layer *courtroom.SpriteLayer) bool {
+	layerAnimates := func(layer *scene.SpriteLayer) bool {
 		if breath {
 			return true // breathing applies to every drawn sprite, styled or not
 		}
@@ -677,14 +676,14 @@ func (v *Viewport) AmbientAnimating(scene *courtroom.Scene) bool {
 		}
 		return v.fx.Rainbow || v.fx.Wobble || v.fx.Spin
 	}
-	if scene.Speaker.Visible && layerAnimates(&scene.Speaker) {
+	if sc.Speaker.Visible && layerAnimates(&sc.Speaker) {
 		return true
 	}
-	if scene.PairActive && layerAnimates(&scene.Pair) {
+	if sc.PairActive && layerAnimates(&sc.Pair) {
 		return true
 	}
 	// A live overlay also keeps the chrome-anim tier awake through a looping wash under the idle cap.
-	return v.overlayAnimating(scene)
+	return v.overlayAnimating(sc)
 }
 
 func (v *Viewport) syncAnim(a *animState, base string) {
@@ -700,10 +699,10 @@ func (v *Viewport) syncAnim(a *animState, base string) {
 }
 
 // reduceInactiveAnimations collapses animations off screen to frame 0; they re-stream when shown again.
-func (v *Viewport) reduceInactiveAnimations(scene *courtroom.Scene) {
+func (v *Viewport) reduceInactiveAnimations(sc *scene.Scene) {
 	// The drawn scenery can differ from the scene's while a new background loads, and both stay whole.
-	shown := [shownLayers]string{scene.Speaker.IdleBase, scene.Speaker.TalkBase, scene.Speaker.PreanimBase,
-		scene.Pair.Active, scene.BackgroundBase, v.bgAnim.base, scene.DeskBase, v.deskAnim.base}
+	shown := [shownLayers]string{sc.Speaker.IdleBase, sc.Speaker.TalkBase, sc.Speaker.PreanimBase,
+		sc.Pair.Active, sc.BackgroundBase, v.bgAnim.base, sc.DeskBase, v.deskAnim.base}
 	if shown == v.shownBases {
 		return
 	}
@@ -742,6 +741,34 @@ func (v *Viewport) syncAnimDesk(deskBase, bgBase string) {
 	}
 }
 
+// Rebind binds the view to a different stage: every layer's animation state, held-previous sprite, sticky scenery
+// and stage-wide effect state is cleared, so a pane that moves to another tab cannot paint the old tab's picture
+// for a frame. The next Update binds the new scene's bases; a non-resident background stays blank until it lands.
+func (v *Viewport) Rebind() {
+	v.speakerAnim.clear()
+	v.pairAnim.clear()
+	v.shoutAnim.clear()
+	v.bgAnim.clear()
+	v.deskAnim.clear()
+	v.speedlineAnim.clear()
+	v.slideAnim.clear()
+	v.slidePairAnim.clear()
+	v.overlayAnim.clear()
+	v.prevAnim.clear()
+	for i := range v.groupAnims {
+		v.groupAnims[i].clear()
+	}
+	v.groupAnims = nil
+	v.overlayGen = 0
+	v.shownBases = [shownLayers]string{}
+	v.punchLeft, v.prevShoutOn = 0, false
+	v.entranceLeft, v.prevSpeaker = 0, ""
+	v.prevLayer = scene.SpriteLayer{}
+	v.prevClockMark = 0
+	v.fxClock = 0
+	v.rainbowPhase = 0
+}
+
 // RebindScenery binds at once, as the residency check would keep the previous server's bg after a tab switch.
 func (v *Viewport) RebindScenery(bgBase, deskBase string) {
 	if v.bgAnim.base != bgBase {
@@ -753,7 +780,7 @@ func (v *Viewport) RebindScenery(bgBase, deskBase string) {
 }
 
 // Render draws in AO order: background, characters (pair z-order), desk, shout; the flash paints over all.
-func (v *Viewport) Render(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect) {
+func (v *Viewport) Render(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
 	v.flushLayer(ren) // the UI drawn before the stage
 	stage := vp       // the unmodified stage frame, for the #10 post-FX overlays (not the punched art)
 	// Inflate around the centre so every blit scales together; before the shake so the two compose.
@@ -767,11 +794,11 @@ func (v *Viewport) Render(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect
 			vp.H += dh
 		}
 	}
-	if scene.ShakeLeft > 0 {
+	if sc.ShakeLeft > 0 {
 		// Amplitude follows the remaining time, so the shake settles instead of cutting off.
-		strength := float64(scene.ShakeLeft) / float64(courtroom.ScreenshakeDuration)
+		strength := float64(sc.ShakeLeft) / float64(scene.ScreenshakeDuration)
 		amp := float64(vp.W) / shakeAmplitudeDivisor * strength
-		phase := 2 * math.Pi * float64(scene.ShakeLeft) / float64(shakePeriod)
+		phase := 2 * math.Pi * float64(sc.ShakeLeft) / float64(shakePeriod)
 		vp.X += int32(amp * math.Sin(phase))
 		vp.Y += int32(amp / 2 * math.Cos(phase*screenShakeYFreqMul))
 	}
@@ -782,14 +809,14 @@ func (v *Viewport) Render(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect
 		v.stageClip = stage
 		_ = ren.SetClipRect(&v.stageClip)
 	}
-	newDX, lastDX := v.placeStage(scene, vp)
+	newDX, lastDX := v.placeStage(sc, vp)
 	if v.fx.DoF {
-		v.drawBackgroundDoF(ren, scene, &v.bgAnim, vp) // #11 soft-focus + dim
+		v.drawBackgroundDoF(ren, sc, &v.bgAnim, vp) // #11 soft-focus + dim
 	} else {
-		v.drawScenery(ren, scene, scene.BackgroundBase, &v.bgAnim, vp, percentMax) // bg full-bright (spotlight dims pair+desk, not bg)
+		v.drawScenery(ren, sc, sc.BackgroundBase, &v.bgAnim, vp, percentMax) // bg full-bright (spotlight dims pair+desk, not bg)
 	}
 	// Speaker's speedlines during a zoom emote: over the background, under the characters.
-	if base := effectiveSpeedlineBase(scene, v.store); base != "" {
+	if base := effectiveSpeedlineBase(sc, v.store); base != "" {
 		v.drawFill(ren, base, &v.speedlineAnim, vp, percentMax)
 	}
 	if contain {
@@ -816,16 +843,16 @@ func (v *Viewport) Render(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect
 		spkVP.X += entranceSlide(v.entranceLeft, vp.W)
 	}
 	// layer = behind: stackUnder(ui_vp_player_char) (courtroom.cpp:3218-3222), under every sprite.
-	v.drawOverlayInStage(ren, scene, vp, stage, courtroom.OverlayLayerBehind)
+	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerBehind)
 	// Clip sprites to the original stage, only when no clip is active, so the reflection's own clip isn't overwritten.
 	spriteClip := v.clipSprites && !ren.IsClipEnabled()
 	if spriteClip {
 		v.maskClip = stage
 		_ = ren.SetClipRect(&v.maskClip)
 	}
-	v.soloStage = !scene.PairActive && len(scene.Group) == 0
+	v.soloStage = !sc.PairActive && len(sc.Group) == 0
 	// Group pairing (JSON-only GP roster): draw other members first, front-most last, so the roster's z-order holds.
-	if sl := &scene.Slide; sl.Active {
+	if sl := &sc.Slide; sl.Active {
 		lastVP := vp
 		lastVP.X += lastDX
 		if sl.PreviousPaired && sl.PreviousInFront {
@@ -836,17 +863,17 @@ func (v *Viewport) Render(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect
 			v.drawSprite(ren, &sl.PreviousPair, &v.slidePairAnim, lastVP, 0, spotPct)
 		}
 	}
-	for i := range scene.Group {
-		v.drawSprite(ren, &scene.Group[i], &v.groupAnims[i], charVP, 0, spotPct)
+	for i := range sc.Group {
+		v.drawSprite(ren, &sc.Group[i], &v.groupAnims[i], charVP, 0, spotPct)
 	}
-	if scene.PairActive && !scene.SpeakerInFront {
-		v.drawSprite(ren, &scene.Speaker, &v.speakerAnim, spkVP, 0, noDim)
-		v.drawSprite(ren, &scene.Pair, &v.pairAnim, charVP, pairShift, spotPct)
-	} else if scene.PairActive {
-		v.drawSprite(ren, &scene.Pair, &v.pairAnim, charVP, pairShift, spotPct)
-		v.drawSprite(ren, &scene.Speaker, &v.speakerAnim, spkVP, 0, noDim)
+	if sc.PairActive && !sc.SpeakerInFront {
+		v.drawSprite(ren, &sc.Speaker, &v.speakerAnim, spkVP, 0, noDim)
+		v.drawSprite(ren, &sc.Pair, &v.pairAnim, charVP, pairShift, spotPct)
+	} else if sc.PairActive {
+		v.drawSprite(ren, &sc.Pair, &v.pairAnim, charVP, pairShift, spotPct)
+		v.drawSprite(ren, &sc.Speaker, &v.speakerAnim, spkVP, 0, noDim)
 	} else {
-		v.drawSprite(ren, &scene.Speaker, &v.speakerAnim, spkVP, 0, noDim)
+		v.drawSprite(ren, &sc.Speaker, &v.speakerAnim, spkVP, 0, noDim)
 	}
 	if spriteClip {
 		_ = ren.SetClipRect(nil)
@@ -854,31 +881,31 @@ func (v *Viewport) Render(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect
 
 	// Drawn after the sprites and before the desk, so the desk occludes the reflection.
 	if v.fx.Reflection {
-		v.drawReflections(ren, scene, vp, spkVP)
+		v.drawReflections(ren, sc, vp, spkVP)
 	}
 	// layer = character: stackUnder(ui_vp_desk) (courtroom.cpp:3223-3227), over the characters and under the desk.
-	v.drawOverlayInStage(ren, scene, vp, stage, courtroom.OverlayLayerCharacter)
-	if scene.ShowDesk {
+	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerCharacter)
+	if sc.ShowDesk {
 		// Clip the desk to the unshaken stage, deferring to an active camera-zoom clip.
 		contain := !ren.IsClipEnabled()
 		if contain {
 			v.stageClip = stage
 			_ = ren.SetClipRect(&v.stageClip)
 		}
-		v.drawScenery(ren, scene, scene.DeskBase, &v.deskAnim, vp, spotPct)
+		v.drawScenery(ren, sc, sc.DeskBase, &v.deskAnim, vp, spotPct)
 		if contain {
 			_ = ren.SetClipRect(nil)
 		}
 	}
 	// layer = over: raise() inside the viewport (courtroom.cpp:3228-3232), above the desk and below the shout.
-	v.drawOverlayInStage(ren, scene, vp, stage, courtroom.OverlayLayerOver)
-	if shoutBase := effectiveShoutBase(scene, v.store); shoutBase != "" {
+	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerOver)
+	if shoutBase := effectiveShoutBase(sc, v.store); shoutBase != "" {
 		// Not drawFill: AO2's splash layer fits the bubble by height and centres it, never stretching.
 		v.drawSplash(ren, shoutBase, &v.shoutAnim, vp)
 	}
 
-	if scene.FlashLeft > 0 {
-		frac := float64(scene.FlashLeft) / float64(courtroom.RealizationFlashDuration)
+	if sc.FlashLeft > 0 {
+		frac := float64(sc.FlashLeft) / float64(scene.RealizationFlashDuration)
 		if frac > 1 {
 			frac = 1
 		}
@@ -918,27 +945,27 @@ func SpeedlineFallbackKey(side string) string {
 }
 
 // effectiveSpeedlineBase picks the first resident speedline, else the bundled burst; "" means no zoom emote.
-func effectiveSpeedlineBase(scene *courtroom.Scene, store *TextureStore) string {
-	if scene.SpeedlinesSide == "" {
+func effectiveSpeedlineBase(sc *scene.Scene, store *TextureStore) string {
+	if sc.SpeedlinesSide == "" {
 		return ""
 	}
-	for _, cand := range scene.SpeedlinesChain {
+	for _, cand := range sc.SpeedlinesChain {
 		if cand != "" && store.Contains(cand) {
 			return cand
 		}
 	}
-	return SpeedlineFallbackKey(scene.SpeedlinesSide)
+	return SpeedlineFallbackKey(sc.SpeedlinesSide)
 }
 
 // effectiveShoutBase picks the character's resident bubble, else the default, as most ship none (as AO2-Client).
-func effectiveShoutBase(scene *courtroom.Scene, store *TextureStore) string {
-	if scene.ShoutBase == "" {
+func effectiveShoutBase(sc *scene.Scene, store *TextureStore) string {
+	if sc.ShoutBase == "" {
 		return ""
 	}
-	if scene.ShoutFallbackBase != "" && !store.Contains(scene.ShoutBase) {
-		return scene.ShoutFallbackBase
+	if sc.ShoutFallbackBase != "" && !store.Contains(sc.ShoutBase) {
+		return sc.ShoutFallbackBase
 	}
-	return scene.ShoutBase
+	return sc.ShoutBase
 }
 
 // drawFill stretches a layer across the viewport; dimPct's ColorMod is restored as the T1 page is shared.
@@ -963,16 +990,16 @@ func (v *Viewport) drawFill(ren *sdl.Renderer, base string, anim *animState, vp 
 }
 
 // DrawOverlayChat draws the chat-layer overlay, which AO2 reparents over the chatbox (courtroom.cpp:3234-3237).
-func (v *Viewport) DrawOverlayChat(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect) {
-	if scene == nil {
+func (v *Viewport) DrawOverlayChat(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
+	if sc == nil {
 		return
 	}
-	v.drawOverlay(ren, scene, vp, courtroom.OverlayLayerChat)
+	v.drawOverlay(ren, sc, vp, scene.OverlayLayerChat)
 }
 
 // drawOverlay blits the overlay for layer; the caller contains it, except chat, which AO2 reparents.
-func (v *Viewport) drawOverlay(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl.Rect, layer uint8) {
-	o := &scene.Overlay
+func (v *Viewport) drawOverlay(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect, layer uint8) {
+	o := &sc.Overlay
 	if o.Base == "" || o.Layer != layer {
 		return
 	}
@@ -996,9 +1023,9 @@ func (v *Viewport) drawOverlay(ren *sdl.Renderer, scene *courtroom.Scene, vp sdl
 }
 
 // drawOverlayInStage clips to the stage, as Qt clips a child to ui_viewport (courtroom.cpp:3218-3232).
-func (v *Viewport) drawOverlayInStage(ren *sdl.Renderer, scene *courtroom.Scene, vp, stage sdl.Rect, layer uint8) {
+func (v *Viewport) drawOverlayInStage(ren *sdl.Renderer, sc *scene.Scene, vp, stage sdl.Rect, layer uint8) {
 	defer v.flushLayer(ren)
-	o := &scene.Overlay
+	o := &sc.Overlay
 	if o.Base == "" || o.Layer != layer || v.overlayHidden(o) {
 		return
 	}
@@ -1007,19 +1034,19 @@ func (v *Viewport) drawOverlayInStage(ren *sdl.Renderer, scene *courtroom.Scene,
 		v.ovClip = stage
 		_ = ren.SetClipRect(&v.ovClip)
 	}
-	v.drawOverlay(ren, scene, vp, layer)
+	v.drawOverlay(ren, sc, vp, layer)
 	if clip {
 		_ = ren.SetClipRect(nil)
 	}
 }
 
 // overlayHidden applies setHideWhenStopped(cull), for play-once clips only (animationlayer.cpp:660-666).
-func (v *Viewport) overlayHidden(o *courtroom.SceneOverlay) bool {
+func (v *Viewport) overlayHidden(o *scene.SceneOverlay) bool {
 	return o.Cull && v.overlayAnim.finished
 }
 
 // overlayDstRect computes the rect, which may pass the viewport as in AO2; drawOverlayInStage clips it.
-func overlayDstRect(o *courtroom.SceneOverlay, vp sdl.Rect, pageW, pageH int32) sdl.Rect {
+func overlayDstRect(o *scene.SceneOverlay, vp sdl.Rect, pageW, pageH int32) sdl.Rect {
 	dst := vp
 	if !o.Stretch && pageW > 0 && pageH > 0 {
 		dst.H = vp.H
@@ -1036,11 +1063,11 @@ func overlayDstRect(o *courtroom.SceneOverlay, vp sdl.Rect, pageW, pageH int32) 
 }
 
 // overlayScaleMode follows AO2's sprite precedence: user mode, effect's scaling key, point-sampled if enlarged.
-func (v *Viewport) overlayScaleMode(o *courtroom.SceneOverlay, nativeH, targetH int32) sdl.ScaleMode {
-	switch courtroom.ResolveScalingMode(v.fx.UserScaling, o.Scaling) {
-	case courtroom.ScalingPixel:
+func (v *Viewport) overlayScaleMode(o *scene.SceneOverlay, nativeH, targetH int32) sdl.ScaleMode {
+	switch scene.ResolveScalingMode(v.fx.UserScaling, o.Scaling) {
+	case scene.ScalingPixel:
 		return sdl.ScaleModeNearest
-	case courtroom.ScalingSmooth:
+	case scene.ScalingSmooth:
 		return sdl.ScaleModeLinear
 	}
 	if !o.Stretch && nativeH > 0 && nativeH < targetH {
@@ -1070,7 +1097,7 @@ const (
 )
 
 // drawReflections mirrors the speaker and pair below the floor line, between the sprite and desk draws.
-func (v *Viewport) drawReflections(ren *sdl.Renderer, scene *courtroom.Scene, vp, spkVP sdl.Rect) {
+func (v *Viewport) drawReflections(ren *sdl.Renderer, sc *scene.Scene, vp, spkVP sdl.Rect) {
 	defer v.flushLayer(ren)
 	floorY := vp.Y + vp.H*reflectFloorPct/percentMax
 	alpha := reflectAlpha(v.fx.ReflectStrength)
@@ -1080,9 +1107,9 @@ func (v *Viewport) drawReflections(ren *sdl.Renderer, scene *courtroom.Scene, vp
 		v.reflClip = vp
 		_ = ren.SetClipRect(&v.reflClip)
 	}
-	v.drawReflection(ren, &scene.Speaker, &v.speakerAnim, spkVP, floorY, alpha)
-	if scene.PairActive {
-		v.drawReflection(ren, &scene.Pair, &v.pairAnim, vp, floorY, alpha)
+	v.drawReflection(ren, &sc.Speaker, &v.speakerAnim, spkVP, floorY, alpha)
+	if sc.PairActive {
+		v.drawReflection(ren, &sc.Pair, &v.pairAnim, vp, floorY, alpha)
 	}
 	if needClip {
 		_ = ren.SetClipRect(nil)
@@ -1090,7 +1117,7 @@ func (v *Viewport) drawReflections(ren *sdl.Renderer, scene *courtroom.Scene, vp
 }
 
 // drawReflection blits one sprite flipped around floorY, restoring alpha afterwards because the T1 page is shared.
-func (v *Viewport) drawReflection(ren *sdl.Renderer, layer *courtroom.SpriteLayer, anim *animState, vp sdl.Rect, floorY int32, alpha uint8) {
+func (v *Viewport) drawReflection(ren *sdl.Renderer, layer *scene.SpriteLayer, anim *animState, vp sdl.Rect, floorY int32, alpha uint8) {
 	if !layer.Visible || layer.Active == "" {
 		return
 	}
@@ -1137,9 +1164,9 @@ const (
 )
 
 // drawBackgroundDoF draws the bg soft-focused and dimmed, restoring alpha as the T1 page is shared.
-func (v *Viewport) drawBackgroundDoF(ren *sdl.Renderer, scene *courtroom.Scene, anim *animState, vp sdl.Rect) {
+func (v *Viewport) drawBackgroundDoF(ren *sdl.Renderer, sc *scene.Scene, anim *animState, vp sdl.Rect) {
 	defer v.flushLayer(ren)
-	if scene.BackgroundBase == "" {
+	if sc.BackgroundBase == "" {
 		return
 	}
 	page, frame, ok := v.layerPage(anim)
@@ -1147,8 +1174,8 @@ func (v *Viewport) drawBackgroundDoF(ren *sdl.Renderer, scene *courtroom.Scene, 
 		return // no page, no held bridge frame — see drawFill
 	}
 	tex := page.Frames[frame]
-	dst := sceneryRect(vp, page.W, page.H, scene.SceneryStretch, v.panorama, v.origin)
-	page.ApplyScaleMode(ren, sceneryScaleMode(v.fx.UserScaling, scene.SceneryScaling, scene.SceneryStretch, page.H, dst.H))
+	dst := sceneryRect(vp, page.W, page.H, sc.SceneryStretch, v.panorama, v.origin)
+	page.ApplyScaleMode(ren, sceneryScaleMode(v.fx.UserScaling, sc.SceneryScaling, sc.SceneryStretch, page.H, dst.H))
 	r := vp.H / dofBlurDivisor
 	if r < dofBlurMin {
 		r = dofBlurMin
@@ -1206,7 +1233,7 @@ func (v *Viewport) tickCold(a *animState, dt time.Duration) {
 }
 
 // drawHeldSprite blits a stand-in during a cold load, deliberately unstyled, at the incoming offset and flip.
-func (v *Viewport) drawHeldSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, page *TexturePage, vp sdl.Rect) {
+func (v *Viewport) drawHeldSprite(ren *sdl.Renderer, layer *scene.SpriteLayer, page *TexturePage, vp sdl.Rect) {
 	if page.H == 0 {
 		return
 	}
@@ -1238,7 +1265,7 @@ const (
 )
 
 // drawSprite draws a layer at viewport height, bottom-centred, offset; hueShift offsets its rainbow phase.
-func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, anim *animState, vp sdl.Rect, hueShift time.Duration, dimPct int) {
+func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *scene.SpriteLayer, anim *animState, vp sdl.Rect, hueShift time.Duration, dimPct int) {
 	defer v.flushLayer(ren)
 	if !layer.Visible || layer.Active == "" {
 		return
@@ -1293,7 +1320,7 @@ func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, a
 	// Hue paint uses a luma-preserving variant, as a multiply only removes light; huePainted skips the tint.
 	huePainted := false
 	if st := layer.Style; st.Tint && st.Grayscale && !st.HueCycle &&
-		st.Variant() == courtroom.VariantGrayscale {
+		st.Variant() == scene.VariantGrayscale {
 		if pp, ok := v.store.PaintPage(layer.Active, st.R, st.G, st.B,
 			st.Paint2R, st.Paint2G, st.Paint2B, st.PaintSplit); ok && frame < len(pp.Frames) {
 			tex, drawPage = pp.Frames[frame], pp
@@ -1301,7 +1328,7 @@ func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, a
 		}
 	}
 	// Invert and grayscale need a pixel variant, which SetColorMod can't do; the mod still applies on top.
-	if eff := layer.Style.Variant(); eff != courtroom.VariantNone && !huePainted {
+	if eff := layer.Style.Variant(); eff != scene.VariantNone && !huePainted {
 		if vpg, ok := v.store.VariantPage(layer.Active, eff); ok && frame < len(vpg.Frames) {
 			tex, drawPage = vpg.Frames[frame], vpg
 		}
@@ -1411,7 +1438,7 @@ func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, a
 	}
 
 	// Fold the flicker into alpha before the mods are applied; the jolt and fringe run after them.
-	if glitch && glitchMode == courtroom.GlitchStatic {
+	if glitch && glitchMode == scene.GlitchStatic {
 		alphaMod = uint8(int(alphaMod) * glitchFlickerPct(v.fxClock) / percentMax)
 	}
 
@@ -1465,7 +1492,7 @@ func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, a
 	}
 	// Drawn behind the sprite with the final rect, angle and flip, so it tracks scale, wobble and rotation.
 	if st := layer.Style; st.Outline || st.DropShadow {
-		if sil, ok := v.store.VariantPage(layer.Active, courtroom.VariantSilhouette); ok && frame < len(sil.Frames) {
+		if sil, ok := v.store.VariantPage(layer.Active, scene.VariantSilhouette); ok && frame < len(sil.Frames) {
 			silTex := sil.Frames[frame]
 			ow := vp.H / outlineDivisor
 			if ow < outlineWidthMin {
@@ -1487,7 +1514,7 @@ func (v *Viewport) drawSprite(ren *sdl.Renderer, layer *courtroom.SpriteLayer, a
 	// Only a plain copy is pre-scaled: rotation, glow and a changing alpha have no fixed result to keep.
 	plain := angle == 0 && !glow && alphaMod == channelMax
 	switch {
-	case glitch && glitchMode == courtroom.GlitchTorn && angle == 0 && v.fxClock%glitchTornPeriod < glitchTornWindow:
+	case glitch && glitchMode == scene.GlitchTorn && angle == 0 && v.fxClock%glitchTornPeriod < glitchTornWindow:
 		v.drawTornSprite(ren, tex, page, flip, glitchSplit)
 	case plain && v.drawScaled(ren, &anim.scaled, drawPage, frame, tex, v.dstRect, flip, modR, modG, modB, channelMax):
 	default:
@@ -1515,7 +1542,7 @@ func (v *Viewport) drawGlitchFringe(ren *sdl.Renderer, tex *sdl.Texture, angle f
 	}
 	adx, ady := -split, int32(0)
 	bdx, bdy := split, int32(0)
-	if mode == courtroom.GlitchStatic { // signal loss: the ghosts jitter around the sprite
+	if mode == scene.GlitchStatic { // signal loss: the ghosts jitter around the sprite
 		h := glitchHash(uint32(v.fxClock / glitchStaticBucket))
 		amp := split * glitchStaticAmpMul
 		// Four nibbles of the hash, one per offset, each scaled to 0..amp.
@@ -1528,7 +1555,7 @@ func (v *Viewport) drawGlitchFringe(ren *sdl.Renderer, tex *sdl.Texture, angle f
 		h >>= nibbleBits
 		bdy = int32(h&nibbleMax)*amp/nibbleMax - amp/2
 	}
-	if mode == courtroom.GlitchEcho { // a far, faint echo pair behind the main fringe
+	if mode == scene.GlitchEcho { // a far, faint echo pair behind the main fringe
 		_ = tex.SetAlphaMod(glitchFringeAlpha / glitchEchoFadeDiv)
 		v.blitFringeGhost(ren, tex, angle, flip, adx*glitchEchoFarMul, 0, aR, aG, aB)
 		v.blitFringeGhost(ren, tex, angle, flip, bdx*glitchEchoFarMul, 0, bR, bG, bB)
@@ -1636,7 +1663,7 @@ const (
 func glitchParamsMode(mode uint8, clock time.Duration, vpH int32) (split, jolt int32) {
 	split, jolt = glitchParams(clock, vpH)
 	switch mode {
-	case courtroom.GlitchHeavy:
+	case scene.GlitchHeavy:
 		split *= glitchHeavySplitMul
 		jolt = 0
 		if clock%glitchHeavyJoltPeriod < glitchHeavyJoltWindow {
@@ -1645,7 +1672,7 @@ func glitchParamsMode(mode uint8, clock time.Duration, vpH int32) (split, jolt i
 				jolt = -jolt
 			}
 		}
-	case courtroom.GlitchEcho:
+	case scene.GlitchEcho:
 		split *= glitchEchoSplitMul
 	}
 	return split, jolt
@@ -1805,25 +1832,25 @@ func motionOffset(motion uint8, clock time.Duration, vp sdl.Rect) (dx, dy int32)
 	amp := float64(vp.W) / motionAmpDivisor
 	t := 2 * math.Pi * oscFrac(clock, motionPeriod)
 	switch motion {
-	case courtroom.MotionOrbit:
+	case scene.MotionOrbit:
 		dx = int32(amp * math.Cos(t))
 		dy = int32(amp * 0.55 * math.Sin(t)) // a flattened ellipse reads as "around the box"
-	case courtroom.MotionBounce:
+	case scene.MotionBounce:
 		dy = int32(-amp * 0.8 * math.Abs(math.Sin(t))) // bob UP from the baseline
-	case courtroom.MotionSway:
+	case scene.MotionSway:
 		dx = int32(amp * math.Sin(t))
-	case courtroom.MotionDrift:
+	case scene.MotionDrift:
 		dx = int32(amp * math.Sin(t)) // a slow figure-8 roam
 		dy = int32(amp * 0.5 * math.Sin(2*t))
-	case courtroom.MotionShake:
+	case scene.MotionShake:
 		ft := 2 * math.Pi * oscFrac(clock, motionPeriod/motionShakeSpeedup) // fast jitter, small amplitude
 		dx = int32(amp * 0.25 * math.Sin(ft))
 		dy = int32(amp * 0.25 * math.Sin(ft*motionShakeYFreqMul)) // not a clean diagonal
-	case courtroom.MotionSpiral:
+	case scene.MotionSpiral:
 		rad := spiralRadiusMin + (1-spiralRadiusMin)*math.Abs(math.Sin(t/2)) // orbit whose radius pulses in and out
 		dx = int32(amp * rad * math.Cos(t))
 		dy = int32(amp * 0.55 * rad * math.Sin(t))
-	case courtroom.MotionPendulum:
+	case scene.MotionPendulum:
 		dx = int32(amp * math.Sin(t))                   // swing side to side…
 		dy = int32(-amp * 0.25 * math.Abs(math.Cos(t))) // …lifting slightly at each end (an arc)
 	}

@@ -1140,13 +1140,15 @@ func (a *App) drawThemedChatBox(box sdl.Rect, lay *themeLayoutCache) {
 	textRect := sdl.Rect{X: msgX, Y: msgY, W: wrapW, H: box.Y + box.H - msgY}
 	// The box follows its own crawl: AO2's ensureCursorVisible on every tick (courtroom.cpp:4514-4521); 0 for a message
 	// that fits.
-	msgScroll := chatCrawlOffset(a.msRaster, sc.VisibleRunes, textRect.H)
+	st := a.stage()
+	raster, anim := st.Raster(), st.Animated()
+	msgScroll := chatCrawlOffset(raster, sc.VisibleRunes, textRect.H)
 	msgDrawY := msgY - msgScroll
 	// The clip's top is msgY because Qt's message viewport clips at the widget's top edge; otherwise a scrolled message
 	// paints over the showname. The animated painter gets the whole box because it lifts glyphs off their row.
-	msgClip := chatCrawlClip(box, msgY, a.msAnim)
+	msgClip := chatCrawlClip(box, msgY, anim)
 	a.handleChatSelect(textRect, msgScroll, sc)
-	if a.msAnim != nil || a.msRaster != nil {
+	if anim != nil || raster != nil {
 		// Shared scratch: SDL_RenderSetClipRect takes a const pointer (SDL_render.h:930) and keeps its own copy, so the
 		// draws below may overwrite cgoRect while this clip is in force.
 		c.cgoRect = msgClip
@@ -1154,14 +1156,14 @@ func (a *App) drawThemedChatBox(box sdl.Rect, lay *themeLayoutCache) {
 		if a.chatSelActive { // selection highlight, UNDER the text so it reads through
 			a.drawChatSelHighlight(msgX, msgDrawY, wrapW, sc) // scrolled with the text it marks
 		}
-		if a.msAnim != nil { // #M5 animated message
+		if anim != nil { // #M5 animated message
 			reduce := a.d.Prefs.Load().ReduceMotionOn
-			if a.msAnim.Animates(reduce) {
+			if anim.Animates(reduce) {
 				a.NoteAnimating() // clock-driven text FX must not freeze at idle=0 — same census as the classic chatbox (screens.go)
 			}
-			a.msAnim.Draw(c.Ren, a.glyphCache, a.msAnimFont, a.d.Viewport.AnimClock(), sc.VisibleRunes, msgX, msgDrawY, reduce)
+			anim.Draw(c.Ren, st.GlyphCache(), st.AnimatedFont(), st.AnimClock(), sc.VisibleRunes, msgX, msgDrawY, reduce)
 		} else {
-			a.msRaster.DrawScaled(c.Ren, sc.VisibleRunes, msgX, msgDrawY, c.RenderScalePct(), &msgClip) // device-exact crawl + the clip it must re-assert (msgClip, the one set above) — see the classic chatbox (screens.go)
+			raster.DrawScaled(c.Ren, sc.VisibleRunes, msgX, msgDrawY, c.RenderScalePct(), &msgClip) // device-exact crawl + the clip it must re-assert (msgClip, the one set above) — see the classic chatbox (screens.go)
 		}
 		_ = c.Ren.SetClipRect(nil)
 	}

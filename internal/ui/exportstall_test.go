@@ -57,7 +57,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a.d.Store = store
-	a.d.Viewport = render.NewViewport(store, false)
+	a.d.Viewport = render.NewStageView(store, false)
 	a.d.Audio = &render.Audio{} // disabled device: a safe no-op AudioSink
 
 	addAssets(t, a, network.NewClientNotFoundTTL(0, netproxy.Direct())) // stream over HTTP: every request 404s (the all-404 origin)

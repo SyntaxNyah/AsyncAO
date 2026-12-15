@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
@@ -38,7 +39,7 @@ func TestEffectIDsMatchRender(t *testing.T) {
 func TestRemoteEffectsThroughRoom(t *testing.T) {
 	a := withSession(&App{})
 	a.room = newRoomForTest(t)
-	spans := []courtroom.TextEffectSpan{{Start: 0, Len: 2, Effect: courtroom.TextEffectShake}, {Start: 3, Len: 5, Effect: courtroom.TextEffectRainbow}}
+	spans := []scene.TextEffectSpan{{Start: 0, Len: 2, Effect: courtroom.TextEffectShake}, {Start: 3, Len: 5, Effect: courtroom.TextEffectRainbow}}
 	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", "hi there"+courtroom.EncodeEffectsMarker(spans))})
 	a.room.SkipToIdle()
 
@@ -63,11 +64,11 @@ func TestRemoteEffectsThroughRoom(t *testing.T) {
 // colours so the effect can compose with the colour.
 func TestAnimColors(t *testing.T) {
 	base := sdl.Color{R: 10, G: 20, B: 30, A: 255}
-	plain := &courtroom.Scene{MessageText: "hello", MessageStyles: []courtroom.StyleRun{{Len: 5, Color: courtroom.ColorDefault}}}
+	plain := &scene.Scene{MessageText: "hello", MessageStyles: []scene.StyleRun{{Len: 5, Color: courtroom.ColorDefault}}}
 	if got := animColors(plain, base); len(got) != 1 || got[0] != base {
 		t.Fatalf("plain animColors = %v, want one base entry", got)
 	}
-	styled := &courtroom.Scene{MessageText: "abcd", MessageStyles: []courtroom.StyleRun{{Len: 2, Color: courtroom.ColorDefault}, {Len: 2, Color: 2}}}
+	styled := &scene.Scene{MessageText: "abcd", MessageStyles: []scene.StyleRun{{Len: 2, Color: courtroom.ColorDefault}, {Len: 2, Color: 2}}}
 	got := animColors(styled, base)
 	if len(got) != 4 {
 		t.Fatalf("styled animColors len = %d, want 4 (one per rune)", len(got))

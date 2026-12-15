@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -27,8 +28,8 @@ func (f spriteProbe) BackgroundDesign(string) (*theme.INI, bool) {
 }
 func (f spriteProbe) SpritePlayable(base string) bool { return f(base) }
 func (f spriteProbe) AudioReady(string) bool          { return false }
-func (f spriteProbe) SpriteScaling(string) courtroom.ScalingMode {
-	return courtroom.ScalingAuto
+func (f spriteProbe) SpriteScaling(string) scene.ScalingMode {
+	return scene.ScalingAuto
 }
 
 // loadedAs is a spriteProbe whose background has loaded as file.

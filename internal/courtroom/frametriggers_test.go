@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // countTriggers sums a table's triggers across groups (mirrors the .total field
@@ -148,7 +149,7 @@ func TestNotifyFrameShownFires(t *testing.T) {
 	// PlayOnce mirrors begin() (courtroom.go:1070 sets Active=PreanimBase and
 	// PlayOnce=true together) — activeFrameGroup derives the preanim group from
 	// PlayOnce, so the fixture must carry the state real playback produces.
-	room.Scene.Speaker = SpriteLayer{
+	room.Scene.Speaker = scene.SpriteLayer{
 		PreanimBase: "leap-base",
 		TalkBase:    "talk-base",
 		IdleBase:    "idle-base",
@@ -162,16 +163,16 @@ func TestNotifyFrameShownFires(t *testing.T) {
 		FrameSFX:     "leap|3=whip^(b)normal^(a)normal",
 	})
 
-	room.NotifyFrameShown(0) // before the trigger — nothing fires
-	room.NotifyFrameShown(1)
+	room.notifyFrameShown(0) // before the trigger — nothing fires
+	room.notifyFrameShown(1)
 	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 || len(audio.sfx) != 0 {
 		t.Fatalf("effects fired before the trigger frame (shake=%v flash=%v sfx=%v)", room.Scene.ShakeLeft, room.Scene.FlashLeft, audio.sfx)
 	}
-	room.NotifyFrameShown(3) // crosses the trigger
-	if room.Scene.ShakeLeft != ScreenshakeDuration {
+	room.notifyFrameShown(3) // crosses the trigger
+	if room.Scene.ShakeLeft != scene.ScreenshakeDuration {
 		t.Errorf("shake not fired at frame 3 (ShakeLeft=%v)", room.Scene.ShakeLeft)
 	}
-	if room.Scene.FlashLeft != RealizationFlashDuration {
+	if room.Scene.FlashLeft != scene.RealizationFlashDuration {
 		t.Errorf("flash not fired at frame 3 (FlashLeft=%v)", room.Scene.FlashLeft)
 	}
 	if len(audio.sfx) != 1 {
@@ -179,8 +180,8 @@ func TestNotifyFrameShownFires(t *testing.T) {
 	}
 	// Reset the visual latches; re-reporting must NOT re-fire (once per playback).
 	room.Scene.ShakeLeft, room.Scene.FlashLeft = 0, 0
-	room.NotifyFrameShown(3)
-	room.NotifyFrameShown(5)
+	room.notifyFrameShown(3)
+	room.notifyFrameShown(5)
 	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 {
 		t.Errorf("trigger re-fired on a repeat report (shake=%v flash=%v)", room.Scene.ShakeLeft, room.Scene.FlashLeft)
 	}
@@ -195,13 +196,13 @@ func TestNotifyFrameShownFires(t *testing.T) {
 func TestNotifyFrameShownDecimationSweep(t *testing.T) {
 	room, _, _, audio := newCourtroomRig(t)
 	// PlayOnce marks the preanim playing (see begin(), courtroom.go:1070).
-	room.Scene.Speaker = SpriteLayer{PreanimBase: "leap-base", Active: "leap-base", PlayOnce: true, Visible: true}
+	room.Scene.Speaker = scene.SpriteLayer{PreanimBase: "leap-base", Active: "leap-base", PlayOnce: true, Visible: true}
 	room.frameTriggers = room.buildFrameTriggers(&protocol.ChatMessage{
 		FrameSFX: "leap|2=a|5=b|8=c^(b)normal^(a)normal",
 	})
 	// One report jumps from before all triggers to frame 9 (a coarse decimation):
 	// all three sfx must fire.
-	room.NotifyFrameShown(9)
+	room.notifyFrameShown(9)
 	if len(audio.sfx) != 3 {
 		t.Fatalf("decimation sweep fired %d sfx, want all 3: %v", len(audio.sfx), audio.sfx)
 	}
@@ -212,7 +213,7 @@ func TestNotifyFrameShownDecimationSweep(t *testing.T) {
 // screen, and DOES once the layer swaps to the talk base.
 func TestNotifyFrameShownBindsActiveLayer(t *testing.T) {
 	room, _, _, audio := newCourtroomRig(t)
-	room.Scene.Speaker = SpriteLayer{
+	room.Scene.Speaker = scene.SpriteLayer{
 		PreanimBase: "leap-base",
 		TalkBase:    "talk-base",
 		IdleBase:    "idle-base",
@@ -223,7 +224,7 @@ func TestNotifyFrameShownBindsActiveLayer(t *testing.T) {
 	room.frameTriggers = room.buildFrameTriggers(&protocol.ChatMessage{
 		FrameSFX: "leap^(b)normal|2=talksound^(a)normal",
 	})
-	room.NotifyFrameShown(4) // preanim frame 4 — no PREANIM triggers exist, talk one must not fire
+	room.notifyFrameShown(4) // preanim frame 4 — no PREANIM triggers exist, talk one must not fire
 	if len(audio.sfx) != 0 {
 		t.Fatalf("talk-group trigger fired while preanim active: %v", audio.sfx)
 	}
@@ -232,7 +233,7 @@ func TestNotifyFrameShownBindsActiveLayer(t *testing.T) {
 	room.Scene.Speaker.Active = "talk-base"
 	room.Scene.Speaker.PlayOnce = false
 	room.phase = PhaseTalking
-	room.NotifyFrameShown(3) // crosses the talk trigger at frame 2
+	room.notifyFrameShown(3) // crosses the talk trigger at frame 2
 	if len(audio.sfx) != 1 {
 		t.Fatalf("talk trigger did not fire after the layer swap: %v", audio.sfx)
 	}
@@ -244,13 +245,13 @@ func TestReduceMotionGatesFrameEffects(t *testing.T) {
 	room, _, _, audio := newCourtroomRig(t)
 	room.ReduceMotion = true // effectsVisible() → false
 	// PlayOnce marks the preanim playing (see begin(), courtroom.go:1070).
-	room.Scene.Speaker = SpriteLayer{PreanimBase: "leap-base", Active: "leap-base", PlayOnce: true, Visible: true}
+	room.Scene.Speaker = scene.SpriteLayer{PreanimBase: "leap-base", Active: "leap-base", PlayOnce: true, Visible: true}
 	room.frameTriggers = room.buildFrameTriggers(&protocol.ChatMessage{
 		FrameShake:   "leap|1=1^(b)normal^(a)normal",
 		FrameRealize: "leap|1=1^(b)normal^(a)normal",
 		FrameSFX:     "leap|1=whip^(b)normal^(a)normal",
 	})
-	room.NotifyFrameShown(1)
+	room.notifyFrameShown(1)
 	if room.Scene.ShakeLeft != 0 || room.Scene.FlashLeft != 0 {
 		t.Errorf("reduce-motion must suppress shake/flash (shake=%v flash=%v)", room.Scene.ShakeLeft, room.Scene.FlashLeft)
 	}
@@ -294,8 +295,8 @@ func TestRestoreMessageClearsFrameTriggers(t *testing.T) {
 		t.Fatalf("RestoreMessage left %d frame triggers armed; a settled restore must clear the table", room.frameTriggers.total)
 	}
 	// Drive a fresh idle-loop frame report on the real (restored) sink: nothing may fire.
-	room.NotifyFrameShown(1)
-	room.NotifyFrameShown(2)
+	room.notifyFrameShown(1)
+	room.notifyFrameShown(2)
 	if room.Scene.ShakeLeft != 0 {
 		t.Errorf("idle-phase shake replayed after restore (ShakeLeft=%v)", room.Scene.ShakeLeft)
 	}
@@ -310,7 +311,7 @@ func TestRestoreMessageClearsFrameTriggers(t *testing.T) {
 // not the switch's case order (which would always pick talk).
 func TestActiveFrameGroupSharedTalkIdleBase(t *testing.T) {
 	room, _, _, _ := newCourtroomRig(t)
-	room.Scene.Speaker = SpriteLayer{
+	room.Scene.Speaker = scene.SpriteLayer{
 		PreanimBase: "leap-base",
 		TalkBase:    "shared-base", // (b) and (a) resolve to the same sprite
 		IdleBase:    "shared-base",
@@ -339,7 +340,7 @@ func TestActiveFrameGroupSharedTalkIdleBase(t *testing.T) {
 func TestActiveFrameGroupSharedPreanimBase(t *testing.T) {
 	t.Run("preanim==talk", func(t *testing.T) {
 		room, _, _, _ := newCourtroomRig(t)
-		room.Scene.Speaker = SpriteLayer{
+		room.Scene.Speaker = scene.SpriteLayer{
 			PreanimBase: "shared-base", // preanim and (b)talk resolve to the same file
 			TalkBase:    "shared-base",
 			IdleBase:    "idle-base",
@@ -360,7 +361,7 @@ func TestActiveFrameGroupSharedPreanimBase(t *testing.T) {
 	})
 	t.Run("preanim==idle", func(t *testing.T) {
 		room, _, _, _ := newCourtroomRig(t)
-		room.Scene.Speaker = SpriteLayer{
+		room.Scene.Speaker = scene.SpriteLayer{
 			PreanimBase: "shared-base", // preanim and (a)idle resolve to the same file
 			TalkBase:    "talk-base",
 			IdleBase:    "shared-base",
@@ -382,7 +383,7 @@ func TestActiveFrameGroupSharedPreanimBase(t *testing.T) {
 		// The common case must not regress: a distinct PreanimBase parked on Active
 		// during the preanim still resolves to the preanim group.
 		room, _, _, _ := newCourtroomRig(t)
-		room.Scene.Speaker = SpriteLayer{
+		room.Scene.Speaker = scene.SpriteLayer{
 			PreanimBase: "leap-base",
 			TalkBase:    "talk-base",
 			IdleBase:    "idle-base",

@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -15,7 +16,7 @@ import (
 // authored colours (default → def, a palette index → that colour).
 func TestInlineSpanAtMapsHeadAndBody(t *testing.T) {
 	def := sdl.Color{R: 1, G: 2, B: 3, A: 255}
-	styles := []courtroom.StyleRun{
+	styles := []scene.StyleRun{
 		{Len: 3, Color: courtroom.ColorDefault},
 		{Len: 3, Color: 2}, // green
 	}
@@ -39,7 +40,7 @@ func TestInlineSpanAtMapsHeadAndBody(t *testing.T) {
 // covers, not the whole run.
 func TestInlineSpanAtWindowsContinuationRow(t *testing.T) {
 	def := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	styles := []courtroom.StyleRun{{Len: 4, Color: 1}} // 4 green runes
+	styles := []scene.StyleRun{{Len: 4, Color: 1}} // 4 green runes
 	got := inlineSpanAt(styles, 0, 2, 2, def)
 	if len(got) != 1 || got[0].Len != 2 || got[0].Color != render.TextColor(1) {
 		t.Fatalf("window = %+v, want one 2-rune green span", got)
@@ -53,7 +54,7 @@ func TestInlineSpanAtEmptyBodyDegrades(t *testing.T) {
 	if got := inlineSpanAt(nil, 0, 0, 0, def); len(got) != 0 {
 		t.Fatalf("nil styles = %d spans, want 0", len(got))
 	}
-	if got := inlineSpanAt([]courtroom.StyleRun{{Len: 1, Color: 1}}, 4, 0, 0, def); len(got) != 1 || got[0].Len != 4 {
+	if got := inlineSpanAt([]scene.StyleRun{{Len: 1, Color: 1}}, 4, 0, 0, def); len(got) != 1 || got[0].Len != 4 {
 		t.Fatalf("head-only = %+v, want one 4-rune default span", got)
 	}
 }

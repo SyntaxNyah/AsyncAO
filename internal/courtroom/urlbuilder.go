@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -20,7 +21,6 @@ const (
 	backgroundDir   = "background/"
 	soundsGeneral   = "sounds/general/"
 	soundsBlips     = "sounds/blips/"
-	soundsMusic     = "sounds/music/"
 	miscDefaultDir  = "misc/default/"
 	evidenceDir     = "evidence/"
 	customObjDir    = "custom_objections/"
@@ -451,7 +451,7 @@ func (u URLBuilder) MusicURL(track string) string {
 	if isMusicURL(track) {
 		return track
 	}
-	return u.origin + soundsMusic + escapePreservingSlashes(strings.ToLower(track))
+	return u.origin + sound.MusicDir + escapePreservingSlashes(strings.ToLower(track))
 }
 
 // The direct-link prefixes get_music_path special-cases.

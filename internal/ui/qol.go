@@ -16,10 +16,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
@@ -1139,10 +1139,10 @@ func (a *App) measureLinkSpans(dst []linkSpan, start int, rows []string, rowBase
 
 // oocRowLinks returns row li's link spans, a view into the flat table with no allocation.
 func (a *App) oocRowLinks(li int) []linkSpan {
-	if li < 0 || li+1 >= len(a.oocWrapLinkAt) {
+	if li < 0 || li+1 >= len(a.drawingPane().oocWrapLinkAt) {
 		return nil
 	}
-	return a.oocWrapLink[a.oocWrapLinkAt[li]:a.oocWrapLinkAt[li+1]]
+	return a.drawingPane().oocWrapLink[a.drawingPane().oocWrapLinkAt[li]:a.drawingPane().oocWrapLinkAt[li+1]]
 }
 
 // oocWrapped returns the OOC log as display lines, word-wrapped with newlines split.
@@ -1150,16 +1150,16 @@ func (a *App) oocRowLinks(li int) []linkSpan {
 func (a *App) oocWrapped(width int32) []string {
 	// Key on the resolved scale, so a theme swap that only changes the point size re-wraps.
 	pct := a.elemPct(elemServerChatlog, a.oocPct)
-	if a.oocWrap != nil && a.oocWrapSeq == a.oocSeq && a.oocWrapEpoch == a.logViewEpoch &&
-		a.oocWrapGen == a.ctx.fontChainGen &&
-		a.oocWrapW == width && a.oocWrapPct == pct {
-		return a.oocWrap
+	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == a.oocSeq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
+		a.drawingPane().oocWrapGen == a.ctx.fontChainGen &&
+		a.drawingPane().oocWrapW == width && a.drawingPane().oocWrapPct == pct {
+		return a.drawingPane().oocWrap
 	}
-	out := a.oocWrap[:0]
-	name := a.oocWrapName[:0]  // parallel to out: speaker on each entry's first display line
-	src := a.oocWrapSrc[:0]    // parallel to out: source oocLog entry index
-	links := a.oocWrapLink[:0] // NOT parallel: the flat link-span table, rows index it via linkAt below
-	var nextLinkID int32       // link ids are unique across the whole rebuild, so a span identifies its link alone
+	out := a.drawingPane().oocWrap[:0]
+	name := a.drawingPane().oocWrapName[:0]  // parallel to out: speaker on each entry's first display line
+	src := a.drawingPane().oocWrapSrc[:0]    // parallel to out: source oocLog entry index
+	links := a.drawingPane().oocWrapLink[:0] // NOT parallel: the flat link-span table, rows index it via linkAt below
+	var nextLinkID int32                     // link ids are unique across the whole rebuild, so a span identifies its link alone
 	// Per-candidate measure matching drawOOCLogRow: covering face, per-rune faces for emoji, and the bold name split.
 	nameOn := a.d.Prefs.Load().NameColors
 	boldNames := a.logRowBoldPref(logSelOOC)
@@ -1237,18 +1237,18 @@ func (a *App) oocWrapped(width int32) []string {
 		out = []string{}
 	}
 	// linkAt[r] is the first span of row r, so its spans are links[linkAt[r]:linkAt[r+1]]; hence len(rows)+1 entries.
-	linkAt := a.oocWrapLinkAt[:0]
+	linkAt := a.drawingPane().oocWrapLinkAt[:0]
 	for r, k := 0, 0; r <= len(out); r++ {
 		for k < len(links) && int(links[k].row) < r {
 			k++
 		}
 		linkAt = append(linkAt, int32(k))
 	}
-	a.oocWrap, a.oocWrapName, a.oocWrapSrc = out, name, src
-	a.oocWrapLink, a.oocWrapLinkAt = links, linkAt
-	a.oocWrapSeq, a.oocWrapW, a.oocWrapPct = a.oocSeq, width, pct
-	a.oocWrapEpoch = a.logViewEpoch
-	a.oocWrapGen = a.ctx.fontChainGen
+	a.drawingPane().oocWrap, a.drawingPane().oocWrapName, a.drawingPane().oocWrapSrc = out, name, src
+	a.drawingPane().oocWrapLink, a.drawingPane().oocWrapLinkAt = links, linkAt
+	a.drawingPane().oocWrapSeq, a.drawingPane().oocWrapW, a.drawingPane().oocWrapPct = a.oocSeq, width, pct
+	a.drawingPane().oocWrapEpoch = a.logViewEpoch
+	a.drawingPane().oocWrapGen = a.ctx.fontChainGen
 	return out
 }
 
@@ -1261,7 +1261,7 @@ type icWrapLine struct {
 	headRunes int
 	bodyOff   int
 	// styles is the entry's runs over its whitespace-folded body, the text the rows were cut from.
-	styles []courtroom.StyleRun
+	styles []scene.StyleRun
 }
 
 // logWrapIndentPx is the hanging indent of wrapped rows; drawers wrap against width-logWrapIndentPx.
@@ -1270,9 +1270,9 @@ const logWrapIndentPx = 14
 // logRowGapPx is the space between log rows, added to the font height.
 const logRowGapPx = 2
 
-// icRowIsEntryStart reports whether row li of a.icWrap begins a new icLog entry rather than continuing the row above.
+// icRowIsEntryStart reports whether row li of a.drawingPane().icWrap begins a new icLog entry rather than continuing the row above.
 func (a *App) icRowIsEntryStart(li int) bool {
-	return li <= 0 || li >= len(a.icWrap) || a.icWrap[li-1].entry != a.icWrap[li].entry
+	return li <= 0 || li >= len(a.drawingPane().icWrap) || a.drawingPane().icWrap[li-1].entry != a.drawingPane().icWrap[li].entry
 }
 
 // logRowIndent is row li's draw indent in log which; selection hit-testing uses the same offset.
@@ -1291,14 +1291,14 @@ const icWrapMaxLinesPerEntry = 16
 func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	// Key on the resolved scale.
 	pct := a.elemPct(elemICChatlog, a.logPct)
-	if a.icWrap != nil && a.icWrapSeq == a.icLogSeq && a.icWrapEpoch == a.logViewEpoch &&
-		a.icWrapQuery == a.logSearch && a.icWrapShowname == a.logFilterShowname && a.icWrapPos == a.logFilterPos &&
-		a.icWrapColor == a.logFilterColor &&
-		a.icWrapW == width && a.icWrapPct == pct && a.icWrapGen == a.ctx.fontChainGen &&
-		a.icWrapStamp == showStamps {
-		return a.icWrap
+	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == a.icLogSeq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
+		a.drawingPane().icWrapQuery == a.logSearch && a.drawingPane().icWrapShowname == a.logFilterShowname && a.drawingPane().icWrapPos == a.logFilterPos &&
+		a.drawingPane().icWrapColor == a.logFilterColor &&
+		a.drawingPane().icWrapW == width && a.drawingPane().icWrapPct == pct && a.drawingPane().icWrapGen == a.ctx.fontChainGen &&
+		a.drawingPane().icWrapStamp == showStamps {
+		return a.drawingPane().icWrap
 	}
-	out := a.icWrap[:0]
+	out := a.drawingPane().icWrap[:0]
 	// Per-candidate measure, as for OOC, so wrap and draw agree. Prefs are nil in headless fixtures, hence the guard.
 	nameOn := false
 	boldNames := false
@@ -1320,7 +1320,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		}
 		// The wrap folds whitespace, so a styled entry is folded first and its offsets count what the rows hold.
 		styled := len(entry.styles) > 0
-		var styles []courtroom.StyleRun
+		var styles []scene.StyleRun
 		var src []rune
 		bodyStart := 0
 		if styled {
@@ -1364,10 +1364,10 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	if out == nil {
 		out = []icWrapLine{} // non-nil marks the cache as populated
 	}
-	a.icWrap, a.icWrapSeq, a.icWrapQuery, a.icWrapW, a.icWrapPct, a.icWrapGen, a.icWrapStamp =
+	a.drawingPane().icWrap, a.drawingPane().icWrapSeq, a.drawingPane().icWrapQuery, a.drawingPane().icWrapW, a.drawingPane().icWrapPct, a.drawingPane().icWrapGen, a.drawingPane().icWrapStamp =
 		out, a.icLogSeq, a.logSearch, width, pct, a.ctx.fontChainGen, showStamps
-	a.icWrapShowname, a.icWrapPos, a.icWrapColor = a.logFilterShowname, a.logFilterPos, a.logFilterColor
-	a.icWrapEpoch = a.logViewEpoch
+	a.drawingPane().icWrapShowname, a.drawingPane().icWrapPos, a.drawingPane().icWrapColor = a.logFilterShowname, a.logFilterPos, a.logFilterColor
+	a.drawingPane().icWrapEpoch = a.logViewEpoch
 	return out
 }
 

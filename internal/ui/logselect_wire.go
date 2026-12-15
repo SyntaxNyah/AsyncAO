@@ -139,20 +139,20 @@ func (a *App) highlightFill() sdl.Color {
 // IC (rows with a source entry) and OOC (flat strings) feed it the same way.
 func (a *App) logLineCount(which int) int {
 	if which == logSelIC {
-		return len(a.icWrap)
+		return len(a.drawingPane().icWrap)
 	}
-	return len(a.oocWrap)
+	return len(a.drawingPane().oocWrap)
 }
 
 func (a *App) logLineText(which, i int) string {
 	if which == logSelIC {
-		if i >= 0 && i < len(a.icWrap) {
-			return a.icWrap[i].text
+		if i >= 0 && i < len(a.drawingPane().icWrap) {
+			return a.drawingPane().icWrap[i].text
 		}
 		return ""
 	}
-	if i >= 0 && i < len(a.oocWrap) {
-		return a.oocWrap[i]
+	if i >= 0 && i < len(a.drawingPane().oocWrap) {
+		return a.drawingPane().oocWrap[i]
 	}
 	return ""
 }
@@ -229,16 +229,16 @@ func (a *App) logRowNameStyle(which, li int) (speaker string, nameOn, bold bool)
 	nameOn = a.d.Prefs.Load().NameColors // one global toggle, shared by both logs
 	bold = a.logRowBoldPref(which)
 	if which != logSelIC {
-		if li >= 0 && li < len(a.oocWrapName) {
-			speaker = a.oocWrapName[li]
+		if li >= 0 && li < len(a.drawingPane().oocWrapName) {
+			speaker = a.drawingPane().oocWrapName[li]
 		}
 		return speaker, nameOn, bold
 	}
-	if !nameOn || li < 0 || li >= len(a.icWrap) || !a.icRowIsEntryStart(li) {
+	if !nameOn || li < 0 || li >= len(a.drawingPane().icWrap) || !a.icRowIsEntryStart(li) {
 		return "", nameOn, bold
 	}
-	entry := a.icWrap[li].entry
-	if a.ghostLogSpan(a.icWrap).ghosted(li, entry) {
+	entry := a.drawingPane().icWrap[li].entry
+	if a.ghostLogSpan(a.drawingPane().icWrap).ghosted(li, entry) {
 		return "", nameOn, bold // not spoken yet: drawn ghostInk-only, the name tint drops with it
 	}
 	return a.icLog[entry].speaker, nameOn, bold

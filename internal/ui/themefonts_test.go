@@ -380,10 +380,10 @@ func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 	a.icWrapped(colW, false)
 	a.oocWrapped(colW)
 	a.areaWrapped(nil, colW, "", areaQuerySlotOwn)
-	if a.icWrapPct != DefaultScalePct || a.oocWrapPct != DefaultScalePct ||
-		a.areaWrap[areaQuerySlotOwn].pct != DefaultScalePct {
+	if a.drawingPane().icWrapPct != DefaultScalePct || a.drawingPane().oocWrapPct != DefaultScalePct ||
+		a.drawingPane().areaWrap[areaQuerySlotOwn].pct != DefaultScalePct {
 		t.Fatalf("undressed wrap keys must be the user zoom: ic=%d ooc=%d area=%d",
-			a.icWrapPct, a.oocWrapPct, a.areaWrap[areaQuerySlotOwn].pct)
+			a.drawingPane().icWrapPct, a.drawingPane().oocWrapPct, a.drawingPane().areaWrap[areaQuerySlotOwn].pct)
 	}
 	// A theme lands with its own sizes — nothing else changes (same log seq, same
 	// width, same font generation), so ONLY the resolved pct can invalidate.
@@ -393,13 +393,13 @@ func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 	a.icWrapped(colW, false)
 	a.oocWrapped(colW)
 	a.areaWrapped(nil, colW, "", areaQuerySlotOwn)
-	if a.icWrapPct != themeFontPct(18) {
-		t.Errorf("IC wrap kept the stale key %d, want %d", a.icWrapPct, themeFontPct(18))
+	if a.drawingPane().icWrapPct != themeFontPct(18) {
+		t.Errorf("IC wrap kept the stale key %d, want %d", a.drawingPane().icWrapPct, themeFontPct(18))
 	}
-	if a.oocWrapPct != themeFontPct(9) {
-		t.Errorf("OOC wrap kept the stale key %d, want %d", a.oocWrapPct, themeFontPct(9))
+	if a.drawingPane().oocWrapPct != themeFontPct(9) {
+		t.Errorf("OOC wrap kept the stale key %d, want %d", a.drawingPane().oocWrapPct, themeFontPct(9))
 	}
-	if got := a.areaWrap[areaQuerySlotOwn].pct; got != themeFontPct(6) {
+	if got := a.drawingPane().areaWrap[areaQuerySlotOwn].pct; got != themeFontPct(6) {
 		t.Errorf("area wrap kept the stale key %d, want %d", got, themeFontPct(6))
 	}
 }

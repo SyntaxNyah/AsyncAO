@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestRebindSceneryForcesNewBaseAcrossSwitch pins the multi-tab background fix:
@@ -39,7 +39,7 @@ func TestRebindSceneryForcesNewBaseAcrossSwitch(t *testing.T) {
 	if err := store.Upload(bgA, decodedFixture()); err != nil {
 		t.Fatalf("upload bgA: %v", err)
 	}
-	sceneA := &courtroom.Scene{BackgroundBase: bgA, DeskBase: deskA}
+	sceneA := &scene.Scene{BackgroundBase: bgA, DeskBase: deskA}
 	v.Update(sceneA, 16*time.Millisecond)
 	if v.bgAnim.base != bgA {
 		t.Fatalf("after tab A Update, bgAnim.base = %q, want %q", v.bgAnim.base, bgA)
@@ -49,7 +49,7 @@ func TestRebindSceneryForcesNewBaseAcrossSwitch(t *testing.T) {
 	// backgrounded — the common case). A plain Update alone can't swap the scenery:
 	// syncAnimSticky holds the OLD base because the new one isn't resident. This is
 	// exactly the wrong-background-shown state the bug reports.
-	sceneB := &courtroom.Scene{BackgroundBase: bgB, DeskBase: deskB}
+	sceneB := &scene.Scene{BackgroundBase: bgB, DeskBase: deskB}
 	v.Update(sceneB, 16*time.Millisecond)
 	if v.bgAnim.base != bgA {
 		t.Fatalf("pre-rebind sanity: a non-resident new bg must be HELD by the sticky gate "+

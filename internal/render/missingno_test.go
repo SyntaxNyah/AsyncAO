@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -53,14 +53,14 @@ func TestMissingnoOnlyOnConfirmedMissing(t *testing.T) {
 	vp.SetSpriteLoadMode(SpriteLoadHoldPrev)
 	vp.SetMissingno(true)
 
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "spk"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "spk"
 
 	centre := func() (r, g uint8) {
 		img, err := ct.Capture(ren, func(dst sdl.Rect) {
-			vp.Update(scene, 16*time.Millisecond)
-			vp.Render(ren, scene, dst)
+			vp.Update(sc, 16*time.Millisecond)
+			vp.Render(ren, sc, dst)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -78,8 +78,8 @@ func TestMissingnoOnlyOnConfirmedMissing(t *testing.T) {
 	//     hold-previous must bridge with the RED previous sprite; missingno (green)
 	//     must NOT appear. This is the regression trap the disjoint-state gate exists
 	//     for — a pref-only placeholder would draw green here.
-	scene.Speaker.Active = "ghost"
-	vp.Update(scene, 16*time.Millisecond)
+	sc.Speaker.Active = "ghost"
+	vp.Update(sc, 16*time.Millisecond)
 	if r, g := centre(); r == 0 || g != 0 {
 		t.Fatalf("still-loading ghost must hold the red previous sprite, not missingno; got r=%d g=%d", r, g)
 	}
@@ -97,7 +97,7 @@ func TestMissingnoOnlyOnConfirmedMissing(t *testing.T) {
 	// The 0-alloc contract on the missingno DRAWING path specifically (not inherited
 	// from the found-path bench): actively drawing the placeholder allocates nothing.
 	allocs := testing.AllocsPerRun(200, func() {
-		vp.Render(ren, scene, sdl.Rect{X: 0, Y: 0, W: 512, H: 384})
+		vp.Render(ren, sc, sdl.Rect{X: 0, Y: 0, W: 512, H: 384})
 	})
 	if allocs != 0 {
 		t.Errorf("missingno render allocates %.1f/op, want 0", allocs)
@@ -120,8 +120,8 @@ func TestMissingnoOnlyOnConfirmedMissing(t *testing.T) {
 		t.Error("uploadTier must clear the missing flag when the real page lands")
 	}
 	if img, err := ct.Capture(ren, func(dst sdl.Rect) {
-		vp.Update(scene, 16*time.Millisecond)
-		vp.Render(ren, scene, dst)
+		vp.Update(sc, 16*time.Millisecond)
+		vp.Render(ren, sc, dst)
 	}); err == nil {
 		px := img.RGBAAt(256, 192)
 		if px.B == 0 || px.R != 0 || px.G != 0 {
@@ -157,13 +157,13 @@ func TestMissingnoDisabledHoldsPrevious(t *testing.T) {
 	vp := NewViewport(store, false)
 	vp.SetSpriteLoadMode(SpriteLoadHoldPrev)
 	vp.SetMissingno(false) // OFF
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "spk"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "spk"
 	centre := func() (r, g uint8) {
 		img, err := ct.Capture(ren, func(dst sdl.Rect) {
-			vp.Update(scene, 16*time.Millisecond)
-			vp.Render(ren, scene, dst)
+			vp.Update(sc, 16*time.Millisecond)
+			vp.Render(ren, sc, dst)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -174,8 +174,8 @@ func TestMissingnoDisabledHoldsPrevious(t *testing.T) {
 	if r, _ := centre(); r == 0 {
 		t.Fatal("setup: cached speaker did not draw")
 	}
-	scene.Speaker.Active = "ghost"
-	vp.Update(scene, 16*time.Millisecond)
+	sc.Speaker.Active = "ghost"
+	vp.Update(sc, 16*time.Millisecond)
 	store.MarkMissing("ghost")
 	// Pref OFF: hold-previous (red) wins; the green placeholder must NOT draw.
 	if r, g := centre(); r == 0 || g != 0 {
@@ -218,14 +218,14 @@ func TestMissingnoNeverFlashesForPreanim(t *testing.T) {
 	vp.SetSpriteLoadMode(SpriteLoadHoldPrev)
 	vp.SetMissingno(true) // ON — the exemption must hold even with the pref enabled
 
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
-	scene.Speaker.Active = "spk"
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
+	sc.Speaker.Active = "spk"
 
 	centre := func() (r, g uint8) {
 		img, err := ct.Capture(ren, func(dst sdl.Rect) {
-			vp.Update(scene, 16*time.Millisecond)
-			vp.Render(ren, scene, dst)
+			vp.Update(sc, 16*time.Millisecond)
+			vp.Render(ren, sc, dst)
 		})
 		if err != nil {
 			t.Skipf("ReadPixels unavailable headlessly: %v", err)
@@ -241,10 +241,10 @@ func TestMissingnoNeverFlashesForPreanim(t *testing.T) {
 
 	// A missing PREANIM base is active as a one-shot (PlayOnce). With the pref ON,
 	// the placeholder must still NOT draw — hold-previous (red) wins.
-	scene.Speaker.Active = "ghostpre"
-	scene.Speaker.PreanimBase = "ghostpre"
-	scene.Speaker.PlayOnce = true
-	vp.Update(scene, 16*time.Millisecond)
+	sc.Speaker.Active = "ghostpre"
+	sc.Speaker.PreanimBase = "ghostpre"
+	sc.Speaker.PlayOnce = true
+	vp.Update(sc, 16*time.Millisecond)
 	store.MarkMissing("ghostpre")
 	if r, g := centre(); r == 0 || g != 0 {
 		t.Errorf("a missing PREANIM (PlayOnce) must hold the previous sprite (red), never flash missingno (green); got r=%d g=%d", r, g)
@@ -252,7 +252,7 @@ func TestMissingnoNeverFlashesForPreanim(t *testing.T) {
 
 	// The exact same missing base as an IDLE/TALK sprite (PlayOnce=false) DOES draw
 	// the placeholder — the wanted, unchanged idle/talk behaviour.
-	scene.Speaker.PlayOnce = false
+	sc.Speaker.PlayOnce = false
 	if r, g := centre(); g == 0 || r != 0 {
 		t.Errorf("a missing IDLE/TALK sprite must still draw the missingno placeholder (green); got r=%d g=%d", r, g)
 	}

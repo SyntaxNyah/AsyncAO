@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -141,19 +142,19 @@ func samplePathStroke(stroke []sdl.Point, box sdl.Rect) (pts [16]uint8, count ui
 // motionName labels a transmitted sprite-motion path for the cycle button.
 func motionName(m uint8) string {
 	switch m {
-	case courtroom.MotionOrbit:
+	case scene.MotionOrbit:
 		return "Move: Orbit"
-	case courtroom.MotionBounce:
+	case scene.MotionBounce:
 		return "Move: Bounce"
-	case courtroom.MotionSway:
+	case scene.MotionSway:
 		return "Move: Sway"
-	case courtroom.MotionDrift:
+	case scene.MotionDrift:
 		return "Move: Drift"
-	case courtroom.MotionShake:
+	case scene.MotionShake:
 		return "Move: Shake"
-	case courtroom.MotionSpiral:
+	case scene.MotionSpiral:
 		return "Move: Spiral"
-	case courtroom.MotionPendulum:
+	case scene.MotionPendulum:
 		return "Move: Pendulum"
 	default:
 		return "Move: None"
@@ -161,28 +162,28 @@ func motionName(m uint8) string {
 }
 
 func restyleName(r uint8) string {
-	switch courtroom.VariantEffect(r) {
-	case courtroom.VariantRedscale:
+	switch scene.VariantEffect(r) {
+	case scene.VariantRedscale:
 		return "Restyle: Redscale"
-	case courtroom.VariantGreenscale:
+	case scene.VariantGreenscale:
 		return "Restyle: Greenscale"
-	case courtroom.VariantBluescale:
+	case scene.VariantBluescale:
 		return "Restyle: Bluescale"
-	case courtroom.VariantSolarize:
+	case scene.VariantSolarize:
 		return "Restyle: Solarize"
-	case courtroom.VariantThreshold:
+	case scene.VariantThreshold:
 		return "Restyle: Threshold"
-	case courtroom.VariantDuotone:
+	case scene.VariantDuotone:
 		return "Restyle: Duotone"
-	case courtroom.VariantWarm:
+	case scene.VariantWarm:
 		return "Restyle: Warm"
-	case courtroom.VariantCool:
+	case scene.VariantCool:
 		return "Restyle: Cool"
-	case courtroom.VariantNeon:
+	case scene.VariantNeon:
 		return "Restyle: Neon"
-	case courtroom.VariantInfrared:
+	case scene.VariantInfrared:
 		return "Restyle: Infrared"
-	case courtroom.VariantPixelArt:
+	case scene.VariantPixelArt:
 		return "Restyle: Pixel art"
 	default:
 		return "Restyle: None"
@@ -193,8 +194,8 @@ func restyleName(r uint8) string {
 func nextRestyle(r uint8) uint8 {
 	switch {
 	case r == 0:
-		return uint8(courtroom.VariantRedscale)
-	case r >= uint8(courtroom.VariantPixelArt):
+		return uint8(scene.VariantRedscale)
+	case r >= uint8(scene.VariantPixelArt):
 		return 0
 	default:
 		return r + 1
@@ -205,8 +206,8 @@ func nextRestyle(r uint8) uint8 {
 func prevRestyle(r uint8) uint8 {
 	switch {
 	case r == 0:
-		return uint8(courtroom.VariantPixelArt)
-	case r == uint8(courtroom.VariantRedscale):
+		return uint8(scene.VariantPixelArt)
+	case r == uint8(scene.VariantRedscale):
 		return 0
 	default:
 		return r - 1
@@ -215,23 +216,23 @@ func prevRestyle(r uint8) uint8 {
 
 // prevMotion cycles the movement path backward, for right-click.
 func prevMotion(m uint8) uint8 {
-	return (m + courtroom.MotionCount - 1) % courtroom.MotionCount
+	return (m + scene.MotionCount - 1) % scene.MotionCount
 }
 
 // prevGlitchMode cycles the glitch look backward, for right-click.
 func prevGlitchMode(m uint8) uint8 {
-	return (m + courtroom.GlitchModeCount - 1) % courtroom.GlitchModeCount
+	return (m + scene.GlitchModeCount - 1) % scene.GlitchModeCount
 }
 
 func glitchModeName(m uint8) string {
 	switch m {
-	case courtroom.GlitchHeavy:
+	case scene.GlitchHeavy:
 		return "Glitch: Heavy"
-	case courtroom.GlitchTorn:
+	case scene.GlitchTorn:
 		return "Glitch: Torn"
-	case courtroom.GlitchStatic:
+	case scene.GlitchStatic:
 		return "Glitch: Static"
-	case courtroom.GlitchEcho:
+	case scene.GlitchEcho:
 		return "Glitch: Echo"
 	default:
 		return "Glitch: Classic"
@@ -416,10 +417,11 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		// A flat fill stands in until the real stage background streams.
 		scenery := a.urls.PositionScenery(a.sess.Background, a.mySide(), nil)
 		bgBase := scenery.Background
+		pn := a.drawingPane()
 		if bgBase != a.stylePrevBgKey {
-			a.stylePrevBgPages, a.stylePrevBgKey = nil, bgBase
+			pn.stylePrevBgPages, a.stylePrevBgKey = nil, bgBase
 		}
-		if page, ok := a.cachedPage(&a.stylePrevBgPages, &a.stylePrevBgGen, 1, 0, bgBase); ok && len(page.Frames) > 0 {
+		if page, ok := a.cachedPage(&pn.stylePrevBgPages, &pn.stylePrevBgGen, 1, 0, bgBase); ok && len(page.Frames) > 0 {
 			c.copy(page.Frames[0], nil, &pv)
 		} else {
 			c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
@@ -686,7 +688,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	// Transmitted looping motion that stacks with the effects above; the viewer's ReduceMotion suppresses it.
 	mb := sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}
 	if c.Button(mb, motionName(p.Motion)) {
-		p.Motion = (p.Motion + 1) % courtroom.MotionCount
+		p.Motion = (p.Motion + 1) % scene.MotionCount
 		a.d.Prefs.SetSpriteStyle(p)
 	} else if c.rightClicked && c.hovering(mb) {
 		p.Motion = prevMotion(p.Motion)
@@ -740,7 +742,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if p.Glitch { // glitch options: the look + the fringe colour pair
 		gb := sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}
 		if c.Button(gb, glitchModeName(p.GlitchMode)) {
-			p.GlitchMode = (p.GlitchMode + 1) % courtroom.GlitchModeCount
+			p.GlitchMode = (p.GlitchMode + 1) % scene.GlitchModeCount
 			a.d.Prefs.SetSpriteStyle(p)
 		} else if c.rightClicked && c.hovering(gb) {
 			p.GlitchMode = prevGlitchMode(p.GlitchMode)

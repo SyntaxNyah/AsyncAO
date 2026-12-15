@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -34,7 +34,7 @@ func TestViewportRenderDefersToAnActiveClip(t *testing.T) {
 	defer ct.Close()
 
 	vp := NewViewport(store, false)
-	scene := &courtroom.Scene{BackgroundBase: "bg"}
+	sc := &scene.Scene{BackgroundBase: "bg"}
 
 	// The stage, and the zoomed (expanded) destination the camera renders into:
 	// a 1.5x zoom toward the stage centre.
@@ -46,10 +46,10 @@ func TestViewportRenderDefersToAnActiveClip(t *testing.T) {
 	const outsideX, insideX, y = 127, 140, 192
 
 	img, err := ct.Capture(ren, func(dst sdl.Rect) {
-		vp.Update(scene, 16*time.Millisecond)
+		vp.Update(sc, 16*time.Millisecond)
 		clip := stage // the camera-zoom clip (the ORIGINAL stage)
 		_ = ren.SetClipRect(&clip)
-		vp.Render(ren, scene, zoomed)
+		vp.Render(ren, sc, zoomed)
 		_ = ren.SetClipRect(nil)
 	})
 	if err != nil {

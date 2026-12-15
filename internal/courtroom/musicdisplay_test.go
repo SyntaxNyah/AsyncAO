@@ -3,6 +3,8 @@ package courtroom
 import (
 	"strings"
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 )
 
 // TestMusicDisplayName pins the music-list DISPLAY transform (issue #43: the
@@ -92,7 +94,7 @@ func TestMusicDisplayNameKeepsWireName(t *testing.T) {
 	// or the fetch 404s.
 	u := NewURLBuilder("https://miku.pizza/base/")
 	got := u.MusicURL(track)
-	want := "https://miku.pizza/base/" + soundsMusic + "999/songs/that/slap/%5B999%5D%20tranquility.ogg"
+	want := "https://miku.pizza/base/" + sound.MusicDir + "999/songs/that/slap/%5B999%5D%20tranquility.ogg"
 	if got != want {
 		t.Errorf("MusicURL(%q) = %q, want %q", track, got, want)
 	}

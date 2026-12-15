@@ -220,7 +220,7 @@ func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	a := emotePreviewFollowTestApp(t) // entering the courtroom fetches the char.ini, so it needs a real Manager
 	a.iniChar = ""
 	joinGivingServer(a, "Phoenix", "Maya")
-	a.d.Viewport = render.NewViewport(nil, false)
+	a.d.Viewport = render.NewStageView(nil, false)
 	const charINILoads = 2 // entering and then wearing each load a char.ini, and nothing polls them here
 	a.charINIres = make(chan charINIFetch, charINILoads)
 	a.sess.Chars[0].Taken = true
@@ -250,7 +250,7 @@ func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	a := emotePreviewFollowTestApp(t) // switching enters the courtroom, which fetches the char.ini
 	a.iniChar = ""
 	joinGivingServer(a, "Phoenix", "Maya")
-	a.d.Viewport = render.NewViewport(nil, false)
+	a.d.Viewport = render.NewStageView(nil, false)
 	a.charINIres = make(chan charINIFetch, charINILoads)
 	a.room, a.screen = nil, ScreenCharSelect
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeSingleClick = single })

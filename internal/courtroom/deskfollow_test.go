@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -122,7 +123,7 @@ func TestDesignIniPlacesTheScenery(t *testing.T) {
 	room.setBackground("hall", "", false)
 	room.Update(deskFollowStep)
 	sc := room.Scene
-	if !sc.SceneryStretch || sc.SceneryScaling != ScalingPixel {
+	if !sc.SceneryStretch || sc.SceneryScaling != scene.ScalingPixel {
 		t.Errorf("stretch %v scaling %v, want design.ini's", sc.SceneryStretch, sc.SceneryScaling)
 	}
 	if !sc.SceneryPanorama || sc.SceneryOrigin != designCourtOrigin {

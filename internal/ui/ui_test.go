@@ -484,8 +484,8 @@ func TestOOCWrapURLFullLink(t *testing.T) {
 	// A narrow column (15 chars at the 8 px/char headless metric) forces the
 	// URL to hard-split across several display rows.
 	lines := a.oocWrapped(120)
-	if len(a.oocWrapLinkAt) != len(lines)+1 {
-		t.Fatalf("link index (%d) not row-parallel to wrapped lines (%d)+1", len(a.oocWrapLinkAt), len(lines))
+	if len(a.drawingPane().oocWrapLinkAt) != len(lines)+1 {
+		t.Fatalf("link index (%d) not row-parallel to wrapped lines (%d)+1", len(a.drawingPane().oocWrapLinkAt), len(lines))
 	}
 	if len(lines) < 2 {
 		t.Fatalf("expected the URL to wrap across rows, got %d line(s): %v", len(lines), lines)
@@ -499,17 +499,17 @@ func TestOOCWrapURLFullLink(t *testing.T) {
 	}
 	// Every piece opens the FULL link, and all of them belong to ONE link id
 	// (that is what makes the highlight contiguous).
-	if len(a.oocWrapLink) < 2 {
-		t.Fatalf("a hard-split link must leave one span per row, got %d", len(a.oocWrapLink))
+	if len(a.drawingPane().oocWrapLink) < 2 {
+		t.Fatalf("a hard-split link must leave one span per row, got %d", len(a.drawingPane().oocWrapLink))
 	}
 	rows := 0
-	for _, s := range a.oocWrapLink {
+	for _, s := range a.drawingPane().oocWrapLink {
 		if s.url != url {
 			t.Errorf("span on row %d opens %q, want the full %q", s.row, s.url, url)
 		}
-		if s.link != a.oocWrapLink[0].link {
+		if s.link != a.drawingPane().oocWrapLink[0].link {
 			t.Errorf("span on row %d has link id %d, want %d — the pieces must tint as ONE link",
-				s.row, s.link, a.oocWrapLink[0].link)
+				s.row, s.link, a.drawingPane().oocWrapLink[0].link)
 		}
 		rows++
 	}
@@ -529,8 +529,8 @@ func TestOOCWrapURLPerParagraph(t *testing.T) {
 	a.pushOOC("Server: Fork:\n"+u1+"\nUpstream:\n"+u2, "Server", false)
 
 	lines := a.oocWrapped(800) // wide enough that each URL fits one row
-	if len(a.oocWrapLinkAt) != len(lines)+1 {
-		t.Fatalf("link index (%d) not row-parallel to lines (%d)+1", len(a.oocWrapLinkAt), len(lines))
+	if len(a.drawingPane().oocWrapLinkAt) != len(lines)+1 {
+		t.Fatalf("link index (%d) not row-parallel to lines (%d)+1", len(a.drawingPane().oocWrapLinkAt), len(lines))
 	}
 	var sawU1, sawU2 bool
 	for li, ln := range lines {

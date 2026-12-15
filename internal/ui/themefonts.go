@@ -557,7 +557,7 @@ func (a *App) landThemeFonts(res *themeApply) {
 	guardThemeInk(res, &tbl)
 	a.themeFonts = tbl
 	// The chatbox message raster bakes its face and scale; re-raster so a theme swap doesn't leave the old size.
-	a.rasterText = ""
+	a.stage().InvalidateChatText()
 }
 
 // systemFontDirs lists, in order, the fallback font folders theme.FontFiles searches for a family the theme doesn't

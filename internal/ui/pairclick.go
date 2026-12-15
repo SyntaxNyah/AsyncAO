@@ -107,8 +107,7 @@ func (a *App) addAreaPlayer(name, uid string) {
 	if a.pairAreaReset { // a fresh /getarea: start the roster over (replace, never accumulate)
 		a.areaUIDs = nil
 		a.areaPlayers = a.areaPlayers[:0]
-		a.playerIconPages = nil // re-resolve icons: a same-length new roster reuses indices (cachedPage reorder invariant)
-		a.playerIconAsk = nil   // and re-arm the demand timers so the new faces fetch immediately
+		a.drawingPane().clearPlayerIconPages() // re-resolve icons: a same-length new roster reuses indices
 		a.pairAreaReset = false
 		a.areaListAt = a.now()
 	}

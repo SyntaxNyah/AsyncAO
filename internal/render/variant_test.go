@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestApplyVariant pins the per-pixel sprite-style transforms on an ABGR8888 buffer
@@ -14,21 +14,21 @@ import (
 func TestApplyVariant(t *testing.T) {
 	// Invert: RGB negated, alpha untouched (incl. a semi-transparent pixel).
 	inv := []byte{10, 20, 30, 255, 200, 100, 50, 128}
-	applyVariant(inv, 2, 1, uint8(courtroom.VariantInvert))
+	applyVariant(inv, 2, 1, uint8(scene.VariantInvert))
 	if want := []byte{245, 235, 225, 255, 55, 155, 205, 128}; !equalBytes(inv, want) {
 		t.Errorf("invert = %v, want %v", inv, want)
 	}
 
 	// Grayscale: each pixel → its luma, alpha kept. Red 255 → 76; mix → 140.
 	gray := []byte{255, 0, 0, 255, 100, 150, 200, 64}
-	applyVariant(gray, 2, 1, uint8(courtroom.VariantGrayscale))
+	applyVariant(gray, 2, 1, uint8(scene.VariantGrayscale))
 	if want := []byte{76, 76, 76, 255, 140, 140, 140, 64}; !equalBytes(gray, want) {
 		t.Errorf("grayscale = %v, want %v", gray, want)
 	}
 
 	// None: untouched.
 	none := []byte{10, 20, 30, 255}
-	applyVariant(none, 1, 1, uint8(courtroom.VariantNone))
+	applyVariant(none, 1, 1, uint8(scene.VariantNone))
 	if want := []byte{10, 20, 30, 255}; !equalBytes(none, want) {
 		t.Errorf("none changed the buffer: %v", none)
 	}
@@ -39,17 +39,17 @@ func TestApplyVariant(t *testing.T) {
 // alpha is always preserved.
 func TestApplyVariantRestyles(t *testing.T) {
 	red := []byte{100, 150, 50, 200}
-	applyVariant(red, 1, 1, uint8(courtroom.VariantRedscale)) // luma 123 → red channel only
+	applyVariant(red, 1, 1, uint8(scene.VariantRedscale)) // luma 123 → red channel only
 	if want := []byte{123, 0, 0, 200}; !equalBytes(red, want) {
 		t.Errorf("redscale = %v, want %v", red, want)
 	}
 	th := []byte{100, 150, 50, 200}
-	applyVariant(th, 1, 1, uint8(courtroom.VariantThreshold)) // luma 123 ≤ 127 → black, alpha kept
+	applyVariant(th, 1, 1, uint8(scene.VariantThreshold)) // luma 123 ≤ 127 → black, alpha kept
 	if want := []byte{0, 0, 0, 200}; !equalBytes(th, want) {
 		t.Errorf("threshold = %v, want %v", th, want)
 	}
 	ir := []byte{100, 150, 50, 200}
-	applyVariant(ir, 1, 1, uint8(courtroom.VariantInfrared)) // channel rotate R<-G<-B, alpha kept
+	applyVariant(ir, 1, 1, uint8(scene.VariantInfrared)) // channel rotate R<-G<-B, alpha kept
 	if want := []byte{150, 50, 100, 200}; !equalBytes(ir, want) {
 		t.Errorf("infrared = %v, want %v", ir, want)
 	}
@@ -62,7 +62,7 @@ func TestApplyVariantRestyles(t *testing.T) {
 // 6-level palette (204,102,51); alpha = mean(255,0) = 127.
 func TestApplyPixelArt(t *testing.T) {
 	pix := []byte{200, 100, 50, 255, 0, 0, 0, 0}
-	applyVariant(pix, 2, 1, uint8(courtroom.VariantPixelArt))
+	applyVariant(pix, 2, 1, uint8(scene.VariantPixelArt))
 	if want := []byte{204, 102, 51, 127, 204, 102, 51, 127}; !equalBytes(pix, want) {
 		t.Errorf("pixel art = %v, want %v", pix, want)
 	}
@@ -94,7 +94,7 @@ func TestVariantPageInverts(t *testing.T) {
 		t.Fatalf("upload: %v", err)
 	}
 
-	v, ok := store.VariantPage("base/x", courtroom.VariantInvert)
+	v, ok := store.VariantPage("base/x", scene.VariantInvert)
 	if !ok {
 		t.Skip("render targets unavailable on this headless renderer")
 	}
@@ -108,7 +108,7 @@ func TestVariantPageInverts(t *testing.T) {
 	if want := []byte{245, 235, 225, 255, 55, 155, 205, 128}; !equalBytes(got, want) {
 		t.Errorf("inverted variant pixels = %v, want %v (RGB negated, alpha kept)", got, want)
 	}
-	if v2, _ := store.VariantPage("base/x", courtroom.VariantInvert); v2 != v {
+	if v2, _ := store.VariantPage("base/x", scene.VariantInvert); v2 != v {
 		t.Error("variant page must be cached (same pointer on a repeat call)")
 	}
 }
@@ -224,9 +224,9 @@ func TestPaintQuantize(t *testing.T) {
 // are hot every frame while in use; paint pages pile up only during colour tuning).
 func TestEvictVariantPrefersPaint(t *testing.T) {
 	bp := &TexturePage{variants: map[variantKey]*TexturePage{
-		{effect: uint8(courtroom.VariantInvert)}:     {},
-		{effect: variantPaint, paintA: 0xFF0000}:     {},
-		{effect: uint8(courtroom.VariantSilhouette)}: {},
+		{effect: uint8(scene.VariantInvert)}:     {},
+		{effect: variantPaint, paintA: 0xFF0000}: {},
+		{effect: uint8(scene.VariantSilhouette)}: {},
 	}}
 	evictVariant(bp)
 	if len(bp.variants) != 2 {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // FRAME_* fields fire shake, flash or sfx at sprite frames (courtroom.cpp:2779-2787, animationlayer.cpp:472-569).
@@ -133,8 +134,8 @@ func (c *Courtroom) activeFrameGroup() int {
 	}
 }
 
-// NotifyFrameShown fires every unfired trigger up to src, as a decimated jump can skip frames. Game thread only.
-func (c *Courtroom) NotifyFrameShown(src int) {
+// notifyFrameShown fires every unfired trigger up to src, as a decimated jump can skip frames. Game thread only.
+func (c *Courtroom) notifyFrameShown(src int) {
 	if c.frameTriggers.total == 0 {
 		return
 	}
@@ -156,11 +157,11 @@ func (c *Courtroom) fireFrameTrigger(tr frameTrigger) {
 	switch tr.kind {
 	case frameEffectShake:
 		if c.effectsVisible() {
-			c.Scene.ShakeLeft = ScreenshakeDuration
+			c.Scene.ShakeLeft = scene.ScreenshakeDuration
 		}
 	case frameEffectRealize:
 		if c.effectsVisible() {
-			c.Scene.FlashLeft = RealizationFlashDuration
+			c.Scene.FlashLeft = scene.RealizationFlashDuration
 		}
 	case frameEffectSFX:
 		if tr.sfxURL != "" {

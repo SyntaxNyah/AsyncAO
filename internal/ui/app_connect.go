@@ -22,6 +22,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/presence"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -313,16 +314,13 @@ func (a *App) Disconnect() {
 	if a.notebook != nil {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(a.notebook)
 	}
-	if a.msRaster != nil {
-		a.msRaster.Destroy()
-	}
-	if a.glyphCache != nil {
-		a.glyphCache.Purge() // free the #M5 white-glyph textures
-	}
+	// Drop the closed tab's stage state and chat graphics from the main pane; its glyph cache and post-FX caches
+	// belong to the pane/App and are released below or on the next bind.
+	st := a.stage()
+	st.Rebind()
+	st.PurgeChat() // the #M5 white-glyph textures
 	if a.d.Viewport != nil {
-		a.d.Viewport.OnPreanimDone = nil
-		a.d.Viewport.OnFrameShown = nil // #17: no live room owns the viewport now
-		a.d.Viewport.PurgePostFX()      // #10: free the cached retro-overlay textures
+		a.d.Viewport.PurgePostFX() // #10: free the cached retro-overlay textures
 	}
 	// Remember which server dropped so the lobby's Reconnect and auto-reconnect target it even with other tabs
 	// connected (lastConn* is global). Guarded on a live socket so a dead tab can't claim a phantom
@@ -876,7 +874,7 @@ func icLogEntry(m *protocol.ChatMessage, forceChar bool, ini courtroom.IniShowna
 // icBodyStyled returns an IC message's display body and its inline-colour runs. Emoji expand first (this commutes with
 // markup stripping), then the typewriter strips markup and records the runs in one pass, the same parser the chatbox
 // uses; styles is a single default run for a plain message.
-func icBodyStyled(m *protocol.ChatMessage) (string, []courtroom.StyleRun) {
+func icBodyStyled(m *protocol.ChatMessage) (string, []scene.StyleRun) {
 	raw := courtroom.ExpandInlineEmotes(courtroom.StripSpriteStyle(m.Message), inlineEmoteFor)
 	tw := courtroom.NewTypewriter()
 	tw.Start(raw)
@@ -1258,7 +1256,7 @@ func (a *App) applyFontConfig() {
 		} else {
 			a.ctx.SetChromeFont(nil)
 		}
-		a.rasterText = "" // re-raster the visible message in the new font
+		a.stage().InvalidateChatText() // re-raster the visible message in the new font
 	default:
 		// Manual font paths win; else the active theme's own bundled .ttf; else the embedded font (loadFontChainAsync
 		// clears on an empty string).
@@ -1276,8 +1274,8 @@ func (a *App) loadFontChainAsync(raw string) {
 	paths := strings.FieldsFunc(raw, func(r rune) bool { return r == ';' || r == ',' })
 	if len(paths) == 0 {
 		a.ctx.SetFontChain(nil, nil)
-		a.ctx.SetChromeFont(nil) // no override chain → the chrome is embedded again
-		a.rasterText = ""        // re-raster the visible message with the embedded font
+		a.ctx.SetChromeFont(nil)       // no override chain → the chrome is embedded again
+		a.stage().InvalidateChatText() // re-raster the visible message with the embedded font
 		return
 	}
 	if len(paths) > fontChainCap {
@@ -1332,7 +1330,7 @@ func (a *App) pollFontChain() {
 				res.note += " — chrome font failed to open, whole-UI font stays embedded"
 			}
 		}
-		a.rasterText = ""
+		a.stage().InvalidateChatText()
 		settings.statusLine = clampLine(res.note)
 		a.pushDebug(res.note)
 	default:

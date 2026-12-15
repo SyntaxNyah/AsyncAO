@@ -1,6 +1,9 @@
 package courtroom
 
-import "github.com/SyntaxNyah/AsyncAO/internal/theme"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+)
 
 // assetFake is a test double for AssetResolver with independently settable lookups,
 // so a test can set only the lookup it exercises and leave the rest at their AO
@@ -12,7 +15,7 @@ type assetFake struct {
 	// playable defaults to sprite, as most tests don't separate resident from fully decoded.
 	playable func(base string) bool
 	audio    func(base string) bool
-	scaling  func(charName string) ScalingMode
+	scaling  func(charName string) scene.ScalingMode
 	// files maps a resident base to the file it was decoded from; nil means none.
 	files map[string]string
 }
@@ -57,9 +60,9 @@ func (f assetFake) AudioReady(base string) bool {
 	return true // not wired = not gated = "ready"
 }
 
-func (f assetFake) SpriteScaling(charName string) ScalingMode {
+func (f assetFake) SpriteScaling(charName string) scene.ScalingMode {
 	if f.scaling != nil {
 		return f.scaling(charName)
 	}
-	return ScalingAuto
+	return scene.ScalingAuto
 }

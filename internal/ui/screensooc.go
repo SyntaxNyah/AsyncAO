@@ -313,8 +313,8 @@ func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 			// Selection highlight sits under the text.
 			a.drawLogSelHighlight(logSelOOC, li, list.X, y, wrapW, lineH, line, font)
 			sp := ""
-			if li < len(a.oocWrapName) {
-				sp = a.oocWrapName[li]
+			if li < len(a.drawingPane().oocWrapName) {
+				sp = a.drawingPane().oocWrapName[li]
 			}
 			indent := a.logRowIndent(logSelOOC, li) // continuation rows hang right of their first row
 			// OOC links open on click and copy on right-click; the URL is resolved at wrap time.
@@ -327,7 +327,7 @@ func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 	c.popClip(clipPrev, clipHad)
 }
 
-// oocHoverSpan resolves the cursor to one OOC link span: its index into a.oocWrapLink and the link id
+// oocHoverSpan resolves the cursor to one OOC link span: its index into a.drawingPane().oocWrapLink and the link id
 // (-1, -1 = not on a link). The hit test is against the span's pixel range measured at wrap time.
 func (a *App) oocHoverSpan(list sdl.Rect, scroll, lineH, wrapW int32, n int) (int, int32) {
 	c := a.ctx
@@ -346,7 +346,7 @@ func (a *App) oocHoverSpan(list sdl.Rect, scroll, lineH, wrapW int32, n int) (in
 	rel := c.mouseX - (list.X + a.logRowIndent(logSelOOC, li))
 	for k := range spans {
 		if rel >= spans[k].x0 && rel < spans[k].x1 {
-			return int(a.oocWrapLinkAt[li]) + k, spans[k].link
+			return int(a.drawingPane().oocWrapLinkAt[li]) + k, spans[k].link
 		}
 	}
 	return -1, -1
@@ -355,10 +355,10 @@ func (a *App) oocHoverSpan(list sdl.Rect, scroll, lineH, wrapW int32, n int) (in
 // oocRowLinkActions runs the hover interactions when the hovered span is on display row li; no-op otherwise.
 // textX is the row's text origin; the click/copy target is the link's rect, the Jukebox button anchors to the row.
 func (a *App) oocRowLinkActions(hoverSpan, li int, rowRect sdl.Rect, textX, y, lineH int32) {
-	if hoverSpan < 0 || hoverSpan >= len(a.oocWrapLink) {
+	if hoverSpan < 0 || hoverSpan >= len(a.drawingPane().oocWrapLink) {
 		return
 	}
-	s := a.oocWrapLink[hoverSpan]
+	s := a.drawingPane().oocWrapLink[hoverSpan]
 	if int(s.row) != li {
 		return
 	}
@@ -369,8 +369,8 @@ func (a *App) oocRowLinkActions(hoverSpan, li int, rowRect sdl.Rect, textX, y, l
 // ink while per-speaker colours are off. canvasInk is elemInk's.
 func (a *App) oocRowNameInk(li int, base logNameInk, canvasInk bool) logNameInk {
 	sender := oocFromPlayer
-	if li < len(a.oocWrapSrc) {
-		if e := a.oocWrapSrc[li]; e < len(a.oocFromServer) && a.oocFromServer[e] {
+	if li < len(a.drawingPane().oocWrapSrc) {
+		if e := a.drawingPane().oocWrapSrc[li]; e < len(a.oocFromServer) && a.oocFromServer[e] {
 			sender = oocFromServer
 		}
 	}
@@ -502,8 +502,8 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 			font := a.elemFontFor(elemServerChatlog, a.oocPct, line)
 			a.drawLogSelHighlight(logSelOOC, li, list.X, y, wrapW, lineH, line, font)
 			sp := ""
-			if li < len(a.oocWrapName) {
-				sp = a.oocWrapName[li]
+			if li < len(a.drawingPane().oocWrapName) {
+				sp = a.drawingPane().oocWrapName[li]
 			}
 			indent := a.logRowIndent(logSelOOC, li) // continuation rows hang right of their first row
 			rowRect := sdl.Rect{X: list.X, Y: y, W: wrapW, H: lineH}
@@ -585,7 +585,7 @@ func (row areaWrapRow) lineCount() int32 {
 // query is passed in, lowered and trimmed, because the themed copy filters by music_search, not a.areaSearch;
 // slot is the matching memo (areaQuerySlotOwn/Themed).
 func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) []areaWrapRow {
-	m := &a.areaWrap[slot]
+	m := &a.drawingPane().areaWrap[slot]
 	// Key on the resolved scale (theme area_list size x area zoom) so a theme swap that changes only size re-wraps.
 	pct := a.elemPct(elemAreaList, a.areaPct)
 	if m.rows != nil && m.seq == a.areaInfoSeq && m.query == query &&

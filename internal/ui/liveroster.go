@@ -157,7 +157,7 @@ func (a *App) rebuildLiveRoster() {
 		return
 	}
 	a.liveRoster = next
-	a.playerIconPages = nil // re-resolve icons (same-length new roster reuses indices)
+	a.drawingPane().clearPlayerIconPages() // re-resolve icons (same-length new roster reuses indices)
 	a.liveRosterAt = a.now()
 	a.updateJoinFlash(a.liveRosterAt) // new-joiner highlight (#107)
 }
@@ -286,7 +286,7 @@ func (a *App) setRosterLegacy(legacy bool) {
 		return
 	}
 	a.rosterLegacy = legacy
-	a.playerIconPages = nil
+	a.drawingPane().clearPlayerIconPages()
 	if !legacy {
 		a.rebuildLiveRoster()
 	}

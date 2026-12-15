@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -124,7 +125,7 @@ func TestReduceMotionFreezesEveryEgg(t *testing.T) {
 
 	for kind := eggFanat; kind <= eggMint; kind++ {
 		text := eggTriggerFor(t, kind)
-		sc := courtroom.Scene{MessageText: text}
+		sc := scene.Scene{MessageText: text}
 		for _, half := range []struct {
 			name string
 			live bool
@@ -190,7 +191,7 @@ func TestEveryEggPacesTheFrameLimiter(t *testing.T) {
 
 	for kind := eggFanat; kind <= eggMint; kind++ {
 		text := eggTriggerFor(t, kind)
-		sc := courtroom.Scene{MessageText: text}
+		sc := scene.Scene{MessageText: text}
 
 		a.eggMsg, a.eggKind = "", eggNone
 		a.frameAnimChrome = false
@@ -218,7 +219,7 @@ func TestEveryEggPacesTheFrameLimiter(t *testing.T) {
 	if got := creatorEgg(inert); got != eggNone {
 		t.Fatalf("the control message %q lights egg %d — this arm would assert nothing", inert, got)
 	}
-	sc := courtroom.Scene{MessageText: inert}
+	sc := scene.Scene{MessageText: inert}
 	a.eggMsg, a.eggKind = "", eggNone
 	a.frameAnimChrome = false
 	a.drawStageEgg(vp, &sc)
@@ -763,13 +764,13 @@ func TestEggShardGlintIsAFlashNotAPulse(t *testing.T) {
 func TestEggSceneTextMirrorsChatboxGate(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		sc   courtroom.Scene
+		sc   scene.Scene
 		want string
 	}{
-		{"plain message", courtroom.Scene{MessageText: "scatterflower"}, "scatterflower"},
-		{"showname only still displays a box", courtroom.Scene{ShownameText: "Witch"}, ""},
-		{"blankpost hides the box", courtroom.Scene{MessageText: "scatterflower", IsBlankPost: true}, ""},
-		{"idle: no message, no showname", courtroom.Scene{}, ""},
+		{"plain message", scene.Scene{MessageText: "scatterflower"}, "scatterflower"},
+		{"showname only still displays a box", scene.Scene{ShownameText: "Witch"}, ""},
+		{"blankpost hides the box", scene.Scene{MessageText: "scatterflower", IsBlankPost: true}, ""},
+		{"idle: no message, no showname", scene.Scene{}, ""},
 	} {
 		sc := tc.sc
 		if got := eggSceneText(&sc); got != tc.want {

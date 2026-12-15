@@ -7,57 +7,26 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 // OverlayFXFileCap is how many effects.ini files merge: internal/theme walks local ones, internal/ui adds the origin's.
 const OverlayFXFileCap = theme.OverlayFXFileCap
 
-// Overlay layer, mirroring theme.OverlayLayer as a uint8 so internal/render need not import internal/theme.
-const (
-	// OverlayLayerChat is do_effect's else branch; zero so absent, "under" or "beho" land here (courtroom.cpp:3233).
-	OverlayLayerChat uint8 = iota
-	// OverlayLayerBehind stacks under the speaker sprite.
-	OverlayLayerBehind
-	// OverlayLayerCharacter stacks over the characters, under the desk.
-	OverlayLayerCharacter
-	// OverlayLayerOver raises the overlay inside the viewport.
-	OverlayLayerOver
-)
-
 // overlayLayerFromTheme uses a switch, not a cast, so a layer added on either side can't change meaning.
 func overlayLayerFromTheme(l theme.OverlayLayer) uint8 {
 	switch l {
 	case theme.OverlayLayerBehind:
-		return OverlayLayerBehind
+		return scene.OverlayLayerBehind
 	case theme.OverlayLayerCharacter:
-		return OverlayLayerCharacter
+		return scene.OverlayLayerCharacter
 	case theme.OverlayLayerOver:
-		return OverlayLayerOver
+		return scene.OverlayLayerOver
 	default:
-		return OverlayLayerChat
+		return scene.OverlayLayerChat
 	}
 }
-
-// SceneOverlay is the active overlay, precomputed once per trigger.
-type SceneOverlay struct {
-	// Base is the T1 key or URL ("" = no overlay); a cold base draws nothing until its page lands.
-	Base string
-	// Layer is the overlay's place in the stack (courtroom.cpp:3216-3237).
-	Layer uint8
-	// Loop wraps forever (cull is then inert, animationlayer.cpp:660-666); Cull hides a finished play-once clip.
-	Loop, Cull, Stretch, Flip bool
-	// OffsetX/Y are percent of the viewport, copied when the effect declares respect_offset (courtroom.cpp:3251-3267).
-	OffsetX, OffsetY int
-	// MaxFrameDelay clamps each frame's delay (animationlayer.cpp:281-286); 0 = no clamp.
-	MaxFrameDelay time.Duration
-	// Scaling is resolved against the user's mode at the draw site (ResolveScalingMode).
-	Scaling ScalingMode
-	// Gen bumps on every trigger so a repeated effect restarts: animState.reset only fires on a base change.
-	Gen uint32
-}
-
-func (o SceneOverlay) Active() bool { return o.Base != "" }
 
 // OverlayResolved is the merged properties and T1 key for an effect name and folder.
 type OverlayResolved struct {
@@ -130,7 +99,7 @@ func BuildEffectsField(name, folder, sound string) string {
 // clearOverlay is AO2's stopPlayback and hide; Gen stays so a retrigger restarts, and a deferred request is cancelled.
 func (c *Courtroom) clearOverlay() {
 	gen := c.Scene.Overlay.Gen
-	c.Scene.Overlay = SceneOverlay{Gen: gen}
+	c.Scene.Overlay = scene.SceneOverlay{Gen: gen}
 	c.overlayPending = overlayPendingFX{}
 }
 
@@ -169,7 +138,7 @@ func (c *Courtroom) fireOverlay(name, folder string, flip bool, offX, offY int) 
 		return false
 	}
 	fx := res.FX
-	ov := SceneOverlay{
+	ov := scene.SceneOverlay{
 		Base:    res.Base,
 		Layer:   overlayLayerFromTheme(fx.Layer),
 		Loop:    fx.Loop,
@@ -205,9 +174,9 @@ func (c *Courtroom) applyEffectField(name, folder string, flip bool, offX, offY 
 func (c *Courtroom) fireLegacyEffectFallback(name string) {
 	switch strings.ToLower(name) {
 	case "screenshake":
-		c.Scene.ShakeLeft = ScreenshakeDuration
+		c.Scene.ShakeLeft = scene.ScreenshakeDuration
 	case "flash", "realization", "realizationflash":
-		c.Scene.FlashLeft = RealizationFlashDuration
+		c.Scene.FlashLeft = scene.RealizationFlashDuration
 	}
 }
 

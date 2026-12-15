@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestRebuildBgListOffline pins the edit-maker-offline crash: opening the Scene
@@ -43,8 +44,8 @@ func TestHideSpriteSuppression(t *testing.T) {
 	a := withSession(&App{}) // field assignment, not a keyed literal (known phantom "unknown field" glitch)
 	a.d.Prefs = prefs
 	a.room = &courtroom.Courtroom{}
-	a.room.Scene.Speaker = courtroom.SpriteLayer{Name: "Booba", Visible: true}
-	a.room.Scene.Pair = courtroom.SpriteLayer{Name: "Phoenix", Visible: true}
+	a.room.Scene.Speaker = scene.SpriteLayer{Name: "Booba", Visible: true}
+	a.room.Scene.Pair = scene.SpriteLayer{Name: "Phoenix", Visible: true}
 	a.room.Scene.ShowDesk = true
 
 	a.applySpriteOverrides() // empty hidden-set + no overrides + desk shown: a no-op
@@ -240,16 +241,16 @@ func TestHiddenDesksStayHiddenInPlayback(t *testing.T) {
 		a, cleanup := roomFactoryApp(t)
 		a.d.Audio = &render.Audio{} // no device
 		a.d.Prefs.Update(func(s *config.Settings) { s.HideDesk = isHidden })
-		scene := gateScene()
-		scene.Events[0].Message.DeskMod = protocol.DeskShow
+		sc := gateScene()
+		sc.Events[0].Message.DeskMod = protocol.DeskShow
 		for name, drive := range map[string]func() *courtroom.Courtroom{
 			"replay": func() *courtroom.Courtroom { a.driveReplay(0); return a.replayRoom },
 			"maker":  func() *courtroom.Courtroom { a.driveMakerPreview(0); return a.makerPreviewRoom },
 		} {
 			if name == "replay" {
-				a.startReplay(scene, "test")
+				a.startReplay(sc, "test")
 			} else {
-				a.makerScene, a.makerSel = scene, 0
+				a.makerScene, a.makerSel = sc, 0
 			}
 			room := drive()
 			// It may wait for its sprites first, which the room bounds.

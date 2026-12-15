@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -36,16 +36,16 @@ func TestSceneryRectFollowsSetScene(t *testing.T) {
 
 func TestSceneryScaleModeFollowsAO2(t *testing.T) {
 	cases := []struct {
-		user, design courtroom.ScalingMode
+		user, design scene.ScalingMode
 		stretch      bool
 		nativeH      int32
 		want         sdl.ScaleMode
 	}{
-		{courtroom.ScalingAuto, courtroom.ScalingAuto, false, sceneryShortH, sdl.ScaleModeNearest},
-		{courtroom.ScalingAuto, courtroom.ScalingAuto, false, sceneryArtH, sdl.ScaleModeLinear},
-		{courtroom.ScalingAuto, courtroom.ScalingAuto, true, sceneryShortH, sdl.ScaleModeLinear},
-		{courtroom.ScalingAuto, courtroom.ScalingSmooth, false, sceneryShortH, sdl.ScaleModeLinear},
-		{courtroom.ScalingPixel, courtroom.ScalingSmooth, false, sceneryArtH, sdl.ScaleModeNearest},
+		{scene.ScalingAuto, scene.ScalingAuto, false, sceneryShortH, sdl.ScaleModeNearest},
+		{scene.ScalingAuto, scene.ScalingAuto, false, sceneryArtH, sdl.ScaleModeLinear},
+		{scene.ScalingAuto, scene.ScalingAuto, true, sceneryShortH, sdl.ScaleModeLinear},
+		{scene.ScalingAuto, scene.ScalingSmooth, false, sceneryShortH, sdl.ScaleModeLinear},
+		{scene.ScalingPixel, scene.ScalingSmooth, false, sceneryArtH, sdl.ScaleModeNearest},
 	}
 	for i, c := range cases {
 		if got := sceneryScaleMode(c.user, c.design, c.stretch, c.nativeH, sceneryVPH); got != c.want {
@@ -82,20 +82,20 @@ func TestASlidePausesTheCharactersAndKeepsFramesComing(t *testing.T) {
 	if err := store.Upload(speaker, sizedFixture(side, frames)); err != nil {
 		t.Fatal(err)
 	}
-	scene := &courtroom.Scene{}
-	scene.Speaker = courtroom.SpriteLayer{Visible: true, Active: speaker, IdleBase: speaker}
-	scene.Slide = courtroom.SlideScene{Active: true, Total: elapsed, Left: elapsed}
+	sc := &scene.Scene{}
+	sc.Speaker = scene.SpriteLayer{Visible: true, Active: speaker, IdleBase: speaker}
+	sc.Slide = scene.SlideScene{Active: true, Total: elapsed, Left: elapsed}
 
 	v := NewViewport(store, false)
-	if due, ok := v.NextAnimDue(scene); !ok || due != 0 {
+	if due, ok := v.NextAnimDue(sc); !ok || due != 0 {
 		t.Errorf("next frame due %v %v during a slide, want now", due, ok)
 	}
-	v.Update(scene, elapsed)
+	v.Update(sc, elapsed)
 	if v.speakerAnim.frame != 0 {
 		t.Errorf("speaker frame %d during a slide, want it paused", v.speakerAnim.frame)
 	}
-	scene.Slide = courtroom.SlideScene{}
-	v.Update(scene, elapsed)
+	sc.Slide = scene.SlideScene{}
+	v.Update(sc, elapsed)
 	if v.speakerAnim.frame == 0 {
 		t.Error("the speaker must animate again once the slide is over")
 	}

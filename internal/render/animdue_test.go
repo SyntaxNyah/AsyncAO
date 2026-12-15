@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -15,10 +15,10 @@ import (
 // hand (frame textures are never dereferenced), so no SDL init is needed.
 func TestNextAnimDue(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
 
-	if _, ok := v.NextAnimDue(scene); ok {
+	if _, ok := v.NextAnimDue(sc); ok {
 		t.Fatal("an empty stage must report no animation")
 	}
 
@@ -28,7 +28,7 @@ func TestNextAnimDue(t *testing.T) {
 		Delays: []time.Duration{100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond},
 	}
 	v.speakerAnim.elapsed = 40 * time.Millisecond
-	due, ok := v.NextAnimDue(scene)
+	due, ok := v.NextAnimDue(sc)
 	if !ok || due != 60*time.Millisecond {
 		t.Fatalf("speaker loop: due=%v ok=%v, want 60ms true", due, ok)
 	}
@@ -39,45 +39,45 @@ func TestNextAnimDue(t *testing.T) {
 		Delays: []time.Duration{50 * time.Millisecond, 50 * time.Millisecond},
 	}
 	v.bgAnim.elapsed = 30 * time.Millisecond
-	if due, ok = v.NextAnimDue(scene); !ok || due != 20*time.Millisecond {
+	if due, ok = v.NextAnimDue(sc); !ok || due != 20*time.Millisecond {
 		t.Fatalf("bg loop must win the min: due=%v ok=%v, want 20ms true", due, ok)
 	}
 
 	// The speaker turning invisible drops it from the schedule (bg remains).
-	scene.Speaker.Visible = false
-	if due, ok = v.NextAnimDue(scene); !ok || due != 20*time.Millisecond {
+	sc.Speaker.Visible = false
+	if due, ok = v.NextAnimDue(sc); !ok || due != 20*time.Millisecond {
 		t.Fatalf("invisible speaker must not count: due=%v ok=%v", due, ok)
 	}
-	scene.Speaker.Visible = true
+	sc.Speaker.Visible = true
 
 	// An overdue picture is due at once, but not 0, which means a transition.
 	v.bgAnim.elapsed = 80 * time.Millisecond
-	if due, ok = v.NextAnimDue(scene); !ok || due <= 0 || due > time.Microsecond {
+	if due, ok = v.NextAnimDue(sc); !ok || due <= 0 || due > time.Microsecond {
 		t.Fatalf("overdue picture: due=%v ok=%v, want it at once", due, ok)
 	}
 
 	// A finished one-shot (preanim on its last frame) stops scheduling.
 	v.bgAnim.page = nil
 	v.speakerAnim.finished = true
-	if _, ok = v.NextAnimDue(scene); ok {
+	if _, ok = v.NextAnimDue(sc); ok {
 		t.Fatal("a finished one-shot must not schedule redraws")
 	}
 	v.speakerAnim.finished = false
 
 	// A frozen frame (delay ≤ 0 — advance() treats it as stopped) doesn't count.
 	v.speakerAnim.page.Delays = []time.Duration{0, 0, 0}
-	if _, ok = v.NextAnimDue(scene); ok {
+	if _, ok = v.NextAnimDue(sc); ok {
 		t.Fatal("zero-delay frames are frozen, not animating")
 	}
 
 	// A running speaker-swap crossfade is continuous: due 0 while it ramps —
 	// but only when the knob is actually on.
 	v.speakerAnim.fadeLeft = 120 * time.Millisecond
-	if _, ok = v.NextAnimDue(scene); ok {
+	if _, ok = v.NextAnimDue(sc); ok {
 		t.Fatal("fadeLeft without the crossfade knob must not hold the rate")
 	}
 	v.crossfade = 200 * time.Millisecond
-	if due, ok = v.NextAnimDue(scene); !ok || due != 0 {
+	if due, ok = v.NextAnimDue(sc); !ok || due != 0 {
 		t.Fatalf("a running crossfade is continuous: due=%v ok=%v, want 0 true", due, ok)
 	}
 }
@@ -88,15 +88,15 @@ func TestNextAnimDue(t *testing.T) {
 // while the next Update's advance clamps the cursor back into range.
 func TestNextAnimDueClampsStaleCursor(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
 	v.speakerAnim.page = &TexturePage{
 		Frames: make([]*sdl.Texture, 3),
 		Delays: []time.Duration{100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond},
 	}
 	v.speakerAnim.frame = 15 // stale cursor from a longer, evicted page
 
-	due, ok := v.NextAnimDue(scene)
+	due, ok := v.NextAnimDue(sc)
 	if !ok || due != 100*time.Millisecond {
 		t.Fatalf("stale cursor: due=%v ok=%v, want 100ms true", due, ok)
 	}
@@ -110,15 +110,15 @@ func TestNextAnimDueClampsStaleCursor(t *testing.T) {
 // at full rate once the sprite lands (coldFor resets on residency).
 func TestNextAnimDueColdCrossfade(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
+	sc := &scene.Scene{}
 	v.crossfade = 200 * time.Millisecond
 	v.speakerAnim.fadeLeft = 120 * time.Millisecond
 	v.speakerAnim.coldFor = 300 * time.Millisecond // base swapped, sprite never resolved
-	if _, ok := v.NextAnimDue(scene); ok {
+	if _, ok := v.NextAnimDue(sc); ok {
 		t.Fatal("a frozen fade (cold incoming sprite) must not hold full rate")
 	}
 	v.speakerAnim.coldFor = 0 // the sprite landed: the blend actually advances
-	if due, ok := v.NextAnimDue(scene); !ok || due != 0 {
+	if due, ok := v.NextAnimDue(sc); !ok || due != 0 {
 		t.Fatalf("a running crossfade is continuous: due=%v ok=%v, want 0 true", due, ok)
 	}
 }
@@ -130,12 +130,12 @@ func TestNextAnimDueColdCrossfade(t *testing.T) {
 // "the animation is throttled, it only draws when the caret does".
 func TestNextAnimDueSpeedline(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
+	sc := &scene.Scene{}
 
 	// A staged but UNRESOLVED speedline (base set, no page yet) schedules nothing —
 	// same as any layer waiting on its bytes.
 	v.speedlineAnim.base = "theme://speedline/defense"
-	if _, ok := v.NextAnimDue(scene); ok {
+	if _, ok := v.NextAnimDue(sc); ok {
 		t.Fatal("a speedline with no resident page must not schedule redraws")
 	}
 
@@ -145,7 +145,7 @@ func TestNextAnimDueSpeedline(t *testing.T) {
 		Delays: []time.Duration{60 * time.Millisecond, 60 * time.Millisecond, 60 * time.Millisecond, 60 * time.Millisecond},
 	}
 	v.speedlineAnim.elapsed = 20 * time.Millisecond
-	if due, ok := v.NextAnimDue(scene); !ok || due != 40*time.Millisecond {
+	if due, ok := v.NextAnimDue(sc); !ok || due != 40*time.Millisecond {
 		t.Fatalf("speedline loop: due=%v ok=%v, want 40ms true", due, ok)
 	}
 
@@ -157,16 +157,16 @@ func TestNextAnimDueSpeedline(t *testing.T) {
 		Delays: []time.Duration{30 * time.Millisecond, 30 * time.Millisecond},
 	}
 	v.speakerAnim.elapsed = 10 * time.Millisecond
-	scene.Speaker.Visible = true
-	if due, ok := v.NextAnimDue(scene); !ok || due != 20*time.Millisecond {
+	sc.Speaker.Visible = true
+	if due, ok := v.NextAnimDue(sc); !ok || due != 20*time.Millisecond {
 		t.Fatalf("a faster layer must win the min: due=%v ok=%v, want 20ms true", due, ok)
 	}
 
 	// The zoom ending clears the base (Update's syncAnim), which drops the layer
 	// from the schedule without touching its page.
 	v.speedlineAnim.base = ""
-	scene.Speaker.Visible = false
-	if _, ok := v.NextAnimDue(scene); ok {
+	sc.Speaker.Visible = false
+	if _, ok := v.NextAnimDue(sc); ok {
 		t.Fatal("a cleared speedline must stop scheduling redraws")
 	}
 }
@@ -175,13 +175,13 @@ func TestNextAnimDueSpeedline(t *testing.T) {
 // once per frame on the main thread, so it must never touch the heap.
 func TestNextAnimDueAllocs(t *testing.T) {
 	v := NewViewport(nil, false)
-	scene := &courtroom.Scene{}
-	scene.Speaker.Visible = true
+	sc := &scene.Scene{}
+	sc.Speaker.Visible = true
 	v.speakerAnim.page = &TexturePage{
 		Frames: make([]*sdl.Texture, 3),
 		Delays: []time.Duration{100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond},
 	}
-	if n := testing.AllocsPerRun(1000, func() { v.NextAnimDue(scene) }); n != 0 {
+	if n := testing.AllocsPerRun(1000, func() { v.NextAnimDue(sc) }); n != 0 {
 		t.Fatalf("NextAnimDue allocates %.1f/op, want 0", n)
 	}
 }
@@ -230,7 +230,7 @@ func TestFinishedOneShotRestartsAsLoop(t *testing.T) {
 	// guard restarts the layer as a clean loop: finished cleared, frame reset, and
 	// advancing now WRAPS instead of freezing — and never fires completion again.
 	if v.advanceSpeaker(page, 100*time.Millisecond, false) {
-		t.Error("a told-to-loop restart must not fire OnPreanimDone")
+		t.Error("a told-to-loop restart must not report a finished preanim")
 	}
 	if v.speakerAnim.finished {
 		t.Error("told-to-loop must clear the finished latch")
@@ -293,7 +293,7 @@ func TestStilledPageDoesNotFinishPreanim(t *testing.T) {
 // TestProgressivePartialDoesNotFinishPreanim pins the progressive-decode swap
 // fix: the renderer's fast 1-frame "Partial" delivery (assets.Decoded.Partial)
 // must NOT be mistaken for a genuine single-frame animation. A playOnce preanim
-// must not complete (latch finished / fire OnPreanimDone) on the partial, or a
+// must not complete (latch finished / report a finished preanim) on the partial, or a
 // preanimation would "finish" after one frame and hand the stage to the
 // still-decoding talk loop (the swap stutter). The FULL frame set then plays the
 // preanim to its natural last frame and completes exactly once.
@@ -311,7 +311,7 @@ func TestProgressivePartialDoesNotFinishPreanim(t *testing.T) {
 	// and must not latch finished (the preanim is still decoding behind it).
 	for i := 0; i < 3; i++ {
 		if v.advanceSpeaker(partial, 100*time.Millisecond, true) {
-			t.Fatalf("a progressive partial must not fire OnPreanimDone (step %d)", i)
+			t.Fatalf("a progressive partial must not report a finished preanim (step %d)", i)
 		}
 		if v.speakerAnim.finished {
 			t.Fatalf("a progressive partial must not latch finished (step %d)", i)

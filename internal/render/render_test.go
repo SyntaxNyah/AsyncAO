@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -126,18 +126,18 @@ func TestTextureStoreUploadAndEvict(t *testing.T) {
 }
 
 // benchScene assembles a paired scene with every layer active.
-func benchScene(store *TextureStore) *courtroom.Scene {
-	sc := &courtroom.Scene{
+func benchScene(store *TextureStore) *scene.Scene {
+	sc := &scene.Scene{
 		BackgroundBase: "bg",
 		DeskBase:       "desk",
 		ShowDesk:       true,
 		PairActive:     true,
 		SpeakerInFront: true,
-		Speaker: courtroom.SpriteLayer{
+		Speaker: scene.SpriteLayer{
 			IdleBase: "spk", TalkBase: "spk", Active: "spk",
 			Visible: true, OffsetX: 5, OffsetY: -5,
 		},
-		Pair: courtroom.SpriteLayer{
+		Pair: scene.SpriteLayer{
 			IdleBase: "pair", Active: "pair",
 			Visible: true, Flip: true, OffsetX: 20,
 		},
@@ -161,17 +161,17 @@ func BenchmarkRenderFrame(b *testing.B) {
 		}
 	}
 	vp := NewViewport(store, false)
-	scene := benchScene(store)
+	sc := benchScene(store)
 	rect := sdl.Rect{X: 0, Y: 0, W: 512, H: 384}
 	const frameDt = 16 * time.Millisecond
 
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		vp.Update(scene, frameDt)
+		vp.Update(sc, frameDt)
 		_ = ren.SetDrawColor(0, 0, 0, 255)
 		_ = ren.Clear()
-		vp.Render(ren, scene, rect)
+		vp.Render(ren, sc, rect)
 	}
 }
 
@@ -216,12 +216,12 @@ func TestRenderFrameZeroAllocs(t *testing.T) {
 		}
 	}
 	vp := NewViewport(store, false)
-	scene := benchScene(store)
+	sc := benchScene(store)
 	rect := sdl.Rect{X: 0, Y: 0, W: 512, H: 384}
 
 	allocs := testing.AllocsPerRun(200, func() {
-		vp.Update(scene, 16*time.Millisecond)
-		vp.Render(ren, scene, rect)
+		vp.Update(sc, 16*time.Millisecond)
+		vp.Render(ren, sc, rect)
 	})
 	if allocs != 0 {
 		t.Errorf("render frame allocates %.1f objects/op, want 0 (spec §12)", allocs)
@@ -229,8 +229,8 @@ func TestRenderFrameZeroAllocs(t *testing.T) {
 }
 
 // TestFrameShownZeroAllocs enforces the #17 frame-effect trap: the per-frame
-// OnFrameShown reporting path (decimation map + change check + callback) must
-// allocate nothing even with a callback wired and the speaker sprite advancing.
+// frame-shown reporting path (decimation map + change check + Feedback) must
+// allocate nothing while the speaker sprite advances.
 func TestFrameShownZeroAllocs(t *testing.T) {
 	ren, cleanup := newHeadlessRenderer(t)
 	defer cleanup()
@@ -246,15 +246,14 @@ func TestFrameShownZeroAllocs(t *testing.T) {
 	}
 	vp := NewViewport(store, false)
 	var shown int
-	vp.OnFrameShown = func(src int) { shown += src } // non-nil: exercises the report path
-	scene := benchScene(store)
+	sc := benchScene(store)
 	rect := sdl.Rect{X: 0, Y: 0, W: 512, H: 384}
 
 	// A larger dt makes the 2-frame speaker fixture flip frames every step, so the
 	// change-detection branch and the callback actually run.
 	allocs := testing.AllocsPerRun(200, func() {
-		vp.Update(scene, 60*time.Millisecond)
-		vp.Render(ren, scene, rect)
+		shown += vp.Update(sc, 60*time.Millisecond).FrameShown
+		vp.Render(ren, sc, rect)
 	})
 	if allocs != 0 {
 		t.Errorf("frame-shown path allocates %.1f objects/op, want 0 (#17)", allocs)
@@ -281,7 +280,7 @@ func TestRenderFrameRainbowZeroAllocs(t *testing.T) {
 		}
 	}
 	vp := NewViewport(store, false)
-	scene := benchScene(store)
+	sc := benchScene(store)
 	rect := sdl.Rect{X: 0, Y: 0, W: 512, H: 384}
 
 	for _, fx := range []SpriteFX{
@@ -292,8 +291,8 @@ func TestRenderFrameRainbowZeroAllocs(t *testing.T) {
 	} {
 		vp.SetSpriteFX(fx)
 		allocs := testing.AllocsPerRun(200, func() {
-			vp.Update(scene, 16*time.Millisecond)
-			vp.Render(ren, scene, rect)
+			vp.Update(sc, 16*time.Millisecond)
+			vp.Render(ren, sc, rect)
 		})
 		if allocs != 0 {
 			t.Errorf("sprite-FX %+v render frame allocates %.1f objects/op, want 0 (spec §12)", fx, allocs)
@@ -319,13 +318,13 @@ func TestTransmittedSpriteStyleZeroAlloc(t *testing.T) {
 		}
 	}
 	vp := NewViewport(store, false)
-	scene := benchScene(store)
-	scene.Speaker.Style = courtroom.SpriteStyle{Tint: true, R: 255, G: 60, B: 60, Opacity: 60, Glow: true, Wobble: true, Spin: true, Motion: courtroom.MotionDrift, Brightness: 70, Scale: 130, Rotation: 64, FlipH: true}
-	scene.Pair.Style = courtroom.SpriteStyle{HueCycle: true, Opacity: 80, Glow: true, Scale: 80, Rotation: 200, Path: [16]uint8{0x88, 0xF8, 0x8F, 0x08}, PathLen: 4} // #34 custom path on the hot path (array size matches courtroom maxPathPoints)
+	sc := benchScene(store)
+	sc.Speaker.Style = scene.SpriteStyle{Tint: true, R: 255, G: 60, B: 60, Opacity: 60, Glow: true, Wobble: true, Spin: true, Motion: scene.MotionDrift, Brightness: 70, Scale: 130, Rotation: 64, FlipH: true}
+	sc.Pair.Style = scene.SpriteStyle{HueCycle: true, Opacity: 80, Glow: true, Scale: 80, Rotation: 200, Path: [16]uint8{0x88, 0xF8, 0x8F, 0x08}, PathLen: 4} // #34 custom path on the hot path (array size matches courtroom maxPathPoints)
 	rect := sdl.Rect{X: 0, Y: 0, W: 512, H: 384}
 	allocs := testing.AllocsPerRun(200, func() {
-		vp.Update(scene, 16*time.Millisecond)
-		vp.Render(ren, scene, rect)
+		vp.Update(sc, 16*time.Millisecond)
+		vp.Render(ren, sc, rect)
 	})
 	if allocs != 0 {
 		t.Errorf("transmitted sprite style render allocates %.1f objects/op, want 0 (#103 zero-perf constraint)", allocs)
@@ -427,15 +426,15 @@ func TestViewportStickyScenery(t *testing.T) {
 	}
 
 	vp := NewViewport(store, false)
-	scene := &courtroom.Scene{BackgroundBase: "bg/defenseempty"}
-	vp.Update(scene, time.Millisecond)
+	sc := &scene.Scene{BackgroundBase: "bg/defenseempty"}
+	vp.Update(sc, time.Millisecond)
 	if vp.bgAnim.base != "bg/defenseempty" {
 		t.Fatalf("bound %q, want defenseempty", vp.bgAnim.base)
 	}
 
 	// Speaker flips position; the witness background hasn't loaded yet.
-	scene.BackgroundBase = "bg/witnessempty"
-	vp.Update(scene, time.Millisecond)
+	sc.BackgroundBase = "bg/witnessempty"
+	vp.Update(sc, time.Millisecond)
 	if vp.bgAnim.base != "bg/defenseempty" {
 		t.Fatalf("sticky bind lost: bound %q, want defenseempty until witnessempty is resident", vp.bgAnim.base)
 	}
@@ -444,14 +443,14 @@ func TestViewportStickyScenery(t *testing.T) {
 	if err := store.Upload("bg/witnessempty", decodedFixture()); err != nil {
 		t.Fatal(err)
 	}
-	vp.Update(scene, time.Millisecond)
+	vp.Update(sc, time.Millisecond)
 	if vp.bgAnim.base != "bg/witnessempty" {
 		t.Fatalf("bound %q after upload, want witnessempty", vp.bgAnim.base)
 	}
 
 	// An explicit empty base clears immediately.
-	scene.BackgroundBase = ""
-	vp.Update(scene, time.Millisecond)
+	sc.BackgroundBase = ""
+	vp.Update(sc, time.Millisecond)
 	if vp.bgAnim.base != "" {
 		t.Fatalf("bound %q, want cleared", vp.bgAnim.base)
 	}

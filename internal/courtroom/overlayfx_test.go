@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -191,7 +192,7 @@ func TestOverlayCarriesEveryCoercedProperty(t *testing.T) {
 	}})
 	room.fireOverlay("tv on", "transitions", true, 12, -7)
 	o := room.Scene.Overlay
-	if o.Layer != OverlayLayerCharacter {
+	if o.Layer != scene.OverlayLayerCharacter {
 		t.Errorf("Layer = %d, want character", o.Layer)
 	}
 	if !o.Loop || !o.Cull || !o.Stretch || !o.Flip {
@@ -203,7 +204,7 @@ func TestOverlayCarriesEveryCoercedProperty(t *testing.T) {
 	if o.MaxFrameDelay != 60*time.Millisecond {
 		t.Errorf("MaxFrameDelay = %v, want 60ms", o.MaxFrameDelay)
 	}
-	if o.Scaling != ScalingPixel {
+	if o.Scaling != scene.ScalingPixel {
 		t.Errorf("Scaling = %v, want pixel", o.Scaling)
 	}
 }
@@ -489,10 +490,10 @@ func TestOverlayLayerMappingIsExhaustive(t *testing.T) {
 		in   theme.OverlayLayer
 		want uint8
 	}{
-		{theme.OverlayLayerChat, OverlayLayerChat},
-		{theme.OverlayLayerBehind, OverlayLayerBehind},
-		{theme.OverlayLayerCharacter, OverlayLayerCharacter},
-		{theme.OverlayLayerOver, OverlayLayerOver},
+		{theme.OverlayLayerChat, scene.OverlayLayerChat},
+		{theme.OverlayLayerBehind, scene.OverlayLayerBehind},
+		{theme.OverlayLayerCharacter, scene.OverlayLayerCharacter},
+		{theme.OverlayLayerOver, scene.OverlayLayerOver},
 	} {
 		if got := overlayLayerFromTheme(tc.in); got != tc.want {
 			t.Errorf("overlayLayerFromTheme(%v) = %d, want %d", tc.in, got, tc.want)
@@ -564,7 +565,7 @@ func TestPendingRosterDefersInsteadOfArmingWithDefaults(t *testing.T) {
 	if !o.Active() {
 		t.Fatal("the deferred effect never armed after the roster landed")
 	}
-	if !o.Loop || !o.Stretch || o.Layer != OverlayLayerOver {
+	if !o.Loop || !o.Stretch || o.Layer != scene.OverlayLayerOver {
 		t.Errorf("the deferred arm used DEFAULT properties, not the landed file's: %+v", o)
 	}
 	// A clear (a superseding message, an area swap) cancels the deferred arm, or a

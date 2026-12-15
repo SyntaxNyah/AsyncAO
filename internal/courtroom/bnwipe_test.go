@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // Issue #23: swapping areas left the previous area's sprite and chatbox frozen on
@@ -310,15 +311,15 @@ func stageBusyRoom(room *Courtroom) {
 	}
 	room.currentText = "mid-scene"
 	room.phase = PhaseTalking
-	room.Scene.Speaker = SpriteLayer{Active: "http://example.invalid/characters/witch/(a)normal", Visible: true}
-	room.Scene.Pair = SpriteLayer{Active: "http://example.invalid/characters/partner/(a)normal", Visible: true}
+	room.Scene.Speaker = scene.SpriteLayer{Active: "http://example.invalid/characters/witch/(a)normal", Visible: true}
+	room.Scene.Pair = scene.SpriteLayer{Active: "http://example.invalid/characters/partner/(a)normal", Visible: true}
 	room.Scene.PairActive = true
 	room.Scene.SpeakerInFront = false
 	room.Scene.ShownameText = "Witch"
 	room.Scene.MessageText = "mid-scene"
 	room.Scene.MessageRaw = "mid-scene"
-	room.Scene.MessageStyles = append(room.Scene.MessageStyles[:0], StyleRun{})
-	room.Scene.MessageEffects = append(room.Scene.MessageEffects[:0], TextEffectSpan{})
+	room.Scene.MessageStyles = append(room.Scene.MessageStyles[:0], scene.StyleRun{})
+	room.Scene.MessageEffects = append(room.Scene.MessageEffects[:0], scene.TextEffectSpan{})
 	room.Scene.VisibleRunes = 5
 	room.Scene.TextColor = 3
 	room.Scene.ChatSkinBase = "http://example.invalid/misc/witch/chat"
@@ -332,7 +333,7 @@ func stageBusyRoom(room *Courtroom) {
 	room.waitFor = room.current
 	room.waitLeft = time.Second
 	room.sfxArmed, room.sfxLeft, room.sfxBase, room.sfxShake = true, time.Second, "http://example.invalid/sounds/general/sfx", true
-	room.pendingEffects = append(room.pendingEffects[:0], TextEffectSpan{})
+	room.pendingEffects = append(room.pendingEffects[:0], scene.TextEffectSpan{})
 	room.additivePrevText, room.additivePrefix = "prev", "prefix"
 	room.preanimDone = true
 }

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 const (
@@ -39,12 +39,12 @@ func TestTheSceneryOnScreenKeepsAnimatingWhenTheSpeakerChanges(t *testing.T) {
 	}
 	upload(sceneryTestBg, sceneryTestDesk, sceneryTestFirst)
 	v := NewViewport(store, false)
-	scene := &courtroom.Scene{BackgroundBase: sceneryTestBg, DeskBase: sceneryTestDesk}
-	scene.Speaker.IdleBase = sceneryTestFirst
-	v.Update(scene, sceneryTestStep)
+	sc := &scene.Scene{BackgroundBase: sceneryTestBg, DeskBase: sceneryTestDesk}
+	sc.Speaker.IdleBase = sceneryTestFirst
+	v.Update(sc, sceneryTestStep)
 	upload(sceneryTestSecond)
-	scene.Speaker.IdleBase = sceneryTestSecond
-	v.Update(scene, sceneryTestStep)
+	sc.Speaker.IdleBase = sceneryTestSecond
+	v.Update(sc, sceneryTestStep)
 
 	for _, base := range []string{sceneryTestBg, sceneryTestDesk, sceneryTestSecond} {
 		if page, ok := store.Get(base); !ok || page.Stilled || len(page.Frames) != sceneryTestFrames {

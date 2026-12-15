@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 const (
@@ -19,9 +20,9 @@ const (
 
 // benchMarkedText carries every marker a message can: style and animated text.
 func benchMarkedText() string {
-	style := SpriteStyle{Tint: true, R: benchTintRed, Glow: true}
-	return "Take that! This is an ordinary line of chat." + style.EncodeMarker() +
-		EncodeEffectsMarker([]TextEffectSpan{{Start: 0, Len: 4, Effect: TextEffectShake}})
+	style := scene.SpriteStyle{Tint: true, R: benchTintRed, Glow: true}
+	return "Take that! This is an ordinary line of chat." + EncodeStyleMarker(style) +
+		EncodeEffectsMarker([]scene.TextEffectSpan{{Start: 0, Len: 4, Effect: TextEffectShake}})
 }
 
 func benchMessage(text string) *protocol.ChatMessage {

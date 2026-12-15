@@ -9,8 +9,8 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/sound"
 )
 
 const (
@@ -158,10 +158,10 @@ func TestLoopPointsReachTheSongWhenTheyArrive(t *testing.T) {
 
 func TestBrokenLoopPointsAreNotUsed(t *testing.T) {
 	l := newLoopPoints()
-	for name, test := range map[string]struct{ points, want courtroom.LoopPoints }{
-		"fine":       {courtroom.LoopPoints{StartSec: 1, EndSec: 3, HaveEnd: true}, courtroom.LoopPoints{StartSec: 1, EndSec: 3, HaveEnd: true}},
-		"no end":     {courtroom.LoopPoints{StartSec: 1}, courtroom.LoopPoints{}},
-		"too narrow": {courtroom.LoopPoints{StartSec: 1, EndSec: 1.5, HaveEnd: true}, courtroom.LoopPoints{}},
+	for name, test := range map[string]struct{ points, want sound.LoopPoints }{
+		"fine":       {sound.LoopPoints{StartSec: 1, EndSec: 3, HaveEnd: true}, sound.LoopPoints{StartSec: 1, EndSec: 3, HaveEnd: true}},
+		"no end":     {sound.LoopPoints{StartSec: 1}, sound.LoopPoints{}},
+		"too narrow": {sound.LoopPoints{StartSec: 1, EndSec: 1.5, HaveEnd: true}, sound.LoopPoints{}},
 	} {
 		l.store(loopMetaResult{url: testSong, meta: loopMeta{found: true, points: test.points}})
 		if got := l.of(testSong); got != test.want {

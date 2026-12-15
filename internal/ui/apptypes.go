@@ -13,10 +13,9 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
-	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 type sessionState struct {
@@ -142,8 +141,6 @@ type sessionState struct {
 	// Lowered-query memos for the per-frame search filters.
 	charQ loweredCache
 	pairQ loweredCache
-	// iconAsk[i] is when char i's icon was last demanded by the visible grid.
-	iconAsk []time.Time
 	// charLower caches lowercased char names for the search filter; invalidated on EventCharsUpdated.
 	charLower []string
 	// charHoverIDs caches the grid's per-cell HoverPreview id ("char:"+name); built and invalidated with charLower.
@@ -196,7 +193,7 @@ type sessionState struct {
 	sideFromINI string
 	// lastSentStyle is the sprite style we last transmitted. The style marker is appended only when the current style
 	// differs (EncodeChangeMarker); the zero value means nothing sent yet.
-	lastSentStyle courtroom.SpriteStyle
+	lastSentStyle scene.SpriteStyle
 	iniWarmed     string // last char.ini hover-warmed (dedupe)
 	icColor       int    // outgoing MS text_color (dropdown)
 	// icExtColor selects an extended AsyncAO colour, 1-based into render.ExtColorAt; 0 = none. Mutually exclusive
@@ -233,16 +230,11 @@ type sessionState struct {
 	pairOffX, pairOffY         int
 	pairFlip                   bool
 	pairOffXText, pairOffYText string
-	// Pair-preview background cache (drawPairGhost); pairBgKey invalidates it when the bg or position changes.
-	pairBgPages []*render.TexturePage
-	pairBgGen   uint64
-	pairBgKey   string
-	// Pos-dropdown thumbnail cache (drawPosSelect): one bg thumbnail per row; posBgKey (the bg name) invalidates the
-	// set.
-	posBgPages []*render.TexturePage
-	posBgGen   uint64
+	// Pair-preview background key (drawPairGhost); invalidates the pane's background page cache when the bg or
+	// position changes.
+	pairBgKey string
+	// Pos-dropdown thumbnail key (drawPosSelect): the bg name, invalidating the pane's thumbnail cache.
 	posBgKey   string
-	posBgAsk   []time.Time               // demandAsset pacing for the pos-dropdown thumbnails
 	posThumbFn func(idx int, r sdl.Rect) // stable (one-time) pos-thumbnail draw fn — avoids a per-frame closure alloc on the hot Pos selector
 	emotes     []courtroom.Emote
 	emoteIdx   int
@@ -327,13 +319,11 @@ type sessionState struct {
 	// unfocused.
 	glitchHexA string
 	glitchHexB string
-	// Style-box live preview: collapse state, the background page cache (keys are full URLs), and the sprite prefetch
-	// dedupe (one warm per emote base).
-	stylePrevOff     bool
-	stylePrevBgPages []*render.TexturePage
-	stylePrevBgGen   uint64
-	stylePrevBgKey   string
-	stylePrevWarm    string
+	// Style-box live preview: collapse state, the background cache key (full URL) and the sprite prefetch dedupe
+	// (one warm per emote base); the page itself lives on the drawing pane.
+	stylePrevOff   bool
+	stylePrevBgKey string
+	stylePrevWarm  string
 	// showAreaWheel expands the area-colour row's inline colour wheel (Settings → Area list); session-only.
 	showAreaWheel bool
 	// Server-clock chip memo: the "Tn mm:ss" labels are rebuilt only when the displayed second changes.
@@ -386,12 +376,9 @@ type sessionState struct {
 	areaFilterMemo [areaQuerySlots]areaFilterKey
 	areaScroll     int32
 	// areaInfoSeq bumps on every EventAreasUpdated (ARUP) so areaWrapped (screens.go) re-wraps; it excludes
-	// a.curArea.
+	// a.curArea. The wrapped-row cache itself lives on the drawing pane (pane.go).
 	areaInfoSeq uint64
-	// areaWrap caches the word-wrapped ARUP row text; rebuilt only when the ARUP state, query, panel width, zoom or
-	// font chain changes. One per query source because the two drawers differ in width as well as query.
-	areaWrap [areaQuerySlots]areaWrapCache
-	logTab   int
+	logTab      int
 	// debugOOC swaps the themed server_chatlog panel for the debug log, like AO2's ooc_toggle button
 	// (on_ooc_toggle_clicked, courtroom.cpp:5197). Stored inverted relative to AO2's server_ooc so the zero value is
 	// AO2's initial state without a seed in resetSessionState.
@@ -405,9 +392,6 @@ type sessionState struct {
 	// icReadMark is the IC entry count when last caught up to the bottom; len(icLog)-icReadMark is the "N new" pill
 	// count.
 	icReadMark int
-	// emoteAsk[i] paces demand for emote i's _off button art, emoteOnAsk[i] for its _on art while selected.
-	emoteAsk   []time.Time
-	emoteOnAsk []time.Time
 
 	// --- case notebook (per-server pins) ---
 	notebook     *config.Notebook
@@ -657,11 +641,6 @@ type sessionState struct {
 	playerRowsSpk      string
 	playerRowsAt       time.Time
 	playerRowsAreaAt   time.Time // areaListAt the rows were built at (a /gas reorders the default)
-	// Player-row char icons: same demand/cache pipeline as the char grid, keyed by the areaPlayers index. Nulled on
-	// every /ga replace so a same-length new roster re-resolves (cachedPage reorder invariant).
-	playerIconPages    []*render.TexturePage
-	playerIconPagesGen uint64
-	playerIconAsk      []time.Time
 
 	// Client-side sprite position overrides, keyed by lowercased character folder; they win over the server's
 	// per-message positions (drag in the viewport; right-click a sprite resets).
@@ -671,50 +650,14 @@ type sessionState struct {
 	dragBase  [2]int
 	prevDown  bool // mouseDown edge detection for drag begin
 
-	// Chat raster invalidation extras (text and colour tracked separately).
-	rasterScale      int
-	rasterW          int32
-	rasterSkinned    bool      // a drawn chatbox skin (theme OR per-character) gates theme text colors (readability)
-	rasterChatMsg    theme.RGB // per-character chatbox ink the message raster was built with (cache key)
-	rasterChatMsgHas bool
-	rasterDevPct     int32 // #77: the device font scale the raster was built at — a UI-scale change must rebuild it
-
 	// pairing panel
 	pairSearch string
 	pairScroll int32
 	pairWith   int
 	pairOrder  int
 	showPair   bool
-	msRaster   *render.MessageRaster
-	rasterText string
-	// rasterFailedText is the message whose raster could not be built; it arms the chatbox's plain-label fallback.
-	// Without it msRaster stays nil and every frame retries and draws no text.
-	rasterFailedText string
-	// chatDiag is the last frame's chatbox geometry, shown in Debug → Session.
-	chatDiag struct {
-		vpH, boxY, boxH     int32
-		textY, wrapW        int32
-		lines, lineH        int32
-		devScale, renderPct int32
-		visible, total      int32
-		grew                bool
-	}
-	// rasterRaw is the pre-strip message the cached raster was built from; two differently coloured messages can
-	// share the same stripped MessageText.
-	rasterRaw string
-
-	// Last-applied scene text colour (raster invalidation).
-	rasterColor int
-
-	// Animated chat text: when the message carries effect spans, msAnim replaces msRaster (per-glyph path that can
-	// displace and recolour). msAnimFont is the face it was laid out with (the glyph cache keys on it); glyphCache
-	// holds shared, bounded white glyph textures. rasterEffSig folds the effect spans into the raster cache key.
-	msAnim       *render.AnimatedText
-	msAnimFont   *ttf.Font
-	glyphCache   *render.GlyphCache
-	rasterEffSig uint64
-	// rasterCentered folds the webAO "~~" centre flag into the raster cache key.
-	rasterCentered bool
+	// Chat raster, animated text, glyph cache and their cache keys live on the drawing pane's render.StageView
+	// (pane.go), not in sessionState: graphics memory follows the visible stage, not a tab.
 	// Creator easter eggs (drawChatOverlay): when the displayed IC text mentions a creator name, the chatbox grows a
 	// glow ring. The scan runs on the displayed text, once per message; eggMsg is the text it was computed for and
 	// eggKind the resolved egg. refreshEggKind owns the compare-and-store; creatorEgg is the pure scan.

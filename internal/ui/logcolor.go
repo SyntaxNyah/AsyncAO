@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
@@ -15,9 +16,9 @@ import (
 
 // collapseStyled folds whitespace as the log's word wrap does (strings.Fields), keeping the head length and the body's
 // style runs in step with the folded text; body runes past the runs take the default colour.
-func collapseStyled(text string, headRunes int, styles []courtroom.StyleRun) (string, int, []courtroom.StyleRun) {
+func collapseStyled(text string, headRunes int, styles []scene.StyleRun) (string, int, []scene.StyleRun) {
 	src := []rune(text)
-	body := make([]courtroom.StyleRun, 0, len(src))
+	body := make([]scene.StyleRun, 0, len(src))
 	for _, s := range styles {
 		one := s
 		one.Len = 1
@@ -27,14 +28,14 @@ func collapseStyled(text string, headRunes int, styles []courtroom.StyleRun) (st
 	}
 	var b strings.Builder
 	head := 0
-	out := make([]courtroom.StyleRun, 0, len(styles))
+	out := make([]scene.StyleRun, 0, len(styles))
 	keep := func(r rune, i int) {
 		b.WriteRune(r)
 		if i < headRunes {
 			head++
 			return
 		}
-		run := courtroom.StyleRun{Len: 1, Color: courtroom.ColorDefault}
+		run := scene.StyleRun{Len: 1, Color: courtroom.ColorDefault}
 		if k := i - headRunes; k < len(body) {
 			run = body[k]
 		}
@@ -63,7 +64,7 @@ func collapseStyled(text string, headRunes int, styles []courtroom.StyleRun) (st
 
 // inlineSpanAt returns the colour spans for one wrapped log row: a default-colour span for the head (timestamp and
 // speaker), then the style runs covering body runes [bodyOff, bodyOff+bodyLen). Pure, so it is testable without SDL.
-func inlineSpanAt(styles []courtroom.StyleRun, headRunes, bodyOff, bodyLen int, def sdl.Color) []render.ColorSpan {
+func inlineSpanAt(styles []scene.StyleRun, headRunes, bodyOff, bodyLen int, def sdl.Color) []render.ColorSpan {
 	out := make([]render.ColorSpan, 0, len(styles)+1)
 	if headRunes > 0 {
 		out = append(out, render.ColorSpan{Len: headRunes, Color: def})

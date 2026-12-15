@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -32,8 +32,8 @@ func TestPartialFrameMatchesFullFrame(t *testing.T) {
 			t.Fatalf("upload %s: %v", base, err)
 		}
 	}
-	scene := &courtroom.Scene{BackgroundBase: "bg",
-		Speaker: courtroom.SpriteLayer{Active: "spk", Visible: true, Flip: true}}
+	sc := &scene.Scene{BackgroundBase: "bg",
+		Speaker: scene.SpriteLayer{Active: "spk", Visible: true, Flip: true}}
 	stage := sdl.Rect{X: 37, Y: 21, W: 200, H: 150}
 	// farX, farY is a window pixel outside every scale's stage and margin.
 	const farX, farY = prescaleWinW - 1, prescaleWinH - 1
@@ -42,13 +42,13 @@ func TestPartialFrameMatchesFullFrame(t *testing.T) {
 	for _, pct := range []int32{100, 133, 170, 175} {
 		s := float32(pct) / percent
 		v := NewViewport(store, false)
-		v.Update(scene, 0)
+		v.Update(sc, 0)
 
 		_ = ren.SetScale(1, 1)
 		_ = ren.SetDrawColor(0, 0, 0, channelMax)
 		_ = ren.Clear()
 		_ = ren.SetScale(s, s)
-		v.Render(ren, scene, stage)
+		v.Render(ren, sc, stage)
 		_ = ren.SetScale(1, 1)
 		want := readWindow(t, ren)
 
@@ -58,7 +58,7 @@ func TestPartialFrameMatchesFullFrame(t *testing.T) {
 		if !f.Begin(ren, stage, pct, prescaleWinW, prescaleWinH) {
 			t.Fatalf("%d%%: Begin refused a stage inside the window", pct)
 		}
-		v.Render(ren, scene, stage)
+		v.Render(ren, sc, stage)
 		f.End(ren)
 		got := readWindow(t, ren)
 		f.Release()

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -36,7 +36,7 @@ func deskSwapRig(t *testing.T) (*sdl.Renderer, *TextureStore, *Viewport) {
 	if err := store.Upload(deskTestDeskA, decodedFixture()); err != nil {
 		t.Fatalf("upload deskA: %v", err)
 	}
-	v.Update(&courtroom.Scene{BackgroundBase: deskTestBgA, DeskBase: deskTestDeskA}, 16*time.Millisecond)
+	v.Update(&scene.Scene{BackgroundBase: deskTestBgA, DeskBase: deskTestDeskA}, 16*time.Millisecond)
 	if v.deskAnim.base != deskTestDeskA {
 		t.Fatalf("test setup: deskAnim must bind room A's resident desk, got %q", v.deskAnim.base)
 	}
@@ -74,7 +74,7 @@ func TestDeskNeverHoldsPreviousRoom(t *testing.T) {
 	// The App's warning drain relays the conclusive 404 for room B's desk.
 	store.MarkMissing(deskTestDeskB)
 
-	sceneB := &courtroom.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}
+	sceneB := &scene.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}
 	v.Update(sceneB, 16*time.Millisecond)
 
 	if v.deskAnim.base != deskTestDeskB {
@@ -101,7 +101,7 @@ func TestDeskStickyStillHoldsWhileStreaming(t *testing.T) {
 
 	// Room B: neither its bg nor its desk is resident, and nothing is known to be
 	// missing — the ordinary cold-load case.
-	v.Update(&courtroom.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}, 16*time.Millisecond)
+	v.Update(&scene.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}, 16*time.Millisecond)
 
 	if v.bgAnim.base != deskTestBgA {
 		t.Fatalf("test setup: the non-resident bg must be held by the sticky gate, got %q", v.bgAnim.base)
@@ -127,7 +127,7 @@ func TestDeskReleasesOnceBackgroundSwapped(t *testing.T) {
 	if err := store.Upload(deskTestBgB, decodedFixture()); err != nil {
 		t.Fatalf("upload bgB: %v", err)
 	}
-	sceneB := &courtroom.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}
+	sceneB := &scene.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}
 	v.Update(sceneB, 16*time.Millisecond)
 
 	if v.bgAnim.base != deskTestBgB {
@@ -150,7 +150,7 @@ func TestDeskMissingHealsOnLateUpload(t *testing.T) {
 	ren, store, v := deskSwapRig(t)
 
 	store.MarkMissing(deskTestDeskB)
-	sceneB := &courtroom.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}
+	sceneB := &scene.Scene{BackgroundBase: deskTestBgB, DeskBase: deskTestDeskB}
 	v.Update(sceneB, 16*time.Millisecond)
 	if deskDraws(t, ren, v, sceneB.DeskBase) {
 		t.Fatal("test setup: the missing desk must draw nothing first")

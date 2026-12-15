@@ -34,7 +34,7 @@ func TestEveryPreanimEndPathNamesItself(t *testing.T) {
 		setupReadySession(t, sess)
 		room.HandleEvent(Event{Kind: EventMessage, Message: preanimMsg(t, sess, "hi")})
 		mustPhase(t, room, PhasePreanim)
-		room.NotifyPreanimDone()
+		room.notifyPreanimDone()
 		room.Update(time.Millisecond)
 		wantReason(t, room, PreanimEndFinished)
 	})
@@ -111,7 +111,7 @@ func TestPreanimEndHookFiresOncePerRelease(t *testing.T) {
 
 	room.HandleEvent(Event{Kind: EventMessage, Message: preanimMsg(t, sess, "hi")})
 	mustPhase(t, room, PhasePreanim)
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	room.Update(time.Millisecond)
 	// Everything below finds no one-shot on stage and must stay silent.
 	room.NotifyAssetMissing(room.Scene.Speaker.PreanimBase)
@@ -129,7 +129,7 @@ func TestStalePreanimDoneFromASharedViewportIsIgnored(t *testing.T) {
 	setupReadySession(t, sess)
 
 	// The other room's animation finishes while this one has nothing on stage.
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	if room.preanimDone {
 		t.Fatal("a done-report with no one-shot on stage was accepted")
 	}
@@ -162,7 +162,7 @@ func TestStalePreanimDoneCannotEndAnImmediateDecoration(t *testing.T) {
 	}
 	// The decoration IS on stage, so its own room's report is legitimate and must
 	// still land — the guard rejects "no one-shot here", not "not in PhasePreanim".
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	room.Update(time.Millisecond)
 	if room.Scene.Speaker.PlayOnce {
 		t.Error("the decoration's own completion must still end it")
@@ -175,7 +175,7 @@ func TestStalePreanimDoneCannotEndAnImmediateDecoration(t *testing.T) {
 	// (begin() clears it per message; this stands in for the report landing in
 	// the window before the next message arrives.)
 	room.preanimDone = false
-	room.NotifyPreanimDone()
+	room.notifyPreanimDone()
 	if room.preanimDone {
 		t.Error("a report after the release was accepted and will poison the next message")
 	}

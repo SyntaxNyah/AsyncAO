@@ -5,8 +5,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -15,8 +15,8 @@ import (
 // Built once per (base, effect) and cached on the base page, which destroys them on eviction.
 
 // VariantPage returns base transformed by effect, built on first use; (nil, false) draws unstyled. Render thread.
-func (s *TextureStore) VariantPage(base string, effect courtroom.VariantEffect) (*TexturePage, bool) {
-	if effect == courtroom.VariantNone {
+func (s *TextureStore) VariantPage(base string, effect scene.VariantEffect) (*TexturePage, bool) {
+	if effect == scene.VariantNone {
 		return nil, false
 	}
 	return s.variantFor(base, variantKey{effect: uint8(effect)})
@@ -180,17 +180,17 @@ var sepiaMatrix = [rgbChannels][rgbChannels]int{
 
 // applyVariant transforms an ABGR8888 buffer in place, preserving alpha; only pixel art needs w and h.
 func applyVariant(pix []byte, w, h int, effect uint8) {
-	switch courtroom.VariantEffect(effect) {
-	case courtroom.VariantInvert:
+	switch scene.VariantEffect(effect) {
+	case scene.VariantInvert:
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i], pix[i+1], pix[i+2] = channelMax-pix[i], channelMax-pix[i+1], channelMax-pix[i+2]
 		}
-	case courtroom.VariantGrayscale:
+	case scene.VariantGrayscale:
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			y := byte(luma601(pix[i], pix[i+1], pix[i+2]))
 			pix[i], pix[i+1], pix[i+2] = y, y, y
 		}
-	case courtroom.VariantSepia:
+	case scene.VariantSepia:
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			r, g, b := int(pix[i]), int(pix[i+1]), int(pix[i+2])
 			m := &sepiaMatrix
@@ -198,31 +198,31 @@ func applyVariant(pix []byte, w, h int, effect uint8) {
 			pix[i+1] = byte(min((m[1][0]*r+m[1][1]*g+m[1][2]*b)/weightScale, channelMax))
 			pix[i+2] = byte(min((m[2][0]*r+m[2][1]*g+m[2][2]*b)/weightScale, channelMax))
 		}
-	case courtroom.VariantPosterize:
+	case scene.VariantPosterize:
 		// Quantise each channel to 4 levels (0/85/170/255) for a poster look.
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i] = (pix[i] >> posterizeShift) * posterizeStep
 			pix[i+1] = (pix[i+1] >> posterizeShift) * posterizeStep
 			pix[i+2] = (pix[i+2] >> posterizeShift) * posterizeStep
 		}
-	case courtroom.VariantSilhouette:
+	case scene.VariantSilhouette:
 		// Flat white: ColorMod tints it to the outline or shadow colour, so one variant serves both.
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i], pix[i+1], pix[i+2] = 255, 255, 255
 		}
-	case courtroom.VariantRedscale:
+	case scene.VariantRedscale:
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i], pix[i+1], pix[i+2] = byte(luma601(pix[i], pix[i+1], pix[i+2])), 0, 0
 		}
-	case courtroom.VariantGreenscale:
+	case scene.VariantGreenscale:
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i], pix[i+1], pix[i+2] = 0, byte(luma601(pix[i], pix[i+1], pix[i+2])), 0
 		}
-	case courtroom.VariantBluescale:
+	case scene.VariantBluescale:
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i], pix[i+1], pix[i+2] = 0, 0, byte(luma601(pix[i], pix[i+1], pix[i+2]))
 		}
-	case courtroom.VariantSolarize: // flip channels above mid — a psychedelic tone-swap
+	case scene.VariantSolarize: // flip channels above mid — a psychedelic tone-swap
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			for k := range rgbChannels {
 				if pix[i+k] >= midGrey {
@@ -230,7 +230,7 @@ func applyVariant(pix []byte, w, h int, effect uint8) {
 				}
 			}
 		}
-	case courtroom.VariantThreshold: // 1-bit black & white by luma
+	case scene.VariantThreshold: // 1-bit black & white by luma
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			v := byte(0)
 			if luma601(pix[i], pix[i+1], pix[i+2]) >= midGrey {
@@ -238,34 +238,34 @@ func applyVariant(pix []byte, w, h int, effect uint8) {
 			}
 			pix[i], pix[i+1], pix[i+2] = v, v, v
 		}
-	case courtroom.VariantDuotone: // luma across a fixed indigo -> gold ramp
+	case scene.VariantDuotone: // luma across a fixed indigo -> gold ramp
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			y := luma601(pix[i], pix[i+1], pix[i+2])
 			pix[i] = byte(duoShadowR + (duoHiR-duoShadowR)*y/channelMax)
 			pix[i+1] = byte(duoShadowG + (duoHiG-duoShadowG)*y/channelMax)
 			pix[i+2] = byte(duoShadowB + (duoHiB-duoShadowB)*y/channelMax)
 		}
-	case courtroom.VariantWarm: // push warm: more red, less blue
+	case scene.VariantWarm: // push warm: more red, less blue
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i] = clamp8(int(pix[i]) + restyleShift)
 			pix[i+2] = clamp8(int(pix[i+2]) - restyleShift)
 		}
-	case courtroom.VariantCool: // push cool: more blue, less red
+	case scene.VariantCool: // push cool: more blue, less red
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i+2] = clamp8(int(pix[i+2]) + restyleShift)
 			pix[i] = clamp8(int(pix[i]) - restyleShift)
 		}
-	case courtroom.VariantNeon: // hard contrast punch around mid-grey
+	case scene.VariantNeon: // hard contrast punch around mid-grey
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i] = clamp8((int(pix[i])-midGrey)*neonContrast/2 + midGrey)
 			pix[i+1] = clamp8((int(pix[i+1])-midGrey)*neonContrast/2 + midGrey)
 			pix[i+2] = clamp8((int(pix[i+2])-midGrey)*neonContrast/2 + midGrey)
 		}
-	case courtroom.VariantInfrared: // false-colour channel rotate (R<-G<-B<-R)
+	case scene.VariantInfrared: // false-colour channel rotate (R<-G<-B<-R)
 		for i := 0; i+3 < len(pix); i += texBytesPerPixel {
 			pix[i], pix[i+1], pix[i+2] = pix[i+1], pix[i+2], pix[i]
 		}
-	case courtroom.VariantPixelArt: // #77 mosaic (block-average) + palette quantise
+	case scene.VariantPixelArt: // #77 mosaic (block-average) + palette quantise
 		applyPixelArt(pix, w, h)
 	}
 }

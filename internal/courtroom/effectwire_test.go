@@ -3,6 +3,8 @@ package courtroom
 import (
 	"reflect"
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestParseEffectTags pins the markup parser: span positions over the cleaned text,
@@ -11,15 +13,15 @@ func TestParseEffectTags(t *testing.T) {
 	cases := []struct {
 		raw       string
 		wantClean string
-		wantSpans []TextEffectSpan
+		wantSpans []scene.TextEffectSpan
 	}{
 		{"plain text", "plain text", nil},
-		{"ab[shake]cd[/shake]ef", "abcdef", []TextEffectSpan{{2, 2, TextEffectShake}}},
-		{"[rainbow]all of it[/rainbow]", "all of it", []TextEffectSpan{{0, 9, TextEffectRainbow}}},
-		{"x[wave]yz", "xyz", []TextEffectSpan{{1, 2, TextEffectWave}}},                                        // unclosed → to end
-		{"keep [OOC] literal", "keep [OOC] literal", nil},                                                     // unknown bracket
-		{"a[shake]b[wave]c[/wave]", "abc", []TextEffectSpan{{1, 1, TextEffectShake}, {2, 1, TextEffectWave}}}, // switch
-		{"[/shake]nope", "nope", nil},                                                                         // stray close → nothing
+		{"ab[shake]cd[/shake]ef", "abcdef", []scene.TextEffectSpan{{Start: 2, Len: 2, Effect: TextEffectShake}}},
+		{"[rainbow]all of it[/rainbow]", "all of it", []scene.TextEffectSpan{{Start: 0, Len: 9, Effect: TextEffectRainbow}}},
+		{"x[wave]yz", "xyz", []scene.TextEffectSpan{{Start: 1, Len: 2, Effect: TextEffectWave}}},                                                            // unclosed → to end
+		{"keep [OOC] literal", "keep [OOC] literal", nil},                                                                                                   // unknown bracket
+		{"a[shake]b[wave]c[/wave]", "abc", []scene.TextEffectSpan{{Start: 1, Len: 1, Effect: TextEffectShake}, {Start: 2, Len: 1, Effect: TextEffectWave}}}, // switch
+		{"[/shake]nope", "nope", nil}, // stray close → nothing
 	}
 	for _, tc := range cases {
 		clean, spans := parseEffectTags(tc.raw)
@@ -55,7 +57,7 @@ func TestParseTextEffectsAlignment(t *testing.T) {
 
 // TestEffectsMarkerRoundTrip pins encode→decode of the invisible frame.
 func TestEffectsMarkerRoundTrip(t *testing.T) {
-	spans := []TextEffectSpan{{0, 3, TextEffectShake}, {300, 5, TextEffectRainbow}}
+	spans := []scene.TextEffectSpan{{Start: 0, Len: 3, Effect: TextEffectShake}, {Start: 300, Len: 5, Effect: TextEffectRainbow}}
 	msg := "hello world" + EncodeEffectsMarker(spans)
 	got, ok := DecodeEffectsMarker(msg)
 	if !ok {
@@ -88,12 +90,12 @@ func TestNewEffectsParseAndDegrade(t *testing.T) {
 		}
 	}
 
-	spans := []TextEffectSpan{{0, 4, TextEffectSparkle}} // a new effect round-trips through the wire
+	spans := []scene.TextEffectSpan{{Start: 0, Len: 4, Effect: TextEffectSparkle}} // a new effect round-trips through the wire
 	if got, ok := DecodeEffectsMarker("word" + EncodeEffectsMarker(spans)); !ok || !reflect.DeepEqual(got, spans) {
 		t.Errorf("sparkle round-trip = %v ok=%v, want %v", got, ok, spans)
 	}
 
-	over := []TextEffectSpan{{0, 3, TextEffectCount + 5}} // an id past the cap (a newer client's effect)
+	over := []scene.TextEffectSpan{{Start: 0, Len: 3, Effect: TextEffectCount + 5}} // an id past the cap (a newer client's effect)
 	if _, ok := DecodeEffectsMarker("word" + EncodeEffectsMarker(over)); ok {
 		t.Error("an effect id >= TextEffectCount must be dropped by the decoder (graceful old-client degradation)")
 	}
@@ -102,12 +104,12 @@ func TestNewEffectsParseAndDegrade(t *testing.T) {
 // Older AsyncAO versions also hide a profile (0x70), a status (0x71) and a reaction (0x73) in the text. They are taken
 // out like all hidden characters, and do not get in the way of the style and the effects.
 func TestHiddenDataOfOlderVersionsIsSkipped(t *testing.T) {
-	style := SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Glow: true}
-	spans := []TextEffectSpan{{0, 2, TextEffectShake}, {3, 4, TextEffectRainbow}}
+	style := scene.SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Glow: true}
+	spans := []scene.TextEffectSpan{{Start: 0, Len: 2, Effect: TextEffectShake}, {Start: 3, Len: 4, Effect: TextEffectRainbow}}
 	msg := "hi there" +
 		packZeroWidth([]byte{0x70, 1, 2, 'h', 'e', 0}) +
 		packZeroWidth([]byte{0x71, 1, 1}) +
-		style.EncodeMarker() +
+		EncodeStyleMarker(style) +
 		packZeroWidth([]byte{0x73, 1, 0, 0, 0, 9, 3}) +
 		EncodeEffectsMarker(spans)
 	gotStyle, clean := DecodeSpriteStyle(msg)
@@ -125,7 +127,7 @@ func TestEffectsMarkerBenign(t *testing.T) {
 	if _, ok := DecodeEffectsMarker("no markers here"); ok {
 		t.Error("plain text decoded effects")
 	}
-	if _, ok := DecodeEffectsMarker("msg" + SpriteStyle{Tint: true}.EncodeMarker()); ok {
+	if _, ok := DecodeEffectsMarker("msg" + EncodeStyleMarker(scene.SpriteStyle{Tint: true})); ok {
 		t.Error("a style frame was misread as effects")
 	}
 	// Truncated effects frame (claims 8 spans, carries none) → benign nil.

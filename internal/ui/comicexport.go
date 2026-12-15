@@ -18,6 +18,7 @@ import (
 	"golang.org/x/image/math/fixed"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -86,14 +87,15 @@ func (a *App) captureComicPanel(j *gifExportJob, ev recEvent) {
 	for i := 0; i < comicAdvanceSteps && j.room.Phase() != courtroom.PhaseLinger && j.room.Phase() != courtroom.PhaseIdle; i++ {
 		j.room.Typewriter.SkipToEnd()
 		j.room.Update(comicBigStep) // collapse the room's phase timers (no spin: it clamps)
-		a.d.Viewport.SetSpriteFX(a.spriteFX())
-		a.d.Viewport.Update(&j.room.Scene, comicViewportStep) // sane step so a looping sprite can't spin
+		gp := a.exportGraphPane(j)
+		gp.stage.SetSpriteFX(a.spriteFX())
+		j.room.Apply(gp.stage.Update(&j.room.Scene, comicViewportStep)) // sane step so a looping sprite can't spin
 	}
 	// If a 404-ing preanim never reached linger, force the full reveal; no Update runs before Capture to overwrite it.
 	j.room.Scene.VisibleRunes = utf8.RuneCountInString(j.room.Scene.MessageText)
 	if !j.room.Scene.IsBlankPost && j.room.Scene.MessageText != "" {
 		img, err := j.ct.Capture(a.ctx.Ren, func(dst sdl.Rect) {
-			a.d.Viewport.Render(a.ctx.Ren, &j.room.Scene, dst)
+			a.exportGraphPane(j).stage.Render(a.ctx.Ren, &j.room.Scene, dst)
 			a.drawComicBubble(j, &j.room.Scene, dst) // a paper speech bubble, not the dark GIF box
 		})
 		if err != nil {
@@ -291,7 +293,7 @@ func comicBubbleRect(vp sdl.Rect, textH int32) sdl.Rect {
 }
 
 // drawComicBubble draws the tail, bubble, name caption and text for one panel, inside the capture callback.
-func (a *App) drawComicBubble(j *gifExportJob, sc *courtroom.Scene, vp sdl.Rect) {
+func (a *App) drawComicBubble(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
 		return
 	}

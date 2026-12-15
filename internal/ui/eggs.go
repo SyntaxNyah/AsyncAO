@@ -7,7 +7,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -99,7 +99,7 @@ func eggWordChar(s string, i int) bool {
 
 // eggSceneText returns the displayed message, or "" when the chatbox is hidden. It must agree with
 // drawChatOverlay's early return, or petals fall over a stage whose chatbox never drew.
-func eggSceneText(sc *courtroom.Scene) string {
+func eggSceneText(sc *scene.Scene) string {
 	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
 		return ""
 	}
@@ -230,7 +230,7 @@ func (a *App) drawCreatorEgg(box sdl.Rect, kind uint8) {
 
 // drawStageEgg paints the viewport half of an egg; drawn before the frame and chat overlay so it falls behind them.
 // It refreshes detection itself: drawChatOverlay returns early on a blankpost, which would keep the old kind.
-func (a *App) drawStageEgg(vp sdl.Rect, sc *courtroom.Scene) {
+func (a *App) drawStageEgg(vp sdl.Rect, sc *scene.Scene) {
 	a.refreshEggKind(eggSceneText(sc))
 	if !eggDrawsOnStage(a.eggKind) || !a.d.Prefs.Load().ScreenEffects || a.d.Prefs.Load().ReduceMotionOn {
 		return

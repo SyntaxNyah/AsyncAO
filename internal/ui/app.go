@@ -22,6 +22,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/presence"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
@@ -122,7 +123,7 @@ type Deps struct {
 	// Hosts is what is known about each asset host: its formats, extra hosts and missing files.
 	Hosts    *assets.Hosts
 	Store    *render.TextureStore
-	Viewport *render.Viewport
+	Viewport *render.StageView
 	// FlushLayers makes every viewport the App creates run SDL's queued draws after each layer (-debug).
 	FlushLayers bool
 	Pump        *render.Pump
@@ -170,6 +171,11 @@ func (a *App) sockets() *netproxy.Factory {
 type App struct {
 	d   Deps
 	ctx *Ctx
+
+	// Panes hold graphics per visible stage, never per tab: mainPane is the courtroom stage, pane is the stage the
+	// current drawing pass uses (main, pinned, replay or the theme editor preview), nil until first draw.
+	mainPane *pane
+	pane     *pane
 
 	screen     Screen
 	prevScreen Screen // for settings/about back navigation
@@ -344,31 +350,8 @@ type App struct {
 	icFilterPos      string
 	// icFilterColor is the colour filter in the cache key.
 	icFilterColor int
-	// IC wrapped-rows cache: rebuilt only when the log, query, width or font scale moved.
-	icWrap         []icWrapLine
-	icWrapSeq      uint64
-	icWrapEpoch    uint64
-	icWrapQuery    string
-	icWrapShowname string
-	icWrapPos      string
-	icWrapColor    int // colour filter baked into the wrapped-rows cache key (#49)
-	icWrapW        int32
-	icWrapPct      int
-	icWrapGen      int  // font chain generation baked into the wrap
-	icWrapStamp    bool // ICTimestamps state baked into the wrap (toggling rewraps)
-	// OOC wrapped-lines cache, also keyed by logViewEpoch: rebuilt only when the log, width or font scale moved.
-	oocWrap     []string
-	oocWrapName []string // parallel to oocWrap: speaker to tint on each entry's FIRST display line ("" otherwise)
-	oocWrapSrc  []int    // parallel to oocWrap: the source oocLog entry index of each display line (mirrors icWrapLine.entry)
-	// Every URL in a paragraph is separately hoverable. oocWrapLink is the flat table in row order;
-	// oocWrapLinkAt has len(rows)+1 entries, so row r's spans are oocWrapLink[oocWrapLinkAt[r]:oocWrapLinkAt[r+1]].
-	oocWrapLink   []linkSpan
-	oocWrapLinkAt []int32
-	oocWrapSeq    uint64
-	oocWrapEpoch  uint64
-	oocWrapW      int32
-	oocWrapPct    int
-	oocWrapGen    int  // font chain generation baked into the wrap
+	// IC/OOC wrapped-log caches live on the drawing pane (pane.go), not on App: each visible stage owns its own
+	// wrapped rows so main, pinned and preview never replace each other's cache.
 
 	// warnLine is the last transient toast; missing assets go to the debug log instead.
 	warnLine string
@@ -517,7 +500,7 @@ type App struct {
 	logSelPrevDown bool
 	logSelFill     sdl.Color // configured highlight colour, cached per frame
 	// Chatbox selection: drag a range, double-click a word, triple-click the message. chatSelA/B are source-rune
-	// boundaries (anchor, head). The animated-text path (msAnim) selects the whole message.
+	// boundaries (anchor, head). The animated-text path selects the whole message.
 	chatSelActive   bool
 	chatSelDragging bool
 	chatSelPrevDown bool
@@ -569,6 +552,7 @@ type App struct {
 	// The driver feeds replayEvents[replayIdx] into it whenever it returns to idle.
 	replaying    bool
 	replayRoom   *courtroom.Courtroom
+	replayPane   *pane
 	replayEvents []recEvent
 	replayIdx    int
 	replayName   string
@@ -609,6 +593,7 @@ type App struct {
 	// makerPreviewRoom is a throwaway courtroom rendering the selected line; makerPreviewIdx is the line it reflects,
 	// so the pane is rebuilt only when the selection or scene changes.
 	makerPreviewRoom *courtroom.Courtroom
+	makerPane        *pane // own stage graphics for the scene maker preview
 	makerPreviewIdx  int
 	makerPreviewOrig string          // origin the preview room was built for (rebuild on change)
 	makerPreviewKey  makerPreviewKey // visual identity of the previewed line (rebuild on change)
@@ -636,7 +621,7 @@ type App struct {
 	slideIdx   int
 	slideAt    time.Time
 	slideBG    string
-	slideScene courtroom.Scene
+	slideScene scene.Scene
 
 	// Applied theme. themeRes holds the newest off-thread load; themeGen ordering stops a slow stale load overwriting a
 	// fresh one, because loads complete out of order.
@@ -1029,22 +1014,14 @@ type App struct {
 	piecesWin      floatWin
 	piecesPrevDown bool
 	// Multi-server split: splitTab pins a background tab rendered by splitRoom, on courtroom.NopAudio so only the
-	// focused pane makes sound, and splitVP over the shared store, whose origin-qualified keys can't clash. nil = no
-	// split.
+	// focused pane makes sound, and splitPane holds the pinned stage's own viewport and chat text. nil = no split.
 	splitTab  *courtTab
 	splitRoom *courtroom.Courtroom
-	splitVP   *render.Viewport
-	// Pinned-pane chat log: rows cached by width, pinned log seq and pin epoch, so steady frames are 0-alloc.
-	// splitPinEpoch bumps on every pin change, since a different tab's icLogSeq can equal the last one's (see
-	// logViewEpoch).
-	splitPinEpoch  uint64
-	splitWrapW     int32
-	splitWrapSeq   uint64
-	splitWrapEpoch uint64
-	splitWrapRows  []splitLogRow
-	// The pinned pane wraps in the log face, so the cache also keys on the log zoom and font chain generation.
-	splitWrapPct int
-	splitWrapGen int
+	splitPane *pane
+	// Pinned-pane chat log: rows cached on the pin pane by width, pinned log seq and pin epoch, so steady frames are
+	// 0-alloc. splitPinEpoch bumps on every pin change, since a different tab's icLogSeq can equal the last one's
+	// (see logViewEpoch).
+	splitPinEpoch uint64
 	// The pinned server draws in a movable, resizable floating window. clientHdr caches the title by server name
 	// so the per-frame draw never concatenates.
 	clientWin     floatWin
@@ -1214,6 +1191,10 @@ func NewApp(ctx *Ctx, d Deps) *App {
 		hidden:              map[string]bool{},
 	}
 	a.resetSessionState()
+	if d.Viewport != nil {
+		a.mainPane = paneForStage(d.Viewport)
+		a.pane = a.mainPane
+	}
 	// A dropdown row or lobby label can be the first emoji on screen, so the widget kit must be able to start the face
 	// read.
 	ctx.emojiLoad = a.ensureEmojiFontLoad
@@ -1242,7 +1223,7 @@ func NewApp(ctx *Ctx, d Deps) *App {
 	a.modDashPct = a.logPct                                                            // same for the Mod/CM dashboard lists
 	a.uiScalePct = d.Prefs.Load().UIScalePct
 	ctx.SetUIScale(a.uiScalePct)
-	a.applyFontConfig()                                            // dyslexia toggle or manual font path, resolved once
+	a.applyFontConfig() // dyslexia toggle or manual font path, resolved once
 	a.RefreshServers()
 	// Restore-on-launch: Frame reconnects one tab per frame. Capped so we never queue a connect allocateTab would
 	// reject.
@@ -1506,7 +1487,7 @@ func (a *App) advanceRoom(dt time.Duration) {
 func (a *App) Background(dt time.Duration) {
 	a.undrawnTime += dt
 	if a.roomIsLive() {
-		a.d.Viewport.Update(&a.room.Scene, dt)
+		a.room.Apply(a.d.Viewport.Update(&a.room.Scene, dt))
 	}
 	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
 	// deadline, including the music-await release in settleAwaitedMusic, and a failed music fetch would stay silent

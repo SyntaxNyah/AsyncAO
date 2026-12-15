@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -30,9 +30,9 @@ func TestShakeClipsTheBackgroundToTheStage(t *testing.T) {
 	defer ct.Close()
 
 	vp := NewViewport(store, false)
-	scene := &courtroom.Scene{}
-	scene.BackgroundBase = "bg"
-	scene.ShakeLeft = courtroom.ScreenshakeDuration // full-strength shake
+	sc := &scene.Scene{}
+	sc.BackgroundBase = "bg"
+	sc.ShakeLeft = scene.ScreenshakeDuration // full-strength shake
 
 	stage := sdl.Rect{X: 128, Y: 0, W: 256, H: 384}
 	// At full strength amp = vp.W/48 ≈ 5.3 px; the sinusoid shifts the bg LEFT by
@@ -41,8 +41,8 @@ func TestShakeClipsTheBackgroundToTheStage(t *testing.T) {
 	const leftX, inX, y = 126, 140, 192
 
 	img, err := ct.Capture(ren, func(sdl.Rect) {
-		vp.Update(scene, 16*time.Millisecond)
-		vp.Render(ren, scene, stage)
+		vp.Update(sc, 16*time.Millisecond)
+		vp.Render(ren, sc, stage)
 	})
 	if err != nil {
 		t.Skipf("ReadPixels unavailable headlessly: %v", err)

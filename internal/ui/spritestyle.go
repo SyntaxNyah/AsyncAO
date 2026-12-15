@@ -2,16 +2,16 @@ package ui
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // Sprite Style: a recolour, opacity, glow and motion for your own character, sent with each message in a MEX so AsyncAO
 // players see it while AO2/webAO see a normal character. Sticky (config), sent in sendIC.
 
 // styleFromPref converts the saved pref to the courtroom value; config can't import courtroom.
-func styleFromPref(p config.SpriteStylePref) courtroom.SpriteStyle {
-	s := courtroom.SpriteStyle{
+func styleFromPref(p config.SpriteStylePref) scene.SpriteStyle {
+	s := scene.SpriteStyle{
 		Tint: p.Tint, R: p.R, G: p.G, B: p.B,
 		Opacity: p.Opacity, Glow: p.Glow, Wobble: p.Wobble, Spin: p.Spin,
 		HueCycle: p.HueCycle, FlipH: p.FlipH,
@@ -34,7 +34,7 @@ func styleFromPref(p config.SpriteStylePref) courtroom.SpriteStyle {
 	}
 	// Same gating for Glitch; an out-of-range stored mode falls back to Classic, like decode.
 	if p.Glitch {
-		if p.GlitchMode < courtroom.GlitchModeCount {
+		if p.GlitchMode < scene.GlitchModeCount {
 			s.GlitchMode = p.GlitchMode
 		}
 		s.GlitchAR, s.GlitchAG, s.GlitchAB = p.GlitchAR, p.GlitchAG, p.GlitchAB
@@ -43,7 +43,7 @@ func styleFromPref(p config.SpriteStylePref) courtroom.SpriteStyle {
 	return s
 }
 
-func (a *App) mySpriteStyle() courtroom.SpriteStyle {
+func (a *App) mySpriteStyle() scene.SpriteStyle {
 	return styleFromPref(a.d.Prefs.Load().MySpriteStyle)
 }
 

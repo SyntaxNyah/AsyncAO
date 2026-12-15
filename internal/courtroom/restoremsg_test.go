@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestSessionRecordsLastIC pins the seed itself: a well-formed MS lands in
@@ -137,11 +138,11 @@ func TestRestoreMessageBypassesCatchUp(t *testing.T) {
 // decides showname-vs-charname and the transmitted-style gate at stage time,
 // and nothing recomputes the scene afterwards.
 func TestRestoreMessageHonorsRoomPrefs(t *testing.T) {
-	styled := SpriteStyle{Tint: true, R: 255, Wobble: true, HueCycle: true, Glitch: true}
+	styled := scene.SpriteStyle{Tint: true, R: 255, Wobble: true, HueCycle: true, Glitch: true}
 	mkMsg := func() *protocol.ChatMessage {
 		return &protocol.ChatMessage{
 			CharName: "Phoenix", Emote: "normal", Side: "def", Showname: "Nick",
-			Message: styled.EncodeChangeMarker(SpriteStyle{}) + "Take that!",
+			Message: EncodeStyleChangeMarker(styled, scene.SpriteStyle{}) + "Take that!",
 		}
 	}
 

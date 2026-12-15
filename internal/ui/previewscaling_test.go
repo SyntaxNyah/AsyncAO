@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -13,12 +14,12 @@ func TestSpritePreviewUsesTheCharactersScaling(t *testing.T) {
 	const winW, winH = 800, 600
 	for _, tc := range []struct {
 		name    string
-		scaling courtroom.ScalingMode
+		scaling scene.ScalingMode
 		before  sdl.ScaleMode
 		want    sdl.ScaleMode
 	}{
-		{"pixel", courtroom.ScalingPixel, sdl.ScaleModeLinear, sdl.ScaleModeNearest},
-		{"smooth", courtroom.ScalingSmooth, sdl.ScaleModeNearest, sdl.ScaleModeLinear},
+		{"pixel", scene.ScalingPixel, sdl.ScaleModeLinear, sdl.ScaleModeNearest},
+		{"smooth", scene.ScalingSmooth, sdl.ScaleModeNearest, sdl.ScaleModeLinear},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newPreviewFeedApp(t)

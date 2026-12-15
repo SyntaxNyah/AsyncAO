@@ -16,6 +16,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/webpenc"
@@ -275,6 +276,7 @@ func exportMaxFrames(w, h int32) int {
 // gifenc; WebP streams each RGBA frame into the libwebp encoder and holds none.
 type gifExportJob struct {
 	room     *courtroom.Courtroom
+	pane     *pane // the export's own stage graphics; never the live tab's pane/viewport
 	ct       *render.CaptureTarget
 	frames   []*image.Paletted // GIF only — every frame, for gifenc.EncodeGIF
 	panels   []*image.RGBA     // Comic only — one still per IC line, composed into a PNG page at the end
@@ -295,7 +297,7 @@ type gifExportJob struct {
 	stamp     string        // #74 watermark text ("" = off), resolved once at start
 
 	// Conversation chatbox raster, rebuilt per message and revealed rune by rune. Cached here, never the live
-	// a.msRaster.
+	// a.chatRaster().
 	chatRaster *render.MessageRaster
 	chatText   string
 	chatPct    int // export chat-font scale (fitted to the capture size, not live zoom)
@@ -355,11 +357,11 @@ type gifLoadResult struct {
 
 // startSceneExport starts the offscreen render of scene into an animated GIF (exportGIF), WebP (exportWebP) or comic
 // page (exportComic). Render thread only (it creates the capture target).
-func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKind) {
+func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind) {
 	if a.gifExporting {
 		return
 	}
-	if scene == nil || len(scene.Events) == 0 {
+	if sc == nil || len(sc.Events) == 0 {
 		a.warnLine = "Add at least one line before exporting."
 		a.warnAt = time.Now()
 		return
@@ -421,19 +423,15 @@ func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKi
 	}
 	// Constructed and wired through newroom.go so the export room gets the screen-effect resolver the comic asks for
 	// below.
-	room := a.newRoom(courtroom.NewURLBuilder(scene.Origin), nil, audio, nil)
+	room := a.newRoom(courtroom.NewURLBuilder(sc.Origin), nil, audio, nil)
 	room.Typewriter.Interval, room.TextStay = a.replayTiming()
 	room.CatchUp = false
 	// Post-construction override (newroom.go): export the authored effects, not the viewer's accessibility pref,
 	// screen-effects toggle or sprite-style off-switch. ReduceMotion alone leaves effectsVisible() false when the
 	// exporter watches with effects off.
 	a.applyAuthoringVisualsToRoom(room)
-	if a.d.Viewport != nil {
-		a.d.Viewport.OnPreanimDone = room.NotifyPreanimDone
-		a.d.Viewport.OnFrameShown = room.NotifyFrameShown // #17: frame effects follow the export room's sprite
-	}
-	if scene.StartBg != "" {
-		room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: scene.StartBg})
+	if sc.StartBg != "" {
+		room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: sc.StartBg})
 	}
 	if a.gifResultCh == nil {
 		a.gifResultCh = make(chan exportResult, gifResultBuf)
@@ -443,13 +441,13 @@ func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKi
 	// tickGifWarm so a thousands-of-refs import cannot fill the high lane and block the render thread; tickGifWarm then
 	// waits for them to decode into T1, or the export outruns the fetch and captures an empty stage. Music refs (Exact)
 	// are not textures. pendingWarm holds the whole list; no PrefetchChain call fires here.
-	urls := courtroom.NewURLBuilder(scene.Origin)
-	evs := make([]courtroom.Event, 0, len(scene.Events))
-	for _, re := range scene.Events {
+	urls := courtroom.NewURLBuilder(sc.Origin)
+	evs := make([]courtroom.Event, 0, len(sc.Events))
+	for _, re := range sc.Events {
 		evs = append(evs, eventFromRec(re))
 	}
 	var warmRefs []courtroom.AssetRef
-	for _, r := range courtroom.SceneAssets(urls, scene.StartBg, evs) {
+	for _, r := range courtroom.SceneAssets(urls, sc.StartBg, evs) {
 		if r.Exact {
 			continue
 		}
@@ -460,7 +458,7 @@ func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKi
 	a.gif = &gifExportJob{
 		room:        room,
 		ct:          ct,
-		events:      append([]recEvent(nil), scene.Events...),
+		events:      append([]recEvent(nil), sc.Events...),
 		name:        sanitizeStem(name),
 		kind:        kind,
 		webp:        enc,
@@ -470,7 +468,7 @@ func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKi
 		delayCs:     delayCs,
 		loop:        opts.Loop,
 		maxFrames:   maxFrames,
-		stamp:       exportStamp(opts, scene),
+		stamp:       exportStamp(opts, sc),
 		chatPct:     exportChatPct(h, opts.TextScale), // font fitted to the capture, not the live zoom
 		warming:     true,
 		warmRefs:    warmRefs, // full set (M in the overlay + residency counting)
@@ -485,9 +483,9 @@ func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKi
 	// Read the recording's origin's extensions.json before the warm so it asks the listed format first. Same http(s)
 	// and per-origin dedupe as the session connect path; a non-http origin (local:// mount) skips to warming.
 	// tickGifSeed gates the first warm tick on the result.
-	if strings.HasPrefix(scene.Origin, "http") && !a.originSeeded(scene.Origin) {
-		a.markOriginSeeded(scene.Origin)
-		a.startExportSeed(a.gif, scene.Origin)
+	if strings.HasPrefix(sc.Origin, "http") && !a.originSeeded(sc.Origin) {
+		a.markOriginSeeded(sc.Origin)
+		a.startExportSeed(a.gif, sc.Origin)
 		a.warnLine = "Checking the server's format manifest…"
 	} else {
 		a.warnLine = "Loading scene assets…"
@@ -565,8 +563,8 @@ func (a *App) tickGifExport() {
 		a.tickGifSeed(j)
 		return
 	}
-	if a.d.Viewport == nil {
-		// No viewport to render into: end the export cleanly and release the scale bracket startSceneExport set.
+	if j.pane == nil && a.d.Viewport == nil {
+		// No stage graphics to render into: end the export cleanly and release the scale bracket startSceneExport set.
 		a.gif = nil
 		a.gifExporting = false
 		a.endExportScaleBracket()
@@ -594,8 +592,9 @@ func (a *App) tickGifExport() {
 			j.idx++
 		}
 		j.room.Update(j.frameDt)
-		a.d.Viewport.SetSpriteFX(a.spriteFX())
-		a.d.Viewport.Update(&j.room.Scene, j.frameDt)
+		gp := a.exportGraphPane(j)
+		gp.stage.SetSpriteFX(a.spriteFX())
+		j.room.Apply(gp.stage.Update(&j.room.Scene, j.frameDt))
 		img, err := j.ct.Capture(a.ctx.Ren, func(dst sdl.Rect) {
 			a.drawExportScene(j, &j.room.Scene, dst) // themed stage when a layout theme is active, else full-frame
 			a.drawExportStamp(j, dst)                // #74 opt-in watermark, top-right
@@ -758,7 +757,7 @@ func (a *App) tickGifWarm(j *gifExportJob) {
 
 // drawGifChatbox composites the conversation chatbox (speaker name and the message typed out to the current rune) over
 // the captured scene. It mirrors the live flat-panel look and reuses renderRaster, but takes no input (no wheel zoom)
-// and caches its raster on the export job, never the live a.msRaster. Render thread only (inside the capture draw
+// and caches its raster on the export job, never the live stage's chat raster. Render thread only (inside the capture draw
 // callback). gifChatNameRowH is the speaker-name row above the message text; the message is drawn this far below the
 // box top.
 const gifChatNameRowH = 24
@@ -780,7 +779,7 @@ func gifChatboxHeight(textH, vpH int32) int32 {
 // fitChatRaster rasterizes the message at the export font scale (pct), shrinking the font if the message would overflow
 // the tallest the box can be (3/5 of the frame), so a full ~256-char line fits. Bounded iterations, floored at the min
 // chat scale. Render thread only.
-func (a *App) fitChatRaster(sc *courtroom.Scene, wrapW, vpH int32, pct int, skinned, comicInk bool) *render.MessageRaster {
+func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned, comicInk bool) *render.MessageRaster {
 	maxTextH := vpH*3/5 - gifChatNameRowH - 10
 	if maxTextH < gifChatNameRowH {
 		maxTextH = gifChatNameRowH
@@ -818,14 +817,14 @@ func (a *App) fitChatRaster(sc *courtroom.Scene, wrapW, vpH int32, pct int, skin
 // screen precedence draws tickGifExport + drawGifProgress instead of any screen (see screenDispatchPreempted in
 // chrometop.go). So drawCourtroomThemed, the only other builder of this cache, does not run for the job, and all
 // captures within a tick pass the same dst. The cost is two cold rebuilds per job, like a resize.
-func (a *App) drawExportScene(j *gifExportJob, sc *courtroom.Scene, dst sdl.Rect) {
+func (a *App) drawExportScene(j *gifExportJob, sc *scene.Scene, dst sdl.Rect) {
 	if lay := a.themeLayout(dst.W, dst.H); lay.valid && a.d.Prefs.Load().ThemeLayoutOn {
 		if _, ok := lay.rect("viewport"); ok {
 			a.drawGifThemedFrame(j, sc, dst, lay)
 			return
 		}
 	}
-	a.d.Viewport.Render(a.ctx.Ren, sc, dst)
+	a.exportGraphPane(j).stage.Render(a.ctx.Ren, sc, dst)
 	a.drawGifChatbox(j, sc, dst) // composite the conversation over the scene
 }
 
@@ -837,7 +836,7 @@ func (a *App) drawExportScene(j *gifExportJob, sc *courtroom.Scene, dst sdl.Rect
 // logs, panels or modals, so the mid band and the overlay band both land after the chatbox, in that order. Band order
 // is what the format promises (docs/THEME-FORMAT.md); the widgets between bands are the client's. The comic exporter is
 // not wired: it composes paper panels with its own speech bubble (captureComicPanel renders the bare viewport).
-func (a *App) drawGifThemedFrame(j *gifExportJob, sc *courtroom.Scene, dst sdl.Rect, lay *themeLayoutCache) {
+func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect, lay *themeLayoutCache) {
 	c := a.ctx
 	// Stage frame: the theme's window art over the centered design area (the capture's own clear gives the black
 	// letterbox bars), as drawCourtroomThemed does. lay.area is the cached canvas, the same rect that function paints
@@ -858,7 +857,7 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *courtroom.Scene, dst sdl.R
 
 	vp, _ := lay.rect("viewport")
 	c.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
-	a.d.Viewport.Render(c.Ren, sc, vp)
+	a.exportGraphPane(j).stage.Render(c.Ren, sc, vp)
 	if box, ok := lay.rect("ao2_chatbox"); ok {
 		a.drawGifThemedChatbox(j, sc, box, lay)
 	} else {
@@ -888,7 +887,7 @@ func (a *App) exportCondSource(j *gifExportJob) elemCondSource {
 // drawGifThemedChatbox draws the export chatbox at the theme's ao2_chatbox rect: the chatbox skin (or a flat panel),
 // and the showname and message at their chatbox-relative design rects, clipped to the box. It mirrors drawThemedChatBox
 // but reads the export room's scene and its own raster (j.chatRaster).
-func (a *App) drawGifThemedChatbox(j *gifExportJob, sc *courtroom.Scene, box sdl.Rect, lay *themeLayoutCache) {
+func (a *App) drawGifThemedChatbox(j *gifExportJob, sc *scene.Scene, box sdl.Rect, lay *themeLayoutCache) {
 	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
 		return
 	}
@@ -962,7 +961,7 @@ func (a *App) drawGifThemedChatbox(j *gifExportJob, sc *courtroom.Scene, box sdl
 	}
 }
 
-func (a *App) drawGifChatbox(j *gifExportJob, sc *courtroom.Scene, vp sdl.Rect) {
+func (a *App) drawGifChatbox(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
 		return
 	}
@@ -1063,14 +1062,13 @@ func (a *App) finishGifExport() {
 		j.chatRaster.Destroy()
 		j.chatRaster = nil
 	}
-	a.endBundledReplay() // drop the archive source if the export was from a bundled archive
-	a.restoreViewportPreanim()
-	a.makerPreviewIdx = -1 // the export drove the shared viewport — force the preview pane to rebuild
+	a.releaseExportGraph(j) // free the export's own stage graphics/textures
+	a.endBundledReplay()    // drop the archive source if the export was from a bundled archive
+	a.makerPreviewIdx = -1  // the export drove the shared viewport — force the preview pane to rebuild
 
 	if j.kind == exportComic {
-		// Sits after the shared teardown (ct.Close / chatRaster.Destroy / restoreViewportPreanim) on purpose: an early
-		// return would leak the capture target and leave the viewport's preanim callback pointing at the dead comic
-		// room. The captured panels are CPU copies, so closing the target first is fine.
+		// Sits after the shared teardown (ct.Close / chatRaster.Destroy) on purpose: an early
+		// return would leak the capture target. The captured panels are CPU copies, so closing the target first is fine.
 		a.finishComicExport(j)
 		return
 	}
@@ -1117,25 +1115,6 @@ func (a *App) finishWebpExport(j *gifExportJob, stem string) {
 		}
 		ch <- writeWebp(data, stem)
 	}()
-}
-
-// restoreViewportPreanim rebinds the viewport's one-shot preanim callback to whatever room is now live (maker preview,
-// the live room, or none).
-func (a *App) restoreViewportPreanim() {
-	if a.d.Viewport == nil {
-		return
-	}
-	switch {
-	case a.makerOpen && a.makerPreviewRoom != nil:
-		a.d.Viewport.OnPreanimDone = a.makerPreviewRoom.NotifyPreanimDone
-		a.d.Viewport.OnFrameShown = a.makerPreviewRoom.NotifyFrameShown // #17: frame effects follow the same room
-	case a.room != nil:
-		a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-		a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown
-	default:
-		a.d.Viewport.OnPreanimDone = nil
-		a.d.Viewport.OnFrameShown = nil
-	}
 }
 
 // encodeAndWriteGIF (off-thread) encodes the frames and writes recordings\<stem>.gif.
@@ -1226,6 +1205,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 		c.Label(cx-120, cy-30, "🔎  Checking server formats…", ColText)
 		c.LabelClipped(cx-160, cy, 320, j.seedOriginTo, ColTextDim)
 		if c.Button(sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
+			a.releaseExportGraph(j)
 			a.gif = nil // abandon the pending seed; the goroutine finishes and dies
 			a.gifExporting = false
 			a.endExportScaleBracket() // startSceneExport set the bracket before seeding

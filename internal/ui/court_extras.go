@@ -746,7 +746,8 @@ func (a *App) drawPosSelect(x, y, h int32) int32 {
 		return x + adv
 	}
 	if a.posBgKey != bg { // bg changed: drop the now-wrong thumbnails (cachedPage keys by index, not URL)
-		a.posBgPages, a.posBgKey = nil, bg
+		pn := a.drawingPane()
+		pn.posBgPages, pn.posBgAsk, a.posBgKey = nil, nil, bg
 	}
 	if a.posThumbFn == nil { // bind once: a stable fn (reads the live bg/choices), so the per-frame Pos selector never allocates a closure
 		a.posThumbFn = a.posThumbDraw
@@ -774,11 +775,12 @@ func (a *App) posThumbDraw(i int, tr sdl.Rect) {
 	}
 	scenery := a.urls.PositionScenery(bg, choices[i], nil)
 	base := scenery.Background
-	if page, ok := a.cachedPage(&a.posBgPages, &a.posBgGen, len(choices), i, base); ok && len(page.Frames) > 0 {
+	pn := a.drawingPane()
+	if page, ok := a.cachedPage(&pn.posBgPages, &pn.posBgGen, len(choices), i, base); ok && len(page.Frames) > 0 {
 		c.copy(page.Frames[0], nil, &tr)
 	} else {
 		c.Fill(tr, sdl.Color{R: 10, G: 10, B: 14, A: 255})
-		a.demandAsset(&a.posBgAsk, len(choices), i, base, assets.AssetTypeBackground, scenery.Alts...) // AssetType: Background (pos thumb)
+		a.demandAsset(&pn.posBgAsk, len(choices), i, base, assets.AssetTypeBackground, scenery.Alts...) // AssetType: Background (pos thumb)
 	}
 	c.Border(tr, ColPanelHi)
 }

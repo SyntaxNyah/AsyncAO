@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // newEffectsRig is the minimal App an FX-builder test needs: prefs on a temp file
@@ -87,7 +87,7 @@ func TestDisableEffectsSuppressesEveryLocalFX(t *testing.T) {
 
 	})
 
-	wantScaling := courtroom.ScalingMode(prefs.SpriteScalingMode())
+	wantScaling := scene.ScalingMode(prefs.SpriteScalingMode())
 	if got, want := a.spriteFX(), (render.SpriteFX{UserScaling: wantScaling}); got != want {
 		t.Errorf("spriteFX under the master off-switch = %+v, want everything but UserScaling zeroed (%+v)", got, want)
 	}

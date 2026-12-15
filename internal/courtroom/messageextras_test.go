@@ -5,25 +5,26 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 func TestLookRoundTrip(t *testing.T) {
-	path := [maxPathPoints]uint8{0x10, 0x20, 0x30}
-	for _, style := range []SpriteStyle{
+	path := [scene.MaxPathPoints]uint8{0x10, 0x20, 0x30}
+	for _, style := range []scene.SpriteStyle{
 		{Tint: true, R: 255, G: 136, B: 0},
 		{Tint: true, R: 1, G: 2, B: 3, Grayscale: true, PaintSplit: 40, Paint2R: 9, Paint2G: 8, Paint2B: 7},
-		{Restyle: uint8(VariantNeon), HueCycle: true, Opacity: 60, Brightness: 150, Scale: 80, Rotation: 64},
-		{FlipH: true, Glow: true, Wobble: true, Spin: true, DropShadow: true, Outline: true, Motion: MotionPendulum},
+		{Restyle: uint8(scene.VariantNeon), HueCycle: true, Opacity: 60, Brightness: 150, Scale: 80, Rotation: 64},
+		{FlipH: true, Glow: true, Wobble: true, Spin: true, DropShadow: true, Outline: true, Motion: scene.MotionPendulum},
 		{Outline: true, OutlineR: 255, Path: path, PathLen: 3, Sepia: true},
-		{Glitch: true, GlitchMode: GlitchModeCount - 1, GlitchAR: 255, GlitchBB: 255, Invert: true},
+		{Glitch: true, GlitchMode: scene.GlitchModeCount - 1, GlitchAR: 255, GlitchBB: 255, Invert: true},
 		{Glitch: true, Posterize: true},
 	} {
-		look := style.Look()
+		look := StyleLook(style)
 		if got := ParseLook(look); got != style {
 			t.Errorf("%q came back as %+v, want %+v", look, got, style)
 		}
 	}
-	if look := (SpriteStyle{}).Look(); look != "" {
+	if look := StyleLook((scene.SpriteStyle{})); look != "" {
 		t.Errorf("no style gives %q", look)
 	}
 }
@@ -31,8 +32,8 @@ func TestLookRoundTrip(t *testing.T) {
 func TestLookSkipsAndClamps(t *testing.T) {
 	got := ParseLook("tint=ff8800;size=3;opacity=5;scale=900;filter=sparkly;motion=orbit;glitch=heavy.ff0000.0000ff;" +
 		"path=1;rotate=90")
-	want := SpriteStyle{Tint: true, R: 0xff, G: 0x88, Opacity: minVisibleOpacity, Scale: maxStyleScale, Motion: MotionOrbit,
-		Glitch: true, GlitchMode: 1, GlitchAR: 0xff, GlitchBB: 0xff, Rotation: rotationSteps / 4}
+	want := scene.SpriteStyle{Tint: true, R: 0xff, G: 0x88, Opacity: scene.MinVisibleOpacity, Scale: scene.MaxStyleScale, Motion: scene.MotionOrbit,
+		Glitch: true, GlitchMode: 1, GlitchAR: 0xff, GlitchBB: 0xff, Rotation: scene.RotationSteps / 4}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -41,7 +42,7 @@ func TestLookSkipsAndClamps(t *testing.T) {
 // A MEX counts the text as sent, color codes included, but not the spaces at the start.
 func TestTextEffectsCountTheSentText(t *testing.T) {
 	text := ` \c2hi there`
-	shown := []TextEffectSpan{{Start: 4, Len: 5, Effect: TextEffectShake}} // "there" of " hi there"
+	shown := []scene.TextEffectSpan{{Start: 4, Len: 5, Effect: TextEffectShake}} // "there" of " hi there"
 	effects := WriteTextEffects(text, SentSpans(text, shown))
 	if effects != "6.5.shake" {
 		t.Fatalf("effects = %q", effects)
@@ -51,11 +52,11 @@ func TestTextEffectsCountTheSentText(t *testing.T) {
 	}
 	// The server took the space away.
 	if got := DisplaySpans(text[1:], ReadTextEffects(effects, text[1:])); !reflect.DeepEqual(got,
-		[]TextEffectSpan{{Start: 3, Len: 5, Effect: TextEffectShake}}) {
+		[]scene.TextEffectSpan{{Start: 3, Len: 5, Effect: TextEffectShake}}) {
 		t.Errorf("without the space %v", got)
 	}
 	if got := ReadTextEffects("0.99.wave;3.1.nothing;x.1.wave;40.2.wave;1.1.shake", "abc"); !reflect.DeepEqual(got,
-		[]TextEffectSpan{{0, 3, TextEffectWave}, {1, 1, TextEffectShake}}) {
+		[]scene.TextEffectSpan{{Start: 0, Len: 3, Effect: TextEffectWave}, {Start: 1, Len: 1, Effect: TextEffectShake}}) {
 		t.Errorf("unreadable effects gave %v", got)
 	}
 }
@@ -79,14 +80,14 @@ func TestSessionReadsMEX(t *testing.T) {
 	if style := room.Scene.Speaker.Style; !style.Tint || style.R != 255 || !style.Glow {
 		t.Errorf("speaker style %+v", style)
 	}
-	if want := []TextEffectSpan{{0, 2, TextEffectWave}}; !reflect.DeepEqual(room.Scene.MessageEffects, want) {
+	if want := []scene.TextEffectSpan{{Start: 0, Len: 2, Effect: TextEffectWave}}; !reflect.DeepEqual(room.Scene.MessageEffects, want) {
 		t.Errorf("effects %v, want %v", room.Scene.MessageEffects, want)
 	}
 
 	// A MEX counts only for the packet right after it, and hidden characters count for nothing here.
 	feed(t, s, "MEX#glow###%")
 	feed(t, s, "HP#1#5#%")
-	hidden := "Hi" + SpriteStyle{Spin: true}.EncodeMarker()
+	hidden := "Hi" + EncodeStyleMarker(scene.SpriteStyle{Spin: true})
 	ev = feed(t, s, "MS#1#-#Phoenix#normal#"+hidden+"#def#0#0#0#0#0#0#0#0#0#%")
 	if msg := ev[0].Message; !msg.HasMEX || msg.Look != "" {
 		t.Fatalf("message %+v", msg)
@@ -106,7 +107,7 @@ func TestNoMEXWithoutTheFeature(t *testing.T) {
 			t.Fatal("asked for MEX on a server without it")
 		}
 	}
-	hidden := "Hi" + SpriteStyle{Spin: true}.EncodeMarker()
+	hidden := "Hi" + EncodeStyleMarker(scene.SpriteStyle{Spin: true})
 	ev := feed(t, s, "MS#1#-#Phoenix#normal#"+hidden+"#def#0#0#0#0#0#0#0#0#0#%")
 	if ev[0].Message.HasMEX {
 		t.Error("a message has MEX on a server without it")

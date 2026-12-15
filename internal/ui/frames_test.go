@@ -269,7 +269,7 @@ func stageApp(t *testing.T) (*App, *render.TextureStore) {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a := courtApp(t)
-	a.d.Viewport = render.NewViewport(store, false)
+	a.d.Viewport = render.NewStageView(store, false)
 	return a, store
 }
 

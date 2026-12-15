@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
 // TestGlitchParamsMode pins the per-mode fringe/jolt tuning: Classic passes the
@@ -14,33 +14,33 @@ import (
 func TestGlitchParamsMode(t *testing.T) {
 	const vpH = 400
 	for clock := time.Duration(0); clock < 3*time.Second; clock += 17 * time.Millisecond {
-		cs, cj := glitchParamsMode(courtroom.GlitchClassic, clock, vpH)
+		cs, cj := glitchParamsMode(scene.GlitchClassic, clock, vpH)
 		bs, bj := glitchParams(clock, vpH)
 		if cs != bs || cj != bj {
 			t.Fatalf("classic must pass through: got %d,%d want %d,%d", cs, cj, bs, bj)
 		}
-		hs, hj := glitchParamsMode(courtroom.GlitchHeavy, clock, vpH)
+		hs, hj := glitchParamsMode(scene.GlitchHeavy, clock, vpH)
 		if hs != cs*glitchHeavySplitMul {
 			t.Fatalf("heavy split = %d, want %d", hs, cs*glitchHeavySplitMul)
 		}
 		if max := hs * glitchHeavyJoltMul; hj < -max || hj > max {
 			t.Fatalf("heavy jolt %d exceeds ±%d", hj, max)
 		}
-		es, ej := glitchParamsMode(courtroom.GlitchEcho, clock, vpH)
+		es, ej := glitchParamsMode(scene.GlitchEcho, clock, vpH)
 		if es != cs*glitchEchoSplitMul || ej != cj {
 			t.Fatalf("echo = %d,%d want %d,%d (wider split, classic jolt)", es, ej, cs*glitchEchoSplitMul, cj)
 		}
-		ss, sj := glitchParamsMode(courtroom.GlitchStatic, clock, vpH)
+		ss, sj := glitchParamsMode(scene.GlitchStatic, clock, vpH)
 		if ss != cs || sj != cj {
 			t.Fatalf("static keeps the classic split/jolt, got %d,%d want %d,%d", ss, sj, cs, cj)
 		}
 	}
 	// Heavy jolts inside its window and rests between windows.
-	if _, j := glitchParamsMode(courtroom.GlitchHeavy, glitchHeavyJoltWindow/2, vpH); j == 0 {
+	if _, j := glitchParamsMode(scene.GlitchHeavy, glitchHeavyJoltWindow/2, vpH); j == 0 {
 		t.Error("heavy: no jolt inside the jolt window")
 	}
 	rest := glitchHeavyJoltWindow + (glitchHeavyJoltPeriod-glitchHeavyJoltWindow)/2
-	if _, j := glitchParamsMode(courtroom.GlitchHeavy, rest, vpH); j != 0 {
+	if _, j := glitchParamsMode(scene.GlitchHeavy, rest, vpH); j != 0 {
 		t.Errorf("heavy: jolt %d between windows, want 0", j)
 	}
 }

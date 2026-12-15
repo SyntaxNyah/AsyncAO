@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -486,7 +487,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 }
 
 // spriteHitRect mirrors Viewport.drawSprite's placement math, so drags hit-test what's drawn.
-func (a *App) spriteHitRect(vp sdl.Rect, layer *courtroom.SpriteLayer) (sdl.Rect, bool) {
+func (a *App) spriteHitRect(vp sdl.Rect, layer *scene.SpriteLayer) (sdl.Rect, bool) {
 	if !layer.Visible || layer.Active == "" {
 		return sdl.Rect{}, false
 	}
@@ -523,7 +524,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	// Front-most first, matching render z-order; the chat box area belongs to the text.
 	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
 	inChatBox := c.mouseY >= vp.Y+vp.H-boxH
-	layers := [2]*courtroom.SpriteLayer{&sc.Speaker, &sc.Pair}
+	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
@@ -710,7 +711,7 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 		return
 	}
 	sc := &a.room.Scene
-	layers := [2]*courtroom.SpriteLayer{&sc.Speaker, &sc.Pair}
+	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
