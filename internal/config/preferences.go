@@ -232,7 +232,7 @@ const defaultRecordingsKeepAssets = true
 // defaultAdditiveText honours the 2.8 ADDITIVE flag; AO2 appends on any additive line with no char-id gate.
 const defaultAdditiveText = true
 
-// defaultCallwordToast names a heard callword in a toast; streamer mode suppresses it regardless.
+// defaultCallwordToast names a heard callword in a toast.
 const defaultCallwordToast = true
 
 // defaultMessageCounter shows a live IC character count, since servers truncate very long lines.

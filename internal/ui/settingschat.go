@@ -385,7 +385,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Callwords")
 	// Self-mention: treat your own showname / character name as a callword (whole word, never your own messages).
-	// Honours the sound/toast/OS options below and the streamer / login-grace suppressions.
+	// Honours the sound/toast/OS options below and the login-grace suppression.
 	ms := a.d.Prefs.Load().MentionSelf
 	if next := c.Checkbox(pad, y, "Alert me when someone says my name (OFF by default): treats your showname + character as callwords, matched as whole words and never on your own lines", ms); next != ms {
 		a.d.Prefs.Update(func(
@@ -871,8 +871,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	y += 28
 
 	// Mod-command feedback sounds: fire when your own /ban /kick /mute lands in OOC, on mod actions you can see, and
-	// when you are kicked or banned. Each has a toggle and optional custom file (blank = built-in). A duty signal, so
-	// it plays regardless of streamer mode.
+	// when you are kicked or banned. Each has a toggle and optional custom file (blank = built-in).
 	c.Label(pad, y, "Mod-command SFX — play a sound when a ban / kick / mute happens (blank file = built-in default):", ColTextDim)
 	y += 24
 	type modSFXRow struct {

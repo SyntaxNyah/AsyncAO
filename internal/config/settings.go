@@ -196,7 +196,6 @@ type Settings struct {
 	LayoutGridPx             int                          `json:"layoutGridPx,omitempty"`
 	ClassicAnchors           map[string]ClassicAnchor     `json:"classicAnchors,omitempty"`
 	ClassicRotations         map[string]uint8             `json:"classicRotations,omitempty"`
-	StreamerModeOn           bool                         `json:"streamerMode"`
 	ThemeName                string                       `json:"themeName"`
 	ThemeDir                 string                       `json:"themeDir"`
 	SubthemeName             string                       `json:"subtheme"`

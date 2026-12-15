@@ -188,11 +188,7 @@ func (a *App) autoLoginOnReady() {
 	if !a.d.Prefs.Load().AutoLoginToast {
 		return // the mod opted out of the notification (Settings → General)
 	}
-	// Streamer mode masks the username.
-	line := "Auto-logging in"
-	if !a.d.Prefs.Load().StreamerModeOn {
-		line += " as " + info.LoginUser
-	}
+	line := "Auto-logging in as " + info.LoginUser
 	if a.serverName != "" {
 		line += " on " + a.serverName
 	}
@@ -249,11 +245,7 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 	y += 20
 	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, a.loginFlowPreview(), ColAccent)
 	y += 22
-	userField := c.TextField
-	if a.d.Prefs.Load().StreamerModeOn {
-		userField = c.PasswordField // names mask on stream too
-	}
-	a.loginUser, _ = userField("loginuser", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, a.loginUser, "username")
+	a.loginUser, _ = c.TextField("loginuser", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, a.loginUser, "username")
 	y += fieldH + 6
 	a.loginPass, _ = c.PasswordField("loginpass", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, a.loginPass, "password")
 	y += fieldH + 6
@@ -397,12 +389,7 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 	}
 
 	c.Label(pad+12, y+4, "Username:", ColText)
-	// Streamer mode treats the username as a name too — masked on stream.
-	userField := c.TextField
-	if a.d.Prefs.Load().StreamerModeOn {
-		userField = c.PasswordField
-	}
-	settings.loginUser, _ = userField("loginuser", sdl.Rect{X: pad + 100, Y: y, W: 180, H: fieldH}, settings.loginUser, "username")
+	settings.loginUser, _ = c.TextField("loginuser", sdl.Rect{X: pad + 100, Y: y, W: 180, H: fieldH}, settings.loginUser, "username")
 	c.Label(pad+292, y+4, "Password:", ColText)
 	settings.loginPass, _ = c.PasswordField("loginpass", sdl.Rect{X: pad + 380, Y: y, W: 180, H: fieldH}, settings.loginPass, "password")
 	if c.Button(sdl.Rect{X: pad + 572, Y: y, W: 70, H: btnH}, "Save") {

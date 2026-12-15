@@ -589,8 +589,6 @@ SetStickyPreanims|zero|
 SetStickyPreanims|valid|StickyPreanims=true
 SetStickySounds|zero|
 SetStickySounds|valid|StickySounds=true
-SetStreamerMode|zero|
-SetStreamerMode|valid|StreamerModeOn=true
 SetStylePresetKey|zero|
 SetStylePresetKey|valid|
 SetSubtheme|zero|

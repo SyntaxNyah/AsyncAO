@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -837,11 +836,7 @@ func (a *App) inLoginGrace() bool {
 }
 
 // checkCallwords flashes and pings when a highlight word appears in IC or OOC traffic (AO2-Client's word_call sfx).
-// Streamer mode suppresses both, to prevent an on-stream name leak.
 func (a *App) checkCallwords(text string, selfNames []string, mine bool) {
-	if a.d.Prefs.Load().StreamerModeOn {
-		return
-	}
 	// Login replies routinely echo your handle, which would self-ping the instant you join.
 	if a.inLoginGrace() || text == "" {
 		return
@@ -871,7 +866,7 @@ func (a *App) checkCallwords(text string, selfNames []string, mine bool) {
 	}
 }
 
-// callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks streamer mode and grace.
+// callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks the login grace window.
 // Not the theme's word_call: a theme may name it without shipping a loadable file, silently killing the alert.
 func (a *App) callwordAlert(osTitle, body string) {
 	if f := a.d.Prefs.Load().CallwordSoundFile; f != "" {
@@ -1041,21 +1036,6 @@ func writeScreenshotPNG(path string, pix []byte, w, h, pitch int) error {
 	return f.Close()
 }
 
-// streamerIPRe matches IPv4-looking tokens, which modcall broadcasts on some servers embed.
-var streamerIPRe = regexp.MustCompile(`\b\d{1,3}(?:\.\d{1,3}){3}\b`)
-
-// streamerMaskLine redacts one OOC display line: the sender becomes ???, IP-like tokens block out; the raw log is kept.
-func streamerMaskLine(line string) string {
-	if name, rest, found := strings.Cut(line, ": "); found && len(name) <= streamerNameMax {
-		line = "???: " + rest
-		_ = name
-	}
-	return streamerIPRe.ReplaceAllString(line, "█.█.█.█")
-}
-
-// streamerNameMax bounds a "name:" prefix: a colon deep in a sentence is message text, not a sender.
-const streamerNameMax = 32
-
 // oocWrapMinCharsPerRow is the conservative floor for characters per row, used only to derive the row budget below.
 const oocWrapMinCharsPerRow = 4
 
@@ -1070,15 +1050,14 @@ type linkSpan struct {
 	lo, hi int32  // byte range inside the row (the drawn text)
 	x0, x1 int32  // pixel range relative to the row's TEXT origin (hanging indent NOT included)
 	link   int32  // link id; the pieces of one wrapped link share it and are contiguous in the table
-	url    string // what a click opens — read from the UNMASKED paragraph (streamer mode masks display only)
+	url    string // what a click opens — read from the raw paragraph
 }
 
 // linksPerParagraphMax bounds the clickable links of one paragraph (hard rule 4); links past it still display.
 const linksPerParagraphMax = 64
 
 // wrappedLinkSpans records the byte ranges of the links in one wrapped paragraph; callers measure x0/x1 in their face.
-// Positions come from drawn, the text the rows hold, since streamer mode and ellipses shift offsets; the URL to open
-// comes from raw.
+// Positions come from drawn, the text the rows hold, since ellipses shift offsets; the URL to open comes from raw.
 func wrappedLinkSpans(dst []linkSpan, rows []string, rowBase int, raw, drawn string, nextID int32) ([]linkSpan, int32) {
 	rawLinks := extractURLs(raw, linksPerParagraphMax)
 	if len(rawLinks) == 0 || len(rows) == 0 {
@@ -1088,8 +1067,8 @@ func wrappedLinkSpans(dst []linkSpan, rows []string, rowBase int, raw, drawn str
 	rawAt := 0          // cursor into rawLinks
 	rowIdx, pos := 0, 0 // walk position: row, byte offset within it
 	for _, tok := range strings.Fields(drawn) {
-		// Masking can eat or rewrite a link, so pair by exact match scanning forward from the cursor,
-		// falling back to the next unconsumed raw link when the drawn text no longer matches.
+		// Pair by exact match scanning forward from the cursor, falling back to the next unconsumed raw link
+		// when the drawn text no longer matches.
 		tlo, thi := urlTokenRange(tok)
 		url := ""
 		if isURLToken(tok[tlo:thi]) && rawAt < len(rawLinks) {
@@ -1186,15 +1165,14 @@ func (a *App) oocRowLinks(li int) []linkSpan {
 	return a.oocWrapLink[a.oocWrapLinkAt[li]:a.oocWrapLinkAt[li+1]]
 }
 
-// oocWrapped returns the OOC log as display lines, word-wrapped with newlines split and streamer masking applied.
-// Cached against log seq, width, font scale and mask.
+// oocWrapped returns the OOC log as display lines, word-wrapped with newlines split.
+// Cached against log seq, width and font scale.
 func (a *App) oocWrapped(width int32) []string {
-	streamer := a.d.Prefs.Load().StreamerModeOn
 	// Key on the resolved scale, so a theme swap that only changes the point size re-wraps.
 	pct := a.elemPct(elemServerChatlog, a.oocPct)
 	if a.oocWrap != nil && a.oocWrapSeq == a.oocSeq && a.oocWrapEpoch == a.logViewEpoch &&
 		a.oocWrapGen == a.ctx.fontChainGen &&
-		a.oocWrapW == width && a.oocWrapPct == pct && a.oocWrapMask == streamer {
+		a.oocWrapW == width && a.oocWrapPct == pct {
 		return a.oocWrap
 	}
 	out := a.oocWrap[:0]
@@ -1223,9 +1201,6 @@ func (a *App) oocWrapped(width int32) []string {
 				break
 			}
 			para := rawPara
-			if streamer {
-				para = streamerMaskLine(para)
-			}
 			// Trigger the font load off the whole paragraph: per-candidate picks see only rows within budget,
 			// and a script past the cut would otherwise never load its face.
 			a.ctx.noteScript(para)
@@ -1291,7 +1266,7 @@ func (a *App) oocWrapped(width int32) []string {
 	}
 	a.oocWrap, a.oocWrapName, a.oocWrapSrc = out, name, src
 	a.oocWrapLink, a.oocWrapLinkAt = links, linkAt
-	a.oocWrapSeq, a.oocWrapW, a.oocWrapPct, a.oocWrapMask = a.oocSeq, width, pct, streamer
+	a.oocWrapSeq, a.oocWrapW, a.oocWrapPct = a.oocSeq, width, pct
 	a.oocWrapEpoch = a.logViewEpoch
 	a.oocWrapGen = a.ctx.fontChainGen
 	return out

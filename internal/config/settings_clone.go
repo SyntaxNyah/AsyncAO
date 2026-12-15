@@ -933,9 +933,6 @@ func (s *Settings) equal(o *Settings) bool {
 			return false
 		}
 	}
-	if s.StreamerModeOn != o.StreamerModeOn {
-		return false
-	}
 	if s.ThemeName != o.ThemeName {
 		return false
 	}

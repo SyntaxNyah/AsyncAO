@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -173,41 +172,6 @@ func TestOOCLinkSpansWrapContiguous(t *testing.T) {
 	last := spans[len(spans)-1]
 	if tail := a.oocWrap[last.row][last.hi:]; tail != " ok" {
 		t.Errorf("text after the final piece = %q, want %q (the link must stop at its own end)", tail, " ok")
-	}
-}
-
-// TestOOCLinkSpansStreamerMasked pins the subtle one: streamer mode redacts the
-// sender prefix ("Nyah: " → "???: ") only on the DISPLAYED text, so a span built
-// against the raw entry would sit one byte to the right of the link the user can
-// see. Positions must come from the masked text while the URL still opens the
-// real thing.
-func TestOOCLinkSpansStreamerMasked(t *testing.T) {
-	a := testTabApp(t)
-	a.oocPct = DefaultScalePct
-	const url = "https://example.com/x"
-	a.d.Prefs.Update(func(sn *config.Settings) { sn.StreamerModeOn = true })
-	a.pushOOC("Nyah: grab "+url+" now", "Nyah", false)
-
-	rows := a.oocWrapped(2000)
-	if len(rows) != 1 {
-		t.Fatalf("fixture must stay on one row, got %v", rows)
-	}
-	if !strings.HasPrefix(rows[0], "???: ") {
-		t.Fatalf("streamer mode must mask the sender, row = %q", rows[0])
-	}
-	spans := a.oocRowLinks(0)
-	if len(spans) != 1 {
-		t.Fatalf("got %d spans, want 1", len(spans))
-	}
-	// Aligned to the DRAWN text (the whole point), and still opening the real link.
-	if got := spanText(a, spans[0]); got != url {
-		t.Errorf("span covers %q of the masked row, want %q", got, url)
-	}
-	if spans[0].url != url {
-		t.Errorf("span opens %q, want the unmasked %q", spans[0].url, url)
-	}
-	if want := int32(strings.Index(rows[0], url)) * wrapFallbackCharPx; spans[0].x0 != want {
-		t.Errorf("span x0 = %d, want %d (masked offset, not the raw one)", spans[0].x0, want)
 	}
 }
 

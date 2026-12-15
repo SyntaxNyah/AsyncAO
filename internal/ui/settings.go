@@ -230,7 +230,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		// takes bare "preview"; Theme keeps the qualified "theme preview".
 		"popups", "popup windows", "own window", "pop out",
 		"preview", "sprite preview", "hover preview", "preview box", "pin preview", "pinned preview", "preview pin",
-		"application", "streamer mode", "debug", "performance", "perf hud", "fps", "notify ooc", "unread badge",
+		"application", "debug", "performance", "perf hud", "fps", "notify ooc", "unread badge",
 		"master list", "master server", "server list", "masterlist", "masterserver",
 		"log colours", "log colors", "selection highlight", "highlight colour", "name colour", "name colours",
 		"stage", "desk", "hide desk", "scale", "text size", "ui scale", "dpi", "zoom",
@@ -285,7 +285,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		// Asset source (folders, packs, mirrors), Cache (memory, disk, missing, learned), Missing sprites.
 		"extra asset hosts", "asset host", "mirror", "webhost",
 		"local assets", "local", "mount",
-		// Keep terms specific, since a broad word would take the query; not bare "stream" (General's "streamer mode").
+		// Keep terms specific, since a broad word would take the query.
 		"asset source", "layered", "layer", "pack", "content pack", "zip", "override",
 		"rescan", "folders", "my folders",
 		"cache", "disk cache", "disk", "clear cache", "texture memory",
@@ -1009,12 +1009,6 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 8
 
 	y = a.settingsSection(y, w, "Display & behaviour")
-	// Streamer mode leads the section, because people need it fast before going live.
-	streamer := a.d.Prefs.Load().StreamerModeOn
-	if next := c.Checkbox(pad, y, "Streamer mode (masks OOC names + IPs in the log display, silences callword pings)", streamer); next != streamer {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.StreamerModeOn = next })
-	}
-	y += 26
 	anims := a.d.Prefs.Load().PreferAnimated
 	if next := c.Checkbox(pad, y, "Play animations (off = render first frames only; never affects network probes)", anims); next != anims {
 		a.d.Prefs.Update(func(

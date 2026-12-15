@@ -322,7 +322,6 @@ type App struct {
 	oocWrapEpoch  uint64
 	oocWrapW      int32
 	oocWrapPct    int
-	oocWrapMask   bool // streamer-mode masking baked into the cache
 	oocWrapGen    int  // font chain generation baked into the wrap
 
 	// warnLine is the last transient toast; missing assets go to the debug log instead.

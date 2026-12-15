@@ -879,11 +879,8 @@ func (a *App) friendMessage(serverKey string, m *protocol.ChatMessage) (bool, in
 	return friend, int32(color)
 }
 
-// signalFriend fires the opt-in alerts when a friend speaks, in any tab; streamer mode suppresses them.
+// signalFriend fires the opt-in alerts when a friend speaks, in any tab.
 func (a *App) signalFriend(serverName string, m *protocol.ChatMessage) {
-	if a.d.Prefs.Load().StreamerModeOn {
-		return
-	}
 	if a.d.Prefs.Load().FriendNotify {
 		name := strings.TrimSpace(m.Showname)
 		if name == "" {
@@ -920,9 +917,9 @@ func (a *App) signalFriend(serverName string, m *protocol.ChatMessage) {
 	}
 }
 
-// signalModcall pops a desktop toast for a modcall; streamer mode suppresses it because modcall lines can carry IPs.
+// signalModcall pops a desktop toast for a modcall.
 func (a *App) signalModcall(serverName, notice string) {
-	if !a.d.Prefs.Load().ModcallToast || a.d.Prefs.Load().StreamerModeOn || a.ctx.WindowFocused() {
+	if !a.d.Prefs.Load().ModcallToast || a.ctx.WindowFocused() {
 		return // #M4: only toast when tabbed away (the in-app OOC + flash cover the focused case)
 	}
 	if time.Since(a.lastOSToast) < osToastMinInterval {
