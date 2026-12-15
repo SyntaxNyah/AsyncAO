@@ -77,7 +77,7 @@ func TestCtrlSlotCompaction(t *testing.T) {
 
 // TestCtrlSlotKeysAreHideable pins that every key in the customizable-button
 // list is a real slot key — ctrl.* for the toolbar buttons, icbar.* for the
-// hideable IC-bar pieces (the emoji button) — so a tick in the UI popup
+// hideable IC-bar pieces — so a tick in the UI popup
 // actually hides something (a typo'd key would silently toggle nothing).
 func TestCtrlSlotKeysAreHideable(t *testing.T) {
 	if len(hideableButtons) == 0 {

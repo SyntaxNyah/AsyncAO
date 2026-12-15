@@ -42,7 +42,7 @@ func TestInsertICInlineAtCaret(t *testing.T) {
 }
 
 // TestInsertICInlineAppendsWhenUnfocused pins the fallback: an unfocused field
-// appends (the same behaviour as insertICEmoji) so the button always lands the code.
+// appends, so the button always lands the code.
 func TestInsertICInlineAppendsWhenUnfocused(t *testing.T) {
 	a := &App{ctx: &Ctx{}}
 	a.icInput = "hi"

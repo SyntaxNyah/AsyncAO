@@ -311,7 +311,7 @@ func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 	}
 }
 
-// TestDialogCloseAlwaysReleasesFence pins the emoji-picker freeze class: EVERY path
+// TestDialogCloseAlwaysReleasesFence pins the modal-fence freeze class: EVERY path
 // that closes the dialog must leave it closed, so the frame-tail fence (derived from
 // disconnectDlg.open) is never left set with no dialog to own it.
 func TestDialogCloseAlwaysReleasesFence(t *testing.T) {

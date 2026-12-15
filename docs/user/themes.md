@@ -55,7 +55,7 @@ Four consequences worth knowing when you author a theme:
    falls through to `base/themes/default`. You only lose a widget if you
    deliberately place it off-canvas.
 4. **AsyncAO's own extras live outside your canvas.** Anything with no AO2
-   equivalent — the Extras box, Restyle, the emoji picker, Text FX, the mod and
+   equivalent — the Extras box, Restyle, Text FX, the mod and
    CM panels — is in the menu bar above the canvas, not painted over your art.
 
 If a theme declares a rect AsyncAO does not read, the debug log names it on theme
@@ -72,7 +72,6 @@ place it, in the same `x, y, w, h` design-space format as any AO2 element:
 | `asyncao_ic_immediate` | the "Immediate" (non-interrupting preanim) checkbox |
 | `asyncao_ic_pre` | the "Pre" (preanimation) checkbox |
 | `asyncao_ic_sfx` | the per-message sound picker |
-| `asyncao_ic_emoji` | the emoji-picker button |
 | `asyncao_ic_fx` | the Text-FX (shake / wave / rainbow) button |
 | `asyncao_toolbox` | the compact bottom-right toolbox grip |
 | `asyncao_tabbar` | the server-tab strip |

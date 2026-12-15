@@ -113,8 +113,7 @@ func TestAnOpenPanelFencesTheRailsBehindIt(t *testing.T) {
 			"click-dead, or one press works two controls")
 	}
 	// And the fence must be RELEASED, not stranded: close the panel and the rail is live
-	// again. A fence that persists across frames freezes the whole screen (the emoji
-	// picker's own documented failure).
+	// again. A fence that persists across frames freezes the whole screen.
 	a.te.fontsOpen = false
 	driveClickAt(a, x, y)
 	if a.te.doc.element(tgts[0]).Hidden {

@@ -406,7 +406,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 
 	// Set or release before any screen draws: modalOn persists across frames, so an unreleased block freezes the UI.
-	a.emojiPickerFence(a.ctx)
 	a.rosterMenuFence(a.ctx)  // player-row … menu: same discipline (rostermenu.go)
 	a.musicMenuFence(a.ctx)   // music panel ⋮ menu: same discipline (musicheader.go)
 	a.updateModalFence(a.ctx) // What's New modal: modal fence on ANY screen (raw pointIn hit tests inside)
@@ -469,7 +468,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			}
 			a.drawCommandHints(winW, winH)     // help for the slash command being typed, above panels
 			a.drawPalette(winW, winH)          // #39: command palette (Ctrl+Space), above panels, below pickers
-			a.drawEmojiPicker(winW, winH)      // #M2 S1: emoji picker overlay (modal-fenced in drawCourtroom)
 			a.drawRosterMenu(winW, winH)       // player-row … menu (modal-fenced; docked AND torn-off players tabs)
 			a.drawMusicMenu(winW, winH)        // music panel ⋮ menu (modal-fenced; same contract)
 			a.drawGroupInviteToast(winW, winH) // group invite Accept/Decline banner (only when one is pending)

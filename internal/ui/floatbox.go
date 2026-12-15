@@ -182,10 +182,10 @@ func (a *App) blockingCourtPopup() bool {
 		a.classicEdit
 }
 
-// courtModalOpen reports whether any pointer-fencing popup is up, the blocking set plus the emoji picker;
-// input paths use this, while panel visibility uses blockingCourtPopup so the emoji picker does not hide panels.
+// courtModalOpen reports whether any pointer-fencing popup is up.
+// Input paths use this, while panel visibility uses blockingCourtPopup.
 func (a *App) courtModalOpen() bool {
-	return a.blockingCourtPopup() || a.showEmojiPicker
+	return a.blockingCourtPopup()
 }
 
 // capturingKey reports whether any key-bind capture is armed; they use Esc to cancel.
@@ -247,8 +247,6 @@ func (a *App) closeTopOverlay() bool {
 		a.rosterMenuOpen = false // the player-row … menu (anchored popup, like the pickers)
 	case a.musicMenuOpen:
 		a.musicMenuOpen = false // the music panel's ⋮ menu (same anchored-popup contract)
-	case a.showEmojiPicker:
-		a.showEmojiPicker = false
 	case a.bgPick.show:
 		a.bgPick.show = false
 	case a.ward.show:

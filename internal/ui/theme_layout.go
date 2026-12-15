@@ -826,15 +826,9 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		a.drawEffectsPicker(r)
 	}
 
-	// Text FX and the emoji picker have no AO2 design key, so they live in Extras unless a theme declares the asyncao_*
-	// rects.
+	// Text FX has no AO2 design key, so it lives in Extras unless a theme declares the asyncao_ic_fx rect.
 	if r, ok := lay.rect("asyncao_ic_fx"); ok {
 		a.fxButton(r)
-	}
-	if r, ok := lay.rect("asyncao_ic_emoji"); ok && !a.panelHidden(slotICEmoji) {
-		if a.drawEmojiBarButton(r) {
-			a.showEmojiPicker = !a.showEmojiPicker
-		}
 	}
 	if nameR, ok := lay.rect("ao2_ic_chat_name"); ok {
 		// Session override box, as in the classic layout: blank shows and falls back to the persisted showname.

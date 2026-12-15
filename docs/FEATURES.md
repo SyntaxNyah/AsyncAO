@@ -489,7 +489,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   the bind machinery keeps one key → one preset.
 - **Animated chat text — transmitted, cross-AsyncAO** (#M5): make spans of your
   IC message **shake**, **wave**, or **rainbow**. **One-click** from the **IC-bar
-  emoji button → Text FX strip** (wraps your whole message), or per-word with
+  Text FX button** (wraps your whole message), or per-word with
   inline **`[shake]…[/shake]` / `[wave]…[/wave]` / `[rainbow]…[/rainbow]`** markup.
   Every other AsyncAO player sees the animation; **AO2 / webAO see the plain
   message** — the markup is stripped before send and the effect spans go in the
@@ -1838,8 +1838,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   bar** as a **Flip** toggle (shown whenever the server advertises the `flipping`
   feature, AO2's `ui_flip`) — the same setting as the pair panel's flip checkbox, so
   flipping is reachable without opening the pair panel. On a tight bar Flip **outranks
-  the SFX picker and the emoji button**: it draws before either of them and never yields
-  to them (its slot is wider, so the priority is enforced by band, not just draw order —
+  the SFX picker**: it draws before it and never yields
+  to it (its slot is wider, so the priority is enforced by band, not just draw order —
   a narrower lower-priority control can't slip in where Flip was squeezed out), sitting
   just behind the core **Pre**/**Text-FX** pair. Only at the 720p floor, or on a 2.8
   additive server where the extra toggle eats the row, does it drop like the other
@@ -1934,7 +1934,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   box hands size back to the knob); the **log / right column** (both themes),
   the **OOC box** (new default), the **emote grid** (it pages within whatever
   rect it gets), the **IC input bar** (colour · showname · Immed · Additive · Pre · FX ·
-  Flip · SFX · emoji · text — widen it for a longer input, the text field never collapses;
+  Flip · SFX · text — widen it for a longer input, the text field never collapses;
   Additive only shows on 2.8 servers that advertise it, Flip only on servers that
   advertise `flipping`),
   the **Legacy bottom OOC bar**, and the **control-button block** (both button

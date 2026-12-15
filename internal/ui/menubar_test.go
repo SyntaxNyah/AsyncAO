@@ -224,8 +224,8 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 }
 
 // TestMenuBarReleaseDoesNotStealASiblingFence pins the SCOPE of the modal-fence
-// release. c.modalOn is one shared flag with four drivers, and the other three — the
-// emoji picker, the roster menu and the What's New modal — all
+// release. c.modalOn is one shared flag with several drivers, and the other siblings —
+// the roster menu, the music menu and the What's New modal — all
 // run EARLIER in App.Frame. The bar hit-tests itself with raw pointIn, so a pane can
 // be opened while a sibling already holds the fence; a blind `modalOn = false` on the
 // frame our pane closes then leaves the screen under the sibling live for a frame.

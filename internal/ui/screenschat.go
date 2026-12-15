@@ -1141,7 +1141,7 @@ func icOptionalDraws(guardOK, hasOverride, editing, hidden bool) bool {
 }
 
 // icBarButtonFits is the narrow-bar width guard: the button fits if tailReserve is still left after used and demand.
-// The row draws in priority order, so the later buttons (SFX, emoji) are the first dropped.
+// The row draws in priority order, so the later buttons (SFX, effects) are the first dropped.
 func icBarButtonFits(barW, used, demand, tailReserve int32) bool {
 	return barW-used-demand >= tailReserve
 }
@@ -1156,8 +1156,8 @@ const (
 	// preW fits the "Pre" checkbox and label and keeps the Pre+FX pair inside the 720p bar.
 	preW   = 52
 	sfxDDW = 92 // SFX dropdown width
-	// effectsDDW sizes the AO2 screen-effect picker (stock rect 89x22, ao2defaultrects.go). Drawn last before emoji, so
-	// it yields to Pre/FX/SFX on a narrow bar; it draws only with a non-empty roster and not spectating
+	// effectsDDW sizes the AO2 screen-effect picker (stock rect 89x22, ao2defaultrects.go). Drawn last, so it yields
+	// to Pre/FX/SFX on a narrow bar; it draws only with a non-empty roster and not spectating
 	// (courtroom.cpp:5586-5598).
 	effectsDDW = 92
 	// sfxCompactW is the collapsed SFX picker button used where the full dropdown doesn't fit; it opens the same choice
@@ -1169,7 +1169,7 @@ const (
 )
 
 // drawICInputRow draws the IC bar's input chain left to right from the default positions (showname, Immediate,
-// Additive, Pre, FX, SFX, emoji, text field, muted chip). It returns whether Enter was pressed so the caller owns the
+// Additive, Pre, FX, SFX, text field, muted chip). It returns whether Enter was pressed so the caller owns the
 // send.
 func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	c := a.ctx
@@ -1227,10 +1227,10 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	}
 	icCounterOn := a.d.Prefs.Load().MessageCounter
 	// The IC input always keeps at least minICInputW: each optional button is placed only if it leaves that room, so a
-	// narrow bar drops them in reverse draw order (emoji, SFX, FX, Pre) rather than pushing the input off the edge.
+	// narrow bar drops them in reverse draw order (effects, SFX, FX, Pre) rather than pushing the input off the edge.
 	// Widths key off icBar.W. Inlined (no closure) to stay alloc-free.
 	//
-	// Draw order is survival order: Pre, FX, SFX dropdown, emoji. On 2.8 additive servers at 720p the Additive toggle
+	// Draw order is survival order: Pre, FX, SFX dropdown, effects. On 2.8 additive servers at 720p the Additive toggle
 	// can push everything past the bar; the classic editor override forces any dropped button back.
 	//
 	// The message counter draws inside the input's right edge (drawMsgCounter), so tailReserve is just minICInputW.
@@ -1239,7 +1239,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	// forces idle (NormalizeOutgoingEmoteMod at the send site). It sits inside the narrow-bar drop discipline so it
 	// can't shove the input off the edge. Movable slot; the cursor advances by the default width.
 	//
-	// Pre draws first so it outranks SFX/emoji: its guard prices only its own width plus the input floor. Inlined
+	// Pre draws first so it outranks SFX/effects: its guard prices only its own width plus the input floor. Inlined
 	// arithmetic (no closure).
 	// A saved override or an armed editor wins over the width drop (a dropped button never registers a slot, so it
 	// couldn't be grabbed); hidden still hides. The cursor still advances by the default width so nothing cascades.
@@ -1252,8 +1252,8 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 		c.Tooltip(preBox, "Pre: play this emote's pre-animation before the line. Follows each emote you pick; uncheck to skip an emote's intro.")
 		icX += preW + 6 // downstream flows from the DEFAULT position, not the override
 	}
-	// Text FX cycle button (Off, Shake, Wave, Rainbow), movable. A core button like Pre: drawn before SFX/emoji so they
-	// yield first. Its guard prices fxBtnW+4 plus the input floor; no panelHidden gate in the classic row, so
+	// Text FX cycle button (Off, Shake, Wave, Rainbow), movable. A core button like Pre: drawn before SFX/effects so
+	// they yield first. Its guard prices fxBtnW+4 plus the input floor; no panelHidden gate in the classic row, so
 	// hidden=false.
 	_, fxOv := a.classicOv[slotICFx]
 	fxGuardOK := icBarButtonFits(icBar.W, icX-icBar.X, fxBtnW+4, tailReserve)
@@ -1317,16 +1317,6 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	if a.overlayEffectsVisible() && icBarButtonFits(icBar.W, icX-icBar.X, effectsDDW+4, tailReserve) {
 		a.drawEffectsPicker(sdl.Rect{X: icX, Y: rowY, W: effectsDDW, H: fH})
 		icX += effectsDDW + 4
-	}
-	// Emoji picker button on the IC bar's left edge: movable and hideable. Drawn last, so it is the first to yield.
-	// Override/editor win over the drop.
-	_, emojiOv := a.classicOv[slotICEmoji]
-	emojiGuardOK := icBarButtonFits(icBar.W, icX-icBar.X, fH+4, tailReserve)
-	if icOptionalDraws(emojiGuardOK, emojiOv, a.classicEdit, a.panelHidden(slotICEmoji)) {
-		if a.drawEmojiBarButton(a.slotRect(slotICEmoji, sdl.Rect{X: icX, Y: rowY, W: fH, H: fH}, w, h)) {
-			a.showEmojiPicker = !a.showEmojiPicker
-		}
-		icX += fH + 4
 	}
 	icW := icBar.W - (icX - icBar.X)
 	if icW < minICInputW {

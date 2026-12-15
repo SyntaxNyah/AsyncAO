@@ -287,36 +287,26 @@ func TestMenuHelpOpensEachDocument(t *testing.T) {
 	}
 }
 
-// TestFxAndEmojiAreReachableUnderATheme pins the regression that the themed IC-bar
+// TestFxIsReachableUnderATheme pins the regression that the themed IC-bar
 // rewrite introduced and an adversarial review caught.
 //
-// Text FX and the emoji picker are the only two IC controls with NO AO2 design
-// key. The themed bar draws them solely at the asyncao_ic_fx / asyncao_ic_emoji
-// override rects, which no stock AO2 theme declares — and the cram row that used
-// to host them was deleted. For one commit they were unreachable under every real
-// theme: no menu row, no hotkey, no Extras-box entry. icEffect is sticky session
-// state, so an effect armed in the classic layout would then wrap every line with
-// no way to clear it.
-func TestFxAndEmojiAreReachableUnderATheme(t *testing.T) {
+// Text FX is the only IC control with NO AO2 design key. The themed bar draws it
+// solely at the asyncao_ic_fx override rect, which no stock AO2 theme declares —
+// and the cram row that used to host it was deleted. For one commit it was
+// unreachable under every real theme: no menu row, no hotkey, no Extras-box entry.
+// icEffect is sticky session state, so an effect armed in the classic layout would
+// then wrap every line with no way to clear it.
+func TestFxIsReachableUnderATheme(t *testing.T) {
 	a := stageMenuBarApp(t)
-	for _, label := range []string{"Text FX…", "Emoji picker…"} {
-		row := menuRow(t, menuExtrasTitle, label) // fatals when missing
-		if row.act == nil {
-			t.Errorf("%q has no action", label)
-		}
+	row := menuRow(t, menuExtrasTitle, "Text FX…") // fatals when missing
+	if row.act == nil {
+		t.Errorf("%q has no action", "Text FX…")
 	}
-	// The rows must actually toggle the pickers, not merely exist.
-	fx := menuRow(t, menuExtrasTitle, "Text FX…")
+	// The row must actually toggle the picker, not merely exist.
 	before := a.showFxPicker
-	fx.act(a, fx.arg)
+	row.act(a, row.arg)
 	if a.showFxPicker == before {
 		t.Error("the Text FX row did not toggle the picker")
-	}
-	em := menuRow(t, menuExtrasTitle, "Emoji picker…")
-	beforeEm := a.showEmojiPicker
-	em.act(a, em.arg)
-	if a.showEmojiPicker == beforeEm {
-		t.Error("the Emoji row did not toggle the picker")
 	}
 }
 

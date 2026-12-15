@@ -173,10 +173,9 @@ var menuExtrasItems = []menuItem{
 	{kind: menuItemAction, label: "Jukebox…", enabled: menuInCourtroom, act: menuActJukebox},
 	{kind: menuItemCheck, label: "AsyncAO Extras box", checked: menuExtrasBoxOpen, enabled: menuInCourtroom, act: menuToggleExtrasBox},
 	{kind: menuItemCheck, label: "Restyle character…", checked: menuSpriteStyleOpen, enabled: menuInCourtroom, act: menuToggleSpriteStyle},
-	// Text FX and the emoji picker have no AO2 design key. The themed IC bar draws them only at override rects no stock
-	// theme declares, and icEffect is sticky, so without these rows a themed player couldn't clear an armed effect.
+	// Text FX has no AO2 design key. The themed IC bar draws it only at an override rect no stock theme declares,
+	// and icEffect is sticky, so without this row a themed player couldn't clear an armed effect.
 	{kind: menuItemCheck, label: "Text FX…", checked: menuFxPickerOpen, enabled: menuInCourtroom, act: menuToggleFxPicker},
-	{kind: menuItemCheck, label: "Emoji picker…", checked: menuEmojiPickerOpen, enabled: menuInCourtroom, act: menuToggleEmojiPicker},
 	{kind: menuItemSeparator},
 	{kind: menuItemCheck, label: "Mod dashboard", checked: menuModDashOpen, enabled: menuAmIMod, act: menuActModDash},
 	{kind: menuItemCheck, label: "CM area controls", checked: menuCMPanelOpen, enabled: menuAmICM, act: menuActCMPanel},
@@ -312,12 +311,9 @@ func menuActWardrobe(a *App, _ int) { a.openWardrobe() }
 func menuSpriteStyleOpen(a *App, _ int) bool { return a.showStyleBox }
 func menuToggleSpriteStyle(a *App, _ int)    { a.openSpriteStyle() }
 
-// Text FX and the emoji picker have no AO2 design key, so this menu is the only place a themed player reaches them.
+// Text FX has no AO2 design key, so this menu is the only place a themed player reaches it.
 func menuFxPickerOpen(a *App, _ int) bool { return a.showFxPicker }
 func menuToggleFxPicker(a *App, _ int)    { a.showFxPicker = !a.showFxPicker }
-
-func menuEmojiPickerOpen(a *App, _ int) bool { return a.showEmojiPicker }
-func menuToggleEmojiPicker(a *App, _ int)    { a.showEmojiPicker = !a.showEmojiPicker }
 
 // Mod and CM rows grey out rather than hide, so the row still says the command exists until the server grants it.
 func menuAmIMod(a *App, _ int) bool      { return a.amIMod() }
@@ -748,7 +744,7 @@ func (a *App) menuBarModalFence(c *Ctx) {
 // otherModalFenceHeld reports whether a sibling popup holds c.modalOn. They all run above the bar in App.Frame, so
 // their flags are this frame's answer.
 func (a *App) otherModalFenceHeld() bool {
-	return a.emojiFenceOn || a.rosterMenuFenceOn || a.musicMenuFenceOn || a.updateFenceOn
+	return a.rosterMenuFenceOn || a.musicMenuFenceOn || a.updateFenceOn
 }
 
 // menuBarInput resolves the bar's own interaction, with raw pointIn because the modal state blanks hovering().

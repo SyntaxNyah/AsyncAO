@@ -25,10 +25,10 @@ func TestICBarUnderStage(t *testing.T) {
 }
 
 // TestICBarSlotsAreEditable pins #4a: each IC-bar piece pulled out (colour, showname,
-// Immediate, Additive, SFX, emoji, FX, input) has a distinct editor label, and an
+// Immediate, Additive, SFX, FX, input) has a distinct editor label, and an
 // override repositions it through slotRect — so users can drag them apart in Edit Layout.
 func TestICBarSlotsAreEditable(t *testing.T) {
-	slots := []string{slotICColor, slotICShowname, slotICImmediate, slotICPre, slotICAdditive, slotICFlip, slotICSFX, slotICEmoji, slotICFx, slotICInput}
+	slots := []string{slotICColor, slotICShowname, slotICImmediate, slotICPre, slotICAdditive, slotICFlip, slotICSFX, slotICFx, slotICInput}
 	seen := map[string]bool{}
 	for _, s := range slots {
 		label := classicSlotLabel(s)
@@ -63,7 +63,7 @@ func TestICBarSlotsAreEditable(t *testing.T) {
 }
 
 // TestICOptionalDrawsOverrideWins pins the narrow-bar drop-discipline escape hatch:
-// a width-guarded optional IC-bar button (Pre / SFX / emoji / FX) must still draw when
+// a width-guarded optional IC-bar button (Pre / SFX / FX) must still draw when
 // the user saved a slot override or the classic editor is armed — otherwise a dropped
 // button can never be grabbed or forced back (the movable-slot promise). The un-edited
 // narrow bar with no override must still drop it (guard intact = byte-identical play),
@@ -98,7 +98,7 @@ func TestICOptionalDrawsOverrideWins(t *testing.T) {
 func TestThemeKeysExposeAsyncICControls(t *testing.T) {
 	want := []string{
 		"asyncao_ic_color", "asyncao_ic_immediate", "asyncao_ic_pre", "asyncao_ic_sfx",
-		"asyncao_ic_emoji", "asyncao_ic_fx",
+		"asyncao_ic_fx",
 	}
 	have := map[string]bool{}
 	for _, k := range themeLayoutKeys {
@@ -142,12 +142,11 @@ func icConsumedBeforeOptionals(additive, flipping bool) int32 {
 }
 
 // icOptionalSurvival replays drawICInputRow's optional-button drop discipline PURELY
-// (no SDL): it walks Pre, FX, SFX, emoji in draw order, advancing the cursor only when
+// (no SDL): it walks Pre, FX, SFX in draw order, advancing the cursor only when
 // icBarButtonFits passes, and returns which drew plus the final input width (floored at
 // minICInputW). Flip is unconditional (v1.80.2) and is now accounted for inside
 // icConsumedBeforeOptionals; it does not appear in the optional loop.
-// fH is the row height (emoji is an fH-square button).
-func icOptionalSurvival(barW, fH int32, additive, flipping bool) (pre, fx, sfx, emoji bool, inputW int32) {
+func icOptionalSurvival(barW int32, additive, flipping bool) (pre, fx, sfx bool, inputW int32) {
 	tail := int32(minICInputW)
 	used := icConsumedBeforeOptionals(additive, flipping)
 	if pre = icBarButtonFits(barW, used, preW+6, tail); pre {
@@ -159,7 +158,7 @@ func icOptionalSurvival(barW, fH int32, additive, flipping bool) (pre, fx, sfx, 
 	// SFX has a TWO-FORM drop discipline: the full sfxDDW dropdown when it fits, else a
 	// COMPACT sfxCompactW button in the SAME slot; only when even that can't clear the
 	// input floor does SFX vanish entirely. sfx reports "the SFX control drew (in either
-	// form)"; the width consumed shifts so the emoji band drawn AFTER it sees real room.
+	// form)".
 	switch {
 	case icBarButtonFits(barW, used, sfxDDW+4, tail):
 		sfx = true
@@ -168,14 +167,11 @@ func icOptionalSurvival(barW, fH int32, additive, flipping bool) (pre, fx, sfx, 
 		sfx = true
 		used += sfxCompactW + 4
 	}
-	if emoji = icBarButtonFits(barW, used, fH+4, tail); emoji {
-		used += fH + 4
-	}
 	inputW = barW - used
 	if inputW < minICInputW {
 		inputW = minICInputW
 	}
-	return pre, fx, sfx, emoji, inputW
+	return pre, fx, sfx, inputW
 }
 
 // TestICBarConsumedGeometry pins the wave-7 arithmetic the redesign builds on: at the
@@ -205,10 +201,7 @@ func TestICBarConsumedGeometry(t *testing.T) {
 // With Flip unconditional (v1.80.2), this is tested on a non-flipping server (the common
 // "no flipping feature" path) and on a flipping server to confirm Pre+FX still survive.
 func TestICBarPreFXSurvive720p(t *testing.T) {
-	const (
-		barW = 666
-		fH   = 26
-	)
+	const barW = 666
 	// The counter now draws INSIDE the field (drawMsgCounter), so it no longer feeds the
 	// width math — tailReserve is minICInputW whether it's ON or OFF. This test builds the
 	// real prefs and flips MessageCounter both ways; the survival outcome must be IDENTICAL,
@@ -236,7 +229,7 @@ func TestICBarPreFXSurvive720p(t *testing.T) {
 		}
 		// Survival is a pure function of geometry (no counter term), so it stands in for the
 		// row's tailReserve derivation, which reads minICInputW only.
-		pre, fx, _, _, inputW := icOptionalSurvival(barW, fH, false /*additive*/, false /*flipping*/)
+		pre, fx, _, inputW := icOptionalSurvival(barW, false /*additive*/, false /*flipping*/)
 		if !pre || !fx {
 			t.Errorf("720p bar (%dpx, counter=%v): Pre=%v FX=%v, want BOTH to draw (default-visible)", barW, counterOn, pre, fx)
 		}
@@ -258,7 +251,7 @@ func TestICBarPreFXSurvive720p(t *testing.T) {
 	// With flipping (Flip unconditional): at 720p the Flip band (66px) leaves room for Pre
 	// but not FX (Pre=170px remaining ≥ floor, FX would need 92px which is under the floor).
 	// Pre surviving is the minimum accepted contract; FX dropping at 720p flipping is accepted.
-	pre, _, _, _, inputW2 := icOptionalSurvival(barW, fH, false /*additive*/, true /*flipping*/)
+	pre, _, _, inputW2 := icOptionalSurvival(barW, false /*additive*/, true /*flipping*/)
 	if !pre {
 		t.Errorf("720p flipping bar: Pre=%v, want Pre to survive alongside unconditional Flip", pre)
 	}
@@ -273,10 +266,9 @@ func TestICBarPreFXSurvive720p(t *testing.T) {
 // includes Flip's band when flipping=true, so the optional-button model never sees Flip as
 // a droppable item.
 func TestICBarFlipAlwaysShows(t *testing.T) {
-	const fH = 26
 	// 720p no-additive: Flip is consumed before optionals. Pre survives (170px left ≥ floor);
 	// FX drops (170-78=92 < floor — accepted tradeoff for guaranteed Flip visibility). Input floor holds.
-	pre, _, _, _, inputW720 := icOptionalSurvival(666, fH, false /*additive*/, true /*flipping*/)
+	pre, _, _, inputW720 := icOptionalSurvival(666, false /*additive*/, true /*flipping*/)
 	if !pre {
 		t.Errorf("720p flipping bar: Pre=%v, want Pre to survive (minimum contract with unconditional Flip)", pre)
 	}
@@ -285,45 +277,42 @@ func TestICBarFlipAlwaysShows(t *testing.T) {
 	}
 	// 720p additive+flipping: Flip is consumed, Pre+FX may drop (accepted additive sacrifice),
 	// but the input floor is always honoured.
-	_, _, _, _, inputW := icOptionalSurvival(666, fH, true /*additive*/, true /*flipping*/)
+	_, _, _, inputW := icOptionalSurvival(666, true /*additive*/, true /*flipping*/)
 	if inputW < minICInputW {
 		t.Errorf("720p additive+flipping: input width %d below floor %d", inputW, int32(minICInputW))
 	}
 	// Feature OFF the wire: no Flip band consumed, layout identical to the pre-Flip geometry.
-	p0, f0, s0, e0, in0 := icOptionalSurvival(666, fH, false, false /*flipping*/)
-	p1, f1, s1, e1, in1 := icOptionalSurvival(666, fH, false, false)
-	if p0 != p1 || f0 != f1 || s0 != s1 || e0 != e1 || in0 != in1 {
+	p0, f0, s0, in0 := icOptionalSurvival(666, false, false /*flipping*/)
+	p1, f1, s1, in1 := icOptionalSurvival(666, false, false)
+	if p0 != p1 || f0 != f1 || s0 != s1 || in0 != in1 {
 		t.Error("flipping=false must not change the optional layout (Flip absent, byte-identical)")
 	}
 }
 
-// TestICBarDropOrder pins the sacrifice order as the bar narrows: emoji yields FIRST,
-// then the SFX dropdown, and only on a much tighter bar do FX then Pre drop — so the core
-// Pre/FX pair outlives the SFX/emoji pair (the whole point of the reorder). Each stage
-// keeps the input at or above its floor. Tested on a non-flipping server (Flip absent from
-// the optional chain); a flipping server shifts all widths by icFlipW+6 but the order is
-// identical.
+// TestICBarDropOrder pins the sacrifice order as the bar narrows: SFX yields FIRST,
+// then FX, and only on a much tighter bar does Pre drop — so the core Pre/FX pair
+// outlives SFX. Each stage keeps the input at or above its floor. Tested on a
+// non-flipping server (Flip absent from the optional chain); a flipping server shifts
+// all widths by icFlipW+6 but the order is identical.
 func TestICBarDropOrder(t *testing.T) {
-	const fH = 26
 	base := icConsumedBeforeOptionals(false, false)
 	// Widen the bar until every optional fits, then shrink one demand-band at a time.
-	full := base + int32(minICInputW) + (preW + 6) + (fxBtnW + 4) + (sfxDDW + 4) + (fH + 4)
+	full := base + int32(minICInputW) + (preW + 6) + (fxBtnW + 4) + (sfxDDW + 4)
 	cases := []struct {
-		name                string
-		barW                int32
-		pre, fx, sfx, emoji bool
+		name          string
+		barW          int32
+		pre, fx, sfx bool
 	}{
-		{"all fit", full, true, true, true, true},
-		{"emoji drops first", full - (fH + 4), true, true, true, false},
-		{"then SFX drops", full - (fH + 4) - (sfxDDW + 4), true, true, false, false},
-		{"then FX drops", full - (fH + 4) - (sfxDDW + 4) - (fxBtnW + 4), true, false, false, false},
-		{"Pre drops last", full - (fH + 4) - (sfxDDW + 4) - (fxBtnW + 4) - (preW + 6), false, false, false, false},
+		{"all fit", full, true, true, true},
+		{"SFX drops first", full - (sfxDDW + 4), true, true, false},
+		{"then FX drops", full - (sfxDDW + 4) - (fxBtnW + 4), true, false, false},
+		{"Pre drops last", full - (sfxDDW + 4) - (fxBtnW + 4) - (preW + 6), false, false, false},
 	}
 	for _, tc := range cases {
-		pre, fx, sfx, emoji, inputW := icOptionalSurvival(tc.barW, fH, false, false /*flipping*/)
-		if pre != tc.pre || fx != tc.fx || sfx != tc.sfx || emoji != tc.emoji {
-			t.Errorf("%s (barW=%d): got pre=%v fx=%v sfx=%v emoji=%v, want pre=%v fx=%v sfx=%v emoji=%v",
-				tc.name, tc.barW, pre, fx, sfx, emoji, tc.pre, tc.fx, tc.sfx, tc.emoji)
+		pre, fx, sfx, inputW := icOptionalSurvival(tc.barW, false, false /*flipping*/)
+		if pre != tc.pre || fx != tc.fx || sfx != tc.sfx {
+			t.Errorf("%s (barW=%d): got pre=%v fx=%v sfx=%v, want pre=%v fx=%v sfx=%v",
+				tc.name, tc.barW, pre, fx, sfx, tc.pre, tc.fx, tc.sfx)
 		}
 		if inputW < minICInputW {
 			t.Errorf("%s: input width %d below floor %d", tc.name, inputW, int32(minICInputW))
@@ -335,40 +324,30 @@ func TestICBarDropOrder(t *testing.T) {
 // Additive band eats the tail: at the 720p bar (666px) the big pieces — Pre (58),
 // FX (78) and the FULL SFX dropdown (96) — can't fit over the input floor, so those
 // are sacrificed. Post-compact-SFX, the SFX control no longer VANISHES here: its
-// narrow compact form (sfxCompactW+4 = 44) still clears the floor and draws instead,
-// which in turn leaves no room for the even-narrower emoji band drawn after it — so
-// the surviving optional at this width is the compact SFX picker, not emoji. That is
-// the intended tradeoff (SFX is the more valuable control, and the whole point of the
-// compact form is that SFX never silently disappears). The drop ORDER is pinned on a
-// WIDER additive bar below where the sacrifice is observable.
+// narrow compact form (sfxCompactW+4 = 44) still clears the floor and draws instead.
+// That is the intended tradeoff (SFX is the more valuable control, and the whole point
+// of the compact form is that SFX never silently disappears). The drop ORDER is pinned
+// on a WIDER additive bar below where the sacrifice is observable.
 func TestICBarAdditiveSacrifice(t *testing.T) {
-	const fH = 26
 	// 720p additive: Pre/FX and the full SFX dropdown drop (each too wide for the
-	// remaining room over the 150px floor), but the COMPACT SFX button (44) still
-	// fits — so SFX survives in compact form and the emoji band yields to it.
-	pre, fx, sfx, emoji, inputW := icOptionalSurvival(666, fH, true, false /*flipping*/)
+	// remaining room over the 150px floor), but the COMPACT SFX button (44) still fits —
+	// so SFX survives in compact form.
+	pre, fx, sfx, inputW := icOptionalSurvival(666, true, false /*flipping*/)
 	if pre || fx {
 		t.Errorf("720p additive bar: got pre=%v fx=%v, want the two wide core pieces dropped (accepted)", pre, fx)
 	}
 	if !sfx {
 		t.Error("720p additive bar: the compact SFX button fits the leftover and must survive (SFX never silently vanishes)")
 	}
-	if emoji {
-		t.Error("720p additive bar: the compact SFX button consumes the leftover, so emoji must yield to it")
-	}
 	if inputW < minICInputW {
 		t.Errorf("720p additive bar: input width %d below floor %d", inputW, int32(minICInputW))
 	}
-	// A wider additive bar sized to host Pre+FX+SFX but not emoji: emoji is the first to go,
-	// and the core Pre/FX pair survives — the sacrifice order still runs emoji → SFX → FX → Pre.
+	// A wider additive bar that exactly fits Pre+FX+SFX: all three survive.
 	base := icConsumedBeforeOptionals(true, false)
-	justNoEmoji := base + int32(minICInputW) + (preW + 6) + (fxBtnW + 4) + (sfxDDW + 4) // no room for the emoji band
-	pre, fx, sfx, emoji, _ = icOptionalSurvival(justNoEmoji, fH, true, false /*flipping*/)
+	full := base + int32(minICInputW) + (preW + 6) + (fxBtnW + 4) + (sfxDDW + 4)
+	pre, fx, sfx, _ = icOptionalSurvival(full, true, false /*flipping*/)
 	if !pre || !fx || !sfx {
-		t.Errorf("wide additive bar: Pre=%v FX=%v SFX=%v, want all three to survive when only emoji is squeezed out", pre, fx, sfx)
-	}
-	if emoji {
-		t.Error("wide additive bar: emoji must be the first optional to yield")
+		t.Errorf("wide additive bar: Pre=%v FX=%v SFX=%v, want all three to survive", pre, fx, sfx)
 	}
 }
 

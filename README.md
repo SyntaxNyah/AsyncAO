@@ -37,7 +37,7 @@ everything in memory and on disk, and renders without allocating.
   zoom + pan). Drag a tab downward to tear it off, Chrome-style.
 - **Live layout editor** — drag and resize *every* box on both the default and
   Legacy layouts: the viewport, log, music, the IC input and each of its controls
-  (colour, showname, sound, the emoji / FX buttons), the movable evidence
+  (colour, showname, sound, the FX button), the movable evidence
   window, even torn-off panels — with undo/redo and Tab-cycle. Custom themes can
   position the IC controls separately too (via `courtroom_design.ini`). Your layout
   persists across sessions.

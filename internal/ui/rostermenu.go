@@ -2,7 +2,7 @@ package ui
 
 // The player-row action menu: every single-player action lives in one anchored popup, opened by the row's "…" button or
 // a right-click, so the rows stay two lanes tall at high text zoom.
-// While open it holds the kit's modal fence and hit-tests with raw pointIn, like the emoji picker; Esc closes it.
+// While open it holds the kit's modal fence and hit-tests with raw pointIn; Esc closes it.
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -102,7 +102,7 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 }
 
 // rosterMenuFence holds and releases the modal fence for the open menu, and closes it when its surface is gone.
-// An unreleased modalOn freezes the UI, as with emojiPickerFence.
+// An unreleased modalOn freezes the UI.
 func (a *App) rosterMenuFence(c *Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == a.rosterMenuTab

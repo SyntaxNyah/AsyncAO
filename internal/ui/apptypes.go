@@ -208,11 +208,6 @@ type sessionState struct {
 	emoteIconPages []*render.TexturePage
 	emoteIconGen   uint64
 	emoteIconAsk   []time.Time
-	// Emoji picker: emojiBtnRect anchors the overlay; emojiFenceOn tracks that we set the modal fence, so it is
-	// released on close (modalOn persists across frames).
-	showEmojiPicker bool
-	emojiFenceOn    bool
-	emojiBtnRect    sdl.Rect
 
 	// --- courtroom chrome ---
 	icInput string

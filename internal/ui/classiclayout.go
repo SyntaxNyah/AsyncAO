@@ -30,7 +30,6 @@ const (
 	slotICColor    = "icbar.color"    // the text-colour swatch + dropdown
 	slotICShowname = "icbar.showname" // the per-session showname box
 	slotICSFX      = "icbar.sfx"      // the per-message SFX picker
-	slotICEmoji    = "icbar.emoji"    // the emoji-picker button
 	slotICFx       = "icbar.fx"       // the Text-FX cycle button
 	slotICFlip     = "icbar.flip"     // the "Flip" toggle — mirror your emotes (AO2 ui_flip); shown only on flipping servers, mirrors the Pair panel's flip checkbox
 	slotICInput    = "icbar.input"    // the IC text input field itself
@@ -246,8 +245,6 @@ func classicSlotLabel(k string) string {
 		return "IC showname box"
 	case slotICSFX:
 		return "IC sound picker"
-	case slotICEmoji:
-		return "Emoji button"
 	case slotICFx:
 		return "Text-FX button"
 	case slotICFlip:

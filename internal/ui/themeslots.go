@@ -171,7 +171,6 @@ var themeSlots = [...]themeSlot{
 	{key: "asyncao_ic_immediate", phase: phasePanels, state: slotStateHandDrawn},
 	{key: "asyncao_ic_pre", phase: phasePanels, state: slotStateHandDrawn},
 	{key: "asyncao_ic_sfx", phase: phasePanels, state: slotStateHandDrawn},
-	{key: "asyncao_ic_emoji", phase: phasePanels, state: slotStateHandDrawn},
 	{key: "asyncao_ic_fx", phase: phasePanels, state: slotStateHandDrawn},
 	// The screen-effect picker's override rect; it wins over effects_dropdown, like asyncao_ic_sfx over sfx_dropdown.
 	{key: "asyncao_ic_effects", phase: phasePanels, state: slotStateHandDrawn},

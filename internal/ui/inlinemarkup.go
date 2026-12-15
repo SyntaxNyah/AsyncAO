@@ -21,7 +21,7 @@ func insertRunesAt(s string, at int, code string) string {
 }
 
 // insertICInline inserts code into the IC message at the caret, keeping focus and advancing the caret past the
-// inserted runes. If the IC field isn't focused (the picker took focus) it appends, as insertICEmoji does.
+// inserted runes. If the IC field isn't focused it appends.
 func (a *App) insertICInline(code string) {
 	c := a.ctx
 	rc := utf8.RuneCountInString(a.icInput)

@@ -470,7 +470,7 @@ so a release hit-tests where it actually happened.
   GUI-subsystem `CREATE_NO_WINDOW` child couldn't reliably win foreground
   rights, so the `OpenFileDialog` opened behind the app or not at all). The
   browser is a modal overlay drawn last in `drawSettings` behind the same
-  `c.modalOn` fence the emoji picker uses; it lists directories + `.demo`/
+  `c.modalOn` fence the roster menu uses; it lists directories + `.demo`/
   `.aorec` files read by **one bounded loader goroutine per navigation**
   (never per-frame `ReadDir` on the render thread), and a pick routes into
   the shared import tail (`importDroppedRecording` →
