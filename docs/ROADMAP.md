@@ -438,36 +438,6 @@ it's a stale build (`scripts\build.ps1 -Release`).
 
 ## In flight / larger (separate tracks)
 
-- **Voice chat — removed 2026-11-01; kept here as history** *(#17, requested for v1.2)*. Server-relayed over
-  the existing WebSocket — **not** P2P/WebRTC (confirmed: `../LemmyAO/src/voice/
-  voice.ts` "There is no WebRTC"), so peer IPs never leak. Wire (canonical, from the
-  Nyathena/LemmyAO `aolib` `VS_*` packets): `VS_CAPS` (caps advert) · `VS_PEERS`
-  (uid list) · `VS_JOIN`/`VS_LEAVE` · `VS_SPEAK` (speaking toggle) · `VS_FRAME`
-  (c2s opus) · `VS_AUDIO` (s2c opus). 48 kHz mono, 20 ms frames.
-
-  **Shipped in v1.19.0:**
-  - **Slice 1 — protocol + signaling** (`internal/courtroom/voice.go`): VS_* parse/
-    build + per-session presence (caps, peers, speaking), all bounded; gated on
-    `VS_CAPS` so non-Nyathena servers have a byte-identical wire. Unit-tested.
-  - **Slice 2 — Opus codec** (`internal/voice`, libopus CGO, SDL-free): encode/decode
-    round-trip + PLC, unit-tested. Opus is BSD (AGPL-compatible).
-  - **Slice 3 — presence UI** (`internal/ui/voicepanel.go`): a Nyathena-gated
-    floating panel (Extras → "Voice (Nyathena)", hidden elsewhere) — Join/Leave, the
-    live peer list with speaking indicators, and your own speak toggle. Two AsyncAO
-    clients can see each other in voice + who's talking.
-
-  **Remaining — live mic audio (the next slice):** wire SDL2 audio (capture +
-  playback, queue API — `internal/render`, on the render thread per hard rule #1) to
-  the codec + signaling: PTT/open-mic capture → encode → `VS_FRAME`; `VS_AUDIO` →
-  decode → **mix N peers** (bounded per-peer buffers) → output, with per-peer
-  volume/mute. Frames funnel through the session loop (single send path; never the
-  audio thread). Fail-safe init (any device/codec error → voice silently disabled,
-  never fatal) and opt-in (default off) so the audio path is unreachable for general
-  users. **Blocked on** the user's Nyathena server + a mic to validate; advisor-check
-  before committing the audio engine. Build surface when it lands: libopus in every
-  CI build (release.yml + flatpak) + `build.ps1` DLL staging (auto via the ldd
-  closure) — `ci.yml` already has `libopus-dev`.
-
 - **M16 Scene studio** — recording, replay player, scene maker, GIF + animated
   WebP export, crop/trim, per-line effects, **proportional timeline strip with
   draggable In/Out handles _and drag-to-reorder_** (#75 + follow-up, shipped),
