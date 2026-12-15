@@ -114,7 +114,7 @@ func stagedRoomPaths() []stagedRoomPath {
 	}, {
 		name: "the pinned split pane (pinToSplit)",
 		drive: func(t *testing.T, a *App) *courtroom.Courtroom {
-			tab := &courtTab{state: sessionState{serverName: "Pinned", sess: &courtroom.Session{}}}
+			tab := &courtTab{state: &sessionState{serverName: "Pinned", sess: &courtroom.Session{}}}
 			a.tabs = append(a.tabs, tab)
 			a.pinToSplit(tab)
 			return a.splitRoom

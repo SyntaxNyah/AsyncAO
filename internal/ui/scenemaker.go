@@ -256,7 +256,7 @@ func (a *App) ensureMakerPreview() {
 	}
 	// Construction is wiring (newroom.go): preview speakers blip, skin and flash like live, under the author's own
 	// visual prefs, minus the effect gates overridden below.
-	room := a.newRoom(courtroom.NewURLBuilder(a.makerScene.Origin), nil, a.d.Audio)
+	room := a.newRoom(courtroom.NewURLBuilder(a.makerScene.Origin), nil, a.d.Audio, nil)
 	room.Typewriter.Interval, room.TextStay = a.replayTiming()
 	room.CatchUp = false
 	// Post-construction override (newroom.go): the pane shows screenshake/flash/overlays and recorded sprite styles

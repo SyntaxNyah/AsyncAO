@@ -161,7 +161,7 @@ func TestTwoTabsOOCLogsGoToSeparateFiles(t *testing.T) {
 	a.pushOOC("Nyah: hello from tab one", "Nyah", false)
 
 	// Park tab one, bring up tab two on the SAME server.
-	a.tabs = append(a.tabs, &courtTab{})
+	a.tabs = append(a.tabs, &courtTab{state: a.sessionState})
 	a.activeTab = 0
 	a.parkActive()
 	a.serverName = server
@@ -182,7 +182,7 @@ func TestTwoTabsOOCLogsGoToSeparateFiles(t *testing.T) {
 
 	// The exact bug class reported: tab one, now BACKGROUNDED, logs OOC of its own.
 	// It must land in tab1File (its own log), not tab2File (the now-active tab's).
-	a.routeBackgroundEvent(a.tabs[0], courtroom.Event{Kind: courtroom.EventOOC, Name: "Nyah", Text: "parked tab OOC"})
+	a.handleTabEvent(a.tabs[0].state, a.tabs[0], courtroom.Event{Kind: courtroom.EventOOC, Name: "Nyah", Text: "parked tab OOC"})
 
 	a.CloseTranscript() // flush + close every writer; safe to wait, the test is over
 

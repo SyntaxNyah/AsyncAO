@@ -549,7 +549,7 @@ func (a *App) startReplay(rec *sceneRecording, name string) {
 	// Constructed and wired through newRoom (newroom.go), so speakers blip, skin and flash as they do live, under the
 	// viewer's own visual prefs.
 	a.dropReplayRoom()
-	a.replayRoom = a.newRoom(courtroom.NewURLBuilder(rec.Origin), nil, a.d.Audio)
+	a.replayRoom = a.newRoom(courtroom.NewURLBuilder(rec.Origin), nil, a.d.Audio, nil)
 	a.replayRoom.Typewriter.Interval, a.replayRoom.TextStay = a.replayTiming() // slower than live + slider-driven
 	a.replayRoom.CatchUp = false                                               // play every recorded line in full; the driver feeds one at a time
 	// Post-construction override: a Preview launched from the maker is authoring and shows screenshake, flash and

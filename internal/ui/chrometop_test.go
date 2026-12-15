@@ -19,7 +19,7 @@ func TestTopChromeHIsTheSumOfTheTwoStrips(t *testing.T) {
 	if got := a.topChromeH(); got != menuBarH {
 		t.Errorf("with no sessions the band = %d, want just the menu bar (%d)", got, menuBarH)
 	}
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	if got, want := a.topChromeH(), menuBarH+tabBarH; got != want {
 		t.Errorf("with a session the band = %d, want menu bar + strip (%d)", got, want)
@@ -44,7 +44,7 @@ func TestTopChromeHDropsTheMenuBarOnFullWindowOverlays(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.tabs = []*courtTab{{}}
+			a.tabs = []*courtTab{{state: a.sessionState}}
 			a.activeTab = 0
 			tc.set(a)
 			if a.menuBarShows() {
@@ -64,7 +64,7 @@ func TestTopChromeHDropsTheMenuBarOnFullWindowOverlays(t *testing.T) {
 func TestHidingTheMenuBarGivesTheBandBack(t *testing.T) {
 	a := testTabApp(t)
 	a.seedHiddenFromPrefs() // the production path that builds a.hidden
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	if got, want := a.topChromeH(), menuBarH+tabBarH; got != want {
 		t.Fatalf("band = %d before hiding, want %d", got, want)
@@ -146,7 +146,7 @@ func TestMenuBarIsAMouseLifeline(t *testing.T) {
 // offset down by it, so it can never slide beneath the strips.
 func TestThemedCanvasSitsUnderTheChromeBand(t *testing.T) {
 	a := testTabApp(t)
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.themeRects = map[string]theme.Rect{
 		"courtroom": {X: 0, Y: 0, W: 714, H: 579},
@@ -186,7 +186,7 @@ func TestThemedCanvasSitsUnderTheChromeBand(t *testing.T) {
 // inherit the window's offset (a black stripe across every exported frame).
 func TestExportFrameCarriesNoChromeBand(t *testing.T) {
 	a := testTabApp(t)
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.themeRects = map[string]theme.Rect{
 		"courtroom": {X: 0, Y: 0, W: 714, H: 579},
@@ -227,7 +227,7 @@ func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
 	for _, tc := range modes {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.tabs = []*courtTab{{}}
+			a.tabs = []*courtTab{{state: a.sessionState}}
 			a.activeTab = 0
 			a.themeRects = map[string]theme.Rect{
 				"courtroom":   {X: 0, Y: 0, W: 714, H: 579},
@@ -257,7 +257,7 @@ func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
 	}
 	// And the overflow modes really do overflow, or the loop above proved nothing.
 	a := testTabApp(t)
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.themeRects = map[string]theme.Rect{
 		"courtroom": {X: 0, Y: 0, W: 714, H: 579},
@@ -341,7 +341,7 @@ func TestThemeAuthorCanPlaceTheTabStripFromTheSidecar(t *testing.T) {
 	a := testTabApp(t)
 	a.d.Prefs.SetTheme(themeName, "")
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true })
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.room = newRoomForTest(t)
 	a.screen = ScreenCourtroom
@@ -373,7 +373,7 @@ func TestThemeAuthorCanPlaceTheTabStripFromTheSidecar(t *testing.T) {
 	b := testTabApp(t)
 	b.d.Prefs.SetTheme(themeName+"-bare", "")
 	b.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true })
-	b.tabs = []*courtTab{{}}
+	b.tabs = []*courtTab{{state: b.sessionState}}
 	b.activeTab = 0
 	b.room = newRoomForTest(t)
 	applyThemeGeometryForTest(b, stockLikeThemeLayout())
@@ -392,7 +392,7 @@ func stageTabbarlessCourtroom(t *testing.T, themeName string) *App {
 	a := testTabApp(t)
 	a.d.Prefs.SetTheme(themeName, "")
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true }) // default-ON today; pinned so a default flip can't silently un-gate these
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.room = newRoomForTest(t)
 	a.screen = ScreenCourtroom
@@ -627,7 +627,7 @@ func parkTabStripForTest(a *App, themeName string, r theme.Rect) {
 // screen, so a latched courtroom rect would teleport it on the lobby).
 func TestTabStripFollowsTheThemeRect(t *testing.T) {
 	a := testTabApp(t)
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.room = newRoomForTest(t)
 	a.screen = ScreenCourtroom

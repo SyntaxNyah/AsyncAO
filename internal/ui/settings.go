@@ -1021,7 +1021,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	reduce := a.d.Prefs.Load().ReduceMotionOn
 	if next := c.Checkbox(pad, y, "Reduce motion (accessibility): stop the screen shake / realization flash (effect sounds still play)", reduce); next != reduce {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ReduceMotionOn = next })
-		a.applyTimingToRoom() // push the flag to the live room
+		a.applyTimingTo(a.room) // push the flag to the live room
 	}
 	y += 26
 	// Viewer opt-out of other players' sprite styles; reduce-motion only drops a received style's wobble and spin.

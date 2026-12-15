@@ -801,8 +801,9 @@ func (a *App) jumpToArea(area string) {
 	if a.room != nil {
 		a.room.WipeStage()
 	}
-	a.wtceName, a.testimonyOn, a.evShowImg = "", false, ""
-	a.sess.LastIC = nil // ...so tabbing back can't re-stage the area we just left
+	a.wtceName, a.evShowImg = "", ""
+	a.sess.Testimony = false // the wipe above drops the badge with the stage
+	a.sess.LastIC = nil      // ...so tabbing back can't re-stage the area we just left
 	a.warnLine = clampLine("Jumping to " + area + "…")
 	a.warnAt = a.now()
 }

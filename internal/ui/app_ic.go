@@ -845,16 +845,17 @@ const icStampLayout = "15:04"
 // icStamp is the arrival time for a new line, formatted once on append so draws pay nothing.
 func (a *App) icStamp() string { return a.now().Format(icStampLayout) }
 
-// ignoreSpeaker reports whether an IC message is from an ignored player, by showname or character: MS carries no UID.
-func (a *App) ignoreSpeaker(m *protocol.ChatMessage) bool {
-	if m == nil || a.serverKey == "" {
+// ignoreSpeaker reports whether an IC message is from a player ignored on serverKey, by showname or character: MS
+// carries no UID.
+func (a *App) ignoreSpeaker(serverKey string, m *protocol.ChatMessage) bool {
+	if m == nil || serverKey == "" {
 		return false
 	}
 	name := strings.TrimSpace(m.Showname)
 	if name == "" {
 		name = strings.TrimSpace(m.CharName)
 	}
-	return a.d.Prefs.Load().ServerIgnoreMatch(a.serverKey, name)
+	return a.d.Prefs.Load().ServerIgnoreMatch(serverKey, name)
 }
 
 // signalModcall pops a desktop toast for a modcall.
@@ -1045,11 +1046,11 @@ func (a *App) pushICStyled(line string, color int, speaker string, styles []cour
 	if !appendICEntry(&a.icLog, icEntry{text: line, color: color, url: url, speaker: speaker, stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}) {
 		return false
 	}
-	if cap := a.icLogCapFor(); cap > 0 && len(a.icLog) > cap {
-		copy(a.icLog, a.icLog[len(a.icLog)-cap:])
-		a.icLog = a.icLog[:cap]
+	if cap := a.icLogCapFor(); cap > 0 && len(s.icLog) > cap {
+		copy(s.icLog, s.icLog[len(s.icLog)-cap:])
+		s.icLog = s.icLog[:cap]
 	}
-	a.icLogSeq++ // invalidate the filter cache (len alone lies at the cap)
+	s.icLogSeq++ // invalidate the filter cache (len alone lies at the cap)
 	return true
 }
 
@@ -1100,16 +1101,20 @@ func (a *App) pushOOC(line, speaker string, fromServer bool) {
 	// Mirror a received PM into its DM thread;
 	// after the /gas return, so a suppressed burst can't double-fire it.
 	a.detectIncomingPM(text)
+	a.appendOOC(a.sessionState, line, speaker, fromServer)
+}
+
+// appendOOC is how a line enters a tab's OOC log, the tab in front or one behind it, like AO2's
+// append_server_chatmessage, so the transcript logs what's shown. line has had its display tail stripped.
+func (a *App) appendOOC(s *sessionState, line, speaker string, fromServer bool) {
 	if len(line) > oocLineCap {
 		line = line[:oocLineCap] + "…"
 	}
-	a.oocLog = appendCapped(a.oocLog, line, icLogCap)
-	a.oocSpeakers = appendCapped(a.oocSpeakers, speaker, icLogCap)
-	a.oocFromServer = appendCapped(a.oocFromServer, fromServer, icLogCap)
-	a.oocSeq++ // invalidate the wrapped-lines cache
-	// Every active-tab OOC event funnels through here, like AO2's append_server_chatmessage,
-	// so the transcript logs what's shown.
-	a.logDetailedOOC(a.serverName, a.logSession, line) // detailed transcript (opt-in), this tab's own file
+	s.oocLog = appendCapped(s.oocLog, line, icLogCap)
+	s.oocSpeakers = appendCapped(s.oocSpeakers, speaker, icLogCap)
+	s.oocFromServer = appendCapped(s.oocFromServer, fromServer, icLogCap)
+	s.oocSeq++                                         // invalidate the wrapped-lines cache
+	a.logDetailedOOC(s.serverName, s.logSession, line) // detailed transcript (opt-in), the tab's own file
 }
 
 func appendCapped[T any](list []T, line T, cap int) []T {

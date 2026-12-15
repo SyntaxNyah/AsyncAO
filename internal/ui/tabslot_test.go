@@ -54,7 +54,7 @@ func TestTabStripDefaultXCentresInTheWindow(t *testing.T) {
 // replaces the old "clears the dock tabs" X check.
 func TestTabStripDocksInsideTheChromeBand(t *testing.T) {
 	a := testTabApp(t)
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	const w, h = 1152, 864
 	rects, add := a.tabBarRects(w, h)

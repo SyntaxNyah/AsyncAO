@@ -85,7 +85,7 @@ const (
 // editorPreview is the demo's whole state, allocated by enterEditorPreview and released by exitEditorPreview.
 type editorPreview struct {
 	// state is the demo's own session: whole, because half a swap leaks a view-only pass into the live one.
-	state sessionState
+	state *sessionState
 
 	// sel and selN are the selection when Preview was pressed, restored on the way out.
 	sel  [themeSelCap]editTarget
@@ -118,12 +118,13 @@ func (a *App) enterEditorPreview() {
 	p.wasOffline = a.d.Web.Offline()
 	a.d.Web.SetOffline(true)
 
+	p.state = &sessionState{}
 	p.state.sess = courtroom.NewOfflineSession()
 	p.state.urls = courtroom.NewURLBuilder("")
 	p.state.serverName = editorPreviewShowname
 	// A viewing room under the author's own preferences, so ReduceMotion still reaches it.
 	// A nil audio sink becomes NopAudio: blip cadence runs as live, while nothing fetches a sound.
-	p.state.room = a.newRoom(p.state.urls, nil, nil)
+	p.state.room = a.newRoom(p.state.urls, nil, nil, p.state)
 	a.te.preview = p
 
 	// The scrollback and first beats use the real append and event path, with the demo session installed.
@@ -256,7 +257,7 @@ func (a *App) driveEditorPreview(dt time.Duration) {
 
 // editorPreviewSaved is what the demo pass borrows and gives back, carried by value between the two halves.
 type editorPreviewSaved struct {
-	state     sessionState
+	state     *sessionState
 	screen    Screen
 	tip       string
 	seqLen    int
@@ -287,9 +288,6 @@ func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 // endEditorPreviewPass keeps the pass's side effects on the preview and restores the live session.
 func (a *App) endEditorPreviewPass(saved editorPreviewSaved) {
 	c := a.ctx
-	if a.te != nil && a.te.preview != nil {
-		a.te.preview.state = a.sessionState
-	}
 	a.pinnedPass = saved.prevPinne
 	a.sessionState = saved.state
 	a.screen = saved.screen

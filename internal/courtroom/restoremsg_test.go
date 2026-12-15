@@ -133,7 +133,7 @@ func TestRestoreMessageBypassesCatchUp(t *testing.T) {
 
 // TestRestoreMessageHonorsRoomPrefs pins that a restore bakes the ROOM's
 // viewer knobs into the settled scene — buildRoom pushes prefs
-// (applyTimingToRoom) BEFORE restoring for exactly this reason: begin()
+// (applyTimingTo) BEFORE restoring for exactly this reason: begin()
 // decides showname-vs-charname and the transmitted-style gate at stage time,
 // and nothing recomputes the scene afterwards.
 func TestRestoreMessageHonorsRoomPrefs(t *testing.T) {

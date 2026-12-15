@@ -165,7 +165,7 @@ func TestASecondPlayerNeedsRoomForATab(t *testing.T) {
 	a, _ := joinSeveralPlayers(t, "FL#several_players#%")
 	a.d.Prefs.Update(func(s *config.Settings) { s.MultiTabCap = 1 })
 	for !a.tabsFull() { // the limit has a minimum
-		a.tabs = append(a.tabs, &courtTab{})
+		a.tabs = append(a.tabs, &courtTab{state: &sessionState{}})
 	}
 	a.requestAddPlayer()
 	if a.warnLine == "" {

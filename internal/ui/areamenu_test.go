@@ -11,7 +11,7 @@ import (
 // keeps the menu open, and the two server rows grey out with no session rather than
 // vanishing.
 func TestAreaMenuRowsAreAllReachableActions(t *testing.T) {
-	a := &App{ctx: &Ctx{}}
+	a := withSession(&App{ctx: &Ctx{}})
 	for _, row := range areaMenuRows {
 		if row.kind == musicMenuSeparator {
 			continue
@@ -152,7 +152,7 @@ func TestEachListMenuHoldsOnlyItsOwnRows(t *testing.T) {
 		{"torn areas", logTabMusic, musicMenuFromAreas, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := &App{}
+			a := withSession(&App{})
 			a.logTab = tc.tab
 			if tc.torn {
 				a.classicOv = map[string][4]float64{tornKeyFor(logTabAreas): {}}
@@ -184,7 +184,7 @@ func TestEachListMenuHoldsOnlyItsOwnRows(t *testing.T) {
 	}
 
 	// A fully hidden Areas tab draws in none of the three places, torn or not.
-	hidden := &App{}
+	hidden := withSession(&App{})
 	hidden.logTab = logTabAreas
 	hidden.musicMenuFrom = musicMenuFromAreas
 	hidden.hidden = map[string]bool{panelTabAreas: true}

@@ -929,14 +929,14 @@ func containsWordPrefix(haystack, needle string) bool {
 	return false
 }
 
-// mentionNames returns the names that count as you in the active session: effective showname and selected character.
-func (a *App) mentionNames() []string {
-	return []string{a.effectiveShowname(), a.myCharName()}
-}
-
-// mentionNamesFor returns a background tab's names: its character and saved showname, as a parked tab has no override.
-func (a *App) mentionNamesFor(s *sessionState) []string {
-	return []string{sessionCharName(s), a.d.Prefs.Load().Showname}
+// mentionNames returns the names that count as you in a tab: its showname (the courtroom override when filled, else
+// the saved one) and its character.
+func (a *App) mentionNames(s *sessionState) []string {
+	showname := strings.TrimSpace(s.shownameOverride)
+	if showname == "" {
+		showname = a.d.Prefs.Load().Showname
+	}
+	return []string{showname, sessionCharName(s)}
 }
 
 // sessionCharName is the character a session is playing, or "" if none is selected.

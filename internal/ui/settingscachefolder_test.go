@@ -36,7 +36,7 @@ func TestCacheFolderMoveSavesTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(disk.Close)
-	a := &App{d: Deps{Prefs: prefs, Disk: disk}}
+	a := withSession(&App{d: Deps{Prefs: prefs, Disk: disk}})
 	saved := settings
 	t.Cleanup(func() { settings = saved })
 

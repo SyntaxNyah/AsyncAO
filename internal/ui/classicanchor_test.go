@@ -64,7 +64,7 @@ func TestApplyAnchorFractionAxis(t *testing.T) {
 // TestSlotRectHonoursAnchor drives the real resolution path end to end: an
 // override + pin resolve glued through slotRect at a new window size.
 func TestSlotRectHonoursAnchor(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	placed := sdl.Rect{X: 1000, Y: 600, W: 200, H: 80}
 	a.classicOv = map[string][4]float64{slotOOC: rectToFrac(placed, 1280, 720)}
 	a.classicAnchor = map[string]anchorRef{slotOOC: {h: anchorHigh, v: anchorHigh, winW: 1280, winH: 720}}

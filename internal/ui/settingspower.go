@@ -50,7 +50,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
 			a.rebuildAssetOrigin()                   // re-derive the URL builder (character casing reset)
-			a.applyTimingToRoom()                    // push the reset renderer/timing knobs to the live room
+			a.applyTimingTo(a.room)                  // push the reset renderer/timing knobs to the live room
 			a.d.Client.SetAdaptiveLatencyMultiple(0) // back to the ×8 default, live
 			a.applySpriteCap()                       // re-derive the downscale cap from defaults
 			a.warnLine = "Power-user options reset to defaults."
@@ -68,7 +68,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	slm := a.d.Prefs.Load().SpriteLoadModeVal
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 520, H: btnH}, spriteLoadModeLabel(slm)) {
 		a.d.Prefs.SetSpriteLoadMode((slm + 1) % config.SpriteLoadModeCount)
-		a.applyTimingToRoom() // the wait gate lives on the live room — flip it now
+		a.applyTimingTo(a.room) // the wait gate lives on the live room — flip it now
 	}
 	y += btnH + 6
 	y = a.settingsDesc(pad, y, spriteLoadModeDesc(slm), ColTextDim)
@@ -82,19 +82,19 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		c.Label(pad+170+266, y+4, formatWaitMs(nw), ColTextDim)
 		if nw != waitMs {
 			a.d.Prefs.SetSpriteWaitMs(nw)
-			a.applyTimingToRoom()
+			a.applyTimingTo(a.room)
 		}
 		y += 26
 		wp := a.d.Prefs.Load().SpriteWaitPair
 		if next := c.Checkbox(pad, y, "Also wait for the pair partner's sprite", wp); next != wp {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWaitPair = next })
-			a.applyTimingToRoom()
+			a.applyTimingTo(a.room)
 		}
 		y += 24
 		wpre := a.d.Prefs.Load().SpriteWaitPreanim
 		if next := c.Checkbox(pad, y, "Also wait for the pre-animation", wpre); next != wpre {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWaitPreanim = next })
-			a.applyTimingToRoom()
+			a.applyTimingTo(a.room)
 		}
 		y += 26
 	}
@@ -178,7 +178,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	shoutBypass := a.d.Prefs.Load().ShoutBypassQueue
 	if next := c.Checkbox(pad, y, "Shouts skip the queue and play immediately (AO2 default)", shoutBypass); next != shoutBypass {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutBypassQueue = next })
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "ON (default): a shout clears the backlog and plays at once, exactly like AO2. OFF: shouts queue in order and, under the Default loading mode, wait for their bubble art and cry like any other message.", ColTextDim)
@@ -297,7 +297,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	c.Label(pad+200+236, y+4, shoutLabel, ColTextDim)
 	if ns != shoutMs {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutDurationMsVal = ns })
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	y += 26
 	c.Label(pad, y+4, "Pre-animation wait cap:", ColText)
@@ -315,7 +315,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	c.Label(pad+200+236, y+4, preLabel, ColTextDim)
 	if np != preMs {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PreanimTimeoutMsVal = np })
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	y += 26
 	c.Label(pad, y+4, "IC backlog queue depth:", ColText)
@@ -343,7 +343,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 		})
 
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	y += 26
 	c.Label(pad, y+4, "Catch-up flash linger:", ColText)
@@ -368,7 +368,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 		})
 
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "Shout and preanim pace the message ceremony; queue depth bounds how much backlog is kept; catch-up linger holds each fast-forwarded backlog message a touch longer. Far left on every slider = the canonical AO2 default.", ColTextDim)

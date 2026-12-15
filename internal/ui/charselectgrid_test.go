@@ -133,7 +133,7 @@ func TestCharGridRidesTheCanvasTransformAtEveryScale(t *testing.T) {
 		a := stageCharSelect(t, stockCharSelectDesign())
 		// A real chrome band: one open tab docks the server-tab strip under the menu
 		// bar, which is the shipped configuration on this screen.
-		a.tabs = []*courtTab{{}}
+		a.tabs = []*courtTab{{state: a.sessionState}}
 		a.activeTab = 0
 		a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 		a.charSelLay.valid = false
@@ -204,7 +204,7 @@ func TestCharGridColumnCountIsScaleInvariant(t *testing.T) {
 		for _, win := range charGridDriftWindows {
 			a := stageCharSelect(t, stockCharSelectDesign())
 			if band {
-				a.tabs = []*courtTab{{}}
+				a.tabs = []*courtTab{{state: a.sessionState}}
 				a.activeTab = 0
 			}
 			a.d.Prefs.SetThemeFit(config.ThemeFitNative)
@@ -380,7 +380,7 @@ func TestCharGridScrolledCellsStayOnTheArtworkLattice(t *testing.T) {
 		artRows                  = 9
 	)
 	a := stageCharSelect(t, stockCharSelectDesign())
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 	a.charSelLay.valid = false

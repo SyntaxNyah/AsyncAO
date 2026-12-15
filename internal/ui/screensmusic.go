@@ -195,7 +195,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 	c.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), ColTextDim)
 	if int(nr) != rate {
 		a.d.Prefs.SetBlipTyping(int(nr), onSpaces)
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 }
 

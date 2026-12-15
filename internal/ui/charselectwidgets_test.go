@@ -156,7 +156,7 @@ func TestCharSelectThemedRowNeedsItsThreeEssentials(t *testing.T) {
 func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a := stageCharSelect(t, stockCharSelectDesign())
-	a.tabs = []*courtTab{{}} // the shipped chrome band
+	a.tabs = []*courtTab{{state: a.sessionState}} // the shipped chrome band
 	a.activeTab = 0
 	a.d.Prefs.SetThemeFit(config.ThemeFitCrop)
 	a.charSelLay.valid = false

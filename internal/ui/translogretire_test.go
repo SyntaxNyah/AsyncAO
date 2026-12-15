@@ -81,7 +81,7 @@ func TestAParkedTabKeepsItsTranscriptAndAClosedTabLosesIt(t *testing.T) {
 
 	// Tab one logs, then parks; tab two becomes live and logs too.
 	parked := a.logSession
-	a.tabs = append(a.tabs, &courtTab{})
+	a.tabs = append(a.tabs, &courtTab{state: a.sessionState})
 	a.activeTab = 0
 	a.parkActive() // copies the session into the slot, then resets — and reaps
 	a.serverName = server

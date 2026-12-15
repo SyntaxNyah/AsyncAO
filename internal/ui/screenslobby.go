@@ -444,7 +444,7 @@ func (a *App) applyPreviewScaleMode(page *render.TexturePage, nativeH, targetH i
 		return
 	}
 	if !ps.settled {
-		m := a.charMetaFor(ps.char)
+		m := a.charMetaFor(a.urls, ps.char)
 		ps.mode, ps.settled = m.scaling, m.done
 	}
 	user := courtroom.ScalingMode(a.d.Prefs.SpriteScalingMode())

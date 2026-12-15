@@ -199,8 +199,10 @@ in **Status**. Update Status in the same commit that completes a step.
     `SDL_CreateTexture` and `SDL_UpdateTexture` are main-thread only, so `Pump` and `TextureStore` can't simply move:
     workers prepare the pixels (decode, convert, downscale) and the main thread only uploads
 - [ ] 3b. Deferred, not dropped: `internal/scene`, then `client.Session` per tab (async connect; tabs held by
-      pointer, no park/activate copies; fixes bug 4, #141, #84; #115 was fixed on its own by the dial worker). A first
-      attempt at `internal/scene` was in a git stash on the maintainer's machine; it is no longer in this clone
+      pointer, no park/activate copies; bug 4; #141 was fixed on its own and #84 is not a tab bug; #115 was fixed on its own by the dial worker). A first
+      attempt at `internal/scene` was in a git stash on the maintainer's machine; it is no longer in this clone.
+      Requirements, decided 2026-12-15: `docs/STEP3B_REQUIREMENTS.md`; design: `docs/STEP3B_DESIGN.md`; diagrams:
+      https://claude.ai/artifact/FBfQhh37MZL7L4FCJtQs8M
 - [ ] 4. `internal/uikit`: extract the kit, then the input model (press/release + capture,
       wheel routing, layer stack)
 - [ ] 5. uikit scaling, layout and text (logical units, layout, nine-slice, scroll
@@ -361,9 +363,9 @@ config 618 (+`Prefs.Load()` 779 / `Prefs.Update` 238), render 237, assets 155.
    (apptypes.go:69-70), only refreshed at boot and on Settings edit.
 3. **Parked tab's iniswap list stuck busy**: per-tab `iniBusy` + global `iniRes` channel keyed by
    `serverKey` (app_room.go:1996-2045); result dropped after a tab switch leaves `iniBusy=true`.
-4. **Suspected**: damage/animation flags (`uiDirty`, `drawn*`, `frameAnimChrome`) are per-tab, but
-   the pinned pass (app_room.go:581-605) and editor preview (themeeditorpreview.go:466) swap a
-   different `sessionState` in by value → marks land in the wrong copy. Write the failing test first.
+4. **Fixed 2026-12-15**: the frame flags (`drawn*`, `frame*`, the redraw regions, the last input
+   times) lived on `sessionState`, so a mark made in the pinned pass or the editor preview landed on
+   that tab's state. They are on `App` now (`TestFrameFlagsSurviveAPassOnAnotherTabsState`).
 5. Path checks: `archive.writeAsset` / `ui.writeBundleFile` (`strings.Contains(p,"..")`) and
    `update/apply.go:273` → `safepath`.
 6. `config.clampStr` cuts bytes and can split UTF-8 in user text.
@@ -757,7 +759,7 @@ Rollout:
      roster, evidence, area/music state and `sidePref` out of `sessionState`; async `Connect`
      (#115); one log append rule (#64).
    - tabs held by pointer (`[]*courtTab`); park/activate, the pinned pass and the editor
-     preview stop copying `sessionState` (fixes bug 4, #141, #84).
+     preview stop copying `sessionState`.
 4. **uikit, input model.** Extract the kit: kit files lose their App methods, Ctx gets its
    exported API, `git mv` to `internal/uikit`, `newTestApp` replaces the 169 `&App{…}`
    literals, CLAUDE.md rule 1 + package map updated. Then, one commit each with behavioural

@@ -18,7 +18,7 @@ func TestWebAOModeBriefHold(t *testing.T) {
 	a.room = courtroom.NewCourtroom(courtroom.NewURLBuilder(local.BaseURL()), a.d.Media, a.d.Cache, sess, nil)
 	a.room.Assets = spriteProbe(func(string) bool { return false })
 	a.d.Prefs.SetSpriteLoadMode(config.SpriteLoadHoldPrev)
-	a.applyTimingToRoom()
+	a.applyTimingTo(a.room)
 
 	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: &protocol.ChatMessage{
 		CharName: "Phoenix", Emote: "normal", Side: "def", EmoteMod: protocol.EmoteModIdle,

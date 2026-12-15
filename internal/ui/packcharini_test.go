@@ -103,13 +103,13 @@ func TestPackCharMetaComesFromTheMount(t *testing.T) {
 		"characters/witch/char.ini": "[Options]\nshowname = The Witch\nblips = female\n",
 	})
 
-	if m := a.charMetaFor("witch"); m.done {
+	if m := a.charMetaFor(a.urls, "witch"); m.done {
 		t.Fatal("the first ask must be a miss that starts the fetch")
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		a.pollCharMeta()
-		if m := a.charMetaFor("witch"); m.done {
+		if m := a.charMetaFor(a.urls, "witch"); m.done {
 			if m.showname != "The Witch" {
 				t.Errorf("showname = %q, want the PACK's %q", m.showname, "The Witch")
 			}

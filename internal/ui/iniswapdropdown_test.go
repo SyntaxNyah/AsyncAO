@@ -2,6 +2,8 @@ package ui
 
 import (
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 )
 
 // TestIniswapCurrentIndexIsAbsolute pins the index mapping: AO2 scans the whole list from 0 and uses the index
@@ -129,5 +131,36 @@ func TestCharacterChangeClearsTheDeclaredSide(t *testing.T) {
 	}
 	if posRemoveVisible(a.mySide(), a.defaultSide()) {
 		t.Error("pos_remove must be hidden in the window between an iniswap and its char.ini")
+	}
+}
+
+// TestCharINIReloadKeepsThePosOverride pins #141: coming back to a tab reloads the same character's char.ini, and
+// that must not put the side back to the char.ini default over the player's /pos. A different character or
+// iniswap still takes its declared side, as AO2's update_character does.
+func TestCharINIReloadKeepsThePosOverride(t *testing.T) {
+	a := testTabApp(t)
+	wireEmptyPackManager(t, a) // the success path warms the first sprites
+	a.charINIres = make(chan charINIFetch, 1)
+	a.iniChar = "phoenix" // worn folder, so the active character has a name
+	me := a.activeCharName()
+	land := func(side string) {
+		a.charINIres <- charINIFetch{key: a.serverKey, char: me, ini: &courtroom.CharINI{Side: side}}
+		a.pollCharINI()
+	}
+
+	land("def")
+	if a.sidePref != "def" {
+		t.Fatalf("first char.ini: sidePref = %q, want its declared \"def\"", a.sidePref)
+	}
+	a.sidePref = "pro" // the player's /pos
+	land("def")        // the same char.ini again, as a tab switch reloads it
+	if a.sidePref != "pro" {
+		t.Errorf("reloading the same char.ini reset sidePref to %q; the player's /pos \"pro\" must stay", a.sidePref)
+	}
+
+	a.sideFromINI = "someone else" // the side was last set by another character's char.ini
+	land("def")
+	if a.sidePref != "def" {
+		t.Errorf("a character change must take the declared side: sidePref = %q, want \"def\"", a.sidePref)
 	}
 }

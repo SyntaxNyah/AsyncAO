@@ -9,17 +9,18 @@ import (
 
 // newRoom builds a courtroom and wires it: char.ini callbacks, the screen-effect overlay engine and the visual prefs.
 // sess and audio may be nil; NewCourtroom substitutes a no-op sink.
-func (a *App) newRoom(urls courtroom.URLBuilder, sess *courtroom.Session, audio courtroom.AudioSink) *courtroom.Courtroom {
+// s is the tab the room belongs to; nil for a room with no tab (replay, scene maker, exports).
+func (a *App) newRoom(urls courtroom.URLBuilder, sess *courtroom.Session, audio courtroom.AudioSink, s *sessionState) *courtroom.Courtroom {
 	room := courtroom.NewCourtroom(urls, a.d.Media, a.d.Cache, sess, audio)
 	// One call so a speaker blips, skins and flashes identically in every mode.
-	a.wireRoomCharMeta(room)
+	a.wireRoomCharMeta(room, s)
 	a.applyVisualPrefsToRoom(room)
 	return room
 }
 
 // applyVisualPrefsToRoom pushes the prefs that gate art resolution onto a room.
 // The master off-switch wins and implies reduce-motion, no AO2 effect codes and no transmitted sprite style.
-// Shared by newRoom and applyTimingToRoom so the two cannot answer differently.
+// Shared by newRoom and applyTimingTo so the two cannot answer differently.
 func (a *App) applyVisualPrefsToRoom(room *courtroom.Courtroom) {
 	if room == nil || a.d.Prefs == nil {
 		return

@@ -158,7 +158,7 @@ func TestThemeDesignResizeDeliversOneToOne(t *testing.T) {
 	a := testTabApp(t)
 	// One session, strip undragged: the live band then equals themeDesignWindowInset,
 	// which is the state the snap target is computed for (a real courtroom).
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	stageThemeCanvas(a, 714, 579)
 	if !a.applyThemeDesignWindowSize() {

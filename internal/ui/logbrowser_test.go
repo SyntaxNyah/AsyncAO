@@ -39,10 +39,10 @@ func TestBuildModcallClip(t *testing.T) {
 // scope-load funnel: an off-thread result whose generation was superseded by a
 // newer kick must be dropped, never overwriting the newer scope's state.
 func TestPollLogBrowserDropsStaleGeneration(t *testing.T) {
-	a := &App{
+	a := withSession(&App{
 		logBrowserRes: make(chan logbrowser.Result, 1),
 		logBrowser:    logBrowserState{gen: 5, loading: true},
-	}
+	})
 	a.logBrowserRes <- logbrowser.Result{Gen: 3, Servers: []string{"stale"}}
 	a.pollLogBrowser()
 	if a.logBrowser.loading != true || len(a.logBrowser.servers) != 0 {

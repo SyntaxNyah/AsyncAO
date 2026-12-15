@@ -82,13 +82,13 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 
 	a := testTabApp(t)
 	// A background tab pinned as the float pane, on the live-then-closing conn.
-	pinned := &courtTab{state: sessionState{
+	pinned := &courtTab{state: &sessionState{
 		serverName: "PinnedServer",
 		serverKey:  "ws://pinned",
 		conn:       conn,
 		sess:       courtroom.NewSession(func(protocol.Packet) error { return nil }, ""),
 	}}
-	a.tabs = []*courtTab{pinned, {}}
+	a.tabs = []*courtTab{pinned, {state: a.sessionState}}
 	a.activeTab = 1 // the user is looking at a DIFFERENT tab
 	a.splitTab = pinned
 

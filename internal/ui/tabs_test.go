@@ -24,7 +24,7 @@ func testTabApp(t testing.TB) *App {
 	if err != nil {
 		t.Fatalf("prefs: %v", err)
 	}
-	a := &App{ctx: &Ctx{}, activeTab: -1}
+	a := withSession(&App{ctx: &Ctx{}, activeTab: -1})
 	a.d.Prefs = prefs
 	// Hotkeys are opt-in in production, but the test fixtures exercise the
 	// dispatcher directly — enable them so those tests keep their old, on-by-default
@@ -225,7 +225,7 @@ func TestTabParkActivateRoundTrip(t *testing.T) {
 	if a.logSelActive {
 		t.Error("park must clear the log text selection (its anchors point into the old log)")
 	}
-	parked := &a.tabs[0].state
+	parked := a.tabs[0].state
 	if parked.serverName != "Skrapegropen" || parked.icLogSeq != 7 || len(parked.oocLog) != 1 {
 		t.Fatalf("parked state lost data: %+v", parked.serverName)
 	}
@@ -242,8 +242,8 @@ func TestTabParkActivateRoundTrip(t *testing.T) {
 		t.Fatalf("activate must restore per-session pair/iniswap/pos: ini=%q side=%q off=%d/%d flip=%v",
 			a.iniChar, a.sidePref, a.pairOffX, a.pairOffY, a.pairFlip)
 	}
-	if a.tabs[0].state.serverName != "" {
-		t.Fatal("the active tab's parked slot must be zeroed")
+	if a.tabs[0].state != a.sessionState {
+		t.Fatal("the active tab must share the live state, not hold a copy of it")
 	}
 }
 
@@ -505,32 +505,29 @@ func TestMusicAwaitTimeoutReleases(t *testing.T) {
 	}
 }
 
-// TestStageRestoreMsg pins buildRoom's viewport-restore gate: the session's
-// LastIC is the seed for the settled re-stage (RestoreMessage), an ignored
-// speaker is dropped exactly like the live #81 filter (which `continue`s past
-// room.HandleEvent), and no session / no message means leave the stage blank.
-func TestStageRestoreMsg(t *testing.T) {
+// TestSeedRoomSkipsAnIgnoredSpeaker pins the seed a new room gets from its session: the last IC message is staged
+// when the room is shown, unless its speaker is ignored on that tab's server, exactly like the live #81 filter.
+func TestSeedRoomSkipsAnIgnoredSpeaker(t *testing.T) {
 	a := testTabApp(t)
-	if a.stageRestoreMsg() != nil {
-		t.Fatal("no session: want nil")
+	sess := courtroom.NewOfflineSession("Phoenix")
+	sess.LastIC = &protocol.ChatMessage{CharName: "Phoenix", Emote: "normal", Message: "Hello!", EmoteMod: protocol.EmoteModIdle}
+	const server = "wss://test.example/ws"
+	shown := func() string {
+		room := a.newRoom(courtroom.NewURLBuilder("https://cdn.example/"), sess, nil, nil)
+		room.SetView(courtroom.ViewHidden)
+		seedRoom(room, sess, server, a.ignoreSpeaker)
+		room.SetView(courtroom.ViewSilent)
+		if !room.Scene.Speaker.Visible {
+			return ""
+		}
+		return room.Scene.Speaker.Name
 	}
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	if a.stageRestoreMsg() != nil {
-		t.Fatal("no LastIC: want nil")
+	if got := shown(); got != "Phoenix" {
+		t.Fatalf("seeded room shows %q, want the session's last speaker", got)
 	}
-	msg := &protocol.ChatMessage{CharName: "Phoenix", Emote: "normal", Message: "Hello!"}
-	a.sess.LastIC = msg
-	if a.stageRestoreMsg() != msg {
-		t.Fatal("want the session's LastIC back")
-	}
-	a.serverKey = "wss://test.example/ws"
-	a.d.Prefs.SetServerIgnored(a.serverKey, []string{"Phoenix"})
-	if a.stageRestoreMsg() != nil {
-		t.Fatal("an ignored speaker must not be re-staged")
-	}
-	a.d.Prefs.SetServerIgnored(a.serverKey, nil)
-	if a.stageRestoreMsg() != msg {
-		t.Fatal("clearing the ignore list must restore the seed")
+	a.d.Prefs.SetServerIgnored(server, []string{"Phoenix"})
+	if got := shown(); got != "" {
+		t.Fatalf("an ignored speaker was staged: %q", got)
 	}
 }
 
@@ -694,7 +691,7 @@ func TestControlPinnedClientSwaps(t *testing.T) {
 	}
 	a.serverName, a.serverKey = "Primary", "wss://primary"
 	a.sess = courtroom.NewOfflineSession("P")
-	a.tabs = append(a.tabs, &courtTab{state: sessionState{
+	a.tabs = append(a.tabs, &courtTab{state: &sessionState{
 		serverName: "Pinned", serverKey: "wss://pinned",
 		sess: courtroom.NewOfflineSession("Q"),
 	}})
@@ -810,7 +807,7 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	// early-returns (and sets a.screen=lobby, which the snapshot must undo).
 	a.splitVP = render.NewViewport(nil, false)
 	a.splitRoom = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, nil, courtroom.NopAudio{})
-	a.splitTab = &courtTab{state: sessionState{serverName: "PinnedServer"}} // sess stays nil
+	a.splitTab = &courtTab{state: &sessionState{serverName: "PinnedServer"}} // sess stays nil
 
 	a.renderFullClientTexture(640, 480)
 
@@ -844,7 +841,7 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 // we add no per-frame GARBAGE on top of it (the avoidable sin). The default/compact
 // path never runs any of this (gated on clientFull && splitActive).
 func BenchmarkClientInputSnapshot(b *testing.B) {
-	a := &App{ctx: &Ctx{}}
+	a := withSession(&App{ctx: &Ctx{}})
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		in := a.snapshotInput()
@@ -861,8 +858,8 @@ func TestTabTearOffToSplit(t *testing.T) {
 	a := testTabApp(t)
 	c := a.ctx
 	a.tabs = []*courtTab{
-		{}, // index 0: the active (left) tab — its live session lives in a.sessionState
-		{state: sessionState{serverName: "Pinned", sess: courtroom.NewOfflineSession("X")}},
+		{state: a.sessionState}, // index 0: the active (left) tab — its live session lives in a.sessionState
+		{state: &sessionState{serverName: "Pinned", sess: courtroom.NewOfflineSession("X")}},
 	}
 	a.activeTab = 0
 	a.tabDragFrom = -1 // NewApp seeds this idle sentinel; the raw test App needs it too
@@ -940,7 +937,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	var sent []protocol.Packet
 	pinnedSess := courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 	pinnedSess.MyCharID = 4242
-	pin := &courtTab{state: sessionState{
+	pin := &courtTab{state: &sessionState{
 		serverName: "PinnedServer",
 		sess:       pinnedSess,
 		sidePref:   "wit",
@@ -1086,13 +1083,13 @@ func TestTabBackgroundRouting(t *testing.T) {
 	tab := a.tabs[0]
 	// OOC by default LOGS but does NOT bump the unread badge: server auto-messages
 	// (hourly reminders, etc.) shouldn't light up a "(1)" when nobody chatted.
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "mod", Text: "hi"})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "mod", Text: "hi"})
 	if tab.unread != 0 || len(tab.state.oocLog) != 1 {
 		t.Fatalf("OOC must log but not badge by default: unread=%d ooc=%d", tab.unread, len(tab.state.oocLog))
 	}
 	// IC chat always bumps the badge.
 	msg := &protocol.ChatMessage{Message: "objection!", TextColor: 2}
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
 	if tab.unread != 1 || len(tab.state.icLog) != 1 {
 		t.Fatalf("IC chat must badge: unread=%d ic=%d", tab.unread, len(tab.state.icLog))
 	}
@@ -1108,7 +1105,7 @@ func TestTabBackgroundRouting(t *testing.T) {
 
 	})
 
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "mod", Text: "yo"})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "mod", Text: "yo"})
 	if tab.unread != 2 {
 		t.Fatalf("with NotifyOnOOC on, OOC must badge: unread=%d", tab.unread)
 	}
@@ -1116,7 +1113,7 @@ func TestTabBackgroundRouting(t *testing.T) {
 		t.Fatal("background appends must bump the cache-key seqs")
 	}
 
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "kicked"})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "kicked"})
 	if !tab.dead {
 		t.Fatal("disconnect must mark the tab dead")
 	}
@@ -1133,15 +1130,15 @@ func TestTabBackgroundRouting(t *testing.T) {
 // tab comes from the session fields, parked tabs from their stored state, in
 // order, and dead / blank-URL / duplicate-URL slots are skipped.
 func TestCollectOpenTabs(t *testing.T) {
-	a := &App{activeTab: 1}
+	a := withSession(&App{activeTab: 1})
 	a.serverName = "Active"
 	a.serverKey = "wss://active:2096"
 	a.tabs = []*courtTab{
-		{state: sessionState{serverName: "Parked", serverKey: "wss://parked:2096"}},
-		{}, // index 1 = the active tab (its session lives in a.sessionState)
-		{state: sessionState{serverName: "Dead", serverKey: "wss://dead:2096"}, dead: true},
-		{state: sessionState{serverName: "NoURL"}},                               // blank URL → skipped
-		{state: sessionState{serverName: "Dup", serverKey: "wss://active:2096"}}, // dup of active
+		{state: &sessionState{serverName: "Parked", serverKey: "wss://parked:2096"}},
+		{state: a.sessionState}, // index 1 = the active tab (its session lives in a.sessionState)
+		{state: &sessionState{serverName: "Dead", serverKey: "wss://dead:2096"}, dead: true},
+		{state: &sessionState{serverName: "NoURL"}},                               // blank URL → skipped
+		{state: &sessionState{serverName: "Dup", serverKey: "wss://active:2096"}}, // dup of active
 	}
 	got := a.collectOpenTabs()
 	want := []config.OpenTab{
@@ -1234,8 +1231,8 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	// Instant OFF, a live background tab: the ✕ opens the confirm, tab survives.
 	a := testTabApp(t)
 	a.tabs = []*courtTab{
-		{},                                      // index 0: the active (left) tab — live session in a.sessionState
-		{state: sessionState{serverName: "Bg"}}, // index 1: live background tab (dead == false)
+		{state: a.sessionState},                  // index 0: the active (left) tab — live session in a.sessionState
+		{state: &sessionState{serverName: "Bg"}}, // index 1: live background tab (dead == false)
 	}
 	a.activeTab = 0
 	a.requestCloseTab(1)
@@ -1265,7 +1262,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 
 	// Instant ON: the ✕ closes immediately, no modal.
 	b := testTabApp(t)
-	b.tabs = []*courtTab{{}, {state: sessionState{serverName: "Bg"}}}
+	b.tabs = []*courtTab{{state: b.sessionState}, {state: &sessionState{serverName: "Bg"}}}
 	b.activeTab = 0
 	b.d.Prefs.Update(func(
 		sn *config.
@@ -1288,7 +1285,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 
 	// A DEAD tab always closes immediately, even with Instant OFF.
 	d := testTabApp(t)
-	d.tabs = []*courtTab{{}, {state: sessionState{serverName: "Bg"}, dead: true}}
+	d.tabs = []*courtTab{{state: d.sessionState}, {state: &sessionState{serverName: "Bg"}, dead: true}}
 	d.activeTab = 0
 	d.requestCloseTab(1)
 	if d.pendingCloseTab != nil {
@@ -1306,10 +1303,10 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 // confirm, and assert the right tab died and activeTab bookkeeping stayed correct.
 func TestConfirmPendingCloseTabByPointer(t *testing.T) {
 	a := testTabApp(t)
-	keep := &courtTab{state: sessionState{serverName: "Keep"}}
-	target := &courtTab{state: sessionState{serverName: "Target"}}
-	other := &courtTab{state: sessionState{serverName: "Other"}}
-	a.tabs = []*courtTab{{}, keep, target, other} // index 0 active
+	keep := &courtTab{state: &sessionState{serverName: "Keep"}}
+	target := &courtTab{state: &sessionState{serverName: "Target"}}
+	other := &courtTab{state: &sessionState{serverName: "Other"}}
+	a.tabs = []*courtTab{{state: a.sessionState}, keep, target, other} // index 0 active
 	a.activeTab = 0
 
 	a.requestCloseTab(2) // arm a close on `target` (index 2 at click time)
@@ -1343,9 +1340,9 @@ func TestConfirmPendingCloseTabByPointer(t *testing.T) {
 // on a dangling pointer — no panic, no wrong tab closed.
 func TestConfirmPendingCloseTabDropsStale(t *testing.T) {
 	a := testTabApp(t)
-	gone := &courtTab{state: sessionState{serverName: "Gone"}}
-	survivor := &courtTab{state: sessionState{serverName: "Survivor"}}
-	a.tabs = []*courtTab{{}, survivor}
+	gone := &courtTab{state: &sessionState{serverName: "Gone"}}
+	survivor := &courtTab{state: &sessionState{serverName: "Survivor"}}
+	a.tabs = []*courtTab{{state: a.sessionState}, survivor}
 	a.activeTab = 0
 	a.pendingCloseTab = gone // a pointer no longer in a.tabs
 
@@ -1364,11 +1361,11 @@ func TestConfirmPendingCloseTabDropsStale(t *testing.T) {
 // the split is gone afterward with the right tab removed.
 func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
 	a := testTabApp(t)
-	pinned := &courtTab{state: sessionState{
+	pinned := &courtTab{state: &sessionState{
 		serverName: "Pinned",
 		sess:       courtroom.NewOfflineSession("X"),
 	}}
-	a.tabs = []*courtTab{{}, pinned}
+	a.tabs = []*courtTab{{state: a.sessionState}, pinned}
 	a.activeTab = 0
 	a.pinToSplit(pinned)
 	if a.splitTab != pinned || !a.splitActive() {
@@ -1409,7 +1406,7 @@ func TestMoveTab(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			orig := []*courtTab{{}, {}, {}, {}}
-			a := &App{tabs: append([]*courtTab(nil), orig...), activeTab: tc.active}
+			a := withSession(&App{tabs: append([]*courtTab(nil), orig...), activeTab: tc.active})
 			a.moveTab(tc.from, tc.to)
 			if a.activeTab != tc.wantActive {
 				t.Errorf("activeTab = %d, want %d", a.activeTab, tc.wantActive)
@@ -1482,8 +1479,8 @@ func TestCloseParkedTabPreservesActiveAwait(t *testing.T) {
 	a.d.Audio = &render.Audio{} // disabled stand-in; StopMusic is a guarded no-op
 	// Two tabs: index 0 a background chip, index 1 the active tab mid-resume.
 	a.tabs = []*courtTab{
-		{state: sessionState{serverName: "Background", serverKey: "wss://bg:2096"}},
-		{},
+		{state: &sessionState{serverName: "Background", serverKey: "wss://bg:2096"}},
+		{state: a.sessionState},
 	}
 	a.activeTab = 1
 	// The active tab is mid-cross-tab-resume: ducked, awaiting its OWN track's bytes.
@@ -1512,8 +1509,8 @@ func TestCloseParkedTabStopsOrphanStream(t *testing.T) {
 	a := testTabApp(t)
 	a.d.Audio = &render.Audio{}
 	a.tabs = []*courtTab{
-		{state: sessionState{serverName: "Background", serverKey: "wss://bg:2096"}},
-		{},
+		{state: &sessionState{serverName: "Background", serverKey: "wss://bg:2096"}},
+		{state: a.sessionState},
 	}
 	a.activeTab = 1
 	a.musicTabDucked = true // ducked orphan, but NO await armed

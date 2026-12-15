@@ -293,12 +293,12 @@ func (a *App) setRosterLegacy(legacy bool) {
 }
 
 // noteShowname caches a character's latest showname from IC, the only source outside a /getarea snapshot.
-func (a *App) noteShowname(char, showname string) {
+func (s *sessionState) noteShowname(char, showname string) {
 	if char == "" || showname == "" {
 		return
 	}
-	if a.shownameFor == nil {
-		a.shownameFor = make(map[string]string, 32)
+	if s.shownameFor == nil {
+		s.shownameFor = make(map[string]string, 32)
 	}
-	a.shownameFor[strings.ToLower(char)] = showname
+	s.shownameFor[strings.ToLower(char)] = showname
 }

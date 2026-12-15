@@ -359,13 +359,16 @@ type Session struct {
 	Muted bool
 
 	// Live court state; mutated only by HandlePacket on the caller's loop.
-	HPDef    int                    // defense penalty bar, 0..10
-	HPPro    int                    // prosecution penalty bar, 0..10
-	AreaInfo []AreaInfo             // ARUP columns, parallel to Areas
-	players  map[int]*LivePlayer    // live roster (PR/PU), keyed by server UID; ≤ livePlayerCap
-	Evidence []EvidenceItem         // LE list (≤ evidenceCap)
-	Timers   [TimerCount]TimerState // TI server clocks
-	PosList  []string               // SD dropdown entries (≤ posListCap)
+	HPDef int // defense penalty bar, 0..10
+	HPPro int // prosecution penalty bar, 0..10
+	// Testimony is the "Testimony" badge: on from RT testimony1 until testimony1#1, testimony2, a verdict, or a
+	// background that wipes the stage (handle_wtce, courtroom.cpp:4846). Kept here so a tab in the background keeps it.
+	Testimony bool
+	AreaInfo  []AreaInfo             // ARUP columns, parallel to Areas
+	players   map[int]*LivePlayer    // live roster (PR/PU), keyed by server UID; ≤ livePlayerCap
+	Evidence  []EvidenceItem         // LE list (≤ evidenceCap)
+	Timers    [TimerCount]TimerState // TI server clocks
+	PosList   []string               // SD dropdown entries (≤ posListCap)
 	// latency and pingSentAt time the CH to CHECK round trip for TI type-0 clocks.
 	latency    time.Duration
 	pingSentAt time.Time
@@ -929,7 +932,7 @@ func (s *Session) handlePacket(p protocol.Packet) []Event {
 		if !wipe {
 			return []Event{{Kind: EventBackground, Text: s.Background}}
 		}
-		// A wiping BN retires the remembered message: a parked tab has no Courtroom, so only the reducer can stop it.
+		// A wiping BN retires the remembered message, the seed of a room built later.
 		s.LastIC = nil
 		evs := make([]Event, 0, 2)
 		if pos := p.Field(1); pos != "" {
@@ -937,6 +940,7 @@ func (s *Session) handlePacket(p protocol.Packet) []Event {
 			evs = append(evs, Event{Kind: EventSetPos, Text: pos})
 		}
 		// Name carries the pos so the wiped stage re-scenes at the new position.
+		s.Testimony = false // the wipe drops the badge with the stage (ui_vp_testimony->stopPlayback)
 		return append(evs, Event{Kind: EventBackground, Text: s.Background, Name: p.Field(1), Wipe: true})
 
 	case "PV":
@@ -994,7 +998,14 @@ func (s *Session) handlePacket(p protocol.Packet) []Event {
 		if len(p.Fields) == 0 {
 			return nil
 		}
-		return []Event{{Kind: EventWTCE, Text: p.Field(0), Int: parse.AtoiOr(p.Field(1), 0)}}
+		name, variant := p.Field(0), parse.AtoiOr(p.Field(1), 0)
+		switch name {
+		case "testimony1":
+			s.Testimony = variant != 1 // 2.9's testimony1#1 ends the recording and shows no splash
+		case "testimony2", "judgeruling":
+			s.Testimony = false
+		}
+		return []Event{{Kind: EventWTCE, Text: name, Int: variant}}
 
 	case "ZZ":
 		// The body is the pre-formatted notice line (courtroom.cpp mod_called).

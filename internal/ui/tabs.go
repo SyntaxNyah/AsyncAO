@@ -1,9 +1,9 @@
 package ui
 
-// Multi-server tabs. The active session lives in App.sessionState; a parked tab holds its sessionState by value, so
-// switching is struct moves with no deep copies.
-// Background tabs stay connected and drain into their own reducer and logs, but keep no room: nothing animates off
-// screen, and activation rebuilds it through buildRoom from the reducer.
+// Multi-server tabs. Every tab holds its sessionState by pointer, and App.sessionState points at the active tab's,
+// so a switch, the pinned pass and the editor preview point at a tab's state instead of copying it.
+// Background tabs stay connected and drain into their own reducer, logs and room. The room is hidden: it animates
+// nothing off screen and stages the latest message settled when the tab comes back (courtroom.ViewHidden).
 // The shared log caches key on the per-session seq plus a per-view epoch (logViewEpoch, splitPinEpoch), because seqs
 // start at 0 in every tab and would collide across a switch.
 // Asset caches need nothing: their keys are full URLs.
@@ -48,9 +48,9 @@ const (
 	tabChipGapX     = 4
 )
 
-// courtTab is one parked server session; while a tab is active its state field is zero.
+// courtTab is one server session; while a tab is active its state is the same object as App's.
 type courtTab struct {
-	state  sessionState
+	state  *sessionState
 	unread int  // IC+OOC lines landed while backgrounded
 	dead   bool // connection ended while backgrounded
 	// deadReason is the close reason, held until the tab is activated: a background drop must not open a dialog over
@@ -163,7 +163,7 @@ func (a *App) allocateTab() bool {
 		a.connErr = fmt.Sprintf("%d tabs max — close one first (click its ✕)", a.d.Prefs.Load().TabCap())
 		return false
 	}
-	a.tabs = append(a.tabs, &courtTab{})
+	a.tabs = append(a.tabs, &courtTab{state: a.sessionState})
 	a.activeTab = len(a.tabs) - 1
 	return true
 }
@@ -179,7 +179,8 @@ func (a *App) tabsFull() bool {
 	return open >= a.d.Prefs.Load().TabCap()
 }
 
-// parkActive moves the live session into its tab, dropping the room and message raster first.
+// parkActive leaves the live session with its tab, its room hidden and its message raster dropped, and gives App a
+// fresh one.
 func (a *App) parkActive() {
 	if a.activeTab < 0 || a.activeTab >= len(a.tabs) {
 		return
@@ -190,7 +191,9 @@ func (a *App) parkActive() {
 	}
 	a.msAnim, a.msAnimFont = nil, nil // #M5: drop the parked tab's animated message too
 	a.tabs[a.activeTab].inCourt = a.room != nil
-	a.dropRoom()
+	if a.room != nil {
+		a.room.SetView(courtroom.ViewHidden) // the room lives with its tab and stages what arrives when shown again
+	}
 	// Keep the single music stream rolling in the background, ducked to 0 unless MusicAcrossTabs, so its position
 	// survives and a switch back just un-ducks. Tab close and Disconnect stop it, so it can't leak.
 	a.musicTabDucked = !a.d.Prefs.Load().MusicAcrossTabs
@@ -206,9 +209,8 @@ func (a *App) parkActive() {
 		a.d.Viewport.OnPreanimDone = nil
 		a.d.Viewport.OnFrameShown = nil // #17: parked tab's room no longer owns the viewport
 	}
-	a.tabs[a.activeTab].state = a.sessionState
+	a.activeTab = -1 // first, so the fresh state below is not given to the parked tab
 	a.resetSessionState()
-	a.activeTab = -1
 }
 
 // activateTab restores a parked session, parking whatever is active and landing on the right screen.
@@ -225,7 +227,7 @@ func (a *App) activateTab(i int) {
 	a.parkActive()
 	t := a.tabs[i]
 	a.sessionState = t.state
-	t.state = sessionState{}
+	a.forgetDrawnFrame()
 	t.unread = 0
 	a.activeTab = i
 	a.lobby.isForNewTab = false
@@ -238,7 +240,7 @@ func (a *App) activateTab(i int) {
 	if t.dead && a.sess != nil && t.inCourt {
 		// Died in the background while in court: the drop couldn't open a dialog then, so show the stored reason now,
 		// over the restored courtroom. The socket is already gone.
-		a.buildRoom() // rebuild WITHOUT fresh-entry resets (parked iniswap/pos survive)
+		a.showRoom() // back on screen WITHOUT fresh-entry resets (parked iniswap/pos survive)
 		// freezeSessionUnderDialog stops the audio: buildRoom re-seeds the area's music assuming a live session, and a
 		// dead tab must not play.
 		a.freezeSessionUnderDialog(t.deadReason)
@@ -258,9 +260,7 @@ func (a *App) activateTab(i int) {
 		return
 	}
 	if t.inCourt {
-		a.buildRoom() // rebuild the room WITHOUT the fresh-entry resets, so the
-		// parked iniswap and /pos override survive the tab switch (enterCourtroom is for a fresh char-select entry
-		// only)
+		a.showRoom() // the tab's own room, WITHOUT the fresh-entry resets (enterCourtroom is for a fresh entry only)
 	} else {
 		a.screen = ScreenCharSelect
 	}
@@ -298,6 +298,7 @@ func (a *App) moveTab(from, to int) {
 
 // closeActiveTab disconnects the live session and removes its tab.
 func (a *App) closeActiveTab() {
+	a.dropRoom() // the room lives as long as its tab
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
 		a.tabs = append(a.tabs[:a.activeTab], a.tabs[a.activeTab+1:]...)
 	}
@@ -313,6 +314,10 @@ func (a *App) closeParkedTab(i int) {
 	t := a.tabs[i]
 	if t == a.splitTab {
 		a.clearSplit()
+	}
+	if t.state.room != nil {
+		t.state.room.Silence()
+		t.state.room = nil // the room lives as long as its tab
 	}
 	if t.state.conn != nil {
 		t.state.conn.Close()
@@ -369,7 +374,7 @@ func (a *App) pumpBackgroundTabs() {
 		if i == a.activeTab || t.dead {
 			continue
 		}
-		s := &t.state
+		s := t.state
 		if s.conn == nil || s.sess == nil {
 			continue
 		}
@@ -402,9 +407,8 @@ func (a *App) pumpBackgroundTabs() {
 					break
 				}
 				for _, ev := range s.sess.HandlePacket(p) {
-					a.routeBackgroundEvent(t, ev)
-					if t == a.splitTab && a.splitRoom != nil {
-						a.splitRoom.HandleEvent(ev) // drive the pinned right-pane stage
+					if a.handleTabEvent(s, t, ev) {
+						a.feedBackgroundRoom(s, ev)
 					}
 				}
 			default:
@@ -420,7 +424,7 @@ func (a *App) pumpBackgroundTabs() {
 // routeBackgroundEvent applies the events a parked tab surfaces; everything else already mutated its session in
 // HandlePacket.
 func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
-	s := &t.state
+	s := t.state
 	switch ev.Kind {
 	case courtroom.EventMessage:
 		if ev.Message != nil {
@@ -481,9 +485,8 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 	case courtroom.EventBackground:
 		a.d.Prefs.RememberServerBackground(s.serverKey, ev.Text)
 		if ev.Wipe {
-			// The same overlay teardown the live tab does; a parked tab has no Courtroom, so this is the only place to
-			// clear it.
-			s.wtceName, s.testimonyOn, s.evShowImg = "", false, ""
+			// The same overlay teardown the live tab does: the splash and popup live on the tab state, not in its room.
+			s.wtceName, s.evShowImg = "", ""
 		}
 	case courtroom.EventSetPos:
 		// KFO-family servers carry the pos inside an area change's BN and send no SP, so a parked tab must track it
@@ -756,10 +759,7 @@ func buildTabChipLabel(key tabChipKey) string {
 func (a *App) tabChipLabel(i int) string {
 	t := a.tabs[i]
 	key := tabChipKey{name: a.tabName(i), active: i == a.activeTab, dead: t.dead, unread: t.unread}
-	s := &t.state
-	if key.active {
-		s = &a.sessionState
-	}
+	s := t.state
 	if s.isAddedPlayer && s.sess != nil {
 		key.added, key.player = true, s.sess.PlayerID
 	}
@@ -1018,8 +1018,7 @@ func (a *App) resetSessionState() {
 	// Minted here, the one place a pristine state is built, so no tab can share another's log file; ids are never
 	// reused.
 	a.nextLogSession++
-	a.dropRoom()
-	a.sessionState = sessionState{
+	a.sessionState = &sessionState{
 		logSession: a.nextLogSession,
 		// Pair placement is per-session and deliberately not persisted; a fresh session starts centered and unflipped.
 		pairWith:       protocol.UnpairedCharID,
@@ -1051,6 +1050,10 @@ func (a *App) resetSessionState() {
 		// AO2 seeds char select's "Taken" filter checked on every join and never persists it (charselect.cpp:99).
 		charShowTaken: true,
 		charListSel:   -1, // no name-column selection yet
+	}
+	a.forgetDrawnFrame()
+	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
+		a.tabs[a.activeTab].state = a.sessionState // the active tab shares the live state
 	}
 	// The log text selection lives on App but is anchored into the active log's lines, so it must not cross sessions.
 	a.logSelActive, a.logSelDragging = false, false

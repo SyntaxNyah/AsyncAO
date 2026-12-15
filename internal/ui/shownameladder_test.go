@@ -370,7 +370,7 @@ func TestChatboxLadderArtSkippedWithoutABaseSkin(t *testing.T) {
 	}
 	// With no base stem the loader never reaches the variant probe, so no stem is
 	// pinned and every draw-time lookup answers false from the themeTex map.
-	var a App
+	a := *withSession(&App{})
 	if _, ok := a.themePage(chatboxRungMed.texStem()); ok {
 		t.Error("a med skin resolved with nothing loaded")
 	}

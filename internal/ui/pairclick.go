@@ -27,15 +27,15 @@ func (a *App) notePairPartner(m *protocol.ChatMessage) {
 		return
 	}
 	if m.Pair.Active() {
-		if a.pairPartners == nil {
-			a.pairPartners = make(map[string]string)
+		if s.pairPartners == nil {
+			s.pairPartners = make(map[string]string)
 		}
-		if _, ok := a.pairPartners[char]; !ok && len(a.pairPartners) >= pairPartnersCap {
+		if _, ok := s.pairPartners[char]; !ok && len(s.pairPartners) >= pairPartnersCap {
 			return // bounded: don't grow past the cap with new speakers
 		}
-		a.pairPartners[char] = strings.TrimSpace(m.Pair.Name)
-	} else if a.pairPartners != nil {
-		delete(a.pairPartners, char) // a solo line clears their pairing
+		s.pairPartners[char] = strings.TrimSpace(m.Pair.Name)
+	} else if s.pairPartners != nil {
+		delete(s.pairPartners, char) // a solo line clears their pairing
 	}
 }
 

@@ -22,7 +22,7 @@ func froomApp(t *testing.T) *App {
 	a.d.Viewport = render.NewViewport(nil, false)
 	a.serverName, a.serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	a.sess = courtroom.NewOfflineSession("Phoenix")
 	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
@@ -336,10 +336,10 @@ func TestDialogCloseAlwaysReleasesFence(t *testing.T) {
 // pop the dialog over whatever ACTIVE tab the user is looking at.
 func TestParkedTabDeathArmsWithoutActiveModal(t *testing.T) {
 	a := testTabApp(t)
-	bg := &courtTab{state: sessionState{serverName: "Background", serverKey: "ws://bg"}, inCourt: true}
-	a.tabs = []*courtTab{bg, {}}
+	bg := &courtTab{state: &sessionState{serverName: "Background", serverKey: "ws://bg"}, inCourt: true}
+	a.tabs = []*courtTab{bg, {state: a.sessionState}}
 	a.activeTab = 1
-	a.routeBackgroundEvent(bg, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: afk"})
+	a.handleTabEvent(bg.state, bg, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: afk"})
 	if !bg.dead {
 		t.Error("a background kick must mark the tab dead")
 	}
@@ -357,7 +357,7 @@ func TestParkedTabDeathArmsWithoutActiveModal(t *testing.T) {
 func TestActivateDeadInCourtTabOpensDialog(t *testing.T) {
 	a := froomApp(t) // active tab 0 is a live courtroom
 	dead := &courtTab{
-		state:   sessionState{serverName: "Dropped", serverKey: "ws://dropped"},
+		state:   &sessionState{serverName: "Dropped", serverKey: "ws://dropped"},
 		dead:    true,
 		inCourt: true,
 	}
@@ -387,7 +387,7 @@ func TestActivateDeadInCourtTabOpensDialog(t *testing.T) {
 // up over the wrong server. The active tab must be unchanged after a simulated click.
 func TestTabBarInertUnderDialog(t *testing.T) {
 	a := froomApp(t)
-	a.tabs = append(a.tabs, &courtTab{state: sessionState{serverName: "Other", serverKey: "ws://other"}})
+	a.tabs = append(a.tabs, &courtTab{state: &sessionState{serverName: "Other", serverKey: "ws://other"}})
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 	before := a.activeTab
 	a.ctx.mouseDown = true // a press this frame, as a chip click would present

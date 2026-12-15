@@ -25,7 +25,7 @@ func TestTornKeyFor(t *testing.T) {
 }
 
 func TestTabTorn(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	if a.tabTorn(logTabMusic) {
 		t.Fatal("no overrides: music must not read as torn")
 	}
@@ -96,7 +96,7 @@ func TestDockedLogTabs(t *testing.T) {
 // TestDockedLogTabsNoAlloc pins the hard rule: building the docked strip on the
 // render path allocates nothing, even with a tab torn out (the worst case).
 func TestDockedLogTabsNoAlloc(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	a.classicOv = map[string][4]float64{"tab:music": {0.1, 0.1, 0.3, 0.3}}
 	if n := testing.AllocsPerRun(200, func() {
 		_, _ = a.dockedLogTabs(false)
@@ -107,7 +107,7 @@ func TestDockedLogTabsNoAlloc(t *testing.T) {
 }
 
 func TestTornTabRect(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	const w, h = 1000, 800
 	if _, ok := a.tornTabRect("tab:music", w, h); ok {
 		t.Fatal("no override: tornTabRect must report not-torn")

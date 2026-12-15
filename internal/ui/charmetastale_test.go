@@ -21,7 +21,7 @@ func TestCharMetaStaleMarkerRefetches(t *testing.T) {
 	url := a.charINIURL("Phoenix")
 
 	// First call arms a fetch and records a fresh in-flight marker.
-	_ = a.charMetaFor("Phoenix")
+	_ = a.charMetaFor(a.urls, "Phoenix")
 	if a.charMetaCache[url].done || a.charMetaCache[url].stamp.IsZero() {
 		t.Fatalf("first miss must arm an in-flight marker: %+v", a.charMetaCache[url])
 	}
@@ -31,7 +31,7 @@ func TestCharMetaStaleMarkerRefetches(t *testing.T) {
 	a.charMetaCache[url] = charMeta{}
 
 	// The next call must re-arm (fresh stamp), not hand back the dead marker.
-	_ = a.charMetaFor("Phoenix")
+	_ = a.charMetaFor(a.urls, "Phoenix")
 	if a.charMetaCache[url].stamp.IsZero() {
 		t.Fatal("a stale in-flight marker was returned without re-arming the fetch")
 	}

@@ -106,7 +106,7 @@ func stageThemedEditorFixture(t *testing.T) (*App, int32, int32, func()) {
 	}
 	a.d.Prefs.SetTheme(stripEditTheme, "") // drawLayoutEditor disarms itself with no theme name
 	a.serverName = "first session"
-	a.tabs = []*courtTab{{}, {state: sessionState{serverName: "second session"}}}
+	a.tabs = []*courtTab{{state: a.sessionState}, {state: &sessionState{serverName: "second session"}}}
 	a.activeTab = 0
 	a.layoutEdit, a.layoutSnap = true, false
 	return a, w, h, cleanup

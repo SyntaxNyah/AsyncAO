@@ -251,7 +251,7 @@ func TestApplyThemePaletteReadabilityFloor(t *testing.T) {
 // their entry index (color source), and the cache returns the same backing
 // until log/width/query move.
 func TestICWrapped(t *testing.T) {
-	a := &App{ctx: &Ctx{}}
+	a := withSession(&App{ctx: &Ctx{}})
 	a.logPct = DefaultScalePct // share the (nil) chrome font: 8 px/char path
 	a.icLog = []icEntry{
 		{text: strings.Repeat("word ", 40), color: 2},
@@ -286,7 +286,7 @@ func TestICWrapped(t *testing.T) {
 // first wrapped row of an entry carries its stamp; toggling rewraps (the stamp
 // is part of the memo key). The stamp is formatted once on append, never here.
 func TestICWrappedTimestamps(t *testing.T) {
-	a := &App{ctx: &Ctx{}}
+	a := withSession(&App{ctx: &Ctx{}})
 	a.logPct = DefaultScalePct
 	a.icLog = []icEntry{{text: "Phoenix: hold it", color: 2, stamp: "14:32"}}
 	a.icLogSeq = 1
@@ -337,7 +337,7 @@ func TestNextRandomEmote(t *testing.T) {
 // text, ZERO allocations while the page is stable (the gate), and a rebuild the
 // moment any input changes (the invalidation correctness check).
 func TestEmotePageCounterMemoized(t *testing.T) {
-	a := &App{}
+	a := withSession(&App{})
 	got := a.emotePageCounter(1, 3, 24)
 	if got != "page 1/3 · 24 emotes" {
 		t.Fatalf("label = %q, want %q", got, "page 1/3 · 24 emotes")
@@ -360,7 +360,7 @@ func TestEmotePageCounterMemoized(t *testing.T) {
 // ZERO allocations (the precomputed table replaced a string concat that ran up
 // to 4×/frame in the default courtroom view).
 func TestHPBarStemNoAlloc(t *testing.T) {
-	a := &App{}
+	a := withSession(&App{})
 	if s := a.hpBarStem(true, 5); s != "defensebar5" {
 		t.Fatalf("defense stem = %q, want defensebar5", s)
 	}
@@ -382,15 +382,16 @@ func TestHPBarStemNoAlloc(t *testing.T) {
 // state, ZERO allocations while a tab is stable (the strip asks ~3×/tab/frame),
 // and a rebuild when unread changes.
 func TestTabChipLabelMemoized(t *testing.T) {
-	a := &App{
-		sessionState: sessionState{serverName: "ActiveServer"},
+	active := &sessionState{serverName: "ActiveServer"}
+	a := withSession(&App{
+		sessionState: active,
 		activeTab:    0,
 		tabs: []*courtTab{
-			{}, // 0: active
-			{state: sessionState{serverName: "Other"}, unread: 3}, // 1: backgrounded, unread
-			{state: sessionState{serverName: "Gone"}, dead: true}, // 2: backgrounded, dead
+			{state: active}, // 0: active
+			{state: &sessionState{serverName: "Other"}, unread: 3}, // 1: backgrounded, unread
+			{state: &sessionState{serverName: "Gone"}, dead: true}, // 2: backgrounded, dead
 		},
-	}
+	})
 	if got := a.tabChipLabel(0); got != "ActiveServer" {
 		t.Fatalf("active label = %q, want ActiveServer", got)
 	}
@@ -415,8 +416,8 @@ func TestTabChipLabelMemoized(t *testing.T) {
 // live structural counts (tabs, area, queue, log sizes, goroutines) so a leak or
 // stuck queue is visible at a glance.
 func TestDebugDiagLine(t *testing.T) {
-	a := &App{}
-	a.tabs = []*courtTab{{}, {}}
+	a := withSession(&App{})
+	a.tabs = []*courtTab{{state: a.sessionState}, {state: &sessionState{}}}
 	a.icLog = make([]icEntry, 3)
 	a.oocLog = make([]string, 1)
 	got := a.debugDiagLine()
@@ -435,7 +436,7 @@ func TestDebugDiagLine(t *testing.T) {
 // labels and ZERO allocations for a stable (paused) clock — the always-on draw
 // asks every frame, so only a ticking second should rebuild.
 func TestTimerChipLabelsMemoized(t *testing.T) {
-	a := &App{sessionState: sessionState{sess: &courtroom.Session{}}}
+	a := withSession(&App{sessionState: &sessionState{sess: &courtroom.Session{}}})
 	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Left: 90 * time.Second} // paused 01:30
 	a.sess.Timers[2] = courtroom.TimerState{Visible: true, Left: 5 * time.Second}  // paused 00:05
 

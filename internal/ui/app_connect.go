@@ -628,6 +628,11 @@ func (a *App) pumpConnection() {
 
 func (a *App) handleSessionEvents(events []courtroom.Event) {
 	for _, ev := range events {
+		// The tab half first: logs, alerts and tab state follow the rules every tab follows (tabevents.go).
+		if !a.handleTabEvent(a.sessionState, nil, ev) {
+			continue
+		}
+		// The screen half: what only the tab on screen does.
 		switch ev.Kind {
 		case courtroom.EventAssetURL:
 			a.rebuildAssetOrigin()
@@ -639,20 +644,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			a.d.Prefs.RememberServerOrigin(a.serverKey, a.sess.AssetURL)
 			a.d.Prefs.RememberServerVisit(a.serverKey, a.serverName, a.now())
 			a.autoLoginOnReady()
-		case courtroom.EventBackground:
-			// Remember it for next visit's pre-warm; the room still consumes the event below.
-			a.d.Prefs.RememberServerBackground(a.serverKey, ev.Text)
-			if ev.Wipe {
-				// Also drop the overlays AO2's set_background teardown drops that live on the App, not the Scene: the
-				// WT/CE splash and testimony badge (ui_vp_testimony->stopPlayback) and the evidence popup
-				// (ui_vp_evidence_display->reset). Deliberate deviation: AO2 stops testimony on every BN; we do it only
-				// in the wipe branch so a plain /bg is unchanged.
-				a.wtceName, a.testimonyOn, a.evShowImg = "", false, ""
-			}
 		case courtroom.EventMusic:
-			// Log "<name> has played a song: <song>" in the IC log like webAO and AO2-Client (handle_song). The room
-			// still plays the track below.
-			a.logMusicChange(ev)
 			// Stamp when this track began, for the cross-tab resume seek. A ~stop clears MusicTrack, so the stamp is
 			// harmless then. See musicStartedAt.
 			a.musicStartedAt = a.now()
@@ -690,7 +682,6 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			a.amICMNow = a.amICM() // the ARUP CM column may have changed — refresh the cached flag
 			a.areaInfoSeq++        // invalidate the area-list word-wrap cache (screens.go areaWrapped)
 		case courtroom.EventPlayersUpdated:
-			a.cmdHints.stale = true // the hints offer players
 			a.rebuildLiveRoster()
 			a.amICMNow = a.amICM() // a PU may have moved us to another area — refresh the cached flag  // server-pushed PR/PU: the live roster's primary source
 			a.maybeFollowJump()    // follow-a-player (M3): trail the followed UID across areas
@@ -703,19 +694,6 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			}
 			a.enterCourtroom()
 		case courtroom.EventOOC:
-			if a.serverKey != "" && a.d.Prefs.Load().ServerIgnoreMatch(a.serverKey, ev.Name) {
-				continue // #81: ignored player's OOC — drop it (room ignores OOC, so this is a clean skip)
-			}
-			// Received private message (Nyathena / Athena attribute the sender in the CT name as "[PM] [UID n]
-			// <name>"): file it in its DM thread; it also stays in the OOC log.
-			if uid, sender, ok := courtroom.ParsePMSender(ev.Name); ok {
-				a.routeIncomingPM(uid, sender, ev.Text)
-			}
-			a.pushOOC(ev.Name+": "+ev.Text, ev.Name, ev.FromServer)
-			if a.d.Prefs.Load().CallwordsOOC && !looksLikeAreaList(ev.Text) { // OOC callwords opt-in (default OFF); /ga roster never self-pings
-				names := a.mentionNames()
-				a.checkCallwords(ev.Text, names, isSelfName(ev.Name, names))
-			}
 			a.scanModActionOOC(ev.Name, ev.Text) // #60: optional ban/kick/mute feedback sound
 		case courtroom.EventMessage:
 			if ev.Message != nil {
@@ -724,7 +702,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 				if a.sess != nil && ev.Message.CharID == a.sess.MyCharID {
 					a.noteOwnICEcho()
 				}
-				if a.serverKey != "" && a.ignoreSpeaker(ev.Message) {
+				if a.serverKey != "" && a.ignoreSpeaker(a.serverKey, ev.Message) {
 					continue // #81: ignored player — drop IC entirely (no log, no sprite/blip via room, no recording)
 				}
 				force := a.d.Prefs.Load().ForceCharNames
@@ -748,8 +726,6 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 				}
 				a.logDetailed(a.serverName, a.logSession, ev.Message) // detailed transcript (opt-in), this tab's own file
 				a.noteEvidencePresented(ev.Message)
-				names := a.mentionNames()
-				a.checkCallwords(ev.Message.Message, names, isSelfName(ev.Message.CharName, names))
 			}
 		case courtroom.EventHP:
 			// Direction decides the penalty sfx (set_hp_bar compares the new state with the previous one).
@@ -764,34 +740,19 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 		case courtroom.EventWTCE:
 			a.handleWTCE(ev.Text, ev.Int)
 		case courtroom.EventModcall:
-			a.pushOOC("[MOD CALL] "+ev.Text, "", false)
 			// AO2's ui_guard silences only the modcall alert (courtroom.cpp:4997-5001: sound and window flash); the OOC
 			// line and auto-clip still land, so a guarded mod loses the interruption, never the report.
 			if !a.modcallGuard {
 				a.playThemeSFX("mod_call")
 				a.ctx.FlashWindow()
 			}
-			a.signalModcall(a.serverName, ev.Text)            // desktop toast (opt-in)
-			a.autoClipModcall(a.serverName, a.icLog, ev.Text) // freeze IC context for mods (opt-out)
 		case courtroom.EventAuth:
-			// AO2 surfaces auth transitions as CLIENT lines in the OOC log (on_authentication_state_received).
-			switch {
-			case ev.Int >= 1:
-				a.pushOOC("CLIENT: Logged in as a moderator.", "", false)
-				// Mod now: re-pull /getarea so IPIDs (mod-only, absent from PR/PU) reach the roster; the first
-				// auto-pull can fire before this auto-login lands.
-				if a.sess != nil {
-					a.fetchRoster()
-				}
-			case ev.Int == 0:
-				a.pushOOC("CLIENT: Login unsuccessful.", "", false)
-			default:
-				a.pushOOC("CLIENT: You were logged out.", "", false)
+			// Mod now: re-pull /getarea so IPIDs (mod-only, absent from PR/PU) reach the roster; the first auto-pull
+			// can fire before this auto-login lands.
+			if ev.Int >= 1 && a.sess != nil {
+				a.fetchRoster()
 			}
-		case courtroom.EventSetPos:
-			a.sidePref = ev.Text // SP: the server moved us
 		case courtroom.EventCase:
-			a.pushOOC("[CASE] "+ev.Text, "", false)
 			if enabled, roles := a.d.Prefs.Load().Casing(); enabled && ev.Int&roles != 0 {
 				a.playThemeSFX("case_call")
 				a.ctx.FlashWindow()
@@ -800,19 +761,13 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			// BB is AO2's call_notice, shown in a modal (courtroom.cpp). Do both: the OOC log keeps it searchable, the
 			// box makes it copyable and unmissable. serverNoticeInfo, so dismissing touches nothing; the connection is
 			// fine.
-			a.pushOOC("[SERVER] "+ev.Text, "", false)
 			if strings.TrimSpace(ev.Text) != "" {
 				a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, a.serverName, ev.Text)
 			}
 			a.ctx.FlashWindow()
 		case courtroom.EventMuted:
-			// The server (un)muted us: log it and flash the window; the IC input shows a muted chip and refuses sends
-			// while Session.Muted is set (AO2 set_mute disables ui_ic_chat_message).
-			if ev.Int == 1 {
-				a.pushOOC("[SERVER] You have been muted — you can't speak in-character.", "", false)
-			} else {
-				a.pushOOC("[SERVER] You have been unmuted.", "", false)
-			}
+			// The server (un)muted us: the IC input shows a muted chip and refuses sends while Session.Muted is set
+			// (AO2 set_mute disables ui_ic_chat_message).
 			a.ctx.FlashWindow()
 		case courtroom.EventEvidence:
 			a.evidAsk = nil  // list replaced; thumbnail pacing resets
@@ -855,14 +810,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			// room.
 			a.handleInvoluntaryDrop(ev.Text)
 			return
-		case courtroom.EventPlayerAdded:
-			a.noteAddedPlayer(&a.sessionState, ev)
-			continue
-		case courtroom.EventPlayerRefused:
-			a.showWarning(ev.Text)
-			continue
 		case courtroom.EventCommandsUpdated, courtroom.EventSettingsUpdated:
-			a.cmdHints.stale = true
 			continue
 		case courtroom.EventDebug:
 			// Protocol-level diagnostics (unhandled headers, dropped MS): debug overlay only.
@@ -885,9 +833,9 @@ const musicLogColor = 0
 
 // logMusicChange adds AO2/webAO's "<name> has played a song: <song>" (or "has stopped the music") line to the IC log
 // when a real player changed the music; system/area music and area-name transfers don't log.
-func (a *App) logMusicChange(ev courtroom.Event) {
+func (a *App) logMusicChange(s *sessionState, ev courtroom.Event) {
 	cid := ev.Int
-	if a.sess == nil || cid < 0 || cid >= len(a.sess.Chars) {
+	if s.sess == nil || cid < 0 || cid >= len(s.sess.Chars) {
 		return // no player to attribute it to (system/area change or bad id)
 	}
 	action, song, ok := courtroom.MusicAction(ev.Text)
@@ -896,7 +844,7 @@ func (a *App) logMusicChange(ev courtroom.Event) {
 	}
 	name := ev.Name // the MC packet's showname (field 2)
 	if name == "" {
-		name = a.sess.Chars[cid].Name // fall back to the character name
+		name = s.sess.Chars[cid].Name // fall back to the character name
 	}
 	if name == "" {
 		name = "Someone"
@@ -956,6 +904,9 @@ func icPos(m *protocol.ChatMessage) string {
 // one media system serves every open tab. Both jobs live here so an origin can't be installed without the flush.
 func (a *App) installAssetOrigin(origin string) {
 	a.urls = courtroom.NewURLBuilder(origin).WithCharCase(a.charCasingFor(origin))
+	if a.room != nil {
+		a.room.SetURLs(a.urls) // the room lives with the tab, so it follows the new origin
+	}
 	a.d.Hosts.ForgetMissing(origin) // nil-safe: a headless App has no hosts and nothing to forget
 }
 
@@ -1410,6 +1361,7 @@ func (a *App) enterCourtroom() {
 	// these: activateTab calls buildRoom directly so the parked iniswap and /pos override survive.
 	a.iniChar = ""
 	a.sidePref = ""
+	a.sideFromINI = ""     // the fresh character's char.ini sets the side again
 	a.charDefaultSide = "" // a fresh character declares its own default; the old one must not outlive it
 	// A fresh entry or character switch starts at the first emote. Reactivation skips this so each tab keeps its emote
 	// selection; pollCharINI clamps rather than resets.

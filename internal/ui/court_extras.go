@@ -214,19 +214,14 @@ func (a *App) handleWTCE(name string, variant int) {
 	switch name {
 	case "testimony1":
 		if variant == 1 {
-			// 2.9 "end recording" marker: only the badge stops.
-			a.testimonyOn = false
-			return
+			return // 2.9 "end recording" marker: only the badge stops (Session.Testimony)
 		}
-		a.testimonyOn = true
 		a.startSplash("witnesstestimony")
 		a.playThemeSFX("witness_testimony")
 	case "testimony2":
-		a.testimonyOn = false
 		a.startSplash("crossexamination")
 		a.playThemeSFX("cross_examination")
 	case "judgeruling":
-		a.testimonyOn = false
 		if variant == 1 {
 			a.startSplash("guilty")
 			a.playThemeSFX("guilty")
@@ -371,7 +366,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 
 	// Testimony recording badge under the defense bar; loops while recording (RT testimony1 starts it, testimony1#1
 	// ends).
-	if a.testimonyOn && !a.panelHidden(panelTestimony) {
+	if a.sess != nil && a.sess.Testimony && !a.panelHidden(panelTestimony) {
 		by := vp.Y + 6 + barH + 4
 		if page, ok := a.themePage("testimony"); ok {
 			if len(page.Frames) > 1 {

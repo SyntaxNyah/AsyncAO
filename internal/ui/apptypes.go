@@ -61,50 +61,8 @@ type sessionState struct {
 	showPowerUser bool
 	// powerNukeArm is the two-click confirm on "Reset all power-user options": first click arms, second fires.
 	powerNukeArm bool
-	// lastInputAt is the most recent SDL input event (frame pacing holds full rate after it).
-	lastInputAt time.Time
-	// lastMotionAt is the most recent bare pointer motion; it holds full rate only through motionInputGrace.
-	lastMotionAt time.Time
-	// drawnGen is the texture-store generation at the last drawn frame; a mismatch means a redraw is due.
-	drawnGen uint64
-	// drawnCaretOn is the caret blink state at the last drawn frame; a flip schedules a redraw.
-	drawnCaretOn bool
-	// drawnOverlayGen is Scene.Overlay.Gen at the last frame that drew the stage or saw the trigger from Background.
-	// A screen effect armed while the loop is parked has no draw site, so the Gen bump wakes it.
-	drawnOverlayGen uint32
-	// drawnScreen is the screen at the last Frame; noteScreenTransition compares against it to close hover-preview
-	// state on a screen switch. The same edge detects lobby entry for the master-list auto-refresh.
-	drawnScreen Screen
-	// frameAnimChrome is set via NoteAnimating when a draw pass renders a self-driven timed UI animation outside the
-	// viewport's schedule. drawnAnimChrome is the last frame's value: while true, frames keep coming.
-	frameAnimChrome bool
-	drawnAnimChrome bool
-	// What this frame drew where, for a partial redraw of the next: frameStages counts the courtroom stage draws and
-	// frameStageRect holds the last; frameChat holds everything the chatbox drew into, and frameChatDrawn says it drew
-	// at all; frameChatRotated marks a rotated skin, whose corners reach past its rect; frameDebug is the F8 panel.
-	frameStages      int
-	frameStageRect   sdl.Rect
-	frameChat        sdl.Rect
-	frameChatDrawn   bool
-	frameChatRotated bool
-	frameDebug       sdl.Rect
-	frameDebugDrawn  bool
-	// The last drawn frame's regions. stageRectOK is false when it drew no stage, several, a pinned tab beside it, or a
-	// stage that moved; chatRect holds every place the chatbox drew since the stage last moved, and chatRectOK is false
-	// before it first draws there and after a rotated one; debugRectOK is false when the F8 panel was closed.
-	stageRect   sdl.Rect
-	stageRectOK bool
-	chatRect    sdl.Rect
-	chatRectOK  bool
-	debugRect   sdl.Rect
-	debugRectOK bool
 	// lastSpeakerDiagBase is the speaker sprite base last written to the debug log, so it logs once per change.
 	lastSpeakerDiagBase string
-	// frameDemandPending is set when a draw pass leaves a demand-streamed emote cell blank; drawnDemandPending is the
-	// last frame's value and asks for another frame, so demandAsset keeps asking. A batch of
-	// 404s uploads nothing and bumps no generation, so nothing else would wake it.
-	frameDemandPending bool
-	drawnDemandPending bool
 	// sceneWarmLastDemand throttles keepSceneAssetsWarm's heal to one pool job per sceneWarmRedemandEvery.
 	sceneWarmLastDemand time.Time
 	// Warm-keeper heal history per base (warmMaxHealChurns/warmMaxHealAsks), reset when its warm set changes or a
@@ -118,9 +76,7 @@ type sessionState struct {
 	activeWarmIdx     int    // …and selected emote index
 	// activeWarmLastDemand throttles keepActiveAssetsWarm's re-demands to the scene keeper's cadence.
 	activeWarmLastDemand time.Time
-	// winW/winH are the logical window size Frame was last given, for deep draw helpers that need bounds.
-	winW, winH int32
-	amICMNow   bool // cached amICM() — refreshed on ARUP/PU events, read per-frame by the
+	amICMNow             bool // cached amICM() — refreshed on ARUP/PU events, read per-frame by the
 	// corner badge; the CM column lives in AreaInfo (ARUP), so a roster-stamp memo would miss a /cm.
 	modDashTargetUID string // selected target's UID ("" = none) — keyed by UID, never a roster
 	// index: rebuildLiveRoster replaces the slice on every join/leave, so an index could repoint a ban.
@@ -236,6 +192,8 @@ type sessionState struct {
 	// session.
 	shownameOverride string
 	sidePref         string // OUR side (char.ini default, /pos override)
+	// sideFromINI is the character whose char.ini last set sidePref, so reloading the same char.ini keeps a /pos.
+	sideFromINI string
 	// lastSentStyle is the sprite style we last transmitted. The style marker is appended only when the current style
 	// differs (EncodeChangeMarker); the zero value means nothing sent yet.
 	lastSentStyle courtroom.SpriteStyle
@@ -505,7 +463,6 @@ type sessionState struct {
 	// --- court extras (HP / WTCE / modcall / evidence) ---
 	wtceName    string    // active splash stem ("" = none)
 	wtceAt      time.Time // splash start (frame stepping + expiry)
-	testimonyOn bool      // persistent "Testimony" recording badge (RT 2.9)
 	hpPrev      [2]int    // last drawn HP per bar — penalty sfx direction
 	showModcall bool      // modcall reason dialog
 	modReason   string

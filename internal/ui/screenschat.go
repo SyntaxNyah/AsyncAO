@@ -522,7 +522,7 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 	// Blip cadence: 1 blip per N letters; no mute.
 	if nv := cell(4, "rate", "Rate", fmt.Sprintf("1/%d", rate), "Blip cadence: 1 blip every N letters (left = faster)", int32(rate), int32(config.MinBlipRate), int32(config.MaxBlipRate), nil); int(nv) != rate {
 		a.d.Prefs.SetBlipTyping(int(nv), onSpaces)
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 }
 

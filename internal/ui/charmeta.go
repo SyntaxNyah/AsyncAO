@@ -72,13 +72,14 @@ type charMetaFetch struct {
 	chatNameHas bool
 }
 
-// charMetaFor answers from the cache and fires one async fetch on a miss; the zero meta until it lands.
-func (a *App) charMetaFor(char string) charMeta {
+// charMetaFor answers from the cache and fires one async fetch on a miss; the zero meta until it lands. urls is the
+// server the character belongs to: a room's own, or the active tab's.
+func (a *App) charMetaFor(urls courtroom.URLBuilder, char string) charMeta {
 	char = strings.TrimSpace(char)
-	if char == "" || a.urls.Origin() == "" {
+	if char == "" || urls.Origin() == "" {
 		return charMeta{}
 	}
-	url := a.charINIURL(char)
+	url := urls.CharFolder(char) + charINIFileName
 	if m, ok := a.charMetaCache[url]; ok {
 		// A settled entry is final. A stale in-flight marker lost its result on overflow: re-arm the fetch.
 		if m.done || time.Since(m.stamp) < charMetaRefetchAfter {
@@ -185,71 +186,81 @@ func (a *App) pollCharMeta() {
 	}
 }
 
-// remoteBlipFor is the courtroom's BlipNameFor callback: the speaker's blip set, and whether the fetch has settled.
-// known=false makes the courtroom hold the blip rather than default to "male".
-func (a *App) remoteBlipFor(char string) (string, bool) {
-	m := a.charMetaFor(char)
-	return m.blips, m.done
+// roomState is the session a room's lookups answer for. A room lives as long as its tab and runs while another tab
+// is on screen, so it must not read App's active session; s is its tab's. Rooms with no tab (replay, scene maker,
+// exports) leave s nil and read the state App points at.
+type roomState struct {
+	a *App
+	s *sessionState
 }
 
-// remoteChatSkinFor is the courtroom's ChatSkinFor callback, gated on the pref so skins off stops misc art fetches.
-func (a *App) remoteChatSkinFor(char string) string {
-	if !a.d.Prefs.Load().CharChatbox {
-		return ""
+func (r roomState) state() *sessionState {
+	if r.s != nil {
+		return r.s
 	}
-	return a.charMetaFor(char).chat
+	return r.a.sessionState
 }
 
-// remoteChatInkFor is the courtroom's ChatInkFor callback: the speaker's chatbox message and showname colours, from
-// the same char.ini fetch plus one follow-up of the chatbox's courtroom_fonts.ini.
-func (a *App) remoteChatInkFor(char string) (theme.RGB, bool, theme.RGB, bool) {
-	m := a.charMetaFor(char)
-	return m.chatMsgRGB, m.chatMsgHas, m.chatNameRGB, m.chatNameHas
-}
-
-// remoteIniShownameFor is the courtroom's IniShownameFor callback: AO2's get_showname for a speaker.
-//
-// known is done, never showname != "": an empty answer is a character with needs_showname=false that wants a
-// blank plate, and reading it as not fetched would put the folder name back.
-func (a *App) remoteIniShownameFor(char string) (string, bool) {
-	m := a.charMetaFor(char)
-	return m.showname, m.done
-}
+func (r roomState) meta(char string) charMeta { return r.a.charMetaFor(r.state().urls, char) }
 
 // roomBlipResolver implements courtroom.BlipResolver from the prefs (SFX mute, blip volume) and the char.ini cache.
-type roomBlipResolver struct{ a *App }
+type roomBlipResolver struct{ roomState }
 
 func (r roomBlipResolver) SFXMuted(name string) bool { return r.a.d.Prefs.Load().IsSFXMuted(name) }
 func (r roomBlipResolver) BlipVolumeFor(char string) int {
 	return r.a.d.Prefs.Load().BlipVolumeFor(char)
 }
+
+// BlipNameFor is the speaker's blip set, and whether the fetch has settled: known=false makes the courtroom hold
+// the blip rather than default to "male".
 func (r roomBlipResolver) BlipNameFor(char string) (string, bool) {
-	return r.a.remoteBlipFor(char)
+	m := r.meta(char)
+	return m.blips, m.done
 }
 
 // roomCharResolver implements courtroom.CharResolver from the char.ini cache (skin, ink, showname, realization).
-type roomCharResolver struct{ a *App }
+type roomCharResolver struct{ roomState }
 
-func (r roomCharResolver) ChatSkinFor(char string) string { return r.a.remoteChatSkinFor(char) }
+// ChatSkinFor is gated on the pref, so skins off stops misc art fetches.
+func (r roomCharResolver) ChatSkinFor(char string) string {
+	if !r.a.d.Prefs.Load().CharChatbox {
+		return ""
+	}
+	return r.meta(char).chat
+}
+
+// ChatInkFor is the speaker's chatbox message and showname colours, from the same char.ini fetch plus one follow-up
+// of the chatbox's courtroom_fonts.ini.
 func (r roomCharResolver) ChatInkFor(char string) (theme.RGB, bool, theme.RGB, bool) {
-	return r.a.remoteChatInkFor(char)
+	m := r.meta(char)
+	return m.chatMsgRGB, m.chatMsgHas, m.chatNameRGB, m.chatNameHas
 }
+
+// IniShownameFor is AO2's get_showname for a speaker. known is done, never showname != "": an empty answer is a
+// character with needs_showname=false that wants a blank plate, and reading it as not fetched would put the folder
+// name back.
 func (r roomCharResolver) IniShownameFor(char string) (string, bool) {
-	return r.a.remoteIniShownameFor(char)
+	m := r.meta(char)
+	return m.showname, m.done
 }
+
+// CustomRealizationFor is the char.ini realization as an SFX url, "" if none or no origin.
 func (r roomCharResolver) CustomRealizationFor(char string) string {
-	return r.a.overlayCustomRealizationFor(char)
+	urls := r.state().urls
+	name := r.meta(char).realization
+	if name == "" || urls.Origin() == "" {
+		return ""
+	}
+	return urls.SFX(name) // AssetType: SFX (per-character realization)
 }
 
 // roomAssetResolver implements courtroom.AssetResolver from the render/audio stores and the char.ini cache: effects
 // folder, overlay resolve, residency probes and the per-character scaling filter.
-type roomAssetResolver struct{ a *App }
+type roomAssetResolver struct{ roomState }
 
-func (r roomAssetResolver) EffectsFolderFor(char string) string {
-	return r.a.overlayEffectsFolderFor(char)
-}
+func (r roomAssetResolver) EffectsFolderFor(char string) string { return r.meta(char).effects }
 func (r roomAssetResolver) OverlayFor(name, folder string) (courtroom.OverlayResolved, bool) {
-	return r.a.overlayResolve(name, folder)
+	return r.a.overlayResolve(r.state().urls, name, folder)
 }
 func (r roomAssetResolver) SpriteReady(base string) bool   { return r.a.d.Store.Contains(base) }
 func (r roomAssetResolver) SceneryFile(base string) string { return r.a.d.Store.FileOf(base) }
@@ -260,36 +271,39 @@ func (r roomAssetResolver) SpritePlayable(base string) bool {
 	return r.a.d.Store.ContainsPlayable(base)
 }
 func (r roomAssetResolver) AudioReady(base string) bool { return r.a.d.Audio.HasChunk(base) }
+
+// SpriteScaling is the speaker's char.ini [Options] scaling= request; auto until the fetch lands, and the renderer's
+// geometry rule covers the gap.
 func (r roomAssetResolver) SpriteScaling(charName string) courtroom.ScalingMode {
-	return r.a.remoteScalingFor(charName)
+	return r.meta(charName).scaling
 }
 
 // envResolver implements courtroom.EnvResolver from the App: our side (pos dropdown or per-tab override), the
 // :shortcode: registry, and a no-op preanim-end stream (the App reads LastPreanimEnd instead).
-type envResolver struct {
-	a    *App
-	side func() string // nil = a.mySide
-}
+type envResolver struct{ roomState }
 
+// LocalSide is the room's player's position: the /pos override, else the default side.
 func (r envResolver) LocalSide() string {
-	if r.side != nil {
-		return r.side()
+	if side := r.state().sidePref; side != "" {
+		return side
 	}
-	return r.a.mySide()
+	return defaultSide
 }
 func (r envResolver) InlineEmote(stem string) (string, bool)  { return inlineEmoteFor(stem) }
 func (r envResolver) OnPreanimEnd(courtroom.PreanimEndReason) {}
 
 // wireRoomCharMeta attaches the char.ini lookups, asset/overlay engine and local env to a room, so a room behaves
 // identically in every mode. Its one caller is App.newRoom (newroom.go); construction and wiring are one step.
-func (a *App) wireRoomCharMeta(room *courtroom.Courtroom) {
+// s is the tab the room belongs to, nil for a room with none.
+func (a *App) wireRoomCharMeta(room *courtroom.Courtroom, s *sessionState) {
 	if room == nil {
 		return
 	}
-	room.Blips = roomBlipResolver{a}
-	room.Chars = roomCharResolver{a}
-	room.Assets = roomAssetResolver{a}
-	room.Env = envResolver{a: a}
+	rs := roomState{a: a, s: s}
+	room.Blips = roomBlipResolver{rs}
+	room.Chars = roomCharResolver{rs}
+	room.Assets = roomAssetResolver{rs}
+	room.Env = envResolver{rs}
 }
 
 // iniIdleAnimFor answers what pose a character stands in: its first [Emotions] anim (courtroom.CharINI.IdleAnim),
@@ -302,16 +316,8 @@ func (a *App) wireRoomCharMeta(room *courtroom.Courtroom) {
 // It returns a name, not a URL: the caller mints it through urls.Emote + urls.EmoteAlts and PrefetchChain, which
 // know AO2-Client's two spellings ((a)X and bare X, CharLayer::load_image).
 func (a *App) iniIdleAnimFor(char, fallback string) string {
-	if idle := a.charMetaFor(char).idle; idle != "" {
+	if idle := a.charMetaFor(a.urls, char).idle; idle != "" {
 		return idle
 	}
 	return fallback
-}
-
-// remoteScalingFor is the courtroom's SpriteScaling callback: the speaker's char.ini [Options] scaling= request,
-// from the same cache and fetch as blips and skins.
-//
-// Auto until the fetch lands; the renderer's geometry rule covers the gap.
-func (a *App) remoteScalingFor(char string) courtroom.ScalingMode {
-	return a.charMetaFor(char).scaling
 }

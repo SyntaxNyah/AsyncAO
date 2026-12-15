@@ -39,7 +39,7 @@ func TestTwoTabsOnOneServerGetTwoLogSessions(t *testing.T) {
 	a.sess = courtroom.NewOfflineSession("Phoenix")
 
 	// Park tab one and open tab two on the SAME server.
-	a.tabs = append(a.tabs, &courtTab{})
+	a.tabs = append(a.tabs, &courtTab{state: a.sessionState})
 	a.activeTab = 0
 	a.parkActive()
 	second := a.logSession

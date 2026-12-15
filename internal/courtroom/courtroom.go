@@ -371,6 +371,11 @@ type Courtroom struct {
 	blipAt []time.Duration
 	// isSilenced is set by Silence until the next Update.
 	isSilenced bool
+	// view is what the room shows (view.go); audible is the sink its sounds go to when it is audible, and hidden what
+	// arrived while it was hidden.
+	view    View
+	audible AudioSink
+	hidden  hiddenScene
 
 	// overlayPending is the one deferred screen-effect request, re-asked on Update until it lands or expires.
 	overlayPending overlayPendingFX
@@ -437,6 +442,7 @@ func NewCourtroom(urls URLBuilder, m *media.Manager, pin ScenePinner, sess *Sess
 		pin:        pin,
 		sess:       sess,
 		audio:      audio,
+		audible:    audio,
 		sfx:        NopSound{},
 		blips:      NopSound{},
 		Typewriter: NewTypewriter(),
@@ -524,6 +530,9 @@ func (c *Courtroom) CurrentShout() string {
 }
 
 func (c *Courtroom) HandleEvent(ev Event) {
+	if c.keepHidden(ev) {
+		return
+	}
 	switch ev.Kind {
 	case EventMessage:
 		c.enqueue(ev.Message)

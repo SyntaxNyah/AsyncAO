@@ -210,8 +210,55 @@ type App struct {
 	helpScroll         int32 // ScreenServerHelp scroll position
 
 	// --- the active server session (every per-server field) ---
-	// sessionState is embedded so the whole session parks and restores as one struct move on tab switch.
-	sessionState
+	// sessionState is the active tab's state, shared with its courtTab: a switch points at another tab's state
+	// instead of copying, and resetSessionState makes a new one rather than writing over a tab's.
+	*sessionState
+
+	// --- the last drawn frame: one window, whichever tab's state a pass points at ---
+	// lastInputAt is the most recent SDL input event (frame pacing holds full rate after it).
+	lastInputAt time.Time
+	// lastMotionAt is the most recent bare pointer motion; it holds full rate only through motionInputGrace.
+	lastMotionAt time.Time
+	// drawnGen is the texture-store generation at the last drawn frame; a mismatch means a redraw is due.
+	drawnGen uint64
+	// drawnCaretOn is the caret blink state at the last drawn frame; a flip schedules a redraw.
+	drawnCaretOn bool
+	// drawnOverlayGen is Scene.Overlay.Gen at the last frame that drew the stage or saw the trigger from Background.
+	// A screen effect armed while the loop is parked has no draw site, so the Gen bump wakes it.
+	drawnOverlayGen uint32
+	// drawnScreen is the screen at the last Frame; noteScreenTransition compares against it to close hover-preview
+	// state on a screen switch. The same edge detects lobby entry for the master-list auto-refresh.
+	drawnScreen Screen
+	// frameAnimChrome is set via NoteAnimating when a draw pass renders a self-driven timed UI animation outside the
+	// viewport's schedule. drawnAnimChrome is the last frame's value: while true, frames keep coming.
+	frameAnimChrome bool
+	drawnAnimChrome bool
+	// What this frame drew where, for a partial redraw of the next: frameStages counts the courtroom stage draws and
+	// frameStageRect holds the last; frameChat holds everything the chatbox drew into, and frameChatDrawn says it drew
+	// at all; frameChatRotated marks a rotated skin, whose corners reach past its rect; frameDebug is the F8 panel.
+	frameStages      int
+	frameStageRect   sdl.Rect
+	frameChat        sdl.Rect
+	frameChatDrawn   bool
+	frameChatRotated bool
+	frameDebug       sdl.Rect
+	frameDebugDrawn  bool
+	// The last drawn frame's regions. stageRectOK is false when it drew no stage, several, a pinned tab beside it, or a
+	// stage that moved; chatRect holds every place the chatbox drew since the stage last moved, and chatRectOK is false
+	// before it first draws there and after a rotated one; debugRectOK is false when the F8 panel was closed.
+	stageRect   sdl.Rect
+	stageRectOK bool
+	chatRect    sdl.Rect
+	chatRectOK  bool
+	debugRect   sdl.Rect
+	debugRectOK bool
+	// frameDemandPending is set when a draw pass leaves a demand-streamed emote cell blank; drawnDemandPending is the
+	// last frame's value and asks for another frame, so demandAsset keeps asking. A batch of
+	// 404s uploads nothing and bumps no generation, so nothing else would wake it.
+	frameDemandPending bool
+	drawnDemandPending bool
+	// winW/winH are the logical window size Frame was last given, for deep draw helpers that need bounds.
+	winW, winH int32
 
 	// --- global per-frame budgets / transient UI not tied to a server ---
 	iconAskBudget int // per-frame icon demand allowance, reset each Frame

@@ -9,7 +9,7 @@ import (
 // A zero App is enough here: slotRect touches only classicOv + classicEdit.
 
 func TestSlotRectOverrideAndDefault(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	def := sdl.Rect{X: 10, Y: 20, W: 100, H: 80}
 	const w, h = 1000, 500
 
@@ -31,7 +31,7 @@ func TestSlotRectOverrideAndDefault(t *testing.T) {
 // TestSlotNoAlloc pins the hard rule: the render path (no edit mode) allocates
 // nothing, even with an override present (the worst case runs fracToRect).
 func TestSlotNoAlloc(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	def := sdl.Rect{X: 1, Y: 2, W: 300, H: 200}
 	const w, h = 800, 600
 	a.classicOv = map[string][4]float64{
@@ -181,7 +181,7 @@ func TestCloneClassicOvNoAlias(t *testing.T) {
 
 // TestPushClassicUndoCap pins the bounded history (hard rule 4).
 func TestPushClassicUndoCap(t *testing.T) {
-	var a App
+	a := *withSession(&App{})
 	for i := 0; i < layoutUndoCap+10; i++ {
 		a.pushClassicUndo()
 	}

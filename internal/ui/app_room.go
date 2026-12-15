@@ -25,50 +25,69 @@ func (a *App) dropRoom() {
 	}
 }
 
-// buildRoom rebuilds the courtroom from session state, keeping iniChar and sidePref so a tab keeps its iniswap and /pos.
-// hpPrev re-arms at the current bars because background tabs apply HP without the penalty sound.
+// buildRoom builds the active tab's courtroom from session state, keeping iniChar and sidePref so a tab keeps its
+// iniswap and /pos. hpPrev re-arms at the current bars because background tabs apply HP without the penalty sound.
 func (a *App) buildRoom() {
 	if a.sess == nil {
 		return
 	}
 	a.dropRoom()
-	a.room = a.newRoom(a.urls, a.sess, a.d.Audio) // construction IS wiring (newroom.go): char.ini callbacks, the overlay engine, the visual prefs
-	// Apply this server's volume profile before the music below is re-seeded.
-	a.applyAudioVolumes()
-	a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
-	a.d.Viewport.OnPreanimStart = a.room.NotifyPreanimStarted // extend the fallback for long decoded preanims (phase-guarded — safe if a preview later shares this viewport)
-	// Must track the room owning the on-screen sprite, like OnPreanimDone: NotifyFrameShown has no stale check,
-	// so a replay sprite's frames would otherwise fire SFX from the live room's trigger table.
-	a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown
-	if a.sess.Background != "" {
-		a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: a.sess.Background})
-	}
-	// The viewport is App-global and its scenery is sticky until the new background is resident, so without this
-	// a tab switch keeps painting the previous tab's background. A brief blank beats the wrong background.
-	a.d.Viewport.RebindScenery(a.room.Scene.BackgroundBase, a.room.Scene.DeskBase)
-	// The track was announced before this room existed, so without this the music stays silent on entry.
-	if a.sess.MusicTrack != "" {
-		// Must precede the resume: applyTimingToRoom runs later, and NewCourtroom's default is streaming on.
-		a.room.StreamMusic = a.d.Prefs.Load().MusicStreaming
-		a.resumeActiveTabMusic()
-	}
-	a.applyTimingToRoom()
-	a.pushRealizationToRoom()
-	// Re-stage the last IC message settled so a rebuilt room is not blank. After applyTimingToRoom on purpose:
-	// begin() bakes ForceCharNames, HideSpriteStyles and ReduceMotion into the scene.
-	if m := a.stageRestoreMsg(); m != nil {
-		a.room.RestoreMessage(m)
-	}
+	a.room = a.newRoom(a.urls, a.sess, a.d.Audio, a.sessionState) // construction IS wiring (newroom.go): char.ini callbacks, the overlay engine, the visual prefs
+	// Seeded hidden: setting it audible below stages the background and last message settled, after the timing and
+	// visual prefs are on it (begin() bakes ForceCharNames, HideSpriteStyles and ReduceMotion into the scene).
+	a.room.SetView(courtroom.ViewHidden)
+	seedRoom(a.room, a.sess, a.serverKey, a.ignoreSpeaker)
+	a.putRoomOnScreen()
 	a.d.Prefs.RememberServerChar(a.serverKey, a.myCharName())
-	// Court extras are per room; the penalty sound tracking restarts from the session's current bar values.
-	a.wtceName, a.testimonyOn = "", false
-	a.hpPrev = [2]int{a.sess.HPDef, a.sess.HPPro}
+	// Court extras are per room.
+	a.wtceName = ""
 	a.showModcall, a.modReason = false, ""
 	a.showEvid, a.evidEditing, a.evidPresent, a.evidIdx = false, false, false, -1
 	a.evidPresentImage = ""
 	a.evidCtxMenu = false
 	a.evidAsk = nil
 	a.evShowImg = ""
+	a.enterRoomScreen()
+}
+
+// showRoom puts the active tab's room back on screen after a switch, with whatever arrived while it was hidden; a
+// tab that has none yet gets one built. Panels and the evidence box stay as the player left them.
+func (a *App) showRoom() {
+	if a.room == nil {
+		a.buildRoom()
+		return
+	}
+	a.putRoomOnScreen()
+	a.enterRoomScreen()
+}
+
+// putRoomOnScreen makes the active tab's room the audible one on the main viewport, with this server's volumes and
+// music. hpPrev re-arms at the current bars because background tabs apply HP without the penalty sound.
+func (a *App) putRoomOnScreen() {
+	// Apply this server's volume profile before the music below is re-seeded.
+	a.applyAudioVolumes()
+	a.applyTimingTo(a.room)
+	a.pushRealizationToRoom()
+	a.room.SetView(courtroom.ViewAudible)
+	a.d.Viewport.OnPreanimDone = a.room.NotifyPreanimDone
+	a.d.Viewport.OnPreanimStart = a.room.NotifyPreanimStarted // extend the fallback for long decoded preanims (phase-guarded — safe if a preview later shares this viewport)
+	// Must track the room owning the on-screen sprite, like OnPreanimDone: NotifyFrameShown has no stale check,
+	// so a replay sprite's frames would otherwise fire SFX from the live room's trigger table.
+	a.d.Viewport.OnFrameShown = a.room.NotifyFrameShown
+	// The viewport is App-global and its scenery is sticky until the new background is resident, so without this
+	// a tab switch keeps painting the previous tab's background. A brief blank beats the wrong background.
+	a.d.Viewport.RebindScenery(a.room.Scene.BackgroundBase, a.room.Scene.DeskBase)
+	// The track was announced before this room existed or while it was hidden, so without this the music stays
+	// silent.
+	if a.sess.MusicTrack != "" {
+		a.room.StreamMusic = a.d.Prefs.Load().MusicStreaming
+		a.resumeActiveTabMusic()
+	}
+	a.hpPrev = [2]int{a.sess.HPDef, a.sess.HPPro}
+}
+
+// enterRoomScreen shows the courtroom screen for the active tab's room.
+func (a *App) enterRoomScreen() {
 	a.screen = ScreenCourtroom
 	a.loadCharINI()
 	a.updatePresence()         // character (and server) just became known
@@ -76,17 +95,26 @@ func (a *App) buildRoom() {
 	a.rebuildLiveRoster()      // seed the live player list from the handshake's CharsCheck
 }
 
-// stageRestoreMsg returns the last IC message to re-stage, or nil to stay blank if the active tab ignores its speaker.
-// The session keeps only one message, so an ignored last speaker restores blank rather than an earlier line.
-func (a *App) stageRestoreMsg() *protocol.ChatMessage {
-	if a.sess == nil {
-		return nil
+// seedRoom gives a new, hidden room what its session already knows: the background, the track and the last message,
+// unless its speaker is ignored on serverKey. Showing the room stages them.
+func seedRoom(room *courtroom.Courtroom, sess *courtroom.Session, serverKey string, ignored func(string, *protocol.ChatMessage) bool) {
+	if sess.Background != "" {
+		room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: sess.Background})
 	}
-	m := a.sess.LastIC
-	if m == nil || a.ignoreSpeaker(m) {
-		return nil
+	if sess.MusicTrack != "" {
+		room.HandleEvent(courtroom.Event{Kind: courtroom.EventMusic, Text: sess.MusicTrack, Loop: true}) // #15 loop default
 	}
-	return m
+	if m := sess.LastIC; m != nil && !ignored(serverKey, m) {
+		room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: m})
+	}
+}
+
+// feedBackgroundRoom hands a background tab's event to its room, which keeps it hidden or, pinned, plays it silently.
+// handleTabEvent has already kept ignored speakers out.
+func (a *App) feedBackgroundRoom(s *sessionState, ev courtroom.Event) {
+	if s.room != nil {
+		s.room.HandleEvent(ev)
+	}
 }
 
 // A pinned background tab renders as a floating second client window over the primary courtroom.
@@ -112,11 +140,18 @@ func (a *App) splitActive() bool {
 		a.splitTab.state.sess != nil && !a.splitTab.dead
 }
 
-// clearSplit closes the floating client, keeping the viewport for reuse; this tab alone owns its chat raster.
+// clearSplit closes the floating client, keeping the viewport for reuse; this tab alone owns its chat raster. Its
+// room goes back to hidden, as a background tab's.
 func (a *App) clearSplit() {
 	if a.splitTab != nil && a.splitTab.state.msRaster != nil {
 		a.splitTab.state.msRaster.Destroy()
 		a.splitTab.state.msRaster = nil
+	}
+	if a.splitRoom != nil {
+		a.splitRoom.SetView(courtroom.ViewHidden)
+	}
+	if a.splitVP != nil {
+		a.splitVP.OnPreanimDone, a.splitVP.OnPreanimStart, a.splitVP.OnFrameShown = nil, nil, nil
 	}
 	a.splitTab, a.splitRoom = nil, nil
 	if a.ctx != nil && a.ctx.focusID == "ic-split" {
@@ -176,30 +211,21 @@ func (a *App) pinToSplit(t *courtTab) {
 	a.splitTab = t
 	// The split row cache is keyed by the pinned session's icLogSeq, which can collide across tabs.
 	a.splitPinEpoch++
-	// NopAudio keeps the pane silent; newRoom gives it the same overlay engine as every other room.
-	a.splitRoom = a.newRoom(t.state.urls, t.state.sess, courtroom.NopAudio{})
-	// The pane is a different server's session, so a wiping BN must re-scene at that tab's side, not a.mySide.
-	a.splitRoom.Env = envResolver{a: a, side: func() string {
-		if t.state.sidePref != "" {
-			return t.state.sidePref
-		}
-		return defaultSide
-	}}
+	// The pane shows the tab's own room, silent; a tab that never entered the court gets one, seeded from its session.
+	if t.state.room == nil {
+		t.state.room = a.newRoom(t.state.urls, t.state.sess, a.d.Audio, t.state)
+		a.applyTimingTo(t.state.room)
+		t.state.room.SetView(courtroom.ViewHidden)
+		seedRoom(t.state.room, t.state.sess, t.state.serverKey, a.ignoreSpeaker)
+	}
+	a.splitRoom = t.state.room
+	a.splitRoom.SetView(courtroom.ViewSilent)
 	a.splitVP.OnPreanimDone = a.splitRoom.NotifyPreanimDone
 	a.splitVP.OnPreanimStart = a.splitRoom.NotifyPreanimStarted
-	a.splitVP.OnFrameShown = a.splitRoom.NotifyFrameShown              // #17 (NopAudio here → shake/flash only; sfx is silent for the pinned view)
+	a.splitVP.OnFrameShown = a.splitRoom.NotifyFrameShown              // #17 (silent view → shake/flash only)
 	a.clientZoom, a.clientPanX, a.clientPanY = clientZoomMin, 0.5, 0.5 // fresh pin starts at fit
-	if t.state.sess.Background != "" {
-		a.splitRoom.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: t.state.sess.Background})
-	}
 	// The split viewport is reused across pins, so without this its sticky scenery keeps the previous tab's background.
 	a.splitVP.RebindScenery(a.splitRoom.Scene.BackgroundBase, a.splitRoom.Scene.DeskBase)
-	if t.state.sess.MusicTrack != "" {
-		a.splitRoom.HandleEvent(courtroom.Event{Kind: courtroom.EventMusic, Text: t.state.sess.MusicTrack, Loop: true}) // NopAudio: silent (#15 loop default)
-	}
-	// Unfiltered on purpose: the live pump routes this tab's events to splitRoom without the ignore check,
-	// which keys on the active tab's server anyway.
-	a.splitRoom.RestoreMessage(t.state.sess.LastIC)
 }
 
 // placeClientAt centres the floating client under (mx,my), for dropping a torn-off tab.
@@ -284,7 +310,7 @@ func (a *App) drawClientBody(r sdl.Rect) {
 	logTop := stage.Y + stage.H + 3
 	logRect := sdl.Rect{X: r.X, Y: logTop, W: r.W, H: inputRow.Y - logTop}
 	c.Fill(sdl.Rect{X: logRect.X, Y: logRect.Y - 2, W: logRect.W, H: 1}, ColPanelHi) // rule above the log
-	a.drawSplitLog(logRect, &a.splitTab.state)
+	a.drawSplitLog(logRect, a.splitTab.state)
 	a.drawSplitInput(inputRow)
 }
 
@@ -434,7 +460,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	_ = c.Ren.SetDrawColor(0, 0, 0, 255)
 	_ = c.Ren.Clear()
 
-	// msRaster lives in sessionState, so the swap gives the pass its own; a copy would double-free on clearSplit.
+	// msRaster lives in sessionState, so pointing at the pinned tab's state gives the pass that tab's own.
 	savedSess := a.sessionState
 	savedVP := a.d.Viewport
 	savedScreen := a.screen // view-only pass must not change the primary's screen…
@@ -444,17 +470,14 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	savedSeqLen := len(c.fieldSeq)
 	in := a.snapshotInput() // …focus order, or handle any input
 
-	a.sessionState = a.splitTab.state // promotes a.sess / a.icInput / a.emote* / msRaster … to the pinned tab
-	a.room = a.splitRoom              // drive the pinned LIVE room (a parked tab's sessionState.room is nil)
+	a.sessionState = a.splitTab.state // promotes a.sess / a.room / a.icInput / a.emote* / msRaster … to the pinned tab
 	a.d.Viewport = a.splitVP
 	a.pinnedPass = true
 
 	a.drawCourtroom(w, h)
 
 	a.pinnedPass = false
-	a.room = nil                      // a parked tab keeps no room — don't persist splitRoom into its slot
-	a.splitTab.state = a.sessionState // capture emote/scroll/raster/etc. side effects of the view-only pass
-	a.sessionState = savedSess        // restores a.room + a.sess + msRaster + everything promoted
+	a.sessionState = savedSess // back to the primary; the pass's side effects stayed on the pinned tab's state
 	a.d.Viewport = savedVP
 	a.screen = savedScreen
 	c.tipText = savedTip
@@ -522,7 +545,7 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	c := a.ctx
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, ColPanelHi) // rule above the input
 	box := sdl.Rect{X: r.X + 6, Y: r.Y + 5, W: r.W - 12, H: r.H - 10}
-	s := &a.splitTab.state
+	s := a.splitTab.state
 	primary, emoji := a.icFieldFonts(s.icInput)
 	var send bool
 	s.icInput, send = c.TextFieldEmoji("ic-split", box, s.icInput, "Chat in the pinned server — click to focus", primary, emoji)
@@ -533,7 +556,7 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	}
 }
 
-// sendICSplit sends on the pinned server by swapping its state into the embedded sessionState around sendIC.
+// sendICSplit sends on the pinned server by pointing App at the pinned tab's state around sendIC.
 // sendIC and its helpers never touch a.room; this is synchronous, so no frame or tab pump can interleave.
 func (a *App) sendICSplit() {
 	if a.splitTab == nil {
@@ -541,9 +564,8 @@ func (a *App) sendICSplit() {
 	}
 	savedFocus := a.ctx.focusID
 	saved := a.sessionState
-	a.sessionState = a.splitTab.state
+	a.sessionState = a.splitTab.state // cleared input, lastSent* markers and the rate-limit stamp land on the pinned tab
 	a.sendIC()
-	a.splitTab.state = a.sessionState // capture cleared input, lastSent* markers, emote roll, rate-limit stamp
 	a.sessionState = saved
 	// sendIC's random-emote path refocuses "ic"; keep the caret in the pinned pane.
 	if savedFocus == "ic-split" {
@@ -629,42 +651,42 @@ func (a *App) vpSpriteLoadMode() int {
 	return mode
 }
 
-// applyTimingToRoom pushes the persisted prefs into the live courtroom; the crawl applies from the next message.
-func (a *App) applyTimingToRoom() {
-	if a.room == nil {
+// applyTimingTo pushes the persisted prefs into a room; the crawl applies from the next message.
+func (a *App) applyTimingTo(room *courtroom.Courtroom) {
+	if room == nil {
 		return
 	}
 	crawlMs, stayMs, _ := a.d.Prefs.Load().Timing()
-	a.room.Typewriter.Interval = time.Duration(crawlMs) * time.Millisecond
-	a.room.TextStay = time.Duration(stayMs) * time.Millisecond
-	a.room.Typewriter.BlipRate, a.room.Typewriter.BlipOnSpaces = a.d.Prefs.Load().BlipTyping() // #7: blip cadence + skip-whitespace
-	a.room.CatchUp, a.room.CatchUpThreshold = a.d.Prefs.Load().CatchUp()
-	a.room.SpriteWait = a.d.Prefs.Load().SpriteLoadModeVal == config.SpriteLoadWait              // "Hold the message": hold until its speaker sprite decodes
-	a.room.SpriteWaitTimeout = time.Duration(a.d.Prefs.Load().SpriteWaitMs()) * time.Millisecond // its user-tunable hold cap
+	room.Typewriter.Interval = time.Duration(crawlMs) * time.Millisecond
+	room.TextStay = time.Duration(stayMs) * time.Millisecond
+	room.Typewriter.BlipRate, room.Typewriter.BlipOnSpaces = a.d.Prefs.Load().BlipTyping() // #7: blip cadence + skip-whitespace
+	room.CatchUp, room.CatchUpThreshold = a.d.Prefs.Load().CatchUp()
+	room.SpriteWait = a.d.Prefs.Load().SpriteLoadModeVal == config.SpriteLoadWait              // "Hold the message": hold until its speaker sprite decodes
+	room.SpriteWaitTimeout = time.Duration(a.d.Prefs.Load().SpriteWaitMs()) * time.Millisecond // its user-tunable hold cap
 	if a.d.Prefs.Load().SpriteLoadModeVal == config.SpriteLoadHoldPrev {
-		a.room.SpriteWait, a.room.SpriteWaitTimeout = true, webAOSpriteHold
+		room.SpriteWait, room.SpriteWaitTimeout = true, webAOSpriteHold
 	}
-	a.room.SpriteWaitPair = a.d.Prefs.Load().SpriteWaitPair                                // strictness: gate on the pair partner too
-	a.room.SpriteWaitPreanim = a.d.Prefs.Load().SpriteWaitPreanim                          // strictness: gate on the preanim too
-	a.room.SequentialWait = a.d.Prefs.Load().SpriteLoadModeVal == config.SpriteLoadDefault // "Default": wait for every asset a message presents
-	a.room.ShoutBypassQueue = a.d.Prefs.Load().ShoutBypassQueue                            // AO2 parity: shouts skip the queue (toggleable)
-	a.room.ShoutDuration = courtroom.DefaultShoutDuration                                  // core-timing knobs: 0 = the canonical defaults
+	room.SpriteWaitPair = a.d.Prefs.Load().SpriteWaitPair                                // strictness: gate on the pair partner too
+	room.SpriteWaitPreanim = a.d.Prefs.Load().SpriteWaitPreanim                          // strictness: gate on the preanim too
+	room.SequentialWait = a.d.Prefs.Load().SpriteLoadModeVal == config.SpriteLoadDefault // "Default": wait for every asset a message presents
+	room.ShoutBypassQueue = a.d.Prefs.Load().ShoutBypassQueue                            // AO2 parity: shouts skip the queue (toggleable)
+	room.ShoutDuration = courtroom.DefaultShoutDuration                                  // core-timing knobs: 0 = the canonical defaults
 	if ms := a.d.Prefs.Load().ShoutDurationMsVal; ms != 0 {
-		a.room.ShoutDuration = time.Duration(ms) * time.Millisecond
+		room.ShoutDuration = time.Duration(ms) * time.Millisecond
 	}
-	a.room.PreanimTimeout = courtroom.DefaultPreanimTimeout
+	room.PreanimTimeout = courtroom.DefaultPreanimTimeout
 	if ms := a.d.Prefs.Load().PreanimTimeoutMsVal; ms != 0 {
-		a.room.PreanimTimeout = time.Duration(ms) * time.Millisecond
+		room.PreanimTimeout = time.Duration(ms) * time.Millisecond
 	}
-	a.room.QueueCap = courtroom.DefaultQueueCap // 0-pref = the canonical depth; always assigned so a nuke-reset restores it
+	room.QueueCap = courtroom.DefaultQueueCap // 0-pref = the canonical depth; always assigned so a nuke-reset restores it
 	if n := a.d.Prefs.Load().ICQueueCapVal; n != 0 {
-		a.room.QueueCap = n
+		room.QueueCap = n
 	}
-	a.room.CatchUpLinger = time.Duration(a.d.Prefs.Load().CatchUpLingerMsVal) * time.Millisecond
+	room.CatchUpLinger = time.Duration(a.d.Prefs.Load().CatchUpLingerMsVal) * time.Millisecond
 	// Shared with newRoom, which seeds every other room from it, so there is one definition of what a room shows.
-	a.applyVisualPrefsToRoom(a.room)
-	a.room.AdditiveText = a.d.Prefs.Load().AdditiveText  // #14 2.8 additive: honor incoming ADDITIVE=1 append (default ON)
-	a.room.StreamMusic = a.d.Prefs.Load().MusicStreaming // §1.3: OFF = never fetch a /play track (Now-Playing still tracks it)
+	a.applyVisualPrefsToRoom(room)
+	room.AdditiveText = a.d.Prefs.Load().AdditiveText  // #14 2.8 additive: honor incoming ADDITIVE=1 append (default ON)
+	room.StreamMusic = a.d.Prefs.Load().MusicStreaming // §1.3: OFF = never fetch a /play track (Now-Playing still tracks it)
 }
 
 // applyMusicStreaming persists the streaming toggle and pushes it to the room; off stops the current track at once.
@@ -1074,9 +1096,12 @@ func (a *App) pollCharINI() {
 		// charDefaultSide is AO2's default_side (courtroom.cpp:4723), set even when empty to not survive an iniswap.
 		side := strings.ToLower(strings.TrimSpace(res.ini.Side))
 		a.charDefaultSide = side
-		if side != "" {
+		// AO2 takes the side from char.ini when the character or iniswap changes (update_character). A reload of the
+		// character whose char.ini already set it, as coming back to a tab does, keeps the player's /pos (#141).
+		if side != "" && res.char != a.sideFromINI {
 			a.sidePref = side
 		}
+		a.sideFromINI = res.char
 		a.charBlips = res.ini.Blips
 		// Custom shout menu: the base "custom" entry (renamed by custom_name) plus the named 2.10 interjections.
 		a.customShouts = res.ini.CustomShouts

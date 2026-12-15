@@ -421,7 +421,7 @@ func (a *App) startSceneExport(scene *sceneRecording, name string, kind exportKi
 	}
 	// Constructed and wired through newroom.go so the export room gets the screen-effect resolver the comic asks for
 	// below.
-	room := a.newRoom(courtroom.NewURLBuilder(scene.Origin), nil, audio)
+	room := a.newRoom(courtroom.NewURLBuilder(scene.Origin), nil, audio, nil)
 	room.Typewriter.Interval, room.TextStay = a.replayTiming()
 	room.CatchUp = false
 	// Post-construction override (newroom.go): export the authored effects, not the viewer's accessibility pref,

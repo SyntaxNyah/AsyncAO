@@ -202,7 +202,7 @@ func TestACharINIOnTheWireReachesTheIdleCache(t *testing.T) {
 	// The MISS is the trigger: charMetaFor plants the in-flight marker and fires
 	// exactly one fetch. Nothing is known yet, which is the window the seam's
 	// optimistic fallback covers.
-	if m := a.charMetaFor("Beatrice"); m.done {
+	if m := a.charMetaFor(a.urls, "Beatrice"); m.done {
 		t.Fatal("the cache answered `done` before any fetch ran — the miss path never fired")
 	}
 	if got := a.iniIdleAnimFor("Beatrice", ghostFallbackEmote); got != ghostFallbackEmote {
@@ -211,7 +211,7 @@ func TestACharINIOnTheWireReachesTheIdleCache(t *testing.T) {
 
 	// …and the answer lands through pollCharMeta, the one production door.
 	deadline := time.Now().Add(charINIGateTimeout)
-	for !a.charMetaFor("Beatrice").done {
+	for !a.charMetaFor(a.urls, "Beatrice").done {
 		if time.Now().After(deadline) {
 			t.Fatalf("the char.ini fetch never landed in %v — nothing downstream of this can be trusted", charINIGateTimeout)
 		}
@@ -225,7 +225,7 @@ func TestACharINIOnTheWireReachesTheIdleCache(t *testing.T) {
 			"and its answer never reached the cache the preview reads", got, "HSmug")
 	}
 	// The same mapping, one field over: the showname had the identical hole.
-	if got, known := a.remoteIniShownameFor("Beatrice"); !known || got != "The Golden Witch" {
+	if got, known := (roomCharResolver{roomState{a: a}}).IniShownameFor("Beatrice"); !known || got != "The Golden Witch" {
 		t.Errorf("the fetched showname = %q (known=%v), want %q — the parse→cache mapping is "+
 			"dropping fields on the floor", got, known, "The Golden Witch")
 	}

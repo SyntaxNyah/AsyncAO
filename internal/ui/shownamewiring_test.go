@@ -22,7 +22,7 @@ import (
 func TestEveryRoomGetsTheShownameRung(t *testing.T) {
 	a := testTabApp(t)
 	room := &courtroom.Courtroom{}
-	a.wireRoomCharMeta(room)
+	a.wireRoomCharMeta(room, nil)
 	if room.Chars == nil {
 		t.Fatal("wireRoomCharMeta leaves Chars nil — the name plate cannot reach the " +
 			"char.ini showname and every showname-less message wears its folder name")
@@ -34,7 +34,7 @@ func TestEveryRoomGetsTheShownameRung(t *testing.T) {
 		t.Error("wireRoomCharMeta dropped one of the char.ini callbacks the showname rung shares its fetch with")
 	}
 	// nil room is a no-op, not a panic (the guard every wire* helper keeps).
-	a.wireRoomCharMeta(nil)
+	a.wireRoomCharMeta(nil, nil)
 }
 
 // TestShownameRungIsUnknownUntilTheFetchLands pins the streaming contract the
@@ -54,22 +54,22 @@ func TestShownameRungIsUnknownUntilTheFetchLands(t *testing.T) {
 	// contract instead of starting a network goroutine.
 	a.charMetaCache = map[string]charMeta{url: {}}
 
-	if name, known := a.remoteIniShownameFor("Phoenix"); known {
+	if name, known := (roomCharResolver{roomState{a: a}}).IniShownameFor("Phoenix"); known {
 		t.Fatalf("an unfetched character answered %q as KNOWN", name)
 	}
-	if got := courtroom.DisplayName(&protocol.ChatMessage{CharName: "Phoenix"}, false, a.remoteIniShownameFor); got != "Phoenix" {
+	if got := courtroom.DisplayName(&protocol.ChatMessage{CharName: "Phoenix"}, false, roomCharResolver{roomState{a: a}}.IniShownameFor); got != "Phoenix" {
 		t.Errorf("unresolved chain = %q, want the folder name", got)
 	}
 
 	// A settled fetch that resolved to a real name.
 	a.charMetaCache[url] = charMeta{showname: "Nick", done: true}
-	if name, known := a.remoteIniShownameFor("Phoenix"); !known || name != "Nick" {
+	if name, known := (roomCharResolver{roomState{a: a}}).IniShownameFor("Phoenix"); !known || name != "Nick" {
 		t.Fatalf("resolved rung = (%q, %v), want (\"Nick\", true)", name, known)
 	}
 
 	// A settled fetch whose answer is a deliberate BLANK (needs_showname=false).
 	a.charMetaCache[a.charINIURL("Narration")] = charMeta{showname: "", done: true}
-	name, known := a.remoteIniShownameFor("Narration")
+	name, known := (roomCharResolver{roomState{a: a}}).IniShownameFor("Narration")
 	if !known {
 		t.Fatal("a needs_showname=false character reads as UNKNOWN — `known` is testing the " +
 			"string instead of the fetch, so a blank plate becomes a folder name")

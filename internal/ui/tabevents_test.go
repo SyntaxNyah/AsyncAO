@@ -1,0 +1,75 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+)
+
+const tabEventsServer = "wss://behind.example"
+
+// behindTab is a tab behind the screen on tabEventsServer, with a session that knows two characters.
+func behindTab(t *testing.T) (*App, *courtTab) {
+	t.Helper()
+	a := testTabApp(t)
+	sess := courtroom.NewOfflineSession("Phoenix", "Edgeworth")
+	tab := &courtTab{state: &sessionState{serverName: "Behind", serverKey: tabEventsServer, sess: sess}}
+	a.tabs = append(a.tabs, tab)
+	return a, tab
+}
+
+// A player ignored on a tab's server is ignored there whether the tab is on screen or not.
+func TestATabBehindTheScreenIgnoresItsIgnoredPlayers(t *testing.T) {
+	a, tab := behindTab(t)
+	a.d.Prefs.SetServerIgnored(tabEventsServer, []string{"Edgeworth"})
+	msg := &protocol.ChatMessage{CharName: "Edgeworth", Message: "Objection!"}
+	if a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg}) {
+		t.Error("an ignored speaker's message went on to the room")
+	}
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "Edgeworth", Text: "hi"})
+	if len(tab.state.icLog) != 0 || len(tab.state.oocLog) != 0 || tab.unread != 0 {
+		t.Fatalf("an ignored player reached a tab behind the screen: ic %d ooc %d unread %d",
+			len(tab.state.icLog), len(tab.state.oocLog), tab.unread)
+	}
+}
+
+// Server notices, mutes and logins are logged by a tab behind the screen too, and a notice counts as unread.
+func TestATabBehindTheScreenLogsServerLines(t *testing.T) {
+	a, tab := behindTab(t)
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventNotice, Text: "Court starts at 8."})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMuted, Int: 1})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventAuth, Int: 1})
+	log := strings.Join(tab.state.oocLog, "\n")
+	for _, want := range []string{"[SERVER] Court starts at 8.", "You have been muted", "Logged in as a moderator"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("the OOC log behind the screen lacks %q:\n%s", want, log)
+		}
+	}
+	if tab.unread == 0 {
+		t.Error("a server notice behind the screen must count as unread")
+	}
+}
+
+// A song played on a tab behind the screen is logged in its IC log, as on the tab in front.
+func TestATabBehindTheScreenLogsSongs(t *testing.T) {
+	a, tab := behindTab(t)
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMusic, Text: "trial.opus", Int: 1, Name: "DJ"})
+	if len(tab.state.icLog) != 1 || !strings.Contains(tab.state.icLog[0].text, "DJ has played a song") {
+		t.Fatalf("the song was not logged behind the screen: %+v", tab.state.icLog)
+	}
+}
+
+// A message behind the screen feeds the tab's roster caches, so its player list is right when it comes back.
+func TestATabBehindTheScreenKeepsItsRosterNames(t *testing.T) {
+	a, tab := behindTab(t)
+	msg := &protocol.ChatMessage{CharName: "Edgeworth", Showname: "Miles", Message: "Hm."}
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
+	if got := tab.state.shownameFor["edgeworth"]; got != "Miles" {
+		t.Errorf("the showname cache behind the screen = %q, want Miles", got)
+	}
+	if tab.unread != 1 {
+		t.Errorf("unread = %d, want 1", tab.unread)
+	}
+}

@@ -147,7 +147,7 @@ func TestThemedEditorBoxIsAlwaysThePaintedTabStrip(t *testing.T) {
 
 	// A SECOND session: the strip's intrinsic width changes with no window, band, fit
 	// or theme change to invalidate the layout cache on.
-	a.tabs = append(a.tabs, &courtTab{state: sessionState{serverName: "second server"}})
+	a.tabs = append(a.tabs, &courtTab{state: &sessionState{serverName: "second server"}})
 	wider := check("docked, after a tab was added")
 	if wider.W == docked.W {
 		t.Fatalf("fixture: adding a tab must change the strip's intrinsic width (still %d)", wider.W)
@@ -164,7 +164,7 @@ func TestThemedEditorBoxIsAlwaysThePaintedTabStrip(t *testing.T) {
 	}
 
 	// A THIRD session, now that it is parked: same invariant, other branch.
-	a.tabs = append(a.tabs, &courtTab{state: sessionState{serverName: "third server"}})
+	a.tabs = append(a.tabs, &courtTab{state: &sessionState{serverName: "third server"}})
 	check("parked, after another tab was added")
 }
 
@@ -436,7 +436,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 		t.Run(editor, func(t *testing.T) {
 			base := func() *App {
 				a := testTabApp(t)
-				a.tabs = []*courtTab{{}}
+				a.tabs = []*courtTab{{state: a.sessionState}}
 				a.activeTab = 0
 				a.screen = ScreenCourtroom
 				a.room = newRoomForTest(t)
@@ -463,7 +463,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 			}
 			// And with no editor armed the in-pass site must stay closed.
 			a := testTabApp(t)
-			a.tabs = []*courtTab{{}}
+			a.tabs = []*courtTab{{state: a.sessionState}}
 			a.activeTab = 0
 			a.screen = ScreenCourtroom
 			a.room = newRoomForTest(t)
@@ -565,9 +565,9 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 			// Enough sessions that the centred strip reaches the Done chip.
 			a.serverName = "first session"
 			a.tabs = []*courtTab{
-				{},
-				{state: sessionState{serverName: "second session"}},
-				{state: sessionState{serverName: "third session"}},
+				{state: a.sessionState},
+				{state: &sessionState{serverName: "second session"}},
+				{state: &sessionState{serverName: "third session"}},
 			}
 			a.activeTab = 0
 			tc.arm(a)

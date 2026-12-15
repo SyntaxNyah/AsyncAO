@@ -121,7 +121,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.drawnDemandPending = a.frameDemandPending
 		// A stage that moved since the last frame waits one more full frame: a partial frame redraws the old rect.
 		stageMoved := a.frameStageRect != a.stageRect
-		a.stageRectOK = a.frameStages == 1 && !a.splitActive() && !stageMoved
+		// The pinned window and the editor preview draw stages of their own, which a partial frame would not.
+		a.stageRectOK = a.frameStages == 1 && !a.splitActive() && !a.editorPreviewOn() && !stageMoved
 		a.stageRect = a.frameStageRect
 		// The chatbox hides during a pre-animation or shout, so its rect sticks: every place it drew since the stage
 		// last moved.
@@ -594,4 +595,11 @@ func themeSearchRootsNow(customRoot string) []string {
 	exeDir := config.ExecutableDir()
 	configBase, _ := config.ConfigBaseDir()
 	return themeSearchRoots(customRoot, exeDir, configBase)
+}
+
+// forgetDrawnFrame makes the next frame a whole one, for when the window starts showing another session: the regions
+// the last frame drew belong to the session shown before.
+func (a *App) forgetDrawnFrame() {
+	a.stageRectOK, a.chatRectOK, a.debugRectOK = false, false, false
+	a.drawnGen = 0
 }

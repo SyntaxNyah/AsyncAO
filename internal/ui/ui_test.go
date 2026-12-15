@@ -634,7 +634,7 @@ func TestCapLogLine(t *testing.T) {
 // TestICLogStoresLongLine pins that pushIC keeps a long message intact (it now
 // wraps at draw time) instead of truncating at 120 chars.
 func TestICLogStoresLongLine(t *testing.T) {
-	a := &App{}
+	a := withSession(&App{})
 	msg := "Phoenix: " + strings.Repeat("b", 200) // 209 chars, over the old cap
 	a.pushIC(msg, 0, "Phoenix")
 	if a.icLog[0].text != msg {

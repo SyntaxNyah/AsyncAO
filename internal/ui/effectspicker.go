@@ -317,7 +317,8 @@ func (a *App) overlayDemandTheme(path, key string) {
 // overlayResolve is the courtroom's OverlayFor hook: an effect name and folder become merged properties and a T1 key.
 // Local first, as canon orders the ladder; only a local miss runs the origin chain.
 // ok=false means no art anywhere, which makes do_effect's clear reachable; Pending means the roster is still resolving.
-func (a *App) overlayResolve(name, folder string) (courtroom.OverlayResolved, bool) {
+// urls is the server of the room asking.
+func (a *App) overlayResolve(urls courtroom.URLBuilder, name, folder string) (courtroom.OverlayResolved, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return courtroom.OverlayResolved{}, false
@@ -345,10 +346,10 @@ func (a *App) overlayResolve(name, folder string) (courtroom.OverlayResolved, bo
 	// key.
 	// Known limit: a .demo watched while connected resolves rung 8 against the connected host, not the recording's,
 	// until the roster cache is keyed by the room's origin; the local ladder is unaffected.
-	if a.urls.Origin() == "" || a.d.Media == nil {
+	if urls.Origin() == "" || a.d.Media == nil {
 		return out, false
 	}
-	cands := a.urls.OverlayEffectMisc(folder, name)
+	cands := urls.OverlayEffectMisc(folder, name)
 	if len(cands) == 0 {
 		return out, false
 	}
@@ -360,17 +361,7 @@ func (a *App) overlayResolve(name, folder string) (courtroom.OverlayResolved, bo
 
 // overlayEffectsFolderFor is the EffectsFolderFor hook: char.ini [Options] effects from the cached char.ini fetch.
 func (a *App) overlayEffectsFolderFor(char string) string {
-	return a.charMetaFor(char).effects
-}
-
-// overlayCustomRealizationFor is the CustomRealizationFor hook:
-// char.ini realization as an SFX url, "" if none or no origin.
-func (a *App) overlayCustomRealizationFor(char string) string {
-	name := a.charMetaFor(char).realization
-	if name == "" || a.urls.Origin() == "" {
-		return ""
-	}
-	return a.urls.SFX(name) // AssetType: SFX (per-character realization)
+	return a.charMetaFor(a.urls, char).effects
 }
 
 // overlayEffectSound is get_effect_property "sound", with realization replaced (text_file_functions.cpp:889-892).
@@ -378,7 +369,7 @@ func (a *App) overlayCustomRealizationFor(char string) string {
 // meaningless to other clients, so we send the bare name.
 func (a *App) overlayEffectSound(folder, name string) string {
 	if strings.EqualFold(strings.TrimSpace(name), overlayRealizationEffect) {
-		if own := a.charMetaFor(a.activeCharName()).realization; own != "" {
+		if own := a.charMetaFor(a.urls, a.activeCharName()).realization; own != "" {
 			return own
 		}
 		return a.themeSounds[overlayRealizationEffect]
@@ -547,7 +538,7 @@ func (a *App) previewOverlayRow(choices []string, row int) {
 	}
 	name := choices[row]
 	folder := a.myOverlayFolder()
-	res, ok := a.overlayResolve(name, folder)
+	res, ok := a.overlayResolve(a.urls, name, folder)
 	if ok && res.Base != "" {
 		a.previewBase = res.Base
 		a.previewFor = "" // restart the preview clock on the new pick (screens.go:1331-1335)

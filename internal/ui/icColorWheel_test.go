@@ -37,7 +37,7 @@ func TestICColorWheelCaptionFits(t *testing.T) {
 	// The panel width is fixed (icColorWheelRect.W == pw) regardless of the
 	// swatch anchor, so a zero-value App and any window size measure the same
 	// interior. The label draws at r.X+8 with a matching 8px right margin.
-	var a App
+	a := *withSession(&App{})
 	const labelSideMargin = 16 // 8px left + 8px right, matching the r.X+8 draw offset
 	interior := a.icColorWheelRect(1280, 720).W - labelSideMargin
 

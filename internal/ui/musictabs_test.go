@@ -245,19 +245,19 @@ func TestRouteBackgroundEventMusicPreservesLatch(t *testing.T) {
 
 	})
 
-	tab := &courtTab{state: sessionState{serverName: "BG", serverKey: "wss://bg:2096", urls: courtroom.NewURLBuilder("https://cdn.example/base/")}}
+	tab := &courtTab{state: &sessionState{serverName: "BG", serverKey: "wss://bg:2096", urls: courtroom.NewURLBuilder("https://cdn.example/base/")}}
 	tab.state.sess = courtroom.NewOfflineSession("Phoenix")
 	tab.state.sess.MusicTrack = "Song.opus"
 	a.musicOwnerKey = "wss://bg:2096"
 
 	// A background music change must not mark the tab dead or set a reason.
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventMusic, Text: "Song.opus", Loop: true})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMusic, Text: "Song.opus", Loop: true})
 	if tab.dead || tab.deadReason != "" {
 		t.Errorf("EventMusic must not touch the dead latch, got dead=%v reason=%q", tab.dead, tab.deadReason)
 	}
 
 	// The deadReason latch still fires for a kick/ban in the same func.
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: spam"})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: spam"})
 	if !tab.dead || tab.deadReason != "Kicked: spam" {
 		t.Errorf("EventDisconnect must still latch dead+reason, got dead=%v reason=%q", tab.dead, tab.deadReason)
 	}

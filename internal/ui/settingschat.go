@@ -103,7 +103,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	y += 30
 	if c0, s0, r0 := a.d.Prefs.Load().Timing(); c0 != crawl || s0 != stay || r0 != rate {
 		a.d.Prefs.SetTiming(crawl, stay, rate)
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 
 	// Packed-room catch-up vs. the OG-client queue. OFF (default) = the original
@@ -115,7 +115,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	const cuLabel = "Catch up in packed rooms (OFF by default) — check for webAO pacing instead of the OG-client queue"
 	if next := c.Checkbox(pad, y, cuLabel, cuOn); next != cuOn {
 		a.d.Prefs.SetCatchUp(next, cuThresh)
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 22 + c.TextWidth(cuLabel), H: 16},
 		"Off (default): the original AO2 client's queue — every IC message plays in full and in order (nothing cut off), but a roomful of webAO users can leave you minutes behind. On: in a packed room, queued messages skip their animations so chat stays at real-time — like webAO. The IC log keeps every line either way.")
@@ -129,7 +129,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		c.Label(pad+270, y+4, "fast-forward once at least this many messages are waiting (1 = stay on the newest)", ColTextDim)
 		if nt != cuThresh {
 			a.d.Prefs.SetCatchUp(cuOn, nt)
-			a.applyTimingToRoom()
+			a.applyTimingTo(a.room)
 		}
 		y += 30
 	}

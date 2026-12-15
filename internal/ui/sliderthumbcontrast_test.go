@@ -55,7 +55,7 @@ func sliderThumbFixture(t *testing.T) (*App, *render.CaptureTarget, func()) {
 		cleanup()
 		t.Skipf("capture target unavailable: %v", err)
 	}
-	a := &App{ctx: ctx}
+	a := withSession(&App{ctx: ctx})
 	return a, ct, func() {
 		ct.Close()
 		activeKitColors = defaultKitColors

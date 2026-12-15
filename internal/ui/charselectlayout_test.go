@@ -339,7 +339,7 @@ func TestCharSelectCanvasNeverPaintsIntoTheChromeBand(t *testing.T) {
 		for _, win := range windows {
 			a := stageCharSelect(t, stockCharSelectDesign())
 			// A real band: one open tab docks the server-tab strip under the menu bar.
-			a.tabs = []*courtTab{{}}
+			a.tabs = []*courtTab{{state: a.sessionState}}
 			a.activeTab = 0
 			a.d.Prefs.SetThemeFit(m.mode)
 			if m.mode == config.ThemeFitCustom {
@@ -520,7 +520,7 @@ func TestCharSelectLayoutCacheKeys(t *testing.T) {
 	}
 	a.charSelectLayout(1152, 864)
 	// The band: opening a tab docks the strip and steals 22 px of height.
-	a.tabs = []*courtTab{{}}
+	a.tabs = []*courtTab{{state: a.sessionState}}
 	a.activeTab = 0
 	if got := a.charSelectLayout(1152, 864); got.area == base.area {
 		t.Error("the chrome band appearing did not rebuild the canvas")

@@ -145,7 +145,7 @@ func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
 	a := testTabApp(t)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
-	tab := &courtTab{state: sessionState{
+	tab := &courtTab{state: &sessionState{
 		sess:          sess,
 		icInput:       "gotcha and here's more",
 		icPendingSent: "gotcha",
@@ -153,7 +153,7 @@ func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
 	a.tabs = append(a.tabs, tab)
 
 	own := &protocol.ChatMessage{CharID: 0, CharName: "Phoenix", Message: "gotcha"}
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
 
 	if tab.state.icInput != " and here's more" {
 		t.Errorf("parked-tab own echo must strip only the sent prefix, got %q", tab.state.icInput)
@@ -170,7 +170,7 @@ func TestBackgroundEchoClearsParkedInput(t *testing.T) {
 	a := testTabApp(t)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
-	tab := &courtTab{state: sessionState{
+	tab := &courtTab{state: &sessionState{
 		sess:          sess,
 		icInput:       "parked line",
 		icPendingSent: "parked line",
@@ -178,14 +178,14 @@ func TestBackgroundEchoClearsParkedInput(t *testing.T) {
 	a.tabs = append(a.tabs, tab)
 
 	foreign := &protocol.ChatMessage{CharID: 3, CharName: "Edgeworth", Message: "hold it"}
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventMessage, Message: foreign})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: foreign})
 	if tab.state.icInput != "parked line" || tab.state.icPendingSent != "parked line" {
 		t.Fatalf("a foreign message must not clear the parked input, got input=%q pending=%q",
 			tab.state.icInput, tab.state.icPendingSent)
 	}
 
 	own := &protocol.ChatMessage{CharID: 0, CharName: "Phoenix", Message: "parked line"}
-	a.routeBackgroundEvent(tab, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
 	if tab.state.icInput != "" || tab.state.icPendingSent != "" {
 		t.Errorf("own echo must clear the parked input, got input=%q pending=%q",
 			tab.state.icInput, tab.state.icPendingSent)

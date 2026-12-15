@@ -524,3 +524,25 @@ func itoa32(v int32) string {
 // frameHarnessRectCentre is the middle of r, as the input pass would hit-test it.
 // Used by the chip gates above and by anything later that clicks band chrome.
 func frameHarnessRectCentre(r sdl.Rect) (int32, int32) { return r.X + r.W/2, r.Y + r.H/2 }
+
+// withSession gives a hand-built App the empty session state NewApp would give it, since App reaches its session
+// through a pointer.
+func withSession(a *App) *App {
+	if a.sessionState == nil {
+		a.sessionState = &sessionState{}
+	}
+	return a
+}
+
+// TestFrameFlagsSurviveAPassOnAnotherTabsState is bug 4: the pinned window and the editor preview point App at
+// another state for their pass, and a timed animation they draw must still keep frames coming for the window.
+func TestFrameFlagsSurviveAPassOnAnotherTabsState(t *testing.T) {
+	a := testTabApp(t)
+	live := a.sessionState
+	a.sessionState = &sessionState{} // what the pinned pass does
+	a.NoteAnimating()
+	a.sessionState = live
+	if !a.frameAnimChrome {
+		t.Fatal("an animation drawn in the pinned pass was recorded on the pinned tab's state, not the window's")
+	}
+}

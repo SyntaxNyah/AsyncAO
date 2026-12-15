@@ -28,7 +28,7 @@ func TestInsertRunesAt(t *testing.T) {
 // TestInsertICInlineAtCaret pins the caret splice: the code lands at the caret and
 // the caret advances past it (issue #131).
 func TestInsertICInlineAtCaret(t *testing.T) {
-	a := &App{ctx: &Ctx{}}
+	a := withSession(&App{ctx: &Ctx{}})
 	a.icInput = "hello"
 	a.ctx.focusID = icFieldID
 	a.ctx.caret = 2
@@ -44,7 +44,7 @@ func TestInsertICInlineAtCaret(t *testing.T) {
 // TestInsertICInlineAppendsWhenUnfocused pins the fallback: an unfocused field
 // appends, so the button always lands the code.
 func TestInsertICInlineAppendsWhenUnfocused(t *testing.T) {
-	a := &App{ctx: &Ctx{}}
+	a := withSession(&App{ctx: &Ctx{}})
 	a.icInput = "hi"
 	a.ctx.focusID = ""
 	a.insertICInline(`\f`)

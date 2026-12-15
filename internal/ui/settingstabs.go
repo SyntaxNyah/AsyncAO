@@ -932,7 +932,7 @@ func (a *App) applyPrefsToState() {
 	a.applyThemeAsync()
 	a.applyAudioVolumes()
 	if a.room != nil {
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 		a.room.ForceCharNames = a.d.Prefs.Load().ForceCharNames
 		a.room.ReduceMotion = a.d.Prefs.Load().ReduceMotionOn
 		a.room.ScreenEffects = a.d.Prefs.Load().ScreenEffects
@@ -1013,13 +1013,13 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	rate, onSpaces := a.d.Prefs.Load().BlipTyping()
 	if v := a.sliderRow(y, "Blip rate (1 blip / N letters)", rate, 1, config.MinBlipRate, config.MaxBlipRate); v != rate {
 		a.d.Prefs.SetBlipTyping(v, onSpaces)
-		a.applyTimingToRoom() // applies from the next message
+		a.applyTimingTo(a.room) // applies from the next message
 	}
 	c.LabelClipped(pad+300, y+4, w-pad-300-scrollBarW, "2 = Ace Attorney style · 1 = every letter", ColTextDim)
 	y += 30
 	if next := c.Checkbox(pad, y, "Blip on spaces too (off = skip whitespace, like Ace Attorney)", onSpaces); next != onSpaces {
 		a.d.Prefs.SetBlipTyping(rate, next)
-		a.applyTimingToRoom()
+		a.applyTimingTo(a.room)
 	}
 	y += 28
 	return y

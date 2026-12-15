@@ -324,7 +324,7 @@ func TestSessionCarryDoesNotLeakIntoAParkedTab(t *testing.T) {
 	seedCarryableLog(a, "server-a")
 
 	// Tab 1: a different, parked server with its OWN distinct log.
-	parked := &courtTab{state: sessionState{
+	parked := &courtTab{state: &sessionState{
 		serverName: "Server B",
 		serverKey:  "ws://parked.example",
 		icLog:      []icEntry{{text: "server-b-ic-line"}},
