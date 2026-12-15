@@ -565,7 +565,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 				next
 
 		})
-
+		a.applyAutoReconnectPref(next)
 	}
 	y += 26
 

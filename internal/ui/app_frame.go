@@ -268,8 +268,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	a.advanceRoom(dt + stalled)
 	a.pollDial()
-	a.pumpTabRestore()  // restore-on-launch: one dial at a time, then idle
-	a.fireAutoConnect() // one-shot: auto-connect to the last server on launch (opt-in)
+	a.pollConnectionReconnects() // connection-owned retry schedule: starts due off-thread dials
+	a.pumpTabRestore()           // restore-on-launch: one dial at a time, then idle
+	a.fireAutoConnect()          // one-shot: auto-connect to the last server on launch (opt-in)
 	// The courtroom hotkey handler never runs in the lobby, so dispatch here while offline.
 	// Not under the notice box: the server just removed us, and a keypress must not reconnect past it.
 	if a.sess == nil && !a.serverNoticeDlg.open && a.ctx.hotkey != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.hotkey)) == a.hotkeyFor(hotkeyQuickConnect) {
@@ -278,8 +279,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.maybeKickUpdateCheck()        // one-shot, off the boot path (fires on frame 1)
 	a.pollUpdate()                  // drain a found release
 	a.handleUpdateInput(winW, winH) // modal/chip clicks resolve before screens
-	a.pumpConnection()
-	a.pumpBackgroundTabs()
+	a.dispatchConnection()
+	a.dispatchBackgroundConnections()
 	a.openAddedPlayers()       // after both pumps: it parks and opens tabs
 	a.handleTabBar(winW, winH) // chip clicks resolve BEFORE screens see them
 	if a.pendingControlSwap {  // a click on the floating client last frame → take control now (before any draw)
@@ -330,7 +331,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// After every bind-capture poll, which owns the next keypress; before the draws, so the first character lands.
 	a.claimTypingForIC()
 	a.handleCommandHints() // Tab or a click on a hint, before any screen sees it
-	a.pollAutoReconnect()  // M2: due auto-retry fires from the lobby; a single time-compare otherwise
 	a.pollTimer()          // #97 local alarm: one compare while running, zero cost when idle
 	a.pollMakerExport()    // M16: deliver the self-contained archive export result
 	a.tickContentJob()     // content report / package: drain probe results + poll the package goroutine (no-op when idle)
@@ -384,7 +384,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.rederiveMessageDuck()
 		a.updateSlideshow(a.room.Phase())
 	}
-	a.settleAwaitedMusic() // delivery-time cross-tab un-duck: lift once the awaited track is what's playing
 	a.d.Pump.Frame()
 	// After the pump so the live stage wins recency over this tick's uploads and eviction cannot blank the picture.
 	a.keepSceneAssetsWarm()
@@ -398,7 +397,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 
 	// A blocking modal owns the pointer, so the screen behind draws click-proof. The notice box can show with no
 	// session, where a click on the lobby's Reconnect would reach the server that just banned you.
-	if a.confirmDisconnect || a.pendingCloseTab != nil || a.hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.evidDiscardConfirm || a.evidServerPickerOpen || demoBrowser.open {
+	if a.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.evidDiscardConfirm || a.evidServerPickerOpen || demoBrowser.open {
 		a.ctx.fencePointer()
 	} else if a.hkSheetFencesPointer(winW, winH) {
 		// The kit has no z-aware input, so with the cursor on the sheet the screens draw pointer-blind.
@@ -506,7 +505,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.drawMenuPanes()
 	if a.showHotkeys {
 		// Restore the pointer for the sheet's own pass, except under a confirm modal, which owns it.
-		if !a.confirmDisconnect && a.pendingCloseTab == nil && a.hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.evidDiscardConfirm && !a.evidServerPickerOpen && !demoBrowser.open {
+		if !a.confirmDisconnect && a.pendingCloseTab == nil && a.tabRename == nil && a.hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.evidDiscardConfirm && !a.evidServerPickerOpen && !demoBrowser.open {
 			a.ctx.unfencePointer()
 		}
 		a.drawHotkeyCheatSheet(winW, winH)
@@ -514,7 +513,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// A found update shows a persistent chip and, the first time, the patch-notes modal.
 	a.drawUpdateAvailable(winW, winH)
 	// Restore the pointer for the modal's own buttons, then paint it over everything. One at a time.
-	if a.confirmDisconnect || a.pendingCloseTab != nil || a.hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.evidDiscardConfirm || a.evidServerPickerOpen {
+	if a.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.evidDiscardConfirm || a.evidServerPickerOpen {
 		a.ctx.unfencePointer()
 		switch {
 		case a.makerExportPack > 0:
@@ -523,6 +522,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.drawQuitConfirm(winW, winH)
 		case a.confirmDisconnect:
 			a.drawDisconnectConfirm(winW, winH)
+		case a.tabRename != nil:
+			a.drawTabRename(winW, winH)
 		case a.pendingCloseTab != nil:
 			// Before default: a lone pending close must not fall into the hide-sprite branch.
 			a.drawCloseTabConfirm(winW, winH)

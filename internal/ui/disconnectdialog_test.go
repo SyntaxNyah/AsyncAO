@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
@@ -73,10 +72,7 @@ func TestFriendlyDisconnectReason(t *testing.T) {
 // disagreeing: a background tab showed the box while the tab they were looking at
 // was slammed to the server list.
 //
-// Auto-reconnect is deliberately NOT armed while frozen: pollAutoReconnect returns
-// early off the lobby, so a countdown here would tick to zero and never fire, and a
-// background retry is exactly the v1.81.4 regression that dumped users at
-// char-select while minimized.
+// A live courtroom freezes under the dialog with the reason named and Reconnect one click away.
 func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -87,17 +83,6 @@ func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 		{"ban", "Banned: cheating"},
 	} {
 		a := froomApp(t)
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				AutoReconnect =
-
-				true
-
-		})
-
 		a.handleInvoluntaryDrop(tc.reason)
 
 		if !a.disconnectDlg.open {
@@ -117,42 +102,24 @@ func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 		if a.connErr != tc.reason {
 			t.Errorf("%s: connErr=%q, want %q", tc.name, a.connErr, tc.reason)
 		}
-		if !a.autoReconnectAt.IsZero() {
-			t.Errorf("%s: armed a countdown pollAutoReconnect can never fire off the lobby", tc.name)
-		}
 	}
 }
 
-// TestHandleInvoluntaryDropWithNoRoomGoesToLobby pins the other half of the fork.
-// A deliberate close, or a drop with no courtroom to freeze (char-select, an
-// already-torn-down session), keeps the plain teardown to the lobby — and still
-// arms auto-reconnect for a genuine transport drop. shouldAutoReconnect suppresses
-// ban/kick and deliberate closes.
+// TestHandleInvoluntaryDropWithNoRoomGoesToLobby pins the other half of the fork. A deliberate close, or a drop with no
+// courtroom to freeze (char-select, an already-torn-down session), keeps the plain teardown to the lobby.
 func TestHandleInvoluntaryDropWithNoRoomGoesToLobby(t *testing.T) {
 	cases := []struct {
-		name        string
-		reason      string
-		deliberate  bool
-		roomless    bool
-		wantAutoArm bool
+		name       string
+		reason     string
+		deliberate bool
+		roomless   bool
 	}{
-		{"deliberate close → lobby, no arm", "connection closed", true, false, false},
-		{"roomless transport drop → lobby + arms", "connection closed", false, true, true},
-		{"roomless kick → lobby, no arm", "Kicked: rude", false, true, false},
+		{"deliberate close → lobby", "connection closed", true, false},
+		{"roomless transport drop → lobby", "connection closed", false, true},
+		{"roomless kick → lobby", "Kicked: rude", false, true},
 	}
 	for _, tc := range cases {
 		a := froomApp(t)
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				AutoReconnect =
-
-				true
-
-		})
-
 		a.deliberateClose = tc.deliberate
 		if tc.roomless {
 			a.room = nil // char-select, or a session that never reached a courtroom
@@ -167,9 +134,6 @@ func TestHandleInvoluntaryDropWithNoRoomGoesToLobby(t *testing.T) {
 		}
 		if a.connErr != tc.reason {
 			t.Errorf("%s: the lobby must show the reason, connErr=%q want %q", tc.name, a.connErr, tc.reason)
-		}
-		if gotArm := !a.autoReconnectAt.IsZero(); gotArm != tc.wantAutoArm {
-			t.Errorf("%s: auto-reconnect armed=%v, want %v", tc.name, gotArm, tc.wantAutoArm)
 		}
 	}
 }
@@ -191,66 +155,11 @@ func TestVoluntaryDisconnectGoesToLobby(t *testing.T) {
 	}
 }
 
-// TestAutoReconnectRetriesFromLobbyNeverGivesUp pins the restored v1.70.0 retry: a
-// due retry fires from the LOBBY (screen == lobby), and a genuine transport drop
-// keeps retrying indefinitely — no give-up cutoff — so an AFK session self-heals
-// when the server returns. With no reachable server the dial fails and backs off,
-// staying armed the whole way through.
-func TestAutoReconnectRetriesFromLobbyNeverGivesUp(t *testing.T) {
-	a := froomApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-
-	a.screen = ScreenLobby // a drop already tore down to the lobby
-	a.connErr = "connection closed"
-	a.autoReconnectTries = 0
-	a.autoReconnectAt = a.now().Add(-1 * time.Second) // due now
-
-	const attempts = 10 // well past the 8-try cutoff a prior version enforced
-	for i := 1; i <= attempts; i++ {
-		a.pollAutoReconnect()
-		awaitDial(t, a)
-		if a.autoReconnectAt.IsZero() {
-			t.Fatalf("attempt %d: auto-reconnect stopped retrying — it must never give up", i)
-		}
-		a.autoReconnectAt = a.now().Add(-1 * time.Second) // force the next retry due now
-	}
-	if a.autoReconnectTries != attempts {
-		t.Errorf("expected %d attempts to have run, got %d", attempts, a.autoReconnectTries)
-	}
-}
-
-// TestAutoReconnectSuppressedOffLobby pins that the foreground retry only fires from
-// the lobby: while the user is anywhere else (a live courtroom, settings), a due
-// retry does NOT fire — the restored Frame-only-from-lobby contract.
-func TestAutoReconnectSuppressedOffLobby(t *testing.T) {
-	a := froomApp(t) // screen == Courtroom
-	a.autoReconnectTries = 0
-	a.autoReconnectAt = a.now().Add(-1 * time.Second) // due now
-	a.pollAutoReconnect()
-	if a.autoReconnectTries != 0 {
-		t.Error("a retry must NOT fire off the lobby (courtroom): it stays armed until the user returns")
-	}
-	if a.autoReconnectAt.IsZero() {
-		t.Error("the armed retry must remain armed while off the lobby")
-	}
-}
-
-// TestBackToLobbyLandsInPostDisconnectState pins the (background-tab) dialog's Back
-// to lobby: it runs the real teardown, landing on the lobby with conn/sess/room
-// gone, the dialog cleared (fence released), and any pending countdown cancelled.
+// TestBackToLobbyLandsInPostDisconnectState pins the (background-tab) dialog's Back to lobby: it runs the real
+// teardown, landing on the lobby with conn/sess/room gone and the dialog cleared (fence released).
 func TestBackToLobbyLandsInPostDisconnectState(t *testing.T) {
 	a := froomApp(t)
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
-	a.autoReconnectAt = a.now().Add(2 * time.Second) // a countdown was running
 	a.closeDisconnectDialogToLobby()
 
 	if a.disconnectDlg.open {
@@ -261,9 +170,6 @@ func TestBackToLobbyLandsInPostDisconnectState(t *testing.T) {
 	}
 	if a.sess != nil || a.room != nil || a.conn != nil {
 		t.Error("Back to lobby runs the full teardown — session/room/conn must all be gone")
-	}
-	if !a.autoReconnectAt.IsZero() {
-		t.Error("Back to lobby cancels any pending auto-reconnect (the user opted out)")
 	}
 }
 

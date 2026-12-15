@@ -475,7 +475,7 @@ func (a *App) closeMenuBar() { a.menuOpen, a.menuSub = "", "" }
 // Layout editors stand down earlier, at menuBarPaints; they are included so every caller gets one answer.
 func (a *App) menuBarSuppressed() bool {
 	return a.layoutEditorArmed() ||
-		a.confirmDisconnect || a.pendingCloseTab != nil || a.hidePrompt != "" ||
+		a.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.hidePrompt != "" ||
 		a.showQuitConfirm || a.disconnectDlg.open || a.serverNoticeDlg.open
 }
 

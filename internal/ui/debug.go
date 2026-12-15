@@ -55,7 +55,7 @@ func (a *App) debugHealthLine() string {
 		software = "(unannounced)"
 	}
 	wire := "fanta"
-	if a.conn != nil && a.conn.JSONMode() {
+	if a.conn != nil && a.conn.Socket().JSONMode() {
 		wire = "json"
 	}
 	return fmt.Sprintf("debug · phase %s · server %s · wire %s · last pkt %s · log %d/%d",

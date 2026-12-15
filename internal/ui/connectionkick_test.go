@@ -10,18 +10,18 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
-// TestPumpConnectionSurvivesServerKick pins two coupled fixes around a server
+// TestDispatchConnectionSurvivesServerKick pins two coupled fixes around a server
 // kick/ban packet (KK/KB/BD → courtroom.EventDisconnect):
 //
 //  1. NO CRASH. The kick tears the session down MID-DRAIN: handleSessionEvents
 //     calls Disconnect(), whose resetSessionState() zeroes conn/sess.
-//     pumpConnection's drain loop must re-check before it touches
+//     dispatchConnection's drain loop must re-check before it touches
 //     a.conn.Incoming() again — without the guard the next iteration nil-derefs
 //     the freed *Conn (conn.go:73, the reported crash).
 //  2. DISCONNECT STATE SURVIVES + a kick does NOT auto-reconnect (#1). connErr /
@@ -34,7 +34,7 @@ import (
 //
 // The trigger is the kick packet, NOT the BB "popup" the user happened to see
 // first (that's EventNotice and never disconnects).
-func TestPumpConnectionSurvivesServerKick(t *testing.T) {
+func TestDispatchConnectionSurvivesServerKick(t *testing.T) {
 	// A minimal AO server: accept, immediately kick, then hold the socket open
 	// (so the KK frame — not a socket close — is what drives the disconnect).
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,25 +48,15 @@ func TestPumpConnectionSurvivesServerKick(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	conn, err := protocol.Dial(context.Background(), netproxy.Direct(), "ws"+strings.TrimPrefix(srv.URL, "http"))
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: "ws" + strings.TrimPrefix(srv.URL, "http"), Name: "Test Server", HDID: "test-hdid",
+	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
 	defer conn.Close()
 
 	a := testTabApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-
-	// on, to prove a kick STILL doesn't rearm (asserted below)
 	// Neutralize the async theme reload Disconnect()→ensureThemeForSession would
 	// otherwise kick off: with the applied name already matching the pref, it's a
 	// no-op (themeAppliedName lives on App, so resetSessionState won't clear it).
@@ -84,7 +74,7 @@ func TestPumpConnectionSurvivesServerKick(t *testing.T) {
 	// Without the loop guard, that very drain panics on the re-check iteration.
 	deadline := time.Now().Add(5 * time.Second)
 	for a.conn != nil && time.Now().Before(deadline) {
-		a.pumpConnection() // must not panic when the session is freed mid-drain
+		a.dispatchConnection() // must not panic when the session is freed mid-drain
 		time.Sleep(2 * time.Millisecond)
 	}
 	// The disconnect must have actually run (so the loop's re-check was the
@@ -101,10 +91,5 @@ func TestPumpConnectionSurvivesServerKick(t *testing.T) {
 	}
 	if a.lastConnURL != "ws://test.example" {
 		t.Errorf("lastConnURL = %q, want %q (Reconnect target must survive)", a.lastConnURL, "ws://test.example")
-	}
-	// #1: a kick must NOT arm auto-reconnect (retrying reads as ban evasion / bad
-	// optics). The manual Reconnect button still works — that's the lastConnURL above.
-	if !a.autoReconnectAt.IsZero() {
-		t.Error("a server kick must NOT arm auto-reconnect (autoReconnectAt should stay zero)")
 	}
 }

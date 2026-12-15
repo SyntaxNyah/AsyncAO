@@ -14,6 +14,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/hwid"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
@@ -27,8 +28,7 @@ import (
 )
 
 func (a *App) Connect(name, wsURL string) {
-	a.cancelAutoReconnect() // a deliberate Join/Reconnect takes over from any pending auto-retry
-	a.startDial(name, wsURL, 0, false)
+	a.startDial(name, wsURL, 0)
 }
 
 // pendingDial is the one dial in progress; nothing about the session changes until it finishes.
@@ -37,24 +37,21 @@ type pendingDial struct {
 	// label is the line at the bottom of the server list, built once because the list draws every frame.
 	label     string
 	startedAt time.Time
-	// retry marks an auto-reconnect attempt, so its result drives the backoff.
-	retry  bool
-	cancel context.CancelFunc
+	cancel    context.CancelFunc
 	// res has room for the one result, so the worker never waits on a dial nobody wants.
 	res chan dialResult
 }
 
 type dialResult struct {
-	conn *protocol.Conn
+	conn *connection.Connection
 	err  error
 }
 
 // startDial runs the dial on a worker, so a slow or dead server can't freeze the UI; pollDial picks up the result.
 // A timeout of 0 means the dial's own. Dialling a new server replaces a dial in progress.
-func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
+func (a *App) startDial(name, wsURL string, timeout time.Duration) {
 	if d := a.dial; d != nil {
 		if d.url == wsURL {
-			d.retry = d.retry && retry // a click on the same server keeps its dial and takes over from the retry
 			return
 		}
 		a.cancelDial()
@@ -65,7 +62,7 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
 		ctx, cancel = context.WithTimeout(context.Background(), timeout)
 	}
 	d := &pendingDial{
-		name: name, url: wsURL, label: "Joining " + name + ". Press the button again or Escape to stop.", startedAt: a.now(), retry: retry,
+		name: name, url: wsURL, label: "Joining " + name + ". Press the button again or Escape to stop.", startedAt: a.now(),
 		cancel: cancel, res: make(chan dialResult, 1),
 	}
 	a.dial = d
@@ -73,13 +70,16 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
 	sockets := a.sockets()
 	go func() {
 		defer cancel()
-		conn, err := protocol.Dial(ctx, sockets, wsURL)
+		conn, err := connection.Dial(ctx, sockets, connection.Config{
+			Address: wsURL, Name: name, HDID: hdid(wsURL),
+			AutoReconnect: a.d.Prefs.Load().AutoReconnect, Now: a.now,
+		})
 		d.res <- dialResult{conn: conn, err: err}
 		PushWake()
 	}()
 }
 
-// cancelDial abandons the dial in progress; a cancelled retry also stops the auto-reconnect, as the player said stop.
+// cancelDial abandons the dial in progress.
 func (a *App) cancelDial() {
 	d := a.dial
 	if d == nil {
@@ -87,9 +87,6 @@ func (a *App) cancelDial() {
 	}
 	a.dial = nil
 	a.Scheduler.Invalidate(reasonDamage)
-	if d.retry {
-		a.cancelAutoReconnect()
-	}
 	d.cancel()
 	// The dial may have connected just before the cancel. Ends when the dial does, which the cancel makes prompt.
 	go func() {
@@ -116,14 +113,6 @@ func (a *App) finishDial(d *pendingDial, r dialResult) {
 	a.dial = nil
 	a.Scheduler.Invalidate(reasonDamage)
 	a.connectWith(d.name, d.url, r.conn, r.err)
-	if !d.retry {
-		return
-	}
-	if a.screen != ScreenLobby { // left the lobby = the dial connected; stop retrying
-		a.cancelAutoReconnect()
-		return
-	}
-	a.autoReconnectAt = a.now().Add(autoReconnectDelay(a.autoReconnectTries)) // failed: back off
 }
 
 // friendlyConnError turns a raw dial error into plain lobby guidance; the raw error still goes to the debug log.
@@ -196,22 +185,25 @@ func (a *App) loadServerSettings() {
 }
 
 // attachSession makes a connected session the active tab's, at the character selection.
-func (a *App) attachSession(conn *protocol.Conn, sess *courtroom.Session) {
+func (a *App) attachSession(conn *connection.Connection, sess *courtroom.Session, player connection.PlayerID) {
 	a.conn = conn
+	a.playerID = player
 	// Wake the render loop the instant a packet lands (event-driven loop); the wake is never treated as user input.
-	conn.SetNotify(PushWake)
+	conn.Socket().SetNotify(PushWake)
 	a.pkts.reset() // a fresh connection starts a clean packet history
 	a.pktConn = conn
 	a.sess = sess
 	// Prime the keepalive goroutine immediately so the CH ping flows even if the first frame is delayed or the window
-	// is minimized; pumpConnection refreshes it as MyCharID changes.
-	conn.SetKeepalive(a.sess.KeepalivePacket())
+	// is minimized; dispatchConnection refreshes it as MyCharID changes. Only the first player's session owns the ping.
+	if player == connection.FirstPlayerID {
+		conn.SetKeepalive(a.sess.KeepalivePacket())
+	}
 	a.resetWardrobeForSession()
 	a.screen = ScreenCharSelect
 }
 
 // connectWith opens the tab and session for a finished dial, or reports the dial's failure in the lobby.
-func (a *App) connectWith(name, wsURL string, conn *protocol.Conn, err error) {
+func (a *App) connectWith(name, wsURL string, conn *connection.Connection, err error) {
 	a.connErr = ""                              // a fresh attempt clears any stale lobby error/reason
 	a.deliberateClose = false                   // a fresh connection starts with no pending deliberate-close intent
 	a.lastConnName, a.lastConnURL = name, wsURL // remember for one-click Reconnect on a drop/failure
@@ -245,7 +237,7 @@ func (a *App) connectWith(name, wsURL string, conn *protocol.Conn, err error) {
 	// Rejoin a pending carry from this server's own drop only after the dial succeeds, so a failed auto-reconnect
 	// attempt doesn't burn the one-shot carry. No-ops unless wsURL matches the server the carry was captured from.
 	a.applySessionCarryIfPending(wsURL)
-	a.attachSession(conn, courtroom.NewSession(a.senderFor(conn), hdid(wsURL)))
+	a.attachSession(conn, courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), hdid(wsURL)), connection.FirstPlayerID)
 	a.enterFromServerList()
 }
 
@@ -256,7 +248,7 @@ func (a *App) pumpTabRestore() {
 	}
 	tab := a.restoreQueue[0]
 	a.restoreQueue = a.restoreQueue[1:]
-	a.startDial(tab.Name, tab.URL, restoreDialTimeout, false)
+	a.startDial(tab.Name, tab.URL, restoreDialTimeout)
 }
 
 // collectOpenTabs snapshots the open server tabs (name + ws URL) for restore-on-launch: the active tab from the session
@@ -300,17 +292,17 @@ func (a *App) Disconnect() {
 	if a.disconnectDlg.open {
 		a.disconnectDlg = disconnectDialog{}
 	}
-	a.cancelAutoReconnect() // teardown cancels any pending retry; the EventDisconnect path re-arms after
 	if a.conn != nil {
-		a.conn.Close()
+		if a.playerID == connection.FirstPlayerID {
+			a.cancelReconnectDialFor(a.conn)
+		}
+		a.releaseConnectionPlayer(a.conn, a.playerID)
 	}
 	// The server's area music must not outlive the connection.
 	if a.d.Audio != nil {
 		a.d.Audio.StopMusic()
-		a.musicTabDucked = false        // a fresh session's music must start audible, not ducked
-		a.musicAwaitURL = ""            // stream stopped: drop any pending un-duck (invariant: stopped ⇒ no await)
-		a.musicAwaitSince = time.Time{} // and its timeout stamp
 	}
+	a.musicPolicy().Stop()
 	if a.notebook != nil {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(a.notebook)
 	}
@@ -573,61 +565,23 @@ func (a *App) updatePresence() {
 // internal/hwid.
 func hdid(wsURL string) string { return hwid.For(wsURL) }
 
-// pumpConnection drains incoming packets into the session each frame.
-func (a *App) pumpConnection() {
+// dispatchConnection drains the active connection's incoming packets into the tabs of its players each frame.
+func (a *App) dispatchConnection() {
 	if a.conn == nil || a.sess == nil {
 		return
 	}
-	// Keep the keepalive goroutine primed with the current CH payload (it carries MyCharID, which changes only on the
-	// render thread). The goroutine sends the ping, so it keeps flowing while the window is minimized and this loop is
-	// stalled.
-	a.conn.SetKeepalive(a.sess.KeepalivePacket())
-	// Half-dead write side: Session.reply records the first failed write in sendErr and swallows later packets, so a
-	// non-nil SendErr means we are writing into a dead socket. Tear down and auto-reconnect; a write failure is a
-	// transport drop, never a ban/kick.
-	if err := a.sess.SendErr(); err != nil {
-		reason := "connection lost: " + err.Error()
-		a.connErr = reason
-		a.pushDebug("disconnected: " + reason)
-		a.handleInvoluntaryDrop(reason) // freeze under the dialog (or plain teardown) + arm auto-reconnect
-		return
-	}
-	for {
-		// A handled packet can tear the session down mid-drain (KK/KB/BD -> EventDisconnect -> Disconnect() zeroes
-		// conn/sess); re-check before touching a.conn or a.sess again.
-		if a.conn == nil || a.sess == nil {
-			return
-		}
-		select {
-		case p, ok := <-a.conn.Incoming():
-			a.Scheduler.Invalidate(reasonDamage) // packets (or the drop below) change UI-visible state — redraw-worthy damage
-			if !ok {
-				// The Incoming channel closed: a transport drop (network blip, server restart, read error). A
-				// deliberate Disconnect nils a.conn first and never reaches here; this is the case auto-reconnect
-				// exists for.
-				reason := "connection closed"
-				if err := a.conn.Err(); err != nil {
-					reason = err.Error()
-				}
-				a.connErr = reason
-				a.pushDebug("disconnected: " + reason)
-				a.handleInvoluntaryDrop(reason) // freeze under the dialog (or plain teardown) + arm auto-reconnect
-				return
-			}
-			a.lastPktHdr, a.lastPktAt = p.Header, time.Now()
-			a.notePktConn() // reset the packet ring if the active conn changed (tab switch / reconnect)
-			a.recordPacket(p, false)
-			a.handleSessionEvents(a.sess.HandlePacket(p))
-		default:
-			return
-		}
-	}
+	a.dispatchActiveConnection()
 }
 
 func (a *App) handleSessionEvents(events []courtroom.Event) {
+	a.handleSessionEventsWith(events, nil)
+}
+
+// handleSessionEventsWith is handleSessionEvents plus the per-packet alert gate shared by a connection's players.
+func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAlerts) {
 	for _, ev := range events {
 		// The tab half first: logs, alerts and tab state follow the rules every tab follows (tabevents.go).
-		if !a.handleTabEvent(a.sessionState, nil, ev) {
+		if !a.handleTabEventWith(a.sessionState, nil, ev, alerts) {
 			continue
 		}
 		// The screen half: what only the tab on screen does.
@@ -643,32 +597,7 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			a.d.Prefs.RememberServerVisit(a.serverKey, a.serverName, a.now())
 			a.autoLoginOnReady()
 		case courtroom.EventMusic:
-			// Stamp when this track began, for the cross-tab resume seek. A ~stop clears MusicTrack, so the stamp is
-			// harmless then. See musicStartedAt.
-			a.musicStartedAt = a.now()
-			// A live music change on the active tab (a DJ /play) makes this tab the audible owner of the stream, but
-			// only once the requested track is what the mixer plays. If the stream is still ducked-foreign (a
-			// backgrounded tab's song), un-ducking now would make that foreign track audible while the replacement
-			// downloads. So keep the duck and record the awaited URL; settleAwaitedMusic lifts it when the new track
-			// lands. Skip the ~stop sentinel. Same URL builder as the room's PlayMusic (a.urls), so the await compares
-			// equal to Audio.CurrentMusicURL.
-			if a.sess.MusicTrack != "" {
-				// This tab is now the audible owner of the stream: stamp the owner so its per-server music volume
-				// governs it, even if the tab is later backgrounded under MusicAcrossTabs. See musicOwnerKey.
-				a.musicOwnerKey = a.serverKey
-				if a.musicTabDucked {
-					a.musicAwaitURL = a.urls.MusicURL(a.sess.MusicTrack)
-					a.musicAwaitSince = a.now() // stamp for the never-arrives timeout release
-				}
-			} else {
-				// A ~stop: the room's handler stops the stream, so any await armed from a prior resume or /play is
-				// orphaned (the awaited bytes are purged); clear it to keep the invariant "stopped => no await". The
-				// tab-duck stays: ~stop doesn't change tab ownership, and the next real track re-arms the await.
-				a.clearMusicAwait()
-				// The stream is being stopped: drop the owner stamp so a later volume compose can't use a stale owner's
-				// per-server level.
-				a.musicOwnerKey = ""
-			}
+			// The tab half logs the change (tabevents.go); the stream itself is the music policy's job.
 		// These arms only rebuild the roster from what the server pushed; there is no automatic /gas refetch (see
 		// liveroster.go).
 		case courtroom.EventCharsUpdated:
@@ -690,7 +619,18 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			if ev.Int >= 0 && ev.Int < len(a.sess.Chars) {
 				a.pushDebug(fmt.Sprintf("server assigned char_id=%d (%s)", ev.Int, a.sess.Chars[ev.Int].Name))
 			}
+			side, ini := a.sessionState.reconnectSide, a.sessionState.reconnectIni
 			a.enterCourtroom()
+			// A reconnect re-picks the draft's character and keeps the chosen position/iniswap, which a fresh entry
+			// normally clears.
+			if side != "" {
+				a.sidePref = side
+			}
+			if ini != "" {
+				a.iniChar = ini
+				a.loadCharINI()
+			}
+			a.sessionState.reconnectSide, a.sessionState.reconnectIni, a.sessionState.reconnectChar = "", "", ""
 		case courtroom.EventOOC:
 			a.scanModActionOOC(ev.Name, ev.Text) // #60: optional ban/kick/mute feedback sound
 		case courtroom.EventMessage:
@@ -739,7 +679,9 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			a.handleWTCE(ev.Text, ev.Int)
 		case courtroom.EventModcall:
 			// AO2's ui_guard silences only the modcall alert (courtroom.cpp:4997-5001: sound and window flash); the OOC
-			// line and auto-clip still land, so a guarded mod loses the interruption, never the report.
+			// line and auto-clip still land, so a guarded mod loses the interruption, never the report. The screen
+			// sound/flash belongs to this active tab even when a background player was the first recipient and already
+			// took the connection's once-per-packet toast/clip alert.
 			if !a.modcallGuard {
 				a.playThemeSFX("mod_call")
 				a.ctx.FlashWindow()
@@ -801,11 +743,10 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			case strings.HasPrefix(ev.Text, "Banned"):
 				a.playModActionSFX(render.ModBan)
 			}
-			// Freeze the courtroom under the dialog (or tear down to the lobby with no room), then arm auto-reconnect.
-			// EventDisconnect is only ever a KK/KB/BD kick/ban (session.go:696-701), so shouldAutoReconnect returns
-			// false for both and no retry arms. Transport drops rearm via the pumpConnection paths. Return, not
-			// continue: the freeze keeps a.sess/a.room alive, so further events in this batch would apply to the frozen
-			// room.
+			// Freeze the courtroom under the dialog (or tear down to the lobby with no room).
+			// EventDisconnect is only ever a KK/KB/BD kick/ban (session.go:696-701), so a kick or ban never arms a
+			// retry. Return, not continue: the freeze keeps a.sess/a.room alive, so further events in this batch would
+			// apply to the frozen room.
 			a.handleInvoluntaryDrop(ev.Text)
 			return
 		case courtroom.EventCommandsUpdated, courtroom.EventSettingsUpdated:

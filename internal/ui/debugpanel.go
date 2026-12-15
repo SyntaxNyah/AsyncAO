@@ -137,7 +137,7 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 	line(a.debugDiagLine(), ColText)   // tabs · area · queue · ic · ooc · goroutines
 
 	if a.conn != nil {
-		st := a.conn.Stats()
+		st := a.conn.Socket().Stats()
 		line(fmt.Sprintf("Conn packets: %d sent · %d received", st.Sent, st.Received), ColTextDim)
 	}
 	// Chatbox geometry: "fits" compares the room under the showname strip with the wrapped text's height.

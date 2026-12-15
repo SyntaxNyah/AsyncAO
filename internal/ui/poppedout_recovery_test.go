@@ -10,51 +10,11 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
-
-// TestAutoReconnectIdempotentInDueWindow pins that pollAutoReconnect dials at most
-// once per due-time: there is no explicit "already dialing" flag — the guard is that
-// the FIRST poll mutates autoReconnectAt (a failed dial pushes it ≥autoReconnectBase
-// into the future), so a second poll in the same tick early-returns on
-// now().Before(autoReconnectAt). A regression that dialled unconditionally would
-// advance tries twice here.
-func TestAutoReconnectIdempotentInDueWindow(t *testing.T) {
-	a := froomApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-	a.screen = ScreenLobby // the retry fires only from the lobby (v1.70.0 behaviour)
-	a.connErr = "connection closed"
-	a.autoReconnectTries = 0
-	a.autoReconnectAt = a.now().Add(-1 * time.Second) // due now
-
-	a.pollAutoReconnect()
-	awaitDial(t, a)
-	firstTries := a.autoReconnectTries
-	if firstTries == 0 {
-		t.Fatal("the first poll must fire the due retry")
-	}
-	// The dial failed and backed off: autoReconnectAt is now in the future, so an
-	// immediately-following poll (same tick) sees an un-due retry.
-	if a.autoReconnectAt.IsZero() || !a.now().Before(a.autoReconnectAt) {
-		t.Fatalf("after a failed dial the retry must be rescheduled into the future, got %v (now %v)", a.autoReconnectAt, a.now())
-	}
-	a.pollAutoReconnect() // same due window
-	if a.autoReconnectTries != firstTries {
-		t.Errorf("double-polling must not double-dial: tries went %d→%d in one due window", firstTries, a.autoReconnectTries)
-	}
-}
 
 // TestPinnedPaneDeathSurfacesWarning pins the pinned-pane recovery: when the PINNED
 // float pane's server dies in the background, the pane vanishes (clearSplit) but its
@@ -63,7 +23,7 @@ func TestAutoReconnectIdempotentInDueWindow(t *testing.T) {
 // (tab marked dead, reason latched, no modal over the active tab) is unchanged.
 func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 	// A minimal AO server that accepts the websocket then immediately closes it, so
-	// the parked tab's Incoming() channel closes and pumpBackgroundTabs hits its
+	// the parked tab's Incoming() channel closes and dispatchBackgroundConnections hits its
 	// dead (!ok) branch — the socket-close death, not a kick.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := websocket.Accept(w, r, nil)
@@ -74,7 +34,9 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	conn, err := protocol.Dial(context.Background(), netproxy.Direct(), "ws"+strings.TrimPrefix(srv.URL, "http"))
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: "ws" + strings.TrimPrefix(srv.URL, "http"), Name: "PinnedServer", HDID: "test-hdid",
+	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
@@ -96,7 +58,7 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 	// may see an empty queue before the close frame arrives.
 	deadline := time.Now().Add(5 * time.Second)
 	for !pinned.dead && time.Now().Before(deadline) {
-		a.pumpBackgroundTabs()
+		a.dispatchBackgroundConnections()
 		time.Sleep(2 * time.Millisecond)
 	}
 

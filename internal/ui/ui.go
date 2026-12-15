@@ -131,6 +131,8 @@ type Ctx struct {
 	copies *render.CopyCache
 	// win backs FlashWindow; nil in headless tests, as flashing is best-effort.
 	win *sdl.Window
+	// flashCount counts FlashWindow requests even when win is nil, so alert-collapse tests can observe the flash.
+	flashCount int
 
 	// musicMarquee is the one scrolling label's state; on Ctx because it is kit-level display state surviving between
 	// frames.

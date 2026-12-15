@@ -181,10 +181,6 @@ const (
 	EventCommandsUpdated
 	// EventSettingsUpdated signals a page of settings (STL): its name in Text, "" for the list of pages.
 	EventSettingsUpdated
-	// EventPlayerAdded carries one more player on this connection (AP): Conn is its side, Int its number.
-	EventPlayerAdded
-	// EventPlayerRefused answers a request for one more player with the server's reason in Text.
-	EventPlayerRefused
 )
 
 const (
@@ -210,8 +206,6 @@ type Event struct {
 	// Wipe is set_background's display parameter (packet_distribution.cpp:352, courtroom.cpp:1427): a BN with a pos.
 	// Only the reducer sets it; client-made EventBackgrounds must leave it false or they erase what they re-seed.
 	Wipe bool
-	// Conn is the new player's side of the connection; only EventPlayerAdded sets it, and its receiver owns it.
-	Conn *protocol.Conn
 }
 
 // LivePlayer is one entry of the list PlayerStateObserver streams as PR and PU (../akashi/src/playerstateobserver.cpp).
@@ -745,12 +739,6 @@ func (s *Session) handlePacket(p protocol.Packet) []Event {
 
 	case headerSettingList:
 		return s.handleSettingList(p.Fields)
-
-	case protocol.HeaderAddPlayer:
-		if added := p.AddedPlayer(); added != nil {
-			return []Event{{Kind: EventPlayerAdded, Int: parse.AtoiOr(p.Field(0), 0), Conn: added}}
-		}
-		return []Event{{Kind: EventPlayerRefused, Text: capServerText(p.Field(1))}}
 
 	case "PN":
 		// Client-initiated from here: webAO sends askchaa on PN, AO2 at join (networkmanager.cpp join_to_server).

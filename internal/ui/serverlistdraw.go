@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -189,9 +187,6 @@ func (a *App) isJoining(url string) bool { return a.dial != nil && a.dial.url ==
 // serverStripState is what the red strip under the bar is written from.
 type serverStripState struct {
 	err, badField, name string
-	isRetry             bool
-	// seconds is the time to the next try, 0 while it is trying.
-	seconds int
 }
 
 type serverStripText struct {
@@ -204,10 +199,7 @@ type serverStripText struct {
 // updateServerStrip writes the red strip again when its sources changed, and reports whether it is shown.
 func (a *App) updateServerStrip() bool {
 	strip := &a.lobby.strip
-	next := serverStripState{err: a.connErr, badField: a.lobby.badField, name: a.lastConnName, isRetry: !a.autoReconnectAt.IsZero()}
-	if next.isRetry && a.dial == nil {
-		next.seconds = max(int((a.autoReconnectAt.Sub(a.now())+time.Second-1)/time.Second), 1)
-	}
+	next := serverStripState{err: a.connErr, badField: a.lobby.badField, name: a.lastConnName}
 	if next == strip.serverStripState {
 		return strip.isOn
 	}
@@ -215,18 +207,11 @@ func (a *App) updateServerStrip() bool {
 	switch {
 	case next.badField != "":
 		text = "That is not an address. Write it like 127.0.0.1:50001 or wss://example.com:443."
-	case next.isRetry && next.seconds == 0:
-		text = "Connection to " + next.name + " lost. Trying again now."
-	case next.isRetry:
-		text = fmt.Sprintf("Connection to %s lost. Trying again in %d s.", next.name, next.seconds)
 	case next.err != "":
 		text = a.connErrLabel()
 	}
 	again := "Join again"
-	switch {
-	case next.isRetry:
-		again = "Join now"
-	case !strings.Contains(text, next.name):
+	if !strings.Contains(text, next.name) {
 		name, _ := a.ctx.cutText(next.name, serverLastNameW, false)
 		again = "Join " + name + " again"
 	}
@@ -240,11 +225,9 @@ func (a *App) drawServerStrip(r sdl.Rect, pad int32) {
 	c.Fill(r, mixColor(lcPanel, wcDanger, serverMixStrip))
 	c.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, wcDanger, serverMixStripEnd))
 	right := r.W - pad
-	if !strip.isRetry {
-		right -= serverBarButtonH
-		a.serverClose(right, midY, serverCloseStrip)
-		right -= serverGap
-	}
+	right -= serverBarButtonH
+	a.serverClose(right, midY, serverCloseStrip)
+	right -= serverGap
 	button := func(label string, do serverAction) {
 		w := a.serverButtonW(label)
 		right -= w
@@ -255,9 +238,6 @@ func (a *App) drawServerStrip(r sdl.Rect, pad int32) {
 	}
 	if strip.canJoin {
 		button(strip.again, serverJoinAgain)
-	}
-	if strip.isRetry {
-		button("Stop", serverStopRetry)
 	}
 	text := sdl.Rect{X: pad, Y: r.Y, W: max(right-pad, 0), H: r.H}
 	c.LabelClipped(text.X, midY-a.wardLineH()/2, text.W, strip.text, wcDangerSoft)

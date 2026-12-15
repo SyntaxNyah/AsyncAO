@@ -1,0 +1,82 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+)
+
+// TestTabRenameCustomLabel pins R30's rename flow: the modal starts from the current custom label, confirming applies
+// the trimmed, capped name to the chip, and a blank name restores the automatic server, character and area label.
+func TestTabRenameCustomLabel(t *testing.T) {
+	s := &sessionState{serverName: "Srv", curArea: "Lobby", sess: courtroom.NewOfflineSession("Phoenix")}
+	s.sess.MyCharID = 0
+	tab := &courtTab{state: s}
+	a := testTabApp(t)
+	a.tabs = []*courtTab{tab}
+	a.activeTab = 0
+	a.sessionState = s
+
+	a.openTabRename(0)
+	if a.tabRename != tab || a.ctx.focusID != tabRenameFieldID {
+		t.Fatal("rename modal did not open focused on the tab")
+	}
+	if a.tabRenameInput != "" {
+		t.Fatalf("fresh rename input = %q, want blank", a.tabRenameInput)
+	}
+	a.tabRenameInput = "  Main Case  "
+	a.confirmTabRename()
+	if tab.customLabel != "Main Case" {
+		t.Fatalf("custom label = %q, want trimmed name", tab.customLabel)
+	}
+	if got := a.tabChipLabel(0); got != "Main Case · Phoenix · Lobby" {
+		t.Errorf("renamed chip = %q, want custom name then character and area", got)
+	}
+	if a.tabRename != nil || a.ctx.focusID == tabRenameFieldID {
+		t.Error("confirming must close the modal and release its field")
+	}
+
+	// The modal starts from the current custom label; Cancel leaves it unchanged.
+	a.openTabRename(0)
+	if a.tabRenameInput != "Main Case" {
+		t.Fatalf("rename input = %q, want the current custom label", a.tabRenameInput)
+	}
+	a.tabRenameInput = "Discarded"
+	a.closeTabRename()
+	if tab.customLabel != "Main Case" {
+		t.Errorf("cancelling changed the label to %q", tab.customLabel)
+	}
+
+	// A blank label restores the automatic label; a long name is capped.
+	a.openTabRename(0)
+	a.tabRenameInput = "   "
+	a.confirmTabRename()
+	if tab.customLabel != "" {
+		t.Errorf("blank rename left label %q, want automatic", tab.customLabel)
+	}
+	if got := a.tabChipLabel(0); got != "Srv · Phoenix · Lobby" {
+		t.Errorf("automatic chip = %q", got)
+	}
+	a.openTabRename(0)
+	a.tabRenameInput = strings.Repeat("x", tabRenameMaxLen+5)
+	a.confirmTabRename()
+	if len([]rune(tab.customLabel)) != tabRenameMaxLen {
+		t.Errorf("custom label rune length = %d, want capped at %d", len([]rune(tab.customLabel)), tabRenameMaxLen)
+	}
+}
+
+// TestTabRenameEscClosesModal pins that Esc peels the rename modal before any screen-level action.
+func TestTabRenameEscClosesModal(t *testing.T) {
+	a := testTabApp(t)
+	a.tabs = []*courtTab{{state: &sessionState{serverName: "Srv"}}}
+	a.activeTab = 0
+	a.sessionState = a.tabs[0].state
+	a.openTabRename(0)
+	if !a.closeTopOverlay() {
+		t.Fatal("Esc must close the rename modal")
+	}
+	if a.tabRename != nil || a.ctx.focusID == tabRenameFieldID {
+		t.Error("Esc must clear the rename modal and its focus")
+	}
+}

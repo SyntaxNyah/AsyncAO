@@ -76,105 +76,75 @@ func expectFrame(t *testing.T, got <-chan string, want string) {
 	}
 }
 
-// addPlayer runs the exchange that adds player 5 to a connection whose first player is 3.
-func addPlayer(t *testing.T, first *Conn, send chan<- string, got <-chan string) *Conn {
-	t.Helper()
+// TestOneIncomingQueueCarriesEveryPacket stamps each frame's player mark and shared sequence number on the single
+// socket queue, preserving arrival order for marked and unmarked packets alike.
+func TestOneIncomingQueueCarriesEveryPacket(t *testing.T) {
+	conn, send, _ := playersServer(t)
+
 	send <- "ID#3#akashi#x#%"
-	nextPacket(t, first)
-	if err := first.AddPlayer(); err != nil {
-		t.Fatal(err)
-	}
-	expectFrame(t, got, "AP#%")
-	// The new player's packets follow at once; none may be lost before anybody takes the player.
-	send <- "@3#AP#5#%"
 	send <- "@5#HP#1#7#%"
-	added := nextPacket(t, first).AddedPlayer()
-	if added == nil {
-		t.Fatal("the answer carries no player")
+	send <- "PR#7#0#%"
+
+	id := nextPacket(t, conn)
+	if id.Header != "ID" || id.Player != NoPlayer || id.Seq == 0 {
+		t.Fatalf("unmarked ID = %+v", id)
 	}
-	if p := nextPacket(t, added); p.Header != "HP" || p.Field(1) != "7" {
-		t.Fatalf("first packet of the new player = %+v", p)
+	hp := nextPacket(t, conn)
+	if hp.Header != "HP" || hp.Player != 5 || hp.Field(1) != "7" {
+		t.Errorf("marked HP = %+v, want Player 5", hp)
 	}
-	return added
+	pr := nextPacket(t, conn)
+	if pr.Header != "PR" || pr.Player != NoPlayer {
+		t.Errorf("unmarked PR = %+v, want NoPlayer", pr)
+	}
+	if id.Seq >= hp.Seq || hp.Seq >= pr.Seq {
+		t.Errorf("Seq values (%d, %d, %d) must strictly increase on one socket", id.Seq, hp.Seq, pr.Seq)
+	}
 }
 
-func TestEachPlayerGetsItsOwnPackets(t *testing.T) {
-	first, send, got := playersServer(t)
-	added := addPlayer(t, first, send, got)
+// TestSecondSocketHasItsOwnSeq pins that Seq is per socket, not a package-global counter.
+func TestSecondSocketHasItsOwnSeq(t *testing.T) {
+	connA, sendA, _ := playersServer(t)
+	connB, sendB, _ := playersServer(t)
+	sendA <- "ID#1#a#x#%"
+	sendB <- "ID#2#b#x#%"
+	nextPacket(t, connA)
+	if p := nextPacket(t, connB); p.Seq != 1 {
+		t.Errorf("second socket's first Seq = %d, want 1", p.Seq)
+	}
+}
 
-	send <- "@3#CT#a#for three#0#%"
-	send <- "@5#CT#a#for five#0#%"
-	send <- "@9#CT#a#for nobody here#0#%"
-	send <- "PR#7#0#%"
-	if p := nextPacket(t, first); p.Field(1) != "for three" {
-		t.Errorf("first player got %+v", p)
-	}
-	if p := nextPacket(t, added); p.Field(1) != "for five" {
-		t.Errorf("added player got %+v", p)
-	}
-	for _, c := range []*Conn{first, added} {
-		if p := nextPacket(t, c); p.Header != "PR" {
-			t.Errorf("an unmarked packet is for everybody, got %+v", p)
-		}
-	}
+// TestSendAsMarksOutgoing pins that Send writes unmarked and SendAs prepends the server player number, while a
+// negative mark stays unmarked.
+func TestSendAsMarksOutgoing(t *testing.T) {
+	conn, _, got := playersServer(t)
 
-	if err := added.Send(NewPacket("CT", "name", "hi")); err != nil {
+	if err := conn.SendAs(5, NewPacket("CT", "name", "hi")); err != nil {
 		t.Fatal(err)
 	}
 	expectFrame(t, got, "@5#CT#name#hi#%")
-	if err := first.Send(NewPacket("CT", "name", "hi")); err != nil {
+	if err := conn.Send(NewPacket("CT", "name", "hi")); err != nil {
+		t.Fatal(err)
+	}
+	expectFrame(t, got, "CT#name#hi#%")
+	if err := conn.SendAs(NoPlayer, NewPacket("CT", "name", "hi")); err != nil {
 		t.Fatal(err)
 	}
 	expectFrame(t, got, "CT#name#hi#%")
 }
 
-func TestAnAddedPlayerLeavesAlone(t *testing.T) {
-	first, send, got := playersServer(t)
-	added := addPlayer(t, first, send, got)
-	added.Close()
-	expectFrame(t, got, "@5#RP#%")
-	if err := added.Send(NewPacket("CT", "name", "hi")); err == nil {
-		t.Error("a player that left must not send")
-	}
-	send <- "@5#HP#1#2#%"
-	send <- "CT#a#still here#0#%"
-	if p := nextPacket(t, first); p.Field(1) != "still here" {
-		t.Errorf("first player got %+v", p)
-	}
-	if err := added.Err(); err != nil {
-		t.Errorf("leaving on purpose is no error: %v", err)
-	}
-}
-
-func TestTheFirstPlayerTakesTheOthersAlong(t *testing.T) {
-	first, send, got := playersServer(t)
-	added := addPlayer(t, first, send, got)
-	first.Close()
+// TestIncomingClosesOnClose pins the single queue's close signal after a deliberate Close.
+func TestIncomingClosesOnClose(t *testing.T) {
+	conn, send, _ := playersServer(t)
+	send <- "ID#3#akashi#x#%"
+	nextPacket(t, conn)
+	conn.Close()
 	select {
-	case _, ok := <-added.Incoming():
+	case _, ok := <-conn.Incoming():
 		if ok {
-			t.Fatal("expected the end of Incoming")
+			t.Fatal("Incoming must be closed after the client closes the socket")
 		}
 	case <-time.After(playersTestWait):
-		t.Fatal("the added player never heard of it")
-	}
-	if added.Err() != ErrFirstPlayerLeft {
-		t.Errorf("Err = %v", added.Err())
-	}
-}
-
-func TestRefusedAndUnaskedPlayers(t *testing.T) {
-	first, send, got := playersServer(t)
-	send <- "AP#4#%"
-	if p := nextPacket(t, first); p.AddedPlayer() != nil {
-		t.Error("a player nobody asked for must not be set up")
-	}
-	if err := first.AddPlayer(); err != nil {
-		t.Fatal(err)
-	}
-	expectFrame(t, got, "AP#%")
-	send <- "AP#-1#The server is full.#%"
-	if p := nextPacket(t, first); p.AddedPlayer() != nil || p.Field(1) != "The server is full." {
-		t.Errorf("refusal = %+v", p)
+		t.Fatal("Incoming never closed")
 	}
 }

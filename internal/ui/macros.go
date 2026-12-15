@@ -129,8 +129,13 @@ func (a *App) handleMacroKeys() bool {
 func (a *App) loginLines(user, pass string) []string {
 	soft := ""
 	if a.sess != nil {
-		soft = strings.ToLower(a.sess.Software)
+		soft = a.sess.Software
 	}
+	return loginLinesFor(soft, user, pass)
+}
+
+func loginLinesFor(software, user, pass string) []string {
+	soft := strings.ToLower(software)
 	switch {
 	case strings.Contains(soft, "akashi"):
 		// The server does not echo the answer to Akashi's prompt into OOC, so nothing leaks.

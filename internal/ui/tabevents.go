@@ -7,10 +7,30 @@ import "github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 // nil when it is. What only the screen does (sounds, the window flash, panels, the roster) stays in
 // handleSessionEvents. It reports whether the event goes on to the tab's room.
 func (a *App) handleTabEvent(s *sessionState, behind *courtTab, ev courtroom.Event) (toRoom bool) {
+	return a.handleTabEventWith(s, behind, ev, nil)
+}
+
+// handleTabEventWith is handleTabEvent plus the per-packet alert gate shared by a connection's players (nil means no
+// collapse, as for direct test calls and unshared single-player sessions).
+func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom.Event, alerts *packetAlerts) (toRoom bool) {
 	front := behind == nil
 	switch ev.Kind {
+	case courtroom.EventReady:
+		a.onTabHandshakeReady(s, behind)
+		return true
+	case courtroom.EventCharPicked:
+		if !front {
+			if s.reconnectSide != "" {
+				s.sidePref = s.reconnectSide
+			}
+			if s.reconnectIni != "" {
+				s.iniChar = s.reconnectIni
+			}
+			s.reconnectSide, s.reconnectIni, s.reconnectChar = "", "", ""
+		}
+		return true
 	case courtroom.EventMessage:
-		return a.logTabMessage(s, behind, ev)
+		return a.logTabMessage(s, behind, ev, alerts)
 	case courtroom.EventOOC:
 		if a.ignoredOOC(s.serverKey, ev.Name) {
 			return false // #81: ignored player's OOC — drop it (the room ignores OOC, so this is a clean skip)
@@ -29,14 +49,20 @@ func (a *App) handleTabEvent(s *sessionState, behind *courtTab, ev courtroom.Eve
 				behind.unread++
 			}
 		}
-		if a.d.Prefs.Load().CallwordsOOC && !looksLikeAreaList(ev.Text) { // OOC callwords opt-in (default OFF); /ga roster never self-pings
+		// OOC callwords opt-in (default OFF); /ga roster never self-pings. Only mark the gate when an alert really fires,
+		// so a tab whose own names don't match can't swallow a later tab's mention.
+		if alerts.callwordFree() && a.d.Prefs.Load().CallwordsOOC && !looksLikeAreaList(ev.Text) {
 			names := a.mentionNames(s)
-			a.checkCallwords(ev.Text, names, isSelfName(ev.Name, names))
+			if a.checkCallwords(ev.Text, names, isSelfName(ev.Name, names)) {
+				alerts.markCallword()
+			}
 		}
 	case courtroom.EventModcall:
 		a.logTabLine(s, behind, "[MOD CALL] "+ev.Text)
-		a.signalModcall(s.serverName, ev.Text)            // desktop toast (opt-in), from any tab
-		a.autoClipModcall(s.serverName, s.icLog, ev.Text) // freeze IC context for mods (opt-out), on any tab
+		if alerts.takeModcall() {
+			a.signalModcall(s.serverName, ev.Text)            // desktop toast (opt-in), from any tab
+			a.autoClipModcall(s.serverName, s.icLog, ev.Text) // freeze IC context for mods (opt-out), on any tab
+		}
 	case courtroom.EventBackground:
 		// Remember it for next visit's pre-warm; the room still consumes the event.
 		a.d.Prefs.RememberServerBackground(s.serverKey, ev.Text)
@@ -53,20 +79,20 @@ func (a *App) handleTabEvent(s *sessionState, behind *courtTab, ev courtroom.Eve
 	case courtroom.EventMusic:
 		// Log "<name> has played a song: <song>" in the IC log like webAO and AO2-Client (handle_song).
 		a.logMusicChange(s, ev)
-		if !front {
-			// Only an audible cross-tab stream owned by this tab follows from behind; its room is hidden and silent.
-			if url, ok := a.backgroundMusicFollow(s); ok {
-				a.d.Audio.PlayMusic(url, ev.Loop, ev.MusicEffects) // AssetType: Music
+		if track, ok := musicTrackForEvent(s, ev); ok {
+			t := behind
+			if front {
+				t = a.activeTabRef()
+			}
+			plan := a.musicPolicy().TrackChanged(a.tabRefFor(t), track, a.now())
+			if !front || a.room == nil {
+				// A hidden room plays nothing, and an active tab without a room (character select) has no room to play
+				// it either; otherwise the active room's own EventMusic handling starts the track.
+				a.musicApply(plan)
 			}
 		}
 	case courtroom.EventPlayersUpdated, courtroom.EventCommandsUpdated, courtroom.EventSettingsUpdated:
 		s.cmdHints.stale = true // the hints offer players, commands and settings
-	case courtroom.EventPlayerAdded:
-		a.noteAddedPlayer(s, ev)
-		return false
-	case courtroom.EventPlayerRefused:
-		a.showWarning(ev.Text)
-		return false
 	case courtroom.EventAuth:
 		// AO2 surfaces auth transitions as CLIENT lines in the OOC log (on_authentication_state_received).
 		switch {
@@ -89,8 +115,9 @@ func (a *App) handleTabEvent(s *sessionState, behind *courtTab, ev courtroom.Eve
 		}
 	case courtroom.EventDisconnect:
 		if !front {
-			behind.dead = true
-			behind.deadReason = ev.Text // "Kicked: …" / "Banned: …" — the dialog names it on activation
+			// Detach the conn as well as latching dead: a dead tab that kept s.conn != nil was never reaped by
+			// allocateTab and counted against the tab cap.
+			a.markBackgroundTabDead(behind, ev.Text) // "Kicked: …" / "Banned: …" — the dialog names it on activation
 			a.appendOOC(s, "SERVER: disconnected: "+ev.Text, "", false)
 		}
 	}
@@ -98,7 +125,7 @@ func (a *App) handleTabEvent(s *sessionState, behind *courtTab, ev courtroom.Eve
 }
 
 // logTabMessage logs an IC message for its tab and raises its alerts, and reports whether it goes on to the room.
-func (a *App) logTabMessage(s *sessionState, behind *courtTab, ev courtroom.Event) bool {
+func (a *App) logTabMessage(s *sessionState, behind *courtTab, ev courtroom.Event, alerts *packetAlerts) bool {
 	m := ev.Message
 	if m == nil {
 		return true
@@ -128,12 +155,16 @@ func (a *App) logTabMessage(s *sessionState, behind *courtTab, ev courtroom.Even
 	if behind != nil {
 		behind.unread++
 	}
-	if fr {
+	if fr && alerts.takeFriend() {
 		a.signalFriend(s.serverName, m)
 	}
 	a.logDetailed(s.serverName, s.logSession, m) // detailed transcript (opt-in), the tab's own file
-	names := a.mentionNames(s)
-	a.checkCallwords(m.Message, names, isSelfName(m.CharName, names))
+	if alerts.callwordFree() {
+		names := a.mentionNames(s)
+		if a.checkCallwords(m.Message, names, isSelfName(m.CharName, names)) {
+			alerts.markCallword()
+		}
+	}
 	return true
 }
 

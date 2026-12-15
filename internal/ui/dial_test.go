@@ -75,20 +75,6 @@ func TestCancelDialLeavesTheLobbyAlone(t *testing.T) {
 	}
 }
 
-func TestCancellingARetryStopsAutoReconnect(t *testing.T) {
-	a := lobbyApp(t)
-	a.lastConnName, a.lastConnURL = "Stalled", stalledServer(t)
-	a.autoReconnectAt = a.now()
-	a.pollAutoReconnect()
-	if a.dial == nil {
-		t.Fatal("setup: the due retry must start a dial")
-	}
-	a.cancelDial()
-	if !a.autoReconnectAt.IsZero() {
-		t.Error("Cancel must stop the retries, or the next one starts straight away")
-	}
-}
-
 func TestDialingAnotherServerReplacesTheDial(t *testing.T) {
 	a := lobbyApp(t)
 	a.Connect("Stalled", stalledServer(t))

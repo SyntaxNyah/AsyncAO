@@ -202,7 +202,46 @@ in **Status**. Update Status in the same commit that completes a step.
       pointer, no park/activate copies; bug 4; #141 was fixed on its own and #84 is not a tab bug; #115 was fixed on its own by the dial worker). A first
       attempt at `internal/scene` was in a git stash on the maintainer's machine; it is no longer in this clone.
       Requirements, decided 2026-12-15: `docs/STEP3B_REQUIREMENTS.md`; design: `docs/STEP3B_DESIGN.md`; diagrams:
-      https://claude.ai/artifact/FBfQhh37MZL7L4FCJtQs8M
+      https://claude.ai/artifact/FBfQhh37MZL7L4FCJtQs8M; local block diagrams: `docs/STEP3B_ARCHITECTURE.md`.
+  - [x] Step 0: behaviour list + baseline (`docs/STEP3B_BEHAVIOUR.md`, `docs/step3b/baseline-1363d890.txt`); #141 own fix;
+        Step 1 shared state pointers + bug 4 frame marks; Step 2 rooms live with their tab (`ViewVisible`/silent/hidden);
+        Step 3 one handler (`handleTabEvent` / `tabevents.go`) — all landed through `5830827c`.
+  - [x] Step 4 — mostly done: `scene.Feedback` + `Courtroom.Apply`; `internal/scene` + `internal/sound` extracted with
+        package tests; `render.StageView` owns chat raster/animated text/glyph cache/key; `ui.pane` holds per-visible-stage
+        texture pages (icons/emotes/player/pair/pos/style) and IC/OOC/area/pinned log wrap caches; `StageView.Rebind`
+        clears animation/held-previous/sticky scenery/chat on tab/replay moves. Remaining: `render.StageView.Draw` moving
+        full chatbox skin/showname/egg drawing out of `ui`, and R40 golden-picture tests.
+  - [x] Step 5 — core done: `internal/connection` owns reconnect/backoff policy, status/end reasons, players/AP admission,
+        kick/ban, auth/mute; `protocol.Conn` is one queue per socket with `Packet.Player`/`Seq` and `SendAs`; UI has the
+        connection packet dispatcher (`connectiondispatch.go`), per-packet alert collapse, connection-driven reconnect + login
+        once + AP replay. Blind-review defects fixed (added-player disconnect leaves shared socket alive; kicked/banned
+        connections tear down; dead background tabs clear conn and reap; modcall alert collapse keeps sound/clip).
+        Remaining: `internal/tabs` Set ownership and moving reconnect polling into it; retire legacy App-level
+        `autoReconnectAt/Tries`. Reconnect gaps closed since: unanswered pending APs replay, the active room stays
+        through the handshake, and a refused active added-player tab leaves a dead chip.
+  - [x] Step 8 — partly done early: theme editor preview, replay, scene-maker preview and GIF/WebP/comic export jobs each
+        own a pane/StageView; no live-viewport borrowing.
+  - [x] Step 6 — done: `internal/tab` has a minimal `Tab` (identity, connection role, status, session/room pointers)
+        and `internal/tabs` has the `Music` owner policy (across-tabs rules, per-tab paused-track resume with one
+        `MusicPlan` per change) and `Set` (ordered tabs, active history, pin/unpin/swap/move, `ClosesWith`/`Close`,
+        limit clamp, dead-tab reaping, `Advance` for active/pinned rooms, `Pump` status sync + due reconnect dials with
+        a `DialFinished` guard, and `Sync` for the UI bridge), each with package tests. Chips show character and area
+        after the server name (R9/J8), colour belongs to the tab (R30), a reconnecting tab says so on its chip (R24),
+        the close confirmation names the added-player tabs that close with it (RJ6), and Shift+click opens tab rename
+        (blank restores the automatic label). The legacy App-level `autoReconnectAt/Tries` path, its lobby countdown
+        and stop-retry button are gone; `Connection.SetAutoReconnect` applies the setting to open connections and
+        reconnect stays connection-driven. `ui/tabset.go` bridges the UI's `courtTab` view to the set: `Set.Sync`
+        mirrors membership/active/pinned, `Set.Pump`/`DialFinished` schedule reconnect retries, chip reorder uses
+        `Set.Move`, and pin/unpin go through `Set.Pin`/`Unpin`. Music playback is driven by `tabs.Music` plans
+        (`ui/musicplay.go`): the App-level `musicOwnerKey`/`musicOwner`, `musicTabDucked`, `musicAwait*` and
+        `musicStartedAt` fields and the duck/await helpers are deleted, the policy owner is a tab (J2), the active
+        tab's own track takes over (R20), and `render.Audio.MusicPosition` feeds plan seeks.
+  - [ ] Step 7: `internal/tab` (`Logs`/`Draft`/`Prompts`/`Handle`/`Send`), `ui.tabScreen` + `App.screens`, remove embedded
+        `*sessionState` and pointer-swapping passes; R44 state-ownership table in `internal/tabs` docs.
+  - [ ] Step 9: walk `STEP3B_BEHAVIOUR.md`, rerun R54–57 numbers (including real-client switch time/graphics memory),
+        finish R40 goldens and `go test -race ./...`.
+  - Notes from building: several blind-review passes fixed defects before commit; working tree clean; latest code
+    commit `5a401731`.
 - [ ] 4. `internal/uikit`: extract the kit, then the input model (press/release + capture,
       wheel routing, layer stack)
 - [ ] 5. uikit scaling, layout and text (logical units, layout, nine-slice, scroll

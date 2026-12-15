@@ -11,6 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
@@ -80,13 +81,13 @@ func addBusyBackgroundTabs(tb testing.TB, a *App, n int) []chan<- struct{} {
 	for i := 0; i < n; i++ {
 		url, send := busyServer(tb)
 		ctx, cancel := context.WithTimeout(context.Background(), busyDialWait)
-		conn, err := protocol.Dial(ctx, netproxy.Direct(), url)
+		conn, err := connection.Dial(ctx, netproxy.Direct(), connection.Config{Address: url, Name: "busy", HDID: "bench-hdid"})
 		cancel()
 		if err != nil {
 			tb.Fatalf("dial: %v", err)
 		}
 		tb.Cleanup(conn.Close)
-		s := &sessionState{conn: conn, sess: courtroom.NewSession(conn.Send, "bench-hdid"), serverName: "busy", serverKey: url}
+		s := &sessionState{conn: conn, sess: courtroom.NewSession(func(p protocol.Packet) error { return conn.Send(0, p) }, "bench-hdid"), serverName: "busy", serverKey: url}
 		a.tabs = append(a.tabs, &courtTab{state: s})
 		sends = append(sends, send)
 	}

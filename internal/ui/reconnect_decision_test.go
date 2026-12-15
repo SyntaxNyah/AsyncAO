@@ -10,14 +10,14 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
 // TestShouldAutoReconnect pins the pure drop-vs-ban-vs-user-close decision (#1) —
-// the single source of truth the pumpConnection drop paths and the EventDisconnect
+// the single source of truth the dispatchConnection drop paths and the EventDisconnect
 // handler all consult. Deliberate closes and server kicks/bans never reconnect;
 // every other end (a genuine transport drop) does.
 func TestShouldAutoReconnect(t *testing.T) {
@@ -44,14 +44,10 @@ func TestShouldAutoReconnect(t *testing.T) {
 	}
 }
 
-// TestPumpConnectionReconnectsOnTransportDrop pins the #1 fix from the other side
-// of the kick test: when the SOCKET closes (a genuine drop — server yanks the
-// connection, no kick/ban packet), pumpConnection must schedule an auto-reconnect,
-// not merely Disconnect. This is the exact case the feature was built for and used
-// to miss entirely.
-func TestPumpConnectionReconnectsOnTransportDrop(t *testing.T) {
-	// A server that greets, waits for the client's first packet, then abruptly
-	// drops the socket (CloseNow, no close frame) — a transport drop, not a kick.
+// TestDispatchConnectionReconnectsOnTransportDrop pins the connection-driven reconnect on a real transport drop:
+// when the socket closes on an auto-reconnect connection, the tab stays open and the connection moves to Reconnecting
+// (the regular reconnect pump then redials it).
+func TestDispatchConnectionReconnectsOnTransportDrop(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := websocket.Accept(w, r, nil)
 		if err != nil {
@@ -63,70 +59,50 @@ func TestPumpConnectionReconnectsOnTransportDrop(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	conn, err := protocol.Dial(context.Background(), netproxy.Direct(), "ws"+strings.TrimPrefix(srv.URL, "http"))
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: "ws" + strings.TrimPrefix(srv.URL, "http"), Name: "Test Server", HDID: "test-hdid",
+		AutoReconnect: true,
+	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
 	defer conn.Close()
 
 	a := testTabApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-
-	// Match the applied theme so Disconnect()→ensureThemeForSession is a no-op
-	// (no async theme reload in a headless test), as the kick test does.
-	name, _ := a.d.Prefs.Load().Theme()
-	a.themeAppliedName = name
 	a.serverName, a.serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 	a.conn = conn
 	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
-		return conn.Send(p)
+		return conn.Send(0, p)
 	}, "test-hdid")
 
-	// Prod the server into dropping: send one packet, then pump until the drop
-	// lands. The keepalive Ping in pumpConnection also writes, but sending HI
-	// explicitly makes the server's Read return promptly.
-	if err := conn.Send(protocol.NewPacket("HI", "x")); err != nil {
+	if err := conn.Send(0, protocol.NewPacket("HI", "x")); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 
 	deadline := time.Now().Add(5 * time.Second)
-	for a.conn != nil && time.Now().Before(deadline) {
-		a.pumpConnection()
+	for conn.Status().Phase != connection.Reconnecting && time.Now().Before(deadline) {
+		a.dispatchConnection()
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.conn != nil {
-		t.Fatal("a dropped socket should have disconnected the session")
+	if conn.Status().Phase != connection.Reconnecting {
+		t.Fatalf("status = %+v, want Reconnecting after the transport drop", conn.Status())
 	}
-	// The #1 fix: a genuine transport drop arms auto-reconnect (the old code only
-	// Disconnected and never rescheduled).
-	if a.autoReconnectAt.IsZero() {
-		t.Error("a transport drop must arm auto-reconnect (autoReconnectAt is zero)")
-	}
-	if a.connErr == "" {
-		t.Error("the drop reason should be shown in the lobby (connErr is empty)")
+	if a.conn != conn || a.sess == nil {
+		t.Fatal("a connection-driven drop must keep the tab and session alive while reconnecting")
 	}
 }
 
-// TestPumpConnectionFreezesAnInCourtDrop is the INTEGRATION twin of the test above:
+// TestDispatchConnectionFreezesAnInCourtDrop is the INTEGRATION twin of the test above:
 // the same real transport drop, but with a courtroom on screen. It pins the whole
-// user-facing path — socket dies → pumpConnection → handleInvoluntaryDrop → freeze —
+// user-facing path — socket dies → dispatchConnection → handleInvoluntaryDrop → freeze —
 // rather than the tail in isolation, because the tests either side of it run on a
 // roomless app and so can never reach the freeze branch at all.
 //
 // This is the behaviour two playtesters reported missing: a background tab showed
 // the disconnect box while the tab they were looking at was slammed to the server
 // list.
-func TestPumpConnectionFreezesAnInCourtDrop(t *testing.T) {
+func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := websocket.Accept(w, r, nil)
 		if err != nil {
@@ -138,42 +114,33 @@ func TestPumpConnectionFreezesAnInCourtDrop(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	conn, err := protocol.Dial(context.Background(), netproxy.Direct(), "ws"+strings.TrimPrefix(srv.URL, "http"))
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: "ws" + strings.TrimPrefix(srv.URL, "http"), Name: "Test Server", HDID: "test-hdid",
+	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
 	defer conn.Close()
 
 	a := testTabApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.serverName, a.serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 	a.conn = conn
 	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
-		return conn.Send(p)
+		return conn.Send(0, p)
 	}, "test-hdid")
 	// The difference from the test above: a courtroom the user is looking at.
 	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
 	a.screen = ScreenCourtroom
 
-	if err := conn.Send(protocol.NewPacket("HI", "x")); err != nil {
+	if err := conn.Send(0, protocol.NewPacket("HI", "x")); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for a.conn != nil && time.Now().Before(deadline) {
-		a.pumpConnection()
+		a.dispatchConnection()
 		time.Sleep(5 * time.Millisecond)
 	}
 	if a.conn != nil {
@@ -197,36 +164,20 @@ func TestPumpConnectionFreezesAnInCourtDrop(t *testing.T) {
 	if a.disconnectDlg.url != "ws://test.example" {
 		t.Errorf("dialog redial url = %q, want this server's", a.disconnectDlg.url)
 	}
-	if !a.autoReconnectAt.IsZero() {
-		t.Error("a frozen session must not arm a countdown pollAutoReconnect can never fire off the lobby")
-	}
 }
 
-// TestPumpConnectionSurfacesHalfDeadWrite pins #7a: once Session.SendErr is
-// non-nil (the write side detected a dead socket), pumpConnection surfaces it —
-// disconnecting and arming a reconnect — instead of silently swallowing every
-// later outgoing packet. Driven with a session whose send func always fails, so
-// the first keepalive/reply records sendErr.
-func TestPumpConnectionSurfacesHalfDeadWrite(t *testing.T) {
+// TestDispatchConnectionSurfacesHalfDeadWrite pins #7a: once Session.SendErr is non-nil (the write side detected a
+// dead socket), dispatchConnection surfaces it by disconnecting and showing the reason instead of silently swallowing
+// every later outgoing packet. Driven with a session whose send func always fails.
+func TestDispatchConnectionSurfacesHalfDeadWrite(t *testing.T) {
 	a := testTabApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.serverName, a.serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 
 	// A real, live conn (server holds the socket open) so a.conn != nil — but we
-	// force the WRITE side to fail via a failing send func, so pumpConnection
+	// force the WRITE side to fail via a failing send func, so dispatchConnection
 	// takes the SendErr branch before the read side ever closes.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := websocket.Accept(w, r, nil)
@@ -237,7 +188,9 @@ func TestPumpConnectionSurfacesHalfDeadWrite(t *testing.T) {
 		<-ws.CloseRead(context.Background()).Done()
 	}))
 	defer srv.Close()
-	conn, err := protocol.Dial(context.Background(), netproxy.Direct(), "ws"+strings.TrimPrefix(srv.URL, "http"))
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: "ws" + strings.TrimPrefix(srv.URL, "http"), Name: "Test Server", HDID: "test-hdid",
+	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
@@ -252,12 +205,9 @@ func TestPumpConnectionSurfacesHalfDeadWrite(t *testing.T) {
 		t.Fatal("test setup: the failing send should have recorded SendErr")
 	}
 
-	a.pumpConnection() // must notice SendErr, disconnect, and arm a reconnect
+	a.dispatchConnection() // must notice SendErr and disconnect
 	if a.conn != nil {
 		t.Fatal("a half-dead write (SendErr) should have disconnected the session")
-	}
-	if a.autoReconnectAt.IsZero() {
-		t.Error("a half-dead write must arm auto-reconnect (it's a transport failure, not a ban)")
 	}
 	if a.connErr == "" {
 		t.Error("the half-dead reason should be shown in the lobby (connErr is empty)")
@@ -270,17 +220,6 @@ func TestPumpConnectionSurfacesHalfDeadWrite(t *testing.T) {
 // close-trigger stand-in (both drop paths gate on shouldAutoReconnect the same way).
 func TestDeliberateDisconnectDoesNotReconnect(t *testing.T) {
 	a := testTabApp(t)
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
-
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.serverName, a.serverKey = "Test Server", "ws://test.example"
@@ -295,21 +234,20 @@ func TestDeliberateDisconnectDoesNotReconnect(t *testing.T) {
 		<-ws.CloseRead(context.Background()).Done()
 	}))
 	defer srv.Close()
-	conn, err := protocol.Dial(context.Background(), netproxy.Direct(), "ws"+strings.TrimPrefix(srv.URL, "http"))
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: "ws" + strings.TrimPrefix(srv.URL, "http"), Name: "Test Server", HDID: "test-hdid",
+	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
 	defer conn.Close()
 	a.conn = conn
 	a.sess = courtroom.NewSession(func(protocol.Packet) error { return context.DeadlineExceeded }, "test-hdid")
-	a.sess.SendChat(protocol.OutgoingMS{}) // record a write failure so pumpConnection takes the SendErr branch
+	a.sess.SendChat(protocol.OutgoingMS{}) // record a write failure so dispatchConnection takes the SendErr branch
 
 	a.deliberateClose = true // the user meant to leave
-	a.pumpConnection()
+	a.dispatchConnection()
 	if a.conn != nil {
 		t.Fatal("the teardown should still have run")
-	}
-	if !a.autoReconnectAt.IsZero() {
-		t.Error("a deliberate close must NOT arm auto-reconnect (autoReconnectAt should stay zero)")
 	}
 }

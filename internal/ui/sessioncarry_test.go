@@ -5,18 +5,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/coder/websocket"
-
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 )
 
 // wsTestServer starts a minimal AO-shaped WebSocket server that accepts and
 // then just holds the socket open (idle) until the test closes it. Good
 // enough for a successful Dial — nothing here reads the courtroom-decryptor
 // greeting, since these tests assert on connectWith's post-dial state, not
-// on anything pumpConnection would drain.
+// on anything dispatchConnection would drain.
 func wsTestServer(t *testing.T) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -178,13 +175,10 @@ func TestKickAndBanNeverCarryTheLog(t *testing.T) {
 	}
 }
 
-// TestAutoReconnectCarriesLogAcrossAFailedThenSuccessfulRetry pins the
-// trickiest part of the one-shot design: a transport drop with no courtroom
-// to freeze (a roomless drop, or one caught off the courtroom screen) still
-// snapshots the log because it's about to auto-retry — but a FAILED first
-// attempt must not burn that one-shot slot, or the very next, successful
-// retry would silently lose the log it earned.
-func TestAutoReconnectCarriesLogAcrossAFailedThenSuccessfulRetry(t *testing.T) {
+// TestReconnectCarriesLogAcrossAFailedThenSuccessfulDial pins the trickiest part of the one-shot carry: a transport
+// drop with no courtroom to freeze snapshots the log so a manual Reconnect to the same server can restore it, and a
+// FAILED first dial attempt must not burn that one-shot slot.
+func TestReconnectCarriesLogAcrossAFailedThenSuccessfulDial(t *testing.T) {
 	a := froomApp(t)
 	goodURL := wsTestServer(t)
 	badURL := "ws://127.0.0.1:1" // nothing listens here: an immediate refused-connection failure
@@ -192,37 +186,20 @@ func TestAutoReconnectCarriesLogAcrossAFailedThenSuccessfulRetry(t *testing.T) {
 	a.lastConnName, a.lastConnURL = "Test Server", goodURL
 	seedCarryableLog(a, "before")
 	a.room = nil // roomless drop: takes handleInvoluntaryDrop's plain-teardown branch
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
 
 	a.handleInvoluntaryDrop("connection closed")
 	if a.screen != ScreenLobby {
 		t.Fatalf("test setup: expected the plain teardown to lobby, got %v", a.screen)
 	}
-	if a.autoReconnectAt.IsZero() {
-		t.Fatal("test setup: a genuine transport drop must arm auto-reconnect")
-	}
 	if !logIsEmpty(a) {
 		t.Fatal("test setup: Disconnect must have wiped the live log before the retry")
 	}
 	if a.pendingSessionCarry == nil {
-		t.Fatal("a roomless transport drop about to auto-retry must snapshot a carry")
+		t.Fatal("a roomless transport drop must snapshot a carry")
 	}
 
-	// First retry: point it at an unreachable address so the dial fails. The
-	// pending carry must survive this — it's the mistake test (d) in this
-	// class of fix is built to catch.
-	a.lastConnURL = badURL
-	a.autoReconnectAt = a.now().Add(-1 * time.Second) // due now
-	a.pollAutoReconnect()
+	// First attempt: an unreachable address fails to dial. The pending carry must survive this.
+	a.Connect("Test Server", badURL)
 	awaitDial(t, a)
 	if a.conn != nil {
 		t.Fatal("test setup: the bad address must fail to dial")
@@ -231,20 +208,18 @@ func TestAutoReconnectCarriesLogAcrossAFailedThenSuccessfulRetry(t *testing.T) {
 		t.Fatal("a failed dial attempt must NOT consume the pending carry")
 	}
 
-	// Second retry: back to the real server. The carry must land now.
-	a.lastConnURL = goodURL
-	a.autoReconnectAt = a.now().Add(-1 * time.Second) // due now
-	a.pollAutoReconnect()
+	// Second attempt: back to the real server. The carry must land now.
+	a.Connect("Test Server", goodURL)
 	awaitDial(t, a)
 
 	if a.conn == nil {
-		t.Fatal("the retry against a real, reachable server must have succeeded")
+		t.Fatal("the redial against a real, reachable server must have succeeded")
 	}
 	if len(a.icLog) != 1 || a.icLog[0].text != "before-ic-line" {
-		t.Errorf("icLog not restored on the successful retry, got %+v", a.icLog)
+		t.Errorf("icLog not restored on the successful redial, got %+v", a.icLog)
 	}
 	if len(a.oocLog) != 1 || a.oocLog[0] != "before-ooc-line" {
-		t.Errorf("oocLog not restored on the successful retry, got %v", a.oocLog)
+		t.Errorf("oocLog not restored on the successful redial, got %v", a.oocLog)
 	}
 	if a.pendingSessionCarry != nil {
 		t.Error("the carry must be consumed (one-shot) after a successful apply")
@@ -267,25 +242,13 @@ func TestReconnectToADifferentServerNeverCarriesTheLog(t *testing.T) {
 	a.lastConnName, a.lastConnURL = "Server A", urlA
 	seedCarryableLog(a, "server-a")
 	a.room = nil // roomless drop: takes the plain-teardown+carry branch
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			AutoReconnect =
-
-			true
-
-	})
 
 	a.handleInvoluntaryDrop("connection closed")
 	if a.pendingSessionCarry == nil {
 		t.Fatal("test setup: expected server A's drop to snapshot a carry")
 	}
 
-	// The user doesn't wait for the auto-retry — they manually join a
-	// DIFFERENT server (Connect cancels the pending auto-retry but must NOT
-	// let A's stale carry follow them onto B).
+	// The user joins a DIFFERENT server; A's stale carry must not follow them onto B.
 	a.Connect("Server B", urlB)
 	awaitDial(t, a)
 	if a.conn == nil {

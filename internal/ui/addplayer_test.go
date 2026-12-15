@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 )
 
@@ -61,8 +62,8 @@ func pumpUntil(t *testing.T, a *App, what string, done func() bool) {
 		if time.Now().After(deadline) {
 			t.Fatalf("never happened: %s", what)
 		}
-		a.pumpConnection()
-		a.pumpBackgroundTabs()
+		a.dispatchConnection()
+		a.dispatchBackgroundConnections()
 		a.openAddedPlayers()
 	}
 }
@@ -109,23 +110,57 @@ func TestASecondPlayerGetsItsOwnTab(t *testing.T) {
 	if a.screen != ScreenCharSelect || len(a.sess.Chars) != 2 || a.activeTab != 1 {
 		t.Fatalf("screen %v, %d characters, tab %d", a.screen, len(a.sess.Chars), a.activeTab)
 	}
-	if label := a.tabChipLabel(1); label != "Akashi · player 4" {
-		t.Errorf("chip = %q", label)
+	if label := a.tabChipLabel(1); label != "Akashi" {
+		t.Errorf("chip before a character is picked = %q, want the server name", label)
 	}
 	a.sess.SendOOC("me", "hi")
 	awaitFrame(t, got, "@4#CT#me#hi#%")
 
 	// The first player's tab goes on by itself, and closing the second leaves it connected.
 	a.activateTab(0)
-	if !a.endsOtherPlayers(a.conn) {
+	if !a.endsOtherPlayers(a.conn, a.playerID) {
 		t.Error("closing the first player's tab ends the second, and the question must say so")
 	}
 	a.closeParkedTab(1)
 	awaitFrame(t, got, "@4#RP#%")
 	a.sess.SendOOC("me", "still here")
 	awaitFrame(t, got, "CT#me#still here#%")
-	if a.endsOtherPlayers(a.conn) {
+	if a.endsOtherPlayers(a.conn, a.playerID) {
 		t.Error("no other player is left")
+	}
+}
+
+// TestClosingTabNames pins RJ6's confirmation wording: closing the first player's tab names the added-player tabs
+// that close with it, by character when picked and by player number before that; an added player closes alone.
+func TestClosingTabNames(t *testing.T) {
+	shared := &connection.Connection{}
+	other := &connection.Connection{}
+	first := &sessionState{serverName: "Srv", conn: shared, playerID: connection.FirstPlayerID,
+		sess: courtroom.NewOfflineSession("Phoenix")}
+	first.sess.MyCharID = 0
+	added := &sessionState{serverName: "Srv", conn: shared, playerID: 1, isAddedPlayer: true,
+		sess: courtroom.NewOfflineSession("Edgeworth")}
+	added.sess.MyCharID = 0
+	added.sess.PlayerID = 4
+	unpicked := &sessionState{serverName: "Srv", conn: shared, playerID: 2, isAddedPlayer: true,
+		sess: courtroom.NewOfflineSession("Mia")}
+	unpicked.sess.PlayerID = 5
+	elsewhere := &sessionState{serverName: "Elsewhere", conn: other, playerID: connection.FirstPlayerID,
+		sess: courtroom.NewOfflineSession("Apollo")}
+	elsewhere.sess.MyCharID = 0
+	elsewhere.sess.PlayerID = 6
+
+	a := testTabApp(t)
+	a.tabs = []*courtTab{{state: first}, {state: added}, {state: unpicked}, {state: elsewhere}}
+	names := a.closingTabNames(a.tabs[0])
+	if len(names) != 2 || names[0] != "Edgeworth" || names[1] != "player 5" {
+		t.Fatalf("closingTabNames(first) = %v, want [Edgeworth player 5]", names)
+	}
+	if got := a.closingTabNames(a.tabs[1]); got != nil {
+		t.Fatalf("closingTabNames(added) = %v, want none", got)
+	}
+	if got := a.closingTabNames(a.tabs[3]); got != nil {
+		t.Fatalf("closingTabNames(other server) = %v, want none", got)
 	}
 }
 
@@ -170,5 +205,70 @@ func TestASecondPlayerNeedsRoomForATab(t *testing.T) {
 	a.requestAddPlayer()
 	if a.warnLine == "" {
 		t.Error("expected a warning")
+	}
+}
+
+// Disconnecting an added player's active tab detaches only that player; the shared connection and its first
+// player stay live.
+func TestDisconnectAddedPlayerLeavesSharedConnectionAlive(t *testing.T) {
+	a, got := joinSeveralPlayers(t, "FL#several_players#%")
+	a.requestAddPlayer()
+	pumpUntil(t, a, "second player tab ready", func() bool {
+		return len(a.tabs) == 2 && a.activeTab == 1 && a.playerID == 1 && a.sess.PlayerID == 4
+	})
+	conn := a.conn
+	firstTab := a.tabs[0]
+
+	a.Disconnect()
+
+	awaitFrame(t, got, "@4#RP#%")
+	if st := conn.Status(); st.Phase != connection.Live {
+		t.Fatalf("disconnecting an added player ended the shared connection: %+v", st)
+	}
+	if _, ok := conn.Player(1); ok {
+		t.Error("the added player must be removed from the connection")
+	}
+	if p, ok := conn.Player(connection.FirstPlayerID); !ok || p.Number != 3 {
+		t.Errorf("first player after remove = %+v ok=%v, want number 3", p, ok)
+	}
+	if len(a.tabs) != 1 || a.tabs[0] != firstTab || firstTab.dead {
+		t.Fatalf("first player's tab changed or died: %d tabs, dead=%v", len(a.tabs), firstTab.dead)
+	}
+	if a.conn != nil {
+		t.Error("active conn must clear after Disconnect")
+	}
+	// The first player's parked tab can come back and still talks over the same live socket.
+	a.activateTab(0)
+	if a.conn != conn || a.playerID != connection.FirstPlayerID {
+		t.Fatalf("reactivated first tab points at conn=%p player=%d", a.conn, a.playerID)
+	}
+	a.sess.SendOOC("me", "still here")
+	awaitFrame(t, got, "CT#me#still here#%")
+}
+
+// Freezing an added player under the disconnect dialog must not close the shared socket either.
+func TestFreezeAddedPlayerDoesNotCloseSharedConnection(t *testing.T) {
+	a, got := joinSeveralPlayers(t, "FL#several_players#%")
+	a.requestAddPlayer()
+	pumpUntil(t, a, "second player tab ready", func() bool {
+		return len(a.tabs) == 2 && a.activeTab == 1 && a.playerID == 1
+	})
+	conn := a.conn
+	t.Cleanup(conn.Close)
+
+	a.freezeSessionUnderDialog("connection closed")
+
+	awaitFrame(t, got, "@4#RP#%")
+	if st := conn.Status(); st.Phase != connection.Live {
+		t.Fatalf("freezing an added player closed the shared connection: %+v", st)
+	}
+	if _, ok := conn.Player(1); ok {
+		t.Error("the frozen added player must be removed from the connection")
+	}
+	if _, ok := conn.Player(connection.FirstPlayerID); !ok {
+		t.Error("the first player must stay on the shared connection")
+	}
+	if a.conn != nil || !a.disconnectDlg.open {
+		t.Errorf("freeze state: conn=%v dialog=%v", a.conn != nil, a.disconnectDlg.open)
 	}
 }

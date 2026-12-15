@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -58,42 +59,31 @@ var errWriteQueueFull = errors.New("protocol: outgoing packet queue full (connec
 type sizedPacket struct {
 	p Packet
 	n int
-	// player is who the packet is for, noPlayer for everybody on the connection.
-	player int
 }
 
-// Conn is one player's side of a WebSocket AO2 connection: its packets arrive on Incoming, and Send writes for it.
-// A connection starts with one player; AddPlayer asks the server for more, which share the socket (see players.go).
+// Conn is the transport of one WebSocket AO2 connection: every received packet arrives once on Incoming, and Send
+// writes unmarked while SendAs marks a packet for one server player number. internal/connection owns the players.
 type Conn struct {
 	*socket
-	incoming chan Packet
-	// player is the server's number for this player, noPlayer until it is known; only deliverLoop uses it.
-	player int
-	// mark goes in front of what an added player sends; the first player sends unmarked and it stays empty.
-	mark string
-	// left closes when an added player leaves while the connection goes on.
-	left  chan struct{}
-	leave sync.Once
 }
 
-// socket is what the players of one connection share.
+// socket is the state shared by the transport; there is exactly one Conn per socket.
 type socket struct {
 	ws      *websocket.Conn
 	readErr atomic.Pointer[error]
 	closed  chan struct{}
 	once    sync.Once
 
-	// players is everybody on this connection, the first player first; only deliverLoop uses it after Dial.
-	players []*Conn
-	// playersAsked counts unanswered AddPlayer calls, so a server cannot add players nobody asked for.
-	playersAsked atomic.Int32
+	// incoming is the socket's one packet queue, closed by deliverLoop when the connection ends.
+	incoming chan Packet
 
 	// sess decodes inbound frames; Receive is called only by readLoop, and the handlers run on that goroutine.
 	sess *aolib.ServerSession
 	// frameBytes and framePlayer are the current frame's size, for the byte bound, and the player it is marked for;
-	// only the readLoop goroutine touches them.
+	// only the readLoop goroutine touches them. seq is the same goroutine's per-socket arrival counter.
 	frameBytes  int
 	framePlayer int
+	seq         uint64
 	// jsonMode is the outbound format (true is JSON); it flips on the first JSON frame or the decryptor flag.
 	jsonMode atomic.Bool
 
@@ -189,12 +179,11 @@ func Dial(ctx context.Context, sockets *netproxy.Factory, wsURL string, opts ...
 	c := &socket{
 		ws:          ws,
 		framePlayer: noPlayer,
+		incoming:    make(chan Packet, incomingQueueCap),
 		backlog:     make(chan sizedPacket, backlogCap),
 		writes:      make(chan []byte, writeQueueCap),
 		closed:      make(chan struct{}),
 	}
-	first := newPlayerConn(c, noPlayer)
-	c.players = []*Conn{first}
 	c.sess = aolib.NewServer(aolib.SessionConfig{
 		Send: func(wire []byte) { _ = c.queueWrite(wire) },
 		// Headers aolib doesn't model (MU, UM, SD, CASEA, checkconnection) are framed positionally from the Fanta wire.
@@ -215,7 +204,7 @@ func Dial(ctx context.Context, sockets *netproxy.Factory, wsURL string, opts ...
 	go c.writeLoop()
 	go c.deliverLoop()   // backlog → Incoming hand-off; exits when backlog closes or on Close (§17.4)
 	go c.keepaliveLoop() // fires the CH ping off the render loop; exits on Close (no per-conn leak, §17.4)
-	return first, nil
+	return &Conn{socket: c}, nil
 }
 
 // Incoming returns the channel of parsed server packets; it closes when the connection dies, and Err then reports why.
@@ -228,13 +217,6 @@ func (c *Conn) Err() error {
 	if p := c.readErr.Load(); p != nil {
 		return *p
 	}
-	if c.mark != "" && !c.hasLeft() {
-		select {
-		case <-c.closed:
-			return ErrFirstPlayerLeft
-		default:
-		}
-	}
 	return nil
 }
 
@@ -243,16 +225,25 @@ func (c *socket) SetJSONMode(enabled bool) { c.jsonMode.Store(enabled) }
 
 func (c *socket) JSONMode() bool { return c.jsonMode.Load() }
 
-// Send queues a packet and never waits on the network; a failed write is reported by later sends and by Err.
+// Send queues an unmarked packet and never waits on the network; a failed write is reported by later sends and by Err.
 func (c *Conn) Send(p Packet) error {
-	if c.mark != "" && c.hasLeft() {
-		return fmt.Errorf("protocol: sending %s: %w", p.Header, net.ErrClosed)
+	return c.sendAs(noPlayer, p)
+}
+
+// SendAs queues a packet marked for one server player number; a negative player is unmarked (the first player).
+func (c *Conn) SendAs(player int, p Packet) error {
+	return c.sendAs(player, p)
+}
+
+func (c *Conn) sendAs(player int, p Packet) error {
+	if player < 0 {
+		player = noPlayer
 	}
 	var err error
 	if p.before != nil {
-		err = c.queueWrite(c.frame(*p.before), c.frame(p))
+		err = c.queueWrite(c.frame(*p.before, player), c.frame(p, player))
 	} else {
-		err = c.queueWrite(c.frame(p))
+		err = c.queueWrite(c.frame(p, player))
 	}
 	if err != nil {
 		return fmt.Errorf("protocol: sending %s: %w", p.Header, err)
@@ -260,8 +251,8 @@ func (c *Conn) Send(p Packet) error {
 	return nil
 }
 
-// frame is a packet as it goes over the connection, with the mark of this player.
-func (c *Conn) frame(p Packet) []byte {
+// frame is a packet as it goes over the connection, with the mark of the player it is for.
+func (c *Conn) frame(p Packet, player int) []byte {
 	mode := aolib.WireFanta
 	if c.jsonMode.Load() {
 		mode = aolib.WireJSON
@@ -271,8 +262,8 @@ func (c *Conn) frame(p Packet) []byte {
 		// A packet failing aolib validation falls back to positional framing, accepted in either wire mode.
 		raw = []byte(p.String())
 	}
-	if c.mark != "" {
-		raw = append([]byte(c.mark), raw...)
+	if player >= 0 {
+		raw = append([]byte(string(playerMark)+strconv.Itoa(player)+FieldSeparator), raw...)
 	}
 	return raw
 }
@@ -364,11 +355,7 @@ func (c *socket) drainWrites() {
 }
 
 // SetKeepalive sets the CH ping payload, or with an empty string stops the ping; safe from any goroutine.
-// One ping keeps the whole connection open, so the first player sends it and an added player's call does nothing.
 func (c *Conn) SetKeepalive(payload string) {
-	if c.mark != "" {
-		return
-	}
 	if payload == "" {
 		c.keepalive.Store(nil)
 		return
@@ -402,16 +389,8 @@ func (c *socket) keepaliveLoop() {
 }
 
 // Close starts the teardown and returns at once; writeLoop closes the socket. Safe to call more than once.
-// The server ties the connection to its first player: closing that one ends all, an added player only leaves.
 func (c *Conn) Close() {
-	if c.mark == "" {
-		c.close()
-		return
-	}
-	c.leave.Do(func() {
-		_ = c.queueWrite([]byte(c.mark + NewPacket(headerRemovePlayer).String()))
-		close(c.left)
-	})
+	c.close()
 }
 
 func (c *socket) close() {
@@ -454,6 +433,9 @@ func (c *socket) readLoop() {
 // enqueue closes the connection if the bound is exhausted; it runs only on the readLoop goroutine.
 func (c *socket) enqueue(p Packet) {
 	c.received.Add(1)
+	c.seq++
+	p.Player = c.framePlayer
+	p.Seq = c.seq
 	n := c.frameBytes
 	if c.backlogBytes.Load()+int64(n) > readBacklogMaxBytes {
 		c.readErr.CompareAndSwap(nil, &errReadBacklogOverflow)
@@ -461,7 +443,7 @@ func (c *socket) enqueue(p Packet) {
 		return
 	}
 	select {
-	case c.backlog <- sizedPacket{p: p, n: n, player: c.framePlayer}:
+	case c.backlog <- sizedPacket{p: p, n: n}:
 		c.backlogBytes.Add(int64(n))
 	case <-c.closed:
 		return
@@ -477,9 +459,7 @@ func (c *socket) enqueue(p Packet) {
 // may be abandoned, since a reconnect resyncs full server state.
 func (c *socket) deliverLoop() {
 	defer func() {
-		for _, player := range c.players {
-			close(player.incoming)
-		}
+		close(c.incoming)
 		c.wake() // the close wake: a drop must surface as fast as a packet would
 	}()
 	for {
@@ -489,11 +469,13 @@ func (c *socket) deliverLoop() {
 			if !ok {
 				return
 			}
-			if !c.deliver(item) {
+			select {
+			case c.incoming <- item.p:
+				c.backlogBytes.Add(-int64(item.n))
+				c.wake()
+			case <-c.closed:
 				return // deliberate Close / overflow teardown: stop delivering
 			}
-			c.backlogBytes.Add(-int64(item.n))
-			c.wake()
 		case <-c.closed:
 			return
 		}

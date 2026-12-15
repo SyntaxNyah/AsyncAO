@@ -226,6 +226,8 @@ func (a *App) closeTopOverlay() bool {
 	case a.pendingCloseTab != nil:
 		// Reachable on the lobby; the pointer fence does not cover Esc, which would stack a Quit modal.
 		a.pendingCloseTab = nil
+	case a.tabRename != nil:
+		a.closeTabRename()
 	case a.showQuitConfirm:
 		a.showQuitConfirm = false
 	case a.confirmDisconnect:

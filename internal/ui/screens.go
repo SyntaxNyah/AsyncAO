@@ -584,7 +584,7 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 	c.Border(m, ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", ColText)
 	question := "Yes will disconnect you from the server (you'll return to the lobby)."
-	if a.endsOtherPlayers(a.conn) {
+	if a.endsOtherPlayers(a.conn, a.playerID) {
 		question = "This also ends your other players on this connection."
 	}
 	c.Label(m.X+pad, m.Y+50, question, ColText)
@@ -634,7 +634,9 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	}
 	c.Heading(m.X+pad, m.Y+pad, "Close this tab?", ColText)
 	question := "Close and disconnect from " + name + "? You'll stay where you are."
-	if a.endsOtherPlayers(t.state.conn) {
+	if names := a.closingTabNames(t); len(names) > 0 {
+		question = "This also closes: " + strings.Join(names, ", ") + "."
+	} else if a.endsOtherPlayers(t.state.conn, t.state.playerID) {
 		question = "This also ends your other players on this connection to " + name + "."
 	}
 	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, ColText)
@@ -659,6 +661,35 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	}
 	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.pendingCloseTab = nil
+	}
+}
+
+// drawTabRename paints the rename modal: a text field for the tab's custom label (blank restores the automatic label).
+func (a *App) drawTabRename(w, h int32) {
+	c := a.ctx
+	t := a.tabRename
+	if t == nil {
+		return
+	}
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	const mw, mh = 460, 158
+	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
+	c.Fill(m, ColPanel)
+	c.Border(m, ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Rename tab", ColText)
+	next, enter := c.TextField(tabRenameFieldID, sdl.Rect{X: m.X + pad, Y: m.Y + 42, W: mw - 2*pad, H: fieldH}, a.tabRenameInput, "Tab name (blank = automatic)")
+	a.tabRenameInput = next
+	if enter {
+		a.confirmTabRename()
+		return
+	}
+	c.LabelClipped(m.X+pad, m.Y+70, mw-2*pad, "Shown before the character and area; leave blank for the server name.", ColTextDim)
+	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Rename") {
+		a.confirmTabRename()
+		return
+	}
+	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+		a.closeTabRename()
 	}
 }
 

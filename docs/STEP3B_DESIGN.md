@@ -74,8 +74,8 @@ render (SDL) <- ui
 - `connection.Player`: the server's number for the player and the `PlayerID` (a small integer the tab holds).
 - `connection.Status`: `Connecting`, `Live`, `Reconnecting{Attempt, NextAt}`, `Ended{Reason}`.
 - `connection.EndReason`: `Dropped`, `Kicked`, `Banned`, `Closed` (by us), `Refused` (dial failed), with the text.
-- `connection.Reconnect`: the retry policy (delays from today's `autoReconnectDelay`, attempt cap, "never after kick
-  or ban"). Pure function of the end reason, the setting and the clock.
+- `connection.Reconnect`: the retry policy (delays from today's `autoReconnectDelay`, no attempt cap: it never gives
+  up, never after kick or ban). Pure function of the end reason, the setting and the clock.
 - `Connection.Next(budget int, fn func(p protocol.Packet, to []PlayerID))`: drains up to `budget` packets, handles
   connection packets itself (`ID`, `AP` answers, `KK`/`KB`/`BD`, `AUTH`), and calls `fn` once per packet with the
   players it is for. The callback form keeps it allocation-free and keeps `connection` ignorant of tabs.
@@ -166,7 +166,7 @@ Common part, for every case:
    loop with the SDL wake event.
 2. Main loop, in `App.Frame` and in `App.Background` (so minimized windows work, R16): `tabs.Set.Pump(now)`.
 3. For each connection, `Connection.Next(budget, fn)`. Budget: unlimited for connections that carry the active or
-   pinned tab (today's active pump), `connectionPumpBudget` (64, today's `tabPumpBudget`) packets per frame for the
+   pinned tab (today's active dispatch pass), `connectionDispatchBudget` (64, today's `tabPumpBudget`) packets per frame for the
    others (R50). Order inside a connection is arrival order (R41).
 4. `Connection` handles its own packets first: `ID` (first player's number), `AP` answers (admit the next waiting
    player or report the refusal), `KK`/`KB`/`BD` (end with `Kicked`/`Banned`), `AUTH` (login state for everybody).
@@ -330,7 +330,7 @@ once. Mod call clips use the IC log of the first tab that reported it.
 | R46 | `scene.Scene` + `scene.Feedback`; `render` cannot import `courtroom`. |
 | R47, R48 | `courtroom` and `tab`/`tabs` tests without SDL (they import no SDL package). |
 | R49 | Section 6. |
-| R50 | `connectionPumpBudget`. |
+| R50 | `connectionDispatchBudget`. |
 | R51 | Graphics memory only in `pane`. |
 | R52 | `StageView.Draw` and panes keep today's reuse; no maps or closures built per frame; chip labels memoised. |
 | R53 | Section 8. |
@@ -385,7 +385,7 @@ Each step ends with `go test -race ./...` passing, the client working, and the b
    introduce `ui.pane` for main and pinned; graphics fields leave `sessionState` (R51). Golden pictures for R40.
    Risk: allocation in the moved chat box code; `BenchmarkRenderFrame` guards it.
 5. **Connections** (risk: high). `protocol.Conn` back to one queue per socket with `Player` and `Seq`; new
-   `internal/connection` with players, `AP` admission, kicks, login state; per-connection pump and alert collapse
+   `internal/connection` with players, `AP` admission, kicks, login state; per-connection dispatch pass and alert collapse
    (RJ3). Risk: the race-prone socket code; keep `readLoop` non-blocking and the backlog bounds; the `players_test.go`
    behaviours move to `connection` tests.
 6. **Tab set, music and reconnect** (risk: medium-high). `internal/tabs` with `Set` and `Music`; reconnect for every
@@ -451,7 +451,76 @@ Each step ends with `go test -race ./...` passing, the client working, and the b
   and replay start. The IC/OOC/area wrapped-log caches and the pinned pane's own wrap cache also live on the pane, so
   main, pinned and preview stages never share wrapped rows. Still in `ui`: the chatbox skin/showname/egg drawing, which
   moves into `StageView.Draw` with the rest of step 4; the golden-picture check is not written yet.
+- **Step 5 extraction landed:** `protocol.Conn` is one transport per socket again, with one `Incoming` queue and
+  `SendAs(player, p)` for the wire mark; `Packet.Player` (`NoPlayer` for unmarked) and `Packet.Seq` are stamped by
+  the read loop. `internal/connection` owns the connection: ordered `Player`s with stable `PlayerID`s, pending and
+  capped `AP` admission/refusals, `ID`/`AUTH`/mute state, `KK`/`KB`/`BD` end reasons, `Status`, the reconnect policy,
+  and `Connection.Next(budget, fn)` routing (one shared queue, budgeted background drain). The UI tabs, add-player
+  path, dial/send/receive and auto-reconnect decision now use it; several players keep their own tabs/logs, AP order,
+  first-player close ending the others, kick/ban ending every player without reconnecting, and alert-side-effects are
+  collapsed to the first receiving tab per packet. Still to come in step 6: the full `internal/tabs` set and `tab`
+  types, and moving the remaining per-tab pump state there.
+- **Step 5 reconnect/status slice landed:** `connection.Config` carries `AutoReconnect` and an optional `Now` clock.
+  With it on, a transport drop moves `Connection` to `Reconnecting{Attempt:1, NextAt:now+ReconnectDelay(0)}` instead
+  of `Ended`; `MarkReconnectFailed` advances the attempt/backoff, and kick/ban/close still end it and never retry.
+  `Redial` runs the off-thread dial with the same address/HDID/options, `AttachReconnected` installs the socket with a
+  fresh first player and keeps the added players' stable IDs in old order, `ReplayAddedPlayers` sends one `AP` per
+  waiting player once (answers bind to the next waiting tab, refusals carry `Replay`/the target tab), and
+  `TakeLoginReplay` consumes the reconnect login once. `ui.pollConnectionReconnects` runs from `Frame` and
+  `Background`: it lands retry dials, replaces the first player's `courtroom.Session` while keeping that tab's logs
+  and draft fields, restores the draft character/position/iniswap on `EventReady`, logs the reconnected line, replays
+  auto-login once, and binds replay `AP` admissions/refusals to the existing added-player tabs (a refused background
+  tab is latched dead with the server reason and chip ✕). The legacy App-level `autoReconnectAt` path remains for
+  connections with auto-reconnect off (and its existing tests). Gaps: still no `internal/tabs` set, so reconnect is
+  driven from the UI tab list rather than `tabs.Set.Pump`; the old App-level timers cannot be deleted yet; refused
+  active added players leave to the lobby rather than keeping a dead chip; pending `AP` requests that were unanswered
+  at the drop are not replayed.
 - **Step 8 is partly done early** — the theme editor preview and replay already own their panes; the scene maker preview
   now has its own `makerPane`, and each GIF/WebP/comic export job owns a pane (`exportGraphPane`) that is released on
   finish/cancel. They no longer borrow or mutate the live tab's viewport.
+- **Step 6 first slice landed:** `internal/tab` holds a minimal `Tab` value (ID, name, colour, custom label, connection
+  and player id, session/room pointers, copied status). `internal/tabs` has the pure `Music` policy (owner/active tab,
+  `Music across tabs`, per-tab track and paused position, one `MusicPlan` per input, returning a resume position where
+  the tab's track would be by now) and `Set` (ordered tabs, active history for closing back to the previous tab,
+  pin/unpin/swap/move, `ClosesWith`/`Close` including added-player tabs on a shared connection, limit clamp and
+  dead-tab reaping), with package tests. The UI still drives its existing `courtTab`/`sessionState` fields and App-level
+  music/reconnect timers until the wiring slice; reconnect polling, close confirmation and chips moved in the rest of
+  step 6, and the music playback fields are now replaced by `MusicPlan` application.
+- **Reconnect gaps closed:** `Connection.AttachReconnected` carries unanswered AP requests across a drop too — a
+  pending replay target keeps its place in the waiting order, a fresh `AddPlayer` is asked again from the first player
+  after the waiting players, and `RemovePlayer` cancels that waiting tab's pending request. An active reconnect keeps
+  its room and screen during the fresh handshake instead of flashing character select (the room is rebuilt when the
+  draft's character is confirmed). A refused replay for the active added-player tab no longer tears the tab down to
+  the lobby: it is latched dead and, after the dispatch pass, the client lands on the server's first-player tab, leaving
+  the refused tab as a dead chip whose log holds the reason.
+- **Chips follow R9/J8/R30/RJ6:** a chip labels the server, then the tab's character and area when known (each part
+  clipped), including added players instead of "· player N"; chip colours live on `courtTab` so two tabs on one
+  server colour independently; the close confirmation names the added-player tabs that close with the first player's
+  tab. A tab whose connection is reconnecting shows "(reconnecting)" on its chip (R24). Shift+click on a chip opens a
+  rename modal; a custom label replaces the server-name part (blank restores it), keeping character and area. The
+  legacy App-level `autoReconnectAt/Tries` countdown, its lobby strip and stop-retry button are removed; the settings
+  toggle updates open connections through `Connection.SetAutoReconnect`, and reconnect remains connection-driven.
+- **Music owner is a tab:** the App-level `musicOwnerKey` server-key stamp is gone; `tabs.Music.Owner()` identifies the
+  owning tab (mapped through `courtTabForRef`), so a second tab on the same server is a distinct owner for volume
+  profiles and background track following. `tabs.Music.TrackChanged` now lets the active tab's own track take over the
+  stream under "Music across tabs" (R20), while a background non-owner remains bookkeeping only.
+- **Music plans drive playback:** `ui/musicplay.go` applies `tabs.MusicPlan` (`MusicPlay` with optional `ResumeSec`,
+  `MusicStop`) through `render.Audio.PlayMusicAt`/`StopMusic`; `render.Audio.MusicPosition` supplies the paused
+  position. `parkActive`/`activateTab`/`allocateTab`/`closeActiveTab`/`closeParkedTab`, `EventMusic`, dead connections,
+  `Disconnect`, the cross-tab toggle and turning streaming off all feed the policy; the App-level `musicOwner`,
+  `render.Audio.MusicPosition` supplies the paused position, and `putRoomOnScreen` no longer re-announces the same
+  track (which used to restart it at 0 instead of resuming), while `buildRoom` suppresses seed playback so the
+  resumed track is not restarted when a room is created. The App-level `musicOwner`,
+  `musicTabDucked`, `musicAwaitURL`, `musicAwaitSince` and `musicStartedAt` fields and the duck/await helpers are
+  deleted. `tabs.Set` is bridged into `ui/tabset.go`: `Set.Sync` mirrors membership/active/pinned, `Set.Pump` and
+  `DialFinished` schedule retries, `Set.Move` reorders chips, `Set.Pin`/`Unpin` own pinning, `Set.Open`/`Full` own tab
+  admission/limit and `Sync` records active history; the `a.tabs` slice stays the UI's read-only view for drawing and
+  per-tab state, while close paths keep their UI cleanup (transcripts, rooms, panes) alongside the music policy's
+  `Closed` transition. `Set.Advance` is not used by the viewport pipeline (which needs `Viewport.Update`/`Room.Apply`).
+- **Set per-frame hooks:** `Set.Advance(dt)` steps only the active and pinned rooms; `Set.Pump(now, dial)` copies each
+  connection's status into its tabs and starts one retry dial for a due reconnecting connection whose first-player
+  tab is open, keeping it marked until `Set.DialFinished(c)`. Both are covered by package tests. The UI now bridges its
+  tab list to the set (`ui/tabset.go`): `Set.Sync` updates membership/active/pinned from the UI view, reconnect polling
+  runs through `Set.Pump`/`DialFinished`, and chip reordering calls `Set.Move`; `Set.Advance` is not used yet because
+  the UI viewport pipeline steps rooms through `Viewport.Update` + `Room.Apply`.
 

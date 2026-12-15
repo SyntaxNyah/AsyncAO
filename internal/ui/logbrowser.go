@@ -170,6 +170,21 @@ func (a *App) exportLogView(idx []int) {
 // modcallClipLines is how many recent IC lines a modcall clip captures.
 const modcallClipLines = 60
 
+// modcallClipRoot and writeModcallClip are the clip writer's seams: production uses the logs directory beside the
+// executable and writes off the render thread; tests point the root at a temp dir and count/record writes.
+var (
+	modcallClipRoot  = logbrowser.RootDir
+	writeModcallClip = func(root, folder, stamp string, lines []string) {
+		go func() {
+			dir := filepath.Join(root, folder, "modcalls")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return
+			}
+			_ = os.WriteFile(filepath.Join(dir, stamp+"-modcall.txt"), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+		}()
+	}
+)
+
 // autoClipModcall snapshots the recent IC log when a modcall fires and writes logs/<server>/modcalls/<ts>-modcall.txt
 // off the render thread. The tail is flattened to fresh strings first so the writer never races the live icLog.
 // Opt-out via the AutoClipModcall pref (default ON).
@@ -177,7 +192,7 @@ func (a *App) autoClipModcall(server string, log []icEntry, notice string) {
 	if !a.d.Prefs.Load().AutoClipModcall {
 		return
 	}
-	root := logbrowser.RootDir()
+	root := modcallClipRoot()
 	if root == "" {
 		return
 	}
@@ -187,13 +202,7 @@ func (a *App) autoClipModcall(server string, log []icEntry, notice string) {
 	stamp := now.Format("2006-01-02_15-04-05")
 	a.warnLine = clampLine("Modcall clip saved -> logs/" + folder + "/modcalls/" + stamp + "-modcall.txt")
 	a.warnAt = a.now()
-	go func() {
-		dir := filepath.Join(root, folder, "modcalls")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return
-		}
-		_ = os.WriteFile(filepath.Join(dir, stamp+"-modcall.txt"), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
-	}()
+	writeModcallClip(root, folder, stamp, lines)
 }
 
 // buildModcallClip flattens the header and the last min(n, len(log)) IC lines into text. Now is injected for tests;

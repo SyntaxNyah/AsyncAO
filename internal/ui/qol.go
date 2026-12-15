@@ -445,15 +445,15 @@ func (a *App) applyAudioVolumes() {
 		master, music, sfx, blip = m, mu, s, b
 	}
 	// The single music stream may belong to a backgrounded owner tab, so the music channel follows the owner's levels,
-	// or an active tab with music at 0 would silence the owner's stream. See musicOwnerKey.
+	// or an active tab with music at 0 would silence the owner's stream. See musicOwnerTab.
 	musicMaster, musicVol := a.ownerMusicInputs(master, music)
 	alert := a.d.Prefs.Load().AlertVol // callword ping — independent of SFX, always global
 	// Music rides the owner's levels and sfx, blip and alert the active tab's;
 	// call mixChannels once per master domain and take only that domain's channel from each result.
 	mMusic, _, _, _ := mixChannels(musicMaster, musicVol, sfx, blip, alert,
-		a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted, a.musicDucked, a.musicTabDucked)
+		a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted, a.musicDucked, false)
 	_, mSFX, mBlip, mAlert := mixChannels(master, music, sfx, blip, alert,
-		a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted, a.musicDucked, a.musicTabDucked)
+		a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted, a.musicDucked, false)
 	a.d.Audio.SetVolumes(mMusic, mSFX, mBlip)
 	a.d.Audio.SetAlertVolume(mAlert)
 }
@@ -461,11 +461,18 @@ func (a *App) applyAudioVolumes() {
 // ownerMusicInputs resolves the (master, music) governing the music stream: the owner's when it is another tab with
 // an audio profile, else the active tab's. It reads ServerAudio only for a distinct owner.
 func (a *App) ownerMusicInputs(activeMaster, activeMusic int) (master, music int) {
-	if a.musicOwnerKey == "" || a.musicOwnerKey == a.serverKey {
+	owner := a.musicOwnerTab()
+	if owner == nil || owner == a.activeTabRef() {
 		return activeMaster, activeMusic
 	}
-	if on, m, mu, _, _ := a.d.Prefs.ServerAudio(a.musicOwnerKey); on {
-		return m, mu
+	key := ""
+	if owner.state != nil {
+		key = owner.state.serverKey
+	}
+	if key != "" {
+		if on, m, mu, _, _ := a.d.Prefs.ServerAudio(key); on {
+			return m, mu
+		}
 	}
 	return activeMaster, activeMusic
 }
@@ -498,80 +505,6 @@ func mixChannels(master, music, sfx, blip, alert int, masterMute, musicMute, sfx
 		alert = alert * master / 100
 	}
 	return music, sfx, blip, alert
-}
-
-// settleAwaitedMusic lifts the cross-tab duck once the track the active tab requested is what the mixer is playing.
-// Runs once per pass of the main loop; a song that starts wakes the loop for it.
-func (a *App) settleAwaitedMusic() {
-	// The usual case is nothing awaited: one field read, no Audio call.
-	if a.musicAwaitURL == "" || a.d.Audio == nil {
-		return
-	}
-	cur := a.d.Audio.CurrentMusicURL()
-	if a.settleAwaitedDuck(cur) {
-		return // the awaited track landed — normal delivery-time un-duck
-	}
-	// Only silent failures reach here (a 404, unsupported format, stall, or URL never equal to CurrentMusicURL),
-	// which fire no event, so without a deadline the duck would hold forever. See settleAwaitTimeout for the release.
-	switch a.settleAwaitTimeout(cur, a.now()) {
-	case awaitTimeoutStop:
-		a.d.Audio.StopMusic() // foreign stream loaded: silence it rather than reveal the wrong song
-		a.clearMusicAwait()
-		a.musicTabDucked = false
-		a.applyAudioVolumes()
-	case awaitTimeoutUnduck:
-		a.clearMusicAwait()
-		a.musicTabDucked = false
-		a.applyAudioVolumes()
-	}
-}
-
-// awaitTimeoutAction is settleAwaitTimeout's decision.
-type awaitTimeoutAction int
-
-const (
-	// awaitTimeoutNone keeps waiting; a slow but real download may still arrive.
-	awaitTimeoutNone awaitTimeoutAction = iota
-	// awaitTimeoutUnduck: deadline reached, nothing foreign loaded, so lift the duck.
-	awaitTimeoutUnduck
-	// awaitTimeoutStop: deadline reached, a foreign stream is loaded, so stop rather than reveal the wrong song.
-	awaitTimeoutStop
-)
-
-// settleAwaitTimeout decides how to release an await past its deadline, given the mixer's current URL.
-// cur != "" here is a foreign stream, since settleAwaitedDuck already returned on a match: a wrong audible track
-// is worse than silence, so stop it (StopMusic also purges the pending fetch, so it cannot land late).
-func (a *App) settleAwaitTimeout(cur string, now time.Time) awaitTimeoutAction {
-	if a.musicAwaitSince.IsZero() || now.Sub(a.musicAwaitSince) < musicAwaitTimeout {
-		return awaitTimeoutNone
-	}
-	if cur == "" {
-		return awaitTimeoutUnduck
-	}
-	return awaitTimeoutStop
-}
-
-// clearMusicAwait drops the await and its timeout stamp as a pair; callers clear the duck flag separately,
-// because some also stop the stream at that point.
-func (a *App) clearMusicAwait() {
-	a.musicAwaitURL = ""
-	a.musicAwaitSince = time.Time{}
-}
-
-// musicAwaitTimeout bounds how long the cross-tab duck waits for a track, for silent failures that fire no event;
-// long enough not to clip a slow download.
-const musicAwaitTimeout = 10 * time.Second
-
-// settleAwaitedDuck clears the tab duck and await and re-applies volumes if the mixer now plays the awaited track.
-func (a *App) settleAwaitedDuck(cur string) bool {
-	if a.musicAwaitURL == "" || cur != a.musicAwaitURL {
-		return false // nothing awaited, or the awaited track hasn't landed yet — keep the duck
-	}
-	a.musicAwaitURL = ""
-	a.musicAwaitSince = time.Time{} // await satisfied: drop the timeout stamp with it
-	a.musicTabDucked = false
-	a.applyAudioVolumes()
-	return true
 }
 
 // effectiveVolumes reads the active server's per-server profile if it has one, else the global defaults.
@@ -770,9 +703,7 @@ func (a *App) cyclePos() {
 // The local halt is what makes this reliable, as the server request often fails.
 func (a *App) stopMusic() {
 	a.d.Audio.StopMusic()
-	a.musicTabDucked = false        // stream stopped: a later track must start audible (invariant: stopped ⇒ not ducked)
-	a.musicAwaitURL = ""            // and no pending un-duck can survive the stop (invariant: stopped ⇒ no await)
-	a.musicAwaitSince = time.Time{} // and no dangling timeout stamp
+	a.musicPolicy().Stop()
 	if a.room != nil {
 		a.room.Scene.MusicTrack = "" // clear the Now-Playing display
 	}
@@ -816,23 +747,24 @@ func (a *App) inLoginGrace() bool {
 }
 
 // checkCallwords flashes and pings when a highlight word appears in IC or OOC traffic (AO2-Client's word_call sfx).
-func (a *App) checkCallwords(text string, selfNames []string, mine bool) {
+// It reports whether an alert actually fired, so a shared connection's alert gate is only consumed on a match.
+func (a *App) checkCallwords(text string, selfNames []string, mine bool) bool {
 	// Login replies routinely echo your handle, which would self-ping the instant you join.
 	if a.inLoginGrace() || text == "" {
-		return
+		return false
 	}
 	lower := strings.ToLower(text)
 	// Words match whole ("tif" misses "motif"); a trailing '*' matches a word start ("obj*" hits "objection").
 	for _, w := range a.d.Prefs.Load().CallWords() {
 		if callwordHit(lower, w) {
 			a.callwordAlert("AsyncAO — callword", "Heard your callword: "+w)
-			return
+			return true
 		}
 	}
 	// Your own names match as whole words and never on your own message, which the server echoes.
 	// The caller passes this message's session identity, so multi-server play pings the right name per tab.
 	if mine || !a.d.Prefs.Load().MentionSelf {
-		return
+		return false
 	}
 	for _, n := range selfNames {
 		n = strings.TrimSpace(n)
@@ -841,9 +773,10 @@ func (a *App) checkCallwords(text string, selfNames []string, mine bool) {
 		}
 		if containsWord(lower, strings.ToLower(n)) {
 			a.callwordAlert("AsyncAO — mention", "Mentioned by name: "+n)
-			return
+			return true
 		}
 	}
+	return false
 }
 
 // callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks the login grace window.

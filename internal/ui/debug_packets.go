@@ -8,7 +8,7 @@ import (
 
 // Packet inspector: the data behind the Debug panel's Packets view, a bounded ring of the active connection's recent
 // packets plus per-header in/out counts. Recording is always on so it captures what happened before the panel opened.
-// All writes are on the render thread (pumpConnection inbound, the session send closure outbound), so no locks.
+// All writes are on the render thread (dispatchConnection inbound, the session send closure outbound), so no locks.
 // A tab switch or reconnect resets it.
 
 const (

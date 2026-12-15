@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/logbrowser"
@@ -20,10 +21,11 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/toast"
 	"github.com/SyntaxNyah/AsyncAO/internal/presence"
-	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
@@ -192,10 +194,10 @@ type App struct {
 	connErrSrc   string
 	lastConnName string // M2: the server we were dropped from, for one-click Reconnect
 	lastConnURL  string // its ws URL (serverKey); set on connect, re-captured at Disconnect
-	// After an unexpected drop, retry lastConnURL with backoff. autoReconnectAt is the next attempt (zero = not
-	// retrying).
-	autoReconnectAt    time.Time
-	autoReconnectTries int
+	// reconnectDials are the off-thread connection retries in flight; connection status owns their schedule.
+	reconnectDials []*pendingReconnect
+	// reconnectScan is the reusable unique-connection list for the per-frame status poll (bounded by tabs).
+	reconnectScan []*connection.Connection
 	// deliberateClose marks the current teardown as user-initiated so the drop paths suppress auto-reconnect;
 	// cleared on a fresh connect.
 	deliberateClose bool
@@ -270,20 +272,6 @@ type App struct {
 	iconAskBudget int // per-frame icon demand allowance, reset each Frame
 	// frameNow is this frame's clock snapshot, read by animation clocks instead of the OS clock per draw site.
 	frameNow time.Time
-	// musicTabDucked silences the one music stream while it belongs to a background tab, keeping its position.
-	// It says whether the active tab owns the stream. Suppressed when the MusicAcrossTabs pref is on.
-	musicTabDucked bool
-	// musicOwnerKey is the serverKey of the tab whose track is in the stream. applyAudioVolumes must scale by the
-	// owner's music volume, or an active tab with music at 0 would silence the owner's continuing stream.
-	// "" falls back to the active tab; a stale owner after a stop is harmless, the next play stamps it again.
-	musicOwnerKey string
-	// musicAwaitURL is the URL the active tab requested while the stream is still ducked: unducking before the mixer
-	// plays this URL would make the old track audible during the download. "" = nothing awaited.
-	// Invariant: stopped means not ducked and no await, so a stale await can't unduck a later foreign track.
-	musicAwaitURL string
-	// musicAwaitSince stamps musicAwaitURL at both places that set it. A silently failed fetch fires no event, so
-	// settleAwaitedMusic unducks anyway past musicAwaitTimeout rather than stay silent forever.
-	musicAwaitSince time.Time
 	// defaultOOC is the AsyncAO<n> fallback OOC name, minted once per run on first use.
 	defaultOOC string
 	// nameOpts caches the name-picker dropdown options; nameOptsLen is the preset count it was built at.
@@ -369,7 +357,9 @@ type App struct {
 	pkts packetLog // bounded ring + per-header in/out counts (active conn)
 	// addedPlayers were granted by the server and wait for their tabs this frame (addplayer.go).
 	addedPlayers []addedPlayer
-	pktConn      *protocol.Conn // the conn pkts currently reflects; a change resets it
+	pktConn      *connection.Connection // the conn pkts currently reflects; a change resets it
+	// bgDispatchConns is the per-frame scratch list of background connections already pumped, reused to stay alloc-free.
+	bgDispatchConns []*connection.Connection
 
 	// Server format manifest (extensions.json autodetect).
 	manifestRes chan manifestFetch
@@ -440,9 +430,17 @@ type App struct {
 	// Multi-server tabs: tabs holds parked sessions, the active one lives in sessionState. activeTab -1 = lobby.
 	tabs      []*courtTab
 	activeTab int
-	// tabColors holds each tab chip's palette index by serverKey, so colours survive switching. 0 = no tint.
-	// Created lazily, bounded by tabColorsCap.
-	tabColors map[string]int
+	// tabSet is the ordered tab set/music policy over the same courtTabs, synced before per-frame use; tabRefs is
+	// its reused per-sync view buffer.
+	tabSet    *tabs.Set
+	tabRefs   []*tab.Tab
+	nextTabID tab.ID
+	// pendingRefusedTab is an active added-player tab whose reconnect request the server refused; the dispatch pass
+	// settles it once the packets are drained so the tab stays as a dead background chip.
+	pendingRefusedTab *courtTab
+	// tabRename and tabRenameInput are the open "rename tab" modal and its draft label (nil = closed).
+	tabRename      *courtTab
+	tabRenameInput string
 	// Tab drag-reorder: tabDragFrom is the chip pressed (-1 = none); tabDragging flips past tabDragThreshold, then a
 	// release reorders. tabPrevDown is the strip's own press tracker because the strip draws over every screen.
 	tabDragFrom  int
@@ -1490,21 +1488,19 @@ func (a *App) Background(dt time.Duration) {
 		a.room.Apply(a.d.Viewport.Update(&a.room.Scene, dt))
 	}
 	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
-	// deadline, including the music-await release in settleAwaitedMusic, and a failed music fetch would stay silent
-	// forever.
+	// deadline, including reconnect backoff.
 	a.frameNow = time.Now()
 	a.advanceRoom(dt + a.takeStalled())
 	a.pollDial()
-	a.pumpConnection()
-	a.pumpBackgroundTabs()
+	a.pollConnectionReconnects()
+	a.dispatchConnection()
+	a.dispatchBackgroundConnections()
 	// Drain the OOC queue here as well as in Frame: producers keep queueing while minimized, and flushing them as one
 	// burst on restore reads as OOC flooding, which servers answer with a silent kick.
 	a.processOOCQueue()
 	a.drainWarnings()
 	a.pollThemesFolder()
 	a.drainMusicFailures() // transient music-fetch failures → jukebox warn line (§1.1)
-	// Auto-reconnect is deliberately not polled here: the retry fires only from Frame, so a drop while minimized waits
-	// at the lobby instead of silently reconnecting and stranding the user at char select.
 	a.pollBackgroundDesigns()
 	a.pollCharINI()    // drain the async char.ini result here too, so the emote list appears at idle=0 (a skipped courtroom frame never reaches the draw-time poll)
 	a.pollLogBrowser() // same for the log browser's off-thread scope load (session list + log area) — else it stays blank at idle=0 until cursor motion
@@ -1514,7 +1510,6 @@ func (a *App) Background(dt time.Duration) {
 		a.rederiveMessageDuck()
 		a.noteOverlayStart()
 	}
-	a.settleAwaitedMusic() // delivery-time cross-tab un-duck: lift once the awaited track is what's playing
 	a.d.Pump.Frame()
 	// After the upload pump, so the touch wins recency over this tick's upload burst, as on a drawn frame.
 	a.keepActiveAssetsWarm()

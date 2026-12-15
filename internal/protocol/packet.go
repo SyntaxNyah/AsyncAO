@@ -46,22 +46,27 @@ type Packet struct {
 	Header string
 	Fields []string
 
+	// Player is the server player number this packet was marked for on arrival, NoPlayer for everybody. Set by the
+	// read loop, so one queue per socket can later route it without splitting copies per player.
+	Player int
+	// Seq is a per-socket arrival counter set by the read loop, so an unmarked packet delivered to several players
+	// can be recognised as one packet.
+	Seq uint64
+
 	// typed is the optional aolib form Conn.Send prefers; Fields stays set (unescaped) for the Fanta fallback.
 	typed aolib.Outgoing
-	// added is the player an AP answer brought (see AddPlayer).
-	added *Conn
 	// before goes out directly in front of this packet, with nothing in between.
 	before *Packet
 }
 
 // NewPacket builds a packet from a header and raw (unescaped) fields.
 func NewPacket(header string, fields ...string) Packet {
-	return Packet{Header: header, Fields: fields}
+	return Packet{Header: header, Fields: fields, Player: NoPlayer}
 }
 
 // NewTypedPacket builds an outbound packet from an aolib typed value or a custom value with a registered codec.
 func NewTypedPacket(o aolib.Outgoing) Packet {
-	return Packet{Header: o.Header(), Fields: unescapeArgs(o.Args()), typed: o}
+	return Packet{Header: o.Header(), Fields: unescapeArgs(o.Args()), Player: NoPlayer, typed: o}
 }
 
 // unescapeArgs turns aolib's already-escaped Fanta Args back into unescaped fields.
@@ -97,9 +102,6 @@ func (p Packet) Field(i int) string {
 	}
 	return p.Fields[i]
 }
-
-// AddedPlayer returns the new player of a successful AP answer, else nil. The receiver must drain or Close it.
-func (p Packet) AddedPlayer() *Conn { return p.added }
 
 // Typed returns the packet's aolib form, or nil for positional-only packets.
 func (p Packet) Typed() aolib.Outgoing { return p.typed }

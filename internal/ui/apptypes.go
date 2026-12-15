@@ -9,10 +9,10 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
-	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -20,18 +20,27 @@ import (
 
 type sessionState struct {
 	// --- connection / session ---
-	conn *protocol.Conn
-	sess *courtroom.Session
-	room *courtroom.Courtroom
-	urls courtroom.URLBuilder
+	conn *connection.Connection
+	// playerID is this tab's player on conn; the zero value is the connection's first player.
+	playerID connection.PlayerID
+	sess     *courtroom.Session
+	room     *courtroom.Courtroom
+	urls     courtroom.URLBuilder
 	// CM/mod dashboard: per-server software override (SoftwareUnknown = auto-detect from the ID packet).
 	cmSoftwareOverride courtroom.ServerSoftware
 	// autoLoginTried makes the auto-login fire once per session; some servers re-send DONE mid-session.
 	autoLoginTried bool
 	// isAddedPlayer marks a further player on the connection of another tab (addplayer.go).
 	isAddedPlayer bool
-	showModDash   bool // the mod (ban/kick) dashboard panel is open
-	showCMPanel   bool // the separate CM (area control) panel is open
+	// reconnectPending marks a session replaced after a connection reconnect; its handshake-ready event restores
+	// the draft character/position and writes the reconnected line. reconnect* snapshot the draft across the fresh
+	// Session.
+	reconnectPending bool
+	reconnectChar    string
+	reconnectSide    string
+	reconnectIni     string
+	showModDash      bool // the mod (ban/kick) dashboard panel is open
+	showCMPanel      bool // the separate CM (area control) panel is open
 	// What the server settings window shows (settingspanel.go).
 	srvSettings serverSettings
 	// The two windows with commands (commandlookup.go, commandquick.go).
@@ -540,10 +549,6 @@ type sessionState struct {
 	hiddenSprites      map[string]struct{} // chars hidden from the viewport this session (lowercased); nil until first hide
 	autoConnectPending bool                // fire auto-connect-to-last-server once, on the first frame
 	musicDucked        bool
-	// musicStartedAt stamps when the active tab's current area track began playing; it does not park per tab.
-	// Re-stamped on every track change. Its only reader is resumeActiveTabMusic's fallback seek estimate for when no
-	// SwappedOutSnap exists. Zero = unknown (resume from the top).
-	musicStartedAt time.Time
 
 	// Scenery self-heal stamps (healScenery pacing).
 	bgAskBase   string

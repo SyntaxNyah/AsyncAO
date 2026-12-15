@@ -49,6 +49,7 @@ func (c *Ctx) WindowFocused() bool {
 
 // FlashWindow requests user attention until the window regains focus (AO2-Client's QApplication::alert).
 func (c *Ctx) FlashWindow() {
+	c.flashCount++
 	if c.win != nil {
 		_ = c.win.Flash(sdl.FLASH_UNTIL_FOCUSED)
 	}

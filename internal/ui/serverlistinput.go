@@ -57,7 +57,6 @@ const (
 	serverShowOld
 	serverClearSearch
 	serverReload
-	serverStopRetry
 	serverCloseStrip
 	serverPrivacy
 	serverGlossary
@@ -93,13 +92,10 @@ func (a *App) serverNoteIsOn() bool {
 	return a.lobby.note != "" && a.now().Sub(a.lobby.noteAt) < serverNoteTime
 }
 
-// nextServerListDue is when the list has to be drawn again by itself: a message ends or a countdown ticks.
+// nextServerListDue is when the list has to be drawn again by itself: a message ends.
 func (a *App) nextServerListDue(now time.Time) (time.Duration, bool) {
 	if a.screen != ScreenLobby {
 		return 0, false
-	}
-	if !a.autoReconnectAt.IsZero() && a.dial == nil {
-		return max(a.autoReconnectAt.Sub(now), 0)%time.Second + timerTickSlack, true
 	}
 	if rest := serverNoteTime - now.Sub(a.lobby.noteAt); a.lobby.note != "" && rest > 0 {
 		return rest, true
@@ -109,7 +105,7 @@ func (a *App) nextServerListDue(now time.Time) (time.Duration, bool) {
 
 // serverListIsCovered reports whether a question or a menu above the list has the keyboard.
 func (a *App) serverListIsCovered() bool {
-	return a.ctx.modalOn || a.serverNoticeDlg.open || a.showQuitConfirm || a.pendingCloseTab != nil || a.showReset || a.paletteOpen
+	return a.ctx.modalOn || a.serverNoticeDlg.open || a.showQuitConfirm || a.pendingCloseTab != nil || a.tabRename != nil || a.showReset || a.paletteOpen
 }
 
 // handleServerKeys: arrows move the mark, Enter joins, and typing searches.
@@ -287,8 +283,6 @@ func (a *App) closeServerPart() bool {
 	case a.dial != nil:
 		a.cancelDial()
 		a.sayServers("Stopped connecting.")
-	case !a.autoReconnectAt.IsZero():
-		a.cancelAutoReconnect()
 	case list.isOpen:
 		list.isOpen = false
 	case list.search != "":
@@ -381,9 +375,6 @@ func (a *App) doServerPress() {
 	case serverReload:
 		list.isReload = true
 		a.RefreshServers()
-	case serverStopRetry:
-		a.cancelDial()
-		a.cancelAutoReconnect()
 	case serverCloseStrip:
 		a.connErr, list.badField = "", ""
 	case serverPrivacy, serverGlossary:
@@ -436,7 +427,7 @@ func (a *App) joinServer(name, url string) {
 		a.screen = ScreenCharSelect
 		return
 	}
-	if a.dial != nil && a.dial.url == url && !a.dial.retry {
+	if a.dial != nil && a.dial.url == url {
 		if a.now().Sub(a.dial.startedAt) >= serverStopDelay {
 			a.cancelDial()
 			a.sayServers("Stopped connecting.")

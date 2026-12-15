@@ -1,11 +1,10 @@
 package ui
 
 import (
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -40,9 +39,8 @@ type disconnectDialog struct {
 	// or
 	// appeal link may sit on a later line (see paraWrapCache, qol.go).
 	wrap paraWrapCache
-	// hiddenUntil defers drawing the modal until this time (open stays true; the pointer fence and
-	// pollAutoReconnect's
-	// frozen-retry trigger key on open). The zero value shows it immediately.
+	// hiddenUntil defers drawing the modal until this time (open stays true; the pointer fence keys on open). The zero
+	// value shows it immediately.
 	hiddenUntil time.Time
 }
 
@@ -55,7 +53,7 @@ type disconnectReason struct {
 
 // friendlyDisconnectReason maps a raw close reason to a disconnectReason. The friendly line is set only for known
 // cases; otherwise it stays "" and the raw string shows alone. The raw strings are what the drop paths build
-// (pumpConnection's "connection lost: …" / conn.Err(), EventDisconnect's "Kicked: …" / "Banned: …", dial errors).
+// (dispatchConnection's "connection lost: …" / conn.Err(), EventDisconnect's "Kicked: …" / "Banned: …", dial errors).
 // Unrecognised reasons are shown raw rather than guessed at.
 func friendlyDisconnectReason(raw string) disconnectReason {
 	r := disconnectReason{raw: raw}
@@ -67,7 +65,7 @@ func friendlyDisconnectReason(raw string) disconnectReason {
 	case strings.HasPrefix(raw, "Banned"):
 		// BD surfaces as "Banned: <reason>"; never auto-reconnects.
 		r.friendly = "The server banned you."
-	case raw == protocol.ErrFirstPlayerLeft.Error():
+	case raw == connection.ErrFirstPlayerLeft.Error():
 		r.friendly = "You closed this connection's first player, and the others leave with it."
 	case strings.Contains(low, "network is unreachable") || strings.Contains(low, "no route"):
 		// The local link is down, distinct from the server going away.
@@ -126,35 +124,30 @@ func (a *App) freezeSessionUnderDialog(raw string) {
 	a.confirmDisconnect = false
 	a.hidePrompt = ""
 	if a.conn != nil {
-		a.conn.Close() // idempotent: the socket is already dead on every drop path
+		a.releaseConnectionPlayer(a.conn, a.playerID) // an added player leaves only itself; first player closes
 	}
-	a.conn = nil // pumpConnection early-returns on a nil conn, so the room freezes
+	a.conn = nil // dispatchConnection early-returns on a nil conn, so the room freezes
 	if a.d.Audio != nil {
 		// The server's area music must not outlive the connection (as Disconnect does).
 		a.d.Audio.StopMusic()
-		a.musicTabDucked = false
-		a.musicAwaitURL = ""
-		a.musicAwaitSince = time.Time{}
 	}
+	a.musicPolicy().Stop()
 	// hiddenUntil is the zero value: the dialog is always visible immediately, so a drop never self-heals silently.
 	a.openDisconnectDialog(a.serverName, a.serverKey, raw, time.Time{})
 }
 
 // handleInvoluntaryDrop is the shared tail every active-tab drop path runs once its reason is known:
-// pumpConnection's SendErr and closed-Incoming branches, and handleSessionEvents' EventDisconnect (kick/ban).
+// dispatchConnection's SendErr and closed-Incoming branches, and handleSessionEvents' EventDisconnect (kick/ban).
 func (a *App) handleInvoluntaryDrop(reason string) {
 	deliberate := a.deliberateClose
 	a.connErr = reason // set FIRST: it must survive whichever branch runs below
 	// A live courtroom freezes under the dialog instead of being torn down, the same end state a parked tab reaches
-	// via activateTab. No grace window (see freezeSessionUnderDialog), and no auto-reconnect is armed here: its
-	// countdown could never fire because pollAutoReconnect returns early off the lobby, and a background retry would
-	// dump users at char-select while minimized. The dialog's Reconnect button is the action.
+	// via activateTab. No grace window (see freezeSessionUnderDialog); the dialog's Reconnect button is the action.
 	if !deliberate && a.room != nil && a.sess != nil && a.screen == ScreenCourtroom {
 		a.freezeSessionUnderDialog(reason)
 		return
 	}
-	// No room to freeze (char-select, already torn down) or a deliberate close: plain teardown to the lobby, which
-	// still arms auto-reconnect for a genuine transport drop (shouldAutoReconnect suppresses ban/kick).
+	// No room to freeze (char-select, already torn down) or a deliberate close: plain teardown to the lobby.
 	// A server that refuses during the handshake (locked down, IP whitelist) sends its instructions as the BD reason
 	// and closes with a.room == nil, so there is no frozen courtroom to sit on. The lobby's single clipped label
 	// could not show a later line, where a lockdown puts the access code. Snapshot before the teardown:
@@ -169,23 +162,16 @@ func (a *App) handleInvoluntaryDrop(reason string) {
 	if noticeTitle == "" {
 		noticeTitle = serverNoticeRemovedFallbackTitle
 	}
-	// A genuine transport drop about to auto-retry is "coming back": snapshot today's log before Disconnect wipes it
-	// so
-	// a successful retry can restore it (applySessionCarryIfPending, same server). Same condition as the re-arm
-	// below,
-	// so a kick/ban/deliberate close starts clean.
+	// A genuine transport drop is "coming back": snapshot today's log before Disconnect wipes it so a manual Reconnect
+	// to the same server can restore it (applySessionCarryIfPending); a kick, ban or deliberate close starts clean.
 	if shouldAutoReconnect(reason, deliberate) {
 		a.snapshotSessionCarry()
 	}
-	a.Disconnect() // → lobby; nils conn/sess and cancels any pending retry
+	a.Disconnect() // → lobby; nils conn/sess
 	if showNotice {
 		// Open the notice after the teardown, so no teardown step runs with a modal already fenced over the screen.
-		// The
-		// box is App-level and survives resetSessionState.
+		// The box is App-level and survives resetSessionState.
 		a.openServerNotice(serverNoticeRemoved, noticeTitle, noticeServer, noticeBody)
-	}
-	if shouldAutoReconnect(reason, deliberate) {
-		a.scheduleAutoReconnect() // re-arm the countdown the teardown just cancelled
 	}
 }
 
@@ -221,7 +207,6 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 func (a *App) closeDisconnectDialogToLobby() {
 	a.disconnectDlg = disconnectDialog{}
 	a.deliberateClose = true // Back to lobby is a user choice — this teardown must not auto-reconnect
-	a.cancelAutoReconnect()  // and the user opted out of any pending countdown
 	a.Disconnect()
 }
 
@@ -306,24 +291,13 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 		c.LabelClipped(m.X+pad, y, mw-2*pad, friendly, ColText)
 		y += friendlyH
 	}
-	bodyLimit := m.Y + mh - btnH - pad - discDlgCountdownH
+	bodyLimit := m.Y + mh - btnH - pad - discDlgFooterGap
 	for _, line := range lines {
 		if y+discDlgLineH > bodyLimit {
 			break // the height clamp already told the wrap its budget; belt and braces
 		}
 		c.LabelClipped(m.X+pad, y, mw-2*pad, line, ColTextDim)
 		y += discDlgLineH
-	}
-
-	// Auto-reconnect status: if a retry is armed and counting down, show it. A successful auto-reconnect closes the
-	// dialog itself (pollAutoReconnect clears disconnectDlg; see reconnect.go). Reads the existing autoReconnect*
-	// state.
-	if !a.autoReconnectAt.IsZero() {
-		secs := int(a.autoReconnectAt.Sub(a.now()).Round(time.Second) / time.Second)
-		if secs < 0 {
-			secs = 0
-		}
-		c.Label(m.X+pad, m.Y+mh-btnH-pad-discDlgCountdownH, "Reconnecting automatically in "+strconv.Itoa(secs)+"s…", ColAccent)
 	}
 
 	by := m.Y + mh - btnH - pad
@@ -357,12 +331,10 @@ const (
 	discDlgFriendlyH = 24
 	// discDlgLineH is one wrapped raw-reason row.
 	discDlgLineH = 20
-	// discDlgCountdownH is the strip above the buttons for the auto-reconnect countdown. Always reserved, so the
-	// panel
-	// doesn't resize when a retry arms.
-	discDlgCountdownH = 26
+	// discDlgFooterGap is the strip above the buttons.
+	discDlgFooterGap = 26
 	// discDlgRawMaxRows caps the wrapped reason. Lower than the notice box's budget because this panel also carries a
-	// heading, the friendly line, the countdown strip and three buttons; Copy covers anything longer.
+	// heading, the friendly line, the footer gap and three buttons; Copy covers anything longer.
 	discDlgRawMaxRows = 8
 	// discDlgCopyW is the middle button; it fits in the 204 px gap between two 150 px buttons in a 520 px panel.
 	discDlgCopyW = 110
@@ -370,7 +342,7 @@ const (
 
 // discDlgChromeH is every vertical pixel the panel spends other than on the friendly line and wrapped body.
 func discDlgChromeH() int32 {
-	return discDlgHeadH + discDlgCountdownH + btnH + pad
+	return discDlgHeadH + discDlgFooterGap + btnH + pad
 }
 
 // discDlgRawRows is how many wrapped reason rows fit in a window h tall, from the same arithmetic as

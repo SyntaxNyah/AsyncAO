@@ -7,256 +7,177 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 )
 
-// TestResumeArmGatedByDuck pins ARM 1 (the confirmed live bug): applyResumeDuck's
-// swap branch must arm the delivery-await ONLY when there is a real duck to hold
-// (musicTabDucked). Under MusicAcrossTabs ON the stream is deliberately audible
-// (ducked==false), so arming an await there is pure liability: a stalled/404'd/never-
-// delivered destination track would trip settleAwaitedMusic's never-arrives timeout,
-// whose awaitTimeoutStop heals the audible continuity stream to SILENCE — killing the
-// very stream the toggle exists to keep playing.
-func TestResumeArmGatedByDuck(t *testing.T) {
-	const url = "http://cdn/dest.opus"
-
-	// ON path: nothing ducked (the audible continuity stream). The swap branch must NOT
-	// arm an await — and the stream stays audible (no tab-duck manufactured).
-	a := testTabApp(t)
-	a.musicTabDucked = false
-	a.applyResumeDuck(false, url)
-	if a.musicAwaitURL != "" {
-		t.Errorf("ON (no duck): swap resume must NOT arm an await, got %q", a.musicAwaitURL)
-	}
-	if !a.musicAwaitSince.IsZero() {
-		t.Error("ON (no duck): no await → no timeout stamp")
-	}
-	if a.musicTabDucked {
-		t.Error("ON (no duck): must not manufacture a duck (stream stays audible)")
-	}
-
-	// And with a real (disabled) device, advancing the clock past the timeout must be a
-	// pure no-op: settleAwaitedMusic short-circuits on the empty await, so it can never
-	// StopMusic the audible stream. (This is the live-bug guard: pre-fix an await armed
-	// here, and past 10s awaitTimeoutStop silenced the stream.)
-	a.d.Audio = &render.Audio{} // disabled: CurrentMusicURL "" is safe
-	base := time.Date(2026, 7, 20, 12, 0, 0, 0, time.UTC)
-	a.frameNow = base.Add(2 * musicAwaitTimeout)
-	a.settleAwaitedMusic()
-	if a.musicAwaitURL != "" || a.musicTabDucked {
-		t.Error("ON (no duck): settleAwaitedMusic must no-op — no await to time out, stream never silenced")
-	}
-
-	// OFF contrast: a real duck IS held (backgrounded, acoustically isolated). The swap
-	// branch must arm the await so the duck lifts only once THIS track is delivered — the
-	// wrong-song-during-fetch guard the swap path exists for. This preserves
-	// TestMusicResumeDuckDecision's ducked-true case.
-	b := testTabApp(t)
-	b.musicTabDucked = true
-	b.applyResumeDuck(false, url)
-	if b.musicAwaitURL != url {
-		t.Errorf("OFF (ducked): swap resume must arm the await, got %q want %q", b.musicAwaitURL, url)
-	}
-	if b.musicAwaitSince.IsZero() {
-		t.Error("OFF (ducked): an armed await needs its timeout stamp")
-	}
-	if !b.musicTabDucked {
-		t.Error("OFF (ducked): the duck must hold until delivery")
+// claimMusicOwner drives the music policy to make owner the current owner while active is the active tab.
+func claimMusicOwner(a *App, owner, active *courtTab) {
+	now := time.Now()
+	m := a.syncTabSet().Music
+	m.Activate(a.tabRefFor(owner), 0, now)
+	m.TrackChanged(a.tabRefFor(owner), tabs.Track{URL: "http://music/owner.opus"}, now)
+	if active != owner {
+		m.Activate(a.tabRefFor(active), 0, now)
 	}
 }
 
-// TestOwnerMusicInputs pins ARM 3's pure owner-volume resolution: the single music
-// stream is scaled by the OWNER tab's per-server (master, music) when a DIFFERENT tab
-// is active and the owner has a profile — else it stays the active tab's. This is the
-// fix for "active tab per-server music=0 silences the backgrounded owner's continuity
-// stream" (a second "toggle does nothing" path).
+// TestOwnerMusicInputs pins the owner tab's per-server (master, music) governing the one stream when it is a different
+// tab with a profile; otherwise the active tab's levels apply. The owner is a tab, so a second tab on the same server
+// is distinct (J2).
 func TestOwnerMusicInputs(t *testing.T) {
-	const active = "wss://active:2096"
-	const owner = "wss://owner:2096"
+	const activeKey = "wss://active:2096"
+	const ownerKey = "wss://owner:2096"
 
-	// No owner set: the active tab's values pass through unchanged.
 	a := testTabApp(t)
-	a.serverKey = active
-	a.musicOwnerKey = ""
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
+	a.serverKey = activeKey
+	activeTab := &courtTab{state: &sessionState{serverKey: activeKey}}
+	ownerTab := &courtTab{state: &sessionState{serverKey: ownerKey}}
+	unprofiled := &courtTab{state: &sessionState{serverKey: "wss://unprofiled:2096"}}
+	sameKey := &courtTab{state: &sessionState{serverKey: activeKey}}
+	a.tabs = []*courtTab{activeTab, ownerTab, unprofiled, sameKey}
+	a.activeTab = 0
+
+	// No owner: active pass-through.
 	if m, mu := a.ownerMusicInputs(100, 0); m != 100 || mu != 0 {
 		t.Errorf("unset owner → active pass-through, got (%d,%d) want (100,0)", m, mu)
 	}
-
-	// Owner == active tab: still pass-through (the common single-owner case).
-	a.musicOwnerKey = active
+	// Owner == active tab: still pass-through.
+	claimMusicOwner(a, activeTab, activeTab)
 	if m, mu := a.ownerMusicInputs(80, 55); m != 80 || mu != 55 {
 		t.Errorf("owner==active → active pass-through, got (%d,%d) want (80,55)", m, mu)
 	}
-
-	// Distinct owner WITH a per-server profile (music=100), active tab music=0: the music
-	// channel must follow the OWNER, so the stream is audible despite the active tab's 0.
-	a.musicOwnerKey = owner
-	a.d.Prefs.SetServerAudioVolumes(owner, 100, 100, 70, 60) // enables the owner profile
+	// Distinct owner with a profile: its music level governs.
+	a.d.Prefs.SetServerAudioVolumes(ownerKey, 100, 100, 70, 60)
+	claimMusicOwner(a, ownerTab, activeTab)
 	if m, mu := a.ownerMusicInputs(100, 0); mu != 100 || m != 100 {
 		t.Errorf("distinct owner (music=100) must govern, got (%d,%d) want master=100 music=100", m, mu)
 	}
-
-	// Owner profile with music=0: the stream is deterministically silent (owner chose 0).
-	a.d.Prefs.SetServerAudioVolumes(owner, 100, 0, 70, 60)
+	a.d.Prefs.SetServerAudioVolumes(ownerKey, 100, 0, 70, 60)
 	if _, mu := a.ownerMusicInputs(100, 100); mu != 0 {
 		t.Errorf("owner music=0 must silence the stream, got music=%d want 0", mu)
 	}
-
-	// Distinct owner WITHOUT a profile: graceful fallback to the active tab's values.
-	a.musicOwnerKey = "wss://unprofiled:2096"
+	// Distinct owner without a profile falls back to the active tab.
+	claimMusicOwner(a, unprofiled, activeTab)
 	if m, mu := a.ownerMusicInputs(90, 44); m != 90 || mu != 44 {
 		t.Errorf("unprofiled owner → active fallback, got (%d,%d) want (90,44)", m, mu)
 	}
+	// A second tab on the same server as the active tab is still a distinct owner.
+	a.d.Prefs.SetServerAudioVolumes(activeKey, 100, 90, 70, 60)
+	claimMusicOwner(a, sameKey, activeTab)
+	if m, mu := a.ownerMusicInputs(100, 0); m != 100 || mu != 90 {
+		t.Errorf("second tab on the same server must be a distinct owner, got (%d,%d) want (100,90)", m, mu)
+	}
 }
 
-// TestOwnerClearedOnStop pins that a ~stop clears musicOwnerKey (so a later volume
-// compose can't scale a nonexistent stream by a stale owner's level) while a real
-// track stamps the active tab as owner. Exercised through the active-tab EventMusic
-// handler (handleSessionEvents), the single site that stamps/clears the owner.
+// TestOwnerClearedOnStop pins that the active tab's real track makes it the policy owner and a ~stop clears it.
 func TestOwnerClearedOnStop(t *testing.T) {
 	a := testTabApp(t)
 	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
 	a.sess = courtroom.NewOfflineSession("Phoenix")
+	active := &courtTab{state: a.sessionState}
+	a.tabs = []*courtTab{active}
+	a.activeTab = 0
+	a.musicActivate(active)
 
-	// A real track: the active tab becomes the audible owner.
 	a.sess.MusicTrack = "Trial.opus"
 	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMusic, Text: "Trial.opus"}})
-	if a.musicOwnerKey != "wss://srv:2096" {
-		t.Errorf("a real track must stamp the active tab as owner, got %q", a.musicOwnerKey)
+	if a.musicOwnerTab() != active {
+		t.Errorf("a real track must stamp the active tab as owner, got %v", a.musicOwnerTab())
 	}
-
-	// A ~stop clears MusicTrack; the handler must drop the owner stamp with it.
 	a.sess.MusicTrack = ""
 	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMusic, Text: "~stop.mp3"}})
-	if a.musicOwnerKey != "" {
-		t.Errorf("a ~stop must clear the owner stamp, got %q", a.musicOwnerKey)
+	if a.musicOwnerTab() != nil {
+		t.Errorf("a ~stop must clear the owner, got %v", a.musicOwnerTab())
 	}
 }
 
-// TestBackgroundMusicFollow pins ARM 2's pure decision: a backgrounded tab's DJ /play
-// should switch the single AUDIBLE stream to the new track ONLY when MusicAcrossTabs is
-// ON, a device exists, the stream's owner IS this tab, and the tab has a real track.
-// Under OFF (silent-isolated) or when another tab owns the stream, it's bookkeeping only
-// — no audible change. Uses a disabled render.Audio (the a.d.Audio != nil guard) and
-// inspects the pure return, so no live mixer is needed.
-func TestBackgroundMusicFollow(t *testing.T) {
-	const bgKey = "wss://bg:2096"
-	newSession := func(track string) *sessionState {
-		s := &sessionState{serverName: "BG", serverKey: bgKey, urls: courtroom.NewURLBuilder("https://cdn.example/base/")}
-		s.sess = courtroom.NewOfflineSession("Phoenix")
-		s.sess.MusicTrack = track // HandlePacket already advanced this on the real path
-		return s
-	}
-
-	// ON + this tab owns the audible stream + a real track: FOLLOW (switch to its URL).
+// TestBackgroundMusicEventFollowsPolicy pins that a background tab's track change only reaches the channel while that
+// tab owns it under Music across tabs, and a second tab on the same server does not count as the owner.
+func TestBackgroundMusicEventFollowsPolicy(t *testing.T) {
 	a := testTabApp(t)
 	a.d.Audio = &render.Audio{}
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			MusicAcrossTabs =
-
-			true
-
-	})
-
-	a.musicOwnerKey = bgKey
-	s := newSession("Battle.opus")
-	url, ok := a.backgroundMusicFollow(s)
-	if !ok || url != s.urls.MusicURL("Battle.opus") {
-		t.Errorf("ON + owner + track must follow: got (%q,%v)", url, ok)
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
+	mk := func(track string) *courtTab {
+		s := &sessionState{serverName: "BG", serverKey: "wss://bg:2096", urls: courtroom.NewURLBuilder("https://cdn.example/base/")}
+		s.sess = courtroom.NewOfflineSession("Phoenix")
+		s.sess.MusicTrack = track
+		return &courtTab{state: s}
 	}
+	active := mk("")
+	owner := mk("Battle.opus")
+	sameServer := mk("Other.opus")
+	a.tabs = []*courtTab{active, owner, sameServer}
+	a.activeTab = 0
+	claimMusicOwner(a, owner, active)
 
-	// OFF: bookkeeping only — never switch the (silent-isolated) stream.
-	b := testTabApp(t)
-	b.d.Audio = &render.Audio{}
-	b.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			MusicAcrossTabs =
-
-			false
-
-	})
-
-	b.musicOwnerKey = bgKey
-	if _, ok := b.backgroundMusicFollow(newSession("Battle.opus")); ok {
-		t.Error("OFF must not switch the stream (acoustic isolation)")
+	a.handleTabEvent(owner.state, owner, courtroom.Event{Kind: courtroom.EventMusic, Text: "Battle.opus", Loop: true})
+	if a.musicOwnerTab() != owner {
+		t.Fatalf("the owning background tab must keep the stream, owner = %v", a.musicOwnerTab())
 	}
-
-	// ON but ANOTHER tab owns the stream: don't hijack it.
-	c := testTabApp(t)
-	c.d.Audio = &render.Audio{}
-	c.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			MusicAcrossTabs =
-
-			true
-
-	})
-
-	c.musicOwnerKey = "wss://other:2096"
-	if _, ok := c.backgroundMusicFollow(newSession("Battle.opus")); ok {
-		t.Error("ON but not the owner: must not switch a foreign-owned stream")
+	if tr := a.syncTabSet().Music.Track(a.tabRefFor(owner)); tr.URL != owner.state.urls.MusicURL("Battle.opus") {
+		t.Errorf("owner track = %q", tr.URL)
 	}
-
-	// ON + owner but a ~stop left MusicTrack empty: nothing to switch to.
-	d := testTabApp(t)
-	d.d.Audio = &render.Audio{}
-	d.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			MusicAcrossTabs =
-
-			true
-
-	})
-
-	d.musicOwnerKey = bgKey
-	if _, ok := d.backgroundMusicFollow(newSession("")); ok {
-		t.Error("~stop (empty track) must not switch")
+	a.handleTabEvent(sameServer.state, sameServer, courtroom.Event{Kind: courtroom.EventMusic, Text: "Other.opus", Loop: true})
+	if a.musicOwnerTab() != owner {
+		t.Fatalf("background non-owner took the stream, owner = %v", a.musicOwnerTab())
+	}
+	owner.state.sess.MusicTrack = ""
+	a.handleTabEvent(owner.state, owner, courtroom.Event{Kind: courtroom.EventMusic, Text: "~stop.mp3"})
+	if a.musicOwnerTab() != nil {
+		t.Errorf("owner ~stop must clear ownership, got %v", a.musicOwnerTab())
 	}
 }
 
-// TestRouteBackgroundEventMusicPreservesLatch pins that adding the EventMusic case to
-// routeBackgroundEvent leaves the deadReason kick/ban latch (another change's landed
-// work in the same func) untouched: a background EventMusic updates only music state,
-// and an EventDisconnect still marks the tab dead with its reason for the activation
-// dialog.
+// TestMusicSettingsDrivePolicy pins that the cross-tab toggle updates the music policy and streaming-off clears the
+// owner.
+func TestMusicSettingsDrivePolicy(t *testing.T) {
+	a := testTabApp(t)
+	a.d.Audio = &render.Audio{}
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = false })
+	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
+	a.sess = courtroom.NewOfflineSession("Phoenix")
+	active := &courtTab{state: a.sessionState}
+	a.tabs = []*courtTab{active}
+	a.activeTab = 0
+	a.musicActivate(active)
+	a.sess.MusicTrack = "Trial.opus"
+	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMusic, Text: "Trial.opus"}})
+	if a.musicOwnerTab() != active {
+		t.Fatal("setup: active tab should own the stream")
+	}
+
+	a.applyMusicAcrossTabs(true)
+	if !a.musicPolicy().AcrossTabs() {
+		t.Error("enabling Music across tabs must update the policy")
+	}
+	a.applyMusicAcrossTabs(false)
+	if a.musicPolicy().AcrossTabs() {
+		t.Error("disabling Music across tabs must update the policy")
+	}
+
+	a.applyMusicStreaming(false)
+	if a.musicOwnerTab() != nil {
+		t.Errorf("streaming off must clear the music owner, got %v", a.musicOwnerTab())
+	}
+}
+
+// TestRouteBackgroundEventMusicPreservesLatch pins that a background EventMusic only changes music state and leaves
+// the deadReason kick/ban latch untouched.
 func TestRouteBackgroundEventMusicPreservesLatch(t *testing.T) {
 	a := testTabApp(t)
 	a.d.Audio = &render.Audio{}
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			MusicAcrossTabs =
-
-			true
-
-	})
-
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
 	tab := &courtTab{state: &sessionState{serverName: "BG", serverKey: "wss://bg:2096", urls: courtroom.NewURLBuilder("https://cdn.example/base/")}}
 	tab.state.sess = courtroom.NewOfflineSession("Phoenix")
 	tab.state.sess.MusicTrack = "Song.opus"
-	a.musicOwnerKey = "wss://bg:2096"
+	a.tabs = []*courtTab{tab}
+	a.activeTab = -1
 
-	// A background music change must not mark the tab dead or set a reason.
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMusic, Text: "Song.opus", Loop: true})
 	if tab.dead || tab.deadReason != "" {
 		t.Errorf("EventMusic must not touch the dead latch, got dead=%v reason=%q", tab.dead, tab.deadReason)
 	}
-
-	// The deadReason latch still fires for a kick/ban in the same func.
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: spam"})
 	if !tab.dead || tab.deadReason != "Kicked: spam" {
 		t.Errorf("EventDisconnect must still latch dead+reason, got dead=%v reason=%q", tab.dead, tab.deadReason)

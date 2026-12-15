@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
@@ -71,5 +72,39 @@ func TestATabBehindTheScreenKeepsItsRosterNames(t *testing.T) {
 	}
 	if tab.unread != 1 {
 		t.Errorf("unread = %d, want 1", tab.unread)
+	}
+}
+
+// A background disconnect must detach the tab's conn so the dead tab is reapable and doesn't count against the cap.
+func TestBackgroundDisconnectDetachesConnection(t *testing.T) {
+	a, tab := behindTab(t)
+	conn := &connection.Connection{}
+	tab.state.conn = conn
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: afk"})
+	if !tab.dead || tab.deadReason != "Kicked: afk" {
+		t.Fatalf("dead=%v reason=%q", tab.dead, tab.deadReason)
+	}
+	if tab.state.conn != nil {
+		t.Error("a background disconnect must clear the tab's conn reference")
+	}
+}
+
+// markConnectionTabsEnded still clears conn on a tab already marked dead by the EventDisconnect path, and keeps the
+// reason that path latched.
+func TestMarkConnectionTabsEndedClearsAlreadyDeadTabConn(t *testing.T) {
+	a := testTabApp(t)
+	conn := &connection.Connection{}
+	tabs := []*courtTab{
+		{state: &sessionState{serverName: "Dead", conn: conn}, dead: true, deadReason: "Kicked: afk"},
+		{state: a.sessionState},
+	}
+	a.tabs = tabs
+	a.activeTab = 1
+	a.markConnectionTabsEnded(conn, "connection closed")
+	if tabs[0].state.conn != nil {
+		t.Error("markConnectionTabsEnded must clear conn on an already-dead tab")
+	}
+	if tabs[0].deadReason != "Kicked: afk" {
+		t.Errorf("original reason overwritten: %q", tabs[0].deadReason)
 	}
 }

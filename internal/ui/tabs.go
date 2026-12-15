@@ -11,20 +11,23 @@ package ui
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 const (
-	// tabPumpBudget bounds packets drained per background tab per frame, so a busy room can't starve the active tab.
-	tabPumpBudget = 64
-	// tabChipMaxName clips server names on tab chips.
+	// connectionDispatchBudget bounds packets drained per background connection per frame, so a busy room can't starve
+	// the active tab.
+	connectionDispatchBudget = 64
+	// tabChipMaxName clips each part (server name, character, area) of a tab chip's label.
 	tabChipMaxName = 14
 	// tabBarH is the server-tab strip's height, part of the app-chrome band every screen offsets by.
 	tabBarH = 22
@@ -57,6 +60,12 @@ type courtTab struct {
 	// the tab in view.
 	deadReason string
 	inCourt    bool // a room existed when parked (activation re-enters it)
+	// color is the chip's palette index; 0 means no tint. It belongs to the tab, not the server address (R30).
+	color int
+	// customLabel is the player's own tab name; blank uses the automatic server, character and area label.
+	customLabel string
+	// ref is this tab's identity in the tab set.
+	ref *tab.Tab
 	// chipLabel memoizes the strip label so the always-on tab bar allocates nothing while chipKey is stable.
 	chipLabel string
 	chipKey   tabChipKey
@@ -64,13 +73,13 @@ type courtTab struct {
 
 // tabChipKey is everything a chip's text depends on.
 type tabChipKey struct {
-	name   string
-	active bool
-	dead   bool
-	unread int
-	// added and player tell the tabs of one connection apart: an added player's chip shows its number.
-	added  bool
-	player int
+	name         string
+	char         string
+	area         string
+	active       bool
+	dead         bool
+	reconnecting bool
+	unread       int
 }
 
 // notebookLoad routes an off-thread notebook read to the right tab.
@@ -86,6 +95,14 @@ func (a *App) tabName(i int) string {
 	return a.tabs[i].state.serverName
 }
 
+// activeTabRef is the active tab, or nil while no tab is active (the lobby).
+func (a *App) activeTabRef() *courtTab {
+	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
+		return a.tabs[a.activeTab]
+	}
+	return nil
+}
+
 // tabKey returns a tab's serverKey, so per-tab colour follows the server; "" for an unkeyed tab.
 func (a *App) tabKey(i int) string {
 	if i == a.activeTab {
@@ -96,9 +113,6 @@ func (a *App) tabKey(i int) string {
 	}
 	return ""
 }
-
-// tabColorsCap bounds the per-tab colour map (hard rule 4).
-const tabColorsCap = 64
 
 // tabPalette is the cycle of tab-chip tints; index 0 is no tint.
 var tabPalette = []sdl.Color{
@@ -111,32 +125,20 @@ var tabPalette = []sdl.Color{
 	{R: 200, G: 110, B: 170, A: 255}, // pink
 }
 
-// cycleTabColor advances a tab's chip colour, wrapping to none; the map only holds coloured tabs.
+// cycleTabColor advances a tab's own chip colour, wrapping back to none.
 func (a *App) cycleTabColor(i int) {
-	key := a.tabKey(i)
-	if key == "" {
+	if i < 0 || i >= len(a.tabs) {
 		return
 	}
-	next := (a.tabColors[key] + 1) % len(tabPalette)
-	if next == 0 {
-		delete(a.tabColors, key)
-		return
-	}
-	if _, ok := a.tabColors[key]; !ok && len(a.tabColors) >= tabColorsCap {
-		return // bounded
-	}
-	if a.tabColors == nil {
-		a.tabColors = make(map[string]int)
-	}
-	a.tabColors[key] = next
+	a.tabs[i].color = (a.tabs[i].color + 1) % len(tabPalette)
 }
 
 // tabChipTint returns a tab chip's tint and whether one is set.
 func (a *App) tabChipTint(i int) (sdl.Color, bool) {
-	if len(a.tabColors) == 0 {
+	if i < 0 || i >= len(a.tabs) {
 		return sdl.Color{}, false
 	}
-	idx := a.tabColors[a.tabKey(i)]
+	idx := a.tabs[i].color
 	if idx <= 0 || idx >= len(tabPalette) {
 		return sdl.Color{}, false
 	}
@@ -159,24 +161,20 @@ func (a *App) allocateTab() bool {
 	if reaped {
 		a.reapTranscripts() // a reaped dead tab's transcript writer goes with it (F4)
 	}
-	if a.tabsFull() {
+	ct := &courtTab{state: a.sessionState}
+	if !a.syncTabSet().Open(a.tabRefFor(ct)) {
 		a.connErr = fmt.Sprintf("%d tabs max — close one first (click its ✕)", a.d.Prefs.Load().TabCap())
 		return false
 	}
-	a.tabs = append(a.tabs, &courtTab{state: a.sessionState})
+	a.tabs = append(a.tabs, ct)
 	a.activeTab = len(a.tabs) - 1
+	a.musicActivate(ct)
 	return true
 }
 
 // tabsFull reports whether allocateTab would find no room; dead tabs give theirs up.
 func (a *App) tabsFull() bool {
-	open := 0
-	for _, t := range a.tabs {
-		if !t.dead || t.state.conn != nil {
-			open++
-		}
-	}
-	return open >= a.d.Prefs.Load().TabCap()
+	return a.syncTabSet().Full()
 }
 
 // parkActive leaves the live session with its tab, its room hidden and its message raster dropped, and gives App a
@@ -194,18 +192,12 @@ func (a *App) parkActive() {
 	if a.room != nil {
 		a.room.SetView(courtroom.ViewHidden) // the room lives with its tab and stages what arrives when shown again
 	}
-	// Keep the single music stream rolling in the background, ducked to 0 unless MusicAcrossTabs, so its position
-	// survives and a switch back just un-ducks. Tab close and Disconnect stop it, so it can't leak.
-	a.musicTabDucked = !a.d.Prefs.Load().MusicAcrossTabs
-	// Any await the parked tab held is void, and a stale one could un-duck the new background stream; the incoming
-	// tab's buildRoom derives its own.
-	a.musicAwaitURL = ""
-	a.musicAwaitSince = time.Time{} // drop the timeout stamp with the void await
 	// Clear the message duck before composing volumes, or a cross-tab stream sticks at 35% with nothing on stage:
 	// resetSessionState clears the flag without re-applying volumes. buildRoom recomputes it on return.
 	a.musicDucked = false
-	a.applyAudioVolumes() // push the duck (or its absence) to the mixer (no-op if no Audio)
-	a.activeTab = -1      // first, so the fresh state below is not given to the parked tab
+	a.activeTab = -1 // first, so the fresh state below is not given to the parked tab
+	a.musicActivate(nil)
+	a.applyAudioVolumes() // push the volume change to the mixer (no-op if no Audio)
 	a.resetSessionState()
 }
 
@@ -255,6 +247,7 @@ func (a *App) activateTab(i int) {
 		a.connErr = name + " disconnected while backgrounded"
 		return
 	}
+	a.musicActivate(t)
 	if t.inCourt {
 		a.showRoom() // the tab's own room, WITHOUT the fresh-entry resets (enterCourtroom is for a fresh entry only)
 	} else {
@@ -264,38 +257,27 @@ func (a *App) activateTab(i int) {
 	a.updatePresence()
 }
 
-// moveTab reorders the strip, keeping activeTab on the same session.
+// moveTab reorders the strip through the tab set, keeping activeTab on the same session.
 func (a *App) moveTab(from, to int) {
-	n := len(a.tabs)
-	if from == to || from < 0 || to < 0 || from >= n || to >= n {
+	s := a.syncTabSet()
+	if !s.Move(from, to) {
 		return
 	}
-	t := a.tabs[from]
-	a.tabs = append(a.tabs[:from], a.tabs[from+1:]...) // remove
-	a.tabs = append(a.tabs, nil)                       // grow by one
-	copy(a.tabs[to+1:], a.tabs[to:])                   // open a gap at `to`
-	a.tabs[to] = t                                     // drop it in
-	// Track the active tab through the remove (indices past from shift down) and insert (indices at or after to shift
-	// up).
-	act := a.activeTab
-	switch {
-	case act == from:
-		act = to
-	default:
-		if act > from {
-			act--
-		}
-		if act >= to {
-			act++
+	ordered := make([]*courtTab, 0, len(a.tabs))
+	for _, ref := range s.Tabs() {
+		if t := a.courtTabForRef(ref); t != nil {
+			ordered = append(ordered, t)
 		}
 	}
-	a.activeTab = act
+	a.tabs = ordered
+	a.activeTab = s.ActiveIndex()
 }
 
 // closeActiveTab disconnects the live session and removes its tab.
 func (a *App) closeActiveTab() {
 	a.dropRoom() // the room lives as long as its tab
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
+		a.musicApply(a.musicPolicy().Closed(a.tabRefFor(a.tabs[a.activeTab]), a.now()))
 		a.tabs = append(a.tabs[:a.activeTab], a.tabs[a.activeTab+1:]...)
 	}
 	a.activeTab = -1
@@ -316,18 +298,12 @@ func (a *App) closeParkedTab(i int) {
 		t.state.room = nil // the room lives as long as its tab
 	}
 	if t.state.conn != nil {
-		t.state.conn.Close()
+		_ = t.state.conn.RemovePlayer(t.state.playerID)
 	}
 	if t.state.notebook != nil {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(t.state.notebook)
 	}
-	// A ducked stream is owned by some background tab, possibly this one, and we can't cheaply tell which, so stop it
-	// to avoid an orphan (hard rule 4); the real owner resumes it on return.
-	// An armed await means the active tab owns the in-flight fetch: stopping would cancel it and leave that tab silent.
-	if a.d.Audio != nil && a.musicTabDucked && a.musicAwaitURL == "" {
-		a.d.Audio.StopMusic()
-		a.musicTabDucked = false
-	}
+	a.musicApply(a.musicPolicy().Closed(a.tabRefFor(t), a.now()))
 	a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 	if a.activeTab > i {
 		a.activeTab--
@@ -349,6 +325,42 @@ func (a *App) requestCloseTab(i int) {
 	a.pendingCloseTab = t // stash the pointer; the modal revalidates it before acting
 }
 
+// tabRenameFieldID is the rename modal's text field id.
+const tabRenameFieldID = "tabrename"
+
+// tabRenameMaxLen caps a custom tab label in runes.
+const tabRenameMaxLen = 40
+
+// openTabRename opens the rename modal for tab i, starting from its current custom label (blank = automatic).
+func (a *App) openTabRename(i int) {
+	if i < 0 || i >= len(a.tabs) {
+		return
+	}
+	a.tabRename = a.tabs[i]
+	a.tabRenameInput = a.tabs[i].customLabel
+	if a.ctx != nil {
+		a.ctx.focusID = tabRenameFieldID
+	}
+}
+
+// confirmTabRename applies the rename modal's draft and closes it; blank restores the automatic label.
+func (a *App) confirmTabRename() {
+	if t := a.tabRename; t != nil {
+		label := strings.TrimSpace(a.tabRenameInput)
+		t.customLabel = text.Truncate(label, tabRenameMaxLen)
+	}
+	a.closeTabRename()
+}
+
+// closeTabRename closes the rename modal without changing the tab.
+func (a *App) closeTabRename() {
+	a.tabRename = nil
+	a.tabRenameInput = ""
+	if a.ctx != nil && a.ctx.focusID == tabRenameFieldID {
+		a.ctx.focusID = ""
+	}
+}
+
 // confirmPendingCloseTab closes the pending tab at its current index; it may have moved or gone while the modal was up.
 func (a *App) confirmPendingCloseTab() {
 	t := a.pendingCloseTab
@@ -364,57 +376,9 @@ func (a *App) confirmPendingCloseTab() {
 	}
 }
 
-// pumpBackgroundTabs drains every parked tab's connection on a budget, on the render thread like the active pump.
+// pumpBackgroundTabs drains every connection that has only parked tabs on a budget, on the render thread.
 func (a *App) pumpBackgroundTabs() {
-	for i, t := range a.tabs {
-		if i == a.activeTab || t.dead {
-			continue
-		}
-		s := t.state
-		if s.conn == nil || s.sess == nil {
-			continue
-		}
-		// Keep the tab's keepalive goroutine primed so a backgrounded tab isn't dropped for idling.
-		s.conn.SetKeepalive(s.sess.KeepalivePacket())
-		for drained := 0; drained < tabPumpBudget; drained++ {
-			select {
-			case p, ok := <-s.conn.Incoming():
-				a.Scheduler.Invalidate(reasonDamage) // unread badges / tab chips / the pinned pane change with parked-tab traffic
-				if !ok {
-					t.dead = true
-					// Recorded for the disconnect dialog shown when the user activates this tab; same shape as
-					// pumpConnection's reason.
-					reason := "connection closed"
-					if s.conn != nil {
-						if err := s.conn.Err(); err != nil {
-							reason = err.Error()
-						}
-					}
-					t.deadReason = reason
-					s.conn = nil
-					if t == a.splitTab {
-						// clearSplit removes the pane, so announce the drop first or a pinned server's death is silent.
-						a.jukeWarn("Pinned server " + s.serverName + " disconnected: " + reason)
-						a.clearSplit() // the pinned right-pane server dropped
-					}
-					// Not auto-reconnected: the autoReconnect* fields track one countdown, and arming them for a parked
-					// tab would fight the primary's.
-					a.pushDebug("tab " + s.serverName + ": connection closed in background")
-					break
-				}
-				for _, ev := range s.sess.HandlePacket(p) {
-					if a.handleTabEvent(s, t, ev) {
-						a.feedBackgroundRoom(s, ev)
-					}
-				}
-			default:
-				drained = tabPumpBudget // empty: stop draining this tab
-			}
-			if t.dead {
-				break
-			}
-		}
-	}
+	a.pumpBackgroundConnections()
 }
 
 // routeBackgroundEvent applies the events a parked tab surfaces; everything else already mutated its session in
@@ -516,14 +480,15 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 // URL.
 // Only with MusicAcrossTabs on, when this tab owns the stream and really has a track; the URL uses the tab's own
 // builder.
-func (a *App) backgroundMusicFollow(s *sessionState) (url string, ok bool) {
+func (a *App) backgroundMusicFollow(t *courtTab) (url string, ok bool) {
 	if !a.d.Prefs.Load().MusicAcrossTabs || a.d.Audio == nil {
 		return "", false
 	}
-	if a.musicOwnerKey == "" || a.musicOwnerKey != s.serverKey {
+	if t == nil || a.musicOwner != t {
 		return "", false // stream is silent-isolated, or owned by another tab: don't touch it
 	}
-	if s.sess == nil || s.sess.MusicTrack == "" {
+	s := t.state
+	if s == nil || s.sess == nil || s.sess.MusicTrack == "" {
 		return "", false // ~stop / no track: nothing to switch to
 	}
 	return s.urls.MusicURL(s.sess.MusicTrack), true
@@ -727,37 +692,69 @@ func (a *App) tabStripThemeRect() (sdl.Rect, bool) {
 	return a.themeLay.rect(themeTabBarKey)
 }
 
-// buildTabChipLabel formats a chip's text: the clipped name, plus " ✕" when dead or " (N)" for unread on a background
-// tab.
+// clipTabChipPart clips one label part to the chip's maximum part length.
+func clipTabChipPart(s string) string {
+	clipped := text.Truncate(s, tabChipMaxName)
+	if clipped != s {
+		return clipped + "…"
+	}
+	return s
+}
+
+// buildTabChipLabel formats a chip's text: server name, then character and area when known, plus " ✕" when dead or
+// " (N)" for unread on a background tab.
 func buildTabChipLabel(key tabChipKey) string {
 	name := key.name
 	if name == "" {
 		name = "tab"
 	}
-	if len(name) > tabChipMaxName {
-		name = name[:tabChipMaxName] + "…"
+	name = clipTabChipPart(name)
+	if key.char != "" {
+		name += " · " + clipTabChipPart(key.char)
 	}
-	if key.added {
-		name = fmt.Sprintf("%s · player %d", name, key.player)
+	if key.area != "" {
+		name += " · " + clipTabChipPart(key.area)
 	}
 	if !key.active {
 		if key.dead {
 			return name + " ✕"
 		}
+		if key.reconnecting {
+			return name + " (reconnecting)"
+		}
 		if key.unread > 0 {
 			return fmt.Sprintf("%s (%d)", name, key.unread)
 		}
+		return name
+	}
+	if key.reconnecting {
+		return name + " (reconnecting)"
 	}
 	return name
+}
+
+// sessionAreaName is the tab's current area from its session, falling back to the last area clicked.
+func sessionAreaName(s *sessionState) string {
+	if s.sess != nil {
+		if id, ok := s.sess.PlayerArea(s.sess.PlayerID); ok && id >= 0 && id < len(s.sess.Areas) {
+			return s.sess.Areas[id]
+		}
+	}
+	return s.curArea
 }
 
 // tabChipLabel is the memoized chip text, because the strip asks for every chip several times per frame.
 func (a *App) tabChipLabel(i int) string {
 	t := a.tabs[i]
-	key := tabChipKey{name: a.tabName(i), active: i == a.activeTab, dead: t.dead, unread: t.unread}
-	s := t.state
-	if s.isAddedPlayer && s.sess != nil {
-		key.added, key.player = true, s.sess.PlayerID
+	name := a.tabName(i)
+	if t.customLabel != "" {
+		name = t.customLabel
+	}
+	key := tabChipKey{name: name, active: i == a.activeTab, dead: t.dead, unread: t.unread}
+	if s := t.state; s != nil {
+		key.char = sessionCharName(s)
+		key.area = sessionAreaName(s)
+		key.reconnecting = s.conn != nil && s.conn.Status().Phase == connection.Reconnecting
 	}
 	if t.chipLabel == "" || t.chipKey != key {
 		t.chipLabel = buildTabChipLabel(key)
@@ -775,13 +772,13 @@ func (a *App) handleTabBar(w, h int32) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
-	// The tab-close modal overlays this strip, and this runs before the frame's pointer blocking, so keep the strip
-	// inert or clicks leak through.
-	if a.pendingCloseTab != nil {
+	// The tab-close and rename modals overlay this strip, and this runs before the frame's pointer blocking, so keep
+	// the strip inert or clicks leak through.
+	if a.pendingCloseTab != nil || a.tabRename != nil {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
-	// A chip click here would park the frozen session (conn nil) into a tab pumpBackgroundTabs never drains. Resolve
+	// A chip click here would park the frozen session (conn nil) into a tab dispatchBackgroundConnections never drains. Resolve
 	// the dialog first.
 	if a.disconnectDlg.open {
 		a.tabDragFrom, a.tabDragging = -1, false
@@ -814,6 +811,16 @@ func (a *App) handleTabBar(w, h int32) {
 	}
 	if !c.clicked {
 		return
+	}
+	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch.
+	if c.shiftHeld {
+		for i, r := range rects {
+			if c.hovering(r) {
+				a.openTabRename(i)
+				c.clicked = false
+				return
+			}
+		}
 	}
 	// Ctrl+click a chip cycles its colour; consumes the click so it doesn't switch.
 	if c.ctrlHeld {

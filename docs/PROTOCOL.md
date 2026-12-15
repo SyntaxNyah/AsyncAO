@@ -245,8 +245,9 @@ all of them (`PR`, `PU`, `KK`, `AUTH`, …); an unmarked one from the client is
 from the first player. With a single player nothing is marked.
 
 The connection belongs to its first player: when that one leaves, all do. In
-AsyncAO each player is a `protocol.Conn` of its own over one shared socket, and
-a tab of its own beside the tabs of other servers.
+AsyncAO one `protocol.Conn` is the socket transport (one `Incoming` queue,
+`SendAs` adds a mark); `connection.Connection` owns its ordered players, and each
+player has a tab of its own beside the tabs of other servers.
 
 ## Sprite look and animated text (`message_extras`)
 

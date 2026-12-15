@@ -381,7 +381,7 @@ func TestTheOneLineDropDialogKeepsItsOldShape(t *testing.T) {
 				continue
 			}
 			y := discDlgHeadH + friendlyH
-			bodyLimit := mh - btnH - pad - discDlgCountdownH
+			bodyLimit := mh - btnH - pad - discDlgFooterGap
 			drawn := 0
 			for i := 0; i < rows; i++ {
 				if y+discDlgLineH > bodyLimit {

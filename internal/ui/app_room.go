@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -36,6 +35,9 @@ func (a *App) buildRoom() {
 	// Seeded hidden: setting it audible below stages the background and last message settled, after the timing and
 	// visual prefs are on it (begin() bakes ForceCharNames, HideSpriteStyles and ReduceMotion into the scene).
 	a.room.SetView(courtroom.ViewHidden)
+	// seedRoom replays the last track to set Now Playing; keep the room from playing it a second time here, because
+	// the music policy already started/resumed it. putRoomOnScreen enables streaming with the user's pref.
+	a.room.StreamMusic = false
 	seedRoom(a.room, a.sess, a.serverKey, a.ignoreSpeaker)
 	a.putRoomOnScreen()
 	a.d.Prefs.RememberServerChar(a.serverKey, a.myCharName())
@@ -72,11 +74,12 @@ func (a *App) putRoomOnScreen() {
 	// The pane is reused across tabs and its scenery/animation state is sticky until the new assets are resident, so
 	// without this a switch keeps painting the previous tab's stage. A brief blank beats the wrong picture.
 	a.mainDrawingPane().stage.Rebind()
-	// The track was announced before this room existed or while it was hidden, so without this the music stays
-	// silent.
+	// The track was announced before this room existed or while it was hidden; seed the room's Now Playing. Playback
+	// is driven by the music policy on activation/EventMusic, not re-announced here, so a resumed track keeps its
+	// logical position instead of restarting.
 	if a.sess.MusicTrack != "" {
 		a.room.StreamMusic = a.d.Prefs.Load().MusicStreaming
-		a.resumeActiveTabMusic()
+		a.room.Scene.MusicTrack = a.sess.MusicTrack
 	}
 	a.hpPrev = [2]int{a.sess.HPDef, a.sess.HPPro}
 }
@@ -146,6 +149,7 @@ func (a *App) clearSplit() {
 	if a.splitRoom != nil {
 		a.splitRoom.SetView(courtroom.ViewHidden)
 	}
+	a.syncTabSet().Unpin()
 	a.splitTab, a.splitRoom = nil, nil
 	if a.ctx != nil && a.ctx.focusID == "ic-split" {
 		a.ctx.focusID = "" // the client's field is gone — don't leave focus dangling on it
@@ -196,6 +200,9 @@ func (a *App) pinToSplit(t *courtTab) {
 	}
 	if a.splitTab == t { // toggle off
 		a.clearSplit()
+		return
+	}
+	if !a.syncTabSet().Pin(a.tabRefFor(t)) {
 		return
 	}
 	if a.splitPane == nil {
@@ -701,17 +708,14 @@ func (a *App) applyMusicStreaming(on bool) {
 	if a.room != nil {
 		a.room.StreamMusic = on
 	}
-	if !on {
-		a.d.Audio.StopMusic()           // halt the current track and cancel any pending fetch
-		a.musicTabDucked = false        // stream stopped: not ducked (invariant)
-		a.musicAwaitURL = ""            // and no pending un-duck (nothing will be delivered)
-		a.musicAwaitSince = time.Time{} // clear the timeout stamp with the await it belongs to
+	if !on && a.d.Audio != nil {
+		a.d.Audio.StopMusic()
+		a.musicPolicy().Stop()
+		a.applyAudioVolumes()
 	}
 }
 
-// applyMusicAcrossTabs persists the cross-tab music toggle; on clears both silencers, off re-ducks at once.
-// On is unconditional so it also frees a stream stuck behind an await that never arrives (see settleAwaitedMusic).
-// Off keeps the stream playing with its volume down, so flipping back on restores it in place.
+// applyMusicAcrossTabs persists the cross-tab music toggle and applies the music policy's plan at once.
 func (a *App) applyMusicAcrossTabs(on bool) {
 	a.d.Prefs.Update(func(
 		sn *config.
@@ -724,108 +728,7 @@ func (a *App) applyMusicAcrossTabs(on bool) {
 
 	})
 
-	if on {
-		a.musicTabDucked = false
-		a.musicAwaitURL = ""
-		a.musicAwaitSince = time.Time{}
-		a.applyAudioVolumes()
-	} else {
-		a.musicTabDucked = true
-		a.applyAudioVolumes()
-	}
-}
-
-// musicResumeMaxSeekSec caps the resume seek only when no takeover snapshot exists, so the duration is unknown:
-// past this a seek likely overshoots the end. The snapshot path in resumeSeek wraps by real duration instead.
-const musicResumeMaxSeekSec = 600 // 10 minutes
-
-// resumeSeek returns where to seek a resumed stream from a swap-out snapshot and whether to play it at all.
-// Unknown duration restarts from 0, because a clock seek could land past the end. A loop wraps by duration.
-// A non-looping track that ended while parked does not play. Negative elapsed clamps to 0: a negative math.Mod
-// would fail the seek and silently restart.
-func resumeSeek(snapPos, snapDur, elapsedSec float64, loop bool) (seekSec float64, play bool) {
-	if elapsedSec < 0 {
-		elapsedSec = 0
-	}
-	if snapDur <= 0 {
-		return 0, true // unknown length: honest restart-from-top
-	}
-	base := snapPos + elapsedSec
-	if loop {
-		return math.Mod(base, snapDur), true // multi-wrap is fine
-	}
-	if base >= snapDur {
-		return 0, false // one-shot finished while parked: don't restart
-	}
-	return base, true
-}
-
-// resumeActiveTabMusic re-seeds the active tab's area song into the single stream on a room build.
-// The same track just un-ducks, picking up where it was; a different one is fetched and seeks to where it would be.
-// With StreamMusic off nothing is fetched and only Now-Playing is tracked.
-func (a *App) resumeActiveTabMusic() {
-	track := a.sess.MusicTrack
-	if track == "" {
-		return
-	}
-	a.room.Scene.MusicTrack = track
-	if !a.room.StreamMusic || a.d.Audio == nil {
-		return // §1.3: OFF fetches/plays nothing; no device = nothing to duck or seek
-	}
-	// The MC's loop flags are not kept on the session, so a resumed area track loops on the client.
-	// No fade (effects = 0): to the listener the track was already playing.
-	const resumeLoop = true
-	const resumeEffects = 0
-	url := a.urls.MusicURL(track)
-	sameTrack := a.d.Audio.CurrentMusicURL() == url && a.d.Audio.MusicPlaying()
-	if sameTrack {
-		// The stream is already this track, kept rolling across the switch, so no delivery is coming: un-duck now.
-		a.applyResumeDuck(true, url)
-		return
-	}
-	// Decide seekSec and whether to play first, so an ended one-shot does not leave a dangling await below.
-	seekSec := 0.0
-	play := true
-	if snapPos, snapDur, snapAt, ok := a.d.Audio.SwappedOutSnap(url); ok {
-		// Exact path: the snapshot position plus the time played during the download, wrapped by real duration.
-		elapsed := a.now().Sub(snapAt).Seconds()
-		seekSec, play = resumeSeek(snapPos, snapDur, elapsed, resumeLoop)
-	} else if !a.musicStartedAt.IsZero() {
-		// No snapshot (resolver miss, mod or midi with unknown length, or a first play): capped wall-clock estimate.
-		if el := a.now().Sub(a.musicStartedAt).Seconds(); el > 0 && el <= musicResumeMaxSeekSec {
-			seekSec = el
-		}
-	}
-	if !play {
-		// The parked one-shot ended, reachable only if resumeLoop is false. Leave the stream and clear the await:
-		// nothing will be delivered: a held await would duck this stream forever.
-		a.musicAwaitURL = ""
-		a.musicAwaitSince = time.Time{}
-		a.musicTabDucked = false
-		a.applyAudioVolumes()
-		return
-	}
-	// Hold the duck and set the await before the fetch, so settleAwaitedMusic un-ducks only when the bytes land.
-	a.applyResumeDuck(false, url)
-	a.d.Audio.PlayMusicAt(url, resumeLoop, resumeEffects, seekSec) // AssetType: Music
-}
-
-// applyResumeDuck is the duck decision: on the same track un-duck now; otherwise hold the duck and await url,
-// because un-ducking would make the foreign stream audible during the fetch.
-func (a *App) applyResumeDuck(sameTrack bool, url string) {
-	if sameTrack {
-		a.musicAwaitURL = ""
-		a.musicAwaitSince = time.Time{}
-		a.musicTabDucked = false
-	} else if a.musicTabDucked {
-		// Arm only when there is a duck to hold, like the DJ /play path. Under MusicAcrossTabs it is already down,
-		// and a track that never arrives would trip settleAwaitedMusic's timeout, silencing an audible stream.
-		// There is no reliable 404 signal at release time, so this must be decided when arming.
-		a.musicAwaitURL = url       // un-duck only once THIS track is the one playing
-		a.musicAwaitSince = a.now() // stamp for the never-arrives timeout release
-	}
-	// The active tab now owns the stream, so its per-server music volume governs it.
-	a.musicOwnerKey = a.serverKey
+	a.musicApply(a.musicPolicy().SetMusicAcrossTabs(on, a.musicPos(), a.now()))
 	a.applyAudioVolumes()
 }
 

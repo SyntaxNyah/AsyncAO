@@ -72,6 +72,14 @@ func (a *Audio) CurrentMusicURL() string {
 // MusicPlaying reports whether there is a live track.
 func (a *Audio) MusicPlaying() bool { return a.CurrentMusicURL() != "" }
 
+// MusicPosition is the live track's position and duration in seconds (0, 0 when none).
+func (a *Audio) MusicPosition() (posSec, durSec float64) {
+	if !a.enabled() {
+		return 0, 0
+	}
+	return a.music.Position()
+}
+
 func (a *Audio) takeInSong(url string, file media.Stream) {
 	a.mu.Lock()
 	song := a.song

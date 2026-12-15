@@ -30,10 +30,10 @@ var leakAllowlist = []string{
 	"main.main",
 	"coder/websocket",    // peer timeout/read loops closing on a handshake that races the dump
 	"wsTestServer.func1", // hijacked handler parked on r.Context().Done, closed by the harness conn.Close
-	"TestDeliberateDisconnectDoesNotReconnect.func1", // hijacked handler, same
-	"TestPumpConnectionSurfacesHalfDeadWrite.func1",  // hijacked handler, same
-	"TestPumpConnectionSurvivesServerKick.func1",     // hijacked handler, same
-	"hashicorp/golang-lru/v2/expirable",              // expirable.LRU janitor: library has no Stop; production creates one Client
+	"TestDeliberateDisconnectDoesNotReconnect.func1",    // hijacked handler, same
+	"TestDispatchConnectionSurfacesHalfDeadWrite.func1", // hijacked handler, same
+	"TestDispatchConnectionSurvivesServerKick.func1",    // hijacked handler, same
+	"hashicorp/golang-lru/v2/expirable",                 // expirable.LRU janitor: library has no Stop; production creates one Client
 }
 
 // leakedStacks polls briefly for goroutines winding down on a close handshake,

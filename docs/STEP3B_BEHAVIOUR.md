@@ -85,6 +85,8 @@ requirement replaces them. The test that pins a line is named after it where one
 - Kicks and bans show "Kicked: …" / "Banned: …" and never reconnect automatically. `TestFriendlyDisconnectReason`.
 - Automatic reconnect retries from the lobby with growing delays and never gives up; it is suppressed away from
   the lobby. `TestAutoReconnectRetriesFromLobbyNeverGivesUp`, `TestAutoReconnectSuppressedOffLobby`.
+  (Replaced in step 6: the App-level lobby countdown is gone; every tab's connection owns its retry schedule and
+  reconnects in place, including while minimized. The settings toggle updates open connections.)
 - It is not polled while minimized: a drop while minimized waits for the window to come back. (Changed by 16.)
 - Reconnect from the dialog dials again with the same server and name. `TestReconnectFromDialogRedials`.
 - Esc closes the dialog to the lobby. `TestEscClosesDisconnectDialogToLobby`.
