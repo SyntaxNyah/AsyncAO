@@ -310,7 +310,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"mod tools", "moderator", "modcall", "ipid",
 	},
 	tabAccount: {
-		// Login, Discord; TLS and Asset Origin are on Power user.
+		// Login, Discord.
 		"login", "password", "username", "credential", "auto login",
 		"discord", "presence", "rich presence",
 	},
@@ -336,9 +336,8 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"clear settings", "clear data", "defaults",
 	},
 	tabPowerUser: {
-		// Asset Origin, character-folder casing, Proxy, and the render and GPU knobs.
+		// Character-folder casing, Proxy, and the render and GPU knobs.
 		"power user", "advanced", "expert",
-		"origin", "cors", "referer", "asset origin", "origin header", "stream from base",
 		"casing", "capital", "capitalize", "capitalise", "uppercase", "lowercase", "character folder", "folder case",
 		// Someone looking for this usually cannot connect, so include the terms they might type.
 		"proxy", "vpn", "tunnel", "corporate network", "work network",

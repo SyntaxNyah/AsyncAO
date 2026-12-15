@@ -31,10 +31,6 @@ SetAreaHighlightColorHex|huge|AreaHighlightHex=x*4096
 SetAssetCharCasing|zero|
 SetAssetCharCasing|valid|AssetCharCase=1
 SetAssetCharCasing|huge|
-SetAssetOriginHeader|zero|
-SetAssetOriginHeader|valid|AssetOrigin=v
-SetAssetOriginHeader|empty|
-SetAssetOriginHeader|huge|AssetOrigin=x*4096
 SetAudioVolumes|zero|BlipVol=0;MusicVol=0;SFXVol=0
 SetAudioVolumes|valid|BlipVol=1;MusicVol=1;SFXVol=1
 SetAutoClipModcall|zero|AutoClipModcall=false
@@ -641,10 +637,6 @@ SetViewportExactWidth|neg|ViewportExactW=256
 SetViewportExactWidth|huge|ViewportExactW=4096
 SetVolStripShown|zero|
 SetVolStripShown|valid|VolStripOn=true
-SetWSOriginHeader|zero|
-SetWSOriginHeader|valid|WSOrigin=v
-SetWSOriginHeader|empty|
-SetWSOriginHeader|huge|WSOrigin=x*4096
 SetWardrobeFolder|zero|
 SetWardrobeFolder|valid|ServerWarm=map[v:{  [] [] map[] map[] map[v:v]  [] false <nil> <nil> <nil> <nil> [] []   false }]
 SetWeatherIntensity|zero|WeatherDensity=1

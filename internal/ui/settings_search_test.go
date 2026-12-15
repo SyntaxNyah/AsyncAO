@@ -61,6 +61,12 @@ func TestSettingsSearchMatch(t *testing.T) {
 	if got := settingsSearchMatch("zzzznotarealsetting"); got != -1 {
 		t.Errorf("unknown query = %d, want -1", got)
 	}
+	// The Origin overrides are retired: none of their search terms may still land.
+	for _, q := range []string{"origin", "cors", "referer", "asset origin", "origin header", "stream from base"} {
+		if got := settingsSearchMatch(q); got != -1 {
+			t.Errorf("settingsSearchMatch(%q) = %d (%s), want -1 — Origin overrides are removed", q, got, tabNameOrNone(got))
+		}
+	}
 }
 
 func tabNameOrNone(i int) string {

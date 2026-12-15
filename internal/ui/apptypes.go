@@ -57,7 +57,7 @@ type sessionState struct {
 	// The Settings wheel's selected layout part and its hex-field edit buffer.
 	partEditSlot int
 	partHexBuf   string
-	// showPowerUser reveals the advanced Settings options (TLS, Asset Origin, asset casing); session-only.
+	// showPowerUser reveals the advanced Settings options (asset casing, proxy, renderer and timing knobs); session-only.
 	showPowerUser bool
 	// powerNukeArm is the two-click confirm on "Reset all power-user options": first click arms, second fires.
 	powerNukeArm bool

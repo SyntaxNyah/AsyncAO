@@ -308,3 +308,42 @@ func TestDialRejectsUnreachable(t *testing.T) {
 		t.Error("Dial succeeded against a dead server")
 	}
 }
+
+// TestDialSendsNoOriginHeader pins that the WebSocket handshake carries no Origin or
+// Referer header: there is no Origin override anymore.
+func TestDialSendsNoOriginHeader(t *testing.T) {
+	got := make(chan http.Header, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Clone()
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		ctx := r.Context()
+		_ = ws.Write(ctx, websocket.MessageText, []byte("decryptor#34#%"))
+		for {
+			if _, _, err := ws.Read(ctx); err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, err := Dial(ctx, netproxy.Direct(), wsURL(srv))
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	conn.Close()
+	select {
+	case h := <-got:
+		if o := h.Get("Origin"); o != "" {
+			t.Errorf("handshake sent Origin %q, want none", o)
+		}
+		if r := h.Get("Referer"); r != "" {
+			t.Errorf("handshake sent Referer %q, want none", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no handshake captured")
+	}
+}

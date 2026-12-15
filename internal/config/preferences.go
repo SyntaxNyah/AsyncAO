@@ -1299,25 +1299,6 @@ func (s *Settings) StylePresetForKey(key string) (StylePreset, bool) {
 	return StylePreset{}, false
 }
 
-// SetAssetOriginHeader sets or, when blank, clears the asset-fetch Origin override.
-
-func (p *AssetPreferences) SetAssetOriginHeader(s string) {
-	s = strings.TrimSpace(s)
-	if p.Load().AssetOrigin == s {
-		return
-	}
-	p.Update(func(sn *Settings) { sn.AssetOrigin = s })
-}
-
-// SetWSOriginHeader sets or clears the override; applies on the next connect, as open sockets keep their handshake.
-func (p *AssetPreferences) SetWSOriginHeader(s string) {
-	s = strings.TrimSpace(s)
-	if p.Load().WSOrigin == s {
-		return
-	}
-	p.Update(func(sn *Settings) { sn.WSOrigin = s })
-}
-
 // PanelFont is one panel's font; family and size are independently optional.
 type PanelFont struct {
 	// Family is a name or file path, resolved off-thread; names work on Windows, a path everywhere.
@@ -2413,8 +2394,6 @@ func EffectiveSpriteCap(base int, off bool, pct int) int {
 // ResetPowerUser reverts the Power user tab; probe orders and learned formats have their own controls.
 func (p *AssetPreferences) ResetPowerUser() {
 	p.Update(func(s *Settings) {
-		s.AssetOrigin = ""
-		s.WSOrigin = ""
 		s.UpdatePrerelease = false // back to stable releases only
 		s.AssetCharCase = 0
 		s.ProxyModeVal = ProxyModeSystem // back to "use the machine's setting"

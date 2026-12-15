@@ -70,12 +70,9 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
 	a.dial = d
 	a.Scheduler.Invalidate(reasonDamage)
 	sockets := a.sockets()
-	opts := protocol.DialOptions{
-		Origin: a.d.Prefs.Load().WSOrigin, // power-user: servers that allowlist their web client's origin ("" = none)
-	}
 	go func() {
 		defer cancel()
-		conn, err := protocol.Dial(ctx, sockets, wsURL, opts)
+		conn, err := protocol.Dial(ctx, sockets, wsURL)
 		d.res <- dialResult{conn: conn, err: err}
 		PushWake()
 	}()

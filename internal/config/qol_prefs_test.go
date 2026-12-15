@@ -1538,8 +1538,6 @@ func TestModReasonTemplates(t *testing.T) {
 func TestResetPowerUser(t *testing.T) {
 	p, _ := newTestPrefs(t)
 	// Scramble every knob off its default.
-	p.SetAssetOriginHeader("https://a.example")
-	p.SetWSOriginHeader("https://b.example")
 	p.SetSpriteLoadMode(SpriteLoadWait)
 	p.SetSpriteWaitMs(4000)
 	p.Update(func(sn *Settings) { sn.SpriteWaitPair = true })
@@ -1701,9 +1699,6 @@ func TestResetPowerUser(t *testing.T) {
 
 	p.ResetPowerUser()
 
-	if p.Load().AssetOrigin != "" || p.Load().WSOrigin != "" {
-		t.Error("nuke must clear both Origin overrides")
-	}
 	// The nuke returns to shipped defaults, which follow the machine's setting.
 	if p.Load().ProxyModeVal != ProxyModeSystem || p.Load().ProxyURL != "" || p.Load().ProxyBypass != "" {
 		t.Errorf("nuke left proxy mode=%d url=%q bypass=%q, want the system default and no manual settings", p.Load().ProxyModeVal, p.Load().ProxyURL, p.Load().ProxyBypass)
@@ -1750,6 +1745,30 @@ func TestResetPowerUser(t *testing.T) {
 	}
 	if got := p.Load().ModDurationsList(); len(got) != 1 || got[0] != "45m" {
 		t.Errorf("custom mod durations are user data and must survive the nuke, got %v", got)
+	}
+}
+
+// TestRetiredOriginOverrideKeysDropped pins that prefs written by an older build
+// carrying the retired Origin override keys still load and drop them on save.
+func TestRetiredOriginOverrideKeysDropped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), PrefsFileName)
+	legacy := `{"assetOrigin":"https://webao.example","wsOrigin":"https://webao.example"}`
+	if err := os.WriteFile(path, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := New(path)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer p.Close()
+	if err := p.SaveNow(); err != nil {
+		t.Fatalf("SaveNow: %v", err)
+	}
+	saved := decodeJSON(t, path)
+	for _, key := range []string{"assetOrigin", "wsOrigin"} {
+		if _, ok := saved[key]; ok {
+			t.Errorf("%s written back; the Origin override prefs are retired", key)
+		}
 	}
 }
 

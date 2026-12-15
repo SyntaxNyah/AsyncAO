@@ -139,7 +139,6 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 
 	// The 404 TTL is set at construction, so changing it needs a restart.
 	client := network.NewClientNotFoundTTL(time.Duration(prefs.Load().NotFoundTTLSecVal)*time.Second, sockets)
-	client.SetAssetOrigin(prefs.Load().AssetOrigin) // power-user Origin/CORS override for asset streaming
 	client.SetAdaptiveLatencyMultiple(prefs.Load().AdaptiveLatMultipleVal)
 	decoder := assets.NewDecoder()
 	decoder.SetAnimatedBudgetMiB(prefs.Load().AnimatedBudgetMiB())

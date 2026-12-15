@@ -78,6 +78,28 @@ func TestFetchSendsIdentifiableUserAgent(t *testing.T) {
 	}
 }
 
+// TestFetchSendsNoOriginOrReferer pins that asset fetches carry no Origin or Referer
+// headers: the Origin override is gone, so only the client's own identity goes out.
+func TestFetchSendsNoOriginOrReferer(t *testing.T) {
+	headers := make(chan http.Header, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		headers <- r.Header.Clone()
+		fmt.Fprint(w, "ok")
+	}))
+	defer srv.Close()
+	c := NewClientNotFoundTTL(0, netproxy.Direct())
+	if _, err := c.Fetch(context.Background(), srv.URL+"/a.webp"); err != nil {
+		t.Fatal(err)
+	}
+	h := <-headers
+	if o := h.Get("Origin"); o != "" {
+		t.Errorf("asset fetch sent Origin %q, want none", o)
+	}
+	if r := h.Get("Referer"); r != "" {
+		t.Errorf("asset fetch sent Referer %q, want none", r)
+	}
+}
+
 // TestFetchRetriesTransient pins the bounded transient retry (live report: a
 // flaky mirror behind Cloudflare answered intermittent 522s and every hiccup
 // surfaced as a missing asset): one 5xx followed by a 200 recovers within a

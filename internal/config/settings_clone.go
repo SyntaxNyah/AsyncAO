@@ -407,12 +407,6 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.HideCommandHints != o.HideCommandHints {
 		return false
 	}
-	if s.AssetOrigin != o.AssetOrigin {
-		return false
-	}
-	if s.WSOrigin != o.WSOrigin {
-		return false
-	}
 	if s.AssetCharCase != o.AssetCharCase {
 		return false
 	}

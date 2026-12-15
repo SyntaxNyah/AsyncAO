@@ -10,8 +10,9 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// drawSettingsPowerUser is the advanced card: TLS validation, Asset Origin header, folder casing and image-format
-// tuning, which can break connections or fetching if set wrong. It hides behind a reveal button; warnings are red.
+// drawSettingsPowerUser is the advanced card: message sequencing, pacing, timings, network tuning, decode
+// downscale, folder casing and proxy, which can break connections or fetching if set wrong. It hides behind a
+// reveal button; warnings are red.
 func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	c := a.ctx
 	pad := a.formX
@@ -48,7 +49,6 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
 		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
-			a.d.Client.SetAssetOrigin("")            // the live network override too, not just the pref
 			a.rebuildAssetOrigin()                   // re-derive the URL builder (character casing reset)
 			a.applyTimingToRoom()                    // push the reset renderer/timing knobs to the live room
 			a.d.Client.SetAdaptiveLatencyMultiple(0) // back to the ×8 default, live
@@ -392,26 +392,6 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	}
 	y += 24
 	y = a.settingsDesc(pad, y, "Masks character sprites to the stage so a large pair/reposition offset can't spill over the chatbox or log. Off = free placement past the stage edges.", ColTextDim)
-	y += 10
-
-	// Origin overrides (asset fetches + the WS handshake).
-	y = a.settingsSection(y, w, "Origin overrides")
-	c.Label(pad, y+4, "Assets Origin/Referer:", ColText)
-	origin := a.d.Prefs.Load().AssetOrigin
-	if next, _ := c.TextField("assetorigin", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, origin, "https://webao.example  (blank = off)"); next != origin {
-		a.d.Prefs.SetAssetOriginHeader(next)
-		a.d.Client.SetAssetOrigin(next)
-	}
-	y += 24
-	y = a.settingsDesc(pad, y, "Sends this Origin/Referer header on asset downloads, so a server that only serves its base to its own web client still streams to AsyncAO. Wrong value = assets stop loading — leave it blank unless you know you need it.", ColDanger)
-	y += 8
-	c.Label(pad, y+4, "Connection Origin:", ColText)
-	wsOrigin := a.d.Prefs.Load().WSOrigin
-	if next, _ := c.TextField("wsorigin", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, wsOrigin, "https://webao.example  (blank = off)"); next != wsOrigin {
-		a.d.Prefs.SetWSOriginHeader(next)
-	}
-	y += 24
-	y = a.settingsDesc(pad, y, "Sends this Origin header on the SERVER CONNECTION itself (the WebSocket handshake), for the rare server that only accepts its own web client — e.g. one that requires \"webao.<its domain>\". Applies on the next connect. Wrong value can get the connection refused — leave it blank unless a server demands it.", ColDanger)
 	y += 10
 
 	// Network tuning: the streaming pipeline's self-tuning bounds, exposed.

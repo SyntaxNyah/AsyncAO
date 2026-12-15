@@ -116,7 +116,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   cap** (2.5 s), **IC backlog queue depth** (64; hard-floored ≥ 1 so the queue stays
   bounded whatever the pref says) and **catch-up flash linger** (0 = one per frame).
   A **⟲ Reset ALL power-user options** button (two-click confirm) reverts the whole
-  tab — TLS, both Origin overrides, folder casing, renderer modes + knobs, sprite
+  tab — TLS, folder casing, renderer modes + knobs, sprite
   mask, timings — while user *data* (saved mod chips, learned formats) survives
   (`TestResetPowerUser` pins the scope).
 - **Frame limiter + event-driven renderer** (the GPU-burn fix; Settings → Power
@@ -179,10 +179,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   `ApplyPreset` rides the validated atomic import (restart-applied), capped at
   16, names sanitized (`TestSettingPresets`). User data — the power-user nuke
   never touches them.
-- **WS-handshake Origin override** (Settings → Power user → Origin overrides): the
-  connection-side sibling of the asset Origin — sent on the WebSocket upgrade for
-  the rare server that allowlists only its own web client's origin. Blank (default)
-  = no header, byte-identical handshake (`TestDialWSOriginHeader`).
 - **Viewport sprite mask** (Settings → Power user, **ON by default**): character
   sprites are clipped to the stage rect, so a big **pair / reposition offset** can't
   spill a sprite over the chatbox or the log. Only the sprite draws are clipped (the

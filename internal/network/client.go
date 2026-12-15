@@ -96,9 +96,6 @@ type Client struct {
 	failures   atomic.Int64
 	bytesRead  atomic.Int64
 
-	// assetOrigin, if set, is the Origin and Referer on every asset fetch, for servers restricting by origin.
-	assetOrigin atomic.Pointer[string]
-
 	// latMultiple overrides adaptiveLatencyMultiple when non-zero.
 	latMultiple atomic.Int32
 
@@ -121,15 +118,6 @@ func (c *Client) SetAdaptiveLatencyMultiple(n int) {
 		n = value.Clamp(n, latMultipleFloor, latMultipleCeil)
 	}
 	c.latMultiple.Store(int32(n))
-}
-
-// SetAssetOrigin sets the Origin and Referer on every asset fetch, or clears them when empty; safe from any goroutine.
-func (c *Client) SetAssetOrigin(origin string) {
-	if origin == "" {
-		c.assetOrigin.Store(nil)
-		return
-	}
-	c.assetOrigin.Store(&origin)
 }
 
 // NewClientNotFoundTTL sets the 404 TTL (0 means NotFoundCacheTTL) at construction: the expirable LRU takes it
@@ -372,10 +360,6 @@ func (c *Client) newRequest(ctx context.Context, url string) (*http.Request, err
 		return nil, fmt.Errorf("network: building request for %s: %w", url, err)
 	}
 	req.Header.Set("User-Agent", clientUserAgent)
-	if o := c.assetOrigin.Load(); o != nil { // power-user Origin/CORS override
-		req.Header.Set("Origin", *o)
-		req.Header.Set("Referer", *o+"/") // some bases gate by Referer (hotlink protection) rather than Origin
-	}
 	return req, nil
 }
 

@@ -139,7 +139,6 @@ func (c *socket) wake() {
 
 // DialOptions tunes a Dial; wss:// TLS certificates are always verified.
 type DialOptions struct {
-	Origin string
 	// KeepaliveInterval overrides the ping interval; 0 means keepaliveInterval.
 	KeepaliveInterval time.Duration
 	// ReadBacklogCap overrides the backlog's packet capacity; 0 means readBacklogCap.
@@ -161,9 +160,6 @@ func Dial(ctx context.Context, sockets *netproxy.Factory, wsURL string, opts ...
 
 	dialOpts := &websocket.DialOptions{
 		HTTPHeader: http.Header{"User-Agent": []string{userAgent}},
-	}
-	if len(opts) > 0 && opts[0].Origin != "" {
-		dialOpts.HTTPHeader.Set("Origin", opts[0].Origin)
 	}
 	dialOpts.HTTPClient = sockets.Current().Client(netproxy.Game, 0)
 
