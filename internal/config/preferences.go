@@ -848,30 +848,32 @@ func defaultSettings() *Settings {
 		MusicHosts:                   defaultMusicHostList(),
 		HighlightColor:               defaultHighlightColor,
 		ICCustomColor:                defaultICCustomColor,
-		NameSat:                      defaultNameColorSat,
-		NameVal:                      defaultNameColorVal,
-		BgSlideshowSecs:              defaultBgSlideshowSecs,
-		BlipRate:                     defaultBlipRate,
-		ThemeLayoutOn:                defaultThemeLayout,
-		ThemeFit:                     defaultThemeFit,
-		ThemeFitZoom:                 DefaultThemeZoom,
-		PlainLobby:                   defaultPlainLobby,
-		ThemeFonts:                   defaultThemeFonts,
-		UIScaleAutoOn:                defaultUIScaleAuto,
-		CatchUpOn:                    defaultCatchUpWhenBehind,
-		ShoutBypassQueue:             defaultShoutBypassQueue,
-		CatchUpThreshold:             DefaultCatchUpThreshold,
-		MultiTabCap:                  DefaultMultiTabCap,
-		MusicFlagsVal:                DefaultMusicFlags,           // AO2's own default (courtroom.h:551 music_flags = FADE_OUT)
-		SpriteLoadModeVal:            defaultSpriteLoadMode,       // Default mode (strict sequencing) by default
-		MotionRedrawPerEvent:         defaultMotionRedrawPerEvent, // per-event motion redraw ON by default (less GPU on a moving cursor)
-		DiscordRPC:                   defaultDiscordPrefs(),
-		ChromeThemeKey:               "dark",
-		ChromeShapeKey:               defaultChromeShape, // A5: "sharp" — byte-identical to today's flat chrome
-		ViewportPct:                  DefaultViewportPercent,
-		ChatScalePct:                 DefaultScalePercent,
-		ChatBoxPct:                   DefaultScalePercent,
-		LogScalePct:                  DefaultScalePercent,
+		// On for now, so other AsyncAO players still see Restyle and Text FX on servers without MEX.
+		StyleInChatText:      true,
+		NameSat:              defaultNameColorSat,
+		NameVal:              defaultNameColorVal,
+		BgSlideshowSecs:      defaultBgSlideshowSecs,
+		BlipRate:             defaultBlipRate,
+		ThemeLayoutOn:        defaultThemeLayout,
+		ThemeFit:             defaultThemeFit,
+		ThemeFitZoom:         DefaultThemeZoom,
+		PlainLobby:           defaultPlainLobby,
+		ThemeFonts:           defaultThemeFonts,
+		UIScaleAutoOn:        defaultUIScaleAuto,
+		CatchUpOn:            defaultCatchUpWhenBehind,
+		ShoutBypassQueue:     defaultShoutBypassQueue,
+		CatchUpThreshold:     DefaultCatchUpThreshold,
+		MultiTabCap:          DefaultMultiTabCap,
+		MusicFlagsVal:        DefaultMusicFlags,           // AO2's own default (courtroom.h:551 music_flags = FADE_OUT)
+		SpriteLoadModeVal:    defaultSpriteLoadMode,       // Default mode (strict sequencing) by default
+		MotionRedrawPerEvent: defaultMotionRedrawPerEvent, // per-event motion redraw ON by default (less GPU on a moving cursor)
+		DiscordRPC:           defaultDiscordPrefs(),
+		ChromeThemeKey:       "dark",
+		ChromeShapeKey:       defaultChromeShape, // A5: "sharp" — byte-identical to today's flat chrome
+		ViewportPct:          DefaultViewportPercent,
+		ChatScalePct:         DefaultScalePercent,
+		ChatBoxPct:           DefaultScalePercent,
+		LogScalePct:          DefaultScalePercent,
 		// Seeded here: load returns defaults verbatim for a missing or quarantined file; 0 floors to a 1 px font.
 		OOCScalePct:    DefaultScalePercent,
 		InputHeightPct: DefaultScalePercent,

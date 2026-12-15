@@ -74,7 +74,7 @@
     ]
   },
   "hideSpriteStyles": false,
-  "styleInChatText": false,
+  "styleInChatText": true,
   "hideCommandHints": false,
   "validateTLSCerts": false,
   "proxyMode": 0,

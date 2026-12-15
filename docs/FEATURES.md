@@ -465,8 +465,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   style goes in a **`MEX` packet** right before your message, on servers with
   `message_extras` (Akashi, Nyathena; format in `docs/PROTOCOL.md`,
   `internal/courtroom/messageextras.go`). On other servers nobody else sees it,
-  unless **Settings → General** turns on hiding it as **invisible zero-width
-  characters** in the message text, the way older versions did
+  unless the **Settings → General** switch that hides it as **invisible zero-width
+  characters** in the message text, the way older versions did, is on (it is by default for now)
   (`internal/courtroom/spritestyle.go`); those are taken out before the typewriter,
   blankpost test, IC log and callword matcher, so the visible text stays clean. The renderer reuses
   the **exact same** `SetColorMod` / `SetAlphaMod` / `BLENDMODE_ADD` bracket

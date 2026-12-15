@@ -309,8 +309,8 @@ sparkle`.
 
 With `message_extras` in `FL`, AsyncAO uses only `MEX`: invisible characters in the
 text are taken out and ignored. Without it, AsyncAO sends neither the look nor the
-effects, unless the player turns on the setting that hides them in the text as older
-versions did; it reads such characters from others there.
+effects, unless the setting that hides them in the text as older versions did is on
+(it is by default for now); it reads such characters from others there.
 
 ## MS — in-character message
 
