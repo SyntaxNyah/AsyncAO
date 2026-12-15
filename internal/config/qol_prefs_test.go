@@ -1553,7 +1553,6 @@ func TestModReasonTemplates(t *testing.T) {
 func TestResetPowerUser(t *testing.T) {
 	p, _ := newTestPrefs(t)
 	// Scramble every knob off its default.
-	p.Update(func(sn *Settings) { sn.ValidateTLSCerts = true })
 	p.SetAssetOriginHeader("https://a.example")
 	p.SetWSOriginHeader("https://b.example")
 	p.SetSpriteLoadMode(SpriteLoadWait)
@@ -1717,8 +1716,8 @@ func TestResetPowerUser(t *testing.T) {
 
 	p.ResetPowerUser()
 
-	if p.Load().ValidateTLSCerts || p.Load().AssetOrigin != "" || p.Load().WSOrigin != "" {
-		t.Error("nuke must clear TLS + both Origin overrides")
+	if p.Load().AssetOrigin != "" || p.Load().WSOrigin != "" {
+		t.Error("nuke must clear both Origin overrides")
 	}
 	// The nuke returns to shipped defaults, which follow the machine's setting.
 	if p.Load().ProxyModeVal != ProxyModeSystem || p.Load().ProxyURL != "" || p.Load().ProxyBypass != "" {

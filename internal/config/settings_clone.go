@@ -413,9 +413,6 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.HideCommandHints != o.HideCommandHints {
 		return false
 	}
-	if s.ValidateTLSCerts != o.ValidateTLSCerts {
-		return false
-	}
 	if s.AssetOrigin != o.AssetOrigin {
 		return false
 	}

@@ -637,8 +637,6 @@ SetUpdateChannelExperimental|zero|
 SetUpdateChannelExperimental|valid|UpdateExperimental=true
 SetUpdateCheck|zero|UpdateCheck=false
 SetUpdateCheck|valid|
-SetValidateTLSCerts|zero|
-SetValidateTLSCerts|valid|ValidateTLSCerts=true
 SetViewportExactWidth|zero|
 SetViewportExactWidth|valid|ViewportExactW=256
 SetViewportExactWidth|neg|ViewportExactW=256

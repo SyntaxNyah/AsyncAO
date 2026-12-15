@@ -24,12 +24,14 @@ func httpsTarget(t *testing.T) (*httptest.Server, string) {
 
 // TLS must run end to end inside the tunnel: the proxy sees only the address it was asked for.
 func TestHTTPSGoesThroughATunnel(t *testing.T) {
-	_, target := httpsTarget(t)
+	srv, target := httpsTarget(t)
+	netproxytest.TrustTLS(t, srv)
 	proxy := netproxytest.Start(t, target)
 	f := netproxy.New(noSystem)
 	f.Apply(netproxy.ModeManual, proxy.URL, "")
 
-	resp, err := f.Current().Client(netproxy.GameSkipVerify, 0).Get("https://" + unreachable + "/")
+	const asked = "example.com:443" // httptest's self-signed cert covers example.com
+	resp, err := f.Current().Client(netproxy.Game, 0).Get("https://example.com/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +40,7 @@ func TestHTTPSGoesThroughATunnel(t *testing.T) {
 	if string(body) != testBody {
 		t.Errorf("body = %q", body)
 	}
-	if got := proxy.Asked(); !slices.Equal(got, []string{unreachable}) {
+	if got := proxy.Asked(); !slices.Equal(got, []string{asked}) {
 		t.Errorf("proxy was asked for %v", got)
 	}
 }
@@ -87,6 +89,7 @@ func TestHTTPSProxyAddressSpeaksTLSToTheProxy(t *testing.T) {
 
 func TestBypassedHTTPSGoesDirect(t *testing.T) {
 	srv, target := httpsTarget(t)
+	netproxytest.TrustTLS(t, srv)
 	proxy := netproxytest.Start(t, "")
 	f := netproxy.New(noSystem)
 	f.Apply(netproxy.ModeManual, proxy.URL, "")
@@ -97,7 +100,7 @@ func TestBypassedHTTPSGoesDirect(t *testing.T) {
 	if f.Current().Proxied(host) {
 		t.Fatalf("%s should be direct, as loopback always is", host)
 	}
-	resp, err := f.Current().Client(netproxy.GameSkipVerify, 0).Get(srv.URL)
+	resp, err := f.Current().Client(netproxy.Game, 0).Get(srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

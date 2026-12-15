@@ -336,9 +336,8 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"clear settings", "clear data", "defaults",
 	},
 	tabPowerUser: {
-		// TLS, Asset Origin, character-folder casing, Proxy, and the render and GPU knobs.
+		// Asset Origin, character-folder casing, Proxy, and the render and GPU knobs.
 		"power user", "advanced", "expert",
-		"tls", "ssl", "certificate", "cert", "validate certificate", "self-signed", "wss", "verify", "security",
 		"origin", "cors", "referer", "asset origin", "origin header", "stream from base",
 		"casing", "capital", "capitalize", "capitalise", "uppercase", "lowercase", "character folder", "folder case",
 		// Someone looking for this usually cannot connect, so include the terms they might type.

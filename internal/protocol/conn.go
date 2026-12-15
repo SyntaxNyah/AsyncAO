@@ -137,10 +137,9 @@ func (c *socket) wake() {
 	}
 }
 
-// DialOptions tunes a Dial; the zero value verifies wss:// TLS certificates.
+// DialOptions tunes a Dial; wss:// TLS certificates are always verified.
 type DialOptions struct {
-	SkipTLSVerify bool
-	Origin        string
+	Origin string
 	// KeepaliveInterval overrides the ping interval; 0 means keepaliveInterval.
 	KeepaliveInterval time.Duration
 	// ReadBacklogCap overrides the backlog's packet capacity; 0 means readBacklogCap.
@@ -166,11 +165,7 @@ func Dial(ctx context.Context, sockets *netproxy.Factory, wsURL string, opts ...
 	if len(opts) > 0 && opts[0].Origin != "" {
 		dialOpts.HTTPHeader.Set("Origin", opts[0].Origin)
 	}
-	kind := netproxy.Game
-	if len(opts) > 0 && opts[0].SkipTLSVerify {
-		kind = netproxy.GameSkipVerify
-	}
-	dialOpts.HTTPClient = sockets.Current().Client(kind, 0)
+	dialOpts.HTTPClient = sockets.Current().Client(netproxy.Game, 0)
 
 	ws, resp, err := websocket.Dial(ctx, wsURL, dialOpts)
 	if err != nil {

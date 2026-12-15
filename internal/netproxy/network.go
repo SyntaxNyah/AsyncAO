@@ -43,8 +43,6 @@ const (
 	Web Kind = iota
 	// Game tunnels everything with CONNECT, as a forward proxy cannot carry a WebSocket.
 	Game
-	// GameSkipVerify is Game without TLS verification, for the user's option on self-signed servers.
-	GameSkipVerify
 	kindCount
 )
 
@@ -92,7 +90,6 @@ func (n *Network) newTransport(kind Kind, direct DialFunc) *http.Transport {
 	}
 	t.Proxy = nil
 	t.DialContext = n.tunnelDialer(direct)
-	t.TLSClientConfig.InsecureSkipVerify = kind == GameSkipVerify
 	return t
 }
 

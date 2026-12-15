@@ -70,11 +70,8 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration, retry bool) {
 	a.dial = d
 	a.Scheduler.Invalidate(reasonDamage)
 	sockets := a.sockets()
-	// TLS: default off accepts self-signed wss certs (most community AO servers); the Security toggle enables strict
-	// verification.
 	opts := protocol.DialOptions{
-		SkipTLSVerify: !a.d.Prefs.Load().ValidateTLSCerts,
-		Origin:        a.d.Prefs.Load().WSOrigin, // power-user: servers that allowlist their web client's origin ("" = none)
+		Origin: a.d.Prefs.Load().WSOrigin, // power-user: servers that allowlist their web client's origin ("" = none)
 	}
 	go func() {
 		defer cancel()

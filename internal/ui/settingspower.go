@@ -394,16 +394,6 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsDesc(pad, y, "Masks character sprites to the stage so a large pair/reposition offset can't spill over the chatbox or log. Off = free placement past the stage edges.", ColTextDim)
 	y += 10
 
-	// TLS certificate validation.
-	y = a.settingsSection(y, w, "TLS certificate")
-	validate := a.d.Prefs.Load().ValidateTLSCerts
-	if next := c.Checkbox(pad, y, "Validate server certificates (wss) — OFF by default", validate); next != validate {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.ValidateTLSCerts = next })
-	}
-	y += 24
-	y = a.settingsDesc(pad, y, "Strictly verify the TLS certificate when connecting over wss://. Most community AO servers use self-signed certs, so turning this ON can make them UNREACHABLE — it's only for confirming the encrypted connection is to the real server.", ColDanger)
-	y += 10
-
 	// Origin overrides (asset fetches + the WS handshake).
 	y = a.settingsSection(y, w, "Origin overrides")
 	c.Label(pad, y+4, "Assets Origin/Referer:", ColText)

@@ -4,9 +4,12 @@ package netproxytest
 
 import (
 	"bufio"
+	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 )
@@ -21,6 +24,28 @@ type Proxy struct {
 	asked    []string
 	headers  []http.Header
 	forwards []string
+}
+
+// TrustTLS adds srv's certificate to the default HTTP transport's root pool until the test cleans up.
+// netproxy builds each transport by cloning http.DefaultTransport, so call this before netproxy.New/Apply.
+func TrustTLS(tb testing.TB, srv *httptest.Server) {
+	tb.Helper()
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		tb.Fatal("netproxytest: http.DefaultTransport is not *http.Transport")
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	old := base.TLSClientConfig
+	var tc *tls.Config
+	if old != nil {
+		tc = old.Clone()
+	} else {
+		tc = &tls.Config{}
+	}
+	tc.RootCAs = pool
+	base.TLSClientConfig = tc
+	tb.Cleanup(func() { base.TLSClientConfig = old })
 }
 
 // Start runs a proxy until the test ends. An empty target refuses every tunnel with 403.

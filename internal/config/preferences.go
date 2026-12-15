@@ -2418,7 +2418,6 @@ func EffectiveSpriteCap(base int, off bool, pct int) int {
 // ResetPowerUser reverts the Power user tab; probe orders and learned formats have their own controls.
 func (p *AssetPreferences) ResetPowerUser() {
 	p.Update(func(s *Settings) {
-		s.ValidateTLSCerts = false
 		s.AssetOrigin = ""
 		s.WSOrigin = ""
 		s.UpdatePrerelease = false // back to stable releases only

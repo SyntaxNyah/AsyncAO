@@ -1065,10 +1065,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   Layout & fit, **ON by default**) to ignore the file; a manual font override or
   the dyslexia font still outranks the theme's *families* (its sizes still apply,
   [#6]). The attributes still deferred are listed in `docs/ROADMAP.md`.
-- **TLS certificate validation** (Settings → Account → **Security**; power users,
-  **OFF by default**): strictly verify a `wss://` server's certificate. Off by
-  default so the many community servers on self-signed certs stay reachable; on for
-  those who want to be sure the encrypted connection is to the real server.
 - **IC log**: 1024-line color-preserving scrollback with search, Copy to
   clipboard, and TXT/HTML export (`logs/` beside the exe; HTML keeps the
   AO palette). Lines **word-wrap to the list width** (cached against

@@ -63,7 +63,6 @@ type Settings struct {
 	// StyleInChatText sends Restyle and Text FX as hidden characters in the message on servers without MEX.
 	StyleInChatText        bool                 `json:"styleInChatText"`
 	HideCommandHints       bool                 `json:"hideCommandHints"`
-	ValidateTLSCerts       bool                 `json:"validateTLSCerts"`
 	AssetOrigin            string               `json:"assetOrigin,omitempty"`
 	WSOrigin               string               `json:"wsOrigin,omitempty"`
 	AssetCharCase          uint8                `json:"assetCharCase,omitempty"`

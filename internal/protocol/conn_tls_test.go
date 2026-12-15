@@ -34,37 +34,15 @@ func wssURL(srv *httptest.Server) string {
 	return "wss" + strings.TrimPrefix(srv.URL, "https")
 }
 
-// TestDialTLSVerifyDefault: the secure default (the "Validate server
-// certificates" toggle ON → no SkipTLSVerify) rejects a self-signed wss server.
+// TestDialTLSVerifyDefault: wss:// connections always verify the server
+// certificate, so a self-signed wss server is rejected.
 func TestDialTLSVerifyDefault(t *testing.T) {
 	srv := tlsGreetServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, err := Dial(ctx, netproxy.Direct(), wssURL(srv)) // zero options = verify
+	conn, err := Dial(ctx, netproxy.Direct(), wssURL(srv))
 	if err == nil {
 		conn.Close()
 		t.Fatal("Dial accepted a self-signed cert with verification on; want failure")
-	}
-}
-
-// TestDialTLSSkipVerify: the app default (Security toggle OFF →
-// SkipTLSVerify=true) connects to a self-signed wss server, the common case for
-// community AO servers without a CA-signed cert.
-func TestDialTLSSkipVerify(t *testing.T) {
-	srv := tlsGreetServer(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	conn, err := Dial(ctx, netproxy.Direct(), wssURL(srv), DialOptions{SkipTLSVerify: true})
-	if err != nil {
-		t.Fatalf("Dial with SkipTLSVerify against self-signed wss: %v", err)
-	}
-	defer conn.Close()
-	select {
-	case p := <-conn.Incoming():
-		if p.Header != "decryptor" {
-			t.Errorf("greeting = %+v", p)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no greeting over self-signed wss")
 	}
 }

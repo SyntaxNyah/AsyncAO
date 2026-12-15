@@ -18,7 +18,7 @@ import (
 func TestGameConnectionGoesThroughTheProxyForWSS(t *testing.T) {
 	const (
 		testTimeout = 5 * time.Second
-		asked       = "asyncao-test.invalid:443"
+		asked       = "example.com:443" // httptest's self-signed cert covers example.com
 	)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := websocket.Accept(w, r, nil)
@@ -29,14 +29,14 @@ func TestGameConnectionGoesThroughTheProxyForWSS(t *testing.T) {
 		<-r.Context().Done()
 	}))
 	defer srv.Close()
+	netproxytest.TrustTLS(t, srv)
 	proxy := netproxytest.Start(t, strings.TrimPrefix(srv.URL, "https://"))
 	sockets := netproxy.New(nil)
 	sockets.Apply(netproxy.ModeManual, proxy.URL, "")
 
 	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
-	// The test server's certificate is self-signed, so this also covers the skip-verification client.
-	conn, err := Dial(ctx, sockets, "wss://"+asked, DialOptions{SkipTLSVerify: true})
+	conn, err := Dial(ctx, sockets, "wss://"+asked)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -72,7 +72,6 @@
   "hideSpriteStyles": false,
   "styleInChatText": true,
   "hideCommandHints": false,
-  "validateTLSCerts": false,
   "proxyMode": 0,
   "legacyDevTheme": false,
   "oocInLogTab": false,

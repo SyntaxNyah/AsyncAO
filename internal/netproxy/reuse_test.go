@@ -21,6 +21,7 @@ func http2Target(t *testing.T) string {
 	}))
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
+	netproxytest.TrustTLS(t, srv)
 	t.Cleanup(srv.Close)
 	return strings.TrimPrefix(srv.URL, "https://")
 }
@@ -31,8 +32,8 @@ func TestHTTPSThroughATunnelMultiplexesOverHTTP2(t *testing.T) {
 	proxy := netproxytest.Start(t, http2Target(t))
 	f := netproxy.New(noSystem)
 	f.Apply(netproxy.ModeManual, proxy.URL, "")
-	client := f.Current().Client(netproxy.GameSkipVerify, 0)
-	target := "https://" + unreachable + "/"
+	client := f.Current().Client(netproxy.Game, 0)
+	target := "https://example.com/" // httptest's self-signed cert covers example.com
 
 	get := func() *http.Response {
 		resp, err := client.Get(target)
@@ -67,8 +68,8 @@ func TestReconnectingResumesTheTLSSession(t *testing.T) {
 	proxy := netproxytest.Start(t, http2Target(t))
 	f := netproxy.New(noSystem)
 	f.Apply(netproxy.ModeManual, proxy.URL, "")
-	client := f.Current().Client(netproxy.GameSkipVerify, 0)
-	target := "https://" + unreachable + "/"
+	client := f.Current().Client(netproxy.Game, 0)
+	target := "https://example.com/" // httptest's self-signed cert covers example.com
 	get := func() *http.Response {
 		t.Helper()
 		resp, err := client.Get(target)
