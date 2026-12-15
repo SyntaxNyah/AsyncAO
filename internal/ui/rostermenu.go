@@ -19,8 +19,7 @@ const (
 	rosterActFollow                           // start/stop trailing this player's area moves
 	rosterActCopyUID
 	rosterActCopyIPID
-	rosterActFriend // add/remove friend (showname-else-char key)
-	rosterActIgnore // ignore/unignore (same key)
+	rosterActIgnore // ignore/unignore (showname-else-char key)
 )
 
 // rosterMenuItem is one menu row: a kind plus its label, resolved at open since any action closes the menu.
@@ -49,7 +48,7 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 	if fk == "" {
 		fk = p.name
 	}
-	// Message (PM) needs no friending; spectators are excluded since DM threads key on character name.
+	// Message (PM) works for any player; spectators are excluded since DM threads key on character name.
 	if !isSpec && p.name != "" && a.sess != nil {
 		items = append(items, rosterMenuItem{rosterActMessage, "Message (PM)"})
 	}
@@ -75,13 +74,6 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 	// IPID is mod-only server data; its presence is the authorization.
 	if p.ipid != "" && !a.panelHidden(rosterBtnIPID) {
 		items = append(items, rosterMenuItem{rosterActCopyIPID, "Copy IPID"})
-	}
-	if fk != "" && a.serverKey != "" && a.d.Prefs.Load().ShowFriendButton {
-		fl := "+ Friend"
-		if isF, _, _ := a.d.Prefs.Load().ServerFriendInfo(a.serverKey, fk); isF {
-			fl = "Unfriend"
-		}
-		items = append(items, rosterMenuItem{rosterActFriend, fl})
 	}
 	if fk != "" && a.serverKey != "" && !a.panelHidden(rosterBtnIgnore) {
 		il := "Ignore"
@@ -199,8 +191,6 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 		_ = sdl.SetClipboardText(p.ipid)
 		a.warnLine = clampLine("Copied IPID for " + display)
 		a.warnAt = a.now()
-	case rosterActFriend:
-		a.toggleServerFriend(fk)
 	case rosterActIgnore:
 		a.toggleServerIgnore(fk)
 	}

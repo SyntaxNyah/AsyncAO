@@ -428,14 +428,13 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 			if s.sess != nil && ev.Message.CharID == s.sess.MyCharID {
 				s.noteOwnICEcho()
 			}
-			fr, fc := a.friendMessage(s.serverKey, ev.Message)
 			force := a.d.Prefs.Load().ForceCharNames
 			// nil char.ini on purpose: charMetaFor resolves against the active tab's origin, which would put another
 			// server's showname on this line.
 			// One name for both the entry's speaker and capLogLine's head marker, so the two can't drift.
 			speaker := icSpeakerName(ev.Message, force, nil)
-			line, _, bodyRuneStart, styles := icLogEntry(ev.Message, force, "", nil)
-			entry := icEntry{text: capLogLine(line, speaker), color: ev.Message.TextColor, friend: fr, friendColor: fc, speaker: speaker, pos: icPos(ev.Message), stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}
+			line, _, bodyRuneStart, styles := icLogEntry(ev.Message, force, nil)
+			entry := icEntry{text: capLogLine(line, speaker), color: ev.Message.TextColor, speaker: speaker, pos: icPos(ev.Message), stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}
 			if appendICEntry(&s.icLog, entry) {
 				if cap := a.icLogCapFor(); cap > 0 && len(s.icLog) > cap {
 					copy(s.icLog, s.icLog[len(s.icLog)-cap:])
@@ -444,9 +443,6 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 				s.icLogSeq++
 			}
 			t.unread++
-			if fr {
-				a.signalFriend(s.serverName, ev.Message) // alert even from a backgrounded server
-			}
 			a.logDetailed(s.serverName, s.logSession, ev.Message) // detailed transcript (opt-in), the PARKED tab's own file
 			names := a.mentionNamesFor(s)
 			a.checkCallwords(ev.Message.Message, names, isSelfName(ev.Message.CharName, names))
@@ -472,7 +468,7 @@ func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
 			a.checkCallwords(ev.Text, names, isSelfName(ev.Name, names))
 		}
 	case courtroom.EventModcall:
-		// A modcall on a background server still alerts, like the friend signal.
+		// A modcall on a background server still alerts.
 		modcallLine := "[MOD CALL] " + ev.Text
 		s.oocLog = appendCapped(s.oocLog, modcallLine, icLogCap)
 		s.oocSpeakers = appendCapped(s.oocSpeakers, "", icLogCap) // system line — no name tint

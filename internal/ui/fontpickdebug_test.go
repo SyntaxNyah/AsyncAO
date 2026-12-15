@@ -54,7 +54,7 @@ func TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess(t *testing.T) {
 	a.themeFaceNames = []string{"OpenDyslexic-Regular.otf"}
 
 	a.icLog = a.icLog[:0]
-	a.pushIC("Celes: rip", 0, false, -1, "Celes")
+	a.pushIC("Celes: rip", 0, "Celes")
 	const text = "Celes: rip" // ICTimestampsOn defaults off, so the row text is exactly the pushed line
 
 	rows := a.icFontPickRows(nil)

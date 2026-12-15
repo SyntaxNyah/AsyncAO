@@ -734,11 +734,10 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 				if a.serverKey != "" && a.ignoreSpeaker(ev.Message) {
 					continue // #81: ignored player — drop IC entirely (no log, no sprite/blip via room, no recording)
 				}
-				fr, fc := a.friendMessage(a.serverKey, ev.Message)
 				force := a.d.Prefs.Load().ForceCharNames
 				// The log's name resolves through the same char.ini rung as the plate (remoteIniShownameFor).
-				line, speaker, bodyRuneStart, styles := icLogEntry(ev.Message, force, a.friendNick(ev.Message), a.remoteIniShownameFor)
-				if a.pushICStyled(line, ev.Message.TextColor, fr, fc, speaker, styles, bodyRuneStart) {
+				line, speaker, bodyRuneStart, styles := icLogEntry(ev.Message, force, a.remoteIniShownameFor)
+				if a.pushICStyled(line, ev.Message.TextColor, speaker, styles, bodyRuneStart) {
 					// Store the speaker's position (wire Side) per entry for the advanced pos filter.
 					a.icLog[len(a.icLog)-1].pos = icPos(ev.Message)
 					// This line has a message in the play queue behind it: the log is written on arrival, the courtroom
@@ -753,9 +752,6 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 				}
 				if cn := ev.Message.CharName; cn != "" {
 					a.lastBlipChar = cn // M11: remember the most-recent speaker for one-click per-char blip volume
-				}
-				if fr {
-					a.signalFriend(a.serverName, ev.Message)
 				}
 				a.logDetailed(a.serverName, a.logSession, ev.Message) // detailed transcript (opt-in), this tab's own file
 				a.noteEvidencePresented(ev.Message)
@@ -920,22 +916,19 @@ func (a *App) logMusicChange(ev courtroom.Event) {
 		}
 		line += ": " + disp
 	}
-	a.pushIC(line, musicLogColor, false, -1, "") // system line: no friend tint, no name-tint/pair
+	a.pushIC(line, musicLogColor, "") // system line: no name-tint/pair
 }
 
 // icLogEntry builds what the IC log stores for an incoming message: the display line, the real speaker, the rune offset
 // of the body in the line, and the body's colour runs. The head is resolved once so the offset and the line formatters
 // can't disagree.
-func icLogEntry(m *protocol.ChatMessage, forceChar bool, nick string, ini courtroom.IniShowname) (line, speaker string, bodyRuneStart int, styles []courtroom.StyleRun) {
+func icLogEntry(m *protocol.ChatMessage, forceChar bool, ini courtroom.IniShowname) (line, speaker string, bodyRuneStart int, styles []courtroom.StyleRun) {
 	speaker = icSpeakerName(m, forceChar, ini)
 	body, styles := icBodyStyled(m)
 	if len(styles) == 1 && styles[0].Color == courtroom.ColorDefault && !styles[0].Bold && !styles[0].Italic {
 		styles = nil // a plain message: keep the cheap single-colour log path
 	}
 	head := speaker + ": "
-	if !forceChar && nick != "" {
-		head = nick + " (" + speaker + "): "
-	}
 	return head + body, speaker, utf8.RuneCountInString(head), styles
 }
 
@@ -963,20 +956,6 @@ func icPos(m *protocol.ChatMessage) string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSpace(m.Side))
-}
-
-// friendNick returns the nickname set for m's speaker if they're a friend with one, independent of the friend-highlight
-// signals (a nickname is a label, not an alert). Matches showname else character, the identity the MS wire carries.
-func (a *App) friendNick(m *protocol.ChatMessage) string {
-	if m == nil || a.serverKey == "" {
-		return ""
-	}
-	name := strings.TrimSpace(m.Showname)
-	if name == "" {
-		name = strings.TrimSpace(m.CharName)
-	}
-	_, _, nick := a.d.Prefs.Load().ServerFriendInfo(a.serverKey, name)
-	return nick
 }
 
 // installAssetOrigin points this session's URL builder at origin, the one place rebuildAssetOrigin mints one. It also

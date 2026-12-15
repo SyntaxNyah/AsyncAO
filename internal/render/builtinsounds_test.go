@@ -2,10 +2,10 @@ package render
 
 import "testing"
 
-// TestBuiltinAlertWAV pins that the synthesized callword/friend fallback ping
+// TestBuiltinAlertWAV pins that the synthesized callword fallback ping
 // is a structurally valid, non-empty 16-bit mono PCM WAV. It's the guaranteed
 // default alert sound, so a malformed header — which SDL_mixer would reject,
-// leaving callword/friend pings silent in the field — must fail here instead.
+// leaving callword pings silent in the field — must fail here instead.
 func TestBuiltinAlertWAV(t *testing.T) {
 	const headerSize = 44
 	w := builtinAlertWAV()

@@ -1096,7 +1096,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   whichever room holds the lowest-UID player), or **A–Z**, or **most players
   first**. Both the **Rooms** and player **Sort** choices are **remembered across
   sessions**. Each
-  row has a char icon, role highlights (you · the current speaker · friends),
+  row has a char icon, role highlights (you · the current speaker),
   Spectator/CM chips, a player **sort toggle** (UID · name · speakers-first), a **`/pair
   <uid>` button**, **Copy-UID**, and (opt-in) a **Follow** button (M3) — straight
   from the live UID, no `/getarea` needed. **Follow is OFF by default**: tick the
@@ -1132,7 +1132,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   OOC, with **no log line, no sprite, and no blip**: an ignored IC packet is
   skipped before it reaches the courtroom, so it's as if the server never sent
   it. Matched by **showname-else-character** (the only identity the MS wire
-  carries — so, like friend highlights, it can be spoofed), stored **per server**.
+  carries — so it can be spoofed), stored **per server**.
   Manage the list (and **un-ignore someone who has left**, when their row is gone)
   in **Settings → Ignored players**. Free when unused: the match is one lock and
   zero iterations per message on an empty list, and nothing touches the render
@@ -1315,17 +1315,16 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   `word_call` (a theme that *names* it but ships no loadable file would play
   nothing and silence the alert — the report of callwords never firing). A **Test
   sound** button next to the field plays exactly what an alert fires, so you can
-  confirm it's audible. The same custom-file → built-in-ping rule covers the
-  friend-speaks sound. The built-in ping is a **~1.5 s trill** (the old 160 ms
+  confirm it's audible. The built-in ping is a **~1.5 s trill** (the old 160 ms
   ping "played too short"), and both ping and custom sound play on a **dedicated
   reserved audio channel** so a chat blip can never cut them off (it used to: the
   alert landed on the free blip channel at message arrival and the first blip
   halted it). The alert has its **own volume** (Settings → Audio · "Callword/alert
   volume"), **independent of SFX** — quietening or muting SFX never silences your
   name-pings. An **optional toast** (Settings → **ON by default**) names the
-  heard word, like the modcall/friend toasts; a further **desktop (OS) notification**
-  (#M4, OFF by default) pops a real Windows toast when your callword lands. All three
-  **desktop toasts** (callword, friend, modcall) now fire **only while AsyncAO is
+  heard word, like the modcall toast; a further **desktop (OS) notification**
+  (#M4, OFF by default) pops a real Windows toast when your callword lands. Both
+  **desktop toasts** (callword, modcall) now fire **only while AsyncAO is
   tabbed away or minimised** — when it's focused the in-app toast/flash already covers
   it. (Opus support needs the codec DLLs loaded at startup — see the audio note below.)
 - **Mod-command feedback sounds** (Settings → Mod tools, each **OFF by
@@ -1355,41 +1354,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   channel's volume **at play time** — the render loop and per-frame hot paths are
   untouched, so an unadjusted roster costs nothing. The map only stores genuine
   adjustments (resetting to 100% drops the entry) and is bounded.
-- **Highlighted friends** (Settings, **OFF by default**): a **per-server** list
-  of shownames whose IC messages **glow** (a warm tint behind the line) so you
-  can spot your friends in a busy log — saved per server (cached like the char
-  list), and it works for backgrounded tabs too. **Add or remove a friend right
-  from the player list** — each row carries a **+ Friend** button that flips to
-  **Unfriend** once they're added (one click each way; matches by showname, no UID
-  needed), not just the Settings text field. The button is **ON by default but can
-  be hidden** in Settings → Friends for anyone who finds it clutters the panel.
-  Matches the **displayed** name
-  (custom showname, falling back to the character), so — like any showname — it
-  can be spoofed; that's noted in Settings. Gated entirely on the toggle, so a
-  no-friend log draws byte-identical and the detection costs nothing when off.
-  **Optional signals** (each its own toggle, all OFF): a **notification** (an
-  in-app toast "*X just spoke on \<server\>*" + taskbar flash) that fires **even
-  from a backgrounded server tab** — so you see a friend pop up on another
-  server — and a **sound** (the default ping, or a **custom file** you choose),
-  and a real **desktop OS notification** (a Windows toast, rate-limited so a
-  chatty friend can't storm it).
-  **Per-friend colour + nickname** (#82): append `=RRGGBB` to a name in the list
-  (e.g. `blank=ff4488`) to give that friend a custom colour — it tints both their
-  IC-log **glow** and their **name in the player list** (lifted toward a readable
-  brightness so a dark colour can't vanish on the dark panel); names without one
-  use the default warm tint. Append a third field — `name=RRGGBB=Nickname` (or
-  `name==Nickname` for a nickname with no colour) — to set a **personal nickname**
-  shown in their **player-list row** (in place of their showname, with their
-  character still shown after the `·`) **and in the IC log** as `nick (showname):`,
-  so you recognise a friend even when they iniswap or change showname. In the IC
-  log the **real showname stays in parentheses** and is what double-click-to-pair
-  and the per-speaker colour key off; the nickname is **suppressed in force-char
-  (anti-impersonation) mode**, where the character name is what matters. Per
-  server, like the rest of the list; nicknames can't contain commas (the list is
-  comma-separated). **Pulse the glow** is its own toggle — a gentle
-  breathing animation on the glow (obeys reduce-motion, so it holds steady when
-  that's on). A configurable **toggle keybind** (default **Ctrl+U**, rebindable
-  in Settings → Hotkeys) flips the highlight on/off mid-session.
 - **Hotkeys** (Ctrl+key, configurable in Settings): shouts 1..4, pos
   cycle, music stop (`~stop.mp3` fake-track request, courtroom.cpp
   music_stop), log jump, screenshot (`screenshots/` beside the exe).
@@ -1509,7 +1473,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   Opus file plays (best-effort — a missing codec just loses that one format, the
   rest still play). This is what lets **`.opus`** work everywhere it
   matters: Discord `/play` CDN links (which are `.opus`) **and** a custom
-  `.opus` callword/friend alert sound. Decoding always runs in C off the Go
+  `.opus` callword alert sound. Decoding always runs in C off the Go
   side (spec §8).
 - **Real dropdowns** for the IC text color (named colors + live swatch)
   and the position selector (AO2 ui_pos_dropdown parity, SD list when
@@ -1953,7 +1917,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   allocation-free; an un-edited courtroom is pixel-identical to before).
 - **Tear-off tab "menus"**: in the layout editor a tray (just under the banner at
   the top, so it never covers bottom-anchored bars) lets you **pop a
-  log tab (Music, Areas, Players, Notes, Friends) out of the docked strip into
+  log tab (Music, Areas, Players, Notes) out of the docked strip into
   its own movable, resizable floating panel** that renders the tab's real
   content — drag/resize it like any other box, and it persists across sessions.
   The docked strip compacts to fill the freed space; **Log** stays put as the

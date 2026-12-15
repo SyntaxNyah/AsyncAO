@@ -66,9 +66,7 @@ const (
 	panelTabAreas   = "tab.areas"
 	panelTabPlayers = "tab.players"
 	panelTabNotes   = "tab.notes"
-	panelTabFriends = "tab.friends"
 	// Players-list per-row actions. Each id hides its entry in the per-row "…" / right-click menu (rostermenu.go).
-	// The Friend action has its own Settings toggle (FriendButtonShown).
 	rosterBtnPair   = "roster.pair"
 	rosterBtnUID    = "roster.uid"
 	rosterBtnIPID   = "roster.ipid"
@@ -94,7 +92,6 @@ var hideablePanels = []struct{ id, label, short string }{
 	{panelTabAreas, "Areas tab", "Areas tab"},
 	{panelTabPlayers, "Players tab", "Players tab"},
 	{panelTabNotes, "Notes tab", "Notes tab"},
-	{panelTabFriends, "Friends tab", "Friends tab"},
 	// short is what the Hide-UI checkbox renders; label only feeds the search filter, so it carries both layouts'
 	// names.
 	{panelOOC, "OOC chat box / bottom OOC row / out of character", "OOC chat"},
@@ -191,8 +188,8 @@ func (a *App) seedHiddenFromPrefs() {
 // --- sounds -----------------------------------------------------------------
 
 // playThemeSFX streams the theme-configured sound for key (from courtroom_sounds.ini / penalty.ini, with stock AO2
-// fallbacks). Missing keys stay silent. Callword/friend alerts use the built-in ping so a sparse theme can't
-// silence them.
+// fallbacks). Missing keys stay silent. Callword alerts use the built-in ping so a sparse theme can't silence
+// them.
 func (a *App) playThemeSFX(key string) {
 	if a.room == nil {
 		return
@@ -831,8 +828,7 @@ func (a *App) noteEvidencePresented(msg *protocol.ChatMessage) {
 	if name == "" {
 		name = msg.CharName
 	}
-	fr, fc := a.friendMessage(a.serverKey, msg)
-	a.pushIC(name+" presented evidence: "+item.Name, 0, fr, fc, "") // system line — no speaker tint
+	a.pushIC(name+" presented evidence: "+item.Name, 0, "") // system line — no speaker tint
 	a.evShowImg = img
 	a.evShowAt = time.Now()
 	a.d.Media.Get(assets.ExactKey(a.evidURL(img), assets.AssetTypeMisc), media.Now, 0) // AssetType: Misc (evidence image, exact URL)

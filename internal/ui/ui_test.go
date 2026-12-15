@@ -636,7 +636,7 @@ func TestCapLogLine(t *testing.T) {
 func TestICLogStoresLongLine(t *testing.T) {
 	a := &App{}
 	msg := "Phoenix: " + strings.Repeat("b", 200) // 209 chars, over the old cap
-	a.pushIC(msg, 0, false, -1, "Phoenix")
+	a.pushIC(msg, 0, "Phoenix")
 	if a.icLog[0].text != msg {
 		t.Errorf("IC log cut a %d-rune line to %d (must wrap, not truncate)",
 			len([]rune(msg)), len([]rune(a.icLog[0].text)))
@@ -647,8 +647,8 @@ func TestICLogStoresLongLine(t *testing.T) {
 // nothing changed, invalidated by pushes and query edits.
 func TestICLogFilterCache(t *testing.T) {
 	a := &App{}
-	a.pushIC("Phoenix: hello court", 0, false, -1, "Phoenix")
-	a.pushIC("Edgeworth: OBJECTION", 2, false, -1, "Edgeworth")
+	a.pushIC("Phoenix: hello court", 0, "Phoenix")
+	a.pushIC("Edgeworth: OBJECTION", 2, "Edgeworth")
 
 	first := a.icLogFiltered()
 	if len(first) != 2 {
@@ -661,7 +661,7 @@ func TestICLogFilterCache(t *testing.T) {
 	if got := a.icLogFiltered(); len(got) != 1 || got[0] != 1 {
 		t.Errorf("query filter = %v, want [1]", got)
 	}
-	a.pushIC("Maya: objection noted", 0, false, -1, "Maya")
+	a.pushIC("Maya: objection noted", 0, "Maya")
 	if got := a.icLogFiltered(); len(got) != 2 {
 		t.Errorf("post-push filter = %v, want 2 matches", got)
 	}
@@ -672,9 +672,9 @@ func TestICLogFilterCache(t *testing.T) {
 // position, both inclusive and stackable on top of the text search.
 func TestICLogFilterShownamePos(t *testing.T) {
 	a := &App{}
-	a.pushIC("Phoenix: hello court", 0, false, -1, "Phoenix")
-	a.pushIC("Edgeworth: OBJECTION", 2, false, -1, "Edgeworth")
-	a.pushIC("Judge: order in the court", 3, false, -1, "Judge")
+	a.pushIC("Phoenix: hello court", 0, "Phoenix")
+	a.pushIC("Edgeworth: OBJECTION", 2, "Edgeworth")
+	a.pushIC("Judge: order in the court", 3, "Judge")
 	a.icLog[0].pos = "def"
 	a.icLog[1].pos = "pro"
 	a.icLog[2].pos = "jud"

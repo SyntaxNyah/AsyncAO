@@ -12,7 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// drawSettingsChat: message timing, typing, casing alerts, callwords, and the friends / ignore / mod sections.
+// drawSettingsChat: message timing, typing, casing alerts, callwords, and the ignore / mod sections.
 func (a *App) drawSettingsChat(y, _ int32) int32 {
 	c := a.ctx
 	pad := a.formX
@@ -436,7 +436,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	}
 	y += 32
 	if c.Button(sdl.Rect{X: pad + 120, Y: y, W: 130, H: btnH}, "Test sound") {
-		// Play exactly what a callword/friend alert fires: the custom file if set, else the built-in ping.
+		// Play exactly what a callword alert fires: the custom file if set, else the built-in ping.
 		if f := a.d.Prefs.Load().CallwordSoundFile; f != "" {
 			a.d.Audio.PlayFile(f)
 		} else {
@@ -446,7 +446,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	c.Label(pad+260, y+6, "play the alert sound now to check it works", ColTextDim)
 	y += 34
 	ct := a.d.Prefs.Load().CallwordToast
-	if next := c.Checkbox(pad, y, "Toast when a callword is heard (ON by default): a popup names the word, like the modcall/friend toasts.", ct); next != ct {
+	if next := c.Checkbox(pad, y, "Toast when a callword is heard (ON by default): a popup names the word, like the modcall toast.", ct); next != ct {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -716,119 +716,6 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 			y += 24
 		}
 		y += 6
-	}
-
-	y = a.settingsSection(y, w, "Friends")
-	// Player-list friend button (on by default): the per-row + Friend / Unfriend button.
-	sfb := a.d.Prefs.Load().ShowFriendButton
-	if next := c.Checkbox(pad, y, "Show the \"+ Friend\" / \"Unfriend\" button on player-list rows (ON by default): one click adds or removes a friend.", sfb); next != sfb {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShowFriendButton = next })
-	}
-	y += 26
-	// Highlighted friends (per server): shownames whose IC messages glow.
-	fh := a.d.Prefs.Load().FriendHighlight
-	if next := c.Checkbox(pad, y, "Highlight friends in the IC log (OFF by default): their messages glow. Matches the DISPLAYED name, so it can be spoofed.", fh); next != fh {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FriendHighlight =
-
-				next
-
-		})
-
-	}
-	y += 26
-	fgp := a.d.Prefs.Load().FriendGlowPulse
-	if next := c.Checkbox(pad+16, y, "Pulse the friend glow (gentle breathing animation; obeys reduce-motion)", fgp); next != fgp {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FriendGlowPulse =
-
-				next
-
-		})
-
-	}
-	y += 26
-	fn := a.d.Prefs.Load().FriendNotify
-	if next := c.Checkbox(pad+16, y, "Notify + flash the taskbar when a friend speaks (fires even from a backgrounded server tab)", fn); next != fn {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FriendNotify =
-
-				next
-
-		})
-
-	}
-	y += 26
-	fot := a.d.Prefs.Load().FriendOSToast
-	if next := c.Checkbox(pad+16, y, "Also pop a DESKTOP (OS) notification — a real Windows toast (rate-limited so it can't storm)", fot); next != fot {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FriendOSToast =
-
-				next
-
-		})
-
-	}
-	y += 26
-	gio := a.d.Prefs.Load().GroupInviteOSToast
-	if next := c.Checkbox(pad+16, y, "Pop a DESKTOP (OS) notification for a group invite while the window is unfocused (rate-limited)", gio); next != gio {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.GroupInviteOSToast = next })
-	}
-	y += 26
-	fsnd := a.d.Prefs.Load().FriendSound
-	if next := c.Checkbox(pad+16, y, "Play a sound when a friend speaks", fsnd); next != fsnd {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FriendSound =
-
-				next
-
-		})
-
-	}
-	y += 26
-	c.Label(pad+16, y+4, "Friend sound:", ColTextDim)
-	if next, _ := c.TextField("friendsound", sdl.Rect{X: pad + 130, Y: y, W: 480, H: fieldH}, a.d.Prefs.Load().FriendSoundFile, "custom .wav/.ogg/.mp3/.opus path (blank = built-in ping)"); next != a.d.Prefs.Load().FriendSoundFile {
-		a.d.Prefs.SetFriendSoundPath(next)
-	}
-	y += 32
-	if a.serverKey == "" {
-		c.Label(pad, y+4, "Friends: connect to a server to set its highlighted shownames.", ColTextDim)
-		y += 30
-	} else {
-		c.Label(pad, y+4, "Friends:", ColText)
-		if settings.friendKey != a.serverKey { // reload buffer per server
-			settings.friendInput = strings.Join(a.d.Prefs.Load().ServerFriends(a.serverKey), ", ")
-			settings.friendKey = a.serverKey
-		}
-		var friendCommit bool
-		settings.friendInput, friendCommit = c.TextField("friends", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, settings.friendInput, "showname, showname=ffcc00, showname=ffcc00=Nickname, ... (per server)")
-		if c.Button(sdl.Rect{X: pad + 540, Y: y, W: 70, H: btnH}, "Save") || friendCommit {
-			a.d.Prefs.SetServerFriends(a.serverKey, strings.Split(settings.friendInput, ","))
-			settings.statusLine = "Friends saved for this server."
-		}
-		y += 28
-		c.Label(pad+110, y, "name=RRGGBB sets a custom glow + name colour; name=RRGGBB=Nick adds a personal nickname (shown in the player list). Use name==Nick for a nickname with no colour. No commas in nicknames.", ColTextDim)
-		y += 24
 	}
 
 	y = a.settingsSection(y, w, "Ignored players")

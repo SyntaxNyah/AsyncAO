@@ -194,7 +194,7 @@ func (a *App) autoLoginOnReady() {
 	}
 	a.warnLine = clampLine(line)
 	a.warnAt = time.Now()
-	// Shares the friend-toast throttle so a multi-tab restore can't burst one popup per reconnecting server.
+	// Shares the OS-toast throttle so a multi-tab restore can't burst one popup per reconnecting server.
 	if time.Since(a.lastOSToast) >= osToastMinInterval {
 		a.lastOSToast = time.Now()
 		a.showOSToast("AsyncAO — auto-login", line)

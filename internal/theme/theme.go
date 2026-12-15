@@ -67,7 +67,6 @@ var FontElements = [...]string{
 	// AsyncAO's own panels, below AO2's set: parsing, resolution and Settings treat them identically.
 	"player_list",
 	"notes",
-	"friends",
 	"wardrobe",
 }
 

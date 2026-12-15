@@ -705,7 +705,7 @@ https://claude.ai/artifact/74Qti95nfoXjDcHaVogsLq.
   lines go.
 
 Prototype before step 6 starts (open in the design so far): read-only values that contain
-slices and maps (`ServerWarmInfo`: friends, wardrobe, character lists, folder maps), equality for
+slices and maps (`ServerWarmInfo`: wardrobe, character lists, folder maps), equality for
 "differs from default" on those values, the `Secret` flag, per-key change counters, the copy cost
 of `With` on a large server map, and writing layout-editor changes when a drag ends rather than
 every frame.

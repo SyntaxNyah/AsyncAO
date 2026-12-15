@@ -29,8 +29,6 @@ type Settings struct {
 	BgSlideshowSecs       int             `json:"bgSlideshowSecs"`
 	ForceCharNames        bool            `json:"forceCharNames"`
 	RandomEmote           bool            `json:"randomEmote"`
-	FriendHighlight       bool            `json:"friendHighlight"`
-	ShowFriendButton      bool            `json:"showFriendButton"`
 	ClipSpritesToStage    bool            `json:"clipSpritesToStage"`
 	RightClickHideSprite  bool            `json:"rightClickHideSprite"`
 	DragLayout            bool            `json:"dragLayout"`
@@ -106,13 +104,7 @@ type Settings struct {
 	WeatherKind            int                  `json:"weatherType"`
 	WeatherDensity         int                  `json:"weatherIntensity"`
 	StageFrameKind         int                  `json:"stageFrame"`
-	FriendNotify           bool                 `json:"friendNotify"`
-	FriendOSToast          bool                 `json:"friendOSToast"`
-	GroupInviteOSToast     bool                 `json:"groupInviteOSToast"`
 	CallwordOSToast        bool                 `json:"callwordOSToast"`
-	FriendGlowPulse        bool                 `json:"friendGlowPulse"`
-	FriendSound            bool                 `json:"friendSound"`
-	FriendSoundFile        string               `json:"friendSoundFile"`
 	ModBanSFX              bool                 `json:"modBanSFX"`
 	ModKickSFX             bool                 `json:"modKickSFX"`
 	ModMuteSFX             bool                 `json:"modMuteSFX"`

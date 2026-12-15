@@ -8,7 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 )
 
-// TestParseIncomingPM pins the best-effort received-PM parser (the Friends-tab DM
+// TestParseIncomingPM pins the best-effort received-PM parser (the Group Chat DM
 // thread): the recognised "PM from <sender>: <message>" shape with optional
 // "(...)" sender annotation, case-insensitive prefix, and — critically — NO match
 // on the server's own outgoing echo ("PM sent to ...") or ordinary OOC, so nothing

@@ -36,7 +36,7 @@ func TestRosterMenuItems(t *testing.T) {
 		t.Fatal("a rich row must open the menu")
 	}
 	got := menuKinds(a)
-	for _, want := range []rosterMenuKind{rosterActMessage, rosterActPair, rosterActCopyUID, rosterActCopyIPID, rosterActFriend, rosterActIgnore} {
+	for _, want := range []rosterMenuKind{rosterActMessage, rosterActPair, rosterActCopyUID, rosterActCopyIPID, rosterActIgnore} {
 		if !got[want] {
 			t.Errorf("menu missing kind %d (items=%v)", want, a.rosterMenuItems)
 		}

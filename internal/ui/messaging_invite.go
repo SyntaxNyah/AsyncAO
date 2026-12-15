@@ -1,15 +1,13 @@
 package ui
 
 import (
-	"time"
-
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // Group invites are explicit: an incoming invite is queued, not auto-joined, and shown as a top-centre banner with
-// Accept / Decline, plus a window flash and, when you're tabbed away, a desktop toast. Accepting joins the group and
-// tells the owner; declining tells the owner to drop you.
+// Accept / Decline, plus a window flash. Accepting joins the group and tells the owner; declining tells the owner to
+// drop you.
 
 const maxPendingInvites = 8
 
@@ -41,10 +39,6 @@ func (a *App) queueGroupInvite(gid uint32, name string, ownerUID int, ownerName 
 	a.warnLine = clampLine(ownerName + " invited you to the group \"" + name + "\"")
 	a.warnAt = a.now()
 	a.ctx.FlashWindow()
-	if a.d.Prefs.Load().GroupInviteOSToast && !a.ctx.WindowFocused() && time.Since(a.lastOSToast) >= osToastMinInterval {
-		a.lastOSToast = time.Now()
-		a.showOSToast("AsyncAO — group invite", ownerName+" invited you to \""+name+"\"")
-	}
 }
 
 // acceptInvite joins the group and tells the owner; opens the new group.

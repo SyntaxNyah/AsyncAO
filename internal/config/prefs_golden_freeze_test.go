@@ -15,14 +15,14 @@ import (
 )
 
 const (
-	loadGoldenSHA256     = "244a45a33b898ee52a8d10a5bb35368ce7ccac8fe5bb5106c9403480ad9b13e5"
-	loadGoldenCompactSHA = "599bfb14668d7b595f84973a7c2693753f80b816854e1682bd3d8747e7af16d6"
-	malformedGoldenSHA   = "7e80c91ccb88edbd8655c29c540aed1307599c896e86c6de4528107959278ee7"
+	loadGoldenSHA256     = "3973ca0a5f34625c4010502366344b81a0da7a18e7707847824ac4dee6f27940"
+	loadGoldenCompactSHA = "4acb58b81fd2be9c57157b78bbb0483f0fc9562ab2fd46b8fe5256e025759f16"
+	malformedGoldenSHA   = "959afece61979c618a4380c3e1c22e574145e4d5d6b3fb88c0058e924fd70e02"
 	malformedCompactSHA  = "a20792b6c36e1dc8730f83d8949d47d84f3dad3d3ea9d608beda113a3f8a1715"
-	defaultPrefsSHA      = "5e60b44ebdca97a405ec3c5543c0ac11135612816a88290e59fca73e27810ffd"
-	prefsGoldenSHA256    = "2785a1070f8aa356e0dd2b91c9f29f972a052a40e70118ea3783db9038b9a357"
-	settersGoldenSHA     = "01866bcc906fbecdd1eab6dba5d225dbbece11187cba6e262502bdd5a7950a91"
-	settersCompactSHA    = "29ba9a12dbffcba51790235894fd56f21d72480cf797a8c5651bb3a974b3d88f"
+	defaultPrefsSHA      = "4c64f6e67ca4e31c29ee3e844ad09397b0845c9fae89ebf1e1d377930f03e5e1"
+	prefsGoldenSHA256    = "89964a0d3a9d5cda0e85d8aeb9e9e51e881b18cf33f1bcf990cf0bb4145d99c7"
+	settersGoldenSHA     = "21d2a2cf96e1e06ac000c8e39d790347ed7af0c3905b185118d619ecfe078b3a"
+	settersCompactSHA    = "17b0bd61cdcff2c649ef9c7161d95a1a6eb97c174940a2386b8e157f82522560"
 )
 
 // TestGoldenFilesFrozen pins the four data files the persistence-swap oracle depends on

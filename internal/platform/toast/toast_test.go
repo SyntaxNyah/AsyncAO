@@ -25,8 +25,8 @@ func TestShowReachesTheSenderAndCloseStopsIt(t *testing.T) {
 	f := newFakeSender()
 	close(f.hold)
 	n := start(f)
-	n.Show("Friend online", "Phoenix")
-	if got := <-f.sent; got != (note{"Friend online", "Phoenix"}) {
+	n.Show("Modcall", "Phoenix")
+	if got := <-f.sent; got != (note{"Modcall", "Phoenix"}) {
 		t.Errorf("sent %+v", got)
 	}
 	n.Close()

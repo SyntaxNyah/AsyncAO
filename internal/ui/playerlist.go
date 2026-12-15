@@ -326,34 +326,16 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	isMe := myUID != "" && p.uid == myUID
 	isSpeaker := speaker != "" && (strings.EqualFold(p.showname, speaker) || strings.EqualFold(p.name, speaker))
 	isCM := cmSet != nil && (cmSet[strings.ToLower(p.showname)] || cmSet[strings.ToLower(p.name)])
-	// Friend lookup, once: drives the tint, nickname and name colour regardless of the toggle; reused by the buttons.
-	fk := p.showname
-	if fk == "" {
-		fk = p.name
-	}
-	isFriend, fColor, fNick := false, -1, ""
-	if a.serverKey != "" && fk != "" {
-		isFriend, fColor, fNick = a.d.Prefs.Load().ServerFriendInfo(a.serverKey, fk)
-	}
-	friend := isFriend && a.d.Prefs.Load().FriendHighlight // row tint gate (unchanged)
-	display := rosterName(p)                               // showname → OOC → character
-	if isFriend && fNick != "" {
-		display = fNick // your personal label for them (the character still shows after "·")
-	}
+	display := rosterName(p) // showname → OOC → character
 	nameCol := ColText
-	if isFriend && fColor >= 0 {
-		nameCol = readableOnPanel(fColor) // custom colour, lifted so it stays legible on the dark panel
-	}
 
-	// Background, role tint (you > speaking > friend) and a left accent bar.
+	// Background, role tint (you > speaking) and a left accent bar.
 	c.Fill(row, ColPanel)
 	switch {
 	case isMe:
 		c.Fill(row, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 46})
 	case isSpeaker:
 		c.Fill(row, sdl.Color{R: ColTierGreen.R, G: ColTierGreen.G, B: ColTierGreen.B, A: 46})
-	case friend:
-		c.Fill(row, friendTintColor)
 	}
 	// A brief, fading amber tint when this UID just appeared in the live roster.
 	if p.uid != "" {
@@ -365,7 +347,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 			}
 		}
 	}
-	if bar, ok := rosterBarColor(isMe, isSpeaker, friend); ok {
+	if bar, ok := rosterBarColor(isMe, isSpeaker); ok {
 		c.Fill(sdl.Rect{X: row.X, Y: row.Y, W: 3, H: row.H}, bar)
 	}
 	if c.hovering(row) {
@@ -387,7 +369,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: mb.X + mb.W, Y: mb.Y + mb.H + 2})
 			c.clicked = false // the opening click is the menu's, not a later widget's
 		}
-		c.Tooltip(mb, "Actions for this player (Message, Pair, Copy, Friend, Ignore…) — right-clicking the row works too")
+		c.Tooltip(mb, "Actions for this player (Message, Pair, Copy, Ignore…) — right-clicking the row works too")
 		if c.rightClicked && c.hovering(row) {
 			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: c.mouseX, Y: c.mouseY})
 			c.rightClicked = false
@@ -470,14 +452,12 @@ func (a *App) drawRosterChip(x, y int32, text string, bg, fg sdl.Color) int32 {
 }
 
 // rosterBarColor picks the left-edge accent for a row's most salient role.
-func rosterBarColor(isMe, isSpeaker, friend bool) (sdl.Color, bool) {
+func rosterBarColor(isMe, isSpeaker bool) (sdl.Color, bool) {
 	switch {
 	case isMe:
 		return ColAccent, true
 	case isSpeaker:
 		return ColTierGreen, true
-	case friend:
-		return sdl.Color{R: 255, G: 210, B: 90, A: 255}, true
 	}
 	return sdl.Color{}, false
 }
@@ -824,37 +804,6 @@ func (a *App) jumpToArea(area string) {
 	a.wtceName, a.testimonyOn, a.evShowImg = "", false, ""
 	a.sess.LastIC = nil // ...so tabbing back can't re-stage the area we just left
 	a.warnLine = clampLine("Jumping to " + area + "…")
-	a.warnAt = a.now()
-}
-
-// toggleServerFriend adds or removes a name from this server's friends, matched by showname, else character.
-func (a *App) toggleServerFriend(name string) {
-	if a.serverKey == "" || strings.TrimSpace(name) == "" {
-		return
-	}
-	friends := a.d.Prefs.Load().ServerFriends(a.serverKey)
-	out := friends[:0]
-	removed := false
-	for _, f := range friends {
-		fn := f
-		if i := strings.IndexByte(f, '='); i >= 0 {
-			fn = f[:i] // strip any "=RRGGBB" glow colour before matching
-		}
-		if strings.EqualFold(strings.TrimSpace(fn), name) {
-			removed = true
-			continue
-		}
-		out = append(out, f)
-	}
-	if !removed {
-		out = append(out, name) // add as a plain entry (default glow)
-	}
-	a.d.Prefs.SetServerFriends(a.serverKey, out)
-	if removed {
-		a.warnLine = clampLine("Removed " + name + " from friends")
-	} else {
-		a.warnLine = clampLine("Added " + name + " to friends")
-	}
 	a.warnAt = a.now()
 }
 

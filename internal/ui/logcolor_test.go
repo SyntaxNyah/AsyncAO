@@ -78,7 +78,7 @@ func TestICBodyStyledColorsBody(t *testing.T) {
 // so the renderer can map the style runs onto the body slice.
 func TestICLogEntryBodyOffset(t *testing.T) {
 	m := &protocol.ChatMessage{CharName: "Phoenix", Message: "`Doc`"}
-	line, speaker, bodyRuneStart, styles := icLogEntry(m, false, "", nil)
+	line, speaker, bodyRuneStart, styles := icLogEntry(m, false, nil)
 	if speaker != "Phoenix" || line != "Phoenix: Doc" {
 		t.Fatalf("line=%q speaker=%q, want %q/%q", line, speaker, "Phoenix: Doc", "Phoenix")
 	}
@@ -112,7 +112,7 @@ func TestICLogColorsLandOnTheirLetters(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testTabApp(t)
 			a.logPct = DefaultScalePct
-			line, speaker, start, styles := icLogEntry(&protocol.ChatMessage{CharName: "Nya", Message: tc.msg}, true, "", nil)
+			line, speaker, start, styles := icLogEntry(&protocol.ChatMessage{CharName: "Nya", Message: tc.msg}, true, nil)
 			a.icLog = append(a.icLog, icEntry{text: line, speaker: speaker, styles: styles, bodyRuneStart: start, stamp: "[12:00]"})
 			a.icLogSeq++
 			colored := ""

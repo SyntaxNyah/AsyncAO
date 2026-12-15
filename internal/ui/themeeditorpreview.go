@@ -129,7 +129,7 @@ func (a *App) enterEditorPreview() {
 	// The scrollback and first beats use the real append and event path, with the demo session installed.
 	saved := a.beginEditorPreviewPass()
 	for _, e := range editorPreviewLog {
-		a.pushIC(e.line, 0, false, -1, e.speaker)
+		a.pushIC(e.line, 0, e.speaker)
 	}
 	a.endEditorPreviewPass(saved)
 	a.startEditorPreviewBeat()

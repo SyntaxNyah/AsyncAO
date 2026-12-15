@@ -95,7 +95,7 @@ func TestTheICLogUsesTheSameNameChainAsThePlate(t *testing.T) {
 		t.Fatalf("the log (%q) and the plate (%q) disagree about the same message",
 			icSpeakerName(m, false, ini), got)
 	}
-	line, speaker, _, _ := icLogEntry(m, false, "", ini)
+	line, speaker, _, _ := icLogEntry(m, false, ini)
 	if speaker != "Nekomaru Nidai" || line != "Nekomaru Nidai: GO GO GO!" {
 		t.Fatalf("log line = %q / speaker %q", line, speaker)
 	}

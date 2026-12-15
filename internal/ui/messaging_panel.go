@@ -398,7 +398,7 @@ func (a *App) sendDirectMessage(target, text string) {
 	if text == "" || target == "" || a.sess == nil {
 		return
 	}
-	id := a.friendUID(target)
+	id := a.rosterUIDFor(target)
 	if id == "" {
 		id = target
 	}

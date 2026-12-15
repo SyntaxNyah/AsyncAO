@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -118,9 +117,6 @@ const (
 
 // defaultEmoteButtonImages uses image buttons (characters/<char>/emotions/button<N>) rather than text chips.
 const defaultEmoteButtonImages = true
-
-// defaultShowFriendButton shows the per-row "+ Friend" button in the player list.
-const defaultShowFriendButton = true
 
 // defaultAutoClipModcall saves a text clip of the recent IC log on any modcall, as a record for mods.
 const defaultAutoClipModcall = true
@@ -627,8 +623,6 @@ type ServerWarmInfo struct {
 	AudioBlip   *int `json:"audioBlip,omitempty"`
 	// Backgrounds seeds the picker and slideshow instantly on connect, until a fresh autoindex fetch refreshes it.
 	Backgrounds []string `json:"backgrounds,omitempty"`
-	// Friends are highlighted shownames, per server.
-	Friends []string `json:"friends,omitempty"`
 	// Ignored shownames are dropped at ingest; showname else character is the only identity on the MS wire.
 	Ignored []string `json:"ignored,omitempty"`
 	// Account login, not mod-only (Akashi, tsuserver forks). Plaintext in the prefs file; the settings UI says so.
@@ -700,8 +694,6 @@ const CommandFavouritesCap = 128
 
 // WarmBgsCap bounds one server's background list, at about 60 KiB of JSON.
 const WarmBgsCap = 4096
-
-const WarmFriendsCap = 256
 
 const WarmIgnoredCap = 256
 
@@ -785,7 +777,6 @@ func defaultSettings() *Settings {
 	return &Settings{
 		PreferAnimated:       defaultPreferAnimated,
 		EmoteButtonImages:    defaultEmoteButtonImages,
-		ShowFriendButton:     defaultShowFriendButton,
 		ClipSpritesToStage:   defaultClipSpritesToStage,
 		AutoClipModcall:      defaultAutoClipModcall,
 		GroupChatButton:      defaultGroupChatButton,
@@ -989,7 +980,7 @@ var resetContentFields = map[string]bool{
 	"Favorites":          true, // saved servers
 	"Wardrobe":           true, // legacy flat wardrobe
 	"EmoteFavs":          true, // per-character favourited emotes
-	"ServerWarm":         true, // per-server: char/bg/wardrobe/folders/LOGINS/friends
+	"ServerWarm":         true, // per-server: char/bg/wardrobe/folders/LOGINS
 	"ServerVisits":       true,
 	"UserMacros":         true,
 	"CommandFavourites":  true,
@@ -1626,11 +1617,6 @@ func (s *Settings) SpriteTintColorRGB() int {
 	return s.SpriteTintColor & rgbMask
 }
 
-func (p *AssetPreferences) SetFriendSoundPath(path string) {
-	path = strings.TrimSpace(path)
-	p.Update(func(sn *Settings) { sn.FriendSoundFile = path })
-}
-
 func (p *AssetPreferences) SetModBanSoundPath(path string) {
 	path = strings.TrimSpace(path)
 	p.Update(func(sn *Settings) { sn.ModBanSoundFile = path })
@@ -1824,86 +1810,6 @@ func (s *Settings) ServerWarmInfoFor(key string) ServerWarmInfo {
 
 func (p *AssetPreferences) RememberServerChar(key, char string) {
 	p.rememberServer(key, func(w *ServerWarmInfo) { w.Char = char })
-}
-
-// ServerFriends returns a clone because the settings editor mutates it.
-func (s *Settings) ServerFriends(key string) []string {
-
-	return cloneStrings(s.ServerWarm[key].Friends)
-}
-
-// friendParts splits "name[=RRGGBB[=nick]]"; SplitN with 3 survives an "=" in the nickname.
-func friendParts(entry string) (name, hex, nick string) {
-	const friendFields = 3 // name=hex=nick
-	parts := strings.SplitN(entry, "=", friendFields)
-	name = strings.TrimSpace(parts[0])
-	if len(parts) > 1 {
-		hex = strings.TrimSpace(parts[1])
-	}
-	if len(parts) > 2 {
-		nick = strings.TrimSpace(parts[2])
-	}
-	return
-}
-
-// ServerFriendInfo returns friend state, glow colour (-1 = default) and nick in one allocation-free scan.
-func (s *Settings) ServerFriendInfo(key, name string) (friend bool, color int, nick string) {
-
-	if name == "" {
-		return false, -1, ""
-	}
-
-	for _, f := range s.ServerWarm[key].Friends {
-		fname, hex, nk := friendParts(f)
-		if !strings.EqualFold(fname, name) {
-			continue
-		}
-		color = -1
-		if hex != "" {
-			if v, err := strconv.ParseInt(strings.TrimPrefix(hex, "#"), 16, 32); err == nil {
-				color = int(v) & rgbMask
-			}
-		}
-		return true, color, nk
-	}
-	return false, -1, ""
-}
-
-// ServerFriendMatch is ServerFriendInfo without the nickname, for per-message glow callers.
-func (s *Settings) ServerFriendMatch(key, name string) (friend bool, color int) {
-	f, c, _ := s.ServerFriendInfo(key, name)
-	return f, c
-}
-
-// SetServerFriends canonicalises "name[=RRGGBB[=nick]]", dedups by name and caps.
-// Commas are stripped from nicks because the editor stores the list comma-separated.
-func (p *AssetPreferences) SetServerFriends(key string, names []string) {
-	seen := make(map[string]struct{}, len(names))
-	clean := make([]string, 0, len(names))
-	for _, n := range names {
-		nm, hex, nick := friendParts(n)
-		if nm == "" {
-			continue
-		}
-		k := strings.ToLower(nm)
-		if _, dup := seen[k]; dup {
-			continue
-		}
-		seen[k] = struct{}{}
-		nick = strings.ReplaceAll(nick, ",", "") // can't survive the comma-separated store
-		entry := nm
-		if hex != "" || nick != "" {
-			entry += "=" + hex
-		}
-		if nick != "" {
-			entry += "=" + nick
-		}
-		clean = append(clean, entry)
-		if len(clean) >= WarmFriendsCap {
-			break
-		}
-	}
-	p.rememberServer(key, func(w *ServerWarmInfo) { w.Friends = clean })
 }
 
 // ServerIgnored returns a clone because the settings editor mutates it.

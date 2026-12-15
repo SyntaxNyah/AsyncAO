@@ -42,7 +42,7 @@ type Audio struct {
 
 	// mixer is nil when no device opened (headless CI), making every method a no-op.
 	mixer *mix.Mixer
-	// alerts are the callword and friend pings and the mod sounds, which nothing in a courtroom can cut.
+	// alerts are the callword pings and the mod sounds, which nothing in a courtroom can cut.
 	blips, shouts, effects, alerts *audio.SoundChannel
 	music                          *audio.MusicChannel
 
@@ -267,7 +267,7 @@ func (a *Audio) SetVolumes(music, sfx, blip int) {
 
 func (a *Audio) applyBlipVolume() { a.blips.SetGain(gain(a.blipVol) * gain(a.blipScale)) }
 
-// SetAlertVolume sets the callword and friend ping volume (0-100), so that a muted SFX mix can't silence name pings.
+// SetAlertVolume sets the callword ping volume (0-100), so that a muted SFX mix can't silence name pings.
 func (a *Audio) SetAlertVolume(percent int) {
 	if a.enabled() {
 		a.alerts.SetGain(gain(percent))

@@ -74,7 +74,7 @@ func TestUnknownKeysIgnored(t *testing.T) {
 // TestNullReadsAsAbsent pins the presence pre-pass's null-as-absent rule: an explicit
 // JSON null for a key must read exactly like the key absent (the old pointer-field load()
 // treated a nil pointer as "key not written"). Dropping the rule would flip
-// presence["export"] (and friends) to true on `{"export": null}` and change the result.
+// presence["export"] (and similar) to true on `{"export": null}` and change the result.
 func TestNullReadsAsAbsent(t *testing.T) {
 	withNull := map[string]any{"export": nil, "subtheme": nil, "proxyMode": nil, "discord": nil}
 	absent := map[string]any{}

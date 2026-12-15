@@ -268,7 +268,7 @@ showname = Truth Serif
 Up to 6 families and 32 bindings. `[fontbind]` keys are the AO2 font-element
 ids (`showname`, `message`, `ic_chatlog`, `server_chatlog`, `music_list`,
 `music_name`, `area_list`, `debug_log`, plus AsyncAO's `player_list`, `notes`,
-`friends`).
+`wardrobe`).
 
 A binding names a **file the theme ships**, which is the whole difference from
 `courtroom_fonts.ini`: that file names a *family* and leaves finding it to the

@@ -185,12 +185,10 @@ func TestDisplayLanesStripTheZeroWidthSidechannel(t *testing.T) {
 	}
 
 	// icLogEntry is the formatter the LIVE IC log actually calls (app.go, the
-	// EventMessage branch), and its friend-nick arm hand-builds the line. Both of
-	// its arms are driven.
-	nickLine, nickSpeaker, _, _ := icLogEntry(m, false, "Ace", nil)
-	plainLine, plainSpeaker, _, _ := icLogEntry(m, false, "", nil)
-	if nickSpeaker != "Nick" || plainSpeaker != "Nick" {
-		t.Errorf("icLogEntry speaker = %q / %q, want %q both — the speaker field is the real identity, not the nickname", nickSpeaker, plainSpeaker, "Nick")
+	// EventMessage branch).
+	plainLine, plainSpeaker, _, _ := icLogEntry(m, false, nil)
+	if plainSpeaker != "Nick" {
+		t.Errorf("icLogEntry speaker = %q, want %q — the speaker field is the real identity", plainSpeaker, "Nick")
 	}
 
 	styledBody, _ := icBodyStyled(m)
@@ -200,8 +198,7 @@ func TestDisplayLanesStripTheZeroWidthSidechannel(t *testing.T) {
 		want string
 	}{
 		{"icBodyStyled", styledBody, body},
-		{"icLogEntry (nick arm)", nickLine, "Ace (Nick): " + body},
-		{"icLogEntry (plain arm)", plainLine, "Nick: " + body},
+		{"icLogEntry", plainLine, "Nick: " + body},
 		// capLogLine is the chokepoint every STORED icEntry.text passes through
 		// (pushIC for the active tab, routeBackgroundEvent for a parked one). Driven
 		// with a line that was never formatted, which is what an unremembered future
@@ -289,7 +286,7 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 	const url = "https://example.test/x"
 
 	a := &App{}
-	a.pushIC("Nick: see "+url+marker, 0, false, -1, "Nick")
+	a.pushIC("Nick: see "+url+marker, 0, "Nick")
 	if len(a.icLog) != 1 {
 		t.Fatalf("pushIC stored %d entries, want 1", len(a.icLog))
 	}

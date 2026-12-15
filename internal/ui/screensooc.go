@@ -26,17 +26,6 @@ func logSearchRowH(fontH int32) int32 {
 // unreadDividerH is the thickness of the accent line at the first unread IC line.
 const unreadDividerH = 2
 
-// friendTintColor is the translucent glow behind a highlighted friend's IC line; alpha is the glow strength.
-// A `name=RRGGBB` friends entry overrides the R/G/B per friend.
-var friendTintColor = sdl.Color{R: 255, G: 210, B: 90, A: 64}
-
-const (
-	// friendGlowMinAlpha is the dim floor the pulsing glow breathes down to (FriendGlowPulse only).
-	friendGlowMinAlpha = 20
-	// friendGlowPulsePeriod is one full breathe cycle of the friend glow.
-	friendGlowPulsePeriod = 1600 * time.Millisecond
-)
-
 // logFastZoomMultiple scales the zoom step while the middle (wheel) button is held.
 const logFastZoomMultiple = 5
 
@@ -141,19 +130,9 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	// Pin-to-notes chord (default Ctrl+N) pins the hovered line; resolved once, handleHotkeys leaves an
 	// unrecognized chord in c.hotkey.
 	pinChord := c.hotkey != 0 && strings.EqualFold(sdl.GetKeyName(c.hotkey), a.hotkeyFor(hotkeyPinNote))
-	friendsOn := a.d.Prefs.Load().FriendHighlight // gates the per-line friend glow (read once)
 	// Per-speaker name colours, read once: tint the name prefix on an entry's first wrapped row.
 	nameInk := a.logNameInkPref()
 	boldNames := a.logRowBoldPref(logSelIC) // read once per frame, passed per line (#39: ic_chatlog_bold)
-	// Glow alpha, computed once per frame: static, or a slow breathe with FriendGlowPulse (off under reduce-motion).
-	friendAlpha := friendTintColor.A
-	pulseOn := friendsOn && a.d.Prefs.Load().FriendGlowPulse && !a.d.Prefs.Load().ReduceMotionOn
-	if pulseOn {
-		period := int64(friendGlowPulsePeriod)
-		phase := math.Sin(float64(a.now().UnixNano()%period) / float64(period) * 2 * math.Pi)
-		lo, hi := float64(friendGlowMinAlpha), float64(friendTintColor.A)
-		friendAlpha = uint8(lo + (hi-lo)*(phase*0.5+0.5)) // [-1,1] -> [floor, full]
-	}
 	// First wrapped row of the first unread entry (jump target and divider); scanned only while unread.
 	firstUnreadRow := -1
 	if a.icReadMark < len(a.icLog) {
@@ -193,18 +172,6 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			}
 			rowRect := sdl.Rect{X: list.X, Y: y, W: wrapW, H: lineH}
 			font := a.elemFontFor(elemICChatlog, a.logPct, row.text)
-			// A highlighted friend's line glows; a `name=hex` entry recolors it per friend; alpha carries the pulse.
-			if friendsOn && a.icLog[row.entry].friend {
-				tint := friendTintColor
-				if fc := a.icLog[row.entry].friendColor; fc >= 0 {
-					tint.R, tint.G, tint.B = uint8(fc>>16), uint8(fc>>8), uint8(fc)
-				}
-				tint.A = friendAlpha
-				c.Fill(rowRect, tint)
-				if pulseOn {
-					a.NoteAnimating() // a visible friend glow is breathing: keep frames coming so the pulse animates at idle=0
-				}
-			}
 			// Selection highlight sits under the text (and the divider).
 			a.drawLogSelHighlight(logSelIC, ri, list.X, y, wrapW, lineH, row.text, font)
 			// Find highlight (Ctrl+F): a band behind each matched word.

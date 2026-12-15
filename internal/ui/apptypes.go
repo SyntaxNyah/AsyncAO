@@ -229,9 +229,6 @@ type sessionState struct {
 	oocSentHist    []string
 	oocRecallIdx   int
 	oocRecallDraft string
-	// Friends-tab PM composer; sends "/pm <their uid> <message>" over OOC.
-	pmTarget string
-	pmInput  string
 	// pmThreads is the per-partner PM history keyed by pmThreadKey. Incoming lines are best-effort parsed from OOC
 	// (detectIncomingPM); a miss stays in the OOC log. Session-scoped and bounded.
 	pmThreads map[string][]pmLine
@@ -1088,7 +1085,7 @@ const (
 // caller's stock constant instead, as designPair does for a missing key.
 const designPairComponents = 2
 
-// designPair parses a "x, y" design tuple (emote_button_size and friends).
+// designPair parses a "x, y" design tuple (emote_button_size and similar).
 // Zero is a legitimate value: AO2's get_button_spacing converts with QString::toInt() and applies no positivity
 // test (text_file_functions.cpp:193-216), and twelve shipped themes declare "0, 0" for flush buttons.
 // A missing key falls back to the caller's default, which is AO2's stock default-theme value (see

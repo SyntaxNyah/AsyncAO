@@ -36,7 +36,6 @@ var (
 		"Keep the sprite preview pinned: it stays open until you close it (the pin button on the box toggles this too; an animated preview keeps the client at full frame rate while it is up)",
 		"Event-driven loop: pointer motion renders ONE frame per motion event instead of holding full rate",
 		"Speaker names in the IC/OOC log and chatbox are bold by default (readability)",
-		"Play a sound when a friend speaks",
 		"Read local mounts ALONGSIDE streaming (folders win at the same path)",
 	}
 	settingsHelpCorpus = []string{

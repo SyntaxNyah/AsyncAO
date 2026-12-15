@@ -14,7 +14,6 @@ func TestTornKeyFor(t *testing.T) {
 		logTabAreas:   "tab:areas",
 		logTabPlayers: "tab:players",
 		logTabNotes:   "tab:notes",
-		logTabFriends: "tab:friends",
 		logTabLog:     "", // home / fallback tab — never tear-offable
 		logTabOOC:     "", // own box (default) or a log tab (Legacy/opt-in) — never tear-offable
 	}
@@ -43,11 +42,11 @@ func TestTabTorn(t *testing.T) {
 }
 
 func TestDockedLogTabs(t *testing.T) {
-	// Nothing torn, new default (OOC is its own box): Log+Music+Areas+Players+Notes+Friends.
+	// Nothing torn, new default (OOC is its own box): Log+Music+Areas+Players+Notes.
 	var a App
 	d, n := a.dockedLogTabs(false)
-	if n != 6 {
-		t.Fatalf("default docked count = %d, want 6", n)
+	if n != 5 {
+		t.Fatalf("default docked count = %d, want 5", n)
 	}
 	if d[0].id != logTabLog {
 		t.Fatalf("first docked tab = %d, want Log", d[0].id)
@@ -56,8 +55,8 @@ func TestDockedLogTabs(t *testing.T) {
 	// OOC-as-a-tab (the Legacy theme OR the opt-in "OOC in the log tab" toggle) keeps
 	// the OOC tab in the strip — and the OOC tab is actually one of them.
 	dt, dn := a.dockedLogTabs(true)
-	if dn != 7 {
-		t.Fatalf("ooc-as-tab docked count = %d, want 7", dn)
+	if dn != 6 {
+		t.Fatalf("ooc-as-tab docked count = %d, want 6", dn)
 	}
 	oocPresent := false
 	for i := int32(0); i < dn; i++ {
@@ -75,8 +74,8 @@ func TestDockedLogTabs(t *testing.T) {
 		"tab:players": {0.4, 0.1, 0.3, 0.3},
 	}
 	d, n = a.dockedLogTabs(false)
-	if n != 4 {
-		t.Fatalf("two torn: docked count = %d, want 4", n)
+	if n != 3 {
+		t.Fatalf("two torn: docked count = %d, want 3", n)
 	}
 	for i := int32(0); i < n; i++ {
 		if d[i].id == logTabMusic || d[i].id == logTabPlayers {
@@ -88,7 +87,6 @@ func TestDockedLogTabs(t *testing.T) {
 	a.classicOv = map[string][4]float64{
 		"tab:music": {0, 0, .1, .1}, "tab:areas": {0, 0, .1, .1},
 		"tab:players": {0, 0, .1, .1}, "tab:notes": {0, 0, .1, .1},
-		"tab:friends": {0, 0, .1, .1},
 	}
 	if d, n := a.dockedLogTabs(false); n != 1 || d[0].id != logTabLog {
 		t.Fatalf("all torn: got count=%d first=%d, want 1 / Log", n, d[0].id)

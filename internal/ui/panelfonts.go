@@ -32,7 +32,6 @@ var panelFontRows = [...]panelFontRow{
 	{id: "area_list", el: elemAreaList, label: "Area list", hint: "room names and their details"},
 	{id: "player_list", el: elemPlayerList, label: "Player list", hint: "the roster of who is in the room"},
 	{id: "notes", el: elemNotes, label: "Notes", hint: "your own notes tab"},
-	{id: "friends", el: elemFriends, label: "Friends", hint: "the friends and ignored lists"},
 	{id: "wardrobe", el: elemWardrobe, label: "Wardrobe", hint: "names, folders and buttons in the Wardrobe"},
 	{id: "debug_log", el: elemDebugLog, label: "Debug log", hint: "the failure log a theme can show"},
 }

@@ -602,9 +602,6 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	case logTabNotes:
 		a.drawNotesTab(inner)
 		return
-	case logTabFriends:
-		a.drawFriendsTab(inner)
-		return
 	}
 	// IC log tab: search box and Copy/TXT/HTML row, then the colored scrollback. The row height follows the chrome
 	// font, since textField centres its text and a taller font would spill onto the first log line.

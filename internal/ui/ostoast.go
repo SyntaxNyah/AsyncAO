@@ -2,7 +2,7 @@ package ui
 
 import "time"
 
-// osToastMinInterval rate-limits only the OS popup, so a chatty friend can't storm the notification centre.
+// osToastMinInterval rate-limits only the OS popup, so a chatty server can't storm the notification centre.
 const osToastMinInterval = 4 * time.Second
 
 // showOSToast is best-effort: the in-app toast is the fallback, and tests run without a notifier.

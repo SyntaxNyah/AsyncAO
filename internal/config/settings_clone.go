@@ -306,12 +306,6 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.RandomEmote != o.RandomEmote {
 		return false
 	}
-	if s.FriendHighlight != o.FriendHighlight {
-		return false
-	}
-	if s.ShowFriendButton != o.ShowFriendButton {
-		return false
-	}
 	if s.ClipSpritesToStage != o.ClipSpritesToStage {
 		return false
 	}
@@ -558,25 +552,7 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.StageFrameKind != o.StageFrameKind {
 		return false
 	}
-	if s.FriendNotify != o.FriendNotify {
-		return false
-	}
-	if s.FriendOSToast != o.FriendOSToast {
-		return false
-	}
-	if s.GroupInviteOSToast != o.GroupInviteOSToast {
-		return false
-	}
 	if s.CallwordOSToast != o.CallwordOSToast {
-		return false
-	}
-	if s.FriendGlowPulse != o.FriendGlowPulse {
-		return false
-	}
-	if s.FriendSound != o.FriendSound {
-		return false
-	}
-	if s.FriendSoundFile != o.FriendSoundFile {
 		return false
 	}
 	if s.ModBanSFX != o.ModBanSFX {
@@ -1565,12 +1541,6 @@ func snapCloneServerWarmInfo(src ServerWarmInfo) ServerWarmInfo {
 	} else {
 		dst.Backgrounds = nil
 	}
-	if src.Friends != nil {
-		dst.Friends = make([]string, len(src.Friends))
-		copy(dst.Friends, src.Friends)
-	} else {
-		dst.Friends = nil
-	}
 	if src.Ignored != nil {
 		dst.Ignored = make([]string, len(src.Ignored))
 		copy(dst.Ignored, src.Ignored)
@@ -1780,17 +1750,6 @@ func snapEqualServerWarmInfo(a, b ServerWarmInfo) bool {
 	}
 	for i119 := range a.Backgrounds {
 		if a.Backgrounds[i119] != b.Backgrounds[i119] {
-			return false
-		}
-	}
-	if (a.Friends == nil) != (b.Friends == nil) {
-		return false
-	}
-	if len(a.Friends) != len(b.Friends) {
-		return false
-	}
-	for i120 := range a.Friends {
-		if a.Friends[i120] != b.Friends[i120] {
 			return false
 		}
 	}

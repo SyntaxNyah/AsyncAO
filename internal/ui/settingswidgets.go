@@ -21,7 +21,7 @@ func (a *App) volumeRow(y int32, name string, value int) int {
 	c := a.ctx
 	pad := a.formX
 	if c.onRow != nil {
-		c.onRow(name, y) // gather-search: "master volume" & friends are now findable/flash-jumpable (#52)
+		c.onRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
 	}
 	c.Label(pad, y+4, name+":", ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}

@@ -40,10 +40,6 @@ type settingsState struct {
 	// callAddInput is an empty field, not preloaded: the words render as removable rows below it.
 	callAddInput string
 
-	// friendInput is reloaded when friendKey changes, since the friend list is per server.
-	friendInput string
-	friendKey   string
-
 	// ignoreInput is reloaded per server likewise, so you can un-ignore a player who has left.
 	ignoreInput string
 	ignoreKey   string
@@ -302,7 +298,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 	},
 	tabChat: {
 		// Text & typing, Chat log, Case alerts, Callwords, Messages & connection, Sound effects,
-		// Music history, Friends, Ignored players, Mod tools.
+		// Music history, Ignored players, Mod tools.
 		"text", "typing", "text crawl", "text stay", "text speed", "chat limit", "catch up",
 		"chat log", "ic log", "timestamps", "log", "song url", "song link", "full link", "music url",
 		// Not bare "smooth", which General's "smooth scaling" owns, nor "scrolling", which contains Studio's "rolling".
@@ -310,7 +306,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"case alerts", "casing", "case", "callword", "callwords", "ping", "alert",
 		"messages", "connection", "auto reconnect", "reconnect", "disconnect confirm",
 		"sound effects", "sfx", "mute sfx", "music history", "jukebox history",
-		"friends", "friend", "nickname", "friend colour", "ignored players", "ignore", "block",
+		"ignored players", "ignore", "block",
 		"mod tools", "moderator", "modcall", "ipid",
 	},
 	tabAccount: {

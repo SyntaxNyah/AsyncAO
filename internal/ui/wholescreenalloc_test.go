@@ -117,9 +117,9 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	// font chain (bumping fontChainGen) and rebuild the wrap cache every frame,
 	// which is a legitimate one-off cost but not a SETTLED frame. A few short
 	// lines wrap to a handful of rows that fit the list at this geometry.
-	a.pushIC("Witch: settled line one", 0, false, -1, "Witch")
-	a.pushIC("Judge: the court is now in session", 3, false, -1, "Judge")
-	a.pushIC("Witch: a second settled line for the raster", 0, false, -1, "Witch")
+	a.pushIC("Witch: settled line one", 0, "Witch")
+	a.pushIC("Judge: the court is now in session", 3, "Judge")
+	a.pushIC("Witch: a second settled line for the raster", 0, "Witch")
 	// Caught-up-at-bottom is the faithful settled state — and it skips BOTH the
 	// "↓ N new" and "↓ Latest" pills, whose fmt.Sprintf / TextWidth would
 	// otherwise allocate every frame (that's a scrolled-up frame, not settled).

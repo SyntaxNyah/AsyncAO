@@ -49,11 +49,11 @@ func TestICEntryUsesColor(t *testing.T) {
 // cache on every colour change (back to "Any color" restores the full set).
 func TestICLogFilterColor(t *testing.T) {
 	a := &App{}
-	a.pushIC("Phoenix: hello court", 0, false, -1, "Phoenix")   // white, no inline
-	a.pushIC("Edgeworth: OBJECTION", 2, false, -1, "Edgeworth") // red message colour
-	a.pushIC("Maya: green fact", 0, false, -1, "Maya")
+	a.pushIC("Phoenix: hello court", 0, "Phoenix")   // white, no inline
+	a.pushIC("Edgeworth: OBJECTION", 2, "Edgeworth") // red message colour
+	a.pushIC("Maya: green fact", 0, "Maya")
 	a.icLog[2].styles = []courtroom.StyleRun{{Len: 11, Color: 1}} // inline green span
-	a.pushIC("Gumshoe: rainbow", 0, false, -1, "Gumshoe")
+	a.pushIC("Gumshoe: rainbow", 0, "Gumshoe")
 	a.icLog[3].styles = []courtroom.StyleRun{{Len: 7, Color: courtroom.ColorRainbow}}
 
 	if got := a.icLogFiltered(); len(got) != 4 {

@@ -66,9 +66,6 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 		if e.color > 0 {
 			col, src = render.TextColor(e.color), "explicit \\cN"
 		}
-		if e.friend {
-			src += " + friend glow"
-		}
 		if ghost.ghosted(0, i) {
 			col, src = ghostInk(col, ColPanel), "ghosted (queued, not yet spoken)"
 		}

@@ -121,22 +121,6 @@ func TestHotkeyConflictKeys(t *testing.T) {
 	}
 }
 
-// TestToggleServerFriend pins the player-list "+ Friend" toggle: the first call
-// adds the name to this server's friend list, the second removes it (matched by
-// name, case-insensitive, ignoring any =colour suffix).
-func TestToggleServerFriend(t *testing.T) {
-	a := testTabApp(t)
-	a.serverKey = "wss://srv:2096"
-	a.toggleServerFriend("Alice")
-	if ok, _ := a.d.Prefs.Load().ServerFriendMatch(a.serverKey, "alice"); !ok {
-		t.Fatal("first toggle should add Alice as a friend")
-	}
-	a.toggleServerFriend("ALICE") // case-insensitive remove
-	if ok, _ := a.d.Prefs.Load().ServerFriendMatch(a.serverKey, "Alice"); ok {
-		t.Error("second toggle should remove Alice")
-	}
-}
-
 // TestFunColor pins the M61 message-colour modes + the extended colours (#98)
 // + the free hex pick (v1.52.0): neither leaves text+colour alone, random
 // swaps the colour, rainbow prefixes \cr and wins over random, an extended

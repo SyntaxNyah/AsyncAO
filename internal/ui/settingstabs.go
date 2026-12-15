@@ -962,7 +962,7 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	if nm != em || nmu != emu || ns != es || nb != eb {
 		a.setEffectiveVolumes(nm, nmu, ns, nb) // per-server when connected, else global
 	}
-	// Callword/friend ping volume is global and independent of SFX, so muting SFX never silences name-pings.
+	// Callword ping volume is global and independent of SFX, so muting SFX never silences name-pings.
 	if av := a.volumeRow(y, "Callword/alert volume", a.d.Prefs.Load().AlertVol); av != a.d.Prefs.Load().AlertVol {
 		a.d.Prefs.Update(func(
 			sn *config.

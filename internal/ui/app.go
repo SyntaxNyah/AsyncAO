@@ -98,7 +98,6 @@ const (
 	logTabPlayers
 	logTabOOC
 	logTabNotes
-	logTabFriends
 )
 
 // Deps wires the app to the engine singletons built in main.
@@ -500,7 +499,7 @@ type App struct {
 	// spriteTintHex is the in-progress sprite-tint hex; reflected from the pref when the field isn't focused.
 	spriteTintHex string
 
-	// lastOSToast rate-limits friend desktop toasts (osToastMinInterval).
+	// lastOSToast rate-limits OS desktop toasts (osToastMinInterval).
 	lastOSToast time.Time
 
 	// lastModSFX debounces mod-command sounds per render.ModAction, collapsing the actor confirm plus area broadcast.

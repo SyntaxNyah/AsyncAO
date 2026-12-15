@@ -133,7 +133,6 @@ func filledSettings() *Settings {
 				AudioSFX:            intPtr(72),
 				AudioBlip:           intPtr(73),
 				Backgrounds:         []string{"bg"},
-				Friends:             []string{"fr"},
 				Ignored:             []string{"ig"},
 			},
 		},

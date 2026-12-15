@@ -826,8 +826,6 @@ type icEntry struct {
 	text        string
 	color       int
 	url         string // first http(s) link in the line ("" = none); makes the line clickable
-	friend      bool   // sender is a highlighted friend (showname match) — glows in the log
-	friendColor int32  // per-friend glow RGB (0xRRGGBB) from a `name=hex` entry; -1 = default friend tint
 	speaker     string // displayed name prefix (for per-speaker name colours); "" = system/evidence line
 	pos         string // sender's courtroom position (wire Side, lowercased+trimmed); "" = system line — keys the pos filter
 	stamp       string // local arrival time ("15:04"), formatted once on append; prefixed in the log when ICTimestamps is on
@@ -857,64 +855,6 @@ func (a *App) ignoreSpeaker(m *protocol.ChatMessage) bool {
 		name = strings.TrimSpace(m.CharName)
 	}
 	return a.d.Prefs.Load().ServerIgnoreMatch(a.serverKey, name)
-}
-
-// friendMessage reports whether a message is from a highlighted friend, and the friend's glow colour (-1 = default).
-func (a *App) friendMessage(serverKey string, m *protocol.ChatMessage) (bool, int32) {
-	if m == nil || serverKey == "" {
-		return false, -1
-	}
-	// Skip entirely when no friend signal is on, the default.
-	if !a.d.Prefs.Load().FriendHighlight && !a.d.Prefs.Load().FriendNotify && !a.d.Prefs.Load().FriendSound && !a.d.Prefs.Load().FriendOSToast {
-		return false, -1
-	}
-	name := strings.TrimSpace(m.Showname)
-	if name == "" {
-		name = strings.TrimSpace(m.CharName)
-	}
-	if name == "" {
-		return false, -1
-	}
-	friend, color := a.d.Prefs.Load().ServerFriendMatch(serverKey, name)
-	return friend, int32(color)
-}
-
-// signalFriend fires the opt-in alerts when a friend speaks, in any tab.
-func (a *App) signalFriend(serverName string, m *protocol.ChatMessage) {
-	if a.d.Prefs.Load().FriendNotify {
-		name := strings.TrimSpace(m.Showname)
-		if name == "" {
-			name = strings.TrimSpace(m.CharName)
-		}
-		line := name + " just spoke"
-		if serverName != "" {
-			line += " on " + serverName
-		}
-		a.warnLine = line
-		a.warnAt = time.Now()
-		a.ctx.FlashWindow()
-	}
-	if a.d.Prefs.Load().FriendSound {
-		// Custom sound, else the built-in ping: a theme's word_call may name a file that does not load.
-		if f := a.d.Prefs.Load().FriendSoundFile; f != "" {
-			a.d.Audio.PlayFile(f)
-		} else {
-			a.d.Audio.PlayAlert()
-		}
-	}
-	// Only while tabbed away, and rate-limited so a chatty friend can't storm the desktop.
-	if a.d.Prefs.Load().FriendOSToast && !a.ctx.WindowFocused() && time.Since(a.lastOSToast) >= osToastMinInterval {
-		a.lastOSToast = time.Now()
-		name := strings.TrimSpace(m.Showname)
-		if name == "" {
-			name = strings.TrimSpace(m.CharName)
-		}
-		body := name + " just spoke"
-		if serverName != "" {
-			body += " on " + serverName
-		}
-		a.showOSToast("AsyncAO — friend online", body)
-	}
 }
 
 // signalModcall pops a desktop toast for a modcall.
@@ -1056,8 +996,8 @@ func (a *App) CloseTranscript() {
 	}
 }
 
-func (a *App) pushIC(line string, color int, friend bool, friendColor int32, speaker string) {
-	a.pushICStyled(line, color, friend, friendColor, speaker, nil, 0)
+func (a *App) pushIC(line string, color int, speaker string) {
+	a.pushICStyled(line, color, speaker, nil, 0)
 }
 
 // icBodyBlank reports whether the body at bodyRuneStart has no visible text. The head before it is the
@@ -1092,7 +1032,7 @@ func appendICEntry(log *[]icEntry, e icEntry) bool {
 
 // pushICStyled is pushIC plus the inline-colour runs and the body's rune offset within the line.
 // It returns false when a repeated blankpost was folded into the previous entry.
-func (a *App) pushICStyled(line string, color int, friend bool, friendColor int32, speaker string, styles []courtroom.StyleRun, bodyRuneStart int) bool {
+func (a *App) pushICStyled(line string, color int, speaker string, styles []courtroom.StyleRun, bodyRuneStart int) bool {
 	// Cap first: everything else describes the stored text. extractURLs splits on Fields and no codec rune is
 	// whitespace,
 	// so a trailing marker would fuse onto a link,
@@ -1102,7 +1042,7 @@ func (a *App) pushICStyled(line string, color int, friend bool, friendColor int3
 	if urls := extractURLs(line, 1); len(urls) > 0 {
 		url = urls[0]
 	}
-	if !appendICEntry(&a.icLog, icEntry{text: line, color: color, url: url, friend: friend, friendColor: friendColor, speaker: speaker, stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}) {
+	if !appendICEntry(&a.icLog, icEntry{text: line, color: color, url: url, speaker: speaker, stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}) {
 		return false
 	}
 	if cap := a.icLogCapFor(); cap > 0 && len(a.icLog) > cap {
@@ -1157,7 +1097,7 @@ func (a *App) pushOOC(line, speaker string, fromServer bool) {
 		return // the entire /gas reply burst stays out of OOC, not just its first line
 	}
 	// A refusal is shown: every fetch is a button press, so the answer explains why it did nothing, and it cannot spam.
-	// Mirror a received PM into the Friends-tab thread;
+	// Mirror a received PM into its DM thread;
 	// after the /gas return, so a suppressed burst can't double-fire it.
 	a.detectIncomingPM(text)
 	if len(line) > oocLineCap {

@@ -40,7 +40,6 @@ const (
 	hotkeyMuteSFX     = "mute_sfx"
 	hotkeyEmoteCycle  = "emote_cycle"
 	hotkeyPinNote     = "pin_note"
-	hotkeyFriendHi    = "friend_toggle"
 	hotkeyExtras      = "extras"
 	// Jump straight to an Extras menu, which a legacy AO2 theme has no button for.
 	hotkeyCharMenu      = "char_menu"
@@ -96,7 +95,6 @@ var hotkeyDefs = []struct {
 	{hotkeyMuteSFX, "Mute sound effects", "{"},
 	{hotkeyEmoteCycle, "Cycle emote (next)", "e"},
 	{hotkeyPinNote, "Pin hovered log line to notes", "n"},
-	{hotkeyFriendHi, "Toggle friend highlights", "u"},
 	{hotkeyExtras, "Open the Extras menu (AsyncAO features box)", "x"},
 	// Direct menu shortcuts on Ctrl+5..0.
 	{hotkeyCharMenu, "Menu: Characters", "5"},
@@ -308,24 +306,6 @@ func (a *App) handleHotkeys() {
 		a.toggleSFXMute()
 	case a.hotkeyFor(hotkeyEmoteCycle):
 		a.cycleEmote(1)
-	case a.hotkeyFor(hotkeyFriendHi):
-		on := !a.d.Prefs.Load().FriendHighlight
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FriendHighlight =
-
-				on
-
-		})
-
-		a.warnLine = "Friend highlights off"
-		if on {
-			a.warnLine = "Friend highlights on"
-		}
-		a.warnAt = time.Now()
 	case a.hotkeyFor(hotkeyExtras):
 		a.toggleExtrasBox()
 	case a.hotkeyFor(hotkeyCharMenu):
@@ -467,7 +447,7 @@ func (a *App) applyAudioVolumes() {
 	// The single music stream may belong to a backgrounded owner tab, so the music channel follows the owner's levels,
 	// or an active tab with music at 0 would silence the owner's stream. See musicOwnerKey.
 	musicMaster, musicVol := a.ownerMusicInputs(master, music)
-	alert := a.d.Prefs.Load().AlertVol // callword/friend ping — independent of SFX, always global
+	alert := a.d.Prefs.Load().AlertVol // callword ping — independent of SFX, always global
 	// Music rides the owner's levels and sfx, blip and alert the active tab's;
 	// call mixChannels once per master domain and take only that domain's channel from each result.
 	mMusic, _, _, _ := mixChannels(musicMaster, musicVol, sfx, blip, alert,

@@ -17,7 +17,7 @@ import (
 const pairPartnersCap = 256
 
 // notePairPartner records or clears a speaker's pair partner from an IC message, for the opt-in player-list chip.
-// Keyed by lowercased character (the MS wire identity, as friends/ignore are).
+// Keyed by lowercased character (the MS wire identity, as ignore is).
 func (a *App) notePairPartner(m *protocol.ChatMessage) {
 	if m == nil {
 		return

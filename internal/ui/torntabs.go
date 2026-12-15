@@ -39,7 +39,6 @@ var tornTabTable = [...]struct {
 	{logTabAreas, "tab:areas", "Areas"},
 	{logTabPlayers, "tab:players", "Players"},
 	{logTabNotes, "tab:notes", "Notes"},
-	{logTabFriends, "tab:friends", "Friends"},
 }
 
 // tornKeyFor returns the classicOv key for a tear-offable tab id, or "" for Log / OOC.
@@ -83,8 +82,6 @@ func tabHideID(tab int) string {
 		return panelTabPlayers
 	case logTabNotes:
 		return panelTabNotes
-	case logTabFriends:
-		return panelTabFriends
 	}
 	return ""
 }
@@ -97,8 +94,8 @@ func (a *App) tabHidden(tab int) bool {
 
 // dockedLogTabs builds the docked tab strip, skipping torn and hidden tabs, as a fixed-size array and the live count.
 // Log is always present; OOC appears only when it is a tab (oocAsTab).
-func (a *App) dockedLogTabs(oocAsTab bool) ([7]dockTab, int32) {
-	var d [7]dockTab
+func (a *App) dockedLogTabs(oocAsTab bool) ([6]dockTab, int32) {
+	var d [6]dockTab
 	n := int32(0)
 	d[n] = dockTab{logTabLog, "Log"} // never tear-offable
 	n++
@@ -122,10 +119,6 @@ func (a *App) dockedLogTabs(oocAsTab bool) ([7]dockTab, int32) {
 		d[n] = dockTab{logTabNotes, "Notes"}
 		n++
 	}
-	if !a.tabTorn(logTabFriends) && !a.tabHidden(logTabFriends) {
-		d[n] = dockTab{logTabFriends, "Friends"}
-		n++
-	}
 	return d, n
 }
 
@@ -140,8 +133,6 @@ func (a *App) drawTabContent(id int, inner sdl.Rect) {
 		a.drawPlayerList(inner)
 	case logTabNotes:
 		a.drawNotesTab(inner)
-	case logTabFriends:
-		a.drawFriendsTab(inner)
 	}
 }
 

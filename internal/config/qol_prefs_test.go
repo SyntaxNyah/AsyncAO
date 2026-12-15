@@ -508,50 +508,6 @@ func TestServerAudioPref(t *testing.T) {
 	}
 }
 
-// TestServerFriendNickColor pins #82: a friend entry parses into name + custom
-// glow colour + personal nickname, the colour stays parseable when a nickname is
-// present, commas are stripped from nicknames (they'd corrupt the comma-separated
-// store), and it all survives a save→reload.
-func TestServerFriendNickColor(t *testing.T) {
-	p, _ := newTestPrefs(t)
-	const key = "wss://example.test/ws"
-	// name=RRGGBB=nick (with a comma in the nick, which must be stripped) + a
-	// nick-only entry (name==nick, default colour) + a plain colour entry.
-	p.SetServerFriends(key, []string{"Phoenix=ff4488=Wright, buddy", "Alice==Allie", "Bob=00ff00"})
-
-	friend, color, nick := p.Load().ServerFriendInfo(key, "phoenix") // case-insensitive
-	if !friend || color != 0xff4488 || nick != "Wright buddy" {
-		t.Fatalf("Phoenix info = %v/%06x/%q, want true/ff4488/\"Wright buddy\" (comma stripped)", friend, color, nick)
-	}
-	if _, c, nk := p.Load().ServerFriendInfo(key, "Alice"); c != -1 || nk != "Allie" {
-		t.Fatalf("Alice info color/nick = %d/%q, want -1/\"Allie\"", c, nk)
-	}
-	if _, c, nk := p.Load().ServerFriendInfo(key, "Bob"); c != 0x00ff00 || nk != "" {
-		t.Fatalf("Bob info color/nick = %06x/%q, want 00ff00/\"\"", c, nk)
-	}
-	// ServerFriendMatch (the 2-return wrapper) still works for colour-only callers.
-	if f, c := p.Load().ServerFriendMatch(key, "Phoenix"); !f || c != 0xff4488 {
-		t.Fatalf("ServerFriendMatch = %v/%06x, want true/ff4488", f, c)
-	}
-
-	path := filepath.Join(t.TempDir(), PrefsFileName)
-	q, err := newWithDebounce(path, testDebounce)
-	if err != nil {
-		t.Fatalf("newWithDebounce: %v", err)
-	}
-	q.SetServerFriends(key, []string{"Mallory=123456=Mal"})
-	if err := q.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	r, err := load(path)
-	if err != nil {
-		t.Fatalf("reload: %v", err)
-	}
-	if f, c, nk := r.Load().ServerFriendInfo(key, "Mallory"); !f || c != 0x123456 || nk != "Mal" {
-		t.Errorf("reloaded = %v/%06x/%q, want true/123456/\"Mal\"", f, c, nk)
-	}
-}
-
 // TestInstantReplayPref pins the rolling clip buffer settings: OFF by default,
 // the window defaults to 60s and clamps to [10s, 1 hour], and both survive
 // save→reload.
@@ -1251,9 +1207,8 @@ func TestQoLPrefRoundTrip(t *testing.T) {
 	})
 
 	// same absent-default-ON pointer — explicit OFF must survive
-	p.Update(func(sn *Settings) { sn.RainbowSprites = true })    // default-OFF plain bool — must survive as true
-	p.Update(func(sn *Settings) { sn.ShowRecordButton = true })  // default-OFF plain bool
-	p.Update(func(sn *Settings) { sn.ShowFriendButton = false }) // default-ON *bool — explicit false must survive
+	p.Update(func(sn *Settings) { sn.RainbowSprites = true })   // default-OFF plain bool — must survive as true
+	p.Update(func(sn *Settings) { sn.ShowRecordButton = true }) // default-OFF plain bool
 	p.Update(func(
 		sn *Settings) {
 
@@ -1359,9 +1314,6 @@ func TestQoLPrefRoundTrip(t *testing.T) {
 	}
 	if q.Load().DragLayout {
 		t.Error("DragLayout=false lost (absent-default ON must not clobber explicit false)")
-	}
-	if q.Load().ShowFriendButton {
-		t.Error("ShowFriendButton=false lost (absent-default ON must not clobber explicit false)")
 	}
 	if !q.Load().DisableFrameLimiter {
 		t.Error("DisableFrameLimiter=true lost across reload")

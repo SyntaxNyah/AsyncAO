@@ -84,7 +84,7 @@ everything in memory and on disk, and renders without allocating.
   and [BUILDING.md](BUILDING.md).
 - **Quality-of-life everything** — a non-blocking **floating Extras box**, a live
   **player list** that groups a `/gas` by area and jumps you there on a click,
-  friend highlights and name colours, instant replay, a scene timeline, sprite
+  name colours, instant replay, a scene timeline, sprite
   preview on hover, custom window size + borderless fullscreen (F11), and much
   more. See [docs/FEATURES.md](docs/FEATURES.md) for the full inventory.
 

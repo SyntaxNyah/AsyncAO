@@ -41,7 +41,6 @@ const (
 	// AsyncAO's own panels, which AO2 has no identifier for; appended for the same reason.
 	elemPlayerList
 	elemNotes
-	elemFriends
 	elemWardrobe
 	themeFontElemCount // array size — keep last
 )
