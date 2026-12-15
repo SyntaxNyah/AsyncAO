@@ -18,5 +18,4 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           go-cache-key-file: .github/workflows/security.yml
-      # v1.7.0 is the last release that builds with Go 1.25.
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

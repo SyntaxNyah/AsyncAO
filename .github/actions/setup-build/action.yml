@@ -117,11 +117,11 @@ runs:
       # The SDL path joins the Go cache key, so a cache whose link flags name another path isn't reused.
       run: mkdir -p .deps && cc --version > .deps/c-compiler-version && echo "sdl=$HOME/sdl" >> .deps/c-compiler-version
     # Last, because the key needs the compiler above. The one place the Go version is
-    # set. A minor version, not go.mod's 1.25.0, so CI gets security patches. Keep the
+    # set. A minor version, not go.mod's exact one, so CI gets security patches. Keep the
     # minor in step with go.mod.
     - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       with:
-        go-version: "1.25"
+        go-version: "1.27"
         cache-dependency-path: |
           go.sum
           .deps/c-compiler-version
