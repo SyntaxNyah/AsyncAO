@@ -4,6 +4,32 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.3.0-rc.4 - 2026-12-15
+
+The fourth test build for v2.3.0. Only players with **Include pre-releases**
+switched on get this update. Restyle and Text FX now travel in a packet of their
+own on servers that support it, and **Restyle now works with pairing**.
+
+### Restyle and Text FX
+- **Restyles now work with pairing.** On servers with MEX, everyone sees your
+  partner in their own Restyle look next to you, not only the one who is
+  speaking, even if they haven't seen your partner speak before.
+- On Akashi and Nyathena servers with **MEX**, your Restyle look and Text FX go in
+  a packet of their own instead of hidden characters in your message. Other
+  clients no longer type them out with blips, and they no longer use up the
+  length limit of a message.
+- Your look now goes with every message there, so someone who joins late sees it
+  right away.
+- On servers without MEX they still travel as hidden characters in the message,
+  so older AsyncAO versions keep seeing them. Settings ▸ General has a switch to
+  stop that; it is on for now.
+- Where neither works, the Restyle box and the FX button say that others won't
+  see it.
+
+### Before you update
+- Akashi and Nyathena need their newest builds for MEX. Until a server is
+  updated, everything works as in rc.3.
+
 ## v2.3.0-rc.3 - 2026-12-15
 
 The third test build for v2.3.0. Only players with **Include pre-releases**
