@@ -223,7 +223,8 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"identity", "showname", "ooc name", "default showname", "force char names", "anti-impersonation",
 		"your profile", "profile", "character profile", "pronouns", "bio", "tagline", "theme song", "card",
 		"display", "behaviour", "behavior", "animation", "reduce motion", "accessibility",
-		"sprite style", "recolour", "recolor", "tint", "glow", "opacity", "hide sprite styles", "hide other",
+		"sprite style", "recolour", "recolor", "tint", "glow", "opacity", "hide sprite styles", "hide other", "mex",
+		"hidden characters",
 		"emote button", "favourite emotes", "favorite emotes", "fav emotes",
 		// The table is scanned in tab order with substring matching, so this tab, with four preview settings,
 		// takes bare "preview"; Theme keeps the qualified "theme preview".
@@ -1052,6 +1053,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		if a.room != nil {
 			a.room.HideSpriteStyles = next
 		}
+	}
+	y += 26
+	inText := a.d.Prefs.Load().StyleInChatText
+	if next := c.Checkbox(pad, y, "On servers without MEX, hide your sprite style and Text FX in the message text (older AsyncAO versions read it; other players may hear extra blips)", inText); next != inText {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.StyleInChatText = next })
 	}
 	y += 26
 	emoteImgs := a.d.Prefs.Load().EmoteButtonImages

@@ -105,6 +105,8 @@ type socket struct {
 
 	// writes holds encoded frames for writeLoop, the only code that writes to or closes the socket.
 	writes chan []byte
+	// writesMu keeps the frames of one queueWrite together.
+	writesMu sync.Mutex
 	// writeErr is set when a write fails; the socket is unusable after that, so later sends fail at once.
 	writeErr atomic.Pointer[error]
 	// keepalive is the CH ping payload carrying the current char id; nil means nothing to send yet.
@@ -252,6 +254,23 @@ func (c *socket) JSONMode() bool { return c.jsonMode.Load() }
 
 // Send queues a packet and never waits on the network; a failed write is reported by later sends and by Err.
 func (c *Conn) Send(p Packet) error {
+	if c.mark != "" && c.hasLeft() {
+		return fmt.Errorf("protocol: sending %s: %w", p.Header, net.ErrClosed)
+	}
+	var err error
+	if p.before != nil {
+		err = c.queueWrite(c.frame(*p.before), c.frame(p))
+	} else {
+		err = c.queueWrite(c.frame(p))
+	}
+	if err != nil {
+		return fmt.Errorf("protocol: sending %s: %w", p.Header, err)
+	}
+	return nil
+}
+
+// frame is a packet as it goes over the connection, with the mark of this player.
+func (c *Conn) frame(p Packet) []byte {
 	mode := aolib.WireFanta
 	if c.jsonMode.Load() {
 		mode = aolib.WireJSON
@@ -262,15 +281,9 @@ func (c *Conn) Send(p Packet) error {
 		raw = []byte(p.String())
 	}
 	if c.mark != "" {
-		if c.hasLeft() {
-			return fmt.Errorf("protocol: sending %s: %w", p.Header, net.ErrClosed)
-		}
 		raw = append([]byte(c.mark), raw...)
 	}
-	if err := c.queueWrite(raw); err != nil {
-		return fmt.Errorf("protocol: sending %s: %w", p.Header, err)
-	}
-	return nil
+	return raw
 }
 
 // encode serializes typed forms through aolib, custom headers (GP) by codec, and the rest as Fanta.
@@ -289,8 +302,11 @@ func (c *socket) encode(p Packet, mode aolib.WireMode) ([]byte, error) {
 	return []byte(p.String()), nil
 }
 
-// queueWrite hands one encoded frame to writeLoop without blocking; a full queue ends the connection.
-func (c *socket) queueWrite(raw []byte) error {
+// queueWrite hands encoded frames to writeLoop without blocking, with no other frame between them; a full queue ends the
+// connection.
+func (c *socket) queueWrite(frames ...[]byte) error {
+	c.writesMu.Lock()
+	defer c.writesMu.Unlock()
 	if p := c.writeErr.Load(); p != nil {
 		return *p
 	}
@@ -299,14 +315,16 @@ func (c *socket) queueWrite(raw []byte) error {
 		return net.ErrClosed
 	default:
 	}
-	select {
-	case c.writes <- raw:
-		return nil
-	default:
-		c.readErr.CompareAndSwap(nil, &errWriteQueueFull)
-		c.close()
-		return errWriteQueueFull
+	for _, raw := range frames {
+		select {
+		case c.writes <- raw:
+		default:
+			c.readErr.CompareAndSwap(nil, &errWriteQueueFull)
+			c.close()
+			return errWriteQueueFull
+		}
 	}
+	return nil
 }
 
 // writeLoop keeps a stalled socket off every other thread. A failed write leaves the socket unusable: closing it ends

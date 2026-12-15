@@ -88,6 +88,9 @@ const (
 const UnpairedCharID = -1
 
 // ChatMessage is a fully parsed incoming MS packet.
+// HeaderMessageExtras is MEX: the look and the text effects of the next MS (docs/PROTOCOL.md).
+const HeaderMessageExtras = "MEX"
+
 type ChatMessage struct {
 	DeskMod      int
 	PreEmote     string
@@ -122,6 +125,13 @@ type ChatMessage struct {
 
 	// Additional is the group roster (additional_chars), set only when a group member speaks.
 	Additional []GroupPairMember
+
+	// HasMEX says that the server sends the looks and text effects of messages with a MEX, so "" means none. Without
+	// it, they may be hidden characters in Message.
+	HasMEX      bool   `json:",omitempty"`
+	Look        string `json:",omitempty"`
+	TextEffects string `json:",omitempty"`
+	PartnerLook string `json:",omitempty"`
 }
 
 // ParseMS mirrors AO2-Client chatmessage_enqueue/unpack_chatmessage: fields past MSMinimum need
@@ -263,6 +273,10 @@ type OutgoingMS struct {
 	Blipname string
 	Slide    bool
 
+	// Look and TextEffects go in front of the message as a MEX, on a server that has it.
+	Look        string
+	TextEffects string
+
 	// KFOCompat fills frame and effect fields as AO2-Client does; KFO-Server's validator rejects empty STR values.
 	KFOCompat bool
 }
@@ -364,6 +378,10 @@ func (o OutgoingMS) Packet(features FeatureSet) Packet {
 	p := NewPacket("MS", o.Fields(features)...)
 	typed := o.ToAolibMSToServer(features)
 	p.typed = &typed
+	if features.Has(FeatureMessageExtras) && (o.Look != "" || o.TextEffects != "") {
+		mex := NewPacket(HeaderMessageExtras, o.Look, o.TextEffects)
+		p.before = &mex
+	}
 	return p
 }
 

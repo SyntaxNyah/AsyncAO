@@ -50,6 +50,8 @@ type Packet struct {
 	typed aolib.Outgoing
 	// added is the player an AP answer brought (see AddPlayer).
 	added *Conn
+	// before goes out directly in front of this packet, with nothing in between.
+	before *Packet
 }
 
 // NewPacket builds a packet from a header and raw (unescaped) fields.

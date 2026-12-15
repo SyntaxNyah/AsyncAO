@@ -888,6 +888,30 @@ func isNoSpaceRune(r rune) bool {
 		unicode.Is(unicode.Hangul, r)
 }
 
+// lookOf returns the speaker's style, the text without hidden characters and the spans over what shows of it.
+func (c *Courtroom) lookOf(msg *protocol.ChatMessage) (style SpriteStyle, text string, effects []TextEffectSpan) {
+	style, text = DecodeSpriteStyle(msg.Message)
+	if msg.HasMEX {
+		return ParseLook(msg.Look), text, DisplaySpans(text, ReadTextEffects(msg.TextEffects, text))
+	}
+	// Without MEX a style comes only when it changes: remember it, else reuse the last one.
+	if HasStyleMarker(msg.Message) {
+		c.rememberStyle(msg.CharID, style)
+	} else {
+		style = c.RecalledStyle(msg.CharID)
+	}
+	effects, _ = DecodeEffectsMarker(msg.Message)
+	return style, text, effects
+}
+
+// partnerStyle is the look of the speaker's partner.
+func (c *Courtroom) partnerStyle(msg *protocol.ChatMessage) SpriteStyle {
+	if msg.HasMEX {
+		return ParseLook(msg.PartnerLook)
+	}
+	return c.RecalledStyle(msg.Pair.CharID)
+}
+
 func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 	// Last moment to report a one-shot as ended by this cause (unpack_chatmessage resets anim_state to 0).
 	c.endPreanim(PreanimEndNewMessage)
@@ -903,19 +927,10 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 		return
 	}
 	// Never mutate msg.Message: the recording shares that pointer and a replay re-decodes the marker.
-	style, clean := DecodeSpriteStyle(msg.Message)
+	style, clean, effects := c.lookOf(msg)
 	c.currentText = clean
-	// Sent only on change: remember it, else reuse the last style. A profile-only message must not read as a clear.
-	if HasStyleMarker(msg.Message) {
-		c.rememberStyle(msg.CharID, style)
-	} else {
-		style = c.RecalledStyle(msg.CharID)
-	}
 	// Animated-text spans are per-message, kept until the text shows (startTalking).
-	c.pendingEffects = c.pendingEffects[:0]
-	if spans, ok := DecodeEffectsMarker(msg.Message); ok {
-		c.pendingEffects = append(c.pendingEffects, spans...)
-	}
+	c.pendingEffects = append(c.pendingEffects[:0], effects...)
 	// Strip "~~" and realign effect spans before the blankpost test, emote expansion and reveal.
 	c.applyCenterPrefix()
 	// Expand only with no effect spans, as substitution shifts rune counts. Must run after the pendingEffects decode
@@ -1068,9 +1083,8 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 			OffsetX:  msg.Pair.OffsetX,
 			OffsetY:  msg.Pair.OffsetY,
 			Visible:  true,
-			// The wire carries no partner style, so recall it by char id; a negative id gets the zero style.
-			Style:   c.filterStyleForViewer(c.RecalledStyle(msg.Pair.CharID)),
-			Scaling: c.scalingFor(msg.Pair.Name),
+			Style:    c.filterStyleForViewer(c.partnerStyle(msg)),
+			Scaling:  c.scalingFor(msg.Pair.Name),
 		}
 	} else {
 		c.Scene.Pair = SpriteLayer{}
@@ -1183,31 +1197,22 @@ func (c *Courtroom) beginCaughtUp(msg *protocol.ChatMessage) {
 	c.Scene.ShoutFallbackBase = ""
 	c.Scene.ShownameText = c.displayName(msg)
 	c.Scene.TextColor = msg.TextColor
-	caStyle, caClean := DecodeSpriteStyle(msg.Message) // strip the style marker (catch-up never redraws the sprite)
-	c.currentText = caClean
+	_, clean, effects := c.lookOf(msg) // catch-up never redraws the sprite
+	c.currentText = clean
 	// Strip "~~" so the flash doesn't show it.
 	if c.Scene.Centered = strings.HasPrefix(c.currentText, "~~"); c.Scene.Centered {
 		c.currentText = c.currentText[2:]
 	}
 	// Mirror begin()'s expansion so the flash agrees with the IC log; none with effect spans.
-	if c.Env != nil {
-		if _, hasEffects := DecodeEffectsMarker(msg.Message); !hasEffects {
-			c.currentText = ExpandInlineEmotes(c.currentText, c.Env.InlineEmote)
-		}
-	}
-	if HasStyleMarker(msg.Message) {
-		c.rememberStyle(msg.CharID, caStyle) // keep the per-speaker style memory consistent through a catch-up
+	if c.Env != nil && len(effects) == 0 {
+		c.currentText = ExpandInlineEmotes(c.currentText, c.Env.InlineEmote)
 	}
 	c.Typewriter.Start(c.currentText)
 	c.Typewriter.SkipToEnd()
 	c.Scene.MessageText = c.Typewriter.Text()
 	c.Scene.MessageRaw = c.currentText
 	c.Scene.MessageStyles = append(c.Scene.MessageStyles[:0], c.Typewriter.Styles()...)
-	if spans, ok := DecodeEffectsMarker(msg.Message); ok { // #M5 spans (one-frame flash still shows them)
-		c.Scene.MessageEffects = append(c.Scene.MessageEffects[:0], spans...)
-	} else {
-		c.Scene.MessageEffects = c.Scene.MessageEffects[:0]
-	}
+	c.Scene.MessageEffects = append(c.Scene.MessageEffects[:0], effects...) // the one-frame flash still shows them
 	c.Scene.VisibleRunes = c.Typewriter.Visible()
 	// Same blankpost rule as begin(); this path skips it.
 	c.Scene.IsBlankPost = strings.TrimSpace(c.Scene.MessageText) == ""

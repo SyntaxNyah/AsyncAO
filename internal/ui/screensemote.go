@@ -1020,13 +1020,16 @@ func (a *App) sendIC() {
 		customRGB = a.icCustomRGB
 	}
 	text, msgColor := funColor(text, a.icColor, a.icExtColor-1, customRGB, a.d.Prefs.Load().RainbowMessages, a.d.Prefs.Load().RandomMessageColor, rand.IntN(render.TextColorCount))
-	// Sprite style: invisible zero-width marker at the end, so a server length limit only drops the style. On change:
-	// other clients typewriter the invisible run and blip per character, so a marker on every message is audible.
+	// The style and the effects go in a MEX. Servers without it get them as hidden characters at the end of the text
+	// if the player wants that: only on change for the style, as other clients blip for each hidden character.
 	curStyle := a.mySpriteStyle()
-	if marker := curStyle.EncodeChangeMarker(a.lastSentStyle); marker != "" {
-		text += marker
+	mex, hidden := a.styleTravels()
+	if hidden {
+		text += curStyle.EncodeChangeMarker(a.lastSentStyle)
+		a.lastSentStyle = curStyle
+	} else {
+		a.lastSentStyle = courtroom.SpriteStyle{} // so the style goes out again once hidden characters are back
 	}
-	a.lastSentStyle = curStyle
 	// The additive prepend below shifts visible runes right by one but spans were indexed without it, so shift before
 	// EncodeEffectsMarker bakes them. Same predicate as the prepend; the first visible rune is unchanged until there.
 	if a.icAdditive && courtroom.AdditiveWantsLeadingSpace(text) {
@@ -1035,23 +1038,29 @@ func (a *App) sendIC() {
 		}
 	}
 	// Effect spans: same channel, appended last; unlike the style they belong to this message only.
-	if marker := courtroom.EncodeEffectsMarker(effectSpans); marker != "" {
-		text += marker
+	if hidden {
+		text += courtroom.EncodeEffectsMarker(effectSpans)
 	}
 	// AO2 additive parity (courtroom.cpp:2320-2326, 6563-6573): prepend the separating space at packet build, not the
 	// field, so a.icInput stays clean. Applied last: markers ride the tail, and the helper sees past funColor markup.
 	if a.icAdditive {
 		text = courtroom.AdditiveOutgoingLeadingSpace(text)
 	}
+	look, textEffects := "", ""
+	if mex {
+		look, textEffects = curStyle.Look(), courtroom.WriteTextEffects(text, courtroom.SentSpans(text, effectSpans))
+	}
 	out := protocol.OutgoingMS{
-		DeskMod:    emote.DeskMod,      // the emote's char.ini desk_mod (was hardcoded 1, so no-desk emotes never hid the desk)
-		PreEmote:   preEmote,           // blanked by the sfx_on_idle promotion above, else the emote's own
-		CharName:   a.activeCharName(), // iniswap: the wire carries the custom folder
-		Emote:      emote.Anim,
-		Message:    text,
-		SFXName:    sfxName,
-		SFXDelay:   sfxDelay, // zeroed by the sfx_on_idle promotion above, else the emote's own
-		LoopingSFX: emote.SFXLoop,
+		Look:        look,
+		TextEffects: textEffects,
+		DeskMod:     emote.DeskMod,      // the emote's char.ini desk_mod (was hardcoded 1, so no-desk emotes never hid the desk)
+		PreEmote:    preEmote,           // blanked by the sfx_on_idle promotion above, else the emote's own
+		CharName:    a.activeCharName(), // iniswap: the wire carries the custom folder
+		Emote:       emote.Anim,
+		Message:     text,
+		SFXName:     sfxName,
+		SFXDelay:    sfxDelay, // zeroed by the sfx_on_idle promotion above, else the emote's own
+		LoopingSFX:  emote.SFXLoop,
 		// char.ini [<emote>_Frame*] in AO2's wire format; an IC-bar SFX pick leaves the per-frame map alone, like AO2.
 		FrameShake:   emote.FrameShake,
 		FrameRealize: emote.FrameRealize,

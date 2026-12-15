@@ -392,9 +392,13 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	noteW := r.W - styleBoxPad*2
 	c.LabelClipped(x, y, noteW, "Restyle YOUR own character live.", ColTextDim)
 	y += 16
-	c.LabelClipped(x, y, noteW, "Other AsyncAO players see your colours;", ColTextDim)
+	seen, notSeen, col := "Other AsyncAO players see your colours;", "AO2 / webAO see a normal character.", ColTextDim
+	if a.styleTravelNote() != "" {
+		seen, notSeen, col = "This server has no MEX: others don't see it.", "Settings can hide it in the text instead.", ColAccent
+	}
+	c.LabelClipped(x, y, noteW, seen, col)
 	y += 15
-	c.LabelClipped(x, y, noteW, "AO2 / webAO see a normal character.", ColTextDim)
+	c.LabelClipped(x, y, noteW, notSeen, col)
 	y += 19
 
 	// Live preview: the selected emote over the position background, through the real stage path.

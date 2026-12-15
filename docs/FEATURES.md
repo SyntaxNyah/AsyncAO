@@ -462,14 +462,13 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   floored so nobody can post an invisible sprite), **neon glow**, and **wobble /
   spin** — and **every other AsyncAO player sees it on your sprite**, while
   **AO2 / webAO see a normal, unstyled character** (and unaffected chat text). The
-  style rides as an **invisible zero-width marker** appended to your message text
-  (`internal/courtroom/spritestyle.go`): the message-text field is the only
-  channel that survives an arbitrary server to other clients (the same reason
-  `\cN` colours ride there), and zero-width keeps standard clients truly
-  unaffected — a 5-byte payload (R,G,B,opacity,flags) with a **benign failure
-  mode** (a server that mangles it just yields no style, never a corrupted
-  message). It's decoded + stripped before the typewriter, blankpost test, IC log,
-  and callword matcher, so the visible text is always clean. The renderer reuses
+  style goes in a **`MEX` packet** right before your message, on servers with
+  `message_extras` (Akashi, Nyathena; format in `docs/PROTOCOL.md`,
+  `internal/courtroom/messageextras.go`). On other servers nobody else sees it,
+  unless **Settings → General** turns on hiding it as **invisible zero-width
+  characters** in the message text, the way older versions did
+  (`internal/courtroom/spritestyle.go`); those are taken out before the typewriter,
+  blankpost test, IC log and callword matcher, so the visible text stays clean. The renderer reuses
   the **exact same** `SetColorMod` / `SetAlphaMod` / `BLENDMODE_ADD` bracket
   per-layer, so a received style is **0-alloc** (pinned by
   `TestTransmittedSpriteStyleZeroAlloc`) and an unstyled sprite is byte-identical.
@@ -493,11 +492,10 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   emoji button → Text FX strip** (wraps your whole message), or per-word with
   inline **`[shake]…[/shake]` / `[wave]…[/wave]` / `[rainbow]…[/rainbow]`** markup.
   Every other AsyncAO player sees the animation; **AO2 / webAO see the plain
-  message** — the markup is stripped before send and the effect spans ride an
-  **invisible zero-width frame** on the same channel as the sprite style / profile
-  / status (told apart by a magic byte, so the four coexist on one message). The
-  span indices align with the receiver's visible text because the effect tags and
-  `\cN` chat markup use disjoint characters (the two strips commute). **Performance:
+  message** — the markup is stripped before send and the effect spans go in the
+  same `MEX` as the sprite style, counted over the text as sent (color codes
+  included). Without `MEX` they go nowhere, or in an invisible zero-width frame
+  when the setting for that is on. **Performance:
   plain messages are byte-identical to before** — only a message that actually
   carries effects takes the per-glyph path, which renders each glyph to a **white
   texture once** and then **displaces + tints it per frame** with cheap scalar

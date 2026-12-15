@@ -28,6 +28,7 @@ const (
 	FeatureCommandPackets   = "command_packets" // Akashi extension: commands as packets (CMD) and their list (CML)
 	FeatureSeveralPlayers   = "several_players" // Akashi extension: more players on one connection (AP, RP)
 	FeatureSettingsList     = "settings_list"   // Akashi extension: settings of areas, the server and plugins (STL)
+	FeatureMessageExtras    = "message_extras"  // Akashi and Nyathena: looks and text effects of messages (MEX)
 )
 
 // FeatureSet is the set of features a server advertised.

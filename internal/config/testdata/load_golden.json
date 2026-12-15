@@ -903,6 +903,7 @@
       "stickyPreanims": true,
       "stickySounds": true,
       "streamerMode": true,
+      "styleInChatText": true,
       "stylePresets": [
         {
           "color": 1,
@@ -1475,6 +1476,7 @@
       "stickyPreanims": true,
       "stickySounds": true,
       "streamerMode": true,
+      "styleInChatText": true,
       "stylePresets": [
         {
           "color": 1,

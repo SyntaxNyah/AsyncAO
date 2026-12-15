@@ -177,6 +177,7 @@
     }
   ],
   "hideSpriteStyles": true,
+  "styleInChatText": true,
   "hideCommandHints": true,
   "validateTLSCerts": true,
   "assetOrigin": "v501",

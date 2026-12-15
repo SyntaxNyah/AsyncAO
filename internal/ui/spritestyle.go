@@ -3,10 +3,11 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
-// Sprite Style: a recolour, opacity, glow and motion for your own character, carried invisibly in the message text so
-// AsyncAO players see it while AO2/webAO see a normal character. Sticky (config), appended in sendIC.
+// Sprite Style: a recolour, opacity, glow and motion for your own character, sent with each message in a MEX so AsyncAO
+// players see it while AO2/webAO see a normal character. Sticky (config), sent in sendIC.
 
 // styleFromPref converts the saved pref to the courtroom value; config can't import courtroom.
 func styleFromPref(p config.SpriteStylePref) courtroom.SpriteStyle {
@@ -47,6 +48,24 @@ func (a *App) mySpriteStyle() courtroom.SpriteStyle {
 }
 
 func (a *App) openSpriteStyle() { a.showStyleBox = !a.showStyleBox }
+
+// styleTravels says how others get the sprite style and text effects: with a MEX, or as hidden characters in the
+// message on a server without it if the player wants that. Neither means only this player sees them.
+func (a *App) styleTravels() (mex, hidden bool) {
+	if a.sess == nil {
+		return false, false
+	}
+	mex = a.sess.Features.Has(protocol.FeatureMessageExtras)
+	return mex, !mex && a.d.Prefs.Load().StyleInChatText
+}
+
+// styleTravelNote is a line for the Restyle and Text FX places when others won't see them.
+func (a *App) styleTravelNote() string {
+	if mex, hidden := a.styleTravels(); mex || hidden || a.sess == nil {
+		return ""
+	}
+	return "This server has no MEX, so others don't see it (Settings can hide it in the text)."
+}
 
 // spriteStylePresets are the picker's quick tint swatches.
 var spriteStylePresets = []struct {

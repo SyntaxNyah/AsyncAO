@@ -250,8 +250,8 @@ a tab of its own beside the tabs of other servers.
 
 ## Sprite look and animated text (`message_extras`)
 
-**Akashi and Nyathena have it, AsyncAO does not use it yet.** `MEX` carries what AsyncAO
-used to hide as invisible characters in the chat text. `MS` stays as it is.
+Akashi, Nyathena and AsyncAO have it. `MEX` carries what AsyncAO used to hide as
+invisible characters in the chat text. `MS` stays as it is.
 
 | Client → server | Server → client |
 |---|---|
@@ -307,9 +307,10 @@ sparkle`.
 - `MEX` has this form on JSON connections too.
 - A `MEX` and the `MS` after it count as one packet for the rate limit.
 
-Without `message_extras` in `FL`, AsyncAO sends neither the look nor the effects.
-Invisible characters from older AsyncAO versions are taken out of the text and
-ignored; only recordings still show them.
+With `message_extras` in `FL`, AsyncAO uses only `MEX`: invisible characters in the
+text are taken out and ignored. Without it, AsyncAO sends neither the look nor the
+effects, unless the player turns on the setting that hides them in the text as older
+versions did; it reads such characters from others there.
 
 ## MS — in-character message
 

@@ -335,6 +335,8 @@ func (s *Session) touchPlayer(id int) *LivePlayer {
 // Session reduces server packets to state, replies and UI events; it owns no goroutines.
 type Session struct {
 	send func(protocol.Packet) error
+	// extras are the values of a MEX, for the packet right after it.
+	extras []string
 
 	HDID     string
 	PlayerID int
@@ -440,6 +442,9 @@ func (s *Session) becomeReady() []Event {
 	s.phase = PhaseReady
 	if s.Features.Has(protocol.FeatureCommandPackets) {
 		s.reply(protocol.NewPacket(headerCommandList)) // from here on the server sends every change by itself
+	}
+	if s.Features.Has(protocol.FeatureMessageExtras) {
+		s.reply(protocol.NewPacket(protocol.HeaderMessageExtras)) // the looks of other players' messages
 	}
 	return []Event{{Kind: EventReady}}
 }
@@ -677,6 +682,31 @@ func (s *Session) handleTyped(t aolib.Outgoing) (ev []Event, ok bool) {
 
 // HandlePacket reduces one server packet into state + events.
 func (s *Session) HandlePacket(p protocol.Packet) []Event {
+	extras := s.extras
+	s.extras = nil // a MEX counts only for the packet right after it
+	if p.Header == protocol.HeaderMessageExtras {
+		s.extras = p.Fields
+		return nil
+	}
+	evs := s.handlePacket(p)
+	if len(evs) == 1 && evs[0].Kind == EventMessage && s.Features.Has(protocol.FeatureMessageExtras) {
+		const look, textEffects, partnerLook = 0, 1, 2
+		msg := evs[0].Message
+		msg.HasMEX = true
+		if len(extras) > partnerLook {
+			msg.PartnerLook = extras[partnerLook]
+		}
+		if len(extras) > textEffects {
+			msg.TextEffects = extras[textEffects]
+		}
+		if len(extras) > look {
+			msg.Look = extras[look]
+		}
+	}
+	return evs
+}
+
+func (s *Session) handlePacket(p protocol.Packet) []Event {
 	if typed := p.Typed(); typed != nil {
 		if ev, ok := s.handleTyped(typed); ok {
 			return ev

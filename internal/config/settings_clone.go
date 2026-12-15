@@ -416,7 +416,7 @@ func (s *Settings) equal(o *Settings) bool {
 			return false
 		}
 	}
-	if s.HideSpriteStyles != o.HideSpriteStyles {
+	if s.HideSpriteStyles != o.HideSpriteStyles || s.StyleInChatText != o.StyleInChatText {
 		return false
 	}
 	if s.PopupsInWindows != o.PopupsInWindows || !maps.Equal(s.Popups, o.Popups) {

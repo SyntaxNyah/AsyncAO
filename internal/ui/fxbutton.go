@@ -48,7 +48,11 @@ func (a *App) fxButton(r sdl.Rect) {
 	if c.ButtonCol(r, label, ColPanel, ColPanelHi, border, txt) {
 		a.showFxPicker = !a.showFxPicker
 	}
-	c.Tooltip(r, "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline.")
+	tip := "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline."
+	if note := a.styleTravelNote(); note != "" {
+		tip += " " + note
+	}
+	c.Tooltip(r, tip)
 }
 
 func icEffectLabel(e uint8) string {
