@@ -349,11 +349,11 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 			case 0:
 				a.ward.show = true
 			case 1:
-				a.showJukebox = true
+				a.activeScreen().showJukebox = true
 			case 2:
-				a.bgPick.show = true
+				a.activeScreen().bgPick.show = true
 			case 3:
-				a.showSfxBrowser = true
+				a.activeScreen().showSfxBrowser = true
 			default:
 				t.Fatalf("courtroomModals grew to %d entries — extend this switch", len(courtroomModals))
 			}
@@ -437,11 +437,11 @@ func TestCourtroomModalUpMatchesDraw(t *testing.T) {
 	// blockingCourtPopup is a DIFFERENT question and must not be mistaken for this
 	// one: it adds classicEdit. Pinned so a future "just reuse it" refactor has to
 	// confront that.
-	a.showSfxBrowser = true
+	a.activeScreen().showSfxBrowser = true
 	if !a.courtroomModalUp() {
 		t.Error("the SFX browser IS in the return-to-top modal set (drawCourtroomModals draws it)")
 	}
-	a.showSfxBrowser = false
+	a.activeScreen().showSfxBrowser = false
 	a.classicEdit = true
 	if a.courtroomModalUp() {
 		t.Error("the layout editor is not a return-to-top modal, though blockingCourtPopup counts it")

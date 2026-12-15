@@ -229,7 +229,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	a.latchTabStripPaint()
 	a.pollCharINI()
 	a.pollBackgroundDesigns()
-	if a.room == nil || a.sess == nil {
+	if a.activeState().room == nil || a.activeState().sess == nil {
 		if a.classicEdit {
 			a.stopClassicEdit() // session dropped mid-edit — release the fence so the lobby isn't stuck
 		}
@@ -287,7 +287,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// reset.
 	vp := a.slotRect(slotViewport, vpDef, w, h)
 	// Black shows only where the background leaves the stage uncovered; a zoomed camera can pan past the art.
-	if a.vpZoom > 1 || a.d.Viewport == nil || !a.d.Viewport.CoversStage(a.renderScene(), vp) {
+	if a.activeScreen().vpZoom > 1 || a.d.Viewport == nil || !a.d.Viewport.CoversStage(a.renderScene(), vp) {
 		c.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	}
 	a.renderViewportZoomed(vp)
@@ -296,7 +296,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// Camera input first; sprite drag only at 1×, because zoomed hit rects would be wrong.
 	chatBandH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
 	a.handleViewportZoom(vp, c.mouseY >= vp.Y+vp.H-chatBandH)
-	if a.vpZoom <= 1 {
+	if a.activeScreen().vpZoom <= 1 {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
 	}
@@ -402,9 +402,9 @@ type courtroomModal struct {
 // ends the courtroom pass, so non-blocking panels belong in drawFloatingPanels instead.
 var courtroomModals = []courtroomModal{
 	{func(a *App) bool { return a.ward.show }, (*App).drawWardrobePanel, (*App).closeWardrobe},
-	{func(a *App) bool { return a.showJukebox }, (*App).drawJukeboxPanel, (*App).closeJukebox},
-	{func(a *App) bool { return a.bgPick.show }, (*App).drawBgPanel, func(a *App) { a.bgPick.show = false }},
-	{func(a *App) bool { return a.showSfxBrowser }, (*App).drawSfxBrowser, func(a *App) { a.showSfxBrowser = false }}, // #12 SFX Browser (preview + favourites)
+	{func(a *App) bool { return a.activeScreen().showJukebox }, (*App).drawJukeboxPanel, (*App).closeJukebox},
+	{func(a *App) bool { return a.activeScreen().bgPick.show }, (*App).drawBgPanel, func(a *App) { a.activeScreen().bgPick.show = false }},
+	{func(a *App) bool { return a.activeScreen().showSfxBrowser }, (*App).drawSfxBrowser, func(a *App) { a.activeScreen().showSfxBrowser = false }}, // #12 SFX Browser (preview + favourites)
 }
 
 // closeCourtroomModals shuts every popup in the table; both layout editors call it as they arm.
@@ -448,9 +448,9 @@ func (a *App) drawCourtroomModals(w, h int32) bool {
 // sprite drag so a grab on the edge wins. Past the height clamp the edge stops tracking the mouse.
 func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	c := a.ctx
-	if !a.d.Prefs.Load().DragLayout || a.vpZoom > 1 || a.courtModalOpen() || a.viewportOverridden() { // off, zoomed, a blocking popup, or the stage has an editor size override (the divider would change the now-shadowed vpPct)
-		a.dragVpDivider = false
-		a.dividerPrevDwn = c.mouseDown
+	if !a.d.Prefs.Load().DragLayout || a.activeScreen().vpZoom > 1 || a.courtModalOpen() || a.viewportOverridden() { // off, zoomed, a blocking popup, or the stage has an editor size override (the divider would change the now-shadowed vpPct)
+		a.activeScreen().dragVpDivider = false
+		a.activeScreen().dividerPrevDwn = c.mouseDown
 		return
 	}
 	handle := sdl.Rect{X: vp.X + vp.W - 4, Y: vp.Y, W: 12, H: vp.H}
@@ -459,23 +459,23 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	if hot {
 		c.cursor = sdl.CursorResizeWidth
 	}
-	if hot || a.dragVpDivider {
+	if hot || a.activeScreen().dragVpDivider {
 		grip = ColAccent
 	}
 	c.Fill(sdl.Rect{X: vp.X + vp.W - 1, Y: vp.Y + vp.H/2 - 24, W: 3, H: 48}, grip) // a subtle edge grip
-	pressed := c.mouseDown && !a.dividerPrevDwn
-	a.dividerPrevDwn = c.mouseDown
+	pressed := c.mouseDown && !a.activeScreen().dividerPrevDwn
+	a.activeScreen().dividerPrevDwn = c.mouseDown
 	if pressed && hot {
-		a.dragVpDivider = true
+		a.activeScreen().dragVpDivider = true
 	}
 	if !c.mouseDown {
-		if a.dragVpDivider {
+		if a.activeScreen().dragVpDivider {
 			a.saveLayout() // persist the new width on release
 		}
-		a.dragVpDivider = false
+		a.activeScreen().dragVpDivider = false
 		return
 	}
-	if a.dragVpDivider && w > 0 {
+	if a.activeScreen().dragVpDivider && w > 0 {
 		// Grabbing the edge takes control from an exact-px pin, or the drag would silently do nothing.
 		if a.d.Prefs.Load().ViewportExactW != 0 {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ViewportExactW = 0 })
@@ -507,18 +507,18 @@ func (a *App) spriteHitRect(vp sdl.Rect, layer *scene.SpriteLayer) (sdl.Rect, bo
 // handleSpriteDrag repositions a sprite client-side; the override, keyed by character, wins over server positions. Math
 // runs on press and drag edges only.
 func (a *App) handleSpriteDrag(vp sdl.Rect) {
-	if a.dragVpDivider || a.courtModalOpen() {
+	if a.activeScreen().dragVpDivider || a.courtModalOpen() {
 		return // the resize divider owns this press, or a blocking popup fences the stage
 	}
 	if !a.d.Prefs.Load().SpriteMoveOn {
 		return // opt-in (Settings → General); off by default so stray clicks can't nudge sprites
 	}
 	c := a.ctx
-	sc := &a.room.Scene
-	pressed := c.mouseDown && !a.prevDown
-	a.prevDown = c.mouseDown
+	sc := &a.activeState().room.Scene
+	pressed := c.mouseDown && !a.activeScreen().prevDown
+	a.activeScreen().prevDown = c.mouseDown
 	if !c.mouseDown {
-		a.dragName = "" // release keeps the override, ends the drag
+		a.activeScreen().dragName = "" // release keeps the override, ends the drag
 	}
 
 	// Front-most first, matching render z-order; the chat box area belongs to the text.
@@ -529,34 +529,34 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
 
-	if pressed && c.hovering(vp) && !inChatBox && a.dragName == "" {
+	if pressed && c.hovering(vp) && !inChatBox && a.activeScreen().dragName == "" {
 		for _, layer := range layers {
 			if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) && layer.Name != "" {
-				if _, have := a.spriteOv[strings.ToLower(layer.Name)]; !have && len(a.spriteOv) >= spriteOvCap {
+				if _, have := a.activeScreen().spriteOv[strings.ToLower(layer.Name)]; !have && len(a.activeScreen().spriteOv) >= spriteOvCap {
 					break // table full; never unbounded
 				}
-				a.dragName = strings.ToLower(layer.Name)
-				a.dragStart = [2]int32{c.mouseX, c.mouseY}
-				a.dragBase = [2]int{layer.OffsetX, layer.OffsetY}
+				a.activeScreen().dragName = strings.ToLower(layer.Name)
+				a.activeScreen().dragStart = [2]int32{c.mouseX, c.mouseY}
+				a.activeScreen().dragBase = [2]int{layer.OffsetX, layer.OffsetY}
 				break
 			}
 		}
 	}
 
-	if a.dragName != "" && c.mouseDown && vp.W > 0 && vp.H > 0 {
-		dx := int(c.mouseX-a.dragStart[0]) * 100 / int(vp.W)
-		dy := int(c.mouseY-a.dragStart[1]) * 100 / int(vp.H)
-		a.spriteOv[a.dragName] = [2]int{
-			clampOffset(a.dragBase[0] + dx),
-			clampOffset(a.dragBase[1] + dy),
+	if a.activeScreen().dragName != "" && c.mouseDown && vp.W > 0 && vp.H > 0 {
+		dx := int(c.mouseX-a.activeScreen().dragStart[0]) * 100 / int(vp.W)
+		dy := int(c.mouseY-a.activeScreen().dragStart[1]) * 100 / int(vp.H)
+		a.activeScreen().spriteOv[a.activeScreen().dragName] = [2]int{
+			clampOffset(a.activeScreen().dragBase[0] + dx),
+			clampOffset(a.activeScreen().dragBase[1] + dy),
 		}
 	}
 
 	// Right-click drops the move override, only when right-click-to-hide is off so the two don't both fire.
-	if c.rightClicked && !a.d.Prefs.Load().RightClickHideSprite && len(a.spriteOv) > 0 && c.hovering(vp) && !inChatBox {
+	if c.rightClicked && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.hovering(vp) && !inChatBox {
 		for _, layer := range layers {
 			if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) {
-				delete(a.spriteOv, strings.ToLower(layer.Name))
+				delete(a.activeScreen().spriteOv, strings.ToLower(layer.Name))
 				break
 			}
 		}
@@ -571,7 +571,7 @@ func (a *App) requestDisconnect() {
 		a.Disconnect()
 		return
 	}
-	a.confirmDisconnect = true
+	a.activeScreen().confirmDisconnect = true
 }
 
 // drawDisconnectConfirm paints the confirm modal, top-level so it works from any Disconnect button.
@@ -584,7 +584,7 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 	c.Border(m, ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", ColText)
 	question := "Yes will disconnect you from the server (you'll return to the lobby)."
-	if a.endsOtherPlayers(a.conn, a.playerID) {
+	if a.endsOtherPlayers(a.activeState().conn, a.activeState().playerID) {
 		question = "This also ends your other players on this connection."
 	}
 	c.Label(m.X+pad, m.Y+50, question, ColText)
@@ -604,13 +604,13 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 
 	}
 	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, disconnect") {
-		a.confirmDisconnect = false
+		a.activeScreen().confirmDisconnect = false
 		a.deliberateClose = true // user confirmed leaving — suppress auto-reconnect on this teardown (#1)
 		a.Disconnect()
 		return
 	}
 	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.confirmDisconnect = false
+		a.activeScreen().confirmDisconnect = false
 	}
 }
 
@@ -618,7 +618,7 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 // their screen, so the copy must not say "return to the lobby".
 func (a *App) drawCloseTabConfirm(w, h int32) {
 	c := a.ctx
-	t := a.pendingCloseTab
+	t := a.activeScreen().pendingCloseTab
 	if t == nil {
 		return // defensive: the outer guard only draws this while pending
 	}
@@ -660,7 +660,7 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		return
 	}
 	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.pendingCloseTab = nil
+		a.activeScreen().pendingCloseTab = nil
 	}
 }
 
@@ -734,21 +734,21 @@ func (a *App) drawQuitConfirm(w, h int32) {
 // handleSpriteHide opens the hide confirm on right-clicking a sprite, only at 1× zoom and not over the chatbox.
 func (a *App) handleSpriteHide(vp sdl.Rect) {
 	c := a.ctx
-	if !c.rightClicked || a.room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
+	if !c.rightClicked || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
 		return // a blocking popup fences the stage
 	}
 	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
 	if !c.hovering(vp) || c.mouseY >= vp.Y+vp.H-boxH {
 		return
 	}
-	sc := &a.room.Scene
+	sc := &a.activeState().room.Scene
 	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
 	for _, layer := range layers {
 		if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) && layer.Name != "" {
-			a.hidePrompt = layer.Name // open the confirm for this sprite
+			a.activeScreen().hidePrompt = layer.Name // open the confirm for this sprite
 			break
 		}
 	}
@@ -763,27 +763,27 @@ func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c.Fill(m, ColPanel)
 	c.Border(m, ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Hide this sprite?", ColText)
-	c.Label(m.X+pad, m.Y+50, "Hide \""+a.hidePrompt+"\" from the viewport for this session?", ColText)
+	c.Label(m.X+pad, m.Y+50, "Hide \""+a.activeScreen().hidePrompt+"\" from the viewport for this session?", ColText)
 	c.Label(m.X+pad, m.Y+74, "Reshow all with the \"Reshow hidden sprites\" key, or turn this off in Settings → General.", ColTextDim)
 	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 150, H: btnH}, "Hide it") {
-		if a.hiddenSprites == nil {
-			a.hiddenSprites = make(map[string]struct{}, 4)
+		if a.activeScreen().hiddenSprites == nil {
+			a.activeScreen().hiddenSprites = make(map[string]struct{}, 4)
 		}
-		a.hiddenSprites[strings.ToLower(a.hidePrompt)] = struct{}{}
-		a.hidePrompt = ""
+		a.activeScreen().hiddenSprites[strings.ToLower(a.activeScreen().hidePrompt)] = struct{}{}
+		a.activeScreen().hidePrompt = ""
 		return
 	}
 	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.hidePrompt = ""
+		a.activeScreen().hidePrompt = ""
 	}
 }
 
 // reshowSprites un-hides every sprite hidden this session.
 func (a *App) reshowSprites() {
-	if len(a.hiddenSprites) == 0 {
+	if len(a.activeScreen().hiddenSprites) == 0 {
 		return
 	}
-	a.hiddenSprites = nil
+	a.activeScreen().hiddenSprites = nil
 	a.warnLine = "Hidden sprites are showing again."
 	a.warnAt = time.Now()
 }

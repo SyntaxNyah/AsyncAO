@@ -69,7 +69,7 @@ type settingForm struct {
 }
 
 func (a *App) hasServerSettings() bool {
-	return a.sess != nil && a.sess.Features.Has(protocol.FeatureSettingsList)
+	return a.activeState().sess != nil && a.activeState().sess.Features.Has(protocol.FeatureSettingsList)
 }
 
 func (a *App) toggleServerSettings() {
@@ -121,9 +121,9 @@ func (a *App) drawServerSettings(w, h int32) {
 		return
 	}
 	a.refreshSettingSections()
-	search, _ := a.drawToolBanner(sdl.Rect{W: w, H: wardBannerH}, "THE SETTINGS OF", setFieldMark+"search", a.srvSettings.search, "Search all settings")
-	if search != a.srvSettings.search {
-		a.srvSettings.search, a.srvSettings.scroll = search, 0
+	search, _ := a.drawToolBanner(sdl.Rect{W: w, H: wardBannerH}, "THE SETTINGS OF", setFieldMark+"search", a.activeScreen().srvSettings.search, "Search all settings")
+	if search != a.activeScreen().srvSettings.search {
+		a.activeScreen().srvSettings.search, a.activeScreen().srvSettings.scroll = search, 0
 	}
 	drawer, form, bar := toolRects(w, h)
 	a.drawSettingDrawer(drawer)
@@ -148,8 +148,8 @@ func (a *App) leaveServerSettings() {
 		c.ddOpen, c.modalRelease = "", true
 	case c.focusID != "":
 		c.focusID = ""
-	case a.srvSettings.search != "":
-		a.srvSettings.search, a.srvSettings.scroll = "", 0
+	case a.activeScreen().srvSettings.search != "":
+		a.activeScreen().srvSettings.search, a.activeScreen().srvSettings.scroll = "", 0
 	default:
 		a.tools[toolSettings].isShown = false
 	}
@@ -165,7 +165,7 @@ func (a *App) drawToolBanner(r sdl.Rect, lead, searchID, search, hint string) (s
 	x, y := r.X+pad+setGap, midY-a.wardLineH()/2
 	c.Label(x, y, lead, wcDim)
 	x += c.TextWidth(lead) + setGap
-	name := a.serverName
+	name := a.activeState().serverName
 	if name == "" {
 		name = "this server"
 	}
@@ -197,7 +197,7 @@ func (a *App) settingDrawerHead(i int) string {
 		}
 		return "PLUGINS"
 	}
-	sections := a.srvSettings.sections
+	sections := a.activeScreen().srvSettings.sections
 	if i > 0 && head(sections[i-1].page) == head(sections[i].page) {
 		return ""
 	}
@@ -205,7 +205,7 @@ func (a *App) settingDrawerHead(i int) string {
 }
 
 func (a *App) drawSettingDrawer(r sdl.Rect) {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	a.drawToolDrawer(r, &state.navScroll, func(row func(drawerRow) bool) {
 		for i := range state.sections {
 			section := &state.sections[i]
@@ -277,15 +277,15 @@ func (a *App) drawToolDrawerRow(b drawerRow, r sdl.Rect) bool {
 }
 
 func (a *App) sectionHasDraft(section *settingSection) bool {
-	return len(a.srvSettings.drafts) > 0 && slices.ContainsFunc(section.items, func(item settingItem) bool {
-		_, typed := a.srvSettings.drafts[item.key()]
+	return len(a.activeScreen().srvSettings.drafts) > 0 && slices.ContainsFunc(section.items, func(item settingItem) bool {
+		_, typed := a.activeScreen().srvSettings.drafts[item.key()]
 		return typed
 	})
 }
 
 // settingFormFor measures the form for a width, when something about it changed.
 func (a *App) settingFormFor(width int32) *settingForm {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	form := &state.form
 	if form.isDone && form.width == width && form.search == state.search && form.section == state.section {
 		return form
@@ -370,7 +370,7 @@ func (a *App) addSettingRow(add func(settingBlock) *settingBlock, item settingIt
 }
 
 func (a *App) drawSettingForm(r sdl.Rect) {
-	c, state := a.ctx, &a.srvSettings
+	c, state := a.ctx, &a.activeScreen().srvSettings
 	if len(state.sections) == 0 {
 		c.Label(r.X+setPad, r.Y+setPad, "Waiting for the server…", wcDim)
 		return

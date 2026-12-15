@@ -155,7 +155,7 @@ func (a *App) requestStage(ask func(platform.FrameReason, bool, time.Time), now 
 	isUnseen := a.stageChange.After(a.lastFrameDrawn) && !a.stageChange.After(now)
 	if !isUnseen {
 		a.stageChange = time.Time{}
-		if a.d.Viewport != nil && a.room != nil {
+		if a.d.Viewport != nil && a.activeState().room != nil {
 			if due, isMoving := a.d.Viewport.NextAnimDue(a.renderScene()); isMoving {
 				a.stageChange = now.Add(due)
 			}
@@ -211,9 +211,9 @@ func (a *App) requestUIClocks(ask func(platform.FrameReason, bool, time.Time), n
 			second, isTicking = next, true
 		}
 	}
-	if a.sess != nil {
-		for i := range a.sess.Timers {
-			if t := &a.sess.Timers[i]; t.Visible && t.Running {
+	if a.activeState().sess != nil {
+		for i := range a.activeState().sess.Timers {
+			if t := &a.activeState().sess.Timers[i]; t.Visible && t.Running {
 				tick(t.Remaining(now))
 			}
 		}
@@ -305,14 +305,14 @@ func backstopBudget(b time.Duration) time.Duration {
 
 // roomBusy reports a message mid-ceremony on the active room, or anything still queued.
 func (a *App) roomBusy() bool {
-	return a.room != nil && (a.room.Phase() != courtroom.PhaseIdle || a.room.QueueLen() > 0)
+	return a.activeState().room != nil && (a.activeState().room.Phase() != courtroom.PhaseIdle || a.activeState().room.QueueLen() > 0)
 }
 
 // talkBudget is the time between frames for a message over static art, revealing at most one rune per frame.
 func (a *App) talkBudget(full time.Duration) time.Duration {
 	talk := paceBudget(staticTalkFPS)
-	if a.room != nil {
-		if iv := a.room.Typewriter.Interval; iv > 0 && iv < talk {
+	if a.activeState().room != nil {
+		if iv := a.activeState().room.Typewriter.Interval; iv > 0 && iv < talk {
 			talk = iv
 		}
 	}
@@ -323,13 +323,13 @@ func (a *App) talkBudget(full time.Duration) time.Duration {
 func (a *App) screenSkippable() bool {
 	switch a.screen {
 	case ScreenCourtroom, ScreenCharSelect:
-		return a.sess != nil
+		return a.activeState().sess != nil
 	case ScreenLobby:
 		return !a.lobbyFetching
 	case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenHelp, ScreenLogs:
 		return true
 	case ScreenThemeEditor:
-		// Not the courtroom pair's `a.sess != nil`: the editor is often opened from Settings with no server.
+		// Not the courtroom pair's `a.activeState().sess != nil`: the editor is often opened from Settings with no server.
 		return true
 	default:
 		return false
@@ -345,7 +345,7 @@ func (a *App) fullRateReason() platform.FrameReason {
 		return reasonInputGrace // configurable post-input hold (default 1 frame); 0 would be the input's own frame only
 	case time.Since(a.lastMotionAt) < motionInputGrace:
 		return reasonPointer // a moving pointer renders live; the short grace ends with it
-	case a.room != nil && (a.room.Scene.ShakeLeft > 0 || a.room.Scene.FlashLeft > 0):
+	case a.activeState().room != nil && (a.activeState().room.Scene.ShakeLeft > 0 || a.activeState().room.Scene.FlashLeft > 0):
 		return reasonScreenEffect // sub-second effect countdowns, self-terminating
 	case a.replaying || a.makerOpen || a.gifExporting:
 		return reasonTool

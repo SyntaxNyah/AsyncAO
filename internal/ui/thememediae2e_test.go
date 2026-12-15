@@ -346,7 +346,7 @@ func TestExportDrawsTheSameElementBandsAsTheScreen(t *testing.T) {
 // against in an export.
 //
 // The live courtroom is still behind the progress overlay with its last message on
-// it, so reading a.room would decorate a recording with whatever the session
+// it, so reading a.activeState().room would decorate a recording with whatever the session
 // happened to be doing — an objection glow over a line nobody objected to. The two
 // CLIENT-state axes (the local pos dropdown and character) have no recorded
 // counterpart and deliberately still come from the client.
@@ -354,8 +354,8 @@ func TestExportConditionsFollowTheExportedRoom(t *testing.T) {
 	a, cleanup := stageThemedCourtroom(t)
 	defer cleanup()
 
-	a.room.Scene.Position = "wit"
-	a.sidePref = "pro"
+	a.activeState().room.Scene.Position = "wit"
+	a.draftRef().Side = "pro"
 	j := &gifExportJob{room: newRoomForTest(t)}
 	j.room.Scene.Position = "def"
 

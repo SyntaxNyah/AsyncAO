@@ -22,7 +22,7 @@ import (
 //  1. NO CRASH. The kick tears the session down MID-DRAIN: handleSessionEvents
 //     calls Disconnect(), whose resetSessionState() zeroes conn/sess.
 //     dispatchConnection's drain loop must re-check before it touches
-//     a.conn.Incoming() again — without the guard the next iteration nil-derefs
+//     a.activeState().conn.Incoming() again — without the guard the next iteration nil-derefs
 //     the freed *Conn (conn.go:73, the reported crash).
 //  2. DISCONNECT STATE SURVIVES + a kick does NOT auto-reconnect (#1). connErr /
 //     lastConn* live on App (not sessionState), so the kick reason still shows in
@@ -64,25 +64,25 @@ func TestDispatchConnectionSurvivesServerKick(t *testing.T) {
 	a.themeAppliedName = name
 	// Simulate a live connection to a named server, as connectWith would leave it,
 	// so Disconnect captures the reconnect target.
-	a.serverName, a.serverKey = "Test Server", "ws://test.example"
-	a.conn = conn
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
+	a.activeState().conn = conn
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
 
 	// Drain until the kick lands. The first pumps may see an empty queue (the
 	// read loop hasn't delivered KK yet) and return via the select default with
-	// conn still live; once KK arrives the drain disconnects and nils a.conn.
+	// conn still live; once KK arrives the drain disconnects and nils a.activeState().conn.
 	// Without the loop guard, that very drain panics on the re-check iteration.
 	deadline := time.Now().Add(5 * time.Second)
-	for a.conn != nil && time.Now().Before(deadline) {
+	for a.activeState().conn != nil && time.Now().Before(deadline) {
 		a.dispatchConnection() // must not panic when the session is freed mid-drain
 		time.Sleep(2 * time.Millisecond)
 	}
 	// The disconnect must have actually run (so the loop's re-check was the
 	// thing under test, not a timeout): conn AND sess are torn down.
-	if a.conn != nil {
+	if a.activeState().conn != nil {
 		t.Fatal("server kick (KK) should have disconnected the session")
 	}
-	if a.sess != nil {
+	if a.activeState().sess != nil {
 		t.Error("Disconnect should have torn the session down (sess != nil)")
 	}
 	// Fix #2: the kick reason and reconnect state must SURVIVE Disconnect.

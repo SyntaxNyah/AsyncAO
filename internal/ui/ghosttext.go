@@ -7,6 +7,7 @@ package ui
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // ghostTextMixPct is how far a ghosted row's ink moves toward the surface behind it, in percent.
@@ -42,17 +43,17 @@ func queuedCount(queued int) int {
 }
 
 // firstQueuedEntry returns the index of the oldest of the n most recent speech lines, skipping system lines.
-// A folded blankpost entry stands for its whole run, so its weight is 1 + speechExtra.
+// A folded blankpost entry stands for its whole run, so its weight is 1 + SpeechExtra.
 // Returns len(log) when n is 0 or the log holds too few: it can under-hide, never hide a line already said.
-func firstQueuedEntry(log []icEntry, n int) int {
+func firstQueuedEntry(log []tab.ICLine, n int) int {
 	if n <= 0 {
 		return len(log)
 	}
 	for i := len(log) - 1; i >= 0; i-- {
-		if !log[i].speech {
+		if !log[i].Speech {
 			continue
 		}
-		weight := 1 + log[i].speechExtra
+		weight := 1 + log[i].SpeechExtra
 		if n <= weight {
 			return i
 		}
@@ -63,15 +64,16 @@ func firstQueuedEntry(log []icEntry, n int) int {
 
 // ghostLogSpan resolves this frame's boundary; with the option off, no courtroom or nothing waiting, it hides nothing.
 func (a *App) ghostLogSpan(_ []icWrapLine) ghostSpan {
-	if a.room == nil || a.d.Prefs == nil || !a.d.Prefs.Load().GhostCrawlText {
+	if a.activeState().room == nil || a.d.Prefs == nil || !a.d.Prefs.Load().GhostCrawlText {
 		return ghostSpan{}
 	}
-	n := queuedCount(a.room.QueueLen())
+	n := queuedCount(a.activeState().room.QueueLen())
 	if n == 0 {
 		return ghostSpan{} // nothing behind the current line: nothing to preview
 	}
-	entry := firstQueuedEntry(a.icLog, n)
-	if entry >= len(a.icLog) {
+	ic := a.logs().IC()
+	entry := firstQueuedEntry(ic, n)
+	if entry >= len(ic) {
 		return ghostSpan{}
 	}
 	return ghostSpan{entry: entry, ok: true}

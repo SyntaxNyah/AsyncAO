@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/coder/websocket"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // wsTestServer starts a minimal AO-shaped WebSocket server that accepts and
@@ -24,7 +26,7 @@ func wsTestServer(t *testing.T) string {
 		defer ws.CloseNow()
 		// Drain until the client's close frame (or the request context) ends the
 		// stream. Draining is what answers the client's graceful Close() handshake,
-		// so a.conn.Close() in testTabApp's cleanup returns at once instead of
+		// so a.activeState().conn.Close() in testTabApp's cleanup returns at once instead of
 		// waiting out the full close-handshake timeout (5s per dialled test).
 		for {
 			if _, _, err := ws.Read(r.Context()); err != nil {
@@ -40,18 +42,24 @@ func wsTestServer(t *testing.T) string {
 // IC/OOC/area-log content so a test can tell "restored" from "started blank"
 // at a glance.
 func seedCarryableLog(a *App, tag string) {
-	a.icLog = []icEntry{{text: tag + "-ic-line", color: 2}}
-	a.icLogSeq = 3
-	a.icReadMark = 1
-	a.oocLog = []string{tag + "-ooc-line"}
-	a.oocSpeakers = []string{tag + "-mod"}
-	a.oocSeq = 5
-	a.areaLogs = map[string][]icEntry{"Basement": {{text: tag + "-area-line"}}}
-	a.areaLogOrder = []string{"Basement"}
+	logs := a.logs()
+	logs.SwitchAreaFrom("", "Basement")
+	logs.AppendIC(tab.ICLine{Text: tag + "-area-line"})
+	logs.SwitchAreaFrom("Basement", "")
+	logs.AppendIC(tab.ICLine{Text: tag + "-ic-line", Color: 2})
+	logs.MarkICRead()
+	logs.AppendOOC(tab.OOCLine{Text: tag + "-ooc-line", Speaker: tag + "-mod"})
 }
 
 func logIsEmpty(a *App) bool {
-	return len(a.icLog) == 0 && len(a.oocLog) == 0 && len(a.oocSpeakers) == 0 && len(a.areaLogs) == 0 && len(a.areaLogOrder) == 0
+	logs := a.logs()
+	if len(logs.IC()) != 0 || len(logs.OOC()) != 0 {
+		return false
+	}
+	logs.SwitchAreaFrom("", "Basement")
+	empty := len(logs.IC()) == 0
+	logs.SwitchAreaFrom("Basement", "")
+	return empty && len(logs.IC()) == 0
 }
 
 // TestReconnectFromDialogRestoresLogOnSameServer pins the user-facing ask: a
@@ -60,38 +68,36 @@ func logIsEmpty(a *App) bool {
 func TestReconnectFromDialogRestoresLogOnSameServer(t *testing.T) {
 	a := froomApp(t)
 	url := wsTestServer(t)
-	a.serverName, a.serverKey = "Test Server", url
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", url
 	a.lastConnName, a.lastConnURL = "Test Server", url
 	seedCarryableLog(a, "before")
 
 	a.handleInvoluntaryDrop("connection closed") // freezes: sess/room/logs all survive
-	if !a.disconnectDlg.open {
+	if !a.activeScreen().disconnectDlg.open {
 		t.Fatal("test setup: expected the dialog to freeze open")
 	}
-	if a.disconnectDlg.url != url {
-		t.Fatalf("test setup: dialog url = %q, want %q", a.disconnectDlg.url, url)
+	if a.activeScreen().disconnectDlg.url != url {
+		t.Fatalf("test setup: dialog url = %q, want %q", a.activeScreen().disconnectDlg.url, url)
 	}
 
 	a.reconnectFromDisconnectDialog()
 	awaitDial(t, a)
 
-	if a.conn == nil {
+	if a.activeState().conn == nil {
 		t.Fatal("the redial to a real, reachable server must have succeeded")
 	}
 	if a.screen != ScreenCharSelect {
 		t.Fatalf("a successful redial lands on char select, got %v", a.screen)
 	}
-	if len(a.icLog) != 1 || a.icLog[0].text != "before-ic-line" {
-		t.Errorf("icLog not restored, got %+v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "before-ic-line" {
+		t.Errorf("IC log not restored, got %+v", ic)
 	}
-	if len(a.oocLog) != 1 || a.oocLog[0] != "before-ooc-line" || a.oocSpeakers[0] != "before-mod" {
-		t.Errorf("oocLog/oocSpeakers not restored, got %v / %v", a.oocLog, a.oocSpeakers)
+	if ooc := a.logs().OOC(); len(ooc) != 1 || ooc[0].Text != "before-ooc-line" || ooc[0].Speaker != "before-mod" {
+		t.Errorf("OOC log not restored, got %+v", ooc)
 	}
-	if got := a.areaLogs["Basement"]; len(got) != 1 || got[0].text != "before-area-line" {
-		t.Errorf("areaLogs not restored, got %v", a.areaLogs)
-	}
-	if len(a.areaLogOrder) != 1 || a.areaLogOrder[0] != "Basement" {
-		t.Errorf("areaLogOrder not restored, got %v", a.areaLogOrder)
+	a.logs().SwitchAreaFrom("", "Basement")
+	if got := a.logs().IC(); len(got) != 1 || got[0].Text != "before-area-line" {
+		t.Errorf("area log not restored, got %+v", got)
 	}
 }
 
@@ -105,7 +111,7 @@ func TestDeliberateLeavePathsNeverCarryTheLog(t *testing.T) {
 
 	t.Run("Disconnect button", func(t *testing.T) {
 		a := froomApp(t)
-		a.serverName, a.serverKey = "Test Server", url
+		a.activeState().serverName, a.activeState().serverKey = "Test Server", url
 		a.lastConnName, a.lastConnURL = "Test Server", url
 		seedCarryableLog(a, "stale")
 
@@ -113,21 +119,21 @@ func TestDeliberateLeavePathsNeverCarryTheLog(t *testing.T) {
 		a.Connect("Test Server", url)
 		awaitDial(t, a)
 
-		if a.conn == nil {
+		if a.activeState().conn == nil {
 			t.Fatal("the redial to a real, reachable server must have succeeded")
 		}
 		if !logIsEmpty(a) {
-			t.Errorf("a deliberate Disconnect must never carry a log, got icLog=%v oocLog=%v", a.icLog, a.oocLog)
+			t.Errorf("a deliberate Disconnect must never carry a log, got IC=%v OOC=%v", a.logs().IC(), a.logs().OOC())
 		}
 	})
 
 	t.Run("Back to lobby", func(t *testing.T) {
 		a := froomApp(t)
-		a.serverName, a.serverKey = "Test Server", url
+		a.activeState().serverName, a.activeState().serverKey = "Test Server", url
 		a.lastConnName, a.lastConnURL = "Test Server", url
 		seedCarryableLog(a, "stale")
 		a.handleInvoluntaryDrop("connection closed") // freeze first, as the real path requires
-		if !a.disconnectDlg.open {
+		if !a.activeScreen().disconnectDlg.open {
 			t.Fatal("test setup: expected the dialog to freeze open")
 		}
 
@@ -135,11 +141,11 @@ func TestDeliberateLeavePathsNeverCarryTheLog(t *testing.T) {
 		a.Connect("Test Server", url)
 		awaitDial(t, a)
 
-		if a.conn == nil {
+		if a.activeState().conn == nil {
 			t.Fatal("the redial to a real, reachable server must have succeeded")
 		}
 		if !logIsEmpty(a) {
-			t.Errorf("Back to lobby must never carry a log, got icLog=%v oocLog=%v", a.icLog, a.oocLog)
+			t.Errorf("Back to lobby must never carry a log, got IC=%v OOC=%v", a.logs().IC(), a.logs().OOC())
 		}
 	})
 }
@@ -153,10 +159,10 @@ func TestKickAndBanNeverCarryTheLog(t *testing.T) {
 		t.Run(reason, func(t *testing.T) {
 			a := froomApp(t)
 			url := wsTestServer(t)
-			a.serverName, a.serverKey = "Test Server", url
+			a.activeState().serverName, a.activeState().serverKey = "Test Server", url
 			a.lastConnName, a.lastConnURL = "Test Server", url
 			seedCarryableLog(a, "stale")
-			a.room = nil // no courtroom to freeze — the plain-teardown branch
+			a.activeState().room = nil // no courtroom to freeze — the plain-teardown branch
 
 			a.handleInvoluntaryDrop(reason)
 			if a.screen != ScreenLobby {
@@ -165,11 +171,11 @@ func TestKickAndBanNeverCarryTheLog(t *testing.T) {
 
 			a.Connect("Test Server", url)
 			awaitDial(t, a)
-			if a.conn == nil {
+			if a.activeState().conn == nil {
 				t.Fatal("the redial to a real, reachable server must have succeeded")
 			}
 			if !logIsEmpty(a) {
-				t.Errorf("%s must never carry a log, got icLog=%v oocLog=%v", reason, a.icLog, a.oocLog)
+				t.Errorf("%s must never carry a log, got IC=%v OOC=%v", reason, a.logs().IC(), a.logs().OOC())
 			}
 		})
 	}
@@ -182,10 +188,10 @@ func TestReconnectCarriesLogAcrossAFailedThenSuccessfulDial(t *testing.T) {
 	a := froomApp(t)
 	goodURL := wsTestServer(t)
 	badURL := "ws://127.0.0.1:1" // nothing listens here: an immediate refused-connection failure
-	a.serverName, a.serverKey = "Test Server", goodURL
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", goodURL
 	a.lastConnName, a.lastConnURL = "Test Server", goodURL
 	seedCarryableLog(a, "before")
-	a.room = nil // roomless drop: takes handleInvoluntaryDrop's plain-teardown branch
+	a.activeState().room = nil // roomless drop: takes handleInvoluntaryDrop's plain-teardown branch
 
 	a.handleInvoluntaryDrop("connection closed")
 	if a.screen != ScreenLobby {
@@ -201,7 +207,7 @@ func TestReconnectCarriesLogAcrossAFailedThenSuccessfulDial(t *testing.T) {
 	// First attempt: an unreachable address fails to dial. The pending carry must survive this.
 	a.Connect("Test Server", badURL)
 	awaitDial(t, a)
-	if a.conn != nil {
+	if a.activeState().conn != nil {
 		t.Fatal("test setup: the bad address must fail to dial")
 	}
 	if a.pendingSessionCarry == nil {
@@ -212,14 +218,14 @@ func TestReconnectCarriesLogAcrossAFailedThenSuccessfulDial(t *testing.T) {
 	a.Connect("Test Server", goodURL)
 	awaitDial(t, a)
 
-	if a.conn == nil {
+	if a.activeState().conn == nil {
 		t.Fatal("the redial against a real, reachable server must have succeeded")
 	}
-	if len(a.icLog) != 1 || a.icLog[0].text != "before-ic-line" {
-		t.Errorf("icLog not restored on the successful redial, got %+v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "before-ic-line" {
+		t.Errorf("IC log not restored on the successful redial, got %+v", ic)
 	}
-	if len(a.oocLog) != 1 || a.oocLog[0] != "before-ooc-line" {
-		t.Errorf("oocLog not restored on the successful redial, got %v", a.oocLog)
+	if ooc := a.logs().OOC(); len(ooc) != 1 || ooc[0].Text != "before-ooc-line" {
+		t.Errorf("OOC log not restored on the successful redial, got %+v", ooc)
 	}
 	if a.pendingSessionCarry != nil {
 		t.Error("the carry must be consumed (one-shot) after a successful apply")
@@ -238,10 +244,10 @@ func TestReconnectToADifferentServerNeverCarriesTheLog(t *testing.T) {
 	a := froomApp(t)
 	urlA := wsTestServer(t)
 	urlB := wsTestServer(t)
-	a.serverName, a.serverKey = "Server A", urlA
+	a.activeState().serverName, a.activeState().serverKey = "Server A", urlA
 	a.lastConnName, a.lastConnURL = "Server A", urlA
 	seedCarryableLog(a, "server-a")
-	a.room = nil // roomless drop: takes the plain-teardown+carry branch
+	a.activeState().room = nil // roomless drop: takes the plain-teardown+carry branch
 
 	a.handleInvoluntaryDrop("connection closed")
 	if a.pendingSessionCarry == nil {
@@ -251,11 +257,11 @@ func TestReconnectToADifferentServerNeverCarriesTheLog(t *testing.T) {
 	// The user joins a DIFFERENT server; A's stale carry must not follow them onto B.
 	a.Connect("Server B", urlB)
 	awaitDial(t, a)
-	if a.conn == nil {
+	if a.activeState().conn == nil {
 		t.Fatal("the join to server B must have succeeded")
 	}
 	if !logIsEmpty(a) {
-		t.Errorf("server B's fresh session must start blank, not carry A's log, got icLog=%v oocLog=%v", a.icLog, a.oocLog)
+		t.Errorf("server B's fresh session must start blank, not carry A's log, got IC=%v OOC=%v", a.logs().IC(), a.logs().OOC())
 	}
 	if a.pendingSessionCarry != nil {
 		t.Error("the mismatched carry must be discarded (one-shot), not left pending")
@@ -267,11 +273,11 @@ func TestReconnectToADifferentServerNeverCarriesTheLog(t *testing.T) {
 	a.Disconnect()
 	a.Connect("Server A", urlA)
 	awaitDial(t, a)
-	if a.conn == nil {
+	if a.activeState().conn == nil {
 		t.Fatal("the rejoin to server A must have succeeded")
 	}
 	if !logIsEmpty(a) {
-		t.Errorf("A's discarded carry must not resurface on a later rejoin, got icLog=%v oocLog=%v", a.icLog, a.oocLog)
+		t.Errorf("A's discarded carry must not resurface on a later rejoin, got IC=%v OOC=%v", a.logs().IC(), a.logs().OOC())
 	}
 }
 
@@ -282,7 +288,7 @@ func TestReconnectToADifferentServerNeverCarriesTheLog(t *testing.T) {
 func TestSessionCarryDoesNotLeakIntoAParkedTab(t *testing.T) {
 	a := froomApp(t) // tab 0: active, in court
 	urlA := wsTestServer(t)
-	a.serverName, a.serverKey = "Server A", urlA
+	a.activeState().serverName, a.activeState().serverKey = "Server A", urlA
 	a.lastConnName, a.lastConnURL = "Server A", urlA
 	seedCarryableLog(a, "server-a")
 
@@ -290,30 +296,31 @@ func TestSessionCarryDoesNotLeakIntoAParkedTab(t *testing.T) {
 	parked := &courtTab{state: &sessionState{
 		serverName: "Server B",
 		serverKey:  "ws://parked.example",
-		icLog:      []icEntry{{text: "server-b-ic-line"}},
-		oocLog:     []string{"server-b-ooc-line"},
 	}}
+	parked.bindLogs()
+	parked.logs.AppendIC(tab.ICLine{Text: "server-b-ic-line"})
+	parked.logs.AppendOOC(tab.OOCLine{Text: "server-b-ooc-line"})
 	a.tabs = append(a.tabs, parked)
 
 	a.handleInvoluntaryDrop("connection closed") // freezes tab 0 in place
-	if !a.disconnectDlg.open {
+	if !a.activeScreen().disconnectDlg.open {
 		t.Fatal("test setup: expected the dialog to freeze open")
 	}
 	a.reconnectFromDisconnectDialog()
 	awaitDial(t, a)
 
-	if a.conn == nil {
+	if a.activeState().conn == nil {
 		t.Fatal("the redial to a real, reachable server must have succeeded")
 	}
-	if len(a.icLog) != 1 || a.icLog[0].text != "server-a-ic-line" {
-		t.Errorf("tab A's own log must be restored, got %+v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "server-a-ic-line" {
+		t.Errorf("tab A's own log must be restored, got %+v", ic)
 	}
 	// The parked tab must be byte-for-byte what it was — never overwritten by
 	// tab A's carry, and never itself donated into tab A's restored session.
-	if len(parked.state.icLog) != 1 || parked.state.icLog[0].text != "server-b-ic-line" {
-		t.Errorf("parked tab B's log was disturbed, got %+v", parked.state.icLog)
+	if ic := parked.state.logsRef().IC(); len(ic) != 1 || ic[0].Text != "server-b-ic-line" {
+		t.Errorf("parked tab B's log was disturbed, got %+v", ic)
 	}
-	if len(parked.state.oocLog) != 1 || parked.state.oocLog[0] != "server-b-ooc-line" {
-		t.Errorf("parked tab B's OOC log was disturbed, got %v", parked.state.oocLog)
+	if ooc := parked.state.logsRef().OOC(); len(ooc) != 1 || ooc[0].Text != "server-b-ooc-line" {
+		t.Errorf("parked tab B's OOC log was disturbed, got %+v", ooc)
 	}
 }

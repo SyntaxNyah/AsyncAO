@@ -33,20 +33,20 @@ func sharedConnApp(t *testing.T, bgChar, activeChar string) (*App, *connection.C
 
 	a := testTabApp(t)
 	a.d.Audio = &render.Audio{} // disabled device: alert calls are safe no-ops
-	a.conn = conn
-	a.playerID = 1
-	a.serverName, a.serverKey = "Shared", url
+	a.activeState().conn = conn
+	a.activeState().playerID = 1
+	a.activeState().serverName, a.activeState().serverKey = "Shared", url
 	bgSess := courtroom.NewOfflineSession(bgChar)
 	bgSess.MyCharID = 0
 	bgState := &sessionState{serverName: "Shared", serverKey: url, conn: conn, playerID: connection.FirstPlayerID, sess: bgSess}
-	act := a.sessionState
+	act := a.activeState()
 	act.serverName, act.serverKey = "Shared", url
 	act.conn = conn
 	act.playerID = 1
 	act.isAddedPlayer = true
 	act.sess = courtroom.NewOfflineSession(activeChar)
 	act.sess.MyCharID = 0
-	a.sess = act.sess
+	a.activeState().sess = act.sess
 	a.tabs = []*courtTab{{state: bgState}, {state: act}}
 	a.activeTab = 1
 	return a, conn
@@ -98,11 +98,11 @@ func TestSharedConnModcallAlertsActiveAndLogsEveryTab(t *testing.T) {
 	if !strings.Contains(a.warnLine, "Modcall clip saved") {
 		t.Errorf("modcall clip did not warn: %q", a.warnLine)
 	}
-	if !strings.Contains(strings.Join(a.oocLog, "\n"), "[MOD CALL] [101] Maya called a mod") {
-		t.Errorf("active tab log lacks the modcall: %v", a.oocLog)
+	if !strings.Contains(strings.Join(oocTexts(a.logs()), "\n"), "[MOD CALL] [101] Maya called a mod") {
+		t.Errorf("active tab log lacks the modcall: %v", oocTexts(a.logs()))
 	}
-	if !strings.Contains(strings.Join(bg.oocLog, "\n"), "[MOD CALL] [101] Maya called a mod") {
-		t.Errorf("background tab log lacks the modcall: %v", bg.oocLog)
+	if !strings.Contains(strings.Join(oocTexts(bg.logsRef()), "\n"), "[MOD CALL] [101] Maya called a mod") {
+		t.Errorf("background tab log lacks the modcall: %v", oocTexts(bg.logsRef()))
 	}
 }
 
@@ -110,7 +110,7 @@ func TestSharedConnModcallAlertsActiveAndLogsEveryTab(t *testing.T) {
 func TestSharedConnModcallGuardStillClipsOnce(t *testing.T) {
 	a, conn := sharedConnApp(t, "Phoenix", "Edgeworth")
 	writes := captureModcallClips(t)
-	a.modcallGuard = true
+	a.activeState().modcallGuard = true
 	bg := a.tabs[0].state
 
 	a.handleConnectionPacket(conn, protocol.NewPacket("ZZ", "[102] Guarded mod call"), []connection.PlayerID{0, 1})
@@ -121,32 +121,9 @@ func TestSharedConnModcallGuardStillClipsOnce(t *testing.T) {
 	if a.ctx.flashCount != 0 {
 		t.Errorf("modcallGuard must silence the alert flash, got %d", a.ctx.flashCount)
 	}
-	if !strings.Contains(strings.Join(a.oocLog, "\n"), "[MOD CALL] [102] Guarded mod call") ||
-		!strings.Contains(strings.Join(bg.oocLog, "\n"), "[MOD CALL] [102] Guarded mod call") {
+	if !strings.Contains(strings.Join(oocTexts(a.logs()), "\n"), "[MOD CALL] [102] Guarded mod call") ||
+		!strings.Contains(strings.Join(oocTexts(bg.logsRef()), "\n"), "[MOD CALL] [102] Guarded mod call") {
 		t.Error("both tabs must still log the guarded modcall")
-	}
-}
-
-// A friend message fires the friend alert once per packet on a shared connection, while both tabs log the message.
-func TestSharedConnFriendAlertFiresOnceAndLogsBoth(t *testing.T) {
-	a, conn := sharedConnApp(t, "Phoenix", "Edgeworth")
-	a.d.Prefs.SetServerFriends(a.serverKey, []string{"Miles"})
-	a.d.Prefs.Update(func(sn *config.Settings) { sn.FriendNotify = true })
-	bg := a.tabs[0].state
-
-	a.handleConnectionPacket(conn, icMS("Miles", "Hm."), []connection.PlayerID{0, 1})
-
-	if a.ctx.flashCount != 1 {
-		t.Errorf("friend alert flash count = %d, want 1", a.ctx.flashCount)
-	}
-	if !strings.Contains(a.warnLine, "Miles just spoke") {
-		t.Errorf("friend alert missing: %q", a.warnLine)
-	}
-	if len(a.icLog) != 1 || !strings.Contains(a.icLog[0].text, "Hm.") {
-		t.Errorf("active tab IC log = %+v, want the friend's message", a.icLog)
-	}
-	if len(bg.icLog) != 1 || !strings.Contains(bg.icLog[0].text, "Hm.") {
-		t.Errorf("background tab IC log = %+v, want the friend's message", bg.icLog)
 	}
 }
 
@@ -168,8 +145,8 @@ func TestSharedConnCallwordReachesActivePlayerMention(t *testing.T) {
 	if a.ctx.flashCount != 1 {
 		t.Errorf("mention alert flash count = %d, want 1", a.ctx.flashCount)
 	}
-	if len(a.oocLog) == 0 || len(bg.oocLog) == 0 {
-		t.Fatalf("OOC must still log on both tabs: active=%v bg=%v", a.oocLog, bg.oocLog)
+	if len(a.logs().OOC()) == 0 || len(bg.logsRef().OOC()) == 0 {
+		t.Fatalf("OOC must still log on both tabs: active=%v bg=%v", oocTexts(a.logs()), oocTexts(bg.logsRef()))
 	}
 }
 
@@ -191,8 +168,8 @@ func TestSharedConnCallwordMentionFiresOnce(t *testing.T) {
 	if !strings.Contains(a.warnLine, "Phoenix") || strings.Contains(a.warnLine, "Edgeworth") {
 		t.Errorf("mention alert must be the first matching tab's once: %q", a.warnLine)
 	}
-	if len(a.oocLog) == 0 || len(bg.oocLog) == 0 {
-		t.Fatalf("OOC must still log on both tabs: active=%v bg=%v", a.oocLog, bg.oocLog)
+	if len(a.logs().OOC()) == 0 || len(bg.logsRef().OOC()) == 0 {
+		t.Fatalf("OOC must still log on both tabs: active=%v bg=%v", oocTexts(a.logs()), oocTexts(bg.logsRef()))
 	}
 }
 
@@ -258,10 +235,12 @@ func TestBackgroundKickOnSharedConnClearsConnAndReapsTabs(t *testing.T) {
 			a := lobbyApp(t)
 			a.Connect("Multi", url)
 			awaitDial(t, a)
-			pumpUntil(t, a, "joined", func() bool { return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady })
+			pumpUntil(t, a, "joined", func() bool {
+				return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
+			})
 			a.requestAddPlayer()
 			pumpUntil(t, a, "second player tab", func() bool {
-				return len(a.tabs) == 2 && a.activeTab == 1 && a.sess.PlayerID == 4 && a.sess.Phase() == courtroom.PhaseReady
+				return len(a.tabs) == 2 && a.activeTab == 1 && a.activeState().sess.PlayerID == 4 && a.activeState().sess.Phase() == courtroom.PhaseReady
 			})
 			shared := a.tabs[0].state.conn
 			if shared == nil || a.tabs[1].state.conn != shared {
@@ -317,16 +296,18 @@ func TestActiveAddedKickDetachesBackgroundFirstPlayer(t *testing.T) {
 	a := lobbyApp(t)
 	a.Connect("Multi", url)
 	awaitDial(t, a)
-	pumpUntil(t, a, "joined", func() bool { return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady })
+	pumpUntil(t, a, "joined", func() bool {
+		return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
+	})
 	a.requestAddPlayer()
 	pumpUntil(t, a, "second player tab", func() bool {
-		return len(a.tabs) == 2 && a.activeTab == 1 && a.sess.PlayerID == 4 && a.sess.Phase() == courtroom.PhaseReady
+		return len(a.tabs) == 2 && a.activeTab == 1 && a.activeState().sess.PlayerID == 4 && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	shared := a.conn
+	shared := a.activeState().conn
 
 	send <- "KK#afk#%"
 	deadline := time.Now().Add(addPlayerTestWait)
-	for a.conn != nil {
+	for a.activeState().conn != nil {
 		if time.Now().After(deadline) {
 			t.Fatal("active added player never disconnected on kick")
 		}

@@ -30,7 +30,7 @@ func TestOwnerMusicInputs(t *testing.T) {
 
 	a := testTabApp(t)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
-	a.serverKey = activeKey
+	a.activeState().serverKey = activeKey
 	activeTab := &courtTab{state: &sessionState{serverKey: activeKey}}
 	ownerTab := &courtTab{state: &sessionState{serverKey: ownerKey}}
 	unprofiled := &courtTab{state: &sessionState{serverKey: "wss://unprofiled:2096"}}
@@ -73,19 +73,19 @@ func TestOwnerMusicInputs(t *testing.T) {
 // TestOwnerClearedOnStop pins that the active tab's real track makes it the policy owner and a ~stop clears it.
 func TestOwnerClearedOnStop(t *testing.T) {
 	a := testTabApp(t)
-	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	active := &courtTab{state: a.sessionState}
+	a.activeState().serverName, a.activeState().serverKey = "Srv", "wss://srv:2096"
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	active := &courtTab{state: a.activeState()}
 	a.tabs = []*courtTab{active}
 	a.activeTab = 0
 	a.musicActivate(active)
 
-	a.sess.MusicTrack = "Trial.opus"
+	a.activeState().sess.MusicTrack = "Trial.opus"
 	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMusic, Text: "Trial.opus"}})
 	if a.musicOwnerTab() != active {
 		t.Errorf("a real track must stamp the active tab as owner, got %v", a.musicOwnerTab())
 	}
-	a.sess.MusicTrack = ""
+	a.activeState().sess.MusicTrack = ""
 	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMusic, Text: "~stop.mp3"}})
 	if a.musicOwnerTab() != nil {
 		t.Errorf("a ~stop must clear the owner, got %v", a.musicOwnerTab())
@@ -135,13 +135,13 @@ func TestMusicSettingsDrivePolicy(t *testing.T) {
 	a := testTabApp(t)
 	a.d.Audio = &render.Audio{}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = false })
-	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	active := &courtTab{state: a.sessionState}
+	a.activeState().serverName, a.activeState().serverKey = "Srv", "wss://srv:2096"
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	active := &courtTab{state: a.activeState()}
 	a.tabs = []*courtTab{active}
 	a.activeTab = 0
 	a.musicActivate(active)
-	a.sess.MusicTrack = "Trial.opus"
+	a.activeState().sess.MusicTrack = "Trial.opus"
 	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMusic, Text: "Trial.opus"}})
 	if a.musicOwnerTab() != active {
 		t.Fatal("setup: active tab should own the stream")

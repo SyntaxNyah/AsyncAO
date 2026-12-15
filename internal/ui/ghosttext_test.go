@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestGhostCrawlTextShipsOn pins the DEFAULT (user-approved ON, no migration
@@ -67,11 +68,11 @@ func TestQueuedCountIgnoresTheMessageOnStage(t *testing.T) {
 // interleaved among them must not be counted as something a character is about to
 // say (nor be ghosted itself).
 func TestFirstQueuedEntrySkipsSystemLines(t *testing.T) {
-	log := []icEntry{
-		{text: "A: said", speech: true},
-		{text: "someone played a song"}, // system line — never queued
-		{text: "B: saying", speech: true},
-		{text: "C: queued", speech: true},
+	log := []tab.ICLine{
+		{Text: "A: said", Speech: true},
+		{Text: "someone played a song"}, // system line — never queued
+		{Text: "B: saying", Speech: true},
+		{Text: "C: queued", Speech: true},
 	}
 	if got := firstQueuedEntry(log, 0); got != len(log) {
 		t.Errorf("an empty queue must ghost nothing, got entry %d", got)
@@ -137,10 +138,10 @@ func TestGhostSpanGhostsWholeQueuedEntriesOnly(t *testing.T) {
 //	the crawl finishes, one dequeues        → the promoted one draws normal
 //	the queue empties                       → nothing is ghosted anywhere
 func TestGhostSpanPromotesWhenTheQueueDrains(t *testing.T) {
-	log := []icEntry{
-		{text: "A: crawling", speech: true},
-		{text: "B: queued", speech: true},
-		{text: "C: queued", speech: true},
+	log := []tab.ICLine{
+		{Text: "A: crawling", Speech: true},
+		{Text: "B: queued", Speech: true},
+		{Text: "C: queued", Speech: true},
 	}
 	span := func(queued int) ghostSpan {
 		n := queuedCount(queued)

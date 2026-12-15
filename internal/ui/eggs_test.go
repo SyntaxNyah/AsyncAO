@@ -151,7 +151,7 @@ func TestReduceMotionFreezesEveryEgg(t *testing.T) {
 					})
 				}
 
-				a.eggMsg, a.eggKind = "", eggNone
+				a.activeScreen().eggMsg, a.activeScreen().eggKind = "", eggNone
 				a.frameAnimChrome = false
 				painted := eggPaintedPixels(t, a.ctx.Ren, ct, half.draw)
 				switch {
@@ -193,18 +193,18 @@ func TestEveryEggPacesTheFrameLimiter(t *testing.T) {
 		text := eggTriggerFor(t, kind)
 		sc := scene.Scene{MessageText: text}
 
-		a.eggMsg, a.eggKind = "", eggNone
+		a.activeScreen().eggMsg, a.activeScreen().eggKind = "", eggNone
 		a.frameAnimChrome = false
 		a.drawStageEgg(vp, &sc)
-		if a.eggKind != kind {
-			t.Fatalf("drawStageEgg resolved egg %d for %q, want %d", a.eggKind, text, kind)
+		if a.activeScreen().eggKind != kind {
+			t.Fatalf("drawStageEgg resolved egg %d for %q, want %d", a.activeScreen().eggKind, text, kind)
 		}
 		if got, want := a.frameAnimChrome, eggDrawsOnStage(kind); got != want {
 			t.Errorf("egg %d: drawStageEgg noted the pacing census = %v, want %v — a stage field that "+
 				"animates without noting leaves the frame limiter at the idle cap", kind, got, want)
 		}
 
-		a.eggMsg, a.eggKind = "", eggNone
+		a.activeScreen().eggMsg, a.activeScreen().eggKind = "", eggNone
 		a.frameAnimChrome = false
 		a.drawChatEgg(box, text)
 		if !a.frameAnimChrome {
@@ -220,7 +220,7 @@ func TestEveryEggPacesTheFrameLimiter(t *testing.T) {
 		t.Fatalf("the control message %q lights egg %d — this arm would assert nothing", inert, got)
 	}
 	sc := scene.Scene{MessageText: inert}
-	a.eggMsg, a.eggKind = "", eggNone
+	a.activeScreen().eggMsg, a.activeScreen().eggKind = "", eggNone
 	a.frameAnimChrome = false
 	a.drawStageEgg(vp, &sc)
 	a.drawChatEgg(box, inert)
@@ -317,28 +317,28 @@ func TestRefreshEggKindCachesScan(t *testing.T) {
 	if scanned := a.refreshEggKind("hello fanatsors"); !scanned {
 		t.Fatal("first sight of a message must rescan")
 	}
-	if a.eggKind != eggFanat {
-		t.Fatalf("stored egg = %d, want eggFanat", a.eggKind)
+	if a.activeScreen().eggKind != eggFanat {
+		t.Fatalf("stored egg = %d, want eggFanat", a.activeScreen().eggKind)
 	}
 	if scanned := a.refreshEggKind("hello fanatsors"); scanned {
 		t.Error("the same text must NOT rescan (one scan per message)")
 	}
-	if a.eggKind != eggFanat {
-		t.Errorf("cached egg changed on a no-op refresh: %d", a.eggKind)
+	if a.activeScreen().eggKind != eggFanat {
+		t.Errorf("cached egg changed on a no-op refresh: %d", a.activeScreen().eggKind)
 	}
 	// A changed message rescans and updates the kind.
 	if scanned := a.refreshEggKind("now with syntaxnyah"); !scanned {
 		t.Error("a changed message must rescan")
 	}
-	if a.eggKind != eggNyah {
-		t.Errorf("stored egg = %d, want eggNyah after text change", a.eggKind)
+	if a.activeScreen().eggKind != eggNyah {
+		t.Errorf("stored egg = %d, want eggNyah after text change", a.activeScreen().eggKind)
 	}
 	// A plain message clears the egg (self-clearing when the trigger leaves the box).
 	if scanned := a.refreshEggKind("plain line"); !scanned {
 		t.Error("clearing text must rescan")
 	}
-	if a.eggKind != eggNone {
-		t.Errorf("egg not cleared: %d", a.eggKind)
+	if a.activeScreen().eggKind != eggNone {
+		t.Errorf("egg not cleared: %d", a.activeScreen().eggKind)
 	}
 }
 
@@ -543,12 +543,12 @@ func TestDrawCourtroomEggZeroAlloc(t *testing.T) {
 		{"hello Northgate", eggNorthgate},
 		{"hello Mint", eggMint},
 	} {
-		a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", tc.text)})
-		a.room.SkipToIdle()
+		a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", tc.text)})
+		a.activeState().room.SkipToIdle()
 		// Sanity: the egg must actually resolve, or this gate would pass vacuously.
 		draw()
-		if a.eggKind != tc.want {
-			t.Fatalf("egg for %q = %d, want %d — the zero-alloc gate would measure the wrong (or no) path", tc.text, a.eggKind, tc.want)
+		if a.activeScreen().eggKind != tc.want {
+			t.Fatalf("egg for %q = %d, want %d — the zero-alloc gate would measure the wrong (or no) path", tc.text, a.activeScreen().eggKind, tc.want)
 		}
 		if n := gateZeroAlloc(draw); n != 0 {
 			t.Fatalf("a settled %q egg frame allocates %.1f/op, want 0 — a per-frame allocation shipped in the egg draw", tc.text, n)

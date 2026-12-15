@@ -103,8 +103,8 @@ func (a *App) recordPacket(p protocol.Packet, out bool) {
 
 // notePktConn resets the packet log when the active connection changes, so it describes one server.
 func (a *App) notePktConn() {
-	if a.conn != a.pktConn {
+	if a.activeState().conn != a.pktConn {
 		a.pkts.reset()
-		a.pktConn = a.conn
+		a.pktConn = a.activeState().conn
 	}
 }

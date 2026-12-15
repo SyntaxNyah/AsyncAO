@@ -16,10 +16,10 @@ func hintApp(t *testing.T, line string) *App {
 	t.Helper()
 	a := froomApp(t)
 	for i := range manyCommands {
-		a.sess.Commands = append(a.sess.Commands, courtroom.Command{Name: fmt.Sprintf("c%02d", i)})
+		a.activeState().sess.Commands = append(a.activeState().sess.Commands, courtroom.Command{Name: fmt.Sprintf("c%02d", i)})
 	}
-	a.ctx.focusID, a.oocInput = "oocmsg", line
-	a.cmdHints.panel = sdl.Rect{W: commandHintMinW, H: commandHintRows*commandHintRowH + 2*commandHintPad}
+	a.ctx.focusID, a.draftRef().OOC = "oocmsg", line
+	a.activeScreen().cmdHints.panel = sdl.Rect{W: commandHintMinW, H: commandHintRows*commandHintRowH + 2*commandHintPad}
 	a.ctx.mouseX, a.ctx.mouseY = -1, -1
 	return a
 }
@@ -36,8 +36,8 @@ func TestSwitchedOffHintsLeaveTheKeysAlone(t *testing.T) {
 	a.d.Prefs.Update(func(s *config.Settings) { s.HideCommandHints = true })
 	a.ctx.tabPressed = true
 	pressHintKey(a, sdl.K_DOWN, 1)
-	if a.updateCommandHints() || !a.ctx.tabPressed || a.ctx.keyPressed != sdl.K_DOWN || a.oocInput != "/" {
-		t.Errorf("line %q, tab %v, key %v", a.oocInput, a.ctx.tabPressed, a.ctx.keyPressed)
+	if a.updateCommandHints() || !a.ctx.tabPressed || a.ctx.keyPressed != sdl.K_DOWN || a.draftRef().OOC != "/" {
+		t.Errorf("line %q, tab %v, key %v", a.draftRef().OOC, a.ctx.tabPressed, a.ctx.keyPressed)
 	}
 }
 
@@ -46,13 +46,13 @@ func TestTabTakesTheSelectedCommand(t *testing.T) {
 	const steps = 12 // past the rows in view
 	pressHintKey(a, sdl.K_DOWN, steps)
 	pressHintKey(a, sdl.K_UP, 1)
-	if h := &a.cmdHints; h.selected < h.top || h.selected >= h.top+h.inView() {
+	if h := &a.activeScreen().cmdHints; h.selected < h.top || h.selected >= h.top+h.inView() {
 		t.Errorf("the selected row %d is out of view (%d rows from %d)", h.selected, h.inView(), h.top)
 	}
 	a.ctx.tabPressed = true
 	a.handleCommandHints()
-	if a.oocInput != "/c11 " || a.ctx.tabPressed || a.ctx.keyPressed != 0 {
-		t.Errorf("line %q, tab %v, key %v", a.oocInput, a.ctx.tabPressed, a.ctx.keyPressed)
+	if a.draftRef().OOC != "/c11 " || a.ctx.tabPressed || a.ctx.keyPressed != 0 {
+		t.Errorf("line %q, tab %v, key %v", a.draftRef().OOC, a.ctx.tabPressed, a.ctx.keyPressed)
 	}
 }
 
@@ -68,8 +68,8 @@ func TestTheWheelReachesEveryCommand(t *testing.T) {
 	}
 	a.ctx.clicked = true
 	a.handleCommandHints()
-	if a.oocInput != "/c39 " || a.ctx.clicked || a.ctx.wheelY != 0 {
-		t.Errorf("line %q, clicked %v, wheel %d", a.oocInput, a.ctx.clicked, a.ctx.wheelY)
+	if a.draftRef().OOC != "/c39 " || a.ctx.clicked || a.ctx.wheelY != 0 {
+		t.Errorf("line %q, clicked %v, wheel %d", a.draftRef().OOC, a.ctx.clicked, a.ctx.wheelY)
 	}
 }
 
@@ -84,7 +84,12 @@ func TestHintsLeaveOtherKeysAlone(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := hintApp(t, tc.line)
 			if tc.recalling {
-				a.oocRecallIdx = 0
+				a.draftRef().OOC = tc.line
+				a.draftRef().SendOOC() // seed the sent ring and reset to a fresh draft
+				a.draftRef().OOC = "typing"
+				a.ctx.keyPressed = sdl.K_UP
+				a.recallOOC() // enter history: command hints must now leave Up/Down to recall
+				a.draftRef().OOC = tc.line
 			}
 			pressHintKey(a, sdl.K_UP, 1)
 			if a.ctx.keyPressed != sdl.K_UP {
@@ -95,7 +100,7 @@ func TestHintsLeaveOtherKeysAlone(t *testing.T) {
 	a := hintApp(t, "hello")
 	a.ctx.tabPressed = true
 	a.handleCommandHints()
-	if !a.ctx.tabPressed || a.oocInput != "hello" {
-		t.Errorf("Tab must move on as always: line %q", a.oocInput)
+	if !a.ctx.tabPressed || a.draftRef().OOC != "hello" {
+		t.Errorf("Tab must move on as always: line %q", a.draftRef().OOC)
 	}
 }

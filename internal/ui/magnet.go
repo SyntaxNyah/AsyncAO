@@ -60,10 +60,10 @@ func (a *App) collectOpenPanelRects(w, h int32) {
 		}
 		add(a.detachedBoxRect(i, w, h))
 	}
-	if a.floatOpen(floatID{layer: floatFavEmotes}) && !a.favBoxDragging {
+	if a.floatOpen(floatID{layer: floatFavEmotes}) && !a.activeScreen().favBoxDragging {
 		add(a.favBoxRect(w, h))
 	}
-	if a.floatOpen(floatID{layer: floatStyle}) && !a.styleBoxDragging {
+	if a.floatOpen(floatID{layer: floatStyle}) && !a.activeScreen().styleBoxDragging {
 		sr, _ := a.styleBoxRect(w, h)
 		add(sr)
 	}
@@ -166,7 +166,7 @@ func (a *App) panelDeOverlapCensus(exclude sdl.Rect, w, h int32) []sdl.Rect {
 // Unlike drawFloatingPanels' click suppression it includes hkWin, whose drag runs through snapToSiblings.
 func (a *App) anyPanelDragging() bool {
 	return a.extrasDragging || a.extrasDetachDragging || a.extrasResizing || a.extrasDetachResizing ||
-		a.favBoxDragging || a.styleBoxDragging || a.styleBoxResizing ||
+		a.activeScreen().favBoxDragging || a.activeScreen().styleBoxDragging || a.activeScreen().styleBoxResizing ||
 		a.pairWin.dragging || a.pairWin.resizing || a.modWin.dragging || a.modWin.resizing ||
 		a.cmWin.dragging || a.cmWin.resizing || a.evidWin.dragging || a.evidWin.resizing ||
 		a.modcallWin.dragging || a.modcallWin.resizing || a.msgWin.dragging || a.msgWin.resizing ||

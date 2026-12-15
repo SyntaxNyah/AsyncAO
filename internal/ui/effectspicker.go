@@ -84,7 +84,7 @@ type overlayTexLoad struct {
 
 // overlayRosterKey keys the cache by origin and misc folder, so per-server separation is structural.
 func (a *App) overlayRosterKey(folder string) string {
-	return a.urls.Origin() + "|" + strings.ToLower(strings.TrimSpace(folder))
+	return a.activeState().urls.Origin() + "|" + strings.ToLower(strings.TrimSpace(folder))
 }
 
 // overlayRosterFor answers from the cache and fires one async resolve on a miss, nil until it lands;
@@ -98,7 +98,7 @@ func (a *App) overlayRosterFor(folder string) *overlayRoster {
 		a.overlayInvalidateMemos()
 	}
 	// Memoised because this runs on the zero-alloc courtroom frame and the cache key is a concatenation.
-	if a.overlayMemoValid && a.overlayMemoFolder == folder && a.overlayMemoOrigin == a.urls.Origin() {
+	if a.overlayMemoValid && a.overlayMemoFolder == folder && a.overlayMemoOrigin == a.activeState().urls.Origin() {
 		return a.overlayMemoRoster
 	}
 	key := a.overlayRosterKey(folder)
@@ -118,7 +118,7 @@ func (a *App) overlayRosterFor(folder string) *overlayRoster {
 		}
 		r = nil
 	}
-	a.overlayMemoOrigin, a.overlayMemoFolder, a.overlayMemoValid = a.urls.Origin(), folder, true
+	a.overlayMemoOrigin, a.overlayMemoFolder, a.overlayMemoValid = a.activeState().urls.Origin(), folder, true
 	a.overlayMemoRoster = r
 	return r
 }
@@ -148,8 +148,8 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 	// Compared when the result lands: a theme applied meanwhile moved every path this walk resolved.
 	gen := a.themeAppliedGen
 	manifestURL := ""
-	if folder != "" && a.urls.Origin() != "" {
-		manifestURL = a.urls.OverlayEffectManifest(folder)
+	if folder != "" && a.activeState().urls.Origin() != "" {
+		manifestURL = a.activeState().urls.OverlayEffectManifest(folder)
 	}
 	mgr := a.d.Media
 	// Captured so the worker reads nothing off App (hard rule 8).
@@ -361,7 +361,7 @@ func (a *App) overlayResolve(urls courtroom.URLBuilder, name, folder string) (co
 
 // overlayEffectsFolderFor is the EffectsFolderFor hook: char.ini [Options] effects from the cached char.ini fetch.
 func (a *App) overlayEffectsFolderFor(char string) string {
-	return a.charMetaFor(a.urls, char).effects
+	return a.charMetaFor(a.activeState().urls, char).effects
 }
 
 // overlayEffectSound is get_effect_property "sound", with realization replaced (text_file_functions.cpp:889-892).
@@ -369,7 +369,7 @@ func (a *App) overlayEffectsFolderFor(char string) string {
 // meaningless to other clients, so we send the bare name.
 func (a *App) overlayEffectSound(folder, name string) string {
 	if strings.EqualFold(strings.TrimSpace(name), overlayRealizationEffect) {
-		if own := a.charMetaFor(a.urls, a.activeCharName()).realization; own != "" {
+		if own := a.charMetaFor(a.activeState().urls, a.activeCharName()).realization; own != "" {
 			return own
 		}
 		return a.themeSounds[overlayRealizationEffect]
@@ -427,7 +427,7 @@ func (a *App) bakeOverlayIconKeys(folder string, roster *overlayRoster) {
 	choices := a.overlayChoicesCache
 	a.overlayIconKeys = make([]string, len(choices))
 	a.overlayIconPaths = make([]string, len(choices))
-	origin := a.urls.Origin()
+	origin := a.activeState().urls.Origin()
 	for i := 1; i < len(choices); i++ {
 		name := choices[i]
 		if p, ok := roster.icon[strings.ToLower(name)]; ok {
@@ -438,7 +438,7 @@ func (a *App) bakeOverlayIconKeys(folder string, roster *overlayRoster) {
 			// Same origin guard as rung 8: an origin-less builder yields a relative path demandAsset would submit.
 			continue
 		}
-		if cands := a.urls.OverlayEffectMiscIcon(folder, name); len(cands) > 0 {
+		if cands := a.activeState().urls.OverlayEffectMiscIcon(folder, name); len(cands) > 0 {
 			a.overlayIconKeys[i] = cands[0]
 		}
 	}
@@ -446,7 +446,7 @@ func (a *App) bakeOverlayIconKeys(folder string, roster *overlayRoster) {
 
 // overlayEffectsVisible mirrors AO2's hide rules (courtroom.cpp:5582-5613): spectating or an empty roster.
 func (a *App) overlayEffectsVisible() bool {
-	if a.sess == nil || a.sess.MyCharID < 0 {
+	if a.activeState().sess == nil || a.activeState().sess.MyCharID < 0 {
 		return false
 	}
 	return len(a.overlayChoices()) > 1 // "None" alone is an empty roster
@@ -463,8 +463,8 @@ func (a *App) drawEffectsPicker(rect sdl.Rect) {
 	if len(choices) <= 1 {
 		return
 	}
-	if a.overlayChoiceIdx < 0 || a.overlayChoiceIdx >= len(choices) {
-		a.overlayChoiceIdx = 0
+	if a.draftRef().OverlayChoice < 0 || a.draftRef().OverlayChoice >= len(choices) {
+		a.draftRef().OverlayChoice = 0
 	}
 	if a.overlayThumbFn == nil {
 		// Bound once: a per-frame closure would allocate on the settled path.
@@ -478,9 +478,9 @@ func (a *App) drawEffectsPicker(rect sdl.Rect) {
 			rowH = h
 		}
 	}
-	next, changed := c.DropdownThumbs(overlayEffectsDDID, rect, choices, a.overlayChoiceIdx, rowH, thumbW, a.overlayThumbFn)
+	next, changed := c.DropdownThumbs(overlayEffectsDDID, rect, choices, a.draftRef().OverlayChoice, rowH, thumbW, a.overlayThumbFn)
 	if changed {
-		a.overlayChoiceIdx = next
+		a.draftRef().OverlayChoice = next
 		// on_effects_dropdown_changed also calls focus_ic_input (courtroom.cpp:5653-5657). Here and not in the arm
 		// helpers:
 		// toggleRealization goes through selectOverlayEffectByName and bounces on its own, which would double it.
@@ -538,7 +538,7 @@ func (a *App) previewOverlayRow(choices []string, row int) {
 	}
 	name := choices[row]
 	folder := a.myOverlayFolder()
-	res, ok := a.overlayResolve(a.urls, name, folder)
+	res, ok := a.overlayResolve(a.activeState().urls, name, folder)
 	if ok && res.Base != "" {
 		a.previewBase = res.Base
 		a.previewFor = "" // restart the preview clock on the new pick (screens.go:1331-1335)
@@ -583,41 +583,17 @@ func (a *App) overlayRosterFXFor(folder, name string) (theme.OverlayFX, bool) {
 // Sound is "0" with Pre unchecked and an SFX set: AO2's anti-overlap rule.
 func (a *App) outgoingEffectsField() string {
 	choices := a.overlayChoices()
-	if a.overlayChoiceIdx <= 0 || a.overlayChoiceIdx >= len(choices) {
+	if a.draftRef().OverlayChoice <= 0 || a.draftRef().OverlayChoice >= len(choices) {
 		return ""
 	}
-	name := choices[a.overlayChoiceIdx]
+	name := choices[a.draftRef().OverlayChoice]
 	folder := a.myOverlayFolder()
 	// Includes the realization special case (courtroom.cpp:2299 calls the same accessor).
 	sound := a.overlayEffectSound(folder, name)
-	if !a.icPreanim && a.sfxChoiceIdx > 0 {
+	if !a.draftRef().ICPreanim && a.draftRef().SFXChoice > 0 {
 		sound = "0"
 	}
 	return courtroom.BuildEffectsField(name, folder, sound)
-}
-
-// clearEffectsAfterSend applies AO2's post-send reset;
-// courtroom.cpp:2348 resets only if the misnamed accessor is false.
-// options.cpp:430-433 reads it from "stickyeffects", default true, so stock AO2 never clears unless the
-// Sticky Effects box (aooptionsdialog.cpp:417) is unticked; Prefs.StickyEffects follows the same default.
-func (a *App) clearEffectsAfterSend() {
-	a.overlayPostSendReset(a.d.Prefs.Load().StickyEffects)
-}
-
-// overlayPostSendReset is the courtroom.cpp:2348-2354 rule:
-// globalSticky keeps every pick, else it clears unless sticky.
-func (a *App) overlayPostSendReset(globalSticky bool) {
-	if globalSticky {
-		return // canon's default: the pick rides every following line
-	}
-	choices := a.overlayChoices()
-	if a.overlayChoiceIdx <= 0 || a.overlayChoiceIdx >= len(choices) {
-		return
-	}
-	if fx, ok := a.overlayRosterFXFor(a.myOverlayFolder(), choices[a.overlayChoiceIdx]); ok && fx.Sticky {
-		return // the effect declares sticky: the selection survives even then
-	}
-	a.overlayChoiceIdx = 0
 }
 
 // drawOverlayChatLayer paints the chat-rung overlay; AO2 reparents it onto the Courtroom (courtroom.cpp:3234-3237),
@@ -626,8 +602,8 @@ func (a *App) drawOverlayChatLayer(vp sdl.Rect) {
 	if a.d.Viewport == nil || a.ctx == nil {
 		return
 	}
-	// A themed layout can reach this with no chatbox rect, so renderScene's a.room deref needs its own guard.
-	if a.room == nil && !(a.replaying && a.replayRoom != nil) {
+	// A themed layout can reach this with no chatbox rect, so renderScene's a.activeState().room deref needs its own guard.
+	if a.activeState().room == nil && !(a.replaying && a.replayRoom != nil) {
 		return
 	}
 	a.d.Viewport.DrawOverlayChat(a.ctx.Ren, a.renderScene(), vp)

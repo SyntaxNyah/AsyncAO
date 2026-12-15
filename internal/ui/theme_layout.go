@@ -235,7 +235,7 @@ func (a *App) themeLayoutIn(w, h, top int32) *themeLayoutCache {
 // sessHasCCCC reports cccc_ic_support; AO2 shows or hides the pair, immediate and showname controls on it
 // (courtroom.cpp:747-759), since a toggle for a field the wire drops does nothing.
 func (a *App) sessHasCCCC() bool {
-	return a.sess != nil && a.sess.Features.Has(protocol.FeatureCCCCIC)
+	return a.activeState().sess != nil && a.activeState().sess.Features.Has(protocol.FeatureCCCCIC)
 }
 
 // themedSwatchW is the swatch's bite off AO2's text_color rect; AO2 tints its combo box, but our hex wheel anchors on
@@ -432,7 +432,7 @@ func (a *App) drawThemeButton(key, label string, r sdl.Rect) bool {
 // drawThemedSFXPicker draws the per-message SFX dropdown, shared by the themed IC row's crammed and theme-placed paths.
 func (a *App) drawThemedSFXPicker(rect sdl.Rect) {
 	c := a.ctx
-	if next, changed := c.Dropdown("sfxdd", rect, a.sfxChoices, a.sfxChoiceIdx); changed {
+	if next, changed := c.Dropdown("sfxdd", rect, a.activeScreen().sfxChoices, a.draftRef().SFXChoice); changed {
 		a.applySFXPick(next) // pick + audition + focus bounce (icsfx.go; courtroom.cpp:5498-5502)
 	}
 	a.sfxRowRightClickPreview()
@@ -480,6 +480,7 @@ func insetThemedBody(r sdl.Rect) sdl.Rect {
 // drawCourtroomThemed is the design-driven courtroom; behavior is shared with the classic path.
 func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx
+	scr := a.activeScreen()
 	// Layout edit mode keeps every widget below inert; the editor overlay paints and interacts at the very end.
 	a.layoutEditFence()
 	// A theme's optional "asyncao_toolbox" rect anchors the compact toolbox for the whole pass.
@@ -528,7 +529,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		inChat = c.hovering(box)
 	}
 	a.handleViewportZoom(vp, inChat)
-	if a.vpZoom <= 1 {
+	if a.activeScreen().vpZoom <= 1 {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
 	}
@@ -566,14 +567,14 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		panelBody := insetThemedBody(icRect)
 		// fitThemedChips owns the strip's geometry: a theme's narrow log rect would overflow a straight line of chip
 		// constants.
-		chips, n := fitThemedChips(panelBody, themedLogViews[:], themedLogViews[:], a.logTab)
+		chips, n := fitThemedChips(panelBody, themedLogViews[:], themedLogViews[:], scr.logTab)
 		for i := int32(0); i < n; i++ {
 			if c.Button(chips[i].r, chips[i].label) {
-				a.logTab = chips[i].tab
+				scr.logTab = chips[i].tab
 			}
 		}
 		inner := themedStripBody(panelBody, n)
-		switch a.logTab {
+		switch scr.logTab {
 		case logTabOOC:
 			a.drawOOCLogList(inner, true)
 		case logTabNotes:
@@ -587,7 +588,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// ooc_toggle swaps server chat for the debug log (on_ooc_toggle_clicked, courtroom.cpp:5197), which draws at
 	// ms_chatlog. A theme declaring only one of the two rects gets only that panel.
 	dbgRect, okDbg := lay.rect("ms_chatlog")
-	showDebug := a.debugOOC && okDbg
+	showDebug := scr.debugOOC && okDbg
 	if okOOC && !merged && !showDebug && !a.panelHidden(panelOOC) {
 		a.drawOOCLogList(insetThemedBody(oocRect), true)
 	}
@@ -597,16 +598,16 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	if tr, ok := lay.rect("ooc_toggle"); ok && !a.panelHidden(panelOOC) {
 		// The label names the panel on screen, not what the click does (AO2 writes "Server" under server chat,
 		// courtroom.cpp:1014). Inert without an ms_chatlog rect: toggling would just blank the panel.
-		if c.Button(tr, a.oocToggleLabel()) && okDbg {
-			a.debugOOC = !a.debugOOC
-			a.debugOOCScroll = 0
+		if c.Button(tr, scr.oocToggleLabel()) && okDbg {
+			scr.debugOOC = !scr.debugOOC
+			scr.debugOOCScroll = 0
 		}
 	}
 	// OOC inputs draw wherever the theme put them: merged tabs still need a send box.
 	if !a.panelHidden(panelOOC) {
 		if in, ok := lay.rect("ooc_chat_message"); ok {
 			var send bool
-			a.oocInput, send = c.TextField("ooc", in, a.oocInput, "OOC chat...")
+			a.draftRef().OOC, send = c.TextField("ooc", in, a.draftRef().OOC, "OOC chat...")
 			if send {
 				a.submitOOC()
 			}
@@ -622,10 +623,10 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			}
 			// Tab-local like the classic OOC box: the saved default is only the Settings field, so a name here can't
 			// follow to other tabs.
-			onP, onE := a.icFieldFonts(a.oocName) // CJK-safe OOC name (ASCII stays fast path)
-			a.oocName, _ = c.TextFieldEmoji("oocname", nameR, a.oocName, "OOC name", onP, onE)
+			onP, onE := a.icFieldFonts(a.draftRef().OOCName) // CJK-safe OOC name (ASCII stays fast path)
+			a.draftRef().OOCName, _ = c.TextFieldEmoji("oocname", nameR, a.draftRef().OOCName, "OOC name", onP, onE)
 			if name := a.pickNameDropdown("oocpick", sdl.Rect{X: nameR.X + nameR.W + 2, Y: nameR.Y, W: dd, H: nameR.H}); name != "" {
-				a.oocName = name
+				a.draftRef().OOCName = name
 			}
 		}
 	}
@@ -634,7 +635,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	searchExternal := false
 	if r, ok := lay.rect("music_search"); ok && !a.panelHidden(panelLog) {
 		searchExternal = true
-		a.musicSearch, _ = c.TextField("musicsearch", r, a.musicSearch, "Search")
+		scr.musicSearch, _ = c.TextField("musicsearch", r, scr.musicSearch, "Search")
 	}
 	// Drawn before the panel so it can drop its own row, which depends on whether the name drew, not the plate art.
 	nameDrew := false
@@ -646,7 +647,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// chip stays unless the theme declares player_list, because it is otherwise the only way to reach the roster.
 	if r, ok := lay.rect("switch_area_music"); ok && !a.panelHidden(panelLog) {
 		if a.drawThemeButton("switch_area_music", "A/M", r) {
-			a.logTab = themedSwitchAreaMusic(a.logTab)
+			scr.logTab = themedSwitchAreaMusic(scr.logTab)
 		}
 	}
 
@@ -665,17 +666,17 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		panelBody := insetThemedBody(r)
 		// The strip carries only what AO2's buttons cannot reach: the roster alone when switch_area_music drew, else
 		// all three.
-		chips, n := fitThemedChips(panelBody, themedListStrip(lay), themedListViews[:], a.logTab)
+		chips, n := fitThemedChips(panelBody, themedListStrip(lay), themedListViews[:], scr.logTab)
 		for i := int32(0); i < n; i++ {
 			if c.Button(chips[i].r, chips[i].label) {
-				a.logTab = chips[i].tab
+				scr.logTab = chips[i].tab
 			}
 		}
 		inner := themedStripBody(panelBody, n)
 		switch {
-		case a.logTab == logTabAreas:
+		case scr.logTab == logTabAreas:
 			a.drawAreaList(inner, true)
-		case a.logTab == logTabPlayers && !rosterOwnRect:
+		case scr.logTab == logTabPlayers && !rosterOwnRect:
 			a.drawPlayerList(inner)
 		default:
 			// rosterOwnRect lands here on purpose: a second drawPlayerList would fight the first over the shared scroll
@@ -691,12 +692,12 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// (courtroom.cpp:1334).
 	if in, ok := lay.rect("ao2_ic_chat_message"); ok {
 		var send bool
-		icPrimary, icEmoji := a.icFieldFonts(a.icInput) // #M5: show typed emoji/unicode, not tofu
+		icPrimary, icEmoji := a.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
 		// AO2's own placeholder (courtroom.cpp ui_ic_chat_message). The counter band is declared before the field so
 		// text clips short of it.
 		counterOn := a.d.Prefs.Load().MessageCounter
 		c.ReserveFieldTail(icFieldID, a.icFieldTailReserve(counterOn))
-		a.icInput, send = c.TextFieldEmoji(icFieldID, in, a.icInput, "Message in-character", icPrimary, icEmoji)
+		a.draftRef().IC, send = c.TextFieldEmoji(icFieldID, in, a.draftRef().IC, "Message in-character", icPrimary, icEmoji)
 		a.recallIC() // #8: Up/Down recall recently-sent lines when the IC field is focused
 		a.drawMsgCounter(in, counterOn)
 		// Mirrors the classic send site. fencePointer blanks only the mouse, so this keeps Enter from sending into a
@@ -712,9 +713,9 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		swatch := sdl.Rect{X: r.X, Y: r.Y, W: themedSwatchW, H: r.H}
 		c.Fill(swatch, sw)
 		c.Border(swatch, ColPanelHi)
-		a.icSwatchRect = swatch // the free-hex wheel anchors here (v1.52.0)
-		if a.icCustomOn && c.ClickedIn(swatch) {
-			a.showICColorWheel = !a.showICColorWheel // re-open to adjust (same as the classic row)
+		a.activeScreen().icSwatchRect = swatch // the free-hex wheel anchors here (v1.52.0)
+		if a.draftRef().ICCustomOn && c.ClickedIn(swatch) {
+			a.activeScreen().showICColorWheel = !a.activeScreen().showICColorWheel // re-open to adjust (same as the classic row)
 		}
 		// Freeze the IC field's selection so a picked colour can wrap it (AO2's on_text_color_changed).
 		a.captureICColorSel()
@@ -728,7 +729,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// the intro.
 	if r, ok := themedToggleRect(lay, "pre", "", "asyncao_ic_pre"); ok && !a.panelHidden(slotICPre) {
 		// ui_pre focuses the IC input (courtroom.cpp:502), the same wiring as the classic row.
-		a.icPreanim = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("pre", "Pre"), a.icPreanim), a.icPreanim)
+		a.draftRef().ICPreanim = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("pre", "Pre"), a.draftRef().ICPreanim), a.draftRef().ICPreanim)
 		c.Tooltip(r, "Pre: play this emote's pre-animation before the line. Follows each emote you pick; uncheck to skip an emote's intro.")
 	}
 
@@ -736,15 +737,15 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// declares only the latter. AO2 hides it when the server lacks cccc_ic_support, since the field only exists there
 	// (courtroom.cpp:747-759).
 	if r, ok := themedToggleRect(lay, "immediate", "pre_no_interrupt", "asyncao_ic_immediate"); ok && a.sessHasCCCC() {
-		a.icImmediate = c.CheckboxIn(r, lay.themedToggleLabel("immediate", "Immediate"), a.icImmediate)
+		a.draftRef().ICImmediate = c.CheckboxIn(r, lay.themedToggleLabel("immediate", "Immediate"), a.draftRef().ICImmediate)
 		c.Tooltip(r, "Immediate: the preanim plays without holding back the text")
 	}
 
 	// flip (AO2 ui_flip, courtroom.cpp:1629-1636) shows only when the server advertises FLIPPING. It mirrors
-	// a.pairFlip, and is left alone when hidden because pairFlip is real pair state that parks per tab.
+	// the draft's Flip, and is left alone when hidden because flip is real pair state that parks per tab.
 	if r, ok := themedToggleRect(lay, "flip", "", ""); ok &&
-		!a.panelHidden(slotICFlip) && a.sess != nil && a.sess.Features.Has(protocol.FeatureFlipping) {
-		a.pairFlip = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("flip", "Flip"), a.pairFlip), a.pairFlip) // ui_flip → focus_ic_input (courtroom.cpp:503)
+		!a.panelHidden(slotICFlip) && a.activeState().sess != nil && a.activeState().sess.Features.Has(protocol.FeatureFlipping) {
+		a.draftRef().Flip = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("flip", "Flip"), a.draftRef().Flip), a.draftRef().Flip) // ui_flip → focus_ic_input (courtroom.cpp:503)
 		c.Tooltip(r, "Flip: mirror your character's emotes. Same setting as the Pair panel's flip toggle.")
 	}
 
@@ -752,17 +753,17 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// hidden, so a stale check cannot ride a message; applyAO2DefaultRects always supplies the rect, so the feature and
 	// pref tests decide.
 	if r, ok := themedToggleRect(lay, "additive", "", ""); ok &&
-		a.sess != nil && a.sess.Features.Has(protocol.FeatureAdditive) && a.d.Prefs.Load().AdditiveText {
-		a.icAdditive = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("additive", "Additive"), a.icAdditive), a.icAdditive) // :504 → :6572
+		a.activeState().sess != nil && a.activeState().sess.Features.Has(protocol.FeatureAdditive) && a.d.Prefs.Load().AdditiveText {
+		a.draftRef().ICAdditive = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("additive", "Additive"), a.draftRef().ICAdditive), a.draftRef().ICAdditive) // :504 → :6572
 		c.Tooltip(r, "Additive: this message adds to your last one instead of replacing it (2.8 narration-style RP).")
 	} else {
-		a.icAdditive = false
+		a.draftRef().ICAdditive = false
 	}
 
 	// slide_enable (AO2 ui_slide, courtroom.cpp:1096): the send site clears it, since "Slides can't be sticky for
 	// nausea reasons" (courtroom.cpp:2362).
 	if r, ok := themedToggleRect(lay, "slide_enable", "", ""); ok {
-		a.icSlide = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("slide_enable", "Slide"), a.icSlide), a.icSlide) // ui_slide_enable → focus_ic_input (courtroom.cpp:506)
+		a.draftRef().ICSlide = a.bounceOnToggle(c.CheckboxIn(r, lay.themedToggleLabel("slide_enable", "Slide"), a.draftRef().ICSlide), a.draftRef().ICSlide) // ui_slide_enable → focus_ic_input (courtroom.cpp:506)
 		c.Tooltip(r, "Slide: the character slides into position for this message instead of cutting.")
 	}
 
@@ -782,8 +783,8 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			})
 
 			// Push the live room too: nothing re-reads the pref until an unrelated applyPrefsToRoom.
-			if a.room != nil {
-				a.room.ForceCharNames = !next
+			if a.activeState().room != nil {
+				a.activeState().room.ForceCharNames = !next
 			}
 		}
 		c.Tooltip(r, "Shownames: show players' custom shownames. Off falls back to character names, which makes impersonation obvious.")
@@ -791,7 +792,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 
 	// guard (AO2 ui_guard, courtroom.cpp:1092) silences modcall alerts for this session; mod-only, as in AO2.
 	if r, ok := themedToggleRect(lay, "guard", "", ""); ok && a.amIMod() {
-		a.modcallGuard = c.CheckboxIn(r, lay.themedToggleLabel("guard", "Guard"), a.modcallGuard)
+		a.activeState().modcallGuard = c.CheckboxIn(r, lay.themedToggleLabel("guard", "Guard"), a.activeState().modcallGuard)
 		c.Tooltip(r, "Guard: silence the modcall sound and window flash. The OOC line and the auto-clip still arrive.")
 	}
 
@@ -802,14 +803,14 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		if a.drawThemeButton("realization", "Flash", r) {
 			a.toggleRealization() // arms the WIRE FLAG *and* the effects row — icarms.go
 		}
-		a.drawArmedOverlay(r, a.icRealize)
+		a.drawArmedOverlay(r, a.draftRef().ICRealize)
 		c.Tooltip(r, "Realization: a white flash + sound on your next message. Clears after it sends.")
 	}
 	if r, ok := themedToggleRect(lay, "screenshake", "", ""); ok {
 		if a.drawThemeButton("screenshake", "Shake", r) {
 			a.toggleScreenshake()
 		}
-		a.drawArmedOverlay(r, a.icShake)
+		a.drawArmedOverlay(r, a.draftRef().ICShake)
 		c.Tooltip(r, "Screenshake: shake the courtroom on your next message. Clears after it sends.")
 	}
 
@@ -843,13 +844,13 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			nameR.W -= dd + 2
 		}
 		// CJK showname renders as real glyphs while typed; plain ASCII keeps the single-font fast path.
-		snPrimary, snEmoji := a.icFieldFonts(a.shownameOverride)
-		if a.shownameOverride == "" {
+		snPrimary, snEmoji := a.icFieldFonts(a.draftRef().Showname)
+		if a.draftRef().Showname == "" {
 			snPrimary, snEmoji = a.icFieldFonts(namePlaceholder) // route a CJK placeholder too
 		}
-		a.shownameOverride, _ = c.TextFieldEmoji("icshownameov", nameR, a.shownameOverride, namePlaceholder, snPrimary, snEmoji)
+		a.draftRef().Showname, _ = c.TextFieldEmoji("icshownameov", nameR, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
 		if name := a.pickNameDropdown("snpick", sdl.Rect{X: nameR.X + nameR.W + 2, Y: nameR.Y, W: dd, H: nameR.H}); name != "" {
-			a.shownameOverride = name
+			a.draftRef().Showname = name
 		}
 	}
 
@@ -871,21 +872,21 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 				if a.drawThemeButton(s.key, s.label, r) {
 					a.toggleShout(s.mod)
 				}
-				a.drawArmedOverlay(r, a.icShout == s.mod)
+				a.drawArmedOverlay(r, a.draftRef().ICShout == s.mod)
 			}
 		}
-		if a.sess.Features.Has(protocol.FeatureCustomObjections) && a.hasCustomShout() {
+		if a.activeState().sess.Features.Has(protocol.FeatureCustomObjections) && a.hasCustomShout() {
 			if r, ok := lay.rect("custom_objection"); ok {
 				if a.drawThemeButton("custom_objection", a.customShoutLabel(), r) {
 					a.toggleShout(protocol.ShoutCustom)
 				}
-				a.drawArmedOverlay(r, a.icShout == protocol.ShoutCustom)
-				if len(a.customShouts) > 0 {
+				a.drawArmedOverlay(r, a.draftRef().ICShout == protocol.ShoutCustom)
+				if len(a.activeScreen().customShouts) > 0 {
 					cyc := sdl.Rect{X: r.X + r.W + 2, Y: r.Y, W: 18, H: r.H}
 					if c.Button(cyc, "▾") {
-						a.customIdx++
-						if a.customIdx >= len(a.customShouts) {
-							a.customIdx = -1
+						a.activeScreen().customIdx++
+						if a.activeScreen().customIdx >= len(a.activeScreen().customShouts) {
+							a.activeScreen().customIdx = -1
 						}
 					}
 				}
@@ -899,14 +900,14 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			key, label string
 			run        func()
 		}{
-			{"witness_testimony", "WT", func() { a.sess.SendWTCE("testimony1", 0) }},
-			{"cross_examination", "CE", func() { a.sess.SendWTCE("testimony2", 0) }},
-			{"not_guilty", "NG", func() { a.sess.SendWTCE("judgeruling", 0) }},
-			{"guilty", "G", func() { a.sess.SendWTCE("judgeruling", 1) }},
-			{"defense_minus", "D-", func() { a.sess.SendHP(1, a.sess.HPDef-1) }},
-			{"defense_plus", "D+", func() { a.sess.SendHP(1, a.sess.HPDef+1) }},
-			{"prosecution_minus", "P-", func() { a.sess.SendHP(2, a.sess.HPPro-1) }},
-			{"prosecution_plus", "P+", func() { a.sess.SendHP(2, a.sess.HPPro+1) }},
+			{"witness_testimony", "WT", func() { a.activeState().sess.SendWTCE("testimony1", 0) }},
+			{"cross_examination", "CE", func() { a.activeState().sess.SendWTCE("testimony2", 0) }},
+			{"not_guilty", "NG", func() { a.activeState().sess.SendWTCE("judgeruling", 0) }},
+			{"guilty", "G", func() { a.activeState().sess.SendWTCE("judgeruling", 1) }},
+			{"defense_minus", "D-", func() { a.activeState().sess.SendHP(1, a.activeState().sess.HPDef-1) }},
+			{"defense_plus", "D+", func() { a.activeState().sess.SendHP(1, a.activeState().sess.HPDef+1) }},
+			{"prosecution_minus", "P-", func() { a.activeState().sess.SendHP(2, a.activeState().sess.HPPro-1) }},
+			{"prosecution_plus", "P+", func() { a.activeState().sess.SendHP(2, a.activeState().sess.HPPro+1) }},
 		}
 		for _, j := range judge {
 			if r, ok := lay.rect(j.key); ok {
@@ -944,7 +945,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// not `currentIndexChanged` (emotes.cpp:30): a user pick only, which is what `changed` reports.
 	if r, ok := lay.rect("emote_dropdown"); ok {
 		a.ensureEmoteChoices()
-		if next, changed := c.Dropdown("emotedd", r, a.emoteChoices, a.emoteIdx); changed {
+		if next, changed := c.Dropdown("emotedd", r, a.activeScreen().emoteChoices, a.draftRef().EmoteIdx); changed {
 			a.selectEmote(next)
 		}
 	}
@@ -952,17 +953,17 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// so "remove" is offered only while something else is worn; AO2 resets the box to 0 on remove (:5436-5452).
 	if r, ok := lay.rect("iniswap_dropdown"); ok {
 		a.ensureIniswapChoices()
-		cur := iniswapCurrentIndex(a.iniswapChoices, a.activeCharName())
-		if next, changed := c.Dropdown("inidd", r, a.iniswapChoices, cur); changed {
+		cur := iniswapCurrentIndex(a.activeScreen().iniswapChoices, a.activeCharName())
+		if next, changed := c.Dropdown("inidd", r, a.activeScreen().iniswapChoices, cur); changed {
 			if next == 0 {
 				a.setIniswap("") // back to the player's own character
-			} else if next < len(a.iniswapChoices) {
-				a.setIniswap(a.iniswapChoices[next])
+			} else if next < len(a.activeScreen().iniswapChoices) {
+				a.setIniswap(a.activeScreen().iniswapChoices[next])
 			}
 			// AO2 refocuses IC on every iniswap change, not only on remove (courtroom.cpp:5361-5363).
 			c.FocusField("ic")
 		}
-		if rr, ok := lay.rect("iniswap_remove"); ok && cur != 0 && cur < len(a.iniswapChoices) {
+		if rr, ok := lay.rect("iniswap_remove"); ok && cur != 0 && cur < len(a.activeScreen().iniswapChoices) {
 			if a.drawThemeButton("iniswap_remove", "X", rr) {
 				a.setIniswap("")
 				c.FocusField("ic")
@@ -971,12 +972,12 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	if r, ok := lay.rect("pair_button"); ok {
 		if a.drawThemeButton("pair_button", "Pair", r) {
-			a.showPair = !a.showPair
+			a.activeScreen().showPair = !a.activeScreen().showPair
 		}
 	}
 	if r, ok := lay.rect("call_mod"); ok {
 		if a.drawThemeButton("call_mod", "Call Mod", r) {
-			a.showModcall = true
+			a.activeScreen().showModcall = true
 		}
 	}
 	// AO2's three utility buttons beside Call Mod; labels match AO2's setText (courtroom.cpp:1036-1056).
@@ -999,7 +1000,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		}
 	}
 	evLabel := "Evidence"
-	if a.evidPresent {
+	if a.draftRef().EvidencePresent {
 		evLabel = "Evidence ●"
 	}
 	if r, ok := lay.rect("evidence_button"); ok {
@@ -1043,7 +1044,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 // drawThemedChatBox stretches the skin to the ao2_chatbox rect, with showname/message at chatbox-relative rects.
 func (a *App) drawThemedChatBox(box sdl.Rect, lay *themeLayoutCache) {
 	c := a.ctx
-	sc := &a.room.Scene
+	sc := &a.activeState().room.Scene
 	// Blankpost hides the whole chatbox so only the sprite shows.
 	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
 		return
@@ -1237,16 +1238,16 @@ func (m emoteGridMetrics) cellRect(r sdl.Rect, n int32) sdl.Rect {
 // drawEmoteGridThemed lays the emote buttons out on the theme's grid, paging with emote_left/right.
 func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect) {
 	c := a.ctx
-	if a.charINIBusy {
+	if a.activeScreen().charINIBusy {
 		c.Label(r.X, r.Y, "Loading emotes...", ColTextDim)
 		return
 	}
 	a.refreshEmoteView() // favourite set + visible-index list (#77)
-	vis := a.emoteVisible
+	vis := a.activeScreen().emoteVisible
 	// r stays per-axis scaled because the grid reflows into it; only the cell scales uniformly.
 	grid := emoteGridLayout(r, a.themeEmoteCell, a.themeEmoteGap, emoteCellScale(lay.scaleX, lay.scaleY))
 	a.setEmoteGridMetrics(int(grid.cols), int(grid.rows), len(vis))
-	perPage := a.emotePerPage
+	perPage := a.activeScreen().emotePerPage
 	if a.emoteGridScrolls() { // mouse-wheel scrolls BY ROW (parity with the classic row)
 		if d := c.WheelIn(r); d != 0 {
 			a.scrollEmoteRows(int(-d) * emoteWheelRows)
@@ -1260,10 +1261,10 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	hoverNamesOn := a.d.Prefs.Load().EmoteHoverNamesOn
 	hoverNamesDelay := a.d.Prefs.EmoteHoverNamesDelay()
 	for slot := start; slot < len(vis) && slot < start+perPage; slot++ {
-		i := vis[slot] // real index into a.emotes (favs-only filters which show)
-		e := &a.emotes[i]
+		i := vis[slot] // real index into a.activeScreen().emotes (favs-only filters which show)
+		e := &a.activeScreen().emotes[i]
 		btn := grid.cellRect(r, int32(slot-start))
-		selected := i == a.emoteIdx
+		selected := i == a.draftRef().EmoteIdx
 		if selected {
 			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, ColAccent)
 		}
@@ -1281,8 +1282,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 		if a.drawEmoteFavStar(btn, i) {
 			// star toggled — swallow this cell's select for the frame
 		} else if picked {
-			a.emoteIdx = i
-			a.icPreanim = emoteHasPreanim(e) // "Pre" auto-follows the pick (AO2-Client ui_pre)
+			a.draftRef().SelectEmote(i, emoteHasPreanim(e))
 			a.speculateEmote(me, e)
 			a.followPinnedPreview(me, e) // a pinned box follows the pick; a closed one stays closed
 			c.FocusField("ic")           // AO2 focus_ic_input: pick emote, keep typing
@@ -1493,10 +1493,10 @@ func (a *App) drawMusicMarquee(font *ttf.Font, dst sdl.Rect, inset, ty int32, la
 
 // nowPlayingName is the current track's short display name, or "", the same name the list and IC line use.
 func (a *App) nowPlayingName() string {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		return ""
 	}
-	now := a.room.Scene.MusicTrack
+	now := a.activeState().room.Scene.MusicTrack
 	if now == "" {
 		return ""
 	}

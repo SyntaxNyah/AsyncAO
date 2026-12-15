@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -636,19 +637,19 @@ func TestCapLogLine(t *testing.T) {
 func TestICLogStoresLongLine(t *testing.T) {
 	a := withSession(&App{})
 	msg := "Phoenix: " + strings.Repeat("b", 200) // 209 chars, over the old cap
-	a.pushIC(msg, 0, "Phoenix")
-	if a.icLog[0].text != msg {
+	a.pushIC(a.activeState(), msg, 0, false, -1, "Phoenix")
+	if got := a.logs().IC()[0].Text; got != msg {
 		t.Errorf("IC log cut a %d-rune line to %d (must wrap, not truncate)",
-			len([]rune(msg)), len([]rune(a.icLog[0].text)))
+			len([]rune(msg)), len([]rune(got)))
 	}
 }
 
 // TestICLogFilterCache pins the per-frame filter cache: stable while
 // nothing changed, invalidated by pushes and query edits.
 func TestICLogFilterCache(t *testing.T) {
-	a := &App{}
-	a.pushIC("Phoenix: hello court", 0, "Phoenix")
-	a.pushIC("Edgeworth: OBJECTION", 2, "Edgeworth")
+	a := withSession(&App{})
+	a.pushIC(a.activeState(), "Phoenix: hello court", 0, false, -1, "Phoenix")
+	a.pushIC(a.activeState(), "Edgeworth: OBJECTION", 2, false, -1, "Edgeworth")
 
 	first := a.icLogFiltered()
 	if len(first) != 2 {
@@ -657,11 +658,11 @@ func TestICLogFilterCache(t *testing.T) {
 	if again := a.icLogFiltered(); &again[0] != &first[0] {
 		t.Error("cache not reused on unchanged input")
 	}
-	a.logSearch = "objection"
+	a.activeScreen().logSearch = "objection"
 	if got := a.icLogFiltered(); len(got) != 1 || got[0] != 1 {
 		t.Errorf("query filter = %v, want [1]", got)
 	}
-	a.pushIC("Maya: objection noted", 0, "Maya")
+	a.pushIC(a.activeState(), "Maya: objection noted", 0, false, -1, "Maya")
 	if got := a.icLogFiltered(); len(got) != 2 {
 		t.Errorf("post-push filter = %v, want 2 matches", got)
 	}
@@ -671,33 +672,30 @@ func TestICLogFilterCache(t *testing.T) {
 // a showname filter keeps only that speaker and a pos filter keeps only that
 // position, both inclusive and stackable on top of the text search.
 func TestICLogFilterShownamePos(t *testing.T) {
-	a := &App{}
-	a.pushIC("Phoenix: hello court", 0, "Phoenix")
-	a.pushIC("Edgeworth: OBJECTION", 2, "Edgeworth")
-	a.pushIC("Judge: order in the court", 3, "Judge")
-	a.icLog[0].pos = "def"
-	a.icLog[1].pos = "pro"
-	a.icLog[2].pos = "jud"
+	a := withSession(&App{})
+	a.logs().AppendIC(tab.ICLine{Text: "Phoenix: hello court", Speaker: "Phoenix", Pos: "def"})
+	a.logs().AppendIC(tab.ICLine{Text: "Edgeworth: OBJECTION", Color: 2, Speaker: "Edgeworth", Pos: "pro"})
+	a.logs().AppendIC(tab.ICLine{Text: "Judge: order in the court", Color: 3, Speaker: "Judge", Pos: "jud"})
 
 	// No filter: all three.
 	if got := a.icLogFiltered(); len(got) != 3 {
 		t.Fatalf("unfiltered = %d, want 3", len(got))
 	}
 	// Showname only: Edgeworth.
-	a.logFilterShowname = "edgeworth"
+	a.activeScreen().logFilterShowname = "edgeworth"
 	if got := a.icLogFiltered(); len(got) != 1 || got[0] != 1 {
 		t.Errorf("showname filter = %v, want [1]", got)
 	}
 	// Pos only: the judge.
-	a.logFilterShowname = ""
-	a.logFilterPos = "jud"
+	a.activeScreen().logFilterShowname = ""
+	a.activeScreen().logFilterPos = "jud"
 	if got := a.icLogFiltered(); len(got) != 1 || got[0] != 2 {
 		t.Errorf("pos filter = %v, want [2]", got)
 	}
 	// Showname + pos + text stack: Edgeworth's OBJECTION from the pro position.
-	a.logFilterShowname = "edgeworth"
-	a.logFilterPos = "pro"
-	a.logSearch = "objection"
+	a.activeScreen().logFilterShowname = "edgeworth"
+	a.activeScreen().logFilterPos = "pro"
+	a.activeScreen().logSearch = "objection"
 	if got := a.icLogFiltered(); len(got) != 1 || got[0] != 1 {
 		t.Errorf("stacked filter = %v, want [1]", got)
 	}

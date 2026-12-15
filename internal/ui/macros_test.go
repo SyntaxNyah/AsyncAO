@@ -14,33 +14,33 @@ import (
 // and the queue is bounded.
 func TestMacroQueuePacing(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession() // swallows sends
+	a.activeState().sess = courtroom.NewOfflineSession() // swallows sends
 	t0 := time.Now()
 	a.frameNow = t0
 
 	a.queueOOCLines([]string{"/login", "user pass", "/tsundere 1"})
-	if len(a.oocQueue) != 3 {
-		t.Fatalf("queued %d lines, want 3", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 3 {
+		t.Fatalf("queued %d lines, want 3", len(a.activeState().oocQueue))
 	}
 
 	a.processOOCQueue() // t0: only the first line is due
-	if len(a.oocQueue) != 2 {
-		t.Fatalf("at t0 exactly one line must send, %d left", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 2 {
+		t.Fatalf("at t0 exactly one line must send, %d left", len(a.activeState().oocQueue))
 	}
 	a.frameNow = t0.Add(macroLineDelay)
 	a.processOOCQueue() // still inside oocSendMinGap — nothing may leave yet
-	if len(a.oocQueue) != 2 {
-		t.Fatalf("a send inside oocSendMinGap must be held back, %d left", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 2 {
+		t.Fatalf("a send inside oocSendMinGap must be held back, %d left", len(a.activeState().oocQueue))
 	}
 	a.frameNow = t0.Add(oocSendMinGap)
 	a.processOOCQueue()
-	if len(a.oocQueue) != 1 {
-		t.Fatalf("at t0+oocSendMinGap the second line must send, %d left", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 1 {
+		t.Fatalf("at t0+oocSendMinGap the second line must send, %d left", len(a.activeState().oocQueue))
 	}
 	a.frameNow = t0.Add(2 * oocSendMinGap)
 	a.processOOCQueue()
-	if len(a.oocQueue) != 0 {
-		t.Fatalf("the last line must send one gap later, %d left", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 0 {
+		t.Fatalf("the last line must send one gap later, %d left", len(a.activeState().oocQueue))
 	}
 
 	// Bound: spamming can't grow past macroQueueCap.
@@ -49,8 +49,8 @@ func TestMacroQueuePacing(t *testing.T) {
 		many = append(many, "/spam")
 	}
 	a.queueOOCLines(many)
-	if len(a.oocQueue) > macroQueueCap {
-		t.Fatalf("queue exceeded cap: %d > %d", len(a.oocQueue), macroQueueCap)
+	if len(a.activeState().oocQueue) > macroQueueCap {
+		t.Fatalf("queue exceeded cap: %d > %d", len(a.activeState().oocQueue), macroQueueCap)
 	}
 }
 
@@ -72,7 +72,7 @@ func TestMacroQueuePacing(t *testing.T) {
 // line, and clearing a backlog must take one oocSendMinGap per line.
 func TestOOCQueueNeverBursts(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession() // swallows sends
+	a.activeState().sess = courtroom.NewOfflineSession() // swallows sends
 	t0 := time.Now()
 	a.frameNow = t0
 
@@ -82,15 +82,15 @@ func TestOOCQueueNeverBursts(t *testing.T) {
 		lines = append(lines, "/gas")
 	}
 	a.queueOOCLines(lines)
-	if len(a.oocQueue) != backlog {
-		t.Fatalf("queued %d, want %d", len(a.oocQueue), backlog)
+	if len(a.activeState().oocQueue) != backlog {
+		t.Fatalf("queued %d, want %d", len(a.activeState().oocQueue), backlog)
 	}
 
 	// The pathological frame: the drain was stalled for minutes, so every entry
 	// is long past due. Exactly one line may leave.
 	a.frameNow = t0.Add(5 * time.Minute)
 	a.processOOCQueue()
-	if got := backlog - len(a.oocQueue); got != 1 {
+	if got := backlog - len(a.activeState().oocQueue); got != 1 {
 		t.Fatalf("a stalled drain released %d lines in one pass, want 1 (this is the flood-kick bug)", got)
 	}
 
@@ -98,8 +98,8 @@ func TestOOCQueueNeverBursts(t *testing.T) {
 	for i := 1; i < backlog; i++ {
 		a.frameNow = t0.Add(5*time.Minute + time.Duration(i)*oocSendMinGap)
 		a.processOOCQueue()
-		if want := backlog - i - 1; len(a.oocQueue) != want {
-			t.Fatalf("after %d gaps: %d queued, want %d", i, len(a.oocQueue), want)
+		if want := backlog - i - 1; len(a.activeState().oocQueue) != want {
+			t.Fatalf("after %d gaps: %d queued, want %d", i, len(a.activeState().oocQueue), want)
 		}
 	}
 }
@@ -111,13 +111,13 @@ func TestOOCQueueNeverBursts(t *testing.T) {
 // can hammer the Players panel's refresh.
 func TestFetchRosterDoesNotStackDuplicates(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
+	a.activeState().sess = courtroom.NewOfflineSession()
 	t0 := time.Now()
 	a.frameNow = t0
 
 	a.fetchRoster()
-	if len(a.oocQueue) != 1 {
-		t.Fatalf("first fetch queued %d, want 1", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 1 {
+		t.Fatalf("first fetch queued %d, want 1", len(a.activeState().oocQueue))
 	}
 	// Press repeatedly with the drain stalled — the queue must not grow.
 	const pressGap = time.Second
@@ -125,8 +125,8 @@ func TestFetchRosterDoesNotStackDuplicates(t *testing.T) {
 		a.frameNow = t0.Add(time.Duration(i) * pressGap)
 		a.fetchRoster()
 	}
-	if len(a.oocQueue) != 1 {
-		t.Fatalf("stalled drain stacked %d /gas commands, want 1", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 1 {
+		t.Fatalf("stalled drain stacked %d /gas commands, want 1", len(a.activeState().oocQueue))
 	}
 }
 
@@ -145,7 +145,7 @@ func TestOOCNameFallback(t *testing.T) {
 	if len(n) == 0 || len(n) > 3 {
 		t.Fatalf("fallback suffix %q out of the 1-200 range shape", n)
 	}
-	a.oocName = "Nyah"
+	a.draftRef().OOCName = "Nyah"
 	if got := a.oocNameOrDefault(); got != "Nyah" {
 		t.Fatalf("a set name must win, got %q", got)
 	}
@@ -176,23 +176,23 @@ func TestInLoginGrace(t *testing.T) {
 // vs the one-line form everyone else (and unknown servers) uses.
 func TestLoginLines(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
+	a.activeState().sess = courtroom.NewOfflineSession()
 
-	a.sess.Software = "Akashi 1.8"
+	a.activeState().sess.Software = "Akashi 1.8"
 	got := a.loginLines("admin", "hunter2")
 	if len(got) != 2 || got[0] != "/login" || got[1] != "admin hunter2" {
 		t.Fatalf("akashi flow = %v", got)
 	}
 
 	// KFO has no usernames: password only.
-	a.sess.Software = "KFO-Server"
+	a.activeState().sess.Software = "KFO-Server"
 	got = a.loginLines("admin", "hunter2")
 	if len(got) != 1 || got[0] != "/login hunter2" {
 		t.Fatalf("kfo flow = %v, want password-only", got)
 	}
 
 	for _, soft := range []string{"Nyathena", "Athena", "Whisker", ""} {
-		a.sess.Software = soft
+		a.activeState().sess.Software = soft
 		got = a.loginLines("admin", "hunter2")
 		if len(got) != 1 || got[0] != "/login admin hunter2" {
 			t.Fatalf("%q flow = %v, want one-line", soft, got)
@@ -209,11 +209,11 @@ func TestLoginLines(t *testing.T) {
 func TestAutoLoginFiresOnce(t *testing.T) {
 	newApp := func(software string) *App {
 		a := testTabApp(t)
-		a.sess = courtroom.NewOfflineSession()
-		a.sess.Software = software
+		a.activeState().sess = courtroom.NewOfflineSession()
+		a.activeState().sess.Software = software
 		a.frameNow = time.Now()
-		a.serverKey = "ws://login.test"
-		a.d.Prefs.SetServerLogin(a.serverKey, "admin", "hunter2", true) // AutoLogin ON
+		a.activeState().serverKey = "ws://login.test"
+		a.d.Prefs.SetServerLogin(a.activeState().serverKey, "admin", "hunter2", true) // AutoLogin ON
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -235,14 +235,14 @@ func TestAutoLoginFiresOnce(t *testing.T) {
 	for _, sw := range []string{"Athena", "Akashi 1.8", "KFO-Server", "WAP-Akashi", "witches-akashi-party"} {
 		a := newApp(sw)
 		a.autoLoginOnReady()
-		n := len(a.oocQueue)
+		n := len(a.activeState().oocQueue)
 		if n == 0 {
 			t.Fatalf("%s: auto-login must queue the login flow once, got 0", sw)
 		}
 		a.autoLoginOnReady() // a re-sent DONE
 		a.autoLoginOnReady() // …and another
-		if len(a.oocQueue) != n {
-			t.Fatalf("%s: auto-login must fire once: queue grew %d → %d on repeat DONE", sw, n, len(a.oocQueue))
+		if len(a.activeState().oocQueue) != n {
+			t.Fatalf("%s: auto-login must fire once: queue grew %d → %d on repeat DONE", sw, n, len(a.activeState().oocQueue))
 		}
 	}
 }

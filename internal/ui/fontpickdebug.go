@@ -41,7 +41,8 @@ type fontPickRow struct {
 // It does not reproduce icWrapped's word-wrap: a wrapped message is inspected as the single unwrapped string.
 func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	out = out[:0]
-	if len(a.icLog) == 0 {
+	ic := a.logs().IC()
+	if len(ic) == 0 {
 		return out
 	}
 	c := a.ctx
@@ -50,21 +51,21 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	icInk := a.elemInkOr(elemICChatlog, a.themeLay.valid, ColText)
 	ghost := a.ghostLogSpan(nil) // the rows argument is unused (ghosttext.go) — nil is what a real caller passes too
 	lo := 0
-	if len(a.icLog) > debugFontRowCap {
-		lo = len(a.icLog) - debugFontRowCap
+	if len(ic) > debugFontRowCap {
+		lo = len(ic) - debugFontRowCap
 	}
-	for i := lo; i < len(a.icLog); i++ {
-		e := &a.icLog[i]
-		text := e.text
-		if showStamps && e.stamp != "" {
-			text = e.stamp + "  " + text
+	for i := lo; i < len(ic); i++ {
+		e := &ic[i]
+		text := e.Text
+		if showStamps && e.Stamp != "" {
+			text = e.Stamp + "  " + text
 		}
 		font := a.elemFontFor(elemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
 		covered := c.coversFace(font, text)                  // SAME gate logRowSplit/labelEmojiWeight read
 
 		col, src := icInk, "theme ink / default"
-		if e.color > 0 {
-			col, src = render.TextColor(e.color), "explicit \\cN"
+		if e.Color > 0 {
+			col, src = render.TextColor(e.Color), "explicit \\cN"
 		}
 		if ghost.ghosted(0, i) {
 			col, src = ghostInk(col, ColPanel), "ghosted (queued, not yet spoken)"

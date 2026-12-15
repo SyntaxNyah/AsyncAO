@@ -215,9 +215,9 @@ func (a *App) startLayoutEdit() {
 // Esc.
 func (a *App) closeEditorBlockingOverlays() {
 	a.closeCourtroomModals()
-	a.showEvid, a.showModcall, a.showPair = false, false, false
-	a.showModDash, a.banBoxKind, a.showCMPanel = false, 0, false
-	a.showDebugPanel, a.showFxPicker = false, false
+	a.activeScreen().showEvid, a.activeScreen().showModcall, a.activeScreen().showPair = false, false, false
+	a.activeScreen().showModDash, a.activeScreen().banBoxKind, a.activeScreen().showCMPanel = false, 0, false
+	a.activeScreen().showDebugPanel, a.activeScreen().showFxPicker = false, false
 	a.closeMenuBar()
 	a.ctx.focusID = ""
 }

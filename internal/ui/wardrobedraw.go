@@ -297,7 +297,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	}
 	a.pollPreviewEmotes()
 	worn := ""
-	if a.room != nil {
+	if a.activeState().room != nil {
 		worn = a.wornIniswap()
 	}
 	if worn != ward.worn {
@@ -365,7 +365,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 		return a.wardButton(r, label, look)
 	}
 	// Without a courtroom to go back to, character select can only be left by picking, spectating or disconnecting.
-	if (ward.show || a.room != nil) && button("Close", wbNormal) {
+	if (ward.show || a.activeState().room != nil) && button("Close", wbNormal) {
 		a.closeWardrobe()
 		return true
 	}
@@ -387,7 +387,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 		a.requestDisconnect()
 		return true
 	}
-	if a.charSelectReady() && (a.room == nil || a.myCharName() != "") && button("Spectate", wbNormal) {
+	if a.charSelectReady() && (a.activeState().room == nil || a.myCharName() != "") && button("Spectate", wbNormal) {
 		a.closeWardrobe()
 		a.spectate()
 		return true
@@ -403,7 +403,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 		c.LabelClipped(x, textY, right-x, a.warnLine, wcYellow)
 		return false
 	}
-	name := a.serverName
+	name := a.activeState().serverName
 	if name == "" {
 		name = "this server"
 	}
@@ -429,7 +429,7 @@ func (a *App) drawWardrobeYou(r sdl.Rect) int32 {
 	case ward.worn != "":
 		name, note = ward.worn, "Worn while spectating"
 	case own != "":
-	case a.room != nil:
+	case a.activeState().room != nil:
 		name, note = "Spectating", "Pick a character to play"
 	default:
 		name, note = "No character yet", "Pick one to join in"
@@ -588,7 +588,7 @@ func (a *App) wardrobeDrawerRows() []wardrobeDrawerRow {
 	ward := &a.ward
 	characters := 0
 	if a.charSelectReady() {
-		characters = len(a.sess.Chars)
+		characters = len(a.activeState().sess.Chars)
 	}
 	rows := []wardrobeDrawerRow{
 		{head: "THIS SERVER", source: wardrobe.SourceCharacters, folder: config.WardrobeFolder{Name: "Characters", Icon: "person", Color: "blue"}, builtin: true, count: characters},
@@ -605,7 +605,7 @@ func (a *App) wardrobeDrawerRows() []wardrobeDrawerRow {
 	}
 	rows = append(rows, wardrobeDrawerRow{head: "MY FOLDERS", folder: config.WardrobeFolder{ID: wardrobe.AllFolders, Name: "All favourites", Icon: "star", Color: "yellow"}, builtin: true, count: len(ward.entries)})
 	for _, f := range ward.folders {
-		rows = append(rows, wardrobeDrawerRow{folder: f, dropOK: true, count: counts[f.ID], madeHere: f.Server != "" && f.Server == a.serverKey})
+		rows = append(rows, wardrobeDrawerRow{folder: f, dropOK: true, count: counts[f.ID], madeHere: f.Server != "" && f.Server == a.activeState().serverKey})
 	}
 	rows = append(rows, wardrobeDrawerRow{folder: config.WardrobeFolder{ID: wardrobe.Unfiled, Name: "Unfiled", Icon: "folder", Color: "grey"}, builtin: true, dropOK: true, count: counts[wardrobe.Unfiled]})
 	for i := range rows {
@@ -958,7 +958,7 @@ func (a *App) drawWardrobeNewFolder(r sdl.Rect) {
 	switch {
 	case ok:
 		color := wardrobeColors[(len(ward.folders)+1)%len(wardrobeColors)].id
-		if id, err := ward.store.AddFolder(ward.newName, a.serverKey, wardrobeIcons[0].id, color); err == nil {
+		if id, err := ward.store.AddFolder(ward.newName, a.activeState().serverKey, wardrobeIcons[0].id, color); err == nil {
 			a.setWardrobeSource(wardrobe.SourceUser)
 			ward.folder, ward.sel, ward.scroll = id, "", 0
 		}
@@ -1044,10 +1044,11 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 		c.Label(x+addW+wardPanelPad+wardRowGap, y+(wardBtnH-a.wardLineH())/2, ward.countLabel, wcDim)
 	}
 	if ward.source == wardrobe.SourceCharacters {
-		a.wardCheck(x, y+(wardBtnH-wardCheckPx)/2, a.charShowTaken)
+		scr := a.activeScreen()
+		a.wardCheck(x, y+(wardBtnH-wardCheckPx)/2, scr.charShowTaken)
 		c.Label(x+wardCheckPx+wardPanelPad, y+(wardBtnH-a.wardLineH())/2, takenLabel, wcText)
 		if c.ClickedIn(addR) {
-			a.charShowTaken, ward.scroll = !a.charShowTaken, 0
+			scr.charShowTaken, ward.scroll = !scr.charShowTaken, 0
 		}
 		return
 	}
@@ -1148,15 +1149,15 @@ func (a *App) wardCardH() int32 {
 func (a *App) drawWardrobeItems(r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
-	connecting := a.room == nil && !a.charSelectReady() // nothing can be picked yet, saved characters included
+	connecting := a.activeState().room == nil && !a.charSelectReady() // nothing can be picked yet, saved characters included
 	if connecting || len(ward.flat) == 0 {
 		msg := "No characters match."
 		switch {
-		case connecting && a.sess == nil:
+		case connecting && a.activeState().sess == nil:
 			msg = "Loading…"
 		case connecting:
 			msg = "Handshaking with server…"
-		case ward.source == wardrobe.SourceCharacters && (a.sess == nil || len(a.sess.Chars) == 0):
+		case ward.source == wardrobe.SourceCharacters && (a.activeState().sess == nil || len(a.activeState().sess.Chars) == 0):
 			msg = "This server has no characters. You can still spectate."
 		case ward.source == wardrobe.SourceIniswaps && ward.serverBusy:
 			msg = "Loading this server's iniswaps.ini…"
@@ -1420,7 +1421,7 @@ func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
 func (a *App) drawWardrobeCharIcon(pages *[]*render.TexturePage, gen *uint64, ask *[]time.Time, n, idx int, char string, r sdl.Rect) {
 	c := a.ctx
 	c.FillRound(r, a.wardRad(wardRadBadge), wcInset)
-	base := a.urls.CharIcon(char)
+	base := a.activeState().urls.CharIcon(char)
 	if page, ok := a.cachedPage(pages, gen, n, idx, base); ok && len(page.Frames) > 0 {
 		c.cgoRect = r
 		c.copy(page.Frames[0], nil, &c.cgoRect)

@@ -85,8 +85,8 @@ func (a *App) pollEmojiFont() {
 	select {
 	case data := <-a.emojiFontRes:
 		a.ctx.SetEmojiFont(data)
-		a.ctx.EmojiFont(a.chatPct) // pre-warm at the chat size
-		a.rasterText = ""          // re-raster the visible message with the emoji face
+		a.ctx.EmojiFont(a.chatPct)     // pre-warm at the chat size
+		a.stage().InvalidateChatText() // re-raster the visible message with the emoji face
 	default:
 	}
 }

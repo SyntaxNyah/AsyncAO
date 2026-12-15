@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestInlineSpanAtMapsHeadAndBody pins the per-row span mapping: the head folds
@@ -114,8 +115,7 @@ func TestICLogColorsLandOnTheirLetters(t *testing.T) {
 			a := testTabApp(t)
 			a.logPct = DefaultScalePct
 			line, speaker, start, styles := icLogEntry(&protocol.ChatMessage{CharName: "Nya", Message: tc.msg}, true, nil)
-			a.icLog = append(a.icLog, icEntry{text: line, speaker: speaker, styles: styles, bodyRuneStart: start, stamp: "[12:00]"})
-			a.icLogSeq++
+			a.logs().AppendIC(tab.ICLine{Text: line, Speaker: speaker, Styles: styles, BodyRuneStart: start, Stamp: "[12:00]"})
 			colored := ""
 			for _, row := range a.icWrapped(tc.width, tc.stamps) {
 				rs := []rune(row.text)

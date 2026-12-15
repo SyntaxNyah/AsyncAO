@@ -70,21 +70,21 @@ func (a *App) swapPreviewGeometry(g *floatWin) {
 }
 
 func (a *App) swapStyleGeometry(g *floatWin) {
-	a.styleBoxX, g.x = g.x, a.styleBoxX
-	a.styleBoxY, g.y = g.y, a.styleBoxY
-	a.styleBoxUserW, g.w = g.w, a.styleBoxUserW
-	a.styleBoxPlaced, g.placed = g.placed, a.styleBoxPlaced
-	a.styleBoxDragging, g.dragging = g.dragging, a.styleBoxDragging
-	a.styleBoxResizing, g.resizing = g.resizing, a.styleBoxResizing
-	a.styleBoxGrabDX, g.grabDX = g.grabDX, a.styleBoxGrabDX
-	a.styleBoxGrabDY, g.grabDY = g.grabDY, a.styleBoxGrabDY
+	a.activeScreen().styleBoxX, g.x = g.x, a.activeScreen().styleBoxX
+	a.activeScreen().styleBoxY, g.y = g.y, a.activeScreen().styleBoxY
+	a.activeScreen().styleBoxUserW, g.w = g.w, a.activeScreen().styleBoxUserW
+	a.activeScreen().styleBoxPlaced, g.placed = g.placed, a.activeScreen().styleBoxPlaced
+	a.activeScreen().styleBoxDragging, g.dragging = g.dragging, a.activeScreen().styleBoxDragging
+	a.activeScreen().styleBoxResizing, g.resizing = g.resizing, a.activeScreen().styleBoxResizing
+	a.activeScreen().styleBoxGrabDX, g.grabDX = g.grabDX, a.activeScreen().styleBoxGrabDX
+	a.activeScreen().styleBoxGrabDY, g.grabDY = g.grabDY, a.activeScreen().styleBoxGrabDY
 }
 
 func (a *App) swapFavGeometry(g *floatWin) {
-	a.favBoxX, g.x = g.x, a.favBoxX
-	a.favBoxY, g.y = g.y, a.favBoxY
-	a.favBoxPlaced, g.placed = g.placed, a.favBoxPlaced
-	a.favBoxDragging, g.dragging = g.dragging, a.favBoxDragging
+	a.activeScreen().favBoxX, g.x = g.x, a.activeScreen().favBoxX
+	a.activeScreen().favBoxY, g.y = g.y, a.activeScreen().favBoxY
+	a.activeScreen().favBoxPlaced, g.placed = g.placed, a.activeScreen().favBoxPlaced
+	a.activeScreen().favBoxDragging, g.dragging = g.dragging, a.activeScreen().favBoxDragging
 }
 
 // popupWindow is the window of one popup.
@@ -153,7 +153,7 @@ func (a *App) popupShown(i int) bool {
 	if i == popupPreview {
 		return a.previewBase != ""
 	}
-	return a.room != nil && a.sess != nil && a.panelShown(floatID{layer: popupKinds[i].layer})
+	return a.activeState().room != nil && a.activeState().sess != nil && a.panelShown(floatID{layer: popupKinds[i].layer})
 }
 
 func (a *App) previewIsOut() bool { return a.popups[popupPreview].isOut }

@@ -87,7 +87,7 @@ func TestDemandAssetStopsAskingForAConclusiveMiss(t *testing.T) {
 	local := wireEmptyPackManager(t, a)
 	a.installAssetOrigin(local.BaseURL())
 
-	base := a.urls.CharIcon("gold_ship")
+	base := a.activeState().urls.CharIcon("gold_ship")
 	var stamps []time.Time
 	a.iconAskBudget = charIconAskPerFrame
 
@@ -129,7 +129,7 @@ func TestDemandAssetStopsAskingForAConclusiveMiss(t *testing.T) {
 	// The negative control: the gate keys on the BASE, so a sibling asset of the
 	// same character is untouched by its neighbour's verdict. Without this, a gate
 	// that simply stopped demanding everything would pass.
-	sibling := a.urls.EmoteButton("gold_ship", 1, false)
+	sibling := a.activeState().urls.EmoteButton("gold_ship", 1, false)
 	a.iconAskBudget = charIconAskPerFrame
 	var siblingStamps []time.Time
 	if !a.demandAsset(&siblingStamps, 1, 0, sibling, assets.AssetTypeEmoteButton) {
@@ -147,7 +147,7 @@ func TestRetryMissingAssetsResumesTheDemand(t *testing.T) {
 	local := wireEmptyPackManager(t, a)
 	a.installAssetOrigin(local.BaseURL())
 
-	base := a.urls.CharIcon("mejiro_mcqueen")
+	base := a.activeState().urls.CharIcon("mejiro_mcqueen")
 	var stamps []time.Time
 	a.iconAskBudget = charIconAskPerFrame
 	a.demandAsset(&stamps, 1, 0, base, assets.AssetTypeCharIcon)
@@ -187,10 +187,10 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 	a.installAssetOrigin(local.BaseURL())
 
 	const me = "silence_suzuka"
-	a.emotes = make([]courtroom.Emote, 1)
+	a.activeScreen().emotes = make([]courtroom.Emote, 1)
 	btn := sdl.Rect{X: 0, Y: 0, W: 48, H: 48}
-	buttonBase := a.urls.EmoteButton(me, 1, false)
-	iconBase := a.urls.CharIcon(me)
+	buttonBase := a.activeState().urls.EmoteButton(me, 1, false)
+	iconBase := a.activeState().urls.CharIcon(me)
 
 	// Frame 1 must FLAG: nothing has been probed, so the art may still arrive and
 	// the pump has to stay awake to receive it. Without this the gate would pass

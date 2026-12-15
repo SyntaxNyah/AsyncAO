@@ -101,8 +101,8 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 			out = append(out, paletteMatch{label: e.label, hint: e.desc, widget: -1, run: e.run})
 		}
 	}
-	if a.sess != nil && len(a.sess.Commands) > 0 { // the server's own list beats our reference
-		for _, command := range a.sess.Commands {
+	if a.activeState().sess != nil && len(a.activeState().sess.Commands) > 0 { // the server's own list beats our reference
+		for _, command := range a.activeState().sess.Commands {
 			for i, form := range command.Forms {
 				if len(out) >= paletteMaxN {
 					return out
@@ -112,7 +112,7 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 				}
 			}
 		}
-	} else if a.sess != nil {
+	} else if a.activeState().sess != nil {
 		for _, line := range courtroom.CommandReference(a.detectedSoftware()) {
 			if len(out) >= paletteMaxN {
 				return out
@@ -160,7 +160,7 @@ func (a *App) runPaletteMatch(m paletteMatch) {
 	}
 	if m.cmd != "" {
 		// Overwriting the OOC draft is recoverable: the field's undo history records the rewrite (fieldhistory.go).
-		a.oocInput = m.cmd       // both layouts' OOC fields read this
+		a.draftRef().OOC = m.cmd // both layouts' OOC fields read this
 		a.ctx.focusID = "oocmsg" // caret into the default layout's OOC box
 	}
 }

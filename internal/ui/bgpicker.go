@@ -44,7 +44,7 @@ type bgFetch struct {
 	err   error
 }
 
-// bgPicker holds the modal state; the App embeds one as a.bgPick.
+// bgPicker holds the modal state; the App embeds one as a.activeScreen().bgPick.
 type bgPicker struct {
 	show     bool
 	list     []string // current + remembered + favorites, then the autoindex names
@@ -70,35 +70,35 @@ type bgPicker struct {
 
 // openBgPicker shows the modal and starts (or reuses) the listing fetch.
 func (a *App) openBgPicker() {
-	a.bgPick.show = true
-	if a.bgPick.sel == "" {
-		a.bgPick.sel = a.sess.Background // default the /bg target to what's up now
+	a.activeScreen().bgPick.show = true
+	if a.activeScreen().bgPick.sel == "" {
+		a.activeScreen().bgPick.sel = a.activeState().sess.Background // default the /bg target to what's up now
 	}
 	a.ensureBgList()
 }
 
 // ensureBgList rebuilds the list from local seeds at once and fetches background/ once via assets.Raw (cached).
 func (a *App) ensureBgList() {
-	if a.bgPick.forKey != a.serverKey {
+	if a.activeScreen().bgPick.forKey != a.activeState().serverKey {
 		// New server: seed from last session's cached discovery, then refresh. Cloned so prefs stay unmutated.
-		a.bgPick.server = append([]string(nil), a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey).Backgrounds...)
-		a.bgPick.fetched = false
-		a.bgPick.listErr = ""
-		a.bgPick.forKey = a.serverKey
+		a.activeScreen().bgPick.server = append([]string(nil), a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey).Backgrounds...)
+		a.activeScreen().bgPick.fetched = false
+		a.activeScreen().bgPick.listErr = ""
+		a.activeScreen().bgPick.forKey = a.activeState().serverKey
 	}
 	a.rebuildBgList()
-	if a.bgPick.res == nil {
-		a.bgPick.res = make(chan bgFetch, 1)
+	if a.activeScreen().bgPick.res == nil {
+		a.activeScreen().bgPick.res = make(chan bgFetch, 1)
 	}
 	// Fetch once per server per session, gated on fetched, not on the seeded list.
-	if a.bgPick.fetched || a.bgPick.busy || a.urls.Origin() == "" {
+	if a.activeScreen().bgPick.fetched || a.activeScreen().bgPick.busy || a.activeState().urls.Origin() == "" {
 		return
 	}
-	a.bgPick.busy = true
-	a.bgPick.listErr = ""
-	listURL := a.urls.BackgroundsRoot()
-	key := a.serverKey
-	ch := a.bgPick.res
+	a.activeScreen().bgPick.busy = true
+	a.activeScreen().bgPick.listErr = ""
+	listURL := a.activeState().urls.BackgroundsRoot()
+	key := a.activeState().serverKey
+	ch := a.activeScreen().bgPick.res
 	mgr := a.d.Media
 	go func() {
 		// Off the main thread, so no caller recovers a panic here: log it and show no listing.
@@ -122,20 +122,20 @@ func (a *App) ensureBgList() {
 // pollBgList drains a finished fetch (key-guarded against tab switches), then rebuilds the merged list.
 func (a *App) pollBgList() {
 	select {
-	case res := <-a.bgPick.res:
-		if res.key != a.serverKey {
+	case res := <-a.activeScreen().bgPick.res:
+		if res.key != a.activeState().serverKey {
 			return // landed after a tab switch: not this server's list
 		}
-		a.bgPick.busy = false
-		a.bgPick.fetched = true // one fetch per server per session
+		a.activeScreen().bgPick.busy = false
+		a.activeScreen().bgPick.fetched = true // one fetch per server per session
 		if res.err != nil {
 			// Keep any cached seed; flag an error only when there is nothing to show.
-			if len(a.bgPick.server) == 0 {
-				a.bgPick.listErr = "no directory listing (" + res.err.Error() + ") — type/preview a known name or use the current one"
+			if len(a.activeScreen().bgPick.server) == 0 {
+				a.activeScreen().bgPick.listErr = "no directory listing (" + res.err.Error() + ") — type/preview a known name or use the current one"
 			}
 		} else {
-			a.bgPick.server = res.names
-			a.d.Prefs.RememberServerBackgrounds(a.serverKey, res.names) // cache for next session
+			a.activeScreen().bgPick.server = res.names
+			a.d.Prefs.RememberServerBackgrounds(a.activeState().serverKey, res.names) // cache for next session
 		}
 		a.rebuildBgList()
 	default:
@@ -145,13 +145,13 @@ func (a *App) pollBgList() {
 // rebuildBgList merges the menu: current background, last remembered, starred favorites, then autoindex names
 // (case-insensitive dedup). fav is parallel to the list for the per-cell star.
 func (a *App) rebuildBgList() {
-	favList := a.d.Prefs.Load().FavBackgroundList(a.serverKey)
+	favList := a.d.Prefs.Load().FavBackgroundList(a.activeState().serverKey)
 	favSet := make(map[string]struct{}, len(favList))
 	for _, n := range favList {
 		favSet[strings.ToLower(strings.TrimSpace(n))] = struct{}{}
 	}
-	seen := make(map[string]struct{}, len(a.bgPick.server)+len(favList)+2)
-	names := make([]string, 0, len(a.bgPick.server)+len(favList)+2)
+	seen := make(map[string]struct{}, len(a.activeScreen().bgPick.server)+len(favList)+2)
+	names := make([]string, 0, len(a.activeScreen().bgPick.server)+len(favList)+2)
 	add := func(n string) {
 		n = strings.TrimSpace(n)
 		if n == "" {
@@ -164,27 +164,27 @@ func (a *App) rebuildBgList() {
 		seen[k] = struct{}{}
 		names = append(names, n)
 	}
-	if a.sess != nil { // nil when the Scene Maker is opened offline (Settings → Studio → Edit)
-		add(a.sess.Background)
+	if a.activeState().sess != nil { // nil when the Scene Maker is opened offline (Settings → Studio → Edit)
+		add(a.activeState().sess.Background)
 	}
-	add(a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey).Background)
+	add(a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey).Background)
 	for _, n := range favList {
 		add(n)
 	}
-	for _, n := range a.bgPick.server {
+	for _, n := range a.activeScreen().bgPick.server {
 		add(n)
 	}
-	a.bgPick.list = names
-	a.bgPick.lower = make([]string, len(names))
-	a.bgPick.fav = make([]bool, len(names))
+	a.activeScreen().bgPick.list = names
+	a.activeScreen().bgPick.lower = make([]string, len(names))
+	a.activeScreen().bgPick.fav = make([]bool, len(names))
 	for i, n := range names {
-		a.bgPick.lower[i] = strings.ToLower(n)
-		_, a.bgPick.fav[i] = favSet[a.bgPick.lower[i]]
+		a.activeScreen().bgPick.lower[i] = strings.ToLower(n)
+		_, a.activeScreen().bgPick.fav[i] = favSet[a.activeScreen().bgPick.lower[i]]
 	}
-	a.bgPick.ask = nil
+	a.activeScreen().bgPick.ask = nil
 	// Starring reorders at the same length and cachedPage keys by index without re-checking the URL, so drop the
 	// idx-to-page cache or a reorder shows the previous name's thumbnail.
-	a.bgPick.pages = nil
+	a.activeScreen().bgPick.pages = nil
 }
 
 // requestBackground applies a pick: a live session asks the server via /bg; without one it applies locally.
@@ -192,15 +192,15 @@ func (a *App) requestBackground(name string) {
 	if name == "" {
 		return
 	}
-	if a.sess == nil {
-		if a.room != nil {
-			a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: name})
+	if a.activeState().sess == nil {
+		if a.activeState().room != nil {
+			a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: name})
 		}
-		a.bgPick.status = "Background set locally: " + name
+		a.activeScreen().bgPick.status = "Background set locally: " + name
 		return
 	}
-	a.sess.SendOOC(a.oocNameOrDefault(), "/bg "+name)
-	a.bgPick.status = "Requested /bg " + name + " — the server applies it if your area is unlocked (or you're a mod)."
+	a.activeState().sess.SendOOC(a.oocNameOrDefault(), "/bg "+name)
+	a.activeScreen().bgPick.status = "Requested /bg " + name + " — the server applies it if your area is unlocked (or you're a mod)."
 }
 
 func (a *App) drawBgPanel(w, h int32) {
@@ -213,38 +213,38 @@ func (a *App) drawBgPanel(w, h int32) {
 	c.Border(panel, ColAccent)
 	c.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", ColText)
 	if c.Button(sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: panel.Y + 8, W: 90, H: btnH}, "Close") {
-		a.bgPick.show = false
+		a.activeScreen().bgPick.show = false
 		return
 	}
 
 	y := panel.Y + 44
-	cur := a.sess.Background
+	cur := a.activeState().sess.Background
 	if cur == "" {
 		cur = "(none)"
 	}
 	c.LabelClipped(panel.X+pad, y+4, 300, "Current: "+cur, ColAccent)
-	if a.bgPick.sel != "" {
-		label := "Change to '" + clampLine(a.bgPick.sel) + "' (/bg)"
+	if a.activeScreen().bgPick.sel != "" {
+		label := "Change to '" + clampLine(a.activeScreen().bgPick.sel) + "' (/bg)"
 		bw := c.TextWidth(label) + 24
 		if c.Button(sdl.Rect{X: panel.X + panel.W - pad - bw, Y: y, W: bw, H: btnH}, label) {
-			a.requestBackground(a.bgPick.sel)
+			a.requestBackground(a.activeScreen().bgPick.sel)
 		}
 	}
 	y += 32
 
-	a.bgPick.search, _ = c.TextField("bgsearch", sdl.Rect{X: panel.X + pad, Y: y, W: 230, H: fieldH}, a.bgPick.search, "Search...")
+	a.activeScreen().bgPick.search, _ = c.TextField("bgsearch", sdl.Rect{X: panel.X + pad, Y: y, W: 230, H: fieldH}, a.activeScreen().bgPick.search, "Search...")
 	// Favorites-only filter: stars are per server, so this works even on a host with no listing.
-	a.bgPick.favOnly = c.Checkbox(panel.X+pad+244, y+(fieldH-16)/2, "Favorites only", a.bgPick.favOnly)
+	a.activeScreen().bgPick.favOnly = c.Checkbox(panel.X+pad+244, y+(fieldH-16)/2, "Favorites only", a.activeScreen().bgPick.favOnly)
 	statusX := panel.X + pad + 380
 	switch {
-	case a.bgPick.busy:
+	case a.activeScreen().bgPick.busy:
 		c.Label(statusX, y+4, "Fetching background list...", ColTextDim)
-	case a.bgPick.status != "":
-		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.bgPick.status, ColAccent)
-	case a.bgPick.listErr != "":
-		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.bgPick.listErr, ColTextDim)
+	case a.activeScreen().bgPick.status != "":
+		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.status, ColAccent)
+	case a.activeScreen().bgPick.listErr != "":
+		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.listErr, ColTextDim)
 	default:
-		c.Label(statusX, y+4, fmt.Sprintf("%d backgrounds — hover to preview, click to select", len(a.bgPick.list)), ColTextDim)
+		c.Label(statusX, y+4, fmt.Sprintf("%d backgrounds — hover to preview, click to select", len(a.activeScreen().bgPick.list)), ColTextDim)
 	}
 	y += 36
 
@@ -255,16 +255,16 @@ func (a *App) drawBgPanel(w, h int32) {
 	if cols < 1 {
 		cols = 1
 	}
-	query := a.bgPick.q.get(a.bgPick.search)
+	query := a.activeScreen().bgPick.q.get(a.activeScreen().bgPick.search)
 	// No search and no favorites filter: every entry matches, so skip the full-list scan.
-	matches := int32(len(a.bgPick.list))
-	if query != "" || a.bgPick.favOnly {
+	matches := int32(len(a.activeScreen().bgPick.list))
+	if query != "" || a.activeScreen().bgPick.favOnly {
 		matches = 0
-		for i := range a.bgPick.list {
-			if query != "" && !strings.Contains(a.bgPick.lower[i], query) {
+		for i := range a.activeScreen().bgPick.list {
+			if query != "" && !strings.Contains(a.activeScreen().bgPick.lower[i], query) {
 				continue
 			}
-			if a.bgPick.favOnly && !a.bgPick.fav[i] {
+			if a.activeScreen().bgPick.favOnly && !a.activeScreen().bgPick.fav[i] {
 				continue
 			}
 			matches++
@@ -274,24 +274,24 @@ func (a *App) drawBgPanel(w, h int32) {
 	contentH := (matches + cols - 1) / cols * cellStride
 	visibleH := panel.Y + panel.H - gridTop - pad
 
-	a.bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * scrollStepPx
+	a.activeScreen().bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * scrollStepPx
 	track := sdl.Rect{X: panel.X + panel.W - pad - scrollBarW, Y: gridTop, W: scrollBarW, H: visibleH}
-	a.bgPick.scroll = c.VScrollbar("bgscroll", track, a.bgPick.scroll, contentH, visibleH)
+	a.activeScreen().bgPick.scroll = c.VScrollbar("bgscroll", track, a.activeScreen().bgPick.scroll, contentH, visibleH)
 
 	// Clip the grid so a partially scrolled row stays inside the panel.
 	// Texture budget for this frame's visible thumbnails; once spent, cells show their name. See bgThumbBudgetBytes.
 	thumbBudget := bgThumbBudgetBytes
 	clipPrev, clipHad := c.pushClip(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH})
 	col, row := int32(0), int32(0)
-	for i := range a.bgPick.list {
-		if query != "" && !strings.Contains(a.bgPick.lower[i], query) {
+	for i := range a.activeScreen().bgPick.list {
+		if query != "" && !strings.Contains(a.activeScreen().bgPick.lower[i], query) {
 			continue
 		}
-		if a.bgPick.favOnly && !a.bgPick.fav[i] {
+		if a.activeScreen().bgPick.favOnly && !a.activeScreen().bgPick.fav[i] {
 			continue
 		}
 		x := panel.X + pad + col*(bgCellW+bgCellGap)
-		yy := gridTop + row*cellStride - a.bgPick.scroll
+		yy := gridTop + row*cellStride - a.activeScreen().bgPick.scroll
 		if yy > gridTop-bgCellH && yy < panel.Y+panel.H {
 			a.drawBgCell(i, sdl.Rect{X: x, Y: yy, W: bgCellW, H: bgCellH}, &thumbBudget)
 		}
@@ -311,21 +311,21 @@ func (a *App) drawBgPanel(w, h int32) {
 
 func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	c := a.ctx
-	name := a.bgPick.list[idx]
+	name := a.activeScreen().bgPick.list[idx]
 	c.Fill(cell, ColBackground)
-	base := a.urls.Background(name, bgThumbPart)
-	if page, ok := a.cachedPage(&a.bgPick.pages, &a.bgPick.pagesGen, len(a.bgPick.list), idx, base); ok && len(page.Frames) > 0 {
+	base := a.activeState().urls.Background(name, bgThumbPart)
+	if page, ok := a.cachedPage(&a.activeScreen().bgPick.pages, &a.activeScreen().bgPick.pagesGen, len(a.activeScreen().bgPick.list), idx, base); ok && len(page.Frames) > 0 {
 		// Resident: always draw it and bill its footprint.
 		c.copy(page.Frames[0], nil, &cell)
 		b := int64(page.W) * int64(page.H) * 4
 		*budget -= b
-		if b > a.bgPick.thumbMax {
-			a.bgPick.thumbMax = b // learn the real per-thumb size for the estimate
+		if b > a.activeScreen().bgPick.thumbMax {
+			a.activeScreen().bgPick.thumbMax = b // learn the real per-thumb size for the estimate
 		}
-	} else if est := max(a.bgPick.thumbMax, bgThumbEstBytes); *budget >= est {
+	} else if est := max(a.activeScreen().bgPick.thumbMax, bgThumbEstBytes); *budget >= est {
 		// Not resident and budget remains: demand it, billing the estimate to avoid over-committing.
 		*budget -= est
-		a.demandAsset(&a.bgPick.ask, len(a.bgPick.list), idx, base, assets.AssetTypeBackground) // AssetType: Background (picker thumb)
+		a.demandAsset(&a.activeScreen().bgPick.ask, len(a.activeScreen().bgPick.list), idx, base, assets.AssetTypeBackground) // AssetType: Background (picker thumb)
 		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, ColTextDim)
 	} else {
 		// Budget spent: show the name (scrolling brings it into budget) without demanding a texture.
@@ -334,10 +334,10 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	c.Border(cell, ColPanelHi)
 
 	// The selected cell gets the accent ring; the live background gets a "current" tag.
-	if strings.EqualFold(name, a.bgPick.sel) {
+	if strings.EqualFold(name, a.activeScreen().bgPick.sel) {
 		c.Border(sdl.Rect{X: cell.X - 2, Y: cell.Y - 2, W: cell.W + 4, H: cell.H + 4}, ColAccent)
 	}
-	if strings.EqualFold(name, a.sess.Background) {
+	if strings.EqualFold(name, a.activeState().sess.Background) {
 		tag := sdl.Rect{X: cell.X + 1, Y: cell.Y + 1, W: c.TextWidth("current") + 8, H: 16}
 		c.Fill(tag, sdl.Color{R: 0, G: 0, B: 0, A: 190})
 		c.Label(tag.X+4, tag.Y+1, "current", ColAccent)
@@ -345,7 +345,7 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	c.LabelClipped(cell.X, cell.Y+cell.H+1, cell.W, name, ColTextDim)
 
 	// Favorite star: pins this background on this server (persisted); starred ones float to the top.
-	starred := idx < len(a.bgPick.fav) && a.bgPick.fav[idx]
+	starred := idx < len(a.activeScreen().bgPick.fav) && a.activeScreen().bgPick.fav[idx]
 	star := sdl.Rect{X: cell.X + cell.W - 22, Y: cell.Y + 2, W: 20, H: 18}
 	c.Fill(star, sdl.Color{R: 0, G: 0, B: 0, A: 150}) // backing: the star must read over busy thumbnails
 	starCol := ColTextDim
@@ -356,9 +356,9 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	c.Tooltip(star, "Favorite this background (saved per server)")
 	if c.ClickedIn(star) {
 		if starred {
-			a.d.Prefs.RemoveFavBackground(a.serverKey, name)
+			a.d.Prefs.RemoveFavBackground(a.activeState().serverKey, name)
 		} else {
-			a.d.Prefs.AddFavBackground(a.serverKey, name)
+			a.d.Prefs.AddFavBackground(a.activeState().serverKey, name)
 		}
 		a.rebuildBgList()
 		return // the star claimed the click; don't also select this background
@@ -370,8 +370,8 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 		a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (preview)
 	}
 	if c.ClickedIn(cell) {
-		a.bgPick.sel = name
-		a.bgPick.status = ""
+		a.activeScreen().bgPick.sel = name
+		a.activeScreen().bgPick.status = ""
 		a.previewBase = base
 		a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (selected preview)
 	}

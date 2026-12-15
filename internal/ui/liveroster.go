@@ -106,10 +106,10 @@ func buildLivePlayers(players []courtroom.LivePlayer, areas []string, ipidByUID 
 // ipidByUID maps UID to IPID from the last /getarea snapshot; nil when no snapshot has IPIDs.
 func (a *App) ipidByUID() map[string]string {
 	var m map[string]string
-	for i := range a.areaPlayers {
-		if p := &a.areaPlayers[i]; p.uid != "" && p.ipid != "" {
+	for i := range a.activeScreen().areaPlayers {
+		if p := &a.activeScreen().areaPlayers[i]; p.uid != "" && p.ipid != "" {
 			if m == nil {
-				m = make(map[string]string, len(a.areaPlayers))
+				m = make(map[string]string, len(a.activeScreen().areaPlayers))
 			}
 			m[p.uid] = p.ipid
 		}
@@ -136,30 +136,30 @@ func rosterEqual(a, b []areaPlayer) bool {
 // rebuildLiveRoster refreshes the live roster on CharsCheck and ARUP, never per frame, doing nothing if unchanged. On a
 // change it nulls the index-keyed icon cache, since a same-length roster reuses indices, and restamps the memo time.
 func (a *App) rebuildLiveRoster() {
-	if a.rosterLegacy || a.sess == nil {
+	if a.activeScreen().rosterLegacy || a.activeState().sess == nil {
 		return
 	}
 	var next []areaPlayer
-	if live := a.sess.Players(); len(live) > 0 {
+	if live := a.activeState().sess.Players(); len(live) > 0 {
 		// The server-pushed PR/PU roster; IPID comes by UID from the last snapshot when present.
-		a.livePlayersOn = true
-		next = buildLivePlayers(live, a.sess.Areas, a.ipidByUID())
+		a.activeScreen().livePlayersOn = true
+		next = buildLivePlayers(live, a.activeState().sess.Areas, a.ipidByUID())
 	} else {
-		a.livePlayersOn = false
-		if len(a.areaPlayers) > 0 {
+		a.activeScreen().livePlayersOn = false
+		if len(a.activeScreen().areaPlayers) > 0 {
 			return // no PR/PU on this server; the /getarea snapshot is the roster
 		}
 		// No PR/PU: name-only rows from CharsCheck so the list isn't blank.
 		n, ok := a.curAreaPlayers()
-		next = buildLiveRoster(a.sess.Chars, n, ok, a.curArea, a.shownameFor, a.areaPlayers)
+		next = buildLiveRoster(a.activeState().sess.Chars, n, ok, a.activeState().curArea, a.activeScreen().shownameFor, a.activeScreen().areaPlayers)
 	}
-	if rosterEqual(a.liveRoster, next) {
+	if rosterEqual(a.activeScreen().liveRoster, next) {
 		return
 	}
-	a.liveRoster = next
+	a.activeScreen().liveRoster = next
 	a.drawingPane().clearPlayerIconPages() // re-resolve icons (same-length new roster reuses indices)
-	a.liveRosterAt = a.now()
-	a.updateJoinFlash(a.liveRosterAt) // new-joiner highlight (#107)
+	a.activeScreen().liveRosterAt = a.now()
+	a.updateJoinFlash(a.activeScreen().liveRosterAt) // new-joiner highlight (#107)
 }
 
 // joinFlashWindow is how long a newly-joined player's row stays highlighted.
@@ -168,27 +168,27 @@ const joinFlashWindow = 4 * time.Second
 // updateJoinFlash stamps UIDs new to the roster and drops ones that left, keeping the map bounded and letting a rejoin
 // flash. The first population isn't flashed, since joining a busy room shouldn't light every row.
 func (a *App) updateJoinFlash(now time.Time) {
-	if a.joinFlash == nil {
-		a.joinFlash = make(map[string]time.Time, len(a.liveRoster)+4)
+	if a.activeScreen().joinFlash == nil {
+		a.activeScreen().joinFlash = make(map[string]time.Time, len(a.activeScreen().liveRoster)+4)
 	}
-	stampNew := a.joinFlashInit // skip flashing the initial population
-	for i := range a.liveRoster {
-		uid := a.liveRoster[i].uid
+	stampNew := a.activeScreen().joinFlashInit // skip flashing the initial population
+	for i := range a.activeScreen().liveRoster {
+		uid := a.activeScreen().liveRoster[i].uid
 		if uid == "" {
 			continue
 		}
-		if _, ok := a.joinFlash[uid]; !ok {
+		if _, ok := a.activeScreen().joinFlash[uid]; !ok {
 			if stampNew {
-				a.joinFlash[uid] = now
+				a.activeScreen().joinFlash[uid] = now
 			} else {
-				a.joinFlash[uid] = time.Time{} // present at first sight — never flashed
+				a.activeScreen().joinFlash[uid] = time.Time{} // present at first sight — never flashed
 			}
 		}
 	}
-	a.joinFlashInit = true
-	for uid := range a.joinFlash {
+	a.activeScreen().joinFlashInit = true
+	for uid := range a.activeScreen().joinFlash {
 		if _, ok := a.rosterByUID(uid); !ok {
-			delete(a.joinFlash, uid)
+			delete(a.activeScreen().joinFlash, uid)
 		}
 	}
 }
@@ -215,8 +215,8 @@ func (a *App) fetchRoster() {
 		// A second queued /gas returns the same snapshot, and identical commands close together look like flooding.
 		return
 	}
-	a.suppressAreaEchoUntil = a.now().Add(areaEchoSuppressWindow) // its whole reply burst is parsed but kept out of OOC
-	a.pairAreaReset = true
+	a.activeScreen().suppressAreaEchoUntil = a.now().Add(areaEchoSuppressWindow) // its whole reply burst is parsed but kept out of OOC
+	a.activeScreen().pairAreaReset = true
 	a.queueOOCLines([]string{rosterCmd})
 }
 
@@ -246,46 +246,48 @@ func (a *App) rosterDetailCmd() string {
 // rosterView is the player list's active data: the live roster by default, or the /getarea snapshot in legacy mode.
 // The pair popup always uses areaPlayers, needing UIDs only /getarea carries.
 func (a *App) rosterView() []areaPlayer {
-	if a.rosterLegacy {
-		return a.areaPlayers // explicit legacy /getarea snapshot
+	if a.activeScreen().rosterLegacy {
+		return a.activeScreen().areaPlayers // explicit legacy /getarea snapshot
 	}
-	if a.livePlayersOn {
-		return a.liveRoster // server-pushed PR/PU roster (UIDs/shownames live)
+	if a.activeScreen().livePlayersOn {
+		return a.activeScreen().liveRoster // server-pushed PR/PU roster (UIDs/shownames live)
 	}
 	// No PR/PU: the /getarea snapshot once landed, else the CharsCheck name-only roster.
-	if len(a.areaPlayers) > 0 {
-		return a.areaPlayers
+	if len(a.activeScreen().areaPlayers) > 0 {
+		return a.activeScreen().areaPlayers
 	}
-	return a.liveRoster
+	return a.activeScreen().liveRoster
 }
 
 // myAreaName is our current area name from PR/PU; curArea only tracks clicks and is "" on a fresh join.
 func (a *App) myAreaName() string {
-	if a.sess != nil {
-		if id, ok := a.sess.PlayerArea(a.sess.PlayerID); ok && id >= 0 && id < len(a.sess.Areas) {
-			return a.sess.Areas[id]
+	if a.activeState().sess != nil {
+		if id, ok := a.activeState().sess.PlayerArea(a.activeState().sess.PlayerID); ok && id >= 0 && id < len(a.activeState().sess.Areas) {
+			return a.activeState().sess.Areas[id]
 		}
 	}
-	return a.curArea
+	return a.activeState().curArea
 }
 
 // rosterStamp is the active roster's last-change time, the memo key for grouped rows and sort order.
 func (a *App) rosterStamp() time.Time {
-	if !a.rosterLegacy && a.livePlayersOn {
-		return a.liveRosterAt
+	legacy := a.activeScreen().rosterLegacy
+	if !legacy && a.activeScreen().livePlayersOn {
+		return a.activeScreen().liveRosterAt
 	}
-	if a.rosterLegacy || len(a.areaPlayers) > 0 {
-		return a.areaListAt
+	if legacy || len(a.activeScreen().areaPlayers) > 0 {
+		return a.activeScreen().areaListAt
 	}
-	return a.liveRosterAt
+	return a.activeScreen().liveRosterAt
 }
 
 // setRosterLegacy switches between the live roster and the /getarea snapshot, dropping the index-keyed icon cache.
 func (a *App) setRosterLegacy(legacy bool) {
-	if a.rosterLegacy == legacy {
+	scr := a.activeScreen()
+	if scr.rosterLegacy == legacy {
 		return
 	}
-	a.rosterLegacy = legacy
+	scr.rosterLegacy = legacy
 	a.drawingPane().clearPlayerIconPages()
 	if !legacy {
 		a.rebuildLiveRoster()
@@ -293,12 +295,13 @@ func (a *App) setRosterLegacy(legacy bool) {
 }
 
 // noteShowname caches a character's latest showname from IC, the only source outside a /getarea snapshot.
-func (s *sessionState) noteShowname(char, showname string) {
+func (a *App) noteShowname(s *sessionState, behind *courtTab, char, showname string) {
 	if char == "" || showname == "" {
 		return
 	}
-	if s.shownameFor == nil {
-		s.shownameFor = make(map[string]string, 32)
+	scr := a.screenForTabState(s, behind)
+	if scr.shownameFor == nil {
+		scr.shownameFor = make(map[string]string, 32)
 	}
-	s.shownameFor[strings.ToLower(char)] = showname
+	scr.shownameFor[strings.ToLower(char)] = showname
 }

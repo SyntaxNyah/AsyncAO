@@ -3,7 +3,7 @@ package ui
 // The theme editor's preview: a canned offline demo that owns the screen and mutates no theme.
 // It is a distinct state from the Live/Frozen toggle, which does less work when off; this does more.
 // The demo builds its own room through App.newRoom and draws the real drawCourtroom with the demo session installed,
-// as renderFullClientTexture does, because the courtroom reads a.room, a.sess and a.icLog through promoted fields.
+// as renderFullClientTexture does, because the courtroom reads a.activeState().room, a.activeState().sess and a.logs() through App.
 // Offline two ways: the scene has no fetchable content and a nil audio sink, and the web is held offline for the
 // demo's lifetime, because courtroom.stageMessage's prefetch fan-out is unconditional and URLBuilder always mints a
 // URL.
@@ -134,7 +134,7 @@ func (a *App) enterEditorPreview() {
 	// The scrollback and first beats use the real append and event path, with the demo session installed.
 	saved := a.beginEditorPreviewPass()
 	for _, e := range editorPreviewLog {
-		a.pushIC(e.line, 0, e.speaker)
+		a.pushIC(a.activeState(), e.line, 0, false, -1, e.speaker)
 	}
 	a.endEditorPreviewPass(saved)
 	a.startEditorPreviewBeat()
@@ -250,7 +250,7 @@ type editorPreviewSaved struct {
 func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 	c := a.ctx
 	saved := editorPreviewSaved{
-		state:     a.sessionState,
+		state:     a.passState,
 		pane:      a.pane,
 		viewport:  a.d.Viewport,
 		screen:    a.screen,
@@ -259,7 +259,7 @@ func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 		prevPinne: a.pinnedPass,
 	}
 	saved.in = a.snapshotInput()
-	a.sessionState = a.te.preview.state
+	a.passState = a.te.preview.state
 	a.pane = a.te.preview.pane
 	if a.te.preview.pane != nil {
 		a.d.Viewport = a.te.preview.pane.stage
@@ -272,7 +272,7 @@ func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 func (a *App) endEditorPreviewPass(saved editorPreviewSaved) {
 	c := a.ctx
 	a.pinnedPass = saved.prevPinne
-	a.sessionState = saved.state
+	a.passState = saved.state
 	a.pane = saved.pane
 	a.d.Viewport = saved.viewport
 	a.screen = saved.screen

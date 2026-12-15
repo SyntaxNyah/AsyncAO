@@ -481,10 +481,10 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 		})
 
 		noFX = next
-		if a.room != nil { // apply to the live room immediately, like the rows below do
-			a.room.ReduceMotion = a.d.Prefs.Load().ReduceMotionOn || noFX
-			a.room.ScreenEffects = a.d.Prefs.Load().ScreenEffects && !noFX
-			a.room.HideSpriteStyles = a.d.Prefs.Load().HideSpriteStyles || noFX
+		if a.activeState().room != nil { // apply to the live room immediately, like the rows below do
+			a.activeState().room.ReduceMotion = a.d.Prefs.Load().ReduceMotionOn || noFX
+			a.activeState().room.ScreenEffects = a.d.Prefs.Load().ScreenEffects && !noFX
+			a.activeState().room.HideSpriteStyles = a.d.Prefs.Load().HideSpriteStyles || noFX
 		}
 	}
 	y += 26
@@ -494,8 +494,8 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	seff := a.d.Prefs.Load().ScreenEffects
 	if next := c.Checkbox(pad, y, "Enable screen effects (ON by default): screenshake (\\s) and flash (\\f) typed into messages, plus authored shake / realization. Turn off to keep your screen still.", seff); next != seff {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ScreenEffects = next })
-		if a.room != nil {
-			a.room.ScreenEffects = next // apply to the live room immediately
+		if a.activeState().room != nil {
+			a.activeState().room.ScreenEffects = next // apply to the live room immediately
 		}
 	}
 	y += 26
@@ -847,7 +847,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 	y += 26
 	// Factory reset: opens a pop-up offering settings-only or a full wipe.
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 220, H: btnH}, "Reset to defaults…") {
-		a.showReset = true
+		a.activeScreen().showReset = true
 	}
 	y += 34
 	return y
@@ -857,7 +857,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 func (a *App) drawResetConfirm(w, h int32) {
 	c := a.ctx
 	if c.escPressed { // ESC cancels the confirm (the safe default), like Cancel
-		a.showReset = false
+		a.activeScreen().showReset = false
 		return
 	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 235})
@@ -889,7 +889,7 @@ func (a *App) drawResetConfirm(w, h int32) {
 	}
 	y += 42
 	if c.Button(sdl.Rect{X: x, Y: y, W: 120, H: btnH}, "Cancel") {
-		a.showReset = false
+		a.activeScreen().showReset = false
 	}
 }
 
@@ -906,8 +906,8 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 			a.ward.store.Clear() // so does the Wardrobe
 		}
 		_ = config.WipeWardrobeImages()
-		if a.notebook != nil {
-			a.notebook.Clear() // empty + stop its flush before deleting the files
+		if a.activeState().notebook != nil {
+			a.activeState().notebook.Clear() // empty + stop its flush before deleting the files
 		}
 		_ = config.WipeNotebooks() // per-server case notes live in their own dir
 		a.warnLine = "Everything wiped — fresh-install state."
@@ -917,7 +917,7 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 	}
 	a.applyPrefsToState()
 	a.RefreshServers() // favourites/master re-merge
-	a.showReset = false
+	a.activeScreen().showReset = false
 	a.warnAt = time.Now()
 }
 
@@ -928,14 +928,14 @@ func (a *App) applyPrefsToState() {
 	a.oocPct = a.d.Prefs.Load().OOCScalePct
 	a.uiScalePct = a.d.Prefs.Load().UIScalePct
 	a.ctx.SetUIScale(a.UIScale())
-	a.oocName = a.defaultOOCName() // the active tab re-seeds; parked tabs keep theirs
+	a.draftRef().OOCName = a.defaultOOCName() // the active tab re-seeds; parked tabs keep theirs
 	a.applyThemeAsync()
 	a.applyAudioVolumes()
-	if a.room != nil {
-		a.applyTimingTo(a.room)
-		a.room.ForceCharNames = a.d.Prefs.Load().ForceCharNames
-		a.room.ReduceMotion = a.d.Prefs.Load().ReduceMotionOn
-		a.room.ScreenEffects = a.d.Prefs.Load().ScreenEffects
+	if a.activeState().room != nil {
+		a.applyTimingTo(a.activeState().room)
+		a.activeState().room.ForceCharNames = a.d.Prefs.Load().ForceCharNames
+		a.activeState().room.ReduceMotion = a.d.Prefs.Load().ReduceMotionOn
+		a.activeState().room.ScreenEffects = a.d.Prefs.Load().ScreenEffects
 	}
 }
 
@@ -946,8 +946,8 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Volume")
 	// Volumes save per server while connected; from the lobby they set the global default for new servers.
-	if a.serverName != "" {
-		c.Label(pad, y, "Saved for this server ("+a.serverName+") — each tab keeps its own volumes; a channel you never touch follows the global default.", ColTextDim)
+	if a.activeState().serverName != "" {
+		c.Label(pad, y, "Saved for this server ("+a.activeState().serverName+") — each tab keeps its own volumes; a channel you never touch follows the global default.", ColTextDim)
 		y += 22
 	}
 	em, emu, es, eb := a.effectiveVolumes()
@@ -1013,13 +1013,13 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	rate, onSpaces := a.d.Prefs.Load().BlipTyping()
 	if v := a.sliderRow(y, "Blip rate (1 blip / N letters)", rate, 1, config.MinBlipRate, config.MaxBlipRate); v != rate {
 		a.d.Prefs.SetBlipTyping(v, onSpaces)
-		a.applyTimingTo(a.room) // applies from the next message
+		a.applyTimingTo(a.activeState().room) // applies from the next message
 	}
 	c.LabelClipped(pad+300, y+4, w-pad-300-scrollBarW, "2 = Ace Attorney style · 1 = every letter", ColTextDim)
 	y += 30
 	if next := c.Checkbox(pad, y, "Blip on spaces too (off = skip whitespace, like Ace Attorney)", onSpaces); next != onSpaces {
 		a.d.Prefs.SetBlipTyping(rate, next)
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	y += 28
 	return y

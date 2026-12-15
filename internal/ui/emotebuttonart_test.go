@@ -20,9 +20,9 @@ func TestSelectedEmoteButtonWithoutOnArtLoadsItsOffArt(t *testing.T) {
 	local := wireEmptyPackManager(t, a)
 	writeThemePNG(t, local.Mounts()[0], "characters/"+me+"/emotions/button1_off.png", artPx)
 	a.installAssetOrigin(local.BaseURL())
-	a.emotes = make([]courtroom.Emote, 1)
+	a.activeScreen().emotes = make([]courtroom.Emote, 1)
 	btn := sdl.Rect{W: buttonPx, H: buttonPx}
-	off := a.urls.EmoteButton(me, 1, false)
+	off := a.activeState().urls.EmoteButton(me, 1, false)
 
 	deadline := time.Now().Add(missGateSettle)
 	for time.Now().Before(deadline) {

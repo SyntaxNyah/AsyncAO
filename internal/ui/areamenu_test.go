@@ -42,14 +42,14 @@ func TestAreaMenuRowsAreAllReachableActions(t *testing.T) {
 	if a.areaMenuRowEnabled(areaMenuCMPanel) {
 		t.Error("the CM row is offered without CM — the panel it opens self-closes, so the click does nothing and explains nothing")
 	}
-	a.amICMNow = true
+	a.activeState().amICMNow = true
 	if !a.areaMenuRowEnabled(areaMenuCMPanel) {
 		t.Error("the CM row stays grey while we DO hold CM — greyed rather than hidden means it must come back when the server grants it")
 	}
 	// The CM route is not a duplicate control: it opens the panel that already owns
 	// lock / unlock / area-kick.
 	a.areaMenuAct(areaMenuCMPanel)
-	if !a.showCMPanel {
+	if !a.activeScreen().showCMPanel {
 		t.Error("the CM row must open the CM panel rather than growing its own lock/kick copies")
 	}
 }
@@ -153,11 +153,11 @@ func TestEachListMenuHoldsOnlyItsOwnRows(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := withSession(&App{})
-			a.logTab = tc.tab
+			a.activeScreen().logTab = tc.tab
 			if tc.torn {
 				a.classicOv = map[string][4]float64{tornKeyFor(logTabAreas): {}}
 			}
-			a.musicMenuFrom = tc.from
+			a.activeScreen().musicMenuFrom = tc.from
 			first, last := -1, -1
 			for i, row := range musicMenuRows {
 				drawn := a.musicMenuRowDrawn(i, themed)
@@ -185,8 +185,8 @@ func TestEachListMenuHoldsOnlyItsOwnRows(t *testing.T) {
 
 	// A fully hidden Areas tab draws in none of the three places, torn or not.
 	hidden := withSession(&App{})
-	hidden.logTab = logTabAreas
-	hidden.musicMenuFrom = musicMenuFromAreas
+	hidden.activeScreen().logTab = logTabAreas
+	hidden.activeScreen().musicMenuFrom = musicMenuFromAreas
 	hidden.hidden = map[string]bool{panelTabAreas: true}
 	for i := range musicMenuRows {
 		if hidden.musicMenuRowDrawn(i, themed) {

@@ -19,12 +19,12 @@ func froomApp(t *testing.T) *App {
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.d.Viewport = render.NewStageView(nil, false)
-	a.serverName, a.serverKey = "Test Server", "ws://test.example"
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
-	a.tabs = []*courtTab{{state: a.sessionState}}
+	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
 	a.screen = ScreenCourtroom
 	return a
 }
@@ -85,7 +85,7 @@ func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 		a := froomApp(t)
 		a.handleInvoluntaryDrop(tc.reason)
 
-		if !a.disconnectDlg.open {
+		if !a.activeScreen().disconnectDlg.open {
 			t.Errorf("%s: a live courtroom must freeze under the dialog, not vanish", tc.name)
 		}
 		if a.screen != ScreenCourtroom {
@@ -93,10 +93,10 @@ func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 		}
 		// The whole point: the session and room survive so the logs and the last
 		// rendered frame are still there to read.
-		if a.sess == nil || a.room == nil {
+		if a.activeState().sess == nil || a.activeState().room == nil {
 			t.Errorf("%s: sess/room were torn down — the logs and last frame are gone", tc.name)
 		}
-		if a.conn != nil {
+		if a.activeState().conn != nil {
 			t.Errorf("%s: the conn must be nilled so the pump stops and the room freezes", tc.name)
 		}
 		if a.connErr != tc.reason {
@@ -122,11 +122,11 @@ func TestHandleInvoluntaryDropWithNoRoomGoesToLobby(t *testing.T) {
 		a := froomApp(t)
 		a.deliberateClose = tc.deliberate
 		if tc.roomless {
-			a.room = nil // char-select, or a session that never reached a courtroom
+			a.activeState().room = nil // char-select, or a session that never reached a courtroom
 		}
 		a.handleInvoluntaryDrop(tc.reason)
 
-		if a.disconnectDlg.open {
+		if a.activeScreen().disconnectDlg.open {
 			t.Errorf("%s: nothing to freeze, so no dialog", tc.name)
 		}
 		if a.screen != ScreenLobby {
@@ -143,11 +143,11 @@ func TestHandleInvoluntaryDropWithNoRoomGoesToLobby(t *testing.T) {
 // drop path stand-in every deliberate caller shares (they all set deliberateClose).
 func TestVoluntaryDisconnectGoesToLobby(t *testing.T) {
 	a := froomApp(t)
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
-	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
+	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
 	a.deliberateClose = true // the user chose to leave
 	a.handleInvoluntaryDrop("connection closed")
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("a deliberate close must NEVER open the dialog")
 	}
 	if a.screen != ScreenLobby {
@@ -162,13 +162,13 @@ func TestBackToLobbyLandsInPostDisconnectState(t *testing.T) {
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 	a.closeDisconnectDialogToLobby()
 
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("Back to lobby must clear the dialog (release its fence)")
 	}
 	if a.screen != ScreenLobby {
 		t.Errorf("Back to lobby must land on the lobby, got %v", a.screen)
 	}
-	if a.sess != nil || a.room != nil || a.conn != nil {
+	if a.activeState().sess != nil || a.activeState().room != nil || a.activeState().conn != nil {
 		t.Error("Back to lobby runs the full teardown — session/room/conn must all be gone")
 	}
 }
@@ -186,7 +186,7 @@ func TestReconnectFromDialogRedials(t *testing.T) {
 	a.reconnectFromDisconnectDialog()
 	awaitDial(t, a)
 
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("Reconnect must clear the dialog first (fence release)")
 	}
 	// Connect seeds lastConn* to the redial target; with no reachable server the dial
@@ -209,7 +209,7 @@ func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 	if !a.closeTopOverlay() {
 		t.Fatal("Esc must be handled by closeTopOverlay while the dialog is up")
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("Esc must clear the dialog")
 	}
 	if a.screen != ScreenLobby {
@@ -231,7 +231,7 @@ func TestDialogCloseAlwaysReleasesFence(t *testing.T) {
 		a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 		a.ctx.fencePointer() // stand in for the frame-tail fence set while the dialog is up
 		close(a)
-		if a.disconnectDlg.open {
+		if a.activeScreen().disconnectDlg.open {
 			t.Errorf("%s: the dialog must be closed so its fence releases (else a stuck freeze)", name)
 		}
 	}
@@ -243,7 +243,7 @@ func TestDialogCloseAlwaysReleasesFence(t *testing.T) {
 func TestParkedTabDeathArmsWithoutActiveModal(t *testing.T) {
 	a := testTabApp(t)
 	bg := &courtTab{state: &sessionState{serverName: "Background", serverKey: "ws://bg"}, inCourt: true}
-	a.tabs = []*courtTab{bg, {state: a.sessionState}}
+	a.tabs = []*courtTab{bg, {state: a.activeState()}}
 	a.activeTab = 1
 	a.handleTabEvent(bg.state, bg, courtroom.Event{Kind: courtroom.EventDisconnect, Text: "Kicked: afk"})
 	if !bg.dead {
@@ -252,7 +252,7 @@ func TestParkedTabDeathArmsWithoutActiveModal(t *testing.T) {
 	if bg.deadReason != "Kicked: afk" {
 		t.Errorf("the reason must latch on the tab, got %q", bg.deadReason)
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("a PARKED tab's death must NOT open a modal over the active tab")
 	}
 }
@@ -273,14 +273,14 @@ func TestActivateDeadInCourtTabOpensDialog(t *testing.T) {
 
 	a.activateTab(1)
 
-	if !a.disconnectDlg.open {
+	if !a.activeScreen().disconnectDlg.open {
 		t.Fatal("activating a dead-in-court tab must open the disconnect dialog")
 	}
 	if a.screen != ScreenCourtroom {
 		t.Errorf("the dialog sits over the tab's restored courtroom, screen=%v", a.screen)
 	}
-	if a.disconnectDlg.reason.raw != "Banned: naughty" {
-		t.Errorf("the dialog must show the latched reason, got %q", a.disconnectDlg.reason.raw)
+	if a.activeScreen().disconnectDlg.reason.raw != "Banned: naughty" {
+		t.Errorf("the dialog must show the latched reason, got %q", a.activeScreen().disconnectDlg.reason.raw)
 	}
 	if a.tabs[a.activeTab].dead {
 		t.Error("the dead flag must be consumed — the dialog now owns this drop")
@@ -301,7 +301,7 @@ func TestTabBarInertUnderDialog(t *testing.T) {
 	if a.activeTab != before {
 		t.Errorf("the strip must be inert under the dialog (active tab changed %d→%d)", before, a.activeTab)
 	}
-	if !a.disconnectDlg.open {
+	if !a.activeScreen().disconnectDlg.open {
 		t.Error("the dialog must still be up (the click must not have resolved it)")
 	}
 }

@@ -287,7 +287,7 @@ func (a *App) styleBoxRect(w, h int32) (sdl.Rect, int32) {
 	bh := extrasTitleH + styleBoxPad // title + top pad
 	bh += 50                         // 3-line "what it does / who sees it" note
 	bh += 20                         // preview header row
-	if !a.stylePrevOff {
+	if !a.activeScreen().stylePrevOff {
 		bh += stylePrevH + 8 // the live preview strip
 	}
 	bh += 26 // Tint + Hue-paint row
@@ -323,8 +323,8 @@ func (a *App) styleBoxRect(w, h int32) (sdl.Rect, int32) {
 	bh += 22 + 28 + int32(a.d.Prefs.Load().StylePresetCount())*26
 	bh += styleBoxPad
 	bw := styleBoxW
-	if a.styleBoxUserW > 0 {
-		bw = a.styleBoxUserW // user-dragged width (the sliders / notes follow r.W)
+	if a.activeScreen().styleBoxUserW > 0 {
+		bw = a.activeScreen().styleBoxUserW // user-dragged width (the sliders / notes follow r.W)
 	}
 	if bw < styleBoxMinW {
 		bw = styleBoxMinW
@@ -336,8 +336,8 @@ func (a *App) styleBoxRect(w, h int32) (sdl.Rect, int32) {
 	if bh > h-styleBoxWinMargin {
 		bh = h - styleBoxWinMargin
 	}
-	x, y := a.styleBoxX, a.styleBoxY
-	if !a.styleBoxPlaced {
+	x, y := a.activeScreen().styleBoxX, a.activeScreen().styleBoxY
+	if !a.activeScreen().styleBoxPlaced {
 		x, y = w-bw-24, 96
 	}
 	maxX, maxY := w-bw-8, h-bh-8
@@ -370,7 +370,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	c.Fill(sw, swCol)
 	c.Border(sw, ColBackground)
 	if c.Button(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
-		a.showStyleBox = false
+		a.activeScreen().showStyleBox = false
 		return
 	}
 	a.handleStyleBoxDrag(sdl.Rect{X: r.X, Y: r.Y, W: r.W - 56, H: extrasTitleH}, w, h, pressed)
@@ -382,13 +382,13 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	a.styleBoxScroll -= c.WheelIn(bodyRect) * scrollStepPx
-	a.styleBoxScroll = value.Clamp(a.styleBoxScroll, 0, maxScroll)
+	a.activeScreen().styleBoxScroll -= c.WheelIn(bodyRect) * scrollStepPx
+	a.activeScreen().styleBoxScroll = value.Clamp(a.activeScreen().styleBoxScroll, 0, maxScroll)
 	// pushClip, not SetClipRect, so hovering() honours the clip. Not deferred: the resize grip must stay unclipped.
 	clipPrev, clipHad := c.pushClip(bodyRect)
 
 	x := r.X + styleBoxPad
-	y := r.Y + extrasTitleH + 6 - a.styleBoxScroll
+	y := r.Y + extrasTitleH + 6 - a.activeScreen().styleBoxScroll
 
 	noteW := r.W - styleBoxPad*2
 	c.LabelClipped(x, y, noteW, "Restyle YOUR own character live.", ColTextDim)
@@ -405,39 +405,39 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	// Live preview: the selected emote over the position background, through the real stage path.
 	c.Label(x, y+1, "Preview", ColTextDim)
 	tgl := "Hide"
-	if a.stylePrevOff {
+	if a.activeScreen().stylePrevOff {
 		tgl = "Show"
 	}
 	if c.Button(sdl.Rect{X: x + noteW - 44, Y: y - 1, W: 44, H: 18}, tgl) {
-		a.stylePrevOff = !a.stylePrevOff
+		a.activeScreen().stylePrevOff = !a.activeScreen().stylePrevOff
 	}
 	y += 20
-	if !a.stylePrevOff {
+	if !a.activeScreen().stylePrevOff {
 		pv := sdl.Rect{X: x, Y: y, W: noteW, H: stylePrevH}
 		// A flat fill stands in until the real stage background streams.
-		scenery := a.urls.PositionScenery(a.sess.Background, a.mySide(), nil)
+		scenery := a.activeState().urls.PositionScenery(a.activeState().sess.Background, a.mySide(), nil)
 		bgBase := scenery.Background
 		pn := a.drawingPane()
-		if bgBase != a.stylePrevBgKey {
-			pn.stylePrevBgPages, a.stylePrevBgKey = nil, bgBase
+		if bgBase != a.activeScreen().stylePrevBgKey {
+			pn.stylePrevBgPages, a.activeScreen().stylePrevBgKey = nil, bgBase
 		}
 		if page, ok := a.cachedPage(&pn.stylePrevBgPages, &pn.stylePrevBgGen, 1, 0, bgBase); ok && len(page.Frames) > 0 {
 			c.copy(page.Frames[0], nil, &pv)
 		} else {
 			c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
-			if a.sess.Background != "" {
+			if a.activeState().sess.Background != "" {
 				a.d.Media.Get(assets.ChainKey(bgBase, assets.AssetTypeBackground), media.Now, 0, scenery.Alts...) // AssetType: Background (style preview)
 			}
 		}
 		if me := a.activeCharName(); me != "" && a.d.Viewport != nil {
 			anim := ghostFallbackEmote
-			if a.emoteIdx >= 0 && a.emoteIdx < len(a.emotes) {
-				anim = a.emotes[a.emoteIdx].Anim
+			if a.draftRef().EmoteIdx >= 0 && a.draftRef().EmoteIdx < len(a.activeScreen().emotes) {
+				anim = a.activeScreen().emotes[a.draftRef().EmoteIdx].Anim
 			}
-			sbase := a.urls.Emote(me, anim, courtroom.EmoteIdle)
-			if a.stylePrevWarm != sbase { // warm once per emote base, not per frame
-				a.stylePrevWarm = sbase
-				a.d.Media.Get(assets.ChainKey(sbase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(me, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (style preview)
+			sbase := a.activeState().urls.Emote(me, anim, courtroom.EmoteIdle)
+			if a.activeScreen().stylePrevWarm != sbase { // warm once per emote base, not per frame
+				a.activeScreen().stylePrevWarm = sbase
+				a.d.Media.Get(assets.ChainKey(sbase, assets.AssetTypeCharSprite), media.Now, 0, a.activeState().urls.EmoteAlts(me, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (style preview)
 			}
 			a.d.Viewport.RenderStylePreview(c.Ren, sbase, styleFromPref(p), pv)
 		} else {
@@ -794,10 +794,10 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 				}
 			}
 		}
-		drawHex(x, "A", "glitchHexA", &a.glitchHexA, effA, func(col sdl.Color) {
+		drawHex(x, "A", "glitchHexA", &a.activeScreen().glitchHexA, effA, func(col sdl.Color) {
 			p.GlitchAR, p.GlitchAG, p.GlitchAB = col.R, col.G, col.B
 		})
-		drawHex(x+half+8, "B", "glitchHexB", &a.glitchHexB, effB, func(col sdl.Color) {
+		drawHex(x+half+8, "B", "glitchHexB", &a.activeScreen().glitchHexB, effB, func(col sdl.Color) {
 			p.GlitchBR, p.GlitchBG, p.GlitchBB = col.R, col.G, col.B
 		})
 		y += 30
@@ -833,18 +833,18 @@ func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
 		*pressed = false
 		r, _ := a.styleBoxRect(w, h)
-		a.styleBoxDragging = true
-		a.styleBoxGrabDX, a.styleBoxGrabDY = c.mouseX-r.X, c.mouseY-r.Y
+		a.activeScreen().styleBoxDragging = true
+		a.activeScreen().styleBoxGrabDX, a.activeScreen().styleBoxGrabDY = c.mouseX-r.X, c.mouseY-r.Y
 	}
 	if !c.mouseDown {
-		a.styleBoxDragging = false
+		a.activeScreen().styleBoxDragging = false
 	}
-	if a.styleBoxDragging {
-		a.styleBoxX, a.styleBoxY = c.mouseX-a.styleBoxGrabDX, c.mouseY-a.styleBoxGrabDY
-		a.styleBoxPlaced = true
+	if a.activeScreen().styleBoxDragging {
+		a.activeScreen().styleBoxX, a.activeScreen().styleBoxY = c.mouseX-a.activeScreen().styleBoxGrabDX, c.mouseY-a.activeScreen().styleBoxGrabDY
+		a.activeScreen().styleBoxPlaced = true
 		if !a.siblingMagnetOff() && len(a.panelMagnetRects) > 0 { // M3: piece-to-piece magnet
 			r, _ := a.styleBoxRect(w, h)
-			a.styleBoxX, a.styleBoxY, a.alignGuides = snapRectToSiblings(r, a.panelMagnetRects, w, h, a.alignGuides)
+			a.activeScreen().styleBoxX, a.activeScreen().styleBoxY, a.alignGuides = snapRectToSiblings(r, a.panelMagnetRects, w, h, a.alignGuides)
 		}
 	}
 }
@@ -854,19 +854,19 @@ func (a *App) handleStyleResize(grip, r sdl.Rect, pressed *bool) {
 	c := a.ctx
 	if *pressed && pointIn(c.mouseX, c.mouseY, grip) {
 		*pressed = false
-		a.styleBoxResizing = true
-		a.styleBoxX, a.styleBoxY = r.X, r.Y // pin the corner so the box doesn't re-default
-		a.styleBoxPlaced = true
-		a.styleBoxGrabDX = (r.X + r.W) - c.mouseX
+		a.activeScreen().styleBoxResizing = true
+		a.activeScreen().styleBoxX, a.activeScreen().styleBoxY = r.X, r.Y // pin the corner so the box doesn't re-default
+		a.activeScreen().styleBoxPlaced = true
+		a.activeScreen().styleBoxGrabDX = (r.X + r.W) - c.mouseX
 	}
 	if !c.mouseDown {
-		a.styleBoxResizing = false
+		a.activeScreen().styleBoxResizing = false
 	}
-	if a.styleBoxResizing {
-		nw := (c.mouseX + a.styleBoxGrabDX) - r.X
+	if a.activeScreen().styleBoxResizing {
+		nw := (c.mouseX + a.activeScreen().styleBoxGrabDX) - r.X
 		if nw < styleBoxMinW {
 			nw = styleBoxMinW
 		}
-		a.styleBoxUserW = nw // styleBoxRect clamps the window ceiling
+		a.activeScreen().styleBoxUserW = nw // styleBoxRect clamps the window ceiling
 	}
 }

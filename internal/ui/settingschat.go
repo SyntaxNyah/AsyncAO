@@ -103,7 +103,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	y += 30
 	if c0, s0, r0 := a.d.Prefs.Load().Timing(); c0 != crawl || s0 != stay || r0 != rate {
 		a.d.Prefs.SetTiming(crawl, stay, rate)
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 
 	// Packed-room catch-up vs. the OG-client queue. OFF (default) = the original
@@ -115,7 +115,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	const cuLabel = "Catch up in packed rooms (OFF by default) — check for webAO pacing instead of the OG-client queue"
 	if next := c.Checkbox(pad, y, cuLabel, cuOn); next != cuOn {
 		a.d.Prefs.SetCatchUp(next, cuThresh)
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 22 + c.TextWidth(cuLabel), H: 16},
 		"Off (default): the original AO2 client's queue — every IC message plays in full and in order (nothing cut off), but a roomful of webAO users can leave you minutes behind. On: in a packed room, queued messages skip their animations so chat stays at real-time — like webAO. The IC log keeps every line either way.")
@@ -129,7 +129,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		c.Label(pad+270, y+4, "fast-forward once at least this many messages are waiting (1 = stay on the newest)", ColTextDim)
 		if nt != cuThresh {
 			a.d.Prefs.SetCatchUp(cuOn, nt)
-			a.applyTimingTo(a.room)
+			a.applyTimingTo(a.activeState().room)
 		}
 		y += 30
 	}
@@ -164,8 +164,8 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 		})
 
-		if a.room != nil {
-			a.room.AdditiveText = next // apply live
+		if a.activeState().room != nil {
+			a.activeState().room.AdditiveText = next // apply live
 		}
 	}
 	y += 26
@@ -353,15 +353,15 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.AreaHighlightHex = next })
 	}
 	wheelLbl := "Wheel…"
-	if a.showAreaWheel {
+	if a.activeScreen().showAreaWheel {
 		wheelLbl = "Close"
 	}
 	if c.Button(sdl.Rect{X: pad + 306, Y: y - 1, W: 64, H: 22}, wheelLbl) {
-		a.showAreaWheel = !a.showAreaWheel
+		a.activeScreen().showAreaWheel = !a.activeScreen().showAreaWheel
 	}
 	c.LabelClipped(pad+378, y+4, w-pad-378-scrollBarW, "hex like 4ac96c — blank = the stock green; marks the area you're in", ColTextDim)
 	y += 32
-	if a.showAreaWheel {
+	if a.activeScreen().showAreaWheel {
 		// The shared inline colour wheel (drawWheelPicker), writing back as hex; the extra button restores green.
 		hi := a.areaHighlightCol()
 		wheelY := y
@@ -608,17 +608,17 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Sound effects")
 	// Per-SFX mute: silence an emote sound effect by name; the last one heard gets a one-click toggle.
-	if a.lastSFXName != "" {
-		on := a.d.Prefs.Load().IsSFXMuted(a.lastSFXName)
-		lbl := "Mute last SFX: " + a.lastSFXName
+	if a.activeScreen().lastSFXName != "" {
+		on := a.d.Prefs.Load().IsSFXMuted(a.activeScreen().lastSFXName)
+		lbl := "Mute last SFX: " + a.activeScreen().lastSFXName
 		if on {
-			lbl = "Unmute last SFX: " + a.lastSFXName
+			lbl = "Unmute last SFX: " + a.activeScreen().lastSFXName
 		}
 		if c.Button(sdl.Rect{X: pad, Y: y, W: c.TextWidth(lbl) + 20, H: btnH}, lbl) {
 			if on {
-				a.d.Prefs.UnmuteSFX(a.lastSFXName)
+				a.d.Prefs.UnmuteSFX(a.activeScreen().lastSFXName)
 			} else {
-				a.d.Prefs.MuteSFX(a.lastSFXName)
+				a.d.Prefs.MuteSFX(a.activeScreen().lastSFXName)
 			}
 		}
 		y += 30
@@ -643,10 +643,10 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	// gets a quick slider; adjusted characters are listed below with a x that resets to 100%.
 	c.Label(pad, y+2, "Per-character blip volume (typing-sound loudness, 100% = unchanged):", ColTextDim)
 	y += 22
-	if a.lastBlipChar != "" {
-		cur := a.d.Prefs.Load().BlipVolumeFor(a.lastBlipChar)
-		if nv := a.volumeRow(y, "Last speaker — "+a.lastBlipChar, cur); nv != cur {
-			a.d.Prefs.SetBlipVolume(a.lastBlipChar, nv)
+	if a.activeScreen().lastBlipChar != "" {
+		cur := a.d.Prefs.Load().BlipVolumeFor(a.activeScreen().lastBlipChar)
+		if nv := a.volumeRow(y, "Last speaker — "+a.activeScreen().lastBlipChar, cur); nv != cur {
+			a.d.Prefs.SetBlipVolume(a.activeScreen().lastBlipChar, nv)
 		}
 		y += 28
 	} else {
@@ -675,19 +675,19 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	}
 
 	y = a.settingsSection(y, w, "Ignored players")
-	if a.serverKey == "" {
+	if a.activeState().serverKey == "" {
 		c.Label(pad, y+4, "Ignored: connect to a server to manage its ignore list.", ColTextDim)
 		y += 30
 	} else {
 		c.Label(pad, y+4, "Ignored:", ColText)
-		if settings.ignoreKey != a.serverKey { // reload buffer per server
-			settings.ignoreInput = strings.Join(a.d.Prefs.Load().ServerIgnored(a.serverKey), ", ")
-			settings.ignoreKey = a.serverKey
+		if settings.ignoreKey != a.activeState().serverKey { // reload buffer per server
+			settings.ignoreInput = strings.Join(a.d.Prefs.Load().ServerIgnored(a.activeState().serverKey), ", ")
+			settings.ignoreKey = a.activeState().serverKey
 		}
 		var ignoreCommit bool
 		settings.ignoreInput, ignoreCommit = c.TextField("ignored", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, settings.ignoreInput, "showname1, showname2, ... (saved per server)")
 		if c.Button(sdl.Rect{X: pad + 540, Y: y, W: 70, H: btnH}, "Save") || ignoreCommit {
-			a.d.Prefs.SetServerIgnored(a.serverKey, strings.Split(settings.ignoreInput, ","))
+			a.d.Prefs.SetServerIgnored(a.activeState().serverKey, strings.Split(settings.ignoreInput, ","))
 			settings.statusLine = "Ignore list saved for this server."
 		}
 		y += 28

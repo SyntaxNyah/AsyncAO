@@ -13,7 +13,7 @@ import (
 // lock for each shown row rather than the wrong parallel entry.
 func TestRefreshAreaFilter(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Areas: []string{
+	a.activeState().sess = &courtroom.Session{Areas: []string{
 		"Courtroom 1", "Basement", "Courtyard", "Rooftop", "Court Records",
 	}}
 
@@ -25,7 +25,7 @@ func TestRefreshAreaFilter(t *testing.T) {
 	for i, idx := range want {
 		if got[i] != idx {
 			t.Fatalf("filtered[%d] = %d (%q), want original index %d (%q)",
-				i, got[i], a.sess.Areas[got[i]], idx, a.sess.Areas[idx])
+				i, got[i], a.activeState().sess.Areas[got[i]], idx, a.activeState().sess.Areas[idx])
 		}
 	}
 }
@@ -39,7 +39,7 @@ func TestRefreshAreaFilter(t *testing.T) {
 // that re-scanned would refill its result.
 func TestRefreshAreaFilterSlotsDoNotEvictEachOther(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Areas: []string{"Alpha", "Beta", "Alabama"}}
+	a.activeState().sess = &courtroom.Session{Areas: []string{"Alpha", "Beta", "Alabama"}}
 
 	if got := a.refreshAreaFilter("al", areaQuerySlotOwn); len(got) != 2 {
 		t.Fatalf("own slot: filtered %v, want 2 matches", got)
@@ -49,8 +49,8 @@ func TestRefreshAreaFilterSlotsDoNotEvictEachOther(t *testing.T) {
 	}
 	// Clobber BOTH results, then re-ask both with their own queries: two memo
 	// hits, so neither is rebuilt.
-	a.areaFiltered[areaQuerySlotOwn] = a.areaFiltered[areaQuerySlotOwn][:0]
-	a.areaFiltered[areaQuerySlotThemed] = a.areaFiltered[areaQuerySlotThemed][:0]
+	a.activeScreen().areaFiltered[areaQuerySlotOwn] = a.activeScreen().areaFiltered[areaQuerySlotOwn][:0]
+	a.activeScreen().areaFiltered[areaQuerySlotThemed] = a.activeScreen().areaFiltered[areaQuerySlotThemed][:0]
 	if got := a.refreshAreaFilter("al", areaQuerySlotOwn); len(got) != 0 {
 		t.Errorf("own slot re-scanned after the themed slot ran: got %v", got)
 	}
@@ -65,19 +65,19 @@ func TestRefreshAreaFilterSlotsDoNotEvictEachOther(t *testing.T) {
 // it, the memo leaves it as-is.
 func TestRefreshAreaFilterMemo(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Areas: []string{"Alpha", "Beta", "Alabama"}}
+	a.activeState().sess = &courtroom.Session{Areas: []string{"Alpha", "Beta", "Alabama"}}
 
 	if got := a.refreshAreaFilter("al", areaQuerySlotOwn); len(got) != 2 { // Alpha (0), Alabama (2)
 		t.Fatalf("first pass: filtered %v, want 2 matches", got)
 	}
-	a.areaFiltered[areaQuerySlotOwn] = a.areaFiltered[areaQuerySlotOwn][:0] // clobber the cached result
-	got := a.refreshAreaFilter("al", areaQuerySlotOwn)                      // same query + same list ⇒ memo hit, no rebuild
+	a.activeScreen().areaFiltered[areaQuerySlotOwn] = a.activeScreen().areaFiltered[areaQuerySlotOwn][:0] // clobber the cached result
+	got := a.refreshAreaFilter("al", areaQuerySlotOwn)                                                    // same query + same list ⇒ memo hit, no rebuild
 	if len(got) != 0 {
 		t.Fatalf("memo failed: the identical query re-scanned (got %v)", got)
 	}
 
 	// A changed list identity (append) must invalidate the memo and re-scan.
-	a.sess.Areas = append(a.sess.Areas, "Algeria")
+	a.activeState().sess.Areas = append(a.activeState().sess.Areas, "Algeria")
 	if got := a.refreshAreaFilter("al", areaQuerySlotOwn); len(got) != 3 { // + Algeria (3)
 		t.Fatalf("list change did not re-scan: filtered %v, want 3 matches", got)
 	}

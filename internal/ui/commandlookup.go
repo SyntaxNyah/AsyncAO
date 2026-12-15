@@ -39,10 +39,10 @@ type commandLookup struct {
 
 // openCommandForm shows the window with an empty form of a command.
 func (a *App) openCommandForm(name string, form int) {
-	look := &a.cmdLookup
+	look := &a.activeScreen().cmdLookup
 	look.fill = commandFill{name: name, form: form}
 	look.search, look.news, look.reveal = "", "", true
-	if command := a.sess.FindCommand(name); command != nil {
+	if command := a.activeState().sess.FindCommand(name); command != nil {
 		look.group = command.Title
 	}
 	if !a.tools[toolCommands].isShown {
@@ -51,7 +51,7 @@ func (a *App) openCommandForm(name string, form int) {
 }
 
 func (a *App) drawCommandLookup(w, h int32) {
-	c, look := a.ctx, &a.cmdLookup
+	c, look := a.ctx, &a.activeScreen().cmdLookup
 	if c.escPressed {
 		a.leaveCommandLookup()
 	}
@@ -66,7 +66,7 @@ func (a *App) drawCommandLookup(w, h int32) {
 		look.search, look.scroll = search, 0
 	}
 	if look.group != cmdFavourites && a.commandGroupIndex(look.group) < 0 {
-		look.group = a.sess.CommandGroups[0].Title
+		look.group = a.activeState().sess.CommandGroups[0].Title
 	}
 	drawer, form, bar := toolRects(w, h)
 	a.drawCommandGroups(drawer)
@@ -76,7 +76,7 @@ func (a *App) drawCommandLookup(w, h int32) {
 
 // leaveCommandLookup is Escape: the label first, then the search, the open command and the window.
 func (a *App) leaveCommandLookup() {
-	c, look := a.ctx, &a.cmdLookup
+	c, look := a.ctx, &a.activeScreen().cmdLookup
 	switch {
 	case c.ddOpen != "":
 		c.ddOpen, c.modalRelease = "", true
@@ -92,7 +92,7 @@ func (a *App) leaveCommandLookup() {
 }
 
 func (a *App) commandGroupIndex(title string) int {
-	return slices.IndexFunc(a.sess.CommandGroups, func(g courtroom.CommandGroup) bool { return g.Title == title })
+	return slices.IndexFunc(a.activeState().sess.CommandGroups, func(g courtroom.CommandGroup) bool { return g.Title == title })
 }
 
 // commandGroupLook is what a group is called and looks like.
@@ -111,8 +111,8 @@ func (a *App) commandGroupLook(group courtroom.CommandGroup) drawerRow {
 func (a *App) groupCommands(title string) []*courtroom.Command {
 	var commands []*courtroom.Command
 	favourites := a.d.Prefs.Load().CommandFavourites
-	for i := range a.sess.Commands {
-		command := &a.sess.Commands[i]
+	for i := range a.activeState().sess.Commands {
+		command := &a.activeState().sess.Commands[i]
 		fits := command.Title == title
 		if title == cmdFavourites {
 			fits = slices.Contains(favourites, command.Name)
@@ -125,10 +125,10 @@ func (a *App) groupCommands(title string) []*courtroom.Command {
 }
 
 func (a *App) drawCommandGroups(r sdl.Rect) {
-	look := &a.cmdLookup
+	look := &a.activeScreen().cmdLookup
 	a.drawToolDrawer(r, &look.navScroll, func(row func(drawerRow) bool) {
 		section := ""
-		for _, group := range append([]courtroom.CommandGroup{{Title: cmdFavourites}}, a.sess.CommandGroups...) {
+		for _, group := range append([]courtroom.CommandGroup{{Title: cmdFavourites}}, a.activeState().sess.CommandGroups...) {
 			b := a.commandGroupLook(group)
 			b.count, b.isOpen = len(a.groupCommands(group.Title)), look.group == group.Title && look.search == ""
 			if group.Section != section {
@@ -148,7 +148,7 @@ type commandPart struct {
 }
 
 func (a *App) commandParts() []commandPart {
-	look := &a.cmdLookup
+	look := &a.activeScreen().cmdLookup
 	if search := commandSearch(look.search); search != "" {
 		var parts []commandPart
 		for _, command := range a.foundCommands(search) {
@@ -162,13 +162,13 @@ func (a *App) commandParts() []commandPart {
 	}
 	group := courtroom.CommandGroup{Title: cmdFavourites}
 	if i := a.commandGroupIndex(look.group); i >= 0 {
-		group = a.sess.CommandGroups[i]
+		group = a.activeState().sess.CommandGroups[i]
 	}
 	return []commandPart{{group, a.groupCommands(group.Title)}}
 }
 
 func (a *App) drawCommandList(r sdl.Rect) {
-	c, look := a.ctx, &a.cmdLookup
+	c, look := a.ctx, &a.activeScreen().cmdLookup
 	look.scroll = a.toolScroll(commandFieldMark+"list", r, look.scroll, look.height)
 	clipPrev, clipHad := c.pushClip(r)
 	defer c.popClip(clipPrev, clipHad)
@@ -199,7 +199,7 @@ func (a *App) drawCommandList(r sdl.Rect) {
 
 // drawCommandCard draws the rows of one card from r.Y down and returns where it ends; view is what can be seen.
 func (a *App) drawCommandCard(commands []*courtroom.Command, r, view sdl.Rect) int32 {
-	c, look := a.ctx, &a.cmdLookup
+	c, look := a.ctx, &a.activeScreen().cmdLookup
 	open := slices.IndexFunc(commands, func(command *courtroom.Command) bool { return command.Name == look.fill.name })
 	openH := max(look.openH, cmdRowH)
 	r.H = int32(len(commands)) * cmdRowH
@@ -227,7 +227,7 @@ func (a *App) drawCommandCard(commands []*courtroom.Command, r, view sdl.Rect) i
 
 // revealCommand scrolls to the command that was just opened, once its height is known.
 func (a *App) revealCommand(row, view sdl.Rect) {
-	look := &a.cmdLookup
+	look := &a.activeScreen().cmdLookup
 	if !look.reveal || row.H != look.openH {
 		return
 	}
@@ -239,7 +239,7 @@ func (a *App) revealCommand(row, view sdl.Rect) {
 
 // drawCommandRow draws the line of a command in the dictionary.
 func (a *App) drawCommandRow(command *courtroom.Command, r sdl.Rect, isOpen bool) {
-	c, look := a.ctx, &a.cmdLookup
+	c, look := a.ctx, &a.activeScreen().cmdLookup
 	right, midY := r.X+r.W-setCardPad, r.Y+cmdRowH/2
 	form, isReady := readyForm(command)
 	end := sdl.Rect{X: right - cmdRunW, Y: midY - wardSegH/2, W: cmdRunW, H: wardSegH}
@@ -310,7 +310,7 @@ func (a *App) drawCommandStar(command *courtroom.Command, r sdl.Rect) {
 
 // drawOpenCommand draws the open command and notes its height.
 func (a *App) drawOpenCommand(command *courtroom.Command, r sdl.Rect) {
-	c, look, lh := a.ctx, &a.cmdLookup, a.wardLineH()
+	c, look, lh := a.ctx, &a.activeScreen().cmdLookup, a.wardLineH()
 	c.FillRound(r, a.wardRad(wardRadCard), mixColor(wcCard, a.ward.accent, cmdOpenTint))
 	c.FillRound(sdl.Rect{X: r.X, Y: r.Y, W: setDraftRail, H: r.H}, setDraftRail/2, a.ward.accent)
 	a.drawCommandRow(command, r, true)
@@ -350,7 +350,7 @@ func (a *App) drawOpenCommand(command *courtroom.Command, r sdl.Rect) {
 
 // startCommand runs the open command, which stays open with its answer.
 func (a *App) startCommand() {
-	look := &a.cmdLookup
+	look := &a.activeScreen().cmdLookup
 	if command, form := a.filledCommand(&look.fill); command != nil && a.runCommand(&look.fill, command, form) {
 		look.news = ""
 	}
@@ -358,7 +358,7 @@ func (a *App) startCommand() {
 
 // drawCommandBar shows the line that will be sent, with the buttons for it.
 func (a *App) drawCommandBar(r sdl.Rect) {
-	c, look, lh := a.ctx, &a.cmdLookup, a.wardLineH()
+	c, look, lh := a.ctx, &a.activeScreen().cmdLookup, a.wardLineH()
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
 	x, midY, right := r.X+setPad, r.Y+r.H/2, r.X+r.W-setPad

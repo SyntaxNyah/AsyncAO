@@ -16,15 +16,14 @@ import (
 // character has one (best effort, skipped outside a session). Mutually exclusive with the extended-colour selection.
 func (a *App) applyStylePreset(p config.StylePreset) {
 	a.d.Prefs.SetSpriteStyle(p.Style)
-	a.icColor = p.Color
-	a.icExtColor = 0
-	a.icCustomOn = false // a preset picks a palette colour — the free hex turns off
+	a.draftRef().ICColor = p.Color
+	a.draftRef().ICExtColor = 0
+	a.draftRef().ICCustomOn = false // a preset picks a palette colour — the free hex turns off
 	if p.Emote != "" {
-		for i := range a.emotes {
-			if strings.EqualFold(a.emotes[i].Anim, p.Emote) {
-				a.emoteIdx = i
-				a.icPreanim = emoteHasPreanim(&a.emotes[i]) // "Pre" auto-follows the pick (AO2-Client ui_pre)
-				a.followPinnedPreview(a.activeCharName(), &a.emotes[i])
+		for i := range a.activeScreen().emotes {
+			if strings.EqualFold(a.activeScreen().emotes[i].Anim, p.Emote) {
+				a.draftRef().SelectEmote(i, emoteHasPreanim(&a.activeScreen().emotes[i]))
+				a.followPinnedPreview(a.activeCharName(), &a.activeScreen().emotes[i])
 				break
 			}
 		}
@@ -41,13 +40,13 @@ func (a *App) saveStylePreset(name string) {
 		return
 	}
 	emote := ""
-	if a.emoteIdx >= 0 && a.emoteIdx < len(a.emotes) {
-		emote = a.emotes[a.emoteIdx].Anim
+	if a.draftRef().EmoteIdx >= 0 && a.draftRef().EmoteIdx < len(a.activeScreen().emotes) {
+		emote = a.activeScreen().emotes[a.draftRef().EmoteIdx].Anim
 	}
 	a.d.Prefs.AddStylePreset(config.StylePreset{
 		Name:  name,
 		Style: a.d.Prefs.Load().MySpriteStyle,
-		Color: a.icColor,
+		Color: a.draftRef().ICColor,
 		Emote: emote,
 	})
 }
@@ -59,10 +58,10 @@ func (a *App) drawStylePresets(c *Ctx, x, y, w int32) int32 {
 	c.LabelClipped(x, y, w, "Saved styles — Save current, click to apply, bind a key:", ColTextDim)
 	y += 20
 	const saveBtnW = int32(70)
-	a.stylePresetNameInput, _ = c.TextField("stylePresetName", sdl.Rect{X: x, Y: y, W: w - saveBtnW - 4, H: 22}, a.stylePresetNameInput, "name this mood")
+	a.activeScreen().stylePresetNameInput, _ = c.TextField("stylePresetName", sdl.Rect{X: x, Y: y, W: w - saveBtnW - 4, H: 22}, a.activeScreen().stylePresetNameInput, "name this mood")
 	if c.Button(sdl.Rect{X: x + w - saveBtnW, Y: y, W: saveBtnW, H: 22}, "Save") {
-		a.saveStylePreset(a.stylePresetNameInput)
-		a.stylePresetNameInput = ""
+		a.saveStylePreset(a.activeScreen().stylePresetNameInput)
+		a.activeScreen().stylePresetNameInput = ""
 	}
 	y += 28
 	const bindW, delW = int32(48), int32(22)
@@ -73,9 +72,9 @@ func (a *App) drawStylePresets(c *Ctx, x, y, w int32) int32 {
 		}
 		// The chord, not the letter: handleStylePresetKeys reads bareBindKey
 		// (qol.go), so this preset applies on Alt+<key>. "..." is armed.
-		keyLabel := bindChipLabel(pr.Key, a.stylePresetBindFor == pr.Name, "...", "key")
+		keyLabel := bindChipLabel(pr.Key, a.activeScreen().stylePresetBindFor == pr.Name, "...", "key")
 		if c.Button(sdl.Rect{X: x + applyW + 4, Y: y, W: bindW, H: 22}, keyLabel) {
-			a.stylePresetBindFor = pr.Name // arm the key-capture (pollStylePresetBind finishes it)
+			a.activeScreen().stylePresetBindFor = pr.Name // arm the key-capture (pollStylePresetBind finishes it)
 		}
 		if c.Button(sdl.Rect{X: x + applyW + bindW + 8, Y: y, W: delW, H: 22}, "x") {
 			a.d.Prefs.DeleteStylePreset(i)
@@ -90,12 +89,12 @@ func (a *App) drawStylePresets(c *Ctx, x, y, w int32) int32 {
 // chosen preset (by name); Esc cancels. Runs every frame from the main poll loop, mirroring
 // pollShownameBind, so it captures even with the Style box open.
 func (a *App) pollStylePresetBind() {
-	if a.stylePresetBindFor == "" {
+	if a.activeScreen().stylePresetBindFor == "" {
 		return
 	}
 	c := a.ctx
 	if c.escPressed {
-		a.stylePresetBindFor = ""
+		a.activeScreen().stylePresetBindFor = ""
 		return
 	}
 	if c.keyPressed == 0 {
@@ -103,13 +102,13 @@ func (a *App) pollStylePresetBind() {
 	}
 	key := strings.ToLower(sdl.GetKeyName(c.keyPressed))
 	for i, pr := range a.d.Prefs.Load().StylePresets() {
-		if pr.Name == a.stylePresetBindFor {
+		if pr.Name == a.activeScreen().stylePresetBindFor {
 			a.d.Prefs.SetStylePresetKey(i, key)
 			a.pushDebug(fmt.Sprintf("key %q now applies style %q", key, pr.Name))
 			break
 		}
 	}
-	a.stylePresetBindFor = ""
+	a.activeScreen().stylePresetBindFor = ""
 }
 
 // handleStylePresetKeys applies a key-bound preset on Alt+<bound key> in the

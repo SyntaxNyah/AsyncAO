@@ -31,7 +31,7 @@ func TestOOCLogRespectsDetailedLogPref(t *testing.T) {
 			false
 
 	})
-	a.serverName = "Skrapegropen-ooc-pref-off"
+	a.activeState().serverName = "Skrapegropen-ooc-pref-off"
 
 	a.pushOOC("Nyah: should not be logged", "Nyah", false)
 
@@ -89,13 +89,13 @@ func TestPushOOCSuppressedRosterBurstNeverReachesDisk(t *testing.T) {
 
 	})
 
-	a.serverName = server
+	a.activeState().serverName = server
 	t.Cleanup(a.CloseTranscript)
 	a.frameNow = time.Now()
-	a.suppressAreaEchoUntil = a.frameNow.Add(time.Minute) // arm the /gas suppression window
+	a.activeScreen().suppressAreaEchoUntil = a.frameNow.Add(time.Minute) // arm the /gas suppression window
 
 	before := transcriptLogFiles(t, server)
-	if a.transcriptFor(server, a.logSession) == nil {
+	if a.transcriptFor(server, a.activeState().logSession) == nil {
 		t.Skip("transcript writers unavailable in this environment (no writable exe dir)")
 	}
 	file, ok := transcriptNewFile(t, server, before)
@@ -103,9 +103,9 @@ func TestPushOOCSuppressedRosterBurstNeverReachesDisk(t *testing.T) {
 		t.Fatal("opening the transcript writer created no new file")
 	}
 
-	beforeOOC := len(a.oocLog)
+	beforeOOC := len(a.logs().OOC())
 	a.pushOOC("5 players online", "", false) // looksLikeAreaList == true
-	if len(a.oocLog) != beforeOOC {
+	if len(a.logs().OOC()) != beforeOOC {
 		t.Fatal("setup broken: the roster burst reached the on-screen OOC log, so it wasn't actually suppressed")
 	}
 
@@ -141,7 +141,7 @@ func TestTwoTabsOOCLogsGoToSeparateFiles(t *testing.T) {
 
 	})
 
-	a.serverName = server
+	a.activeState().serverName = server
 	t.Cleanup(a.CloseTranscript)
 
 	// Open each tab's writer EXPLICITLY, independent of the OOC seam under test:
@@ -150,7 +150,7 @@ func TestTwoTabsOOCLogsGoToSeparateFiles(t *testing.T) {
 	// cleanly here and a BROKEN OOC seam instead shows up as a content mismatch
 	// below — never a false skip that would hide the regression.
 	before := transcriptLogFiles(t, server)
-	if a.transcriptFor(server, a.logSession) == nil {
+	if a.transcriptFor(server, a.activeState().logSession) == nil {
 		t.Skip("transcript writers unavailable in this environment (no writable exe dir)")
 	}
 	tab1File, ok := transcriptNewFile(t, server, before)
@@ -161,13 +161,13 @@ func TestTwoTabsOOCLogsGoToSeparateFiles(t *testing.T) {
 	a.pushOOC("Nyah: hello from tab one", "Nyah", false)
 
 	// Park tab one, bring up tab two on the SAME server.
-	a.tabs = append(a.tabs, &courtTab{state: a.sessionState})
+	a.tabs = append(a.tabs, &courtTab{state: a.activeState()})
 	a.activeTab = 0
 	a.parkActive()
-	a.serverName = server
+	a.activeState().serverName = server
 
 	before = transcriptLogFiles(t, server)
-	if a.transcriptFor(server, a.logSession) == nil {
+	if a.transcriptFor(server, a.activeState().logSession) == nil {
 		t.Fatal("tab two's transcript writer failed to open")
 	}
 	tab2File, ok := transcriptNewFile(t, server, before)

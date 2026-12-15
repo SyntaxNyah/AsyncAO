@@ -125,7 +125,7 @@ func (a *App) charSelectShowTaken(themedUI bool, lay *charSelectLayoutCache) boo
 	if _, ok := lay.rect(charSelectTakenKey); !ok {
 		return true
 	}
-	return a.charShowTaken
+	return a.activeScreen().charShowTaken
 }
 
 // charSelectNameListRect resolves where AO2's char_list column goes this frame, or false when there is no room.
@@ -170,9 +170,9 @@ func (a *App) drawCharSelectControls(lay *charSelectLayoutCache, g charGridPlan)
 
 // drawCharSelectControlsIn is the body of drawCharSelectControls; the canvas clip is released on every exit.
 func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPlan) bool {
-	c := a.ctx
+	c, scr := a.ctx, a.activeScreen()
 	if r, ok := lay.rect(charSelectSearchKey); ok {
-		a.charSearch, _ = c.TextField("charsearch", r, a.charSearch, "Search...")
+		scr.charSearch, _ = c.TextField("charsearch", r, scr.charSearch, "Search...")
 	}
 	// char_taken: AO2's filter checkbox, default checked (charselect.cpp:99); the theme sizes the slot, not the box.
 	if r, ok := lay.rect(charSelectTakenKey); ok {
@@ -181,17 +181,17 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 		if gap := (r.H - checkboxBoxPx) / 2; gap > 0 {
 			y += gap
 		}
-		was := a.charShowTaken
-		a.charShowTaken = c.Checkbox(r.X, y, "Taken", a.charShowTaken)
-		if a.charShowTaken != was {
+		was := scr.charShowTaken
+		scr.charShowTaken = c.Checkbox(r.X, y, "Taken", scr.charShowTaken)
+		if scr.charShowTaken != was {
 			// The filter changed under both views; a stale scroll offset could park either past its end.
-			a.charScroll, a.charListScroll = 0, 0
+			scr.charScroll, scr.charListScroll = 0, 0
 		}
 		c.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: checkboxBoxPx},
 			"Show characters other players are already using")
 	}
 	// Spectate needs a session; this row draws before the handshake completes, so the button is absent until then.
-	if r, ok := lay.rect(charSelectSpectatorKey); ok && a.sess != nil {
+	if r, ok := lay.rect(charSelectSpectatorKey); ok && a.activeState().sess != nil {
 		if c.Button(r, "Spectate") {
 			a.spectate()
 			return true
@@ -200,7 +200,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	// back_to_lobby is AO2's leave-the-server button. While a courtroom is live behind this screen the safe action
 	// is Back, and Disconnect stays in the menu bar.
 	if r, ok := lay.rect(charSelectBackKey); ok {
-		if a.room != nil {
+		if a.activeState().room != nil {
 			if c.Button(r, "Back") {
 				a.screen = ScreenCourtroom
 				return true
@@ -226,7 +226,7 @@ const (
 
 // charSelectReady reports whether the server has sent its character list.
 func (a *App) charSelectReady() bool {
-	return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady
+	return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
 }
 
 // charSelectWardrobeButton opens the Wardrobe from Character Select.
@@ -241,8 +241,8 @@ func (a *App) charSelectWardrobeButton(r sdl.Rect) {
 //
 // AO2 pages its grid; AsyncAO scrolls in whole rows, so a page is as many whole rows as the viewport holds.
 func (a *App) drawCharSelectPageArrows(lay *charSelectLayoutCache, g charGridPlan) {
-	c := a.ctx
-	scroll := &a.charScroll
+	c, scr := a.ctx, a.activeScreen()
+	scroll := &scr.charScroll
 	// rowOffset, not rows*pitchY: on the themed lattice a page must be whole artwork rows or the snap lands elsewhere.
 	rows := int32(1)
 	if fit := g.view.H / g.pitchY; fit > 1 {
@@ -269,7 +269,7 @@ func (a *App) drawCharSelectPageArrows(lay *charSelectLayoutCache, g charGridPla
 // (itemDoubleClicked). The column draws before the grid so both see the same charListSel.
 // Categories are absent: they need one char.ini fetch per character (docs/ROADMAP.md).
 func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, query string, showTaken bool, g charGridPlan) {
-	c := a.ctx
+	c, scr := a.ctx, a.activeScreen()
 	body, ok := a.charSelectNameListRect(lay)
 	if !ok {
 		return
@@ -277,11 +277,11 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 	rowH := charListRowH(a.fontLineH())
 	matches := rows.matches(query, showTaken)
 	contentH := matches * rowH
-	scroll := a.charListScroll
+	scroll := scr.charListScroll
 	scroll -= c.WheelIn(body) * scrollStepPx
 	track := sdl.Rect{X: body.X + body.W - scrollBarW, Y: body.Y, W: scrollBarW, H: body.H}
 	scroll = c.VScrollbar("charlist", track, scroll, contentH, body.H)
-	a.charListScroll = scroll
+	scr.charListScroll = scroll
 	textW := body.W - scrollBarW - scrollBarGap - charListTextInsetPx
 	if textW < 1 {
 		return
@@ -301,7 +301,7 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 		}
 		row := sdl.Rect{X: body.X, Y: y, W: body.W - scrollBarW, H: rowH}
 		switch {
-		case i == a.charListSel:
+		case i == scr.charListSel:
 			c.Fill(row, ColAccent) // the same character the grid outlines
 		case c.hovering(row):
 			c.Fill(row, ColPanelHi)
@@ -323,8 +323,8 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 			return
 		}
 		if c.clicked {
-			a.charListSel = i
-			a.charScroll = revealRowInGrid(g, ord, a.charScroll)
+			scr.charListSel = i
+			scr.charScroll = revealRowInGrid(g, ord, scr.charScroll)
 		}
 	}
 	c.popClip(prev, had)

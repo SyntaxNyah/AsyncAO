@@ -21,6 +21,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestSendICKeepsInputUntilEcho pins that a send never clears the box — it only
@@ -29,20 +30,20 @@ import (
 func TestSendICKeepsInputUntilEcho(t *testing.T) {
 	a := testTabApp(t)
 	var sent []protocol.Packet
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
-	a.sess.MyCharID = 7
-	a.icInput = "gotcha — the clock was stopped"
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
+	a.activeState().sess.MyCharID = 7
+	a.draftRef().IC = "gotcha — the clock was stopped"
 
 	a.sendIC()
 
 	if len(sent) != 1 || sent[0].Header != "MS" {
 		t.Fatalf("want exactly one MS out, got %+v", sent)
 	}
-	if a.icInput != "gotcha — the clock was stopped" {
-		t.Errorf("input must be KEPT until the echo, got %q", a.icInput)
+	if a.draftRef().IC != "gotcha — the clock was stopped" {
+		t.Errorf("input must be KEPT until the echo, got %q", a.draftRef().IC)
 	}
-	if a.icPendingSent != a.icInput {
-		t.Errorf("pending snapshot = %q, want the typed line", a.icPendingSent)
+	if a.draftRef().ICPendingSent != a.draftRef().IC {
+		t.Errorf("pending snapshot = %q, want the typed line", a.draftRef().ICPendingSent)
 	}
 }
 
@@ -51,13 +52,13 @@ func TestSendICKeepsInputUntilEcho(t *testing.T) {
 // still holds exactly what was sent.
 func TestOwnEchoClearsUnchangedInput(t *testing.T) {
 	a := testTabApp(t)
-	a.icInput, a.icPendingSent, a.evidPresent = "same line", "same line", true
+	a.draftRef().IC, a.draftRef().ICPendingSent, a.draftRef().EvidencePresent = "same line", "same line", true
 
 	a.noteOwnICEcho()
 
-	if a.icInput != "" || a.icPendingSent != "" || a.evidPresent {
+	if a.draftRef().IC != "" || a.draftRef().ICPendingSent != "" || a.draftRef().EvidencePresent {
 		t.Errorf("own echo must clear box+pending+present, got input=%q pending=%q present=%v",
-			a.icInput, a.icPendingSent, a.evidPresent)
+			a.draftRef().IC, a.draftRef().ICPendingSent, a.draftRef().EvidencePresent)
 	}
 }
 
@@ -66,15 +67,15 @@ func TestOwnEchoClearsUnchangedInput(t *testing.T) {
 // UNCHANGED box), while the pending snapshot is still consumed.
 func TestOwnEchoKeepsEditedInput(t *testing.T) {
 	a := testTabApp(t)
-	a.icInput, a.icPendingSent = "already retyping the next line", "the sent line"
+	a.draftRef().IC, a.draftRef().ICPendingSent = "already retyping the next line", "the sent line"
 
 	a.noteOwnICEcho()
 
-	if a.icInput != "already retyping the next line" {
-		t.Errorf("edited input must survive the echo, got %q", a.icInput)
+	if a.draftRef().IC != "already retyping the next line" {
+		t.Errorf("edited input must survive the echo, got %q", a.draftRef().IC)
 	}
-	if a.icPendingSent != "" {
-		t.Errorf("pending must still be consumed, got %q", a.icPendingSent)
+	if a.draftRef().ICPendingSent != "" {
+		t.Errorf("pending must still be consumed, got %q", a.draftRef().ICPendingSent)
 	}
 }
 
@@ -85,15 +86,15 @@ func TestOwnEchoKeepsEditedInput(t *testing.T) {
 // verbatim, so it is never lost and never has to be retyped.
 func TestOwnEchoStripsAppendedContinuation(t *testing.T) {
 	a := testTabApp(t)
-	a.icInput, a.icPendingSent = "gotcha and here's more", "gotcha"
+	a.draftRef().IC, a.draftRef().ICPendingSent = "gotcha and here's more", "gotcha"
 
 	a.noteOwnICEcho()
 
-	if a.icInput != " and here's more" {
-		t.Errorf("a continuation typed on top of the sent line must survive, got %q", a.icInput)
+	if a.draftRef().IC != " and here's more" {
+		t.Errorf("a continuation typed on top of the sent line must survive, got %q", a.draftRef().IC)
 	}
-	if a.icPendingSent != "" {
-		t.Errorf("pending must still be consumed, got %q", a.icPendingSent)
+	if a.draftRef().ICPendingSent != "" {
+		t.Errorf("pending must still be consumed, got %q", a.draftRef().ICPendingSent)
 	}
 }
 
@@ -105,12 +106,12 @@ func TestOwnEchoStripsAppendedContinuation(t *testing.T) {
 // "nothing pending" as "a blankpost was sent, so clear anyway").
 func TestOwnEchoStripsAppendedContinuation_EmptyPending(t *testing.T) {
 	a := testTabApp(t)
-	a.icInput, a.icPendingSent = "fresh draft", ""
+	a.draftRef().IC, a.draftRef().ICPendingSent = "fresh draft", ""
 
 	a.noteOwnICEcho()
 
-	if a.icInput != "fresh draft" {
-		t.Errorf("an empty pending snapshot must not touch the draft, got %q", a.icInput)
+	if a.draftRef().IC != "fresh draft" {
+		t.Errorf("an empty pending snapshot must not touch the draft, got %q", a.draftRef().IC)
 	}
 }
 
@@ -121,18 +122,18 @@ func TestOwnEchoStripsAppendedContinuation_EmptyPending(t *testing.T) {
 // test instead of silently reverting to the old exact-match behavior.
 func TestActiveTabOwnEchoStripsAppendedContinuation(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.sess.MyCharID = 0
-	a.icInput, a.icPendingSent = "gotcha and here's more", "gotcha"
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().sess.MyCharID = 0
+	a.draftRef().IC, a.draftRef().ICPendingSent = "gotcha and here's more", "gotcha"
 
 	own := &protocol.ChatMessage{CharID: 0, CharName: "Phoenix", Message: "gotcha"}
 	a.handleSessionEvents([]courtroom.Event{{Kind: courtroom.EventMessage, Message: own}})
 
-	if a.icInput != " and here's more" {
-		t.Errorf("active-tab own echo must strip only the sent prefix, got %q", a.icInput)
+	if a.draftRef().IC != " and here's more" {
+		t.Errorf("active-tab own echo must strip only the sent prefix, got %q", a.draftRef().IC)
 	}
-	if a.icPendingSent != "" {
-		t.Errorf("pending must still be consumed, got %q", a.icPendingSent)
+	if a.draftRef().ICPendingSent != "" {
+		t.Errorf("pending must still be consumed, got %q", a.draftRef().ICPendingSent)
 	}
 }
 
@@ -145,21 +146,20 @@ func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
 	a := testTabApp(t)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
-	tab := &courtTab{state: &sessionState{
-		sess:          sess,
-		icInput:       "gotcha and here's more",
-		icPendingSent: "gotcha",
+	ct := &courtTab{state: &sessionState{
+		sess:  sess,
+		draft: &tab.Draft{IC: "gotcha and here's more", ICPendingSent: "gotcha"},
 	}}
-	a.tabs = append(a.tabs, tab)
+	a.tabs = append(a.tabs, ct)
 
 	own := &protocol.ChatMessage{CharID: 0, CharName: "Phoenix", Message: "gotcha"}
-	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
+	a.handleTabEvent(ct.state, ct, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
 
-	if tab.state.icInput != " and here's more" {
-		t.Errorf("parked-tab own echo must strip only the sent prefix, got %q", tab.state.icInput)
+	if ct.state.draftRef().IC != " and here's more" {
+		t.Errorf("parked-tab own echo must strip only the sent prefix, got %q", ct.state.draftRef().IC)
 	}
-	if tab.state.icPendingSent != "" {
-		t.Errorf("pending must still be consumed, got %q", tab.state.icPendingSent)
+	if ct.state.draftRef().ICPendingSent != "" {
+		t.Errorf("pending must still be consumed, got %q", ct.state.draftRef().ICPendingSent)
 	}
 }
 
@@ -170,24 +170,23 @@ func TestBackgroundEchoClearsParkedInput(t *testing.T) {
 	a := testTabApp(t)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
-	tab := &courtTab{state: &sessionState{
-		sess:          sess,
-		icInput:       "parked line",
-		icPendingSent: "parked line",
+	ct := &courtTab{state: &sessionState{
+		sess:  sess,
+		draft: &tab.Draft{IC: "parked line", ICPendingSent: "parked line"},
 	}}
-	a.tabs = append(a.tabs, tab)
+	a.tabs = append(a.tabs, ct)
 
 	foreign := &protocol.ChatMessage{CharID: 3, CharName: "Edgeworth", Message: "hold it"}
-	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: foreign})
-	if tab.state.icInput != "parked line" || tab.state.icPendingSent != "parked line" {
+	a.handleTabEvent(ct.state, ct, courtroom.Event{Kind: courtroom.EventMessage, Message: foreign})
+	if ct.state.draftRef().IC != "parked line" || ct.state.draftRef().ICPendingSent != "parked line" {
 		t.Fatalf("a foreign message must not clear the parked input, got input=%q pending=%q",
-			tab.state.icInput, tab.state.icPendingSent)
+			ct.state.draftRef().IC, ct.state.draftRef().ICPendingSent)
 	}
 
 	own := &protocol.ChatMessage{CharID: 0, CharName: "Phoenix", Message: "parked line"}
-	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
-	if tab.state.icInput != "" || tab.state.icPendingSent != "" {
+	a.handleTabEvent(ct.state, ct, courtroom.Event{Kind: courtroom.EventMessage, Message: own})
+	if ct.state.draftRef().IC != "" || ct.state.draftRef().ICPendingSent != "" {
 		t.Errorf("own echo must clear the parked input, got input=%q pending=%q",
-			tab.state.icInput, tab.state.icPendingSent)
+			ct.state.draftRef().IC, ct.state.draftRef().ICPendingSent)
 	}
 }

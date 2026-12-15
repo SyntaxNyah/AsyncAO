@@ -95,12 +95,12 @@ func TestSceneWarmNoMissingnoForFolderOnlySprite(t *testing.T) {
 	// which does not exist on disk — only its folder-form twin does.
 	glued := local.BaseURL() + "characters/hobo/(a)normal"
 
-	a.room = &courtroom.Courtroom{}
-	a.room.Scene.Speaker.Visible = true
-	a.room.Scene.Speaker.Active = glued
-	a.room.Scene.Speaker.IdleBase = glued
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Scene.Speaker.Visible = true
+	a.activeState().room.Scene.Speaker.Active = glued
+	a.activeState().room.Scene.Speaker.IdleBase = glued
 
-	a.sceneWarmLastDemand = time.Time{}
+	a.activeState().sceneWarmLastDemand = time.Time{}
 	a.keepSceneAssetsWarm()
 
 	settleDeadline := time.Now().Add(5 * time.Second)
@@ -189,13 +189,13 @@ func TestSceneWarmNoMissingnoForBareOnlySprite(t *testing.T) {
 	// PNG (the default probe list is webp-only; a real server would have learned or
 	// the manifest seeded it — see TestResolveFromLocalArchive).
 
-	a.room = &courtroom.Courtroom{}
-	a.room.Scene.Speaker.Visible = true
-	a.room.Scene.Speaker.Active = prefixed
-	a.room.Scene.Speaker.IdleBase = prefixed
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Scene.Speaker.Visible = true
+	a.activeState().room.Scene.Speaker.Active = prefixed
+	a.activeState().room.Scene.Speaker.IdleBase = prefixed
 
 	// Throttle open so the warm re-demand actually fires this pass.
-	a.sceneWarmLastDemand = time.Time{}
+	a.activeState().sceneWarmLastDemand = time.Time{}
 	a.keepSceneAssetsWarm()
 
 	// Let the synchronous LocalFetcher pipeline settle: the decode of the resolved
@@ -238,12 +238,12 @@ func TestSceneWarmMarksTrulyMissingSprite(t *testing.T) {
 
 	prefixed := local.BaseURL() + "characters/ghost/(a)normal"
 
-	a.room = &courtroom.Courtroom{}
-	a.room.Scene.Speaker.Visible = true
-	a.room.Scene.Speaker.Active = prefixed
-	a.room.Scene.Speaker.IdleBase = prefixed
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Scene.Speaker.Visible = true
+	a.activeState().room.Scene.Speaker.Active = prefixed
+	a.activeState().room.Scene.Speaker.IdleBase = prefixed
 
-	a.sceneWarmLastDemand = time.Time{}
+	a.activeState().sceneWarmLastDemand = time.Time{}
 	a.keepSceneAssetsWarm()
 
 	// Wait for the Warning (whole chain 404'd) to land, then relay it.

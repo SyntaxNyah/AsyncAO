@@ -79,7 +79,7 @@ func joinSeveralPlayers(t *testing.T, features string) (*App, <-chan string) {
 	a := lobbyApp(t)
 	a.Connect("Akashi", url)
 	awaitDial(t, a)
-	pumpUntil(t, a, "joined", func() bool { return a.sess.Phase() == courtroom.PhaseReady })
+	pumpUntil(t, a, "joined", func() bool { return a.activeState().sess.Phase() == courtroom.PhaseReady })
 	return a, got
 }
 
@@ -105,27 +105,27 @@ func TestASecondPlayerGetsItsOwnTab(t *testing.T) {
 	}
 	a.requestAddPlayer()
 	pumpUntil(t, a, "second tab ready", func() bool {
-		return len(a.tabs) == 2 && a.sess.PlayerID == 4 && a.sess.Phase() == courtroom.PhaseReady
+		return len(a.tabs) == 2 && a.activeState().sess.PlayerID == 4 && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	if a.screen != ScreenCharSelect || len(a.sess.Chars) != 2 || a.activeTab != 1 {
-		t.Fatalf("screen %v, %d characters, tab %d", a.screen, len(a.sess.Chars), a.activeTab)
+	if a.screen != ScreenCharSelect || len(a.activeState().sess.Chars) != 2 || a.activeTab != 1 {
+		t.Fatalf("screen %v, %d characters, tab %d", a.screen, len(a.activeState().sess.Chars), a.activeTab)
 	}
 	if label := a.tabChipLabel(1); label != "Akashi" {
 		t.Errorf("chip before a character is picked = %q, want the server name", label)
 	}
-	a.sess.SendOOC("me", "hi")
+	a.activeState().sess.SendOOC("me", "hi")
 	awaitFrame(t, got, "@4#CT#me#hi#%")
 
 	// The first player's tab goes on by itself, and closing the second leaves it connected.
 	a.activateTab(0)
-	if !a.endsOtherPlayers(a.conn, a.playerID) {
+	if !a.endsOtherPlayers(a.activeState().conn, a.activeState().playerID) {
 		t.Error("closing the first player's tab ends the second, and the question must say so")
 	}
 	a.closeParkedTab(1)
 	awaitFrame(t, got, "@4#RP#%")
-	a.sess.SendOOC("me", "still here")
+	a.activeState().sess.SendOOC("me", "still here")
 	awaitFrame(t, got, "CT#me#still here#%")
-	if a.endsOtherPlayers(a.conn, a.playerID) {
+	if a.endsOtherPlayers(a.activeState().conn, a.activeState().playerID) {
 		t.Error("no other player is left")
 	}
 }
@@ -180,8 +180,8 @@ func TestASecondPlayerKeepsOtherServersApart(t *testing.T) {
 	a.activateTab(0)
 	a.requestAddPlayer()
 	pumpUntil(t, a, "third tab", func() bool { return len(a.tabs) == 3 })
-	if a.serverName != "Akashi" || a.tabName(1) != "Other" || a.tabs[1].dead {
-		t.Errorf("tabs: %q %q, dead %v", a.serverName, a.tabName(1), a.tabs[1].dead)
+	if a.activeState().serverName != "Akashi" || a.tabName(1) != "Other" || a.tabs[1].dead {
+		t.Errorf("tabs: %q %q, dead %v", a.activeState().serverName, a.tabName(1), a.tabs[1].dead)
 	}
 	// Closing the first player ends the added one, with a reason, and leaves the other server alone.
 	a.activateTab(1)
@@ -191,7 +191,7 @@ func TestASecondPlayerKeepsOtherServersApart(t *testing.T) {
 	if reason := friendlyDisconnectReason(last.deadReason); !strings.Contains(reason.friendly, "first player") {
 		t.Errorf("reason = %+v", reason)
 	}
-	if a.conn == nil || a.serverName != "Other" {
+	if a.activeState().conn == nil || a.activeState().serverName != "Other" {
 		t.Error("the other server must stay connected")
 	}
 }
@@ -214,9 +214,9 @@ func TestDisconnectAddedPlayerLeavesSharedConnectionAlive(t *testing.T) {
 	a, got := joinSeveralPlayers(t, "FL#several_players#%")
 	a.requestAddPlayer()
 	pumpUntil(t, a, "second player tab ready", func() bool {
-		return len(a.tabs) == 2 && a.activeTab == 1 && a.playerID == 1 && a.sess.PlayerID == 4
+		return len(a.tabs) == 2 && a.activeTab == 1 && a.activeState().playerID == 1 && a.activeState().sess.PlayerID == 4
 	})
-	conn := a.conn
+	conn := a.activeState().conn
 	firstTab := a.tabs[0]
 
 	a.Disconnect()
@@ -234,15 +234,15 @@ func TestDisconnectAddedPlayerLeavesSharedConnectionAlive(t *testing.T) {
 	if len(a.tabs) != 1 || a.tabs[0] != firstTab || firstTab.dead {
 		t.Fatalf("first player's tab changed or died: %d tabs, dead=%v", len(a.tabs), firstTab.dead)
 	}
-	if a.conn != nil {
+	if a.activeState().conn != nil {
 		t.Error("active conn must clear after Disconnect")
 	}
 	// The first player's parked tab can come back and still talks over the same live socket.
 	a.activateTab(0)
-	if a.conn != conn || a.playerID != connection.FirstPlayerID {
-		t.Fatalf("reactivated first tab points at conn=%p player=%d", a.conn, a.playerID)
+	if a.activeState().conn != conn || a.activeState().playerID != connection.FirstPlayerID {
+		t.Fatalf("reactivated first tab points at conn=%p player=%d", a.activeState().conn, a.activeState().playerID)
 	}
-	a.sess.SendOOC("me", "still here")
+	a.activeState().sess.SendOOC("me", "still here")
 	awaitFrame(t, got, "CT#me#still here#%")
 }
 
@@ -251,9 +251,9 @@ func TestFreezeAddedPlayerDoesNotCloseSharedConnection(t *testing.T) {
 	a, got := joinSeveralPlayers(t, "FL#several_players#%")
 	a.requestAddPlayer()
 	pumpUntil(t, a, "second player tab ready", func() bool {
-		return len(a.tabs) == 2 && a.activeTab == 1 && a.playerID == 1
+		return len(a.tabs) == 2 && a.activeTab == 1 && a.activeState().playerID == 1
 	})
-	conn := a.conn
+	conn := a.activeState().conn
 	t.Cleanup(conn.Close)
 
 	a.freezeSessionUnderDialog("connection closed")
@@ -268,7 +268,7 @@ func TestFreezeAddedPlayerDoesNotCloseSharedConnection(t *testing.T) {
 	if _, ok := conn.Player(connection.FirstPlayerID); !ok {
 		t.Error("the first player must stay on the shared connection")
 	}
-	if a.conn != nil || !a.disconnectDlg.open {
-		t.Errorf("freeze state: conn=%v dialog=%v", a.conn != nil, a.disconnectDlg.open)
+	if a.activeState().conn != nil || !a.activeScreen().disconnectDlg.open {
+		t.Errorf("freeze state: conn=%v dialog=%v", a.activeState().conn != nil, a.activeScreen().disconnectDlg.open)
 	}
 }

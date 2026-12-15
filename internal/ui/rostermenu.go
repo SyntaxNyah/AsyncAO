@@ -43,13 +43,13 @@ func hasRosterMenu(p *areaPlayer) bool {
 // openRosterMenu snapshots the row, builds the applicable items and opens the menu preferring `at` (the draw clamps).
 // The areaPlayer is copied by value: the roster can refresh while open, and a live index could hit the wrong player.
 func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
-	items := a.rosterMenuItems[:0]
+	items := a.activeScreen().rosterMenuItems[:0]
 	fk := p.showname
 	if fk == "" {
 		fk = p.name
 	}
 	// Message (PM) works for any player; spectators are excluded since DM threads key on character name.
-	if !isSpec && p.name != "" && a.sess != nil {
+	if !isSpec && p.name != "" && a.activeState().sess != nil {
 		items = append(items, rosterMenuItem{rosterActMessage, "Message (PM)"})
 	}
 	if !a.panelHidden(rosterBtnPair) {
@@ -61,9 +61,9 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 		}
 	}
 	// Follow rides the header's Follow toggle (default OFF: no follow affordances).
-	if a.followShow && p.uid != "" {
+	if a.activeScreen().followShow && p.uid != "" {
 		fl := "Follow"
-		if a.followUID == p.uid {
+		if a.activeScreen().followUID == p.uid {
 			fl = "Unfollow"
 		}
 		items = append(items, rosterMenuItem{rosterActFollow, fl})
@@ -75,38 +75,38 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 	if p.ipid != "" && !a.panelHidden(rosterBtnIPID) {
 		items = append(items, rosterMenuItem{rosterActCopyIPID, "Copy IPID"})
 	}
-	if fk != "" && a.serverKey != "" && !a.panelHidden(rosterBtnIgnore) {
+	if fk != "" && a.activeState().serverKey != "" && !a.panelHidden(rosterBtnIgnore) {
 		il := "Ignore"
-		if a.d.Prefs.Load().ServerIgnoreMatch(a.serverKey, fk) {
+		if a.d.Prefs.Load().ServerIgnoreMatch(a.activeState().serverKey, fk) {
 			il = "Unignore"
 		}
 		items = append(items, rosterMenuItem{rosterActIgnore, il})
 	}
-	a.rosterMenuItems = items
+	a.activeScreen().rosterMenuItems = items
 	if len(items) == 0 {
 		return // nothing applicable (every action hidden in the UI… popup)
 	}
-	a.rosterMenuP = *p
-	a.rosterMenuMe = isMe
-	a.rosterMenuAt = at
-	a.rosterMenuTab = a.activeTab
-	a.rosterMenuOpen = true
+	a.activeScreen().rosterMenuP = *p
+	a.activeScreen().rosterMenuMe = isMe
+	a.activeScreen().rosterMenuAt = at
+	a.activeScreen().rosterMenuTab = a.activeTab
+	a.activeScreen().rosterMenuOpen = true
 }
 
 // rosterMenuFence holds and releases the modal fence for the open menu, and closes it when its surface is gone.
 // An unreleased modalOn freezes the UI.
 func (a *App) rosterMenuFence(c *Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
-		!a.makerOpen && a.activeTab == a.rosterMenuTab
-	if a.rosterMenuOpen && !live {
-		a.rosterMenuOpen = false
+		!a.makerOpen && a.activeTab == a.activeScreen().rosterMenuTab
+	if a.activeScreen().rosterMenuOpen && !live {
+		a.activeScreen().rosterMenuOpen = false
 	}
-	if a.rosterMenuOpen {
+	if a.activeScreen().rosterMenuOpen {
 		c.modalOn = true
-		a.rosterMenuFenceOn = true
-	} else if a.rosterMenuFenceOn {
+		a.activeScreen().rosterMenuFenceOn = true
+	} else if a.activeScreen().rosterMenuFenceOn {
 		c.modalOn = false // menu just closed → release the persistent fence
-		a.rosterMenuFenceOn = false
+		a.activeScreen().rosterMenuFenceOn = false
 	}
 }
 
@@ -114,21 +114,21 @@ func (a *App) rosterMenuFence(c *Ctx) {
 func (a *App) rosterMenuRect(w, h int32) sdl.Rect {
 	c := a.ctx
 	mw := rosterMenuMinW
-	for _, it := range a.rosterMenuItems {
+	for _, it := range a.activeScreen().rosterMenuItems {
 		if lw := c.TextWidth(it.label) + 2*rosterMenuPadX; lw > mw {
 			mw = lw
 		}
 	}
-	mh := int32(len(a.rosterMenuItems))*rosterMenuItemH + 8
-	x := value.Clamp(a.rosterMenuAt.X, pad, max(pad, w-mw-pad))
-	y := value.Clamp(a.rosterMenuAt.Y, pad, max(pad, h-mh-pad))
+	mh := int32(len(a.activeScreen().rosterMenuItems))*rosterMenuItemH + 8
+	x := value.Clamp(a.activeScreen().rosterMenuAt.X, pad, max(pad, w-mw-pad))
+	y := value.Clamp(a.activeScreen().rosterMenuAt.Y, pad, max(pad, h-mh-pad))
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
 // drawRosterMenu paints the open menu with raw pointIn, since the modal fence blanks hovering().
 // An item click acts on the snapshot and closes; a click elsewhere closes.
 func (a *App) drawRosterMenu(w, h int32) {
-	if !a.rosterMenuOpen {
+	if !a.activeScreen().rosterMenuOpen {
 		return
 	}
 	c := a.ctx
@@ -136,14 +136,14 @@ func (a *App) drawRosterMenu(w, h int32) {
 	c.Fill(panel, ColBackground)
 	c.Border(panel, ColAccent)
 	y := panel.Y + 4
-	for i := range a.rosterMenuItems {
-		it := &a.rosterMenuItems[i]
+	for i := range a.activeScreen().rosterMenuItems {
+		it := &a.activeScreen().rosterMenuItems[i]
 		row := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: rosterMenuItemH - 2}
 		if pointIn(c.mouseX, c.mouseY, row) {
 			c.Fill(row, ColPanelHi)
 			if c.clicked {
 				a.rosterMenuAct(it.kind)
-				a.rosterMenuOpen = false
+				a.activeScreen().rosterMenuOpen = false
 				c.clicked = false
 				return
 			}
@@ -153,7 +153,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 	}
 	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.
 	if (c.clicked || c.rightClicked) && !pointIn(c.mouseX, c.mouseY, panel) {
-		a.rosterMenuOpen = false
+		a.activeScreen().rosterMenuOpen = false
 		c.clicked = false
 		c.rightClicked = false
 	}
@@ -161,7 +161,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 
 // rosterMenuAct performs one menu action against the opened row's snapshot.
 func (a *App) rosterMenuAct(kind rosterMenuKind) {
-	p := &a.rosterMenuP
+	p := &a.activeScreen().rosterMenuP
 	fk := p.showname
 	if fk == "" {
 		fk = p.name

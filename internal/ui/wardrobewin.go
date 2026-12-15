@@ -241,7 +241,7 @@ func (a *App) charSelectIsWardrobe() bool {
 
 // openCharSelect opens the theme's character select, or the Wardrobe when the theme has none.
 func (a *App) openCharSelect() {
-	if a.room == nil || a.charSelectPlan(a.winW, a.winH).grid.themed {
+	if a.activeState().room == nil || a.charSelectPlan(a.winW, a.winH).grid.themed {
 		a.screen = ScreenCharSelect
 		return
 	}
@@ -277,7 +277,7 @@ func (a *App) openWardrobe() {
 // it closes too.
 func (a *App) closeWardrobe() {
 	w := &a.ward
-	if a.room != nil && a.charSelectIsWardrobe() {
+	if a.activeState().room != nil && a.charSelectIsWardrobe() {
 		a.screen = ScreenCourtroom
 	}
 	w.show = false
@@ -321,7 +321,7 @@ func (a *App) pollWardrobe() {
 	}
 	select {
 	case res := <-w.serverRes:
-		if res.key == a.serverKey {
+		if res.key == a.activeState().serverKey {
 			w.serverBusy = false
 			w.serverList, w.serverErr = res.names, ""
 			if res.err != nil {
@@ -362,14 +362,14 @@ func (a *App) wardWarn(line string) {
 // fetchWardrobeServerList fetches <origin>/iniswaps.ini once per server; a server without one shows no Server list.
 func (a *App) fetchWardrobeServerList() {
 	w := &a.ward
-	if w.serverFor == a.serverKey || a.urls.Origin() == "" {
+	if w.serverFor == a.activeState().serverKey || a.activeState().urls.Origin() == "" {
 		return
 	}
-	w.serverFor, w.serverList, w.serverErr, w.serverBusy = a.serverKey, nil, "", true
+	w.serverFor, w.serverList, w.serverErr, w.serverBusy = a.activeState().serverKey, nil, "", true
 	if w.source == wardrobe.SourceIniswaps {
 		a.showWardrobeDefault() // the last server's list is gone
 	}
-	url, key, mgr, ch := a.urls.Origin()+wardrobe.ServerListFileName, a.serverKey, a.d.Media, w.serverRes
+	url, key, mgr, ch := a.activeState().urls.Origin()+wardrobe.ServerListFileName, a.activeState().serverKey, a.d.Media, w.serverRes
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
@@ -412,15 +412,15 @@ func (a *App) wardrobeHas(lower string) bool {
 // wardrobeSlot is the server slot of a character folder, ignoring case, or -1.
 func (a *App) wardrobeSlot(char string) int {
 	w := &a.ward
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return -1
 	}
-	if w.slots == nil || w.slotsFor != a.sess || w.slotsRev != w.rosterRev {
-		w.slots = make(map[string]int, len(a.sess.Chars))
-		for i := range a.sess.Chars {
-			w.slots[strings.ToLower(a.sess.Chars[i].Name)] = i
+	if w.slots == nil || w.slotsFor != a.activeState().sess || w.slotsRev != w.rosterRev {
+		w.slots = make(map[string]int, len(a.activeState().sess.Chars))
+		for i := range a.activeState().sess.Chars {
+			w.slots[strings.ToLower(a.activeState().sess.Chars[i].Name)] = i
 		}
-		w.slotsFor, w.slotsRev = a.sess, w.rosterRev
+		w.slotsFor, w.slotsRev = a.activeState().sess, w.rosterRev
 	}
 	if i, ok := w.slots[strings.ToLower(char)]; ok {
 		return i
@@ -433,14 +433,14 @@ func (a *App) refreshWardrobeView() {
 	w := &a.ward
 	key := wardrobeViewKey{
 		source: w.source, sort: w.sort, reverse: w.reverse, folder: w.folder, search: w.search,
-		sess: a.sess, rosterRev: w.rosterRev, me: protocol.UnpairedCharID,
-		hideTaken: !a.charShowTaken, serverList: len(w.serverList), isReady: a.charSelectReady(),
+		sess: a.activeState().sess, rosterRev: w.rosterRev, me: protocol.UnpairedCharID,
+		hideTaken: !a.activeScreen().charShowTaken, serverList: len(w.serverList), isReady: a.charSelectReady(),
 	}
 	if w.store != nil {
 		key.rev = w.store.Rev()
 	}
-	if a.sess != nil {
-		key.me = a.sess.MyCharID
+	if a.activeState().sess != nil {
+		key.me = a.activeState().sess.MyCharID
 	}
 	if key == w.key && w.flat != nil {
 		return
@@ -458,13 +458,15 @@ func (a *App) refreshWardrobeView() {
 	if w.source == wardrobe.SourceCharacters {
 		list = nil
 		if key.isReady {
-			list = make([]string, len(a.sess.Chars))
-			for i := range a.sess.Chars {
-				list[i] = a.sess.Chars[i].Name
+			list = make([]string, len(a.activeState().sess.Chars))
+			for i := range a.activeState().sess.Chars {
+				list[i] = a.activeState().sess.Chars[i].Name
 			}
 		}
 		if key.hideTaken {
-			q.Hidden = func(slot int) bool { return a.sess.Chars[slot].Taken && slot != a.sess.MyCharID }
+			q.Hidden = func(slot int) bool {
+				return a.activeState().sess.Chars[slot].Taken && slot != a.activeState().sess.MyCharID
+			}
 		}
 	}
 	w.groups = wardrobe.Build(w.entries, w.folders, list, a.wardrobeSlot, q)
@@ -588,22 +590,22 @@ func (a *App) wardrobeSelected() (wardrobe.Item, bool) {
 
 // wardrobeMine reports whether it is the character we hold on the server.
 func (a *App) wardrobeMine(it wardrobe.Item) bool {
-	return it.Slot >= 0 && a.sess != nil && it.Slot == a.sess.MyCharID
+	return it.Slot >= 0 && a.activeState().sess != nil && it.Slot == a.activeState().sess.MyCharID
 }
 
 // wardrobeTaken reports whether somebody else is using it.
 func (a *App) wardrobeTaken(it wardrobe.Item) bool {
-	return it.Slot >= 0 && a.sess != nil && a.sess.Chars[it.Slot].Taken && !a.wardrobeMine(it)
+	return it.Slot >= 0 && a.activeState().sess != nil && a.activeState().sess.Chars[it.Slot].Taken && !a.wardrobeMine(it)
 }
 
 // wardrobeFree reports whether the server would give us it.
 func (a *App) wardrobeFree(it wardrobe.Item) bool {
-	return it.Slot >= 0 && a.sess != nil && !a.sess.Chars[it.Slot].Taken && !a.wardrobeMine(it)
+	return it.Slot >= 0 && a.activeState().sess != nil && !a.activeState().sess.Chars[it.Slot].Taken && !a.wardrobeMine(it)
 }
 
 // wardrobeTake asks the server for a character slot.
 func (a *App) wardrobeTake(slot int) {
-	a.markWardrobeWorn(a.sess.Chars[slot].Name)
+	a.markWardrobeWorn(a.activeState().sess.Chars[slot].Name)
 	a.closeWardrobe()
 	a.pickCharacter(slot) // CC → PV → enterCourtroom, which clears any worn iniswap
 }
@@ -611,7 +613,7 @@ func (a *App) wardrobeTake(slot int) {
 // wardrobeWear wears char as an iniswap without taking its slot, and reports whether it did. With no character yet it
 // takes the first free slot and wears char once the server confirms it (applyWardrobeWear).
 func (a *App) wardrobeWear(char string) bool {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		slot := a.wardrobeFreeSlot()
 		if slot < 0 {
 			a.wardWarn("Every character is taken, so there's none to wear " + char + " over")
@@ -642,11 +644,11 @@ func (a *App) takeOffIniswap() {
 
 // wardrobeFreeSlot is the first character nobody is using, or -1.
 func (a *App) wardrobeFreeSlot() int {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return -1
 	}
-	for i := range a.sess.Chars {
-		if !a.sess.Chars[i].Taken {
+	for i := range a.activeState().sess.Chars {
+		if !a.activeState().sess.Chars[i].Taken {
 			return i
 		}
 	}
@@ -660,7 +662,7 @@ func (a *App) applyWardrobeWear() {
 	if w.wearAfter == "" {
 		return
 	}
-	if a.sess.MyCharID == w.wearSlot {
+	if a.activeState().sess.MyCharID == w.wearSlot {
 		a.setIniswap(w.wearAfter)
 	}
 	w.wearAfter = ""

@@ -26,10 +26,10 @@ func (a *App) isPrivateMacro(macro *config.MacroSpec) bool {
 		if strings.HasPrefix(name, "/") && slices.ContainsFunc(privateCommands[:], func(part string) bool { return strings.Contains(name, part) }) {
 			return true
 		}
-		if a.sess == nil {
+		if a.activeState().sess == nil {
 			return false
 		}
-		command, _, _ := a.sess.ReadLine(line)
+		command, _, _ := a.activeState().sess.ReadLine(line)
 		return command != nil && slices.ContainsFunc(command.Forms, func(form courtroom.CommandForm) bool {
 			return slices.ContainsFunc(form.Arguments, func(argument courtroom.CommandArgument) bool { return argument.Secret })
 		})

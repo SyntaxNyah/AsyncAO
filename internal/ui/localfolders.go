@@ -29,7 +29,7 @@ func (a *App) applyFolders() {
 	var origins []string
 	if layered, _ := a.layeredAssets(); layered {
 		// Each tab's URL builder origin: the raw ASS field often lacks its trailing slash, so it would never match.
-		if o := a.urls.Origin(); o != "" {
+		if o := a.activeState().urls.Origin(); o != "" {
 			origins = append(origins, o)
 		}
 		for _, t := range a.tabs {
@@ -152,8 +152,8 @@ func (a *App) forgetParsedINIs() {
 	a.charMetaCache = nil // remote speakers: refetched on their next message
 	// Or the next hover over the same character is dropped as already showing, keeping the old emote list.
 	a.previewChar, a.previewAnims = "", nil
-	a.iniWarmed = "" // the hover warm's latch, same reason
-	if a.sess != nil && a.activeCharName() != "" {
+	a.activeScreen().iniWarmed = "" // the hover warm's latch, same reason
+	if a.activeState().sess != nil && a.activeCharName() != "" {
 		a.loadCharINI() // the emote strip in front of the user, reloaded in place
 	}
 }

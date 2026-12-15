@@ -807,7 +807,7 @@ func autoBundleServer(t *testing.T) (*httptest.Server, string) {
 }
 
 // armRecording puts the app into an active recording with the given origin +
-// events, ready for stopRecording (bypassing startRecording's a.urls dependency).
+// events, ready for stopRecording (bypassing startRecording's a.activeState().urls dependency).
 func armRecording(a *App, origin string, events []recEvent) {
 	a.rec = &sceneRecording{
 		Version:    recordingVersion,

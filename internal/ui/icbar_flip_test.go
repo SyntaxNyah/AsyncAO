@@ -2,7 +2,7 @@ package ui
 
 // The IC-bar Flip toggle and the two-segment pair-order control are DISCOVERABILITY
 // re-homes of controls that already rode the standard AO2 wire. These tests pin that
-// the re-homing is presentation-only: Flip is ONE bool (a.pairFlip) shared by the Pair
+// the re-homing is presentation-only: Flip is ONE bool (the draft's Flip) shared by the Pair
 // panel checkbox and the IC-bar checkbox, gated on the server's flipping feature exactly
 // as AO2-Client gates ui_flip (courtroom.cpp:1629-1636); the order segments map to the
 // same PairSpeakerInFront/Behind values the old cycling button set. The wire behavior is
@@ -26,15 +26,15 @@ func flipSendApp(t *testing.T) (*App, *[]protocol.Packet) {
 	t.Helper()
 	a := testTabApp(t)
 	var sent []protocol.Packet
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 	// A tiny two-char list so MyCharID / PairWith are in range and ParseMS accepts them.
-	a.sess.Chars = []courtroom.CharacterSlot{{Name: "Phoenix"}, {Name: "Maya"}}
-	a.sess.MyCharID = 0
-	a.sess.Features = protocol.FeatureSet{}
-	a.sess.Features[protocol.FeatureFlipping] = struct{}{}
-	a.sess.Features[protocol.FeatureCCCCIC] = struct{}{} // required for the pair block to serialize
-	a.sess.Features[protocol.FeatureEffects] = struct{}{}
-	a.icInput = "over the phone"
+	a.activeState().sess.Chars = []courtroom.CharacterSlot{{Name: "Phoenix"}, {Name: "Maya"}}
+	a.activeState().sess.MyCharID = 0
+	a.activeState().sess.Features = protocol.FeatureSet{}
+	a.activeState().sess.Features[protocol.FeatureFlipping] = struct{}{}
+	a.activeState().sess.Features[protocol.FeatureCCCCIC] = struct{}{} // required for the pair block to serialize
+	a.activeState().sess.Features[protocol.FeatureEffects] = struct{}{}
+	a.draftRef().IC = "over the phone"
 	return a, &sent
 }
 
@@ -43,11 +43,11 @@ func flipSendApp(t *testing.T) (*App, *[]protocol.Packet) {
 // limit) so back-to-back sends both land, but resetting lastICSend keeps the test correct
 // even if a non-zero default were ever introduced (sendIC drops sends inside the window,
 // screens.go:6138-6140, and stamps lastICSend on each accepted send).
-// It takes no shout: an interjection is ARMED state now (a.icShout, AO2's
+// It takes no shout: an interjection is ARMED state now (the draft's ICShout, AO2's
 // objection_state), so a test that wants one on the wire arms it the way the
 // button does — toggleShout — and this just sends.
 func (a *App) sendICFresh() {
-	a.lastICSend = time.Time{}
+	a.activeState().lastICSend = time.Time{}
 	a.sendIC()
 }
 
@@ -59,7 +59,7 @@ func lastSentMS(t *testing.T, a *App, sent *[]protocol.Packet) *protocol.ChatMes
 	if len(*sent) == 0 || (*sent)[len(*sent)-1].Header != "MS" {
 		t.Fatalf("want an MS packet out, got %+v", *sent)
 	}
-	msg, err := protocol.ParseMS((*sent)[len(*sent)-1].Fields, a.sess.Features, len(a.sess.Chars))
+	msg, err := protocol.ParseMS((*sent)[len(*sent)-1].Fields, a.activeState().sess.Features, len(a.activeState().sess.Chars))
 	if err != nil {
 		t.Fatalf("ParseMS: %v", err)
 	}
@@ -67,21 +67,21 @@ func lastSentMS(t *testing.T, a *App, sent *[]protocol.Packet) *protocol.ChatMes
 }
 
 // TestICBarFlipRidesSharedField pins that the IC-bar Flip checkbox and the Pair panel
-// checkbox are ONE bool: both draw sites do `a.pairFlip = c.Checkbox(...)`, so whichever
-// view the user toggles, the SAME a.pairFlip rides OutgoingMS.Flip. We can't headlessly
+// checkbox are ONE bool: both draw sites do `a.draftRef().Flip = c.Checkbox(...)`, so whichever
+// view the user toggles, the SAME draft Flip rides OutgoingMS.Flip. We can't headlessly
 // click SDL, so we set the shared field directly (which is exactly what an unclicked
 // Checkbox leaves it at from EITHER view) and confirm the wire carries it, both ways.
 func TestICBarFlipRidesSharedField(t *testing.T) {
 	a, sent := flipSendApp(t)
 
-	a.pairFlip = true // the state either view writes
+	a.draftRef().Flip = true // the state either view writes
 	a.sendICFresh()
 	if msg := lastSentMS(t, a, sent); !msg.Flip {
 		t.Error("pairFlip=true must ride OutgoingMS.Flip (the shared IC-bar / Pair-panel field)")
 	}
 
-	a.pairFlip = false
-	a.icInput = "back to normal"
+	a.draftRef().Flip = false
+	a.draftRef().IC = "back to normal"
 	a.sendICFresh()
 	if msg := lastSentMS(t, a, sent); msg.Flip {
 		t.Error("pairFlip=false must clear OutgoingMS.Flip")
@@ -90,50 +90,50 @@ func TestICBarFlipRidesSharedField(t *testing.T) {
 
 // TestICBarFlipGatedOnFlippingFeature pins the AO2 parity (courtroom.cpp:1629-1636):
 // the IC-bar Flip toggle is shown ONLY when the server advertises "flipping". The row's
-// visibility predicate is `a.sess != nil && a.sess.Features.Has(FeatureFlipping)` — this
+// visibility predicate is `a.activeState().sess != nil && a.activeState().sess.Features.Has(FeatureFlipping)` — this
 // pins that exact gate so a future refactor can't strand the toggle on a non-flipping
 // server (where AO2 hides ui_flip) or hide it on one that supports it.
 func TestICBarFlipGatedOnFlippingFeature(t *testing.T) {
 	a := testTabApp(t)
 
 	// No session → never shown (the nil guard).
-	a.sess = nil
-	if a.sess != nil && a.sess.Features.Has(protocol.FeatureFlipping) {
+	a.activeState().sess = nil
+	if a.activeState().sess != nil && a.activeState().sess.Features.Has(protocol.FeatureFlipping) {
 		t.Fatal("nil session must not show the IC-bar Flip toggle")
 	}
 
 	// Session without the feature → hidden (mirrors AO2 hiding ui_flip).
-	a.sess = &courtroom.Session{Features: protocol.FeatureSet{}}
-	if a.sess.Features.Has(protocol.FeatureFlipping) {
+	a.activeState().sess = &courtroom.Session{Features: protocol.FeatureSet{}}
+	if a.activeState().sess.Features.Has(protocol.FeatureFlipping) {
 		t.Error("a non-flipping server must NOT show the IC-bar Flip toggle")
 	}
 
 	// Session WITH the feature → shown.
-	a.sess.Features[protocol.FeatureFlipping] = struct{}{}
-	if !a.sess.Features.Has(protocol.FeatureFlipping) {
+	a.activeState().sess.Features[protocol.FeatureFlipping] = struct{}{}
+	if !a.activeState().sess.Features.Has(protocol.FeatureFlipping) {
 		t.Error("a flipping server must show the IC-bar Flip toggle")
 	}
 }
 
 // TestPairOrderSegmentsMapToWire pins the two-segment order control's semantics: the
-// "To front" segment sets a.pairOrder = PairSpeakerInFront and "To behind" sets
+// "To front" segment sets a.activeScreen().pairOrder = PairSpeakerInFront and "To behind" sets
 // PairSpeakerBehind — the SAME field + wire the old cycling button drove, so the
 // presentation change can't alter what goes on the wire. We assert against the parsed
 // outgoing pair block (front = HasOrder false or Order==InFront; behind carries the ^1).
 func TestPairOrderSegmentsMapToWire(t *testing.T) {
 	a, sent := flipSendApp(t)
-	a.pairWith = 1 // must pair with someone for the order to be meaningful on the wire
+	a.activeScreen().pairWith = 1 // must pair with someone for the order to be meaningful on the wire
 
 	// "To front" segment → PairSpeakerInFront.
-	a.pairOrder = protocol.PairSpeakerInFront
+	a.activeScreen().pairOrder = protocol.PairSpeakerInFront
 	a.sendICFresh()
 	if msg := lastSentMS(t, a, sent); msg.Pair.Order != protocol.PairSpeakerInFront {
 		t.Errorf("front segment: wire pair order = %d, want PairSpeakerInFront (%d)", msg.Pair.Order, protocol.PairSpeakerInFront)
 	}
 
 	// "To behind" segment → PairSpeakerBehind (rides the ^1 suffix).
-	a.pairOrder = protocol.PairSpeakerBehind
-	a.icInput = "behind you"
+	a.activeScreen().pairOrder = protocol.PairSpeakerBehind
+	a.draftRef().IC = "behind you"
 	a.sendICFresh()
 	msg := lastSentMS(t, a, sent)
 	if msg.Pair.Order != protocol.PairSpeakerBehind || !msg.Pair.HasOrder {

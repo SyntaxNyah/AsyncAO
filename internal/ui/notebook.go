@@ -11,10 +11,10 @@ import (
 
 // pinNote adds one line to the current server's notebook; a no-op before the off-thread load lands.
 func (a *App) pinNote(line string) {
-	if a.notebook == nil {
+	if a.activeState().notebook == nil {
 		return
 	}
-	a.notebook.Add(line)
+	a.activeState().notebook.Add(line)
 	a.pushDebug("notebook: pinned " + clampLine(line))
 	a.warnLine = "Pinned to notebook (Notes tab)"
 	a.warnAt = time.Now()
@@ -24,8 +24,8 @@ func (a *App) pinNote(line string) {
 func (a *App) pollNotebook() {
 	select {
 	case res := <-a.notebookRes:
-		if res.key == a.serverKey {
-			a.notebook = res.nb
+		if res.key == a.activeState().serverKey {
+			a.activeState().notebook = res.nb
 			return
 		}
 		for i, t := range a.tabs {
@@ -44,7 +44,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	// The whole panel follows the user's font pick, or nothing does.
 	defer a.ctx.popPanelFont(a.ctx.pushPanelFont(a.elemChromeFont(elemNotes, a.logPct)))
 	c := a.ctx
-	if a.notebook == nil {
+	if a.activeState().notebook == nil {
 		c.Label(r.X+4, r.Y+4, "Notebook loading...", ColTextDim)
 		return
 	}
@@ -52,10 +52,10 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	const inputH = 26
 	list := sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H - inputH - 6}
 	// Lines() copies, so take a snapshot only when the notebook changed.
-	if rev := a.notebook.Rev(); a.noteCache == nil || rev != a.noteCacheRev {
-		a.noteCache, a.noteCacheRev = a.notebook.Lines(), rev
+	if rev := a.activeState().notebook.Rev(); a.activeScreen().noteCache == nil || rev != a.activeScreen().noteCacheRev {
+		a.activeScreen().noteCache, a.activeScreen().noteCacheRev = a.activeState().notebook.Lines(), rev
 	}
-	lines := a.noteCache
+	lines := a.activeScreen().noteCache
 	// Resolved through the per-element table so the user's Settings override reaches it.
 	font := a.elemFont(elemNotes, a.logPct)
 	lineH := int32(font.Height()) + 4
@@ -63,19 +63,19 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	contentH := int32(len(lines)) * lineH
 	track := sdl.Rect{X: list.X + list.W - scrollBarW, Y: list.Y, W: scrollBarW, H: list.H}
 	if !c.ctrlHeld {
-		a.noteScroll -= c.WheelIn(list) * scrollStepPx
+		a.activeScreen().noteScroll -= c.WheelIn(list) * scrollStepPx
 	}
-	if maxScroll := contentH - list.H; maxScroll > 0 && a.noteScroll >= maxScroll-lineH {
-		a.noteScroll = maxScroll
+	if maxScroll := contentH - list.H; maxScroll > 0 && a.activeScreen().noteScroll >= maxScroll-lineH {
+		a.activeScreen().noteScroll = maxScroll
 	}
-	a.noteScroll = c.VScrollbar("notescroll", track, a.noteScroll, contentH, list.H)
+	a.activeScreen().noteScroll = c.VScrollbar("notescroll", track, a.activeScreen().noteScroll, contentH, list.H)
 
 	if len(lines) == 0 {
 		c.Label(list.X+4, list.Y+4, "No pins yet — right-click an IC log line,", ColTextDim)
 		c.Label(list.X+4, list.Y+4+lineH, "Pin evidence, or type a note below.", ColTextDim)
 	}
 	clipPrev, clipHad := c.pushClip(list) // scrollback only; restored before the input row
-	y := list.Y - a.noteScroll
+	y := list.Y - a.activeScreen().noteScroll
 	removeIdx := -1
 	for i, line := range lines {
 		if y >= list.Y+list.H {
@@ -98,16 +98,16 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	}
 	c.popClip(clipPrev, clipHad)
 	if removeIdx >= 0 {
-		a.notebook.Remove(removeIdx)
+		a.activeState().notebook.Remove(removeIdx)
 	}
 
 	iy := r.Y + r.H - inputH
 	const copyW = 52
 	var add bool
-	a.noteInput, add = c.TextField("noteadd", sdl.Rect{X: r.X, Y: iy, W: r.W - copyW - 6, H: inputH}, a.noteInput, "Add a note... (Enter)")
-	if add && strings.TrimSpace(a.noteInput) != "" {
-		a.notebook.Add(a.noteInput)
-		a.noteInput = ""
+	a.activeScreen().noteInput, add = c.TextField("noteadd", sdl.Rect{X: r.X, Y: iy, W: r.W - copyW - 6, H: inputH}, a.activeScreen().noteInput, "Add a note... (Enter)")
+	if add && strings.TrimSpace(a.activeScreen().noteInput) != "" {
+		a.activeState().notebook.Add(a.activeScreen().noteInput)
+		a.activeScreen().noteInput = ""
 	}
 	if c.Button(sdl.Rect{X: r.X + r.W - copyW, Y: iy, W: copyW, H: inputH}, "Copy") {
 		_ = sdl.SetClipboardText(strings.Join(lines, "\r\n"))

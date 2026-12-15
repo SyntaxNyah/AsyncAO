@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestUIDLess pins that UIDs sort numerically (so "10" follows "2", not the
@@ -27,32 +28,32 @@ func TestUIDLess(t *testing.T) {
 // (case-insensitive IC name), and Speaking (the current speaker floats up).
 func TestPlayerRosterOrder(t *testing.T) {
 	a := withSession(&App{})
-	a.rosterLegacy = true // snapshot path: rosterView() == areaPlayers
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "10", name: "zeta", showname: "Zed"},
 		{uid: "2", name: "alpha"},
 		{uid: "7", name: "mike", showname: "Mike"},
 	}
-	a.areaListAt = time.Now()
+	a.activeScreen().areaListAt = time.Now()
 
-	a.playerSort = playerSortUID
+	a.activeScreen().playerSort = playerSortUID
 	ord := a.playerRosterOrder("")
-	if a.areaPlayers[ord[0]].uid != "2" || a.areaPlayers[ord[1]].uid != "7" || a.areaPlayers[ord[2]].uid != "10" {
+	if a.activeScreen().areaPlayers[ord[0]].uid != "2" || a.activeScreen().areaPlayers[ord[1]].uid != "7" || a.activeScreen().areaPlayers[ord[2]].uid != "10" {
 		t.Errorf("UID order = [%s %s %s], want [2 7 10]",
-			a.areaPlayers[ord[0]].uid, a.areaPlayers[ord[1]].uid, a.areaPlayers[ord[2]].uid)
+			a.activeScreen().areaPlayers[ord[0]].uid, a.activeScreen().areaPlayers[ord[1]].uid, a.activeScreen().areaPlayers[ord[2]].uid)
 	}
 
-	a.playerSort = playerSortName
+	a.activeScreen().playerSort = playerSortName
 	ord = a.playerRosterOrder("")
-	if a.areaPlayers[ord[0]].name != "alpha" || a.areaPlayers[ord[2]].showname != "Zed" {
+	if a.activeScreen().areaPlayers[ord[0]].name != "alpha" || a.activeScreen().areaPlayers[ord[2]].showname != "Zed" {
 		t.Errorf("Name order first=%q last=%q, want alpha…Zed",
-			a.areaPlayers[ord[0]].name, a.areaPlayers[ord[2]].showname)
+			a.activeScreen().areaPlayers[ord[0]].name, a.activeScreen().areaPlayers[ord[2]].showname)
 	}
 
-	a.playerSort = playerSortSpeaking
+	a.activeScreen().playerSort = playerSortSpeaking
 	ord = a.playerRosterOrder("mike") // Mike's char name == the speaker
-	if a.areaPlayers[ord[0]].name != "mike" {
-		t.Errorf("Speaking order first=%q, want mike (the speaker)", a.areaPlayers[ord[0]].name)
+	if a.activeScreen().areaPlayers[ord[0]].name != "mike" {
+		t.Errorf("Speaking order first=%q, want mike (the speaker)", a.activeScreen().areaPlayers[ord[0]].name)
 	}
 }
 
@@ -61,14 +62,14 @@ func TestPlayerRosterOrder(t *testing.T) {
 // the player rows still index into areaPlayers (the icon-cache key).
 func TestPlayerRosterRowsGrouped(t *testing.T) {
 	a := withSession(&App{})
-	a.rosterLegacy = true // snapshot path: rosterView() == areaPlayers
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "0", name: "phoenix", area: "Lobby"},
 		{uid: "5", name: "maya", area: "Lobby"},
 		{uid: "3", name: "kanade", area: "Pizza Room 3"},
 	}
-	a.areaListAt = time.Now()
-	a.playerSort = playerSortUID
+	a.activeScreen().areaListAt = time.Now()
+	a.activeScreen().playerSort = playerSortUID
 
 	rows := a.playerRosterRows("") // [hdr Lobby(2)] [0] [5] [hdr Pizza(1)] [3]
 	if len(rows) != 5 {
@@ -77,13 +78,13 @@ func TestPlayerRosterRowsGrouped(t *testing.T) {
 	if !rows[0].header || rows[0].area != "Lobby" || rows[0].count != 2 {
 		t.Errorf("row0 = %+v, want Lobby header count 2", rows[0])
 	}
-	if rows[1].header || a.areaPlayers[rows[1].idx].uid != "0" {
+	if rows[1].header || a.activeScreen().areaPlayers[rows[1].idx].uid != "0" {
 		t.Errorf("row1 = %+v, want player uid 0", rows[1])
 	}
 	if !rows[3].header || rows[3].area != "Pizza Room 3" || rows[3].count != 1 {
 		t.Errorf("row3 = %+v, want Pizza Room 3 header count 1", rows[3])
 	}
-	if rows[4].header || a.areaPlayers[rows[4].idx].uid != "3" {
+	if rows[4].header || a.activeScreen().areaPlayers[rows[4].idx].uid != "3" {
 		t.Errorf("row4 = %+v, want player uid 3", rows[4])
 	}
 }
@@ -94,9 +95,9 @@ func TestPlayerRosterRowsGrouped(t *testing.T) {
 // the grouped-rows memo invalidates on playerAreaSort (else the cached order leaks).
 func TestPlayerRosterRowsAreaSort(t *testing.T) {
 	a := withSession(&App{})
-	a.rosterLegacy = true // snapshot path: rosterView() == areaPlayers
+	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
 	// /gas parse order: Courtroom 2 (3 players), Basement (1), Courtroom 1 (2).
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "0", name: "a", area: "Courtroom 2"},
 		{uid: "1", name: "b", area: "Courtroom 2"},
 		{uid: "2", name: "c", area: "Courtroom 2"},
@@ -104,8 +105,8 @@ func TestPlayerRosterRowsAreaSort(t *testing.T) {
 		{uid: "4", name: "e", area: "Courtroom 1"},
 		{uid: "5", name: "f", area: "Courtroom 1"},
 	}
-	a.areaListAt = time.Now()
-	a.playerSort = playerSortUID
+	a.activeScreen().areaListAt = time.Now()
+	a.activeScreen().playerSort = playerSortUID
 
 	headerAreas := func() []string {
 		var out []string
@@ -117,15 +118,15 @@ func TestPlayerRosterRowsAreaSort(t *testing.T) {
 		return out
 	}
 
-	a.playerAreaSort = areaSortGas
+	a.activeScreen().playerAreaSort = areaSortGas
 	if got := headerAreas(); !equalStrings(got, []string{"Courtroom 2", "Basement", "Courtroom 1"}) {
 		t.Errorf("/gas order = %v, want [Courtroom 2 Basement Courtroom 1]", got)
 	}
-	a.playerAreaSort = areaSortName
+	a.activeScreen().playerAreaSort = areaSortName
 	if got := headerAreas(); !equalStrings(got, []string{"Basement", "Courtroom 1", "Courtroom 2"}) {
 		t.Errorf("A→Z order = %v, want [Basement Courtroom 1 Courtroom 2]", got)
 	}
-	a.playerAreaSort = areaSortPop
+	a.activeScreen().playerAreaSort = areaSortPop
 	if got := headerAreas(); !equalStrings(got, []string{"Courtroom 2", "Courtroom 1", "Basement"}) {
 		t.Errorf("most-populated = %v, want [Courtroom 2(3) Courtroom 1(2) Basement(1)]", got)
 	}
@@ -138,23 +139,23 @@ func TestPlayerRosterRowsAreaSort(t *testing.T) {
 // "Pizza Room 1" must not sit above the "Lobby" we're standing in.
 func TestPlayerRosterRowsLiveUsesGasOrder(t *testing.T) {
 	a := withSession(&App{})
-	a.livePlayersOn = true // rosterView() == liveRoster (UID order)
-	a.liveRoster = []areaPlayer{
+	a.activeScreen().livePlayersOn = true // rosterView() == liveRoster (UID order)
+	a.activeScreen().liveRoster = []areaPlayer{
 		{uid: "0", name: "marty", area: "Pizza Room 1"}, // lowest UID, different area
 		{uid: "1", name: "miles", area: "Lobby"},
 		{uid: "2", name: "pam", area: "Movie Studio 1"},
 	}
-	a.liveRosterAt = time.Now()
+	a.activeScreen().liveRosterAt = time.Now()
 	// The /gas snapshot (areaPlayers) lists areas in the server's own order.
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "1", area: "Lobby"},
 		{uid: "2", area: "Movie Studio 1"},
 		{uid: "0", area: "Pizza Room 1"},
 	}
-	a.areaListAt = time.Now()
-	a.curArea = "Lobby" // sess is nil here, so myAreaName falls back to curArea
-	a.playerSort = playerSortUID
-	a.playerAreaSort = areaSortGas
+	a.activeScreen().areaListAt = time.Now()
+	a.activeState().curArea = "Lobby" // sess is nil here, so myAreaName falls back to curArea
+	a.activeScreen().playerSort = playerSortUID
+	a.activeScreen().playerAreaSort = areaSortGas
 
 	var headers []string
 	for _, rw := range a.playerRosterRows("") {
@@ -171,13 +172,13 @@ func TestPlayerRosterRowsLiveUsesGasOrder(t *testing.T) {
 // headers — just the flat sorted player rows.
 func TestPlayerRosterRowsFlat(t *testing.T) {
 	a := withSession(&App{})
-	a.rosterLegacy = true // snapshot path: rosterView() == areaPlayers
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "5", name: "maya", area: "Lobby"},
 		{uid: "0", name: "phoenix", area: "Lobby"},
 	}
-	a.areaListAt = time.Now()
-	a.playerSort = playerSortUID
+	a.activeScreen().areaListAt = time.Now()
+	a.activeScreen().playerSort = playerSortUID
 	rows := a.playerRosterRows("")
 	if len(rows) != 2 {
 		t.Fatalf("rows = %d, want 2 (no headers for one area)", len(rows))
@@ -187,8 +188,8 @@ func TestPlayerRosterRowsFlat(t *testing.T) {
 			t.Fatal("a single-area roster must have no group headers")
 		}
 	}
-	if a.areaPlayers[rows[0].idx].uid != "0" { // UID sort
-		t.Errorf("first row uid = %q, want 0", a.areaPlayers[rows[0].idx].uid)
+	if a.activeScreen().areaPlayers[rows[0].idx].uid != "0" { // UID sort
+		t.Errorf("first row uid = %q, want 0", a.activeScreen().areaPlayers[rows[0].idx].uid)
 	}
 }
 
@@ -214,7 +215,7 @@ func TestRosterNameOOCFallback(t *testing.T) {
 // multi-CM list into individual names.
 func TestCMNameSet(t *testing.T) {
 	a := withSession(&App{})
-	a.sess = &courtroom.Session{AreaInfo: []courtroom.AreaInfo{
+	a.activeState().sess = &courtroom.Session{AreaInfo: []courtroom.AreaInfo{
 		{CM: "FREE"},
 		{CM: "Phoenix, Edgeworth"},
 		{CM: ""},
@@ -233,19 +234,19 @@ func TestCMNameSet(t *testing.T) {
 // the count (-1).
 func TestCurAreaPlayers(t *testing.T) {
 	a := withSession(&App{})
-	a.sess = &courtroom.Session{
+	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Lobby", "Courtroom"},
 		AreaInfo: []courtroom.AreaInfo{{Players: 5}, {Players: 2}},
 	}
-	a.curArea = "Courtroom"
+	a.activeState().curArea = "Courtroom"
 	if n, ok := a.curAreaPlayers(); !ok || n != 2 {
 		t.Errorf("Courtroom = %d,%v, want 2,true", n, ok)
 	}
-	a.curArea = "" // fresh join → assume the spawn area (index 0)
+	a.activeState().curArea = "" // fresh join → assume the spawn area (index 0)
 	if n, ok := a.curAreaPlayers(); !ok || n != 5 {
 		t.Errorf("fresh join = %d,%v, want 5,true (area 0)", n, ok)
 	}
-	a.sess.AreaInfo[0].Players = -1 // server hasn't reported it
+	a.activeState().sess.AreaInfo[0].Players = -1 // server hasn't reported it
 	if _, ok := a.curAreaPlayers(); ok {
 		t.Error("Players=-1 must give ok=false")
 	}
@@ -260,12 +261,12 @@ func TestCurAreaPlayers(t *testing.T) {
 func TestJumpToAreaSelectsAndSends(t *testing.T) {
 	a := testTabApp(t)
 	var sent []protocol.Packet
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 
 	a.jumpToArea("Courtroom 2")
 
-	if a.curArea != "Courtroom 2" {
-		t.Errorf("jump must set the optimistic selection, curArea = %q", a.curArea)
+	if a.activeState().curArea != "Courtroom 2" {
+		t.Errorf("jump must set the optimistic selection, curArea = %q", a.activeState().curArea)
 	}
 	if len(sent) != 1 || sent[0].Header != "MC" {
 		t.Fatalf("want exactly one MC transfer out, got %+v", sent)
@@ -293,21 +294,21 @@ func TestJumpToAreaDrivesScrollback(t *testing.T) {
 
 	})
 
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
-	a.curArea = "C1"
-	a.icLog = []icEntry{{text: "c1 line"}}
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
+	a.activeState().curArea = "C1"
+	a.logs().AppendIC(tab.ICLine{Text: "c1 line"})
 
 	a.jumpToArea("C2") // saves "c1 line" under the OLD curArea (C1), loads empty C2
-	if len(a.icLog) != 0 {
-		t.Fatalf("entering a fresh area must start empty, got %d", len(a.icLog))
+	if ic := a.logs().IC(); len(ic) != 0 {
+		t.Fatalf("entering a fresh area must start empty, got %d", len(ic))
 	}
-	if a.curArea != "C2" {
-		t.Fatalf("jump must advance curArea, got %q", a.curArea)
+	if a.activeState().curArea != "C2" {
+		t.Fatalf("jump must advance curArea, got %q", a.activeState().curArea)
 	}
 
 	a.jumpToArea("C1") // back to C1 → its saved line returns
-	if len(a.icLog) != 1 || a.icLog[0].text != "c1 line" {
-		t.Fatalf("returning to an area must restore its log, got %v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "c1 line" {
+		t.Fatalf("returning to an area must restore its log, got %v", ic)
 	}
 }
 
@@ -327,18 +328,18 @@ func TestJumpToAreaGuards(t *testing.T) {
 
 	})
 
-	a.curArea = "orig"
-	a.icLog = []icEntry{{text: "keep me"}}
+	a.activeState().curArea = "orig"
+	a.logs().AppendIC(tab.ICLine{Text: "keep me"})
 	a.jumpToArea("Elsewhere")
-	if a.curArea != "orig" || len(a.icLog) != 1 || a.icLog[0].text != "keep me" {
-		t.Errorf("nil sess must no-op, got curArea=%q log=%v", a.curArea, a.icLog)
+	if ic := a.logs().IC(); a.activeState().curArea != "orig" || len(ic) != 1 || ic[0].Text != "keep me" {
+		t.Errorf("nil sess must no-op, got curArea=%q log=%v", a.activeState().curArea, ic)
 	}
 
 	// Live session but empty area name (the guard's other half).
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
 	a.jumpToArea("")
-	if a.curArea != "orig" || len(a.icLog) != 1 || a.icLog[0].text != "keep me" {
-		t.Errorf("empty area must no-op, got curArea=%q log=%v", a.curArea, a.icLog)
+	if ic := a.logs().IC(); a.activeState().curArea != "orig" || len(ic) != 1 || ic[0].Text != "keep me" {
+		t.Errorf("empty area must no-op, got curArea=%q log=%v", a.activeState().curArea, ic)
 	}
 }
 
@@ -356,15 +357,15 @@ func TestJumpToAreaGuards(t *testing.T) {
 // below-it header (top 114) — the two nudge directions.
 func scrollFollowTestApp() *App {
 	a := withSession(&App{})
-	a.rosterLegacy = true // snapshot path: rosterView() == areaPlayers
-	a.playerPct = 100     // zero value would make player rows 0-high and collapse the geometry
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
+	a.playerPct = 100                    // zero value would make player rows 0-high and collapse the geometry
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "0", name: "phoenix", area: "Lobby"},
 		{uid: "5", name: "maya", area: "Lobby"},
 		{uid: "3", name: "kanade", area: "Pizza Room 3"},
 	}
-	a.areaListAt = time.Now()
-	a.playerSort = playerSortUID
+	a.activeScreen().areaListAt = time.Now()
+	a.activeScreen().playerSort = playerSortUID
 	return a
 }
 
@@ -421,10 +422,10 @@ func TestScrollAreaIntoView(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := scrollFollowTestApp()
 			rows := a.playerRosterRows("")
-			a.playerScroll = tc.start
+			a.activeScreen().playerScroll = tc.start
 			a.scrollAreaIntoView(tc.area, rows, tc.viewH)
-			if a.playerScroll != tc.want {
-				t.Errorf("%s: playerScroll = %d, want %d", tc.wantMsg, a.playerScroll, tc.want)
+			if a.activeScreen().playerScroll != tc.want {
+				t.Errorf("%s: playerScroll = %d, want %d", tc.wantMsg, a.activeScreen().playerScroll, tc.want)
 			}
 		})
 	}
@@ -434,18 +435,18 @@ func TestScrollAreaIntoView(t *testing.T) {
 // is a no-op: there's no header to scroll to, so the follow leaves the scroll put.
 func TestScrollAreaIntoViewFlatRoster(t *testing.T) {
 	a := withSession(&App{})
-	a.rosterLegacy = true
+	a.activeScreen().rosterLegacy = true
 	a.playerPct = 100
-	a.areaPlayers = []areaPlayer{ // single area → flat rows, no headers
+	a.activeScreen().areaPlayers = []areaPlayer{ // single area → flat rows, no headers
 		{uid: "0", name: "phoenix", area: "Lobby"},
 		{uid: "1", name: "maya", area: "Lobby"},
 	}
-	a.areaListAt = time.Now()
+	a.activeScreen().areaListAt = time.Now()
 	rows := a.playerRosterRows("")
-	a.playerScroll = 42
+	a.activeScreen().playerScroll = 42
 	a.scrollAreaIntoView("Lobby", rows, 100)
-	if a.playerScroll != 42 {
-		t.Errorf("flat roster must not scroll (no headers), playerScroll = %d, want 42", a.playerScroll)
+	if a.activeScreen().playerScroll != 42 {
+		t.Errorf("flat roster must not scroll (no headers), playerScroll = %d, want 42", a.activeScreen().playerScroll)
 	}
 }
 
@@ -460,15 +461,15 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 		a := scrollFollowTestApp()
 		a.frameNow = base
 		rows := a.playerRosterRows("")
-		a.areaJumpFollow = "Pizza Room 3"
-		a.areaJumpFollowUntil = base.Add(time.Second) // still in the window
-		a.playerScroll = 0
+		a.activeScreen().areaJumpFollow = "Pizza Room 3"
+		a.activeScreen().areaJumpFollowUntil = base.Add(time.Second) // still in the window
+		a.activeScreen().playerScroll = 0
 		a.applyAreaJumpFollow(rows, 100)
-		if want := int32(114) + playerHeaderH - 100; a.playerScroll != want {
-			t.Errorf("armed+live must nudge, playerScroll = %d, want %d", a.playerScroll, want)
+		if want := int32(114) + playerHeaderH - 100; a.activeScreen().playerScroll != want {
+			t.Errorf("armed+live must nudge, playerScroll = %d, want %d", a.activeScreen().playerScroll, want)
 		}
-		if a.areaJumpFollow != "Pizza Room 3" {
-			t.Errorf("still-live latch must stay armed, got %q", a.areaJumpFollow)
+		if a.activeScreen().areaJumpFollow != "Pizza Room 3" {
+			t.Errorf("still-live latch must stay armed, got %q", a.activeScreen().areaJumpFollow)
 		}
 	})
 
@@ -476,15 +477,15 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 		a := scrollFollowTestApp()
 		a.frameNow = base
 		rows := a.playerRosterRows("")
-		a.areaJumpFollow = "Pizza Room 3"
-		a.areaJumpFollowUntil = base // now is NOT before the deadline → expired
-		a.playerScroll = 5
+		a.activeScreen().areaJumpFollow = "Pizza Room 3"
+		a.activeScreen().areaJumpFollowUntil = base // now is NOT before the deadline → expired
+		a.activeScreen().playerScroll = 5
 		a.applyAreaJumpFollow(rows, 100)
-		if a.playerScroll != 5 {
-			t.Errorf("expired latch must not move the scroll, playerScroll = %d, want 5", a.playerScroll)
+		if a.activeScreen().playerScroll != 5 {
+			t.Errorf("expired latch must not move the scroll, playerScroll = %d, want 5", a.activeScreen().playerScroll)
 		}
-		if a.areaJumpFollow != "" || !a.areaJumpFollowUntil.IsZero() {
-			t.Errorf("expiry must clear the latch, got %q / %v", a.areaJumpFollow, a.areaJumpFollowUntil)
+		if a.activeScreen().areaJumpFollow != "" || !a.activeScreen().areaJumpFollowUntil.IsZero() {
+			t.Errorf("expiry must clear the latch, got %q / %v", a.activeScreen().areaJumpFollow, a.activeScreen().areaJumpFollowUntil)
 		}
 	})
 
@@ -492,11 +493,11 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 		a := scrollFollowTestApp()
 		a.frameNow = base
 		rows := a.playerRosterRows("")
-		a.areaJumpFollow = "" // disarmed
-		a.playerScroll = 9
+		a.activeScreen().areaJumpFollow = "" // disarmed
+		a.activeScreen().playerScroll = 9
 		a.applyAreaJumpFollow(rows, 100)
-		if a.playerScroll != 9 {
-			t.Errorf("disarmed latch must be a no-op, playerScroll = %d, want 9", a.playerScroll)
+		if a.activeScreen().playerScroll != 9 {
+			t.Errorf("disarmed latch must be a no-op, playerScroll = %d, want 9", a.activeScreen().playerScroll)
 		}
 	})
 }
@@ -509,15 +510,15 @@ func TestJumpToAreaArmsFollow(t *testing.T) {
 	a := testTabApp(t)
 	base := time.Unix(2_000, 0)
 	a.frameNow = base
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
 
 	a.jumpToArea("Courtroom 2")
 
-	if a.areaJumpFollow != "Courtroom 2" {
-		t.Errorf("jump must arm the follow with the target, got %q", a.areaJumpFollow)
+	if a.activeScreen().areaJumpFollow != "Courtroom 2" {
+		t.Errorf("jump must arm the follow with the target, got %q", a.activeScreen().areaJumpFollow)
 	}
-	if want := base.Add(areaJumpFollowWindow); !a.areaJumpFollowUntil.Equal(want) {
-		t.Errorf("follow deadline = %v, want now+window %v", a.areaJumpFollowUntil, want)
+	if want := base.Add(areaJumpFollowWindow); !a.activeScreen().areaJumpFollowUntil.Equal(want) {
+		t.Errorf("follow deadline = %v, want now+window %v", a.activeScreen().areaJumpFollowUntil, want)
 	}
 }
 
@@ -528,7 +529,7 @@ func TestAreaIDByName(t *testing.T) {
 	if _, ok := a.areaIDByName("Lobby"); ok {
 		t.Error("nil session must not resolve an area id")
 	}
-	a.sess = &courtroom.Session{Areas: []string{"Lobby", "Courtroom 2"}}
+	a.activeState().sess = &courtroom.Session{Areas: []string{"Lobby", "Courtroom 2"}}
 	if id, ok := a.areaIDByName("Lobby"); !ok || id != 0 {
 		t.Errorf("Lobby = %d,%v, want 0,true (the first room is ID 0)", id, ok)
 	}

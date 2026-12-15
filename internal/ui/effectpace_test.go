@@ -36,8 +36,8 @@ func overlayPace(t *testing.T, store *render.TextureStore, a *App, base string, 
 	if err := store.Upload(base, dec); err != nil {
 		t.Fatalf("upload %s: %v", base, err)
 	}
-	a.room.Scene.Overlay = scene.SceneOverlay{Base: base, Loop: loop, Gen: a.room.Scene.Overlay.Gen + 1}
-	a.d.Viewport.Update(&a.room.Scene, 0) // bind the page (fresh frame: the full delay is due)
+	a.activeState().room.Scene.Overlay = scene.SceneOverlay{Base: base, Loop: loop, Gen: a.activeState().room.Scene.Overlay.Gen + 1}
+	a.d.Viewport.Update(&a.activeState().room.Scene, 0) // bind the page (fresh frame: the full delay is due)
 }
 
 func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
@@ -49,7 +49,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	}
 	a := testTabApp(t)
 	a.ctx.Ren = ren
-	a.room = &courtroom.Courtroom{}
+	a.activeState().room = &courtroom.Courtroom{}
 	a.d.Viewport = render.NewStageView(store, false)
 	a.d.Prefs.Update(func(
 		sn *config.
@@ -105,7 +105,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	// full rate for as long as its last frame is displayed.
 	overlayPace(t, store, a, "theme://fx-once", 20*time.Millisecond, false)
 	for i := 0; i < 10; i++ { // run the clip past its end
-		a.d.Viewport.Update(&a.room.Scene, 20*time.Millisecond)
+		a.d.Viewport.Update(&a.activeState().room.Scene, 20*time.Millisecond)
 	}
 	a.frameAnimChrome = false
 	a.renderViewportZoomed(vp)
@@ -114,8 +114,8 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	}
 
 	// And clearing the effect entirely releases it too.
-	a.room.Scene.Overlay = scene.SceneOverlay{Gen: a.room.Scene.Overlay.Gen}
-	a.d.Viewport.Update(&a.room.Scene, 0)
+	a.activeState().room.Scene.Overlay = scene.SceneOverlay{Gen: a.activeState().room.Scene.Overlay.Gen}
+	a.d.Viewport.Update(&a.activeState().room.Scene, 0)
 	a.frameAnimChrome = false
 	a.renderViewportZoomed(vp)
 	if a.frameAnimChrome {
@@ -138,7 +138,7 @@ func TestAParkedLoopWakesForAnEffect(t *testing.T) {
 	}
 	a := testTabApp(t)
 	a.ctx.Ren = ren
-	a.room = &courtroom.Courtroom{}
+	a.activeState().room = &courtroom.Courtroom{}
 	a.d.Viewport = render.NewStageView(store, false)
 	a.d.Prefs.Update(func(
 		sn *config.
@@ -164,7 +164,7 @@ func TestAParkedLoopWakesForAnEffect(t *testing.T) {
 
 	// An effect is TRIGGERED while nothing is drawing — exactly what happens when the
 	// room advances from Background. The Gen bump must ring the doorbell.
-	a.room.Scene.Overlay = scene.SceneOverlay{Base: "theme://fx-loop", Loop: true, Gen: 1}
+	a.activeState().room.Scene.Overlay = scene.SceneOverlay{Base: "theme://fx-loop", Loop: true, Gen: 1}
 	a.noteOverlayStart()
 	if !isDue(a, true) {
 		t.Error("an effect trigger seen from Background must mark damage, or the first frame waits " +

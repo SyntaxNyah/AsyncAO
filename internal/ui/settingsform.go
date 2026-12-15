@@ -52,7 +52,7 @@ func (s *settingSection) key() string { return s.page + "\n" + s.group }
 type settingChange struct {
 	value, before string
 	at            time.Time // when it was sent, and once saved, when that was
-	seq           uint64    // oocSeq when it was sent
+	seq           uint64    // OOCSeq when it was sent
 	revision      uint64    // of the settings when it was sent
 	saved         bool
 }
@@ -80,7 +80,7 @@ type serverSettings struct {
 
 // refreshSettingSections asks for every page we may open and sorts their settings into groups.
 func (a *App) refreshSettingSections() {
-	state, sess := &a.srvSettings, a.sess
+	state, sess := &a.activeScreen().srvSettings, a.activeState().sess
 	if state.from != sess {
 		*state = serverSettings{from: sess}
 	}
@@ -130,12 +130,12 @@ func (a *App) refreshSettingSections() {
 }
 
 func (a *App) settingSectionIndex() int {
-	return slices.IndexFunc(a.srvSettings.sections, func(s settingSection) bool { return s.key() == a.srvSettings.section })
+	return slices.IndexFunc(a.activeScreen().srvSettings.sections, func(s settingSection) bool { return s.key() == a.activeScreen().srvSettings.section })
 }
 
 // shownSections is the open section, or the parts of all sections that fit the search.
 func (a *App) shownSections() []settingSection {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	wanted := strings.ToLower(strings.TrimSpace(state.search))
 	if wanted == "" {
 		if i := a.settingSectionIndex(); i >= 0 {
@@ -158,7 +158,7 @@ func (a *App) shownSections() []settingSection {
 
 // settingDraft is what the setting shows: what was typed, the value under way, or the one it has.
 func (a *App) settingDraft(item settingItem) (value string, typed bool) {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	if draft, ok := state.drafts[item.key()]; ok {
 		return draft, true
 	}
@@ -171,7 +171,7 @@ func (a *App) settingDraft(item settingItem) (value string, typed bool) {
 
 // typeSetting keeps a typed value for Save; the value it already has is no draft.
 func (a *App) typeSetting(item settingItem, value string) {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	state.form.isDone = false // lists and long texts grow
 	if value == item.s.Value {
 		delete(state.drafts, item.key())
@@ -184,13 +184,13 @@ func (a *App) typeSetting(item settingItem, value string) {
 }
 
 func (a *App) undoSettingDrafts() {
-	a.srvSettings.drafts, a.srvSettings.adding, a.srvSettings.form.isDone = nil, "", false
+	a.activeScreen().srvSettings.drafts, a.activeScreen().srvSettings.adding, a.activeScreen().srvSettings.form.isDone = nil, "", false
 	a.ctx.focusID = ""
 }
 
 // sendSetting sends the command for a value.
 func (a *App) sendSetting(item settingItem, value string) {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	delete(state.drafts, item.key())
 	state.form.isDone = false
 	line, ok := item.s.CommandFor(value)
@@ -200,19 +200,19 @@ func (a *App) sendSetting(item settingItem, value string) {
 	if state.changes == nil {
 		state.changes = map[string]settingChange{}
 	}
-	state.changes[item.key()] = settingChange{value: value, before: item.s.Value, at: state.now, seq: a.oocSeq, revision: state.revision}
-	a.sess.SendOOC(a.oocNameOrDefault(), line)
+	state.changes[item.key()] = settingChange{value: value, before: item.s.Value, at: state.now, seq: a.logs().OOCSeq(), revision: state.revision}
+	a.activeState().sess.SendOOC(a.oocNameOrDefault(), line)
 }
 
 // settingDrafts lists what Save would send, in the order of the window, and whether all of it can be sent.
 func (a *App) settingDrafts() (items []settingItem, allFine bool) {
 	allFine = true
-	if len(a.srvSettings.drafts) == 0 {
+	if len(a.activeScreen().srvSettings.drafts) == 0 {
 		return nil, true
 	}
-	for i := range a.srvSettings.sections {
-		for _, item := range a.srvSettings.sections[i].items {
-			if draft, typed := a.srvSettings.drafts[item.key()]; typed {
+	for i := range a.activeScreen().srvSettings.sections {
+		for _, item := range a.activeScreen().srvSettings.sections[i].items {
+			if draft, typed := a.activeScreen().srvSettings.drafts[item.key()]; typed {
 				items = append(items, item)
 				allFine = allFine && settingProblem(item.s, draft) == ""
 			}
@@ -227,13 +227,13 @@ func (a *App) saveSettingDrafts() {
 		return
 	}
 	for _, item := range items {
-		a.sendSetting(item, a.srvSettings.drafts[item.key()])
+		a.sendSetting(item, a.activeScreen().srvSettings.drafts[item.key()])
 	}
 }
 
 // settingNews says how the last change of a setting went; the server's words when it did not take it.
 func (a *App) settingNews(item settingItem) (saved bool, refusal string) {
-	state := &a.srvSettings
+	state := &a.activeScreen().srvSettings
 	change, ok := state.changes[item.key()]
 	if !ok {
 		return false, ""
@@ -254,12 +254,14 @@ func (a *App) settingNews(item settingItem) (saved bool, refusal string) {
 
 // serverLineSince is what the server said to us in OOC after seq: the line about name, or else the first one.
 func (a *App) serverLineSince(seq uint64, name string) string {
+	logs := a.logs()
+	ooc := logs.OOC()
 	first := ""
-	for i := len(a.oocLog) - int(min(a.oocSeq-seq, uint64(len(a.oocLog)))); i < len(a.oocLog); i++ {
-		if !a.oocFromServer[i] {
+	for i := len(ooc) - int(min(logs.OOCSeq()-seq, uint64(len(ooc)))); i < len(ooc); i++ {
+		if !ooc[i].FromServer {
 			continue
 		}
-		line, _, _ := strings.Cut(strings.TrimPrefix(a.oocLog[i], a.oocSpeakers[i]+": "), "\n")
+		line, _, _ := strings.Cut(strings.TrimPrefix(ooc[i].Text, ooc[i].Speaker+": "), "\n")
 		if strings.Contains(line, name) {
 			return line
 		}
@@ -365,8 +367,8 @@ func listEntries(value string) []string {
 
 // addListEntry puts what was typed behind the entries.
 func (a *App) addListEntry(item settingItem, value string) {
-	entries := append(listEntries(value), listEntries(a.srvSettings.adding)...)
-	a.srvSettings.adding = ""
+	entries := append(listEntries(value), listEntries(a.activeScreen().srvSettings.adding)...)
+	a.activeScreen().srvSettings.adding = ""
 	a.typeSetting(item, strings.Join(entries, settingListComma))
 }
 
@@ -380,7 +382,7 @@ func colorHex(rgb int) string { return fmt.Sprintf("#%06x", rgb) }
 
 // typeSettingColor takes a color that was typed as hex digits.
 func (a *App) typeSettingColor(item settingItem, text string) {
-	a.srvSettings.hex = text
+	a.activeScreen().srvSettings.hex = text
 	if col, ok := parse.HexColor(text); ok {
 		a.typeSetting(item, strconv.Itoa(packRGB(col.R, col.G, col.B)))
 	}

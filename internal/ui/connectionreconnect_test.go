@@ -103,37 +103,37 @@ func TestConnectionStatusDrivesReconnectAndReplaysLoginOnce(t *testing.T) {
 	a.Connect("Rec", url)
 	awaitDial(t, a)
 	pumpConnectionReconnect(t, a, "joined", func() bool {
-		return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady
+		return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	a.appendOOC(a.sessionState, "before-drop", "mod", false)
+	a.appendOOC(a.activeState(), "before-drop", "mod", false)
 	// Credentials are configured after the first join so the initial auto-login cannot be mistaken for replay.
 	a.d.Prefs.SetServerLogin(url, "user", "pass", true)
 
 	close(dropFirst)
 	pumpConnectionReconnect(t, a, "dropped to Reconnecting", func() bool {
-		return a.conn != nil && a.conn.Status().Phase == connection.Reconnecting
+		return a.activeState().conn != nil && a.activeState().conn.Status().Phase == connection.Reconnecting
 	})
-	if a.conn == nil || len(a.tabs) != 1 || a.tabs[0].dead {
+	if a.activeState().conn == nil || len(a.tabs) != 1 || a.tabs[0].dead {
 		t.Fatal("a connection-driven disconnect must keep the tab alive while reconnecting")
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("the connection-driven reconnect path must not freeze under the disconnect dialog")
 	}
 	if label := a.tabChipLabel(0); !strings.HasSuffix(label, "(reconnecting)") {
 		t.Errorf("reconnecting chip = %q, want the reconnecting state shown", label)
 	}
 
-	oldSess := a.sess
+	oldSess := a.activeState().sess
 	a.frameNow = a.frameNow.Add(10 * time.Second)
 	pumpConnectionReconnect(t, a, "reconnected and ready", func() bool {
-		return a.conn.Status().Phase == connection.Live && a.sess != nil && a.sess != oldSess &&
-			a.sess.Phase() == courtroom.PhaseReady
+		return a.activeState().conn.Status().Phase == connection.Live && a.activeState().sess != nil && a.activeState().sess != oldSess &&
+			a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	if !strings.Contains(strings.Join(a.oocLog, "\n"), "before-drop") {
-		t.Errorf("logs were lost across reconnect: %v", a.oocLog)
+	if !strings.Contains(strings.Join(oocTexts(a.logs()), "\n"), "before-drop") {
+		t.Errorf("logs were lost across reconnect: %v", oocTexts(a.logs()))
 	}
-	if !strings.Contains(strings.Join(a.oocLog, "\n"), "Reconnected to Rec.") {
-		t.Errorf("reconnected line missing: %v", a.oocLog)
+	if !strings.Contains(strings.Join(oocTexts(a.logs()), "\n"), "Reconnected to Rec.") {
+		t.Errorf("reconnected line missing: %v", oocTexts(a.logs()))
 	}
 
 	logins := 0
@@ -194,11 +194,11 @@ func TestReconnectAPRefusalEndsBackgroundAddedTab(t *testing.T) {
 	a.Connect("Multi", url)
 	awaitDial(t, a)
 	pumpConnectionReconnect(t, a, "joined", func() bool {
-		return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady
+		return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
 	a.requestAddPlayer()
 	pumpConnectionReconnect(t, a, "second tab ready", func() bool {
-		return len(a.tabs) == 2 && a.sess.PlayerID == 4 && a.sess.Phase() == courtroom.PhaseReady
+		return len(a.tabs) == 2 && a.activeState().sess.PlayerID == 4 && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
 	a.activateTab(0)
 	if a.activeTab != 0 || len(a.tabs) != 2 || a.tabs[1].dead {
@@ -208,11 +208,11 @@ func TestReconnectAPRefusalEndsBackgroundAddedTab(t *testing.T) {
 
 	close(dropFirst)
 	pumpConnectionReconnect(t, a, "reconnecting", func() bool {
-		return a.conn != nil && a.conn.Status().Phase == connection.Reconnecting
+		return a.activeState().conn != nil && a.activeState().conn.Status().Phase == connection.Reconnecting
 	})
 	a.frameNow = a.frameNow.Add(10 * time.Second)
 	pumpConnectionReconnect(t, a, "refused added tab ended", func() bool {
-		return a.conn.Status().Phase == connection.Live && a.tabs[1].dead && a.tabs[1].deadReason == "server full"
+		return a.activeState().conn.Status().Phase == connection.Live && a.tabs[1].dead && a.tabs[1].deadReason == "server full"
 	})
 	if a.tabs[1].state.conn != nil {
 		t.Error("the refused added tab must detach from the shared connection")
@@ -220,7 +220,7 @@ func TestReconnectAPRefusalEndsBackgroundAddedTab(t *testing.T) {
 	if a.tabs[0].dead {
 		t.Error("the first player's tab must stay alive when only the added player is refused")
 	}
-	bgLog := strings.Join(a.tabs[1].state.oocLog, "\n")
+	bgLog := strings.Join(oocTexts(a.tabs[1].state.logsRef()), "\n")
 	if !strings.Contains(bgLog, "keep-me") || !strings.Contains(bgLog, "server full") {
 		t.Errorf("refused tab log = %q, want kept line and server reason", bgLog)
 	}
@@ -252,9 +252,9 @@ func TestKickWithAutoReconnectOnDoesNotReconnect(t *testing.T) {
 	a.frameNow = time.Now()
 	a.Connect("Kick", "ws"+strings.TrimPrefix(srv.URL, "http"))
 	awaitDial(t, a)
-	conn := a.conn
+	conn := a.activeState().conn
 	pumpConnectionReconnect(t, a, "kicked", func() bool {
-		return a.conn == nil && conn.Status().Phase == connection.Ended
+		return a.activeState().conn == nil && conn.Status().Phase == connection.Ended
 	})
 	st := conn.Status()
 	if st.Reason != connection.Kicked || st.Text != "Kicked: rude" {
@@ -304,27 +304,27 @@ func TestReconnectKeepsTheActiveRoomThroughTheHandshake(t *testing.T) {
 	a.Connect("Room", url)
 	awaitDial(t, a)
 	pumpConnectionReconnect(t, a, "joined", func() bool {
-		return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady
+		return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	room := courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
-	a.room = room
+	room := courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
+	a.activeState().room = room
 	a.screen = ScreenCourtroom
 
 	close(dropFirst)
 	pumpConnectionReconnect(t, a, "reconnecting", func() bool {
-		return a.conn != nil && a.conn.Status().Phase == connection.Reconnecting
+		return a.activeState().conn != nil && a.activeState().conn.Status().Phase == connection.Reconnecting
 	})
 	a.frameNow = a.frameNow.Add(10 * time.Second)
 	pumpConnectionReconnect(t, a, "reconnected and ready", func() bool {
-		return a.conn.Status().Phase == connection.Live && a.sess.Phase() == courtroom.PhaseReady
+		return a.activeState().conn.Status().Phase == connection.Live && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
-	if a.room != room {
+	if a.activeState().room != room {
 		t.Fatal("the active room was dropped during the reconnect handshake")
 	}
 	if a.screen != ScreenCourtroom {
 		t.Fatalf("screen = %v, want the frozen courtroom (not character select)", a.screen)
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("an automatic reconnect must not open the disconnect dialog")
 	}
 }
@@ -370,21 +370,21 @@ func TestReconnectAPRefusalOnActiveAddedTabLeavesDeadChip(t *testing.T) {
 	a.Connect("Multi", url)
 	awaitDial(t, a)
 	pumpConnectionReconnect(t, a, "joined", func() bool {
-		return a.sess != nil && a.sess.Phase() == courtroom.PhaseReady
+		return a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
 	a.requestAddPlayer()
 	pumpConnectionReconnect(t, a, "second tab active", func() bool {
-		return len(a.tabs) == 2 && a.activeTab == 1 && a.sess.PlayerID == 4 && a.sess.Phase() == courtroom.PhaseReady
+		return len(a.tabs) == 2 && a.activeTab == 1 && a.activeState().sess.PlayerID == 4 && a.activeState().sess.Phase() == courtroom.PhaseReady
 	})
 	a.appendOOC(a.tabs[1].state, "keep-me", "mod", false)
 
 	close(dropFirst)
 	pumpConnectionReconnect(t, a, "reconnecting", func() bool {
-		return a.conn != nil && a.conn.Status().Phase == connection.Reconnecting
+		return a.activeState().conn != nil && a.activeState().conn.Status().Phase == connection.Reconnecting
 	})
 	a.frameNow = a.frameNow.Add(10 * time.Second)
 	pumpConnectionReconnect(t, a, "refused active tab left as dead chip", func() bool {
-		return a.conn != nil && a.conn.Status().Phase == connection.Live && a.tabs[1].dead &&
+		return a.activeState().conn != nil && a.activeState().conn.Status().Phase == connection.Live && a.tabs[1].dead &&
 			a.tabs[1].deadReason == "server full" && a.activeTab == 0
 	})
 	if a.tabs[0].dead {
@@ -393,7 +393,7 @@ func TestReconnectAPRefusalOnActiveAddedTabLeavesDeadChip(t *testing.T) {
 	if a.tabs[1].state.conn != nil {
 		t.Error("the refused added tab must detach from the shared connection")
 	}
-	log := strings.Join(a.tabs[1].state.oocLog, "\n")
+	log := strings.Join(oocTexts(a.tabs[1].state.logsRef()), "\n")
 	if !strings.Contains(log, "keep-me") || !strings.Contains(log, "server full") {
 		t.Errorf("refused tab log = %q, want kept line and server reason", log)
 	}

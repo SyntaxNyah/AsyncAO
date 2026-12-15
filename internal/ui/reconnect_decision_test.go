@@ -69,10 +69,10 @@ func TestDispatchConnectionReconnectsOnTransportDrop(t *testing.T) {
 	defer conn.Close()
 
 	a := testTabApp(t)
-	a.serverName, a.serverKey = "Test Server", "ws://test.example"
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
-	a.conn = conn
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
+	a.activeState().conn = conn
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error {
 		return conn.Send(0, p)
 	}, "test-hdid")
 
@@ -88,7 +88,7 @@ func TestDispatchConnectionReconnectsOnTransportDrop(t *testing.T) {
 	if conn.Status().Phase != connection.Reconnecting {
 		t.Fatalf("status = %+v, want Reconnecting after the transport drop", conn.Status())
 	}
-	if a.conn != conn || a.sess == nil {
+	if a.activeState().conn != conn || a.activeState().sess == nil {
 		t.Fatal("a connection-driven drop must keep the tab and session alive while reconnecting")
 	}
 }
@@ -125,35 +125,35 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 	a := testTabApp(t)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
-	a.serverName, a.serverKey = "Test Server", "ws://test.example"
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
-	a.conn = conn
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
+	a.activeState().conn = conn
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error {
 		return conn.Send(0, p)
 	}, "test-hdid")
 	// The difference from the test above: a courtroom the user is looking at.
-	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.sess, courtroom.NopAudio{})
+	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
 	a.screen = ScreenCourtroom
 
 	if err := conn.Send(0, protocol.NewPacket("HI", "x")); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for a.conn != nil && time.Now().Before(deadline) {
+	for a.activeState().conn != nil && time.Now().Before(deadline) {
 		a.dispatchConnection()
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.conn != nil {
+	if a.activeState().conn != nil {
 		t.Fatal("a dropped socket should have stopped the pump")
 	}
 
-	if !a.disconnectDlg.open {
+	if !a.activeScreen().disconnectDlg.open {
 		t.Error("an in-court drop must freeze under the disconnect dialog, not boot to the lobby")
 	}
 	if a.screen != ScreenCourtroom {
 		t.Errorf("the courtroom must stay on screen, got %v", a.screen)
 	}
-	if a.sess == nil || a.room == nil {
+	if a.activeState().sess == nil || a.activeState().room == nil {
 		t.Error("sess/room were torn down — the logs and last frame the user wanted to read are gone")
 	}
 	if a.connErr == "" {
@@ -161,8 +161,8 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 	}
 	// The redial target must be THIS server, re-captured before the conn was
 	// nilled — lastConn* is global and a second tab would otherwise steal it.
-	if a.disconnectDlg.url != "ws://test.example" {
-		t.Errorf("dialog redial url = %q, want this server's", a.disconnectDlg.url)
+	if a.activeScreen().disconnectDlg.url != "ws://test.example" {
+		t.Errorf("dialog redial url = %q, want this server's", a.activeScreen().disconnectDlg.url)
 	}
 }
 
@@ -173,10 +173,10 @@ func TestDispatchConnectionSurfacesHalfDeadWrite(t *testing.T) {
 	a := testTabApp(t)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
-	a.serverName, a.serverKey = "Test Server", "ws://test.example"
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 
-	// A real, live conn (server holds the socket open) so a.conn != nil — but we
+	// A real, live conn (server holds the socket open) so a.activeState().conn != nil — but we
 	// force the WRITE side to fail via a failing send func, so dispatchConnection
 	// takes the SendErr branch before the read side ever closes.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -195,18 +195,18 @@ func TestDispatchConnectionSurfacesHalfDeadWrite(t *testing.T) {
 		t.Fatalf("Dial: %v", err)
 	}
 	defer conn.Close()
-	a.conn = conn
+	a.activeState().conn = conn
 
 	sendFails := func(protocol.Packet) error { return context.DeadlineExceeded }
-	a.sess = courtroom.NewSession(sendFails, "test-hdid")
+	a.activeState().sess = courtroom.NewSession(sendFails, "test-hdid")
 	// Record a write failure into the session (as a failed keepalive/reply would).
-	a.sess.SendChat(protocol.OutgoingMS{})
-	if a.sess.SendErr() == nil {
+	a.activeState().sess.SendChat(protocol.OutgoingMS{})
+	if a.activeState().sess.SendErr() == nil {
 		t.Fatal("test setup: the failing send should have recorded SendErr")
 	}
 
 	a.dispatchConnection() // must notice SendErr and disconnect
-	if a.conn != nil {
+	if a.activeState().conn != nil {
 		t.Fatal("a half-dead write (SendErr) should have disconnected the session")
 	}
 	if a.connErr == "" {
@@ -222,7 +222,7 @@ func TestDeliberateDisconnectDoesNotReconnect(t *testing.T) {
 	a := testTabApp(t)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
-	a.serverName, a.serverKey = "Test Server", "ws://test.example"
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -241,13 +241,13 @@ func TestDeliberateDisconnectDoesNotReconnect(t *testing.T) {
 		t.Fatalf("Dial: %v", err)
 	}
 	defer conn.Close()
-	a.conn = conn
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return context.DeadlineExceeded }, "test-hdid")
-	a.sess.SendChat(protocol.OutgoingMS{}) // record a write failure so dispatchConnection takes the SendErr branch
+	a.activeState().conn = conn
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return context.DeadlineExceeded }, "test-hdid")
+	a.activeState().sess.SendChat(protocol.OutgoingMS{}) // record a write failure so dispatchConnection takes the SendErr branch
 
 	a.deliberateClose = true // the user meant to leave
 	a.dispatchConnection()
-	if a.conn != nil {
+	if a.activeState().conn != nil {
 		t.Fatal("the teardown should still have run")
 	}
 }

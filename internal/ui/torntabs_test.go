@@ -42,8 +42,8 @@ func TestTabTorn(t *testing.T) {
 }
 
 func TestDockedLogTabs(t *testing.T) {
-	// Nothing torn, new default (OOC is its own box): Log+Music+Areas+Players+Notes.
-	var a App
+	// Nothing torn, new default (OOC is its own box): Log+Music+Areas+Players+Notes+Friends.
+	a := *withSession(&App{})
 	d, n := a.dockedLogTabs(false)
 	if n != 5 {
 		t.Fatalf("default docked count = %d, want 5", n)

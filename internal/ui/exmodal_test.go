@@ -25,9 +25,9 @@ var exModalPanels = []struct {
 	open func(*App)
 	rect func(*App, int32, int32) sdl.Rect
 }{
-	{"timer", func(a *App) { a.showTimer = true }, (*App).timerPanelRect},
-	{"login", func(a *App) { a.showLogin = true }, (*App).loginPanelRect},
-	{"pair popup", func(a *App) { a.pairPopupOpen = true }, (*App).pairPopPanelRect},
+	{"timer", func(a *App) { a.activeScreen().showTimer = true }, (*App).timerPanelRect},
+	{"login", func(a *App) { a.prompts().Show() }, (*App).loginPanelRect},
+	{"pair popup", func(a *App) { a.activeScreen().pairPopupOpen = true }, (*App).pairPopPanelRect},
 }
 
 // TestExModalsNoLongerTakeTheScreen is the issue as reported: with one of them open
@@ -36,8 +36,8 @@ func TestExModalsNoLongerTakeTheScreen(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.sess = courtroom.NewOfflineSession()
-			a.room = &courtroom.Courtroom{}
+			a.activeState().sess = courtroom.NewOfflineSession()
+			a.activeState().room = &courtroom.Courtroom{}
 			a.showWidgets = true
 			p.open(a)
 
@@ -65,8 +65,8 @@ func TestExModalsFenceTheirFootprint(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.sess = courtroom.NewOfflineSession()
-			a.room = &courtroom.Courtroom{}
+			a.activeState().sess = courtroom.NewOfflineSession()
+			a.activeState().room = &courtroom.Courtroom{}
 			p.open(a)
 			r := p.rect(a, w, h)
 
@@ -93,7 +93,7 @@ func TestExModalsAreClosedByEsc(t *testing.T) {
 			if !a.closeTopOverlay() {
 				t.Fatal("Esc must resolve this panel, not fall through to the leave-the-server shortcut")
 			}
-			if a.showTimer || a.showLogin || a.pairPopupOpen {
+			if a.activeScreen().showTimer || a.prompts().Shown() || a.activeScreen().pairPopupOpen {
 				t.Error("Esc left the panel open")
 			}
 		})

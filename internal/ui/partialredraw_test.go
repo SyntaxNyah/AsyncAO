@@ -51,11 +51,11 @@ func TestPartialRedraw(t *testing.T) {
 		t.Fatal("a settled courtroom with a still stage did not skip")
 	}
 
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: "animated"})
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: "animated"})
 	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
 	animated := &assets.Decoded{Width: 2, Height: 2, Frames: []*image.RGBA{frame, frame},
 		Delays: []time.Duration{stageAnimFrameDelay, stageAnimFrameDelay}}
-	if err := a.d.Store.Upload(a.room.Scene.BackgroundBase, animated); err != nil {
+	if err := a.d.Store.Upload(a.activeState().room.Scene.BackgroundBase, animated); err != nil {
 		t.Fatalf("upload animated background: %v", err)
 	}
 	driveFrames(a, 2) // the upload is damage; the second frame sees the stage where the first drew it
@@ -75,17 +75,17 @@ func TestPartialRedraw(t *testing.T) {
 		t.Error("pending UI changes asked for a partial frame")
 	}
 
-	a.showDebugPanel = true
+	a.activeScreen().showDebugPanel = true
 	driveFrames(a, 1)
 	region, ok = ask(noEvent)
 	if !ok || !contains(region, a.stageRect) || !contains(region, a.debugRect) {
 		t.Errorf("with the F8 panel open the partial region = %+v (ok %v), want the stage %+v and the panel %+v",
 			region, ok, a.stageRect, a.debugRect)
 	}
-	a.showDebugPanel = false
+	a.activeScreen().showDebugPanel = false
 	driveFrames(a, 1)
 
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", partialMessageText)})
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", partialMessageText)})
 	for i := 0; i < partialMessageFrames && !(a.roomBusy() && a.chatRectOK); i++ {
 		driveFrame(a)
 	}
@@ -100,7 +100,7 @@ func TestPartialRedraw(t *testing.T) {
 
 	// A pre-animation or shout hides the chatbox mid-message; where it drew must stay in the region.
 	shown := a.chatRect
-	a.room.Scene.IsBlankPost = true
+	a.activeState().room.Scene.IsBlankPost = true
 	driveFrame(a)
 	region, ok = ask(noEvent)
 	if !a.roomBusy() {

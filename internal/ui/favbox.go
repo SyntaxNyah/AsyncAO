@@ -20,7 +20,7 @@ const (
 
 // favBoxRect is the box's screen rect: sized to its grid (or a hint when empty), clamped on-screen, default top-right.
 func (a *App) favBoxRect(w, h int32) sdl.Rect {
-	n := int32(len(a.favBoxList))
+	n := int32(len(a.activeScreen().favBoxList))
 	cols := n
 	cols = value.Clamp(cols, 1, favBoxCols)
 	rows := (n + cols - 1) / cols
@@ -41,8 +41,8 @@ func (a *App) favBoxRect(w, h int32) sdl.Rect {
 	if bh > h-16 {
 		bh = h - 16
 	}
-	x, y := a.favBoxX, a.favBoxY
-	if !a.favBoxPlaced {
+	x, y := a.activeScreen().favBoxX, a.activeScreen().favBoxY
+	if !a.activeScreen().favBoxPlaced {
 		x, y = w-bw-24, 96 // default: tucked top-right, clear of the viewport centre
 	}
 	maxX, maxY := w-bw-8, h-bh-8
@@ -83,7 +83,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	}
 	a.handleFavBoxDrag(sdl.Rect{X: r.X, Y: r.Y, W: r.W - 28, H: extrasTitleH}, w, h, pressed)
 
-	if len(a.favBoxList) == 0 {
+	if len(a.activeScreen().favBoxList) == 0 {
 		c.LabelClipped(r.X+favBoxPad, r.Y+extrasTitleH+favBoxPad, r.W-2*favBoxPad,
 			"No favourites yet — click the ★ on emotes.", ColTextDim)
 		return
@@ -94,22 +94,22 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	// Emote-name hover tooltip config, read once (RLock) outside the per-cell loop.
 	hoverNamesOn := a.d.Prefs.Load().EmoteHoverNamesOn
 	hoverNamesDelay := a.d.Prefs.EmoteHoverNamesDelay()
-	cols := int32(len(a.favBoxList))
+	cols := int32(len(a.activeScreen().favBoxList))
 	if cols > favBoxCols {
 		cols = favBoxCols
 	}
 	gx, gy := r.X+favBoxPad, r.Y+extrasTitleH+favBoxPad
-	for k, i := range a.favBoxList {
+	for k, i := range a.activeScreen().favBoxList {
 		col := int32(k) % cols
 		row := int32(k) / cols
 		btn := sdl.Rect{X: gx + col*(favBoxCell+favBoxGap), Y: gy + row*(favBoxCell+favBoxGap), W: favBoxCell, H: favBoxCell}
-		selected := i == a.emoteIdx
+		selected := i == a.draftRef().EmoteIdx
 		if selected {
 			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, ColAccent)
 		}
-		label := a.emotes[i].Comment
+		label := a.activeScreen().emotes[i].Comment
 		if label == "" {
-			label = a.emotes[i].Anim
+			label = a.activeScreen().emotes[i].Anim
 		}
 		var picked bool
 		if useImages {
@@ -120,12 +120,12 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 		if picked {
 			a.selectEmote(i) // same as a grid click: warms art + focuses IC
 		}
-		if c.HoverPreview("favemote:"+a.emotes[i].Anim, btn) {
-			a.previewEmote(me, &a.emotes[i])
+		if c.HoverPreview("favemote:"+a.activeScreen().emotes[i].Anim, btn) {
+			a.previewEmote(me, &a.activeScreen().emotes[i])
 		}
 		// Emote-name tooltip as in the grid; gated on hovering(btn) so the id concat runs only for the hovered cell.
 		if hoverNamesOn && c.hovering(btn) {
-			c.TooltipAfterDelay("favemotename:"+a.emotes[i].Anim, btn, label, hoverNamesDelay)
+			c.TooltipAfterDelay("favemotename:"+a.activeScreen().emotes[i].Anim, btn, label, hoverNamesDelay)
 		}
 	}
 }
@@ -141,18 +141,18 @@ func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
 		*pressed = false
 		r := a.favBoxRect(w, h)
-		a.favBoxDragging = true
-		a.favBoxGrabDX, a.favBoxGrabDY = c.mouseX-r.X, c.mouseY-r.Y
+		a.activeScreen().favBoxDragging = true
+		a.activeScreen().favBoxGrabDX, a.activeScreen().favBoxGrabDY = c.mouseX-r.X, c.mouseY-r.Y
 	}
 	if !c.mouseDown {
-		a.favBoxDragging = false
+		a.activeScreen().favBoxDragging = false
 	}
-	if a.favBoxDragging {
-		a.favBoxX, a.favBoxY = c.mouseX-a.favBoxGrabDX, c.mouseY-a.favBoxGrabDY
-		a.favBoxPlaced = true
+	if a.activeScreen().favBoxDragging {
+		a.activeScreen().favBoxX, a.activeScreen().favBoxY = c.mouseX-a.activeScreen().favBoxGrabDX, c.mouseY-a.activeScreen().favBoxGrabDY
+		a.activeScreen().favBoxPlaced = true
 		if !a.siblingMagnetOff() && len(a.panelMagnetRects) > 0 { // M3: piece-to-piece magnet
 			r := a.favBoxRect(w, h)
-			a.favBoxX, a.favBoxY, a.alignGuides = snapRectToSiblings(r, a.panelMagnetRects, w, h, a.alignGuides)
+			a.activeScreen().favBoxX, a.activeScreen().favBoxY, a.alignGuides = snapRectToSiblings(r, a.panelMagnetRects, w, h, a.alignGuides)
 		}
 	}
 }

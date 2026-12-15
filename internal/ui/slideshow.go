@@ -18,7 +18,7 @@ func (a *App) updateSlideshow(phase courtroom.MessagePhase) {
 		a.slideBG = "" // off, or a message is on stage: show the real scene
 		return
 	}
-	names := a.bgPick.server // the server's discovered background list
+	names := a.activeScreen().bgPick.server // the server's discovered background list
 	if len(names) == 0 {
 		a.ensureBgList() // kick discovery once; Frame's pollBgList drains it
 		a.slideBG = ""
@@ -31,7 +31,7 @@ func (a *App) updateSlideshow(phase courtroom.MessagePhase) {
 	if a.slideIdx >= len(names) {
 		a.slideIdx = 0
 	}
-	a.slideBG = a.urls.Background(names[a.slideIdx], bgThumbPart)
+	a.slideBG = a.activeState().urls.Background(names[a.slideIdx], bgThumbPart)
 	a.slideAt = a.now()
 	a.slideIdx = (a.slideIdx + 1) % len(names)
 	// Low priority so it never competes with live assets.
@@ -46,9 +46,9 @@ func (a *App) renderScene() *scene.Scene {
 		return &a.replayRoom.Scene
 	}
 	if a.slideBG == "" {
-		return &a.room.Scene
+		return &a.activeState().room.Scene
 	}
-	a.slideScene = a.room.Scene // shallow copy: slices shared, render is read-only
+	a.slideScene = a.activeState().room.Scene // shallow copy: slices shared, render is read-only
 	a.slideScene.BackgroundBase = a.slideBG
 	a.slideScene.ShowDesk = false
 	return &a.slideScene

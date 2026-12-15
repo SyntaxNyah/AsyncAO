@@ -13,7 +13,7 @@ import (
 
 // refreshICPhraseKeys re-reads the binds into the lookup cache, on connect and bind edits only.
 func (a *App) refreshICPhraseKeys() {
-	a.icPhraseKeys = a.d.Prefs.Load().ICPhraseBinds()
+	a.activeScreen().icPhraseKeys = a.d.Prefs.Load().ICPhraseBinds()
 }
 
 // handleICPhraseKeys sends the phrase bound to Alt+<key>, returning true when it consumed the key so character and
@@ -23,8 +23,8 @@ func (a *App) handleICPhraseKeys() bool {
 	if k == 0 {
 		return false
 	}
-	phrase, ok := a.icPhraseKeys[strings.ToLower(sdl.GetKeyName(k))]
-	if !ok || a.sess == nil {
+	phrase, ok := a.activeScreen().icPhraseKeys[strings.ToLower(sdl.GetKeyName(k))]
+	if !ok || a.activeState().sess == nil {
 		return false
 	}
 	a.sendICPhrase(phrase)
@@ -34,32 +34,32 @@ func (a *App) handleICPhraseKeys() bool {
 // sendICPhrase sends a line through the normal IC path, restoring the draft afterwards.
 // The phrase is the pending-echo snapshot, so its echo can't clear the restored draft.
 func (a *App) sendICPhrase(phrase string) {
-	if a.sess == nil || a.sess.MyCharID < 0 || strings.TrimSpace(phrase) == "" {
+	if a.activeState().sess == nil || a.activeState().sess.MyCharID < 0 || strings.TrimSpace(phrase) == "" {
 		return
 	}
-	draft := a.icInput
-	a.icInput = phrase
+	draft := a.draftRef().IC
+	a.draftRef().IC = phrase
 	a.sendIC()
-	a.icInput = draft
+	a.draftRef().IC = draft
 }
 
 // pollICPhraseBind completes an armed key capture; it runs every frame so it works while Settings is up.
 func (a *App) pollICPhraseBind() {
-	if a.icPhraseBindFor == "" {
+	if a.activeScreen().icPhraseBindFor == "" {
 		return
 	}
 	c := a.ctx
 	if c.escPressed {
-		a.icPhraseBindFor = ""
+		a.activeScreen().icPhraseBindFor = ""
 		return
 	}
 	if c.keyPressed == 0 {
 		return
 	}
 	key := strings.ToLower(sdl.GetKeyName(c.keyPressed))
-	a.d.Prefs.SetICPhraseKey(key, a.icPhraseBindFor)
-	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.icPhraseBindFor))
-	a.icPhraseBindFor = ""
+	a.d.Prefs.SetICPhraseKey(key, a.activeScreen().icPhraseBindFor)
+	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.activeScreen().icPhraseBindFor))
+	a.activeScreen().icPhraseBindFor = ""
 	a.refreshICPhraseKeys()
 }
 
@@ -88,12 +88,12 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 
 	settings.icPhrase, _ = c.TextField("icphrase", sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
 	keyLabel := "Bind key"
-	if a.icPhraseBindFor != "" {
+	if a.activeScreen().icPhraseBindFor != "" {
 		keyLabel = "press..."
 	}
 	if c.Button(sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
 		if p := strings.TrimSpace(settings.icPhrase); p != "" {
-			a.icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
+			a.activeScreen().icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
 			a.ctx.focusID = ""
 			settings.icPhrase = ""
 			settings.statusLine = "Press a key to bind that IC phrase (Esc cancels)."

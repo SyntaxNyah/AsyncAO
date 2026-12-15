@@ -126,16 +126,13 @@ func (a *App) msgEntries() []msgEntry {
 		}
 	}
 	seen := map[string]bool{}
-	threads := make([]string, 0, len(a.pmThreads))
-	for k := range a.pmThreads {
-		threads = append(threads, k)
-	}
+	threads := a.logs().PMThreads()
 	sort.Strings(threads)
 	for _, k := range threads {
 		seen[k] = true
 		out = append(out, msgEntry{label: k, name: k})
 	}
-	if a.room != nil {
+	if a.activeState().room != nil {
 		roster, me, area := a.rosterView(), strconv.Itoa(a.myUID()), a.myAreaName()
 		for i := range roster {
 			name := strings.TrimSpace(roster[i].name)
@@ -318,7 +315,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 	y += 16
 	c.LabelClipped(box.X, y, box.W-8, "Group chat needs AsyncAO. Other clients get the invite and the messages as ordinary PMs.", ColTierYellow)
 	y += 18
-	if a.room == nil {
+	if a.activeState().room == nil {
 		return
 	}
 	// Inviting rides /pm; AsyncAO clients get the rich invite, others a readable PM.
@@ -380,14 +377,14 @@ func (a *App) drawMsgThreadBody(box sdl.Rect) {
 	}
 	c := a.ctx
 	c.Border(box, ColPanelHi)
-	lines := a.pmThreads[strings.ToLower(strings.TrimSpace(a.msgSel))]
+	lines := a.logs().PM(strings.ToLower(strings.TrimSpace(a.msgSel)))
 	partnerChar := a.rosterCharByName(a.msgSel)
 	a.drawChatBubbles(box, len(lines), func(i int) (string, string, bool, string, time.Time) {
 		ln := &lines[i]
-		if ln.fromMe {
-			return "You", ln.text, true, "", ln.at
+		if ln.FromMe {
+			return "You", ln.Text, true, "", ln.At
 		}
-		return a.msgSel, ln.text, false, partnerChar, ln.at
+		return a.msgSel, ln.Text, false, partnerChar, ln.At
 	})
 }
 
@@ -395,18 +392,32 @@ func (a *App) drawMsgThreadBody(box sdl.Rect) {
 // it into the local thread. The partner's live UID comes from the roster; without one it falls back to the name.
 func (a *App) sendDirectMessage(target, text string) {
 	text = strings.TrimSpace(text)
-	if text == "" || target == "" || a.sess == nil {
+	if text == "" || target == "" || a.activeState().sess == nil {
 		return
+	}
+	body := text + courtroom.WireMessage{Kind: courtroom.MsgDM}.EncodeMarker()
+	if t, commit := a.tabForSendState(a.activeState()); t != nil {
+		origName := t.Draft.OOCName
+		if strings.TrimSpace(t.Draft.OOCName) == "" {
+			t.Draft.OOCName = a.oocNameOrDefault()
+		}
+		t.Draft.PMTarget = target
+		t.Draft.PM = body
+		sent := t.SendPM()
+		commit()
+		a.draftRef().OOCName = origName
+		if sent {
+			return
+		}
 	}
 	id := a.rosterUIDFor(target)
 	if id == "" {
 		id = target
 	}
-	body := text + courtroom.WireMessage{Kind: courtroom.MsgDM}.EncodeMarker()
 	if uid, err := strconv.Atoi(id); err == nil {
-		a.sess.SendOOC(a.oocNameOrDefault(), courtroom.PMCommand([]int{uid}, body))
+		a.activeState().sess.SendOOC(a.oocNameOrDefault(), courtroom.PMCommand([]int{uid}, body))
 	} else {
-		a.sess.SendOOC(a.oocNameOrDefault(), "/pm "+id+" "+body)
+		a.activeState().sess.SendOOC(a.oocNameOrDefault(), "/pm "+id+" "+body)
 	}
 	a.pmAppend(target, true, text)
 }

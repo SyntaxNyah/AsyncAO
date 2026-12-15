@@ -560,5 +560,5 @@ func (a *App) pickBrowsedFile(path string) {
 
 // setEvidenceImageFromMergedPath fills the Image-file field from a merged-browse pick (see evidenceRelFromMerged).
 func (a *App) setEvidenceImageFromMergedPath(path string) {
-	a.evidImage = evidenceRelFromMerged(path)
+	a.activeScreen().evidImage = evidenceRelFromMerged(path)
 }

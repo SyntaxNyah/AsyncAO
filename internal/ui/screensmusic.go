@@ -21,25 +21,26 @@ type musicFilterKey struct {
 // refreshMusicFilter recomputes the matching track indices when the query or list identity changes. It matches the raw
 // entry: MusicDisplayName only slices, so the display is a substring, and a directory ("songs/") stays findable.
 func (a *App) refreshMusicFilter(query string) {
-	n := len(a.sess.Music)
+	scr := a.activeScreen()
+	n := len(a.activeState().sess.Music)
 	key := musicFilterKey{q: query, n: n}
 	if n > 0 {
-		key.first, key.last = a.sess.Music[0], a.sess.Music[n-1]
+		key.first, key.last = a.activeState().sess.Music[0], a.activeState().sess.Music[n-1]
 	}
-	if key == a.musicFilterMemo {
+	if key == scr.musicFilterMemo {
 		return
 	}
-	a.musicFilterMemo = key
-	a.musicFiltered = a.musicFiltered[:0]
-	for i, track := range a.sess.Music {
+	scr.musicFilterMemo = key
+	scr.musicFiltered = scr.musicFiltered[:0]
+	for i, track := range a.activeState().sess.Music {
 		if strings.Contains(strings.ToLower(track), query) {
-			a.musicFiltered = append(a.musicFiltered, i)
+			scr.musicFiltered = append(scr.musicFiltered, i)
 		}
 	}
 }
 
 // musicRow is one row of the Music tab: a category header (a "==Category==" entry with no audio extension, see
-// courtroom.HasAudioExt) or a track, by original index into a.sess.Music.
+// courtroom.HasAudioExt) or a track, by original index into a.activeState().sess.Music.
 type musicRow struct {
 	ti     int
 	header bool
@@ -57,40 +58,41 @@ type musicGroupKey struct {
 // refreshMusicGroups rebuilds the Music tab's visible rows when its key changes. A search bypasses collapse state:
 // matches always show, with their header for context, and manual state resumes when the query clears.
 func (a *App) refreshMusicGroups(query string) {
-	n := len(a.sess.Music)
-	key := musicGroupKey{q: query, n: n, collapseGen: a.musicCollapseGen}
+	scr := a.activeScreen()
+	n := len(a.activeState().sess.Music)
+	key := musicGroupKey{q: query, n: n, collapseGen: scr.musicCollapseGen}
 	if n > 0 {
-		key.first, key.last = a.sess.Music[0], a.sess.Music[n-1]
+		key.first, key.last = a.activeState().sess.Music[0], a.activeState().sess.Music[n-1]
 	}
-	if key == a.musicGroupMemo && a.musicRows != nil {
+	if key == scr.musicGroupMemo && scr.musicRows != nil {
 		return
 	}
-	a.musicGroupMemo = key
-	a.musicRows = a.musicRows[:0]
+	scr.musicGroupMemo = key
+	scr.musicRows = scr.musicRows[:0]
 
 	if query == "" {
 		collapsed := false
-		for i, entry := range a.sess.Music {
+		for i, entry := range a.activeState().sess.Music {
 			if !courtroom.HasAudioExt(entry) {
-				collapsed = a.musicCollapsed[i]
-				a.musicRows = append(a.musicRows, musicRow{ti: i, header: true})
+				collapsed = scr.musicCollapsed[i]
+				scr.musicRows = append(scr.musicRows, musicRow{ti: i, header: true})
 				continue
 			}
 			if collapsed {
 				continue
 			}
-			a.musicRows = append(a.musicRows, musicRow{ti: i})
+			scr.musicRows = append(scr.musicRows, musicRow{ti: i})
 		}
 		return
 	}
 
 	pendingHeader, headerShown := -1, false
-	for i, entry := range a.sess.Music {
+	for i, entry := range a.activeState().sess.Music {
 		if !courtroom.HasAudioExt(entry) {
 			pendingHeader = i
 			headerShown = strings.Contains(strings.ToLower(entry), query)
 			if headerShown {
-				a.musicRows = append(a.musicRows, musicRow{ti: i, header: true})
+				scr.musicRows = append(scr.musicRows, musicRow{ti: i, header: true})
 			}
 			continue
 		}
@@ -98,32 +100,33 @@ func (a *App) refreshMusicGroups(query string) {
 			continue
 		}
 		if pendingHeader >= 0 && !headerShown {
-			a.musicRows = append(a.musicRows, musicRow{ti: pendingHeader, header: true})
+			scr.musicRows = append(scr.musicRows, musicRow{ti: pendingHeader, header: true})
 			headerShown = true
 		}
-		a.musicRows = append(a.musicRows, musicRow{ti: i})
+		scr.musicRows = append(scr.musicRows, musicRow{ti: i})
 	}
 }
 
 // setAllMusicCollapsed sets every header's fold state and bumps musicCollapseGen once, not once per category.
 func (a *App) setAllMusicCollapsed(collapsed bool) {
+	scr := a.activeScreen()
 	if !collapsed {
-		if len(a.musicCollapsed) == 0 {
+		if len(scr.musicCollapsed) == 0 {
 			return // already all-expanded (the default, empty-map state) — no-op
 		}
-		a.musicCollapsed = nil
-		a.musicCollapseGen++
+		scr.musicCollapsed = nil
+		scr.musicCollapseGen++
 		return
 	}
-	if a.musicCollapsed == nil {
-		a.musicCollapsed = make(map[int]bool)
+	if scr.musicCollapsed == nil {
+		scr.musicCollapsed = make(map[int]bool)
 	}
-	for i, entry := range a.sess.Music {
+	for i, entry := range a.activeState().sess.Music {
 		if !courtroom.HasAudioExt(entry) {
-			a.musicCollapsed[i] = true
+			scr.musicCollapsed[i] = true
 		}
 	}
-	a.musicCollapseGen++
+	scr.musicCollapseGen++
 }
 
 // areaFilterKey memoizes the areas filter like musicFilterKey. Not keyed on AreaInfo: it changes on every area packet
@@ -134,27 +137,28 @@ type areaFilterKey struct {
 	first, last string
 }
 
-// refreshAreaFilter returns matching original indices into a.sess.Areas, which parallels a.sess.AreaInfo; memoized like
+// refreshAreaFilter returns matching original indices into a.activeState().sess.Areas, which parallels a.activeState().sess.AreaInfo; memoized like
 // refreshMusicFilter.
 // slot names the query source (areaQuerySlotOwn/Themed), not the drawer: panels reading one box share an entry, and two
 // boxes can't evict each other.
 func (a *App) refreshAreaFilter(query string, slot int) []int {
-	n := len(a.sess.Areas)
+	scr := a.activeScreen()
+	n := len(a.activeState().sess.Areas)
 	key := areaFilterKey{q: query, n: n}
 	if n > 0 {
-		key.first, key.last = a.sess.Areas[0], a.sess.Areas[n-1]
+		key.first, key.last = a.activeState().sess.Areas[0], a.activeState().sess.Areas[n-1]
 	}
-	if key == a.areaFilterMemo[slot] {
-		return a.areaFiltered[slot]
+	if key == scr.areaFilterMemo[slot] {
+		return scr.areaFiltered[slot]
 	}
-	a.areaFilterMemo[slot] = key
-	out := a.areaFiltered[slot][:0]
-	for i, area := range a.sess.Areas {
+	scr.areaFilterMemo[slot] = key
+	out := scr.areaFiltered[slot][:0]
+	for i, area := range a.activeState().sess.Areas {
 		if strings.Contains(strings.ToLower(area), query) {
 			out = append(out, i)
 		}
 	}
-	a.areaFiltered[slot] = out
+	scr.areaFiltered[slot] = out
 	return out
 }
 
@@ -195,7 +199,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 	c.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), ColTextDim)
 	if int(nr) != rate {
 		a.d.Prefs.SetBlipTyping(int(nr), onSpaces)
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 }
 
@@ -203,6 +207,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 // the Volume toggle.
 func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExternal bool) {
 	c := a.ctx
+	scr := a.activeScreen()
 	if a.musicPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.musicPct = a.logPct
 	}
@@ -213,28 +218,28 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	a.zoomWheel(r, &a.musicPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	// volMode is forced false, not just its control hidden: musicVolMode persists, so a user who left it on and applied
 	// a theme would open to a volume view with no way out.
-	volMode := a.musicVolMode && !themed
+	volMode := scr.musicVolMode && !themed
 	// nowPlayingExternal means the theme's music_display plate already painted the name (courtroom.cpp:171), so only
 	// the readout is dropped, not the row.
 	now := ""
-	if a.room != nil {
-		now = a.room.Scene.MusicTrack
+	if a.activeState().room != nil {
+		now = a.activeState().room.Scene.MusicTrack
 	}
 	nowLabel := musicNothingPlaying
 	if now != "" {
 		// The short name, matching the list rows and the IC "has played a song" line (AO2 list_music).
-		nowLabel = a.musicNowLabel.text(now)
+		nowLabel = a.activeScreen().musicNowLabel.text(now)
 	}
 	// The search row is dropped whole when the theme declared music_search or the volume view replaced the track list.
 	hideSearchRow := searchExternal || volMode
-	total := len(a.sess.Music)
+	total := len(a.activeState().sess.Music)
 	// The plan needs the count's width before the field draws, but the field returns this frame's text, so measure with
 	// last frame's outcome and evaluate the live query after the draw. Otherwise results trail typing by a frame.
 	prevShown := total
-	if strings.TrimSpace(a.musicSearch) != "" {
-		prevShown = len(a.musicFiltered)
+	if strings.TrimSpace(scr.musicSearch) != "" {
+		prevShown = len(scr.musicFiltered)
 	}
-	plan := planMusicHeader(r, nowLabel, a.musicCount.text(prevShown, total), hideSearchRow, nowPlayingExternal, c.TextWidth)
+	plan := planMusicHeader(r, nowLabel, scr.musicCount.text(prevShown, total), hideSearchRow, nowPlayingExternal, c.TextWidth)
 
 	if br, ok := plan.rect(musicItemStop); ok {
 		if a.musicIconButton(br, iconStop, "Stop the current song (also the M hotkey)") {
@@ -277,17 +282,17 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the
 	// plan then skips this row.
 	if br, ok := plan.rect(musicItemSearch); ok {
-		a.musicSearch, _ = c.TextField("musicsearch", sdl.Rect{X: br.X, Y: br.Y, W: br.W, H: fieldH}, a.musicSearch, "Search music…  (Ctrl+wheel resizes)")
+		scr.musicSearch, _ = c.TextField("musicsearch", sdl.Rect{X: br.X, Y: br.Y, W: br.W, H: fieldH}, scr.musicSearch, "Search music…  (Ctrl+wheel resizes)")
 	}
 	// After the field, so the filter, count and rows all use the text typed this frame.
-	query := strings.ToLower(strings.TrimSpace(a.musicSearch))
+	query := strings.ToLower(strings.TrimSpace(scr.musicSearch))
 	shown := total
 	if query != "" {
 		a.refreshMusicFilter(query)
-		shown = len(a.musicFiltered)
+		shown = len(scr.musicFiltered)
 	}
 	if br, ok := plan.rect(musicItemCount); ok {
-		c.Label(br.X, br.Y+plStripLabelOffY, a.musicCount.text(shown, total), ColTextDim)
+		c.Label(br.X, br.Y+plStripLabelOffY, scr.musicCount.text(shown, total), ColTextDim)
 	}
 	r.Y += plan.h
 	r.H -= plan.h
@@ -297,7 +302,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	}
 
 	if !c.ctrlHeld { // ctrl+wheel resizes text (musicPct), never scrolls
-		a.musicScroll -= c.WheelIn(r) * scrollStepPx
+		scr.musicScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	// The theme's "music_list" size and family, folded with the music zoom.
 	font := a.elemFont(elemMusicList, a.musicPct)
@@ -307,40 +312,40 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	trackInk := a.elemInkOr(elemMusicList, themed, ColText)
 	lineH := int32(font.Height()) + 10
 	a.refreshMusicGroups(query) // grouped + (search: auto-expanded) row layout — cached, see screens.go
-	rows := a.musicRows
+	rows := scr.musicRows
 	contentH := int32(len(rows)) * lineH
 	bar := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	a.musicScroll = c.VScrollbar("musicscroll", bar, a.musicScroll, contentH, r.H)
+	scr.musicScroll = c.VScrollbar("musicscroll", bar, scr.musicScroll, contentH, r.H)
 	clipPrev, clipHad := c.pushClip(r) // partial top/bottom row stays inside the panel
 	defer c.popClip(clipPrev, clipHad)
-	y := r.Y - a.musicScroll
+	y := r.Y - scr.musicScroll
 	for _, mr := range rows {
 		if y > r.Y+r.H {
 			break
 		}
-		if y >= r.Y-lineH && mr.ti >= 0 && mr.ti < len(a.sess.Music) {
-			entry := a.sess.Music[mr.ti]
+		if y >= r.Y-lineH && mr.ti >= 0 && mr.ti < len(a.activeState().sess.Music) {
+			entry := a.activeState().sess.Music[mr.ti]
 			row := sdl.Rect{X: r.X, Y: y, W: r.W - scrollBarW - scrollBarGap, H: lineH - 4}
 			hover := c.hovering(row)
 			if mr.header {
 				c.Fill(row, ColPanelHi) // section header, like drawJukeGroupHeader (music_history.go)
 				// ASCII fold marker: LogFont's primary face isn't guaranteed to cover Geometric Shapes.
 				glyph := "[-] " // expanded
-				if a.musicCollapsed[mr.ti] {
+				if scr.musicCollapsed[mr.ti] {
 					glyph = "[+] " // collapsed
 				}
 				header := glyph + musicCategoryLabel(entry)
 				c.LabelClippedFontWeight(font, r.X+4, y+4, row.W-8, header, ColAccent, musicBold)
 				if c.ClickedIn(row) { // toggle just this category, not a track request
-					if a.musicCollapsed == nil {
-						a.musicCollapsed = make(map[int]bool)
+					if scr.musicCollapsed == nil {
+						scr.musicCollapsed = make(map[int]bool)
 					}
-					if a.musicCollapsed[mr.ti] {
-						delete(a.musicCollapsed, mr.ti)
+					if scr.musicCollapsed[mr.ti] {
+						delete(scr.musicCollapsed, mr.ti)
 					} else {
-						a.musicCollapsed[mr.ti] = true
+						scr.musicCollapsed[mr.ti] = true
 					}
-					a.musicCollapseGen++
+					scr.musicCollapseGen++
 				}
 			} else {
 				if hover {

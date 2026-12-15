@@ -302,10 +302,10 @@ func TestMsChatlogIsTheDebugLog(t *testing.T) {
 // (:5203). It names what you are looking at, not what clicking will do.
 //
 // It also pins the zero value. debugOOC is stored inverted from AO2's server_ooc
-// precisely so a fresh sessionState needs no seeding — a default-true field that
+// precisely so a fresh tabScreen needs no seeding — a default-true field that
 // resetSessionState forgets is a standing bug class in this package.
 func TestOOCToggleLabelNamesTheVisiblePanel(t *testing.T) {
-	var s sessionState
+	var s tabScreen
 	if got := s.oocToggleLabel(); got != "Server" {
 		t.Errorf("a fresh session must open on server chat and read %q, got %q", "Server", got)
 	}
@@ -318,8 +318,8 @@ func TestOOCToggleLabelNamesTheVisiblePanel(t *testing.T) {
 // TestEmoteDropdownRowIndexIsTheEmoteIndex pins the invariant that makes the
 // dropdown safe to wire straight into selectEmote: row N must BE emote N.
 //
-// The list is built from a.emotes, and the tempting "improvement" is to build it
-// from a.emoteVisible instead so favourites filtering applies. That would be
+// The list is built from a.activeScreen().emotes, and the tempting "improvement" is to build it
+// from a.activeScreen().emoteVisible instead so favourites filtering applies. That would be
 // silently wrong in the worst way — the dropdown would keep showing sensible
 // labels while every pick selected a different emote — because selectEmote indexes
 // the unfiltered slice.
@@ -329,7 +329,7 @@ func TestOOCToggleLabelNamesTheVisiblePanel(t *testing.T) {
 // is deliberately NOT AO2's — see the comment at ensureEmoteChoices.
 func TestEmoteDropdownRowIndexIsTheEmoteIndex(t *testing.T) {
 	a := testTabApp(t)
-	a.emotes = []courtroom.Emote{
+	a.activeScreen().emotes = []courtroom.Emote{
 		{Comment: "normal", Anim: "normal"},
 		{Comment: "", Anim: "pointing"}, // no comment: falls back to the anim name
 		{Comment: "thinking", Anim: "think"},
@@ -337,22 +337,22 @@ func TestEmoteDropdownRowIndexIsTheEmoteIndex(t *testing.T) {
 	a.ensureEmoteChoices()
 
 	want := []string{"1: normal", "2: pointing", "3: thinking"}
-	if len(a.emoteChoices) != len(want) {
+	if len(a.activeScreen().emoteChoices) != len(want) {
 		t.Fatalf("built %d rows %v, want %d — a filtered list would desync row index from emote index",
-			len(a.emoteChoices), a.emoteChoices, len(want))
+			len(a.activeScreen().emoteChoices), a.activeScreen().emoteChoices, len(want))
 	}
 	for i, w := range want {
-		if a.emoteChoices[i] != w {
-			t.Errorf("row %d = %q, want %q", i, a.emoteChoices[i], w)
+		if a.activeScreen().emoteChoices[i] != w {
+			t.Errorf("row %d = %q, want %q", i, a.activeScreen().emoteChoices[i], w)
 		}
 	}
 
 	// The guard must rebuild when the emote COUNT changes (an iniswap to a
 	// character with a different sheet), not just when the name does.
-	a.emotes = a.emotes[:2]
+	a.activeScreen().emotes = a.activeScreen().emotes[:2]
 	a.ensureEmoteChoices()
-	if len(a.emoteChoices) != 2 {
-		t.Errorf("a shorter emote list must rebuild the rows, got %d", len(a.emoteChoices))
+	if len(a.activeScreen().emoteChoices) != 2 {
+		t.Errorf("a shorter emote list must rebuild the rows, got %d", len(a.activeScreen().emoteChoices))
 	}
 }
 
@@ -361,7 +361,7 @@ func TestEmoteDropdownRowIndexIsTheEmoteIndex(t *testing.T) {
 // strings per frame forever on the zero-allocation render path.
 func TestEnsureEmoteChoicesIsAllocFreeWhenSettled(t *testing.T) {
 	a := testTabApp(t)
-	a.emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal"}, {Comment: "point", Anim: "point"}}
+	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal"}, {Comment: "point", Anim: "point"}}
 	a.ensureEmoteChoices() // prime
 
 	if n := testing.AllocsPerRun(100, func() { a.ensureEmoteChoices() }); n != 0 {

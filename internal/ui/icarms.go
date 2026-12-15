@@ -24,11 +24,11 @@ import (
 // unconditionally, as canon does (courtroom.cpp:6173 calls setCurrentIndex(0) without checking), so un-arming also
 // drops an unrelated effect. The two states must stay exact inverses so arm and disarm round-trip.
 func (a *App) toggleRealization() {
-	a.icRealize = !a.icRealize
-	if a.icRealize {
+	a.draftRef().ICRealize = !a.draftRef().ICRealize
+	if a.draftRef().ICRealize {
 		a.selectOverlayEffectByName(courtroomRealizationEffectName)
 	} else {
-		a.overlayChoiceIdx = 0
+		a.draftRef().OverlayChoice = 0
 	}
 	a.bounceFocusToIC() // :6178 focus_ic_input
 }
@@ -45,10 +45,10 @@ func (a *App) toggleRealization() {
 // objection_state at courtroom.cpp:2136-2147 and cleared at :2327. The "reset the other three" arms need no code:
 // one int cannot hold two states.
 func (a *App) toggleShout(mod int) {
-	if a.icShout == mod {
-		a.icShout = 0 // clicking the armed shout disarms it (:6050-6054)
+	if a.draftRef().ICShout == mod {
+		a.draftRef().ICShout = 0 // clicking the armed shout disarms it (:6050-6054)
 	} else {
-		a.icShout = mod
+		a.draftRef().ICShout = mod
 	}
 	a.bounceFocusToIC() // :6065 / :6085 / :6105 / :6125 focus_ic_input
 }
@@ -56,7 +56,7 @@ func (a *App) toggleShout(mod int) {
 // toggleScreenshake is on_screenshake_clicked (courtroom.cpp:6181-6196). Unlike realization it doesn't touch the
 // effects dropdown (the shake derives from the wire flag alone), so it is the boolean plus the focus bounce.
 func (a *App) toggleScreenshake() {
-	a.icShake = !a.icShake
+	a.draftRef().ICShake = !a.draftRef().ICShake
 	a.bounceFocusToIC()
 }
 
@@ -88,7 +88,7 @@ func (a *App) drawArmedOverlay(r sdl.Rect, armed bool) {
 func (a *App) selectOverlayEffectByName(name string) {
 	for i, choice := range a.overlayChoices() {
 		if strings.EqualFold(strings.TrimSpace(choice), name) {
-			a.overlayChoiceIdx = i
+			a.draftRef().OverlayChoice = i
 			return
 		}
 	}

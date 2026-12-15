@@ -99,8 +99,8 @@ func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sd
 func TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus(t *testing.T) {
 	a, ct, rect, cleanup := arupPixelFixture(t, 300, 24)
 	defer cleanup()
-	a.curArea = "Lobby"
-	a.sess = &courtroom.Session{
+	a.activeState().curArea = "Lobby"
+	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Lobby"},
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}},
 	}
@@ -114,7 +114,7 @@ func TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus(t *testing.T) {
 			"must still show the room's name and server id")
 	}
 
-	a.sess.AreaInfo[0].Status = "LOOKING-FOR-PLAYERS"
+	a.activeState().sess.AreaInfo[0].Status = "LOOKING-FOR-PLAYERS"
 	lit, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) { a.drawCurrentAreaStatusStrip(rect) })
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
@@ -125,7 +125,7 @@ func TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus(t *testing.T) {
 	}
 	if bytes.Equal(identity.Pix, lit.Pix) {
 		t.Fatal("drawCurrentAreaStatusStrip painted identical pixels after an ARUP-only status change — " +
-			"it must read a.sess.AreaInfo live on every call")
+			"it must read a.activeState().sess.AreaInfo live on every call")
 	}
 }
 
@@ -134,7 +134,7 @@ func TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus(t *testing.T) {
 // rosterStamp()/areaListAt, NOT on any ARUP generation counter, so an
 // ARUP-only update (session.go's ARUP case: a mod locks an area, nobody
 // joins or leaves) must still change what drawAreaHeaderRow paints — it can
-// only do that by reading a.sess.AreaInfo LIVE, every call, never from a
+// only do that by reading a.activeState().sess.AreaInfo LIVE, every call, never from a
 // value baked into the cached rosterRow.
 //
 // Driven through the REAL production calls (playerRosterRows,
@@ -142,14 +142,14 @@ func TestDrawCurrentAreaStatusStripShowsAreaIDAndARUPStatus(t *testing.T) {
 func TestDrawAreaHeaderRowReadsARUPStatusLive(t *testing.T) {
 	a, ct, rect, cleanup := arupPixelFixture(t, 400, 30)
 	defer cleanup()
-	a.rosterLegacy = true
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().rosterLegacy = true
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "0", name: "phoenix", area: "Lobby"},
 		{uid: "1", name: "maya", area: "Courtroom"},
 	}
-	a.areaListAt = time.Now()
-	a.playerSort = playerSortUID
-	a.sess = &courtroom.Session{
+	a.activeScreen().areaListAt = time.Now()
+	a.activeScreen().playerSort = playerSortUID
+	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Lobby", "Courtroom"},
 		AreaInfo: []courtroom.AreaInfo{{Players: 1}, {Players: 1}},
 	}
@@ -186,9 +186,9 @@ func TestDrawAreaHeaderRowReadsARUPStatusLive(t *testing.T) {
 	}
 
 	// The ARUP-only update: mutate AreaInfo in place exactly as session.go's
-	// ARUP handler does. Deliberately does NOT touch a.areaListAt or add/remove
+	// ARUP handler does. Deliberately does NOT touch a.activeScreen().areaListAt or add/remove
 	// a player — the roster snapshot the memo keys on is untouched.
-	a.sess.AreaInfo[0].Status = "CASING"
+	a.activeState().sess.AreaInfo[0].Status = "CASING"
 
 	rows2 := a.playerRosterRows("")
 	hr2, ok := lobbyHeader(rows2)
@@ -206,6 +206,6 @@ func TestDrawAreaHeaderRowReadsARUPStatusLive(t *testing.T) {
 	}
 	if bytes.Equal(render1.Pix, render2.Pix) {
 		t.Fatal("drawAreaHeaderRow painted identical pixels after an ARUP-only status change — it must read " +
-			"a.sess.AreaInfo LIVE (via areaInfoByName) on every call, not from anything cached at roster-build time")
+			"a.activeState().sess.AreaInfo LIVE (via areaInfoByName) on every call, not from anything cached at roster-build time")
 	}
 }

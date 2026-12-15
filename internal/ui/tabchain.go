@@ -36,7 +36,7 @@ func tabRank(id string) int {
 
 // orderTabChain rewrites seq in place so its chat fields form one block in role order, starting where the first was;
 // non-chat fields between them slide just after the block. Draw order breaks ties within a role: the Legacy layout can
-// draw two OOC inputs editing a.oocInput, and the first wins. Idempotent, because BeginFrame may cycle several times
+// draw two OOC inputs editing the OOC draft, and the first wins. Idempotent, because BeginFrame may cycle several times
 // against the same fieldSeq.
 func orderTabChain(seq []string) {
 	first, last, n := -1, -1, 0

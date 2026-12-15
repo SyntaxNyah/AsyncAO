@@ -16,7 +16,7 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	a := testTabApp(t)
 	a.tabs = []*courtTab{tab}
 	a.activeTab = 0
-	a.sessionState = s
+	a.tabs[0].state = s
 
 	a.openTabRename(0)
 	if a.tabRename != tab || a.ctx.focusID != tabRenameFieldID {
@@ -71,7 +71,6 @@ func TestTabRenameEscClosesModal(t *testing.T) {
 	a := testTabApp(t)
 	a.tabs = []*courtTab{{state: &sessionState{serverName: "Srv"}}}
 	a.activeTab = 0
-	a.sessionState = a.tabs[0].state
 	a.openTabRename(0)
 	if !a.closeTopOverlay() {
 		t.Fatal("Esc must close the rename modal")

@@ -44,8 +44,8 @@ type addedPlayer struct {
 
 // canAddPlayer reports whether this tab's server takes more players on one connection.
 func (a *App) canAddPlayer() bool {
-	return a.conn != nil && a.sess != nil && a.sess.Phase() == courtroom.PhaseReady &&
-		a.sess.Features.Has(protocol.FeatureSeveralPlayers)
+	return a.activeState().conn != nil && a.activeState().sess != nil && a.activeState().sess.Phase() == courtroom.PhaseReady &&
+		a.activeState().sess.Features.Has(protocol.FeatureSeveralPlayers)
 }
 
 // requestAddPlayer asks the server for one more player; the answer comes as an event.
@@ -56,7 +56,7 @@ func (a *App) requestAddPlayer() {
 	case a.tabsFull():
 		a.showWarning("No room for another tab — close one first.")
 	default:
-		if err := a.conn.AddPlayer(a.playerID); err != nil {
+		if err := a.activeState().conn.AddPlayer(a.activeState().playerID); err != nil {
 			a.showWarning("Couldn't ask for another player: " + err.Error())
 		}
 	}
@@ -115,10 +115,10 @@ func (a *App) openAddedPlayers() {
 		a.parkActive()
 		a.allocateTab()
 		a.resetSessionState()
-		a.serverName, a.serverKey = player.serverName, player.serverKey
+		a.activeState().serverName, a.activeState().serverKey = player.serverName, player.serverKey
 		a.loadServerSettings()
-		a.isAddedPlayer = true
-		a.autoLoginTried = true // the login belongs to the connection
+		a.activeState().isAddedPlayer = true
+		a.activeState().autoLoginTried = true // the login belongs to the connection
 		a.attachSession(player.conn, player.sess, player.player.ID)
 		a.rebuildAssetOrigin()
 	}
@@ -128,7 +128,7 @@ func (a *App) openAddedPlayers() {
 // senderFor is the send function of a session for player id on conn.
 func (a *App) senderFor(conn *connection.Connection, id connection.PlayerID) func(protocol.Packet) error {
 	return func(p protocol.Packet) error {
-		if conn == a.conn && id == a.playerID { // record only the ACTIVE tab's sends
+		if conn == a.activeState().conn && id == a.activeState().playerID { // record only the ACTIVE tab's sends
 			a.recordPacket(p, true)
 		}
 		return conn.Send(id, p)

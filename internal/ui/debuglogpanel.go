@@ -17,7 +17,7 @@ const (
 )
 
 // oocToggleLabel is what AO2 writes on the button: the panel now showing.
-func (s *sessionState) oocToggleLabel() string {
+func (s *tabScreen) oocToggleLabel() string {
 	if s.debugOOC {
 		return "Debug"
 	}
@@ -28,6 +28,7 @@ func (s *sessionState) oocToggleLabel() string {
 // only.
 func (a *App) drawThemedDebugLog(list sdl.Rect) {
 	c := a.ctx
+	scr := a.activeScreen()
 	if list.W <= 2*debugPanelPad || list.H <= 0 {
 		return
 	}
@@ -57,11 +58,11 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 		maxScroll = 0
 	}
 	if d := c.WheelIn(body); d != 0 {
-		a.debugOOCScroll -= d * scrollStepPx
+		scr.debugOOCScroll -= d * scrollStepPx
 	}
 	track := sdl.Rect{X: body.X + body.W - scrollBarW, Y: body.Y, W: scrollBarW, H: body.H}
-	a.debugOOCScroll = c.VScrollbar("debugoocscroll", track, a.debugOOCScroll, contentH, body.H)
-	a.debugOOCScroll = value.Clamp(a.debugOOCScroll, 0, maxScroll)
+	scr.debugOOCScroll = c.VScrollbar("debugoocscroll", track, scr.debugOOCScroll, contentH, body.H)
+	scr.debugOOCScroll = value.Clamp(scr.debugOOCScroll, 0, maxScroll)
 
 	if len(lines) == 0 {
 		// LabelClippedFont: the row pitch above is measured in the debug_log face.
@@ -70,7 +71,7 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 	}
 	// Clip so partly scrolled rows stop at the panel edge.
 	clipPrev, clipHad := c.pushClip(body)
-	y := body.Y - a.debugOOCScroll
+	y := body.Y - scr.debugOOCScroll
 	for _, e := range lines {
 		ln := e.text
 		if y+lineH > body.Y && y < body.Y+body.H { // skip rows scrolled out of view

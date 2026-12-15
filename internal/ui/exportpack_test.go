@@ -39,7 +39,7 @@ func TestExportPackConfirmFiresOnlyWhenThePackContributes(t *testing.T) {
 
 	dir := t.TempDir()
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
-	a.urls = courtroom.NewURLBuilder(origin)
+	a.activeState().urls = courtroom.NewURLBuilder(origin)
 	a.setSources(true, true, []string{dir})
 
 	// A scene using the packed character must be flagged...
@@ -61,7 +61,7 @@ func TestExportPackConfirmBlocksUntilAnswered(t *testing.T) {
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
 
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), false)
-	a.urls = courtroom.NewURLBuilder(origin)
+	a.activeState().urls = courtroom.NewURLBuilder(origin)
 	a.setSources(true, true, []string{dir})
 
 	scene := packScene(origin, "witch")

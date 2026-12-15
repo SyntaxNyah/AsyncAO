@@ -23,9 +23,9 @@ import (
 func sendICOnce(t *testing.T, a *App, line string) []protocol.Packet {
 	t.Helper()
 	var sent []protocol.Packet
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
-	a.sess.MyCharID = 7
-	a.icInput = line
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
+	a.activeState().sess.MyCharID = 7
+	a.draftRef().IC = line
 	a.sendIC()
 	return sent
 }
@@ -67,16 +67,16 @@ func TestSendBareInlineEffectObeysRateLimit(t *testing.T) {
 	a.d.Prefs.SetTiming(crawl, stay, rateLimitMs)
 
 	var sent []protocol.Packet
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
-	a.sess.MyCharID = 7
-	a.lastICSend = time.Time{} // no prior send: the first one must go through
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
+	a.activeState().sess.MyCharID = 7
+	a.activeState().lastICSend = time.Time{} // no prior send: the first one must go through
 
-	a.icInput = `\s`
+	a.draftRef().IC = `\s`
 	a.sendIC()
 	if len(sent) != 1 {
 		t.Fatalf("the first bare effect must send, got %d packets", len(sent))
 	}
-	a.icInput = `\s`
+	a.draftRef().IC = `\s`
 	a.sendIC() // immediately again — inside the window
 	if len(sent) != 1 {
 		t.Errorf("a bare effect inside the rate-limit window must be dropped, got %d packets", len(sent))
@@ -89,16 +89,16 @@ func TestSendBareInlineEffectObeysRateLimit(t *testing.T) {
 // transmitted text, so its bare-effect line arrives here as a literal "\f".
 func TestBareInlineEffectFromAnotherClient(t *testing.T) {
 	a := withSession(&App{})
-	a.room = newRoomForTest(t)
-	a.room.ScreenEffects, a.room.ReduceMotion = true, false
+	a.activeState().room = newRoomForTest(t)
+	a.activeState().room.ScreenEffects, a.activeState().room.ReduceMotion = true, false
 
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Edgeworth", `\f`)})
-	a.room.Update(20 * time.Millisecond)
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Edgeworth", `\f`)})
+	a.activeState().room.Update(20 * time.Millisecond)
 
-	if a.room.Scene.FlashLeft != scene.RealizationFlashDuration {
-		t.Errorf(`a foreign bare "\f" must flash, FlashLeft = %v`, a.room.Scene.FlashLeft)
+	if a.activeState().room.Scene.FlashLeft != scene.RealizationFlashDuration {
+		t.Errorf(`a foreign bare "\f" must flash, FlashLeft = %v`, a.activeState().room.Scene.FlashLeft)
 	}
-	if a.room.Scene.ShakeLeft != 0 {
-		t.Errorf(`a bare "\f" must not shake, ShakeLeft = %v`, a.room.Scene.ShakeLeft)
+	if a.activeState().room.Scene.ShakeLeft != 0 {
+		t.Errorf(`a bare "\f" must not shake, ShakeLeft = %v`, a.activeState().room.Scene.ShakeLeft)
 	}
 }

@@ -299,8 +299,8 @@ func TestICBarDropOrder(t *testing.T) {
 	// Widen the bar until every optional fits, then shrink one demand-band at a time.
 	full := base + int32(minICInputW) + (preW + 6) + (fxBtnW + 4) + (sfxDDW + 4)
 	cases := []struct {
-		name          string
-		barW          int32
+		name         string
+		barW         int32
 		pre, fx, sfx bool
 	}{
 		{"all fit", full, true, true, true},

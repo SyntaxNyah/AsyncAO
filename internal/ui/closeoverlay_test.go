@@ -20,11 +20,11 @@ func TestCloseTopOverlay(t *testing.T) {
 
 	// Priority: a confirm modal closes before a floating panel.
 	a.showMessages = true
-	a.banBoxKind = 1
+	a.activeScreen().banBoxKind = 1
 	if !a.closeTopOverlay() {
 		t.Fatal("should close the modal")
 	}
-	if a.banBoxKind != 0 {
+	if a.activeScreen().banBoxKind != 0 {
 		t.Error("ban confirm should close before the panel")
 	}
 	if !a.showMessages {
@@ -54,11 +54,11 @@ func TestCapturingKey(t *testing.T) {
 	if a.capturingKey() {
 		t.Fatal("fresh app should not be capturing a key (macroBind must default to -1)")
 	}
-	a.shownameBindFor = "Judge"
+	a.activeScreen().shownameBindFor = "Judge"
 	if !a.capturingKey() {
 		t.Error("an armed hotkey capture should report capturingKey")
 	}
-	a.shownameBindFor = ""
+	a.activeScreen().shownameBindFor = ""
 	a.macroBind = 0 // 0 = armed (slot 0)
 	if !a.capturingKey() {
 		t.Error("an armed macro capture should report capturingKey")

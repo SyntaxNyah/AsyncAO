@@ -41,7 +41,7 @@ func offsetFrame(a *App, val *int, mx, my int32, click bool, wheel int32) {
 	a.ctx.downX, a.ctx.downY = mx, my
 	a.ctx.clicked = click
 	a.ctx.wheelY = wheel
-	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", *val, &a.pairOffXText); next != *val {
+	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", *val, &a.activeScreen().pairOffXText); next != *val {
 		*val = next
 	}
 }
@@ -63,8 +63,8 @@ func TestOffsetControlWheelRefreshesFocusedBuffer(t *testing.T) {
 	if a.ctx.focusID != "pairoffx" {
 		t.Fatalf("wheeling must not blur, focusID=%q", a.ctx.focusID)
 	}
-	if want := "5"; a.pairOffXText != want {
-		t.Errorf("focused buffer must mirror the wheel edit, buf=%q want %q", a.pairOffXText, want)
+	if want := "5"; a.activeScreen().pairOffXText != want {
+		t.Errorf("focused buffer must mirror the wheel edit, buf=%q want %q", a.activeScreen().pairOffXText, want)
 	}
 }
 
@@ -79,8 +79,8 @@ func TestOffsetControlButtonEditShowsNextFrame(t *testing.T) {
 		t.Fatalf("+ must step the value, got %d want %d", val, offsetStep)
 	}
 	offsetFrame(a, &val, 300, 200, false, 0) // idle frame: unfocused mirror
-	if want := "5"; a.pairOffXText != want {
-		t.Errorf("buffer must show the button edit, buf=%q want %q", a.pairOffXText, want)
+	if want := "5"; a.activeScreen().pairOffXText != want {
+		t.Errorf("buffer must show the button edit, buf=%q want %q", a.activeScreen().pairOffXText, want)
 	}
 }
 
@@ -94,11 +94,11 @@ func TestOffsetControlTypingKeepsPartialInput(t *testing.T) {
 	a.ctx.BeginFrame(16 * time.Millisecond)
 	a.ctx.mouseX, a.ctx.mouseY = 120, 20
 	a.ctx.typed = "-" // like SDL text input would deliver
-	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", val, &a.pairOffXText); next != val {
+	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", val, &a.activeScreen().pairOffXText); next != val {
 		val = next
 	}
-	if a.pairOffXText != "0-" && a.pairOffXText != "-0" && a.pairOffXText != "-" {
-		t.Errorf("partial typed input must survive, buf=%q", a.pairOffXText)
+	if a.activeScreen().pairOffXText != "0-" && a.activeScreen().pairOffXText != "-0" && a.activeScreen().pairOffXText != "-" {
+		t.Errorf("partial typed input must survive, buf=%q", a.activeScreen().pairOffXText)
 	}
 	if val != 0 {
 		t.Errorf("an unparseable partial must not commit, val=%d", val)

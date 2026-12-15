@@ -21,9 +21,9 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	t.Cleanup(func() { _ = prefs.Close() })
 
 	a := withSession(&App{d: Deps{Prefs: prefs}, ctx: &Ctx{}})
-	a.emotePerPage = 9
-	a.emotes = []courtroom.Emote{{Comment: "normal"}}
-	a.emoteVisible = []int{0}
+	a.activeScreen().emotePerPage = 9
+	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal"}}
+	a.activeScreen().emoteVisible = []int{0}
 	a.ctx.keyPressed, a.ctx.altHeld = sdl.K_1, true
 
 	prefs.Update(func(
@@ -41,7 +41,7 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	if a.ctx.focusNext != "" {
 		t.Errorf("a disabled number row still picked an emote: focusNext = %q", a.ctx.focusNext)
 	}
-	if a.emoteIdx != 0 {
-		t.Errorf("a disabled number row changed the selection to %d", a.emoteIdx)
+	if a.draftRef().EmoteIdx != 0 {
+		t.Errorf("a disabled number row changed the selection to %d", a.draftRef().EmoteIdx)
 	}
 }

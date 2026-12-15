@@ -19,7 +19,7 @@ func TestTabChipShowsCharacterAndArea(t *testing.T) {
 	a := testTabApp(t)
 	a.tabs = []*courtTab{{state: activeState}, {state: bgState}, {state: bgState}}
 	a.activeTab = 0
-	a.sessionState = activeState
+	a.tabs[0].state = activeState
 
 	if got := a.tabChipLabel(0); got != "Srv · Phoenix · Lobby" {
 		t.Errorf("active chip = %q, want server, character and area", got)

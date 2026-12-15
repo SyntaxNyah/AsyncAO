@@ -13,8 +13,8 @@ import (
 // modal when reactivated (tabs.go, activateTab), so it can't boot the user off the tab they're viewing.
 // The tab's courtroom stays on screen frozen, with the IC/OOC log tail readable (the frozen pass is pointer-fenced,
 // so scrolling history is unavailable), under a modal offering Reconnect or Back to lobby.
-// Frozen means the network session is torn down (conn closed and nilled, music stopped) but a.sess and
-// a.room are kept so drawCourtroom keeps rendering the last scene. The pointer fence makes the courtroom pass
+// Frozen means the network session is torn down (conn closed and nilled, music stopped) but a.activeState().sess and
+// a.activeState().room are kept so drawCourtroom keeps rendering the last scene. The pointer fence makes the courtroom pass
 // click-proof and handleHotkeys short-circuits while the dialog is up. The non-blocking floating panels (Extras,
 // Pair, the pinned second-server client) draw after the fence lifts and stay live; a send into the closed conn
 // is harmless (recorded in sendErr), and the pinned client is a different server. handleTabBar is inert while the
@@ -114,26 +114,26 @@ const serverNoticeRemovedFallbackTitle = "The server closed your connection"
 func (a *App) freezeSessionUnderDialog(raw string) {
 	// Re-capture the reconnect target before nilling the conn, as Disconnect does: lastConn* is global and in a
 	// multi-tab session may hold whichever server connected most recently.
-	if a.conn != nil {
-		a.lastConnName, a.lastConnURL = a.serverName, a.serverKey
+	if a.activeState().conn != nil {
+		a.lastConnName, a.lastConnURL = a.activeState().serverName, a.activeState().serverKey
 	}
 	// Close any courtroom-owned confirm open at freeze time so it doesn't stack with this modal. confirmDisconnect
 	// and
 	// hidePrompt are moot after the drop. Not cleared: showQuitConfirm (a global choice) and pendingCloseTab (another
 	// tab's confirm).
-	a.confirmDisconnect = false
-	a.hidePrompt = ""
-	if a.conn != nil {
-		a.releaseConnectionPlayer(a.conn, a.playerID) // an added player leaves only itself; first player closes
+	a.activeScreen().confirmDisconnect = false
+	a.activeScreen().hidePrompt = ""
+	if a.activeState().conn != nil {
+		a.releaseConnectionPlayer(a.activeState().conn, a.activeState().playerID) // an added player leaves only itself; first player closes
 	}
-	a.conn = nil // dispatchConnection early-returns on a nil conn, so the room freezes
+	a.activeState().conn = nil // dispatchConnection early-returns on a nil conn, so the room freezes
 	if a.d.Audio != nil {
 		// The server's area music must not outlive the connection (as Disconnect does).
 		a.d.Audio.StopMusic()
 	}
 	a.musicPolicy().Stop()
 	// hiddenUntil is the zero value: the dialog is always visible immediately, so a drop never self-heals silently.
-	a.openDisconnectDialog(a.serverName, a.serverKey, raw, time.Time{})
+	a.openDisconnectDialog(a.activeState().serverName, a.activeState().serverKey, raw, time.Time{})
 }
 
 // handleInvoluntaryDrop is the shared tail every active-tab drop path runs once its reason is known:
@@ -143,22 +143,22 @@ func (a *App) handleInvoluntaryDrop(reason string) {
 	a.connErr = reason // set FIRST: it must survive whichever branch runs below
 	// A live courtroom freezes under the dialog instead of being torn down, the same end state a parked tab reaches
 	// via activateTab. No grace window (see freezeSessionUnderDialog); the dialog's Reconnect button is the action.
-	if !deliberate && a.room != nil && a.sess != nil && a.screen == ScreenCourtroom {
+	if !deliberate && a.activeState().room != nil && a.activeState().sess != nil && a.screen == ScreenCourtroom {
 		a.freezeSessionUnderDialog(reason)
 		return
 	}
 	// No room to freeze (char-select, already torn down) or a deliberate close: plain teardown to the lobby.
 	// A server that refuses during the handshake (locked down, IP whitelist) sends its instructions as the BD reason
-	// and closes with a.room == nil, so there is no frozen courtroom to sit on. The lobby's single clipped label
+	// and closes with a.activeState().room == nil, so there is no frozen courtroom to sit on. The lobby's single clipped label
 	// could not show a later line, where a lockdown puts the access code. Snapshot before the teardown:
 	// serverName is on sessionState and resetSessionState rebuilds it, so reading it after Disconnect names nobody.
 	// The two surfaces are exclusive: the branch above returns, so a drop either freezes under the disconnect dialog
-	// or lands here and raises the notice box. The a.disconnectDlg.open implies screen == Courtroom invariant holds.
+	// or lands here and raises the notice box. The a.activeScreen().disconnectDlg.open implies screen == Courtroom invariant holds.
 	noticeBody, showNotice := "", false
 	if !deliberate {
 		noticeBody, showNotice = serverRemovalMessage(reason)
 	}
-	noticeTitle, noticeServer := friendlyDisconnectReason(reason).friendly, a.serverName
+	noticeTitle, noticeServer := friendlyDisconnectReason(reason).friendly, a.activeState().serverName
 	if noticeTitle == "" {
 		noticeTitle = serverNoticeRemovedFallbackTitle
 	}
@@ -186,7 +186,7 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 	if a.serverNoticeDlg.open && a.serverNoticeDlg.kind == serverNoticeInfo {
 		a.closeServerNotice()
 	}
-	a.disconnectDlg = disconnectDialog{
+	a.activeScreen().disconnectDlg = disconnectDialog{
 		open:        true,
 		reason:      friendlyDisconnectReason(raw),
 		name:        name,
@@ -201,11 +201,11 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 }
 
 // closeDisconnectDialogToLobby is Back to lobby: it runs the real Disconnect() (session reset, tab closed, lobby,
-// connErr showing the reason). The freeze already nilled a.conn, so Disconnect's conn-guarded steps skip. The
+// connErr showing the reason). The freeze already nilled a.activeState().conn, so Disconnect's conn-guarded steps skip. The
 // auto-reconnect decision was made on the drop path, so mark this teardown deliberate to avoid re-arming. The
 // dialog is cleared last so its fence releases this frame.
 func (a *App) closeDisconnectDialogToLobby() {
-	a.disconnectDlg = disconnectDialog{}
+	a.activeScreen().disconnectDlg = disconnectDialog{}
 	a.deliberateClose = true // Back to lobby is a user choice — this teardown must not auto-reconnect
 	a.Disconnect()
 }
@@ -214,8 +214,8 @@ func (a *App) closeDisconnectDialogToLobby() {
 // auto-retry) and reconnect the same server and name through Connect, so the normal join flow takes over. The dialog
 // is cleared first so its fence releases; a failed dial lands on the lobby with connErr.
 func (a *App) reconnectFromDisconnectDialog() {
-	name, url := a.disconnectDlg.name, a.disconnectDlg.url
-	a.disconnectDlg = disconnectDialog{}
+	name, url := a.activeScreen().disconnectDlg.name, a.activeScreen().disconnectDlg.url
+	a.activeScreen().disconnectDlg = disconnectDialog{}
 	a.deliberateClose = true // reconnecting on purpose — the frozen-tab teardown must not auto-retry
 	if url != "" {
 		// Reconnect means "we're coming back": snapshot today's log before the teardown so the reconnect to the same
@@ -234,17 +234,17 @@ func (a *App) reconnectFromDisconnectDialog() {
 // the frame tail with its family (pointer restored just before, fenced with them). Only while open.
 func (a *App) drawDisconnectDialog(w, h int32) {
 	c := a.ctx
-	if !a.disconnectDlg.open {
+	if !a.activeScreen().disconnectDlg.open {
 		return // defensive: the outer guard only draws this while open
 	}
-	if a.now().Before(a.disconnectDlg.hiddenUntil) {
+	if a.now().Before(a.activeScreen().disconnectDlg.hiddenUntil) {
 		return // still within the grace window — a quick self-heal must stay invisible
 	}
-	raw := a.disconnectDlg.reason.raw
+	raw := a.activeScreen().disconnectDlg.reason.raw
 	if raw == "" {
 		raw = "connection ended"
 	}
-	friendly := a.disconnectDlg.reason.friendly
+	friendly := a.activeScreen().disconnectDlg.reason.friendly
 	friendlyH := int32(0)
 	if friendly != "" {
 		friendlyH = discDlgFriendlyH
@@ -254,7 +254,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	// tail matters (a lockdown puts its access code on the last line). Copy hands over the whole string.
 	textW := int32(discDlgW) - 2*pad
 	rows := discDlgRawRows(h, friendlyH)
-	lines, _ := a.disconnectDlg.wrap.get(a.chromeWrapMeasure(), a.ctx.fontChainGen,
+	lines, _ := a.activeScreen().disconnectDlg.wrap.get(a.chromeWrapMeasure(), a.ctx.fontChainGen,
 		raw, textW, rows, serverNoticeTruncMark)
 
 	mh := discDlgChromeH() + friendlyH + int32(len(lines))*discDlgLineH

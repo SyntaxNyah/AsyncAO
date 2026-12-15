@@ -15,17 +15,17 @@ func settingsApp(t *testing.T, sent *[]string, settings ...string) *App {
 	t.Helper()
 	a, cleanup := stageThemedCourtroom(t)
 	t.Cleanup(cleanup)
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error {
 		*sent = append(*sent, p.String())
 		return nil
 	}, "hdid")
-	a.sess.HandlePacket(protocol.NewPacket("FL", protocol.FeatureCommandPackets, protocol.FeatureSettingsList))
-	a.sess.HandlePacket(protocol.NewPacket("DONE"))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("FL", protocol.FeatureCommandPackets, protocol.FeatureSettingsList))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("DONE"))
 	a.toggleServerSettings()
 	settingsFrame(a, -1, -1, false)
-	a.sess.HandlePacket(protocol.NewPacket("STL", "", `{"page":"area","title":"This area"}`, `{"page":"server","title":"Server"}`))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("STL", "", `{"page":"area","title":"This area"}`, `{"page":"server","title":"Server"}`))
 	settingsFrame(a, -1, -1, false)
-	a.sess.HandlePacket(protocol.NewPacket("STL", append([]string{"area"}, settings...)...))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("STL", append([]string{"area"}, settings...)...))
 	settingsFrame(a, -1, -1, false)
 	return a
 }
@@ -38,7 +38,7 @@ func settingsFrame(a *App, x, y int32, down bool) {
 // settingNamed finds a setting and where its row is in the window.
 func settingNamed(t *testing.T, a *App, name string) (settingItem, settingBlock) {
 	t.Helper()
-	for _, b := range a.srvSettings.form.blocks {
+	for _, b := range a.activeScreen().srvSettings.form.blocks {
 		if b.item.s != nil && b.item.s.Name == name {
 			return b.item, b
 		}
@@ -52,8 +52,8 @@ func clickSettingControl(t *testing.T, a *App, name string) {
 	t.Helper()
 	item, b := settingNamed(t, a, name)
 	_, r, _ := toolRects(settingsTestW, settingsTestH)
-	x := r.X + setPad + a.srvSettings.form.width - setCardPad - a.settingControlW(item.s)/2
-	y := r.Y + b.y - a.srvSettings.scroll + b.h/2
+	x := r.X + setPad + a.activeScreen().srvSettings.form.width - setCardPad - a.settingControlW(item.s)/2
+	y := r.Y + b.y - a.activeScreen().srvSettings.scroll + b.h/2
 	settingsFrame(a, x, y, true)
 	settingsFrame(a, x, y, false)
 }
@@ -92,8 +92,8 @@ func TestSettingsWindowSendsCommands(t *testing.T) {
 	if want := []string{"CMD#" + name + "#doc#https://case.example#%", "CMD#" + name + "#limit#6#%"}; !slices.Equal(sent, want) {
 		t.Errorf("Save sent %q, want %q", sent, want)
 	}
-	if len(a.srvSettings.drafts) != 0 {
-		t.Errorf("drafts left: %v", a.srvSettings.drafts)
+	if len(a.activeScreen().srvSettings.drafts) != 0 {
+		t.Errorf("drafts left: %v", a.activeScreen().srvSettings.drafts)
 	}
 }
 
@@ -116,14 +116,14 @@ func TestSettingsWindowGroupsAndSearches(t *testing.T) {
 	if got, want := shown(), []string{"=Music", "song", "jukebox"}; !slices.Equal(got, want) {
 		t.Errorf("shows %q, want %q", got, want)
 	}
-	if icon := settingSectionIcon(&a.srvSettings.sections[0]); icon != iconShapeNote {
+	if icon := settingSectionIcon(&a.activeScreen().srvSettings.sections[0]); icon != iconShapeNote {
 		t.Errorf("icon %d, want the note", icon)
 	}
-	a.srvSettings.search = " S"
+	a.activeScreen().srvSettings.search = " S"
 	if got, want := shown(), []string{"=Music", "song", "jukebox", "=Chat", "shouts"}; !slices.Equal(got, want) {
 		t.Errorf("found %q, want %q", got, want)
 	}
-	a.srvSettings.search = "JUKE"
+	a.activeScreen().srvSettings.search = "JUKE"
 	if got, want := shown(), []string{"=Music", "jukebox"}; !slices.Equal(got, want) {
 		t.Errorf("found %q, want %q", got, want)
 	}
@@ -138,7 +138,7 @@ func TestSettingsWindowTellsHowAChangeWent(t *testing.T) {
 		t.Errorf("shows %q while the change is under way", got)
 	}
 	a.pushOOC("Server: You can't do that.", "Server", true)
-	a.srvSettings.now = a.srvSettings.now.Add(settingAnswerWait)
+	a.activeScreen().srvSettings.now = a.activeScreen().srvSettings.now.Add(settingAnswerWait)
 	if got, _ := a.settingDraft(item()); got != courtroom.SettingYes {
 		t.Errorf("shows %q after a refusal", got)
 	}
@@ -146,7 +146,7 @@ func TestSettingsWindowTellsHowAChangeWent(t *testing.T) {
 		t.Errorf("says %q, saved %v", refusal, saved)
 	}
 	a.sendSetting(item(), courtroom.SettingNo)
-	a.sess.HandlePacket(protocol.NewPacket("STL", courtroom.SettingPageArea, `{"name":"shouts","type":"yes_no","value":"no","command":["toggle_shouts"]}`))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("STL", courtroom.SettingPageArea, `{"name":"shouts","type":"yes_no","value":"no","command":["toggle_shouts"]}`))
 	settingsFrame(a, -1, -1, false)
 	if saved, refusal := a.settingNews(item()); !saved || refusal != "" {
 		t.Errorf("says %q, saved %v", refusal, saved)
@@ -216,13 +216,13 @@ func TestSettingTable(t *testing.T) {
 func TestSettingsWindowLeavesWhatIsGone(t *testing.T) {
 	var sent []string
 	a := settingsApp(t, &sent, `{"name":"shouts","type":"yes_no","command":["x"]}`)
-	a.sess.HandlePacket(protocol.NewPacket("STL", "server", `{"name":"motd","group":"General","type":"long_text","command":["x"]}`))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("STL", "server", `{"name":"motd","group":"General","type":"long_text","command":["x"]}`))
 	settingsFrame(a, -1, -1, false)
-	a.srvSettings.section = "server\nGeneral"
-	a.sess.HandlePacket(protocol.NewPacket("STL", "", `{"page":"area","title":"This area"}`))
+	a.activeScreen().srvSettings.section = "server\nGeneral"
+	a.activeState().sess.HandlePacket(protocol.NewPacket("STL", "", `{"page":"area","title":"This area"}`))
 	settingsFrame(a, -1, -1, false)
-	if i := a.settingSectionIndex(); i < 0 || a.srvSettings.sections[i].page != courtroom.SettingPageArea {
-		t.Errorf("still on %q", a.srvSettings.section)
+	if i := a.settingSectionIndex(); i < 0 || a.activeScreen().srvSettings.sections[i].page != courtroom.SettingPageArea {
+		t.Errorf("still on %q", a.activeScreen().srvSettings.section)
 	}
 }
 
@@ -238,12 +238,12 @@ func TestEverySettingTypeDraws(t *testing.T) {
 	for _, kind := range types {
 		item, b := settingNamed(t, a, kind)
 		a.ctx.focusID = setFieldMark + item.key()
-		a.srvSettings.colorOpen = item.key()
-		a.srvSettings.scroll = b.y
+		a.activeScreen().srvSettings.colorOpen = item.key()
+		a.activeScreen().srvSettings.scroll = b.y
 		settingsFrame(a, -1, -1, false)
 	}
 	list, _ := settingNamed(t, a, "list")
-	a.srvSettings.adding = " three, four"
+	a.activeScreen().srvSettings.adding = " three, four"
 	a.addListEntry(list, list.s.Value)
 	if got, _ := a.settingDraft(list); got != "1,2,three,four" {
 		t.Errorf("the list is %q", got)

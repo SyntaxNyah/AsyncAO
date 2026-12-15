@@ -25,7 +25,7 @@ func writeUIPack(t *testing.T, root, rel string) {
 func layeredFolderApp(t *testing.T, origin string) (*App, string) {
 	t.Helper()
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), false)
-	a.urls = courtroom.NewURLBuilder(origin)
+	a.activeState().urls = courtroom.NewURLBuilder(origin)
 	dir := t.TempDir()
 	a.setSources(true, true, []string{dir})
 	return a, dir

@@ -24,17 +24,17 @@ func TestPollCharINIKeepsTheIniswapsEmotesWhenTheSlotsLandsLater(t *testing.T) {
 	a := testTabApp(t)
 	wireEmptyPackManager(t, a) // the success path warms the first sprites
 	a.charINIres = make(chan charINIFetch, 2)
-	a.iniChar = worn
-	a.charINIBusy = true
+	a.draftRef().Iniswap = worn
+	a.activeScreen().charINIBusy = true
 	emotesOf := func(anim string) *courtroom.CharINI {
 		return &courtroom.CharINI{Emotes: []courtroom.Emote{{Comment: anim, Anim: anim, Preanim: "-"}}}
 	}
-	a.charINIres <- charINIFetch{key: a.serverKey, char: worn, ini: emotesOf("worn")}
-	a.charINIres <- charINIFetch{key: a.serverKey, char: slotChar, ini: emotesOf("slot")}
+	a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: worn, ini: emotesOf("worn")}
+	a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: slotChar, ini: emotesOf("slot")}
 	a.pollCharINI()
 	a.pollCharINI()
-	if len(a.emotes) != 1 || a.emotes[0].Anim != "worn" {
-		t.Fatalf("emotes %v: the slot character's char.ini replaced the iniswap's", a.emotes)
+	if len(a.activeScreen().emotes) != 1 || a.activeScreen().emotes[0].Anim != "worn" {
+		t.Fatalf("emotes %v: the slot character's char.ini replaced the iniswap's", a.activeScreen().emotes)
 	}
 }
 
@@ -43,10 +43,10 @@ func TestPollCharINIForcesRedraw(t *testing.T) {
 	if a.charINIres == nil {
 		a.charINIres = make(chan charINIFetch, 1)
 	}
-	a.charINIBusy = true
-	a.charINIres <- charINIFetch{key: a.serverKey, char: a.activeCharName()}
+	a.activeScreen().charINIBusy = true
+	a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: a.activeCharName()}
 	a.pollCharINI()
-	if a.charINIBusy {
+	if a.activeScreen().charINIBusy {
 		t.Error("pollCharINI must clear charINIBusy on a matching result")
 	}
 	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonDamage) == 0 {

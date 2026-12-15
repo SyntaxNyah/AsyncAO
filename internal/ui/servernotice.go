@@ -81,7 +81,7 @@ func (a *App) openServerNotice(kind serverNoticeKind, title, server, body string
 	a.serverNoticeDlg = serverNoticeDialog{
 		open: true,
 		kind: kind,
-		// The attribution is not client-authored: a.serverName comes from the master list with no length limit, and
+		// The attribution is not client-authored: a.activeState().serverName comes from the master list with no length limit, and
 		// LabelClipped rasterizes the whole string before clipping, so a long name draws nothing.
 		title:  clampRunes(title, serverNoticeTitleRuneCap),
 		server: clampRunes(server, serverNoticeTitleRuneCap),

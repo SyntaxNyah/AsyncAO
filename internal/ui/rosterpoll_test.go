@@ -26,7 +26,7 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 		setup func(a *App)
 	}{
 		{"no PR/PU (the old KFO hub), plain user", func(*App) {}},
-		{"no PR/PU (the old KFO hub), logged-in mod", func(a *App) { a.sess.ModGranted = true }},
+		{"no PR/PU (the old KFO hub), logged-in mod", func(a *App) { a.activeState().sess.ModGranted = true }},
 		{
 			// The nastiest historical case: the mod IPID top-up looked self-limiting
 			// (`ModGranted && liveRosterMissingIPID()`) but never settled on a server
@@ -34,16 +34,16 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 			// whole session.
 			"live roster whose rows never carry an IPID, logged-in mod",
 			func(a *App) {
-				a.sess.ModGranted = true
-				a.livePlayersOn = true
-				a.liveRoster = []areaPlayer{{uid: "1", name: "Phoenix", area: "Courtroom"}}
+				a.activeState().sess.ModGranted = true
+				a.activeScreen().livePlayersOn = true
+				a.activeScreen().liveRoster = []areaPlayer{{uid: "1", name: "Phoenix", area: "Courtroom"}}
 			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := testTabApp(t)
-			a.sess = courtroom.NewOfflineSession("Phoenix", "Edgeworth")
-			a.sess.Areas = []string{"Courtroom"}
+			a.activeState().sess = courtroom.NewOfflineSession("Phoenix", "Edgeworth")
+			a.activeState().sess.Areas = []string{"Courtroom"}
 			tc.setup(a)
 			t0 := time.Now()
 
@@ -57,7 +57,7 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 				})
 				a.processOOCQueue() // drain, so a queued command cannot hide behind the pacer
 			}
-			for _, q := range a.oocQueue {
+			for _, q := range a.activeState().oocQueue {
 				t.Fatalf("a server push queued the OOC line %q with no user action — the automatic roster "+
 					"poll is deleted (liveroster.go); nothing may send one but a button", q.line)
 			}
@@ -71,33 +71,33 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 // presses still collapse to one command.
 func TestAManualRosterFetchStillWorksAndShowsItsReply(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.frameNow = time.Now()
 
 	a.fetchRoster()
-	if len(a.oocQueue) != 1 || a.oocQueue[0].line != rosterCmd {
-		t.Fatalf("a manual fetch must queue %q, got %+v", rosterCmd, a.oocQueue)
+	if len(a.activeState().oocQueue) != 1 || a.activeState().oocQueue[0].line != rosterCmd {
+		t.Fatalf("a manual fetch must queue %q, got %+v", rosterCmd, a.activeState().oocQueue)
 	}
 
 	// The reply burst it asked for is parsed but suppressed (areaEchoSuppressWindow).
-	before := len(a.oocLog)
+	before := len(a.logs().OOC())
 	a.pushOOC("Server: [0] Phoenix Wright (1001) [Def]", "Server", false) // a real roster row (looksLikeAreaList)
-	if len(a.oocLog) != before {
+	if len(a.logs().OOC()) != before {
 		t.Error("the roster body we asked for must stay out of the OOC log")
 	}
 
 	// A refusal is NOT suppressed any more: it is the answer to a press, it can only
 	// appear once per press, and hiding it makes the control look broken.
-	before = len(a.oocLog)
+	before = len(a.logs().OOC())
 	a.pushOOC("Server: You cannot see players in all areas in this hub!", "Server", false)
-	if len(a.oocLog) == before {
+	if len(a.logs().OOC()) == before {
 		t.Error("a server's refusal must reach the OOC log now that nothing sends the command on its own")
 	}
 
 	// Three presses before the drain runs are still one command on the wire.
 	a.fetchRoster()
 	a.fetchRoster()
-	if len(a.oocQueue) != 1 {
-		t.Errorf("three presses queued %d commands, want 1", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 1 {
+		t.Errorf("three presses queued %d commands, want 1", len(a.activeState().oocQueue))
 	}
 }

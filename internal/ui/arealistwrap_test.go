@@ -14,7 +14,7 @@ import (
 func TestAreaWrappedWordWraps(t *testing.T) {
 	a := testTabApp(t)
 	long := "Courtroom Number One With A Very Long Extended Name For Wrapping"
-	a.sess = &courtroom.Session{
+	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{long, "Lobby"},
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}, {Players: -1}},
 	}
@@ -42,7 +42,7 @@ func TestAreaWrappedWordWraps(t *testing.T) {
 // bump of areaInfoSeq (what EventAreasUpdated does) must force a rebuild.
 func TestAreaWrappedCache(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{
+	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Alpha", "Beta"},
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}, {Players: -1}},
 	}
@@ -57,7 +57,7 @@ func TestAreaWrappedCache(t *testing.T) {
 		t.Fatalf("memo failed: unchanged inputs re-scanned (got %d rows)", len(second))
 	}
 
-	a.areaInfoSeq++ // simulate an ARUP update
+	a.activeScreen().areaInfoSeq++ // simulate an ARUP update
 	third := a.areaWrapped(nil, 200, "", areaQuerySlotOwn)
 	if len(third) != 2 {
 		t.Fatalf("areaInfoSeq bump did not invalidate the memo: got %d rows", len(third))
@@ -71,7 +71,7 @@ func TestAreaWrappedCache(t *testing.T) {
 // and this rebuild word-wraps every area, which allocates.
 func TestAreaWrappedSlotsAreIndependent(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{
+	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Alpha", "Beta", "Alabama"},
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}, {Players: -1}, {Players: -1}},
 	}
@@ -128,31 +128,31 @@ func TestMusicCategoryLabel(t *testing.T) {
 // header at all yet) shows every track.
 func TestRefreshMusicGroups(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Music: []string{
+	a.activeState().sess = &courtroom.Session{Music: []string{
 		"==Cave Story==", "a.mp3", "b.mp3",
 		"==Umineko==", "c.mp3",
 	}}
 
 	a.refreshMusicGroups("")
-	if len(a.musicRows) != 5 {
-		t.Fatalf("expanded: got %d rows, want 5 (2 headers + 3 tracks)", len(a.musicRows))
+	if len(a.activeScreen().musicRows) != 5 {
+		t.Fatalf("expanded: got %d rows, want 5 (2 headers + 3 tracks)", len(a.activeScreen().musicRows))
 	}
-	if !a.musicRows[0].header || a.musicRows[0].ti != 0 {
-		t.Fatalf("row 0 = %+v, want header at index 0", a.musicRows[0])
+	if !a.activeScreen().musicRows[0].header || a.activeScreen().musicRows[0].ti != 0 {
+		t.Fatalf("row 0 = %+v, want header at index 0", a.activeScreen().musicRows[0])
 	}
 
 	// Collapse the first category: its two tracks (indices 1,2) vanish, the
 	// second category and its track stay.
-	a.musicCollapsed = map[int]bool{0: true}
-	a.musicCollapseGen++
+	a.activeScreen().musicCollapsed = map[int]bool{0: true}
+	a.activeScreen().musicCollapseGen++
 	a.refreshMusicGroups("")
 	want := []musicRow{{ti: 0, header: true}, {ti: 3, header: true}, {ti: 4}}
-	if len(a.musicRows) != len(want) {
-		t.Fatalf("collapsed: got %v, want %v", a.musicRows, want)
+	if len(a.activeScreen().musicRows) != len(want) {
+		t.Fatalf("collapsed: got %v, want %v", a.activeScreen().musicRows, want)
 	}
 	for i, r := range want {
-		if a.musicRows[i] != r {
-			t.Fatalf("collapsed row %d = %+v, want %+v", i, a.musicRows[i], r)
+		if a.activeScreen().musicRows[i] != r {
+			t.Fatalf("collapsed row %d = %+v, want %+v", i, a.activeScreen().musicRows[i], r)
 		}
 	}
 }
@@ -163,25 +163,25 @@ func TestRefreshMusicGroups(t *testing.T) {
 // collapse state is bypassed while searching, not mutated.
 func TestRefreshMusicGroupsSearchBypassesCollapse(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Music: []string{
+	a.activeState().sess = &courtroom.Session{Music: []string{
 		"==Cave Story==", "balcony.mp3", "gravity.mp3",
 		"==Umineko==", "dawn.mp3",
 	}}
-	a.musicCollapsed = map[int]bool{0: true} // Cave Story collapsed
+	a.activeScreen().musicCollapsed = map[int]bool{0: true} // Cave Story collapsed
 
 	a.refreshMusicGroups(strings.ToLower("gravity"))
 	want := []musicRow{{ti: 0, header: true}, {ti: 2}} // header pulled in for context + the one match
-	if len(a.musicRows) != len(want) {
-		t.Fatalf("search rows = %v, want %v", a.musicRows, want)
+	if len(a.activeScreen().musicRows) != len(want) {
+		t.Fatalf("search rows = %v, want %v", a.activeScreen().musicRows, want)
 	}
 	for i, r := range want {
-		if a.musicRows[i] != r {
-			t.Fatalf("search row %d = %+v, want %+v", i, a.musicRows[i], r)
+		if a.activeScreen().musicRows[i] != r {
+			t.Fatalf("search row %d = %+v, want %+v", i, a.activeScreen().musicRows[i], r)
 		}
 	}
 	// Collapse state itself must be untouched — clearing the query returns to
 	// the manually-collapsed layout, not a stale expanded one.
-	if !a.musicCollapsed[0] {
+	if !a.activeScreen().musicCollapsed[0] {
 		t.Fatalf("search must not mutate collapse state")
 	}
 }
@@ -193,25 +193,25 @@ func TestRefreshMusicGroupsSearchBypassesCollapse(t *testing.T) {
 // memoized row layout rebuilds.
 func TestSetAllMusicCollapsed(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Music: []string{
+	a.activeState().sess = &courtroom.Session{Music: []string{
 		"==A==", "a1.mp3", "==B==", "b1.mp3", "b2.mp3",
 	}}
 
-	genBefore := a.musicCollapseGen
+	genBefore := a.activeScreen().musicCollapseGen
 	a.setAllMusicCollapsed(true)
-	if a.musicCollapseGen == genBefore {
+	if a.activeScreen().musicCollapseGen == genBefore {
 		t.Fatalf("Collapse All did not bump musicCollapseGen")
 	}
-	if !a.musicCollapsed[0] || !a.musicCollapsed[2] {
-		t.Fatalf("Collapse All must fold every header: %v", a.musicCollapsed)
+	if !a.activeScreen().musicCollapsed[0] || !a.activeScreen().musicCollapsed[2] {
+		t.Fatalf("Collapse All must fold every header: %v", a.activeScreen().musicCollapsed)
 	}
 
-	genBefore = a.musicCollapseGen
+	genBefore = a.activeScreen().musicCollapseGen
 	a.setAllMusicCollapsed(false)
-	if a.musicCollapseGen == genBefore {
+	if a.activeScreen().musicCollapseGen == genBefore {
 		t.Fatalf("Expand All did not bump musicCollapseGen")
 	}
-	if len(a.musicCollapsed) != 0 {
-		t.Fatalf("Expand All must clear all collapse state: %v", a.musicCollapsed)
+	if len(a.activeScreen().musicCollapsed) != 0 {
+		t.Fatalf("Expand All must clear all collapse state: %v", a.activeScreen().musicCollapsed)
 	}
 }

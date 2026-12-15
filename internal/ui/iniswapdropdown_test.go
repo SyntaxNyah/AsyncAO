@@ -86,14 +86,14 @@ func TestPosRemoveHiddenWhileTheCharINIIsInFlight(t *testing.T) {
 	}
 
 	// A character that declares "def": standing on it is not an override.
-	a.charDefaultSide = "def"
-	a.sidePref = "def"
+	a.activeScreen().charDefaultSide = "def"
+	a.draftRef().Side = "def"
 	if posRemoveVisible(a.mySide(), a.defaultSide()) {
 		t.Error("standing on the character's OWN default is not an override")
 	}
 
 	// A real /pos override: now it shows, and reverting targets the declared side.
-	a.sidePref = "pro"
+	a.draftRef().Side = "pro"
 	if !posRemoveVisible(a.mySide(), a.defaultSide()) {
 		t.Error("a side that differs from the character's default must offer the revert")
 	}
@@ -104,8 +104,8 @@ func TestPosRemoveHiddenWhileTheCharINIIsInFlight(t *testing.T) {
 	// THE BUG: switching characters must not leave the old default behind. With a
 	// stale "def" and a fresh character sitting at "wit", the button would paint
 	// and one click would send "/pos def" for a character that never asked for it.
-	a.charDefaultSide = ""
-	a.sidePref = ""
+	a.activeScreen().charDefaultSide = ""
+	a.draftRef().Side = ""
 	if posRemoveVisible(a.mySide(), a.defaultSide()) {
 		t.Error("a cleared default must hide the button, not offer the previous character's side")
 	}
@@ -122,12 +122,12 @@ func TestPosRemoveHiddenWhileTheCharINIIsInFlight(t *testing.T) {
 // the other direction too — deleting the clear makes this fail.
 func TestCharacterChangeClearsTheDeclaredSide(t *testing.T) {
 	a := testTabApp(t)
-	a.charDefaultSide = "def"
+	a.activeScreen().charDefaultSide = "def"
 	a.setIniswap("SomeOtherFolder")
-	if a.charDefaultSide != "" {
+	if a.activeScreen().charDefaultSide != "" {
 		t.Errorf("setIniswap left charDefaultSide=%q — the previous character's default "+
 			"survives, so pos_remove would offer to /pos a side this character never declared",
-			a.charDefaultSide)
+			a.activeScreen().charDefaultSide)
 	}
 	if posRemoveVisible(a.mySide(), a.defaultSide()) {
 		t.Error("pos_remove must be hidden in the window between an iniswap and its char.ini")
@@ -141,26 +141,26 @@ func TestCharINIReloadKeepsThePosOverride(t *testing.T) {
 	a := testTabApp(t)
 	wireEmptyPackManager(t, a) // the success path warms the first sprites
 	a.charINIres = make(chan charINIFetch, 1)
-	a.iniChar = "phoenix" // worn folder, so the active character has a name
+	a.draftRef().Iniswap = "phoenix" // worn folder, so the active character has a name
 	me := a.activeCharName()
 	land := func(side string) {
-		a.charINIres <- charINIFetch{key: a.serverKey, char: me, ini: &courtroom.CharINI{Side: side}}
+		a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: me, ini: &courtroom.CharINI{Side: side}}
 		a.pollCharINI()
 	}
 
 	land("def")
-	if a.sidePref != "def" {
-		t.Fatalf("first char.ini: sidePref = %q, want its declared \"def\"", a.sidePref)
+	if a.draftRef().Side != "def" {
+		t.Fatalf("first char.ini: sidePref = %q, want its declared \"def\"", a.draftRef().Side)
 	}
-	a.sidePref = "pro" // the player's /pos
-	land("def")        // the same char.ini again, as a tab switch reloads it
-	if a.sidePref != "pro" {
-		t.Errorf("reloading the same char.ini reset sidePref to %q; the player's /pos \"pro\" must stay", a.sidePref)
+	a.draftRef().Side = "pro" // the player's /pos
+	land("def")               // the same char.ini again, as a tab switch reloads it
+	if a.draftRef().Side != "pro" {
+		t.Errorf("reloading the same char.ini reset sidePref to %q; the player's /pos \"pro\" must stay", a.draftRef().Side)
 	}
 
-	a.sideFromINI = "someone else" // the side was last set by another character's char.ini
+	a.draftRef().SideFromINI = "someone else" // the side was last set by another character's char.ini
 	land("def")
-	if a.sidePref != "def" {
-		t.Errorf("a character change must take the declared side: sidePref = %q, want \"def\"", a.sidePref)
+	if a.draftRef().Side != "def" {
+		t.Errorf("a character change must take the declared side: sidePref = %q, want \"def\"", a.draftRef().Side)
 	}
 }

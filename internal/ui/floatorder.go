@@ -65,35 +65,35 @@ func (a *App) panelShown(id floatID) bool {
 	case floatFavEmotes:
 		return a.d.Prefs.Load().FavEmoteBox
 	case floatStyle:
-		return a.showStyleBox
+		return a.activeScreen().showStyleBox
 	case floatPair:
-		return a.showPair
+		return a.activeScreen().showPair
 	case floatModDash:
-		return a.showModDash && a.banBoxKind == 0 // the dashboard hides while its ban box is open
+		return a.activeScreen().showModDash && a.activeScreen().banBoxKind == 0 // the dashboard hides while its ban box is open
 	case floatDebug:
-		return a.showDebugPanel
+		return a.activeScreen().showDebugPanel
 	case floatFxPicker:
-		return a.showFxPicker
+		return a.activeScreen().showFxPicker
 	case floatColorWheel:
-		return a.showICColorWheel
+		return a.activeScreen().showICColorWheel
 	case floatCM:
-		return a.showCMPanel
+		return a.activeScreen().showCMPanel
 	case floatEvidence:
-		return a.showEvid
+		return a.activeScreen().showEvid
 	case floatEvidInspector:
-		return a.showEvid && a.evidInspectorDetached
+		return a.activeScreen().showEvid && a.activeScreen().evidInspectorDetached
 	case floatTimer:
-		return a.showTimer
+		return a.activeScreen().showTimer
 	case floatLogin:
-		return a.showLogin
+		return a.prompts().Shown()
 	case floatPairPopup:
-		return a.pairPopupOpen
+		return a.activeScreen().pairPopupOpen
 	case floatModcall:
-		return a.showModcall
+		return a.activeScreen().showModcall
 	case floatMessages:
 		return a.showMessages
 	case floatBan:
-		return a.banBoxKind != 0
+		return a.activeScreen().banBoxKind != 0
 	case floatTornTab:
 		t := tornTabTable[id.item]
 		_, torn := a.classicOv[t.key]
@@ -105,7 +105,7 @@ func (a *App) panelShown(id floatID) bool {
 	case floatInvite:
 		return len(a.pendingInvites) > 0
 	case floatHotkeys:
-		return a.showHotkeys
+		return a.activeScreen().showHotkeys
 	}
 	return false
 }
@@ -179,9 +179,9 @@ func (a *App) floatMoving(id floatID) bool {
 	case floatTornWidget:
 		return (a.extrasDetachDragging || a.extrasDetachResizing) && a.tornWidgetIndex(id.item) == a.extrasDetachIdx
 	case floatFavEmotes:
-		return a.favBoxDragging
+		return a.activeScreen().favBoxDragging
 	case floatStyle:
-		return a.styleBoxDragging || a.styleBoxResizing
+		return a.activeScreen().styleBoxDragging || a.activeScreen().styleBoxResizing
 	case floatPair:
 		return busy(&a.pairWin)
 	case floatModDash:
@@ -193,7 +193,7 @@ func (a *App) floatMoving(id floatID) bool {
 	case floatEvidence:
 		return busy(&a.evidWin)
 	case floatEvidInspector:
-		return busy(&a.evidInspectorWin)
+		return busy(&a.activeScreen().evidInspectorWin)
 	case floatTimer:
 		return busy(&a.timerWin)
 	case floatLogin:
@@ -347,29 +347,29 @@ func (a *App) closeFloat(layer floatLayer) bool {
 	case floatExtras:
 		a.showWidgets = false
 	case floatStyle:
-		a.showStyleBox = false
+		a.activeScreen().showStyleBox = false
 	case floatPair:
-		a.showPair = false
+		a.activeScreen().showPair = false
 	case floatModDash:
-		a.showModDash = false
+		a.activeScreen().showModDash = false
 	case floatDebug:
-		a.showDebugPanel = false
+		a.activeScreen().showDebugPanel = false
 	case floatFxPicker:
-		a.showFxPicker = false
+		a.activeScreen().showFxPicker = false
 	case floatColorWheel:
-		a.showICColorWheel = false
+		a.activeScreen().showICColorWheel = false
 	case floatCM:
-		a.showCMPanel = false
+		a.activeScreen().showCMPanel = false
 	case floatEvidence:
-		a.showEvid = false
+		a.activeScreen().showEvid = false
 	case floatTimer:
-		a.showTimer = false
+		a.activeScreen().showTimer = false
 	case floatLogin:
-		a.showLogin = false
+		a.prompts().Hide()
 	case floatPairPopup:
-		a.pairPopupOpen = false
+		a.activeScreen().pairPopupOpen = false
 	case floatModcall:
-		a.showModcall = false
+		a.activeScreen().showModcall = false
 	case floatMessages:
 		a.showMessages = false
 	default:

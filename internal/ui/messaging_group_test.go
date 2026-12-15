@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestGroupStateMachine pins the role-sensitive transitions: invite sets owner +
@@ -12,7 +13,7 @@ import (
 // being kicked drops the group locally.
 func TestGroupStateMachine(t *testing.T) {
 	a := withSession(&App{})
-	a.sess = &courtroom.Session{PlayerID: 7} // me = uid 7
+	a.activeState().sess = &courtroom.Session{PlayerID: 7} // me = uid 7
 
 	a.applyGroupInvite(100, "Squad", 3, "Owner")
 	g := a.msgGroups[100]
@@ -45,7 +46,7 @@ func TestGroupStateMachine(t *testing.T) {
 // is ignored (no phantom group created).
 func TestGroupTextUnknownIgnored(t *testing.T) {
 	a := withSession(&App{})
-	a.sess = &courtroom.Session{PlayerID: 7}
+	a.activeState().sess = &courtroom.Session{PlayerID: 7}
 	a.applyGroupText(999, 3, "X", "ghost")
 	if len(a.msgGroups) != 0 {
 		t.Error("group text for an unknown group must not create one")
@@ -54,12 +55,12 @@ func TestGroupTextUnknownIgnored(t *testing.T) {
 
 func TestTheChatListOffersTheOthersOfOurArea(t *testing.T) {
 	a := testTabApp(t)
-	a.room = &courtroom.Courtroom{}
-	a.sess = &courtroom.Session{PlayerID: 7}
-	a.curArea = "Lobby"
-	a.pmThreads = map[string][]pmLine{"edgeworth": nil}
-	a.livePlayersOn = true
-	a.liveRoster = []areaPlayer{
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().sess = &courtroom.Session{PlayerID: 7}
+	a.activeState().curArea = "Lobby"
+	a.logs().AppendPM("edgeworth", tab.PMLine{Text: "hi"})
+	a.activeScreen().livePlayersOn = true
+	a.activeScreen().liveRoster = []areaPlayer{
 		{uid: "7", name: "Phoenix", area: "Lobby"}, // us
 		{uid: "3", name: "Maya", area: "Lobby"},
 		{uid: "4", name: "Edgeworth", area: "Lobby"}, // has a thread already

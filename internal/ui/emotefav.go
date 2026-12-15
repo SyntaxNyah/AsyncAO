@@ -20,37 +20,37 @@ const emoteFavStarPx = 15 // star badge size in an emote cell's top-right corner
 func (a *App) refreshEmoteView() {
 	char := a.activeCharName()
 	favOnly := a.d.Prefs.Load().EmoteFavOnly
-	if a.emoteVisible != nil && a.emoteViewChar == char && a.emoteViewFavOnly == favOnly &&
-		a.emoteViewLen == len(a.emotes) && a.emoteViewRev == a.emoteFavRev {
+	if a.activeScreen().emoteVisible != nil && a.activeScreen().emoteViewChar == char && a.activeScreen().emoteViewFavOnly == favOnly &&
+		a.activeScreen().emoteViewLen == len(a.activeScreen().emotes) && a.activeScreen().emoteViewRev == a.activeScreen().emoteFavRev {
 		return // nothing that affects the view changed
 	}
-	a.emoteViewChar, a.emoteViewFavOnly = char, favOnly
-	a.emoteViewLen, a.emoteViewRev = len(a.emotes), a.emoteFavRev
+	a.activeScreen().emoteViewChar, a.activeScreen().emoteViewFavOnly = char, favOnly
+	a.activeScreen().emoteViewLen, a.activeScreen().emoteViewRev = len(a.activeScreen().emotes), a.activeScreen().emoteFavRev
 
-	if a.emoteFavSet == nil {
-		a.emoteFavSet = make(map[int]struct{}, 16)
+	if a.activeScreen().emoteFavSet == nil {
+		a.activeScreen().emoteFavSet = make(map[int]struct{}, 16)
 	} else {
-		clear(a.emoteFavSet)
+		clear(a.activeScreen().emoteFavSet)
 	}
 	for _, idx := range a.d.Prefs.Load().EmoteFavsFor(char) {
-		a.emoteFavSet[idx] = struct{}{}
+		a.activeScreen().emoteFavSet[idx] = struct{}{}
 	}
 
 	// favBoxList is always the favourites in emote order (the floating box reads it regardless of the grid filter);
 	// built here so it and the box stay allocation-free.
-	a.favBoxList = a.favBoxList[:0]
-	for i := range a.emotes {
-		if _, ok := a.emoteFavSet[i]; ok {
-			a.favBoxList = append(a.favBoxList, i)
+	a.activeScreen().favBoxList = a.activeScreen().favBoxList[:0]
+	for i := range a.activeScreen().emotes {
+		if _, ok := a.activeScreen().emoteFavSet[i]; ok {
+			a.activeScreen().favBoxList = append(a.activeScreen().favBoxList, i)
 		}
 	}
 
-	a.emoteVisible = a.emoteVisible[:0]
+	a.activeScreen().emoteVisible = a.activeScreen().emoteVisible[:0]
 	if favOnly {
-		a.emoteVisible = append(a.emoteVisible, a.favBoxList...) // favs-only == the fav list
+		a.activeScreen().emoteVisible = append(a.activeScreen().emoteVisible, a.activeScreen().favBoxList...) // favs-only == the fav list
 	} else {
-		for i := range a.emotes {
-			a.emoteVisible = append(a.emoteVisible, i)
+		for i := range a.activeScreen().emotes {
+			a.activeScreen().emoteVisible = append(a.activeScreen().emoteVisible, i)
 		}
 	}
 }
@@ -59,7 +59,7 @@ func (a *App) refreshEmoteView() {
 // and invalidates the cached view so the next refresh rebuilds it.
 func (a *App) toggleEmoteFav(realIdx int) {
 	a.d.Prefs.ToggleEmoteFav(a.activeCharName(), realIdx)
-	a.emoteFavRev++
+	a.activeScreen().emoteFavRev++
 }
 
 // drawEmoteFavStar draws the favourite badge in an emote cell's top-right corner and reports whether this frame's click
@@ -71,7 +71,7 @@ func (a *App) drawEmoteFavStar(cell sdl.Rect, realIdx int) bool {
 		return false // favourites are opt-in (default off): no badge, no tofu on every cell
 	}
 	c := a.ctx
-	_, fav := a.emoteFavSet[realIdx]
+	_, fav := a.activeScreen().emoteFavSet[realIdx]
 	sr := sdl.Rect{X: cell.X + cell.W - emoteFavStarPx, Y: cell.Y, W: emoteFavStarPx, H: emoteFavStarPx}
 	col := ColTextDim
 	if fav {
@@ -111,7 +111,7 @@ func (a *App) drawEmoteFavToggle(btn sdl.Rect) {
 
 		})
 
-		a.emoteFavRev++ // force the visible list to rebuild for the new filter state
+		a.activeScreen().emoteFavRev++ // force the visible list to rebuild for the new filter state
 	}
 	c.Tooltip(btn, "Show only your favourite emotes — click the ★ on an emote to add it")
 }

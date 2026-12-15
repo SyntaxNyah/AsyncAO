@@ -21,13 +21,13 @@ func commandApp(t *testing.T, sent *[]string, commands ...string) *App {
 	t.Helper()
 	a, cleanup := stageThemedCourtroom(t)
 	t.Cleanup(cleanup)
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error {
 		*sent = append(*sent, p.String())
 		return nil
 	}, "hdid")
-	a.sess.HandlePacket(protocol.NewPacket("FL", protocol.FeatureCommandPackets))
-	a.sess.HandlePacket(protocol.NewPacket("DONE"))
-	a.sess.HandlePacket(protocol.NewPacket("CML", commands...))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("FL", protocol.FeatureCommandPackets))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("DONE"))
+	a.activeState().sess.HandlePacket(protocol.NewPacket("CML", commands...))
 	*sent = nil
 	a.d.Prefs.SetMacros(nil)
 	return a
@@ -49,12 +49,12 @@ func TestCommandLookupRunsAForm(t *testing.T) {
 	var sent []string
 	a := commandApp(t, &sent, areaCommand, aboutCommand)
 	toolFrame(a, toolCommands, -1, -1, false)
-	if a.cmdLookup.group != "This area" {
-		t.Fatalf("starts with the group %q, want the first one of the server", a.cmdLookup.group)
+	if a.activeScreen().cmdLookup.group != "This area" {
+		t.Fatalf("starts with the group %q, want the first one of the server", a.activeScreen().cmdLookup.group)
 	}
 	_, form, bar := toolRects(toolKinds[toolCommands].w, toolKinds[toolCommands].h)
 	clickTool(a, toolCommands, form.X+2*setPad, form.Y+setHeadH+cmdRowH/2)
-	look := &a.cmdLookup
+	look := &a.activeScreen().cmdLookup
 	if look.fill.name != "area" {
 		t.Fatalf("the row opened %q", look.fill.name)
 	}
@@ -102,15 +102,15 @@ func TestCommandLookupFindsAndStars(t *testing.T) {
 		}
 		return names
 	}
-	a.cmdLookup.search = "/goto"
+	a.activeScreen().cmdLookup.search = "/goto"
 	if got := shown(); !slices.Equal(got, []string{"area"}) {
 		t.Errorf("the alias finds %q", got)
 	}
-	a.cmdLookup.search = "a"
+	a.activeScreen().cmdLookup.search = "a"
 	if got := shown(); !slices.Equal(got, []string{"about", "area", "ban"}) {
 		t.Errorf("a letter finds %q", got)
 	}
-	a.cmdLookup.search, a.cmdLookup.group = "", cmdFavourites
+	a.activeScreen().cmdLookup.search, a.activeScreen().cmdLookup.group = "", cmdFavourites
 	if got := shown(); len(got) != 0 {
 		t.Errorf("favourites %q before any star", got)
 	}
@@ -131,7 +131,7 @@ func TestCommandAnswer(t *testing.T) {
 	a.pushOOC("Server: before", "Server", true)
 	a.openCommandForm("about", 0)
 	a.startCommand()
-	fill := &a.cmdLookup.fill
+	fill := &a.activeScreen().cmdLookup.fill
 	const width = int32(400)
 	if got := a.commandAnswer(fill, width); len(got) != 0 {
 		t.Errorf("an old line counts as the answer: %q", got)
@@ -172,8 +172,8 @@ func TestKeepQuickCommand(t *testing.T) {
 	}
 
 	a.runQuick(a.d.Prefs.Load().Macros(), 1)
-	quick := &a.cmdQuick
-	if len(a.oocQueue) != 0 || quick.fill.name != "ban" || !slices.Equal(quick.fill.typed, []string{"", "1d", ""}) {
+	quick := &a.activeScreen().cmdQuick
+	if len(a.activeState().oocQueue) != 0 || quick.fill.name != "ban" || !slices.Equal(quick.fill.typed, []string{"", "1d", ""}) {
 		t.Fatalf("an open one has to ask first: %+v", quick.fill)
 	}
 	quick.fill.typed[0] = "4"
@@ -182,8 +182,8 @@ func TestKeepQuickCommand(t *testing.T) {
 		t.Errorf("sent %q, want %q", sent, want)
 	}
 	a.runQuick(a.d.Prefs.Load().Macros(), 0)
-	if len(a.oocQueue) != 1 || a.oocQueue[0].line != "/ban 3 1d Spam" {
-		t.Errorf("queued %+v", a.oocQueue)
+	if len(a.activeState().oocQueue) != 1 || a.activeState().oocQueue[0].line != "/ban 3 1d Spam" {
+		t.Errorf("queued %+v", a.activeState().oocQueue)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestPickCommandForQuickButton(t *testing.T) {
 	a := commandApp(t, &sent, aboutCommand, areaCommand)
 	toolFrame(a, toolQuick, -1, -1, false)
 	clickTool(a, toolQuick, setGap+quickPad, 2*quickPad+quickSearchH+quickHeadH+quickTileH/2) // New
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	if !quick.isPicking {
 		t.Fatal("New does not show the commands")
 	}
@@ -219,7 +219,7 @@ func TestEditQuickCommands(t *testing.T) {
 	a := commandApp(t, &[]string{}, aboutCommand)
 	a.d.Prefs.SetMacros([]config.MacroSpec{{Name: "one", Lines: []string{"/about"}}, {Name: "two", Key: "q", Lines: []string{"/a", "/b"}}, {Name: "three", Lines: []string{"/c"}}})
 	a.startQuickEdit()
-	a.cmdQuick.labels[0], a.cmdQuick.labels[1] = "  First ", " "
+	a.activeScreen().cmdQuick.labels[0], a.activeScreen().cmdQuick.labels[1] = "  First ", " "
 	toolFrame(a, toolQuick, -1, -1, false)
 	a.removeQuick(2)
 	a.finishQuickEdit()
@@ -237,23 +237,23 @@ func TestQuickCommandsWithTheKeyboard(t *testing.T) {
 	a := commandApp(t, &sent, aboutCommand, areaCommand)
 	a.starCommand("about", true)
 	defer a.starCommand("about", false)
-	a.cmdQuick.search = "a"
+	a.activeScreen().cmdQuick.search = "a"
 	press := func(key sdl.Keycode) {
 		widgetFrame(a.ctx, -1, -1, false)
 		a.ctx.focusID, a.ctx.keyPressed = commandSearchID, key
 		a.drawQuickCommands(toolKinds[toolQuick].w, toolKinds[toolQuick].h)
 	}
 	press(sdl.K_DOWN)
-	if a.cmdQuick.marked != 1 {
-		t.Fatalf("marked %d after Down", a.cmdQuick.marked)
+	if a.activeScreen().cmdQuick.marked != 1 {
+		t.Fatalf("marked %d after Down", a.activeScreen().cmdQuick.marked)
 	}
 	press(sdl.K_UP)
-	a.takeQuickRow(nil, a.quickParts(nil)[1].rows[a.cmdQuick.marked])
+	a.takeQuickRow(nil, a.quickParts(nil)[1].rows[a.activeScreen().cmdQuick.marked])
 	if want := []string{"CMD#" + a.oocNameOrDefault() + "#about#%"}; !slices.Equal(sent, want) {
 		t.Errorf("sent %q, want %q", sent, want)
 	}
-	if a.cmdQuick.search != "" {
-		t.Errorf("the search stays at %q", a.cmdQuick.search)
+	if a.activeScreen().cmdQuick.search != "" {
+		t.Errorf("the search stays at %q", a.activeScreen().cmdQuick.search)
 	}
 }
 
@@ -263,7 +263,7 @@ func TestQuickCommandsOnAnyServer(t *testing.T) {
 	a.d.Prefs.SetMacros([]config.MacroSpec{{Name: "area", Lines: []string{"/area ?"}, Asks: true}})
 	toolFrame(a, toolQuick, -1, -1, false)
 	a.runQuick(a.d.Prefs.Load().Macros(), 0)
-	if a.cmdQuick.foot != "This server has no /area" || len(a.oocQueue) != 0 {
-		t.Errorf("says %q, queued %d", a.cmdQuick.foot, len(a.oocQueue))
+	if a.activeScreen().cmdQuick.foot != "This server has no /area" || len(a.activeState().oocQueue) != 0 {
+		t.Errorf("says %q, queued %d", a.activeScreen().cmdQuick.foot, len(a.activeState().oocQueue))
 	}
 }

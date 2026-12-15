@@ -13,8 +13,8 @@ import (
 // (left) is dropped, so a bulk command never targets a stale slot.
 func TestModBulkSelection(t *testing.T) {
 	a := testTabApp(t)
-	a.rosterLegacy = true
-	a.areaPlayers = []areaPlayer{
+	a.activeScreen().rosterLegacy = true
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "1", name: "phoenix"},
 		{uid: "2", name: "edgeworth"},
 		{uid: "3", name: "maya"},
@@ -29,12 +29,12 @@ func TestModBulkSelection(t *testing.T) {
 		t.Errorf("countSelectedPresent = %d, want 2", a.countSelectedPresent())
 	}
 	a.toggleModSelected("1") // untick removes it
-	if a.modDashSelected["1"] {
+	if a.activeScreen().modDashSelected["1"] {
 		t.Error("untick didn't remove the UID")
 	}
 	a.clearModSelected()
-	if len(a.modDashSelected) != 0 {
-		t.Errorf("clear left %d entries", len(a.modDashSelected))
+	if len(a.activeScreen().modDashSelected) != 0 {
+		t.Errorf("clear left %d entries", len(a.activeScreen().modDashSelected))
 	}
 }
 
@@ -45,8 +45,8 @@ func TestModBulkSelectionCap(t *testing.T) {
 	for i := 0; i < modBulkCap+10; i++ {
 		a.toggleModSelected("u" + strconv.Itoa(i))
 	}
-	if len(a.modDashSelected) != modBulkCap {
-		t.Errorf("selection grew to %d, want capped at %d", len(a.modDashSelected), modBulkCap)
+	if len(a.activeScreen().modDashSelected) != modBulkCap {
+		t.Errorf("selection grew to %d, want capped at %d", len(a.activeScreen().modDashSelected), modBulkCap)
 	}
 }
 
@@ -54,30 +54,30 @@ func TestModBulkSelectionCap(t *testing.T) {
 // selection cleared after. Whisker kicks by UID, so no IPID fetch is needed for the test.
 func TestSendBulk(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession() // swallows sends
+	a.activeState().sess = courtroom.NewOfflineSession() // swallows sends
 	a.frameNow = time.Now()
-	a.cmSoftwareOverride = courtroom.SoftwareWhisker // "/kick <uid> <reason>" — builds from UID alone
-	a.rosterLegacy = true
-	a.areaPlayers = []areaPlayer{
+	a.activeState().cmSoftwareOverride = courtroom.SoftwareWhisker // "/kick <uid> <reason>" — builds from UID alone
+	a.activeScreen().rosterLegacy = true
+	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "1", name: "phoenix"},
 		{uid: "2", name: "edgeworth"},
 	}
-	a.bulkBoxUIDs = []string{"1", "2"}
-	a.banBoxReason = "spam"
+	a.activeScreen().bulkBoxUIDs = []string{"1", "2"}
+	a.activeScreen().banBoxReason = "spam"
 
 	if n := a.sendBulk(false); n != 2 { // false = kick
 		t.Fatalf("sendBulk queued %d, want 2", n)
 	}
-	if len(a.oocQueue) != 2 {
-		t.Fatalf("oocQueue has %d lines, want 2", len(a.oocQueue))
+	if len(a.activeState().oocQueue) != 2 {
+		t.Fatalf("oocQueue has %d lines, want 2", len(a.activeState().oocQueue))
 	}
-	if a.oocQueue[0].line != "/kick 1 spam" {
-		t.Errorf("first queued = %q, want /kick 1 spam", a.oocQueue[0].line)
+	if a.activeState().oocQueue[0].line != "/kick 1 spam" {
+		t.Errorf("first queued = %q, want /kick 1 spam", a.activeState().oocQueue[0].line)
 	}
-	if len(a.modAudit) != 2 {
-		t.Errorf("audit has %d entries, want 2", len(a.modAudit))
+	if len(a.activeScreen().modAudit) != 2 {
+		t.Errorf("audit has %d entries, want 2", len(a.activeScreen().modAudit))
 	}
-	if len(a.bulkBoxUIDs) != 0 || len(a.modDashSelected) != 0 {
+	if len(a.activeScreen().bulkBoxUIDs) != 0 || len(a.activeScreen().modDashSelected) != 0 {
 		t.Error("sendBulk must clear both the frozen list and the live selection")
 	}
 }

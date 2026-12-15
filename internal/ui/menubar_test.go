@@ -235,7 +235,7 @@ func TestMenuBarReleaseDoesNotStealASiblingFence(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 
 	// The roster menu is open and holding the shared flag.
-	a.rosterMenuOpen, a.rosterMenuFenceOn = true, true
+	a.activeScreen().rosterMenuOpen, a.activeScreen().rosterMenuFenceOn = true, true
 	c.modalOn = true
 
 	a.menuOpen = menuBarMenus[0].title
@@ -254,7 +254,7 @@ func TestMenuBarReleaseDoesNotStealASiblingFence(t *testing.T) {
 	}
 
 	// With no sibling holding it, the ordinary release still happens.
-	a.rosterMenuOpen, a.rosterMenuFenceOn = false, false
+	a.activeScreen().rosterMenuOpen, a.activeScreen().rosterMenuFenceOn = false, false
 	c.modalOn = false
 	a.menuOpen = menuBarMenus[0].title
 	menuBarFrameFor(a, w, h)
@@ -677,7 +677,7 @@ func TestMenuBarItemActionFiresAndCloses(t *testing.T) {
 
 	// Disabled: Servers → Disconnect with no session.
 	disc := menuRow(t, menuServersTitle, "Disconnect")
-	a.sess = nil
+	a.activeState().sess = nil
 	if a.menuItemEnabled(disc) {
 		t.Fatal("Disconnect must be disabled with no session (the enabled-predicate fixture)")
 	}

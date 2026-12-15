@@ -63,14 +63,14 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 		}
 		c.Fill(sw, cur)
 		ring := ColTextDim
-		if i == a.partEditSlot {
+		if i == a.activeScreen().partEditSlot {
 			ring = ColAccent
 		}
 		c.Border(sw, ring)
 		c.Label(pad+34, y+3, partColorLabels[i], ColText)
 		editR := sdl.Rect{X: pad + 220, Y: y, W: 54, H: 22}
 		if c.Button(editR, "Edit") {
-			a.partEditSlot = i
+			a.activeScreen().partEditSlot = i
 		}
 		if on {
 			resetR := sdl.Rect{X: editR.X + editR.W + 6, Y: y, W: 60, H: 22}
@@ -83,10 +83,10 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 	}
 
 	// The shared wheel edits the selected part.
-	sel := a.partEditSlot
+	sel := a.activeScreen().partEditSlot
 	if sel < 0 || sel >= len(partColorLabels) {
 		sel = 0
-		a.partEditSlot = 0
+		a.activeScreen().partEditSlot = 0
 	}
 	c.Label(pad, y, "Editing: "+partColorLabels[sel], ColAccent)
 	y += 22
@@ -94,7 +94,7 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 	if !on {
 		cur = ColPanel
 	}
-	y = a.wheelHexEditor(y, "parthex", &a.partHexBuf, cur, func(col sdl.Color) {
+	y = a.wheelHexEditor(y, "parthex", &a.activeScreen().partHexBuf, cur, func(col sdl.Color) {
 		a.d.Prefs.SetLayoutPartColor(sel, fmt.Sprintf("%02x%02x%02x", col.R, col.G, col.B))
 		a.refreshPartColors()
 	})

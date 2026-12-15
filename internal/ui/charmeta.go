@@ -112,7 +112,7 @@ func (a *App) charMetaFetchOne(url, char string) {
 	if mgr == nil {
 		return
 	}
-	ub := a.urls // captured too: the goroutine must not read a.urls after spawn
+	ub := a.activeState().urls // captured too: the goroutine must not read a.activeState().urls after spawn
 	resCh := a.charMetaRes
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), smallFetchTimeout)
@@ -199,7 +199,7 @@ func (r roomState) state() *sessionState {
 	if r.s != nil {
 		return r.s
 	}
-	return r.a.sessionState
+	return r.a.activeState()
 }
 
 func (r roomState) meta(char string) charMeta { return r.a.charMetaFor(r.state().urls, char) }
@@ -285,7 +285,7 @@ type envResolver struct{ roomState }
 
 // LocalSide is the room's player's position: the /pos override, else the default side.
 func (r envResolver) LocalSide() string {
-	if side := r.state().sidePref; side != "" {
+	if side := r.state().draftRef().Side; side != "" {
 		return side
 	}
 	return defaultSide
@@ -317,7 +317,7 @@ func (a *App) wireRoomCharMeta(room *courtroom.Courtroom, s *sessionState) {
 // It returns a name, not a URL: the caller mints it through urls.Emote + urls.EmoteAlts and PrefetchChain, which
 // know AO2-Client's two spellings ((a)X and bare X, CharLayer::load_image).
 func (a *App) iniIdleAnimFor(char, fallback string) string {
-	if idle := a.charMetaFor(a.urls, char).idle; idle != "" {
+	if idle := a.charMetaFor(a.activeState().urls, char).idle; idle != "" {
 		return idle
 	}
 	return fallback

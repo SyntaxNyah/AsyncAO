@@ -36,8 +36,8 @@ var (
 func previewFenceApp(t *testing.T) *App {
 	t.Helper()
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	a.previewBase = "characters/Phoenix/(a)normal"
 	a.previewFrameRect = previewTestBox
 	return a

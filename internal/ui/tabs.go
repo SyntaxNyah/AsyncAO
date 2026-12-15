@@ -17,7 +17,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
-	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -53,9 +52,12 @@ const (
 
 // courtTab is one server session; while a tab is active its state is the same object as App's.
 type courtTab struct {
-	state  *sessionState
-	unread int  // IC+OOC lines landed while backgrounded
-	dead   bool // connection ended while backgrounded
+	state   *sessionState
+	logs    tab.Logs    // this tab's chat history and private-message threads
+	prompts tab.Prompts // this tab's login dialog state
+	draft   tab.Draft   // this tab's composer drafts and next-message choices
+	unread  int         // IC+OOC lines landed while backgrounded
+	dead    bool        // connection ended while backgrounded
 	// deadReason is the close reason, held until the tab is activated: a background drop must not open a dialog over
 	// the tab in view.
 	deadReason string
@@ -69,6 +71,40 @@ type courtTab struct {
 	// chipLabel memoizes the strip label so the always-on tab bar allocates nothing while chipKey is stable.
 	chipLabel string
 	chipKey   tabChipKey
+}
+
+// bindLogs makes the tab's state use the tab's own logs, moving any logs a session built before it had a tab.
+func (t *courtTab) bindLogs() {
+	if t.state == nil || t.state.logs == &t.logs {
+		return
+	}
+	if t.state.logs != nil {
+		t.logs = *t.state.logs
+	}
+	t.state.logs = &t.logs
+}
+
+// bindPrompts makes the tab's state use the tab's own login dialog state, moving any input a session built before
+// it had a tab.
+func (t *courtTab) bindPrompts() {
+	if t.state == nil || t.state.prompts == &t.prompts {
+		return
+	}
+	if t.state.prompts != nil {
+		t.prompts = *t.state.prompts
+	}
+	t.state.prompts = &t.prompts
+}
+
+// bindDraft makes the tab's state use the tab's own draft, moving any draft a session built before it had a tab.
+func (t *courtTab) bindDraft() {
+	if t.state == nil || t.state.draft == &t.draft {
+		return
+	}
+	if t.state.draft != nil {
+		t.draft = *t.state.draft
+	}
+	t.state.draft = &t.draft
 }
 
 // tabChipKey is everything a chip's text depends on.
@@ -90,7 +126,7 @@ type notebookLoad struct {
 
 func (a *App) tabName(i int) string {
 	if i == a.activeTab {
-		return a.serverName
+		return a.activeState().serverName
 	}
 	return a.tabs[i].state.serverName
 }
@@ -106,7 +142,7 @@ func (a *App) activeTabRef() *courtTab {
 // tabKey returns a tab's serverKey, so per-tab colour follows the server; "" for an unkeyed tab.
 func (a *App) tabKey(i int) string {
 	if i == a.activeTab {
-		return a.serverKey
+		return a.activeState().serverKey
 	}
 	if i >= 0 && i < len(a.tabs) {
 		return a.tabs[i].state.serverKey
@@ -150,6 +186,7 @@ func (a *App) allocateTab() bool {
 	reaped := false
 	for i := 0; i < len(a.tabs); i++ {
 		if a.tabs[i].dead && a.tabs[i].state.conn == nil {
+			a.dropTabScreen(a.tabs[i])
 			a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 			if a.activeTab > i {
 				a.activeTab--
@@ -161,11 +198,14 @@ func (a *App) allocateTab() bool {
 	if reaped {
 		a.reapTranscripts() // a reaped dead tab's transcript writer goes with it (F4)
 	}
-	ct := &courtTab{state: a.sessionState}
+	ct := &courtTab{state: a.activeState()}
 	if !a.syncTabSet().Open(a.tabRefFor(ct)) {
 		a.connErr = fmt.Sprintf("%d tabs max — close one first (click its ✕)", a.d.Prefs.Load().TabCap())
 		return false
 	}
+	ct.bindLogs()
+	ct.bindPrompts()
+	ct.bindDraft()
 	a.tabs = append(a.tabs, ct)
 	a.activeTab = len(a.tabs) - 1
 	a.musicActivate(ct)
@@ -188,13 +228,13 @@ func (a *App) parkActive() {
 	mp := a.mainDrawingPane()
 	mp.stage.Rebind()
 	mp.clearAllPageCaches()
-	a.tabs[a.activeTab].inCourt = a.room != nil
-	if a.room != nil {
-		a.room.SetView(courtroom.ViewHidden) // the room lives with its tab and stages what arrives when shown again
+	a.tabs[a.activeTab].inCourt = a.activeState().room != nil
+	if a.activeState().room != nil {
+		a.activeState().room.SetView(courtroom.ViewHidden) // the room lives with its tab and stages what arrives when shown again
 	}
 	// Clear the message duck before composing volumes, or a cross-tab stream sticks at 35% with nothing on stage:
 	// resetSessionState clears the flag without re-applying volumes. buildRoom recomputes it on return.
-	a.musicDucked = false
+	a.activeScreen().musicDucked = false
 	a.activeTab = -1 // first, so the fresh state below is not given to the parked tab
 	a.musicActivate(nil)
 	a.applyAudioVolumes() // push the volume change to the mixer (no-op if no Audio)
@@ -214,7 +254,9 @@ func (a *App) activateTab(i int) {
 	}
 	a.parkActive()
 	t := a.tabs[i]
-	a.sessionState = t.state
+	t.bindLogs()
+	t.bindPrompts()
+	t.bindDraft()
 	a.forgetDrawnFrame()
 	t.unread = 0
 	a.activeTab = i
@@ -225,7 +267,7 @@ func (a *App) activateTab(i int) {
 	// Field undo histories are keyed by field ID, not tab: wipe them so one session's drafts can't resurface in
 	// another.
 	a.ctx.ClearFieldHistories()
-	if t.dead && a.sess != nil && t.inCourt {
+	if t.dead && a.activeState().sess != nil && t.inCourt {
 		// Died in the background while in court: the drop couldn't open a dialog then, so show the stored reason now,
 		// over the restored courtroom. The socket is already gone.
 		a.showRoom() // back on screen WITHOUT fresh-entry resets (parked iniswap/pos survive)
@@ -238,10 +280,10 @@ func (a *App) activateTab(i int) {
 		a.updatePresence()
 		return
 	}
-	if t.dead || a.sess == nil {
+	if t.dead || a.activeState().sess == nil {
 		// Died in the background with no court to freeze: tear the tab down and say why on the lobby. Background drops
 		// don't auto-reconnect.
-		name := a.serverName
+		name := a.activeState().serverName
 		a.deliberateClose = true
 		a.Disconnect()
 		a.connErr = name + " disconnected while backgrounded"
@@ -278,6 +320,7 @@ func (a *App) closeActiveTab() {
 	a.dropRoom() // the room lives as long as its tab
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
 		a.musicApply(a.musicPolicy().Closed(a.tabRefFor(a.tabs[a.activeTab]), a.now()))
+		a.dropTabScreen(a.tabs[a.activeTab])
 		a.tabs = append(a.tabs[:a.activeTab], a.tabs[a.activeTab+1:]...)
 	}
 	a.activeTab = -1
@@ -304,6 +347,7 @@ func (a *App) closeParkedTab(i int) {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(t.state.notebook)
 	}
 	a.musicApply(a.musicPolicy().Closed(a.tabRefFor(t), a.now()))
+	a.dropTabScreen(t)
 	a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 	if a.activeTab > i {
 		a.activeTab--
@@ -322,7 +366,7 @@ func (a *App) requestCloseTab(i int) {
 		a.closeParkedTab(i) // nothing to confirm — close now (unchanged behavior)
 		return
 	}
-	a.pendingCloseTab = t // stash the pointer; the modal revalidates it before acting
+	a.activeScreen().pendingCloseTab = t // stash the pointer; the modal revalidates it before acting
 }
 
 // tabRenameFieldID is the rename modal's text field id.
@@ -363,8 +407,8 @@ func (a *App) closeTabRename() {
 
 // confirmPendingCloseTab closes the pending tab at its current index; it may have moved or gone while the modal was up.
 func (a *App) confirmPendingCloseTab() {
-	t := a.pendingCloseTab
-	a.pendingCloseTab = nil
+	t := a.activeScreen().pendingCloseTab
+	a.activeScreen().pendingCloseTab = nil
 	if t == nil {
 		return
 	}
@@ -374,124 +418,6 @@ func (a *App) confirmPendingCloseTab() {
 			return
 		}
 	}
-}
-
-// pumpBackgroundTabs drains every connection that has only parked tabs on a budget, on the render thread.
-func (a *App) pumpBackgroundTabs() {
-	a.pumpBackgroundConnections()
-}
-
-// routeBackgroundEvent applies the events a parked tab surfaces; everything else already mutated its session in
-// HandlePacket.
-func (a *App) routeBackgroundEvent(t *courtTab, ev courtroom.Event) {
-	s := t.state
-	switch ev.Kind {
-	case courtroom.EventMessage:
-		if ev.Message != nil {
-			// A parked tab's own send clears on its server's echo too, so the split pane's input survives a raced send.
-			if s.sess != nil && ev.Message.CharID == s.sess.MyCharID {
-				s.noteOwnICEcho()
-			}
-			force := a.d.Prefs.Load().ForceCharNames
-			// nil char.ini on purpose: charMetaFor resolves against the active tab's origin, which would put another
-			// server's showname on this line.
-			// One name for both the entry's speaker and capLogLine's head marker, so the two can't drift.
-			speaker := icSpeakerName(ev.Message, force, nil)
-			line, _, bodyRuneStart, styles := icLogEntry(ev.Message, force, nil)
-			entry := icEntry{text: capLogLine(line, speaker), color: ev.Message.TextColor, speaker: speaker, pos: icPos(ev.Message), stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}
-			if appendICEntry(&s.icLog, entry) {
-				if cap := a.icLogCapFor(); cap > 0 && len(s.icLog) > cap {
-					copy(s.icLog, s.icLog[len(s.icLog)-cap:])
-					s.icLog = s.icLog[:cap]
-				}
-				s.icLogSeq++
-			}
-			t.unread++
-			a.logDetailed(s.serverName, s.logSession, ev.Message) // detailed transcript (opt-in), the PARKED tab's own file
-			names := a.mentionNamesFor(s)
-			a.checkCallwords(ev.Message.Message, names, isSelfName(ev.Message.CharName, names))
-		}
-	case courtroom.EventOOC:
-		// The same call pushOOC makes for the live tab; pushOOC itself can't run here because it mutates active-tab
-		// state.
-		line := stripDisplayTail(ev.Name+": "+ev.Text, ev.Name)
-		if len(line) > oocLineCap {
-			line = line[:oocLineCap] + "…"
-		}
-		s.oocLog = appendCapped(s.oocLog, line, icLogCap)
-		s.oocSpeakers = appendCapped(s.oocSpeakers, ev.Name, icLogCap) // parallel: for name colours
-		s.oocFromServer = appendCapped(s.oocFromServer, ev.FromServer, icLogCap)
-		s.oocSeq++
-		a.logDetailedOOC(s.serverName, s.logSession, line) // detailed transcript (opt-in), the PARKED tab's own file
-		// OOC doesn't bump unread by default because servers post auto-messages there. Opt in through Settings.
-		if a.d.Prefs.Load().NotifyOnOOC {
-			t.unread++
-		}
-		if a.d.Prefs.Load().CallwordsOOC && !looksLikeAreaList(ev.Text) { // OOC callwords opt-in (default OFF); /ga roster never self-pings
-			names := a.mentionNamesFor(s)
-			a.checkCallwords(ev.Text, names, isSelfName(ev.Name, names))
-		}
-	case courtroom.EventModcall:
-		// A modcall on a background server still alerts.
-		modcallLine := "[MOD CALL] " + ev.Text
-		s.oocLog = appendCapped(s.oocLog, modcallLine, icLogCap)
-		s.oocSpeakers = appendCapped(s.oocSpeakers, "", icLogCap) // system line — no name tint
-		s.oocFromServer = appendCapped(s.oocFromServer, false, icLogCap)
-		s.oocSeq++
-		a.logDetailedOOC(s.serverName, s.logSession, modcallLine) // detailed transcript (opt-in), the PARKED tab's own file
-		t.unread++
-		a.signalModcall(s.serverName, ev.Text)
-		a.autoClipModcall(s.serverName, s.icLog, ev.Text) // freeze IC context even on a backgrounded server
-	case courtroom.EventBackground:
-		a.d.Prefs.RememberServerBackground(s.serverKey, ev.Text)
-		if ev.Wipe {
-			// The same overlay teardown the live tab does: the splash and popup live on the tab state, not in its room.
-			s.wtceName, s.evShowImg = "", ""
-		}
-	case courtroom.EventSetPos:
-		// KFO-family servers carry the pos inside an area change's BN and send no SP, so a parked tab must track it
-		// here.
-		s.sidePref = ev.Text
-	case courtroom.EventMusic:
-		// HandlePacket already advanced s.sess.MusicTrack, which the return switch reads. Only an audible cross-tab
-		// stream owned by this tab has to follow here, since the room that issues PlayMusic parks with the tab.
-		if url, ok := a.backgroundMusicFollow(s); ok {
-			a.d.Audio.PlayMusic(url, ev.Loop, ev.MusicEffects) // AssetType: Music
-		}
-	case courtroom.EventPlayerAdded:
-		a.noteAddedPlayer(s, ev)
-	case courtroom.EventPlayerRefused:
-		a.showWarning(ev.Text)
-	case courtroom.EventCommandsUpdated, courtroom.EventSettingsUpdated, courtroom.EventPlayersUpdated:
-		s.cmdHints.stale = true
-	case courtroom.EventDisconnect:
-		t.dead = true
-		t.deadReason = ev.Text // "Kicked: …" / "Banned: …" — the dialog names it on activation
-		disconnectLine := "SERVER: disconnected: " + ev.Text
-		s.oocLog = appendCapped(s.oocLog, disconnectLine, icLogCap)
-		s.oocSpeakers = appendCapped(s.oocSpeakers, "", icLogCap) // system line
-		s.oocFromServer = appendCapped(s.oocFromServer, false, icLogCap)
-		s.oocSeq++
-		a.logDetailedOOC(s.serverName, s.logSession, disconnectLine) // detailed transcript (opt-in), the PARKED tab's own file
-	}
-}
-
-// backgroundMusicFollow reports whether the single audible stream should follow a background tab's DJ /play, and the
-// URL.
-// Only with MusicAcrossTabs on, when this tab owns the stream and really has a track; the URL uses the tab's own
-// builder.
-func (a *App) backgroundMusicFollow(t *courtTab) (url string, ok bool) {
-	if !a.d.Prefs.Load().MusicAcrossTabs || a.d.Audio == nil {
-		return "", false
-	}
-	if t == nil || a.musicOwner != t {
-		return "", false // stream is silent-isolated, or owned by another tab: don't touch it
-	}
-	s := t.state
-	if s == nil || s.sess == nil || s.sess.MusicTrack == "" {
-		return "", false // ~stop / no track: nothing to switch to
-	}
-	return s.urls.MusicURL(s.sess.MusicTrack), true
 }
 
 // tabBarRects computes the chip rects plus the "+" chip (add.W == 0 at the tab cap).
@@ -679,7 +605,7 @@ func (a *App) tabStripOrigin(def sdl.Rect, w, h int32) sdl.Rect {
 // Excludes gif export, replay and scene maker: they keep a.screen == Courtroom but rebuild the shared layout cache at
 // the export's own dimensions.
 func (a *App) tabStripThemeRect() (sdl.Rect, bool) {
-	if a.screen != ScreenCourtroom || a.room == nil || a.screenDispatchPreempted() {
+	if a.screen != ScreenCourtroom || a.activeState().room == nil || a.screenDispatchPreempted() {
 		return sdl.Rect{}, false
 	}
 	if !a.themeLay.valid || !a.d.Prefs.Load().ThemeLayoutOn {
@@ -774,13 +700,13 @@ func (a *App) handleTabBar(w, h int32) {
 	}
 	// The tab-close and rename modals overlay this strip, and this runs before the frame's pointer blocking, so keep
 	// the strip inert or clicks leak through.
-	if a.pendingCloseTab != nil || a.tabRename != nil {
+	if a.activeScreen().pendingCloseTab != nil || a.tabRename != nil {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
 	// A chip click here would park the frozen session (conn nil) into a tab dispatchBackgroundConnections never drains. Resolve
 	// the dialog first.
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
@@ -1021,42 +947,29 @@ func (a *App) resetSessionState() {
 	// Minted here, the one place a pristine state is built, so no tab can share another's log file; ids are never
 	// reused.
 	a.nextLogSession++
-	a.sessionState = &sessionState{
+	st := &sessionState{
 		logSession: a.nextLogSession,
-		// Pair placement is per-session and deliberately not persisted; a fresh session starts centered and unflipped.
-		pairWith:       protocol.UnpairedCharID,
-		playerSort:     clampMode(a.d.Prefs.Load().PlayerListSort, playerSortModes), // remembered Players-tab sorts
-		playerAreaSort: clampMode(a.d.Prefs.Load().PlayerListAreaSort, areaSortModes),
-		// OOC name is per-tab; fresh tabs start from the saved default.
-		oocName: a.defaultOOCName(),
-		// Per-session UI backed by persisted prefs, so seed them on every fresh session.
-		volStripOn:   a.d.Prefs.Load().VolStripOn,
-		musicVolMode: a.d.Prefs.Load().MusicVolMode,
+		// OOC name is per-tab; fresh tabs start from the saved default. Pre defaults on; SelectEmote then follows
+		// each emote pick (AO2-Client ui_pre).
+		draft: &tab.Draft{OOCName: a.defaultOOCName(), ICPreanim: true},
 		// Channel mutes persist but live on sessionState, which every connect and disconnect rebuilds, so reseed here.
 		// sfxMuted is deliberately session-only so an accidental hotkey can't leave SFX muted across a restart.
-		masterMuted:  a.d.Prefs.Load().MasterVolMuted,
-		musicMuted:   a.d.Prefs.Load().MusicVolMuted,
-		sfxMuted:     false,
-		blipMuted:    a.d.Prefs.Load().BlipVolMuted,
-		spriteOv:     map[string][2]int{},
-		pmThreads:    map[string][]pmLine{},
-		evidIdx:      -1,
-		icRecallIdx:  -1, // -1 = editing the live draft, not browsing history (#8)
-		oocRecallIdx: -1, // same, for the OOC recall ring
-		// Full bars so the first HP packets don't fire penalty sfx.
-		hpPrev: [2]int{courtroom.HPBarMax, courtroom.HPBarMax},
-		// Logs follow the tail until the user scrolls up.
-		icStick:  true,
-		oocStick: true,
-		// Pre defaults on; selectEmote then follows each emote pick (AO2-Client ui_pre).
-		icPreanim: true,
-		// AO2 seeds char select's "Taken" filter checked on every join and never persists it (charselect.cpp:99).
-		charShowTaken: true,
-		charListSel:   -1, // no name-column selection yet
+		masterMuted: a.d.Prefs.Load().MasterVolMuted,
+		musicMuted:  a.d.Prefs.Load().MusicVolMuted,
+		sfxMuted:    false,
+		blipMuted:   a.d.Prefs.Load().BlipVolMuted,
 	}
+	a.appState = st
+	a.resetActiveScreen()
 	a.forgetDrawnFrame()
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
-		a.tabs[a.activeTab].state = a.sessionState // the active tab shares the live state
+		a.tabs[a.activeTab].logs = tab.Logs{}
+		a.tabs[a.activeTab].prompts = tab.Prompts{}
+		a.tabs[a.activeTab].draft = *st.draft
+		a.tabs[a.activeTab].state = st // the active tab shares the live state
+		st.logs = &a.tabs[a.activeTab].logs
+		st.prompts = &a.tabs[a.activeTab].prompts
+		st.draft = &a.tabs[a.activeTab].draft
 	}
 	// The log text selection lives on App but is anchored into the active log's lines, so it must not cross sessions.
 	a.logSelActive, a.logSelDragging = false, false

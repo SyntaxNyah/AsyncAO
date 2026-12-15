@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // testTabApp builds a headless App with just enough wiring for the tab
@@ -46,8 +47,8 @@ func testTabApp(t testing.TB) *App {
 	// dials (connectWith) leaves a live protocol Conn — close it so its
 	// read/deliver/keepalive loops and the peer's websocket/handler all stop.
 	t.Cleanup(func() {
-		if a.conn != nil {
-			a.conn.Close()
+		if a.activeState().conn != nil {
+			a.activeState().conn.Close()
 		}
 		a.CloseTranscript()
 		_ = prefs.Close()
@@ -68,7 +69,7 @@ func testTabApp(t testing.TB) *App {
 // to "seed once in NewApp".
 func TestMuteStateSurvivesResetSessionState(t *testing.T) {
 	a := testTabApp(t) // already ran resetSessionState() once, with mutes off in prefs
-	if a.masterMuted || a.musicMuted || a.sfxMuted || a.blipMuted {
+	if a.activeState().masterMuted || a.activeState().musicMuted || a.activeState().sfxMuted || a.activeState().blipMuted {
 		t.Fatal("a fresh session must default unmuted")
 	}
 	a.d.Prefs.Update(func(
@@ -85,22 +86,22 @@ func TestMuteStateSurvivesResetSessionState(t *testing.T) {
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.SFXVolMuted = true })
 	// Simulates the seam every Connect/Disconnect actually calls.
 	a.resetSessionState()
-	if !a.masterMuted {
+	if !a.activeState().masterMuted {
 		t.Error("resetSessionState did not seed the persisted master mute")
 	}
-	if a.sfxMuted {
+	if a.activeState().sfxMuted {
 		t.Error("SFX mute must be session-only — never reseeded from prefs")
 	}
-	if a.musicMuted || a.blipMuted {
+	if a.activeState().musicMuted || a.activeState().blipMuted {
 		t.Error("channels that were never muted must not come back muted")
 	}
 	// The regression this test exists for: reset a SECOND time (a park→Connect
 	// or a Disconnect after this one) and confirm the mute survives again.
 	a.resetSessionState()
-	if !a.masterMuted {
+	if !a.activeState().masterMuted {
 		t.Error("master mute was wiped on a second session reset — the connect/disconnect trap")
 	}
-	if a.sfxMuted {
+	if a.activeState().sfxMuted {
 		t.Error("SFX mute must stay session-only across a second reset")
 	}
 }
@@ -191,58 +192,57 @@ func TestTabParkActivateRoundTrip(t *testing.T) {
 	if !a.allocateTab() {
 		t.Fatal("first allocate must succeed")
 	}
-	a.serverName = "Skrapegropen"
-	a.serverKey = "wss://skra.example:2096"
+	a.activeState().serverName = "Skrapegropen"
+	a.activeState().serverKey = "wss://skra.example:2096"
 	// A session must exist or activation treats the tab as dead.
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.icInput = "half-typed message"
-	a.icLog = append(a.icLog, icEntry{text: "Phoenix: hold it", color: 2})
-	a.icLogSeq = 7
-	a.oocLog = append(a.oocLog, "mod: welcome")
-	a.oocSeq = 3
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.draftRef().IC = "half-typed message"
+	a.logs().AppendIC(tab.ICLine{Text: "Phoenix: hold it", Color: 2})
+	icSeq := a.logs().ICSeq()
+	a.logs().AppendOOC(tab.OOCLine{Text: "mod: welcome", Speaker: "mod"})
 	// The three settings that used to LEAK across tabs (playtest reports): the
 	// pair placement (was App-global), the iniswap override, and the /pos side.
-	a.pairOffX, a.pairOffY, a.pairFlip = 30, -20, true
-	a.iniChar = "SwappedChar"
-	a.sidePref = "wit"
+	a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip = 30, -20, true
+	a.draftRef().Iniswap = "SwappedChar"
+	a.draftRef().Side = "wit"
 	a.logSelActive = true // a stale log-text highlight must not survive the switch
 
 	a.parkActive()
-	if a.activeTab != -1 || a.serverName != "" || len(a.icLog) != 0 || a.icInput != "" {
+	if a.activeTab != -1 || a.activeState().serverName != "" || len(a.logs().IC()) != 0 || a.draftRef().IC != "" {
 		t.Fatalf("park must leave a pristine live session: name=%q log=%d input=%q",
-			a.serverName, len(a.icLog), a.icInput)
+			a.activeState().serverName, len(a.logs().IC()), a.draftRef().IC)
 	}
-	if a.spriteOv == nil || a.pairWith == 0 {
+	if a.activeScreen().spriteOv == nil || a.activeScreen().pairWith == 0 {
 		t.Fatal("reset state must re-init maps and sentinels")
 	}
 	// Park must hand the live session a PRISTINE pair/iniswap/pos — not the parked
 	// tab's values (that shared-live-field bleed was the bug). Pair placement reseeds
 	// from prefs (default 0/0/false in this fresh test config).
-	if a.iniChar != "" || a.sidePref != "" || a.pairOffX != 0 || a.pairOffY != 0 || a.pairFlip {
+	if a.draftRef().Iniswap != "" || a.draftRef().Side != "" || a.draftRef().PairOffX != 0 || a.draftRef().PairOffY != 0 || a.draftRef().Flip {
 		t.Fatalf("park must reset per-session pair/iniswap/pos: ini=%q side=%q off=%d/%d flip=%v",
-			a.iniChar, a.sidePref, a.pairOffX, a.pairOffY, a.pairFlip)
+			a.draftRef().Iniswap, a.draftRef().Side, a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip)
 	}
 	if a.logSelActive {
 		t.Error("park must clear the log text selection (its anchors point into the old log)")
 	}
 	parked := a.tabs[0].state
-	if parked.serverName != "Skrapegropen" || parked.icLogSeq != 7 || len(parked.oocLog) != 1 {
+	if parked.serverName != "Skrapegropen" || parked.logsRef().ICSeq() != icSeq || len(parked.logsRef().OOC()) != 1 {
 		t.Fatalf("parked state lost data: %+v", parked.serverName)
 	}
 
 	a.activateTab(0)
-	if a.activeTab != 0 || a.serverName != "Skrapegropen" || a.icInput != "half-typed message" {
-		t.Fatalf("activate must restore the session: name=%q input=%q", a.serverName, a.icInput)
+	if a.activeTab != 0 || a.activeState().serverName != "Skrapegropen" || a.draftRef().IC != "half-typed message" {
+		t.Fatalf("activate must restore the session: name=%q input=%q", a.activeState().serverName, a.draftRef().IC)
 	}
-	if a.icLogSeq != 7 || len(a.icLog) != 1 || a.icLog[0].color != 2 {
+	if ic := a.logs().IC(); a.logs().ICSeq() != icSeq || len(ic) != 1 || ic[0].Color != 2 {
 		t.Fatal("activate must restore logs and seqs bit-for-bit")
 	}
 	// The previously-leaking settings come back with THIS tab's session.
-	if a.iniChar != "SwappedChar" || a.sidePref != "wit" || a.pairOffX != 30 || a.pairOffY != -20 || !a.pairFlip {
+	if a.draftRef().Iniswap != "SwappedChar" || a.draftRef().Side != "wit" || a.draftRef().PairOffX != 30 || a.draftRef().PairOffY != -20 || !a.draftRef().Flip {
 		t.Fatalf("activate must restore per-session pair/iniswap/pos: ini=%q side=%q off=%d/%d flip=%v",
-			a.iniChar, a.sidePref, a.pairOffX, a.pairOffY, a.pairFlip)
+			a.draftRef().Iniswap, a.draftRef().Side, a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip)
 	}
-	if a.tabs[0].state != a.sessionState {
+	if a.tabs[0].state != a.activeState() {
 		t.Fatal("the active tab must share the live state, not hold a copy of it")
 	}
 }
@@ -291,12 +291,10 @@ func TestTabSwitchNoLogCrossover(t *testing.T) {
 	if !a.allocateTab() {
 		t.Fatal("allocate tab A")
 	}
-	a.serverName, a.serverKey = "Alpha", "wss://alpha:2096"
-	a.sess = courtroom.NewOfflineSession("Apollo")
-	a.icLog = []icEntry{{text: "ALPHA-IC-only line", color: 2}}
-	a.icLogSeq = 1
-	a.oocLog, a.oocSpeakers = []string{"ALPHA-OOC-only line"}, []string{"amod"}
-	a.oocSeq = 1
+	a.activeState().serverName, a.activeState().serverKey = "Alpha", "wss://alpha:2096"
+	a.activeState().sess = courtroom.NewOfflineSession("Apollo")
+	a.logs().AppendIC(tab.ICLine{Text: "ALPHA-IC-only line", Color: 2})
+	a.logs().AppendOOC(tab.OOCLine{Text: "ALPHA-OOC-only line", Speaker: "amod"})
 	// Prime the caches under tab A.
 	aICseen := a.icWrapped(800, false)
 	aOOCseen := a.oocWrapped(800)
@@ -310,12 +308,10 @@ func TestTabSwitchNoLogCrossover(t *testing.T) {
 	if !a.allocateTab() {
 		t.Fatal("allocate tab B")
 	}
-	a.serverName, a.serverKey = "Beta", "wss://beta:2096"
-	a.sess = courtroom.NewOfflineSession("Klavier")
-	a.icLog = []icEntry{{text: "BETA-IC-only line", color: 4}}
-	a.icLogSeq = 1
-	a.oocLog, a.oocSpeakers = []string{"BETA-OOC-only line"}, []string{"bmod"}
-	a.oocSeq = 1
+	a.activeState().serverName, a.activeState().serverKey = "Beta", "wss://beta:2096"
+	a.activeState().sess = courtroom.NewOfflineSession("Klavier")
+	a.logs().AppendIC(tab.ICLine{Text: "BETA-IC-only line", Color: 4})
+	a.logs().AppendOOC(tab.OOCLine{Text: "BETA-OOC-only line", Speaker: "bmod"})
 
 	bIC := a.icWrapped(800, false)
 	bOOC := a.oocWrapped(800)
@@ -331,8 +327,8 @@ func TestTabSwitchNoLogCrossover(t *testing.T) {
 
 	// Switch BACK to tab A (index 0) and assert its own lines return, not tab B's.
 	a.activateTab(0)
-	if a.serverName != "Alpha" {
-		t.Fatalf("switch back must restore tab A, got %q", a.serverName)
+	if a.activeState().serverName != "Alpha" {
+		t.Fatalf("switch back must restore tab A, got %q", a.activeState().serverName)
 	}
 	aIC := a.icWrapped(800, false)
 	aOOC := a.oocWrapped(800)
@@ -344,8 +340,8 @@ func TestTabSwitchNoLogCrossover(t *testing.T) {
 	}
 	// The colour rides the entry, so a crossover would also mis-tint: pin the source
 	// entry's colour is tab A's (2), never tab B's (4).
-	if len(a.icLog) != 1 || a.icLog[0].color != 2 {
-		t.Fatalf("tab A log colour must be its own (2), got %v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Color != 2 {
+		t.Fatalf("tab A log colour must be its own (2), got %v", ic)
 	}
 }
 
@@ -397,8 +393,8 @@ func TestBuildRoomRebindsSceneryPerTab(t *testing.T) {
 // ("0"/"1"/empty) and duplicates are dropped, and an out-of-range pick clamps to auto.
 func TestEnsureSFXChoices(t *testing.T) {
 	a := testTabApp(t)
-	a.iniChar = "TestChar" // activeCharName() → this, no session needed
-	a.emotes = []courtroom.Emote{
+	a.draftRef().Iniswap = "TestChar" // activeCharName() → this, no session needed
+	a.activeScreen().emotes = []courtroom.Emote{
 		{Anim: "normal", SFXName: "0"},       // silence → skipped
 		{Anim: "slam", SFXName: "deskslam"},  // sound
 		{Anim: "point", SFXName: "deskslam"}, // duplicate → skipped
@@ -408,18 +404,18 @@ func TestEnsureSFXChoices(t *testing.T) {
 	}
 	a.ensureSFXChoices()
 	want := []string{sfxAutoLabel, "deskslam", "gavel"}
-	if len(a.sfxChoices) != len(want) {
-		t.Fatalf("choices = %v, want %v", a.sfxChoices, want)
+	if len(a.activeScreen().sfxChoices) != len(want) {
+		t.Fatalf("choices = %v, want %v", a.activeScreen().sfxChoices, want)
 	}
 	for i, w := range want {
-		if a.sfxChoices[i] != w {
-			t.Errorf("choice %d = %q, want %q", i, a.sfxChoices[i], w)
+		if a.activeScreen().sfxChoices[i] != w {
+			t.Errorf("choice %d = %q, want %q", i, a.activeScreen().sfxChoices[i], w)
 		}
 	}
-	a.sfxChoiceIdx, a.sfxChoicesForName = 5, "\x00stale" // out-of-range pick + a never-matching name forces a rebuild
+	a.draftRef().SFXChoice, a.activeScreen().sfxChoicesForName = 5, "\x00stale" // out-of-range pick + a never-matching name forces a rebuild
 	a.ensureSFXChoices()
-	if a.sfxChoiceIdx != 0 {
-		t.Errorf("out-of-range pick must clamp to auto (0), got %d", a.sfxChoiceIdx)
+	if a.draftRef().SFXChoice != 0 {
+		t.Errorf("out-of-range pick must clamp to auto (0), got %d", a.draftRef().SFXChoice)
 	}
 }
 
@@ -431,8 +427,8 @@ func TestControlPinnedClientSwaps(t *testing.T) {
 	if !a.allocateTab() {
 		t.Fatal("allocate primary tab")
 	}
-	a.serverName, a.serverKey = "Primary", "wss://primary"
-	a.sess = courtroom.NewOfflineSession("P")
+	a.activeState().serverName, a.activeState().serverKey = "Primary", "wss://primary"
+	a.activeState().sess = courtroom.NewOfflineSession("P")
 	a.tabs = append(a.tabs, &courtTab{state: &sessionState{
 		serverName: "Pinned", serverKey: "wss://pinned",
 		sess: courtroom.NewOfflineSession("Q"),
@@ -445,8 +441,8 @@ func TestControlPinnedClientSwaps(t *testing.T) {
 
 	a.controlPinnedClient()
 
-	if a.activeTab != 1 || a.serverName != "Pinned" {
-		t.Fatalf("the pinned server must become the live primary: activeTab=%d name=%q", a.activeTab, a.serverName)
+	if a.activeTab != 1 || a.activeState().serverName != "Pinned" {
+		t.Fatalf("the pinned server must become the live primary: activeTab=%d name=%q", a.activeTab, a.activeState().serverName)
 	}
 	if !a.splitActive() || a.splitTab != a.tabs[0] {
 		t.Fatal("the old primary must become the new float")
@@ -541,7 +537,7 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	a.ctx.Ren = ren
 	a.uiScalePct = 100
 	// Distinctive primary state that must survive the pinned pass untouched.
-	a.serverName = "PrimaryServer"
+	a.activeState().serverName = "PrimaryServer"
 	a.screen = ScreenCourtroom
 	primaryVP := render.NewStageView(nil, false)
 	a.d.Viewport = primaryVP
@@ -554,8 +550,8 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 
 	a.renderFullClientTexture(640, 480)
 
-	if a.serverName != "PrimaryServer" {
-		t.Errorf("primary sessionState not restored: serverName=%q", a.serverName)
+	if a.activeState().serverName != "PrimaryServer" {
+		t.Errorf("primary sessionState not restored: serverName=%q", a.activeState().serverName)
 	}
 	if a.d.Viewport != primaryVP {
 		t.Error("primary viewport (a.d.Viewport) not restored")
@@ -563,7 +559,7 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	if a.screen != ScreenCourtroom {
 		t.Errorf("primary screen not restored: got %v (the pinned pass set it to lobby)", a.screen)
 	}
-	if a.room != nil {
+	if a.activeState().room != nil {
 		t.Error("primary room not restored (must stay nil here, not the splitRoom)")
 	}
 	if a.pinnedPass {
@@ -601,7 +597,7 @@ func TestTabTearOffToSplit(t *testing.T) {
 	a := testTabApp(t)
 	c := a.ctx
 	a.tabs = []*courtTab{
-		{state: a.sessionState}, // index 0: the active (left) tab — its live session lives in a.sessionState
+		{state: a.activeState()}, // index 0: the active (left) tab — its live session lives in a.activeState()
 		{state: &sessionState{serverName: "Pinned", sess: courtroom.NewOfflineSession("X")}},
 	}
 	a.activeTab = 0
@@ -669,10 +665,10 @@ func TestTabTearOffToSplit(t *testing.T) {
 func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	a := testTabApp(t)
 	// Primary (left) session: a distinct identity that must survive the send.
-	a.serverName = "PrimaryServer"
-	a.icInput = "primary draft"
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.sess.MyCharID = 1
+	a.activeState().serverName = "PrimaryServer"
+	a.draftRef().IC = "primary draft"
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().sess.MyCharID = 1
 
 	// Pinned (right) session on a send-capturing conn, with a distinctive char id
 	// (4242) so "the pinned identity was used" is unambiguous against MS's many
@@ -683,10 +679,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	pin := &courtTab{state: &sessionState{
 		serverName: "PinnedServer",
 		sess:       pinnedSess,
-		sidePref:   "wit",
-		evidIdx:    -1,
-		pairWith:   protocol.UnpairedCharID,
-		icInput:    "hello from the right pane",
+		draft:      &tab.Draft{Side: "wit", IC: "hello from the right pane"},
 	}}
 	a.tabs = append(a.tabs, pin)
 	a.splitTab = pin
@@ -708,21 +701,21 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	// 2. The pinned input is KEPT until the pinned server echoes it back
 	//    (keep-until-echo: a send the server swallows must not cost the typed
 	//    line) — the send only snapshots it as pending, in the PINNED state.
-	if pin.state.icInput != "hello from the right pane" {
-		t.Errorf("pinned input must be kept until the echo, got %q", pin.state.icInput)
+	if pin.state.draftRef().IC != "hello from the right pane" {
+		t.Errorf("pinned input must be kept until the echo, got %q", pin.state.draftRef().IC)
 	}
-	if pin.state.icPendingSent != "hello from the right pane" {
-		t.Errorf("pinned pending snapshot = %q, want the sent line", pin.state.icPendingSent)
+	if pin.state.draftRef().ICPendingSent != "hello from the right pane" {
+		t.Errorf("pinned pending snapshot = %q, want the sent line", pin.state.draftRef().ICPendingSent)
 	}
-	if a.icPendingSent != "" {
-		t.Errorf("the PRIMARY session must not inherit the pinned pending, got %q", a.icPendingSent)
+	if a.draftRef().ICPendingSent != "" {
+		t.Errorf("the PRIMARY session must not inherit the pinned pending, got %q", a.draftRef().ICPendingSent)
 	}
 	// 3. The primary session is fully restored — name and its own draft intact.
-	if a.serverName != "PrimaryServer" || a.icInput != "primary draft" {
-		t.Errorf("primary must be untouched: name=%q input=%q", a.serverName, a.icInput)
+	if a.activeState().serverName != "PrimaryServer" || a.draftRef().IC != "primary draft" {
+		t.Errorf("primary must be untouched: name=%q input=%q", a.activeState().serverName, a.draftRef().IC)
 	}
-	if a.sess.MyCharID != 1 {
-		t.Errorf("primary session pointer must be restored (MyCharID 1), got %d", a.sess.MyCharID)
+	if a.activeState().sess.MyCharID != 1 {
+		t.Errorf("primary session pointer must be restored (MyCharID 1), got %d", a.activeState().sess.MyCharID)
 	}
 	// 4. Focus stays in the right pane so you can keep typing there.
 	if a.ctx.focusNext != "ic-split" {
@@ -736,10 +729,10 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 // one tab's live placement never seeds another's.
 func TestResetSessionStatePairIsSessionOnly(t *testing.T) {
 	a := testTabApp(t)
-	a.pairOffX, a.pairOffY, a.pairFlip = 15, 25, true // a live tab's placement
-	a.resetSessionState()                             // new tab / disconnect / park path
-	if a.pairOffX != 0 || a.pairOffY != 0 || a.pairFlip {
-		t.Errorf("fresh session pair = %d/%d/%v, want 0/0/false (session-only)", a.pairOffX, a.pairOffY, a.pairFlip)
+	a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip = 15, 25, true // a live tab's placement
+	a.resetSessionState()                                                          // new tab / disconnect / park path
+	if a.draftRef().PairOffX != 0 || a.draftRef().PairOffY != 0 || a.draftRef().Flip {
+		t.Errorf("fresh session pair = %d/%d/%v, want 0/0/false (session-only)", a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip)
 	}
 }
 
@@ -755,22 +748,22 @@ func TestOOCNamePerTab(t *testing.T) {
 		t.Fatal("allocateTab must succeed")
 	}
 	a.resetSessionState()
-	if a.oocName != "DefaultName" {
-		t.Fatalf("fresh tab must seed the saved default, got %q", a.oocName)
+	if a.draftRef().OOCName != "DefaultName" {
+		t.Fatalf("fresh tab must seed the saved default, got %q", a.draftRef().OOCName)
 	}
-	a.oocName = "TabOnlyName" // typed into the courtroom field (tab-local)
+	a.draftRef().OOCName = "TabOnlyName" // typed into the courtroom field (tab-local)
 	a.parkActive()
 	if !a.allocateTab() {
 		t.Fatal("second allocateTab must succeed")
 	}
 	a.resetSessionState()
-	if a.oocName != "DefaultName" {
-		t.Errorf("a new tab must NOT inherit another tab's typed name, got %q", a.oocName)
+	if a.draftRef().OOCName != "DefaultName" {
+		t.Errorf("a new tab must NOT inherit another tab's typed name, got %q", a.draftRef().OOCName)
 	}
 	if got := a.d.Prefs.Load().OOCName; got != "DefaultName" {
 		t.Errorf("typing in the courtroom field must not rewrite the saved default, got %q", got)
 	}
-	if got := a.tabs[0].state.oocName; got != "TabOnlyName" {
+	if got := a.tabs[0].state.draftRef().OOCName; got != "TabOnlyName" {
 		t.Errorf("the parked tab must keep its own typed name, got %q", got)
 	}
 }
@@ -782,13 +775,13 @@ func TestResetSessionStateSeedsPlayerSort(t *testing.T) {
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PlayerListSort = playerSortName })
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PlayerListAreaSort = areaSortPop })
 	a.resetSessionState()
-	if a.playerSort != playerSortName || a.playerAreaSort != areaSortPop {
-		t.Errorf("seed = %d/%d, want %d/%d", a.playerSort, a.playerAreaSort, playerSortName, areaSortPop)
+	if a.activeScreen().playerSort != playerSortName || a.activeScreen().playerAreaSort != areaSortPop {
+		t.Errorf("seed = %d/%d, want %d/%d", a.activeScreen().playerSort, a.activeScreen().playerAreaSort, playerSortName, areaSortPop)
 	}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PlayerListSort = 99 }) // a stale/out-of-range value clamps to 0
 	a.resetSessionState()
-	if a.playerSort != 0 {
-		t.Errorf("out-of-range sort must clamp to 0, got %d", a.playerSort)
+	if a.activeScreen().playerSort != 0 {
+		t.Errorf("out-of-range sort must clamp to 0, got %d", a.activeScreen().playerSort)
 	}
 }
 
@@ -800,7 +793,7 @@ func TestTabCap(t *testing.T) {
 		if !a.allocateTab() {
 			t.Fatalf("allocate %d must succeed", i)
 		}
-		a.serverName = "srv"
+		a.activeState().serverName = "srv"
 		a.parkActive()
 	}
 	if a.allocateTab() {
@@ -819,22 +812,22 @@ func TestTabBackgroundRouting(t *testing.T) {
 	if !a.allocateTab() {
 		t.Fatal("allocate")
 	}
-	a.serverName = "bg"
-	a.serverKey = "wss://bg.example"
+	a.activeState().serverName = "bg"
+	a.activeState().serverKey = "wss://bg.example"
 	a.parkActive()
 
 	tab := a.tabs[0]
 	// OOC by default LOGS but does NOT bump the unread badge: server auto-messages
 	// (hourly reminders, etc.) shouldn't light up a "(1)" when nobody chatted.
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "mod", Text: "hi"})
-	if tab.unread != 0 || len(tab.state.oocLog) != 1 {
-		t.Fatalf("OOC must log but not badge by default: unread=%d ooc=%d", tab.unread, len(tab.state.oocLog))
+	if len(tab.state.logsRef().OOC()) != 1 || tab.unread != 0 {
+		t.Fatalf("OOC must log but not badge by default: unread=%d ooc=%d", tab.unread, len(tab.state.logsRef().OOC()))
 	}
 	// IC chat always bumps the badge.
 	msg := &protocol.ChatMessage{Message: "objection!", TextColor: 2}
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
-	if tab.unread != 1 || len(tab.state.icLog) != 1 {
-		t.Fatalf("IC chat must badge: unread=%d ic=%d", tab.unread, len(tab.state.icLog))
+	if tab.unread != 1 || len(tab.state.logsRef().IC()) != 1 {
+		t.Fatalf("IC chat must badge: unread=%d ic=%d", tab.unread, len(tab.state.logsRef().IC()))
 	}
 	// With the opt-in pref ON, OOC counts toward the badge too.
 	a.d.Prefs.Update(func(
@@ -852,7 +845,7 @@ func TestTabBackgroundRouting(t *testing.T) {
 	if tab.unread != 2 {
 		t.Fatalf("with NotifyOnOOC on, OOC must badge: unread=%d", tab.unread)
 	}
-	if tab.state.icLogSeq == 0 || tab.state.oocSeq == 0 {
+	if tab.state.logsRef().ICSeq() == 0 || tab.state.logsRef().OOCSeq() == 0 {
 		t.Fatal("background appends must bump the cache-key seqs")
 	}
 
@@ -874,11 +867,11 @@ func TestTabBackgroundRouting(t *testing.T) {
 // order, and dead / blank-URL / duplicate-URL slots are skipped.
 func TestCollectOpenTabs(t *testing.T) {
 	a := withSession(&App{activeTab: 1})
-	a.serverName = "Active"
-	a.serverKey = "wss://active:2096"
+	a.activeState().serverName = "Active"
+	a.activeState().serverKey = "wss://active:2096"
 	a.tabs = []*courtTab{
 		{state: &sessionState{serverName: "Parked", serverKey: "wss://parked:2096"}},
-		{state: a.sessionState}, // index 1 = the active tab (its session lives in a.sessionState)
+		{state: a.activeState()}, // index 1 = the active tab (its session lives in a.activeState())
 		{state: &sessionState{serverName: "Dead", serverKey: "wss://dead:2096"}, dead: true},
 		{state: &sessionState{serverName: "NoURL"}},                               // blank URL → skipped
 		{state: &sessionState{serverName: "Dup", serverKey: "wss://active:2096"}}, // dup of active
@@ -914,37 +907,37 @@ func TestPerAreaScrollback(t *testing.T) {
 
 	})
 
-	a.icLog = []icEntry{{text: "lobby line"}} // default area (curArea "")
+	a.logs().AppendIC(tab.ICLine{Text: "lobby line"}) // default area (curArea "")
 
 	a.switchAreaScrollback("C1")
-	if len(a.icLog) != 0 {
-		t.Fatalf("entering a fresh area must start empty, got %d", len(a.icLog))
+	if ic := a.logs().IC(); len(ic) != 0 {
+		t.Fatalf("entering a fresh area must start empty, got %d", len(ic))
 	}
-	a.curArea = "C1"
-	a.icLog = append(a.icLog, icEntry{text: "c1 line"})
+	a.activeState().curArea = "C1"
+	a.logs().AppendIC(tab.ICLine{Text: "c1 line"})
 
 	a.switchAreaScrollback("C2")
-	if len(a.icLog) != 0 {
-		t.Fatalf("second fresh area must start empty, got %d", len(a.icLog))
+	if ic := a.logs().IC(); len(ic) != 0 {
+		t.Fatalf("second fresh area must start empty, got %d", len(ic))
 	}
-	a.curArea = "C2"
+	a.activeState().curArea = "C2"
 
 	a.switchAreaScrollback("C1") // back to C1 → its line returns
-	if len(a.icLog) != 1 || a.icLog[0].text != "c1 line" {
-		t.Fatalf("returning to an area must restore its log, got %v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "c1 line" {
+		t.Fatalf("returning to an area must restore its log, got %v", ic)
 	}
-	a.curArea = "C1"
+	a.activeState().curArea = "C1"
 
 	a.switchAreaScrollback("") // back to the default area
-	if len(a.icLog) != 1 || a.icLog[0].text != "lobby line" {
-		t.Fatalf("default area log lost: %v", a.icLog)
+	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "lobby line" {
+		t.Fatalf("default area log lost: %v", ic)
 	}
 
 	// OFF (default): switching areas must not touch the log.
 	b := testTabApp(t)
-	b.icLog = []icEntry{{text: "x"}}
+	b.logs().AppendIC(tab.ICLine{Text: "x"})
 	b.switchAreaScrollback("Other")
-	if len(b.icLog) != 1 {
+	if len(b.logs().IC()) != 1 {
 		t.Error("with per-area scrollback off, switching areas must leave the log alone")
 	}
 }
@@ -974,20 +967,20 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	// Instant OFF, a live background tab: the ✕ opens the confirm, tab survives.
 	a := testTabApp(t)
 	a.tabs = []*courtTab{
-		{state: a.sessionState},                  // index 0: the active (left) tab — live session in a.sessionState
+		{state: a.activeState()},                 // index 0: the active (left) tab — live session in a.activeState()
 		{state: &sessionState{serverName: "Bg"}}, // index 1: live background tab (dead == false)
 	}
 	a.activeTab = 0
 	a.requestCloseTab(1)
-	if a.pendingCloseTab != a.tabs[1] {
-		t.Fatalf("Instant OFF must stash the pending target, got %v", a.pendingCloseTab)
+	if a.activeScreen().pendingCloseTab != a.tabs[1] {
+		t.Fatalf("Instant OFF must stash the pending target, got %v", a.activeScreen().pendingCloseTab)
 	}
 	if len(a.tabs) != 2 {
 		t.Fatalf("the tab must NOT close before confirm, have %d tabs", len(a.tabs))
 	}
 	// "Yes" closes it and clears the pending state.
 	a.confirmPendingCloseTab()
-	if a.pendingCloseTab != nil {
+	if a.activeScreen().pendingCloseTab != nil {
 		t.Error("confirm must clear the pending target")
 	}
 	if len(a.tabs) != 1 {
@@ -1003,7 +996,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 
 	// Instant ON: the ✕ closes immediately, no modal.
 	b := testTabApp(t)
-	b.tabs = []*courtTab{{state: b.sessionState}, {state: &sessionState{serverName: "Bg"}}}
+	b.tabs = []*courtTab{{state: b.activeState()}, {state: &sessionState{serverName: "Bg"}}}
 	b.activeTab = 0
 	b.d.Prefs.Update(func(
 		sn *config.
@@ -1017,7 +1010,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	})
 
 	b.requestCloseTab(1)
-	if b.pendingCloseTab != nil {
+	if b.activeScreen().pendingCloseTab != nil {
 		t.Error("Instant ON must not open a confirm")
 	}
 	if len(b.tabs) != 1 {
@@ -1026,10 +1019,10 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 
 	// A DEAD tab always closes immediately, even with Instant OFF.
 	d := testTabApp(t)
-	d.tabs = []*courtTab{{state: d.sessionState}, {state: &sessionState{serverName: "Bg"}, dead: true}}
+	d.tabs = []*courtTab{{state: d.activeState()}, {state: &sessionState{serverName: "Bg"}, dead: true}}
 	d.activeTab = 0
 	d.requestCloseTab(1)
-	if d.pendingCloseTab != nil {
+	if d.activeScreen().pendingCloseTab != nil {
 		t.Error("a dead tab must not open a confirm (nothing live to lose)")
 	}
 	if len(d.tabs) != 1 {
@@ -1047,12 +1040,12 @@ func TestConfirmPendingCloseTabByPointer(t *testing.T) {
 	keep := &courtTab{state: &sessionState{serverName: "Keep"}}
 	target := &courtTab{state: &sessionState{serverName: "Target"}}
 	other := &courtTab{state: &sessionState{serverName: "Other"}}
-	a.tabs = []*courtTab{{state: a.sessionState}, keep, target, other} // index 0 active
+	a.tabs = []*courtTab{{state: a.activeState()}, keep, target, other} // index 0 active
 	a.activeTab = 0
 
 	a.requestCloseTab(2) // arm a close on `target` (index 2 at click time)
-	if a.pendingCloseTab != target {
-		t.Fatalf("pending target must be the pointer at index 2, got %v", a.pendingCloseTab)
+	if a.activeScreen().pendingCloseTab != target {
+		t.Fatalf("pending target must be the pointer at index 2, got %v", a.activeScreen().pendingCloseTab)
 	}
 	// The strip reorders under the open modal: `keep` moves to the end. `target`
 	// is now at a DIFFERENT index than when the ✕ was clicked.
@@ -1083,12 +1076,12 @@ func TestConfirmPendingCloseTabDropsStale(t *testing.T) {
 	a := testTabApp(t)
 	gone := &courtTab{state: &sessionState{serverName: "Gone"}}
 	survivor := &courtTab{state: &sessionState{serverName: "Survivor"}}
-	a.tabs = []*courtTab{{state: a.sessionState}, survivor}
+	a.tabs = []*courtTab{{state: a.activeState()}, survivor}
 	a.activeTab = 0
-	a.pendingCloseTab = gone // a pointer no longer in a.tabs
+	a.activeScreen().pendingCloseTab = gone // a pointer no longer in a.tabs
 
 	a.confirmPendingCloseTab()
-	if a.pendingCloseTab != nil {
+	if a.activeScreen().pendingCloseTab != nil {
 		t.Error("confirm must clear the pending target even when it's stale")
 	}
 	if len(a.tabs) != 2 || !slices.Contains(a.tabs, survivor) {
@@ -1106,7 +1099,7 @@ func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
 		serverName: "Pinned",
 		sess:       courtroom.NewOfflineSession("X"),
 	}}
-	a.tabs = []*courtTab{{state: a.sessionState}, pinned}
+	a.tabs = []*courtTab{{state: a.activeState()}, pinned}
 	a.activeTab = 0
 	a.pinToSplit(pinned)
 	if a.splitTab != pinned || !a.splitActive() {
@@ -1114,8 +1107,8 @@ func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
 	}
 
 	a.requestCloseTab(1) // Instant OFF (default) → deferred confirm
-	if a.pendingCloseTab != pinned {
-		t.Fatalf("pending target must be the pinned tab, got %v", a.pendingCloseTab)
+	if a.activeScreen().pendingCloseTab != pinned {
+		t.Fatalf("pending target must be the pinned tab, got %v", a.activeScreen().pendingCloseTab)
 	}
 	a.confirmPendingCloseTab()
 	if a.splitTab != nil || a.splitActive() {
@@ -1184,11 +1177,11 @@ func TestRederiveMessageDuckClearsStale(t *testing.T) {
 	})
 
 	// ducking enabled, so the phase is what decides
-	a.room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, nil, courtroom.NopAudio{})
+	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, nil, courtroom.NopAudio{})
 	// A message finished (phase is Idle) but the duck flag is stale-true.
-	a.musicDucked = true
+	a.activeScreen().musicDucked = true
 	a.rederiveMessageDuck()
-	if a.musicDucked {
+	if a.activeScreen().musicDucked {
 		t.Error("an Idle phase must lift the message duck (music back to full), even with ducking enabled")
 	}
 }
@@ -1215,13 +1208,70 @@ func TestParkClearsMessageDuckBeforeVolumes(t *testing.T) {
 	if !a.allocateTab() {
 		t.Fatal("allocate")
 	}
-	a.serverName, a.serverKey = "Srv", "wss://srv:2096"
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.musicDucked = true // a message was on stage when the user switched away
+	a.activeState().serverName, a.activeState().serverKey = "Srv", "wss://srv:2096"
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeScreen().musicDucked = true // a message was on stage when the user switched away
 
 	a.parkActive()
 
-	if a.musicDucked {
+	if a.activeScreen().musicDucked {
 		t.Error("parkActive must clear the message duck before composing volumes (else the mixer sticks at 35%)")
+	}
+}
+
+// TestTabPromptStateIsPerTab pins the bridge: each tab keeps its own login dialog input across switches, and a fresh
+// session reset restores the closed, empty defaults without touching the other tab.
+func TestTabPromptStateIsPerTab(t *testing.T) {
+	const (
+		firstUser  = "first"
+		firstPass  = "one"
+		secondUser = "second"
+		secondPass = "two"
+	)
+	a := testTabApp(t)
+	if !a.allocateTab() {
+		t.Fatal("allocate first tab")
+	}
+	a.activeState().serverKey = "wss://first.example"
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.prompts().Load(firstUser, firstPass, true)
+	a.prompts().Show()
+	a.parkActive()
+
+	if !a.allocateTab() {
+		t.Fatal("allocate second tab")
+	}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	second := a.prompts()
+	if second.Shown() || second.User() != "" || second.Pass() != "" || second.AutoLogin() {
+		t.Fatalf("a fresh session must start with a closed, empty login dialog: shown=%v user=%q pass=%q auto=%v",
+			second.Shown(), second.User(), second.Pass(), second.AutoLogin())
+	}
+	second.SetUser(secondUser)
+	second.SetPass(secondPass)
+	second.Show()
+
+	a.activateTab(0)
+	first := a.prompts()
+	if !first.Shown() || first.User() != firstUser || first.Pass() != firstPass || !first.AutoLogin() {
+		t.Fatalf("first tab lost its login dialog state: shown=%v user=%q pass=%q auto=%v",
+			first.Shown(), first.User(), first.Pass(), first.AutoLogin())
+	}
+	a.activateTab(1)
+	second = a.prompts()
+	if !second.Shown() || second.User() != secondUser || second.Pass() != secondPass || second.AutoLogin() {
+		t.Fatalf("second tab lost its login dialog state: shown=%v user=%q pass=%q auto=%v",
+			second.Shown(), second.User(), second.Pass(), second.AutoLogin())
+	}
+
+	a.resetSessionState()
+	if p := a.prompts(); p.Shown() || p.User() != "" || p.Pass() != "" || p.AutoLogin() {
+		t.Fatalf("a fresh reset must restore login dialog defaults: shown=%v user=%q pass=%q auto=%v",
+			p.Shown(), p.User(), p.Pass(), p.AutoLogin())
+	}
+	a.activateTab(0)
+	if p := a.prompts(); !p.Shown() || p.User() != firstUser || p.Pass() != firstPass || !p.AutoLogin() {
+		t.Fatalf("resetting one tab must not clear the other tab's prompts: shown=%v user=%q pass=%q auto=%v",
+			p.Shown(), p.User(), p.Pass(), p.AutoLogin())
 	}
 }

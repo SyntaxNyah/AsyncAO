@@ -53,8 +53,8 @@ func (a *App) forEachConnection(fn func(*connection.Connection)) {
 		a.reconnectScan = append(a.reconnectScan, c)
 		fn(c)
 	}
-	if a.conn != nil && a.sess != nil {
-		visit(a.conn)
+	if a.activeState().conn != nil && a.activeState().sess != nil {
+		visit(a.activeState().conn)
 	}
 	for _, t := range a.tabs {
 		if t != nil && t.state != nil {
@@ -156,15 +156,15 @@ func (a *App) replaceSessionForReconnect(s *sessionState, behind *courtTab, c *c
 		charName = s.reconnectChar
 	}
 	s.reconnectChar = charName
-	s.reconnectSide = s.sidePref
-	s.reconnectIni = s.iniChar
+	s.reconnectSide = s.draftRef().Side
+	s.reconnectIni = s.draftRef().Iniswap
 	s.conn = c
 	s.playerID = id
 	s.sess = sess
 	s.autoLoginTried = true // the connection owns the once-per-reconnect login replay
 	s.reconnectPending = true
 	if behind == nil {
-		a.sess = sess
+		a.activeState().sess = sess
 		// Keep the frozen courtroom on screen while the fresh handshake runs: the room is rebuilt when the server
 		// confirms the draft's character, so a reconnect never flashes character select.
 	} else if s.room != nil {
@@ -216,7 +216,7 @@ func (a *App) replayAutoLoginFor(s *sessionState) {
 	if !info.AutoLogin || info.LoginUser == "" {
 		return
 	}
-	name := strings.TrimSpace(s.oocName)
+	name := strings.TrimSpace(s.draftRef().OOCName)
 	if name == "" {
 		name = a.oocNameOrDefault()
 	}

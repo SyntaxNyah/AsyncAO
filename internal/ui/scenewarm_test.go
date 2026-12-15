@@ -29,7 +29,7 @@ func TestKeepSceneAssetsWarm(t *testing.T) {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a.d.Store = store
-	a.room = &courtroom.Courtroom{}
+	a.activeState().room = &courtroom.Courtroom{}
 
 	upload := func(base string) {
 		t.Helper()
@@ -44,22 +44,22 @@ func TestKeepSceneAssetsWarm(t *testing.T) {
 	}
 	upload("warm://bg")
 	upload("warm://idle")
-	a.room.Scene.BackgroundBase = "warm://bg"
-	a.room.Scene.Speaker.Visible = true
-	a.room.Scene.Speaker.Active = "warm://idle"
-	a.room.Scene.Speaker.IdleBase = "warm://idle"
+	a.activeState().room.Scene.BackgroundBase = "warm://bg"
+	a.activeState().room.Scene.Speaker.Visible = true
+	a.activeState().room.Scene.Speaker.Active = "warm://idle"
+	a.activeState().room.Scene.Speaker.IdleBase = "warm://idle"
 	a.keepSceneAssetsWarm() // resident: touch-only (nil Manager untouched)
 
 	// A missing base while the throttle window is closed: no demand either.
-	a.room.Scene.ShowDesk = true
-	a.room.Scene.DeskBase = "warm://missing-desk"
-	a.sceneWarmLastDemand = time.Now()
+	a.activeState().room.Scene.ShowDesk = true
+	a.activeState().room.Scene.DeskBase = "warm://missing-desk"
+	a.activeState().sceneWarmLastDemand = time.Now()
 	a.keepSceneAssetsWarm()
 
 	// Steady state (everything resident) is on the per-frame path: pin it at
 	// zero heap allocations, like every other per-frame touch.
-	a.room.Scene.ShowDesk = false
-	a.room.Scene.DeskBase = ""
+	a.activeState().room.Scene.ShowDesk = false
+	a.activeState().room.Scene.DeskBase = ""
 	if n := testing.AllocsPerRun(1000, func() { a.keepSceneAssetsWarm() }); n != 0 {
 		t.Fatalf("keepSceneAssetsWarm allocates %.1f/op resident, want 0", n)
 	}
@@ -81,12 +81,12 @@ func TestSceneWarmFutilityLatch(t *testing.T) {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a.d.Store = store
-	a.room = &courtroom.Courtroom{}
-	a.room.Scene.BackgroundBase = "warm://never-lands"
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Scene.BackgroundBase = "warm://never-lands"
 
 	// Latched past the churn cap: throttle open + missing base → no demand.
-	a.sceneWarmSet = [6]string{"warm://never-lands", "", "", "", "", ""}
-	a.sceneWarmDemands = map[string]sceneHealState{"warm://never-lands": {churns: warmMaxHealChurns + 1}}
+	a.activeState().sceneWarmSet = [6]string{"warm://never-lands", "", "", "", "", ""}
+	a.activeState().sceneWarmDemands = map[string]sceneHealState{"warm://never-lands": {churns: warmMaxHealChurns + 1}}
 	a.keepSceneAssetsWarm()
 
 	// A warm-set change (the next message swaps the stage) resets the latch.
@@ -99,10 +99,10 @@ func TestSceneWarmFutilityLatch(t *testing.T) {
 	if err := store.Upload("warm://next-message", dec); err != nil {
 		t.Fatalf("upload: %v", err)
 	}
-	a.room.Scene.BackgroundBase = "warm://next-message"
+	a.activeState().room.Scene.BackgroundBase = "warm://next-message"
 	a.keepSceneAssetsWarm()
-	if len(a.sceneWarmDemands) != 0 {
-		t.Fatalf("a warm-set change must reset the futility counters, still holds %v", a.sceneWarmDemands)
+	if len(a.activeState().sceneWarmDemands) != 0 {
+		t.Fatalf("a warm-set change must reset the futility counters, still holds %v", a.activeState().sceneWarmDemands)
 	}
 }
 
@@ -119,9 +119,9 @@ func TestHealSceneryFutilityLatch(t *testing.T) {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a.d.Store = store
-	a.room = &courtroom.Courtroom{}
-	a.room.Scene.BackgroundBase = "warm://never-lands"
-	a.sceneWarmDemands = map[string]sceneHealState{"warm://never-lands": {churns: warmMaxHealChurns + 1}}
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Scene.BackgroundBase = "warm://never-lands"
+	a.activeState().sceneWarmDemands = map[string]sceneHealState{"warm://never-lands": {churns: warmMaxHealChurns + 1}}
 	a.healScenery() // latched: no demand submitted
 }
 
@@ -178,19 +178,19 @@ func TestSceneHealBudget(t *testing.T) {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a.d.Store = store
-	a.sceneWarmLastDemand = time.Now()
-	a.room = newRoomForTest(t)
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(1, "Witch", "a new message begins")})
-	if a.room.Phase() == courtroom.PhaseIdle {
+	a.activeState().sceneWarmLastDemand = time.Now()
+	a.activeState().room = newRoomForTest(t)
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(1, "Witch", "a new message begins")})
+	if a.activeState().room.Phase() == courtroom.PhaseIdle {
 		t.Fatal("test setup: the message never started a ceremony")
 	}
-	a.sceneWarmPhase = a.room.Phase() // no phase edge on the sync pass
-	a.keepSceneAssetsWarm()           // syncs sceneWarmSet (its clear consumed here)
-	a.sceneWarmDemands = map[string]sceneHealState{"warm://latched": {churns: warmMaxHealChurns + 1}}
-	a.sceneWarmPhase = courtroom.PhaseIdle // as if the previous epoch ended idle
-	a.keepSceneAssetsWarm()                // warm set unchanged: only the idle→ceremony edge can clear
-	if len(a.sceneWarmDemands) != 0 {
-		t.Fatalf("a new ceremony must reset the heal budget, still holds %v", a.sceneWarmDemands)
+	a.activeState().sceneWarmPhase = a.activeState().room.Phase() // no phase edge on the sync pass
+	a.keepSceneAssetsWarm()                                       // syncs sceneWarmSet (its clear consumed here)
+	a.activeState().sceneWarmDemands = map[string]sceneHealState{"warm://latched": {churns: warmMaxHealChurns + 1}}
+	a.activeState().sceneWarmPhase = courtroom.PhaseIdle // as if the previous epoch ended idle
+	a.keepSceneAssetsWarm()                              // warm set unchanged: only the idle→ceremony edge can clear
+	if len(a.activeState().sceneWarmDemands) != 0 {
+		t.Fatalf("a new ceremony must reset the heal budget, still holds %v", a.activeState().sceneWarmDemands)
 	}
 }
 
@@ -210,32 +210,32 @@ func TestActiveWarmThrottleAndLatch(t *testing.T) {
 	a.d.Store = store
 
 	// Throttle window closed: no demand for a missing base.
-	a.activeWarmLastDemand = time.Now()
+	a.activeState().activeWarmLastDemand = time.Now()
 	a.warmBase("warm://missing-button", assets.AssetTypeEmoteButton)
 
 	// Throttle open but the ask budget spent: still no demand.
-	a.activeWarmLastDemand = time.Time{}
-	a.activeWarmDemands = map[string]int{"warm://missing-button": warmMaxHealAsks}
+	a.activeState().activeWarmLastDemand = time.Time{}
+	a.activeState().activeWarmDemands = map[string]int{"warm://missing-button": warmMaxHealAsks}
 	a.warmBase("warm://missing-button", assets.AssetTypeEmoteButton)
 
 	// A char/emote change resets the counters (keepActiveAssetsWarm's gate).
 	// The warmed icon is resident so the pass is touch-only.
-	a.room = &courtroom.Courtroom{}
-	a.sess = &courtroom.Session{}
-	a.iniChar = "TestChar" // activeCharName() override — no picked char needed
-	a.urls = courtroom.NewURLBuilder("http://warmtest/")
-	a.emoteIdx = -1 // out of range: only the char icon warms
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().sess = &courtroom.Session{}
+	a.draftRef().Iniswap = "TestChar" // activeCharName() override — no picked char needed
+	a.activeState().urls = courtroom.NewURLBuilder("http://warmtest/")
+	a.draftRef().EmoteIdx = -1 // out of range: only the char icon warms
 	dec := &assets.Decoded{
 		Frames: []*image.RGBA{image.NewRGBA(image.Rect(0, 0, 2, 2))},
 		Delays: []time.Duration{0},
 		Width:  2, Height: 2,
 	}
-	if err := store.Upload(a.urls.CharIcon("TestChar"), dec); err != nil {
+	if err := store.Upload(a.activeState().urls.CharIcon("TestChar"), dec); err != nil {
 		t.Fatalf("upload: %v", err)
 	}
-	a.activeWarmChar, a.activeWarmIdx = "SomeoneElse", 2
+	a.activeState().activeWarmChar, a.activeState().activeWarmIdx = "SomeoneElse", 2
 	a.keepActiveAssetsWarm()
-	if len(a.activeWarmDemands) != 0 {
-		t.Fatalf("a char/emote change must reset the futility counters, still holds %v", a.activeWarmDemands)
+	if len(a.activeState().activeWarmDemands) != 0 {
+		t.Fatalf("a char/emote change must reset the futility counters, still holds %v", a.activeState().activeWarmDemands)
 	}
 }

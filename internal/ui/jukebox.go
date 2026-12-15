@@ -126,7 +126,7 @@ func (a *App) refreshJukeCache() {
 
 // jukePlay streams a link to everyone; the server enforces DJ/CM.
 func (a *App) jukePlay(url string) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		a.jukeWarn("Connect to a server to play music (/play needs DJ/CM rights).")
 		return
 	}
@@ -136,7 +136,7 @@ func (a *App) jukePlay(url string) {
 
 // jukeShare posts the raw link to OOC as a plain line, through the same paced pipeline as jukePlay.
 func (a *App) jukeShare(url string) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		a.jukeWarn("Connect to a server first.")
 		return
 	}
@@ -188,11 +188,11 @@ func (a *App) drawJukeboxPanel(w, h int32) {
 }
 
 // openJukebox shows the Jukebox window.
-func (a *App) openJukebox() { a.showJukebox = true }
+func (a *App) openJukebox() { a.activeScreen().showJukebox = true }
 
 // closeJukebox hides the window and cancels a key capture it armed.
 func (a *App) closeJukebox() {
-	a.showJukebox = false
+	a.activeScreen().showJukebox = false
 	a.jukeBindFor = ""
 }
 

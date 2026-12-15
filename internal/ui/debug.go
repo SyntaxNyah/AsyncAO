@@ -42,7 +42,7 @@ func (a *App) drawDebugOverlay(w, h int32) {
 // debugHealthLine summarizes the live session: handshake phase, announced server software, and the age of the
 // last incoming packet.
 func (a *App) debugHealthLine() string {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return "debug · no session (lobby) · log " +
 			fmt.Sprintf("%d/%d", len(a.debugLog), debugLogCap)
 	}
@@ -50,31 +50,32 @@ func (a *App) debugHealthLine() string {
 	if !a.lastPktAt.IsZero() {
 		age = fmt.Sprintf("%q %.0fs ago", a.lastPktHdr, time.Since(a.lastPktAt).Seconds())
 	}
-	software := a.sess.Software
+	software := a.activeState().sess.Software
 	if software == "" {
 		software = "(unannounced)"
 	}
 	wire := "fanta"
-	if a.conn != nil && a.conn.Socket().JSONMode() {
+	if a.activeState().conn != nil && a.activeState().conn.Socket().JSONMode() {
 		wire = "json"
 	}
 	return fmt.Sprintf("debug · phase %s · server %s · wire %s · last pkt %s · log %d/%d",
-		a.sess.Phase(), software, wire, age, len(a.debugLog), debugLogCap)
+		a.activeState().sess.Phase(), software, wire, age, len(a.debugLog), debugLogCap)
 }
 
 // debugDiagLine is the second readout: structural counts that reveal leaks and stuck state (open tabs, area, IC
 // play-queue depth, scrollback sizes, goroutine count). Cheap fields only.
 func (a *App) debugDiagLine() string {
-	area := a.curArea
+	area := a.activeState().curArea
 	if area == "" {
 		area = "—"
 	}
 	queue := 0
-	if a.room != nil {
-		queue = a.room.QueueLen()
+	if a.activeState().room != nil {
+		queue = a.activeState().room.QueueLen()
 	}
+	logs := a.logs()
 	return fmt.Sprintf("diag · tabs %d · area %s · queue %d · ic %d · ooc %d · goroutines %d",
-		len(a.tabs), area, queue, len(a.icLog), len(a.oocLog), runtime.NumGoroutine())
+		len(a.tabs), area, queue, len(logs.IC()), len(logs.OOC()), runtime.NumGoroutine())
 }
 
 // debugColdLoadLine is the cold-load readout: per-stage averages of an uncached asset (network fetch, decode and

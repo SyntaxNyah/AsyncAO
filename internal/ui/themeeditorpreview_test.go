@@ -169,23 +169,14 @@ func TestPreviewDemoDrivesTheRealCourtroomPainters(t *testing.T) {
 	if sc.MusicTrack != editorPreviewTrack {
 		t.Errorf("the music banner is playing %q, want the canned title %q", sc.MusicTrack, editorPreviewTrack)
 	}
-	if got := len(a.te.preview.state.icLog); got != len(editorPreviewLog) {
+	if got := len(a.te.preview.state.logsRef().IC()); got != len(editorPreviewLog) {
 		t.Errorf("the demo's IC scrollback holds %d rows, want the canned %d", got, len(editorPreviewLog))
 	}
 	// The LIVE session's own log is untouched: the demo appended into its own
 	// sessionState, which is the whole point of the swap.
-	if strings.Contains(strings.Join(icLogTexts(a.icLog), "\n"), editorPreviewLog[0].line) {
+	if strings.Contains(strings.Join(icTexts(a.logs()), "\n"), editorPreviewLog[0].line) {
 		t.Error("a canned demo line landed in the LIVE session's IC log — the pass leaked out of the demo state")
 	}
-}
-
-// icLogTexts is the log's rendered lines, for a containment assertion.
-func icLogTexts(log []icEntry) []string {
-	out := make([]string, 0, len(log))
-	for i := range log {
-		out = append(out, log[i].text)
-	}
-	return out
 }
 
 // TestPreviewScrollsALongTitleThroughTheRealMarquee is the marquee half of
@@ -763,7 +754,7 @@ func TestPreviewHoldsAFinishedImageIntakeInsteadOfLosingIt(t *testing.T) {
 //
 // drawCourtroom drains App-WIDE single-consumer channels (pollCharINI), and the
 // pass swaps the SESSION state under it — serverKey included. So a demo pass with
-// pinnedPass down receives the live session's char.ini, finds res.key != a.serverKey
+// pinnedPass down receives the live session's char.ini, finds res.key != a.activeState().serverKey
 // (the demo's is empty), and returns: the result is consumed and thrown away, for
 // good, leaving the real courtroom on "Loading emotes…" forever. Hard rule 7's own
 // sentence — results are never dropped or stolen.
@@ -771,7 +762,7 @@ func TestThePreviewPassDoesNotEatThePrimarysCharINI(t *testing.T) {
 	a, cleanup := stageEditorApp(t)
 	defer cleanup()
 	driveFrame(a)
-	if a.room == nil || a.sess == nil {
+	if a.activeState().room == nil || a.activeState().sess == nil {
 		t.Skip("the fixture has no live session — there is no primary result for the demo to eat")
 	}
 	if a.charINIres == nil {
@@ -782,14 +773,14 @@ func TestThePreviewPassDoesNotEatThePrimarysCharINI(t *testing.T) {
 	}
 	// A serverKey the demo cannot possibly match, and a result fetched FOR it.
 	const primaryKey = "wss://preview.gate.invalid/ws"
-	a.serverKey = primaryKey
-	a.charINIBusy = true
+	a.activeState().serverKey = primaryKey
+	a.activeScreen().charINIBusy = true
 
 	// THE RESULT ARRIVES WHILE THE DEMO IS UP, which is the whole case: the frame
 	// that ENTERS the demo still draws the live courtroom under it (the press lands
 	// mid-frame), and that pass is entitled to the result.
 	enterPreviewByButton(t, a)
-	a.emotes = nil
+	a.activeScreen().emotes = nil
 	a.charINIres <- charINIFetch{key: primaryKey, char: a.activeCharName(), ini: &courtroom.CharINI{
 		Emotes: []courtroom.Emote{{Comment: "pinnedpass", Anim: "pinnedpass", Preanim: "-"}},
 	}}
@@ -799,17 +790,17 @@ func TestThePreviewPassDoesNotEatThePrimarysCharINI(t *testing.T) {
 			"must raise pinnedPass, or every poll drawCourtroom makes on an App-wide channel steals a " +
 			"result that belongs to the live courtroom")
 	}
-	if len(a.emotes) != 0 {
-		t.Errorf("the demo pass applied the primary's emote list (%d emotes) to the App", len(a.emotes))
+	if len(a.activeScreen().emotes) != 0 {
+		t.Errorf("the demo pass applied the primary's emote list (%d emotes) to the App", len(a.activeScreen().emotes))
 	}
 
 	pressEscFrame(a)
 	driveFrames(a, 3)
-	if len(a.emotes) != 1 || a.emotes[0].Anim != "pinnedpass" {
+	if len(a.activeScreen().emotes) != 1 || a.activeScreen().emotes[0].Anim != "pinnedpass" {
 		t.Errorf("after the demo the live session holds %d emote(s) (%v), want the char.ini result it was "+
-			"waiting for — a dropped result never comes back", len(a.emotes), a.emotes)
+			"waiting for — a dropped result never comes back", len(a.activeScreen().emotes), a.activeScreen().emotes)
 	}
-	if a.charINIBusy {
+	if a.activeScreen().charINIBusy {
 		t.Error("the live session is still waiting for a char.ini that has already landed")
 	}
 }

@@ -138,11 +138,11 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}()
 	a.ctx.BeginDraw()           // the visible-field order rebuilds as this frame's TextFields register
 	a.winW, a.winH = winW, winH // cached for deep draw helpers (preview clamp)
-	a.frameDtMs = float32(frameDt.Seconds() * 1000)
-	a.recordFrameDt(a.frameDtMs)
+	a.activeScreen().frameDtMs = float32(frameDt.Seconds() * 1000)
+	a.recordFrameDt(a.activeScreen().frameDtMs)
 	// Push the initial Discord presence so it appears on launch; updatePresence no-ops when unset or toggled off.
-	if !a.presenceInit {
-		a.presenceInit = true
+	if !a.activeState().presenceInit {
+		a.activeState().presenceInit = true
 		a.updatePresence()
 	}
 	// Once per frame, so every HoverPreview call this frame reads a consistent value without locks.
@@ -162,9 +162,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// Consumed so plain-key macro or character binds named "f1" can't double-fire.
 	if a.ctx.keyPressed == sdl.K_F1 {
-		if a.showHotkeys {
-			a.showHotkeys = false
-			a.hkCache = nil
+		if a.activeScreen().showHotkeys {
+			a.activeScreen().showHotkeys = false
+			a.activeScreen().hkCache = nil
 		} else {
 			a.openHotkeyCheatSheet() // (re)builds the rows so it reflects current bindings
 		}
@@ -228,7 +228,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				// From the courtroom this backs out like Back; a fresh char select can only leave, with a confirm.
 				if a.ctx.focusID != "" {
 					a.ctx.focusID = ""
-				} else if a.room != nil {
+				} else if a.activeState().room != nil {
 					a.screen = ScreenCourtroom
 				} else {
 					a.requestDisconnect()
@@ -273,7 +273,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.fireAutoConnect()          // one-shot: auto-connect to the last server on launch (opt-in)
 	// The courtroom hotkey handler never runs in the lobby, so dispatch here while offline.
 	// Not under the notice box: the server just removed us, and a keypress must not reconnect past it.
-	if a.sess == nil && !a.serverNoticeDlg.open && a.ctx.hotkey != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.hotkey)) == a.hotkeyFor(hotkeyQuickConnect) {
+	if a.activeState().sess == nil && !a.serverNoticeDlg.open && a.ctx.hotkey != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.hotkey)) == a.hotkeyFor(hotkeyQuickConnect) {
 		a.quickConnect()
 	}
 	a.maybeKickUpdateCheck()        // one-shot, off the boot path (fires on frame 1)
@@ -287,7 +287,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.pendingControlSwap = false
 		// activateTab's parkActive would copy an open disconnect dialog into the frozen tab and resurface it cross-tab.
 		// The pinned client draws after drawCourtroom's pointer block lifts, so stop it here; always consume the flag.
-		if !a.disconnectDlg.open {
+		if !a.activeScreen().disconnectDlg.open {
 			a.controlPinnedClient()
 		}
 	}
@@ -352,7 +352,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		// As with the maker: the viewport must track the room on screen. The live room is not advanced, or a message
 		// playing out behind the preview would lose the frames it needed.
 		a.driveEditorPreview(frameDt + stalled)
-	case a.room != nil:
+	case a.activeState().room != nil:
 		a.healScenery()
 		a.applySpriteOverrides()
 		a.d.Viewport.SetSpriteFX(a.spriteFX())
@@ -364,10 +364,10 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.d.Viewport.SetCrossfade(a.crossfadeDur())                                                           // speaker-swap blend (0 = off; zeroed under Reduce motion)
 		a.d.Viewport.SetPostFX(a.postFX())                                                                    // #10 retro overlays
 		a.d.Viewport.SetWeather(render.Weather(a.d.Prefs.WeatherType()), a.d.Prefs.Load().WeatherIntensity()) // #124 ambient weather
-		a.room.Apply(a.d.Viewport.Update(&a.room.Scene, dt))
+		a.activeState().room.Apply(a.d.Viewport.Update(&a.activeState().room.Scene, dt))
 		a.logSpeakerAnimDiag() // #110: log the speaker sprite's frame/delay stats once per base change
 		// This frame is the forced draw and the viewport is bound to the new overlay, so just sync (noteOverlayStart).
-		a.drawnOverlayGen = a.room.Scene.Overlay.Gen
+		a.drawnOverlayGen = a.activeState().room.Scene.Overlay.Gen
 		if a.splitActive() { // drive the pinned right-pane stage on its OWN viewport
 			a.splitRoom.Update(frameDt)
 			a.applySpriteOverridesTo(a.splitRoom) // Hide-desk / Missingno / offsets are user choices, not per-room ones
@@ -382,7 +382,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		}
 		// Changes volumes only when the duck state flips, so it costs nothing between messages.
 		a.rederiveMessageDuck()
-		a.updateSlideshow(a.room.Phase())
+		a.updateSlideshow(a.activeState().room.Phase())
 	}
 	a.d.Pump.Frame()
 	// After the pump so the live stage wins recency over this tick's uploads and eviction cannot blank the picture.
@@ -397,7 +397,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 
 	// A blocking modal owns the pointer, so the screen behind draws click-proof. The notice box can show with no
 	// session, where a click on the lobby's Reconnect would reach the server that just banned you.
-	if a.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.evidDiscardConfirm || a.evidServerPickerOpen || demoBrowser.open {
+	if a.activeScreen().confirmDisconnect || a.activeScreen().pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen || demoBrowser.open {
 		a.ctx.fencePointer()
 	} else if a.hkSheetFencesPointer(winW, winH) {
 		// The kit has no z-aware input, so with the cursor on the sheet the screens draw pointer-blind.
@@ -503,9 +503,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// A dropdown belongs above the F3 graph, so this paints separately from the strip, replaying phase 1's decision.
 	a.drawMenuPanes()
-	if a.showHotkeys {
+	if a.activeScreen().showHotkeys {
 		// Restore the pointer for the sheet's own pass, except under a confirm modal, which owns it.
-		if !a.confirmDisconnect && a.pendingCloseTab == nil && a.tabRename == nil && a.hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.evidDiscardConfirm && !a.evidServerPickerOpen && !demoBrowser.open {
+		if !a.activeScreen().confirmDisconnect && a.activeScreen().pendingCloseTab == nil && a.tabRename == nil && a.activeScreen().hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.activeScreen().disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.activeScreen().evidDiscardConfirm && !a.activeScreen().evidServerPickerOpen && !demoBrowser.open {
 			a.ctx.unfencePointer()
 		}
 		a.drawHotkeyCheatSheet(winW, winH)
@@ -513,30 +513,30 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// A found update shows a persistent chip and, the first time, the patch-notes modal.
 	a.drawUpdateAvailable(winW, winH)
 	// Restore the pointer for the modal's own buttons, then paint it over everything. One at a time.
-	if a.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.evidDiscardConfirm || a.evidServerPickerOpen {
+	if a.activeScreen().confirmDisconnect || a.activeScreen().pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
 		a.ctx.unfencePointer()
 		switch {
 		case a.makerExportPack > 0:
 			a.drawExportPackConfirm(winW, winH)
 		case a.showQuitConfirm:
 			a.drawQuitConfirm(winW, winH)
-		case a.confirmDisconnect:
+		case a.activeScreen().confirmDisconnect:
 			a.drawDisconnectConfirm(winW, winH)
 		case a.tabRename != nil:
 			a.drawTabRename(winW, winH)
-		case a.pendingCloseTab != nil:
+		case a.activeScreen().pendingCloseTab != nil:
 			// Before default: a lone pending close must not fall into the hide-sprite branch.
 			a.drawCloseTabConfirm(winW, winH)
-		case a.evidDiscardConfirm:
+		case a.activeScreen().evidDiscardConfirm:
 			a.drawEvidenceDiscardConfirm(winW, winH)
-		case a.evidServerPickerOpen:
+		case a.activeScreen().evidServerPickerOpen:
 			a.drawServerEvidencePicker(winW, winH)
 		default:
 			a.drawHideSpriteConfirm(winW, winH)
 		}
 	}
 	// Own block, drawn whenever open, so its pointer block is always released here and never left invisible.
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		a.ctx.unfencePointer()
 		a.drawDisconnectDialog(winW, winH)
 	}

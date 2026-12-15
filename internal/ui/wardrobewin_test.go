@@ -191,14 +191,14 @@ func TestListFontNamesAndSuggestions(t *testing.T) {
 
 // joinGivingServer gives a the session of a server that hands out every character one asks for.
 func joinGivingServer(a *App, chars ...string) {
-	a.sess = courtroom.NewSession(func(p protocol.Packet) error {
+	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error {
 		if p.Header == "CC" {
-			a.handleSessionEvents(a.sess.HandlePacket(protocol.Packet{Header: "PV", Fields: []string{"0", "CID", p.Field(1)}}))
+			a.handleSessionEvents(a.activeState().sess.HandlePacket(protocol.Packet{Header: "PV", Fields: []string{"0", "CID", p.Field(1)}}))
 		}
 		return nil
 	}, "hdid")
-	a.sess.HandlePacket(protocol.Packet{Header: "SC", Fields: chars})
-	a.sess.HandlePacket(protocol.Packet{Header: "DONE"})
+	a.activeState().sess.HandlePacket(protocol.Packet{Header: "SC", Fields: chars})
+	a.activeState().sess.HandlePacket(protocol.Packet{Header: "DONE"})
 }
 
 // TestWardrobeIconSize: icons start at 64 px, and the size the player picked is kept.
@@ -218,26 +218,26 @@ func TestWardrobeIconSize(t *testing.T) {
 func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	const freeSlot = 1
 	a := emotePreviewFollowTestApp(t) // entering the courtroom fetches the char.ini, so it needs a real Manager
-	a.iniChar = ""
+	a.draftRef().Iniswap = ""
 	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewStageView(nil, false)
 	const charINILoads = 2 // entering and then wearing each load a char.ini, and nothing polls them here
 	a.charINIres = make(chan charINIFetch, charINILoads)
-	a.sess.Chars[0].Taken = true
-	a.room, a.screen = nil, ScreenCharSelect
+	a.activeState().sess.Chars[0].Taken = true
+	a.activeState().room, a.screen = nil, ScreenCharSelect
 	if !a.wardrobeWear("Godot") {
 		t.Fatal("a free slot exists, so wearing must go ahead")
 	}
-	if a.sess.MyCharID != freeSlot || a.activeCharName() != "Godot" {
-		t.Fatalf("slot %d wearing %q, want slot %d wearing Godot", a.sess.MyCharID, a.activeCharName(), freeSlot)
+	if a.activeState().sess.MyCharID != freeSlot || a.activeCharName() != "Godot" {
+		t.Fatalf("slot %d wearing %q, want slot %d wearing Godot", a.activeState().sess.MyCharID, a.activeCharName(), freeSlot)
 	}
 }
 
 func TestWardrobeWearWithEveryCharacterTakenWearsNothing(t *testing.T) {
 	a := wardrobeTestApp(t)
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.sess.Chars[0].Taken = true
-	a.room, a.screen = nil, ScreenCharSelect
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().sess.Chars[0].Taken = true
+	a.activeState().room, a.screen = nil, ScreenCharSelect
 	if a.wardrobeWear("Godot") || a.ward.wearAfter != "" || a.warnLine == "" {
 		t.Fatalf("no free slot: wore anyway or said nothing (queued %q, warning %q)", a.ward.wearAfter, a.warnLine)
 	}
@@ -248,11 +248,11 @@ func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	t.Helper()
 	const charINILoads = 2
 	a := emotePreviewFollowTestApp(t) // switching enters the courtroom, which fetches the char.ini
-	a.iniChar = ""
+	a.draftRef().Iniswap = ""
 	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewStageView(nil, false)
 	a.charINIres = make(chan charINIFetch, charINILoads)
-	a.room, a.screen = nil, ScreenCharSelect
+	a.activeState().room, a.screen = nil, ScreenCharSelect
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeSingleClick = single })
 	const side = 100
 	card := sdl.Rect{W: side, H: side}
@@ -273,21 +273,21 @@ func TestWardrobeSingleClickWearsOnce(t *testing.T) {
 	const maya = 1
 	a, card := wardrobeClickTestApp(t, true)
 	wardrobeClickOn(a, card, 1)
-	if a.sess.MyCharID != maya {
-		t.Fatalf("one click left slot %d, want Maya's slot %d", a.sess.MyCharID, maya)
+	if a.activeState().sess.MyCharID != maya {
+		t.Fatalf("one click left slot %d, want Maya's slot %d", a.activeState().sess.MyCharID, maya)
 	}
 	wardrobeClickOn(a, card, 2) // the second click of a double-click
-	if a.iniChar != "" {
-		t.Fatalf("a double-click wore Maya again as an iniswap (%q)", a.iniChar)
+	if a.draftRef().Iniswap != "" {
+		t.Fatalf("a double-click wore Maya again as an iniswap (%q)", a.draftRef().Iniswap)
 	}
 }
 
 func TestWardrobeClickOnlySelectsByDefault(t *testing.T) {
 	a, card := wardrobeClickTestApp(t, false)
-	before := a.sess.MyCharID
+	before := a.activeState().sess.MyCharID
 	wardrobeClickOn(a, card, 1)
-	if a.sess.MyCharID != before || a.ward.sel != "Maya" {
-		t.Fatalf("a click switched to slot %d or didn't select (sel %q)", a.sess.MyCharID, a.ward.sel)
+	if a.activeState().sess.MyCharID != before || a.ward.sel != "Maya" {
+		t.Fatalf("a click switched to slot %d or didn't select (sel %q)", a.activeState().sess.MyCharID, a.ward.sel)
 	}
 }
 
@@ -313,8 +313,8 @@ func iniswapWearingApp(t *testing.T) *App {
 	t.Helper()
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
-	a.sess = courtroom.NewOfflineSession("Phoenix")
-	a.sess.MyCharID = 0
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().sess.MyCharID = 0
 	const charINILoads = 2 // wearing and taking off each load a char.ini, and nothing polls them here
 	a.charINIres = make(chan charINIFetch, charINILoads)
 	a.ward.store = config.OpenWardrobe(filepath.Join(t.TempDir(), config.WardrobeFileName), nil)
@@ -354,11 +354,11 @@ func TestWardrobeBarOffersTakeOffOnlyForTheWornCharacter(t *testing.T) {
 
 func TestTakingOffWithNoCharacterClearsTheEmotes(t *testing.T) {
 	a := iniswapWearingApp(t)
-	a.sess.MyCharID = -1 // spectating
-	a.emotes = []courtroom.Emote{{Anim: "normal"}}
+	a.activeState().sess.MyCharID = -1 // spectating
+	a.activeScreen().emotes = []courtroom.Emote{{Anim: "normal"}}
 	a.takeOffIniswap()
-	if a.activeCharName() != "" || len(a.emotes) != 0 {
-		t.Errorf("a spectator kept %q with %d emotes", a.activeCharName(), len(a.emotes))
+	if a.activeCharName() != "" || len(a.activeScreen().emotes) != 0 {
+		t.Errorf("a spectator kept %q with %d emotes", a.activeCharName(), len(a.activeScreen().emotes))
 	}
 }
 
@@ -372,8 +372,8 @@ func charSelectApp(t *testing.T) *App {
 	a.charINIres = make(chan charINIFetch, charINILoads)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
 	joinGivingServer(a, "Phoenix", "Maya", "Godot")
-	a.sess.Chars[1].Taken = true
-	a.room, a.iniChar, a.charShowTaken, a.screen = nil, "", true, ScreenCharSelect
+	a.activeState().sess.Chars[1].Taken = true
+	a.activeState().room, a.draftRef().Iniswap, a.activeScreen().charShowTaken, a.screen = nil, "", true, ScreenCharSelect
 	a.resetWardrobeForSession()
 	a.refreshWardrobeView()
 	return a
@@ -405,8 +405,8 @@ func TestCharactersCanBePickedBeforeTheWardrobeFileLoads(t *testing.T) {
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
 	a.ctx.clickStreak = 1
 	a.wardrobeItemInput(a.ward.flat[godot], card)
-	if a.sess.MyCharID != godot || a.screen != ScreenCourtroom {
-		t.Errorf("one click on a free character left slot %d on screen %v", a.sess.MyCharID, a.screen)
+	if a.activeState().sess.MyCharID != godot || a.screen != ScreenCourtroom {
+		t.Errorf("one click on a free character left slot %d on screen %v", a.activeState().sess.MyCharID, a.screen)
 	}
 }
 
@@ -418,19 +418,19 @@ func TestATakenCharacterIsOnlySelectedByAClick(t *testing.T) {
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
 	a.ctx.clickStreak = 1
 	a.wardrobeItemInput(a.ward.flat[maya], card)
-	if a.sess.MyCharID >= 0 || a.screen != ScreenCharSelect || a.ward.sel != "Maya" {
-		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.sess.MyCharID, a.screen, a.ward.sel)
+	if a.activeState().sess.MyCharID >= 0 || a.screen != ScreenCharSelect || a.ward.sel != "Maya" {
+		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.activeState().sess.MyCharID, a.screen, a.ward.sel)
 	}
 }
 
 func TestShowTakenHidesOtherPlayersCharactersOnly(t *testing.T) {
 	a := charSelectApp(t)
-	a.sess.MyCharID, a.sess.Chars[0].Taken = 0, true
-	a.charShowTaken = false
+	a.activeState().sess.MyCharID, a.activeState().sess.Chars[0].Taken = 0, true
+	a.activeScreen().charShowTaken = false
 	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix", "Godot"}) {
 		t.Fatalf("shown without taken ones: %v, want our own Phoenix and the free Godot", got)
 	}
-	a.sess.Chars[2].Taken = true
+	a.activeState().sess.Chars[2].Taken = true
 	a.ward.rosterRev++ // what EventCharsUpdated does
 	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix"}) {
 		t.Errorf("after Godot was taken: %v", got)
@@ -440,16 +440,16 @@ func TestShowTakenHidesOtherPlayersCharactersOnly(t *testing.T) {
 // The characters come before the server says it is done. A frame drawn in between must not leave the list empty.
 func TestCharactersShowOnceTheServerIsDone(t *testing.T) {
 	a := charSelectApp(t)
-	a.sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "hdid")
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "hdid")
 	receive := func(header string, fields ...string) {
-		a.sess.HandlePacket(protocol.Packet{Header: header, Fields: fields})
+		a.activeState().sess.HandlePacket(protocol.Packet{Header: header, Fields: fields})
 		a.ward.rosterRev++ // what EventCharsUpdated does
 	}
 	receive("SC", "Phoenix", "Maya")
 	if got := shownChars(a); len(got) != 0 {
 		t.Fatalf("shown before the server is done: %v", got)
 	}
-	a.sess.HandlePacket(protocol.Packet{Header: "DONE"})
+	a.activeState().sess.HandlePacket(protocol.Packet{Header: "DONE"})
 	if got := shownChars(a); !slices.Equal(got, []string{"Phoenix", "Maya"}) {
 		t.Errorf("shown after the server is done: %v", got)
 	}
@@ -501,8 +501,8 @@ func TestEscOnTheCharacterSelectClosesWhatIsOpenFirst(t *testing.T) {
 	if a.closeTopOverlay() {
 		t.Error("with nothing open, Esc is the screen's to handle")
 	}
-	a.ward.addOpen, a.confirmDisconnect = true, true
-	if !a.closeTopOverlay() || a.confirmDisconnect || !a.ward.addOpen {
+	a.ward.addOpen, a.activeScreen().confirmDisconnect = true, true
+	if !a.closeTopOverlay() || a.activeScreen().confirmDisconnect || !a.ward.addOpen {
 		t.Error("Esc must cancel the disconnect question before anything under it")
 	}
 }
@@ -561,6 +561,6 @@ func TestWardrobePanelDrawsWithoutASessionOrAFile(t *testing.T) {
 	const w, h = 1280, 720
 	a := charSelectApp(t)
 	a.drawWardrobePanel(w, h)
-	a.sess = nil
+	a.activeState().sess = nil
 	a.drawWardrobePanel(w, h) // still connecting
 }

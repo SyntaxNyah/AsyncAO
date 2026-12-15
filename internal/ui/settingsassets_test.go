@@ -108,7 +108,7 @@ func TestFirstFolderSwitchesFoldersOn(t *testing.T) {
 func TestAssetSourceLayeredCoversTheServer(t *testing.T) {
 	const origin = "http://h/base/"
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), false)
-	a.urls = courtroom.NewURLBuilder(origin)
+	a.activeState().urls = courtroom.NewURLBuilder(origin)
 
 	dir := t.TempDir()
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
@@ -123,7 +123,7 @@ func TestAssetSourceLayeredCoversTheServer(t *testing.T) {
 func TestAssetSourceStreamModeNeverLayers(t *testing.T) {
 	const origin = "http://h/base/"
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), false)
-	a.urls = courtroom.NewURLBuilder(origin)
+	a.activeState().urls = courtroom.NewURLBuilder(origin)
 
 	dir := t.TempDir()
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")

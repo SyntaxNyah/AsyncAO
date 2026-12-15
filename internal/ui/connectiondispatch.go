@@ -5,16 +5,18 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 )
 
 // dispatchActiveConnection drains the active connection with no budget and routes each packet to the tabs of its players.
 func (a *App) dispatchActiveConnection() {
-	c := a.conn
-	if c == nil || a.sess == nil {
+	c := a.activeState().conn
+	if c == nil || a.activeState().sess == nil {
 		return
 	}
 	a.primeKeepalive(c)
-	if err := a.sess.SendErr(); err != nil {
+	if err := a.activeState().sess.SendErr(); err != nil {
 		reason := "connection lost: " + err.Error()
 		if c.AutoReconnects() {
 			if c.Status().Phase == connection.Live {
@@ -32,7 +34,7 @@ func (a *App) dispatchActiveConnection() {
 	a.settleRefusedActiveTab()
 	st := c.Status()
 	if st.Phase == connection.Ended {
-		if a.conn == c && st.Reason != connection.Closed {
+		if a.activeState().conn == c && st.Reason != connection.Closed {
 			reason := endedReason(st)
 			a.connErr = reason
 			a.pushDebug("disconnected: " + reason)
@@ -45,7 +47,7 @@ func (a *App) dispatchActiveConnection() {
 // dispatchConnectionPackets drains one connection and hands every packet to each player tab it is for.
 func (a *App) dispatchConnectionPackets(c *connection.Connection, budget int) {
 	c.Next(budget, func(p protocol.Packet, to []connection.PlayerID) {
-		if c == a.conn {
+		if c == a.activeState().conn {
 			a.lastPktHdr, a.lastPktAt = p.Header, time.Now()
 			a.notePktConn()
 			a.recordPacket(p, false)
@@ -55,64 +57,37 @@ func (a *App) dispatchConnectionPackets(c *connection.Connection, budget int) {
 	})
 }
 
-// packetAlerts is the per-packet alert gate for the players of one connection (RJ3/R13 collapse). Alerts fire once per
-// packet per connection whichever player is active or background, while logs still reach every tab. Mark each alert
-// kind only when it actually fires, so a background tab that doesn't match (a different player's mention, an ignored
-// speaker) cannot consume the active tab's alert.
-type packetAlerts struct {
-	callword bool
-	friend   bool
-	modcall  bool
-}
-
-func (g *packetAlerts) callwordFree() bool { return g == nil || !g.callword }
-func (g *packetAlerts) markCallword() {
-	if g != nil {
-		g.callword = true
-	}
-}
-
-func (g *packetAlerts) takeFriend() bool {
-	if g == nil {
-		return true
-	}
-	if g.friend {
-		return false
-	}
-	g.friend = true
-	return true
-}
-
-func (g *packetAlerts) takeModcall() bool {
-	if g == nil {
-		return true
-	}
-	if g.modcall {
-		return false
-	}
-	g.modcall = true
-	return true
-}
-
-// handleConnectionPacket handles connection-level packets and routes the rest to the receiving player tabs.
+// handleConnectionPacket handles connection-level packets and routes the rest to the receiving player tabs. One
+// tab.Alerts value gathers the packet's alert requests across every player (RJ3/R13 collapse); tabs.DeliverAlerts
+// plays them once through the UI sink afterwards, naming the connection's server and the first receiving tab.
 func (a *App) handleConnectionPacket(c *connection.Connection, p protocol.Packet, to []connection.PlayerID) {
 	if p.Header == protocol.HeaderAddPlayer {
 		a.adoptAddedPlayers(c)
 		a.openAddedPlayers()
 		return
 	}
-	alerts := &packetAlerts{}
+	var alerts tab.Alerts
+	server, character := "", ""
+	first := true
 	for _, id := range to {
 		s, behind := a.findTab(c, id)
 		if s == nil || s.sess == nil {
 			continue
 		}
-		a.routePacket(s, behind, p, alerts)
+		if first {
+			first = false
+			server, character = s.serverName, sessionCharName(s)
+		}
+		a.routePacket(s, behind, p, &alerts)
 	}
+	if server == "" {
+		server = c.Name()
+	}
+	tabs.DeliverAlerts(a, server, character, &alerts)
 }
 
 // routePacket applies p to one tab: the screen-side handler for the active tab, or the tab-side one behind the screen.
-func (a *App) routePacket(s *sessionState, behind *courtTab, p protocol.Packet, alerts *packetAlerts) {
+func (a *App) routePacket(s *sessionState, behind *courtTab, p protocol.Packet, alerts *tab.Alerts) {
 	if behind == nil {
 		a.handleSessionEventsWith(s.sess.HandlePacket(p), alerts)
 		return
@@ -126,8 +101,8 @@ func (a *App) routePacket(s *sessionState, behind *courtTab, p protocol.Packet, 
 
 // findTab returns the tab state of player id on connection c; behind is nil for the active tab.
 func (a *App) findTab(c *connection.Connection, id connection.PlayerID) (s *sessionState, behind *courtTab) {
-	if a.conn == c && a.sess != nil && a.playerID == id {
-		return a.sessionState, nil
+	if a.activeState().conn == c && a.activeState().sess != nil && a.activeState().playerID == id {
+		return a.activeState(), nil
 	}
 	for i, t := range a.tabs {
 		if t.state.conn != c || t.state.playerID != id {
@@ -158,7 +133,7 @@ func (a *App) dispatchBackgroundConnections() {
 			continue
 		}
 		c := s.conn
-		if a.conn != nil && a.sess != nil && c == a.conn {
+		if a.activeState().conn != nil && a.activeState().sess != nil && c == a.activeState().conn {
 			continue // the active dispatch pass drains the whole shared connection, including its background players
 		}
 		if connectionIn(a.bgDispatchConns, c) {

@@ -18,10 +18,10 @@ const (
 
 // toggleSfxBrowser opens or closes the browser; opening clears the stale query.
 func (a *App) toggleSfxBrowser() {
-	a.showSfxBrowser = !a.showSfxBrowser
-	if a.showSfxBrowser {
-		a.sfxBrowserQuery = ""
-		a.sfxBrowserScroll = 0
+	a.activeScreen().showSfxBrowser = !a.activeScreen().showSfxBrowser
+	if a.activeScreen().showSfxBrowser {
+		a.activeScreen().sfxBrowserQuery = ""
+		a.activeScreen().sfxBrowserScroll = 0
 	}
 }
 
@@ -32,23 +32,23 @@ func (a *App) selectSFXOverride(name string) {
 	if name == "" {
 		return
 	}
-	for i := 1; i < len(a.sfxChoices); i++ { // idx 0 is "SFX: auto" — never the override
-		if strings.EqualFold(a.sfxChoices[i], name) {
-			a.sfxChoiceIdx = i
+	for i := 1; i < len(a.activeScreen().sfxChoices); i++ { // idx 0 is "SFX: auto" — never the override
+		if strings.EqualFold(a.activeScreen().sfxChoices[i], name) {
+			a.draftRef().SFXChoice = i
 			return
 		}
 	}
-	a.sfxChoices = append(a.sfxChoices, name)
-	a.sfxChoiceIdx = len(a.sfxChoices) - 1
+	a.activeScreen().sfxChoices = append(a.activeScreen().sfxChoices, name)
+	a.draftRef().SFXChoice = len(a.activeScreen().sfxChoices) - 1
 }
 
 // previewSFX plays a sound through the normal SFX channel; needs a connected origin (the lobby has no host).
 func (a *App) previewSFX(name string) {
 	name = strings.TrimSpace(name)
-	if name == "" || a.urls.Origin() == "" {
+	if name == "" || a.activeState().urls.Origin() == "" {
 		return
 	}
-	a.d.Audio.PlaySFX(a.urls.SFX(name), 0)
+	a.d.Audio.PlaySFX(a.activeState().urls.SFX(name), 0)
 }
 
 // sfxRowRightClickPreview auditions the dropdown row under the pointer without selecting it. It consumes the click so
@@ -56,10 +56,10 @@ func (a *App) previewSFX(name string) {
 // because the consume belongs to every in-range row.
 func (a *App) sfxRowRightClickPreview() {
 	row, ok := a.ctx.DropdownRowRightClicked("sfxdd")
-	if !ok || row <= 0 || row >= len(a.sfxChoices) {
+	if !ok || row <= 0 || row >= len(a.activeScreen().sfxChoices) {
 		return
 	}
-	a.previewSFX(a.sfxChoices[row]) // same origin guard: silent in the lobby
+	a.previewSFX(a.activeScreen().sfxChoices[row]) // same origin guard: silent in the lobby
 }
 
 // sfxBrowserRow is one displayed sound: its name and whether it's currently starred.
@@ -71,21 +71,21 @@ type sfxBrowserRow struct {
 // sfxBrowserRows builds the list: starred favourites first, then this character's other emote sounds, filtered by the
 // case-insensitive query. Allocates; runs only while the modal is open.
 func (a *App) sfxBrowserRows() []sfxBrowserRow {
-	q := strings.ToLower(strings.TrimSpace(a.sfxBrowserQuery))
+	q := strings.ToLower(strings.TrimSpace(a.activeScreen().sfxBrowserQuery))
 	match := func(name string) bool { return q == "" || strings.Contains(strings.ToLower(name), q) }
 
 	favs := a.d.Prefs.Load().SfxFavoritesList() // lowercased bare names
-	seen := make(map[string]bool, len(favs)+len(a.sfxChoices))
-	rows := make([]sfxBrowserRow, 0, len(favs)+len(a.sfxChoices))
+	seen := make(map[string]bool, len(favs)+len(a.activeScreen().sfxChoices))
+	rows := make([]sfxBrowserRow, 0, len(favs)+len(a.activeScreen().sfxChoices))
 	for _, f := range favs {
 		seen[f] = true
 		if match(f) {
 			rows = append(rows, sfxBrowserRow{name: f, fav: true})
 		}
 	}
-	a.ensureSFXChoices()                     // make sure this character's sounds are populated
-	for i := 1; i < len(a.sfxChoices); i++ { // skip idx 0 ("SFX: auto")
-		name := a.sfxChoices[i]
+	a.ensureSFXChoices()                                    // make sure this character's sounds are populated
+	for i := 1; i < len(a.activeScreen().sfxChoices); i++ { // skip idx 0 ("SFX: auto")
+		name := a.activeScreen().sfxChoices[i]
 		if seen[strings.ToLower(name)] { // already shown as a favourite
 			continue
 		}
@@ -101,14 +101,14 @@ func (a *App) drawSfxBrowser(w, h int32) {
 	c := a.ctx
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
 	if c.escPressed {
-		a.showSfxBrowser = false
+		a.activeScreen().showSfxBrowser = false
 		return
 	}
 	bw, bh := sfxBrowserW, sfxBrowserH
 	panel := sdl.Rect{X: (w - bw) / 2, Y: (h - bh) / 2, W: bw, H: bh}
 	// A click on the dimmed backdrop closes; a click inside is handled by the widgets below.
 	if c.clicked && !pointIn(c.mouseX, c.mouseY, panel) {
-		a.showSfxBrowser = false
+		a.activeScreen().showSfxBrowser = false
 		return
 	}
 	c.Fill(panel, ColPanel)
@@ -118,16 +118,16 @@ func (a *App) drawSfxBrowser(w, h int32) {
 
 	c.Heading(x, panel.Y+12, "SFX Browser", ColText)
 	if c.Button(sdl.Rect{X: panel.X + bw - 16 - 64, Y: panel.Y + 12, W: 64, H: btnH}, "Close") {
-		a.showSfxBrowser = false
+		a.activeScreen().showSfxBrowser = false
 		return
 	}
 
 	y := panel.Y + 46
-	a.sfxBrowserQuery, _ = c.TextField("sfxquery", sdl.Rect{X: x, Y: y, W: innerW, H: fieldH}, a.sfxBrowserQuery, "search sounds — or type any sound name…")
+	a.activeScreen().sfxBrowserQuery, _ = c.TextField("sfxquery", sdl.Rect{X: x, Y: y, W: innerW, H: fieldH}, a.activeScreen().sfxBrowserQuery, "search sounds — or type any sound name…")
 	y += fieldH + 6
 
 	// Free-text row: Use / preview / star the exact typed name; hidden when the query is already an exact list entry.
-	typed := strings.TrimSpace(a.sfxBrowserQuery)
+	typed := strings.TrimSpace(a.activeScreen().sfxBrowserQuery)
 	if typed != "" && !a.sfxBrowserHasExact(typed) {
 		rowR := sdl.Rect{X: x, Y: y, W: innerW, H: sfxBrowserRowH}
 		a.drawSfxRow(rowR, typed, a.d.Prefs.Load().IsSfxFavorite(typed), "Use “"+typed+"”")
@@ -145,15 +145,15 @@ func (a *App) drawSfxBrowser(w, h int32) {
 	}
 	c.Border(listR, ColPanelHi)
 	if !c.ctrlHeld {
-		a.sfxBrowserScroll -= c.WheelIn(listR) * scrollStepPx
+		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * scrollStepPx
 	}
 	contentH := int32(len(rows)) * sfxBrowserRowH
 	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
-	a.sfxBrowserScroll = c.VScrollbar("sfxbrowserlist", track, a.sfxBrowserScroll, contentH, listR.H)
+	a.activeScreen().sfxBrowserScroll = c.VScrollbar("sfxbrowserlist", track, a.activeScreen().sfxBrowserScroll, contentH, listR.H)
 	clipPrev, clipHad := c.pushClip(listR)
 	defer c.popClip(clipPrev, clipHad)
 	rowW := listR.W - scrollBarW - 4
-	rowY := listR.Y - a.sfxBrowserScroll
+	rowY := listR.Y - a.activeScreen().sfxBrowserScroll
 	for i := range rows {
 		if rowY > listR.Y+listR.H {
 			break
@@ -217,6 +217,6 @@ func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 		a.selectSFXOverride(name)
 		a.warnLine = clampLine("SFX for your next message: " + name)
 		a.warnAt = a.now()
-		a.showSfxBrowser = false
+		a.activeScreen().showSfxBrowser = false
 	}
 }

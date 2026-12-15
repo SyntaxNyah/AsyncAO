@@ -21,6 +21,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -191,14 +192,14 @@ func (a *App) handleEmoteKeys() {
 		return // the user removed the Alt+1..9 number row; the digits are plain text again
 	}
 	key := a.bareBindKey()
-	if key < sdl.K_1 || key > sdl.K_9 || a.emotePerPage <= 0 {
+	if key < sdl.K_1 || key > sdl.K_9 || a.activeScreen().emotePerPage <= 0 {
 		return
 	}
 	// Map through the visible list (favs-only filters it), so the keys pick what that grid cell shows.
 	a.refreshEmoteView()
 	slot := a.emoteFirstSlot() + int(key-sdl.K_1)
-	if slot >= 0 && slot < len(a.emoteVisible) {
-		a.selectEmote(a.emoteVisible[slot])
+	if slot >= 0 && slot < len(a.activeScreen().emoteVisible) {
+		a.selectEmote(a.activeScreen().emoteVisible[slot])
 	}
 }
 
@@ -250,7 +251,7 @@ func (a *App) handleHotkeys() {
 		// A BB notice owns the frame, so a chord must not fire blind beneath it; Esc is handled earlier.
 		return
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		// The courtroom is frozen under the disconnect dialog with its socket gone, and keyboard chords are not blocked
 		// by the modal, so stop them here before they send into the dead connection. Esc is handled earlier.
 		return
@@ -262,7 +263,7 @@ func (a *App) handleHotkeys() {
 		a.handleEmoteKeys()
 	}
 	key := a.ctx.hotkey
-	if key == 0 || a.sess == nil {
+	if key == 0 || a.activeState().sess == nil {
 		return
 	}
 	// Hotkeys are opt-in: no Ctrl chord below fires until "Enable hotkeys" is ticked.
@@ -319,9 +320,9 @@ func (a *App) handleHotkeys() {
 	case a.hotkeyFor(hotkeyEvidence):
 		a.toggleEvidence()
 	case a.hotkeyFor(hotkeyPairMenu):
-		a.showPair = true
+		a.activeScreen().showPair = true
 	case a.hotkeyFor(hotkeyModcall):
-		a.showModcall = true
+		a.activeScreen().showModcall = true
 	case a.hotkeyFor(hotkeyUIChrome):
 		// Opens the per-piece panel even when the grip is hidden, so a user who hid the toolbox can recover it.
 		a.toolboxPinned, a.toolboxPieces = true, true
@@ -397,10 +398,10 @@ func (a *App) toggleFavEmoteBox() {
 // toggleSFXMute flips the SFX mute and re-applies volumes; an overlay, not a volume write.
 // Session-only, so an accidental press cannot leave SFX muted across a restart.
 func (a *App) toggleSFXMute() {
-	a.sfxMuted = !a.sfxMuted
+	a.activeState().sfxMuted = !a.activeState().sfxMuted
 	a.applyAudioVolumes()
 	a.warnLine = "SFX unmuted"
-	if a.sfxMuted {
+	if a.activeState().sfxMuted {
 		a.warnLine = "SFX muted (press the Mute SFX hotkey again to restore)"
 	}
 	a.warnAt = time.Now()
@@ -441,7 +442,7 @@ func (a *App) applyAudioVolumes() {
 	master := a.d.Prefs.Load().MasterVol
 	// The active server's override, when enabled, replaces global levels; ServerAudio falls back per channel
 	// to the global, so only an explicit 0 mutes. Re-applied on courtroom entry and every tab switch.
-	if on, m, mu, s, b := a.d.Prefs.ServerAudio(a.serverKey); on {
+	if on, m, mu, s, b := a.d.Prefs.ServerAudio(a.activeState().serverKey); on {
 		master, music, sfx, blip = m, mu, s, b
 	}
 	// The single music stream may belong to a backgrounded owner tab, so the music channel follows the owner's levels,
@@ -451,9 +452,9 @@ func (a *App) applyAudioVolumes() {
 	// Music rides the owner's levels and sfx, blip and alert the active tab's;
 	// call mixChannels once per master domain and take only that domain's channel from each result.
 	mMusic, _, _, _ := mixChannels(musicMaster, musicVol, sfx, blip, alert,
-		a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted, a.musicDucked, false)
+		a.activeState().masterMuted, a.activeState().musicMuted, a.activeState().sfxMuted, a.activeState().blipMuted, a.activeScreen().musicDucked, false)
 	_, mSFX, mBlip, mAlert := mixChannels(master, music, sfx, blip, alert,
-		a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted, a.musicDucked, false)
+		a.activeState().masterMuted, a.activeState().musicMuted, a.activeState().sfxMuted, a.activeState().blipMuted, a.activeScreen().musicDucked, false)
 	a.d.Audio.SetVolumes(mMusic, mSFX, mBlip)
 	a.d.Audio.SetAlertVolume(mAlert)
 }
@@ -511,8 +512,8 @@ func mixChannels(master, music, sfx, blip, alert int, masterMute, musicMute, sfx
 func (a *App) effectiveVolumes() (master, music, sfx, blip int) {
 	master = a.d.Prefs.Load().MasterVol
 	music, sfx, blip = a.d.Prefs.Load().AudioVolumes()
-	if a.serverKey != "" {
-		if on, m, mu, s, b := a.d.Prefs.ServerAudio(a.serverKey); on {
+	if a.activeState().serverKey != "" {
+		if on, m, mu, s, b := a.d.Prefs.ServerAudio(a.activeState().serverKey); on {
 			master, music, sfx, blip = m, mu, s, b // each falls back to global if this server never set it
 		}
 	}
@@ -521,8 +522,8 @@ func (a *App) effectiveVolumes() (master, music, sfx, blip int) {
 
 // setEffectiveVolumes writes to the active server's own profile when connected, else the global defaults; applies live.
 func (a *App) setEffectiveVolumes(master, music, sfx, blip int) {
-	if a.serverKey != "" {
-		a.d.Prefs.SetServerAudioVolumes(a.serverKey, master, music, sfx, blip)
+	if a.activeState().serverKey != "" {
+		a.d.Prefs.SetServerAudioVolumes(a.activeState().serverKey, master, music, sfx, blip)
 	} else {
 		a.d.Prefs.Update(func(
 			sn *config.
@@ -569,11 +570,11 @@ const (
 
 // hkSheetRect is the hotkey cheat sheet's movable, resizable floating-window rect, default-sized for its shortcuts.
 func (a *App) hkSheetRect(w, h int32) sdl.Rect {
-	if a.hkCache == nil {
-		a.hkCache = a.hotkeyCheatEntries()
+	if a.activeScreen().hkCache == nil {
+		a.activeScreen().hkCache = a.hotkeyCheatEntries()
 	}
 	// The list scrolls, so the exact fit does not matter and shrinking never drops rows.
-	defH := int32(len(a.hkCache))*hkRowH + floatTitleH + 14
+	defH := int32(len(a.activeScreen().hkCache))*hkRowH + floatTitleH + 14
 	if defH > 540 {
 		defH = 540
 	}
@@ -586,7 +587,7 @@ func (a *App) hkSheetRect(w, h int32) sdl.Rect {
 // hkSheetFencesPointer reports whether the screen pass should ignore the pointer because the sheet owns it: open and
 // hovered, or mid drag or resize, so a fast drag cannot leak presses beneath. boxFencesPointer covers the courtroom.
 func (a *App) hkSheetFencesPointer(w, h int32) bool {
-	if !a.showHotkeys {
+	if !a.activeScreen().showHotkeys {
 		return false
 	}
 	return a.hkWin.dragging || a.hkWin.resizing ||
@@ -596,10 +597,10 @@ func (a *App) hkSheetFencesPointer(w, h int32) bool {
 // drawHotkeyCheatSheet overlays every binding in a movable, resizable floating box; rows are cached per open.
 func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c := a.ctx
-	if a.hkCache == nil { // opened without openHotkeyCheatSheet (defensive)
-		a.hkCache = a.hotkeyCheatEntries()
+	if a.activeScreen().hkCache == nil { // opened without openHotkeyCheatSheet (defensive)
+		a.activeScreen().hkCache = a.hotkeyCheatEntries()
 	}
-	entries := a.hkCache
+	entries := a.activeScreen().hkCache
 	pressed := c.mouseDown && !a.hkPrevDown // own press edge (drawn over every screen)
 	a.hkPrevDown = c.mouseDown
 	r := a.hkSheetRect(w, h)
@@ -608,8 +609,8 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
 	c.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", ColText)
 	if c.Button(sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
-		a.showHotkeys = false
-		a.hkCache = nil
+		a.activeScreen().showHotkeys = false
+		a.activeScreen().hkCache = nil
 		return
 	}
 	c.Label(r.X+r.W-150, r.Y+10, "F1 to close", ColTextDim)
@@ -652,7 +653,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 				if e.custom {
 					keyCol = ColStar // a binding you remapped or created
 				}
-				// A row naming an action is rebindable here, through the same a.hkCapture as the Settings rows.
+				// A row naming an action is rebindable here, through the same a.activeScreen().hkCapture as the Settings rows.
 				row := sdl.Rect{X: x, Y: y, W: labelW + hkKeyGap, H: hkRowH}
 				if e.action != "" {
 					if c.hovering(row) {
@@ -660,19 +661,19 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 						c.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
 					if c.ClickedIn(row) {
-						a.hkCapture = e.action // the next keypress binds this action
-						c.focusID = ""         // the capture owns that keypress
+						a.activeScreen().hkCapture = e.action // the next keypress binds this action
+						c.focusID = ""                        // the capture owns that keypress
 					}
 					if c.rightClicked && c.hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")
-						if a.hkCapture == e.action {
-							a.hkCapture = ""
+						if a.activeScreen().hkCapture == e.action {
+							a.activeScreen().hkCapture = ""
 						}
-						a.hkCache = nil // the row's key changed; rebuild on the next frame
+						a.activeScreen().hkCache = nil // the row's key changed; rebuild on the next frame
 					}
 				}
 				shown := e.key
-				if e.action != "" && a.hkCapture == e.action {
+				if e.action != "" && a.activeScreen().hkCapture == e.action {
 					shown = "press a key…"
 					keyCol = ColStar
 				}
@@ -704,38 +705,39 @@ func (a *App) cyclePos() {
 func (a *App) stopMusic() {
 	a.d.Audio.StopMusic()
 	a.musicPolicy().Stop()
-	if a.room != nil {
-		a.room.Scene.MusicTrack = "" // clear the Now-Playing display
+	if a.activeState().room != nil {
+		a.activeState().room.Scene.MusicTrack = "" // clear the Now-Playing display
 	}
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
 	const fakeStopSong = "~stop.mp3"
 	track := fakeStopSong
 	found := false
-	for _, song := range a.sess.Music {
+	for _, song := range a.activeState().sess.Music {
 		if song == fakeStopSong {
 			found = true
 			break
 		}
 	}
 	if !found {
-		for _, song := range a.sess.Music {
+		for _, song := range a.activeState().sess.Music {
 			if !strings.Contains(song, ".") {
 				track = song
 				break
 			}
 		}
 	}
-	a.sess.RequestMusic(track)
+	a.activeState().sess.RequestMusic(track)
 }
 
 // jumpLogs snaps every scrollback to its newest line.
 func (a *App) jumpLogs() {
 	const snapToTail = 1 << 30 // clamped by each scrollbar
-	a.icScroll = snapToTail
-	a.oocScroll = snapToTail
-	a.icStick, a.oocStick = true, true // jumping to newest re-arms follow
+	scr := a.activeScreen()
+	scr.icScroll = snapToTail
+	scr.oocScroll = snapToTail
+	scr.icStick, scr.oocStick = true, true // jumping to newest re-arms follow
 }
 
 // loginCallwordGrace is how long after a login flow callword alerts are suppressed; short, so a real one still pings.
@@ -746,25 +748,24 @@ func (a *App) inLoginGrace() bool {
 	return !a.loginAt.IsZero() && a.now().Sub(a.loginAt) < loginCallwordGrace
 }
 
-// checkCallwords flashes and pings when a highlight word appears in IC or OOC traffic (AO2-Client's word_call sfx).
-// It reports whether an alert actually fired, so a shared connection's alert gate is only consumed on a match.
-func (a *App) checkCallwords(text string, selfNames []string, mine bool) bool {
+// matchCallwords finds the highlight word or self-mention in text, if any (AO2-Client's word_call sfx). It only
+// matches; the alert pings and flashes once tabs.DeliverAlerts hands it to the alert sink.
+func (a *App) matchCallwords(text string, selfNames []string, mine bool) (tab.CallwordAlert, bool) {
 	// Login replies routinely echo your handle, which would self-ping the instant you join.
 	if a.inLoginGrace() || text == "" {
-		return false
+		return tab.CallwordAlert{}, false
 	}
 	lower := strings.ToLower(text)
 	// Words match whole ("tif" misses "motif"); a trailing '*' matches a word start ("obj*" hits "objection").
 	for _, w := range a.d.Prefs.Load().CallWords() {
 		if callwordHit(lower, w) {
-			a.callwordAlert("AsyncAO — callword", "Heard your callword: "+w)
-			return true
+			return tab.CallwordAlert{Word: w}, true
 		}
 	}
 	// Your own names match as whole words and never on your own message, which the server echoes.
 	// The caller passes this message's session identity, so multi-server play pings the right name per tab.
 	if mine || !a.d.Prefs.Load().MentionSelf {
-		return false
+		return tab.CallwordAlert{}, false
 	}
 	for _, n := range selfNames {
 		n = strings.TrimSpace(n)
@@ -772,11 +773,20 @@ func (a *App) checkCallwords(text string, selfNames []string, mine bool) bool {
 			continue // too short to match as a whole word without chat-noise pings
 		}
 		if containsWord(lower, strings.ToLower(n)) {
-			a.callwordAlert("AsyncAO — mention", "Mentioned by name: "+n)
-			return true
+			return tab.CallwordAlert{Word: n, Mention: true}, true
 		}
 	}
-	return false
+	return tab.CallwordAlert{}, false
+}
+
+// playCallwordAlert fires the personal callword or mention alert: sound, toasts and window flash. The match path
+// already checked the login grace window.
+func (a *App) playCallwordAlert(mention bool, word string) {
+	if mention {
+		a.callwordAlert("AsyncAO — mention", "Mentioned by name: "+word)
+		return
+	}
+	a.callwordAlert("AsyncAO — callword", "Heard your callword: "+word)
 }
 
 // callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks the login grace window.
@@ -865,7 +875,7 @@ func containsWordPrefix(haystack, needle string) bool {
 // mentionNames returns the names that count as you in a tab: its showname (the courtroom override when filled, else
 // the saved one) and its character.
 func (a *App) mentionNames(s *sessionState) []string {
-	showname := strings.TrimSpace(s.shownameOverride)
+	showname := strings.TrimSpace(s.draftRef().Showname)
 	if showname == "" {
 		showname = a.d.Prefs.Load().Showname
 	}
@@ -1083,7 +1093,9 @@ func (a *App) oocRowLinks(li int) []linkSpan {
 func (a *App) oocWrapped(width int32) []string {
 	// Key on the resolved scale, so a theme swap that only changes the point size re-wraps.
 	pct := a.elemPct(elemServerChatlog, a.oocPct)
-	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == a.oocSeq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
+	logs := a.logs()
+	seq := logs.OOCSeq()
+	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == seq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
 		a.drawingPane().oocWrapGen == a.ctx.fontChainGen &&
 		a.drawingPane().oocWrapW == width && a.drawingPane().oocWrapPct == pct {
 		return a.drawingPane().oocWrap
@@ -1096,11 +1108,8 @@ func (a *App) oocWrapped(width int32) []string {
 	// Per-candidate measure matching drawOOCLogRow: covering face, per-rune faces for emoji, and the bold name split.
 	nameOn := a.d.Prefs.Load().NameColors
 	boldNames := a.logRowBoldPref(logSelOOC)
-	for i, entry := range a.oocLog {
-		sp := ""
-		if i < len(a.oocSpeakers) {
-			sp = a.oocSpeakers[i]
-		}
+	for i, line := range logs.OOC() {
+		entry, sp := line.Text, line.Speaker
 		measure := func(s string) int32 {
 			return a.logDrawnWidthNamed(elemServerChatlog, a.oocPct, s, sp, nameOn, boldNames)
 		}
@@ -1179,7 +1188,7 @@ func (a *App) oocWrapped(width int32) []string {
 	}
 	a.drawingPane().oocWrap, a.drawingPane().oocWrapName, a.drawingPane().oocWrapSrc = out, name, src
 	a.drawingPane().oocWrapLink, a.drawingPane().oocWrapLinkAt = links, linkAt
-	a.drawingPane().oocWrapSeq, a.drawingPane().oocWrapW, a.drawingPane().oocWrapPct = a.oocSeq, width, pct
+	a.drawingPane().oocWrapSeq, a.drawingPane().oocWrapW, a.drawingPane().oocWrapPct = seq, width, pct
 	a.drawingPane().oocWrapEpoch = a.logViewEpoch
 	a.drawingPane().oocWrapGen = a.ctx.fontChainGen
 	return out
@@ -1222,11 +1231,14 @@ const icWrapMaxLinesPerEntry = 16
 
 // icWrapped returns the filtered IC log as wrapped rows, cached against log seq, query, width and font scale.
 func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
+	scr := a.activeScreen()
 	// Key on the resolved scale.
 	pct := a.elemPct(elemICChatlog, a.logPct)
-	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == a.icLogSeq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
-		a.drawingPane().icWrapQuery == a.logSearch && a.drawingPane().icWrapShowname == a.logFilterShowname && a.drawingPane().icWrapPos == a.logFilterPos &&
-		a.drawingPane().icWrapColor == a.logFilterColor &&
+	logs := a.logs()
+	seq := logs.ICSeq()
+	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == seq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
+		a.drawingPane().icWrapQuery == scr.logSearch && a.drawingPane().icWrapShowname == scr.logFilterShowname && a.drawingPane().icWrapPos == scr.logFilterPos &&
+		a.drawingPane().icWrapColor == scr.logFilterColor &&
 		a.drawingPane().icWrapW == width && a.drawingPane().icWrapPct == pct && a.drawingPane().icWrapGen == a.ctx.fontChainGen &&
 		a.drawingPane().icWrapStamp == showStamps {
 		return a.drawingPane().icWrap
@@ -1239,25 +1251,26 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		nameOn = a.d.Prefs.Load().NameColors
 		boldNames = a.logRowBoldPref(logSelIC)
 	}
+	ic := logs.IC()
 	for _, i := range a.icLogFiltered() {
-		entry := &a.icLog[i]
+		entry := &ic[i]
 		measure := func(s string) int32 {
-			return a.logDrawnWidthNamed(elemICChatlog, a.logPct, s, entry.speaker, nameOn, boldNames)
+			return a.logDrawnWidthNamed(elemICChatlog, a.logPct, s, entry.Speaker, nameOn, boldNames)
 		}
-		text := entry.text
+		text := entry.Text
 		stampRunes := 0
-		if showStamps && entry.stamp != "" {
-			prefix := entry.stamp + "  "
+		if showStamps && entry.Stamp != "" {
+			prefix := entry.Stamp + "  "
 			text = prefix + text
 			stampRunes = utf8.RuneCountInString(prefix)
 		}
 		// The wrap folds whitespace, so a styled entry is folded first and its offsets count what the rows hold.
-		styled := len(entry.styles) > 0
+		styled := len(entry.Styles) > 0
 		var styles []scene.StyleRun
 		var src []rune
 		bodyStart := 0
 		if styled {
-			text, bodyStart, styles = collapseStyled(text, stampRunes+entry.bodyRuneStart, entry.styles)
+			text, bodyStart, styles = collapseStyled(text, stampRunes+entry.BodyRuneStart, entry.Styles)
 			src = []rune(text)
 		}
 		// Wrap against the drawn width; emoji entries use the rune-granular wrap, as the word-wrap sizes them as tofu.
@@ -1298,8 +1311,8 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		out = []icWrapLine{} // non-nil marks the cache as populated
 	}
 	a.drawingPane().icWrap, a.drawingPane().icWrapSeq, a.drawingPane().icWrapQuery, a.drawingPane().icWrapW, a.drawingPane().icWrapPct, a.drawingPane().icWrapGen, a.drawingPane().icWrapStamp =
-		out, a.icLogSeq, a.logSearch, width, pct, a.ctx.fontChainGen, showStamps
-	a.drawingPane().icWrapShowname, a.drawingPane().icWrapPos, a.drawingPane().icWrapColor = a.logFilterShowname, a.logFilterPos, a.logFilterColor
+		out, seq, scr.logSearch, width, pct, a.ctx.fontChainGen, showStamps
+	a.drawingPane().icWrapShowname, a.drawingPane().icWrapPos, a.drawingPane().icWrapColor = scr.logFilterShowname, scr.logFilterPos, scr.logFilterColor
 	a.drawingPane().icWrapEpoch = a.logViewEpoch
 	return out
 }
@@ -1486,27 +1499,31 @@ func (p *paraWrapCache) get(measure func(string) int32, gen int, s string, width
 // icLogFiltered returns indices of log entries matching the search box and the showname and pos filters ("" for none).
 // Case-insensitive; cached against log seq, epoch, query, showname and pos.
 func (a *App) icLogFiltered() []int {
-	if a.icFilter != nil && a.icFilterSeq == a.icLogSeq && a.icFilterEpoch == a.logViewEpoch &&
-		a.icFilterQuery == a.logSearch && a.icFilterShowname == a.logFilterShowname && a.icFilterPos == a.logFilterPos &&
-		a.icFilterColor == a.logFilterColor {
+	scr := a.activeScreen()
+	logs := a.logs()
+	seq := logs.ICSeq()
+	if a.icFilter != nil && a.icFilterSeq == seq && a.icFilterEpoch == a.logViewEpoch &&
+		a.icFilterQuery == scr.logSearch && a.icFilterShowname == scr.logFilterShowname && a.icFilterPos == scr.logFilterPos &&
+		a.icFilterColor == scr.logFilterColor {
 		return a.icFilter
 	}
 	out := a.icFilter[:0]
-	q := strings.ToLower(strings.TrimSpace(a.logSearch))
-	showname := strings.ToLower(strings.TrimSpace(a.logFilterShowname))
-	pos := strings.ToLower(strings.TrimSpace(a.logFilterPos))
-	for i := range a.icLog {
-		e := &a.icLog[i]
-		if q != "" && !strings.Contains(strings.ToLower(e.text), q) {
+	q := strings.ToLower(strings.TrimSpace(scr.logSearch))
+	showname := strings.ToLower(strings.TrimSpace(scr.logFilterShowname))
+	pos := strings.ToLower(strings.TrimSpace(scr.logFilterPos))
+	ic := logs.IC()
+	for i := range ic {
+		e := &ic[i]
+		if q != "" && !strings.Contains(strings.ToLower(e.Text), q) {
 			continue
 		}
-		if showname != "" && !strings.Contains(strings.ToLower(e.speaker), showname) {
+		if showname != "" && !strings.Contains(strings.ToLower(e.Speaker), showname) {
 			continue
 		}
-		if pos != "" && !strings.EqualFold(e.pos, pos) {
+		if pos != "" && !strings.EqualFold(e.Pos, pos) {
 			continue
 		}
-		if !icEntryUsesColor(e, a.logFilterColor) {
+		if !icEntryUsesColor(e, scr.logFilterColor) {
 			continue
 		}
 		out = append(out, i)
@@ -1514,8 +1531,8 @@ func (a *App) icLogFiltered() []int {
 	if out == nil {
 		out = []int{} // non-nil marks the cache as populated
 	}
-	a.icFilter, a.icFilterSeq, a.icFilterQuery = out, a.icLogSeq, a.logSearch
-	a.icFilterShowname, a.icFilterPos, a.icFilterColor = a.logFilterShowname, a.logFilterPos, a.logFilterColor
+	a.icFilter, a.icFilterSeq, a.icFilterQuery = out, seq, scr.logSearch
+	a.icFilterShowname, a.icFilterPos, a.icFilterColor = scr.logFilterShowname, scr.logFilterPos, scr.logFilterColor
 	a.icFilterEpoch = a.logViewEpoch
 	return out
 }
@@ -1523,9 +1540,10 @@ func (a *App) icLogFiltered() []int {
 // copyICLog puts the (filtered) log on the clipboard.
 func (a *App) copyICLog() {
 	idx := a.icLogFiltered()
+	ic := a.logs().IC()
 	var b strings.Builder
 	for _, i := range idx {
-		b.WriteString(a.icLog[i].text)
+		b.WriteString(ic[i].Text)
 		b.WriteString("\r\n")
 	}
 	_ = sdl.SetClipboardText(b.String())
@@ -1534,14 +1552,15 @@ func (a *App) copyICLog() {
 
 // exportICLog writes the log next to the exe as TXT or HTML; snapshot on the render thread, file I/O off it.
 func (a *App) exportICLog(asHTML bool) {
-	entries := make([]icEntry, len(a.icLog))
-	copy(entries, a.icLog)
+	ic := a.logs().IC()
+	entries := make([]tab.ICLine, len(ic))
+	copy(entries, ic)
 	server := strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`\/:*?"<>| `, r) {
 			return '-'
 		}
 		return r
-	}, a.serverName)
+	}, a.activeState().serverName)
 	stamp := time.Now().Format("20060102-150405")
 	go func() {
 		root, err := exeDataDir()
@@ -1559,13 +1578,13 @@ func (a *App) exportICLog(asHTML bool) {
 			b.WriteString("<!doctype html><meta charset=\"utf-8\"><title>AsyncAO IC log</title>\n")
 			b.WriteString("<body style=\"background:#18181c;color:#ebebeb;font-family:monospace\">\n")
 			for _, e := range entries {
-				col := icHTMLColor(e.color)
-				b.WriteString("<div style=\"color:" + col + "\">" + htmlEscape(e.text) + "</div>\n")
+				col := icHTMLColor(e.Color)
+				b.WriteString("<div style=\"color:" + col + "\">" + htmlEscape(e.Text) + "</div>\n")
 			}
 			b.WriteString("</body>\n")
 		} else {
 			for _, e := range entries {
-				b.WriteString(e.text)
+				b.WriteString(e.Text)
 				b.WriteString("\r\n")
 			}
 		}

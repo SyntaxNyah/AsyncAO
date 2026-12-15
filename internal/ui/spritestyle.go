@@ -47,21 +47,21 @@ func (a *App) mySpriteStyle() scene.SpriteStyle {
 	return styleFromPref(a.d.Prefs.Load().MySpriteStyle)
 }
 
-func (a *App) openSpriteStyle() { a.showStyleBox = !a.showStyleBox }
+func (a *App) openSpriteStyle() { a.activeScreen().showStyleBox = !a.activeScreen().showStyleBox }
 
 // styleTravels says how others get the sprite style and text effects: with a MEX, or as hidden characters in the
 // message on a server without it if the player wants that. Neither means only this player sees them.
 func (a *App) styleTravels() (mex, hidden bool) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return false, false
 	}
-	mex = a.sess.Features.Has(protocol.FeatureMessageExtras)
+	mex = a.activeState().sess.Features.Has(protocol.FeatureMessageExtras)
 	return mex, !mex && a.d.Prefs.Load().StyleInChatText
 }
 
 // styleTravelNote is a line for the Restyle and Text FX places when others won't see them.
 func (a *App) styleTravelNote() string {
-	if mex, hidden := a.styleTravels(); mex || hidden || a.sess == nil {
+	if mex, hidden := a.styleTravels(); mex || hidden || a.activeState().sess == nil {
 		return ""
 	}
 	return "This server has no MEX, so others don't see it (Settings can hide it in the text)."

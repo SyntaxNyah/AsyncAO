@@ -86,12 +86,12 @@ func (a *App) startRecording() {
 		return
 	}
 	bg := ""
-	if a.sess != nil {
-		bg = a.sess.Background
+	if a.activeState().sess != nil {
+		bg = a.activeState().sess.Background
 	}
 	a.rec = &sceneRecording{
 		Version:    recordingVersion,
-		Origin:     a.urls.Origin(),
+		Origin:     a.activeState().urls.Origin(),
 		StartBg:    bg,
 		RecordedAt: time.Now().Format(time.RFC3339),
 	}
@@ -110,9 +110,9 @@ func (a *App) recEventFrom(ev courtroom.Event) recEvent {
 	// Gate on HasStyleMarker, not any zero-width marker: a line may carry a profile marker but no style marker and
 	// still needs the style re-injected. DecodeSpriteStyle scans all frames, so appending after a profile marker
 	// decodes fine.
-	if ev.Kind == courtroom.EventMessage && ev.Message != nil && a.room != nil &&
+	if ev.Kind == courtroom.EventMessage && ev.Message != nil && a.activeState().room != nil &&
 		!courtroom.HasStyleMarker(ev.Message.Message) {
-		if style := a.room.RecalledStyle(ev.Message.CharID); style.Active() {
+		if style := a.activeState().room.RecalledStyle(ev.Message.CharID); style.Active() {
 			msgCopy := *ev.Message
 			msgCopy.Message = ev.Message.Message + courtroom.EncodeStyleMarker(style)
 			ev.Message = &msgCopy // record the self-contained copy, not the bare line
@@ -157,7 +157,7 @@ func (a *App) bufferReplayEvent(ev courtroom.Event) {
 	if !recordable(ev.Kind) {
 		return
 	}
-	origin := a.urls.Origin()
+	origin := a.activeState().urls.Origin()
 	if a.replayBuf == nil || a.replayBufOrigin != origin {
 		a.replayBuf = make([]replayBufEntry, instantReplayMaxEvents)
 		a.replayBufW, a.replayBufN, a.replayBufOrigin = 0, 0, origin
@@ -252,8 +252,8 @@ func (a *App) clipInstantReplay() {
 	}
 	window := time.Duration(a.d.Prefs.Load().InstantReplaySecondsValue()) * time.Second
 	bg := ""
-	if a.sess != nil {
-		bg = a.sess.Background
+	if a.activeState().sess != nil {
+		bg = a.activeState().sess.Background
 	}
 	now := time.Now()
 	clip := buildClip(a.linearizeReplayBuf(), now.Add(-window), a.replayBufOrigin, bg)

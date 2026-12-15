@@ -35,12 +35,12 @@ const (
 	debugSectionGap = int32(22)
 )
 
-// debugSections are the panel's tabs, indexed by a.debugSection.
+// debugSections are the panel's tabs, indexed by a.activeScreen().debugSection.
 var debugSections = []string{"Session", "Packets", "Perf", "Cache", "Workers", "Log", "Fonts"}
 
 // toggleDebugPanel opens / closes the Debug panel (Extras → Debug, the F8 key,
 // or Settings → Power user → Diagnostics).
-func (a *App) toggleDebugPanel() { a.showDebugPanel = !a.showDebugPanel }
+func (a *App) toggleDebugPanel() { a.activeScreen().showDebugPanel = !a.activeScreen().showDebugPanel }
 
 // debugPanelRect is the Debug panel's floating-window rect (floatwin.go).
 func (a *App) debugPanelRect(w, h int32) sdl.Rect {
@@ -53,7 +53,7 @@ func (a *App) debugPanelRect(w, h int32) sdl.Rect {
 func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	if c.escPressed {
-		a.showDebugPanel = false
+		a.activeScreen().showDebugPanel = false
 		return
 	}
 	wasActive := a.debugWin.dragging || a.debugWin.resizing // detect the drag/resize-end frame for slot persistence
@@ -76,7 +76,7 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 
 	c.Heading(x, panel.Y+12, "Debug", ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.showDebugPanel = false
+		a.activeScreen().showDebugPanel = false
 		return
 	}
 
@@ -87,9 +87,9 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 		bw := c.TextWidth(name) + 22
 		r := sdl.Rect{X: bx, Y: sy, W: bw, H: btnH}
 		if c.Button(r, name) {
-			a.debugSection = i
+			a.activeScreen().debugSection = i
 		}
-		if a.debugSection == i {
+		if a.activeScreen().debugSection == i {
 			c.Border(r, ColAccent)
 		}
 		bx += bw + 8
@@ -97,7 +97,7 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 
 	top := sy + btnH + 10
 	body := sdl.Rect{X: x, Y: top, W: pw - 2*debugPanelIn, H: panel.Y + ph - top - debugPanelIn}
-	switch a.debugSection {
+	switch a.activeScreen().debugSection {
 	case 1:
 		a.drawDebugPackets(body)
 	case 2:
@@ -123,12 +123,12 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 		c.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		line("No session — you're in the lobby.", ColTextDim)
 		return
 	}
 	sw := a.detectedSoftware()
-	raw := a.sess.Software
+	raw := a.activeState().sess.Software
 	if raw == "" {
 		raw = "(unannounced)"
 	}
@@ -136,8 +136,8 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 	line(a.debugHealthLine(), ColText) // phase · server · wire · last pkt · log fill
 	line(a.debugDiagLine(), ColText)   // tabs · area · queue · ic · ooc · goroutines
 
-	if a.conn != nil {
-		st := a.conn.Socket().Stats()
+	if a.activeState().conn != nil {
+		st := a.activeState().conn.Socket().Stats()
 		line(fmt.Sprintf("Conn packets: %d sent · %d received", st.Sent, st.Received), ColTextDim)
 	}
 	// Chatbox geometry: "fits" compares the room under the showname strip with the wrapped text's height.
@@ -169,28 +169,28 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 	listR := sdl.Rect{X: r.X, Y: r.Y + 22, W: r.W, H: r.Y + r.H - (r.Y + 22)}
 	c.Border(listR, ColPanelHi)
 
-	a.debugPktBuf = a.pkts.recent(a.debugPktBuf, pktLogCap) // reused slice → alloc-free after warmup
-	if len(a.debugPktBuf) == 0 {
+	a.activeScreen().debugPktBuf = a.pkts.recent(a.activeScreen().debugPktBuf, pktLogCap) // reused slice → alloc-free after warmup
+	if len(a.activeScreen().debugPktBuf) == 0 {
 		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No packets recorded yet on this connection.", ColTextDim)
 		return
 	}
 	if !c.ctrlHeld {
-		a.debugPktScroll -= c.WheelIn(listR) * scrollStepPx
+		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * scrollStepPx
 	}
-	contentH := int32(len(a.debugPktBuf)) * debugRowH
+	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
-	a.debugPktScroll = c.VScrollbar("debugpkts", track, a.debugPktScroll, contentH, listR.H)
+	a.activeScreen().debugPktScroll = c.VScrollbar("debugpkts", track, a.activeScreen().debugPktScroll, contentH, listR.H)
 	clipPrev, clipHad := c.pushClip(listR)
 	defer c.popClip(clipPrev, clipHad)
 	rowW := listR.W - scrollBarW - 12
-	rowY := listR.Y - a.debugPktScroll
+	rowY := listR.Y - a.activeScreen().debugPktScroll
 	now := a.now()
-	for i := range a.debugPktBuf {
+	for i := range a.activeScreen().debugPktBuf {
 		if rowY > listR.Y+listR.H {
 			break
 		}
 		if rowY >= listR.Y-debugRowH {
-			rec := a.debugPktBuf[i]
+			rec := a.activeScreen().debugPktBuf[i]
 			dir, col := "IN ", ColText
 			if rec.out {
 				dir, col = "OUT", ColAccent
@@ -483,15 +483,15 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 		return
 	}
 	if !c.ctrlHeld {
-		a.debugLogScroll -= c.WheelIn(logR) * scrollStepPx
+		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * scrollStepPx
 	}
 	contentH := int32(len(a.debugLog)) * debugRowH
 	track := sdl.Rect{X: logR.X + logR.W - scrollBarW, Y: logR.Y, W: scrollBarW, H: logR.H}
-	a.debugLogScroll = c.VScrollbar("debuglog", track, a.debugLogScroll, contentH, logR.H)
+	a.activeScreen().debugLogScroll = c.VScrollbar("debuglog", track, a.activeScreen().debugLogScroll, contentH, logR.H)
 	clipPrev, clipHad := c.pushClip(logR)
 	defer c.popClip(clipPrev, clipHad)
 	rowW := logR.W - scrollBarW - 12
-	rowY := logR.Y - a.debugLogScroll
+	rowY := logR.Y - a.activeScreen().debugLogScroll
 	for i := len(a.debugLog) - 1; i >= 0; i-- { // newest first
 		if rowY > logR.Y+logR.H {
 			break
@@ -569,27 +569,27 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 	listR := sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}
 	c.Border(listR, ColPanelHi)
 
-	a.debugFontBuf = a.icFontPickRows(a.debugFontBuf)
-	if len(a.debugFontBuf) == 0 {
+	a.activeScreen().debugFontBuf = a.icFontPickRows(a.activeScreen().debugFontBuf)
+	if len(a.activeScreen().debugFontBuf) == 0 {
 		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No IC log rows yet.", ColTextDim)
 		return
 	}
 	if !c.ctrlHeld {
-		a.debugFontScroll -= c.WheelIn(listR) * scrollStepPx
+		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * scrollStepPx
 	}
-	contentH := int32(len(a.debugFontBuf)) * debugRowH
+	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
-	a.debugFontScroll = c.VScrollbar("debugfonts", track, a.debugFontScroll, contentH, listR.H)
+	a.activeScreen().debugFontScroll = c.VScrollbar("debugfonts", track, a.activeScreen().debugFontScroll, contentH, listR.H)
 	clipPrev, clipHad := c.pushClip(listR)
 	defer c.popClip(clipPrev, clipHad)
 	rowW := listR.W - scrollBarW - 12
-	rowY := listR.Y - a.debugFontScroll
-	for i := range a.debugFontBuf {
+	rowY := listR.Y - a.activeScreen().debugFontScroll
+	for i := range a.activeScreen().debugFontBuf {
 		if rowY > listR.Y+listR.H {
 			break
 		}
 		if rowY >= listR.Y-debugRowH {
-			rec := a.debugFontBuf[i]
+			rec := a.activeScreen().debugFontBuf[i]
 			col, flag := ColText, ""
 			switch {
 			case rec.shared && !rec.covered:

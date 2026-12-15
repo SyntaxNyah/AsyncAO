@@ -56,11 +56,11 @@ func iniswapCurrentIndex(choices []string, active string) int {
 func (a *App) ensureIniswapChoices() {
 	own := a.myCharName()
 	worn := a.activeCharName()
-	if a.iniswapChoicesForChar == own && a.iniswapChoicesWorn == worn {
+	if a.activeScreen().iniswapChoicesForChar == own && a.activeScreen().iniswapChoicesWorn == worn {
 		return
 	}
-	a.iniswapChoicesForChar, a.iniswapChoicesWorn = own, worn
-	a.iniswapChoices = buildIniswapChoices(a.iniswapChoices, own, worn)
+	a.activeScreen().iniswapChoicesForChar, a.activeScreen().iniswapChoicesWorn = own, worn
+	a.activeScreen().iniswapChoices = buildIniswapChoices(a.activeScreen().iniswapChoices, own, worn)
 }
 
 // pos_remove: the X beside the position dropdown that reverts to the character's own declared side.
@@ -70,8 +70,8 @@ func (a *App) ensureIniswapChoices() {
 // (text_file_functions.cpp:480-483), matching mySide()'s fallback, so pos_remove stays hidden while a char.ini is in
 // flight.
 func (a *App) defaultSide() string {
-	if a.charDefaultSide != "" {
-		return a.charDefaultSide
+	if a.activeScreen().charDefaultSide != "" {
+		return a.activeScreen().charDefaultSide
 	}
 	return "wit"
 }

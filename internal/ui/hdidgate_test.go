@@ -83,7 +83,7 @@ func identAssignedToField(n ast.Node, field string) string {
 
 // The session that talks to a server must be built with the id derived FOR that
 // server's address — the same address the rest of the per-server state is keyed
-// by (a.serverKey). Deriving it from anything else (a bare hdid(), a package
+// by (a.activeState().serverKey). Deriving it from anything else (a bare hdid(), a package
 // variable, a remembered value) fails here, and so does a tab whose id comes from
 // a different server than its preferences do.
 func TestTheSessionGetsTheIDForTheServerItDials(t *testing.T) {

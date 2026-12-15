@@ -14,8 +14,8 @@ import (
 )
 
 // TestRebuildBgListOffline pins the edit-maker-offline crash: opening the Scene
-// Maker while disconnected (a.sess == nil) ran rebuildBgList, which dereferenced
-// a.sess.Background. The bg picker is courtroom-only so it never hit this; the
+// Maker while disconnected (a.activeState().sess == nil) ran rebuildBgList, which dereferenced
+// a.activeState().sess.Background. The bg picker is courtroom-only so it never hit this; the
 // maker opens from Settings. Must not panic, and still build a list (server +
 // favorites) when offline.
 func TestRebuildBgListOffline(t *testing.T) {
@@ -24,10 +24,10 @@ func TestRebuildBgListOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{d: Deps{Prefs: prefs}}) // a.sess == nil (offline)
-	a.bgPick.server = []string{"court", "gs4", "lobby"}
-	a.rebuildBgList() // would nil-deref a.sess.Background before the guard
-	if len(a.bgPick.list) == 0 {
+	a := withSession(&App{d: Deps{Prefs: prefs}}) // a.activeState().sess == nil (offline)
+	a.activeScreen().bgPick.server = []string{"court", "gs4", "lobby"}
+	a.rebuildBgList() // would nil-deref a.activeState().sess.Background before the guard
+	if len(a.activeScreen().bgPick.list) == 0 {
 		t.Error("offline bg list dropped the server list + favorites")
 	}
 }
@@ -43,13 +43,13 @@ func TestHideSpriteSuppression(t *testing.T) {
 	t.Cleanup(func() { _ = prefs.Close() })
 	a := withSession(&App{}) // field assignment, not a keyed literal (known phantom "unknown field" glitch)
 	a.d.Prefs = prefs
-	a.room = &courtroom.Courtroom{}
-	a.room.Scene.Speaker = scene.SpriteLayer{Name: "Booba", Visible: true}
-	a.room.Scene.Pair = scene.SpriteLayer{Name: "Phoenix", Visible: true}
-	a.room.Scene.ShowDesk = true
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Scene.Speaker = scene.SpriteLayer{Name: "Booba", Visible: true}
+	a.activeState().room.Scene.Pair = scene.SpriteLayer{Name: "Phoenix", Visible: true}
+	a.activeState().room.Scene.ShowDesk = true
 
 	a.applySpriteOverrides() // empty hidden-set + no overrides + desk shown: a no-op
-	if !a.room.Scene.Speaker.Visible || !a.room.Scene.Pair.Visible || !a.room.Scene.ShowDesk {
+	if !a.activeState().room.Scene.Speaker.Visible || !a.activeState().room.Scene.Pair.Visible || !a.activeState().room.Scene.ShowDesk {
 		t.Fatal("empty hidden-set / hide-desk-off must not change anything")
 	}
 
@@ -66,7 +66,7 @@ func TestHideSpriteSuppression(t *testing.T) {
 	})
 
 	a.applySpriteOverrides()
-	if a.room.Scene.ShowDesk {
+	if a.activeState().room.Scene.ShowDesk {
 		t.Error("hide-desk did not suppress ShowDesk")
 	}
 	prefs.Update(func(
@@ -80,28 +80,28 @@ func TestHideSpriteSuppression(t *testing.T) {
 
 	})
 
-	a.room.Scene.ShowDesk = true // the courtroom re-sets it each frame
+	a.activeState().room.Scene.ShowDesk = true // the courtroom re-sets it each frame
 	a.applySpriteOverrides()
-	if !a.room.Scene.ShowDesk {
+	if !a.activeState().room.Scene.ShowDesk {
 		t.Error("desk should render again when hide-desk is off")
 	}
 
-	a.hiddenSprites = map[string]struct{}{"booba": {}}
+	a.activeScreen().hiddenSprites = map[string]struct{}{"booba": {}}
 	a.applySpriteOverrides()
-	if a.room.Scene.Speaker.Visible {
+	if a.activeState().room.Scene.Speaker.Visible {
 		t.Error("hidden sprite still visible")
 	}
-	if !a.room.Scene.Pair.Visible {
+	if !a.activeState().room.Scene.Pair.Visible {
 		t.Error("non-hidden pair wrongly hidden")
 	}
 
 	a.reshowSprites()
-	if a.hiddenSprites != nil {
+	if a.activeScreen().hiddenSprites != nil {
 		t.Error("reshow must clear the hidden-set")
 	}
-	a.room.Scene.Speaker.Visible = true // the courtroom re-sets Visible each frame
+	a.activeState().room.Scene.Speaker.Visible = true // the courtroom re-sets Visible each frame
 	a.applySpriteOverrides()
-	if !a.room.Scene.Speaker.Visible {
+	if !a.activeState().room.Scene.Speaker.Visible {
 		t.Error("after reshow the sprite must render again")
 	}
 }
@@ -116,7 +116,7 @@ func TestRequestDisconnectConfirms(t *testing.T) {
 	t.Cleanup(func() { _ = prefs.Close() })
 	a := withSession(&App{d: Deps{Prefs: prefs}})
 	a.requestDisconnect()
-	if !a.confirmDisconnect {
+	if !a.activeScreen().confirmDisconnect {
 		t.Error("with instant-disconnect off, requestDisconnect must open the confirm modal, not disconnect")
 	}
 }
@@ -143,8 +143,8 @@ func TestMakerDrawNoPanic(t *testing.T) {
 	a := withSession(&App{ctx: ctx, d: Deps{Prefs: prefs}, makerName: "test", makerTrimStart: -1, makerTrimEnd: -1})
 	// A real session + bg list enables the char/background autocompletes — the
 	// draw paths a nil-session test would skip.
-	a.sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Sekai"}, {Name: "Phoenix"}, {Name: "Häschen"}}}
-	a.bgPick.server = []string{"court", "gs4", "lobby"}
+	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Sekai"}, {Name: "Phoenix"}, {Name: "Häschen"}}}
+	a.activeScreen().bgPick.server = []string{"court", "gs4", "lobby"}
 	a.makerScene = &sceneRecording{
 		Version: recordingVersion,
 		Origin:  "https://example.test/base/",
@@ -200,7 +200,7 @@ func TestMakerDrawNoPanic(t *testing.T) {
 // TestSpriteOverridesReachEveryLiveRoom pins that the session's hide/move choices
 // are USER-level, not per-room.
 //
-// applySpriteOverrides hard-coded a.room, so the pinned/split pane, the replay
+// applySpriteOverrides hard-coded a.activeState().room, so the pinned/split pane, the replay
 // room and the scene-maker preview were all silently exempt: turning Hide desk on
 // (toggle or keybind) left the desk drawn in the pinned pane, and a character
 // hidden with Missingno reappeared there.

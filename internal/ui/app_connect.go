@@ -25,6 +25,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 func (a *App) Connect(name, wsURL string) {
@@ -166,11 +167,11 @@ func friendlyConnError(wsURL string, err error) string {
 
 // loadServerSettings fills a fresh tab with what depends on its server; serverKey must be set.
 func (a *App) loadServerSettings() {
-	a.connAt = time.Now()
+	a.activeState().connAt = time.Now()
 	a.refreshShownameKeys()
 	a.refreshICPhraseKeys()
 	a.syncLoginBuffers() // settings/dialog boxes show this server's creds
-	a.themeBound = a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey).Theme
+	a.activeState().themeBound = a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey).Theme
 	a.ensureThemeForSession()
 	// Case notebook: per-server pins load off-thread; the payload carries the key so it routes even after a tab switch.
 	ch := a.notebookRes
@@ -181,22 +182,22 @@ func (a *App) loadServerSettings() {
 			default:
 			}
 		}
-	}(a.serverKey)
+	}(a.activeState().serverKey)
 }
 
 // attachSession makes a connected session the active tab's, at the character selection.
 func (a *App) attachSession(conn *connection.Connection, sess *courtroom.Session, player connection.PlayerID) {
-	a.conn = conn
-	a.playerID = player
+	a.activeState().conn = conn
+	a.activeState().playerID = player
 	// Wake the render loop the instant a packet lands (event-driven loop); the wake is never treated as user input.
 	conn.Socket().SetNotify(PushWake)
 	a.pkts.reset() // a fresh connection starts a clean packet history
 	a.pktConn = conn
-	a.sess = sess
+	a.activeState().sess = sess
 	// Prime the keepalive goroutine immediately so the CH ping flows even if the first frame is delayed or the window
 	// is minimized; dispatchConnection refreshes it as MyCharID changes. Only the first player's session owns the ping.
 	if player == connection.FirstPlayerID {
-		conn.SetKeepalive(a.sess.KeepalivePacket())
+		conn.SetKeepalive(a.activeState().sess.KeepalivePacket())
 	}
 	a.resetWardrobeForSession()
 	a.screen = ScreenCharSelect
@@ -216,15 +217,15 @@ func (a *App) connectWith(name, wsURL string, conn *connection.Connection, err e
 		return // connErr set; lobby shows it
 	}
 	a.resetSessionState()
-	a.serverName = name
-	a.serverKey = wsURL
+	a.activeState().serverName = name
+	a.activeState().serverKey = wsURL
 	a.loadServerSettings()
 	if err != nil {
 		a.connErr = friendlyConnError(wsURL, err) // #9: human guidance, not a raw Go error
 		a.pushDebug("connect failed: " + err.Error())
 		// A refusal the server explained gets the notice box (the explanation is how you get in; the lobby line can't
 		// hold it). Snapshot the name before the teardown: serverName is on sessionState.
-		noticeServer := a.serverName
+		noticeServer := a.activeState().serverName
 		var de *protocol.DialError
 		refused := errors.As(err, &de) && de.Body != ""
 		a.closeActiveTab()
@@ -268,7 +269,7 @@ func (a *App) collectOpenTabs() []config.OpenTab {
 	}
 	for i, t := range a.tabs {
 		if i == a.activeTab {
-			add(a.serverName, a.serverKey, false)
+			add(a.activeState().serverName, a.activeState().serverKey, false)
 		} else {
 			add(t.state.serverName, t.state.serverKey, t.dead)
 		}
@@ -289,22 +290,22 @@ func (a *App) RememberOpenTabs() {
 func (a *App) Disconnect() {
 	// A full teardown ends any frozen-courtroom dialog: it only makes sense while a session is drawn-but-dead, and a
 	// modal must not be stranded over the empty lobby. Invariant: disconnectDlg.open implies screen == Courtroom.
-	if a.disconnectDlg.open {
-		a.disconnectDlg = disconnectDialog{}
+	if a.activeScreen().disconnectDlg.open {
+		a.activeScreen().disconnectDlg = disconnectDialog{}
 	}
-	if a.conn != nil {
-		if a.playerID == connection.FirstPlayerID {
-			a.cancelReconnectDialFor(a.conn)
+	if a.activeState().conn != nil {
+		if a.activeState().playerID == connection.FirstPlayerID {
+			a.cancelReconnectDialFor(a.activeState().conn)
 		}
-		a.releaseConnectionPlayer(a.conn, a.playerID)
+		a.releaseConnectionPlayer(a.activeState().conn, a.activeState().playerID)
 	}
 	// The server's area music must not outlive the connection.
 	if a.d.Audio != nil {
 		a.d.Audio.StopMusic()
 	}
 	a.musicPolicy().Stop()
-	if a.notebook != nil {
-		go func(nb *config.Notebook) { _ = nb.Flush() }(a.notebook)
+	if a.activeState().notebook != nil {
+		go func(nb *config.Notebook) { _ = nb.Flush() }(a.activeState().notebook)
 	}
 	// Drop the closed tab's stage state and chat graphics from the main pane; its glyph cache and post-FX caches
 	// belong to the pane/App and are released below or on the next bind.
@@ -317,16 +318,16 @@ func (a *App) Disconnect() {
 	// Remember which server dropped so the lobby's Reconnect and auto-reconnect target it even with other tabs
 	// connected (lastConn* is global). Guarded on a live socket so a dead tab can't claim a phantom
 	// target.
-	if a.conn != nil {
-		a.lastConnName, a.lastConnURL = a.serverName, a.serverKey
+	if a.activeState().conn != nil {
+		a.lastConnName, a.lastConnURL = a.activeState().serverName, a.activeState().serverKey
 	}
 	a.closeActiveTab()
 	a.resetSessionState()
 	a.lobby.mark("") // Enter must not join a server nobody picked
-	a.bgPick.show = false
+	a.activeScreen().bgPick.show = false
 	// Drain in-flight fetches so stale payloads can't land later.
 	select {
-	case <-a.bgPick.res:
+	case <-a.activeScreen().bgPick.res:
 	default:
 	}
 	if a.d.Media != nil { // nil only in headless tests
@@ -490,7 +491,7 @@ func (a *App) toggleFullscreen() { a.applyFullscreen(!a.d.Prefs.Load().WindowFul
 // effectiveShowname is the name outgoing messages carry: the courtroom override when filled, else the Settings
 // showname.
 func (a *App) effectiveShowname() string {
-	if s := strings.TrimSpace(a.shownameOverride); s != "" {
+	if s := strings.TrimSpace(a.draftRef().Showname); s != "" {
 		return s
 	}
 	return a.d.Prefs.Load().Showname
@@ -528,15 +529,15 @@ func (a *App) updatePresence() {
 		a.d.Presence.Clear()
 		return
 	}
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		// In the lobby, keep "Playing AsyncAO" up; no server/character applies and no elapsed timer (it would reset on
 		// every connect).
 		a.d.Presence.Set(presence.Activity{Details: "In the lobby"})
 		return
 	}
-	act := presence.Activity{Start: a.connAt, Details: "In court"}
-	if dp.ShowServer && a.serverName != "" {
-		act.Details = "On " + a.serverName
+	act := presence.Activity{Start: a.activeState().connAt, Details: "In court"}
+	if dp.ShowServer && a.activeState().serverName != "" {
+		act.Details = "On " + a.activeState().serverName
 	}
 	var parts []string
 	if dp.ShowName {
@@ -553,8 +554,8 @@ func (a *App) updatePresence() {
 			}
 		}
 	}
-	if dp.ShowArea && a.curArea != "" {
-		parts = append(parts, "— "+a.curArea)
+	if dp.ShowArea && a.activeState().curArea != "" {
+		parts = append(parts, "— "+a.activeState().curArea)
 	}
 	act.State = strings.Join(parts, " ")
 	a.d.Presence.Set(act)
@@ -567,21 +568,23 @@ func hdid(wsURL string) string { return hwid.For(wsURL) }
 
 // dispatchConnection drains the active connection's incoming packets into the tabs of its players each frame.
 func (a *App) dispatchConnection() {
-	if a.conn == nil || a.sess == nil {
+	if a.activeState().conn == nil || a.activeState().sess == nil {
 		return
 	}
 	a.dispatchActiveConnection()
 }
 
 func (a *App) handleSessionEvents(events []courtroom.Event) {
-	a.handleSessionEventsWith(events, nil)
+	var alerts tab.Alerts
+	a.handleSessionEventsWith(events, &alerts)
+	a.deliverAlertsForState(a.activeState(), &alerts)
 }
 
-// handleSessionEventsWith is handleSessionEvents plus the per-packet alert gate shared by a connection's players.
-func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAlerts) {
+// handleSessionEventsWith is handleSessionEvents plus the per-packet alert collector shared by a connection's players.
+func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *tab.Alerts) {
 	for _, ev := range events {
 		// The tab half first: logs, alerts and tab state follow the rules every tab follows (tabevents.go).
-		if !a.handleTabEventWith(a.sessionState, nil, ev, alerts) {
+		if !a.handleTabEventWith(a.activeState(), nil, ev, alerts) {
 			continue
 		}
 		// The screen half: what only the tab on screen does.
@@ -593,87 +596,65 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAl
 			a.prefetchCharIcons()
 			a.sendCasingPrefs()
 			a.prewarmServer()
-			a.d.Prefs.RememberServerOrigin(a.serverKey, a.sess.AssetURL)
-			a.d.Prefs.RememberServerVisit(a.serverKey, a.serverName, a.now())
+			a.d.Prefs.RememberServerOrigin(a.activeState().serverKey, a.activeState().sess.AssetURL)
+			a.d.Prefs.RememberServerVisit(a.activeState().serverKey, a.activeState().serverName, a.now())
 			a.autoLoginOnReady()
 		case courtroom.EventMusic:
 			// The tab half logs the change (tabevents.go); the stream itself is the music policy's job.
 		// These arms only rebuild the roster from what the server pushed; there is no automatic /gas refetch (see
 		// liveroster.go).
 		case courtroom.EventCharsUpdated:
-			a.charLower = nil     // names may have changed; rebuild lazily
-			a.ward.rosterRev++    // and the Wardrobe's list
-			a.rebuildLiveRoster() // pre-snapshot fallback only
+			a.activeScreen().charLower = nil // names may have changed; rebuild lazily
+			a.ward.rosterRev++               // and the Wardrobe's list
+			a.rebuildLiveRoster()            // pre-snapshot fallback only
 		case courtroom.EventAreasUpdated:
 			a.rebuildLiveRoster()
-			a.amICMNow = a.amICM() // the ARUP CM column may have changed — refresh the cached flag
-			a.areaInfoSeq++        // invalidate the area-list word-wrap cache (screens.go areaWrapped)
+			a.activeState().amICMNow = a.amICM() // the ARUP CM column may have changed — refresh the cached flag
+			a.activeScreen().areaInfoSeq++       // invalidate the area-list word-wrap cache (screens.go areaWrapped)
 		case courtroom.EventPlayersUpdated:
 			a.rebuildLiveRoster()
-			a.amICMNow = a.amICM() // a PU may have moved us to another area — refresh the cached flag  // server-pushed PR/PU: the live roster's primary source
-			a.maybeFollowJump()    // follow-a-player (M3): trail the followed UID across areas
-			a.recordAreaHistory()  // area history (M3): note our own area into the MRU list
+			a.activeState().amICMNow = a.amICM() // a PU may have moved us to another area — refresh the cached flag  // server-pushed PR/PU: the live roster's primary source
+			a.maybeFollowJump()                  // follow-a-player (M3): trail the followed UID across areas
+			a.recordAreaHistory()                // area history (M3): note our own area into the MRU list
 		case courtroom.EventCharPicked:
 			// Diagnostic: the server's PV echo, the char_id it actually assigned us. Compare with the CC char_id logged
 			// on pick to tell a wire/server desync from a roster-display problem.
-			if ev.Int >= 0 && ev.Int < len(a.sess.Chars) {
-				a.pushDebug(fmt.Sprintf("server assigned char_id=%d (%s)", ev.Int, a.sess.Chars[ev.Int].Name))
+			if ev.Int >= 0 && ev.Int < len(a.activeState().sess.Chars) {
+				a.pushDebug(fmt.Sprintf("server assigned char_id=%d (%s)", ev.Int, a.activeState().sess.Chars[ev.Int].Name))
 			}
-			side, ini := a.sessionState.reconnectSide, a.sessionState.reconnectIni
+			side, ini := a.activeState().reconnectSide, a.activeState().reconnectIni
 			a.enterCourtroom()
 			// A reconnect re-picks the draft's character and keeps the chosen position/iniswap, which a fresh entry
 			// normally clears.
 			if side != "" {
-				a.sidePref = side
+				a.draftRef().Side = side
 			}
 			if ini != "" {
-				a.iniChar = ini
+				a.draftRef().Iniswap = ini
 				a.loadCharINI()
 			}
-			a.sessionState.reconnectSide, a.sessionState.reconnectIni, a.sessionState.reconnectChar = "", "", ""
+			a.activeState().reconnectSide, a.activeState().reconnectIni, a.activeState().reconnectChar = "", "", ""
 		case courtroom.EventOOC:
 			a.scanModActionOOC(ev.Name, ev.Text) // #60: optional ban/kick/mute feedback sound
 		case courtroom.EventMessage:
 			if ev.Message != nil {
-				// Our own message echoed back: the server accepted it, so now the input clears (see noteOwnICEcho).
-				// Above the ignore filter: it's our line.
-				if a.sess != nil && ev.Message.CharID == a.sess.MyCharID {
-					a.noteOwnICEcho()
-				}
-				if a.serverKey != "" && a.ignoreSpeaker(a.serverKey, ev.Message) {
-					continue // #81: ignored player — drop IC entirely (no log, no sprite/blip via room, no recording)
-				}
-				force := a.d.Prefs.Load().ForceCharNames
-				// The log's name resolves through the same char.ini rung as the plate (remoteIniShownameFor).
-				line, speaker, bodyRuneStart, styles := icLogEntry(ev.Message, force, a.remoteIniShownameFor)
-				if a.pushICStyled(line, ev.Message.TextColor, speaker, styles, bodyRuneStart) {
-					// Store the speaker's position (wire Side) per entry for the advanced pos filter.
-					a.icLog[len(a.icLog)-1].pos = icPos(ev.Message)
-					// This line has a message in the play queue behind it: the log is written on arrival, the courtroom
-					// speaks it later, and ghost text (ghosttext.go) pairs the two by counting. Stamped only here because
-					// the EventMessage branch is the only push that enqueues.
-					a.icLog[len(a.icLog)-1].speech = true
-				}
-				a.noteShowname(ev.Message.CharName, ev.Message.Showname) // live-roster name cache
-				a.notePairPartner(ev.Message)                            // #20: track each player's current pair
 				if sn := ev.Message.SFXName; sn != "" && sn != "0" && sn != "1" {
-					a.lastSFXName = sn // M11: remember the most-recent SFX for one-click "Mute last SFX"
+					a.activeScreen().lastSFXName = sn // M11: remember the most-recent SFX for one-click "Mute last SFX"
 				}
 				if cn := ev.Message.CharName; cn != "" {
-					a.lastBlipChar = cn // M11: remember the most-recent speaker for one-click per-char blip volume
+					a.activeScreen().lastBlipChar = cn // M11: remember the most-recent speaker for one-click per-char blip volume
 				}
-				a.logDetailed(a.serverName, a.logSession, ev.Message) // detailed transcript (opt-in), this tab's own file
 				a.noteEvidencePresented(ev.Message)
 			}
 		case courtroom.EventHP:
 			// Direction decides the penalty sfx (set_hp_bar compares the new state with the previous one).
-			if idx := ev.Int - 1; idx >= 0 && idx < len(a.hpPrev) {
-				if ev.Int2 > a.hpPrev[idx] {
+			if idx := ev.Int - 1; idx >= 0 && idx < len(a.activeScreen().hpPrev) {
+				if ev.Int2 > a.activeScreen().hpPrev[idx] {
 					a.playThemeSFX("hp_increased_sfx")
-				} else if ev.Int2 < a.hpPrev[idx] {
+				} else if ev.Int2 < a.activeScreen().hpPrev[idx] {
 					a.playThemeSFX("hp_decreased_sfx")
 				}
-				a.hpPrev[idx] = ev.Int2
+				a.activeScreen().hpPrev[idx] = ev.Int2
 			}
 		case courtroom.EventWTCE:
 			a.handleWTCE(ev.Text, ev.Int)
@@ -682,14 +663,14 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAl
 			// line and auto-clip still land, so a guarded mod loses the interruption, never the report. The screen
 			// sound/flash belongs to this active tab even when a background player was the first recipient and already
 			// took the connection's once-per-packet toast/clip alert.
-			if !a.modcallGuard {
+			if !a.activeState().modcallGuard {
 				a.playThemeSFX("mod_call")
 				a.ctx.FlashWindow()
 			}
 		case courtroom.EventAuth:
 			// Mod now: re-pull /getarea so IPIDs (mod-only, absent from PR/PU) reach the roster; the first auto-pull
 			// can fire before this auto-login lands.
-			if ev.Int >= 1 && a.sess != nil {
+			if ev.Int >= 1 && a.activeState().sess != nil {
 				a.fetchRoster()
 			}
 		case courtroom.EventCase:
@@ -702,7 +683,7 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAl
 			// box makes it copyable and unmissable. serverNoticeInfo, so dismissing touches nothing; the connection is
 			// fine.
 			if strings.TrimSpace(ev.Text) != "" {
-				a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, a.serverName, ev.Text)
+				a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, a.activeState().serverName, ev.Text)
 			}
 			a.ctx.FlashWindow()
 		case courtroom.EventMuted:
@@ -710,27 +691,27 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAl
 			// (AO2 set_mute disables ui_ic_chat_message).
 			a.ctx.FlashWindow()
 		case courtroom.EventEvidence:
-			a.evidAsk = nil  // list replaced; thumbnail pacing resets
-			a.evidScroll = 0 // a fresh list scrolls from the top
-			if a.evidIdx >= len(a.sess.Evidence) {
-				a.evidIdx = -1
+			a.activeScreen().evidAsk = nil  // list replaced; thumbnail pacing resets
+			a.activeScreen().evidScroll = 0 // a fresh list scrolls from the top
+			if a.activeScreen().evidIdx >= len(a.activeState().sess.Evidence) {
+				a.activeScreen().evidIdx = -1
 			}
 		case courtroom.EventEvidenceChanged:
 			// One item changed (PE/EE/DE relay): keep the selection and scroll, only fix the cursor when a delete
 			// removed or shifted it.
 			if ev.Int2 == courtroom.EvidenceOpDelete {
-				if a.evidIdx == ev.Int {
-					a.evidIdx = -1
-					a.evidEditing = false
-					a.evidConflict = false
-				} else if a.evidIdx > ev.Int {
-					a.evidIdx--
+				if a.activeScreen().evidIdx == ev.Int {
+					a.activeScreen().evidIdx = -1
+					a.activeScreen().evidEditing = false
+					a.activeScreen().evidConflict = false
+				} else if a.activeScreen().evidIdx > ev.Int {
+					a.activeScreen().evidIdx--
 				}
-			} else if ev.Int2 == courtroom.EvidenceOpEdit && a.evidEditing && a.evidIdx == ev.Int {
+			} else if ev.Int2 == courtroom.EvidenceOpEdit && a.activeScreen().evidEditing && a.activeScreen().evidIdx == ev.Int {
 				// Someone else edited the item we're mid-edit on: snapshot the incoming values and offer Keep mine /
 				// Accept theirs instead of clobbering unsaved work.
-				a.evidIncoming = a.sess.Evidence[ev.Int]
-				a.evidConflict = true
+				a.activeScreen().evidIncoming = a.activeState().sess.Evidence[ev.Int]
+				a.activeScreen().evidConflict = true
 			}
 		case courtroom.EventDisconnect:
 			a.connErr = ev.Text
@@ -745,7 +726,7 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAl
 			}
 			// Freeze the courtroom under the dialog (or tear down to the lobby with no room).
 			// EventDisconnect is only ever a KK/KB/BD kick/ban (session.go:696-701), so a kick or ban never arms a
-			// retry. Return, not continue: the freeze keeps a.sess/a.room alive, so further events in this batch would
+			// retry. Return, not continue: the freeze keeps a.activeState().sess/a.activeState().room alive, so further events in this batch would
 			// apply to the frozen room.
 			a.handleInvoluntaryDrop(ev.Text)
 			return
@@ -760,8 +741,8 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *packetAl
 			a.recordEvent(ev)
 		}
 		a.bufferReplayEvent(ev) // instant-replay rolling buffer (no-op unless the opt-in pref is on)
-		if a.room != nil {
-			a.room.HandleEvent(ev)
+		if a.activeState().room != nil {
+			a.activeState().room.HandleEvent(ev)
 		}
 	}
 }
@@ -773,6 +754,11 @@ const musicLogColor = 0
 // logMusicChange adds AO2/webAO's "<name> has played a song: <song>" (or "has stopped the music") line to the IC log
 // when a real player changed the music; system/area music and area-name transfers don't log.
 func (a *App) logMusicChange(s *sessionState, ev courtroom.Event) {
+	a.logMusicChangeWithRules(s, a.tabRulesFor(s), ev)
+}
+
+// logMusicChangeWithRules is logMusicChange against an AlertRules snapshot (used by the tab event adapter).
+func (a *App) logMusicChangeWithRules(s *sessionState, rules tab.AlertRules, ev courtroom.Event) {
 	cid := ev.Int
 	if s.sess == nil || cid < 0 || cid >= len(s.sess.Chars) {
 		return // no player to attribute it to (system/area change or bad id)
@@ -791,18 +777,18 @@ func (a *App) logMusicChange(s *sessionState, ev courtroom.Event) {
 	line := name + " " + action
 	if song != "" {
 		disp := song
-		if a.d.Prefs.Load().ShowSongURL && ev.Text != "" {
+		if rules.ShowSongURL && ev.Text != "" {
 			disp = ev.Text // opt-in: the full song URL / raw track instead of the name
 		}
 		line += ": " + disp
 	}
-	a.pushIC(line, musicLogColor, "") // system line: no name-tint/pair
+	a.pushIC(s, line, musicLogColor, false, -1, "") // system line: no friend tint, no name-tint/pair
 }
 
 // icLogEntry builds what the IC log stores for an incoming message: the display line, the real speaker, the rune offset
 // of the body in the line, and the body's colour runs. The head is resolved once so the offset and the line formatters
 // can't disagree.
-func icLogEntry(m *protocol.ChatMessage, forceChar bool, ini courtroom.IniShowname) (line, speaker string, bodyRuneStart int, styles []courtroom.StyleRun) {
+func icLogEntry(m *protocol.ChatMessage, forceChar bool, ini courtroom.IniShowname) (line, speaker string, bodyRuneStart int, styles []scene.StyleRun) {
 	speaker = icSpeakerName(m, forceChar, ini)
 	body, styles := icBodyStyled(m)
 	if len(styles) == 1 && styles[0].Color == courtroom.ColorDefault && !styles[0].Bold && !styles[0].Italic {
@@ -829,7 +815,7 @@ func icSpeakerName(m *protocol.ChatMessage, forceChar bool, ini courtroom.IniSho
 	return courtroom.DisplayName(m, forceChar, ini)
 }
 
-// icPos is an IC message's normalized position (wire Side), lowercased and trimmed so the pos filter and icEntry.pos
+// icPos is an IC message's normalized position (wire Side), lowercased and trimmed so the pos filter and ICLine.Pos
 // agree; "" for a system line.
 func icPos(m *protocol.ChatMessage) string {
 	if m == nil {
@@ -842,35 +828,35 @@ func icPos(m *protocol.ChatMessage) string {
 // clears that origin's remembered misses, so reconnecting is the moment a repacked server gets a clean slate. Scoped to this origin because
 // one media system serves every open tab. Both jobs live here so an origin can't be installed without the flush.
 func (a *App) installAssetOrigin(origin string) {
-	a.urls = courtroom.NewURLBuilder(origin).WithCharCase(a.charCasingFor(origin))
-	if a.room != nil {
-		a.room.SetURLs(a.urls) // the room lives with the tab, so it follows the new origin
+	a.activeState().urls = courtroom.NewURLBuilder(origin).WithCharCase(a.charCasingFor(origin))
+	if a.activeState().room != nil {
+		a.activeState().room.SetURLs(a.activeState().urls) // the room lives with the tab, so it follows the new origin
 	}
 	a.d.Hosts.ForgetMissing(origin) // nil-safe: a headless App has no hosts and nothing to forget
 }
 
 // applyAssetHosts hands the connected server's extra asset hosts to the media system.
 func (a *App) applyAssetHosts() {
-	a.assetHosts = a.d.Prefs.Load().ServerAssetHosts(a.serverKey)
-	a.d.Hosts.SetExtra(a.urls.Origin(), a.assetHosts)
+	a.activeState().assetHosts = a.d.Prefs.Load().ServerAssetHosts(a.activeState().serverKey)
+	a.d.Hosts.SetExtra(a.activeState().urls.Origin(), a.activeState().assetHosts)
 }
 
 // logHostLists writes each extra host's format-list result to the debug log once it lands.
 func (a *App) logHostLists() {
 	gen := a.d.Hosts.ExtraChanges()
-	if gen == a.hostListsSeen {
+	if gen == a.activeState().hostListsSeen {
 		return
 	}
-	a.hostListsSeen = gen
-	for _, host := range a.assetHosts {
+	a.activeState().hostListsSeen = gen
+	for _, host := range a.activeState().assetHosts {
 		state := a.d.Hosts.ExtraState(host)
-		if state == media.ManifestUnchecked || a.hostListsLogged[host] == state {
+		if state == media.ManifestUnchecked || a.activeState().hostListsLogged[host] == state {
 			continue
 		}
-		if a.hostListsLogged == nil {
-			a.hostListsLogged = map[string]media.ManifestState{}
+		if a.activeState().hostListsLogged == nil {
+			a.activeState().hostListsLogged = map[string]media.ManifestState{}
 		}
-		a.hostListsLogged[host] = state
+		a.activeState().hostListsLogged[host] = state
 		text, _ := hostListLabel(state)
 		a.pushDebug("extensions.json: extra host " + host + ": " + text)
 	}
@@ -885,9 +871,9 @@ func (a *App) rebuildAssetOrigin() {
 	// Cache the local:// origin the evidence panel's "stream from server" toggle reads local images from ("" when no
 	// mounts, so it falls back to streaming).
 	if _, mounts := a.localAssets(); len(mounts) > 0 {
-		a.evidLocalOrigin = assets.LocalOriginFor(mounts)
+		a.activeScreen().evidLocalOrigin = assets.LocalOriginFor(mounts)
 	} else {
-		a.evidLocalOrigin = ""
+		a.activeScreen().evidLocalOrigin = ""
 	}
 	if enabled, mounts := a.localAssets(); enabled && len(mounts) > 0 {
 		// The folders answer for this origin (applyFolders, deferred above).
@@ -897,8 +883,8 @@ func (a *App) rebuildAssetOrigin() {
 		return
 	}
 	origin := ""
-	if a.sess != nil {
-		origin = a.sess.AssetURL
+	if a.activeState().sess != nil {
+		origin = a.activeState().sess.AssetURL
 	}
 	if origin == "" {
 		a.connErr = `server provided no asset URL — set Settings > Assets > Asset source to "Only use my folders"`
@@ -915,15 +901,15 @@ func (a *App) rebuildAssetOrigin() {
 // pickCharacter asks the server for a character (CC -> PV -> EventCharPicked).
 func (a *App) pickCharacter(idx int) {
 	// Log the char_id we put on the wire in CC, to compare with the server-assigned id logged at EventCharPicked.
-	if idx >= 0 && idx < len(a.sess.Chars) {
-		a.pushDebug(fmt.Sprintf("char pick → CC char_id=%d (%s)", idx, a.sess.Chars[idx].Name))
+	if idx >= 0 && idx < len(a.activeState().sess.Chars) {
+		a.pushDebug(fmt.Sprintf("char pick → CC char_id=%d (%s)", idx, a.activeState().sess.Chars[idx].Name))
 	}
 	// Warm this character's char.ini as we send CC so the fetch overlaps the CC -> PV round-trip (/randomchar and
 	// Ctrl+R never pre-warm on hover). warmCharINI's iniWarmed guard makes hover-then-click a no-op.
-	if idx >= 0 && idx < len(a.sess.Chars) {
-		a.warmCharINI(a.sess.Chars[idx].Name)
+	if idx >= 0 && idx < len(a.activeState().sess.Chars) {
+		a.warmCharINI(a.activeState().sess.Chars[idx].Name)
 	}
-	a.sess.PickCharacter(idx)
+	a.activeState().sess.PickCharacter(idx)
 }
 
 // isOfficialVanilla matches the AO official vanilla base by asset host, or the official vanilla server by connected
@@ -931,7 +917,7 @@ func (a *App) pickCharacter(idx int) {
 func (a *App) isOfficialVanilla(assetHost string) bool {
 	h := strings.ToLower(assetHost)
 	return strings.Contains(h, "attorneyoffline.de") ||
-		strings.Contains(strings.ToLower(a.serverKey), "vanilla.aceattorneyonline.com")
+		strings.Contains(strings.ToLower(a.activeState().serverKey), "vanilla.aceattorneyonline.com")
 }
 
 // casingProbeResult carries an asset-casing probe's outcome back to the render thread.
@@ -958,17 +944,17 @@ func (a *App) charCasingFor(origin string) uint8 {
 // maybeProbeCasing starts a one-time casing probe for the current server, only with Auto casing, a known char list and
 // an unprobed host.
 func (a *App) maybeProbeCasing() {
-	if a.d.Prefs.Load().AssetCharCase != courtroom.CharCaseAuto || a.casingProbing || a.sess == nil {
+	if a.d.Prefs.Load().AssetCharCase != courtroom.CharCaseAuto || a.casingProbing || a.activeState().sess == nil {
 		return
 	}
-	origin := a.urls.Origin()
+	origin := a.activeState().urls.Origin()
 	host := hostOfURL(origin)
 	if host == "" || !strings.HasPrefix(origin, "http") || a.casingProbedHost == host {
 		return // not a network origin, or already handled this host this session
 	}
 	name := ""
-	for i := range a.sess.Chars {
-		if n := strings.TrimSpace(a.sess.Chars[i].Name); n != "" {
+	for i := range a.activeState().sess.Chars {
+		if n := strings.TrimSpace(a.activeState().sess.Chars[i].Name); n != "" {
 			name = n
 			break
 		}
@@ -1019,8 +1005,8 @@ func (a *App) pollCasingProbe() {
 			a.charCaseLearned = map[string]uint8{}
 		}
 		a.charCaseLearned[res.host] = res.casing
-		if hostOfURL(a.urls.Origin()) == res.host { // still on this server → apply now
-			a.urls = a.urls.WithCharCase(res.casing)
+		if hostOfURL(a.activeState().urls.Origin()) == res.host { // still on this server → apply now
+			a.activeState().urls = a.activeState().urls.WithCharCase(res.casing)
 		}
 		a.pushDebug("asset casing auto-detect: " + res.host + " → " + charCaseName(res.casing))
 	default:
@@ -1050,7 +1036,7 @@ const vanillaManifest = `{
 // fetchManifestAsync reads <origin>/extensions.json (webAO convention) into the media system, so the first asset of
 // each class costs one request.
 func (a *App) fetchManifestAsync() {
-	origin := a.urls.Origin()
+	origin := a.activeState().urls.Origin()
 	if a.originSeeded(origin) || !strings.HasPrefix(origin, "http") {
 		return
 	}
@@ -1085,7 +1071,7 @@ func (a *App) originSeeded(origin string) bool {
 	if origin == "" {
 		return false
 	}
-	_, ok := a.manifestSeeded[origin]
+	_, ok := a.activeState().manifestSeeded[origin]
 	return ok
 }
 
@@ -1094,10 +1080,10 @@ func (a *App) markOriginSeeded(origin string) {
 	if origin == "" {
 		return
 	}
-	if a.manifestSeeded == nil {
-		a.manifestSeeded = map[string]struct{}{}
+	if a.activeState().manifestSeeded == nil {
+		a.activeState().manifestSeeded = map[string]struct{}{}
 	}
-	a.manifestSeeded[origin] = struct{}{}
+	a.activeState().manifestSeeded[origin] = struct{}{}
 }
 
 // seedStatus is the outcome of a diagnostic origin-seeding pass, so a content report can say why a host's formats were
@@ -1163,10 +1149,10 @@ func (a *App) noteManifestStatus(host string, st seedStatus) {
 	if host == "" {
 		return
 	}
-	if a.manifestStatus == nil {
-		a.manifestStatus = map[string]seedStatus{}
+	if a.activeState().manifestStatus == nil {
+		a.activeState().manifestStatus = map[string]seedStatus{}
 	}
-	a.manifestStatus[host] = st
+	a.activeState().manifestStatus[host] = st
 }
 
 // fontLoad is one font-override read result: file bytes in chain order plus a verdict for the settings status.
@@ -1281,33 +1267,33 @@ func (a *App) pollFontChain() {
 // prefetchCharIcons warms the first screenfuls of icons; the rest load on demand from drawCharCell, since a huge burst
 // would only shed itself from the low lane.
 func (a *App) prefetchCharIcons() {
-	if a.sess == nil || a.urls.Origin() == "" {
+	if a.activeState().sess == nil || a.activeState().urls.Origin() == "" {
 		return
 	}
-	for i, c := range a.sess.Chars {
+	for i, c := range a.activeState().sess.Chars {
 		if i >= charIconWarmup {
 			break
 		}
-		a.d.Media.Get(assets.ChainKey(a.urls.CharIcon(c.Name), assets.AssetTypeCharIcon), media.Later, 0) // AssetType: CharIcon
+		a.d.Media.Get(assets.ChainKey(a.activeState().urls.CharIcon(c.Name), assets.AssetTypeCharIcon), media.Later, 0) // AssetType: CharIcon
 	}
 }
 
 func (a *App) enterCourtroom() {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
 	// Fresh entry from char select starts clean and the side waits on the new char.ini. Tab reactivation must not run
 	// these: activateTab calls buildRoom directly so the parked iniswap and /pos override survive.
-	a.iniChar = ""
-	a.sidePref = ""
-	a.sideFromINI = ""     // the fresh character's char.ini sets the side again
-	a.charDefaultSide = "" // a fresh character declares its own default; the old one must not outlive it
+	a.draftRef().Iniswap = ""
+	a.draftRef().Side = ""
+	a.draftRef().SideFromINI = ""         // the fresh character's char.ini sets the side again
+	a.activeScreen().charDefaultSide = "" // a fresh character declares its own default; the old one must not outlive it
 	// A fresh entry or character switch starts at the first emote. Reactivation skips this so each tab keeps its emote
 	// selection; pollCharINI clamps rather than resets.
-	a.emoteIdx, a.emoteRow = 0, 0
+	a.draftRef().EmoteIdx, a.activeScreen().emoteRow = 0, 0
 	// A fresh character must not inherit the previous character's last staged message, or buildRoom's stageRestoreMsg
 	// re-stages the old speaker's sprite. Tab reactivation keeps it.
-	a.sess.LastIC = nil
+	a.activeState().sess.LastIC = nil
 	a.buildRoom()
 	a.applyWardrobeWear()
 }

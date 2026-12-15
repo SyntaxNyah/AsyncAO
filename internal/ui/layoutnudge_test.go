@@ -122,7 +122,7 @@ func nudgeThemeLayout() map[string]theme.Rect {
 func stageThemedNudge(t *testing.T) *App {
 	t.Helper()
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
-	a.sess = &courtroom.Session{} // editorDrawSiteRuns: an editor only owns a live courtroom
+	a.activeState().sess = &courtroom.Session{} // editorDrawSiteRuns: an editor only owns a live courtroom
 	applyThemeGeometryForTest(a, nudgeThemeLayout())
 	a.layoutEdit = true
 	a.editTgt = designTarget(nudgeWidgetKey)
@@ -283,7 +283,7 @@ func TestTabStripNudgeMovesOneScreenPixelAtEveryScale(t *testing.T) {
 	for _, tc := range themeFitDragCases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageTabbarlessCourtroom(t, stripEditTheme)
-			a.sess = &courtroom.Session{}
+			a.activeState().sess = &courtroom.Session{}
 			tc.apply(a)
 			a.layoutEdit = true
 			a.editTgt = designTarget(themeTabBarKey)
@@ -323,7 +323,7 @@ func TestTabStripNudgeMovesOneScreenPixelAtEveryScale(t *testing.T) {
 func TestTabStripNudgeFollowsAClickSelection(t *testing.T) {
 	a, ctx, cleanup := stripEditFixture(t)
 	defer cleanup()
-	a.sess = &courtroom.Session{}
+	a.activeState().sess = &courtroom.Session{}
 
 	// A press-and-release that goes nowhere: it selects without persisting anything.
 	before, after := dragStrip(t, a, ctx, 0, 0)
@@ -365,8 +365,8 @@ func stageClassicNudge(t *testing.T) *App {
 	t.Helper()
 	a := testTabApp(t)
 	a.screen = ScreenCourtroom
-	a.room = newRoomForTest(t)
-	a.sess = &courtroom.Session{}
+	a.activeState().room = newRoomForTest(t)
+	a.activeState().sess = &courtroom.Session{}
 	a.classicEdit = true
 	a.classicTgt = classicTarget(slotOOC)
 	a.regSlot(slotOOC, sdl.Rect{X: 301, Y: 205, W: 320, H: 140}, sdl.Rect{X: 301, Y: 205, W: 320, H: 140})
@@ -526,8 +526,8 @@ func TestArrowsAreUntouchedWithNoEditorArmed(t *testing.T) {
 	}{
 		{"no editor armed", func(a *App) { a.classicEdit, a.layoutEdit = false, false }},
 		{"not on the courtroom screen", func(a *App) { a.screen = ScreenSettings }},
-		{"no room", func(a *App) { a.room = nil }},
-		{"no session", func(a *App) { a.sess = nil }},
+		{"no room", func(a *App) { a.activeState().room = nil }},
+		{"no session", func(a *App) { a.activeState().sess = nil }},
 		{"a gif export preempts the screen dispatch", func(a *App) { a.gifExporting = true }},
 		{"the scene maker preempts the screen dispatch", func(a *App) { a.makerOpen = true }},
 	} {
@@ -598,7 +598,7 @@ func TestNudgeConsumesTheKeyItOwns(t *testing.T) {
 // That is exactly the phantom the drag's no-op discard exists to prevent.
 func TestNudgeIgnoresADegenerateBox(t *testing.T) {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
-	a.sess = &courtroom.Session{}
+	a.activeState().sess = &courtroom.Session{}
 	a.layoutEdit = true
 	a.editTgt = designTarget(themeTabBarKey)
 	a.themeLay.valid = false
@@ -811,8 +811,8 @@ func stageElementNudge(t *testing.T, mutate func(*theme.Element)) *App {
 	t.Helper()
 	a := testTabApp(t)
 	a.screen = ScreenCourtroom
-	a.room = newRoomForTest(t)
-	a.sess = &courtroom.Session{}
+	a.activeState().room = newRoomForTest(t)
+	a.activeState().sess = &courtroom.Session{}
 	a.layoutEdit = true
 	el := theme.Element{ID: "badge", Kind: theme.ElemShape, Rect: elemNudgeRect}
 	if mutate != nil {

@@ -49,7 +49,7 @@ func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 		t.Fatal("the fixture's courtroom painted no IC input, so nothing below is measuring the claim")
 	}
 	a.ctx.focusID = "" // nothing focused, which is the whole precondition
-	before := a.icInput
+	before := a.draftRef().IC
 
 	driveTypedText(a, "h")
 
@@ -57,9 +57,9 @@ func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 		t.Fatalf("focus = %q after typing with nothing focused, want %q — the claim refused a real "+
 			"frame's keystroke (it reads the list BeginDraw just emptied)", a.ctx.focusID, icFieldID)
 	}
-	if want := before + "h"; a.icInput != want {
+	if want := before + "h"; a.draftRef().IC != want {
 		t.Fatalf("the IC input holds %q, want %q — the FIRST keystroke was swallowed: the claim has to "+
-			"land before the field draws, in the same frame, or this is plain click-to-focus", a.icInput, want)
+			"land before the field draws, in the same frame, or this is plain click-to-focus", a.draftRef().IC, want)
 	}
 	if !a.ctx.caretOn {
 		t.Error("the caret must land visible, as the Tab cycle does")
@@ -117,7 +117,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		{"a Ctrl chord", func(a *App) { a.ctx.ctrlHeld = true }},
 		{"an Alt chord (a relocated bind namespace)", func(a *App) { a.ctx.altHeld = true }},
 		{"a modal fence is up", func(a *App) { a.ctx.modalOn = true }},
-		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
+		{"a key-bind capture is armed", func(a *App) { a.activeScreen().shownameBindFor = "Judge" }},
 		{"the layout editor owns the keyboard", func(a *App) { a.layoutEdit = true }},
 		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},
 		{"the IC field is not on screen", func(a *App) { a.ctx.drawnFieldSeq = nil }},
@@ -157,7 +157,7 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	}
 	// …and while a bind capture owns the next key.
 	d := focusTestApp()
-	d.shownameBindFor = "Judge"
+	d.activeScreen().shownameBindFor = "Judge"
 	d.bounceFocusToIC()
 	if d.ctx.focusNext != "" {
 		t.Error("the bounce must be a no-op while a key-bind capture is armed")
@@ -195,8 +195,8 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 func TestSFXPickBouncesFocusAndAuditions(t *testing.T) {
 	a := focusTestApp()
 	a.applySFXPick(0) // row 0 is "auto": no audition, so no audio device is needed
-	if a.sfxChoiceIdx != 0 {
-		t.Errorf("the pick did not land (idx %d)", a.sfxChoiceIdx)
+	if a.draftRef().SFXChoice != 0 {
+		t.Errorf("the pick did not land (idx %d)", a.draftRef().SFXChoice)
 	}
 	if a.ctx.focusNext != icFieldID {
 		t.Errorf("an SFX pick queued focus onto %q, want %q (courtroom.cpp:5501)", a.ctx.focusNext, icFieldID)
@@ -216,8 +216,8 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	// Whole-message branch: no frozen selection, a standard palette pick.
 	a := colorPickTestApp(t)
 	a.applyICColorPick(2)
-	if a.icColor != 2 {
-		t.Fatalf("the pick did not land (icColor %d) — nothing below is measuring the bounce", a.icColor)
+	if a.draftRef().ICColor != 2 {
+		t.Fatalf("the pick did not land (icColor %d) — nothing below is measuring the bounce", a.draftRef().ICColor)
 	}
 	if a.ctx.focusNext != icFieldID {
 		t.Errorf("a colour pick queued focus onto %q, want %q (courtroom.cpp:6402)", a.ctx.focusNext, icFieldID)
@@ -228,14 +228,14 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	// markup. Canon bounces here too: the focus call sits below the if/else, not
 	// inside the else.
 	b := colorPickTestApp(t)
-	b.icInput = "hello world"
+	b.draftRef().IC = "hello world"
 	b.ctx.focusID, b.ctx.caretField = icFieldID, icFieldID
 	b.ctx.selAnchor, b.ctx.caret = 6, 11 // "world"
 	b.captureICColorSel()
 	b.ctx.focusID = "" // the dropdown's open-click unfocuses the field
 	b.applyICColorPick(1)
-	if b.icInput != "hello `world`" {
-		t.Fatalf("the wrap did not land (%q) — nothing below is measuring the bounce", b.icInput)
+	if b.draftRef().IC != "hello `world`" {
+		t.Fatalf("the wrap did not land (%q) — nothing below is measuring the bounce", b.draftRef().IC)
 	}
 	if b.ctx.focusNext != icFieldID {
 		t.Errorf("a selection-wrapping pick queued focus onto %q, want %q — focus_ic_input is the last "+
@@ -246,7 +246,7 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	// Enter must not reach the IC input's send. The ONE documented divergence.
 	d := colorPickTestApp(t)
 	d.applyICColorPick(icColorCustomIdx)
-	if !d.showICColorWheel {
+	if !d.activeScreen().showICColorWheel {
 		t.Fatal("Custom… did not open the colour wheel — this case is no longer the one being excepted")
 	}
 	if d.ctx.focusNext != "" {
@@ -295,7 +295,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		a := withSession(&App{ctx: &Ctx{}, macroBind: -1})
 		a.ctx.keyPressed, a.ctx.altHeld, a.ctx.ctrlHeld = tc.key, tc.alt, tc.ctrl
 		if tc.arm {
-			a.shownameBindFor = "Judge"
+			a.activeScreen().shownameBindFor = "Judge"
 		}
 		if got := a.bareBindKey(); got != tc.want {
 			t.Errorf("%s: bareBindKey = %v, want %v", tc.name, got, tc.want)

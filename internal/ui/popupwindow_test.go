@@ -48,14 +48,14 @@ func clickPopup(a *App, i int, x, y int32) {
 
 func TestEveryPanelPopupDrawsInItsWindow(t *testing.T) {
 	open := map[int]func(a *App){
-		popupStyle:     func(a *App) { a.showStyleBox = true },
+		popupStyle:     func(a *App) { a.activeScreen().showStyleBox = true },
 		popupFavEmotes: func(a *App) { a.d.Prefs.Update(func(s *config.Settings) { s.FavEmoteBox = true }) },
-		popupPair:      func(a *App) { a.showPair = true },
-		popupEvidence:  func(a *App) { a.showEvid = true },
-		popupTimer:     func(a *App) { a.showTimer = true },
-		popupMod:       func(a *App) { a.showModDash = true },
-		popupCM:        func(a *App) { a.showCMPanel, a.amICMNow = true, true },
-		popupDebug:     func(a *App) { a.showDebugPanel = true },
+		popupPair:      func(a *App) { a.activeScreen().showPair = true },
+		popupEvidence:  func(a *App) { a.activeScreen().showEvid = true },
+		popupTimer:     func(a *App) { a.activeScreen().showTimer = true },
+		popupMod:       func(a *App) { a.activeScreen().showModDash = true },
+		popupCM:        func(a *App) { a.activeScreen().showCMPanel, a.activeState().amICMNow = true, true },
+		popupDebug:     func(a *App) { a.activeScreen().showDebugPanel = true },
 	}
 	for i := range popupKinds {
 		if i == popupPreview {
@@ -95,21 +95,21 @@ func TestEveryPanelPopupDrawsInItsWindow(t *testing.T) {
 
 func TestPopupWindowButtons(t *testing.T) {
 	a := popupApp(t)
-	a.showTimer = true
+	a.activeScreen().showTimer = true
 	popupPass(a, popupTimer)
 	p := &a.popups[popupTimer]
 	closeX, buttonY := p.frame.X+p.frame.W-20, p.frame.Y+floatTitleH/2
 
 	clickPopup(a, popupTimer, closeX-20, buttonY)
 	popupPass(a, popupTimer)
-	if p.win != nil || !a.showTimer || a.d.Prefs.Load().PopupInWindow("timer") || !a.d.Prefs.Load().PopupInWindow("style") {
+	if p.win != nil || !a.activeScreen().showTimer || a.d.Prefs.Load().PopupInWindow("timer") || !a.d.Prefs.Load().PopupInWindow("style") {
 		t.Fatal("the pop-out button did not put this one popup back")
 	}
 	a.switchPopup(popupTimer)
 	popupPass(a, popupTimer)
 	clickPopup(a, popupTimer, closeX, buttonY)
 	popupPass(a, popupTimer)
-	if a.showTimer || p.win != nil {
+	if a.activeScreen().showTimer || p.win != nil {
 		t.Error("its close button did not close it")
 	}
 }
@@ -117,7 +117,7 @@ func TestPopupWindowButtons(t *testing.T) {
 func TestPopupWindowRemembersItsSize(t *testing.T) {
 	const grow = int32(40)
 	a := popupApp(t)
-	a.showTimer = true
+	a.activeScreen().showTimer = true
 	popupPass(a, popupTimer)
 	p := &a.popups[popupTimer]
 	before := p.frame
@@ -138,9 +138,9 @@ func TestPopupWindowRemembersItsSize(t *testing.T) {
 		t.Error("the size inside AsyncAO changed too")
 	}
 	size := p.frame
-	a.showTimer = false
+	a.activeScreen().showTimer = false
 	popupPass(a, popupTimer)
-	a.showTimer = true
+	a.activeScreen().showTimer = true
 	popupPass(a, popupTimer)
 	if p.frame != size {
 		t.Errorf("opened again with %v, want %v", p.frame, size)
@@ -152,7 +152,7 @@ func TestPopupWindowThatCannotOpenStaysInside(t *testing.T) {
 	a.d.OpenPopup = func(string, int32, int32, bool) (*sdl.Window, *sdl.Renderer, error) {
 		return nil, nil, sdl.GetError()
 	}
-	a.showTimer = true
+	a.activeScreen().showTimer = true
 	a.BeginToolFrames(frameHarnessDt)
 	a.BeginToolFrames(frameHarnessDt)
 	if !a.floatOpen(floatID{layer: floatTimer}) {

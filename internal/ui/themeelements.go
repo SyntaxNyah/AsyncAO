@@ -174,7 +174,7 @@ type elemCondSource struct {
 // liveCondSource is the source for the live courtroom pass.
 func (a *App) liveCondSource() elemCondSource {
 	return elemCondSource{
-		speaking: a.room != nil && a.room.Phase() != courtroom.PhaseIdle,
+		speaking: a.activeState().room != nil && a.activeState().room.Phase() != courtroom.PhaseIdle,
 		pos:      a.mySide(),
 		char:     a.myCharName(),
 		side:     a.stageSide(),
@@ -237,18 +237,18 @@ func (a *App) resolveConditionAxis(lay *themeLayoutCache, axis theme.ConditionAx
 
 // stageSide is the speaker's pos, what `side:<name>` means; mySide() is the local player's, what `pos:<name>` means.
 func (a *App) stageSide() string {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		return ""
 	}
-	return a.room.Scene.Position
+	return a.activeState().room.Scene.Position
 }
 
 // stageShout is the shout stem on screen, "" if none; elemShoutConditions folds `shout:hold_it` spellings at bake.
 func (a *App) stageShout() string {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		return ""
 	}
-	return a.room.CurrentShout()
+	return a.activeState().room.CurrentShout()
 }
 
 // elemShape ids, append-only: the id is baked and a theme reloaded mid-session must resolve to the same silhouette.

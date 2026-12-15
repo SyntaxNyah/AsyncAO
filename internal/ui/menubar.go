@@ -242,7 +242,7 @@ func menuActConnectByAddress(a *App, _ int) {
 func menuCanAddPlayer(a *App, _ int) bool { return a.canAddPlayer() }
 func menuActAddPlayer(a *App, _ int)      { a.requestAddPlayer() }
 
-func menuInSession(a *App, _ int) bool { return a.sess != nil }
+func menuInSession(a *App, _ int) bool { return a.activeState().sess != nil }
 
 func menuActDisconnect(a *App, _ int) { a.requestDisconnect() } // routed through the confirm, like every other exit
 func menuActQuit(a *App, _ int)       { a.requestQuit() }
@@ -308,20 +308,22 @@ func menuActJukebox(a *App, _ int) { a.openJukebox() }
 
 func menuActWardrobe(a *App, _ int) { a.openWardrobe() }
 
-func menuSpriteStyleOpen(a *App, _ int) bool { return a.showStyleBox }
+func menuSpriteStyleOpen(a *App, _ int) bool { return a.activeScreen().showStyleBox }
 func menuToggleSpriteStyle(a *App, _ int)    { a.openSpriteStyle() }
 
 // Text FX has no AO2 design key, so this menu is the only place a themed player reaches it.
-func menuFxPickerOpen(a *App, _ int) bool { return a.showFxPicker }
-func menuToggleFxPicker(a *App, _ int)    { a.showFxPicker = !a.showFxPicker }
+func menuFxPickerOpen(a *App, _ int) bool { return a.activeScreen().showFxPicker }
+func menuToggleFxPicker(a *App, _ int) {
+	a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
+}
 
 // Mod and CM rows grey out rather than hide, so the row still says the command exists until the server grants it.
 func menuAmIMod(a *App, _ int) bool      { return a.amIMod() }
-func menuModDashOpen(a *App, _ int) bool { return a.showModDash }
+func menuModDashOpen(a *App, _ int) bool { return a.activeScreen().showModDash }
 func menuActModDash(a *App, _ int)       { a.toggleModDash() }
 
-func menuAmICM(a *App, _ int) bool       { return a.amICMNow }
-func menuCMPanelOpen(a *App, _ int) bool { return a.showCMPanel }
+func menuAmICM(a *App, _ int) bool       { return a.activeState().amICMNow }
+func menuCMPanelOpen(a *App, _ int) bool { return a.activeScreen().showCMPanel }
 func menuActCMPanel(a *App, _ int)       { a.toggleCMPanel() }
 
 func menuHasCommandList(a *App, _ int) bool { return a.hasCommandList() }
@@ -364,9 +366,9 @@ func menuOpenServerHelp(a *App, _ int) { a.menuGoto(ScreenServerHelp) }
 
 // menuToggleHotkeys mirrors App.Frame's F1 arm, including dropping the cached rows.
 func menuToggleHotkeys(a *App, _ int) {
-	if a.showHotkeys {
-		a.showHotkeys = false
-		a.hkCache = nil
+	if a.activeScreen().showHotkeys {
+		a.activeScreen().showHotkeys = false
+		a.activeScreen().hkCache = nil
 		return
 	}
 	a.openHotkeyCheatSheet()
@@ -475,8 +477,8 @@ func (a *App) closeMenuBar() { a.menuOpen, a.menuSub = "", "" }
 // Layout editors stand down earlier, at menuBarPaints; they are included so every caller gets one answer.
 func (a *App) menuBarSuppressed() bool {
 	return a.layoutEditorArmed() ||
-		a.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.hidePrompt != "" ||
-		a.showQuitConfirm || a.disconnectDlg.open || a.serverNoticeDlg.open
+		a.activeScreen().confirmDisconnect || a.activeScreen().pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" ||
+		a.showQuitConfirm || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open
 }
 
 // menuBarIndexOf maps a stored menu title to its index, or -1. Stored by title so the &App{} zero value is closed and
@@ -744,7 +746,7 @@ func (a *App) menuBarModalFence(c *Ctx) {
 // otherModalFenceHeld reports whether a sibling popup holds c.modalOn. They all run above the bar in App.Frame, so
 // their flags are this frame's answer.
 func (a *App) otherModalFenceHeld() bool {
-	return a.rosterMenuFenceOn || a.musicMenuFenceOn || a.updateFenceOn
+	return a.activeScreen().rosterMenuFenceOn || a.activeScreen().musicMenuFenceOn || a.updateFenceOn
 }
 
 // menuBarInput resolves the bar's own interaction, with raw pointIn because the modal state blanks hovering().

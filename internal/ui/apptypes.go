@@ -15,8 +15,61 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
+
+// activeState returns the state of the pass in progress: an explicit pass override (pinned/editor draw), else the
+// active tab's state, else the tab-less fallback state.
+func (a *App) activeState() *sessionState {
+	if a.passState != nil {
+		return a.passState
+	}
+	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
+		if t := a.tabs[a.activeTab]; t != nil && t.state != nil {
+			return t.state
+		}
+	}
+	if a.appState == nil {
+		a.appState = &sessionState{}
+	}
+	return a.appState
+}
+
+// logsRef returns the session's tab logs, creating a private log for a session not yet attached to a tab.
+func (s *sessionState) logsRef() *tab.Logs {
+	if s.logs == nil {
+		s.logs = new(tab.Logs)
+	}
+	return s.logs
+}
+
+// logs returns the active session's logs.
+func (a *App) logs() *tab.Logs { return a.activeState().logsRef() }
+
+// draftRef, promptsRef and noteOwnICEcho forward the promoted sessionState methods to the active state.
+func (a *App) draftRef() *tab.Draft     { return a.activeState().draftRef() }
+func (a *App) promptsRef() *tab.Prompts { return a.activeState().promptsRef() }
+func (a *App) noteOwnICEcho()           { a.activeState().noteOwnICEcho() }
+
+// promptsRef returns the session's login dialog state, creating a private one for a session not yet attached to a tab.
+func (s *sessionState) promptsRef() *tab.Prompts {
+	if s.prompts == nil {
+		s.prompts = new(tab.Prompts)
+	}
+	return s.prompts
+}
+
+// prompts returns the active session's login dialog state.
+func (a *App) prompts() *tab.Prompts { return a.activeState().promptsRef() }
+
+// draftRef returns the session's draft state, creating a private one for a session not yet attached to a tab.
+func (s *sessionState) draftRef() *tab.Draft {
+	if s.draft == nil {
+		s.draft = new(tab.Draft)
+	}
+	return s.draft
+}
 
 type sessionState struct {
 	// --- connection / session ---
@@ -39,38 +92,13 @@ type sessionState struct {
 	reconnectChar    string
 	reconnectSide    string
 	reconnectIni     string
-	showModDash      bool // the mod (ban/kick) dashboard panel is open
-	showCMPanel      bool // the separate CM (area control) panel is open
 	// What the server settings window shows (settingspanel.go).
-	srvSettings serverSettings
 	// The two windows with commands (commandlookup.go, commandquick.go).
-	cmdLookup commandLookup
-	cmdQuick  commandQuick
 	// Debug panel (Extras → Debug): packet inspector, perf and log sections.
-	showDebugPanel bool
-	debugSection   int         // active tab: 0 Session · 1 Packets · 2 Perf · 3 Cache · 4 Log · 5 Fonts
-	debugPktScroll int32       // Packets list scroll offset
-	debugLogScroll int32       // Log list scroll offset
-	debugPktBuf    []packetRec // reused recent()-into buffer (alloc-free draw)
 	// Fonts tab: resolved font/colour for recent IC log rows; debugFontBuf is built only while the tab is open.
-	debugFontScroll int32
-	debugFontBuf    []fontPickRow
-	// The FX button opens a floating effect list.
-	showFxPicker bool
-	// icSwatchRect is where the IC colour swatch drew this frame; the colour wheel anchors to it.
-	showICColorWheel bool
-	icSwatchRect     sdl.Rect
-	icColorHexBuf    string
-	fxBtnRect        sdl.Rect // last-drawn FX button rect (the picker anchors above it + the fence finds it)
 	// The Settings wheel's selected layout part and its hex-field edit buffer.
-	partEditSlot int
-	partHexBuf   string
-	// showPowerUser reveals the advanced Settings options (asset casing, proxy, renderer and timing knobs); session-only.
-	showPowerUser bool
 	// powerNukeArm is the two-click confirm on "Reset all power-user options": first click arms, second fires.
-	powerNukeArm bool
 	// lastSpeakerDiagBase is the speaker sprite base last written to the debug log, so it logs once per change.
-	lastSpeakerDiagBase string
 	// sceneWarmLastDemand throttles keepSceneAssetsWarm's heal to one pool job per sceneWarmRedemandEvery.
 	sceneWarmLastDemand time.Time
 	// Warm-keeper heal history per base (warmMaxHealChurns/warmMaxHealAsks), reset when its warm set changes or a
@@ -86,40 +114,14 @@ type sessionState struct {
 	activeWarmLastDemand time.Time
 	amICMNow             bool // cached amICM() — refreshed on ARUP/PU events, read per-frame by the
 	// corner badge; the CM column lives in AreaInfo (ARUP), so a roster-stamp memo would miss a /cm.
-	modDashTargetUID string // selected target's UID ("" = none) — keyed by UID, never a roster
-	// index: rebuildLiveRoster replaces the slice on every join/leave, so an index could repoint a ban.
-	// Ban/Kick box: a frozen snapshot of the target taken when the box opens, so a roster rebuild can't repoint a
-	// destructive command. Only the IPID may fill in later (re-resolved by the frozen UID).
-	banBoxKind      int                   // 0 = closed, 1 = ban, 2 = kick, 3 = bulk ban, 4 = bulk kick
-	banBoxUID       string                // snapshot: target UID (the identity anchor)
-	banBoxIPID      string                // snapshot: target IPID (mod-only; "" until a /getarea enrich)
-	banBoxName      string                // snapshot: display name for the box header
-	banBoxDur       courtroom.BanDuration // chosen duration (ban only)
-	banBoxCustomDur string                // a saved CUSTOM duration chip's canonical token ("45m"); "" = the enum preset banBoxDur applies
-	banBoxReason    string                // typed reason
-	modDashScroll   int32                 // mod dashboard roster scroll offset
-	cmRosterScroll  int32                 // CM panel roster scroll offset
-	// Mod dashboard audit log, bulk targeting and left-column view switch; all per tab.
-	modDashShowAudit bool            // left column shows the session audit log instead of the roster
-	modAudit         []modAuditEntry // bounded, session-scoped record of commands sent from the dash
-	modAuditScroll   int32           // audit list scroll offset
-	modDashSelected  map[string]bool // UIDs ticked for a bulk ban / kick (lazily inited; ≤ modBulkCap)
-	bulkBoxUIDs      []string        // frozen snapshot of the ticked UIDs when a bulk box opens
-	modTemplatesEdit bool            // the ban box's reason-template editor is open (× removes a chip)
-	modDurEdit       bool            // the ban box's custom-duration editor is open (× removes a chip)
-	modDurInput      string          // the "add custom duration" field's draft ("45m", "2 days", …)
-	serverName       string
-	serverKey        string // ws URL: keys the per-server warm state in prefs
+	serverName string
+	serverKey  string // ws URL: keys the per-server warm state in prefs
 	// logSession is this tab's transcript identity, a process-unique ordinal minted by resetSessionState, so two tabs
 	// on one server log to separate files. It lives here so it follows the tab through park/activate.
 	logSession   int
 	connAt       time.Time // session start (Rich Presence elapsed timer)
 	curArea      string    // last area WE clicked (Rich Presence, best-effort)
 	presenceInit bool      // false until the first lobby presence push (so "Playing AsyncAO" shows on launch, not only in-court)
-	// Per-area IC scrollback (opt-in): areaLogs holds each visited area's icLog; areaLogOrder is the visit order
-	// for FIFO eviction (areaLogCacheMax).
-	areaLogs     map[string][]icEntry
-	areaLogOrder []string
 	lastICSend   time.Time // chat_ratelimit window
 	// manifestSeeded holds origins whose extensions.json was already fetched and seeded this session, so each is
 	// seeded once. Bounded by the distinct asset origins visited.
@@ -136,298 +138,52 @@ type sessionState struct {
 	// themeBound is this server's bound theme ("" = the global pick); it wins in applyThemeAsync.
 	themeBound string
 
-	// --- char select ---
-	charSearch string
-	charScroll int32
-	// charShowTaken is AO2's char_taken filter checkbox (charselect.cpp:99 seeds it checked; :360-364 hides taken
-	// characters when cleared). Not persisted. Only the themed canvas draws it, so classic passes true.
-	charShowTaken bool
-	// charListSel is the roster index highlighted in the themed name column, -1 for none; it outlines the matching
-	// grid cell.
-	charListSel int
-	// charListScroll is the name column's own scroll offset.
-	charListScroll int32
 	// Lowered-query memos for the per-frame search filters.
-	charQ loweredCache
-	pairQ loweredCache
 	// charLower caches lowercased char names for the search filter; invalidated on EventCharsUpdated.
-	charLower []string
 	// charHoverIDs caches the grid's per-cell HoverPreview id ("char:"+name); built and invalidated with charLower.
-	charHoverIDs []string
 	// charSelTitle caches the char-select heading; charSelTitleFor is the serverName it was built for.
-	charSelTitle    string
-	charSelTitleFor string
-	// Generation-keyed texture page caches: while the store generation is unchanged, redraws do no LRU lookups.
-	iconPages    []*render.TexturePage
-	iconPagesGen uint64
-	// Emote button art (off/on) uses the same generation-keyed cache.
-	emoteBtnOff    []*render.TexturePage
-	emoteBtnOffGen uint64
-	emoteBtnOn     []*render.TexturePage
-	emoteBtnOnGen  uint64
-	// emoteIconPages is the active character's icon, drawn behind the emote label when button art is absent.
-	// Nulled on a character change.
-	emoteIconPages []*render.TexturePage
-	emoteIconGen   uint64
-	emoteIconAsk   []time.Time
+	// The generation-keyed texture page caches (char icons, emote buttons, player-row icons) live on the drawing
+	// pane (pane.go), not in sessionState: a background tab owns no images.
 
 	// --- courtroom chrome ---
-	icInput string
-	// icPendingSent is icInput at send time. The box clears only when the server echoes our message
-	// (CHAR_ID == m_cid, courtroom.cpp handle_chatmessage); servers may swallow an MS sent inside a delay window.
-	icPendingSent string
-	// oocInput is shared by every OOC field.
-	oocInput string
-	// cmdHints is the help for the slash command in oocInput.
-	cmdHints commandHints
-	// oocName is this tab's OOC name, seeded from the saved default in resetSessionState; only Settings writes the
-	// default.
-	oocName string
-	// IC recall: Up/Down walks sent messages; icRecallIdx -1 = editing the live draft, which icRecallDraft stashes.
-	icSentHist    []string
-	icRecallIdx   int
-	icRecallDraft string
-	// OOC recall: the same walk for every OOC input (they share oocInput), with its own history separate from IC.
-	oocSentHist    []string
-	oocRecallIdx   int
-	oocRecallDraft string
-	// pmThreads is the per-partner PM history keyed by pmThreadKey. Incoming lines are best-effort parsed from OOC
-	// (detectIncomingPM); a miss stays in the OOC log. Session-scoped and bounded.
-	pmThreads map[string][]pmLine
-	// shownameOverride is the in-courtroom showname box; when non-blank it wins over the saved showname for this
-	// session.
-	shownameOverride string
-	sidePref         string // OUR side (char.ini default, /pos override)
-	// sideFromINI is the character whose char.ini last set sidePref, so reloading the same char.ini keeps a /pos.
-	sideFromINI string
+	// draft is this tab's composer state, owned by its courtTab and shared here until the tab wiring lands.
+	draft *tab.Draft
+	// oocRecalling marks the OOC box browsing sent history (the draft's recall ring is private, and the hint panel
+	// needs to leave Up/Down to it); oocRecallDraft is the live draft stashed when the walk began.
+	// cmdHints is the help for the slash command in the OOC box.
 	// lastSentStyle is the sprite style we last transmitted. The style marker is appended only when the current style
 	// differs (EncodeChangeMarker); the zero value means nothing sent yet.
 	lastSentStyle scene.SpriteStyle
-	iniWarmed     string // last char.ini hover-warmed (dedupe)
-	icColor       int    // outgoing MS text_color (dropdown)
-	// icExtColor selects an extended AsyncAO colour, 1-based into render.ExtColorAt; 0 = none. Mutually exclusive
-	// with the wire palette, Rainbow and Random.
-	icExtColor int
-	// icCustomOn/icCustomRGB: the free hex chat colour, sent as inline `\c#RRGGBB` markup with a nearest-standard
-	// wire fallback (funColor). The last pick also persists globally (Prefs.ICCustomColorRGB seeds a fresh tab).
-	icCustomOn  bool
-	icCustomRGB int
 	// icColorSel freezes the IC field's selection so the colour dropdown can wrap it (AO2 on_text_color_changed).
 	// captureICColorSel snapshots it every frame before the dropdown draws, because the dropdown's open-click
 	// unfocuses the field and clears the live selection before the pick lands. applyICColorPick consumes it.
-	icColorSel  icColorSel
-	icImmediate bool  // MS Immediate: preanim plays without holding the text (session toggle)
-	icPreanim   bool  // "Pre" toggle: send the selected emote's preanimation (session toggle; AUTO-FOLLOWS each emote pick — set when the new emote defines a usable preanim, mirroring AO2-Client ui_pre; the user can override until the next pick). Seeded true in resetSessionState so an untouched fresh join reproduces today's always-play-preanim behavior.
-	icAdditive  bool  // #14 2.8 ADDITIVE: this message appends to your last (session toggle; shown only when the server advertises additive + the pref is on)
-	icEffect    uint8 // #M5 sticky Text FX (courtroom.TextEffect*); 0 = off. Wraps every message you send.
-	// icSlide is AO2's ui_slide: the next message slides the character into position. AO2 resets it after each send
-	// (courtroom.cpp:2362); the send site does that, not this field.
-	icSlide bool
-	// icRealize / icShake are AO2's realization_state / screenshake_state: one-shot arms that ride the next message.
-	// AO2 clears them when the packet is built, beside objection_state (courtroom.cpp:2327-2329).
-	icRealize bool
-	icShake   bool
-	// icShout is AO2's objection_state (courtroom.cpp:6048-6127), the armed interjection riding the next message:
-	// 0 none, 1 Hold It!, 2 Objection!, 3 Take That!, 4 custom (protocol.Shout*). One int keeps the buttons
-	// mutually exclusive. Cleared beside icRealize/icShake when the packet is built (:2327).
-	icShout int
 	// modcallGuard is AO2's ui_guard: silences the modcall alert for this session (courtroom.cpp:316-319). It is a
 	// per-session mute, not a preference. The OOC line and the auto-clip still land.
 	modcallGuard bool
-	// Pair placement is per tab, seeded from prefs in resetSessionState. pairOffXText/Y are the typed edit buffers
-	// (commit on a valid parse).
-	pairOffX, pairOffY         int
-	pairFlip                   bool
-	pairOffXText, pairOffYText string
+	// pairOffXText/Y are the typed edit buffers (commit on a valid parse).
 	// Pair-preview background key (drawPairGhost); invalidates the pane's background page cache when the bg or
 	// position changes.
-	pairBgKey string
 	// Pos-dropdown thumbnail key (drawPosSelect): the bg name, invalidating the pane's thumbnail cache.
-	posBgKey   string
-	posThumbFn func(idx int, r sdl.Rect) // stable (one-time) pos-thumbnail draw fn — avoids a per-frame closure alloc on the hot Pos selector
-	emotes     []courtroom.Emote
-	emoteIdx   int
-	// Emote-grid scroll position (emotescroll.go owns every derived answer). emoteRow is the first visible row, not
-	// a page. cols/rowsPerPage/totalRows are stamped by whichever grid drew last (classic or themed).
-	emoteRow         int
-	emoteCols        int
-	emoteRowsPerPage int
-	emoteTotalRows   int
-	emotePerPage     int // cols*rowsPerPage, kept as its own field: several sites ask "is a grid laid out yet?"
-	// SFX picker: the chosen sound overrides the character's emote sound on every send until set back to "auto".
-	// sfxChoices[0] = "SFX: auto", then the character's distinct emote sounds. Rebuilt by ensureSFXChoices when
-	// the character or emote count changes, tracked as two plain fields: a concatenated key would allocate per frame.
-	sfxChoiceIdx       int
-	sfxChoices         []string
-	sfxChoicesForName  string
-	sfxChoicesForCount int
-	// effects_dropdown selection for the next message (AO2 ui_effects_dropdown). Index 0 is the "None" row, which
-	// sends "". It survives the send: AO2's `stickyeffects` defaults true, so courtroom.cpp:2348's reset never
-	// fires (see clearEffectsAfterSend).
-	overlayChoiceIdx int
-	// charDefaultSide is the side the active character's char.ini declares (AO2 default_side,
-	// courtroom.cpp:4723-4726).
-	// Empty means unknown or none declared; defaultSide() reports "wit" (text_file_functions.cpp:480-483).
-	// It must be cleared when the active character changes, before the new char.ini lands: pos_remove compares
-	// against it and clicking it sends /pos, so a stale value puts a wrong packet on the wire.
-	charDefaultSide string
-	// emote_dropdown's option list, cached with the same plain-field guard as sfxChoices because it is rebuilt from a
-	// per-frame draw site. Per tab.
-	emoteChoices         []string
-	emoteChoicesForName  string
-	emoteChoicesForCount int
-	// iniswap_dropdown's option list, same guarded cache.
-	iniswapChoices        []string
-	iniswapChoicesForChar string
-	iniswapChoicesWorn    string
-	// SFX Browser: an opt-in modal with favourites, per-row preview and a free-text sound name. It picks into the
-	// same
-	// sfxChoiceIdx override (find-or-append).
-	showSfxBrowser   bool
-	sfxBrowserQuery  string // the search / free-text field (filters the list; usable as an exact name)
-	sfxBrowserScroll int32
-	// emotePageLabel memoizes the "page x/y · N emotes" counter; rebuilt only when {page, pages, total} change.
-	emotePageLabel    string
-	emotePageLabelKey [3]int
-	// musicCount / areaCount memoize the "<shown> / <total>" header counters (shownTotalMemo, screens.go). Separate
-	// because both panels can be on screen at once. Per session, so they park with the tab.
-	musicCount shownTotalMemo
-	areaCount  shownTotalMemo
-	// musicNowLabel memoizes the Music header's "Now playing: <track>" readout (nowPlayingMemo, screens.go).
-	musicNowLabel nowPlayingMemo
-	// Emote favourites view: emoteFavSet holds the active character's favourited emote indices; emoteVisible is the
-	// reused list of indices the grid shows (all, or favs-only). refreshEmoteView rebuilds both only when the guard
-	// key (char/favs-only/emote count/edit-rev) changes.
-	emoteFavSet      map[int]struct{}
-	emoteVisible     []int
-	favBoxList       []int  // current character's favourite emote indices (always; for the floating box)
-	emoteFavRev      int    // bumped on every favourite toggle to invalidate the view
-	emoteViewChar    string // guard: character the view was built for
-	emoteViewFavOnly bool   // guard: favs-only state the view was built for
-	emoteViewLen     int    // guard: len(emotes) the view was built for
-	emoteViewRev     int    // guard: emoteFavRev the view was built for
-	// Floating favourite-emotes box: movable geometry (session) and the drag grab offset. Open state is the
-	// FavEmoteBox pref.
-	favBoxX, favBoxY int32
-	favBoxPlaced     bool
-	favBoxDragging   bool
-	favBoxGrabDX     int32
-	favBoxGrabDY     int32
-	// Floating Sprite Style box: non-modal, draggable picker for the transmitted sprite style; session-only.
-	showStyleBox     bool
-	styleBoxX        int32
-	styleBoxY        int32
-	styleBoxPlaced   bool
-	styleBoxDragging bool
-	styleBoxResizing bool  // the right-edge width grip is being dragged
-	styleBoxUserW    int32 // user-set width (0 = the default styleBoxW); height stays content-driven
-	styleBoxScroll   int32 // vertical scroll of the box body (the box clamps to the window; the body scrolls inside — #C); clamped to [0, maxScroll] every frame
-	styleBoxGrabDX   int32
-	styleBoxGrabDY   int32
-	// Custom glitch fringe-colour hex buffers (the style box's A/B fields): in-progress typing; mirror the pref when
-	// unfocused.
-	glitchHexA string
-	glitchHexB string
-	// Style-box live preview: collapse state, the background cache key (full URL) and the sprite prefetch dedupe
-	// (one warm per emote base); the page itself lives on the drawing pane.
-	stylePrevOff   bool
-	stylePrevBgKey string
-	stylePrevWarm  string
-	// showAreaWheel expands the area-colour row's inline colour wheel (Settings → Area list); session-only.
-	showAreaWheel bool
 	// Server-clock chip memo: the "Tn mm:ss" labels are rebuilt only when the displayed second changes.
-	timerChips     []string
-	timerLabels    [courtroom.TimerCount]string
-	timerLabelSecs [courtroom.TimerCount]int
-	charBlips      string // char.ini blips/gender (outgoing default)
 	// 2.10 custom shouts ([Shouts] in char.ini): customIdx -1 = the base "custom" art, ≥ 0 indexes customShouts.
-	customShouts []courtroom.CustomShout
-	customIdx    int
-	customName   string
-	charINIBusy  bool
-	icLog        []icEntry
-	icLogSeq     uint64 // bumps per mutation: keys the filter cache
-	icScroll     int32
-	// icScrollVis is the eased on-screen scroll offset; icScroll is the target the wheel/stick/bar writes.
-	// frameDtMs (stamped per drawn frame) keeps the easing frame-rate independent.
-	icScrollVis float64
-	frameDtMs   float32
-	logSearch   string
-	// Advanced log filters: show only entries whose speaker matches logFilterShowname and whose position matches
-	// logFilterPos ("" = no filter), on top of the logSearch match.
-	logFilterShowname string
-	logFilterPos      string
-	logFilterColor    int  // colour filter (0 = "Any color"); index into logColorFilterChoices (#49)
-	logFilterOpen     bool // the filter sub-panel is expanded
-	oocSeq            uint64
-	oocLog            []string
-	oocSpeakers       []string // parallel to oocLog: speaker per line ("" = system line); for name colours
-	oocFromServer     []bool   // parallel to oocLog: CT's server flag, which colours the speaker as the server
-	oocScroll         int32
-	musicScroll       int32
-	// Music-list search: the query plus a memoized filter. musicFiltered holds matching indices into a.sess.Music.
-	musicSearch     string
-	musicFiltered   []int
-	musicFilterMemo musicFilterKey
-	// Music-list category collapse, keyed by the category header's index into a.sess.Music (servers can reuse a
-	// category name). Absent from the map = expanded. musicCollapseGen bumps on every toggle so musicRows
-	// (screens.go refreshMusicGroups) rebuilds; the grouped layout is memoized like musicFiltered.
-	musicCollapsed   map[int]bool
-	musicCollapseGen uint64
-	musicRows        []musicRow
-	musicGroupMemo   musicGroupKey
-	// Areas-list search: the query plus a cheap Areas-list identity as a memoized filter. areaFiltered holds matching
-	// indices into a.sess.Areas, which parallels a.sess.AreaInfo, so the original index indexes both.
-	// One memo per query source (areaQuerySlots, screens.go): a torn-off Areas panel and the themed canvas copy
-	// (AO2 music_search) can draw in the same frame under different queries and would evict a single memo each frame.
-	areaSearch     string
-	areaFiltered   [areaQuerySlots][]int
-	areaFilterMemo [areaQuerySlots]areaFilterKey
-	areaScroll     int32
+	// logs is this tab's chat history, owned by its courtTab and shared here until the tab.Tab wiring lands.
+	logs *tab.Logs
+	// frameDtMs (stamped per drawn frame) keeps the IC scroll easing frame-rate independent.
 	// areaInfoSeq bumps on every EventAreasUpdated (ARUP) so areaWrapped (screens.go) re-wraps; it excludes
-	// a.curArea. The wrapped-row cache itself lives on the drawing pane (pane.go).
-	areaInfoSeq uint64
-	logTab      int
-	// debugOOC swaps the themed server_chatlog panel for the debug log, like AO2's ooc_toggle button
-	// (on_ooc_toggle_clicked, courtroom.cpp:5197). Stored inverted relative to AO2's server_ooc so the zero value is
-	// AO2's initial state without a seed in resetSessionState.
-	debugOOC       bool
-	debugOOCScroll int32 // the debug panel's own scroll offset (per tab, like the logs)
-	volStripOn     bool  // the log panel's toggleable on-screen volume strip
-	musicVolMode   bool  // Music tab shows the volume sliders instead of the track list
-	// Stick flags: the logs follow new lines while true; scrolling up releases, scrolling to the bottom re-sticks.
-	icStick  bool
-	oocStick bool
-	// icReadMark is the IC entry count when last caught up to the bottom; len(icLog)-icReadMark is the "N new" pill
-	// count.
-	icReadMark int
+	// a.activeState().curArea. The wrapped-row cache itself lives on the drawing pane (pane.go).
 
 	// --- case notebook (per-server pins) ---
-	notebook     *config.Notebook
-	noteInput    string
-	noteScroll   int32
-	noteCache    []string // rev-keyed Lines() snapshot
-	noteCacheRev int64
-
-	hkCapture string // settings Controls tab: hotkey id a key-capture is armed for ("" = none)
+	notebook *config.Notebook
 
 	// --- showname keybinds (global) ---
 	// shownameBindFor is the showname a Settings key-capture is armed for ("" = none); shownameKeys/Rev cache the
 	// global binds, refreshed on edits only.
-	shownameBindFor string
-	shownameKeys    map[string]string // key name → showname
-	shownameKeysRev map[string]string // showname → key name (badges)
 	// Custom style presets: stylePresetBindFor is the preset name awaiting a key-capture ("" = none);
 	// stylePresetNameInput is the Style box's name field.
-	stylePresetBindFor   string
-	stylePresetNameInput string
 	// IC quick-phrases (ic_phrase.go): a bare key sends a canned IC line. icPhraseBindFor is the phrase a Settings
 	// key-capture is armed for; icPhraseKeys caches the key to phrase binds.
-	icPhraseBindFor string
-	icPhraseKeys    map[string]string // key name → IC phrase
 
 	// ghostWarm dedupes the pair-panel ghost editor's sprite prefetches.
-	ghostWarm map[string]string
 
 	// --- OOC automation (login flows + macros share the send pipeline) ---
 	oocQueue []oocSend // paced OOC sends (≤ macroQueueCap)
@@ -435,239 +191,58 @@ type sessionState struct {
 	// pacing must live at the drain: a queue built up during a stall comes due at once, and that burst trips server
 	// OOC flood guards.
 	lastAutoOOC time.Time
-	showLogin   bool
-	loginUser   string
-	loginPass   string
-	loginAuto   bool
+	// prompts is this tab's login dialog state, owned by its courtTab and shared here until the tab.Tab wiring lands.
+	prompts *tab.Prompts
 
 	// --- viewport camera (hyperfocus zoom; 0 or 1 = off) ---
-	vpZoom   float64
-	vpPanX   float64 // pan fractions of the zoom overflow (0..1)
-	vpPanY   float64
-	zoomDrag bool
-	zoomPrev bool // last frame's mouseDown (edge detect)
 
 	// Drag the viewport's right edge to resize it (vpPct); dragVpDivider is the active grab.
-	dragVpDivider  bool
-	dividerPrevDwn bool // mouseDown edge detect for the divider grab
-	zoomStart      [2]int32
-	zoomBase       [2]float64
 
 	// --- court extras (HP / WTCE / modcall / evidence) ---
-	wtceName    string    // active splash stem ("" = none)
-	wtceAt      time.Time // splash start (frame stepping + expiry)
-	hpPrev      [2]int    // last drawn HP per bar — penalty sfx direction
-	showModcall bool      // modcall reason dialog
-	modReason   string
 	// Local alarm/timer (opt-in): a personal countdown, app-global across tabs. timerEndAt zero = not counting down;
 	// timerPausedLeft > 0 = paused; both at rest = idle.
-	showTimer       bool
-	timerEndAt      time.Time     // when the running countdown fires (zero = not running)
-	timerPausedLeft time.Duration // frozen remainder while paused (0 = not paused)
-	timerSetSec     int           // configured duration, seeded from prefs on first open
-	timerRepeat     bool          // restart from the same duration on fire
-	timerSeeded     bool          // timerSetSec loaded from prefs once
-	showEvid        bool          // evidence panel
-	evidIdx         int           // selected evidence (-1 = none)
-	evidPresent     bool          // armed: next IC message carries the selection
-	evidEditing     bool          // editor open (add when evidIdx == -1)
-	evidName        string
-	evidDesc        string
-	evidImage       string
-	evidScroll      int32
-	// evidDescScroll scrolls the inspector's description; evidDescScrollIdx is the item it belongs to, so changing
-	// the selection resets the scroll.
-	evidDescScroll    int32
-	evidDescScrollIdx int
-	evidAsk           []time.Time // thumbnail demand pacing, parallel to Evidence
 	// evShow is the incoming presented-evidence pop-up.
-	evShowImg string
-	evShowAt  time.Time
-	// evidPresentImage is the present-image override: when armed and non-empty, presenting shows this image instead
-	// of the selected evidence's own.
-	evidPresentImage string
-	// evidCtxMenu opens the right-click menu over the evidence list at evidCtxX/evidCtxY.
-	evidCtxMenu bool
-	evidCtxX    int32
-	evidCtxY    int32
-	// evidInspectorDetached pops the inspector out into its own floating window; evidInspectorWin is its geometry.
-	evidInspectorDetached bool
-	evidInspectorWin      floatWin
-	// evidGridView toggles the evidence browser between the DRO-style icon list and the AO2 thumbnail grid. Not
-	// persisted.
-	evidGridView bool
-	// evidIconSize scales the evidence list icons and grid cells (32-96 px, default 40). Not persisted.
-	evidIconSize int32
-	// evidStream selects the evidence image source: off reads local mounts (local://), on streams from the server.
-	// evidLocalOrigin caches the local:// origin (rebuilt on mount change); "" with no mounts, which falls back to
-	// streaming.
-	evidStream      bool
-	evidLocalOrigin string
-	// Server evidence image picker: with streaming on, the editor's "Browse…" opens a modal grid of the server's
-	// evidence/ autoindex instead of the local folder browser.
-	evidServerPickerOpen bool
-	evidServerNames      []string
-	evidServerLower      []string
-	evidServerRes        chan []string
-	evidServerBusy       bool
-	evidServerSearch     string
-	evidServerScroll     int32
-	// evidDiscardConfirm is the "Stop editing?" modal shown when the selection changes while the editor is open.
-	// evidDiscardTarget is the index the swap would land on (-1 = Add new).
-	evidDiscardConfirm bool
-	evidDiscardTarget  int
-	// evidConflict is the incoming-edit compare view: an EE for the item being edited arrived mid-edit.
-	// evidIncoming snapshots the server's new {name,desc,image} for Keep mine / Accept theirs.
-	evidConflict bool
-	evidIncoming courtroom.EvidenceItem
+	// Server evidence image picker: the async result channel for the index fetch; the picker's view state lives on
+	// tabScreen.
 	// The evidence image picker is the merged local asset source browser (demobrowser.go + mergebrowse.go,
 	// purposeEvidenceImage).
 
-	// iniChar is the worn iniswap folder ("" = the picked character).
-	iniChar string
-	// showJukebox is the Jukebox window; showReset the factory-reset confirmation (Settings).
-	showJukebox bool
-	showReset   bool
-
 	// bgPick is the "change background" modal (background/ autoindex grid).
-	bgPick bgPicker
 
 	// sfxMuted is the Mute SFX hotkey; showHotkeys toggles the F1 cheat-sheet; musicDucked tracks music ducking under
 	// a playing message. masterMuted/musicMuted/blipMuted are the per-channel mutes; all four persist and zero the
 	// channel in applyAudioVolumes without touching the stored slider level. resetSessionState reseeds them from
 	// prefs.
-	sfxMuted           bool
-	masterMuted        bool
-	musicMuted         bool
-	blipMuted          bool
-	showHotkeys        bool
-	hkCache            []hkEntry           // hotkey cheat-sheet rows, rebuilt once per open (not per frame)
-	confirmDisconnect  bool                // a Disconnect confirm popup is open (unless instant-disconnect is set)
-	disconnectDlg      disconnectDialog    // involuntary-disconnect modal over the FROZEN courtroom (zero value = closed). Lives on sessionState DELIBERATELY: it is a per-tab session modal (it belongs to the frozen room/logs it draws over), so it parks/restores with its OWN tab rather than bleeding onto whatever tab is active, and resetSessionState clears it for free — no App-level special-casing. Nothing needs it to outlive resetSessionState: closeDisconnectDialogToLobby / reconnectFromDisconnectDialog snapshot name/url into locals and clear the dialog BEFORE the teardown that resets. Because it's per-tab, EVERY park/swap surface must be inert while it's open, or a park would copy the open dialog into a slot and resetSessionState would wipe the live copy — a stale modal resurfacing cross-tab. Two surfaces do a PRIMARY-session switch and both are now guarded: handleTabBar (tabs.go) and the pinned-client control-swap consume (a.pendingControlSwap, above); with both guarded an open dialog can never park at all. Do NOT move this to App even so: an App-level open dialog would paint tab 0's reason + redial target over a DIFFERENT pinned server's live courtroom, and its Reconnect would tear down that healthy session to dial the wrong one — the per-tab placement is what makes it belong to the frozen server, and the guards are a second line, not the reason.
-	pendingCloseTab    *courtTab           // a "close this tab?" confirm is open for this background tab (nil = none). A POINTER, not an index: tabs reorder/reap/tear-off between the ✕-click and the confirm, so the index would go stale — revalidate the pointer is still in a.tabs before acting (see confirmPendingCloseTab). Doubles as the open flag, like hidePrompt. ⚠ Lives on sessionState (parked/copied per tab), safe ONLY because every live park/swap path is strip-guarded, pointer-fenced, or resets session state — a NEW park/swap path must keep one of those protections or this field moves to App (the conn-error-state precedent), else a parked slot could resurface a stale modal.
-	hidePrompt         string              // a "hide this sprite?" confirm is open for this char name ("" = none)
-	hiddenSprites      map[string]struct{} // chars hidden from the viewport this session (lowercased); nil until first hide
-	autoConnectPending bool                // fire auto-connect-to-last-server once, on the first frame
-	musicDucked        bool
+	sfxMuted    bool
+	masterMuted bool
+	musicMuted  bool
+	blipMuted   bool
 
 	// Scenery self-heal stamps (healScenery pacing).
-	bgAskBase   string
-	bgAskAt     time.Time
-	deskAskBase string
-	deskAskAt   time.Time
-	spkAskBase  string // speaker sprite heal pacing
-	spkAskAt    time.Time
-	pairAskBase string // pair sprite heal pacing
-	pairAskAt   time.Time
 
 	// Click-to-pair (/pair <uid> for servers that sync pairs via OOC). areaUIDs/areaPlayers are parsed from /getarea
-	// in
-	// pushOOC; the popup pre-fills the UID only when it can confidently match the clicked char.
-	pairPopupOpen bool
-	pairPopupChar string
-	pairPopupUID  string
-	areaUIDs      map[string]string
-	areaPlayers   []areaPlayer
-	areaLastUID   string    // last "[uid]" parsed, so a following Showname/OOC/IPID line attaches to it
-	areaCurName   string    // area currently being parsed in a /gas block (tags each player's .area)
-	areaListAt    time.Time // when the current roster snapshot was parsed ("as of HH:MM")
-	pairAreaReset bool
-	// Live player list: rosterLegacy off (default) = the CharsCheck/ARUP roster; on = the /getarea snapshot.
-	// shownameFor caches char to showname from incoming IC so a live row shows the showname.
-	rosterLegacy  bool
-	livePlayersOn bool         // PR/PU server roster is the live source (else the CharsCheck fallback)
-	liveRoster    []areaPlayer // M1 live roster (PR/PU players, or CharsCheck taken chars + ARUP spectators)
-	liveRosterAt  time.Time    // live roster's last change — the rows/order memo key
+	// in pushOOC; the popup pre-fills the UID only when it can confidently match the clicked char.
+	// Live player list: the legacy snapshot toggle lives on tabScreen; shownameFor caches char to showname from
+	// incoming IC so a live row shows the showname.
 	// joinFlash[uid] = when a UID first appeared in the live roster (zero = present at first population, never
 	// flashed).
 	// Updated only on a roster change (updateJoinFlash).
-	joinFlash     map[string]time.Time
-	joinFlashInit bool
 	// pairPartners maps a lowercased character to who they last spoke paired with (opt-in player-list chip). A paired
 	// IC message sets it; a solo one clears it. Per tab; bounded by pairPartnersCap.
-	pairPartners map[string]string
-	// Player-row action menu (rostermenu.go), the "…" / right-click popup. Holds an identity snapshot because the
-	// roster can refresh under an open menu, plus the modal-fence flag.
-	rosterMenuOpen    bool
-	rosterMenuFenceOn bool             // WE hold modalOn for the open menu (released on close)
-	rosterMenuMe      bool             // the snapshot row is our own client
-	rosterMenuAt      sdl.Point        // preferred top-left (clamped at draw)
-	rosterMenuTab     int              // tab the menu opened on — auto-close on switch
-	rosterMenuP       areaPlayer       // identity snapshot (uid/name/showname/ooc/ipid)
-	rosterMenuItems   []rosterMenuItem // built at open; bounded by the action-kind count
-	// Music panel overflow menu (musicheader.go): the popup holding the playback flags and volume-view toggle. Same
-	// modal-fence and tab handling as the roster menu above.
-	musicMenuOpen         bool
-	musicMenuFenceOn      bool      // WE hold modalOn for the open menu (released on close)
-	musicMenuAt           sdl.Point // preferred top-left (clamped at draw)
-	musicMenuTab          int       // tab the menu opened on — auto-close on switch
-	musicMenuThemed       bool      // the panel drew inside a theme canvas when it opened (gates the volume-view row)
-	musicMenuFrom         musicMenuSource
-	liveDetailsArea       string    // area of the last auto /getarea pull; re-pull on area change
-	suppressAreaEchoUntil time.Time // keep /gas/getarea reply lines out of OOC until this time — the WHOLE reply burst (a multi-area /gas spans several messages), not just the first
 	// Follow-a-player: followUID is the player we trail across areas ("" = off); we auto-jump to their area on each
 	// PR/PU update, debounced.
-	followUID      string
-	lastFollowJump time.Time
-	followShow     bool // FollowEnabled pref, read once per player-list frame (no per-row lock)
-	pairStatusShow bool // ShowPairStatus pref (#20), read once per player-list frame (no per-row lock)
-	// areaHistory is the most recently visited areas (index 0 = current), driven by our own PR/PU area; the Areas tab
-	// shows the rest as jump-back chips. Bounded by areaHistoryCap.
-	areaHistory    []string
-	shownameFor    map[string]string
-	lastSFXName    string // M11: most-recent emote SFX name, for one-click "Mute last SFX"
-	lastBlipChar   string // M11: most-recent speaker char, for one-click per-character blip volume
-	icCountN       int    // M5 IC char counter: cached count + its string, reformatted
-	icCountStr     string // only when the length changes so the frame stays 0-alloc
-	pairListScroll int32
-	playerScroll   int32 // Players-tab roster scroll
 	// Area-jump scroll follow: the grouped roster floats the just-jumped area to the top only on the next memo
 	// rebuild (after a server round-trip), so a one-shot scroll would target the pre-reorder position. Instead the
 	// target is re-nudged into view every frame until it expires. Parks per tab; the zero value is inert.
-	areaJumpFollow      string    // target area name to keep scrolled into view ("" = disarmed)
-	areaJumpFollowUntil time.Time // hard expiry: a lost/rejected transfer can never pin the scroll past this
-	playerSort          int       // roster sort (players): 0=UID, 1=name, 2=speakers-first
-	playerAreaSort      int       // /gas area-group order: 0=/gas, 1=A→Z, 2=most-populated
-	shownameAdd         string    // M6: Settings "save a showname preset" input
-	// playerOrder is the memoized display order (indices into areaPlayers); recomputed only when the roster, sort
-	// mode
-	// or current speaker changes.
-	playerOrder     []int
-	playerOrderSort int
-	playerOrderLen  int
-	playerOrderSpk  string
-	playerOrderAt   time.Time
-	// playerRows is the memoized grouped display (area headers + players) for a /gas spanning areas; same
-	// invalidation keys as playerOrder.
-	playerRows         []rosterRow
-	playerRowsSort     int
-	playerRowsAreaSort int
-	playerRowsLen      int
-	playerRowsSpk      string
-	playerRowsAt       time.Time
-	playerRowsAreaAt   time.Time // areaListAt the rows were built at (a /gas reorders the default)
 
 	// Client-side sprite position overrides, keyed by lowercased character folder; they win over the server's
 	// per-message positions (drag in the viewport; right-click a sprite resets).
-	spriteOv  map[string][2]int
-	dragName  string // character being dragged ("" = none)
-	dragStart [2]int32
-	dragBase  [2]int
-	prevDown  bool // mouseDown edge detection for drag begin
 
-	// pairing panel
-	pairSearch string
-	pairScroll int32
-	pairWith   int
-	pairOrder  int
-	showPair   bool
 	// Chat raster, animated text, glyph cache and their cache keys live on the drawing pane's render.StageView
 	// (pane.go), not in sessionState: graphics memory follows the visible stage, not a tab.
 	// Creator easter eggs (drawChatOverlay): when the displayed IC text mentions a creator name, the chatbox grows a
 	// glow ring. The scan runs on the displayed text, once per message; eggMsg is the text it was computed for and
 	// eggKind the resolved egg. refreshEggKind owns the compare-and-store; creatorEgg is the pure scan.
-	eggMsg  string
-	eggKind uint8
 }
 
 type lobbyFetch struct {

@@ -47,20 +47,22 @@ type commandFill struct {
 	label  string
 
 	sent      string // the line that ran, "" before that
-	sentAt    uint64 // oocSeq then
+	sentAt    uint64 // OOCSeq then
 	answer    []string
 	answerSeq uint64
 	answerW   int32
 }
 
-func (a *App) hasCommandList() bool { return a.sess != nil && len(a.sess.Commands) > 0 }
+func (a *App) hasCommandList() bool {
+	return a.activeState().sess != nil && len(a.activeState().sess.Commands) > 0
+}
 
 // filledCommand is the open command and its form, nil when there is none (any more).
 func (a *App) filledCommand(fill *commandFill) (*courtroom.Command, *courtroom.CommandForm) {
-	if fill.name == "" || a.sess == nil {
+	if fill.name == "" || a.activeState().sess == nil {
 		return nil, nil
 	}
-	command := a.sess.FindCommand(fill.name)
+	command := a.activeState().sess.FindCommand(fill.name)
 	if command == nil || len(command.Forms) == 0 {
 		return nil, nil
 	}
@@ -91,7 +93,7 @@ func (a *App) commandValues(fill *commandFill, form *courtroom.CommandForm, argu
 	if fill.picked {
 		typed[argument] = "" // all values
 	}
-	values := a.sess.ArgumentValues(*form, typed)
+	values := a.activeState().sess.ArgumentValues(*form, typed)
 	return values[:min(len(values), commandChips)]
 }
 
@@ -319,26 +321,30 @@ func (a *App) runCommand(fill *commandFill, command *courtroom.Command, form *co
 	}
 	typed := form.Arguments[:lastTyped(fill.typed)+1]
 	shown := shownLine(command, &courtroom.CommandForm{Arguments: typed}, fill.typed)
-	fill.sent, fill.sentAt, fill.answer, fill.answerSeq = shown, a.oocSeq, nil, a.oocSeq
+	seq := a.logs().OOCSeq()
+	fill.sent, fill.sentAt, fill.answer, fill.answerSeq = shown, seq, nil, seq
 	a.commandsUsed = slices.DeleteFunc(a.commandsUsed, func(name string) bool { return name == command.Name })
 	a.commandsUsed = slices.Insert(a.commandsUsed, 0, command.Name)
 	a.commandsUsed = a.commandsUsed[:min(len(a.commandsUsed), commandUsedCap)]
-	a.sess.SendOOC(a.oocNameOrDefault(), line)
+	a.activeState().sess.SendOOC(a.oocNameOrDefault(), line)
 	return true
 }
 
 // commandAnswer is what the server said since the command ran, wrapped for a width.
 func (a *App) commandAnswer(fill *commandFill, width int32) []string {
-	if fill.answerSeq == a.oocSeq && fill.answerW == width {
+	logs := a.logs()
+	seq := logs.OOCSeq()
+	if fill.answerSeq == seq && fill.answerW == width {
 		return fill.answer
 	}
-	fill.answer, fill.answerSeq, fill.answerW = nil, a.oocSeq, width
-	first := len(a.oocLog) - int(min(a.oocSeq-fill.sentAt, uint64(len(a.oocLog))))
-	for i := first; i < len(a.oocLog); i++ {
-		if !a.oocFromServer[i] {
+	fill.answer, fill.answerSeq, fill.answerW = nil, seq, width
+	ooc := logs.OOC()
+	first := len(ooc) - int(min(seq-fill.sentAt, uint64(len(ooc))))
+	for i := first; i < len(ooc); i++ {
+		if !ooc[i].FromServer {
 			continue
 		}
-		for _, line := range strings.Split(strings.TrimPrefix(a.oocLog[i], a.oocSpeakers[i]+": "), "\n") {
+		for _, line := range strings.Split(strings.TrimPrefix(ooc[i].Text, ooc[i].Speaker+": "), "\n") {
 			left := commandAnswerCap - len(fill.answer)
 			if left <= 0 {
 				return fill.answer
@@ -398,10 +404,10 @@ func quickLine(command *courtroom.Command, form *courtroom.CommandForm, typed []
 
 // openLine fills a command in from the line of a quick command.
 func (a *App) openLine(fill *commandFill, line string) bool {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return false
 	}
-	command, form, typed := a.sess.ReadLine(line)
+	command, form, typed := a.activeState().sess.ReadLine(line)
 	if command == nil {
 		return false
 	}
@@ -427,7 +433,7 @@ var commandGroupColors = [...]string{"blue", "green", "red", "purple", "orange",
 // commandGroupColor is the color name of a group: that of its section.
 func (a *App) commandGroupColor(title string) string {
 	var sections []string
-	for _, group := range a.sess.CommandGroups {
+	for _, group := range a.activeState().sess.CommandGroups {
 		at := slices.Index(sections, group.Section)
 		if at < 0 {
 			at, sections = len(sections), append(sections, group.Section)
@@ -467,8 +473,8 @@ func matchCommand(command *courtroom.Command, search string) int {
 // foundCommands are the commands that fit a search, the best first.
 func (a *App) foundCommands(search string) []*courtroom.Command {
 	var found []*courtroom.Command
-	for i := range a.sess.Commands {
-		if command := &a.sess.Commands[i]; len(command.Forms) > 0 && matchCommand(command, search) >= 0 {
+	for i := range a.activeState().sess.Commands {
+		if command := &a.activeState().sess.Commands[i]; len(command.Forms) > 0 && matchCommand(command, search) >= 0 {
 			found = append(found, command)
 		}
 	}

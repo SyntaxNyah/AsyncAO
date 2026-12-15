@@ -236,8 +236,20 @@ in **Status**. Update Status in the same commit that completes a step.
         (`ui/musicplay.go`): the App-level `musicOwnerKey`/`musicOwner`, `musicTabDucked`, `musicAwait*` and
         `musicStartedAt` fields and the duck/await helpers are deleted, the policy owner is a tab (J2), the active
         tab's own track takes over (R20), and `render.Audio.MusicPosition` feeds plan seeks.
-  - [ ] Step 7: `internal/tab` (`Logs`/`Draft`/`Prompts`/`Handle`/`Send`), `ui.tabScreen` + `App.screens`, remove embedded
-        `*sessionState` and pointer-swapping passes; R44 state-ownership table in `internal/tabs` docs.
+  - [x] Step 7 — done: `ui.tabScreen` + capped `App.screens` are in with package tests; character-select,
+        log/chat-column and evidence/mod-CM/floating-box view state now live per tab, reset on a fresh session, and are
+        dropped on tab close. `tab.Logs`, `tab.Prompts`, `tab.Alerts`, `tab.Draft` and `tab.Handle`/`Send` (with
+        injected Transcript/ServerMemory/AlertRules) are extracted with package tests; the R44 state-ownership table is
+        in `internal/tabs/README.md`. `tab.Logs` is wired through the interim `sessionState.logs` bridge, `tab.Prompts`
+        through `sessionState.prompts`, and `tab.Draft` through `sessionState.draft` (composer boxes, echo, recall rings,
+        next-message choices, char/iniswap/side/showname, selected emote/pair offsets); `tabs.AlertSink` +
+        `DeliverAlerts` are wired into the UI alert path (per-packet `tab.Alerts` through connection dispatch, with a UI
+        sink for callword/mention and modcall effects, delivered once per packet), and the leftover friends-system code
+        is removed from the new `internal/tab`/`internal/tabs` models after the upstream removal. The UI send paths
+        (IC, OOC, PM, music, modcall) now go through `tab.Tab.Send*` via a small `tabForState` adapter, and the tab-side
+        event path uses the shared `tab.Tab` event adapter / rules snapshot. The remaining view, picker, modal, menu,
+        roster and court-extras state moved into `tabScreen`; `App` no longer embeds `*sessionState` (it resolves
+        `activeState()` from the active tab, a tab-less fallback or an explicit pinned/preview pass state).
   - [ ] Step 9: walk `STEP3B_BEHAVIOUR.md`, rerun R54–57 numbers (including real-client switch time/graphics memory),
         finish R40 goldens and `go test -race ./...`.
   - Notes from building: several blind-review passes fixed defects before commit; working tree clean; latest code

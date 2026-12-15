@@ -48,7 +48,7 @@ func (a *App) sceneExportFromPath(path string, kind exportKind) {
 		a.warnAt = time.Now()
 		return
 	}
-	// Resolve the origin an imported .demo streams from now, on the render thread: a.urls is render-thread only and the
+	// Resolve the origin an imported .demo streams from now, on the render thread: a.activeState().urls is render-thread only and the
 	// loader goroutine must not touch App.
 	origin := a.demoDefaultOrigin()
 	base := filepath.Base(path)

@@ -49,7 +49,7 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.screen = ScreenCourtroom
-	a.serverName = "AllocGate"
+	a.activeState().serverName = "AllocGate"
 	// Seed the layout scales exactly as the live app does (app.go: loadPrefs).
 	// testTabApp never runs that path, so vpPct/logPct/... default to Go's zero
 	// — a 0% viewport is 0×0, which collapses the whole right column (rcol.H=0)
@@ -80,8 +80,8 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 
 	// A minimal, quiescent session: no visible timers/clocks (they'd change text
 	// every frame), no players/areas panels that vary.
-	a.sess = &courtroom.Session{}
-	a.room = newRoomForTest(t)
+	a.activeState().sess = &courtroom.Session{}
+	a.activeState().room = newRoomForTest(t)
 
 	// Resident stage bases: upload a tiny texture for each so the draw is a pure
 	// touch — a miss would fire healScenery / keepSceneAssetsWarm, whose map
@@ -101,9 +101,9 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	}
 	// Drive a message and settle it so the stage has a real speaker, then make
 	// every base it references resident.
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", "settled line")})
-	a.room.SkipToIdle()
-	sc := &a.room.Scene
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", "settled line")})
+	a.activeState().room.SkipToIdle()
+	sc := &a.activeState().room.Scene
 	upload(sc.BackgroundBase)
 	upload(sc.DeskBase)
 	upload(sc.Speaker.Active)
@@ -117,14 +117,14 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	// font chain (bumping fontChainGen) and rebuild the wrap cache every frame,
 	// which is a legitimate one-off cost but not a SETTLED frame. A few short
 	// lines wrap to a handful of rows that fit the list at this geometry.
-	a.pushIC("Witch: settled line one", 0, "Witch")
-	a.pushIC("Judge: the court is now in session", 3, "Judge")
-	a.pushIC("Witch: a second settled line for the raster", 0, "Witch")
+	a.pushIC(a.activeState(), "Witch: settled line one", 0, false, -1, "Witch")
+	a.pushIC(a.activeState(), "Judge: the court is now in session", 3, false, -1, "Judge")
+	a.pushIC(a.activeState(), "Witch: a second settled line for the raster", 0, false, -1, "Witch")
 	// Caught-up-at-bottom is the faithful settled state — and it skips BOTH the
 	// "↓ N new" and "↓ Latest" pills, whose fmt.Sprintf / TextWidth would
 	// otherwise allocate every frame (that's a scrolled-up frame, not settled).
-	a.icStick = true
-	a.icReadMark = len(a.icLog)
+	a.activeScreen().icStick = true
+	a.logs().MarkICRead()
 	// The OOC scrollback too. Since v1.87.0 the OOC BOX is the default layout, so
 	// drawCleanRightColumn → drawOOCPanel is on the settled frame's critical path
 	// for a fresh install — but with an empty OOC log its per-line raster loop
@@ -315,7 +315,7 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	if !a.themeLay.valid || !a.toolboxThemeRectOn {
 		t.Fatal("the fixture did not reach the themed branch")
 	}
-	name := a.room.Scene.ShownameText
+	name := a.activeState().room.Scene.ShownameText
 	if name == "" {
 		t.Fatal("the fixture has no showname on screen — the alignment path would not run")
 	}

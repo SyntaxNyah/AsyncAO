@@ -11,18 +11,18 @@ import (
 // live courtroom, and not shadowed by a blocking popup.
 func TestExtrasBoxVisibility(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 
 	a.showWidgets = true
 	if !(a.showWidgets && a.extrasSurfaceLive()) {
 		t.Fatal("open box in a live courtroom must be visible")
 	}
-	a.showJukebox = true // a blocking courtroom popup (showEvid is non-blocking now, #5)
+	a.activeScreen().showJukebox = true // a blocking courtroom popup (showEvid is non-blocking now, #5)
 	if a.showWidgets && a.extrasSurfaceLive() {
 		t.Error("a blocking popup must hide the box (it reappears when that closes)")
 	}
-	a.showJukebox = false
+	a.activeScreen().showJukebox = false
 	a.showWidgets = false
 	if a.showWidgets && a.extrasSurfaceLive() {
 		t.Error("a closed box must not be visible")
@@ -34,8 +34,8 @@ func TestExtrasBoxVisibility(t *testing.T) {
 // don't leak through, but the courtroom stays live everywhere else.
 func TestBoxFencesPointer(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
 	r := a.extrasBoxRect(w, h)
@@ -60,8 +60,8 @@ func TestBoxFencesPointer(t *testing.T) {
 // and release ends the drag.
 func TestExtrasDrag(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
 	r0 := a.extrasBoxRect(w, h)
@@ -168,8 +168,8 @@ func TestExtrasReattach(t *testing.T) {
 // regardless of position, and the cursor clear of every box does not.
 func TestBoxFencesPointerDetached(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
@@ -198,8 +198,8 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 // the closed main box does not.
 func TestExtrasDetachedPersistsClosed(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
 	a.showWidgets = false // main box CLOSED
@@ -225,8 +225,8 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 // and a release ends it.
 func TestExtrasResize(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
 	r := a.extrasBoxRect(w, h)
@@ -266,8 +266,8 @@ func TestExtrasResize(t *testing.T) {
 // minimum, and release ends it.
 func TestDetachedResize(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 500, y: 300}}
 	r := a.detachedBoxRect(0, w, h)

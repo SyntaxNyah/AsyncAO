@@ -13,7 +13,7 @@ func stageTwoTabs(t *testing.T) (*App, func()) {
 	t.Helper()
 	a, cleanup := stageFrameDrivenApp(t)
 	a.tabs = []*courtTab{
-		{state: a.sessionState},
+		{state: a.activeState()},
 		{state: &sessionState{serverName: "Second", serverKey: "wss://second", sess: courtroom.NewOfflineSession("Maya")}},
 	}
 	a.activeTab = 0
@@ -30,7 +30,7 @@ func tabRoomLine(char string) *protocol.ChatMessage {
 func TestABackgroundTabKeepsItsRoom(t *testing.T) {
 	a, cleanup := stageTwoTabs(t)
 	defer cleanup()
-	room := a.room
+	room := a.activeState().room
 
 	a.activateTab(1)
 	if a.tabs[0].state.room != room || room.View() != courtroom.ViewHidden {
@@ -40,7 +40,7 @@ func TestABackgroundTabKeepsItsRoom(t *testing.T) {
 	deliverBehind(a, a.tabs[0], courtroom.Event{Kind: courtroom.EventMessage, Message: tabRoomLine("Edgeworth")})
 
 	a.activateTab(0)
-	if a.room != room {
+	if a.activeState().room != room {
 		t.Fatal("coming back built a new room")
 	}
 	if room.View() != courtroom.ViewAudible || a.screen != ScreenCourtroom {
@@ -56,9 +56,9 @@ func TestABackgroundTabKeepsItsRoom(t *testing.T) {
 func TestABackgroundRoomSkipsItsOwnIgnoredSpeakers(t *testing.T) {
 	a, cleanup := stageTwoTabs(t)
 	defer cleanup()
-	a.serverKey = "wss://first"
+	a.activeState().serverKey = "wss://first"
 	a.d.Prefs.SetServerIgnored("wss://first", []string{"Edgeworth"})
-	room := a.room
+	room := a.activeState().room
 	a.activateTab(1)
 	deliverBehind(a, a.tabs[0], courtroom.Event{Kind: courtroom.EventMessage, Message: tabRoomLine("Edgeworth")})
 	a.activateTab(0)
@@ -71,7 +71,7 @@ func TestABackgroundRoomSkipsItsOwnIgnoredSpeakers(t *testing.T) {
 func TestThePinnedWindowUsesTheTabsOwnRoom(t *testing.T) {
 	a, cleanup := stageTwoTabs(t)
 	defer cleanup()
-	room := a.room
+	room := a.activeState().room
 	a.activateTab(1)
 
 	a.pinToSplit(a.tabs[0])

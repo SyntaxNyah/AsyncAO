@@ -108,19 +108,19 @@ func eggSceneText(sc *scene.Scene) string {
 
 // refreshEggKind rescans only when text differs from the last-scanned message, reporting whether it rescanned.
 func (a *App) refreshEggKind(text string) (scanned bool) {
-	if text == a.eggMsg {
+	if text == a.activeScreen().eggMsg {
 		return false
 	}
-	a.eggMsg = text
-	a.eggKind = creatorEgg(text)
+	a.activeScreen().eggMsg = text
+	a.activeScreen().eggKind = creatorEgg(text)
 	return true
 }
 
 // drawChatEgg is the egg entry point for both chatbox draw paths; call after the skin and border have drawn.
 func (a *App) drawChatEgg(box sdl.Rect, text string) {
 	a.refreshEggKind(text)
-	if a.eggKind != eggNone && a.d.Prefs.Load().ScreenEffects && !a.d.Prefs.Load().ReduceMotionOn {
-		a.drawCreatorEgg(box, a.eggKind)
+	if a.activeScreen().eggKind != eggNone && a.d.Prefs.Load().ScreenEffects && !a.d.Prefs.Load().ReduceMotionOn {
+		a.drawCreatorEgg(box, a.activeScreen().eggKind)
 		a.NoteAnimating()
 	}
 }
@@ -232,11 +232,11 @@ func (a *App) drawCreatorEgg(box sdl.Rect, kind uint8) {
 // It refreshes detection itself: drawChatOverlay returns early on a blankpost, which would keep the old kind.
 func (a *App) drawStageEgg(vp sdl.Rect, sc *scene.Scene) {
 	a.refreshEggKind(eggSceneText(sc))
-	if !eggDrawsOnStage(a.eggKind) || !a.d.Prefs.Load().ScreenEffects || a.d.Prefs.Load().ReduceMotionOn {
+	if !eggDrawsOnStage(a.activeScreen().eggKind) || !a.d.Prefs.Load().ScreenEffects || a.d.Prefs.Load().ReduceMotionOn {
 		return
 	}
 	t := a.d.Viewport.AnimClock().Seconds()
-	switch a.eggKind {
+	switch a.activeScreen().eggKind {
 	case eggScatter:
 		a.drawEggPetals(vp, t)
 	case eggCrystal:

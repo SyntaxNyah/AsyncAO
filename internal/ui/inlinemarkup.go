@@ -24,13 +24,13 @@ func insertRunesAt(s string, at int, code string) string {
 // inserted runes. If the IC field isn't focused it appends.
 func (a *App) insertICInline(code string) {
 	c := a.ctx
-	rc := utf8.RuneCountInString(a.icInput)
+	rc := utf8.RuneCountInString(a.draftRef().IC)
 	if c.focusID != icFieldID || c.caret < 0 || c.caret > rc {
-		a.icInput += code
+		a.draftRef().IC += code
 		a.ctx.FocusField(icFieldID)
 		return
 	}
-	a.icInput = insertRunesAt(a.icInput, c.caret, code)
+	a.draftRef().IC = insertRunesAt(a.draftRef().IC, c.caret, code)
 	c.selAnchor = -1 // the spliced code is not selected; the caret follows it
 	c.caret += utf8.RuneCountInString(code)
 }

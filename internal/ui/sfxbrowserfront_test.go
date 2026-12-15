@@ -10,8 +10,8 @@ import (
 // Jukebox do; the box comes back when it closes (#32).
 func TestSfxBrowserHidesTheExtrasBox(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
 
 	a.toggleSfxBrowser()

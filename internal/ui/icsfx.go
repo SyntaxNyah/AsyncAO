@@ -23,7 +23,7 @@ const icSilentSFX = "1"
 //	:2102-2104  a custom SFX or any dropdown row other than "Default" overrides
 //	            f_sfx REGARDLESS of Pre.
 //
-// pre is our ui_pre (App.icPreanim); pickIdx/picks are the IC-bar picker, whose index 0 (sfxAutoLabel) is AO2's
+// pre is our ui_pre (the draft's ICPreanim); pickIdx/picks are the IC-bar picker, whose index 0 (sfxAutoLabel) is AO2's
 // "Default" row, answered with the emote's own sfx name (:5679-5683).
 // The emote_mod to PREANIM promotion at :2107-2115 is not part of this rule; see sfxIdlePromotion.
 func outgoingSFXName(emote *courtroom.Emote, pre bool, pickIdx int, picks []string) string {
@@ -72,9 +72,9 @@ func sfxIdlePromotion(mod, pickIdx int, sfxOnIdle, prezoom bool) (int, bool) {
 // The bounce is canon: on_sfx_dropdown_changed is `custom_sfx = ""; focus_ic_input();` (courtroom.cpp:5498-5505).
 // next is trusted only as an index: out-of-range rows land the choice without an audition.
 func (a *App) applySFXPick(next int) {
-	a.sfxChoiceIdx = next
-	if next > 0 && next < len(a.sfxChoices) {
-		a.d.Audio.PlaySFX(a.urls.SFX(a.sfxChoices[next]), 0) // preview the picked sound
+	a.draftRef().SFXChoice = next
+	if next > 0 && next < len(a.activeScreen().sfxChoices) {
+		a.d.Audio.PlaySFX(a.activeState().urls.SFX(a.activeScreen().sfxChoices[next]), 0) // preview the picked sound
 	}
 	a.bounceFocusToIC() // courtroom.cpp:5501
 }

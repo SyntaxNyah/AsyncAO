@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AsyncAO architecture — current vs target</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel-2: #1e2230; --line: #2a3040;
+    --text: #e6e9f2; --dim: #98a2b8; --green: #43c07c; --blue: #5aa7ff;
+    --amber: #e5a93d; --red: #e06a7a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 15% -10%, #1b2233 0%, var(--bg) 55%);
+    color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 28px 22px 60px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 27px; letter-spacing: .2px; }
+  .sub { color: var(--dim); margin-top: 6px; }
+  .head-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 4px 10px; color: var(--dim); font-size: 12px; }
+  .pill strong { color: var(--text); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 14px 0 20px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--dim); font-size: 12.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 24px; height: 10px; border-radius: 4px; display: inline-block; }
+  .sw-green { background: rgba(67,192,124,.18); border: 1px solid var(--green); }
+  .sw-blue { background: rgba(90,167,255,.16); border: 1px solid var(--blue); }
+  .sw-amber { background: rgba(229,169,61,.16); border: 1px dashed var(--amber); }
+  .sw-grey { background: rgba(152,162,184,.10); border: 1px dotted var(--dim); }
+  .sw-red { background: rgba(224,106,122,.14); border: 1px solid var(--red); }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 1100px) { .compare { grid-template-columns: 1fr; } }
+  .diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .diagram h2 { margin: 0 0 2px; font-size: 18px; }
+  .diagram .caption { color: var(--dim); font-size: 12.5px; margin-bottom: 14px; }
+  .target h2 { color: #cfe5ff; }
+  .current h2 { color: #d8ffe9; }
+  .tier { display: flex; flex-direction: column; gap: 8px; margin-bottom: 2px; }
+  .arrow { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--dim); font-size: 11.5px; padding: 3px 0; }
+  .arrow::before, .arrow::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 640px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+  .card h3 { margin: 0 0 5px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .card p { margin: 0; color: var(--dim); font-size: 12.5px; }
+  .card ul { margin: 7px 0 0; padding-left: 17px; color: var(--dim); font-size: 12px; }
+  .card li { margin: 2px 0; }
+  .card code { color: #d6e4ff; font-family: Consolas, "Cascadia Code", monospace; font-size: 11.5px; }
+  .tag { font-size: 10px; letter-spacing: .4px; text-transform: uppercase; border-radius: 999px; padding: 2px 7px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  .card.ok { border-color: rgba(67,192,124,.55); }
+  .tag.ok { color: var(--green); border-color: rgba(67,192,124,.55); background: rgba(67,192,124,.08); }
+  .card.blue { border-color: rgba(90,167,255,.55); }
+  .tag.blue { color: var(--blue); border-color: rgba(90,167,255,.55); background: rgba(90,167,255,.08); }
+  .card.bridge { border-style: dashed; border-color: rgba(229,169,61,.65); background: rgba(229,169,61,.05); }
+  .tag.bridge { color: var(--amber); border-color: rgba(229,169,61,.65); background: rgba(229,169,61,.08); }
+  .card.unwired { border-style: dashed; border-color: rgba(152,162,184,.55); }
+  .tag.unwired { color: var(--dim); }
+  .card.pending { border-style: dotted; border-color: rgba(224,106,122,.55); background: rgba(224,106,122,.04); }
+  .tag.pending { color: var(--red); border-color: rgba(224,106,122,.55); }
+  .card.target { border-style: dotted; border-color: rgba(152,162,184,.55); background: rgba(152,162,184,.03); }
+  .mini { font-size: 11.5px; color: var(--dim); margin-top: 6px; }
+  .callout { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(90,167,255,.07); border: 1px solid rgba(90,167,255,.25); color: #bcd6ff; font-size: 12px; }
+  .callout.warn { background: rgba(229,169,61,.07); border-color: rgba(229,169,61,.3); color: #f0d59a; }
+  .section { margin-top: 26px; }
+  .section > h2 { font-size: 19px; margin: 0 0 4px; }
+  .section > .caption { color: var(--dim); font-size: 12.5px; margin-bottom: 12px; }
+  .delta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .delta-grid { grid-template-columns: 1fr; } }
+  .delta { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .delta h3 { margin: 0 0 8px; font-size: 15px; }
+  .delta ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 12.5px; }
+  .delta li { margin: 4px 0; }
+  .delta code { color: #d6e4ff; font-family: Consolas, "Cascadia Code", monospace; font-size: 11.5px; }
+  .delta.done { border-color: rgba(67,192,124,.45); }
+  .delta.bridge { border-color: rgba(229,169,61,.5); }
+  .delta.next { border-color: rgba(224,106,122,.45); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 12.5px; }
+  th { text-align: left; color: var(--dim); font-weight: 600; padding: 9px 10px; border-bottom: 1px solid var(--line); background: #1b202c; }
+  td { padding: 9px 10px; border-bottom: 1px solid rgba(42,48,64,.7); vertical-align: top; color: var(--text); }
+  tr:last-child td { border-bottom: 0; }
+  td.dim { color: var(--dim); }
+  td code { color: #d6e4ff; font-family: Consolas, "Cascadia Code", monospace; font-size: 11.5px; }
+  .yes { color: var(--green); } .partial { color: var(--amber); } .no { color: var(--red); }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
+  .stepbox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .stepbox h3 { margin: 0 0 8px; font-size: 15px; }
+  .check { list-style: none; padding: 0; margin: 0; font-size: 12.5px; color: var(--dim); }
+  .check li { padding: 3px 0 3px 22px; position: relative; }
+  .check li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-weight: 700; }
+  .check li.todo::before { content: "○"; color: var(--dim); }
+  code { font-family: Consolas, "Cascadia Code", monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>AsyncAO architecture — current vs target</h1>
+      <div class="sub">Step 3b restructuring · snapshot at <code>383f2018</code> (Step 6 done; Step 7 waves 1–3 landed)</div>
+    </div>
+    <div class="head-right">
+      <span class="pill"><strong>Step 6</strong> complete</span>
+      <span class="pill"><strong>Step 7</strong> in progress</span>
+      <span class="pill"><strong>Full race suite</strong> green</span>
+    </div>
+  </header>
+  <div class="legend">
+    <span><i class="swatch sw-green"></i> in place / stable</span>
+    <span><i class="swatch sw-blue"></i> in use, still evolving</span>
+    <span><i class="swatch sw-amber"></i> temporary bridge</span>
+    <span><i class="swatch sw-grey"></i> pure model extracted, not wired yet</span>
+    <span><i class="swatch sw-red"></i> target not built yet</span>
+  </div>
+
+  <div class="compare">
+    <!-- ================= CURRENT ================= -->
+    <section class="diagram current">
+      <h2>What we have now · <code>383f2018</code></h2>
+      <div class="caption">Step 6 landed; Step 7 has extracted models/view state but the UI still runs through the Step 6 bridge.</div>
+
+      <div class="tier">
+        <div class="card ok"><h3>cmd/asyncao <span class="tag ok">in place</span></h3>
+          <p>Single composition root: flags, host startup, locked main loop, <code>App.Frame</code> / <code>App.Background</code>.</p>
+        </div>
+      </div>
+      <div class="arrow">imports ↓</div>
+
+      <div class="tier">
+        <div class="card blue"><h3>internal/ui — App <span class="tag blue">in use / evolving</span></h3>
+          <ul>
+            <li><b>Still embeds <code>*sessionState</code></b> (a large per-session state bag) and swaps it on tab/pin/preview passes.</li>
+            <li><code>a.tabs []*courtTab</code> is the UI's tab view; <code>ui/tabset.go</code> syncs it into <code>tabs.Set</code> (<code>Sync</code>, <code>Pump</code>, <code>Move</code>, <code>Pin/Unpin</code>).</li>
+            <li><code>App.screens map[tab.ID]*tabScreen</code> owns character-select, log/chat-column and evidence/mod-CM/floating-box view state.</li>
+            <li><code>handleTabEvent</code> / <code>handleSessionEvents</code> still split event handling; <code>courtTab.logs</code> (via <code>sessionState.logs</code> bridge) owns <code>tab.Logs</code>.</li>
+            <li><code>musicplay.go</code> applies <code>tabs.Music</code> plans; <code>render.StageView</code> + <code>ui.pane</code> own stage graphics.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="arrow">imports ↓</div>
+
+      <div class="grid3">
+        <div class="card bridge"><h3>internal/tabs <span class="tag bridge">partly wired</span></h3>
+          <ul>
+            <li><code>Set</code>: order, active history, limit, <code>Open/Full</code>, <code>Sync</code>, <code>Pump</code>/<code>DialFinished</code>, <code>Move</code>, <code>Pin/Unpin</code>, <code>ClosesWith/Close</code>, <code>Advance</code>.</li>
+            <li><code>Music</code>: owner tab, across-tabs rules, paused tracks/resume, one <code>MusicPlan</code> per decision.</li>
+            <li>UI uses Pump/Sync/Move/Pin/Open; <code>Advance</code> and close paths still have UI-side loops.</li>
+          </ul>
+        </div>
+        <div class="card bridge"><h3>internal/tab <span class="tag bridge">models / bridge</span></h3>
+          <ul>
+            <li><code>Tab</code>: minimal identity/status/session-room shell.</li>
+            <li><code>Logs</code>: extracted + wired via <code>courtTab.logs</code> / <code>sessionState.logs</code> bridge.</li>
+            <li><code>Draft</code>, <code>Prompts</code>, <code>Alerts</code>: pure models with tests, <b>not wired yet</b>.</li>
+            <li><code>Handle</code> / <code>Send</code>: not built yet.</li>
+          </ul>
+        </div>
+        <div class="card ok"><h3>internal/render <span class="tag ok">in place</span></h3>
+          <ul>
+            <li><code>StageView</code> + <code>Audio</code> (one sound device, music channel, <code>MusicPosition</code>).</li>
+            <li>Imports <code>scene</code>, <b>not</b> <code>courtroom</code> or <code>tab</code>; SDL reached through <code>sdl/ttf/mix</code>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="arrow">imports / reads ↓</div>
+
+      <div class="grid3">
+        <div class="card ok"><h3>internal/connection <span class="tag ok">in place</span></h3>
+          <p>One socket: ordered players/IDs, AP admission/refusals/replay, login auth/mute, status, reconnect policy. Driven by UI dials through <code>Set.Pump</code>.</p>
+        </div>
+        <div class="card blue"><h3>internal/courtroom <span class="tag blue">in use</span></h3>
+          <p>One player's message lifecycle → <code>scene.Scene</code>; <code>SetView</code>, <code>Apply(scene.Feedback)</code>, <code>Session</code>. Active room still calls <code>AudioSink.PlayMusic</code> via the shared audio sink.</p>
+        </div>
+        <div class="card ok"><h3>internal/scene <span class="tag ok">in place</span></h3>
+          <p>Plain stage data + <code>Feedback</code>, sprite layers, scaling/style, text effects; read by courtroom, render and ui.</p>
+        </div>
+      </div>
+      <div class="arrow">shared lower libraries ↓</div>
+      <div class="card"><h3>Lower layers <span class="tag ok">stable</span></h3>
+        <p><code>protocol</code> · <code>config</code> · <code>theme</code> · <code>assets</code> · <code>media</code> · <code>network</code> · <code>netproxy</code> · <code>helper</code> · <code>cache</code> · <code>platform</code> · <code>audio</code> · <code>sound</code> · <code>saver</code> · <code>safepath</code> · <code>metrics</code> · <code>presence</code> · <code>update</code> · <code>archive</code> · <code>logbrowser</code></p>
+      </div>
+      <div class="callout warn"><b>What is still temporary here:</b> <code>ui.sessionState</code> + pointer swaps; <code>courtTab</code> still carries tab identity/chip fields and the <code>sessionState.logs</code> pointer; <code>Draft/Prompts/Alerts</code> are unwired; <code>tabs.Set</code> is synchronized from the UI's <code>a.tabs</code> slice rather than owning it directly.</div>
+    </section>
+
+    <!-- ================= TARGET ================= -->
+    <section class="diagram target">
+      <h2>Target architecture · Step 3b end state</h2>
+      <div class="caption">One session per tab, one scene value, no state copied between tabs or kept in two places.</div>
+
+      <div class="tier">
+        <div class="card ok"><h3>cmd/asyncao <span class="tag ok">composition root</span></h3>
+          <p>Flags, host startup, locked SDL main loop, frame scheduler, window/events; builds the one <code>App</code>.</p>
+        </div>
+      </div>
+      <div class="arrow">imports ↓</div>
+
+      <div class="tier">
+        <div class="card target"><h3>internal/ui — App <span class="tag pending">app-wide only</span></h3>
+          <ul>
+            <li>No embedded session and no “current session” field; draw functions take <code>(t *tab.Tab, ts *tabScreen, p *pane)</code>.</li>
+            <li><code>App</code>: settings, lobby, theme, window, menus, <code>tabs.Set</code>, pane registry, <code>App.screens map[tab.ID]*tabScreen</code> (capped by <code>tabs.MaxTabs</code>).</li>
+            <li>Implements <code>tabs.AlertSink</code>; HDID derived here and handed to <code>connection.Dial</code>.</li>
+            <li>Panes own every graphics cache: <code>StageView</code>, chat raster/glyphs, texture pages, wrap caches — none on a background tab.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="arrow">imports ↓</div>
+
+      <div class="grid3">
+        <div class="card target"><h3>internal/tabs <span class="tag pending">target</span></h3>
+          <ul>
+            <li><code>Set</code>: ordered tabs, active, pinned, limit, history, <code>Open/AddPlayer/Activate/Pin/Unpin/Swap/Move/Close/ClosesWith</code>, <code>Pump(now)</code>, <code>Advance(dt)</code>.</li>
+            <li><code>Music</code>: owner is a tab, across-tabs rules, paused tracks, one <code>MusicPlan</code> per change.</li>
+            <li><code>AlertSink</code> interface; alerts collapsed once per packet per connection (RJ3).</li>
+          </ul>
+        </div>
+        <div class="card target"><h3>internal/tab <span class="tag pending">target</span></h3>
+          <ul>
+            <li><code>Tab</code>: <code>Session</code>, <code>Room</code>, <code>Logs</code>, <code>Draft</code>, <code>Prompts</code>, <code>Status</code>, <code>Name</code>, <code>Colour</code>, <code>CustomLabel</code>, connection/player ID.</li>
+            <li><code>Tab.Handle(packet, onScreen, *Alerts)</code>: one message path for logs, transcript, unread, alerts.</li>
+            <li><code>Tab.Send…</code>: IC/OOC/PM/music/modcall built from <code>Draft</code>.</li>
+            <li>Injected: <code>Transcript</code>, <code>ServerMemory</code>, <code>AlertRules</code>.</li>
+          </ul>
+        </div>
+        <div class="card ok"><h3>internal/render <span class="tag ok">SDL boundary</span></h3>
+          <ul>
+            <li><code>StageView.Draw(ren, *scene.Scene, layout) scene.Feedback</code> + chat box drawing for all six stage users.</li>
+            <li><code>Audio</code>: one sound device, sfx/blips/alerts and one music channel.</li>
+            <li>Reads <code>scene</code> only; never imports <code>courtroom</code> or <code>tab</code>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="arrow">imports / reads ↓</div>
+
+      <div class="grid3">
+        <div class="card ok"><h3>internal/connection <span class="tag ok">target</span></h3>
+          <p>One server connection: socket, address/name/HDID, ordered players &amp; stable IDs, pending AP, login/rights/mute, keepalive, <code>Status</code>, <code>Reconnect</code> policy, end reason.</p>
+        </div>
+        <div class="card ok"><h3>internal/courtroom <span class="tag ok">target</span></h3>
+          <p>One player's protocol state (<code>Session</code>) and message lifecycle → <code>scene.Scene</code>; <code>SetView(Hidden/Silent/Audible)</code>, <code>Apply(scene.Feedback)</code>. Knows nothing about connections, tabs or SDL.</p>
+        </div>
+        <div class="card ok"><h3>internal/scene · sound <span class="tag ok">target</span></h3>
+          <p>Plain stage value: sprites, positions, chat box, effects, <code>Feedback</code>, slide/scaling/style. <code>sound</code> is the shared Sound/NopSound/loop metadata seam.</p>
+        </div>
+      </div>
+      <div class="arrow">shared lower libraries ↓</div>
+      <div class="card"><h3>Lower layers <span class="tag ok">stable</span></h3>
+        <p><code>protocol</code> · <code>config</code> · <code>theme</code> · <code>assets</code> · <code>media</code> · <code>network</code> · <code>netproxy</code> · <code>helper</code> · <code>cache</code> · <code>platform</code> · <code>audio</code> · <code>sound</code> · <code>saver</code> · <code>safepath</code> · <code>metrics</code> · <code>presence</code> · <code>update</code> · <code>archive</code> · <code>logbrowser</code></p>
+      </div>
+      <div class="callout"><b>Import rule:</b> App layer → uikit, engine, config; feature → uikit, engine; uikit → render, theme, sdl; engine → engine + helper only. <code>render</code> and <code>scene</code> never know tabs or the message state machine.</div>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2>Delta: what moved, what is bridged, what is next</h2>
+    <div class="caption">Current tree at <code>383f2018</code> compared with the Step 3b target above.</div>
+    <div class="delta-grid">
+      <div class="delta done">
+        <h3>In place</h3>
+        <ul>
+          <li><code>internal/connection</code>: one socket, players/IDs, AP admission + replay, login/auth/mute, <code>Status</code>, reconnect policy, <code>SetAutoReconnect</code>.</li>
+          <li><code>internal/tabs.Set</code> + <code>Music</code>: open/limit/full, sync, pump + <code>DialFinished</code>, order/pin, owner-tab music plans and resume positions.</li>
+          <li><code>internal/render.StageView</code> / <code>Audio</code> / <code>MusicPosition</code>; <code>scene</code> + <code>sound</code>; <code>ui.pane</code> graphics ownership.</li>
+          <li><code>internal/tab.Logs</code> wired per tab via <code>courtTab.logs</code>.</li>
+          <li>Step 6 completed: connection-driven reconnect, tab chips/colour/rename/close names, music-plan playback, tab-owned music owner.</li>
+        </ul>
+      </div>
+      <div class="delta bridge">
+        <h3>Bridges still standing</h3>
+        <ul>
+          <li><code>App</code> still embeds <code>*sessionState</code>; <code>parkActive</code> / <code>activateTab</code> / <code>resetSessionState</code> still swap state pointers.</li>
+          <li><code>a.tabs []*courtTab</code> is still the UI view; <code>ui/tabset.go</code> mirrors it into <code>tabs.Set</code> (<code>Sync</code>) instead of the set owning the list.</li>
+          <li><code>sessionState.logs</code> is a bridge pointer to <code>courtTab.logs</code> until <code>tab.Tab</code> owns <code>Logs</code>.</li>
+          <li><code>ui.handleTabEvent</code> / <code>handleSessionEvents</code> still split the event path; <code>musicplay.go</code> applies <code>tabs.Music</code> plans to <code>render.Audio</code>.</li>
+        </ul>
+      </div>
+      <div class="delta next">
+        <h3>Next (Step 7 finish)</h3>
+        <ul>
+          <li>Wire <code>tab.Draft</code>, <code>tab.Prompts</code>, <code>tab.Alerts</code> into tabs/event handling.</li>
+          <li>Build <code>tab.Handle</code> + <code>tab.Send…</code>; move remaining per-tab input/Draft state off <code>sessionState</code>.</li>
+          <li>Move remaining <code>sessionState</code> view/input fields into <code>tabScreen</code>/<code>Draft</code>; re-home app-wide stragglers.</li>
+          <li>Draw signatures to <code>(t *tab.Tab, ts *tabScreen, p *pane)</code>, remove <code>*sessionState</code> embedding and pointer-swapping passes.</li>
+          <li>Wire remaining <code>tabs.Set</code> operations (<code>Advance</code>, close/history paths) and finish Step 9 behaviour + benchmark pass.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>State ownership matrix</h2>
+    <div class="caption">R44 source of truth lives in <code>internal/tabs/README.md</code>; this is the current migration status of each row.</div>
+    <table>
+      <thead>
+        <tr><th>State</th><th>Target owner</th><th>Current status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Socket, keepalive, reconnect attempts, end reason</td><td><code>connection.Connection</code></td><td class="yes">In place</td></tr>
+        <tr><td>Players on connection, pending AP, login/rights/mute, HDID</td><td><code>connection.Connection</code></td><td class="yes">In place</td></tr>
+        <tr><td>Session state (chars, areas, music list, roster, evidence, timers, track)</td><td><code>tab.Tab.Session</code> (<code>courtroom.Session</code>)</td><td class="partial">Interim: <code>sessionState</code> + <code>courtTab.state</code></td></tr>
+        <tr><td>Stage (<code>scene.Scene</code>) and message queue</td><td><code>tab.Tab.Room</code> (<code>courtroom.Courtroom</code>)</td><td class="partial">Lives with tab via <code>sessionState.room</code>/<code>courtTab</code></td></tr>
+        <tr><td>IC/OOC/PM/area logs, unread, read mark, transcript</td><td><code>tab.Tab.Logs</code></td><td class="partial"><code>tab.Logs</code> wired via <code>courtTab.logs</code>; unread still on <code>courtTab</code>, transcript in ui</td></tr>
+        <tr><td>Drafts, sent history, next-message choices, char/iniswap/pos/emote</td><td><code>tab.Tab.Draft</code></td><td class="partial">Pure <code>tab.Draft</code> + tests; UI still uses <code>sessionState</code></td></tr>
+        <tr><td>Login/password prompt and input</td><td><code>tab.Tab.Prompts</code></td><td class="partial">Pure <code>tab.Prompts</code> + tests; UI still uses <code>login*</code> fields</td></tr>
+        <tr><td>Panels open, scrolls, floating boxes, A/M list toggle</td><td><code>ui.tabScreen</code> in <code>App.screens</code></td><td class="partial">3 clusters moved (char select, log/chat, evidence/mod-CM/floating); rest pending</td></tr>
+        <tr><td>Chip colour, custom name</td><td><code>tab.Tab</code></td><td class="partial"><code>courtTab.color</code>/<code>customLabel</code> (migrated off server address)</td></tr>
+        <tr><td>Graphics: StageView, chat raster, texture pages, wrap caches</td><td><code>ui.pane</code> (main, pinned, tool stages)</td><td class="yes">In place</td></tr>
+        <tr><td>Music owner, paused tracks, music channel</td><td><code>tabs.Music</code> + <code>render.Audio</code></td><td class="yes">In place</td></tr>
+        <tr><td>Settings, friends, callwords, volumes, window, theme, media/texture caches, lobby, debug log</td><td><code>ui.App</code> + lower-layer stores</td><td class="yes">In place</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Work landed on this branch</h2>
+    <div class="caption">Greens are verified by the full <code>go test -race -count=1 ./...</code> run (exit 0 at this snapshot).</div>
+    <div class="steps">
+      <div class="stepbox">
+        <h3>Step 6 — complete</h3>
+        <ul class="check">
+          <li><code>internal/connection</code>: socket/players/AP/login/status/reconnect; pending AP replay; active room through reconnect; refused added-player tab as dead chip.</li>
+          <li>Connection-driven reconnect; legacy <code>autoReconnectAt/Tries</code> retired; <code>Connection.SetAutoReconnect</code>.</li>
+          <li>Tab chips: character + area labels, per-tab colour, reconnecting state, close names, Shift+click rename modal.</li>
+          <li><code>tabs.Music</code> plans drive playback; owner is a tab; active-tab takeover; resumed track keeps logical position.</li>
+          <li><code>tabs.Set</code> bridge: <code>Sync</code>, <code>Pump</code>/<code>DialFinished</code>, <code>Open/Full</code>, <code>Move</code>, <code>Pin/Unpin</code>, history.</li>
+        </ul>
+      </div>
+      <div class="stepbox">
+        <h3>Step 7 — waves 1–3 landed</h3>
+        <ul class="check">
+          <li><code>tab.Logs</code> pure type + tests; now wired per <code>courtTab</code> through the interim <code>sessionState.logs</code> pointer.</li>
+          <li><code>tab.Draft</code>, <code>tab.Prompts</code>, <code>tab.Alerts</code> pure models + behavioural tests.</li>
+          <li><code>ui.tabScreen</code> + capped <code>App.screens</code>; char-select, log/chat-column, evidence/mod-CM/floating-box state moved off <code>sessionState</code>.</li>
+          <li>R44 state-ownership table in <code>internal/tabs/README.md</code>.</li>
+          <li class="todo">Next: <code>tab.Handle</code>/<code>tab.Send</code>, wire Draft/Prompts/Alerts, remaining <code>sessionState</code> fields, remove embedded <code>*sessionState</code> and pointer swaps.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
+
+

@@ -13,7 +13,7 @@ func (a *App) fireAutoConnect() {
 		return
 	}
 	a.autoConnectPending = false
-	if a.sess != nil || a.lastConnURL != "" {
+	if a.activeState().sess != nil || a.lastConnURL != "" {
 		return // a tab restore (or anything) already started connecting
 	}
 	if name, url := a.d.Prefs.Load().LastServer(); url != "" {
@@ -23,7 +23,7 @@ func (a *App) fireAutoConnect() {
 
 // quickConnect dials the saved last server now (the quick-connect keybind).
 func (a *App) quickConnect() {
-	if a.sess != nil {
+	if a.activeState().sess != nil {
 		a.warnLine = "Already connected — Disconnect first."
 		a.warnAt = time.Now()
 		return

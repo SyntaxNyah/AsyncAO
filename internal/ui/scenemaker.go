@@ -161,10 +161,10 @@ func (a *App) openSceneMaker(rec *sceneRecording, name string) {
 
 // newScene opens the maker on a fresh one-line scene seeded with the connected server's origin and current character.
 func (a *App) newScene() {
-	origin := a.urls.Origin() // the connected server's asset base, "" when offline
+	origin := a.activeState().urls.Origin() // the connected server's asset base, "" when offline
 	bg := ""
-	if a.sess != nil {
-		bg = a.sess.Background // seed the live background so Preview lands on a real scene (with a desk), not a character floating on black
+	if a.activeState().sess != nil {
+		bg = a.activeState().sess.Background // seed the live background so Preview lands on a real scene (with a desk), not a character floating on black
 	}
 	rec := &sceneRecording{
 		Version: recordingVersion,
@@ -1006,13 +1006,13 @@ func (a *App) drawMakerList(x, y, w, h int32) {
 // click-to-fill chips. Hidden when offline or empty. Returns the new y (== y when hidden). Alloc-free fold match.
 func (a *App) drawCharSuggestions(x, y, leftX, availW int32, m *protocol.ChatMessage) int32 {
 	typed := strings.TrimSpace(m.CharName)
-	if a.sess == nil || typed == "" {
+	if a.activeState().sess == nil || typed == "" {
 		return y
 	}
 	var buf [makerCharSuggest]string
 	n := 0
-	for i := 0; i < len(a.sess.Chars) && n < makerCharSuggest; i++ {
-		name := a.sess.Chars[i].Name
+	for i := 0; i < len(a.activeState().sess.Chars) && n < makerCharSuggest; i++ {
+		name := a.activeState().sess.Chars[i].Name
 		if strings.EqualFold(name, typed) {
 			continue // don't suggest the exact thing already typed
 		}
@@ -1024,17 +1024,17 @@ func (a *App) drawCharSuggestions(x, y, leftX, availW int32, m *protocol.ChatMes
 	return a.drawSuggestionChips(x, y, leftX, availW, buf[:n], &m.CharName)
 }
 
-// drawBgSuggestions is drawCharSuggestions for backgrounds, from the server's discovered list (a.bgPick.server).
+// drawBgSuggestions is drawCharSuggestions for backgrounds, from the server's discovered list (a.activeScreen().bgPick.server).
 // Free text stays for names a host's autoindex does not list.
 func (a *App) drawBgSuggestions(x, y, leftX, availW int32, target *string) int32 {
 	typed := strings.TrimSpace(*target)
-	if typed == "" || len(a.bgPick.server) == 0 {
+	if typed == "" || len(a.activeScreen().bgPick.server) == 0 {
 		return y
 	}
 	var buf [makerCharSuggest]string
 	n := 0
-	for i := 0; i < len(a.bgPick.server) && n < makerCharSuggest; i++ {
-		name := a.bgPick.server[i]
+	for i := 0; i < len(a.activeScreen().bgPick.server) && n < makerCharSuggest; i++ {
+		name := a.activeScreen().bgPick.server[i]
 		if strings.EqualFold(name, typed) {
 			continue
 		}

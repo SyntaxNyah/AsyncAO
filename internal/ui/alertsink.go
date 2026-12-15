@@ -1,0 +1,39 @@
+package ui
+
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
+)
+
+// App is the tabs.AlertSink: one packet's collapsed alerts are played here after routing.
+var _ tabs.AlertSink = (*App)(nil)
+
+// Alert plays the UI effect for one collapsed alert kind. Friend alerts were removed upstream, so any unknown or
+// friend kind is a no-op.
+func (a *App) Alert(kind tabs.AlertKind, server, character, text string) {
+	switch kind {
+	case tabs.AlertCallword:
+		a.playCallwordAlert(false, text)
+	case tabs.AlertMention:
+		a.playCallwordAlert(true, text)
+	case tabs.AlertModcall:
+		a.signalModcall(server, text)
+	}
+}
+
+// SaveModcallClip saves one mod call's recent IC context using the UI clip writer.
+func (a *App) SaveModcallClip(server, character, notice string, clip []string) {
+	a.autoClipModcall(server, clip, notice)
+}
+
+// deliverAlertsForState delivers a single tab's collected alerts, naming its server and character.
+func (a *App) deliverAlertsForState(s *sessionState, alerts *tab.Alerts) {
+	if s == nil {
+		return
+	}
+	server := s.serverName
+	if server == "" && s.conn != nil {
+		server = s.conn.Name()
+	}
+	tabs.DeliverAlerts(a, server, sessionCharName(s), alerts)
+}

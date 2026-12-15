@@ -34,9 +34,9 @@ func TestEmotePageArrowsHideAtTheEnds(t *testing.T) {
 	a := testTabApp(t)
 	a.ctx = ctx
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.EmoteButtonImages = false }) // text cells need no texture store
-	a.emotes = make([]courtroom.Emote, emoteCount)
-	for i := range a.emotes {
-		a.emotes[i].Comment = "emote"
+	a.activeScreen().emotes = make([]courtroom.Emote, emoteCount)
+	for i := range a.activeScreen().emotes {
+		a.activeScreen().emotes[i].Comment = "emote"
 	}
 	ctx.mouseX, ctx.mouseY = -targetW, -targetH
 	grid := sdl.Rect{W: targetW, H: targetH}

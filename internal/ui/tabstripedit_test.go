@@ -436,11 +436,11 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 		t.Run(editor, func(t *testing.T) {
 			base := func() *App {
 				a := testTabApp(t)
-				a.tabs = []*courtTab{{state: a.sessionState}}
+				a.tabs = []*courtTab{{state: a.activeState()}}
 				a.activeTab = 0
 				a.screen = ScreenCourtroom
-				a.room = newRoomForTest(t)
-				a.sess = &courtroom.Session{}
+				a.activeState().room = newRoomForTest(t)
+				a.activeState().sess = &courtroom.Session{}
 				armEditor(a)
 				return a
 			}
@@ -449,10 +449,10 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 			}
 			for name, break_ := range map[string]func(*App){
 				"lobby":       func(a *App) { a.screen = ScreenLobby },
-				"no room":     func(a *App) { a.room = nil },
-				"no session":  func(a *App) { a.sess = nil },
+				"no room":     func(a *App) { a.activeState().room = nil },
+				"no session":  func(a *App) { a.activeState().sess = nil },
 				"gif export":  func(a *App) { a.gifExporting = true },
-				"replay":      func(a *App) { a.replaying, a.replayRoom = true, a.room },
+				"replay":      func(a *App) { a.replaying, a.replayRoom = true, a.activeState().room },
 				"scene maker": func(a *App) { a.makerOpen = true },
 			} {
 				a := base()
@@ -463,11 +463,11 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 			}
 			// And with no editor armed the in-pass site must stay closed.
 			a := testTabApp(t)
-			a.tabs = []*courtTab{{state: a.sessionState}}
+			a.tabs = []*courtTab{{state: a.activeState()}}
 			a.activeTab = 0
 			a.screen = ScreenCourtroom
-			a.room = newRoomForTest(t)
-			a.sess = &courtroom.Session{}
+			a.activeState().room = newRoomForTest(t)
+			a.activeState().sess = &courtroom.Session{}
 			if a.tabStripPaintsUnderEditor() {
 				t.Error("with no editor armed the strip belongs to App.Frame's over-everything paint")
 			}
@@ -563,9 +563,9 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 				t.Skipf("output size unavailable: %v", err)
 			}
 			// Enough sessions that the centred strip reaches the Done chip.
-			a.serverName = "first session"
+			a.activeState().serverName = "first session"
 			a.tabs = []*courtTab{
-				{state: a.sessionState},
+				{state: a.activeState()},
 				{state: &sessionState{serverName: "second session"}},
 				{state: &sessionState{serverName: "third session"}},
 			}

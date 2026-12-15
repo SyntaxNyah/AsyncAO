@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -17,14 +16,15 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 func (a *App) applyThemeAsync() uint64 {
 	name, dir := a.d.Prefs.Load().Theme()
 	// A per-server theme binding wins over the global pick; resetSessionState clears it.
-	if a.themeBound != "" {
-		name = a.themeBound
+	if a.activeState().themeBound != "" {
+		name = a.activeState().themeBound
 	}
 	anims := a.d.Prefs.Load().PreferAnimated
 	// Prefs are read here on the render thread: the goroutine below must not take the preferences lock.
@@ -369,7 +369,7 @@ func (a *App) pollThemeApply() {
 
 // ensureThemeForSession re-applies the theme when the session's binding disagrees with what is on screen.
 func (a *App) ensureThemeForSession() {
-	want := a.themeBound
+	want := a.activeState().themeBound
 	if want == "" {
 		want, _ = a.d.Prefs.Load().Theme()
 	}
@@ -499,13 +499,13 @@ func (a *App) themeFrame(page *render.TexturePage) *sdl.Texture {
 // pushRealizationToRoom hands the courtroom the realization sound URL,
 // played at message display as in handle_ic_message.
 func (a *App) pushRealizationToRoom() {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		return
 	}
 	if name := a.themeSounds["realization"]; name != "" {
-		a.room.RealizationSFX = a.urls.SFX(name) // AssetType: SFX (realization)
+		a.activeState().room.RealizationSFX = a.activeState().urls.SFX(name) // AssetType: SFX (realization)
 	} else {
-		a.room.RealizationSFX = ""
+		a.activeState().room.RealizationSFX = ""
 	}
 }
 
@@ -551,10 +551,10 @@ func (a *App) logSpeakerAnimDiag() {
 	if !ok {
 		return
 	}
-	if si.Base == a.lastSpeakerDiagBase {
+	if si.Base == a.activeScreen().lastSpeakerDiagBase {
 		return // same base already logged — don't flood the ring
 	}
-	a.lastSpeakerDiagBase = si.Base
+	a.activeScreen().lastSpeakerDiagBase = si.Base
 	a.pushDebug(fmt.Sprintf("speaker anim: %s · %d/%d frames · delays %d/%d/%d ms (min/avg/max)",
 		si.Base, si.Kept, si.Source,
 		si.MinDelay/time.Millisecond, si.AvgDelay/time.Millisecond, si.MaxDelay/time.Millisecond))
@@ -595,8 +595,8 @@ func (a *App) drainWarnings() {
 			// A missing preanimation must not hold the stage for PreanimTimeout (AO2-Client skips it).
 			// One media system serves every room, so this relays to all; each room ignores bases that are not its own.
 			if w.Type == assets.AssetTypeCharSprite {
-				if a.room != nil {
-					a.room.NotifyAssetMissing(w.Base)
+				if a.activeState().room != nil {
+					a.activeState().room.NotifyAssetMissing(w.Base)
 				}
 				if a.splitRoom != nil {
 					a.splitRoom.NotifyAssetMissing(w.Base)
@@ -617,8 +617,8 @@ func (a *App) drainWarnings() {
 			// Without this the sticky scenery check keeps painting the previous room's desk:
 			// a 404'd base never becomes resident.
 			if w.Type == assets.AssetTypeDeskOverlay {
-				if a.room != nil {
-					a.room.NotifyDeskMissing(w.Base)
+				if a.activeState().room != nil {
+					a.activeState().room.NotifyDeskMissing(w.Base)
 				}
 				if a.splitRoom != nil {
 					a.splitRoom.NotifyDeskMissing(w.Base)
@@ -639,8 +639,8 @@ func (a *App) drainWarnings() {
 			// No Store.MarkMissing: these have no placeholder, and the renderer's own fallback covers them.
 			switch w.Type {
 			case assets.AssetTypeBackground, assets.AssetTypeMisc, assets.AssetTypeSFX, assets.AssetTypeBlip, assets.AssetTypeShoutBubble:
-				if a.room != nil {
-					a.room.NotifyAssetMissing(w.Base)
+				if a.activeState().room != nil {
+					a.activeState().room.NotifyAssetMissing(w.Base)
 				}
 				if a.splitRoom != nil {
 					a.splitRoom.NotifyAssetMissing(w.Base)
@@ -747,7 +747,7 @@ func (a *App) postFX() render.PostFX {
 }
 
 // applySpriteOverrides applies the session's hide and move overrides to the active room.
-func (a *App) applySpriteOverrides() { a.applySpriteOverridesTo(a.room) }
+func (a *App) applySpriteOverrides() { a.applySpriteOverridesTo(a.activeState().room) }
 
 // applySpriteOverridesTo applies them to one room; they are user-level choices, so every live room needs them.
 func (a *App) applySpriteOverridesTo(room *courtroom.Courtroom) {
@@ -755,7 +755,7 @@ func (a *App) applySpriteOverridesTo(room *courtroom.Courtroom) {
 		return
 	}
 	hideDesk := a.d.Prefs.Load().HideDesk
-	if !hideDesk && len(a.spriteOv) == 0 && len(a.hiddenSprites) == 0 {
+	if !hideDesk && len(a.activeScreen().spriteOv) == 0 && len(a.activeScreen().hiddenSprites) == 0 {
 		return // nothing hidden/moved (the common case): one pref read, then out
 	}
 	sc := &room.Scene
@@ -769,14 +769,14 @@ func (a *App) applySpriteOverridesTo(room *courtroom.Courtroom) {
 		key := strings.ToLower(layer.Name)
 		// Hidden ("Missingno") sprites drop this session;
 		// checked before the !Visible skip because they are otherwise visible.
-		if _, hidden := a.hiddenSprites[key]; hidden {
+		if _, hidden := a.activeScreen().hiddenSprites[key]; hidden {
 			layer.Visible = false
 			continue
 		}
 		if !layer.Visible {
 			continue
 		}
-		if ov, ok := a.spriteOv[key]; ok {
+		if ov, ok := a.activeScreen().spriteOv[key]; ok {
 			layer.OffsetX, layer.OffsetY = ov[0], ov[1]
 		}
 	}
@@ -784,22 +784,22 @@ func (a *App) applySpriteOverridesTo(room *courtroom.Courtroom) {
 
 // healScenery re-demands a live background, desk or sprite that T1 lost, which nothing else would, paced per base.
 func (a *App) healScenery() {
-	sc := &a.room.Scene
+	sc := &a.activeState().room.Scene
 	now := time.Now()
 	// The per-scene budget stops the loop when the working set exceeds T1:
 	// each heal would evict another live base forever.
-	if sc.BackgroundBase != "" && !(sc.BackgroundBase == a.bgAskBase && now.Sub(a.bgAskAt) < charIconRetryInterval) && !a.d.Store.Contains(sc.BackgroundBase) && a.sceneHealAllowed(sc.BackgroundBase) {
-		a.bgAskBase, a.bgAskAt = sc.BackgroundBase, now
+	if sc.BackgroundBase != "" && !(sc.BackgroundBase == a.activeScreen().bgAskBase && now.Sub(a.activeScreen().bgAskAt) < charIconRetryInterval) && !a.d.Store.Contains(sc.BackgroundBase) && a.sceneHealAllowed(sc.BackgroundBase) {
+		a.activeScreen().bgAskBase, a.activeScreen().bgAskAt = sc.BackgroundBase, now
 		a.d.Media.Get(assets.ChainKey(sc.BackgroundBase, assets.AssetTypeBackground), media.Now, 0, sc.BackgroundAlts...) // AssetType: Background
 	}
 	// A conclusively 404'd base never becomes Contains, so without IsMissing this re-demands a known-absent desk.
 	// The background arm skips the check: Background is never marked, to keep the viewport's hold-previous behaviour.
-	if sc.DeskBase != "" && !(sc.DeskBase == a.deskAskBase && now.Sub(a.deskAskAt) < charIconRetryInterval) && !a.d.Store.Contains(sc.DeskBase) && !a.d.Store.IsMissing(sc.DeskBase) && a.sceneHealAllowed(sc.DeskBase) {
-		a.deskAskBase, a.deskAskAt = sc.DeskBase, now
+	if sc.DeskBase != "" && !(sc.DeskBase == a.activeScreen().deskAskBase && now.Sub(a.activeScreen().deskAskAt) < charIconRetryInterval) && !a.d.Store.Contains(sc.DeskBase) && !a.d.Store.IsMissing(sc.DeskBase) && a.sceneHealAllowed(sc.DeskBase) {
+		a.activeScreen().deskAskBase, a.activeScreen().deskAskAt = sc.DeskBase, now
 		a.d.Media.Get(assets.ChainKey(sc.DeskBase, assets.AssetTypeDeskOverlay), media.Now, 0) // AssetType: DeskOverlay
 	}
-	a.healSpriteLayer(&sc.Speaker, &a.spkAskBase, &a.spkAskAt, now)
-	a.healSpriteLayer(&sc.Pair, &a.pairAskBase, &a.pairAskAt, now)
+	a.healSpriteLayer(&sc.Speaker, &a.activeScreen().spkAskBase, &a.activeScreen().spkAskAt, now)
+	a.healSpriteLayer(&sc.Pair, &a.activeScreen().pairAskBase, &a.activeScreen().pairAskAt, now)
 }
 
 // healSpriteLayer re-demands one visible sprite layer evicted from T1, through courtroom.SpriteHealAlts,
@@ -819,24 +819,6 @@ func (a *App) healSpriteLayer(layer *scene.SpriteLayer, askBase *string, askAt *
 	}
 	*askBase, *askAt = layer.Active, now
 	a.d.Media.Get(assets.ChainKey(layer.Active, assets.AssetTypeCharSprite), media.Now, 0, courtroom.SpriteHealAlts(layer.Active)...) // AssetType: CharSprite (heal evicted live sprite: bare + folder)
-}
-
-// icEntry is one IC log line with its AO text color preserved.
-type icEntry struct {
-	text        string
-	color       int
-	url         string // first http(s) link in the line ("" = none); makes the line clickable
-	speaker     string // displayed name prefix (for per-speaker name colours); "" = system/evidence line
-	pos         string // sender's courtroom position (wire Side, lowercased+trimmed); "" = system line — keys the pos filter
-	stamp       string // local arrival time ("15:04"), formatted once on append; prefixed in the log when ICTimestamps is on
-	// speech marks a line from an IC message, which has a counterpart in the play queue (see ghosttext.go).
-	speech bool
-	// speechExtra counts additional queued messages folded into this entry's repeated blankposts, so ghost
-	// text still pairs one log row with every message the log collapsed.
-	speechExtra int
-	// styles holds inline-colour runs over the body; bodyRuneStart is the rune offset of the body within text.
-	styles        []scene.StyleRun
-	bodyRuneStart int
 }
 
 // icStampLayout formats the IC log's local time as 24-hour HH:MM.
@@ -877,29 +859,12 @@ func (a *App) signalModcall(serverName, notice string) {
 // switchAreaScrollback swaps the IC log to toArea's history when opt-in per-area scrollback is on, in a bounded FIFO.
 // AO only reports the area on an explicit click, so server-initiated moves keep the current log.
 func (a *App) switchAreaScrollback(toArea string) {
-	if !a.d.Prefs.Load().PerAreaScroll || toArea == a.curArea {
+	if !a.d.Prefs.Load().PerAreaScroll || toArea == a.activeState().curArea {
 		return
 	}
-	if a.areaLogs == nil {
-		a.areaLogs = map[string][]icEntry{}
-	}
-	// Save the area being left and track its key order for eviction.
-	if _, seen := a.areaLogs[a.curArea]; !seen {
-		a.areaLogOrder = append(a.areaLogOrder, a.curArea)
-	}
-	a.areaLogs[a.curArea] = a.icLog
-	for len(a.areaLogOrder) > areaLogCacheMax {
-		oldest := a.areaLogOrder[0]
-		a.areaLogOrder = a.areaLogOrder[1:]
-		if oldest != toArea { // never evict the log we're about to load
-			delete(a.areaLogs, oldest)
-		}
-	}
-	// nil means unvisited, so a fresh empty log.
-	a.icLog = a.areaLogs[toArea]
-	a.icLogSeq++ // invalidate the wrap + filter caches
-	a.icScroll, a.icStick = 0, true
-	a.icReadMark = len(a.icLog)
+	a.logs().SwitchAreaFrom(a.activeState().curArea, toArea)
+	scr := a.activeScreen()
+	scr.icScroll, scr.icStick = 0, true
 }
 
 // logDetailed appends an IC message to the opt-in transcript; the writer does the disk write on its own goroutine.
@@ -964,7 +929,7 @@ func (a *App) transcriptSeqFor(server string) int {
 
 // transcriptOwned reports whether a transcript key belongs to a session that exists: the live one or a parked tab's.
 func (a *App) transcriptOwned(k translogKey) bool {
-	if k.server == a.serverName && k.session == a.logSession {
+	if k.server == a.activeState().serverName && k.session == a.activeState().logSession {
 		return true
 	}
 	for _, t := range a.tabs {
@@ -997,43 +962,13 @@ func (a *App) CloseTranscript() {
 	}
 }
 
-func (a *App) pushIC(line string, color int, speaker string) {
-	a.pushICStyled(line, color, speaker, nil, 0)
+func (a *App) pushIC(s *sessionState, line string, color int, friend bool, friendColor int32, speaker string) {
+	a.pushICStyled(s, line, color, friend, friendColor, speaker, nil, 0)
 }
 
-// icBodyBlank reports whether the body at bodyRuneStart has no visible text. The head before it is the
-// speaker prefix; a blank body is a blankpost.
-func icBodyBlank(line string, bodyRuneStart int) bool {
-	if bodyRuneStart <= 0 {
-		return false
-	}
-	n := 0
-	for _, r := range line {
-		if n >= bodyRuneStart && !unicode.IsSpace(r) {
-			return false
-		}
-		n++
-	}
-	return n >= bodyRuneStart
-}
-
-// appendICEntry appends e, folding a repeated blankpost from the same speaker into the previous entry.
-// It returns false when folded; the previous entry then represents one more queued message.
-func appendICEntry(log *[]icEntry, e icEntry) bool {
-	if n := len(*log); n > 0 {
-		last := &(*log)[n-1]
-		if e.speaker == last.speaker && icBodyBlank(e.text, e.bodyRuneStart) && icBodyBlank(last.text, last.bodyRuneStart) {
-			last.speechExtra++
-			return false
-		}
-	}
-	*log = append(*log, e)
-	return true
-}
-
-// pushICStyled is pushIC plus the inline-colour runs and the body's rune offset within the line.
-// It returns false when a repeated blankpost was folded into the previous entry.
-func (a *App) pushICStyled(line string, color int, speaker string, styles []courtroom.StyleRun, bodyRuneStart int) bool {
+// pushICStyled is pushIC plus the inline-colour runs and the body's rune offset within the line, for the tab whose
+// state s is. It returns false when a repeated blankpost was folded into the previous entry.
+func (a *App) pushICStyled(s *sessionState, line string, color int, friend bool, friendColor int32, speaker string, styles []scene.StyleRun, bodyRuneStart int) bool {
 	// Cap first: everything else describes the stored text. extractURLs splits on Fields and no codec rune is
 	// whitespace,
 	// so a trailing marker would fuse onto a link,
@@ -1043,15 +978,11 @@ func (a *App) pushICStyled(line string, color int, speaker string, styles []cour
 	if urls := extractURLs(line, 1); len(urls) > 0 {
 		url = urls[0]
 	}
-	if !appendICEntry(&a.icLog, icEntry{text: line, color: color, url: url, speaker: speaker, stamp: a.icStamp(), styles: styles, bodyRuneStart: bodyRuneStart}) {
-		return false
+	entry := tab.ICLine{
+		Text: line, Color: color, URL: url, Friend: friend, FriendColor: friendColor,
+		Speaker: speaker, Stamp: a.icStamp(), Styles: styles, BodyRuneStart: bodyRuneStart,
 	}
-	if cap := a.icLogCapFor(); cap > 0 && len(s.icLog) > cap {
-		copy(s.icLog, s.icLog[len(s.icLog)-cap:])
-		s.icLog = s.icLog[:cap]
-	}
-	s.icLogSeq++ // invalidate the filter cache (len alone lies at the cap)
-	return true
+	return s.logsRef().AppendICCapped(entry, a.icLogCapFor())
 }
 
 // icLogCapFor returns the live IC scrollback cap, 0 for no cap;
@@ -1078,7 +1009,7 @@ const oocLineCap = 16384
 // and the slices stay parallel so display needn't re-parse.
 func (a *App) pushOOC(line, speaker string, fromServer bool) {
 	// OOC carries AsyncAO's DMs raw, so markers arrive here; the control frame was already decoded by routeIncomingPM.
-	// The head is preserved, keeping the "speaker: " trim working and oocSpeakers a substring of oocLog.
+	// The head is preserved, keeping the "speaker: " trim working and the speaker a prefix of the line.
 	line = stripDisplayTail(line, speaker)
 	// Harvest /getarea "[uid] name" rows from the raw text; a "ServerName: " prefix would hide every row.
 	text := line
@@ -1094,14 +1025,14 @@ func (a *App) pushOOC(line, speaker string, fromServer bool) {
 	}
 	// A pull's own reply is parsed but kept out of the log;
 	// only a fetch we sent arms the window, so others' /getarea shows.
-	if isAreaList && a.now().Before(a.suppressAreaEchoUntil) {
+	if isAreaList && a.now().Before(a.activeScreen().suppressAreaEchoUntil) {
 		return // the entire /gas reply burst stays out of OOC, not just its first line
 	}
 	// A refusal is shown: every fetch is a button press, so the answer explains why it did nothing, and it cannot spam.
 	// Mirror a received PM into its DM thread;
 	// after the /gas return, so a suppressed burst can't double-fire it.
 	a.detectIncomingPM(text)
-	a.appendOOC(a.sessionState, line, speaker, fromServer)
+	a.appendOOC(a.activeState(), line, speaker, fromServer)
 }
 
 // appendOOC is how a line enters a tab's OOC log, the tab in front or one behind it, like AO2's
@@ -1110,20 +1041,8 @@ func (a *App) appendOOC(s *sessionState, line, speaker string, fromServer bool) 
 	if len(line) > oocLineCap {
 		line = line[:oocLineCap] + "…"
 	}
-	s.oocLog = appendCapped(s.oocLog, line, icLogCap)
-	s.oocSpeakers = appendCapped(s.oocSpeakers, speaker, icLogCap)
-	s.oocFromServer = appendCapped(s.oocFromServer, fromServer, icLogCap)
-	s.oocSeq++                                         // invalidate the wrapped-lines cache
+	s.logsRef().AppendOOC(tab.OOCLine{Text: line, Speaker: speaker, FromServer: fromServer})
 	a.logDetailedOOC(s.serverName, s.logSession, line) // detailed transcript (opt-in), the tab's own file
-}
-
-func appendCapped[T any](list []T, line T, cap int) []T {
-	list = append(list, line)
-	if len(list) > cap {
-		copy(list, list[len(list)-cap:])
-		list = list[:cap]
-	}
-	return list
 }
 
 // speakerHeadLen is the byte length of the "<speaker>: " head, 0 if none;
@@ -1157,7 +1076,7 @@ func stripDisplayTail(line, speaker string) string {
 
 // capLogLine makes a composed line storable: strips the body's sidechannel, then bounds it against hostile servers.
 // The order matters: the cap is measured on visible text, so a marker can't eat the budget or be cut in half.
-// Every stored icEntry passes through here, and speaker is required so no caller can get the whole-line strip.
+// Every stored ICLine passes through here, and speaker is required so no caller can get the whole-line strip.
 func capLogLine(s, speaker string) string {
 	s = stripDisplayTail(s, speaker)
 	if len(s) <= icLineCap {

@@ -17,8 +17,8 @@ import (
 const pairPartnersCap = 256
 
 // notePairPartner records or clears a speaker's pair partner from an IC message, for the opt-in player-list chip.
-// Keyed by lowercased character (the MS wire identity, as ignore is).
-func (a *App) notePairPartner(m *protocol.ChatMessage) {
+// Keyed by lowercased character (the MS wire identity, as friends/ignore are).
+func (a *App) notePairPartner(s *sessionState, behind *courtTab, m *protocol.ChatMessage) {
 	if m == nil {
 		return
 	}
@@ -26,25 +26,26 @@ func (a *App) notePairPartner(m *protocol.ChatMessage) {
 	if char == "" {
 		return
 	}
+	scr := a.screenForTabState(s, behind)
 	if m.Pair.Active() {
-		if s.pairPartners == nil {
-			s.pairPartners = make(map[string]string)
+		if scr.pairPartners == nil {
+			scr.pairPartners = make(map[string]string)
 		}
-		if _, ok := s.pairPartners[char]; !ok && len(s.pairPartners) >= pairPartnersCap {
+		if _, ok := scr.pairPartners[char]; !ok && len(scr.pairPartners) >= pairPartnersCap {
 			return // bounded: don't grow past the cap with new speakers
 		}
-		s.pairPartners[char] = strings.TrimSpace(m.Pair.Name)
-	} else if s.pairPartners != nil {
-		delete(s.pairPartners, char) // a solo line clears their pairing
+		scr.pairPartners[char] = strings.TrimSpace(m.Pair.Name)
+	} else if scr.pairPartners != nil {
+		delete(scr.pairPartners, char) // a solo line clears their pairing
 	}
 }
 
 // pairPartnerOf returns the partner a roster player is paired with ("" = none), matched by lowercased character.
 func (a *App) pairPartnerOf(p *areaPlayer) string {
-	if len(a.pairPartners) == 0 || p.name == "" {
+	if len(a.activeScreen().pairPartners) == 0 || p.name == "" {
 		return ""
 	}
-	return a.pairPartners[strings.ToLower(p.name)]
+	return a.activeScreen().pairPartners[strings.ToLower(p.name)]
 }
 
 // areaPlayer is one parsed /getarea player, one row per UID (two "Spectator" rows are two people). ipid is mod-only
@@ -76,7 +77,7 @@ func (a *App) parseAreaLine(line string) {
 		if name == "" {
 			return
 		}
-		a.areaLastUID = uid // a following "Showname:" line aliases to this player
+		a.activeScreen().areaLastUID = uid // a following "Showname:" line aliases to this player
 		a.addAreaPlayer(name, uid)
 		return
 	}
@@ -104,40 +105,40 @@ func (a *App) addAreaPlayer(name, uid string) {
 	if name == "" {
 		return
 	}
-	if a.pairAreaReset { // a fresh /getarea: start the roster over (replace, never accumulate)
-		a.areaUIDs = nil
-		a.areaPlayers = a.areaPlayers[:0]
+	if a.activeScreen().pairAreaReset { // a fresh /getarea: start the roster over (replace, never accumulate)
+		a.activeScreen().areaUIDs = nil
+		a.activeScreen().areaPlayers = a.activeScreen().areaPlayers[:0]
 		a.drawingPane().clearPlayerIconPages() // re-resolve icons: a same-length new roster reuses indices
-		a.pairAreaReset = false
-		a.areaListAt = a.now()
+		a.activeScreen().pairAreaReset = false
+		a.activeScreen().areaListAt = a.now()
 	}
-	if a.areaUIDs == nil {
-		a.areaUIDs = map[string]string{}
+	if a.activeScreen().areaUIDs == nil {
+		a.activeScreen().areaUIDs = map[string]string{}
 	}
-	a.areaUIDs[strings.ToLower(name)] = uid
+	a.activeScreen().areaUIDs[strings.ToLower(name)] = uid
 	if showname != "" {
-		a.areaUIDs[strings.ToLower(showname)] = uid // IC name → UID for the pair auto-fill
+		a.activeScreen().areaUIDs[strings.ToLower(showname)] = uid // IC name → UID for the pair auto-fill
 	}
-	if len(a.areaPlayers) < areaPlayersCap {
-		a.areaPlayers = append(a.areaPlayers, areaPlayer{uid: uid, name: name, showname: showname, ooc: ooc, ipid: ipid, area: a.areaCurName})
+	if len(a.activeScreen().areaPlayers) < areaPlayersCap {
+		a.activeScreen().areaPlayers = append(a.activeScreen().areaPlayers, areaPlayer{uid: uid, name: name, showname: showname, ooc: ooc, ipid: ipid, area: a.activeScreen().areaCurName})
 	}
 }
 
 // setAreaField attaches a Showname/OOC/IPID value to the most recent player row.
 func (a *App) setAreaField(field, val string) {
 	val = strings.TrimSpace(val)
-	n := len(a.areaPlayers)
-	if val == "" || n == 0 || a.areaPlayers[n-1].uid != a.areaLastUID {
+	n := len(a.activeScreen().areaPlayers)
+	if val == "" || n == 0 || a.activeScreen().areaPlayers[n-1].uid != a.activeScreen().areaLastUID {
 		return
 	}
 	switch field {
 	case "showname":
-		a.areaPlayers[n-1].showname = val
-		a.areaUIDs[strings.ToLower(val)] = a.areaLastUID // the IC name → UID, for auto-fill
+		a.activeScreen().areaPlayers[n-1].showname = val
+		a.activeScreen().areaUIDs[strings.ToLower(val)] = a.activeScreen().areaLastUID // the IC name → UID, for auto-fill
 	case "ooc":
-		a.areaPlayers[n-1].ooc = val
+		a.activeScreen().areaPlayers[n-1].ooc = val
 	case "ipid":
-		a.areaPlayers[n-1].ipid = val
+		a.activeScreen().areaPlayers[n-1].ipid = val
 	}
 }
 
@@ -156,10 +157,10 @@ func (a *App) parseAreaBlock(text string) {
 		t := strings.TrimSpace(line)
 		if strings.HasPrefix(t, "----") { // area divider (/ga: one; /gas: one per non-empty area)
 			if firstArea {
-				a.pairAreaReset = true // the next "[uid]" starts a clean roster + stamps the time
+				a.activeScreen().pairAreaReset = true // the next "[uid]" starts a clean roster + stamps the time
 				firstArea = false
 			}
-			a.areaCurName = "" // the name line below sets it ("" = a nameless block)
+			a.activeScreen().areaCurName = "" // the name line below sets it ("" = a nameless block)
 			expectAreaName = true
 			wantShowname = false
 			continue
@@ -167,7 +168,7 @@ func (a *App) parseAreaBlock(text string) {
 		if expectAreaName {
 			expectAreaName = false
 			if isAreaNameLine(t) { // "Lobby:" / "Pizza Room 3:" — tags the players that follow
-				a.areaCurName = strings.TrimSpace(strings.TrimSuffix(t, ":"))
+				a.activeScreen().areaCurName = strings.TrimSpace(strings.TrimSuffix(t, ":"))
 				continue
 			}
 			// else fall through: a nameless block, or the "N empty area(s) hidden." footer
@@ -236,10 +237,10 @@ func looksLikeAreaList(text string) bool {
 
 // openPairPopup opens the popup for char, pre-filling the UID only on a confident /getarea name match.
 func (a *App) openPairPopup(char string) {
-	a.pairPopupOpen = true
-	a.pairPopupChar = char
-	a.pairPopupUID = a.areaUIDs[strings.ToLower(strings.TrimSpace(char))]
-	a.pairListScroll = 0
+	a.activeScreen().pairPopupOpen = true
+	a.activeScreen().pairPopupChar = char
+	a.activeScreen().pairPopupUID = a.activeScreen().areaUIDs[strings.ToLower(strings.TrimSpace(char))]
+	a.activeScreen().pairListScroll = 0
 }
 
 // Pair-popup geometry: the floatWin default.
@@ -263,7 +264,7 @@ func (a *App) pairPopPanelRect(w, h int32) sdl.Rect {
 func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	c := a.ctx
 	if c.escPressed {
-		a.pairPopupOpen = false
+		a.activeScreen().pairPopupOpen = false
 		return
 	}
 	wasActive := a.pairPopWin.dragging || a.pairPopWin.resizing // detect the drag/resize-end frame for slot persistence
@@ -275,7 +276,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	c.Heading(panel.X+pad, panel.Y+6, "Pair via /pair <UID>", ColText)
 	closeB := sdl.Rect{X: panel.X + pw - 74 - pad, Y: panel.Y + 4, W: 74, H: btnH}
 	if c.Button(closeB, "Close") {
-		a.pairPopupOpen = false
+		a.activeScreen().pairPopupOpen = false
 		return
 	}
 	a.floatWinDrag(&a.pairPopWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
@@ -287,19 +288,19 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	}
 	x := panel.X + 18
 	y := panel.Y + floatTitleH + 10
-	if a.pairPopupChar != "" {
-		c.LabelClipped(x, y, pw-36, "Clicked: "+a.pairPopupChar, ColTextDim)
+	if a.activeScreen().pairPopupChar != "" {
+		c.LabelClipped(x, y, pw-36, "Clicked: "+a.activeScreen().pairPopupChar, ColTextDim)
 		y += 22
 	}
 	// Reliable core: an editable UID + Send, pre-filled only on a confident match.
 	c.Label(x, y+5, "UID:", ColTextDim)
-	a.pairPopupUID, _ = c.TextField("pairuid", sdl.Rect{X: x + 40, Y: y, W: 150, H: fieldH}, a.pairPopupUID, "client id")
-	uid := strings.TrimSpace(a.pairPopupUID)
+	a.activeScreen().pairPopupUID, _ = c.TextField("pairuid", sdl.Rect{X: x + 40, Y: y, W: 150, H: fieldH}, a.activeScreen().pairPopupUID, "client id")
+	uid := strings.TrimSpace(a.activeScreen().pairPopupUID)
 	if c.Button(sdl.Rect{X: x + 200, Y: y, W: 120, H: btnH}, "Send /pair") && uid != "" {
 		a.queueOOCLines([]string{"/pair " + uid})
 		a.warnLine = clampLine("Sent /pair " + uid + " (pairs on servers that support it).")
 		a.warnAt = a.now()
-		a.pairPopupOpen = false
+		a.activeScreen().pairPopupOpen = false
 		return
 	}
 	y += fieldH + 10
@@ -309,7 +310,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	for _, cmd := range []string{"/ga", "/gas", "/getarea"} {
 		bw := c.TextWidth(cmd) + 16
 		if c.Button(sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, cmd) {
-			a.pairAreaReset = true
+			a.activeScreen().pairAreaReset = true
 			a.queueOOCLines([]string{cmd})
 			a.warnLine = clampLine("Sent " + cmd + " — the roster fills from the reply.")
 			a.warnAt = a.now()
@@ -317,7 +318,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 		bx += bw + 6
 	}
 	y += btnH + 10
-	c.LabelClipped(x, y, pw-36, "Players parsed from the area list: "+strconv.Itoa(len(a.areaPlayers)), ColTextDim)
+	c.LabelClipped(x, y, pw-36, "Players parsed from the area list: "+strconv.Itoa(len(a.activeScreen().areaPlayers)), ColTextDim)
 	y += 20
 	// The roster takes the remaining height, clear of the resize grip.
 	a.drawPairPlayerList(sdl.Rect{X: x, Y: y, W: pw - 36, H: panel.Y + panel.H - y - 20})
@@ -326,7 +327,8 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 // drawPairPlayerList renders the roster as a clickable list; each row carries the real UID, so no name match is needed.
 func (a *App) drawPairPlayerList(r sdl.Rect) {
 	c := a.ctx
-	if len(a.areaPlayers) == 0 {
+	scr := a.activeScreen()
+	if len(a.activeScreen().areaPlayers) == 0 {
 		c.LabelClipped(r.X+2, r.Y+4, r.W-4, "No area data yet — run /ga, /gas, or hit Refresh; or type the UID above.", ColTextDim)
 		return
 	}
@@ -336,16 +338,16 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	lineH := int32(24) * int32(a.playerPct) / 100
 	a.zoomWheel(r, &a.playerPct, config.MinLogScalePercent, config.MaxLogScalePercent) // Ctrl+wheel zooms text
 	if !c.ctrlHeld {
-		a.pairListScroll -= c.WheelIn(r) * scrollStepPx
+		scr.pairListScroll -= c.WheelIn(r) * scrollStepPx
 	}
-	contentH := int32(len(a.areaPlayers)) * lineH
+	contentH := int32(len(a.activeScreen().areaPlayers)) * lineH
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	a.pairListScroll = c.VScrollbar("pairlist", track, a.pairListScroll, contentH, r.H)
+	scr.pairListScroll = c.VScrollbar("pairlist", track, scr.pairListScroll, contentH, r.H)
 	clipPrev, clipHad := c.pushClip(r)
 	defer c.popClip(clipPrev, clipHad)
-	rowY := r.Y - a.pairListScroll
+	rowY := r.Y - scr.pairListScroll
 	rowW := r.W - scrollBarW - 6
-	for _, p := range a.areaPlayers {
+	for _, p := range a.activeScreen().areaPlayers {
 		if rowY > r.Y+r.H {
 			break
 		}
@@ -354,10 +356,10 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 			if c.hovering(row) {
 				c.Fill(row, ColPanelHi)
 				if c.clicked {
-					a.pairPopupUID = p.uid
-					a.pairPopupChar = p.name
+					a.activeScreen().pairPopupUID = p.uid
+					a.activeScreen().pairPopupChar = p.name
 					if p.showname != "" {
-						a.pairPopupChar = p.showname // recognise them by the IC name
+						a.activeScreen().pairPopupChar = p.showname // recognise them by the IC name
 					}
 				}
 			}

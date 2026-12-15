@@ -35,11 +35,11 @@ func TestBanActionSummary(t *testing.T) {
 // TestEvidencePanelNonBlocking (#5) for the moderation box.
 func TestBanBoxNonBlocking(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
 
-	a.banBoxKind = 1 // a single ban box is open
+	a.activeScreen().banBoxKind = 1 // a single ban box is open
 	if a.courtModalOpen() {
 		t.Error("the ban/kick box must NOT be a blocking modal — the courtroom stays live behind it")
 	}
@@ -52,7 +52,7 @@ func TestBanBoxNonBlocking(t *testing.T) {
 	if a.boxFencesPointer(w, h) {
 		t.Error("cursor clear of the ban box must NOT fence — the courtroom stays live")
 	}
-	a.banBoxKind = 0
+	a.activeScreen().banBoxKind = 0
 	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
 	if a.boxFencesPointer(w, h) {
 		t.Error("a closed ban box must never fence")
@@ -65,12 +65,12 @@ func TestBanBoxNonBlocking(t *testing.T) {
 // dashboard fence from silently fencing an invisible panel.
 func TestBanBoxHidesDashboard(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = courtroom.NewOfflineSession()
-	a.room = &courtroom.Courtroom{}
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
 
-	a.showModDash = true
-	a.banBoxKind = 2 // a kick box is open over the dashboard
+	a.activeScreen().showModDash = true
+	a.activeScreen().banBoxKind = 2 // a kick box is open over the dashboard
 	// A point inside the dashboard rect but clear of the (smaller/elsewhere) ban box must not be
 	// fenced by the now-hidden dashboard.
 	dr := a.modDashRect(w, h)

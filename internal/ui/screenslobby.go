@@ -71,7 +71,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		// Back takes the consistent top-right spot; Disconnect stays out of it and is danger-tinted.
 		// Buttons lay out right to left.
 		rightX := w - pad
-		if a.room != nil {
+		if a.activeState().room != nil {
 			backW := int32(90)
 			rightX -= backW
 			if c.Button(sdl.Rect{X: rightX, Y: hdrY, W: backW, H: btnH}, "Back") {
@@ -99,17 +99,18 @@ func (a *App) drawCharSelect(w, h int32) {
 			a.charSelectWardrobeButton(sdl.Rect{X: rightX, Y: hdrY, W: charSelectWardrobeW, H: btnH})
 		}
 	}
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		c.Label(statusX, statusY, "Loading...", ColTextDim)
 		return
 	}
-	if a.sess.Phase() != courtroom.PhaseReady {
+	if a.activeState().sess.Phase() != courtroom.PhaseReady {
 		c.Label(statusX, statusY, "Handshaking with server...", ColTextDim)
 		return
 	}
 
+	scr := a.activeScreen()
 	if !themedUI {
-		a.charSearch, _ = c.TextField("charsearch", sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, a.charSearch, "Search...")
+		scr.charSearch, _ = c.TextField("charsearch", sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, scr.charSearch, "Search...")
 
 		specX := pad + 240
 		if c.Button(sdl.Rect{X: specX, Y: hdrY + 36, W: 90, H: btnH}, "Spectate") {
@@ -126,18 +127,18 @@ func (a *App) drawCharSelect(w, h int32) {
 			csLay.clip.W-2*pad, a.warnLine, ColDanger)
 	}
 
-	query := a.charQ.get(a.charSearch)
+	query := a.activeScreen().charQ.get(scr.charSearch)
 	showTaken := a.charSelectShowTaken(themedUI, csLay)
 
 	a.ensureCharLower()
-	rows := charListRows{chars: a.sess.Chars, lower: a.charLower}
+	rows := charListRows{chars: a.activeState().sess.Chars, lower: a.activeScreen().charLower}
 	// The name column draws first so the selection is settled before the cells paint with it.
 	if themedUI {
 		a.drawCharNameList(csLay, rows, query, showTaken, g)
 	}
 	// Pre-count matches so the scrollbar knows the content height.
 	matches := rows.matches(query, showTaken)
-	a.charScroll = a.charGridScroll("charscroll", g, a.charScroll, matches)
+	scr.charScroll = a.charGridScroll("charscroll", g, scr.charScroll, matches)
 
 	n := int32(0)
 	// AO2 raises char_selector above every button (aocharbutton.cpp); paint it after the loop or the next cell covers
@@ -145,19 +146,19 @@ func (a *App) drawCharSelect(w, h int32) {
 	hoverCell := sdl.Rect{}
 	// pushClip, not raw SetClipRect, so scrolled cells slide under the top bar and cannot be clicked or hovered there.
 	prev, had := c.pushClip(g.view)
-	for i := range a.sess.Chars {
-		slot := &a.sess.Chars[i]
+	for i := range a.activeState().sess.Chars {
+		slot := &a.activeState().sess.Chars[i]
 		if rows.hidden(i, query, showTaken) {
 			continue
 		}
-		cell := g.cellAt(n, a.charScroll)
+		cell := g.cellAt(n, scr.charScroll)
 		n++
 		if g.visible(cell) { // only rows touching the viewport (no draw/hover through the bar)
 			if c.hovering(cell) {
 				hoverCell = cell
 			}
 			a.drawCharCell(slot, cell, i)
-			if i == a.charListSel {
+			if i == scr.charListSel {
 				// The name column's selection, shown on the grid too (charselectwidgets.go).
 				c.Border(cell, ColStar)
 			}
@@ -183,16 +184,16 @@ func (a *App) drawCharSelect(w, h int32) {
 func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int) {
 	c := a.ctx
 	c.Fill(cell, ColPanel)
-	base := a.urls.CharIcon(slot.Name)
+	base := a.activeState().urls.CharIcon(slot.Name)
 	pn := a.drawingPane()
-	if page, ok := a.cachedPage(&pn.iconPages, &pn.iconPagesGen, len(a.sess.Chars), idx, base); ok && len(page.Frames) > 0 {
+	if page, ok := a.cachedPage(&pn.iconPages, &pn.iconPagesGen, len(a.activeState().sess.Chars), idx, base); ok && len(page.Frames) > 0 {
 		// Shared scratch, since &cell into cgo would heap-allocate per visible cell.
 		// SDL copies the rect and never retains it.
 		c.cgoRect = cell
 		c.copy(page.Frames[0], nil, &c.cgoRect)
 	} else {
 		// Not resident: demand it (visible, not speculation) and draw the initials placeholder.
-		a.demandAsset(&pn.iconAsk, len(a.sess.Chars), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
+		a.demandAsset(&pn.iconAsk, len(a.activeState().sess.Chars), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
 		// AO2 also sets the character's name on the button with no char_icon (aocharbutton.cpp:55-58).
 		// Centred off the cell.
 		initial := slot.Name
@@ -212,7 +213,7 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	c.Tooltip(cell, slot.Name)
 	if a.ward.store != nil && cellFitsCornerChrome(cell) { // left off cells too small to carry it
 		starR := sdl.Rect{X: cell.X + cell.W - charCellStarPx - charCellStarInsetPx, Y: cell.Y + charCellStarInsetPx, W: charCellStarPx, H: charCellStarPx}
-		if a.drawSaveStar(slot.Name, idx < len(a.charLower) && a.wardrobeHas(a.charLower[idx]), starR) {
+		if a.drawSaveStar(slot.Name, idx < len(a.activeScreen().charLower) && a.wardrobeHas(a.activeScreen().charLower[idx]), starR) {
 			return
 		}
 	}
@@ -260,20 +261,20 @@ const charCellStarAlpha uint8 = 130
 
 // spectate joins the courtroom without a character.
 func (a *App) spectate() {
-	a.sess.PickCharacter(protocol.UnpairedCharID)
+	a.activeState().sess.PickCharacter(protocol.UnpairedCharID)
 	a.enterCourtroom()
 }
 
 // randomChar swaps to a uniformly random untaken character other than the current one; reservoir sampling never
 // allocates.
 func (a *App) randomChar() {
-	if a.sess == nil || len(a.sess.Chars) == 0 {
+	if a.activeState().sess == nil || len(a.activeState().sess.Chars) == 0 {
 		return
 	}
-	cur := a.sess.MyCharID
+	cur := a.activeState().sess.MyCharID
 	chosen, seen := -1, 0
-	for i := range a.sess.Chars {
-		if i == cur || a.sess.Chars[i].Taken {
+	for i := range a.activeState().sess.Chars {
+		if i == cur || a.activeState().sess.Chars[i].Taken {
 			continue
 		}
 		seen++
@@ -287,7 +288,7 @@ func (a *App) randomChar() {
 		return
 	}
 	a.pickCharacter(chosen)
-	a.warnLine = clampLine("Random character: " + a.sess.Chars[chosen].Name)
+	a.warnLine = clampLine("Random character: " + a.activeState().sess.Chars[chosen].Name)
 	a.warnAt = time.Now()
 }
 
@@ -446,7 +447,7 @@ func (a *App) applyPreviewScaleMode(page *render.TexturePage, nativeH, targetH i
 		return
 	}
 	if !ps.settled {
-		m := a.charMetaFor(a.urls, ps.char)
+		m := a.charMetaFor(a.activeState().urls, ps.char)
 		ps.mode, ps.settled = m.scaling, m.done
 	}
 	user := scene.ScalingMode(a.d.Prefs.SpriteScalingMode())

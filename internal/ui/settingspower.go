@@ -21,7 +21,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	// Diagnostics: the Debug panel only reads state, so it sits above the reveal. Also on F8 and Extras > Debug.
 	y = a.settingsSection(y, w, "Diagnostics")
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Open Debug panel (F8)") {
-		a.showDebugPanel = true
+		a.activeScreen().showDebugPanel = true
 		a.screen = a.prevScreen // back to the courtroom, where the panel is drawn
 	}
 	y += btnH + 6
@@ -32,31 +32,31 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Power user (advanced)")
 	y = a.settingsDesc(pad, y, "⚠ Everything here is for people who KNOW what their server needs. The wrong value can make characters fetch 0 assets or stop you connecting. If unsure, leave it all at the defaults.", ColDanger)
 	y += 4
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.showPowerUser)) {
-		a.showPowerUser = !a.showPowerUser
-		a.powerNukeArm = false // never carry an armed nuke across a hide/reveal
+	if c.Button(sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.activeScreen().showPowerUser)) {
+		a.activeScreen().showPowerUser = !a.activeScreen().showPowerUser
+		a.activeScreen().powerNukeArm = false // never carry an armed nuke across a hide/reveal
 	}
 	y += btnH + 8
-	if !a.showPowerUser {
+	if !a.activeScreen().showPowerUser {
 		return y
 	}
 
 	// Resets every option on this tab to its default (two-click confirm); the image-format block keeps its own.
 	nukeLabel := "⟲ Reset ALL power-user options to defaults"
-	if a.powerNukeArm {
+	if a.activeScreen().powerNukeArm {
 		nukeLabel = "⚠ Click again to confirm the reset"
 	}
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
-		if a.powerNukeArm {
+		if a.activeScreen().powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
 			a.rebuildAssetOrigin()                   // re-derive the URL builder (character casing reset)
-			a.applyTimingTo(a.room)                  // push the reset renderer/timing knobs to the live room
+			a.applyTimingTo(a.activeState().room)    // push the reset renderer/timing knobs to the live room
 			a.d.Client.SetAdaptiveLatencyMultiple(0) // back to the ×8 default, live
 			a.applySpriteCap()                       // re-derive the downscale cap from defaults
 			a.warnLine = "Power-user options reset to defaults."
 			a.warnAt = a.now()
 		}
-		a.powerNukeArm = !a.powerNukeArm
+		a.activeScreen().powerNukeArm = !a.activeScreen().powerNukeArm
 	}
 	y += btnH + 6
 	y = a.settingsDesc(pad, y, "Puts every option on this tab back to its default. Image-format probing keeps its own controls below; saved presets and mod chips are untouched.", ColTextDim)
@@ -68,7 +68,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	slm := a.d.Prefs.Load().SpriteLoadModeVal
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 520, H: btnH}, spriteLoadModeLabel(slm)) {
 		a.d.Prefs.SetSpriteLoadMode((slm + 1) % config.SpriteLoadModeCount)
-		a.applyTimingTo(a.room) // the wait gate lives on the live room — flip it now
+		a.applyTimingTo(a.activeState().room) // the wait gate lives on the live room — flip it now
 	}
 	y += btnH + 6
 	y = a.settingsDesc(pad, y, spriteLoadModeDesc(slm), ColTextDim)
@@ -82,19 +82,19 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		c.Label(pad+170+266, y+4, formatWaitMs(nw), ColTextDim)
 		if nw != waitMs {
 			a.d.Prefs.SetSpriteWaitMs(nw)
-			a.applyTimingTo(a.room)
+			a.applyTimingTo(a.activeState().room)
 		}
 		y += 26
 		wp := a.d.Prefs.Load().SpriteWaitPair
 		if next := c.Checkbox(pad, y, "Also wait for the pair partner's sprite", wp); next != wp {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWaitPair = next })
-			a.applyTimingTo(a.room)
+			a.applyTimingTo(a.activeState().room)
 		}
 		y += 24
 		wpre := a.d.Prefs.Load().SpriteWaitPreanim
 		if next := c.Checkbox(pad, y, "Also wait for the pre-animation", wpre); next != wpre {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWaitPreanim = next })
-			a.applyTimingTo(a.room)
+			a.applyTimingTo(a.activeState().room)
 		}
 		y += 26
 	}
@@ -178,7 +178,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	shoutBypass := a.d.Prefs.Load().ShoutBypassQueue
 	if next := c.Checkbox(pad, y, "Shouts skip the queue and play immediately (AO2 default)", shoutBypass); next != shoutBypass {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutBypassQueue = next })
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "ON (default): a shout clears the backlog and plays at once, exactly like AO2. OFF: shouts queue in order and, under the Default loading mode, wait for their bubble art and cry like any other message.", ColTextDim)
@@ -297,7 +297,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	c.Label(pad+200+236, y+4, shoutLabel, ColTextDim)
 	if ns != shoutMs {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutDurationMsVal = ns })
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	y += 26
 	c.Label(pad, y+4, "Pre-animation wait cap:", ColText)
@@ -315,7 +315,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	c.Label(pad+200+236, y+4, preLabel, ColTextDim)
 	if np != preMs {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PreanimTimeoutMsVal = np })
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	y += 26
 	c.Label(pad, y+4, "IC backlog queue depth:", ColText)
@@ -343,7 +343,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 		})
 
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	y += 26
 	c.Label(pad, y+4, "Catch-up flash linger:", ColText)
@@ -368,7 +368,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 		})
 
-		a.applyTimingTo(a.room)
+		a.applyTimingTo(a.activeState().room)
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "Shout and preanim pace the message ceremony; queue depth bounds how much backlog is kept; catch-up linger holds each fast-forwarded backlog message a touch longer. Far left on every slider = the canonical AO2 default.", ColTextDim)
@@ -558,23 +558,23 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 		key := a.hotkeyFor(def.id)
 		lbl := "Ctrl+" + strings.ToUpper(key)
 		switch {
-		case a.hkCapture == def.id:
+		case a.activeScreen().hkCapture == def.id:
 			lbl = "press a key…"
 		case key == "":
 			lbl = "(unset)"
 		}
 		br := sdl.Rect{X: hx + 198, Y: y, W: 110, H: btnH}
 		if c.Button(br, lbl) {
-			a.hkCapture = def.id // arm capture for this action
-			c.focusID = ""       // the capture owns the next keypress
+			a.activeScreen().hkCapture = def.id // arm capture for this action
+			c.focusID = ""                      // the capture owns the next keypress
 		}
 		if c.rightClicked && c.hovering(br) {
 			a.d.Prefs.SetHotkey(def.id, "") // reset to the built-in default
-			if a.hkCapture == def.id {
-				a.hkCapture = ""
+			if a.activeScreen().hkCapture == def.id {
+				a.activeScreen().hkCapture = ""
 			}
 		}
-		if a.hkCapture != def.id && hkConflicts[key] {
+		if a.activeScreen().hkCapture != def.id && hkConflicts[key] {
 			c.Border(br, ColDanger) // clash: another action shares this key
 			c.Tooltip(br, "Ctrl+"+strings.ToUpper(key)+" is bound to more than one action — only the first fires. Rebind one.")
 		}

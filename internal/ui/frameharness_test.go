@@ -107,7 +107,7 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 	// updatePresence is the other frame-1 one-shot. Presence is nil in tests and the
 	// call is guarded, but latching it keeps the frame free of first-frame-only work
 	// so frame 1 and frame 2 are comparable.
-	a.presenceInit = true
+	a.activeState().presenceInit = true
 	// macroBind is the one App field whose ZERO VALUE means "armed" — slot 0 of the
 	// macro key-capture — which is why the real constructor spells it out
 	// (app.go:3322). A hand-built fixture that leaves it at 0 reports
@@ -336,14 +336,14 @@ func TestSidecarRefusalChipReachesTheScreenAndTakesItsClick(t *testing.T) {
 	}
 
 	// The click, through App.Frame's own pre-screen claim.
-	a.showDebugPanel = false
+	a.activeScreen().showDebugPanel = false
 	cx, cy := frameHarnessRectCentre(r)
 	driveClickAt(a, cx, cy)
 	if !a.themeSidecarErrAck {
 		t.Error("a click on the chip did not acknowledge the refusal — App.Frame is not claiming its " +
 			"input before the screens see it")
 	}
-	if !a.showDebugPanel {
+	if !a.activeScreen().showDebugPanel {
 		t.Error("the click did not open the debug log, which is where the full refusal line lives")
 	}
 	// Acknowledged: it stops painting, so the dismissal is real.
@@ -528,8 +528,8 @@ func frameHarnessRectCentre(r sdl.Rect) (int32, int32) { return r.X + r.W/2, r.Y
 // withSession gives a hand-built App the empty session state NewApp would give it, since App reaches its session
 // through a pointer.
 func withSession(a *App) *App {
-	if a.sessionState == nil {
-		a.sessionState = &sessionState{}
+	if a.appState == nil && len(a.tabs) == 0 {
+		a.appState = &sessionState{}
 	}
 	return a
 }
@@ -538,10 +538,10 @@ func withSession(a *App) *App {
 // another state for their pass, and a timed animation they draw must still keep frames coming for the window.
 func TestFrameFlagsSurviveAPassOnAnotherTabsState(t *testing.T) {
 	a := testTabApp(t)
-	live := a.sessionState
-	a.sessionState = &sessionState{} // what the pinned pass does
+	savedPass := a.passState
+	a.passState = &sessionState{} // what the pinned pass does
 	a.NoteAnimating()
-	a.sessionState = live
+	a.passState = savedPass
 	if !a.frameAnimChrome {
 		t.Fatal("an animation drawn in the pinned pass was recorded on the pinned tab's state, not the window's")
 	}

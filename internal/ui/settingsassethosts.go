@@ -18,8 +18,8 @@ func (a *App) hostServerKey() (key string, names, keys []string) {
 	if len(keys) == 0 {
 		return "", nil, nil
 	}
-	if settings.assetHostKey == "" && a.serverKey != "" {
-		settings.assetHostKey = a.serverKey
+	if settings.assetHostKey == "" && a.activeState().serverKey != "" {
+		settings.assetHostKey = a.activeState().serverKey
 	}
 	cur := max(slices.Index(keys, settings.assetHostKey), 0)
 	settings.assetHostKey = keys[cur]
@@ -103,7 +103,7 @@ func (a *App) addHost(key, input string) (string, bool) {
 // setServerHosts saves a server's mirrors and applies them at once when it is the connected server.
 func (a *App) setServerHosts(key string, hosts []string) {
 	a.d.Prefs.SetServerAssetHosts(key, hosts)
-	if key == a.serverKey && a.sess != nil {
+	if key == a.activeState().serverKey && a.activeState().sess != nil {
 		a.applyAssetHosts()
 	}
 }
@@ -124,7 +124,7 @@ func hostListLabel(s media.ManifestState) (string, sdl.Color) {
 
 // ownHostListState is the server's own host's result, which the connect path records per host.
 func (a *App) ownHostListState(origin string) media.ManifestState {
-	st, ok := a.manifestStatus[hostOfURL(origin)]
+	st, ok := a.activeState().manifestStatus[hostOfURL(origin)]
 	switch {
 	case !ok:
 		return media.ManifestUnchecked

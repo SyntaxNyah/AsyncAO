@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -34,8 +35,7 @@ func TestLogHangingIndent(t *testing.T) {
 	a.oocPct = DefaultScalePct
 
 	// IC: one entry long enough to wrap into several rows.
-	a.icLog = append(a.icLog, icEntry{text: "this message is long enough to wrap into rows"})
-	a.icLogSeq++
+	a.logs().AppendIC(tab.ICLine{Text: "this message is long enough to wrap into rows"})
 	rows := a.icWrapped(160, false)
 	if len(rows) < 2 {
 		t.Fatalf("IC fixture must wrap, got %d rows", len(rows))
@@ -48,9 +48,7 @@ func TestLogHangingIndent(t *testing.T) {
 	}
 
 	// OOC (#53): no row hangs, wrapped or not, as AO2's server log draws the text as the server wrote it.
-	a.oocLog = append(a.oocLog, "a long first paragraph that will wrap across rows\nsecond para")
-	a.oocSpeakers = append(a.oocSpeakers, "MOTD")
-	a.oocSeq++
+	a.logs().AppendOOC(tab.OOCLine{Text: "a long first paragraph that will wrap across rows\nsecond para", Speaker: "MOTD"})
 	lines := a.oocWrapped(160)
 	if len(lines) < 3 {
 		t.Fatalf("OOC fixture must wrap, got %d rows", len(lines))
@@ -233,9 +231,7 @@ func TestOOCWrapLongHelpNoLoss(t *testing.T) {
 		b.WriteString("alpha bravo charlie ") // 20 chars/group, all fit a 160 px column
 	}
 	help := strings.TrimSpace(b.String())
-	a.oocLog = append(a.oocLog, help)
-	a.oocSpeakers = append(a.oocSpeakers, "Server")
-	a.oocSeq++
+	a.logs().AppendOOC(tab.OOCLine{Text: help, Speaker: "Server"})
 
 	rows := a.oocWrapped(160)
 	if len(rows) <= oocWrapMaxLinesPerEntryOld {
@@ -273,10 +269,10 @@ func TestPushOOCStoreCapIntact(t *testing.T) {
 	a := testTabApp(t)
 	huge := strings.Repeat("x", oocLineCap+500) // comfortably over the cap
 	a.pushOOC(huge, "", false)
-	if len(a.oocLog) != 1 {
-		t.Fatalf("expected one stored entry, got %d", len(a.oocLog))
+	if len(a.logs().OOC()) != 1 {
+		t.Fatalf("expected one stored entry, got %d", len(a.logs().OOC()))
 	}
-	stored := a.oocLog[0]
+	stored := a.logs().OOC()[0].Text
 	if !strings.HasSuffix(stored, "…") {
 		t.Fatal("over-cap entry must be marked with a trailing …")
 	}
@@ -287,7 +283,7 @@ func TestPushOOCStoreCapIntact(t *testing.T) {
 	a2 := testTabApp(t)
 	fits := strings.Repeat("y", oocLineCap-1)
 	a2.pushOOC(fits, "", false)
-	if len(a2.oocLog) != 1 || a2.oocLog[0] != fits {
+	if ooc := a2.logs().OOC(); len(ooc) != 1 || ooc[0].Text != fits {
 		t.Fatal("an under-cap entry must be stored verbatim")
 	}
 }
@@ -304,9 +300,7 @@ func TestOOCWrapPathologicalMarker(t *testing.T) {
 
 	// No spaces → the wrap hard-splits it; longer than the budget so it overflows.
 	pathological := strings.Repeat("Z", oocWrapMaxLinesPerEntry+50)
-	a.oocLog = append(a.oocLog, pathological)
-	a.oocSpeakers = append(a.oocSpeakers, "")
-	a.oocSeq++
+	a.logs().AppendOOC(tab.OOCLine{Text: pathological})
 
 	rows := a.oocWrapped(8) // 8 px ≈ 1 char/row, well under oocWrapMinCharsPerRow
 	if len(rows) == 0 {
@@ -326,7 +320,6 @@ func TestOOCWrapPathologicalMarker(t *testing.T) {
 			len(rows), len(a.drawingPane().oocWrapName), len(a.drawingPane().oocWrapSrc), len(a.drawingPane().oocWrapLinkAt))
 	}
 	// A NORMAL width never trips the marker for the same content.
-	a.oocSeq++ // force a cache rebuild at the new width
 	wide := a.oocWrapped(4000)
 	for _, ln := range wide {
 		if ln == "…" {
@@ -387,9 +380,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 
 	// The column the OOC list wraps against (its own indent already removed).
 	const colW = 240
-	a.oocLog = append(a.oocLog, motd)
-	a.oocSpeakers = append(a.oocSpeakers, "MOTD")
-	a.oocSeq++
+	a.logs().AppendOOC(tab.OOCLine{Text: motd, Speaker: "MOTD"})
 	rows := a.oocWrapped(colW)
 	if len(rows) < 3 {
 		t.Fatalf("MOTD must wrap into several rows, got %d", len(rows))
@@ -408,8 +399,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 
 	// The IC log wraps through the same measure — pin it too (same entry, so the
 	// same paragraph-vs-row pick split).
-	a.icLog = append(a.icLog, icEntry{text: motd})
-	a.icLogSeq++
+	a.logs().AppendIC(tab.ICLine{Text: motd})
 	icRows := a.icWrapped(colW, false)
 	if len(icRows) < 3 {
 		t.Fatalf("IC entry must wrap into several rows, got %d", len(icRows))
@@ -455,9 +445,7 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 
 	const colW = 240
 	entry := speaker + ": " + strings.Repeat("word ", 20)
-	a.oocLog = append(a.oocLog, entry)
-	a.oocSpeakers = append(a.oocSpeakers, speaker)
-	a.oocSeq++
+	a.logs().AppendOOC(tab.OOCLine{Text: entry, Speaker: speaker})
 
 	rows := a.oocWrapped(colW)
 	if len(rows) < 2 {

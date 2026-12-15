@@ -52,7 +52,7 @@ func (a *App) focusLogSearch() {
 
 // drawLogSearchHighlight fills the match band behind one display row, under the text like the selection highlight.
 func (a *App) drawLogSearchHighlight(which, li int, listX, y, wrapW, lineH int32, text string, font *ttf.Font) {
-	q := strings.TrimSpace(a.logSearch)
+	q := strings.TrimSpace(a.activeScreen().logSearch)
 	if q == "" {
 		return
 	}

@@ -82,8 +82,8 @@ func sortAreaOrder(order []string, groups map[string][]int, mode int) {
 func (a *App) applyGasAreaOrder(order []string, groups map[string][]int) {
 	mine := a.myAreaName()
 	gasRank := make(map[string]int, len(order)) // area → its index in the /gas snapshot
-	for i := range a.areaPlayers {
-		ar := a.areaPlayers[i].area
+	for i := range a.activeScreen().areaPlayers {
+		ar := a.activeScreen().areaPlayers[i].area
 		if _, ok := gasRank[ar]; !ok {
 			gasRank[ar] = len(gasRank)
 		}
@@ -123,7 +123,7 @@ func playerSortLabel(mode int) string {
 // rosterMenuThemed reports whether a themed music list is the list the roster's overflow menu acts on.
 // The Volume-sliders row draws nothing there (drawMusicList) yet would persist the flip, so it must not be offered.
 // It re-derives the answer from a.themeLay because drawPlayerList has three callers, two outside this panel.
-// Not based on a.logTab: the canvas music list is the row's target whichever view is up.
+// Not based on logTab: the canvas music list is the row's target whichever view is up.
 func (a *App) rosterMenuThemed() bool {
 	if !a.themeLay.valid || !a.d.Prefs.Load().ThemeLayoutOn {
 		return false // classic geometry: this panel is chrome, and so is any torn panel
@@ -140,35 +140,36 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	// The user's font for this panel, if set; every control below follows it, so the panel changes as a whole.
 	defer a.ctx.popPanelFont(a.ctx.pushPanelFont(a.elemChromeFont(elemPlayerList, a.playerPct)))
 	c := a.ctx
+	scr := a.activeScreen()
 	if a.playerPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.playerPct = a.logPct
 	}
 	// Pull the /getarea snapshot when the live tab opens and on each area change; join/leave does not refresh it.
-	if !a.rosterLegacy && a.sess != nil && a.liveDetailsArea != a.curArea {
-		a.liveDetailsArea = a.curArea
+	if !scr.rosterLegacy && a.activeState().sess != nil && a.activeScreen().liveDetailsArea != a.activeState().curArea {
+		a.activeScreen().liveDetailsArea = a.activeState().curArea
 		a.fetchRoster()
 	}
 	// The toolbar is one wrapping strip (playerlisttoolbar.go), which cannot overlap.
 	// Labels are built here because they come from App state, keeping the planner pure.
 	labels := plToolbarLabels{
-		sort: "Sort: " + playerSortLabel(a.playerSort),
+		sort: "Sort: " + playerSortLabel(scr.playerSort),
 	}
 	// Built only when the roster spans areas: a single-area list has nothing to order and would waste a concatenation.
 	multiArea := a.rosterMultiArea()
 	if multiArea {
-		labels.rooms = "Rooms: " + areaSortLabel(a.playerAreaSort)
+		labels.rooms = "Rooms: " + areaSortLabel(scr.playerAreaSort)
 	}
 	// Read here, not at the menu-side switches: drawPlayerRow needs them per row and the menu is usually closed.
-	a.followShow, a.pairStatusShow = a.d.Prefs.Load().FollowEnabled, a.d.Prefs.Load().ShowPairStatus
+	a.activeScreen().followShow, a.activeScreen().pairStatusShow = a.d.Prefs.Load().FollowEnabled, a.d.Prefs.Load().ShowPairStatus
 	plan := planPlayerToolbar(r, labels, multiArea, c.TextWidth)
 	for i := 0; i < plan.n; i++ {
 		it := &plan.items[i]
 		switch it.id {
 		case plItemSort:
 			if c.Button(it.r, it.label) {
-				a.playerSort = (a.playerSort + 1) % playerSortModes
+				scr.playerSort = (scr.playerSort + 1) % playerSortModes
 				{
-					pv1 := a.playerSort
+					pv1 := scr.playerSort
 					a.d.Prefs.Update(func(sn *config.Settings) {
 						sn. // remember it across sessions
 							PlayerListSort = pv1
@@ -177,9 +178,9 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 			}
 		case plItemRooms:
 			if c.Button(it.r, it.label) {
-				a.playerAreaSort = (a.playerAreaSort + 1) % areaSortModes
+				scr.playerAreaSort = (scr.playerAreaSort + 1) % areaSortModes
 				{
-					pv2 := a.playerAreaSort
+					pv2 := scr.playerAreaSort
 					a.d.Prefs.Update(func(sn *config.Settings) {
 						sn.PlayerListAreaSort = // remember it across sessions
 							pv2
@@ -207,12 +208,12 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 
 	if len(a.rosterView()) == 0 {
 		hint := "Run /ga (or /gas, /getarea) to list who's in this area."
-		if !a.rosterLegacy {
+		if !scr.rosterLegacy {
 			hint = "Nobody with a character here yet — the list fills live as people join."
 		}
 		if n, ok := a.curAreaPlayers(); ok {
 			hint = "This area has " + strconv.Itoa(n) + " player(s) right now."
-			if a.rosterLegacy {
+			if scr.rosterLegacy {
 				hint += " Run /ga for names."
 			}
 		}
@@ -222,8 +223,8 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 
 	speaker := a.currentSpeakerName()
 	myUID := ""
-	if a.sess != nil && a.sess.PlayerID > 0 {
-		myUID = strconv.Itoa(a.sess.PlayerID)
+	if a.activeState().sess != nil && a.activeState().sess.PlayerID > 0 {
+		myUID = strconv.Itoa(a.activeState().sess.PlayerID)
 	}
 	cmSet := a.cmNameSet()
 	rows := a.playerRosterRows(speaker) // flat for a /ga, area-grouped for a /gas
@@ -233,8 +234,8 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		// WheelIn consumes the event, so read the delta once; a plain-wheel scroll disarms the area-jump follow.
 		// Ctrl+wheel is text zoom, which changes row heights, so it does not disarm.
 		if dy := c.WheelIn(r); dy != 0 {
-			a.playerScroll -= dy * scrollStepPx
-			a.areaJumpFollow = "" // user scrolled — stop pinning
+			scr.playerScroll -= dy * scrollStepPx
+			a.activeScreen().areaJumpFollow = "" // user scrolled — stop pinning
 		}
 	}
 	rowW := r.W - scrollBarW - 6
@@ -243,17 +244,17 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		contentH += a.rowHeight(rows[i])
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	a.playerScroll = c.VScrollbar("playerlist", track, a.playerScroll, contentH, r.H)
+	scr.playerScroll = c.VScrollbar("playerlist", track, scr.playerScroll, contentH, r.H)
 	// Disarm on a thumb drag, not a value change: VScrollbar also clamps with no drag when the roster shrinks,
 	// which would wrongly end the follow on the very reorder frame it must track.
 	if c.dragID == "playerlist" {
-		a.areaJumpFollow = "" // the user is dragging the scrollbar — user scroll wins over the follow
+		a.activeScreen().areaJumpFollow = "" // the user is dragging the scrollbar — user scroll wins over the follow
 	}
 	// Placed after the wheel and scrollbar disarms so a user scroll wins, after VScrollbar so the nudge sets the final
 	// scroll, and before the draw loop reads playerScroll.
 	a.applyAreaJumpFollow(rows, r.H)
 	clipPrev, clipHad := c.pushClip(r)
-	y := r.Y - a.playerScroll
+	y := r.Y - scr.playerScroll
 	for i := range rows {
 		rh := a.rowHeight(rows[i])
 		if y > r.Y+r.H {
@@ -284,17 +285,18 @@ func (a *App) scrollAreaIntoView(area string, rows []rosterRow, viewH int32) {
 	if area == "" {
 		return
 	}
+	scr := a.activeScreen()
 	top := int32(0) // content-space offset (pre-scroll) of the target header's top
 	for i := range rows {
 		if rows[i].header && rows[i].area == area {
 			headerH := a.rowHeight(rows[i])
-			if top < a.playerScroll {
-				a.playerScroll = top // header is above the viewport — pull up to its top
-			} else if top+headerH > a.playerScroll+viewH {
-				a.playerScroll = top + headerH - viewH // below — pull down just enough to reveal it
+			if top < scr.playerScroll {
+				scr.playerScroll = top // header is above the viewport — pull up to its top
+			} else if top+headerH > scr.playerScroll+viewH {
+				scr.playerScroll = top + headerH - viewH // below — pull down just enough to reveal it
 			}
-			if a.playerScroll < 0 {
-				a.playerScroll = 0
+			if scr.playerScroll < 0 {
+				scr.playerScroll = 0
 			}
 			return
 		}
@@ -305,15 +307,15 @@ func (a *App) scrollAreaIntoView(area string, rows []rosterRow, viewH int32) {
 
 // applyAreaJumpFollow re-nudges the target header each frame while armed, so the position after the reorder wins.
 func (a *App) applyAreaJumpFollow(rows []rosterRow, viewH int32) {
-	if a.areaJumpFollow == "" {
+	if a.activeScreen().areaJumpFollow == "" {
 		return
 	}
-	if !a.now().Before(a.areaJumpFollowUntil) { // window elapsed (or a lost/rejected transfer) → stop pinning
-		a.areaJumpFollow = ""
-		a.areaJumpFollowUntil = time.Time{}
+	if !a.now().Before(a.activeScreen().areaJumpFollowUntil) { // window elapsed (or a lost/rejected transfer) → stop pinning
+		a.activeScreen().areaJumpFollow = ""
+		a.activeScreen().areaJumpFollowUntil = time.Time{}
 		return
 	}
-	a.scrollAreaIntoView(a.areaJumpFollow, rows, viewH)
+	a.scrollAreaIntoView(a.activeScreen().areaJumpFollow, rows, viewH)
 }
 
 // joinFlashColor is the amber "just joined" row tint, faded out over joinFlashWindow.
@@ -339,7 +341,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	}
 	// A brief, fading amber tint when this UID just appeared in the live roster.
 	if p.uid != "" {
-		if t, ok := a.joinFlash[p.uid]; ok && !t.IsZero() {
+		if t, ok := a.activeScreen().joinFlash[p.uid]; ok && !t.IsZero() {
 			if el := a.now().Sub(t); el >= 0 && el < joinFlashWindow {
 				fa := uint8(70 * int64(joinFlashWindow-el) / int64(joinFlashWindow))
 				c.Fill(row, sdl.Color{R: joinFlashColor.R, G: joinFlashColor.G, B: joinFlashColor.B, A: fa})
@@ -389,7 +391,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 		cx += a.drawRosterChip(cx, row.Y+4, "SPEC", chipSpecColor, ColText) + 5
 	}
 	// Pair chip: who this player is paired with, from their IC messages.
-	if a.pairStatusShow {
+	if a.activeScreen().pairStatusShow {
 		if partner := a.pairPartnerOf(p); partner != "" {
 			cx += a.drawRosterChip(cx, row.Y+4, "⇄ "+partner, chipPairColor, ColBackground) + 5
 		}
@@ -426,7 +428,7 @@ func (a *App) drawPlayerIcon(p *areaPlayer, idx int, cell sdl.Rect, isSpec bool)
 	if isSpec {
 		return
 	}
-	base := a.urls.CharIcon(p.name)
+	base := a.activeState().urls.CharIcon(p.name)
 	pn := a.drawingPane()
 	if page, ok := a.cachedPage(&pn.playerIconPages, &pn.playerIconPagesGen, len(a.rosterView()), idx, base); ok && len(page.Frames) > 0 {
 		c.copy(page.Frames[0], nil, &cell)
@@ -465,24 +467,25 @@ func rosterBarColor(isMe, isSpeaker bool) (sdl.Color, bool) {
 
 // currentSpeakerName is the lowercased name of the latest IC line; "" when there is none or it was a system line.
 func (a *App) currentSpeakerName() string {
-	if n := len(a.icLog); n > 0 {
-		return strings.ToLower(strings.TrimSpace(a.icLog[n-1].speaker))
+	ic := a.logs().IC()
+	if n := len(ic); n > 0 {
+		return strings.ToLower(strings.TrimSpace(ic[n-1].Speaker))
 	}
 	return ""
 }
 
-// areaInfoByName returns the live ARUP record for the named area, matched by index against a.sess.Areas.
+// areaInfoByName returns the live ARUP record for the named area, matched by index against a.activeState().sess.Areas.
 // ok is false with no session, no such name, or an index out of range for AreaInfo (partial snapshot mid-connect).
 func (a *App) areaInfoByName(name string) (*courtroom.AreaInfo, bool) {
-	if a.sess == nil || len(a.sess.AreaInfo) == 0 {
+	if a.activeState().sess == nil || len(a.activeState().sess.AreaInfo) == 0 {
 		return nil, false
 	}
-	for i, nm := range a.sess.Areas {
+	for i, nm := range a.activeState().sess.Areas {
 		if nm == name {
-			if i >= len(a.sess.AreaInfo) {
+			if i >= len(a.activeState().sess.AreaInfo) {
 				return nil, false
 			}
-			return &a.sess.AreaInfo[i], true
+			return &a.activeState().sess.AreaInfo[i], true
 		}
 	}
 	return nil, false
@@ -491,10 +494,10 @@ func (a *App) areaInfoByName(name string) (*courtroom.AreaInfo, bool) {
 // areaIDByName returns the server's 0-based room id for an area name: its index in sess.Areas.
 // ok=false without a session, for a nameless block, or when the name is not in the list (a stale /gas row).
 func (a *App) areaIDByName(name string) (int, bool) {
-	if a.sess == nil || name == "" {
+	if a.activeState().sess == nil || name == "" {
 		return 0, false
 	}
-	for i, nm := range a.sess.Areas {
+	for i, nm := range a.activeState().sess.Areas {
 		if nm == name {
 			return i, true
 		}
@@ -504,15 +507,15 @@ func (a *App) areaIDByName(name string) (int, bool) {
 
 // curAreaPlayers returns the live ARUP head-count for the area we are in; ok=false when unknown.
 func (a *App) curAreaPlayers() (int, bool) {
-	if a.sess == nil || len(a.sess.AreaInfo) == 0 {
+	if a.activeState().sess == nil || len(a.activeState().sess.AreaInfo) == 0 {
 		return 0, false
 	}
 	var info *courtroom.AreaInfo
-	if a.curArea == "" {
-		info = &a.sess.AreaInfo[0] // fresh join, no area click yet: assume the spawn area (index 0)
+	if a.activeState().curArea == "" {
+		info = &a.activeState().sess.AreaInfo[0] // fresh join, no area click yet: assume the spawn area (index 0)
 	} else {
 		var ok bool
-		if info, ok = a.areaInfoByName(a.curArea); !ok { // navigated, but the name didn't match the list
+		if info, ok = a.areaInfoByName(a.activeState().curArea); !ok { // navigated, but the name didn't match the list
 			return 0, false
 		}
 	}
@@ -524,12 +527,12 @@ func (a *App) curAreaPlayers() (int, bool) {
 
 // cmNameSet is the lowercased set of case-master names across all areas, excluding ""/FREE; nil when there are none.
 func (a *App) cmNameSet() map[string]bool {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return nil
 	}
 	var set map[string]bool
-	for i := range a.sess.AreaInfo {
-		cm := strings.TrimSpace(a.sess.AreaInfo[i].CM)
+	for i := range a.activeState().sess.AreaInfo {
+		cm := strings.TrimSpace(a.activeState().sess.AreaInfo[i].CM)
 		if cm == "" || strings.EqualFold(cm, "FREE") {
 			continue
 		}
@@ -549,16 +552,17 @@ func (a *App) cmNameSet() map[string]bool {
 
 // playerRosterOrder returns the display order (indices into areaPlayers), recomputed on roster, sort or speaker change.
 func (a *App) playerRosterOrder(speaker string) []int {
+	scr := a.activeScreen()
 	spk := ""
-	if a.playerSort == playerSortSpeaking {
+	if scr.playerSort == playerSortSpeaking {
 		spk = speaker // only this mode depends on who's talking
 	}
-	if a.playerOrder != nil && a.playerOrderLen == len(a.rosterView()) &&
-		a.playerOrderSort == a.playerSort && a.playerOrderSpk == spk &&
-		a.playerOrderAt.Equal(a.rosterStamp()) {
-		return a.playerOrder
+	if scr.playerOrder != nil && scr.playerOrderLen == len(a.rosterView()) &&
+		scr.playerOrderSort == scr.playerSort && scr.playerOrderSpk == spk &&
+		scr.playerOrderAt.Equal(a.rosterStamp()) {
+		return scr.playerOrder
 	}
-	ord := a.playerOrder[:0]
+	ord := scr.playerOrder[:0]
 	if cap(ord) < len(a.rosterView()) {
 		ord = make([]int, 0, len(a.rosterView()))
 	}
@@ -566,17 +570,17 @@ func (a *App) playerRosterOrder(speaker string) []int {
 		ord = append(ord, i)
 	}
 	a.sortRosterIdxs(ord, spk)
-	a.playerOrder = ord
-	a.playerOrderLen = len(a.rosterView())
-	a.playerOrderSort = a.playerSort
-	a.playerOrderSpk = spk
-	a.playerOrderAt = a.rosterStamp()
+	scr.playerOrder = ord
+	scr.playerOrderLen = len(a.rosterView())
+	scr.playerOrderSort = scr.playerSort
+	scr.playerOrderSpk = spk
+	scr.playerOrderAt = a.rosterStamp()
 	return ord
 }
 
 // sortRosterIdxs orders indices into areaPlayers in place by the current sort mode.
 func (a *App) sortRosterIdxs(ord []int, spk string) {
-	switch a.playerSort {
+	switch a.activeScreen().playerSort {
 	case playerSortName:
 		sort.SliceStable(ord, func(i, j int) bool {
 			return strings.ToLower(rosterName(&a.rosterView()[ord[i]])) <
@@ -620,17 +624,18 @@ func (a *App) rosterMultiArea() bool {
 
 // playerRosterRows is the memoized display: flat for a single area, an area header before each group for a /gas.
 func (a *App) playerRosterRows(speaker string) []rosterRow {
+	scr := a.activeScreen()
 	spk := ""
-	if a.playerSort == playerSortSpeaking {
+	if scr.playerSort == playerSortSpeaking {
 		spk = speaker
 	}
-	if a.playerRows != nil && a.playerRowsLen == len(a.rosterView()) &&
-		a.playerRowsSort == a.playerSort && a.playerRowsAreaSort == a.playerAreaSort &&
-		a.playerRowsSpk == spk && a.playerRowsAt.Equal(a.rosterStamp()) &&
-		a.playerRowsAreaAt.Equal(a.areaListAt) { // a /gas refresh changes the default area order
-		return a.playerRows
+	if scr.playerRows != nil && scr.playerRowsLen == len(a.rosterView()) &&
+		scr.playerRowsSort == scr.playerSort && scr.playerRowsAreaSort == scr.playerAreaSort &&
+		scr.playerRowsSpk == spk && scr.playerRowsAt.Equal(a.rosterStamp()) &&
+		scr.playerRowsAreaAt.Equal(a.activeScreen().areaListAt) { // a /gas refresh changes the default area order
+		return scr.playerRows
 	}
-	rows := a.playerRows[:0]
+	rows := scr.playerRows[:0]
 	if !a.rosterMultiArea() {
 		for _, idx := range a.playerRosterOrder(speaker) {
 			rows = append(rows, rosterRow{idx: idx})
@@ -645,10 +650,10 @@ func (a *App) playerRosterRows(speaker string) []rosterRow {
 			}
 			groups[ar] = append(groups[ar], i)
 		}
-		if a.playerAreaSort == areaSortGas {
+		if scr.playerAreaSort == areaSortGas {
 			a.applyGasAreaOrder(order, groups) // default: current area first, then the server's /gas order
 		} else {
-			sortAreaOrder(order, groups, a.playerAreaSort) // A→Z or most-populated
+			sortAreaOrder(order, groups, scr.playerAreaSort) // A→Z or most-populated
 		}
 		for _, ar := range order {
 			idxs := groups[ar]
@@ -659,9 +664,9 @@ func (a *App) playerRosterRows(speaker string) []rosterRow {
 			}
 		}
 	}
-	a.playerRows = rows
-	a.playerRowsLen, a.playerRowsSort, a.playerRowsAreaSort, a.playerRowsSpk, a.playerRowsAt, a.playerRowsAreaAt =
-		len(a.rosterView()), a.playerSort, a.playerAreaSort, spk, a.rosterStamp(), a.areaListAt
+	scr.playerRows = rows
+	scr.playerRowsLen, scr.playerRowsSort, scr.playerRowsAreaSort, scr.playerRowsSpk, scr.playerRowsAt, scr.playerRowsAreaAt =
+		len(a.rosterView()), scr.playerSort, scr.playerAreaSort, spk, a.rosterStamp(), a.activeScreen().areaListAt
 	return rows
 }
 
@@ -708,7 +713,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 	c := a.ctx
 	c.Fill(r, ColPanelHi)
 	// The current area floats to the top of the /gas order, so mark it with a row wash, edge bar and "(current)".
-	current := a.sess != nil && hr.area != "" && hr.area == a.myAreaName()
+	current := a.activeState().sess != nil && hr.area != "" && hr.area == a.myAreaName()
 	nameCol := ColText
 	switch {
 	case current:
@@ -717,7 +722,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 		nameCol = hi
 		c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: 3, H: r.H}, hi)
 		c.LabelClipped(r.X+r.W-120, r.Y+6, 116, "(current)", hi)
-	case a.sess != nil && hr.area != "":
+	case a.activeState().sess != nil && hr.area != "":
 		if c.hovering(r) {
 			c.Border(r, ColAccent)
 		}
@@ -787,34 +792,34 @@ func (a *App) drawCurrentAreaStatusStrip(r sdl.Rect) {
 // jumpToArea transfers us to area by name through the music list (MC#<area name>#<char id>).
 // The optimistic local updates live here so that every jump entry point moves the local selection identically.
 func (a *App) jumpToArea(area string) {
-	if a.sess == nil || area == "" {
+	if a.activeState().sess == nil || area == "" {
 		return
 	}
 	// Keep the header in view until expiry, so the Players tab follows the row after the server reorders the roster.
-	a.areaJumpFollow = area
-	a.areaJumpFollowUntil = a.now().Add(areaJumpFollowWindow)
-	a.switchAreaScrollback(area) // per-area IC log (opt-in) — before curArea moves (it keys the outgoing log on the OLD curArea)
-	a.curArea = area             // optimistic local selection (Rich Presence, best-effort — myAreaName still prefers the server echo)
+	a.activeScreen().areaJumpFollow = area
+	a.activeScreen().areaJumpFollowUntil = a.now().Add(areaJumpFollowWindow)
+	a.switchAreaScrollback(area)   // per-area IC log (opt-in) — before curArea moves (it keys the outgoing log on the OLD curArea)
+	a.activeState().curArea = area // optimistic local selection (Rich Presence, best-effort — myAreaName still prefers the server echo)
 	a.updatePresence()
-	a.sess.RequestMusic(area)
+	a.activeState().sess.RequestMusic(area)
 	// Wipe the stage on our own jump: Athena/Nyathena send a one-field BN, which the reducer's arity test would
 	// not wipe on, leaving the old sprite and chatbox up. Server-pushed moves still rely on BN arity, like AO2.
-	if a.room != nil {
-		a.room.WipeStage()
+	if a.activeState().room != nil {
+		a.activeState().room.WipeStage()
 	}
-	a.wtceName, a.evShowImg = "", ""
-	a.sess.Testimony = false // the wipe above drops the badge with the stage
-	a.sess.LastIC = nil      // ...so tabbing back can't re-stage the area we just left
+	a.activeScreen().wtceName, a.activeScreen().evShowImg = "", ""
+	a.activeState().sess.Testimony = false // the wipe above drops the badge with the stage
+	a.activeState().sess.LastIC = nil      // ...so tabbing back can't re-stage the area we just left
 	a.warnLine = clampLine("Jumping to " + area + "…")
 	a.warnAt = a.now()
 }
 
 // toggleServerIgnore adds or removes a name from this server's ignore list, matched by showname, else character.
 func (a *App) toggleServerIgnore(name string) {
-	if a.serverKey == "" || strings.TrimSpace(name) == "" {
+	if a.activeState().serverKey == "" || strings.TrimSpace(name) == "" {
 		return
 	}
-	ignored := a.d.Prefs.Load().ServerIgnored(a.serverKey)
+	ignored := a.d.Prefs.Load().ServerIgnored(a.activeState().serverKey)
 	out := ignored[:0]
 	removed := false
 	for _, n := range ignored {
@@ -827,7 +832,7 @@ func (a *App) toggleServerIgnore(name string) {
 	if !removed {
 		out = append(out, name)
 	}
-	a.d.Prefs.SetServerIgnored(a.serverKey, out)
+	a.d.Prefs.SetServerIgnored(a.activeState().serverKey, out)
 	if removed {
 		a.warnLine = clampLine("Unignored " + name + " — their messages show again")
 	} else {

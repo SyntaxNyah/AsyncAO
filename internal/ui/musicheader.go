@@ -225,10 +225,10 @@ func (a *App) musicMenuRowLive(k musicMenuKind, themed bool) bool {
 	case k == musicMenuSeparator:
 		return true
 	case isAreaMenuKind(k):
-		return a.musicMenuFrom == musicMenuFromAreas && a.areaMenuRowLive(k) // areamenu.go owns the AREA block
+		return a.activeScreen().musicMenuFrom == musicMenuFromAreas && a.areaMenuRowLive(k) // areamenu.go owns the AREA block
 	case isRosterMenuKind(k):
-		return a.musicMenuFrom == musicMenuFromRoster
-	case a.musicMenuFrom != musicMenuFromMusic:
+		return a.activeScreen().musicMenuFrom == musicMenuFromRoster
+	case a.activeScreen().musicMenuFrom != musicMenuFromMusic:
 		return false
 	case k == musicMenuVolumeView:
 		return !themed
@@ -278,7 +278,7 @@ func (a *App) musicMenuRowEnabled(k musicMenuKind) bool {
 		return a.musicEffectsSupported()
 	case musicMenuRosterRefresh:
 		// The pull is an OOC command, so it needs a session.
-		return a.sess != nil
+		return a.activeState().sess != nil
 	}
 	return true
 }
@@ -288,11 +288,12 @@ func (a *App) musicMenuRowChecked(k musicMenuKind) bool {
 	if isAreaMenuKind(k) {
 		return a.areaMenuRowChecked(k) // areamenu.go owns the AREA block
 	}
+	scr := a.activeScreen()
 	switch k {
 	case musicMenuVolumeView:
-		return a.musicVolMode
+		return scr.musicVolMode
 	case musicMenuRosterLegacy:
-		return a.rosterLegacy
+		return scr.rosterLegacy
 	case musicMenuPairStatus:
 		return a.d.Prefs.Load().ShowPairStatus
 	case musicMenuFollow:
@@ -328,17 +329,17 @@ func musicMenuRowIsToggle(k musicMenuKind) bool {
 
 // musicEffectsSupported reports whether this server can carry the MUSIC_EFFECT bitmask.
 func (a *App) musicEffectsSupported() bool {
-	return a.sess != nil && a.sess.Features.Has(protocol.FeatureEffects)
+	return a.activeState().sess != nil && a.activeState().sess.Features.Has(protocol.FeatureEffects)
 }
 
 // openMusicMenu opens from's menu at `at` (the draw clamps it). The tab is stored so a popup can't survive a tab
 // switch, and themed because the menu paints after the panel has returned.
 func (a *App) openMusicMenu(at sdl.Point, themed bool, from musicMenuSource) {
-	a.musicMenuAt = at
-	a.musicMenuTab = a.activeTab
-	a.musicMenuThemed = themed
-	a.musicMenuFrom = from
-	a.musicMenuOpen = true
+	a.activeScreen().musicMenuAt = at
+	a.activeScreen().musicMenuTab = a.activeTab
+	a.activeScreen().musicMenuThemed = themed
+	a.activeScreen().musicMenuFrom = from
+	a.activeScreen().musicMenuOpen = true
 }
 
 // openMusicMenuFromButton opens the menu and consumes the press: musicIconButton never clears c.clicked, and the panel
@@ -352,16 +353,16 @@ func (a *App) openMusicMenuFromButton(at sdl.Point, themed bool, from musicMenuS
 // modalOn freezes the UI.
 func (a *App) musicMenuFence(c *Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
-		!a.makerOpen && a.activeTab == a.musicMenuTab
-	if a.musicMenuOpen && !live {
-		a.musicMenuOpen = false
+		!a.makerOpen && a.activeTab == a.activeScreen().musicMenuTab
+	if a.activeScreen().musicMenuOpen && !live {
+		a.activeScreen().musicMenuOpen = false
 	}
-	if a.musicMenuOpen {
+	if a.activeScreen().musicMenuOpen {
 		c.modalOn = true
-		a.musicMenuFenceOn = true
-	} else if a.musicMenuFenceOn {
+		a.activeScreen().musicMenuFenceOn = true
+	} else if a.activeScreen().musicMenuFenceOn {
 		c.modalOn = false
-		a.musicMenuFenceOn = false
+		a.activeScreen().musicMenuFenceOn = false
 	}
 }
 
@@ -392,19 +393,19 @@ func (a *App) musicMenuRect(w, h int32, themed bool) sdl.Rect {
 		}
 	}
 	mh := a.musicMenuHeight(themed)
-	x := value.Clamp(a.musicMenuAt.X, pad, max(pad, w-mw-pad))
-	y := value.Clamp(a.musicMenuAt.Y, pad, max(pad, h-mh-pad))
+	x := value.Clamp(a.activeScreen().musicMenuAt.X, pad, max(pad, w-mw-pad))
+	y := value.Clamp(a.activeScreen().musicMenuAt.Y, pad, max(pad, h-mh-pad))
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
 // drawMusicMenu paints the open menu and resolves its input, with raw pointIn because the modal state blanks
 // hovering().
 func (a *App) drawMusicMenu(w, h int32) {
-	if !a.musicMenuOpen {
+	if !a.activeScreen().musicMenuOpen {
 		return
 	}
 	c := a.ctx
-	themed := a.musicMenuThemed
+	themed := a.activeScreen().musicMenuThemed
 	panel := a.musicMenuRect(w, h, themed)
 	c.Fill(panel, ColBackground)
 	c.Border(panel, ColAccent)
@@ -430,7 +431,7 @@ func (a *App) drawMusicMenu(w, h int32) {
 				a.musicMenuAct(row.kind)
 				c.clicked = false
 				if !musicMenuRowIsToggle(row.kind) {
-					a.musicMenuOpen = false
+					a.activeScreen().musicMenuOpen = false
 					return
 				}
 			}
@@ -443,7 +444,7 @@ func (a *App) drawMusicMenu(w, h int32) {
 	}
 	// Click-away or a fresh right-click closes.
 	if (c.clicked || c.rightClicked) && !pointIn(c.mouseX, c.mouseY, panel) {
-		a.musicMenuOpen = false
+		a.activeScreen().musicMenuOpen = false
 		c.clicked = false
 		c.rightClicked = false
 	}
@@ -454,10 +455,11 @@ func (a *App) musicMenuAct(k musicMenuKind) {
 		a.areaMenuAct(k) // areamenu.go owns the AREA block
 		return
 	}
+	scr := a.activeScreen()
 	switch k {
 	case musicMenuVolumeView:
-		a.musicVolMode = !a.musicVolMode
-		mode := a.musicVolMode
+		scr.musicVolMode = !scr.musicVolMode
+		mode := scr.musicVolMode
 		a.d.Prefs.Update(func(sn *config.Settings) {
 			sn.MusicVolMode = mode
 		})
@@ -480,16 +482,16 @@ func (a *App) musicMenuAct(k musicMenuKind) {
 		// rosterDetailCmd, not a hardcoded /getarea: that spelling is unknown on Athena, Nyathena and Whisker
 		// (liveroster.go). The toast names the command so a mis-detected server can be driven by hand.
 		cmd := a.rosterDetailCmd()
-		a.pairAreaReset = true
+		a.activeScreen().pairAreaReset = true
 		a.queueOOCLines([]string{cmd})
 		a.warnLine = clampLine("Fetching UIDs / IPIDs for this area (" + cmd + ")…")
 		a.warnAt = a.now()
 	case musicMenuRosterLegacy:
-		a.setRosterLegacy(!a.rosterLegacy) // drops the index-keyed icon cache, rebuilds live
+		a.setRosterLegacy(!scr.rosterLegacy) // drops the index-keyed icon cache, rebuilds live
 	case musicMenuPairStatus:
 		next := !a.d.Prefs.Load().ShowPairStatus
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShowPairStatus = next })
-		a.pairStatusShow = next
+		a.activeScreen().pairStatusShow = next
 	case musicMenuFollow:
 		next := !a.d.Prefs.Load().FollowEnabled
 		a.d.Prefs.Update(func(
@@ -503,9 +505,9 @@ func (a *App) musicMenuAct(k musicMenuKind) {
 
 		})
 
-		a.followShow = next
+		a.activeScreen().followShow = next
 		if !next {
-			a.followUID = "" // turning it off stops any active trailing
+			a.activeScreen().followUID = "" // turning it off stops any active trailing
 		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
@@ -368,13 +369,10 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 	a := testTabApp(t)
 	a.logPct, a.oocPct, a.areaPct = DefaultScalePct, DefaultScalePct, DefaultScalePct
-	a.icLog = append(a.icLog, icEntry{text: "Objection! That contradicts the autopsy report."})
-	a.icLogSeq++
-	a.oocLog = append(a.oocLog, "Welcome to the server, please read the rules.")
-	a.oocSpeakers = append(a.oocSpeakers, "MOTD")
-	a.oocSeq++
-	a.sess = &courtroom.Session{Areas: []string{"Courtroom 1", "Courtroom 2"}}
-	a.areaInfoSeq++
+	a.logs().AppendIC(tab.ICLine{Text: "Objection! That contradicts the autopsy report."})
+	a.logs().AppendOOC(tab.OOCLine{Text: "Welcome to the server, please read the rules.", Speaker: "MOTD"})
+	a.activeState().sess = &courtroom.Session{Areas: []string{"Courtroom 1", "Courtroom 2"}}
+	a.activeScreen().areaInfoSeq++
 
 	const colW = 240
 	a.icWrapped(colW, false)

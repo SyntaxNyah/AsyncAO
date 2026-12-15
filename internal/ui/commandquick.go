@@ -41,7 +41,7 @@ type commandQuick struct {
 	foot      string // "" for the hint
 	isGood    bool   // what foot says worked
 	isSent    bool   // foot says that something was sent, and the answer follows it
-	sentAt    uint64 // oocSeq then
+	sentAt    uint64 // OOCSeq then
 }
 
 // quickRow is something the window lists: a macro, or a command.
@@ -57,26 +57,26 @@ type quickPart struct {
 }
 
 func (a *App) sayQuick(foot string, isGood bool) {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	quick.foot, quick.isGood, quick.isSent = foot, isGood, false
 }
 
 func (a *App) sentQuick(what string, at uint64) {
 	a.sayQuick("Sent "+what, true)
-	a.cmdQuick.isSent, a.cmdQuick.sentAt = true, at
+	a.activeScreen().cmdQuick.isSent, a.activeScreen().cmdQuick.sentAt = true, at
 }
 
 // backToQuickList closes the open command and shows everything again.
 func (a *App) backToQuickList() {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	quick.fill, quick.search, quick.marked, quick.scroll, quick.isPicking = commandFill{}, "", 0, 0, false
 	a.ctx.FocusField(commandSearchID)
 }
 
 func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
-	search := commandSearch(a.cmdQuick.search)
+	search := commandSearch(a.activeScreen().cmdQuick.search)
 	parts := []quickPart{{head: "QUICK COMMANDS"}}
-	if a.cmdQuick.isPicking {
+	if a.activeScreen().cmdQuick.isPicking {
 		macros = nil
 	}
 	for i := range macros {
@@ -96,7 +96,7 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 			parts = append(parts, part)
 		}
 	}
-	if a.cmdQuick.isPicking {
+	if a.activeScreen().cmdQuick.isPicking {
 		add("PICK A COMMAND", a.foundCommands(search))
 		return parts
 	}
@@ -109,7 +109,7 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 	add("FAVOURITES", favourites)
 	var used []*courtroom.Command
 	for _, name := range a.commandsUsed {
-		if command := a.sess.FindCommand(name); command != nil && !slices.Contains(favourites, command) {
+		if command := a.activeState().sess.FindCommand(name); command != nil && !slices.Contains(favourites, command) {
 			used = append(used, command)
 		}
 	}
@@ -118,13 +118,13 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 }
 
 func (a *App) drawQuickCommands(w, h int32) {
-	c, quick := a.ctx, &a.cmdQuick
+	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	if c.escPressed {
 		a.leaveQuickCommands()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
 	c.Fill(sdl.Rect{W: w, H: h}, wcPanel)
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		c.Label(quickPad, quickPad, "Join a server first.", wcDim)
 		return
 	}
@@ -151,7 +151,7 @@ func (a *App) drawQuickCommands(w, h int32) {
 
 // leaveQuickCommands is Escape: the label first, then the open command, the search and the window.
 func (a *App) leaveQuickCommands() {
-	c, quick := a.ctx, &a.cmdQuick
+	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	switch {
 	case c.ddOpen != "":
 		c.ddOpen, c.modalRelease = "", true
@@ -168,7 +168,7 @@ func (a *App) leaveQuickCommands() {
 }
 
 func (a *App) moveQuickMark(count int) {
-	c, quick := a.ctx, &a.cmdQuick
+	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	quick.marked = max(min(quick.marked, count-1), 0)
 	if c.focusID != commandSearchID {
 		return
@@ -190,7 +190,7 @@ func (a *App) takeQuickRow(macros []config.MacroSpec, row quickRow) {
 		a.runQuick(macros, row.macro)
 		return
 	}
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	quick.fill = commandFill{name: row.command.Name}
 	a.sayQuick("", false)
 	_, form := a.filledCommand(&quick.fill)
@@ -207,9 +207,9 @@ func (a *App) takeQuickRow(macros []config.MacroSpec, row quickRow) {
 
 // runQuick runs a macro, or opens its command when it asks for something first.
 func (a *App) runQuick(macros []config.MacroSpec, macro int) {
-	quick, m := &a.cmdQuick, macros[macro]
+	quick, m := &a.activeScreen().cmdQuick, macros[macro]
 	if !m.Asks || len(m.Lines) != 1 {
-		at := a.oocSeq
+		at := a.logs().OOCSeq()
 		a.runMacro(m)
 		a.sentQuick(m.Name, at)
 		return
@@ -234,7 +234,7 @@ func (a *App) runQuick(macros []config.MacroSpec, macro int) {
 
 // runQuickFill runs the open command and goes back to the list.
 func (a *App) runQuickFill() {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	command, form := a.filledCommand(&quick.fill)
 	if command == nil || !a.runCommand(&quick.fill, command, form) {
 		return
@@ -244,7 +244,7 @@ func (a *App) runQuickFill() {
 }
 
 func (a *App) startQuickEdit() {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	quick.editing, quick.labels = true, nil
 	for _, macro := range a.d.Prefs.Load().UserMacros {
 		quick.labels = append(quick.labels, macro.Name)
@@ -254,7 +254,7 @@ func (a *App) startQuickEdit() {
 
 // finishQuickEdit keeps the new labels; an empty one stays as it was.
 func (a *App) finishQuickEdit() {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	macros := a.d.Prefs.Load().Macros()
 	if quick.editing && len(quick.labels) == len(macros) {
 		for i, label := range quick.labels {
@@ -277,7 +277,7 @@ func (a *App) removeQuick(macro int) {
 }
 
 func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quickPart) {
-	c, quick := a.ctx, &a.cmdQuick
+	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	quick.scroll = a.toolScroll(commandFieldMark+"quick", r, quick.scroll, quick.height)
 	clipPrev, clipHad := c.pushClip(r)
 	defer c.popClip(clipPrev, clipHad)
@@ -323,7 +323,7 @@ func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quick
 
 // revealQuick scrolls to the marked row after the keyboard moved the mark.
 func (a *App) revealQuick(row, view sdl.Rect) {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	if !quick.reveal {
 		return
 	}
@@ -337,7 +337,7 @@ func (a *App) revealQuick(row, view sdl.Rect) {
 
 // drawQuickActions draws what can be done with all the buttons, at the right of the heading.
 func (a *App) drawQuickActions(r sdl.Rect) {
-	quick, right := &a.cmdQuick, r.X+r.W
+	quick, right := &a.activeScreen().cmdQuick, r.X+r.W
 	if quick.editing {
 		if a.drawQuickAction(&right, r, "Done", "Keep the labels") {
 			a.finishQuickEdit()
@@ -371,7 +371,7 @@ func (a *App) drawQuickAction(right *int32, r sdl.Rect, label, hint string) bool
 
 // drawQuickTiles draws the buttons in two columns and returns where they end.
 func (a *App) drawQuickTiles(macros []config.MacroSpec, rows []quickRow, r, view sdl.Rect) int32 {
-	quick := &a.cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	w, count := (r.W-quickTileGap)/2, 0
 	next := func() sdl.Rect {
 		tile := sdl.Rect{X: r.X + int32(count%2)*(w+quickTileGap), Y: r.Y + int32(count/2)*(quickTileH+quickTileGap), W: w, H: quickTileH}
@@ -439,7 +439,7 @@ func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) 
 
 // drawQuickTileEdit draws a button whose label can be typed, with a cross that removes it.
 func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
-	c, quick := a.ctx, &a.cmdQuick
+	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	if i >= len(quick.labels) {
 		return
 	}
@@ -482,7 +482,7 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 	a.finishQuickEdit()
 	a.backToQuickList()
 	if a.hasCommandList() {
-		a.cmdQuick.isPicking = true
+		a.activeScreen().cmdQuick.isPicking = true
 		a.sayQuick("Nothing runs while you pick", false)
 	} else {
 		a.sayQuick("Add it in Settings, under Macros", false)
@@ -491,7 +491,7 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 
 // drawQuickCommand draws a command, with its fields below when it is open, and returns how high those are.
 func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
-	c, quick, command := a.ctx, &a.cmdQuick, row.command
+	c, quick, command := a.ctx, &a.activeScreen().cmdQuick, row.command
 	isOpen, whole := command.Name == quick.fill.name, r
 	if isOpen {
 		whole.H += quick.fill.height
@@ -530,7 +530,7 @@ func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
 
 // drawQuickButtons draws what is below the fields of the open command, and returns its height.
 func (a *App) drawQuickButtons(command *courtroom.Command, form *courtroom.CommandForm, r sdl.Rect, enter bool) int32 {
-	c, fill, right := a.ctx, &a.cmdQuick.fill, r.X+r.W
+	c, fill, right := a.ctx, &a.activeScreen().cmdQuick.fill, r.X+r.W
 	if fill.naming {
 		height := a.wardLineH() + wardRowGap
 		c.Label(r.X, r.Y, "Label of the quick command", wcDim)
@@ -553,7 +553,7 @@ func (a *App) drawQuickButtons(command *courtroom.Command, form *courtroom.Comma
 		return height + wardBtnH
 	}
 	kind, midY := wbPrimary, r.Y+wardBtnH/2
-	if a.cmdQuick.isPicking {
+	if a.activeScreen().cmdQuick.isPicking {
 		if a.drawButtonBefore(&right, midY, "Keep as quick command", wbPrimary) || enter {
 			a.startNaming(fill, command, form)
 		}
@@ -572,7 +572,7 @@ func (a *App) drawQuickButtons(command *courtroom.Command, form *courtroom.Comma
 
 // drawQuickFoot says what happened last: that a line went out, and then what the server answered.
 func (a *App) drawQuickFoot(r sdl.Rect) {
-	c, quick := a.ctx, &a.cmdQuick
+	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
 	x, midY, right := r.X+quickPad+setGap/2, r.Y+r.H/2, r.X+r.W-quickPad

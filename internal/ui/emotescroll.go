@@ -15,78 +15,80 @@ func (a *App) setEmoteGridMetrics(cols, rowsPerPage, totalCells int) {
 	if rowsPerPage < 1 {
 		rowsPerPage = 1
 	}
-	a.emoteCols, a.emoteRowsPerPage = cols, rowsPerPage
-	a.emotePerPage = cols * rowsPerPage // the number-key row still reads this
-	a.emoteTotalRows = (totalCells + cols - 1) / cols
+	a.activeScreen().emoteCols, a.activeScreen().emoteRowsPerPage = cols, rowsPerPage
+	a.activeScreen().emotePerPage = cols * rowsPerPage // the number-key row still reads this
+	a.activeScreen().emoteTotalRows = (totalCells + cols - 1) / cols
 	a.clampEmoteRow()
 }
 
 // clampEmoteRow keeps the first visible row inside [0, lastEmoteRow].
 func (a *App) clampEmoteRow() {
-	if max := a.lastEmoteRow(); a.emoteRow > max {
-		a.emoteRow = max
+	if max := a.lastEmoteRow(); a.activeScreen().emoteRow > max {
+		a.activeScreen().emoteRow = max
 	}
-	if a.emoteRow < 0 {
-		a.emoteRow = 0
+	if a.activeScreen().emoteRow < 0 {
+		a.activeScreen().emoteRow = 0
 	}
 }
 
 // lastEmoteRow is the largest first-visible row that still fills the grid; past it blank rows would show.
 func (a *App) lastEmoteRow() int {
-	if max := a.emoteTotalRows - a.emoteRowsPerPage; max > 0 {
+	if max := a.activeScreen().emoteTotalRows - a.activeScreen().emoteRowsPerPage; max > 0 {
 		return max
 	}
 	return 0
 }
 
 // emoteFirstSlot is the visible-list index of the top-left cell; the draw loop and Alt+1..9 count from here.
-func (a *App) emoteFirstSlot() int { return a.emoteRow * a.emoteCols }
+func (a *App) emoteFirstSlot() int { return a.activeScreen().emoteRow * a.activeScreen().emoteCols }
 
 // scrollEmoteRows moves the grid by n rows (positive is further down the list) and clamps.
 func (a *App) scrollEmoteRows(n int) {
-	a.emoteRow += n
+	a.activeScreen().emoteRow += n
 	a.clampEmoteRow()
 }
 
 // scrollEmotePages moves the grid by whole pages for "<", ">" and the theme's emote_left and emote_right.
-func (a *App) scrollEmotePages(n int) { a.scrollEmoteRows(n * a.emoteRowsPerPage) }
+func (a *App) scrollEmotePages(n int) { a.scrollEmoteRows(n * a.activeScreen().emoteRowsPerPage) }
 
 // emoteCanScrollUp and emoteCanScrollDown control the page arrows, so a grid at an end offers no dead button.
-func (a *App) emoteCanScrollUp() bool   { return a.emoteRow > 0 }
-func (a *App) emoteCanScrollDown() bool { return a.emoteRow < a.lastEmoteRow() }
+func (a *App) emoteCanScrollUp() bool   { return a.activeScreen().emoteRow > 0 }
+func (a *App) emoteCanScrollDown() bool { return a.activeScreen().emoteRow < a.lastEmoteRow() }
 
 // emotePagesShown and emotePageShown are the page x of y readout; a part-scrolled grid shows the top row's page.
 func (a *App) emotePagesShown() int {
-	if a.emoteRowsPerPage < 1 {
+	if a.activeScreen().emoteRowsPerPage < 1 {
 		return 1
 	}
-	if p := (a.emoteTotalRows + a.emoteRowsPerPage - 1) / a.emoteRowsPerPage; p > 1 {
+	if p := (a.activeScreen().emoteTotalRows + a.activeScreen().emoteRowsPerPage - 1) / a.activeScreen().emoteRowsPerPage; p > 1 {
 		return p
 	}
 	return 1
 }
 
 func (a *App) emotePageShown() int {
-	if a.emoteRowsPerPage < 1 {
+	if a.activeScreen().emoteRowsPerPage < 1 {
 		return 1
 	}
-	return a.emoteRow/a.emoteRowsPerPage + 1
+	return a.activeScreen().emoteRow/a.activeScreen().emoteRowsPerPage + 1
 }
 
 // emoteGridScrolls reports whether the visible list overflows one page.
-func (a *App) emoteGridScrolls() bool { return a.emoteTotalRows > a.emoteRowsPerPage }
+func (a *App) emoteGridScrolls() bool {
+	return a.activeScreen().emoteTotalRows > a.activeScreen().emoteRowsPerPage
+}
 
 // revealEmoteSlot scrolls the minimum distance that brings a slot on screen; a visible target stays put.
 func (a *App) revealEmoteSlot(slot int) {
-	if slot < 0 || a.emoteCols < 1 || a.emoteRowsPerPage < 1 {
+	if slot < 0 || a.activeScreen().emoteCols < 1 || a.activeScreen().emoteRowsPerPage < 1 {
 		return
 	}
-	row := slot / a.emoteCols
+	row := slot / a.activeScreen().emoteCols
 	switch {
-	case row < a.emoteRow:
-		a.emoteRow = row
-	case row >= a.emoteRow+a.emoteRowsPerPage:
-		a.emoteRow = row - a.emoteRowsPerPage + 1
+	case row < a.activeScreen().emoteRow:
+		a.activeScreen().emoteRow = row
+	case row >= a.activeScreen().emoteRow+a.activeScreen().emoteRowsPerPage:
+		a.activeScreen().emoteRow = row - a.activeScreen().emoteRowsPerPage + 1
 	}
 	a.clampEmoteRow()
 }

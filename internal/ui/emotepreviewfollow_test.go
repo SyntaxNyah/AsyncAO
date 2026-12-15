@@ -30,9 +30,9 @@ func emotePreviewFollowTestApp(t *testing.T) *App {
 	a := testTabApp(t)
 	mount := t.TempDir()
 	addAssets(t, a, assets.NewLocalFetcher([]string{mount}), mount)
-	a.urls = courtroom.NewURLBuilder(assets.LocalOriginFor([]string{mount}))
-	a.iniChar = "TestChar" // activeCharName() returns this with no session/iniswap
-	a.emotes = []courtroom.Emote{
+	a.activeState().urls = courtroom.NewURLBuilder(assets.LocalOriginFor([]string{mount}))
+	a.draftRef().Iniswap = "TestChar" // activeCharName() returns this with no session/iniswap
+	a.activeScreen().emotes = []courtroom.Emote{
 		{Anim: "happy", Comment: "happy"},
 		{Anim: "sad", Comment: "sad"},
 		{Anim: "angry", Comment: "angry"},
@@ -46,8 +46,8 @@ func emotePreviewFollowTestApp(t *testing.T) *App {
 // whatever's picked", not "freeze on whatever opened it".
 func TestSelectEmoteUpdatesPinnedPreview(t *testing.T) {
 	a := emotePreviewFollowTestApp(t)
-	a.previewEmote("TestChar", &a.emotes[0]) // as if emote 0's hover/right-click opened the box
-	a.previewPinned = true                   // …and the right-click pinned it
+	a.previewEmote("TestChar", &a.activeScreen().emotes[0]) // as if emote 0's hover/right-click opened the box
+	a.previewPinned = true                                  // …and the right-click pinned it
 	openedOn := a.previewBase
 	if openedOn == "" {
 		t.Fatal("fixture did not open a preview — nothing below is measuring the follow")
@@ -58,7 +58,7 @@ func TestSelectEmoteUpdatesPinnedPreview(t *testing.T) {
 	if a.previewBase == openedOn {
 		t.Fatal("selectEmote(1) left the pinned preview on emote 0 — it must follow the click")
 	}
-	want := a.urls.Emote("TestChar", "sad", courtroom.EmoteTalk)
+	want := a.activeState().urls.Emote("TestChar", "sad", courtroom.EmoteTalk)
 	if a.previewBase != want {
 		t.Fatalf("previewBase = %q, want %q (emote 1's talk sprite)", a.previewBase, want)
 	}
@@ -76,7 +76,7 @@ func TestSelectEmoteUpdatesPinnedPreview(t *testing.T) {
 // test would not exist to catch if followPinnedPreview's pin guard were removed.
 func TestSelectEmoteLeavesUnpinnedPreviewAlone(t *testing.T) {
 	a := emotePreviewFollowTestApp(t)
-	a.previewEmote("TestChar", &a.emotes[0]) // hover only — no right-click, no sticky pref
+	a.previewEmote("TestChar", &a.activeScreen().emotes[0]) // hover only — no right-click, no sticky pref
 	openedOn := a.previewBase
 	if openedOn == "" || a.previewIsPinned() {
 		t.Fatal("fixture must open an UNPINNED preview")
@@ -118,23 +118,23 @@ func TestFollowPinnedPreviewIsAPureGuard(t *testing.T) {
 	a := emotePreviewFollowTestApp(t)
 
 	// Closed: must not open.
-	a.followPinnedPreview("TestChar", &a.emotes[0])
+	a.followPinnedPreview("TestChar", &a.activeScreen().emotes[0])
 	if a.previewBase != "" {
 		t.Fatal("followPinnedPreview opened a closed box")
 	}
 
 	// Open + unpinned: must not move.
-	a.previewEmote("TestChar", &a.emotes[0])
+	a.previewEmote("TestChar", &a.activeScreen().emotes[0])
 	before := a.previewBase
-	a.followPinnedPreview("TestChar", &a.emotes[1])
+	a.followPinnedPreview("TestChar", &a.activeScreen().emotes[1])
 	if a.previewBase != before {
 		t.Fatal("followPinnedPreview moved an unpinned box")
 	}
 
 	// Open + pinned: must follow.
 	a.previewPinned = true
-	a.followPinnedPreview("TestChar", &a.emotes[1])
-	want := a.urls.Emote("TestChar", "sad", courtroom.EmoteTalk)
+	a.followPinnedPreview("TestChar", &a.activeScreen().emotes[1])
+	want := a.activeState().urls.Emote("TestChar", "sad", courtroom.EmoteTalk)
 	if a.previewBase != want {
 		t.Fatalf("followPinnedPreview left previewBase = %q, want %q", a.previewBase, want)
 	}
@@ -143,10 +143,10 @@ func TestFollowPinnedPreviewIsAPureGuard(t *testing.T) {
 // A preview in its own window follows every pick, as a pinned one does.
 func TestPreviewWindowFollowsThePicks(t *testing.T) {
 	a := emotePreviewFollowTestApp(t)
-	a.previewEmote("TestChar", &a.emotes[0])
+	a.previewEmote("TestChar", &a.activeScreen().emotes[0])
 	a.popups[popupPreview].isOut = true
 	a.selectEmote(1)
-	if want := a.urls.Emote("TestChar", "sad", courtroom.EmoteTalk); a.previewBase != want {
+	if want := a.activeState().urls.Emote("TestChar", "sad", courtroom.EmoteTalk); a.previewBase != want {
 		t.Fatalf("previewBase = %q, want %q", a.previewBase, want)
 	}
 }

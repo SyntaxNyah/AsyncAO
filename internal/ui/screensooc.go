@@ -49,32 +49,36 @@ func (a *App) zoomWheel(rect sdl.Rect, pct *int, min, max int) bool {
 // logScrollEaseTauMs is the smooth-scroll time constant: the glide covers ~63% of the remaining distance per tau.
 const logScrollEaseTauMs = 50.0
 
-// easeICScroll moves the on-screen offset toward a.icScroll and returns it clamped; snap (scrollbar drag) pins it 1:1.
+// easeICScroll moves the on-screen offset toward the screen's icScroll and returns it clamped; snap (scrollbar drag) pins it 1:1.
 func (a *App) easeICScroll(maxScroll int32, snap bool) int32 {
-	target := float64(a.icScroll)
-	if snap || math.Abs(target-a.icScrollVis) < 0.5 {
-		a.icScrollVis = target
+	scr := a.activeScreen()
+	target := float64(scr.icScroll)
+	if snap || math.Abs(target-scr.icScrollVis) < 0.5 {
+		scr.icScrollVis = target
 	} else {
-		dt := float64(a.frameDtMs)
+		dt := float64(a.activeScreen().frameDtMs)
 		if dt <= 0 {
 			dt = 16
 		}
-		a.icScrollVis += (target - a.icScrollVis) * (1 - math.Exp(-dt/logScrollEaseTauMs))
+		scr.icScrollVis += (target - scr.icScrollVis) * (1 - math.Exp(-dt/logScrollEaseTauMs))
 		a.NoteAnimating() // still gliding toward the target: keep frames coming so the ease doesn't freeze mid-scroll at idle=0
 	}
-	if a.icScrollVis < 0 {
-		a.icScrollVis = 0
+	if scr.icScrollVis < 0 {
+		scr.icScrollVis = 0
 	}
-	if m := float64(maxScroll); a.icScrollVis > m {
-		a.icScrollVis = m
+	if m := float64(maxScroll); scr.icScrollVis > m {
+		scr.icScrollVis = m
 	}
-	return int32(a.icScrollVis)
+	return int32(scr.icScrollVis)
 }
 
 // drawICLogList renders the colored IC scrollback into rect (classic Log tab and themed ic_chatlog element).
 // canvasInk is true only for the themed ic_chatlog element, drawn inside the theme's design canvas (themeink.go).
 func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	c := a.ctx
+	scr := a.activeScreen()
+	logs := a.logs()
+	ic := logs.IC()
 	// See drawPlayerList: the user's pick also dresses this panel's chrome.
 	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemICChatlog, a.logPct)))
 	// ic_chatlog_color is the log's default ink; resolved once per frame.
@@ -97,31 +101,32 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	}
 	// Offset as found this frame: moves before the sticky clamp are the user's own gesture, moves by the clamp are
 	// the follow. They ease differently (see the instant-follow branch).
-	scrollAtEntry := a.icScroll
+	scrollAtEntry := scr.icScroll
 	if !zoomed { // a zoom consumed the wheel — don't also scroll
 		if d := c.WheelIn(list); d != 0 {
-			a.icScroll -= d * scrollStepPx
-			a.icStick = a.icScroll >= maxScroll // bottom re-sticks, up releases
+			scr.icScroll -= d * scrollStepPx
+			scr.icStick = scr.icScroll >= maxScroll // bottom re-sticks, up releases
 		}
 	}
-	before := a.icScroll
-	a.icScroll = c.VScrollbar("icscroll", track, a.icScroll, contentH, list.H)
-	if a.icScroll != before {
-		a.icStick = a.icScroll >= maxScroll // bar drag follows the same rule
+	before := scr.icScroll
+	scr.icScroll = c.VScrollbar("icscroll", track, scr.icScroll, contentH, list.H)
+	if scr.icScroll != before {
+		scr.icStick = scr.icScroll >= maxScroll // bar drag follows the same rule
 	}
 	// Auto-scroll: while stuck, every new line lands in view.
-	if a.icStick {
+	if scr.icStick {
 		// AO2 parity: the follow jump is instant (AO2-Client's log pins the scrollbar to maximum() on append) unless
 		// Smooth log scrolling is on. Only when the log grew this frame and the user did not move the offset first.
-		if a.icScroll != maxScroll && a.icScroll == scrollAtEntry && !a.d.Prefs.Load().SmoothLogScroll {
-			a.icScrollVis = float64(maxScroll)
+		if scr.icScroll != maxScroll && scr.icScroll == scrollAtEntry && !a.d.Prefs.Load().SmoothLogScroll {
+			scr.icScrollVis = float64(maxScroll)
 		}
-		a.icScroll = maxScroll
-		a.icReadMark = len(a.icLog) // caught up to the bottom: everything is read
+		scr.icScroll = maxScroll
+		logs.MarkICRead() // caught up to the bottom: everything is read
 	}
-	if a.icReadMark > len(a.icLog) {
-		a.icReadMark = len(a.icLog) // log was capped/cleared
+	if logs.ICReadMark() > len(ic) {
+		logs.MarkICRead() // log was capped/cleared
 	}
+	readMark := logs.ICReadMark()
 	// Smooth scrolling: the on-screen offset eases toward the target; a scrollbar drag snaps 1:1.
 	// Selection hit-math uses the same visual offset.
 	visScroll := a.easeICScroll(maxScroll, c.dragID == "icscroll")
@@ -135,9 +140,9 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	boldNames := a.logRowBoldPref(logSelIC) // read once per frame, passed per line (#39: ic_chatlog_bold)
 	// First wrapped row of the first unread entry (jump target and divider); scanned only while unread.
 	firstUnreadRow := -1
-	if a.icReadMark < len(a.icLog) {
+	if readMark < len(ic) {
 		for ri := range rows {
-			if rows[ri].entry >= a.icReadMark {
+			if rows[ri].entry >= readMark {
 				firstUnreadRow = ri
 				break
 			}
@@ -150,7 +155,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	hoverLinkEntry := -1
 	if c.hovering(list) && c.mouseX < list.X+wrapW {
 		if li := int((c.mouseY - list.Y + visScroll) / lineH); li >= 0 && li < len(rows) {
-			if a.icLog[rows[li].entry].url != "" {
+			if ic[rows[li].entry].URL != "" {
 				hoverLinkEntry = rows[li].entry
 			}
 		}
@@ -167,7 +172,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			// The theme ink replaces only the default colour; an explicit \cN wins (AO2 bakes codes before substituting
 			// ic_chatlog_color into the leftover "$c0", courtroom.cpp:3929/:3972).
 			col := icInk
-			if ecol := a.icLog[row.entry].color; ecol > 0 {
+			if ecol := ic[row.entry].Color; ecol > 0 {
 				col = render.TextColor(ecol)
 			}
 			rowRect := sdl.Rect{X: list.X, Y: y, W: wrapW, H: lineH}
@@ -188,7 +193,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			// system/evidence lines or when a long name wrapped off this row).
 			lineSpeaker := ""
 			if nameInk.perSpeaker && a.icRowIsEntryStart(ri) {
-				lineSpeaker = a.icLog[row.entry].speaker
+				lineSpeaker = ic[row.entry].Speaker
 			}
 			// Not said yet -> faint. After the link-hover override so a hovered unspoken link stays faint;
 			// the name tint is dropped with it.
@@ -207,7 +212,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			} else {
 				a.drawLogLineNamed(font, c.EmojiFont(icPct), list.X+indent, y, wrapW-indent, row.text, lineSpeaker, col, nameInk, boldNames)
 			}
-			if u := a.icLog[row.entry].url; u != "" {
+			if u := ic[row.entry].URL; u != "" {
 				if c.hovering(rowRect) {
 					c.Tooltip(rowRect, "Open "+u)
 					if c.clicked {
@@ -217,13 +222,13 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			}
 			// The pin-note chord pins the whole entry into the case notebook; right-click copies the text.
 			if pinChord && c.hovering(sdl.Rect{X: list.X, Y: y, W: wrapW, H: lineH}) {
-				a.pinNote(a.icLog[row.entry].text)
+				a.pinNote(ic[row.entry].Text)
 			}
 		}
 		y += lineH
 	}
 	// "N new" pill: while scrolled up, shows messages since you caught up; click jumps to the first unread line.
-	if unread := len(a.icLog) - a.icReadMark; unread > 0 && !a.icStick {
+	if unread := len(ic) - readMark; unread > 0 && !scr.icStick {
 		label := fmt.Sprintf("↓ %d new", unread)
 		bw := c.TextWidth(label) + 20
 		pill := sdl.Rect{X: list.X + (list.W-bw)/2, Y: list.Y + list.H - 26, W: bw, H: 22}
@@ -232,17 +237,17 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 		if c.hovering(pill) {
 			c.Tooltip(pill, "Left-click: jump to the newest message · right-click: first unread")
 			if c.clicked { // left-click → snap straight to the latest message
-				a.icScroll, a.icStick = maxScroll, true
+				scr.icScroll, scr.icStick = maxScroll, true
 			} else if c.rightClicked { // right-click → read forward from the first unread
 				if firstUnreadRow >= 0 {
-					a.icScroll = value.Clamp(int32(firstUnreadRow)*lineH, 0, maxScroll)
-					a.icStick = a.icScroll >= maxScroll
+					scr.icScroll = value.Clamp(int32(firstUnreadRow)*lineH, 0, maxScroll)
+					scr.icStick = scr.icScroll >= maxScroll
 				} else {
-					a.icStick = true // unread rows scrolled off the cap: just go live
+					scr.icStick = true // unread rows scrolled off the cap: just go live
 				}
 			}
 		}
-	} else if !a.icStick && maxScroll > 0 {
+	} else if !scr.icStick && maxScroll > 0 {
 		// Scrolled up with nothing new: offer a plain "jump to latest" button, subtler than the unread pill.
 		label := "↓ Latest"
 		bw := c.TextWidth(label) + 20
@@ -253,7 +258,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 		if c.hovering(pill) {
 			c.Tooltip(pill, "Jump to the newest message")
 			if c.clicked {
-				a.icScroll, a.icStick = maxScroll, true
+				scr.icScroll, scr.icStick = maxScroll, true
 			}
 		}
 	}
@@ -264,6 +269,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 // canvasInk has the same contract as drawICLogList; drawOOCPanel, its chrome twin, passes ColText.
 func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 	c := a.ctx
+	scr := a.activeScreen()
 	// See drawPlayerList.
 	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemServerChatlog, a.oocPct)))
 	// server_chatlog_color is the default foreground (courtroom.cpp:1199 -> :1300); the per-sender tint is a
@@ -286,24 +292,24 @@ func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 	}
 	if !zoomed {
 		if d := c.WheelIn(list); d != 0 {
-			a.oocScroll -= d * scrollStepPx
-			a.oocStick = a.oocScroll >= maxScroll // bottom re-sticks, up releases
+			scr.oocScroll -= d * scrollStepPx
+			scr.oocStick = scr.oocScroll >= maxScroll // bottom re-sticks, up releases
 		}
 	}
-	before := a.oocScroll
-	a.oocScroll = c.VScrollbar("oocscroll", track, a.oocScroll, contentH, list.H)
-	if a.oocScroll != before {
-		a.oocStick = a.oocScroll >= maxScroll
+	before := scr.oocScroll
+	scr.oocScroll = c.VScrollbar("oocscroll", track, scr.oocScroll, contentH, list.H)
+	if scr.oocScroll != before {
+		scr.oocStick = scr.oocScroll >= maxScroll
 	}
-	if a.oocStick {
-		a.oocScroll = maxScroll
+	if scr.oocStick {
+		scr.oocScroll = maxScroll
 	}
 	// Drag-select / Ctrl+C (before the loop so a real drag swallows the click).
-	a.handleLogSelect(logSelOOC, list, a.oocScroll, lineH, wrapW)
+	a.handleLogSelect(logSelOOC, list, scr.oocScroll, lineH, wrapW)
 	// Hovering a link tints only that link, across the rows its wrap split it into.
-	hoverSpan, hoverID := a.oocHoverSpan(list, a.oocScroll, lineH, wrapW, len(lines))
+	hoverSpan, hoverID := a.oocHoverSpan(list, scr.oocScroll, lineH, wrapW, len(lines))
 	clipPrev, clipHad := c.pushClip(list) // top/bottom row clipped to the rect, not the tabs
-	y := list.Y - a.oocScroll
+	y := list.Y - scr.oocScroll
 	for li, line := range lines {
 		if y >= list.Y+list.H {
 			break
@@ -370,7 +376,7 @@ func (a *App) oocRowLinkActions(hoverSpan, li int, rowRect sdl.Rect, textX, y, l
 func (a *App) oocRowNameInk(li int, base logNameInk, canvasInk bool) logNameInk {
 	sender := oocFromPlayer
 	if li < len(a.drawingPane().oocWrapSrc) {
-		if e := a.drawingPane().oocWrapSrc[li]; e < len(a.oocFromServer) && a.oocFromServer[e] {
+		if e := a.drawingPane().oocWrapSrc[li]; e < len(a.logs().OOC()) && a.logs().OOC()[e].FromServer {
 			sender = oocFromServer
 		}
 	}
@@ -439,17 +445,30 @@ func (a *App) oocLinkActions(linkRect sdl.Rect, url string) {
 
 // submitOOC sends the OOC input if non-blank; an empty name falls back to the sticky AsyncAO<n> (servers reject it).
 func (a *App) submitOOC() {
-	if strings.TrimSpace(a.oocInput) == "" || a.sess == nil {
+	d := a.draftRef()
+	if strings.TrimSpace(d.OOC) == "" || a.activeState().sess == nil {
 		return
 	}
-	a.sess.SendOOC(a.oocNameOrDefault(), a.oocInput)
-	a.recordSentOOC(a.oocInput) // remember the raw line for Up-arrow recall (mirrors IC #8)
-	a.oocInput = ""             // clears at send (no echo protocol) — the field's undo history catches it (Ctrl+Z)
+	t, commit := a.tabForSendState(a.activeState())
+	if t == nil {
+		return
+	}
+	origName := d.OOCName
+	if strings.TrimSpace(t.Draft.OOCName) == "" {
+		t.Draft.OOCName = a.oocNameOrDefault()
+	}
+	sent := t.SendOOC()
+	commit()
+	d.OOCName = origName // the resolved fallback is wire-only; the tab's OOC name field stays user-controlled
+	if sent {
+		a.activeScreen().oocRecalling = false
+	}
 }
 
 // drawOOCPanel is the OOC box: scrollable history plus the permanent OOC name field, persisted via the saver.
 func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	c := a.ctx
+	scr := a.activeScreen()
 	fH := a.inputFieldH()
 	nFields := int32(1) // permanent OOC name (OOC is only an OOC name + OOC chat — no IC showname here)
 	if withInput {
@@ -476,24 +495,24 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	}
 	if !zoomed { // a zoom consumed the wheel — don't also scroll
 		if d := c.WheelIn(list); d != 0 {
-			a.oocScroll -= d * scrollStepPx
-			a.oocStick = a.oocScroll >= maxScroll // bottom re-sticks, up releases
+			scr.oocScroll -= d * scrollStepPx
+			scr.oocStick = scr.oocScroll >= maxScroll // bottom re-sticks, up releases
 		}
 	}
-	before := a.oocScroll
-	a.oocScroll = c.VScrollbar("oocscroll", track, a.oocScroll, contentH, list.H)
-	if a.oocScroll != before {
-		a.oocStick = a.oocScroll >= maxScroll
+	before := scr.oocScroll
+	scr.oocScroll = c.VScrollbar("oocscroll", track, scr.oocScroll, contentH, list.H)
+	if scr.oocScroll != before {
+		scr.oocStick = scr.oocScroll >= maxScroll
 	}
-	if a.oocStick {
-		a.oocScroll = maxScroll
+	if scr.oocStick {
+		scr.oocScroll = maxScroll
 	}
 	// Drag-select / Ctrl+C + links, same as the themed OOC log.
-	a.handleLogSelect(logSelOOC, list, a.oocScroll, lineH, wrapW)
+	a.handleLogSelect(logSelOOC, list, scr.oocScroll, lineH, wrapW)
 	// Hovering a link tints only that link, as in the themed log.
-	hoverSpan, hoverID := a.oocHoverSpan(list, a.oocScroll, lineH, wrapW, len(lines))
+	hoverSpan, hoverID := a.oocHoverSpan(list, scr.oocScroll, lineH, wrapW, len(lines))
 	clipPrev, clipHad := c.pushClip(list) // scrollback only; restored before the fields below
-	y := list.Y - a.oocScroll
+	y := list.Y - scr.oocScroll
 	for li, line := range lines {
 		if y >= list.Y+list.H {
 			break
@@ -520,9 +539,9 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	if withInput {
 		// The OOC message bar lives inside the box.
 		var sent bool
-		oocPrimary, oocEmoji := a.icFieldFonts(a.oocInput)
+		oocPrimary, oocEmoji := a.icFieldFonts(a.draftRef().OOC)
 		field := sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}
-		a.oocInput, sent = c.TextFieldEmoji("oocmsg", field, a.oocInput, "OOC chat… (Enter to send)", oocPrimary, oocEmoji)
+		a.draftRef().OOC, sent = c.TextFieldEmoji("oocmsg", field, a.draftRef().OOC, "OOC chat… (Enter to send)", oocPrimary, oocEmoji)
 		if sent {
 			a.submitOOC()
 		}
@@ -532,8 +551,8 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	}
 	// OOC carries only an OOC name and the OOC chat. The field is tab-local; the permanent default is in Settings.
 	// A CJK OOC name renders via the IC input's font fallback; plain ASCII keeps the single-font path.
-	onPrimary, onEmoji := a.icFieldFonts(a.oocName)
-	a.oocName, _ = c.TextFieldEmoji("oocname2", sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}, a.oocName, "OOC name (this tab)", onPrimary, onEmoji)
+	onPrimary, onEmoji := a.icFieldFonts(a.draftRef().OOCName)
+	a.draftRef().OOCName, _ = c.TextFieldEmoji("oocname2", sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}, a.draftRef().OOCName, "OOC name (this tab)", onPrimary, onEmoji)
 }
 
 // areaWrapMaxLines caps how many lines an area name or detail line wraps to, bounding row height.
@@ -543,15 +562,15 @@ const areaWrapMaxLines = 3
 // Areas panel via its own box), so each query source gets its own memo; a shared one would be evicted every frame.
 // Two is the exact count: a torn-off tab leaves the docked strip, and classic and themed courtrooms are exclusive.
 const (
-	areaQuerySlotOwn    = iota // the panel's own field (a.areaSearch)
-	areaQuerySlotThemed        // AO2's music_search driving the canvas copy (a.musicSearch)
+	areaQuerySlotOwn    = iota // the panel's own areaSearch field
+	areaQuerySlotThemed        // AO2's music_search driving the canvas copy (musicSearch)
 	areaQuerySlots
 )
 
 // areaWrapCache memoizes areaWrapped: the rows plus their inputs; rows == nil means never filled.
 type areaWrapCache struct {
 	rows  []areaWrapRow
-	seq   uint64 // a.areaInfoSeq at build time
+	seq   uint64 // a.activeScreen().areaInfoSeq at build time
 	query string
 	cardW int32
 	pct   int
@@ -560,7 +579,7 @@ type areaWrapCache struct {
 
 // areaWrapRow is one ARUP row's word-wrapped display text, cached so scroll/resize does not re-wrap each frame.
 type areaWrapRow struct {
-	idx         int // ORIGINAL index into a.sess.Areas / a.sess.AreaInfo
+	idx         int // ORIGINAL index into a.activeState().sess.Areas / a.activeState().sess.AreaInfo
 	name        string
 	detail      string
 	nameLines   []string
@@ -582,17 +601,17 @@ func (row areaWrapRow) lineCount() int32 {
 
 // areaWrapped returns the word-wrapped rows for the shown (search-filtered) areas, rebuilt only when the ARUP
 // state, query, card width, zoom or font chain changes (mirrors icWrapped in qol.go).
-// query is passed in, lowered and trimmed, because the themed copy filters by music_search, not a.areaSearch;
+// query is passed in, lowered and trimmed, because the themed copy filters by music_search, not areaSearch;
 // slot is the matching memo (areaQuerySlotOwn/Themed).
 func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) []areaWrapRow {
 	m := &a.drawingPane().areaWrap[slot]
 	// Key on the resolved scale (theme area_list size x area zoom) so a theme swap that changes only size re-wraps.
 	pct := a.elemPct(elemAreaList, a.areaPct)
-	if m.rows != nil && m.seq == a.areaInfoSeq && m.query == query &&
+	if m.rows != nil && m.seq == a.activeScreen().areaInfoSeq && m.query == query &&
 		m.cardW == cardW && m.pct == pct && m.gen == a.ctx.fontChainGen {
 		return m.rows
 	}
-	shown := len(a.sess.Areas)
+	shown := len(a.activeState().sess.Areas)
 	var filtered []int
 	if query != "" {
 		filtered = a.refreshAreaFilter(query, slot)
@@ -605,13 +624,13 @@ func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) [
 		if query != "" {
 			i = filtered[vi]
 		}
-		if i < 0 || i >= len(a.sess.Areas) {
+		if i < 0 || i >= len(a.activeState().sess.Areas) {
 			continue
 		}
-		area := a.sess.Areas[i]
+		area := a.activeState().sess.Areas[i]
 		detail := ""
-		if i < len(a.sess.AreaInfo) {
-			info := &a.sess.AreaInfo[i]
+		if i < len(a.activeState().sess.AreaInfo) {
+			info := &a.activeState().sess.AreaInfo[i]
 			if info.Players >= 0 {
 				unit := "users"
 				if info.Players == 1 {
@@ -629,7 +648,7 @@ func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) [
 			detailLines: wrapToWidth(constFont(font), detail, detailW, areaWrapMaxLines),
 		})
 	}
-	m.rows, m.seq, m.query, m.cardW, m.pct, m.gen = out, a.areaInfoSeq, query, cardW, pct, a.ctx.fontChainGen
+	m.rows, m.seq, m.query, m.cardW, m.pct, m.gen = out, a.activeScreen().areaInfoSeq, query, cardW, pct, a.ctx.fontChainGen
 	return m.rows
 }
 
@@ -688,6 +707,7 @@ func areaRowLineHN(fontH, lines int32) int32 {
 // keeps it out of the audio path). canvasInk is true only for the Areas view of the themed music_list panel.
 func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 	c := a.ctx
+	scr := a.activeScreen()
 	if a.areaPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.areaPct = a.logPct
 	}
@@ -701,15 +721,15 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 	// Ctrl+wheel (or wheel-button) resizes the area text (areaPct). Here so torn and themed callers get it too;
 	// in the classic panel zoomWheel already took the wheel (wheelTaken).
 	a.zoomWheel(r, &a.areaPct, config.MinLogScalePercent, config.MaxLogScalePercent)
-	if len(a.sess.Areas) == 0 {
+	if len(a.activeState().sess.Areas) == 0 {
 		c.Label(r.X+4, r.Y+4, "Server reported no areas.", ColTextDim)
 		return
 	}
 	// Recent areas: one-click jump-back chips, newest first, skipping index 0 (the current area). One row.
-	if len(a.areaHistory) > 1 {
+	if len(scr.areaHistory) > 1 {
 		c.Label(r.X+2, r.Y+5, "Recent:", ColTextDim)
 		cx := r.X + 2 + c.TextWidth("Recent:") + 8
-		for _, name := range a.areaHistory[1:] {
+		for _, name := range scr.areaHistory[1:] {
 			w := c.TextWidth(name) + 16
 			if cx+w > r.X+r.W-scrollBarW {
 				break // keep it to a single row inside the panel
@@ -735,30 +755,30 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 	slot := areaQuerySlotOwn
 	if searchExternal {
 		slot = areaQuerySlotThemed
-		query = strings.ToLower(strings.TrimSpace(a.musicSearch))
+		query = strings.ToLower(strings.TrimSpace(scr.musicSearch))
 	} else {
 		// Use head.field, not a rect built here: splitAreaHeaderRow keeps the field, counter and menu button apart.
-		a.areaSearch, _ = c.TextField("areasearch", head.field, a.areaSearch, "Search areas…")
-		query = strings.ToLower(strings.TrimSpace(a.areaSearch))
+		scr.areaSearch, _ = c.TextField("areasearch", head.field, scr.areaSearch, "Search areas…")
+		query = strings.ToLower(strings.TrimSpace(scr.areaSearch))
 	}
-	total := len(a.sess.Areas)
+	total := len(a.activeState().sess.Areas)
 	shown := total
 	if query != "" {
 		shown = len(a.refreshAreaFilter(query, slot))
 	}
 	if searchExternal {
 		// The count keeps its own short line, left-aligned on the card column.
-		c.Label(r.X+2, r.Y+areaCountRowLabelOffY, a.areaCount.text(shown, total), ColTextDim)
+		c.Label(r.X+2, r.Y+areaCountRowLabelOffY, scr.areaCount.text(shown, total), ColTextDim)
 		r.Y += areaCountRowH
 		r.H -= areaCountRowH
 	} else {
 		// Same split as the field above.
-		c.Label(head.count.X, head.count.Y, a.areaCount.text(shown, total), ColTextDim)
+		c.Label(head.count.X, head.count.Y, scr.areaCount.text(shown, total), ColTextDim)
 		r.Y += fieldH + 6
 		r.H -= fieldH + 6
 	}
 	if !c.ctrlHeld { // ctrl+wheel resizes text, never scrolls
-		a.areaScroll -= c.WheelIn(r) * scrollStepPx
+		scr.areaScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	// The theme's area_list size/family, folded with the area zoom.
 	font := a.elemFont(elemAreaList, a.areaPct) // area-list zoom, independent of the IC log
@@ -771,10 +791,10 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 		contentH += areaRowLineHN(subH, row.lineCount())
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	a.areaScroll = c.VScrollbar("areascroll", track, a.areaScroll, contentH, r.H)
+	scr.areaScroll = c.VScrollbar("areascroll", track, scr.areaScroll, contentH, r.H)
 	clipPrev, clipHad := c.pushClip(r) // partial top/bottom row stays inside the panel
 	defer c.popClip(clipPrev, clipHad)
-	y := r.Y - a.areaScroll
+	y := r.Y - scr.areaScroll
 	for _, row := range rows {
 		rowH := areaRowLineHN(subH, row.lineCount())
 		if y > r.Y+r.H {
@@ -783,13 +803,13 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 		if y >= r.Y-rowH {
 			card := sdl.Rect{X: r.X + 2, Y: y + 2, W: cardW, H: rowH - areaCardGap}
 			hover := c.hovering(card)
-			current := row.name == a.curArea
+			current := row.name == a.activeState().curArea
 			// Two-block entry: population-coloured name on top, indented detail block under it, each word-wrapped.
 			// A locked room tints the row red; the area you are in is accent.
 			nameCol := areaIdleCol
 			locked := false
-			if row.idx < len(a.sess.AreaInfo) {
-				info := &a.sess.AreaInfo[row.idx]
+			if row.idx < len(a.activeState().sess.AreaInfo) {
+				info := &a.activeState().sess.AreaInfo[row.idx]
 				if info.Players > 0 {
 					nameCol = areaLiveCol // populated reads at full strength
 				}

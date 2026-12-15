@@ -77,13 +77,13 @@ func TestClearSFXAfterSendReadsTheRealPreferences(t *testing.T) {
 					sn.SFXOnIdle = pv1
 				})
 			}
-			a.icPreanim = tc.pre
-			a.sfxChoiceIdx = stickySFXPickedRow
-			a.clearSFXAfterSend()
-			cleared := a.sfxChoiceIdx == 0
+			a.draftRef().ICPreanim = tc.pre
+			a.draftRef().SFXChoice = stickySFXPickedRow
+			a.applyPostSend()
+			cleared := a.draftRef().SFXChoice == 0
 			if cleared != tc.wantCleared {
 				t.Errorf("sfxChoiceIdx=%d (cleared=%v), want cleared=%v — courtroom.cpp:2340",
-					a.sfxChoiceIdx, cleared, tc.wantCleared)
+					a.draftRef().SFXChoice, cleared, tc.wantCleared)
 			}
 		})
 	}
@@ -110,10 +110,10 @@ func TestClearPreAfterSendReadsTheRealPreferences(t *testing.T) {
 					sn.StickyPreanims = pv2
 				})
 			}
-			a.icPreanim = tc.startPre
-			a.clearPreAfterSend()
-			if a.icPreanim != tc.wantPre {
-				t.Errorf("icPreanim = %v, want %v (%s)", a.icPreanim, tc.wantPre, tc.wantWhy)
+			a.draftRef().ICPreanim = tc.startPre
+			a.applyPostSend()
+			if a.draftRef().ICPreanim != tc.wantPre {
+				t.Errorf("icPreanim = %v, want %v (%s)", a.draftRef().ICPreanim, tc.wantPre, tc.wantWhy)
 			}
 		})
 	}
@@ -123,7 +123,7 @@ func TestClearPreAfterSendReadsTheRealPreferences(t *testing.T) {
 // plain effect, row 2 declares `sticky` (courtroom.cpp:2348's
 // get_effect_property(..., "sticky")).
 func stickyFXFixture(a *App) {
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	fx := []theme.OverlayFX{{Name: "tv on", Sound: "switch tv"}, {Name: "sticky one", Sound: "s", Sticky: true}}
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {set: theme.MergeOverlayFX([]string{"tv on", "sticky one"}, fx)},
@@ -161,11 +161,11 @@ func TestClearEffectsAfterSendReadsTheRealPreference(t *testing.T) {
 				})
 			}
 			stickyFXFixture(a)
-			a.overlayChoiceIdx = tc.row
-			a.clearEffectsAfterSend()
-			if a.overlayChoiceIdx != tc.wantRow {
+			a.draftRef().OverlayChoice = tc.row
+			a.applyPostSend()
+			if a.draftRef().OverlayChoice != tc.wantRow {
 				t.Errorf("overlayChoiceIdx = %d, want %d — courtroom.cpp:2348-2354 with stickyeffects=%v",
-					a.overlayChoiceIdx, tc.wantRow, tc.sticky)
+					a.draftRef().OverlayChoice, tc.wantRow, tc.sticky)
 			}
 		})
 	}
@@ -197,19 +197,24 @@ func TestStickyResetsSurviveAPreferenceRoundTrip(t *testing.T) {
 	a := withSession(&App{d: Deps{Prefs: reloaded}})
 	stickyFXFixture(a)
 
-	a.sfxChoiceIdx, a.icPreanim = stickySFXPickedRow, false
-	a.clearSFXAfterSend()
-	if a.sfxChoiceIdx != 0 {
+	a.draftRef().SFXChoice, a.draftRef().ICPreanim = stickySFXPickedRow, false
+	a.applyPostSend()
+	if a.draftRef().SFXChoice != 0 {
 		t.Error("after a reload, sfx_on_idle=true must still let an idle-line send clear the SFX pick")
 	}
-	a.icPreanim = true
-	a.clearPreAfterSend()
-	if a.icPreanim {
+	a.draftRef().ICPreanim = true
+	a.applyPostSend()
+	if a.draftRef().ICPreanim {
 		t.Error("after a reload, stickyPreanims=false must still untick Pre")
 	}
-	a.overlayChoiceIdx = stickyFXPlainRow
-	a.clearEffectsAfterSend()
-	if a.overlayChoiceIdx != 0 {
+	a.draftRef().OverlayChoice = stickyFXPlainRow
+	a.applyPostSend()
+	if a.draftRef().OverlayChoice != 0 {
 		t.Error("after a reload, stickyEffects=false must still clear a plain effect to None")
 	}
+}
+
+// applyPostSend runs the send's post-send reset through the same resolved options the IC send path uses.
+func (a *App) applyPostSend() {
+	a.draftRef().SendIC(a.postSendOptions())
 }

@@ -133,7 +133,7 @@ func TestCharGridRidesTheCanvasTransformAtEveryScale(t *testing.T) {
 		a := stageCharSelect(t, stockCharSelectDesign())
 		// A real chrome band: one open tab docks the server-tab strip under the menu
 		// bar, which is the shipped configuration on this screen.
-		a.tabs = []*courtTab{{state: a.sessionState}}
+		a.tabs = []*courtTab{{state: a.activeState()}}
 		a.activeTab = 0
 		a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 		a.charSelLay.valid = false
@@ -204,7 +204,7 @@ func TestCharGridColumnCountIsScaleInvariant(t *testing.T) {
 		for _, win := range charGridDriftWindows {
 			a := stageCharSelect(t, stockCharSelectDesign())
 			if band {
-				a.tabs = []*courtTab{{state: a.sessionState}}
+				a.tabs = []*courtTab{{state: a.activeState()}}
 				a.activeTab = 0
 			}
 			a.d.Prefs.SetThemeFit(config.ThemeFitNative)
@@ -380,7 +380,7 @@ func TestCharGridScrolledCellsStayOnTheArtworkLattice(t *testing.T) {
 		artRows                  = 9
 	)
 	a := stageCharSelect(t, stockCharSelectDesign())
-	a.tabs = []*courtTab{{state: a.sessionState}}
+	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 	a.charSelLay.valid = false
@@ -541,13 +541,13 @@ func TestCharSelectorHaloIsAO2Geometry(t *testing.T) {
 // charLower, and survive an out-of-range index without panicking a draw.
 func TestCharHoverIDsAreCachedNotRebuilt(t *testing.T) {
 	a := testTabApp(t)
-	a.sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}, {Name: "Edgeworth"}}}
+	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}, {Name: "Edgeworth"}}}
 	a.ensureCharLower()
-	if len(a.charHoverIDs) != len(a.sess.Chars) {
-		t.Fatalf("hover ids = %d, want one per character (%d)", len(a.charHoverIDs), len(a.sess.Chars))
+	if len(a.activeScreen().charHoverIDs) != len(a.activeState().sess.Chars) {
+		t.Fatalf("hover ids = %d, want one per character (%d)", len(a.activeScreen().charHoverIDs), len(a.activeState().sess.Chars))
 	}
-	for i := range a.sess.Chars {
-		if want := "char:" + a.sess.Chars[i].Name; a.charHoverID(i) != want {
+	for i := range a.activeState().sess.Chars {
+		if want := "char:" + a.activeState().sess.Chars[i].Name; a.charHoverID(i) != want {
 			t.Errorf("id %d = %q, want %q", i, a.charHoverID(i), want)
 		}
 	}
@@ -555,11 +555,11 @@ func TestCharHoverIDsAreCachedNotRebuilt(t *testing.T) {
 		t.Errorf("charHoverID allocates %v per cell, want 0", n)
 	}
 	// A roster change rebuilds both caches together, never one of them.
-	a.charLower = nil
-	a.sess.Chars = append(a.sess.Chars, courtroom.CharacterSlot{Name: "Franziska"})
+	a.activeScreen().charLower = nil
+	a.activeState().sess.Chars = append(a.activeState().sess.Chars, courtroom.CharacterSlot{Name: "Franziska"})
 	a.ensureCharLower()
-	if len(a.charHoverIDs) != 3 || a.charHoverID(2) != "char:Franziska" {
-		t.Errorf("after a roster change: ids %v", a.charHoverIDs)
+	if len(a.activeScreen().charHoverIDs) != 3 || a.charHoverID(2) != "char:Franziska" {
+		t.Errorf("after a roster change: ids %v", a.activeScreen().charHoverIDs)
 	}
 	// Out of range: a fallback string, not a panic in the middle of a frame.
 	if got := a.charHoverID(99); got != "char:" {
@@ -575,7 +575,7 @@ func TestCharSelectTitleIsCached(t *testing.T) {
 	if got := a.charSelectTitle(); got != charSelectHeading {
 		t.Errorf("no server: title = %q, want %q", got, charSelectHeading)
 	}
-	a.serverName = "Skrapegropen"
+	a.activeState().serverName = "Skrapegropen"
 	want := charSelectHeading + " — Skrapegropen"
 	if got := a.charSelectTitle(); got != want {
 		t.Errorf("title = %q, want %q", got, want)
@@ -583,7 +583,7 @@ func TestCharSelectTitleIsCached(t *testing.T) {
 	if n := testing.AllocsPerRun(200, func() { _ = a.charSelectTitle() }); n != 0 {
 		t.Errorf("charSelectTitle allocates %v per frame, want 0", n)
 	}
-	a.serverName = "Somewhere else"
+	a.activeState().serverName = "Somewhere else"
 	if got := a.charSelectTitle(); got != charSelectHeading+" — Somewhere else" {
 		t.Errorf("a server change did not rebuild the title: %q", got)
 	}

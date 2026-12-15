@@ -11,30 +11,30 @@ import (
 
 // detectedSoftware resolves the server software: the user's override if set, else the ID-packet string from join.
 func (a *App) detectedSoftware() courtroom.ServerSoftware {
-	if a.cmSoftwareOverride != courtroom.SoftwareUnknown {
-		return a.cmSoftwareOverride
+	if a.activeState().cmSoftwareOverride != courtroom.SoftwareUnknown {
+		return a.activeState().cmSoftwareOverride
 	}
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return courtroom.SoftwareUnknown
 	}
-	return courtroom.DetectSoftware(a.sess.Software)
+	return courtroom.DetectSoftware(a.activeState().sess.Software)
 }
 
 // amIMod reports whether we're mod-authed — the AUTH wire flag the server sets on /login.
 func (a *App) amIMod() bool {
-	return a.sess != nil && a.sess.ModGranted
+	return a.activeState().sess != nil && a.activeState().sess.ModGranted
 }
 
 // myAreaInfo returns the live ARUP state for our area (ok=false when unknown), matching myAreaName to the name list.
 // It uses myAreaName, not curArea: a freshly joined CM has not clicked an area, so curArea would be empty or stale.
 func (a *App) myAreaInfo() (courtroom.AreaInfo, bool) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return courtroom.AreaInfo{}, false
 	}
 	name := a.myAreaName()
-	for i := range a.sess.Areas {
-		if a.sess.Areas[i] == name && i < len(a.sess.AreaInfo) {
-			return a.sess.AreaInfo[i], true
+	for i := range a.activeState().sess.Areas {
+		if a.activeState().sess.Areas[i] == name && i < len(a.activeState().sess.AreaInfo) {
+			return a.activeState().sess.AreaInfo[i], true
 		}
 	}
 	return courtroom.AreaInfo{}, false
@@ -52,11 +52,11 @@ func (a *App) amICM() bool {
 		return false
 	}
 	// Exact: our uid in the Athena/Nyathena "(<uid>)" form; the parens stop a match inside a longer number.
-	if a.sess != nil && a.sess.PlayerID > 0 && strings.Contains(cm, "("+strconv.Itoa(a.sess.PlayerID)+")") {
+	if a.activeState().sess != nil && a.activeState().sess.PlayerID > 0 && strings.Contains(cm, "("+strconv.Itoa(a.activeState().sess.PlayerID)+")") {
 		return true
 	}
 	// Looser: our showname, character or OOC name as a substring, for servers that name the CM by one of those.
-	for _, id := range []string{a.effectiveShowname(), a.myCharName(), a.oocName} {
+	for _, id := range []string{a.effectiveShowname(), a.myCharName(), a.draftRef().OOCName} {
 		if id = strings.ToLower(strings.TrimSpace(id)); id != "" && strings.Contains(cm, id) {
 			return true
 		}

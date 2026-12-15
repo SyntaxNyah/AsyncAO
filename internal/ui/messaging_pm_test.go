@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestParseIncomingPM pins the best-effort received-PM parser (the Group Chat DM
@@ -45,33 +46,33 @@ func TestPMThreadBounds(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 	a := withSession(&App{d: Deps{Prefs: prefs}})
-	a.serverKey = "s"
+	a.activeState().serverKey = "s"
 
-	// Per-thread line cap keeps only the newest pmThreadLineCap lines.
-	for i := 0; i < pmThreadLineCap+20; i++ {
+	// Per-thread line cap keeps only the newest tab.PMThreadLineCap lines.
+	for i := 0; i < tab.PMThreadLineCap+20; i++ {
 		a.pmAppend("Phoenix", true, "msg")
 	}
-	if n := len(a.pmThreads["phoenix"]); n != pmThreadLineCap {
-		t.Errorf("thread len = %d, want %d (capped)", n, pmThreadLineCap)
+	if n := len(a.logs().PM("phoenix")); n != tab.PMThreadLineCap {
+		t.Errorf("thread len = %d, want %d (capped)", n, tab.PMThreadLineCap)
 	}
 
 	// Conversation cap bounds the number of distinct threads.
-	for i := 0; i < pmThreadCap+10; i++ {
+	for i := 0; i < tab.PMThreadCap+10; i++ {
 		a.pmAppend(fmt.Sprintf("partner%d", i), true, "hi")
 	}
-	if n := len(a.pmThreads); n > pmThreadCap {
-		t.Errorf("threads = %d, want <= %d", n, pmThreadCap)
+	if n := len(a.logs().PMThreads()); n > tab.PMThreadCap {
+		t.Errorf("threads = %d, want <= %d", n, tab.PMThreadCap)
 	}
 
 	// detectIncomingPM: outgoing echo creates nothing; a real "PM from" records once.
 	a2 := withSession(&App{d: Deps{Prefs: prefs}})
-	a2.serverKey = "s"
+	a2.activeState().serverKey = "s"
 	a2.detectIncomingPM("PM sent to Phoenix: hi")
-	if len(a2.pmThreads) != 0 {
-		t.Errorf("outgoing echo must not create a thread, got %d", len(a2.pmThreads))
+	if len(a2.logs().PMThreads()) != 0 {
+		t.Errorf("outgoing echo must not create a thread, got %d", len(a2.logs().PMThreads()))
 	}
 	a2.detectIncomingPM("PM from Phoenix: hi back")
-	if got := a2.pmThreads["phoenix"]; len(got) != 1 || got[0].fromMe || got[0].text != "hi back" {
+	if got := a2.logs().PM("phoenix"); len(got) != 1 || got[0].FromMe || got[0].Text != "hi back" {
 		t.Errorf("incoming PM recorded wrong: %+v", got)
 	}
 }

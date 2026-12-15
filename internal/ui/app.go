@@ -62,9 +62,6 @@ const (
 	// icLogCap sizes the IC scrollback.
 	icLogCap = 1024
 
-	// areaLogCacheMax bounds how many visited areas keep their own IC scrollback; oldest evicted first.
-	areaLogCacheMax = 64
-
 	// charIconWarmup caps the connect-time icon burst: servers with 4000+ characters would flood the low lane.
 	// Past it, drawCharCell fetches only what is on screen.
 	charIconWarmup = 128
@@ -217,10 +214,11 @@ type App struct {
 	lobby              serverList
 	helpScroll         int32 // ScreenServerHelp scroll position
 
-	// --- the active server session (every per-server field) ---
-	// sessionState is the active tab's state, shared with its courtTab: a switch points at another tab's state
-	// instead of copying, and resetSessionState makes a new one rather than writing over a tab's.
-	*sessionState
+	// --- per-tab session state ---
+	// appState serves a session that has no tab yet (lobby/tests); passState is the explicit state for a pinned or
+	// editor preview draw pass. Otherwise activeState() resolves the active tab's own state.
+	appState  *sessionState
+	passState *sessionState
 
 	// --- the last drawn frame: one window, whichever tab's state a pass points at ---
 	// lastInputAt is the most recent SDL input event (frame pacing holds full rate after it).
@@ -305,7 +303,7 @@ type App struct {
 	nextFrameFor platform.FrameReasons
 	previewBase  string
 	// previewName is the display name of the emote behind previewBase, stamped by previewEmote so the caption never
-	// scans a.emotes per frame. previewNameFor is that base: consumers return the name only while it equals
+	// scans a.activeScreen().emotes per frame. previewNameFor is that base: consumers return the name only while it equals
 	// previewBase, so every other previewBase setter invalidates the caption automatically.
 	previewName    string
 	previewNameFor string
@@ -324,7 +322,7 @@ type App struct {
 	charINIres chan charINIFetch
 	// previewEmoteRes carries a previewed character's parsed emote list, guarded by key and char.
 	previewEmoteRes chan previewEmoteFetch
-	// logViewEpoch identifies the session promoted into App and is part of every log cache key: icLogSeq and oocSeq
+	// logViewEpoch identifies the session promoted into App and is part of every log cache key: ICSeq and OOCSeq
 	// start at 0 in every tab, so tabs would collide on the shared caches. It bumps on every session swap and is
 	// stable within a tab, so steady-frame draws stay 0-alloc. Never key a log cache by seq alone.
 	logViewEpoch uint64
@@ -435,6 +433,11 @@ type App struct {
 	tabSet    *tabs.Set
 	tabRefs   []*tab.Tab
 	nextTabID tab.ID
+	// autoConnectPending fires auto-connect-to-last-server once, on the first frame.
+	autoConnectPending bool
+	// screens is per-tab view state, capped by tabs.MaxTabs; screenFallback serves callers past the cap.
+	screens        map[tab.ID]*tabScreen
+	screenFallback *tabScreen
 	// pendingRefusedTab is an active added-player tab whose reconnect request the server refused; the dispatch pass
 	// settles it once the packets are drained so the tab stays as a dead background chip.
 	pendingRefusedTab *courtTab
@@ -1017,7 +1020,7 @@ type App struct {
 	splitRoom *courtroom.Courtroom
 	splitPane *pane
 	// Pinned-pane chat log: rows cached on the pin pane by width, pinned log seq and pin epoch, so steady frames are
-	// 0-alloc. splitPinEpoch bumps on every pin change, since a different tab's icLogSeq can equal the last one's
+	// 0-alloc. splitPinEpoch bumps on every pin change, since a different tab's ICSeq can equal the last one's
 	// (see logViewEpoch).
 	splitPinEpoch uint64
 	// The pinned server draws in a movable, resizable floating window. clientHdr caches the title by server name
@@ -1256,7 +1259,7 @@ func NewApp(ctx *Ctx, d Deps) *App {
 	} else if d.RendererStalled {
 		a.warnLine = clampLine(rendererStalledNotice)
 		a.warnAt = time.Now()
-	} else if line := mutedChannelsBootNotice(a.masterMuted, a.musicMuted, a.sfxMuted, a.blipMuted); line != "" {
+	} else if line := mutedChannelsBootNotice(a.activeState().masterMuted, a.activeState().musicMuted, a.activeState().sfxMuted, a.activeState().blipMuted); line != "" {
 		// The mute flags are persisted but the volume strip showing them defaults hidden, so a user who quit muted
 		// would get silence with no visible reason. The corrupt-prefs notice is more consequential, so it wins
 		// warnLine.
@@ -1384,14 +1387,14 @@ func (a *App) inputFieldH() int32 {
 
 // ensureCharLower keeps the lowercase name cache in sync with the char list.
 func (a *App) ensureCharLower() {
-	if a.sess == nil || len(a.charLower) == len(a.sess.Chars) {
+	if a.activeState().sess == nil || len(a.activeScreen().charLower) == len(a.activeState().sess.Chars) {
 		return
 	}
-	a.charLower = make([]string, len(a.sess.Chars))
-	a.charHoverIDs = make([]string, len(a.sess.Chars))
-	for i := range a.sess.Chars {
-		a.charLower[i] = strings.ToLower(a.sess.Chars[i].Name)
-		a.charHoverIDs[i] = charHoverIDPrefix + a.sess.Chars[i].Name
+	a.activeScreen().charLower = make([]string, len(a.activeState().sess.Chars))
+	a.activeScreen().charHoverIDs = make([]string, len(a.activeState().sess.Chars))
+	for i := range a.activeState().sess.Chars {
+		a.activeScreen().charLower[i] = strings.ToLower(a.activeState().sess.Chars[i].Name)
+		a.activeScreen().charHoverIDs[i] = charHoverIDPrefix + a.activeState().sess.Chars[i].Name
 	}
 }
 
@@ -1401,26 +1404,26 @@ const charHoverIDPrefix = "char:"
 
 // charHoverID is char i's cached HoverPreview id. Out of range it rebuilds rather than panic in a draw loop.
 func (a *App) charHoverID(i int) string {
-	if i >= 0 && i < len(a.charHoverIDs) {
-		return a.charHoverIDs[i]
+	if i >= 0 && i < len(a.activeScreen().charHoverIDs) {
+		return a.activeScreen().charHoverIDs[i]
 	}
-	if a.sess == nil || i < 0 || i >= len(a.sess.Chars) {
+	if a.activeState().sess == nil || i < 0 || i >= len(a.activeState().sess.Chars) {
 		return charHoverIDPrefix
 	}
-	return charHoverIDPrefix + a.sess.Chars[i].Name
+	return charHoverIDPrefix + a.activeState().sess.Chars[i].Name
 }
 
 // charSelectTitle is the char-select heading, rebuilt only when the server name changes.
 func (a *App) charSelectTitle() string {
-	if a.charSelTitle != "" && a.charSelTitleFor == a.serverName {
-		return a.charSelTitle
+	if a.activeScreen().charSelTitle != "" && a.activeScreen().charSelTitleFor == a.activeState().serverName {
+		return a.activeScreen().charSelTitle
 	}
-	a.charSelTitleFor = a.serverName
-	a.charSelTitle = charSelectHeading
-	if a.serverName != "" {
-		a.charSelTitle = charSelectHeading + " — " + a.serverName
+	a.activeScreen().charSelTitleFor = a.activeState().serverName
+	a.activeScreen().charSelTitle = charSelectHeading
+	if a.activeState().serverName != "" {
+		a.activeScreen().charSelTitle = charSelectHeading + " — " + a.activeState().serverName
 	}
-	return a.charSelTitle
+	return a.activeScreen().charSelTitle
 }
 
 // asleepAfter is how long a stall has to be to mean that the computer slept.
@@ -1433,8 +1436,8 @@ func (a *App) NoteStall(d time.Duration) {
 		a.stalled += d
 		return
 	}
-	if a.room != nil {
-		a.room.Silence()
+	if a.activeState().room != nil {
+		a.activeState().room.Silence()
 	}
 	a.silencePreviews()
 }
@@ -1457,13 +1460,13 @@ func (a *App) takeStalled() time.Duration {
 
 // roomIsLive reports that the courtroom has the stage; under a replay, the maker, an export or a preview it stands still.
 func (a *App) roomIsLive() bool {
-	return a.room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen && !a.editorPreviewOn()
+	return a.activeState().room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen && !a.editorPreviewOn()
 }
 
 // UntilPhaseEnd is how long the live courtroom needs no pass of the main loop for its message to go on in time.
 func (a *App) UntilPhaseEnd() time.Duration {
 	if a.roomIsLive() {
-		if left, ok := a.room.UntilPhaseEnd(); ok {
+		if left, ok := a.activeState().room.UntilPhaseEnd(); ok {
 			return min(left, maxHousekeepingGap)
 		}
 	}
@@ -1474,9 +1477,9 @@ func (a *App) UntilPhaseEnd() time.Duration {
 // that arrives now has not been typing for dt.
 func (a *App) advanceRoom(dt time.Duration) {
 	if a.roomIsLive() {
-		a.room.Update(dt)
-	} else if a.room != nil {
-		a.room.Silence()
+		a.activeState().room.Update(dt)
+	} else if a.activeState().room != nil {
+		a.activeState().room.Silence()
 	}
 }
 
@@ -1485,7 +1488,7 @@ func (a *App) advanceRoom(dt time.Duration) {
 func (a *App) Background(dt time.Duration) {
 	a.undrawnTime += dt
 	if a.roomIsLive() {
-		a.room.Apply(a.d.Viewport.Update(&a.room.Scene, dt))
+		a.activeState().room.Apply(a.d.Viewport.Update(&a.activeState().room.Scene, dt))
 	}
 	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
 	// deadline, including reconnect backoff.
@@ -1505,7 +1508,7 @@ func (a *App) Background(dt time.Duration) {
 	a.pollCharINI()    // drain the async char.ini result here too, so the emote list appears at idle=0 (a skipped courtroom frame never reaches the draw-time poll)
 	a.pollLogBrowser() // same for the log browser's off-thread scope load (session list + log area) — else it stays blank at idle=0 until cursor motion
 	a.pollUpdate()     // and the self-update result — else "Downloading…" never flips to "Restart to apply" at idle=0 until cursor motion
-	if a.room != nil {
+	if a.activeState().room != nil {
 		// Re-derive the duck here too, or a message finishing while minimized leaves music quiet until restore.
 		a.rederiveMessageDuck()
 		a.noteOverlayStart()
@@ -1522,20 +1525,20 @@ func (a *App) Background(dt time.Duration) {
 // Pacing is discovered at draw sites, so a parked event-driven loop would otherwise sleep out its idle period (forever
 // at idle=off). Scene.Overlay.Gen bumps on every trigger, including a repeat of the same effect, which Base would miss.
 func (a *App) noteOverlayStart() {
-	if gen := a.room.Scene.Overlay.Gen; gen != a.drawnOverlayGen {
+	if gen := a.activeState().room.Scene.Overlay.Gen; gen != a.drawnOverlayGen {
 		a.drawnOverlayGen = gen
 		a.Scheduler.Invalidate(reasonDamage)
 	}
 }
 
 // rederiveMessageDuck dips music to duckMusicPercent while a message is on stage, touching volumes only when the state
-// flips. Callers must hold a.room != nil. Shared by Frame and Background so a message ending while minimized can't
+// flips. Callers must hold a.activeState().room != nil. Shared by Frame and Background so a message ending while minimized can't
 // stick.
 func (a *App) rederiveMessageDuck() {
-	p := a.room.Phase()
+	p := a.activeState().room.Phase()
 	wantDuck := p != courtroom.PhaseIdle && p != courtroom.PhaseLinger && a.d.Prefs.Load().MusicDuckingOn
-	if wantDuck != a.musicDucked {
-		a.musicDucked = wantDuck
+	if wantDuck != a.activeScreen().musicDucked {
+		a.activeScreen().musicDucked = wantDuck
 		a.applyAudioVolumes()
 	}
 }
@@ -1543,7 +1546,7 @@ func (a *App) rederiveMessageDuck() {
 // keepActiveAssetsWarm keeps the selected emote's buttons and the char icon in T1 while minimized, when no render
 // touches them. Background-only: the URL build and map ops would break the 0-alloc render path.
 func (a *App) keepActiveAssetsWarm() {
-	if a.room == nil || a.sess == nil {
+	if a.activeState().room == nil || a.activeState().sess == nil {
 		return
 	}
 	me := a.activeCharName()
@@ -1551,15 +1554,15 @@ func (a *App) keepActiveAssetsWarm() {
 		return
 	}
 	// A new character or emote warms different bases, so the per-base request counters start over.
-	if me != a.activeWarmChar || a.emoteIdx != a.activeWarmIdx {
-		a.activeWarmChar, a.activeWarmIdx = me, a.emoteIdx
-		clear(a.activeWarmDemands)
+	if me != a.activeState().activeWarmChar || a.draftRef().EmoteIdx != a.activeState().activeWarmIdx {
+		a.activeState().activeWarmChar, a.activeState().activeWarmIdx = me, a.draftRef().EmoteIdx
+		clear(a.activeState().activeWarmDemands)
 	}
-	if a.emoteIdx >= 0 && a.emoteIdx < len(a.emotes) {
-		a.warmBase(a.urls.EmoteButton(me, a.emoteIdx+1, true), assets.AssetTypeEmoteButton)  // selected "on" image
-		a.warmBase(a.urls.EmoteButton(me, a.emoteIdx+1, false), assets.AssetTypeEmoteButton) // "off" fallback
+	if a.draftRef().EmoteIdx >= 0 && a.draftRef().EmoteIdx < len(a.activeScreen().emotes) {
+		a.warmBase(a.activeState().urls.EmoteButton(me, a.draftRef().EmoteIdx+1, true), assets.AssetTypeEmoteButton)  // selected "on" image
+		a.warmBase(a.activeState().urls.EmoteButton(me, a.draftRef().EmoteIdx+1, false), assets.AssetTypeEmoteButton) // "off" fallback
 	}
-	a.warmBase(a.urls.CharIcon(me), assets.AssetTypeCharIcon)
+	a.warmBase(a.activeState().urls.CharIcon(me), assets.AssetTypeCharIcon)
 }
 
 // The scene-heal futility budget, shared by keepSceneAssetsWarm, healScenery and keepActiveAssetsWarm. Two bounds,
@@ -1586,37 +1589,37 @@ type sceneHealState struct {
 // sceneHealAllowed checks and counts one live-scene re-request against the shared budget. healScenery and
 // keepSceneAssetsWarm share it because they heal the same bases and either alone could sustain the churn.
 func (a *App) sceneHealAllowed(base string) bool {
-	st := a.sceneWarmDemands[base]
+	st := a.activeState().sceneWarmDemands[base]
 	if st.seenResident {
 		// It landed since the last request and is missing again: a real eviction cycle.
 		// A set seenResident implies a prior write, so the map exists.
 		st.churns++
 		st.asks = 0
 		st.seenResident = false
-		a.sceneWarmDemands[base] = st
+		a.activeState().sceneWarmDemands[base] = st
 	}
 	// Exactly warmMaxHealChurns cycles get a heal; warmMaxHealAsks requests may run without a landing between.
 	if st.churns > warmMaxHealChurns || st.asks >= warmMaxHealAsks {
 		return false
 	}
 	st.asks++
-	if a.sceneWarmDemands == nil {
-		a.sceneWarmDemands = make(map[string]sceneHealState) // bounded: scene bases only, reset per scene
+	if a.activeState().sceneWarmDemands == nil {
+		a.activeState().sceneWarmDemands = make(map[string]sceneHealState) // bounded: scene bases only, reset per scene
 	}
-	a.sceneWarmDemands[base] = st
+	a.activeState().sceneWarmDemands[base] = st
 	return true
 }
 
 // markSceneResident records that a requested base is resident, resetting the asks bound and arming the churn bound.
 // Writes nothing for bases never requested or already marked.
 func (a *App) markSceneResident(base string) {
-	st, ok := a.sceneWarmDemands[base]
+	st, ok := a.activeState().sceneWarmDemands[base]
 	if !ok || (st.seenResident && st.asks == 0) {
 		return
 	}
 	st.seenResident = true
 	st.asks = 0
-	a.sceneWarmDemands[base] = st
+	a.activeState().sceneWarmDemands[base] = st
 }
 
 // warmBase keeps base resident across a minimized upload burst: touch it if in T1, else re-request, since a Get can't
@@ -1628,20 +1631,20 @@ func (a *App) warmBase(base string, t assets.AssetType) {
 	}
 	if a.d.Store.Contains(base) {
 		a.d.Store.Get(base)
-		if len(a.activeWarmDemands) != 0 {
-			delete(a.activeWarmDemands, base) // it landed: re-arm the heal budget
+		if len(a.activeState().activeWarmDemands) != 0 {
+			delete(a.activeState().activeWarmDemands, base) // it landed: re-arm the heal budget
 		}
 		return
 	}
-	if time.Since(a.activeWarmLastDemand) < sceneWarmRedemandEvery ||
-		a.activeWarmDemands[base] >= warmMaxHealAsks {
+	if time.Since(a.activeState().activeWarmLastDemand) < sceneWarmRedemandEvery ||
+		a.activeState().activeWarmDemands[base] >= warmMaxHealAsks {
 		return
 	}
-	if a.activeWarmDemands == nil {
-		a.activeWarmDemands = make(map[string]int) // ≤3 keys: the two button spellings + the icon
+	if a.activeState().activeWarmDemands == nil {
+		a.activeState().activeWarmDemands = make(map[string]int) // ≤3 keys: the two button spellings + the icon
 	}
-	a.activeWarmDemands[base]++
-	a.activeWarmLastDemand = time.Now()
+	a.activeState().activeWarmDemands[base]++
+	a.activeState().activeWarmLastDemand = time.Now()
 	a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0)
 }
 
@@ -1653,7 +1656,7 @@ const sceneWarmRedemandEvery = 250 * time.Millisecond
 // generation change, so after a stable stretch one upload burst could evict the picture on screen.
 // Runs after Pump.Frame on both drawn and minimized paths, so recency beats this tick's burst.
 func (a *App) keepSceneAssetsWarm() {
-	if a.room == nil && !(a.replaying && a.replayRoom != nil) {
+	if a.activeState().room == nil && !(a.replaying && a.replayRoom != nil) {
 		return // no stage on screen (lobby) — nothing to pin
 	}
 	sc := a.renderScene()
@@ -1661,20 +1664,20 @@ func (a *App) keepSceneAssetsWarm() {
 	// begin() skips its HIGH prefetch for resident bases, so if evicted a moment later they would have no loader.
 	warmSet := [6]string{sc.BackgroundBase, sc.DeskBase,
 		sc.Speaker.Active, sc.Speaker.IdleBase, sc.Pair.Active, sc.ChatSkinBase}
-	if warmSet != a.sceneWarmSet {
-		a.sceneWarmSet = warmSet
-		clear(a.sceneWarmDemands)
+	if warmSet != a.activeState().sceneWarmSet {
+		a.activeState().sceneWarmSet = warmSet
+		clear(a.activeState().sceneWarmDemands)
 	}
-	if a.room != nil {
-		if p := a.room.Phase(); p != a.sceneWarmPhase {
-			if a.sceneWarmPhase == courtroom.PhaseIdle {
-				clear(a.sceneWarmDemands) // idle → ceremony: a new message began
+	if a.activeState().room != nil {
+		if p := a.activeState().room.Phase(); p != a.activeState().sceneWarmPhase {
+			if a.activeState().sceneWarmPhase == courtroom.PhaseIdle {
+				clear(a.activeState().sceneWarmDemands) // idle → ceremony: a new message began
 			}
-			a.sceneWarmPhase = p
+			a.activeState().sceneWarmPhase = p
 		}
 	}
 	now := time.Now()
-	throttleOpen := now.Sub(a.sceneWarmLastDemand) >= sceneWarmRedemandEvery
+	throttleOpen := now.Sub(a.activeState().sceneWarmLastDemand) >= sceneWarmRedemandEvery
 	demanded := false
 	warm := func(base string, t assets.AssetType) {
 		if base == "" {
@@ -1709,7 +1712,7 @@ func (a *App) keepSceneAssetsWarm() {
 				a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0)
 			}
 			demanded = true
-			a.sceneWarmLastDemand = now
+			a.activeState().sceneWarmLastDemand = now
 		}
 	}
 	warm(sc.BackgroundBase, assets.AssetTypeBackground)
@@ -1744,28 +1747,28 @@ func (a *App) SetPump(p *render.Pump) { a.d.Pump = p }
 func (a *App) Screen() Screen { return a.screen }
 
 // Room exposes the courtroom (nil before joining).
-func (a *App) Room() *courtroom.Courtroom { return a.room }
+func (a *App) Room() *courtroom.Courtroom { return a.activeState().room }
 
 // IsLiveBase reports whether base belongs to the on-screen message or the one the wait gate holds, which bypasses the
 // upload budget: a held message waits for every frame of its speaker, so budgeted uploads would hold it longer.
 func (a *App) IsLiveBase(base string) bool {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		return false
 	}
-	sc := &a.room.Scene
+	sc := &a.activeState().room.Scene
 	switch base {
 	case sc.BackgroundBase, sc.DeskBase, sc.ShoutBase,
 		sc.Speaker.Active, sc.Pair.Active:
 		return true
 	}
-	return a.room.HeldNeed(base)
+	return a.activeState().room.HeldNeed(base)
 }
 
 // IsLiveStageBase reports whether base is a drawn stage layer, deciding what the held-frame bridge keeps (onEvict).
 // Speaker and pair count: drawSprite's lastGood equals the evicted base, so it could not otherwise avoid a black flash.
 // Render thread only.
 func (a *App) IsLiveStageBase(base string) bool {
-	if base == "" || (a.room == nil && !(a.replaying && a.replayRoom != nil)) {
+	if base == "" || (a.activeState().room == nil && !(a.replaying && a.replayRoom != nil)) {
 		return false
 	}
 	sc := a.renderScene()

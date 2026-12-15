@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+)
 
 // TestOutgoingImmediateRequiresPre pins the #122 fix: the IMMEDIATE wire flag must
 // be off whenever the "Pre" toggle is off, no matter what the Immediate toggle says.
@@ -19,8 +23,9 @@ func TestOutgoingImmediateRequiresPre(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := outgoingImmediate(tc.immediate, tc.preanim); got != tc.want {
-				t.Errorf("outgoingImmediate(%v, %v) = %v, want %v", tc.immediate, tc.preanim, got, tc.want)
+			d := tab.Draft{ICImmediate: tc.immediate, ICPreanim: tc.preanim}
+			if got := d.OutgoingImmediate(); got != tc.want {
+				t.Errorf("OutgoingImmediate with Immediate=%v Pre=%v = %v, want %v", tc.immediate, tc.preanim, got, tc.want)
 			}
 		})
 	}

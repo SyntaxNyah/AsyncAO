@@ -286,20 +286,20 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Tint: true, R: 9, G: 9, B: 9})
 	const url = "https://example.test/x"
 
-	a := &App{}
-	a.pushIC("Nick: see "+url+marker, 0, "Nick")
-	if len(a.icLog) != 1 {
-		t.Fatalf("pushIC stored %d entries, want 1", len(a.icLog))
+	a := withSession(&App{})
+	a.pushIC(a.activeState(), "Nick: see "+url+marker, 0, false, -1, "Nick")
+	if len(a.logs().IC()) != 1 {
+		t.Fatalf("pushIC stored %d entries, want 1", len(a.logs().IC()))
 	}
-	e := a.icLog[0]
-	if e.url != url {
-		t.Errorf("icEntry.url = %q, want %q — it is scanned off the line BEFORE the strip", e.url, url)
+	e := a.logs().IC()[0]
+	if e.URL != url {
+		t.Errorf("ICLine.URL = %q, want %q — it is scanned off the line BEFORE the strip", e.URL, url)
 	}
-	if r := containsAnyRune(e.url, runes); r >= 0 {
-		t.Errorf("icEntry.url carries U+%04X — openBrowser would be handed it", r)
+	if r := containsAnyRune(e.URL, runes); r >= 0 {
+		t.Errorf("ICLine.URL carries U+%04X — openBrowser would be handed it", r)
 	}
-	if !strings.Contains(e.text, url) {
-		t.Errorf("icEntry.text = %q does not contain the url the entry offers", e.text)
+	if !strings.Contains(e.Text, url) {
+		t.Errorf("ICLine.Text = %q does not contain the url the entry offers", e.Text)
 	}
 }
 

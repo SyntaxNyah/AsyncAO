@@ -73,8 +73,8 @@ func (a *App) handleThemeErrChipInput(w int32) {
 		return
 	}
 	c.clicked = false
-	a.showDebugPanel = true
-	a.debugSection = debugLogTab()
+	a.activeScreen().showDebugPanel = true
+	a.activeScreen().debugSection = debugLogTab()
 	// Acknowledged: the log holds the detail, and the next apply that still refuses re-arms the chip (pollThemeApply).
 	a.themeSidecarErrAck = true
 }

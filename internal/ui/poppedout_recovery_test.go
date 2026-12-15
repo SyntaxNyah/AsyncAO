@@ -50,7 +50,7 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 		conn:       conn,
 		sess:       courtroom.NewSession(func(protocol.Packet) error { return nil }, ""),
 	}}
-	a.tabs = []*courtTab{pinned, {state: a.sessionState}}
+	a.tabs = []*courtTab{pinned, {state: a.activeState()}}
 	a.activeTab = 1 // the user is looking at a DIFFERENT tab
 	a.splitTab = pinned
 
@@ -71,7 +71,7 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 	if a.splitTab != nil {
 		t.Error("the pinned pane must be cleared when its server dies (existing behavior)")
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("a parked pinned-tab death must NOT pop a modal over the active tab (unchanged)")
 	}
 	// The vanished pane's death is announced with the server name.

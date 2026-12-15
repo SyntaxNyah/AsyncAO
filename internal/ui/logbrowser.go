@@ -14,6 +14,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/logbrowser"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 const (
@@ -185,10 +186,27 @@ var (
 	}
 )
 
-// autoClipModcall snapshots the recent IC log when a modcall fires and writes logs/<server>/modcalls/<ts>-modcall.txt
-// off the render thread. The tail is flattened to fresh strings first so the writer never races the live icLog.
-// Opt-out via the AutoClipModcall pref (default ON).
-func (a *App) autoClipModcall(server string, log []icEntry, notice string) {
+// modcallClipFromLog flattens the newest modcallClipLines IC entries into fresh timestamped strings, so the alert
+// recorder and clip writer never alias the live IC log.
+func modcallClipFromLog(log []tab.ICLine) []string {
+	if len(log) > modcallClipLines {
+		log = log[len(log)-modcallClipLines:]
+	}
+	out := make([]string, 0, len(log))
+	for _, e := range log {
+		if e.Stamp != "" {
+			out = append(out, "["+e.Stamp+"] "+e.Text)
+		} else {
+			out = append(out, e.Text)
+		}
+	}
+	return out
+}
+
+// autoClipModcall snapshots the recent IC clip when a modcall fires and writes logs/<server>/modcalls/<ts>-modcall.txt
+// off the render thread. clip holds fresh strings so the writer never races the live IC log. Opt-out via the
+// AutoClipModcall pref (default ON).
+func (a *App) autoClipModcall(server string, clip []string, notice string) {
 	if !a.d.Prefs.Load().AutoClipModcall {
 		return
 	}
@@ -197,7 +215,7 @@ func (a *App) autoClipModcall(server string, log []icEntry, notice string) {
 		return
 	}
 	now := time.Now()
-	lines := buildModcallClip(server, notice, log, modcallClipLines, now)
+	lines := buildModcallClip(server, notice, clip, modcallClipLines, now)
 	folder := sanitizeLogFolder(server)
 	stamp := now.Format("2006-01-02_15-04-05")
 	a.warnLine = clampLine("Modcall clip saved -> logs/" + folder + "/modcalls/" + stamp + "-modcall.txt")
@@ -205,11 +223,10 @@ func (a *App) autoClipModcall(server string, log []icEntry, notice string) {
 	writeModcallClip(root, folder, stamp, lines)
 }
 
-// buildModcallClip flattens the header and the last min(n, len(log)) IC lines into text. Now is injected for tests;
-// the strings are fresh, so a writer goroutine cannot race the live icLog.
-func buildModcallClip(server, notice string, log []icEntry, n int, now time.Time) []string {
-	if n > len(log) {
-		n = len(log)
+// buildModcallClip builds the file header plus the last min(n, len(clip)) lines. Now is injected for tests.
+func buildModcallClip(server, notice string, clip []string, n int, now time.Time) []string {
+	if n > len(clip) {
+		n = len(clip)
 	}
 	lines := make([]string, 0, n+5)
 	lines = append(lines, "AsyncAO modcall clip")
@@ -217,13 +234,7 @@ func buildModcallClip(server, notice string, log []icEntry, n int, now time.Time
 	lines = append(lines, "When   : "+now.Format("2006-01-02 15:04:05"))
 	lines = append(lines, "Notice : "+notice)
 	lines = append(lines, "--- last "+strconv.Itoa(n)+" IC lines ---")
-	for _, e := range log[len(log)-n:] {
-		if e.stamp != "" {
-			lines = append(lines, "["+e.stamp+"] "+e.text)
-		} else {
-			lines = append(lines, e.text)
-		}
-	}
+	lines = append(lines, clip[len(clip)-n:]...)
 	return lines
 }
 

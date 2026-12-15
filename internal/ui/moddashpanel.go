@@ -83,7 +83,7 @@ func banBoxDims(kind int) (defH, minH int32) {
 
 // banBoxRect is the ban/kick box's floating-window rect, sized for the open kind.
 func (a *App) banBoxRect(w, h int32) sdl.Rect {
-	defH, minH := banBoxDims(a.banBoxKind)
+	defH, minH := banBoxDims(a.activeScreen().banBoxKind)
 	if r, ok := a.seedPanelFromSlot(&a.banWin, slotPanelBan, banBoxDefW, defH, banBoxMinW, minH, w, h); ok {
 		return r
 	}
@@ -97,7 +97,7 @@ var modDashChipOn = sdl.Color{R: 70, G: 200, B: 90, A: 255}
 func (a *App) drawReasonTemplateChips(x, y, maxW int32, manage bool) int32 {
 	c := a.ctx
 	tpls := a.d.Prefs.Load().ModReasonTemplatesList()
-	editing := manage && a.modTemplatesEdit
+	editing := manage && a.activeScreen().modTemplatesEdit
 	tx := x
 	for _, tpl := range tpls {
 		label := tpl
@@ -114,19 +114,19 @@ func (a *App) drawReasonTemplateChips(x, y, maxW int32, manage bool) int32 {
 			if editing {
 				a.d.Prefs.RemoveModReasonTemplate(tpl)
 			} else {
-				a.banBoxReason = tpl
+				a.activeScreen().banBoxReason = tpl
 			}
 		}
-		if !editing && a.banBoxReason == tpl {
+		if !editing && a.activeScreen().banBoxReason == tpl {
 			c.Border(tr, ColAccent) // outline the active template
 		}
 		tx += tw + 6
 	}
 	y += btnH + 6
 	if manage {
-		if !editing && strings.TrimSpace(a.banBoxReason) != "" {
+		if !editing && strings.TrimSpace(a.activeScreen().banBoxReason) != "" {
 			if c.Button(sdl.Rect{X: x, Y: y, W: 150, H: btnH}, "+ Save reason") {
-				a.d.Prefs.AddModReasonTemplate(a.banBoxReason)
+				a.d.Prefs.AddModReasonTemplate(a.activeScreen().banBoxReason)
 			}
 		}
 		editLabel := "Edit"
@@ -134,7 +134,7 @@ func (a *App) drawReasonTemplateChips(x, y, maxW int32, manage bool) int32 {
 			editLabel = "Done"
 		}
 		if c.Button(sdl.Rect{X: x + maxW - 64, Y: y, W: 64, H: btnH}, editLabel) {
-			a.modTemplatesEdit = !a.modTemplatesEdit
+			a.activeScreen().modTemplatesEdit = !a.activeScreen().modTemplatesEdit
 		}
 		y += btnH + 6
 	}
@@ -163,48 +163,48 @@ func (a *App) drawDurationChips(x, y, maxW int32, manage bool) int32 {
 	}
 	for d := courtroom.BanPerma; d < courtroom.BanDurationCount; d++ {
 		d := d
-		chip(courtroom.BanDurationLabel(d), a.banBoxCustomDur == "" && d == a.banBoxDur, func() {
-			a.banBoxDur, a.banBoxCustomDur = d, ""
+		chip(courtroom.BanDurationLabel(d), a.activeScreen().banBoxCustomDur == "" && d == a.activeScreen().banBoxDur, func() {
+			a.activeScreen().banBoxDur, a.activeScreen().banBoxCustomDur = d, ""
 		})
 	}
-	editing := manage && a.modDurEdit
+	editing := manage && a.activeScreen().modDurEdit
 	for _, token := range a.d.Prefs.Load().ModDurationsList() {
 		token := token
 		label := courtroom.BanDurationTokenLabel(token)
 		if editing {
 			label = "× " + label
 		}
-		chip(label, !editing && a.banBoxCustomDur == token, func() {
+		chip(label, !editing && a.activeScreen().banBoxCustomDur == token, func() {
 			if editing {
 				a.d.Prefs.RemoveModDuration(token)
-				if a.banBoxCustomDur == token {
-					a.banBoxCustomDur = "" // removing the active chip falls back to the enum preset
+				if a.activeScreen().banBoxCustomDur == token {
+					a.activeScreen().banBoxCustomDur = "" // removing the active chip falls back to the enum preset
 				}
 			} else {
-				a.banBoxCustomDur = token
+				a.activeScreen().banBoxCustomDur = token
 			}
 		})
 	}
 	y += btnH + 6
 	if manage {
-		a.modDurInput, _ = c.TextField("moddashdur", sdl.Rect{X: x, Y: y, W: 150, H: fieldH}, a.modDurInput, "e.g. 45m, 2 days")
+		a.activeScreen().modDurInput, _ = c.TextField("moddashdur", sdl.Rect{X: x, Y: y, W: 150, H: fieldH}, a.activeScreen().modDurInput, "e.g. 45m, 2 days")
 		if c.Button(sdl.Rect{X: x + 156, Y: y, W: 130, H: btnH}, "+ Save duration") {
-			if token, ok := courtroom.CanonicalBanDuration(a.modDurInput); ok {
+			if token, ok := courtroom.CanonicalBanDuration(a.activeScreen().modDurInput); ok {
 				if a.d.Prefs.AddModDuration(token) {
-					a.banBoxCustomDur = token // a fresh chip becomes the pick — what you just typed is what you meant
+					a.activeScreen().banBoxCustomDur = token // a fresh chip becomes the pick — what you just typed is what you meant
 				}
-				a.modDurInput = ""
+				a.activeScreen().modDurInput = ""
 			} else {
 				a.warnLine = "Custom duration not understood — try 45m, 12h, 2 days, 1w or perma"
 				a.warnAt = a.now()
 			}
 		}
 		editLabel := "Edit"
-		if a.modDurEdit {
+		if a.activeScreen().modDurEdit {
 			editLabel = "Done"
 		}
 		if c.Button(sdl.Rect{X: x + maxW - 64, Y: y, W: 64, H: btnH}, editLabel) {
-			a.modDurEdit = !a.modDurEdit
+			a.activeScreen().modDurEdit = !a.activeScreen().modDurEdit
 		}
 		y += btnH + 6
 	}
@@ -215,11 +215,11 @@ func (a *App) drawDurationChips(x, y, maxW int32, manage bool) int32 {
 func (a *App) formatModAudit() string {
 	var b strings.Builder
 	b.WriteString("AsyncAO mod audit")
-	if a.serverName != "" {
-		b.WriteString(" — " + a.serverName)
+	if a.activeState().serverName != "" {
+		b.WriteString(" — " + a.activeState().serverName)
 	}
 	b.WriteByte('\n')
-	for _, e := range a.modAudit {
+	for _, e := range a.activeScreen().modAudit {
 		b.WriteString(e.at.Format("2006-01-02 15:04:05"))
 		b.WriteByte('\t')
 		b.WriteString(e.action)
@@ -234,11 +234,11 @@ func (a *App) formatModAudit() string {
 
 // copyModAudit copies the audit log to the clipboard; a file would mean disk I/O on the render thread.
 func (a *App) copyModAudit() {
-	if len(a.modAudit) == 0 {
+	if len(a.activeScreen().modAudit) == 0 {
 		return
 	}
 	_ = sdl.SetClipboardText(a.formatModAudit())
-	a.warnLine = clampLine("Copied " + strconv.Itoa(len(a.modAudit)) + " audit entries to the clipboard.")
+	a.warnLine = clampLine("Copied " + strconv.Itoa(len(a.activeScreen().modAudit)) + " audit entries to the clipboard.")
 	a.warnAt = a.now()
 }
 
@@ -258,9 +258,9 @@ func (a *App) recordModAudit(action, target, cmd string) {
 	if cmd == "" {
 		return
 	}
-	a.modAudit = append(a.modAudit, modAuditEntry{at: a.now(), action: action, target: target, cmd: cmd})
-	if len(a.modAudit) > modAuditCap {
-		a.modAudit = a.modAudit[len(a.modAudit)-modAuditCap:] // keep the newest modAuditCap entries
+	a.activeScreen().modAudit = append(a.activeScreen().modAudit, modAuditEntry{at: a.now(), action: action, target: target, cmd: cmd})
+	if len(a.activeScreen().modAudit) > modAuditCap {
+		a.activeScreen().modAudit = a.activeScreen().modAudit[len(a.activeScreen().modAudit)-modAuditCap:] // keep the newest modAuditCap entries
 	}
 }
 
@@ -272,37 +272,37 @@ func (a *App) toggleModSelected(uid string) {
 	if uid == "" {
 		return
 	}
-	if a.modDashSelected[uid] {
-		delete(a.modDashSelected, uid)
+	if a.activeScreen().modDashSelected[uid] {
+		delete(a.activeScreen().modDashSelected, uid)
 		return
 	}
-	if len(a.modDashSelected) >= modBulkCap {
+	if len(a.activeScreen().modDashSelected) >= modBulkCap {
 		a.warnLine = clampLine("Bulk selection is capped at " + strconv.Itoa(modBulkCap) + " players.")
 		a.warnAt = a.now()
 		return
 	}
-	if a.modDashSelected == nil {
-		a.modDashSelected = make(map[string]bool)
+	if a.activeScreen().modDashSelected == nil {
+		a.activeScreen().modDashSelected = make(map[string]bool)
 	}
-	a.modDashSelected[uid] = true
+	a.activeScreen().modDashSelected[uid] = true
 }
 
 // clearModSelected drops the bulk selection, including players who left and can no longer be unticked.
 func (a *App) clearModSelected() {
-	for k := range a.modDashSelected {
-		delete(a.modDashSelected, k)
+	for k := range a.activeScreen().modDashSelected {
+		delete(a.activeScreen().modDashSelected, k)
 	}
 }
 
 // selectedPresentUIDs returns the ticked UIDs still in the roster, in roster order.
 func (a *App) selectedPresentUIDs() []string {
-	if len(a.modDashSelected) == 0 {
+	if len(a.activeScreen().modDashSelected) == 0 {
 		return nil
 	}
 	roster := a.rosterView()
-	out := make([]string, 0, len(a.modDashSelected))
+	out := make([]string, 0, len(a.activeScreen().modDashSelected))
 	for i := range roster {
-		if uid := roster[i].uid; uid != "" && a.modDashSelected[uid] {
+		if uid := roster[i].uid; uid != "" && a.activeScreen().modDashSelected[uid] {
 			out = append(out, uid)
 		}
 	}
@@ -311,13 +311,13 @@ func (a *App) selectedPresentUIDs() []string {
 
 // countSelectedPresent counts without allocating, for per-frame labels.
 func (a *App) countSelectedPresent() int {
-	if len(a.modDashSelected) == 0 {
+	if len(a.activeScreen().modDashSelected) == 0 {
 		return 0
 	}
 	roster := a.rosterView()
 	n := 0
 	for i := range roster {
-		if uid := roster[i].uid; uid != "" && a.modDashSelected[uid] {
+		if uid := roster[i].uid; uid != "" && a.activeScreen().modDashSelected[uid] {
 			n++
 		}
 	}
@@ -331,11 +331,11 @@ func (a *App) openModBulkBox(kind int) {
 	if len(uids) == 0 {
 		return
 	}
-	a.banBoxKind = kind
-	a.bulkBoxUIDs = uids
-	a.banBoxReason = ""
-	a.banBoxDur = courtroom.Ban1Day
-	a.banBoxCustomDur = "" // a fresh box starts on the sane preset, never a stale custom chip
+	a.activeScreen().banBoxKind = kind
+	a.activeScreen().bulkBoxUIDs = uids
+	a.activeScreen().banBoxReason = ""
+	a.activeScreen().banBoxDur = courtroom.Ban1Day
+	a.activeScreen().banBoxCustomDur = "" // a fresh box starts on the sane preset, never a stale custom chip
 }
 
 // bulkCommandFor builds the OOC command for one UID; empty when the server needs an IPID we don't have yet.
@@ -350,20 +350,20 @@ func (a *App) bulkCommandFor(uid string, isBan bool) string {
 	if isBan {
 		return a.banCmdFor(sw, ipid, uid) // custom-duration-aware, same builder as the single box
 	}
-	return courtroom.KickCommand(sw, ipid, uid, a.banBoxReason)
+	return courtroom.KickCommand(sw, ipid, uid, a.activeScreen().banBoxReason)
 }
 
 // toggleModDash opens or closes the dashboard; closing drops any half-filled ban/kick box.
 func (a *App) toggleModDash() {
-	a.showModDash = !a.showModDash
-	if !a.showModDash {
-		a.banBoxKind = 0
+	a.activeScreen().showModDash = !a.activeScreen().showModDash
+	if !a.activeScreen().showModDash {
+		a.activeScreen().banBoxKind = 0
 	}
 }
 
 // cycleModDashSoftware advances the software override; SoftwareUnknown means auto-detect.
 func (a *App) cycleModDashSoftware() {
-	a.cmSoftwareOverride = (a.cmSoftwareOverride + 1) % courtroom.ServerSoftwareCount
+	a.activeState().cmSoftwareOverride = (a.activeState().cmSoftwareOverride + 1) % courtroom.ServerSoftwareCount
 }
 
 // rosterByUID resolves a roster row by UID; the roster is replaced on every join/leave, so never key by index.
@@ -371,9 +371,9 @@ func (a *App) rosterByUID(uid string) (areaPlayer, bool) {
 	if uid == "" {
 		return areaPlayer{}, false
 	}
-	for i := range a.liveRoster {
-		if a.liveRoster[i].uid == uid {
-			return a.liveRoster[i], true
+	for i := range a.activeScreen().liveRoster {
+		if a.activeScreen().liveRoster[i].uid == uid {
+			return a.activeScreen().liveRoster[i], true
 		}
 	}
 	return areaPlayer{}, false
@@ -392,38 +392,38 @@ func rosterDisplayName(p areaPlayer) string {
 
 // sendModCommand sends one built OOC command and toasts what went out.
 func (a *App) sendModCommand(cmd string) {
-	if cmd == "" || a.sess == nil {
+	if cmd == "" || a.activeState().sess == nil {
 		return
 	}
-	a.sess.SendOOC(a.oocNameOrDefault(), cmd)
+	a.activeState().sess.SendOOC(a.oocNameOrDefault(), cmd)
 	a.warnLine = clampLine("Sent: " + cmd)
 	a.warnAt = a.now()
 }
 
 // openModDashBox opens the Ban (1) or Kick (2) box and freezes the target; only the IPID may fill in later.
 func (a *App) openModDashBox(kind int) {
-	row, ok := a.rosterByUID(a.modDashTargetUID)
+	row, ok := a.rosterByUID(a.activeScreen().modDashTargetUID)
 	if !ok {
 		return
 	}
-	a.banBoxKind = kind
-	a.banBoxUID = row.uid
-	a.banBoxIPID = row.ipid
-	a.banBoxName = rosterDisplayName(row)
-	a.banBoxReason = ""
-	a.banBoxDur = courtroom.Ban1Day // a sane default duration
-	a.banBoxCustomDur = ""          // never a stale custom chip from the last box
-	a.modTemplatesEdit = false      // start in normal (fill) mode, not the template editor
+	a.activeScreen().banBoxKind = kind
+	a.activeScreen().banBoxUID = row.uid
+	a.activeScreen().banBoxIPID = row.ipid
+	a.activeScreen().banBoxName = rosterDisplayName(row)
+	a.activeScreen().banBoxReason = ""
+	a.activeScreen().banBoxDur = courtroom.Ban1Day // a sane default duration
+	a.activeScreen().banBoxCustomDur = ""          // never a stale custom chip from the last box
+	a.activeScreen().modTemplatesEdit = false      // start in normal (fill) mode, not the template editor
 }
 
 // fetchAreaForBan sends /getareas, not /getarea: the target may be in another area, and Akashi gives the mod-only
 // IPID only there. pairAreaReset starts a clean roster (Akashi's area blocks have no reset marker).
 func (a *App) fetchAreaForBan() {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
-	a.pairAreaReset = true
-	a.suppressAreaEchoUntil = a.now().Add(areaEchoSuppressWindow)
+	a.activeScreen().pairAreaReset = true
+	a.activeScreen().suppressAreaEchoUntil = a.now().Add(areaEchoSuppressWindow)
 	a.queueOOCLines([]string{"/getareas"})
 	a.warnLine = "Fetching area info (/getareas) — IPID fills in when the server replies."
 	a.warnAt = a.now()
@@ -440,7 +440,7 @@ func (a *App) modDashRect(w, h int32) sdl.Rect {
 func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	if c.escPressed {
-		a.showModDash = false
+		a.activeScreen().showModDash = false
 		return
 	}
 	wasActive := a.modWin.dragging || a.modWin.resizing // detect the drag/resize-end frame for slot persistence
@@ -460,7 +460,7 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 
 	c.Heading(x, panel.Y+12, "Moderation — Ban / Kick", ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.showModDash = false
+		a.activeScreen().showModDash = false
 		return
 	}
 
@@ -471,7 +471,7 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	vx := x + c.TextWidth("Server:") + 8
 	c.Label(vx, sy+5, sw.String(), ColText)
 	mode := "auto-detected"
-	if a.cmSoftwareOverride != courtroom.SoftwareUnknown {
+	if a.activeState().cmSoftwareOverride != courtroom.SoftwareUnknown {
 		mode = "manual override"
 	}
 	c.Label(vx+c.TextWidth(sw.String())+10, sy+5, "("+mode+")", ColTextDim)
@@ -498,27 +498,27 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	rightX := x + leftW + 16
 	rightW := panel.X + pw - modDashIn - rightX
 	rosterLabel := "Players (" + strconv.Itoa(len(a.rosterView())) + ")"
-	auditLabel := "Audit (" + strconv.Itoa(len(a.modAudit)) + ")"
+	auditLabel := "Audit (" + strconv.Itoa(len(a.activeScreen().modAudit)) + ")"
 	rosterBtn := sdl.Rect{X: x, Y: bodyTop, W: c.TextWidth(rosterLabel) + 22, H: btnH}
 	auditBtn := sdl.Rect{X: rosterBtn.X + rosterBtn.W + 8, Y: bodyTop, W: c.TextWidth(auditLabel) + 22, H: btnH}
 	if c.Button(rosterBtn, rosterLabel) {
-		a.modDashShowAudit = false
+		a.activeScreen().modDashShowAudit = false
 	}
 	if c.Button(auditBtn, auditLabel) {
-		a.modDashShowAudit = true
+		a.activeScreen().modDashShowAudit = true
 	}
-	if a.modDashShowAudit {
+	if a.activeScreen().modDashShowAudit {
 		c.Border(auditBtn, ColAccent)
 	} else {
 		c.Border(rosterBtn, ColAccent)
 	}
-	if a.modDashShowAudit && len(a.modAudit) > 0 { // export the audit log to the clipboard
+	if a.activeScreen().modDashShowAudit && len(a.activeScreen().modAudit) > 0 { // export the audit log to the clipboard
 		if c.Button(sdl.Rect{X: auditBtn.X + auditBtn.W + 8, Y: bodyTop, W: 60, H: btnH}, "Copy") {
 			a.copyModAudit()
 		}
 	}
 	leftRect := sdl.Rect{X: x, Y: bodyTop + btnH + 6, W: leftW, H: bodyBottom - (bodyTop + btnH + 6)}
-	if a.modDashShowAudit {
+	if a.activeScreen().modDashShowAudit {
 		a.drawModDashAudit(leftRect)
 	} else {
 		a.drawModDashRoster(leftRect)
@@ -550,7 +550,7 @@ func (a *App) drawModDashChip(x, y int32, label string, on bool) int32 {
 // Claim-CM sits outside the amICM check because you can't be CM yet when you claim it.
 func (a *App) drawModDashActions(x, y, w int32) {
 	c := a.ctx
-	row, hasTarget := a.rosterByUID(a.modDashTargetUID)
+	row, hasTarget := a.rosterByUID(a.activeScreen().modDashTargetUID)
 
 	if hasTarget {
 		c.LabelClipped(x, y, w, "Target: ["+row.uid+"] "+rosterDisplayName(row), ColText)
@@ -614,7 +614,7 @@ func (a *App) drawModDashActions(x, y, w int32) {
 	y += 6
 	c.Label(x, y, "Room (CM)", ColAccent)
 	y += 20
-	if a.amICMNow {
+	if a.activeState().amICMNow {
 		c.LabelClipped(x, y, w, "You hold CM — open the CM panel from the corner chip.", ColTextDim)
 	} else {
 		c.LabelClipped(x, y, w, "Type /cm to claim CM; its controls open from the corner chip.", ColTextDim)
@@ -638,18 +638,18 @@ func (a *App) drawModDashRoster(r sdl.Rect) {
 	rows := a.playerRosterRows(speaker) // flat for a /ga, area-grouped (with headers) for a /gas
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	if !c.ctrlHeld {
-		a.modDashScroll -= c.WheelIn(r) * scrollStepPx
+		a.activeScreen().modDashScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	contentH := int32(0)
 	for i := range rows {
 		contentH += modRowHeight(rows[i], a.modDashPct)
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	a.modDashScroll = c.VScrollbar("moddashroster", track, a.modDashScroll, contentH, r.H)
+	a.activeScreen().modDashScroll = c.VScrollbar("moddashroster", track, a.activeScreen().modDashScroll, contentH, r.H)
 	clipPrev, clipHad := c.pushClip(r)
 	defer c.popClip(clipPrev, clipHad)
 	rowW := r.W - scrollBarW - 4
-	rowY := r.Y - a.modDashScroll
+	rowY := r.Y - a.activeScreen().modDashScroll
 	for i := range rows {
 		rh := modRowHeight(rows[i], a.modDashPct)
 		if rowY > r.Y+r.H {
@@ -679,8 +679,8 @@ func modRowHeight(row rosterRow, pct int) int32 {
 func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 	c := a.ctx
 	p := &a.rosterView()[idx]
-	selected := p.uid != "" && p.uid == a.modDashTargetUID // single ban/kick target (accent row)
-	checked := p.uid != "" && a.modDashSelected[p.uid]     // ticked for the bulk batch (green box)
+	selected := p.uid != "" && p.uid == a.activeScreen().modDashTargetUID // single ban/kick target (accent row)
+	checked := p.uid != "" && a.activeScreen().modDashSelected[p.uid]     // ticked for the bulk batch (green box)
 	switch {
 	case selected:
 		c.Fill(rrow, ColAccent)
@@ -705,7 +705,7 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 		}
 	}
 	if !clickedCB && c.ClickedIn(rrow) && p.uid != "" {
-		a.modDashTargetUID = p.uid
+		a.activeScreen().modDashTargetUID = p.uid
 	}
 
 	isSpec := strings.EqualFold(p.name, "Spectator")
@@ -735,30 +735,30 @@ func (a *App) drawModDashAudit(r sdl.Rect) {
 	if a.modDashPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.modDashPct = a.logPct
 	}
-	if len(a.modAudit) == 0 {
+	if len(a.activeScreen().modAudit) == 0 {
 		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No ban / kick actions sent yet this session.", ColTextDim)
 		return
 	}
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	if !c.ctrlHeld {
-		a.modAuditScroll -= c.WheelIn(r) * scrollStepPx
+		a.activeScreen().modAuditScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	font := c.LogFont(a.modDashPct)
 	auditRowH := auditRowHeight(int32(font.Height())) // two-line row, scales with the zoom
-	contentH := int32(len(a.modAudit)) * auditRowH
+	contentH := int32(len(a.activeScreen().modAudit)) * auditRowH
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	a.modAuditScroll = c.VScrollbar("moddashaudit", track, a.modAuditScroll, contentH, r.H)
+	a.activeScreen().modAuditScroll = c.VScrollbar("moddashaudit", track, a.activeScreen().modAuditScroll, contentH, r.H)
 	clipPrev, clipHad := c.pushClip(r)
 	defer c.popClip(clipPrev, clipHad)
 	rowW := r.W - scrollBarW - 8
 	subLineY := int32(font.Height()) + modAuditSubLinePad // second line sits one scaled line + slack below the first
-	rowY := r.Y - a.modAuditScroll
-	for i := len(a.modAudit) - 1; i >= 0; i-- { // newest first
+	rowY := r.Y - a.activeScreen().modAuditScroll
+	for i := len(a.activeScreen().modAudit) - 1; i >= 0; i-- { // newest first
 		if rowY > r.Y+r.H {
 			break
 		}
 		if rowY >= r.Y-auditRowH {
-			e := a.modAudit[i]
+			e := a.activeScreen().modAudit[i]
 			c.LabelClippedFont(font, r.X+6, rowY+3, rowW, e.at.Format("15:04:05")+"   ·   "+e.action+"   ·   "+e.target, ColText)
 			c.LabelClippedFont(font, r.X+6, rowY+subLineY, rowW, e.cmd, ColTextDim)
 		}
@@ -779,18 +779,18 @@ const modAuditRowBottomPad = int32(4)
 
 // banBoxDurLabel is the label of the chosen duration, custom first.
 func (a *App) banBoxDurLabel() string {
-	if a.banBoxCustomDur != "" {
-		return courtroom.BanDurationTokenLabel(a.banBoxCustomDur)
+	if a.activeScreen().banBoxCustomDur != "" {
+		return courtroom.BanDurationTokenLabel(a.activeScreen().banBoxCustomDur)
 	}
-	return courtroom.BanDurationLabel(a.banBoxDur)
+	return courtroom.BanDurationLabel(a.activeScreen().banBoxDur)
 }
 
 // banCmdFor builds the /ban for the chosen duration; preview, single Send and bulk share it.
 func (a *App) banCmdFor(sw courtroom.ServerSoftware, ipid, uid string) string {
-	if a.banBoxCustomDur != "" {
-		return courtroom.BanCommandToken(sw, ipid, uid, a.banBoxCustomDur, a.banBoxReason)
+	if a.activeScreen().banBoxCustomDur != "" {
+		return courtroom.BanCommandToken(sw, ipid, uid, a.activeScreen().banBoxCustomDur, a.activeScreen().banBoxReason)
 	}
-	return courtroom.BanCommand(sw, ipid, uid, a.banBoxDur, a.banBoxReason)
+	return courtroom.BanCommand(sw, ipid, uid, a.activeScreen().banBoxDur, a.activeScreen().banBoxReason)
 }
 
 // banActionSummary is the plain-English who, how long, why line, shown before the command can be built.
@@ -808,25 +808,25 @@ func banActionSummary(isBan bool, who string, durLabel string, reason string) st
 // drawModDashBanBox is the single Ban (1) / Kick (2) box: target, duration, reason and a live command preview.
 // If an IPID-only server hasn't surfaced the IPID yet, it offers a fetch instead of disabling Send.
 func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
-	if a.banBoxKind >= 3 { // kinds 3/4 are the BULK ban/kick — a different (frozen-list) box
+	if a.activeScreen().banBoxKind >= 3 { // kinds 3/4 are the BULK ban/kick — a different (frozen-list) box
 		a.drawModBulkBox(w, h, pressed)
 		return
 	}
 	c := a.ctx
 	// Re-resolve the frozen UID's IPID (same person) so a fetch fills the preview live.
-	if a.banBoxIPID == "" {
-		if row, ok := a.rosterByUID(a.banBoxUID); ok && row.ipid != "" {
-			a.banBoxIPID = row.ipid
-		} else if ip := a.ipidByUID()[a.banBoxUID]; ip != "" {
-			a.banBoxIPID = ip
+	if a.activeScreen().banBoxIPID == "" {
+		if row, ok := a.rosterByUID(a.activeScreen().banBoxUID); ok && row.ipid != "" {
+			a.activeScreen().banBoxIPID = row.ipid
+		} else if ip := a.ipidByUID()[a.activeScreen().banBoxUID]; ip != "" {
+			a.activeScreen().banBoxIPID = ip
 		}
 	}
 	if c.escPressed {
-		a.banBoxKind = 0
+		a.activeScreen().banBoxKind = 0
 		return
 	}
-	isBan := a.banBoxKind == 1
-	_, minH := banBoxDims(a.banBoxKind)
+	isBan := a.activeScreen().banBoxKind == 1
+	_, minH := banBoxDims(a.activeScreen().banBoxKind)
 	wasActive := a.banWin.dragging || a.banWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.banBoxRect(w, h)                         // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
@@ -847,17 +847,17 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	if isBan {
 		title = "Ban"
 	}
-	c.Heading(x, panel.Y+12, title+"  ["+a.banBoxUID+"] "+a.banBoxName, ColText)
+	c.Heading(x, panel.Y+12, title+"  ["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.banBoxKind = 0
+		a.activeScreen().banBoxKind = 0
 		return
 	}
 	y := panel.Y + 44
-	ipShown := a.banBoxIPID
+	ipShown := a.activeScreen().banBoxIPID
 	if ipShown == "" {
 		ipShown = "not fetched yet"
 	}
-	c.LabelClipped(x, y, maxW, "UID "+a.banBoxUID+"    IPID "+ipShown, ColTextDim)
+	c.LabelClipped(x, y, maxW, "UID "+a.activeScreen().banBoxUID+"    IPID "+ipShown, ColTextDim)
 	y += 24
 
 	sw := a.detectedSoftware()
@@ -873,27 +873,27 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	if !isBan && courtroom.KickRequiresReason(sw) {
 		reasonHint = "reason (required on this server)"
 	}
-	a.banBoxReason, _ = c.TextField("moddashreason", sdl.Rect{X: x, Y: y, W: maxW, H: fieldH}, a.banBoxReason, reasonHint)
+	a.activeScreen().banBoxReason, _ = c.TextField("moddashreason", sdl.Rect{X: x, Y: y, W: maxW, H: fieldH}, a.activeScreen().banBoxReason, reasonHint)
 	y += fieldH + 8
 
 	y = a.drawReasonTemplateChips(x, y, maxW, true)
 
 	// Summary shown even before the exact command can be built.
-	c.LabelClipped(x, y, maxW, banActionSummary(isBan, "["+a.banBoxUID+"] "+a.banBoxName, a.banBoxDurLabel(), a.banBoxReason), ColText)
+	c.LabelClipped(x, y, maxW, banActionSummary(isBan, "["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, a.banBoxDurLabel(), a.activeScreen().banBoxReason), ColText)
 	y += 24
 
 	var cmd string
 	if isBan {
-		cmd = a.banCmdFor(sw, a.banBoxIPID, a.banBoxUID)
+		cmd = a.banCmdFor(sw, a.activeScreen().banBoxIPID, a.activeScreen().banBoxUID)
 	} else {
-		cmd = courtroom.KickCommand(sw, a.banBoxIPID, a.banBoxUID, a.banBoxReason)
+		cmd = courtroom.KickCommand(sw, a.activeScreen().banBoxIPID, a.activeScreen().banBoxUID, a.activeScreen().banBoxReason)
 	}
 	c.Label(x, y, "Will send:", ColTextDim)
 	y += 20
 	if cmd != "" {
 		c.LabelClipped(x, y, maxW, cmd, ColAccent)
 	} else {
-		needIPID := a.banBoxIPID == "" && (sw == courtroom.SoftwareTsuserver || sw == courtroom.SoftwareAkashi || sw == courtroom.SoftwareWitches)
+		needIPID := a.activeScreen().banBoxIPID == "" && (sw == courtroom.SoftwareTsuserver || sw == courtroom.SoftwareAkashi || sw == courtroom.SoftwareWitches)
 		switch {
 		case !a.dashSoftwareKnown():
 			c.LabelClipped(x, y, maxW, "Pick the server software first (Close, then Change).", ColDanger)
@@ -905,7 +905,7 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 			if c.Button(sdl.Rect{X: x, Y: y + 22, W: 240, H: btnH}, "Fetch area info (/getareas)") {
 				a.fetchAreaForBan()
 			}
-		case !isBan && courtroom.KickRequiresReason(sw) && strings.TrimSpace(a.banBoxReason) == "":
+		case !isBan && courtroom.KickRequiresReason(sw) && strings.TrimSpace(a.activeScreen().banBoxReason) == "":
 			c.LabelClipped(x, y, maxW, "A reason is required to kick on this server.", ColDanger)
 		default:
 			c.LabelClipped(x, y, maxW, "Missing the identifier this server needs to "+title+".", ColDanger)
@@ -916,14 +916,14 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	if cmd != "" {
 		send := title + " (send)"
 		if c.Button(sdl.Rect{X: x, Y: by, W: 160, H: btnH}, send) {
-			a.recordModAudit(title, "["+a.banBoxUID+"] "+a.banBoxName, cmd) // #13 audit log: record before it goes out
+			a.recordModAudit(title, "["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, cmd) // #13 audit log: record before it goes out
 			a.sendModCommand(cmd)
-			a.banBoxKind = 0
+			a.activeScreen().banBoxKind = 0
 			return
 		}
 	}
 	if c.Button(sdl.Rect{X: x + 172, Y: by, W: 100, H: btnH}, "Cancel") {
-		a.banBoxKind = 0
+		a.activeScreen().banBoxKind = 0
 	}
 }
 
@@ -932,11 +932,11 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	c := a.ctx
 	if c.escPressed {
-		a.banBoxKind = 0
+		a.activeScreen().banBoxKind = 0
 		return
 	}
-	isBan := a.banBoxKind == 3
-	_, minH := banBoxDims(a.banBoxKind)
+	isBan := a.activeScreen().banBoxKind == 3
+	_, minH := banBoxDims(a.activeScreen().banBoxKind)
 	wasActive := a.banWin.dragging || a.banWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.banBoxRect(w, h)                         // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
@@ -957,10 +957,10 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	if isBan {
 		title = "Bulk Ban"
 	}
-	n := len(a.bulkBoxUIDs)
+	n := len(a.activeScreen().bulkBoxUIDs)
 	c.Heading(x, panel.Y+12, title+"  —  "+strconv.Itoa(n)+" player(s)", ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.banBoxKind = 0
+		a.activeScreen().banBoxKind = 0
 		return
 	}
 	y := panel.Y + 44
@@ -972,7 +972,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	c.Border(listR, ColPanelHi)
 	clipPrev, clipHad := c.pushClip(listR)
 	ly := listR.Y + 4
-	shown, more := a.bulkBoxUIDs, 0
+	shown, more := a.activeScreen().bulkBoxUIDs, 0
 	if int32(len(shown)) > maxListRows {
 		more = len(shown) - int(maxListRows-1)
 		shown = shown[:maxListRows-1]
@@ -1004,16 +1004,16 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	if !isBan && courtroom.KickRequiresReason(sw) {
 		reasonHint = "reason (required on this server)"
 	}
-	a.banBoxReason, _ = c.TextField("modbulkreason", sdl.Rect{X: x, Y: y, W: maxW, H: fieldH}, a.banBoxReason, reasonHint)
+	a.activeScreen().banBoxReason, _ = c.TextField("modbulkreason", sdl.Rect{X: x, Y: y, W: maxW, H: fieldH}, a.activeScreen().banBoxReason, reasonHint)
 	y += fieldH + 8
 	y = a.drawReasonTemplateChips(x, y, maxW, false) // compact (no manage row) in the busy bulk box
 
-	c.LabelClipped(x, y, maxW, banActionSummary(isBan, strconv.Itoa(n)+" player(s)", a.banBoxDurLabel(), a.banBoxReason), ColText)
+	c.LabelClipped(x, y, maxW, banActionSummary(isBan, strconv.Itoa(n)+" player(s)", a.banBoxDurLabel(), a.activeScreen().banBoxReason), ColText)
 	y += 22
 
 	// Ready = targets whose command builds now; the rest still need an IPID.
 	ready := 0
-	for _, uid := range a.bulkBoxUIDs {
+	for _, uid := range a.activeScreen().bulkBoxUIDs {
 		if a.bulkCommandFor(uid, isBan) != "" {
 			ready++
 		}
@@ -1021,7 +1021,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	switch {
 	case !a.dashSoftwareKnown():
 		c.LabelClipped(x, y, maxW, "Pick the server software first (Cancel, then Change).", ColDanger)
-	case !isBan && courtroom.KickRequiresReason(sw) && strings.TrimSpace(a.banBoxReason) == "":
+	case !isBan && courtroom.KickRequiresReason(sw) && strings.TrimSpace(a.activeScreen().banBoxReason) == "":
 		c.LabelClipped(x, y, maxW, "A reason is required to kick on this server.", ColDanger)
 	case ready == 0:
 		c.LabelClipped(x, y, maxW, "No targets are ready — this server needs IPIDs (mod-only). Fetch them:", ColDanger)
@@ -1040,12 +1040,12 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	if ready > 0 {
 		if c.Button(sdl.Rect{X: x, Y: by, W: 200, H: btnH}, title+" (send "+strconv.Itoa(ready)+")") {
 			a.sendBulk(isBan)
-			a.banBoxKind = 0
+			a.activeScreen().banBoxKind = 0
 			return
 		}
 	}
 	if c.Button(sdl.Rect{X: x + 212, Y: by, W: 100, H: btnH}, "Cancel") {
-		a.banBoxKind = 0
+		a.activeScreen().banBoxKind = 0
 	}
 }
 
@@ -1056,8 +1056,8 @@ func (a *App) sendBulk(isBan bool) int {
 	if isBan {
 		action = "Ban"
 	}
-	cmds := make([]string, 0, len(a.bulkBoxUIDs))
-	for _, uid := range a.bulkBoxUIDs {
+	cmds := make([]string, 0, len(a.activeScreen().bulkBoxUIDs))
+	for _, uid := range a.activeScreen().bulkBoxUIDs {
 		cmd := a.bulkCommandFor(uid, isBan)
 		if cmd == "" {
 			continue // not ready (no identifier yet) — never send a broken command
@@ -1074,7 +1074,7 @@ func (a *App) sendBulk(isBan bool) int {
 	}
 	a.queueOOCLines(cmds) // paced + capped (macroQueueCap)
 	a.clearModSelected()
-	a.bulkBoxUIDs = nil
+	a.activeScreen().bulkBoxUIDs = nil
 	a.warnLine = clampLine("Queued " + strconv.Itoa(len(cmds)) + " " + action + " command(s).")
 	a.warnAt = a.now()
 	return len(cmds)

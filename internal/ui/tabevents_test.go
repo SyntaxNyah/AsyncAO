@@ -30,9 +30,9 @@ func TestATabBehindTheScreenIgnoresItsIgnoredPlayers(t *testing.T) {
 		t.Error("an ignored speaker's message went on to the room")
 	}
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventOOC, Name: "Edgeworth", Text: "hi"})
-	if len(tab.state.icLog) != 0 || len(tab.state.oocLog) != 0 || tab.unread != 0 {
+	if len(tab.state.logsRef().IC()) != 0 || len(tab.state.logsRef().OOC()) != 0 || tab.unread != 0 {
 		t.Fatalf("an ignored player reached a tab behind the screen: ic %d ooc %d unread %d",
-			len(tab.state.icLog), len(tab.state.oocLog), tab.unread)
+			len(tab.state.logsRef().IC()), len(tab.state.logsRef().OOC()), tab.unread)
 	}
 }
 
@@ -42,7 +42,7 @@ func TestATabBehindTheScreenLogsServerLines(t *testing.T) {
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventNotice, Text: "Court starts at 8."})
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMuted, Int: 1})
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventAuth, Int: 1})
-	log := strings.Join(tab.state.oocLog, "\n")
+	log := strings.Join(oocTexts(tab.state.logsRef()), "\n")
 	for _, want := range []string{"[SERVER] Court starts at 8.", "You have been muted", "Logged in as a moderator"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("the OOC log behind the screen lacks %q:\n%s", want, log)
@@ -57,8 +57,8 @@ func TestATabBehindTheScreenLogsServerLines(t *testing.T) {
 func TestATabBehindTheScreenLogsSongs(t *testing.T) {
 	a, tab := behindTab(t)
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMusic, Text: "trial.opus", Int: 1, Name: "DJ"})
-	if len(tab.state.icLog) != 1 || !strings.Contains(tab.state.icLog[0].text, "DJ has played a song") {
-		t.Fatalf("the song was not logged behind the screen: %+v", tab.state.icLog)
+	if ic := tab.state.logsRef().IC(); len(ic) != 1 || !strings.Contains(ic[0].Text, "DJ has played a song") {
+		t.Fatalf("the song was not logged behind the screen: %+v", ic)
 	}
 }
 
@@ -67,7 +67,7 @@ func TestATabBehindTheScreenKeepsItsRosterNames(t *testing.T) {
 	a, tab := behindTab(t)
 	msg := &protocol.ChatMessage{CharName: "Edgeworth", Showname: "Miles", Message: "Hm."}
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
-	if got := tab.state.shownameFor["edgeworth"]; got != "Miles" {
+	if got := a.screenForTabState(tab.state, tab).shownameFor["edgeworth"]; got != "Miles" {
 		t.Errorf("the showname cache behind the screen = %q, want Miles", got)
 	}
 	if tab.unread != 1 {
@@ -96,7 +96,7 @@ func TestMarkConnectionTabsEndedClearsAlreadyDeadTabConn(t *testing.T) {
 	conn := &connection.Connection{}
 	tabs := []*courtTab{
 		{state: &sessionState{serverName: "Dead", conn: conn}, dead: true, deadReason: "Kicked: afk"},
-		{state: a.sessionState},
+		{state: a.activeState()},
 	}
 	a.tabs = tabs
 	a.activeTab = 1

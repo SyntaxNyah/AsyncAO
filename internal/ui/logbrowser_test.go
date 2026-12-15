@@ -5,17 +5,19 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/logbrowser"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 func TestBuildModcallClip(t *testing.T) {
 	now := time.Date(2026, 6, 29, 14, 32, 0, 0, time.UTC)
-	log := []icEntry{
-		{text: "Phoenix: one", stamp: "14:30"},
-		{text: "Maya: two", stamp: "14:31"},
-		{text: "Edgeworth: three", stamp: "14:32"},
+	log := []tab.ICLine{
+		{Text: "Phoenix: one", Stamp: "14:30"},
+		{Text: "Maya: two", Stamp: "14:31"},
+		{Text: "Edgeworth: three", Stamp: "14:32"},
 	}
+	clip := modcallClipFromLog(log)
 	// n caps to the last 2 lines; header is 5 lines.
-	got := buildModcallClip("miku.pizza", "Phoenix called a mod: spam", log, 2, now)
+	got := buildModcallClip("miku.pizza", "Phoenix called a mod: spam", clip, 2, now)
 	if len(got) != 7 {
 		t.Fatalf("clip lines = %d, want 7 (5 header + 2 IC)\n%q", len(got), got)
 	}
@@ -30,7 +32,7 @@ func TestBuildModcallClip(t *testing.T) {
 		t.Errorf("IC tail = %q", got[5:])
 	}
 	// n larger than the log keeps every line (no panic / negative slice).
-	if all := buildModcallClip("s", "x", log, 99, now); len(all) != 5+3 {
+	if all := buildModcallClip("s", "x", clip, 99, now); len(all) != 5+3 {
 		t.Errorf("oversized n: lines = %d, want 8", len(all))
 	}
 }

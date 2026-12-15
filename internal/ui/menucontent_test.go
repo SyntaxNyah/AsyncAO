@@ -303,9 +303,9 @@ func TestFxIsReachableUnderATheme(t *testing.T) {
 		t.Errorf("%q has no action", "Text FX…")
 	}
 	// The row must actually toggle the picker, not merely exist.
-	before := a.showFxPicker
+	before := a.activeScreen().showFxPicker
 	row.act(a, row.arg)
-	if a.showFxPicker == before {
+	if a.activeScreen().showFxPicker == before {
 		t.Error("the Text FX row did not toggle the picker")
 	}
 }
@@ -315,7 +315,7 @@ func TestFxIsReachableUnderATheme(t *testing.T) {
 // on-screen clamps would pin the list to the top-left corner.
 func TestFxPickerAnchorsOnScreenWithoutAButton(t *testing.T) {
 	a := stageMenuBarApp(t)
-	a.fxBtnRect = sdl.Rect{} // never drawn: a theme that declares no asyncao_ic_fx
+	a.activeScreen().fxBtnRect = sdl.Rect{} // never drawn: a theme that declares no asyncao_ic_fx
 	const w, h = 1280, 720
 	r := a.fxPickerRect(w, h)
 	if r.X <= 8 && r.Y <= 8 {

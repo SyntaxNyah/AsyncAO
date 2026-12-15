@@ -23,7 +23,7 @@ func TestSpritePreviewUsesTheCharactersScaling(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newPreviewFeedApp(t)
-			a.urls = courtroom.NewURLBuilder("http://test.example/base/")
+			a.activeState().urls = courtroom.NewURLBuilder("http://test.example/base/")
 			a.charMetaCache = map[string]charMeta{a.charINIURL(tc.name): {done: true, scaling: tc.scaling}}
 			page, ok := a.d.Store.Get(previewFeedFixtureBase)
 			if !ok {

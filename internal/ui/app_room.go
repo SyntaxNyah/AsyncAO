@@ -18,44 +18,44 @@ import (
 
 // dropRoom lets go of the live courtroom and the sounds it has still to make.
 func (a *App) dropRoom() {
-	if a.room != nil {
-		a.room.Silence()
-		a.room = nil
+	if a.activeState().room != nil {
+		a.activeState().room.Silence()
+		a.activeState().room = nil
 	}
 }
 
 // buildRoom builds the active tab's courtroom from session state, keeping iniChar and sidePref so a tab keeps its
 // iniswap and /pos. hpPrev re-arms at the current bars because background tabs apply HP without the penalty sound.
 func (a *App) buildRoom() {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
 	a.dropRoom()
-	a.room = a.newRoom(a.urls, a.sess, a.d.Audio, a.sessionState) // construction IS wiring (newroom.go): char.ini callbacks, the overlay engine, the visual prefs
+	a.activeState().room = a.newRoom(a.activeState().urls, a.activeState().sess, a.d.Audio, a.activeState()) // construction IS wiring (newroom.go): char.ini callbacks, the overlay engine, the visual prefs
 	// Seeded hidden: setting it audible below stages the background and last message settled, after the timing and
 	// visual prefs are on it (begin() bakes ForceCharNames, HideSpriteStyles and ReduceMotion into the scene).
-	a.room.SetView(courtroom.ViewHidden)
+	a.activeState().room.SetView(courtroom.ViewHidden)
 	// seedRoom replays the last track to set Now Playing; keep the room from playing it a second time here, because
 	// the music policy already started/resumed it. putRoomOnScreen enables streaming with the user's pref.
-	a.room.StreamMusic = false
-	seedRoom(a.room, a.sess, a.serverKey, a.ignoreSpeaker)
+	a.activeState().room.StreamMusic = false
+	seedRoom(a.activeState().room, a.activeState().sess, a.activeState().serverKey, a.ignoreSpeaker)
 	a.putRoomOnScreen()
-	a.d.Prefs.RememberServerChar(a.serverKey, a.myCharName())
+	a.d.Prefs.RememberServerChar(a.activeState().serverKey, a.myCharName())
 	// Court extras are per room.
-	a.wtceName = ""
-	a.showModcall, a.modReason = false, ""
-	a.showEvid, a.evidEditing, a.evidPresent, a.evidIdx = false, false, false, -1
-	a.evidPresentImage = ""
-	a.evidCtxMenu = false
-	a.evidAsk = nil
-	a.evShowImg = ""
+	a.activeScreen().wtceName = ""
+	a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
+	a.activeScreen().showEvid, a.activeScreen().evidEditing, a.draftRef().EvidencePresent, a.activeScreen().evidIdx = false, false, false, -1
+	a.draftRef().EvidenceImage = ""
+	a.activeScreen().evidCtxMenu = false
+	a.activeScreen().evidAsk = nil
+	a.activeScreen().evShowImg = ""
 	a.enterRoomScreen()
 }
 
 // showRoom puts the active tab's room back on screen after a switch, with whatever arrived while it was hidden; a
 // tab that has none yet gets one built. Panels and the evidence box stay as the player left them.
 func (a *App) showRoom() {
-	if a.room == nil {
+	if a.activeState().room == nil {
 		a.buildRoom()
 		return
 	}
@@ -68,29 +68,29 @@ func (a *App) showRoom() {
 func (a *App) putRoomOnScreen() {
 	// Apply this server's volume profile before the music below is re-seeded.
 	a.applyAudioVolumes()
-	a.applyTimingTo(a.room)
+	a.applyTimingTo(a.activeState().room)
 	a.pushRealizationToRoom()
-	a.room.SetView(courtroom.ViewAudible)
+	a.activeState().room.SetView(courtroom.ViewAudible)
 	// The pane is reused across tabs and its scenery/animation state is sticky until the new assets are resident, so
 	// without this a switch keeps painting the previous tab's stage. A brief blank beats the wrong picture.
 	a.mainDrawingPane().stage.Rebind()
 	// The track was announced before this room existed or while it was hidden; seed the room's Now Playing. Playback
 	// is driven by the music policy on activation/EventMusic, not re-announced here, so a resumed track keeps its
 	// logical position instead of restarting.
-	if a.sess.MusicTrack != "" {
-		a.room.StreamMusic = a.d.Prefs.Load().MusicStreaming
-		a.room.Scene.MusicTrack = a.sess.MusicTrack
+	if a.activeState().sess.MusicTrack != "" {
+		a.activeState().room.StreamMusic = a.d.Prefs.Load().MusicStreaming
+		a.activeState().room.Scene.MusicTrack = a.activeState().sess.MusicTrack
 	}
-	a.hpPrev = [2]int{a.sess.HPDef, a.sess.HPPro}
+	a.activeScreen().hpPrev = [2]int{a.activeState().sess.HPDef, a.activeState().sess.HPPro}
 }
 
 // enterRoomScreen shows the courtroom screen for the active tab's room.
 func (a *App) enterRoomScreen() {
 	a.screen = ScreenCourtroom
 	a.loadCharINI()
-	a.updatePresence()         // character (and server) just became known
-	a.liveDetailsArea = "\x00" // force a fresh rich-roster pull for the new session
-	a.rebuildLiveRoster()      // seed the live player list from the handshake's CharsCheck
+	a.updatePresence()                        // character (and server) just became known
+	a.activeScreen().liveDetailsArea = "\x00" // force a fresh rich-roster pull for the new session
+	a.rebuildLiveRoster()                     // seed the live player list from the handshake's CharsCheck
 }
 
 // seedRoom gives a new, hidden room what its session already knows: the background, the track and the last message,
@@ -211,7 +211,7 @@ func (a *App) pinToSplit(t *courtTab) {
 	// The pin pane is reused across pins; its index-keyed page caches must re-resolve for the newly pinned tab.
 	a.splitPane.clearAllPageCaches()
 	a.splitTab = t
-	// The split row cache is keyed by the pinned session's icLogSeq, which can collide across tabs.
+	// The split row cache is keyed by the pinned session's ICSeq, which can collide across tabs.
 	a.splitPinEpoch++
 	// The pane shows the tab's own room, silent; a tab that never entered the court gets one, seeded from its session.
 	if t.state.room == nil {
@@ -461,7 +461,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	_ = c.Ren.Clear()
 
 	// The pin pane owns its chat text and viewport, so pointing the pass at it gives the pinned tab its own graphics.
-	savedSess := a.sessionState
+	savedPass := a.passState
 	savedPane := a.pane
 	savedVP := a.d.Viewport
 	savedScreen := a.screen // view-only pass must not change the primary's screen…
@@ -471,7 +471,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	savedSeqLen := len(c.fieldSeq)
 	in := a.snapshotInput() // …focus order, or handle any input
 
-	a.sessionState = a.splitTab.state // promotes a.sess / a.room / a.icInput / a.emote* … to the pinned tab
+	a.passState = a.splitTab.state // promotes the pinned tab's sess, room, draft and emote state for this pass
 	a.pane = a.splitPane
 	a.d.Viewport = a.splitPane.stage
 	a.pinnedPass = true
@@ -479,7 +479,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	a.drawCourtroom(w, h)
 
 	a.pinnedPass = false
-	a.sessionState = savedSess // back to the primary; the pass's side effects stayed on the pinned tab's state
+	a.passState = savedPass // back to the primary; the pass's side effects stayed on the pinned tab's state
 	a.pane = savedPane
 	a.d.Viewport = savedVP
 	a.screen = savedScreen
@@ -549,9 +549,9 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, ColPanelHi) // rule above the input
 	box := sdl.Rect{X: r.X + 6, Y: r.Y + 5, W: r.W - 12, H: r.H - 10}
 	s := a.splitTab.state
-	primary, emoji := a.icFieldFonts(s.icInput)
+	primary, emoji := a.icFieldFonts(s.draftRef().IC)
 	var send bool
-	s.icInput, send = c.TextFieldEmoji("ic-split", box, s.icInput, "Chat in the pinned server — click to focus", primary, emoji)
+	s.draftRef().IC, send = c.TextFieldEmoji("ic-split", box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
 	// The notice box blocks the pointer for the whole frame, leaving a focused field's Enter able to fire during a ban
 	// notice; a line the user did not see themselves send is wrong on whichever server receives it.
 	if send && !a.serverNoticeDlg.open {
@@ -560,16 +560,16 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 }
 
 // sendICSplit sends on the pinned server by pointing App at the pinned tab's state around sendIC.
-// sendIC and its helpers never touch a.room; this is synchronous, so no frame or tab pump can interleave.
+// sendIC and its helpers never touch a.activeState().room; this is synchronous, so no frame or tab pump can interleave.
 func (a *App) sendICSplit() {
 	if a.splitTab == nil {
 		return
 	}
 	savedFocus := a.ctx.focusID
-	saved := a.sessionState
-	a.sessionState = a.splitTab.state // cleared input, lastSent* markers and the rate-limit stamp land on the pinned tab
+	savedPass := a.passState
+	a.passState = a.splitTab.state // cleared input, lastSent* markers and the rate-limit stamp land on the pinned tab
 	a.sendIC()
-	a.sessionState = saved
+	a.passState = savedPass
 	// sendIC's random-emote path refocuses "ic"; keep the caret in the pinned pane.
 	if savedFocus == "ic-split" {
 		a.ctx.focusNext = "ic-split"
@@ -591,20 +591,23 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 	font := c.LogFont(a.logPct)
 	lineH := int32(font.Height()) + logRowGapPx
 	wrapW := r.W - 8
-	if wrapW != a.splitPane.splitWrapW || s.icLogSeq != a.splitPane.splitWrapSeq || a.splitPinEpoch != a.splitPane.splitWrapEpoch ||
+	logs := s.logsRef()
+	seq := logs.ICSeq()
+	if wrapW != a.splitPane.splitWrapW || seq != a.splitPane.splitWrapSeq || a.splitPinEpoch != a.splitPane.splitWrapEpoch ||
 		a.logPct != a.splitPane.splitWrapPct || c.fontChainGen != a.splitPane.splitWrapGen {
-		a.splitPane.splitWrapW, a.splitPane.splitWrapSeq, a.splitPane.splitWrapEpoch = wrapW, s.icLogSeq, a.splitPinEpoch
+		a.splitPane.splitWrapW, a.splitPane.splitWrapSeq, a.splitPane.splitWrapEpoch = wrapW, seq, a.splitPinEpoch
 		a.splitPane.splitWrapPct, a.splitPane.splitWrapGen = a.logPct, c.fontChainGen
 		a.splitPane.splitWrapRows = a.splitPane.splitWrapRows[:0]
-		for i := range s.icLog {
-			e := &s.icLog[i]
+		ic := logs.IC()
+		for i := range ic {
+			e := &ic[i]
 			col := ColText
-			if e.color > 0 {
-				col = render.TextColor(e.color)
+			if e.Color > 0 {
+				col = render.TextColor(e.Color)
 			}
 			// Measure in the face this pane draws in, not WrapText's: they differ with a custom font or zoom.
 			// constFont because every row uses the log's primary face, with no per-row font pick or emoji raster.
-			for _, ln := range wrapToWidth(constFont(font), e.text, wrapW, splitLogWrapMaxLines) {
+			for _, ln := range wrapToWidth(constFont(font), e.Text, wrapW, splitLogWrapMaxLines) {
 				a.splitPane.splitWrapRows = append(a.splitPane.splitWrapRows, splitLogRow{text: ln, col: col})
 			}
 		}
@@ -705,8 +708,8 @@ func (a *App) applyMusicStreaming(on bool) {
 
 	})
 
-	if a.room != nil {
-		a.room.StreamMusic = on
+	if a.activeState().room != nil {
+		a.activeState().room.StreamMusic = on
 	}
 	if !on && a.d.Audio != nil {
 		a.d.Audio.StopMusic()
@@ -735,30 +738,30 @@ func (a *App) applyMusicAcrossTabs(on bool) {
 // activeCharName is the character folder outgoing messages use: the iniswap override if set (AO2-Client set_iniswap
 // semantics, where the server keeps the list character), else our picked character.
 func (a *App) activeCharName() string {
-	if a.iniChar != "" {
-		return a.iniChar
+	if a.draftRef().Iniswap != "" {
+		return a.draftRef().Iniswap
 	}
 	return a.myCharName()
 }
 
 // setIniswap applies a custom character override ("" reverts) and reloads the emote list.
 func (a *App) setIniswap(name string) {
-	a.iniChar = name
-	a.charDefaultSide = "" // the new folder's char.ini decides the default side; until it lands there is none
+	a.draftRef().SetIniswap(name)
+	a.activeScreen().charDefaultSide = "" // the new folder's char.ini decides the default side; until it lands there is none
 	a.drawingPane().clearEmoteDemand()
-	a.emoteIdx, a.emoteRow = 0, 0 // new active folder = new emote list: start at the first
+	a.activeScreen().emoteRow = 0 // new active folder = new emote list: start at the first
 	if a.activeCharName() == "" {
-		a.emotes = nil // a spectator has no character to go back to
+		a.activeScreen().emotes = nil // a spectator has no character to go back to
 	}
 	a.loadCharINI()
 }
 
 // wornIniswap is the iniswap being worn, or "" in our own character.
 func (a *App) wornIniswap() string {
-	if strings.EqualFold(a.iniChar, a.myCharName()) {
+	if strings.EqualFold(a.draftRef().Iniswap, a.myCharName()) {
 		return ""
 	}
-	return a.iniChar
+	return a.draftRef().Iniswap
 }
 
 // cachedPage resolves a grid cell's texture page through a generation-keyed cache: evictions bump the generation
@@ -821,15 +824,15 @@ const charINIFileName = "char.ini"
 //
 // Through CharFolder, which alone decides casing, per-segment escaping and nested names, so the cache key matches.
 func (a *App) charINIURL(name string) string {
-	return a.urls.CharFolder(name) + charINIFileName
+	return a.activeState().urls.CharFolder(name) + charINIFileName
 }
 
 // warmCharINI speculatively fetches a hovered character's char.ini so the eventual pick is a memory hit.
 func (a *App) warmCharINI(name string) {
-	if name == "" || name == a.iniWarmed || a.urls.Origin() == "" {
+	if name == "" || name == a.activeScreen().iniWarmed || a.activeState().urls.Origin() == "" {
 		return
 	}
-	a.iniWarmed = name
+	a.activeScreen().iniWarmed = name
 	a.d.Media.Get(assets.RawKey(a.charINIURL(name)), media.Later, media.Quiet) // raw text: char.ini
 }
 
@@ -842,13 +845,13 @@ const previewIdleAnim = "normal"
 
 // ensurePreviewEmotes loads a previewed character's emote list once, parsing off-thread into previewEmoteRes.
 func (a *App) ensurePreviewEmotes(name string) {
-	if name == "" || name == a.previewChar || a.urls.Origin() == "" {
+	if name == "" || name == a.previewChar || a.activeState().urls.Origin() == "" {
 		return
 	}
 	a.previewChar = name
 	a.previewAnims = nil
 	url := a.charINIURL(name)
-	key := a.serverKey
+	key := a.activeState().serverKey
 	mgr := a.d.Media
 	ch := a.previewEmoteRes
 	go func() {
@@ -879,7 +882,7 @@ func (a *App) ensurePreviewEmotes(name string) {
 func (a *App) pollPreviewEmotes() {
 	select {
 	case res := <-a.previewEmoteRes:
-		if res.key != a.serverKey || res.char != a.previewChar {
+		if res.key != a.activeState().serverKey || res.char != a.previewChar {
 			return
 		}
 		a.previewAnims = res.anims
@@ -910,14 +913,14 @@ func (a *App) previewPortraitAnim(name string) string {
 // setCharPortraitPreview points the hover box at name's portrait; idempotent, as HoverPreview fires every frame.
 func (a *App) setCharPortraitPreview(name string) {
 	anim := a.previewPortraitAnim(name)
-	a.previewBase = a.urls.Emote(name, anim, courtroom.EmoteIdle)
+	a.previewBase = a.activeState().urls.Emote(name, anim, courtroom.EmoteIdle)
 	a.notePreviewChar(name)
-	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(name, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (preview)
+	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.activeState().urls.EmoteAlts(name, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (preview)
 }
 
 // correctPortraitPreview moves an open portrait only if "normal" is still shown and the pack has no such emote.
 func (a *App) correctPortraitPreview(name string) {
-	if a.previewBase != a.urls.Emote(name, previewIdleAnim, courtroom.EmoteIdle) {
+	if a.previewBase != a.activeState().urls.Emote(name, previewIdleAnim, courtroom.EmoteIdle) {
 		return
 	}
 	if a.previewPortraitAnim(name) == previewIdleAnim {
@@ -937,12 +940,12 @@ func clampEmoteSel(idx, row, n int) (int, int) {
 // loadCharINI fetches the active character's char.ini, using the iniswap override if set.
 func (a *App) loadCharINI() {
 	name := a.activeCharName()
-	if a.sess == nil || name == "" {
+	if a.activeState().sess == nil || name == "" {
 		return
 	}
 	url := a.charINIURL(name)
-	a.charINIBusy = true
-	key := a.serverKey
+	a.activeScreen().charINIBusy = true
+	key := a.activeState().serverKey
 	mgr := a.d.Media
 	ch := a.charINIres
 	go func() {
@@ -965,10 +968,10 @@ func (a *App) pollCharINI() {
 	}
 	select {
 	case res := <-a.charINIres:
-		if res.key != a.serverKey || res.char != a.activeCharName() {
+		if res.key != a.activeState().serverKey || res.char != a.activeCharName() {
 			return // another server's or another character's char.ini, landing after a tab switch or a swap
 		}
-		a.charINIBusy = false
+		a.activeScreen().charINIBusy = false
 		a.Scheduler.Invalidate(reasonDamage) // the emote list just changed (and "Loading emotes…" must clear): force one redraw, like the character list does on its packet
 		// The page caches key by index, so a same-length iniswap would show the old character's buttons.
 		a.drawingPane().clearEmotePages()
@@ -980,51 +983,48 @@ func (a *App) pollCharINI() {
 			}
 			a.warnLine = clampLine("char.ini for " + a.activeCharName() + ": " + reason + " — using a default emote")
 			a.warnAt = time.Now()
-			a.emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal", Preanim: "-"}}
-			a.emoteIdx, a.emoteRow = clampEmoteSel(a.emoteIdx, a.emoteRow, len(a.emotes))
+			a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal", Preanim: "-"}}
+			a.draftRef().EmoteIdx, a.activeScreen().emoteRow = clampEmoteSel(a.draftRef().EmoteIdx, a.activeScreen().emoteRow, len(a.activeScreen().emotes))
 			// Clear it, or the previous character's default survives and pos_remove offers a /pos it never asked for.
 			// AO2 returns "wit" for an unreadable ini (text_file_functions.cpp:480-483), like defaultSide().
-			a.charDefaultSide = ""
+			a.activeScreen().charDefaultSide = ""
 			return
 		}
-		a.emotes = res.ini.Emotes
-		if len(a.emotes) == 0 {
-			a.emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal", Preanim: "-"}}
+		a.activeScreen().emotes = res.ini.Emotes
+		if len(a.activeScreen().emotes) == 0 {
+			a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal", Preanim: "-"}}
 		}
 		// Our side comes from our char.ini (AO2-Client semantics), never from whoever spoke last; /pos overrides it.
 		// charDefaultSide is AO2's default_side (courtroom.cpp:4723), set even when empty to not survive an iniswap.
 		side := strings.ToLower(strings.TrimSpace(res.ini.Side))
-		a.charDefaultSide = side
+		a.activeScreen().charDefaultSide = side
 		// AO2 takes the side from char.ini when the character or iniswap changes (update_character). A reload of the
 		// character whose char.ini already set it, as coming back to a tab does, keeps the player's /pos (#141).
-		if side != "" && res.char != a.sideFromINI {
-			a.sidePref = side
-		}
-		a.sideFromINI = res.char
-		a.charBlips = res.ini.Blips
+		a.draftRef().SetSideFromINI(res.char, side)
+		a.activeScreen().charBlips = res.ini.Blips
 		// Custom shout menu: the base "custom" entry (renamed by custom_name) plus the named 2.10 interjections.
-		a.customShouts = res.ini.CustomShouts
-		a.customIdx = -1 // base custom
-		a.customName = res.ini.CustomName
+		a.activeScreen().customShouts = res.ini.CustomShouts
+		a.activeScreen().customIdx = -1 // base custom
+		a.activeScreen().customName = res.ini.CustomName
 		// Keep the selection across a reactivation reload. A real character change zeroes these before the fetch.
-		a.emoteIdx, a.emoteRow = clampEmoteSel(a.emoteIdx, a.emoteRow, len(a.emotes))
+		a.draftRef().EmoteIdx, a.activeScreen().emoteRow = clampEmoteSel(a.draftRef().EmoteIdx, a.activeScreen().emoteRow, len(a.activeScreen().emotes))
 		a.drawingPane().clearEmoteDemand() // fresh char: re-demand its button art from scratch
 		// LOW priority sheds under load: the first few emotes' idle sprites.
 		me := a.activeCharName()
-		for i, e := range a.emotes {
+		for i, e := range a.activeScreen().emotes {
 			if i >= 8 {
 				break
 			}
 			// A mixed-naming pack may ship this emote unprefixed; one spelling would 404 and flag it missing.
-			a.d.Media.Get(assets.ChainKey(a.urls.Emote(me, e.Anim, courtroom.EmoteIdle), assets.AssetTypeCharSprite), media.Later, 0, a.urls.EmoteAlts(me, e.Anim, courtroom.EmoteIdle)...) // AssetType: CharSprite
+			a.d.Media.Get(assets.ChainKey(a.activeState().urls.Emote(me, e.Anim, courtroom.EmoteIdle), assets.AssetTypeCharSprite), media.Later, 0, a.activeState().urls.EmoteAlts(me, e.Anim, courtroom.EmoteIdle)...) // AssetType: CharSprite
 		}
 	default:
 	}
 }
 
 func (a *App) myCharName() string {
-	if a.sess == nil || a.sess.MyCharID < 0 || a.sess.MyCharID >= len(a.sess.Chars) {
+	if a.activeState().sess == nil || a.activeState().sess.MyCharID < 0 || a.activeState().sess.MyCharID >= len(a.activeState().sess.Chars) {
 		return ""
 	}
-	return a.sess.Chars[a.sess.MyCharID].Name
+	return a.activeState().sess.Chars[a.activeState().sess.MyCharID].Name
 }

@@ -116,9 +116,9 @@ func TestOverlayThemeKeysCannotCollideWithAssetURLs(t *testing.T) {
 // separation is structural (the repo's cache-key convention).
 func TestOverlayRosterKeyIsPerOrigin(t *testing.T) {
 	a := withSession(&App{})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	first := a.overlayRosterKey("Transitions")
-	a.urls = courtroom.NewURLBuilder("https://two.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://two.test/base")
 	if second := a.overlayRosterKey("Transitions"); second == first {
 		t.Error("two origins produced the same roster key — one server's pack could answer for another's")
 	}
@@ -132,7 +132,7 @@ func TestOverlayRosterKeyIsPerOrigin(t *testing.T) {
 // with AO2's "None" row prepended at index 0 (courtroom.cpp:5600-5604).
 func TestOverlayChoicesPrependNoneAndPreserveDuplicates(t *testing.T) {
 	a := withSession(&App{})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {
 			set: theme.MergeOverlayFX([]string{"flash", "realization", "realization", "tv on"})},
@@ -170,48 +170,48 @@ func TestOutgoingEffectsFieldShape(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 	a := withSession(&App{d: Deps{Prefs: prefs}})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	fx := []theme.OverlayFX{{Name: "tv on", Sound: "switch tv"}, {Name: "sticky one", Sound: "s", Sticky: true}}
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {
 			set: theme.MergeOverlayFX([]string{"tv on", "sticky one"}, fx)},
 	}
-	a.icPreanim = true
+	a.draftRef().ICPreanim = true
 
-	a.overlayChoiceIdx = 0
+	a.draftRef().OverlayChoice = 0
 	if got := a.outgoingEffectsField(); got != "" {
 		t.Errorf("the None row must send %q, got %q", "", got)
 	}
-	a.overlayChoiceIdx = 1
+	a.draftRef().OverlayChoice = 1
 	if got := a.outgoingEffectsField(); got != "tv on||switch tv" {
 		t.Errorf("field = %q, want \"tv on||switch tv\"", got)
 	}
 	// Pre unchecked AND an explicit SFX override: the effect's own sound is
 	// muted so the two do not overlap.
-	a.icPreanim, a.sfxChoiceIdx = false, 3
+	a.draftRef().ICPreanim, a.draftRef().SFXChoice = false, 3
 	if got := a.outgoingEffectsField(); got != "tv on||0" {
 		t.Errorf("field = %q, want the anti-overlap \"0\" sound", got)
 	}
-	a.icPreanim, a.sfxChoiceIdx = true, 0
+	a.draftRef().ICPreanim, a.draftRef().SFXChoice = true, 0
 
 	// AO2 ships `stickyeffects = true` (options.cpp:430-433), but AsyncAO ships it
 	// OFF: courtroom.cpp:2348 resets when false, so a stock AsyncAO client clears a
 	// plain effect to None after a send.
-	a.overlayChoiceIdx = 1
-	a.clearEffectsAfterSend()
-	if a.overlayChoiceIdx != 0 {
+	a.draftRef().OverlayChoice = 1
+	a.draftRef().SendIC(a.postSendOptions())
+	if a.draftRef().OverlayChoice != 0 {
 		t.Error("the shipped default is non-sticky: a plain effect must clear to None")
 	}
 	// With the (OWED) global turned off, the per-effect `sticky` override is what
 	// decides — the other half of courtroom.cpp:2348-2354.
-	a.overlayChoiceIdx = 2
-	a.overlayPostSendReset(false)
-	if a.overlayChoiceIdx != 2 {
+	a.draftRef().OverlayChoice = 2
+	a.draftRef().SendIC(a.postSendOptions())
+	if a.draftRef().OverlayChoice != 2 {
 		t.Error("a sticky effect must survive the send (courtroom.cpp:2348-2354)")
 	}
-	a.overlayChoiceIdx = 1
-	a.overlayPostSendReset(false)
-	if a.overlayChoiceIdx != 0 {
+	a.draftRef().OverlayChoice = 1
+	a.draftRef().SendIC(a.postSendOptions())
+	if a.draftRef().OverlayChoice != 0 {
 		t.Error("a non-sticky effect must clear to None once the global is off")
 	}
 }
@@ -219,19 +219,19 @@ func TestOutgoingEffectsFieldShape(t *testing.T) {
 // TestEffectsDropdownHiddenWhenSpectating (courtroom.cpp:5586-5598: m_cid == -1).
 func TestEffectsDropdownHiddenWhenSpectating(t *testing.T) {
 	a := withSession(&App{})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {set: theme.MergeOverlayFX([]string{"flash"})},
 	}
 	if a.overlayEffectsVisible() {
 		t.Error("with no session there is nothing to send an effect on")
 	}
-	a.sess = &courtroom.Session{}
-	a.sess.MyCharID = -1
+	a.activeState().sess = &courtroom.Session{}
+	a.activeState().sess.MyCharID = -1
 	if a.overlayEffectsVisible() {
 		t.Error("a SPECTATOR must not see the effects dropdown")
 	}
-	a.sess.MyCharID = 3
+	a.activeState().sess.MyCharID = 3
 	if !a.overlayEffectsVisible() {
 		t.Error("a seated player with a non-empty roster must see it")
 	}
@@ -264,17 +264,17 @@ func TestOverlayResolveNeedsAnOriginAndAManager(t *testing.T) {
 
 	lobby := withSession(&App{}) // no connect yet: urls is the zero value
 	landed(lobby)
-	if lobby.urls.Origin() != "" {
+	if lobby.activeState().urls.Origin() != "" {
 		t.Fatal("fixture: a lobby App must have no origin")
 	}
 	// The space is escaped per SEGMENT (segPath, urlbuilder.go:134) — the sibling
 	// TestOverlayEffectMiscCandidates pins the same %20 form for a real origin. The
 	// fixture name KEEPS its space precisely so this guards the escaping too: a
 	// whole-value PathEscape would mint "misc%2Ftransitions%2Ftv%20on" (#40).
-	if got := lobby.urls.OverlayEffectMisc("transitions", "tv on"); len(got) == 0 || got[0] != "misc/transitions/tv%20on" {
+	if got := lobby.activeState().urls.OverlayEffectMisc("transitions", "tv on"); len(got) == 0 || got[0] != "misc/transitions/tv%20on" {
 		t.Fatalf("candidates = %v — this test exists BECAUSE an origin-less builder yields a relative url", got)
 	}
-	res, ok := lobby.overlayResolve(lobby.urls, "tv on", "transitions")
+	res, ok := lobby.overlayResolve(lobby.activeState().urls, "tv on", "transitions")
 	if ok {
 		t.Error("with no origin there is no art anywhere: canon clears (courtroom.cpp:3188-3194)")
 	}
@@ -286,9 +286,9 @@ func TestOverlayResolveNeedsAnOriginAndAManager(t *testing.T) {
 	// (localfolders.go, scenemaker.go) and a nil-Manager PrefetchChain would
 	// panic on the render thread.
 	noMgr := withSession(&App{})
-	noMgr.urls = courtroom.NewURLBuilder("https://one.test/base")
+	noMgr.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	landed(noMgr)
-	if res, ok = noMgr.overlayResolve(noMgr.urls, "tv on", "transitions"); ok || res.Base != "" {
+	if res, ok = noMgr.overlayResolve(noMgr.activeState().urls, "tv on", "transitions"); ok || res.Base != "" {
 		t.Errorf("resolve with no Manager: ok = %v base = %q, want a clear", ok, res.Base)
 	}
 }
@@ -317,7 +317,7 @@ func TestOverlayIconBakeNeedsAnOrigin(t *testing.T) {
 
 	lobby := withSession(&App{}) // no connect yet: urls is the zero value
 	lobby.overlayRosters = map[string]*overlayRoster{lobby.overlayRosterKey(""): roster}
-	if lobby.urls.Origin() != "" {
+	if lobby.activeState().urls.Origin() != "" {
 		t.Fatal("fixture: a lobby App must have no origin")
 	}
 	// The roster really does reach the dropdown — the rows the bake is indexed by
@@ -342,7 +342,7 @@ func TestOverlayIconBakeNeedsAnOrigin(t *testing.T) {
 	// The same call WITH an origin proves the fixture would otherwise bake
 	// something: the guard has to skip the key, not the feature.
 	live := withSession(&App{})
-	live.urls = courtroom.NewURLBuilder("https://one.test/base")
+	live.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	live.overlayChoicesCache = rows
 	live.bakeOverlayIconKeys(folder, roster)
 	if live.overlayIconKeys[0] != "" {
@@ -359,7 +359,7 @@ func TestOverlayIconBakeNeedsAnOrigin(t *testing.T) {
 func effectPreviewApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	a := withSession(&App{ctx: &Ctx{}})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {
 			set:  theme.MergeOverlayFX([]string{"tv on"}, []theme.OverlayFX{{Name: "tv on", Sound: "0"}}),
@@ -394,8 +394,8 @@ func TestEffectPreviewFiltersTheSoundSentinels(t *testing.T) {
 		t.Errorf("previewBase = %q, want the effect's own art %q", a.previewBase, want)
 	}
 	// A preview is an audition: it commits nothing.
-	if a.overlayChoiceIdx != 0 || a.sfxChoiceIdx != 0 {
-		t.Errorf("the preview changed a selection: effect = %d sfx = %d", a.overlayChoiceIdx, a.sfxChoiceIdx)
+	if a.draftRef().OverlayChoice != 0 || a.draftRef().SFXChoice != 0 {
+		t.Errorf("the preview changed a selection: effect = %d sfx = %d", a.draftRef().OverlayChoice, a.draftRef().SFXChoice)
 	}
 }
 
@@ -457,12 +457,12 @@ func TestPreviewClearsWhenTheDropdownCloses(t *testing.T) {
 // PrefetchChain fails loudly rather than silently costing two probes.
 func TestOverlayResolveDefersWhileTheRosterIsInFlight(t *testing.T) {
 	a := withSession(&App{})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	// "Resolving": a nil answer from overlayRosterFor. Staged as an unsettled cache
 	// entry rather than through overlayRosterInFlight so this pins the ANSWER the
 	// resolver gives the courtroom, whichever way the marker happens to be stored.
 	a.overlayRosters = map[string]*overlayRoster{a.overlayRosterKey("transitions"): nil}
-	res, ok := a.overlayResolve(a.urls, "tv on", "transitions")
+	res, ok := a.overlayResolve(a.activeState().urls, "tv on", "transitions")
 	if !ok {
 		t.Fatal("an in-flight roster must not report a MISS — that clears the overlay and loses the effect outright")
 	}
@@ -482,7 +482,7 @@ func TestOverlayResolveDefersWhileTheRosterIsInFlight(t *testing.T) {
 		icon: map[string]string{},
 	}
 	a.overlayInvalidateMemos() // the poll does this for real
-	res, ok = a.overlayResolve(a.urls, "tv on", "transitions")
+	res, ok = a.overlayResolve(a.activeState().urls, "tv on", "transitions")
 	if !ok || res.Pending {
 		t.Fatal("a landed roster must answer, not defer")
 	}
@@ -513,7 +513,7 @@ func drawableEffectsApp(t *testing.T, iconPath string) *App {
 	}
 	a := withSession(&App{ctx: ctx})
 	a.d.Store = store
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {
 			set:  theme.MergeOverlayFX([]string{"tv on"}, []theme.OverlayFX{{Name: "tv on"}}),
@@ -566,11 +566,11 @@ func TestEffectsDropdownClosedIsZeroAlloc(t *testing.T) {
 		t.Errorf("the None row must carry NO key (courtroom.cpp:5606-5610 asks, no theme ships one) — got %q", a.overlayIconKeys[0])
 	}
 
-	a.overlayChoiceIdx = 1 // an effect is PICKED: the state that regressed
+	a.draftRef().OverlayChoice = 1 // an effect is PICKED: the state that regressed
 	tr := sdl.Rect{X: 4, Y: 4, W: 24, H: 20}
 	draw := func() {
 		_ = a.overlayChoices()
-		a.overlayIconDraw(a.overlayChoiceIdx, tr)
+		a.overlayIconDraw(a.draftRef().OverlayChoice, tr)
 	}
 	draw() // warm the cached page pointer and any lazy renderer state
 	if n := testing.AllocsPerRun(200, draw); n != 0 {
@@ -586,7 +586,7 @@ func TestEffectsDropdownClosedIsZeroAlloc(t *testing.T) {
 func TestOverlayIconKeysFollowTheRoster(t *testing.T) {
 	const localIcon = "/themes/t/misc/packb/icons/tv on.png"
 	a := withSession(&App{ctx: &Ctx{}})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey("packa"): {
 			set:  theme.MergeOverlayFX([]string{"flash"}),
@@ -640,7 +640,7 @@ func TestOverlayIconKeysFollowTheRoster(t *testing.T) {
 // the v1.81 theme-font stale-gen fix, and the same shape of guard.
 func TestStaleRosterResultIsDropped(t *testing.T) {
 	a := withSession(&App{ctx: &Ctx{}})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.themeAppliedGen = 7
 	key := a.overlayRosterKey("transitions")
 	a.overlayRosterRes = make(chan overlayRosterFetch, overlayManifestResCap)
@@ -684,7 +684,7 @@ func TestStaleRosterResultIsDropped(t *testing.T) {
 // the only thing under test is the marker discipline.
 func TestOverlayManifestFetchedOncePerFolderAndMissesAreCached(t *testing.T) {
 	a := withSession(&App{ctx: &Ctx{}})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	key := a.overlayRosterKey("transitions")
 
 	if r := a.overlayRosterFor("transitions"); r != nil {
@@ -740,9 +740,9 @@ func effectsPickerRoster(t *testing.T, n int) (*App, *int) {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
 	a := withSession(&App{ctx: ctx})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
-	a.sess = &courtroom.Session{} // no Chars: myCharName is "", so no char.ini fetch
-	a.sess.MyCharID = 0
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().sess = &courtroom.Session{} // no Chars: myCharName is "", so no char.ini fetch
+	a.activeState().sess.MyCharID = 0
 	names := make([]string, n)
 	for i := range names {
 		names[i] = "fx" + strconv.Itoa(i)
@@ -771,8 +771,8 @@ func TestEffectIconsAreNotFetchedUntilTheDropdownOpens(t *testing.T) {
 	}
 	// And that one is row 0, "None", which carries no key at all — so a client that
 	// never picks an effect and never opens the list asks the origin for nothing.
-	if a.overlayChoiceIdx != 0 {
-		t.Fatalf("fixture: the picker starts on None, got %d", a.overlayChoiceIdx)
+	if a.draftRef().OverlayChoice != 0 {
+		t.Fatalf("fixture: the picker starts on None, got %d", a.draftRef().OverlayChoice)
 	}
 	if len(a.overlayIconKeys) == 0 || a.overlayIconKeys[0] != "" {
 		t.Error("the None row carries an icon key, want none")
@@ -812,9 +812,9 @@ func TestEffectIconRowsDemandOnlyVisibleRows(t *testing.T) {
 // character's own sound rather than the pack's default.
 func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
 	a := withSession(&App{ctx: &Ctx{}})
-	a.urls = courtroom.NewURLBuilder("https://one.test/base")
-	a.sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}}}
-	a.sess.MyCharID = 0
+	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
+	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}}}
+	a.activeState().sess.MyCharID = 0
 	a.themeSounds = map[string]string{"realization": "themerealize"}
 	// Pre-seeded (settled, nothing declared): charMetaFor would otherwise fire a
 	// fetch through the nil Manager.
@@ -828,7 +828,7 @@ func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
 			icon: map[string]string{},
 		},
 	}
-	a.icPreanim = true
+	a.draftRef().ICPreanim = true
 
 	// Nothing in char.ini: the THEME's courtroom_sounds.ini realization wins over
 	// the pack's, which is get_custom_realization's own fallback (:900).
@@ -851,13 +851,13 @@ func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
 	if len(choices) != 3 || choices[1] != "realization" {
 		t.Fatalf("fixture: choices = %v", choices)
 	}
-	a.overlayChoiceIdx = 1
+	a.draftRef().OverlayChoice = 1
 	if got := a.outgoingEffectsField(); got != "realization||mine" {
 		t.Errorf("outgoing field = %q, want \"realization||mine\"", got)
 	}
 	// The anti-overlap rule still runs LAST, exactly as in canon
 	// (courtroom.cpp:2302-2305 mutates fx_sound after get_effect_property).
-	a.icPreanim, a.sfxChoiceIdx = false, 3
+	a.draftRef().ICPreanim, a.draftRef().SFXChoice = false, 3
 	if got := a.outgoingEffectsField(); got != "realization||0" {
 		t.Errorf("outgoing field = %q, want the anti-overlap \"0\"", got)
 	}
@@ -880,7 +880,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	}
 	newApp := func(c *Ctx) *App {
 		a := withSession(&App{ctx: c})
-		a.sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
+		a.activeScreen().sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
 		return a
 	}
 
@@ -893,15 +893,15 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	// that row 0 does nothing is the negative case in TestRightClickSFXRowActuallyPreviews.
 	a := newApp(&Ctx{})
 	list := sdl.Rect{X: 100, Y: 200, W: 120, H: 90}
-	stampOpenDropdown(a.ctx, "sfxdd", list, 30, len(a.sfxChoices), 0)
+	stampOpenDropdown(a.ctx, "sfxdd", list, 30, len(a.activeScreen().sfxChoices), 0)
 	a.ctx.mouseX, a.ctx.mouseY = 150, 265 // 65 px in → row 2
 	a.ctx.rightClicked = true
 	a.sfxRowRightClickPreview()
 	if a.ctx.rightClicked {
 		t.Error("the right-click must be CONSUMED — an unconsumed one leaks past the modal capture")
 	}
-	if a.sfxChoiceIdx != 0 {
-		t.Errorf("the audition selected row %d — right-click previews, left-click picks", a.sfxChoiceIdx)
+	if a.draftRef().SFXChoice != 0 {
+		t.Errorf("the audition selected row %d — right-click previews, left-click picks", a.draftRef().SFXChoice)
 	}
 	a.ctx.mouseY = 205 // row 0
 	a.ctx.rightClicked = true
@@ -910,14 +910,14 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 		t.Error("row 0 is still a row of the OPEN list: in-range rows are consumed whether or not " +
 			"the caller has anything to do with them, or the click leaks past the modal capture")
 	}
-	if a.sfxChoiceIdx != 0 {
-		t.Errorf("row 0 (\"SFX: auto\") set the override to %d", a.sfxChoiceIdx)
+	if a.draftRef().SFXChoice != 0 {
+		t.Errorf("row 0 (\"SFX: auto\") set the override to %d", a.draftRef().SFXChoice)
 	}
 
 	// Half 2 — an SFX-BROWSER row. Same gesture, same result: no override, no
 	// toast, and the browser stays open (a left-click on the body would close it).
 	b := newApp(ctx)
-	b.showSfxBrowser = true
+	b.activeScreen().showSfxBrowser = true
 	row := sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}
 	b.ctx.mouseX, b.ctx.mouseY = 200, sfxBrowserRowH/2 // over the LABEL, past ★ and ▶
 	b.ctx.rightClicked = true
@@ -925,10 +925,10 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	if b.ctx.rightClicked {
 		t.Error("the browser row must consume its right-click (the modal backdrop is underneath)")
 	}
-	if b.sfxChoiceIdx != 0 {
-		t.Errorf("the browser audition set the override to %d", b.sfxChoiceIdx)
+	if b.draftRef().SFXChoice != 0 {
+		t.Errorf("the browser audition set the override to %d", b.draftRef().SFXChoice)
 	}
-	if !b.showSfxBrowser {
+	if !b.activeScreen().showSfxBrowser {
 		t.Error("auditioning closed the browser — that is what USING a sound does")
 	}
 	if b.warnLine != "" {
@@ -950,8 +950,8 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 	}
 	reached := func(c *Ctx, hit func(*App)) (fired bool) {
 		a := withSession(&App{ctx: c})
-		a.urls = courtroom.NewURLBuilder("https://one.test/base") // an origin: previewSFX proceeds
-		a.sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
+		a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base") // an origin: previewSFX proceeds
+		a.activeScreen().sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
 		defer func() { fired = recover() != nil }()
 		hit(a)
 		return false

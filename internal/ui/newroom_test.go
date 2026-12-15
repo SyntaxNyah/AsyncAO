@@ -109,7 +109,7 @@ func stagedRoomPaths() []stagedRoomPath {
 		name: "the live courtroom (buildRoom)",
 		drive: func(t *testing.T, a *App) *courtroom.Courtroom {
 			a.buildRoom()
-			return a.room
+			return a.activeState().room
 		},
 	}, {
 		name: "the pinned split pane (pinToSplit)",

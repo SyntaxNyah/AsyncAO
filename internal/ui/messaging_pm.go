@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // AsyncAO DM threads: a mirror of the server's /pm traffic, session-scoped and bounded. Incoming lines are
@@ -21,18 +22,6 @@ func (a *App) rosterUIDFor(name string) string {
 	return ""
 }
 
-// pmLine is one line of a PM conversation, a mirror of the OOC log and not a store of record.
-type pmLine struct {
-	fromMe bool
-	text   string
-	at     time.Time // local receipt time (the bubble timestamp; zero = no stamp)
-}
-
-const (
-	pmThreadLineCap = 100 // per-conversation history cap
-	pmThreadCap     = 32  // distinct conversations kept (bounds the map)
-)
-
 // pmAppend records one PM line under the partner's thread key, bounded per thread and in thread count.
 func (a *App) pmAppend(partner string, fromMe bool, text string) {
 	// Strip the zero-width control frame (courtroom/msgwire.go, magic 0x74): group invite/join/kick tags ride in PM
@@ -42,17 +31,7 @@ func (a *App) pmAppend(partner string, fromMe bool, text string) {
 	if key == "" || text == "" {
 		return
 	}
-	if a.pmThreads == nil {
-		a.pmThreads = map[string][]pmLine{}
-	}
-	if _, ok := a.pmThreads[key]; !ok && len(a.pmThreads) >= pmThreadCap {
-		return // already at the conversation cap — drop the new partner, stay bounded
-	}
-	cur := append(a.pmThreads[key], pmLine{fromMe: fromMe, text: text, at: time.Now()})
-	if len(cur) > pmThreadLineCap { // keep the newest; fresh backing so the old head frees
-		cur = append([]pmLine(nil), cur[len(cur)-pmThreadLineCap:]...)
-	}
-	a.pmThreads[key] = cur
+	a.logs().AppendPM(key, tab.PMLine{FromMe: fromMe, Text: text, At: time.Now()})
 }
 
 // pmThreadKey canonicalises a PM partner to a lowercased thread key.

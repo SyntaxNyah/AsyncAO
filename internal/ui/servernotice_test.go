@@ -56,8 +56,8 @@ const (
 // Courtroom` is an invariant the frame tail relies on.
 func TestAPreCourtroomBanRaisesTheNoticeBoxWithTheTail(t *testing.T) {
 	a := froomApp(t)
-	a.room = nil // a drop before the courtroom: char-select, or a refused join
-	server := a.serverName
+	a.activeState().room = nil // a drop before the courtroom: char-select, or a refused join
+	server := a.activeState().serverName
 
 	a.handleInvoluntaryDrop("Banned: " + noticeLockdownReason)
 
@@ -86,7 +86,7 @@ func TestAPreCourtroomBanRaisesTheNoticeBoxWithTheTail(t *testing.T) {
 	if d.title == "" {
 		t.Error("no title: the box would draw a blank heading band")
 	}
-	if a.disconnectDlg.open {
+	if a.activeScreen().disconnectDlg.open {
 		t.Error("the disconnect dialog opened too — it must never be up off the courtroom screen")
 	}
 	if a.screen != ScreenLobby {
@@ -116,7 +116,7 @@ func TestOnlyAServersOwnWordsRaiseTheBox(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := froomApp(t)
-			a.room = nil
+			a.activeState().room = nil
 			a.handleInvoluntaryDrop(tc.reason)
 			if got := a.serverNoticeDlg.open; got != tc.want {
 				t.Errorf("box open = %v, want %v for %q", got, tc.want, tc.reason)
@@ -131,7 +131,7 @@ func TestOnlyAServersOwnWordsRaiseTheBox(t *testing.T) {
 // user asked for is noise.
 func TestADeliberateDisconnectIsSilent(t *testing.T) {
 	a := froomApp(t)
-	a.room = nil
+	a.activeState().room = nil
 	a.deliberateClose = true
 	a.handleInvoluntaryDrop("Kicked: you left")
 	if a.serverNoticeDlg.open {
@@ -588,14 +588,14 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 		t.Skip("no key is bound to the evidence action in this build")
 	}
 	driveHotkey(a, key)
-	if !a.showEvid {
+	if !a.activeScreen().showEvid {
 		t.Skip("the evidence chord does not fire in this fixture, so the gate below proves nothing")
 	}
 
-	a.showEvid = false
+	a.activeScreen().showEvid = false
 	a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, "S", "read the rules")
 	driveHotkey(a, key)
-	if a.showEvid {
+	if a.activeScreen().showEvid {
 		t.Error("a courtroom chord fired under the notice box — handleHotkeys must stand down " +
 			"for it, exactly as it does for the disconnect dialog")
 	}
@@ -735,8 +735,8 @@ func TestEnterInTheICFieldIsFencedWithoutEatingTheDraft(t *testing.T) {
 
 			const draft = "/unpair"
 			const pairedWith = 7
-			a.icInput = draft
-			a.pairWith = pairedWith
+			a.draftRef().IC = draft
+			a.activeScreen().pairWith = pairedWith
 			a.ctx.focusID = icFieldID // the field only returns its Enter while it holds focus
 			a.openServerNotice(serverNoticeRemoved, "The server banned you.", "S", noticeLockdownReason)
 
@@ -745,22 +745,22 @@ func TestEnterInTheICFieldIsFencedWithoutEatingTheDraft(t *testing.T) {
 			// non-vacuity press below then sends a REAL IC line — which on a fixture with no
 			// socket panics inside Session.reply and buries this failure in a stack trace.
 			// Stopping here keeps a broken fence reading as a broken fence.
-			if a.icInput != draft {
+			if a.draftRef().IC != draft {
 				t.Fatalf("icInput = %q, want %q — either the send went through under the box or the "+
-					"keystroke was swallowed somewhere that took the draft with it", a.icInput, draft)
+					"keystroke was swallowed somewhere that took the draft with it", a.draftRef().IC, draft)
 			}
-			if a.pairWith != pairedWith {
+			if a.activeScreen().pairWith != pairedWith {
 				t.Errorf("pairWith = %d, want %d — the line was sent into a room the server has "+
-					"already removed us from", a.pairWith, pairedWith)
+					"already removed us from", a.activeScreen().pairWith, pairedWith)
 			}
 
 			a.closeServerNotice()
 			a.ctx.focusID = icFieldID
 			driveEnter(a)
-			if a.icInput != "" || a.pairWith != protocol.UnpairedCharID {
+			if a.draftRef().IC != "" || a.activeScreen().pairWith != protocol.UnpairedCharID {
 				t.Fatalf("Enter with nothing in the way left icInput=%q pairWith=%d — this layout's "+
 					"IC field never reaches sendIC in the fixture, so the arm above proves nothing "+
-					"about it", a.icInput, a.pairWith)
+					"about it", a.draftRef().IC, a.activeScreen().pairWith)
 			}
 		})
 	}
@@ -820,7 +820,7 @@ func TestEveryWrapInputIsPartOfTheCacheKey(t *testing.T) {
 // TestAnOversizedAttributionCannotOverflowTheHeading is the title clamp's twin, on the
 // field that is NOT client-authored.
 //
-// server comes from a.serverName, which for a lobby entry came out of the master list's
+// server comes from a.activeState().serverName, which for a lobby entry came out of the master list's
 // JSON with no per-field length of its own, so a server can choose it. It draws through
 // LabelClipped, which rasterizes the whole string before clipping the blit — the exact
 // mechanism that made a long BD reason draw NOTHING, reproduced on the attribution row

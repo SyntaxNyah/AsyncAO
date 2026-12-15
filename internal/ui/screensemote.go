@@ -17,6 +17,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -28,16 +29,16 @@ func (a *App) previewEmote(char string, e *courtroom.Emote) {
 		name = e.Anim
 	}
 	if e.Preanim != "" && e.Preanim != "-" { // "-" / "" = no preanim (AO convention)
-		a.previewBase = a.urls.Emote(char, e.Preanim, courtroom.EmotePreanim)
+		a.previewBase = a.activeState().urls.Emote(char, e.Preanim, courtroom.EmotePreanim)
 		a.previewName, a.previewNameFor = name, a.previewBase
 		a.notePreviewChar(char)
 		a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (preanim preview)
 		return
 	}
-	a.previewBase = a.urls.Emote(char, e.Anim, courtroom.EmoteTalk)
+	a.previewBase = a.activeState().urls.Emote(char, e.Anim, courtroom.EmoteTalk)
 	a.previewName, a.previewNameFor = name, a.previewBase
 	a.notePreviewChar(char)
-	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.urls.EmoteAlts(char, e.Anim, courtroom.EmoteTalk)...) // AssetType: CharSprite (preview)
+	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.activeState().urls.EmoteAlts(char, e.Anim, courtroom.EmoteTalk)...) // AssetType: CharSprite (preview)
 }
 
 // followPinnedPreview retargets an open, pinned preview box to the picked emote; others are left alone.
@@ -78,7 +79,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	if col, ok := a.partPanel(partEmotes); ok {
 		c.Fill(r, col)
 	}
-	if a.charINIBusy {
+	if a.activeScreen().charINIBusy {
 		c.Label(r.X, r.Y, "Loading emotes...", ColTextDim)
 		return
 	}
@@ -88,7 +89,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	hoverNamesOn := a.d.Prefs.Load().EmoteHoverNamesOn
 	hoverNamesDelay := a.d.Prefs.EmoteHoverNamesDelay()
 	a.refreshEmoteView() // build the favourite set + the visible-index list (#77)
-	vis := a.emoteVisible
+	vis := a.activeScreen().emoteVisible
 
 	cellW, cellH := emoteBtnCell, emoteBtnCell
 	if !useImages {
@@ -107,7 +108,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	}
 	// emotescroll.go derives the scroll range, number-key origin and page readout from this.
 	a.setEmoteGridMetrics(int(cols), int(gridRows(gridH, cellH, gap)), len(vis))
-	perPage := a.emotePerPage
+	perPage := a.activeScreen().emotePerPage
 	// Wheel scrolls by row, up = earlier; WheelIn consumes the scroll so nothing else moves.
 	if a.emoteGridScrolls() {
 		if d := c.WheelIn(r); d != 0 {
@@ -117,8 +118,8 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	start := a.emoteFirstSlot()
 
 	for slot := start; slot < len(vis) && slot < start+perPage; slot++ {
-		i := vis[slot] // real index into a.emotes (favs-only filters which show)
-		e := &a.emotes[i]
+		i := vis[slot] // real index into a.activeScreen().emotes (favs-only filters which show)
+		e := &a.activeScreen().emotes[i]
 		label := e.Comment
 		if label == "" {
 			label = e.Anim
@@ -129,7 +130,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 			Y: r.Y + (n/cols)*(cellH+gap),
 			W: cellW, H: cellH,
 		}
-		selected := i == a.emoteIdx
+		selected := i == a.draftRef().EmoteIdx
 		if selected {
 			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, ColAccent)
 		}
@@ -201,27 +202,26 @@ func emoteHasPreanim(e *courtroom.Emote) bool {
 
 // selectEmote picks emote i, warms its art and sprites, refocuses IC input (AO2 focus_ic_input); ignores bad indices.
 func (a *App) selectEmote(i int) {
-	if i < 0 || i >= len(a.emotes) {
+	if i < 0 || i >= len(a.activeScreen().emotes) {
 		return
 	}
-	a.emoteIdx = i
-	a.icPreanim = emoteHasPreanim(&a.emotes[i]) // "Pre" auto-follows the pick (AO2-Client ui_pre, emotes.cpp:211-221)
+	a.draftRef().SelectEmote(i, emoteHasPreanim(&a.activeScreen().emotes[i]))
 	me := a.activeCharName()
 	// Warm both states: _on for the selected cell and _off, which it falls back to while _on streams in.
-	a.d.Media.Get(assets.ChainKey(a.urls.EmoteButton(me, i+1, true), assets.AssetTypeEmoteButton), media.Now, 0)  // AssetType: EmoteButton (on)
-	a.d.Media.Get(assets.ChainKey(a.urls.EmoteButton(me, i+1, false), assets.AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (off fallback)
-	a.speculateEmote(me, &a.emotes[i])
-	a.followPinnedPreview(me, &a.emotes[i]) // a pinned box follows the pick; a closed one stays closed
+	a.d.Media.Get(assets.ChainKey(a.activeState().urls.EmoteButton(me, i+1, true), assets.AssetTypeEmoteButton), media.Now, 0)  // AssetType: EmoteButton (on)
+	a.d.Media.Get(assets.ChainKey(a.activeState().urls.EmoteButton(me, i+1, false), assets.AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (off fallback)
+	a.speculateEmote(me, &a.activeScreen().emotes[i])
+	a.followPinnedPreview(me, &a.activeScreen().emotes[i]) // a pinned box follows the pick; a closed one stays closed
 	a.ctx.FocusField("ic")
 }
 
 // emotePageCounter returns the "page x/y · N emotes" label, memoized so a stable grid draw allocates nothing.
 func (a *App) emotePageCounter(page, pages, n int) string {
-	if key := [3]int{page, pages, n}; a.emotePageLabel == "" || key != a.emotePageLabelKey {
-		a.emotePageLabel = fmt.Sprintf("page %d/%d · %d emotes", page, pages, n)
-		a.emotePageLabelKey = key
+	if key := [3]int{page, pages, n}; a.activeScreen().emotePageLabel == "" || key != a.activeScreen().emotePageLabelKey {
+		a.activeScreen().emotePageLabel = fmt.Sprintf("page %d/%d · %d emotes", page, pages, n)
+		a.activeScreen().emotePageLabelKey = key
 	}
-	return a.emotePageLabel
+	return a.activeScreen().emotePageLabel
 }
 
 // shownTotalMemo memoizes a list header's "<shown> / <total>" counter to avoid a per-frame allocation.
@@ -250,15 +250,16 @@ func (a *App) musicIconButton(r sdl.Rect, k iconKind, tip string) bool {
 	return hover && c.clicked
 }
 
-// playRandomMusic plays a random visible row of a.musicRows, excluding collapsed and filtered rows like
+// playRandomMusic plays a random visible row of the screen's musicRows, excluding collapsed and filtered rows like
 // AO2's music_random (courtroom.cpp:5947-5965).
 func (a *App) playRandomMusic() {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
+	rows := a.activeScreen().musicRows
 	n := 0
-	for _, mr := range a.musicRows {
-		if !mr.header && mr.ti >= 0 && mr.ti < len(a.sess.Music) {
+	for _, mr := range rows {
+		if !mr.header && mr.ti >= 0 && mr.ti < len(a.activeState().sess.Music) {
 			n++
 		}
 	}
@@ -266,12 +267,12 @@ func (a *App) playRandomMusic() {
 		return
 	}
 	pick := rand.IntN(n)
-	for _, mr := range a.musicRows {
-		if mr.header || mr.ti < 0 || mr.ti >= len(a.sess.Music) {
+	for _, mr := range rows {
+		if mr.header || mr.ti < 0 || mr.ti >= len(a.activeState().sess.Music) {
 			continue
 		}
 		if pick == 0 {
-			a.requestMusicTrack(a.sess.Music[mr.ti])
+			a.requestMusicTrack(a.activeState().sess.Music[mr.ti])
 			return
 		}
 		pick--
@@ -281,10 +282,13 @@ func (a *App) playRandomMusic() {
 // requestMusicTrack sends AO2's MC#<song>#<cid>[#<showname>][#<flags>] (courtroom.cpp:5806-5819);
 // area jumps keep the bare two-field RequestMusic because AO2 appends nothing there (:6036-6044).
 func (a *App) requestMusicTrack(entry string) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
-	a.sess.RequestMusicWithFlags(entry, a.effectiveShowname(), a.d.Prefs.Load().MusicFlags())
+	if t, commit := a.tabForSendState(a.activeState()); t != nil {
+		t.SendMusic(entry, a.d.Prefs.Load().MusicFlags())
+		commit()
+	}
 }
 
 // nextRandomEmote picks a random index different from cur without bias, or returns cur when n <= 1.
@@ -305,20 +309,20 @@ func nextRandomEmote(n, cur int) int {
 // randomEmoteForSend rolls a new emote among the visible ones (so favs-only rolls within favourites) and scrolls to it.
 func (a *App) randomEmoteForSend() {
 	a.refreshEmoteView()
-	vis := a.emoteVisible
+	vis := a.activeScreen().emoteVisible
 	if len(vis) <= 1 {
 		return
 	}
 	cur := -1 // current selection's slot in the visible list (-1 if not visible)
 	for k, idx := range vis {
-		if idx == a.emoteIdx {
+		if idx == a.draftRef().EmoteIdx {
 			cur = k
 			break
 		}
 	}
 	slot := nextRandomEmote(len(vis), cur)
 	i := vis[slot]
-	if i == a.emoteIdx {
+	if i == a.draftRef().EmoteIdx {
 		return
 	}
 	a.selectEmote(i)
@@ -348,25 +352,27 @@ func (a *App) drawMsgCounter(input sdl.Rect, on bool) {
 	if countX < input.X+msgCounterPad { // no room left inside the field: drop it (chip/text win)
 		return
 	}
-	c.Label(countX, input.Y+(input.H-14)/2, a.icCountStr, col)
+	c.Label(countX, input.Y+(input.H-14)/2, a.activeScreen().icCountStr, col)
 }
 
 // refreshICCount updates the cached count string on a length change and returns the length;
 // icFieldTailReserve measures the same string before the field draws, so the two cannot disagree.
 func (a *App) refreshICCount() int {
-	n := utf8.RuneCountInString(a.icInput)
-	if n != a.icCountN {
-		a.icCountN, a.icCountStr = n, strconv.Itoa(n)
+	n := utf8.RuneCountInString(a.draftRef().IC)
+	if n != a.activeScreen().icCountN {
+		a.activeScreen().icCountN, a.activeScreen().icCountStr = n, strconv.Itoa(n)
 	}
 	return n
 }
 
 // icCountBandW is the count's glyph width plus its inset; width-cached, so a stable count does not allocate.
-func (a *App) icCountBandW() int32 { return a.ctx.TextWidth(a.icCountStr) + msgCounterPad }
+func (a *App) icCountBandW() int32 {
+	return a.ctx.TextWidth(a.activeScreen().icCountStr) + msgCounterPad
+}
 
 // icMutedBandW is the width of the input's right edge taken by the muted chip, 0 when not muted.
 func (a *App) icMutedBandW() int32 {
-	if a.sess == nil || !a.sess.Muted {
+	if a.activeState().sess == nil || !a.activeState().sess.Muted {
 		return 0
 	}
 	return a.mutedChipW() + 2 + msgCounterChipGap
@@ -403,8 +409,8 @@ func (a *App) randomShowname() {
 		a.warnAt = a.now()
 		return
 	}
-	a.shownameOverride = presets[rand.IntN(len(presets))]
-	a.warnLine = clampLine("Showname → " + a.shownameOverride)
+	a.draftRef().Showname = presets[rand.IntN(len(presets))]
+	a.warnLine = clampLine("Showname → " + a.draftRef().Showname)
 	a.warnAt = a.now()
 }
 
@@ -424,15 +430,15 @@ func (a *App) cycleShowname() {
 			break
 		}
 	}
-	a.shownameOverride = presets[next]
-	a.warnLine = clampLine("Showname → " + a.shownameOverride)
+	a.draftRef().Showname = presets[next]
+	a.warnLine = clampLine("Showname → " + a.draftRef().Showname)
 	a.warnAt = a.now()
 }
 
 // cycleEmote steps the selection through the visible list by delta with wrap and scrolls it into view.
 func (a *App) cycleEmote(delta int) {
 	a.refreshEmoteView()
-	vis := a.emoteVisible
+	vis := a.activeScreen().emoteVisible
 	n := len(vis)
 	if n == 0 {
 		return
@@ -440,7 +446,7 @@ func (a *App) cycleEmote(delta int) {
 	// Walk the visible list; cur -1 (nothing selected) is tolerated by the wrap.
 	cur := -1
 	for k, idx := range vis {
-		if idx == a.emoteIdx {
+		if idx == a.draftRef().EmoteIdx {
 			cur = k
 			break
 		}
@@ -466,16 +472,16 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 	var page *render.TexturePage
 	ok := false
 	if selected {
-		on := a.urls.EmoteButton(me, i+1, true)
-		if page, ok = a.cachedPage(&pn.emoteBtnOn, &pn.emoteBtnOnGen, len(a.emotes), i, on); !ok {
-			a.demandAsset(&pn.emoteOnAsk, len(a.emotes), i, on, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
+		on := a.activeState().urls.EmoteButton(me, i+1, true)
+		if page, ok = a.cachedPage(&pn.emoteBtnOn, &pn.emoteBtnOnGen, len(a.activeScreen().emotes), i, on); !ok {
+			a.demandAsset(&pn.emoteOnAsk, len(a.activeScreen().emotes), i, on, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
 		}
 	}
 	// A selected button without _on art shows its _off art, as AO2 does (aoemotebutton.cpp:51).
 	if !ok {
-		off := a.urls.EmoteButton(me, i+1, false)
-		if page, ok = a.cachedPage(&pn.emoteBtnOff, &pn.emoteBtnOffGen, len(a.emotes), i, off); !ok {
-			a.demandAsset(&pn.emoteAsk, len(a.emotes), i, off, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
+		off := a.activeState().urls.EmoteButton(me, i+1, false)
+		if page, ok = a.cachedPage(&pn.emoteBtnOff, &pn.emoteBtnOffGen, len(a.activeScreen().emotes), i, off); !ok {
+			a.demandAsset(&pn.emoteAsk, len(a.activeScreen().emotes), i, off, assets.AssetTypeEmoteButton) // AssetType: EmoteButton
 		}
 	}
 	if ok && len(page.Frames) > 0 {
@@ -483,7 +489,7 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 		c.copy(page.Frames[0], nil, &btn)
 	} else {
 		// No button art (404 or still streaming): fall back to the character icon, one small image per character.
-		iconBase := a.urls.CharIcon(me)
+		iconBase := a.activeState().urls.CharIcon(me)
 		if ip, iok := a.cachedPage(&pn.emoteIconPages, &pn.emoteIconGen, 1, 0, iconBase); iok && len(ip.Frames) > 0 {
 			c.copy(ip.Frames[0], nil, &btn)
 		} else {
@@ -508,10 +514,10 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 
 // sendPairOrder issues /pairorder to reorder the active group roster; op is front, back, up or down.
 func (a *App) sendPairOrder(uid int, op string) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
-	a.sess.SendOOC(a.oocNameOrDefault(), fmt.Sprintf("/pairorder %d %s", uid, op))
+	a.activeState().sess.SendOOC(a.oocNameOrDefault(), fmt.Sprintf("/pairorder %d %s", uid, op))
 }
 
 func (a *App) drawPairPanel(w, h int32, pressed *bool) {
@@ -524,7 +530,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi)
 	c.Heading(r.X+pad, r.Y+6, "Pairing", ColText)
 	if c.Button(sdl.Rect{X: r.X + r.W - 84 - pad, Y: r.Y + 3, W: 84, H: btnH}, "Close") {
-		a.showPair = false
+		a.activeScreen().showPair = false
 		return
 	}
 	a.floatWinDrag(&a.pairWin, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 94 - pad, H: floatTitleH}, pressed)
@@ -542,34 +548,34 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	y := contentTop
 	c.LabelClipped(r.X+pad, y, listW, "Partner: "+a.pairLabel(), ColAccent)
 	y += 24
-	a.pairSearch, _ = c.TextField("pairsearch", sdl.Rect{X: r.X + pad, Y: y, W: listW - 80, H: fieldH}, a.pairSearch, "Search...")
+	a.activeScreen().pairSearch, _ = c.TextField("pairsearch", sdl.Rect{X: r.X + pad, Y: y, W: listW - 80, H: fieldH}, a.activeScreen().pairSearch, "Search...")
 	if c.Button(sdl.Rect{X: r.X + pad + listW - 74, Y: y, W: 74, H: btnH}, "Unpair") {
-		a.pairWith = protocol.UnpairedCharID
+		a.activeScreen().pairWith = protocol.UnpairedCharID
 	}
 	y += fieldH + 8
 
 	a.ensureCharLower()
-	query := a.pairQ.get(a.pairSearch)
+	query := a.activeScreen().pairQ.get(a.activeScreen().pairSearch)
 	lineH := int32(22)
 	listTop := y
 	listH := r.Y + r.H - listTop - pad
 	matches := int32(0)
-	for i := range a.sess.Chars {
-		if i != a.sess.MyCharID && (query == "" || strings.Contains(a.charLower[i], query)) {
+	for i := range a.activeState().sess.Chars {
+		if i != a.activeState().sess.MyCharID && (query == "" || strings.Contains(a.activeScreen().charLower[i], query)) {
 			matches++
 		}
 	}
 	if c.hovering(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}) {
-		a.pairScroll -= c.wheelY * scrollStepPx
+		a.activeScreen().pairScroll -= c.wheelY * scrollStepPx
 	}
 	track := sdl.Rect{X: r.X + pad + listW - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
-	a.pairScroll = c.VScrollbar("pairscroll", track, a.pairScroll, matches*lineH, listH)
-	rowY := listTop - a.pairScroll
-	for i := range a.sess.Chars {
-		if i == a.sess.MyCharID { // can't pair with yourself
+	a.activeScreen().pairScroll = c.VScrollbar("pairscroll", track, a.activeScreen().pairScroll, matches*lineH, listH)
+	rowY := listTop - a.activeScreen().pairScroll
+	for i := range a.activeState().sess.Chars {
+		if i == a.activeState().sess.MyCharID { // can't pair with yourself
 			continue
 		}
-		if query != "" && !strings.Contains(a.charLower[i], query) {
+		if query != "" && !strings.Contains(a.activeScreen().charLower[i], query) {
 			continue
 		}
 		if rowY > listTop+listH-lineH {
@@ -578,14 +584,14 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		if rowY >= listTop-lineH {
 			row := sdl.Rect{X: r.X + pad, Y: rowY, W: listW - scrollBarW - scrollBarGap, H: lineH - 2}
 			hover := c.hovering(row)
-			if i == a.pairWith {
+			if i == a.activeScreen().pairWith {
 				c.Fill(row, ColAccent)
 			} else if hover {
 				c.Fill(row, ColPanelHi)
 			}
-			c.LabelClipped(row.X+4, rowY+3, row.W-8, a.sess.Chars[i].Name, ColText)
+			c.LabelClipped(row.X+4, rowY+3, row.W-8, a.activeState().sess.Chars[i].Name, ColText)
 			if hover && c.clicked {
-				a.pairWith = i
+				a.activeScreen().pairWith = i
 			}
 		}
 		rowY += lineH
@@ -594,20 +600,20 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	// Right: placement controls (typed number, -/+ nudge or mouse wheel).
 	rx := r.X + r.W/2 + pad
 	ry := contentTop
-	a.pairOffX = a.offsetControl("pairoffx", rx, ry, "Offset X %", a.pairOffX, &a.pairOffXText)
+	a.draftRef().PairOffX = a.offsetControl("pairoffx", rx, ry, "Offset X %", a.draftRef().PairOffX, &a.activeScreen().pairOffXText)
 	ry += 34
-	a.pairOffY = a.offsetControl("pairoffy", rx, ry, "Offset Y %", a.pairOffY, &a.pairOffYText)
+	a.draftRef().PairOffY = a.offsetControl("pairoffy", rx, ry, "Offset Y %", a.draftRef().PairOffY, &a.activeScreen().pairOffYText)
 	ry += 34
-	a.pairFlip = c.Checkbox(rx, ry, "Flip my sprite", a.pairFlip)
+	a.draftRef().Flip = c.Checkbox(rx, ry, "Flip my sprite", a.draftRef().Flip)
 	ry += 28
-	// Wire-aware order control: FantaCode sets a.pairOrder for the ^order suffix; in a JSON group the server owns the
+	// Wire-aware order control: FantaCode sets a.activeScreen().pairOrder for the ^order suffix; in a JSON group the server owns the
 	// roster, so the same segments send /pairorder. Wording follows AO2-Client's ui_pair_order_dropdown.
-	gp := a.sess.GroupPair
+	gp := a.activeState().sess.GroupPair
 	inGroup := gp != nil && !gp.Empty()
 	myIdx := -1
 	if inGroup {
 		for i, m := range gp.Members {
-			if m.CharID == a.sess.MyCharID {
+			if m.CharID == a.activeState().sess.MyCharID {
 				myIdx = i
 				break
 			}
@@ -636,22 +642,22 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	}
 	c.Tooltip(sdl.Rect{X: rx, Y: ry, W: pairOrderLabelW + 2*pairOrderSegW + pairOrderSegGap, H: btnH}, orderTip)
 
-	frontActive := a.pairOrder == protocol.PairSpeakerInFront
+	frontActive := a.activeScreen().pairOrder == protocol.PairSpeakerInFront
 	if inGroup {
 		frontActive = myIdx == 0
 	}
 	if orderSeg("To front", frontActive) {
 		if inGroup {
-			a.sendPairOrder(a.sess.PlayerID, "front")
+			a.sendPairOrder(a.activeState().sess.PlayerID, "front")
 		} else {
-			a.pairOrder = protocol.PairSpeakerInFront
+			a.activeScreen().pairOrder = protocol.PairSpeakerInFront
 		}
 	}
 	if orderSeg("To behind", !frontActive) {
 		if inGroup {
-			a.sendPairOrder(a.sess.PlayerID, "back")
+			a.sendPairOrder(a.activeState().sess.PlayerID, "back")
 		} else {
-			a.pairOrder = protocol.PairSpeakerBehind
+			a.activeScreen().pairOrder = protocol.PairSpeakerBehind
 		}
 	}
 	ry += 36
@@ -667,7 +673,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			if name == "" {
 				name = fmt.Sprintf("char %d", m.CharID)
 			}
-			if m.CharID == a.sess.MyCharID {
+			if m.CharID == a.activeState().sess.MyCharID {
 				name += " (you)"
 			}
 			c.Tooltip(upR, "Move this member toward the front")
@@ -726,32 +732,32 @@ func (a *App) drawPairGhost(pv, grip sdl.Rect) {
 	prevClip, hadClip := c.pushClip(pv)
 	defer c.popClip(prevClip, hadClip)
 	// Real background behind the ghosts, from your own position; a flat fill until it streams in.
-	scenery := a.urls.PositionScenery(a.sess.Background, a.mySide(), nil)
+	scenery := a.activeState().urls.PositionScenery(a.activeState().sess.Background, a.mySide(), nil)
 	base := scenery.Background
 	pn := a.drawingPane()
-	if base != a.pairBgKey {
-		pn.pairBgPages, a.pairBgKey = nil, base
+	if base != a.activeScreen().pairBgKey {
+		pn.pairBgPages, a.activeScreen().pairBgKey = nil, base
 	}
 	if page, ok := a.cachedPage(&pn.pairBgPages, &pn.pairBgGen, 1, 0, base); ok && len(page.Frames) > 0 {
 		c.copy(page.Frames[0], nil, &pv)
 	} else {
 		c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
-		if a.sess.Background != "" {
+		if a.activeState().sess.Background != "" {
 			a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0, scenery.Alts...) // AssetType: Background (pair preview)
 		}
 	}
 	c.Border(pv, ColPanelHi)
 
 	// Partner ghost first (behind), then me.
-	if a.pairWith >= 0 && a.pairWith < len(a.sess.Chars) {
-		name := a.sess.Chars[a.pairWith].Name
+	if a.activeScreen().pairWith >= 0 && a.activeScreen().pairWith < len(a.activeState().sess.Chars) {
+		name := a.activeState().sess.Chars[a.activeScreen().pairWith].Name
 		// The scene's pair layer has their real offsets and idle sprite once a paired message arrived; before that use
 		// their char.ini's first [Emotions] anim (AO2's emote 1), already fetched for blips, so no extra probe.
 		gx, gy := 0, 0
 		anim := a.iniIdleAnimFor(name, ghostFallbackEmote)
-		base := a.urls.Emote(name, anim, courtroom.EmoteIdle)
-		alts := a.urls.EmoteAlts(name, anim, courtroom.EmoteIdle)
-		if sc := &a.room.Scene; sc.PairActive && strings.EqualFold(sc.Pair.Name, name) {
+		base := a.activeState().urls.Emote(name, anim, courtroom.EmoteIdle)
+		alts := a.activeState().urls.EmoteAlts(name, anim, courtroom.EmoteIdle)
+		if sc := &a.activeState().room.Scene; sc.PairActive && strings.EqualFold(sc.Pair.Name, name) {
 			gx, gy = sc.Pair.OffsetX, sc.Pair.OffsetY
 			if sc.Pair.IdleBase != "" {
 				base, alts = sc.Pair.IdleBase, nil // the exact sprite on stage — already resolved
@@ -762,12 +768,12 @@ func (a *App) drawPairGhost(pv, grip sdl.Rect) {
 	if me := a.activeCharName(); me != "" { // iniswap-aware: preview the folder that actually renders
 		// The selected emote's idle is what the next message shows; many packs have no normal.* sprite.
 		anim := ghostFallbackEmote
-		if a.emoteIdx >= 0 && a.emoteIdx < len(a.emotes) {
-			anim = a.emotes[a.emoteIdx].Anim
+		if a.draftRef().EmoteIdx >= 0 && a.draftRef().EmoteIdx < len(a.activeScreen().emotes) {
+			anim = a.activeScreen().emotes[a.draftRef().EmoteIdx].Anim
 		}
-		base := a.urls.Emote(me, anim, courtroom.EmoteIdle)
-		alts := a.urls.EmoteAlts(me, anim, courtroom.EmoteIdle)
-		a.drawGhostSprite(pv, me, base, alts, a.pairOffX, a.pairOffY, a.pairFlip, 255)
+		base := a.activeState().urls.Emote(me, anim, courtroom.EmoteIdle)
+		alts := a.activeState().urls.EmoteAlts(me, anim, courtroom.EmoteIdle)
+		a.drawGhostSprite(pv, me, base, alts, a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip, 255)
 	}
 	c.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", ColTextDim)
 
@@ -778,7 +784,7 @@ func (a *App) drawPairGhost(pv, grip sdl.Rect) {
 	if pressed && c.hovering(pv) && !pointIn(c.mouseX, c.mouseY, grip) {
 		a.ghostDrag = true
 		a.ghostStart = [2]int32{c.mouseX, c.mouseY}
-		a.ghostBase = [2]int{a.pairOffX, a.pairOffY}
+		a.ghostBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}
 	}
 	if a.pairWin.resizing { // a resize that started outside pv must not capture it mid-gesture either
 		a.ghostDrag = false
@@ -787,21 +793,21 @@ func (a *App) drawPairGhost(pv, grip sdl.Rect) {
 		a.ghostDrag = false
 	}
 	if a.ghostDrag && pv.W > 0 && pv.H > 0 {
-		a.pairOffX = clampOffset(a.ghostBase[0] + int(c.mouseX-a.ghostStart[0])*100/int(pv.W))
-		a.pairOffY = clampOffset(a.ghostBase[1] + int(c.mouseY-a.ghostStart[1])*100/int(pv.H))
+		a.draftRef().PairOffX = clampOffset(a.ghostBase[0] + int(c.mouseX-a.ghostStart[0])*100/int(pv.W))
+		a.draftRef().PairOffY = clampOffset(a.ghostBase[1] + int(c.mouseY-a.ghostStart[1])*100/int(pv.H))
 		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
 	}
 	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.
 	if c.focusID == "" {
 		switch c.keyPressed {
 		case sdl.K_LEFT:
-			a.pairOffX = clampOffset(a.pairOffX - 1)
+			a.draftRef().PairOffX = clampOffset(a.draftRef().PairOffX - 1)
 		case sdl.K_RIGHT:
-			a.pairOffX = clampOffset(a.pairOffX + 1)
+			a.draftRef().PairOffX = clampOffset(a.draftRef().PairOffX + 1)
 		case sdl.K_UP:
-			a.pairOffY = clampOffset(a.pairOffY - 1)
+			a.draftRef().PairOffY = clampOffset(a.draftRef().PairOffY - 1)
 		case sdl.K_DOWN:
-			a.pairOffY = clampOffset(a.pairOffY + 1)
+			a.draftRef().PairOffY = clampOffset(a.draftRef().PairOffY + 1)
 		}
 	}
 }
@@ -816,13 +822,13 @@ func (a *App) drawGhostSprite(pv sdl.Rect, name, base string, alts []string, off
 	page, ok := a.d.Store.Get(base)
 	if !ok || len(page.Frames) == 0 || page.H == 0 {
 		// Warm once per (character, base); a changed base re-warms with the table full, only new characters are capped.
-		if a.ghostWarm[name] != base {
-			if a.ghostWarm == nil {
-				a.ghostWarm = map[string]string{}
+		if a.activeScreen().ghostWarm[name] != base {
+			if a.activeScreen().ghostWarm == nil {
+				a.activeScreen().ghostWarm = map[string]string{}
 			}
-			_, known := a.ghostWarm[name]
-			if known || len(a.ghostWarm) < ghostWarmCap {
-				a.ghostWarm[name] = base
+			_, known := a.activeScreen().ghostWarm[name]
+			if known || len(a.activeScreen().ghostWarm) < ghostWarmCap {
+				a.activeScreen().ghostWarm[name] = base
 				a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0, alts...) // AssetType: CharSprite (ghost editor)
 			}
 		}
@@ -909,17 +915,17 @@ func clampOffset(v int) int {
 func (a *App) refreshPairOffsetBufs() {
 	switch a.ctx.focusID {
 	case "pairoffx":
-		a.pairOffXText = strconv.Itoa(a.pairOffX)
+		a.activeScreen().pairOffXText = strconv.Itoa(a.draftRef().PairOffX)
 	case "pairoffy":
-		a.pairOffYText = strconv.Itoa(a.pairOffY)
+		a.activeScreen().pairOffYText = strconv.Itoa(a.draftRef().PairOffY)
 	}
 }
 
 func (a *App) pairLabel() string {
-	if a.pairWith <= protocol.UnpairedCharID || a.sess == nil || a.pairWith >= len(a.sess.Chars) {
+	if a.activeScreen().pairWith <= protocol.UnpairedCharID || a.activeState().sess == nil || a.activeScreen().pairWith >= len(a.activeState().sess.Chars) {
 		return "(unpaired)"
 	}
-	return fmt.Sprintf("%d — %s", a.pairWith, a.sess.Chars[a.pairWith].Name)
+	return fmt.Sprintf("%d — %s", a.activeScreen().pairWith, a.activeState().sess.Chars[a.activeScreen().pairWith].Name)
 }
 
 // funColor applies the outgoing colour modes, rainbow first: \cr markup, a random palette index, or customRGB >= 0 as
@@ -947,8 +953,8 @@ func funColor(text string, color, ext, customRGB int, rainbow, random bool, rand
 // midEmoteResolver resolves a :stem: shortcode against the emote list (Anim or Comment, case-insensitive);
 // the wire's silence sentinels "", "0" and "1" read as no sound.
 func (a *App) midEmoteResolver(stem string) (courtroom.MidEmote, bool) {
-	for i := range a.emotes {
-		e := &a.emotes[i]
+	for i := range a.activeScreen().emotes {
+		e := &a.activeScreen().emotes[i]
 		if strings.EqualFold(e.Anim, stem) || strings.EqualFold(e.Comment, stem) {
 			sfx := e.SFXName
 			if sfx == "" || sfx == "0" || sfx == "1" {
@@ -960,13 +966,14 @@ func (a *App) midEmoteResolver(stem string) (courtroom.MidEmote, bool) {
 	return courtroom.MidEmote{}, false
 }
 
-// sendIC builds and sends the MS; the interjection is armed state (a.icShout, AO2's objection_state) read here, as in
-// on_chat_return_pressed (courtroom.cpp:2136-2147), so a shout button is not a send button.
+// sendIC builds and sends the MS; the interjection is armed state (the draft's ICShout, AO2's objection_state) read
+// here, as in on_chat_return_pressed (courtroom.cpp:2136-2147), so a shout button is not a send button.
 func (a *App) sendIC() {
-	shout := a.icShout
-	text := strings.TrimSpace(a.icInput)
+	d := a.draftRef()
+	shout := d.ICShout
+	text := strings.TrimSpace(d.IC)
 	if cmdHandled := a.handleChatCommand(text); cmdHandled {
-		a.icInput = "" // commands clear instantly — the field's undo history catches it (Ctrl+Z)
+		d.IC = "" // commands clear instantly — the field's undo history catches it (Ctrl+Z)
 		return
 	}
 	// Typed :emote: shortcodes become the internal <e:...> marker, readable to non-AsyncAO clients.
@@ -975,17 +982,17 @@ func (a *App) sendIC() {
 	if text == "" && shout == 0 {
 		text = " "
 	}
-	if a.sess.MyCharID < 0 {
+	if a.activeState().sess.MyCharID < 0 {
 		return
 	}
 	// Muted (AO2 set_mute; on_chat_return_pressed returns early): refuse but keep the line, as no echo will clear it.
-	if a.sess.Muted {
+	if a.activeState().sess.Muted {
 		a.pushOOC("[SERVER] You're muted — that message wasn't sent.", "", false)
 		return
 	}
 	// AO2-Client chat_ratelimit parity: drop sends inside the window.
 	if _, _, rateMs := a.d.Prefs.Load().Timing(); rateMs > 0 &&
-		time.Since(a.lastICSend) < time.Duration(rateMs)*time.Millisecond {
+		time.Since(a.activeState().lastICSend) < time.Duration(rateMs)*time.Millisecond {
 		return
 	}
 	// Auto-random emote; placed after the command, blankpost and rate-limit guards so a dropped send does not roll.
@@ -993,23 +1000,23 @@ func (a *App) sendIC() {
 		a.randomEmoteForSend()
 	}
 	emote := courtroom.Emote{Anim: "normal", Preanim: "-", DeskMod: protocol.DeskShow}
-	if a.emoteIdx >= 0 && a.emoteIdx < len(a.emotes) {
-		emote = a.emotes[a.emoteIdx]
+	if d.EmoteIdx >= 0 && d.EmoteIdx < len(a.activeScreen().emotes) {
+		emote = a.activeScreen().emotes[d.EmoteIdx]
 	}
 	hasPre := emoteHasPreanim(&emote)
 	// The emote's sound accompanies the preanim only, so a line with Pre unticked carries the silence sentinel.
-	sfxName := outgoingSFXName(&emote, a.icPreanim, a.sfxChoiceIdx, a.sfxChoices)
+	sfxName := outgoingSFXName(&emote, d.ICPreanim, d.SFXChoice, a.activeScreen().sfxChoices)
 	// AO2's sfx_on_idle rewrite (courtroom.cpp:2102-2116): a picked sound on an idle or zoom line promotes the mod,
 	// blanks the pre name and zeroes the delay so receivers play it with no animation.
-	emoteMod := protocol.NormalizeOutgoingEmoteMod(emote.Mod, hasPre, a.icPreanim, false, a.sess.Features)
+	emoteMod := protocol.NormalizeOutgoingEmoteMod(emote.Mod, hasPre, d.ICPreanim, false, a.activeState().sess.Features)
 	preEmote, sfxDelay := emote.Preanim, emote.SFXDelay
-	if m, promoted := sfxIdlePromotion(emoteMod, a.sfxChoiceIdx, a.d.Prefs.Load().SFXOnIdle, a.sess.Features.Has(protocol.FeaturePrezoom)); promoted {
+	if m, promoted := sfxIdlePromotion(emoteMod, d.SFXChoice, a.d.Prefs.Load().SFXOnIdle, a.activeState().sess.Features.Has(protocol.FeaturePrezoom)); promoted {
 		emoteMod, preEmote, sfxDelay = m, "", 0
 	}
 	// Per-emote blip override (2.9.1 custom_blips), else the character's.
 	blip := emote.Blip
 	if blip == "" {
-		blip = a.charBlips
+		blip = a.activeScreen().charBlips
 	}
 	// Sticky FX wraps the message, then ParseTextEffects pulls the markup into display-indexed spans in an invisible
 	// frame, so AO2/webAO show plain text. A markup-only message falls back to a blankpost.
@@ -1018,24 +1025,95 @@ func (a *App) sendIC() {
 	if strings.TrimSpace(text) == "" && shout == 0 {
 		text, effectSpans = " ", nil
 	}
-	customRGB := -1
-	if a.icCustomOn {
-		customRGB = a.icCustomRGB
+	// The tab path needs the evidence id on the draft before SendIC builds the MS.
+	if idx := a.activeScreen().evidIdx; d.EvidencePresent && idx >= 0 && idx < len(a.activeState().sess.Evidence) {
+		d.EvidenceID = idx + 1
+	} else {
+		d.EvidenceID = 0
 	}
-	text, msgColor := funColor(text, a.icColor, a.icExtColor-1, customRGB, a.d.Prefs.Load().RainbowMessages, a.d.Prefs.Load().RandomMessageColor, rand.IntN(render.TextColorCount))
-	// The style and the effects go in a MEX. Servers without it get them as hidden characters at the end of the text
-	// if the player wants that: only on change for the style, as other clients blip for each hidden character.
 	curStyle := a.mySpriteStyle()
 	mex, hidden := a.styleTravels()
+	needHiddenMarkers := false
 	if hidden {
-		text += courtroom.EncodeStyleChangeMarker(curStyle, a.lastSentStyle)
-		a.lastSentStyle = curStyle
+		// Hidden style/effects trailers are appended after funColor/parse; route that uncommon case through the
+		// direct builder so the clean tab.SendIC path never mutates the recall/pending draft with markers.
+		needHiddenMarkers = courtroom.EncodeStyleChangeMarker(curStyle, a.activeState().lastSentStyle) != "" || len(effectSpans) > 0
+	}
+	if !needHiddenMarkers && a.activeState().sess != nil {
+		customRGB := -1
+		if d.ICCustomOn {
+			customRGB = d.ICCustomRGB
+		}
+		colored, wireColor := funColor(text, d.ICColor, d.ICExtColor-1, customRGB,
+			a.d.Prefs.Load().RainbowMessages, a.d.Prefs.Load().RandomMessageColor, rand.IntN(render.TextColorCount))
+		markup := colored[:len(colored)-len(text)]
+		opts := tab.SendICOptions{
+			Emote:           emote,
+			SFXChoices:      a.activeScreen().sfxChoices,
+			Blip:            a.activeScreen().charBlips,
+			SavedShowname:   a.d.Prefs.Load().Showname,
+			PairWith:        a.activeScreen().pairWith,
+			PairOrder:       a.activeScreen().pairOrder,
+			Effects:         a.outgoingEffectsField(),
+			ColorMarkup:     markup,
+			WireColor:       wireColor,
+			ResolveMidEmote: a.midEmoteResolver,
+			SFXOnIdle:       a.d.Prefs.Load().SFXOnIdle,
+			Reset:           a.postSendOptions(),
+		}
+		if shout == protocol.ShoutCustom && a.activeScreen().customIdx >= 0 && a.activeScreen().customIdx < len(a.activeScreen().customShouts) {
+			opts.CustomShoutFile = a.activeScreen().customShouts[a.activeScreen().customIdx].File
+		}
+		if mex {
+			spans := make([]scene.TextEffectSpan, len(effectSpans))
+			copy(spans, effectSpans)
+			if d.ICAdditive && courtroom.AdditiveWantsLeadingSpace(text) {
+				for i := range spans {
+					spans[i].Start++
+				}
+			}
+			wireText := colored
+			if d.ICAdditive {
+				wireText = courtroom.AdditiveOutgoingLeadingSpace(wireText)
+			}
+			opts.Look = courtroom.StyleLook(curStyle)
+			opts.TextEffects = courtroom.WriteTextEffects(wireText, courtroom.SentSpans(wireText, spans))
+		}
+		if t, commit := a.tabForSendState(a.activeState()); t != nil {
+			origColor := d.ICColor
+			if markup == "" && wireColor != t.Draft.ICColor {
+				t.Draft.ICColor = wireColor
+			}
+			sent := t.SendIC(opts)
+			commit()
+			d.ICColor = origColor
+			if hidden {
+				a.activeState().lastSentStyle = curStyle
+			} else {
+				a.activeState().lastSentStyle = scene.SpriteStyle{}
+			}
+			if sent {
+				a.activeState().lastICSend = time.Now()
+			}
+			return
+		}
+	}
+	customRGB := -1
+	if d.ICCustomOn {
+		customRGB = d.ICCustomRGB
+	}
+	text, msgColor := funColor(text, d.ICColor, d.ICExtColor-1, customRGB, a.d.Prefs.Load().RainbowMessages, a.d.Prefs.Load().RandomMessageColor, rand.IntN(render.TextColorCount))
+	// The style and the effects go in a MEX. Servers without it get them as hidden characters at the end of the text
+	// if the player wants that: only on change for the style, as other clients blip for each hidden character.
+	if hidden {
+		text += courtroom.EncodeStyleChangeMarker(curStyle, a.activeState().lastSentStyle)
+		a.activeState().lastSentStyle = curStyle
 	} else {
-		a.lastSentStyle = scene.SpriteStyle{} // so the style goes out again once hidden characters are back
+		a.activeState().lastSentStyle = scene.SpriteStyle{} // so the style goes out again once hidden characters are back
 	}
 	// The additive prepend below shifts visible runes right by one but spans were indexed without it, so shift before
 	// EncodeEffectsMarker bakes them. Same predicate as the prepend; the first visible rune is unchanged until there.
-	if a.icAdditive && courtroom.AdditiveWantsLeadingSpace(text) {
+	if d.ICAdditive && courtroom.AdditiveWantsLeadingSpace(text) {
 		for i := range effectSpans {
 			effectSpans[i].Start++
 		}
@@ -1045,8 +1123,8 @@ func (a *App) sendIC() {
 		text += courtroom.EncodeEffectsMarker(effectSpans)
 	}
 	// AO2 additive parity (courtroom.cpp:2320-2326, 6563-6573): prepend the separating space at packet build, not the
-	// field, so a.icInput stays clean. Applied last: markers ride the tail, and the helper sees past funColor markup.
-	if a.icAdditive {
+	// field, so the IC draft stays clean. Applied last: markers ride the tail, and the helper sees past funColor markup.
+	if d.ICAdditive {
 		text = courtroom.AdditiveOutgoingLeadingSpace(text)
 	}
 	look, textEffects := "", ""
@@ -1073,141 +1151,108 @@ func (a *App) sendIC() {
 		// Never ship raw char.ini emote mods: legacy 2/3/4 values make schema-strict clients drop the message.
 		// Pre unticked forces idle, and the echo re-runs this through scenemaker, so local staging matches.
 		EmoteMod:    emoteMod, // normalized + possibly sfx_on_idle-promoted above
-		CharID:      a.sess.MyCharID,
+		CharID:      a.activeState().sess.MyCharID,
 		Objection:   shout,
 		TextColor:   msgColor, // swatch cycler, or M61 random-per-message colour
 		Showname:    a.effectiveShowname(),
-		PairWith:    a.pairWith,
-		PairOrder:   a.pairOrder,
-		OffsetX:     a.pairOffX,
-		OffsetY:     a.pairOffY,
-		Flip:        a.pairFlip,
-		Immediate:   outgoingImmediate(a.icImmediate, a.icPreanim), // non-interrupting preanim — only ships when Pre (a preanimation) is also on; AO2's pre_no_interrupt rides ui_pre
-		Additive:    a.icAdditive,                                  // #14 2.8: this message appends to your last (gated to the additive server + pref in the IC row)
-		Slide:       a.icSlide,                                     // #21: slide into position instead of cutting (AO2 ui_slide)
-		Realization: a.icRealize,                                   // #21: white flash + sound on this message (AO2 realization_state)
-		Screenshake: a.icShake,                                     // #21: shake the courtroom on this message (AO2 screenshake_state)
-		KFOCompat:   a.sess.KFOCompat(),                            // KFO-Server only: fill empty frame/effect fields (its MS validator rejects them)
+		PairWith:    a.activeScreen().pairWith,
+		PairOrder:   a.activeScreen().pairOrder,
+		OffsetX:     d.PairOffX,
+		OffsetY:     d.PairOffY,
+		Flip:        d.Flip,
+		Immediate:   d.OutgoingImmediate(),            // non-interrupting preanim — only ships when Pre is also on; AO2's pre_no_interrupt rides ui_pre
+		Additive:    d.ICAdditive,                     // #14 2.8: this message appends to your last (gated to the additive server + pref in the IC row)
+		Slide:       d.ICSlide,                        // #21: slide into position instead of cutting (AO2 ui_slide)
+		Realization: d.ICRealize,                      // #21: white flash + sound on this message (AO2 realization_state)
+		Screenshake: d.ICShake,                        // #21: shake the courtroom on this message (AO2 screenshake_state)
+		KFOCompat:   a.activeState().sess.KFOCompat(), // KFO-Server only: fill empty frame/effect fields (its MS validator rejects them)
 		// AO2 ui_effects_dropdown: "<name>|<folder>|<sound>", "" for None (courtroom.cpp:2296-2308).
 		Effects: a.outgoingEffectsField(),
 	}
 	// Named custom interjection (2.10): the wire carries "4&<stem>"
 	// (formatObjection assembles it; courtroom.cpp:2142).
-	if shout == protocol.ShoutCustom && a.customIdx >= 0 && a.customIdx < len(a.customShouts) {
-		out.CustomShout = a.customShouts[a.customIdx].File
+	if shout == protocol.ShoutCustom && a.activeScreen().customIdx >= 0 && a.activeScreen().customIdx < len(a.activeScreen().customShouts) {
+		out.CustomShout = a.activeScreen().customShouts[a.activeScreen().customIdx].File
 	}
 	// Armed evidence rides this message; the wire shifts ids by 1 because
 	// 0 means "no evidence" (legacy standard, courtroom.cpp:2160).
-	if a.evidPresent && a.evidIdx >= 0 && a.evidIdx < len(a.sess.Evidence) {
-		out.EvidenceID = a.evidIdx + 1
+	if idx := a.activeScreen().evidIdx; d.EvidencePresent && idx >= 0 && idx < len(a.activeState().sess.Evidence) {
+		d.EvidenceID = idx + 1
+	} else {
+		d.EvidenceID = 0
 	}
-	a.sess.SendChat(out)
-	a.lastICSend = time.Now()
-	a.recordSentIC(a.icInput) // #8: remember the raw typed line for Up-arrow recall
+	out.EvidenceID = d.OutgoingEvidenceID()
+	a.activeState().sess.SendChat(out)
+	a.activeState().lastICSend = time.Now()
 	// Keep-until-echo (AO2 handle_chatmessage, courtroom.cpp): tsuserver-family servers silently swallow an MS inside
-	// another's delay window (area.set_next_msg_delay), so noteOwnICEcho clears the input; evidPresent stays armed too.
-	a.icPendingSent = a.icInput
-	// One-shot arms clear optimistically where AO2 does (courtroom.cpp:2327-2329; courtroom.cpp:2362 for the slide):
-	// a swallowed send costs one flash, a stuck arm fires on every later line.
-	a.icSlide, a.icRealize, a.icShake = false, false, false
-	a.icShout = 0 // objection_state, courtroom.cpp:2327 — the line it literally sits on
-	// Sticky picks reset where AO2's reset_ui does (courtroom.cpp:2340-2359).
-	a.clearEffectsAfterSend()
-	a.clearSFXAfterSend()
-	a.clearPreAfterSend()
+	// another's delay window (area.set_next_msg_delay), so the echo clears the input; evidence stays armed too.
+	// One-shot arms clear optimistically where AO2 does (courtroom.cpp:2327-2329, :2362), and the sticky picks
+	// reset where AO2's reset_ui does (courtroom.cpp:2340-2359).
+	d.SendIC(a.postSendOptions())
 }
 
-// clearSFXAfterSend is courtroom.cpp:2340-2345: with Sticky Sounds off, reset the SFX dropdown, but only if the sound
-// could have been heard (sfx_on_idle or Pre), so a pick made on an idle line survives until Pre is ticked.
-func (a *App) clearSFXAfterSend() {
-	if a.d.Prefs.Load().StickySounds {
-		return
+// postSendOptions resolves the sticky picks a send drops from the player's preferences and the picked overlay effect.
+func (a *App) postSendOptions() tab.SendOptions {
+	d := a.draftRef()
+	p := a.d.Prefs.Load()
+	return tab.SendOptions{
+		ResetPreanim: !p.StickyPreanims,
+		ResetSFX:     !p.StickySounds && (p.SFXOnIdle || d.ICPreanim),
+		ResetOverlay: !p.StickyEffects && a.overlayClearsAfterSend(),
 	}
-	if !a.d.Prefs.Load().SFXOnIdle && !a.icPreanim {
-		return
-	}
-	a.sfxChoiceIdx = 0 // row 0 is the "auto" / Default row (sfxAutoLabel)
 }
 
-// clearPreAfterSend is courtroom.cpp:2356-2359: with Sticky Preanims off, Pre unticks after every send.
-func (a *App) clearPreAfterSend() {
-	if a.d.Prefs.Load().StickyPreanims {
-		return
+// overlayClearsAfterSend is courtroom.cpp:2348-2354 without the global sticky switch: the pick clears only when one
+// is picked and the effect does not declare itself sticky.
+func (a *App) overlayClearsAfterSend() bool {
+	d := a.draftRef()
+	choices := a.overlayChoices()
+	if d.OverlayChoice <= 0 || d.OverlayChoice >= len(choices) {
+		return false
 	}
-	a.icPreanim = false
+	fx, ok := a.overlayRosterFXFor(a.myOverlayFolder(), choices[d.OverlayChoice])
+	return !ok || !fx.Sticky
 }
 
 // noteOwnICEcho handles the server's echo of our own IC message (AO2 handle_chatmessage): consumes the evidence state
 // and strips the sent line from the start of the box, keeping anything typed during the round trip.
 func (s *sessionState) noteOwnICEcho() {
-	// An empty icPendingSent or a draft that no longer opens with the sent text leaves the box untouched;
+	// An empty pending snapshot or a draft that no longer opens with the sent text leaves the box untouched;
 	// the field's undo history records the clear at its next draw, so Ctrl+Z restores it.
-	s.icInput = strings.TrimPrefix(s.icInput, s.icPendingSent)
-	s.icPendingSent = ""
-	s.evidPresent = false // presenting is one-shot: consumed by the message that displayed
+	s.draftRef().NoteICEcho()
 }
 
-// sentHistCap bounds a per-tab message recall ring.
-const sentHistCap = 30
-
-// recordSentLine pushes a sent line onto a recall ring, skipping blankposts and consecutive duplicates; resets *idx.
-func recordSentLine(raw string, hist *[]string, idx *int) {
-	*idx = -1 // any send returns you to a fresh draft
-	t := strings.TrimSpace(raw)
-	if t == "" { // blankpost / whitespace-only — nothing to recall
-		return
-	}
-	if n := len(*hist); n > 0 && (*hist)[n-1] == t {
-		return // don't stack the same line twice in a row
-	}
-	*hist = append(*hist, t)
-	if len(*hist) > sentHistCap {
-		*hist = (*hist)[len(*hist)-sentHistCap:]
-	}
-}
-
-// recallLine walks a recall ring on Up/Down when focused, stashing the live draft;
-// consuming the key stops fields that share an input acting twice.
-func recallLine(c *Ctx, focused bool, input *string, hist []string, idx *int, draft *string) {
-	if !focused || len(hist) == 0 {
-		return
-	}
-	switch c.keyPressed {
-	case sdl.K_UP:
-		if *idx == -1 { // entering history: stash the live draft first
-			*draft = *input
-			*idx = len(hist)
-		}
-		if *idx > 0 {
-			*idx--
-			*input = hist[*idx]
-		}
-		c.keyPressed = 0
-	case sdl.K_DOWN:
-		if *idx >= 0 {
-			*idx++
-			if *idx >= len(hist) {
-				*input, *idx = *draft, -1 // back to the draft
-			} else {
-				*input = hist[*idx]
-			}
-		}
-		c.keyPressed = 0
-	}
-}
-
-// recordSentIC records a line in the IC recall ring.
-func (a *App) recordSentIC(raw string) { recordSentLine(raw, &a.icSentHist, &a.icRecallIdx) }
-
+// recallIC walks the IC sent history on Up/Down when the IC field is focused.
 func (a *App) recallIC() {
-	recallLine(a.ctx, a.ctx.focusID == "ic", &a.icInput, a.icSentHist, &a.icRecallIdx, &a.icRecallDraft)
+	c := a.ctx
+	if c.focusID != "ic" || (c.keyPressed != sdl.K_UP && c.keyPressed != sdl.K_DOWN) {
+		return
+	}
+	if a.draftRef().RecallIC(c.keyPressed == sdl.K_UP) {
+		c.keyPressed = 0
+	}
 }
 
-// recordSentOOC records a line in the OOC recall ring, shared by every OOC input through oocInput.
-func (a *App) recordSentOOC(raw string) { recordSentLine(raw, &a.oocSentHist, &a.oocRecallIdx) }
-
+// recallOOC walks the OOC sent history on Up/Down when any OOC field is focused.
 func (a *App) recallOOC() {
-	recallLine(a.ctx, isOOCField(a.ctx.focusID), &a.oocInput, a.oocSentHist, &a.oocRecallIdx, &a.oocRecallDraft)
+	c := a.ctx
+	if !isOOCField(c.focusID) || (c.keyPressed != sdl.K_UP && c.keyPressed != sdl.K_DOWN) {
+		return
+	}
+	d := a.draftRef()
+	up := c.keyPressed == sdl.K_UP
+	if up && !a.activeScreen().oocRecalling {
+		a.activeScreen().oocRecallDraft = d.OOC
+	}
+	if !d.RecallOOC(up) {
+		return
+	}
+	c.keyPressed = 0
+	if up {
+		a.activeScreen().oocRecalling = true
+	} else if a.activeScreen().oocRecalling && d.OOC == a.activeScreen().oocRecallDraft {
+		a.activeScreen().oocRecalling = false
+	}
 }
 
 // Area card fills: locked dark red with a brighter outline, current area a dim accent.
@@ -1243,10 +1288,7 @@ const defaultSide = "wit"
 // mySide is our position (char.ini side or /pos), never the last speaker's: strict receivers such as LemmyAO
 // reject custom side strings.
 func (a *App) mySide() string {
-	if a.sidePref != "" {
-		return a.sidePref
-	}
-	return defaultSide
+	return a.draftRef().SideOrDefault()
 }
 
 // handleChatCommand implements /pair <id>, /unpair, /offset <x> [y] and /pos <side>.
@@ -1258,22 +1300,22 @@ func (a *App) handleChatCommand(text string) bool {
 		return true
 	case strings.HasPrefix(text, "/pair "):
 		if id, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(text, "/pair "))); err == nil {
-			a.pairWith = id
+			a.activeScreen().pairWith = id
 		}
 		return true
 	case text == "/unpair":
-		a.pairWith = protocol.UnpairedCharID
+		a.activeScreen().pairWith = protocol.UnpairedCharID
 		return true
 	case strings.HasPrefix(text, "/offset "):
 		parts := strings.Fields(strings.TrimPrefix(text, "/offset "))
 		if len(parts) >= 1 {
 			if x, err := strconv.Atoi(parts[0]); err == nil {
-				a.pairOffX = clampOffset(x)
+				a.draftRef().PairOffX = clampOffset(x)
 			}
 		}
 		if len(parts) >= 2 {
 			if y, err := strconv.Atoi(parts[1]); err == nil {
-				a.pairOffY = clampOffset(y)
+				a.draftRef().PairOffY = clampOffset(y)
 			}
 		}
 		a.refreshPairOffsetBufs() // pair panel rows mirror the command
@@ -1437,34 +1479,34 @@ func buildICColorChoices() []string {
 	return append(out, "Rainbow", "Random", "Custom…")
 }
 
-// applyICColorChoice routes a dropdown pick; the kinds are exclusive and only a standard 0..8 pick touches a.icColor,
+// applyICColorChoice routes a dropdown pick; the kinds are exclusive and only a standard 0..8 pick touches the draft's ICColor,
 // the wire text_color, because extended colours ship as markup.
 func (a *App) applyICColorChoice(next int) {
-	a.icCustomOn = false // every non-Custom pick turns the free hex off (mutual exclusion)
+	a.draftRef().ICCustomOn = false // every non-Custom pick turns the free hex off (mutual exclusion)
 	switch {
 	case next == icColorCustomIdx:
 		// Seed from the last saved custom colour and open the wheel.
-		a.icCustomOn = true
-		a.icCustomRGB = a.d.Prefs.Load().ICCustomColorRGB()
-		a.showICColorWheel = true
+		a.draftRef().ICCustomOn = true
+		a.draftRef().ICCustomRGB = a.d.Prefs.Load().ICCustomColorRGB()
+		a.activeScreen().showICColorWheel = true
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowMessages = false })
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RandomMessageColor = false })
-		a.icExtColor = 0
+		a.draftRef().ICExtColor = 0
 	case next == icColorRainbowIdx:
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowMessages = true })
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RandomMessageColor = false })
-		a.icExtColor = 0
+		a.draftRef().ICExtColor = 0
 	case next == icColorRandomIdx:
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RandomMessageColor = true })
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowMessages = false })
-		a.icExtColor = 0
+		a.draftRef().ICExtColor = 0
 	case next >= extColorFirst && next < extColorFirst+render.ExtColorCount():
-		a.icExtColor = next - extColorFirst + 1 // 1-based; 0 = none
+		a.draftRef().ICExtColor = next - extColorFirst + 1 // 1-based; 0 = none
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowMessages = false })
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RandomMessageColor = false })
 	default: // standard palette 0..8
-		a.icColor = next
-		a.icExtColor = 0
+		a.draftRef().ICColor = next
+		a.draftRef().ICExtColor = 0
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowMessages = false })
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RandomMessageColor = false })
 	}
@@ -1477,12 +1519,12 @@ func (a *App) icColorSelected() (sel int, swatch sdl.Color) {
 		return icColorRainbowIdx, chatRainbow[0]
 	case a.d.Prefs.Load().RandomMessageColor:
 		return icColorRandomIdx, ColTextDim
-	case a.icCustomOn:
-		return icColorCustomIdx, sdl.Color{R: uint8(a.icCustomRGB >> 16), G: uint8(a.icCustomRGB >> 8), B: uint8(a.icCustomRGB), A: 255}
-	case a.icExtColor > 0 && a.icExtColor <= render.ExtColorCount():
-		return extColorFirst + a.icExtColor - 1, render.ExtColorAt(a.icExtColor - 1).Color
+	case a.draftRef().ICCustomOn:
+		return icColorCustomIdx, sdl.Color{R: uint8(a.draftRef().ICCustomRGB >> 16), G: uint8(a.draftRef().ICCustomRGB >> 8), B: uint8(a.draftRef().ICCustomRGB), A: 255}
+	case a.draftRef().ICExtColor > 0 && a.draftRef().ICExtColor <= render.ExtColorCount():
+		return extColorFirst + a.draftRef().ICExtColor - 1, render.ExtColorAt(a.draftRef().ICExtColor - 1).Color
 	default:
-		return a.icColor, render.TextColor(a.icColor)
+		return a.draftRef().ICColor, render.TextColor(a.draftRef().ICColor)
 	}
 }
 
@@ -1503,13 +1545,13 @@ type icColorSel struct {
 // reaches the field and unfocuses it before the pick lands next frame.
 func (a *App) captureICColorSel() {
 	c := a.ctx
-	if lo, hi, ok := c.selectionFor(icFieldID, a.icInput); ok {
-		a.icColorSel = icColorSel{lo: lo, hi: hi, active: true} // focused + non-empty: track live
+	if lo, hi, ok := c.selectionFor(icFieldID, a.draftRef().IC); ok {
+		a.activeScreen().icColorSel = icColorSel{lo: lo, hi: hi, active: true} // focused + non-empty: track live
 		return
 	}
 	if c.focusID == icFieldID || c.ddOpen != icColorDDID {
 		// Any other unfocus (a click on another widget) makes the snapshot stale; never wrap old rune indices.
-		a.icColorSel.active = false
+		a.activeScreen().icColorSel.active = false
 		return
 	}
 	// Unfocused while the colour dropdown is open: keep the frozen pre-open selection.
@@ -1519,8 +1561,8 @@ func (a *App) captureICColorSel() {
 // in its colour's markup (:6366-6389, none for c0), else set the message colour (:6391-6401), then focus_ic_input.
 // AsyncAO-only extras have no AO2 markup, so they always set the whole-message colour.
 func (a *App) applyICColorPick(next int) {
-	sel := a.icColorSel
-	a.icColorSel.active = false // consume the snapshot: the next open re-captures
+	sel := a.activeScreen().icColorSel
+	a.activeScreen().icColorSel.active = false // consume the snapshot: the next open re-captures
 	if sel.active && next >= 0 && next < extColorFirst {
 		if start, end, ok := courtroom.AO2MarkupFor(next); ok {
 			a.wrapICSelection(sel.lo, sel.hi, start, end)
@@ -1540,9 +1582,9 @@ func (a *App) applyICColorPick(next int) {
 // Diverges from courtroom.cpp:6402: AO2 has no Custom… row, and the IC field's Enter would send under the open wheel.
 func icColorPickOpensWheel(next int) bool { return next == icColorCustomIdx }
 
-// wrapICSelection splices the AO2 delimiters around the [lo,hi) rune range of a.icInput; field undo history catches it.
+// wrapICSelection splices the AO2 delimiters around the [lo,hi) rune range of the IC draft; field undo history catches it.
 func (a *App) wrapICSelection(lo, hi int, start, end rune) {
-	rs := []rune(a.icInput)
+	rs := []rune(a.draftRef().IC)
 	if lo < 0 || hi > len(rs) || lo > hi { // stale snapshot vs a value edited since: ignore
 		return
 	}
@@ -1552,7 +1594,7 @@ func (a *App) wrapICSelection(lo, hi int, start, end rune) {
 	out = append(out, rs[lo:hi]...)
 	out = append(out, end)
 	out = append(out, rs[hi:]...)
-	a.icInput = string(out)
+	a.draftRef().IC = string(out)
 }
 
 // chatRainbow is the palette inline rainbow (\cr) cycles through, per rune.
@@ -1599,21 +1641,21 @@ func buildColorSpans(styles []scene.StyleRun, def sdl.Color) []render.ColorSpan 
 const emoteDropdownLabelSep = ": "
 
 // ensureEmoteChoices rebuilds the emote_dropdown list on a character or count change (AO2-Client emotes.cpp:176);
-// it walks a.emotes, not a.emoteVisible, because the row index is the one selectEmote takes.
+// it walks a.activeScreen().emotes, not a.activeScreen().emoteVisible, because the row index is the one selectEmote takes.
 func (a *App) ensureEmoteChoices() {
 	name := a.activeCharName()
-	if a.emoteChoicesForName == name && a.emoteChoicesForCount == len(a.emotes) {
+	if a.activeScreen().emoteChoicesForName == name && a.activeScreen().emoteChoicesForCount == len(a.activeScreen().emotes) {
 		return
 	}
-	a.emoteChoicesForName, a.emoteChoicesForCount = name, len(a.emotes)
-	a.emoteChoices = a.emoteChoices[:0]
-	for i := range a.emotes {
+	a.activeScreen().emoteChoicesForName, a.activeScreen().emoteChoicesForCount = name, len(a.activeScreen().emotes)
+	a.activeScreen().emoteChoices = a.activeScreen().emoteChoices[:0]
+	for i := range a.activeScreen().emotes {
 		// Deliberate divergence: AO2 shows a bare "2: " for an empty comment; fall back to the anim name like the grid.
-		label := a.emotes[i].Comment
+		label := a.activeScreen().emotes[i].Comment
 		if label == "" {
-			label = a.emotes[i].Anim
+			label = a.activeScreen().emotes[i].Anim
 		}
-		a.emoteChoices = append(a.emoteChoices,
+		a.activeScreen().emoteChoices = append(a.activeScreen().emoteChoices,
 			strconv.Itoa(i+1)+emoteDropdownLabelSep+label)
 	}
 }

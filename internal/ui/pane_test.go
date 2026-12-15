@@ -6,7 +6,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
 
-// TestDrawingPaneFollowsThePass pins that graphics follow the visible pane, not sessionState: the default pass draws
+// TestDrawingPaneFollowsThePass pins that graphics follow the visible pane, not appState: the default pass draws
 // through the main pane, a special pass (pinned, preview, replay) redirects App.pane to its own stage, and restoring
 // the pane pointer brings the main stage back.
 func TestDrawingPaneFollowsThePass(t *testing.T) {

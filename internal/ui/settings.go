@@ -396,7 +396,7 @@ func diskCacheBudgetLabel(mib int) string {
 
 func (a *App) drawSettings(w, h int32) {
 	c := a.ctx
-	if a.showReset { // factory-reset pop-up owns the screen + input this frame
+	if a.activeScreen().showReset { // factory-reset pop-up owns the screen + input this frame
 		a.drawResetConfirm(w, h)
 		return
 	}
@@ -940,18 +940,18 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	onPrimary, onEmoji := a.icFieldFonts(savedOOC) // CJK-safe OOC name (ASCII stays fast path)
 	if next, _ := c.TextFieldEmoji("oocdefault", sdl.Rect{X: pad + 480, Y: y, W: 200, H: fieldH}, savedOOC, "blank = AsyncAO<n>", onPrimary, onEmoji); next != savedOOC {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.OOCName = next })
-		a.oocName = next // the ACTIVE tab adopts the new default right away
+		a.draftRef().OOCName = next // the ACTIVE tab adopts the new default right away
 	}
 	y += 38
 
 	// A saved, global list, swapped in-game with keybinds; cleared only by a factory reset.
 	c.Label(pad, y+4, "Presets:", ColText)
 	var addNow bool
-	saP, saE := a.icFieldFonts(a.shownameAdd) // CJK-safe preset entry (ASCII stays fast path)
-	a.shownameAdd, addNow = c.TextFieldEmoji("shownameadd", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, a.shownameAdd, "type a name to save…", saP, saE)
+	saP, saE := a.icFieldFonts(a.activeScreen().shownameAdd) // CJK-safe preset entry (ASCII stays fast path)
+	a.activeScreen().shownameAdd, addNow = c.TextFieldEmoji("shownameadd", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, a.activeScreen().shownameAdd, "type a name to save…", saP, saE)
 	if c.Button(sdl.Rect{X: pad + 378, Y: y, W: 60, H: btnH}, "Save") || addNow {
-		if a.d.Prefs.AddShownamePreset(a.shownameAdd) {
-			a.shownameAdd = ""
+		if a.d.Prefs.AddShownamePreset(a.activeScreen().shownameAdd) {
+			a.activeScreen().shownameAdd = ""
 		}
 	}
 	if c.Button(sdl.Rect{X: pad + 444, Y: y, W: 110, H: btnH}, "Save current") {
@@ -970,15 +970,15 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 				a.refreshShownameKeys() // its keybind (if any) was cleared too
 			}
 			if c.Button(sdl.Rect{X: pad + 38, Y: y, W: 46, H: 18}, "Use") {
-				a.shownameOverride = name // apply now (the in-courtroom override)
+				a.draftRef().Showname = name // apply now (the in-courtroom override)
 			}
 			// Arm a capture (pollShownameBind binds the next key); right-click clears the bind.
 			bound := a.shownameKeyFor(name)
 			// bindChipLabel, not "Key: "+bound: this namespace fires on Alt+<key> (bareBindKey, qol.go).
-			keyLbl := bindChipLabel(bound, a.shownameBindFor == name, "press a key…", "Bind key")
+			keyLbl := bindChipLabel(bound, a.activeScreen().shownameBindFor == name, "press a key…", "Bind key")
 			kr := sdl.Rect{X: pad + 90, Y: y, W: 96, H: 18}
 			if c.Button(kr, keyLbl) {
-				a.shownameBindFor = name
+				a.activeScreen().shownameBindFor = name
 				c.focusID = "" // the capture owns the next keypress
 			}
 			if bound != "" && c.rightClicked && c.hovering(kr) {
@@ -1021,7 +1021,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	reduce := a.d.Prefs.Load().ReduceMotionOn
 	if next := c.Checkbox(pad, y, "Reduce motion (accessibility): stop the screen shake / realization flash (effect sounds still play)", reduce); next != reduce {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ReduceMotionOn = next })
-		a.applyTimingTo(a.room) // push the flag to the live room
+		a.applyTimingTo(a.activeState().room) // push the flag to the live room
 	}
 	y += 26
 	// Viewer opt-out of other players' sprite styles; reduce-motion only drops a received style's wobble and spin.
@@ -1038,8 +1038,8 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 		})
 
-		if a.room != nil {
-			a.room.HideSpriteStyles = next
+		if a.activeState().room != nil {
+			a.activeState().room.HideSpriteStyles = next
 		}
 	}
 	y += 26
@@ -1091,7 +1091,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 		})
 
-		a.emoteFavRev++ // rebuild the view for the new state
+		a.activeScreen().emoteFavRev++ // rebuild the view for the new state
 	}
 	y += 26
 	favOnly := a.d.Prefs.Load().EmoteFavOnly
@@ -1107,7 +1107,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 		})
 
-		a.emoteFavRev++ // rebuild the visible list for the new filter state
+		a.activeScreen().emoteFavRev++ // rebuild the visible list for the new filter state
 	}
 	y += 26
 	favBox := a.d.Prefs.Load().FavEmoteBox
@@ -1168,8 +1168,8 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 		})
 
-		if a.room != nil {
-			a.room.ForceCharNames = next // apply to the running session immediately
+		if a.activeState().room != nil {
+			a.activeState().room.ForceCharNames = next // apply to the running session immediately
 		}
 	}
 	y += 26
@@ -1273,7 +1273,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 26
 	if move {
 		if c.Button(sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reset all moved sprites") {
-			clear(a.spriteOv)
+			clear(a.activeScreen().spriteOv)
 			settings.statusLine = "Cleared every sprite reposition."
 		}
 		c.Label(pad+232, y+5, "drop every drag override back to the server's placement", ColTextDim)
@@ -1285,11 +1285,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RightClickHideSprite = next })
 	}
 	y += 26
-	if len(a.hiddenSprites) > 0 {
+	if len(a.activeScreen().hiddenSprites) > 0 {
 		if c.Button(sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reshow hidden sprites") {
 			a.reshowSprites()
 		}
-		c.Label(pad+232, y+5, fmt.Sprintf("%d sprite(s) hidden this session — un-hide them all", len(a.hiddenSprites)), ColTextDim)
+		c.Label(pad+232, y+5, fmt.Sprintf("%d sprite(s) hidden this session — un-hide them all", len(a.activeScreen().hiddenSprites)), ColTextDim)
 		y += 32
 	}
 	hideDesk := a.d.Prefs.Load().HideDesk

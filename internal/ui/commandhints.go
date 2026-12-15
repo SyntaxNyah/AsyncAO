@@ -77,24 +77,24 @@ func isOOCField(id string) bool { return id == "ooc" || id == "oocmsg" }
 // noteOOCField tells the hints where the OOC field that has the focus drew.
 func (a *App) noteOOCField(id string, r sdl.Rect) {
 	if a.ctx.focusID == id {
-		a.cmdHints.field = r
+		a.activeScreen().cmdHints.field = r
 	}
 }
 
 // updateCommandHints reports whether there is help for the line. An unchanged line does no work.
 func (a *App) updateCommandHints() bool {
-	if a.sess == nil || !isOOCField(a.ctx.focusID) || a.d.Prefs.Load().HideCommandHints {
+	if a.activeState().sess == nil || !isOOCField(a.ctx.focusID) || a.d.Prefs.Load().HideCommandHints {
 		return false
 	}
-	if h := &a.cmdHints; h.stale || h.line != a.oocInput {
-		h.set(a.oocInput, a.sess.CommandHints(a.oocInput))
+	if h := &a.activeScreen().cmdHints; h.stale || h.line != a.draftRef().OOC {
+		h.set(a.draftRef().OOC, a.activeState().sess.CommandHints(a.draftRef().OOC))
 	}
-	return len(a.cmdHints.list) > 0
+	return len(a.activeScreen().cmdHints.list) > 0
 }
 
 // handleCommandHints runs before the screens draw, so the input it uses reaches nothing else.
 func (a *App) handleCommandHints() {
-	c, h := a.ctx, &a.cmdHints
+	c, h := a.ctx, &a.activeScreen().cmdHints
 	h.field = sdl.Rect{}
 	if !a.updateCommandHints() || h.panel.W == 0 {
 		return
@@ -120,7 +120,7 @@ func (a *App) handleCommandHints() {
 		return // nothing to choose from, only explanations
 	}
 	// While sent lines are being recalled, Up and Down go on doing that.
-	if a.oocRecallIdx == -1 {
+	if !a.activeScreen().oocRecalling {
 		switch c.keyPressed {
 		case sdl.K_UP:
 			h.selectRow(h.selected - 1)
@@ -140,14 +140,14 @@ func (a *App) takeCommandHint(hint courtroom.CommandHint) {
 	if hint.Line == "" {
 		return
 	}
-	a.oocInput = hint.Line
-	a.oocRecallIdx = -1   // a taken hint is a new draft
-	a.ctx.caretField = "" // the caret goes to the end of the new line
+	a.draftRef().OOC = hint.Line
+	a.activeScreen().oocRecalling = false // a taken hint is a new draft
+	a.ctx.caretField = ""                 // the caret goes to the end of the new line
 }
 
 // commandHintListRect is the scrolling rows' part of the panel, without the scrollbar.
 func (a *App) commandHintListRect() sdl.Rect {
-	h := &a.cmdHints
+	h := &a.activeScreen().cmdHints
 	r := sdl.Rect{X: h.panel.X + commandHintPad, Y: h.panel.Y + commandHintPad, W: h.panel.W - 2*commandHintPad, H: int32(h.inView()) * commandHintRowH}
 	if h.inView() < len(h.list) {
 		r.W -= scrollBarW + scrollBarGap
@@ -157,7 +157,7 @@ func (a *App) commandHintListRect() sdl.Rect {
 
 // drawCommandHints draws the help above the OOC field, or below it when there is no room.
 func (a *App) drawCommandHints(w, h int32) {
-	c, hints := a.ctx, &a.cmdHints
+	c, hints := a.ctx, &a.activeScreen().cmdHints
 	hints.panel = sdl.Rect{}
 	field := hints.field
 	if field.W == 0 || a.paletteOpen || !a.updateCommandHints() {

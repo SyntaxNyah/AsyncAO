@@ -43,8 +43,8 @@ func TestConnectDoesNotWaitForTheServer(t *testing.T) {
 	if a.dial == nil {
 		t.Fatal("Connect must leave a dial in progress")
 	}
-	if a.conn != nil || a.sess != nil || a.screen != ScreenLobby {
-		t.Fatalf("nothing may change until the dial finishes: conn=%v sess=%v screen=%v", a.conn, a.sess, a.screen)
+	if a.activeState().conn != nil || a.activeState().sess != nil || a.screen != ScreenLobby {
+		t.Fatalf("nothing may change until the dial finishes: conn=%v sess=%v screen=%v", a.activeState().conn, a.activeState().sess, a.screen)
 	}
 	a.pollDial()
 	if a.dial == nil {
@@ -57,8 +57,8 @@ func TestDialResultOpensTheSession(t *testing.T) {
 	url := wsTestServer(t)
 	a.Connect("Test Server", url)
 	awaitDial(t, a)
-	if a.conn == nil || a.sess == nil || a.screen != ScreenCharSelect || a.serverKey != url {
-		t.Fatalf("conn=%v sess=%v screen=%v key=%q", a.conn, a.sess, a.screen, a.serverKey)
+	if a.activeState().conn == nil || a.activeState().sess == nil || a.screen != ScreenCharSelect || a.activeState().serverKey != url {
+		t.Fatalf("conn=%v sess=%v screen=%v key=%q", a.activeState().conn, a.activeState().sess, a.screen, a.activeState().serverKey)
 	}
 	if a.dial != nil {
 		t.Error("the finished dial must be cleared")
@@ -70,8 +70,8 @@ func TestCancelDialLeavesTheLobbyAlone(t *testing.T) {
 	a.Connect("Stalled", stalledServer(t))
 	a.cancelDial()
 	a.pollDial()
-	if a.dial != nil || a.conn != nil || a.screen != ScreenLobby || a.connErr != "" {
-		t.Fatalf("dial=%v conn=%v screen=%v err=%q", a.dial, a.conn, a.screen, a.connErr)
+	if a.dial != nil || a.activeState().conn != nil || a.screen != ScreenLobby || a.connErr != "" {
+		t.Fatalf("dial=%v conn=%v screen=%v err=%q", a.dial, a.activeState().conn, a.screen, a.connErr)
 	}
 }
 
@@ -81,8 +81,8 @@ func TestDialingAnotherServerReplacesTheDial(t *testing.T) {
 	url := wsTestServer(t)
 	a.Connect("Test Server", url)
 	awaitDial(t, a)
-	if a.serverKey != url {
-		t.Errorf("connected to %q, want the later choice %q", a.serverKey, url)
+	if a.activeState().serverKey != url {
+		t.Errorf("connected to %q, want the later choice %q", a.activeState().serverKey, url)
 	}
 }
 

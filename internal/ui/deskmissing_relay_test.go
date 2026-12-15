@@ -68,7 +68,7 @@ func TestDrainWarningsRelaysDeskMissing(t *testing.T) {
 	sess.Background = "gs4"
 	urls := courtroom.NewURLBuilder(local.BaseURL())
 	room := courtroom.NewCourtroom(urls, a.d.Media, a.d.Cache, sess, nil)
-	a.room = room
+	a.activeState().room = room
 	// The def background loaded as its legacy file, so the desk follows to defensedesk.
 	room.Assets = loadedAs{spriteProbe(func(string) bool { return false }), urls.Background("gs4", "defenseempty") + config.ExtPNG}
 	room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: &protocol.ChatMessage{
@@ -129,7 +129,7 @@ func TestDrainWarningsRelaysBackgroundMissToGate(t *testing.T) {
 	sess := courtroom.NewSession(func(protocol.Packet) error { return nil }, "test-hdid")
 	sess.Background = "gs4"
 	room := courtroom.NewCourtroom(urls, a.d.Media, a.d.Cache, sess, nil)
-	a.room = room
+	a.activeState().room = room
 	room.SequentialWait = true
 	// Everything but the position background resolves as "settled", so the gate
 	// parks on the background and nothing else (DeskHide, no chatbox, no audio).

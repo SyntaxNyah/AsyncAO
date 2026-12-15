@@ -406,7 +406,7 @@ func TestDemoDefaultOriginPolicy(t *testing.T) {
 				a.d.Prefs.SetLayeredAssets(true)
 			}
 			if tc.connected {
-				a.urls = courtroom.NewURLBuilder(sessionOrigin)
+				a.activeState().urls = courtroom.NewURLBuilder(sessionOrigin)
 			}
 			got := a.demoDefaultOrigin()
 			// The connected non-local case normalizes the trailing slash via NewURLBuilder;
@@ -454,7 +454,7 @@ func TestMountOriginIgnoresEnabledFlag(t *testing.T) {
 			a.d.Prefs.SetLocalAssets(false, []string{mount})
 			a.d.Prefs.SetLayeredAssets(true)
 			if connected {
-				a.urls = courtroom.NewURLBuilder(sessionOrigin)
+				a.activeState().urls = courtroom.NewURLBuilder(sessionOrigin)
 			}
 			if got := a.mountOrigin(); got != wantMount {
 				t.Errorf("mountOrigin with enabled=false must return the local base %q, got %q", wantMount, got)

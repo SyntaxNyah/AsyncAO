@@ -46,7 +46,7 @@ func (a *App) defaultOOCName() string {
 
 // oocNameOrDefault is the OOC name for command and macro sends: the user's, else a random AsyncAO<N> kept for the run.
 func (a *App) oocNameOrDefault() string {
-	if n := strings.TrimSpace(a.oocName); n != "" {
+	if n := strings.TrimSpace(a.draftRef().OOCName); n != "" {
 		return n
 	}
 	if a.defaultOOC == "" {
@@ -57,16 +57,16 @@ func (a *App) oocNameOrDefault() string {
 
 // queueOOCLines schedules lines for paced automated OOC sending.
 func (a *App) queueOOCLines(lines []string) {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
 	now := a.now()
 	for i, line := range lines {
-		if len(a.oocQueue) >= macroQueueCap {
+		if len(a.activeState().oocQueue) >= macroQueueCap {
 			a.pushDebug("automation queue full — dropping the rest")
 			return
 		}
-		a.oocQueue = append(a.oocQueue, oocSend{
+		a.activeState().oocQueue = append(a.activeState().oocQueue, oocSend{
 			line: line,
 			due:  now.Add(time.Duration(i) * macroLineDelay),
 		})
@@ -76,25 +76,25 @@ func (a *App) queueOOCLines(lines []string) {
 // processOOCQueue sends at most one due line per oocSendMinGap. Called from both Frame and Background so the drain rate
 // doesn't depend on the render loop; sending every due entry at once would get us kicked for flooding.
 func (a *App) processOOCQueue() {
-	if len(a.oocQueue) == 0 || a.sess == nil {
+	if len(a.activeState().oocQueue) == 0 || a.activeState().sess == nil {
 		return
 	}
 	now := a.now()
 	// A zero stamp sends immediately: the floor is between sends, not before the first.
-	if !a.lastAutoOOC.IsZero() && now.Sub(a.lastAutoOOC) < oocSendMinGap {
+	if !a.activeState().lastAutoOOC.IsZero() && now.Sub(a.activeState().lastAutoOOC) < oocSendMinGap {
 		return
 	}
-	if a.oocQueue[0].due.After(now) {
+	if a.activeState().oocQueue[0].due.After(now) {
 		return // the entry's own schedule hasn't come round yet
 	}
-	a.sess.SendOOC(a.oocNameOrDefault(), a.oocQueue[0].line)
-	a.lastAutoOOC = now
-	a.oocQueue = a.oocQueue[:copy(a.oocQueue, a.oocQueue[1:])]
+	a.activeState().sess.SendOOC(a.oocNameOrDefault(), a.activeState().oocQueue[0].line)
+	a.activeState().lastAutoOOC = now
+	a.activeState().oocQueue = a.activeState().oocQueue[:copy(a.activeState().oocQueue, a.activeState().oocQueue[1:])]
 }
 
 // oocQueuePending reports whether line is already queued, so a stalled drain can't stack duplicates from pollers.
 func (a *App) oocQueuePending(line string) bool {
-	for _, m := range a.oocQueue {
+	for _, m := range a.activeState().oocQueue {
 		if m.line == line {
 			return true
 		}
@@ -128,8 +128,8 @@ func (a *App) handleMacroKeys() bool {
 // everything else "/login <user> <pass>".
 func (a *App) loginLines(user, pass string) []string {
 	soft := ""
-	if a.sess != nil {
-		soft = a.sess.Software
+	if a.activeState().sess != nil {
+		soft = a.activeState().sess.Software
 	}
 	return loginLinesFor(soft, user, pass)
 }
@@ -148,7 +148,7 @@ func loginLinesFor(software, user, pass string) []string {
 
 // loginNow queues the login flow from the saved credentials.
 func (a *App) loginNow() {
-	info := a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey)
+	info := a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey)
 	if info.LoginUser == "" {
 		a.pushDebug("login: no saved credentials for this server (Login... dialog)")
 		return
@@ -161,12 +161,12 @@ func (a *App) loginNow() {
 // loginFlowPreview names the wire flow the dialog will use, before you trust it with credentials.
 func (a *App) loginFlowPreview() string {
 	soft := "unknown software"
-	if a.sess != nil && a.sess.Software != "" {
-		soft = a.sess.Software
+	if a.activeState().sess != nil && a.activeState().sess.Software != "" {
+		soft = a.activeState().sess.Software
 	}
 	lower := ""
-	if a.sess != nil {
-		lower = strings.ToLower(a.sess.Software)
+	if a.activeState().sess != nil {
+		lower = strings.ToLower(a.activeState().sess.Software)
 	}
 	switch {
 	case strings.Contains(lower, "akashi"):
@@ -181,11 +181,11 @@ func (a *App) loginFlowPreview() string {
 func (a *App) autoLoginOnReady() {
 	// At most once per session: some servers re-send DONE mid-session, which would re-queue the login. The flag clears
 	// on a fresh connection, so a real reconnect logs in again; a manual loginNow is unaffected.
-	if a.autoLoginTried {
+	if a.activeState().autoLoginTried {
 		return
 	}
-	a.autoLoginTried = true
-	info := a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey)
+	a.activeState().autoLoginTried = true
+	info := a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey)
 	if !info.AutoLogin || info.LoginUser == "" {
 		return
 	}
@@ -194,8 +194,8 @@ func (a *App) autoLoginOnReady() {
 		return // the mod opted out of the notification (Settings → General)
 	}
 	line := "Auto-logging in as " + info.LoginUser
-	if a.serverName != "" {
-		line += " on " + a.serverName
+	if a.activeState().serverName != "" {
+		line += " on " + a.activeState().serverName
 	}
 	a.warnLine = clampLine(line)
 	a.warnAt = time.Now()
@@ -235,7 +235,7 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 	c.Heading(panel.X+pad, panel.Y+6, "Auto-login", ColText) // the server name moves into the body — a narrow panel would clip it off the title bar
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
 	if c.Button(closeB, "X") {
-		a.showLogin = false
+		a.prompts().Hide()
 		return
 	}
 	a.floatWinDrag(&a.loginWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
@@ -246,38 +246,44 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 		a.persistPanelSlot(slotPanelLogin, panel, w, h)
 	}
 	y := panel.Y + floatTitleH + 8
-	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, a.serverName, ColText)
+	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, a.activeState().serverName, ColText)
 	y += 20
 	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, a.loginFlowPreview(), ColAccent)
 	y += 22
-	a.loginUser, _ = c.TextField("loginuser", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, a.loginUser, "username")
+	p := a.prompts()
+	user, _ := c.TextField("loginuser", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, p.User(), "username")
+	p.SetUser(user)
 	y += fieldH + 6
-	a.loginPass, _ = c.PasswordField("loginpass", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, a.loginPass, "password")
+	pass, _ := c.PasswordField("loginpass", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, p.Pass(), "password")
+	p.SetPass(pass)
 	y += fieldH + 6
-	a.loginAuto = c.Checkbox(panel.X+pad, y, "Auto-login every time I join this server", a.loginAuto)
+	p.SetAutoLogin(c.Checkbox(panel.X+pad, y, "Auto-login every time I join this server", p.AutoLogin()))
 	y += 24
 	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, "Saved per server, in PLAIN TEXT in your prefs file.", ColTextDim)
 	// Clear of the resize grip in the corner (it would otherwise sit on Cancel).
 	by := panel.Y + panel.H - btnH - 18
 	if c.Button(sdl.Rect{X: panel.X + pad, Y: by, W: 130, H: btnH}, "Save & login") {
-		a.d.Prefs.SetServerLogin(a.serverKey, strings.TrimSpace(a.loginUser), a.loginPass, a.loginAuto)
+		user, pass, auto := p.Credentials()
+		a.d.Prefs.SetServerLogin(a.activeState().serverKey, user, pass, auto)
 		a.loginNow()
-		a.showLogin = false
+		p.Hide()
 	}
 	if c.Button(sdl.Rect{X: panel.X + pad + 140, Y: by, W: 90, H: btnH}, "Save") {
-		a.d.Prefs.SetServerLogin(a.serverKey, strings.TrimSpace(a.loginUser), a.loginPass, a.loginAuto)
-		a.showLogin = false
+		user, pass, auto := p.Credentials()
+		a.d.Prefs.SetServerLogin(a.activeState().serverKey, user, pass, auto)
+		p.Hide()
 	}
 	if c.Button(sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: by, W: 90, H: btnH}, "Cancel") {
-		a.showLogin = false
+		p.Hide()
 	}
 }
 
 // openLoginDialog loads the saved credentials into the edit buffers.
 func (a *App) openLoginDialog() {
-	info := a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey)
-	a.loginUser, a.loginPass, a.loginAuto = info.LoginUser, info.LoginPass, info.AutoLogin
-	a.showLogin = true
+	p := a.prompts()
+	info := a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey)
+	p.Load(info.LoginUser, info.LoginPass, info.AutoLogin)
+	p.Show()
 }
 
 // macroLineSeparator splits the editor's one-field line entry; "|" is very rare in OOC commands.
@@ -356,8 +362,8 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 		return y + 26
 	}
 	cur := 0
-	if settings.loginKey == "" && a.serverKey != "" {
-		settings.loginKey = a.serverKey
+	if settings.loginKey == "" && a.activeState().serverKey != "" {
+		settings.loginKey = a.activeState().serverKey
 	}
 	for i, k := range keys {
 		if k == settings.loginKey {
@@ -372,7 +378,7 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 	if next, changed := c.Dropdown("loginsrv", sdl.Rect{X: pad + 80, Y: y, W: 280, H: btnH}, names, cur); changed {
 		settings.loginKey, settings.loginLoaded = keys[next], false
 	}
-	if settings.loginKey == a.serverKey && a.sess != nil {
+	if settings.loginKey == a.activeState().serverKey && a.activeState().sess != nil {
 		c.LabelClipped(pad+372, y+4, w-pad-372-scrollBarW, a.loginFlowPreview(), ColAccent)
 	} else {
 		c.LabelClipped(pad+372, y+4, w-pad-372-scrollBarW, "flow auto-detects from the server software when you join", ColTextDim)
@@ -388,7 +394,7 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 
 	saveTarget := func() {
 		a.d.Prefs.SetServerLogin(settings.loginKey, strings.TrimSpace(settings.loginUser), settings.loginPass, settings.loginAuto)
-		if settings.loginKey == a.serverKey {
+		if settings.loginKey == a.activeState().serverKey {
 			a.syncLoginBuffers() // the courtroom Login... dialog shows the same
 		}
 	}
@@ -402,7 +408,7 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 		settings.statusLine = "Login saved (plain text in the prefs file) — it fires on your next join."
 	}
 	// Login now only makes sense against the live session.
-	if settings.loginKey == a.serverKey && a.sess != nil {
+	if settings.loginKey == a.activeState().serverKey && a.activeState().sess != nil {
 		if c.Button(sdl.Rect{X: pad + 648, Y: y, W: 100, H: btnH}, "Login now") {
 			saveTarget()
 			a.loginNow()
@@ -419,13 +425,13 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 
 // loginTargets lists the picker's servers, connected one first; cached because WebSocketURL allocates per entry.
 func (a *App) loginTargets() ([]string, []string) {
-	if settings.loginSrvCount == len(a.servers) && settings.loginSrvFor == a.serverKey && settings.loginNames != nil {
+	if settings.loginSrvCount == len(a.servers) && settings.loginSrvFor == a.activeState().serverKey && settings.loginNames != nil {
 		return settings.loginNames, settings.loginKeys
 	}
 	var names, keys []string
-	if a.sess != nil && a.serverKey != "" {
-		names = append(names, a.serverName+" (connected)")
-		keys = append(keys, a.serverKey)
+	if a.activeState().sess != nil && a.activeState().serverKey != "" {
+		names = append(names, a.activeState().serverName+" (connected)")
+		keys = append(keys, a.activeState().serverKey)
 	}
 	for i := range a.servers {
 		e := &a.servers[i]
@@ -433,21 +439,21 @@ func (a *App) loginTargets() ([]string, []string) {
 			continue
 		}
 		url := e.WebSocketURL()
-		if url == a.serverKey {
+		if url == a.activeState().serverKey {
 			continue
 		}
 		names = append(names, e.Name)
 		keys = append(keys, url)
 	}
 	settings.loginNames, settings.loginKeys = names, keys
-	settings.loginSrvCount, settings.loginSrvFor = len(a.servers), a.serverKey
+	settings.loginSrvCount, settings.loginSrvFor = len(a.servers), a.activeState().serverKey
 	return names, keys
 }
 
 // syncLoginBuffers loads this server's saved credentials into the edit buffers at connect time.
 func (a *App) syncLoginBuffers() {
-	info := a.d.Prefs.Load().ServerWarmInfoFor(a.serverKey)
-	a.loginUser, a.loginPass, a.loginAuto = info.LoginUser, info.LoginPass, info.AutoLogin
+	info := a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey)
+	a.prompts().Load(info.LoginUser, info.LoginPass, info.AutoLogin)
 }
 
 // pollMacroBind completes an armed macro key capture.

@@ -54,7 +54,7 @@ func (a *App) areaMenuRowLive(_ musicMenuKind) bool {
 	if a.tabHidden(logTabAreas) {
 		return false
 	}
-	return a.logTab == logTabAreas || a.tabTorn(logTabAreas)
+	return a.activeScreen().logTab == logTabAreas || a.tabTorn(logTabAreas)
 }
 
 // areaMenuRowEnabled greys the rows that cannot act. Greyed, not hidden, as on the roster block: a vanished row reads
@@ -62,12 +62,12 @@ func (a *App) areaMenuRowLive(_ musicMenuKind) bool {
 func (a *App) areaMenuRowEnabled(k musicMenuKind) bool {
 	switch k {
 	case areaMenuBackground, areaMenuRefresh:
-		return a.sess != nil // both talk to the server (a /bg, a /getareas)
+		return a.activeState().sess != nil // both talk to the server (a /bg, a /getareas)
 	case areaMenuCMPanel:
 		// drawCMPanel closes itself unless amICMNow (cmpanel.go), so without CM the route would be a dead click. Grey
 		// it on the gate the menu bar's copy uses (`enabled: menuAmICM`, menubar.go); the mod dashboard says "Type /cm
 		// to claim CM" (moddashpanel.go).
-		return a.amICMNow
+		return a.activeState().amICMNow
 	}
 	return true
 }

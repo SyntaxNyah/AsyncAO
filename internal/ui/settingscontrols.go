@@ -60,7 +60,7 @@ func (a *App) settingLowH(item settingItem, w int32) int32 {
 	value, _ := a.settingDraft(item)
 	switch {
 	case item.s.Type == courtroom.SettingColor:
-		if a.srvSettings.colorOpen == item.key() {
+		if a.activeScreen().srvSettings.colorOpen == item.key() {
 			return setShades * setColorCell
 		}
 		return 0
@@ -233,7 +233,7 @@ func (a *App) wardNumber(id string, r sdl.Rect, value, hint string, edge sdl.Col
 
 // settingEdge is the color of a field's frame.
 func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.Color {
-	if _, typed := a.srvSettings.drafts[item.key()]; typed && settingProblem(item.s, value) != "" {
+	if _, typed := a.activeScreen().srvSettings.drafts[item.key()]; typed && settingProblem(item.s, value) != "" {
 		return wcDanger
 	}
 	if a.ctx.focusID == setFieldMark+item.key() {
@@ -314,7 +314,7 @@ func (a *App) settingTags(entries []string, w int32) (tags []sdl.Rect, field sdl
 }
 
 func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
-	c, state, id := a.ctx, &a.srvSettings, setFieldMark+item.key()
+	c, state, id := a.ctx, &a.activeScreen().srvSettings, setFieldMark+item.key()
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, wcLineHi))
 	entries := listEntries(value)
 	tags, field, _ := a.settingTags(entries, r.W)
@@ -355,7 +355,7 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 
 // drawSettingColor draws the swatch that opens the colors, and the color as hex digits.
 func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
-	c, state, rgb := a.ctx, &a.srvSettings, colorValue(value)
+	c, state, rgb := a.ctx, &a.activeScreen().srvSettings, colorValue(value)
 	box := sdl.Rect{X: r.X, Y: r.Y, W: setSwatchW, H: r.H}
 	edge := wcLineHi
 	if c.hovering(box) || state.colorOpen == item.key() {

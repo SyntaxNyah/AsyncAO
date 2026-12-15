@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // TestICLogDrawAllocationIsUnaffectedByTheFontDebugReadout is the "zero cost
@@ -53,8 +54,8 @@ func TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess(t *testing.T) {
 	a.themeFonts.e[elemICChatlog] = themeElemFont{face: 1, pct: themeFontPct(11)}
 	a.themeFaceNames = []string{"OpenDyslexic-Regular.otf"}
 
-	a.icLog = a.icLog[:0]
-	a.pushIC("Celes: rip", 0, "Celes")
+	*a.logs() = tab.Logs{}
+	a.pushIC(a.activeState(), "Celes: rip", 0, false, -1, "Celes")
 	const text = "Celes: rip" // ICTimestampsOn defaults off, so the row text is exactly the pushed line
 
 	rows := a.icFontPickRows(nil)

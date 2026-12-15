@@ -10,7 +10,7 @@ func TestCycleTabColor(t *testing.T) {
 	second := &courtTab{state: &sessionState{serverName: "Same", serverKey: "ws://x:50001"}}
 	a.tabs = []*courtTab{first, second}
 	a.activeTab = 0
-	a.sessionState = first.state
+	a.tabs[0].state = first.state
 
 	a.cycleTabColor(0)
 	if first.color != 1 {

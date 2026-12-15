@@ -25,12 +25,12 @@ var courtroomModalOpeners = []struct {
 	open func(*App)
 }{
 	{"wardrobe", func(a *App) { a.ward.show = true }},
-	{"jukebox", func(a *App) { a.showJukebox = true }},
-	{"background picker", func(a *App) { a.bgPick.show = true }},
+	{"jukebox", func(a *App) { a.activeScreen().showJukebox = true }},
+	{"background picker", func(a *App) { a.activeScreen().bgPick.show = true }},
 	// The timer, the login dialog and the pair popup left this table in #31 — they are
 	// non-blocking floatWin panels now, so they cannot end the pass and cannot strand
 	// an editor. What remains is the set that genuinely takes the screen.
-	{"SFX browser", func(a *App) { a.showSfxBrowser = true }},
+	{"SFX browser", func(a *App) { a.activeScreen().showSfxBrowser = true }},
 }
 
 // TestEveryCourtroomModalCloseUndoesItsOpen pins the modal table's internal
@@ -105,8 +105,8 @@ func stageThemedEditorFixture(t *testing.T) (*App, int32, int32, func()) {
 		t.Skipf("output size unavailable: %v", err)
 	}
 	a.d.Prefs.SetTheme(stripEditTheme, "") // drawLayoutEditor disarms itself with no theme name
-	a.serverName = "first session"
-	a.tabs = []*courtTab{{state: a.sessionState}, {state: &sessionState{serverName: "second session"}}}
+	a.activeState().serverName = "first session"
+	a.tabs = []*courtTab{{state: a.activeState()}, {state: &sessionState{serverName: "second session"}}}
 	a.activeTab = 0
 	a.layoutEdit, a.layoutSnap = true, false
 	return a, w, h, cleanup
@@ -141,9 +141,9 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 		name string
 		open func(*App)
 	}{
-		{"jukebox", func(a *App) { a.showJukebox = true }},
-		{"background picker", func(a *App) { a.bgPick.show = true }},
-		{"SFX browser", func(a *App) { a.showSfxBrowser = true }},
+		{"jukebox", func(a *App) { a.activeScreen().showJukebox = true }},
+		{"background picker", func(a *App) { a.activeScreen().bgPick.show = true }},
+		{"SFX browser", func(a *App) { a.activeScreen().showSfxBrowser = true }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, w, h, cleanup := stageThemedEditorFixture(t)

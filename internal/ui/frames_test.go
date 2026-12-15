@@ -48,7 +48,7 @@ func setRates(a *App, active, idle, unfocused int) {
 // courtApp is in a courtroom with an empty stage.
 func courtApp(t *testing.T) *App {
 	a := testTabApp(t)
-	a.room, a.sess, a.screen = &courtroom.Courtroom{}, &courtroom.Session{}, ScreenCourtroom
+	a.activeState().room, a.activeState().sess, a.screen = &courtroom.Courtroom{}, &courtroom.Session{}, ScreenCourtroom
 	return a
 }
 
@@ -240,9 +240,9 @@ func TestTheCaretDrawsAtItsBlink(t *testing.T) {
 func TestARunningTimerDrawsEachSecond(t *testing.T) {
 	a := courtApp(t)
 	drawn(a)
-	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Running: true, Deadline: time.Now().Add(2400 * time.Millisecond)}
+	a.activeState().sess.Timers[0] = courtroom.TimerState{Visible: true, Running: true, Deadline: time.Now().Add(2400 * time.Millisecond)}
 	expectFrame(t, a, true, 400*time.Millisecond+timerTickSlack, reasonClock)
-	a.sess.Timers[0] = courtroom.TimerState{Visible: true, Left: 90 * time.Second}
+	a.activeState().sess.Timers[0] = courtroom.TimerState{Visible: true, Left: 90 * time.Second}
 	if wait, _ := nextFrame(a, true); wait != notSoon {
 		t.Errorf("a paused timer asks for a frame after %v", wait)
 	}
@@ -290,20 +290,20 @@ func TestTheStageLosesNoTimeBetweenFrames(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
 	const flip, pass = 100 * time.Millisecond, 20 * time.Millisecond
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: "animated"})
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: "animated"})
 	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	if err := a.d.Store.Upload(a.room.Scene.BackgroundBase, &assets.Decoded{Width: 2, Height: 2,
+	if err := a.d.Store.Upload(a.activeState().room.Scene.BackgroundBase, &assets.Decoded{Width: 2, Height: 2,
 		Frames: []*image.RGBA{frame, frame}, Delays: []time.Duration{flip, flip}, Animated: true}); err != nil {
 		t.Fatal(err)
 	}
 	driveFrame(a)
-	before, ok := a.d.Viewport.NextAnimDue(&a.room.Scene)
+	before, ok := a.d.Viewport.NextAnimDue(&a.activeState().room.Scene)
 	if !ok {
 		t.Fatal("the background does not animate")
 	}
 	a.Background(pass)
 	a.Background(pass)
-	if after, _ := a.d.Viewport.NextAnimDue(&a.room.Scene); after != before-2*pass {
+	if after, _ := a.d.Viewport.NextAnimDue(&a.activeState().room.Scene); after != before-2*pass {
 		t.Errorf("next picture in %v after two passes of %v, want %v", after, pass, before-2*pass)
 	}
 }
@@ -314,7 +314,7 @@ func TestAPictureReachedWithoutAFrameIsStillDrawn(t *testing.T) {
 	setRates(a, 60, config.FPSOff, 5)
 	const flip, pastFlip = 150 * time.Millisecond, 160 * time.Millisecond // the change after it is past the cap
 	animSpeaker(t, store, a, "anim://speaker", flip)
-	a.room.Scene.Speaker.PlayOnce = true // its second picture is the last change
+	a.activeState().room.Scene.Speaker.PlayOnce = true // its second picture is the last change
 	start := time.Now()
 	a.lastFrameDrawn = start
 	a.Scheduler.Begin(start)
@@ -324,14 +324,14 @@ func TestAPictureReachedWithoutAFrameIsStillDrawn(t *testing.T) {
 	if a.Scheduler.Due(pass) != 0 {
 		t.Fatal("a frame is due below the background cap")
 	}
-	a.d.Viewport.Update(&a.room.Scene, pastFlip)
+	a.d.Viewport.Update(&a.activeState().room.Scene, pastFlip)
 	a.RequestFrames(pass, false)
 	allowed := start.Add(time.Second / 5)
 	if a.Scheduler.Due(allowed)&platform.FrameReasonsOf(reasonStage) == 0 {
 		t.Error("the picture is not drawn once the cap allows it")
 	}
 
-	a.d.Viewport.Update(&a.room.Scene, flip)
+	a.d.Viewport.Update(&a.activeState().room.Scene, flip)
 	a.lastFrameDrawn = allowed
 	a.Scheduler.Begin(allowed)
 	a.RequestFrames(allowed, false)
@@ -350,14 +350,14 @@ func TestTheStagesNextPictureCountsFromThePass(t *testing.T) {
 	a.Scheduler.Begin(start)
 	a.RequestFrames(start, true)
 	early := start.Add(flip - time.Millisecond/2)
-	a.d.Viewport.Update(&a.room.Scene, early.Sub(start))
+	a.d.Viewport.Update(&a.activeState().room.Scene, early.Sub(start))
 	a.RequestFrames(early, true)
 	if wait := a.Scheduler.Sleep(early, notSoon); wait != time.Millisecond/2 {
 		t.Errorf("after waking half a millisecond early the loop waits %v, want the rest", wait)
 	}
 	a.Scheduler.Woke()
 	drawnAt := start.Add(flip + late)
-	a.d.Viewport.Update(&a.room.Scene, drawnAt.Sub(early))
+	a.d.Viewport.Update(&a.activeState().room.Scene, drawnAt.Sub(early))
 	a.lastFrameDrawn = drawnAt
 	a.Scheduler.Begin(drawnAt)
 	a.RequestFrames(drawnAt, true)
@@ -379,13 +379,13 @@ func TestAVeryFastAnimationIsDrawnAtSixty(t *testing.T) {
 // A message plays at its own rate over a slow animation, and a faster animation still gets its frames.
 func TestAMessageIsNotSlowedByTheStage(t *testing.T) {
 	a, store := stageApp(t)
-	a.room = newRoomForTest(t)
+	a.activeState().room = newRoomForTest(t)
 	setRates(a, config.FPSUnlimited, 10, 5)
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(1, "Witch", "the text must keep crawling")})
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(1, "Witch", "the text must keep crawling")})
 	if !a.roomBusy() {
 		t.Fatal("the message never started")
 	}
-	a.room.Typewriter.Interval = 50 * time.Millisecond
+	a.activeState().room.Typewriter.Interval = 50 * time.Millisecond
 	animSpeaker(t, store, a, "anim://slowtalk", 200*time.Millisecond)
 	drawn(a)
 	expectFrame(t, a, true, time.Second/staticTalkFPS, reasonMessage)
@@ -400,12 +400,12 @@ func TestTheLoopIsBackWhenAPhaseEnds(t *testing.T) {
 	if got := a.MaxSleep(); got != maxHousekeepingGap {
 		t.Errorf("sleeps up to %v with nothing going on, want %v", got, maxHousekeepingGap)
 	}
-	a.room = newRoomForTest(t)
-	a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", "hello there")})
+	a.activeState().room = newRoomForTest(t)
+	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", "hello there")})
 	const stay = 30 * time.Millisecond
-	a.room.TextStay = stay
-	for a.room.Phase() == courtroom.PhaseTalking {
-		a.room.Update(time.Millisecond)
+	a.activeState().room.TextStay = stay
+	for a.activeState().room.Phase() == courtroom.PhaseTalking {
+		a.activeState().room.Update(time.Millisecond)
 	}
 	if got := a.MaxSleep(); got != stay {
 		t.Errorf("sleeps up to %v, want the %v the message stays", got, stay)
@@ -423,13 +423,13 @@ func TestTheRoomCatchesUpAfterAStallButNotAfterSleep(t *testing.T) {
 		{time.Hour, 0},
 	} {
 		a := testTabApp(t)
-		a.room = newRoomForTest(t)
-		a.room.Typewriter.Interval = 10 * time.Millisecond
-		a.room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", strings.Repeat("a", 100))})
-		before := a.room.Typewriter.Visible()
+		a.activeState().room = newRoomForTest(t)
+		a.activeState().room.Typewriter.Interval = 10 * time.Millisecond
+		a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", strings.Repeat("a", 100))})
+		before := a.activeState().room.Typewriter.Visible()
 		a.NoteStall(test.stall)
 		a.advanceRoom(a.takeStalled())
-		if got := time.Duration(a.room.Typewriter.Visible()-before) * a.room.Typewriter.Interval; got != test.want {
+		if got := time.Duration(a.activeState().room.Typewriter.Visible()-before) * a.activeState().room.Typewriter.Interval; got != test.want {
 			t.Errorf("a stall of %v moved the text by %v, want %v", test.stall, got, test.want)
 		}
 	}
@@ -455,9 +455,9 @@ func animSpeaker(t *testing.T, store *render.TextureStore, a *App, base string, 
 	if err := store.Upload(base, dec); err != nil {
 		t.Fatalf("upload %s: %v", base, err)
 	}
-	a.room.Scene.Speaker.Visible = true
-	a.room.Scene.Speaker.Active = base
-	a.d.Viewport.Update(&a.room.Scene, 0) // bind the page (fresh frame: full delay due)
+	a.activeState().room.Scene.Speaker.Visible = true
+	a.activeState().room.Scene.Speaker.Active = base
+	a.d.Viewport.Update(&a.activeState().room.Scene, 0) // bind the page (fresh frame: full delay due)
 }
 
 // TestEaseICScrollAnimates pins the IC-log smooth scroll onto the anim-chrome
@@ -467,29 +467,29 @@ func animSpeaker(t *testing.T, store *render.TextureStore, a *App, base string, 
 // scrollbar-drag snap marks nothing.
 func TestEaseICScrollAnimates(t *testing.T) {
 	a := withSession(&App{})
-	a.frameDtMs = 16 // frame-rate-independent ease constant (promoted from sessionState)
+	a.activeScreen().frameDtMs = 16 // frame-rate-independent ease constant (promoted from sessionState)
 
 	// Target far from the visual offset → still easing → animates, advancing partway.
-	a.icScroll, a.icScrollVis, a.frameAnimChrome = 500, 0, false
-	if got := a.easeICScroll(1000, false); got <= 0 || a.icScrollVis >= 500 {
-		t.Errorf("ease should advance partway toward the target, got %v (vis=%v)", got, a.icScrollVis)
+	a.activeScreen().icScroll, a.activeScreen().icScrollVis, a.frameAnimChrome = 500, 0, false
+	if got := a.easeICScroll(1000, false); got <= 0 || a.activeScreen().icScrollVis >= 500 {
+		t.Errorf("ease should advance partway toward the target, got %v (vis=%v)", got, a.activeScreen().icScrollVis)
 	}
 	if !a.frameAnimChrome {
 		t.Error("mid-ease must mark frameAnimChrome so the glide keeps rendering at idle=0")
 	}
 
 	// Settled within the deadband → no animation.
-	a.icScroll, a.icScrollVis, a.frameAnimChrome = 500, 500, false
+	a.activeScreen().icScroll, a.activeScreen().icScrollVis, a.frameAnimChrome = 500, 500, false
 	a.easeICScroll(1000, false)
 	if a.frameAnimChrome {
 		t.Error("a settled scroll must not keep rendering")
 	}
 
 	// A scrollbar drag snaps 1:1 (no ease) → no animation even when far from target.
-	a.icScroll, a.icScrollVis, a.frameAnimChrome = 0, 500, false
+	a.activeScreen().icScroll, a.activeScreen().icScrollVis, a.frameAnimChrome = 0, 500, false
 	a.easeICScroll(1000, true)
-	if a.frameAnimChrome || a.icScrollVis != 0 {
-		t.Errorf("a 1:1 drag snap must pin vis to target and not animate (vis=%v anim=%v)", a.icScrollVis, a.frameAnimChrome)
+	if a.frameAnimChrome || a.activeScreen().icScrollVis != 0 {
+		t.Errorf("a 1:1 drag snap must pin vis to target and not animate (vis=%v anim=%v)", a.activeScreen().icScrollVis, a.frameAnimChrome)
 	}
 }
 
@@ -508,21 +508,21 @@ func TestTalkBudget(t *testing.T) {
 	}
 
 	// A faster typewriter tightens the budget to its rune interval.
-	a.room = &courtroom.Courtroom{}
-	a.room.Typewriter.Interval = 20 * time.Millisecond
+	a.activeState().room = &courtroom.Courtroom{}
+	a.activeState().room.Typewriter.Interval = 20 * time.Millisecond
 	if got := a.talkBudget(full); got != 20*time.Millisecond {
 		t.Fatalf("fast text talk budget = %v, want the 20ms rune interval", got)
 	}
 
 	// …but never past the frame cap.
-	a.room.Typewriter.Interval = 5 * time.Millisecond
+	a.activeState().room.Typewriter.Interval = 5 * time.Millisecond
 	if got := a.talkBudget(full); got != full {
 		t.Fatalf("talk budget must floor at the cap budget: got %v, want %v", got, full)
 	}
 
 	// A slower typewriter than staticTalkFPS keeps the base cadence (the crawl
 	// doesn't need MORE frames, but motion between runes still reads smoother).
-	a.room.Typewriter.Interval = 200 * time.Millisecond
+	a.activeState().room.Typewriter.Interval = 200 * time.Millisecond
 	if got, want := a.talkBudget(full), paceBudget(staticTalkFPS); got != want {
 		t.Fatalf("slow text talk budget = %v, want the base %v", got, want)
 	}

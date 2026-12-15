@@ -26,8 +26,8 @@ func TestIsLiveStageBase(t *testing.T) {
 	)
 
 	a := withSession(&App{})
-	a.room = &courtroom.Courtroom{}
-	sc := &a.room.Scene
+	a.activeState().room = &courtroom.Courtroom{}
+	sc := &a.activeState().room.Scene
 	sc.BackgroundBase = bg
 	sc.DeskBase = desk
 	sc.Speaker.Active = speaker
@@ -78,7 +78,7 @@ func TestIsLiveStageBase(t *testing.T) {
 	}
 
 	// A nil room (not in a courtroom, not replaying) is never a live stage base.
-	a.room = nil
+	a.activeState().room = nil
 	if a.IsLiveStageBase(bg) {
 		t.Error("with no room the bridge gate must be off")
 	}

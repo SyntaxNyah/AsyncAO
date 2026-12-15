@@ -41,12 +41,12 @@ func fxPickerRowCount() int { return len(fxEffectOrder) + 1 + len(inlineMarkupBu
 func (a *App) fxButton(r sdl.Rect) {
 	c := a.ctx
 	label, border, txt := "FX", ColTextDim, ColText
-	if a.icEffect != courtroom.TextEffectNone {
-		label, border, txt = icEffectLabel(a.icEffect), ColAccent, ColAccent
+	if a.draftRef().ICEffect != courtroom.TextEffectNone {
+		label, border, txt = icEffectLabel(a.draftRef().ICEffect), ColAccent, ColAccent
 	}
-	a.fxBtnRect = r
+	a.activeScreen().fxBtnRect = r
 	if c.ButtonCol(r, label, ColPanel, ColPanelHi, border, txt) {
-		a.showFxPicker = !a.showFxPicker
+		a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
 	}
 	tip := "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline."
 	if note := a.styleTravelNote(); note != "" {
@@ -130,17 +130,17 @@ func (a *App) fxPickerRect(w, h int32) sdl.Rect {
 	ph := int32(fxPickerRowCount())*fxPickerRow + 8
 	// Opened from the Extras menu on a theme with no FX button, fxBtnRect is zero; anchor near the middle, not the
 	// corner.
-	if a.fxBtnRect.W == 0 && a.fxBtnRect.H == 0 {
+	if a.activeScreen().fxBtnRect.W == 0 && a.activeScreen().fxBtnRect.H == 0 {
 		return sdl.Rect{X: (w - pw) / 2, Y: (h - ph) / 2, W: pw, H: ph}
 	}
-	x := a.fxBtnRect.X
+	x := a.activeScreen().fxBtnRect.X
 	if x+pw > w-4 {
 		x = w - 4 - pw
 	}
 	if x < 4 {
 		x = 4
 	}
-	y := a.fxBtnRect.Y - ph - 4 // above the button
+	y := a.activeScreen().fxBtnRect.Y - ph - 4 // above the button
 	if y < 4 {
 		y = 4 // tiny window: clamp to the top rather than run off-screen
 	}
@@ -151,7 +151,7 @@ func (a *App) fxPickerRect(w, h int32) sdl.Rect {
 func (a *App) drawFxPicker(w, h int32) {
 	c := a.ctx
 	if c.escPressed {
-		a.showFxPicker = false
+		a.activeScreen().showFxPicker = false
 		return
 	}
 	r := a.fxPickerRect(w, h)
@@ -163,15 +163,15 @@ func (a *App) drawFxPicker(w, h int32) {
 		if c.hovering(row) {
 			c.Fill(row, ColPanelHi)
 			if c.clicked {
-				a.icEffect = e
-				a.showFxPicker = false
+				a.draftRef().ICEffect = e
+				a.activeScreen().showFxPicker = false
 			}
 		}
 		name, col := "Off", ColTextDim
 		if e != courtroom.TextEffectNone {
 			name, col = icEffectLabel(e), ColText
 		}
-		if e == a.icEffect {
+		if e == a.draftRef().ICEffect {
 			col = ColAccent // mark the active effect
 		}
 		c.Label(row.X+4, y+3, name, col)
@@ -188,7 +188,7 @@ func (a *App) drawFxPicker(w, h int32) {
 			c.Fill(row, ColPanelHi)
 			if c.clicked {
 				a.insertICInline(b.code)
-				a.showFxPicker = false
+				a.activeScreen().showFxPicker = false
 			}
 		}
 		c.Label(row.X+4, y+3, b.label, ColText)
@@ -200,7 +200,7 @@ func (a *App) drawFxPicker(w, h int32) {
 // applyStickyEffect wraps text in the sticky effect's tag, unless the message is a blankpost or already has [..]
 // markup (wrapping would create unsupported nesting). Run before ParseTextEffects so the wrap is parsed like markup.
 func (a *App) applyStickyEffect(text string) string {
-	tag := effectTagName(a.icEffect)
+	tag := effectTagName(a.draftRef().ICEffect)
 	if tag == "" || text == "" || text == " " || strings.ContainsRune(text, '[') {
 		return text
 	}

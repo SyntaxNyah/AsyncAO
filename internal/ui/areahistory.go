@@ -25,12 +25,13 @@ func pushAreaHistory(hist []string, name string) []string {
 // recordAreaHistory notes our current area (from the PR/PU roster) into the history on each EventPlayersUpdated; a
 // no-op without PR/PU (older servers report no self area).
 func (a *App) recordAreaHistory() {
-	if a.sess == nil {
+	if a.activeState().sess == nil {
 		return
 	}
-	id, ok := a.sess.PlayerArea(a.sess.PlayerID)
-	if !ok || id < 0 || id >= len(a.sess.Areas) {
+	id, ok := a.activeState().sess.PlayerArea(a.activeState().sess.PlayerID)
+	if !ok || id < 0 || id >= len(a.activeState().sess.Areas) {
 		return
 	}
-	a.areaHistory = pushAreaHistory(a.areaHistory, a.sess.Areas[id])
+	scr := a.activeScreen()
+	scr.areaHistory = pushAreaHistory(scr.areaHistory, a.activeState().sess.Areas[id])
 }

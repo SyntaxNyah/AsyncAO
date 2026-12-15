@@ -23,7 +23,7 @@ const (
 // its overlay (no room, gif, replay, scene maker), and then it must not eat arrow keys.
 func (a *App) editorDrawSiteRuns() bool {
 	return a.layoutEditorArmed() && a.screen == ScreenCourtroom &&
-		a.room != nil && a.sess != nil && !a.screenDispatchPreempted()
+		a.activeState().room != nil && a.activeState().sess != nil && !a.screenDispatchPreempted()
 }
 
 // keyboardSurfaceOverEditor reports whether another keyboard surface owns the arrows despite an armed editor: the
