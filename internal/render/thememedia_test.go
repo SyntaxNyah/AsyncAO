@@ -1,6 +1,6 @@
 package render
 
-// Gates for the bounded user-art tier (v1.90.0 W4 — design §Q2).
+// Gates for the bounded user-art tier.
 //
 // The budget IS the product here. Theme media is PINNED, i.e. eviction-exempt: no
 // LRU will ever take it back, so every byte admitted is a byte committed for as
@@ -343,8 +343,8 @@ func TestThemeMediaOneItemCannotEatTheBudget(t *testing.T) {
 	}
 }
 
-// TestThemeMediaAdmissionByteTotalIsOrderIndependent pins design §Q2's "silent
-// eviction is forbidden", and it is named for the property FCFS admission can
+// TestThemeMediaAdmissionByteTotalIsOrderIndependent pins that silent
+// eviction is forbidden, and it is named for the property FCFS admission can
 // actually have.
 // FCFS is order-DEPENDENT by construction: whichever pages arrive first are the ones
 // that stay, so the resident SET follows the declaration order and always will. The

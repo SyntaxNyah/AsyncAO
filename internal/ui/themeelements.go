@@ -32,7 +32,7 @@ type bakedElement struct {
 	label string
 	// phase is the element's own clock offset.
 	phase    time.Duration
-	slice    [4]int32  // 9-slice insets, source px, (left, top, right, bottom) — R9
+	slice    [4]int32  // 9-slice insets, source px, (left, top, right, bottom)
 	strokePx int32     // outline width; ElemPane reads it as the divider width
 	col      sdl.Color // Fill:  gradient stop A / shape fill / pane plate / text ink
 	col2     sdl.Color // Fill2: gradient stop B

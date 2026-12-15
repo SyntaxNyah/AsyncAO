@@ -425,8 +425,8 @@ func TestTheArtSignatureCoversWhatThePlannerReads(t *testing.T) {
 // The Esc ladder's panel rung
 // ---------------------------------------------------------------------------
 
-// TestEscClosesThePanelBeforeItClearsTheSelection pins the rung design §Q7 specifies
-// ("close top panel → deselect → leave") and app.go was missing.
+// TestEscClosesThePanelBeforeItClearsTheSelection pins the ladder rung
+// "close top panel → deselect → leave" that app.go was missing.
 //
 // THE DEFECT IT CLOSES. While the Fonts panel was cosmetic this was invisible; W7b made
 // it a real input mode that fences BOTH rails and the canvas (editorPanelUp), so Esc

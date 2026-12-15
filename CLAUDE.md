@@ -51,8 +51,10 @@ add TCP framing back.
    `2` for halving/doubling in geometry (`(w-tw)/2`); values inside a named
    data table or struct literal whose table and field names already say what
    they mean (theme preset RGB rows, AO-spec index tables). Enforced by
-   golangci-lint's `mnd` linter, opted in per package: a package joins the
-   enforced set once clean and never leaves it.
+   golangci-lint's `mnd` linter on every package by default; `.golangci.yml`
+   lists the legacy packages still being cleaned, and a package leaves that
+   list once clean and never returns. A new package is enforced from its
+   first commit.
 10. **No push, no PRs from automation.** Local commits only; the user pushes.
 11. **Tests prove behaviour through the public API.** No `go/ast` or
     source-scanning tests: a test that parses this package's own files to
@@ -70,11 +72,13 @@ add TCP framing back.
     id becomes a value the session constructor is handed. Keep the HDID derivation
     inside `internal/ui` so this gate keeps seeing it.
 
-    **Legacy, being retired:** five more source-scan tests still exist
+    **Legacy, being retired:** seven more source-scan tests still exist
     (`srcgate_test.go`, the `allocgate_test.go` census, `themeeditorseam_test.go`,
-    `themeeditorpreview_test.go`, `zerowidthlanes_test.go`). Each is converted to a
-    behavioural test or deleted before the restructuring step that would break it;
-    no new ones may be added.
+    `themeeditorpreview_test.go`, `themeeditorcanvas_test.go`'s "only the document
+    writes the overrides tier" glob, `themeeditorw7b_test.go`'s type-table writer
+    glob, `zerowidthlanes_test.go`). Each is converted to a behavioural test or
+    deleted before the restructuring step that would break it; no new ones may be
+    added.
 
 12. **KISS, DRY, dependency injection** — for every type in every package.
     A type exists only if it owns behaviour or is plain data with one meaning;
@@ -95,6 +99,16 @@ add TCP framing back.
     "teeth", "oracle", "slot", "mailbox"). The preferred-term table lives in
     `docs/RESTRUCTURING_PLAN.md` (Part 2c). Existing jargon is renamed when its
     code is touched anyway, never in a rename-only sweep.
+14. **Wired in, or not there.** New exported API under `internal/` must have a
+    production caller in the same commit; `tools/unusedapi` (run by lint.yml)
+    fails on any new one, and its baseline `.unusedapi-baseline.txt` only
+    shrinks. An extraction deletes what it replaces in the same step: no
+    second copy kept "for now", no bridge or adapter that outlives the step.
+15. **Claims are checked by a tool, not written by the worker.** The agent that
+    does a step does not tick its box or write "done", "verified" or "no
+    slower": it leaves the acceptance tests green and the gates passing
+    (`go test -race`, lint, `tools/unusedapi`). See the "Who may tick a box"
+    rules at the top of `docs/RESTRUCTURING_PLAN.md`.
 
 ## Build & test commands (Windows dev box)
 
@@ -117,8 +131,10 @@ Then set `CGO_ENABLED=1`,
 
 ```bash
 go test -race -count=1 ./...                       # full gate
-go test -run=NONE -bench=. -benchmem ./...         # compare against the previous commit, run side by side
 gofmt -w . && go vet ./...                         # before every commit
+golangci-lint run ./...                            # v2.16+ (older ones can't read Go 1.27 export data)
+go -C tools run ./unusedapi -baseline ../.unusedapi-baseline.txt ..   # rule 14
+go test -run=NONE "-bench=." -benchmem -count=6 ./internal/render/ ./internal/ui/
 ```
 
 Pure-Go leaf packages (cache, config, network, protocol, theme, …) test with

@@ -76,20 +76,21 @@ func (a *App) queueOOCLines(lines []string) {
 // processOOCQueue sends at most one due line per oocSendMinGap. Called from both Frame and Background so the drain rate
 // doesn't depend on the render loop; sending every due entry at once would get us kicked for flooding.
 func (a *App) processOOCQueue() {
-	if len(a.activeState().oocQueue) == 0 || a.activeState().sess == nil {
+	st := a.activeState()
+	if len(st.oocQueue) == 0 || st.sess == nil {
 		return
 	}
 	now := a.now()
 	// A zero stamp sends immediately: the floor is between sends, not before the first.
-	if !a.activeState().lastAutoOOC.IsZero() && now.Sub(a.activeState().lastAutoOOC) < oocSendMinGap {
+	if !st.lastAutoOOC.IsZero() && now.Sub(st.lastAutoOOC) < oocSendMinGap {
 		return
 	}
-	if a.activeState().oocQueue[0].due.After(now) {
+	if st.oocQueue[0].due.After(now) {
 		return // the entry's own schedule hasn't come round yet
 	}
-	a.activeState().sess.SendOOC(a.oocNameOrDefault(), a.activeState().oocQueue[0].line)
-	a.activeState().lastAutoOOC = now
-	a.activeState().oocQueue = a.activeState().oocQueue[:copy(a.activeState().oocQueue, a.activeState().oocQueue[1:])]
+	st.sess.SendOOC(a.oocNameOrDefault(), st.oocQueue[0].line)
+	st.lastAutoOOC = now
+	st.oocQueue = st.oocQueue[:copy(st.oocQueue, st.oocQueue[1:])]
 }
 
 // oocQueuePending reports whether line is already queued, so a stalled drain can't stack duplicates from pollers.
@@ -154,7 +155,7 @@ func (a *App) loginNow() {
 		return
 	}
 	a.queueOOCLines(a.loginLines(info.LoginUser, info.LoginPass))
-	a.loginAt = a.now() // open the callword grace: login replies routinely echo your handle/name
+	a.activeState().loginAt = a.now() // open the callword grace: login replies routinely echo your handle/name
 	a.pushDebug("login: flow queued as " + a.oocNameOrDefault())
 }
 

@@ -10,7 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 )
 
-// TestTabScreenStateIsPerTab pins the Step 7 ownership: character-select view state belongs to the tab, survives
+// TestTabScreenStateIsPerTab pins the per-tab ownership: character-select view state belongs to the tab, survives
 // switching away and back, and a fresh tab/session starts with AO2's defaults.
 func TestTabScreenStateIsPerTab(t *testing.T) {
 	a := testTabApp(t)
@@ -234,7 +234,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 	s0.styleBoxDragging, s0.styleBoxResizing, s0.styleBoxUserW = true, true, testW
 	s0.styleBoxScroll, s0.styleBoxGrabDX, s0.styleBoxGrabDY = testScroll, testX, testY
 	s0.stylePrevOff, s0.stylePrevBgKey, s0.stylePrevWarm = true, testBgKey, testWarm
-	s0.glitchHexA, s0.glitchHexB = testHexA, testHexB
+	a.glitchHexA, a.glitchHexB = testHexA, testHexB
 	s0.showFxPicker, s0.fxBtnRect = true, sdl.Rect{X: testX, Y: testY, W: testW, H: testW}
 	s0.showICColorWheel, s0.icSwatchRect, s0.icColorHexBuf = true, sdl.Rect{X: testX, Y: testY}, testHexA
 	s0.showEmojiPicker, s0.emojiFenceOn, s0.emojiBtnRect = true, true, sdl.Rect{X: testX, Y: testY}
@@ -255,7 +255,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		s1.modTemplatesEdit || s1.modDurEdit || s1.modDurInput != "" ||
 		s1.favBoxX != 0 || s1.favBoxY != 0 || s1.favBoxPlaced || s1.favBoxDragging ||
 		s1.showStyleBox || s1.styleBoxX != 0 || s1.styleBoxPlaced || s1.styleBoxScroll != 0 ||
-		s1.stylePrevOff || s1.stylePrevBgKey != "" || s1.glitchHexA != "" ||
+		s1.stylePrevOff || s1.stylePrevBgKey != "" ||
 		s1.showFxPicker || s1.fxBtnRect != (sdl.Rect{}) || s1.showICColorWheel ||
 		s1.icSwatchRect != (sdl.Rect{}) || s1.icColorHexBuf != "" ||
 		s1.showEmojiPicker || s1.emojiFenceOn || s1.emojiBtnRect != (sdl.Rect{}) {
@@ -289,7 +289,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		!got.styleBoxDragging || !got.styleBoxResizing || got.styleBoxUserW != testW ||
 		got.styleBoxScroll != testScroll || got.styleBoxGrabDX != testX || got.styleBoxGrabDY != testY ||
 		!got.stylePrevOff || got.stylePrevBgKey != testBgKey || got.stylePrevWarm != testWarm ||
-		got.glitchHexA != testHexA || got.glitchHexB != testHexB ||
+		a.glitchHexA != testHexA || a.glitchHexB != testHexB ||
 		!got.showFxPicker || got.fxBtnRect != (sdl.Rect{X: testX, Y: testY, W: testW, H: testW}) ||
 		!got.showICColorWheel || got.icSwatchRect != (sdl.Rect{X: testX, Y: testY}) ||
 		got.icColorHexBuf != testHexA || !got.showEmojiPicker || !got.emojiFenceOn ||
@@ -308,23 +308,30 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		got.showModDash || got.showCMPanel || got.showModcall || got.modReason != "" ||
 		got.banBoxKind != 0 || got.modAudit != nil || got.modDashSelected != nil || got.bulkBoxUIDs != nil ||
 		got.modTemplatesEdit || got.modDurEdit || got.modDurInput != "" ||
-		got.favBoxPlaced || got.showStyleBox || got.stylePrevOff || got.glitchHexA != "" ||
+		got.favBoxPlaced || got.showStyleBox || got.stylePrevOff ||
 		got.showFxPicker || got.showICColorWheel || got.showEmojiPicker || got.emojiFenceOn {
 		t.Fatalf("fresh session did not reset panel view state: %+v", got)
 	}
 }
 
-// TestTabScreenCappedAndDropped pins the screen map's bound and cleanup when a tab closes.
+// TestTabScreenCappedAndDropped pins the screen map's bound and cleanup when a tab closes. The tab-less screen (ID 0)
+// lives on App.noTabScreen, so it never takes a map slot: the map holds one screen per tab.
 func TestTabScreenCappedAndDropped(t *testing.T) {
 	a := testTabApp(t)
+	if a.activeScreen() != a.screenFor(0) || a.noTabScreen == nil {
+		t.Fatal("the tab-less screen must resolve through noTabScreen")
+	}
+	if len(a.screens) != 0 {
+		t.Fatalf("the tab-less screen must stay out of the map, have %d entries", len(a.screens))
+	}
 	for id := tab.ID(1); id <= tabs.MaxTabs; id++ {
 		a.screenFor(id)
 	}
-	if len(a.screens) != tabs.MaxTabs {
-		t.Fatalf("screens len = %d, want %d", len(a.screens), tabs.MaxTabs)
+	if len(a.screens) != tabScreenCap {
+		t.Fatalf("screens len = %d, want %d", len(a.screens), tabScreenCap)
 	}
 	fb := a.screenFor(tabs.MaxTabs + 1)
-	if len(a.screens) != tabs.MaxTabs {
+	if len(a.screens) != tabScreenCap {
 		t.Fatal("a screen past the cap grew the map")
 	}
 	if fb == nil {
@@ -332,7 +339,7 @@ func TestTabScreenCappedAndDropped(t *testing.T) {
 	}
 
 	b := testTabApp(t)
-	b.screens, b.screenFallback = nil, nil // drop the no-tab fallback screen testTabApp's reset created
+	b.screens, b.screenFallback, b.noTabScreen = nil, nil, nil
 	first := &courtTab{state: b.activeState()}
 	second := &courtTab{state: &sessionState{}}
 	b.tabs = []*courtTab{first, second}
@@ -349,5 +356,90 @@ func TestTabScreenCappedAndDropped(t *testing.T) {
 	}
 	if b.activeScreen() == nil {
 		t.Fatal("the remaining tab lost its screen")
+	}
+}
+
+// the private-message compose box, selected partner, group selection and panel visibility are per tab.
+func TestPMComposeAndPanelStateArePerTab(t *testing.T) {
+	a := testTabApp(t)
+	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a"}}
+	second := &courtTab{state: &sessionState{serverName: "B", serverKey: "ws://b"}}
+	a.tabs = []*courtTab{first, second}
+	a.activeTab = 0
+
+	a.activeScreen().showMessages = true
+	a.activeScreen().msgSel = "Maya"
+	a.activeScreen().msgInput = "draft in A"
+	a.activeScreen().msgListScroll = 7
+
+	a.activeTab = 1
+	if scr := a.activeScreen(); scr.showMessages || scr.msgSel != "" || scr.msgInput != "" || scr.msgListScroll != 0 {
+		t.Fatalf("tab B inherited tab A's PM panel/draft: %+v", scr)
+	}
+	a.activeScreen().msgInput = "draft in B"
+	a.activeTab = 0
+	if scr := a.activeScreen(); !scr.showMessages || scr.msgSel != "Maya" || scr.msgInput != "draft in A" || scr.msgListScroll != 7 {
+		t.Fatalf("tab A lost its PM state: %+v", scr)
+	}
+}
+
+// every tab allowed by the tab limit gets its own view state, including the last ID; none shares the fallback.
+func TestTabScreensAtMaxTabsAreDistinct(t *testing.T) {
+	a := testTabApp(t)
+	seen := map[*tabScreen]tab.ID{}
+	for id := tab.ID(1); id <= tabs.MaxTabs; id++ {
+		scr := a.screenFor(id)
+		if prev, dup := seen[scr]; dup {
+			t.Fatalf("tab %d shares its screen with tab %d", id, prev)
+		}
+		seen[scr] = id
+	}
+}
+
+// activeScreen follows passState the way activeState does: a pinned pass resolves the pinned tab's screen, and a
+// pass over a session with no tab (the editor preview) gets a screen of its own.
+func TestActiveScreenFollowsPassState(t *testing.T) {
+	a := testTabApp(t)
+	pin := &courtTab{state: &sessionState{serverName: "PinnedServer"}}
+	a.tabs = append(a.tabs, pin)
+	active := a.activeScreen()
+	pinned := a.tabScreen(pin)
+	if active == pinned {
+		t.Fatal("setup: expected distinct screens")
+	}
+
+	a.passState = pin.state
+	if got := a.activeScreen(); got != pinned {
+		t.Fatal("pinned pass resolved the active tab's screen, not the pinned tab's")
+	}
+	a.passState = &sessionState{serverName: "Preview"}
+	preview := a.activeScreen()
+	if preview == active || preview == pinned {
+		t.Fatal("a pass over a session with no tab must not use a tab's screen")
+	}
+	a.passState = nil
+	if got := a.activeScreen(); got != active {
+		t.Fatal("active screen not restored after the pass")
+	}
+}
+
+// The pinned pass writes its own tab's view state (here: an HP change's memo), not the active tab's.
+func TestPinnedPassWritesOnlyThePinnedTabsScreen(t *testing.T) {
+	a := testTabApp(t)
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	pin := &courtTab{state: &sessionState{serverName: "PinnedServer"}}
+	a.tabs = append(a.tabs, pin)
+	a.tabScreen(pin).hpPrev = [2]int{7, 7}
+	a.activeScreen().hpPrev = [2]int{3, 3}
+
+	a.passState = pin.state
+	got := a.activeScreen().hpPrev
+	a.passState = nil
+
+	if got != [2]int{7, 7} {
+		t.Errorf("pinned pass saw hpPrev %v, want the pinned tab's 7,7", got)
+	}
+	if a.activeScreen().hpPrev != [2]int{3, 3} {
+		t.Errorf("active tab's hpPrev changed to %v", a.activeScreen().hpPrev)
 	}
 }

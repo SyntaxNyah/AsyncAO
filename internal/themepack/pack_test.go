@@ -160,7 +160,7 @@ func TestPackRefusesEveryHostileShape(t *testing.T) {
 		pack func(*testing.T) string
 		want error
 		why  string
-		// quotes are strings the refusal must NAME. Design §3.3 asks every refusal to
+		// quotes are strings the refusal must NAME. Every refusal must
 		// name its offender, and for the case-collision row that means the PAIR: an
 		// error that quotes one spelling twice tells the user to rename one of two
 		// identically-named files, which is not an instruction anybody can follow.
@@ -313,7 +313,7 @@ func TestPackRefusesEveryHostileShape(t *testing.T) {
 			}
 			if err.Error() == tc.want.Error() {
 				t.Errorf("the refusal is the bare sentinel %q and names no offender — "+
-					"design §3.3: name the offender, name the limit, offer the fix", err)
+					"name the offender, name the limit, offer the fix", err)
 			}
 			for _, want := range tc.quotes {
 				if !strings.Contains(err.Error(), want) {

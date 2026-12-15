@@ -1,5 +1,20 @@
 # AsyncAO Architecture
 
+## Packages added by the restructuring (step 3b)
+
+The package map with roles is in CLAUDE.md. The packages the Step 3b work added:
+
+- `internal/scene` — the Scene value the message logic produces and drawing reads (stage data, sprite style, text
+  effects, scaling); no SDL.
+- `internal/sound` — sound and music URL/looping rules shared by courtroom and render; no SDL.
+- `internal/connection` — one server connection: socket queue, reconnect policy and backoff, login/rights/mute
+  state, players and pending `AP` admission, kick/ban ending; no SDL.
+- `internal/tab` — one player-tab model: its `Logs`, `Draft`, `Prompts`, send builders and the alert values a packet
+  collects; no SDL.
+- `internal/tabs` — the tab set (ordered mirror, active/pinned, return history, retry pump, close-with rules) and
+  the `Music` owner policy; no SDL.
+- `internal/audio` — `SoundChannel` and `MusicChannel` playing off the frame loop; SDL mixer only.
+
 ## Thread model
 
 ```

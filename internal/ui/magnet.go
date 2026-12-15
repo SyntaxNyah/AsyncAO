@@ -48,7 +48,7 @@ func (a *App) collectOpenPanelRects(w, h int32) {
 		add(fw.rect(row.defW, row.defH, row.minW, row.minH, w, h))
 	}
 	// msgWin is not in panelSlotTable.
-	if a.showMessages && !a.msgWin.dragging {
+	if a.activeScreen().showMessages && !a.msgWin.dragging {
 		add(a.msgPanelRect(w, h))
 	}
 	if a.showWidgets && !a.extrasDragging {

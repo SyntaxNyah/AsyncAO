@@ -609,7 +609,7 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 // closes the box, or one keystroke would tear down two layers.
 func TestEscClosesTheNoticeBoxFirst(t *testing.T) {
 	a := froomApp(t)
-	a.showMessages = true
+	a.activeScreen().showMessages = true
 	a.openServerNotice(serverNoticeRemoved, "The server banned you.", "S", noticeLockdownReason)
 
 	if !a.closeTopOverlay() {
@@ -618,7 +618,7 @@ func TestEscClosesTheNoticeBoxFirst(t *testing.T) {
 	if a.serverNoticeDlg.open {
 		t.Error("Esc closed something else and left the box up")
 	}
-	if !a.showMessages {
+	if !a.activeScreen().showMessages {
 		t.Error("Esc closed the panel behind the box as well — one layer per press")
 	}
 }

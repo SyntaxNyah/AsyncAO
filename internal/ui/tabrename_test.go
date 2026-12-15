@@ -7,7 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 )
 
-// TestTabRenameCustomLabel pins R30's rename flow: the modal starts from the current custom label, confirming applies
+// TestTabRenameCustomLabel pins the rename flow: the modal starts from the current custom label, confirming applies
 // the trimmed, capped name to the chip, and a blank name restores the automatic server, character and area label.
 func TestTabRenameCustomLabel(t *testing.T) {
 	s := &sessionState{serverName: "Srv", curArea: "Lobby", sess: courtroom.NewOfflineSession("Phoenix")}
@@ -27,8 +27,8 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	}
 	a.tabRenameInput = "  Main Case  "
 	a.confirmTabRename()
-	if tab.customLabel != "Main Case" {
-		t.Fatalf("custom label = %q, want trimmed name", tab.customLabel)
+	if tab.ref.CustomLabel != "Main Case" {
+		t.Fatalf("custom label = %q, want trimmed name", tab.ref.CustomLabel)
 	}
 	if got := a.tabChipLabel(0); got != "Main Case · Phoenix · Lobby" {
 		t.Errorf("renamed chip = %q, want custom name then character and area", got)
@@ -44,16 +44,16 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	}
 	a.tabRenameInput = "Discarded"
 	a.closeTabRename()
-	if tab.customLabel != "Main Case" {
-		t.Errorf("cancelling changed the label to %q", tab.customLabel)
+	if tab.ref.CustomLabel != "Main Case" {
+		t.Errorf("cancelling changed the label to %q", tab.ref.CustomLabel)
 	}
 
 	// A blank label restores the automatic label; a long name is capped.
 	a.openTabRename(0)
 	a.tabRenameInput = "   "
 	a.confirmTabRename()
-	if tab.customLabel != "" {
-		t.Errorf("blank rename left label %q, want automatic", tab.customLabel)
+	if tab.ref.CustomLabel != "" {
+		t.Errorf("blank rename left label %q, want automatic", tab.ref.CustomLabel)
 	}
 	if got := a.tabChipLabel(0); got != "Srv · Phoenix · Lobby" {
 		t.Errorf("automatic chip = %q", got)
@@ -61,8 +61,8 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	a.openTabRename(0)
 	a.tabRenameInput = strings.Repeat("x", tabRenameMaxLen+5)
 	a.confirmTabRename()
-	if len([]rune(tab.customLabel)) != tabRenameMaxLen {
-		t.Errorf("custom label rune length = %d, want capped at %d", len([]rune(tab.customLabel)), tabRenameMaxLen)
+	if len([]rune(tab.ref.CustomLabel)) != tabRenameMaxLen {
+		t.Errorf("custom label rune length = %d, want capped at %d", len([]rune(tab.ref.CustomLabel)), tabRenameMaxLen)
 	}
 }
 

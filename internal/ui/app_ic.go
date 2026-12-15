@@ -841,7 +841,7 @@ func (a *App) ignoreSpeaker(serverKey string, m *protocol.ChatMessage) bool {
 }
 
 // signalModcall pops a desktop toast for a modcall.
-func (a *App) signalModcall(serverName, notice string) {
+func (a *App) signalModcall(serverName, character, notice string) {
 	if !a.d.Prefs.Load().ModcallToast || a.ctx.WindowFocused() {
 		return // #M4: only toast when tabbed away (the in-app OOC + flash cover the focused case)
 	}
@@ -849,11 +849,7 @@ func (a *App) signalModcall(serverName, notice string) {
 		return
 	}
 	a.lastOSToast = time.Now()
-	body := strings.TrimSpace(notice)
-	if serverName != "" {
-		body = serverName + ": " + body
-	}
-	a.showOSToast("AsyncAO — mod call", body)
+	a.showOSToast("AsyncAO — mod call", alertWithSource(serverName, character, strings.TrimSpace(notice)))
 }
 
 // switchAreaScrollback swaps the IC log to toArea's history when opt-in per-area scrollback is on, in a bounded FIFO.
@@ -962,13 +958,13 @@ func (a *App) CloseTranscript() {
 	}
 }
 
-func (a *App) pushIC(s *sessionState, line string, color int, friend bool, friendColor int32, speaker string) {
-	a.pushICStyled(s, line, color, friend, friendColor, speaker, nil, 0)
+func (a *App) pushIC(s *sessionState, line string, color int, speaker string) {
+	a.pushICStyled(s, line, color, speaker, nil, 0)
 }
 
 // pushICStyled is pushIC plus the inline-colour runs and the body's rune offset within the line, for the tab whose
 // state s is. It returns false when a repeated blankpost was folded into the previous entry.
-func (a *App) pushICStyled(s *sessionState, line string, color int, friend bool, friendColor int32, speaker string, styles []scene.StyleRun, bodyRuneStart int) bool {
+func (a *App) pushICStyled(s *sessionState, line string, color int, speaker string, styles []scene.StyleRun, bodyRuneStart int) bool {
 	// Cap first: everything else describes the stored text. extractURLs splits on Fields and no codec rune is
 	// whitespace,
 	// so a trailing marker would fuse onto a link,
@@ -979,7 +975,7 @@ func (a *App) pushICStyled(s *sessionState, line string, color int, friend bool,
 		url = urls[0]
 	}
 	entry := tab.ICLine{
-		Text: line, Color: color, URL: url, Friend: friend, FriendColor: friendColor,
+		Text: line, Color: color, URL: url,
 		Speaker: speaker, Stamp: a.icStamp(), Styles: styles, BodyRuneStart: bodyRuneStart,
 	}
 	return s.logsRef().AppendICCapped(entry, a.icLogCapFor())
@@ -1007,7 +1003,9 @@ const oocLineCap = 16384
 
 // pushOOC appends an OOC line; speaker is "" for system lines,
 // and the slices stay parallel so display needn't re-parse.
-func (a *App) pushOOC(line, speaker string, fromServer bool) {
+// pushOOC logs an OOC line into the active tab's log and returns whether it was logged (an echo-suppressed /gas
+// reply burst is parsed but not logged). The caller can use the bool for unread counting.
+func (a *App) pushOOC(line, speaker string, fromServer bool) bool {
 	// OOC carries AsyncAO's DMs raw, so markers arrive here; the control frame was already decoded by routeIncomingPM.
 	// The head is preserved, keeping the "speaker: " trim working and the speaker a prefix of the line.
 	line = stripDisplayTail(line, speaker)
@@ -1026,13 +1024,14 @@ func (a *App) pushOOC(line, speaker string, fromServer bool) {
 	// A pull's own reply is parsed but kept out of the log;
 	// only a fetch we sent arms the window, so others' /getarea shows.
 	if isAreaList && a.now().Before(a.activeScreen().suppressAreaEchoUntil) {
-		return // the entire /gas reply burst stays out of OOC, not just its first line
+		return false // the entire /gas reply burst stays out of OOC, not just its first line
 	}
 	// A refusal is shown: every fetch is a button press, so the answer explains why it did nothing, and it cannot spam.
 	// Mirror a received PM into its DM thread;
 	// after the /gas return, so a suppressed burst can't double-fire it.
 	a.detectIncomingPM(text)
 	a.appendOOC(a.activeState(), line, speaker, fromServer)
+	return true
 }
 
 // appendOOC is how a line enters a tab's OOC log, the tab in front or one behind it, like AO2's

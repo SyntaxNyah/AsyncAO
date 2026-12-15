@@ -305,13 +305,13 @@ type Settings struct {
 	DeskManifestDefaultMigrated  bool                      `json:"deskManifestDefaultMigrated"`
 	DetailedLogDefaultMigrated   bool                      `json:"detailedLogDefaultMigrated"`
 	// AssetSwitchesMigrated stamps the move from three asset-source modes to independent switches.
-	AssetSwitchesMigrated  bool     `json:"assetSwitchesMigrated"`
-	SmoothLogScroll        bool     `json:"smoothLogScroll"`
-	MusicStreaming         bool     `json:"musicStreaming"`
-	MusicAcrossTabs        bool     `json:"musicAcrossTabs"`
-	ShowMissingPlaceholder bool     `json:"showMissingPlaceholder"`
-	ErrorSpriteCustom      bool     `json:"errorSpriteCustom"`
-	ErrorSpriteFile        string   `json:"errorSpritePath,omitempty"`
+	AssetSwitchesMigrated  bool   `json:"assetSwitchesMigrated"`
+	SmoothLogScroll        bool   `json:"smoothLogScroll"`
+	MusicStreaming         bool   `json:"musicStreaming"`
+	MusicAcrossTabs        bool   `json:"musicAcrossTabs"`
+	ShowMissingPlaceholder bool   `json:"showMissingPlaceholder"`
+	ErrorSpriteCustom      bool   `json:"errorSpriteCustom"`
+	ErrorSpriteFile        string `json:"errorSpritePath,omitempty"`
 }
 
 // Load returns the shared current snapshot, seeding defaults on first call; callers must not mutate or retain it.

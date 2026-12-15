@@ -25,7 +25,7 @@ func newFaceCtx(t *testing.T) *Ctx {
 	return &Ctx{font: font, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
 }
 
-// TestPickMemoScopedToSetAndPct is the §5.6 regression guard, and it FAILS on the
+// TestPickMemoScopedToSetAndPct is the regression guard, and it FAILS on the
 // pre-#39 memo. pickSet used to key its per-line pick by TEXT ALONE, across every
 // set and every scale — so the first surface to pick a face for a string handed
 // that exact face to every other surface. It was masked only by the len(fonts)==1

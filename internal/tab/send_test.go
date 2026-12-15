@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
@@ -42,7 +43,7 @@ const (
 )
 
 func TestSendICBuildsPacketAndUpdatesDraft(t *testing.T) {
-	tb, wire := newTestTab(AlertRules{Showname: "Saved"}, nil, nil)
+	tb, wire := newTestTab(AlertRules{Showname: "Saved"}, nil)
 	tb.Session.Features = protocol.ParseFeatures([]string{
 		protocol.FeatureCCCCIC, protocol.FeatureEffects, protocol.FeatureLoopingSFX,
 		protocol.FeatureAdditive, protocol.FeatureCustomBlips,
@@ -122,7 +123,7 @@ func TestSendICBuildsPacketAndUpdatesDraft(t *testing.T) {
 
 func TestSendICMutedBlankpostAndColours(t *testing.T) {
 	t.Run("muted keeps the draft and logs", func(t *testing.T) {
-		tb, wire := newTestTab(AlertRules{}, nil, nil)
+		tb, wire := newTestTab(AlertRules{}, nil)
 		tb.Session.MyCharID = 0
 		tb.Session.Muted = true
 		tb.Draft.IC = "hello"
@@ -138,7 +139,7 @@ func TestSendICMutedBlankpostAndColours(t *testing.T) {
 	})
 
 	t.Run("blankpost and default emote", func(t *testing.T) {
-		tb, wire := newTestTab(AlertRules{}, nil, nil)
+		tb, wire := newTestTab(AlertRules{}, nil)
 		tb.Session.MyCharID = 0
 		tb.Draft.Char = "Phoenix"
 		if !tb.SendIC(SendICOptions{PairWith: protocol.UnpairedCharID}) {
@@ -155,7 +156,7 @@ func TestSendICMutedBlankpostAndColours(t *testing.T) {
 	})
 
 	t.Run("caller colour and custom hex", func(t *testing.T) {
-		tb, wire := newTestTab(AlertRules{}, nil, nil)
+		tb, wire := newTestTab(AlertRules{}, nil)
 		tb.Session.MyCharID = 0
 		tb.Draft.Char = "Phoenix"
 		tb.Draft.IC = "coloured"
@@ -175,7 +176,7 @@ func TestSendICMutedBlankpostAndColours(t *testing.T) {
 	})
 
 	t.Run("sfx idle promotion", func(t *testing.T) {
-		tb, wire := newTestTab(AlertRules{}, nil, nil)
+		tb, wire := newTestTab(AlertRules{}, nil)
 		tb.Session.MyCharID = 0
 		tb.Draft.Char = "Phoenix"
 		tb.Draft.IC = "ding"
@@ -197,7 +198,7 @@ func TestSendICMutedBlankpostAndColours(t *testing.T) {
 }
 
 func TestSendOOCSendsAndRecalls(t *testing.T) {
-	tb, wire := newTestTab(AlertRules{}, nil, nil)
+	tb, wire := newTestTab(AlertRules{}, nil)
 	tb.Draft.OOCName = "Mod"
 	tb.Draft.OOC = "hello"
 	if !tb.SendOOC() {
@@ -226,7 +227,7 @@ func TestSendOOCSendsAndRecalls(t *testing.T) {
 }
 
 func TestSendPMSendsAndMirrorsThread(t *testing.T) {
-	tb, wire := newTestTab(AlertRules{}, nil, nil)
+	tb, wire := newTestTab(AlertRules{}, nil)
 	tb.Draft.OOCName = "Mod"
 	tb.Draft.PMTarget = "Maya"
 	tb.Draft.PM = "hi"
@@ -244,7 +245,7 @@ func TestSendPMSendsAndMirrorsThread(t *testing.T) {
 		t.Errorf("PM draft after send = %q/%q", tb.Draft.PMTarget, tb.Draft.PM)
 	}
 
-	tb2, wire2 := newTestTab(AlertRules{}, nil, nil)
+	tb2, wire2 := newTestTab(AlertRules{}, nil)
 	tb2.Draft.OOCName = "Mod"
 	tb2.Session.HandlePacket(protocol.NewPacket("PU", "7", "2", "Maya"))
 	tb2.Draft.PMTarget = "Maya"
@@ -258,7 +259,7 @@ func TestSendPMSendsAndMirrorsThread(t *testing.T) {
 }
 
 func TestSendMusicBuildsMC(t *testing.T) {
-	tb, wire := newTestTab(AlertRules{Showname: "Saved"}, nil, nil)
+	tb, wire := newTestTab(AlertRules{Showname: "Saved"}, nil)
 	tb.Session.Features = protocol.ParseFeatures([]string{protocol.FeatureCCCCIC, protocol.FeatureEffects})
 	tb.Session.MyCharID = 0
 	if !tb.SendMusic("trial.opus", testMusicFlags) {
@@ -275,7 +276,7 @@ func TestSendMusicBuildsMC(t *testing.T) {
 }
 
 func TestSendModCallBuildsZZAndLogs(t *testing.T) {
-	tb, wire := newTestTab(AlertRules{DetailedLog: true}, nil, nil)
+	tb, wire := newTestTab(AlertRules{DetailedLog: true}, nil)
 	tb.Session.Features = protocol.ParseFeatures([]string{protocol.FeatureModcallReason})
 	if !tb.SendModCall(testReason) {
 		t.Fatal("SendModCall refused")
@@ -288,7 +289,7 @@ func TestSendModCallBuildsZZAndLogs(t *testing.T) {
 		t.Errorf("modcall confirmation = %+v", ooc)
 	}
 
-	tb2, wire2 := newTestTab(AlertRules{}, nil, nil)
+	tb2, wire2 := newTestTab(AlertRules{}, nil)
 	if !tb2.SendModCall("") {
 		t.Fatal("bare SendModCall refused")
 	}
@@ -298,7 +299,7 @@ func TestSendModCallBuildsZZAndLogs(t *testing.T) {
 }
 
 func TestSendICCustomShoutAndEffectsField(t *testing.T) {
-	tb, wire := newTestTab(AlertRules{}, nil, nil)
+	tb, wire := newTestTab(AlertRules{}, nil)
 	tb.Session.Features = protocol.ParseFeatures([]string{
 		protocol.FeatureCustomObjections, protocol.FeatureEffects, protocol.FeatureCCCCIC,
 		protocol.FeatureLoopingSFX, protocol.FeatureAdditive, protocol.FeatureCustomBlips,
@@ -323,5 +324,22 @@ func TestSendICCustomShoutAndEffectsField(t *testing.T) {
 	}
 	if p.Field(outEffectsField) != "fx|folder|0" {
 		t.Errorf("effects field = %q", p.Field(outEffectsField))
+	}
+}
+
+// appendOOC must strip the display sidechannel and cap a long line in runes, as the IC log path does.
+func TestAppendOOCCapsLongLineAndStripsTail(t *testing.T) {
+	tb, _ := newTestTab(AlertRules{}, nil)
+	long := strings.Repeat("é", oocLineCap*2)
+	tb.appendOOC(long, "Nick", false)
+	got := tb.Logs.OOC()
+	if len(got) != 1 {
+		t.Fatalf("OOC entries = %d, want 1", len(got))
+	}
+	if n := utf8.RuneCountInString(got[0].Text); n > oocLineCap+1 {
+		t.Errorf("stored line = %d runes, want at most %d plus ellipsis", n, oocLineCap)
+	}
+	if !utf8.ValidString(got[0].Text) {
+		t.Error("capping split a UTF-8 rune")
 	}
 }

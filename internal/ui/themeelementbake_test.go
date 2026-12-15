@@ -201,7 +201,7 @@ func TestElementsAreNotInThemeLayoutKeys(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // bakedByFill finds the baked element whose fill is exactly col. The baked row
-// carries no id on purpose (identity is the INDEX — design §Q1), so the fixtures
+// carries no id on purpose (identity is the INDEX), so the fixtures
 // give every element a unique colour and the tests name them by it.
 func bakedByFill(lay *themeLayoutCache, col sdl.Color) (*bakedElement, int) {
 	for i := 0; i < lay.elN; i++ {
@@ -212,7 +212,7 @@ func bakedByFill(lay *themeLayoutCache, col sdl.Color) (*bakedElement, int) {
 	return nil, -1
 }
 
-// TestAnchoredRectIsASignedDelta is design §6.6 R1, measured: an anchored element's
+// TestAnchoredRectIsASignedDelta measures the anchored-rect rule: an anchored element's
 // rect is the ANCHOR'S box plus the rect, component by component, in DESIGN pixels.
 //
 // The delta scales with the canvas, which is the half that is easy to get wrong: a
@@ -244,7 +244,7 @@ func TestAnchoredRectIsASignedDelta(t *testing.T) {
 	}
 }
 
-// TestElementWithAnAbsentAnchorIsInert is design §6.6 R10: an element whose anchor
+// TestElementWithAnAbsentAnchorIsInert: an element whose anchor
 // key no layout declares is INERT — no widget, no decoration — and is NOT an error.
 //
 // Skip-if-absent rather than "fall back to the canvas": a decoration placed
@@ -262,7 +262,7 @@ func TestElementWithAnAbsentAnchorIsInert(t *testing.T) {
 	}
 }
 
-// TestFullCanvasElementSnapsToTheCanvas is design §6.6 R7: coverage is judged AFTER
+// TestFullCanvasElementSnapsToTheCanvas: coverage is judged AFTER
 // the uniform fit, against the ACTIVE canvas, and an element at or above
 // elemFullCanvasPct IS the backdrop — so it is snapped flush rather than left a
 // rounding error short of one edge.
@@ -277,7 +277,7 @@ func TestFullCanvasElementSnapsToTheCanvas(t *testing.T) {
 	}
 	if wall.r != lay.area {
 		t.Fatalf("the full-canvas backdrop baked at %+v, canvas is %+v — a >= %d%% covering element "+
-			"is snapped flush post-fit (§6.6 R7), or a seam of client colour shows down one edge",
+			"is snapped flush post-fit, or a seam of client colour shows down one edge",
 			wall.r, lay.area, elemFullCanvasPct)
 	}
 }
@@ -355,7 +355,7 @@ func TestPaneReparentsExactlyOnce(t *testing.T) {
 		wantY := pane.Y + int32(float64(tc.ovY)*lay.scaleY)
 		if got.X != wantX || got.Y != wantY {
 			t.Errorf("%s reparented to (%d,%d), want (%d,%d) — pane origin %+v plus its PANE-RELATIVE "+
-				"override (§6.6 R8). Twice the pane origin means the reparent ran twice.",
+				"override. Twice the pane origin means the reparent ran twice.",
 				tc.key, got.X, got.Y, wantX, wantY, pane)
 		}
 		if _, inside := got.Intersect(&pane); !inside {
@@ -373,7 +373,7 @@ func TestPaneReparentsExactlyOnce(t *testing.T) {
 	}
 }
 
-// TestPaneHostKeepsExactlyOneDrawSite states the other half of §Q1 in the terms
+// TestPaneHostKeepsExactlyOneDrawSite states the other half in the terms
 // that made the alternative impossible: a pane changes WHERE a widget draws, never
 // how many times. The registry is the oracle — a host is still one themeSlots row
 // with one phase and one draw state after being re-homed.

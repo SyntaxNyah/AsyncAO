@@ -282,9 +282,11 @@ type Ctx struct {
 	// prevMouseDown feeds the press edge that starts a drag-selection.
 	selAnchor     int
 	prevMouseDown bool
-	// Per-field undo/redo histories: bounded map + LRU order.
-	fieldHists   map[string]*fieldHistory
-	fieldHistUse []string
+	// Per-field undo/redo histories: bounded map + LRU order. fieldHistScope identifies the tab whose histories are
+	// being tracked, so each tab keeps its own undo/redo across switches and drafts cannot undo into another tab.
+	fieldHists     map[fieldHistKey]*fieldHistory
+	fieldHistUse   []fieldHistKey
+	fieldHistScope string
 	// wheelTaken marks the wheel consumed by a hovered widget, so page-level scrolls don't double-act.
 	wheelTaken bool
 	mouseDown  bool   // left button currently held (event-tracked)

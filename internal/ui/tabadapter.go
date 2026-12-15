@@ -8,79 +8,51 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
-// tabEventAdapter carries one tab's tab-side state (Logs, Draft, Rules) in a tab.Tab for the duration of a UI event
-// handler, then copies it back to the UI's interim sessionState/courtTab storage. tab.Handle consumes packets and
-// would re-run Session.HandlePacket, while the UI needs the packet's events for the screen half; this adapter is the
-// event-level bridge to the same tab.Tab model and AlertRules policy, so logs, drafts, alert rules and alerts have one
-// owner and room/log side effects are not applied twice.
+// tabEventAdapter carries one tab's model (the owning courtTab's *tab.Tab, or a transient tab sharing a tab-less
+// session's own Logs/Draft/Prompts) for the duration of a UI event handler. State is shared by pointer, never copied:
+// the owning tab's Logs, Draft and Prompts are the session's.
 type tabEventAdapter struct {
-	a         *App
-	s         *sessionState
-	behind    *courtTab
-	t         *tab.Tab
-	origLogs  *tab.Logs
-	origDraft *tab.Draft
-	prevLogs  *tab.Logs
-	prevDraft *tab.Draft
-	committed bool
+	a      *App
+	s      *sessionState
+	behind *courtTab
+	t      *tab.Tab
 }
 
-// newTabEventAdapter snapshots s's tab-side state into a tab.Tab and points s's logs/draft accessors at it for the
-// handler. commit copies the tab state back to the original storage and restores the pointers.
+// newTabEventAdapter builds the tab model of s with a fresh Rules snapshot for the handler.
 func (a *App) newTabEventAdapter(s *sessionState, behind *courtTab) *tabEventAdapter {
 	ad := &tabEventAdapter{a: a, s: s, behind: behind}
 	if s == nil {
 		return ad
 	}
-	if behind != nil {
-		behind.bindLogs()
-	}
-	origLogs := s.logsRef()
-	origDraft := s.draftRef()
-	ad.origLogs, ad.origDraft = origLogs, origDraft
-	ad.prevLogs, ad.prevDraft = s.logs, s.draft
+	ad.t = a.tabForEvent(s, behind)
+	return ad
+}
 
+// tabForEvent returns s's tab model for reading by an event handler: the owning courtTab's ref when one owns s,
+// otherwise a transient tab over the session's own state. Either way it shares the state pointers.
+func (a *App) tabForEvent(s *sessionState, behind *courtTab) *tab.Tab {
+	owner := behind
+	if owner == nil {
+		owner = a.courtTabForState(s)
+	}
+	if owner != nil {
+		ref := a.tabRefFor(owner)
+		owner.bind()
+		ref.Rules = a.tabRulesFor(s)
+		return ref
+	}
+	// Tab-less state (lobby/tests): a transient model sharing the session's own Logs, Draft and Prompts.
 	t := tab.New(tab.Deps{Rules: a.tabRulesFor(s), Now: a.now})
 	t.Name = s.serverName
 	t.Address = s.serverKey
 	t.Conn = s.conn
 	t.PlayerID = s.playerID
 	t.Session = s.sess
-	t.Room = nil // the UI feeds s.room itself; tab-side handling must not feed it a second time
-	if behind != nil {
-		if behind.ref != nil {
-			t.ID = behind.ref.ID
-		}
-		t.Colour = uint8(behind.color)
-		t.CustomLabel = behind.customLabel
-	}
 	if s.conn != nil {
 		t.Status = s.conn.Status()
 	}
-	t.Logs = *origLogs
-	t.Draft = *origDraft
-	ad.t = t
-	// Route the handler's s.logsRef()/s.draftRef() calls into the tab.Tab copies.
-	s.logs = &t.Logs
-	s.draft = &t.Draft
-	return ad
-}
-
-// commit copies the adapter's tab-side state back to s's original log/draft storage and restores the state pointers.
-func (ad *tabEventAdapter) commit() {
-	if ad == nil || ad.committed || ad.t == nil || ad.s == nil {
-		return
-	}
-	ad.committed = true
-	*ad.origLogs = ad.t.Logs
-	*ad.origDraft = ad.t.Draft
-	ad.s.logs, ad.s.draft = ad.prevLogs, ad.prevDraft
-	if ad.s.logs == nil {
-		ad.s.logs = ad.origLogs
-	}
-	if ad.s.draft == nil {
-		ad.s.draft = ad.origDraft
-	}
+	t.Logs, t.Draft, t.Prompts = s.logsRef(), s.draftRef(), s.promptsRef()
+	return t
 }
 
 // tabRulesFor builds the per-frame AlertRules snapshot from the active preferences and per-server ignore list. It is
@@ -108,14 +80,23 @@ func (a *App) tabRulesFor(s *sessionState) tab.AlertRules {
 	return rules
 }
 
-// tabForState builds a tab.Tab view over s (and its courtTab when parked), ready for a tab.Send* call. The returned
-// commit writes the tab's Draft and Logs back into s; Session points at the live room session.
+// tabForState returns the tab model for a tab.Send* call: the owning tab's own *tab.Tab (no transient copy),
+// with a fresh Rules snapshot. Only a tab-less session (lobby/tests) gets a transient tab sharing its own Logs,
+// Draft and Prompts. The returned commit is a no-op kept for callers.
 func (a *App) tabForState(s *sessionState, behind *courtTab) (*tab.Tab, func()) {
 	if s == nil {
 		return nil, func() {}
 	}
-	logs := s.logsRef()
-	draft := s.draftRef()
+	owner := behind
+	if owner == nil {
+		owner = a.courtTabForState(s)
+	}
+	if owner != nil {
+		ref := a.tabRefFor(owner)
+		owner.bind()
+		ref.Rules = a.tabRulesFor(s)
+		return ref, func() {}
+	}
 	t := tab.New(tab.Deps{
 		Transcript: uiTabTranscript{a: a, s: s},
 		Rules:      a.tabRulesFor(s),
@@ -127,43 +108,42 @@ func (a *App) tabForState(s *sessionState, behind *courtTab) (*tab.Tab, func()) 
 	t.PlayerID = s.playerID
 	t.Session = s.sess
 	t.Room = s.room
-	if behind != nil {
-		if behind.ref != nil {
-			t.ID = behind.ref.ID
-		}
-		t.Colour = uint8(behind.color)
-		t.CustomLabel = behind.customLabel
-	}
 	if s.conn != nil {
 		t.Status = s.conn.Status()
 	}
-	t.Logs = *logs
-	t.Draft = *draft
-	commit := func() {
-		*logs = t.Logs
-		*draft = t.Draft
-	}
-	return t, commit
+	t.Logs, t.Draft, t.Prompts = s.logsRef(), s.draftRef(), s.promptsRef()
+	return t, func() {}
 }
 
-// uiTabTranscript adapts a sessionState's detailed transcript writer to tab.Transcript.
+// uiTabTranscript adapts a tab's detailed transcript writer to tab.Transcript; it follows the tab's current session
+// state, so a reconnect/reset does not detach it.
 type uiTabTranscript struct {
-	a *App
-	s *sessionState
+	a   *App
+	tab *courtTab
+	s   *sessionState
+}
+
+func (w uiTabTranscript) state() *sessionState {
+	if w.tab != nil {
+		return w.tab.state
+	}
+	return w.s
 }
 
 func (w uiTabTranscript) WriteIC(m *protocol.ChatMessage) {
-	if w.a == nil || w.s == nil {
+	st := w.state()
+	if w.a == nil || st == nil {
 		return
 	}
-	w.a.logDetailed(w.s.serverName, w.s.logSession, m)
+	w.a.logDetailed(st.serverName, st.logSession, m)
 }
 
 func (w uiTabTranscript) WriteOOC(line string) {
-	if w.a == nil || w.s == nil {
+	st := w.state()
+	if w.a == nil || st == nil {
 		return
 	}
-	w.a.logDetailedOOC(w.s.serverName, w.s.logSession, line)
+	w.a.logDetailedOOC(st.serverName, st.logSession, line)
 }
 
 // tabForSendState is tabForState for the active sessionState, finding its owning courtTab when parked.
@@ -210,9 +190,10 @@ func (a *App) mentionNamesFor(t *tab.Tab) []string {
 	return []string{t.Draft.EffectiveShowname(t.Rules.Showname), charName}
 }
 
-// matchCallwordsRules is matchCallwords against a rules snapshot rather than re-reading preferences.
-func (a *App) matchCallwordsRules(rules tab.AlertRules, text string, selfNames []string, mine bool) (tab.CallwordAlert, bool) {
-	if a.inLoginGrace() || text == "" {
+// matchCallwordsRules is matchCallwords against a rules snapshot rather than re-reading preferences, with the
+// login grace window taken from the session text belongs to (per tab).
+func (a *App) matchCallwordsRules(s *sessionState, rules tab.AlertRules, text string, selfNames []string, mine bool) (tab.CallwordAlert, bool) {
+	if a.inLoginGraceFor(s) || text == "" {
 		return tab.CallwordAlert{}, false
 	}
 	lower := strings.ToLower(text)

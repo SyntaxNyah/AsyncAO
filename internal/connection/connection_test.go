@@ -114,7 +114,7 @@ func waitIncomingClosed(t *testing.T, c *Connection) {
 	deadline := time.After(testWait)
 	for {
 		select {
-		case _, ok := <-c.Socket().Incoming():
+		case _, ok := <-c.socket.Incoming():
 			if !ok {
 				return
 			}
@@ -126,8 +126,8 @@ func waitIncomingClosed(t *testing.T, c *Connection) {
 
 func TestConnectionStartsWithFirstPlayer(t *testing.T) {
 	c, _, _ := testServer(t)
-	if c.Name() != "Test Server" || c.HDID() != "test-hdid" || c.Address() == "" {
-		t.Errorf("config = (%q, %q, %q)", c.Address(), c.Name(), c.HDID())
+	if c.Name() != "Test Server" || c.HDID() != "test-hdid" || c.address == "" {
+		t.Errorf("config = (%q, %q, %q)", c.address, c.Name(), c.HDID())
 	}
 	if st := c.Status(); st.Phase != Live {
 		t.Errorf("status = %+v, want Live", st)
@@ -368,7 +368,7 @@ func TestRemoveAddedPlayerSendsRPAndFirstCloseEndsAll(t *testing.T) {
 		t.Errorf("removing an added player ended the shared connection: %+v", st)
 	}
 	select {
-	case _, ok := <-c.Socket().Incoming():
+	case _, ok := <-c.socket.Incoming():
 		if !ok {
 			t.Error("removing an added player closed the shared socket")
 		}

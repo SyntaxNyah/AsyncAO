@@ -570,11 +570,11 @@ const (
 
 // hkSheetRect is the hotkey cheat sheet's movable, resizable floating-window rect, default-sized for its shortcuts.
 func (a *App) hkSheetRect(w, h int32) sdl.Rect {
-	if a.activeScreen().hkCache == nil {
-		a.activeScreen().hkCache = a.hotkeyCheatEntries()
+	if a.hkCache == nil {
+		a.hkCache = a.hotkeyCheatEntries()
 	}
 	// The list scrolls, so the exact fit does not matter and shrinking never drops rows.
-	defH := int32(len(a.activeScreen().hkCache))*hkRowH + floatTitleH + 14
+	defH := int32(len(a.hkCache))*hkRowH + floatTitleH + 14
 	if defH > 540 {
 		defH = 540
 	}
@@ -587,7 +587,7 @@ func (a *App) hkSheetRect(w, h int32) sdl.Rect {
 // hkSheetFencesPointer reports whether the screen pass should ignore the pointer because the sheet owns it: open and
 // hovered, or mid drag or resize, so a fast drag cannot leak presses beneath. boxFencesPointer covers the courtroom.
 func (a *App) hkSheetFencesPointer(w, h int32) bool {
-	if !a.activeScreen().showHotkeys {
+	if !a.showHotkeys {
 		return false
 	}
 	return a.hkWin.dragging || a.hkWin.resizing ||
@@ -597,10 +597,10 @@ func (a *App) hkSheetFencesPointer(w, h int32) bool {
 // drawHotkeyCheatSheet overlays every binding in a movable, resizable floating box; rows are cached per open.
 func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c := a.ctx
-	if a.activeScreen().hkCache == nil { // opened without openHotkeyCheatSheet (defensive)
-		a.activeScreen().hkCache = a.hotkeyCheatEntries()
+	if a.hkCache == nil { // opened without openHotkeyCheatSheet (defensive)
+		a.hkCache = a.hotkeyCheatEntries()
 	}
-	entries := a.activeScreen().hkCache
+	entries := a.hkCache
 	pressed := c.mouseDown && !a.hkPrevDown // own press edge (drawn over every screen)
 	a.hkPrevDown = c.mouseDown
 	r := a.hkSheetRect(w, h)
@@ -609,8 +609,8 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
 	c.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", ColText)
 	if c.Button(sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
-		a.activeScreen().showHotkeys = false
-		a.activeScreen().hkCache = nil
+		a.showHotkeys = false
+		a.hkCache = nil
 		return
 	}
 	c.Label(r.X+r.W-150, r.Y+10, "F1 to close", ColTextDim)
@@ -653,7 +653,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 				if e.custom {
 					keyCol = ColStar // a binding you remapped or created
 				}
-				// A row naming an action is rebindable here, through the same a.activeScreen().hkCapture as the Settings rows.
+				// A row naming an action is rebindable here, through the same a.hkCapture as the Settings rows.
 				row := sdl.Rect{X: x, Y: y, W: labelW + hkKeyGap, H: hkRowH}
 				if e.action != "" {
 					if c.hovering(row) {
@@ -661,19 +661,19 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 						c.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
 					if c.ClickedIn(row) {
-						a.activeScreen().hkCapture = e.action // the next keypress binds this action
-						c.focusID = ""                        // the capture owns that keypress
+						a.hkCapture = e.action // the next keypress binds this action
+						c.focusID = ""         // the capture owns that keypress
 					}
 					if c.rightClicked && c.hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")
-						if a.activeScreen().hkCapture == e.action {
-							a.activeScreen().hkCapture = ""
+						if a.hkCapture == e.action {
+							a.hkCapture = ""
 						}
-						a.activeScreen().hkCache = nil // the row's key changed; rebuild on the next frame
+						a.hkCache = nil // the row's key changed; rebuild on the next frame
 					}
 				}
 				shown := e.key
-				if e.action != "" && a.activeScreen().hkCapture == e.action {
+				if e.action != "" && a.hkCapture == e.action {
 					shown = "press a key…"
 					keyCol = ColStar
 				}
@@ -706,7 +706,7 @@ func (a *App) stopMusic() {
 	a.d.Audio.StopMusic()
 	a.musicPolicy().Stop()
 	if a.activeState().room != nil {
-		a.activeState().room.Scene.MusicTrack = "" // clear the Now-Playing display
+		a.activeState().room.SetMusicTrackDisplay("") // clear the Now-Playing display
 	}
 	if a.activeState().sess == nil {
 		return
@@ -743,9 +743,15 @@ func (a *App) jumpLogs() {
 // loginCallwordGrace is how long after a login flow callword alerts are suppressed; short, so a real one still pings.
 const loginCallwordGrace = 5 * time.Second
 
-// inLoginGrace reports whether we're inside the post-login callword grace window.
-func (a *App) inLoginGrace() bool {
-	return !a.loginAt.IsZero() && a.now().Sub(a.loginAt) < loginCallwordGrace
+// inLoginGrace reports whether the active tab is inside its post-login callword grace window.
+func (a *App) inLoginGrace() bool { return a.inLoginGraceFor(a.activeState()) }
+
+// inLoginGraceFor reports whether the session s is inside its post-login callword grace window (per tab).
+func (a *App) inLoginGraceFor(s *sessionState) bool {
+	if s == nil {
+		return false
+	}
+	return !s.loginAt.IsZero() && a.now().Sub(s.loginAt) < loginCallwordGrace
 }
 
 // matchCallwords finds the highlight word or self-mention in text, if any (AO2-Client's word_call sfx). It only
@@ -781,12 +787,30 @@ func (a *App) matchCallwords(text string, selfNames []string, mine bool) (tab.Ca
 
 // playCallwordAlert fires the personal callword or mention alert: sound, toasts and window flash. The match path
 // already checked the login grace window.
-func (a *App) playCallwordAlert(mention bool, word string) {
+func (a *App) playCallwordAlert(mention bool, server, character, word string) {
+	body := "Heard your callword: " + word
+	title := "AsyncAO — callword"
 	if mention {
-		a.callwordAlert("AsyncAO — mention", "Mentioned by name: "+word)
-		return
+		body = "Mentioned by name: " + word
+		title = "AsyncAO — mention"
 	}
-	a.callwordAlert("AsyncAO — callword", "Heard your callword: "+word)
+	a.callwordAlert(title, alertWithSource(server, character, body))
+}
+
+// alertWithSource prefixes an alert body with the server and the tab's character, so an alert from any tab says
+// where it came from.
+func alertWithSource(server, character, body string) string {
+	src := strings.TrimSpace(server)
+	if c := strings.TrimSpace(character); c != "" {
+		if src != "" {
+			src += " · "
+		}
+		src += c
+	}
+	if src == "" {
+		return body
+	}
+	return src + ": " + body
 }
 
 // callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks the login grace window.

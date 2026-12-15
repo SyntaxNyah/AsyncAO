@@ -4,7 +4,7 @@ package ui
 //
 // WRITTEN BEFORE THE PAINTERS, ON PURPOSE. The wave plan says so in as many
 // words — "write the two zero-alloc gates FIRST, against a stub draw body,
-// before any real drawing exists" (docs/wip/THEME-EDITOR-DESIGN.md §4 W3) —
+// before any real drawing exists" —
 // because this is the one wave that puts a NEW draw surface inside a frame that
 // is gated at exactly zero allocations. A gate written afterwards is written
 // against whatever shipped; a gate written first is a constraint every painter
@@ -416,10 +416,10 @@ func BenchmarkThemedFrameNoElements(b *testing.B) {
 // loses one cannot sneak back in.
 //
 // All six were pending at the moment the gates were written — that is what "write
-// the gates first, against a stub draw body" means (design §4 W3). W3's own four
-// painters (shape, gradient, text, pane) have since landed and left this census;
-// the two that need the theme-media texture tier stay until W4 brings it.
-// EMPTY since W4: every kind paints. ElemImage and ElemGen share paintElementArt,
+// the gates first, against a stub draw body" means. The four painters (shape,
+// gradient, text, pane) have since landed and left this census;
+// the two that need the theme-media texture tier stay until it lands.
+// EMPTY: every kind paints. ElemImage and ElemGen share paintElementArt,
 // because after the bake they are the same thing — a resolved *render.TexturePage
 // plus a fit, a tint and a rotation — and the only difference (where the page came
 // from) was settled at bake time.

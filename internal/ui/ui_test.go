@@ -637,7 +637,7 @@ func TestCapLogLine(t *testing.T) {
 func TestICLogStoresLongLine(t *testing.T) {
 	a := withSession(&App{})
 	msg := "Phoenix: " + strings.Repeat("b", 200) // 209 chars, over the old cap
-	a.pushIC(a.activeState(), msg, 0, false, -1, "Phoenix")
+	a.pushIC(a.activeState(), msg, 0, "Phoenix")
 	if got := a.logs().IC()[0].Text; got != msg {
 		t.Errorf("IC log cut a %d-rune line to %d (must wrap, not truncate)",
 			len([]rune(msg)), len([]rune(got)))
@@ -648,8 +648,8 @@ func TestICLogStoresLongLine(t *testing.T) {
 // nothing changed, invalidated by pushes and query edits.
 func TestICLogFilterCache(t *testing.T) {
 	a := withSession(&App{})
-	a.pushIC(a.activeState(), "Phoenix: hello court", 0, false, -1, "Phoenix")
-	a.pushIC(a.activeState(), "Edgeworth: OBJECTION", 2, false, -1, "Edgeworth")
+	a.pushIC(a.activeState(), "Phoenix: hello court", 0, "Phoenix")
+	a.pushIC(a.activeState(), "Edgeworth: OBJECTION", 2, "Edgeworth")
 
 	first := a.icLogFiltered()
 	if len(first) != 2 {
@@ -662,7 +662,7 @@ func TestICLogFilterCache(t *testing.T) {
 	if got := a.icLogFiltered(); len(got) != 1 || got[0] != 1 {
 		t.Errorf("query filter = %v, want [1]", got)
 	}
-	a.pushIC(a.activeState(), "Maya: objection noted", 0, false, -1, "Maya")
+	a.pushIC(a.activeState(), "Maya: objection noted", 0, "Maya")
 	if got := a.icLogFiltered(); len(got) != 2 {
 		t.Errorf("post-push filter = %v, want 2 matches", got)
 	}

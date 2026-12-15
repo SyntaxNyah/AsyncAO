@@ -139,7 +139,7 @@ func assertAppendOnly(t *testing.T, what string, frozen, live []string) {
 // ---------------------------------------------------------------------------
 
 // TestUnknownKeysAndSectionsSurviveARoundTrip is forward compatibility's whole
-// mechanism (§7.3): an OLDER build saving a NEWER build's theme must not delete
+// mechanism: an OLDER build saving a NEWER build's theme must not delete
 // what it could not read. The edit is real, and exactly one line moves.
 func TestUnknownKeysAndSectionsSurviveARoundTrip(t *testing.T) {
 	src := strings.Join([]string{

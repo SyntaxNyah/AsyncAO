@@ -711,10 +711,12 @@ type ServerVisit struct {
 	At   int64  `json:"at"`
 }
 
-// OpenTab is a remembered tab for restore-on-launch.
+// OpenTab is a remembered tab for restore-on-launch. AddedPlayers is the number of added-player tabs (several_players
+// on the same connection) that belonged to this first-player tab, so restore asks the server for them again.
 type OpenTab struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	AddedPlayers int    `json:"addedPlayers,omitempty"`
 }
 
 // DefaultPath returns the preferences file location, resolved by ConfigBaseDir.

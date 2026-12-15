@@ -23,7 +23,7 @@ func claimMusicOwner(a *App, owner, active *courtTab) {
 
 // TestOwnerMusicInputs pins the owner tab's per-server (master, music) governing the one stream when it is a different
 // tab with a profile; otherwise the active tab's levels apply. The owner is a tab, so a second tab on the same server
-// is distinct (J2).
+// is distinct.
 func TestOwnerMusicInputs(t *testing.T) {
 	const activeKey = "wss://active:2096"
 	const ownerKey = "wss://owner:2096"

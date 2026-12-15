@@ -1,6 +1,6 @@
 package ui
 
-// THE EDITOR'S PANEL FENCE (v1.90.0 W7b) — docs/wip/THEME-EDITOR-DESIGN.md §3.1.
+// THE EDITOR'S PANEL FENCE.
 //
 // THE DEFECT THESE GATES CLOSE. The Fonts panel shipped with NO input fence at all.
 // editorFontPanelRect centres it INSIDE editorCanvasRect, and editorCanvasInput gates
@@ -79,7 +79,7 @@ func TestAnOpenPanelFencesTheCanvasUnderIt(t *testing.T) {
 // TREATMENT so it cannot pass by missing its target.
 //
 // Phase 1 (panel closed) proves the click really lands on the eye toggle. Phase 2 (panel
-// open) proves the same click is dead. Design §3.1 fences the whole surface behind a
+// open) proves the same click is dead. The fence covers the whole surface behind a
 // panel, not merely the pixels it covers, which is why this holds at 1280 px where the
 // panel and the rails do not overlap.
 func TestAnOpenPanelFencesTheRailsBehindIt(t *testing.T) {

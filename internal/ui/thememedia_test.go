@@ -1,6 +1,6 @@
 package ui
 
-// Gates for the PRODUCER side of the theme-media tier (v1.90.0 W4 — design §Q2).
+// Gates for the PRODUCER side of the theme-media tier.
 //
 // internal/render's own gates prove the store's ceiling holds. These two prove the
 // things only the producer can get wrong: that hitting the ceiling leaves the user
@@ -36,8 +36,7 @@ func writeThemeMediaFile(t *testing.T, dir, name string) {
 	}
 }
 
-// TestOverBudgetElementIsCreatedNotDropped is design §Q2's "the UX never
-// dead-ends", as a gate.
+// TestOverBudgetElementIsCreatedNotDropped pins "the UX never dead-ends", as a gate.
 //
 // Three behaviours, and every one of them is a decision that could plausibly have
 // gone the other way:

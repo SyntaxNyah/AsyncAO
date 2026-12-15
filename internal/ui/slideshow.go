@@ -41,14 +41,17 @@ func (a *App) updateSlideshow(phase courtroom.MessagePhase) {
 // renderScene returns the scene to draw: the replay, the live scene, or a copy with the rotating background and no
 // desk.
 // The copy lives in slideScene so taking its address adds no per-frame allocation.
-func (a *App) renderScene() *scene.Scene {
+func (a *App) renderScene() *scene.Scene { return a.renderSceneFor(a.activeState()) }
+
+// renderSceneFor is renderScene for a pass that already resolved its state.
+func (a *App) renderSceneFor(st *sessionState) *scene.Scene {
 	if a.replaying && a.replayRoom != nil { // M16: the stage shows the replay, not the live room
 		return &a.replayRoom.Scene
 	}
 	if a.slideBG == "" {
-		return &a.activeState().room.Scene
+		return &st.room.Scene
 	}
-	a.slideScene = a.activeState().room.Scene // shallow copy: slices shared, render is read-only
+	a.slideScene = st.room.Scene // shallow copy: slices shared, render is read-only
 	a.slideScene.BackgroundBase = a.slideBG
 	a.slideScene.ShowDesk = false
 	return &a.slideScene

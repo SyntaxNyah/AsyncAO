@@ -21,10 +21,52 @@ type reconnectDialResult struct {
 	err  error
 }
 
+// watchPinnedConnectionDrop closes the pinned pane and tells the player which server dropped and why as soon as its
+// connection leaves Live, including while it is only reconnecting (auto-reconnect on).
+func (a *App) watchPinnedConnectionDrop() {
+	t := a.splitTab
+	if t == nil || t.state == nil || t.state.conn == nil {
+		return
+	}
+	st := t.state.conn.Status()
+	if st.Phase != connection.Reconnecting {
+		return
+	}
+	reason := st.Text
+	if reason == "" {
+		reason = "connection lost"
+	}
+	a.jukeWarn("Pinned server " + t.state.serverName + " disconnected: " + reason)
+	a.clearSplit()
+}
+
+// anyConnectionOpen reports whether the active session or any tab has a connection that could need reconnect work.
+func (a *App) anyConnectionOpen() bool {
+	if len(a.tabs) == 0 {
+		return a.activeState().conn != nil // the common tab-less test/lobby case: no loop to walk
+	}
+	if a.activeState().conn != nil {
+		return true
+	}
+	for _, t := range a.tabs {
+		if t != nil && t.state != nil && t.state.conn != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // pollConnectionReconnects is the reconnect pump, called from both Frame and Background. The tab set decides which
 // connections are due; finished retry dials are landed first, then an off-thread dial starts for each due connection.
 func (a *App) pollConnectionReconnects() {
+	if len(a.reconnectDials) == 0 && len(a.tabs) == 0 && a.splitTab == nil && a.activeState().conn == nil {
+		return // nothing connected and nothing retrying: the idle pass touches no tab machinery
+	}
+	a.watchPinnedConnectionDrop()
 	a.drainReconnectDials()
+	if len(a.reconnectDials) == 0 && !a.anyConnectionOpen() {
+		return // nothing to retry: keep the idle/Background path free of tab-set syncing
+	}
 	set := a.syncTabSet()
 	set.Pump(a.now(), func(c *connection.Connection) {
 		first, _ := a.findTab(c, connection.FirstPlayerID)
@@ -137,8 +179,13 @@ func (a *App) onConnectionReconnected(c *connection.Connection) {
 		c.Close()
 		return
 	}
-	if sock := c.Socket(); sock != nil {
-		sock.SetNotify(PushWake)
+	c.SetNotify(PushWake)
+	if a.autoDropConn == c {
+		// the automatic retry landed; the frozen-courtroom drop dialog has done its job.
+		a.autoDropConn = nil
+		if scr := a.activeScreen(); scr.disconnectDlg.open {
+			scr.disconnectDlg = disconnectDialog{}
+		}
 	}
 	oldChar := sessionCharName(s)
 	sess := courtroom.NewSession(a.senderFor(c, connection.FirstPlayerID), c.HDID())
@@ -186,7 +233,7 @@ func (a *App) onTabHandshakeReady(s *sessionState, behind *courtTab) {
 		if name == "" && c != nil {
 			name = c.Name()
 		}
-		a.logTabLine(s, behind, "Reconnected to "+name+".")
+		a.logTabLine(s, behind, "Reconnected to "+name+".", a.tabRulesFor(s))
 		if s.reconnectChar != "" {
 			for i := range s.sess.Chars {
 				if s.sess.Chars[i].Name == s.reconnectChar {
@@ -204,6 +251,16 @@ func (a *App) onTabHandshakeReady(s *sessionState, behind *courtTab) {
 	}
 	if c.TakeLoginReplay() {
 		a.replayAutoLoginFor(s)
+	}
+	// a restored tab asks the server for its added players again, in the old order, once the first player is back.
+	if n := s.restoreAddedPlayers; n > 0 {
+		s.restoreAddedPlayers = 0
+		for range n {
+			if err := c.AddPlayer(connection.FirstPlayerID); err != nil {
+				a.pushDebug("restore added player: " + err.Error())
+				break
+			}
+		}
 	}
 }
 

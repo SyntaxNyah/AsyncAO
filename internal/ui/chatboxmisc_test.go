@@ -2,7 +2,7 @@ package ui
 
 // THE CHATBOX LADDER, AND THE RUNG THAT IS NOT THERE YET (v1.90.0 W9).
 //
-// Design §W8 scoped "FindAssetMisc wired into the chatbox ladder" and named this
+// The scope was "FindAssetMisc wired into the chatbox ladder", which named this
 // gate. W9 DEFERS the wiring — the reason is written at themeImageStems, and it
 // is that a per-character chatbox is a per-SPEAKER asset tier with its own cap and
 // lifetime, not a rung on a table whose whole contract is "one per theme, pinned".
@@ -30,7 +30,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
-// TestChatboxLadderOrderIsUnchangedWithMisc is the §W8 gate name, kept honest
+// TestChatboxLadderOrderIsUnchangedWithMisc is the gate name, kept honest
 // about what it can and cannot assert today.
 func TestChatboxLadderOrderIsUnchangedWithMisc(t *testing.T) {
 	stems := themeImageStems()[themeStemChatbox]

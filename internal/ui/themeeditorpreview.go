@@ -134,7 +134,7 @@ func (a *App) enterEditorPreview() {
 	// The scrollback and first beats use the real append and event path, with the demo session installed.
 	saved := a.beginEditorPreviewPass()
 	for _, e := range editorPreviewLog {
-		a.pushIC(a.activeState(), e.line, 0, false, -1, e.speaker)
+		a.pushIC(a.activeState(), e.line, 0, e.speaker)
 	}
 	a.endEditorPreviewPass(saved)
 	a.startEditorPreviewBeat()
@@ -259,6 +259,7 @@ func (a *App) beginEditorPreviewPass() editorPreviewSaved {
 		prevPinne: a.pinnedPass,
 	}
 	saved.in = a.snapshotInput()
+	a.passScreen = nil // a fresh preview session starts with fresh view state
 	a.passState = a.te.preview.state
 	a.pane = a.te.preview.pane
 	if a.te.preview.pane != nil {

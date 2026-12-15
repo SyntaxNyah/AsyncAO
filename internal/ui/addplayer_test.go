@@ -130,7 +130,7 @@ func TestASecondPlayerGetsItsOwnTab(t *testing.T) {
 	}
 }
 
-// TestClosingTabNames pins RJ6's confirmation wording: closing the first player's tab names the added-player tabs
+// TestClosingTabNames pins the confirmation wording: closing the first player's tab names the added-player tabs
 // that close with it, by character when picked and by player number before that; an added player closes alone.
 func TestClosingTabNames(t *testing.T) {
 	shared := &connection.Connection{}
@@ -234,13 +234,10 @@ func TestDisconnectAddedPlayerLeavesSharedConnectionAlive(t *testing.T) {
 	if len(a.tabs) != 1 || a.tabs[0] != firstTab || firstTab.dead {
 		t.Fatalf("first player's tab changed or died: %d tabs, dead=%v", len(a.tabs), firstTab.dead)
 	}
-	if a.activeState().conn != nil {
-		t.Error("active conn must clear after Disconnect")
-	}
-	// The first player's parked tab can come back and still talks over the same live socket.
-	a.activateTab(0)
-	if a.activeState().conn != conn || a.activeState().playerID != connection.FirstPlayerID {
-		t.Fatalf("reactivated first tab points at conn=%p player=%d", a.activeState().conn, a.activeState().playerID)
+	// closing the active added-player tab returns to the first player's tab, which still talks over the same
+	// live socket.
+	if a.activeTab != 0 || a.activeState().conn != conn || a.activeState().playerID != connection.FirstPlayerID {
+		t.Fatalf("after closing the added-player tab: active=%d conn=%p player=%d", a.activeTab, a.activeState().conn, a.activeState().playerID)
 	}
 	a.activeState().sess.SendOOC("me", "still here")
 	awaitFrame(t, got, "CT#me#still here#%")

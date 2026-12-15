@@ -150,7 +150,7 @@ func TestNewInspectorFieldsAreAddressableAndNamed(t *testing.T) {
 		editFieldKind:       "an element that cannot change kind has to be deleted and re-made",
 		editFieldGenParams:  "a generator with no reachable parameters is one preset",
 		editFieldSlice:      "9-slice insets are unreachable from any other surface",
-		editFieldNoDecimate: "design §3.3 requires the inspector to explain decimation",
+		editFieldNoDecimate: "the inspector must explain decimation",
 	}
 	reached := map[editField]bool{}
 	for k := theme.ElementKind(0); k < theme.ElementKindCount; k++ {
@@ -307,7 +307,7 @@ func TestGenParamsRowUsesTheFormatsOwnParser(t *testing.T) {
 		t.Error("a gen_params string past the cap changed the model — the cap must refuse, not truncate")
 	}
 	if !strings.Contains(a.te.status, itoa(theme.GenParamCap)) {
-		t.Errorf("the refusal chip is %q — design §3.3 requires it to name the limit (%d)",
+		t.Errorf("the refusal chip is %q — it must name the limit (%d)",
 			a.te.status, theme.GenParamCap)
 	}
 }
@@ -565,7 +565,7 @@ func TestFontFamilyAddRemoveAndCapRefusal(t *testing.T) {
 		t.Errorf("the cap evicted rather than refused: %d families remain", len(doc.side.Fonts))
 	}
 	if a.te.status == "" {
-		t.Error("a cap refusal said nothing — design §3.3 forbids a silent one")
+		t.Error("a cap refusal said nothing — a refusal must not be silent")
 	}
 }
 
@@ -621,8 +621,8 @@ func drainThemeApply(t *testing.T, a *App, gen uint64) {
 	t.Fatalf("the theme apply at gen %d never published", gen)
 }
 
-// TestSavingGeometryDoesNotRestartTheTheme is design §"Live preview, no Apply button"
-// made mechanical: applyThemeAsync runs for media/font import and theme switch, and for
+// TestSavingGeometryDoesNotRestartTheTheme pins live preview with no Apply button:
+// applyThemeAsync runs for media/font import and theme switch, and for
 // nothing else.
 //
 // THE DEFECT IT CLOSES. landEditorSave kicked an apply on EVERY successful save. An

@@ -198,6 +198,9 @@ type App struct {
 	// deliberateClose marks the current teardown as user-initiated so the drop paths suppress auto-reconnect;
 	// cleared on a fresh connect.
 	deliberateClose bool
+	// autoDropConn is the connection whose active tab is frozen under the disconnect dialog while the connection
+	// retries automatically; nil when no auto-drop dialog is showing.
+	autoDropConn *connection.Connection
 	// pendingSessionCarry is the log content captured at a teardown that expects to return, reapplied by connectWith
 	// only on the same server. It must outlive resetSessionState, so it lives here.
 	// pendingSessionCarryKey is the dialled serverKey it came from; nil and "" together mean nothing pending.
@@ -216,9 +219,42 @@ type App struct {
 
 	// --- per-tab session state ---
 	// appState serves a session that has no tab yet (lobby/tests); passState is the explicit state for a pinned or
-	// editor preview draw pass. Otherwise activeState() resolves the active tab's own state.
-	appState  *sessionState
-	passState *sessionState
+	// editor preview draw pass. Otherwise activeState() resolves the active tab's own state. A pass over a tab's
+	// state finds that tab's screen; a pass over a session with no tab (editor preview) uses passScreen.
+	appState   *sessionState
+	passState  *sessionState
+	passScreen *tabScreen
+
+	// --- app-wide view state (one value across tabs: the local timer, key-bind caches, hotkey sheet, overlays and
+	// the settings helpers; the state-ownership table in internal/tabs/README.md lists them as app-wide) ---
+	showTimer            bool
+	timerEndAt           time.Time
+	timerPausedLeft      time.Duration
+	timerSetSec          int
+	timerRepeat          bool
+	timerSeeded          bool
+	timerChips           []string
+	timerLabels          [courtroom.TimerCount]string
+	timerLabelSecs       [courtroom.TimerCount]int
+	hkCache              []hkEntry
+	hkCapture            string
+	showHotkeys          bool
+	showJukebox          bool
+	showReset            bool
+	showPowerUser        bool
+	powerNukeArm         bool
+	partEditSlot         int
+	partHexBuf           string
+	stylePresetBindFor   string
+	stylePresetNameInput string
+	icPhraseBindFor      string
+	icPhraseKeys         map[string]string
+	shownameBindFor      string
+	shownameKeys         map[string]string
+	shownameKeysRev      map[string]string
+	glitchHexA           string
+	glitchHexB           string
+	pendingCloseTab      *courtTab
 
 	// --- the last drawn frame: one window, whichever tab's state a pass points at ---
 	// lastInputAt is the most recent SDL input event (frame pacing holds full rate after it).
@@ -343,8 +379,6 @@ type App struct {
 	warnLine string
 	warnAt   time.Time
 
-	loginAt time.Time // when a login flow last fired; a brief callword grace so the server's login replies don't self-ping
-
 	// Debug overlay: deliberately client-global, unlike the per-tab transcripts. Most entries have no tab, and
 	// splitting it would hide a background tab's drop. Memory-only.
 	debugLog   []debugEntry // ring of stamped failure rows, debugLogCap max (see pushDebugAt)
@@ -428,6 +462,12 @@ type App struct {
 	// Multi-server tabs: tabs holds parked sessions, the active one lives in sessionState. activeTab -1 = lobby.
 	tabs      []*courtTab
 	activeTab int
+	// tabHistory holds the tabs that were active before, newest last, so closing the active tab returns to the one
+	// before it; bounded by tabs.MaxTabs.
+	tabHistory []*courtTab
+	// tabRects is the reused strip-layout buffer, so drawing the tab strip allocates nothing; bounded by the tab
+	// limit.
+	tabRects []sdl.Rect
 	// tabSet is the ordered tab set/music policy over the same courtTabs, synced before per-frame use; tabRefs is
 	// its reused per-sync view buffer.
 	tabSet    *tabs.Set
@@ -435,9 +475,11 @@ type App struct {
 	nextTabID tab.ID
 	// autoConnectPending fires auto-connect-to-last-server once, on the first frame.
 	autoConnectPending bool
-	// screens is per-tab view state, capped by tabs.MaxTabs; screenFallback serves callers past the cap.
+	// screens is per-tab view state, capped by tabs.MaxTabs; screenFallback serves callers past the cap. The tab-less
+	// screen (ID 0) is noTabScreen, kept out of the map so the no-tab pass costs a nil check.
 	screens        map[tab.ID]*tabScreen
 	screenFallback *tabScreen
+	noTabScreen    *tabScreen
 	// pendingRefusedTab is an active added-player tab whose reconnect request the server refused; the dispatch pass
 	// settles it once the packets are drained so the tab stays as a dead background chip.
 	pendingRefusedTab *courtTab
@@ -532,6 +574,11 @@ type App struct {
 
 	// lastOSToast rate-limits OS desktop toasts (osToastMinInterval).
 	lastOSToast time.Time
+	// alertModcallAudible / alertURLs describe one delivered alert packet: whether the active tab's screen half did
+	// NOT already play the mod-call sound/flash (so the sink must, for a background-only connection), and the
+	// originating tab's asset URLs for the theme sound file.
+	alertModcallAudible bool
+	alertURLs           courtroom.URLBuilder
 
 	// lastModSFX debounces mod-command sounds per render.ModAction, collapsing the actor confirm plus area broadcast.
 	lastModSFX [3]time.Time
@@ -939,16 +986,7 @@ type App struct {
 
 	// showQuitConfirm means the "Quit AsyncAO?" dialog is up; skipped when QuitConfirmSkip is set.
 	showQuitConfirm bool
-	// Group Chat panel, global. msgSel is the selected partner char name; msgInput is the compose buffer.
-	showMessages   bool
-	msgSel         string
-	msgSelGroup    uint32 // selected group id (0 = a DM is selected via msgSel)
-	msgGroupManage bool   // group view is showing the members / invite panel
-	msgInput       string
-	msgListScroll  int32
-	msgGroups      map[uint32]*msgGroup // client-side group chats (keyed by group id)
-	pendingInvites []groupInvite        // group invites awaiting Accept / Decline
-	msgIconAsk     map[string]time.Time // paced char-icon demands for the messaging surfaces (bounded)
+	msgIconAsk      map[string]time.Time // paced char-icon demands for the messaging surfaces (bounded)
 	// Remote-speaker char.ini metadata: URL-keyed, bounded cache plus async results. Per-server by key structure.
 	charMetaCache map[string]charMeta
 	charMetaRes   chan charMetaFetch
@@ -1459,8 +1497,11 @@ func (a *App) takeStalled() time.Duration {
 }
 
 // roomIsLive reports that the courtroom has the stage; under a replay, the maker, an export or a preview it stands still.
-func (a *App) roomIsLive() bool {
-	return a.activeState().room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen && !a.editorPreviewOn()
+func (a *App) roomIsLive() bool { return a.roomLive(a.activeState()) }
+
+// roomLive is roomIsLive for a pass that already resolved its state.
+func (a *App) roomLive(st *sessionState) bool {
+	return st.room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen && !a.editorPreviewOn()
 }
 
 // UntilPhaseEnd is how long the live courtroom needs no pass of the main loop for its message to go on in time.
@@ -1475,25 +1516,37 @@ func (a *App) UntilPhaseEnd() time.Duration {
 
 // advanceRoom advances the courtroom by dt, or keeps it silent. It comes before the pass reads the network: a message
 // that arrives now has not been typing for dt.
-func (a *App) advanceRoom(dt time.Duration) {
-	if a.roomIsLive() {
-		a.activeState().room.Update(dt)
-	} else if a.activeState().room != nil {
-		a.activeState().room.Silence()
+func (a *App) advanceRoom(dt time.Duration) { a.advanceRoomFor(a.activeState(), dt) }
+
+// advanceRoomFor is advanceRoom for a pass that already resolved its state.
+func (a *App) advanceRoomFor(st *sessionState, dt time.Duration) {
+	if a.roomLive(st) {
+		st.room.Update(dt)
+	} else if st.room != nil {
+		st.room.Silence()
 	}
 }
 
 // Background runs the per-frame work of a pass that draws nothing. The time counts for the stage as it was before this
 // pass: what a packet starts now has not been running for dt.
 func (a *App) Background(dt time.Duration) {
+	// Resolve the active state and screen once for the pass (D6): every use below would otherwise re-run the
+	// resolver, and this pass is the hottest idle path.
+	st, scr := a.activeState(), a.activeScreen()
 	a.undrawnTime += dt
-	if a.roomIsLive() {
-		a.activeState().room.Apply(a.d.Viewport.Update(&a.activeState().room.Scene, dt))
+	if a.roomLive(st) {
+		st.room.Apply(a.d.Viewport.Update(&st.room.Scene, dt))
 	}
 	// Restamp the frame clock: Frame is the only other place it is set, so minimizing would freeze every a.now()
 	// deadline, including reconnect backoff.
 	a.frameNow = time.Now()
-	a.advanceRoom(dt + a.takeStalled())
+	a.advanceRoomFor(st, dt+a.takeStalled())
+	// the pinned tab is a background tab that is on screen; it keeps running while the window is minimised.
+	if a.splitActive() {
+		a.splitRoom.Update(dt)
+		a.applySpriteOverridesTo(a.splitRoom)
+		a.splitRoom.Apply(a.splitPane.stage.Update(&a.splitRoom.Scene, dt))
+	}
 	a.pollDial()
 	a.pollConnectionReconnects()
 	a.dispatchConnection()
@@ -1508,15 +1561,15 @@ func (a *App) Background(dt time.Duration) {
 	a.pollCharINI()    // drain the async char.ini result here too, so the emote list appears at idle=0 (a skipped courtroom frame never reaches the draw-time poll)
 	a.pollLogBrowser() // same for the log browser's off-thread scope load (session list + log area) — else it stays blank at idle=0 until cursor motion
 	a.pollUpdate()     // and the self-update result — else "Downloading…" never flips to "Restart to apply" at idle=0 until cursor motion
-	if a.activeState().room != nil {
+	if st.room != nil {
 		// Re-derive the duck here too, or a message finishing while minimized leaves music quiet until restore.
-		a.rederiveMessageDuck()
-		a.noteOverlayStart()
+		a.rederiveMessageDuckFor(st, scr)
+		a.noteOverlayStartFor(st)
 	}
 	a.d.Pump.Frame()
 	// After the upload pump, so the touch wins recency over this tick's upload burst, as on a drawn frame.
-	a.keepActiveAssetsWarm()
-	a.keepSceneAssetsWarm() // the un-drawn stage must survive the burst too
+	a.keepActiveAssetsWarmFor(st, scr)
+	a.keepSceneAssetsWarmFor(st) // the un-drawn stage must survive the burst too
 	a.d.Store.DrainDestroyQueue()
 	a.ctx.Ren.Submit() // no Present follows, which would free the graphics memory of what was dropped
 }
@@ -1524,8 +1577,11 @@ func (a *App) Background(dt time.Duration) {
 // noteOverlayStart wakes the renderer the moment a screen effect is triggered while nothing is drawn.
 // Pacing is discovered at draw sites, so a parked event-driven loop would otherwise sleep out its idle period (forever
 // at idle=off). Scene.Overlay.Gen bumps on every trigger, including a repeat of the same effect, which Base would miss.
-func (a *App) noteOverlayStart() {
-	if gen := a.activeState().room.Scene.Overlay.Gen; gen != a.drawnOverlayGen {
+func (a *App) noteOverlayStart() { a.noteOverlayStartFor(a.activeState()) }
+
+// noteOverlayStartFor is noteOverlayStart for a pass that already resolved its state.
+func (a *App) noteOverlayStartFor(st *sessionState) {
+	if gen := st.room.Scene.Overlay.Gen; gen != a.drawnOverlayGen {
 		a.drawnOverlayGen = gen
 		a.Scheduler.Invalidate(reasonDamage)
 	}
@@ -1534,35 +1590,45 @@ func (a *App) noteOverlayStart() {
 // rederiveMessageDuck dips music to duckMusicPercent while a message is on stage, touching volumes only when the state
 // flips. Callers must hold a.activeState().room != nil. Shared by Frame and Background so a message ending while minimized can't
 // stick.
-func (a *App) rederiveMessageDuck() {
-	p := a.activeState().room.Phase()
+func (a *App) rederiveMessageDuck() { a.rederiveMessageDuckFor(a.activeState(), a.activeScreen()) }
+
+// rederiveMessageDuckFor is rederiveMessageDuck for a pass that already resolved its state and screen.
+func (a *App) rederiveMessageDuckFor(st *sessionState, scr *tabScreen) {
+	p := st.room.Phase()
 	wantDuck := p != courtroom.PhaseIdle && p != courtroom.PhaseLinger && a.d.Prefs.Load().MusicDuckingOn
-	if wantDuck != a.activeScreen().musicDucked {
-		a.activeScreen().musicDucked = wantDuck
+	if wantDuck != scr.musicDucked {
+		scr.musicDucked = wantDuck
 		a.applyAudioVolumes()
 	}
 }
 
 // keepActiveAssetsWarm keeps the selected emote's buttons and the char icon in T1 while minimized, when no render
 // touches them. Background-only: the URL build and map ops would break the 0-alloc render path.
-func (a *App) keepActiveAssetsWarm() {
-	if a.activeState().room == nil || a.activeState().sess == nil {
+func (a *App) keepActiveAssetsWarm() { a.keepActiveAssetsWarmFor(a.activeState(), a.activeScreen()) }
+
+// keepActiveAssetsWarmFor is keepActiveAssetsWarm for a pass that already resolved its state and screen.
+func (a *App) keepActiveAssetsWarmFor(st *sessionState, scr *tabScreen) {
+	if st.room == nil || st.sess == nil {
 		return
 	}
-	me := a.activeCharName()
+	d := st.draftRef()
+	me := d.Iniswap
+	if me == "" && st.sess.MyCharID >= 0 && st.sess.MyCharID < len(st.sess.Chars) {
+		me = st.sess.Chars[st.sess.MyCharID].Name
+	}
 	if me == "" {
 		return
 	}
 	// A new character or emote warms different bases, so the per-base request counters start over.
-	if me != a.activeState().activeWarmChar || a.draftRef().EmoteIdx != a.activeState().activeWarmIdx {
-		a.activeState().activeWarmChar, a.activeState().activeWarmIdx = me, a.draftRef().EmoteIdx
-		clear(a.activeState().activeWarmDemands)
+	if me != st.activeWarmChar || d.EmoteIdx != st.activeWarmIdx {
+		st.activeWarmChar, st.activeWarmIdx = me, d.EmoteIdx
+		clear(st.activeWarmDemands)
 	}
-	if a.draftRef().EmoteIdx >= 0 && a.draftRef().EmoteIdx < len(a.activeScreen().emotes) {
-		a.warmBase(a.activeState().urls.EmoteButton(me, a.draftRef().EmoteIdx+1, true), assets.AssetTypeEmoteButton)  // selected "on" image
-		a.warmBase(a.activeState().urls.EmoteButton(me, a.draftRef().EmoteIdx+1, false), assets.AssetTypeEmoteButton) // "off" fallback
+	if d.EmoteIdx >= 0 && d.EmoteIdx < len(scr.emotes) {
+		a.warmBaseFor(st, st.urls.EmoteButton(me, d.EmoteIdx+1, true), assets.AssetTypeEmoteButton)  // selected "on" image
+		a.warmBaseFor(st, st.urls.EmoteButton(me, d.EmoteIdx+1, false), assets.AssetTypeEmoteButton) // "off" fallback
 	}
-	a.warmBase(a.activeState().urls.CharIcon(me), assets.AssetTypeCharIcon)
+	a.warmBaseFor(st, st.urls.CharIcon(me), assets.AssetTypeCharIcon)
 }
 
 // The scene-heal futility budget, shared by keepSceneAssetsWarm, healScenery and keepActiveAssetsWarm. Two bounds,
@@ -1588,63 +1654,73 @@ type sceneHealState struct {
 
 // sceneHealAllowed checks and counts one live-scene re-request against the shared budget. healScenery and
 // keepSceneAssetsWarm share it because they heal the same bases and either alone could sustain the churn.
-func (a *App) sceneHealAllowed(base string) bool {
-	st := a.activeState().sceneWarmDemands[base]
-	if st.seenResident {
+func (a *App) sceneHealAllowed(base string) bool { return a.sceneHealAllowedFor(a.activeState(), base) }
+
+// sceneHealAllowedFor is sceneHealAllowed for a pass that already resolved its state.
+func (a *App) sceneHealAllowedFor(ss *sessionState, base string) bool {
+	h := ss.sceneWarmDemands[base]
+	if h.seenResident {
 		// It landed since the last request and is missing again: a real eviction cycle.
 		// A set seenResident implies a prior write, so the map exists.
-		st.churns++
-		st.asks = 0
-		st.seenResident = false
-		a.activeState().sceneWarmDemands[base] = st
+		h.churns++
+		h.asks = 0
+		h.seenResident = false
+		ss.sceneWarmDemands[base] = h
 	}
 	// Exactly warmMaxHealChurns cycles get a heal; warmMaxHealAsks requests may run without a landing between.
-	if st.churns > warmMaxHealChurns || st.asks >= warmMaxHealAsks {
+	if h.churns > warmMaxHealChurns || h.asks >= warmMaxHealAsks {
 		return false
 	}
-	st.asks++
-	if a.activeState().sceneWarmDemands == nil {
-		a.activeState().sceneWarmDemands = make(map[string]sceneHealState) // bounded: scene bases only, reset per scene
+	h.asks++
+	if ss.sceneWarmDemands == nil {
+		ss.sceneWarmDemands = make(map[string]sceneHealState) // bounded: scene bases only, reset per scene
 	}
-	a.activeState().sceneWarmDemands[base] = st
+	ss.sceneWarmDemands[base] = h
 	return true
 }
 
 // markSceneResident records that a requested base is resident, resetting the asks bound and arming the churn bound.
 // Writes nothing for bases never requested or already marked.
-func (a *App) markSceneResident(base string) {
-	st, ok := a.activeState().sceneWarmDemands[base]
-	if !ok || (st.seenResident && st.asks == 0) {
+func (a *App) markSceneResident(base string) { a.markSceneResidentFor(a.activeState(), base) }
+
+// markSceneResidentFor is markSceneResident for a pass that already resolved its state.
+func (a *App) markSceneResidentFor(ss *sessionState, base string) {
+	h, ok := ss.sceneWarmDemands[base]
+	if !ok || (h.seenResident && h.asks == 0) {
 		return
 	}
-	st.seenResident = true
-	st.asks = 0
-	a.activeState().sceneWarmDemands[base] = st
+	h.seenResident = true
+	h.asks = 0
+	ss.sceneWarmDemands[base] = h
 }
 
 // warmBase keeps base resident across a minimized upload burst: touch it if in T1, else re-request, since a Get can't
 // bring back an evicted page. A plain asks bound suffices: buttons and icons live in the small-UI shield tier where
 // eviction cycling can't happen, so the only futile case is a permanent 404.
 func (a *App) warmBase(base string, t assets.AssetType) {
+	a.warmBaseFor(a.activeState(), base, t)
+}
+
+func (a *App) warmBaseFor(st *sessionState, base string, t assets.AssetType) {
 	if base == "" {
 		return
 	}
 	if a.d.Store.Contains(base) {
 		a.d.Store.Get(base)
-		if len(a.activeState().activeWarmDemands) != 0 {
-			delete(a.activeState().activeWarmDemands, base) // it landed: re-arm the heal budget
+		if len(st.activeWarmDemands) != 0 {
+			delete(st.activeWarmDemands, base) // it landed: re-arm the heal budget
 		}
 		return
 	}
-	if time.Since(a.activeState().activeWarmLastDemand) < sceneWarmRedemandEvery ||
-		a.activeState().activeWarmDemands[base] >= warmMaxHealAsks {
+	if time.Since(st.activeWarmLastDemand) < sceneWarmRedemandEvery ||
+		st.activeWarmDemands[base] >= warmMaxHealAsks {
 		return
 	}
-	if a.activeState().activeWarmDemands == nil {
-		a.activeState().activeWarmDemands = make(map[string]int) // ≤3 keys: the two button spellings + the icon
+	if st.activeWarmDemands == nil {
+		st.activeWarmDemands = make(map[string]int) // ≤3 keys: the two button spellings + the icon
 	}
-	a.activeState().activeWarmDemands[base]++
-	a.activeState().activeWarmLastDemand = time.Now()
+	st.activeWarmDemands[base]++
+	st.activeWarmLastDemand = time.Now()
 	a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0)
 }
 
@@ -1655,29 +1731,32 @@ const sceneWarmRedemandEvery = 250 * time.Millisecond
 // keepSceneAssetsWarm touches the live stage's textures to the MRU end every tick: resolve() only re-Gets on a store
 // generation change, so after a stable stretch one upload burst could evict the picture on screen.
 // Runs after Pump.Frame on both drawn and minimized paths, so recency beats this tick's burst.
-func (a *App) keepSceneAssetsWarm() {
-	if a.activeState().room == nil && !(a.replaying && a.replayRoom != nil) {
+func (a *App) keepSceneAssetsWarm() { a.keepSceneAssetsWarmFor(a.activeState()) }
+
+// keepSceneAssetsWarmFor is keepSceneAssetsWarm for a pass that already resolved its state.
+func (a *App) keepSceneAssetsWarmFor(st *sessionState) {
+	if st.room == nil && !(a.replaying && a.replayRoom != nil) {
 		return // no stage on screen (lobby) — nothing to pin
 	}
-	sc := a.renderScene()
+	sc := a.renderSceneFor(st)
 	// Reset the counters when a new message or room swaps the warm set, and on a new message with an unchanged set:
 	// begin() skips its HIGH prefetch for resident bases, so if evicted a moment later they would have no loader.
 	warmSet := [6]string{sc.BackgroundBase, sc.DeskBase,
 		sc.Speaker.Active, sc.Speaker.IdleBase, sc.Pair.Active, sc.ChatSkinBase}
-	if warmSet != a.activeState().sceneWarmSet {
-		a.activeState().sceneWarmSet = warmSet
-		clear(a.activeState().sceneWarmDemands)
+	if warmSet != st.sceneWarmSet {
+		st.sceneWarmSet = warmSet
+		clear(st.sceneWarmDemands)
 	}
-	if a.activeState().room != nil {
-		if p := a.activeState().room.Phase(); p != a.activeState().sceneWarmPhase {
-			if a.activeState().sceneWarmPhase == courtroom.PhaseIdle {
-				clear(a.activeState().sceneWarmDemands) // idle → ceremony: a new message began
+	if st.room != nil {
+		if p := st.room.Phase(); p != st.sceneWarmPhase {
+			if st.sceneWarmPhase == courtroom.PhaseIdle {
+				clear(st.sceneWarmDemands) // idle → ceremony: a new message began
 			}
-			a.activeState().sceneWarmPhase = p
+			st.sceneWarmPhase = p
 		}
 	}
 	now := time.Now()
-	throttleOpen := now.Sub(a.activeState().sceneWarmLastDemand) >= sceneWarmRedemandEvery
+	throttleOpen := now.Sub(st.sceneWarmLastDemand) >= sceneWarmRedemandEvery
 	demanded := false
 	warm := func(base string, t assets.AssetType) {
 		if base == "" {
@@ -1686,7 +1765,7 @@ func (a *App) keepSceneAssetsWarm() {
 		if a.d.Store.Contains(base) {
 			// Touch makes it the last to evict; a requested base being resident is also what resets the heal budget.
 			a.d.Store.Get(base)
-			a.markSceneResident(base)
+			a.markSceneResidentFor(st, base)
 			return
 		}
 		// A desk that 404'd conclusively can never become Contains and would re-request every tick. The courtroom's
@@ -1702,7 +1781,7 @@ func (a *App) keepSceneAssetsWarm() {
 		// must fire only on full chain exhaustion, or a sprite existing under only the bare or folder spelling flashes
 		// the placeholder. missChainFor keys on exact chain identity too. Others have no alternate spelling, so a plain
 		// Prefetch.
-		if throttleOpen && !demanded && a.sceneHealAllowed(base) {
+		if throttleOpen && !demanded && a.sceneHealAllowedFor(st, base) {
 			switch t {
 			case assets.AssetTypeCharSprite:
 				a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0, courtroom.SpriteHealAlts(base)...) // AssetType: CharSprite (folder + bare, so no spelling ever false-flags missing)
@@ -1712,7 +1791,7 @@ func (a *App) keepSceneAssetsWarm() {
 				a.d.Media.Get(assets.ChainKey(base, t), media.Now, 0)
 			}
 			demanded = true
-			a.activeState().sceneWarmLastDemand = now
+			st.sceneWarmLastDemand = now
 		}
 	}
 	warm(sc.BackgroundBase, assets.AssetTypeBackground)

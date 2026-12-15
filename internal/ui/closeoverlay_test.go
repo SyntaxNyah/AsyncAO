@@ -13,13 +13,13 @@ func TestCloseTopOverlay(t *testing.T) {
 	}
 
 	// A floating panel closes and reports true.
-	a.showMessages = true
-	if !a.closeTopOverlay() || a.showMessages {
-		t.Errorf("showMessages should close (closed=%v)", !a.showMessages)
+	a.activeScreen().showMessages = true
+	if !a.closeTopOverlay() || a.activeScreen().showMessages {
+		t.Errorf("showMessages should close (closed=%v)", !a.activeScreen().showMessages)
 	}
 
 	// Priority: a confirm modal closes before a floating panel.
-	a.showMessages = true
+	a.activeScreen().showMessages = true
 	a.activeScreen().banBoxKind = 1
 	if !a.closeTopOverlay() {
 		t.Fatal("should close the modal")
@@ -27,21 +27,21 @@ func TestCloseTopOverlay(t *testing.T) {
 	if a.activeScreen().banBoxKind != 0 {
 		t.Error("ban confirm should close before the panel")
 	}
-	if !a.showMessages {
+	if !a.activeScreen().showMessages {
 		t.Error("the panel must survive until the modal is gone")
 	}
-	if !a.closeTopOverlay() || a.showMessages {
+	if !a.closeTopOverlay() || a.activeScreen().showMessages {
 		t.Error("the next press should close the panel")
 	}
 
 	// A dropdown wins over everything.
-	a.showMessages = true
+	a.activeScreen().showMessages = true
 	a.ctx.ddOpen = "swatch"
 	a.closeTopOverlay()
 	if a.ctx.ddOpen != "" {
 		t.Error("an open dropdown should close first")
 	}
-	if !a.showMessages {
+	if !a.activeScreen().showMessages {
 		t.Error("the panel must survive while a dropdown was open")
 	}
 }
@@ -54,11 +54,11 @@ func TestCapturingKey(t *testing.T) {
 	if a.capturingKey() {
 		t.Fatal("fresh app should not be capturing a key (macroBind must default to -1)")
 	}
-	a.activeScreen().shownameBindFor = "Judge"
+	a.shownameBindFor = "Judge"
 	if !a.capturingKey() {
 		t.Error("an armed hotkey capture should report capturingKey")
 	}
-	a.activeScreen().shownameBindFor = ""
+	a.shownameBindFor = ""
 	a.macroBind = 0 // 0 = armed (slot 0)
 	if !a.capturingKey() {
 		t.Error("an armed macro capture should report capturingKey")

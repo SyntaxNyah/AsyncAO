@@ -46,7 +46,7 @@ func TestMetadataCapsDegradeAndStructuralCapsRefuse(t *testing.T) {
 		}
 		if !noteMentions(s, "credit") {
 			t.Errorf("nothing in the import report names the shortened key.\n"+
-				"Notes() = %q — design §3.3: name the offender, name the limit.", s.Notes())
+				"Notes() = %q — the rule is: name the offender, name the limit.", s.Notes())
 		}
 	})
 

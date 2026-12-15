@@ -191,7 +191,7 @@ func TestTheThumbnailShowsTheLayoutItIsFor(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// The attribution (§6.5 clause 7's user-visible half)
+// The attribution (the user-visible half)
 // ---------------------------------------------------------------------------
 
 // TestTheGallerySurfacesEveryShippedCredit is clause 7 read as a requirement on
@@ -242,7 +242,7 @@ func TestTheGallerySurfacesEveryShippedCredit(t *testing.T) {
 	a.drawThemeGallery(frameHarnessW, frameHarnessH)
 	if g.credit.style != "terminal" {
 		t.Fatalf("after a real gallery draw the panel's baked credit is for %q, want \"terminal\" — "+
-			"drawGalleryPreview never asks for the attribution, so §6.5 clause 7's statement is "+
+			"drawGalleryPreview never asks for the attribution, so the published statement is "+
 			"in the data and on nobody's screen", g.credit.style)
 	}
 }

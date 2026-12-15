@@ -26,14 +26,14 @@ type hkEntry struct {
 // invalidates the sheet's cached rows.
 func (a *App) consumeHotkeyCapture() {
 	c := a.ctx
-	if a.activeScreen().hkCapture == "" || c.keyPressed == 0 {
+	if a.hkCapture == "" || c.keyPressed == 0 {
 		return
 	}
 	if c.keyPressed != sdl.K_ESCAPE {
-		a.d.Prefs.SetHotkey(a.activeScreen().hkCapture, strings.ToLower(sdl.GetKeyName(c.keyPressed)))
-		a.activeScreen().hkCache = nil
+		a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.keyPressed)))
+		a.hkCache = nil
 	}
-	a.activeScreen().hkCapture = ""
+	a.hkCapture = ""
 	c.keyPressed = 0
 }
 
@@ -86,8 +86,8 @@ func (a *App) hotkeyCheatEntries() []hkEntry {
 	}
 
 	// The user-bound key namespaces fire on ALT+<key> (bareBindKey, qol.go) since plain letters go to the IC input.
-	out = appendKeyMapSection(out, "Showname keys", a.activeScreen().shownameKeys, "Showname: ")
-	out = appendKeyMapSection(out, "IC phrases", a.activeScreen().icPhraseKeys, "IC: ")
+	out = appendKeyMapSection(out, "Showname keys", a.shownameKeys, "Showname: ")
+	out = appendKeyMapSection(out, "IC phrases", a.icPhraseKeys, "IC: ")
 	return out
 }
 
@@ -113,6 +113,6 @@ func appendKeyMapSection(out []hkEntry, header string, binds map[string]string, 
 
 // openHotkeyCheatSheet shows the sheet and rebuilds its rows; the F1 toggle rebuilds the same way.
 func (a *App) openHotkeyCheatSheet() {
-	a.activeScreen().showHotkeys = true
-	a.activeScreen().hkCache = a.hotkeyCheatEntries()
+	a.showHotkeys = true
+	a.hkCache = a.hotkeyCheatEntries()
 }

@@ -13,7 +13,7 @@ import (
 
 // refreshICPhraseKeys re-reads the binds into the lookup cache, on connect and bind edits only.
 func (a *App) refreshICPhraseKeys() {
-	a.activeScreen().icPhraseKeys = a.d.Prefs.Load().ICPhraseBinds()
+	a.icPhraseKeys = a.d.Prefs.Load().ICPhraseBinds()
 }
 
 // handleICPhraseKeys sends the phrase bound to Alt+<key>, returning true when it consumed the key so character and
@@ -23,7 +23,7 @@ func (a *App) handleICPhraseKeys() bool {
 	if k == 0 {
 		return false
 	}
-	phrase, ok := a.activeScreen().icPhraseKeys[strings.ToLower(sdl.GetKeyName(k))]
+	phrase, ok := a.icPhraseKeys[strings.ToLower(sdl.GetKeyName(k))]
 	if !ok || a.activeState().sess == nil {
 		return false
 	}
@@ -45,21 +45,21 @@ func (a *App) sendICPhrase(phrase string) {
 
 // pollICPhraseBind completes an armed key capture; it runs every frame so it works while Settings is up.
 func (a *App) pollICPhraseBind() {
-	if a.activeScreen().icPhraseBindFor == "" {
+	if a.icPhraseBindFor == "" {
 		return
 	}
 	c := a.ctx
 	if c.escPressed {
-		a.activeScreen().icPhraseBindFor = ""
+		a.icPhraseBindFor = ""
 		return
 	}
 	if c.keyPressed == 0 {
 		return
 	}
 	key := strings.ToLower(sdl.GetKeyName(c.keyPressed))
-	a.d.Prefs.SetICPhraseKey(key, a.activeScreen().icPhraseBindFor)
-	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.activeScreen().icPhraseBindFor))
-	a.activeScreen().icPhraseBindFor = ""
+	a.d.Prefs.SetICPhraseKey(key, a.icPhraseBindFor)
+	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.icPhraseBindFor))
+	a.icPhraseBindFor = ""
 	a.refreshICPhraseKeys()
 }
 
@@ -88,12 +88,12 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 
 	settings.icPhrase, _ = c.TextField("icphrase", sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
 	keyLabel := "Bind key"
-	if a.activeScreen().icPhraseBindFor != "" {
+	if a.icPhraseBindFor != "" {
 		keyLabel = "press..."
 	}
 	if c.Button(sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
 		if p := strings.TrimSpace(settings.icPhrase); p != "" {
-			a.activeScreen().icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
+			a.icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
 			a.ctx.focusID = ""
 			settings.icPhrase = ""
 			settings.statusLine = "Press a key to bind that IC phrase (Esc cancels)."

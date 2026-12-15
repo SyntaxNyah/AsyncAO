@@ -396,7 +396,7 @@ func diskCacheBudgetLabel(mib int) string {
 
 func (a *App) drawSettings(w, h int32) {
 	c := a.ctx
-	if a.activeScreen().showReset { // factory-reset pop-up owns the screen + input this frame
+	if a.showReset { // factory-reset pop-up owns the screen + input this frame
 		a.drawResetConfirm(w, h)
 		return
 	}
@@ -975,10 +975,10 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			// Arm a capture (pollShownameBind binds the next key); right-click clears the bind.
 			bound := a.shownameKeyFor(name)
 			// bindChipLabel, not "Key: "+bound: this namespace fires on Alt+<key> (bareBindKey, qol.go).
-			keyLbl := bindChipLabel(bound, a.activeScreen().shownameBindFor == name, "press a key…", "Bind key")
+			keyLbl := bindChipLabel(bound, a.shownameBindFor == name, "press a key…", "Bind key")
 			kr := sdl.Rect{X: pad + 90, Y: y, W: 96, H: 18}
 			if c.Button(kr, keyLbl) {
-				a.activeScreen().shownameBindFor = name
+				a.shownameBindFor = name
 				c.focusID = "" // the capture owns the next keypress
 			}
 			if bound != "" && c.rightClicked && c.hovering(kr) {

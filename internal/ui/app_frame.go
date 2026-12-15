@@ -162,9 +162,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// Consumed so plain-key macro or character binds named "f1" can't double-fire.
 	if a.ctx.keyPressed == sdl.K_F1 {
-		if a.activeScreen().showHotkeys {
-			a.activeScreen().showHotkeys = false
-			a.activeScreen().hkCache = nil
+		if a.showHotkeys {
+			a.showHotkeys = false
+			a.hkCache = nil
 		} else {
 			a.openHotkeyCheatSheet() // (re)builds the rows so it reflects current bindings
 		}
@@ -397,7 +397,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 
 	// A blocking modal owns the pointer, so the screen behind draws click-proof. The notice box can show with no
 	// session, where a click on the lobby's Reconnect would reach the server that just banned you.
-	if a.activeScreen().confirmDisconnect || a.activeScreen().pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen || demoBrowser.open {
+	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen || demoBrowser.open {
 		a.ctx.fencePointer()
 	} else if a.hkSheetFencesPointer(winW, winH) {
 		// The kit has no z-aware input, so with the cursor on the sheet the screens draw pointer-blind.
@@ -503,9 +503,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// A dropdown belongs above the F3 graph, so this paints separately from the strip, replaying phase 1's decision.
 	a.drawMenuPanes()
-	if a.activeScreen().showHotkeys {
+	if a.showHotkeys {
 		// Restore the pointer for the sheet's own pass, except under a confirm modal, which owns it.
-		if !a.activeScreen().confirmDisconnect && a.activeScreen().pendingCloseTab == nil && a.tabRename == nil && a.activeScreen().hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.activeScreen().disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.activeScreen().evidDiscardConfirm && !a.activeScreen().evidServerPickerOpen && !demoBrowser.open {
+		if !a.activeScreen().confirmDisconnect && a.pendingCloseTab == nil && a.tabRename == nil && a.activeScreen().hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.activeScreen().disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.activeScreen().evidDiscardConfirm && !a.activeScreen().evidServerPickerOpen && !demoBrowser.open {
 			a.ctx.unfencePointer()
 		}
 		a.drawHotkeyCheatSheet(winW, winH)
@@ -513,7 +513,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// A found update shows a persistent chip and, the first time, the patch-notes modal.
 	a.drawUpdateAvailable(winW, winH)
 	// Restore the pointer for the modal's own buttons, then paint it over everything. One at a time.
-	if a.activeScreen().confirmDisconnect || a.activeScreen().pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
+	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
 		a.ctx.unfencePointer()
 		switch {
 		case a.makerExportPack > 0:
@@ -524,7 +524,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.drawDisconnectConfirm(winW, winH)
 		case a.tabRename != nil:
 			a.drawTabRename(winW, winH)
-		case a.activeScreen().pendingCloseTab != nil:
+		case a.pendingCloseTab != nil:
 			// Before default: a lone pending close must not fall into the hide-sprite branch.
 			a.drawCloseTabConfirm(winW, winH)
 		case a.activeScreen().evidDiscardConfirm:

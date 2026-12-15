@@ -79,7 +79,7 @@ func (a *App) putRoomOnScreen() {
 	// logical position instead of restarting.
 	if a.activeState().sess.MusicTrack != "" {
 		a.activeState().room.StreamMusic = a.d.Prefs.Load().MusicStreaming
-		a.activeState().room.Scene.MusicTrack = a.activeState().sess.MusicTrack
+		a.activeState().room.SetMusicTrackDisplay(a.activeState().sess.MusicTrack)
 	}
 	a.activeScreen().hpPrev = [2]int{a.activeState().sess.HPDef, a.activeState().sess.HPPro}
 }

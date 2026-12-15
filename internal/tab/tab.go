@@ -18,14 +18,7 @@ type Transcript interface {
 	WriteOOC(line string)
 }
 
-// ServerMemory stores per-server values keyed by the connection address, last write wins.
-type ServerMemory interface {
-	RememberServerBackground(address, background string)
-	RememberServerOrigin(address, origin string)
-	RememberServerVisit(address, name string, at time.Time)
-}
-
-// AlertRules is one snapshot of the preference rules Handle applies to a tab's packets.
+// AlertRules is one snapshot of the preference rules a tab logs and sends under.
 type AlertRules struct {
 	NotifyOnOOC     bool
 	CallwordsOOC    bool
@@ -40,16 +33,17 @@ type AlertRules struct {
 	Ignored         []string
 }
 
-// Deps are the dependencies injected into one tab; nil interfaces are no-ops and the zero Rules is neutral.
+// Deps are the dependencies injected into one tab; a nil Transcript drops transcript lines and the zero Rules is
+// neutral.
 type Deps struct {
 	Transcript Transcript
-	Memory     ServerMemory
 	Rules      AlertRules
 	Now        func() time.Time
 }
 
 // Tab is one player-tab: the players and session it stands for, its chip labels and the connection status copied
-// into it each pump.
+// into it each pump. Pointers to Logs, Draft and Prompts let the UI keep one value per tab and hand it to a send or
+// an event handler without copying.
 type Tab struct {
 	ID          ID
 	Name        string
@@ -65,24 +59,25 @@ type Tab struct {
 	Session  *courtroom.Session
 	Room     *courtroom.Courtroom
 	Status   connection.Status
-	Logs     Logs
-	Draft    Draft
-	Prompts  Prompts
+	Logs     *Logs
+	Draft    *Draft
+	Prompts  *Prompts
 	// Rules is the per-frame preference snapshot; New seeds it from Deps.
 	Rules AlertRules
 	// ReconnectPending makes the next ready handshake log the reconnected line and re-pick Draft.Char.
 	ReconnectPending bool
 
 	transcript Transcript
-	memory     ServerMemory
 	now        func() time.Time
 }
 
-// New returns a tab with its dependencies injected.
+// New returns a tab with its dependencies injected and its Logs, Draft and Prompts ready for use.
 func New(deps Deps) *Tab {
 	return &Tab{
+		Logs:       new(Logs),
+		Draft:      new(Draft),
+		Prompts:    new(Prompts),
 		transcript: deps.Transcript,
-		memory:     deps.Memory,
 		Rules:      deps.Rules,
 		now:        deps.Now,
 	}

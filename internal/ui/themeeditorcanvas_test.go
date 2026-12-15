@@ -40,7 +40,7 @@ const (
 )
 
 // editorCanvasElement is one authored element, ABSOLUTE in courtroom space, so its
-// rect is its geometry rather than a delta on an anchor (design §6.6 R1).
+// rect is its geometry rather than a delta on an anchor.
 func editorCanvasElement(id string, r theme.Rect) theme.Element {
 	el := editProbeElement()
 	el.ID = id
@@ -153,7 +153,7 @@ func driveDrag(a *App, x0, y0, x1, y1 int32) {
 // drivePreciseDrag is the same gesture with Shift held for the MOVES only.
 //
 // The split is the interaction's own: at PRESS time Shift means "add to the
-// selection" (§3.2), and during the drag it means "pixel-precise — bypass the grid
+// selection", and during the drag it means "pixel-precise — bypass the grid
 // and the magnet". A gate that held Shift over the press would never start a drag at
 // all. magnetBypassed reads SDL's own modifier state rather than the kit's snapshot,
 // which is why the modifier is set here and not on a.ctx.
@@ -258,8 +258,8 @@ func TestCanvasProbePutsElementsAheadOfWidgets(t *testing.T) {
 	}
 }
 
-// TestCanvasProbeSkipsHiddenElementsAndTheClientTabStrip pins the two refusals §3.2
-// states: a hidden element never hit-tests, and the server-tab strip is not part of
+// TestCanvasProbeSkipsHiddenElementsAndTheClientTabStrip pins two rules:
+// a hidden element never hit-tests, and the server-tab strip is not part of
 // any theme document.
 func TestCanvasProbeSkipsHiddenElementsAndTheClientTabStrip(t *testing.T) {
 	a, cleanup, tgts := stageEditorCanvas(t, [2]int{0, 0})
@@ -612,7 +612,7 @@ const editorHoldFrames = 5
 // second and every later frame of a widget gesture that holds still (i.e. every real
 // human drag) and every frame a drag sat against clampDesignRectToCanvas posted
 // "this slot rect was refused — a cap or a lock is in the way", which then stayed on
-// the rail for editStatusMs. That inverts design §3.3's own rule (name the offender,
+// the rail for editStatusMs. That inverts the rule (name the offender,
 // name the limit) into naming a limit that is not there, on the wave's headline
 // interaction.
 //
@@ -711,7 +711,7 @@ func TestAGenuineCapRefusalStillChips(t *testing.T) {
 	}
 	if a.te.status == "" {
 		t.Fatal("a genuine theme.OverrideCap refusal was silent — the edit did not land and nothing on " +
-			"screen says why, which is the bare \"failed\" design §3.3 forbids")
+			"screen says why, which the bare \"failed\" rule forbids")
 	}
 }
 
@@ -840,7 +840,7 @@ func TestSaveWritesTheSidecarThroughTheGuard(t *testing.T) {
 	}
 }
 
-// TestSaveRefusesAThemeThatIsNotYours is design §6 R3's guard: the highest-blast-
+// TestSaveRefusesAThemeThatIsNotYours is the save guard: the highest-blast-
 // radius risk in the whole feature is the editor writing into somebody else's
 // folder, and the refusal names the offender and offers the fix rather than failing
 // quietly.

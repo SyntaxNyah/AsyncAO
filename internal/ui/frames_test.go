@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
 
@@ -548,5 +549,27 @@ func TestPaceHelpers(t *testing.T) {
 	}
 	if b, off := rateBudget(4); b != 250*time.Millisecond || off {
 		t.Errorf("rateBudget(4) = (%v,%v), want (250ms,false)", b, off)
+	}
+}
+
+// the pinned tab is a background tab that is on screen, so its room keeps running while the window is minimised.
+func TestPinnedRoomAdvancesWhileMinimised(t *testing.T) {
+	a, cleanup := stageTwoTabs(t)
+	defer cleanup()
+	a.activateTab(1)
+	pinned := a.tabs[0]
+	a.pinToSplit(pinned)
+	deliverBehind(a, pinned, courtroom.Event{Kind: courtroom.EventMessage,
+		Message: &protocol.ChatMessage{CharName: "Edgeworth", Emote: "normal",
+			Message: "keep talking while minimised", EmoteMod: protocol.EmoteModIdle}})
+	if a.splitRoom == nil {
+		t.Fatal("setup: expected the pinned room")
+	}
+	before := a.splitRoom.Phase()
+	for range 20 {
+		a.Background(100 * time.Millisecond)
+	}
+	if after := a.splitRoom.Phase(); after == before {
+		t.Errorf("pinned room did not advance while minimised: phase stayed %v", before)
 	}
 }

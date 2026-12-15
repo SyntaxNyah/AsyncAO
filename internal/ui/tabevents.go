@@ -20,11 +20,12 @@ func (a *App) handleTabEvent(s *sessionState, behind *courtTab, ev courtroom.Eve
 // alerts drops alert requests (direct callers use handleTabEvent, which delivers its own).
 func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom.Event, alerts *tab.Alerts) (toRoom bool) {
 	ad := a.newTabEventAdapter(s, behind)
-	defer ad.commit()
 	front := behind == nil
 	if ad.t == nil {
 		return false
 	}
+	// The pinned tab is on screen, so like the active tab it counts no unread messages.
+	onScreen := front || behind == a.splitTab
 	rules := ad.t.Rules
 	switch ev.Kind {
 	case courtroom.EventReady:
@@ -42,7 +43,18 @@ func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom
 		}
 		return true
 	case courtroom.EventMessage:
-		return a.logTabMessage(ad, ev, alerts)
+		if !a.logTabMessage(ad, ev, alerts) {
+			return false
+		}
+		if ev.Message != nil {
+			a.noteEvidencePresentedFor(s, behind, onScreen, ev.Message)
+		}
+		return true
+	case courtroom.EventWTCE:
+		if behind != nil {
+			a.showWTCEForTab(s, behind, onScreen, ev.Text, ev.Int)
+		}
+		return true
 	case courtroom.EventOOC:
 		if rulesIgnored(rules, ev.Name) {
 			return false // #81: ignored player's OOC — drop it (the room ignores OOC, so this is a clean skip)
@@ -55,9 +67,17 @@ func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom
 			}
 			a.pushOOC(ev.Name+": "+ev.Text, ev.Name, ev.FromServer)
 		} else {
-			a.appendOOC(s, stripDisplayTail(ev.Name+": "+ev.Text, ev.Name), ev.Name, ev.FromServer)
+			// the same path the tab in front takes, against this tab's own logs, DM/group state (per-tab
+			// screen) and /gas echo window: point the pass at this tab for the call.
+			saved := a.passState
+			a.passState = s
+			if uid, sender, ok := courtroom.ParsePMSender(ev.Name); ok {
+				a.routeIncomingPM(uid, sender, ev.Text)
+			}
+			logged := a.pushOOC(ev.Name+": "+ev.Text, ev.Name, ev.FromServer)
+			a.passState = saved
 			// OOC doesn't bump unread by default because servers post auto-messages there. Opt in through Settings.
-			if rules.NotifyOnOOC {
+			if logged && rules.NotifyOnOOC && !onScreen {
 				behind.unread++
 			}
 		}
@@ -65,12 +85,12 @@ func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom
 		// names don't match can't swallow a later tab's mention.
 		if alerts != nil && rules.CallwordsOOC && !looksLikeAreaList(ev.Text) {
 			names := a.mentionNamesFor(ad.t)
-			if cw, ok := a.matchCallwordsRules(rules, ev.Text, names, isSelfName(ev.Name, names)); ok {
+			if cw, ok := a.matchCallwordsRules(s, rules, ev.Text, names, isSelfName(ev.Name, names)); ok {
 				alerts.RecordCallword(tab.CallwordAlert{Word: cw.Word, Mention: cw.Mention})
 			}
 		}
 	case courtroom.EventModcall:
-		a.logTabLine(s, behind, "[MOD CALL] "+ev.Text)
+		a.logTabLine(s, behind, "[MOD CALL] "+ev.Text, rules)
 		if alerts != nil {
 			alerts.RecordModcall(tab.ModcallAlert{
 				Notice:   ev.Text,
@@ -88,6 +108,7 @@ func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom
 			// branch so a plain /bg is unchanged.
 			scr := a.screenForTabState(s, behind)
 			scr.wtceName, scr.evShowImg = "", ""
+			s.pendingWTCE, s.pendingEvShowImg = "", ""
 		}
 	case courtroom.EventSetPos:
 		// SP, or a KFO-family area change's BN, which carries the pos and sends no SP: the server moved us.
@@ -113,28 +134,27 @@ func (a *App) handleTabEventWith(s *sessionState, behind *courtTab, ev courtroom
 		// AO2 surfaces auth transitions as CLIENT lines in the OOC log (on_authentication_state_received).
 		switch {
 		case ev.Int >= 1:
-			a.logTabLine(s, behind, "CLIENT: Logged in as a moderator.")
+			a.logTabLine(s, behind, "CLIENT: Logged in as a moderator.", rules)
 		case ev.Int == 0:
-			a.logTabLine(s, behind, "CLIENT: Login unsuccessful.")
+			a.logTabLine(s, behind, "CLIENT: Login unsuccessful.", rules)
 		default:
-			a.logTabLine(s, behind, "CLIENT: You were logged out.")
+			a.logTabLine(s, behind, "CLIENT: You were logged out.", rules)
 		}
 	case courtroom.EventCase:
-		a.logTabLine(s, behind, "[CASE] "+ev.Text)
+		a.logTabLine(s, behind, "[CASE] "+ev.Text, rules)
 	case courtroom.EventNotice:
-		a.logTabLine(s, behind, "[SERVER] "+ev.Text)
+		a.logTabLine(s, behind, "[SERVER] "+ev.Text, rules)
 	case courtroom.EventMuted:
 		if ev.Int == 1 {
-			a.logTabLine(s, behind, "[SERVER] You have been muted — you can't speak in-character.")
+			a.logTabLine(s, behind, "[SERVER] You have been muted — you can't speak in-character.", rules)
 		} else {
-			a.logTabLine(s, behind, "[SERVER] You have been unmuted.")
+			a.logTabLine(s, behind, "[SERVER] You have been unmuted.", rules)
 		}
 	case courtroom.EventDisconnect:
 		if !front {
-			// Detach the conn as well as latching dead: a dead tab that kept s.conn != nil was never reaped by
+			// Detach the conn as well as marking dead: a dead tab that kept s.conn != nil was never reaped by
 			// allocateTab and counted against the tab cap.
-			a.markBackgroundTabDead(behind, ev.Text) // "Kicked: …" / "Banned: …" — the dialog names it on activation
-			a.appendOOC(s, "SERVER: disconnected: "+ev.Text, "", false)
+			a.markBackgroundTabDead(behind, ev.Text) // "Kicked: …" / "Banned: …" — the dialog names it on activation, log line written there
 		}
 	}
 	return true
@@ -147,9 +167,10 @@ func (a *App) logTabMessage(ad *tabEventAdapter, ev courtroom.Event, alerts *tab
 	if m == nil {
 		return true
 	}
+	own := s.sess != nil && m.CharID == s.sess.MyCharID
 	// Our own message echoed back: the server accepted it, so now the input clears (see noteOwnICEcho). Above the
 	// ignore filter: it's our line.
-	if s.sess != nil && m.CharID == s.sess.MyCharID {
+	if own {
 		s.noteOwnICEcho()
 	}
 	if ignoreSpeakerRules(rules, m) {
@@ -159,14 +180,15 @@ func (a *App) logTabMessage(ad *tabEventAdapter, ev courtroom.Event, alerts *tab
 	// The log's name resolves through the same char.ini rung as the plate, on the tab's own server.
 	shownames := roomCharResolver{roomState{a: a, s: s}}
 	line, speaker, bodyRuneStart, styles := icLogEntry(m, force, shownames.IniShownameFor)
-	if a.pushICStyled(s, line, m.TextColor, false, -1, speaker, styles, bodyRuneStart) {
+	if a.pushICStyled(s, line, m.TextColor, speaker, styles, bodyRuneStart) {
 		// The speaker's position (wire Side) rides each entry for the pos filter; a message has a play-queue
 		// counterpart only on the tab in front, so ghost text (ghosttext.go) never hides background lines.
 		s.logsRef().SetLastICPosSpeech(icPos(m), behind == nil)
 	}
 	a.noteShowname(s, behind, m.CharName, m.Showname) // live-roster name cache
 	a.notePairPartner(s, behind, m)                   // #20: track each player's current pair
-	if behind != nil {
+	// unread counts IC messages from other players only, on tabs that are not on screen (the pinned tab is).
+	if behind != nil && behind != a.splitTab && !own {
 		behind.unread++
 	}
 	if rules.DetailedLog {
@@ -174,21 +196,24 @@ func (a *App) logTabMessage(ad *tabEventAdapter, ev courtroom.Event, alerts *tab
 	}
 	if alerts != nil {
 		names := a.mentionNamesFor(ad.t)
-		if cw, ok := a.matchCallwordsRules(rules, m.Message, names, isSelfName(m.CharName, names)); ok {
+		if cw, ok := a.matchCallwordsRules(s, rules, m.Message, names, isSelfName(m.CharName, names)); ok {
 			alerts.RecordCallword(tab.CallwordAlert{Word: cw.Word, Mention: cw.Mention})
 		}
 	}
 	return true
 }
 
-// logTabLine adds a system line to a tab's OOC log; a tab behind the screen counts it as unread.
-func (a *App) logTabLine(s *sessionState, behind *courtTab, line string) {
+// logTabLine adds a system line to a tab's OOC log; a tab behind the screen counts it as unread only when the
+// player opted into OOC notifications (the pinned tab is on screen and counts none).
+func (a *App) logTabLine(s *sessionState, behind *courtTab, line string, rules tab.AlertRules) {
 	if behind == nil {
 		a.pushOOC(line, "", false)
 		return
 	}
 	a.appendOOC(s, line, "", false)
-	behind.unread++
+	if behind != a.splitTab && rules.NotifyOnOOC {
+		behind.unread++
+	}
 }
 
 // ignoredOOC reports whether an OOC name is ignored on serverKey.

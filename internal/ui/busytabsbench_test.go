@@ -17,7 +17,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
-// Step 3b requirement 55: one active tab and five background tabs, each server sending 20 IC messages a second.
+// One active tab and five background tabs, each server sending 20 IC messages a second.
 const (
 	busyTabs = 5
 	// busyTabMessagesPerSecond is the rate each background server sends at.
@@ -95,7 +95,7 @@ func addBusyBackgroundTabs(tb testing.TB, a *App, n int) []chan<- struct{} {
 }
 
 // BenchmarkFrameBusyBackgroundTabs is BenchmarkFrameIdle with five background tabs receiving IC messages at 20 a
-// second each; requirement 55 compares the two.
+// second each; the two frame times are compared.
 func BenchmarkFrameBusyBackgroundTabs(b *testing.B) {
 	a, cleanup := stageFrameDrivenApp(b)
 	defer cleanup()
@@ -125,14 +125,13 @@ func BenchmarkFrameBusyBackgroundTabs(b *testing.B) {
 }
 
 const (
-	// busyMemoryTabs and busyMemoryMinutes are requirement 57's six tabs over half an hour, fed at full speed.
+	// busyMemoryTabs and busyMemoryMinutes: six tabs over half an hour, fed at full speed.
 	busyMemoryTabs    = 6
 	busyMemoryMinutes = 30
 	busyBytesPerMiB   = 1 << 20
 )
 
-// BenchmarkTabSwitch is requirement 56 without the screen: switching among three tabs, each switch followed by
-// the frame that shows the tab.
+// BenchmarkTabSwitch switches among three tabs, each switch followed by the frame that shows the tab.
 func BenchmarkTabSwitch(b *testing.B) {
 	const switchTabs = 3
 	a, cleanup := stageFrameDrivenApp(b)
@@ -147,8 +146,8 @@ func BenchmarkTabSwitch(b *testing.B) {
 	}
 }
 
-// BenchmarkBusyTabsMemory is requirement 57 without the screen: the heap in use after six tabs have each logged
-// half an hour of IC messages at 20 a second. Graphics memory needs the real client and is measured there.
+// BenchmarkBusyTabsMemory records the heap in use after six tabs have each logged half an hour of IC messages
+// at 20 a second. Graphics memory needs the real client and is measured there.
 func BenchmarkBusyTabsMemory(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		a := testTabApp(b)

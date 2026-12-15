@@ -39,7 +39,7 @@ func mustPlay(t *testing.T, got MusicPlan, url string, resume bool) {
 }
 
 // Across tabs off: the active tab's track plays; leaving pauses and stops it, and returning resumes where it would be
-// by now (R19). A track that changed while the tab was in the background starts from the top.
+// by now. A track that changed while the tab was in the background starts from the top.
 func TestMusicAcrossTabsOffResumesTheSameTrack(t *testing.T) {
 	m := NewMusic(false)
 	both := testTabs(2)
@@ -98,7 +98,7 @@ func TestMusicAcrossTabsOffSilentAndTrackedTabs(t *testing.T) {
 }
 
 // Across tabs on: the owner keeps the stream across switches; a background tab cannot take it over, while the owner
-// follows its own track changes from behind (R20, J2).
+// follows its own track changes from behind.
 func TestMusicAcrossTabsOnOwnerKeepsTheStream(t *testing.T) {
 	m := NewMusic(true)
 	three := testTabs(3)
@@ -120,7 +120,7 @@ func TestMusicAcrossTabsOnOwnerKeepsTheStream(t *testing.T) {
 	if m.Owner() != a {
 		t.Fatalf("background non-owner took the music: owner = %v", m.Owner())
 	}
-	// The active tab's own server starting a track takes the music (R20: only the active tab can take over).
+	// The active tab's own server starting a track takes the music (only the active tab can take over).
 	mustPlay(t, m.TrackChanged(b, Track{URL: songB}, now.Add(4*time.Second)), songB, false)
 	if m.Owner() != b {
 		t.Fatalf("active tab did not take over the music: owner = %v", m.Owner())
@@ -132,7 +132,7 @@ func TestMusicAcrossTabsOnOwnerKeepsTheStream(t *testing.T) {
 	}
 }
 
-// Turning "Music across tabs" on or off applies the rules at once (R22).
+// Turning "Music across tabs" on or off applies the rules at once.
 func TestMusicAcrossTabsToggle(t *testing.T) {
 	both := testTabs(2)
 	a, b := both[0], both[1]
@@ -170,7 +170,7 @@ func TestMusicAcrossTabsToggle(t *testing.T) {
 	}
 }
 
-// Closing or disconnecting the owner stops its track and starts the active tab's own track if it has one (R21, R31).
+// Closing or disconnecting the owner stops its track and starts the active tab's own track if it has one.
 func TestMusicOwnerClosedOrDisconnected(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	both := testTabs(2)

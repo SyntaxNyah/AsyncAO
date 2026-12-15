@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 )
 
 // uiMultiConnServer accepts one connection per scripted handler so a reconnect test can model a server restart.
@@ -154,7 +155,7 @@ func TestConnectionStatusDrivesReconnectAndReplaysLoginOnce(t *testing.T) {
 	}
 }
 
-// TestReconnectAPRefusalEndsBackgroundAddedTab pins RJ4's refusal side in the UI: a refused replay AP ends the waiting
+// TestReconnectAPRefusalEndsBackgroundAddedTab pins the AP-refusal side in the UI: a refused replay AP ends the waiting
 // background added-player tab with the server's reason and the dead chip's ✕, while the first player stays live.
 func TestReconnectAPRefusalEndsBackgroundAddedTab(t *testing.T) {
 	dropFirst := make(chan struct{})
@@ -329,7 +330,7 @@ func TestReconnectKeepsTheActiveRoomThroughTheHandshake(t *testing.T) {
 	}
 }
 
-// TestReconnectAPRefusalOnActiveAddedTabLeavesDeadChip pins RJ4 for the active added-player tab: the refusal does
+// TestReconnectAPRefusalOnActiveAddedTabLeavesDeadChip pins the AP refusal for the active added-player tab: the refusal does
 // not close the tab to the lobby; it stays as a dead chip with its reason and the client lands on the first player's
 // tab.
 func TestReconnectAPRefusalOnActiveAddedTabLeavesDeadChip(t *testing.T) {
@@ -399,5 +400,60 @@ func TestReconnectAPRefusalOnActiveAddedTabLeavesDeadChip(t *testing.T) {
 	}
 	if label := a.tabChipLabel(1); !strings.HasSuffix(label, "✕") {
 		t.Errorf("refused chip = %q, want the dead ✕", label)
+	}
+}
+
+// a drop on the pinned tab closes the pane and tells the player which server and why, even while the
+// connection is only reconnecting (auto-reconnect on).
+func TestPinnedDropWhileReconnectingClosesPane(t *testing.T) {
+	url := wsTestServer(t)
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: url, Name: "PinnedSrv", HDID: "h", AutoReconnect: true,
+	})
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	t.Cleanup(conn.Close)
+
+	a := testTabApp(t)
+	pinned := &courtTab{state: &sessionState{serverName: "PinnedSrv", serverKey: url, conn: conn,
+		sess: courtroom.NewOfflineSession("Phoenix")}}
+	a.tabs = []*courtTab{{state: a.activeState()}, pinned}
+	a.activeTab = 0
+	a.splitTab = pinned
+
+	conn.MarkDropped("lost link")
+	a.pollConnectionReconnects()
+
+	if a.splitTab != nil {
+		t.Error("pinned pane stayed open after its server dropped")
+	}
+	if !strings.Contains(a.warnLine, "PinnedSrv") || !strings.Contains(a.warnLine, "lost link") {
+		t.Errorf("pinned drop warning = %q, want server and reason", a.warnLine)
+	}
+}
+
+// the auto-retry picking the connection back up closes the frozen drop dialog and keeps the tab.
+func TestAutoReconnectClearsTheDropDialog(t *testing.T) {
+	a := froomApp(t)
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: wsTestServer(t), Name: "Test Server", HDID: "h", AutoReconnect: true,
+	})
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	t.Cleanup(conn.Close)
+	a.activeState().conn = conn
+	a.activeState().sess = courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), "h")
+	a.autoDropConn = conn
+	a.openDisconnectDialog("Test Server", conn.Name(), "connection lost", time.Time{})
+
+	a.onConnectionReconnected(conn)
+
+	if a.activeScreen().disconnectDlg.open {
+		t.Error("the drop dialog must close once the auto-retry reconnected")
+	}
+	if len(a.tabs) != 1 || a.activeTab != 0 || a.activeState().conn != conn {
+		t.Errorf("auto-reconnect must keep the same tab and connection: tabs=%d active=%d", len(a.tabs), a.activeTab)
 	}
 }

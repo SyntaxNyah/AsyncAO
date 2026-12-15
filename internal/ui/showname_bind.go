@@ -13,40 +13,40 @@ import (
 // refreshShownameKeys re-reads the global showname binds into the per-frame lookup caches (startup and bind edits
 // only).
 func (a *App) refreshShownameKeys() {
-	a.activeScreen().shownameKeys = a.d.Prefs.Load().ShownameKeyBinds()
-	if len(a.activeScreen().shownameKeys) == 0 {
-		a.activeScreen().shownameKeysRev = nil
+	a.shownameKeys = a.d.Prefs.Load().ShownameKeyBinds()
+	if len(a.shownameKeys) == 0 {
+		a.shownameKeysRev = nil
 		return
 	}
-	a.activeScreen().shownameKeysRev = make(map[string]string, len(a.activeScreen().shownameKeys))
-	for k, sn := range a.activeScreen().shownameKeys {
-		a.activeScreen().shownameKeysRev[strings.ToLower(sn)] = k
+	a.shownameKeysRev = make(map[string]string, len(a.shownameKeys))
+	for k, sn := range a.shownameKeys {
+		a.shownameKeysRev[strings.ToLower(sn)] = k
 	}
 }
 
 // shownameKeyFor reports the key bound to a showname ("" = none), for the Settings preset-list badge.
 func (a *App) shownameKeyFor(showname string) string {
-	return a.activeScreen().shownameKeysRev[strings.ToLower(showname)]
+	return a.shownameKeysRev[strings.ToLower(showname)]
 }
 
 // pollShownameBind completes an armed Settings key-capture: the next plain keypress binds key to the chosen
 // showname; Esc cancels. Runs every frame from the main poll loop, so it captures even while Settings is up.
 func (a *App) pollShownameBind() {
-	if a.activeScreen().shownameBindFor == "" {
+	if a.shownameBindFor == "" {
 		return
 	}
 	c := a.ctx
 	if c.escPressed {
-		a.activeScreen().shownameBindFor = ""
+		a.shownameBindFor = ""
 		return
 	}
 	if c.keyPressed == 0 {
 		return
 	}
 	key := strings.ToLower(sdl.GetKeyName(c.keyPressed))
-	a.d.Prefs.SetShownameKeyBind(key, a.activeScreen().shownameBindFor)
-	a.pushDebug(fmt.Sprintf("key %q now sets showname %q", key, a.activeScreen().shownameBindFor))
-	a.activeScreen().shownameBindFor = ""
+	a.d.Prefs.SetShownameKeyBind(key, a.shownameBindFor)
+	a.pushDebug(fmt.Sprintf("key %q now sets showname %q", key, a.shownameBindFor))
+	a.shownameBindFor = ""
 	a.refreshShownameKeys()
 }
 
@@ -58,7 +58,7 @@ func (a *App) handleShownameKeys() bool {
 	if k == 0 {
 		return false
 	}
-	sn, ok := a.activeScreen().shownameKeys[strings.ToLower(sdl.GetKeyName(k))]
+	sn, ok := a.shownameKeys[strings.ToLower(sdl.GetKeyName(k))]
 	if !ok {
 		return false
 	}

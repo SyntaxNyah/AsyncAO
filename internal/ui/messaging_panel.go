@@ -23,7 +23,7 @@ const (
 	msgPanelMinH = 240
 )
 
-func (a *App) toggleMessages() { a.showMessages = !a.showMessages }
+func (a *App) toggleMessages() { a.activeScreen().showMessages = !a.activeScreen().showMessages }
 
 // seedPanelFromSlot is the first-open seed shared by every persistable floatWin panel. If the layout editor positioned
 // the panel (classicOv[slot]) and it hasn't been dragged this session, it adopts that rect via anchoredRect and
@@ -115,9 +115,9 @@ type msgEntry struct {
 // threads, then the other players of our area without a thread yet ("+ name").
 func (a *App) msgEntries() []msgEntry {
 	var out []msgEntry
-	if len(a.msgGroups) > 0 {
-		gs := make([]*msgGroup, 0, len(a.msgGroups))
-		for _, g := range a.msgGroups {
+	if len(a.activeScreen().msgGroups) > 0 {
+		gs := make([]*msgGroup, 0, len(a.activeScreen().msgGroups))
+		for _, g := range a.activeScreen().msgGroups {
 			gs = append(gs, g)
 		}
 		sort.Slice(gs, func(i, j int) bool { return strings.ToLower(gs[i].name) < strings.ToLower(gs[j].name) })
@@ -159,7 +159,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	c.Heading(r.X+pad, r.Y+6, "Group Chat", ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 70 - pad, Y: r.Y + 3, W: 70, H: btnH}
 	if c.Button(closeB, "Close") {
-		a.showMessages = false
+		a.activeScreen().showMessages = false
 		return
 	}
 	a.floatWinDrag(&a.msgWin, sdl.Rect{X: r.X, Y: r.Y, W: closeB.X - r.X - 4, H: floatTitleH}, pressed)
@@ -183,26 +183,26 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	for i, e := range entries {
 		labels[i] = e.label
 		if e.gid != 0 {
-			if e.gid == a.msgSelGroup {
+			if e.gid == a.activeScreen().msgSelGroup {
 				sel = i
 			}
-		} else if a.msgSelGroup == 0 && strings.EqualFold(e.name, a.msgSel) {
+		} else if a.activeScreen().msgSelGroup == 0 && strings.EqualFold(e.name, a.activeScreen().msgSel) {
 			sel = i
 		}
 	}
-	if clicked := a.drawLogList("msgchats", listR, labels, sel, &a.msgListScroll); clicked >= 0 && clicked < len(entries) {
+	if clicked := a.drawLogList("msgchats", listR, labels, sel, &a.activeScreen().msgListScroll); clicked >= 0 && clicked < len(entries) {
 		if e := entries[clicked]; e.gid != 0 {
-			a.msgSelGroup, a.msgSel, a.msgGroupManage = e.gid, "", false
-			if g := a.msgGroups[e.gid]; g != nil {
+			a.activeScreen().msgSelGroup, a.activeScreen().msgSel, a.activeScreen().msgGroupManage = e.gid, "", false
+			if g := a.activeScreen().msgGroups[e.gid]; g != nil {
 				g.unread = 0 // opening the group reads it
 			}
 		} else {
-			a.msgSel, a.msgSelGroup = e.name, 0
+			a.activeScreen().msgSel, a.activeScreen().msgSelGroup = e.name, 0
 		}
 	}
 	if c.Button(sdl.Rect{X: listR.X, Y: bottom - btnH, W: leftW, H: btnH}, "+ New Group") {
 		a.createGroup("New group")
-		a.msgGroupManage = true // jump straight to the members / invite picker
+		a.activeScreen().msgGroupManage = true // jump straight to the members / invite picker
 	}
 
 	// Right column: group view, DM view, or a hint.
@@ -212,9 +212,9 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 		rw = 140
 	}
 	switch {
-	case a.msgSelGroup != 0:
+	case a.activeScreen().msgSelGroup != 0:
 		a.drawGroupView(rx, top, rw, bottom)
-	case a.msgSel != "":
+	case a.activeScreen().msgSel != "":
 		a.drawDMView(rx, top, rw, bottom)
 	default:
 		c.LabelClipped(rx, top, rw, "Pick an AsyncAO player (AO badge) to DM, or + New Group to start a group chat.", ColTextDim)
@@ -225,17 +225,17 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 func (a *App) drawDMView(rx, top, rw, bottom int32) {
 	c := a.ctx
 	hy := top
-	partnerChar := a.rosterCharByName(a.msgSel)
-	a.drawMsgCharIcon(partnerChar, a.msgSel, sdl.Rect{X: rx, Y: hy - 2, W: 22, H: 22})
-	a.labelName(rx+28, hy, rw-28, a.msgSel, nameColor(a.msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
+	partnerChar := a.rosterCharByName(a.activeScreen().msgSel)
+	a.drawMsgCharIcon(partnerChar, a.activeScreen().msgSel, sdl.Rect{X: rx, Y: hy - 2, W: 22, H: 22})
+	a.labelName(rx+28, hy, rw-28, a.activeScreen().msgSel, nameColor(a.activeScreen().msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
 	hy += 22
 	composeY := bottom - fieldH
 	sendW := c.TextWidth("Send") + 16
 	var send bool
-	a.msgInput, send = c.TextField("msgcompose", sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.msgInput, "message…")
+	a.activeScreen().msgInput, send = c.TextField("msgcompose", sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message…")
 	if c.Button(sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
-		a.sendDirectMessage(a.msgSel, a.msgInput)
-		a.msgInput = ""
+		a.sendDirectMessage(a.activeScreen().msgSel, a.activeScreen().msgInput)
+		a.activeScreen().msgInput = ""
 	}
 	a.drawMsgThreadBody(sdl.Rect{X: rx, Y: hy + 2, W: rw, H: composeY - (hy + 2) - 6})
 }
@@ -244,9 +244,9 @@ func (a *App) drawDMView(rx, top, rw, bottom int32) {
 // members/invite manager or the chat (thread + compose).
 func (a *App) drawGroupView(rx, top, rw, bottom int32) {
 	c := a.ctx
-	g := a.msgGroups[a.msgSelGroup]
+	g := a.activeScreen().msgGroups[a.activeScreen().msgSelGroup]
 	if g == nil {
-		a.msgSelGroup = 0
+		a.activeScreen().msgSelGroup = 0
 		return
 	}
 	g.unread = 0 // on screen = read (the chat-list badge clears)
@@ -258,24 +258,24 @@ func (a *App) drawGroupView(rx, top, rw, bottom int32) {
 	}
 	c.LabelClipped(rx+14, top, rw-184, head, ColAccent)
 	if c.Button(sdl.Rect{X: rx + rw - 162, Y: top - 2, W: 86, H: btnH}, "Members") {
-		a.msgGroupManage = !a.msgGroupManage
+		a.activeScreen().msgGroupManage = !a.activeScreen().msgGroupManage
 	}
 	if c.Button(sdl.Rect{X: rx + rw - 70, Y: top - 2, W: 70, H: btnH}, "Leave") {
 		a.leaveGroup(g)
 		return
 	}
 	hy := top + 22
-	if a.msgGroupManage {
+	if a.activeScreen().msgGroupManage {
 		a.drawGroupManage(g, sdl.Rect{X: rx, Y: hy, W: rw, H: bottom - hy})
 		return
 	}
 	composeY := bottom - fieldH
 	sendW := c.TextWidth("Send") + 16
 	var send bool
-	a.msgInput, send = c.TextField("msgcompose", sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.msgInput, "message the group…")
+	a.activeScreen().msgInput, send = c.TextField("msgcompose", sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message the group…")
 	if c.Button(sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
-		a.sendGroupText(g, a.msgInput)
-		a.msgInput = ""
+		a.sendGroupText(g, a.activeScreen().msgInput)
+		a.activeScreen().msgInput = ""
 	}
 	a.drawGroupThread(g, sdl.Rect{X: rx, Y: hy, W: rw, H: composeY - hy - 6})
 }
@@ -377,14 +377,14 @@ func (a *App) drawMsgThreadBody(box sdl.Rect) {
 	}
 	c := a.ctx
 	c.Border(box, ColPanelHi)
-	lines := a.logs().PM(strings.ToLower(strings.TrimSpace(a.msgSel)))
-	partnerChar := a.rosterCharByName(a.msgSel)
+	lines := a.logs().PM(strings.ToLower(strings.TrimSpace(a.activeScreen().msgSel)))
+	partnerChar := a.rosterCharByName(a.activeScreen().msgSel)
 	a.drawChatBubbles(box, len(lines), func(i int) (string, string, bool, string, time.Time) {
 		ln := &lines[i]
 		if ln.FromMe {
 			return "You", ln.Text, true, "", ln.At
 		}
-		return a.msgSel, ln.Text, false, partnerChar, ln.At
+		return a.activeScreen().msgSel, ln.Text, false, partnerChar, ln.At
 	})
 }
 

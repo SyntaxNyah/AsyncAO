@@ -372,7 +372,7 @@ func (res *themeApply) loadThemeMediaSet(anims bool) {
 			continue
 		}
 		if note := themeDecimationNote(d); note != "" {
-			e.Why = note // not a failure: the honest frame-count concession (§Q2)
+			e.Why = note // not a failure: the honest frame-count concession
 		}
 		res.media[e.Key] = d
 	}

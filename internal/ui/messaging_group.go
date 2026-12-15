@@ -101,7 +101,7 @@ func (a *App) applyGroupInvite(id uint32, name string, ownerUID int, ownerName s
 
 // applyGroupJoin adds a member who announced they joined a group we're in.
 func (a *App) applyGroupJoin(id uint32, uid int, name string) {
-	if g := a.msgGroups[id]; g != nil {
+	if g := a.activeScreen().msgGroups[id]; g != nil {
 		g.addMember(uid, name)
 	}
 }
@@ -109,13 +109,13 @@ func (a *App) applyGroupJoin(id uint32, uid int, name string) {
 // applyGroupText files a received group message (the sender is implicitly a member); ignored for an unknown group.
 // A group not on screen counts the line as unread.
 func (a *App) applyGroupText(id uint32, fromUID int, fromName, text string) {
-	g := a.msgGroups[id]
+	g := a.activeScreen().msgGroups[id]
 	if g == nil {
 		return
 	}
 	g.addMember(fromUID, fromName)
 	g.appendLine(fromName, text, false, a.rosterCharByUID(fromUID))
-	if !a.showMessages || a.msgSelGroup != id {
+	if !a.activeScreen().showMessages || a.activeScreen().msgSelGroup != id {
 		g.unread++
 	}
 }
@@ -123,12 +123,12 @@ func (a *App) applyGroupText(id uint32, fromUID int, fromName, text string) {
 // applyGroupKick removes a member, but only when the kick came from the group's owner (byUID == ownerUID); the
 // server-attributed sender makes this unforgeable. If we are the target, the group is dropped locally.
 func (a *App) applyGroupKick(id uint32, byUID, targetUID int) {
-	g := a.msgGroups[id]
+	g := a.activeScreen().msgGroups[id]
 	if g == nil || byUID != g.ownerUID {
 		return
 	}
 	if targetUID == a.myUID() {
-		delete(a.msgGroups, id)
+		delete(a.activeScreen().msgGroups, id)
 		return
 	}
 	g.removeMember(targetUID)
@@ -136,24 +136,24 @@ func (a *App) applyGroupKick(id uint32, byUID, targetUID int) {
 
 // applyGroupLeave removes a member who announced they left.
 func (a *App) applyGroupLeave(id uint32, uid int) {
-	if g := a.msgGroups[id]; g != nil {
+	if g := a.activeScreen().msgGroups[id]; g != nil {
 		g.removeMember(uid)
 	}
 }
 
 // ensureGroup returns the group for id, creating it (bounded) if absent. nil at the cap.
 func (a *App) ensureGroup(id uint32) *msgGroup {
-	if a.msgGroups == nil {
-		a.msgGroups = map[uint32]*msgGroup{}
+	if a.activeScreen().msgGroups == nil {
+		a.activeScreen().msgGroups = map[uint32]*msgGroup{}
 	}
-	if g := a.msgGroups[id]; g != nil {
+	if g := a.activeScreen().msgGroups[id]; g != nil {
 		return g
 	}
-	if len(a.msgGroups) >= maxGroups {
+	if len(a.activeScreen().msgGroups) >= maxGroups {
 		return nil
 	}
 	g := &msgGroup{id: id}
-	a.msgGroups[id] = g
+	a.activeScreen().msgGroups[id] = g
 	return g
 }
 
@@ -194,7 +194,7 @@ func (a *App) createGroup(name string) {
 	}
 	g.ownerUID = a.myUID()
 	g.addMember(a.myUID(), a.oocNameOrDefault())
-	a.msgSelGroup, a.msgSel = g.id, ""
+	a.activeScreen().msgSelGroup, a.activeScreen().msgSel = g.id, ""
 }
 
 // sendGroupText fans a message out to every other member over /pm (one command) and mirrors it into the local thread.
@@ -246,8 +246,8 @@ func (a *App) leaveGroup(g *msgGroup) {
 			courtroom.WireMessage{Kind: courtroom.MsgLeave, GroupID: g.id}.EncodeMarker()
 		a.activeState().sess.SendOOC(a.oocNameOrDefault(), courtroom.PMCommand(ids, body))
 	}
-	delete(a.msgGroups, g.id)
-	if a.msgSelGroup == g.id {
-		a.msgSelGroup = 0
+	delete(a.activeScreen().msgGroups, g.id)
+	if a.activeScreen().msgSelGroup == g.id {
+		a.activeScreen().msgSelGroup = 0
 	}
 }

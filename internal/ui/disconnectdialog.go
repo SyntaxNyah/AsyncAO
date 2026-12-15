@@ -207,7 +207,7 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 func (a *App) closeDisconnectDialogToLobby() {
 	a.activeScreen().disconnectDlg = disconnectDialog{}
 	a.deliberateClose = true // Back to lobby is a user choice — this teardown must not auto-reconnect
-	a.Disconnect()
+	a.disconnectToLobby()
 }
 
 // reconnectFromDisconnectDialog is Reconnect: tear the frozen session down (deliberate, so the teardown doesn't
@@ -216,17 +216,20 @@ func (a *App) closeDisconnectDialogToLobby() {
 func (a *App) reconnectFromDisconnectDialog() {
 	name, url := a.activeScreen().disconnectDlg.name, a.activeScreen().disconnectDlg.url
 	a.activeScreen().disconnectDlg = disconnectDialog{}
-	a.deliberateClose = true // reconnecting on purpose — the frozen-tab teardown must not auto-retry
-	if url != "" {
-		// Reconnect means "we're coming back": snapshot today's log before the teardown so the reconnect to the same
-		// server
-		// can restore it. applySessionCarryIfPending checks the key match.
-		a.snapshotSessionCarry()
+	if url == "" {
+		a.disconnectToLobby()
+		return
 	}
-	a.Disconnect() // full teardown of the frozen session → lobby
-	if url != "" {
-		a.Connect(name, url) // Connect cancels any pending auto-retry and redials
+	// The frozen tab keeps its state: drop the old connection reference and redial in place; the dialog's
+	// Reconnect reuses the same tab, so it neither counts as a new tab nor resets logs or drafts.
+	if c := a.activeState().conn; c != nil {
+		a.cancelReconnectDialFor(c)
+		a.activeState().conn = nil
+		a.releaseConnectionPlayer(c, a.activeState().playerID)
 	}
+	a.deliberateClose = false
+	a.lastConnName, a.lastConnURL = name, url
+	a.startDialFor(name, url, 0, a.activeTabRef(), 0)
 }
 
 // drawDisconnectDialog paints the modal over the frozen courtroom: dimmed backdrop, the friendly line (when

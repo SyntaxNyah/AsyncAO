@@ -35,3 +35,7 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16.0
+      # Exported internal/ API that no production code calls: an extraction that was built and tested but never wired
+      # in looks finished to every other check. The baseline is what already existed; it only shrinks.
+      - name: Unused exported API
+        run: go -C tools run ./unusedapi -baseline ../.unusedapi-baseline.txt ..

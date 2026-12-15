@@ -37,7 +37,7 @@ type pane struct {
 	playerIconPagesGen uint64
 	playerIconAsk      []time.Time
 	// Panel preview caches hold background texture pages: the pair ghost, the position dropdown thumbnails and the
-	// Style box preview. Their keys stay per tab until step 7; the pages live with the visible stage.
+	// Style box preview. Their keys stay per tab; the pages live with the visible stage.
 	pairBgPages      []*render.TexturePage
 	pairBgGen        uint64
 	posBgPages       []*render.TexturePage
@@ -183,7 +183,7 @@ func (p *pane) clearEmoteDemand() { p.emoteAsk, p.emoteOnAsk = nil, nil }
 func (p *pane) clearPlayerIconPages() { p.playerIconPages, p.playerIconAsk = nil, nil }
 
 // clearAllPageCaches drops every icon/emote/player texture-page cache the pane holds; a stage that leaves the
-// screen (tab park, unpin, new session) owns no images, as R51 requires.
+// screen (tab park, unpin, new session) owns no images.
 func (p *pane) clearAllPageCaches() {
 	p.clearIconPages()
 	p.clearEmotePages()

@@ -794,10 +794,10 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 				}
 			}
 		}
-		drawHex(x, "A", "glitchHexA", &a.activeScreen().glitchHexA, effA, func(col sdl.Color) {
+		drawHex(x, "A", "glitchHexA", &a.glitchHexA, effA, func(col sdl.Color) {
 			p.GlitchAR, p.GlitchAG, p.GlitchAB = col.R, col.G, col.B
 		})
-		drawHex(x+half+8, "B", "glitchHexB", &a.activeScreen().glitchHexB, effB, func(col sdl.Color) {
+		drawHex(x+half+8, "B", "glitchHexB", &a.glitchHexB, effB, func(col sdl.Color) {
 			p.GlitchBR, p.GlitchBG, p.GlitchBB = col.R, col.G, col.B
 		})
 		y += 30

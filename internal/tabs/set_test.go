@@ -32,7 +32,7 @@ func mustLen(t *testing.T, s *Set, want int) {
 	}
 }
 
-// Opening stops at the limit; a dead tab without a connection does not count and is reaped first (R29, R28).
+// Opening stops at the limit; a dead tab without a connection does not count and is reaped first.
 func TestSetOpenRespectsLimitAndReapsDeadTabs(t *testing.T) {
 	s := NewSet(testLimit, false)
 	tabs := testTabs(3)
@@ -62,7 +62,7 @@ func TestSetOpenRespectsLimitAndReapsDeadTabs(t *testing.T) {
 	mustLen(t, s, testLimit)
 }
 
-// Lowering the limit keeps the open tabs and blocks new ones until the count is under it (R29).
+// Lowering the limit keeps the open tabs and blocks new ones until the count is under it.
 func TestSetLoweringLimitKeepsTabs(t *testing.T) {
 	s := NewSet(testLimit+1, false)
 	tabs := testTabs(testLimit + testLimit)
@@ -87,7 +87,7 @@ func TestSetLoweringLimitKeepsTabs(t *testing.T) {
 }
 
 // Closing the active tab returns to the previously active tab, else to none; closing a background tab keeps the
-// active tab (R32).
+// active tab.
 func TestSetCloseActiveReturnsToHistory(t *testing.T) {
 	s := NewSet(MaxTabs, false)
 	all := testTabs(3)
@@ -123,7 +123,7 @@ func TestSetCloseActiveReturnsToHistory(t *testing.T) {
 }
 
 // Closing the first player closes its added players, named beforehand by ClosesWith; closing an added player leaves
-// the connection's other tabs open (J6, RJ6).
+// the connection's other tabs open.
 func TestSetClosesWithFirstPlayer(t *testing.T) {
 	s := NewSet(MaxTabs, false)
 	shared := &connection.Connection{}
@@ -168,7 +168,7 @@ func TestSetClosesWithFirstPlayer(t *testing.T) {
 	}
 }
 
-// Pinning a background tab, swapping it with the active tab and unpinning (R30, R34-R36).
+// Pinning a background tab, swapping it with the active tab and unpinning.
 func TestSetPinSwapUnpin(t *testing.T) {
 	s := NewSet(MaxTabs, false)
 	all := testTabs(2)
@@ -333,7 +333,7 @@ func TestSetPumpSkipsConnectionsWithoutFirstPlayerOrAutoReconnect(t *testing.T) 
 	}
 }
 
-// Moving a chip reorders the strip and keeps the active and pinned tabs on the same sessions (R30).
+// Moving a chip reorders the strip and keeps the active and pinned tabs on the same sessions.
 func TestSetMoveKeepsActiveAndPinned(t *testing.T) {
 	s := NewSet(MaxTabs, false)
 	all := testTabs(3)

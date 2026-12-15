@@ -9,15 +9,20 @@ import (
 var _ tabs.AlertSink = (*App)(nil)
 
 // Alert plays the UI effect for one collapsed alert kind. Friend alerts were removed upstream, so any unknown or
-// friend kind is a no-op.
+// friend kind is a no-op. Alerts name the server and the tab's character; a mod-call alert from a
+// background-only connection plays the alert sound and window flash here (the active tab's screen half handles its own).
 func (a *App) Alert(kind tabs.AlertKind, server, character, text string) {
 	switch kind {
 	case tabs.AlertCallword:
-		a.playCallwordAlert(false, text)
+		a.playCallwordAlert(false, server, character, text)
 	case tabs.AlertMention:
-		a.playCallwordAlert(true, text)
+		a.playCallwordAlert(true, server, character, text)
 	case tabs.AlertModcall:
-		a.signalModcall(server, text)
+		if a.alertModcallAudible {
+			a.playThemeSFXAt(a.alertURLs, "mod_call")
+			a.ctx.FlashWindow()
+		}
+		a.signalModcall(server, character, text)
 	}
 }
 
@@ -35,5 +40,8 @@ func (a *App) deliverAlertsForState(s *sessionState, alerts *tab.Alerts) {
 	if server == "" && s.conn != nil {
 		server = s.conn.Name()
 	}
+	a.alertModcallAudible = s.conn == nil || s.conn != a.activeState().conn
+	a.alertURLs = s.urls
 	tabs.DeliverAlerts(a, server, sessionCharName(s), alerts)
+	a.alertModcallAudible = false
 }

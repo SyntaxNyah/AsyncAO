@@ -402,7 +402,7 @@ type courtroomModal struct {
 // ends the courtroom pass, so non-blocking panels belong in drawFloatingPanels instead.
 var courtroomModals = []courtroomModal{
 	{func(a *App) bool { return a.ward.show }, (*App).drawWardrobePanel, (*App).closeWardrobe},
-	{func(a *App) bool { return a.activeScreen().showJukebox }, (*App).drawJukeboxPanel, (*App).closeJukebox},
+	{func(a *App) bool { return a.showJukebox }, (*App).drawJukeboxPanel, (*App).closeJukebox},
 	{func(a *App) bool { return a.activeScreen().bgPick.show }, (*App).drawBgPanel, func(a *App) { a.activeScreen().bgPick.show = false }},
 	{func(a *App) bool { return a.activeScreen().showSfxBrowser }, (*App).drawSfxBrowser, func(a *App) { a.activeScreen().showSfxBrowser = false }}, // #12 SFX Browser (preview + favourites)
 }
@@ -618,7 +618,7 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 // their screen, so the copy must not say "return to the lobby".
 func (a *App) drawCloseTabConfirm(w, h int32) {
 	c := a.ctx
-	t := a.activeScreen().pendingCloseTab
+	t := a.pendingCloseTab
 	if t == nil {
 		return // defensive: the outer guard only draws this while pending
 	}
@@ -660,7 +660,7 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		return
 	}
 	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.activeScreen().pendingCloseTab = nil
+		a.pendingCloseTab = nil
 	}
 }
 

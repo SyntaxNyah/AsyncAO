@@ -39,10 +39,13 @@ type APRefusal struct {
 
 // Errors AddPlayer, RemovePlayer and Send return.
 var (
-	ErrUnknownPlayer    = errors.New("connection: unknown player")
-	ErrTooManyPlayers   = errors.New("connection: too many players on one connection")
-	ErrConnectionEnded  = errors.New("connection: connection ended")
-	ErrFirstPlayerLeft  = errors.New("the first player of this connection left")
+	ErrUnknownPlayer   = errors.New("connection: unknown player")
+	ErrTooManyPlayers  = errors.New("connection: too many players on one connection")
+	ErrConnectionEnded = errors.New("connection: connection ended")
+	ErrFirstPlayerLeft = errors.New("the first player of this connection left")
+)
+
+const (
 	headerRemovePlayer  = "RP"
 	muteAllCharID       = protocol.UnpairedCharID
 	maxPlayersPerConn   = 16
@@ -99,6 +102,8 @@ type Connection struct {
 
 	toBuf  []PlayerID
 	single [1]PlayerID
+	// held is a packet a caller declined this frame (NextUntil); offered again on the next call.
+	held *heldPacket
 }
 
 // Dial opens a WebSocket connection to cfg.Address and wraps it with its first player.
@@ -143,14 +148,30 @@ func (c *Connection) nowTime() time.Time {
 	return time.Now()
 }
 
-func (c *Connection) Address() string        { return c.address }
-func (c *Connection) Name() string           { return c.name }
-func (c *Connection) HDID() string           { return c.hdid }
-func (c *Connection) Socket() *protocol.Conn { return c.socket }
-func (c *Connection) Status() Status         { return c.status }
-func (c *Connection) LoggedIn() bool         { return c.loggedIn }
-func (c *Connection) Rights() int            { return c.rights }
-func (c *Connection) Muted() bool            { return c.muted }
+func (c *Connection) Name() string   { return c.name }
+func (c *Connection) HDID() string   { return c.hdid }
+func (c *Connection) Status() Status { return c.status }
+
+// SetNotify registers fn to wake the render loop when a packet lands (no-op without a socket).
+func (c *Connection) SetNotify(fn func()) {
+	if c.socket != nil {
+		c.socket.SetNotify(fn)
+	}
+}
+
+// JSONMode reports whether the socket uses JSON packet framing (false without a socket).
+func (c *Connection) JSONMode() bool { return c.socket != nil && c.socket.JSONMode() }
+
+// Stats reports the socket's traffic counters; the zero value without a socket.
+func (c *Connection) Stats() protocol.ConnStats {
+	if c.socket == nil {
+		return protocol.ConnStats{}
+	}
+	return c.socket.Stats()
+}
+func (c *Connection) LoggedIn() bool { return c.loggedIn }
+func (c *Connection) Rights() int    { return c.rights }
+func (c *Connection) Muted() bool    { return c.muted }
 
 // Players returns the ordered players on the connection, first player first.
 func (c *Connection) Players() []Player { return c.players }
@@ -314,12 +335,39 @@ func (c *Connection) DrainRefusals() []APRefusal {
 	return out
 }
 
+// heldPacket is a packet whose recipients the caller could not handle this frame; NextUntil keeps it (connection
+// level handling already done) and offers it again on the next call so nothing is lost.
+type heldPacket struct {
+	p  protocol.Packet
+	to []PlayerID
+}
+
 // Next drains up to budget packets (DrainAll or negative: every queued packet), handling connection packets itself
 // and calling fn once per packet with the players it is for. The to slice is reused and valid only during fn.
 func (c *Connection) Next(budget int, fn func(protocol.Packet, []PlayerID)) {
-	for n := 0; budget <= 0 || n < budget; n++ {
+	c.NextUntil(budget, func(p protocol.Packet, to []PlayerID) bool {
+		fn(p, to)
+		return true
+	})
+}
+
+// NextUntil is Next where fn can decline a packet (return false) because the caller is at its work limit for this
+// frame. The declined packet is held and offered again on the next call; connection-level handling (ID, AP, AUTH,
+// kick/ban, mute) is not repeated when it is re-offered.
+func (c *Connection) NextUntil(budget int, fn func(protocol.Packet, []PlayerID) bool) {
+	for n := 0; budget <= 0 || n < budget; {
 		if c.status.Phase != Live {
 			return
+		}
+		if c.held != nil {
+			h := c.held
+			c.held = nil
+			if !fn(h.p, h.to) {
+				c.held = h
+				return
+			}
+			n++
+			continue
 		}
 		select {
 		case p, ok := <-c.socket.Incoming():
@@ -327,7 +375,10 @@ func (c *Connection) Next(budget int, fn func(protocol.Packet, []PlayerID)) {
 				c.MarkDropped(c.dropText())
 				return
 			}
-			c.handleReceived(p, fn)
+			n++
+			if !c.handleReceivedUntil(p, fn) {
+				return
+			}
 			if c.status.Phase != Live {
 				return
 			}
@@ -337,13 +388,15 @@ func (c *Connection) Next(budget int, fn func(protocol.Packet, []PlayerID)) {
 	}
 }
 
-func (c *Connection) handleReceived(p protocol.Packet, fn func(protocol.Packet, []PlayerID)) {
+// handleReceivedUntil applies connection-level packet handling then offers the packet to fn; false means fn
+// declined it and the packet is held for the next call.
+func (c *Connection) handleReceivedUntil(p protocol.Packet, fn func(protocol.Packet, []PlayerID) bool) bool {
 	switch p.Header {
 	case "ID":
 		c.handleID(p)
 	case protocol.HeaderAddPlayer:
-		c.handleAP(p, fn)
-		return
+		c.handleAP(p, func(p protocol.Packet, to []PlayerID) { fn(p, to) })
+		return true
 	case "AUTH":
 		c.handleAuth(p)
 	case "KK":
@@ -355,9 +408,15 @@ func (c *Connection) handleReceived(p protocol.Packet, fn func(protocol.Packet, 
 	}
 	to := c.recipients(p)
 	if len(to) == 0 {
-		return
+		return true
 	}
-	fn(p, to)
+	if !fn(p, to) {
+		cp := make([]PlayerID, len(to))
+		copy(cp, to)
+		c.held = &heldPacket{p: p, to: cp}
+		return false
+	}
+	return true
 }
 
 func (c *Connection) handleID(p protocol.Packet) {

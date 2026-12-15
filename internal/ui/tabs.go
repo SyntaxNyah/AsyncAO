@@ -1,15 +1,17 @@
 package ui
 
-// Multi-server tabs. Every tab holds its sessionState by pointer, and App.sessionState points at the active tab's,
-// so a switch, the pinned pass and the editor preview point at a tab's state instead of copying it.
-// Background tabs stay connected and drain into their own reducer, logs and room. The room is hidden: it animates
-// nothing off screen and stages the latest message settled when the tab comes back (courtroom.ViewHidden).
+// Multi-server tabs. Every tab owns a courtTab with its sessionState, its model value (tab.Tab: Logs, Draft, Prompts
+// and chip identity) and its view state (tabScreen); passes over a tab (the pinned pane, the editor preview) point
+// at its state and screen instead of copying them. Background tabs stay connected and drain into their own reducer,
+// logs and room. The room is hidden: it animates nothing off screen and stages the latest message settled when the
+// tab comes back (courtroom.ViewHidden).
 // The shared log caches key on the per-session seq plus a per-view epoch (logViewEpoch, splitPinEpoch), because seqs
 // start at 0 in every tab and would collide across a switch.
 // Asset caches need nothing: their keys are full URLs.
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -19,13 +21,17 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 const (
-	// connectionDispatchBudget bounds packets drained per background connection per frame, so a busy room can't starve
-	// the active tab.
+	// connectionDispatchBudget bounds packets handled for one background tab per frame (and packets drained per
+	// background connection), so a busy room can't starve the active tab.
 	connectionDispatchBudget = 64
+	// backgroundPacketBacklogCap bounds packets deferred for one background tab sharing the active connection; when one
+	// fills, the active connection stops draining until the next frame.
+	backgroundPacketBacklogCap = connectionDispatchBudget * 4
 	// tabChipMaxName clips each part (server name, character, area) of a tab chip's label.
 	tabChipMaxName = 14
 	// tabBarH is the server-tab strip's height, part of the app-chrome band every screen offsets by.
@@ -50,61 +56,47 @@ const (
 	tabChipGapX     = 4
 )
 
-// courtTab is one server session; while a tab is active its state is the same object as App's.
+// courtTab is one player-tab: its session state, its model value in the tab set and its view state. The model
+// (t.ref) owns the tab's Logs, Draft, Prompts, colour, name and connection role; nothing here copies them.
 type courtTab struct {
-	state   *sessionState
-	logs    tab.Logs    // this tab's chat history and private-message threads
-	prompts tab.Prompts // this tab's login dialog state
-	draft   tab.Draft   // this tab's composer drafts and next-message choices
-	unread  int         // IC+OOC lines landed while backgrounded
-	dead    bool        // connection ended while backgrounded
+	state *sessionState
+	// ref is the tab's model: identity in the tab set and owner of Logs, Draft and Prompts. Created by tabRefFor.
+	ref    *tab.Tab
+	unread int  // IC+OOC lines landed while backgrounded
+	dead   bool // connection ended while backgrounded
 	// deadReason is the close reason, held until the tab is activated: a background drop must not open a dialog over
 	// the tab in view.
 	deadReason string
 	inCourt    bool // a room existed when parked (activation re-enters it)
-	// color is the chip's palette index; 0 means no tint. It belongs to the tab, not the server address (R30).
-	color int
-	// customLabel is the player's own tab name; blank uses the automatic server, character and area label.
-	customLabel string
-	// ref is this tab's identity in the tab set.
-	ref *tab.Tab
+	// scr is this tab's view state (App.screens entry), resolved once so the per-frame lookups are a pointer read.
+	scr *tabScreen
 	// chipLabel memoizes the strip label so the always-on tab bar allocates nothing while chipKey is stable.
 	chipLabel string
 	chipKey   tabChipKey
+	// pktWork counts the packets this background tab handled this frame; deferred holds packets waiting for a
+	// later frame when a shared active connection delivers more than its budget.
+	pktWork  int
+	deferred []deferredPacket
 }
 
-// bindLogs makes the tab's state use the tab's own logs, moving any logs a session built before it had a tab.
-func (t *courtTab) bindLogs() {
-	if t.state == nil || t.state.logs == &t.logs {
+// bind makes the tab's state use the tab's own Logs, Draft and Prompts: whatever the session built before the tab
+// existed is adopted as the tab's, never copied.
+func (t *courtTab) bind() {
+	if t.state == nil || t.ref == nil {
 		return
 	}
 	if t.state.logs != nil {
-		t.logs = *t.state.logs
-	}
-	t.state.logs = &t.logs
-}
-
-// bindPrompts makes the tab's state use the tab's own login dialog state, moving any input a session built before
-// it had a tab.
-func (t *courtTab) bindPrompts() {
-	if t.state == nil || t.state.prompts == &t.prompts {
-		return
-	}
-	if t.state.prompts != nil {
-		t.prompts = *t.state.prompts
-	}
-	t.state.prompts = &t.prompts
-}
-
-// bindDraft makes the tab's state use the tab's own draft, moving any draft a session built before it had a tab.
-func (t *courtTab) bindDraft() {
-	if t.state == nil || t.state.draft == &t.draft {
-		return
+		t.ref.Logs = t.state.logs
 	}
 	if t.state.draft != nil {
-		t.draft = *t.state.draft
+		t.ref.Draft = t.state.draft
 	}
-	t.state.draft = &t.draft
+	if t.state.prompts != nil {
+		t.ref.Prompts = t.state.prompts
+	}
+	t.state.logs = t.ref.Logs
+	t.state.draft = t.ref.Draft
+	t.state.prompts = t.ref.Prompts
 }
 
 // tabChipKey is everything a chip's text depends on.
@@ -129,6 +121,15 @@ func (a *App) tabName(i int) string {
 		return a.activeState().serverName
 	}
 	return a.tabs[i].state.serverName
+}
+
+// fieldScope names the undo/redo history scope of the active tab's text fields: the lobby's tab-less fields use
+// scope "tab:0", each tab uses its stable tab ID.
+func (a *App) fieldScope() string {
+	if t := a.activeTabRef(); t != nil {
+		return fmt.Sprintf("tab:%d", a.tabRefFor(t).ID)
+	}
+	return "tab:0"
 }
 
 // activeTabRef is the active tab, or nil while no tab is active (the lobby).
@@ -166,7 +167,8 @@ func (a *App) cycleTabColor(i int) {
 	if i < 0 || i >= len(a.tabs) {
 		return
 	}
-	a.tabs[i].color = (a.tabs[i].color + 1) % len(tabPalette)
+	ref := a.tabRefFor(a.tabs[i])
+	ref.Colour = uint8((int(ref.Colour) + 1) % len(tabPalette))
 }
 
 // tabChipTint returns a tab chip's tint and whether one is set.
@@ -174,7 +176,7 @@ func (a *App) tabChipTint(i int) (sdl.Color, bool) {
 	if i < 0 || i >= len(a.tabs) {
 		return sdl.Color{}, false
 	}
-	idx := a.tabs[i].color
+	idx := int(a.tabRefFor(a.tabs[i]).Colour)
 	if idx <= 0 || idx >= len(tabPalette) {
 		return sdl.Color{}, false
 	}
@@ -183,9 +185,13 @@ func (a *App) tabChipTint(i int) (sdl.Color, bool) {
 
 // allocateTab claims a tab for a new session, reaping dead tabs first, and reports failure at the cap.
 func (a *App) allocateTab() bool {
+	if a.activeTab >= 0 {
+		a.parkActive() // the new tab must get a fresh state, never share the active tab's
+	}
 	reaped := false
 	for i := 0; i < len(a.tabs); i++ {
 		if a.tabs[i].dead && a.tabs[i].state.conn == nil {
+			a.forgetTabHistory(a.tabs[i])
 			a.dropTabScreen(a.tabs[i])
 			a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 			if a.activeTab > i {
@@ -199,13 +205,12 @@ func (a *App) allocateTab() bool {
 		a.reapTranscripts() // a reaped dead tab's transcript writer goes with it (F4)
 	}
 	ct := &courtTab{state: a.activeState()}
-	if !a.syncTabSet().Open(a.tabRefFor(ct)) {
+	ref := a.tabRefFor(ct)
+	ct.bind()
+	if !a.syncTabSet().Open(ref) {
 		a.connErr = fmt.Sprintf("%d tabs max — close one first (click its ✕)", a.d.Prefs.Load().TabCap())
 		return false
 	}
-	ct.bindLogs()
-	ct.bindPrompts()
-	ct.bindDraft()
 	a.tabs = append(a.tabs, ct)
 	a.activeTab = len(a.tabs) - 1
 	a.musicActivate(ct)
@@ -217,11 +222,52 @@ func (a *App) tabsFull() bool {
 	return a.syncTabSet().Full()
 }
 
+// rememberActiveTab records t as the tab to return to after the active one closes.
+func (a *App) rememberActiveTab(t *courtTab) {
+	if t == nil {
+		return
+	}
+	a.tabHistory = slices.DeleteFunc(a.tabHistory, func(x *courtTab) bool { return x == t })
+	a.tabHistory = append(a.tabHistory, t)
+	if len(a.tabHistory) > tabs.MaxTabs {
+		a.tabHistory = a.tabHistory[len(a.tabHistory)-tabs.MaxTabs:]
+	}
+}
+
+// takePreviousActiveTab pops the most recent tab in the return history that is still open and alive, and returns its
+// index, or -1 when there is none.
+func (a *App) takePreviousActiveTab() int {
+	for len(a.tabHistory) > 0 {
+		last := a.tabHistory[len(a.tabHistory)-1]
+		a.tabHistory = a.tabHistory[:len(a.tabHistory)-1]
+		if last == nil || last.dead || last.state == nil || last.state.sess == nil {
+			continue
+		}
+		for i, t := range a.tabs {
+			if t == last {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// forgetTabHistory drops t from the return history: a closed tab is never returned to.
+func (a *App) forgetTabHistory(t *courtTab) {
+	a.tabHistory = slices.DeleteFunc(a.tabHistory, func(x *courtTab) bool { return x == t })
+}
+
 // parkActive leaves the live session with its tab, its room hidden and its message raster dropped, and gives App a
 // fresh one.
 func (a *App) parkActive() {
 	if a.activeTab < 0 || a.activeTab >= len(a.tabs) {
 		return
+	}
+	a.rememberActiveTab(a.activeTabRef())
+	// where the reader was at the bottom when leaving, the messages that arrive in the background start the
+	// unread stretch, so the divider is drawn at the position last seen.
+	if a.activeScreen().icStick {
+		a.logs().MarkICRead()
 	}
 	// The main pane is a stage, not a tab: rebind it away from this tab (chat text, animation state, held sprites and
 	// icon pages) while keeping the pane's bounded white-glyph cache. No background tab owns graphics memory.
@@ -254,19 +300,20 @@ func (a *App) activateTab(i int) {
 	}
 	a.parkActive()
 	t := a.tabs[i]
-	t.bindLogs()
-	t.bindPrompts()
-	t.bindDraft()
+	a.tabRefFor(t)
+	t.bind()
 	a.forgetDrawnFrame()
 	t.unread = 0
 	a.activeTab = i
+	if lg := t.state.logsRef(); lg.ICReadMark() < len(lg.IC()) {
+		a.tabScreen(t).jumpUnread = true // show where the missed messages start
+	}
 	a.lobby.isForNewTab = false
 	// Bump the epoch so the shared log caches can't serve the parked tab's lines, even on a rapid A→B→A round trip.
 	a.logViewEpoch++
 	a.warnLine = "" // warnings are per-session context
-	// Field undo histories are keyed by field ID, not tab: wipe them so one session's drafts can't resurface in
-	// another.
-	a.ctx.ClearFieldHistories()
+	// Field undo histories are per tab: switch to this tab's own stacks instead of wiping them all.
+	a.ctx.SetFieldHistoryScope(a.fieldScope())
 	if t.dead && a.activeState().sess != nil && t.inCourt {
 		// Died in the background while in court: the drop couldn't open a dialog then, so show the stored reason now,
 		// over the restored courtroom. The socket is already gone.
@@ -280,12 +327,45 @@ func (a *App) activateTab(i int) {
 		a.updatePresence()
 		return
 	}
-	if t.dead || a.activeState().sess == nil {
-		// Died in the background with no court to freeze: tear the tab down and say why on the lobby. Background drops
-		// don't auto-reconnect.
+	if t.dead {
+		// a tab that died in the background keeps its logs until the player closes it. With a session it
+		// opens on a frozen courtroom under the disconnect dialog; with none, the lobby shows the latched reason.
+		name, reason := a.activeState().serverName, t.deadReason
+		if reason == "" {
+			reason = "connection closed"
+		}
+		if a.activeState().sess != nil {
+			t.inCourt = true
+			a.showRoom()
+			t.dead = false
+			t.deadReason = ""
+			a.freezeSessionUnderDialog(reason)
+			a.ensureThemeForSession()
+			a.updatePresence()
+			return
+		}
+		a.updatePresence()
+		a.ensureThemeForSession()
+		a.screen = ScreenLobby
+		a.connErr = name + ": " + reason
+		return
+	}
+	if a.activeState().sess == nil {
+		// A tab without a session at all (never created in a connected state): tear it down, returning to the
+		// previously active tab or the lobby.
 		name := a.activeState().serverName
 		a.deliberateClose = true
-		a.Disconnect()
+		a.closeActiveTab()
+		a.deliberateClose = false
+		a.resetSessionState()
+		if prev := a.takePreviousActiveTab(); prev >= 0 {
+			a.applyAudioVolumes()
+			a.activateTab(prev)
+			return
+		}
+		a.updatePresence()
+		a.ensureThemeForSession()
+		a.screen = ScreenLobby
 		a.connErr = name + " disconnected while backgrounded"
 		return
 	}
@@ -295,7 +375,8 @@ func (a *App) activateTab(i int) {
 	} else {
 		a.screen = ScreenCharSelect
 	}
-	a.ensureThemeForSession() // the tab's theme binding follows it in
+	a.revealPendingEffects(t.state, a.activeScreen()) // background WT/CE banner and evidence popup wait for this
+	a.ensureThemeForSession()                         // the tab's theme binding follows it in
 	a.updatePresence()
 }
 
@@ -320,6 +401,7 @@ func (a *App) closeActiveTab() {
 	a.dropRoom() // the room lives as long as its tab
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
 		a.musicApply(a.musicPolicy().Closed(a.tabRefFor(a.tabs[a.activeTab]), a.now()))
+		a.forgetTabHistory(a.tabs[a.activeTab])
 		a.dropTabScreen(a.tabs[a.activeTab])
 		a.tabs = append(a.tabs[:a.activeTab], a.tabs[a.activeTab+1:]...)
 	}
@@ -347,6 +429,7 @@ func (a *App) closeParkedTab(i int) {
 		go func(nb *config.Notebook) { _ = nb.Flush() }(t.state.notebook)
 	}
 	a.musicApply(a.musicPolicy().Closed(a.tabRefFor(t), a.now()))
+	a.forgetTabHistory(t)
 	a.dropTabScreen(t)
 	a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 	if a.activeTab > i {
@@ -366,7 +449,7 @@ func (a *App) requestCloseTab(i int) {
 		a.closeParkedTab(i) // nothing to confirm — close now (unchanged behavior)
 		return
 	}
-	a.activeScreen().pendingCloseTab = t // stash the pointer; the modal revalidates it before acting
+	a.pendingCloseTab = t // stash the pointer; the modal revalidates it before acting
 }
 
 // tabRenameFieldID is the rename modal's text field id.
@@ -381,7 +464,7 @@ func (a *App) openTabRename(i int) {
 		return
 	}
 	a.tabRename = a.tabs[i]
-	a.tabRenameInput = a.tabs[i].customLabel
+	a.tabRenameInput = a.tabRefFor(a.tabs[i]).CustomLabel
 	if a.ctx != nil {
 		a.ctx.focusID = tabRenameFieldID
 	}
@@ -391,7 +474,7 @@ func (a *App) openTabRename(i int) {
 func (a *App) confirmTabRename() {
 	if t := a.tabRename; t != nil {
 		label := strings.TrimSpace(a.tabRenameInput)
-		t.customLabel = text.Truncate(label, tabRenameMaxLen)
+		a.tabRefFor(t).CustomLabel = text.Truncate(label, tabRenameMaxLen)
 	}
 	a.closeTabRename()
 }
@@ -407,8 +490,8 @@ func (a *App) closeTabRename() {
 
 // confirmPendingCloseTab closes the pending tab at its current index; it may have moved or gone while the modal was up.
 func (a *App) confirmPendingCloseTab() {
-	t := a.activeScreen().pendingCloseTab
-	a.activeScreen().pendingCloseTab = nil
+	t := a.pendingCloseTab
+	a.pendingCloseTab = nil
 	if t == nil {
 		return
 	}
@@ -420,17 +503,23 @@ func (a *App) confirmPendingCloseTab() {
 	}
 }
 
-// tabBarRects computes the chip rects plus the "+" chip (add.W == 0 at the tab cap).
+// tabBarRects computes the chip rects plus the "+" chip (add.W == 0 at the tab cap). It reuses a.tabRects, so
+// drawing the strip allocates nothing.
 func (a *App) tabBarRects(w, h int32) (rects []sdl.Rect, add sdl.Rect) {
 	if len(a.tabs) == 0 {
 		return nil, sdl.Rect{}
 	}
-	rects = make([]sdl.Rect, len(a.tabs))
+	a.tabRects = a.tabRects[:0]
+	if cap(a.tabRects) < len(a.tabs) {
+		a.tabRects = make([]sdl.Rect, 0, len(a.tabs))
+	}
 	total := int32(0)
 	for i := range a.tabs {
-		rects[i].W = a.tabChipW(i)
-		total += rects[i].W + tabChipGapX
+		r := sdl.Rect{W: a.tabChipW(i)}
+		total += r.W + tabChipGapX
+		a.tabRects = append(a.tabRects, r)
 	}
+	rects = a.tabRects
 	showAdd := len(a.tabs) < a.d.Prefs.Load().TabCap() // no "+" once every slot is full
 	if showAdd {
 		total += addTabChipW + tabChipGapX + a.addPlayerChipW()
@@ -673,8 +762,8 @@ func sessionAreaName(s *sessionState) string {
 func (a *App) tabChipLabel(i int) string {
 	t := a.tabs[i]
 	name := a.tabName(i)
-	if t.customLabel != "" {
-		name = t.customLabel
+	if ref := a.tabRefFor(t); ref.CustomLabel != "" {
+		name = ref.CustomLabel
 	}
 	key := tabChipKey{name: name, active: i == a.activeTab, dead: t.dead, unread: t.unread}
 	if s := t.state; s != nil {
@@ -700,7 +789,7 @@ func (a *App) handleTabBar(w, h int32) {
 	}
 	// The tab-close and rename modals overlay this strip, and this runs before the frame's pointer blocking, so keep
 	// the strip inert or clicks leak through.
-	if a.activeScreen().pendingCloseTab != nil || a.tabRename != nil {
+	if a.pendingCloseTab != nil || a.tabRename != nil {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
@@ -963,13 +1052,11 @@ func (a *App) resetSessionState() {
 	a.resetActiveScreen()
 	a.forgetDrawnFrame()
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
-		a.tabs[a.activeTab].logs = tab.Logs{}
-		a.tabs[a.activeTab].prompts = tab.Prompts{}
-		a.tabs[a.activeTab].draft = *st.draft
-		a.tabs[a.activeTab].state = st // the active tab shares the live state
-		st.logs = &a.tabs[a.activeTab].logs
-		st.prompts = &a.tabs[a.activeTab].prompts
-		st.draft = &a.tabs[a.activeTab].draft
+		t := a.tabs[a.activeTab]
+		ref := a.tabRefFor(t)
+		ref.Logs, ref.Prompts, ref.Draft = new(tab.Logs), new(tab.Prompts), st.draft
+		t.state = st // the active tab shares the live state
+		st.logs, st.prompts, st.draft = ref.Logs, ref.Prompts, ref.Draft
 	}
 	// The log text selection lives on App but is anchored into the active log's lines, so it must not cross sessions.
 	a.logSelActive, a.logSelDragging = false, false
@@ -981,9 +1068,10 @@ func (a *App) resetSessionState() {
 	if a.mainPane != nil {
 		a.mainPane.clearAllPageCaches()
 	}
-	// Field undo histories too: a fresh session must not Ctrl+Z into another session's drafts.
+	// Field undo histories too: a fresh session must not Ctrl+Z into another session's drafts; only this tab's
+	// histories are dropped, other tabs keep theirs.
 	if a.ctx != nil {
-		a.ctx.ClearFieldHistories()
+		a.ctx.ClearFieldHistoryScope(a.fieldScope())
 	}
 	// Reap last, after the new id is in place; parkActive copies the outgoing state first, which keeps a background
 	// tab's log open.

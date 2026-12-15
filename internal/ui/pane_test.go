@@ -33,7 +33,7 @@ func TestDrawingPaneFollowsThePass(t *testing.T) {
 	}
 }
 
-// TestParkAndUnpinClearThePanesPageCaches pins R51 at its visible boundaries: a tab leaving the main stage or a
+// TestParkAndUnpinClearThePanesPageCaches pins the no-image rule at its visible boundaries: a tab leaving the main stage or a
 // tab leaving the pin drops the pane's index-keyed icon/emote/player page caches, so no background stage keeps
 // another tab's pictures and the next render re-resolves its own.
 func TestParkAndUnpinClearThePanesPageCaches(t *testing.T) {

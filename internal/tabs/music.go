@@ -87,7 +87,7 @@ func (m *Music) Track(t *tab.Tab) Track { return m.tracks[t] }
 // ActiveTrack returns the active tab's track.
 func (m *Music) ActiveTrack() Track { return m.tracks[m.active] }
 
-// SetMusicAcrossTabs applies the setting at once (R22) and returns the plan. posSec is the channel's current
+// SetMusicAcrossTabs applies the setting at once and returns the plan. posSec is the channel's current
 // position, recorded for the owner when turning the setting off pauses a background owner's track.
 func (m *Music) SetMusicAcrossTabs(on bool, posSec float64, now time.Time) MusicPlan {
 	if on == m.acrossTabs {
@@ -172,8 +172,8 @@ func (m *Music) TrackChanged(t *tab.Tab, tr Track, now time.Time) MusicPlan {
 	return playPlan(tr, false, 0)
 }
 
-// Closed drops a tab that is closing (R31): when it owned the music, the channel stops and the active tab's own
-// track starts if it has one (R21).
+// Closed drops a tab that is closing: when it owned the music, the channel stops and the active tab's own
+// track starts if it has one.
 func (m *Music) Closed(t *tab.Tab, now time.Time) MusicPlan {
 	delete(m.tracks, t)
 	delete(m.paused, t)
@@ -188,7 +188,7 @@ func (m *Music) Closed(t *tab.Tab, now time.Time) MusicPlan {
 }
 
 // Disconnected drops a tab's track after a connection loss; the tab stays open, but its track is gone. An owner's
-// loss stops the channel and starts the active tab's own track if it has one (R21).
+// loss stops the channel and starts the active tab's own track if it has one.
 func (m *Music) Disconnected(t *tab.Tab, now time.Time) MusicPlan {
 	delete(m.tracks, t)
 	delete(m.paused, t)

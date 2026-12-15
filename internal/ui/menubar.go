@@ -366,9 +366,9 @@ func menuOpenServerHelp(a *App, _ int) { a.menuGoto(ScreenServerHelp) }
 
 // menuToggleHotkeys mirrors App.Frame's F1 arm, including dropping the cached rows.
 func menuToggleHotkeys(a *App, _ int) {
-	if a.activeScreen().showHotkeys {
-		a.activeScreen().showHotkeys = false
-		a.activeScreen().hkCache = nil
+	if a.showHotkeys {
+		a.showHotkeys = false
+		a.hkCache = nil
 		return
 	}
 	a.openHotkeyCheatSheet()
@@ -477,7 +477,7 @@ func (a *App) closeMenuBar() { a.menuOpen, a.menuSub = "", "" }
 // Layout editors stand down earlier, at menuBarPaints; they are included so every caller gets one answer.
 func (a *App) menuBarSuppressed() bool {
 	return a.layoutEditorArmed() ||
-		a.activeScreen().confirmDisconnect || a.activeScreen().pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" ||
+		a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" ||
 		a.showQuitConfirm || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open
 }
 

@@ -377,7 +377,7 @@ SetOOCScale|valid|OOCScalePct=75
 SetOOCScale|neg|OOCScalePct=75
 SetOOCScale|huge|OOCScalePct=200
 SetOpenTabs|zero|OpenTabs=[]
-SetOpenTabs|valid|OpenTabs=[{ }]
+SetOpenTabs|valid|OpenTabs=[{  0}]
 SetOpenTabs|nil|OpenTabs=[]
 SetPanelFont|zero|
 SetPanelFont|valid|

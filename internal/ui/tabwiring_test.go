@@ -146,15 +146,17 @@ func TestSendDirectMessageRoutesThroughTabSendPM(t *testing.T) {
 	}
 }
 
-// TestTabEventAdapterCommitsDraftAndLogs pins that the UI event adapter carries a parked tab's Draft/Logs/Rules in a
-// tab.Tab during handling and copies them back to the tab's own storage, without changing the session's pointers.
-func TestTabEventAdapterCommitsDraftAndLogs(t *testing.T) {
+// TestTabEventAdapterSharesTheTabsState pins that the UI event adapter works on the tab's own Logs/Draft (the model's
+// pointers) without copying or swapping the session's pointers.
+func TestTabEventAdapterSharesTheTabsState(t *testing.T) {
 	a, ct := behindTab(t)
 	ct.state.draft = &tab.Draft{IC: "line", ICPendingSent: "line"}
 	ct.state.sess.MyCharID = 0
-	ct.bindLogs()
-	beforeLogs := ct.state.logsRef()
-	beforeDraft := ct.state.draftRef()
+	ref := a.tabRefFor(ct)
+	ct.bind()
+	if ct.state.logs != ref.Logs || ct.state.draft != ref.Draft || ct.state.prompts != ref.Prompts {
+		t.Fatal("a parked tab's state must point at its model's Logs, Draft and Prompts")
+	}
 
 	a.handleTabEvent(ct.state, ct, courtroom.Event{Kind: courtroom.EventSetPos, Text: "def"})
 	if got := ct.state.draftRef().Side; got != "def" {
@@ -169,11 +171,8 @@ func TestTabEventAdapterCommitsDraftAndLogs(t *testing.T) {
 	if len(ct.state.logsRef().IC()) != 1 || !strings.Contains(ct.state.logsRef().IC()[0].Text, "Phoenix: line") {
 		t.Errorf("IC log after adapter = %+v", ct.state.logsRef().IC())
 	}
-	if ct.state.logs != beforeLogs || ct.state.draft != beforeDraft {
-		t.Error("event adapter must restore the session's logs/draft storage pointers")
-	}
-	if ct.state.logs != &ct.logs {
-		t.Error("a parked tab's logs must stay on the courtTab's own Logs storage")
+	if ct.state.logs != ref.Logs || ct.state.draft != ref.Draft {
+		t.Error("the event handler must not swap the session's state pointers")
 	}
 }
 

@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
@@ -309,6 +312,49 @@ func (t *Tab) activeCharName() string {
 		return name
 	}
 	return t.sessionCharName()
+}
+
+// oocLineCap is the rune cap of one stored OOC line.
+const oocLineCap = 1024
+
+// appendOOC appends one OOC log line (capped in runes, display tail stripped) and, when the detailed transcript is
+// on, its transcript line.
+func (t *Tab) appendOOC(line, speaker string, fromServer bool) {
+	line = capOOCLine(line)
+	t.Logs.AppendOOC(OOCLine{Text: line, Speaker: speaker, FromServer: fromServer})
+	if t.Rules.DetailedLog && t.transcript != nil {
+		t.transcript.WriteOOC(line)
+	}
+}
+
+// capOOCLine strips the sprite-style display tail and caps the line at oocLineCap runes without splitting one.
+func capOOCLine(line string) string {
+	line = courtroom.StripSpriteStyle(line)
+	if len(line) <= oocLineCap || utf8.RuneCountInString(line) <= oocLineCap {
+		return line
+	}
+	return text.Truncate(line, oocLineCap) + "…"
+}
+
+// pmThreadKey canonicalises a PM partner to a lowercased thread key.
+func (t *Tab) pmThreadKey(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+// nowTime is the tab's clock, defaulting to the wall clock.
+func (t *Tab) nowTime() time.Time {
+	if t.now != nil {
+		return t.now()
+	}
+	return time.Now()
+}
+
+// sessionCharName returns the character this tab is playing, or "" when none is selected.
+func (t *Tab) sessionCharName() string {
+	if t.Session == nil || t.Session.MyCharID < 0 || t.Session.MyCharID >= len(t.Session.Chars) {
+		return ""
+	}
+	return t.Session.Chars[t.Session.MyCharID].Name
 }
 
 // pmTargetUID finds a target player's live UID by showname or character name, "" when not visible.

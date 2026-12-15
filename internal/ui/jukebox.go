@@ -188,11 +188,11 @@ func (a *App) drawJukeboxPanel(w, h int32) {
 }
 
 // openJukebox shows the Jukebox window.
-func (a *App) openJukebox() { a.activeScreen().showJukebox = true }
+func (a *App) openJukebox() { a.showJukebox = true }
 
 // closeJukebox hides the window and cancels a key capture it armed.
 func (a *App) closeJukebox() {
-	a.activeScreen().showJukebox = false
+	a.showJukebox = false
 	a.jukeBindFor = ""
 }
 

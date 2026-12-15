@@ -1,7 +1,6 @@
 package ui
 
-// The element clock + effect gates (v1.90.0 W5) — the nine the wave plan names
-// (docs/wip/THEME-EDITOR-DESIGN.md §4 W5).
+// The element clock + effect gates.
 //
 // Two of them are the whole reason this wave is risky, and they are opposites:
 //
@@ -196,7 +195,7 @@ func TestEveryEffectKindIsResolvable(t *testing.T) {
 		}
 		// The pool-exhaustion path, for the kinds that use the pool: no slot means the
 		// effect freezes at its first frame and reports static. Graceful and named
-		// (design §Q3) — never a drop, never a crash, never a live effect with no slot.
+		// — never a drop, never a crash, never a live effect with no slot.
 		if effectIsStateful[k] {
 			out := resolveElementEffect(fxLiveEffect(k), 400*time.Millisecond, nil)
 			if !out.static {
@@ -270,7 +269,7 @@ func TestDecayingEffectsSelfClear(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Gate 1b — §6.6 R2's rot term, applied and restored
+// Gate 1b — the rot term, applied and restored
 // ---------------------------------------------------------------------------
 
 const (
@@ -291,8 +290,8 @@ const (
 	fxRotSamples = 16
 )
 
-// TestSpinIsTheOnlyEffectThatRotates is the R2 rot gate: design §6.6's ratified
-// escalation had ZERO coverage after W5 shipped it.
+// TestSpinIsTheOnlyEffectThatRotates is the rotation gate: the rotation behaviour
+// had ZERO coverage after the spin effect shipped.
 //
 // That is the dangerous shape of untested code, not the harmless one. The rot term
 // is FOUR LINES in two places — resolvePeriodicEffect's FXSpin arm and the one `if
@@ -327,7 +326,7 @@ func TestSpinIsTheOnlyEffectThatRotates(t *testing.T) {
 	fx := resolveElementEffect(fxLiveEffect(theme.FXSpin), period/4, nil)
 	if fx.rot == 0 {
 		t.Fatalf("FXSpin resolved rot = 0 a quarter of the way through its period (%+v) — the resolver "+
-			"half of R2 is gone, and the apply half below cannot be measured through it", fx)
+			"the resolver half is gone, and the apply half below cannot be measured through it", fx)
 	}
 	e := fxTestElement(theme.FXSpin)
 	e.ang = fxRotBakedAngle
@@ -335,7 +334,7 @@ func TestSpinIsTheOnlyEffectThatRotates(t *testing.T) {
 	want := uint8((int32(fxRotBakedAngle) + fxRotQuarterTurn) & (theme.AngleCount - 1))
 	if e.ang != want {
 		t.Errorf("a quarter-turn spin on an element baked at angle %d left e.ang = %d, want %d "+
-			"(resolved rot = %v). §6.6 R2's rotation must ADD to the element's own baked angle and wrap "+
+			"(resolved rot = %v). The rotation must ADD to the element's own baked angle and wrap "+
 			"into the 360/256 byte — an effect that resolves a rotation nothing applies is a spin that "+
 			"never spins.", fxRotBakedAngle, e.ang, want, fx.rot)
 	}
@@ -395,7 +394,7 @@ func TestSpinIsTheOnlyEffectThatRotates(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // TestElementFrameIsAFunctionOfElapsed is the reason phase arithmetic beat
-// independent per-element wall clocks (design §Q3).
+// independent per-element wall clocks.
 //
 // The offscreen export (gifexport.go, through themeLayout) and the editor's live
 // preset miniatures must be able to reproduce ANY frame from elapsed alone.
@@ -453,8 +452,7 @@ func TestElementFrameIsAFunctionOfElapsed(t *testing.T) {
 	}
 }
 
-// TestElapsedForIsAllocFree measures elementElapsed — the wave plan calls it
-// "elapsed-for"; design §Q3's own code sketch spells it elementElapsed.
+// TestElapsedForIsAllocFree measures elementElapsed — the name the code sketch used.
 //
 // It runs once per element per frame, at up to theme.ElementCap elements, inside the
 // one frame gated at exactly zero allocations. An allocation here is 96 of them a
@@ -876,7 +874,7 @@ func TestOneShotEffectReleasesItsFXSlot(t *testing.T) {
 	}
 	// And it plays again when the element comes back — which is what makes
 	// `visible_when = shout:objection` + `effect = slam` a stamp that lands with the
-	// shout, using no trigger syntax at all (design §6.6 R5 cut triggers for v1.90.0).
+	// shout, using no trigger syntax at all.
 	a.themeAt = time.Now()
 	a.beginThemeFXPass()
 	a.frameAnimChrome = false
@@ -1247,7 +1245,7 @@ func TestHandAuthoredClockSidecarAnimatesEndToEnd(t *testing.T) {
 	}
 
 	// The bindings. Every one whose widget this layout PLACES must bake as a wash;
-	// the one that names no widget at all must be inert (§6.6 R10, skip-if-absent).
+	// the one that names no widget at all must be inert (skip-if-absent).
 	// The expectation is derived from the layout rather than written down, so the
 	// gate cannot fail for the uninteresting reason that a default rect moved.
 	want := 0

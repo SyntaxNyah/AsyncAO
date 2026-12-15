@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
@@ -47,8 +48,20 @@ func testTabApp(t testing.TB) *App {
 	// dials (connectWith) leaves a live protocol Conn — close it so its
 	// read/deliver/keepalive loops and the peer's websocket/handler all stop.
 	t.Cleanup(func() {
-		if a.activeState().conn != nil {
-			a.activeState().conn.Close()
+		// Close every connection the test opened: one socket can be carried by several tabs (added players), and
+		// after a tab switch or a Disconnect the active state is not necessarily the one holding it.
+		closed := map[*connection.Connection]bool{}
+		closeConn := func(c *connection.Connection) {
+			if c != nil && !closed[c] {
+				closed[c] = true
+				c.Close()
+			}
+		}
+		closeConn(a.activeState().conn)
+		for _, tab := range a.tabs {
+			if tab != nil && tab.state != nil {
+				closeConn(tab.state.conn)
+			}
 		}
 		a.CloseTranscript()
 		_ = prefs.Close()
@@ -972,15 +985,15 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	}
 	a.activeTab = 0
 	a.requestCloseTab(1)
-	if a.activeScreen().pendingCloseTab != a.tabs[1] {
-		t.Fatalf("Instant OFF must stash the pending target, got %v", a.activeScreen().pendingCloseTab)
+	if a.pendingCloseTab != a.tabs[1] {
+		t.Fatalf("Instant OFF must stash the pending target, got %v", a.pendingCloseTab)
 	}
 	if len(a.tabs) != 2 {
 		t.Fatalf("the tab must NOT close before confirm, have %d tabs", len(a.tabs))
 	}
 	// "Yes" closes it and clears the pending state.
 	a.confirmPendingCloseTab()
-	if a.activeScreen().pendingCloseTab != nil {
+	if a.pendingCloseTab != nil {
 		t.Error("confirm must clear the pending target")
 	}
 	if len(a.tabs) != 1 {
@@ -1010,7 +1023,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	})
 
 	b.requestCloseTab(1)
-	if b.activeScreen().pendingCloseTab != nil {
+	if b.pendingCloseTab != nil {
 		t.Error("Instant ON must not open a confirm")
 	}
 	if len(b.tabs) != 1 {
@@ -1022,7 +1035,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	d.tabs = []*courtTab{{state: d.activeState()}, {state: &sessionState{serverName: "Bg"}, dead: true}}
 	d.activeTab = 0
 	d.requestCloseTab(1)
-	if d.activeScreen().pendingCloseTab != nil {
+	if d.pendingCloseTab != nil {
 		t.Error("a dead tab must not open a confirm (nothing live to lose)")
 	}
 	if len(d.tabs) != 1 {
@@ -1044,8 +1057,8 @@ func TestConfirmPendingCloseTabByPointer(t *testing.T) {
 	a.activeTab = 0
 
 	a.requestCloseTab(2) // arm a close on `target` (index 2 at click time)
-	if a.activeScreen().pendingCloseTab != target {
-		t.Fatalf("pending target must be the pointer at index 2, got %v", a.activeScreen().pendingCloseTab)
+	if a.pendingCloseTab != target {
+		t.Fatalf("pending target must be the pointer at index 2, got %v", a.pendingCloseTab)
 	}
 	// The strip reorders under the open modal: `keep` moves to the end. `target`
 	// is now at a DIFFERENT index than when the ✕ was clicked.
@@ -1078,10 +1091,10 @@ func TestConfirmPendingCloseTabDropsStale(t *testing.T) {
 	survivor := &courtTab{state: &sessionState{serverName: "Survivor"}}
 	a.tabs = []*courtTab{{state: a.activeState()}, survivor}
 	a.activeTab = 0
-	a.activeScreen().pendingCloseTab = gone // a pointer no longer in a.tabs
+	a.pendingCloseTab = gone // a pointer no longer in a.tabs
 
 	a.confirmPendingCloseTab()
-	if a.activeScreen().pendingCloseTab != nil {
+	if a.pendingCloseTab != nil {
 		t.Error("confirm must clear the pending target even when it's stale")
 	}
 	if len(a.tabs) != 2 || !slices.Contains(a.tabs, survivor) {
@@ -1107,8 +1120,8 @@ func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
 	}
 
 	a.requestCloseTab(1) // Instant OFF (default) → deferred confirm
-	if a.activeScreen().pendingCloseTab != pinned {
-		t.Fatalf("pending target must be the pinned tab, got %v", a.activeScreen().pendingCloseTab)
+	if a.pendingCloseTab != pinned {
+		t.Fatalf("pending target must be the pinned tab, got %v", a.pendingCloseTab)
 	}
 	a.confirmPendingCloseTab()
 	if a.splitTab != nil || a.splitActive() {
@@ -1273,5 +1286,204 @@ func TestTabPromptStateIsPerTab(t *testing.T) {
 	if p := a.prompts(); !p.Shown() || p.User() != firstUser || p.Pass() != firstPass || !p.AutoLogin() {
 		t.Fatalf("resetting one tab must not clear the other tab's prompts: shown=%v user=%q pass=%q auto=%v",
 			p.Shown(), p.User(), p.Pass(), p.AutoLogin())
+	}
+}
+
+// closing the active tab shows the tab that was active before it, when one is still open.
+func TestClosingActiveTabReturnsToPreviousTab(t *testing.T) {
+	a := froomApp(t)
+	second := &courtTab{state: &sessionState{serverName: "Second", serverKey: "ws://second",
+		sess: courtroom.NewOfflineSession("Maya")}}
+	a.tabs = append(a.tabs, second)
+	a.activateTab(1)
+	if a.activeTab != 1 {
+		t.Fatalf("setup: active tab = %d, want 1", a.activeTab)
+	}
+
+	a.Disconnect()
+
+	if a.activeTab != 0 || len(a.tabs) != 1 {
+		t.Fatalf("after closing the active tab: active=%d tabs=%d, want the previous tab (0) and one tab", a.activeTab, len(a.tabs))
+	}
+	if a.activeState().serverName != "Test Server" {
+		t.Errorf("returned tab server = %q, want Test Server", a.activeState().serverName)
+	}
+}
+
+// opening a dead pre-court tab keeps the tab (and its logs) and shows the latched reason in the disconnect
+// dialog instead of tearing it down and losing the logs.
+func TestDeadPreCourtTabKeepsLogsAndShowsReason(t *testing.T) {
+	a := froomApp(t)
+	deadState := &sessionState{serverName: "Dropped", serverKey: "ws://dropped",
+		sess: courtroom.NewOfflineSession("Edgeworth")}
+	deadState.logsRef().AppendIC(tab.ICLine{Text: "Edgeworth: kept line"})
+	dead := &courtTab{state: deadState, dead: true, deadReason: "Banned: naughty"}
+	a.tabs = append(a.tabs, dead)
+
+	a.activateTab(1)
+
+	if len(a.tabs) != 2 || a.activeTab != 1 {
+		t.Fatalf("dead pre-court tab was torn down: tabs=%d active=%d, want it kept", len(a.tabs), a.activeTab)
+	}
+	if !a.activeScreen().disconnectDlg.open {
+		t.Fatal("opening a dead pre-court tab must show its reason (disconnect dialog)")
+	}
+	if got := a.activeScreen().disconnectDlg.reason.raw; got != "Banned: naughty" {
+		t.Errorf("dialog reason = %q, want the latched reason", got)
+	}
+	if len(a.tabs[1].state.logsRef().IC()) == 0 {
+		t.Error("the dead tab's logs were lost")
+	}
+}
+
+// a dead tab with no session at all is kept with the latched reason on the lobby rather than silently closed.
+func TestDeadTabWithNoSessionKeepsReason(t *testing.T) {
+	a := froomApp(t)
+	dead := &courtTab{state: &sessionState{serverName: "Dropped", serverKey: "ws://dropped"},
+		dead: true, deadReason: "Kicked: afk"}
+	a.tabs = append(a.tabs, dead)
+
+	a.activateTab(1)
+
+	if len(a.tabs) != 2 || a.activeTab != 1 {
+		t.Fatalf("session-less dead tab was closed: tabs=%d active=%d", len(a.tabs), a.activeTab)
+	}
+	if !strings.Contains(a.connErr, "Kicked: afk") {
+		t.Errorf("latched reason not shown: connErr = %q", a.connErr)
+	}
+}
+
+// collectOpenTabs remembers how many added-player tabs belong to a first-player tab and keeps them (not as
+// duplicate-URL entries).
+func TestCollectOpenTabsRemembersAddedPlayers(t *testing.T) {
+	a := testTabApp(t)
+	conn := &connection.Connection{}
+	first := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "wss://srv:2096", conn: conn, playerID: connection.FirstPlayerID}}
+	added1 := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "wss://srv:2096", conn: conn, playerID: 1}}
+	added2 := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "wss://srv:2096", conn: conn, playerID: 2}}
+	a.tabs = []*courtTab{first, added1, added2}
+	a.activeTab = 0
+
+	got := a.collectOpenTabs()
+	if len(got) != 1 {
+		t.Fatalf("collected %d entries, want 1 with added players: %+v", len(got), got)
+	}
+	if got[0].AddedPlayers != 2 {
+		t.Errorf("remembered added players = %d, want 2", got[0].AddedPlayers)
+	}
+	if got[0].Name != "Srv" || got[0].URL != "wss://srv:2096" {
+		t.Errorf("first player entry = %+v", got[0])
+	}
+}
+
+// drawing the tab strip allocates no memory.
+func TestTabBarRectsDoNotAllocate(t *testing.T) {
+	a, cleanup := stageTwoTabs(t)
+	defer cleanup()
+	a.tabBarRects(1200, 700) // warm the layout caches once
+	n := testing.AllocsPerRun(20, func() {
+		_, _ = a.tabBarRects(1200, 700)
+	})
+	if n != 0 {
+		t.Errorf("tabBarRects allocates %.1f objects per call, want 0", n)
+	}
+}
+
+// closing the active tab drops it from the return history.
+func TestCloseActiveTabPrunesHistory(t *testing.T) {
+	a := froomApp(t)
+	second := &courtTab{state: &sessionState{serverName: "Second", serverKey: "ws://second",
+		sess: courtroom.NewOfflineSession("Maya")}}
+	a.tabs = append(a.tabs, second)
+	a.activateTab(1)
+	a.Disconnect()
+	for _, t2 := range a.tabHistory {
+		if t2 == second {
+			t.Error("closed active tab stayed in the return history")
+		}
+	}
+}
+
+// allocateTab must never make the new tab share the previous active tab's session state.
+func TestAllocateTabDoesNotShareStateWithTheActiveTab(t *testing.T) {
+	a := testTabApp(t)
+	old := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "ws://srv.example"}}
+	a.tabs = []*courtTab{old}
+	a.activeTab = 0
+	oldState := old.state
+	oldLen := len(a.tabs)
+
+	if !a.allocateTab() {
+		t.Fatal("allocateTab refused")
+	}
+	if len(a.tabs) != oldLen+1 {
+		t.Fatalf("tabs = %d, want %d", len(a.tabs), oldLen+1)
+	}
+	newTab := a.tabs[a.activeTab]
+	if newTab.state == oldState {
+		t.Fatal("new tab shares the previous active tab's session state")
+	}
+	if old.state == nil {
+		// The old tab must keep its own state, never nil it out.
+		t.Fatal("old tab lost its state")
+	}
+}
+
+// The return history skips dead tabs, tabs without a session and tabs no longer open; a live tab is returned once
+// and not again.
+func TestTakePreviousActiveTabSkipsDeadAndClosed(t *testing.T) {
+	a := testTabApp(t)
+	live := &courtTab{state: &sessionState{sess: courtroom.NewOfflineSession("Phoenix")}}
+	dead := &courtTab{dead: true, state: &sessionState{}}
+	gone := &courtTab{state: &sessionState{}}
+	a.tabs = []*courtTab{live, dead}
+	a.tabHistory = []*courtTab{live, dead, gone} // newest last
+
+	if got := a.takePreviousActiveTab(); got != 0 {
+		t.Fatalf("return target = %d, want the live tab at index 0", got)
+	}
+	if got := a.takePreviousActiveTab(); got != -1 {
+		t.Fatalf("second take = %d, want -1 after the live tab was consumed", got)
+	}
+}
+
+// Closing a tab removes it from the return history so a later close can never return to it.
+func TestClosingTabPrunesTabHistory(t *testing.T) {
+	a := testTabApp(t)
+	keep := &courtTab{state: &sessionState{serverName: "Keep"}}
+	gone := &courtTab{state: &sessionState{serverName: "Gone"}}
+	a.tabs = []*courtTab{gone, keep}
+	a.activeTab = 1
+	a.tabHistory = []*courtTab{gone}
+
+	a.closeParkedTab(0)
+
+	if len(a.tabHistory) != 0 {
+		t.Fatalf("tabHistory still holds a closed tab: %d entries", len(a.tabHistory))
+	}
+}
+
+// The pinned pass must read and write the PINNED tab's view state, never the active tab's.
+func TestPinnedSendUsesPinnedTabsEmotes(t *testing.T) {
+	a := testTabApp(t)
+	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
+	a.activeState().sess.MyCharID = 1
+	a.activeScreen().emotes = []courtroom.Emote{{Anim: "ACTIVE_EMOTE", Preanim: "-"}}
+
+	var sent []protocol.Packet
+	pinnedSess := courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
+	pinnedSess.MyCharID = 4242
+	pin := &courtTab{state: &sessionState{sess: pinnedSess, draft: &tab.Draft{Side: "wit", IC: "hello"}}}
+	a.tabs = append(a.tabs, pin)
+	a.splitTab = pin
+	a.tabScreen(pin).emotes = []courtroom.Emote{{Anim: "PINNED_EMOTE", Preanim: "-"}}
+
+	a.sendICSplit()
+
+	if len(sent) != 1 {
+		t.Fatalf("want one MS on the pinned conn, got %d", len(sent))
+	}
+	if !slices.Contains(sent[0].Fields, "PINNED_EMOTE") {
+		t.Errorf("pinned pane sent with the active tab's emote: fields=%v", sent[0].Fields)
 	}
 }

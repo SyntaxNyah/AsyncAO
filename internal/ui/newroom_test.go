@@ -96,7 +96,7 @@ type stagedRoomPath struct {
 	// stop undoes anything the drive left running. nil when there is nothing.
 	stop func(a *App)
 	// authoring marks a room that renders what the AUTHOR wrote rather than what
-	// this viewer prefers to see (docs/wip/OOP-AUDIT.md DO-NOT-FIX 14). Such a
+	// this viewer prefers to see. Such a
 	// room is pref-EXEMPT on the three effect gates — it must come back with
 	// effects ON, motion ON and sprite styles SHOWN however the viewer's
 	// preferences are set — and pref-driven on everything else. Every other room
@@ -340,8 +340,8 @@ func boolWord(b bool) string {
 	return "off"
 }
 
-// TestExportKeepsItsDeliberateReduceMotionOverride pins the ruled deviation
-// (docs/wip/OOP-AUDIT.md DO-NOT-FIX 14): an export renders the AUTHORED effects,
+// TestExportKeepsItsDeliberateReduceMotionOverride pins the deliberate deviation:
+// an export renders the AUTHORED effects,
 // not the viewer's accessibility preference, and the seam must not normalise
 // that away. The maker preview makes the same claim for the same reason.
 func TestExportKeepsItsDeliberateReduceMotionOverride(t *testing.T) {

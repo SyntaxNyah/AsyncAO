@@ -353,6 +353,14 @@ func NewCourtroom(urls URLBuilder, m *media.Manager, pin ScenePinner, sess *Sess
 
 func (c *Courtroom) Phase() MessagePhase { return c.phase }
 
+// SetMusicTrackDisplay sets the Now Playing label the scene shows ("" clears it); the room owns the scene value.
+func (c *Courtroom) SetMusicTrackDisplay(track string) { c.Scene.MusicTrack = track }
+
+// RevealMessageText reveals the whole current message text on the scene, for exports drawn from a settled stage.
+func (c *Courtroom) RevealMessageText() {
+	c.Scene.VisibleRunes = utf8.RuneCountInString(c.Scene.MessageText)
+}
+
 // isTyping reports that the text is being revealed.
 func (c *Courtroom) isTyping() bool { return c.phase == PhaseTalking && !c.Typewriter.Done() }
 

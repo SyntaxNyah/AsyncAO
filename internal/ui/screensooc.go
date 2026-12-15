@@ -113,8 +113,31 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	if scr.icScroll != before {
 		scr.icStick = scr.icScroll >= maxScroll // bar drag follows the same rule
 	}
-	// Auto-scroll: while stuck, every new line lands in view.
-	if scr.icStick {
+	// Read mark as found this frame. The divider is drawn while it is below the log length.
+	readMark := logs.ICReadMark()
+	if readMark > len(ic) {
+		logs.MarkICRead() // log was capped/cleared
+		readMark = logs.ICReadMark()
+	}
+	if scr.jumpUnread {
+		// returning to a tab with missed messages lands on the first unread line with the divider and the
+		// "N new" pill visible, instead of marking everything read at the bottom.
+		first := -1
+		if readMark < len(ic) {
+			for ri := range rows {
+				if rows[ri].entry >= readMark {
+					first = ri
+					break
+				}
+			}
+		}
+		if first >= 0 {
+			scr.icScroll = value.Clamp(int32(first)*lineH, 0, maxScroll)
+		}
+		scr.icStick = false
+		scr.jumpUnread = false
+	} else if scr.icStick {
+		// Auto-scroll: while stuck, every new line lands in view.
 		// AO2 parity: the follow jump is instant (AO2-Client's log pins the scrollbar to maximum() on append) unless
 		// Smooth log scrolling is on. Only when the log grew this frame and the user did not move the offset first.
 		if scr.icScroll != maxScroll && scr.icScroll == scrollAtEntry && !a.d.Prefs.Load().SmoothLogScroll {
@@ -122,11 +145,8 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 		}
 		scr.icScroll = maxScroll
 		logs.MarkICRead() // caught up to the bottom: everything is read
+		readMark = logs.ICReadMark()
 	}
-	if logs.ICReadMark() > len(ic) {
-		logs.MarkICRead() // log was capped/cleared
-	}
-	readMark := logs.ICReadMark()
 	// Smooth scrolling: the on-screen offset eases toward the target; a scrollbar drag snaps 1:1.
 	// Selection hit-math uses the same visual offset.
 	visScroll := a.easeICScroll(maxScroll, c.dragID == "icscroll")

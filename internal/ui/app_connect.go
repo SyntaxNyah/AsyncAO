@@ -32,7 +32,9 @@ func (a *App) Connect(name, wsURL string) {
 	a.startDial(name, wsURL, 0)
 }
 
-// pendingDial is the one dial in progress; nothing about the session changes until it finishes.
+// pendingDial is the one dial in progress; nothing about the session changes until it finishes. target is set when
+// the dial reconnects one existing tab in place (the disconnect dialog's Reconnect) rather than opening a
+// new one through the lobby.
 type pendingDial struct {
 	name, url string
 	// label is the line at the bottom of the server list, built once because the list draws every frame.
@@ -41,6 +43,10 @@ type pendingDial struct {
 	cancel    context.CancelFunc
 	// res has room for the one result, so the worker never waits on a dial nobody wants.
 	res chan dialResult
+	// target is the tab to reconnect in place; nil for a normal lobby connect.
+	target *courtTab
+	// addedPlayers is the added-player count of a restored tab.
+	addedPlayers int
 }
 
 type dialResult struct {
@@ -51,8 +57,14 @@ type dialResult struct {
 // startDial runs the dial on a worker, so a slow or dead server can't freeze the UI; pollDial picks up the result.
 // A timeout of 0 means the dial's own. Dialling a new server replaces a dial in progress.
 func (a *App) startDial(name, wsURL string, timeout time.Duration) {
+	a.startDialFor(name, wsURL, timeout, nil, 0)
+}
+
+// startDialFor is startDial with an optional existing tab to reconnect in place when the dial finishes, and the
+// number of added players a restored tab should ask for again once its handshake is ready.
+func (a *App) startDialFor(name, wsURL string, timeout time.Duration, target *courtTab, addedPlayers int) {
 	if d := a.dial; d != nil {
-		if d.url == wsURL {
+		if d.url == wsURL && d.target == target {
 			return
 		}
 		a.cancelDial()
@@ -62,9 +74,13 @@ func (a *App) startDial(name, wsURL string, timeout time.Duration) {
 	if timeout > 0 {
 		ctx, cancel = context.WithTimeout(context.Background(), timeout)
 	}
+	label := "Joining " + name + ". Press the button again or Escape to stop."
+	if target != nil {
+		label = "Reconnecting to " + name + ". Press the button again or Escape to stop."
+	}
 	d := &pendingDial{
-		name: name, url: wsURL, label: "Joining " + name + ". Press the button again or Escape to stop.", startedAt: a.now(),
-		cancel: cancel, res: make(chan dialResult, 1),
+		name: name, url: wsURL, label: label, startedAt: a.now(),
+		cancel: cancel, res: make(chan dialResult, 1), target: target, addedPlayers: addedPlayers,
 	}
 	a.dial = d
 	a.Scheduler.Invalidate(reasonDamage)
@@ -113,7 +129,57 @@ func (a *App) pollDial() {
 func (a *App) finishDial(d *pendingDial, r dialResult) {
 	a.dial = nil
 	a.Scheduler.Invalidate(reasonDamage)
-	a.connectWith(d.name, d.url, r.conn, r.err)
+	if d.target != nil {
+		a.finishTabReconnect(d, r)
+		return
+	}
+	a.connectWith(d.name, d.url, d.addedPlayers, r.conn, r.err)
+}
+
+// finishTabReconnect lands a dialog Reconnect dial on the tab it started from: the same tab, state and
+// id, with a fresh connection and handshake; on failure the frozen tab keeps its dialog with the error as reason.
+func (a *App) finishTabReconnect(d *pendingDial, r dialResult) {
+	t := d.target
+	inSet := false
+	for _, cand := range a.tabs {
+		if cand == t {
+			inSet = true
+			break
+		}
+	}
+	if t == nil || t.state == nil || !inSet {
+		if r.conn != nil {
+			r.conn.Close()
+		}
+		return
+	}
+	if r.err != nil || r.conn == nil {
+		reason := "connection closed"
+		if r.err != nil {
+			reason = friendlyConnError(d.url, r.err)
+			a.pushDebug("reconnect failed: " + r.err.Error())
+		}
+		a.connErr = reason
+		a.openDisconnectDialog(d.name, d.url, reason, time.Now())
+		return
+	}
+	s := t.state
+	oldChar := sessionCharName(s)
+	conn := r.conn
+	conn.SetNotify(PushWake)
+	sess := courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), conn.HDID())
+	behind := t
+	if a.activeTab >= 0 && a.activeTab < len(a.tabs) && a.tabs[a.activeTab] == t {
+		behind = nil
+	}
+	a.replaceSessionForReconnect(s, behind, conn, sess, connection.FirstPlayerID, oldChar)
+	if behind == nil {
+		conn.SetKeepalive(sess.KeepalivePacket())
+	}
+	a.activeScreen().disconnectDlg = disconnectDialog{}
+	a.deliberateClose = false
+	a.ensureThemeForSession()
+	a.updatePresence()
 }
 
 // friendlyConnError turns a raw dial error into plain lobby guidance; the raw error still goes to the debug log.
@@ -190,7 +256,7 @@ func (a *App) attachSession(conn *connection.Connection, sess *courtroom.Session
 	a.activeState().conn = conn
 	a.activeState().playerID = player
 	// Wake the render loop the instant a packet lands (event-driven loop); the wake is never treated as user input.
-	conn.Socket().SetNotify(PushWake)
+	conn.SetNotify(PushWake)
 	a.pkts.reset() // a fresh connection starts a clean packet history
 	a.pktConn = conn
 	a.activeState().sess = sess
@@ -204,7 +270,7 @@ func (a *App) attachSession(conn *connection.Connection, sess *courtroom.Session
 }
 
 // connectWith opens the tab and session for a finished dial, or reports the dial's failure in the lobby.
-func (a *App) connectWith(name, wsURL string, conn *connection.Connection, err error) {
+func (a *App) connectWith(name, wsURL string, addedPlayers int, conn *connection.Connection, err error) {
 	a.connErr = ""                              // a fresh attempt clears any stale lobby error/reason
 	a.deliberateClose = false                   // a fresh connection starts with no pending deliberate-close intent
 	a.lastConnName, a.lastConnURL = name, wsURL // remember for one-click Reconnect on a drop/failure
@@ -228,8 +294,15 @@ func (a *App) connectWith(name, wsURL string, conn *connection.Connection, err e
 		noticeServer := a.activeState().serverName
 		var de *protocol.DialError
 		refused := errors.As(err, &de) && de.Body != ""
+		a.deliberateClose = true
 		a.closeActiveTab()
-		a.screen = ScreenLobby
+		a.deliberateClose = false
+		a.resetSessionState()
+		if prev := a.takePreviousActiveTab(); prev >= 0 {
+			a.activateTab(prev) // a failed new tab returns to the tab that was active before it
+		} else {
+			a.screen = ScreenLobby
+		}
 		if refused {
 			a.openServerNotice(serverNoticeRemoved, a.connErr, noticeServer, de.Body)
 		}
@@ -239,6 +312,7 @@ func (a *App) connectWith(name, wsURL string, conn *connection.Connection, err e
 	// attempt doesn't burn the one-shot carry. No-ops unless wsURL matches the server the carry was captured from.
 	a.applySessionCarryIfPending(wsURL)
 	a.attachSession(conn, courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), hdid(wsURL)), connection.FirstPlayerID)
+	a.activeState().restoreAddedPlayers = addedPlayers
 	a.enterFromServerList()
 }
 
@@ -249,29 +323,44 @@ func (a *App) pumpTabRestore() {
 	}
 	tab := a.restoreQueue[0]
 	a.restoreQueue = a.restoreQueue[1:]
-	a.startDial(tab.Name, tab.URL, restoreDialTimeout)
+	a.startDialFor(tab.Name, tab.URL, restoreDialTimeout, nil, tab.AddedPlayers)
 }
 
-// collectOpenTabs snapshots the open server tabs (name + ws URL) for restore-on-launch: the active tab from the session
-// fields, parked tabs from their stored state. Skips dead and blank-URL tabs and dedups by URL.
+// collectOpenTabs snapshots the open server tabs for restore-on-launch in strip order: the active tab from the
+// session fields, parked tabs from their stored state. Dead and blank-URL tabs are skipped and separate connections
+// to one URL are deduplicated (today's behaviour); added-player tabs are counted on their connection's first-player
+// tab so restore re-asks for them.
 func (a *App) collectOpenTabs() []config.OpenTab {
+	stateOf := func(i int, t *courtTab) *sessionState {
+		if i == a.activeTab {
+			return a.activeState()
+		}
+		return t.state
+	}
 	out := make([]config.OpenTab, 0, len(a.tabs))
 	seen := make(map[string]struct{}, len(a.tabs))
-	add := func(name, url string, dead bool) {
-		if dead || url == "" {
-			return
+	roots := make(map[*connection.Connection]int)
+	for i, t := range a.tabs {
+		s := stateOf(i, t)
+		if s == nil || t.dead || s.serverKey == "" || s.playerID != connection.FirstPlayerID {
+			continue
 		}
-		if _, dup := seen[url]; dup {
-			return
+		if _, dup := seen[s.serverKey]; dup {
+			continue
 		}
-		seen[url] = struct{}{}
-		out = append(out, config.OpenTab{Name: name, URL: url})
+		seen[s.serverKey] = struct{}{}
+		if s.conn != nil {
+			roots[s.conn] = len(out)
+		}
+		out = append(out, config.OpenTab{Name: s.serverName, URL: s.serverKey})
 	}
 	for i, t := range a.tabs {
-		if i == a.activeTab {
-			add(a.activeState().serverName, a.activeState().serverKey, false)
-		} else {
-			add(t.state.serverName, t.state.serverKey, t.dead)
+		s := stateOf(i, t)
+		if s == nil || t.dead || s.conn == nil || s.playerID == connection.FirstPlayerID {
+			continue
+		}
+		if idx, ok := roots[s.conn]; ok {
+			out[idx].AddedPlayers++
 		}
 	}
 	return out
@@ -286,13 +375,21 @@ func (a *App) RememberOpenTabs() {
 	a.d.Prefs.SetOpenTabs(a.collectOpenTabs())
 }
 
-// Disconnect tears the active session down (its tab closes, other tabs keep running) and returns to the lobby.
-func (a *App) Disconnect() {
+// Disconnect tears the active session down (its tab closes, other tabs keep running). When another tab was
+// active before it, that tab comes back on screen; otherwise the lobby. Explicit "Back to lobby" uses
+// disconnectToLobby.
+func (a *App) Disconnect() { a.disconnectActive(true) }
+
+// disconnectToLobby is Disconnect without the return-to-previous-tab landing (an explicit Back to lobby choice).
+func (a *App) disconnectToLobby() { a.disconnectActive(false) }
+
+func (a *App) disconnectActive(returnToPrevious bool) {
 	// A full teardown ends any frozen-courtroom dialog: it only makes sense while a session is drawn-but-dead, and a
 	// modal must not be stranded over the empty lobby. Invariant: disconnectDlg.open implies screen == Courtroom.
 	if a.activeScreen().disconnectDlg.open {
 		a.activeScreen().disconnectDlg = disconnectDialog{}
 	}
+	a.autoDropConn = nil
 	if a.activeState().conn != nil {
 		if a.activeState().playerID == connection.FirstPlayerID {
 			a.cancelReconnectDialFor(a.activeState().conn)
@@ -323,6 +420,14 @@ func (a *App) Disconnect() {
 	}
 	a.closeActiveTab()
 	a.resetSessionState()
+	// Consume the deliberate-close intent: it applied only to this teardown.
+	a.deliberateClose = false
+	if returnToPrevious {
+		if prev := a.takePreviousActiveTab(); prev >= 0 {
+			a.activateTab(prev) // the tab that was active before this one comes back
+			return
+		}
+	}
 	a.lobby.mark("") // Enter must not join a server nobody picked
 	a.activeScreen().bgPick.show = false
 	// Drain in-flight fetches so stale payloads can't land later.
@@ -337,8 +442,6 @@ func (a *App) Disconnect() {
 	// A bound theme leaves with its server; the global pick returns.
 	a.ensureThemeForSession()
 	a.screen = ScreenLobby
-	// Consume the deliberate-close intent: it applied only to this teardown.
-	a.deliberateClose = false
 }
 
 // applyWindowSize resizes the window to a clamped, recentered size and persists it; it leaves fullscreen first.
@@ -568,7 +671,7 @@ func hdid(wsURL string) string { return hwid.For(wsURL) }
 
 // dispatchConnection drains the active connection's incoming packets into the tabs of its players each frame.
 func (a *App) dispatchConnection() {
-	if a.activeState().conn == nil || a.activeState().sess == nil {
+	if st := a.activeState(); st.conn == nil || st.sess == nil {
 		return
 	}
 	a.dispatchActiveConnection()
@@ -644,7 +747,6 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *tab.Aler
 				if cn := ev.Message.CharName; cn != "" {
 					a.activeScreen().lastBlipChar = cn // M11: remember the most-recent speaker for one-click per-char blip volume
 				}
-				a.noteEvidencePresented(ev.Message)
 			}
 		case courtroom.EventHP:
 			// Direction decides the penalty sfx (set_hp_bar compares the new state with the previous one).
@@ -782,7 +884,7 @@ func (a *App) logMusicChangeWithRules(s *sessionState, rules tab.AlertRules, ev 
 		}
 		line += ": " + disp
 	}
-	a.pushIC(s, line, musicLogColor, false, -1, "") // system line: no friend tint, no name-tint/pair
+	a.pushIC(s, line, musicLogColor, "") // system line: no friend tint, no name-tint/pair
 }
 
 // icLogEntry builds what the IC log stores for an incoming message: the display line, the real speaker, the rune offset

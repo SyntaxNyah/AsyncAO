@@ -73,13 +73,20 @@ func (h *fieldHistory) step(cur string, curCaret int, redo bool) (fieldSnap, boo
 	return snap, true
 }
 
+// fieldHistKey identifies one field's history within its tab's scope, without building a string key per frame.
+type fieldHistKey struct {
+	scope string
+	id    string
+}
+
 // fieldTrack fetches the field's history and records any out-of-band change. A first sighting only seeds lastKnown:
 // a restored draft is a starting state, not a change to undo out of.
 func (c *Ctx) fieldTrack(id, value string) *fieldHistory {
 	if c.fieldHists == nil {
-		c.fieldHists = make(map[string]*fieldHistory, fieldHistFieldsCap)
+		c.fieldHists = make(map[fieldHistKey]*fieldHistory, fieldHistFieldsCap)
 	}
-	if h, ok := c.fieldHists[id]; ok {
+	key := fieldHistKey{scope: c.fieldHistScope, id: id}
+	if h, ok := c.fieldHists[key]; ok {
 		if h.lastKnown != value {
 			h.record(h.lastKnown, h.lastCaret, value, time.Now())
 		}
@@ -92,13 +99,38 @@ func (c *Ctx) fieldTrack(id, value string) *fieldHistory {
 		delete(c.fieldHists, oldest)
 	}
 	h := &fieldHistory{lastKnown: value}
-	c.fieldHists[id] = h
-	c.fieldHistUse = append(c.fieldHistUse, id)
+	c.fieldHists[key] = h
+	c.fieldHistUse = append(c.fieldHistUse, key)
 	return h
 }
 
-// ClearFieldHistories wipes undo state so a draft can't resurface across sessions and one tab's values don't read as
-// changes to another's.
+// SetFieldHistoryScope switches which tab's undo/redo histories fieldTrack tracks; the other tabs keep theirs.
+func (c *Ctx) SetFieldHistoryScope(scope string) {
+	if c.fieldHistScope == scope {
+		return
+	}
+	c.fieldHistScope = scope
+	c.selAnchor = -1 // a selection anchored in the old tab's field must not survive the switch
+}
+
+// ClearFieldHistoryScope drops only scope's histories (a fresh session for that tab).
+func (c *Ctx) ClearFieldHistoryScope(scope string) {
+	for key := range c.fieldHists {
+		if key.scope == scope {
+			delete(c.fieldHists, key)
+		}
+	}
+	kept := c.fieldHistUse[:0]
+	for _, key := range c.fieldHistUse {
+		if key.scope != scope {
+			kept = append(kept, key)
+		}
+	}
+	c.fieldHistUse = kept
+	c.selAnchor = -1
+}
+
+// ClearFieldHistories wipes every undo history.
 func (c *Ctx) ClearFieldHistories() {
 	c.fieldHists = nil
 	c.fieldHistUse = c.fieldHistUse[:0]

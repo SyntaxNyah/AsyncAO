@@ -83,7 +83,7 @@ func (a *App) panelShown(id floatID) bool {
 	case floatEvidInspector:
 		return a.activeScreen().showEvid && a.activeScreen().evidInspectorDetached
 	case floatTimer:
-		return a.activeScreen().showTimer
+		return a.showTimer
 	case floatLogin:
 		return a.prompts().Shown()
 	case floatPairPopup:
@@ -91,7 +91,7 @@ func (a *App) panelShown(id floatID) bool {
 	case floatModcall:
 		return a.activeScreen().showModcall
 	case floatMessages:
-		return a.showMessages
+		return a.activeScreen().showMessages
 	case floatBan:
 		return a.activeScreen().banBoxKind != 0
 	case floatTornTab:
@@ -103,9 +103,9 @@ func (a *App) panelShown(id floatID) bool {
 	case floatPalette:
 		return a.paletteOpen
 	case floatInvite:
-		return len(a.pendingInvites) > 0
+		return len(a.activeScreen().pendingInvites) > 0
 	case floatHotkeys:
-		return a.activeScreen().showHotkeys
+		return a.showHotkeys
 	}
 	return false
 }
@@ -363,7 +363,7 @@ func (a *App) closeFloat(layer floatLayer) bool {
 	case floatEvidence:
 		a.activeScreen().showEvid = false
 	case floatTimer:
-		a.activeScreen().showTimer = false
+		a.showTimer = false
 	case floatLogin:
 		a.prompts().Hide()
 	case floatPairPopup:
@@ -371,7 +371,7 @@ func (a *App) closeFloat(layer floatLayer) bool {
 	case floatModcall:
 		a.activeScreen().showModcall = false
 	case floatMessages:
-		a.showMessages = false
+		a.activeScreen().showMessages = false
 	default:
 		return false
 	}

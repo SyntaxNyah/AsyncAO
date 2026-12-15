@@ -33,7 +33,7 @@ import (
 
 // presetGenElements walks the shipped library and yields every generator
 // element with the preset that declares it. Both axes: a layout fragment may
-// declare structural generator elements too (ruling R3's `panel` tier), and a
+// declare structural generator elements too (the `panel` tier), and a
 // blank one there is the same defect.
 func presetGenElements(t *testing.T, visit func(p *theme.Preset, el theme.Element)) {
 	t.Helper()

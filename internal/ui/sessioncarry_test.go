@@ -86,8 +86,8 @@ func TestReconnectFromDialogRestoresLogOnSameServer(t *testing.T) {
 	if a.activeState().conn == nil {
 		t.Fatal("the redial to a real, reachable server must have succeeded")
 	}
-	if a.screen != ScreenCharSelect {
-		t.Fatalf("a successful redial lands on char select, got %v", a.screen)
+	if a.screen != ScreenCourtroom {
+		t.Fatalf("a successful redial keeps the frozen courtroom until the char is picked, got %v", a.screen)
 	}
 	if ic := a.logs().IC(); len(ic) != 1 || ic[0].Text != "before-ic-line" {
 		t.Errorf("IC log not restored, got %+v", ic)
@@ -297,9 +297,10 @@ func TestSessionCarryDoesNotLeakIntoAParkedTab(t *testing.T) {
 		serverName: "Server B",
 		serverKey:  "ws://parked.example",
 	}}
-	parked.bindLogs()
-	parked.logs.AppendIC(tab.ICLine{Text: "server-b-ic-line"})
-	parked.logs.AppendOOC(tab.OOCLine{Text: "server-b-ooc-line"})
+	ref := a.tabRefFor(parked)
+	parked.bind()
+	ref.Logs.AppendIC(tab.ICLine{Text: "server-b-ic-line"})
+	ref.Logs.AppendOOC(tab.OOCLine{Text: "server-b-ooc-line"})
 	a.tabs = append(a.tabs, parked)
 
 	a.handleInvoluntaryDrop("connection closed") // freezes tab 0 in place

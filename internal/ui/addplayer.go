@@ -141,15 +141,17 @@ func (a *App) endsOtherPlayers(conn *connection.Connection, id connection.Player
 	return conn != nil && id == connection.FirstPlayerID && len(conn.Players()) > 1
 }
 
-// closingTabNames names the tabs that close with t (RJ6): its added players on the same connection, by character
-// name when picked, else by player number. An added player or a lone tab closes with nothing.
+// closingTabNames names the tabs that close with t: its added players on the same connection, by character
+// name when picked, else by player number. An added player or a lone tab closes with nothing. The set decides
+// which tabs close with t (tabs.Set.ClosesWith); this names them for the dialog.
 func (a *App) closingTabNames(t *courtTab) []string {
-	if t == nil || t.state == nil || t.state.conn == nil || t.state.playerID != connection.FirstPlayerID {
+	if t == nil {
 		return nil
 	}
 	var names []string
-	for _, other := range a.tabs {
-		if other == nil || other == t || other.state == nil || other.state.conn != t.state.conn {
+	for _, ref := range a.syncTabSet().ClosesWith(a.tabRefFor(t)) {
+		other := a.courtTabForRef(ref)
+		if other == nil || other.state == nil {
 			continue
 		}
 		if name := sessionCharName(other.state); name != "" {

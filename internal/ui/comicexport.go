@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/basicfont"
@@ -92,7 +91,7 @@ func (a *App) captureComicPanel(j *gifExportJob, ev recEvent) {
 		j.room.Apply(gp.stage.Update(&j.room.Scene, comicViewportStep)) // sane step so a looping sprite can't spin
 	}
 	// If a 404-ing preanim never reached linger, force the full reveal; no Update runs before Capture to overwrite it.
-	j.room.Scene.VisibleRunes = utf8.RuneCountInString(j.room.Scene.MessageText)
+	j.room.RevealMessageText()
 	if !j.room.Scene.IsBlankPost && j.room.Scene.MessageText != "" {
 		img, err := j.ct.Capture(a.ctx.Ren, func(dst sdl.Rect) {
 			a.exportGraphPane(j).stage.Render(a.ctx.Ren, &j.room.Scene, dst)

@@ -12,7 +12,7 @@ import (
 const minTabs = 1
 
 // Set is the ordered tabs, the active tab, the pinned tab and the tab limit. It owns the music policy; history holds
-// the tabs that were active before, newest last, so closing the active tab returns to the one before it (R32).
+// the tabs that were active before, newest last, so closing the active tab returns to the one before it.
 type Set struct {
 	tabs    []*tab.Tab
 	active  *tab.Tab
@@ -64,7 +64,7 @@ func (s *Set) Index(t *tab.Tab) int { return slices.Index(s.tabs, t) }
 // ActiveIndex returns the active tab's position, or -1 when there is no active tab.
 func (s *Set) ActiveIndex() int { return slices.Index(s.tabs, s.active) }
 
-// Full reports whether the limit would refuse a new tab; a dead tab without a connection does not count (R29).
+// Full reports whether the limit would refuse a new tab; a dead tab without a connection does not count.
 func (s *Set) Full() bool {
 	open := 0
 	for _, t := range s.tabs {
@@ -76,7 +76,7 @@ func (s *Set) Full() bool {
 }
 
 // reapable reports whether a tab slot can be dropped when a new tab opens: ended and already detached from its
-// connection (R28).
+// connection.
 func reapable(t *tab.Tab) bool {
 	return t != nil && t.Conn == nil && t.Status.Phase == connection.Ended
 }
@@ -175,20 +175,23 @@ func (s *Set) Move(from, to int) bool {
 	return true
 }
 
-// openHistory records the active tab as the one to return to; it is newest last and bounded by the tab ceiling.
-func (s *Set) openHistory() {
-	if s.active == nil {
+// openHistory records the active tab as the one to return to.
+func (s *Set) openHistory() { s.rememberActive(s.active) }
+
+// rememberActive records t as the tab to return to; history is newest last and bounded by the tab ceiling.
+func (s *Set) rememberActive(t *tab.Tab) {
+	if t == nil {
 		return
 	}
-	s.history = slices.DeleteFunc(s.history, func(x *tab.Tab) bool { return x == s.active })
-	s.history = append(s.history, s.active)
+	s.history = slices.DeleteFunc(s.history, func(x *tab.Tab) bool { return x == t })
+	s.history = append(s.history, t)
 	if len(s.history) > MaxTabs {
 		s.history = s.history[len(s.history)-MaxTabs:]
 	}
 }
 
 // ClosesWith lists the tabs that must close with t: closing a connection's first player ends its added players
-// (RJ6). An added player or a lone tab closes alone.
+// An added player or a lone tab closes alone.
 func (s *Set) ClosesWith(t *tab.Tab) []*tab.Tab {
 	if t == nil || t.PlayerID != connection.FirstPlayerID || t.Conn == nil || s.Index(t) < 0 {
 		return nil
@@ -241,11 +244,7 @@ func (s *Set) Sync(tabs []*tab.Tab, active, pinned *tab.Tab) {
 	oldActive := s.active
 	s.active, s.pinned = active, pinned
 	if oldActive != nil && oldActive != active && s.Index(oldActive) >= 0 {
-		s.history = slices.DeleteFunc(s.history, func(x *tab.Tab) bool { return x == oldActive })
-		s.history = append(s.history, oldActive)
-		if len(s.history) > MaxTabs {
-			s.history = s.history[len(s.history)-MaxTabs:]
-		}
+		s.rememberActive(oldActive)
 	}
 	s.pruneHistory()
 }
@@ -264,10 +263,8 @@ func (s *Set) Advance(dt time.Duration) {
 // is due (a reconnecting connection with its first-player tab open). A connection stays marked as dialing until
 // DialFinished, so a slow retry is not started twice in one due window.
 func (s *Set) Pump(now time.Time, dial func(*connection.Connection)) {
+	s.dialing = slices.DeleteFunc(s.dialing, func(c *connection.Connection) bool { return !s.hasTabOn(c) })
 	s.scan = s.scan[:0]
-	s.scan = slices.DeleteFunc(s.scan, func(c *connection.Connection) bool {
-		return !s.hasTabOn(c)
-	})
 	for _, t := range s.tabs {
 		if t == nil || t.Conn == nil {
 			continue
@@ -316,7 +313,7 @@ func (s *Set) hasPlayer(c *connection.Connection, id connection.PlayerID) bool {
 	return false
 }
 
-// remove drops one tab and points active at the previously active tab still open, or none (R32).
+// remove drops one tab and points active at the previously active tab still open, or none.
 func (s *Set) remove(t *tab.Tab) {
 	if i := s.Index(t); i >= 0 {
 		s.tabs = append(s.tabs[:i], s.tabs[i+1:]...)

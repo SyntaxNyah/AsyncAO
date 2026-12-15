@@ -161,7 +161,7 @@ func TestInLoginGrace(t *testing.T) {
 	if a.inLoginGrace() {
 		t.Error("no login yet (zero loginAt) must not be in grace")
 	}
-	a.loginAt = base
+	a.activeState().loginAt = base
 	a.frameNow = base.Add(2 * time.Second)
 	if !a.inLoginGrace() {
 		t.Error("2s after login must be within the grace window")
@@ -274,4 +274,23 @@ func newTestMacroPrefs(t *testing.T) (*config.AssetPreferences, string) {
 	t.Helper()
 	a := testTabApp(t)
 	return a.d.Prefs, ""
+}
+
+// a post-login callword grace window belongs to the tab that logged in; another tab's alerts are not muted.
+func TestLoginGraceIsPerTab(t *testing.T) {
+	a := testTabApp(t)
+	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a", sess: courtroom.NewOfflineSession("Phoenix")}}
+	second := &courtTab{state: &sessionState{serverName: "B", serverKey: "ws://b", sess: courtroom.NewOfflineSession("Maya")}}
+	a.tabs = []*courtTab{first, second}
+	a.activeTab = 0
+
+	a.tabs[1].state.loginAt = a.now()
+	a.activeTab = 0
+	if a.inLoginGrace() {
+		t.Error("tab B's login grace muted tab A's callwords")
+	}
+	a.activeTab = 1
+	if !a.inLoginGrace() {
+		t.Error("tab B lost its login grace after the tab switch")
+	}
 }

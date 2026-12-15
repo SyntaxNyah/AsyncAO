@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
 // froomApp builds a headless App parked in a courtroom: an offline session
@@ -173,9 +174,8 @@ func TestBackToLobbyLandsInPostDisconnectState(t *testing.T) {
 	}
 }
 
-// TestReconnectFromDialogRedials pins the (background-tab) dialog's Reconnect: it
-// tears the frozen session fully down and redials the SAME server captured in the
-// dialog through the normal Connect path — not whatever lastConn* held globally.
+// TestReconnectFromDialogRedials pins the dialog's Reconnect: it redials the SAME server captured in the dialog
+// (not the global lastConn*) in place of that tab; a failed redial keeps the frozen tab and shows the dialog again.
 func TestReconnectFromDialogRedials(t *testing.T) {
 	a := froomApp(t)
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
@@ -186,16 +186,17 @@ func TestReconnectFromDialogRedials(t *testing.T) {
 	a.reconnectFromDisconnectDialog()
 	awaitDial(t, a)
 
-	if a.activeScreen().disconnectDlg.open {
-		t.Error("Reconnect must clear the dialog first (fence release)")
-	}
-	// Connect seeds lastConn* to the redial target; with no reachable server the dial
-	// fails and lands on the lobby, but lastConn* proves which server was dialed.
 	if a.lastConnURL != "ws://test.example" {
 		t.Errorf("Reconnect must redial the dialog's server, got lastConnURL=%q", a.lastConnURL)
 	}
-	if a.screen != ScreenLobby {
-		t.Errorf("a failed redial lands on the lobby, got %v", a.screen)
+	if !a.activeScreen().disconnectDlg.open {
+		t.Error("a failed redial must show the right dialog again with the reason")
+	}
+	if len(a.tabs) != 1 || a.activeTab != 0 {
+		t.Fatalf("Reconnect must keep the same tab: tabs=%d active=%d", len(a.tabs), a.activeTab)
+	}
+	if a.screen != ScreenCourtroom {
+		t.Errorf("a failed redial keeps the frozen courtroom, got %v", a.screen)
 	}
 }
 
@@ -303,5 +304,58 @@ func TestTabBarInertUnderDialog(t *testing.T) {
 	}
 	if !a.activeScreen().disconnectDlg.open {
 		t.Error("the dialog must still be up (the click must not have resolved it)")
+	}
+}
+
+// the dialog's explicit "Back to lobby" still lands in the lobby even when another tab is open.
+func TestBackToLobbyStaysInLobby(t *testing.T) {
+	a := froomApp(t)
+	other := &courtTab{state: &sessionState{serverName: "Other", serverKey: "ws://other",
+		sess: courtroom.NewOfflineSession("Maya")}}
+	a.tabs = append(a.tabs, other)
+	a.activateTab(1)
+	a.openDisconnectDialog("Second", "ws://second", "connection closed", time.Time{})
+
+	a.closeDisconnectDialogToLobby()
+
+	if a.screen != ScreenLobby || a.activeTab != -1 {
+		t.Fatalf("Back to lobby: screen=%v active=%d, want lobby with no active tab", a.screen, a.activeTab)
+	}
+	if len(a.tabs) != 1 || a.tabs[0].state.serverName != "Test Server" {
+		t.Fatalf("Back to lobby must close only the active tab: %d tabs", len(a.tabs))
+	}
+}
+
+// the dialog's Reconnect reconnects the SAME tab, preserving logs, draft, position and choices, without
+// opening a new tab or losing the old state.
+func TestDialogReconnectKeepsTheSameTab(t *testing.T) {
+	url := wsTestServer(t)
+	a := froomApp(t)
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", url
+	a.draftRef().IC = "typed but unsent"
+	a.draftRef().Side = "def"
+	a.logs().AppendIC(tab.ICLine{Text: "Test: kept line"})
+	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "h")
+	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
+	tabCount := len(a.tabs)
+
+	a.openDisconnectDialog("Test Server", url, "connection closed", time.Time{})
+	a.reconnectFromDisconnectDialog()
+	awaitDial(t, a)
+
+	if len(a.tabs) != tabCount || a.activeTab != 0 {
+		t.Fatalf("manual reconnect opened a new tab: tabs %d→%d active=%d", tabCount, len(a.tabs), a.activeTab)
+	}
+	if a.activeState().conn == nil {
+		t.Fatal("manual reconnect did not attach the new connection to the tab")
+	}
+	if a.draftRef().IC != "typed but unsent" || a.draftRef().Side != "def" {
+		t.Errorf("draft lost across manual reconnect: IC=%q side=%q", a.draftRef().IC, a.draftRef().Side)
+	}
+	if len(a.logs().IC()) != 1 || a.logs().IC()[0].Text != "Test: kept line" {
+		t.Errorf("logs lost across manual reconnect: %+v", a.logs().IC())
+	}
+	if !a.activeState().reconnectPending {
+		t.Error("manual reconnect must arm the reconnectPending ready path (reconnected line, char re-pick)")
 	}
 }

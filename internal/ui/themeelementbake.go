@@ -116,7 +116,7 @@ func (a *App) bakeThemeElements(lay *themeLayoutCache) {
 		}
 		be, ok := a.bakeOneElement(lay, sc, src, i)
 		if !ok {
-			continue // an absent anchor is INERT, not an error (design §6.6 R10)
+			continue // an absent anchor is INERT, not an error
 		}
 		lay.el[n] = be.el
 		a.elemBakeBand[n] = be.band

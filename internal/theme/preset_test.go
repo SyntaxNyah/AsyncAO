@@ -1,7 +1,7 @@
 package theme
 
-// THE PRESET LIBRARY'S GATES (v1.90.0 W9) — design §6.5 acceptance clauses 1-3
-// and 7, plus the encapsulation gates hard rule 11 asks of every new seam.
+// The preset library's gates, plus the encapsulation gates hard rule 11 asks of
+// every new seam.
 // The 294-combination COHERENCE matrix is not here: it needs the real anchor
 // resolver, which lives in internal/ui, and re-deriving the resolve in this
 // package would be exactly the mirror-test hard rule 11 rejects. See
@@ -31,7 +31,7 @@ func shippedLibraryFor(t testing.TB) *PresetLibrary {
 }
 
 // ---------------------------------------------------------------------------
-// §6.5 clause 1 — every embedded preset parses
+// Every embedded preset parses
 // ---------------------------------------------------------------------------
 
 // TestEveryEmbeddedPresetParses is acceptance clause 1, and it is deliberately
@@ -117,7 +117,7 @@ func TestEveryLayoutPresetDeclaresItsDesignCanvas(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// §6.5 clause 2 — the two axes are disjoint
+// The two axes are disjoint
 // ---------------------------------------------------------------------------
 
 // TestLayoutAndStylePresetKeySetsAreDisjoint is acceptance clause 2, and it is
@@ -313,7 +313,7 @@ func TestFullCanvasIsADeclarationNotAnInference(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// §6.5 clause 3 — every style element anchors
+// Every style element anchors
 // ---------------------------------------------------------------------------
 
 // TestStylePresetElementsAlwaysAnchor is acceptance clause 3 over the SHIPPED
@@ -335,7 +335,7 @@ func TestStylePresetElementsAlwaysAnchor(t *testing.T) {
 				anchored++
 			case p.IsFullCanvas(e.ID):
 				full++
-				// R7: coverage is judged post-fit against the ACTIVE canvas, so the only
+				// coverage is judged post-fit against the ACTIVE canvas, so the only
 				// thing decidable here is the space. A full-canvas overlay must live in a
 				// space that HAS a canvas — `pane` does not (it needs an anchor to name
 				// one), so an unanchored pane-space element can never resolve.
@@ -370,7 +370,7 @@ func TestStylePresetElementsAlwaysAnchor(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// §6.5 clause 7 — zero bytes of bundled art
+// Zero bytes of bundled art
 // ---------------------------------------------------------------------------
 
 // TestEveryShippedPresetShipsZeroBytesOfArt is acceptance clause 7, and it is an
@@ -382,16 +382,16 @@ func TestStylePresetElementsAlwaysAnchor(t *testing.T) {
 func TestEveryShippedPresetShipsZeroBytesOfArt(t *testing.T) {
 	for _, p := range append(append([]*Preset(nil), shippedLibraryFor(t).Layouts()...), shippedLibraryFor(t).Styles()...) {
 		if n := len(p.Side.Media); n != 0 {
-			t.Errorf("%s declares %d [media] entries — presets ship zero bytes of art (§6.4)", p.ID, n)
+			t.Errorf("%s declares %d [media] entries — presets ship zero bytes of art", p.ID, n)
 		}
 		// [fonts] maps a family to a FILE inside the theme, and a bundled face is
 		// bundled art. A row whose value is a generic CLASS (`serif`, `mono`) is
 		// not: it ships no bytes, it resolves to the client's own face, and it is
-		// the only way §6.4 leaves a preset to express typography at all. The test
+		// the only way a preset can express typography at all. The test
 		// is therefore on the EXTENSION, not on the row count.
 		for _, f := range p.Side.Fonts {
 			if fontFileExt(f.File) {
-				t.Errorf("%s [fonts] %q = %q names a font FILE — presets ship zero bundled faces (§6.4)",
+				t.Errorf("%s [fonts] %q = %q names a font FILE — presets ship zero bundled faces",
 					p.ID, f.Family, f.File)
 			}
 		}
@@ -400,7 +400,7 @@ func TestEveryShippedPresetShipsZeroBytesOfArt(t *testing.T) {
 		}
 		for i := range p.Side.Elements {
 			if e := &p.Side.Elements[i]; e.Kind == ElemImage {
-				t.Errorf("%s element %q is kind = image — there is no tier that bundles a raster (§6.2)", p.ID, e.ID)
+				t.Errorf("%s element %q is kind = image — there is no tier that bundles a raster", p.ID, e.ID)
 			}
 		}
 		if p.Kind == PresetStyle && p.Credit == "" {
@@ -433,7 +433,7 @@ func fontFileExt(file string) bool {
 	return false
 }
 
-// TestNoShippedPresetExceedsTheRecipientsBudget is §6.4's third bullet: "the
+// TestNoShippedPresetExceedsTheRecipientsBudget is the third bullet: "the
 // budget is the recipient's, not the author's". Every cap a preset can spend is
 // counted here, against the constant rather than against a number typed into the
 // assertion.
@@ -779,7 +779,7 @@ func TestEveryCombinationMergesAndValidates(t *testing.T) {
 				t.Fatalf("%s x %s: the result does not name its own tiers (%q x %q)",
 					l.ID, s.ID, merged.Meta.LayoutPreset, merged.Meta.StylePreset)
 			}
-			// THE RECIPIENT'S BUDGET, on the merged model (§6.4: "the budget is the
+			// THE RECIPIENT'S BUDGET, on the merged model: "the budget is the
 			// recipient's, not the author's").
 			if got := len(merged.Elements); got > ElementCap {
 				t.Fatalf("%s x %s needs %d elements, cap is %d", l.ID, s.ID, got, ElementCap)

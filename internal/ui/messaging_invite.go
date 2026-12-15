@@ -24,18 +24,18 @@ func (a *App) queueGroupInvite(gid uint32, name string, ownerUID int, ownerName 
 	if gid == 0 {
 		return
 	}
-	if _, joined := a.msgGroups[gid]; joined {
+	if _, joined := a.activeScreen().msgGroups[gid]; joined {
 		return
 	}
-	for _, inv := range a.pendingInvites {
+	for _, inv := range a.activeScreen().pendingInvites {
 		if inv.gid == gid {
 			return // already pending
 		}
 	}
-	if len(a.pendingInvites) >= maxPendingInvites {
+	if len(a.activeScreen().pendingInvites) >= maxPendingInvites {
 		return
 	}
-	a.pendingInvites = append(a.pendingInvites, groupInvite{gid: gid, name: name, ownerUID: ownerUID, ownerName: ownerName})
+	a.activeScreen().pendingInvites = append(a.activeScreen().pendingInvites, groupInvite{gid: gid, name: name, ownerUID: ownerUID, ownerName: ownerName})
 	a.warnLine = clampLine(ownerName + " invited you to the group \"" + name + "\"")
 	a.warnAt = a.now()
 	a.ctx.FlashWindow()
@@ -50,7 +50,7 @@ func (a *App) acceptInvite(inv groupInvite) {
 		a.activeState().sess.SendOOC(a.oocNameOrDefault(), courtroom.PMCommand([]int{inv.ownerUID}, body))
 	}
 	a.removePendingInvite(inv.gid)
-	a.showMessages, a.msgSelGroup, a.msgSel = true, inv.gid, ""
+	a.activeScreen().showMessages, a.activeScreen().msgSelGroup, a.activeScreen().msgSel = true, inv.gid, ""
 }
 
 // declineInvite drops the invite and tells the owner to remove us.
@@ -64,13 +64,13 @@ func (a *App) declineInvite(inv groupInvite) {
 }
 
 func (a *App) removePendingInvite(gid uint32) {
-	out := a.pendingInvites[:0]
-	for _, inv := range a.pendingInvites {
+	out := a.activeScreen().pendingInvites[:0]
+	for _, inv := range a.activeScreen().pendingInvites {
 		if inv.gid != gid {
 			out = append(out, inv)
 		}
 	}
-	a.pendingInvites = out
+	a.activeScreen().pendingInvites = out
 }
 
 // inviteToastGapY is the gap between the app-chrome band and the invite banner: the banner draws from the courtroom arm
@@ -86,11 +86,11 @@ func (a *App) inviteToastRect(w int32) sdl.Rect {
 // chrome band, with Accept / Decline. Non-blocking; drawn over the courtroom only,
 // and only when an invite is pending (zero cost otherwise).
 func (a *App) drawGroupInviteToast(w, h int32) {
-	if len(a.pendingInvites) == 0 {
+	if len(a.activeScreen().pendingInvites) == 0 {
 		return
 	}
 	c := a.ctx
-	inv := a.pendingInvites[len(a.pendingInvites)-1]
+	inv := a.activeScreen().pendingInvites[len(a.activeScreen().pendingInvites)-1]
 	r := a.inviteToastRect(w)
 	bw, bh := r.W, r.H
 	c.Fill(r, ColPanel)

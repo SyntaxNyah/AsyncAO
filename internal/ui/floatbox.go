@@ -75,14 +75,14 @@ var panelSlotTable = []panelSlot{
 	// The mod dashboard hides while its ban box is open, so the magnetism list must skip it too.
 	{slotPanelMod, func(a *App) *floatWin { return &a.modWin }, modDashW, modDashH, modDashMinW, modDashMinH, func(a *App) bool { return a.activeScreen().showModDash && a.activeScreen().banBoxKind == 0 }},
 	{slotPanelCM, func(a *App) *floatWin { return &a.cmWin }, cmPanelDefW, cmPanelDefH, cmPanelMinW, cmPanelMinH, func(a *App) bool { return a.activeScreen().showCMPanel }},
-	{slotPanelHK, func(a *App) *floatWin { return &a.hkWin }, hkSheetDefW, panelNomHKH, hkSheetMinW, hkSheetMinH, func(a *App) bool { return a.activeScreen().showHotkeys }},
+	{slotPanelHK, func(a *App) *floatWin { return &a.hkWin }, hkSheetDefW, panelNomHKH, hkSheetMinW, hkSheetMinH, func(a *App) bool { return a.showHotkeys }},
 	{slotPanelEvid, func(a *App) *floatWin { return &a.evidWin }, evidPanelDefW, evidPanelDefH, evidPanelMinW, evidPanelMinH, func(a *App) bool { return a.activeScreen().showEvid }},
 	{slotPanelModcall, func(a *App) *floatWin { return &a.modcallWin }, modcallPanelDefW, modcallPanelDefH, modcallPanelMinW, modcallPanelMinH, func(a *App) bool { return a.activeScreen().showModcall }},
 	{slotPanelBan, func(a *App) *floatWin { return &a.banWin }, banBoxDefW, panelNomBanH, banBoxMinW, panelNomBanMinH, func(a *App) bool { return a.activeScreen().banBoxKind != 0 }},
 	{slotPanelDebug, func(a *App) *floatWin { return &a.debugWin }, debugPanelW, debugPanelH, debugPanelMinW, debugPanelMinH, func(a *App) bool { return a.activeScreen().showDebugPanel }},
 	{slotPanelClient, func(a *App) *floatWin { return &a.clientWin }, clientWinDefW, clientWinDefH, clientWinMinW, clientWinMinH, func(a *App) bool { return a.splitActive() }},
 	{slotPanelPieces, func(a *App) *floatWin { return &a.piecesWin }, toolboxPiecesW, toolboxPiecesMaxH, toolboxPiecesMinW, toolboxPiecesMinH, func(a *App) bool { return a.toolboxPinned && a.toolboxPieces }},
-	{slotPanelTimer, func(a *App) *floatWin { return &a.timerWin }, timerPanelDefW, timerPanelDefH, timerPanelMinW, timerPanelMinH, func(a *App) bool { return a.activeScreen().showTimer }},
+	{slotPanelTimer, func(a *App) *floatWin { return &a.timerWin }, timerPanelDefW, timerPanelDefH, timerPanelMinW, timerPanelMinH, func(a *App) bool { return a.showTimer }},
 	{slotPanelLogin, func(a *App) *floatWin { return &a.loginWin }, loginPanelDefW, loginPanelDefH, loginPanelMinW, loginPanelMinH, func(a *App) bool { return a.prompts().Shown() }},
 	{slotPanelPairPop, func(a *App) *floatWin { return &a.pairPopWin }, pairPopPanelDefW, pairPopPanelDefH, pairPopPanelMinW, pairPopPanelMinH, func(a *App) bool { return a.activeScreen().pairPopupOpen }},
 }
@@ -178,7 +178,7 @@ func (a *App) blockingCourtPopup() bool {
 	// by footprint, and adding one would make extrasSurfaceLive false and disable its own fence.
 	// Not courtroomModalUp's set: this adds classicEdit. Ask courtroomModalUp whether drawCourtroomModals will take the
 	// screen.
-	return a.ward.show || a.activeScreen().showJukebox || a.activeScreen().bgPick.show || a.activeScreen().showSfxBrowser ||
+	return a.ward.show || a.showJukebox || a.activeScreen().bgPick.show || a.activeScreen().showSfxBrowser ||
 		a.classicEdit
 }
 
@@ -190,8 +190,8 @@ func (a *App) courtModalOpen() bool {
 
 // capturingKey reports whether any key-bind capture is armed; they use Esc to cancel.
 func (a *App) capturingKey() bool {
-	return a.activeScreen().shownameBindFor != "" || a.jukeBindFor != "" ||
-		a.activeScreen().icPhraseBindFor != "" || a.activeScreen().stylePresetBindFor != "" || a.holdKeyArmed || a.macroBind >= 0
+	return a.shownameBindFor != "" || a.jukeBindFor != "" ||
+		a.icPhraseBindFor != "" || a.stylePresetBindFor != "" || a.holdKeyArmed || a.macroBind >= 0
 }
 
 // closeTopOverlay closes the topmost open popup or panel, most modal first, and reports whether it closed anything;
@@ -223,9 +223,9 @@ func (a *App) closeTopOverlay() bool {
 	// Server notice: without this, Esc reaches the screen arm and on the lobby stacks the Quit confirm over the box.
 	case a.serverNoticeDlg.open:
 		a.closeServerNotice()
-	case a.activeScreen().pendingCloseTab != nil:
+	case a.pendingCloseTab != nil:
 		// Reachable on the lobby; the pointer fence does not cover Esc, which would stack a Quit modal.
-		a.activeScreen().pendingCloseTab = nil
+		a.pendingCloseTab = nil
 	case a.tabRename != nil:
 		a.closeTabRename()
 	case a.showQuitConfirm:
@@ -234,8 +234,8 @@ func (a *App) closeTopOverlay() bool {
 		a.activeScreen().confirmDisconnect = false
 	case a.activeScreen().banBoxKind != 0:
 		a.activeScreen().banBoxKind = 0
-	case a.activeScreen().showReset:
-		a.activeScreen().showReset = false
+	case a.showReset:
+		a.showReset = false
 	// Layout editors, at the height of their pixels: the modals above paint over the banner, everything below under it.
 	// Answered here: draw-time handling is dead when the editor does not draw.
 	// Each runs its own teardown, which releases the kit's modal fence.
@@ -254,12 +254,12 @@ func (a *App) closeTopOverlay() bool {
 	case a.ward.show:
 		a.closeWardrobeTop()
 	case a.charSelectIsWardrobe() && a.closeWardrobeLayer(): // the window itself is the screen's to close
-	case a.activeScreen().showJukebox:
+	case a.showJukebox:
 		a.closeJukebox()
 	case a.toolboxPinned && a.toolboxPieces:
 		a.toolboxPieces = false // A1: Esc closes the pinned per-piece panel first
-	case a.activeScreen().showHotkeys:
-		a.activeScreen().showHotkeys, a.activeScreen().hkCache = false, nil
+	case a.showHotkeys:
+		a.showHotkeys, a.hkCache = false, nil
 	case a.activeScreen().showSfxBrowser:
 		a.activeScreen().showSfxBrowser = false
 	case a.closeFrontFloat():

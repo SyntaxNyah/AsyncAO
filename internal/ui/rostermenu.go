@@ -170,10 +170,10 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 	switch kind {
 	case rosterActMessage:
 		// Open the Group Chat panel on this player's DM thread (keyed by character name); it rides the server's /pm.
-		a.showMessages = true
-		a.msgSel = p.name
-		a.msgSelGroup = 0
-		a.msgGroupManage = false
+		a.activeScreen().showMessages = true
+		a.activeScreen().msgSel = p.name
+		a.activeScreen().msgSelGroup = 0
+		a.activeScreen().msgGroupManage = false
 		a.ctx.FocusField("msgcompose")
 	case rosterActPair:
 		a.queueOOCLines([]string{"/pair " + p.uid}) // we have the UID — no popup needed

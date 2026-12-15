@@ -1,6 +1,6 @@
 package ui
 
-// Gates for the procedural generators (v1.90.0 W4 — design §6.3).
+// Gates for the procedural generators.
 //
 // The generator contract has four clauses and three of them are only checkable by a
 // test: purity is invisible until two runs disagree, the tile cap is invisible until
@@ -451,7 +451,7 @@ func TestFrameGapOpensTheMiddleOfEachEdge(t *testing.T) {
 // The census the day it was written: 13 keys in no slot (`bow`, `full`, `glow`,
 // `ratio`, `rough`, `width`, `rgb`) and 8 collisions where the EARLIER value was
 // the dead one (`pitch` under `dot` on seven halftones, `pct` under `fade` on the
-// one element the file calls THE preset for ruling R6 — so the perspective it
+// one element the file calls THE preset for the perspective knob — so the perspective it
 // documents at 100 was rendering at 45). Twenty-one parameters, five presets,
 // none of them visible from anywhere: an unknown key is dropped in silence and an
 // aliased one is overwritten in silence.

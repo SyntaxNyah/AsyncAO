@@ -847,7 +847,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 	y += 26
 	// Factory reset: opens a pop-up offering settings-only or a full wipe.
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 220, H: btnH}, "Reset to defaults…") {
-		a.activeScreen().showReset = true
+		a.showReset = true
 	}
 	y += 34
 	return y
@@ -857,7 +857,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 func (a *App) drawResetConfirm(w, h int32) {
 	c := a.ctx
 	if c.escPressed { // ESC cancels the confirm (the safe default), like Cancel
-		a.activeScreen().showReset = false
+		a.showReset = false
 		return
 	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 235})
@@ -889,7 +889,7 @@ func (a *App) drawResetConfirm(w, h int32) {
 	}
 	y += 42
 	if c.Button(sdl.Rect{X: x, Y: y, W: 120, H: btnH}, "Cancel") {
-		a.activeScreen().showReset = false
+		a.showReset = false
 	}
 }
 
@@ -917,7 +917,7 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 	}
 	a.applyPrefsToState()
 	a.RefreshServers() // favourites/master re-merge
-	a.activeScreen().showReset = false
+	a.showReset = false
 	a.warnAt = time.Now()
 }
 

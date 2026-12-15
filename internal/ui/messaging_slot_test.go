@@ -42,7 +42,7 @@ func TestMessagesSlotPersistsOnMove(t *testing.T) {
 	if got := a.d.Prefs.Load().ClassicLayoutOverrides()[slotMessages]; got != want {
 		t.Errorf("persisted override = %v, want %v", got, want)
 	}
-	if a.showMessages {
+	if a.activeScreen().showMessages {
 		t.Error("persisting geometry must not change visibility (showMessages)")
 	}
 }

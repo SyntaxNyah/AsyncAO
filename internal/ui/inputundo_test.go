@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -297,5 +298,32 @@ func TestWordBoundsAt(t *testing.T) {
 	}
 	if lo, hi := wordBoundsAt(nil, 0); lo != 0 || hi != 0 {
 		t.Errorf("empty text = [%d,%d), want [0,0)", lo, hi)
+	}
+}
+
+// field undo/redo history belongs to its tab: switching away and back keeps the tab's own undo stack, and one
+// tab's draft cannot undo into another tab's.
+func TestFieldUndoHistoryIsPerTab(t *testing.T) {
+	a := testTabApp(t)
+	c := a.ctx
+	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a", sess: courtroom.NewOfflineSession("Phoenix")}}
+	second := &courtTab{state: &sessionState{serverName: "B", serverKey: "ws://b", sess: courtroom.NewOfflineSession("Maya")}}
+	a.tabs = []*courtTab{first, second}
+	a.activeTab = 0
+	a.activateTab(1)
+	c.fieldTrack("ic", "tab B line")       // seed
+	h := c.fieldTrack("ic", "tab B line!") // records the previous value as undoable
+	if len(h.undo) != 1 {
+		t.Fatalf("setup: tab B undo stack = %d, want 1", len(h.undo))
+	}
+	a.activateTab(0)
+	hA := c.fieldTrack("ic", "tab A draft")
+	if len(hA.undo) != 0 {
+		t.Fatalf("tab A saw tab B's undo history: %+v", hA.undo)
+	}
+	a.activateTab(1)
+	h = c.fieldTrack("ic", "tab B line!")
+	if len(h.undo) != 1 {
+		t.Errorf("tab B's undo history was wiped by a tab switch: %d entries, want 1", len(h.undo))
 	}
 }

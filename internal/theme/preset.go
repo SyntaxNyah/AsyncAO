@@ -131,7 +131,7 @@ type Preset struct {
 	ID          string // [a-z0-9_-]{1,24}; the file stem and the [theme] *_preset value
 	Name        string // gallery card title
 	Description string // gallery card body
-	Credit      string // the "zero bytes of art" line (§6.5 clause 7)
+	Credit      string // the "zero bytes of art" line
 
 	// DesignW and DesignH are a layout's authoring canvas; zero on a style, whose geometry is anchor-relative.
 	DesignW, DesignH int

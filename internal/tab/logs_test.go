@@ -69,7 +69,7 @@ func TestLogsUnread(t *testing.T) {
 	}
 	const counted = 2
 	for i := 0; i < counted; i++ {
-		l.AddUnread()
+		l.unread++
 	}
 	if got := l.Unread(); got != counted {
 		t.Errorf("unread = %d, want %d", got, counted)
@@ -78,7 +78,7 @@ func TestLogsUnread(t *testing.T) {
 	if got := l.Unread(); got != 0 {
 		t.Errorf("after ClearUnread unread = %d, want 0", got)
 	}
-	l.AddUnread()
+	l.unread++
 	if got := l.Unread(); got != 1 {
 		t.Errorf("unread after one new message = %d, want 1", got)
 	}
@@ -279,7 +279,7 @@ func TestLogsAreaSwitchStoresAndRestores(t *testing.T) {
 	l.AppendIC(ICLine{Text: startLine, Speaker: "start", Color: 1})
 	l.MarkICRead()
 	l.SwitchArea(lobby)
-	if got := l.Area(); got != lobby {
+	if got := l.area; got != lobby {
 		t.Fatalf("area = %q, want %q", got, lobby)
 	}
 	if got := len(l.IC()); got != 0 {
@@ -450,14 +450,14 @@ func TestLogsSnapshotRestore(t *testing.T) {
 	a.AppendIC(ICLine{Text: "new line"})
 	a.AppendOOC(OOCLine{Text: "ooc line", Speaker: "mod", FromServer: true})
 	a.AppendPM("maya", PMLine{Text: "pm line"})
-	a.AddUnread()
+	a.unread++
 	a.SwitchArea("Court")
 	a.AppendIC(ICLine{Text: "court line"})
 	snap := a.Snapshot()
 
 	var b Logs
 	b.AppendPM("maya", PMLine{Text: "kept thread"})
-	b.AddUnread()
+	b.unread++
 	b.Restore(snap)
 	if got := b.IC(); len(got) != 1 || got[0].Text != "court line" {
 		t.Errorf("restored IC = %+v, want court line", got)

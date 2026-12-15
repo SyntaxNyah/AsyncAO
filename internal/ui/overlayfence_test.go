@@ -349,7 +349,7 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 			case 0:
 				a.ward.show = true
 			case 1:
-				a.activeScreen().showJukebox = true
+				a.showJukebox = true
 			case 2:
 				a.activeScreen().bgPick.show = true
 			case 3:

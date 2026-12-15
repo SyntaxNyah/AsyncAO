@@ -32,22 +32,22 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Power user (advanced)")
 	y = a.settingsDesc(pad, y, "⚠ Everything here is for people who KNOW what their server needs. The wrong value can make characters fetch 0 assets or stop you connecting. If unsure, leave it all at the defaults.", ColDanger)
 	y += 4
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.activeScreen().showPowerUser)) {
-		a.activeScreen().showPowerUser = !a.activeScreen().showPowerUser
-		a.activeScreen().powerNukeArm = false // never carry an armed nuke across a hide/reveal
+	if c.Button(sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.showPowerUser)) {
+		a.showPowerUser = !a.showPowerUser
+		a.powerNukeArm = false // never carry an armed nuke across a hide/reveal
 	}
 	y += btnH + 8
-	if !a.activeScreen().showPowerUser {
+	if !a.showPowerUser {
 		return y
 	}
 
 	// Resets every option on this tab to its default (two-click confirm); the image-format block keeps its own.
 	nukeLabel := "⟲ Reset ALL power-user options to defaults"
-	if a.activeScreen().powerNukeArm {
+	if a.powerNukeArm {
 		nukeLabel = "⚠ Click again to confirm the reset"
 	}
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
-		if a.activeScreen().powerNukeArm {
+		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
 			a.rebuildAssetOrigin()                   // re-derive the URL builder (character casing reset)
 			a.applyTimingTo(a.activeState().room)    // push the reset renderer/timing knobs to the live room
@@ -56,7 +56,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 			a.warnLine = "Power-user options reset to defaults."
 			a.warnAt = a.now()
 		}
-		a.activeScreen().powerNukeArm = !a.activeScreen().powerNukeArm
+		a.powerNukeArm = !a.powerNukeArm
 	}
 	y += btnH + 6
 	y = a.settingsDesc(pad, y, "Puts every option on this tab back to its default. Image-format probing keeps its own controls below; saved presets and mod chips are untouched.", ColTextDim)
@@ -558,23 +558,23 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 		key := a.hotkeyFor(def.id)
 		lbl := "Ctrl+" + strings.ToUpper(key)
 		switch {
-		case a.activeScreen().hkCapture == def.id:
+		case a.hkCapture == def.id:
 			lbl = "press a key…"
 		case key == "":
 			lbl = "(unset)"
 		}
 		br := sdl.Rect{X: hx + 198, Y: y, W: 110, H: btnH}
 		if c.Button(br, lbl) {
-			a.activeScreen().hkCapture = def.id // arm capture for this action
-			c.focusID = ""                      // the capture owns the next keypress
+			a.hkCapture = def.id // arm capture for this action
+			c.focusID = ""       // the capture owns the next keypress
 		}
 		if c.rightClicked && c.hovering(br) {
 			a.d.Prefs.SetHotkey(def.id, "") // reset to the built-in default
-			if a.activeScreen().hkCapture == def.id {
-				a.activeScreen().hkCapture = ""
+			if a.hkCapture == def.id {
+				a.hkCapture = ""
 			}
 		}
-		if a.activeScreen().hkCapture != def.id && hkConflicts[key] {
+		if a.hkCapture != def.id && hkConflicts[key] {
 			c.Border(br, ColDanger) // clash: another action shares this key
 			c.Tooltip(br, "Ctrl+"+strings.ToUpper(key)+" is bound to more than one action — only the first fires. Rebind one.")
 		}

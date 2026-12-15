@@ -1,6 +1,6 @@
 package ui
 
-// COPY-FOR-EDITING GATES (v1.90.0 W8) — docs/wip/THEME-EDITOR-DESIGN.md §Q5.
+// Copy-for-editing gates.
 //
 // internal/themepack's own suite proves the COPY is safe and that the original is
 // never mutated. These prove the CLIENT drives it — that the two surfaces which
@@ -162,8 +162,8 @@ func TestTheRowFollowsTheAppliedTheme(t *testing.T) {
 func TestCopyingAnAO2ThemeMakesItEditableAndLeavesTheOriginalAlone(t *testing.T) {
 	a, src, root := copyRig(t, themeOriginBundled)
 	before := treeUnder(t, src)
-	// A layout tweak on the ORIGINAL: design §Q5 step 5 says it comes along, or the
-	// copy looks wrong the moment it applies.
+	// A layout tweak on the ORIGINAL comes along with the copy, or it looks wrong the
+	// moment it applies.
 	a.d.Prefs.SetThemeRectOverride("paper", "ic_chat_message", [4]int{1, 2, 3, 4})
 
 	if row := a.themeEditorRow(); !row.copies {
@@ -305,7 +305,7 @@ func TestATagalongCopyOfAThemeWeAlreadyOwnIsRefused(t *testing.T) {
 }
 
 // TestARefusedCopySaysWhyAndWritesNothing — every refusal names the offender and
-// the fix (design §3.3); "failed" answers nothing.
+// the fix; "failed" answers nothing.
 func TestARefusedCopySaysWhyAndWritesNothing(t *testing.T) {
 	a, _, root := copyRig(t, themeOriginBundled)
 	a.copyThemeForEditing("a theme that is not installed", themeCopyThenOpen)

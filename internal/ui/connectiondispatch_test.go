@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -326,5 +327,109 @@ func TestActiveAddedKickDetachesBackgroundFirstPlayer(t *testing.T) {
 	}
 	if bg.state.conn != nil {
 		t.Error("background first player kept its conn reference after the shared connection was kicked")
+	}
+}
+
+// a background tab's transport drop writes the reason into its OOC log.
+func TestBackgroundTransportDropWritesReasonToOOCLog(t *testing.T) {
+	a, tab := behindTab(t)
+	conn := &connection.Connection{}
+	tab.state.conn = conn
+	a.markConnectionTabsEnded(conn, "connection closed")
+	log := strings.Join(oocTexts(tab.state.logsRef()), "\n")
+	if !strings.Contains(log, "connection closed") && !strings.Contains(log, "disconnected") {
+		t.Errorf("background transport drop wrote no reason to the OOC log: %q", log)
+	}
+}
+
+// an active-tab drop with automatic reconnect on still shows the player why, over the frozen courtroom, while
+// the connection retries by itself; the dialog closes when the retry lands.
+func TestActiveDropWithAutoReconnectFreezesUnderDialog(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		_ = ws.Close(websocket.StatusNormalClosure, "server going away")
+	}))
+	t.Cleanup(srv.Close)
+	url := "ws" + strings.TrimPrefix(srv.URL, "http")
+
+	conn, err := connection.Dial(context.Background(), netproxy.Direct(), connection.Config{
+		Address: url, Name: "Test Server", HDID: "h", AutoReconnect: true,
+	})
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	t.Cleanup(conn.Close)
+
+	a := froomApp(t)
+	a.d.Viewport = render.NewStageView(nil, false)
+	a.activeState().serverName, a.activeState().serverKey = "Test Server", url
+	a.activeState().conn = conn
+	a.activeState().sess = courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), "h")
+	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
+	a.screen = ScreenCourtroom
+	a.tabs = []*courtTab{{state: a.activeState()}}
+	a.activeTab = 0
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		a.dispatchActiveConnection()
+		if conn.Status().Phase == connection.Reconnecting {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if conn.Status().Phase != connection.Reconnecting {
+		t.Fatalf("setup: connection phase = %v, want Reconnecting", conn.Status().Phase)
+	}
+	if !a.activeScreen().disconnectDlg.open {
+		t.Error("an active drop with auto-reconnect on must show the reason over the frozen courtroom")
+	}
+	if a.screen != ScreenCourtroom || a.activeState().room == nil || a.activeState().sess == nil {
+		t.Error("the courtroom must stay frozen under the dialog")
+	}
+	if !conn.AutoReconnects() || a.activeState().conn != conn {
+		t.Error("the connection and tab must stay armed for the automatic retry")
+	}
+}
+
+// background players sharing the active tab's connection get a fixed number of packets per frame too; the rest
+// are deferred and handled on later frames, while the active tab keeps handling everything.
+func TestActiveConnectionBudgetsBackgroundPlayers(t *testing.T) {
+	const frames = 150
+	conn := &connection.Connection{}
+	a := testTabApp(t)
+	bgState := &sessionState{serverName: "Shared", serverKey: "ws://shared", conn: conn,
+		playerID: connection.FirstPlayerID, sess: courtroom.NewOfflineSession("Phoenix")}
+	act := &sessionState{serverName: "Shared", serverKey: "ws://shared", conn: conn, playerID: 1,
+		sess: courtroom.NewOfflineSession("Edgeworth")}
+	a.tabs = []*courtTab{{state: bgState}, {state: act}}
+	a.activeTab = 1
+	a.resetPacketWork(conn)
+
+	for i := range frames {
+		p := protocol.NewPacket("CT", "Mod", fmt.Sprintf("msg%d", i), "0")
+		if !a.handleConnectionPacket(conn, p, []connection.PlayerID{0, 1}) {
+			t.Fatalf("packet %d declined while the backlog still has room", i)
+		}
+	}
+	if got := len(act.logsRef().OOC()); got != frames {
+		t.Fatalf("active tab handled %d packets, want all %d", got, frames)
+	}
+	bg := len(bgState.logsRef().OOC())
+	if bg > connectionDispatchBudget {
+		t.Errorf("background player handled %d packets in one frame, want at most %d", bg, connectionDispatchBudget)
+	}
+	if bg == 0 {
+		t.Error("background player handled no packets at all")
+	}
+
+	// The next frame drains deferred packets within the budget.
+	a.resetPacketWork(conn)
+	a.drainDeferredForConnection(conn)
+	if got := len(bgState.logsRef().OOC()); got <= bg || got > 2*connectionDispatchBudget {
+		t.Errorf("next frame background count = %d, want more than %d and at most %d", got, bg, 2*connectionDispatchBudget)
 	}
 }

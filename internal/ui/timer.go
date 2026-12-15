@@ -13,47 +13,47 @@ import (
 // pollTimer returns on the first compare while idle, and the chip only draws while a countdown is live.
 
 // timerRunning reports a live countdown (not idle, not paused).
-func (a *App) timerRunning() bool { return !a.activeScreen().timerEndAt.IsZero() }
+func (a *App) timerRunning() bool { return !a.timerEndAt.IsZero() }
 
 // timerActive reports a countdown that is running or paused (so the chip shows).
-func (a *App) timerActive() bool { return a.timerRunning() || a.activeScreen().timerPausedLeft > 0 }
+func (a *App) timerActive() bool { return a.timerRunning() || a.timerPausedLeft > 0 }
 
 // timerRemaining is the time left: until timerEndAt while running, the frozen remainder while paused, else the
 // duration.
 func (a *App) timerRemaining() time.Duration {
 	switch {
 	case a.timerRunning():
-		if d := time.Until(a.activeScreen().timerEndAt); d > 0 {
+		if d := time.Until(a.timerEndAt); d > 0 {
 			return d
 		}
 		return 0
-	case a.activeScreen().timerPausedLeft > 0:
-		return a.activeScreen().timerPausedLeft
+	case a.timerPausedLeft > 0:
+		return a.timerPausedLeft
 	default:
-		return time.Duration(a.activeScreen().timerSetSec) * time.Second
+		return time.Duration(a.timerSetSec) * time.Second
 	}
 }
 
 // openTimer seeds the configured duration from prefs once, then shows the panel.
 func (a *App) openTimer() {
-	if !a.activeScreen().timerSeeded {
-		a.activeScreen().timerSetSec = a.d.Prefs.Load().TimerSecondsValue()
-		a.activeScreen().timerRepeat = a.d.Prefs.Load().TimerRepeat
-		a.activeScreen().timerSeeded = true
+	if !a.timerSeeded {
+		a.timerSetSec = a.d.Prefs.Load().TimerSecondsValue()
+		a.timerRepeat = a.d.Prefs.Load().TimerRepeat
+		a.timerSeeded = true
 	}
-	a.activeScreen().showTimer = true
+	a.showTimer = true
 }
 
 // startTimer begins the countdown from the configured duration and remembers it.
 func (a *App) startTimer() {
-	sec := a.activeScreen().timerSetSec
+	sec := a.timerSetSec
 	if sec < config.TimerMinSeconds {
 		sec = config.TimerMinSeconds
 	}
-	a.activeScreen().timerSetSec = sec
+	a.timerSetSec = sec
 	a.d.Prefs.SetTimerSeconds(sec)
-	a.activeScreen().timerEndAt = time.Now().Add(time.Duration(sec) * time.Second)
-	a.activeScreen().timerPausedLeft = 0
+	a.timerEndAt = time.Now().Add(time.Duration(sec) * time.Second)
+	a.timerPausedLeft = 0
 }
 
 // pauseTimer freezes a running countdown at its current remainder.
@@ -61,34 +61,34 @@ func (a *App) pauseTimer() {
 	if !a.timerRunning() {
 		return
 	}
-	a.activeScreen().timerPausedLeft = a.timerRemaining()
-	if a.activeScreen().timerPausedLeft <= 0 {
-		a.activeScreen().timerPausedLeft = time.Second // never freeze at a stopped zero
+	a.timerPausedLeft = a.timerRemaining()
+	if a.timerPausedLeft <= 0 {
+		a.timerPausedLeft = time.Second // never freeze at a stopped zero
 	}
-	a.activeScreen().timerEndAt = time.Time{}
+	a.timerEndAt = time.Time{}
 }
 
 // resumeTimer restarts a paused countdown from the frozen remainder.
 func (a *App) resumeTimer() {
-	if a.activeScreen().timerPausedLeft <= 0 {
+	if a.timerPausedLeft <= 0 {
 		return
 	}
-	a.activeScreen().timerEndAt = time.Now().Add(a.activeScreen().timerPausedLeft)
-	a.activeScreen().timerPausedLeft = 0
+	a.timerEndAt = time.Now().Add(a.timerPausedLeft)
+	a.timerPausedLeft = 0
 }
 
 // resetTimer stops the countdown back to idle (the configured duration shows).
 func (a *App) resetTimer() {
-	a.activeScreen().timerEndAt = time.Time{}
-	a.activeScreen().timerPausedLeft = 0
+	a.timerEndAt = time.Time{}
+	a.timerPausedLeft = 0
 }
 
 // pollTimer fires the alarm when a running countdown reaches zero; one compare per frame while running, none when idle.
 func (a *App) pollTimer() {
-	if a.activeScreen().timerEndAt.IsZero() {
+	if a.timerEndAt.IsZero() {
 		return
 	}
-	if time.Now().Before(a.activeScreen().timerEndAt) {
+	if time.Now().Before(a.timerEndAt) {
 		return
 	}
 	a.fireTimer()
@@ -105,10 +105,10 @@ func (a *App) fireTimer() {
 	if a.d.Audio != nil {
 		a.d.Audio.PlayAlert()
 	}
-	if a.activeScreen().timerRepeat && a.activeScreen().timerSetSec > 0 {
-		a.activeScreen().timerEndAt = time.Now().Add(time.Duration(a.activeScreen().timerSetSec) * time.Second)
+	if a.timerRepeat && a.timerSetSec > 0 {
+		a.timerEndAt = time.Now().Add(time.Duration(a.timerSetSec) * time.Second)
 	} else {
-		a.activeScreen().timerEndAt = time.Time{}
+		a.timerEndAt = time.Time{}
 	}
 }
 
@@ -134,7 +134,7 @@ func (a *App) drawTimerChip(vp sdl.Rect) {
 	c := a.ctx
 	rem := a.timerRemaining()
 	label := "Timer " + formatTimer(rem)
-	if a.activeScreen().timerPausedLeft > 0 {
+	if a.timerPausedLeft > 0 {
 		label += " (paused)"
 	}
 	w := c.TextWidth(label) + 12
@@ -183,7 +183,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	c.Heading(panel.X+pad, panel.Y+6, "Timer", ColText)
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
 	if c.Button(closeB, "X") {
-		a.activeScreen().showTimer = false
+		a.showTimer = false
 		return
 	}
 	a.floatWinDrag(&a.timerWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
@@ -196,7 +196,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 
 	// Big remaining / configured readout, plus a paused tag.
 	read := formatTimer(a.timerRemaining())
-	if a.activeScreen().timerPausedLeft > 0 {
+	if a.timerPausedLeft > 0 {
 		read += "  (paused)"
 	}
 	c.Heading(panel.X+pad, panel.Y+44, read, ColAccent)
@@ -219,8 +219,8 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	} else {
 		// Idle: pick a duration via sliders + presets, then Start.
 		// The tracks follow the panel width so they cannot run out of a panel dragged down to timerPanelMinW.
-		mins := int32(a.activeScreen().timerSetSec / 60)
-		secs := int32(a.activeScreen().timerSetSec % 60)
+		mins := int32(a.timerSetSec / 60)
+		secs := int32(a.timerSetSec % 60)
 		trackX := panel.X + pad + 70
 		trackW := panel.W - pad - 70 - timerValueColW
 		ry := panel.Y + 86
@@ -232,7 +232,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 		ns := c.Slider("tsec", sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, secs, 59)
 		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", ns), ColText)
 		if nm != mins || ns != secs {
-			a.activeScreen().timerSetSec = int(nm)*60 + int(ns)
+			a.timerSetSec = int(nm)*60 + int(ns)
 		}
 		// Quick presets.
 		ry += 28
@@ -242,7 +242,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 			sec   int
 		}{{"1m", 60}, {"3m", 180}, {"5m", 300}, {"10m", 600}} {
 			if c.Button(sdl.Rect{X: px, Y: ry, W: 56, H: btnH}, p.label) {
-				a.activeScreen().timerSetSec = p.sec
+				a.timerSetSec = p.sec
 			}
 			px += 62
 		}
@@ -252,8 +252,8 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	}
 	// Repeat toggle (both states), persisted. It sits above the transport buttons because beside them it collides with
 	// the resize grip when the panel is narrow.
-	if rep := c.Checkbox(panel.X+pad, by-24, "Repeat", a.activeScreen().timerRepeat); rep != a.activeScreen().timerRepeat {
-		a.activeScreen().timerRepeat = rep
+	if rep := c.Checkbox(panel.X+pad, by-24, "Repeat", a.timerRepeat); rep != a.timerRepeat {
+		a.timerRepeat = rep
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TimerRepeat = rep })
 	}
 }

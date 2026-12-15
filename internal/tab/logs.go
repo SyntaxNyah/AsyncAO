@@ -31,8 +31,6 @@ type ICLine struct {
 	Pos           string
 	URL           string
 	Stamp         string
-	Friend        bool
-	FriendColor   int32
 	Speech        bool
 	SpeechExtra   int
 	Styles        []scene.StyleRun
@@ -78,9 +76,9 @@ func (l *Logs) ICSeq() uint64 { return l.icSeq }
 // AppendIC appends one IC line, dropping the oldest past ICLogCap, and bumps the IC sequence.
 func (l *Logs) AppendIC(line ICLine) { l.appendIC(line, ICLogCap) }
 
-// AppendICCapped appends one IC line with a scrollback cap (0 = uncapped), folding a repeated blank message from
+// AppendICCapped appends one IC line with a scrollback limit (0 = uncapped), folding a repeated blank message from
 // the same speaker into the previous line; it reports whether a new line was added.
-func (l *Logs) AppendICCapped(line ICLine, cap int) bool {
+func (l *Logs) AppendICCapped(line ICLine, limit int) bool {
 	if n := len(l.ic); n > 0 {
 		last := &l.ic[n-1]
 		if line.Speaker == last.Speaker && blankBody(line.Text, line.BodyRuneStart) && blankBody(last.Text, last.BodyRuneStart) {
@@ -88,17 +86,17 @@ func (l *Logs) AppendICCapped(line ICLine, cap int) bool {
 			return false
 		}
 	}
-	l.appendIC(line, cap)
+	l.appendIC(line, limit)
 	return true
 }
 
-// appendIC appends line, trims the oldest past cap (0 = uncapped), shifts the read mark and bumps the IC sequence.
-func (l *Logs) appendIC(line ICLine, cap int) {
+// appendIC appends line, trims the oldest past limit (0 = uncapped), shifts the read mark and bumps the IC sequence.
+func (l *Logs) appendIC(line ICLine, limit int) {
 	before := len(l.ic)
 	l.ic = append(l.ic, line)
-	if cap > 0 && len(l.ic) > cap {
-		copy(l.ic, l.ic[len(l.ic)-cap:])
-		l.ic = l.ic[:cap]
+	if limit > 0 && len(l.ic) > limit {
+		copy(l.ic, l.ic[len(l.ic)-limit:])
+		l.ic = l.ic[:limit]
 	}
 	l.shiftReadMark(before + 1 - len(l.ic))
 	l.icSeq++
@@ -198,8 +196,6 @@ func (l *Logs) AppendPM(partner string, line PMLine) {
 }
 
 // Area returns the area whose IC scrollback is loaded.
-func (l *Logs) Area() string { return l.area }
-
 // SwitchArea stores the current IC log under the area being left and loads to's, bumping the IC sequence and marking
 // the loaded log read; past AreaLogCap visited areas the oldest visit is evicted.
 func (l *Logs) SwitchArea(to string) { l.SwitchAreaFrom(l.area, to) }
@@ -248,9 +244,6 @@ func (l *Logs) Restore(snapshot Logs) {
 
 // Unread returns the background message count shown on the tab chip.
 func (l *Logs) Unread() int { return l.unread }
-
-// AddUnread counts one background message for the tab chip.
-func (l *Logs) AddUnread() { l.unread++ }
 
 // ClearUnread resets the tab chip badge, called when the tab comes on screen.
 func (l *Logs) ClearUnread() { l.unread = 0 }

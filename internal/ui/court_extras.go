@@ -194,8 +194,17 @@ func (a *App) playThemeSFX(key string) {
 	if a.activeState().room == nil {
 		return
 	}
+	a.playThemeSFXAt(a.activeState().urls, key)
+}
+
+// playThemeSFXAt plays one of the theme's courtroom sound files using the given tab's asset URLs (the active tab's
+// sound needs a room; an alert from a background-only connection does not).
+func (a *App) playThemeSFXAt(urls courtroom.URLBuilder, key string) {
+	if a.d.Audio == nil {
+		return
+	}
 	if name := a.themeSounds[key]; name != "" {
-		a.d.Audio.PlaySFX(a.activeState().urls.SFX(name), 0) // AssetType: SFX (court sound)
+		a.d.Audio.PlaySFX(urls.SFX(name), 0) // AssetType: SFX (court sound)
 	}
 }
 
@@ -209,31 +218,76 @@ var wtceFallbackText = map[string]string{
 	"guilty":           "GUILTY",
 }
 
-// handleWTCE drives splash, badge and sfx per courtroom.cpp handle_wtce.
-func (a *App) handleWTCE(name string, variant int) {
+// wtceVisual maps a WTCE packet name and variant to its splash stem and theme sound key. ok is false for the 2.9
+// "end recording" marker, which only stops the testimony badge. A custom WTCE returns its own name as stem and an
+// empty sfx key (its sound is the packet name's file).
+func wtceVisual(name string, variant int) (stem, sfxKey string, ok bool) {
 	switch name {
 	case "testimony1":
 		if variant == 1 {
-			return // 2.9 "end recording" marker: only the badge stops (Session.Testimony)
+			return "", "", false
 		}
-		a.startSplash("witnesstestimony")
-		a.playThemeSFX("witness_testimony")
+		return "witnesstestimony", "witness_testimony", true
 	case "testimony2":
-		a.startSplash("crossexamination")
-		a.playThemeSFX("cross_examination")
+		return "crossexamination", "cross_examination", true
 	case "judgeruling":
 		if variant == 1 {
-			a.startSplash("guilty")
-			a.playThemeSFX("guilty")
-		} else {
-			a.startSplash("notguilty")
-			a.playThemeSFX("not_guilty")
+			return "guilty", "guilty", true
 		}
+		return "notguilty", "not_guilty", true
 	default:
-		// Fully custom WTCE: image and sfx share the packet string (handle_wtce's else branch). No texture, so a
-		// text banner.
-		a.startSplash(name)
+		return name, "", true
+	}
+}
+
+// handleWTCE drives splash, badge and sfx per courtroom.cpp handle_wtce for the tab on screen.
+func (a *App) handleWTCE(name string, variant int) {
+	stem, sfxKey, ok := wtceVisual(name, variant)
+	if !ok {
+		return
+	}
+	a.startSplash(stem)
+	if sfxKey != "" {
+		a.playThemeSFX(sfxKey)
+		return
+	}
+	if a.d.Audio != nil {
 		a.d.Audio.PlaySFX(a.activeState().urls.SFX(name), 0) // AssetType: SFX (custom wtce)
+	}
+}
+
+// showWTCEForTab shows a WT/CE banner for a tab not in front: a pinned tab shows it on its own screen at
+// once; a hidden background tab keeps it pending and reveals it when the player returns. No sound is played.
+func (a *App) showWTCEForTab(s *sessionState, behind *courtTab, onScreen bool, name string, variant int) {
+	stem, _, ok := wtceVisual(name, variant)
+	if !ok {
+		return
+	}
+	if onScreen {
+		scr := a.tabScreen(behind)
+		scr.wtceName, scr.wtceAt = stem, time.Now()
+		return
+	}
+	s.pendingWTCE = stem
+}
+
+// revealPendingEffects shows the background effects a tab kept until it came back: a WT/CE banner and a
+// presented-evidence popup, each with a fresh display window.
+func (a *App) revealPendingEffects(s *sessionState, scr *tabScreen) {
+	if s == nil || scr == nil {
+		return
+	}
+	if s.pendingWTCE != "" {
+		scr.wtceName, scr.wtceAt = s.pendingWTCE, time.Now()
+		s.pendingWTCE = ""
+	}
+	if s.pendingEvShowImg != "" {
+		img := s.pendingEvShowImg
+		s.pendingEvShowImg = ""
+		scr.evShowImg, scr.evShowAt = img, time.Now()
+		if a.d.Media != nil {
+			a.d.Media.Get(assets.ExactKey(a.evidURLFor(s, scr, img), assets.AssetTypeMisc), media.Now, 0) // AssetType: Misc
+		}
 	}
 }
 
@@ -295,7 +349,7 @@ func pageFrameLoop(page *render.TexturePage, elapsed time.Duration) int {
 // timerChipLabels returns the visible server clocks' "Tn mm:ss" labels, into a reused slice and memoized per
 // displayed second, so a stable clock allocates nothing in the courtroom draw.
 func (a *App) timerChipLabels(now time.Time) []string {
-	chips := a.activeScreen().timerChips[:0]
+	chips := a.timerChips[:0]
 	for id := 0; id < courtroom.TimerCount; id++ {
 		t := &a.activeState().sess.Timers[id]
 		if !t.Visible {
@@ -306,13 +360,13 @@ func (a *App) timerChipLabels(now time.Time) []string {
 			secs = 0
 		}
 		// A built label is never "", which doubles as the "not yet built" check.
-		if a.activeScreen().timerLabels[id] == "" || a.activeScreen().timerLabelSecs[id] != secs {
-			a.activeScreen().timerLabels[id] = fmt.Sprintf("T%d %02d:%02d", id+1, secs/60, secs%60)
-			a.activeScreen().timerLabelSecs[id] = secs
+		if a.timerLabels[id] == "" || a.timerLabelSecs[id] != secs {
+			a.timerLabels[id] = fmt.Sprintf("T%d %02d:%02d", id+1, secs/60, secs%60)
+			a.timerLabelSecs[id] = secs
 		}
-		chips = append(chips, a.activeScreen().timerLabels[id])
+		chips = append(chips, a.timerLabels[id])
 	}
-	a.activeScreen().timerChips = chips // keep the grown backing for next frame's reuse
+	a.timerChips = chips // keep the grown backing for next frame's reuse
 	return chips
 }
 
@@ -807,37 +861,60 @@ func (a *App) sendCasingPrefs() {
 
 // Evidence.
 
-// noteEvidencePresented mirrors display_evidence_image and the "has presented evidence" IC log line for incoming
-// messages carrying an evidence id (wire ids are shifted by 1; 0 = none).
-func (a *App) noteEvidencePresented(msg *protocol.ChatMessage) {
-	id := msg.EvidenceID
-	if a.activeState().sess == nil || id <= 0 || id > len(a.activeState().sess.Evidence) {
+// noteEvidencePresentedFor mirrors display_evidence_image and the "has presented evidence" IC log line for a tab's
+// incoming messages carrying an evidence id (wire ids are shifted by 1; 0 = none). every tab logs the
+// line; an on-screen tab shows the popup at once and a hidden tab keeps it pending until it returns.
+func (a *App) noteEvidencePresentedFor(s *sessionState, behind *courtTab, onScreen bool, msg *protocol.ChatMessage) {
+	if s == nil || s.sess == nil {
 		return
 	}
-	item := a.activeState().sess.Evidence[id-1]
+	id := msg.EvidenceID
+	if id <= 0 || id > len(s.sess.Evidence) {
+		return
+	}
+	item := s.sess.Evidence[id-1]
 	img := item.Image
 	// The local presenter can override the displayed image, decoupling the shown picture from the evidence id; legacy
 	// clients still show the evidence's own image.
-	if msg.CharID == a.activeState().sess.MyCharID && a.draftRef().EvidenceImage != "" {
-		img = a.draftRef().EvidenceImage
+	if msg.CharID == s.sess.MyCharID && s.draftRef().EvidenceImage != "" {
+		img = s.draftRef().EvidenceImage
 	}
 	name := msg.Showname
 	if name == "" {
 		name = msg.CharName
 	}
-	a.pushIC(a.activeState(), name+" presented evidence: "+item.Name, 0, false, -1, "") // system line — no speaker tint
-	a.activeScreen().evShowImg = img
-	a.activeScreen().evShowAt = time.Now()
-	a.d.Media.Get(assets.ExactKey(a.evidURL(img), assets.AssetTypeMisc), media.Now, 0) // AssetType: Misc (evidence image, exact URL)
+	a.pushIC(s, name+" presented evidence: "+item.Name, 0, "") // system line — no speaker tint
+	if !onScreen {
+		s.pendingEvShowImg = img
+		return
+	}
+	scr := a.screenForTabState(s, behind)
+	scr.evShowImg, scr.evShowAt = img, time.Now()
+	if a.d.Media != nil {
+		a.d.Media.Get(assets.ExactKey(a.evidURLFor(s, scr, img), assets.AssetTypeMisc), media.Now, 0) // AssetType: Misc
+	}
 }
 
-// evidURL resolves an evidence image name to its pixel source, honouring the panel's "stream from server" toggle:
+// noteEvidencePresented is noteEvidencePresentedFor for the active tab, kept for existing direct callers.
+func (a *App) noteEvidencePresented(msg *protocol.ChatMessage) {
+	a.noteEvidencePresentedFor(a.activeState(), nil, true, msg)
+}
+
+// evidURLFor resolves an evidence image name to its pixel source, honouring the tab's "stream from server" toggle:
 // off (default) reads local mounts (local://), on streams from the server; no local mounts falls back to streaming.
-func (a *App) evidURL(name string) string {
-	if !a.activeScreen().evidStream && a.activeScreen().evidLocalOrigin != "" {
-		return courtroom.NewURLBuilder(a.activeScreen().evidLocalOrigin).Evidence(name)
+func (a *App) evidURLFor(s *sessionState, scr *tabScreen, name string) string {
+	if scr != nil && !scr.evidStream && scr.evidLocalOrigin != "" {
+		return courtroom.NewURLBuilder(scr.evidLocalOrigin).Evidence(name)
+	}
+	if s != nil {
+		return s.urls.Evidence(name)
 	}
 	return a.activeState().urls.Evidence(name)
+}
+
+// evidURL is evidURLFor for the active tab's screen.
+func (a *App) evidURL(name string) string {
+	return a.evidURLFor(a.activeState(), a.activeScreen(), name)
 }
 
 // demandEvidence paces thumbnail fetches: one exact fetch per item per retry interval while the panel is open.

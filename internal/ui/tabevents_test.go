@@ -3,7 +3,9 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
@@ -36,7 +38,8 @@ func TestATabBehindTheScreenIgnoresItsIgnoredPlayers(t *testing.T) {
 	}
 }
 
-// Server notices, mutes and logins are logged by a tab behind the screen too, and a notice counts as unread.
+// Server notices, mutes and logins are logged by a tab behind the screen too. They count as unread only when
+// the player opted into OOC notifications.
 func TestATabBehindTheScreenLogsServerLines(t *testing.T) {
 	a, tab := behindTab(t)
 	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventNotice, Text: "Court starts at 8."})
@@ -48,8 +51,13 @@ func TestATabBehindTheScreenLogsServerLines(t *testing.T) {
 			t.Errorf("the OOC log behind the screen lacks %q:\n%s", want, log)
 		}
 	}
-	if tab.unread == 0 {
-		t.Error("a server notice behind the screen must count as unread")
+	if tab.unread != 0 {
+		t.Errorf("server lines counted unread with NotifyOnOOC off: %d", tab.unread)
+	}
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.NotifyOnOOC = true })
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventNotice, Text: "second notice"})
+	if tab.unread != 1 {
+		t.Errorf("with NotifyOnOOC on a server line must count unread: %d", tab.unread)
 	}
 }
 
@@ -106,5 +114,158 @@ func TestMarkConnectionTabsEndedClearsAlreadyDeadTabConn(t *testing.T) {
 	}
 	if tabs[0].deadReason != "Kicked: afk" {
 		t.Errorf("original reason overwritten: %q", tabs[0].deadReason)
+	}
+}
+
+// a background tab counts IC messages from OTHER players; its own echoed message must not bump unread.
+func TestOwnICMessageDoesNotCountUnreadOnABackgroundTab(t *testing.T) {
+	a, tab := behindTab(t)
+	tab.state.sess.MyCharID = 0 // Phoenix
+	msg := &protocol.ChatMessage{CharID: 0, CharName: "Phoenix", Message: "my own line"}
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
+	if len(tab.state.logsRef().IC()) != 1 {
+		t.Fatalf("IC log entries = %d, want 1", len(tab.state.logsRef().IC()))
+	}
+	if tab.unread != 0 {
+		t.Errorf("own IC echo counted unread: unread = %d, want 0", tab.unread)
+	}
+	other := &protocol.ChatMessage{CharID: 1, CharName: "Edgeworth", Message: "hello"}
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMessage, Message: other})
+	if tab.unread != 1 {
+		t.Errorf("other player's IC message did not count unread: unread = %d, want 1", tab.unread)
+	}
+}
+
+// OOC-log lines (server notices, mutes, logins) count unread only when "Notify on OOC" is on.
+func TestServerLinesOnlyCountUnreadWithNotifyOnOOC(t *testing.T) {
+	a, tab := behindTab(t)
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventNotice, Text: "notice"})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventMuted, Int: 1})
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventAuth, Int: 1})
+	if tab.unread != 0 {
+		t.Errorf("server lines counted unread with NotifyOnOOC off: %d", tab.unread)
+	}
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.NotifyOnOOC = true })
+	a.handleTabEvent(tab.state, tab, courtroom.Event{Kind: courtroom.EventNotice, Text: "notice 2"})
+	if tab.unread != 1 {
+		t.Errorf("with NotifyOnOOC on the notice line must count: unread = %d, want 1", tab.unread)
+	}
+}
+
+// the pinned tab counts as background except that it is on screen, so it counts no unread messages.
+func TestPinnedTabCountsNoUnread(t *testing.T) {
+	a := testTabApp(t)
+	active := &courtTab{state: a.activeState()}
+	pinned := &courtTab{state: &sessionState{serverName: "Pinned", serverKey: "ws://pinned",
+		sess: courtroom.NewOfflineSession("Phoenix", "Edgeworth")}}
+	pinned.state.sess.MyCharID = 0
+	a.tabs = []*courtTab{active, pinned}
+	a.activeTab = 0
+	a.splitTab = pinned
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.NotifyOnOOC = true })
+
+	a.handleTabEvent(pinned.state, pinned, courtroom.Event{Kind: courtroom.EventMessage,
+		Message: &protocol.ChatMessage{CharID: 1, CharName: "Edgeworth", Message: "pin"}})
+	a.handleTabEvent(pinned.state, pinned, courtroom.Event{Kind: courtroom.EventOOC, Name: "Edgeworth", Text: "ooc"})
+	if pinned.unread != 0 {
+		t.Errorf("pinned tab counted unread = %d, want 0", pinned.unread)
+	}
+}
+
+// a background tab logs the "presented evidence" line and keeps the evidence popup for its return.
+func TestBackgroundTabLogsPresentedEvidenceAndShowsItOnReturn(t *testing.T) {
+	a, cleanup := stageTwoTabs(t)
+	defer cleanup()
+	a.activateTab(1) // tab 0 is in court, now hidden behind tab 1
+	tab0 := a.tabs[0]
+	tab0.state.sess.Evidence = []courtroom.EvidenceItem{{Name: "Gun", Image: "gun.png"}}
+	msg := &protocol.ChatMessage{CharID: 1, CharName: "Edgeworth", Message: "Take this!", EvidenceID: 1}
+	deliverBehind(a, tab0, courtroom.Event{Kind: courtroom.EventMessage, Message: msg})
+
+	found := false
+	for _, l := range tab0.state.logsRef().IC() {
+		if strings.Contains(l.Text, "Edgeworth presented evidence: Gun") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("background tab's IC log lacks the presented-evidence line: %+v", tab0.state.logsRef().IC())
+	}
+	a.activateTab(0)
+	scr := a.activeScreen()
+	if scr.evShowImg != "gun.png" {
+		t.Errorf("returning tab did not show the evidence popup: evShowImg = %q", scr.evShowImg)
+	}
+}
+
+// a WT/CE banner arriving while the tab is in the background is shown when the tab returns.
+func TestBackgroundWTCEIsShownOnReturn(t *testing.T) {
+	a, cleanup := stageTwoTabs(t)
+	defer cleanup()
+	a.activateTab(1)
+	tab0 := a.tabs[0]
+	deliverBehind(a, tab0, courtroom.Event{Kind: courtroom.EventWTCE, Text: "testimony1"})
+	if got := a.activeScreen().wtceName; got != "" {
+		t.Fatalf("setup: the active tab's screen took the background banner (%q)", got)
+	}
+	a.activateTab(0)
+	if got := a.activeScreen().wtceName; got != "witnesstestimony" {
+		t.Errorf("background WTCE not shown on return: wtceName = %q, want witnesstestimony", got)
+	}
+}
+
+// a pinned tab is on screen: its WT/CE banner shows on its own screen at once, not on the active tab.
+func TestPinnedWTCEStaysOnThePinnedScreen(t *testing.T) {
+	a, cleanup := stageTwoTabs(t)
+	defer cleanup()
+	a.activateTab(1)
+	pinned := a.tabs[0]
+	a.pinToSplit(pinned)
+	deliverBehind(a, pinned, courtroom.Event{Kind: courtroom.EventWTCE, Text: "testimony2"})
+	if got := a.tabScreen(pinned).wtceName; got != "crossexamination" {
+		t.Errorf("pinned tab screen wtceName = %q, want crossexamination", got)
+	}
+	if got := a.activeScreen().wtceName; got != "" {
+		t.Errorf("active tab screen took the pinned banner: %q", got)
+	}
+}
+
+// a DM received by a background tab is filed in that tab's own DM thread and its OOC log.
+func TestBackgroundPMReachesItsTabsThread(t *testing.T) {
+	a, bg := behindTab(t)
+	a.handleTabEvent(bg.state, bg, courtroom.Event{Kind: courtroom.EventOOC, Name: "[PM] [UID 7] Maya", Text: "hello dm"})
+	thread := bg.state.logsRef().PM("maya")
+	if len(thread) != 1 || thread[0].Text != "hello dm" {
+		t.Fatalf("background DM thread = %+v, want one hello dm", thread)
+	}
+	if len(a.logs().PM("maya")) != 0 {
+		t.Error("the active tab's DM thread took the background tab's DM")
+	}
+}
+
+// a group invite received by a background tab belongs to that tab's own screen, not the active tab's.
+func TestBackgroundGroupInviteStaysOnItsTab(t *testing.T) {
+	a, bg := behindTab(t)
+	marker := courtroom.WireMessage{Kind: courtroom.MsgInvite, GroupID: 99, GroupName: "Squad"}.EncodeMarker()
+	a.handleTabEvent(bg.state, bg, courtroom.Event{Kind: courtroom.EventOOC, Name: "[PM] [UID 7] Maya",
+		Text: "[AsyncAO group invite: Squad]" + marker})
+	if got := len(a.screenForTabState(bg.state, bg).pendingInvites); got != 1 {
+		t.Fatalf("background tab pending invites = %d, want 1", got)
+	}
+	if got := len(a.activeScreen().pendingInvites); got != 0 {
+		t.Errorf("active tab took the background tab's group invite (%d)", got)
+	}
+}
+
+// a background tab parses /getarea replies and keeps its own echo-suppressed burst out of its OOC log,
+// just like the tab in front.
+func TestBackgroundAreaEchoIsSuppressed(t *testing.T) {
+	a, bg := behindTab(t)
+	scr := a.screenForTabState(bg.state, bg)
+	scr.suppressAreaEchoUntil = a.now().Add(time.Minute)
+	a.handleTabEvent(bg.state, bg, courtroom.Event{Kind: courtroom.EventOOC, Name: "Mod",
+		Text: "Court (players online)"})
+	if n := len(bg.state.logsRef().OOC()); n != 0 {
+		t.Errorf("suppressed /gas burst logged %d lines on the background tab, want 0", n)
 	}
 }

@@ -3,7 +3,7 @@ package ui
 import "testing"
 
 // TestCycleTabColor pins #22 per-tab colour: Ctrl+click cycles a tab's own chip tint through the palette and wraps
-// back to none; two tabs on one server keep their colours apart (R30); an out-of-range index is a no-op.
+// back to none; two tabs on one server keep their colours apart; an out-of-range index is a no-op.
 func TestCycleTabColor(t *testing.T) {
 	a := testTabApp(t)
 	first := &courtTab{state: &sessionState{serverName: "Same", serverKey: "ws://x:50001"}}
@@ -13,11 +13,11 @@ func TestCycleTabColor(t *testing.T) {
 	a.tabs[0].state = first.state
 
 	a.cycleTabColor(0)
-	if first.color != 1 {
-		t.Fatalf("first cycle = %d, want 1", first.color)
+	if a.tabRefFor(first).Colour != 1 {
+		t.Fatalf("first cycle = %d, want 1", a.tabRefFor(first).Colour)
 	}
-	if second.color != 0 {
-		t.Fatalf("the other tab on the same server was coloured too: %d", second.color)
+	if a.tabRefFor(second).Colour != 0 {
+		t.Fatalf("the other tab on the same server was coloured too: %d", a.tabRefFor(second).Colour)
 	}
 	if _, ok := a.tabChipTint(0); !ok {
 		t.Error("tabChipTint should report a tint after colouring")
@@ -30,8 +30,8 @@ func TestCycleTabColor(t *testing.T) {
 	for i := 0; i < len(tabPalette)-1; i++ {
 		a.cycleTabColor(0)
 	}
-	if first.color != 0 {
-		t.Fatalf("cycling back must wrap to none, got %d", first.color)
+	if a.tabRefFor(first).Colour != 0 {
+		t.Fatalf("cycling back must wrap to none, got %d", a.tabRefFor(first).Colour)
 	}
 	if _, ok := a.tabChipTint(0); ok {
 		t.Error("tabChipTint must report no tint at palette 0")

@@ -1,7 +1,6 @@
 package ui
 
-// FINDABILITY (v1.90.0 W7a, retargeted in W10) —
-// docs/wip/THEME-EDITOR-DESIGN.md §Q7's "Entry points + settings findability".
+// FINDABILITY: entry points and settings findability.
 //
 // This closes a CLASS, not an instance. The recon found that no findability census
 // existed at all, and v1.89.1 duly shipped a settings row nobody could search for.

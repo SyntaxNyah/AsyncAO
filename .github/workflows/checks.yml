@@ -45,7 +45,7 @@ jobs:
       # Linux only, sharing this job's setup; !cancelled() so failed tests don't hide the gates.
       - name: Benchmarks
         if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: go test -run=NONE -bench=. -benchmem -benchtime=200ms -count=1 ./... | tee bench.txt
+        run: go test -run=NONE -bench=. -benchmem -benchtime=200ms -count=6 ./... | tee bench.txt
       - name: Benchmark alloc gates
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: bash scripts/check-bench.sh bench.txt

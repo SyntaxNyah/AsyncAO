@@ -6,7 +6,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 )
 
-// TestTabChipShowsCharacterAndArea pins R9/J8: every tab's chip shows the server name followed by the character and
+// TestTabChipShowsCharacterAndArea pins the chip text: every tab's chip shows the server name followed by the character and
 // the area when known, including added players (no "player N" suffix).
 func TestTabChipShowsCharacterAndArea(t *testing.T) {
 	activeState := &sessionState{serverName: "Srv", curArea: "Lobby", sess: courtroom.NewOfflineSession("Phoenix")}
@@ -50,7 +50,7 @@ func TestTabChipClipsEachPart(t *testing.T) {
 	}
 }
 
-// TestTabChipReconnecting pins R24: a tab whose connection is reconnecting says so on its chip, active or background.
+// TestTabChipReconnecting pins that a tab whose connection is reconnecting says so on its chip, active or background.
 func TestTabChipReconnecting(t *testing.T) {
 	if got := buildTabChipLabel(tabChipKey{name: "Srv", active: true, reconnecting: true}); got != "Srv (reconnecting)" {
 		t.Errorf("active reconnecting chip = %q", got)

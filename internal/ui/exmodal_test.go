@@ -25,7 +25,7 @@ var exModalPanels = []struct {
 	open func(*App)
 	rect func(*App, int32, int32) sdl.Rect
 }{
-	{"timer", func(a *App) { a.activeScreen().showTimer = true }, (*App).timerPanelRect},
+	{"timer", func(a *App) { a.showTimer = true }, (*App).timerPanelRect},
 	{"login", func(a *App) { a.prompts().Show() }, (*App).loginPanelRect},
 	{"pair popup", func(a *App) { a.activeScreen().pairPopupOpen = true }, (*App).pairPopPanelRect},
 }
@@ -93,7 +93,7 @@ func TestExModalsAreClosedByEsc(t *testing.T) {
 			if !a.closeTopOverlay() {
 				t.Fatal("Esc must resolve this panel, not fall through to the leave-the-server shortcut")
 			}
-			if a.activeScreen().showTimer || a.prompts().Shown() || a.activeScreen().pairPopupOpen {
+			if a.showTimer || a.prompts().Shown() || a.activeScreen().pairPopupOpen {
 				t.Error("Esc left the panel open")
 			}
 		})

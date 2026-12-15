@@ -21,8 +21,8 @@ import (
 //
 // The three ways a paused clock reports motion forever, each correct in isolation:
 //
-//   - the five PERIODIC effect kinds return static=false unconditionally (design
-//     §Q3: "they note forever, which is correct and is what the author asked for");
+//   - the five PERIODIC effect kinds return static=false unconditionally (they
+//     note forever, which is correct and is what the author asked for);
 //   - a CONDITIONAL one-shot acquires its pool slot at the frozen elapsed, so
 //     startedAt == el permanently and its envelope sits at full amplitude;
 //   - a LOOPING page's elementFrameIndex returns live=true unconditionally, because

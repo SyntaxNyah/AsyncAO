@@ -188,7 +188,7 @@ func TestHandAuthoredMediaSidecarRendersEndToEnd(t *testing.T) {
 	// --- the bake: every declared element exists, art or no art -------------
 	if a.themeLay.elN != len(sc.Elements) {
 		t.Fatalf("the bake produced %d elements for %d declared — an over-budget or missing one was lost, "+
-			"and design §Q2 says the author's work survives a refused file", a.themeLay.elN, len(sc.Elements))
+			"and a refused file must not drop the author's work", a.themeLay.elN, len(sc.Elements))
 	}
 	for _, id := range []string{"wallpaper", "paperfield", "scanwash", "chatframe", "sealcontain", "sealcover", "discbadge", "disctwin", "platewash"} {
 		if e := bakedByID(t, a, sc, id); e.page == nil {
@@ -220,7 +220,7 @@ func TestHandAuthoredMediaSidecarRendersEndToEnd(t *testing.T) {
 		t.Errorf("the `opacity = 60` generator baked tint alpha %d, want 60 — opacity is silently ignored on "+
 			"art elements unless it folds into the tint", e.tint.A)
 	}
-	// R9's LTRB order, as authored. A reader that transposed it would still draw a
+	// The LTRB order, as authored. A reader that transposed it would still draw a
 	// frame — just the wrong one — which is exactly why this is pinned by value.
 	if e := bakedByID(t, a, sc, "chatframe"); e.slice != [4]int32{6, 4, 10, 12} {
 		t.Errorf("the 9-slice insets baked as %v, want [6 4 10 12] (left, top, right, bottom)", e.slice)

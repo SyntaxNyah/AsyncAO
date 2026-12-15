@@ -165,7 +165,7 @@ func TestTheSecondDropImports(t *testing.T) {
 	if !strings.Contains(a.warnLine, "Imported") {
 		t.Errorf("no receipt after the import:\n  %s", a.warnLine)
 	}
-	// LIVE, NOT NEXT LAUNCH (design §Q4): the import kicks an apply itself, which
+	// LIVE, NOT NEXT LAUNCH: the import kicks an apply itself, which
 	// is the whole "two drops later you are looking at it" experience.
 	if a.themeGen.Load() == 0 {
 		t.Error("the import applied no theme — this is deliberately not ImportSettings' " +
@@ -353,8 +353,8 @@ func TestEveryDegradeReachesASurface(t *testing.T) {
 	}
 }
 
-// TestImportReportNamesEveryDeclaredGap is design §Q5's own requirement, stated as
-// a gate: an AO2 feature this client INHERITS rather than imports must be named,
+// TestImportReportNamesEveryDeclaredGap states the requirement as a gate:
+// an AO2 feature this client INHERITS rather than imports must be named,
 // with its reason, on the theme that ships one.
 //
 // WHY IT IS A CENSUS OVER themeReportGaps AND NOT THREE HAND-WRITTEN CASES. The
@@ -369,7 +369,7 @@ func TestEveryDegradeReachesASurface(t *testing.T) {
 // on the sidecar and there is no census to ask.
 func TestImportReportNamesEveryDeclaredGap(t *testing.T) {
 	if len(themeReportGaps) == 0 {
-		t.Fatal("the declared-gap table is empty — §Q5 names two inherited gaps that the reader " +
+		t.Fatal("the declared-gap table is empty — two inherited gaps are expected that the reader " +
 			"records and nothing applies, and this gate would be measuring nothing")
 	}
 	for i, g := range themeReportGaps {
@@ -393,7 +393,7 @@ func TestImportReportNamesEveryDeclaredGap(t *testing.T) {
 		got := buildThemeReport(tripped, nil, "")
 		if !reportMentions(got, g.line) {
 			t.Errorf("a theme declaring gap %d gets no line about it: %v\n"+
-				"§Q5: the five declared gaps, by name, with the reason — a client that silently drops "+
+				"Five declared gaps, by name, with the reason — a client that silently drops "+
 				"half a theme teaches its author nothing", i, got)
 		}
 	}
@@ -591,7 +591,7 @@ func TestTheAO2CompatBundleCarriesTheBakeAndTheLostReport(t *testing.T) {
 		t.Errorf("the AO2-compat bundle carries no %s: %v", theme.LostFileName, err)
 	}
 	// AND THE FOLDER ON DISK NEVER MOVED. This is the highest-blast-radius promise
-	// in the feature (design §Q5 R3) and the only place it is measured after a real
+	// in the feature and the only place it is measured after a real
 	// export rather than by reading the code.
 	after, err := os.ReadFile(filepath.Join(dir, theme.DesignFileName))
 	if err != nil {

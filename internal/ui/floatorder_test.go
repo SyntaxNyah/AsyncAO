@@ -58,12 +58,12 @@ func TestClickReachesOnlyTheTopWindow(t *testing.T) {
 		},
 		"timer": {
 			open: func(a *App) {
-				a.activeScreen().showTimer, a.timerWin.placed, a.timerWin.x, a.timerWin.y = true, true, pinnedX, pinnedY
+				a.showTimer, a.timerWin.placed, a.timerWin.x, a.timerWin.y = true, true, pinnedX, pinnedY
 			},
 			rect: func(a *App) sdl.Rect { return a.timerPanelRect(w, h) },
 		},
 		"hotkey sheet": {
-			open: func(a *App) { a.activeScreen().showHotkeys = true },
+			open: func(a *App) { a.showHotkeys = true },
 			rect: func(a *App) sdl.Rect { return a.hkSheetRect(w, h) },
 		},
 		"quit dialog": {

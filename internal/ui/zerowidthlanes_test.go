@@ -287,7 +287,7 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 	const url = "https://example.test/x"
 
 	a := withSession(&App{})
-	a.pushIC(a.activeState(), "Nick: see "+url+marker, 0, false, -1, "Nick")
+	a.pushIC(a.activeState(), "Nick: see "+url+marker, 0, "Nick")
 	if len(a.logs().IC()) != 1 {
 		t.Fatalf("pushIC stored %d entries, want 1", len(a.logs().IC()))
 	}

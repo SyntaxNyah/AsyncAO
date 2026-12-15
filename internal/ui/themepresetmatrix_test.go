@@ -1,14 +1,14 @@
 package ui
 
-// THE 294-COMBINATION COHERENCE MATRIX (v1.90.0 W9) — design §6.5 acceptance
-// clause 4, risk R6's mitigation, and the only gate in the wave that can tell
-// whether the two preset axes are actually orthogonal.
+// THE 294-COMBINATION COHERENCE MATRIX — acceptance clause 4, the perspective-preset
+// mitigation, and the only gate that can tell whether the two preset axes are
+// actually orthogonal.
 //
 // WHY IT LIVES IN internal/ui AND NOT BESIDE THE PRESET DATA. The question it
 // asks is "where does this decoration LAND", and the answer is produced by
 // resolveElementRect / absSlotRect / bakePanes — three functions in this
-// package, whose behaviour includes the anchor delta (R1), the pane reparent
-// (R8), AO2's four coordinate systems, the second spelling fold, the canvas fit
+// package, whose behaviour includes the anchor delta, the pane reparent,
+// AO2's four coordinate systems, the second spelling fold, the canvas fit
 // and the widget clamp. A version of this test in internal/theme would have to
 // re-derive all of that, and hard rule 11 says in as many words that a
 // mirror-test which re-implements the seam instead of driving it does not count.
@@ -21,8 +21,8 @@ package ui
 //      inside the widget it decorates. Frames outset a few pixels, badges tuck
 //      into corners, and both stay well over half; a decoration that has drifted
 //      off its widget after a layout swap does not.
-//   2. A style element whose anchor is ABSENT is INERT, not a failure (ruling
-//      R10). It is counted, so a preset that has quietly gone all-inert shows up.
+//   2. A style element whose anchor is ABSENT is INERT, not a failure. It is
+//      counted, so a preset that has quietly gone all-inert shows up.
 //   3. Every element that resolves has a POSITIVE rect. A delta that inverts its
 //      anchor's width produces a box SDL silently declines to draw, which is the
 //      one failure mode that looks exactly like success.
@@ -32,7 +32,7 @@ package ui
 //      space" rule the whole shipped corpus broke (THEME-FORMAT.md section 9's
 //      recorded deviation, 2026-08-08).
 //
-// It runs at both canvas extremes (R7): a 1512x648 window and a 640x480 one.
+// It runs at both canvas extremes: a 1512x648 window and a 640x480 one.
 
 import (
 	"testing"
@@ -41,7 +41,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
-// anchorMinOverlapPct is design §4's own number: at least half of an anchored
+// anchorMinOverlapPct: at least half of an anchored
 // element's area must sit within reach of the widget it anchors to.
 //
 // OF THE ELEMENT'S AREA, not of the anchor's — the two differ and only one of
@@ -110,7 +110,7 @@ const (
 // in a canvas whose size the layout chooses.
 const canvasMinOverlapPct = 50
 
-// presetMatrixCanvases are the two extremes ruling R7 names. The first is the
+// presetMatrixCanvases are the two extremes coverage is judged at. The first is the
 // widest shipped design canvas at 1:1; the second is smaller than every layout
 // but `retro_lowres`, so every fragment is downscaled in it.
 var presetMatrixCanvases = [...]struct {
@@ -281,7 +281,7 @@ func TestEveryLayoutTimesEveryStyleIsCoherent(t *testing.T) {
 
 					anchor, present := a.elementAnchorRect(lay, sc, el)
 					if !present {
-						inert++ // ruling R10: absent anchor = inert, not an error
+						inert++ // absent anchor = inert, not an error
 						continue
 					}
 					if !ok {
@@ -432,7 +432,7 @@ func TestPresetMatrixWouldCatchADriftedElement(t *testing.T) {
 	}
 }
 
-// TestAnAbsentAnchorIsInertRatherThanMisplaced pins ruling R10 through the real
+// TestAnAbsentAnchorIsInertRatherThanMisplaced pins the absent-anchor rule through the real
 // resolver, which is the behaviour the matrix's `inert` count depends on being
 // true. An element anchored to a key no layout places must produce NOTHING —
 // not a box at the origin, and not a box on some other widget.
@@ -450,6 +450,6 @@ func TestAnAbsentAnchorIsInertRatherThanMisplaced(t *testing.T) {
 		Fill: theme.RGBA{R: 255, A: 255},
 	}
 	if r, ok := a.resolveElementRect(lay, a.themeSidecar, &ghost); ok {
-		t.Fatalf("an element anchored to a key nothing places resolved to %v — R10 says it is inert", r)
+		t.Fatalf("an element anchored to a key nothing places resolved to %v — it must be inert", r)
 	}
 }

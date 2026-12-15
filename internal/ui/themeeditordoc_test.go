@@ -520,8 +520,8 @@ func TestLockedElementsRefuseDestructiveEdits(t *testing.T) {
 	}
 }
 
-// TestElementInsertRefusesPastTheCap pins the format's own ruling (design §3.3,
-// reconciled 2026-08-04): caps REFUSE, they do not truncate — an add that succeeded
+// TestElementInsertRefusesPastTheCap pins the format's own ruling: caps REFUSE,
+// they do not truncate — an add that succeeded
 // into an over-cap model would produce a document Sidecar.Bytes() then refuses to
 // save, which turns an editing mistake into an unsaveable session.
 func TestElementInsertRefusesPastTheCap(t *testing.T) {

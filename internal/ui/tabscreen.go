@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -48,7 +49,6 @@ type tabScreen struct {
 	lastSpeakerDiagBase string
 	evidServerRes       chan []string
 	disconnectDlg       disconnectDialog
-	pendingCloseTab     *courtTab
 	musicDucked         bool
 	bgAskBase           string
 	bgAskAt             time.Time
@@ -82,15 +82,6 @@ type tabScreen struct {
 	wtceName            string
 	wtceAt              time.Time
 	hpPrev              [2]int
-	showTimer           bool
-	timerEndAt          time.Time
-	timerPausedLeft     time.Duration
-	timerSetSec         int
-	timerRepeat         bool
-	timerSeeded         bool
-	timerChips          []string
-	timerLabels         [courtroom.TimerCount]string
-	timerLabelSecs      [courtroom.TimerCount]int
 	evidAsk             []time.Time
 	evShowImg           string
 	evShowAt            time.Time
@@ -132,54 +123,48 @@ type tabScreen struct {
 	eggKind             uint8
 
 	// --- debug / settings / helper panels ---
-	srvSettings          serverSettings
-	cmdLookup            commandLookup
-	cmdQuick             commandQuick
-	showDebugPanel       bool
-	debugSection         int
-	debugPktScroll       int32
-	debugLogScroll       int32
-	debugPktBuf          []packetRec
-	debugFontScroll      int32
-	debugFontBuf         []fontPickRow
-	partEditSlot         int
-	partHexBuf           string
-	showPowerUser        bool
-	powerNukeArm         bool
-	oocRecalling         bool
-	oocRecallDraft       string
-	cmdHints             commandHints
-	charQ                loweredCache
-	pairQ                loweredCache
-	charLower            []string
-	charHoverIDs         []string
-	charSelTitle         string
-	charSelTitleFor      string
-	noteInput            string
-	noteScroll           int32
-	noteCache            []string
-	noteCacheRev         int64
-	hkCapture            string
-	shownameBindFor      string
-	shownameKeys         map[string]string
-	shownameKeysRev      map[string]string
-	stylePresetBindFor   string
-	stylePresetNameInput string
-	icPhraseBindFor      string
-	icPhraseKeys         map[string]string
-	pairOffXText         string
-	pairOffYText         string
-	pairBgKey            string
-	posBgKey             string
-	posThumbFn           func(idx int, r sdl.Rect)
-	iniWarmed            string
+	srvSettings     serverSettings
+	cmdLookup       commandLookup
+	cmdQuick        commandQuick
+	showDebugPanel  bool
+	debugSection    int
+	debugPktScroll  int32
+	debugLogScroll  int32
+	debugPktBuf     []packetRec
+	debugFontScroll int32
+	debugFontBuf    []fontPickRow
+	oocRecalling    bool
+	oocRecallDraft  string
+	cmdHints        commandHints
+	charQ           loweredCache
+	pairQ           loweredCache
+	charLower       []string
+	charHoverIDs    []string
+	charSelTitle    string
+	charSelTitleFor string
+	noteInput       string
+	noteScroll      int32
+	noteCache       []string
+	noteCacheRev    int64
+	pairOffXText    string
+	pairOffYText    string
+	pairBgKey       string
+	posBgKey        string
+	posThumbFn      func(idx int, r sdl.Rect)
+	iniWarmed       string
+
+	// --- Group Chat / DMs panel and compose state (per tab) ---
+	showMessages   bool
+	msgSel         string
+	msgSelGroup    uint32 // selected group id (0 = a DM is selected via msgSel)
+	msgGroupManage bool   // group view is showing the members / invite panel
+	msgInput       string
+	msgListScroll  int32
+	msgGroups      map[uint32]*msgGroup // client-side group chats (keyed by group id)
+	pendingInvites []groupInvite        // group invites awaiting Accept / Decline
 
 	// --- modal / panel / menu view state ---
 	showAreaWheel     bool
-	showJukebox       bool
-	showReset         bool
-	showHotkeys       bool
-	hkCache           []hkEntry
 	confirmDisconnect bool
 	pairPopupOpen     bool
 	pairPopupChar     string
@@ -214,11 +199,13 @@ type tabScreen struct {
 	// --- log / chat column ---
 	logTab int
 	// icScrollVis is the eased on-screen offset; icScroll is the target the wheel/stick/bar writes.
-	icScroll          int32
-	icScrollVis       float64
-	oocScroll         int32
-	icStick           bool
-	oocStick          bool
+	icScroll    int32
+	icScrollVis float64
+	oocScroll   int32
+	icStick     bool
+	oocStick    bool
+	// jumpUnread makes the next IC log draw land on the first unread line with the divider visible.
+	jumpUnread        bool
 	logSearch         string
 	logFilterShowname string
 	logFilterPos      string
@@ -359,10 +346,6 @@ type tabScreen struct {
 	styleBoxScroll   int32 // vertical scroll of the box body (the box clamps to the window; the body scrolls inside — #C); clamped to [0, maxScroll] every frame
 	styleBoxGrabDX   int32
 	styleBoxGrabDY   int32
-	// Custom glitch fringe-colour hex buffers (the style box's A/B fields): in-progress typing; mirror the pref when
-	// unfocused.
-	glitchHexA string
-	glitchHexB string
 	// Style-box live preview: collapse state, the background cache key (full URL) and the sprite prefetch dedupe
 	// (one warm per emote base); the page itself lives on the drawing pane.
 	stylePrevOff   bool
@@ -383,7 +366,13 @@ type tabScreen struct {
 }
 
 func newTabScreen(a *App) *tabScreen {
-	scr := &tabScreen{
+	return resetScreen(&tabScreen{}, a)
+}
+
+// resetScreen sets scr back to a fresh tab's view state in place; it allocates no screen struct (only the one
+// lazy-free map), so resetting the lobby screen on every tab switch is cheap.
+func resetScreen(scr *tabScreen, a *App) *tabScreen {
+	*scr = tabScreen{
 		charShowTaken: true, // AO2 seeds char_taken checked on every join (charselect.cpp:99)
 		charListSel:   -1,   // no name-column selection yet
 		evidIdx:       -1,   // no evidence selected
@@ -406,24 +395,29 @@ func newTabScreen(a *App) *tabScreen {
 	return scr
 }
 
-// activeScreenID is the active tab's id, or 0 before any tab exists (headless/lobby tests).
-func (a *App) activeScreenID() tab.ID {
-	if t := a.activeTabRef(); t != nil {
-		return a.tabRefFor(t).ID
-	}
-	return 0
-}
+// tabScreenCap bounds the screen map: one per tab the tab limit allows, so every tab up to tabs.MaxTabs gets its own
+// view state (the tab-less screen lives outside the map, on App.noTabScreen). Past it a shared fallback answers so the
+// map cannot grow.
+const tabScreenCap = tabs.MaxTabs
 
-// screenFor returns the tab's screen, creating it on first use. The map is bounded by the tab ceiling; past it a
+// screenFor returns the tab's screen, creating it on first use. The map is bounded by tabScreenCap; past it a
 // shared fallback screen answers so a caller can never grow the map without bound.
 func (a *App) screenFor(id tab.ID) *tabScreen {
+	if id == 0 {
+		// The tab-less screen (lobby, tests). Kept out of the map: the pass with no tabs must not hash a key on the
+		// per-frame paths, and tab IDs start at 1 so 0 can never be a tab's screen.
+		if a.noTabScreen == nil {
+			a.noTabScreen = newTabScreen(a)
+		}
+		return a.noTabScreen
+	}
 	if a.screens == nil {
 		a.screens = make(map[tab.ID]*tabScreen)
 	}
 	if scr := a.screens[id]; scr != nil {
 		return scr
 	}
-	if len(a.screens) >= tabs.MaxTabs {
+	if len(a.screens) >= tabScreenCap {
 		if a.screenFallback == nil {
 			a.screenFallback = newTabScreen(a)
 		}
@@ -434,14 +428,43 @@ func (a *App) screenFor(id tab.ID) *tabScreen {
 	return scr
 }
 
-// activeScreen is the active tab's view state.
-func (a *App) activeScreen() *tabScreen { return a.screenFor(a.activeScreenID()) }
+// activeScreen is the view state of the pass in progress: an explicit pass over a tab's state finds that tab's
+// screen, a pass over a session with no tab (editor preview) uses passScreen, and otherwise it is the active tab's.
+// It resolves the same way activeState does, so a pinned or preview pass never reads or writes another tab's view
+// state.
+func (a *App) activeScreen() *tabScreen {
+	if a.passState != nil {
+		t := a.courtTabForState(a.passState)
+		if t == nil && a.splitTab != nil && a.splitTab.state == a.passState {
+			t = a.splitTab
+		}
+		if t != nil {
+			return a.tabScreen(t)
+		}
+		if a.passScreen == nil {
+			a.passScreen = newTabScreen(a)
+		}
+		return a.passScreen
+	}
+	if t := a.activeTabRef(); t != nil {
+		return a.tabScreen(t)
+	}
+	return a.screenFor(0)
+}
+
+// tabScreen is t's view state, created on first use and cached on the tab.
+func (a *App) tabScreen(t *courtTab) *tabScreen {
+	if t.scr == nil {
+		t.scr = a.screenFor(a.tabRefFor(t).ID)
+	}
+	return t.scr
+}
 
 // screenForTabState returns the view state for a tab handler's session: the background tab's screen when behind is set,
 // otherwise the active screen.
 func (a *App) screenForTabState(_ *sessionState, behind *courtTab) *tabScreen {
 	if behind != nil {
-		return a.screenFor(a.tabRefFor(behind).ID)
+		return a.tabScreen(behind)
 	}
 	return a.activeScreen()
 }
@@ -449,13 +472,25 @@ func (a *App) screenForTabState(_ *sessionState, behind *courtTab) *tabScreen {
 // resetActiveScreen restores a fresh view state for the active tab (a fresh session resets the taken filter,
 // name-column selection and column view state to their defaults).
 func (a *App) resetActiveScreen() {
-	*a.activeScreen() = *newTabScreen(a)
+	resetScreen(a.activeScreen(), a)
+	if a.passScreen != nil {
+		resetScreen(a.passScreen, a)
+	}
 }
 
 // dropTabScreen frees a closed tab's view state.
 func (a *App) dropTabScreen(t *courtTab) {
-	if t == nil || t.ref == nil {
+	if t == nil {
 		return
+	}
+	if t.scr != nil {
+		t.scr = nil
+	}
+	if t.ref == nil {
+		return
+	}
+	if a.ctx != nil {
+		a.ctx.ClearFieldHistoryScope(fmt.Sprintf("tab:%d", t.ref.ID))
 	}
 	delete(a.screens, t.ref.ID)
 }

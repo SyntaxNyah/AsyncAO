@@ -57,7 +57,7 @@ func TestCreateFromSidecarWritesOneThemeInsideTheRoot(t *testing.T) {
 	// [overrides] over whatever AO2 base the loader resolves, and writing one would
 	// fork every gallery theme off the base on day one.
 	if _, forked := tree["courtroom_design.ini"]; forked {
-		t.Error("the created theme wrote a courtroom_design.ini — design §5 R3's first mitigation layer is that it never does")
+		t.Error("the created theme wrote a courtroom_design.ini — a created theme must never write one")
 	}
 	back, err := theme.ParseSidecar([]byte(body))
 	if err != nil {
