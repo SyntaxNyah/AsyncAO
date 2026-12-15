@@ -16,7 +16,6 @@ func TestSettingsSearchMatch(t *testing.T) {
 		// Previously-missing sections that the report was about.
 		{"friends", tabChat},
 		{"ignore", tabChat},
-		{"dnd", tabChat},
 		{"music history", tabChat},
 		{"mod tools", tabChat},
 		{"callword", tabChat},

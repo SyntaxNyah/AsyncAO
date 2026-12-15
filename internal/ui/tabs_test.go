@@ -55,25 +55,10 @@ func testTabApp(t testing.TB) *App {
 	return a
 }
 
-// TestDoNotDisturbSilencesCallword pins that DND short-circuits checkCallwords
-// before any side effect: with DND on, a matching callword sets no toast and
-// never reaches the (nil-in-test) Audio — so the gate must stay above the alert
-// calls (a nil-Audio panic here would catch it being moved below them). The
-// DND-off path fires real SDL audio, so it's covered by inspection, not here.
-func TestDoNotDisturbSilencesCallword(t *testing.T) {
-	a := testTabApp(t)
-	a.d.Prefs.SetCallWords([]string{"phoenix"})
-	a.dndOn = true
-	a.checkCallwords("objection, phoenix!", nil, false) // must early-return, not touch Audio
-	if a.warnLine != "" {
-		t.Errorf("DND must suppress the callword toast, got warnLine=%q", a.warnLine)
-	}
-}
-
 // TestMuteStateSurvivesResetSessionState pins the fix for the connect/
 // disconnect mute trap: masterMuted/musicMuted/blipMuted live on sessionState,
 // which resetSessionState rebuilds from scratch on every NewApp/Connect/
-// Disconnect — a boot-only seed (the dndOn pattern) would look right at launch
+// Disconnect — a boot-only seed would look right at launch
 // and then silently un-mute the instant the user connected. sfxMuted is the
 // deliberate exception: it is session-only, so resetSessionState must NOT
 // reseed it from prefs (an accidental Mute-SFX hotkey press must never survive

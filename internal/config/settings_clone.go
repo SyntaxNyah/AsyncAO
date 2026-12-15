@@ -339,12 +339,6 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.FontEverywhere != o.FontEverywhere {
 		return false
 	}
-	if s.DNDPersist != o.DNDPersist {
-		return false
-	}
-	if s.DNDSaved != o.DNDSaved {
-		return false
-	}
 	if s.RainbowMessages != o.RainbowMessages {
 		return false
 	}

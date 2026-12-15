@@ -784,31 +784,8 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 			a.saveLayout()
 		}
 	}
-	// The warnLine toast and the DND badge share this row. With DND on, clip the toast so it can't run under the badge.
-	toastW := w - 2*pad
-	dndMsg := ""
-	var dndW int32
-	if a.dndOn {
-		dndMsg = "● Do Not Disturb — alerts muted (click to undo)"
-		dndW = c.TextWidth(dndMsg)
-		if gap := dndW + 16; gap < toastW {
-			toastW -= gap
-		} else {
-			toastW = 0
-		}
-	}
 	if a.warnActive() {
-		c.LabelClipped(pad, oocY-20, toastW, a.warnLine, ColDanger)
-	}
-	// DND badge: a reminder while alerts are muted; click to turn it off.
-	if a.dndOn {
-		bx := w - pad - dndW
-		c.Label(bx, oocY-20, dndMsg, ColTierYellow)
-		if c.clicked && c.hovering(sdl.Rect{X: bx, Y: oocY - 22, W: dndW, H: 18}) {
-			a.setDND(false)
-			a.warnLine = "Do Not Disturb off."
-			a.warnAt = time.Now()
-		}
+		c.LabelClipped(pad, oocY-20, w-2*pad, a.warnLine, ColDanger)
 	}
 
 }

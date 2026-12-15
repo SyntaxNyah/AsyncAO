@@ -95,7 +95,7 @@ func (a *App) pollTimer() {
 }
 
 // fireTimer raises the alarm (ping, window flash, banner), then repeats if Repeat is on, else stops.
-// It is not gated by Do-Not-Disturb or streamer mode because the user started it. Nil guards allow a bare App.
+// It is not gated by streamer mode because the user started it. Nil guards allow a bare App.
 func (a *App) fireTimer() {
 	a.warnLine = "Timer finished!"
 	a.warnAt = time.Now()

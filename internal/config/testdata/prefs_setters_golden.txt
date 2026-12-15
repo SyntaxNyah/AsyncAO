@@ -141,10 +141,6 @@ SetCrossfadeMs|neg|CrossfadeMsVal=50
 SetCrossfadeMs|huge|CrossfadeMsVal=1000
 SetCustomChrome|zero|
 SetCustomChrome|valid|
-SetDNDPersist|zero|
-SetDNDPersist|valid|DNDPersist=true
-SetDNDSaved|zero|
-SetDNDSaved|valid|DNDSaved=true
 SetDebugOverlay|zero|
 SetDebugOverlay|valid|DebugOverlay=true
 SetDepthOfField|zero|

@@ -50,8 +50,6 @@ var setterFieldMap = map[string]setterField{
 	"SetDisableAltEmoteRow":    {field: "DisableAltEmoteRow"},
 	"SetDisableEffects":        {field: "DisableEffects"},
 	"SetDiskCacheBudgetMiB":    {field: "DiskCacheBudgetMiBVal"},
-	"SetDNDPersist":            {field: "DNDPersist"},
-	"SetDNDSaved":              {field: "DNDSaved"},
 	"SetDragLayout":            {field: "DragLayout"},
 	"SetDyslexiaFont":          {field: "DyslexiaFont"},
 	"SetEmoteButtonImages":     {field: "EmoteButtonImages"},

@@ -40,8 +40,6 @@ type Settings struct {
 	PlayerListAreaSort    int             `json:"playerListAreaSort"`
 	DyslexiaFont          bool            `json:"dyslexiaFont"`
 	FontEverywhere        bool            `json:"fontEverywhere"`
-	DNDPersist            bool            `json:"dndPersist"`
-	DNDSaved              bool            `json:"dndSaved"`
 	RainbowMessages       bool            `json:"rainbowMessages"`
 	RandomMessageColor    bool            `json:"randomMessageColor"`
 	RainbowSprites        bool            `json:"rainbowSprites"`

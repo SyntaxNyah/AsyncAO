@@ -1097,55 +1097,11 @@ func TestCallWordWildcardRoundTrip(t *testing.T) {
 	}
 }
 
-// TestDNDPersistRoundTrip pins the OPTIONAL Do Not Disturb persistence: both
-// flags default OFF (DND is session-only, clears each launch), and when the user
-// opts in the saved state survives save→load.
-func TestDNDPersistRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), PrefsFileName)
-	p, err := newWithDebounce(path, testDebounce)
-	if err != nil {
-		t.Fatalf("newWithDebounce: %v", err)
-	}
-	if p.Load().DNDPersist || p.Load().DNDSaved {
-		t.Fatal("DND persistence + state must default OFF (session-only)")
-	}
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			DNDPersist =
-
-			true
-
-	})
-
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			DNDSaved =
-
-			true
-
-	})
-
-	if err := p.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	q, err := load(path)
-	if err != nil {
-		t.Fatalf("reload: %v", err)
-	}
-	if !q.Load().DNDPersist || !q.Load().DNDSaved {
-		t.Errorf("DND persist/state lost across reload: persist=%v saved=%v", q.Load().DNDPersist, q.Load().DNDSaved)
-	}
-}
-
 // TestChannelMuteRoundTrip pins the four persisted channel mutes (the volume
 // strip #10 click-to-mute toggles + the SFX-mute hotkey, which share
 // SFXVolMuted): all four default OFF (unmuted, matching today's actual
 // behavior — no migration stamp needed), and the saved state survives a real
-// save→load round trip through disk, exactly like TestDNDPersistRoundTrip.
+// save→load round trip through disk.
 func TestChannelMuteRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), PrefsFileName)
 	p, err := newWithDebounce(path, testDebounce)

@@ -59,7 +59,6 @@ const (
 	hotkeyVolUp         = "vol_up"
 	hotkeyShownameRand  = "showname_rand"  // swap to a random saved showname preset (M6)
 	hotkeyShownameCycle = "showname_cycle" // cycle to the next saved showname preset
-	hotkeyDND           = "dnd"            // toggle Do Not Disturb (mute callword + friend pings) (M15)
 	hotkeyReshowSprites = "reshow_sprites" // un-hide all sprites hidden this session (right-click-to-hide)
 	hotkeyQuickConnect  = "quick_connect"  // dial the saved last server (works offline / in the lobby)
 	hotkeyFavEmotes     = "fav_emote_box"  // toggle the floating favourite-emotes box
@@ -118,7 +117,6 @@ var hotkeyDefs = []struct {
 	{hotkeyVolUp, "Master volume up", "="},                                 // Ctrl+=  (louder)
 	{hotkeyShownameRand, "Random showname preset", "h"},                    // Ctrl+H (rebindable)
 	{hotkeyShownameCycle, "Cycle showname preset", "b"},                    // Ctrl+B (rebindable)
-	{hotkeyDND, "Do Not Disturb (mute pings)", "d"},                        // Ctrl+D — session-only, rebindable
 	{hotkeyReshowSprites, "Reshow hidden sprites", "y"},                    // un-hide all right-click-hidden sprites
 	{hotkeyQuickConnect, "Connect to last server", "q"},                    // dial the saved server (lobby)
 	{hotkeyFavEmotes, "Favourite-emotes box", "a"},                         // toggle the floating box of starred emotes
@@ -364,13 +362,6 @@ func (a *App) handleHotkeys() {
 		a.randomShowname()
 	case a.hotkeyFor(hotkeyShownameCycle):
 		a.cycleShowname()
-	case a.hotkeyFor(hotkeyDND):
-		a.setDND(!a.dndOn)
-		a.warnLine = "Do Not Disturb off"
-		if a.dndOn {
-			a.warnLine = "Do Not Disturb ON — callword + friend pings muted"
-		}
-		a.warnAt = time.Now()
 	case a.hotkeyFor(hotkeyReshowSprites):
 		a.reshowSprites()
 	case a.hotkeyFor(hotkeySpotlight):
@@ -848,7 +839,7 @@ func (a *App) inLoginGrace() bool {
 // checkCallwords flashes and pings when a highlight word appears in IC or OOC traffic (AO2-Client's word_call sfx).
 // Streamer mode suppresses both, to prevent an on-stream name leak.
 func (a *App) checkCallwords(text string, selfNames []string, mine bool) {
-	if a.d.Prefs.Load().StreamerModeOn || a.dndOn {
+	if a.d.Prefs.Load().StreamerModeOn {
 		return
 	}
 	// Login replies routinely echo your handle, which would self-ping the instant you join.
@@ -880,7 +871,7 @@ func (a *App) checkCallwords(text string, selfNames []string, mine bool) {
 	}
 }
 
-// callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks streamer, DND and grace.
+// callwordAlert fires the personal alert: sound, toasts and window flash; the caller checks streamer mode and grace.
 // Not the theme's word_call: a theme may name it without shipping a loadable file, silently killing the alert.
 func (a *App) callwordAlert(osTitle, body string) {
 	if f := a.d.Prefs.Load().CallwordSoundFile; f != "" {

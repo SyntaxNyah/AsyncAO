@@ -329,9 +329,6 @@ type App struct {
 	warnLine string
 	warnAt   time.Time
 
-	// dndOn silences personal pings (callword, friend) but not duty signals. Session-only, so it can't silently
-	// kill callwords days later.
-	dndOn   bool
 	loginAt time.Time // when a login flow last fired; a brief callword grace so the server's login replies don't self-ping
 
 	// Debug overlay: deliberately client-global, unlike the per-tab transcripts. Most entries have no tab, and
@@ -1208,7 +1205,6 @@ func NewApp(ctx *Ctx, d Deps) *App {
 	a.uiScalePct = d.Prefs.Load().UIScalePct
 	ctx.SetUIScale(a.uiScalePct)
 	a.applyFontConfig()                                            // dyslexia toggle or manual font path, resolved once
-	a.dndOn = d.Prefs.Load().DNDPersist && d.Prefs.Load().DNDSaved // else session-only: clears each launch
 	a.RefreshServers()
 	// Restore-on-launch: Frame reconnects one tab per frame. Capped so we never queue a connect allocateTab would
 	// reject.
@@ -1353,21 +1349,6 @@ func (a *App) SetAutoScaleFromWindow(winW, winH int32) {
 	if pct != a.detectedScalePct {
 		a.detectedScalePct = pct
 		a.ctx.SetUIScale(a.UIScale()) // mouse unprojection follows immediately
-	}
-}
-
-// setDND flips Do Not Disturb, saving it only when the user opted into persistence; the default clears every launch.
-func (a *App) setDND(on bool) {
-	a.dndOn = on
-	if a.d.Prefs.Load().DNDPersist {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-			sn.
-				DNDSaved =
-
-				on
-		})
 	}
 }
 

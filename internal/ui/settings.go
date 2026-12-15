@@ -301,14 +301,14 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"music across tabs", "tab music", "keep music playing", "music continuity", "keep music",
 	},
 	tabChat: {
-		// Text & typing, Chat log, Case alerts, Callwords, Do Not Disturb, Messages & connection, Sound effects,
+		// Text & typing, Chat log, Case alerts, Callwords, Messages & connection, Sound effects,
 		// Music history, Friends, Ignored players, Mod tools.
 		"text", "typing", "text crawl", "text stay", "text speed", "chat limit", "catch up",
 		"chat log", "ic log", "timestamps", "log", "song url", "song link", "full link", "music url",
 		// Not bare "smooth", which General's "smooth scaling" owns, nor "scrolling", which contains Studio's "rolling".
 		"log scroll", "smooth log scroll", "scroll", "jump to newest", "auto scroll", "autoscroll",
 		"case alerts", "casing", "case", "callword", "callwords", "ping", "alert",
-		"do not disturb", "dnd", "messages", "connection", "auto reconnect", "reconnect", "disconnect confirm",
+		"messages", "connection", "auto reconnect", "reconnect", "disconnect confirm",
 		"sound effects", "sfx", "mute sfx", "music history", "jukebox history",
 		"friends", "friend", "nickname", "friend colour", "ignored players", "ignore", "block",
 		"mod tools", "moderator", "modcall", "ipid",

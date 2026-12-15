@@ -517,8 +517,6 @@
         "showServer": true
       },
       "diskCacheBudgetMiB": 128,
-      "dndPersist": true,
-      "dndSaved": true,
       "dragLayout": true,
       "dyslexiaFont": true,
       "emoteButtonImages": true,
@@ -1114,8 +1112,6 @@
         "showArea": true
       },
       "diskCacheBudgetMiB": 128,
-      "dndPersist": true,
-      "dndSaved": true,
       "dyslexiaFont": true,
       "emoteCaptions": true,
       "emoteFavOnly": true,

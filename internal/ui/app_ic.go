@@ -879,9 +879,9 @@ func (a *App) friendMessage(serverKey string, m *protocol.ChatMessage) (bool, in
 	return friend, int32(color)
 }
 
-// signalFriend fires the opt-in alerts when a friend speaks, in any tab; streamer mode and DND suppress them.
+// signalFriend fires the opt-in alerts when a friend speaks, in any tab; streamer mode suppresses them.
 func (a *App) signalFriend(serverName string, m *protocol.ChatMessage) {
-	if a.d.Prefs.Load().StreamerModeOn || a.dndOn {
+	if a.d.Prefs.Load().StreamerModeOn {
 		return
 	}
 	if a.d.Prefs.Load().FriendNotify {

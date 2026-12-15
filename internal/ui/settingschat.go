@@ -12,7 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// drawSettingsChat: message timing, typing, casing alerts, callwords, and the friends / ignore / DND / mod sections.
+// drawSettingsChat: message timing, typing, casing alerts, callwords, and the friends / ignore / mod sections.
 func (a *App) drawSettingsChat(y, _ int32) int32 {
 	c := a.ctx
 	pad := a.formX
@@ -385,7 +385,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Callwords")
 	// Self-mention: treat your own showname / character name as a callword (whole word, never your own messages).
-	// Honours the sound/toast/OS options below and the streamer / DND / login-grace suppressions.
+	// Honours the sound/toast/OS options below and the streamer / login-grace suppressions.
 	ms := a.d.Prefs.Load().MentionSelf
 	if next := c.Checkbox(pad, y, "Alert me when someone says my name (OFF by default): treats your showname + character as callwords, matched as whole words and never on your own lines", ms); next != ms {
 		a.d.Prefs.Update(func(
@@ -488,46 +488,6 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 		})
 
-	}
-	y += 30
-	y = a.settingsSection(y, w, "Do Not Disturb")
-	// Do Not Disturb is session-only by default (cleared every launch so it cannot silently kill callwords days later)
-	// and mutes the personal pings only. The keybind (default Ctrl+D) toggles it too.
-	dndPersist := a.d.Prefs.Load().DNDPersist
-	dndTail := "Clears on restart."
-	if dndPersist {
-		dndTail = "Remembered across restarts (option below)."
-	}
-	dndLabel := "Do Not Disturb (Ctrl+" + strings.ToUpper(a.hotkeyFor(hotkeyDND)) + ") — mute callword + friend pings (sound/toast/window flash). Modcalls + case alerts still come through. " + dndTail
-	if next := c.Checkbox(pad, y, dndLabel, a.dndOn); next != a.dndOn {
-		a.setDND(next)
-		if next {
-			settings.statusLine = "Do Not Disturb ON — callword + friend pings muted."
-		} else {
-			settings.statusLine = "Do Not Disturb off."
-		}
-	}
-	y += 26
-	if next := c.Checkbox(pad+16, y, "Remember Do Not Disturb across restarts (default off — DND normally clears every launch)", dndPersist); next != dndPersist {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				DNDPersist =
-
-				next
-
-		})
-
-		if next {
-			dndOn := a.dndOn
-			a.d.Prefs.Update(func(sn *config.Settings) {
-				sn.DNDSaved = dndOn
-			})
-
-			// snapshot the current state so it restores correctly
-		}
 	}
 	y += 30
 
@@ -912,7 +872,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	// Mod-command feedback sounds: fire when your own /ban /kick /mute lands in OOC, on mod actions you can see, and
 	// when you are kicked or banned. Each has a toggle and optional custom file (blank = built-in). A duty signal, so
-	// it plays through Do Not Disturb.
+	// it plays regardless of streamer mode.
 	c.Label(pad, y, "Mod-command SFX — play a sound when a ban / kick / mute happens (blank file = built-in default):", ColTextDim)
 	y += 24
 	type modSFXRow struct {

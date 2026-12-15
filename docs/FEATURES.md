@@ -1328,17 +1328,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   **desktop toasts** (callword, friend, modcall) now fire **only while AsyncAO is
   tabbed away or minimised** — when it's focused the in-app toast/flash already covers
   it. (Opus support needs the codec DLLs loaded at startup — see the audio note below.)
-- **Do Not Disturb** (M15; **Ctrl+D**, or Settings → Audio & Chat): a one-click
-  mode that **mutes the personal pings** — callword *and* friend alerts (their
-  sound, toast, and window flash) — while **duty signals still come through**
-  (modcalls, case alerts, server notices). The **Ctrl+D** keybind is rebindable
-  (Settings → Controls, like every other shortcut). By default it's
-  **session-only** (clears every launch) so it can never silently kill your
-  callwords days later — but an opt-in **"Remember Do Not Disturb across restarts"**
-  setting makes it persist if you want. Either way a persistent
-  **"● Do Not Disturb — alerts muted"** badge sits above the OOC box while it's on
-  (**click it to turn DND off**), and the toast beside it is clipped so the two
-  never overlap. The friend *glow* in the log is passive, so it stays on.
 - **Mod-command feedback sounds** (Settings → Mod tools, each **OFF by
   default**): a distinct sound when a **ban / kick / mute** happens — handy for a
   moderator. Each of the three actions has **its own toggle and an optional
@@ -1351,7 +1340,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   (`unbanned`, "not muted"), picks **one** sound per line (fixed precedence), and
   a short **per-action cooldown** collapses the usual confirmation+broadcast
   double-line into a single play. As a **duty** signal it deliberately plays
-  **through Do Not Disturb**. *(The OOC keywords are hardcoded constants tuned to
+  **regardless of streamer mode**. *(The OOC keywords are hardcoded constants tuned to
   tsuserver-family wording — a one-line edit per server, not a config knob.)*
 - **Per-SFX mute** (M11): silence an emote sound effect that's grating — the
   **last SFX you hear** gets a one-click **"Mute last SFX: &lt;name&gt;"** toggle in

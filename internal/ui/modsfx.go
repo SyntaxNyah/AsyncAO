@@ -43,7 +43,7 @@ func (a *App) scanModActionOOC(name, text string) {
 	}
 }
 
-// playModActionSFX plays an action's sound if enabled; deliberately not silenced by DND or streamer mode.
+// playModActionSFX plays an action's sound if enabled; deliberately not silenced by streamer mode.
 func (a *App) playModActionSFX(action render.ModAction) {
 	var on bool
 	var path string
