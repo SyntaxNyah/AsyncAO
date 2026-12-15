@@ -71,8 +71,8 @@ in **Status**. Update Status in the same commit that completes a step.
       `-renderer`'s choice are gone; the flag is still accepted so old shortcuts start. The toolkit decision and theme
       bundles (the old Parts 5e and 5f) went with RmlUi, and steps 4–5 are our own kit again
 - [ ] Before this branch merges (open from the steps above; none block step 3):
-  - [ ] first PR run: race tests on Windows and macOS have never run in CI, and the smoke tests have never run on GitHub
-  - [ ] first release run: signing, the Flatpak and publishing have never run; use a `v0.0.0-ci.1` prerelease and delete it
+  - [x] first PR run: race tests run on Linux, Windows and macOS in `checks.yml`, and full PR runs smoke-test the packages
+  - [x] first release run: signing, the Flatpak and publishing ran for v2.3.0-rc.1 to rc.4
   - [ ] `netproxy` against a real proxy, which has not been tried
   - [ ] the owner requires `ci-ok`; until then a red PR can merge, though it cannot release untested
   - [x] CodeQL findings: RGB values clamp through `parse.Uint8`, every `ResizeWindow` size goes through
@@ -190,15 +190,17 @@ in **Status**. Update Status in the same commit that completes a step.
   - [x] blips on the audio clock (2026-12-14), and with them every sound: `internal/audio` has `SoundChannel` and
         `MusicChannel`, which run on their own goroutines; `render.Audio` keeps the files and needs no `Frame` call.
         There was one way to play complete songs and one for songs still downloading; now one serves both
-  - [ ] extract chat extras: marker decoding (duplicated in `begin` and `beginCaughtUp`) and per-player memory
+  - [x] extract chat extras: `lookOf` and `partnerStyle` serve `begin` and `beginCaughtUp`; the MEX packet carries the
+        sprite style and animated text (2026-12-15). The hidden characters and the per-player style memory stay, behind
+        `StyleInChatText`, for servers without MEX; no other way of sending them will be added
     - [x] character profile, presence status, AsyncAO detection and reactions removed (2026-12-14). What is left in the
           hidden characters is the sprite style and the animated text
   - Off-thread rendering is allowed by hard rule 1 and wanted, so textures are ready before a streamed asset first draws.
     `SDL_CreateTexture` and `SDL_UpdateTexture` are main-thread only, so `Pump` and `TextureStore` can't simply move:
     workers prepare the pixels (decode, convert, downscale) and the main thread only uploads
 - [ ] 3b. Deferred, not dropped: `internal/scene`, then `client.Session` per tab (async connect; tabs held by
-      pointer, no park/activate copies; fixes bug 4, #115, #141, #84). A first attempt at `internal/scene` is in a git
-      stash on the maintainer's machine
+      pointer, no park/activate copies; fixes bug 4, #141, #84; #115 was fixed on its own by the dial worker). A first
+      attempt at `internal/scene` was in a git stash on the maintainer's machine; it is no longer in this clone
 - [ ] 4. `internal/uikit`: extract the kit, then the input model (press/release + capture,
       wheel routing, layer stack)
 - [ ] 5. uikit scaling, layout and text (logical units, layout, nine-slice, scroll
