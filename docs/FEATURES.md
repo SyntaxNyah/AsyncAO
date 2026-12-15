@@ -1396,8 +1396,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   filename, with the signed query a Discord CDN link ends with stripped off. The
   name **sent to the server is unchanged** — clicking a row plays the byte-exact
   track it always did, and the music URL is still built from it. The same short
-  name is used on the "Now playing:" line, in the IC "*has played a song*" line
-  and in the jukebox's Recently-played rows, so the three can't disagree.
+  name is used on the "Now playing:" line and in the IC "*has played a song*" line,
+  so the two can't disagree.
 - **Jukebox playlist** (its own window: **Extras ▸ Jukebox…**, the Extras box or **Ctrl+7**): a library of the music
   links DJs/CMs `/play` in OOC (YouTube/Discord/etc.), organized into named
   playlists (folders) so you click instead of paste. Per song: a labelled
@@ -1408,9 +1408,6 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   a song (plays it) or to a playlist (shuffles it) and fire it from the
   courtroom with no text field focused — these take priority over character
   keybinds and the emote 1–9 digits (a deliberate DJ trade). Memoized search.
-  **Save shared links**: hover any **OOC log line** that carries a link and a
-  **+ Jukebox** button files it into a "Saved from chat" playlist (dedup by
-  URL) — one click to keep a song someone just `/play`ed.
   **Share a whole config**: **Export…** writes the library to
   `jukebox-playlists.json` beside the exe; a friend drops that file beside
   their exe and clicks **Import file** to fold it into theirs — additive
@@ -1425,42 +1422,13 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   re-serializes the prefs file. Play/Share need a live connection (and DJ/CM
   rights, which the server enforces). Kept by **Reset settings**, erased by
   **Wipe everything**.
-- **Recently played** (M12; Jukebox tab → **Recently played** toggle, **ON by
-  default**): a session list of the songs that played **in the room**, captured
-  from the same music-change event the IC "*has played a song*" line uses — but
-  **only for an allowlisted set of "unique" host domains** (the kind people host
-  their own songs on). The default allowlist is **catbox.moe, file.garden,
-  youtube.com, youtu.be, discordapp.com, cdn.discordapp.com**, editable in
-  **Settings → Audio & Chat** (add/remove entries; paste a full URL and it's
-  normalized to the bare host). The server's own music (bare names, the server
-  host) **still plays — it just isn't recorded** (you already have it on the
-  server; this feature is for grabbing songs from elsewhere). **Discord records
-  audio files only** (`.mp3`/`.opus`/…), since most Discord CDN links are images.
-  **Nothing is hardcoded to a specific server.** An entry can also be a
-  **host/folder** (`host/path`) to record **only the audio files under that
-  path** — e.g. add `miku.pizza/base/youtube` to save a server's user-rip folder
-  while the rest of that host (its own library) stays unsaved. Folder rules are
-  **opt-in**: you add the one you want.
-  Each row shows the cleaned song name + who played it, with **Save** (files it
-  into its own dedicated **"Music history"** playlist, dedup by URL), **Play**,
-  and **Share**. Open that **Music history** playlist and its songs are **grouped
-  under domain-name headers** (catbox.moe, youtube.com, …) so you can see at a
-  glance who hosts what — the grouping is memoized against the library revision,
-  so scrolling it stays allocation-free. It's the "*what was that song?*" grab-it
-  scratchpad — **in-memory
-  for the session** (the persisted half is the playlists), newest-first, deduped
-  (a replay moves to the top), and **bounded** (30). A tick box turns the whole
-  thing off (records nothing, hides the toggle). Costs nothing on the hot path:
-  the allowlist check + capture are event-driven (once per song, never per
-  frame), the row labels are precomputed at capture, and the toggle's count label
-  is cached — the render loop stays **0 allocs/op**.
 - **Favorites ★** (M12; Jukebox): click a song's **★** to star it; a top-level
-  **"★ Favorites (N)"** toggle (beside *Recently played*) collects your starred
+  **"★ Favorites (N)"** toggle collects your starred
   songs from **every playlist** in one place — Play / Share / Open / un-★ — with
   each song's home playlist shown. The star persists with the library (in
   `jukebox.json`), and the favorites list is **memoized against the library
   revision** (rebuilt only when something changes, the same self-invalidating
-  snapshot the search and domain-grouping use), so the per-frame draw just walks a
+  snapshot the search uses), so the per-frame draw just walks a
   cached slice — **allocation-free**. Stars survive Export/Import; a merged-in
   shared config arrives un-starred (it can't restar your library).
 - **Audio codecs** (the "audio note"): SDL3_mixer builds Ogg-Vorbis

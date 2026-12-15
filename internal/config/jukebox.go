@@ -344,43 +344,6 @@ func (j *Jukebox) MergeJSON(data []byte) (int, error) {
 	return added, nil
 }
 
-// QuickAdd files a link under a named playlist, created if absent; true only when a new link was stored.
-func (j *Jukebox) QuickAdd(playlist, title, url string) bool {
-	url = text.TruncateBytes(strings.TrimSpace(url), jukeboxMaxURLLen)
-	playlist = text.TruncateBytes(strings.TrimSpace(playlist), jukeboxMaxNameLen)
-	if url == "" || playlist == "" {
-		return false
-	}
-	title = text.TruncateBytes(strings.TrimSpace(title), jukeboxMaxTitleLen)
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	idx := -1
-	for i, pl := range j.playlists {
-		if strings.EqualFold(pl.Name, playlist) {
-			idx = i
-			break
-		}
-	}
-	if idx < 0 {
-		if len(j.playlists) >= jukeboxMaxPlaylists {
-			return false
-		}
-		j.playlists = append(j.playlists, Playlist{Name: playlist})
-		idx = len(j.playlists) - 1
-	}
-	for _, e := range j.playlists[idx].Entries {
-		if strings.EqualFold(e.URL, url) {
-			return false // already saved
-		}
-	}
-	if j.totalLocked() >= jukeboxMaxEntries {
-		return false
-	}
-	j.playlists[idx].Entries = append(j.playlists[idx].Entries, JukeboxEntry{Title: title, URL: url})
-	j.touchLocked()
-	return true
-}
-
 // mergePlaylists implements MergeJSON and returns the links added.
 func mergePlaylists(dst *[]Playlist, add []Playlist) int {
 	used := map[string]bool{}            // every key already bound (yours win)

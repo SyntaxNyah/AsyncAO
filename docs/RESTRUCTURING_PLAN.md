@@ -787,9 +787,9 @@ Rollout:
      `internal/ui/<feature>`.
 
    Jukebox concretely: takes ~28 fields and three `AsyncResult`s; API `Poll, PollBind, HandleKeys,
-   Draw, NoteMusic, SaveFromChat, Clear, Close`; call sites app.go, app_frame.go:499/501,
-   qol.go:420, app_connect.go:746, screensooc.go:572, screenswardrobe.go:168/191,
-   settingstabs.go:1250; files jukebox.go, jukebox_fav.go, music_history.go + their tests.
+   Draw, Clear, Close`; call sites app.go, app_frame.go:499/501,
+   qol.go:420, app_connect.go:746, screenswardrobe.go:168/191,
+   settingstabs.go:1250; files jukebox.go, jukebox_fav.go + their tests.
 8. **Remaining lower-layer work** (Part 5b) that doesn't touch ui call sites: delete the old
    `Settings` machinery once the last settings group uses typed keys (Part 3 "Config: typed
    keys", rollout 3), the internal `Source` chain in `assets.Manager`, render debug sink injection.

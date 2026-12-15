@@ -97,20 +97,6 @@ func (s *Settings) RemoveModReasonTemplate(v string) bool {
 	return changed
 }
 
-// AddMusicHost appends an entry, deduped and capped; reports a change.
-func (s *Settings) AddMusicHost(lbl string) bool {
-	var changed bool
-	s.MusicHosts, changed = addExactUnique(s.MusicHosts, lbl, musicHostsCap)
-	return changed
-}
-
-// RemoveMusicHost removes an entry; reports a change.
-func (s *Settings) RemoveMusicHost(label string) bool {
-	var changed bool
-	s.MusicHosts, changed = removeExact(s.MusicHosts, label)
-	return changed
-}
-
 // AddFavorite upserts a server by URL; the caller checks url != "".
 func (s *Settings) AddFavorite(name, url, description string) {
 	for i, f := range s.Favorites {

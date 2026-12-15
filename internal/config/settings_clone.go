@@ -236,12 +236,6 @@ func (s *Settings) Clone() *Settings {
 	} else {
 		c.HotkeyMap = nil
 	}
-	if s.MusicHosts != nil {
-		c.MusicHosts = make([]string, len(s.MusicHosts))
-		copy(c.MusicHosts, s.MusicHosts)
-	} else {
-		c.MusicHosts = nil
-	}
 	return &c
 }
 
@@ -1383,9 +1377,6 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.SmoothLogScroll != o.SmoothLogScroll {
 		return false
 	}
-	if s.MusicHistory != o.MusicHistory {
-		return false
-	}
 	if s.MusicStreaming != o.MusicStreaming {
 		return false
 	}
@@ -1400,17 +1391,6 @@ func (s *Settings) equal(o *Settings) bool {
 	}
 	if s.ErrorSpriteFile != o.ErrorSpriteFile {
 		return false
-	}
-	if (s.MusicHosts == nil) != (o.MusicHosts == nil) {
-		return false
-	}
-	if len(s.MusicHosts) != len(o.MusicHosts) {
-		return false
-	}
-	for i89 := range s.MusicHosts {
-		if s.MusicHosts[i89] != o.MusicHosts[i89] {
-			return false
-		}
 	}
 	return true
 }

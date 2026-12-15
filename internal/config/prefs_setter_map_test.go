@@ -91,7 +91,6 @@ var setterFieldMap = map[string]setterField{
 	"SetMusicAcrossTabs":       {field: "MusicAcrossTabs"},
 	"SetMusicDucking":          {field: "MusicDuckingOn"},
 	"SetMusicFlags":            {field: "MusicFlagsVal"},
-	"SetMusicHistory":          {field: "MusicHistory"},
 	"SetMusicStreaming":        {field: "MusicStreaming"},
 	"SetMusicVolMode":          {field: "MusicVolMode"},
 	"SetMusicVolMuted":         {field: "MusicVolMuted"},

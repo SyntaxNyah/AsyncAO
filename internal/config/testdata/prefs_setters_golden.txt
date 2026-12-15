@@ -354,8 +354,6 @@ SetMusicFlags|zero|MusicFlagsVal=0
 SetMusicFlags|valid|MusicFlagsVal=1
 SetMusicFlags|neg|MusicFlagsVal=15
 SetMusicFlags|huge|MusicFlagsVal=15
-SetMusicHistory|zero|MusicHistory=false
-SetMusicHistory|valid|
 SetMusicStreaming|zero|MusicStreaming=false
 SetMusicStreaming|valid|
 SetMusicVolMode|zero|

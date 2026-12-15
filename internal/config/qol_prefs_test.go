@@ -143,9 +143,6 @@ func TestQoLPrefDefaults(t *testing.T) {
 	if !p.Load().WordDelete {
 		t.Error("WordDeleteOn default must be true (Ctrl+Backspace word delete ships ON)")
 	}
-	if !p.Load().MusicHistory {
-		t.Error("MusicHistoryOn default must be true")
-	}
 	if !p.Load().MusicStreaming {
 		t.Error("MusicStreamingOn default must be true (custom /play streaming ships ON)")
 	}
@@ -1185,15 +1182,6 @@ func TestQoLPrefRoundTrip(t *testing.T) {
 	// explicit non-default true must survive the absent-default-OFF pointer
 	p.Update(func(sn *Settings) { sn.ScreenEffects = false }) // default-ON *bool — explicit false must survive
 	p.Update(func(sn *Settings) { sn.WordDelete = false })    // default-ON *bool — explicit false must survive
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			MusicHistory =
-
-			false
-
-	})
 
 	// same absent-default-ON pointer
 	p.Update(func(
@@ -1299,9 +1287,6 @@ func TestQoLPrefRoundTrip(t *testing.T) {
 	}
 	if !q.Load().AutoReconnect {
 		t.Error("AutoReconnect=true lost (absent-default OFF must not clobber explicit true)")
-	}
-	if q.Load().MusicHistory {
-		t.Error("MusicHistory=false lost (absent-default ON must not clobber explicit false)")
 	}
 	if q.Load().MusicStreaming {
 		t.Error("MusicStreaming=false lost (absent-default ON must not clobber explicit false)")

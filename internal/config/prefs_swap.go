@@ -233,12 +233,6 @@ func (p *AssetPreferences) normalizeSnapshot(s *Settings, presence map[string]bo
 		s.SpriteLoadModeVal = defaultSpriteLoadMode
 	}
 
-	// Restore non-zero nested defaults the overlay zeroed.
-	if s.MusicHosts == nil {
-		s.MusicHosts = def.MusicHosts
-	} else {
-		s.MusicHosts = sanitizeMusicHosts(s.MusicHosts)
-	}
 	// Bound, drop blank names and ids, and dedupe, so a hand-edited file cannot grow or corrupt the maps.
 	s.SavedStyles = sanitizeStylePresets(s.SavedStyles)
 	s.PanelFontsVal = sanitizePanelFonts(s.PanelFontsVal)

@@ -665,10 +665,6 @@
       "musicAcrossTabs": true,
       "musicDucking": true,
       "musicFlags": 1,
-      "musicHistory": true,
-      "musicHosts": [
-        "v313"
-      ],
       "musicStreaming": true,
       "musicVolMode": true,
       "musicVolMuted": true,
@@ -1239,9 +1235,6 @@
       "musicAcrossTabs": true,
       "musicDucking": true,
       "musicFlags": 1,
-      "musicHosts": [
-        "v313"
-      ],
       "musicVolMode": true,
       "musicVolMuted": true,
       "musicVolume": 2,

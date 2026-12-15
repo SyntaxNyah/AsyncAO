@@ -13,7 +13,7 @@ import (
 // test below must pass (no aliasing).
 //
 // Mutation line: drop one collection's deep copy in settings_clone.go (e.g. remove the
-// `c.MusicHosts = append(...)` line) and TestSettingsCloneNeverAliases fails — the clone
+// `c.SavedStyles = append(...)` line) and TestSettingsCloneNeverAliases fails — the clone
 // shares that collection with the original.
 func oracleClone(s *Settings) *Settings {
 	if s == nil {
@@ -138,7 +138,6 @@ func filledSettings() *Settings {
 		},
 		CallWordList: []string{"cw"},
 		HotkeyMap:    map[string]string{"hk": "hv"},
-		MusicHosts:   []string{"mh"},
 		Popups:       map[string]PopupPref{"p": {Switched: true, HasPlace: true, X: 1, Y: 2, W: 3, H: 4}},
 	}
 	return s

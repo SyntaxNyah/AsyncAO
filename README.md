@@ -66,7 +66,7 @@ everything in memory and on disk, and renders without allocating.
 - **Audio that obeys you** — master + per-channel volume with *per-server* and
   *per-character* mixing, per-channel and per-SFX mute, an **SFX picker + browser**
   (preview and saved favourites) on the IC bar, callword alerts on a dedicated
-  channel, and a cross-server **jukebox** (with history) for the `/play` links DJs share.
+  channel, and a cross-server **jukebox** for the `/play` links DJs share.
 - **Plays well with others** — sprite styles, animated text and
   inline emoji ride a side-channel that **degrades gracefully** on stock
   AO2/webAO clients. Export a scene to **MP4/WebM**, or a replay to a **comic

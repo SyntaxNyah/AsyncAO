@@ -362,7 +362,7 @@ func (a *App) oocRowLinkActions(hoverSpan, li int, rowRect sdl.Rect, textX, y, l
 	if int(s.row) != li {
 		return
 	}
-	a.oocLinkActions(rowRect, sdl.Rect{X: textX + s.x0, Y: y, W: s.x1 - s.x0, H: lineH}, s.url)
+	a.oocLinkActions(sdl.Rect{X: textX + s.x0, Y: y, W: s.x1 - s.x0, H: lineH}, s.url)
 }
 
 // oocRowNameInk is display row li's name ink: the server's on a line CT marked as the server's, else the theme's player
@@ -423,26 +423,11 @@ func (a *App) drawOOCLogRow(list sdl.Rect, li int, font *ttf.Font, x, y, textW i
 	seg(drawn, textW, base) // the remainder of the row
 }
 
-// oocLinkActions handles OOC link hover: a "+ Jukebox" button at the row's right edge, while open/copy is
-// gated on linkRect (the link's own characters). Only called for the single hovered link.
-func (a *App) oocLinkActions(rowRect, linkRect sdl.Rect, url string) {
+// oocLinkActions handles OOC link hover: click to open, right-click to copy; both gated on linkRect (the link's own
+// characters). Only called for the single hovered link.
+func (a *App) oocLinkActions(linkRect sdl.Rect, url string) {
 	c := a.ctx
-	if a.juke != nil {
-		saveBtn := sdl.Rect{X: rowRect.X + rowRect.W - 96, Y: rowRect.Y + 1, W: 94, H: rowRect.H - 2}
-		if c.Button(saveBtn, "+ Jukebox") {
-			if a.juke.QuickAdd(jukeboxOOCPlaylist, "", url) {
-				a.warnLine = "Saved to Jukebox → " + jukeboxOOCPlaylist
-			} else {
-				a.warnLine = "Already in your Jukebox (or it's full)"
-			}
-			a.warnAt = time.Now()
-			return
-		}
-		if c.hovering(saveBtn) {
-			return // hovering the button — don't also open/copy the line
-		}
-	}
-	c.Tooltip(linkRect, "Click to open · right-click to copy · or + Jukebox to save: "+url)
+	c.Tooltip(linkRect, "Click to open · right-click to copy: "+url)
 	if c.clicked {
 		a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time (copy stays bare, as displayed)
 	} else if c.rightClicked {

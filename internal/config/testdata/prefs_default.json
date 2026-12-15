@@ -260,17 +260,8 @@
   "detailedLogDefaultMigrated": true,
   "assetSwitchesMigrated": true,
   "smoothLogScroll": false,
-  "musicHistory": true,
   "musicStreaming": true,
   "musicAcrossTabs": false,
   "showMissingPlaceholder": true,
-  "errorSpriteCustom": false,
-  "musicHosts": [
-    "catbox.moe",
-    "file.garden",
-    "youtube.com",
-    "youtu.be",
-    "discordapp.com",
-    "cdn.discordapp.com"
-  ]
+  "errorSpriteCustom": false
 }

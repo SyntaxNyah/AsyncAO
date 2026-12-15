@@ -656,7 +656,6 @@ func (a *App) handleSessionEvents(events []courtroom.Event) {
 			// Log "<name> has played a song: <song>" in the IC log like webAO and AO2-Client (handle_song). The room
 			// still plays the track below.
 			a.logMusicChange(ev)
-			a.noteMusicHistory(ev) // M12 slice: session "recently played" history
 			// Stamp when this track began, for the cross-tab resume seek. A ~stop clears MusicTrack, so the stamp is
 			// harmless then. See musicStartedAt.
 			a.musicStartedAt = a.now()

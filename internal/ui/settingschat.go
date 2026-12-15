@@ -674,50 +674,6 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		y += 6
 	}
 
-	y = a.settingsSection(y, w, "Music history")
-	// Keep a session recently-played jukebox history (on by default).
-	mh := a.d.Prefs.Load().MusicHistory
-	if next := c.Checkbox(pad, y, "Keep a \"recently played\" music history (ON by default): the Jukebox tab lists songs played in the room so you can Save a link (into the \"Music history\" playlist), Play, or Share. Off = don't record.", mh); next != mh {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				MusicHistory =
-
-				next
-
-		})
-
-	}
-	y += 30
-
-	// Domain allowlist for the history: only songs from these user-hosted domains are recorded (the server's own music
-	// still plays). Discord records audio files only.
-	if mh {
-		c.Label(pad+16, y, "Only record songs from these hosts — others still play, just aren't saved. Add a host (catbox.moe), or a host/folder", ColTextDim)
-		y += 18
-		c.Label(pad+16, y, "for a server's user-rip path (e.g. miku.pizza/base/youtube → only songs under it). Discord: audio files only.", ColTextDim)
-		y += 22
-		a.musicHostInput, _ = c.TextField("musichost", sdl.Rect{X: pad + 16, Y: y, W: 240, H: fieldH}, a.musicHostInput, "Host or host/folder (e.g. catbox.moe)…")
-		if c.Button(sdl.Rect{X: pad + 262, Y: y, W: 80, H: btnH}, "+ Add") {
-			if a.d.Prefs.AddMusicHost(a.musicHostInput) {
-				a.musicHostInput = ""
-			} else {
-				a.jukeWarn("Enter a host or host/folder (or it's already listed / at the cap).")
-			}
-		}
-		y += fieldH + 6
-		for _, h := range a.d.Prefs.Load().MusicHostList() {
-			if c.Button(sdl.Rect{X: pad + 28, Y: y, W: 20, H: 18}, "×") {
-				a.d.Prefs.RemoveMusicHost(h)
-			}
-			c.LabelClipped(pad+56, y+1, 320, h, ColText)
-			y += 24
-		}
-		y += 6
-	}
-
 	y = a.settingsSection(y, w, "Ignored players")
 	if a.serverKey == "" {
 		c.Label(pad, y+4, "Ignored: connect to a server to manage its ignore list.", ColTextDim)

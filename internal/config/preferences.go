@@ -268,9 +268,6 @@ const defaultClipSpritesToStage = true
 // defaultMotionRedrawPerEvent renders one frame per pointer event instead of holding full rate, saving GPU.
 const defaultMotionRedrawPerEvent = true
 
-// defaultMusicHistory keeps a session list of played songs for the Jukebox "Recently played" view.
-const defaultMusicHistory = true
-
 // defaultMusicStreaming plays /play tracks; off downloads none, even your own, which round-trip the server.
 const defaultMusicStreaming = true
 
@@ -833,10 +830,8 @@ func defaultSettings() *Settings {
 		DeskManifestDefaultMigrated:  true,
 		DetailedLogDefaultMigrated:   true,
 		AssetSwitchesMigrated:        true,
-		MusicHistory:                 defaultMusicHistory,
 		MusicStreaming:               defaultMusicStreaming,
 		ShowMissingPlaceholder:       defaultShowMissingPlaceholder,
-		MusicHosts:                   defaultMusicHostList(),
 		HighlightColor:               defaultHighlightColor,
 		ICCustomColor:                defaultICCustomColor,
 		// On for now, so other AsyncAO players still see Restyle and Text FX on servers without MEX.

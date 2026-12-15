@@ -15,9 +15,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// jukeboxOOCPlaylist is where the "save this shared link" action on an OOC line files into; created on first use.
-const jukeboxOOCPlaylist = "Saved from chat"
-
 // jukeFilterKey memoizes the song search so a playlist of thousands isn't re-filtered every frame.
 type jukeFilterKey struct {
 	q   string
@@ -214,28 +211,10 @@ func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 	c.Label(left, top, "Your music library — shared across every server. Play sends /play in OOC (DJ/CM only).", ColTextDim)
 
 	atTop := a.jukeOpen < 0 || a.jukeOpen >= len(a.jukeCache)
-	histOn := a.d.Prefs.Load().MusicHistory
-	if !histOn {
-		a.jukeShowRecent = false // feature disabled in Settings: never show the recent view
-	}
-	// Hidden inside a playlist and inside either sub-view, which have their own back buttons. Labels are cached: 0
-	// allocs.
-	if atTop && !a.jukeShowRecent && !a.jukeShowFav {
+	// Hidden inside a playlist and inside the Favorites sub-view, which have their own back buttons. Labels are
+	// cached: 0 allocs.
+	if atTop && !a.jukeShowFav {
 		bx := left + wide
-		if histOn {
-			togLbl := a.jukeRecentLbl
-			if togLbl == "" {
-				togLbl = "Recently played (0)" // before the first song
-			}
-			tw := c.TextWidth(togLbl) + 24
-			bx -= tw
-			if c.Button(sdl.Rect{X: bx, Y: top - 4, W: tw, H: btnH}, togLbl) {
-				a.jukeShowRecent = true
-				a.jukeShowFav = false
-				a.jukeHistScroll = 0
-			}
-			bx -= 8
-		}
 		favLbl := a.jukeFavLbl
 		if favLbl == "" {
 			favLbl = "★ Favorites (0)"
@@ -244,7 +223,6 @@ func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 		bx -= fw
 		if c.Button(sdl.Rect{X: bx, Y: top - 4, W: fw, H: btnH}, favLbl) {
 			a.jukeShowFav = true
-			a.jukeShowRecent = false
 			a.jukeFavScroll = 0
 		}
 	}
@@ -252,12 +230,9 @@ func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 
 	if atTop {
 		a.jukeOpen = -1
-		switch {
-		case a.jukeShowRecent:
-			a.drawJukeHistory(left, top, wide, bottom)
-		case a.jukeShowFav:
+		if a.jukeShowFav {
 			a.drawJukeFavorites(left, top, wide, bottom)
-		default:
+		} else {
 			a.drawJukeboxPlaylists(left, top, wide, bottom)
 		}
 		return
@@ -424,19 +399,9 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	if query != "" {
 		a.refreshJukeFilter(a.jukeOpen, pl.Entries, query)
 	}
-	// "Music history" groups its songs under domain headers unless searching.
-	grouped := query == "" && pl.Name == jukeboxHistoryPlaylist && len(pl.Entries) > 0
-	if grouped {
-		a.refreshJukeGroups(a.jukeOpen, pl.Entries)
-	}
-	var rows int
-	switch {
-	case grouped:
-		rows = len(a.jukeGroupRows)
-	case query != "":
+	rows := len(pl.Entries)
+	if query != "" {
 		rows = len(a.jukeFiltered)
-	default:
-		rows = len(pl.Entries)
 	}
 
 	lineH := int32(28)
@@ -455,18 +420,11 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 		}
 		if rowY >= listTop-lineH {
 			r := sdl.Rect{X: x, Y: rowY, W: rowW, H: lineH - 3}
-			switch {
-			case grouped:
-				if gr := a.jukeGroupRows[i]; gr.domain != "" {
-					a.drawJukeGroupHeader(gr.domain, r)
-				} else if gr.entry >= 0 && gr.entry < len(pl.Entries) {
-					a.drawJukeEntryRow(pl.Entries[gr.entry], gr.entry, r)
-				}
-			case query != "":
+			if query != "" {
 				if ri := a.jukeFiltered[i]; ri >= 0 && ri < len(pl.Entries) {
 					a.drawJukeEntryRow(pl.Entries[ri], ri, r)
 				}
-			default:
+			} else {
 				a.drawJukeEntryRow(pl.Entries[i], i, r)
 			}
 		}

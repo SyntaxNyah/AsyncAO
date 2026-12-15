@@ -591,13 +591,9 @@
   "detailedLogDefaultMigrated": true,
   "assetSwitchesMigrated": true,
   "smoothLogScroll": true,
-  "musicHistory": true,
   "musicStreaming": true,
   "musicAcrossTabs": true,
   "showMissingPlaceholder": true,
   "errorSpriteCustom": true,
-  "errorSpritePath": "v213",
-  "musicHosts": [
-    "v313"
-  ]
+  "errorSpritePath": "v213"
 }

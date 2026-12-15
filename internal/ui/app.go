@@ -1120,14 +1120,7 @@ type App struct {
 	jukeBindFor     string // key-capture target: "" / "p:<i>" / "e:<pl>:<i>"
 	jukeFiltered    []int  // memoized matching entry indices in the open playlist
 	jukeFilteredKey jukeFilterKey
-	musicHist       []musicHistEntry // session-only "recently played" ring (MRU, capped)
-	jukeShowRecent  bool             // top-level jukebox view: recently-played vs playlists
-	jukeHistScroll  int32
-	jukeRecentLbl   string            // cached "Recently played (N)" toggle label (rebuilt only on change, so the per-frame draw never Sprintfs)
-	musicHostInput  string            // Settings: "add a domain" field for the music-history allowlist
-	jukeGroupRows   []jukeGroupRow    // memoized domain-grouped row layout for the "Music history" playlist
-	jukeGroupKey    jukeGroupCacheKey // (playlist, revision) the grouped layout was built for
-	jukeShowFav     bool              // top-level jukebox view: ★ favorites vs playlists/recent
+	jukeShowFav     bool // top-level jukebox view: ★ favorites vs playlists
 	jukeFavScroll   int32
 	jukeFavs        []favRef // memoized list of starred songs across all playlists
 	jukeFavRev      int64    // library revision the favorites list was built for
