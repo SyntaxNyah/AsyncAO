@@ -53,10 +53,9 @@ func (s *sessionState) logsRef() *tab.Logs {
 // logs returns the active session's logs.
 func (a *App) logs() *tab.Logs { return a.activeState().logsRef() }
 
-// draftRef, promptsRef and noteOwnICEcho forward the promoted sessionState methods to the active state.
-func (a *App) draftRef() *tab.Draft     { return a.activeState().draftRef() }
-func (a *App) promptsRef() *tab.Prompts { return a.activeState().promptsRef() }
-func (a *App) noteOwnICEcho()           { a.activeState().noteOwnICEcho() }
+// draftRef and noteOwnICEcho forward the promoted sessionState methods to the active state.
+func (a *App) draftRef() *tab.Draft { return a.activeState().draftRef() }
+func (a *App) noteOwnICEcho()       { a.activeState().noteOwnICEcho() }
 
 // promptsRef returns the session's login dialog state, creating a private one for a session not yet attached to a tab.
 func (s *sessionState) promptsRef() *tab.Prompts {

@@ -215,8 +215,3 @@ func (a *App) logTabLine(s *sessionState, behind *courtTab, line string, rules t
 		behind.unread++
 	}
 }
-
-// ignoredOOC reports whether an OOC name is ignored on serverKey.
-func (a *App) ignoredOOC(serverKey, name string) bool {
-	return serverKey != "" && a.d.Prefs.Load().ServerIgnoreMatch(serverKey, name)
-}

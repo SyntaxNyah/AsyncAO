@@ -190,8 +190,9 @@ func (a *App) mentionNamesFor(t *tab.Tab) []string {
 	return []string{t.Draft.EffectiveShowname(t.Rules.Showname), charName}
 }
 
-// matchCallwordsRules is matchCallwords against a rules snapshot rather than re-reading preferences, with the
-// login grace window taken from the session text belongs to (per tab).
+// matchCallwordsRules finds the highlight word or self-mention in text, if any (AO2-Client's word_call sfx), against
+// a rules snapshot rather than the live preferences, with the login grace window taken from the session text belongs
+// to (per tab). It only matches; the alert pings and flashes once tabs.DeliverAlerts hands it to the alert sink.
 func (a *App) matchCallwordsRules(s *sessionState, rules tab.AlertRules, text string, selfNames []string, mine bool) (tab.CallwordAlert, bool) {
 	if a.inLoginGraceFor(s) || text == "" {
 		return tab.CallwordAlert{}, false

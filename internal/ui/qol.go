@@ -754,37 +754,6 @@ func (a *App) inLoginGraceFor(s *sessionState) bool {
 	return !s.loginAt.IsZero() && a.now().Sub(s.loginAt) < loginCallwordGrace
 }
 
-// matchCallwords finds the highlight word or self-mention in text, if any (AO2-Client's word_call sfx). It only
-// matches; the alert pings and flashes once tabs.DeliverAlerts hands it to the alert sink.
-func (a *App) matchCallwords(text string, selfNames []string, mine bool) (tab.CallwordAlert, bool) {
-	// Login replies routinely echo your handle, which would self-ping the instant you join.
-	if a.inLoginGrace() || text == "" {
-		return tab.CallwordAlert{}, false
-	}
-	lower := strings.ToLower(text)
-	// Words match whole ("tif" misses "motif"); a trailing '*' matches a word start ("obj*" hits "objection").
-	for _, w := range a.d.Prefs.Load().CallWords() {
-		if callwordHit(lower, w) {
-			return tab.CallwordAlert{Word: w}, true
-		}
-	}
-	// Your own names match as whole words and never on your own message, which the server echoes.
-	// The caller passes this message's session identity, so multi-server play pings the right name per tab.
-	if mine || !a.d.Prefs.Load().MentionSelf {
-		return tab.CallwordAlert{}, false
-	}
-	for _, n := range selfNames {
-		n = strings.TrimSpace(n)
-		if utf8.RuneCountInString(n) < mentionMinRunes {
-			continue // too short to match as a whole word without chat-noise pings
-		}
-		if containsWord(lower, strings.ToLower(n)) {
-			return tab.CallwordAlert{Word: n, Mention: true}, true
-		}
-	}
-	return tab.CallwordAlert{}, false
-}
-
 // playCallwordAlert fires the personal callword or mention alert: sound, toasts and window flash. The match path
 // already checked the login grace window.
 func (a *App) playCallwordAlert(mention bool, server, character, word string) {
@@ -894,16 +863,6 @@ func containsWordPrefix(haystack, needle string) bool {
 		from = i + 1 // overlap-safe: step one byte past this (rejected) hit
 	}
 	return false
-}
-
-// mentionNames returns the names that count as you in a tab: its showname (the courtroom override when filled, else
-// the saved one) and its character.
-func (a *App) mentionNames(s *sessionState) []string {
-	showname := strings.TrimSpace(s.draftRef().Showname)
-	if showname == "" {
-		showname = a.d.Prefs.Load().Showname
-	}
-	return []string{showname, sessionCharName(s)}
 }
 
 // sessionCharName is the character a session is playing, or "" if none is selected.

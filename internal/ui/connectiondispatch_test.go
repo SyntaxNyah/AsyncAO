@@ -53,20 +53,6 @@ func sharedConnApp(t *testing.T, bgChar, activeChar string) (*App, *connection.C
 	return a, conn
 }
 
-// icMS builds a minimal valid MS packet from charName with body text.
-func icMS(charName, text string) protocol.Packet {
-	fields := make([]string, protocol.MSMinimum)
-	for i := range fields {
-		fields[i] = "0"
-	}
-	fields[protocol.MSCharName] = charName
-	fields[protocol.MSEmote] = "normal"
-	fields[protocol.MSMessage] = text
-	fields[protocol.MSSide] = "wit"
-	fields[protocol.MSCharID] = "-1"
-	return protocol.NewPacket("MS", fields...)
-}
-
 // captureModcallClips replaces the clip writer for one test and returns the write count.
 func captureModcallClips(t *testing.T) *int {
 	t.Helper()

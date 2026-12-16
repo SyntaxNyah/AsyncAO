@@ -52,7 +52,7 @@ const (
 	droppedTextFallback = "connection closed"
 )
 
-// DrainAll asks Connection.Next to drain every currently queued packet instead of stopping at a budget.
+// DrainAll asks Connection.NextUntil to drain every currently queued packet instead of stopping at a budget.
 const DrainAll = 0
 
 // Config identifies one server connection: the address as dialled, the display name, the per-server HDID, and the
@@ -227,7 +227,7 @@ func (c *Connection) Send(id PlayerID, p protocol.Packet) error {
 }
 
 // AddPlayer asks the server for one more player on the connection, sent as from; the answer arrives as an AP packet
-// that Next admits or refuses. Players and unanswered requests together are capped at maxPlayersPerConn.
+// that NextUntil admits or refuses. Players and unanswered requests together are capped at maxPlayersPerConn.
 func (c *Connection) AddPlayer(from PlayerID) error {
 	if _, _, ok := c.findPlayer(from); !ok {
 		return ErrUnknownPlayer
@@ -342,18 +342,11 @@ type heldPacket struct {
 	to []PlayerID
 }
 
-// Next drains up to budget packets (DrainAll or negative: every queued packet), handling connection packets itself
-// and calling fn once per packet with the players it is for. The to slice is reused and valid only during fn.
-func (c *Connection) Next(budget int, fn func(protocol.Packet, []PlayerID)) {
-	c.NextUntil(budget, func(p protocol.Packet, to []PlayerID) bool {
-		fn(p, to)
-		return true
-	})
-}
-
-// NextUntil is Next where fn can decline a packet (return false) because the caller is at its work limit for this
-// frame. The declined packet is held and offered again on the next call; connection-level handling (ID, AP, AUTH,
-// kick/ban, mute) is not repeated when it is re-offered.
+// NextUntil drains up to budget packets (DrainAll or negative: every queued packet), handling connection packets itself
+// and calling fn once per packet with the players it is for. The to slice is reused and valid only during fn. fn can
+// decline a packet (return false) because the caller is at its work limit for this frame. The declined packet is held
+// and offered again on the next call; connection-level handling (ID, AP, AUTH, kick/ban, mute) is not repeated when it
+// is re-offered.
 func (c *Connection) NextUntil(budget int, fn func(protocol.Packet, []PlayerID) bool) {
 	for n := 0; budget <= 0 || n < budget; {
 		if c.status.Phase != Live {
@@ -514,7 +507,7 @@ func (c *Connection) recipients(p protocol.Packet) []PlayerID {
 }
 
 // end records why the connection ended and starts the socket teardown, so a kick, ban or transport drop can't leave
-// read/write/keepalive goroutines behind while Next refuses to drain an ended connection. Close is safe to repeat.
+// read/write/keepalive goroutines behind while NextUntil refuses to drain an ended connection. Close is safe to repeat.
 func (c *Connection) end(reason EndReason, text string) {
 	if c.status.Phase == Ended {
 		return

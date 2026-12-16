@@ -200,6 +200,3 @@ func (a *App) chatRaster() *render.MessageRaster { return a.stage().Raster() }
 
 // chatAnim returns the current pass's animated chat text, nil when none.
 func (a *App) chatAnim() *render.AnimatedText { return a.stage().Animated() }
-
-// glyphCache returns the current pass's white-glyph cache, nil until an animated message creates it.
-func (a *App) glyphCache() *render.GlyphCache { return a.stage().GlyphCache() }

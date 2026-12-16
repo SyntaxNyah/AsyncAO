@@ -841,26 +841,6 @@ func (a *App) toggleServerIgnore(name string) {
 	a.warnAt = a.now()
 }
 
-// readableOnPanel returns a packed 0xRRGGBB colour lifted to a minimum brightness, hue kept; rgb must be >= 0.
-func readableOnPanel(rgb int) sdl.Color {
-	const minLuma = 120
-	r, g, b := int(uint8(rgb>>16)), int(uint8(rgb>>8)), int(uint8(rgb))
-	luma := (299*r + 587*g + 114*b) / 1000 // Rec.601
-	if luma < minLuma {
-		if luma < 1 {
-			return sdl.Color{R: minLuma, G: minLuma, B: minLuma, A: 255} // pure black → neutral grey
-		}
-		clamp := func(v int) uint8 {
-			if v > 255 {
-				return 255
-			}
-			return uint8(v)
-		}
-		r, g, b = int(clamp(r*minLuma/luma)), int(clamp(g*minLuma/luma)), int(clamp(b*minLuma/luma))
-	}
-	return sdl.Color{R: uint8(r), G: uint8(g), B: uint8(b), A: 255}
-}
-
 // rosterName is the recognisable display name: showname, else OOC name, else character.
 func rosterName(p *areaPlayer) string {
 	if p.showname != "" {

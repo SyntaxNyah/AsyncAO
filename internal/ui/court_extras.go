@@ -895,11 +895,6 @@ func (a *App) noteEvidencePresentedFor(s *sessionState, behind *courtTab, onScre
 	}
 }
 
-// noteEvidencePresented is noteEvidencePresentedFor for the active tab, kept for existing direct callers.
-func (a *App) noteEvidencePresented(msg *protocol.ChatMessage) {
-	a.noteEvidencePresentedFor(a.activeState(), nil, true, msg)
-}
-
 // evidURLFor resolves an evidence image name to its pixel source, honouring the tab's "stream from server" toggle:
 // off (default) reads local mounts (local://), on streams from the server; no local mounts falls back to streaming.
 func (a *App) evidURLFor(s *sessionState, scr *tabScreen, name string) string {

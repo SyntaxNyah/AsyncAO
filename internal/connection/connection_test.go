@@ -61,7 +61,7 @@ func testServer(t *testing.T) (*Connection, chan<- string, <-chan string) {
 	return c, out, in
 }
 
-// seenPacket remembers one callback result; to is copied because Next reuses its slice.
+// seenPacket remembers one callback result; to is copied because NextUntil reuses its slice.
 type seenPacket struct {
 	p  protocol.Packet
 	to []PlayerID
@@ -69,9 +69,10 @@ type seenPacket struct {
 
 func pumpOnce(c *Connection, seen *[]seenPacket, budget int) int {
 	n := 0
-	c.Next(budget, func(p protocol.Packet, to []PlayerID) {
+	c.NextUntil(budget, func(p protocol.Packet, to []PlayerID) bool {
 		*seen = append(*seen, seenPacket{p: p, to: append([]PlayerID(nil), to...)})
 		n++
+		return true
 	})
 	return n
 }
@@ -86,7 +87,7 @@ func pumpUntil(t *testing.T, c *Connection, seen *[]seenPacket, what string, con
 	}
 }
 
-// waitQueued waits until the socket's single queue holds n packets, so a budgeted Next sees them.
+// waitQueued waits until the socket's single queue holds n packets, so a budgeted NextUntil sees them.
 func waitQueued(t *testing.T, c *Connection, n int) {
 	t.Helper()
 	for deadline := time.Now().Add(testWait); len(c.socket.Incoming()) < n; time.Sleep(time.Millisecond) {
@@ -542,7 +543,7 @@ func TestUnknownMarkIsDropped(t *testing.T) {
 	}
 }
 
-func TestNextHonoursBudget(t *testing.T) {
+func TestNextUntilHonoursBudget(t *testing.T) {
 	c, send, _ := testServer(t)
 	const packets = 5
 	const budget = 2
@@ -555,7 +556,7 @@ func TestNextHonoursBudget(t *testing.T) {
 			t.Fatalf("only %d of %d packets drained", len(seen), packets)
 		}
 		if got := pumpOnce(c, &seen, budget); got > budget {
-			t.Fatalf("Next(%d) delivered %d packets", budget, got)
+			t.Fatalf("NextUntil(%d) delivered %d packets", budget, got)
 		}
 	}
 	if len(seen) != packets {
@@ -567,13 +568,13 @@ func TestNextHonoursBudget(t *testing.T) {
 	waitQueued(t, c2, 1)
 	var one []seenPacket
 	if got := pumpOnce(c2, &one, 1); got != 1 {
-		t.Errorf("Next(1) delivered %d packets, want 1", got)
+		t.Errorf("NextUntil(1) delivered %d packets, want 1", got)
 	}
 	send2 <- "PR#2#0#%"
 	waitQueued(t, c2, 1)
 	one = one[:0]
 	if got := pumpOnce(c2, &one, DrainAll); got != 1 {
-		t.Errorf("Next(DrainAll) delivered %d packets, want 1", got)
+		t.Errorf("NextUntil(DrainAll) delivered %d packets, want 1", got)
 	}
 }
 
@@ -603,6 +604,6 @@ func TestServerDropEndsDropped(t *testing.T) {
 	if !ShouldAutoReconnect(st.Reason) {
 		t.Error("a transport drop must be eligible for auto-reconnect")
 	}
-	// Next on an ended connection must do nothing further.
+	// NextUntil on an ended connection must do nothing further.
 	pumpOnce(c, &seen, DrainAll)
 }

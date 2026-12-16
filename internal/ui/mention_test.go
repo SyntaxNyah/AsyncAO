@@ -36,7 +36,7 @@ func TestContainsWord(t *testing.T) {
 // word (so "tif" no longer self-pings on "motif"), while a trailing '*' opts into
 // a looser prefix match that only requires a WORD START (so "obj*" still catches
 // "objection" but "tif*" still won't hit "motif"). A lone "*" must never match.
-// Inputs arrive already lowercased from matchCallwords.
+// Inputs arrive already lowercased from matchCallwordsRules.
 func TestCallwordHit(t *testing.T) {
 	cases := []struct {
 		text, word string

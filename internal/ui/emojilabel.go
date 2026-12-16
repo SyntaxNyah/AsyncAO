@@ -185,20 +185,6 @@ func (a *App) labelName(x, y, maxW int32, text string, col sdl.Color) {
 	a.labelEmoji(primary, emoji, x, y, maxW, text, col)
 }
 
-// labelNameElem is labelName dressed by one per-element font: the user's per-panel override, or a theme's. It is
-// separate from labelName because that helper has many callers with no element of their own, which must keep the shared
-// log face.
-func (a *App) labelNameElem(el themeFontElem, x, y, maxW int32, text string, col sdl.Color) {
-	primary := a.elemFontFor(el, DefaultScalePct, text)
-	var emoji *ttf.Font
-	if render.NeedsEmojiFallback(text) {
-		a.ensureEmojiFontLoad()
-		// The emoji baseline must match the text face's resolved scale, or the two draw at different sizes.
-		emoji = a.elemEmoji(el, DefaultScalePct)
-	}
-	a.labelEmoji(primary, emoji, x, y, maxW, text, col)
-}
-
 // icFieldFonts returns the fallback faces for an IC / OOC input box, or (nil, nil) for plain ASCII so a normal message
 // keeps the field's single-font fast path. For non-ASCII it kicks the colour-emoji load and returns a log-set covering
 // face (LogFontFor also latches the broad / CJK load via noteScript) so typed emoji and non-Latin render real glyphs.

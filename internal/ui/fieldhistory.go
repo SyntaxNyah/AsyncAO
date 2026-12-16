@@ -130,13 +130,6 @@ func (c *Ctx) ClearFieldHistoryScope(scope string) {
 	c.selAnchor = -1
 }
 
-// ClearFieldHistories wipes every undo history.
-func (c *Ctx) ClearFieldHistories() {
-	c.fieldHists = nil
-	c.fieldHistUse = c.fieldHistUse[:0]
-	c.selAnchor = -1
-}
-
 // fieldSel returns the focused field's ordered selection [lo,hi) clamped to rc runes, (0,0) when there is none.
 func (c *Ctx) fieldSel(rc int) (int, int) {
 	if c.selAnchor < 0 {

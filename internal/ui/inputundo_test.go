@@ -208,7 +208,7 @@ func TestFieldHistoryCoalesceAndCap(t *testing.T) {
 }
 
 // TestFieldHistoriesBoundedAndIsolated pins the field-count LRU cap and the
-// tab-switch wipe (multi-tab isolation: another session's draft must never
+// fresh-session wipe (multi-tab isolation: another session's draft must never
 // resurface through a shared field id).
 func TestFieldHistoriesBoundedAndIsolated(t *testing.T) {
 	c := &Ctx{}
@@ -221,9 +221,9 @@ func TestFieldHistoriesBoundedAndIsolated(t *testing.T) {
 	}
 
 	c.fieldTrack("ic", "tab A draft")
-	c.ClearFieldHistories() // the tab switch / fresh session hook
+	c.ClearFieldHistoryScope("") // the fresh session hook, for the scope these fields were tracked under
 	if len(c.fieldHists) != 0 {
-		t.Fatal("ClearFieldHistories must wipe every history")
+		t.Fatal("ClearFieldHistoryScope must wipe every history of its scope")
 	}
 	// A fresh track after the wipe starts clean: the other tab's value is not
 	// an "external change" to undo into.

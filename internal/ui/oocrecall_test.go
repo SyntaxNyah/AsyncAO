@@ -120,7 +120,7 @@ func TestRecordSentOOC(t *testing.T) {
 	for i := 1; i < tab.SentHistoryCap; i++ {
 		up()
 	}
-	wantOldest := "m" + string(rune('a'+10%26)) + string(rune('0'+10/26))
+	wantOldest := "m" + string(rune('a'+10)) + "0" // message number 10: letter 'a'+10, digit 10/26 = 0
 	if d.OOC != wantOldest {
 		t.Errorf("oldest kept = %q, want %q (history bounded at %d)", d.OOC, wantOldest, tab.SentHistoryCap)
 	}
