@@ -4,6 +4,65 @@ What changed, newest first. The "What's New" screen renders this embedded file,
 so every build ships its own history offline. The version you're running is
 tagged "installed" below.
 
+## v2.3.0-rc.5 - 2026-12-16
+
+The fifth test build for v2.3.0. Only players with **Include pre-releases**
+switched on get this update. Several features and many Power user settings are
+gone, tabs work in a new way underneath, and the server list and the Wardrobe
+have small changes. Please report tabs that behave differently from before.
+
+### Before you update
+- **Do Not Disturb is gone**, with its Ctrl+D hotkey and the badge in OOC. Toasts
+  and alerts work as they did; mute AsyncAO if you want quiet.
+- **Streamer mode is gone**, so names and addresses in OOC are no longer masked.
+- **Friends are gone**: the friend lists, buttons, highlights, alerts and sounds.
+  Group Chat and private messages stay.
+- **The emoji picker button in the IC bar is gone.** You can still type emoji.
+- **Music history is gone**, with the OOC + Jukebox quick-save button. Jukebox
+  playlists, favourites, adding by hand, export and import stay.
+- **The option to skip WSS certificate checks is gone.** wss:// connections always
+  check the server's certificate.
+- **The Origin settings in Power user are gone.** AsyncAO no longer sends a made-up
+  Origin or Referer.
+- **Characters are always looked up in lowercase folders.** The folder casing
+  option is gone, so art on a server with capitalised folders may not load.
+- **Mac builds need macOS 13 or newer.** AsyncAO is built with Go 1.27 now.
+
+### Power user
+- **These are built in now, at their usual values:** shout length,
+  preanim wait, the IC queue depth, the catch-up flash, slow-host patience, the
+  sprite downscale and animated sprite limits, texture compression and the clip
+  of sprites to the stage.
+- Reset all Power user options keeps working for what is left.
+
+### Tabs
+- **Tabs were rebuilt underneath.** Each tab keeps its own room and log, the room
+  of a background tab stays hidden and silent, and every tab handles messages the
+  same way.
+- **Shift+click a tab to rename it.** An empty name brings the automatic one
+  back.
+- **A tab you close shows who you added to it** in the question that asks first.
+- **Coming back to a tab no longer resets your /pos.**
+
+### Pair menu
+- **Reset Position** puts Offset X and Offset Y back at 0.
+- **Each axis has a lock** next to its − and + buttons. A closed lock means the
+  axis is locked; an open lock means it is not. A locked axis stays where it is
+  when you type, use − and +, scroll the wheel, drag your sprite, press the arrow
+  keys or use `/offset`, while the other axis still moves. Reset Position still
+  sets a locked axis to 0.
+- The menu can no longer be made narrower or shorter than its controls need.
+
+### Server list
+- **Connect by address and sharing saved servers are one row now**, split in the
+  middle. The left half opens the address form, the right half has **Export**
+  and **Import**.
+
+### Wardrobe
+- Settings ▸ General ▸ Wardrobe ▸ **Padding** sets the space inside each card of
+  the Grid view and each row of the List view, from 0 to 16 px. 8 px is what it
+  was before.
+
 ## v2.3.0-rc.4 - 2026-12-15
 
 The fourth test build for v2.3.0. Only players with **Include pre-releases**
