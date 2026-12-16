@@ -1756,6 +1756,11 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   miniature stage to set self-offsets; the partner shows as a
   translucent ghost at their last-known placement. **Arrow keys nudge** your
   offset 1% at a time (when no text field is focused) for fine placement.
+  **Reset Position** sets both offsets to 0. Each axis has a **lock** beside its −/+
+  buttons (a closed lock when locked, an open one when not): a locked axis ignores the
+  drag, the arrow keys, the buttons, the wheel, typing and `/offset`, while Reset Position
+  still zeroes it. The panel's minimum width and height grew so a whole row, lock
+  included, and the stage preview still fit.
   **Pair order** is an explicit two-segment control (**To front** / **To behind**,
   the active one accent-filled — AO2's `ui_pair_order_dropdown` wording) instead of
   a cycling button that read as a label, and **sprite flip** also lives on the **IC

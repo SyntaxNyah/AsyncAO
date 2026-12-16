@@ -57,7 +57,7 @@ func containedIn(inner, outer sdl.Rect) bool {
 // three, each part of the fix has a gate that a mutation actually reddens.
 func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 	// Stages the pair panel produces at the window sizes the client runs at
-	// (pv = the right column below the numeric rows; pairPanelMinW 440 upward).
+	// (pv = the right column below the numeric rows; from pairPanelMinW upward).
 	stages := []sdl.Rect{
 		{X: 300, Y: 200, W: 190, H: 120}, // 720p, panel at its floor
 		{X: 320, Y: 220, W: 274, H: 360}, // 1080p, the default 580-wide panel

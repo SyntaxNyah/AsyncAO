@@ -67,6 +67,7 @@ const (
 	iconShapeNote
 	iconShapeDice
 	iconShapeLock
+	iconShapeUnlock
 	iconShapeGlobe
 	iconShapeDisk
 	iconShapePage
@@ -150,6 +151,11 @@ var shapeIcons = [iconShapeCount]shapeIcon{
 	iconShapeLock: {16, []shapePart{
 		{closed: true, pts: []vec2{{3.4, 7.2}, {12.6, 7.2}, {12.6, 13.8}, {3.4, 13.8}}},
 		{pts: concatPts([]vec2{{5.2, 7.2}}, arcPts(vec2{8, 5}, 2.8, math.Pi, 2*math.Pi), []vec2{{10.8, 7.2}})},
+	}},
+	// The lock's body, with the shackle raised so its right end hangs free above the body.
+	iconShapeUnlock: {16, []shapePart{
+		{closed: true, pts: []vec2{{3.4, 7.2}, {12.6, 7.2}, {12.6, 13.8}, {3.4, 13.8}}},
+		{pts: concatPts([]vec2{{5.2, 7.2}}, arcPts(vec2{8, 3.6}, 2.8, math.Pi, 2*math.Pi))},
 	}},
 	iconShapeGlobe: {16, []shapePart{
 		{closed: true, pts: circlePts(vec2{8, 8}, 6)}, {pts: []vec2{{2, 8}, {14, 8}}},

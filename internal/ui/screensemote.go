@@ -541,7 +541,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		a.persistPanelSlot(slotPanelPair, r, w, h)
 	}
 
-	contentTop := r.Y + floatTitleH + 10
+	contentTop := r.Y + floatTitleH + pairGapUnderTitle
 
 	// Left: searchable partner list.
 	listW := r.W/2 - pad*2
@@ -600,12 +600,19 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	// Right: placement controls (typed number, -/+ nudge or mouse wheel).
 	rx := r.X + r.W/2 + pad
 	ry := contentTop
-	a.draftRef().PairOffX = a.offsetControl("pairoffx", rx, ry, "Offset X %", a.draftRef().PairOffX, &a.activeScreen().pairOffXText)
-	ry += 34
-	a.draftRef().PairOffY = a.offsetControl("pairoffy", rx, ry, "Offset Y %", a.draftRef().PairOffY, &a.activeScreen().pairOffYText)
-	ry += 34
+	a.draftRef().PairOffX = a.offsetControl("pairoffx", rx, ry, "Offset X %", a.draftRef().PairOffX, &a.activeScreen().pairOffXText, &a.activeScreen().pairLockX)
+	ry += pairOffsetRowStep
+	a.draftRef().PairOffY = a.offsetControl("pairoffy", rx, ry, "Offset Y %", a.draftRef().PairOffY, &a.activeScreen().pairOffYText, &a.activeScreen().pairLockY)
+	ry += pairOffsetRowStep
+	const resetLabel = "Reset Position"
+	resetR := sdl.Rect{X: rx, Y: ry, W: c.TextWidth(resetLabel) + 2*pad, H: btnH}
+	c.Tooltip(resetR, "Put both Offset X and Offset Y back at 0, even a locked one")
+	if c.Button(resetR, resetLabel) {
+		a.resetPairOffset()
+	}
+	ry += pairResetRowH
 	a.draftRef().Flip = c.Checkbox(rx, ry, "Flip my sprite", a.draftRef().Flip)
-	ry += 28
+	ry += pairFlipRowH
 	// Wire-aware order control: FantaCode sets a.activeScreen().pairOrder for the ^order suffix; in a JSON group the server owns the
 	// roster, so the same segments send /pairorder. Wording follows AO2-Client's ui_pair_order_dropdown.
 	gp := a.activeState().sess.GroupPair
@@ -660,7 +667,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			a.activeScreen().pairOrder = protocol.PairSpeakerBehind
 		}
 	}
-	ry += 36
+	ry += pairOrderRowH
 
 	if inGroup {
 		// Group roster, front to back; each row moves that member one step with /pairorder.
@@ -691,7 +698,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	} else {
 		c.Label(rx, ry, "Both sides must pair with each other;", ColTextDim)
 		c.Label(rx, ry+18, "applies from your next message.", ColTextDim)
-		ry += 42
+		ry += pairHintRowsH
 	}
 
 	// Offset editor: drag your sprite; the partner is a translucent ghost.
@@ -713,8 +720,11 @@ func (a *App) pairPanelRect(w, h int32) sdl.Rect {
 
 const (
 	pairPanelDefW = 580 // default width
-	pairPanelMinW = 440 // floor: the two columns need room
-	pairPanelMinH = 320 // floor: list + controls
+	// pairPanelMinW is the floor: the right column, which ends pad short of the panel, has to hold a whole offset row.
+	pairPanelMinW = 2 * (offsetRowW + 2*pad)
+	// pairPanelMinH is the floor: every row above the stage, and the stage at its least height, so the preview is still
+	// shown. It is never lower than pairListMinH, the height the partner list needs.
+	pairPanelMinH = max(pairListMinH, pairRowsAboveStageH+pairStageRoomH)
 )
 
 // ghostMinHeightPx is the smallest useful ghost stage; below it the panel shows only the numeric controls.
@@ -793,21 +803,21 @@ func (a *App) drawPairGhost(pv, grip sdl.Rect) {
 		a.ghostDrag = false
 	}
 	if a.ghostDrag && pv.W > 0 && pv.H > 0 {
-		a.draftRef().PairOffX = clampOffset(a.ghostBase[0] + int(c.mouseX-a.ghostStart[0])*100/int(pv.W))
-		a.draftRef().PairOffY = clampOffset(a.ghostBase[1] + int(c.mouseY-a.ghostStart[1])*100/int(pv.H))
+		a.setPairOffset(a.ghostBase[0]+int(c.mouseX-a.ghostStart[0])*offsetLimit/int(pv.W), a.ghostBase[1]+int(c.mouseY-a.ghostStart[1])*offsetLimit/int(pv.H))
 		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
 	}
 	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.
 	if c.focusID == "" {
+		x, y := a.draftRef().PairOffX, a.draftRef().PairOffY
 		switch c.keyPressed {
 		case sdl.K_LEFT:
-			a.draftRef().PairOffX = clampOffset(a.draftRef().PairOffX - 1)
+			a.setPairOffset(x-1, y)
 		case sdl.K_RIGHT:
-			a.draftRef().PairOffX = clampOffset(a.draftRef().PairOffX + 1)
+			a.setPairOffset(x+1, y)
 		case sdl.K_UP:
-			a.draftRef().PairOffY = clampOffset(a.draftRef().PairOffY - 1)
+			a.setPairOffset(x, y-1)
 		case sdl.K_DOWN:
-			a.draftRef().PairOffY = clampOffset(a.draftRef().PairOffY + 1)
+			a.setPairOffset(x, y+1)
 		}
 	}
 }
@@ -866,33 +876,82 @@ const ghostWarmCap = 16
 
 const offsetStep = 5
 
-// offsetControl draws one pair-offset row: a typed field that commits only on a valid parse, -/+ buttons and wheel.
-func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *string) int {
+// The pair-offset row's layout: label, typed field, the - and + buttons and the lock button.
+const (
+	offsetLabelW   int32 = 86
+	offsetFieldW   int32 = 56
+	offsetFieldGap int32 = 6
+	offsetBtnPx    int32 = 24
+	offsetBtnGap   int32 = 4
+	offsetRowH     int32 = 26
+	// offsetBtnCount is how many buttons end a row: minus, plus and the lock.
+	offsetBtnCount int32 = 3
+	// offsetLockIconPx is the lock drawn inside its button.
+	offsetLockIconPx int32 = 14
+	// offsetRowW is the width of a whole row, which the Pair panel's minimum width has to hold in its right column.
+	offsetRowW = offsetLabelW + offsetFieldW + offsetFieldGap + offsetBtnCount*offsetBtnPx + (offsetBtnCount-1)*offsetBtnGap
+	// pairResetRowH is the room the Reset Position button takes under the offset rows.
+	pairResetRowH = btnH + pad
+)
+
+// The heights of the rows in the Pair panel's right column, from the top down to the stage preview. The panel's minimum
+// height is built from them, so the stage keeps room whatever they are.
+const (
+	pairGapUnderTitle int32 = 10 // between the title bar and the first row
+	pairOffsetRowStep int32 = 34 // one Offset row, with the space below it
+	pairOffsetRows    int32 = 2  // Offset X and Offset Y
+	pairFlipRowH      int32 = 28
+	pairOrderRowH     int32 = 36
+	pairHintRowsH     int32 = 42 // the two lines under the order row when there is no group
+	// pairStageRoomH is what the list and the controls need besides these rows: the room under the last row, and the
+	// stage preview at its least height.
+	pairStageRoomH = pad + ghostMinHeightPx
+	// pairListMinH is the least height the partner list needs on the left.
+	pairListMinH = 320
+	// pairRowsAboveStageH is every row above the stage preview, outside a group.
+	pairRowsAboveStageH = floatTitleH + pairGapUnderTitle + pairOffsetRows*pairOffsetRowStep + pairResetRowH +
+		pairFlipRowH + pairOrderRowH + pairHintRowsH
+)
+
+// offsetControl draws one pair-offset row: a typed field that commits only on a valid parse, -/+ buttons, the wheel and
+// a lock. While *isLocked is set the value stays as it is: typing, the buttons and the wheel change nothing.
+func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *string, isLocked *bool) int {
 	c := a.ctx
 	c.Label(x, y+4, label, ColText)
-	const fieldW = 56
-	fx := x + 86
-	if c.focusID != id {
-		*buf = strconv.Itoa(val) // not editing: mirror the canonical value
+	fx := x + offsetLabelW
+	if c.focusID != id || *isLocked {
+		*buf = strconv.Itoa(val) // not editing, or locked: mirror the canonical value
 	}
-	next, _ := c.TextField(id, sdl.Rect{X: fx, Y: y, W: fieldW, H: fieldH}, *buf, "0")
-	if next != *buf {
+	next, _ := c.TextField(id, sdl.Rect{X: fx, Y: y, W: offsetFieldW, H: fieldH}, *buf, "0")
+	if next != *buf && !*isLocked {
 		*buf = next
 		if n, err := strconv.Atoi(strings.TrimSpace(next)); err == nil {
 			val = clampOffset(n)
 		}
 	}
 	typed := val // the value as of the typed commit — any change below is a mouse edit
-	bx := fx + fieldW + 6
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 24, H: 24}, "-") {
-		val = clampOffset(val - offsetStep)
+	bx := fx + offsetFieldW + offsetFieldGap
+	minus := sdl.Rect{X: bx, Y: y, W: offsetBtnPx, H: offsetBtnPx}
+	plus := sdl.Rect{X: minus.X + offsetBtnPx + offsetBtnGap, Y: y, W: offsetBtnPx, H: offsetBtnPx}
+	lock := sdl.Rect{X: plus.X + offsetBtnPx + offsetBtnGap, Y: y, W: offsetBtnPx, H: offsetBtnPx}
+	if *isLocked {
+		// Greyed out and not clickable; only the lock button reacts.
+		c.ButtonCol(minus, "-", ColPanel, ColPanel, ColPanelHi, ColTextDim)
+		c.ButtonCol(plus, "+", ColPanel, ColPanel, ColPanelHi, ColTextDim)
+	} else {
+		if c.Button(minus, "-") {
+			val = clampOffset(val - offsetStep)
+		}
+		if c.Button(plus, "+") {
+			val = clampOffset(val + offsetStep)
+		}
+		row := sdl.Rect{X: x, Y: y, W: lock.X - x, H: offsetRowH}
+		if c.hovering(row) && c.wheelY != 0 {
+			val = clampOffset(val + int(c.wheelY)*offsetStep)
+		}
 	}
-	if c.Button(sdl.Rect{X: bx + 28, Y: y, W: 24, H: 24}, "+") {
-		val = clampOffset(val + offsetStep)
-	}
-	row := sdl.Rect{X: x, Y: y, W: bx + 52 - x, H: 26}
-	if c.hovering(row) && c.wheelY != 0 {
-		val = clampOffset(val + int(c.wheelY)*offsetStep)
+	if a.offsetLockButton(lock, *isLocked) {
+		*isLocked = !*isLocked
 	}
 	// While focused the field shows the edit buffer, so a mouse edit must refresh it; typing keeps its partial input.
 	if val != typed && c.focusID == id {
@@ -901,14 +960,46 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 	return val
 }
 
+// offsetLockButton draws an axis's lock: a closed lock in the highlight colour while locked, an open one while not. It
+// reports a click.
+func (a *App) offsetLockButton(r sdl.Rect, isLocked bool) bool {
+	c := a.ctx
+	icon, tip := iconShapeUnlock, "Lock this axis: keep it where it is"
+	bg, hoverBg, border, ink := ColPanel, ColPanelHi, ColAccent, ColText
+	if isLocked {
+		icon, tip = iconShapeLock, "This axis is locked. Click to unlock it"
+		bg, hoverBg, border, ink = ColAccent, ColAccent, ColAccent, ColBackground
+	}
+	clicked := c.ButtonCol(r, "", bg, hoverBg, border, ink)
+	inset := (r.W - offsetLockIconPx) / 2
+	c.Icon(icon, sdl.Rect{X: r.X + inset, Y: r.Y + (r.H-offsetLockIconPx)/2, W: offsetLockIconPx, H: offsetLockIconPx}, ink)
+	c.Tooltip(r, tip)
+	return clicked
+}
+
+// setPairOffset moves the pair offset to (x, y), clamped, leaving a locked axis where it is. The stage drag and the
+// arrow keys go through it.
+func (a *App) setPairOffset(x, y int) {
+	d, s := a.draftRef(), a.activeScreen()
+	if !s.pairLockX {
+		d.PairOffX = clampOffset(x)
+	}
+	if !s.pairLockY {
+		d.PairOffY = clampOffset(y)
+	}
+}
+
+// resetPairOffset puts both axes back at zero. A lock does not hold against it: it only guards the other controls.
+func (a *App) resetPairOffset() {
+	a.draftRef().PairOffX, a.draftRef().PairOffY = 0, 0
+	a.refreshPairOffsetBufs()
+}
+
+// offsetLimit is the largest pair offset in either direction, in percent of the stage.
+const offsetLimit = 100
+
 func clampOffset(v int) int {
-	if v < -100 {
-		return -100
-	}
-	if v > 100 {
-		return 100
-	}
-	return v
+	return min(max(v, -offsetLimit), offsetLimit)
 }
 
 // refreshPairOffsetBufs re-syncs a focused offset field's buffer after the value changed by stage drag or arrow nudge.
@@ -1308,16 +1399,18 @@ func (a *App) handleChatCommand(text string) bool {
 		return true
 	case strings.HasPrefix(text, "/offset "):
 		parts := strings.Fields(strings.TrimPrefix(text, "/offset "))
+		x, y := a.draftRef().PairOffX, a.draftRef().PairOffY
 		if len(parts) >= 1 {
-			if x, err := strconv.Atoi(parts[0]); err == nil {
-				a.draftRef().PairOffX = clampOffset(x)
+			if n, err := strconv.Atoi(parts[0]); err == nil {
+				x = n
 			}
 		}
 		if len(parts) >= 2 {
-			if y, err := strconv.Atoi(parts[1]); err == nil {
-				a.draftRef().PairOffY = clampOffset(y)
+			if n, err := strconv.Atoi(parts[1]); err == nil {
+				y = n
 			}
 		}
+		a.setPairOffset(x, y)     // a locked axis keeps its value
 		a.refreshPairOffsetBufs() // pair panel rows mirror the command
 		return true
 	}

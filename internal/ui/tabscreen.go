@@ -153,6 +153,11 @@ type tabScreen struct {
 	posThumbFn      func(idx int, r sdl.Rect)
 	iniWarmed       string
 
+	// pairLockX and pairLockY lock the Offset X and the Offset Y of the Pair menu. A locked offset does not change
+	// through the stage drag, the arrow keys, the - and + buttons, the wheel, typing or /offset. Reset Position still
+	// sets it to 0 and leaves the lock on.
+	pairLockX, pairLockY bool
+
 	// --- Group Chat / DMs panel and compose state (per tab) ---
 	showMessages   bool
 	msgSel         string
