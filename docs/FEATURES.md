@@ -64,7 +64,7 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   downscale-to-fit a fixed 500 MiB budget (#110) instead of being decimated,
   and any page larger than the main tier overflows into a separately-capped
   eviction-exempt map.
-- **Cold-load sprite modes** (Settings → Power user → Renderer): what happens while
+- **Cold-load sprite modes** (Settings → Power user → Message sequencing): what happens while
   a NEW, uncached sprite is still streaming + decoding (the cold-load gap — worse on
   huge art / high ping). **"Keep the previous one"** (default as of v1.55.0,
   webAO-style: the layer's last drawn sprite stays on screen until the new one
@@ -158,19 +158,18 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
 - **AO2's typing rhythm**: the first letter and blip come at once, the text pauses
   three letters long after `. , ? ! : ;` (not at the two fastest speeds), and blips
   ring out over each other, at most five at a time.
-- **Network / decode / texture / pacing knob suite** (Settings → Power user,
-  each with an in-depth WHAT-IT-DOES): 404 negative-cache TTL
-  (`NewClientNotFoundTTL`, restart-applied), per-host adaptive-deadline
-  multiple (`SetAdaptiveLatencyMultiple`, live), decode-downscale percent /
-  off-switch (`config.EffectiveSpriteCap` → `DecoderPool.SetSpriteCap`, live
-  for new decodes), **animated sprite height cap** (default **off** — downscales
-  ANIMATED sprites harder than stills to save memory; `DecoderPool.SetAnimatedSpriteCap`,
-  live for new decodes), T1 texture budget (`NewTextureStoreBudget`,
-  restart-applied), speaker-swap **crossfade** (render: the new sprite
-  alpha-ramps over the old — `animState.fadeLeft`, armed in `syncAnim`, ticked
-  only while resident so a cold load never eats the fade; Reduce-motion zeroes
-  it; `TestSpeakerSwapCrossfade` pins blend/completion/0-alloc), thumbnail
-  store **byte budget** (oldest-mtime auto-prune on the encode worker;
+- **Asset and network tuning is built in**: 404 negative-cache TTL
+  (`NewClientNotFoundTTL`, restart-applied), the per-host adaptive deadline
+  (8 × the host's TTFB average, clamped between 2 s and the global timeout), the
+  decode-downscale cap at the display height (`DecoderPool.SetSpriteCap`), the
+  per-animated-sprite decode budget (128 MiB), two concurrent animated decodes,
+  **DXT5 (BC3) texture compression** whenever the renderer can upload it (raw RGBA
+  on the software renderer, and for canvases not a multiple of 4), T1 texture budget
+  (`NewTextureStoreBudget`, restart-applied), speaker-swap **crossfade** (render:
+  the new sprite alpha-ramps over the old — `animState.fadeLeft`, armed in
+  `syncAnim`, ticked only while resident so a cold load never eats the fade;
+  Reduce-motion zeroes it; `TestSpeakerSwapCrossfade` pins blend/completion/0-alloc),
+  thumbnail store **byte budget** (oldest-mtime auto-prune on the encode worker;
   `TestThumbPruneBudget`), and the **cold-load profiler line** in the debug
   overlay (fetch TTFB / decode / upload EWMAs — `Client.AvgTTFB`,
   `DecoderStats.AvgDecode`, `TextureStore.AvgUpload`).
@@ -179,12 +178,12 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   `ApplyPreset` rides the validated atomic import (restart-applied), capped at
   16, names sanitized (`TestSettingPresets`). User data — the power-user nuke
   never touches them.
-- **Viewport sprite mask** (Settings → Power user, **ON by default**): character
-  sprites are clipped to the stage rect, so a big **pair / reposition offset** can't
-  spill a sprite over the chatbox or the log. Only the sprite draws are clipped (the
-  bg/desk already fill the stage) and only when nothing else owns a clip, so
-  screenshake and the reflection's own clip are untouched; **off → no `SetClipRect`
-  at all → byte-identical** (`TestSpriteMaskClipsToStage`, 0-alloc with the mask on).
+- **Viewport sprite mask** (always on): character sprites are clipped to the
+  stage rect, so a big **pair / reposition offset** can't spill a sprite over the
+  chatbox or the log. Only the sprite draws are clipped (the bg/desk already fill
+  the stage) and only when nothing else owns a clip, so screenshake and the
+  reflection's own clip are untouched (`TestSpriteMaskClipsToStage`, 0-alloc with
+  the mask on).
 - **Commands window** (**Extras → Commands**, or a command in the `Ctrl+Space` palette,
   on servers with the `command_packets` feature, which is Akashi): a window of its own
   with every command you may use, in the groups of the server and with a search. A
