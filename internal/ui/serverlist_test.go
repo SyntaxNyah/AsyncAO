@@ -243,6 +243,148 @@ func TestConnectByAddress(t *testing.T) {
 	}
 }
 
+// addressShareBox is where the row for connecting by address and sharing is on the screen, after the list was drawn.
+func addressShareBox(t *testing.T, a *App) sdl.Rect {
+	t.Helper()
+	top := a.topChromeH() + serverBarH + serverColumnsH - a.lobby.scroll
+	for i := range a.lobby.rows {
+		if row := &a.lobby.rows[i]; row.kind == serverRowAddressShare {
+			return sdl.Rect{X: serverPadWide, Y: top + row.y, W: testListW - 2*serverPadWide, H: row.h}
+		}
+	}
+	t.Fatal("the list has no row for connecting by address and sharing")
+	return sdl.Rect{}
+}
+
+func isCopyNote(note string) bool {
+	return strings.HasPrefix(note, "Copied") || strings.HasPrefix(note, "Not copied")
+}
+
+// Connecting by address and sharing saved servers are one row, and the card has no other row for either.
+func TestAddressAndShareAreOneRow(t *testing.T) {
+	a, cleanup := stageServerList(t, "Home", "Friend")
+	defer cleanup()
+	joined, card := 0, -1
+	for i := range a.lobby.rows {
+		if a.lobby.rows[i].kind == serverRowAddressShare {
+			joined++
+			card = a.lobby.rows[i].card
+		}
+	}
+	if joined != 1 {
+		t.Fatalf("got %d rows for connecting and sharing, want 1", joined)
+	}
+	inCard := 0
+	for i := range a.lobby.rows {
+		if a.lobby.rows[i].card == card {
+			inCard++
+		}
+	}
+	if want := 2 + 1; inCard != want {
+		t.Errorf("the saved servers' card has %d rows, want %d: two servers and the joined row", inCard, want)
+	}
+	if got := addressShareBox(t, a).H; got != serverRowH(false) {
+		t.Errorf("the row is %d high, want one row (%d)", got, serverRowH(false))
+	}
+}
+
+// The left half connects, the right half shares, and the middle of the row is where they part.
+func TestAddressShareHalvesPress(t *testing.T) {
+	a, cleanup := stageServerList(t, "Home", "Friend")
+	defer cleanup()
+	drawServers(a)
+	box := addressShareBox(t, a)
+	half := splitAddressShare(serverPlace{box: box, cols: serverColumnsFor(serverPadWide, box.W, false)}, true)
+	midY := box.Y + box.H/2
+	click := func(x int32) {
+		a.ctx.clicked = false
+		drawServers(a)
+		clickAt(a.ctx, x, midY)
+		drawServers(a)
+	}
+
+	click(box.X + 10)
+	if !a.lobby.isByAddress {
+		t.Error("a click at the left end of the row did not open the form for connecting")
+	}
+	a.closeAddressForm()
+
+	click(box.X + box.W/2 - 2)
+	if !a.lobby.isByAddress {
+		t.Error("a click just left of the middle did not open the form for connecting")
+	}
+	a.closeAddressForm()
+
+	click(half.shareTextX + 4)
+	if a.lobby.isByAddress {
+		t.Error("a click on the text of the sharing half opened the form for connecting")
+	}
+	if a.lobby.note != "" {
+		t.Errorf("a click on the text of the sharing half did something: %q", a.lobby.note)
+	}
+
+	click(half.exportR.X + half.exportR.W/2)
+	if a.lobby.isByAddress || !isCopyNote(a.lobby.note) {
+		t.Errorf("Export: form open %v, note %q", a.lobby.isByAddress, a.lobby.note)
+	}
+	a.lobby.note = ""
+
+	click(half.importR.X + half.importR.W/2)
+	if a.lobby.isByAddress || a.lobby.note == "" || isCopyNote(a.lobby.note) {
+		t.Errorf("Import: form open %v, note %q", a.lobby.isByAddress, a.lobby.note)
+	}
+}
+
+// With nothing saved there is nothing to export, so where its button would be, a click does nothing.
+func TestAddressShareHasNoExportWithoutSavedServers(t *testing.T) {
+	a, cleanup := stageServerList(t)
+	defer cleanup()
+	drawServers(a)
+	box := addressShareBox(t, a)
+	cols := serverColumnsFor(serverPadWide, box.W, false)
+	half := splitAddressShare(serverPlace{box: box, cols: cols}, false)
+	if half.exportR != (sdl.Rect{}) {
+		t.Fatalf("an export button is placed with nothing to export: %+v", half.exportR)
+	}
+	where := splitAddressShare(serverPlace{box: box, cols: cols}, true).exportR
+	clickAt(a.ctx, where.X+where.W/2, box.Y+box.H/2)
+	drawServers(a)
+	if a.lobby.note != "" || a.lobby.isByAddress {
+		t.Errorf("a click where Export would be did something: note %q, form %v", a.lobby.note, a.lobby.isByAddress)
+	}
+}
+
+// The halves stay apart, and the buttons stay in the right half, at every width the window can have.
+func TestAddressShareHalvesFit(t *testing.T) {
+	for _, w := range []int32{config.MinWindowW, serverNarrowW - 1, serverNarrowW, config.DefaultWindowW, 1920} {
+		isNarrow := w < serverNarrowW
+		pad := serverPadWide
+		if isNarrow {
+			pad = serverPadNarrow
+		}
+		box := sdl.Rect{X: pad, W: w - 2*pad, H: serverRowH(isNarrow)}
+		cols := serverColumnsFor(box.X, box.W, isNarrow)
+		for _, hasSaved := range []bool{true, false} {
+			half := splitAddressShare(serverPlace{box: box, cols: cols, isNarrow: isNarrow}, hasSaved)
+			mid := box.X + box.W/2
+			switch {
+			case half.left.X != box.X || half.left.X+half.left.W != mid:
+				t.Errorf("width %d: the left half is %+v, want it to end at the middle %d", w, half.left, mid)
+			case half.divider.X != mid:
+				t.Errorf("width %d: the divider is at %d, want the middle %d", w, half.divider.X, mid)
+			case half.shareIcon.X <= half.divider.X:
+				t.Errorf("width %d: the share icon at %d is not right of the divider %d", w, half.shareIcon.X, half.divider.X)
+			case half.shareTextRight <= half.shareTextX:
+				t.Errorf("width %d, saved %v: the sharing text has no room: %d to %d", w, hasSaved, half.shareTextX, half.shareTextRight)
+			case half.importR.X <= mid || half.importR.X+half.importR.W > box.X+box.W:
+				t.Errorf("width %d: Import is at %d to %d, want it right of the middle %d and inside the row", w, half.importR.X, half.importR.X+half.importR.W, mid)
+			case hasSaved && (half.exportR.X <= mid || half.exportR.X+half.exportR.W > half.importR.X):
+				t.Errorf("width %d: Export is at %d to %d, want it right of the middle %d and left of Import at %d", w, half.exportR.X, half.exportR.X+half.exportR.W, mid, half.importR.X)
+			}
+		}
+	}
+}
+
 // The servers the player visited are still there when the public list is not.
 func TestServerListFailed(t *testing.T) {
 	a, cleanup := stageServerList(t, "Home")

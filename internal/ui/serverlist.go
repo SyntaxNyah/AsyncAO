@@ -44,8 +44,7 @@ type serverRowKind int
 const (
 	serverRowServer serverRowKind = iota
 	serverRowHead
-	serverRowAddress
-	serverRowShare
+	serverRowAddressShare
 	serverRowOwners
 	serverRowHidden
 	serverRowLoading
@@ -76,10 +75,14 @@ type serverRow struct {
 	// The texts are cut to their columns when the row is first drawn.
 	isCut                                bool
 	name, about, players, visit, address string
-	nameIsCut                            bool
-	nameHit, aboutHit                    textSpan
-	lines                                []string
-	links                                []linkSpan
+	// shareName and shareAbout are the texts of the right half of the row for connecting and sharing, shareNameW the
+	// width of shareName.
+	shareName, shareAbout string
+	shareNameW            int32
+	nameIsCut             bool
+	nameHit, aboutHit     textSpan
+	lines                 []string
+	links                 []linkSpan
 }
 
 // textSpan is a part of a drawn text, in pixels.
@@ -332,8 +335,7 @@ func (b *serverListBuilder) build() {
 		if list.isByAddress {
 			h = serverAddressH
 		}
-		b.add(serverRow{kind: serverRowAddress, h: h})
-		b.add(serverRow{kind: serverRowShare, h: b.rowH()})
+		b.add(serverRow{kind: serverRowAddressShare, h: h})
 		b.closeCard()
 	}
 	addPublic := func() {

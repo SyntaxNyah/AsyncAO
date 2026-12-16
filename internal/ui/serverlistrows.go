@@ -23,6 +23,10 @@ const (
 	serverLoadingBarH   int32 = 8
 	serverNameFieldW    int32 = 200
 	serverAddressFieldW int32 = 280
+	// serverHalfAboutMinW is the least room the grey text of a half of the connect and share row needs to be shown.
+	serverHalfAboutMinW int32 = 80
+	// serverDividerInset is the space above and below the line between the halves of that row.
+	serverDividerInset int32 = 6
 )
 
 // serverSpan is a column of the list, in pixels from the left of the window.
@@ -137,14 +141,12 @@ func (a *App) drawServerRow(row *serverRow, p serverPlace) {
 			return
 		}
 		a.drawServer(row, p)
-	case serverRowAddress:
+	case serverRowAddressShare:
 		if list.isByAddress {
 			a.drawAddressForm(p)
 			return
 		}
-		a.drawServerTool(row, p, iconShapePlus, "Connect by address", "For a server that is not in the list, like a friend's or your own.", serverByAddress)
-	case serverRowShare:
-		a.drawShareServers(row, p)
+		a.drawAddressShareRow(row, p)
 	case serverRowOwners:
 		a.drawServerTool(row, p, iconShapeHelp, "Is one of these yours?", "How to update your server so that people can join it from here.", serverOwners)
 	case serverRowHidden:
@@ -456,12 +458,18 @@ func (a *App) drawServerTool(row *serverRow, p serverPlace, icon int, title, abo
 }
 
 func (a *App) drawServerToolText(row *serverRow, p serverPlace, icon int, title, about string, ink, mark sdl.Color) {
-	c, textY := a.ctx, p.box.Y+(p.box.H-a.wardLineH())/2
 	if !row.isCut {
 		row.isCut = true
-		row.name, _ = c.cutText(title, p.cols.name.w, false)
-		row.about, _ = c.cutText(about, p.cols.about.w, false)
+		row.name, _ = a.ctx.cutText(title, p.cols.name.w, false)
+		row.about, _ = a.ctx.cutText(about, p.cols.about.w, false)
 	}
+	a.drawToolFace(row, p, icon, ink, mark)
+}
+
+// drawToolFace draws what a row that does something has in its columns: the line above it, the edge, the icon, and its
+// cut name and text.
+func (a *App) drawToolFace(row *serverRow, p serverPlace, icon int, ink, mark sdl.Color) {
+	c, textY := a.ctx, p.box.Y+(p.box.H-a.wardLineH())/2
 	p.line(a)
 	p.edge(a, a.serverCalm())
 	a.drawServerIcon(icon, sdl.Rect{X: p.cols.star.x, Y: p.box.Y, W: p.cols.star.w, H: p.box.H}, serverIcon, mark)
@@ -469,23 +477,87 @@ func (a *App) drawServerToolText(row *serverRow, p serverPlace, icon int, title,
 	c.LabelClipped(p.cols.about.x, textY, p.cols.about.w, row.about, lcDim)
 }
 
-// drawShareServers draws the row to copy the saved servers as text and to add the ones of such a text.
-func (a *App) drawShareServers(row *serverRow, p serverPlace) {
-	list, cols := &a.lobby, &p.cols
-	importR := sdl.Rect{X: cols.button.x, Y: p.box.Y + (p.box.H-serverButtonH)/2, W: cols.button.w, H: serverButtonH}
-	exportR := importR
-	exportR.X = importR.X - serverGap - importR.W
-	hasSaved := len(a.d.Prefs.Load().Favorites) > 0
-	title, about := "Import servers", "Add servers that a friend sent you as text."
+// addressShareHalves is where the parts of the row for connecting by address and sharing saved servers are. The
+// middle of the row splits it: the left half opens the form for connecting, the right half shares.
+type addressShareHalves struct {
+	left, divider    sdl.Rect
+	shareIcon        sdl.Rect
+	shareTextX       int32
+	shareTextRight   int32
+	exportR, importR sdl.Rect
+}
+
+// splitAddressShare places the halves in a row. Export is left out when there is nothing saved to export.
+func splitAddressShare(p serverPlace, hasSaved bool) addressShareHalves {
+	mid := p.box.X + p.box.W/2
+	var h addressShareHalves
+	h.left = sdl.Rect{X: p.box.X, Y: p.box.Y, W: mid - p.box.X, H: p.box.H}
+	h.divider = sdl.Rect{X: mid, Y: p.box.Y + serverDividerInset, W: 1, H: p.box.H - 2*serverDividerInset}
+	h.shareIcon = sdl.Rect{X: mid + serverGap, Y: p.box.Y, W: p.cols.star.w, H: p.box.H}
+	h.shareTextX = h.shareIcon.X + h.shareIcon.W + serverGap
+	h.importR = sdl.Rect{X: p.cols.button.x, Y: p.box.Y + (p.box.H-serverButtonH)/2, W: p.cols.button.w, H: serverButtonH}
+	h.shareTextRight = h.importR.X - serverGap
 	if hasSaved {
-		title, about = "Share saved servers", "Copy them as text for a friend, or add the ones you were sent."
-		cols.about.w = min(cols.about.w, exportR.X-serverGap-cols.about.x)
+		h.exportR = h.importR
+		h.exportR.X = h.importR.X - serverGap - h.importR.W
+		h.shareTextRight = h.exportR.X - serverGap
 	}
-	a.drawServerToolText(row, p, iconShapeShare, title, about, wcSoft, lcDim)
-	if hasSaved && a.serverButton(exportR, "Export", a.outlineLook(false), false) {
+	return h
+}
+
+// cutAddressShare cuts the texts of both halves to the room they have, the first time the row is drawn. The grey text
+// of a half is left out when it has too little room to be read.
+func (a *App) cutAddressShare(row *serverRow, p serverPlace, half addressShareHalves, hasSaved bool) {
+	c := a.ctx
+	row.isCut = true
+	leftRight := half.left.X + half.left.W - serverGap
+	row.name, _ = c.cutText("Connect by address", max(min(p.cols.name.w, leftRight-p.cols.name.x), 0), false)
+	row.about = ""
+	if room := leftRight - p.cols.about.x; room >= serverHalfAboutMinW {
+		row.about, _ = c.cutText("A friend's server or your own.", room, false)
+	}
+	title, about := "Import servers", "Add servers a friend sent as text."
+	if hasSaved {
+		title, about = "Share saved servers", "Copy as text, or add a friend's."
+	}
+	shareRoom := max(half.shareTextRight-half.shareTextX, 0)
+	row.shareName, _ = c.cutText(title, shareRoom, false)
+	row.shareNameW, _ = c.fontTextWidthWeight(c.chromeFace(), row.shareName, false)
+	row.shareAbout = ""
+	if room := shareRoom - row.shareNameW - serverGap; room >= serverHalfAboutMinW {
+		row.shareAbout, _ = c.cutText(about, room, false)
+	}
+}
+
+// drawAddressShareRow draws the row with two halves: connecting by address on the left, and on the right copying the
+// saved servers as text and adding the ones of such a text.
+func (a *App) drawAddressShareRow(row *serverRow, p serverPlace) {
+	c, list := a.ctx, &a.lobby
+	hasSaved := len(a.d.Prefs.Load().Favorites) > 0
+	half := splitAddressShare(p, hasSaved)
+	if !row.isCut {
+		a.cutAddressShare(row, p, half, hasSaved)
+	}
+	ink := a.serverPale()
+	if c.hovering(half.left) {
+		p.fill(a, half.left, lcHover)
+		ink = wcText
+	}
+	a.drawToolFace(row, p, iconShapePlus, ink, a.ward.accent)
+	if c.ClickedIn(half.left) {
+		list.press(serverByAddress, nil)
+	}
+
+	c.Fill(half.divider, lcLine)
+	textY := p.box.Y + (p.box.H-a.wardLineH())/2
+	a.drawServerIcon(iconShapeShare, half.shareIcon, serverIcon, a.ward.accent)
+	c.LabelClipped(half.shareTextX, textY, half.shareTextRight-half.shareTextX, row.shareName, wcSoft)
+	aboutX := half.shareTextX + row.shareNameW + serverGap
+	c.LabelClipped(aboutX, textY, half.shareTextRight-aboutX, row.shareAbout, lcDim)
+	if hasSaved && a.serverButton(half.exportR, "Export", a.outlineLook(false), false) {
 		list.press(serverExport, nil)
 	}
-	if a.serverButton(importR, "Import", a.outlineLook(false), false) {
+	if a.serverButton(half.importR, "Import", a.outlineLook(false), false) {
 		list.press(serverImport, nil)
 	}
 }

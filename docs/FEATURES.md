@@ -2009,10 +2009,12 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
     connecting the button says "Joining…", and another press or Escape stops it.
   - The **star** saves a server. Drag saved servers to reorder them, or move the marked one
     with **Alt+Up** and **Alt+Down**. Saved servers survive "Reset settings".
-  - **Connect by address**, at the end of the saved servers, takes `host:port`, `ws://` and
-    `wss://`. With a name the server is saved too. A saved server that is not in the public
-    list can be changed with **Edit**.
-  - **Share saved servers** copies them as text, or adds the ones of such a text from the clipboard.
+  - **Connect by address** and **Share saved servers** are one row at the end of the saved
+    servers, split in the middle. The left half is **Connect by address**: it takes
+    `host:port`, `ws://` and `wss://`. With a name the server is saved too. A saved server that
+    is not in the public list can be changed with **Edit**. The right half is **Share saved
+    servers**: **Export** copies them as text, **Import** adds the ones of such a text from the
+    clipboard.
   - **Search** looks at names, texts and addresses. Just start typing.
   - A filled green **shield** means the connection is encrypted, an empty yellow one that it is not.
   - Servers that AsyncAO cannot connect to are hidden. **Show incompatible** shows them, with a

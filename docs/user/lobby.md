@@ -19,12 +19,12 @@ Some servers only take old connections, which AsyncAO cannot make. They are hidd
 
 - The star saves a server or removes it.
 - Drag saved servers to reorder them, or press **Alt+Up** and **Alt+Down**.
-- **Share saved servers** copies them as text for a friend, or adds the ones a friend sent you.
+- The right half of the last row of the saved servers is **Share saved servers**. **Export** copies them as text for a friend, **Import** adds the ones a friend sent you.
 - **Settings ▸ General ▸ Server list** puts the saved or the public servers first.
 
 ## Connect by address
 
-The last rows of the saved servers have **Connect by address**, for servers that are not in the list:
+The left half of the last row of the saved servers is **Connect by address**, for servers that are not in the list:
 
 ```
 51.81.186.2:27014          → connects as ws:// (tick "Encrypted" for wss://)
