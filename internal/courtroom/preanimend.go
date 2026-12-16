@@ -8,7 +8,7 @@ const (
 	PreanimEndNone PreanimEndReason = iota
 	// PreanimEndFinished: the render side reported the last frame, the only healthy reason for a preanim with art.
 	PreanimEndFinished
-	// PreanimEndTimeout: PreanimTimeout expired while decoding, or duration plus preanimPlaybackSlack while playing.
+	// PreanimEndTimeout: the preanim timeout expired while decoding, or duration plus preanimPlaybackSlack while playing.
 	PreanimEndTimeout
 	// PreanimEndMissing: the preanim can never resolve (AO2 skips it synchronously, courtroom.cpp play_preanim).
 	PreanimEndMissing

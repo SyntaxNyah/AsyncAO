@@ -29,7 +29,6 @@ type Settings struct {
 	BgSlideshowSecs       int             `json:"bgSlideshowSecs"`
 	ForceCharNames        bool            `json:"forceCharNames"`
 	RandomEmote           bool            `json:"randomEmote"`
-	ClipSpritesToStage    bool            `json:"clipSpritesToStage"`
 	RightClickHideSprite  bool            `json:"rightClickHideSprite"`
 	DragLayout            bool            `json:"dragLayout"`
 	FollowEnabled         bool            `json:"followEnabled"`
@@ -63,7 +62,6 @@ type Settings struct {
 	// StyleInChatText sends Restyle and Text FX as hidden characters in the message on servers without MEX.
 	StyleInChatText        bool                 `json:"styleInChatText"`
 	HideCommandHints       bool                 `json:"hideCommandHints"`
-	AssetCharCase          uint8                `json:"assetCharCase,omitempty"`
 	ProxyModeVal           int                  `json:"proxyMode"`
 	ProxyURL               string               `json:"proxyUrl,omitempty"`
 	ProxyBypass            string               `json:"proxyBypass,omitempty"`
@@ -135,104 +133,93 @@ type Settings struct {
 	HoldPrevMaxAgeMsVal    int                  `json:"holdPrevMaxAgeMs,omitempty"`
 	HoldDebugTint          bool                 `json:"holdDebugTint,omitempty"`
 	HotkeysEnabled         bool                 `json:"hotkeysEnabled,omitempty"`
-	ShoutDurationMsVal     int                  `json:"shoutDurationMs,omitempty"`
-	PreanimTimeoutMsVal    int                  `json:"preanimTimeoutMs,omitempty"`
-	ICQueueCapVal          int                  `json:"icQueueCap,omitempty"`
 	ICLogDepthVal          int                  `json:"icLogDepth,omitempty"`
-	CatchUpLingerMsVal     int                  `json:"catchUpLingerMs,omitempty"`
 	DiskCacheBudgetMiBVal  int                  `json:"diskCacheBudgetMiB,omitempty"`
 	// CacheDirVal is the folder the player chose for the disk cache; "" is the system's cache folder.
-	CacheDirVal              string                       `json:"cacheDir,omitempty"`
-	NotFoundTTLSecVal        int                          `json:"notFoundTTLSec,omitempty"`
-	AdaptiveLatMultipleVal   int                          `json:"adaptiveLatMultiple,omitempty"`
-	SpriteDownscaleOff       bool                         `json:"spriteDownscaleOff,omitempty"`
-	FPSCapVal                int                          `json:"fpsCap,omitempty"`
-	IdleFPSVal               int                          `json:"idleFps,omitempty"`
-	UnfocusedFPSVal          int                          `json:"unfocusedFps,omitempty"`
-	InputGraceFramesVal      int                          `json:"inputGraceFrames,omitempty"`
-	DisableFrameLimiter      bool                         `json:"disableFrameLimiter,omitempty"`
-	MotionRedrawPerEvent     bool                         `json:"motionRedrawPerEvent"`
-	SpriteDownscalePctVal    int                          `json:"spriteDownscalePct,omitempty"`
-	AnimatedSpriteCapPxVal   int                          `json:"animatedSpriteCapPx,omitempty"`
-	TexBudgetMiBVal          int                          `json:"texBudgetMiB,omitempty"`
-	AnimatedBudgetMiBVal     int                          `json:"animatedBudgetMiB,omitempty"`
-	AnimDecodeConcurrencyVal int                          `json:"animDecodeConcurrency,omitempty"`
-	TexCompressionVal        int                          `json:"texCompression,omitempty"`
-	CrossfadeMsVal           int                          `json:"crossfadeMs,omitempty"`
-	MusicVolMode             bool                         `json:"musicVolMode,omitempty"`
-	MusicFlagsVal            int                          `json:"musicFlags"`
-	OpenTabs                 []OpenTab                    `json:"openTabs"`
-	ReduceMotionOn           bool                         `json:"reduceMotion"`
-	DisableEffects           bool                         `json:"disableEffects"`
-	FontCensus               bool                         `json:"fontCensus"`
-	ScreenEffects            bool                         `json:"screenEffects"`
-	WordDelete               bool                         `json:"wordDelete"`
-	RecordingsKeepAssets     bool                         `json:"recordingsKeepAssets"`
-	AdditiveText             bool                         `json:"additiveText"`
-	MusicDuckingOn           bool                         `json:"musicDucking"`
-	PerAreaScroll            bool                         `json:"perAreaScrollback"`
-	DetailedLog              bool                         `json:"detailedLog"`
-	AutoClipModcall          bool                         `json:"autoClipModcall"`
-	GroupChatButton          bool                         `json:"groupChatButton"`
-	CharChatbox              bool                         `json:"charChatbox"`
-	FontOverridePaths        string                       `json:"fontPaths"`
-	UserMacros               []MacroSpec                  `json:"macros,omitempty"`
-	CommandFavourites        []string                     `json:"commandFavourites,omitempty"`
-	ThemeRectOv              map[string]map[string][4]int `json:"themeRectOverrides,omitempty"`
-	ThemeRectRotations       map[string]map[string]uint8  `json:"themeRectRotations,omitempty"`
-	ClassicLayout            map[string][4]float64        `json:"classicLayout,omitempty"`
-	LayoutProfiles           map[string]LayoutProfile     `json:"layoutProfiles,omitempty"`
-	LayoutGridPx             int                          `json:"layoutGridPx,omitempty"`
-	ClassicAnchors           map[string]ClassicAnchor     `json:"classicAnchors,omitempty"`
-	ClassicRotations         map[string]uint8             `json:"classicRotations,omitempty"`
-	ThemeName                string                       `json:"themeName"`
-	ThemeDir                 string                       `json:"themeDir"`
-	SubthemeName             string                       `json:"subtheme"`
-	OOCName                  string                       `json:"oocName"`
-	ViewportPct              int                          `json:"viewportPercent"`
-	ChatScalePct             int                          `json:"chatScalePercent"`
-	ChatBoxPct               int                          `json:"chatBoxPercent"`
-	LogScalePct              int                          `json:"logScalePercent"`
-	InputHeightPct           int                          `json:"inputHeightPercent"`
-	UIScalePct               int                          `json:"uiScalePercent"`
-	WindowW                  int                          `json:"windowWidth"`
-	WindowH                  int                          `json:"windowHeight"`
-	WindowFull               bool                         `json:"windowFullscreen"`
-	MusicVol                 int                          `json:"musicVolume"`
-	SFXVol                   int                          `json:"sfxVolume"`
-	BlipVol                  int                          `json:"blipVolume"`
-	AlertVol                 int                          `json:"alertVolume"`
-	MasterVol                int                          `json:"masterVolume"`
-	MasterVolMuted           bool                         `json:"masterVolMuted"`
-	MusicVolMuted            bool                         `json:"musicVolMuted"`
-	SFXVolMuted              bool                         `json:"sfxVolMuted"`
-	BlipVolMuted             bool                         `json:"blipVolMuted"`
-	HoldClearOn              bool                         `json:"holdClearOn"`
-	HoldClearKey             string                       `json:"holdClearKey"`
-	HoldClearMs              int                          `json:"holdClearMs"`
-	ExtrasBg                 string                       `json:"extrasBg"`
-	ExtrasBg2                string                       `json:"extrasBg2"`
-	ExtrasBorder             string                       `json:"extrasBorder"`
-	ExtrasTitle              string                       `json:"extrasTitle"`
-	ExtrasText               string                       `json:"extrasText"`
-	ExtrasGradient           bool                         `json:"extrasGradient"`
-	AreaHighlightHex         string                       `json:"areaHighlightHex,omitempty"`
-	TextCrawlMs              int                          `json:"textCrawlMs"`
-	TextStayMs               int                          `json:"textStayMs"`
-	ChatRateLimitMs          int                          `json:"chatRateLimitMs"`
-	MasterListURL            string                       `json:"masterListUrl"`
-	Showname                 string                       `json:"showname"`
-	ShownamePresets          []string                     `json:"shownamePresets,omitempty"`
-	ShownameKeys             map[string]string            `json:"shownameKeys,omitempty"`
-	ICPhraseKeys             map[string]string            `json:"icPhraseKeys,omitempty"`
-	MutedSFX                 []string                     `json:"mutedSFX,omitempty"`
-	SfxFavorites             []string                     `json:"sfxFavorites,omitempty"`
-	ModReasonTemplates       []string                     `json:"modReasonTemplates,omitempty"`
-	ModDurations             []string                     `json:"modDurations,omitempty"`
-	BlipVols                 map[string]int               `json:"blipVolumes,omitempty"`
-	EmoteFavs                map[string][]int             `json:"emoteFavorites,omitempty"`
-	EmoteFavOnly             bool                         `json:"emoteFavOnly"`
-	EmoteFavStars            bool                         `json:"emoteFavStars"`
+	CacheDirVal          string                       `json:"cacheDir,omitempty"`
+	NotFoundTTLSecVal    int                          `json:"notFoundTTLSec,omitempty"`
+	FPSCapVal            int                          `json:"fpsCap,omitempty"`
+	IdleFPSVal           int                          `json:"idleFps,omitempty"`
+	UnfocusedFPSVal      int                          `json:"unfocusedFps,omitempty"`
+	InputGraceFramesVal  int                          `json:"inputGraceFrames,omitempty"`
+	DisableFrameLimiter  bool                         `json:"disableFrameLimiter,omitempty"`
+	MotionRedrawPerEvent bool                         `json:"motionRedrawPerEvent"`
+	TexBudgetMiBVal      int                          `json:"texBudgetMiB,omitempty"`
+	CrossfadeMsVal       int                          `json:"crossfadeMs,omitempty"`
+	MusicVolMode         bool                         `json:"musicVolMode,omitempty"`
+	MusicFlagsVal        int                          `json:"musicFlags"`
+	OpenTabs             []OpenTab                    `json:"openTabs"`
+	ReduceMotionOn       bool                         `json:"reduceMotion"`
+	DisableEffects       bool                         `json:"disableEffects"`
+	FontCensus           bool                         `json:"fontCensus"`
+	ScreenEffects        bool                         `json:"screenEffects"`
+	WordDelete           bool                         `json:"wordDelete"`
+	RecordingsKeepAssets bool                         `json:"recordingsKeepAssets"`
+	AdditiveText         bool                         `json:"additiveText"`
+	MusicDuckingOn       bool                         `json:"musicDucking"`
+	PerAreaScroll        bool                         `json:"perAreaScrollback"`
+	DetailedLog          bool                         `json:"detailedLog"`
+	AutoClipModcall      bool                         `json:"autoClipModcall"`
+	GroupChatButton      bool                         `json:"groupChatButton"`
+	CharChatbox          bool                         `json:"charChatbox"`
+	FontOverridePaths    string                       `json:"fontPaths"`
+	UserMacros           []MacroSpec                  `json:"macros,omitempty"`
+	CommandFavourites    []string                     `json:"commandFavourites,omitempty"`
+	ThemeRectOv          map[string]map[string][4]int `json:"themeRectOverrides,omitempty"`
+	ThemeRectRotations   map[string]map[string]uint8  `json:"themeRectRotations,omitempty"`
+	ClassicLayout        map[string][4]float64        `json:"classicLayout,omitempty"`
+	LayoutProfiles       map[string]LayoutProfile     `json:"layoutProfiles,omitempty"`
+	LayoutGridPx         int                          `json:"layoutGridPx,omitempty"`
+	ClassicAnchors       map[string]ClassicAnchor     `json:"classicAnchors,omitempty"`
+	ClassicRotations     map[string]uint8             `json:"classicRotations,omitempty"`
+	ThemeName            string                       `json:"themeName"`
+	ThemeDir             string                       `json:"themeDir"`
+	SubthemeName         string                       `json:"subtheme"`
+	OOCName              string                       `json:"oocName"`
+	ViewportPct          int                          `json:"viewportPercent"`
+	ChatScalePct         int                          `json:"chatScalePercent"`
+	ChatBoxPct           int                          `json:"chatBoxPercent"`
+	LogScalePct          int                          `json:"logScalePercent"`
+	InputHeightPct       int                          `json:"inputHeightPercent"`
+	UIScalePct           int                          `json:"uiScalePercent"`
+	WindowW              int                          `json:"windowWidth"`
+	WindowH              int                          `json:"windowHeight"`
+	WindowFull           bool                         `json:"windowFullscreen"`
+	MusicVol             int                          `json:"musicVolume"`
+	SFXVol               int                          `json:"sfxVolume"`
+	BlipVol              int                          `json:"blipVolume"`
+	AlertVol             int                          `json:"alertVolume"`
+	MasterVol            int                          `json:"masterVolume"`
+	MasterVolMuted       bool                         `json:"masterVolMuted"`
+	MusicVolMuted        bool                         `json:"musicVolMuted"`
+	SFXVolMuted          bool                         `json:"sfxVolMuted"`
+	BlipVolMuted         bool                         `json:"blipVolMuted"`
+	HoldClearOn          bool                         `json:"holdClearOn"`
+	HoldClearKey         string                       `json:"holdClearKey"`
+	HoldClearMs          int                          `json:"holdClearMs"`
+	ExtrasBg             string                       `json:"extrasBg"`
+	ExtrasBg2            string                       `json:"extrasBg2"`
+	ExtrasBorder         string                       `json:"extrasBorder"`
+	ExtrasTitle          string                       `json:"extrasTitle"`
+	ExtrasText           string                       `json:"extrasText"`
+	ExtrasGradient       bool                         `json:"extrasGradient"`
+	AreaHighlightHex     string                       `json:"areaHighlightHex,omitempty"`
+	TextCrawlMs          int                          `json:"textCrawlMs"`
+	TextStayMs           int                          `json:"textStayMs"`
+	ChatRateLimitMs      int                          `json:"chatRateLimitMs"`
+	MasterListURL        string                       `json:"masterListUrl"`
+	Showname             string                       `json:"showname"`
+	ShownamePresets      []string                     `json:"shownamePresets,omitempty"`
+	ShownameKeys         map[string]string            `json:"shownameKeys,omitempty"`
+	ICPhraseKeys         map[string]string            `json:"icPhraseKeys,omitempty"`
+	MutedSFX             []string                     `json:"mutedSFX,omitempty"`
+	SfxFavorites         []string                     `json:"sfxFavorites,omitempty"`
+	ModReasonTemplates   []string                     `json:"modReasonTemplates,omitempty"`
+	ModDurations         []string                     `json:"modDurations,omitempty"`
+	BlipVols             map[string]int               `json:"blipVolumes,omitempty"`
+	EmoteFavs            map[string][]int             `json:"emoteFavorites,omitempty"`
+	EmoteFavOnly         bool                         `json:"emoteFavOnly"`
+	EmoteFavStars        bool                         `json:"emoteFavStars"`
 	// LocalAssetsEnabled is "Stream from the web" switched off; LocalAssetsLayered is "Use my folders and packs".
 	// The packages folder has its own switch, PackagesOff, so the three are independent.
 	LocalAssetsEnabled bool `json:"localAssetsEnabled"`
@@ -358,7 +345,6 @@ func (p *AssetPreferences) Update(f func(*Settings)) {
 func clampSettingsStrictPhase(s *Settings) {
 	s.BreathAmount = value.ClampSet(s.BreathAmount, 1, percentMax)
 	s.BreathRate = value.ClampSet(s.BreathRate, 1, percentMax)
-	s.CatchUpLingerMsVal = value.ClampSet(s.CatchUpLingerMsVal, 0, CatchUpLingerMaxMs)
 	s.SpotlightStrength = value.ClampSet(s.SpotlightStrength, minSpotlightStrength, maxSpotlightStrength)
 	s.SpriteWaitMsVal = value.ClampSet(s.SpriteWaitMsVal, SpriteWaitMinMs, SpriteWaitMaxMs)
 	s.OOCScalePct = value.ClampSet(s.OOCScalePct, MinLogScalePercent, MaxLogScalePercent)
@@ -370,20 +356,13 @@ func clampSettingsStrictPhase(s *Settings) {
 
 	// sentinel clamps (0 = unset, kept as-is)
 	s.TexBudgetMiBVal = value.ClampSet(s.TexBudgetMiBVal, TexBudgetMinMiB, TexBudgetMaxMiB)
-	s.AnimatedBudgetMiBVal = value.ClampSet(s.AnimatedBudgetMiBVal, AnimatedBudgetMinMiB, AnimatedBudgetMaxMiB)
-	s.AdaptiveLatMultipleVal = value.ClampSet(s.AdaptiveLatMultipleVal, AdaptiveLatMultipleMin, AdaptiveLatMultipleMax)
-	s.AnimDecodeConcurrencyVal = value.ClampSet(s.AnimDecodeConcurrencyVal, AnimDecodeConcurrencyMin, AnimDecodeConcurrencyMax)
 	s.CrossfadeMsVal = value.ClampSet(s.CrossfadeMsVal, CrossfadeMinMs, CrossfadeMaxMs)
 	s.DiskCacheBudgetMiBVal = value.ClampSet(s.DiskCacheBudgetMiBVal, DiskCacheBudgetMinMiB, DiskCacheBudgetMaxMiB)
 	if s.CacheDirVal = strings.TrimSpace(s.CacheDirVal); s.CacheDirVal != "" {
 		s.CacheDirVal = filepath.Clean(s.CacheDirVal)
 	}
 	s.HoldPrevMaxAgeMsVal = value.ClampSet(s.HoldPrevMaxAgeMsVal, HoldPrevMaxAgeMinMs, HoldPrevMaxAgeMaxMs)
-	s.ICQueueCapVal = value.ClampSet(s.ICQueueCapVal, ICQueueCapMin, ICQueueCapMax)
 	s.NotFoundTTLSecVal = value.ClampSet(s.NotFoundTTLSecVal, NotFoundTTLMinSec, NotFoundTTLMaxSec)
-	s.PreanimTimeoutMsVal = value.ClampSet(s.PreanimTimeoutMsVal, PreanimTimeoutMinMs, PreanimTimeoutMaxMs)
-	s.ShoutDurationMsVal = value.ClampSet(s.ShoutDurationMsVal, ShoutDurationMinMs, ShoutDurationMaxMs)
-	s.SpriteDownscalePctVal = value.ClampSet(s.SpriteDownscalePctVal, SpriteDownscaleMinPct, SpriteDownscaleMaxPct)
 
 	// Guarded so 0 stays 0 and the getter resolves the default.
 	s.FPSCapVal = normalizeFPSPref(s.FPSCapVal, FPSCapMin, FPSCapMax)

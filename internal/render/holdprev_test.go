@@ -319,10 +319,9 @@ func TestHoldMaxAgeAndTint(t *testing.T) {
 	}
 }
 
-// TestSpriteMaskClipsToStage pins the viewport sprite mask (default ON): a sprite
+// TestSpriteMaskClipsToStage pins the viewport sprite mask: a sprite
 // that extends past the stage (a big offset, or here just a sprite wider than the
-// stage) is clipped to the stage rect when the mask is on, and spills past it when
-// off. Also pins 0-alloc with the mask engaged.
+// stage) is clipped to the stage rect. Also pins 0-alloc with the mask engaged.
 func TestSpriteMaskClipsToStage(t *testing.T) {
 	ren, cleanup := newHeadlessRenderer(t)
 	defer cleanup()
@@ -365,11 +364,6 @@ func TestSpriteMaskClipsToStage(t *testing.T) {
 		return img.RGBAAt(outsideX, y).R > 0 // sprite pixels to the LEFT of the stage?
 	}
 
-	vp.SetClipSprites(false)
-	if !spillsPastStage() {
-		t.Fatal("mask OFF: the wide sprite should spill past the stage (setup check)")
-	}
-	vp.SetClipSprites(true)
 	if spillsPastStage() {
 		t.Error("the sprite mask did not clip an overflowing sprite to the stage")
 	}

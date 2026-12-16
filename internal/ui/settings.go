@@ -21,8 +21,8 @@ type settingsState struct {
 	statusLine string
 	// fpsBufs backs the active, idle and unfocused rows' number entries; reseeded while unfocused, applied on Enter.
 	fpsBufs [3]string
-	// memBufs backs the number fields of the memory and scale slider rows; reseeded while unfocused, applied on Enter.
-	memBufs [5]string
+	// texBudgetBuf backs the "Memory for art" number field; reseeded while unfocused, applied on Enter.
+	texBudgetBuf string
 	// logDepthBuf backs the "IC log depth" number entry; reseeded while unfocused, applied on Enter.
 	logDepthBuf string
 	tab         int                    // active settings tab (index into settingsTabNames)
@@ -336,9 +336,9 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"clear settings", "clear data", "defaults",
 	},
 	tabPowerUser: {
-		// Character-folder casing, Proxy, and the render and GPU knobs.
+		// Message sequencing, shouts, crossfade, Proxy and the diagnostics panel.
 		"power user", "advanced", "expert",
-		"casing", "capital", "capitalize", "capitalise", "uppercase", "lowercase", "character folder", "folder case",
+		"message sequencing", "loading mode", "sprite wait", "loading", "crossfade", "shouts", "diagnostics", "debug",
 		// Someone looking for this usually cannot connect, so include the terms they might type.
 		"proxy", "vpn", "tunnel", "corporate network", "work network",
 		"system proxy", "no proxy", "bypass",

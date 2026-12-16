@@ -1673,12 +1673,68 @@ func TestShoutNukesQueueAndPlaysFirst(t *testing.T) {
 		t.Errorf("shout sfx = %v", audio.shouts)
 	}
 
-	room.Update(DefaultShoutDuration)
+	room.Update(shoutDuration)
 	if room.Phase() != PhaseTalking {
 		t.Errorf("post-shout phase = %v, want talking", room.Phase())
 	}
 	if room.Scene.ShoutBase != "" {
 		t.Error("shout bubble must clear after the shout phase")
+	}
+}
+
+// TestCanonicalMessageTimings pins the fixed ceremony timings: a shout bubble holds the
+// stage 724 ms, a preanim with no length report falls back at 2500 ms, and the IC backlog
+// queue keeps 64 messages.
+func TestCanonicalMessageTimings(t *testing.T) {
+	const (
+		shoutSpan  = 724 * time.Millisecond
+		preanimCap = 2500 * time.Millisecond
+		queueCap   = 64
+	)
+
+	// Shout bubble: still on stage just before the canonical span, gone once it passes.
+	shoutRoom, shoutSess, _, _ := newCourtroomRig(t)
+	setupReadySession(t, shoutSess)
+	shout := pairedMS(t, shoutSess, "OBJECTION!")
+	shout.Objection = protocol.ShoutObjection
+	shoutRoom.HandleEvent(Event{Kind: EventMessage, Message: shout})
+	if shoutRoom.Phase() != PhaseShout {
+		t.Fatalf("shout phase = %v, want shout", shoutRoom.Phase())
+	}
+	shoutRoom.Update(shoutSpan - time.Millisecond)
+	if shoutRoom.Phase() != PhaseShout {
+		t.Errorf("the shout bubble ended before the canonical %v", shoutSpan)
+	}
+	shoutRoom.Update(2 * time.Millisecond)
+	if shoutRoom.Phase() == PhaseShout {
+		t.Errorf("the shout bubble still holds the stage after the canonical %v", shoutSpan)
+	}
+
+	// Preanim fallback: no duration report, so the canonical cap releases the text.
+	preRoom, preSess, _, _ := newCourtroomRig(t)
+	setupReadySession(t, preSess)
+	preRoom.HandleEvent(Event{Kind: EventMessage, Message: preanimMsg(t, preSess, "Still decoding")})
+	if preRoom.Phase() != PhasePreanim {
+		t.Fatalf("preanim phase = %v, want preanim", preRoom.Phase())
+	}
+	preRoom.Update(preanimCap - time.Millisecond)
+	if preRoom.Phase() != PhasePreanim {
+		t.Errorf("the preanim fallback fired before the canonical %v", preanimCap)
+	}
+	preRoom.Update(2 * time.Millisecond)
+	if preRoom.Phase() != PhaseTalking {
+		t.Errorf("phase after the canonical %v cap = %v, want talking", preanimCap, preRoom.Phase())
+	}
+
+	// Queue: one playing, then a flood past the cap; the backlog stays at the canonical depth.
+	qRoom, qSess, _, _ := newCourtroomRig(t)
+	setupReadySession(t, qSess)
+	qRoom.HandleEvent(Event{Kind: EventMessage, Message: pairedMS(t, qSess, "first")})
+	for i := 0; i < queueCap+20; i++ {
+		qRoom.HandleEvent(Event{Kind: EventMessage, Message: pairedMS(t, qSess, "flood")})
+	}
+	if got := qRoom.QueueLen(); got != queueCap {
+		t.Errorf("queue depth = %d, want the canonical %d", got, queueCap)
 	}
 }
 
@@ -1832,7 +1888,7 @@ func TestMissingPreanimSkipsInsteadOfTimeout(t *testing.T) {
 	room.NotifyAssetMissing(pre)
 	room.Update(time.Millisecond)
 	if room.Phase() != PhaseTalking {
-		t.Errorf("phase after the miss = %v, want talking well before the %v timeout", room.Phase(), room.PreanimTimeout)
+		t.Errorf("phase after the miss = %v, want talking well before the %v timeout", room.Phase(), preanimTimeout)
 	}
 	if room.Scene.Speaker.PlayOnce {
 		t.Error("one-shot flag must clear when the preanim is skipped")
@@ -1995,9 +2051,9 @@ func TestLongPreanimNotCutByTimeout(t *testing.T) {
 	}
 
 	room.notifyPreanimStarted(5 * time.Second) // the render is playing a 5 s decoded preanim
-	room.Update(DefaultPreanimTimeout + 500*time.Millisecond)
+	room.Update(preanimTimeout + 500*time.Millisecond)
 	if room.Phase() != PhasePreanim {
-		t.Fatalf("preanim cut at the %v default timeout despite a 5 s reported duration (phase = %v)", DefaultPreanimTimeout, room.Phase())
+		t.Fatalf("preanim cut at the %v default timeout despite a 5 s reported duration (phase = %v)", preanimTimeout, room.Phase())
 	}
 
 	room.notifyPreanimDone()
@@ -2019,7 +2075,7 @@ func TestPreanimTimeoutFallback(t *testing.T) {
 		t.Fatalf("phase = %v, want preanim", room.Phase())
 	}
 
-	room.Update(DefaultPreanimTimeout + time.Millisecond) // no report, no done: the fallback fires
+	room.Update(preanimTimeout + time.Millisecond) // no report, no done: the fallback fires
 	if room.Phase() != PhaseTalking {
 		t.Errorf("phase after the fallback timeout = %v, want talking", room.Phase())
 	}
@@ -2155,7 +2211,7 @@ func TestImmediatePreanimBounded(t *testing.T) {
 	if !room.Scene.Speaker.PlayOnce {
 		t.Fatalf("precondition: the immediate preanim should be playing")
 	}
-	room.Update(DefaultPreanimTimeout + 100*time.Millisecond) // no done report ever
+	room.Update(preanimTimeout + 100*time.Millisecond) // no done report ever
 	if room.Scene.Speaker.PlayOnce {
 		t.Error("an immediate preanim that never reports done must be bounded, not park the sprite forever")
 	}
@@ -2165,7 +2221,7 @@ func TestImmediatePreanimBounded(t *testing.T) {
 	room2.HandleEvent(Event{Kind: EventMessage, Message: immediatePreanimMsg("hi")})
 	room2.notifyPreanimStarted(5 * time.Second) // render reports a 5 s decoded preanim
 	room2.Typewriter.SkipToEnd()
-	room2.Update(DefaultPreanimTimeout + 500*time.Millisecond) // past the plain bound
+	room2.Update(preanimTimeout + 500*time.Millisecond) // past the plain bound
 	if !room2.Scene.Speaker.PlayOnce {
 		t.Errorf("a 5 s decoded immediate preanim was cut at the plain timeout")
 	}
@@ -2308,7 +2364,7 @@ func TestMissingPreanimLearnedDuringShoutSkipsPhase(t *testing.T) {
 	}
 
 	room.NotifyAssetMissing(room.Scene.Speaker.PreanimBase) // the 404 lands mid-bubble
-	room.Update(room.ShoutDuration + time.Millisecond)      // bubble ends
+	room.Update(shoutDuration + time.Millisecond)           // bubble ends
 	if room.Phase() != PhaseTalking {
 		t.Errorf("phase after shout = %v, want talking (PhasePreanim skipped)", room.Phase())
 	}

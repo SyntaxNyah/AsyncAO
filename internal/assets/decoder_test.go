@@ -592,6 +592,89 @@ func TestDecoderThumbnailsFixedCellTypes(t *testing.T) {
 	exact.Release()
 }
 
+// TestDecoderSpriteCapDownscalesToHeight pins the decode-time downscale: art taller than
+// the cap comes out with that height and its aspect kept, art within it stays native, and
+// a zero cap leaves everything native.
+func TestDecoderSpriteCapDownscalesToHeight(t *testing.T) {
+	decode := func(pool *Decoder, data []byte) *Decoded {
+		t.Helper()
+		var out *Decoded
+		pool.Decode(DecodeRequest{
+			URL: "x", Data: data, Type: AssetTypeCharSprite, PlayAnimations: false,
+			OnDone: func(_ string, d *Decoded, err error) {
+				if err != nil {
+					t.Fatalf("decode failed: %v", err)
+				}
+				out = d
+			},
+		})
+		return out
+	}
+
+	pool := NewDecoder()
+	pool.SetSpriteCap(120)
+	capped := decode(pool, encodePNG(t, 240, 200, color.RGBA{R: 1, G: 2, B: 3, A: 255}))
+	if capped.Height != 120 || capped.Width != 240*120/200 {
+		t.Errorf("capped sprite = %dx%d, want %dx120 (height-bound, aspect kept)", capped.Width, capped.Height, 240*120/200)
+	}
+	capped.Release()
+
+	small := decode(pool, encodePNG(t, 60, 50, color.White))
+	if small.Width != 60 || small.Height != 50 {
+		t.Errorf("sprite within the cap = %dx%d, want native 60x50", small.Width, small.Height)
+	}
+	small.Release()
+
+	pool.SetSpriteCap(0)
+	native := decode(pool, encodePNG(t, 240, 200, color.White))
+	if native.Width != 240 || native.Height != 200 {
+		t.Errorf("uncapped sprite = %dx%d, want native 240x200", native.Width, native.Height)
+	}
+	native.Release()
+}
+
+// TestDecoderCompressesToDXT5WhenEnabled pins the texture compression: with DXT5 on, a 4-aligned
+// sprite comes out compressed and its raw frames are released; off, it keeps raw RGBA.
+func TestDecoderCompressesToDXT5WhenEnabled(t *testing.T) {
+	const w, h = 16, 16
+	data := encodePNG(t, w, h, color.RGBA{R: 10, G: 20, B: 30, A: 255})
+	decode := func(pool *Decoder) *Decoded {
+		t.Helper()
+		var out *Decoded
+		pool.Decode(DecodeRequest{
+			URL: "x", Data: data, Type: AssetTypeCharSprite, PlayAnimations: false,
+			OnDone: func(_ string, d *Decoded, err error) {
+				if err != nil {
+					t.Fatalf("decode failed: %v", err)
+				}
+				out = d
+			},
+		})
+		return out
+	}
+
+	on := NewDecoder()
+	on.SetDXT5Compression(true)
+	comp := decode(on)
+	if comp.DXTFormat != DXT5FourCC || len(comp.Compressed) != 1 {
+		t.Fatalf("with DXT5 on: DXTFormat=%#x Compressed=%d, want DXT5 and 1 frame", comp.DXTFormat, len(comp.Compressed))
+	}
+	if comp.Frames != nil {
+		t.Error("raw frames must be released once compressed")
+	}
+	if want := int64((w / 4) * (h / 4) * 16); comp.PixelBytes() != want {
+		t.Errorf("PixelBytes = %d, want the DXT5 size %d", comp.PixelBytes(), want)
+	}
+	comp.Release()
+
+	off := NewDecoder()
+	raw := decode(off)
+	if raw.DXTFormat != 0 || raw.Compressed != nil || len(raw.Frames) != 1 {
+		t.Fatalf("with DXT5 off: DXTFormat=%#x Compressed=%v frames=%d, want raw RGBA", raw.DXTFormat, raw.Compressed, len(raw.Frames))
+	}
+	raw.Release()
+}
+
 // TestDownscaleKeepsSourceFrames pins that resizing an animation preserves its
 // SOURCE frame space.
 //

@@ -63,29 +63,11 @@ func prefJSONTags(t reflect.Type) map[string]bool {
 	return out
 }
 
-// TestAssetCharCasingRoundTrips proves the character-folder casing setting saves and
-// loads back (a field that saves but reverts to lowercase on launch would silently 404
-// every character on a capitalised-folder server for anyone who set it and restarted).
-func TestAssetCharCasingRoundTrips(t *testing.T) {
-	path := tempPrefsPath(t)
-	p := loadPrefs(t, path)
-	if got := p.Load().AssetCharCase; got != 0 {
-		t.Fatalf("default casing = %d, want 0 (lowercase — the safe default)", got)
-	}
-	p.SetAssetCharCasing(2) // title case
-	if err := p.SaveNow(); err != nil {
-		t.Fatal(err)
-	}
-	if got := loadPrefs(t, path).Load().AssetCharCase; got != 2 {
-		t.Errorf("casing after reload = %d, want 2 — it saved but did not load back", got)
-	}
-}
-
 // TestSubthemeRoundTripsAndIsSanitizedOnBothSides is the v1.90.0 W2 pref. It
-// gets the same round-trip proof every new preference owes (the assetCharCase
-// class above), plus one this preference owes on its own: the value is joined
-// onto a filesystem path, and the file it comes from is hand-editable, so a
-// separator or a ".." must not survive EITHER the setter or the loader.
+// gets the round-trip proof every new preference owes, plus one this preference
+// owes on its own: the value is joined onto a filesystem path, and the file it
+// comes from is hand-editable, so a separator or a ".." must not survive EITHER
+// the setter or the loader.
 func TestSubthemeRoundTripsAndIsSanitizedOnBothSides(t *testing.T) {
 	path := tempPrefsPath(t)
 	p := loadPrefs(t, path)
@@ -291,30 +273,9 @@ func TestProxyModeClampsGarbage(t *testing.T) {
 	}
 }
 
-// TestAssetCharCasingClampsGarbage: the value indexes a mode table, and the one
-// way an out-of-range number can enter is a hand-edited preferences file. Out of
-// range falls back to lowercase, matching URLBuilder.WithCharCase's own answer to
-// a mode it does not recognise.
-func TestAssetCharCasingClampsGarbage(t *testing.T) {
-	path := tempPrefsPath(t)
-	p := loadPrefs(t, path)
-	p.SetAssetCharCasing(AssetCharCaseMax + 7)
-	if got := p.Load().AssetCharCase; got != 0 {
-		t.Errorf("setter accepted an out-of-range mode: got %d, want the lowercase fallback", got)
-	}
-	// ...and the same on the way in, because the setter is not the only door.
-	p.SetAssetCharCasing(AssetCharCaseMax)
-	if err := p.SaveNow(); err != nil {
-		t.Fatal(err)
-	}
-	if got := loadPrefs(t, path).Load().AssetCharCase; got != AssetCharCaseMax {
-		t.Errorf("the highest VALID mode must survive a reload: got %d, want %d", got, AssetCharCaseMax)
-	}
-}
-
 // TestShoutBypassQueueRoundTrips proves the shout-bypass toggle saves AND loads
-// back (the assetCharCase class: a field that joins the in-memory struct without
-// its DTO twin + load-overlay line silently reverts on launch).
+// back (a field that joins the in-memory struct without its DTO twin + load-overlay
+// line silently reverts on launch).
 func TestShoutBypassQueueRoundTrips(t *testing.T) {
 	path := tempPrefsPath(t)
 	p := loadPrefs(t, path)

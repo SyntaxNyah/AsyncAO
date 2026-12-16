@@ -344,9 +344,6 @@ type Viewport struct {
 	// soloStage is true while one character is on stage; only then may hold-previous show a different character.
 	soloStage bool
 
-	// clipSprites masks character sprites to the stage so a big offset can't spill over the chatbox or log.
-	clipSprites bool
-
 	// holdMaxAge caps hold-previous (0 = forever), and tintHeld washes stand-in sprites amber for diagnostics.
 	holdMaxAge time.Duration
 	tintHeld   bool
@@ -845,7 +842,7 @@ func (v *Viewport) Render(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
 	// layer = behind: stackUnder(ui_vp_player_char) (courtroom.cpp:3218-3222), under every sprite.
 	v.drawOverlayInStage(ren, sc, vp, stage, scene.OverlayLayerBehind)
 	// Clip sprites to the original stage, only when no clip is active, so the reflection's own clip isn't overwritten.
-	spriteClip := v.clipSprites && !ren.IsClipEnabled()
+	spriteClip := !ren.IsClipEnabled()
 	if spriteClip {
 		v.maskClip = stage
 		_ = ren.SetClipRect(&v.maskClip)
@@ -1201,9 +1198,6 @@ func (v *Viewport) drawBackgroundDoF(ren *sdl.Renderer, sc *scene.Scene, anim *a
 
 // SetSpriteLoadMode picks what a character layer draws while its new sprite loads.
 func (v *Viewport) SetSpriteLoadMode(mode int) { v.spriteLoadMode = mode }
-
-// SetClipSprites toggles confining character sprites to the stage.
-func (v *Viewport) SetClipSprites(on bool) { v.clipSprites = on }
 
 func (v *Viewport) SetHoldMaxAge(d time.Duration) { v.holdMaxAge = d }
 

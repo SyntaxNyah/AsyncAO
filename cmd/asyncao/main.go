@@ -139,10 +139,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 
 	// The 404 TTL is set at construction, so changing it needs a restart.
 	client := network.NewClientNotFoundTTL(time.Duration(prefs.Load().NotFoundTTLSecVal)*time.Second, sockets)
-	client.SetAdaptiveLatencyMultiple(prefs.Load().AdaptiveLatMultipleVal)
 	decoder := assets.NewDecoder()
-	decoder.SetAnimatedBudgetMiB(prefs.Load().AnimatedBudgetMiB())
-	decoder.SetAnimatedDecodeConcurrency(prefs.Load().AnimDecodeConcurrency())
 
 	// --- SDL (render thread = this thread, forever) ---
 	// Packet arrivals and finished decodes push this event to wake a parked loop.
@@ -189,9 +186,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			if spriteCapBase < minSpriteCapPx {
 				spriteCapBase = int(db.H) // tiny display: keep full height, don't over-shrink
 			}
-			// config.EffectiveSpriteCap applies the user's downscale override to this base.
-			decoder.SetSpriteCap(config.EffectiveSpriteCap(spriteCapBase, prefs.Load().SpriteDownscaleOff, prefs.Load().SpriteDownscalePctVal))
-			decoder.SetAnimatedSpriteCap(prefs.Load().AnimatedSpriteCapPxVal)
+			decoder.SetSpriteCap(spriteCapBase)
 		}
 	}
 
@@ -222,22 +217,10 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	defer partialFrame.Release()
 	// SDL defaults to no blending, which draws every alpha fill opaque.
 	_ = ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
-
-	// Only compress to formats this renderer can upload; the software fallback cannot.
-	texCompressMode := assets.CompressOff
-	if mode := prefs.TexCompression(); mode != config.TexCompressOff {
-		if info, err := ren.GetInfo(); err == nil {
-			dxt5 := slices.Contains(info.TextureFormats, assets.DXT5FourCC)
-			dxt1 := slices.Contains(info.TextureFormats, assets.DXT1FourCC)
-			switch {
-			case mode == config.TexCompressDXT5 && dxt5:
-				texCompressMode = assets.CompressDXT5
-			case mode == config.TexCompressDXT1 && dxt1:
-				texCompressMode = assets.CompressDXT1
-			}
-		}
+	// DXT5 is used whenever the renderer can upload that format; SDL's software renderer cannot, and stays raw RGBA.
+	if info, ierr := ren.GetInfo(); ierr == nil && slices.Contains(info.TextureFormats, assets.DXT5FourCC) {
+		decoder.SetDXT5Compression(true)
 	}
-	decoder.SetTextureCompression(texCompressMode)
 
 	// Applied at restart.
 	store, err := render.NewTextureStoreBudget(ren, int64(prefs.Load().TexBudgetMiB())<<20)
@@ -349,7 +332,6 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	}
 	pump := render.NewPump(store, results, cached, folders, app.IsLiveBase)
 	app.SetPump(pump)
-	app.SetSpriteCapBase(spriteCapBase)     // the Settings downscale sliders re-derive the cap from this live
 	uiCtx.SetDeviceScaleFactor(retinaScale) // macOS Retina: device pixel scale for text raster only (no-op off macOS)
 
 	// Auto UI scale combines display DPI and window size, floored at 100% so a bad reading never shrinks the UI.

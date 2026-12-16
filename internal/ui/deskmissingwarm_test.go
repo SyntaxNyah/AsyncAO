@@ -59,9 +59,9 @@ func TestWarmKeeperSkipsAConclusivelyMissingDesk(t *testing.T) {
 // by the URLBuilder like every other asset of the same character. It used to be
 // hand-built from Origin()+"characters/"+strings.ToLower(name), which bypassed
 // all three of the seam's jobs: the nested identity (2026-08-09 field report),
-// the casing power-user setting (char.ini 404'd outright on a capitalised-folder
-// server), and per-segment escaping (a spaced name was keyed unescaped, so the
-// char.ini cache key did not match the folder its sprites used).
+// the character folder the sprites use, and per-segment escaping (a spaced name
+// was keyed unescaped, so the char.ini cache key did not match the folder its
+// sprites used).
 func TestCharINIURLGoesThroughTheCharacterFolderSeam(t *testing.T) {
 	const origin = "https://cdn/base/"
 	a := testTabApp(t)
@@ -79,10 +79,5 @@ func TestCharINIURLGoesThroughTheCharacterFolderSeam(t *testing.T) {
 		if folder := a.activeState().urls.CharFolder(name); !strings.HasPrefix(a.charINIURL(name), folder) {
 			t.Errorf("%q: char.ini %q is not under the character folder %q", name, a.charINIURL(name), folder)
 		}
-	}
-
-	a.activeState().urls = courtroom.NewURLBuilder(origin).WithCharCase(courtroom.CharCaseTitle)
-	if got, want := a.charINIURL("phoenix wright"), origin+"characters/Phoenix%20Wright/char.ini"; got != want {
-		t.Errorf("title-case server: charINIURL = %q, want %q", got, want)
 	}
 }

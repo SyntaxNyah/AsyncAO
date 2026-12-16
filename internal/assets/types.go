@@ -91,7 +91,7 @@ type Decoded struct {
 	Width, Height int
 	// File is the file the frames were decoded from, which may be a fallback name of the asset.
 	File string
-	// Compressed holds DXT payloads parallel to Frames, nil when off; when set, Frames has been released.
+	// Compressed holds DXT5 payloads parallel to Frames, nil when none; when set, Frames has been released.
 	Compressed [][]byte
 	// DXTFormat is the FOURCC of Compressed (0 = raw RGBA).
 	DXTFormat uint32
@@ -99,7 +99,7 @@ type Decoded struct {
 	Opaque bool
 }
 
-// PixelBytes returns the payload size the T1 budget accounts for: w*h*4 per frame, or the DXT size when compressed.
+// PixelBytes returns the payload size the T1 budget accounts for: the DXT5 bytes when compressed, else w*h*4 per frame.
 func (d *Decoded) PixelBytes() int64 {
 	var total int64
 	if d.DXTFormat != 0 && len(d.Compressed) > 0 {

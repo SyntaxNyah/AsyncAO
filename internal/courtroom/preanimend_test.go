@@ -44,7 +44,7 @@ func TestEveryPreanimEndPathNamesItself(t *testing.T) {
 		setupReadySession(t, sess)
 		room.HandleEvent(Event{Kind: EventMessage, Message: preanimMsg(t, sess, "hi")})
 		mustPhase(t, room, PhasePreanim)
-		room.Update(DefaultPreanimTimeout + time.Millisecond)
+		room.Update(preanimTimeout + time.Millisecond)
 		wantReason(t, room, PreanimEndTimeout)
 	})
 
@@ -139,7 +139,7 @@ func TestStalePreanimDoneFromASharedViewportIsIgnored(t *testing.T) {
 	if room.Phase() != PhasePreanim || !room.Scene.Speaker.PlayOnce {
 		t.Fatalf("stale report skipped the preanim outright: phase=%v playOnce=%v", room.Phase(), room.Scene.Speaker.PlayOnce)
 	}
-	room.Update(DefaultPreanimTimeout / 2)
+	room.Update(preanimTimeout / 2)
 	if room.Phase() != PhasePreanim {
 		t.Fatalf("stale report cut the preanim short: phase=%v", room.Phase())
 	}

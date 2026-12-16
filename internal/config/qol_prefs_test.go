@@ -1573,28 +1573,6 @@ func TestResetPowerUser(t *testing.T) {
 
 	})
 
-	p.Update(func(sn *Settings) { sn.ShoutDurationMsVal = 1000 })
-	p.Update(func(sn *Settings) { sn.PreanimTimeoutMsVal = 5000 })
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			ICQueueCapVal =
-
-			128
-
-	})
-
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			CatchUpLingerMsVal =
-
-			250
-
-	})
-
 	p.Update(func(
 		sn *Settings) {
 
@@ -1602,28 +1580,6 @@ func TestResetPowerUser(t *testing.T) {
 			NotFoundTTLSecVal =
 
 			60
-
-	})
-
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			AdaptiveLatMultipleVal =
-
-			4
-
-	})
-
-	p.Update(func(sn *Settings) { sn.SpriteDownscaleOff = true })
-	p.Update(func(sn *Settings) { sn.SpriteDownscalePctVal = 150 })
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			AnimatedSpriteCapPxVal =
-
-			480
 
 	})
 
@@ -1680,21 +1636,9 @@ func TestResetPowerUser(t *testing.T) {
 
 	})
 
-	// per-event motion redraw — must revert to its default (ON) on nuke
-	p.Update(func(
-		sn *Settings) {
-
-		sn.
-			ClipSpritesToStage =
-
-			false
-
-	})
-
 	p.Update(func(sn *Settings) { sn.ProxyModeVal = ProxyModeManual })
 	p.SetProxyURL("http://proxy.example:8080")
 	p.Update(func(sn *Settings) { sn.ProxyBypass = "lan.test" })
-	p.SetAssetCharCasing(2)
 	p.AddModDuration("45m") // user data — must SURVIVE the nuke
 
 	p.ResetPowerUser()
@@ -1702,9 +1646,6 @@ func TestResetPowerUser(t *testing.T) {
 	// The nuke returns to shipped defaults, which follow the machine's setting.
 	if p.Load().ProxyModeVal != ProxyModeSystem || p.Load().ProxyURL != "" || p.Load().ProxyBypass != "" {
 		t.Errorf("nuke left proxy mode=%d url=%q bypass=%q, want the system default and no manual settings", p.Load().ProxyModeVal, p.Load().ProxyURL, p.Load().ProxyBypass)
-	}
-	if p.Load().AssetCharCase != 0 {
-		t.Errorf("nuke left character-folder casing at %d, want lowercase", p.Load().AssetCharCase)
 	}
 	if p.Load().SpriteLoadModeVal != SpriteLoadDefault || p.Load().SpriteWaitMs() != SpriteWaitDefaultMs ||
 		p.Load().SpriteWaitPair || p.Load().SpriteWaitPreanim {
@@ -1719,17 +1660,8 @@ func TestResetPowerUser(t *testing.T) {
 	if p.Load().HotkeysEnabled {
 		t.Error("nuke must reset the hotkeys opt-in to its default OFF")
 	}
-	if p.Load().ShoutDurationMsVal != 0 || p.Load().PreanimTimeoutMsVal != 0 || p.Load().ICQueueCapVal != 0 || p.Load().CatchUpLingerMsVal != 0 {
-		t.Error("nuke must reset the core timings + queue knobs to their defaults")
-	}
-	if !p.Load().ClipSpritesToStage {
-		t.Error("nuke must restore the sprite mask to its default ON")
-	}
-	if p.Load().NotFoundTTLSecVal != 0 || p.Load().AdaptiveLatMultipleVal != 0 {
-		t.Error("nuke must reset the network knobs to their 0 = default sentinels")
-	}
-	if p.Load().SpriteDownscaleOff || p.Load().SpriteDownscalePctVal != 0 || p.Load().AnimatedSpriteCapPxVal != 0 || p.Load().TexBudgetMiB() != TexBudgetDefaultMiB {
-		t.Error("nuke must reset the downscale + texture-budget knobs")
+	if p.Load().NotFoundTTLSecVal != 0 || p.Load().TexBudgetMiB() != TexBudgetDefaultMiB {
+		t.Error("nuke must reset the 404 TTL and the texture-budget knobs")
 	}
 	if p.Load().CrossfadeMsVal != 0 {
 		t.Error("nuke must reset the crossfade to off")

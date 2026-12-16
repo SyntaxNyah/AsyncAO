@@ -159,8 +159,8 @@ func TestPeekAnimatedDimsAndFitPrefix(t *testing.T) {
 
 	// Force the budget below the native 3-frame payload (3×256×192×4 ≈ 0.56 MiB)
 	// so the prefix must shrink to fit.
-	SetAnimatedDecodedAssetBytes(512 << 10)
-	defer SetAnimatedDecodedAssetBytes(0) // reset to the default
+	oldBudget := maxAnimatedDecodedAssetBytes.Swap(512 << 10)
+	defer maxAnimatedDecodedAssetBytes.Store(oldBudget)
 
 	shrunk := fitEstablishingPrefix(first, data, 0)
 	defer shrunk.Release()

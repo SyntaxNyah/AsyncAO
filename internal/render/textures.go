@@ -107,7 +107,7 @@ func (p *TexturePage) reduceToStill() {
 	if n <= 1 {
 		return
 	}
-	// Frames of one animation are equal-size, so this holds for both raw RGBA and DXT.
+	// Frames of one animation are equal-size.
 	frameBytes := p.bytes / int64(n)
 	if frameBytes <= 0 {
 		frameBytes = int64(p.W) * int64(p.H) * texBytesPerPixel
@@ -327,7 +327,11 @@ const texBytesPerPixel = 4
 
 const mibShift = 20
 
-const dxtBlockPx = 4
+// dxtBlockPx and dxt5BlockBytes describe the DXT5 payload the decoder hands over for upload.
+const (
+	dxtBlockPx     = 4
+	dxt5BlockBytes = 16
+)
 
 // SetLiveScenery sets the "is this base on screen" probe for held frames (nil = off); render thread only, once at boot.
 func (s *TextureStore) SetLiveScenery(f func(base string) bool) { s.liveScenery = f }
@@ -531,7 +535,7 @@ func (s *TextureStore) buildPage(d *assets.Decoded) (*TexturePage, error) {
 	return page, nil
 }
 
-// buildFrames uploads DXT or RGBA frames, keeping the Decoded; on error built textures are destroyed.
+// buildFrames uploads DXT5 or RGBA frames, keeping the Decoded; on error built textures are destroyed.
 func (s *TextureStore) buildFrames(d *assets.Decoded) (frames []*sdl.Texture, bytes int64, err error) {
 	fail := func() {
 		for _, t := range frames {
@@ -541,12 +545,8 @@ func (s *TextureStore) buildFrames(d *assets.Decoded) (frames []*sdl.Texture, by
 		}
 	}
 	if d.DXTFormat != 0 && len(d.Compressed) > 0 {
-		// Decoded.compress guarantees a 4-aligned canvas, and the format was validated against the renderer at startup.
-		blockBytes := 8
-		if d.DXTFormat == assets.DXT5FourCC {
-			blockBytes = 16
-		}
-		pitch := (d.Width / dxtBlockPx) * blockBytes
+		// The decoder only compresses 4-aligned canvases to DXT5, and the format was checked against the renderer at start.
+		pitch := (d.Width / dxtBlockPx) * dxt5BlockBytes
 		for _, comp := range d.Compressed {
 			tex, e := s.ren.CreateTexture(d.DXTFormat, sdl.TEXTUREACCESS_STATIC, int32(d.Width), int32(d.Height))
 			if e != nil {

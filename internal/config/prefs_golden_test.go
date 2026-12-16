@@ -107,10 +107,8 @@ func fillGoldenPrefs() *AssetPreferences {
 		}
 		fillDistinctValue(f, &c)
 	}
-	// Pin the two fields whose valid range the generic fill undershoots: the
-	// animated-sprite cap has a 240px floor (a value below it reads as "off"), and
-	// an anchor needs a two-letter mode code plus a positive window size.
-	s.AnimatedSpriteCapPxVal = AnimatedSpriteCapMinPx
+	// Pin the field whose valid range the generic fill undershoots: an anchor needs a
+	// two-letter mode code plus a positive window size.
 	s.ClassicAnchors = map[string]ClassicAnchor{"cc": {Mode: "cc", WinW: 800, WinH: 600}}
 	p.settings.Store(s)
 	return p

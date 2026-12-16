@@ -44,14 +44,6 @@ var maxAnimatedDecodedAssetBytes atomic.Int64
 
 func init() { maxAnimatedDecodedAssetBytes.Store(defaultMaxAnimatedDecodedAssetBytes) }
 
-// SetAnimatedDecodedAssetBytes sets the live per-animated-asset frame budget; <= 0 resets to the default.
-func SetAnimatedDecodedAssetBytes(bytes int64) {
-	if bytes <= 0 {
-		bytes = defaultMaxAnimatedDecodedAssetBytes
-	}
-	maxAnimatedDecodedAssetBytes.Store(bytes)
-}
-
 const (
 	// charIconDecodePx and emoteButtonDecodePx mirror ui.iconCell and ui.emoteBtnCell (assets cannot import ui).
 	// Packs ship icons at any size, and a 500x500 icon costs about 60x its 64 px cell in T1.
@@ -321,8 +313,8 @@ func DecodeWorkers() int {
 const defaultAnimatedDecodeConcurrency = 2
 
 // animGate bounds concurrent animated decodes and lets waiters in by arrival order, so a small loop that came first is
-// not left behind a long animation that came later; the limit can change live, and 0 means no bound. At most one
-// waiter per Compute worker, so the queue is bounded by the pool.
+// not left behind a long animation that came later. At most one waiter per Compute worker, so the queue is bounded
+// by the pool.
 type animGate struct {
 	mu      sync.Mutex
 	limit   int
@@ -331,14 +323,6 @@ type animGate struct {
 }
 
 func newAnimGate(limit int) *animGate { return &animGate{limit: limit} }
-
-// SetLimit changes the bound live; a raised limit lets the longest waiters in.
-func (g *animGate) SetLimit(n int) {
-	g.mu.Lock()
-	g.limit = n
-	g.admitLocked()
-	g.mu.Unlock()
-}
 
 // acquire blocks until an animated decode may start, behind everyone already waiting.
 func (g *animGate) acquire() {
@@ -394,14 +378,11 @@ type Decoder struct {
 	// spriteCap is the max height for full-size assets (0 = no cap); atomic as workers read while SDL stores.
 	spriteCap atomic.Int64
 
-	// animatedSpriteCap is an optional tighter height cap for animated assets (0 = off), applied post-decode in fit.
-	animatedSpriteCap atomic.Int64
-
 	// animGate bounds concurrent full animated decodes; the worker pool may be wider.
 	animGate *animGate
 
-	// texCompress is the live compression FOURCC (0 = off): the setting intersected with the renderer's formats.
-	texCompress atomic.Uint32
+	// dxt5 compresses 4-aligned canvases to DXT5 for upload; set when the renderer can upload that format.
+	dxt5 atomic.Bool
 
 	// decodeNsEWMA tracks decode+fit wall time.
 	decodeNsEWMA atomic.Int64
@@ -477,38 +458,15 @@ func (p *Decoder) SetSpriteCap(px int) {
 	p.spriteCap.Store(int64(px))
 }
 
-// SetAnimatedSpriteCap sets the animated-only height cap; 0 disables it.
-func (p *Decoder) SetAnimatedSpriteCap(px int) {
-	if px < 0 {
-		px = 0
-	}
-	p.animatedSpriteCap.Store(int64(px))
+// SetDXT5Compression turns DXT5 compression on for new decodes: every 4-aligned canvas is encoded to DXT5
+// and its raw RGBA buffers are released, so the renderer uploads the compressed payload. A renderer that
+// cannot upload DXT5 (the software renderer) leaves it off and gets raw RGBA.
+func (p *Decoder) SetDXT5Compression(on bool) {
+	p.dxt5.Store(on)
 }
 
-// SetAnimatedBudgetMiB sets the per-animated-asset frame budget; <= 0 resets to the default.
-func (p *Decoder) SetAnimatedBudgetMiB(mib int) {
-	SetAnimatedDecodedAssetBytes(int64(mib) << 20)
-}
-
-// SetAnimatedDecodeConcurrency sets the concurrent animated decode bound.
-func (p *Decoder) SetAnimatedDecodeConcurrency(n int) {
-	p.animGate.SetLimit(n)
-}
-
-// SetTextureCompression sets the compression mode (CompressOff, CompressDXT5, CompressDXT1) for new decodes.
-func (p *Decoder) SetTextureCompression(mode int) {
-	switch mode {
-	case CompressDXT5:
-		p.texCompress.Store(DXT5FourCC)
-	case CompressDXT1:
-		p.texCompress.Store(DXT1FourCC)
-	default:
-		p.texCompress.Store(0)
-	}
-}
-
-// prepareForUpload marks fully opaque frames, then compresses in place when a DXT mode is active and the canvas is
-// 4-aligned; idempotent, as compressing releases the frames the opaque check reads.
+// prepareForUpload marks fully opaque frames, then compresses in place to DXT5 when it is on and the canvas
+// is 4-aligned; idempotent, as compressing releases the frames the opaque check reads.
 func (p *Decoder) prepareForUpload(d *Decoded) {
 	if d == nil {
 		return
@@ -516,8 +474,8 @@ func (p *Decoder) prepareForUpload(d *Decoded) {
 	if len(d.Frames) > 0 {
 		d.Opaque = framesOpaque(d.Frames)
 	}
-	if f := p.texCompress.Load(); f != 0 {
-		d.compress(f)
+	if p.dxt5.Load() {
+		d.compressDXT5()
 	}
 }
 
@@ -541,7 +499,7 @@ func framesOpaque(frames []*image.RGBA) bool {
 	return true
 }
 
-// fit downscales to the ceiling: fixed-cell types to a square, others to the sprite cap or the animated cap when set.
+// fit downscales to the ceiling: fixed-cell types to a square, others to the sprite cap when set.
 func (p *Decoder) fit(t AssetType, d *Decoded) *Decoded {
 	if d == nil {
 		return d
@@ -549,13 +507,7 @@ func (p *Decoder) fit(t AssetType, d *Decoded) *Decoded {
 	if target := decodeTargetPx(t); target > 0 {
 		return downscaleDecoded(d, target) // square thumbnail (fixed cells)
 	}
-	cap := int(p.spriteCap.Load())
-	if d.Animated {
-		if ac := int(p.animatedSpriteCap.Load()); ac > 0 && (cap <= 0 || ac < cap) {
-			cap = ac // animated-only cap, tighter than the still sprite cap
-		}
-	}
-	if cap > 0 {
+	if cap := int(p.spriteCap.Load()); cap > 0 {
 		return downscaleDecodedAspect(d, cap) // aspect-preserving, height-bound
 	}
 	return d

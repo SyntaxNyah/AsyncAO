@@ -262,9 +262,6 @@ const defaultICTimestamps = false
 // defaultAutoReconnect is off because reconnecting re-runs the handshake and drops you at character select.
 const defaultAutoReconnect = false
 
-// defaultClipSpritesToStage stops a large pair or reposition offset spilling a sprite over the chatbox or log.
-const defaultClipSpritesToStage = true
-
 // defaultMotionRedrawPerEvent renders one frame per pointer event instead of holding full rate, saving GPU.
 const defaultMotionRedrawPerEvent = true
 
@@ -776,7 +773,6 @@ func defaultSettings() *Settings {
 	return &Settings{
 		PreferAnimated:       defaultPreferAnimated,
 		EmoteButtonImages:    defaultEmoteButtonImages,
-		ClipSpritesToStage:   defaultClipSpritesToStage,
 		AutoClipModcall:      defaultAutoClipModcall,
 		GroupChatButton:      defaultGroupChatButton,
 		CharChatbox:          defaultCharChatbox,
@@ -1466,19 +1462,6 @@ func (p *AssetPreferences) SetProxyURL(s string) {
 	p.Update(func(sn *Settings) { sn.ProxyURL = s })
 }
 
-// AssetCharCaseMax mirrors courtroom.CharCaseCount-1, spelled out because config sits below internal/courtroom.
-const AssetCharCaseMax uint8 = 3
-
-// SetAssetCharCasing falls back to lowercase when out of range, as URLBuilder.WithCharCase does.
-func (p *AssetPreferences) SetAssetCharCasing(c uint8) {
-	if c > AssetCharCaseMax {
-		c = 0
-	}
-	p.Update(func(sn *Settings) {
-		sn.AssetCharCase = c
-	})
-}
-
 // Spotlight dim bounds stay off 0 and 100 so on always reads as a usable shadow.
 
 const (
@@ -2053,20 +2036,6 @@ func (p *AssetPreferences) SetInstantReplaySeconds(s int) {
 	})
 }
 
-// SetAnimatedSpriteCap disables the cap (0) below the floor, rather than forcing the floor.
-func (p *AssetPreferences) SetAnimatedSpriteCap(px int) {
-	if px != 0 {
-		if px < AnimatedSpriteCapMinPx {
-			px = 0
-		} else {
-			px = value.Clamp(px, AnimatedSpriteCapMinPx, AnimatedSpriteCapMaxPx)
-		}
-	}
-	p.Update(func(sn *Settings) {
-		sn.AnimatedSpriteCapPxVal = px
-	})
-}
-
 func (p *AssetPreferences) SetUIScale(pct int) {
 	pct = value.Clamp(pct, MinUIScalePercent, MaxUIScalePercent)
 	p.Update(func(sn *Settings) {
@@ -2224,13 +2193,6 @@ func (p *AssetPreferences) SetSpriteWaitMs(ms int) {
 const (
 	HoldPrevMaxAgeMinMs = 100   // shortest useful stand-in bridge
 	HoldPrevMaxAgeMaxMs = 30000 // past this, give up to blank (0 = bridge forever)
-	ShoutDurationMinMs  = 100   // a blink of a bubble
-	ShoutDurationMaxMs  = 3000  // a leisurely bubble
-	PreanimTimeoutMinMs = 200   // barely wait for a preanim
-	PreanimTimeoutMaxMs = 10000 // very patient preanim cap
-	ICQueueCapMin       = 8     // shallowest useful backlog (still bounded — courtroom floors ≥ 1 regardless)
-	ICQueueCapMax       = 256   // deepest backlog before "just read the log"
-	CatchUpLingerMaxMs  = 1000  // longest per-message flash while catching up (default 0 = one per frame)
 
 	// IC scrollback depth: 0 = the client's icLogCap (1024), ICLogDepthUnlimited = never cap.
 	ICLogDepthUnlimited = -1    // "don't cap at all" — the log grows for the whole session
@@ -2246,18 +2208,6 @@ const (
 	NotFoundTTLMinSec = 30
 	NotFoundTTLMaxSec = 3600
 
-	// Adaptive deadline = N x the host's TTFB EWMA; lower sheds a bad mirror sooner but risks spurious timeouts.
-	AdaptiveLatMultipleMin = 2
-	AdaptiveLatMultipleMax = 32
-
-	// Decode-downscale override: scales the display-height target, 100 = default; SpriteDownscaleOff disables the cap.
-	SpriteDownscaleMinPct = 50
-	SpriteDownscaleMaxPct = 200
-
-	// Animated-only height cap in px: 0 = off (use the still cap), and below the floor snaps to off.
-	AnimatedSpriteCapMinPx = 240
-	AnimatedSpriteCapMaxPx = 2160
-
 	// T1 texture budget in MiB, applied on restart; above TexBudgetSafeMaxMiB is an experimental, warned opt-in.
 	// It lets long animations decode past the ~5 s truncation at the cost of peak memory.
 	TexBudgetDefaultMiB = 64
@@ -2265,21 +2215,6 @@ const (
 	TexBudgetMaxMiB     = 256
 	// TexBudgetSafeMaxMiB is the largest budget Settings doesn't mark experimental.
 	TexBudgetSafeMaxMiB = 128
-
-	// Per-animated-asset decode budget in MiB, read atomically so new decodes pick it up without a restart.
-	AnimatedBudgetDefaultMiB = 128
-	AnimatedBudgetMinMiB     = 64
-	AnimatedBudgetMaxMiB     = 512
-
-	// Concurrent animated decodes: a clip's decoded RGBA is the RAM spike, so this limits the burst.
-	AnimDecodeConcurrencyDefault = 2
-	AnimDecodeConcurrencyMin     = 1
-	AnimDecodeConcurrencyMax     = 8
-
-	// Texture compression, restart-applied and lossy; only for canvases sized in multiples of 4 and supported formats.
-	TexCompressOff  = 1
-	TexCompressDXT5 = 2
-	TexCompressDXT1 = 3
 
 	// Speaker-swap crossfade in ms: 0 = hard swap; suppressed by Reduce motion.
 	CrossfadeMinMs = 50
@@ -2329,39 +2264,6 @@ func (s *Settings) TexBudgetMiB() int {
 	return orDefault(s.TexBudgetMiBVal, TexBudgetDefaultMiB)
 }
 
-// AnimatedBudgetMiB reports the per-asset decode budget; new decodes pick it up live.
-func (s *Settings) AnimatedBudgetMiB() int {
-	return orDefault(s.AnimatedBudgetMiBVal, AnimatedBudgetDefaultMiB)
-}
-
-// AnimDecodeConcurrency reports the concurrent decode bound; applied live.
-func (s *Settings) AnimDecodeConcurrency() int {
-	return orDefault(s.AnimDecodeConcurrencyVal, AnimDecodeConcurrencyDefault)
-}
-
-// TexCompression reports the mode; applies on restart.
-func (p *AssetPreferences) TexCompression() int {
-	snap := p.Load()
-
-	if snap.TexCompressionVal < TexCompressOff || snap.TexCompressionVal > TexCompressDXT1 {
-		return TexCompressDXT5 // 0/absent -> the shipped default
-	}
-	return snap.TexCompressionVal
-}
-
-func (p *AssetPreferences) SetTexCompression(mode int) {
-	switch mode {
-	case TexCompressOff, TexCompressDXT5, TexCompressDXT1:
-	default:
-		mode = TexCompressDXT5
-	}
-	p.Update(func(sn *Settings) {
-		sn.TexCompressionVal = mode
-	})
-}
-
-// Unknown modes get the shipped default.
-
 // FPSCap, IdleFPS and UnfocusedFPS report the foreground ceiling, idle and other-window-focused rates.
 func (s *Settings) FPSCap() int {
 	return orDefault(s.FPSCapVal, FPSCapDefault)
@@ -2382,22 +2284,10 @@ func (s *Settings) InputGraceFrames() int {
 	return orDefault(s.InputGraceFramesVal, InputGraceFramesDefault)
 }
 
-// EffectiveSpriteCap is shared by boot and live Settings so they can't disagree; off gives 0, else base x pct/100.
-func EffectiveSpriteCap(base int, off bool, pct int) int {
-	if off || base <= 0 {
-		return 0
-	}
-	if pct == 0 {
-		pct = percentMax
-	}
-	return base * pct / percentMax
-}
-
 // ResetPowerUser reverts the Power user tab; probe orders and learned formats have their own controls.
 func (p *AssetPreferences) ResetPowerUser() {
 	p.Update(func(s *Settings) {
-		s.UpdatePrerelease = false // back to stable releases only
-		s.AssetCharCase = 0
+		s.UpdatePrerelease = false       // back to stable releases only
 		s.ProxyModeVal = ProxyModeSystem // back to "use the machine's setting"
 		s.ProxyURL = ""
 		s.ProxyBypass = ""
@@ -2409,21 +2299,9 @@ func (p *AssetPreferences) ResetPowerUser() {
 		s.HoldPrevMaxAgeMsVal = 0
 		s.HoldDebugTint = false
 		s.HotkeysEnabled = false
-		s.ShoutDurationMsVal = 0
-		s.PreanimTimeoutMsVal = 0
-		s.ICQueueCapVal = 0
-		s.CatchUpLingerMsVal = 0
 		s.DiskCacheBudgetMiBVal = 0 // back to unlimited (the default)
 		s.NotFoundTTLSecVal = 0
-		s.AdaptiveLatMultipleVal = 0
-		s.SpriteDownscaleOff = false
-		s.SpriteDownscalePctVal = 0
-		s.AnimatedSpriteCapPxVal = 0
 		s.TexBudgetMiBVal = 0
-		s.AnimatedBudgetMiBVal = 0
-		s.AnimDecodeConcurrencyVal = 0
-		s.TexCompressionVal = 0
-
 		s.CrossfadeMsVal = 0
 		s.FPSCapVal = 0
 		s.IdleFPSVal = 0
@@ -2431,7 +2309,6 @@ func (p *AssetPreferences) ResetPowerUser() {
 		s.InputGraceFramesVal = 0
 		s.DisableFrameLimiter = false                        // #5 bypass resets OFF
 		s.MotionRedrawPerEvent = defaultMotionRedrawPerEvent // per-event motion redraw resets to its default (ON)
-		s.ClipSpritesToStage = defaultClipSpritesToStage
 	})
 }
 

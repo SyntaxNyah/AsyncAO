@@ -2,36 +2,17 @@ package assets
 
 import "image"
 
-// SDL_PIXELFORMAT_DXT1/DXT5 FOURCC values, defined here because this package is SDL-free (hard rule 1).
-const (
-	DXT1FourCC uint32 = 0x31545844 // '1','T','X','D'
-	DXT5FourCC uint32 = 0x35545844 // '5','T','X','D'
-)
+// DXT5FourCC is SDL_PIXELFORMAT_DXT5 (BC3), defined here because this package is SDL-free (hard rule 1).
+const DXT5FourCC uint32 = 0x35545844 // '5','T','X','D'
 
-const dxtBlockDim = 4
-
-// Block byte sizes: DXT1 (BC1) is 4 bpp, DXT5 (BC3) is 8 bpp.
+// dxtBlockDim is the block edge in texels, and dxt5BlockBytes one DXT5 block (8 bpp: 8 bytes of alpha, 8 of colour).
 const (
-	dxt1BlockBytes = 8
+	dxtBlockDim    = 4
 	dxt5BlockBytes = 16
 )
 
-// EncodeDXT1 compresses to DXT1 (BC1); width and height must be multiples of 4.
-func EncodeDXT1(img *image.RGBA) []byte {
-	w, h := img.Rect.Dx(), img.Rect.Dy()
-	bw, bh := w/dxtBlockDim, h/dxtBlockDim
-	out := make([]byte, bw*bh*dxt1BlockBytes)
-	di := 0
-	for by := 0; by < bh; by++ {
-		for bx := 0; bx < bw; bx++ {
-			di = encodeDXT1Block(out, di, img, bx*dxtBlockDim, by*dxtBlockDim)
-		}
-	}
-	return out
-}
-
-// EncodeDXT5 compresses to DXT5 (BC3); width and height must be multiples of 4.
-func EncodeDXT5(img *image.RGBA) []byte {
+// encodeDXT5 compresses to DXT5 (BC3); width and height must be multiples of 4.
+func encodeDXT5(img *image.RGBA) []byte {
 	w, h := img.Rect.Dx(), img.Rect.Dy()
 	bw, bh := w/dxtBlockDim, h/dxtBlockDim
 	out := make([]byte, bw*bh*dxt5BlockBytes)
@@ -42,82 +23,6 @@ func EncodeDXT5(img *image.RGBA) []byte {
 		}
 	}
 	return out
-}
-
-func encodeDXT1Block(out []byte, di int, img *image.RGBA, x0, y0 int) int {
-	var r, g, b, a [16]uint8
-	readBlock(img, x0, y0, &r, &g, &b, &a)
-
-	hasTransparent := false
-	opaqueCount := 0
-	for i := 0; i < 16; i++ {
-		if a[i] < 128 {
-			hasTransparent = true
-		} else {
-			opaqueCount++
-		}
-	}
-
-	if opaqueCount == 0 {
-		// Fully transparent block: 3-color mode (c0 <= c1), every index = 3.
-		out[di] = 0
-		out[di+1] = 0
-		out[di+2] = 0
-		out[di+3] = 0
-		out[di+4] = 0xFF
-		out[di+5] = 0xFF
-		out[di+6] = 0xFF
-		out[di+7] = 0xFF
-		return di + dxt1BlockBytes
-	}
-
-	minR, minG, minB, maxR, maxG, maxB := blockMinMax(r, g, b, a, hasTransparent)
-	var c0, c1 uint16
-	if hasTransparent {
-		// 3-color mode (c0 <= c1): color3 is transparent.
-		c0 = pack565(minR, minG, minB)
-		c1 = pack565(maxR, maxG, maxB)
-	} else {
-		// 4-color mode (c0 > c1 when there is a range).
-		c0 = pack565(maxR, maxG, maxB)
-		c1 = pack565(minR, minG, minB)
-	}
-
-	r0, g0, b0 := unpack565(c0)
-	r1, g1, b1 := unpack565(c1)
-	var pal [4][3]uint8
-	pal[0] = [3]uint8{r0, g0, b0}
-	pal[1] = [3]uint8{r1, g1, b1}
-	colors := 4
-	if !hasTransparent {
-		pal[2] = [3]uint8{(2*r0 + r1 + 1) / 3, (2*g0 + g1 + 1) / 3, (2*b0 + b1 + 1) / 3}
-		pal[3] = [3]uint8{(r0 + 2*r1 + 1) / 3, (g0 + 2*g1 + 1) / 3, (b0 + 2*b1 + 1) / 3}
-	} else {
-		pal[2] = [3]uint8{(r0 + r1) / 2, (g0 + g1) / 2, (b0 + b1) / 2}
-		pal[3] = [3]uint8{0, 0, 0} // transparent; never chosen for opaque texels
-		colors = 3
-	}
-
-	var bits uint32
-	for i := 0; i < 16; i++ {
-		var ci uint8
-		if hasTransparent && a[i] < 128 {
-			ci = 3
-		} else {
-			ci = nearestColor(r[i], g[i], b[i], pal, colors)
-		}
-		bits |= uint32(ci) << (2 * i)
-	}
-
-	out[di] = byte(c0)
-	out[di+1] = byte(c0 >> 8)
-	out[di+2] = byte(c1)
-	out[di+3] = byte(c1 >> 8)
-	out[di+4] = byte(bits)
-	out[di+5] = byte(bits >> 8)
-	out[di+6] = byte(bits >> 16)
-	out[di+7] = byte(bits >> 24)
-	return di + dxt1BlockBytes
 }
 
 func encodeDXT5Block(out []byte, di int, img *image.RGBA, x0, y0 int) int {
@@ -164,7 +69,7 @@ func encodeDXT5Block(out []byte, di int, img *image.RGBA, x0, y0 int) int {
 	}
 
 	// Color endpoints (4-color mode; alpha is separate).
-	minR, minG, minB, maxR, maxG, maxB := blockMinMax(r, g, b, a, false)
+	minR, minG, minB, maxR, maxG, maxB := blockMinMax(r, g, b)
 	c0 := pack565(maxR, maxG, maxB)
 	c1 := pack565(minR, minG, minB)
 	r0, g0, b0 := unpack565(c0)
@@ -177,7 +82,7 @@ func encodeDXT5Block(out []byte, di int, img *image.RGBA, x0, y0 int) int {
 	}
 	var colorBits uint32
 	for i := 0; i < 16; i++ {
-		colorBits |= uint32(nearestColor(r[i], g[i], b[i], pal, 4)) << (2 * i)
+		colorBits |= uint32(nearestColor(r[i], g[i], b[i], pal)) << (2 * i)
 	}
 
 	out[di] = byte(a0)
@@ -208,13 +113,10 @@ func readBlock(img *image.RGBA, x0, y0 int, r, g, b, a *[16]uint8) {
 	}
 }
 
-// blockMinMax returns min/max RGB over the texels, opaque ones only when skipTransparent.
-func blockMinMax(r, g, b, a [16]uint8, skipTransparent bool) (minR, minG, minB, maxR, maxG, maxB uint8) {
+// blockMinMax returns min/max RGB over every texel of the block.
+func blockMinMax(r, g, b [16]uint8) (minR, minG, minB, maxR, maxG, maxB uint8) {
 	minR, minG, minB = 255, 255, 255
 	for i := 0; i < 16; i++ {
-		if skipTransparent && a[i] < 128 {
-			continue
-		}
 		if r[i] < minR {
 			minR = r[i]
 		}
@@ -251,10 +153,10 @@ func unpack565(c uint16) (uint8, uint8, uint8) {
 	return r, g, b
 }
 
-func nearestColor(r, g, b uint8, pal [4][3]uint8, colors int) uint8 {
+func nearestColor(r, g, b uint8, pal [4][3]uint8) uint8 {
 	best := uint8(0)
 	bestDist := int32(1 << 30)
-	for i := 0; i < colors; i++ {
+	for i := 0; i < 4; i++ {
 		dr := int32(r) - int32(pal[i][0])
 		dg := int32(g) - int32(pal[i][1])
 		db := int32(b) - int32(pal[i][2])
@@ -266,16 +168,10 @@ func nearestColor(r, g, b uint8, pal [4][3]uint8, colors int) uint8 {
 	return best
 }
 
-// Texture-compression modes for Decoder.SetTextureCompression.
-const (
-	CompressOff  = 0 // raw RGBA (the default)
-	CompressDXT5 = 1 // DXT5/BC3, 8 bpp, smooth alpha
-	CompressDXT1 = 2 // DXT1/BC1, 4 bpp, 1-bit alpha
-)
-
-// compress encodes Frames and pools the raw buffers; no-op unless 4-aligned with frames and a format; call once.
-func (d *Decoded) compress(format uint32) {
-	if format == 0 || len(d.Frames) == 0 || d.Width%dxtBlockDim != 0 || d.Height%dxtBlockDim != 0 {
+// compressDXT5 encodes every frame to DXT5 and releases the raw buffers; a no-op unless the canvas is
+// 4-aligned with frames; call once.
+func (d *Decoded) compressDXT5() {
+	if len(d.Frames) == 0 || d.Width%dxtBlockDim != 0 || d.Height%dxtBlockDim != 0 {
 		return
 	}
 	comp := make([][]byte, len(d.Frames))
@@ -283,13 +179,9 @@ func (d *Decoded) compress(format uint32) {
 		if f == nil {
 			continue
 		}
-		if format == DXT1FourCC {
-			comp[i] = EncodeDXT1(f)
-		} else {
-			comp[i] = EncodeDXT5(f)
-		}
+		comp[i] = encodeDXT5(f)
 	}
 	d.Release() // returns raw RGBA buffers; clears Frames + Compressed
 	d.Compressed = comp
-	d.DXTFormat = format
+	d.DXTFormat = DXT5FourCC
 }

@@ -300,8 +300,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollThemeCreate() // lands a finished theme mint (themecreate.go)
 	a.pollManifest()
 	a.logHostLists()
-	a.maybeProbeCasing() // OFF unless the user picked Auto casing (cheap no-op otherwise)
-	a.pollCasingProbe()
 	a.pollFontChain()
 	a.pollLogBrowser()
 	a.pollEmojiFont()
@@ -357,7 +355,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.applySpriteOverrides()
 		a.d.Viewport.SetSpriteFX(a.spriteFX())
 		a.d.Viewport.SetSpriteLoadMode(a.vpSpriteLoadMode())                                                  // cold-load flash mitigation (default hold-previous = webAO-style bridge; Blank = the original byte-identical gap)
-		a.d.Viewport.SetClipSprites(a.d.Prefs.Load().ClipSpritesToStage)                                      // viewport sprite mask (default ON): offsets can't spill past the stage
 		a.d.Viewport.SetHoldMaxAge(time.Duration(a.d.Prefs.Load().HoldPrevMaxAgeMsVal) * time.Millisecond)    // hold-previous stand-in cap (0 = forever)
 		a.d.Viewport.SetHoldDebugTint(a.d.Prefs.Load().HoldDebugTint)                                         // amber-tint stand-ins (diagnostics)
 		a.d.Viewport.SetMissingno(a.d.Prefs.Load().ShowMissingPlaceholder)                                    // AO2 placeholder for conclusively-missing sprites (default ON)
@@ -373,7 +370,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.applySpriteOverridesTo(a.splitRoom) // Hide-desk / Missingno / offsets are user choices, not per-room ones
 			a.splitPane.stage.SetSpriteFX(a.spriteFX())
 			a.splitPane.stage.SetSpriteLoadMode(a.vpSpriteLoadMode())
-			a.splitPane.stage.SetClipSprites(a.d.Prefs.Load().ClipSpritesToStage)
 			a.splitPane.stage.SetHoldMaxAge(time.Duration(a.d.Prefs.Load().HoldPrevMaxAgeMsVal) * time.Millisecond)
 			a.splitPane.stage.SetHoldDebugTint(a.d.Prefs.Load().HoldDebugTint)
 			a.splitPane.stage.SetMissingno(a.d.Prefs.Load().ShowMissingPlaceholder)

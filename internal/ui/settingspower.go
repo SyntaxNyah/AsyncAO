@@ -5,14 +5,12 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// drawSettingsPowerUser is the advanced card: message sequencing, pacing, timings, network tuning, decode
-// downscale, folder casing and proxy, which can break connections or fetching if set wrong. It hides behind a
-// reveal button; warnings are red.
+// drawSettingsPowerUser is the advanced card: message sequencing, the frame rate, crossfade and proxy, which can break
+// connections or fetching if set wrong. It hides behind a reveal button; warnings are red.
 func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	c := a.ctx
 	pad := a.formX
@@ -49,10 +47,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
 		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
-			a.rebuildAssetOrigin()                   // re-derive the URL builder (character casing reset)
-			a.applyTimingTo(a.activeState().room)    // push the reset renderer/timing knobs to the live room
-			a.d.Client.SetAdaptiveLatencyMultiple(0) // back to the ×8 default, live
-			a.applySpriteCap()                       // re-derive the downscale cap from defaults
+			a.applyTimingTo(a.activeState().room) // push the reset loading-mode and shout knobs to the live room
 			a.warnLine = "Power-user options reset to defaults."
 			a.warnAt = a.now()
 		}
@@ -278,237 +273,6 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "Off by default. On = no idle skipping and no pacing at all: the client redraws continuously, paced only by vsync (or a 60 fps floor with -vsync=false). The opposite of everything above — it trades GPU for the last drop of responsiveness. Leave it off unless you have a specific reason.", ColTextDim)
-	y += 10
-
-	// Core message timings: the courtroom's hard-coded spans, exposed.
-	y = a.settingsSection(y, w, "Core message timings")
-	c.Label(pad, y+4, "Shout bubble duration:", ColText)
-	shoutMs := a.d.Prefs.Load().ShoutDurationMsVal
-	strack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
-	ns := int(value.Clamp(c.Slider("shoutdurms", strack, int32(shoutMs), config.ShoutDurationMaxMs), 0, config.ShoutDurationMaxMs))
-	if ns != 0 && ns < config.ShoutDurationMinMs {
-		ns = 0 // bottom of the track = the canonical default
-	}
-	c.Tooltip(strack, "How long an Objection!/Hold It!/Take That! bubble holds the stage. Far left = the canonical AO2 timing (~0.72 s).")
-	shoutLabel := "default (0.72 s)"
-	if ns != 0 {
-		shoutLabel = formatWaitMs(ns)
-	}
-	c.Label(pad+200+236, y+4, shoutLabel, ColTextDim)
-	if ns != shoutMs {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutDurationMsVal = ns })
-		a.applyTimingTo(a.activeState().room)
-	}
-	y += 26
-	c.Label(pad, y+4, "Pre-animation wait cap:", ColText)
-	preMs := a.d.Prefs.Load().PreanimTimeoutMsVal
-	ptrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
-	np := int(value.Clamp(c.Slider("preanimms", ptrack, int32(preMs), config.PreanimTimeoutMaxMs), 0, config.PreanimTimeoutMaxMs))
-	if np != 0 && np < config.PreanimTimeoutMinMs {
-		np = 0
-	}
-	c.Tooltip(ptrack, "How long a pre-animation may play before the text starts anyway when its real length is unknown (still decoding). Far left = the canonical default (2.5 s).")
-	preLabel := "default (2.5 s)"
-	if np != 0 {
-		preLabel = formatWaitMs(np)
-	}
-	c.Label(pad+200+236, y+4, preLabel, ColTextDim)
-	if np != preMs {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.PreanimTimeoutMsVal = np })
-		a.applyTimingTo(a.activeState().room)
-	}
-	y += 26
-	c.Label(pad, y+4, "IC backlog queue depth:", ColText)
-	qcap := a.d.Prefs.Load().ICQueueCapVal
-	qtrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
-	nq := int(value.Clamp(c.Slider("icqueuecap", qtrack, int32(qcap), config.ICQueueCapMax), 0, config.ICQueueCapMax))
-	if nq != 0 && nq < config.ICQueueCapMin {
-		nq = 0 // bottom of the track = the canonical default (64)
-	}
-	c.Tooltip(qtrack, "How many unplayed messages a packed room may stack before the OLDEST drops (the IC log records everything regardless). Far left = the default (64).")
-	qLabel := "default (64)"
-	if nq != 0 {
-		qLabel = strconv.Itoa(nq) + " messages"
-	}
-	c.Label(pad+200+236, y+4, qLabel, ColTextDim)
-	if nq != qcap {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				ICQueueCapVal =
-
-				nq
-
-		})
-
-		a.applyTimingTo(a.activeState().room)
-	}
-	y += 26
-	c.Label(pad, y+4, "Catch-up flash linger:", ColText)
-	cul := a.d.Prefs.Load().CatchUpLingerMsVal
-	ctrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
-	nc := int(value.Clamp(c.Slider("catchuplinger", ctrack, int32(cul), config.CatchUpLingerMaxMs), 0, config.CatchUpLingerMaxMs))
-	c.Tooltip(ctrack, "How long each fast-forwarded backlog message stays up while catch-up drains a pile-up. 0 (default) = one per frame — fastest; a little linger makes the backlog readable as it flashes past.")
-	culLabel := "default (one per frame)"
-	if nc != 0 {
-		culLabel = formatWaitMs(nc)
-	}
-	c.Label(pad+200+236, y+4, culLabel, ColTextDim)
-	if nc != cul {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				CatchUpLingerMsVal =
-
-				nc
-
-		})
-
-		a.applyTimingTo(a.activeState().room)
-	}
-	y += 26
-	y = a.settingsDesc(pad, y, "Shout and preanim pace the message ceremony; queue depth bounds how much backlog is kept; catch-up linger holds each fast-forwarded backlog message a touch longer. Far left on every slider = the canonical AO2 default.", ColTextDim)
-	y += 10
-
-	// Viewport sprite mask: confine offset sprites to the stage.
-	y = a.settingsSection(y, w, "Viewport sprite mask")
-	clipS := a.d.Prefs.Load().ClipSpritesToStage
-	if next := c.Checkbox(pad, y, "Clip sprites to the stage (default ON)", clipS); next != clipS {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				ClipSpritesToStage =
-
-				next
-
-		})
-
-	}
-	y += 24
-	y = a.settingsDesc(pad, y, "Masks character sprites to the stage so a large pair/reposition offset can't spill over the chatbox or log. Off = free placement past the stage edges.", ColTextDim)
-	y += 10
-
-	// Network tuning: the streaming pipeline's self-tuning bounds, exposed.
-	y = a.settingsSection(y, w, "Network tuning")
-	c.Label(pad, y+4, "Slow-host patience:", ColText)
-	lm := a.d.Prefs.Load().AdaptiveLatMultipleVal
-	ltrack := sdl.Rect{X: pad + 210, Y: y + 2, W: 220, H: 16}
-	nlm := int(value.Clamp(c.Slider("latmultiple", ltrack, int32(lm), config.AdaptiveLatMultipleMax), 0, config.AdaptiveLatMultipleMax))
-	if nlm != 0 && nlm < config.AdaptiveLatMultipleMin {
-		nlm = 0 // bottom of the track = the default (×8)
-	}
-	c.Tooltip(ltrack, "Each asset host's request deadline = THIS × its observed response-time average (2–32). Applies immediately.")
-	lmLabel := "default (×8)"
-	if nlm != 0 {
-		lmLabel = "×" + strconv.Itoa(nlm)
-	}
-	c.Label(pad+210+226, y+4, lmLabel, ColTextDim)
-	if nlm != lm {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				AdaptiveLatMultipleVal =
-
-				nlm
-
-		})
-
-		a.d.Client.SetAdaptiveLatencyMultiple(a.d.Prefs.Load().AdaptiveLatMultipleVal)
-	}
-	y += 26
-	y = a.settingsDesc(pad, y, "Each asset host's request deadline is N × its average response time, so one dying mirror can't stall the download lane. Lower gives up sooner (jittery links may see spurious timeouts); higher is more patient.", ColTextDim)
-	y += 10
-
-	// Decode downscale and texture memory: how big decoded art lives on the GPU.
-	y = a.settingsSection(y, w, "Decode downscale & texture memory")
-	dsOff := a.d.Prefs.Load().SpriteDownscaleOff
-	if next := c.Checkbox(pad, y, "Disable the automatic sprite downscale entirely (keep EXACT source art)", dsOff); next != dsOff {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteDownscaleOff = next })
-		a.applySpriteCap()
-	}
-	y += 24
-	y = a.numSliderRow(y, "downscalepct", "Downscale target:", config.SpriteDownscaleMinPct, config.SpriteDownscaleMaxPct, 5, 100, func() int { return a.d.Prefs.Load().SpriteDownscalePctVal }, func(n int) {
-		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteDownscalePctVal = n })
-		a.applySpriteCap()
-	}, &settings.memBufs[0], "%", "The decode-time downscale shrinks huge art toward your display height; this scales that target (50-200%). Applies to NEWLY loaded art.")
-	y = a.settingsDesc(pad, y, "Art taller than your display is downscaled once at load (high quality) instead of every frame on the GPU. Lower % = smaller textures, less memory; higher % or the off-switch = more source detail for heavy zooming, at memory cost. Applies to newly loaded art.", ColTextDim)
-	y += 8
-	y = a.numSliderRow(y, "animspritecap", "Animated sprite height cap:", config.AnimatedSpriteCapMinPx, config.AnimatedSpriteCapMaxPx, 16, 0, func() int { return a.d.Prefs.Load().AnimatedSpriteCapPxVal }, func(n int) {
-		a.d.Prefs.SetAnimatedSpriteCap(n)
-		a.applySpriteCap()
-	}, &settings.memBufs[1], " px", "Optional: downscale ANIMATED sprites harder than stills to save memory (default OFF). 0 = use the still cap; otherwise this caps animated sprite height in pixels. Applies to NEWLY loaded art.")
-	y = a.settingsDesc(pad, y, "Animations are no longer truncated to fit the texture budget, so one full high-res preanimation can hold a few hundred MB of GPU memory. This caps animated sprite HEIGHT (still art is untouched) to shrink that footprint; leave off for AO2-identical full quality.", ColTextDim)
-	y += 8
-	y = a.numSliderRow(y, "animbudget", "Animated sprite memory:", config.AnimatedBudgetMinMiB, config.AnimatedBudgetMaxMiB, 32, config.AnimatedBudgetDefaultMiB, func() int { return a.d.Prefs.Load().AnimatedBudgetMiB() }, func(n int) {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				AnimatedBudgetMiBVal =
-
-				n
-
-		})
-
-		a.applySpriteCap()
-	}, &settings.memBufs[2], " MiB", "How much decoded memory ONE animated sprite may use before its frames are downscaled to fit (64-512 MiB). 128 = the shipped default (very large clips downscale to fit); lower = softer sprites, far less RAM. Applies to NEWLY loaded art (LIVE).")
-	y = a.settingsDesc(pad, y, "Decoded memory allowed for ONE animated sprite before its frames are downscaled to fit. 500 MiB keeps full-size high-res clips native (sharpest, most RAM); lower shrinks them to fit (softer, a fraction of the RAM). The per-frame decoded pixels of several such clips are what spiked RAM, so this is the biggest lever. Applies to newly loaded art.", ColTextDim)
-	y += 8
-	y = a.numSliderRow(y, "animdeccon", "Concurrent animated decodes:", config.AnimDecodeConcurrencyMin, config.AnimDecodeConcurrencyMax, 1, config.AnimDecodeConcurrencyDefault, func() int { return a.d.Prefs.Load().AnimDecodeConcurrency() }, func(n int) {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				AnimDecodeConcurrencyVal =
-
-				n
-
-		})
-
-		a.applySpriteCap()
-	}, &settings.memBufs[3], "", "How many long animations decode at once. The decoded pixels of a full clip are the RAM spike, so fewer = less peak memory (slower loads); more = faster loads (more RAM). Applies LIVE.")
-	y = a.settingsDesc(pad, y, "How many full animations may decode at once. Each long clip holds every frame in memory until it uploads, so capping this flattens the memory spike while a character's animations stream in (at the cost of slightly slower loads). Applies live.", ColTextDim)
-	y += 8
-
-	// Texture compression (restart-applied; lossy).
-	y += 8
-	c.Label(pad, y+4, "Texture compression:", ColText)
-	txc := a.d.Prefs.TexCompression()
-	next := txc
-	switch txc {
-	case config.TexCompressOff:
-		next = config.TexCompressDXT5
-	case config.TexCompressDXT5:
-		next = config.TexCompressDXT1
-	case config.TexCompressDXT1:
-		next = config.TexCompressOff
-	}
-	if c.Button(sdl.Rect{X: pad + 210, Y: y, W: 220, H: btnH}, texCompressLabel(txc)) {
-		a.d.Prefs.SetTexCompression(next)
-	}
-	y += btnH + 6
-	y = a.settingsDesc(pad, y, "How decoded art is stored on the GPU. Off = raw RGBA (lossless). DXT5 (BC3) = ~4x smaller with smooth alpha; DXT1 (BC1) = ~8x smaller but 1-bit alpha (jagged soft edges). Both are lossy 4x4-block formats, only apply to art whose width and height are multiples of 4, and only when your GPU supports them (otherwise it silently stays Off). Applies on RESTART.", ColTextDim)
-	y += 10
-
-	// Character-folder casing.
-	y = a.settingsSection(y, w, "Character folder casing")
-	cs := a.d.Prefs.Load().AssetCharCase
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, charCaseLabel(cs)) {
-		a.d.Prefs.SetAssetCharCasing((cs + 1) % courtroom.CharCaseCount)
-		a.rebuildAssetOrigin() // apply the new casing to the URL builder immediately
-	}
-	y += btnH + 6
-	y = a.settingsDesc(pad, y, "How the character FOLDER is capitalised in asset URLs. The VAST MAJORITY of servers are lowercase (the default) — CHECK YOUR SERVER FIRST: the wrong choice makes EVERY character fetch 0 assets. \"First cap\" = Phoenix wright · \"Title\" = Phoenix Wright. \"Auto-detect\" (OFF unless you pick it) probes one character per server once and learns the casing, staying on lowercase unless lowercase actually fails.", ColDanger)
 	y += 10
 
 	y = a.drawProxySettings(y, w)

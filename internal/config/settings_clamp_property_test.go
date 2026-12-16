@@ -46,13 +46,11 @@ func setSettingsField(s *Settings, name string, v reflect.Value) {
 // (an enum whitelist or a one-sided clamp), so they cannot be expressed as one field
 // assignment through Update and stay explicit for now.
 var staysExplicit = map[string]bool{
-	"SetAssetCharCasing":   true, // enum whitelist
 	"SetChromeShapeTier":   true, // one-sided (high only)
 	"SetReflectStrength":   true, // one-sided (high only)
 	"SetThemeFit":          true, // one-sided + one-shot stamp
 	"SetWeatherType":       true, // one-sided (high only)
 	"SetSpriteLoadMode":    true, // enum whitelist
-	"SetTexCompression":    true, // enum whitelist
 	"SetProxyMode":         true, // enum whitelist
 	"SetSpriteScalingMode": true, // enum whitelist
 }

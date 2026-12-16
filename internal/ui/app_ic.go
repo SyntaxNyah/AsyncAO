@@ -592,7 +592,7 @@ func (a *App) drainWarnings() {
 	for {
 		select {
 		case w := <-a.d.Results.Warnings():
-			// A missing preanimation must not hold the stage for PreanimTimeout (AO2-Client skips it).
+			// A missing preanimation must not hold the stage for the preanim timeout (AO2-Client skips it).
 			// One media system serves every room, so this relays to all; each room ignores bases that are not its own.
 			if w.Type == assets.AssetTypeCharSprite {
 				if a.activeState().room != nil {

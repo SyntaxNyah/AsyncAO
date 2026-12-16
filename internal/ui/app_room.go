@@ -633,17 +633,6 @@ func (a *App) crossfadeDur() time.Duration {
 	return time.Duration(a.d.Prefs.Load().CrossfadeMsVal) * time.Millisecond
 }
 
-// SetSpriteCapBase stores the display-derived decode-downscale base, for applySpriteCap to re-derive the cap live.
-func (a *App) SetSpriteCapBase(px int) { a.spriteCapBase = px }
-
-// applySpriteCap pushes the effective decode-downscale cap to the decoder pool; decoded textures keep their size.
-func (a *App) applySpriteCap() {
-	a.d.Decoder.SetSpriteCap(config.EffectiveSpriteCap(a.spriteCapBase, a.d.Prefs.Load().SpriteDownscaleOff, a.d.Prefs.Load().SpriteDownscalePctVal))
-	a.d.Decoder.SetAnimatedSpriteCap(a.d.Prefs.Load().AnimatedSpriteCapPxVal)
-	a.d.Decoder.SetAnimatedBudgetMiB(a.d.Prefs.Load().AnimatedBudgetMiB())
-	a.d.Decoder.SetAnimatedDecodeConcurrency(a.d.Prefs.Load().AnimDecodeConcurrency())
-}
-
 // webAOSpriteHold lets a cached sprite finish decoding, so it doesn't start on the previous sprite; too short to notice.
 const webAOSpriteHold = 150 * time.Millisecond
 
@@ -676,19 +665,6 @@ func (a *App) applyTimingTo(room *courtroom.Courtroom) {
 	room.SpriteWaitPreanim = a.d.Prefs.Load().SpriteWaitPreanim                          // strictness: gate on the preanim too
 	room.SequentialWait = a.d.Prefs.Load().SpriteLoadModeVal == config.SpriteLoadDefault // "Default": wait for every asset a message presents
 	room.ShoutBypassQueue = a.d.Prefs.Load().ShoutBypassQueue                            // AO2 parity: shouts skip the queue (toggleable)
-	room.ShoutDuration = courtroom.DefaultShoutDuration                                  // core-timing knobs: 0 = the canonical defaults
-	if ms := a.d.Prefs.Load().ShoutDurationMsVal; ms != 0 {
-		room.ShoutDuration = time.Duration(ms) * time.Millisecond
-	}
-	room.PreanimTimeout = courtroom.DefaultPreanimTimeout
-	if ms := a.d.Prefs.Load().PreanimTimeoutMsVal; ms != 0 {
-		room.PreanimTimeout = time.Duration(ms) * time.Millisecond
-	}
-	room.QueueCap = courtroom.DefaultQueueCap // 0-pref = the canonical depth; always assigned so a nuke-reset restores it
-	if n := a.d.Prefs.Load().ICQueueCapVal; n != 0 {
-		room.QueueCap = n
-	}
-	room.CatchUpLinger = time.Duration(a.d.Prefs.Load().CatchUpLingerMsVal) * time.Millisecond
 	// Shared with newRoom, which seeds every other room from it, so there is one definition of what a room shows.
 	a.applyVisualPrefsToRoom(room)
 	room.AdditiveText = a.d.Prefs.Load().AdditiveText  // #14 2.8 additive: honor incoming ADDITIVE=1 append (default ON)

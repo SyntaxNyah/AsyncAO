@@ -407,6 +407,38 @@ func TestDNSPreResolveCachesLocalhost(t *testing.T) {
 	}
 }
 
+// TestAdaptiveDeadlineFromHostLatency pins the per-host deadline: 8 x the host's TTFB EWMA, held
+// between the 2 s floor and the global request timeout. The sample is chosen so the result sits
+// between the floor and the ceiling.
+func TestAdaptiveDeadlineFromHostLatency(t *testing.T) {
+	c := newClient(DefaultRequestTimeout, NotFoundCacheTTL, netproxy.Direct())
+	const host = "assets.example"
+	c.observeLatency(host, 500*time.Millisecond)
+
+	if got := c.adaptiveTimeout(host); got != 4*time.Second {
+		t.Fatalf("deadline = %v, want 4s (8 x 500ms)", got)
+	}
+	// A sample too short for the multiple still gets the floor.
+	fast := &hostLatency{}
+	fast.ewmaNs.Store(int64(time.Millisecond))
+	c.hostLat.Store("fast.example", fast)
+	if got := c.adaptiveTimeout("fast.example"); got != adaptiveTimeoutFloor {
+		t.Errorf("fast-host deadline = %v, want the %v floor", got, adaptiveTimeoutFloor)
+	}
+	// A sample that would push the deadline past the global cap gets the cap.
+	slow := &hostLatency{}
+	slow.ewmaNs.Store(int64(10 * time.Second))
+	c.hostLat.Store("slow.example", slow)
+	if got := c.adaptiveTimeout("slow.example"); got != DefaultRequestTimeout {
+		t.Errorf("slow-host deadline = %v, want the %v global cap", got, DefaultRequestTimeout)
+	}
+
+	// The global TTFB EWMA (cold-load profiling) folded the sample too.
+	if got := c.AvgTTFB(); got != 500*time.Millisecond {
+		t.Errorf("AvgTTFB = %v, want the single 500ms sample", got)
+	}
+}
+
 // TestTransportMusicTimeoutProfile pins the slow-host music timeout profile so a
 // future "tuning" can't silently re-tighten it. Catbox.moe-class hosts are slow at
 // every phase — TLS handshake, time-to-first-byte, and body transfer — so the

@@ -16,19 +16,17 @@ import (
 )
 
 const (
-	// DefaultShoutDuration approximates the AO objection bubble; the render side may finish earlier.
-	DefaultShoutDuration = 724 * time.Millisecond
-	// DefaultPreanimTimeout bounds a preanim wait only while the asset decodes; notifyPreanimDone or NotifyAssetMissing
+	// shoutDuration approximates the AO objection bubble; the render side may finish earlier.
+	shoutDuration = 724 * time.Millisecond
+	// preanimTimeout bounds a preanim wait only while the asset decodes; notifyPreanimDone or NotifyAssetMissing
 	// cut it short, and notifyPreanimStarted extends it to the real duration.
-	DefaultPreanimTimeout = 2500 * time.Millisecond
+	preanimTimeout = 2500 * time.Millisecond
 	// preanimPlaybackSlack pads past a preanim's duration, so notifyPreanimDone wins the race, not the fallback.
 	preanimPlaybackSlack = 250 * time.Millisecond
 	// DefaultTextStayTime holds a finished message before the queue advances (AO2 text_stay_time).
 	DefaultTextStayTime = 200 * time.Millisecond
 	// messageQueueCap bounds the IC message queue (hard rule 4).
 	messageQueueCap = 64
-	// DefaultQueueCap is what QueueCap seeds to and what a 0 pref restores.
-	DefaultQueueCap = messageQueueCap
 	// missingSpritesCap bounds the 404'd base set (hard rule 4); past it SpriteWaitTimeout bounds any unrecorded miss.
 	// sequentialWaitLimit releases a strict-sequencing hold: a transient error or dropped warning never settles an asset.
 	sequentialWaitLimit = 10 * time.Second
@@ -213,15 +211,6 @@ type Courtroom struct {
 	// ShoutBypassQueue is AO2's default: a shout clears the queue and plays at once; off, shouts queue normally.
 	ShoutBypassQueue bool
 
-	// ShoutDuration and PreanimTimeout are the ceremony timings; Notify callbacks cut the preanim wait short.
-	ShoutDuration  time.Duration
-	PreanimTimeout time.Duration
-
-	// QueueCap bounds the queue, always >= 1 (hard rule 4); past it the oldest unplayed message drops, not its log.
-	QueueCap int
-	// CatchUpLinger holds each fast-forwarded message before the next; default zero drains one per frame.
-	CatchUpLinger time.Duration
-
 	// waitLeft counts down an armed hold, and waitAskLeft to its next ask; waitFor is its message by pointer, so a new
 	// head re-arms.
 	waitLeft    time.Duration
@@ -339,11 +328,6 @@ func NewCourtroom(urls URLBuilder, m *media.Manager, pin ScenePinner, sess *Sess
 		TextStay:    DefaultTextStayTime,
 		// Catch-up is off here so direct callers keep the full lifecycle; the App enables it.
 		CatchUpThreshold: catchUpDefaultThreshold,
-		// Seeded to AO2's values; the App overrides from prefs.
-		ShoutDuration:  DefaultShoutDuration,
-		PreanimTimeout: DefaultPreanimTimeout,
-		QueueCap:       messageQueueCap,
-		CatchUpLinger:  catchUpLinger,
 		// Shouts skip the queue by default (AO2); the App pushes the pref.
 		ShoutBypassQueue: true,
 	}
@@ -618,18 +602,13 @@ func (c *Courtroom) enqueue(msg *protocol.ChatMessage) {
 		c.begin(msg)
 		return
 	}
-	// Floored at 1 so a bad pref can't unbound the queue (hard rule 4).
-	qcap := c.QueueCap
-	if qcap < 1 {
-		qcap = 1
-	}
-	if len(c.queue) < qcap {
+	if len(c.queue) < messageQueueCap {
 		c.queue = append(c.queue, msg)
 	}
 	// Beyond the cap the oldest unplayed message drops (hard rule 4); logs still record it.
-	if len(c.queue) == qcap {
+	if len(c.queue) == messageQueueCap {
 		copy(c.queue, c.queue[1:])
-		c.queue = c.queue[:qcap-1]
+		c.queue = c.queue[:messageQueueCap-1]
 		c.queue = append(c.queue, msg)
 	}
 }
@@ -1032,7 +1011,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 		c.Scene.ShoutFallbackBase = c.ShoutDefaultBase // misc/default when the char has none
 		c.Scene.ShoutCustom = msg.Objection == protocol.ShoutCustom
 		c.phase = PhaseShout
-		c.timer = c.ShoutDuration // power-user knob; seeded to DefaultShoutDuration
+		c.timer = shoutDuration
 	default:
 		c.enterAfterShout()
 	}
@@ -1121,7 +1100,7 @@ func (c *Courtroom) beginCaughtUp(msg *protocol.ChatMessage) {
 	// A caught-up message breaks the additive chain, so a later ADDITIVE=1 continues from this one.
 	c.additivePrefix, c.additivePrevText = "", c.currentText
 	c.phase = PhaseLinger
-	c.timer = c.CatchUpLinger // power-user knob; the canonical default is zero (drain one per frame)
+	c.timer = catchUpLinger
 }
 
 // enterAfterShout picks preanim or talking as handle_emote_mod does; immediate IDLE and ZOOM preanims run with text.
@@ -1198,7 +1177,7 @@ func (c *Courtroom) playEmote() {
 		// A blocking preanim applies the preanim desk column (courtroom.cpp:4075-4091); immediate ones get the talk's.
 		c.applyDeskMods(true)
 		c.phase = PhasePreanim
-		c.timer = c.PreanimTimeout // power-user knob; seeded to DefaultPreanimTimeout
+		c.timer = preanimTimeout
 		return
 	}
 	c.startTalking()
@@ -1325,7 +1304,7 @@ func (c *Courtroom) startTalking() {
 		c.Scene.Speaker.Active = c.Scene.Speaker.TalkBase
 	} else {
 		// Immediate mode: the preanim has its own countdown so the message can finish; bounded so it can't park Active.
-		c.imPreLeft = c.PreanimTimeout
+		c.imPreLeft = preanimTimeout
 	}
 	// Skip talking only with no text and no marks: PhaseTalking alone drains NextEffect, and "\f" strips to zero runes.
 	// AO2 tests the raw text (courtroom.cpp:4183), so chat_tick calls do_flash (courtroom.cpp:4442-4448).

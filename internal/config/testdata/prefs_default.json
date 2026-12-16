@@ -15,7 +15,6 @@
   "bgSlideshowSecs": 15,
   "forceCharNames": false,
   "randomEmote": false,
-  "clipSpritesToStage": true,
   "rightClickHideSprite": true,
   "dragLayout": true,
   "followEnabled": false,

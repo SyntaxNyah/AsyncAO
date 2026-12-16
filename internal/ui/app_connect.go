@@ -930,7 +930,7 @@ func icPos(m *protocol.ChatMessage) string {
 // clears that origin's remembered misses, so reconnecting is the moment a repacked server gets a clean slate. Scoped to this origin because
 // one media system serves every open tab. Both jobs live here so an origin can't be installed without the flush.
 func (a *App) installAssetOrigin(origin string) {
-	a.activeState().urls = courtroom.NewURLBuilder(origin).WithCharCase(a.charCasingFor(origin))
+	a.activeState().urls = courtroom.NewURLBuilder(origin)
 	if a.activeState().room != nil {
 		a.activeState().room.SetURLs(a.activeState().urls) // the room lives with the tab, so it follows the new origin
 	}
@@ -1020,111 +1020,6 @@ func (a *App) isOfficialVanilla(assetHost string) bool {
 	h := strings.ToLower(assetHost)
 	return strings.Contains(h, "attorneyoffline.de") ||
 		strings.Contains(strings.ToLower(a.activeState().serverKey), "vanilla.aceattorneyonline.com")
-}
-
-// casingProbeResult carries an asset-casing probe's outcome back to the render thread.
-type casingProbeResult struct {
-	host   string
-	casing uint8
-}
-
-// charCasingFor resolves the character-folder casing for origin's host: the manual pref as-is, or with CharCaseAuto the
-// learned casing (lowercase until learned). Resolving Auto here keeps it out of the SDL-free URLBuilder.
-func (a *App) charCasingFor(origin string) uint8 {
-	c := a.d.Prefs.Load().AssetCharCase
-	if c != courtroom.CharCaseAuto {
-		return c // manual (incl. the lowercase default) — no probing, no learning
-	}
-	if host := hostOfURL(origin); host != "" {
-		if learned, ok := a.charCaseLearned[host]; ok {
-			return learned
-		}
-	}
-	return courtroom.CharCaseLower // Auto, not yet learned → the safe default
-}
-
-// maybeProbeCasing starts a one-time casing probe for the current server, only with Auto casing, a known char list and
-// an unprobed host.
-func (a *App) maybeProbeCasing() {
-	if a.d.Prefs.Load().AssetCharCase != courtroom.CharCaseAuto || a.casingProbing || a.activeState().sess == nil {
-		return
-	}
-	origin := a.activeState().urls.Origin()
-	host := hostOfURL(origin)
-	if host == "" || !strings.HasPrefix(origin, "http") || a.casingProbedHost == host {
-		return // not a network origin, or already handled this host this session
-	}
-	name := ""
-	for i := range a.activeState().sess.Chars {
-		if n := strings.TrimSpace(a.activeState().sess.Chars[i].Name); n != "" {
-			name = n
-			break
-		}
-	}
-	if name == "" {
-		return // no character names yet — try again next frame
-	}
-	a.casingProbing = true
-	a.casingProbedHost = host
-	go a.probeCasing(host, name, origin)
-}
-
-// probeCasing fetches character name's icon in each casing (lowercase, first-cap, title) and reports the first that
-// exists, so Auto stays lowercase unless lowercase 404s. Two icon formats per casing; the burst is one-time per server
-// (the sanctioned exception to one probe per asset). Background goroutine: touches only the result channel.
-func (a *App) probeCasing(host, name, origin string) {
-	ctx, cancel := context.WithTimeout(context.Background(), smallFetchTimeout)
-	defer cancel()
-	winner := courtroom.CharCaseLower
-	for _, cc := range []uint8{courtroom.CharCaseLower, courtroom.CharCaseFirstCap, courtroom.CharCaseTitle} {
-		base := courtroom.NewURLBuilder(origin).WithCharCase(cc).CharIcon(name)
-		found := false
-		for _, ext := range []string{config.ExtPNG, config.ExtWebP} {
-			if _, err := assets.Raw(ctx, a.d.Media, base+ext); err == nil {
-				found = true
-				break
-			}
-		}
-		if found {
-			winner = cc
-			break
-		}
-	}
-	select {
-	case <-a.casingRes:
-	default:
-	}
-	a.casingRes <- casingProbeResult{host: host, casing: winner}
-}
-
-// pollCasingProbe lands a casing probe: record the casing for its host and, if still on that server, apply it to the
-// URL builder. Render thread.
-func (a *App) pollCasingProbe() {
-	select {
-	case res := <-a.casingRes:
-		a.casingProbing = false
-		if a.charCaseLearned == nil {
-			a.charCaseLearned = map[string]uint8{}
-		}
-		a.charCaseLearned[res.host] = res.casing
-		if hostOfURL(a.activeState().urls.Origin()) == res.host { // still on this server → apply now
-			a.activeState().urls = a.activeState().urls.WithCharCase(res.casing)
-		}
-		a.pushDebug("asset casing auto-detect: " + res.host + " → " + charCaseName(res.casing))
-	default:
-	}
-}
-
-// charCaseName is a short label for a resolved casing (debug log).
-func charCaseName(c uint8) string {
-	switch c {
-	case courtroom.CharCaseFirstCap:
-		return "First cap"
-	case courtroom.CharCaseTitle:
-		return "Title"
-	default:
-		return "lowercase"
-	}
 }
 
 // vanillaManifest is the official vanilla server's formats: it publishes no extensions.json, and its art is PNG.

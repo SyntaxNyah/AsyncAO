@@ -164,7 +164,7 @@ func (a *App) drawCacheRow(y int32, row int, name, holds string, settingsFn func
 func (a *App) drawArtMemorySettings(y int32) int32 {
 	y = a.numSliderRow(y, "texbudget", "Memory for art:", config.TexBudgetMinMiB, config.TexBudgetMaxMiB, cacheTexStepMiB, config.TexBudgetDefaultMiB, func() int { return a.d.Prefs.Load().TexBudgetMiB() }, func(v int) {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TexBudgetMiBVal = v })
-	}, &settings.memBufs[4], " MiB", "Above 128 MiB may stutter on machines with little memory.")
+	}, &settings.texBudgetBuf, " MiB", "Above 128 MiB may stutter on machines with little memory.")
 	return a.settingsDesc(a.formX, y, "Applies after a restart.", ColTextDim)
 }
 

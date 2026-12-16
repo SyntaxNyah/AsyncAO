@@ -40,39 +40,31 @@ animation per character.
 `GOMAXPROCS` stays default — the netpoller already covers blocking I/O; the
 old "+2 for I/O" advice is a myth.
 
-## Memory tuning (Settings -> Power user)
+## Memory limits (built in, no setting)
 
-The animated-sprite memory spike is governed by three levers, all in the
-Power user tab's "Decode downscale & texture memory" group:
+The animated-sprite memory spike is bounded by fixed values in the decoder:
 
-- **Animated sprite memory** (default 128 MiB) - the per-sprite decoded-frame
-  budget. 128 keeps typical sprites native and downscales only very large clips
-  to fit; lowering it downscales more (softer, a fraction of the RAM). LIVE:
-  new decodes pick it up without a restart.
-- **Concurrent animated decodes** (default 2) - how many long clips decode at
-  once. A streaming clip holds one native frame in the decoder at a time (its
+- **Animated sprite memory** (128 MiB) - the per-sprite decoded-frame budget:
+  typical sprites stay native and only very large clips downscale to fit.
+- **Concurrent animated decodes** (2) - how many long clips decode at once. A
+  streaming clip holds one native frame in the decoder at a time (its
   downscaled frames accumulate on the GPU), but it still holds its `animGate`
-  slot for the whole decode, so this bounds concurrent decode bursts. LIVE.
-- **Animated sprite height cap** (default off) - an extra height clamp for
-  animated sprites only (still art untouched).
-- **Texture compression** (default DXT5) - how decoded art is stored on the GPU.
-  Off = raw RGBA (lossless 32 bpp); DXT5 = BC3 (8 bpp, smooth alpha, ~4x
-  smaller); DXT1 = BC1 (4 bpp, 1-bit alpha, ~8x smaller). Both DXT modes are
-  lossy 4x4-block formats, apply only to canvases whose width/height are
-  multiples of 4, and only when the GPU advertises the format (the software
-  fallback silently stays Off). This is the webAO-parity lever - browsers store
-  compressed GPU textures, which is most of the ~4-8x RAM gap on integrated
-  GPUs. Restart-applied.
+  slot for the whole decode, so this bounds concurrent decode bursts.
+- **Animated sprite height cap** (off) - still and animated sprites share the
+  display-height decode cap.
+- **Textures** are stored as DXT5 (BC3, 8 bpp) whenever the renderer can upload
+  that format; raw RGBA (32 bpp) is the fallback for the software renderer and for
+  canvases whose width or height is not a multiple of 4. DXT5 is lossy 4x4-block
+  compression, so a 4-aligned sprite costs a quarter of the GPU bytes.
 
 Frames are allocated at their exact size. The size-classed pixel pool that used
 to supply them rounded each frame up to its class (a 256x192 frame took 256 KiB
 for 192 KiB of pixels) and kept freed buffers alive across a collection; removing
 it lowered a burst's peak heap by about a third at the same speed.
 
-Rough expectations (DXT5 compression on): 128 MiB budget ~= ~33 MiB per
-animation on the GPU; 256 MiB ~= ~67 MiB; 500 MiB ~= ~110 MiB. At 128 MiB +
-DXT5, ~15 animations fit the oversized map, so emote switches on a two-sprite
-character stop re-decoding.
+Rough expectations (DXT5 compression on): a 128 MiB budget is about 33 MiB of
+GPU memory per animation, so around 15 animations fit the oversized map and
+emote switches on a two-sprite character stop re-decoding.
 
 
 ## PGO capture

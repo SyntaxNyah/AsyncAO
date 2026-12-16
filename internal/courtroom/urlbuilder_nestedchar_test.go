@@ -91,24 +91,17 @@ func TestFlatCharacterIdentityIsByteIdentical(t *testing.T) {
 	}
 }
 
-// TestNestedCharacterIdentityHonoursCharCase pins that the casing power-user
-// setting cases each FOLDER of a nested identity independently — every segment
-// is a directory the server named on its own, so title-casing the whole string
-// as one unit was never meaningful.
-func TestNestedCharacterIdentityHonoursCharCase(t *testing.T) {
+// TestNestedCharacterIdentityCasesEachFolder pins that every segment of a nested
+// identity is escaped on its own, lowercased: each nested folder is a directory the
+// server named on its own, and the slash stays a real directory.
+func TestNestedCharacterIdentityCasesEachFolder(t *testing.T) {
 	const origin = "https://cdn/base/"
-	title := NewURLBuilder(origin).WithCharCase(CharCaseTitle)
-	if got, want := title.CharIcon(nestedIdentity), origin+"characters/Sg/Faris%20Nyannyan/char_icon"; got != want {
-		t.Errorf("title-case nested = %q, want %q", got, want)
+	u := NewURLBuilder(origin)
+	if got, want := u.CharIcon(nestedIdentity), origin+"characters/sg/faris%20nyannyan/char_icon"; got != want {
+		t.Errorf("nested = %q, want %q", got, want)
 	}
-	first := NewURLBuilder(origin).WithCharCase(CharCaseFirstCap)
-	if got, want := first.CharIcon(nestedIdentity), origin+"characters/Sg/Faris%20nyannyan/char_icon"; got != want {
-		t.Errorf("first-cap nested = %q, want %q", got, want)
-	}
-	// Flat names in either casing are untouched by the split (no cache-key churn
-	// on the capitalised-folder servers either).
-	if got, want := title.CharIcon("phoenix_wright"), origin+"characters/Phoenix_Wright/char_icon"; got != want {
-		t.Errorf("flat title-case changed: %q, want %q", got, want)
+	if got, want := u.CharIcon("Phoenix Wright"), origin+"characters/phoenix%20wright/char_icon"; got != want {
+		t.Errorf("flat = %q, want %q", got, want)
 	}
 }
 

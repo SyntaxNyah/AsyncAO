@@ -396,12 +396,6 @@ type App struct {
 	// Server format manifest (extensions.json autodetect).
 	manifestRes chan manifestFetch
 
-	// Asset-casing auto-detect, off unless AssetCharCasing == CharCaseAuto.
-	charCaseLearned  map[string]uint8 // host → learned character-folder casing
-	casingProbing    bool             // a casing probe is in flight
-	casingProbedHost string           // host already probed this session (probe once per host)
-	casingRes        chan casingProbeResult
-
 	// Font override pipeline; file bytes are read off-thread.
 	fontRes chan fontLoad
 	// themeFontFile is the active theme's bundled font path, used when no manual font or dyslexia toggle is set.
@@ -504,10 +498,7 @@ type App struct {
 	// nextLogSession mints sessionState.logSession. Ids are never reused: a new tab could otherwise adopt a dead tab's
 	// open writer and append to its file.
 	nextLogSession int
-	// spriteCapBase is the display-derived decode-downscale base height, on App because every connect rebuilds
-	// sessionState.
-	spriteCapBase int
-	// partColors and partColorOn are the parsed per-part layout tints, on App like spriteCapBase.
+	// partColors and partColorOn are the parsed per-part layout tints, on App.
 	partColors  [config.LayoutPartColorCount]sdl.Color
 	partColorOn [config.LayoutPartColorCount]bool
 
@@ -1207,7 +1198,6 @@ func NewApp(ctx *Ctx, d Deps) *App {
 		updateRes:           make(chan updateCheckResult, 1),
 		updateApplyRes:      make(chan error, 1),
 		manifestRes:         make(chan manifestFetch, 1),
-		casingRes:           make(chan casingProbeResult, 1),
 		fontRes:             make(chan fontLoad, 1),
 		logBrowserRes:       make(chan logbrowser.Result, 1),
 		emojiFontRes:        make(chan []byte, 1),

@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
@@ -96,29 +95,12 @@ type Client struct {
 	failures   atomic.Int64
 	bytesRead  atomic.Int64
 
-	// latMultiple overrides adaptiveLatencyMultiple when non-zero.
-	latMultiple atomic.Int32
-
 	// globalTTFBNs is the all-hosts TTFB EWMA, for the debug overlay's single fetch number.
 	globalTTFBNs atomic.Int64
 }
 
 // AvgTTFB reports the all-hosts time-to-first-byte EWMA; zero until the first sample.
 func (c *Client) AvgTTFB() time.Duration { return time.Duration(c.globalTTFBNs.Load()) }
-
-// Bounds enforced by the setter, so a bad preference can't produce a 0x or 1000x deadline.
-const (
-	latMultipleFloor = 1
-	latMultipleCeil  = 64
-)
-
-// SetAdaptiveLatencyMultiple overrides the deadline multiple; 0 means default, lower gives up on a mirror sooner.
-func (c *Client) SetAdaptiveLatencyMultiple(n int) {
-	if n != 0 {
-		n = value.Clamp(n, latMultipleFloor, latMultipleCeil)
-	}
-	c.latMultiple.Store(int32(n))
-}
 
 // NewClientNotFoundTTL sets the 404 TTL (0 means NotFoundCacheTTL) at construction: the expirable LRU takes it
 // there, and rebuilding it live would flush every cached 404.
@@ -261,10 +243,7 @@ func (c *Client) adaptiveTimeout(host string) time.Duration {
 	if ewma <= 0 {
 		return c.timeout
 	}
-	multiple := time.Duration(c.latMultiple.Load())
-	if multiple == 0 {
-		multiple = adaptiveLatencyMultiple // the built-in default (power-user knob unset)
-	}
+	multiple := time.Duration(adaptiveLatencyMultiple)
 	d := ewma * multiple
 	if d < adaptiveTimeoutFloor {
 		return adaptiveTimeoutFloor

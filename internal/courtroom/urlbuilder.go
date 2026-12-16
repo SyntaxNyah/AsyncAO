@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/sound"
@@ -46,31 +45,12 @@ const (
 
 // URLBuilder turns AO asset names into URL bases with no extension; the resolver appends candidates.
 type URLBuilder struct {
-	origin   string
-	charCase uint8 // character-folder casing (CharCase*); 0 = lowercase (default)
+	origin string
 }
 
 // NewURLBuilder normalizes the origin (exactly one trailing slash).
 func NewURLBuilder(origin string) URLBuilder {
 	return URLBuilder{origin: strings.TrimRight(origin, "/") + "/"}
-}
-
-// Character-folder casing, for rare servers with capitalised folders; the wrong choice 404s every character asset.
-const (
-	CharCaseLower    uint8 = iota // lowercase (default — the safe, correct choice for almost every server)
-	CharCaseFirstCap              // First-letter capital: "Phoenix wright"
-	CharCaseTitle                 // Title Case: "Phoenix Wright"
-	// CharCaseAuto asks the App to learn the casing; a stray Auto in charSeg falls through to lowercase.
-	CharCaseAuto
-	CharCaseCount
-)
-
-// WithCharCase returns a copy with the casing set, keeping the origin.
-func (u URLBuilder) WithCharCase(c uint8) URLBuilder {
-	if c < CharCaseCount {
-		u.charCase = c
-	}
-	return u
 }
 
 func (u URLBuilder) Origin() string { return u.origin }
@@ -121,55 +101,18 @@ func segPathRaw(name string) string {
 	return strings.Join(parts, "/")
 }
 
-// charSeg escapes the character path in the configured casing. '/' is a real directory (path_functions.cpp:43-46),
+// charSeg escapes the lowercased character path. '/' is a real directory (path_functions.cpp:43-46),
 // and %2F 404s where the origin doesn't decode it (Apache's default).
 func (u URLBuilder) charSeg(name string) string {
 	if !strings.ContainsRune(name, '/') {
-		return u.charSegOne(name) // the 99% case: one segment, unchanged output, no allocation
+		return seg(name) // the 99% case: one segment, unchanged output, no allocation
 	}
 	// Only nesting pays the traversal clamp; cleanRel is rooted, and the mount fetcher refuses escapes.
 	parts := strings.Split(cleanRel(name), "/")
 	for i, part := range parts {
-		parts[i] = u.charSegOne(part)
+		parts[i] = seg(part)
 	}
 	return strings.Join(parts, "/")
-}
-
-// charSegOne escapes one segment; nested folders case independently, as the server named each one.
-func (u URLBuilder) charSegOne(name string) string {
-	switch u.charCase {
-	case CharCaseFirstCap:
-		return segRaw(firstCap(name))
-	case CharCaseTitle:
-		return segRaw(titleCase(name))
-	default:
-		return seg(name)
-	}
-}
-
-func firstCap(s string) string {
-	r := []rune(strings.ToLower(s))
-	if len(r) == 0 {
-		return ""
-	}
-	r[0] = unicode.ToUpper(r[0])
-	return string(r)
-}
-
-// titleCase upper-cases each word's first letter; a word break is a space, underscore or hyphen.
-func titleCase(s string) string {
-	r := []rune(strings.ToLower(s))
-	capNext := true
-	for i, c := range r {
-		switch {
-		case capNext && unicode.IsLetter(c):
-			r[i] = unicode.ToUpper(c)
-			capNext = false
-		case c == ' ' || c == '_' || c == '-':
-			capNext = true
-		}
-	}
-	return string(r)
 }
 
 // CharIcon returns the char-select icon base. // AssetType: CharIcon

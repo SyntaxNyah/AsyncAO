@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -796,30 +795,4 @@ func powerUserToggleLabel(on bool) string {
 		return "Hide advanced options"
 	}
 	return "Show advanced (power-user) options"
-}
-
-// charCaseLabel is the cycle-button label for the character-folder asset casing (power-user only).
-func charCaseLabel(c uint8) string {
-	switch c {
-	case courtroom.CharCaseFirstCap:
-		return "Casing: First cap (Phoenix wright)"
-	case courtroom.CharCaseTitle:
-		return "Casing: Title (Phoenix Wright)"
-	case courtroom.CharCaseAuto:
-		return "Casing: Auto-detect (learn per server)"
-	default:
-		return "Casing: lowercase (default)"
-	}
-}
-
-// texCompressLabel is the cycle-button label for the texture-compression mode.
-func texCompressLabel(mode int) string {
-	switch mode {
-	case config.TexCompressDXT5:
-		return "DXT5 (BC3) - ~4x smaller"
-	case config.TexCompressDXT1:
-		return "DXT1 (BC1) - ~8x smaller"
-	default:
-		return "Off (raw RGBA)"
-	}
 }
