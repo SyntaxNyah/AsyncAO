@@ -189,6 +189,7 @@
   "viewportExactW": 0,
   "oocScalePercent": 100,
   "wardrobeGapPx": 12,
+  "wardrobePadPx": 8,
   "customChrome": [
     "",
     "",

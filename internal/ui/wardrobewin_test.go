@@ -215,6 +215,107 @@ func TestWardrobeIconSize(t *testing.T) {
 	}
 }
 
+// layoutWithPadding is the card and row sizes the Wardrobe lays out at the given padding.
+func layoutWithPadding(a *App, pad int) (cardH, listRowH int32) {
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobePadPx = pad })
+	a.ward.padPx = int32(a.d.Prefs.Load().WardrobePadPx)
+	return a.wardCardH(), a.wardListRowH()
+}
+
+// The default padding lays cards out as before, less padding makes cards and rows smaller, and more makes them larger.
+func TestWardrobePaddingSizesCardsAndRows(t *testing.T) {
+	a := charSelectApp(t)
+	a.ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
+	lh := a.wardLineH()
+
+	cardH, rowH := layoutWithPadding(a, config.WardrobePadDefaultPx)
+	if want := a.ward.iconPx + 2*wardPanelPad + wardPanelPad/2 + wardNameLines*lh; cardH != want {
+		t.Errorf("card height at the default padding is %d, want %d as before", cardH, want)
+	}
+	if want := a.ward.iconPx + 2*wardPanelPad; rowH != want {
+		t.Errorf("row height at the default padding is %d, want %d as before", rowH, want)
+	}
+
+	lowCard, lowRow := layoutWithPadding(a, 0)
+	highCard, highRow := layoutWithPadding(a, config.WardrobePadMaxPx)
+	if !(lowCard < cardH && cardH < highCard) {
+		t.Errorf("card heights none/usual/double = %d/%d/%d, want them to grow", lowCard, cardH, highCard)
+	}
+	if !(lowRow < rowH && rowH < highRow) {
+		t.Errorf("row heights none/usual/double = %d/%d/%d, want them to grow", lowRow, rowH, highRow)
+	}
+	if lowRow < a.ward.iconPx {
+		t.Errorf("a row at no padding is %d high, lower than its %d px icon", lowRow, a.ward.iconPx)
+	}
+	if lowCard < a.ward.iconPx+wardNameLines*lh {
+		t.Errorf("a card at no padding is %d high, too low for its icon and %d lines of text", lowCard, wardNameLines)
+	}
+}
+
+// At every padding, the icon and the name of a card sit inside the card and do not overlap, with the name below the
+// icon or above it.
+func TestWardrobeCardKeepsIconAndNameApart(t *testing.T) {
+	a := charSelectApp(t)
+	a.ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
+	lh := a.wardLineH()
+	const cardY = 100
+	for _, nameAbove := range []bool{false, true} {
+		for _, pad := range []int{0, 1, config.WardrobePadDefaultPx, config.WardrobePadMaxPx} {
+			cardH, _ := layoutWithPadding(a, pad)
+			p := int32(pad)
+			iconY := wardGridIconY(cardY, cardH, a.ward.iconPx, p, nameAbove)
+			textY := wardGridTextY(iconY, a.ward.iconPx, p, lh, nameAbove, true)
+			textH := lh + (lh - wardRowGap) // the second line is drawn wardRowGap closer than a full line
+			iconEnd, textEnd := iconY+a.ward.iconPx, textY+textH
+			if iconY < cardY || iconEnd > cardY+cardH || textY < cardY || textEnd > cardY+cardH {
+				t.Errorf("name above %v, padding %d: icon %d to %d and name %d to %d do not fit the card %d to %d",
+					nameAbove, pad, iconY, iconEnd, textY, textEnd, cardY, cardY+cardH)
+			}
+			overlap := textY < iconEnd && iconY < textEnd
+			if overlap {
+				t.Errorf("name above %v, padding %d: the name %d to %d covers the icon %d to %d", nameAbove, pad, textY, textEnd, iconY, iconEnd)
+			}
+		}
+	}
+}
+
+// At the usual padding the name and icon are where they were before the padding could be changed.
+func TestWardrobeCardKeepsItsUsualLayout(t *testing.T) {
+	const cardY, cardH, iconPx, lineH = 100, 120, 64, 18
+	if got, want := wardGridIconY(cardY, cardH, iconPx, wardPanelPad, false), int32(cardY+wardPanelPad+wardOutline); got != want {
+		t.Errorf("icon top with the name below is %d, want %d", got, want)
+	}
+	if got, want := wardGridIconY(cardY, cardH, iconPx, wardPanelPad, true), int32(cardY+cardH-wardPanelPad-wardOutline-iconPx); got != want {
+		t.Errorf("icon top with the name above is %d, want %d", got, want)
+	}
+	const iconY = 150
+	if got, want := wardGridTextY(iconY, iconPx, wardPanelPad, lineH, false, true), int32(iconY+iconPx+wardPanelPad-wardRowGap); got != want {
+		t.Errorf("name top below the icon is %d, want %d", got, want)
+	}
+	if got, want := wardGridTextY(iconY, iconPx, wardPanelPad, lineH, true, false), int32(iconY-wardPanelPad+wardRowGap-lineH); got != want {
+		t.Errorf("one-line name top above the icon is %d, want %d", got, want)
+	}
+	if got, want := wardGridTextY(iconY, iconPx, wardPanelPad, lineH, true, true), int32(iconY-wardPanelPad+wardRowGap-lineH-(lineH-wardRowGap)); got != want {
+		t.Errorf("two-line name top above the icon is %d, want %d", got, want)
+	}
+}
+
+// The Wardrobe draws in both views at every padding the setting allows, and lays out with the padding that was chosen.
+func TestWardrobeDrawsWithEveryPadding(t *testing.T) {
+	const w, h = 1280, 720
+	a := charSelectApp(t)
+	for _, listView := range []bool{false, true} {
+		a.ward.listView = listView
+		for _, pad := range []int{0, config.WardrobePadDefaultPx, config.WardrobePadMaxPx} {
+			a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobePadPx = pad })
+			a.drawWardrobePanel(w, h)
+			if got := a.ward.padPx; got != int32(pad) {
+				t.Errorf("list view %v: the Wardrobe lays out with padding %d, want the chosen %d", listView, got, pad)
+			}
+		}
+	}
+}
+
 func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	const freeSlot = 1
 	a := emotePreviewFollowTestApp(t) // entering the courtroom fetches the char.ini, so it needs a real Manager

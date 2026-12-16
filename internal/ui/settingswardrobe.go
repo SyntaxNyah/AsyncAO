@@ -1,7 +1,7 @@
 package ui
 
-// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, icon size, spacing, opening list, name placement, click and highlight
-// colour. Font and text size are the "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
+// Settings ▸ General ▸ Wardrobe: the Wardrobe window's font, text size, icon size, spacing, padding, opening list, name placement, click and
+// highlight colour. Font and text size are the "wardrobe" panel font, so they also show in Theme ▸ Font and size per panel.
 
 import (
 	"fmt"
@@ -13,6 +13,9 @@ import (
 
 // wardrobePanelFontID is the Wardrobe's key in the per-panel font settings.
 const wardrobePanelFontID = "wardrobe"
+
+// wardrobePadTip explains the padding slider.
+const wardrobePadTip = "The space inside each character's card in the Grid view and inside each row in the List view. With less of it more characters fit on the screen."
 
 // wardrobeIconChoices are the default and whole multiples of the 40 px char_icon convention, which scale evenly.
 var wardrobeIconChoices = [...]struct {
@@ -75,6 +78,13 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeGapPx = next })
 	}
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 2 * panelFontLabelW, H: btnH}, "The space between the characters in the Grid view. With less of it, more of them fit into a row.")
+	y += btnH + wardSetRowGap
+	c.Label(pad, y+wardSetLabelY, "Padding", ColText)
+	cardPad := a.d.Prefs.Load().WardrobePadPx
+	if next := a.pixelSlider("wardsetpad", pad+panelFontLabelW, y, cardPad, config.WardrobePadMaxPx); next != cardPad {
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobePadPx = next })
+	}
+	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 2 * panelFontLabelW, H: btnH}, wardrobePadTip)
 	y += btnH + wardSetRowGap
 	y = a.drawWardrobeChoice(y, "Opens on", "Server characters", "Favourites",
 		"The list you see when you join a server or open the character list. A theme's own character select screen isn't affected.",

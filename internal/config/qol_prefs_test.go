@@ -714,6 +714,55 @@ func TestOOCBoxIsTheDefault(t *testing.T) {
 	}
 }
 
+// TestWardrobePadPref pins the Wardrobe's padding: the usual 8 px for a fresh install and for a config from before the
+// setting existed, a chosen 0 that survives saving and loading, and a clamp from none to double the usual.
+func TestWardrobePadPref(t *testing.T) {
+	fresh, _ := newTestPrefs(t)
+	if got := fresh.Load().WardrobePadPx; got != WardrobePadDefaultPx {
+		t.Errorf("fresh padding = %d, want %d", got, WardrobePadDefaultPx)
+	}
+
+	old := filepath.Join(t.TempDir(), PrefsFileName)
+	if err := os.WriteFile(old, []byte(`{"wardrobeGapPx": 3}`), 0o600); err != nil {
+		t.Fatalf("write config from before the setting: %v", err)
+	}
+	legacy, err := load(old)
+	if err != nil {
+		t.Fatalf("load config from before the setting: %v", err)
+	}
+	if got := legacy.Load().WardrobePadPx; got != WardrobePadDefaultPx {
+		t.Errorf("padding of a config without it = %d, want %d: a missing key must not read as a chosen 0", got, WardrobePadDefaultPx)
+	}
+
+	path := filepath.Join(t.TempDir(), PrefsFileName)
+	p, err := newWithDebounce(path, testDebounce)
+	if err != nil {
+		t.Fatalf("newWithDebounce: %v", err)
+	}
+	p.Update(func(sn *Settings) { sn.WardrobePadPx = 0 })
+	if err := p.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	reloaded, err := load(path)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if got := reloaded.Load().WardrobePadPx; got != 0 {
+		t.Errorf("reloaded padding = %d, want the chosen 0", got)
+	}
+
+	const overshoot, undershoot = 500, -42
+	clamped, _ := newTestPrefs(t)
+	clamped.Update(func(sn *Settings) { sn.WardrobePadPx = WardrobePadMaxPx + overshoot })
+	if got := clamped.Load().WardrobePadPx; got != WardrobePadMaxPx {
+		t.Errorf("padding above the most = %d, want %d", got, WardrobePadMaxPx)
+	}
+	clamped.Update(func(sn *Settings) { sn.WardrobePadPx = undershoot })
+	if got := clamped.Load().WardrobePadPx; got != 0 {
+		t.Errorf("padding below none = %d, want 0", got)
+	}
+}
+
 // TestEmoteGridGapPref pins the emote-grid icon spacing end to end. The subtle
 // part is ZERO: "no gap at all" is a legal choice, so the on-disk DTO carries the
 // value as a *int. If it were ever demoted to a plain int, a config written before

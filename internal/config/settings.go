@@ -233,6 +233,8 @@ type Settings struct {
 	OOCScalePct       int  `json:"oocScalePercent"`
 	WardrobeIconPxVal int  `json:"wardrobeIconPx,omitempty"`
 	WardrobeGapPx     int  `json:"wardrobeGapPx"`
+	// WardrobePadPx is the padding inside each card of the Wardrobe's Grid view and each row of its List view.
+	WardrobePadPx int `json:"wardrobePadPx"`
 	// WardrobeNameAbove puts a grid card's name above its icon instead of below.
 	WardrobeNameAbove bool `json:"wardrobeNameAbove,omitempty"`
 	// WardrobeOpenFavourites makes the Wardrobe open on the player's favourites instead of the server's characters.
@@ -408,6 +410,7 @@ func normalizeSettings(s *Settings) {
 	s.TextStayMs = value.Clamp(s.TextStayMs, 0, MaxTextStayMs)
 	s.EmoteGridGapPx = value.Clamp(s.EmoteGridGapPx, MinEmoteGridGapPx, MaxEmoteGridGapPx)
 	s.WardrobeGapPx = value.Clamp(s.WardrobeGapPx, 0, WardrobeGapMaxPx)
+	s.WardrobePadPx = value.Clamp(s.WardrobePadPx, 0, WardrobePadMaxPx)
 	s.ThemeFitZoom = value.Clamp(s.ThemeFitZoom, MinThemeZoom, MaxThemeZoom)
 
 	// explicit-zero keeps the default (the getter resolves 0)

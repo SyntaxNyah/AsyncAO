@@ -111,6 +111,8 @@ type wardrobeWindow struct {
 	folders []config.WardrobeFolder
 
 	iconPx int32 // the size of the character icons, from Settings
+	// padPx is the padding inside each card and list row, from Settings.
+	padPx int32
 	// nameAbove puts a grid card's name above its icon, from Settings.
 	nameAbove bool
 	// accent is the highlight colour and selected a selected card's fill, from Settings.

@@ -185,6 +185,9 @@ const (
 	// The space between two characters in the Wardrobe's grid.
 	WardrobeGapDefaultPx = 12
 	WardrobeGapMaxPx     = 48
+	// The padding inside each character card and list row of the Wardrobe, from none to double the default.
+	WardrobePadDefaultPx = 8
+	WardrobePadMaxPx     = 2 * WardrobePadDefaultPx
 )
 
 const (
@@ -797,6 +800,7 @@ func defaultSettings() *Settings {
 		EmoteHoverNamesMs:      DefaultEmoteHoverNamesMs,
 		EmoteGridGapPx:         DefaultEmoteGridGapPx,
 		WardrobeGapPx:          WardrobeGapDefaultPx,
+		WardrobePadPx:          WardrobePadDefaultPx,
 		AutoLoginToast:         defaultAutoLoginToast,
 		ScreenEffects:          defaultScreenEffects,
 		FontCensus:             defaultFontCensus,

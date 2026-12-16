@@ -29,21 +29,25 @@ const (
 	// wardNameMinW is the narrowest the bottom bar's name block gets before actions move into More.
 	wardNameMinW int32 = 90
 	// wardNickMinW is the narrowest the nickname field gets.
-	wardNickMinW   int32 = 100
-	wardRowH       int32 = 34
-	wardRowGap     int32 = 2
-	wardToolbarH   int32 = 50
-	wardBarH       int32 = 52
-	wardCardTextH  int32 = 18
-	wardGroupHeadH int32 = 34
-	wardIconPx     int32 = 16
-	wardToolBtn    int32 = 24
-	wardSegH       int32 = 26
-	wardSegPad     int32 = 10
-	wardToggleW    int32 = 30
-	wardBtnH       int32 = 30
-	wardFieldH     int32 = 30
-	wardCloseW     int32 = 70
+	wardNickMinW int32 = 100
+	wardRowH     int32 = 34
+	wardRowGap   int32 = 2
+	// wardMinCardPads is how many paddings a grid card's width keeps beside its icon: two each side.
+	wardMinCardPads int32 = 4
+	// wardOutlineBothSides is the outline's width on the left and the right of a card.
+	wardOutlineBothSides int32 = 2 * wardOutline
+	wardToolbarH         int32 = 50
+	wardBarH             int32 = 52
+	wardCardTextH        int32 = 18
+	wardGroupHeadH       int32 = 34
+	wardIconPx           int32 = 16
+	wardToolBtn          int32 = 24
+	wardSegH             int32 = 26
+	wardSegPad           int32 = 10
+	wardToggleW          int32 = 30
+	wardBtnH             int32 = 30
+	wardFieldH           int32 = 30
+	wardCloseW           int32 = 70
 	// wardTakeOffW is the X on the courtroom's Wardrobe button.
 	wardTakeOffW   int32 = 20
 	wardSearchW    int32 = 280
@@ -288,6 +292,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	ward := &a.ward
 	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemWardrobe, DefaultScalePct)))
 	ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
+	ward.padPx = int32(a.d.Prefs.Load().WardrobePadPx)
 	ward.nameAbove = a.d.Prefs.Load().WardrobeNameAbove
 	rgb := a.d.Prefs.Load().WardrobeAccentRGB()
 	ward.accent = sdl.Color{R: uint8(rgb >> 16), G: uint8(rgb >> 8), B: uint8(rgb), A: 255}
@@ -1140,9 +1145,52 @@ func (a *App) wardrobeReorderable() bool {
 	return ward.source == wardrobe.SourceUser && ward.sort == wardrobe.SortCustom
 }
 
-// wardCardH is a grid card's height.
+// wardCardH is a grid card's height: the icon, two lines of name and the padding. With little padding it is still high
+// enough for the icon, the gap between icon and name, and the outline.
 func (a *App) wardCardH() int32 {
-	return a.ward.iconPx + 2*wardPanelPad + wardPanelPad/2 + 2*a.wardLineH()
+	pad := a.ward.padPx
+	return a.ward.iconPx + max(2*pad+pad/2, pad+wardNameGap(pad)+wardOutline) + wardNameLines*a.wardLineH()
+}
+
+// wardMinCardW is the narrowest a grid card may be: the icon and its padding.
+func (a *App) wardMinCardW() int32 {
+	return a.ward.iconPx + max(wardMinCardPads*a.ward.padPx, wardOutlineBothSides)
+}
+
+// wardEdgeInset is the space a card or row keeps at its sides: the padding, but never less than the outline on both
+// sides.
+func wardEdgeInset(pad int32) int32 { return max(pad, wardOutlineBothSides) }
+
+// wardListRowH is a list row's height including the gap below it. A row is never lower than its icon and that gap,
+// so with almost no padding the icon still fits inside the row.
+func (a *App) wardListRowH() int32 {
+	return a.ward.iconPx + max(2*a.ward.padPx, wardRowGap)
+}
+
+// wardNameGap is the space between a card's icon and its name: the padding less the small gap a line of text already
+// has.
+func wardNameGap(pad int32) int32 { return max(pad-wardRowGap, 0) }
+
+// wardGridIconY is the top of a grid card's icon: below the padding, or, with the name above, at the bottom of the
+// card.
+func wardGridIconY(cardY, cardH, iconPx, pad int32, nameAbove bool) int32 {
+	if nameAbove {
+		return cardY + cardH - pad - wardOutline - iconPx
+	}
+	return cardY + pad + wardOutline
+}
+
+// wardGridTextY is the top of a grid card's name: under the icon, or, with the name above, high enough that its lines
+// end above the icon. The second line only counts when there is one.
+func wardGridTextY(iconY, iconPx, pad, lineH int32, nameAbove, hasSecondLine bool) int32 {
+	if !nameAbove {
+		return iconY + iconPx + wardNameGap(pad)
+	}
+	y := iconY - wardNameGap(pad) - lineH
+	if hasSecondLine {
+		y -= lineH - wardRowGap
+	}
+	return y
 }
 
 // drawWardrobeItems lays the groups out as cards or rows inside r, scrolling.
@@ -1177,7 +1225,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 	trackR := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	inner := sdl.Rect{X: r.X, Y: r.Y, W: r.W - scrollBarW - scrollBarGap, H: r.H}
 	cardH := a.wardCardH()
-	minCardW, listRowH := ward.iconPx+4*wardPanelPad, ward.iconPx+2*wardPanelPad
+	minCardW, listRowH := a.wardMinCardW(), a.wardListRowH()
 	gap := int32(a.d.Prefs.Load().WardrobeGapPx)
 	cols := max((inner.W+gap)/(minCardW+gap), 1)
 	cardW := (inner.W - (cols-1)*gap) / cols // cards stretch to fill the row, as the mockup's grid does
@@ -1253,7 +1301,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		c.FillRound(sdl.Rect{X: r.X - wardOutline, Y: r.Y - wardOutline, W: r.W + 2*wardOutline, H: r.H + 2*wardOutline}, a.wardRad(wardRadCard), wcPanel)
 	}
 	var icon sdl.Rect
-	lh := a.wardLineH()
+	lh, pad := a.wardLineH(), ward.padPx
 	if ward.listView {
 		switch {
 		case selected:
@@ -1261,7 +1309,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		case hover:
 			c.FillRound(r, a.wardRad(wardRadRow), wcHover)
 		}
-		icon = sdl.Rect{X: r.X + wardPanelPad + wardOutline, Y: r.Y + (r.H-ward.iconPx)/2, W: ward.iconPx, H: ward.iconPx}
+		icon = sdl.Rect{X: r.X + pad + wardOutline, Y: r.Y + (r.H-ward.iconPx)/2, W: ward.iconPx, H: ward.iconPx}
 	} else {
 		fill, edge := wcCard, wcLine
 		switch {
@@ -1271,10 +1319,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 			fill = wcHover
 		}
 		c.RoundRect(r, a.wardRad(wardRadCard), wardOutline, fill, edge)
-		iconY := r.Y + wardPanelPad + wardOutline
-		if ward.nameAbove {
-			iconY = r.Y + r.H - wardPanelPad - wardOutline - ward.iconPx
-		}
+		iconY := wardGridIconY(r.Y, r.H, ward.iconPx, pad, ward.nameAbove)
 		icon = sdl.Rect{X: r.X + (r.W-ward.iconPx)/2, Y: iconY, W: ward.iconPx, H: ward.iconPx}
 	}
 	a.drawWardrobeCharIcon(&ward.pages, &ward.pagesGen, &ward.ask, len(ward.flat), idx, it.Char, icon)
@@ -1283,22 +1328,23 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 	fromServer := ward.source != wardrobe.SourceUser
 	star := sdl.Rect{X: r.X + r.W - charCellStarPx - wardOutline - wardRowGap, Y: r.Y + wardOutline + wardRowGap, W: charCellStarPx, H: charCellStarPx}
 	if ward.listView {
-		star.X, star.Y = r.X+r.W-charCellStarPx-2*wardPanelPad, r.Y+(r.H-charCellStarPx)/2
-		textX := icon.X + icon.W + wardPanelPad + wardPanelPad/2
-		textW := r.X + r.W - wardFolderColW - wardWornColW - wardPanelPad*4 - textX
+		sideInset := wardEdgeInset(2 * pad)
+		star.X, star.Y = r.X+r.W-charCellStarPx-sideInset, r.Y+(r.H-charCellStarPx)/2
+		textX := icon.X + icon.W + pad + pad/2
+		textW := r.X + r.W - wardFolderColW - wardWornColW - 2*sideInset - textX
 		textY := r.Y + (r.H-lh)/2
 		if it.HasNickname {
 			textY = r.Y + r.H/2 - lh + wardRowGap
 			c.Label(textX, textY+lh-wardRowGap, card.char.fit(c, it.Char, textW, 1)[0], wcDim)
 		}
 		c.Label(textX, textY, card.name.fit(c, it.Name, textW, 1)[0], wcText)
-		c.LabelClipped(r.X+r.W-wardWornColW-wardFolderColW-wardPanelPad*2, r.Y+(r.H-lh)/2, wardFolderColW, ward.folderLabels[it.Char], wcDim)
+		c.LabelClipped(r.X+r.W-wardWornColW-wardFolderColW-sideInset, r.Y+(r.H-lh)/2, wardFolderColW, ward.folderLabels[it.Char], wcDim)
 		if !fromServer {
 			worn := wardrobeWornLabel(it.LastWorn, a.now().Unix())
-			c.Label(r.X+r.W-wardPanelPad*2-c.TextWidth(worn), r.Y+(r.H-lh)/2, worn, wcDim)
+			c.Label(r.X+r.W-sideInset-c.TextWidth(worn), r.Y+(r.H-lh)/2, worn, wcDim)
 		}
 	} else {
-		textW := r.W - wardPanelPad
+		textW := r.W - wardEdgeInset(pad)
 		lines, second := card.name.lines, wcText
 		if it.HasNickname { // one line each for the nickname and the real name
 			lines = [...]string{card.name.fit(c, it.Name, textW, 1)[0], card.char.fit(c, it.Char, textW, 1)[0]}
@@ -1306,14 +1352,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		} else {
 			lines = card.name.fit(c, it.Name, textW, wardNameLines)
 		}
-		textY := icon.Y + icon.H + wardPanelPad - wardRowGap
-		if ward.nameAbove {
-			// Mirrored: the text block sits on the icon, so the name rises when there is a second line under it.
-			textY = icon.Y - wardPanelPad + wardRowGap - lh
-			if lines[1] != "" {
-				textY -= lh - wardRowGap
-			}
-		}
+		textY := wardGridTextY(icon.Y, ward.iconPx, pad, lh, ward.nameAbove, lines[1] != "")
 		c.Label(r.X+(r.W-c.TextWidth(lines[0]))/2, textY, lines[0], wcText)
 		c.Label(r.X+(r.W-c.TextWidth(lines[1]))/2, textY+lh-wardRowGap, lines[1], second)
 	}

@@ -1115,6 +1115,9 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.WardrobeGapPx != o.WardrobeGapPx {
 		return false
 	}
+	if s.WardrobePadPx != o.WardrobePadPx {
+		return false
+	}
 	if s.WardrobeNameAbove != o.WardrobeNameAbove {
 		return false
 	}

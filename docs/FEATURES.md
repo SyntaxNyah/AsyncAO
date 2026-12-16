@@ -1744,7 +1744,8 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   - The **★** on the server's characters and iniswaps saves or removes one in one click.
   - **Settings ▸ General ▸ Wardrobe**: font (with suggestions from your installed fonts), text size, which list it
     opens on (the server's characters or your favourites), icon size (40, 64, 80 or 120 px; 64 is
-    the default), the space between characters (0 to 48 px), name placement, what a click does, and the highlight colour.
+    the default), the space between characters (0 to 48 px), the padding inside each card and row
+    (0 to 16 px; 8 is the default), name placement, what a click does, and the highlight colour.
 - **Settings export/import**: Export writes the complete preferences
   file (knobs, favorites, wardrobes, keybinds, learned formats) beside
   the exe; Import = arm the button and drop the .json — applied on
