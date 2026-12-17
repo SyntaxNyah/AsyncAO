@@ -1290,11 +1290,11 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 		// Right-click pins the preview, as the classic emote row does; it sets previewPinned only, never the
 		// preference.
 		if c.rightClicked && c.hovering(btn) {
-			a.previewPinned = true
+			a.pinPreview()
 		}
 		// Hover preview: the scrubbed preanim when the emote has one, else the talking sprite.
 		if c.HoverPreview("emote:"+e.Anim, btn) {
-			a.previewEmote(me, e)
+			a.previewHoveredEmote(me, e)
 		}
 		// Gated on hovering(btn) so the id concat runs only for the hovered cell.
 		if hoverNamesOn && c.hovering(btn) {
@@ -1322,7 +1322,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	}
 	if a.previewBase != "" {
 		// Clamp to the window, not the stage: the box is draggable anywhere.
-		a.drawSpritePreview(a.winW, a.winH, a.previewedEmoteName()) // ARM 2: caption the emote name
+		a.drawSpritePreview(a.winW, a.winH, a.previewedEmoteName())
 		// closeSpritePreview disarms the trigger's dwell id; a raw previewBase="" would re-open the box next frame.
 		a.dismissPreviewOnClick()
 		a.emoteGridDrewPreview = true // tell drawSpritePreviewFallback to stand down

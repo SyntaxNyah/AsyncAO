@@ -76,7 +76,6 @@ type tabScreen struct {
 	followUID             string
 	lastFollowJump        time.Time
 	shownameFor           map[string]string
-	ghostWarm             map[string]string
 
 	// --- courtroom extras, camera, drag and timer view state ---
 	wtceName            string
@@ -148,7 +147,6 @@ type tabScreen struct {
 	noteCacheRev    int64
 	pairOffXText    string
 	pairOffYText    string
-	pairBgKey       string
 	posBgKey        string
 	posThumbFn      func(idx int, r sdl.Rect)
 	iniWarmed       string

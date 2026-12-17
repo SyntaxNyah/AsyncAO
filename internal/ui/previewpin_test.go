@@ -15,8 +15,8 @@ import (
 // TestPreviewChromeRectsAreDisjointAndInsideTheFrame pins the shared rect helpers.
 // The close button's rect used to be written literally TWICE — once in the draw
 // and once in the input handler — which is one edit away from a control whose
-// pixels and hit box disagree. Extended for the pop-out button (v1.93.0
-// preview-window-wire) rather than left behind it: a third chrome slot is
+// pixels and hit box disagree. Extended for the pop-out button rather than left
+// behind it: a third chrome slot is
 // exactly the kind of addition that silently overlaps an existing one if
 // nothing re-checks the whole row.
 func TestPreviewChromeRectsAreDisjointAndInsideTheFrame(t *testing.T) {
@@ -83,12 +83,10 @@ func TestTogglePreviewPinClearsBoth(t *testing.T) {
 	}
 }
 
-// TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell pins the five close
-// paths the recon found: the background pickers, the two wardrobe grids (since removed) and the
-// AO2 THEMED emote grid all dismissed with a raw `a.previewBase = ""`, which
-// ignored the pin AND skipped closeSpritePreview — so the trigger's dwell id was
-// never cleared and the already-elapsed hover re-opened the box the very next
-// frame (the trap closeSpritePreview documents).
+// TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell pins the close paths: the background pickers, the two
+// wardrobe grids (since removed) and the AO2 THEMED emote grid all dismissed with a raw `a.previewBase = ""`, which
+// ignored the pin AND skipped closeSpritePreview — so the trigger's dwell id was never cleared and the already-elapsed
+// hover re-opened the box the very next frame (the trap closeSpritePreview documents).
 func TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell(t *testing.T) {
 	a := testTabApp(t)
 	a.previewBase = "char/x/(a)normal"

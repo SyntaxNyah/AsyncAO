@@ -531,6 +531,7 @@ func withSession(a *App) *App {
 	if a.appState == nil && len(a.tabs) == 0 {
 		a.appState = &sessionState{}
 	}
+	a.previewBox.owner = a
 	return a
 }
 

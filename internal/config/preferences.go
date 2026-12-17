@@ -111,6 +111,24 @@ const (
 	DefaultMultiTabCap = 6
 	minMultiTabCap     = 1
 	maxMultiTabCap     = 99
+	// Tab-label segment keys, the default display order and the delimiter between shown segments.
+	TabLabelSegmentServer    = "server"
+	TabLabelSegmentCharacter = "character"
+	TabLabelSegmentArea      = "area"
+	DefaultTabLabelOrder     = TabLabelSegmentServer + "," + TabLabelSegmentCharacter + "," + TabLabelSegmentArea
+	DefaultTabLabelDelimiter = " · "
+	// MaxTabLabelDelimiterRunes bounds the user-defined delimiter so one setting can't widen every tab chip forever.
+	MaxTabLabelDelimiterRunes = 12
+)
+
+// TabLabelSegmentID identifies one part of a server-tab label in the saved display order.
+type TabLabelSegmentID uint8
+
+const (
+	TabLabelSegmentServerID TabLabelSegmentID = iota
+	TabLabelSegmentCharacterID
+	TabLabelSegmentAreaID
+	TabLabelSegmentCount
 	// MaxMultiTabCap lets per-tab structures size against the same ceiling.
 	MaxMultiTabCap = maxMultiTabCap
 )
@@ -852,6 +870,11 @@ func defaultSettings() *Settings {
 		ShoutBypassQueue:     defaultShoutBypassQueue,
 		CatchUpThreshold:     DefaultCatchUpThreshold,
 		MultiTabCap:          DefaultMultiTabCap,
+		TabLabelServer:       true,
+		TabLabelCharacter:    true,
+		TabLabelArea:         true,
+		TabLabelOrder:        DefaultTabLabelOrder,
+		TabLabelDelimiter:    DefaultTabLabelDelimiter,
 		MusicFlagsVal:        DefaultMusicFlags,           // AO2's own default (courtroom.h:551 music_flags = FADE_OUT)
 		SpriteLoadModeVal:    defaultSpriteLoadMode,       // Default mode (strict sequencing) by default
 		MotionRedrawPerEvent: defaultMotionRedrawPerEvent, // per-event motion redraw ON by default (less GPU on a moving cursor)

@@ -5,12 +5,8 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
-	"github.com/SyntaxNyah/AsyncAO/internal/render"
-	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -167,6 +163,7 @@ func (a *App) drawCharSelect(w, h int32) {
 				// differ.
 				// AssetType: CharSprite (preview)
 				a.ensurePreviewEmotes(slot.Name)
+				a.beginHoverPreview()
 				a.setCharPortraitPreview(slot.Name)
 			}
 		}
@@ -292,168 +289,6 @@ func (a *App) randomChar() {
 	a.warnAt = time.Now()
 }
 
-// drawSpritePreview shows the previewed sprite, captioned with name when it is not empty.
-func (a *App) drawSpritePreview(w, h int32, name string) {
-	c := a.ctx
-	if a.previewIsOut() && a.drawnPopup == nil { // its own window draws it (popupwindow.go)
-		a.previewOutName, a.previewFrameRect = name, sdl.Rect{}
-		return
-	}
-	// fenceSpritePreview would also block this box's own buttons, so suspend it for them.
-	// Mark-scoped, so anything published after us, like the compact toolbox, still occludes us.
-	prevOwner := c.pushOverlayOwner(a.previewOwnerMark())
-	defer c.popOverlayOwner(prevOwner)
-	page, ok := a.d.Store.Get(a.previewBase)
-	ready := ok && len(page.Frames) > 0
-	if !ready {
-		a.previewFrameRect = sdl.Rect{} // no box this frame — no phantom wheel/drag target
-		return
-	}
-	if ready && len(page.Frames) > 1 {
-		// The box loops on the wall clock, so report animating only while drawn; an orphaned preview must not hold the
-		// pace.
-		a.NoteAnimating()
-	}
-	// Every character previews at the same height, the setting or this session's resized value; width follows the
-	// aspect.
-	boxH := a.previewUserH
-	if boxH == 0 {
-		boxH = int32(a.d.Prefs.Load().PreviewHeightPx())
-	}
-	pw, ph := boxH, boxH // placeholder box while the next sprite streams in
-	if ready {
-		// Restart the loop per pick so animated idles play instead of freezing on frame 0.
-		if a.previewBase != a.previewFor {
-			a.previewFor = a.previewBase
-			a.previewAt = time.Now()
-			a.previewZoom = 1 // a new sprite starts unzoomed
-		}
-		srcW, srcH := page.W, page.H
-		if srcW < 1 {
-			srcW = 1
-		}
-		if srcH < 1 {
-			srcH = 1
-		}
-		ph = boxH
-		pw = srcW * ph / srcH
-		if pw > previewMaxW { // ultra-wide art: cap the width, let the height follow
-			pw = previewMaxW
-			ph = srcH * pw / srcW
-		}
-		if maxW := w - 4*pad; maxW > previewMinW && pw > maxW {
-			pw = maxW // a big default (up to 720 tall now) must still fit a small window
-			ph = srcH * pw / srcW
-		}
-		if pw < previewMinW {
-			pw = previewMinW
-		}
-	}
-	// Default centred right, shifted by drag and clamped to the window; bottom-right would cover the IC bar.
-	capH := ph + previewCaptionH
-	baseX, baseY := w-pw-pad*2, (h-capH)/2
-	hiX, hiY := w-pw-pad, h-capH-pad
-	if hiX < pad {
-		hiX = pad
-	}
-	if hiY < pad {
-		hiY = pad
-	}
-	dst := sdl.Rect{X: value.Clamp(baseX+a.previewOffX, pad, hiX), Y: value.Clamp(baseY+a.previewOffY, pad, hiY), W: pw, H: ph}
-	frame := sdl.Rect{X: dst.X - 4, Y: dst.Y - 4, W: dst.W + 8, H: dst.H + 8 + previewCaptionH}
-	a.previewFrameRect = frame // cached for handlePreviewInput (wheel zoom + drag + resize)
-	c.Fill(frame, ColPanel)
-	c.Border(frame, ColAccent)
-	if ready {
-		tex := page.Frames[pageFrameLoop(page, a.now().Sub(a.previewAt))]
-		if a.previewZoom > 1 {
-			// Magnifier: blit a window of the sprite centred on the cursor, so moving the mouse pans.
-			zw, zh := page.W/int32(a.previewZoom), page.H/int32(a.previewZoom)
-			if zw < 1 {
-				zw = 1
-			}
-			if zh < 1 {
-				zh = 1
-			}
-			a.applyPreviewScaleMode(page, zh, dst.H)
-			relX := float64(c.mouseX-dst.X) / float64(dst.W)
-			relY := float64(c.mouseY-dst.Y) / float64(dst.H)
-			relX = value.Clamp(relX, 0, 1)
-			relY = value.Clamp(relY, 0, 1)
-			src := sdl.Rect{X: value.Clamp(int32(relX*float64(page.W))-zw/2, 0, page.W-zw), Y: value.Clamp(int32(relY*float64(page.H))-zh/2, 0, page.H-zh), W: zw, H: zh}
-			c.copy(tex, &src, &dst)
-		} else {
-			a.applyPreviewScaleMode(page, page.H, dst.H)
-			c.copy(tex, nil, &dst)
-		}
-		a.drawPreviewZoom(frame, page.W, page.H, dst.H)
-		// Resize grip at the image's bottom-right, above the caption; handlePreviewInput does the drag.
-		gr := previewGripRect(frame)
-		for i := int32(0); i < 3; i++ {
-			c.Fill(sdl.Rect{X: gr.X + 3 + i*3, Y: gr.Y + gr.H - 3 - i*3, W: 2, H: 2}, ColAccent)
-			c.Fill(sdl.Rect{X: gr.X + gr.W - 3 - i*3, Y: gr.Y + 3 + i*3, W: 2, H: 2}, ColAccent)
-		}
-		c.Tooltip(gr, "Drag to resize the preview")
-	} else {
-		c.LabelClipped(dst.X+4, dst.Y+dst.H/2-8, dst.W-8, "loading…", ColTextDim)
-	}
-	// The chrome paints after the blit, or the sprite would cover buttons that remain clickable.
-	// Emote-name strip: skipped with no name (character previews).
-	if name != "" {
-		strip := sdl.Rect{X: frame.X, Y: frame.Y, W: frame.W, H: previewNameStripH}
-		c.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-		// Always reserve the chrome width: the pin button is always there.
-		c.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, ColAccent)
-	}
-	if a.d.OpenPopup != nil {
-		a.drawPopupButton(popupPreview, previewDetachRect(frame))
-	}
-	// Pin toggle, lit accent while pinned.
-	pinB := previewPinRect(frame)
-	pinBg := ColPanelHi
-	if a.previewIsPinned() {
-		pinBg = ColAccent
-	}
-	c.Fill(pinB, pinBg)
-	drawToolIcon(c, iconPin, pinB, ColText)
-	c.Tooltip(pinB, "Pin the preview open. This also sets it to stay pinned by default — unpin to turn that off.")
-	// Close always draws: unpinned it matches a body click, pinned it is the only exit.
-	closeB := previewCloseRect(frame)
-	c.Fill(closeB, ColPanelHi)
-	c.Label(closeB.X+5, closeB.Y+1, "x", ColText)
-	c.Tooltip(closeB, "Close the preview")
-}
-
-// previewScaling is the char.ini filter of the character behind one preview base; settled once its char.ini answered.
-type previewScaling struct {
-	base, char string
-	mode       scene.ScalingMode
-	settled    bool
-}
-
-// notePreviewChar records whose sprite the preview now shows; idempotent, as the portrait preview is set every frame.
-func (a *App) notePreviewChar(char string) {
-	if a.previewScaling.base == a.previewBase && a.previewScaling.char == char {
-		return
-	}
-	a.previewScaling = previewScaling{base: a.previewBase, char: char}
-}
-
-// applyPreviewScaleMode gives a character preview the courtroom's filter, which the page otherwise only gets once the
-// sprite is on stage (#88). Other previews keep the filter they have.
-func (a *App) applyPreviewScaleMode(page *render.TexturePage, nativeH, targetH int32) {
-	ps := &a.previewScaling
-	if ps.base != a.previewBase {
-		return
-	}
-	if !ps.settled {
-		m := a.charMetaFor(a.activeState().urls, ps.char)
-		ps.mode, ps.settled = m.scaling, m.done
-	}
-	user := scene.ScalingMode(a.d.Prefs.SpriteScalingMode())
-	page.ApplyScaleMode(a.ctx.Ren, render.SpriteScaleMode(user, ps.mode, nativeH, targetH))
-}
-
 // previewGripRect is the resize grip's hit rect, shared by the draw and the input handler.
 func previewGripRect(frame sdl.Rect) sdl.Rect {
 	return sdl.Rect{X: frame.X + frame.W - 16, Y: frame.Y + frame.H - previewCaptionH - 16, W: 16, H: 16}
@@ -463,7 +298,7 @@ func previewGripRect(frame sdl.Rect) sdl.Rect {
 const (
 	previewChromeBtn   = int32(18) // square px per chrome button
 	previewChromeGap   = int32(2)  // inset from the frame edge, and between buttons
-	previewChromeSlots = int32(3)  // pop-out + pin + close (preview-window-wire)
+	previewChromeSlots = int32(3)  // pop-out + pin + close
 	// previewChromeW is the width the name strip must keep clear of them.
 	previewChromeW = previewChromeSlots * (previewChromeBtn + previewChromeGap)
 )
@@ -487,75 +322,6 @@ func previewDetachRect(frame sdl.Rect) sdl.Rect {
 	return r
 }
 
-// previewIsPinned is the box's stays-open state: the session flag, the preference, or its own window.
-func (a *App) previewIsPinned() bool {
-	return a.previewPinned || a.d.Prefs.Load().PreviewPinned || a.previewIsOut()
-}
-
-// togglePreviewPin flips both flag and preference; clearing the flag alone would leave a pref-pinned box up.
-func (a *App) togglePreviewPin() {
-	on := !a.previewIsPinned()
-	a.previewPinned = on
-	a.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewPinned = on })
-}
-
-// dismissPreviewOnClick is the click dismiss for surfaces off the hover corridor; it honours the pin and disarms the
-// dwell.
-func (a *App) dismissPreviewOnClick() {
-	if a.ctx.clicked && !a.previewIsPinned() {
-		a.closeSpritePreview()
-	}
-}
-
-// closeSpritePreviewOnLeave dismisses the hover preview, which opens on a cell but lives elsewhere on screen.
-// Until the cursor reaches the box it survives over the cell, box or corridor between; after, leaving it closes it.
-// Any click also dismisses.
-func (a *App) closeSpritePreviewOnLeave() {
-	c := a.ctx
-	if a.previewIsPinned() {
-		return // pinned: the box stays open until its x is clicked (handlePreviewInput)
-	}
-	// A gesture owns the box: hovering() reads false while the pointer is blocked, which would close it on the first
-	// frame.
-	if a.previewDrag || a.previewResize {
-		a.previewEntered = true
-		return
-	}
-	if c.clicked {
-		a.closeSpritePreview()
-		return
-	}
-	overBox := c.hovering(a.previewFrameRect)
-	// hoverID goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
-	overTrigger := c.hoverID != "" && c.hovering(c.hoverRect)
-	if overTrigger && !overBox {
-		a.previewEntered = false           // back on a cell → (re)enter the travel phase
-		a.previewTriggerRect = c.hoverRect // remember it so the corridor spans cell→box
-	}
-	if overBox {
-		a.previewEntered = true
-	}
-	switch {
-	case a.previewEntered:
-		if !overBox && !overTrigger {
-			a.closeSpritePreview() // used the box, then left it → close
-		}
-	case overTrigger || overBox || c.hovering(unionRect(a.previewTriggerRect, a.previewFrameRect)):
-		// still on the cell, the box, or the corridor between them → keep it up to travel
-	default:
-		a.closeSpritePreview() // strayed off the travel path → close
-	}
-}
-
-// closeSpritePreview tears down the hover-preview box and resets its travel state.
-func (a *App) closeSpritePreview() {
-	a.previewBase = ""
-	a.previewEntered = false
-	a.previewPinned = false
-	// Disarm the dwell: with the pointer still on the trigger, the elapsed hoverSince would reopen it next frame.
-	a.ctx.hoverID = ""
-}
-
 // noteScreenTransition runs once per Frame before handlePreviewInput and, on a screen switch, drops old hover-preview
 // state.
 // A surviving preview would be an invisible box whose stale rect eats input.
@@ -566,7 +332,7 @@ func (a *App) noteScreenTransition() {
 	}
 	a.drawnScreen = a.screen
 	a.applyProxyFields() // leaving Settings ends an edit of the manual proxy
-	if a.previewIsOut() {
+	if a.previewInOwnWindow() {
 		a.ctx.hoverID = "" // its window stays, whatever the main one shows
 	} else {
 		a.closeSpritePreview() // also clears the trigger id — no cross-screen dwell carry-over
@@ -606,19 +372,4 @@ const previewDragBottomReserve = 22
 type previewFenceLatch struct {
 	mark int  // registry depth before our publication (0 when nothing was published)
 	on   bool // we published — so the draw must suspend it for its own widgets
-}
-
-// fenceSpritePreview publishes the box's footprint as an overlay block, so a click on it does not also fire rows
-// beneath.
-// Call after fenceCompactToolbox: the toolbox paints above the preview, so its mark-scoped suspend must cover this too.
-// The footprint is last frame's rect; the box appears after a hover dwell, and a drag blocks the whole pointer instead.
-func (a *App) fenceSpritePreview() {
-	c := a.ctx
-	a.previewFence = previewFenceLatch{mark: c.overlayFenceMark()}
-	// No preview up or drawn last frame: nothing is painted there to block.
-	if a.previewBase == "" || a.previewFrameRect.W <= 0 || a.previewFrameRect.H <= 0 {
-		return
-	}
-	c.fenceOverlay(a.previewFrameRect)
-	a.previewFence.on = true
 }

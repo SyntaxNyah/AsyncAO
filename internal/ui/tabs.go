@@ -54,6 +54,16 @@ const (
 	// is the gap between chips.
 	tabChipTextPadX = 28
 	tabChipGapX     = 4
+	// tabChipBackdropAlpha is the chip fill's opacity in the tab strip and the Settings preview.
+	tabChipBackdropAlpha uint8 = 235
+	// tabChipTintH is the height of the colour-coding stripe along a chip's top edge.
+	tabChipTintH int32 = 3
+	// tabChipLabelX and tabChipLabelY place a chip's text; tabChipLabelClip reserves room for the close mark at its
+	// right edge, which sits tabChipCloseInset in from that edge.
+	tabChipLabelX     int32 = 6
+	tabChipLabelY     int32 = 3
+	tabChipLabelClip  int32 = 24
+	tabChipCloseInset int32 = 14
 )
 
 // courtTab is one player-tab: its session state, its model value in the tab set and its view state. The model
@@ -99,6 +109,33 @@ func (t *courtTab) bind() {
 	t.state.prompts = t.ref.Prompts
 }
 
+// tabLabelHide marks the parts of a chip label the player switched off in Settings; the zero value shows every
+// part.
+type tabLabelHide struct {
+	server    bool
+	character bool
+	area      bool
+}
+
+// tabLabelSegmentID identifies one part of a server-tab label; the values index tabLabelSegments.
+type tabLabelSegmentID = config.TabLabelSegmentID
+
+const (
+	tabLabelSegmentServer    = config.TabLabelSegmentServerID
+	tabLabelSegmentCharacter = config.TabLabelSegmentCharacterID
+	tabLabelSegmentArea      = config.TabLabelSegmentAreaID
+	tabLabelSegmentCount     = config.TabLabelSegmentCount
+)
+
+// tabLabelFormat is the saved tab-label formatting: hidden segments, display order and the delimiter between shown
+// segments. The zero value keeps the default order and delimiter.
+type tabLabelFormat struct {
+	hide      tabLabelHide
+	order     string
+	delimiter string
+	set       bool
+}
+
 // tabChipKey is everything a chip's text depends on.
 type tabChipKey struct {
 	name         string
@@ -108,6 +145,21 @@ type tabChipKey struct {
 	dead         bool
 	reconnecting bool
 	unread       int
+	format       tabLabelFormat
+}
+
+// tabLabelFormat reads the saved tab-label switches, order and delimiter; no prefs keeps every default.
+func (a *App) tabLabelFormat() tabLabelFormat {
+	if a.d.Prefs == nil {
+		return tabLabelFormat{}
+	}
+	s := a.d.Prefs.Load()
+	return tabLabelFormat{
+		hide:      tabLabelHide{server: !s.TabLabelServer, character: !s.TabLabelCharacter, area: !s.TabLabelArea},
+		order:     s.TabLabelOrder,
+		delimiter: s.TabLabelDelimiter,
+		set:       true,
+	}
 }
 
 // notebookLoad routes an off-thread notebook read to the right tab.
@@ -716,19 +768,43 @@ func clipTabChipPart(s string) string {
 	return s
 }
 
-// buildTabChipLabel formats a chip's text: server name, then character and area when known, plus " ✕" when dead or
-// " (N)" for unread on a background tab.
+// buildTabChipLabel formats a chip's text: the enabled segments in their saved order, joined by the saved delimiter,
+// plus " ✕" when dead or " (N)" for unread on a background tab.
 func buildTabChipLabel(key tabChipKey) string {
-	name := key.name
+	order, delimiter := config.DefaultTabLabelOrder, config.DefaultTabLabelDelimiter
+	if key.format.set {
+		order, delimiter = key.format.order, key.format.delimiter
+	}
+	name := ""
+	for _, id := range config.ParseTabLabelOrder(order) {
+		var part string
+		switch id {
+		case tabLabelSegmentServer:
+			if key.format.hide.server {
+				continue
+			}
+			part = key.name
+			if part == "" {
+				part = "tab"
+			}
+		case tabLabelSegmentCharacter:
+			if key.format.hide.character || key.char == "" {
+				continue
+			}
+			part = key.char
+		case tabLabelSegmentArea:
+			if key.format.hide.area || key.area == "" {
+				continue
+			}
+			part = key.area
+		}
+		if name != "" {
+			name += delimiter
+		}
+		name += clipTabChipPart(part)
+	}
 	if name == "" {
 		name = "tab"
-	}
-	name = clipTabChipPart(name)
-	if key.char != "" {
-		name += " · " + clipTabChipPart(key.char)
-	}
-	if key.area != "" {
-		name += " · " + clipTabChipPart(key.area)
 	}
 	if !key.active {
 		if key.dead {
@@ -765,7 +841,7 @@ func (a *App) tabChipLabel(i int) string {
 	if ref := a.tabRefFor(t); ref.CustomLabel != "" {
 		name = ref.CustomLabel
 	}
-	key := tabChipKey{name: name, active: i == a.activeTab, dead: t.dead, unread: t.unread}
+	key := tabChipKey{name: name, active: i == a.activeTab, dead: t.dead, unread: t.unread, format: a.tabLabelFormat()}
 	if s := t.state; s != nil {
 		key.char = sessionCharName(s)
 		key.area = sessionAreaName(s)
@@ -890,6 +966,26 @@ func (a *App) tabTearingOff() bool {
 		a.ctx.mouseY > tabTearOffY
 }
 
+// dragSlotAt returns the slot under x, clamped to the ends, or cur while x sits in a gap.
+func dragSlotAt(rects []sdl.Rect, x int32, cur int) int {
+	if len(rects) == 0 {
+		return cur
+	}
+	if x < rects[0].X {
+		return 0
+	}
+	last := rects[len(rects)-1]
+	if x >= last.X+last.W {
+		return len(rects) - 1
+	}
+	for i, r := range rects {
+		if x >= r.X && x < r.X+r.W {
+			return i
+		}
+	}
+	return cur
+}
+
 // handleTabDrag runs chip reorder and tear-off drags, and returns true when a release ended a drag so the caller
 // swallows the click.
 // Pressing the ✕ end never arms.
@@ -913,21 +1009,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 			}
 		}
 		if a.tabDragging && !a.tabTearingOff() { // tear-off mode: hold position, don't reorder
-			target := a.tabDragFrom
-			last := rects[len(rects)-1]
-			switch {
-			case c.mouseX < rects[0].X:
-				target = 0
-			case c.mouseX >= last.X+last.W:
-				target = len(rects) - 1
-			default:
-				for i, r := range rects {
-					if c.mouseX >= r.X && c.mouseX < r.X+r.W {
-						target = i
-						break
-					}
-				}
-			}
+			target := dragSlotAt(rects, c.mouseX, a.tabDragFrom)
 			if target != a.tabDragFrom {
 				a.moveTab(a.tabDragFrom, target)
 				a.tabDragFrom = target // follow the slot to its new index
@@ -952,6 +1034,17 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 		}
 	}
 	return false
+}
+
+// drawTabChip paints one tab chip: its backdrop, the optional colour-coding stripe, border and clipped label, so the
+// tab strip and the Settings preview cannot drift apart.
+func drawTabChip(c *Ctx, r sdl.Rect, bg, border, tint sdl.Color, tinted bool, label string, col sdl.Color) {
+	c.Fill(r, sdl.Color{R: bg.R, G: bg.G, B: bg.B, A: tabChipBackdropAlpha})
+	if tinted { // #22: colour-coding stripe along the chip's top
+		c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: tabChipTintH}, tint)
+	}
+	c.Border(r, border)
+	c.LabelClipped(r.X+tabChipLabelX, r.Y+tabChipLabelY, r.W-tabChipLabelClip, label, col)
 }
 
 // drawTabBar paints the strip (after the screens, before overlays).
@@ -985,18 +1078,14 @@ func (a *App) drawTabBar(w, h int32) {
 		case a.tabs[i].unread > 0:
 			col = ColAccent
 		}
-		c.Fill(r, sdl.Color{R: bg.R, G: bg.G, B: bg.B, A: 235})
-		if tint, ok := a.tabChipTint(i); ok { // #22: colour-coding stripe along the chip's top
-			c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 3}, tint)
-		}
 		border := ColPanelHi
 		if a.tabDragging && i == a.tabDragFrom {
 			border = ColAccent // lifted: this chip is mid-reorder
 		}
-		c.Border(r, border)
-		c.LabelClipped(r.X+6, r.Y+3, r.W-24, a.tabChipLabel(i), col)
+		tint, tinted := a.tabChipTint(i)
+		drawTabChip(c, r, bg, border, tint, tinted, a.tabChipLabel(i), col)
 		if i != a.activeTab {
-			c.Label(r.X+r.W-14, r.Y+3, "✕", ColTextDim)
+			c.Label(r.X+r.W-tabChipCloseInset, r.Y+tabChipLabelY, "✕", ColTextDim)
 		}
 		if !a.tabDragging {
 			hint := "Click to switch  •  drag to reorder (↓ to pop out)  •  Ctrl+click to colour  •  ✕ to close"

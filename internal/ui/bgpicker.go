@@ -366,14 +366,12 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 
 	// Hover shows the large preview at high priority; click selects the /bg target.
 	if c.HoverPreview("bg:"+name, cell) {
-		a.previewBase = base
-		a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (preview)
+		a.showHoverSource(spriteSource{base: base, kind: assets.AssetTypeBackground}, "")
 	}
 	if c.ClickedIn(cell) {
 		a.activeScreen().bgPick.sel = name
 		a.activeScreen().bgPick.status = ""
-		a.previewBase = base
-		a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0) // AssetType: Background (selected preview)
+		a.setSource(spriteSource{base: base, kind: assets.AssetTypeBackground}, "")
 	}
 }
 

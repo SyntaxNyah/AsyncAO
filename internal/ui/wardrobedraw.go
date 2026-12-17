@@ -1372,6 +1372,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 	if c.HoverPreview(card.hoverID, r) && !ward.dragging {
 		// AssetType: CharSprite (preview)
 		a.ensurePreviewEmotes(it.Char)
+		a.beginHoverPreview()
 		a.setCharPortraitPreview(it.Char)
 	}
 	a.wardrobeItemInput(it, r)

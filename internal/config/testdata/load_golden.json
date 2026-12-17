@@ -414,7 +414,7 @@
       "additiveText": true,
       "alertVolume": 1,
       "animateEntrances": true,
-      "areaHighlightHex": "v912",
+      "areaHighlightHex": "v122",
       "assetSwitchesMigrated": true,
       "autoClipModcall": true,
       "autoConnectOnLaunch": true,
@@ -429,16 +429,16 @@
       "blipVolMuted": true,
       "blipVolume": 2,
       "blipVolumes": {
-        "v432": 2
+        "v632": 2
       },
       "boldNamesOff": true,
       "breathAmp": 1,
       "breathNoBob": true,
       "breathNoScale": true,
       "breathSpeed": 2,
-      "cacheDir": "v141",
+      "cacheDir": "v341",
       "callWords": [
-        "v582"
+        "v782"
       ],
       "callwordOSToast": true,
       "callwordSoundFile": "v521",
@@ -449,7 +449,7 @@
       "catchUpDefaultMigrated": true,
       "catchUpThreshold": 1,
       "catchUpWhenBehind": true,
-      "changelogSeenVersion": "v531",
+      "changelogSeenVersion": "v731",
       "charChatbox": true,
       "chatBoxPercent": 50,
       "chatRateLimitMs": 1,
@@ -458,7 +458,7 @@
       "chatboxTint": true,
       "chromeShape": "sharp",
       "chromeShapeTier": 2,
-      "chromeTheme": "v982",
+      "chromeTheme": "v192",
       "classicAnchors": {
         "cc": {
           "mode": "cc",
@@ -467,7 +467,7 @@
         }
       },
       "classicLayout": {
-        "v961": [
+        "v171": [
           0.5,
           0.5,
           0.5,
@@ -475,21 +475,21 @@
         ]
       },
       "classicRotations": {
-        "v391": 1
+        "v591": 1
       },
       "commandFavourites": [
-        "v951"
+        "v161"
       ],
       "cpuRenderer": true,
       "crossfadeMs": 50,
       "customChrome": [
-        "v442",
-        "v542",
         "v642",
         "v742",
         "v842",
         "v942",
-        "v052"
+        "v052",
+        "v152",
+        "v252"
       ],
       "debugOverlay": true,
       "depthOfField": true,
@@ -501,7 +501,7 @@
       "disableEffects": true,
       "disableFrameLimiter": true,
       "discord": {
-        "appId": "v882",
+        "appId": "v092",
         "enabled": true,
         "showArea": true,
         "showChar": true,
@@ -516,7 +516,7 @@
       "emoteFavOnly": true,
       "emoteFavStars": true,
       "emoteFavorites": {
-        "v632": [
+        "v832": [
           2
         ]
       },
@@ -524,7 +524,7 @@
       "emoteHoverNames": true,
       "emoteHoverNamesMs": 500,
       "errorSpriteCustom": true,
-      "errorSpritePath": "v103",
+      "errorSpritePath": "v303",
       "export": {
         "fps": 6,
         "heightPx": 240,
@@ -532,24 +532,24 @@
         "quality": 20,
         "textScale": 50
       },
-      "extrasBg": "v412",
-      "extrasBg2": "v512",
-      "extrasBorder": "v612",
+      "extrasBg": "v612",
+      "extrasBg2": "v712",
+      "extrasBorder": "v812",
       "extrasGradient": true,
-      "extrasText": "v812",
-      "extrasTitle": "v712",
+      "extrasText": "v022",
+      "extrasTitle": "v912",
       "favEmoteBox": true,
       "favorites": [
         {
-          "description": "v952",
-          "name": "v752",
-          "url": "v852"
+          "description": "v162",
+          "name": "v952",
+          "url": "v062"
         }
       ],
       "followEnabled": true,
       "fontCensus": true,
       "fontEverywhere": true,
-      "fontPaths": "v351",
+      "fontPaths": "v551",
       "fontWarnThemes": [
         "v111"
       ],
@@ -558,25 +558,25 @@
       "ghostCrawlText": true,
       "groupChatButton": true,
       "hiddenPanels": [
-        "v262"
+        "v462"
       ],
       "hideCommandHints": true,
       "hideDesk": true,
       "hideSpriteStyles": true,
       "highlightColor": 2,
-      "holdClearKey": "v212",
+      "holdClearKey": "v412",
       "holdClearMs": 300,
       "holdClearOn": true,
       "holdDebugTint": true,
       "holdPrevMaxAgeMs": 100,
       "hotkeys": {
-        "v682": "v782"
+        "v882": "v982"
       },
       "hotkeysEnabled": true,
       "icCustomColor": 1,
       "icLogDepth": 2,
       "icPhraseKeys": {
-        "v822": "v922"
+        "v032": "v132"
       },
       "icTimestamps": true,
       "idleBreath": true,
@@ -590,15 +590,15 @@
       "lastServerURL": "v31",
       "layoutGridPx": 2,
       "layoutPartColors": [
-        "v152",
-        "v252",
         "v352",
-        "v452"
+        "v452",
+        "v552",
+        "v652"
       ],
       "layoutProfiles": {
-        "v471": {
+        "v671": {
           "classic": {
-            "v571": [
+            "v771": [
               0.5,
               0.5,
               0.5,
@@ -607,10 +607,10 @@
           },
           "gridPx": 2,
           "hidden": [
-            "v481"
+            "v681"
           ],
           "rotations": {
-            "v681": 2
+            "v881": 2
           }
         }
       },
@@ -618,22 +618,22 @@
       "localAssetsEnabled": true,
       "localAssetsLayered": true,
       "localAssetsPaths": [
-        "v652"
+        "v852"
       ],
       "logScalePercent": 75,
       "macros": [
         {
           "asks": true,
-          "color": "v851",
-          "icon": "v751",
-          "key": "v551",
+          "color": "v061",
+          "icon": "v951",
+          "key": "v751",
           "lines": [
-            "v651"
+            "v851"
           ],
-          "name": "v451"
+          "name": "v651"
         }
       ],
-      "masterListUrl": "v322",
+      "masterListUrl": "v522",
       "masterVolMuted": true,
       "masterVolume": 2,
       "mentionSelf": true,
@@ -641,14 +641,14 @@
       "modBanSFX": true,
       "modBanSoundFile": "v221",
       "modDurations": [
-        "v332"
+        "v532"
       ],
       "modKickSFX": true,
       "modKickSoundFile": "v321",
       "modMuteSFX": true,
       "modMuteSoundFile": "v421",
       "modReasonTemplates": [
-        "v232"
+        "v432"
       ],
       "modcallToast": true,
       "motionRedrawPerEvent": true,
@@ -661,7 +661,7 @@
       "musicVolMuted": true,
       "musicVolume": 2,
       "mutedSFX": [
-        "v032"
+        "v232"
       ],
       "mySpriteStyle": {
         "b": 2,
@@ -726,13 +726,13 @@
       "notFoundTTLSec": 30,
       "notifyOnOOC": true,
       "oocInLogTab": true,
-      "oocName": "v891",
+      "oocName": "v002",
       "oocScalePercent": 75,
       "openTabs": [
         {
           "addedPlayers": 1,
-          "name": "v051",
-          "url": "v151"
+          "name": "v251",
+          "url": "v351"
         }
       ],
       "packagesOff": true,
@@ -746,7 +746,7 @@
       "playerListAreaSort": 2,
       "playerListSort": 1,
       "popups": {
-        "v492": {
+        "v692": {
           "h": 1,
           "hasPlace": true,
           "switched": true,
@@ -790,14 +790,14 @@
       "serverVisits": [
         {
           "at": 1,
-          "name": "v231",
-          "url": "v331"
+          "name": "v431",
+          "url": "v531"
         }
       ],
       "serverWarm": {
-        "v362": {
+        "v562": {
           "assetHosts": [
-            "v572"
+            "v772"
           ],
           "audioBlip": 2,
           "audioMaster": 1,
@@ -805,37 +805,37 @@
           "audioOn": true,
           "audioSFX": 1,
           "autoLogin": true,
-          "background": "v562",
+          "background": "v762",
           "backgrounds": [
-            "v082"
+            "v282"
           ],
-          "char": "v462",
+          "char": "v662",
           "charKeys": {
-            "v072": "v172"
+            "v272": "v372"
           },
           "favBackgroundFolder": {
-            "v862": "v962"
+            "v072": "v172"
           },
           "favBackgrounds": [
-            "v762"
+            "v962"
           ],
           "ignored": [
-            "v182"
+            "v382"
           ],
-          "loginPass": "v382",
-          "loginUser": "v282",
-          "origin": "v472",
-          "theme": "v482",
+          "loginPass": "v582",
+          "loginUser": "v482",
+          "origin": "v672",
+          "theme": "v682",
           "wardrobe": [
-            "v662"
+            "v862"
           ],
           "wardrobeFolder": {
-            "v272": "v372"
+            "v472": "v572"
           }
         }
       },
       "sfxFavorites": [
-        "v132"
+        "v332"
       ],
       "sfxOnIdle": true,
       "sfxVolMuted": true,
@@ -846,12 +846,12 @@
       "showPairStatus": true,
       "showRecordButton": true,
       "showSongURL": true,
-      "showname": "v422",
+      "showname": "v622",
       "shownameKeys": {
-        "v622": "v722"
+        "v822": "v922"
       },
       "shownamePresets": [
-        "v522"
+        "v722"
       ],
       "smoothLogScroll": true,
       "smoothScaling": true,
@@ -939,11 +939,16 @@
           }
         }
       ],
-      "subtheme": "v791",
+      "subtheme": "v991",
+      "tabLabelArea": true,
+      "tabLabelCharacter": true,
+      "tabLabelDelimiter": "v331",
+      "tabLabelOrder": "server,character,area",
+      "tabLabelServer": true,
       "texBudgetMiB": 32,
       "textCrawlMs": 5,
       "textStayMs": 2,
-      "themeDir": "v691",
+      "themeDir": "v891",
       "themeFit": 1,
       "themeFitDefaultMigrated": true,
       "themeFitPanX": 1,
@@ -951,10 +956,10 @@
       "themeFitZoom": 50,
       "themeFonts": true,
       "themeLayout": true,
-      "themeName": "v591",
+      "themeName": "v791",
       "themeRectOverrides": {
-        "v061": {
-          "v161": [
+        "v261": {
+          "v361": [
             1,
             2,
             1,
@@ -963,8 +968,8 @@
         }
       },
       "themeRectRotations": {
-        "v661": {
-          "v761": 1
+        "v861": {
+          "v961": 1
         }
       },
       "timerRepeat": true,
@@ -980,7 +985,7 @@
       "viewportPercent": 40,
       "volStripOn": true,
       "wardrobe": [
-        "v062"
+        "v262"
       ],
       "wardrobeAccent": 2,
       "wardrobeGapPx": 2,
@@ -999,7 +1004,7 @@
     "output_delta": {
       "alertVolume": 1,
       "animateEntrances": true,
-      "areaHighlightHex": "v912",
+      "areaHighlightHex": "v122",
       "autoConnectOnLaunch": true,
       "autoReconnect": true,
       "bgSlideshow": true,
@@ -1008,16 +1013,16 @@
       "blipVolMuted": true,
       "blipVolume": 2,
       "blipVolumes": {
-        "v432": 2
+        "v632": 2
       },
       "boldNamesOff": true,
       "breathAmp": 1,
       "breathNoBob": true,
       "breathNoScale": true,
       "breathSpeed": 2,
-      "cacheDir": "v141",
+      "cacheDir": "v341",
       "callWords": [
-        "v582"
+        "v782"
       ],
       "callwordOSToast": true,
       "callwordSoundFile": "v521",
@@ -1025,14 +1030,14 @@
       "casingEnabled": true,
       "casingRoles": 2,
       "catchUpWhenBehind": true,
-      "changelogSeenVersion": "v531",
+      "changelogSeenVersion": "v731",
       "chatBoxPercent": 50,
       "chatRateLimitMs": 1,
       "chatScalePercent": 50,
       "chatboxOpacity": 1,
       "chatboxTint": true,
       "chromeShapeTier": 2,
-      "chromeTheme": "v982",
+      "chromeTheme": "v192",
       "classicAnchors": {
         "cc": {
           "mode": "cc",
@@ -1041,7 +1046,7 @@
         }
       },
       "classicLayout": {
-        "v961": [
+        "v171": [
           0.5,
           0.5,
           0.5,
@@ -1049,21 +1054,21 @@
         ]
       },
       "classicRotations": {
-        "v391": 1
+        "v591": 1
       },
       "commandFavourites": [
-        "v951"
+        "v161"
       ],
       "cpuRenderer": true,
       "crossfadeMs": 50,
       "customChrome": [
-        "v442",
-        "v542",
         "v642",
         "v742",
         "v842",
         "v942",
-        "v052"
+        "v052",
+        "v152",
+        "v252"
       ],
       "debugOverlay": true,
       "depthOfField": true,
@@ -1071,7 +1076,7 @@
       "disableEffects": true,
       "disableFrameLimiter": true,
       "discord": {
-        "appId": "v882",
+        "appId": "v092",
         "showArea": true
       },
       "diskCacheBudgetMiB": 128,
@@ -1080,61 +1085,61 @@
       "emoteFavOnly": true,
       "emoteFavStars": true,
       "emoteFavorites": {
-        "v632": [
+        "v832": [
           2
         ]
       },
       "emoteGridGapPx": 1,
       "emoteHoverNamesMs": 500,
       "errorSpriteCustom": true,
-      "errorSpritePath": "v103",
+      "errorSpritePath": "v303",
       "export": {
         "fps": 6,
         "heightPx": 240,
         "quality": 20,
         "textScale": 50
       },
-      "extrasBg": "v412",
-      "extrasBg2": "v512",
-      "extrasBorder": "v612",
+      "extrasBg": "v612",
+      "extrasBg2": "v712",
+      "extrasBorder": "v812",
       "extrasGradient": true,
-      "extrasText": "v812",
-      "extrasTitle": "v712",
+      "extrasText": "v022",
+      "extrasTitle": "v912",
       "favEmoteBox": true,
       "favorites": [
         {
-          "description": "v952",
-          "name": "v752",
-          "url": "v852"
+          "description": "v162",
+          "name": "v952",
+          "url": "v062"
         }
       ],
       "followEnabled": true,
       "fontEverywhere": true,
-      "fontPaths": "v351",
+      "fontPaths": "v551",
       "fontWarnThemes": [
         "v111"
       ],
       "forceCharNames": true,
       "fpsCap": 2,
       "hiddenPanels": [
-        "v262"
+        "v462"
       ],
       "hideCommandHints": true,
       "hideDesk": true,
       "hideSpriteStyles": true,
       "highlightColor": 2,
-      "holdClearKey": "v212",
+      "holdClearKey": "v412",
       "holdClearMs": 300,
       "holdDebugTint": true,
       "holdPrevMaxAgeMs": 100,
       "hotkeys": {
-        "v682": "v782"
+        "v882": "v982"
       },
       "hotkeysEnabled": true,
       "icCustomColor": 1,
       "icLogDepth": 2,
       "icPhraseKeys": {
-        "v822": "v922"
+        "v032": "v132"
       },
       "icTimestamps": true,
       "idleBreath": true,
@@ -1148,15 +1153,15 @@
       "lastServerURL": "v31",
       "layoutGridPx": 2,
       "layoutPartColors": [
-        "v152",
-        "v252",
         "v352",
-        "v452"
+        "v452",
+        "v552",
+        "v652"
       ],
       "layoutProfiles": {
-        "v471": {
+        "v671": {
           "classic": {
-            "v571": [
+            "v771": [
               0.5,
               0.5,
               0.5,
@@ -1165,10 +1170,10 @@
           },
           "gridPx": 2,
           "hidden": [
-            "v481"
+            "v681"
           ],
           "rotations": {
-            "v681": 2
+            "v881": 2
           }
         }
       },
@@ -1176,36 +1181,36 @@
       "localAssetsEnabled": true,
       "localAssetsLayered": true,
       "localAssetsPaths": [
-        "v652"
+        "v852"
       ],
       "logScalePercent": 75,
       "macros": [
         {
           "asks": true,
-          "color": "v851",
-          "icon": "v751",
-          "key": "v551",
+          "color": "v061",
+          "icon": "v951",
+          "key": "v751",
           "lines": [
-            "v651"
+            "v851"
           ],
-          "name": "v451"
+          "name": "v651"
         }
       ],
-      "masterListUrl": "v322",
+      "masterListUrl": "v522",
       "masterVolMuted": true,
       "masterVolume": 2,
       "mentionSelf": true,
       "modBanSFX": true,
       "modBanSoundFile": "v221",
       "modDurations": [
-        "v332"
+        "v532"
       ],
       "modKickSFX": true,
       "modKickSoundFile": "v321",
       "modMuteSFX": true,
       "modMuteSoundFile": "v421",
       "modReasonTemplates": [
-        "v232"
+        "v432"
       ],
       "modcallToast": true,
       "multiTabCap": 2,
@@ -1215,7 +1220,7 @@
       "musicVolMuted": true,
       "musicVolume": 2,
       "mutedSFX": [
-        "v032"
+        "v232"
       ],
       "mySpriteStyle": {
         "b": 2,
@@ -1280,13 +1285,13 @@
       "notFoundTTLSec": 30,
       "notifyOnOOC": true,
       "oocInLogTab": true,
-      "oocName": "v891",
+      "oocName": "v002",
       "oocScalePercent": 75,
       "openTabs": [
         {
           "addedPlayers": 1,
-          "name": "v051",
-          "url": "v151"
+          "name": "v251",
+          "url": "v351"
         }
       ],
       "packagesOff": true,
@@ -1299,7 +1304,7 @@
       "playerListAreaSort": 2,
       "playerListSort": 1,
       "popups": {
-        "v492": {
+        "v692": {
           "h": 1,
           "hasPlace": true,
           "switched": true,
@@ -1339,14 +1344,14 @@
       "serverVisits": [
         {
           "at": 1,
-          "name": "v231",
-          "url": "v331"
+          "name": "v431",
+          "url": "v531"
         }
       ],
       "serverWarm": {
-        "v362": {
+        "v562": {
           "assetHosts": [
-            "v572"
+            "v772"
           ],
           "audioBlip": 2,
           "audioMaster": 1,
@@ -1354,37 +1359,37 @@
           "audioOn": true,
           "audioSFX": 1,
           "autoLogin": true,
-          "background": "v562",
+          "background": "v762",
           "backgrounds": [
-            "v082"
+            "v282"
           ],
-          "char": "v462",
+          "char": "v662",
           "charKeys": {
-            "v072": "v172"
+            "v272": "v372"
           },
           "favBackgroundFolder": {
-            "v862": "v962"
+            "v072": "v172"
           },
           "favBackgrounds": [
-            "v762"
+            "v962"
           ],
           "ignored": [
-            "v182"
+            "v382"
           ],
-          "loginPass": "v382",
-          "loginUser": "v282",
-          "origin": "v472",
-          "theme": "v482",
+          "loginPass": "v582",
+          "loginUser": "v482",
+          "origin": "v672",
+          "theme": "v682",
           "wardrobe": [
-            "v662"
+            "v862"
           ],
           "wardrobeFolder": {
-            "v272": "v372"
+            "v472": "v572"
           }
         }
       },
       "sfxFavorites": [
-        "v132"
+        "v332"
       ],
       "sfxOnIdle": true,
       "sfxVolMuted": true,
@@ -1393,12 +1398,12 @@
       "showPairStatus": true,
       "showRecordButton": true,
       "showSongURL": true,
-      "showname": "v422",
+      "showname": "v622",
       "shownameKeys": {
-        "v622": "v722"
+        "v822": "v922"
       },
       "shownamePresets": [
-        "v522"
+        "v722"
       ],
       "smoothLogScroll": true,
       "spotlight": true,
@@ -1482,19 +1487,20 @@
           }
         }
       ],
-      "subtheme": "v791",
+      "subtheme": "v991",
+      "tabLabelDelimiter": "v331",
       "texBudgetMiB": 32,
       "textCrawlMs": 5,
       "textStayMs": 2,
-      "themeDir": "v691",
+      "themeDir": "v891",
       "themeFit": 1,
       "themeFitPanX": 1,
       "themeFitPanY": 2,
       "themeFitZoom": 50,
-      "themeName": "v591",
+      "themeName": "v791",
       "themeRectOverrides": {
-        "v061": {
-          "v161": [
+        "v261": {
+          "v361": [
             1,
             2,
             1,
@@ -1503,8 +1509,8 @@
         }
       },
       "themeRectRotations": {
-        "v661": {
-          "v761": 1
+        "v861": {
+          "v961": 1
         }
       },
       "timerRepeat": true,
@@ -1518,7 +1524,7 @@
       "viewportPercent": 40,
       "volStripOn": true,
       "wardrobe": [
-        "v062"
+        "v262"
       ],
       "wardrobeAccent": 2,
       "wardrobeGapPx": 2,

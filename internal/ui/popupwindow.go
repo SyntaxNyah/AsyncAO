@@ -151,7 +151,7 @@ func (a *App) updatePopups() {
 // popupShown reports whether the user has the popup open, wherever it is.
 func (a *App) popupShown(i int) bool {
 	if i == popupPreview {
-		return a.previewBase != ""
+		return a.previewBase != "" && a.previewInOwnWindow()
 	}
 	return a.activeState().room != nil && a.activeState().sess != nil && a.panelShown(floatID{layer: popupKinds[i].layer})
 }

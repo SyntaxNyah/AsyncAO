@@ -337,17 +337,6 @@ type App struct {
 	frameReasonsFilled int
 	// nextFrameFor is what asked for the next frame, for the debug panel.
 	nextFrameFor platform.FrameReasons
-	previewBase  string
-	// previewName is the display name of the emote behind previewBase, stamped by previewEmote so the caption never
-	// scans a.activeScreen().emotes per frame. previewNameFor is that base: consumers return the name only while it equals
-	// previewBase, so every other previewBase setter invalidates the caption automatically.
-	previewName    string
-	previewNameFor string
-	// previewScaling is the char.ini filter of the character the preview shows, so it draws as the courtroom would.
-	previewScaling previewScaling
-	previewFor     string    // base the preview clock was started for
-	previewAt      time.Time // loop anchor — animated previews play, not freeze
-	previewZoom    int       // magnifier factor (1 = fit; >1 shows a cursor-panned window)
 	// The char-select portrait keeps the "normal" probe and repoints only when the char.ini has no emote "normal"
 	// (correctPortraitPreview): previewChar guards a one-shot char.ini parse, previewAnims is its capped emote list.
 	previewChar  string
@@ -447,11 +436,8 @@ type App struct {
 	// Case notebook loads, per-server; the payload routes by key.
 	notebookRes chan notebookLoad
 
-	// Offset ghost editor (pair panel) drag state.
-	ghostDrag  bool
-	ghostPrev  bool // last frame's mouseDown (edge detect)
-	ghostStart [2]int32
-	ghostBase  [2]int
+	// Pair panel's sprite preview presenter (backdrop, partner and self layers, drag state).
+	pairPrev pairPreview
 
 	// Multi-server tabs: tabs holds parked sessions, the active one lives in sessionState. activeTab -1 = lobby.
 	tabs      []*courtTab
@@ -1009,9 +995,6 @@ type App struct {
 	overlayIconGen    uint64
 	overlayIconAsk    []time.Time
 	overlayThumbFn    func(idx int, r sdl.Rect)
-	// overlayPreviewBase is the base the right-click preview opened the shared sprite-preview box on ("" = none).
-	// The box must close with the list, but previewBase is shared, so only a box that is still ours may be closed.
-	overlayPreviewBase string
 	// Per-frame memos: drawICInputRow asks for the roster every frame and must not allocate, so the cache key, char.ini
 	// URL and choice slice are baked on a state change. pollOverlayRosters and pollCharMeta invalidate them.
 	overlayMemoOrigin    string
@@ -1084,36 +1067,14 @@ type App struct {
 	themeFitDrag      bool
 	themeFitDragStart [2]int32
 	themeFitDragBase  [2]int
-	// Sprite-preview box: wheel zoom and left-drag, handled by handlePreviewInput before screens draw so it claims
-	// input ahead of what lies underneath. previewFrameRect caches last frame's box for that hit-test.
-	previewOffX, previewOffY int32
-	previewDrag              bool
-	previewDragMoved         bool
-	previewDragStart         [2]int32
-	previewDragBase          [2]int32
-	previewFrameRect         sdl.Rect
+	// Sprite-preview box presenter (preview box state + controls); field names stay promoted on App.
+	previewBox
 	// emoteGridDrewPreview says the sprite-preview box was painted this frame, so drawSpritePreviewFallback can stand
 	// in when the grid did not run without compositing twice. Cleared once per frame by pollOverlayRosters, ahead of
 	// screen draws.
 	emoteGridDrewPreview bool
-	// previewFence is this frame's overlay-blocking answer for the box, reset by handlePreviewInput at the top of every
-	// frame so a pass that never publishes can't replay a stale mark.
-	previewFence previewFenceLatch
-	// Every character previews at the same height (previewBaseH, AO's native 192) whatever its source resolution;
-	// the corner grip sets previewUserH (0 = default).
-	previewUserH      int32
-	previewResize     bool
-	previewResizeFrom int32 // mouseY at grip press
-	previewResizeBase int32 // previewUserH (resolved) at grip press
-	// Close-on-leave: previewTriggerRect is the cell that opened the box, previewEntered is set once the cursor reaches
-	// it. Together they let the cursor cross the gap without the box vanishing, then close it when the cursor leaves.
-	previewTriggerRect sdl.Rect
-	previewEntered     bool
-	previewPinned      bool // right-click pins the sprite-preview box open until you close it (its x)
-	// previewOutName is the caption of the emote preview while it has its own window.
-	previewOutName string
-	vpExactBuf     string // edit buffer for the Settings exact-stage-width px field (commit on Enter)
-	hidden         map[string]bool
+	vpExactBuf           string // edit buffer for the Settings exact-stage-width px field (commit on Enter)
+	hidden               map[string]bool
 
 	// Layout scales in percent; mirror prefs, saved on change.
 	vpPct, chatPct, boxPct, logPct, inputPct int
@@ -1219,6 +1180,7 @@ func NewApp(ctx *Ctx, d Deps) *App {
 		themePages:          map[string]*render.TexturePage{},
 		hidden:              map[string]bool{},
 	}
+	a.previewBox.owner = a
 	a.resetSessionState()
 	if d.Viewport != nil {
 		a.mainPane = paneForStage(d.Viewport)

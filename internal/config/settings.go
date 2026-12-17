@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 )
 
@@ -121,20 +122,28 @@ type Settings struct {
 	CatchUpThreshold       int                  `json:"catchUpThreshold"`
 	MultiTabCap            int                  `json:"multiTabCap"`
 	RestoreTabs            bool                 `json:"restoreTabs"`
-	PublicServersFirst     bool                 `json:"publicServersFirst,omitempty"`
-	ServerVisits           []ServerVisit        `json:"serverVisits,omitempty"`
-	VolStripOn             bool                 `json:"volStripOn"`
-	ChangelogSeen          string               `json:"changelogSeenVersion,omitempty"`
-	SpriteLoadModeVal      int                  `json:"spriteLoadMode"`
-	SpriteWaitMsVal        int                  `json:"spriteWaitMs,omitempty"`
-	SpriteWaitPair         bool                 `json:"spriteWaitPair,omitempty"`
-	SpriteWaitPreanim      bool                 `json:"spriteWaitPreanim,omitempty"`
-	ShoutBypassQueue       bool                 `json:"shoutBypassQueue"`
-	HoldPrevMaxAgeMsVal    int                  `json:"holdPrevMaxAgeMs,omitempty"`
-	HoldDebugTint          bool                 `json:"holdDebugTint,omitempty"`
-	HotkeysEnabled         bool                 `json:"hotkeysEnabled,omitempty"`
-	ICLogDepthVal          int                  `json:"icLogDepth,omitempty"`
-	DiskCacheBudgetMiBVal  int                  `json:"diskCacheBudgetMiB,omitempty"`
+	// TabLabelServer, TabLabelCharacter and TabLabelArea switch the parts of a server-tab chip's text on or off; all
+	// default on, matching the labels every earlier build showed. TabLabelOrder lists those parts in display order and
+	// TabLabelDelimiter sits between each pair that is shown.
+	TabLabelServer        bool          `json:"tabLabelServer"`
+	TabLabelCharacter     bool          `json:"tabLabelCharacter"`
+	TabLabelArea          bool          `json:"tabLabelArea"`
+	TabLabelOrder         string        `json:"tabLabelOrder"`
+	TabLabelDelimiter     string        `json:"tabLabelDelimiter"`
+	PublicServersFirst    bool          `json:"publicServersFirst,omitempty"`
+	ServerVisits          []ServerVisit `json:"serverVisits,omitempty"`
+	VolStripOn            bool          `json:"volStripOn"`
+	ChangelogSeen         string        `json:"changelogSeenVersion,omitempty"`
+	SpriteLoadModeVal     int           `json:"spriteLoadMode"`
+	SpriteWaitMsVal       int           `json:"spriteWaitMs,omitempty"`
+	SpriteWaitPair        bool          `json:"spriteWaitPair,omitempty"`
+	SpriteWaitPreanim     bool          `json:"spriteWaitPreanim,omitempty"`
+	ShoutBypassQueue      bool          `json:"shoutBypassQueue"`
+	HoldPrevMaxAgeMsVal   int           `json:"holdPrevMaxAgeMs,omitempty"`
+	HoldDebugTint         bool          `json:"holdDebugTint,omitempty"`
+	HotkeysEnabled        bool          `json:"hotkeysEnabled,omitempty"`
+	ICLogDepthVal         int           `json:"icLogDepth,omitempty"`
+	DiskCacheBudgetMiBVal int           `json:"diskCacheBudgetMiB,omitempty"`
 	// CacheDirVal is the folder the player chose for the disk cache; "" is the system's cache folder.
 	CacheDirVal          string                       `json:"cacheDir,omitempty"`
 	NotFoundTTLSecVal    int                          `json:"notFoundTTLSec,omitempty"`
@@ -384,6 +393,91 @@ func clampSettingsStrictPhase(s *Settings) {
 	}
 }
 
+// tabLabelOrderKeys are the valid tab-label segment tokens, indexed by TabLabelSegmentID.
+var tabLabelOrderKeys = [TabLabelSegmentCount]string{
+	TabLabelSegmentServerID:    TabLabelSegmentServer,
+	TabLabelSegmentCharacterID: TabLabelSegmentCharacter,
+	TabLabelSegmentAreaID:      TabLabelSegmentArea,
+}
+
+// parseTabLabelOrder reads order into segment IDs in display order; unknown or duplicate tokens are skipped and
+// missing segments follow in the default order. exact reports whether order was already the canonical permutation.
+func parseTabLabelOrder(order string) (ids [TabLabelSegmentCount]TabLabelSegmentID, exact bool) {
+	var seen [TabLabelSegmentCount]bool
+	exact = order != ""
+	n := 0
+	rest := order
+	for rest != "" && n < len(ids) {
+		token, next, more := strings.Cut(rest, ",")
+		rest = next
+		if strings.TrimSpace(token) != token {
+			exact = false
+		}
+		token = strings.TrimSpace(token)
+		found := false
+		for i, key := range tabLabelOrderKeys {
+			if token == key && !seen[i] {
+				seen[i] = true
+				ids[n] = TabLabelSegmentID(i)
+				n++
+				found = true
+				break
+			}
+		}
+		if !found {
+			exact = false
+		}
+		if !more {
+			break
+		}
+		if rest == "" {
+			exact = false
+		}
+	}
+	if rest != "" || n != len(ids) {
+		exact = false
+	}
+	for id := TabLabelSegmentID(0); id < TabLabelSegmentCount; id++ {
+		if !seen[id] {
+			ids[n] = id
+			n++
+		}
+	}
+	return ids, exact
+}
+
+// ParseTabLabelOrder returns the saved order as segment IDs in display order; unknown or duplicate tokens are
+// skipped and missing segments follow in the default order.
+func ParseTabLabelOrder(order string) [TabLabelSegmentCount]TabLabelSegmentID {
+	ids, _ := parseTabLabelOrder(order)
+	return ids
+}
+
+// TabLabelOrderString encodes segment IDs as the saved comma-separated order.
+func TabLabelOrderString(ids [TabLabelSegmentCount]TabLabelSegmentID) string {
+	parts := [TabLabelSegmentCount]string{}
+	for i, id := range ids {
+		if id < TabLabelSegmentCount {
+			parts[i] = tabLabelOrderKeys[id]
+		} else {
+			parts[i] = tabLabelOrderKeys[i]
+		}
+	}
+	return strings.Join(parts[:], ",")
+}
+
+// normalizeTabLabelOrder returns a canonical permutation of every segment key.
+func normalizeTabLabelOrder(order string) string {
+	if order == DefaultTabLabelOrder {
+		return order
+	}
+	ids, exact := parseTabLabelOrder(order)
+	if exact {
+		return order
+	}
+	return TabLabelOrderString(ids)
+}
+
 // normalizeSettings is the single clamp implementation; one-shot migration stamps live in normalize only.
 func normalizeSettings(s *Settings) {
 	s.HighlightColor &= rgbMask
@@ -412,6 +506,8 @@ func normalizeSettings(s *Settings) {
 	s.WardrobeGapPx = value.Clamp(s.WardrobeGapPx, 0, WardrobeGapMaxPx)
 	s.WardrobePadPx = value.Clamp(s.WardrobePadPx, 0, WardrobePadMaxPx)
 	s.ThemeFitZoom = value.Clamp(s.ThemeFitZoom, MinThemeZoom, MaxThemeZoom)
+	s.TabLabelOrder = normalizeTabLabelOrder(s.TabLabelOrder)
+	s.TabLabelDelimiter = text.Truncate(s.TabLabelDelimiter, MaxTabLabelDelimiterRunes)
 
 	// explicit-zero keeps the default (the getter resolves 0)
 	s.ViewportPct = value.ClampSet(s.ViewportPct, MinViewportPercent, MaxViewportPercent)

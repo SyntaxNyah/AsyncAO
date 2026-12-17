@@ -35,9 +35,8 @@ func containedIn(inner, outer sdl.Rect) bool {
 		inner.X+inner.W <= outer.X+outer.W && inner.Y+inner.H <= outer.Y+outer.H
 }
 
-// TestTheGhostOverhangsItsStageAndTheClipCatchesIt is the report, put as the two
-// facts that make the fix load-bearing — and only those two, because an earlier
-// draft of this sweep asserted neither.
+// TestTheGhostOverhangsItsStageAndTheClipCatchesIt is the report, put as the two facts that make the fix load-bearing —
+// and only those two.
 //
 //  1. THE PREMISE. The raw sprite rect really does escape the preview column: a
 //     wide sprite fitted to the stage HEIGHT is legitimately wider than a narrow
@@ -53,8 +52,8 @@ func containedIn(inner, outer sdl.Rect) bool {
 // What it deliberately does NOT do is assert containment of an intersection with
 // the stage, which is true for every input by construction and cannot fail. The
 // sprite GEOMETRY is pinned next door (TestPairPreviewFitIsHeightBoundAndCentred)
-// and the two brackets by the AST census at the bottom of this file; between the
-// three, each part of the fix has a gate that a mutation actually reddens.
+// and the resize-grip overlap below; between the three, each part of the fix has a
+// gate that a mutation actually reddens.
 func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 	// Stages the pair panel produces at the window sizes the client runs at
 	// (pv = the right column below the numeric rows; from pairPanelMinW upward).
@@ -74,7 +73,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 		for _, sp := range sprites {
 			for _, ox := range offsets {
 				for _, oy := range offsets {
-					dst := ghostSpriteRect(pv, sp[0], sp[1], ox, oy)
+					dst := spriteStageRect(pv, sp[0], sp[1], spriteLayout{offXPct: ox, offYPct: oy})
 					if !containedIn(dst, pv) {
 						escaped++
 					}
@@ -93,7 +92,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 		}
 	}
 	if escaped == 0 {
-		t.Fatal("stale premise: no sprite in the sweep overhangs its stage any more, so the clip " +
+		t.Fatal("stale premise: no sprite in the measured cases overhangs its stage any more, so the clip " +
 			"this file exists for is guarding nothing — re-derive the case before deleting it")
 	}
 
@@ -102,7 +101,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 	// puts more than a whole stage width of character outside the panel, which is
 	// how it reached the courtroom, the music list and the IC bar in the screenshot.
 	pv := stages[1] // 1080p, the default 580-wide Pairing panel
-	wide := ghostSpriteRect(pv, 960, 540, 53, 0)
+	wide := spriteStageRect(pv, 960, 540, spriteLayout{offXPct: 53})
 	if containedIn(wide, pv) {
 		t.Fatalf("the reported shape %+v now fits the stage %+v — the premise is stale", wide, pv)
 	}
@@ -123,7 +122,7 @@ func TestPairPreviewFitIsHeightBoundAndCentred(t *testing.T) {
 	// Height-bound: the sprite is always exactly the stage's height, whatever its
 	// own proportions, and the width follows the source aspect.
 	for _, sp := range [][2]int32{{256, 192}, {960, 540}, {100, 400}} {
-		dst := ghostSpriteRect(pv, sp[0], sp[1], 0, 0)
+		dst := spriteStageRect(pv, sp[0], sp[1], spriteLayout{})
 		if dst.H != pv.H {
 			t.Errorf("sprite %dx%d: height %d, want the stage height %d", sp[0], sp[1], dst.H, pv.H)
 		}
@@ -142,8 +141,8 @@ func TestPairPreviewFitIsHeightBoundAndCentred(t *testing.T) {
 	// The offset is a PERCENTAGE OF THE STAGE, on each axis independently — the
 	// same unit the live viewport applies and the same unit the numeric rows show.
 	// A px-vs-percent misread here is what the field clue pointed at.
-	base := ghostSpriteRect(pv, 256, 192, 0, 0)
-	half := ghostSpriteRect(pv, 256, 192, 50, 50)
+	base := spriteStageRect(pv, 256, 192, spriteLayout{})
+	half := spriteStageRect(pv, 256, 192, spriteLayout{offXPct: 50, offYPct: 50})
 	if got, want := half.X-base.X, pv.W/2; got != want {
 		t.Errorf("50%% X moved the sprite %d px, want %d (half the STAGE width)", got, want)
 	}
@@ -153,7 +152,7 @@ func TestPairPreviewFitIsHeightBoundAndCentred(t *testing.T) {
 
 	// Degenerate source (a page with no height): answer the origin rather than
 	// divide by zero.
-	if got := ghostSpriteRect(pv, 256, 0, 20, 20); got.W != 0 || got.H != 0 {
+	if got := spriteStageRect(pv, 256, 0, spriteLayout{offXPct: 20, offYPct: 20}); got.W != 0 || got.H != 0 {
 		t.Errorf("a zero-height page = %+v, want an empty rect", got)
 	}
 }

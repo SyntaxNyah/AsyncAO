@@ -83,6 +83,9 @@ func (a *App) mergedFavorites() []network.ServerEntry {
 
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
+	if a.screen != ScreenSettings {
+		resetTabLabelDrag()
+	}
 	a.frameNow = time.Now()
 	// Before anything is drawn, so a change made during this frame earns the next one.
 	a.Scheduler.Begin(a.frameNow)

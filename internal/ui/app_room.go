@@ -886,25 +886,6 @@ func (a *App) previewPortraitAnim(name string) string {
 	return a.previewAnims[0]
 }
 
-// setCharPortraitPreview points the hover box at name's portrait; idempotent, as HoverPreview fires every frame.
-func (a *App) setCharPortraitPreview(name string) {
-	anim := a.previewPortraitAnim(name)
-	a.previewBase = a.activeState().urls.Emote(name, anim, courtroom.EmoteIdle)
-	a.notePreviewChar(name)
-	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.activeState().urls.EmoteAlts(name, anim, courtroom.EmoteIdle)...) // AssetType: CharSprite (preview)
-}
-
-// correctPortraitPreview moves an open portrait only if "normal" is still shown and the pack has no such emote.
-func (a *App) correctPortraitPreview(name string) {
-	if a.previewBase != a.activeState().urls.Emote(name, previewIdleAnim, courtroom.EmoteIdle) {
-		return
-	}
-	if a.previewPortraitAnim(name) == previewIdleAnim {
-		return
-	}
-	a.setCharPortraitPreview(name)
-}
-
 // clampEmoteSel keeps a still-valid emote index and row across a reload, and otherwise zeroes both.
 func clampEmoteSel(idx, row, n int) (int, int) {
 	if idx < 0 || idx >= n {

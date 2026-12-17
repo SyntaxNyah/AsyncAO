@@ -209,8 +209,27 @@ func newPreviewFeedApp(t testing.TB) *App {
 	a := withSession(&App{ctx: ctx, activeTab: -1, uiScalePct: DefaultScalePct})
 	a.d.Prefs, a.d.Store = prefs, store
 	a.resetSessionState()
-	a.previewBase = previewFeedFixtureBase
+	a.setSource(spriteSource{base: previewFeedFixtureBase, kind: assets.AssetTypeCharSprite}, "")
 	return a
+}
+
+// TestTemporaryPreviewStaysInMainWindow pins that a temporary hover preview never opens its own window even when
+// popups in windows are enabled, and still paints in the main window.
+func TestTemporaryPreviewStaysInMainWindow(t *testing.T) {
+	a := newPreviewFeedApp(t)
+	a.d.OpenPopup = host.OpenPopupWindow
+	t.Cleanup(a.CloseToolWindows)
+	a.d.Prefs.Update(func(s *config.Settings) { s.SetPopupsInWindows(true) })
+	a.previewTemp = true
+	popupPass(a, popupPreview)
+	p := &a.popups[popupPreview]
+	if p.win != nil {
+		t.Fatal("temporary hover preview opened a separate window")
+	}
+	a.drawSpritePreview(a.winW, a.winH, "")
+	if a.previewFrameRect.W == 0 {
+		t.Error("temporary hover preview did not draw in the main window")
+	}
 }
 
 func TestPreviewOpensInItsWindow(t *testing.T) {

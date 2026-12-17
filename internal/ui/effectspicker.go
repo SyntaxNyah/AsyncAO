@@ -540,12 +540,7 @@ func (a *App) previewOverlayRow(choices []string, row int) {
 	folder := a.myOverlayFolder()
 	res, ok := a.overlayResolve(a.activeState().urls, name, folder)
 	if ok && res.Base != "" {
-		a.previewBase = res.Base
-		a.previewFor = "" // restart the preview clock on the new pick (screens.go:1331-1335)
-		a.previewPinned = true
-		a.previewNameFor = res.Base
-		a.previewName = name
-		a.overlayPreviewBase = res.Base // ownership: the close edge takes down only this box
+		a.showOverlaySource(spriteSource{base: res.Base, kind: assets.AssetTypeEffect}, name)
 	}
 	// OverlaySoundPlayable filters KFO's `sound = 0`,
 	// which would otherwise burn a probe and 404-cache entries per format.
@@ -553,22 +548,6 @@ func (a *App) previewOverlayRow(choices []string, row int) {
 	if sound := a.overlayEffectSound(folder, name); courtroom.OverlaySoundPlayable(sound) {
 		a.previewSFX(sound)
 	}
-}
-
-// overlayPreviewCloseEdge takes the effect preview down when the list closes, once per frame; an edge, not a state.
-// previewBase is shared, so if another trigger re-pointed the box this only forgets its claim.
-func (a *App) overlayPreviewCloseEdge() {
-	if a.overlayPreviewBase == "" || a.ctx == nil {
-		return
-	}
-	if a.ctx.ddOpen == overlayEffectsDDID {
-		return // still open: keep the box up across rows
-	}
-	if a.previewBase == a.overlayPreviewBase {
-		// Through closeSpritePreview, never a raw previewBase = "": it also clears the pin and disarms the dwell id.
-		a.closeSpritePreview()
-	}
-	a.overlayPreviewBase = ""
 }
 
 func (a *App) overlayRosterFXFor(folder, name string) (theme.OverlayFX, bool) {

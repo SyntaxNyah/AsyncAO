@@ -1554,8 +1554,9 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   Mod / CM and Debug can leave AsyncAO's window, for example to a second monitor. They look the same there: no system
   title bar, dragged by their own one (the preview by its picture). **Settings → "Open popups in windows of their
   own"** decides for all of them, off by default; the **arrow button** on a popup switches only that one, and both are
-  remembered, as are the place and the size of each window. Opening one leaves the keyboard in the chat field. The
-  preview in its own window stays open and follows every emote you pick until you close it.
+  remembered, as are the place and the size of each window. Opening one leaves the keyboard in the chat field. A
+  right-click/pinned preview in its own window stays open and follows every emote you pick until you close it;
+  the temporary hover preview always stays in the main window above the emote grid and closes when you leave it.
 - **Sprite hover-previews are configurable** (Settings → General): the preview
   pop-up is **ON by default** with a **5 s hover dwell** you tune with a slider
   (0.5–15 s), or switch off entirely.
@@ -1955,7 +1956,10 @@ canonical reference it mirrors. AO2-Client wins every semantic conflict
   General → "Max server tabs"): Join while connected opens a NEW tab —
   the old session parks and keeps running (its packets drain on a
   per-frame budget into its own logs; unread counts and callword
-  flashes still fire). A chip strip **docked directly under the menu bar**, in a
+  flashes still fire). Each tab label can show the server name, character
+  and area; under **Settings → General → Tab labels** (with a preview chip)
+  switch any part off, drag the parts into a different order, or set the
+  separator text between them — open tabs update at once. A chip strip **docked directly under the menu bar**, in a
   band of its own on every screen, switches tabs, shows unread, closes background
   tabs (×), and clicking
   the active chip drops you to the lobby with the session still live. It used to

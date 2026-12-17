@@ -36,10 +36,8 @@ type pane struct {
 	playerIconPages    []*render.TexturePage
 	playerIconPagesGen uint64
 	playerIconAsk      []time.Time
-	// Panel preview caches hold background texture pages: the pair ghost, the position dropdown thumbnails and the
-	// Style box preview. Their keys stay per tab; the pages live with the visible stage.
-	pairBgPages      []*render.TexturePage
-	pairBgGen        uint64
+	// Panel preview caches hold background texture pages: the position dropdown thumbnails and the Style box preview.
+	// Their keys stay per tab; the pages live with the visible stage.
 	posBgPages       []*render.TexturePage
 	posBgGen         uint64
 	posBgAsk         []time.Time
@@ -188,7 +186,7 @@ func (p *pane) clearAllPageCaches() {
 	p.clearIconPages()
 	p.clearEmotePages()
 	p.clearPlayerIconPages()
-	p.pairBgPages, p.posBgPages, p.posBgAsk = nil, nil, nil
+	p.posBgPages, p.posBgAsk = nil, nil
 	p.stylePrevBgPages = nil
 }
 

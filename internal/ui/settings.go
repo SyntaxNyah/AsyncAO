@@ -155,6 +155,13 @@ type settingsState struct {
 
 	// ioRes carries one-line results of off-thread file ops back to the status line.
 	ioRes chan string
+
+	// Tab-label segment drag: the pressed segment (active false = none), its press position and whether the pointer
+	// crossed the drag threshold.
+	tabLabelDragActive bool
+	tabLabelDragID     tabLabelSegmentID
+	tabLabelDragging   bool
+	tabLabelDragStart  [2]int32
 }
 
 // themeScan is one result: theme names found, the normalized root, and an auto-pick when the path was a single theme.
@@ -214,7 +221,7 @@ const (
 // Keep terms lowercase; when adding a settings section, add its title here.
 var settingsSearchKeywords = [numSettingsTabs][]string{
 	tabGeneral: {
-		// Identity, Display & behaviour, Application, Master list, Log colours, Stage, Scale & text size, Window,
+		// Identity, Display & behaviour, Application, Tab labels, Master list, Log colours, Stage, Scale & text size, Window,
 		// Extras box, Wardrobe, Fonts.
 		"identity", "showname", "ooc name", "default showname", "force char names", "anti-impersonation",
 		"your profile", "profile", "character profile", "pronouns", "bio", "tagline", "theme song", "card",
@@ -233,6 +240,9 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"window", "fullscreen", "window size", "resolution", "extras box", "extras", "tear off",
 		"wardrobe", "icon size", "wardrobe font", "wardrobe text", "opens on", "favourites first", "character select",
 		"padding", "card padding", "wardrobe padding",
+		"tab label", "tab labels", "tab text", "tab name", "tab title", "tab segments", "segment", "segments",
+		"server name", "character name", "area name", "chip label",
+		"label order", "tab order", "reorder tab labels", "drag to reorder", "separator", "delimiter", "tab separator",
 		"fonts", "font", "cjk", "dyslexia", "dyslexic", "emoji", "smooth scaling", "tabs", "server tabs", "max tabs",
 		// The system-font toggle is on this tab, under Fonts.
 		"system fonts", "installed fonts", "use fonts installed",
@@ -397,6 +407,9 @@ func diskCacheBudgetLabel(mib int) string {
 
 func (a *App) drawSettings(w, h int32) {
 	c := a.ctx
+	if settings.tab != tabGeneral || strings.TrimSpace(settings.search) != "" {
+		resetTabLabelDrag()
+	}
 	if a.showReset { // factory-reset pop-up owns the screen + input this frame
 		a.drawResetConfirm(w, h)
 		return
@@ -1336,6 +1349,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RestoreTabs = next })
 	}
 	y += 30
+	y = a.drawTabLabelSettings(y)
 	y = a.settingsSection(y, w, "Server list")
 	c.Label(pad, y+4, "Show first:", ColText)
 	first := 0

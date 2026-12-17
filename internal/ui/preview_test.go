@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
@@ -292,6 +293,87 @@ func TestPortraitPreviewIgnoresOtherTabsParse(t *testing.T) {
 	}
 	if a.previewBase != normal {
 		t.Fatalf("a dropped parse must leave the preview base alone: got %q, want %q", a.previewBase, normal)
+	}
+}
+
+// TestTemporaryHoverPreviewClosesWithPopupsEnabled pins the separation of a temporary hover preview from a
+// right-click/pinned preview: with popups in their own windows enabled, hovering still keeps the box in the main
+// window and leaving the trigger closes it instead of holding it open as a pinned window.
+func TestTemporaryHoverPreviewClosesWithPopupsEnabled(t *testing.T) {
+	a := emotePreviewFollowTestApp(t)
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(true) })
+	a.popups[popupPreview].isOut = true // what updatePopups would record from the setting
+	a.previewHoveredEmote("TestChar", &a.activeScreen().emotes[0])
+	if a.previewBase == "" {
+		t.Fatal("hover preview did not open")
+	}
+	if !a.previewTemp {
+		t.Error("hover preview was not marked temporary")
+	}
+	if a.previewIsPinned() {
+		t.Error("hover preview was treated as pinned just because pop-outs are enabled")
+	}
+	if a.popupShown(popupPreview) {
+		t.Error("hover preview was shown in its own window instead of the main window")
+	}
+
+	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
+	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
+	a.previewFrameRect, a.previewTriggerRect = box, trigger
+	a.ctx.hoverID, a.ctx.hoverRect = "emote:happy", trigger
+	a.ctx.mouseX, a.ctx.mouseY = 900, 40 // off the trigger, box and corridor
+	a.closeSpritePreviewOnLeave()
+	if a.previewBase != "" {
+		t.Error("temporary hover preview stayed on screen after the pointer left with pop-outs enabled")
+	}
+}
+
+// TestRightClickPreviewStillPinsWithPopupsEnabled pins the other half: a right-click-pinned preview is still pinned
+// and is the one shown in its own window when pop-outs are enabled.
+func TestRightClickPreviewStillPinsWithPopupsEnabled(t *testing.T) {
+	a := emotePreviewFollowTestApp(t)
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(true) })
+	a.popups[popupPreview].isOut = true
+	a.previewPinned, a.previewTemp = true, false
+	a.previewEmote("TestChar", &a.activeScreen().emotes[0])
+	if !a.previewIsPinned() {
+		t.Error("right-click/pinned preview is not pinned")
+	}
+	if !a.popupShown(popupPreview) {
+		t.Error("right-click/pinned preview is not eligible for its own window")
+	}
+	a.ctx.mouseX, a.ctx.mouseY = 900, 40
+	a.closeSpritePreviewOnLeave()
+	if a.previewBase == "" {
+		t.Error("right-click/pinned preview closed on leave")
+	}
+
+	// A hover after a right-click stays pinned, not temporary.
+	a.previewHoveredEmote("TestChar", &a.activeScreen().emotes[1])
+	if a.previewTemp {
+		t.Error("hovering after a right-click pin turned the pinned preview temporary")
+	}
+}
+
+// TestTemporaryPreviewPopOutButtonPinsAndOpensWindow pins the pop-out arrow on a temporary hover preview: clicking it
+// makes the box pinned and moves it into its own window instead of being a dead button while temporary previews stay
+// inside.
+func TestTemporaryPreviewPopOutButtonPinsAndOpensWindow(t *testing.T) {
+	for _, popOutAlready := range []bool{false, true} {
+		a := testTabApp(t)
+		a.previewBase, a.previewTemp = "char/x/(a)normal", true
+		a.previewFrameRect = sdl.Rect{X: 100, Y: 100, W: 200, H: 240}
+		a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(popOutAlready) })
+		a.popups[popupPreview].isOut = popOutAlready // what updatePopups records from the setting
+		detach := previewDetachRect(a.previewFrameRect)
+		clickAt(a.ctx, detach.X+detach.W/2, detach.Y+detach.H/2)
+		a.handlePreviewInput()
+		if a.previewTemp || !a.previewPinned {
+			t.Errorf("pop-out already=%v: arrow left temp=%v pinned=%v, want pinned", popOutAlready, a.previewTemp, a.previewPinned)
+		}
+		if !a.d.Prefs.Load().PopupInWindow("preview") {
+			t.Errorf("pop-out already=%v: arrow did not leave the preview popup in its own window", popOutAlready)
+		}
 	}
 }
 

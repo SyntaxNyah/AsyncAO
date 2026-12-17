@@ -602,6 +602,21 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.RestoreTabs != o.RestoreTabs {
 		return false
 	}
+	if s.TabLabelServer != o.TabLabelServer {
+		return false
+	}
+	if s.TabLabelCharacter != o.TabLabelCharacter {
+		return false
+	}
+	if s.TabLabelArea != o.TabLabelArea {
+		return false
+	}
+	if s.TabLabelOrder != o.TabLabelOrder {
+		return false
+	}
+	if s.TabLabelDelimiter != o.TabLabelDelimiter {
+		return false
+	}
 	if s.PublicServersFirst != o.PublicServersFirst {
 		return false
 	}

@@ -21,34 +21,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
-// previewEmote points the hover preview at an emote: its looping pre-animation if any, else the talking sprite.
-func (a *App) previewEmote(char string, e *courtroom.Emote) {
-	// Caption set here where the *Emote is known; previewNameFor ties it to this base so other setters invalidate it.
-	name := e.Comment
-	if name == "" {
-		name = e.Anim
-	}
-	if e.Preanim != "" && e.Preanim != "-" { // "-" / "" = no preanim (AO convention)
-		a.previewBase = a.activeState().urls.Emote(char, e.Preanim, courtroom.EmotePreanim)
-		a.previewName, a.previewNameFor = name, a.previewBase
-		a.notePreviewChar(char)
-		a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0) // AssetType: CharSprite (preanim preview)
-		return
-	}
-	a.previewBase = a.activeState().urls.Emote(char, e.Anim, courtroom.EmoteTalk)
-	a.previewName, a.previewNameFor = name, a.previewBase
-	a.notePreviewChar(char)
-	a.d.Media.Get(assets.ChainKey(a.previewBase, assets.AssetTypeCharSprite), media.Now, 0, a.activeState().urls.EmoteAlts(char, e.Anim, courtroom.EmoteTalk)...) // AssetType: CharSprite (preview)
-}
-
-// followPinnedPreview retargets an open, pinned preview box to the picked emote; others are left alone.
-func (a *App) followPinnedPreview(char string, e *courtroom.Emote) {
-	if a.previewBase == "" || !a.previewIsPinned() {
-		return
-	}
-	a.previewEmote(char, e)
-}
-
 // drawSpritePreviewFallback paints the preview box on passes where the emote grid did not (panel hidden, no
 // `emotes` rect, char.ini loading); themed picks the dismissal that layout's grid uses.
 func (a *App) drawSpritePreviewFallback(themed bool) {
@@ -63,14 +35,6 @@ func (a *App) drawSpritePreviewFallback(themed bool) {
 		return
 	}
 	a.closeSpritePreviewOnLeave()
-}
-
-// previewedEmoteName returns the name previewEmote cached for the current previewBase, or "" after another setter.
-func (a *App) previewedEmoteName() string {
-	if a.previewBase == "" || a.previewNameFor != a.previewBase {
-		return ""
-	}
-	return a.previewName
 }
 
 func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
@@ -148,11 +112,11 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 		}
 		// Full-size preview after a 3 s hover; right-click opens it at once.
 		if c.rightClicked && c.hovering(btn) {
-			a.previewPinned = true // right-click pins the preview open until you close it
+			a.pinPreview() // right-click pins the preview open until you close it
 			// Pins this box only; the box's own pin button writes the sticky preference.
 		}
 		if c.HoverPreview("emote:"+e.Anim, btn) {
-			a.previewEmote(me, e)
+			a.previewHoveredEmote(me, e)
 		}
 		// Name tooltip, separate from the preview; hovering(btn) first so the id concat runs only for the hovered cell.
 		if hoverNamesOn && c.hovering(btn) {
@@ -189,7 +153,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 
 	if a.previewBase != "" {
 		// Clamp to the window, not the stage: the box is draggable anywhere.
-		a.drawSpritePreview(a.winW, a.winH, a.previewedEmoteName()) // ARM 2: caption the emote name
+		a.drawSpritePreview(a.winW, a.winH, a.previewedEmoteName())
 		a.closeSpritePreviewOnLeave()
 		a.emoteGridDrewPreview = true // tell drawSpritePreviewFallback to stand down
 	}
@@ -705,7 +669,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	// grip keeps a press on the panel's resize corner from starting a sprite drag.
 	pv := sdl.Rect{X: rx, Y: ry, W: r.W/2 - 2*pad, H: r.Y + r.H - pad - ry}
 	if pv.H >= ghostMinHeightPx {
-		a.drawPairGhost(pv, grip)
+		a.pairPrev.draw(a, pv, grip)
 	}
 }
 
@@ -729,150 +693,6 @@ const (
 
 // ghostMinHeightPx is the smallest useful ghost stage; below it the panel shows only the numeric controls.
 const ghostMinHeightPx = 70
-
-// ghostAlpha is the partner ghost's translucency.
-const ghostAlpha = 110
-
-// drawPairGhost renders the live offset editor: the partner translucent at their offsets, your idle sprite at yours.
-// grip is the panel's resize corner, which overlaps the stage; a press there must not also start a drag.
-func (a *App) drawPairGhost(pv, grip sdl.Rect) {
-	c := a.ctx
-	// Clip the stage: a sprite is fitted to stage height with its aspect ratio (animationlayer.cpp:229-260), so it can
-	// be wider than this column; AO2's child widgets clip, ours must. pushClip so hovering() honours the same rect.
-	prevClip, hadClip := c.pushClip(pv)
-	defer c.popClip(prevClip, hadClip)
-	// Real background behind the ghosts, from your own position; a flat fill until it streams in.
-	scenery := a.activeState().urls.PositionScenery(a.activeState().sess.Background, a.mySide(), nil)
-	base := scenery.Background
-	pn := a.drawingPane()
-	if base != a.activeScreen().pairBgKey {
-		pn.pairBgPages, a.activeScreen().pairBgKey = nil, base
-	}
-	if page, ok := a.cachedPage(&pn.pairBgPages, &pn.pairBgGen, 1, 0, base); ok && len(page.Frames) > 0 {
-		c.copy(page.Frames[0], nil, &pv)
-	} else {
-		c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
-		if a.activeState().sess.Background != "" {
-			a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeBackground), media.Now, 0, scenery.Alts...) // AssetType: Background (pair preview)
-		}
-	}
-	c.Border(pv, ColPanelHi)
-
-	// Partner ghost first (behind), then me.
-	if a.activeScreen().pairWith >= 0 && a.activeScreen().pairWith < len(a.activeState().sess.Chars) {
-		name := a.activeState().sess.Chars[a.activeScreen().pairWith].Name
-		// The scene's pair layer has their real offsets and idle sprite once a paired message arrived; before that use
-		// their char.ini's first [Emotions] anim (AO2's emote 1), already fetched for blips, so no extra probe.
-		gx, gy := 0, 0
-		anim := a.iniIdleAnimFor(name, ghostFallbackEmote)
-		base := a.activeState().urls.Emote(name, anim, courtroom.EmoteIdle)
-		alts := a.activeState().urls.EmoteAlts(name, anim, courtroom.EmoteIdle)
-		if sc := &a.activeState().room.Scene; sc.PairActive && strings.EqualFold(sc.Pair.Name, name) {
-			gx, gy = sc.Pair.OffsetX, sc.Pair.OffsetY
-			if sc.Pair.IdleBase != "" {
-				base, alts = sc.Pair.IdleBase, nil // the exact sprite on stage — already resolved
-			}
-		}
-		a.drawGhostSprite(pv, name, base, alts, gx, gy, false, ghostAlpha)
-	}
-	if me := a.activeCharName(); me != "" { // iniswap-aware: preview the folder that actually renders
-		// The selected emote's idle is what the next message shows; many packs have no normal.* sprite.
-		anim := ghostFallbackEmote
-		if a.draftRef().EmoteIdx >= 0 && a.draftRef().EmoteIdx < len(a.activeScreen().emotes) {
-			anim = a.activeScreen().emotes[a.draftRef().EmoteIdx].Anim
-		}
-		base := a.activeState().urls.Emote(me, anim, courtroom.EmoteIdle)
-		alts := a.activeState().urls.EmoteAlts(me, anim, courtroom.EmoteIdle)
-		a.drawGhostSprite(pv, me, base, alts, a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip, 255)
-	}
-	c.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", ColTextDim)
-
-	// Drag anywhere in the stage moves your sprite, the only thing being edited.
-	pressed := c.mouseDown && !a.ghostPrev
-	a.ghostPrev = c.mouseDown
-	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
-	if pressed && c.hovering(pv) && !pointIn(c.mouseX, c.mouseY, grip) {
-		a.ghostDrag = true
-		a.ghostStart = [2]int32{c.mouseX, c.mouseY}
-		a.ghostBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}
-	}
-	if a.pairWin.resizing { // a resize that started outside pv must not capture it mid-gesture either
-		a.ghostDrag = false
-	}
-	if !c.mouseDown {
-		a.ghostDrag = false
-	}
-	if a.ghostDrag && pv.W > 0 && pv.H > 0 {
-		a.setPairOffset(a.ghostBase[0]+int(c.mouseX-a.ghostStart[0])*offsetLimit/int(pv.W), a.ghostBase[1]+int(c.mouseY-a.ghostStart[1])*offsetLimit/int(pv.H))
-		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
-	}
-	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.
-	if c.focusID == "" {
-		x, y := a.draftRef().PairOffX, a.draftRef().PairOffY
-		switch c.keyPressed {
-		case sdl.K_LEFT:
-			a.setPairOffset(x-1, y)
-		case sdl.K_RIGHT:
-			a.setPairOffset(x+1, y)
-		case sdl.K_UP:
-			a.setPairOffset(x, y-1)
-		case sdl.K_DOWN:
-			a.setPairOffset(x, y+1)
-		}
-	}
-}
-
-// ghostFallbackEmote is AO's conventional default idle, guessed while a character's real sprite is unknown.
-const ghostFallbackEmote = "normal"
-
-// drawGhostSprite draws a sprite at offset% of the stage at full stage height; the alpha-mod is restored
-// because pages are shared with the live viewport.
-func (a *App) drawGhostSprite(pv sdl.Rect, name, base string, alts []string, offX, offY int, flip bool, alpha uint8) {
-	c := a.ctx
-	page, ok := a.d.Store.Get(base)
-	if !ok || len(page.Frames) == 0 || page.H == 0 {
-		// Warm once per (character, base); a changed base re-warms with the table full, only new characters are capped.
-		if a.activeScreen().ghostWarm[name] != base {
-			if a.activeScreen().ghostWarm == nil {
-				a.activeScreen().ghostWarm = map[string]string{}
-			}
-			_, known := a.activeScreen().ghostWarm[name]
-			if known || len(a.activeScreen().ghostWarm) < ghostWarmCap {
-				a.activeScreen().ghostWarm[name] = base
-				a.d.Media.Get(assets.ChainKey(base, assets.AssetTypeCharSprite), media.Now, 0, alts...) // AssetType: CharSprite (ghost editor)
-			}
-		}
-		c.Label(pv.X+pv.W/2-c.TextWidth(name)/2, pv.Y+pv.H/2, name, ColTextDim)
-		return
-	}
-	dst := ghostSpriteRect(pv, page.W, page.H, offX, offY)
-	if len(page.Frames) > 1 {
-		a.NoteAnimating() // the editor ghost loops: keep frames coming through the static skip
-	}
-	tex := page.Frames[pageFrameLoop(page, a.themeElapsed())]
-	_ = tex.SetAlphaMod(alpha)
-	if flip {
-		c.copyFlip(tex, nil, &dst, sdl.FLIP_HORIZONTAL)
-	} else {
-		c.copy(tex, nil, &dst)
-	}
-	_ = tex.SetAlphaMod(255)
-}
-
-// ghostSpriteRect scales the sprite to stage height, centres it and slides it by the offsets; the caller clips.
-// Not shared with render.splashFitRect: in AO2 only the character has an offset (courtroom.cpp on_pair_offset_changed).
-func ghostSpriteRect(pv sdl.Rect, srcW, srcH int32, offX, offY int) sdl.Rect {
-	if srcH <= 0 {
-		return sdl.Rect{X: pv.X, Y: pv.Y}
-	}
-	dst := sdl.Rect{H: pv.H, W: pv.H * srcW / srcH}
-	dst.X = pv.X + (pv.W-dst.W)/2 + int32(offX)*pv.W/100
-	dst.Y = pv.Y + int32(offY)*pv.H/100
-	return dst
-}
-
-// ghostWarmCap bounds the ghost editor's prefetch dedupe table.
-const ghostWarmCap = 16
 
 const offsetStep = 5
 
