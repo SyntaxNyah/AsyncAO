@@ -151,8 +151,8 @@ var genRegistry = map[string]genEntry{
 	"wingmark":    {tileWingmark, drawWingmark},
 }
 
-// GeneratorNames returns the registry's wire names in map order; it allocates, so never use it on a draw path.
-func GeneratorNames() []string {
+// generatorNames returns the registry's wire names in map order; it allocates, so never use it on a draw path.
+func generatorNames() []string {
 	out := make([]string, 0, len(genRegistry))
 	for name := range genRegistry {
 		out = append(out, name)

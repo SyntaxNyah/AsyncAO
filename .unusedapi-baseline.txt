@@ -4,6 +4,7 @@ internal/assets.Format.IsImage
 internal/assets.LocalFetcher.Mounts
 internal/assets.Web.Open
 internal/assets.Web.ReadRange
+internal/assets.Web.SetOffline
 internal/audio.File.IsLoaded
 internal/cache.ByteBudgetLRU.Bytes
 internal/cache.DiskCache.SetErrorHook
@@ -39,6 +40,7 @@ internal/courtroom.Courtroom.LastPreanimEnd
 internal/courtroom.Courtroom.View
 internal/courtroom.EncodeMidSFX
 internal/courtroom.IsDirectMusicURL
+internal/courtroom.NewOfflineSession
 internal/courtroom.ScanMidText
 internal/courtroom.StripMidText
 internal/courtroom.Typewriter.MidEmotesPending
@@ -77,6 +79,7 @@ internal/render.StageView.ChatKey
 internal/render.Viewport.RebindScenery
 internal/render.WrapEmojiAware
 internal/render.WrapStageView
+internal/safepath.WalkFiles
 internal/tab.Alerts.Clear
 internal/tab.Logs.AppendIC
 internal/tab.Logs.ClearUnread
@@ -100,16 +103,20 @@ internal/theme.INIDoc.Dirty
 internal/theme.INIDoc.EOL
 internal/theme.INIDoc.Lines
 internal/theme.INIDoc.Write
+internal/theme.NewSidecar
 internal/theme.OverlayFX.Raw
 internal/theme.OverlayFXSet.Len
 internal/theme.Pane.HostKeys
-internal/theme.PresetLibrary.ResolvePresets
 internal/theme.Sidecar.EffectFor
 internal/theme.Sidecar.FindElement
 internal/theme.Sidecar.IsFutureFormat
+internal/theme.Sidecar.OverrideRect
 internal/theme.Sidecar.PaneHosting
+internal/theme.Sidecar.RenameElement
+internal/theme.Sidecar.RetireElementSection
 internal/theme.Sidecar.RotationFor
 internal/theme.Sidecar.SoundFile
+internal/theme.Sidecar.UnretireElementSection
 internal/theme.Sidecar.Write
 internal/theme.Theme.FindOverlayArt
 internal/theme.Theme.FindOverlayIcon

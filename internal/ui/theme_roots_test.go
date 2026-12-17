@@ -122,10 +122,10 @@ func TestThemeLoadRootOrderIsUnchangedForExistingInstalls(t *testing.T) {
 // can PICK from covers every root the loader would resolve in".
 func TestThemePickerAndLoaderSearchTheSameRoots(t *testing.T) {
 	custom, exe, cfg := t.TempDir(), t.TempDir(), t.TempDir()
-	writeCatalogTheme(t, custom, "from-custom", theme.DesignFileName)
-	writeCatalogTheme(t, exe, "from-exe", theme.DesignFileName)
+	writeCatalogTheme(t, custom, "from-custom", theme.DesignFileName, theme.SidecarFileName)
+	writeCatalogTheme(t, exe, "from-exe", theme.DesignFileName, theme.SidecarFileName)
 	// The regression case: a theme that exists ONLY in the config root.
-	writeCatalogTheme(t, cfg, "from-config", theme.DesignFileName)
+	writeCatalogTheme(t, cfg, "from-config", theme.DesignFileName, theme.SidecarFileName)
 
 	roots := themeSearchRoots(custom, exe, cfg)
 	names := scanThemeDirs(roots, "")

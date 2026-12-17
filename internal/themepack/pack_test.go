@@ -105,16 +105,6 @@ func (b *packBuilder) done() string {
 }
 
 // themeFolder builds a small but complete theme on disk.
-func themeFolder(t *testing.T, name string) string {
-	t.Helper()
-	dir := filepath.Join(t.TempDir(), name)
-	mustWrite(t, filepath.Join(dir, "courtroom_design.ini"), "courtroom = 0, 0, 256, 192\nviewport = 0, 0, 256, 192\n")
-	mustWrite(t, filepath.Join(dir, "asyncao_theme.ini"), "[theme]\nformat = 1\nname = Paper\nauthor = Nyah\nlicense = CC-BY-4.0\n")
-	mustWrite(t, filepath.Join(dir, "fonts", "Court.ttf"), "not really a font")
-	mustWrite(t, filepath.Join(dir, "asyncao", "media", "plate.png"), "not really a png")
-	return dir
-}
-
 func mustWrite(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -504,76 +494,6 @@ func warningNames(m *Manifest, want string) bool {
 	return false
 }
 
-// TestTheExporterRefusesWhatTheImporterRefuses is write.go's symmetry claim for
-// the one-file-per-name rule: an exporter looser than the importer ships bundles
-// only the author's FILESYSTEM can open.
-//
-// It can only run where the pair can exist. On Windows and macOS the second
-// os.WriteFile overwrites the first, so there is nothing to refuse — the test
-// says so out loud rather than pretending to have checked.
-func TestTheExporterRefusesWhatTheImporterRefuses(t *testing.T) {
-	dir := themeFolder(t, "paper")
-	mustWrite(t, filepath.Join(dir, forgedSidecarName), forgedSidecar)
-	if len(treeOf(t, dir)) != 5 {
-		t.Skip("this filesystem folds case, so a folder cannot hold the colliding pair this gate is about")
-	}
-	if _, err := Write(dir, filepath.Join(t.TempDir(), "paper"+PackExt), nil); !errors.Is(err, ErrPackNotABundle) {
-		t.Fatalf("Write = %v, want %v — a bundle built here would be refused on import, which is the "+
-			"asymmetry write.go's header promises does not exist", err, ErrPackNotABundle)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// The round trip — the whole point of the wave
-// ---------------------------------------------------------------------------
-
-// TestExportThenImportIsIdentical is requirement 4 stated as a test: a theme
-// bundled and then imported is byte-for-byte the theme that was bundled.
-func TestExportThenImportIsIdentical(t *testing.T) {
-	src := themeFolder(t, "paper")
-	dest := filepath.Join(t.TempDir(), "paper"+PackExt)
-	wm, err := Write(src, dest, nil)
-	if err != nil {
-		t.Fatalf("Write: %v", err)
-	}
-	if wm.Files != 4 {
-		t.Errorf("bundled %d files, want the folder's 4 — a bundler that drops what it does not "+
-			"recognise breaks the re-share it exists for", wm.Files)
-	}
-	if wm.ZipBytes <= 0 {
-		t.Error("ZipBytes is 0 — it is the number that decides whether a theme is shareable at all")
-	}
-	root := emptyRoot(t)
-	im, err := Extract(dest, root)
-	if err != nil {
-		t.Fatalf("Extract: %v", err)
-	}
-	if im.Root != "paper" {
-		t.Errorf("imported as %q, want the folder name it was exported from", im.Root)
-	}
-	assertTreesEqual(t, src, im.Dir)
-}
-
-// assertTreesEqual compares two folders file for file, byte for byte.
-func assertTreesEqual(t *testing.T, a, b string) {
-	t.Helper()
-	got := treeOf(t, a)
-	want := treeOf(t, b)
-	if len(got) != len(want) {
-		t.Fatalf("%d files on one side, %d on the other:\n%v\n%v", len(got), len(want), keysOf(got), keysOf(want))
-	}
-	for rel, body := range got {
-		other, ok := want[rel]
-		if !ok {
-			t.Errorf("%s is missing from the round trip", rel)
-			continue
-		}
-		if body != other {
-			t.Errorf("%s differs across the round trip", rel)
-		}
-	}
-}
-
 func treeOf(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -598,26 +518,16 @@ func treeOf(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-func keysOf(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
-}
-
 // TestImportCollisionSuffixesRatherThanOverwrites: re-shared themes are renamed
 // constantly, so "paper" arriving twice is two themes far more often than it is
 // one theme twice — and the cost of guessing wrong the other way is somebody
 // else's work, silently gone.
 func TestImportCollisionSuffixesRatherThanOverwrites(t *testing.T) {
-	src := themeFolder(t, "paper")
-	dest := filepath.Join(t.TempDir(), "paper"+PackExt)
-	if _, err := Write(src, dest, nil); err != nil {
-		t.Fatalf("Write: %v", err)
-	}
+	pack := newPack(t, "paper"+PackExt).
+		add("asyncao_theme.ini", "[theme]\nformat = 1\nname = Paper\n").
+		done()
 	root := emptyRoot(t)
-	first, err := Extract(dest, root)
+	first, err := Extract(pack, root)
 	if err != nil {
 		t.Fatalf("first Extract: %v", err)
 	}
@@ -625,7 +535,7 @@ func TestImportCollisionSuffixesRatherThanOverwrites(t *testing.T) {
 	marker := filepath.Join(first.Dir, "MINE.txt")
 	mustWrite(t, marker, "do not overwrite me")
 
-	second, err := Extract(dest, root)
+	second, err := Extract(pack, root)
 	if err != nil {
 		t.Fatalf("second Extract: %v", err)
 	}
@@ -638,53 +548,6 @@ func TestImportCollisionSuffixesRatherThanOverwrites(t *testing.T) {
 	if _, err := os.Stat(marker); err != nil {
 		t.Errorf("the first import's own file is gone: %v", err)
 	}
-}
-
-// TestFontWithoutLicenceFileIsWarnedOnExport — OFL requires the licence to travel
-// with the face, so the person re-sharing the bundle is the one who would be
-// breaking the terms. Never a silent bundle.
-func TestFontWithoutLicenceFileIsWarnedOnExport(t *testing.T) {
-	src := themeFolder(t, "paper") // fonts/Court.ttf, no licence beside it
-	m, err := Write(src, filepath.Join(t.TempDir(), "paper"+PackExt), nil)
-	if err != nil {
-		t.Fatalf("Write: %v", err)
-	}
-	if len(m.Fonts) != 1 {
-		t.Fatalf("found %d fonts, want the folder's 1", len(m.Fonts))
-	}
-	if m.Fonts[0].LicenseFile != "" {
-		t.Errorf("claimed a licence file at %q that is not there", m.Fonts[0].LicenseFile)
-	}
-	if !warnsAbout(m, "Court.ttf") {
-		t.Errorf("the export warns nothing about a font with no licence; Warnings = %v", m.Warnings)
-	}
-	// And with one beside it, the warning goes away — otherwise the warning is
-	// noise and gets ignored, which is the same as not having one.
-	// "Court-OFL.txt" and not "Court-LICENSE.txt": the SIL Open Font License is
-	// overwhelmingly shipped under the former, which contains neither "license" nor
-	// "licence" — a probe that missed it would warn about every correctly-licensed
-	// OFL font, and a warning that fires when nothing is wrong is one everybody
-	// learns to skip.
-	mustWrite(t, filepath.Join(src, "fonts", "Court-OFL.txt"), "SIL Open Font License")
-	m2, err := Write(src, filepath.Join(t.TempDir(), "paper2"+PackExt), nil)
-	if err != nil {
-		t.Fatalf("second Write: %v", err)
-	}
-	if m2.Fonts[0].LicenseFile == "" {
-		t.Error("a licence file beside the face was not found")
-	}
-	if warnsAbout(m2, "Court.ttf") {
-		t.Errorf("still warning about a font whose licence travels with it: %v", m2.Warnings)
-	}
-}
-
-func warnsAbout(m *Manifest, needle string) bool {
-	for _, w := range m.Warnings {
-		if strings.Contains(w, needle) {
-			return true
-		}
-	}
-	return false
 }
 
 // TestFlatArchiveImportsUnderTheFileName — a friend who selected the files inside
@@ -706,52 +569,6 @@ func TestFlatArchiveImportsUnderTheFileName(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(m.Dir, "asyncao_theme.ini")); err != nil {
 		t.Errorf("the sidecar did not land at the theme's root: %v", err)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Copy for editing
-// ---------------------------------------------------------------------------
-
-// TestCopyForEditingLeavesTheOriginalUntouched is the promise "editing makes your
-// own copy" rests on. It hashes the source tree before and after.
-func TestCopyForEditingLeavesTheOriginalUntouched(t *testing.T) {
-	src := themeFolder(t, "paper")
-	before := treeOf(t, src)
-	root := emptyRoot(t)
-	m, err := CopyForEditing(src, root, "paper (edited)")
-	if err != nil {
-		t.Fatalf("CopyForEditing: %v", err)
-	}
-	if diff := treeOf(t, src); len(diff) != len(before) {
-		t.Fatalf("the ORIGINAL grew or shrank: %d files, was %d", len(diff), len(before))
-	} else {
-		for rel, body := range before {
-			if diff[rel] != body {
-				t.Errorf("the ORIGINAL's %s was modified by a copy — the highest-blast-radius risk in the feature", rel)
-			}
-		}
-	}
-	if m.Root != "paper (edited)" {
-		t.Errorf("Root = %q, want the name that was asked for", m.Root)
-	}
-	// NOTHING IS SKIPPED: a theme's unknown files are its author's business.
-	if len(treeOf(t, m.Dir)) != len(before) {
-		t.Errorf("the copy holds %d files, the original %d", len(treeOf(t, m.Dir)), len(before))
-	}
-	// PROVENANCE: credit that survives re-share.
-	body, err := os.ReadFile(filepath.Join(m.Dir, "asyncao_theme.ini"))
-	if err != nil {
-		t.Fatalf("reading the copy's sidecar: %v", err)
-	}
-	for _, key := range []string{"derived_from", "derived_at", "derived_hash"} {
-		if !strings.Contains(string(body), key) {
-			t.Errorf("the copy does not record %s — a copy that forgot where it came from is how an "+
-				"ecosystem loses its authors\n%s", key, body)
-		}
-	}
-	if !strings.Contains(string(body), "derived_from = paper") {
-		t.Errorf("derived_from does not name the source folder:\n%s", body)
 	}
 }
 

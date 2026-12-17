@@ -92,6 +92,18 @@ func (a *App) drawThemeErrChip(w int32) {
 	c.Label(r.X+themeErrChipPadX, r.Y+a.menuBarTextY(r.H), themeErrChipLabel, ColDanger)
 }
 
+// themeAO2OnlyRefusalLine explains why an AO2-only theme folder was not applied.
+func themeAO2OnlyRefusalLine(name string) string {
+	return fmt.Sprintf("theme %q is an AO2 theme (no %s) — only AsyncAO themes can be used; it was not applied.",
+		name, theme.SidecarFileName)
+}
+
+// themeAO2OnlyRefusalTip is the chip's tooltip for an AO2-only theme folder.
+func themeAO2OnlyRefusalTip(name string) string {
+	return fmt.Sprintf("Theme %q has no %s, so it is an AO2 theme. AsyncAO uses only AsyncAO themes — "+
+		"this folder was not applied.\nClick for the full line (Debug ▸ Log).", name, theme.SidecarFileName)
+}
+
 // themeSidecarRefusalLine renders one refused sidecar as the line for the debug log and the Settings status.
 // It runs on the theme-apply goroutine; dir is "" when the loader could not say.
 func themeSidecarRefusalLine(name, dir string, err error) string {

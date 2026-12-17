@@ -362,8 +362,8 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	}
 	y += themeGetRowH
 
-	// The cross-tab hint points at the Theme editor tab.
-	y = a.drawThemeAuthoringHint(y, w)
+	// Import an existing theme bundle (the receiving half of theme sharing).
+	y = a.drawThemeImportRow(y, w)
 
 	if c.onRow != nil {
 		c.onRow("Your themes folder", y)
@@ -525,6 +525,9 @@ func (a *App) pollThemeScan() {
 
 var themeINIFiles = []string{theme.DesignFileName, theme.FontsFileName, theme.SoundsFileName}
 
+// themeFolderFiles are the files that make a folder a theme: any AO2 INI or the AsyncAO sidecar.
+var themeFolderFiles = []string{theme.DesignFileName, theme.FontsFileName, theme.SoundsFileName, theme.SidecarFileName}
+
 // normalizeThemeRoot turns a pasted root, themes folder or single theme (pickName) into theme.Load's root; it stats.
 func normalizeThemeRoot(path string) (root, pickName string) {
 	// Explorer's "Copy as path" wraps in quotes, and every stat below would miss.
@@ -535,7 +538,7 @@ func normalizeThemeRoot(path string) (root, pickName string) {
 	path = filepath.Clean(path)
 	// A single theme folder: the root is two up under a themes/ dir, else one up, because a zip unpacks to a bare
 	// folder. theme.Load's flat tier resolves <root>/<name> for that case.
-	for _, ini := range themeINIFiles {
+	for _, ini := range themeFolderFiles {
 		if _, err := os.Stat(filepath.Join(path, ini)); err != nil {
 			continue
 		}

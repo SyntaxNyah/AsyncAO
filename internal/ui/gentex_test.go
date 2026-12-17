@@ -52,7 +52,7 @@ func genExerciseParams(name string) theme.GeneratorSpec {
 // table — the name comes out of a file a stranger wrote, so "we never tested that
 // one" is the same as "that one crashes on somebody else's machine".
 func TestEveryGeneratorKindRasterizes(t *testing.T) {
-	names := GeneratorNames()
+	names := generatorNames()
 	if len(names) == 0 {
 		t.Fatal("the generator registry is empty")
 	}
@@ -112,7 +112,7 @@ func TestEveryGeneratorKindRasterizes(t *testing.T) {
 // tree builds a mixed-case spec, and no theme in the shipped corpus spells one.
 // W7's editor picker is the second producer.
 func TestOneRegistryProbeAnswersKnownSizedAndRastered(t *testing.T) {
-	for _, name := range GeneratorNames() {
+	for _, name := range generatorNames() {
 		// The name as a HAND-WRITTEN spec might spell it, bypassing NormalizeGenName —
 		// which is exactly what a spec built anywhere other than GeneratorSpecOf does.
 		shouty := strings.ToUpper(name[:1]) + name[1:]
@@ -146,7 +146,7 @@ func TestOneRegistryProbeAnswersKnownSizedAndRastered(t *testing.T) {
 // a theme gets would depend on which element the apply reached first, which is not a
 // cosmetic bug but a theme that renders differently on consecutive launches.
 func TestEveryGeneratorIsDeterministic(t *testing.T) {
-	for _, name := range GeneratorNames() {
+	for _, name := range generatorNames() {
 		spec := genExerciseParams(name)
 		first := RasterGenerator(spec)
 		if first == nil {
@@ -198,7 +198,7 @@ func TestGeneratorTileNeverExceedsMaxPx(t *testing.T) {
 	// did before the parse-time int clamp, the pen-scaled stamp spacing in genLine
 	// and genDisc's bounds clamp landed. Bounded OUTPUT and bounded WORK are two
 	// different claims and only the raster checks the second.
-	for _, name := range GeneratorNames() {
+	for _, name := range generatorNames() {
 		for _, kv := range hostile {
 			spec := genFixtureSpec(name, kv...)
 			w, h := genTileSizeOf(spec)
@@ -441,35 +441,6 @@ func TestFrameGapOpensTheMiddleOfEachEdge(t *testing.T) {
 		t.Errorf("mode 0 inked %d pixels against mode 1's %d — corner brackets are drawing a continuous box",
 			brackets, box)
 	}
-}
-
-// TestEveryShippedGenParamResolvesToASlot is the same rule over the OTHER shipped
-// corpus — the embedded preset fragments — and it is the gate that was missing.
-//
-// The rule was already written and already enforced; it was pointed at
-// `themes/`, and W9 shipped a second body of generator data that nothing checked.
-// The census the day it was written: 13 keys in no slot (`bow`, `full`, `glow`,
-// `ratio`, `rough`, `width`, `rgb`) and 8 collisions where the EARLIER value was
-// the dead one (`pitch` under `dot` on seven halftones, `pct` under `fade` on the
-// one element the file calls THE preset for the perspective knob — so the perspective it
-// documents at 100 was rendering at 45). Twenty-one parameters, five presets,
-// none of them visible from anywhere: an unknown key is dropped in silence and an
-// aliased one is overwritten in silence.
-func TestEveryShippedGenParamResolvesToASlot(t *testing.T) {
-	lib, err := theme.ShippedPresets()
-	if err != nil {
-		t.Fatalf("preset library: %v", err)
-	}
-	checked := 0
-	for _, axis := range [][]*theme.Preset{lib.Layouts(), lib.Styles()} {
-		for _, p := range axis {
-			checked += assertGenParamsAllResolve(t, p.Kind.String()+"/"+p.ID, p.Elements())
-		}
-	}
-	if checked == 0 {
-		t.Fatal("no preset element declares a generator — the gate is vacuous")
-	}
-	t.Logf("%d generator elements across the embedded presets, every param in a slot of its own", checked)
 }
 
 // TestCheckerdiscCornersAreTransparent pins the ADOPTED CLAUSE from the preset

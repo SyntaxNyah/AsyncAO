@@ -124,8 +124,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.drawnDemandPending = a.frameDemandPending
 		// A stage that moved since the last frame waits one more full frame: a partial frame redraws the old rect.
 		stageMoved := a.frameStageRect != a.stageRect
-		// The pinned window and the editor preview draw stages of their own, which a partial frame would not.
-		a.stageRectOK = a.frameStages == 1 && !a.splitActive() && !a.editorPreviewOn() && !stageMoved
+		// The pinned window draws a stage of its own, which a partial frame would not.
+		a.stageRectOK = a.frameStages == 1 && !a.splitActive() && !stageMoved
 		a.stageRect = a.frameStageRect
 		// The chatbox hides during a pre-animation or shout, so its rect sticks: every place it drew since the stage
 		// last moved.
@@ -193,25 +193,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 					a.screen = a.prevScreen // then leave the menu
 				}
 				handled = true
-			case ScreenThemeEditor:
-				// The editor's order: preview, focused field, top panel, selection, then leave.
-				// Preview consumes the press: falling through would arm the discard chip on an unseen document.
-				// The panel is above the selection because editorPanelUp blocks selection changes.
-				// Leave through closeThemeEditor: a.prevScreen would send a courtroom-opened editor to the last menu.
-				switch {
-				case a.editorPreviewOn():
-					a.exitEditorPreview()
-				case a.ctx.focusID != "":
-					a.ctx.focusID = ""
-				case a.editorPanelUp():
-					a.closeEditorPanels()
-				case a.te != nil && a.te.selN > 0:
-					a.te.selectClear()
-				default:
-					// The same exit as the Back button, so Esc cannot discard unsaved work without asking.
-					a.requestEditorExit()
-				}
-				handled = true
 			case ScreenLobby:
 				// With nothing left to close, Esc offers to quit, the way out when fullscreen hides the close button.
 				if !a.closeServerPart() {
@@ -263,12 +244,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.ctx.hotkey = 0
 		}
 	}
-	// The theme editor claims its chord here: with no server no courtroom pass runs, so c.hotkey goes unread.
-	// After the focused-field branch so a focused row keeps its own undo; before quick-connect
-	// so an owned key fires nothing else. The two overlay editors keep claiming theirs via handleHotkeys.
-	if a.themeEditorOpen() {
-		a.editorUndoChord()
-	}
+	// The two overlay editors keep claiming their chords via handleHotkeys.
 	a.advanceRoom(dt + stalled)
 	a.pollDial()
 	a.pollConnectionReconnects() // connection-owned retry schedule: starts due off-thread dials
@@ -299,8 +275,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollThemeApply()
 	a.pollThemesFolder()
 	a.pollThemeBundle() // lands a finished .aotheme inspect/extract (themeimport.go)
-	a.pollThemeCopy()   // lands a finished copy-for-editing (themecopy.go)
-	a.pollThemeCreate() // lands a finished theme mint (themecreate.go)
 	a.pollManifest()
 	a.logHostLists()
 	a.pollFontChain()
@@ -349,10 +323,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	case a.makerOpen:
 		// Drive the preview room, so the shared viewport's animation state tracks the previewed line.
 		a.driveMakerPreview(frameDt + stalled)
-	case a.editorPreviewOn():
-		// As with the maker: the viewport must track the room on screen. The live room is not advanced, or a message
-		// playing out behind the preview would lose the frames it needed.
-		a.driveEditorPreview(frameDt + stalled)
 	case a.activeState().room != nil:
 		a.healScenery()
 		a.applySpriteOverrides()
@@ -482,8 +452,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.drawLogBrowser(winW, winH)
 		case ScreenHelp:
 			a.drawHelp(winW, winH)
-		case ScreenThemeEditor:
-			a.drawThemeEditor(winW, winH)
 		}
 	}
 	// Over every screen, except while a layout editor owns the courtroom. Replays the courtroom pass's decision:

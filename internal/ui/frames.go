@@ -328,9 +328,6 @@ func (a *App) screenSkippable() bool {
 		return !a.lobbyFetching
 	case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenHelp, ScreenLogs:
 		return true
-	case ScreenThemeEditor:
-		// Not the courtroom pair's `a.activeState().sess != nil`: the editor is often opened from Settings with no server.
-		return true
 	default:
 		return false
 	}

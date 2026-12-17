@@ -100,8 +100,8 @@ func themeReportLine(name string, report []string) string {
 	return line + " — " + report[0]
 }
 
-// noteThemeReport lands a report on the render thread: kept for the editor, and said out loud once per distinct report.
-// Not once per apply: healTheme, the texture-filter row and boot all re-kick applies, which would nag.
+// noteThemeReport lands a report on the render thread: kept for deduplication, and said out loud once per distinct
+// report. Not once per apply: healTheme, the texture-filter row and boot all re-kick applies, which would nag.
 func (a *App) noteThemeReport(name string, report []string) {
 	same := sameReport(a.themeReport, report)
 	a.themeReport = report

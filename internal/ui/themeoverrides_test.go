@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -82,6 +83,35 @@ func ovWriteLiveTheme(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return root
+}
+
+// TestAO2OnlyThemeIsRefusedAtApply pins that only AsyncAO themes (a valid asyncao_theme.ini) are used: an AO2-only
+// folder is not applied, and the refusal is reported.
+func TestAO2OnlyThemeIsRefusedAtApply(t *testing.T) {
+	root := t.TempDir()
+	const name = "ao2only"
+	dir := filepath.Join(root, theme.ThemesDirName, name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	design := "courtroom = 0, 0, 999, 888\nviewport = 0, 0, 999, 888\n"
+	if err := os.WriteFile(filepath.Join(dir, theme.DesignFileName), []byte(design), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	a := testTabApp(t)
+	a.d.Prefs.SetTheme(name, root)
+	awaitThemeApply(t, a)
+
+	if a.themeSidecar != nil {
+		t.Fatal("an AO2-only theme was applied; only AsyncAO themes may be used")
+	}
+	if a.themeSidecarErr == "" || !strings.Contains(a.themeSidecarErr, "AO2 theme") {
+		t.Fatalf("an AO2-only theme left no refusal explaining why it was not applied: %q", a.themeSidecarErr)
+	}
+	if got, ok := a.themeRects[ao2CanvasKey]; ok && got == (theme.Rect{X: 0, Y: 0, W: 999, H: 888}) {
+		t.Fatalf("the AO2-only theme's design file was applied (%s = %+v)", ao2CanvasKey, got)
+	}
 }
 
 // TestThemeApplyRunsTheOverridesTier is the gate on the CALL SITE, and it is the

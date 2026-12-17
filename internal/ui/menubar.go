@@ -427,14 +427,13 @@ func (a *App) menuBarShows() bool {
 	return !a.screenDispatchPreempted() && !a.panelHidden(panelMenuBar)
 }
 
-// menuBarPaints is phase 1's answer to whether the strip paints: menuBarShows minus any layout editor or the theme
-// editor, whose banners sit at the top of the band.
+// menuBarPaints is phase 1's answer to whether the strip paints: menuBarShows minus any layout editor, whose banner
+// sits at the top of the band.
 // Only the paint stands down. menuBarHeight still reports menuBarH: giving up the band would move the very widgets
 // being placed.
-// The theme editor's header uses kit buttons, so a strip that took input would also make them hit-test dead.
 // It is not final, because a screen drawn later can flip the flag; see menuBarFrame and menuBarPaintsNow.
 func (a *App) menuBarPaints() bool {
-	return a.menuBarShows() && !a.layoutEditorArmed() && a.screen != ScreenThemeEditor
+	return a.menuBarShows() && !a.layoutEditorArmed()
 }
 
 // menuBarPaintsNow is the final word on the strip's paint, because the answer can't change after the screens have run.

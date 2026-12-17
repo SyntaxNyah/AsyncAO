@@ -34,13 +34,6 @@ func (s *Sidecar) RenameElement(old, next string) error {
 	return nil
 }
 
-// CanRenameElement reports why RenameElement would refuse, via renamePlan.
-// The editor needs this before recording an undo entry, since a setter cannot say no.
-func (s *Sidecar) CanRenameElement(old, next string) error {
-	_, _, _, err := s.renamePlan(old, next)
-	return err
-}
-
 // renamePlan decides every refusal; idx = -1 with nil error means the id is already that.
 func (s *Sidecar) renamePlan(old, next string) (idx int, from, to string, err error) {
 	if s == nil {

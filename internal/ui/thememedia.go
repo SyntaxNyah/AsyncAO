@@ -194,6 +194,35 @@ func themeArtSig(sc *theme.Sidecar) uint64 {
 	return h
 }
 
+// typeSigOffset64 and typeSigPrime64 are FNV-1a's published parameters; the hash is only compared within one session.
+const (
+	typeSigOffset64 uint64 = 14695981039346656037
+	typeSigPrime64  uint64 = 1099511628211
+	// typeSigSepByte terminates each folded string; it cannot occur in a field value.
+	typeSigSepByte uint8 = 0x1f
+)
+
+// typeSigFold folds a string plus a terminator; without it {"ab","c"} and {"a","bc"} hash alike.
+func typeSigFold(h uint64, s string) uint64 {
+	for i := 0; i < len(s); i++ {
+		h = (h ^ uint64(s[i])) * typeSigPrime64
+	}
+	return (h ^ uint64(typeSigSepByte)) * typeSigPrime64
+}
+
+// typeSigFoldByte folds one byte through the same fold, for themeArtSig.
+func typeSigFoldByte(h uint64, b uint8) uint64 {
+	return (h ^ uint64(b)) * typeSigPrime64
+}
+
+// boolByte is a flag as one hashable byte; an inline if inside a hash loop is where a polarity inversion hides.
+func boolByte(on bool) uint8 {
+	if on {
+		return 1
+	}
+	return 0
+}
+
 // ElemKey is element i's T1 key or "", bounds-checked because a stale plan beside a newer sidecar must not panic on the
 // render thread.
 func (p *themeMediaPlan) ElemKey(i int) string {

@@ -8,8 +8,8 @@ import (
 
 // pane is one visible stage's graphics: its StageView, the chatbox's last-frame diagnostics and the generation-keyed
 // texture pages for emote buttons, character icons and player rows, with the pacing stamps that demand them. App keeps
-// one for the main stage and one for the pinned stage, and the theme editor preview and replay own their own; a
-// background tab owns none. The active pane pointer (App.pane) follows the pass that is drawing, so drawing addresses
+// one for the main stage and one for the pinned stage, and replay owns its own; a background tab owns none. The
+// active pane pointer (App.pane) follows the pass that is drawing, so drawing addresses
 // whichever stage is on screen without swapping graphics through sessionState.
 type pane struct {
 	stage    *render.StageView

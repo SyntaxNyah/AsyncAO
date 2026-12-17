@@ -47,8 +47,6 @@ const (
 	ScreenLogs
 	// ScreenHelp is the newcomer glossary and privacy explainer.
 	ScreenHelp
-	// ScreenThemeEditor is the live courtroom with two floating rails. Screen is never persisted, so appending is safe.
-	ScreenThemeEditor
 )
 
 const (
@@ -172,15 +170,12 @@ type App struct {
 	ctx *Ctx
 
 	// Panes hold graphics per visible stage, never per tab: mainPane is the courtroom stage, pane is the stage the
-	// current drawing pass uses (main, pinned, replay or the theme editor preview), nil until first draw.
+	// current drawing pass uses (main, pinned or replay), nil until first draw.
 	mainPane *pane
 	pane     *pane
 
 	screen     Screen
 	prevScreen Screen // for settings/about back navigation
-
-	// te is the theme editor, nil while shut so it costs nothing when closed.
-	te *themeEditor
 
 	// Connection lifecycle: these must stay on App, not sessionState. They outlive a session, and auto-reconnect
 	// retries across the resetSessionState that Disconnect runs, which would wipe them.
@@ -674,21 +669,11 @@ type App struct {
 	// folderChangeRes carries which folder files changed on disk; folderChangeRunning keeps it to one check.
 	folderChangeRes     chan []string
 	folderChangeRunning bool
-	// themeReport is the last apply's import report: every degrade, missing family and unbound key.
+	// themeReport is the last apply's import report, kept to avoid re-posting an identical report on every apply.
 	// Bounded by themeReportCap and replaced at each landing, never appended to.
 	themeReport []string
 	// themeImp is the .aotheme import state; on App because a drop lands on any screen and must survive leaving it.
 	themeImp themeImport
-	// themeCopy is the one in-flight copy-for-editing, on App because Settings and the editor both start one.
-	// The pointer is the single-flight flag: a second press is refused with a line.
-	themeCopy *themeCopyJob
-	// themeCreate is the one in-flight theme creation, on App for the same reasons as themeCopy,
-	// so a second press can't race onto the same collision-suffixed name.
-	themeCreate *themeCreateJob
-	// themeEditArmGen names the one apply generation that opens the editor over a finished copy, so it cannot leak onto
-	// a heal or boot apply. themeEditArmFrom keeps the editor from opening over a user who walked away.
-	themeEditArmGen  uint64
-	themeEditArmFrom Screen
 	// themeAppliedGen is the newest gen pollThemeApply landed. The publish-time guard only protects an unconsumed
 	// result; comparing here drops an older load published after the Swap, which would revert the theme and clear its
 	// font.
@@ -1047,9 +1032,8 @@ type App struct {
 	clientTex  *sdl.Texture
 	clientTexW int32
 	clientTexH int32
-	// pinnedPass is true during a view-only drawCourtroom over a non-live session (pinned client, theme editor
-	// preview). Single-consumer channel drains (pollCharINI) skip while set, so the pass can't eat a result meant for
-	// the primary.
+	// pinnedPass is true during a view-only drawCourtroom over a non-live session (pinned client). Single-consumer
+	// channel drains (pollCharINI) skip while set, so the pass can't eat a result meant for the primary.
 	pinnedPass bool
 	// pendingControlSwap requests making the floating client the live courtroom; applied at the next frame's top,
 	// never mid-render, since it swaps the active session and room.
@@ -1453,7 +1437,7 @@ func (a *App) roomIsLive() bool { return a.roomLive(a.activeState()) }
 
 // roomLive is roomIsLive for a pass that already resolved its state.
 func (a *App) roomLive(st *sessionState) bool {
-	return st.room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen && !a.editorPreviewOn()
+	return st.room != nil && !a.gifExporting && (!a.replaying || a.replayRoom == nil) && !a.makerOpen
 }
 
 // UntilPhaseEnd is how long the live courtroom needs no pass of the main loop for its message to go on in time.

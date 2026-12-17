@@ -49,7 +49,13 @@ func (a *App) applyThemeAsync() uint64 {
 		exeDir := config.ExecutableDir()
 		configBase, _ := config.ConfigBaseDir()
 		t, err := theme.Load(name, sub, themeLoadRoots(name, root, exeDir, configBase))
-		if err == nil {
+		if err == nil && t.Sidecar() == nil && t.SidecarErr() == nil && t.KeyCount() > 0 {
+			// An AO2-only theme folder: only AsyncAO themes (a valid asyncao_theme.ini) may be used.
+			res.sidecarErr = themeAO2OnlyRefusalLine(name)
+			res.sidecarTip = themeAO2OnlyRefusalTip(name)
+			t = nil
+		}
+		if err == nil && t != nil {
 			// Published so the effects-overlay roster resolves on this apply's ladder without reloading;
 			// read-only from here.
 			res.themeObj = t
@@ -293,10 +299,6 @@ func (a *App) pollThemeApply() {
 	// Must land before the canvases are invalidated, because the next themeLayoutIn rebuild bakes it.
 	// nil clears the previous theme's elements.
 	a.themeSidecar = res.sidecar
-	// Applies also come from background events (healTheme, texture filter, boot);
-	// without this, those discard unsaved edits.
-	// Guarded on the theme name, so switching themes correctly loses the document.
-	a.reclaimThemeDoc()
 	// Before the invalidation too: an element resolving against a page not yet landed would bake a nil and paint
 	// nothing.
 	a.landThemeMedia(res)
@@ -363,8 +365,6 @@ func (a *App) pollThemeApply() {
 	a.drawingPane().clearEmotePages()
 	// Last: it needs the landed geometry and a resize is disruptive; no-op unless a user pick armed this generation.
 	a.maybeResizeToThemeDesign(res.gen)
-	// Also one-shot: the editor can only open over a theme that has applied, which is this landing.
-	a.maybeOpenEditorAfterCopy(res.gen)
 }
 
 // ensureThemeForSession re-applies the theme when the session's binding disagrees with what is on screen.

@@ -37,8 +37,6 @@ const (
 	// purposeThemeBundle: pick goes to handleThemeBundleDrop, as a dragged .aotheme does;
 	// lists bundles (see browseKeepRule).
 	purposeThemeBundle
-	// purposeThemeImage: pick goes to editorTakeImage, as a dragged picture does.
-	purposeThemeImage
 	// purposeEvidenceImage: pick goes to the evidence editor's Image-file field; it navigates the merged local mounts,
 	// with an earlier mount shadowing a later one, and cannot leave them (see mergebrowse.go).
 	purposeEvidenceImage
@@ -171,17 +169,28 @@ func browseKeepRule(p browsePurpose) func(string) bool {
 	switch p {
 	case purposeThemeBundle:
 		return isThemeBundleName
-	case purposeThemeImage:
-		return isThemeImageName
 	case purposeEvidenceImage:
 		return isEvidenceImageName
 	}
 	return isRecordingName
 }
 
-// isEvidenceImageName reports a file the theme image intake's decode list accepts.
+// evidenceImageExts are the picture files the decode pipeline sniffs for evidence images.
+var evidenceImageExts = [...]string{".png", ".webp", ".gif", ".apng", ".avif"}
+
+// isEvidenceImageExt reports whether an already-lowered extension names a picture the decoder can sniff.
+func isEvidenceImageExt(ext string) bool {
+	for _, e := range evidenceImageExts {
+		if ext == e {
+			return true
+		}
+	}
+	return false
+}
+
+// isEvidenceImageName reports a file the evidence browse's decode list accepts.
 func isEvidenceImageName(name string) bool {
-	return isThemeImageExt(strings.ToLower(filepath.Ext(name)))
+	return isEvidenceImageExt(strings.ToLower(filepath.Ext(name)))
 }
 
 // isThemeBundleName lists plain .zip too: unlike a drop, a browse is the user pointing at one file,
@@ -310,8 +319,6 @@ func browseTitle(p browsePurpose) string {
 		return "Pick a .demo/.aorec to package into a self-contained folder"
 	case purposeThemeBundle:
 		return "Pick a theme bundle to import"
-	case purposeThemeImage:
-		return "Pick an image to add to this theme (PNG, WebP, GIF, APNG, AVIF — animated is fine)"
 	case purposeEvidenceImage:
 		return "Pick an evidence image from your local asset sources"
 	default:
@@ -324,7 +331,7 @@ func browseFileIcon(p browsePurpose) string {
 	switch p {
 	case purposeThemeBundle:
 		return "📦"
-	case purposeThemeImage, purposeEvidenceImage:
+	case purposeEvidenceImage:
 		return "🖼"
 	}
 	return "🎞"
@@ -548,10 +555,6 @@ func (a *App) pickBrowsedFile(path string) {
 		a.openContentReportFor(path, true)
 	case purposeThemeBundle:
 		a.handleThemeBundleDrop(path)
-	case purposeThemeImage:
-		// Same as a dragged picture. False means no editor over a writable theme,
-		// impossible here as the editor opened this.
-		a.editorTakeImage(path)
 	case purposeEvidenceImage:
 		// An origin-relative asset path re-rooted at the mounts' evidence/ folder; no filesystem path is involved.
 		a.setEvidenceImageFromMergedPath(path)

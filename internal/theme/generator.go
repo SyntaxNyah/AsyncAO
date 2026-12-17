@@ -44,17 +44,6 @@ func GeneratorSpecOf(e *Element) GeneratorSpec {
 	return g
 }
 
-// ParseGenParams publishes the `gen_params` grammar for the editor's parameter row; cold path.
-func ParseGenParams(raw string) ([GenParamCap]KV, error) { return genParamsOf(raw) }
-
-// WriteGenParams renders an element's params in the file's spelling; a nil element gives "".
-func WriteGenParams(e *Element) string {
-	if e == nil {
-		return ""
-	}
-	return formatGenParams(e)
-}
-
 // NormalizeGenName folds a name to the registry's spelling, so "Scanlines" keeps its generator.
 func NormalizeGenName(s string) string {
 	n := strings.ToLower(strings.TrimSpace(s))

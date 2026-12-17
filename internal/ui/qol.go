@@ -204,26 +204,10 @@ func (a *App) handleEmoteKeys() {
 }
 
 // editorUndoChord routes Ctrl+Z and Ctrl+Y to the armed layout editor ahead of other chords, since HandleEvent puts
-// them in c.hotkey where the editors' own c.keyPressed checks cannot see them. It consumes the chord regardless.
-// Two call sites: handleHotkeys for the overlay editors, which exist only during the courtroom pass, and App.Frame
-// for the theme editor screen, which has no courtroom pass when opened from Settings with no server.
+// them in c.hotkey where the overlay editors' own c.keyPressed checks cannot see them. It consumes the chord
+// regardless. Its call site is handleHotkeys, which runs only during the courtroom pass.
 func (a *App) editorUndoChord() bool {
 	c := a.ctx
-	// The theme editor is checked first because it owns a whole screen; a stale overlay flag must not steal the chord.
-	if a.themeEditorOpen() {
-		if c.hotkey != sdl.K_z && c.hotkey != sdl.K_y {
-			return false
-		}
-		// Ctrl+Shift+Z is redo too, as in app.go's focused-field path. HandleEvent folds every non-clipboard Ctrl
-		// combination into one c.hotkey keysym with modifier flags beside it, so the shift test reads c.shiftHeld.
-		if c.hotkey == sdl.K_z && !c.shiftHeld {
-			a.editorUndo()
-		} else {
-			a.editorRedo()
-		}
-		c.hotkey = 0
-		return true
-	}
 	if !a.classicEdit && !a.layoutEdit {
 		return false
 	}

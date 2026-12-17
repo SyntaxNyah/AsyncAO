@@ -32,14 +32,13 @@ const (
 type themeKind uint8
 
 const (
-	// themeKindBroken: none of the four files this client reads from a theme folder is here.
+	// themeKindBroken: none of the files this client reads from a theme folder is here.
 	themeKindBroken themeKind = iota
-	// themeKindAO2: at least one of the design, fonts or sounds INIs; theme.Load merges them independently.
+	// themeKindAO2: only AO2 INIs, no asyncao_theme.ini. Not listed or usable: only AsyncAO themes are supported.
 	themeKindAO2
-	// themeKindNative: asyncao_theme.ini only. The badge reports the files: theme.Load and normalizeThemeRoot still
-	// need an AO2 INI, so such a folder browses but does not apply.
+	// themeKindNative: asyncao_theme.ini only.
 	themeKindNative
-	// themeKindBoth: an AO2 theme carrying the native sidecar.
+	// themeKindBoth: an AO2 theme carrying the AsyncAO sidecar.
 	themeKindBoth
 )
 
@@ -232,6 +231,9 @@ func scanThemeCatalog(customRoot string, prev *themeCatalog, statOnly bool) *the
 				origin = themeOriginYours
 			}
 			kind, sidecarErr := themeEntryKind(themeDir)
+			if kind != themeKindNative && kind != themeKindBoth {
+				continue // only AsyncAO themes (a valid asyncao_theme.ini) are usable
+			}
 			out.Entries = append(out.Entries, themeCatalogEntry{
 				Name:       e.Name(),
 				Dir:        themeDir,
@@ -301,6 +303,12 @@ func themeEntryKind(dir string) (themeKind, string) {
 		return themeKindBroken, err.Error()
 	}
 	return kind, ""
+}
+
+// isAsyncAOTheme reports whether a folder is a usable AsyncAO theme: it carries a valid asyncao_theme.ini.
+func isAsyncAOTheme(dir string) bool {
+	k, _ := themeEntryKind(dir)
+	return k == themeKindNative || k == themeKindBoth
 }
 
 // scanSubthemes lists subdirectories that are themselves theme folders (themeKindOf), up to themeSubthemeCap.

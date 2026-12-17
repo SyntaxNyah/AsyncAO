@@ -20,7 +20,11 @@ func writeCatalogTheme(t *testing.T, root, name string, kindFiles ...string) str
 		t.Fatal(err)
 	}
 	for _, f := range kindFiles {
-		if err := os.WriteFile(filepath.Join(dir, f), []byte("chatbox = 1, 2, 3, 4\n"), 0o644); err != nil {
+		body := "chatbox = 1, 2, 3, 4\n"
+		if f == theme.SidecarFileName {
+			body = "[theme]\nformat = 1\n"
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -44,7 +48,7 @@ func TestThemeCatalogIsBoundedAndPublishedAtomically(t *testing.T) {
 	// Well past the cap, so the bound is exercised rather than asserted.
 	const overCap = themeCatalogCap + 24
 	for i := 0; i < overCap; i++ {
-		writeCatalogTheme(t, root, fmt.Sprintf("bulk%03d", i), theme.DesignFileName)
+		writeCatalogTheme(t, root, fmt.Sprintf("bulk%03d", i), theme.DesignFileName, theme.SidecarFileName)
 	}
 	cat := scanThemeCatalog(root, nil, false)
 	if cat == nil {
@@ -59,20 +63,20 @@ func TestThemeCatalogIsBoundedAndPublishedAtomically(t *testing.T) {
 
 	// Badges, on a fresh root small enough to enumerate.
 	root2 := t.TempDir()
-	writeCatalogTheme(t, root2, "classic", theme.DesignFileName)
+	writeCatalogTheme(t, root2, "ao2", theme.DesignFileName)
 	writeCatalogTheme(t, root2, "native", theme.SidecarFileName)
 	writeCatalogTheme(t, root2, "both", theme.DesignFileName, theme.SidecarFileName)
 	writeCatalogTheme(t, root2, "empty")
 	// A subtheme folder (its own design INI) and a plain asset folder that must
 	// NOT be offered as a variant.
-	sub := filepath.Join(root2, theme.ThemesDirName, "classic", "night")
+	sub := filepath.Join(root2, theme.ThemesDirName, "both", "night")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(sub, theme.DesignFileName), []byte("chatbox = 9, 9, 9, 9\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root2, theme.ThemesDirName, "classic", "misc"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root2, theme.ThemesDirName, "both", "misc"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,10 +91,8 @@ func TestThemeCatalogIsBoundedAndPublishedAtomically(t *testing.T) {
 		t.Errorf("catalog claims truncation with only %d entries", len(cat2.Entries))
 	}
 	want := map[string]themeKind{
-		"classic": themeKindAO2,
-		"native":  themeKindNative,
-		"both":    themeKindBoth,
-		"empty":   themeKindBroken,
+		"native": themeKindNative,
+		"both":   themeKindBoth,
 	}
 	for name, kind := range want {
 		e, ok := cat2.Entry(name)
@@ -102,11 +104,17 @@ func TestThemeCatalogIsBoundedAndPublishedAtomically(t *testing.T) {
 			t.Errorf("theme %q badged %q, want %q", name, themeKindLabel(e.Kind), themeKindLabel(kind))
 		}
 	}
-	if e, _ := cat2.Entry("classic"); len(e.Subthemes) != 1 || e.Subthemes[0] != "night" {
-		t.Errorf("classic subthemes = %v, want exactly [night] (misc/ is not a variant)", e.Subthemes)
+	// AO2-only and empty folders are not usable AsyncAO themes, so they are not listed.
+	for _, hidden := range []string{"ao2", "empty"} {
+		if _, ok := cat2.Entry(hidden); ok {
+			t.Errorf("theme %q is listed, but it has no valid asyncao_theme.ini", hidden)
+		}
+	}
+	if e, _ := cat2.Entry("both"); len(e.Subthemes) != 1 || e.Subthemes[0] != "night" {
+		t.Errorf("both subthemes = %v, want exactly [night] (misc/ is not a variant)", e.Subthemes)
 	}
 	// Entry() is case-insensitive because a folder name is, on this platform.
-	if _, ok := cat2.Entry("CLASSIC"); !ok {
+	if _, ok := cat2.Entry("BOTH"); !ok {
 		t.Errorf("Entry is case-sensitive; folder names are not")
 	}
 
@@ -199,7 +207,7 @@ func TestCatalogTruncationMeansAThemeWasReallyDropped(t *testing.T) {
 
 	root := t.TempDir()
 	for i := 0; i < themeCatalogCap-len(baseline.Entries); i++ {
-		writeCatalogTheme(t, root, fmt.Sprintf("exact%03d", i), theme.DesignFileName)
+		writeCatalogTheme(t, root, fmt.Sprintf("exact%03d", i), theme.DesignFileName, theme.SidecarFileName)
 	}
 	// The custom root is walked FIRST, so the two together fill the catalog to
 	// exactly the cap and nothing is dropped. Now a loose file beside them: not a
@@ -220,19 +228,15 @@ func TestCatalogTruncationMeansAThemeWasReallyDropped(t *testing.T) {
 	}
 }
 
-// TestNativeOnlyFolderIsBadgedNativeEvenThoughItCannotLoadYet pins BOTH halves of
-// the themeKindNative TODO, so the day the sidecar becomes a standalone source
-// (W3's element render model / W7's save path) this test is the one place that
-// says what has to move with it. The badge describes the FILES, which is true
-// now and stays true then; the loader is what is behind, and a sidecar-only
-// folder is still refused on drop.
-func TestNativeOnlyFolderIsBadgedNativeEvenThoughItCannotLoadYet(t *testing.T) {
+// TestSidecarOnlyFolderResolvesAndBadgesNative pins that a folder holding only asyncao_theme.ini is a usable AsyncAO
+// theme: it badges native and normalizeThemeRoot resolves it as a single theme.
+func TestSidecarOnlyFolderResolvesAndBadgesNative(t *testing.T) {
 	dir := writeCatalogTheme(t, t.TempDir(), "sidecaronly", theme.SidecarFileName)
 	if got := themeKindOf(dir); got != themeKindNative {
 		t.Errorf("a folder holding only %s badges %q, want %q", theme.SidecarFileName, themeKindLabel(got), themeKindLabel(themeKindNative))
 	}
-	if _, pick := normalizeThemeRoot(dir); pick != "" {
-		t.Errorf("normalizeThemeRoot now resolves a sidecar-only folder (pick %q) — the loader caught up with the badge: flip this assertion and drop the TODO on themeKindNative", pick)
+	if _, pick := normalizeThemeRoot(dir); pick != "sidecaronly" {
+		t.Errorf("normalizeThemeRoot refused a sidecar-only folder (pick %q) — it is a valid AsyncAO theme", pick)
 	}
 }
 

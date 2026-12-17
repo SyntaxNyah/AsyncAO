@@ -303,6 +303,9 @@ func TestNormalizeThemeRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(one, "courtroom_design.ini"), []byte("[a]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(one, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	if got, pick := normalizeThemeRoot(root); got != root || pick != "" {
 		t.Errorf("root form → %q/%q", got, pick)

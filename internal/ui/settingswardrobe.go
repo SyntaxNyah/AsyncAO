@@ -5,6 +5,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
@@ -65,7 +66,7 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	const sizeID = "wardsetsize"
 	sizeRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontSizeW, H: fieldH}
 	shown := a.panelSizeText(sizeID, wardrobePanelFontID, cur.SizePx)
-	if next, _ := c.TextField(sizeID, sizeRect, shown, itoa(a.currentPanelSizePx(elemWardrobe))); next != shown {
+	if next, _ := c.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(elemWardrobe))); next != shown {
 		a.commitPanelSize(sizeID, wardrobePanelFontID, cur, next)
 	}
 	c.Label(sizeRect.X+sizeRect.W+wardSetGap, y+wardSetLabelY, "px", ColTextDim)

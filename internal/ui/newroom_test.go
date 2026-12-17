@@ -32,7 +32,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
-	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
 // roomFactoryApp is a settled courtroom plus the one dependency the maker
@@ -158,29 +157,6 @@ func stagedRoomPaths() []stagedRoomPath {
 		},
 		stop:      func(a *App) { a.makerScene, a.makerPreviewRoom = nil, nil },
 		authoring: true,
-	}, {
-		// The theme editor's canned Preview. A VIEWING room, not an authoring one:
-		// its whole job is to show the author what a PLAYER sees, so the viewer's
-		// effect prefs must reach it (and requirement 6 — reduce motion freezes the
-		// demo — is that same pref arriving, not an exemption from it).
-		name: "the theme editor's canned preview (enterEditorPreview)",
-		drive: func(t *testing.T, a *App) *courtroom.Courtroom {
-			if a.themeSidecar == nil {
-				a.themeSidecar = theme.NewSidecar()
-			}
-			if !a.armThemeEditor(ScreenSettings) {
-				t.Fatal("armThemeEditor refused a theme that has a sidecar — the preview cannot be reached")
-			}
-			a.enterEditorPreview()
-			if a.te == nil || a.te.preview == nil {
-				t.Fatal("enterEditorPreview staged no preview")
-			}
-			return a.te.preview.state.room
-		},
-		stop: func(a *App) {
-			a.exitEditorPreview()
-			a.te = nil
-		},
 	}, {
 		name: "the comic/video export (startSceneExport)",
 		drive: func(t *testing.T, a *App) *courtroom.Courtroom {

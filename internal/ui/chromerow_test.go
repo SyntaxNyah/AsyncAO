@@ -13,6 +13,7 @@ package ui
 // no two boxes intersect.
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -69,7 +70,7 @@ func TestChromeRowNeverOverlapsAtAnySize(t *testing.T) {
 		for h := int32(0); h <= 140; h += 7 {
 			block := sdl.Rect{X: 17, Y: 23, W: w, H: h}
 			p := planChromeRow(block, want, musicHeaderMaxLines)
-			assertNoOverlap(t, "block "+itoa(int(w))+"x"+itoa(int(h)), block, &p)
+			assertNoOverlap(t, "block "+strconv.Itoa(int(w))+"x"+strconv.Itoa(int(h)), block, &p)
 			// The row must never claim more height than the block, or the body under it
 			// goes negative and the list draws off the panel.
 			if p.h > h {
@@ -160,7 +161,7 @@ func TestSqueezedMusicPanelNeverStacksItsHeader(t *testing.T) {
 			}
 			for i := 0; i < plan.n; i++ {
 				boxes = append(boxes, plan.items[i].r)
-				names = append(names, "header item "+itoa(plan.items[i].id))
+				names = append(names, "header item "+strconv.Itoa(plan.items[i].id))
 			}
 			for i := range boxes {
 				if boxes[i].W <= 0 || boxes[i].H <= 0 {

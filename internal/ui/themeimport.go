@@ -13,6 +13,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/themepack"
 )
 
@@ -25,6 +26,11 @@ const (
 	// bytesPerMiB / bytesPerKiB are the divisors behind every size in this file.
 	bytesPerMiB = 1 << 20
 	bytesPerKiB = 1 << 10
+
+	// themeImportIntro is the one-line explanation above the import row.
+	themeImportIntro = "someone sent you an .aotheme? Drag it onto the window, or browse for one you have already downloaded. Nothing is installed until you confirm what is in it."
+	// themeImportNoteRowH is the height of the hint row under the import row.
+	themeImportNoteRowH = 22
 )
 
 // themeImportStage names which half of the transport a job is doing.
@@ -124,6 +130,28 @@ func (a *App) themeImportRowAction() {
 		return
 	}
 	a.openDemoBrowserFor(purposeThemeBundle)
+}
+
+// drawThemeImportRow is the .aotheme intake row on the Theme tab: browse and describe, then confirm.
+func (a *App) drawThemeImportRow(y, w int32) int32 {
+	c := a.ctx
+	pad := a.formX // the settings-origin shadow rule
+	if c.onRow != nil {
+		c.onRow("Import a theme bundle", y)
+	}
+	c.LabelClipped(pad, y+4, w-pad-scrollBarW, themeImportIntro, ColTextDim)
+	y += themeImportNoteRowH
+
+	if c.onRow != nil {
+		c.onRow("Import:", y)
+	}
+	c.Label(pad, y+4, "Import:", ColText)
+	imp := a.themeImportRow()
+	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-scrollBarW, imp.note, ColTextDim)
+	if c.Button(sdl.Rect{X: w - themeGetBtnW - scrollBarW, Y: y, W: themeGetBtnW, H: btnH}, imp.button) {
+		a.themeImportRowAction()
+	}
+	return y + themeGetRowH
 }
 
 // handleThemeBundleDrop is HandleFileDrop's .aotheme arm and the only way a bundle enters the client.

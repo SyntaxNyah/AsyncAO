@@ -18,11 +18,6 @@ const themePackExt = themepack.PackExt
 // settingsImportExt is the whole-settings bundle the Data tab exports.
 const settingsImportExt = ".json"
 
-// themeFontExts are the face files a native theme can carry. Claimed because the Settings default arm would otherwise
-// point the theme root at the font's folder.
-// Only what SDL_ttf opens: internFace reads a single face, so .ttc, .otc and .woff are left unclaimed.
-var themeFontExts = [...]string{".ttf", ".otf"}
-
 // dropClaim names the owner of a dropped path.
 type dropClaim uint8
 
@@ -39,12 +34,6 @@ const (
 	// dropClaimSettingsImport: a .json while the Settings screen has an import armed, so the global handler stays
 	// quiet.
 	dropClaimSettingsImport
-	// dropClaimThemeFont: a .ttf / .otf, owned by HandleFileDrop; like a bundle it must never reach the theme-folder
-	// arm.
-	dropClaimThemeFont
-	// dropClaimThemeImage: a .png / .webp / .gif / .apng / .avif, owned by HandleFileDrop and claimed by extension
-	// alone, for the same reason as a font.
-	dropClaimThemeImage
 	// dropClaimCount sizes the name table; never a real claim.
 	dropClaimCount
 )
@@ -52,7 +41,7 @@ const (
 // dropClaimNames is what each claim is called in a failure line. A claim added without a name still compiles, because a
 // short fixed-size array literal is legal Go and leaves "".
 var dropClaimNames = [dropClaimCount]string{
-	"none", "recording", "theme bundle", "settings import", "theme font", "theme image",
+	"none", "recording", "theme bundle", "settings import",
 }
 
 // String makes a claim printable in a refusal line.
@@ -74,10 +63,6 @@ func claimDroppedFile(path string, importArmed bool) dropClaim {
 		return dropClaimThemeBundle
 	case importArmed && ext == settingsImportExt:
 		return dropClaimSettingsImport
-	case isThemeFontExt(ext):
-		return dropClaimThemeFont
-	case isThemeImageExt(ext):
-		return dropClaimThemeImage
 	default:
 		return dropClaimNone
 	}
@@ -100,18 +85,9 @@ func settingsDropAction(claim dropClaim) settingsDropAct {
 	switch claim {
 	case dropClaimSettingsImport:
 		return settingsDropImportSettings
-	case dropClaimRecording, dropClaimThemeBundle, dropClaimThemeFont, dropClaimThemeImage:
+	case dropClaimRecording, dropClaimThemeBundle:
 		return settingsDropIgnore
 	default:
 		return settingsDropRepointThemeRoot
 	}
-}
-
-func isThemeFontExt(ext string) bool {
-	for _, e := range themeFontExts {
-		if ext == e {
-			return true
-		}
-	}
-	return false
 }

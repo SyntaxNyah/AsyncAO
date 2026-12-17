@@ -49,9 +49,8 @@ func (a *App) renderViewportZoomed(vp sdl.Rect) {
 	}
 	if a.activeScreen().vpZoom <= 1 {
 		a.d.Viewport.Render(c.Ren, sc, vp)
-		a.drawEditorPreviewFigure(vp) // theme-editor demo stand-in (no-op unless previewing)
-		a.drawStageEgg(vp, sc)        // Scatterflower petals, behind the frame and the chatbox
-		a.drawStageFrame(vp)          // #56 decorative frame (Off by default → no-op)
+		a.drawStageEgg(vp, sc) // Scatterflower petals, behind the frame and the chatbox
+		a.drawStageFrame(vp)   // #56 decorative frame (Off by default → no-op)
 		return
 	}
 	// &vp into cgo would heap-allocate on every call even at 1x (escape analysis is static);
@@ -60,8 +59,6 @@ func (a *App) renderViewportZoomed(vp sdl.Rect) {
 	_ = c.Ren.SetClipRect(&c.cgoRect)
 	a.d.Viewport.Render(c.Ren, sc, a.zoomDst(vp))
 	_ = c.Ren.SetClipRect(nil)
-	// The stand-in rides the stage rect: it is a placeholder for art, so the camera must not magnify it.
-	a.drawEditorPreviewFigure(vp)
 	// Petals ride the stage rect, not the zoomed scene rect: they are chrome over the stage, like the frame below.
 	a.drawStageEgg(vp, sc)
 	a.drawStageFrame(vp) // frame is chrome — it stays fixed while the camera zooms

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -357,51 +356,12 @@ func (a *App) HandleFileDrop(path string) {
 		a.replayFromPath(importDroppedRecording(path))
 	case dropClaimThemeBundle:
 		a.handleThemeBundleDrop(path)
-	case dropClaimThemeFont:
-		a.handleThemeFontDrop(path)
-	case dropClaimThemeImage:
-		a.handleThemeImageDrop(path)
 	case dropClaimSettingsImport:
 		// The Settings screen armed this and consumes it in the same frame (importSettingsAsync); silence here is
 		// right.
 	default:
 		a.handleUnclaimedDrop(path)
 	}
-}
-
-// handleThemeFontDrop handles a dropped .ttf / .otf. The claim stops the file repointing the theme root at its
-// folder. Installing the face means writing two keys into the user's asyncao_theme.ini, and the sidecar writer is
-// tied to the editor's document and undo stack. So with the editor shut it names the folder and both keys, like
-// handleThemeBundleDrop; a silent drop would be worse.
-func (a *App) handleThemeFontDrop(path string) {
-	// With the editor open the face installs: copied into the theme's fonts\ folder off-thread, then added to [fonts]
-	// as one undoable op (editorTakeFontDrop). With the editor shut the message below tells the user what to do by
-	// hand.
-	if a.editorTakeFontDrop(path) {
-		return
-	}
-	name := filepath.Base(path)
-	line := "Font " + name + " — drop it in your theme's fonts\\ folder, then add it to [fonts] and point a " +
-		"[fontbind] row at it (Settings → Theme → Open folder)."
-	if dir := config.UserThemesDir(); dir != "" {
-		line = "Font " + name + " — put it in <your theme>\\fonts\\ under " + dir +
-			", then add it to [fonts] and point a [fontbind] row at it."
-	}
-	a.warnLine = line
-	a.warnAt = time.Now()
-}
-
-// handleThemeImageDrop routes a dropped picture, like handleThemeFontDrop. With the editor open the picture is
-// copied into the theme and declared as one undoable act (editorTakeImage, which owns the caps and refusals).
-// With the editor shut there is no document or undo stack, so the drop says where the feature is. The claim also
-// stops the file reaching the Settings theme-folder arm, which would repoint the theme root at its folder.
-func (a *App) handleThemeImageDrop(path string) {
-	if a.editorTakeImage(path) {
-		return
-	}
-	a.warnLine = "Image " + filepath.Base(path) + " — open Settings ▸ Theme editor ▸ Open editor, " +
-		"then drop it again (or use + Image on the element list) to add it to your theme."
-	a.warnAt = time.Now()
 }
 
 // handleUnclaimedDrop is the global fallback. A dropped folder is the theme import the Settings screen owns (its

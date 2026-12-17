@@ -21,8 +21,8 @@ func TestThemePickerDedupesFoldedNames(t *testing.T) {
 	// filesystem — and two roots is the shape that produces this in the wild
 	// (a theme shipped beside the exe and re-downloaded into the config base).
 	rootA, rootB := t.TempDir(), t.TempDir()
-	writeCatalogTheme(t, rootA, "Nocturne", theme.DesignFileName)
-	writeCatalogTheme(t, rootB, "nocturne", theme.DesignFileName)
+	writeCatalogTheme(t, rootA, "Nocturne", theme.DesignFileName, theme.SidecarFileName)
+	writeCatalogTheme(t, rootB, "nocturne", theme.DesignFileName, theme.SidecarFileName)
 
 	names := scanThemeDirs([]string{rootA, rootB}, "")
 	got := 0
@@ -53,7 +53,7 @@ func TestThemePickerDedupesFoldedNames(t *testing.T) {
 func TestThemePickerListIsBounded(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i < themePickerCap+16; i++ {
-		writeCatalogTheme(t, root, fmt.Sprintf("bulk%03d", i), theme.DesignFileName)
+		writeCatalogTheme(t, root, fmt.Sprintf("bulk%03d", i), theme.DesignFileName, theme.SidecarFileName)
 	}
 
 	names := scanThemeDirs([]string{root}, "")
@@ -98,7 +98,7 @@ func TestThemePickerListIsBounded(t *testing.T) {
 func TestThemePickerFitsAWholeCatalogsWorthOfThemes(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i < themeCatalogCap; i++ {
-		writeCatalogTheme(t, root, fmt.Sprintf("bulk%03d", i), theme.DesignFileName)
+		writeCatalogTheme(t, root, fmt.Sprintf("bulk%03d", i), theme.DesignFileName, theme.SidecarFileName)
 	}
 
 	names := scanThemeDirs([]string{root}, "")

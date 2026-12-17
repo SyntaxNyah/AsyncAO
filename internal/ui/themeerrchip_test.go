@@ -212,20 +212,13 @@ func TestThemeBadgeReflectsASidecarRefusal(t *testing.T) {
 		}
 	}
 
-	// End to end through the scan, so the entry really carries it.
+	// End to end through the scan: a refused sidecar is not a valid AsyncAO theme, so the theme is not listed.
 	root := filepath.Dir(filepath.Dir(write("scanned", refusedSidecarSource(), true)))
 	cat := scanThemeCatalog(root, nil, false)
 	if cat == nil {
 		t.Fatal("scan returned no catalog")
 	}
-	e, ok := cat.Entry("scanned")
-	if !ok {
-		t.Fatal("the scanned theme is not in the catalog")
-	}
-	if e.SidecarErr == "" {
-		t.Error("the catalog entry for a refused sidecar carries no reason")
-	}
-	if e.Kind != themeKindAO2 {
-		t.Errorf("the scanned entry badges %q, want %q", themeKindLabel(e.Kind), themeKindLabel(themeKindAO2))
+	if _, ok := cat.Entry("scanned"); ok {
+		t.Error("a theme with a refused sidecar is still listed — only valid AsyncAO themes may be used")
 	}
 }

@@ -388,6 +388,9 @@ func scanThemeDirs(roots []string, pick string) []string {
 			if !e.IsDir() {
 				continue
 			}
+			if !isAsyncAOTheme(filepath.Join(root, theme.ThemesDirName, e.Name())) {
+				continue // only AsyncAO themes (a valid asyncao_theme.ini) are usable
+			}
 			key := strings.ToLower(e.Name())
 			if seen[key] {
 				continue

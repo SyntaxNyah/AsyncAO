@@ -102,17 +102,6 @@ type settingsState struct {
 	// themeArt memoizes the theme-art budget bar's label.
 	themeArt themeArtBarText
 
-	// Theme editor tab state, read once by the act (settingsthemeeditor.go). Render thread only.
-	//
-	// newThemeName is the name field's live text; empty uses the placeholder.
-	newThemeName string
-	// newThemeTemplate is the picked starting point; the zero value, templateBlank, has no prerequisite.
-	newThemeTemplate themeCreateTemplate
-	// presetLayout and presetStyle index the two preset axes, in the same order as the editor's gallery.
-	presetLayout, presetStyle int
-	// presetAxisNames memoizes the dropdowns' two label slices on the library pointer, not rebuilt per frame.
-	presetAxisNames presetAxisNameCache
-
 	// Theme folder picker: dialog output and resolved drops land here from goroutines, never stat on the render thread.
 	folderRes  chan string
 	browseBusy bool
@@ -193,16 +182,13 @@ var settings = settingsState{
 }
 
 var settingsTabNames = [numSettingsTabs]string{
-	"General", "Theme", "Theme editor", "Assets", "Audio", "Chat", "Account", "Hotkeys", "Studio", "Data", "Power user", "Updates", "Reset",
+	"General", "Theme", "Assets", "Audio", "Chat", "Account", "Hotkeys", "Studio", "Data", "Power user", "Updates", "Reset",
 }
 
 // Tab indices, in settingsTabNames order.
 const (
 	tabGeneral = iota
 	tabTheme
-	// tabThemeEditor owns authoring: making a theme, opening the editor, taking a bundle.
-	// It sits right after Theme, which keeps selection, because the two read as a pair in the sidebar.
-	tabThemeEditor
 	tabAssets
 	tabAudio
 	tabChat
@@ -266,27 +252,6 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		"get themes", "more themes", "free themes", "extra themes",
 		"where to get themes", "drop-in themes", "franchise themes",
 		"github", "theme repository",
-		// The theme editor's terms are on tabThemeEditor below.
-	},
-	tabThemeEditor: {
-		// New theme, The editor, Bring a theme in. Excluded because a later tab owns the word:
-		// "export" and "import" (Data, Studio), "layer" (Assets; hence the noun "element"), "custom" (Audio, Assets),
-		// "maker" (Studio), "scan" (Assets' "rescan"), "order" and "list" (Formats, Account), "new" (Chat),
-		// "download" and "source" (Assets), "grid" and "glow" (General).
-		"theme editor", "editor", "make a theme", "build a theme", "create a theme",
-		"theme builder", "theme creator", "edit theme", "edit a theme", "edit my theme",
-		"start a theme", "from scratch", "blank theme", "template", "templates",
-		"theme template", "copy a theme", "copy for editing", "duplicate a theme",
-		"edit the layout", "move things around", "design my own theme", "authoring",
-		"decorate", "decoration", "element", "elements", "stacking", "inspector",
-		"undo", "shapes", "masks", "animated background", "background art",
-		"split screen", "procedural", "halftone", "generator",
-		// "upload" is what people type. Not "webp" or anything containing it: reserved for Studio's video export.
-		"add an image", "upload an image", "upload image", "add art", "picture",
-		"animated image", "theme art", "theme image",
-		"live preview", "live", "freeze the preview", "preview while editing",
-		// Taking in what a friend sent, and handing one back from the editor's header.
-		"aotheme", "theme bundle", "share a theme", "send a theme", "give a theme",
 	},
 	tabAssets: {
 		// Asset source (folders, packs, mirrors), Cache (memory, disk, missing, learned), Missing sprites.
@@ -593,8 +558,6 @@ func (a *App) drawSettingsTabBody(tab int, y, w, h int32) int32 {
 		y = a.drawSettingsGeneral(y, w)
 	case tabTheme:
 		y = a.drawSettingsTheme(y, w, h)
-	case tabThemeEditor:
-		y = a.drawSettingsThemeEditor(y, w)
 	case tabAssets:
 		y = a.drawSettingsAssets(y, w)
 	case tabAudio:
