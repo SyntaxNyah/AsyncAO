@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -49,11 +50,10 @@ func (a *App) applyThemeAsync() uint64 {
 		exeDir := config.ExecutableDir()
 		configBase, _ := config.ConfigBaseDir()
 		t, err := theme.Load(name, sub, themeLoadRoots(name, root, exeDir, configBase))
-		if err == nil && t.Sidecar() == nil && t.SidecarErr() == nil && t.KeyCount() > 0 {
+		if errors.Is(err, theme.ErrNotAsyncAOTheme) {
 			// An AO2-only theme folder: only AsyncAO themes (a valid asyncao_theme.ini) may be used.
 			res.sidecarErr = themeAO2OnlyRefusalLine(name)
 			res.sidecarTip = themeAO2OnlyRefusalTip(name)
-			t = nil
 		}
 		if err == nil && t != nil {
 			// Published so the effects-overlay roster resolves on this apply's ladder without reloading;

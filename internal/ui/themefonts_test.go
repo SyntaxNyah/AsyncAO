@@ -28,6 +28,9 @@ func writeThemeFonts(t *testing.T, name, fonts string, files map[string]string) 
 	if err := os.WriteFile(filepath.Join(dir, theme.FontsFileName), []byte(fonts), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for rel, body := range files {
 		full := filepath.Join(dir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {

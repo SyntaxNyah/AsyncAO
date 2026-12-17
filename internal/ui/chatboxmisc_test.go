@@ -71,6 +71,9 @@ func TestTheMiscChatboxResolverStaysAvailableWhileItIsDeferred(t *testing.T) {
 		[]byte("courtroom = 0, 0, 714, 579\nviewport = 0, 0, 256, 192\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	th, err := theme.Load("packless", "", []string{root})
 	if err != nil {
 		t.Fatal(err)

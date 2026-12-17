@@ -340,6 +340,9 @@ func TestNormalizeThemeRootBareFolder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bare, "courtroom_design.ini"), []byte("courtroom = 0, 0, 944, 600\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(bare, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	got, pick := normalizeThemeRoot(bare)
 	if got != downloads || pick != "aceattorney2x" {

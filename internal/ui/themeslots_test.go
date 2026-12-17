@@ -34,6 +34,9 @@ func TestUnboundDesignKeysNamesOnlyTheOrphans(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(themeDir, "courtroom_design.ini"), []byte(design), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(themeDir, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	th, err := theme.Load("probe", "", []string{dir})
 	if err != nil {
 		t.Fatal(err)

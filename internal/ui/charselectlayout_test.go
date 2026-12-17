@@ -30,6 +30,9 @@ func writeDesignINI(t *testing.T, name, body string) *theme.Theme {
 	if err := os.WriteFile(filepath.Join(dir, theme.DesignFileName), []byte(body), 0o644); err != nil {
 		t.Fatalf("write ini: %v", err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatalf("write sidecar: %v", err)
+	}
 	th, err := theme.Load(name, "", []string{root})
 	if err != nil {
 		t.Fatalf("theme.Load: %v", err)

@@ -71,6 +71,9 @@ func TestBOMThemeKeepsItsFontSize(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, DesignFileName), []byte(design), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	th, err := Load("bommed", "", []string{root})
 	if err != nil {
@@ -105,6 +108,9 @@ func TestElementRectTruncatesInlineComment(t *testing.T) {
 		"ooc_chat_message = 585, 324, 227, 23;492, 281, 222, 19\n" +
 		"music_label = 0, 0, 0, 0  ; Removed in favor of icons.\n"
 	if err := os.WriteFile(filepath.Join(dir, DesignFileName), []byte(design), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	th, err := Load("commented", "", []string{root})

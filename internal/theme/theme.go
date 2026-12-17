@@ -1,6 +1,7 @@
 package theme
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -10,6 +11,9 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
 )
+
+// ErrNotAsyncAOTheme reports a folder carrying AO2 theme files but no asyncao_theme.ini. Only AsyncAO themes load.
+var ErrNotAsyncAOTheme = errors.New("theme: not an AsyncAO theme (no " + SidecarFileName + ")")
 
 const (
 	DesignFileName = "courtroom_design.ini"
@@ -166,11 +170,28 @@ func Load(name, sub string, roots []string) (*Theme, error) {
 	t.penalty = t.loadFirstINI(filepath.FromSlash(PenaltyFileName))
 	// Own dirs only; a parse failure is recorded and swallowed, as reading never refuses.
 	t.sidecar, t.sidecarDir, t.sidecarErr = LoadSidecarIn(t.dirs[:t.ownDirN])
+	if t.sidecar == nil && t.sidecarErr == nil && t.ownHasAO2Files() {
+		// AO2 theme files with no asyncao_theme.ini: an AO2 theme, which this client no longer loads.
+		return nil, ErrNotAsyncAOTheme
+	}
 	return t, nil
 }
 
 // ownDirs excludes the default-theme fallback.
 func (t *Theme) ownDirs() []string { return t.dirs[:t.ownDirN] }
+
+// ownHasAO2Files reports whether any of this theme's own folders carries an AO2 theme file.
+func (t *Theme) ownHasAO2Files() bool {
+	names := [...]string{DesignFileName, FontsFileName, SoundsFileName, filepath.FromSlash(PenaltyFileName)}
+	for _, dir := range t.ownDirs() {
+		for _, name := range names {
+			if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // Sidecar is the parsed asyncao_theme.ini, or nil for a stock AO2 theme.
 func (t *Theme) Sidecar() *Sidecar {

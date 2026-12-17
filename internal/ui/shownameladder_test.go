@@ -318,6 +318,11 @@ func TestChatboxLadderArtComesFromTheBaseSkinsOwnDirectory(t *testing.T) {
 	touch(themeDir, "chatmed.png")
 	touch(defDir, "chat.png")
 	touch(defDir, "chatbig.png") // the parent's big must NOT be adopted
+	for _, d := range []string{themeDir, defDir} {
+		if err := os.WriteFile(filepath.Join(d, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	th, err := theme.Load("inheritor", "", []string{root})
 	if err != nil {
@@ -357,6 +362,9 @@ func TestChatboxLadderArtSkippedWithoutABaseSkin(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "chatmed.png"), []byte{}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, theme.SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	th, err := theme.Load("orphanmed", "", []string{root})

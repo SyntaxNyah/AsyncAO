@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// writeTheme fabricates an AO2-style theme folder.
+// writeTheme fabricates an AsyncAO theme folder: AO2 INIs plus a minimal asyncao_theme.ini.
 func writeTheme(t *testing.T, root, name string, design, fonts string) {
 	t.Helper()
 	dir := filepath.Join(root, ThemesDirName, name)
@@ -22,6 +22,9 @@ func writeTheme(t *testing.T, root, name string, design, fonts string) {
 		if err := os.WriteFile(filepath.Join(dir, FontsFileName), []byte(fonts), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -229,6 +232,9 @@ func TestHasFont(t *testing.T) {
 	}
 	ini := "message = 16\nshowname_color = 10, 20, 30\n"
 	if err := os.WriteFile(filepath.Join(themes, FontsFileName), []byte(ini), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(themes, SidecarFileName), []byte("[theme]\nformat = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	th, err := Load("x", "", []string{dir})
