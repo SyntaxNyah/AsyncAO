@@ -40,7 +40,7 @@ import (
 func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
@@ -343,7 +343,7 @@ const divergentZoomStepPct = 20
 func TestDrawLobbyZeroAlloc(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

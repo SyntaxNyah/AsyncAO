@@ -334,16 +334,9 @@ const themeStemCharSelectBG = "charselect_bg"
 const (
 	// lumaSampleStep samples every Nth pixel on both axes, once per theme apply, off-thread.
 	lumaSampleStep = 8
-	// minInkSkinContrast is the minimum |ink - skin| luma gap (0..255); below it text is declared unreadable.
-	minInkSkinContrast = 48
 	// transparentSkinLuma stands in for see-through skin pixels: the chatbox overlays a dark viewport or panel.
 	transparentSkinLuma = 20
 )
-
-// colLuma is Rec. 601 perceptual luma on the 0..255 scale.
-func colLuma(c sdl.Color) int {
-	return (299*int(c.R) + 587*int(c.G) + 114*int(c.B)) / 1000
-}
 
 // avgSkinLuma samples a skin frame's average luma, compositing alpha against the dark backdrop.
 func avgSkinLuma(img *image.RGBA, step int) int {
@@ -372,14 +365,6 @@ func avgSkinLumaRect(img *image.RGBA, r image.Rectangle, step int) int {
 		return transparentSkinLuma
 	}
 	return sum / n
-}
-
-// absInt is the integer |x|.
-func absInt(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }
 
 // themeImageExts is the per-stem probe order, matching AO2-Client get_image_suffix (webp, apng, gif, png).

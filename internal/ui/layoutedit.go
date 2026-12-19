@@ -247,11 +247,6 @@ func (a *App) layoutEditFence() {
 	}
 }
 
-// pointIn is the editor's raw hit test, because hovering() is deliberately blocked.
-func pointIn(x, y int32, r sdl.Rect) bool {
-	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
-}
-
 // drawLayoutEditor paints the overlay and owns every interaction; called last from the themed courtroom draw.
 func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx

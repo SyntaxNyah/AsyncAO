@@ -47,7 +47,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	// A fully-initialized Ctx (embedded font, device faces at 100%) so the capture
 	// phase can rasterize the chatbox text into the offscreen target — the bare
 	// &Ctx{} from newTestApp has no font and the export chatbox would fault on it.
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

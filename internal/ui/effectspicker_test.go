@@ -503,7 +503,7 @@ func drawableEffectsApp(t *testing.T, iconPath string) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -735,7 +735,7 @@ func effectsPickerRoster(t *testing.T, n int) (*App, *int) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -874,7 +874,7 @@ func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
 func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -944,7 +944,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

@@ -412,7 +412,7 @@ func TestCharListRowHNeverCollapses(t *testing.T) {
 func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -449,7 +449,7 @@ func drawableCharSelect(t *testing.T, w, h int32) (*App, *charSelectLayoutCache,
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

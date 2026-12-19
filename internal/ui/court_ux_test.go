@@ -90,7 +90,7 @@ func TestCycleField(t *testing.T) {
 	}
 	for _, m := range modes {
 		got := append([]string(nil), m.seq...)
-		orderTabChain(got)
+		orderTabChain(got, ChatTabRank)
 		if len(got) != len(m.want) {
 			t.Fatalf("%s: orderTabChain length changed: %v", m.name, got)
 		}
@@ -118,10 +118,10 @@ func TestCycleField(t *testing.T) {
 // chain.
 func TestOrderTabChainIdempotent(t *testing.T) {
 	seq := []string{"noteadd", "ooc", "oocname", "musicsearch", "ic", "icshownameov"}
-	orderTabChain(seq)
+	orderTabChain(seq, ChatTabRank)
 	once := append([]string(nil), seq...)
-	orderTabChain(seq)
-	orderTabChain(seq)
+	orderTabChain(seq, ChatTabRank)
+	orderTabChain(seq, ChatTabRank)
 	for i := range seq {
 		if seq[i] != once[i] {
 			t.Fatalf("repeated orderTabChain = %v, want %v", seq, once)
@@ -135,7 +135,7 @@ func TestOrderTabChainIdempotent(t *testing.T) {
 func TestOrderTabChainNoAlloc(t *testing.T) {
 	seq := []string{"noteadd", "ooc", "oocname", "musicsearch", "ic", "icshownameov"}
 	// Idempotent, so repeated runs are valid — each pass does the full scan.
-	if n := testing.AllocsPerRun(100, func() { orderTabChain(seq) }); n != 0 {
+	if n := testing.AllocsPerRun(100, func() { orderTabChain(seq, ChatTabRank) }); n != 0 {
 		t.Errorf("orderTabChain allocs = %v, want 0", n)
 	}
 }
@@ -150,7 +150,7 @@ func TestOrderTabChainSpanCapKeepsDrawOrder(t *testing.T) {
 	}
 	seq = append(seq, "oocmsg")
 	want := append([]string(nil), seq...)
-	orderTabChain(seq)
+	orderTabChain(seq, ChatTabRank)
 	for i := range seq {
 		if seq[i] != want[i] {
 			t.Fatalf("over-cap sequence was rewritten: %v, want %v", seq, want)
@@ -171,13 +171,13 @@ func TestTabRankCoversEveryChatFieldID(t *testing.T) {
 		"oocname":      tabRankOOCName,
 	}
 	for id, want := range chat {
-		if got := tabRank(id); got != want {
-			t.Errorf("tabRank(%q) = %d, want %d", id, got, want)
+		if got := ChatTabRank(id); got != want {
+			t.Errorf("ChatTabRank(%q) = %d, want %d", id, got, want)
 		}
 	}
 	for _, id := range []string{"logsearch", "musicsearch", "areasearch", "noteadd", "pmmsg", "ic-split", "palette_q", "pairsearch", ""} {
-		if got := tabRank(id); got != tabRankNone {
-			t.Errorf("tabRank(%q) = %d, want tabRankNone", id, got)
+		if got := ChatTabRank(id); got != TabRankNone {
+			t.Errorf("ChatTabRank(%q) = %d, want TabRankNone", id, got)
 		}
 	}
 }

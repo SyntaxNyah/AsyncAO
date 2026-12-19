@@ -22,7 +22,7 @@ func TestIconLabelCentresTheInk(t *testing.T) {
 	)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

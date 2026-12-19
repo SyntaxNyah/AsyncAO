@@ -71,7 +71,7 @@ func (a *App) openTool(kind int) {
 		t.isShown = false
 		return
 	}
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, ChatTabRank)
 	id, idErr := win.GetID()
 	if err != nil || idErr != nil {
 		log.Printf("%s: %v %v", k.title, err, idErr)

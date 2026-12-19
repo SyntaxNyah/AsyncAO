@@ -21,12 +21,6 @@ const (
 	fontCensusMaxDepth = 3
 	fontCensusMaxFiles = 512
 
-	// censusFaceCap bounds faces added to the live chain per session; buildSet opens each in every per-size font set.
-	censusFaceCap = 6
-
-	// censusQueueCap bounds runes awaiting an answer in a fixed array; past it recording stops until the queue drains.
-	censusQueueCap = 32
-
 	// censusMaxAnswered bounds the memo of runes already resolved or proven unresolvable.
 	censusMaxAnswered = 4096
 )

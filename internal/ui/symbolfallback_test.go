@@ -60,7 +60,7 @@ const symbolCensusUnroutable = rune(0x0F0000)
 func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestTheColourFaceDrawsEverySymbolWePromoteToIt(t *testing.T) {
 func TestSymbolCensusCoversTheSymbolBlocks(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

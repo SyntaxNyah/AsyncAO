@@ -101,3 +101,22 @@ func applyThemePalette(p theme.Palette) {
 		ColTextDim = scaleColor(ColText, paletteDimPct)
 	}
 }
+
+// minInkSkinContrast is the minimum |ink - skin| luma gap (0..255); below it text is declared unreadable.
+const minInkSkinContrast = 48
+
+// colLuma is Rec. 601 perceptual luma on the 0..255 scale.
+func colLuma(c sdl.Color) int {
+	return (299*int(c.R) + 587*int(c.G) + 114*int(c.B)) / 1000
+}
+
+// absInt is the integer |x|.
+func absInt(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+// wcLineHi is the line colour of the borderless (bare) widgets: a bare scrollbar thumb and the Wardrobe's edges.
+var wcLineHi = sdl.Color{R: 68, G: 68, B: 77, A: 255}

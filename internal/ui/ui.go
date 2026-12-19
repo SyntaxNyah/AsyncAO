@@ -37,6 +37,8 @@ const (
 	// fractional scale.
 	fieldCaretWLog = 2
 
+	// scrollBarW is the scrollbar lane beside scrolling lists and text areas.
+	scrollBarW int32 = 12
 	// scrollThumbMinPx keeps the scrollbar thumb grabbable on long lists.
 	scrollThumbMinPx = 24
 	// scrollGrabSlopPx widens the scrollbar's hit zone so drags don't drop when the cursor drifts.
@@ -369,8 +371,9 @@ type Ctx struct {
 	taScrollField string
 
 	// Tab focus cycling: TextField records draw order here, and the next BeginFrame moves focus along it.
-	// orderTabChain re-seats the chat block into AO2's showname, IC, OOC, OOC-name chain at Tab time.
+	// At Tab time orderTabChain re-seats the fields tabRank ranks into one block in rank order.
 	fieldSeq []string
+	tabRank  func(id string) int
 	// drawnFieldSeq is fieldSeq from the last finished frame, swapped in BeginDraw. fieldSeq is empty for the
 	// pre-screen half of App.Frame, so claimTypingForIC needs this. Swapped, not copied, so it costs no allocation.
 	drawnFieldSeq []string
@@ -1465,7 +1468,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	// Tab cycling runs on the previous frame's field order.
 	if c.tabPressed && len(c.fieldSeq) > 0 {
 		// The chat fields cycle in AO2's chain (courtroom.cpp:187-210 construction order), not the draw order.
-		orderTabChain(c.fieldSeq)
+		orderTabChain(c.fieldSeq, c.tabRank)
 		c.focusID = cycleField(c.fieldSeq, c.focusID, c.tabShift)
 		c.caretOn = true // land visible: the caret shows where focus went
 		c.caretAcc = 0

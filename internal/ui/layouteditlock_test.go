@@ -333,7 +333,7 @@ func TestTabStripPaintLatchIsClearOffTheCourtroom(t *testing.T) {
 func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -402,7 +402,7 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -648,7 +648,7 @@ func TestMagnetSeesTheLiveTabStripNotTheInertSeed(t *testing.T) {
 func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -723,7 +723,7 @@ const stripGridDragDY = int32(143)
 func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

@@ -74,7 +74,7 @@ func allBlackPix(img *image.RGBA) bool {
 func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sdl.Rect, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

@@ -54,7 +54,7 @@ func TestToolboxIDsUnique(t *testing.T) {
 func TestToolIconAllocFree(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestEditLayoutHotkey(t *testing.T) {
 func TestToolboxPiecesPanelClickable(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

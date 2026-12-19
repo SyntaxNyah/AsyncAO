@@ -201,7 +201,7 @@ func TestMarqueeSlotSteadyStateAllocatesNothing(t *testing.T) {
 func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -251,7 +251,7 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

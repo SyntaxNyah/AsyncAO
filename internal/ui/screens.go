@@ -33,8 +33,7 @@ const (
 	emoteBtnCell int32 = 40
 	// emoteTextCellW is the fixed cell width for text-mode emote chips, so they page in the same grid as image chips.
 	emoteTextCellW int32 = 104
-	// scrollBarW/Gap reserve the scrollbar lane beside scrolling lists.
-	scrollBarW   int32 = 12
+	// scrollBarGap separates the scrollbar lane from the list beside it.
 	scrollBarGap int32 = 6
 	// cleanOOCMinH floors the new-layout OOC box and the IC log above it; cleanGapPx is the gap between stacked panels.
 	cleanOOCMinH int32 = 96

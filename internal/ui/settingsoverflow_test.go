@@ -65,7 +65,7 @@ const settingsHelpLineRunes = 150
 func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 func TestRowLabelLimitIsInertWhenUnarmed(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestRowLabelLimitIsInertWhenUnarmed(t *testing.T) {
 func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 func TestLabelAndLabelClippedHonourTheRowLabelLimit(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

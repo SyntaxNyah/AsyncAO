@@ -189,7 +189,7 @@ func newPreviewFeedApp(t testing.TB) *App {
 	const w, h = 40, 30
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

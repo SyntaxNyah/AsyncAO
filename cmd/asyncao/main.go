@@ -280,7 +280,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		go logSamples(profiler)
 	}
 
-	uiCtx, err := ui.NewCtx(ren)
+	uiCtx, err := ui.NewCtx(ren, ui.ChatTabRank)
 	if err != nil {
 		return err
 	}

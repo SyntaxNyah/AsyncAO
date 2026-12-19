@@ -50,7 +50,7 @@ func TestTextWidthScaleInvariant(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestTextDevScaleNoOpUnchanged(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestDevTextWidthIdentityAt100(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestDevWidthCachePurgeContract(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestDevTextWidthDivergesAtFractionalScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestMessageRasterLogicalHeightAcrossScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

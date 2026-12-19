@@ -3,77 +3,8 @@ package ui
 import (
 	"os"
 
-	"golang.org/x/image/font/sfnt"
-
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 )
-
-// scanScriptBytes does one byte pass over s: nonASCII is set by any byte >= 0x80; cjkMaybe by any byte >= 0xE3 (the
-// UTF-8 lead bytes of U+3000 and up, where CJK lives; Cyrillic, Greek, Arabic and Indic have lower leads). No rune
-// decode and no allocation, so a pure-ASCII line returns both false. It is coarse on purpose: over-triggering only
-// loads faces once off-thread, and the sfnt pick still chooses the right face.
-func scanScriptBytes(s string) (nonASCII, cjkMaybe bool) {
-	for i := 0; i < len(s); i++ {
-		if b := s[i]; b >= 0x80 {
-			nonASCII = true
-			if b >= 0xE3 {
-				return true, true
-			}
-		}
-	}
-	return nonASCII, false
-}
-
-// isCJKRune reports a rune only the CJK faces draw: Han, Kana and Hangul, plus the CJK punctuation and full-width
-// forms with them. 「」【】～・、。 and full-width Latin are in none of the broad fallback faces.
-func isCJKRune(r rune) bool {
-	switch {
-	case r >= 0x3000 && r <= 0x303F: // CJK Symbols and Punctuation
-		return true
-	case r >= 0xFF00 && r <= 0xFFEF: // Halfwidth and Fullwidth Forms
-		return true
-	case r >= 0xFE30 && r <= 0xFE4F: // CJK Compatibility Forms
-		return true
-	case r >= 0x3040 && r <= 0x30FF: // Hiragana + Katakana
-		return true
-	case r >= 0x3400 && r <= 0x9FFF: // CJK Ext-A + Unified Ideographs (Han)
-		return true
-	case r >= 0xAC00 && r <= 0xD7A3: // Hangul syllables
-		return true
-	case r >= 0xF900 && r <= 0xFAFF: // CJK Compatibility Ideographs
-		return true
-	case r >= 0x20000 && r <= 0x2FA1F: // CJK Ext-B and beyond (supplementary plane)
-		return true
-	}
-	return false
-}
-
-// hasCJKRune confirms a CJK-only rune after scanScriptBytes' byte check said "maybe", so the rune decode runs only
-// on the rare >= 0xE3 line.
-func hasCJKRune(s string) bool {
-	for _, r := range s {
-		if isCJKRune(r) {
-			return true
-		}
-	}
-	return false
-}
-
-// parseCover parses font bytes for the cmap-based coverage check used by the pick. SDL_ttf's GlyphMetrics returns
-// .notdef metrics without error for missing glyphs in this build, so it can't tell coverage; sfnt's cmap lookup
-// (GlyphIndex != 0) can. Handles single fonts (.ttf) and collections (.ttc, e.g. Nirmala) via the first face. nil
-// on parse failure means that face is never chosen by coverage.
-func parseCover(data []byte) *sfnt.Font {
-	if f, err := sfnt.Parse(data); err == nil {
-		return f
-	}
-	if c, err := sfnt.ParseCollection(data); err == nil && c.NumFonts() > 0 {
-		if f, err := c.Font(0); err == nil {
-			return f
-		}
-	}
-	return nil
-}
 
 // Broad-Unicode text fallback fonts. The embedded chat font (goregular) covers only Latin-ish ranges, so Cyrillic,
 // Greek, symbols and other scripts rendered as tofu. These system fonts are read off-thread at launch and appended

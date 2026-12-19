@@ -416,3 +416,21 @@ func (c *Ctx) drawCrossMark(x, y, s int32, col sdl.Color) {
 		_ = c.Ren.DrawLine(x+s*8/10, y+s*2/10+d, x+s*2/10, y+s*8/10+d)
 	}
 }
+
+// pointIn is a raw hit test that ignores modal and overlay blocking.
+func pointIn(x, y int32, r sdl.Rect) bool {
+	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
+}
+
+// unionRect is the smallest rect covering both; a zero-area rect contributes nothing.
+func unionRect(a, b sdl.Rect) sdl.Rect {
+	if a.W <= 0 || a.H <= 0 {
+		return b
+	}
+	if b.W <= 0 || b.H <= 0 {
+		return a
+	}
+	x0, y0 := min(a.X, b.X), min(a.Y, b.Y)
+	x1, y1 := max(a.X+a.W, b.X+b.W), max(a.Y+a.H, b.Y+b.H)
+	return sdl.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+}

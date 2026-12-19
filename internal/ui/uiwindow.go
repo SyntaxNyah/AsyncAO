@@ -5,8 +5,9 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// NewCtx loads the embedded Go font and prepares the kit.
-func NewCtx(ren *sdl.Renderer) (*Ctx, error) {
+// NewCtx loads the embedded Go font and prepares the kit. tabRank orders the fields Tab cycles through; nil keeps
+// draw order.
+func NewCtx(ren *sdl.Renderer, tabRank func(id string) int) (*Ctx, error) {
 	font, err := loadEmbeddedFont(UIFontSize)
 	if err != nil {
 		return nil, err
@@ -17,6 +18,7 @@ func NewCtx(ren *sdl.Renderer) (*Ctx, error) {
 	}
 	return &Ctx{
 		Ren:     ren,
+		tabRank: tabRank,
 		copies:  render.NewCopyCache(ren),
 		font:    font,
 		fontBig: fontBig,

@@ -22,7 +22,7 @@ import (
 func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
 func TestChromeFallbackIsFreeForASCII(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

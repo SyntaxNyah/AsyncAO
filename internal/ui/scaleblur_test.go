@@ -58,7 +58,7 @@ func scaleTestApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestAutoScaleStepRerastersTextAtDeviceScale(t *testing.T) {
 func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 func TestWeightedLabelMatchesPlainWhenNotBold(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -444,7 +444,7 @@ func TestLabelAllocFreeAtFractionalScale(t *testing.T) {
 func BenchmarkLabelAtFractionalScale(b *testing.B) {
 	ren, cleanup := newCaptureHarness(b)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		b.Fatalf("NewCtx: %v", err)
 	}
@@ -465,7 +465,7 @@ func BenchmarkLabelAtFractionalScale(b *testing.B) {
 func BenchmarkLabelAtIdentityScale(b *testing.B) {
 	ren, cleanup := newCaptureHarness(b)
 	defer cleanup()
-	c, err := NewCtx(ren)
+	c, err := NewCtx(ren, nil)
 	if err != nil {
 		b.Fatalf("NewCtx: %v", err)
 	}

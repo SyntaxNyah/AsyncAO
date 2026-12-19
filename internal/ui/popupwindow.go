@@ -192,7 +192,7 @@ func (a *App) openPopupWindow(p *popupWindow, k *popupKind) {
 	}
 	p.win, p.ren = win, ren
 	// The main renderer draws the popup, so the Ctx and its text textures belong to that one.
-	if p.ctx, err = NewCtx(a.ctx.Ren); err != nil {
+	if p.ctx, err = NewCtx(a.ctx.Ren, ChatTabRank); err != nil {
 		fail(err)
 		return
 	}

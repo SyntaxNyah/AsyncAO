@@ -23,28 +23,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
-// themeFontElem indexes the per-element font table. The order must match theme.FontElements: buildThemeFontTable fills
-// slot i from FontElements[i].
-type themeFontElem int
-
-const (
-	elemShowname themeFontElem = iota
-	elemMessage
-	elemICChatlog
-	elemServerChatlog
-	elemMusicList
-	elemMusicName
-	elemAreaList
-	// elemDebugLog dresses the themed debug panel at the ms_chatlog rect; AO2 gives that widget its own identifier
-	// (courtroom.cpp:1198). Appended, never inserted: the index is the position in theme.FontElements.
-	elemDebugLog
-	// AsyncAO's own panels, which AO2 has no identifier for; appended for the same reason.
-	elemPlayerList
-	elemNotes
-	elemWardrobe
-	themeFontElemCount // array size — keep last
-)
-
 // themeElemFont is one resolved courtroom_fonts.ini element.
 type themeElemFont struct {
 	// pct is the declared point size folded onto AsyncAO's percent scale; 0 = none declared.
@@ -95,10 +73,6 @@ const (
 // oocSenderKeys are the courtroom_fonts.ini keys, less "_color", AO2 colours each sender's name with
 // (courtroom.cpp:1921-1932).
 var oocSenderKeys = [oocSenderCount]string{oocFromPlayer: "ms_chatlog_sender", oocFromServer: "server_chatlog_sender"}
-
-// themeFaceCap bounds the distinct theme-declared face files held at once. Real themes reuse one or two families, so 4
-// (matching fontChainCap) is enough; past it an element keeps the client font (hard rule 4).
-const themeFaceCap = 4
 
 // qtLogicalDPI / qtPointsPerInch are Qt's point-to-pixel conversion: P points is P*96/72 pixels. courtroom_fonts.ini
 // declares points (QFont::setPointSize, courtroom.cpp:1217) and AsyncAO's percent scale is in pixels.

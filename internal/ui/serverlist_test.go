@@ -18,7 +18,7 @@ const testListW, testListH int32 = 1280, 720
 func stageServerList(t *testing.T, saved ...string) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren)
+	ctx, err := NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

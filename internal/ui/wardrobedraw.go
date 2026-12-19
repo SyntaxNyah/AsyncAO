@@ -112,7 +112,6 @@ var (
 	wcHover      = sdl.Color{R: 46, G: 46, B: 53, A: 255}
 	wcInset      = sdl.Color{R: 24, G: 24, B: 28, A: 255}
 	wcLine       = sdl.Color{R: 52, G: 52, B: 60, A: 255}
-	wcLineHi     = sdl.Color{R: 68, G: 68, B: 77, A: 255}
 	wcButton     = sdl.Color{R: 52, G: 52, B: 60, A: 255}
 	wcText       = sdl.Color{R: 235, G: 235, B: 235, A: 255}
 	wcSoft       = sdl.Color{R: 208, G: 208, B: 213, A: 255}
