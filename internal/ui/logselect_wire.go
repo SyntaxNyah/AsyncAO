@@ -288,15 +288,15 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		a.chatSelActive = false // the log owns the highlight now (don't double-select with the chatbox)
 	}
 	if a.logSelDragging && a.logSelWhich == which {
-		if c.mouseDown {
+		if c.MouseDown() {
 			a.logSelHead = a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		} else {
 			a.logSelDragging = false
 			if a.logSelAnchor.equal(a.logSelHead) {
 				a.logSelActive = false // a plain click clears the selection
 			} else {
-				c.clicked = false // a real drag must not also open a link / pin
-				c.focusID = ""    // ...and it unfocuses the IC/OOC input, so Ctrl+C copies the SELECTION, not the (still-focused) field
+				c.TakeClick()  // a real drag must not also open a link / pin
+				c.focusID = "" // ...and it unfocuses the IC/OOC input, so Ctrl+C copies the SELECTION, not the (still-focused) field
 			}
 		}
 	}
@@ -314,32 +314,32 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	// Double-click selects the word under the cursor, triple-click the whole wrapped line; dragging selects any
 	// range.
 	// Event-gated.
-	if c.tripleClick && n > 0 && c.hovering(list) && inText {
+	if c.TripleClicked() && n > 0 && c.hovering(list) && inText {
 		a.selectLogLine(which, list, scroll, lineH)
-		c.clicked = false     // the line is selected — don't also open a link under it
-		c.focusID = ""        // unfocus so Ctrl+C / right-click copies the selection
-		c.tripleClick = false // consume: this triple-click was the log's
+		c.TakeClick()       // the line is selected — don't also open a link under it
+		c.focusID = ""      // unfocus so Ctrl+C / right-click copies the selection
+		c.TakeTripleClick() // consume: this triple-click was the log's
 	}
-	if c.dblClick && n > 0 && c.hovering(list) && inText {
+	if c.DoubleClicked() && n > 0 && c.hovering(list) && inText {
 		a.selectLogWord(which, list, scroll, lineH)
-		c.clicked = false  // the word is selected — don't also open a link under it
-		c.focusID = ""     // unfocus so Ctrl+C / right-click copies the selection
-		c.dblClick = false // consume: this double-click was the log's
+		c.TakeClick()       // the word is selected — don't also open a link under it
+		c.focusID = ""      // unfocus so Ctrl+C / right-click copies the selection
+		c.TakeDoubleClick() // consume: this double-click was the log's
 	}
 	// Right-click copies. A deliberate selection wins and is consumed (so a link line's copy-URL and the unread pill
 	// don't also fire); otherwise copy the whole line under the cursor without consuming, so an OOC link line still
 	// copies its URL after (last write wins). Pin-to-notes has its own chord (default Ctrl+N).
-	if c.rightClicked && n > 0 && c.hovering(list) && inText {
+	if c.RightClicked() && n > 0 && c.hovering(list) && inText {
 		if a.logSelActive && a.logSelWhich == which {
 			lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 			if !lo.equal(hi) {
 				_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
 				a.warnLine = "Copied selection to clipboard"
 				a.warnAt = time.Now()
-				c.rightClicked = false
+				c.TakeRightClick()
 			}
 		}
-		if c.rightClicked { // no selection consumed it: copy the hovered line
+		if c.RightClicked() { // no selection consumed it: copy the hovered line
 			li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 			if t := a.logLineText(which, li); t != "" {
 				_ = sdl.SetClipboardText(t)

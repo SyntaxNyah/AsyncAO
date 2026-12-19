@@ -27,7 +27,7 @@ func (a *App) claimTypingForIC() {
 	if c.focusID != "" || c.typed == "" || a.screen != ScreenCourtroom {
 		return
 	}
-	if c.ctrlHeld || c.altHeld || c.modalOn {
+	if c.ctrlHeld || c.altHeld || c.Modal() {
 		return
 	}
 	if a.capturingKey() || a.classicEdit || a.layoutEdit {

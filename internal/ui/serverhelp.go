@@ -415,7 +415,7 @@ func (a *App) linkLabel(x, y, maxW int32, url string) {
 	c.LabelClipped(x, y, maxW, url, ColAccent)
 	if c.hovering(hit) {
 		c.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, ColAccent) // underline
-		if c.clicked {
+		if c.Clicked() {
 			a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time
 		}
 	}

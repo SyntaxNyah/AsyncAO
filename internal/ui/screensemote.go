@@ -111,7 +111,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 			a.selectEmote(i)
 		}
 		// Full-size preview after a 3 s hover; right-click opens it at once.
-		if c.rightClicked && c.hovering(btn) {
+		if c.RightClicked() && c.hovering(btn) {
 			a.pinPreview() // right-click pins the preview open until you close it
 			// Pins this box only; the box's own pin button writes the sticky preference.
 		}
@@ -211,7 +211,7 @@ func (a *App) musicIconButton(r sdl.Rect, k iconKind, tip string) bool {
 	c.Border(r, ColAccent)
 	drawToolIcon(c, k, r, ColText)
 	c.Tooltip(r, tip)
-	return hover && c.clicked
+	return hover && c.Clicked()
 }
 
 // playRandomMusic plays a random visible row of the screen's musicRows, excluding collapsed and filtered rows like
@@ -554,7 +554,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 				c.Fill(row, ColPanelHi)
 			}
 			c.LabelClipped(row.X+4, rowY+3, row.W-8, a.activeState().sess.Chars[i].Name, ColText)
-			if hover && c.clicked {
+			if hover && c.Clicked() {
 				a.activeScreen().pairWith = i
 			}
 		}

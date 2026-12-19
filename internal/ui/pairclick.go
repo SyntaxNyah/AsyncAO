@@ -355,7 +355,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 			row := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: lineH - 3}
 			if c.hovering(row) {
 				c.Fill(row, ColPanelHi)
-				if c.clicked {
+				if c.Clicked() {
 					a.activeScreen().pairPopupUID = p.uid
 					a.activeScreen().pairPopupChar = p.name
 					if p.showname != "" {

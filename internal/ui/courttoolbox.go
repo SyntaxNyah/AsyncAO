@@ -341,7 +341,7 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 			iconCol = ColTextDim
 		}
 		drawToolIcon(c, ch.icon, chip, iconCol)
-		if hover && c.clicked {
+		if hover && c.Clicked() {
 			ch.run(a) // not consumed — see the grip branch above for why
 		}
 		c.TooltipAfter(toolboxChipTipID(i), chip, ch.tip)
@@ -655,15 +655,15 @@ func (a *App) drawToolboxPieces(w, h int32) {
 
 	// The title strip above the filter box is the drag handle, so it can't swallow a filter click. piecesPressed is
 	// this panel's own press edge: it draws over other surfaces and can't share the frame's click.
-	piecesPressed := c.mouseDown && !a.piecesPrevDown
-	a.piecesPrevDown = c.mouseDown
+	piecesPressed := c.MouseDown() && !a.piecesPrevDown
+	a.piecesPrevDown = c.MouseDown()
 	wasManip := a.piecesWin.dragging
 	a.floatWinDrag(&a.piecesWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: toolboxFilterY}, &piecesPressed)
 	if wasManip && !a.piecesWin.dragging {
 		a.persistPanelSlot(slotPanelPieces, panel, w, h) // remember where, across sessions
 	}
-	if !c.mouseDown && wasManip {
-		c.clicked = false // a finished drag is not a click on whatever is underneath
+	if !c.MouseDown() && wasManip {
+		c.TakeClick() // a finished drag is not a click on whatever is underneath
 	}
 
 	// In the header, outside the scroll body, so it can't displace Close. The lowered text is re-derived only on a

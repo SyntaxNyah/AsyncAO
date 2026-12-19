@@ -375,9 +375,9 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	}
 	// Right-click opens the same menu as the ⋮ button; AO2's entry point is on_music_list_context_menu_requested
 	// (courtroom.cpp:5821).
-	if c.rightClicked && c.hovering(r) {
+	if c.RightClicked() && c.hovering(r) {
 		a.openMusicMenu(sdl.Point{X: mx, Y: my}, themed, musicMenuFromMusic)
-		c.rightClicked = false
+		c.TakeRightClick()
 	}
 }
 

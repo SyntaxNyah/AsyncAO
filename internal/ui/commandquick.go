@@ -154,7 +154,7 @@ func (a *App) leaveQuickCommands() {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	switch {
 	case c.ddOpen != "":
-		c.ddOpen, c.modalRelease = "", true
+		c.CloseDropdown()
 	case quick.fill.naming:
 		quick.fill.naming = false
 	case quick.editing:

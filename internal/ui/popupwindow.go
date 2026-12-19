@@ -356,12 +356,12 @@ func (a *App) dropPopupCanvas() {
 func (a *App) paintPopup(i int) {
 	p, k := &a.popups[i], &popupKinds[i]
 	c, id := p.ctx, floatID{layer: k.layer}
-	pressed := c.mouseDown && !c.prevMouseDown
+	pressed := c.Pressed()
 
 	c.BeginDraw()
 	main, winW, winH, owner, previewInside := a.ctx, a.winW, a.winH, a.mouseOwner, a.previewFrameRect
-	if p.geometry.resizing && !c.mouseDown {
-		c.clicked = false // the end of a resize is no click on what is under it
+	if p.geometry.resizing && !c.MouseDown() {
+		c.TakeClick() // the end of a resize is no click on what is under it
 	}
 	k.swap(a, &p.geometry)
 	a.ctx, a.drawnPopup, a.mouseOwner, a.winW, a.winH = c, p, id, p.canvasW, p.canvasH
@@ -517,7 +517,7 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 	// The mouse in the window's coordinates stays the same while the window follows it.
 	x, y := sdl.GetGlobalMouseState()
 	p.win.SetPosition(x-p.grabX, y-p.grabY)
-	p.isMoving = c.mouseDown
+	p.isMoving = c.MouseDown()
 }
 
 // popupButton draws the button that moves the panel being drawn out of the main window or back, at the right end of
@@ -547,7 +547,7 @@ func (a *App) drawPopupButton(i int, b sdl.Rect) {
 		c.Tooltip(b, "Open it in a window of its own")
 	}
 	if c.ClickedIn(b) {
-		c.clicked = false
+		c.TakeClick()
 		a.switchPopup(i)
 	}
 }

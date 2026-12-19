@@ -199,7 +199,7 @@ func (a *App) capturingKey() bool {
 func (a *App) closeTopOverlay() bool {
 	c := a.ctx
 	switch {
-	// The menu bar pane is the topmost chrome and holds c.modalOn; an Esc falling through to the screen arms in app.go
+	// The menu bar pane is the topmost chrome and holds the modal; an Esc falling through to the screen arms in app.go
 	// would leave the screen with the pane still open.
 	case a.menuBarOpen():
 		a.closeMenuBar()
@@ -210,7 +210,7 @@ func (a *App) closeTopOverlay() bool {
 		if c.focusID == paletteInputID {
 			c.focusID = ""
 		}
-	// The .demo browser is a blocking modal behind c.modalOn; else Esc leaves Settings.
+	// The .demo browser is a blocking modal behind the modal; else Esc leaves Settings.
 	case demoBrowser.open:
 		demoBrowser.open = false
 	// Same for the content-report panel; closeContentPanel also cancels the running job, or the next report is refused.
@@ -402,7 +402,7 @@ func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.extrasDragging = true
 		a.extrasGrabDX, a.extrasGrabDY = mx-r.X, my-r.Y
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.extrasDragging = false
 	}
 	if a.extrasDragging {
@@ -431,7 +431,7 @@ func (a *App) handleDetachedDrag(i int, handle sdl.Rect, w, h int32, pressed *bo
 		a.extrasGrabDX, a.extrasGrabDY = mx-a.extrasDetached[i].x, my-a.extrasDetached[i].y
 	}
 	if a.extrasDetachDragging && a.extrasDetachIdx == i {
-		if !c.mouseDown {
+		if !c.MouseDown() {
 			a.extrasDetachDragging = false
 		} else {
 			a.extrasDetached[i].x = mx - a.extrasGrabDX
@@ -529,7 +529,7 @@ func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 		a.extrasPressID = id
 		a.extrasPressX, a.extrasPressY = mx, my
 	}
-	if a.extrasPressing && a.extrasPressID == id && c.mouseDown &&
+	if a.extrasPressing && a.extrasPressID == id && c.MouseDown() &&
 		(absInt(int(mx-a.extrasPressX)) > int(extrasTearPx) ||
 			absInt(int(my-a.extrasPressY)) > int(extrasTearPx)) {
 		a.extrasPressing = false
@@ -546,8 +546,8 @@ func (a *App) drawFloatingPanels(w, h int32) {
 		return
 	}
 	c := a.ctx
-	pressed := c.mouseDown && !a.extrasPrevDown
-	a.extrasPrevDown = c.mouseDown
+	pressed := c.MouseDown() && !a.extrasPrevDown
+	a.extrasPrevDown = c.MouseDown()
 	// Rebuild the magnet list and clear guides before any drag handler reads them; no-ops on a settled frame.
 	a.rebuildPanelMagnetRects(w, h)
 	a.alignGuides = a.alignGuides[:0]
@@ -571,10 +571,10 @@ func (a *App) drawFloatingPanels(w, h int32) {
 			a.panelMagnetRects = a.panelMagnetRects[:0]
 		}
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.extrasPressing = false // a cell press can't outlive the button
 		if a.movingFloat().layer != floatNone {
-			c.clicked = false // a finished drag/resize isn't a click on whatever's now underneath
+			c.TakeClick() // a finished drag/resize isn't a click on whatever's now underneath
 		}
 	}
 	// A menu or picker above the windows blocks their widgets, but title bars and grips test the press directly.
@@ -822,7 +822,7 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 		a.extrasPlaced = true
 		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.extrasResizing = false
 	}
 	if a.extrasResizing {
@@ -867,7 +867,7 @@ func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed 
 		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
 	if a.extrasDetachResizing && a.extrasDetachIdx == i {
-		if !c.mouseDown {
+		if !c.MouseDown() {
 			a.extrasDetachResizing = false
 		} else {
 			nw, nh := (mx+a.extrasGrabDX)-r.X, (my+a.extrasGrabDY)-r.Y

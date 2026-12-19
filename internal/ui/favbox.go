@@ -145,7 +145,7 @@ func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.activeScreen().favBoxDragging = true
 		a.activeScreen().favBoxGrabDX, a.activeScreen().favBoxGrabDY = mx-r.X, my-r.Y
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.activeScreen().favBoxDragging = false
 	}
 	if a.activeScreen().favBoxDragging {

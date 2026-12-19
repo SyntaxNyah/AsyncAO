@@ -229,8 +229,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.toggleFullscreen()
 	}
 	// Computed once so both on-screen logs read the same edge; whichever draws first can't steal it.
-	a.logSelPressed = a.ctx.mouseDown && !a.logSelPrevDown
-	a.logSelPrevDown = a.ctx.mouseDown
+	a.logSelPressed = a.ctx.MouseDown() && !a.logSelPrevDown
+	a.logSelPrevDown = a.ctx.MouseDown()
 	// Consumed pre-screen so no later chord consumer (dispatcher, quick-connect, hotkey) double-fires.
 	// Layout editors keep their own Ctrl+Z (editorUndoChord).
 	if a.ctx.focusID != "" && !a.classicEdit && !a.layoutEdit {
@@ -417,21 +417,19 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.drawFloatingPanels(winW, winH) // non-blocking Extras + Pair + the floating client window, on top of the live courtroom (input already restored)
 			// Here because boxFencesPointer runs the courtroom pass pointer-blind while the cursor is over the panel.
 			// It checks toolboxPinned and toolboxPieces itself, so modals suppress it.
-			// The editor block sets c.modalOn for the whole pass, and unblocking leaves it: release it for this draw.
+			// The editor block claims the modal for the whole pass, and unblocking leaves it: release it for this draw.
 			editingLayout := a.classicEdit || a.layoutEdit
 			if editingLayout {
-				savedModal := a.ctx.modalOn
-				a.ctx.modalOn = false
+				modal := a.ctx.SuspendModal()
 				a.drawCompactToolboxOverEditor(winW, winH)
-				a.ctx.modalOn = savedModal
+				a.ctx.RestoreModal(modal)
 			}
 			// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
 			if editingLayout {
 				// Unblocking does not clear modalOn, so hovering() would be false; restored for later draws.
-				savedModal := a.ctx.modalOn
-				a.ctx.modalOn = false
+				modal := a.ctx.SuspendModal()
 				a.drawToolboxPieces(winW, winH)
-				a.ctx.modalOn = savedModal
+				a.ctx.RestoreModal(modal)
 			} else {
 				a.drawToolboxPieces(winW, winH)
 			}

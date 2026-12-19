@@ -162,7 +162,7 @@ func (a *App) drawFxPicker(w, h int32) {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
 		if c.hovering(row) {
 			c.Fill(row, ColPanelHi)
-			if c.clicked {
+			if c.Clicked() {
 				a.draftRef().ICEffect = e
 				a.activeScreen().showFxPicker = false
 			}
@@ -186,7 +186,7 @@ func (a *App) drawFxPicker(w, h int32) {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
 		if c.hovering(row) {
 			c.Fill(row, ColPanelHi)
-			if c.clicked {
+			if c.Clicked() {
 				a.insertICInline(b.code)
 				a.activeScreen().showFxPicker = false
 			}

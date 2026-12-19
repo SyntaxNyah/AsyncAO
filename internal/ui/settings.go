@@ -399,7 +399,7 @@ func (a *App) drawSettings(w, h int32) {
 	// While a blocking modal is open the whole screen behind it takes no clicks. Set before the header widgets draw and
 	// released right before the modals draw, so their own widgets work.
 	if demoBrowser.open || contentPanel.open {
-		c.modalOn = true
+		c.SetModal(true)
 	}
 
 	// These run regardless of the active tab, so async results land and drops are honored from any tab.
@@ -494,7 +494,7 @@ func (a *App) drawSettings(w, h int32) {
 	c.Fill(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH}, cardColor())
 
 	// With a query, the card becomes a list of matching settings. Skipped while the .demo browser is open: this branch
-	// returns early, past the modal release at the end, which would leave c.modalOn set and freeze the UI.
+	// returns early, past the modal release at the end, which would leave the modal set and freeze the UI.
 	if q := strings.ToLower(strings.TrimSpace(settings.search)); q != "" && !demoBrowser.open {
 		if !settings.indexBuilt {
 			a.buildSettingsIndex(w, contentTop)
@@ -530,8 +530,8 @@ func (a *App) drawSettings(w, h int32) {
 	c.popRowLabelLimit(cardLabelLimit)
 
 	contentH := (y + *scroll) - contentTop + pad
-	// !c.modalOn: this wheel consume is unconditional, so the page must not scroll behind the .demo browser.
-	if !c.ctrlHeld && !c.wheelTaken && !c.modalOn {
+	// Not under the modal: this wheel consume is unconditional, so the page must not scroll behind the .demo browser.
+	if !c.ctrlHeld && !c.wheelTaken && !c.Modal() {
 		*scroll -= c.wheelY * scrollStepPx
 	}
 	track := sdl.Rect{X: w - scrollBarW - 2, Y: contentTop, W: scrollBarW, H: viewH}
@@ -545,7 +545,7 @@ func (a *App) drawSettings(w, h int32) {
 	// These draw last with input released, so their widgets work; the content panel follows the browser,
 	// because a pick closes the browser and opens the panel in the same click.
 	if demoBrowser.open || contentPanel.open {
-		c.modalOn = false
+		c.SetModal(false)
 	}
 	a.drawDemoBrowser(w, h)
 	a.drawContentPanel(w, h)
@@ -586,9 +586,9 @@ func (a *App) drawSettingsTabBody(tab int, y, w, h int32) int32 {
 func (a *App) buildSettingsIndex(w, contentTop int32) {
 	c := a.ctx
 	settings.index = settings.index[:0]
-	savedClicked, savedRight, savedDown := c.clicked, c.rightClicked, c.mouseDown
-	savedKey, savedWheel, savedModal := c.keyPressed, c.wheelY, c.modalOn
-	c.clicked, c.rightClicked, c.mouseDown, c.keyPressed, c.wheelY, c.modalOn = false, false, false, 0, 0, true
+	in := c.SuspendInput()
+	modal := c.SuspendModal()
+	c.SetModal(true)
 	clipPrev, clipHad := c.pushClip(sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}) // off-screen: nothing lands
 	curTab := 0
 	c.onRow = func(label string, y int32) {
@@ -607,8 +607,8 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 	}
 	c.onRow = nil
 	c.popClip(clipPrev, clipHad)
-	c.clicked, c.rightClicked, c.mouseDown = savedClicked, savedRight, savedDown
-	c.keyPressed, c.wheelY, c.modalOn = savedKey, savedWheel, savedModal
+	c.RestoreModal(modal)
+	c.ResumeInput(in)
 }
 
 // drawSettingsSearchResults lists rows matching q; a click, or Enter for the first, jumps there and arms the flash.
@@ -652,7 +652,7 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 		c.LabelClipped(r.X+6+tw+10, r.Y+4, r.W-tw-24, m.label, ColText)
 		if c.ClickedIn(r) {
 			jump(m)
-			c.clicked = false
+			c.TakeClick()
 			return
 		}
 		y += rowH
@@ -672,7 +672,7 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 				settings.tab = mt
 				settings.search = ""
 				settings.indexBuilt = false
-				c.clicked = false
+				c.TakeClick()
 			}
 			return
 		}
@@ -958,7 +958,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 				a.shownameBindFor = name
 				c.focusID = "" // the capture owns the next keypress
 			}
-			if bound != "" && c.rightClicked && c.hovering(kr) {
+			if bound != "" && c.RightClicked() && c.hovering(kr) {
 				a.d.Prefs.SetShownameKeyBind(bound, "")
 				a.refreshShownameKeys()
 			}

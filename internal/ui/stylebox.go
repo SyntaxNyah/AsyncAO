@@ -37,18 +37,18 @@ func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 
 	// c.hovering, not raw pointIn, so a box scrolled behind the title band cannot catch a press past the clip edge.
 	inBox := c.hovering(box)
-	press := c.mouseDown && !a.pathPrevDown
-	a.pathPrevDown = c.mouseDown
+	press := c.MouseDown() && !a.pathPrevDown
+	a.pathPrevDown = c.MouseDown()
 	if press && inBox { // begin a stroke
 		a.pathDrawing, a.pathStroke = true, a.pathStroke[:0]
 	}
-	if a.pathDrawing && c.mouseDown && len(a.pathStroke) < pathStrokeCap {
+	if a.pathDrawing && c.MouseDown() && len(a.pathStroke) < pathStrokeCap {
 		a.pathStroke = append(a.pathStroke, sdl.Point{
 			X: int32(value.Clamp(int(mx), int(box.X), int(box.X+box.W))),
 			Y: int32(value.Clamp(int(my), int(box.Y), int(box.Y+box.H))),
 		})
 	}
-	if a.pathDrawing && !c.mouseDown { // release: a real drag samples a new path; a tap adds one point
+	if a.pathDrawing && !c.MouseDown() { // release: a real drag samples a new path; a tap adds one point
 		a.pathDrawing = false
 		switch {
 		case strokeMoved(a.pathStroke):
@@ -677,7 +677,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			p.Tint, p.Grayscale = false, false // a Restyle overrides hue paint's grayscale half — exit hue paint cleanly
 		}
 		a.d.Prefs.SetSpriteStyle(p)
-	} else if c.rightClicked && c.hovering(rsb) {
+	} else if c.RightClicked() && c.hovering(rsb) {
 		p.Restyle = prevRestyle(p.Restyle)
 		if p.Restyle != 0 && p.Tint && p.Grayscale {
 			p.Tint, p.Grayscale = false, false // the same override exit when moving back
@@ -691,7 +691,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if c.Button(mb, motionName(p.Motion)) {
 		p.Motion = (p.Motion + 1) % scene.MotionCount
 		a.d.Prefs.SetSpriteStyle(p)
-	} else if c.rightClicked && c.hovering(mb) {
+	} else if c.RightClicked() && c.hovering(mb) {
 		p.Motion = prevMotion(p.Motion)
 		a.d.Prefs.SetSpriteStyle(p)
 	}
@@ -745,7 +745,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		if c.Button(gb, glitchModeName(p.GlitchMode)) {
 			p.GlitchMode = (p.GlitchMode + 1) % scene.GlitchModeCount
 			a.d.Prefs.SetSpriteStyle(p)
-		} else if c.rightClicked && c.hovering(gb) {
+		} else if c.RightClicked() && c.hovering(gb) {
 			p.GlitchMode = prevGlitchMode(p.GlitchMode)
 			a.d.Prefs.SetSpriteStyle(p)
 		}
@@ -838,7 +838,7 @@ func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.activeScreen().styleBoxDragging = true
 		a.activeScreen().styleBoxGrabDX, a.activeScreen().styleBoxGrabDY = mx-r.X, my-r.Y
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.activeScreen().styleBoxDragging = false
 	}
 	if a.activeScreen().styleBoxDragging {
@@ -862,7 +862,7 @@ func (a *App) handleStyleResize(grip, r sdl.Rect, pressed *bool) {
 		a.activeScreen().styleBoxPlaced = true
 		a.activeScreen().styleBoxGrabDX = (r.X + r.W) - mx
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.activeScreen().styleBoxResizing = false
 	}
 	if a.activeScreen().styleBoxResizing {

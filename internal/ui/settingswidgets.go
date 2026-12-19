@@ -118,7 +118,7 @@ func (a *App) drawManualUIScale(y int32) int32 {
 	switch {
 	// The mouseDown guard is load-bearing: dragID is cleared only on a frame that starts with the button up, so on the
 	// release frame it still names this slider; without the guard uiScalePending is clobbered with the un-applied base.
-	case c.dragID == uiScaleSliderID && c.mouseDown:
+	case c.dragID == uiScaleSliderID && c.MouseDown():
 		// Dragging: remember the value but do not rescale yet (that would be a feedback loop).
 		a.uiScaleDragging = true
 		a.uiScalePending = next

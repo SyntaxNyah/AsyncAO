@@ -145,7 +145,7 @@ func (a *App) leaveServerSettings() {
 	c := a.ctx
 	switch {
 	case c.ddOpen != "":
-		c.ddOpen, c.modalRelease = "", true
+		c.CloseDropdown()
 	case c.focusID != "":
 		c.focusID = ""
 	case a.activeScreen().srvSettings.search != "":

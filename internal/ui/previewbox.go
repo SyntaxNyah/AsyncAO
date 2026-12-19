@@ -216,7 +216,7 @@ func (p *previewBox) togglePreviewPin() {
 // dismissPreviewOnClick is the click dismiss for surfaces off the hover corridor; it honours the pin and disarms the
 // dwell.
 func (p *previewBox) dismissPreviewOnClick() {
-	if p.owner.ctx.clicked && !p.previewIsPinned() {
+	if p.owner.ctx.Clicked() && !p.previewIsPinned() {
 		p.closeSpritePreview()
 	}
 }
@@ -232,7 +232,7 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		p.previewEntered = true
 		return
 	}
-	if c.clicked {
+	if c.Clicked() {
 		p.closeSpritePreview()
 		return
 	}
@@ -437,17 +437,17 @@ func (p *previewBox) handlePreviewInput() {
 		if !a.previewIsOut() {
 			a.switchPopup(popupPreview)
 		}
-		c.clicked = false
+		c.TakeClick()
 		return
 	}
 	if c.ClickedIn(pinB) {
 		p.togglePreviewPin()
-		c.clicked = false
+		c.TakeClick()
 		return
 	}
 	if c.ClickedIn(closeB) {
 		p.closeSpritePreview()
-		c.clicked = false
+		c.TakeClick()
 		return
 	}
 	// Claim the wheel so the list or grid under the box doesn't also scroll.
@@ -461,7 +461,7 @@ func (p *previewBox) handlePreviewInput() {
 	if c.hovering(grip) {
 		c.cursor = sdl.CursorResizeCorner
 	}
-	if c.mouseDown && !p.previewResize && !p.previewDrag && c.hovering(grip) {
+	if c.MouseDown() && !p.previewResize && !p.previewDrag && c.hovering(grip) {
 		p.previewResize = true
 		p.previewResizeFrom = my
 		p.previewResizeBase = p.previewUserH
@@ -470,29 +470,29 @@ func (p *previewBox) handlePreviewInput() {
 		}
 	}
 	if p.previewResize {
-		if c.mouseDown {
+		if c.MouseDown() {
 			p.previewUserH = value.Clamp(p.previewResizeBase+(my-p.previewResizeFrom), previewMinH, previewMaxH)
 		} else {
 			p.previewResize = false
-			c.clicked = false // a finished resize isn't a dismiss/selection
+			c.TakeClick() // a finished resize isn't a dismiss/selection
 		}
 		return // resizing owns the pointer — no move-drag underneath
 	}
 	// Left-drag to reposition, starting only on the body. Chrome buttons are excluded.
 	body := sdl.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H - previewDragBottomReserve}
 	if a.drawnPopup != nil {
-		chrome, pressed := detachB.Y+detachB.H-box.Y, c.mouseDown && !c.prevMouseDown
+		chrome, pressed := detachB.Y+detachB.H-box.Y, c.Pressed()
 		a.movePopup(sdl.Rect{X: body.X, Y: body.Y + chrome, W: body.W, H: body.H - chrome}, &pressed)
 		return
 	}
-	if c.mouseDown && !p.previewDrag && c.hovering(body) && !c.hovering(detachB) && !c.hovering(pinB) && !c.hovering(closeB) {
+	if c.MouseDown() && !p.previewDrag && c.hovering(body) && !c.hovering(detachB) && !c.hovering(pinB) && !c.hovering(closeB) {
 		p.previewDrag = true
 		p.previewDragMoved = false
 		p.previewDragStart = [2]int32{mx, my}
 		p.previewDragBase = [2]int32{p.previewOffX, p.previewOffY}
 	}
 	if p.previewDrag {
-		if c.mouseDown {
+		if c.MouseDown() {
 			dx, dy := mx-p.previewDragStart[0], my-p.previewDragStart[1]
 			if dx != 0 || dy != 0 {
 				p.previewDragMoved = true
@@ -503,7 +503,7 @@ func (p *previewBox) handlePreviewInput() {
 			if !p.previewDragMoved && !p.previewIsPinned() {
 				p.closeSpritePreview()
 			}
-			c.clicked = false
+			c.TakeClick()
 			p.previewDrag = false
 		}
 	}
@@ -540,12 +540,12 @@ func (p *previewBox) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 		if p.previewZoom > 1 {
 			p.previewZoom--
 		}
-		c.clicked = false
+		c.TakeClick()
 	}
 	if c.ClickedIn(plus) {
 		if p.previewZoom < previewZoomMax {
 			p.previewZoom++
 		}
-		c.clicked = false
+		c.TakeClick()
 	}
 }

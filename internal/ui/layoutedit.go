@@ -228,7 +228,7 @@ func (a *App) stopLayoutEdit() {
 	a.editTgt = noTarget()
 	a.editDrag = 0
 	a.editEdges = 0
-	a.ctx.modalOn = false
+	a.ctx.SetModal(false)
 }
 
 // openLayoutEditor opens from a menu: the theme's design rects on a themed courtroom, otherwise the classic box editor.
@@ -243,7 +243,7 @@ func (a *App) openLayoutEditor() {
 // layoutEditFence claims the pointer for the editor before themed widgets draw, so they stay inert.
 func (a *App) layoutEditFence() {
 	if a.layoutEdit {
-		a.ctx.modalOn = true // hovering() blanks everywhere; the editor uses raw pointIn
+		a.ctx.SetModal(true) // hovering() blanks everywhere; the editor uses raw pointIn
 	}
 }
 
@@ -294,16 +294,16 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		a.rawChip(profileBtn, name)
 	}
 
-	pressed := c.mouseDown && !a.editPrev
-	a.editPrev = c.mouseDown
+	pressed := c.MouseDown() && !a.editPrev
+	a.editPrev = c.MouseDown()
 
 	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.hotkey, never c.keyPressed.
 
-	if c.escPressed || (c.clicked && c.MouseIn(doneBtn)) {
+	if c.escPressed || (c.Clicked() && c.MouseIn(doneBtn)) {
 		a.stopLayoutEdit()
 		return
 	}
-	if c.clicked && c.MouseIn(resetBtn) {
+	if c.Clicked() && c.MouseIn(resetBtn) {
 		a.pushLayoutUndo()
 		a.d.Prefs.ClearThemeRectOverride(themeName, "")
 		// Reset all clears tilt overrides too, as the classic editor does.
@@ -316,13 +316,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		return
 	}
 
-	if c.clicked && c.MouseIn(snapBtn) {
+	if c.Clicked() && c.MouseIn(snapBtn) {
 		a.layoutSnap = !a.layoutSnap
 	}
-	if c.clicked && c.MouseIn(magnetBtn) {
+	if c.Clicked() && c.MouseIn(magnetBtn) {
 		a.layoutMagnetOff = !a.layoutMagnetOff // persistent sibling-magnet toggle (session-only, like Snap)
 	}
-	if c.clicked && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
+	if c.Clicked() && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
 		a.cycleLayoutProfile() // apply the next saved full-state profile (applyProfile)
 	}
 
@@ -407,7 +407,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		}
 	}
 	// Right-click resets the hovered widget to the theme's own rect.
-	if c.rightClicked && hoverKey != "" && !overToolbox {
+	if c.RightClicked() && hoverKey != "" && !overToolbox {
 		if orig, ok := a.themeRectsOrig[hoverKey]; ok {
 			a.pushLayoutUndo()
 			a.themeRects[hoverKey] = orig
@@ -421,7 +421,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Live drag: theme widgets map screen deltas back through the layout scale. The tab strip takes the raw cursor
 	// delta because its drag is screen-space throughout and the stored value is tabStripCacheRect's exact inverse, so
 	// nothing rounds.
-	if a.editDrag != 0 && c.mouseDown && editKey != "" {
+	if a.editDrag != 0 && c.MouseDown() && editKey != "" {
 		screenDrag := editKey == themeTabBarKey
 		dx, dy := int(mx-a.editStart[0]), int(my-a.editStart[1])
 		if !screenDrag {
@@ -497,7 +497,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		a.invalidateThemeCanvases()
 	}
 	// Release persists the edit.
-	if a.editDrag != 0 && !c.mouseDown {
+	if a.editDrag != 0 && !c.MouseDown() {
 		if editKey != "" {
 			r := a.themeRects[editKey]
 			if r == a.editBase { // a click with no move: discard the begin snapshot

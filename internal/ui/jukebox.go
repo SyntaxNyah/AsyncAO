@@ -568,10 +568,10 @@ func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	c.LabelClipped(r.X+4, r.Y+(r.H-14)/2, r.W-6, label, col)
 	c.Tooltip(r, "Bind a key (click, then press a key) — it fires on "+bareBindChordPrefix+"that key. Right-click clears.")
 	if c.hovering(r) {
-		if c.clicked {
+		if c.Clicked() {
 			a.jukeBindFor = target
 			c.focusID = "" // the capture owns the next keypress
-		} else if c.rightClicked && bound != "" {
+		} else if c.RightClicked() && bound != "" {
 			a.applyJukeKey(target, "")
 		}
 	}

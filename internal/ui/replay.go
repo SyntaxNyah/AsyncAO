@@ -777,9 +777,9 @@ func (a *App) drawInstantReplayDot(vp sdl.Rect) {
 	if hot {
 		win := formatReplayWindow(time.Duration(a.d.Prefs.Load().InstantReplaySecondsValue()) * time.Second)
 		c.Tooltip(r, "Instant Replay armed — click or press Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyClipReplay))+" to clip the last "+win)
-		if c.clicked {
+		if c.Clicked() {
 			a.clipInstantReplay()
-			c.clicked = false // consumed: don't let the viewport treat it as a sprite click
+			c.TakeClick() // consumed: don't let the viewport treat it as a sprite click
 		}
 	}
 }

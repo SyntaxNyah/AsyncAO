@@ -735,7 +735,7 @@ func (a *App) updateWardrobeDrag() {
 	if w.dragKind == wardDragNone {
 		return
 	}
-	if !w.dragging && c.mouseDown {
+	if !w.dragging && c.MouseDown() {
 		dx, dy := mx-w.pressX, my-w.pressY
 		if dx*dx+dy*dy > wardrobeDragThreshold*wardrobeDragThreshold {
 			w.dragging = true
@@ -758,7 +758,7 @@ func (a *App) offerWardrobeDrop(r sdl.Rect, kind int, id string) bool {
 func (a *App) finishWardrobeDrag() {
 	c := a.ctx
 	w := &a.ward
-	if w.dragKind == wardDragNone || c.mouseDown {
+	if w.dragKind == wardDragNone || c.MouseDown() {
 		return
 	}
 	if w.dragging && w.dropOver && w.store != nil {

@@ -194,7 +194,7 @@ func (a *App) tearOffTab(id int, w, h int32) {
 func (a *App) drawTornTabsWhileEditing(w, h int32) {
 	c := a.ctx
 	a.updateFloatOrder()
-	if c.clicked {
+	if c.Clicked() {
 		for _, id := range slices.Backward(a.floatZ) {
 			if id.layer == floatTornTab && c.MouseIn(a.floatRect(id, w, h)) {
 				a.raiseFloat(id)
@@ -225,7 +225,7 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 	// Redock is a right-click on the header; in edit mode the tray chip or right-click-reset does it.
 	if !a.classicEdit {
 		c.TooltipAfter("redock:"+t.key, hdr, "Right-click to redock this panel")
-		if c.rightClicked && c.hovering(hdr) {
+		if c.RightClicked() && c.hovering(hdr) {
 			a.clearClassicSlot(t.key)
 			return // redocked — skip its body; other panels still draw
 		}
@@ -268,7 +268,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		c.Fill(chip, bg)
 		c.Border(chip, ColAccent)
 		c.LabelClipped(chip.X+6, chip.Y+3, chip.W-12, t.title, ColText)
-		if c.clicked && c.MouseIn(chip) {
+		if c.Clicked() && c.MouseIn(chip) {
 			if torn {
 				a.clearClassicSlot(t.key) // redock
 			} else {
@@ -297,7 +297,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		c.Border(ooChip, ColTierYellow)
 		c.LabelClipped(ooChip.X+6, ooChip.Y+3, ooChip.W-12, label, ColText)
 		c.Tooltip(ooChip, "OOC chat: its own box (new) or back as a tab in the log panel (the old way)")
-		if c.clicked && c.MouseIn(ooChip) {
+		if c.Clicked() && c.MouseIn(ooChip) {
 			a.d.Prefs.Update(func(
 				sn *config.
 					Settings) {
@@ -328,7 +328,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	c.Border(gcChip, ColAccent)
 	c.LabelClipped(gcChip.X+6, gcChip.Y+3, gcChip.W-12, gcLabel, ColText)
 	c.Tooltip(gcChip, "Give the Group Chat / DMs panel a fixed home here (then drag it). Open it with Extras → Group Chat.")
-	if c.clicked && c.MouseIn(gcChip) {
+	if c.Clicked() && c.MouseIn(gcChip) {
 		if gcPlaced {
 			a.clearClassicSlot(slotMessages)
 		} else {

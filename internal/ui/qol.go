@@ -585,8 +585,8 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 		a.hkCache = a.hotkeyCheatEntries()
 	}
 	entries := a.hkCache
-	pressed := c.mouseDown && !a.hkPrevDown // own press edge (drawn over every screen)
-	a.hkPrevDown = c.mouseDown
+	pressed := c.MouseDown() && !a.hkPrevDown // own press edge (drawn over every screen)
+	a.hkPrevDown = c.MouseDown()
 	r := a.hkSheetRect(w, h)
 	c.Fill(r, sdl.Color{R: 12, G: 12, B: 18, A: 245})
 	c.Border(r, ColAccent)
@@ -608,8 +608,8 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	if wasManip && !a.hkWin.dragging && !a.hkWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelHK, r, w, h)
 	}
-	if !c.mouseDown && wasManip {
-		c.clicked = false // a finished drag/resize isn't a click underneath
+	if !c.MouseDown() && wasManip {
+		c.TakeClick() // a finished drag/resize isn't a click underneath
 	}
 
 	// Single-column and scrollable: shrinking never drops rows, and each label gets the full window width.
@@ -648,7 +648,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 						a.hkCapture = e.action // the next keypress binds this action
 						c.focusID = ""         // the capture owns that keypress
 					}
-					if c.rightClicked && c.hovering(row) {
+					if c.RightClicked() && c.hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")
 						if a.hkCapture == e.action {
 							a.hkCapture = ""

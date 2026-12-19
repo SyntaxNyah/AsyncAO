@@ -33,11 +33,11 @@ const logFastZoomMultiple = 5
 // Returns true if it consumed the wheel, so the caller skips scrolling.
 func (a *App) zoomWheel(rect sdl.Rect, pct *int, min, max int) bool {
 	c := a.ctx
-	if c.wheelTaken || c.wheelY == 0 || !c.hovering(rect) || (!c.ctrlHeld && !c.middleHeld) {
+	if c.wheelTaken || c.wheelY == 0 || !c.hovering(rect) || (!c.ctrlHeld && !c.MiddleHeld()) {
 		return false
 	}
 	step := config.ScaleStepPercent
-	if c.middleHeld {
+	if c.MiddleHeld() {
 		step *= logFastZoomMultiple
 	}
 	*pct = value.Clamp(*pct+int(c.wheelY)*step, min, max)
@@ -236,7 +236,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			if u := ic[row.entry].URL; u != "" {
 				if c.hovering(rowRect) {
 					c.Tooltip(rowRect, "Open "+u)
-					if c.clicked {
+					if c.Clicked() {
 						a.openBrowser(schemeForOpen(u)) // bare "www." link → https:// at open time
 					}
 				}
@@ -257,9 +257,9 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 		c.Label(pill.X+10, pill.Y+4, label, ColBackground)
 		if c.hovering(pill) {
 			c.Tooltip(pill, "Left-click: jump to the newest message · right-click: first unread")
-			if c.clicked { // left-click → snap straight to the latest message
+			if c.Clicked() { // left-click → snap straight to the latest message
 				scr.icScroll, scr.icStick = maxScroll, true
-			} else if c.rightClicked { // right-click → read forward from the first unread
+			} else if c.RightClicked() { // right-click → read forward from the first unread
 				if firstUnreadRow >= 0 {
 					scr.icScroll = value.Clamp(int32(firstUnreadRow)*lineH, 0, maxScroll)
 					scr.icStick = scr.icScroll >= maxScroll
@@ -278,7 +278,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 		c.Label(pill.X+10, pill.Y+4, label, ColText)
 		if c.hovering(pill) {
 			c.Tooltip(pill, "Jump to the newest message")
-			if c.clicked {
+			if c.Clicked() {
 				scr.icScroll, scr.icStick = maxScroll, true
 			}
 		}
@@ -456,9 +456,9 @@ func (a *App) drawOOCLogRow(list sdl.Rect, li int, font *ttf.Font, x, y, textW i
 func (a *App) oocLinkActions(linkRect sdl.Rect, url string) {
 	c := a.ctx
 	c.Tooltip(linkRect, "Click to open · right-click to copy: "+url)
-	if c.clicked {
+	if c.Clicked() {
 		a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time (copy stays bare, as displayed)
-	} else if c.rightClicked {
+	} else if c.RightClicked() {
 		_ = sdl.SetClipboardText(url)
 		a.warnLine = "Link copied to clipboard"
 		a.warnAt = time.Now()

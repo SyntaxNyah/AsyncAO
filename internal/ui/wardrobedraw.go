@@ -714,7 +714,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 	}
 	if hover && !ward.dragging {
 		switch {
-		case !row.builtin && (c.dblClick || (c.focusID == "" && c.keyPressed == sdl.K_F2)):
+		case !row.builtin && (c.DoubleClicked() || (c.focusID == "" && c.keyPressed == sdl.K_F2)):
 			ward.renaming, ward.renameText, ward.lookFor, ward.deleting = f.ID, f.Name, "", ""
 			c.FocusField("wardrename")
 		case c.ClickedIn(r):
@@ -725,7 +725,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 			ward.sel, ward.scroll = "", 0
 			ward.confirmRemove, ward.nickOpen = false, false
 		}
-		if !row.builtin && c.mouseDown && !c.prevMouseDown {
+		if !row.builtin && c.Pressed() {
 			a.startWardrobeDrag(wardDragFolder, f.ID)
 		}
 		if !row.builtin {
@@ -1436,23 +1436,23 @@ func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
 	if ward.dragging {
 		return
 	}
-	if c.mouseDown && !c.prevMouseDown && ward.store != nil {
+	if c.Pressed() && ward.store != nil {
 		a.startWardrobeDrag(wardDragChar, it.Char)
 	}
 	single := a.d.Prefs.Load().WardrobeSingleClick
 	switch {
-	case c.dblClick && !single && !takes:
-		c.dblClick = false
+	case c.DoubleClicked() && !single && !takes:
+		c.TakeDoubleClick()
 		a.wardrobeUse(it)
 	case c.ClickedIn(r):
 		if ward.sel != it.Char {
 			ward.sel, ward.confirmRemove, ward.nickOpen, ward.moveMenu = it.Char, false, false, false
 		}
 		// Only a streak's first click uses it: the second of a double-click would use it again, or wear it.
-		if (single || takes) && c.clickStreak == 1 {
+		if (single || takes) && c.ClickCount() == 1 {
 			a.wardrobeUse(it)
 		}
-		c.dblClick = false
+		c.TakeDoubleClick()
 	}
 }
 
@@ -1686,7 +1686,7 @@ func (a *App) drawWardrobeMoreMenu() {
 			return
 		}
 	}
-	if c.clicked && !c.hovering(menu) {
+	if c.Clicked() && !c.hovering(menu) {
 		ward.moreMenu = false
 	}
 }
@@ -1811,7 +1811,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 		}
 		return
 	}
-	if c.clicked && !c.hovering(menu) {
+	if c.Clicked() && !c.hovering(menu) {
 		ward.moveMenu = false
 	}
 }

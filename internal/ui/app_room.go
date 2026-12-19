@@ -188,8 +188,9 @@ func (a *App) controlPinnedClient() {
 func (a *App) clientControlClick(view sdl.Rect) {
 	c := a.ctx
 	mx, my := c.Mouse()
-	if c.clicked && !a.clientPanning && c.MouseIn(view) &&
-		absInt(int(mx-c.downX))+absInt(int(my-c.downY)) <= clientClickSlop {
+	downX, downY := c.PressPos()
+	if c.Clicked() && !a.clientPanning && c.MouseIn(view) &&
+		absInt(int(mx-downX))+absInt(int(my-downY)) <= clientClickSlop {
 		a.pendingControlSwap = true
 	}
 }
@@ -398,7 +399,7 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 			a.clientPanGrabX, a.clientPanGrabY = mx, my
 			a.clientPanBaseX, a.clientPanBaseY = a.clientPanX, a.clientPanY
 		}
-		if !c.mouseDown {
+		if !c.MouseDown() {
 			a.clientPanning = false
 		}
 		if a.clientPanning {

@@ -225,7 +225,7 @@ func (a *App) drawPalette(w, h int32) {
 		}
 		if c.ClickedIn(r) {
 			a.runPaletteMatch(m)
-			c.clicked = false
+			c.TakeClick()
 			return
 		}
 		ry += paletteRowH
@@ -238,11 +238,11 @@ func (a *App) drawPalette(w, h int32) {
 		return
 	}
 	// A click outside the panel closes it (and doesn't leak underneath).
-	if c.clicked && !c.MouseIn(panel) {
+	if c.Clicked() && !c.MouseIn(panel) {
 		a.paletteOpen = false
 		if c.focusID == paletteInputID {
 			c.focusID = ""
 		}
-		c.clicked = false
+		c.TakeClick()
 	}
 }

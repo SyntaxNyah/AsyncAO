@@ -55,6 +55,73 @@ func (c *Ctx) PressInWindow() (x, y int32) { return c.downX - c.originX, c.downY
 // Mouse is this frame's pointer position in the logical coordinates every hit test uses.
 func (c *Ctx) Mouse() (x, y int32) { return c.mouseX, c.mouseY }
 
+// Clicked reports a left click released this frame that nothing has taken yet.
+func (c *Ctx) Clicked() bool { return c.clicked }
+
+// TakeClick uses up this frame's left click, so the widgets drawn after see none.
+func (c *Ctx) TakeClick() { c.clicked = false }
+
+// RightClicked reports a right click released this frame that nothing has taken yet.
+func (c *Ctx) RightClicked() bool { return c.rightClicked }
+
+// TakeRightClick uses up this frame's right click.
+func (c *Ctx) TakeRightClick() { c.rightClicked = false }
+
+// DoubleClicked reports that this frame's click was the second in one place.
+func (c *Ctx) DoubleClicked() bool { return c.dblClick }
+
+// TakeDoubleClick uses up this frame's double click.
+func (c *Ctx) TakeDoubleClick() { c.dblClick = false }
+
+// TripleClicked reports that this frame's click was the third in one place.
+func (c *Ctx) TripleClicked() bool { return c.tripleClick }
+
+// TakeTripleClick uses up this frame's triple click.
+func (c *Ctx) TakeTripleClick() { c.tripleClick = false }
+
+// ClickCount is how many clicks in one place this one ends: 1, 2 or 3, then 1 again.
+func (c *Ctx) ClickCount() int { return c.clickStreak }
+
+// MouseDown reports the left button held.
+func (c *Ctx) MouseDown() bool { return c.mouseDown }
+
+// Pressed reports the left button went down this frame.
+func (c *Ctx) Pressed() bool { return c.mouseDown && !c.prevMouseDown }
+
+// MiddleHeld reports the middle button held.
+func (c *Ctx) MiddleHeld() bool { return c.middleHeld }
+
+// PressPos is where the left button last went down.
+func (c *Ctx) PressPos() (x, y int32) { return c.downX, c.downY }
+
+// PressIn reports that the left button last went down inside r.
+func (c *Ctx) PressIn(r sdl.Rect) bool { return pointIn(c.downX, c.downY, r) }
+
+// ForgetPress drops where the button went down, so letting go counts as no click on anything.
+func (c *Ctx) ForgetPress() { c.downX, c.downY = -1, -1 }
+
+// Modal reports that a modal owns the pointer: every widget outside it reads as not hovered.
+func (c *Ctx) Modal() bool { return c.modalOn }
+
+// SetModal claims the pointer for a modal, or gives it back.
+func (c *Ctx) SetModal(on bool) { c.modalOn = on }
+
+// ModalToken is the modal state SuspendModal set aside.
+type ModalToken struct{ on bool }
+
+// SuspendModal gives the pointer back for a draw under an open modal; RestoreModal claims it again.
+func (c *Ctx) SuspendModal() ModalToken {
+	t := ModalToken{on: c.modalOn}
+	c.modalOn = false
+	return t
+}
+
+// RestoreModal puts back the modal state SuspendModal set aside.
+func (c *Ctx) RestoreModal(t ModalToken) { c.modalOn = t.on }
+
+// CloseDropdown closes the open dropdown and gives the pointer back at the next frame.
+func (c *Ctx) CloseDropdown() { c.ddOpen, c.modalRelease = "", true }
+
 // MouseIn reports the pointer inside r, ignoring clips and open modals; hovering is the check that honours them.
 func (c *Ctx) MouseIn(r sdl.Rect) bool { return pointIn(c.mouseX, c.mouseY, r) }
 

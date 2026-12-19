@@ -370,12 +370,12 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 		mb := sdl.Rect{X: bx, Y: row.Y + (row.H-22)/2, W: rosterMenuBtnW, H: 22}
 		if c.Button(mb, "…") {
 			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: mb.X + mb.W, Y: mb.Y + mb.H + 2})
-			c.clicked = false // the opening click is the menu's, not a later widget's
+			c.TakeClick() // the opening click is the menu's, not a later widget's
 		}
 		c.Tooltip(mb, "Actions for this player (Message, Pair, Copy, Ignore…) — right-clicking the row works too")
-		if c.rightClicked && c.hovering(row) {
+		if c.RightClicked() && c.hovering(row) {
 			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: mx, Y: my})
-			c.rightClicked = false
+			c.TakeRightClick()
 		}
 	}
 

@@ -107,7 +107,7 @@ func (a *App) drawSfxBrowser(w, h int32) {
 	bw, bh := sfxBrowserW, sfxBrowserH
 	panel := sdl.Rect{X: (w - bw) / 2, Y: (h - bh) / 2, W: bw, H: bh}
 	// A click on the dimmed backdrop closes; a click inside is handled by the widgets below.
-	if c.clicked && !c.MouseIn(panel) {
+	if c.Clicked() && !c.MouseIn(panel) {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
@@ -208,8 +208,8 @@ func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 	}
 	c.LabelClipped(labelX, r.Y+(r.H-14)/2, r.X+r.W-labelX-4, label, ColText)
 	// Right-click auditions without using, via previewSFX; consumed so it can't reach the backdrop's close-on-click.
-	if c.hovering(r) && c.rightClicked {
-		c.rightClicked = false
+	if c.hovering(r) && c.RightClicked() {
+		c.TakeRightClick()
 		a.previewSFX(name)
 		return
 	}

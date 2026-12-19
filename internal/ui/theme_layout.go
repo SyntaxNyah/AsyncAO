@@ -410,7 +410,7 @@ func (a *App) drawThemeButton(key, label string, r sdl.Rect) bool {
 		if hov {
 			c.Border(r, ColAccent)
 		}
-		return hov && c.clicked
+		return hov && c.Clicked()
 	}
 	return c.Button(r, label)
 }
@@ -1136,7 +1136,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 		}
 		// Right-click pins the preview, as the classic emote row does; it sets previewPinned only, never the
 		// preference.
-		if c.rightClicked && c.hovering(btn) {
+		if c.RightClicked() && c.hovering(btn) {
 			a.pinPreview()
 		}
 		// Hover preview: the scrubbed preanim when the emote has one, else the talking sprite.

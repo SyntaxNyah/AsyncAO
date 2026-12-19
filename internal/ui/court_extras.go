@@ -1126,7 +1126,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
 		}
-		if c.hovering(row) && c.rightClicked {
+		if c.hovering(row) && c.RightClicked() {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
@@ -1193,7 +1193,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
 		}
-		if c.hovering(rc) && c.rightClicked {
+		if c.hovering(rc) && c.RightClicked() {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
@@ -1534,7 +1534,7 @@ func (a *App) drawEvidenceContextMenu() {
 	mw := int32(140)
 	mh := int32(len(items))*btnH + 12
 	menu := sdl.Rect{X: a.activeScreen().evidCtxX, Y: a.activeScreen().evidCtxY, W: mw, H: mh}
-	if c.clicked && !c.hovering(menu) {
+	if c.Clicked() && !c.hovering(menu) {
 		a.activeScreen().evidCtxMenu = false // left-click anywhere outside dismisses
 		return
 	}

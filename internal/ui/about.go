@@ -326,7 +326,7 @@ func (a *App) drawMayoPortrait(c *Ctx, tex *sdl.Texture, dst sdl.Rect) {
 			tip = fmt.Sprintf("Pet Mayo!  (petted %d)", a.mayoPets)
 		}
 		c.Tooltip(dst, tip)
-		if c.clicked {
+		if c.Clicked() {
 			a.mayoPets++
 			a.mayoPetAt = a.now()
 			a.spawnMayoRoamer(dst)

@@ -79,7 +79,7 @@ func (a *App) leaveCommandLookup() {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
 	switch {
 	case c.ddOpen != "":
-		c.ddOpen, c.modalRelease = "", true
+		c.CloseDropdown()
 	case look.fill.naming:
 		look.fill.naming = false
 	case look.search != "":

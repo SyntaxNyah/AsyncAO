@@ -11,7 +11,7 @@ package ui
 // A layout editor owns the top band, so the strip stands down (menuBarPaints); that is re-decided after menuBarInput
 // and settled at the paint site by menuBarPaintsNow. menuBarHeight follows none of it.
 //
-// While a pane is open the bar holds c.modalOn and must release it the frame it closes: an unreleased modalOn freezes
+// While a pane is open the bar holds the modal and must release it the frame it closes: an unreleased modal freezes
 // the whole UI.
 // The bar hit-tests with raw pointIn because its own modal state blanks hovering(). A click outside the strip and pane
 // closes it and is swallowed.
@@ -722,13 +722,13 @@ func (a *App) menuBarStandDown(w int32) {
 	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
 }
 
-// menuBarModalFence holds c.modalOn while a pane is open and releases it the frame it closes; an unreleased one freezes
+// menuBarModalFence holds the modal while a pane is open and releases it the frame it closes; an unreleased one freezes
 // the UI.
-// c.modalOn is shared with sibling popups, so the release stands down if one holds it; otherwise the courtroom under an
+// The modal is shared with sibling popups, so the release stands down if one holds it; otherwise the courtroom under an
 // open roster menu goes live for a frame.
 func (a *App) menuBarModalFence(c *Ctx) {
 	if a.menuBarOpen() {
-		c.modalOn = true
+		c.SetModal(true)
 		a.menuFenceOn = true
 		return
 	}
@@ -739,10 +739,10 @@ func (a *App) menuBarModalFence(c *Ctx) {
 	if a.otherModalFenceHeld() {
 		return // not ours to drop this frame — the holder releases it on its own close
 	}
-	c.modalOn = false
+	c.SetModal(false)
 }
 
-// otherModalFenceHeld reports whether a sibling popup holds c.modalOn. They all run above the bar in App.Frame, so
+// otherModalFenceHeld reports whether a sibling popup holds the modal. They all run above the bar in App.Frame, so
 // their flags are this frame's answer.
 func (a *App) otherModalFenceHeld() bool {
 	return a.activeScreen().rosterMenuFenceOn || a.activeScreen().musicMenuFenceOn || a.updateFenceOn
@@ -756,13 +756,13 @@ func (a *App) menuBarInput(w, h int32) {
 	open := menuBarIndexOf(a.menuOpen)
 
 	switch {
-	case title >= 0 && c.clicked:
+	case title >= 0 && c.Clicked():
 		if open == title {
 			a.closeMenuBar()
 		} else {
 			a.menuOpen, a.menuSub = menuBarMenus[title].title, ""
 		}
-		c.clicked = false
+		c.TakeClick()
 	case title >= 0 && open >= 0 && title != open:
 		// Once a pane is open, sliding across the strip moves it with the cursor.
 		a.menuOpen, a.menuSub = menuBarMenus[title].title, ""
@@ -795,7 +795,7 @@ func (a *App) menuBarInput(w, h int32) {
 		sub = -1
 	}
 
-	if !c.clicked && !c.rightClicked {
+	if !c.Clicked() && !c.RightClicked() {
 		return
 	}
 	switch {
@@ -814,7 +814,8 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 	// Swallow the click: raw pointIn sites (layout editors, an open dropdown's rows) would otherwise see the press
 	// meant to put the menu away.
-	c.clicked, c.rightClicked = false, false
+	c.TakeClick()
+	c.TakeRightClick()
 }
 
 // fireMenuItem runs one row: disabled and separator rows do nothing, a submenu opens its child, anything else fires and

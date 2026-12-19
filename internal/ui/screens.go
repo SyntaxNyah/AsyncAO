@@ -307,7 +307,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	mx, _ := c.Mouse()
 	if !a.d.Prefs.Load().DragLayout || a.activeScreen().vpZoom > 1 || a.courtModalOpen() || a.viewportOverridden() { // off, zoomed, a blocking popup, or the stage has an editor size override (the divider would change the now-shadowed vpPct)
 		a.activeScreen().dragVpDivider = false
-		a.activeScreen().dividerPrevDwn = c.mouseDown
+		a.activeScreen().dividerPrevDwn = c.MouseDown()
 		return
 	}
 	handle := sdl.Rect{X: vp.X + vp.W - 4, Y: vp.Y, W: 12, H: vp.H}
@@ -320,12 +320,12 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 		grip = ColAccent
 	}
 	c.Fill(sdl.Rect{X: vp.X + vp.W - 1, Y: vp.Y + vp.H/2 - 24, W: 3, H: 48}, grip) // a subtle edge grip
-	pressed := c.mouseDown && !a.activeScreen().dividerPrevDwn
-	a.activeScreen().dividerPrevDwn = c.mouseDown
+	pressed := c.MouseDown() && !a.activeScreen().dividerPrevDwn
+	a.activeScreen().dividerPrevDwn = c.MouseDown()
 	if pressed && hot {
 		a.activeScreen().dragVpDivider = true
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		if a.activeScreen().dragVpDivider {
 			a.saveLayout() // persist the new width on release
 		}
@@ -373,9 +373,9 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	sc := &a.activeState().room.Scene
-	pressed := c.mouseDown && !a.activeScreen().prevDown
-	a.activeScreen().prevDown = c.mouseDown
-	if !c.mouseDown {
+	pressed := c.MouseDown() && !a.activeScreen().prevDown
+	a.activeScreen().prevDown = c.MouseDown()
+	if !c.MouseDown() {
 		a.activeScreen().dragName = "" // release keeps the override, ends the drag
 	}
 
@@ -401,7 +401,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		}
 	}
 
-	if a.activeScreen().dragName != "" && c.mouseDown && vp.W > 0 && vp.H > 0 {
+	if a.activeScreen().dragName != "" && c.MouseDown() && vp.W > 0 && vp.H > 0 {
 		dx := int(mx-a.activeScreen().dragStart[0]) * 100 / int(vp.W)
 		dy := int(my-a.activeScreen().dragStart[1]) * 100 / int(vp.H)
 		a.activeScreen().spriteOv[a.activeScreen().dragName] = [2]int{
@@ -411,7 +411,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 
 	// Right-click drops the move override, only when right-click-to-hide is off so the two don't both fire.
-	if c.rightClicked && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.hovering(vp) && !inChatBox {
+	if c.RightClicked() && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.hovering(vp) && !inChatBox {
 		for _, layer := range layers {
 			if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) {
 				delete(a.activeScreen().spriteOv, strings.ToLower(layer.Name))
@@ -593,7 +593,7 @@ func (a *App) drawQuitConfirm(w, h int32) {
 func (a *App) handleSpriteHide(vp sdl.Rect) {
 	c := a.ctx
 	_, my := c.Mouse()
-	if !c.rightClicked || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
+	if !c.RightClicked() || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
 		return // a blocking popup fences the stage
 	}
 	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct

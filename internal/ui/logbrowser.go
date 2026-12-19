@@ -469,7 +469,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 			rr := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: rowH}
 			if c.hovering(rr) {
 				c.Fill(rr, ColPanelHi)
-				if c.clicked {
+				if c.Clicked() {
 					if strings.TrimSpace(lb.query) != "" || lb.charFilter != "" {
 						// Jump to context: clear the filter and scroll to this line.
 						lb.query, lb.charFilter, lb.useRegex = "", "", false

@@ -342,14 +342,14 @@ func (a *App) openMusicMenu(at sdl.Point, themed bool, from musicMenuSource) {
 	a.activeScreen().musicMenuOpen = true
 }
 
-// openMusicMenuFromButton opens the menu and consumes the press: musicIconButton never clears c.clicked, and the panel
+// openMusicMenuFromButton opens the menu and consumes the press: musicIconButton never takes the click, and the panel
 // anchors below the button, so drawMusicMenu's click-away would close it the frame it opened.
 func (a *App) openMusicMenuFromButton(at sdl.Point, themed bool, from musicMenuSource) {
 	a.openMusicMenu(at, themed, from)
-	a.ctx.clicked = false // the opening click is the menu's, not the click-away's
+	a.ctx.TakeClick() // the opening click is the menu's, not the click-away's
 }
 
-// musicMenuFence holds and releases c.modalOn for the open menu, and closes it when its surface is gone. A stranded
+// musicMenuFence holds and releases the modal for the open menu, and closes it when its surface is gone. A stranded
 // modalOn freezes the UI.
 func (a *App) musicMenuFence(c *Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
@@ -358,10 +358,10 @@ func (a *App) musicMenuFence(c *Ctx) {
 		a.activeScreen().musicMenuOpen = false
 	}
 	if a.activeScreen().musicMenuOpen {
-		c.modalOn = true
+		c.SetModal(true)
 		a.activeScreen().musicMenuFenceOn = true
 	} else if a.activeScreen().musicMenuFenceOn {
-		c.modalOn = false
+		c.SetModal(false)
 		a.activeScreen().musicMenuFenceOn = false
 	}
 }
@@ -427,9 +427,9 @@ func (a *App) drawMusicMenu(w, h int32) {
 		}
 		if enabled && c.MouseIn(r) {
 			c.Fill(r, ColPanelHi)
-			if c.clicked {
+			if c.Clicked() {
 				a.musicMenuAct(row.kind)
-				c.clicked = false
+				c.TakeClick()
 				if !musicMenuRowIsToggle(row.kind) {
 					a.activeScreen().musicMenuOpen = false
 					return
@@ -443,10 +443,10 @@ func (a *App) drawMusicMenu(w, h int32) {
 		y += musicMenuItemH
 	}
 	// Click-away or a fresh right-click closes.
-	if (c.clicked || c.rightClicked) && !c.MouseIn(panel) {
+	if (c.Clicked() || c.RightClicked()) && !c.MouseIn(panel) {
 		a.activeScreen().musicMenuOpen = false
-		c.clicked = false
-		c.rightClicked = false
+		c.TakeClick()
+		c.TakeRightClick()
 	}
 }
 

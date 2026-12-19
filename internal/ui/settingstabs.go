@@ -807,14 +807,14 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 		}
 		a.invalidateThemeCanvases()
 	}
-	if c.hovering(box) && c.mouseDown && !a.themeFitDrag {
+	if c.hovering(box) && c.MouseDown() && !a.themeFitDrag {
 		a.themeFitDrag = true
 		a.themeFitDragStart = [2]int32{mx, my}
 		px, py := a.d.Prefs.Load().ThemePan()
 		a.themeFitDragBase = [2]int{px, py}
 	}
 	if a.themeFitDrag {
-		if !c.mouseDown {
+		if !c.MouseDown() {
 			a.themeFitDrag = false
 		} else if box.W > 0 && box.H > 0 {
 			dx := int(mx-a.themeFitDragStart[0]) * 100 / int(box.W)

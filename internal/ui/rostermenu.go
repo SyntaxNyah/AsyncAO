@@ -94,7 +94,7 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 }
 
 // rosterMenuFence holds and releases the modal fence for the open menu, and closes it when its surface is gone.
-// An unreleased modalOn freezes the UI.
+// An unreleased modal freezes the UI.
 func (a *App) rosterMenuFence(c *Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == a.activeScreen().rosterMenuTab
@@ -102,10 +102,10 @@ func (a *App) rosterMenuFence(c *Ctx) {
 		a.activeScreen().rosterMenuOpen = false
 	}
 	if a.activeScreen().rosterMenuOpen {
-		c.modalOn = true
+		c.SetModal(true)
 		a.activeScreen().rosterMenuFenceOn = true
 	} else if a.activeScreen().rosterMenuFenceOn {
-		c.modalOn = false // menu just closed → release the persistent fence
+		c.SetModal(false) // menu just closed → release the persistent fence
 		a.activeScreen().rosterMenuFenceOn = false
 	}
 }
@@ -141,10 +141,10 @@ func (a *App) drawRosterMenu(w, h int32) {
 		row := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: rosterMenuItemH - 2}
 		if c.MouseIn(row) {
 			c.Fill(row, ColPanelHi)
-			if c.clicked {
+			if c.Clicked() {
 				a.rosterMenuAct(it.kind)
 				a.activeScreen().rosterMenuOpen = false
-				c.clicked = false
+				c.TakeClick()
 				return
 			}
 		}
@@ -152,10 +152,10 @@ func (a *App) drawRosterMenu(w, h int32) {
 		y += rosterMenuItemH
 	}
 	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.
-	if (c.clicked || c.rightClicked) && !c.MouseIn(panel) {
+	if (c.Clicked() || c.RightClicked()) && !c.MouseIn(panel) {
 		a.activeScreen().rosterMenuOpen = false
-		c.clicked = false
-		c.rightClicked = false
+		c.TakeClick()
+		c.TakeRightClick()
 	}
 }
 

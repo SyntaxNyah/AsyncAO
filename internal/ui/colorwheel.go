@@ -263,7 +263,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
 	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
 	// The popup is drawn over a fenced pointer (hovering() is false under a modal), so it hit-tests raw.
-	if c.mouseDown && c.MouseIn(wheel) {
+	if c.MouseDown() && c.MouseIn(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -283,7 +283,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	c.Border(sl, ColPanelHi)
 	knobY := sl.Y + int32((1-vv)*float64(sl.H-4))
 	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, ColText)
-	if c.mouseDown && c.MouseIn(sl) {
+	if c.MouseDown() && c.MouseIn(sl) {
 		nv := value.Clamp(1-float64(my-sl.Y)/float64(sl.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
 		a.setICCustomRGB(packRGB(nr, ng, nb))
@@ -306,7 +306,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	c.Label(hx, wheel.Y+42+fieldH+4, "hex code", ColTextDim)
 	done := sdl.Rect{X: hx, Y: wheel.Y + diam - btnH, W: 90, H: btnH}
 	a.rawChip(done, "Done")
-	if c.clicked && c.MouseIn(done) {
+	if c.Clicked() && c.MouseIn(done) {
 		a.activeScreen().showICColorWheel = false
 	}
 }
@@ -333,7 +333,7 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*s*rad)
 	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
 	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
-	if c.mouseDown && c.hovering(wheel) {
+	if c.MouseDown() && c.hovering(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -353,7 +353,7 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	c.Border(sl, ColPanelHi)
 	knobY := sl.Y + int32((1-v)*float64(sl.H-4))
 	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, ColText)
-	if c.mouseDown && c.hovering(sl) {
+	if c.MouseDown() && c.hovering(sl) {
 		nv := 1 - float64(my-sl.Y)/float64(sl.H)
 		nv = value.Clamp(nv, 0, 1)
 		nr, ng, nb := hsvToRGB(h, s, nv)

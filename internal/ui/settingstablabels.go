@@ -96,7 +96,7 @@ func resetTabLabelDrag() {
 func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [tabLabelSegmentCount]tabLabelSegmentID) {
 	c := a.ctx
 	mx, my := c.Mouse()
-	if c.mouseDown && !c.prevMouseDown && !settings.tabLabelDragActive {
+	if c.Pressed() && !settings.tabLabelDragActive {
 		for pos, id := range order {
 			if c.hovering(rects[pos]) {
 				settings.tabLabelDragActive = true
@@ -120,7 +120,7 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 			a.setTabLabelOrder(moveTabLabelSegment(order, cur, target))
 		}
 	}
-	if c.mouseDown {
+	if c.MouseDown() {
 		if !settings.tabLabelDragging {
 			dx, dy := mx-settings.tabLabelDragStart[0], my-settings.tabLabelDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
@@ -134,7 +134,7 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 	}
 	if settings.tabLabelDragging {
 		move()
-		c.clicked = false // a drag release must not also toggle the segment
+		c.TakeClick() // a drag release must not also toggle the segment
 	}
 	resetTabLabelDrag()
 }

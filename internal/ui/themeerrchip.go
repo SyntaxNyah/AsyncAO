@@ -69,10 +69,10 @@ func (a *App) handleThemeErrChipInput(w int32) {
 		return
 	}
 	c.Tooltip(r, a.themeSidecarTip)
-	if !c.clicked {
+	if !c.Clicked() {
 		return
 	}
-	c.clicked = false
+	c.TakeClick()
 	a.activeScreen().showDebugPanel = true
 	a.activeScreen().debugSection = debugLogTab()
 	// Acknowledged: the log holds the detail, and the next apply that still refuses re-arms the chip (pollThemeApply).

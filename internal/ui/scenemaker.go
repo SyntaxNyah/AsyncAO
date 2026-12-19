@@ -739,8 +739,8 @@ func (a *App) drawSceneMaker(winW, winH int32) {
 		a.newScene()
 	}
 	// Mouse-press edge for the timeline crop-handle grab, computed once per frame so a drag from elsewhere cannot grab.
-	press := c.mouseDown && !a.makerPrevDown
-	a.makerPrevDown = c.mouseDown
+	press := c.MouseDown() && !a.makerPrevDown
+	a.makerPrevDown = c.MouseDown()
 
 	// menuBarShows() is false for the maker, so the band below is just the server-tab strip's, which paints over the
 	// maker (app.go draws it after the screen dispatch).

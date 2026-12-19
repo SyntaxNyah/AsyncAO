@@ -853,7 +853,7 @@ type App struct {
 	tabStripPaint tabStripPaintLatch
 	// App-wide menu bar. menuOpen and menuSub are the title and label of the open menu and submenu: strings, so the
 	// zero App is closed and reordering the model can't change which pane is up. menuFenceOn records that we set
-	// c.modalOn; that flag is shared with sibling popups, so the release must check them too (menuBarModalFence,
+	// the modal; that flag is shared with sibling popups, so the release must check them too (menuBarModalFence,
 	// otherModalFenceHeld). menuBar is computed by menuBarFrame above the screen dispatch and replayed by drawMenuBar
 	// after the screens.
 	menuOpen    string

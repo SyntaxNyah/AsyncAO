@@ -202,9 +202,9 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 		a.makerScrub = true
 	}
 	if a.makerScrub {
-		if !c.mouseDown {
+		if !c.MouseDown() {
 			a.makerScrub = false
-			c.clicked = false // a finished scrub isn't a click
+			c.TakeClick() // a finished scrub isn't a click
 		} else {
 			c.dragID = makerScrubDragID // own the pointer while sweeping
 			seg := a.makerTLSegAt(mx, x)
@@ -250,10 +250,10 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			}
 		}
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.makerDragHandle = 0
 	}
-	if a.makerDragHandle != 0 && c.mouseDown {
+	if a.makerDragHandle != 0 && c.MouseDown() {
 		seg := a.makerTLSegAt(mx, x)
 		if seg < 0 { // dragged past an end → clamp to it
 			if mx <= x {
@@ -277,7 +277,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 
 	// Reorder drag: once the armed press travels past a small threshold it is a drag, not a click. A caret marks the
 	// drop gap, an edge nudge auto-scrolls, and release commits the move.
-	if a.makerDragSeg >= 0 && c.mouseDown {
+	if a.makerDragSeg >= 0 && c.MouseDown() {
 		if !a.makerDragMoved && abs32(mx-a.makerDragX) > makerDragThreshPx {
 			a.makerDragMoved = true
 		}
@@ -305,7 +305,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			c.Fill(sdl.Rect{X: caretX - 1, Y: ty - 3, W: 2, H: makerTrackH + 6}, ColAccent)
 		}
 	}
-	if a.makerDragSeg >= 0 && !c.mouseDown { // release
+	if a.makerDragSeg >= 0 && !c.MouseDown() { // release
 		if a.makerDragMoved {
 			g := a.makerTLGapAt(mx, x)
 			dst := g
@@ -319,7 +319,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 				dst = len(evs) - 1
 			}
 			a.makerMoveEvent(a.makerDragSeg, dst)
-			c.clicked = false // a finished drag is not a click (don't leak it underneath)
+			c.TakeClick() // a finished drag is not a click (don't leak it underneath)
 		}
 		a.makerDragSeg = -1
 		a.makerDragMoved = false

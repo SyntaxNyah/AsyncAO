@@ -315,14 +315,14 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 		if !c.hovering(row) {
 			continue
 		}
-		if c.dblClick && !rows.taken(i) {
+		if c.DoubleClicked() && !rows.taken(i) {
 			// AO2's itemDoubleClicked → char_clicked (charselect.cpp:55, :183).
-			c.dblClick = false // consumed: the grid must not also read it
+			c.TakeDoubleClick() // consumed: the grid must not also read it
 			c.popClip(prev, had)
 			a.pickCharacter(i)
 			return
 		}
-		if c.clicked {
+		if c.Clicked() {
 			scr.charListSel = i
 			scr.charScroll = revealRowInGrid(g, ord, scr.charScroll)
 		}

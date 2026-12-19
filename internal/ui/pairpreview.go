@@ -81,8 +81,8 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	c.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", ColTextDim)
 
 	// Drag anywhere in the stage moves your sprite, the only thing being edited.
-	pressed := c.mouseDown && !p.prevDown
-	p.prevDown = c.mouseDown
+	pressed := c.MouseDown() && !p.prevDown
+	p.prevDown = c.MouseDown()
 	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
 	if pressed && c.hovering(pv) && !c.MouseIn(grip) {
 		p.drag = true
@@ -92,7 +92,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	if a.pairWin.resizing { // a resize that started outside pv must not capture it mid-gesture either
 		p.drag = false
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		p.drag = false
 	}
 	if p.drag && pv.W > 0 && pv.H > 0 {

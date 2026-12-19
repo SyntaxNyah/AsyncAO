@@ -882,8 +882,8 @@ func (a *App) handleTabBar(w, h int32) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
-	pressed := c.mouseDown && !a.tabPrevDown
-	a.tabPrevDown = c.mouseDown
+	pressed := c.MouseDown() && !a.tabPrevDown
+	a.tabPrevDown = c.MouseDown()
 	if rects == nil {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
@@ -892,16 +892,16 @@ func (a *App) handleTabBar(w, h int32) {
 		return // a reorder drag consumed this gesture; don't switch/close
 	}
 	// Right-click a BACKGROUND tab to pin/unpin it as the split's right pane.
-	if c.rightClicked {
+	if c.RightClicked() {
 		for i, r := range rects {
 			if i != a.activeTab && c.hovering(r) {
 				a.pinToSplit(a.tabs[i])
-				c.rightClicked = false
+				c.TakeRightClick()
 				return
 			}
 		}
 	}
-	if !c.clicked {
+	if !c.Clicked() {
 		return
 	}
 	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch.
@@ -909,7 +909,7 @@ func (a *App) handleTabBar(w, h int32) {
 		for i, r := range rects {
 			if c.hovering(r) {
 				a.openTabRename(i)
-				c.clicked = false
+				c.TakeClick()
 				return
 			}
 		}
@@ -919,7 +919,7 @@ func (a *App) handleTabBar(w, h int32) {
 		for i, r := range rects {
 			if c.hovering(r) {
 				a.cycleTabColor(i)
-				c.clicked = false
+				c.TakeClick()
 				return
 			}
 		}
@@ -931,12 +931,12 @@ func (a *App) handleTabBar(w, h int32) {
 		a.screen = ScreenLobby
 		a.lobby.isForNewTab = true
 		a.updatePresence()
-		c.clicked = false
+		c.TakeClick()
 		return
 	}
 	if c.hovering(a.addPlayerChipRect(add)) {
 		a.requestAddPlayer()
-		c.clicked = false
+		c.TakeClick()
 		return
 	}
 	for i, r := range rects {
@@ -955,7 +955,7 @@ func (a *App) handleTabBar(w, h int32) {
 		} else {
 			a.activateTab(i)
 		}
-		c.clicked = false // swallowed: nothing underneath reacts
+		c.TakeClick() // swallowed: nothing underneath reacts
 		return
 	}
 }
@@ -1009,7 +1009,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 			}
 		}
 	}
-	if a.tabDragFrom >= 0 && c.mouseDown {
+	if a.tabDragFrom >= 0 && c.MouseDown() {
 		if !a.tabDragging {
 			dx, dy := mx-a.tabDragStart[0], my-a.tabDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
@@ -1024,13 +1024,13 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 			}
 		}
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		wasDragging := a.tabDragging
 		tearOff := a.tabTearingOff() // capture before clearing the drag state
 		from := a.tabDragFrom
 		a.tabDragFrom, a.tabDragging = -1, false
 		if wasDragging {
-			c.clicked = false
+			c.TakeClick()
 			if tearOff && from >= 0 && from < len(a.tabs) {
 				t := a.tabs[from]
 				if a.splitTab != t {

@@ -29,8 +29,8 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	c := a.ctx
 	mx, my := c.Mouse()
 	raster := a.chatRaster()
-	pressed := c.mouseDown && !a.chatSelPrevDown
-	a.chatSelPrevDown = c.mouseDown
+	pressed := c.MouseDown() && !a.chatSelPrevDown
+	a.chatSelPrevDown = c.MouseDown()
 	inText := c.hovering(textRect)
 	if pressed {
 		if inText {
@@ -45,7 +45,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 		}
 	}
 	if a.chatSelDragging {
-		if c.mouseDown {
+		if c.MouseDown() {
 			if raster != nil { // the held drag moves the range's head
 				a.chatSelB = raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 			}
@@ -61,37 +61,37 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			case a.chatSelActive && raster != nil && a.chatSelA == a.chatSelB:
 				a.chatSelActive = false // wobbled past the slop but landed on one boundary — not a selection
 			case a.chatSelActive:
-				c.clicked = false // a real drag isn't a click on whatever's under it
-				c.focusID = ""    // unfocus so Ctrl+C copies the selection, not a still-focused field
+				c.TakeClick()  // a real drag isn't a click on whatever's under it
+				c.focusID = "" // unfocus so Ctrl+C copies the selection, not a still-focused field
 			}
 		}
 	}
 	// Double-click: the word under the cursor; triple-click: the whole message.
-	if raster != nil && inText && (c.dblClick || c.tripleClick) && sc.MessageText != "" {
+	if raster != nil && inText && (c.DoubleClicked() || c.TripleClicked()) && sc.MessageText != "" {
 		runes := []rune(sc.MessageText)
-		if c.tripleClick {
+		if c.TripleClicked() {
 			a.chatSelA, a.chatSelB = 0, len(runes)
-			c.tripleClick = false
+			c.TakeTripleClick()
 		} else {
 			idx := raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 			a.chatSelA, a.chatSelB = wordBoundsAt(runes, idx)
-			c.dblClick = false
+			c.TakeDoubleClick()
 		}
 		if a.chatSelB > a.chatSelA {
 			a.chatSelActive = true
 			a.logSelActive = false
-			c.clicked = false
+			c.TakeClick()
 			c.focusID = ""
 		}
 	}
 	if a.chatSelActive && sc.MessageText != "" {
-		if (c.copyReq && c.focusID == "") || (c.rightClicked && inText) {
+		if (c.copyReq && c.focusID == "") || (c.RightClicked() && inText) {
 			_ = sdl.SetClipboardText(a.chatSelText(sc))
 			a.warnLine = "Copied selection to clipboard"
 			a.warnAt = time.Now()
 			c.copyReq = false
 			if inText {
-				c.rightClicked = false
+				c.TakeRightClick()
 			}
 		}
 	}
@@ -871,7 +871,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 			}
 		}
 		if acct != "" {
-			if c.rightClicked && c.hovering(loginR) {
+			if c.RightClicked() && c.hovering(loginR) {
 				a.openLoginDialog() // re-login / switch account
 			} else if c.hovering(loginR) { // build the hint string only on hover (0-alloc otherwise)
 				c.Tooltip(loginR, "Logged in as "+acct+" — click: view profile (/account) · right-click: log in / switch")

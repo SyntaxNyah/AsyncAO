@@ -286,7 +286,7 @@ func (a *App) handleUpdateInput(w, h int32) {
 		c.wheelTaken = true
 	}
 	// Esc closes via closeTopOverlay.
-	if !c.clicked {
+	if !c.Clicked() {
 		return
 	}
 	switch {
@@ -301,17 +301,17 @@ func (a *App) handleUpdateInput(w, h int32) {
 	case !c.MouseIn(panel):
 		a.updateShow = false // click off the panel dismisses
 	}
-	c.clicked = false // the modal owns this frame's click
+	c.TakeClick() // the modal owns this frame's click
 }
 
 // updateModalFence sets the kit's modal fence while the modal is up so nothing under the scrim reacts.
 // It is released the frame after the modal closes; a stuck modalOn would freeze the whole UI.
 func (a *App) updateModalFence(c *Ctx) {
 	if a.updateRel != nil && a.updateShow {
-		c.modalOn = true
+		c.SetModal(true)
 		a.updateFenceOn = true
 	} else if a.updateFenceOn {
-		c.modalOn = false // modal just closed → release the persistent fence
+		c.SetModal(false) // modal just closed → release the persistent fence
 		a.updateFenceOn = false
 	}
 }

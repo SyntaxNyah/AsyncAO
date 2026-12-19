@@ -380,13 +380,13 @@ func (a *App) stopClassicEdit() {
 	a.classicEditDrag = 0
 	a.classicEditEdges = 0
 	a.classicUndo, a.classicRedo = nil, nil // free the history (it's edit-session-scoped)
-	a.ctx.modalOn = false
+	a.ctx.SetModal(false)
 }
 
 // classicEditFence claims the pointer before the courtroom's widgets draw, so they stay inert. Mirrors layoutEditFence.
 func (a *App) classicEditFence() {
 	if a.classicEdit {
-		a.ctx.modalOn = true
+		a.ctx.SetModal(true)
 	}
 }
 
@@ -499,16 +499,16 @@ func (a *App) drawClassicEditor(w, h int32) {
 	// Cycles saved layout profiles; drawn only when at least one exists.
 	profileBtn := sdl.Rect{X: magnetBtn.X - editChipProfileW - 6, Y: 2, W: editChipProfileW, H: classicBannerH - 4}
 
-	pressed := c.mouseDown && !a.classicEditPrev
-	a.classicEditPrev = c.mouseDown
+	pressed := c.MouseDown() && !a.classicEditPrev
+	a.classicEditPrev = c.MouseDown()
 
 	// Undo / redo fire from editorUndoChord: Ctrl chords use c.hotkey, never c.keyPressed.
 
-	if c.escPressed || (c.clicked && c.MouseIn(doneBtn)) {
+	if c.escPressed || (c.Clicked() && c.MouseIn(doneBtn)) {
 		a.stopClassicEdit()
 		return
 	}
-	if c.clicked && c.MouseIn(resetBtn) {
+	if c.Clicked() && c.MouseIn(resetBtn) {
 		a.pushClassicUndo() // so Reset all is itself undoable (pins aren't in history — see below)
 		a.d.Prefs.ClearClassicSlot("")
 		a.classicOv = nil
@@ -517,28 +517,28 @@ func (a *App) drawClassicEditor(w, h int32) {
 		a.pushDebug("edit layout: all boxes reset to default")
 		return
 	}
-	if c.clicked && c.MouseIn(snapBtn) {
+	if c.Clicked() && c.MouseIn(snapBtn) {
 		a.layoutSnap = !a.layoutSnap
 	}
 	// Cycles the snap step (4, 8, 16, 32), persisted.
-	if c.clicked && c.MouseIn(gridBtn) {
+	if c.Clicked() && c.MouseIn(gridBtn) {
 		gridPx := nextLayoutGridSize(a.d.Prefs.Load().LayoutGridSize())
 		a.d.Prefs.Update(func(sn *config.Settings) {
 			sn.LayoutGridPx = gridPx
 		})
 	}
 
-	if c.clicked && c.MouseIn(aspectBtn) {
+	if c.Clicked() && c.MouseIn(aspectBtn) {
 		a.layoutAspect = !a.layoutAspect // lock/unlock the stage's 4:3 while resizing it
 		// Turning it on snaps the stage to 4:3 at once, not only on future resize drags.
 		if a.layoutAspect {
 			a.snapViewportTo43(w, h)
 		}
 	}
-	if c.clicked && c.MouseIn(magnetBtn) {
+	if c.Clicked() && c.MouseIn(magnetBtn) {
 		a.layoutMagnetOff = !a.layoutMagnetOff // persistent sibling-magnet toggle (session-only, like Snap)
 	}
-	if c.clicked && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
+	if c.Clicked() && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
 		a.cycleLayoutProfile() // apply the next saved full-state profile (applyProfile)
 		// applyProfile replaced the override map, so this frame's slotReg is stale: bail and rebuild next frame.
 		return
@@ -633,7 +633,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// Right-click resets to default; snapshot only with an override to clear, so the history gets no no-ops.
-	if c.rightClicked && hoverKey != "" && !overTray && !overToolbox {
+	if c.RightClicked() && hoverKey != "" && !overTray && !overToolbox {
 		if _, ov := a.classicOv[hoverKey]; ov {
 			a.pushClassicUndo()
 			a.clearClassicSlot(hoverKey)
@@ -641,7 +641,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// Screen deltas, clamped and snapped, then written to the local override; the widget redraws there next frame.
-	if a.classicEditDrag != 0 && c.mouseDown && editKey != "" {
+	if a.classicEditDrag != 0 && c.MouseDown() && editKey != "" {
 		dx := mx - a.classicEditStart[0]
 		dy := my - a.classicEditStart[1]
 		if dx != 0 || dy != 0 {
@@ -724,7 +724,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// Release persists the edit; a no-move click discards the snapshot, leaving no no-op on the undo stack.
-	if a.classicEditDrag != 0 && !c.mouseDown {
+	if a.classicEditDrag != 0 && !c.MouseDown() {
 		switch {
 		case a.classicEditMoved && editKey != "":
 			if ov, ok := a.classicOv[editKey]; ok {

@@ -105,13 +105,13 @@ func (a *App) handleCommandHints() {
 			h.scrollTo(h.top - int(c.wheelY)*commandHintWheelRows)
 			c.wheelY, c.wheelTaken = 0, true
 		}
-		if c.clicked {
-			c.clicked = false
+		if c.Clicked() {
+			c.TakeClick()
 			_, my := c.Mouse()
 			row := (my - h.panel.Y - commandHintPad) / commandHintRowH
 			list := a.commandHintListRect()
 			// The press counts too: letting go of the scrollbar over a row must not take it.
-			if c.MouseIn(list) && pointIn(c.downX, c.downY, list) {
+			if c.MouseIn(list) && c.PressIn(list) {
 				a.takeCommandHint(h.list[h.top+int(row)])
 			}
 			return

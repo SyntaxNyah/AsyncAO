@@ -331,7 +331,7 @@ func (a *App) drawPackagesLine(y int32, mounts []string, on bool) (int32, bool) 
 	kindR, _ := a.drawSourceLine(y, line)
 	if c.hovering(kindR) {
 		c.Tooltip(kindR, "What each package contains")
-		if c.clicked {
+		if c.Clicked() {
 			settings.packagesOpen = !settings.packagesOpen
 		}
 	}
@@ -426,7 +426,7 @@ func (a *App) drawFoldingLine(y int32, pos int, path, kind string, col sdl.Color
 	}
 	if line.fold != foldNone && c.hovering(kindR) {
 		c.Tooltip(kindR, "What it contains")
-		if c.clicked {
+		if c.Clicked() {
 			settings.folderOpen[path] = line.fold == foldClosed
 		}
 	}

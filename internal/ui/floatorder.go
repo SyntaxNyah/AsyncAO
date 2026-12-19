@@ -305,14 +305,14 @@ func (a *App) findMouseOwner(w, h int32) {
 	c := a.ctx
 	a.updateFloatOrder()
 	wasHeld := a.mouseHeld
-	a.mouseHeld = c.mouseDown
+	a.mouseHeld = c.MouseDown()
 	if moving := a.movingFloat(); moving.layer != floatNone {
 		a.mouseOwner = moving
-	} else if !c.mouseDown || !wasHeld {
+	} else if !c.MouseDown() || !wasHeld {
 		a.mouseOwner = a.floatAtCursor(w, h)
 	}
 	// A quick click can arrive pressed and released within one frame.
-	newPress := (c.mouseDown || c.clicked) && !wasHeld
+	newPress := (c.MouseDown() || c.Clicked()) && !wasHeld
 	if newPress && !a.aboveFloats() {
 		a.raiseFloat(a.mouseOwner)
 	}
@@ -322,7 +322,7 @@ func (a *App) findMouseOwner(w, h int32) {
 func (a *App) aboveFloats() bool {
 	c := a.ctx
 	mx, my := c.Mouse()
-	return c.overlayFenced(mx, my) || (c.modalOn && !a.layoutEdit)
+	return c.overlayFenced(mx, my) || (c.Modal() && !a.layoutEdit)
 }
 
 // ownsMouse reports whether floating window id may react to the mouse; every other one draws with it hidden.

@@ -105,7 +105,7 @@ func (a *App) nextServerListDue(now time.Time) (time.Duration, bool) {
 
 // serverListIsCovered reports whether a question or a menu above the list has the keyboard.
 func (a *App) serverListIsCovered() bool {
-	return a.ctx.modalOn || a.serverNoticeDlg.open || a.showQuitConfirm || a.pendingCloseTab != nil || a.tabRename != nil || a.showReset || a.paletteOpen
+	return a.ctx.Modal() || a.serverNoticeDlg.open || a.showQuitConfirm || a.pendingCloseTab != nil || a.tabRename != nil || a.showReset || a.paletteOpen
 }
 
 // handleServerKeys: arrows move the mark, Enter joins, and typing searches.
@@ -208,7 +208,7 @@ func moveString(list []string, from, to int) {
 func (a *App) dragServers(view sdl.Rect, top int32) {
 	c, list := a.ctx, &a.lobby
 	drag := &list.drag
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		if drag.isOn {
 			a.saveServerOrder(drag.order)
 			a.endServerDrag()
@@ -216,7 +216,7 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 		drag.pressed = ""
 		return
 	}
-	if !c.prevMouseDown && c.dragID == "" && c.hovering(view) {
+	if c.Pressed() && c.dragID == "" && c.hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
 			_, my := c.Mouse()
@@ -269,7 +269,7 @@ func (r *serverRow) holds(y int32) bool { return y >= r.y && y < r.y+r.h }
 
 // endServerDrag ends a drag. Letting go of the mouse is no click then.
 func (a *App) endServerDrag() {
-	a.ctx.downX, a.ctx.downY = -1, -1
+	a.ctx.ForgetPress()
 	a.lobby.drag = serverDrag{moves: a.lobby.drag.moves + 1}
 }
 

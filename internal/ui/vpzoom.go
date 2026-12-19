@@ -118,14 +118,14 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 		a.activeScreen().zoomDrag = false
 		return
 	}
-	pressed := c.mouseDown && !a.activeScreen().zoomPrev
-	a.activeScreen().zoomPrev = c.mouseDown
+	pressed := c.MouseDown() && !a.activeScreen().zoomPrev
+	a.activeScreen().zoomPrev = c.MouseDown()
 	if pressed && c.ctrlHeld && c.hovering(vp) {
 		a.activeScreen().zoomDrag = true
 		a.activeScreen().zoomStart = [2]int32{mx, my}
 		a.activeScreen().zoomBase = [2]float64{a.activeScreen().vpPanX, a.activeScreen().vpPanY}
 	}
-	if !c.mouseDown {
+	if !c.MouseDown() {
 		a.activeScreen().zoomDrag = false
 	}
 	if a.activeScreen().zoomDrag {

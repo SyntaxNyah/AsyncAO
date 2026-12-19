@@ -213,7 +213,7 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	}
 	if c.hovering(cell) {
 		a.warmCharINI(slot.Name) // pick = memory hit, not an RTT
-		if c.clicked && !slot.Taken {
+		if c.Clicked() && !slot.Taken {
 			a.pickCharacter(idx)
 		}
 	}
@@ -246,7 +246,7 @@ func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
 	} else {
 		a.ward.store.Add([]string{name}, "")
 	}
-	c.clicked = false
+	c.TakeClick()
 	return true
 }
 
