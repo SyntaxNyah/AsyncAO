@@ -1625,6 +1625,15 @@ Work, each replacing its hand-written copies in one commit:
   text) stays with its owner, set by the one function that opens the dialog and cleared when
   it closes. Floating windows: the layer list is the live state; the saved preference is
   written when one opens or closes and read once at startup to reopen them.
+  Per-tab scopes (decided 2026-12-19): surfaces that belong to a courtroom tab (evidence panel,
+  mod dashboard, CM panel, style box, FX picker, colour wheel, ...) open in that tab's scope
+  (`OpenIn(scope, id, kind, opts)`, the scope made once per tab); app-wide surfaces open in the
+  global scope (`Open`). `SetLive` names the scopes drawn this frame (the active tab, and the
+  pinned tab in the split view); only global and live layers take part in hit tests, Escape,
+  outside presses and focus. A background tab's layers stay open, so switching back shows them
+  as before; `CloseScope` when a tab closes. Pop-out windows have their own `Ctx`, so their own
+  layers. A value saying which or what (ban box kind, split mode) stays with its owner; only
+  "is it shown" moves to the layer list.
   Split for building: U6b1 retained layers, close options and focus scopes; U6b2 the drag API,
   the per-frame decision record and the one draw pass.
 - One drag API on `Input`: position and movement while an id holds capture. Every drag uses
