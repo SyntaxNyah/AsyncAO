@@ -238,7 +238,7 @@ func (a *App) drawPalette(w, h int32) {
 		return
 	}
 	// A click outside the panel closes it (and doesn't leak underneath).
-	if c.clicked && !pointIn(c.mouseX, c.mouseY, panel) {
+	if c.clicked && !c.MouseIn(panel) {
 		a.paletteOpen = false
 		if c.focusID == paletteInputID {
 			c.focusID = ""

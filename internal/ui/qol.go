@@ -575,7 +575,7 @@ func (a *App) hkSheetFencesPointer(w, h int32) bool {
 		return false
 	}
 	return a.hkWin.dragging || a.hkWin.resizing ||
-		pointIn(a.ctx.mouseX, a.ctx.mouseY, a.hkSheetRect(w, h))
+		a.ctx.MouseIn(a.hkSheetRect(w, h))
 }
 
 // drawHotkeyCheatSheet overlays every binding in a movable, resizable floating box; rows are cached per open.

@@ -276,7 +276,7 @@ func (a *App) movingFloat() floatID {
 
 // floatAtCursor returns the topmost window under the cursor, else floatNone.
 func (a *App) floatAtCursor(w, h int32) floatID {
-	mx, my := a.ctx.mouseX, a.ctx.mouseY
+	mx, my := a.ctx.Mouse()
 	live := a.extrasSurfaceLive()
 	for l := floatLayerCount - 1; l >= floatPieces; l-- {
 		if l == floatPieces && !live {
@@ -321,7 +321,8 @@ func (a *App) findMouseOwner(w, h int32) {
 // aboveFloats reports whether a menu, picker or open dropdown over the windows takes a press at the cursor.
 func (a *App) aboveFloats() bool {
 	c := a.ctx
-	return c.overlayFenced(c.mouseX, c.mouseY) || (c.modalOn && !a.layoutEdit)
+	mx, my := c.Mouse()
+	return c.overlayFenced(mx, my) || (c.modalOn && !a.layoutEdit)
 }
 
 // ownsMouse reports whether floating window id may react to the mouse; every other one draws with it hidden.

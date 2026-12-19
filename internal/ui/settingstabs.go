@@ -762,6 +762,7 @@ const (
 // drawThemeFitPreview draws the Custom theme fit preview; drag pans, scroll zooms, both write prefs and re-fit live.
 func (a *App) drawThemeFitPreview(box sdl.Rect) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	c.Fill(box, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	court, ok := a.themeRects["courtroom"]
 	if ok && court.W > 0 && court.H > 0 {
@@ -808,7 +809,7 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 	}
 	if c.hovering(box) && c.mouseDown && !a.themeFitDrag {
 		a.themeFitDrag = true
-		a.themeFitDragStart = [2]int32{c.mouseX, c.mouseY}
+		a.themeFitDragStart = [2]int32{mx, my}
 		px, py := a.d.Prefs.Load().ThemePan()
 		a.themeFitDragBase = [2]int{px, py}
 	}
@@ -816,8 +817,8 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 		if !c.mouseDown {
 			a.themeFitDrag = false
 		} else if box.W > 0 && box.H > 0 {
-			dx := int(c.mouseX-a.themeFitDragStart[0]) * 100 / int(box.W)
-			dy := int(c.mouseY-a.themeFitDragStart[1]) * 100 / int(box.H)
+			dx := int(mx-a.themeFitDragStart[0]) * 100 / int(box.W)
+			dy := int(my-a.themeFitDragStart[1]) * 100 / int(box.H)
 			a.d.Prefs.SetThemeFitPan(a.themeFitDragBase[0]+dx, a.themeFitDragBase[1]+dy)
 			a.invalidateThemeCanvases()
 		}

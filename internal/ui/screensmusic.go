@@ -207,6 +207,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 // the Volume toggle.
 func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExternal bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	scr := a.activeScreen()
 	if a.musicPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.musicPct = a.logPct
@@ -375,7 +376,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	// Right-click opens the same menu as the ⋮ button; AO2's entry point is on_music_list_context_menu_requested
 	// (courtroom.cpp:5821).
 	if c.rightClicked && c.hovering(r) {
-		a.openMusicMenu(sdl.Point{X: c.mouseX, Y: c.mouseY}, themed, musicMenuFromMusic)
+		a.openMusicMenu(sdl.Point{X: mx, Y: my}, themed, musicMenuFromMusic)
 		c.rightClicked = false
 	}
 }

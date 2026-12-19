@@ -70,6 +70,7 @@ func (a *App) renderViewportZoomed(vp sdl.Rect) {
 // cursor is in the chat box band, where Ctrl+wheel resizes text.
 func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if vp.W <= 0 || vp.H <= 0 || a.activeScreen().dragVpDivider || a.courtModalOpen() {
 		return // a blocking popup (Pair menu, evidence…) fences the stage
 	}
@@ -98,17 +99,17 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 		// Zoom-to-cursor: keep the scene point under the mouse fixed.
 		// u is the fraction of the zoomed image at the cursor.
 		oldDst := a.zoomDst(vp)
-		u := float64(c.mouseX-oldDst.X) / float64(oldDst.W)
-		v := float64(c.mouseY-oldDst.Y) / float64(oldDst.H)
+		u := float64(mx-oldDst.X) / float64(oldDst.W)
+		v := float64(my-oldDst.Y) / float64(oldDst.H)
 		a.activeScreen().vpZoom = z
 		zw := float64(vp.W) * z
 		zh := float64(vp.H) * z
 		// Solve pan so u stays under the cursor: dst.X = mouseX - u*zw.
 		if zw > float64(vp.W) {
-			a.activeScreen().vpPanX = value.Clamp((u*zw-float64(c.mouseX-vp.X))/(zw-float64(vp.W)), 0, 1)
+			a.activeScreen().vpPanX = value.Clamp((u*zw-float64(mx-vp.X))/(zw-float64(vp.W)), 0, 1)
 		}
 		if zh > float64(vp.H) {
-			a.activeScreen().vpPanY = value.Clamp((v*zh-float64(c.mouseY-vp.Y))/(zh-float64(vp.H)), 0, 1)
+			a.activeScreen().vpPanY = value.Clamp((v*zh-float64(my-vp.Y))/(zh-float64(vp.H)), 0, 1)
 		}
 	}
 
@@ -121,7 +122,7 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 	a.activeScreen().zoomPrev = c.mouseDown
 	if pressed && c.ctrlHeld && c.hovering(vp) {
 		a.activeScreen().zoomDrag = true
-		a.activeScreen().zoomStart = [2]int32{c.mouseX, c.mouseY}
+		a.activeScreen().zoomStart = [2]int32{mx, my}
 		a.activeScreen().zoomBase = [2]float64{a.activeScreen().vpPanX, a.activeScreen().vpPanY}
 	}
 	if !c.mouseDown {
@@ -131,10 +132,10 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 		overX := float64(vp.W) * (a.activeScreen().vpZoom - 1)
 		overY := float64(vp.H) * (a.activeScreen().vpZoom - 1)
 		if overX > 0 {
-			a.activeScreen().vpPanX = value.Clamp(a.activeScreen().zoomBase[0]-float64(c.mouseX-a.activeScreen().zoomStart[0])/overX, 0, 1)
+			a.activeScreen().vpPanX = value.Clamp(a.activeScreen().zoomBase[0]-float64(mx-a.activeScreen().zoomStart[0])/overX, 0, 1)
 		}
 		if overY > 0 {
-			a.activeScreen().vpPanY = value.Clamp(a.activeScreen().zoomBase[1]-float64(c.mouseY-a.activeScreen().zoomStart[1])/overY, 0, 1)
+			a.activeScreen().vpPanY = value.Clamp(a.activeScreen().zoomBase[1]-float64(my-a.activeScreen().zoomStart[1])/overY, 0, 1)
 		}
 	}
 }

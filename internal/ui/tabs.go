@@ -857,6 +857,7 @@ func (a *App) tabChipLabel(i int) string {
 // handleTabBar consumes clicks on the strip before the screens draw, so chips can't double-act with widgets underneath.
 func (a *App) handleTabBar(w, h int32) {
 	c := a.ctx
+	mx, _ := c.Mouse()
 	rects, add := a.tabBarRects(w, h) // also registers the strip's slot for the editor
 	// The Edit Layout editor owns the strip while open; tabBarRects above already registered it for the editor.
 	if a.classicEdit {
@@ -943,7 +944,7 @@ func (a *App) handleTabBar(w, h int32) {
 			continue
 		}
 		// The right end of a chip closes; the rest switches.
-		if c.mouseX > r.X+r.W-16 && i != a.activeTab {
+		if mx > r.X+r.W-16 && i != a.activeTab {
 			a.requestCloseTab(i) // manual click confirms first (easy to fat-finger) — internal teardowns still call closeParkedTab direct
 		} else if i == a.activeTab {
 			// Clicking the active chip parks it and shows the lobby, to browse while connected.
@@ -959,11 +960,17 @@ func (a *App) handleTabBar(w, h int32) {
 	}
 }
 
+// tearOffPointerY is the pointer's height, which past tabTearOffY tears a dragged chip off.
+func (a *App) tearOffPointerY() int32 {
+	_, y := a.ctx.Mouse()
+	return y
+}
+
 // tabTearingOff reports a background chip dragged below the strip; the active tab is already the primary and can't tear
 // off.
 func (a *App) tabTearingOff() bool {
 	return a.tabDragging && a.tabDragFrom >= 0 && a.tabDragFrom != a.activeTab &&
-		a.ctx.mouseY > tabTearOffY
+		a.tearOffPointerY() > tabTearOffY
 }
 
 // dragSlotAt returns the slot under x, clamped to the ends, or cur while x sits in a gap.
@@ -991,11 +998,12 @@ func dragSlotAt(rects []sdl.Rect, x int32, cur int) int {
 // Pressing the ✕ end never arms.
 func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if pressed && a.tabDragFrom < 0 {
 		for i, r := range rects {
-			if c.hovering(r) && c.mouseX <= r.X+r.W-16 { // chip body, not the ✕
+			if c.hovering(r) && mx <= r.X+r.W-16 { // chip body, not the ✕
 				a.tabDragFrom = i
-				a.tabDragStart = [2]int32{c.mouseX, c.mouseY}
+				a.tabDragStart = [2]int32{mx, my}
 				a.tabDragging = false
 				break
 			}
@@ -1003,13 +1011,13 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 	}
 	if a.tabDragFrom >= 0 && c.mouseDown {
 		if !a.tabDragging {
-			dx, dy := c.mouseX-a.tabDragStart[0], c.mouseY-a.tabDragStart[1]
+			dx, dy := mx-a.tabDragStart[0], my-a.tabDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
 				a.tabDragging = true
 			}
 		}
 		if a.tabDragging && !a.tabTearingOff() { // tear-off mode: hold position, don't reorder
-			target := dragSlotAt(rects, c.mouseX, a.tabDragFrom)
+			target := dragSlotAt(rects, mx, a.tabDragFrom)
 			if target != a.tabDragFrom {
 				a.moveTab(a.tabDragFrom, target)
 				a.tabDragFrom = target // follow the slot to its new index
@@ -1028,7 +1036,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 				if a.splitTab != t {
 					a.pinToSplit(t) // pop this background server out as a floating window
 				}
-				a.placeClientAt(c.mouseX, c.mouseY) // land where you dropped it (reposition if already open)
+				a.placeClientAt(mx, my) // land where you dropped it (reposition if already open)
 			}
 			return true
 		}
@@ -1050,6 +1058,7 @@ func drawTabChip(c *Ctx, r sdl.Rect, bg, border, tint sdl.Color, tinted bool, la
 // drawTabBar paints the strip (after the screens, before overlays).
 func (a *App) drawTabBar(w, h int32) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	// Tear-off preview: a ghost of the floating window under the cursor, at the size it will appear.
 	if a.tabTearingOff() {
 		pw, ph := a.clientWin.w, a.clientWin.h
@@ -1059,7 +1068,7 @@ func (a *App) drawTabBar(w, h int32) {
 		if ph <= 0 {
 			ph = clientWinDefH
 		}
-		ghost := sdl.Rect{X: c.mouseX - pw/2, Y: c.mouseY - floatTitleH/2, W: pw, H: ph}
+		ghost := sdl.Rect{X: mx - pw/2, Y: my - floatTitleH/2, W: pw, H: ph}
 		c.Fill(ghost, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 40})
 		c.Border(ghost, ColAccent)
 		c.Fill(sdl.Rect{X: ghost.X, Y: ghost.Y, W: ghost.W, H: floatTitleH}, sdl.Color{R: ColPanelHi.R, G: ColPanelHi.G, B: ColPanelHi.B, A: 220})

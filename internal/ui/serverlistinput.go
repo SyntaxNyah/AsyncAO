@@ -219,16 +219,18 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 	if !c.prevMouseDown && c.dragID == "" && c.hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
-			if list.canDrag(row) && list.editURL != row.entry.SavedAs && row.holds(c.mouseY-top) && a.isServerGrip(row, view, top) {
-				drag.pressed, drag.fromY = row.id, c.mouseY
+			_, my := c.Mouse()
+			if list.canDrag(row) && list.editURL != row.entry.SavedAs && row.holds(my-top) && a.isServerGrip(row, view, top) {
+				drag.pressed, drag.fromY = row.id, my
 			}
 		}
 	}
 	if drag.pressed == "" {
 		return
 	}
+	_, my := c.Mouse()
 	if !drag.isOn {
-		if moved := c.mouseY - drag.fromY; moved < serverDragSlop && moved > -serverDragSlop {
+		if moved := my - drag.fromY; moved < serverDragSlop && moved > -serverDragSlop {
 			return
 		}
 		row := list.row(drag.pressed)
@@ -251,9 +253,9 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 		}
 		middle := top + row.y + row.h/2
 		switch {
-		case at < from && c.mouseY < middle:
+		case at < from && my < middle:
 			to = min(to, at)
-		case at > from && c.mouseY > middle:
+		case at > from && my > middle:
 			to = max(to, at)
 		}
 	}

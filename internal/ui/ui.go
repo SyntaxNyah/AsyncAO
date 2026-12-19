@@ -2565,3 +2565,68 @@ func (c *Ctx) LabelClippedFontWeight(font *ttf.Font, x, y, maxW int32, text stri
 	}
 	c.blitLabel(t, x, y, w)
 }
+
+// SuspendedInput is a frame's input set aside by SuspendInput while a view-only pass draws.
+type SuspendedInput struct {
+	mouseX, mouseY, downX, downY, wheelY      int32
+	clicked, dblClick, tripleClick            bool
+	rightClicked                              bool
+	mouseDown, middleHeld                     bool
+	backspace, enter, tabPressed, escPressed  bool
+	keyPressed, hotkey                        sdl.Keycode
+	typed, pasted, pastedRaw, dropped, dragID string
+	copyReq, cutReq, selectAll, wheelTaken    bool
+	undoReq, redoReq                          bool
+	wordBack                                  bool
+	// tipText and fieldCount are the tooltip and the Tab order's length before the pass.
+	tipText    string
+	fieldCount int
+}
+
+// parkedPointer is off every window, so no hover or hit test passes while input is suspended.
+const parkedPointer = -30000
+
+// SuspendInput sets the frame's input aside and leaves c with none and the pointer parked off-screen, for a pass that
+// only draws. The tooltip anchor needs no save: with the pointer parked only Tooltip's hover check writes it.
+func (c *Ctx) SuspendInput() SuspendedInput {
+	in := SuspendedInput{
+		mouseX: c.mouseX, mouseY: c.mouseY, downX: c.downX, downY: c.downY, wheelY: c.wheelY,
+		clicked: c.clicked, dblClick: c.dblClick, tripleClick: c.tripleClick, rightClicked: c.rightClicked,
+		mouseDown: c.mouseDown, middleHeld: c.middleHeld,
+		backspace: c.backspace, enter: c.enter, tabPressed: c.tabPressed, escPressed: c.escPressed,
+		keyPressed: c.keyPressed, hotkey: c.hotkey,
+		typed: c.typed, pasted: c.pasted, pastedRaw: c.pastedRaw, dropped: c.dropped, dragID: c.dragID,
+		copyReq: c.copyReq, cutReq: c.cutReq, selectAll: c.selectAll, wheelTaken: c.wheelTaken,
+		undoReq: c.undoReq, redoReq: c.redoReq,
+		wordBack: c.wordBack,
+		tipText:  c.tipText, fieldCount: len(c.fieldSeq),
+	}
+	c.mouseX, c.mouseY = parkedPointer, parkedPointer
+	c.downX, c.downY, c.wheelY = parkedPointer, parkedPointer, 0
+	c.clicked, c.dblClick, c.tripleClick, c.rightClicked = false, false, false, false
+	c.mouseDown, c.middleHeld = false, false
+	c.backspace, c.enter, c.tabPressed, c.escPressed = false, false, false, false
+	c.keyPressed, c.hotkey = 0, 0
+	c.typed, c.pasted, c.pastedRaw, c.dropped, c.dragID = "", "", "", "", ""
+	c.copyReq, c.cutReq, c.selectAll, c.wheelTaken = false, false, false, false
+	c.undoReq, c.redoReq = false, false
+	c.wordBack = false
+	return in
+}
+
+// ResumeInput puts back what SuspendInput set aside and drops the fields the pass added to the Tab order.
+func (c *Ctx) ResumeInput(in SuspendedInput) {
+	c.mouseX, c.mouseY, c.downX, c.downY, c.wheelY = in.mouseX, in.mouseY, in.downX, in.downY, in.wheelY
+	c.clicked, c.dblClick, c.tripleClick, c.rightClicked = in.clicked, in.dblClick, in.tripleClick, in.rightClicked
+	c.mouseDown, c.middleHeld = in.mouseDown, in.middleHeld
+	c.backspace, c.enter, c.tabPressed, c.escPressed = in.backspace, in.enter, in.tabPressed, in.escPressed
+	c.keyPressed, c.hotkey = in.keyPressed, in.hotkey
+	c.typed, c.pasted, c.pastedRaw, c.dropped, c.dragID = in.typed, in.pasted, in.pastedRaw, in.dropped, in.dragID
+	c.copyReq, c.cutReq, c.selectAll, c.wheelTaken = in.copyReq, in.cutReq, in.selectAll, in.wheelTaken
+	c.undoReq, c.redoReq = in.undoReq, in.redoReq
+	c.wordBack = in.wordBack
+	c.tipText = in.tipText
+	if len(c.fieldSeq) > in.fieldCount {
+		c.fieldSeq = c.fieldSeq[:in.fieldCount]
+	}
+}

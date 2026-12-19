@@ -481,6 +481,7 @@ func (a *App) classicEditRedo() {
 // drawClassicEditor paints the overlay and owns input. Called last from drawCourtroom, after every slotRect this frame.
 func (a *App) drawClassicEditor(w, h int32) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if w <= 0 || h <= 0 {
 		a.stopClassicEdit()
 		return
@@ -503,11 +504,11 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Undo / redo fire from editorUndoChord: Ctrl chords use c.hotkey, never c.keyPressed.
 
-	if c.escPressed || (c.clicked && pointIn(c.mouseX, c.mouseY, doneBtn)) {
+	if c.escPressed || (c.clicked && c.MouseIn(doneBtn)) {
 		a.stopClassicEdit()
 		return
 	}
-	if c.clicked && pointIn(c.mouseX, c.mouseY, resetBtn) {
+	if c.clicked && c.MouseIn(resetBtn) {
 		a.pushClassicUndo() // so Reset all is itself undoable (pins aren't in history — see below)
 		a.d.Prefs.ClearClassicSlot("")
 		a.classicOv = nil
@@ -516,28 +517,28 @@ func (a *App) drawClassicEditor(w, h int32) {
 		a.pushDebug("edit layout: all boxes reset to default")
 		return
 	}
-	if c.clicked && pointIn(c.mouseX, c.mouseY, snapBtn) {
+	if c.clicked && c.MouseIn(snapBtn) {
 		a.layoutSnap = !a.layoutSnap
 	}
 	// Cycles the snap step (4, 8, 16, 32), persisted.
-	if c.clicked && pointIn(c.mouseX, c.mouseY, gridBtn) {
+	if c.clicked && c.MouseIn(gridBtn) {
 		gridPx := nextLayoutGridSize(a.d.Prefs.Load().LayoutGridSize())
 		a.d.Prefs.Update(func(sn *config.Settings) {
 			sn.LayoutGridPx = gridPx
 		})
 	}
 
-	if c.clicked && pointIn(c.mouseX, c.mouseY, aspectBtn) {
+	if c.clicked && c.MouseIn(aspectBtn) {
 		a.layoutAspect = !a.layoutAspect // lock/unlock the stage's 4:3 while resizing it
 		// Turning it on snaps the stage to 4:3 at once, not only on future resize drags.
 		if a.layoutAspect {
 			a.snapViewportTo43(w, h)
 		}
 	}
-	if c.clicked && pointIn(c.mouseX, c.mouseY, magnetBtn) {
+	if c.clicked && c.MouseIn(magnetBtn) {
 		a.layoutMagnetOff = !a.layoutMagnetOff // persistent sibling-magnet toggle (session-only, like Snap)
 	}
-	if c.clicked && a.hasLayoutProfiles() && pointIn(c.mouseX, c.mouseY, profileBtn) {
+	if c.clicked && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
 		a.cycleLayoutProfile() // apply the next saved full-state profile (applyProfile)
 		// applyProfile replaced the override map, so this frame's slotReg is stale: bail and rebuild next frame.
 		return
@@ -566,7 +567,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 		hoverKey = editKey // mid-drag: keep the grabbed box highlighted
 	} else {
 		for _, k := range keys {
-			if pointIn(c.mouseX, c.mouseY, a.slotReg[k].cur) {
+			if c.MouseIn(a.slotReg[k].cur) {
 				stack = append(stack, k)
 			}
 		}
@@ -605,15 +606,15 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Resize takes priority over move, on the hovered box. A drag can begin anywhere except over the editor's own chips
 	// or the pop-out tray.
-	overChip := pointIn(c.mouseX, c.mouseY, doneBtn) || pointIn(c.mouseX, c.mouseY, resetBtn) ||
-		pointIn(c.mouseX, c.mouseY, snapBtn) || pointIn(c.mouseX, c.mouseY, aspectBtn) ||
-		pointIn(c.mouseX, c.mouseY, gridBtn)
+	overChip := c.MouseIn(doneBtn) || c.MouseIn(resetBtn) ||
+		c.MouseIn(snapBtn) || c.MouseIn(aspectBtn) ||
+		c.MouseIn(gridBtn)
 	if pressed && a.classicEditDrag == 0 && !overChip && !overTray && !overToolbox {
 		// Alt forces a move: a small widget is almost all edge, so a plain drag would resize it. Shift stays
 		// pixel-precise.
 		resizeKey, resizeEdges := "", uint8(0)
 		if sdl.GetModState()&sdl.KMOD_ALT == 0 {
-			resizeKey, resizeEdges = pickResizeSlot(a.slotReg, keys, hoverKey, c.mouseX, c.mouseY, layoutHandlePx)
+			resizeKey, resizeEdges = pickResizeSlot(a.slotReg, keys, hoverKey, mx, my, layoutHandlePx)
 		}
 		switch {
 		case resizeKey != "":
@@ -624,7 +625,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 			editKey = hoverKey
 		}
 		if a.classicEditDrag != 0 {
-			a.classicEditStart = [2]int32{c.mouseX, c.mouseY}
+			a.classicEditStart = [2]int32{mx, my}
 			a.classicEditBase = a.slotReg[editKey].cur
 			a.classicEditMoved = false
 			a.pushClassicUndo() // snapshot before the move/resize (popped at release if it was a no-op)
@@ -641,8 +642,8 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Screen deltas, clamped and snapped, then written to the local override; the widget redraws there next frame.
 	if a.classicEditDrag != 0 && c.mouseDown && editKey != "" {
-		dx := c.mouseX - a.classicEditStart[0]
-		dy := c.mouseY - a.classicEditStart[1]
+		dx := mx - a.classicEditStart[0]
+		dy := my - a.classicEditStart[1]
 		if dx != 0 || dy != 0 {
 			a.classicEditMoved = true
 		}

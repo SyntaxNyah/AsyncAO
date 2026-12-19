@@ -27,6 +27,7 @@ func (a *App) noteChatDrawn(r sdl.Rect) {
 // the crawl-follow offset the text is drawn with (chatcrawlscroll.go); rune lookups must measure from it.
 func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	raster := a.chatRaster()
 	pressed := c.mouseDown && !a.chatSelPrevDown
 	a.chatSelPrevDown = c.mouseDown
@@ -34,9 +35,9 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	if pressed {
 		if inText {
 			a.chatSelDragging = true
-			a.chatSelDownX, a.chatSelDownY = c.mouseX, c.mouseY
+			a.chatSelDownX, a.chatSelDownY = mx, my
 			if raster != nil { // anchor the range at the pressed boundary
-				a.chatSelA = raster.RuneAt(c.mouseX-textRect.X, c.mouseY-textRect.Y+scrollY)
+				a.chatSelA = raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 				a.chatSelB = a.chatSelA
 			}
 		} else {
@@ -46,9 +47,9 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	if a.chatSelDragging {
 		if c.mouseDown {
 			if raster != nil { // the held drag moves the range's head
-				a.chatSelB = raster.RuneAt(c.mouseX-textRect.X, c.mouseY-textRect.Y+scrollY)
+				a.chatSelB = raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 			}
-			if absInt(int(c.mouseX-a.chatSelDownX))+absInt(int(c.mouseY-a.chatSelDownY)) > 3 {
+			if absInt(int(mx-a.chatSelDownX))+absInt(int(my-a.chatSelDownY)) > 3 {
 				if !a.chatSelActive {
 					a.chatSelActive = true // moved enough → a selection, not a click
 					a.logSelActive = false // …and it owns the highlight now
@@ -72,7 +73,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			a.chatSelA, a.chatSelB = 0, len(runes)
 			c.tripleClick = false
 		} else {
-			idx := raster.RuneAt(c.mouseX-textRect.X, c.mouseY-textRect.Y+scrollY)
+			idx := raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 			a.chatSelA, a.chatSelB = wordBoundsAt(runes, idx)
 			c.dblClick = false
 		}

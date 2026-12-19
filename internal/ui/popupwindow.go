@@ -504,7 +504,7 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 	if p.systemDrags {
 		return
 	}
-	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
+	if *pressed && c.MouseIn(handle) {
 		*pressed = false
 		p.isMoving = true
 		pct := int32(a.UIScale())

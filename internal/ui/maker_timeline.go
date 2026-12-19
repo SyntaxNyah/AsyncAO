@@ -132,6 +132,7 @@ func (a *App) makerTLGapAt(mx, stripX int32) int {
 // drawMakerTimeline paints the strip and handles its clicks; press is this frame's press edge.
 func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	c := a.ctx
+	mx, _ := c.Mouse()
 	evs := a.makerScene.Events
 	c.Label(x, y, "Timeline — width ∝ pacing · click selects · drag a block reorders · ⟦ ⟧ crop · drag the lane below to SCRUB", ColTextDim)
 	ty := y + 18
@@ -197,7 +198,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			c.Fill(sdl.Rect{X: px - 3, Y: lane.Y + lane.H/2 - 3, W: 6, H: 6}, ColAccent)
 		}
 	}
-	if press && pointIn(c.mouseX, c.mouseY, lane) {
+	if press && c.MouseIn(lane) {
 		a.makerScrub = true
 	}
 	if a.makerScrub {
@@ -206,9 +207,9 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			c.clicked = false // a finished scrub isn't a click
 		} else {
 			c.dragID = makerScrubDragID // own the pointer while sweeping
-			seg := a.makerTLSegAt(c.mouseX, x)
+			seg := a.makerTLSegAt(mx, x)
 			if seg < 0 { // past the ends → clamp
-				if c.mouseX <= x {
+				if mx <= x {
 					seg = 0
 				} else {
 					seg = len(evs) - 1
@@ -216,9 +217,9 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			}
 			a.makerSel = seg
 			switch { // edge auto-scroll, same feel as the reorder drag
-			case c.mouseX < x+makerTLEdgePx:
+			case mx < x+makerTLEdgePx:
 				a.makerTLScroll -= makerTLWheelPx
-			case c.mouseX > x+w-makerTLEdgePx:
+			case mx > x+w-makerTLEdgePx:
 				a.makerTLScroll += makerTLWheelPx
 			}
 			a.makerTLScroll = value.Clamp(a.makerTLScroll, 0, scrollMax)
@@ -236,15 +237,15 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	// Interaction: grab a crop handle on the press edge, else select the clicked block and arm it for a reorder drag.
 	if press {
 		switch {
-		case pointIn(c.mouseX, c.mouseY, inH):
+		case c.MouseIn(inH):
 			a.makerDragHandle = 1
-		case pointIn(c.mouseX, c.mouseY, outH):
+		case c.MouseIn(outH):
 			a.makerDragHandle = 2
-		case pointIn(c.mouseX, c.mouseY, track):
-			if seg := a.makerTLSegAt(c.mouseX, x); seg >= 0 {
+		case c.MouseIn(track):
+			if seg := a.makerTLSegAt(mx, x); seg >= 0 {
 				a.makerSel = seg     // select immediately (feedback)
 				a.makerDragSeg = seg // arm a potential reorder drag
-				a.makerDragX = c.mouseX
+				a.makerDragX = mx
 				a.makerDragMoved = false
 			}
 		}
@@ -253,9 +254,9 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 		a.makerDragHandle = 0
 	}
 	if a.makerDragHandle != 0 && c.mouseDown {
-		seg := a.makerTLSegAt(c.mouseX, x)
+		seg := a.makerTLSegAt(mx, x)
 		if seg < 0 { // dragged past an end → clamp to it
-			if c.mouseX <= x {
+			if mx <= x {
 				seg = 0
 			} else {
 				seg = len(evs) - 1
@@ -277,19 +278,19 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	// Reorder drag: once the armed press travels past a small threshold it is a drag, not a click. A caret marks the
 	// drop gap, an edge nudge auto-scrolls, and release commits the move.
 	if a.makerDragSeg >= 0 && c.mouseDown {
-		if !a.makerDragMoved && abs32(c.mouseX-a.makerDragX) > makerDragThreshPx {
+		if !a.makerDragMoved && abs32(mx-a.makerDragX) > makerDragThreshPx {
 			a.makerDragMoved = true
 		}
 		if a.makerDragMoved {
 			c.dragID = makerSegDragID // claim the drag so editor sliders/scrollbars can't grab as it drifts up
 			switch {                  // edge auto-scroll
-			case c.mouseX < x+makerTLEdgePx:
+			case mx < x+makerTLEdgePx:
 				a.makerTLScroll -= makerTLWheelPx
-			case c.mouseX > x+w-makerTLEdgePx:
+			case mx > x+w-makerTLEdgePx:
 				a.makerTLScroll += makerTLWheelPx
 			}
 			a.makerTLScroll = value.Clamp(a.makerTLScroll, 0, scrollMax)
-			g := a.makerTLGapAt(c.mouseX, x)
+			g := a.makerTLGapAt(mx, x)
 			var caretRel int32
 			switch {
 			case g <= 0:
@@ -306,7 +307,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	}
 	if a.makerDragSeg >= 0 && !c.mouseDown { // release
 		if a.makerDragMoved {
-			g := a.makerTLGapAt(c.mouseX, x)
+			g := a.makerTLGapAt(mx, x)
 			dst := g
 			if dst > a.makerDragSeg { // removing the source shifts a later target left one
 				dst--

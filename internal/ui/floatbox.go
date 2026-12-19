@@ -379,7 +379,7 @@ func (a *App) boxFencesPointer(w, h int32) bool {
 	}
 	// An open dropdown's list paints above the panels and resolves clicks with raw pointIn, so with the cursor over it
 	// the courtroom pass must not run pointer-blind, or the list's rows go dead.
-	if a.ctx.ddOpen != "" && pointIn(a.ctx.mouseX, a.ctx.mouseY, a.ctx.ddOpenList) {
+	if a.ctx.ddOpen != "" && a.ctx.MouseIn(a.ctx.ddOpenList) {
 		return false
 	}
 	// The sprite preview fences during its gesture, because blanking mouseDown ends a log drag-selection underneath;
@@ -394,18 +394,19 @@ func (a *App) boxFencesPointer(w, h int32) bool {
 // handleExtrasDrag moves the main box by its title bar; pressed is zeroed when this handle grabs it, one press one box.
 func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	wasDragging := a.extrasDragging
-	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
+	if *pressed && c.MouseIn(handle) {
 		*pressed = false
 		r := a.extrasBoxRect(w, h)
 		a.extrasDragging = true
-		a.extrasGrabDX, a.extrasGrabDY = c.mouseX-r.X, c.mouseY-r.Y
+		a.extrasGrabDX, a.extrasGrabDY = mx-r.X, my-r.Y
 	}
 	if !c.mouseDown {
 		a.extrasDragging = false
 	}
 	if a.extrasDragging {
-		a.extrasBoxX, a.extrasBoxY = c.mouseX-a.extrasGrabDX, c.mouseY-a.extrasGrabDY
+		a.extrasBoxX, a.extrasBoxY = mx-a.extrasGrabDX, my-a.extrasGrabDY
 		a.extrasPlaced = true
 		// Piece-to-piece magnet, before the persist below so the snapped spot is saved; extrasBoxRect re-clamps it.
 		if !a.siblingMagnetOff() && len(a.panelMagnetRects) > 0 {
@@ -421,19 +422,20 @@ func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 // handleDetachedDrag moves the i-th torn-off box by its title bar, sharing the press edge and the single grab offset.
 func (a *App) handleDetachedDrag(i int, handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	wasDragging := a.extrasDetachDragging && a.extrasDetachIdx == i // detect this box's drag-end frame
-	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
+	if *pressed && c.MouseIn(handle) {
 		*pressed = false
 		a.extrasDetachDragging = true
 		a.extrasDetachIdx = i
-		a.extrasGrabDX, a.extrasGrabDY = c.mouseX-a.extrasDetached[i].x, c.mouseY-a.extrasDetached[i].y
+		a.extrasGrabDX, a.extrasGrabDY = mx-a.extrasDetached[i].x, my-a.extrasDetached[i].y
 	}
 	if a.extrasDetachDragging && a.extrasDetachIdx == i {
 		if !c.mouseDown {
 			a.extrasDetachDragging = false
 		} else {
-			a.extrasDetached[i].x = c.mouseX - a.extrasGrabDX
-			a.extrasDetached[i].y = c.mouseY - a.extrasGrabDY
+			a.extrasDetached[i].x = mx - a.extrasGrabDX
+			a.extrasDetached[i].y = my - a.extrasGrabDY
 			// Magnet, before the drag-end persist: snap the clamped rect, write the top-left back to the raw fields.
 			if !a.siblingMagnetOff() && len(a.panelMagnetRects) > 0 {
 				r := a.detachedBoxRect(i, w, h)
@@ -520,17 +522,18 @@ func (a *App) reconstructTornWidgets(w, h int32) {
 // extrasTearDetect starts a tear-off when cell id is dragged past the threshold; on true the caller must stop the grid.
 func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 	c := a.ctx
-	if *pressed && pointIn(c.mouseX, c.mouseY, cell) {
+	mx, my := c.Mouse()
+	if *pressed && c.MouseIn(cell) {
 		*pressed = false
 		a.extrasPressing = true
 		a.extrasPressID = id
-		a.extrasPressX, a.extrasPressY = c.mouseX, c.mouseY
+		a.extrasPressX, a.extrasPressY = mx, my
 	}
 	if a.extrasPressing && a.extrasPressID == id && c.mouseDown &&
-		(absInt(int(c.mouseX-a.extrasPressX)) > int(extrasTearPx) ||
-			absInt(int(c.mouseY-a.extrasPressY)) > int(extrasTearPx)) {
+		(absInt(int(mx-a.extrasPressX)) > int(extrasTearPx) ||
+			absInt(int(my-a.extrasPressY)) > int(extrasTearPx)) {
 		a.extrasPressing = false
-		a.detachWidget(id, c.mouseX, c.mouseY)
+		a.detachWidget(id, mx, my)
 		return true
 	}
 	return false
@@ -810,20 +813,21 @@ func (g extrasGrid) cellRect(slot, scroll int32) sdl.Rect {
 // handleExtrasResize resizes the main box from its grip, pinning the top-left; extrasBoxRect clamps the result.
 func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	wasResizing := a.extrasResizing
-	if *pressed && pointIn(c.mouseX, c.mouseY, grip) {
+	if *pressed && c.MouseIn(grip) {
 		*pressed = false
 		a.extrasResizing = true
 		a.extrasBoxX, a.extrasBoxY = r.X, r.Y // pin the corner so resizing doesn't re-center
 		a.extrasPlaced = true
-		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-c.mouseX, (r.Y+r.H)-c.mouseY
+		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
 	if !c.mouseDown {
 		a.extrasResizing = false
 	}
 	if a.extrasResizing {
 		// Floor here: a size <= 0 would read as unset in extrasBoxRect.
-		nw, nh := (c.mouseX+a.extrasGrabDX)-r.X, (c.mouseY+a.extrasGrabDY)-r.Y
+		nw, nh := (mx+a.extrasGrabDX)-r.X, (my+a.extrasGrabDY)-r.Y
 		if nw < extrasMinW {
 			nw = extrasMinW
 		}
@@ -853,19 +857,20 @@ func (a *App) drawResizeGrip(grip sdl.Rect) {
 // handleDetachedResize resizes the i-th torn-off box from its grip, pinning the top-left; saved on the end frame.
 func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	wasResizing := a.extrasDetachResizing && a.extrasDetachIdx == i // detect this box's resize-end frame
-	if *pressed && pointIn(c.mouseX, c.mouseY, grip) {
+	if *pressed && c.MouseIn(grip) {
 		*pressed = false
 		a.extrasDetachResizing = true
 		a.extrasDetachIdx = i
 		a.extrasDetached[i].x, a.extrasDetached[i].y = r.X, r.Y // pin the corner
-		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-c.mouseX, (r.Y+r.H)-c.mouseY
+		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
 	if a.extrasDetachResizing && a.extrasDetachIdx == i {
 		if !c.mouseDown {
 			a.extrasDetachResizing = false
 		} else {
-			nw, nh := (c.mouseX+a.extrasGrabDX)-r.X, (c.mouseY+a.extrasGrabDY)-r.Y
+			nw, nh := (mx+a.extrasGrabDX)-r.X, (my+a.extrasGrabDY)-r.Y
 			if nw < detachedMinW {
 				nw = detachedMinW
 			}

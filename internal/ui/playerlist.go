@@ -323,6 +323,7 @@ var joinFlashColor = sdl.Color{R: 240, G: 200, B: 90, A: 255}
 
 func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet map[string]bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	p := &a.rosterView()[idx]
 	isSpec := strings.EqualFold(p.name, "Spectator")
 	isMe := myUID != "" && p.uid == myUID
@@ -373,7 +374,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 		}
 		c.Tooltip(mb, "Actions for this player (Message, Pair, Copy, Ignore…) — right-clicking the row works too")
 		if c.rightClicked && c.hovering(row) {
-			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: c.mouseX, Y: c.mouseY})
+			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: mx, Y: my})
 			c.rightClicked = false
 		}
 	}

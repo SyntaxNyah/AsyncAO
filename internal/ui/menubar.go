@@ -751,7 +751,7 @@ func (a *App) otherModalFenceHeld() bool {
 // menuBarInput resolves the bar's own interaction, with raw pointIn because the modal state blanks hovering().
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
-	mx, my := c.mouseX, c.mouseY
+	mx, my := c.Mouse()
 	title := a.menuBarTitleAt(mx, my)
 	open := menuBarIndexOf(a.menuOpen)
 
@@ -872,7 +872,7 @@ func (a *App) drawMenuPanes() {
 // menuBarHot is the hover rule for titles and rows. It reads phase 1's state: highlighting under a cursor whose click
 // the bar refused advertises a control that isn't there.
 func (a *App) menuBarHot(r sdl.Rect) bool {
-	return a.menuBar.live && !a.menuBar.inert && pointIn(a.ctx.mouseX, a.ctx.mouseY, r)
+	return a.menuBar.live && !a.menuBar.inert && a.ctx.MouseIn(r)
 }
 
 // menuBarTextY is the y offset that vertically centres the chrome font in a row of the given height.

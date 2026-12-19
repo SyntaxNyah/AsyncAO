@@ -187,8 +187,9 @@ func (a *App) controlPinnedClient() {
 // clientControlClick requests a control swap on a click, deferred so the session never changes mid-render.
 func (a *App) clientControlClick(view sdl.Rect) {
 	c := a.ctx
-	if c.clicked && !a.clientPanning && pointIn(c.mouseX, c.mouseY, view) &&
-		absInt(int(c.mouseX-c.downX))+absInt(int(c.mouseY-c.downY)) <= clientClickSlop {
+	mx, my := c.Mouse()
+	if c.clicked && !a.clientPanning && c.MouseIn(view) &&
+		absInt(int(mx-c.downX))+absInt(int(my-c.downY)) <= clientClickSlop {
 		a.pendingControlSwap = true
 	}
 }
@@ -363,10 +364,11 @@ func (a *App) clientViewSrc() sdl.Rect {
 // handleClientZoomPan applies wheel zoom at the cursor, drag pan and double-click reset over the full view.
 func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if a.clientZoom < clientZoomMin {
 		a.clientZoom = clientZoomMin
 	}
-	hover := pointIn(c.mouseX, c.mouseY, view)
+	hover := c.MouseIn(view)
 	if hover && c.wheelY != 0 { // zoom around the cursor
 		old := a.clientZoom
 		nz := old * clientZoomStep
@@ -376,8 +378,8 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 		nz = value.Clamp(nz, clientZoomMin, clientZoomMax)
 		if nz != old {
 			src := a.clientViewSrc()
-			fx := float64(c.mouseX-view.X) / float64(view.W)
-			fy := float64(c.mouseY-view.Y) / float64(view.H)
+			fx := float64(mx-view.X) / float64(view.W)
+			fy := float64(my-view.Y) / float64(view.H)
 			texX := float64(src.X) + fx*float64(src.W) // texture point under the cursor
 			texY := float64(src.Y) + fy*float64(src.H)
 			tw, th := float64(a.clientTexW), float64(a.clientTexH)
@@ -393,7 +395,7 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 		if *pressed && hover {
 			*pressed = false
 			a.clientPanning = true
-			a.clientPanGrabX, a.clientPanGrabY = c.mouseX, c.mouseY
+			a.clientPanGrabX, a.clientPanGrabY = mx, my
 			a.clientPanBaseX, a.clientPanBaseY = a.clientPanX, a.clientPanY
 		}
 		if !c.mouseDown {
@@ -402,8 +404,8 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 		if a.clientPanning {
 			tw, th := float64(a.clientTexW), float64(a.clientTexH)
 			sw, sh := tw/a.clientZoom, th/a.clientZoom
-			a.clientPanX = a.clientPanBaseX - float64(c.mouseX-a.clientPanGrabX)/float64(view.W)*sw/tw
-			a.clientPanY = a.clientPanBaseY - float64(c.mouseY-a.clientPanGrabY)/float64(view.H)*sh/th
+			a.clientPanX = a.clientPanBaseX - float64(mx-a.clientPanGrabX)/float64(view.W)*sw/tw
+			a.clientPanY = a.clientPanBaseY - float64(my-a.clientPanGrabY)/float64(view.H)*sh/th
 			a.clampClientPan()
 		}
 	} else {
@@ -465,11 +467,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	savedPane := a.pane
 	savedVP := a.d.Viewport
 	savedScreen := a.screen // view-only pass must not change the primary's screen…
-	// …tooltip. c.tipAnchor needs no save: the mouse is parked off-screen and only Tooltip's hover check writes it.
-	// If anything ever writes tipText outside that check, save tipAnchor with it.
-	savedTip := c.tipText
-	savedSeqLen := len(c.fieldSeq)
-	in := a.snapshotInput() // …focus order, or handle any input
+	in := c.SuspendInput()  // …tooltip, focus order, or handle any input
 
 	a.passState = a.splitTab.state // promotes the pinned tab's sess, room, draft and emote state for this pass
 	a.pane = a.splitPane
@@ -483,64 +481,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	a.pane = savedPane
 	a.d.Viewport = savedVP
 	a.screen = savedScreen
-	c.tipText = savedTip
-	if len(c.fieldSeq) > savedSeqLen {
-		c.fieldSeq = c.fieldSeq[:savedSeqLen] // drop the pinned client's field ids from Tab-cycle
-	}
-	a.restoreInput(in)
-}
-
-// ctxInput holds the per-frame Ctx input fields, cleared for the view-only pass with the mouse parked off-screen.
-type ctxInput struct {
-	mouseX, mouseY, downX, downY, wheelY      int32
-	clicked, dblClick, tripleClick            bool
-	rightClicked                              bool
-	mouseDown, middleHeld                     bool
-	backspace, enter, tabPressed, escPressed  bool
-	keyPressed, hotkey                        sdl.Keycode
-	typed, pasted, pastedRaw, dropped, dragID string
-	copyReq, cutReq, selectAll, wheelTaken    bool
-	undoReq, redoReq                          bool
-	wordBack                                  bool
-}
-
-func (a *App) snapshotInput() ctxInput {
-	c := a.ctx
-	in := ctxInput{
-		mouseX: c.mouseX, mouseY: c.mouseY, downX: c.downX, downY: c.downY, wheelY: c.wheelY,
-		clicked: c.clicked, dblClick: c.dblClick, tripleClick: c.tripleClick, rightClicked: c.rightClicked,
-		mouseDown: c.mouseDown, middleHeld: c.middleHeld,
-		backspace: c.backspace, enter: c.enter, tabPressed: c.tabPressed, escPressed: c.escPressed,
-		keyPressed: c.keyPressed, hotkey: c.hotkey,
-		typed: c.typed, pasted: c.pasted, pastedRaw: c.pastedRaw, dropped: c.dropped, dragID: c.dragID,
-		copyReq: c.copyReq, cutReq: c.cutReq, selectAll: c.selectAll, wheelTaken: c.wheelTaken,
-		undoReq: c.undoReq, redoReq: c.redoReq,
-		wordBack: c.wordBack,
-	}
-	c.mouseX, c.mouseY = -30000, -30000 // park off-screen: every hovering()/pointIn is false
-	c.downX, c.downY, c.wheelY = -30000, -30000, 0
-	c.clicked, c.dblClick, c.tripleClick, c.rightClicked = false, false, false, false
-	c.mouseDown, c.middleHeld = false, false
-	c.backspace, c.enter, c.tabPressed, c.escPressed = false, false, false, false
-	c.keyPressed, c.hotkey = 0, 0
-	c.typed, c.pasted, c.pastedRaw, c.dropped, c.dragID = "", "", "", "", ""
-	c.copyReq, c.cutReq, c.selectAll, c.wheelTaken = false, false, false, false
-	c.undoReq, c.redoReq = false, false
-	c.wordBack = false
-	return in
-}
-
-func (a *App) restoreInput(in ctxInput) {
-	c := a.ctx
-	c.mouseX, c.mouseY, c.downX, c.downY, c.wheelY = in.mouseX, in.mouseY, in.downX, in.downY, in.wheelY
-	c.clicked, c.dblClick, c.tripleClick, c.rightClicked = in.clicked, in.dblClick, in.tripleClick, in.rightClicked
-	c.mouseDown, c.middleHeld = in.mouseDown, in.middleHeld
-	c.backspace, c.enter, c.tabPressed, c.escPressed = in.backspace, in.enter, in.tabPressed, in.escPressed
-	c.keyPressed, c.hotkey = in.keyPressed, in.hotkey
-	c.typed, c.pasted, c.pastedRaw, c.dropped, c.dragID = in.typed, in.pasted, in.pastedRaw, in.dropped, in.dragID
-	c.copyReq, c.cutReq, c.selectAll, c.wheelTaken = in.copyReq, in.cutReq, in.selectAll, in.wheelTaken
-	c.undoReq, c.redoReq = in.undoReq, in.redoReq
-	c.wordBack = in.wordBack
+	c.ResumeInput(in)
 }
 
 // drawSplitInput draws the pinned pane's IC field, which edits that tab's own icInput and sends through sendICSplit.

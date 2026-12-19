@@ -95,12 +95,13 @@ func resetTabLabelDrag() {
 // the drag threshold lifts it and moves it between slots, and a release without a drag is left for the button click.
 func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [tabLabelSegmentCount]tabLabelSegmentID) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if c.mouseDown && !c.prevMouseDown && !settings.tabLabelDragActive {
 		for pos, id := range order {
 			if c.hovering(rects[pos]) {
 				settings.tabLabelDragActive = true
 				settings.tabLabelDragID = id
-				settings.tabLabelDragStart = [2]int32{c.mouseX, c.mouseY}
+				settings.tabLabelDragStart = [2]int32{mx, my}
 				settings.tabLabelDragging = false
 				break
 			}
@@ -114,14 +115,14 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 		if cur < 0 {
 			return
 		}
-		target := dragSlotAt(rects[:], c.mouseX, cur)
+		target := dragSlotAt(rects[:], mx, cur)
 		if target != cur {
 			a.setTabLabelOrder(moveTabLabelSegment(order, cur, target))
 		}
 	}
 	if c.mouseDown {
 		if !settings.tabLabelDragging {
-			dx, dy := c.mouseX-settings.tabLabelDragStart[0], c.mouseY-settings.tabLabelDragStart[1]
+			dx, dy := mx-settings.tabLabelDragStart[0], my-settings.tabLabelDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
 				settings.tabLabelDragging = true
 			}

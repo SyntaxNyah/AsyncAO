@@ -55,6 +55,7 @@ const (
 
 func (a *App) drawCourtroom(w, h int32) {
 	c := a.ctx
+	_, my := c.Mouse()
 	// The registry is rebuilt from this frame's draws while editing, so a piece hidden mid-session stops showing
 	// handles.
 	if a.classicEdit {
@@ -150,7 +151,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	a.handleVpDivider(vp, w) // drag the right edge to resize (claims the press BEFORE zoom/sprite-drag)
 	// Camera input first; sprite drag only at 1×, because zoomed hit rects would be wrong.
 	chatBandH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
-	a.handleViewportZoom(vp, c.mouseY >= vp.Y+vp.H-chatBandH)
+	a.handleViewportZoom(vp, my >= vp.Y+vp.H-chatBandH)
 	if a.activeScreen().vpZoom <= 1 {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
@@ -303,6 +304,7 @@ func (a *App) drawCourtroomModals(w, h int32) bool {
 // sprite drag so a grab on the edge wins. Past the height clamp the edge stops tracking the mouse.
 func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	c := a.ctx
+	mx, _ := c.Mouse()
 	if !a.d.Prefs.Load().DragLayout || a.activeScreen().vpZoom > 1 || a.courtModalOpen() || a.viewportOverridden() { // off, zoomed, a blocking popup, or the stage has an editor size override (the divider would change the now-shadowed vpPct)
 		a.activeScreen().dragVpDivider = false
 		a.activeScreen().dividerPrevDwn = c.mouseDown
@@ -335,7 +337,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 		if a.d.Prefs.Load().ViewportExactW != 0 {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ViewportExactW = 0 })
 		}
-		pct := int(int64(c.mouseX-vp.X) * int64(DefaultScalePct) / int64(w))
+		pct := int(int64(mx-vp.X) * int64(DefaultScalePct) / int64(w))
 		pct = value.Clamp(pct, config.MinViewportPercent, config.MaxViewportPercent)
 		a.vpPct = pct
 	}
@@ -369,6 +371,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		return // opt-in (Settings → General); off by default so stray clicks can't nudge sprites
 	}
 	c := a.ctx
+	mx, my := c.Mouse()
 	sc := &a.activeState().room.Scene
 	pressed := c.mouseDown && !a.activeScreen().prevDown
 	a.activeScreen().prevDown = c.mouseDown
@@ -378,7 +381,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 
 	// Front-most first, matching render z-order; the chat box area belongs to the text.
 	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
-	inChatBox := c.mouseY >= vp.Y+vp.H-boxH
+	inChatBox := my >= vp.Y+vp.H-boxH
 	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
@@ -391,7 +394,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 					break // table full; never unbounded
 				}
 				a.activeScreen().dragName = strings.ToLower(layer.Name)
-				a.activeScreen().dragStart = [2]int32{c.mouseX, c.mouseY}
+				a.activeScreen().dragStart = [2]int32{mx, my}
 				a.activeScreen().dragBase = [2]int{layer.OffsetX, layer.OffsetY}
 				break
 			}
@@ -399,8 +402,8 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 
 	if a.activeScreen().dragName != "" && c.mouseDown && vp.W > 0 && vp.H > 0 {
-		dx := int(c.mouseX-a.activeScreen().dragStart[0]) * 100 / int(vp.W)
-		dy := int(c.mouseY-a.activeScreen().dragStart[1]) * 100 / int(vp.H)
+		dx := int(mx-a.activeScreen().dragStart[0]) * 100 / int(vp.W)
+		dy := int(my-a.activeScreen().dragStart[1]) * 100 / int(vp.H)
 		a.activeScreen().spriteOv[a.activeScreen().dragName] = [2]int{
 			clampOffset(a.activeScreen().dragBase[0] + dx),
 			clampOffset(a.activeScreen().dragBase[1] + dy),
@@ -589,11 +592,12 @@ func (a *App) drawQuitConfirm(w, h int32) {
 // handleSpriteHide opens the hide confirm on right-clicking a sprite, only at 1× zoom and not over the chatbox.
 func (a *App) handleSpriteHide(vp sdl.Rect) {
 	c := a.ctx
+	_, my := c.Mouse()
 	if !c.rightClicked || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
 		return // a blocking popup fences the stage
 	}
 	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
-	if !c.hovering(vp) || c.mouseY >= vp.Y+vp.H-boxH {
+	if !c.hovering(vp) || my >= vp.Y+vp.H-boxH {
 		return
 	}
 	sc := &a.activeState().room.Scene

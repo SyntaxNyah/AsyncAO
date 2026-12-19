@@ -289,6 +289,7 @@ func (a *App) wardField(id string, r sdl.Rect, value, placeholder string) (strin
 // drawWardrobePanel draws the whole Wardrobe, as a window over the courtroom or as the character select screen.
 func (a *App) drawWardrobePanel(w, h int32) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	ward := &a.ward
 	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemWardrobe, DefaultScalePct)))
 	ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
@@ -348,7 +349,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		if ward.dragKind == wardDragFolder {
 			label = a.wardrobeFolderName(ward.dragID)
 		}
-		g := sdl.Rect{X: c.mouseX + wardGhostOffX, Y: c.mouseY + wardGhostOffY, W: c.TextWidth(label) + 2*wardPanelPad + wardPanelPad, H: wardMenuRowH}
+		g := sdl.Rect{X: mx + wardGhostOffX, Y: my + wardGhostOffY, W: c.TextWidth(label) + 2*wardPanelPad + wardPanelPad, H: wardMenuRowH}
 		c.RoundRect(g, a.wardRad(wardRadRow), 1, wcInset, a.ward.accent)
 		c.Label(g.X+wardPanelPad, g.Y+(g.H-a.wardLineH())/2, label, a.ward.accent)
 	}

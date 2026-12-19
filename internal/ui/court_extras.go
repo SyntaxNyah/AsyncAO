@@ -1090,6 +1090,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 // (WheelIn is single-consumer and the list doesn't overlap the inspector), and rows are clipped to the viewport.
 func (a *App) drawEvidenceList(list sdl.Rect) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if a.activeScreen().evidIconSize == 0 {
 		a.activeScreen().evidIconSize = evidIconDefault
 	}
@@ -1127,7 +1128,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		}
 		if c.hovering(row) && c.rightClicked {
 			a.requestEvidenceSelection(i)
-			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, c.mouseX, c.mouseY
+			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
 	}
 	c.popClip(listClipPrev, listClipHad)
@@ -1140,6 +1141,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 // selection, context menu and demand behaviour as the list, and the name beneath each cell.
 func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	if a.activeScreen().evidIconSize == 0 {
 		a.activeScreen().evidIconSize = evidIconDefault
 	}
@@ -1193,7 +1195,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 		}
 		if c.hovering(rc) && c.rightClicked {
 			a.requestEvidenceSelection(i)
-			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, c.mouseX, c.mouseY
+			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
 	}
 	c.popClip(clipPrev, clipHad)

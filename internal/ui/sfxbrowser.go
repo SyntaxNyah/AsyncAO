@@ -107,7 +107,7 @@ func (a *App) drawSfxBrowser(w, h int32) {
 	bw, bh := sfxBrowserW, sfxBrowserH
 	panel := sdl.Rect{X: (w - bw) / 2, Y: (h - bh) / 2, W: bw, H: bh}
 	// A click on the dimmed backdrop closes; a click inside is handled by the widgets below.
-	if c.clicked && !pointIn(c.mouseX, c.mouseY, panel) {
+	if c.clicked && !c.MouseIn(panel) {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}

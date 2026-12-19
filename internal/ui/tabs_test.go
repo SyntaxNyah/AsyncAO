@@ -542,8 +542,8 @@ func BenchmarkClientInputSnapshot(b *testing.B) {
 	a := newTestApp(b, bareTestApp, &App{ctx: &Ctx{}})
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		in := a.snapshotInput()
-		a.restoreInput(in)
+		in := a.ctx.SuspendInput()
+		a.ctx.ResumeInput(in)
 	}
 }
 

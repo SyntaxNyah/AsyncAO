@@ -273,13 +273,14 @@ func (a *App) logPointAt(which int, listX, listY, scroll, lineH, mx, my int32) s
 // also fire). No-op when the cursor isn't in this log and nothing is selected.
 func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int32) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	n := a.logLineCount(which)
 	if a.logSelActive {
 		a.logSelFill = a.highlightFill() // cache once/frame; the per-line draw won't lock
 	}
-	inText := c.mouseX >= list.X && c.mouseX <= list.X+wrapW // exclude the scrollbar
+	inText := mx >= list.X && mx <= list.X+wrapW // exclude the scrollbar
 	if a.logSelPressed && n > 0 && c.hovering(list) && inText {
-		p := a.logPointAt(which, list.X, list.Y, scroll, lineH, c.mouseX, c.mouseY)
+		p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		a.logSelWhich = which
 		a.logSelAnchor, a.logSelHead = p, p
 		a.logSelActive = true
@@ -288,7 +289,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	}
 	if a.logSelDragging && a.logSelWhich == which {
 		if c.mouseDown {
-			a.logSelHead = a.logPointAt(which, list.X, list.Y, scroll, lineH, c.mouseX, c.mouseY)
+			a.logSelHead = a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		} else {
 			a.logSelDragging = false
 			if a.logSelAnchor.equal(a.logSelHead) {
@@ -339,7 +340,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 			}
 		}
 		if c.rightClicked { // no selection consumed it: copy the hovered line
-			li := a.logPointAt(which, list.X, list.Y, scroll, lineH, c.mouseX, c.mouseY).entry
+			li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 			if t := a.logLineText(which, li); t != "" {
 				_ = sdl.SetClipboardText(t)
 				a.warnLine = "Copied line to clipboard"
@@ -353,7 +354,8 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 // head at its end, so the highlight and copy paths treat it like a drag.
 func (a *App) selectLogLine(which int, list sdl.Rect, scroll, lineH int32) {
 	c := a.ctx
-	li := a.logPointAt(which, list.X, list.Y, scroll, lineH, c.mouseX, c.mouseY).entry
+	mx, my := c.Mouse()
+	li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 	a.logSelWhich = which
 	a.logSelAnchor = selPoint{entry: li, off: 0}
 	a.logSelHead = selPoint{entry: li, off: len([]rune(a.logLineText(which, li)))}
@@ -365,7 +367,8 @@ func (a *App) selectLogLine(which int, list sdl.Rect, scroll, lineH int32) {
 // boundary, within one wrapped display line. It shares wordBoundsAt with the text fields and chatbox.
 func (a *App) selectLogWord(which int, list sdl.Rect, scroll, lineH int32) {
 	c := a.ctx
-	p := a.logPointAt(which, list.X, list.Y, scroll, lineH, c.mouseX, c.mouseY)
+	mx, my := c.Mouse()
+	p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 	runes := []rune(a.logLineText(which, p.entry))
 	lo, hi := wordBoundsAt(runes, p.off)
 	if hi <= lo {

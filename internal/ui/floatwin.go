@@ -86,15 +86,16 @@ func (fw *floatWin) snapToEdges() {
 // floatWinDrag moves a window by its handle; pressed is zeroed when grabbed, so one press moves one window.
 func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
 		return
 	}
-	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
+	if *pressed && c.MouseIn(handle) {
 		*pressed = false
 		fw.dragging = true
-		fw.grabDX, fw.grabDY = c.mouseX-handle.X, c.mouseY-handle.Y
+		fw.grabDX, fw.grabDY = mx-handle.X, my-handle.Y
 	}
 	if !c.mouseDown {
 		if fw.dragging && fw.lastWinW > 0 && fw.lastWinH > 0 {
@@ -107,7 +108,7 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 		fw.dragging = false
 	}
 	if fw.dragging {
-		fw.x, fw.y = c.mouseX-fw.grabDX, c.mouseY-fw.grabDY
+		fw.x, fw.y = mx-fw.grabDX, my-fw.grabDY
 		fw.snapToEdges() // #21: snap to screen edges / centre while dragging
 		if !a.siblingMagnetOff() {
 			a.snapToSiblings(fw) // M3: additive piece-to-piece magnet (Shift or the Magnet chip bypasses)
@@ -120,17 +121,18 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 // default".
 func (a *App) floatWinResize(fw *floatWin, grip, r sdl.Rect, minW, minH int32, pressed *bool) {
 	c := a.ctx
-	if *pressed && pointIn(c.mouseX, c.mouseY, grip) {
+	mx, my := c.Mouse()
+	if *pressed && c.MouseIn(grip) {
 		*pressed = false
 		fw.resizing = true
 		fw.x, fw.y, fw.placed = r.X, r.Y, true // pin the corner so resizing doesn't re-center
-		fw.grabDX, fw.grabDY = (r.X+r.W)-c.mouseX, (r.Y+r.H)-c.mouseY
+		fw.grabDX, fw.grabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
 	if !c.mouseDown {
 		fw.resizing = false
 	}
 	if fw.resizing {
-		nw, nh := (c.mouseX+fw.grabDX)-r.X, (c.mouseY+fw.grabDY)-r.Y
+		nw, nh := (mx+fw.grabDX)-r.X, (my+fw.grabDY)-r.Y
 		if nw < minW {
 			nw = minW
 		}

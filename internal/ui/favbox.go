@@ -133,22 +133,23 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 // handleFavBoxDrag moves the box by its title bar, like handleExtrasDrag; the shared press edge is zeroed on grab.
 func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
 		return
 	}
-	if *pressed && pointIn(c.mouseX, c.mouseY, handle) {
+	if *pressed && c.MouseIn(handle) {
 		*pressed = false
 		r := a.favBoxRect(w, h)
 		a.activeScreen().favBoxDragging = true
-		a.activeScreen().favBoxGrabDX, a.activeScreen().favBoxGrabDY = c.mouseX-r.X, c.mouseY-r.Y
+		a.activeScreen().favBoxGrabDX, a.activeScreen().favBoxGrabDY = mx-r.X, my-r.Y
 	}
 	if !c.mouseDown {
 		a.activeScreen().favBoxDragging = false
 	}
 	if a.activeScreen().favBoxDragging {
-		a.activeScreen().favBoxX, a.activeScreen().favBoxY = c.mouseX-a.activeScreen().favBoxGrabDX, c.mouseY-a.activeScreen().favBoxGrabDY
+		a.activeScreen().favBoxX, a.activeScreen().favBoxY = mx-a.activeScreen().favBoxGrabDX, my-a.activeScreen().favBoxGrabDY
 		a.activeScreen().favBoxPlaced = true
 		if !a.siblingMagnetOff() && len(a.panelMagnetRects) > 0 { // M3: piece-to-piece magnet
 			r := a.favBoxRect(w, h)

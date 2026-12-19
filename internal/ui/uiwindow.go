@@ -52,9 +52,11 @@ func (c *Ctx) SetOrigin(x, y int32) { c.originX, c.originY = x, y }
 // PressInWindow is where the button went down, measured from the window's corner.
 func (c *Ctx) PressInWindow() (x, y int32) { return c.downX - c.originX, c.downY - c.originY }
 
-// MousePos returns this frame's logical cursor position, the coordinates every widget's hit-testing uses; exported so a
-// caller outside this package can observe the shared cursor state.
-func (c *Ctx) MousePos() (x, y int32) { return c.mouseX, c.mouseY }
+// Mouse is this frame's pointer position in the logical coordinates every hit test uses.
+func (c *Ctx) Mouse() (x, y int32) { return c.mouseX, c.mouseY }
+
+// MouseIn reports the pointer inside r, ignoring clips and open modals; hovering is the check that honours them.
+func (c *Ctx) MouseIn(r sdl.Rect) bool { return pointIn(c.mouseX, c.mouseY, r) }
 
 // WindowFocused reports whether the window has input focus and isn't minimised, to gate desktop toasts to when you're
 // tabbed away. A nil window (headless) reads as focused so tests never toast. Render thread only.

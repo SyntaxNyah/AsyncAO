@@ -196,7 +196,7 @@ func (a *App) drawTornTabsWhileEditing(w, h int32) {
 	a.updateFloatOrder()
 	if c.clicked {
 		for _, id := range slices.Backward(a.floatZ) {
-			if id.layer == floatTornTab && pointIn(c.mouseX, c.mouseY, a.floatRect(id, w, h)) {
+			if id.layer == floatTornTab && c.MouseIn(a.floatRect(id, w, h)) {
 				a.raiseFloat(id)
 				break
 			}
@@ -251,7 +251,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	trayStrip := sdl.Rect{X: 0, Y: trayY - 4, W: w, H: 40}
 	c.Fill(trayStrip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
 	c.Label(pad, trayY-2, "Pop a tab out into its own movable panel (click again to redock):", ColTierYellow)
-	overTray := pointIn(c.mouseX, c.mouseY, trayStrip)
+	overTray := c.MouseIn(trayStrip)
 	tx := int32(pad)
 	for i := range tornTabTable {
 		t := tornTabTable[i]
@@ -262,13 +262,13 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		switch {
 		case torn:
 			bg = ColAccent // already out → highlighted
-		case pointIn(c.mouseX, c.mouseY, chip):
+		case c.MouseIn(chip):
 			bg = ColPanelHi
 		}
 		c.Fill(chip, bg)
 		c.Border(chip, ColAccent)
 		c.LabelClipped(chip.X+6, chip.Y+3, chip.W-12, t.title, ColText)
-		if c.clicked && pointIn(c.mouseX, c.mouseY, chip) {
+		if c.clicked && c.MouseIn(chip) {
 			if torn {
 				a.clearClassicSlot(t.key) // redock
 			} else {
@@ -290,14 +290,14 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		bg := ColPanel
 		if inTab {
 			bg = ColAccent
-		} else if pointIn(c.mouseX, c.mouseY, ooChip) {
+		} else if c.MouseIn(ooChip) {
 			bg = ColPanelHi
 		}
 		c.Fill(ooChip, bg)
 		c.Border(ooChip, ColTierYellow)
 		c.LabelClipped(ooChip.X+6, ooChip.Y+3, ooChip.W-12, label, ColText)
 		c.Tooltip(ooChip, "OOC chat: its own box (new) or back as a tab in the log panel (the old way)")
-		if c.clicked && pointIn(c.mouseX, c.mouseY, ooChip) {
+		if c.clicked && c.MouseIn(ooChip) {
 			a.d.Prefs.Update(func(
 				sn *config.
 					Settings) {
@@ -321,14 +321,14 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	bg := ColPanel
 	if gcPlaced {
 		bg = ColAccent // has a home → highlighted
-	} else if pointIn(c.mouseX, c.mouseY, gcChip) {
+	} else if c.MouseIn(gcChip) {
 		bg = ColPanelHi
 	}
 	c.Fill(gcChip, bg)
 	c.Border(gcChip, ColAccent)
 	c.LabelClipped(gcChip.X+6, gcChip.Y+3, gcChip.W-12, gcLabel, ColText)
 	c.Tooltip(gcChip, "Give the Group Chat / DMs panel a fixed home here (then drag it). Open it with Extras → Group Chat.")
-	if c.clicked && pointIn(c.mouseX, c.mouseY, gcChip) {
+	if c.clicked && c.MouseIn(gcChip) {
 		if gcPlaced {
 			a.clearClassicSlot(slotMessages)
 		} else {

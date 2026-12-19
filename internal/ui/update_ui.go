@@ -277,7 +277,7 @@ func (a *App) handleUpdateInput(w, h int32) {
 	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
 	// Consume the wheel so the list behind the scrim doesn't also scroll; WheelIn is hovering()-based and fenced.
-	if c.wheelY != 0 && pointIn(c.mouseX, c.mouseY, notes) {
+	if c.wheelY != 0 && c.MouseIn(notes) {
 		a.updateScroll -= c.wheelY * scrollStepPx
 		if a.updateScroll < 0 {
 			a.updateScroll = 0
@@ -290,15 +290,15 @@ func (a *App) handleUpdateInput(w, h int32) {
 		return
 	}
 	switch {
-	case pointIn(c.mouseX, c.mouseY, getBtn):
+	case c.MouseIn(getBtn):
 		if a.updateStaged {
 			a.requestRelaunch() // "Restart to apply": relaunch into the new binary
 		} else if !a.updateBusy {
 			a.startSelfUpdate() // download, verify, staged swap (or degrade)
 		}
-	case pointIn(c.mouseX, c.mouseY, laterBtn):
+	case c.MouseIn(laterBtn):
 		a.updateShow = false
-	case !pointIn(c.mouseX, c.mouseY, panel):
+	case !c.MouseIn(panel):
 		a.updateShow = false // click off the panel dismisses
 	}
 	c.clicked = false // the modal owns this frame's click
@@ -422,7 +422,7 @@ func (a *App) updateNotesBlocks() []markdownBlock {
 func (a *App) drawUpdateButton(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := ColPanelHi
-	if pointIn(c.mouseX, c.mouseY, r) {
+	if c.MouseIn(r) {
 		bg = ColAccent
 	}
 	c.Fill(r, bg)

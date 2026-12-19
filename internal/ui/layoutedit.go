@@ -255,6 +255,7 @@ func pointIn(x, y int32, r sdl.Rect) bool {
 // drawLayoutEditor paints the overlay and owns every interaction; called last from the themed courtroom draw.
 func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	themeName, _ := a.d.Prefs.Load().Theme()
 	if themeName == "" || lay.scaleX <= 0 || lay.scaleY <= 0 {
 		a.stopLayoutEdit()
@@ -298,11 +299,11 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.hotkey, never c.keyPressed.
 
-	if c.escPressed || (c.clicked && pointIn(c.mouseX, c.mouseY, doneBtn)) {
+	if c.escPressed || (c.clicked && c.MouseIn(doneBtn)) {
 		a.stopLayoutEdit()
 		return
 	}
-	if c.clicked && pointIn(c.mouseX, c.mouseY, resetBtn) {
+	if c.clicked && c.MouseIn(resetBtn) {
 		a.pushLayoutUndo()
 		a.d.Prefs.ClearThemeRectOverride(themeName, "")
 		// Reset all clears tilt overrides too, as the classic editor does.
@@ -315,13 +316,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		return
 	}
 
-	if c.clicked && pointIn(c.mouseX, c.mouseY, snapBtn) {
+	if c.clicked && c.MouseIn(snapBtn) {
 		a.layoutSnap = !a.layoutSnap
 	}
-	if c.clicked && pointIn(c.mouseX, c.mouseY, magnetBtn) {
+	if c.clicked && c.MouseIn(magnetBtn) {
 		a.layoutMagnetOff = !a.layoutMagnetOff // persistent sibling-magnet toggle (session-only, like Snap)
 	}
-	if c.clicked && a.hasLayoutProfiles() && pointIn(c.mouseX, c.mouseY, profileBtn) {
+	if c.clicked && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
 		a.cycleLayoutProfile() // apply the next saved full-state profile (applyProfile)
 	}
 
@@ -336,7 +337,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Boxes under the cursor, smallest first; Tab cycles them, so a big box under a small one is reachable.
 	var stack []string
 	for _, k := range keys {
-		if pointIn(c.mouseX, c.mouseY, lay.r[k]) {
+		if c.MouseIn(lay.r[k]) {
 			stack = append(stack, k)
 		}
 	}
@@ -378,12 +379,12 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// can't block it; otherwise move the armed box.
 	// Design keys only: this overlay edits prefs and can't persist an element edit, and elements would need a priority
 	// of their own (editorProbe).
-	if pressed && a.editDrag == 0 && c.mouseY > layoutBannerH && !overToolbox {
+	if pressed && a.editDrag == 0 && my > layoutBannerH && !overToolbox {
 		resizeKey, resizeEdges := "", uint8(0)
 		var gripArea int64 = -1
 		for _, k := range keys {
 			r := lay.r[k]
-			e := handleGripAt(r, resizeEdgesFor(designTarget(k)), c.mouseX, c.mouseY)
+			e := handleGripAt(r, resizeEdgesFor(designTarget(k)), mx, my)
 			if e == 0 {
 				continue
 			}
@@ -400,7 +401,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 			editKey = hoverKey
 		}
 		if a.editDrag != 0 {
-			a.editStart = [2]int32{c.mouseX, c.mouseY}
+			a.editStart = [2]int32{mx, my}
 			a.editBase = a.editBaseFor(editKey, lay)
 			a.pushLayoutUndo() // snapshot before the move/resize (popped at release if it was a no-op)
 		}
@@ -422,10 +423,10 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// nothing rounds.
 	if a.editDrag != 0 && c.mouseDown && editKey != "" {
 		screenDrag := editKey == themeTabBarKey
-		dx, dy := int(c.mouseX-a.editStart[0]), int(c.mouseY-a.editStart[1])
+		dx, dy := int(mx-a.editStart[0]), int(my-a.editStart[1])
 		if !screenDrag {
-			dx = int(float64(c.mouseX-a.editStart[0]) / lay.scaleX)
-			dy = int(float64(c.mouseY-a.editStart[1]) / lay.scaleY)
+			dx = int(float64(mx-a.editStart[0]) / lay.scaleX)
+			dy = int(float64(my-a.editStart[1]) / lay.scaleY)
 		}
 		r := a.editBase
 		if a.editDrag == 1 {
@@ -660,7 +661,7 @@ func clampTabStripScreen(r theme.Rect, lay *themeLayoutCache, w, h int32) theme.
 func (a *App) rawChip(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := ColPanel
-	if pointIn(c.mouseX, c.mouseY, r) {
+	if c.MouseIn(r) {
 		bg = ColPanelHi
 	}
 	c.Fill(r, bg)

@@ -309,6 +309,7 @@ func (p *previewBox) fenceSpritePreview() {
 func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	a := p.owner
 	c := a.ctx
+	mx, my := c.Mouse()
 	if p.previewInOwnWindow() && a.drawnPopup == nil { // its own window draws it (popupwindow.go)
 		p.previewOutName, p.previewFrameRect = name, sdl.Rect{}
 		return
@@ -369,8 +370,8 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 		if zh < 1 {
 			zh = 1
 		}
-		relX := value.Clamp(float64(c.mouseX-dst.X)/float64(dst.W), 0, 1)
-		relY := value.Clamp(float64(c.mouseY-dst.Y)/float64(dst.H), 0, 1)
+		relX := value.Clamp(float64(mx-dst.X)/float64(dst.W), 0, 1)
+		relY := value.Clamp(float64(my-dst.Y)/float64(dst.H), 0, 1)
 		src := sdl.Rect{X: value.Clamp(int32(relX*float64(page.W))-zw/2, 0, page.W-zw), Y: value.Clamp(int32(relY*float64(page.H))-zh/2, 0, page.H-zh), W: zw, H: zh}
 		p.view.draw(c, env, page, dst, spriteStyle{src: &src, animated: true})
 	} else {
@@ -415,6 +416,7 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 func (p *previewBox) handlePreviewInput() {
 	a := p.owner
 	c := a.ctx
+	mx, my := c.Mouse()
 	// Clear before any early return, so a pass that publishes nothing can't replay a courtroom frame's stale mark into
 	// pushOverlayOwner.
 	p.previewFence = previewFenceLatch{}
@@ -461,7 +463,7 @@ func (p *previewBox) handlePreviewInput() {
 	}
 	if c.mouseDown && !p.previewResize && !p.previewDrag && c.hovering(grip) {
 		p.previewResize = true
-		p.previewResizeFrom = c.mouseY
+		p.previewResizeFrom = my
 		p.previewResizeBase = p.previewUserH
 		if p.previewResizeBase == 0 {
 			p.previewResizeBase = int32(a.d.Prefs.Load().PreviewHeightPx())
@@ -469,7 +471,7 @@ func (p *previewBox) handlePreviewInput() {
 	}
 	if p.previewResize {
 		if c.mouseDown {
-			p.previewUserH = value.Clamp(p.previewResizeBase+(c.mouseY-p.previewResizeFrom), previewMinH, previewMaxH)
+			p.previewUserH = value.Clamp(p.previewResizeBase+(my-p.previewResizeFrom), previewMinH, previewMaxH)
 		} else {
 			p.previewResize = false
 			c.clicked = false // a finished resize isn't a dismiss/selection
@@ -486,12 +488,12 @@ func (p *previewBox) handlePreviewInput() {
 	if c.mouseDown && !p.previewDrag && c.hovering(body) && !c.hovering(detachB) && !c.hovering(pinB) && !c.hovering(closeB) {
 		p.previewDrag = true
 		p.previewDragMoved = false
-		p.previewDragStart = [2]int32{c.mouseX, c.mouseY}
+		p.previewDragStart = [2]int32{mx, my}
 		p.previewDragBase = [2]int32{p.previewOffX, p.previewOffY}
 	}
 	if p.previewDrag {
 		if c.mouseDown {
-			dx, dy := c.mouseX-p.previewDragStart[0], c.mouseY-p.previewDragStart[1]
+			dx, dy := mx-p.previewDragStart[0], my-p.previewDragStart[1]
 			if dx != 0 || dy != 0 {
 				p.previewDragMoved = true
 			}

@@ -720,21 +720,23 @@ func (a *App) wardrobeChoiceFolder(i int) string {
 // startWardrobeDrag arms a press on a card or folder; it becomes a drag past wardrobeDragThreshold.
 func (a *App) startWardrobeDrag(kind int, id string) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	w := &a.ward
 	w.dragKind, w.dragID, w.dragging = kind, id, false
-	w.pressX, w.pressY = c.mouseX, c.mouseY
+	w.pressX, w.pressY = mx, my
 }
 
 // updateWardrobeDrag runs once per frame before drawing: it promotes a press to a drag and clears last frame's target.
 func (a *App) updateWardrobeDrag() {
 	c := a.ctx
+	mx, my := c.Mouse()
 	w := &a.ward
 	w.dropKind, w.dropID, w.dropOver = wardDragNone, "", false
 	if w.dragKind == wardDragNone {
 		return
 	}
 	if !w.dragging && c.mouseDown {
-		dx, dy := c.mouseX-w.pressX, c.mouseY-w.pressY
+		dx, dy := mx-w.pressX, my-w.pressY
 		if dx*dx+dy*dy > wardrobeDragThreshold*wardrobeDragThreshold {
 			w.dragging = true
 		}

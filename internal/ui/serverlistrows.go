@@ -311,8 +311,9 @@ func (a *App) isServerGrip(row *serverRow, view sdl.Rect, top int32) bool {
 	c, key := a.ctx, &a.lobby.key
 	pad := (view.W - key.w) / 2
 	cols := serverColumnsFor(pad, key.w, key.isNarrow)
-	isOnButton := (c.mouseX >= cols.star.x && c.mouseX < cols.star.right()) || c.mouseX >= cols.button.x
-	return c.mouseX >= pad && !isOnButton && c.mouseY < top+row.y+serverRowH(key.isNarrow)
+	mx, my := c.Mouse()
+	isOnButton := (mx >= cols.star.x && mx < cols.star.right()) || mx >= cols.button.x
+	return mx >= pad && !isOnButton && my < top+row.y+serverRowH(key.isNarrow)
 }
 
 func (a *App) drawServerGrip(x, midY int32) {

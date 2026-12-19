@@ -25,6 +25,7 @@ type pairPreview struct {
 // grip is the panel's resize corner, which overlaps the stage; a press there must not also start a drag.
 func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	// Clip the stage: a sprite is fitted to stage height with its aspect ratio (animationlayer.cpp:229-260), so it can
 	// be wider than this column; AO2's child widgets clip, ours must. pushClip so hovering() honours the same rect.
 	prevClip, hadClip := c.pushClip(pv)
@@ -83,9 +84,9 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	pressed := c.mouseDown && !p.prevDown
 	p.prevDown = c.mouseDown
 	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
-	if pressed && c.hovering(pv) && !pointIn(c.mouseX, c.mouseY, grip) {
+	if pressed && c.hovering(pv) && !c.MouseIn(grip) {
 		p.drag = true
-		p.dragStart = [2]int32{c.mouseX, c.mouseY}
+		p.dragStart = [2]int32{mx, my}
 		p.dragBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}
 	}
 	if a.pairWin.resizing { // a resize that started outside pv must not capture it mid-gesture either
@@ -95,7 +96,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 		p.drag = false
 	}
 	if p.drag && pv.W > 0 && pv.H > 0 {
-		a.setPairOffset(p.dragBase[0]+int(c.mouseX-p.dragStart[0])*offsetLimit/int(pv.W), p.dragBase[1]+int(c.mouseY-p.dragStart[1])*offsetLimit/int(pv.H))
+		a.setPairOffset(p.dragBase[0]+int(mx-p.dragStart[0])*offsetLimit/int(pv.W), p.dragBase[1]+int(my-p.dragStart[1])*offsetLimit/int(pv.H))
 		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
 	}
 	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.

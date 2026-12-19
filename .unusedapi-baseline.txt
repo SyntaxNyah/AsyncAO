@@ -123,5 +123,4 @@ internal/theme.Theme.FontFileFor
 internal/theme.Theme.HasFont
 internal/themepack.Manifest.HasSidecar
 internal/ui.App.Room
-internal/ui.Ctx.MousePos
 internal/ui.themeMediaPlan.MediaState

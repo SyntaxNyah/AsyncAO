@@ -295,6 +295,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 // apply fires on every change; fieldID keys the hex TextField; hexBuf is the caller's edit buffer. Returns next y.
 func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Color, apply func(sdl.Color)) int32 {
 	c := a.ctx
+	mx, my := c.Mouse()
 	pad := a.formX
 	hh, ss, vv := rgbToHSV(cur.R, cur.G, cur.B)
 	const diam = colorWheelDiam
@@ -309,8 +310,8 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
 	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
 	if c.mouseDown && c.hovering(wheel) {
-		dx := float64(c.mouseX-wheel.X) - rad
-		dy := float64(c.mouseY-wheel.Y) - rad
+		dx := float64(mx-wheel.X) - rad
+		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
 			nh := math.Atan2(dy, dx) / (2 * math.Pi)
 			nr, ng, nb := hsvToRGB(nh, dist/rad, math.Max(vv, 0.05)) // keep brightness (floor so a near-black pick still shows hue)
@@ -328,7 +329,7 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	knobY := slR.Y + int32((1-vv)*float64(slR.H-4))
 	c.Border(sdl.Rect{X: slR.X - 2, Y: knobY, W: slR.W + 4, H: 4}, ColText)
 	if c.mouseDown && c.hovering(slR) {
-		nv := value.Clamp(1-float64(c.mouseY-slR.Y)/float64(slR.H), 0, 1)
+		nv := value.Clamp(1-float64(my-slR.Y)/float64(slR.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
 		apply(sdl.Color{R: nr, G: ng, B: nb, A: 255})
 	}

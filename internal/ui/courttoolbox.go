@@ -482,12 +482,12 @@ func (a *App) editOverToolbox(w, h int32) bool {
 	if !a.toolboxThemeRectOn && !a.panelHidden(panelToolbox) {
 		strip := a.compactToolboxStripRect(w, h)
 		grip := compactToolboxGripRect(strip)
-		if pointIn(c.mouseX, c.mouseY, strip) && !pointIn(c.mouseX, c.mouseY, grip) {
+		if c.MouseIn(strip) && !c.MouseIn(grip) {
 			return true // over a chip, not the grip
 		}
 	}
 	// The pieces panel takes its own input post-courtroom, so a press under it must not grab a box.
-	if a.toolboxPinned && a.toolboxPieces && pointIn(c.mouseX, c.mouseY, a.toolboxPiecesRect(w, h)) {
+	if a.toolboxPinned && a.toolboxPieces && c.MouseIn(a.toolboxPiecesRect(w, h)) {
 		return true
 	}
 	return false

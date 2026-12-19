@@ -76,6 +76,7 @@ func (a *App) easeICScroll(maxScroll int32, snap bool) int32 {
 // canvasInk is true only for the themed ic_chatlog element, drawn inside the theme's design canvas (themeink.go).
 func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	c := a.ctx
+	mx, my := c.Mouse()
 	scr := a.activeScreen()
 	logs := a.logs()
 	ic := logs.IC()
@@ -173,8 +174,8 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	ghost := a.ghostLogSpan(rows)
 	// Link hover spans the whole message: hovering any wrapped row tints every row of that entry.
 	hoverLinkEntry := -1
-	if c.hovering(list) && c.mouseX < list.X+wrapW {
-		if li := int((c.mouseY - list.Y + visScroll) / lineH); li >= 0 && li < len(rows) {
+	if c.hovering(list) && mx < list.X+wrapW {
+		if li := int((my - list.Y + visScroll) / lineH); li >= 0 && li < len(rows) {
 			if ic[rows[li].entry].URL != "" {
 				hoverLinkEntry = rows[li].entry
 			}
@@ -357,10 +358,11 @@ func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 // (-1, -1 = not on a link). The hit test is against the span's pixel range measured at wrap time.
 func (a *App) oocHoverSpan(list sdl.Rect, scroll, lineH, wrapW int32, n int) (int, int32) {
 	c := a.ctx
-	if lineH <= 0 || !c.hovering(list) || c.mouseX >= list.X+wrapW {
+	mx, my := c.Mouse()
+	if lineH <= 0 || !c.hovering(list) || mx >= list.X+wrapW {
 		return -1, -1
 	}
-	li := int((c.mouseY - list.Y + scroll) / lineH)
+	li := int((my - list.Y + scroll) / lineH)
 	if li < 0 || li >= n {
 		return -1, -1
 	}
@@ -369,7 +371,7 @@ func (a *App) oocHoverSpan(list sdl.Rect, scroll, lineH, wrapW int32, n int) (in
 		return -1, -1
 	}
 	// Spans are relative to the row's text origin, so take the wrap-continuation indent off the cursor.
-	rel := c.mouseX - (list.X + a.logRowIndent(logSelOOC, li))
+	rel := mx - (list.X + a.logRowIndent(logSelOOC, li))
 	for k := range spans {
 		if rel >= spans[k].x0 && rel < spans[k].x1 {
 			return int(a.drawingPane().oocWrapLinkAt[li]) + k, spans[k].link

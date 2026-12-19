@@ -139,7 +139,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 	for i := range a.activeScreen().rosterMenuItems {
 		it := &a.activeScreen().rosterMenuItems[i]
 		row := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: rosterMenuItemH - 2}
-		if pointIn(c.mouseX, c.mouseY, row) {
+		if c.MouseIn(row) {
 			c.Fill(row, ColPanelHi)
 			if c.clicked {
 				a.rosterMenuAct(it.kind)
@@ -152,7 +152,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 		y += rosterMenuItemH
 	}
 	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.
-	if (c.clicked || c.rightClicked) && !pointIn(c.mouseX, c.mouseY, panel) {
+	if (c.clicked || c.rightClicked) && !c.MouseIn(panel) {
 		a.activeScreen().rosterMenuOpen = false
 		c.clicked = false
 		c.rightClicked = false

@@ -425,7 +425,7 @@ func (a *App) drawMusicMenu(w, h int32) {
 		if !enabled {
 			ink = ColTextDim
 		}
-		if enabled && pointIn(c.mouseX, c.mouseY, r) {
+		if enabled && c.MouseIn(r) {
 			c.Fill(r, ColPanelHi)
 			if c.clicked {
 				a.musicMenuAct(row.kind)
@@ -443,7 +443,7 @@ func (a *App) drawMusicMenu(w, h int32) {
 		y += musicMenuItemH
 	}
 	// Click-away or a fresh right-click closes.
-	if (c.clicked || c.rightClicked) && !pointIn(c.mouseX, c.mouseY, panel) {
+	if (c.clicked || c.rightClicked) && !c.MouseIn(panel) {
 		a.activeScreen().musicMenuOpen = false
 		c.clicked = false
 		c.rightClicked = false
