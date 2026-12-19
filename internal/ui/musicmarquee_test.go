@@ -134,7 +134,7 @@ func TestMarqueeFirstXClampsThePreRoll(t *testing.T) {
 // scroll in updateText (scrolltext.cpp:42-54), so a new track starts from the
 // pre-roll pause rather than halfway through the previous track's cycle.
 func TestMarqueeSlotRestartsOnANewTitle(t *testing.T) {
-	var m marqueeSlot
+	var m marquee
 	const first = "[Cat] Also Sprach Zarathustra"
 
 	tiled, elapsed := m.frame(first, 5*time.Second)
@@ -176,7 +176,7 @@ func TestMarqueeSlotRestartsOnANewTitle(t *testing.T) {
 // gates hold at zero. Pure Go, no renderer: the slot is the only thing that can
 // allocate here, so this pins it directly.
 func TestMarqueeSlotSteadyStateAllocatesNothing(t *testing.T) {
-	var m marqueeSlot
+	var m marquee
 	now := time.Second
 	m.frame("[Cat] Also Sprach Zarathustra", now) // the one build, outside the gate
 	if n := testing.AllocsPerRun(500, func() {
@@ -207,7 +207,7 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	var m marqueeSlot
+	var m marquee
 	tiled, _ := m.frame("[Cat] Also Sprach Zarathustra", time.Second)
 
 	boldTex, ok := c.textTextureBold(tiled, ColText, c.font, true)

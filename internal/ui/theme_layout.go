@@ -1338,7 +1338,7 @@ func (a *App) drawMusicMarquee(font *ttf.Font, dst sdl.Rect, inset, ty int32, la
 	c := a.ctx
 	// AO2 tiles `m_text + separator` and steps by that width (scrolltext.cpp:52, :61). The cached string saves one heap
 	// allocation per scrolling frame; both values are invalidated by the title changing.
-	tiled, elapsed := c.musicMarquee.frame(label, a.d.Viewport.AnimClock())
+	tiled, elapsed := a.musicMarquee.frame(label, a.d.Viewport.AnimClock())
 	// Measured at the drawn weight: AO2's tile width uses the widget's font (scrolltext.cpp:62). A plain width would
 	// cut each tile's separator at the blit and under-step the repeat (scrolltext.cpp:79).
 	wholeW, ok := c.fontTextWidthWeight(font, tiled, bold)

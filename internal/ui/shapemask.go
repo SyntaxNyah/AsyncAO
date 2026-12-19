@@ -118,26 +118,38 @@ const (
 	shapeRoleStroke = "stroke"
 )
 
-// sharp reports whether the chrome shape is Sharp, which is also the default.
-func (c *Ctx) sharp() bool { return c.activeShape == shapeSharp || c.activeShape == "" }
+// ShapeMasks is a chrome shape as 9-slice alpha masks, white and tinted per draw; the zero value is sharp corners.
+type ShapeMasks struct {
+	Fill   *sdl.Texture // the filled silhouette; nil draws sharp
+	Stroke *sdl.Texture // the one-pixel outline ring
+	Dim    int32        // the masks' side length in pixels
+	Radius int32        // the corner's side in the mask, in pixels
+	Pill   bool         // corners are half the drawn rect's shorter side
+}
+
+// SetShapeMasks sets the chrome shape for the frames that follow.
+func (c *Ctx) SetShapeMasks(m ShapeMasks) { c.shape = m }
+
+// shaped reports whether panels and buttons draw in a shape rather than sharp.
+func (c *Ctx) shaped() bool { return c.shape.Fill != nil && c.shape.Stroke != nil }
 
 // FillShaped fills r with col in the active chrome shape, or exactly c.Fill on sharp or before masks are resident.
 // Panel bodies under a flat title bar stay on Fill: the sharp bar would poke square nubs past rounded corners.
 func (c *Ctx) FillShaped(r sdl.Rect, col sdl.Color) {
-	if c.sharp() || !c.shapeMaskReady || c.shapeFillTex == nil {
+	if !c.shaped() {
 		c.Fill(r, col)
 		return
 	}
-	c.draw9Slice(c.shapeFillTex, r, col)
+	c.draw9Slice(c.shape.Fill, r, col)
 }
 
 // borderShaped outlines r in col in the active chrome shape, or exactly c.Border on sharp or before masks are resident.
 func (c *Ctx) borderShaped(r sdl.Rect, col sdl.Color) {
-	if c.sharp() || !c.shapeMaskReady || c.shapeStrokeTex == nil {
+	if !c.shaped() {
 		c.Border(r, col)
 		return
 	}
-	c.draw9Slice(c.shapeStrokeTex, r, col)
+	c.draw9Slice(c.shape.Stroke, r, col)
 }
 
 // draw9Slice paints a mask into dst as a 9-slice tinted to col, with corners at the mask radius (min(w,h)/2 for pill).
@@ -151,11 +163,11 @@ func (c *Ctx) draw9Slice(tex *sdl.Texture, dst sdl.Rect, col sdl.Color) {
 	_ = tex.SetColorMod(col.R, col.G, col.B)
 	_ = tex.SetAlphaMod(col.A)
 
-	src := c.shapeMaskR // mask corner-quadrant side in source px
-	dim := c.shapeMaskDim
+	src := c.shape.Radius
+	dim := c.shape.Dim
 	// Clamp to half the smaller dimension so the corners never overlap. Pill wants the full half for true semicircles.
 	corner := src
-	if c.shapePill {
+	if c.shape.Pill {
 		corner = min(dst.W, dst.H) / 2
 	}
 	if maxC := min(dst.W, dst.H) / 2; corner > maxC {

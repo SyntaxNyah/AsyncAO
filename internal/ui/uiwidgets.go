@@ -191,7 +191,7 @@ func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.
 	col := c.faceColor(r, bg, hoverBg)
 	// A non-sharp chrome shape draws 9-sliced alpha masks and insets the label by shapeLabelInset so glyphs avoid the
 	// corner curve. Sharp, or before the masks are resident, draws plain Fill+Border+label.
-	shaped := !c.sharp() && c.shapeMaskReady
+	shaped := c.shaped()
 	if shaped {
 		c.FillShaped(r, col)
 		c.borderShaped(r, border)

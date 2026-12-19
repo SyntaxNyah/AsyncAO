@@ -882,8 +882,12 @@ type App struct {
 	// store Gets and stay 0-alloc. Safe because every store mutation that could invalidate the pointers bumps the
 	// generation.
 	shapeResolvedShape string
-	shapeResolvedTier  int
-	shapeResolvedGen   uint64
+	// musicMarquee is the scrolling music title's start time and tiled text.
+	musicMarquee marquee
+	// chromeShaped is the chrome shape preference, read once a frame: false is Sharp, the default.
+	chromeShaped      bool
+	shapeResolvedTier int
+	shapeResolvedGen  uint64
 	// themeAt anchors the looping clock for animated theme art.
 	themeAt time.Time
 	// themeAppliedName is the last theme that landed, so per-server bindings only load when something changes.

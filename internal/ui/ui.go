@@ -134,10 +134,6 @@ type Ctx struct {
 	// flashCount counts FlashWindow requests even when win is nil, so alert-collapse tests can observe the flash.
 	flashCount int
 
-	// musicMarquee is the one scrolling label's state; on Ctx because it is kit-level display state surviving between
-	// frames.
-	musicMarquee marqueeSlot
-
 	font    *ttf.Font
 	fontBig *ttf.Font
 	// Device-scaled chrome faces, rasterized at final device size and drawn 1:1 to avoid SetScale blur. c.font stays
@@ -315,12 +311,8 @@ type Ctx struct {
 	// cgoSrc is the second scratch rect, for Renderer.Copy with a non-nil source; reusing cgoRect would have the
 	// destination overwrite the source before SDL read it.
 	cgoSrc sdl.Rect
-	// Chrome shape: resolved once per frame (refreshShapeMasks) so per-widget paths read a field without a store
-	// lookup. activeShape=="" or shapeSharp disables the shaped path. shapeMaskReady also needs resident masks, so an
-	// unbuilt frame renders sharp. Masks are white-RGB straight-alpha, tinted per draw; the rects are 9-slice scratch,
-	// as for cgoRect.
-	activeShape    string
-	shapeMaskReady bool
+	// shape is the chrome shape panels and buttons draw in, set once a frame; without masks they draw sharp.
+	shape ShapeMasks
 	// bareBox leaves the frame of a closed dropdown or a text area to the caller.
 	bareBox bool
 	// winID is the window of this kit while several are open, else 0; pointerAway means the mouse is in another one.
@@ -328,14 +320,9 @@ type Ctx struct {
 	pointerAway bool
 	// originX and originY are what is at the corner of a popup's window, in the coordinates the popup is drawn with.
 	originX, originY int32
-	shapeFillTex     *sdl.Texture // fill silhouette mask (nil ⇒ sharp fall-through)
-	shapeStrokeTex   *sdl.Texture // 1px stroke-ring mask (nil ⇒ no border pass)
-	shapeMaskDim     int32        // source mask side length in px (square)
-	shapeMaskR       int32        // source corner-quadrant radius in px
-	shapePill        bool         // pill preset: corner = min(w,h)/2 at draw time
-	shapeSrcScratch  sdl.Rect     // 9-slice source-rect scratch (never &local)
-	shapeDstScratch  sdl.Rect     // 9-slice dest-rect scratch (never &local)
-	tipText          string       // hover hint to paint at end-of-frame ("" = none)
+	shapeSrcScratch  sdl.Rect // 9-slice source-rect scratch (never &local)
+	shapeDstScratch  sdl.Rect // 9-slice dest-rect scratch (never &local)
+	tipText          string   // hover hint to paint at end-of-frame ("" = none)
 	// tipAnchor is what the armed tip describes, unioned with any group rect; drawTooltip keeps the box off it. Zero =
 	// none.
 	tipAnchor sdl.Rect

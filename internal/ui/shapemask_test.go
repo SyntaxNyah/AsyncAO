@@ -96,7 +96,7 @@ func TestBuildShapeMasksIdempotent(t *testing.T) {
 }
 
 // TestSharpDefaultNoShapedPath pins the #1 ruling: at the default "sharp" preset
-// refreshShapeMasks leaves the shaped path DISABLED (shapeMaskReady=false, nil
+// refreshShapeMasks leaves the shaped path DISABLED (no masks, nil
 // mask pointers) so every draw site falls through to the byte-identical
 // Fill+Border — and it uploads NO masks (sharp has none).
 func TestSharpDefaultNoShapedPath(t *testing.T) {
@@ -108,10 +108,10 @@ func TestSharpDefaultNoShapedPath(t *testing.T) {
 		t.Fatalf("default shape = %q, want sharp", got)
 	}
 	a.refreshShapeMasks()
-	if a.ctx.shapeMaskReady {
-		t.Fatalf("sharp must leave shapeMaskReady=false (shaped path disabled)")
+	if a.ctx.shaped() {
+		t.Fatalf("sharp must leave the masks unset (shaped path disabled)")
 	}
-	if a.ctx.shapeFillTex != nil || a.ctx.shapeStrokeTex != nil {
+	if a.ctx.shape.Fill != nil || a.ctx.shape.Stroke != nil {
 		t.Fatalf("sharp must leave mask pointers nil")
 	}
 	if n := shapeMasksResidentCount(a, shapeRounded) + shapeMasksResidentCount(a, shapePillKey); n != 0 {
@@ -119,10 +119,10 @@ func TestSharpDefaultNoShapedPath(t *testing.T) {
 	}
 	// FillShaped/borderShaped on the sharp path must not touch the store or
 	// panic — they route straight to Fill/Border. (Draw is a no-op assertion:
-	// it simply must not crash and must not flip shapeMaskReady.)
+	// it simply must not crash and must not set masks.)
 	a.ctx.FillShaped(sdl.Rect{X: 0, Y: 0, W: 40, H: 20}, ColPanel)
 	a.ctx.borderShaped(sdl.Rect{X: 0, Y: 0, W: 40, H: 20}, ColAccent)
-	if a.ctx.shapeMaskReady {
+	if a.ctx.shaped() {
 		t.Fatalf("sharp FillShaped/borderShaped must not enable the shaped path")
 	}
 }
@@ -136,16 +136,16 @@ func TestChromeShapeActivates(t *testing.T) {
 	a.d.Prefs.SetChromeShape(shapePillKey)
 	a.buildShapeMasks()
 	a.refreshShapeMasks()
-	if !a.ctx.shapeMaskReady {
+	if !a.ctx.shaped() {
 		t.Fatalf("pill + built masks must enable the shaped path")
 	}
-	if a.ctx.shapeFillTex == nil || a.ctx.shapeStrokeTex == nil {
+	if a.ctx.shape.Fill == nil || a.ctx.shape.Stroke == nil {
 		t.Fatalf("pill must resolve fill+stroke mask pointers")
 	}
-	if a.ctx.activeShape != shapePillKey {
-		t.Fatalf("activeShape = %q, want pill", a.ctx.activeShape)
+	if !a.chromeShaped {
+		t.Fatal("a pill preset must mark the chrome shaped")
 	}
-	if !a.ctx.shapePill {
+	if !a.ctx.shape.Pill {
 		t.Fatalf("pill preset must set the shapePill draw flag")
 	}
 }
@@ -162,7 +162,7 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 	a.d.Prefs.SetChromeShape(shapePillKey)
 	a.buildShapeMasks()
 	a.refreshShapeMasks()
-	if !a.ctx.shapeMaskReady {
+	if !a.ctx.shaped() {
 		t.Skipf("shape masks not resident headlessly; skipping the alloc gate")
 	}
 	c := a.ctx
@@ -194,7 +194,7 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	a.d.Prefs.SetChromeShape(shapePillKey)
 	a.buildShapeMasks()
 	a.refreshShapeMasks() // prime the resolve memo
-	if !a.ctx.shapeMaskReady {
+	if !a.ctx.shaped() {
 		t.Skipf("shape masks not resident headlessly; skipping the alloc gate")
 	}
 	if n := testing.AllocsPerRun(200, a.refreshShapeMasks); n != 0 {
@@ -204,7 +204,7 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	// re-resolve rather than early-return on the old pointers.
 	a.buildShapeMasks() // re-upload = same keys, new pages, new generation
 	a.refreshShapeMasks()
-	if !a.ctx.shapeMaskReady || a.ctx.shapeFillTex == nil {
+	if !a.ctx.shaped() || a.ctx.shape.Fill == nil {
 		t.Fatalf("post-rebuild refresh must re-resolve the fresh mask pointers")
 	}
 	if a.shapeResolvedGen != a.shapeStoreGen() {

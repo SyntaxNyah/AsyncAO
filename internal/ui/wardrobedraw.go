@@ -1819,7 +1819,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 
 // wardRad is a Wardrobe corner radius under the chrome shape: square corners under Sharp.
 func (a *App) wardRad(r int32) int32 {
-	if a.ctx.sharp() {
+	if !a.chromeShaped {
 		return 0
 	}
 	return r

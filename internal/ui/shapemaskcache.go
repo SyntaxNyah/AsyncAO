@@ -71,11 +71,10 @@ func (a *App) refreshShapeMasks() {
 	c := a.ctx
 	shape := a.d.Prefs.ChromeShape()
 	tier := a.d.Prefs.ChromeShapeTier()
-	c.activeShape = shape
+	a.chromeShaped = shape != shapeSharp
 	// The default, and it must stay a cheap early exit.
-	if shape == shapeSharp {
-		c.shapeMaskReady = false
-		c.shapeFillTex, c.shapeStrokeTex = nil, nil
+	if !a.chromeShaped {
+		c.SetShapeMasks(ShapeMasks{})
 		a.shapeResolvedShape = "" // drop the memo; a later non-sharp pick re-resolves
 		return
 	}
@@ -97,8 +96,8 @@ func (a *App) refreshShapeMasks() {
 		}
 	}
 	// Pill always uses the largest tier (highest-resolution corner) and the min(w,h)/2 draw rule.
-	c.shapePill = shape == shapePillKey
-	if c.shapePill {
+	pill := shape == shapePillKey
+	if pill {
 		tier = shapeRadiusTiers - 1
 	}
 	if tier < 0 || tier >= shapeRadiusTiers {
@@ -108,7 +107,7 @@ func (a *App) refreshShapeMasks() {
 	// free them bumps it. Skipping the key concat keeps this hook zero-alloc. Read after any rebuild above, so a fresh
 	// build re-resolves.
 	gen := a.shapeStoreGen()
-	if c.shapeMaskReady && shape == a.shapeResolvedShape && tier == a.shapeResolvedTier && gen == a.shapeResolvedGen {
+	if shape == a.shapeResolvedShape && tier == a.shapeResolvedTier && gen == a.shapeResolvedGen {
 		return
 	}
 	radius := shapeTierRadii[tier]
@@ -116,16 +115,12 @@ func (a *App) refreshShapeMasks() {
 	strokePage, sok := a.shapePage(shape, shapeRoleStroke, tier)
 	if !fok || !sok || len(fillPage.Frames) == 0 || len(strokePage.Frames) == 0 {
 		// Not resident yet: fall through to sharp this frame; the next frame retries.
-		c.shapeMaskReady = false
-		c.shapeFillTex, c.shapeStrokeTex = nil, nil
+		c.SetShapeMasks(ShapeMasks{})
 		a.shapeResolvedShape = "" // no memo — retry the resolve next frame
 		return
 	}
-	c.shapeFillTex = fillPage.Frames[0]
-	c.shapeStrokeTex = strokePage.Frames[0]
-	c.shapeMaskDim = 2*radius + shapeMaskCenter
-	c.shapeMaskR = radius
-	c.shapeMaskReady = true
+	c.SetShapeMasks(ShapeMasks{Fill: fillPage.Frames[0], Stroke: strokePage.Frames[0], Dim: 2*radius + shapeMaskCenter,
+		Radius: radius, Pill: pill})
 	a.shapeResolvedShape, a.shapeResolvedTier, a.shapeResolvedGen = shape, tier, gen
 }
 
@@ -135,9 +130,7 @@ func (a *App) refreshShapeMasks() {
 func (a *App) invalidateShapeMasks() {
 	a.shapeMasksBuilt = false
 	a.shapeResolvedShape = "" // drop the resolve memo with the pointers
-	c := a.ctx
-	c.shapeMaskReady = false
-	c.shapeFillTex, c.shapeStrokeTex = nil, nil
+	a.ctx.SetShapeMasks(ShapeMasks{})
 }
 
 // shapeMaskResident reports whether the shape's tier-0 fill mask is still in the store.

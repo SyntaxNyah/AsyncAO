@@ -279,7 +279,6 @@ func (a *App) prepareWindowCtx(t *toolWindow) {
 	}
 	t.ctx.SetDeviceScaleFactor(a.ctx.devScale)
 	t.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
-	t.ctx.activeShape = a.ctx.activeShape
 }
 
 // askForFonts makes the main Ctx load the faces for a script that a window has none for; shareFonts brings them there.

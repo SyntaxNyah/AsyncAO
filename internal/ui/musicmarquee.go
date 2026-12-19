@@ -50,9 +50,9 @@ func marqueeFirstX(scrollPos, leftMargin int32) int32 {
 	return off + leftMargin
 }
 
-// marqueeSlot holds the one marquee's start time and tiled string; AO2 restarts the scroll when the text changes
+// marquee holds the one marquee's start time and tiled string; AO2 restarts the scroll when the text changes
 // (scrolltext.cpp:24-28). A single value, not a map keyed by widget id (hard rule 4).
-type marqueeSlot struct {
+type marquee struct {
 	label string        // the title the epoch belongs to
 	tiled string        // label + ao2MarqueeSeparator, built once per title
 	epoch time.Duration // the animation-clock reading when that title appeared
@@ -60,7 +60,7 @@ type marqueeSlot struct {
 
 // frame returns AO2's tiled `m_text + separator` (scrolltext.cpp:52) and the elapsed time, restarting on a new title.
 // The concatenation is cached here because it is the one allocation a marquee frame would otherwise make.
-func (m *marqueeSlot) frame(label string, now time.Duration) (string, time.Duration) {
+func (m *marquee) frame(label string, now time.Duration) (string, time.Duration) {
 	if m.label != label || m.tiled == "" {
 		m.label, m.tiled, m.epoch = label, label+ao2MarqueeSeparator, now
 	}
