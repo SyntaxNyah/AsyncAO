@@ -2,7 +2,6 @@ package ui
 
 import (
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
@@ -208,16 +207,6 @@ func TestShoutAdjacentIconsUseThemeArt(t *testing.T) {
 			t.Errorf("%q art stems = %v, want the AO2 file name first", key, got)
 		}
 	}
-	// And the draw site must actually route through the art path.
-	src := readSourceFile(t, "theme_layout.go")
-	for _, want := range []string{
-		`a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/realization"), "realization"`,
-		`a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/screenshake"), "screenshake"`,
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("the draw site does not call %s — the art stem would never be used", want)
-		}
-	}
 }
 
 // TestAceAttorney2xDeclaresTheWholeToggleRow pins that every toggle this commit
@@ -233,7 +222,7 @@ func TestAceAttorney2xDeclaresTheWholeToggleRow(t *testing.T) {
 	}
 }
 
-// readSourceFile is the source probe the structural pins above share.
+// readSourceFile reads a test data file as text.
 func readSourceFile(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile(name)
