@@ -163,3 +163,14 @@ func (c *Ctx) SetWindowFullscreen(on bool) {
 	}
 	_ = c.win.SetFullscreen(flags)
 }
+
+// notePointerWindow moves the pointer out of a Ctx whose window it is not over. A drag that left the window goes on.
+func (c *Ctx) notePointerWindow() {
+	away := c.winID != 0 && !c.mouseDown && sdl.GetMouseFocusID() != c.winID
+	if away {
+		c.mouseX, c.mouseY = -1, -1
+	} else if c.pointerAway {
+		c.cursorShown = noCursor // the other window may have set another
+	}
+	c.pointerAway = away
+}

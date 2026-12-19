@@ -216,7 +216,7 @@ func (a *App) countServers() {
 		list.count = fmt.Sprintf("%s, %s", countOf(servers, "server"), countOf(players, "player"))
 	}
 	name, _ := a.d.Prefs.Load().LastServer()
-	list.lastName, _ = a.ctx.cutText(name, serverLastNameW, true)
+	list.lastName, _ = cutText(a.ctx, name, serverLastNameW, true)
 }
 
 func countOf(n int, what string) string {

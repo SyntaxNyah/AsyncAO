@@ -1293,6 +1293,18 @@ Work:
   touch every test. It grows out of the existing `testTabApp` (`tabs_test.go:23`), which it
   replaces: one helper, not two.
 
+Sorted (2026-12-19):
+- Kit, moving whole: `ui.go`, `uiwidgets.go`, `uiwindow.go` (now with `notePointerWindow`, from
+  `toolwindow.go`), `shapes.go` (now with `drawCheck` and `drawCrossMark`, from `serverhelp.go`),
+  `textarea.go`, `overlayfence.go`, `markdown.go`, `fieldhistory.go`, `labelellipsis.go`.
+- Kit after a split: `emojilabel.go` (its `App` methods, which pick faces from settings and the
+  theme, moved to `labelfaces.go`), `shapemask.go` (the `App`'s mask cache moved to
+  `shapemaskcache.go`).
+- Feature, now plain functions taking `*Ctx`: `cutText` and `foundSpan` (`serverlisttext.go`),
+  `themeFaceRowPitch` (`themerowpitch.go`), `logRowSplit` (`logselect_wire.go`).
+- Test helper: `newTestApp(t, bareTestApp|fullTestApp, fields)` replaced `withSession` and
+  `testTabApp`.
+
 Tests: the existing suite, unchanged in behaviour.
 
 Done when: the kit files compile with no reference to `App` or feature types (the move in U2

@@ -212,7 +212,7 @@ func (a *App) updateServerStrip() bool {
 	}
 	again := "Join again"
 	if !strings.Contains(text, next.name) {
-		name, _ := a.ctx.cutText(next.name, serverLastNameW, false)
+		name, _ := cutText(a.ctx, next.name, serverLastNameW, false)
 		again = "Join " + name + " again"
 	}
 	*strip = serverStripText{serverStripState: next, isOn: text != "", text: text, again: again, canJoin: next.badField == "" && a.lastConnURL != ""}

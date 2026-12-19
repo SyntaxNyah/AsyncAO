@@ -23,7 +23,7 @@ func faceEmPx(pct, devPct int) int32 {
 
 // themeFaceRowPitch is the Qt baseline-to-baseline step for face index `face` at emPx pixels,
 // or 0 when it names no theme face (face < 0) or carried no usable OS/2 metrics.
-func (c *Ctx) themeFaceRowPitch(face int, emPx int32) int32 {
+func themeFaceRowPitch(c *Ctx, face int, emPx int32) int32 {
 	if face < 0 || face >= len(c.themeFaceQt) {
 		return 0
 	}
@@ -34,12 +34,12 @@ func (c *Ctx) themeFaceRowPitch(face int, emPx int32) int32 {
 // When a line routes to a fallback face the pitch stays the theme's, as Qt uses the widget's metrics;
 // UseRowPitch only raises the advance, so the worst case is slightly more leading.
 func (a *App) themeRowPitchDevice(el themeFontElem, pct int) int32 {
-	return a.ctx.themeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, int(a.ctx.textDevPct)))
+	return themeFaceRowPitch(a.ctx, a.themeFonts.e[el].faceIdx(), faceEmPx(pct, int(a.ctx.textDevPct)))
 }
 
 // themeRowPitchLogical is the same in logical pixels, for the animated per-glyph path, which stays on the logical face.
 func (a *App) themeRowPitchLogical(el themeFontElem, pct int) int32 {
-	return a.ctx.themeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, DefaultScalePct))
+	return themeFaceRowPitch(a.ctx, a.themeFonts.e[el].faceIdx(), faceEmPx(pct, DefaultScalePct))
 }
 
 // messageRowPitchLogical is a chatbox message's row advance in logical pixels: SDL_ttf line spacing raised to AO2's Qt

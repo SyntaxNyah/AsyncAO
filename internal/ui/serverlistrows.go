@@ -215,10 +215,10 @@ func (a *App) cutRow(row *serverRow, cols serverColumns, isNarrow bool) {
 	}
 	row.isCut = true
 	c, query := a.ctx, strings.ToLower(strings.TrimSpace(a.lobby.search))
-	row.name, row.nameIsCut = c.cutText(strings.Join(strings.Fields(row.entry.Name), " "), cols.name.w, row.isBusy())
-	row.nameHit = c.foundSpan(row.name, query, row.isBusy())
-	row.about, _ = c.cutText(a.aboutServer(row, isNarrow), cols.about.w, false)
-	row.aboutHit = c.foundSpan(row.about, query, false)
+	row.name, row.nameIsCut = cutText(c, strings.Join(strings.Fields(row.entry.Name), " "), cols.name.w, row.isBusy())
+	row.nameHit = foundSpan(c, row.name, query, row.isBusy())
+	row.about, _ = cutText(c, a.aboutServer(row, isNarrow), cols.about.w, false)
+	row.aboutHit = foundSpan(c, row.about, query, false)
 }
 
 func (a *App) drawServer(row *serverRow, p serverPlace) {
@@ -460,8 +460,8 @@ func (a *App) drawServerTool(row *serverRow, p serverPlace, icon int, title, abo
 func (a *App) drawServerToolText(row *serverRow, p serverPlace, icon int, title, about string, ink, mark sdl.Color) {
 	if !row.isCut {
 		row.isCut = true
-		row.name, _ = a.ctx.cutText(title, p.cols.name.w, false)
-		row.about, _ = a.ctx.cutText(about, p.cols.about.w, false)
+		row.name, _ = cutText(a.ctx, title, p.cols.name.w, false)
+		row.about, _ = cutText(a.ctx, about, p.cols.about.w, false)
 	}
 	a.drawToolFace(row, p, icon, ink, mark)
 }
@@ -511,21 +511,21 @@ func (a *App) cutAddressShare(row *serverRow, p serverPlace, half addressShareHa
 	c := a.ctx
 	row.isCut = true
 	leftRight := half.left.X + half.left.W - serverGap
-	row.name, _ = c.cutText("Connect by address", max(min(p.cols.name.w, leftRight-p.cols.name.x), 0), false)
+	row.name, _ = cutText(c, "Connect by address", max(min(p.cols.name.w, leftRight-p.cols.name.x), 0), false)
 	row.about = ""
 	if room := leftRight - p.cols.about.x; room >= serverHalfAboutMinW {
-		row.about, _ = c.cutText("A friend's server or your own.", room, false)
+		row.about, _ = cutText(c, "A friend's server or your own.", room, false)
 	}
 	title, about := "Import servers", "Add servers a friend sent as text."
 	if hasSaved {
 		title, about = "Share saved servers", "Copy as text, or add a friend's."
 	}
 	shareRoom := max(half.shareTextRight-half.shareTextX, 0)
-	row.shareName, _ = c.cutText(title, shareRoom, false)
+	row.shareName, _ = cutText(c, title, shareRoom, false)
 	row.shareNameW, _ = c.fontTextWidthWeight(c.chromeFace(), row.shareName, false)
 	row.shareAbout = ""
 	if room := shareRoom - row.shareNameW - serverGap; room >= serverHalfAboutMinW {
-		row.shareAbout, _ = c.cutText(about, room, false)
+		row.shareAbout, _ = cutText(c, about, room, false)
 	}
 }
 

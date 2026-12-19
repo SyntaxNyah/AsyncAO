@@ -1315,7 +1315,7 @@ func (a *App) logDrawnWidthNamed(el themeFontElem, userPct int, s, speaker strin
 	ef := a.elemEmoji(el, userPct)
 	if (ef == nil || !render.NeedsEmojiFallback(s)) && c.coversFace(primary, s) {
 		if bold {
-			if _, boldEndByte, ok := c.logRowSplit(primary, ef, s, speaker, nameOn, bold); ok {
+			if _, boldEndByte, ok := logRowSplit(c, primary, ef, s, speaker, nameOn, bold); ok {
 				runes := []rune(s)
 				boldEnd := utf8.RuneCountInString(s[:boldEndByte])
 				nameW, nameOK := c.fontTextWidthWeight(primary, string(runes[:boldEnd]), true)

@@ -24,7 +24,7 @@ import (
 // boldEnd is a byte offset into line (nameStart+len(speaker)); convert with utf8.RuneCountInString for rune offsets.
 // Both width lookups are proven here before either caller commits, so a failing SizeUTF8 on the speaker can't
 // leave the prefix painted and then the whole line painted over it.
-func (c *Ctx) logRowSplit(font, emojiFont *ttf.Font, line, speaker string, nameOn, bold bool) (nameStart, boldEnd int, ok bool) {
+func logRowSplit(c *Ctx, font, emojiFont *ttf.Font, line, speaker string, nameOn, bold bool) (nameStart, boldEnd int, ok bool) {
 	if speaker == "" || !(nameOn || bold) {
 		return 0, 0, false
 	}
@@ -62,7 +62,7 @@ func (a *App) drawLogLineNamed(font, emojiFont *ttf.Font, x, y, wrapW int32, lin
 	nameOn := ink.tints()
 	// logRowSplit proves both segments will measure before anything is drawn, so there is no partial-draw state to
 	// fall into the plain-weight fallback below.
-	if nameStart, boldEnd, ok := c.logRowSplit(font, emojiFont, line, speaker, nameOn, bold); ok {
+	if nameStart, boldEnd, ok := logRowSplit(c, font, emojiFont, line, speaker, nameOn, bold); ok {
 		// The weight rides the raster (LabelClippedFontWeight, SDL_ttf STYLE_BOLD), not a second pass one pixel to
 		// the
 		// right: at a fractional UI scale two copies land on different sub-pixel phases and the name reads doubled.
@@ -176,7 +176,7 @@ func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes [
 		off = len(runes)
 	}
 	speaker, nameOn, bold := a.logRowNameStyle(which, li)
-	if _, boldEndByte, ok := c.logRowSplit(font, a.logRowEmojiFont(which), text, speaker, nameOn, bold); ok {
+	if _, boldEndByte, ok := logRowSplit(c, font, a.logRowEmojiFont(which), text, speaker, nameOn, bold); ok {
 		// boldEndByte is a byte offset into `text`; runes/off are rune-indexed, so fold it once.
 		boldEnd := utf8.RuneCountInString(text[:boldEndByte])
 		if off <= boldEnd {

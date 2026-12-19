@@ -160,7 +160,7 @@ func visitedWhen(now, at time.Time) string {
 }
 
 // cutText shortens text to w pixels in the current face and reports whether it had to.
-func (c *Ctx) cutText(text string, w int32, isBold bool) (string, bool) {
+func cutText(c *Ctx, text string, w int32, isBold bool) (string, bool) {
 	face := c.chromeFace()
 	width := func(s string) int32 {
 		w, _ := c.fontTextWidthWeight(face, s, isBold)
@@ -189,7 +189,7 @@ func (c *Ctx) cutText(text string, w int32, isBold bool) (string, bool) {
 }
 
 // foundSpan is where the search is in a drawn text, in pixels; empty when it is not in it.
-func (c *Ctx) foundSpan(text, query string, isBold bool) textSpan {
+func foundSpan(c *Ctx, text, query string, isBold bool) textSpan {
 	lower := strings.ToLower(text)
 	at := strings.Index(lower, query)
 	if query == "" || at < 0 || len(lower) != len(text) {

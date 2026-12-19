@@ -24,24 +24,24 @@ func newPitchCtx() *Ctx {
 func TestThemeFaceRowPitchReadsTheInstalledFace(t *testing.T) {
 	c := newPitchCtx()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
-	if got, want := c.themeFaceRowPitch(0, 24), int32(43); got != want {
+	if got, want := themeFaceRowPitch(c, 0, 24), int32(43); got != want {
 		t.Errorf("slot 0 @24px = %d, want %d", got, want)
 	}
-	if got, want := c.themeFaceRowPitch(0, 40), int32(73); got != want {
+	if got, want := themeFaceRowPitch(c, 0, 40), int32(73); got != want {
 		t.Errorf("slot 0 @40px = %d, want %d", got, want)
 	}
 	// The undressed element's slot index and any out-of-range one answer "no
 	// opinion" rather than panicking — faceIdx() returns -1 for an element the
 	// theme never dressed, and that value reaches here on every unthemed frame.
 	for _, bad := range []int{-1, 1, 99} {
-		if got := c.themeFaceRowPitch(bad, 24); got != 0 {
+		if got := themeFaceRowPitch(c, bad, 24); got != 0 {
 			t.Errorf("slot %d = %d, want 0", bad, got)
 		}
 	}
 	// Clearing the theme has to clear the pitches with the bytes, or the next
 	// theme's elements inherit the previous theme's leading.
 	c.SetThemeFaces(nil)
-	if got := c.themeFaceRowPitch(0, 24); got != 0 {
+	if got := themeFaceRowPitch(c, 0, 24); got != 0 {
 		t.Errorf("after SetThemeFaces(nil), slot 0 = %d, want 0", got)
 	}
 }
@@ -62,7 +62,7 @@ func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
 		t.Errorf("dressing the SHOWNAME moved the message pitch to %d", got)
 	}
 	a.themeFonts.e[elemMessage].face = 1
-	want := c.themeFaceRowPitch(0, faceEmPx(DefaultScalePct, DefaultScalePct))
+	want := themeFaceRowPitch(c, 0, faceEmPx(DefaultScalePct, DefaultScalePct))
 	if got := a.themeRowPitchLogical(elemMessage, DefaultScalePct); got != want {
 		t.Errorf("a dressed message element = %d, want %d", got, want)
 	}

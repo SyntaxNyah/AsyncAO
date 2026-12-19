@@ -393,3 +393,23 @@ func (c *Ctx) RoundRect(r sdl.Rect, rad, thick int32, fill, border sdl.Color) {
 	c.FillRound(r, rad, border)
 	c.FillRound(sdl.Rect{X: r.X + thick, Y: r.Y + thick, W: r.W - 2*thick, H: r.H - 2*thick}, max(rad-thick, 0), fill)
 }
+
+// drawCheck / drawCrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
+func (c *Ctx) drawCheck(x, y, s int32, col sdl.Color) {
+	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
+	ax, ay := x+s*15/100, y+s*55/100
+	bx, by := x+s*40/100, y+s*80/100
+	cx, cy := x+s*85/100, y+s*20/100
+	for d := int32(0); d < 3; d++ { // a few offset passes = a readable stroke width
+		_ = c.Ren.DrawLine(ax, ay+d, bx, by+d)
+		_ = c.Ren.DrawLine(bx, by+d, cx, cy+d)
+	}
+}
+
+func (c *Ctx) drawCrossMark(x, y, s int32, col sdl.Color) {
+	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
+	for d := int32(0); d < 3; d++ {
+		_ = c.Ren.DrawLine(x+s*2/10, y+s*2/10+d, x+s*8/10, y+s*8/10+d)
+		_ = c.Ren.DrawLine(x+s*8/10, y+s*2/10+d, x+s*2/10, y+s*8/10+d)
+	}
+}
