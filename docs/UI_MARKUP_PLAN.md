@@ -1475,6 +1475,10 @@ Decisions (maintainer, 2026-12-19), from a map of the current code:
   - U5c: menus, popovers and the remaining overlay rectangles; Escape by layer
     (`closeTopOverlay`, `TakeEsc` fallbacks, the per-panel Escape reads).
 
+Layer order is base < floating < modal < popover, not the sketch's popover < modal: a
+dropdown list or menu opened inside a dialog must stay above it, and nothing beneath a dialog
+can open a popover.
+
 Notes from building U5a (2026-12-19). `PushLayer`/`PopLayer` with `LayerFloating` and
 `LayerPopover`; the list holds at most `layerCap` layers a pass, past which a layer blocks
 nothing. Every window drawn through `drawFloat`, the pinned client and the sprite preview are
