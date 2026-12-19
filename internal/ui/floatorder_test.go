@@ -132,7 +132,14 @@ func TestClickOnRestyleDoesNotReachTheExtrasBoxUnderIt(t *testing.T) {
 // driveHeldMouse runs one real frame with the button held or not.
 func driveHeldMouse(a *App, x, y int32, down bool) {
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.mouseX, a.ctx.mouseY, a.ctx.mouseDown = x, y, down
+	pointAt(a.ctx, x, y)
+	switch {
+	case down && !a.ctx.MouseDown():
+		press(a.ctx)
+	case !down && a.ctx.MouseDown():
+		release(a.ctx)
+		a.ctx.TakeClick()
+	}
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
@@ -307,6 +314,6 @@ func TestWindowOrderSurvivesAFullScreenPopup(t *testing.T) {
 
 // windowAt is the topmost window at x, y.
 func windowAt(a *App, x, y int32) floatLayer {
-	a.ctx.mouseX, a.ctx.mouseY = x, y
+	pointAt(a.ctx, x, y)
 	return a.floatAtCursor(frameHarnessW, frameHarnessH).layer
 }

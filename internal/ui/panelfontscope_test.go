@@ -11,18 +11,12 @@ import (
 // remembered to wire. These pin the two properties the design lives or dies on:
 // it is total, and it is invisible when unset.
 
-// TestChromeFaceIsTheClientFontWhenUnset is requirement one, and the reason the
-// scope is an OVERRIDE rather than a swap of c.font. With nothing armed, every
-// widget must receive the identical chrome POINTER it always did — identical
-// Pointer in means an identical textCache key, an identical atlas slot and
-// identical pixels out.
+// TestChromeFaceIsTheClientFontWhenUnset: the panel scope overrides the chrome face rather than replacing it, so with
+// nothing armed every widget gets the same face pointer, the same label cache entries and the same pixels.
 func TestChromeFaceIsTheClientFontWhenUnset(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
-	if c.panelFont != nil {
-		t.Fatal("a fresh Ctx already has a panel font armed")
-	}
-	if c.ChromeFace() != c.font {
+	if c.ChromeFace() != c.Font() {
 		t.Error("chromeFace() differs from c.font with nothing armed — every label would miss its cache entry")
 	}
 	// An element the USER never touched must not arm anything, even when a THEME
@@ -81,7 +75,7 @@ func TestPanelScopeSurvivesThemeFontsOff(t *testing.T) {
 	}
 	// The face itself only exists where a real font chain does; headlessly the
 	// element set can come back empty, and that is not what this test is about.
-	if a.ctx.font != nil {
+	if a.ctx.Font() != nil {
 		if got := a.elemChromeFont(ElemNotes, DefaultScalePct); got == nil {
 			t.Error("no face armed for a panel the user sized")
 		}

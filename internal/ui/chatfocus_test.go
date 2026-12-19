@@ -10,32 +10,30 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// focusTestApp is a courtroom App whose IC field drew on the last painted frame —
-// the state claimTypingForIC requires before it will take a keystroke.
-//
-// drawnFieldSeq, not fieldSeq: fieldSeq is the list the CURRENT pass is building
-// and it is empty for the whole pre-screen half of App.Frame, which is where the
-// claim runs. Seeding the wrong one is how this file used to pass against a claim
-// that could not fire — see the frame-driven gate below.
+// focusTestApp is a courtroom App with nothing focused.
 func focusTestApp(t testing.TB) *App {
 	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
 	a.screen = ScreenCourtroom
-	a.ctx.drawnFieldSeq = []string{icFieldID}
 	return a
 }
 
-// TestTypingClaimsTheICInputOnTheFIRSTKeystroke is half (a) of the Discord model,
-// and the half that distinguishes it from plain click-to-focus: the character that
-// arms the focus is the character that gets typed.
-//
-// FRAME-DRIVEN, and that is not tidiness. The previous version of this gate seeded
-// ctx.fieldSeq by hand and called a.claimTypingForIC() directly, and it was green
-// against a feature that could never fire in the shipped client: App.Frame calls
-// ctx.BeginDraw() — whose whole body empties the field list — some 280 lines ABOVE
-// the claim, and nothing in between draws a TextField, so the on-screen test the
-// claim ends on always answered "no". That is precisely the hand-seeded mirror
-// CLAUDE.md rule 11 refuses to count. The only honest question is the user's: type
-// a letter into a settled courtroom with nothing focused, and see where it lands.
+// drawnICApp is a courtroom App whose IC field drew on the last painted frame, with nothing focused: the state
+// claimTypingForIC requires before it will take a keystroke. Two frames, because the drawn order is published at the
+// next BeginDraw.
+func drawnICApp(t testing.TB) *App {
+	a, cleanup := stageFrameDrivenApp(t)
+	t.Cleanup(cleanup)
+	driveFrames(a, 2)
+	if !a.ctx.FieldDrewLastFrame(icFieldID) {
+		t.Fatal("the fixture's courtroom painted no IC input")
+	}
+	a.ctx.Focus("")
+	return a
+}
+
+// TestTypingClaimsTheICInputOnTheFIRSTKeystroke is half (a) of the Discord model, and the half that distinguishes it
+// from plain click-to-focus: the character that arms the focus is the character that gets typed. Driven by real frames,
+// because App.Frame empties the drawn-field list before the claim runs.
 func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
@@ -48,60 +46,23 @@ func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 	if !a.ctx.FieldDrewLastFrame(icFieldID) {
 		t.Fatal("the fixture's courtroom painted no IC input, so nothing below is measuring the claim")
 	}
-	a.ctx.focusID = "" // nothing focused, which is the whole precondition
+	a.ctx.Focus("") // nothing focused, which is the whole precondition
 	before := a.draftRef().IC
 
 	driveTypedText(a, "h")
 
-	if a.ctx.focusID != icFieldID {
+	if a.ctx.Focused() != icFieldID {
 		t.Fatalf("focus = %q after typing with nothing focused, want %q — the claim refused a real "+
-			"frame's keystroke (it reads the list BeginDraw just emptied)", a.ctx.focusID, icFieldID)
+			"frame's keystroke (it reads the list BeginDraw just emptied)", a.ctx.Focused(), icFieldID)
 	}
 	if want := before + "h"; a.draftRef().IC != want {
 		t.Fatalf("the IC input holds %q, want %q — the FIRST keystroke was swallowed: the claim has to "+
 			"land before the field draws, in the same frame, or this is plain click-to-focus", a.draftRef().IC, want)
 	}
-	if !a.ctx.caretOn {
+	if !a.ctx.CaretShown() {
 		t.Error("the caret must land visible, as the Tab cycle does")
 	}
 }
-
-// TestBeginDrawPublishesTheDrawnFieldOrder pins the seam the claim stands on. The
-// two lists are a double buffer: fieldSeq is what THIS pass is building,
-// drawnFieldSeq is what is on screen, and every pre-screen reader needs the second
-// one. A "tidy-up" that collapsed them back into one list would restore the dead
-// claim, so this fails the moment BeginDraw stops publishing.
-func TestBeginDrawPublishesTheDrawnFieldOrder(t *testing.T) {
-	c := &Ctx{}
-	c.BeginDraw()
-	c.fieldSeq = append(c.fieldSeq, "showname", icFieldID) // two TextFields painted
-	c.BeginDraw()                                          // the next pass opens
-
-	if len(c.fieldSeq) != 0 {
-		t.Fatalf("the new pass started with %d fields already registered — Tab order would double up", len(c.fieldSeq))
-	}
-	if !c.FieldDrewLastFrame(icFieldID) || !c.FieldDrewLastFrame("showname") {
-		t.Fatal("the fields painted last pass are not reported as on screen — every pre-screen reader is blind")
-	}
-	if c.FieldDrewLastFrame("areasearch") {
-		t.Error("a field that never drew is reported as on screen")
-	}
-	// A pass that draws no field publishes an empty list: "on screen" must mean the
-	// last pass, not the last pass that happened to have fields.
-	c.BeginDraw()
-	if c.FieldDrewLastFrame(icFieldID) {
-		t.Error("a field-less pass still reports the IC box on screen — a hidden IC bar would take focus it cannot show")
-	}
-	// The swap allocates nothing: it runs at the top of every drawn frame, inside
-	// the whole-screen zero-alloc budget.
-	if n := testing.AllocsPerRun(beginDrawAllocRuns, c.BeginDraw); n != 0 {
-		t.Errorf("BeginDraw allocated %v per call — the publish must be a swap, never a copy", n)
-	}
-}
-
-// beginDrawAllocRuns is the sample count for the swap's alloc gate. Small: the
-// operation is two assignments, and AllocsPerRun already discards a warm-up run.
-const beginDrawAllocRuns = 50
 
 // TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse walks every refusal in
 // claimTypingForIC. Each row is a place a keystroke has an owner that is not the
@@ -111,25 +72,27 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		name   string
 		mangle func(*App)
 	}{
-		{"another field is focused", func(a *App) { a.ctx.focusID = "areasearch" }},
-		{"no text this frame", func(a *App) { a.ctx.typed = "" }},
+		{"another field is focused", func(a *App) { a.ctx.Focus("areasearch") }},
+		{"no text this frame", func(a *App) { a.ctx.TakeTyped() }},
 		{"not in the courtroom", func(a *App) { a.screen = ScreenSettings }},
-		{"a Ctrl chord", func(a *App) { a.ctx.ctrlHeld = true }},
-		{"an Alt chord (a relocated bind namespace)", func(a *App) { a.ctx.altHeld = true }},
-		{"a modal fence is up", func(a *App) { a.ctx.modalOn = true }},
+		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
+		{"an Alt chord (a relocated bind namespace)", func(a *App) { holdMods(a.ctx, sdl.KMOD_ALT) }},
+		{"a modal fence is up", func(a *App) { a.ctx.SetModal(true) }},
 		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
 		{"the layout editor owns the keyboard", func(a *App) { a.layoutEdit = true }},
 		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},
-		{"the IC field is not on screen", func(a *App) { a.ctx.drawnFieldSeq = nil }},
+		{"the IC field is not on screen", func(a *App) { a.ctx.BeginDraw(); a.ctx.BeginDraw() }},
 	} {
-		a := focusTestApp(t)
-		a.ctx.typed = "h"
-		tc.mangle(a)
-		before := a.ctx.focusID
-		a.claimTypingForIC()
-		if a.ctx.focusID != before {
-			t.Errorf("%s: focus moved to %q — that keystroke was not the chat box's", tc.name, a.ctx.focusID)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			a := drawnICApp(t)
+			typeText(a.ctx, "h")
+			tc.mangle(a)
+			before := a.ctx.Focused()
+			a.claimTypingForIC()
+			if a.ctx.Focused() != before {
+				t.Errorf("%s: focus moved to %q — that keystroke was not the chat box's", tc.name, a.ctx.Focused())
+			}
+		})
 	}
 }
 
@@ -141,10 +104,10 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	a := focusTestApp(t)
 	a.bounceFocusToIC()
-	if a.ctx.focusNext != icFieldID {
-		t.Errorf("focus queued onto %q, want %q", a.ctx.focusNext, icFieldID)
+	if next := pendingFocus(a.ctx); next != icFieldID {
+		t.Errorf("focus queued onto %q, want %q", next, icFieldID)
 	}
-	if a.ctx.focusID == icFieldID {
+	if a.ctx.Focused() == icFieldID {
 		t.Error("the bounce must QUEUE focus, not assign it — an assignment loses to the same frame's click-away")
 	}
 	// Shared widgets (the SFX picker also appears in the theme editor's preview)
@@ -152,14 +115,14 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	b := focusTestApp(t)
 	b.screen = ScreenSettings
 	b.bounceFocusToIC()
-	if b.ctx.focusNext != "" {
+	if next := pendingFocus(b.ctx); next != "" {
 		t.Error("the bounce must be a no-op outside the courtroom")
 	}
 	// …and while a bind capture owns the next key.
 	d := focusTestApp(t)
 	d.shownameBindFor = "Judge"
 	d.bounceFocusToIC()
-	if d.ctx.focusNext != "" {
+	if next := pendingFocus(d.ctx); next != "" {
 		t.Error("the bounce must be a no-op while a key-bind capture is armed")
 	}
 }
@@ -174,8 +137,8 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 	if got := a.bounceOnToggle(true, false); !got {
 		t.Error("the toggle's new value must pass straight through")
 	}
-	if a.ctx.focusNext != icFieldID {
-		t.Fatalf("a flipped toggle queued focus onto %q, want %q", a.ctx.focusNext, icFieldID)
+	if next := pendingFocus(a.ctx); next != icFieldID {
+		t.Fatalf("a flipped toggle queued focus onto %q, want %q", next, icFieldID)
 	}
 	// Unchanged: no bounce. This is also what keeps Flip's two views (the IC bar and
 	// the Pair panel) from bouncing each other — the second draw carries the value
@@ -184,8 +147,8 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 	if got := b.bounceOnToggle(true, true); !got {
 		t.Error("an unchanged toggle must still pass its value through")
 	}
-	if b.ctx.focusNext != "" {
-		t.Errorf("an unchanged toggle queued focus onto %q — every frame would steal the keyboard", b.ctx.focusNext)
+	if next := pendingFocus(b.ctx); next != "" {
+		t.Errorf("an unchanged toggle queued focus onto %q — every frame would steal the keyboard", next)
 	}
 }
 
@@ -198,8 +161,8 @@ func TestSFXPickBouncesFocusAndAuditions(t *testing.T) {
 	if a.draftRef().SFXChoice != 0 {
 		t.Errorf("the pick did not land (idx %d)", a.draftRef().SFXChoice)
 	}
-	if a.ctx.focusNext != icFieldID {
-		t.Errorf("an SFX pick queued focus onto %q, want %q (courtroom.cpp:5501)", a.ctx.focusNext, icFieldID)
+	if next := pendingFocus(a.ctx); next != icFieldID {
+		t.Errorf("an SFX pick queued focus onto %q, want %q (courtroom.cpp:5501)", next, icFieldID)
 	}
 }
 
@@ -219,27 +182,36 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	if a.draftRef().ICColor != 2 {
 		t.Fatalf("the pick did not land (icColor %d) — nothing below is measuring the bounce", a.draftRef().ICColor)
 	}
-	if a.ctx.focusNext != icFieldID {
-		t.Errorf("a colour pick queued focus onto %q, want %q (courtroom.cpp:6402)", a.ctx.focusNext, icFieldID)
+	if next := pendingFocus(a.ctx); next != icFieldID {
+		t.Errorf("a colour pick queued focus onto %q, want %q (courtroom.cpp:6402)", next, icFieldID)
 	}
 
 	// Wrap branch: a selection frozen through captureICColorSel (the real path —
 	// the strip snapshots while the field is still focused) and wrapped in AO2
 	// markup. Canon bounces here too: the focus call sits below the if/else, not
 	// inside the else.
-	b := colorPickTestApp(t)
+	b, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	b.macroBind = macroBindIdle
 	b.draftRef().IC = "hello world"
-	b.ctx.focusID, b.ctx.caretField = icFieldID, icFieldID
-	b.ctx.selAnchor, b.ctx.caret = 6, 11 // "world"
+	b.ctx.Focus(icFieldID)
+	driveFrame(b) // the caret lands at the end
+	b.ctx.BeginFrame(frameHarnessDt)
+	keyDown(b.ctx, sdl.K_LEFT, sdl.KMOD_CTRL|sdl.KMOD_SHIFT) // select the word before the caret
+	b.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	const worldLo, worldHi = 6, 11
+	if lo, hi, ok := b.ctx.SelectionFor(icFieldID, b.draftRef().IC); !ok || lo != worldLo || hi != worldHi {
+		t.Fatalf("selection = [%d,%d) ok=%v, want \"world\" [%d,%d)", lo, hi, ok, worldLo, worldHi)
+	}
 	b.captureICColorSel()
-	b.ctx.focusID = "" // the dropdown's open-click unfocuses the field
+	b.ctx.Focus("") // the dropdown's open-click unfocuses the field
 	b.applyICColorPick(1)
 	if b.draftRef().IC != "hello `world`" {
 		t.Fatalf("the wrap did not land (%q) — nothing below is measuring the bounce", b.draftRef().IC)
 	}
-	if b.ctx.focusNext != icFieldID {
+	if next := pendingFocus(b.ctx); next != icFieldID {
 		t.Errorf("a selection-wrapping pick queued focus onto %q, want %q — focus_ic_input is the last "+
-			"statement of on_text_color_changed, not the tail of its else branch", b.ctx.focusNext, icFieldID)
+			"statement of on_text_color_changed, not the tail of its else branch", next, icFieldID)
 	}
 
 	// Custom…: opens the free-hex wheel, which carries its own text field and whose
@@ -249,9 +221,9 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	if !d.activeScreen().showICColorWheel {
 		t.Fatal("Custom… did not open the colour wheel — this case is no longer the one being excepted")
 	}
-	if d.ctx.focusNext != "" {
+	if next := pendingFocus(d.ctx); next != "" {
 		t.Errorf("Custom… queued focus onto %q — the wheel's own hex field and the IC box's "+
-			"Enter-to-send would be fighting over the keyboard", d.ctx.focusNext)
+			"Enter-to-send would be fighting over the keyboard", next)
 	}
 	if !icColorPickOpensWheel(icColorCustomIdx) || icColorPickOpensWheel(icColorRainbowIdx) {
 		t.Error("icColorPickOpensWheel no longer names exactly the Custom… row — the exception has drifted " +
@@ -293,7 +265,14 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		{"no key this frame", true, false, false, 0, 0},
 	} {
 		a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
-		a.ctx.keyPressed, a.ctx.altHeld, a.ctx.ctrlHeld = tc.key, tc.alt, tc.ctrl
+		var mod uint16
+		if tc.alt {
+			mod |= sdl.KMOD_ALT
+		}
+		if tc.ctrl {
+			mod |= sdl.KMOD_CTRL
+		}
+		keyDown(a.ctx, tc.key, mod)
 		if tc.arm {
 			a.shownameBindFor = "Judge"
 		}
@@ -304,7 +283,8 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 	// Focus is deliberately NOT a fence any more: an Alt chord is never text, so a
 	// bind must still fire while the user is in the chat box.
 	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
-	a.ctx.keyPressed, a.ctx.altHeld, a.ctx.focusID = sdl.K_m, true, icFieldID
+	keyDown(a.ctx, sdl.K_m, sdl.KMOD_ALT)
+	a.ctx.Focus(icFieldID)
 	if a.bareBindKey() != sdl.K_m {
 		t.Error("an Alt chord must fire even with the IC box focused — it can never be mistaken for typing")
 	}

@@ -185,11 +185,11 @@ func TestMusicMenuCoversEveryDebloatedControl(t *testing.T) {
 func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	font, err := loadEmbeddedFont(UIFontSize)
+	kit, err := NewCtx(ren, nil)
 	if err != nil {
-		t.Skipf("embedded font unavailable: %v", err)
+		t.Skipf("kit unavailable: %v", err)
 	}
-	defer font.Close()
+	defer kit.Destroy()
 
 	const winW, winH = int32(800), int32(600)
 	// The header's ⋮ rect; the anchor below is byte-for-byte the call site's.
@@ -197,16 +197,10 @@ func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 
 	frame := func(open func(a *App, at sdl.Point)) *App {
 		t.Helper()
-		a := newTestApp(t, fullTestApp, nil)
-		a.ctx = &Ctx{
-			Ren:        ren,
-			font:       font,
-			textCache:  map[textKey]cachedText{},
-			widthCache: map[string]int32{},
-		}
+		a := newTestApp(t, fullTestApp, &App{ctx: kit})
 		c := a.ctx
-		c.mouseX, c.mouseY = btn.X+btn.W/2, btn.Y+btn.H/2
-		c.clicked = true
+		c.BeginFrame(0)
+		clickAt(c, btn.X+btn.W/2, btn.Y+btn.H/2)
 		if !a.musicIconButton(btn, iconKebab, "More") {
 			t.Fatal("a click inside the ⋮ rect must press it — fix the harness, not the code")
 		}

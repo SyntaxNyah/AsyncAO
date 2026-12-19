@@ -41,9 +41,10 @@ func TestBackgroundOnlyModcallFlashesAndAlerts(t *testing.T) {
 	a.tabs = []*courtTab{bg}
 	a.activeTab = -1
 
+	flashes := countFlashes(a)
 	a.handleConnectionPacket(conn, protocol.NewPacket("ZZ", "[101] Maya called a mod"), []connection.PlayerID{0})
 
-	if a.ctx.flashCount != 1 {
-		t.Errorf("background-only modcall flash count = %d, want 1", a.ctx.flashCount)
+	if *flashes != 1 {
+		t.Errorf("background-only modcall flash count = %d, want 1", *flashes)
 	}
 }

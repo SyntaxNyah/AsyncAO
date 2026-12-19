@@ -27,10 +27,10 @@ func TestJukeBindCaptureConsumesKey(t *testing.T) {
 	// guard we're actually testing.
 	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, juke: j, macroBind: -1})
 	a.jukeBindFor = "e:0:0"
-	a.ctx.keyPressed = sdl.K_a
+	keyDown(a.ctx, sdl.K_a, 0)
 	a.pollJukeBind()
 
-	if a.ctx.keyPressed != 0 {
+	if a.ctx.Key() != 0 {
 		t.Error("pollJukeBind must consume the keypress so it can't also fire this frame")
 	}
 	if a.jukeBindFor != "" {
@@ -39,19 +39,19 @@ func TestJukeBindCaptureConsumesKey(t *testing.T) {
 	if got := j.Playlists()[0].Entries[0].Key; got != want {
 		t.Errorf("song key = %q, want %q", got, want)
 	}
-	if a.handleJukeboxKeys() { // keyPressed was consumed above
+	if a.handleJukeboxKeys() { // the key was taken above
 		t.Error("handleJukeboxKeys must not fire on a consumed keypress")
 	}
 
 	// The BIND still captures the plain key ("a"), but firing it is an ALT chord
 	// now (bareBindKey, qol.go): the Discord focus model gave every bare letter to
 	// the IC input, so a bare press must be inert here.
-	a.ctx.keyPressed = sdl.K_a
+	keyDown(a.ctx, sdl.K_a, 0)
 	if a.handleJukeboxKeys() {
 		t.Error("a BARE bound key must no longer fire — plain letters belong to the IC input")
 	}
 	// Alt + the bound key resolves and fires.
-	a.ctx.keyPressed, a.ctx.altHeld = sdl.K_a, true
+	keyDown(a.ctx, sdl.K_a, sdl.KMOD_ALT)
 	if !a.handleJukeboxKeys() {
 		t.Error("Alt + a bound key should fire handleJukeboxKeys")
 	}

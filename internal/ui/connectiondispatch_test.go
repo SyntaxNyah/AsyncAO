@@ -71,6 +71,7 @@ func captureModcallClips(t *testing.T) *int {
 // recipient and already took the once-per-packet toast/clip alert. Both tabs still log the call.
 func TestSharedConnModcallAlertsActiveAndLogsEveryTab(t *testing.T) {
 	a, conn := sharedConnApp(t, "Phoenix", "Edgeworth")
+	flashes := countFlashes(a)
 	writes := captureModcallClips(t)
 	bg := a.tabs[0].state
 
@@ -79,8 +80,8 @@ func TestSharedConnModcallAlertsActiveAndLogsEveryTab(t *testing.T) {
 	if *writes != 1 {
 		t.Fatalf("modcall clip writes = %d, want exactly 1", *writes)
 	}
-	if a.ctx.flashCount != 1 {
-		t.Errorf("active modcall flash count = %d, want 1 (background first must not silence the active alert)", a.ctx.flashCount)
+	if *flashes != 1 {
+		t.Errorf("active modcall flash count = %d, want 1 (background first must not silence the active alert)", *flashes)
 	}
 	if !strings.Contains(a.warnLine, "Modcall clip saved") {
 		t.Errorf("modcall clip did not warn: %q", a.warnLine)
@@ -96,6 +97,7 @@ func TestSharedConnModcallAlertsActiveAndLogsEveryTab(t *testing.T) {
 // AO2's guard silences only the modcall sound/flash; the shared connection's auto-clip must still fire once.
 func TestSharedConnModcallGuardStillClipsOnce(t *testing.T) {
 	a, conn := sharedConnApp(t, "Phoenix", "Edgeworth")
+	flashes := countFlashes(a)
 	writes := captureModcallClips(t)
 	a.activeState().modcallGuard = true
 	bg := a.tabs[0].state
@@ -105,8 +107,8 @@ func TestSharedConnModcallGuardStillClipsOnce(t *testing.T) {
 	if *writes != 1 {
 		t.Errorf("guarded modcall clip writes = %d, want 1", *writes)
 	}
-	if a.ctx.flashCount != 0 {
-		t.Errorf("modcallGuard must silence the alert flash, got %d", a.ctx.flashCount)
+	if *flashes != 0 {
+		t.Errorf("modcallGuard must silence the alert flash, got %d", *flashes)
 	}
 	if !strings.Contains(strings.Join(oocTexts(a.logs()), "\n"), "[MOD CALL] [102] Guarded mod call") ||
 		!strings.Contains(strings.Join(oocTexts(bg.logsRef()), "\n"), "[MOD CALL] [102] Guarded mod call") {
@@ -118,6 +120,7 @@ func TestSharedConnModcallGuardStillClipsOnce(t *testing.T) {
 // does not match; the background player must not consume the connection's alert gate.
 func TestSharedConnCallwordReachesActivePlayerMention(t *testing.T) {
 	a, conn := sharedConnApp(t, "Phoenix", "Edgeworth")
+	flashes := countFlashes(a)
 	a.d.Prefs.Update(func(sn *config.Settings) {
 		sn.MentionSelf = true
 		sn.CallwordsOOC = true
@@ -129,8 +132,8 @@ func TestSharedConnCallwordReachesActivePlayerMention(t *testing.T) {
 	if !strings.Contains(a.warnLine, "Mentioned by name: Edgeworth") {
 		t.Errorf("active added player's mention alert lost: warnLine=%q", a.warnLine)
 	}
-	if a.ctx.flashCount != 1 {
-		t.Errorf("mention alert flash count = %d, want 1", a.ctx.flashCount)
+	if *flashes != 1 {
+		t.Errorf("mention alert flash count = %d, want 1", *flashes)
 	}
 	if len(a.logs().OOC()) == 0 || len(bg.logsRef().OOC()) == 0 {
 		t.Fatalf("OOC must still log on both tabs: active=%v bg=%v", oocTexts(a.logs()), oocTexts(bg.logsRef()))
@@ -141,6 +144,7 @@ func TestSharedConnCallwordReachesActivePlayerMention(t *testing.T) {
 // still logs on every tab.
 func TestSharedConnCallwordMentionFiresOnce(t *testing.T) {
 	a, conn := sharedConnApp(t, "Phoenix", "Edgeworth")
+	flashes := countFlashes(a)
 	a.d.Prefs.Update(func(sn *config.Settings) {
 		sn.MentionSelf = true
 		sn.CallwordsOOC = true
@@ -149,8 +153,8 @@ func TestSharedConnCallwordMentionFiresOnce(t *testing.T) {
 
 	a.handleConnectionPacket(conn, protocol.NewPacket("CT", "Mod", "Phoenix and Edgeworth", "0"), []connection.PlayerID{0, 1})
 
-	if a.ctx.flashCount != 1 {
-		t.Errorf("mention alert fired %d times, want once", a.ctx.flashCount)
+	if *flashes != 1 {
+		t.Errorf("mention alert fired %d times, want once", *flashes)
 	}
 	if !strings.Contains(a.warnLine, "Phoenix") || strings.Contains(a.warnLine, "Edgeworth") {
 		t.Errorf("mention alert must be the first matching tab's once: %q", a.warnLine)

@@ -44,9 +44,9 @@ func containedIn(inner, outer sdl.Rect) bool {
 //     required rather than tidy. Cropping the GEOMETRY instead is refused
 //     deliberately — the preview would then lie about what the real viewport is
 //     going to show, which is the one job this box has.
-//  2. THE CLIP HOLDS. Driven through clipIntersect, which IS PushClip's own
-//     arithmetic (ui.go), not a copy of it written here: a nested clip may only
-//     ever narrow the region in force, and a disjoint result is ClipNowhere.
+//  2. THE CLIP HOLDS. Driven through PushClip itself, not a copy of its arithmetic
+//     written here: a nested clip may only ever narrow the region in force, and a
+//     disjoint result is ClipNowhere.
 //     Replace that rule with a plain "the inner rect wins" and this reddens.
 //
 // What it deliberately does NOT do is assert containment of an intersection with
@@ -69,6 +69,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 	offsets := []int{-100, -53, 0, 4, 53, 100}
 
 	escaped := 0
+	clips := &Ctx{}
 	for _, pv := range stages {
 		for _, sp := range sprites {
 			for _, ox := range offsets {
@@ -77,8 +78,10 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 					if !containedIn(dst, pv) {
 						escaped++
 					}
-					// PushClip's arithmetic, driven rather than mirrored.
-					painted := clipIntersect(dst, pv, true)
+					outer := clips.PushClip(pv)
+					clips.PushClip(dst)
+					painted := *clips.ClipRect()
+					clips.PopClip(outer)
 					if painted == ClipNowhere {
 						continue // slid entirely off the stage (±100% does exactly that): nothing lands, which is correct
 					}

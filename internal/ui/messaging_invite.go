@@ -38,7 +38,7 @@ func (a *App) queueGroupInvite(gid uint32, name string, ownerUID int, ownerName 
 	a.activeScreen().pendingInvites = append(a.activeScreen().pendingInvites, groupInvite{gid: gid, name: name, ownerUID: ownerUID, ownerName: ownerName})
 	a.warnLine = clampLine(ownerName + " invited you to the group \"" + name + "\"")
 	a.warnAt = a.now()
-	a.ctx.FlashWindow()
+	a.flash()
 }
 
 // acceptInvite joins the group and tells the owner; opens the new group.

@@ -210,25 +210,22 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	var m marquee
 	tiled, _ := m.frame("[Cat] Also Sprach Zarathustra", time.Second)
 
-	boldTex, ok := c.textTextureBold(tiled, ColText, c.font, true)
-	if !ok {
-		t.Fatal("the bold tile did not rasterize")
-	}
-	boldW, okb := c.FontTextWidth(c.font, tiled, true)
-	plainW, okp := c.FontTextWidth(c.font, tiled, false)
+	drawnBold := c.DrawnTextWidth(c.Font(), tiled, true) // the width the bold tile blits
+	boldW, okb := c.FontTextWidth(c.Font(), tiled, true)
+	plainW, okp := c.FontTextWidth(c.Font(), tiled, false)
 	if !okb || !okp {
 		t.Fatalf("measure failed: bold ok=%v plain ok=%v", okb, okp)
 	}
-	if boldW < boldTex.logicalW() {
+	if boldW < drawnBold {
 		t.Errorf("weighted measure %d < the drawn texture's %d px — LabelClippedFont would clamp the blit and cut the separator off every tile",
-			boldW, boldTex.logicalW())
+			boldW, drawnBold)
 	}
 	// The regression this replaces, stated as the thing that must NOT be the bound.
 	// (If a face ever emboldened to the same advance the guard is vacuous, not wrong,
 	// so it is skipped rather than failed — scaleblur_test.go owns the bold>plain
 	// property for the chrome face.)
-	if plainW >= boldTex.logicalW() {
-		t.Skipf("this face emboldens without widening (plain %d, bold texture %d): nothing to clamp", plainW, boldTex.logicalW())
+	if plainW >= drawnBold {
+		t.Skipf("this face emboldens without widening (plain %d, bold texture %d): nothing to clamp", plainW, drawnBold)
 	}
 	if boldW <= plainW {
 		t.Errorf("fontTextWidth(bold) = %d <= plain %d for the tiled string: the tile step would under-run the drawn glyphs and consecutive copies would creep together",
@@ -236,58 +233,8 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	}
 	// The separator is the part that gets eaten, so say how much of it the plain
 	// bound would have thrown away.
-	sepW, _ := c.FontTextWidth(c.font, ao2MarqueeSeparator, true)
-	if lost := boldTex.logicalW() - plainW; sepW > 0 && lost <= 0 {
+	sepW, _ := c.FontTextWidth(c.Font(), ao2MarqueeSeparator, true)
+	if lost := drawnBold - plainW; sepW > 0 && lost <= 0 {
 		t.Errorf("expected the plain bound to be short by some of the %d px separator, lost %d", sepW, lost)
-	}
-}
-
-// TestFitLabelToFontFitsAtTheDrawnWeight pins the third member of the weighted
-// trio from the OUTSIDE: whatever FitLabelToFont returns for bold must actually
-// measure within avail AT BOLD. A body that accepted the flag and then measured plain
-// (the twin's whole failure mode, and one the theme_layout source gate cannot see
-// because the call site would still read correctly) returns a string that overflows
-// by the emboldening — so the ellipsis meant to say "there is more" is itself clipped.
-func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
-	ren, cleanup := newCaptureHarness(t)
-	defer cleanup()
-	c, err := NewCtx(ren, nil)
-	if err != nil {
-		t.Fatalf("NewCtx: %v", err)
-	}
-	defer c.Destroy()
-
-	const label = "[Cat] Also Sprach Zarathustra (Deluxe Remaster)"
-	full, ok := c.FontTextWidth(c.font, label, true)
-	if !ok || full <= 0 {
-		t.Fatalf("measure failed (ok=%v w=%d)", ok, full)
-	}
-	// Three quarters of the bold width: comfortably overlong, so the truncation
-	// actually runs, and far from the boundary where a one-rune difference decides it.
-	avail := full * 3 / 4
-
-	shownPlain := c.FitLabelToFont(c.font, label, avail, false)
-	plainAtBold, _ := c.FontTextWidth(c.font, shownPlain, true)
-	if plainAtBold <= avail {
-		t.Skipf("this face emboldens without widening: the plain fit %q already fits %d px at bold", shownPlain, avail)
-	}
-
-	shownBold := c.FitLabelToFont(c.font, label, avail, true)
-	boldAtBold, okb := c.FontTextWidth(c.font, shownBold, true)
-	if !okb {
-		t.Fatal("measuring the weighted fit failed")
-	}
-	if boldAtBold > avail {
-		t.Errorf("fitLabelToFont(bold) returned %q, %d px wide at bold in %d px of room — it measured with the plain advances",
-			shownBold, boldAtBold, avail)
-	}
-	if shownBold == shownPlain {
-		t.Errorf("the weighted fit is identical to the plain one (%q) even though the plain one overflows by %d px at bold — the weight is being dropped",
-			shownPlain, plainAtBold-avail)
-	}
-	// And the unweighted entry point is unchanged: same measure, same result.
-	if again := c.FitLabelToFont(c.font, label, avail, false); again != shownPlain {
-		t.Errorf("fitLabelToFont(%q) = %q but fitLabelToFont(..., false) = %q — the plain path is no longer byte-identical",
-			label, shownPlain, again)
 	}
 }

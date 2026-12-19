@@ -55,10 +55,8 @@ func TestOpenDyslexicEmbedded(t *testing.T) {
 		t.Skipf("SDL_ttf unavailable: %v", err)
 	}
 	defer ttf.Quit()
-	f, err := memFont(openDyslexicOTF, 16)
-	if err != nil {
-		t.Fatalf("SDL_ttf could not open the embedded OpenDyslexic: %v", err)
-	}
+	const size = 16
+	f := openTestFont(t, openDyslexicOTF, size)
 	defer f.Close()
 	if h := f.Height(); h <= 0 {
 		t.Fatalf("opened font has non-positive height %d", h)

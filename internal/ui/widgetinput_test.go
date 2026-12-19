@@ -6,11 +6,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// clickAt seeds a finished click: the button went down and came up at x, y.
-func clickAt(c *Ctx, x, y int32) {
-	c.mouseX, c.mouseY, c.downX, c.downY, c.clicked = x, y, x, y, true
-}
-
 // widgetFrame seeds one frame: the cursor at x, y with the button held or not, and a release when it just came up.
 func widgetFrame(c *Ctx, x, y int32, down bool) {
 	was := c.mouseDown

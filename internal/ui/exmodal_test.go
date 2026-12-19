@@ -70,11 +70,11 @@ func TestExModalsFenceTheirFootprint(t *testing.T) {
 			p.open(a)
 			r := p.rect(a, w, h)
 
-			a.ctx.mouseX, a.ctx.mouseY = r.X+r.W/2, r.Y+r.H/2
+			pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
 			if !a.boxFencesPointer(w, h) {
 				t.Error("the pointer over the panel must fence the courtroom pass — else the click lands on the scene behind it too")
 			}
-			a.ctx.mouseX, a.ctx.mouseY = r.X-30, r.Y-30
+			pointAt(a.ctx, r.X-30, r.Y-30)
 			if a.boxFencesPointer(w, h) {
 				t.Error("off the panel the courtroom must stay live — that is the whole point of not being a modal")
 			}

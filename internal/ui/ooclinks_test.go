@@ -78,7 +78,7 @@ func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 	const lineH, wrapW = 20, 3990
 	c := a.ctx
 	for i, want := range []string{u1, u2, u3} {
-		c.mouseX, c.mouseY = (spans[i].x0+spans[i].x1)/2, 5
+		pointAt(c, (spans[i].x0+spans[i].x1)/2, 5)
 		idx, id := a.oocHoverSpan(list, 0, lineH, wrapW, len(rows))
 		if idx < 0 {
 			t.Fatalf("mid-link hover on link %d missed entirely", i)
@@ -90,13 +90,13 @@ func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 	}
 	// The plain word between two links resolves to NOTHING (it used to tint and
 	// click as part of the message-wide link).
-	c.mouseX = spans[0].x1 + (spans[1].x0-spans[0].x1)/2
+	pointAt(c, spans[0].x1+(spans[1].x0-spans[0].x1)/2, pointerY(c))
 	if idx, _ := a.oocHoverSpan(list, 0, lineH, wrapW, len(rows)); idx >= 0 {
 		t.Errorf("plain text between links resolved to span %d (%q); it must miss",
 			idx, a.drawingPane().oocWrapLink[idx].url)
 	}
 	// So does the trailing sentence period after the last link.
-	c.mouseX = spans[2].x1 + wrapFallbackCharPx/2
+	pointAt(c, spans[2].x1+wrapFallbackCharPx/2, pointerY(c))
 	if idx, _ := a.oocHoverSpan(list, 0, lineH, wrapW, len(rows)); idx >= 0 {
 		t.Errorf("the trailing '.' resolved to span %d; the trim must exclude it", idx)
 	}
@@ -187,7 +187,7 @@ func TestOOCRowLinksNoAlloc(t *testing.T) {
 		t.Fatalf("fixture must produce 2 spans, got %d", len(a.drawingPane().oocWrapLink))
 	}
 	list := sdl.Rect{X: 0, Y: 0, W: 2100, H: 100}
-	a.ctx.mouseX, a.ctx.mouseY = (a.drawingPane().oocWrapLink[1].x0+a.drawingPane().oocWrapLink[1].x1)/2, 5
+	pointAt(a.ctx, (a.drawingPane().oocWrapLink[1].x0+a.drawingPane().oocWrapLink[1].x1)/2, 5)
 	if n := testing.AllocsPerRun(200, func() {
 		_ = a.oocRowLinks(0)
 		_, _ = a.oocHoverSpan(list, 0, 20, 2090, len(rows))

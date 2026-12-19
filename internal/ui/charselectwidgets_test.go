@@ -427,17 +427,17 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 		t.Fatal("no name column to compete with")
 	}
 	// Pointer over the NAME COLUMN: the grid must not take the wheel.
-	ctx.mouseX, ctx.mouseY = col.X+col.W/2, col.Y+col.H/2
-	ctx.wheelY, ctx.wheelTaken = -1, false
+	pointAt(ctx, col.X+col.W/2, col.Y+col.H/2)
+	wheelBy(ctx, -1)
 	if got := a.charGridScroll("charscroll", g, 0, 1000); got != 0 {
 		t.Errorf("the grid scrolled to %d on a wheel notch aimed at the name column", got)
 	}
-	if ctx.wheelTaken {
+	if ctx.WheelTaken() {
 		t.Error("the grid consumed a wheel notch over the name column")
 	}
 	// Pointer over the GRID: it does take the wheel.
-	ctx.mouseX, ctx.mouseY = g.view.X+g.view.W/2, g.view.Y+g.view.H/2
-	ctx.wheelY, ctx.wheelTaken = -1, false
+	pointAt(ctx, g.view.X+g.view.W/2, g.view.Y+g.view.H/2)
+	wheelBy(ctx, -1)
 	if got := a.charGridScroll("charscroll", g, 0, 1000); got == 0 {
 		t.Error("the grid ignored a wheel notch aimed at itself")
 	}
@@ -480,9 +480,8 @@ func TestCharNameListClickSelectsAndRevealsIsTheSharedSelection(t *testing.T) {
 	rowH := charListRowH(a.fontLineH())
 	// Click the third visible name; the column has no header row.
 	const target = 2
-	a.ctx.mouseX = col.X + 4
-	a.ctx.mouseY = col.Y + target*rowH + rowH/2
-	a.ctx.clicked = true
+	pointAt(a.ctx, col.X+4, col.Y+target*rowH+rowH/2)
+	click(a.ctx)
 	a.drawCharNameList(lay, rows, "", true, g)
 	if a.activeScreen().charListSel != target {
 		t.Fatalf("clicking name %d selected %d", target, a.activeScreen().charListSel)
@@ -491,9 +490,9 @@ func TestCharNameListClickSelectsAndRevealsIsTheSharedSelection(t *testing.T) {
 		t.Errorf("revealing an already-visible cell scrolled the grid to %d", a.activeScreen().charScroll)
 	}
 	// Now a name far down the list: the grid must follow.
-	a.ctx.clicked = true
+	click(a.ctx)
 	a.activeScreen().charListScroll = int32(300) * rowH // scroll the column to name 300
-	a.ctx.mouseY = col.Y + rowH/2                       // the first row now visible
+	pointAt(a.ctx, pointerX(a.ctx), col.Y+rowH/2)       // the first row now visible
 	a.drawCharNameList(lay, rows, "", true, g)
 	if a.activeScreen().charListSel < 290 {
 		t.Fatalf("a scrolled column selected %d, want a name near 300", a.activeScreen().charListSel)
@@ -534,7 +533,7 @@ func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 		t.Errorf("a filter change left stale scroll offsets: grid %d, column %d", a.activeScreen().charScroll, a.activeScreen().charListScroll)
 	}
 	// A frame with no click leaves it alone.
-	a.ctx.clicked = false
+	a.ctx.TakeClick()
 	a.drawCharSelectControls(lay, g)
 	if a.activeScreen().charShowTaken {
 		t.Error("the filter re-checked itself on a quiet frame")

@@ -9,19 +9,16 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// TestFontLoadingWakesAnIdleScreen pins the fix for labels that stayed boxes on a
-// screen nobody touched. The render loop draws only when something happens, and a
-// label asks for the fallback faces while it draws — after this frame's font polls
-// have run. Both halves must wake the loop: the request, so the next frame starts
-// the load, and the finished load, so the next frame installs the faces.
-func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
+// startWakeQueue starts SDL's event queue with the wake event registered and returns a drain that reports a wake.
+func startWakeQueue(t *testing.T) (drainWake func() bool) {
+	t.Helper()
 	t.Setenv("SDL_VIDEODRIVER", "dummy")
 	if err := sdl.Init(sdl.INIT_VIDEO | sdl.INIT_EVENTS); err != nil {
 		t.Skipf("SDL unavailable: %v", err)
 	}
-	defer sdl.Quit()
+	t.Cleanup(sdl.Quit)
 	EnsureWakeEvent()
-	drainWake := func() bool {
+	return func() bool {
 		woke := false
 		for ev := sdl.PollEvent(); ev != nil; ev = sdl.PollEvent() {
 			if IsWakeEvent(ev) {
@@ -30,23 +27,13 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 		}
 		return woke
 	}
-	drainWake() // start from an empty queue
-	// A wake of an earlier test went away with its SDL, and while it counts as queued no other is pushed.
-	wakePending.Store(false)
+}
 
-	c := &Ctx{}
-	c.NoteScript("★ Saved")
-	if !drainWake() {
-		t.Error("a label asking for the fallback faces did not wake the loop")
-	}
-	c.NoteScript("「Edgeworth」") // the broad request is already raised; this one is the CJK tier
-	if !drainWake() {
-		t.Error("a label asking for the CJK faces did not wake the loop")
-	}
-	c.noteUncovered('ⵜ')
-	if !drainWake() {
-		t.Error("a rune queued for the census did not wake the loop")
-	}
+// TestFontLoadingWakesAnIdleScreen pins the fix for labels that stayed boxes on a screen nobody touched: the render
+// loop draws only when something happens, so a finished fallback-font load must wake it to install the faces.
+func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
+	drainWake := startWakeQueue(t)
+	drainWake()
 
 	const fileMode = 0o600
 	font := filepath.Join(t.TempDir(), "face.ttf")

@@ -1,0 +1,203 @@
+package ui
+
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+)
+
+// Test input for the kit, fed through HandleEvent as SDL would feed it.
+
+// pointerFixups bounds the steps pointAt takes to land on a logical position at a scaled or offset window.
+const pointerFixups = 4
+
+// pointAt moves the pointer to logical (x, y) and returns the window position it used.
+func pointAt(c *Ctx, x, y int32) (devX, devY int32) {
+	devX, devY = x, y
+	for range pointerFixups {
+		c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: devX, Y: devY})
+		mx, my := c.Mouse()
+		if mx == x && my == y {
+			break
+		}
+		devX, devY = devX+x-mx, devY+y-my
+	}
+	return devX, devY
+}
+
+// mouseButton sends one button event at logical (x, y).
+func mouseButton(c *Ctx, x, y int32, button uint8, down bool) {
+	devX, devY := pointAt(c, x, y)
+	ev := &sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: button, X: devX, Y: devY}
+	if down {
+		ev.Type = sdl.MOUSEBUTTONDOWN
+	}
+	c.HandleEvent(ev)
+}
+
+// pressAt puts the left button down at (x, y).
+func pressAt(c *Ctx, x, y int32) { mouseButton(c, x, y, sdl.BUTTON_LEFT, true) }
+
+// releaseAt lets the left button up at (x, y), which is a click.
+func releaseAt(c *Ctx, x, y int32) { mouseButton(c, x, y, sdl.BUTTON_LEFT, false) }
+
+// freshClickAway is how far from its target clickAt first clicks, so the target click starts a new click streak.
+const freshClickAway = 1 << 10
+
+// clickAt presses and releases the left button at (x, y): a single click, never the second of a double click.
+func clickAt(c *Ctx, x, y int32) {
+	pressAt(c, x+freshClickAway, y)
+	releaseAt(c, x+freshClickAway, y)
+	pressAt(c, x, y)
+	releaseAt(c, x, y)
+}
+
+// click presses and releases the left button where the pointer is.
+func click(c *Ctx) {
+	x, y := c.Mouse()
+	clickAt(c, x, y)
+}
+
+// press puts the left button down where the pointer is.
+func press(c *Ctx) {
+	x, y := c.Mouse()
+	pressAt(c, x, y)
+}
+
+// release lets the left button up where the pointer is.
+func release(c *Ctx) {
+	x, y := c.Mouse()
+	releaseAt(c, x, y)
+}
+
+// rightClickAt presses and releases the right button at (x, y).
+func rightClickAt(c *Ctx, x, y int32) {
+	mouseButton(c, x, y, sdl.BUTTON_RIGHT, true)
+	mouseButton(c, x, y, sdl.BUTTON_RIGHT, false)
+}
+
+// wheelBy scrolls the wheel by steps.
+func wheelBy(c *Ctx, steps int32) {
+	c.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: steps})
+}
+
+// keyDown presses key with the modifiers in mod held.
+func keyDown(c *Ctx, key sdl.Keycode, mod uint16) {
+	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, State: 1, Keysym: sdl.Keysym{Sym: key, Mod: mod}})
+}
+
+// holdMods holds the modifiers in mod and nothing else, as the release of an unrelated key reports them.
+func holdMods(c *Ctx, mod uint16) {
+	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYUP, Keysym: sdl.Keysym{Mod: mod}})
+}
+
+// typeText commits text as an input method would.
+func typeText(c *Ctx, text string) {
+	c.HandleEvent(&sdl.TextInputEvent{Type: sdl.TEXTINPUT, Text: text})
+}
+
+// rightClick presses and releases the right button where the pointer is.
+func rightClick(c *Ctx) {
+	x, y := c.Mouse()
+	rightClickAt(c, x, y)
+}
+
+// pointerX and pointerY are the pointer's logical position, one axis at a time.
+func pointerX(c *Ctx) int32 {
+	x, _ := c.Mouse()
+	return x
+}
+
+func pointerY(c *Ctx) int32 {
+	_, y := c.Mouse()
+	return y
+}
+
+// pendingFocus is the field a FocusField request will focus at the next frame, "" for none; it takes the request.
+func pendingFocus(c *Ctx) string {
+	probe := &Ctx{}
+	c.PassFocusRequest(probe)
+	probe.BeginFrame(0)
+	return probe.Focused()
+}
+
+// armHoverPreview registers trigger r under id as the open hover preview's, as a right-click on it does, and leaves
+// the pointer where it was.
+func armHoverPreview(c *Ctx, id string, r sdl.Rect) {
+	x, y := c.Mouse()
+	rightClickAt(c, r.X+r.W/2, r.Y+r.H/2)
+	c.HoverPreview(id, r)
+	c.TakeRightClick()
+	pointAt(c, x, y)
+}
+
+// hoverArmed reports a hover preview trigger registered.
+func hoverArmed(c *Ctx) bool {
+	_, armed := c.HoverPreviewTrigger()
+	return armed
+}
+
+// drawnCtx is a kit with a headless renderer and the embedded fonts, for tests that draw widgets; tabRank orders its
+// Tab chain as in NewCtx.
+func drawnCtx(t *testing.T, tabRank func(id string) int) *Ctx {
+	t.Helper()
+	ren, cleanup := newCaptureHarness(t)
+	t.Cleanup(cleanup)
+	c, err := NewCtx(ren, tabRank)
+	if err != nil {
+		t.Skipf("kit unavailable: %v", err)
+	}
+	t.Cleanup(c.Destroy)
+	return c
+}
+
+// openDropdownList opens dropdown id over r as a click on it does, and draws it open once so its list takes input;
+// c must come from drawnCtx. The list opens below r, one row per option, each r.H tall when the font fits.
+func openDropdownList(c *Ctx, id string, r sdl.Rect, options []string) {
+	x, y := c.Mouse()
+	c.BeginFrame(0)
+	clickAt(c, r.X+r.W/2, r.Y+r.H/2)
+	c.Dropdown(id, r, options, 0)
+	c.BeginFrame(0)
+	pointAt(c, x, y)
+	c.Dropdown(id, r, options, 0)
+}
+
+// tabPressed reports a Tab press this frame that nothing has taken.
+func tabPressed(c *Ctx) bool {
+	pressed, _ := c.Tab()
+	return pressed
+}
+
+// tabFrom is the field Tab, or Shift+Tab when back, focuses from field from, with fields drawn in seq's order.
+func tabFrom(c *Ctx, seq []string, from string, back bool) string {
+	c.BeginFrame(0)
+	c.Focus(from)
+	c.BeginDraw()
+	for _, id := range seq {
+		c.TextField(id, sdl.Rect{W: 1, H: 1}, "", "")
+	}
+	var mod uint16
+	if back {
+		mod = sdl.KMOD_SHIFT
+	}
+	keyDown(c, sdl.K_TAB, mod)
+	c.BeginFrame(0)
+	return c.Focused()
+}
+
+// openTestFont opens the font in data at size, for a test that has SDL_ttf running; data must stay referenced while
+// the font is open, and the caller closes it before SDL_ttf quits.
+func openTestFont(t testing.TB, data []byte, size int) *ttf.Font {
+	t.Helper()
+	rw, err := sdl.RWFromMem(data)
+	if err != nil {
+		t.Fatalf("font bytes: %v", err)
+	}
+	f, err := ttf.OpenFontRW(rw, 1, size)
+	if err != nil {
+		t.Fatalf("SDL_ttf could not open the font: %v", err)
+	}
+	return f
+}

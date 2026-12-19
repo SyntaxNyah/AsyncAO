@@ -30,33 +30,21 @@ func TestICLogDrawAllocationIsUnaffectedByTheFontDebugReadout(t *testing.T) {
 	}
 }
 
-// TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess is the encapsulation
-// test for the Fonts-tab seam (CLAUDE.md rule 11): it proves icFontPickRows
-// reports whatever the REAL pick machinery (elemFontFor -> pickIn ->
-// Ctx.pickMemo, read back by CoversFace) decided, rather than re-deriving
-// "plain ASCII is always covered" on its own — which is exactly the failure
-// mode that would make a readout report "correct" while the real draw goes
-// wrong, per the task brief this diagnostic shipped to satisfy.
+// TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess: icFontPickRows reports what the real pick decided for each
+// line, rather than re-deriving "plain ASCII is covered" on its own, so a line no face covers reads uncovered.
 //
-// It dresses ic_chatlog with its own face at a non-100% scale so pickIn is
-// off the single-font fast path (buildSet only shares the embedded pointer at
-// exactly 100%/100%) and onto the real per-(text,set,pct) memo, drives one
-// real IC line through it, then reaches into that SAME memo entry — the one
-// pickIn itself wrote — and flips its covered bit, exactly as pickIn would
-// have written it had the theme's face genuinely not covered the line. Only a
-// readout that calls the real CoversFace/elemFontFor pair notices.
+// It dresses ic_chatlog with its own face at a non-100% scale so the pick is off the single-font fast path (buildSet
+// only shares the embedded pointer at exactly 100%/100%).
 func TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess(t *testing.T) {
 	a, cleanup := stageSettledCourtroom(t)
 	defer cleanup()
 	c := a.ctx
-
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	a.themeFonts.e[ElemICChatlog] = themeElemFont{face: 1, pct: themeFontPct(11)}
 	a.themeFaceNames = []string{"OpenDyslexic-Regular.otf"}
 
 	*a.logs() = tab.Logs{}
 	a.pushIC(a.activeState(), "Celes: rip", 0, "Celes")
-	const text = "Celes: rip" // ICTimestampsOn defaults off, so the row text is exactly the pushed line
 
 	rows := a.icFontPickRows(nil)
 	if len(rows) != 1 {
@@ -72,23 +60,14 @@ func TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess(t *testing.T) {
 		t.Fatalf("setName = %q, want \"ic_chatlog\" — setIndexOf resolved the row to the wrong element", rows[0].setName)
 	}
 
-	// Reach into the exact memo entry pickIn wrote for (text, ic_chatlog's own
-	// set, its resolved pct) and flip covered to false.
-	pct := a.elemPct(ElemICChatlog, a.logPct)
-	font := a.elemFontFor(ElemICChatlog, a.logPct, text)
-	key := pickKey{text: text, set: &c.themeElemSets[ElemICChatlog], pct: int32(pct)}
-	if _, ok := c.pickMemo[key]; !ok {
-		t.Fatalf("pickIn did not memoize (text,set,pct) — this test's key has drifted from ui.go's pickIn")
-	}
-	c.pickMemo[key] = pickResult{font: font, covered: false}
-	c.coverHintFont = nil // defensive: force the next CoversFace call to consult the memo, not a stale hint
-
+	// A line in a script neither the theme's face nor the embedded one has.
+	*a.logs() = tab.Logs{}
+	a.pushIC(a.activeState(), "Celes: ⵜⴰⵎⴰⵣⵉⵖⵜ", 0, "Celes")
 	rows = a.icFontPickRows(nil)
 	if len(rows) != 1 {
-		t.Fatalf("got %d rows after tampering, want 1", len(rows))
+		t.Fatalf("got %d rows for the uncovered line, want 1", len(rows))
 	}
 	if rows[0].covered {
-		t.Fatalf("icFontPickRows reported covered=true after the REAL pick memo was flipped to false — " +
-			"it is not reading coversFace, it is guessing")
+		t.Fatalf("icFontPickRows reported covered=true for a line no installed face covers — it is guessing")
 	}
 }

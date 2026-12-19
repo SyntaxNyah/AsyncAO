@@ -72,11 +72,11 @@ func TestStylePresetKeyApply(t *testing.T) {
 	// Bare: inert. This is the arm that USED to be the passing one, and it is the
 	// whole point of the move — the old fence was "no field is focused", which the
 	// first-keystroke IC claim retired.
-	a.ctx.keyPressed = sdl.K_F2
+	keyDown(a.ctx, sdl.K_F2, 0)
 	if a.handleStylePresetKeys() {
 		t.Fatal("a BARE bound key must no longer apply a preset")
 	}
-	a.ctx.keyPressed, a.ctx.altHeld = sdl.K_F2, true
+	keyDown(a.ctx, sdl.K_F2, sdl.KMOD_ALT)
 	if !a.handleStylePresetKeys() {
 		t.Fatal("Alt + a bound key didn't apply its preset")
 	}
@@ -88,7 +88,7 @@ func TestStylePresetKeyApply(t *testing.T) {
 	// bind namespace, or every accented character on a European layout would swap
 	// the style while you type it.
 	a.draftRef().ICColor = 0
-	a.ctx.keyPressed, a.ctx.ctrlHeld = sdl.K_F2, true
+	keyDown(a.ctx, sdl.K_F2, sdl.KMOD_CTRL|sdl.KMOD_ALT)
 	if a.handleStylePresetKeys() {
 		t.Error("style keybind fired on Ctrl+Alt (AltGr)")
 	}

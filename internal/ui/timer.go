@@ -100,7 +100,7 @@ func (a *App) fireTimer() {
 	a.warnLine = "Timer finished!"
 	a.warnAt = time.Now()
 	if a.ctx != nil {
-		a.ctx.FlashWindow()
+		a.flash()
 	}
 	if a.d.Audio != nil {
 		a.d.Audio.PlayAlert()

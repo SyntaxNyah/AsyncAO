@@ -416,15 +416,15 @@ func TestClientControlClick(t *testing.T) {
 	view := sdl.Rect{X: 0, Y: 0, W: 200, H: 200}
 
 	a.pendingControlSwap, a.clientPanning = false, false
-	c.clicked = true
-	c.mouseX, c.mouseY, c.downX, c.downY = 50, 50, 50, 50 // released where pressed → a click
+	clickAt(c, 50, 50) // released where pressed → a click
 	a.clientControlClick(view)
 	if !a.pendingControlSwap {
 		t.Error("a click in the view must request control")
 	}
 
 	a.pendingControlSwap = false
-	c.mouseX, c.mouseY, c.downX, c.downY = 150, 150, 50, 50 // travelled far → a drag, not a click
+	pressAt(c, 50, 50)
+	releaseAt(c, 150, 150) // travelled far → a drag, not a click
 	a.clientControlClick(view)
 	if a.pendingControlSwap {
 		t.Error("a drag must not request control (it pans)")
@@ -466,16 +466,18 @@ func TestClientZoomWheel(t *testing.T) {
 	c := a.ctx
 	view := sdl.Rect{X: 0, Y: 0, W: 400, H: 300}
 	pressed := false
-	c.mouseX, c.mouseY, c.wheelY = 200, 150, 1
+	pointAt(c, 200, 150)
+	wheelBy(c, 1)
 	a.handleClientZoomPan(view, &pressed)
 	if a.clientZoom <= 1 {
 		t.Fatalf("wheel up must zoom in, got %v", a.clientZoom)
 	}
-	if c.wheelY != 0 {
+	if c.Wheel() != 0 {
 		t.Error("zoom must consume the wheel so panels behind don't also scroll")
 	}
 	for i := 0; i < 50; i++ { // scroll all the way back out
-		c.mouseX, c.mouseY, c.wheelY = 200, 150, -1
+		pointAt(c, 200, 150)
+		wheelBy(c, -1)
 		a.handleClientZoomPan(view, &pressed)
 	}
 	if a.clientZoom != clientZoomMin {
@@ -564,10 +566,10 @@ func TestTabTearOffToSplit(t *testing.T) {
 	rects := []sdl.Rect{{X: 0, Y: 0, W: 60, H: tabBarH}, {X: 64, Y: 0, W: 60, H: tabBarH}}
 
 	// Press on the background chip's body (index 1), inside the strip.
-	c.mouseDown, c.mouseX, c.mouseY = true, 80, 10
+	pressAt(c, 80, 10)
 	a.handleTabDrag(rects, true)
 	// Pull it down past the threshold: promotes to a drag and enters tear-off.
-	c.mouseX, c.mouseY = 80, tabTearOffY+20
+	pointAt(c, 80, tabTearOffY+20)
 	if a.handleTabDrag(rects, false) {
 		t.Fatal("an in-progress drag must not report completion")
 	}
@@ -575,7 +577,8 @@ func TestTabTearOffToSplit(t *testing.T) {
 		t.Fatal("a background chip dragged below the strip must be in tear-off mode")
 	}
 	// Release below the strip → the background tab pins to the split's right pane.
-	c.mouseDown = false
+	release(c)
+	c.TakeClick()
 	if !a.handleTabDrag(rects, false) {
 		t.Fatal("releasing a drag must report completion so the click is swallowed")
 	}
@@ -588,11 +591,12 @@ func TestTabTearOffToSplit(t *testing.T) {
 
 	// Re-tearing the ALREADY-pinned tab repositions its window instead of toggling
 	// it closed (the drop guard): drag tab 1 again and drop elsewhere — it stays up.
-	c.mouseDown, c.mouseX, c.mouseY = true, 80, 10
+	pressAt(c, 80, 10)
 	a.handleTabDrag(rects, true)
-	c.mouseX, c.mouseY = 300, tabTearOffY+40
+	pointAt(c, 300, tabTearOffY+40)
 	a.handleTabDrag(rects, false)
-	c.mouseDown = false
+	release(c)
+	c.TakeClick()
 	a.handleTabDrag(rects, false)
 	if !a.splitActive() || a.splitTab != a.tabs[1] {
 		t.Fatal("re-dropping the pinned tab must reposition its window, not close it")
@@ -601,14 +605,15 @@ func TestTabTearOffToSplit(t *testing.T) {
 	// The active tab can't tear off: a drag on it below the strip never enters
 	// tear-off mode and never creates a split.
 	a.clearSplit()
-	c.mouseDown, c.mouseX, c.mouseY = true, 20, 10
+	pressAt(c, 20, 10)
 	a.handleTabDrag(rects, true) // arm on index 0 (the active tab)
-	c.mouseX, c.mouseY = 20, tabTearOffY+20
+	pointAt(c, 20, tabTearOffY+20)
 	a.handleTabDrag(rects, false)
 	if a.tabTearingOff() {
 		t.Error("the active tab must never enter tear-off mode")
 	}
-	c.mouseDown = false
+	release(c)
+	c.TakeClick()
 	a.handleTabDrag(rects, false)
 	if a.splitActive() {
 		t.Error("dragging the active tab below the strip must not create a split")
@@ -642,7 +647,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	}}
 	a.tabs = append(a.tabs, pin)
 	a.splitTab = pin
-	a.ctx.focusID = "ic-split"
+	a.ctx.Focus("ic-split")
 
 	a.sendICSplit()
 
@@ -677,8 +682,8 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 		t.Errorf("primary session pointer must be restored (MyCharID 1), got %d", a.activeState().sess.MyCharID)
 	}
 	// 4. Focus stays in the right pane so you can keep typing there.
-	if a.ctx.focusNext != "ic-split" {
-		t.Errorf("focus must stay on the split field, focusNext=%q", a.ctx.focusNext)
+	if next := pendingFocus(a.ctx); next != "ic-split" {
+		t.Errorf("focus must stay on the split field, focus queued for %q", next)
 	}
 }
 

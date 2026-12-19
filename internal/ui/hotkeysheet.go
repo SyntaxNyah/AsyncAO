@@ -26,13 +26,19 @@ type hkEntry struct {
 // invalidates the sheet's cached rows.
 func (a *App) consumeHotkeyCapture() {
 	c := a.ctx
-	if a.hkCapture == "" || c.Key() == 0 {
+	if a.hkCapture == "" {
 		return
 	}
-	if c.Key() != sdl.K_ESCAPE {
-		a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.Key())))
-		a.hkCache = nil
+	if c.Esc() { // the kit reports Escape apart from the other keys
+		a.hkCapture = ""
+		c.TakeEsc()
+		return
 	}
+	if c.Key() == 0 {
+		return
+	}
+	a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.Key())))
+	a.hkCache = nil
 	a.hkCapture = ""
 	c.TakeKey()
 }

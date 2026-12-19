@@ -1,12 +1,8 @@
 package ui
 
-// Arrow-key nudging in the two layout editors.
-//
-// Everything here drives the REAL router (editorNudgeKeys) off a real ctx key field
-// rather than calling the arms directly, because the routing is half the feature: a
-// plain arrow arrives on c.keyPressed — the field a focused text field's caret, the
-// IC/OOC recall rings and the pair-ghost offset all read — and a Ctrl+arrow arrives on
-// c.hotkey, where a user-rebound action would otherwise pick it up.
+// Arrow-key nudging in the two layout editors, driven through the real router (editorNudgeKeys): a plain arrow arrives
+// as the kit's key, which a focused field's caret, the IC/OOC recall rings and the pair-ghost offset also read, and a
+// Ctrl+arrow arrives as a hotkey, where a user-rebound action would otherwise pick it up.
 
 import (
 	"testing"
@@ -135,12 +131,13 @@ func stageThemedNudge(t *testing.T) *App {
 func pressNudge(t *testing.T, a *App, key sdl.Keycode, coarse bool, w, h int32) bool {
 	t.Helper()
 	if coarse {
-		a.ctx.hotkey = key
+		keyDown(a.ctx, key, sdl.KMOD_CTRL)
 	} else {
-		a.ctx.keyPressed = key
+		keyDown(a.ctx, key, 0)
 	}
 	took := a.editorNudgeKeys(w, h)
-	a.ctx.hotkey, a.ctx.keyPressed = 0, 0
+	keyDown(a.ctx, 0, sdl.KMOD_CTRL)
+	keyDown(a.ctx, 0, 0)
 	return took
 }
 
@@ -514,7 +511,7 @@ func TestClassicNudgeRespectsTheWindowClamp(t *testing.T) {
 }
 
 // TestArrowsAreUntouchedWithNoEditorArmed is the other half of the routing rule. The
-// nudge claims c.keyPressed and c.hotkey, which the IC/OOC recall rings, the pair-ghost
+// nudge claims the key and the hotkey, which the IC/OOC recall rings, the pair-ghost
 // offset, the emote-preview cycler, every focused text field's caret and any user-bound
 // Ctrl chord also read — so it must claim NOTHING on a frame where an armed editor's own
 // draw does not reach the screen. Every arm of editorDrawSiteRuns is exercised, because
@@ -536,21 +533,22 @@ func TestArrowsAreUntouchedWithNoEditorArmed(t *testing.T) {
 			tc.spoil(a)
 			before := classicNudgeRect(a)
 
-			a.ctx.keyPressed = sdl.K_RIGHT
+			keyDown(a.ctx, sdl.K_RIGHT, 0)
 			if a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 				t.Fatal("the nudge claimed a key on a frame where no editor owns the screen")
 			}
-			if a.ctx.keyPressed != sdl.K_RIGHT {
+			if a.ctx.Key() != sdl.K_RIGHT {
 				t.Error("the plain arrow was consumed: list scrolling, the recall rings and text-field carets never see it")
 			}
-			a.ctx.hotkey, a.ctx.keyPressed = sdl.K_LEFT, 0
+			keyDown(a.ctx, sdl.K_LEFT, sdl.KMOD_CTRL)
+			keyDown(a.ctx, 0, 0)
 			if a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 				t.Fatal("the nudge claimed a Ctrl chord on a frame where no editor owns the screen")
 			}
-			if a.ctx.hotkey != sdl.K_LEFT {
+			if a.ctx.Hotkey() != sdl.K_LEFT {
 				t.Error("the Ctrl chord was consumed: a user-rebound Ctrl+arrow hotkey would be dead")
 			}
-			a.ctx.hotkey = 0
+			keyDown(a.ctx, 0, sdl.KMOD_CTRL)
 			if got := classicNudgeRect(a); got != before {
 				t.Fatalf("nothing was armed, yet the slot moved %+v → %+v", before, got)
 			}
@@ -564,24 +562,24 @@ func TestArrowsAreUntouchedWithNoEditorArmed(t *testing.T) {
 // bodies (which run after every other plain-key consumer has already looked).
 func TestNudgeConsumesTheKeyItOwns(t *testing.T) {
 	a := stageClassicNudge(t)
-	a.ctx.keyPressed = sdl.K_DOWN
+	keyDown(a.ctx, sdl.K_DOWN, 0)
 	if !a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 		t.Fatal("an armed editor must claim the arrow key")
 	}
-	if a.ctx.keyPressed != 0 {
-		t.Errorf("keyPressed = %v after the nudge, want it consumed", a.ctx.keyPressed)
+	if a.ctx.Key() != 0 {
+		t.Errorf("keyPressed = %v after the nudge, want it consumed", a.ctx.Key())
 	}
-	a.ctx.hotkey = sdl.K_UP
+	keyDown(a.ctx, sdl.K_UP, sdl.KMOD_CTRL)
 	if !a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 		t.Fatal("an armed editor must claim the Ctrl chord")
 	}
-	if a.ctx.hotkey != 0 {
-		t.Errorf("hotkey = %v after the coarse nudge, want it consumed", a.ctx.hotkey)
+	if a.ctx.Hotkey() != 0 {
+		t.Errorf("hotkey = %v after the coarse nudge, want it consumed", a.ctx.Hotkey())
 	}
 	// Nothing selected is still a consumed key: a bound action must not fire mid-edit.
 	a.classicTgt = noTarget()
-	a.ctx.keyPressed = sdl.K_LEFT
-	if !a.editorNudgeKeys(classicNudgeW, classicNudgeH) || a.ctx.keyPressed != 0 {
+	keyDown(a.ctx, sdl.K_LEFT, 0)
+	if !a.editorNudgeKeys(classicNudgeW, classicNudgeH) || a.ctx.Key() != 0 {
 		t.Error("with no widget selected the editor must still swallow its own arrow key")
 	}
 }
@@ -647,14 +645,14 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	}
 
 	for _, key := range []sdl.Keycode{sdl.K_DOWN, sdl.K_UP, sdl.K_LEFT, sdl.K_RIGHT} {
-		a.ctx.keyPressed = key
+		keyDown(a.ctx, key, 0)
 		if a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 			t.Fatalf("the nudge claimed %v while the palette owned the keyboard", key)
 		}
-		if a.ctx.keyPressed != key {
+		if a.ctx.Key() != key {
 			t.Errorf("%v was consumed: the palette loses row navigation and its caret", key)
 		}
-		a.ctx.keyPressed = 0
+		keyDown(a.ctx, 0, 0)
 	}
 	if got := classicNudgeRect(a); got != before {
 		t.Fatalf("the palette's arrows moved the slot %+v → %+v", before, got)
@@ -663,12 +661,12 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	// A blurred search field is NOT the same question: clicking the palette's own
 	// chrome drops the focus while its row selection stays live, so paletteOpen has to
 	// be checked as well as focusID, not instead of it.
-	a.ctx.focusID = ""
-	a.ctx.keyPressed = sdl.K_DOWN
-	if a.editorNudgeKeys(classicNudgeW, classicNudgeH) || a.ctx.keyPressed != sdl.K_DOWN {
+	a.ctx.Focus("")
+	keyDown(a.ctx, sdl.K_DOWN, 0)
+	if a.editorNudgeKeys(classicNudgeW, classicNudgeH) || a.ctx.Key() != sdl.K_DOWN {
 		t.Error("with the palette open but its field blurred, ↓ still belongs to the palette")
 	}
-	a.ctx.keyPressed = 0
+	keyDown(a.ctx, 0, 0)
 
 	// And the nudge comes straight back when the palette closes — the yield is scoped
 	// to the frames another surface actually owns.
@@ -692,16 +690,16 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 func TestFocusedFieldKeepsItsCaretKeys(t *testing.T) {
 	a := stageClassicNudge(t)
 	before := classicNudgeRect(a)
-	a.ctx.focusID = "icmsg"
+	a.ctx.Focus("icmsg")
 
-	a.ctx.keyPressed = sdl.K_LEFT
+	keyDown(a.ctx, sdl.K_LEFT, 0)
 	if a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
 		t.Fatal("the nudge claimed an arrow while a text field held focus")
 	}
-	if a.ctx.keyPressed != sdl.K_LEFT {
+	if a.ctx.Key() != sdl.K_LEFT {
 		t.Error("the caret key was consumed: the focused field cannot move its caret")
 	}
-	a.ctx.keyPressed = 0
+	keyDown(a.ctx, 0, 0)
 	if got := classicNudgeRect(a); got != before {
 		t.Fatalf("a focused field's arrow moved the slot %+v → %+v", before, got)
 	}
@@ -723,10 +721,10 @@ func TestArmingAnEditorDropsTheFocusedField(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageClassicNudge(t)
 			a.classicEdit, a.layoutEdit = false, false
-			a.ctx.focusID = "icmsg"
+			a.ctx.Focus("icmsg")
 			tc.arm(a)
-			if a.ctx.focusID != "" {
-				t.Fatalf("focusID = %q after arming, want the field dropped", a.ctx.focusID)
+			if a.ctx.Focused() != "" {
+				t.Fatalf("focusID = %q after arming, want the field dropped", a.ctx.Focused())
 			}
 		})
 	}
@@ -735,7 +733,7 @@ func TestArmingAnEditorDropsTheFocusedField(t *testing.T) {
 	// the way a user's click does, and the very first arrow must still nudge.
 	a := stageClassicNudge(t)
 	a.classicEdit = false
-	a.ctx.focusID = "icmsg"
+	a.ctx.Focus("icmsg")
 	a.startClassicEdit()
 	a.classicTgt = classicTarget(slotOOC) // the arm clears the selection; the user's click re-sets it
 	before := classicNudgeRect(a)

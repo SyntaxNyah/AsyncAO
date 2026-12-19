@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 // stripSpaces removes ALL whitespace so a wrapped-then-reassembled text can be
@@ -83,44 +84,44 @@ func TestOOCHoverSpan(t *testing.T) {
 	const lineH, wrapW = 20, 190
 	c := a.ctx
 
-	c.mouseX, c.mouseY = 10, 2*lineH+5 // row 2, inside the wrapped link
+	pointAt(c, 10, 2*lineH+5) // row 2, inside the wrapped link
 	idx, id := a.oocHoverSpan(list, 0, lineH, wrapW, 7)
 	if idx != 1 || id != 0 {
 		t.Fatalf("mid-link hover = (%d,%d), want (1,0)", idx, id)
 	}
 
-	c.mouseX, c.mouseY = 60, 3*lineH+5 // row 3, PAST the link's last piece
+	pointAt(c, 60, 3*lineH+5) // row 3, PAST the link's last piece
 	if idx, id = a.oocHoverSpan(list, 0, lineH, wrapW, 7); idx >= 0 {
 		t.Fatalf("plain text after a link must miss, got (%d,%d)", idx, id)
 	}
 
-	c.mouseX, c.mouseY = 10, 5 // row 0: no spans at all
+	pointAt(c, 10, 5) // row 0: no spans at all
 	if idx, _ = a.oocHoverSpan(list, 0, lineH, wrapW, 7); idx >= 0 {
 		t.Fatalf("an unlinked row must miss, got %d", idx)
 	}
 
-	c.mouseX, c.mouseY = wrapW+2, 2*lineH+5 // over the scrollbar gutter
+	pointAt(c, wrapW+2, 2*lineH+5) // over the scrollbar gutter
 	if idx, _ = a.oocHoverSpan(list, 0, lineH, wrapW, 7); idx >= 0 {
 		t.Fatalf("the scrollbar gutter must miss, got %d", idx)
 	}
 
 	// Two links on ONE row: each hit-tests to itself, the gap between them to
 	// neither. This is the heart of #38 ("only 1 link outta this link dump").
-	c.mouseX, c.mouseY = 20, 5*lineH+5
+	pointAt(c, 20, 5*lineH+5)
 	if idx, id = a.oocHoverSpan(list, 0, lineH, wrapW, 7); idx != 3 || id != 1 {
 		t.Fatalf("first link on the row = (%d,%d), want (3,1)", idx, id)
 	}
-	c.mouseX = 100
+	pointAt(c, 100, pointerY(c))
 	if idx, id = a.oocHoverSpan(list, 0, lineH, wrapW, 7); idx != 4 || id != 2 {
 		t.Fatalf("second link on the row = (%d,%d), want (4,2) — not the first link", idx, id)
 	}
-	c.mouseX = 65 // the plain text between them
+	pointAt(c, 65, pointerY(c)) // the plain text between them
 	if idx, _ = a.oocHoverSpan(list, 0, lineH, wrapW, 7); idx >= 0 {
 		t.Fatalf("the gap between two links must miss, got %d", idx)
 	}
 
 	// Scroll offset shifts which row the cursor lands on.
-	c.mouseX, c.mouseY = 20, 5 // top row on screen…
+	pointAt(c, 20, 5) // top row on screen…
 	if idx, id = a.oocHoverSpan(list, 5*lineH, lineH, wrapW, 7); idx != 3 || id != 1 {
 		t.Fatalf("scrolled hover = (%d,%d), want (3,1)", idx, id)
 	}
@@ -139,15 +140,9 @@ func TestWrapToWidthPerStringFontDrivesBreaks(t *testing.T) {
 		t.Skipf("SDL_ttf unavailable: %v", err)
 	}
 	defer ttf.Quit()
-	narrow, err := loadEmbeddedFont(12)
-	if err != nil {
-		t.Skipf("embedded font: %v", err)
-	}
+	narrow := openTestFont(t, goregular.TTF, 12)
 	defer narrow.Close()
-	wide, err := loadEmbeddedFont(48)
-	if err != nil {
-		t.Skipf("embedded font: %v", err)
-	}
+	wide := openTestFont(t, goregular.TTF, 48)
 	defer wide.Close()
 
 	const text, colW, maxLines = "aa aa aa big aa aa aa", 120, 24
@@ -181,15 +176,9 @@ func TestWrapEmojiAwareBreaksEmojiNames(t *testing.T) {
 		t.Skipf("SDL_ttf unavailable: %v", err)
 	}
 	defer ttf.Quit()
-	primary, err := loadEmbeddedFont(14)
-	if err != nil {
-		t.Skipf("embedded font: %v", err)
-	}
+	primary := openTestFont(t, goregular.TTF, 14)
 	defer primary.Close()
-	emoji, err := loadEmbeddedFont(56) // a much wider face stands in for a colour-emoji font
-	if err != nil {
-		t.Skipf("embedded font: %v", err)
-	}
+	emoji := openTestFont(t, goregular.TTF, 56) // a much wider face stands in for a colour-emoji font
 	defer emoji.Close()
 
 	const width, maxLines = 200, 12
@@ -348,27 +337,20 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 		t.Skipf("SDL_ttf unavailable: %v", err)
 	}
 	defer ttf.Quit()
-	base, err := loadEmbeddedFont(UIFontSize)
-	if err != nil {
-		t.Skipf("embedded font: %v", err)
-	}
+	base := openTestFont(t, goregular.TTF, UIFontSize)
+	defer base.Close()
 	a := newTestApp(t, fullTestApp, nil)
-	c := &Ctx{font: base, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
+	c := drawnCtx(t, nil)
 	a.ctx = c
 	a.oocPct, a.logPct = DefaultScalePct, DefaultScalePct
 	c.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // the "theme font" stand-in
 	c.SetEmojiFont(twemojiTTF)                                            // colour emoji, as a real session has
 
-	// Preconditions — assert them, don't assume: a single-face set can't diverge
-	// (pickSet's len==1 fast path), and neither can two faces of equal width.
-	faces := c.fontsFor(&c.logSet, a.oocPct)
-	if len(faces) < 2 {
-		t.Fatalf("fixture must build a MULTI-face log set, got %d face(s)", len(faces))
-	}
+	// Preconditions — assert them, don't assume: two faces of equal width can't diverge.
 	const motd = "\U0001F49B Welcome to Killing Fever Online, or KFO for short. This server is responsible " +
 		"for the KFO-Server codebase, used by Vanilla and everyone else."
 	plain := "Welcome to Killing Fever Online, or KFO for short."
-	if fontWidth(faces[0], plain) == fontWidth(faces[len(faces)-1], plain) {
+	if fontWidth(c.LogFont(a.oocPct), plain) == fontWidth(base, plain) {
 		t.Fatal("fixture must use faces of DIFFERENT width, else the desync is invisible")
 	}
 	if c.EmojiFont(a.oocPct) == nil {
@@ -425,12 +407,8 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 		t.Skipf("SDL_ttf unavailable: %v", err)
 	}
 	defer ttf.Quit()
-	base, err := loadEmbeddedFont(UIFontSize)
-	if err != nil {
-		t.Skipf("embedded font: %v", err)
-	}
 	a := newTestApp(t, fullTestApp, nil)
-	a.ctx = &Ctx{font: base, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
+	a.ctx = drawnCtx(t, nil)
 	a.oocPct = DefaultScalePct
 	a.d.Prefs.SetBoldNames(true) // bold is the stock default; set it so the fixture can't drift
 

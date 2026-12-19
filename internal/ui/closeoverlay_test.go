@@ -11,7 +11,7 @@ import (
 // single topmost overlay (dropdown → modal → floating panel), reports whether it
 // closed anything, and leaves the rest for the next press.
 func TestCloseTopOverlay(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
+	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
 
 	if a.closeTopOverlay() {
 		t.Fatal("nothing open: closeTopOverlay should return false")
@@ -41,9 +41,9 @@ func TestCloseTopOverlay(t *testing.T) {
 
 	// A dropdown wins over everything.
 	a.activeScreen().showMessages = true
-	a.ctx.ddOpen = "swatch"
+	openDropdownList(a.ctx, "swatch", sdl.Rect{W: 100, H: 30}, []string{"red"})
 	a.closeTopOverlay()
-	if a.ctx.ddOpen != "" {
+	if a.ctx.OpenDropdown() != "" {
 		t.Error("an open dropdown should close first")
 	}
 	if !a.activeScreen().showMessages {

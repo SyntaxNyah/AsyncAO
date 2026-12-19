@@ -113,7 +113,7 @@ type TextEditingEvent struct {
 type TextInputEvent struct {
 	Type     uint32
 	WindowID uint32
-	text     string
+	Text     string
 }
 
 // MouseMotionEvent is a pointer move, in window pixels.
@@ -166,9 +166,6 @@ func (e *MouseWheelEvent) GetType() uint32  { return e.Type }
 func (e *DropEvent) GetType() uint32        { return e.Type }
 func (e *RenderEvent) GetType() uint32      { return e.Type }
 
-// GetText returns the committed text.
-func (e *TextInputEvent) GetText() string { return e.text }
-
 func pressed(down C.bool) uint8 {
 	if down {
 		return 1
@@ -200,7 +197,7 @@ func goEvent(e *C.SDL_Event) Event {
 			Start: int32(te.start), Length: int32(te.length)}
 	case t == C.SDL_EVENT_TEXT_INPUT:
 		ti := (*C.SDL_TextInputEvent)(p)
-		return &TextInputEvent{Type: uint32(t), WindowID: uint32(ti.windowID), text: C.GoString(ti.text)}
+		return &TextInputEvent{Type: uint32(t), WindowID: uint32(ti.windowID), Text: C.GoString(ti.text)}
 	case t == C.SDL_EVENT_MOUSE_MOTION:
 		m := (*C.SDL_MouseMotionEvent)(p)
 		return &MouseMotionEvent{Type: uint32(t), WindowID: uint32(m.windowID), State: uint32(m.state),

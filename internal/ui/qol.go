@@ -782,7 +782,7 @@ func (a *App) callwordAlert(osTitle, body string) {
 		a.lastOSToast = time.Now()
 		a.showOSToast(osTitle, body)
 	}
-	a.ctx.FlashWindow()
+	a.flash()
 }
 
 // mentionMinRunes is the shortest self-name that alerts: a 1-rune name matches too much ordinary chat.

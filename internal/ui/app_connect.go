@@ -767,7 +767,7 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *tab.Aler
 			// took the connection's once-per-packet toast/clip alert.
 			if !a.activeState().modcallGuard {
 				a.playThemeSFX("mod_call")
-				a.ctx.FlashWindow()
+				a.flash()
 			}
 		case courtroom.EventAuth:
 			// Mod now: re-pull /getarea so IPIDs (mod-only, absent from PR/PU) reach the roster; the first auto-pull
@@ -778,7 +778,7 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *tab.Aler
 		case courtroom.EventCase:
 			if enabled, roles := a.d.Prefs.Load().Casing(); enabled && ev.Int&roles != 0 {
 				a.playThemeSFX("case_call")
-				a.ctx.FlashWindow()
+				a.flash()
 			}
 		case courtroom.EventNotice:
 			// BB is AO2's call_notice, shown in a modal (courtroom.cpp). Do both: the OOC log keeps it searchable, the
@@ -787,11 +787,11 @@ func (a *App) handleSessionEventsWith(events []courtroom.Event, alerts *tab.Aler
 			if strings.TrimSpace(ev.Text) != "" {
 				a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, a.activeState().serverName, ev.Text)
 			}
-			a.ctx.FlashWindow()
+			a.flash()
 		case courtroom.EventMuted:
 			// The server (un)muted us: the IC input shows a muted chip and refuses sends while Session.Muted is set
 			// (AO2 set_mute disables ui_ic_chat_message).
-			a.ctx.FlashWindow()
+			a.flash()
 		case courtroom.EventEvidence:
 			a.activeScreen().evidAsk = nil  // list replaced; thumbnail pacing resets
 			a.activeScreen().evidScroll = 0 // a fresh list scrolls from the top

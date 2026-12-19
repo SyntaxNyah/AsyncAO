@@ -1,12 +1,7 @@
 package ui
 
-// Layout-editor undo/redo arrives as a Ctrl CHORD: HandleEvent routes every
-// non-clipboard Ctrl combination into c.hotkey and returns (#96), so the
-// editors' old in-draw c.keyPressed checks were dead — Ctrl+Z did nothing and
-// Ctrl+Y fired its default bind ("Reshow hidden sprites") mid-edit. These
-// tests pin the fix: editorUndoChord owns Z/Y while an editor is armed and
-// falls through otherwise (playtest: the layout editor did not register
-// Ctrl+Z / Ctrl+Y).
+// Layout-editor undo/redo arrives as a Ctrl chord, which the kit reports as a hotkey, not a key (#96). editorUndoChord
+// owns Z/Y while an editor is armed and falls through otherwise.
 
 import (
 	"testing"
@@ -21,18 +16,18 @@ func TestEditorUndoChordRoutesCtrlZY(t *testing.T) {
 	a.pushClassicUndo()                                        // snapshot BEFORE the "drag"
 	a.classicOv[slotViewport] = [4]float64{0.2, 0.2, 0.5, 0.5} // the drag
 
-	a.ctx.hotkey = sdl.K_z
+	keyDown(a.ctx, sdl.K_z, sdl.KMOD_CTRL)
 	if !a.editorUndoChord() {
 		t.Fatal("Ctrl+Z while editing must be consumed by the editor")
 	}
-	if a.ctx.hotkey != 0 {
-		t.Error("consumed chord must zero c.hotkey")
+	if a.ctx.Hotkey() != 0 {
+		t.Error("consumed chord must zero c.Hotkey()")
 	}
 	if got := a.classicOv[slotViewport]; got != ([4]float64{0.1, 0.1, 0.5, 0.5}) {
 		t.Errorf("undo restored %v, want the pre-drag snapshot", got)
 	}
 
-	a.ctx.hotkey = sdl.K_y
+	keyDown(a.ctx, sdl.K_y, sdl.KMOD_CTRL)
 	if !a.editorUndoChord() {
 		t.Fatal("Ctrl+Y while editing must be consumed by the editor")
 	}
@@ -45,24 +40,24 @@ func TestEditorUndoChordScope(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 
 	// No editor armed: the chord falls through to normal hotkey dispatch.
-	a.ctx.hotkey = sdl.K_z
+	keyDown(a.ctx, sdl.K_z, sdl.KMOD_CTRL)
 	if a.editorUndoChord() {
 		t.Fatal("no editor armed — Ctrl+Z must fall through")
 	}
-	if a.ctx.hotkey != sdl.K_z {
+	if a.ctx.Hotkey() != sdl.K_z {
 		t.Fatal("fall-through must leave the chord for the dispatcher")
 	}
 
 	// Armed with EMPTY history: still consumed, so the Ctrl+Y default bind
 	// (Reshow hidden sprites) can never fire mid-edit.
 	a.classicEdit = true
-	a.ctx.hotkey = sdl.K_y
-	if !a.editorUndoChord() || a.ctx.hotkey != 0 {
+	keyDown(a.ctx, sdl.K_y, sdl.KMOD_CTRL)
+	if !a.editorUndoChord() || a.ctx.Hotkey() != 0 {
 		t.Fatal("an armed editor owns Ctrl+Y even with empty history")
 	}
 
 	// Other chords pass untouched while editing.
-	a.ctx.hotkey = sdl.K_s
+	keyDown(a.ctx, sdl.K_s, sdl.KMOD_CTRL)
 	if a.editorUndoChord() {
 		t.Fatal("only Z/Y belong to the editor; other chords must dispatch")
 	}

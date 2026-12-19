@@ -12,7 +12,7 @@ import (
 // TestDisableAltEmoteRowGatesNumberRow pins the kill-switch: with the pref on, a
 // valid Alt+1 press over a laid-out grid must NOT select an emote. The selection
 // path refocuses the IC input (selectEmote → FocusField), so a still-empty
-// focusNext proves handleEmoteKeys returned before doing anything.
+// A queued focus request proves handleEmoteKeys returned before doing anything.
 func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
 	if err != nil {
@@ -24,7 +24,7 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	a.activeScreen().emotePerPage = 9
 	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal"}}
 	a.activeScreen().emoteVisible = []int{0}
-	a.ctx.keyPressed, a.ctx.altHeld = sdl.K_1, true
+	keyDown(a.ctx, sdl.K_1, sdl.KMOD_ALT)
 
 	prefs.Update(func(
 		sn *config.
@@ -38,8 +38,8 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	})
 	a.handleEmoteKeys()
 
-	if a.ctx.focusNext != "" {
-		t.Errorf("a disabled number row still picked an emote: focusNext = %q", a.ctx.focusNext)
+	if next := pendingFocus(a.ctx); next != "" {
+		t.Errorf("a disabled number row still picked an emote: focus queued for %q", next)
 	}
 	if a.draftRef().EmoteIdx != 0 {
 		t.Errorf("a disabled number row changed the selection to %d", a.draftRef().EmoteIdx)

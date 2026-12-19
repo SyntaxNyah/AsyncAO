@@ -38,7 +38,7 @@ func TestEmotePageArrowsHideAtTheEnds(t *testing.T) {
 	for i := range a.activeScreen().emotes {
 		a.activeScreen().emotes[i].Comment = "emote"
 	}
-	ctx.mouseX, ctx.mouseY = -targetW, -targetH
+	pointAt(ctx, -targetW, -targetH)
 	grid := sdl.Rect{W: targetW, H: targetH}
 	arrowY := grid.Y + grid.H - btnH
 

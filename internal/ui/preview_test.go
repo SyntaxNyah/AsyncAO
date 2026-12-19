@@ -43,28 +43,29 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	open := func() {
 		a.previewBase, a.previewEntered = "x", false
 		a.previewFrameRect, a.previewTriggerRect = box, trigger
-		c.clicked, c.hoverID = false, ""
+		c.TakeClick()
+		c.DisarmHoverPreview()
 	}
 
 	// On the trigger → stays up.
 	open()
-	c.hoverID, c.hoverRect = "char:x", trigger
-	c.mouseX, c.mouseY = trigger.X+5, trigger.Y+5
+	armHoverPreview(c, "char:x", trigger)
+	pointAt(c, trigger.X+5, trigger.Y+5)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
 		t.Fatal("cursor on the trigger: preview must stay open")
 	}
 
 	// In the gap between trigger and box (over neither) → stays up to travel.
-	c.hoverID = ""
-	c.mouseX, c.mouseY = 350, 300
+	c.DisarmHoverPreview()
+	pointAt(c, 350, 300)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
 		t.Fatal("cursor in the travel corridor: preview must stay open")
 	}
 
 	// Off the corridor (moved away) → closes.
-	c.mouseX, c.mouseY = 900, 40
+	pointAt(c, 900, 40)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
 		t.Fatal("cursor strayed off the travel path: preview must close")
@@ -73,13 +74,13 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	// Reached the box → entered latches; leaving the box then closes even though the
 	// cursor is back inside the corridor.
 	open()
-	c.hoverID = ""
-	c.mouseX, c.mouseY = box.X+10, box.Y+10
+	c.DisarmHoverPreview()
+	pointAt(c, box.X+10, box.Y+10)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" || !a.previewEntered {
 		t.Fatal("cursor in the box: must stay open and mark entered")
 	}
-	c.mouseX, c.mouseY = 350, 300 // in the corridor, but the box was already entered
+	pointAt(c, 350, 300) // in the corridor, but the box was already entered
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
 		t.Fatal("after entering the box, leaving it must close (not held by the corridor)")
@@ -87,21 +88,17 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 
 	// A click always dismisses (a selection commits).
 	open()
-	c.hoverID, c.hoverRect = "char:x", trigger
-	c.mouseX, c.mouseY = trigger.X+5, trigger.Y+5
-	c.clicked = true
+	armHoverPreview(c, "char:x", trigger)
+	pointAt(c, trigger.X+5, trigger.Y+5)
+	click(c)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
 		t.Fatal("a click must dismiss the preview")
 	}
 }
 
-// TestSpritePreviewStaleTriggerCloses pins the orphaned-trigger half of the
-// frame-pacer cap-latch report: hoverID is cleared only by its own trigger's
-// HoverPreview call, so once that trigger stops being drawn (drawer closed,
-// emote page flipped, screen switched) the id lingers. Trusting the bare id
-// pinned "over trigger" true forever and the box could never leave-close —
-// close-on-leave must demand the pointer actually be ON the remembered rect.
+// TestSpritePreviewStaleTriggerCloses: a trigger is cleared only by its own HoverPreview call, so once it stops being
+// drawn (drawer closed, page flipped, screen switched) it lingers; close-on-leave must need the pointer on its rect.
 func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
@@ -109,8 +106,8 @@ func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
 	a.previewBase, a.previewEntered = "x", false
 	a.previewFrameRect, a.previewTriggerRect = box, trigger
-	c.hoverID, c.hoverRect = "char:x", trigger // stale: the trigger's screen is gone
-	c.mouseX, c.mouseY = 900, 40               // off the trigger, the box, and the corridor
+	armHoverPreview(c, "char:x", trigger) // stale: the trigger's screen is gone
+	pointAt(c, 900, 40)                   // off the trigger, the box, and the corridor
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
 		t.Fatal("a stale trigger id must not pin the preview open (the cap-latch bug)")
@@ -124,9 +121,9 @@ func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 func TestCloseSpritePreviewDisarmsDwell(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.previewBase = "x"
-	a.ctx.hoverID = "char:x"
+	armHoverPreview(a.ctx, "char:x", sdl.Rect{W: 1, H: 1})
 	a.closeSpritePreview()
-	if a.previewBase != "" || a.ctx.hoverID != "" {
+	if a.previewBase != "" || hoverArmed(a.ctx) {
 		t.Fatal("closeSpritePreview must clear the trigger id (no instant dwell re-open)")
 	}
 }
@@ -141,13 +138,13 @@ func TestScreenSwitchDropsOrphanPreview(t *testing.T) {
 	a.screen = ScreenCharSelect
 	a.noteScreenTransition() // absorb the initial lobby→charselect flip
 	a.previewBase, a.previewPinned = "x", true
-	a.ctx.hoverID, a.ctx.hoverRect = "char:x", sdl.Rect{X: 1, Y: 1, W: 10, H: 10}
+	armHoverPreview(a.ctx, "char:x", sdl.Rect{X: 1, Y: 1, W: 10, H: 10})
 	a.previewFrameRect = sdl.Rect{X: 5, Y: 5, W: 50, H: 50}
 	a.previewTriggerRect = sdl.Rect{X: 1, Y: 1, W: 10, H: 10}
 
 	a.screen = ScreenCourtroom
 	a.noteScreenTransition()
-	if a.previewBase != "" || a.previewPinned || a.ctx.hoverID != "" {
+	if a.previewBase != "" || a.previewPinned || hoverArmed(a.ctx) {
 		t.Fatal("a screen switch must drop the orphaned preview + pin + trigger id")
 	}
 	if a.previewFrameRect.W != 0 || a.previewTriggerRect.W != 0 {
@@ -320,8 +317,8 @@ func TestTemporaryHoverPreviewClosesWithPopupsEnabled(t *testing.T) {
 	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
 	a.previewFrameRect, a.previewTriggerRect = box, trigger
-	a.ctx.hoverID, a.ctx.hoverRect = "emote:happy", trigger
-	a.ctx.mouseX, a.ctx.mouseY = 900, 40 // off the trigger, box and corridor
+	armHoverPreview(a.ctx, "emote:happy", trigger)
+	pointAt(a.ctx, 900, 40) // off the trigger, box and corridor
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
 		t.Error("temporary hover preview stayed on screen after the pointer left with pop-outs enabled")
@@ -342,7 +339,7 @@ func TestRightClickPreviewStillPinsWithPopupsEnabled(t *testing.T) {
 	if !a.popupShown(popupPreview) {
 		t.Error("right-click/pinned preview is not eligible for its own window")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = 900, 40
+	pointAt(a.ctx, 900, 40)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
 		t.Error("right-click/pinned preview closed on leave")
@@ -374,51 +371,5 @@ func TestTemporaryPreviewPopOutButtonPinsAndOpensWindow(t *testing.T) {
 		if !a.d.Prefs.Load().PopupInWindow("preview") {
 			t.Errorf("pop-out already=%v: arrow did not leave the preview popup in its own window", popOutAlready)
 		}
-	}
-}
-
-// TestHoverPreviewToggleGatesOnlyDwell pins the playtest regression: turning
-// hover-previews OFF must disable ONLY the dwell pop-up — an explicit
-// right-click on a trigger still opens the preview.
-func TestHoverPreviewToggleGatesOnlyDwell(t *testing.T) {
-	trigger := sdl.Rect{X: 10, Y: 10, W: 50, H: 50}
-	c := &Ctx{mouseX: 20, mouseY: 20}
-	c.SetHoverPreview(false, 0) // previews toggle OFF
-
-	if c.HoverPreview("emote:a", trigger) {
-		t.Fatal("hover with the toggle off must never open a preview")
-	}
-	c.rightClicked = true
-	if !c.HoverPreview("emote:a", trigger) {
-		t.Fatal("right-click must open the preview even with the toggle off")
-	}
-	if c.hoverID != "emote:a" {
-		t.Fatal("the right-click open must register the trigger (close-on-leave contract)")
-	}
-	// Subsequent frames (no right-click) keep the trigger alive while hovered…
-	c.rightClicked = false
-	if c.HoverPreview("emote:a", trigger) {
-		t.Fatal("no dwell may start while the toggle is off")
-	}
-	if c.hoverID != "emote:a" {
-		t.Fatal("an open right-click preview's trigger must stay registered while hovered")
-	}
-	// …and clear the moment the cursor leaves the trigger.
-	c.mouseX, c.mouseY = 500, 500
-	if c.HoverPreview("emote:a", trigger) {
-		t.Fatal("off-trigger must not preview")
-	}
-	if c.hoverID != "" {
-		t.Fatal("leaving the trigger must clear its id")
-	}
-
-	// Toggle ON: the dwell path arms (first frame registers, no instant open).
-	c.SetHoverPreview(true, 0)
-	c.mouseX, c.mouseY = 20, 20
-	if c.HoverPreview("emote:a", trigger) {
-		t.Fatal("the first hovered frame only arms the dwell")
-	}
-	if !c.HoverPreview("emote:a", trigger) {
-		t.Fatal("with a zero dwell, the second frame must open")
 	}
 }

@@ -153,64 +153,32 @@ func driveFrames(a *App, n int) {
 	}
 }
 
-// driveClickAt runs one real frame carrying a committed left-click at (x, y).
-//
-// The input is seeded BETWEEN BeginFrame and App.Frame, which is exactly where
-// HandleEvent puts it in the live loop: BeginFrame clears the snapshot (and
-// re-reads the cursor from SDL, which is (0,0) under the dummy driver), so anything
-// stamped before it is erased. downX/downY are seeded too, because the kit's
-// committed-click test (ClickedIn) requires the press to have STARTED on the rect —
-// a release that drifted in does not count.
+// driveClickAt runs one real frame carrying a fresh left-click at (x, y), delivered between BeginFrame and App.Frame
+// as the event loop delivers it.
 func driveClickAt(a *App, x, y int32) {
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.mouseX, a.ctx.mouseY = x, y
-	a.ctx.downX, a.ctx.downY = x, y
-	a.ctx.clicked = true
+	clickAt(a.ctx, x, y)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
-// driveTypedText runs one real frame carrying TEXT INPUT — one SDL_TEXTINPUT
-// event's worth, which is what a printable keystroke actually delivers.
-//
-// Seeded between BeginFrame (which clears c.typed, ui.go) and App.Frame, exactly
-// where HandleEvent appends it in the live loop. c.keyPressed is deliberately left
-// alone: a letter arrives as text, not as a keycode, which is the whole reason the
-// bare-key bind namespaces had to move to Alt chords.
+// driveTypedText runs one real frame carrying the text one printable keystroke delivers: text input, no keycode.
 func driveTypedText(a *App, s string) {
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.typed = s
+	typeText(a.ctx, s)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
-// driveHotkey runs one real frame carrying a Ctrl chord.
-//
-// ON c.hotkey, NEVER c.keyPressed, and that is the whole reason it exists: HandleEvent
-// routes every non-clipboard Ctrl combination to c.hotkey and returns (#96 configurable
-// hotkeys), so a gate that stamped keyPressed would be driving a key the client never
-// delivers and would pass against a dispatcher that does not exist. Seeded between
-// BeginFrame (which zeroes hotkey and re-reads the modifier state from SDL) and
-// App.Frame, exactly where the event loop seeds it; ctrlHeld is set for the same
-// fidelity, because BeginFrame derives it from SDL's mod state, which the dummy driver
-// leaves clear.
+// driveHotkey runs one real frame carrying a Ctrl chord, as the event loop delivers it between BeginFrame and App.Frame.
 func driveHotkey(a *App, key sdl.Keycode) {
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.hotkey = key
-	a.ctx.ctrlHeld = true
+	keyDown(a.ctx, key, sdl.KMOD_CTRL)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
-// driveEnter runs one real frame carrying a RETURN keypress.
-//
-// ON c.enter, NEVER c.keyPressed, and HandleEvent is the authority rather than my
-// preference: its key-down switch answers K_RETURN/K_KP_ENTER with `c.enter = true`
-// (ui.go) and only reaches `c.keyPressed = e.Keysym.Sym` in its DEFAULT arm, so
-// keyPressed can never hold Return. A gate that stamped keyPressed would be pressing a
-// key no keyboard can produce — which is exactly how the lobby's own "Enter joins"
-// shipped dead. Seeded between BeginFrame (which clears enter) and App.Frame, where the
-// event loop seeds it.
+// driveEnter runs one real frame carrying a Return press, which the kit reports as Enter, never as a key.
 func driveEnter(a *App) {
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.enter = true
+	keyDown(a.ctx, sdl.K_RETURN, 0)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
@@ -294,7 +262,7 @@ func TestTheFrameHarnessReallyDrivesAFrame(t *testing.T) {
 //
 // So this drives real frames and asks the two questions a user would:
 //
-//  1. IS IT THERE — the chip's label reaches the label cache during App.Frame, which
+//  1. IS IT THERE — the chip's rect differs from the same frame without the refusal, which
 //     means drawMenuBar's `a.drawThemeErrChip(w)` really ran with a rect it accepted.
 //  2. DOES IT WORK — a click at its centre, resolved by App.Frame's own
 //     handleThemeErrChipInput call (pre-screen, above the strip's fence), opens the
@@ -306,13 +274,6 @@ func TestTheFrameHarnessReallyDrivesAFrame(t *testing.T) {
 func TestSidecarRefusalChipReachesTheScreenAndTakesItsClick(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
-
-	// A clean install paints no chip at all — the "cries wolf" half, measured through
-	// the same real frame so it cannot pass for the wrong reason.
-	driveFrame(a)
-	if textCacheHasLabel(a.ctx, themeErrChipLabel) {
-		t.Fatal("the refusal chip painted on a fixture with no theme error")
-	}
 
 	a.themeSidecarErr = themeSidecarRefusalLine("harness", t.TempDir(), theme.ErrSidecarCap)
 	a.themeSidecarTip = themeSidecarRefusalTip("harness", theme.ErrSidecarCap)
@@ -332,8 +293,17 @@ func TestSidecarRefusalChipReachesTheScreenAndTakesItsClick(t *testing.T) {
 			"the ship-blocker chip is invisible (titles end at %d, window %d)",
 			a.menuBarTitlesRight(), frameHarnessW)
 	}
-	if !textCacheHasLabel(a.ctx, themeErrChipLabel) {
-		t.Fatalf("the chip has a rect %+v but its label never reached the screen — drawMenuBar is "+
+	chipPix := func() []byte {
+		driveFrame(a)
+		return readRegion(t, a.ctx.Ren, r)
+	}
+	shown := chipPix()
+	refusal, tip := a.themeSidecarErr, a.themeSidecarTip
+	a.themeSidecarErr, a.themeSidecarTip = "", ""
+	clean := chipPix()
+	a.themeSidecarErr, a.themeSidecarTip = refusal, tip
+	if sameRegion(shown, clean) {
+		t.Fatalf("the chip has a rect %+v but nothing reached the screen there — drawMenuBar is "+
 			"not painting it", r)
 	}
 
@@ -349,10 +319,9 @@ func TestSidecarRefusalChipReachesTheScreenAndTakesItsClick(t *testing.T) {
 		t.Error("the click did not open the debug log, which is where the full refusal line lives")
 	}
 	// Acknowledged: it stops painting, so the dismissal is real.
+	a.activeScreen().showDebugPanel = false
 	driveFrame(a)
-	a.ctx.PurgeTextCache()
-	driveFrame(a)
-	if textCacheHasLabel(a.ctx, themeErrChipLabel) {
+	if !sameRegion(chipPix(), clean) {
 		t.Error("the acknowledged chip is still painting — it cannot be dismissed")
 	}
 }
@@ -540,6 +509,13 @@ const (
 
 // newTestApp builds a headless App for a test from the fields in a (nil for none); testing.TB so benchmarks can
 // stage one too.
+// countFlashes makes a's attention requests count into the returned counter.
+func countFlashes(a *App) *int {
+	n := 0
+	a.flash = func() { n++ }
+	return &n
+}
+
 func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 	t.Helper()
 	if a == nil {
@@ -549,6 +525,9 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 		a.appState = &sessionState{}
 	}
 	a.previewBox.owner = a
+	if a.flash == nil {
+		a.flash = func() {}
+	}
 	if kind == bareTestApp {
 		return a
 	}

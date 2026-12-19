@@ -71,7 +71,7 @@ func TestPxToScalePctRoundTrips(t *testing.T) {
 func typePanelSize(t *testing.T, a *App, rowID, typed string) []string {
 	t.Helper()
 	fieldID := "panelsize-" + rowID
-	a.ctx.focusID = fieldID // the box has focus for the whole run, as when typing
+	a.ctx.Focus(fieldID) // the box has focus for the whole run, as when typing
 	var shown []string
 	for i := 1; i <= len(typed); i++ {
 		cur := a.d.Prefs.Load().PanelFontFor(rowID)
@@ -188,7 +188,7 @@ func TestPanelSizeHoldsIncompleteInput(t *testing.T) {
 	a.d.Prefs.SetPanelFont("music_list", config.PanelFont{SizePx: 20})
 
 	fieldID := "panelsize-music_list"
-	a.ctx.focusID = fieldID
+	a.ctx.Focus(fieldID)
 	a.commitPanelSize(fieldID, "music_list", a.d.Prefs.Load().PanelFontFor("music_list"), "1")
 	if got := a.d.Prefs.Load().PanelFontFor("music_list").SizePx; got != 20 {
 		t.Errorf("a half-typed \"1\" overwrote the saved size with %d", got)
@@ -198,7 +198,7 @@ func TestPanelSizeHoldsIncompleteInput(t *testing.T) {
 	}
 	// ...and the saved value comes back the moment focus leaves, so a box left
 	// holding something unusable discards it rather than persisting it.
-	a.ctx.focusID = ""
+	a.ctx.Focus("")
 	if got := a.panelSizeText(fieldID, "music_list", 20); got != "20" {
 		t.Errorf("unfocused the box shows %q, want the saved \"20\"", got)
 	}
@@ -210,7 +210,7 @@ func TestPanelSizeClearsAndClamps(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetPanelFont("area_list", config.PanelFont{SizePx: 20})
 	fieldID := "panelsize-area_list"
-	a.ctx.focusID = fieldID
+	a.ctx.Focus(fieldID)
 
 	a.commitPanelSize(fieldID, "area_list", a.d.Prefs.Load().PanelFontFor("area_list"), "")
 	if got := a.d.Prefs.Load().PanelFontFor("area_list").SizePx; got != 0 {

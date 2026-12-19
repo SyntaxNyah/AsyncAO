@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,38 +14,15 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
-// TestCycleField pins Tab/Shift+Tab focus order: draw order forward,
-// reversed with shift, wrapping both ways, first field when none focused.
-func TestCycleField(t *testing.T) {
-	seq := []string{"ic", "ooc", "search"}
-	cases := []struct {
-		cur  string
-		back bool
-		want string
-	}{
-		{"ic", false, "ooc"},
-		{"ooc", false, "search"},
-		{"search", false, "ic"}, // wrap forward
-		{"ooc", true, "ic"},
-		{"ic", true, "search"}, // wrap backward
-		{"", false, "ic"},      // nothing focused → first
-		{"gone", false, "ic"},  // stale focus → first
-	}
-	for _, tc := range cases {
-		if got := cycleField(seq, tc.cur, tc.back); got != tc.want {
-			t.Errorf("cycleField(%q, back=%v) = %q, want %q", tc.cur, tc.back, got, tc.want)
-		}
-	}
-
-	// Layout modes: Tab from the IC input must reach THAT MODE's OOC field
-	// (whichever id it uses), and Shift+Tab must reverse. Each seq is the
-	// literal per-frame fieldSeq append order of that layout (drawCourtroom /
-	// drawCourtroomThemed / drawFloatingPanels), run through the real pipeline
-	// orderTabChain → cycleField.
+// TestTabWalksTheChatChainInEveryLayout: Tab from the IC input must reach that layout's OOC field (whichever id it
+// uses), Shift+Tab must reverse, and the walk follows AO2's chain, not draw order.
+func TestTabWalksTheChatChainInEveryLayout(t *testing.T) {
+	c := drawnCtx(t, ChatTabRank)
+	// Each seq is a layout's draw order (drawCourtroom / drawCourtroomThemed / drawFloatingPanels).
 	modes := []struct {
 		name   string
-		seq    []string // draw order, exactly as fieldSeq builds it
-		want   []string // order after orderTabChain
+		seq    []string // draw order
+		want   []string // the Tab chain
 		fromIC string   // Tab from "ic"
 		backIC string   // Shift+Tab from "ic"
 	}{
@@ -90,71 +68,23 @@ func TestCycleField(t *testing.T) {
 			"icshownameov", "icshownameov"},
 	}
 	for _, m := range modes {
-		got := append([]string(nil), m.seq...)
-		orderTabChain(got, ChatTabRank)
-		if len(got) != len(m.want) {
-			t.Fatalf("%s: orderTabChain length changed: %v", m.name, got)
-		}
-		for i := range got {
-			if got[i] != m.want[i] {
-				t.Fatalf("%s: orderTabChain = %v, want %v", m.name, got, m.want)
+		at := slices.Index(m.want, icFieldID)
+		from := icFieldID
+		for step := range m.want {
+			next := tabFrom(c, m.seq, from, false)
+			if want := m.want[(at+step+1)%len(m.want)]; next != want {
+				t.Fatalf("%s: Tab from %q = %q, want %q (chain %v)", m.name, from, next, want, m.want)
 			}
+			if back := tabFrom(c, m.seq, next, true); back != from {
+				t.Errorf("%s: Shift+Tab from %q = %q, want %q", m.name, next, back, from)
+			}
+			from = next
 		}
-		if fwd := cycleField(got, icFieldID, false); fwd != m.fromIC {
-			t.Errorf("%s: Tab from ic = %q, want %q (order %v)", m.name, fwd, m.fromIC, got)
+		if fwd := tabFrom(c, m.seq, icFieldID, false); fwd != m.fromIC {
+			t.Errorf("%s: Tab from ic = %q, want %q", m.name, fwd, m.fromIC)
 		}
-		if back := cycleField(got, icFieldID, true); back != m.backIC {
-			t.Errorf("%s: Shift+Tab from ic = %q, want %q (order %v)", m.name, back, m.backIC, got)
-		}
-		// Shift+Tab must undo the Tab that just happened, in every mode.
-		if rt := cycleField(got, cycleField(got, icFieldID, false), true); rt != icFieldID {
-			t.Errorf("%s: Tab then Shift+Tab = %q, want %q (order %v)", m.name, rt, icFieldID, got)
-		}
-	}
-}
-
-// TestOrderTabChainIdempotent pins that re-ordering an already-ordered sequence
-// is a no-op: BeginFrame may cycle several times against the SAME fieldSeq when
-// the loop skips draw passes, so every pass after the first must see the same
-// chain.
-func TestOrderTabChainIdempotent(t *testing.T) {
-	seq := []string{"noteadd", "ooc", "oocname", "musicsearch", "ic", "icshownameov"}
-	orderTabChain(seq, ChatTabRank)
-	once := append([]string(nil), seq...)
-	orderTabChain(seq, ChatTabRank)
-	orderTabChain(seq, ChatTabRank)
-	for i := range seq {
-		if seq[i] != once[i] {
-			t.Fatalf("repeated orderTabChain = %v, want %v", seq, once)
-		}
-	}
-}
-
-// TestOrderTabChainNoAlloc pins the reorder as allocation-free (fixed stack
-// scratch + one copy). It runs on a Tab press, not per frame, but the whole
-// input path is held to the same bar as the draw path.
-func TestOrderTabChainNoAlloc(t *testing.T) {
-	seq := []string{"noteadd", "ooc", "oocname", "musicsearch", "ic", "icshownameov"}
-	// Idempotent, so repeated runs are valid — each pass does the full scan.
-	if n := testing.AllocsPerRun(100, func() { orderTabChain(seq, ChatTabRank) }); n != 0 {
-		t.Errorf("orderTabChain allocs = %v, want 0", n)
-	}
-}
-
-// TestOrderTabChainSpanCapKeepsDrawOrder pins the named bound: a frame whose
-// chat span exceeds tabChainSpanCap degrades to the old pure-draw-order
-// behaviour instead of shuffling a window it can't hold.
-func TestOrderTabChainSpanCapKeepsDrawOrder(t *testing.T) {
-	seq := []string{"ic"}
-	for i := 0; i < tabChainSpanCap; i++ { // push the OOC field past the cap
-		seq = append(seq, "filler")
-	}
-	seq = append(seq, "oocmsg")
-	want := append([]string(nil), seq...)
-	orderTabChain(seq, ChatTabRank)
-	for i := range seq {
-		if seq[i] != want[i] {
-			t.Fatalf("over-cap sequence was rewritten: %v, want %v", seq, want)
+		if back := tabFrom(c, m.seq, icFieldID, true); back != m.backIC {
+			t.Errorf("%s: Shift+Tab from ic = %q, want %q", m.name, back, m.backIC)
 		}
 	}
 }

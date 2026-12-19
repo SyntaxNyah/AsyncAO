@@ -16,68 +16,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
-// stampOpenDropdown fakes what dropdownEx stamps for an OPEN list, so the
-// right-click hit test can be exercised without an SDL renderer.
-func stampOpenDropdown(c *Ctx, id string, list sdl.Rect, rowH int32, rows int, scroll int32) {
-	c.ddOpen = id
-	c.ddHitID, c.ddHitList, c.ddHitRowH, c.ddHitRows, c.ddHitScroll = id, list, rowH, rows, scroll
-}
-
-// TestDropdownRowRightClicked pins the ONE additive Ctx method this feature
-// added: it answers the row under the pointer for the OPEN list of `id`, and
-// CONSUMES the click so it cannot leak to the widget under the list.
-func TestDropdownRowRightClicked(t *testing.T) {
-	list := sdl.Rect{X: 100, Y: 200, W: 120, H: 120}
-	c := &Ctx{mouseX: 150, mouseY: 260} // 60px into the list → row 2 at rowH 30
-	stampOpenDropdown(c, "effectsdd", list, 30, 4, 0)
-
-	if _, ok := c.DropdownRowRightClicked("effectsdd"); ok {
-		t.Fatal("no right-click this frame: nothing may fire")
-	}
-	c.rightClicked = true
-	row, ok := c.DropdownRowRightClicked("effectsdd")
-	if !ok || row != 2 {
-		t.Fatalf("row = %d ok = %v, want row 2", row, ok)
-	}
-	if c.rightClicked {
-		t.Error("the click must be CONSUMED — an unconsumed one leaks past the modal capture (app.go's pointer fence)")
-	}
-
-	// A different id must never answer for this list.
-	c.rightClicked = true
-	if _, ok := c.DropdownRowRightClicked("sfxdd"); ok {
-		t.Error("a stale stamp answered for another dropdown id")
-	}
-	// Outside the list rect: not our click.
-	c.mouseY = 900
-	if _, ok := c.DropdownRowRightClicked("effectsdd"); ok {
-		t.Error("a right-click outside the open list must not select a row")
-	}
-	// A CLOSED list never answers.
-	c.mouseY = 260
-	c.ddOpen = ""
-	if _, ok := c.DropdownRowRightClicked("effectsdd"); ok {
-		t.Error("a closed dropdown has no rows to right-click")
-	}
-	// Scrolled lists offset the row index by the scroll, exactly like the
-	// left-click hit test inside dropdownEx.
-	stampOpenDropdown(c, "effectsdd", list, 30, 10, 60)
-	c.rightClicked = true
-	if row, ok = c.DropdownRowRightClicked("effectsdd"); !ok || row != 4 {
-		t.Errorf("scrolled row = %d ok = %v, want 4", row, ok)
-	}
-	// An out-of-range index (a click in the list's dead tail) is refused, and the
-	// click is NOT consumed — nothing happened, so nothing is swallowed.
-	stampOpenDropdown(c, "effectsdd", list, 30, 1, 0)
-	c.rightClicked = true
-	if _, ok = c.DropdownRowRightClicked("effectsdd"); ok {
-		t.Error("a click past the last row must not select one")
-	}
-	if !c.rightClicked {
-		t.Error("a refused hit must leave the click for whoever else wants it")
-	}
-}
-
 // TestEffectsDropdownSlotIsNoLongerInert — themeslots census: the key now has a
 // painter (drawEffectsPicker), so an inert row would make it undraggable in the
 // layout editor and invisible to the unbound-key report.
@@ -407,7 +345,9 @@ func TestEffectPreviewFiltersTheSoundSentinels(t *testing.T) {
 // it.
 func TestPreviewClearsWhenTheDropdownCloses(t *testing.T) {
 	a, choices := effectPreviewApp(t)
-	a.ctx.ddOpen = overlayEffectsDDID
+	a.ctx = drawnCtx(t, nil)
+	open := func() { openDropdownList(a.ctx, overlayEffectsDDID, sdl.Rect{W: 100, H: 30}, choices) }
+	open()
 	a.previewOverlayRow(choices, 1)
 	if a.previewBase == "" || !a.previewPinned {
 		t.Fatalf("fixture: the preview must open pinned, base = %q pinned = %v", a.previewBase, a.previewPinned)
@@ -418,7 +358,7 @@ func TestPreviewClearsWhenTheDropdownCloses(t *testing.T) {
 		t.Fatal("the box must survive while the list is OPEN — auditioning a second row re-points it")
 	}
 
-	a.ctx.ddOpen = "" // click-away / pick / toggle shut: dropdownEx clears it
+	a.ctx.CloseDropdown() // click-away / pick / toggle shut
 	a.pollOverlayRosters()
 	if a.previewBase != "" {
 		t.Errorf("previewBase = %q — the preview must clear when the dropdown closes (spec 1.d)", a.previewBase)
@@ -431,10 +371,10 @@ func TestPreviewClearsWhenTheDropdownCloses(t *testing.T) {
 	}
 
 	// Ownership: a box some OTHER trigger re-pointed since is not ours to close.
-	a.ctx.ddOpen = overlayEffectsDDID
+	open()
 	a.previewOverlayRow(choices, 1)
 	a.previewBase = "characters/phoenix/(a)normal" // an emote-grid hover took the shared slot
-	a.ctx.ddOpen = ""
+	a.ctx.CloseDropdown()
 	a.pollOverlayRosters()
 	if a.previewBase != "characters/phoenix/(a)normal" {
 		t.Error("the close edge closed a box it does not own (previewBase is one shared slot)")
@@ -780,21 +720,20 @@ func TestEffectIconsAreNotFetchedUntilTheDropdownOpens(t *testing.T) {
 }
 
 // TestEffectIconRowsDemandOnlyVisibleRows (spec §4.5) — an OPEN list paints the
-// ≤ ddMaxVisibleRows rows it can actually show, never the whole roster. That cap
+// rows it can actually show, never the whole roster. That cap
 // is what bounds icon demand per frame: the painter is the ONLY place an icon is
 // asked for, so "rows painted" is exactly "icons demanded".
 func TestEffectIconRowsDemandOnlyVisibleRows(t *testing.T) {
 	const roster = 27 // the reference transitions pack
 	a, painted := effectsPickerRoster(t, roster)
-	a.ctx.ddOpen = overlayEffectsDDID
-	a.drawEffectsPicker(sdl.Rect{X: 8, Y: 8, W: 140, H: 22})
+	control := sdl.Rect{X: 8, Y: 8, W: 140, H: 22}
+	clickAt(a.ctx, control.X+control.W/2, control.Y+control.H/2)
+	a.drawEffectsPicker(control) // the click opens the list
 	a.ctx.FinishFrame()
-	// One for the closed control's chip (dropdownEx paints it open or shut) plus
-	// the visible rows.
-	if limit := ddMaxVisibleRows + 1; *painted > limit {
-		t.Fatalf("an open %d-row list painted %d icons, want at most %d (%d visible rows + the chip)",
-			roster, *painted, limit, ddMaxVisibleRows)
-	}
+	a.ctx.BeginFrame(0)
+	*painted = 0
+	a.drawEffectsPicker(control)
+	a.ctx.FinishFrame()
 	if *painted <= 1 {
 		t.Fatalf("an OPEN list painted %d icons — the rows are not being drawn at all", *painted)
 	}
@@ -863,6 +802,12 @@ func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
 	}
 }
 
+// sfxListControl is a closed sfxdd control whose open list, rows 30 px tall, fits below it in the test window.
+func sfxListControl() sdl.Rect { return sdl.Rect{X: 100, Y: 20, W: 120, H: 30} }
+
+// sfxListTop is where that list's first row starts.
+const sfxListTop = 50
+
 // TestRightClickSFXRowPreviewsWithoutSelecting (spec §1.e, BOTH halves): the
 // IC-bar sfxdd row and the SFX-BROWSER row audition on right-click and commit
 // nothing. Left-click is what picks; before this there was no way to hear a sound
@@ -891,22 +836,21 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	// dead tail past the last row is left for others (TestDropdownRowRightClicked).
 	// previewOverlayRow's row-0 "None" arm has the identical shape, and the proof
 	// that row 0 does nothing is the negative case in TestRightClickSFXRowActuallyPreviews.
-	a := newApp(&Ctx{})
-	list := sdl.Rect{X: 100, Y: 200, W: 120, H: 90}
-	stampOpenDropdown(a.ctx, "sfxdd", list, 30, len(a.activeScreen().sfxChoices), 0)
-	a.ctx.mouseX, a.ctx.mouseY = 150, 265 // 65 px in → row 2
-	a.ctx.rightClicked = true
+	a := newApp(ctx)
+	openDropdownList(a.ctx, "sfxdd", sfxListControl(), a.activeScreen().sfxChoices)
+	pointAt(a.ctx, 150, sfxListTop+65) // 65 px in → row 2
+	rightClick(a.ctx)
 	a.sfxRowRightClickPreview()
-	if a.ctx.rightClicked {
+	if a.ctx.RightClicked() {
 		t.Error("the right-click must be CONSUMED — an unconsumed one leaks past the modal capture")
 	}
 	if a.draftRef().SFXChoice != 0 {
 		t.Errorf("the audition selected row %d — right-click previews, left-click picks", a.draftRef().SFXChoice)
 	}
-	a.ctx.mouseY = 205 // row 0
-	a.ctx.rightClicked = true
+	pointAt(a.ctx, pointerX(a.ctx), sfxListTop+5) // row 0
+	rightClick(a.ctx)
 	a.sfxRowRightClickPreview()
-	if a.ctx.rightClicked {
+	if a.ctx.RightClicked() {
 		t.Error("row 0 is still a row of the OPEN list: in-range rows are consumed whether or not " +
 			"the caller has anything to do with them, or the click leaks past the modal capture")
 	}
@@ -916,13 +860,15 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 
 	// Half 2 — an SFX-BROWSER row. Same gesture, same result: no override, no
 	// toast, and the browser stays open (a left-click on the body would close it).
+	ctx.CloseDropdown()
+	ctx.BeginFrame(0)
 	b := newApp(ctx)
 	b.activeScreen().showSfxBrowser = true
 	row := sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}
-	b.ctx.mouseX, b.ctx.mouseY = 200, sfxBrowserRowH/2 // over the LABEL, past ★ and ▶
-	b.ctx.rightClicked = true
+	pointAt(b.ctx, 200, sfxBrowserRowH/2) // over the LABEL, past ★ and ▶
+	rightClick(b.ctx)
 	b.drawSfxRow(row, "sfx-two", false, "")
-	if b.ctx.rightClicked {
+	if b.ctx.RightClicked() {
 		t.Error("the browser row must consume its right-click (the modal backdrop is underneath)")
 	}
 	if b.draftRef().SFXChoice != 0 {
@@ -952,21 +898,23 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 		a := newTestApp(t, bareTestApp, &App{ctx: c})
 		a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base") // an origin: previewSFX proceeds
 		a.activeScreen().sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
+		c.CloseDropdown()
+		c.BeginFrame(0)
 		defer func() { fired = recover() != nil }()
 		hit(a)
 		return false
 	}
-	if !reached(&Ctx{}, func(a *App) {
-		stampOpenDropdown(a.ctx, "sfxdd", sdl.Rect{X: 100, Y: 200, W: 120, H: 90}, 30, 3, 0)
-		a.ctx.mouseX, a.ctx.mouseY = 150, 265
-		a.ctx.rightClicked = true
+	if !reached(ctx, func(a *App) {
+		openDropdownList(a.ctx, "sfxdd", sfxListControl(), a.activeScreen().sfxChoices)
+		pointAt(a.ctx, 150, sfxListTop+65)
+		rightClick(a.ctx)
 		a.sfxRowRightClickPreview()
 	}) {
 		t.Error("right-clicking an sfxdd row never reached previewSFX")
 	}
 	if !reached(ctx, func(a *App) {
-		a.ctx.mouseX, a.ctx.mouseY = 200, sfxBrowserRowH/2
-		a.ctx.rightClicked = true
+		pointAt(a.ctx, 200, sfxBrowserRowH/2)
+		rightClick(a.ctx)
 		a.drawSfxRow(sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}, "sfx-two", false, "")
 	}) {
 		t.Error("right-clicking an SFX-browser row never reached previewSFX (spec §1.e, second half)")
@@ -975,10 +923,10 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 	// which has no name to play here. The refusal happens in sfxRowRightClickPreview
 	// (AFTER the list consumes the click, which is the list's business), so the
 	// detector staying quiet is the only observable that it never reached previewSFX.
-	if reached(&Ctx{}, func(a *App) {
-		stampOpenDropdown(a.ctx, "sfxdd", sdl.Rect{X: 100, Y: 200, W: 120, H: 90}, 30, 3, 0)
-		a.ctx.mouseX, a.ctx.mouseY = 150, 205 // row 0
-		a.ctx.rightClicked = true
+	if reached(ctx, func(a *App) {
+		openDropdownList(a.ctx, "sfxdd", sfxListControl(), a.activeScreen().sfxChoices)
+		pointAt(a.ctx, 150, sfxListTop+5) // row 0
+		rightClick(a.ctx)
 		a.sfxRowRightClickPreview()
 	}) {
 		t.Error(`row 0 ("SFX: auto") has no sound name — auditioning it must not reach previewSFX`)

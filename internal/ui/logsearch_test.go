@@ -28,7 +28,7 @@ func TestSearchMatchesBlankQuery(t *testing.T) {
 func TestFocusLogSearch(t *testing.T) {
 	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
 	a.focusLogSearch()
-	if a.ctx.focusID != "logsearch" {
-		t.Errorf("focusID = %q, want %q", a.ctx.focusID, "logsearch")
+	if a.ctx.Focused() != "logsearch" {
+		t.Errorf("focusID = %q, want %q", a.ctx.Focused(), "logsearch")
 	}
 }

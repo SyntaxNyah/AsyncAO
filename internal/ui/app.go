@@ -168,6 +168,8 @@ func (a *App) sockets() *netproxy.Factory {
 type App struct {
 	d   Deps
 	ctx *Ctx
+	// flash asks the desktop for the user's attention.
+	flash func()
 
 	// Panes hold graphics per visible stage, never per tab: mainPane is the courtroom stage, pane is the stage the
 	// current drawing pass uses (main, pinned or replay), nil until first draw.
@@ -1128,6 +1130,7 @@ type App struct {
 func NewApp(ctx *Ctx, d Deps) *App {
 	a := &App{
 		ctx:                 ctx,
+		flash:               ctx.FlashWindow,
 		d:                   d,
 		screen:              ScreenLobby,
 		lastDPIDisplayIndex: -1, // #77 Part B: no DPI query yet (SeedDisplayDPIScale sets it)

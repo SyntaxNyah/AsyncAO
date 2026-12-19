@@ -176,8 +176,6 @@ type Ctx struct {
 	copies *render.CopyCache
 	// win backs FlashWindow; nil in headless tests, as flashing is best-effort.
 	win *sdl.Window
-	// flashCount counts FlashWindow requests even when win is nil, so alert-collapse tests can observe the flash.
-	flashCount int
 
 	font    *ttf.Font
 	fontBig *ttf.Font
@@ -1684,8 +1682,13 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 	case *sdl.MouseWheelEvent:
 		c.wheelY += e.Y
 	case *sdl.TextInputEvent:
-		c.typed += e.GetText()
+		c.typed += e.Text
 	case *sdl.KeyboardEvent:
+		// A key event carries the modifiers held at that moment, so a chord pressed and released within one frame
+		// reads its own modifiers rather than BeginFrame's snapshot.
+		c.ctrlHeld = e.Keysym.Mod&sdl.KMOD_CTRL != 0
+		c.shiftHeld = e.Keysym.Mod&sdl.KMOD_SHIFT != 0
+		c.altHeld = e.Keysym.Mod&sdl.KMOD_ALT != 0
 		if e.Type != sdl.KEYDOWN {
 			return
 		}

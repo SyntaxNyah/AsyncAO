@@ -8,7 +8,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 // TestEffectIDsMatchRender pins the cross-package contract: courtroom (SDL-free) and render
@@ -81,20 +80,6 @@ func TestAnimColors(t *testing.T) {
 	}
 }
 
-// TestIsASCII pins the cheap gate that keeps plain fields on the single-font fast path.
-func TestIsASCII(t *testing.T) {
-	for _, s := range []string{"", "hello", "a/b [shake] 123! ~done"} {
-		if !isASCII(s) {
-			t.Errorf("isASCII(%q) = false, want true", s)
-		}
-	}
-	for _, s := range []string{"héllo", "emoji 😀", "Привет", "日本語"} {
-		if isASCII(s) {
-			t.Errorf("isASCII(%q) = true, want false", s)
-		}
-	}
-}
-
 // TestICFieldFontsASCIIFastPath pins that a plain message asks for NO fallback fonts, so the
 // IC/OOC input boxes keep the exact single-font path (no per-frame font work) — the
 // performance guarantee for the common case.
@@ -162,21 +147,10 @@ func TestApplyStickyEffect(t *testing.T) {
 // fonts exactly like a plain message. A plain-ASCII message needs NO per-rune resolution, so
 // the resolver is nil (RasterizeAnimated then keeps its single-font path — the perf guarantee).
 func TestAnimFontResolverEmoji(t *testing.T) {
-	if err := ttf.Init(); err != nil {
-		t.Skipf("ttf init: %v", err)
-	}
-	defer ttf.Quit()
-	const sz = 18
-	base, err := loadEmbeddedFont(sz)
-	if err != nil {
-		t.Fatalf("embedded: %v", err)
-	}
-	defer base.Close()
-
-	c := &Ctx{}
-	// A single-font chat set (len==1) → pickSet/covers take the fast path and report covered,
-	// so the resolver gate is decided purely by the emoji signal — which is what we're testing.
-	c.chatSet.fonts = []*ttf.Font{base}
+	// A fresh kit's chat set is the one embedded face, so the resolver gate is decided purely by the emoji signal —
+	// which is what we're testing.
+	c := drawnCtx(t, nil)
+	base := c.ChatFont(DefaultScalePct)
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
 	c.SetEmojiFont(twemojiTTF) // real embedded colour-emoji face, headless-safe
 	emojiFace := c.EmojiFont(DefaultScalePct)

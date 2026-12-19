@@ -29,8 +29,8 @@ func TestBringTornToFront(t *testing.T) {
 		t.Fatalf("order = %v, want %v", a.floatZ, want)
 	}
 
-	a.ctx.clicked = true
-	a.ctx.mouseX, a.ctx.mouseY = 120, 120 // inside Music, left of Players
+	click(a.ctx)
+	pointAt(a.ctx, 120, 120) // inside Music, left of Players
 	a.findMouseOwner(1000, 800)
 	if got := a.floatZ[len(a.floatZ)-1]; got.item != music {
 		t.Errorf("after clicking Music the front tab is %d, want %d", got.item, music)

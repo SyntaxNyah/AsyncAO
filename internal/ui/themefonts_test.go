@@ -178,8 +178,8 @@ func TestElemLabelFontAtPctKeepsTheUndressedContract(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
 	for _, pct := range []int{50, 100, 200} {
-		if got := a.elemLabelFontAtPct(ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.font {
-			t.Errorf("undressed at %d%%: got %p, want the chrome face %p", pct, got, a.ctx.font)
+		if got := a.elemLabelFontAtPct(ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.Font() {
+			t.Errorf("undressed at %d%%: got %p, want the chrome face %p", pct, got, a.ctx.Font())
 		}
 	}
 }
@@ -319,7 +319,7 @@ func TestThemeFontsSuppressedByUserOverride(t *testing.T) {
 			tc.apply(a)
 			res := &themeApply{}
 			res.fontTable.e[ElemICChatlog] = themeElemFont{pct: 150, face: 1, bold: true}
-			res.faceData = [][]byte{{0x00}}
+			res.faceData = [][]byte{openDyslexicOTF}
 			a.landThemeFonts(res)
 			got := a.themeFonts.e[ElemICChatlog]
 			if got.face != 0 {
@@ -328,7 +328,7 @@ func TestThemeFontsSuppressedByUserOverride(t *testing.T) {
 			if got.pct != 150 || !got.bold {
 				t.Errorf("size/bold must survive a user font override, got %+v", got)
 			}
-			if a.ctx.themeFaceData != nil {
+			if themeFaceInstalled(a.ctx) {
 				t.Error("no theme faces may be installed while a user override is set")
 			}
 		})
@@ -343,7 +343,7 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 		t.Fatal("theme fonts must ship ON (an AO2 theme's fonts are part of the theme)")
 	}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFonts = false })
-	res := &themeApply{faceData: [][]byte{{0x00}}}
+	res := &themeApply{faceData: [][]byte{openDyslexicOTF}}
 	for i := range res.fontTable.e {
 		res.fontTable.e[i] = themeElemFont{pct: 200, face: 1, bold: true}
 	}
@@ -359,7 +359,7 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 			t.Errorf("element %d still bold with the setting off", el)
 		}
 	}
-	if a.ctx.themeFaceData != nil {
+	if themeFaceInstalled(a.ctx) {
 		t.Error("no theme faces may be installed with the setting off")
 	}
 }
@@ -499,4 +499,10 @@ func TestDeclaredFontInkIgnoresTheParserDefault(t *testing.T) {
 	if _, ok := declaredFontInk(white); !ok {
 		t.Error("an explicitly declared white must be honoured, not mistaken for the default")
 	}
+}
+
+// themeFaceInstalled reports a theme face in slot 0.
+func themeFaceInstalled(c *Ctx) bool {
+	const em = 24
+	return c.ThemeFaceRowPitch(0, em) != 0
 }

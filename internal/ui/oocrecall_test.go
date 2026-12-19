@@ -94,9 +94,9 @@ func TestRecordSentOOC(t *testing.T) {
 			t.Fatalf("a send must clear the OOC box, got %q", d.OOC)
 		}
 	}
-	a.ctx.focusID = "oocmsg"
+	a.ctx.Focus("oocmsg")
 	up := func() string {
-		a.ctx.keyPressed = sdl.K_UP
+		keyDown(a.ctx, sdl.K_UP, 0)
 		a.recallOOC()
 		return d.OOC
 	}
@@ -137,14 +137,14 @@ func TestRecallOOC(t *testing.T) {
 	}
 	d.OOC = "draft"
 	press := func(focus string, k sdl.Keycode) {
-		a.ctx.focusID = focus
-		a.ctx.keyPressed = k
+		a.ctx.Focus(focus)
+		keyDown(a.ctx, k, 0)
 		a.recallOOC()
 	}
 
 	press("oocmsg", sdl.K_UP) // the OOC box: stash draft, load newest
-	if d.OOC != "third" || a.ctx.keyPressed != 0 {
-		t.Fatalf("first Up (oocmsg): input=%q key=%d, want third + consumed", d.OOC, a.ctx.keyPressed)
+	if d.OOC != "third" || a.ctx.Key() != 0 {
+		t.Fatalf("first Up (oocmsg): input=%q key=%d, want third + consumed", d.OOC, a.ctx.Key())
 	}
 	press("ooc", sdl.K_UP) // the bottom bar drives the SAME ring
 	if d.OOC != "second" {
@@ -162,7 +162,7 @@ func TestRecallOOC(t *testing.T) {
 	// IC focus must NOT drive the OOC ring (each input owns its own history).
 	d.OOC = "untouched"
 	press("ic", sdl.K_UP)
-	if d.OOC != "untouched" || a.ctx.keyPressed != sdl.K_UP {
-		t.Errorf("IC focus fired OOC recall: input=%q key=%d", d.OOC, a.ctx.keyPressed)
+	if d.OOC != "untouched" || a.ctx.Key() != sdl.K_UP {
+		t.Errorf("IC focus fired OOC recall: input=%q key=%d", d.OOC, a.ctx.Key())
 	}
 }

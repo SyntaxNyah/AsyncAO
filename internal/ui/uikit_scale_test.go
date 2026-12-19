@@ -1,0 +1,392 @@
+package ui
+
+import (
+	"bytes"
+	"testing"
+	"unsafe"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+)
+
+// TestBoldLabelIsOneRasterNotTwoDraws pins F1b's mechanism: a bold label is its own
+// cached texture at its own measured width, so the draw is ONE device-exact blit.
+// The weight must also never leak onto the shared face — every other label drawn
+// after a bold one would silently thicken.
+func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
+	ren, cleanup := newCaptureHarness(t)
+	defer cleanup()
+	c, err := NewCtx(ren, nil)
+	if err != nil {
+		t.Fatalf("NewCtx: %v", err)
+	}
+	defer c.Destroy()
+
+	const speaker = "Miles Edgeworth"
+	plain, ok := c.textTextureBold(speaker, ColText, c.font, false)
+	if !ok {
+		t.Fatal("plain label did not rasterize")
+	}
+	boldT, ok := c.textTextureBold(speaker, ColText, c.font, true)
+	if !ok {
+		t.Fatal("bold label did not rasterize")
+	}
+	if boldT.w <= plain.w {
+		t.Errorf("bold texture is %d px wide, plain is %d — SDL_ttf's emboldening must widen the glyphs, or the weight never reached the raster",
+			boldT.w, plain.w)
+	}
+	// Two ENTRIES, so a bold name and the same word drawn plain elsewhere on screen
+	// cannot share one texture and settle each other's weight.
+	if _, ok := c.textCache[textKey{text: speaker, color: ColText, font: c.font, bold: false}]; !ok {
+		t.Error("the plain entry is missing from the label cache")
+	}
+	if _, ok := c.textCache[textKey{text: speaker, color: ColText, font: c.font, bold: true}]; !ok {
+		t.Error("the bold entry is missing from the label cache — bold is not part of the key")
+	}
+	if got := c.font.GetStyle(); got != ttf.STYLE_NORMAL {
+		t.Errorf("the chrome face was left at style %d after a bold label — the weight leaks into every plain label drawn next", got)
+	}
+
+	// The measurement twin: the log places the message at name-start + name-WIDTH, so
+	// a bold name measured plain would slide the message onto its last glyph.
+	pw, okp := c.FontTextWidth(c.font, speaker, false)
+	bw, okb := c.FontTextWidth(c.font, speaker, true)
+	if !okp || !okb {
+		t.Fatalf("weighted measure failed: plain ok=%v bold ok=%v", okp, okb)
+	}
+	if bw <= pw {
+		t.Errorf("fontTextWidth(bold) = %d <= plain %d — the bold row would be laid out with plain advances", bw, pw)
+	}
+	if got := c.font.GetStyle(); got != ttf.STYLE_NORMAL {
+		t.Errorf("the chrome face was left at style %d after a bold MEASURE", got)
+	}
+	// And the plain call is still byte-identical to what it always was.
+	if again, _ := c.FontTextWidth(c.font, speaker, false); again != pw {
+		t.Errorf("fontTextWidth disagrees with fontTextWidth(false): %d vs %d", again, pw)
+	}
+}
+
+// TestWeightedLabelMatchesPlainWhenNotBold is the open–closed evidence for the new
+// seam: every existing caller passes bold=false, and at bold=false the weighted
+// entry point must produce the identical cached texture the old one did. If it
+// didn't, "no visual change for non-bold surfaces" would be a claim rather than a
+// fact.
+func TestWeightedLabelMatchesPlainWhenNotBold(t *testing.T) {
+	ren, cleanup := newCaptureHarness(t)
+	defer cleanup()
+	c, err := NewCtx(ren, nil)
+	if err != nil {
+		t.Fatalf("NewCtx: %v", err)
+	}
+	defer c.Destroy()
+
+	const probe = "Court is now in session."
+	col := sdl.Color{R: 200, G: 210, B: 220, A: 255}
+	viaPlain, ok1 := c.textTexture(probe, col, c.font)
+	viaWeight, ok2 := c.textTextureBold(probe, col, c.font, false)
+	if !ok1 || !ok2 {
+		t.Fatalf("rasterize failed: plain=%v weighted=%v", ok1, ok2)
+	}
+	if viaPlain.tex != viaWeight.tex || viaPlain.src != viaWeight.src || viaPlain.w != viaWeight.w {
+		t.Error("textTextureBold(false) returned a DIFFERENT texture than textTexture — the unweighted path must stay byte-identical")
+	}
+}
+
+// TestLabelCoveringCenteredDeviceExactAtFractionalScale is the fails-at-a-fractional-
+// scale / passes-at-100% regression pin the blur report asked for, driven through the
+// REAL production draw path (labelCoveringCentered), not a reimplementation of
+// DrawScaled's contract. It compares the production call's painted pixels against the
+// SAME underlying raster (same emojiRaster cache key, so literally the same texture)
+// drawn through the plain Draw it used to call.
+//
+//   - At 100% deviceExact is false for BOTH calls by design (the identity scale has
+//     nothing to fold), so they must be byte-identical — a regression here would be a
+//     DIFFERENT bug, and this test correctly does not claim to catch one.
+//   - At 105% the production call takes the device-exact branch and the comparison
+//     call does not, so they must differ. If labelCoveringCentered ever reverts to
+//     calling Draw again, this assertion goes back to passing where it must fail.
+func TestLabelCoveringCenteredDeviceExactAtFractionalScale(t *testing.T) {
+	const canvasW, canvasH = 400, 200
+	const text = "React \U0001F600 label" // U+1F600 is supplementary-plane → NeedsEmojiFallback is unconditionally true
+
+	paint := func(t *testing.T, pct int, viaProduction bool) []byte {
+		t.Helper()
+		a := scaleTestApp(t)
+		c := a.ctx
+		c.SetEmojiFont(twemojiTTF)
+		c.SetUIScale(pct)
+		col := sdl.Color{R: 255, G: 255, B: 255, A: 255}
+
+		ren := c.Ren
+		_ = ren.SetDrawColor(0, 0, 0, 255)
+		_ = ren.Clear()
+		_ = ren.SetScale(float32(pct)/100, float32(pct)/100)
+		if viaProduction {
+			c.labelCoveringCentered(4, 0, 40, 300, text, col)
+		} else {
+			// The exact args labelCoveringCentered itself passes to emojiRaster — same
+			// cache key, so this is the SAME *render.MessageRaster instance, drawn
+			// through the method the call site used to call.
+			face := c.ChromeFaceFor(text)
+			m := c.emojiRaster(text, col, face, c.EmojiFont(DefaultScalePct), false)
+			if m == nil {
+				t.Fatal("emojiRaster returned nil — precondition for this A/B failed")
+			}
+			hgt := m.Height()
+			m.Draw(ren, m.TotalRunes(), 4, 0+(40-hgt)/2)
+		}
+		_ = ren.SetScale(1, 1)
+
+		pix := make([]byte, canvasW*canvasH*4)
+		if err := ren.ReadPixels(&sdl.Rect{X: 0, Y: 0, W: canvasW, H: canvasH}, uint32(sdl.PIXELFORMAT_ARGB8888), unsafe.Pointer(&pix[0]), canvasW*4); err != nil {
+			t.Skipf("ReadPixels: %v", err)
+		}
+		return pix
+	}
+
+	for _, pct := range []int{100, 105} {
+		t.Run(map[int]string{100: "100pct", 105: "105pct"}[pct], func(t *testing.T) {
+			production := paint(t, pct, true)
+			viaPlainDraw := paint(t, pct, false)
+			differ := !bytes.Equal(production, viaPlainDraw)
+			if pct == DefaultScalePct && differ {
+				t.Error("at 100% labelCoveringCentered's output differs from a direct Draw call on the same raster — deviceExact should be false for both at the identity scale, so nothing should differ here")
+			}
+			if pct != DefaultScalePct && !differ {
+				t.Error("at 105% labelCoveringCentered's output is byte-identical to a direct Draw call on the same raster — the device-exact bracket isn't firing (the #1 blur gap is back)")
+			}
+		})
+	}
+}
+
+// TestLabelDeviceExactAtFractionalScale is the Ctx.Label counterpart to
+// TestLabelCoveringCenteredDeviceExactAtFractionalScale (labelCoveringCentered)
+// and TestBadgeDeviceExactDiffersFromResampleAtFractionalScale
+// (internal/render/badge_test.go) for the surface neither of those closes: the
+// plain, non-emoji, non-focused-field label path.
+//
+// It drives the REAL production entry point (Ctx.Label) twice against the SAME
+// cached glyph texture: once with blitLabel's device-exact gate telling the
+// truth, once with it LIED to via BeginRenderScaleOverride — the exact
+// production knob an offscreen export bracket already uses to decouple
+// Ctx.RenderScalePct from the live ambient ren.SetScale — forcing blitLabel down
+// the pre-generalization blitLabelScaled branch while the renderer's ACTUAL
+// scale (ren.SetScale, set once before either call, exactly as main.go sets it
+// per frame) never changes. This is not a reimplementation of blitLabel's gate:
+// it is the same knob RenderScalePct-based export brackets use for real.
+//
+//   - At 100% uiDeviceExactAt excludes the identity scale unconditionally for
+//     BOTH calls (same exclusion MessageRaster.deviceExact/Badge.Draw use), so
+//     the two paints must be byte-identical — a difference here would be a
+//     DIFFERENT bug than the one this test targets.
+//   - At 115%, "M" is a minimal reproducer of blitLabelScaled's src/dst
+//     rounding mismatch (blitLabel's own doc): the OLD path's independently
+//     re-derived width/height land the SAME device-sized glyph texture at a
+//     measurably different device row than its own device-exact 1:1 copy. The
+//     margin strip strictly ABOVE the glyph's own first ink row — found
+//     dynamically from the device-exact (correct) render, not a hardcoded row,
+//     so this does not silently stop testing anything if the embedded font
+//     ever changes — is pure background by construction in a correct render;
+//     the OLD path bleeds real (non-pure-white) pixels into it.
+//
+// Pure black-on-white text makes "not background" unambiguous, and the margin
+// sits entirely outside the glyph's own ink (not "inside a glyph"), so the
+// font's own antialiasing at the glyph's real edges cannot contaminate the
+// signal — the strip is either untouched background or it is evidence of the
+// mismatch, nothing else.
+//
+// DELETION CATCHER: reverting blitLabel to call blitLabelScaled unconditionally
+// (deleting the uiDeviceExactAt branch, or blitLabelExact itself) collapses the
+// "truth" and "lied" calls onto the identical code path — production and
+// reference become the same function call on the same inputs — and the 115%
+// subtest's "old path bleeds into the margin, the fixed path does not" assertion
+// goes back to failing exactly where it must.
+func TestLabelDeviceExactAtFractionalScale(t *testing.T) {
+	const canvasW, canvasH = 60, 40
+	const text = "M"
+
+	paint := func(t *testing.T, pct int, exact bool) []byte {
+		t.Helper()
+		a := scaleTestApp(t)
+		c := a.ctx
+		c.SetUIScale(pct)
+		col := sdl.Color{R: 0, G: 0, B: 0, A: 255} // pure black on pure white bg: any non-pure pixel is unambiguous
+
+		ren := c.Ren
+		_ = ren.SetDrawColor(255, 255, 255, 255)
+		_ = ren.Clear()
+		_ = ren.SetScale(float32(pct)/100, float32(pct)/100) // the frame's ambient scale, set once, as main.go does
+		if !exact {
+			// Lie that the renderer is at the identity scale — uiDeviceExactAt
+			// excludes DefaultScalePct unconditionally — so blitLabel takes the
+			// OLD blitLabelScaled branch even though the ambient SetScale above
+			// is still fractional. Production knob, not a gate reimplementation:
+			// this is the same BeginRenderScaleOverride an offscreen export
+			// bracket calls to keep RenderScalePct honest inside its own SetScale.
+			c.BeginRenderScaleOverride(DefaultScalePct)
+		}
+		c.Label(4, 4, text, col)
+		if !exact {
+			c.EndRenderScaleOverride()
+		}
+		_ = ren.SetScale(1, 1)
+
+		pix := make([]byte, canvasW*canvasH*4)
+		if err := ren.ReadPixels(&sdl.Rect{X: 0, Y: 0, W: canvasW, H: canvasH}, uint32(sdl.PIXELFORMAT_ARGB8888), unsafe.Pointer(&pix[0]), canvasW*4); err != nil {
+			t.Skipf("ReadPixels: %v", err)
+		}
+		return pix
+	}
+
+	for _, pct := range []int{100, 115} {
+		t.Run(map[int]string{100: "100pct", 115: "115pct"}[pct], func(t *testing.T) {
+			exact := paint(t, pct, true)
+			lied := paint(t, pct, false)
+
+			if pct == DefaultScalePct {
+				if !bytes.Equal(exact, lied) {
+					t.Error("at 100% Ctx.Label's painted pixels depend on the device-exact gate — uiDeviceExactAt should exclude the identity scale for both calls, so nothing should differ here")
+				}
+				return
+			}
+
+			// Find the glyph's own first ink row in the CORRECT (device-exact)
+			// render, scanning top-down over the whole canvas. Every row strictly
+			// above it is background BY CONSTRUCTION in a correct render — this
+			// is a property of how `top` was found, not an assumption.
+			top := int32(-1)
+		scanTop:
+			for y := int32(0); y < canvasH; y++ {
+				for x := int32(0); x < canvasW; x++ {
+					off := (y*canvasW + x) * 4
+					b, g, r := exact[off], exact[off+1], exact[off+2]
+					if r != 255 || g != 255 || b != 255 {
+						top = y
+						break scanTop
+					}
+				}
+			}
+			if top <= 0 {
+				t.Fatalf("precondition failed: the device-exact render has no blank margin above its own glyph (top=%d) — this pct/text pair does not exercise the mismatch, pick another one rather than weaken the assertion below", top)
+			}
+
+			// blended counts pixels that are neither pure white nor pure black —
+			// on a pure black-on-white render that is only possible where a
+			// filtered copy interpolated across a transparency/ink boundary.
+			blended := func(pix []byte) int {
+				n := 0
+				for y := int32(0); y < top; y++ {
+					for x := int32(0); x < canvasW; x++ {
+						off := (y*canvasW + x) * 4
+						b, g, r := pix[off], pix[off+1], pix[off+2]
+						if r > 0 && r < 255 && r == g && g == b {
+							n++
+						}
+					}
+				}
+				return n
+			}
+
+			if n := blended(exact); n != 0 {
+				t.Errorf("the device-exact render has %d blended pixel(s) above its own glyph's first ink row (row<%d) — the harness's own precondition is broken", n, top)
+			}
+			if n := blended(lied); n == 0 {
+				t.Errorf("at %d%% the OLD (blitLabelScaled) render shows zero blended pixels above the device-exact glyph's own first ink row (row<%d) — this pct/text pair no longer reproduces the src/dst rounding mismatch; this is the KNOWN-BUGGY reference path, so a zero reading here means the test fixture needs revisiting, not that anything got fixed", pct, top)
+			}
+		})
+	}
+}
+
+// TestLabelAllocFreeAtFractionalScale covers labels at a fractional UI scale: the
+// whole-screen 0-alloc fixtures run at 100%, where blitLabelExact never runs.
+func TestLabelAllocFreeAtFractionalScale(t *testing.T) {
+	a := scaleTestApp(t)
+	c := a.ctx
+	c.SetUIScale(115) // fractional: exercises blitLabelExact, not the 100% fast path
+
+	// A clip is armed for part of the run so the reassert-the-clip branch inside
+	// blitLabelExact is measured too, not just the no-clip path.
+	draw := func() {
+		c.Label(4, 4, "Fit to screen", ColText)
+		cp := c.PushClip(sdl.Rect{X: 0, Y: 0, W: 200, H: 60})
+		c.Label(4, 20, "Custom:", ColText)
+		c.PopClip(cp)
+	}
+	// Warm the label cache/atlas before measuring: only the STEADY STATE (cache
+	// hit, texture already resident) is the render-loop's contract; the first
+	// rasterization is a one-shot cost every AllocsPerRun-gated draw in this
+	// package already excludes the same way.
+	draw()
+	if n := testing.AllocsPerRun(200, draw); n != 0 {
+		t.Errorf("Ctx.Label allocates %.1f/op at a fractional UI scale (115%%) once its label cache is warm — blitLabelExact's SetScale/SetClipRect bracket must stay allocation-free like devFieldValue/MessageRaster.draw/Badge.Draw already are", n)
+	}
+}
+
+// BenchmarkLabelAtFractionalScale is the wall-clock half of the perf gate the
+// alloc test above cannot show: blitLabelExact adds two SetScale and up to two
+// SetClipRect cgo calls per label versus the pre-fix single Ren.Copy, and
+// blitLabel runs per-widget-per-frame. Run with
+// `go test -run=NONE "-bench=BenchmarkLabelAtFractionalScale" -benchmem` and
+// compare against BenchmarkLabelAtIdentityScale, which must stay on the
+// untouched 100% fast path (nothing added there).
+func BenchmarkLabelAtFractionalScale(b *testing.B) {
+	ren, cleanup := newCaptureHarness(b)
+	defer cleanup()
+	c, err := NewCtx(ren, nil)
+	if err != nil {
+		b.Fatalf("NewCtx: %v", err)
+	}
+	defer c.Destroy()
+	c.SetUIScale(115)
+	c.Label(4, 4, "Fit to screen", ColText) // prime the cache/atlas
+
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		c.Label(4, 4, "Fit to screen", ColText)
+	}
+}
+
+// BenchmarkLabelAtIdentityScale is BenchmarkLabelAtFractionalScale's control:
+// uiDeviceExactAt is false at 100% by construction, so this must show no added
+// cost from the fix — the whole point of keeping the identity-scale short
+// circuit.
+func BenchmarkLabelAtIdentityScale(b *testing.B) {
+	ren, cleanup := newCaptureHarness(b)
+	defer cleanup()
+	c, err := NewCtx(ren, nil)
+	if err != nil {
+		b.Fatalf("NewCtx: %v", err)
+	}
+	defer c.Destroy()
+	c.Label(4, 4, "Fit to screen", ColText) // prime the cache/atlas
+
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		c.Label(4, 4, "Fit to screen", ColText)
+	}
+}
+
+// TestTextDevScaleRerastersLabels: a new device scale drops the labels and width memos rasterized at the old one, or
+// every glyph on screen would be the old raster stretched.
+func TestTextDevScaleRerastersLabels(t *testing.T) {
+	const stepped = 105
+	ren, cleanup := newCaptureHarness(t)
+	defer cleanup()
+	c, err := NewCtx(ren, nil)
+	if err != nil {
+		t.Skipf("kit unavailable: %v", err)
+	}
+	defer c.Destroy()
+	const probe = "The witness may step down."
+	if _, ok := c.textTexture(probe, ColText, c.font); !ok {
+		t.Fatal("could not cache a probe label at 100%")
+	}
+	c.widthCache[probe] = c.TextWidth(probe)
+	c.SetTextDevScale(stepped)
+	if _, ok := c.textCache[textKey{text: probe, color: ColText, font: c.font}]; ok {
+		t.Error("the 100% label texture survived the scale step — it would be stretched, not re-rasterized")
+	}
+	if _, ok := c.widthCache[probe]; ok {
+		t.Error("the 100% width memo survived the scale step — layout would measure the old face")
+	}
+}

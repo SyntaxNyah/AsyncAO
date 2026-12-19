@@ -44,16 +44,16 @@ func TestBanBoxNonBlocking(t *testing.T) {
 		t.Error("the ban/kick box must NOT be a blocking modal — the courtroom stays live behind it")
 	}
 	r := a.banBoxRect(w, h)
-	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
+	pointAt(a.ctx, r.X+5, r.Y+5)
 	if !a.boxFencesPointer(w, h) {
 		t.Error("cursor over the ban box must fence the courtroom (clicks can't leak through)")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = r.X+r.W+50, r.Y+r.H+50
+	pointAt(a.ctx, r.X+r.W+50, r.Y+r.H+50)
 	if a.boxFencesPointer(w, h) {
 		t.Error("cursor clear of the ban box must NOT fence — the courtroom stays live")
 	}
 	a.activeScreen().banBoxKind = 0
-	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
+	pointAt(a.ctx, r.X+5, r.Y+5)
 	if a.boxFencesPointer(w, h) {
 		t.Error("a closed ban box must never fence")
 	}
@@ -79,7 +79,7 @@ func TestBanBoxHidesDashboard(t *testing.T) {
 	if PointIn(mx, my, br) {
 		t.Skip("ban box overlaps the probed dashboard corner on this geometry; fence test is ambiguous")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = mx, my
+	pointAt(a.ctx, mx, my)
 	if a.boxFencesPointer(w, h) {
 		t.Error("the dashboard is hidden while its ban box is open — its rect must not fence")
 	}

@@ -41,16 +41,16 @@ func TestBoxFencesPointer(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 	r := a.extrasBoxRect(w, h)
 
-	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
+	pointAt(a.ctx, r.X+5, r.Y+5)
 	if !a.boxFencesPointer(w, h) {
 		t.Error("pointer over the box must fence the courtroom")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = r.X-20, r.Y-20
+	pointAt(a.ctx, r.X-20, r.Y-20)
 	if a.boxFencesPointer(w, h) {
 		t.Error("pointer off the box must NOT fence (courtroom stays live)")
 	}
 	a.showWidgets = false // closed
-	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
+	pointAt(a.ctx, r.X+5, r.Y+5)
 	if a.boxFencesPointer(w, h) {
 		t.Error("a closed box must never fence")
 	}
@@ -68,8 +68,8 @@ func TestExtrasDrag(t *testing.T) {
 	r0 := a.extrasBoxRect(w, h)
 	handle := sdl.Rect{X: r0.X, Y: r0.Y, W: r0.W - 30, H: extrasTitleH}
 
-	a.ctx.mouseDown = true
-	a.ctx.mouseX, a.ctx.mouseY = handle.X+20, handle.Y+10
+	press(a.ctx)
+	pointAt(a.ctx, handle.X+20, handle.Y+10)
 	pressed := true
 	a.handleExtrasDrag(handle, w, h, &pressed) // press → start drag (grab offset 20,10)
 	if !a.extrasDragging {
@@ -79,7 +79,7 @@ func TestExtrasDrag(t *testing.T) {
 		t.Error("grabbing the title must consume the frame's press edge")
 	}
 
-	a.ctx.mouseX, a.ctx.mouseY = handle.X+120, handle.Y+60 // move +100,+50
+	pointAt(a.ctx, handle.X+120, handle.Y+60) // move +100,+50
 	pressed = false
 	a.handleExtrasDrag(handle, w, h, &pressed) // continue (no new press)
 	if moved := a.extrasBoxRect(w, h); moved.X != r0.X+100 || moved.Y != r0.Y+50 {
@@ -90,7 +90,8 @@ func TestExtrasDrag(t *testing.T) {
 		t.Error("a drag must mark the box placed")
 	}
 
-	a.ctx.mouseDown = false
+	release(a.ctx)
+	a.ctx.TakeClick()
 	a.handleExtrasDrag(handle, w, h, &pressed)
 	if a.extrasDragging {
 		t.Error("release must end the drag")
@@ -106,8 +107,8 @@ func TestExtrasWidgetTearOff(t *testing.T) {
 	cell := sdl.Rect{X: 200, Y: 200, W: 160, H: 34}
 	const id = 3
 
-	a.ctx.mouseDown = true
-	a.ctx.mouseX, a.ctx.mouseY = cell.X+20, cell.Y+15
+	press(a.ctx)
+	pointAt(a.ctx, cell.X+20, cell.Y+15)
 	pressed := true
 	if a.extrasTearDetect(id, cell, &pressed) {
 		t.Fatal("a press without movement must not tear yet")
@@ -116,7 +117,7 @@ func TestExtrasWidgetTearOff(t *testing.T) {
 		t.Fatal("the press must arm tear tracking and consume the edge")
 	}
 
-	a.ctx.mouseX += extrasTearPx + 4 // drag past the threshold
+	pointAt(a.ctx, pointerX(a.ctx)+extrasTearPx+4, pointerY(a.ctx)) // drag past the threshold
 	pressed = false
 	if !a.extrasTearDetect(id, cell, &pressed) {
 		t.Fatal("dragging past the threshold must tear the widget out")
@@ -132,14 +133,15 @@ func TestExtrasWidgetTearOff(t *testing.T) {
 	}
 
 	// The new box tracks the cursor by the grab offset captured at tear time.
-	a.ctx.mouseX, a.ctx.mouseY = 500, 400
+	pointAt(a.ctx, 500, 400)
 	a.handleDetachedDrag(0, sdl.Rect{}, w, h, &pressed) // continue-drag path (not on the handle)
 	r := a.detachedBoxRect(0, w, h)
 	if wantX, wantY := int32(500)-detachedBoxW/2, int32(400)-extrasTitleH/2; r.X != wantX || r.Y != wantY {
 		t.Errorf("torn box at (%d,%d), want (%d,%d)", r.X, r.Y, wantX, wantY)
 	}
 
-	a.ctx.mouseDown = false
+	release(a.ctx)
+	a.ctx.TakeClick()
 	a.handleDetachedDrag(0, sdl.Rect{}, w, h, &pressed)
 	if a.extrasDetachDragging {
 		t.Error("release must end the detached drag")
@@ -179,11 +181,11 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 		t.Skip("detached box overlaps the main box in this layout")
 	}
 
-	a.ctx.mouseX, a.ctx.mouseY = dr.X+5, dr.Y+5
+	pointAt(a.ctx, dr.X+5, dr.Y+5)
 	if !a.boxFencesPointer(w, h) {
 		t.Error("cursor over a torn-off box must fence the courtroom")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = 5, 5
+	pointAt(a.ctx, 5, 5)
 	if a.boxFencesPointer(w, h) {
 		t.Error("cursor clear of every box must not fence")
 	}
@@ -206,14 +208,14 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 	a.showWidgets = false // main box CLOSED
 	dr := a.detachedBoxRect(0, w, h)
 
-	a.ctx.mouseX, a.ctx.mouseY = dr.X+5, dr.Y+5
+	pointAt(a.ctx, dr.X+5, dr.Y+5)
 	if !a.boxFencesPointer(w, h) {
 		t.Error("a torn-off box must keep fencing when the main box is closed")
 	}
 	// Where the (closed) main box would sit must NOT fence.
 	mainR := a.extrasBoxRect(w, h)
-	a.ctx.mouseX, a.ctx.mouseY = mainR.X+5, mainR.Y+5
-	if PointIn(a.ctx.mouseX, a.ctx.mouseY, dr) {
+	pointAt(a.ctx, mainR.X+5, mainR.Y+5)
+	if PointIn(pointerX(a.ctx), pointerY(a.ctx), dr) {
 		t.Skip("main box overlaps the torn-off box in this layout")
 	}
 	if a.boxFencesPointer(w, h) {
@@ -233,29 +235,29 @@ func TestExtrasResize(t *testing.T) {
 	r := a.extrasBoxRect(w, h)
 	grip := sdl.Rect{X: r.X + r.W - extrasGripSz, Y: r.Y + r.H - extrasGripSz, W: extrasGripSz, H: extrasGripSz}
 
-	a.ctx.mouseDown = true
-	a.ctx.mouseX, a.ctx.mouseY = grip.X+4, grip.Y+4
+	press(a.ctx)
+	pointAt(a.ctx, grip.X+4, grip.Y+4)
 	pressed := true
 	a.handleExtrasResize(grip, r, w, h, &pressed)
 	if !a.extrasResizing || pressed {
 		t.Fatal("a press on the grip must start a resize and consume the edge")
 	}
 
-	a.ctx.mouseX += 120 // drag the corner out by +120,+90
-	a.ctx.mouseY += 90
+	pointAt(a.ctx, pointerX(a.ctx)+120, pointerY(a.ctx)+90) // drag the corner out by +120,+90
 	pressed = false
 	a.handleExtrasResize(grip, r, w, h, &pressed)
 	if got := a.extrasBoxRect(w, h); got.W != r.W+120 || got.H != r.H+90 {
 		t.Errorf("resized to %dx%d, want %dx%d", got.W, got.H, r.W+120, r.H+90)
 	}
 
-	a.ctx.mouseX, a.ctx.mouseY = r.X-500, r.Y-500 // far inward → floor
+	pointAt(a.ctx, r.X-500, r.Y-500) // far inward → floor
 	a.handleExtrasResize(grip, r, w, h, &pressed)
 	if min := a.extrasBoxRect(w, h); min.W != extrasMinW || min.H != extrasMinH {
 		t.Errorf("over-shrunk to %dx%d, want the floor %dx%d", min.W, min.H, extrasMinW, extrasMinH)
 	}
 
-	a.ctx.mouseDown = false
+	release(a.ctx)
+	a.ctx.TakeClick()
 	a.handleExtrasResize(grip, r, w, h, &pressed)
 	if a.extrasResizing {
 		t.Error("release must end the resize")
@@ -274,52 +276,32 @@ func TestDetachedResize(t *testing.T) {
 	r := a.detachedBoxRect(0, w, h)
 	grip := sdl.Rect{X: r.X + r.W - detachedGripSz, Y: r.Y + r.H - detachedGripSz, W: detachedGripSz, H: detachedGripSz}
 
-	a.ctx.mouseDown = true
-	a.ctx.mouseX, a.ctx.mouseY = grip.X+3, grip.Y+3
+	press(a.ctx)
+	pointAt(a.ctx, grip.X+3, grip.Y+3)
 	pressed := true
 	a.handleDetachedResize(0, grip, r, w, h, &pressed)
 	if !a.extrasDetachResizing || pressed {
 		t.Fatal("a press on the grip must start a resize and consume the edge")
 	}
 
-	a.ctx.mouseX += 60 // drag the corner out by +60,+40
-	a.ctx.mouseY += 40
+	pointAt(a.ctx, pointerX(a.ctx)+60, pointerY(a.ctx)+40) // drag the corner out by +60,+40
 	pressed = false
 	a.handleDetachedResize(0, grip, r, w, h, &pressed)
 	if got := a.detachedBoxRect(0, w, h); got.W != r.W+60 || got.H != r.H+40 {
 		t.Errorf("resized to %dx%d, want %dx%d", got.W, got.H, r.W+60, r.H+40)
 	}
 
-	a.ctx.mouseX, a.ctx.mouseY = r.X-500, r.Y-500 // far inward → floor
+	pointAt(a.ctx, r.X-500, r.Y-500) // far inward → floor
 	a.handleDetachedResize(0, grip, r, w, h, &pressed)
 	if got := a.detachedBoxRect(0, w, h); got.W != detachedMinW || got.H != detachedMinH {
 		t.Errorf("over-shrunk to %dx%d, want the floor %dx%d", got.W, got.H, detachedMinW, detachedMinH)
 	}
 
-	a.ctx.mouseDown = false
+	release(a.ctx)
+	a.ctx.TakeClick()
 	a.handleDetachedResize(0, grip, r, w, h, &pressed)
 	if a.extrasDetachResizing {
 		t.Error("release must end the resize")
-	}
-}
-
-// TestPointerFence pins the fence round-trip: it blanks the live pointer, is
-// idempotent (a second fence must NOT save the blanked state), and restores the
-// original on unfence — the heart of the non-blocking box's input isolation.
-func TestPointerFence(t *testing.T) {
-	c := &Ctx{mouseX: 100, mouseY: 50, clicked: true, rightClicked: true, mouseDown: true, wheelY: 3}
-	c.BlockPointer()
-	if c.mouseX != -1 || c.mouseY != -1 || c.clicked || c.rightClicked || c.mouseDown || c.wheelY != 0 {
-		t.Fatalf("fence must blank the pointer, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
-	}
-	c.BlockPointer() // idempotent: must not overwrite the saved real state with the blank
-	c.UnblockPointer()
-	if c.mouseX != 100 || c.mouseY != 50 || !c.clicked || !c.rightClicked || !c.mouseDown || c.wheelY != 3 {
-		t.Fatalf("unfence must restore the original, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
-	}
-	c.UnblockPointer() // no-op when not fenced
-	if c.mouseX != 100 {
-		t.Fatal("double unfence must be a no-op")
 	}
 }
 

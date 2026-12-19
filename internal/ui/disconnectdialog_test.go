@@ -297,7 +297,7 @@ func TestTabBarInertUnderDialog(t *testing.T) {
 	a.tabs = append(a.tabs, &courtTab{state: &sessionState{serverName: "Other", serverKey: "ws://other"}})
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 	before := a.activeTab
-	a.ctx.mouseDown = true // a press this frame, as a chip click would present
+	press(a.ctx) // a press this frame, as a chip click would present
 	a.handleTabBar(1000, 40)
 	if a.activeTab != before {
 		t.Errorf("the strip must be inert under the dialog (active tab changed %d→%d)", before, a.activeTab)

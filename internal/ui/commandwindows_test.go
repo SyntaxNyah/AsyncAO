@@ -207,7 +207,8 @@ func TestPickCommandForQuickButton(t *testing.T) {
 	}
 	toolFrame(a, toolQuick, -1, -1, false)
 	a.ctx.BeginFrame(0)
-	a.ctx.focusID, a.ctx.enter = commandLabelID, true
+	a.ctx.Focus(commandLabelID)
+	keyDown(a.ctx, sdl.K_RETURN, 0)
 	a.drawQuickCommands(toolKinds[toolQuick].w, toolKinds[toolQuick].h)
 	macros := a.d.Prefs.Load().Macros()
 	if len(macros) != 1 || macros[0].Lines[0] != "/about" || quick.isPicking || len(sent) != 0 {
@@ -240,7 +241,8 @@ func TestQuickCommandsWithTheKeyboard(t *testing.T) {
 	a.activeScreen().cmdQuick.search = "a"
 	press := func(key sdl.Keycode) {
 		widgetFrame(a.ctx, -1, -1, false)
-		a.ctx.focusID, a.ctx.keyPressed = commandSearchID, key
+		a.ctx.Focus(commandSearchID)
+		keyDown(a.ctx, key, 0)
 		a.drawQuickCommands(toolKinds[toolQuick].w, toolKinds[toolQuick].h)
 	}
 	press(sdl.K_DOWN)

@@ -91,7 +91,7 @@ func TestRosterMenuFence(t *testing.T) {
 	}
 
 	a.rosterMenuFence(c)
-	if !c.modalOn {
+	if !c.Modal() {
 		t.Fatal("open menu must hold the modal fence")
 	}
 
@@ -100,7 +100,7 @@ func TestRosterMenuFence(t *testing.T) {
 	if a.activeScreen().rosterMenuOpen {
 		t.Fatal("a tab switch must force-close the menu")
 	}
-	if c.modalOn {
+	if c.Modal() {
 		t.Fatal("the forced close must release the fence")
 	}
 
@@ -109,12 +109,12 @@ func TestRosterMenuFence(t *testing.T) {
 	a.activeScreen().rosterMenuTab = 0
 	a.activeScreen().rosterMenuOpen = true
 	a.rosterMenuFence(c)
-	if !c.modalOn {
+	if !c.Modal() {
 		t.Fatal("re-open must re-hold the fence")
 	}
 	a.screen = ScreenLobby
 	a.rosterMenuFence(c)
-	if a.activeScreen().rosterMenuOpen || c.modalOn {
+	if a.activeScreen().rosterMenuOpen || c.Modal() {
 		t.Fatal("leaving the courtroom must close the menu and release the fence")
 	}
 }

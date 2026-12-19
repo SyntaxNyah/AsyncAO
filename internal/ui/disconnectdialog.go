@@ -196,7 +196,7 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 	if hiddenUntil.IsZero() {
 		// Flash only for a drop we're showing now, using the same FlashWindow idiom as modcalls and callwords;
 		// FLASH_UNTIL_FOCUSED keeps the taskbar icon flashing until the user returns.
-		a.ctx.FlashWindow()
+		a.flash()
 	}
 }
 

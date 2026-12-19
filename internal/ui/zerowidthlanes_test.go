@@ -25,13 +25,9 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/image/font/gofont/goregular"
-	"golang.org/x/image/font/sfnt"
-
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
-	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 // codecRunes is every rune the real encoder emits, gathered by running
@@ -223,34 +219,19 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 	}
 }
 
-// TestIsInvisibleRuneCoversTheWholeZeroWidthCodec is the drift catcher behind the font
-// fix, and the one gate that spans the two packages.
-//
-// pickFont may ignore a rune the face lacks ONLY when isInvisibleRune says it draws
-// nothing. The codec picks its runes for a different reason — that they pass an
-// arbitrary AO server — so the two sets are maintained independently and nothing but
-// this test makes them agree. If the codec grows a ninth symbol outside
-// isInvisibleRune's ranges, one style-change message silently walks a whole log row
-// onto a stray font again, and no other test in the tree would notice.
-func TestIsInvisibleRuneCoversTheWholeZeroWidthCodec(t *testing.T) {
+// TestTheZeroWidthCodecNeverMovesTheChatFace spans the two packages: the codec picks its runes because they pass an AO
+// server, the kit draws them as nothing, and only this test makes the two sets agree. A codec rune the kit counts as
+// visible would drag a style-change message off the chat face onto a stray font.
+func TestTheZeroWidthCodecNeverMovesTheChatFace(t *testing.T) {
+	c := drawnCtx(t, nil)
+	c.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // a chain face first, the embedded one after
+	plain := c.ChatFontFor(DefaultScalePct, "abc")
+	keepsFace := func(text string) bool { return c.ChatFontFor(DefaultScalePct, text) == plain }
 	for _, r := range codecRunes(t) {
-		if !isInvisibleRune(r) {
-			t.Errorf("codec rune U+%04X is not in isInvisibleRune — a message carrying it will drag the font pick off the primary face", r)
+		if !keepsFace("abc" + string(r)) {
+			t.Errorf("codec rune U+%04X moves the chat face", r)
 		}
 	}
-
-	// And the end the predicate is a means to: a line carrying a REAL marker still picks
-	// the primary face. isInvisibleRune's coverage becomes an observed consequence here
-	// rather than a restated one, which is the difference between driving the fix and
-	// mirroring it.
-	primary, mid, last := &ttf.Font{}, &ttf.Font{}, &ttf.Font{}
-	fonts := []*ttf.Font{primary, mid, last}
-	emb := parseCover(goregular.TTF)
-	if emb == nil {
-		t.Fatal("parseCover(goregular) returned nil — sfnt can't read the embedded font")
-	}
-	cover := []*sfnt.Font{emb, nil, nil}
-	var buf sfnt.Buffer
 	for _, s := range []scene.SpriteStyle{
 		{Tint: true, R: 200, G: 40, B: 40, Opacity: 60, Rotation: 12},
 		{Glow: true, Grayscale: true, Brightness: 40, Scale: 150},
@@ -258,96 +239,10 @@ func TestIsInvisibleRuneCoversTheWholeZeroWidthCodec(t *testing.T) {
 	} {
 		marker := courtroom.EncodeStyleMarker(s)
 		if marker == "" {
-			t.Fatal("EncodeMarker returned nothing for an active style — nothing would be under test")
+			t.Fatal("EncodeStyleMarker returned nothing for an active style — nothing would be under test")
 		}
-		if got, _ := pickFont(fonts, cover, &buf, "abc"+marker); got != primary {
-			t.Errorf("a marked line walked off the primary face — the funky-fonts bug is back for style %+v", s)
+		if !keepsFace("abc" + marker) {
+			t.Errorf("a marked line walked off the chat face — the funky-fonts bug is back for style %+v", s)
 		}
-	}
-}
-
-// TestPickFontKeepsThePrimaryFace pins the production picker's rule: the set's first
-// face draws every line, whatever the line holds; the glyphs it lacks come from the
-// later faces, run by run. A zero-width style marker, a rune no face has, or a rune
-// only a later face has never moves the line to another family. The covered flag
-// reports whether the first face alone has every rune, invisible ones included: the
-// raster gate reads it to send mixed text to the per-run raster.
-//
-// Hermetic: pickFont only compares and returns the font pointers, never dereferences
-// them, so empty sentinels stand in for real faces and this runs with no SDL at all.
-func TestPickFontKeepsThePrimaryFace(t *testing.T) {
-	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Tint: true, R: 10, G: 20, B: 30})
-	if marker == "" {
-		t.Fatal("EncodeMarker returned nothing for an active style — nothing would be under test")
-	}
-
-	primary, middle, last := &ttf.Font{}, &ttf.Font{}, &ttf.Font{}
-	fonts := []*ttf.Font{primary, middle, last}
-	emb := parseCover(goregular.TTF)
-	if emb == nil {
-		t.Fatal("parseCover(goregular) returned nil — sfnt can't read the embedded font")
-	}
-	var buf sfnt.Buffer
-
-	const tifinaghYath = "ⵜ" // a VISIBLE rune the embedded face genuinely lacks
-
-	// Ground truth the cases rest on: the embedded face covers 'a', covers NONE of the
-	// codec runes, and does NOT cover the tifinagh.
-	if !coverHasRune(emb, &buf, 'a') {
-		t.Fatal("the embedded face does not cover 'a' — the fixture is broken")
-	}
-	for _, r := range codecRunes(t) {
-		if coverHasRune(emb, &buf, r) {
-			t.Fatalf("the embedded face covers codec rune U+%04X — this test would pass for the wrong reason", r)
-		}
-	}
-	if coverHasRune(emb, &buf, []rune(tifinaghYath)[0]) {
-		t.Fatal("the embedded face covers U+2D5C — the uncovered cases below would be covered")
-	}
-
-	primaryOnly := []*sfnt.Font{emb, nil, nil}
-	laterOnly := []*sfnt.Font{nil, emb, nil} // only a fallback face has Latin
-	cases := []struct {
-		name        string
-		cover       []*sfnt.Font
-		text        string
-		wantCovered bool
-	}{
-		{"plain latin", primaryOnly, "abc", true},
-		{"latin plus a style marker", primaryOnly, "abc" + marker, false},
-		{"a marker on its own", primaryOnly, marker, false},
-		{"a rune no face has", primaryOnly, tifinaghYath, false},
-		{"an uncovered rune among covered ones", primaryOnly, "abc" + tifinaghYath + marker, false},
-		{"runes only a fallback face has", laterOnly, "abc", false},
-	}
-	for _, tc := range cases {
-		got, covered := pickFont(fonts, tc.cover, &buf, tc.text)
-		if got != primary {
-			t.Errorf("%s: pickFont moved the line off the primary face", tc.name)
-		}
-		if covered != tc.wantCovered {
-			t.Errorf("%s: covered = %v, want %v — the raster gate reads this flag", tc.name, covered, tc.wantCovered)
-		}
-	}
-
-	// pickFont may not allocate. Production reaches it only on a pickIn memo MISS — a
-	// string this client has not drawn before at this (set, scale) — so this is not a
-	// per-frame cost; it is the cost of every FIRST sighting of a line, which for a
-	// busy log is every line. The reused sfnt buffer is what makes zero possible.
-	//
-	// Both outcomes are measured: a covered line scans every rune, an uncovered one
-	// returns at the first rune the first face lacks.
-	//
-	// Measured through allocsPerFrame, not a bare AllocsPerRun window: that window
-	// counts the WHOLE process, so a background burst under two concurrent
-	// `go test ./internal/ui` runs read 92/op here (2026-10-20) with no per-call
-	// allocation present. A real per-call allocation is in every window, so the
-	// retry cannot hide one.
-	marked := "abc" + marker // concatenated OUTSIDE the measured closure
-	if n := allocsPerFrame(50, 0, func() { pickFont(fonts, primaryOnly, &buf, "abc") }); n != 0 {
-		t.Errorf("pickFont allocated %v times per call on a covered line", n)
-	}
-	if n := allocsPerFrame(50, 0, func() { pickFont(fonts, primaryOnly, &buf, marked) }); n != 0 {
-		t.Errorf("pickFont allocated %v times per call on an uncovered line", n)
 	}
 }

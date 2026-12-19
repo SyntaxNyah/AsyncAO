@@ -115,7 +115,7 @@ func TestStarClickWhileDrawing(t *testing.T) {
 		t.Error("the click on the star also opened the server")
 	}
 
-	a.ctx.clicked = false
+	a.ctx.TakeClick()
 	pressServer(t, a, serverStar, "Beta")
 	wantServers(t, a, "Friend", "Beta", "Alpha", "Gamma")
 }
@@ -144,8 +144,9 @@ func TestServerSearch(t *testing.T) {
 func TestServerKeys(t *testing.T) {
 	a, cleanup := stageServerList(t, "Home", "Friend")
 	defer cleanup()
+	var mods uint16 // the modifiers held with each press
 	press := func(key sdl.Keycode) {
-		a.ctx.keyPressed = key
+		keyDown(a.ctx, key, mods)
 		a.handleServerKeys()
 		a.layOutServers(testListW, false)
 	}
@@ -167,15 +168,15 @@ func TestServerKeys(t *testing.T) {
 	}
 
 	a.lobby.mark("ws://friend.home:1")
-	a.ctx.altHeld = true
+	mods = sdl.KMOD_ALT
 	press(sdl.K_UP)
-	a.ctx.altHeld = false
+	mods = 0
 	wantServers(t, a, "Friend", "Home", "Alpha", "Beta", "Gamma")
 
-	a.ctx.typed = "b"
+	typeText(a.ctx, "b")
 	a.handleServerKeys()
-	if a.lobby.search != "b" || a.ctx.focusID != serverSearchID {
-		t.Errorf("typing did not search: search %q, field %q", a.lobby.search, a.ctx.focusID)
+	if a.lobby.search != "b" || a.ctx.Focused() != serverSearchID {
+		t.Errorf("typing did not search: search %q, field %q", a.lobby.search, a.ctx.Focused())
 	}
 }
 
@@ -184,15 +185,17 @@ func TestDragSavedServer(t *testing.T) {
 	defer cleanup()
 	drawServers(a)
 	c := a.ctx
-	c.mouseX = serverColumnsFor(serverPadWide, testListW-2*serverPadWide, false).name.x
+	pointAt(c, serverColumnsFor(serverPadWide, testListW-2*serverPadWide, false).name.x, pointerY(c))
 	drag := func(from, to string) {
 		fromY, toY := rowMiddle(t, a, from), rowMiddle(t, a, to)
-		c.mouseY, c.mouseDown, c.prevMouseDown = fromY, true, false
+		x := pointerX(c)
+		c.BeginFrame(frameHarnessDt) // the button was up last frame, so this press is its edge
+		pressAt(c, x, fromY)
 		drawServers(a)
-		c.prevMouseDown = true
-		c.mouseY = fromY + (toY-fromY)/2
+		c.BeginFrame(frameHarnessDt) // held since last frame
+		pointAt(c, x, fromY+(toY-fromY)/2)
 		drawServers(a)
-		c.mouseY = toY + (toY-fromY)/8
+		pointAt(c, x, toY+(toY-fromY)/8)
 		drawServers(a)
 		drawServers(a)
 	}
@@ -201,7 +204,8 @@ func TestDragSavedServer(t *testing.T) {
 	if got := a.d.Prefs.Load().Favorites[0].Name; got != "One" {
 		t.Errorf("the order was saved before the mouse was let go: %s is first", got)
 	}
-	c.mouseDown = false
+	release(c)
+	c.TakeClick()
 	drawServers(a)
 	if got := a.d.Prefs.Load().Favorites[2].Name; got != "One" {
 		t.Errorf("after the drag %s is last, want One", got)
@@ -213,7 +217,8 @@ func TestDragSavedServer(t *testing.T) {
 		t.Error("Escape did not stop the drag")
 	}
 	wantServers(t, a, "Two", "Three", "One", "Alpha", "Beta", "Gamma")
-	c.mouseDown = false
+	release(c)
+	c.TakeClick()
 	drawServers(a)
 	wantServers(t, a, "Two", "Three", "One", "Alpha", "Beta", "Gamma")
 }
@@ -297,7 +302,7 @@ func TestAddressShareHalvesPress(t *testing.T) {
 	half := splitAddressShare(serverPlace{box: box, cols: serverColumnsFor(serverPadWide, box.W, false)}, true)
 	midY := box.Y + box.H/2
 	click := func(x int32) {
-		a.ctx.clicked = false
+		a.ctx.TakeClick()
 		drawServers(a)
 		clickAt(a.ctx, x, midY)
 		drawServers(a)
@@ -407,7 +412,7 @@ func TestEscapeInServerList(t *testing.T) {
 	a, cleanup := stageServerList(t, "Home")
 	defer cleanup()
 	a.lobby.isOpen = true
-	a.ctx.focusID = serverSearchID
+	a.ctx.Focus(serverSearchID)
 	a.setSearch("alp")
 	a.connErr = "refused"
 	for _, part := range []struct {

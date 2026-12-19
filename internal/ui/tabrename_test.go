@@ -19,7 +19,7 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	a.tabs[0].state = s
 
 	a.openTabRename(0)
-	if a.tabRename != tab || a.ctx.focusID != tabRenameFieldID {
+	if a.tabRename != tab || a.ctx.Focused() != tabRenameFieldID {
 		t.Fatal("rename modal did not open focused on the tab")
 	}
 	if a.tabRenameInput != "" {
@@ -33,7 +33,7 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	if got := a.tabChipLabel(0); got != "Main Case · Phoenix · Lobby" {
 		t.Errorf("renamed chip = %q, want custom name then character and area", got)
 	}
-	if a.tabRename != nil || a.ctx.focusID == tabRenameFieldID {
+	if a.tabRename != nil || a.ctx.Focused() == tabRenameFieldID {
 		t.Error("confirming must close the modal and release its field")
 	}
 
@@ -75,7 +75,7 @@ func TestTabRenameEscClosesModal(t *testing.T) {
 	if !a.closeTopOverlay() {
 		t.Fatal("Esc must close the rename modal")
 	}
-	if a.tabRename != nil || a.ctx.focusID == tabRenameFieldID {
+	if a.tabRename != nil || a.ctx.Focused() == tabRenameFieldID {
 		t.Error("Esc must clear the rename modal and its focus")
 	}
 }

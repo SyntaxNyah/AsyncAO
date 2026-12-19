@@ -173,7 +173,7 @@ func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.hkCapture = hotkeyToggleToolbox
 	a.hkCache = a.hotkeyCheatEntries()
-	a.ctx.keyPressed = sdl.K_F9
+	keyDown(a.ctx, sdl.K_F9, 0)
 
 	a.consumeHotkeyCapture()
 
@@ -183,7 +183,7 @@ func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 	if got := a.hotkeyFor(hotkeyToggleToolbox); got != "f9" {
 		t.Errorf("bound key = %q, want f9", got)
 	}
-	if a.ctx.keyPressed != 0 {
+	if a.ctx.Key() != 0 {
 		t.Error("the captured key was not consumed; it would also fire whatever else it is bound to")
 	}
 	if a.hkCache != nil {
@@ -193,7 +193,7 @@ func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 	// Esc cancels without binding anything.
 	a.hkCapture = hotkeyToggleMenuBar
 	before := a.hotkeyFor(hotkeyToggleMenuBar)
-	a.ctx.keyPressed = sdl.K_ESCAPE
+	keyDown(a.ctx, sdl.K_ESCAPE, 0)
 	a.consumeHotkeyCapture()
 	if a.hkCapture != "" {
 		t.Error("Esc did not disarm the capture")

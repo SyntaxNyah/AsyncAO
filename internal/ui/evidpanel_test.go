@@ -20,16 +20,16 @@ func TestEvidencePanelNonBlocking(t *testing.T) {
 		t.Error("evidence open must NOT be a blocking modal — chat stays live (#5)")
 	}
 	r := a.evidPanelRect(w, h)
-	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
+	pointAt(a.ctx, r.X+5, r.Y+5)
 	if !a.boxFencesPointer(w, h) {
 		t.Error("cursor over the evidence panel must fence the courtroom (clicks can't leak)")
 	}
-	a.ctx.mouseX, a.ctx.mouseY = r.X+r.W+50, r.Y+r.H+50
+	pointAt(a.ctx, r.X+r.W+50, r.Y+r.H+50)
 	if a.boxFencesPointer(w, h) {
 		t.Error("cursor clear of the evidence panel must NOT fence — the courtroom stays live")
 	}
 	a.activeScreen().showEvid = false
-	a.ctx.mouseX, a.ctx.mouseY = r.X+5, r.Y+5
+	pointAt(a.ctx, r.X+5, r.Y+5)
 	if a.boxFencesPointer(w, h) {
 		t.Error("a closed evidence panel must never fence")
 	}

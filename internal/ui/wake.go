@@ -19,6 +19,7 @@ var (
 // EnsureWakeEvent registers the user event type once, on the render thread after sdl.Init. If registration fails
 // PushWake is a no-op and the loop's timeout still bounds staleness.
 func EnsureWakeEvent() {
+	wakePending.Store(false) // a freshly started event queue holds no wake
 	if wakeEventType.Load() != 0 {
 		return
 	}

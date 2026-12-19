@@ -153,23 +153,22 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 				t.Fatal("fixture: the modal is not open, so nothing is being tested")
 			}
 
-			a.ctx.PurgeTextCache()
-			a.drawCourtroom(w, h)
-			if !a.themeLay.valid {
-				t.Fatal("fixture: the courtroom did not take the THEMED branch")
-			}
-			if !textCacheHasLabel(a.ctx, layoutEditorBannerText) {
+			banner := sdl.Rect{W: w, H: layoutBannerH}
+			a.layoutEdit = false
+			noEditor := passRegion(t, a, w, h, banner)
+			a.layoutEdit = true
+			if sameRegion(noEditor, passRegion(t, a, w, h, banner)) {
 				t.Error("the editor's banner never drew: the modal took the pass and the editor is stranded behind its own input fence")
 			}
-			if !textCacheHasLabel(a.ctx, "Done") {
-				t.Error("the editor's Done chip never drew — its primary exit is invisible")
+			if !a.themeLay.valid {
+				t.Fatal("fixture: the courtroom did not take the THEMED branch")
 			}
 			// The strip stands down for the editor, so the editor's own pass has to be
 			// the thing that paints it. Both were false in the locked state.
 			if !a.tabStripPaintsUnderEditor() {
 				t.Error("the strip's in-pass site is closed while the editor owns the screen — App.Frame would paint it over the banner")
 			}
-			if !textCacheHasLabel(a.ctx, a.tabChipLabel(1)) {
+			if rects, _ := a.tabBarRects(w, h); len(rects) < 2 || !passPaintsChip(t, a, w, h, rects[1]) {
 				t.Error("the courtroom pass never painted the server-tab strip, and App.Frame's site has stood down for the editor: the strip is simply gone")
 			}
 
@@ -182,7 +181,7 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 			if a.layoutEdit {
 				t.Error("closeTopOverlay did not exit the editor")
 			}
-			if a.ctx.modalOn {
+			if a.ctx.Modal() {
 				t.Error("the editor's input fence outlived it — an un-released modalOn freezes the whole UI")
 			}
 
@@ -191,9 +190,9 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 			// user out.
 			a.layoutEdit = true
 			tc.open(a)
-			a.ctx.escPressed = true
+			keyDown(a.ctx, sdl.K_ESCAPE, 0)
 			a.drawCourtroom(w, h)
-			a.ctx.escPressed = false
+			a.ctx.TakeEsc()
 			if a.layoutEdit {
 				t.Error("the editor's own Esc handler never fired: its draw is still being skipped")
 			}
@@ -212,12 +211,23 @@ func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPas
 	if beforePass != nil {
 		beforePass(a)
 	}
-	a.ctx.PurgeTextCache()
-	a.drawCourtroom(w, h)
+	rects, _ := a.tabBarRects(w, h)
+	if len(rects) < 2 {
+		t.Fatal("fixture: no second chip")
+	}
+	chip := passRegion(t, a, w, h, rects[1])
+	// The same pass, in the state this one left, with the second session closed: the chip's rect differs only if this
+	// pass painted the chip. The frame's decision is the first pass's.
+	decided := a.tabStripPaint
+	tabs := a.tabs
+	a.tabs = tabs[:1]
+	alone := passRegion(t, a, w, h, rects[1])
+	a.tabs = tabs
+	a.tabStripPaint = decided
 	if afterPass != nil {
 		afterPass(a) // e.g. the command palette, which draws AFTER the in-pass site
 	}
-	return textCacheHasLabel(a.ctx, a.tabChipLabel(1)), a.tabStripPaintsOverEverything()
+	return !sameRegion(chip, alone), a.tabStripPaintsOverEverything()
 }
 
 // TestTabStripPaintSiteIsLatchedOncePerFrame pins the frame-level decision.
@@ -263,9 +273,9 @@ func TestTabStripPaintSiteIsLatchedOncePerFrame(t *testing.T) {
 			name: "dismiss frame (Esc inside the pass)",
 			beforePass: func(a *App) {
 				a.layoutEdit = true
-				a.ctx.escPressed = true
+				keyDown(a.ctx, sdl.K_ESCAPE, 0)
 			},
-			afterPass:  func(a *App) { a.ctx.escPressed = false },
+			afterPass:  func(a *App) { a.ctx.TakeEsc() },
 			wantInPass: true,
 		},
 		{
@@ -352,15 +362,17 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 				if !ok {
 					t.Fatal("the themed editor must be handed a box for the strip")
 				}
-				ctx.mouseX, ctx.mouseY = before.X+before.W/2, before.Y+before.H/2
-				ctx.mouseDown, a.editPrev = true, false
+				pointAt(ctx, before.X+before.W/2, before.Y+before.H/2)
+				press(ctx)
+				a.editPrev = false
 				a.drawLayoutEditor(tc.w, tc.h, lay)
 				if a.editTgt.designKey() != themeTabBarKey || a.editDrag != 1 {
 					t.Fatalf("a press on the strip's box must grab it for a MOVE, got key=%q drag=%d", a.editTgt.designKey(), a.editDrag)
 				}
-				ctx.mouseX, ctx.mouseY = ctx.mouseX+d, ctx.mouseY+d
+				pointAt(ctx, pointerX(ctx)+d, pointerY(ctx)+d)
 				a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
-				ctx.mouseDown = false
+				release(ctx)
+				ctx.TakeClick()
 				a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 				after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
@@ -428,14 +440,16 @@ func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 					t.Fatal("the themed editor must be handed a box for the strip")
 				}
 				grabX, grabY := before.X+before.W/2, before.Y+before.H/2
-				ctx.mouseX, ctx.mouseY = grabX, grabY
-				ctx.mouseDown, a.editPrev = true, false
+				pointAt(ctx, grabX, grabY)
+				press(ctx)
+				a.editPrev = false
 				a.drawLayoutEditor(tc.w, tc.h, lay)
 				for _, d := range gesture.path {
-					ctx.mouseX, ctx.mouseY = grabX+d, grabY+d
+					pointAt(ctx, grabX+d, grabY+d)
 					a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 				}
-				ctx.mouseDown = false
+				release(ctx)
+				ctx.TakeClick()
 				a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 				if a.tabStripThemeParked() {
@@ -539,13 +553,15 @@ func TestTabStripDragReleaseInvalidatesTheLayoutCache(t *testing.T) {
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
-	ctx.mouseX, ctx.mouseY = box.X+box.W/2, box.Y+box.H/2
-	ctx.mouseDown, a.editPrev = true, false
+	pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
+	press(ctx)
+	a.editPrev = false
 	a.drawLayoutEditor(stripEditW, stripEditH, lay)
-	ctx.mouseX, ctx.mouseY = ctx.mouseX+12, ctx.mouseY+80
+	pointAt(ctx, pointerX(ctx)+12, pointerY(ctx)+80)
 	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 
-	ctx.mouseDown = false
+	release(ctx)
+	ctx.TakeClick()
 	a.themeWindowLayout(stripEditW, stripEditH) // the frame's rebuild, before the release is seen
 	if !a.themeLay.valid {
 		t.Fatal("fixture: the cache must be valid going into the release, or nothing is being tested")
@@ -666,12 +682,14 @@ func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 			if !ok {
 				t.Fatal("the themed editor must be handed a box for the strip")
 			}
-			ctx.mouseX, ctx.mouseY = before.X+before.W/2, before.Y+before.H/2
-			ctx.mouseDown, a.editPrev = true, false
+			pointAt(ctx, before.X+before.W/2, before.Y+before.H/2)
+			press(ctx)
+			a.editPrev = false
 			a.drawLayoutEditor(tc.w, tc.h, lay)
-			ctx.mouseX, ctx.mouseY = ctx.mouseX+37, ctx.mouseY+143
+			pointAt(ctx, pointerX(ctx)+37, pointerY(ctx)+143)
 			a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
-			ctx.mouseDown = false
+			release(ctx)
+			ctx.TakeClick()
 			a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
@@ -742,12 +760,14 @@ func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 			if !ok {
 				t.Fatal("the themed editor must be handed a box for the strip")
 			}
-			ctx.mouseX, ctx.mouseY = before.X+before.W/2, before.Y+before.H/2
-			ctx.mouseDown, a.editPrev = true, false
+			pointAt(ctx, before.X+before.W/2, before.Y+before.H/2)
+			press(ctx)
+			a.editPrev = false
 			a.drawLayoutEditor(tc.w, tc.h, lay)
-			ctx.mouseY += stripGridDragDY
+			pointAt(ctx, pointerX(ctx), pointerY(ctx)+stripGridDragDY)
 			a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
-			ctx.mouseDown = false
+			release(ctx)
+			ctx.TakeClick()
 			a.drawLayoutEditor(tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)

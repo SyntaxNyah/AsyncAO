@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // TestTabLabelSettingsButtonsAndPreview drives the real Settings section: each segment button flips its own preference
@@ -26,18 +27,16 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	rowY := sectionY + settCardGap + settCardTopPad + settSectionMid + settSectionBot + tabLabelDescH
 	rects := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))
 
-	ctx.PurgeTextCache()
 	a.drawTabLabelSettings(sectionY)
-	if !textCacheHasLabel(ctx, "Server · Phoenix · Lobby") {
+	if a.tabLabelPreview() != "Server · Phoenix · Lobby" {
 		t.Error("preview with every segment on did not draw the full tab label")
 	}
 
 	clickSegment := func(i int) {
 		t.Helper()
 		clickAt(ctx, rects[i].X+rects[i].W/2, rects[i].Y+rects[i].H/2)
-		ctx.PurgeTextCache()
 		a.drawTabLabelSettings(sectionY)
-		ctx.clicked = false
+		ctx.TakeClick()
 	}
 
 	// Character off: the preference flips and the preview drops Phoenix.
@@ -45,10 +44,10 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	if a.d.Prefs.Load().TabLabelCharacter {
 		t.Error("clicking Character did not turn that segment off")
 	}
-	if !textCacheHasLabel(ctx, "Server · Lobby") {
+	if a.tabLabelPreview() != "Server · Lobby" {
 		t.Error("preview after turning Character off did not draw Server · Lobby")
 	}
-	if textCacheHasLabel(ctx, "Server · Phoenix · Lobby") {
+	if a.tabLabelPreview() == "Server · Phoenix · Lobby" {
 		t.Error("preview still drew the character segment after it was turned off")
 	}
 
@@ -57,7 +56,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	if a.d.Prefs.Load().TabLabelServer {
 		t.Error("clicking Server name did not turn that segment off")
 	}
-	if !textCacheHasLabel(ctx, "Lobby") {
+	if a.tabLabelPreview() != "Lobby" {
 		t.Error("preview with only Area on did not draw Lobby")
 	}
 
@@ -66,7 +65,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	if a.d.Prefs.Load().TabLabelArea {
 		t.Error("clicking Area did not turn that segment off")
 	}
-	if !textCacheHasLabel(ctx, "tab") {
+	if a.tabLabelPreview() != "tab" {
 		t.Error("preview with every segment off did not draw the fallback label")
 	}
 
@@ -78,7 +77,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	if a.d.Prefs.Load().TabLabelServer || a.d.Prefs.Load().TabLabelCharacter {
 		t.Error("turning Area back on also changed another segment")
 	}
-	if !textCacheHasLabel(ctx, "Lobby") {
+	if a.tabLabelPreview() != "Lobby" {
 		t.Error("preview after turning Area back on did not draw Lobby")
 	}
 }
@@ -106,25 +105,22 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	rects := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))
 
 	// Press on Server name, drag past the right edge, release: the order moves Server name to the end.
-	ctx.mouseX, ctx.mouseY = rects[0].X+rects[0].W/2, rects[0].Y+rects[0].H/2
-	ctx.downX, ctx.downY = ctx.mouseX, ctx.mouseY
-	ctx.mouseDown, ctx.prevMouseDown = true, false
+	pressAt(ctx, rects[0].X+rects[0].W/2, rects[0].Y+rects[0].H/2)
 	a.drawTabLabelSettings(sectionY)
 	if !settings.tabLabelDragActive {
 		t.Fatal("pressing a segment button did not arm the reorder drag")
 	}
-	ctx.prevMouseDown = true
-	ctx.mouseX, ctx.mouseY = a.formX+a.formW-1, rowY
-	ctx.PurgeTextCache()
+	ctx.BeginFrame(frameHarnessDt)
+	pointAt(ctx, a.formX+a.formW-1, rowY)
 	a.drawTabLabelSettings(sectionY)
 	if got := a.d.Prefs.Load().TabLabelOrder; got != "character,area,server" {
 		t.Fatalf("order after drag = %q, want character,area,server", got)
 	}
-	if !textCacheHasLabel(ctx, "Phoenix · Lobby · Server") {
+	if a.tabLabelPreview() != "Phoenix · Lobby · Server" {
 		t.Error("preview after reorder did not draw Phoenix · Lobby · Server")
 	}
-	ctx.mouseDown, ctx.prevMouseDown, ctx.clicked = false, true, true
-	ctx.PurgeTextCache()
+	ctx.BeginFrame(frameHarnessDt)
+	releaseAt(ctx, a.formX+a.formW-1, rowY)
 	a.drawTabLabelSettings(sectionY)
 	if got := a.d.Prefs.Load().TabLabelOrder; got != "character,area,server" {
 		t.Errorf("order after release = %q, want the drag result kept", got)
@@ -137,31 +133,32 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	}
 
 	// The delimiter field writes through to prefs and the preview uses it with the new order.
-	ctx.mouseX, ctx.mouseY = -1000, -1000
-	ctx.mouseDown, ctx.prevMouseDown, ctx.clicked = false, false, false
-	ctx.focusID = tabLabelDelimiterFieldID
+	ctx.BeginFrame(frameHarnessDt)
+	pointAt(ctx, -1000, -1000)
+	ctx.Focus(tabLabelDelimiterFieldID)
 	a.drawTabLabelSettings(sectionY) // focus frame: the field seeds its caret and selection state
-	ctx.selAnchor, ctx.caret = 0, 999
-	ctx.typed = " | "
-	ctx.PurgeTextCache()
+	ctx.BeginFrame(frameHarnessDt)
+	keyDown(ctx, sdl.K_a, sdl.KMOD_CTRL) // select the old delimiter
 	a.drawTabLabelSettings(sectionY)
-	ctx.typed = ""
+	ctx.BeginFrame(frameHarnessDt)
+	typeText(ctx, " | ")
+	a.drawTabLabelSettings(sectionY)
 	if got := a.d.Prefs.Load().TabLabelDelimiter; got != " | " {
 		t.Fatalf("delimiter after typing = %q, want %q", got, " | ")
 	}
-	if !textCacheHasLabel(ctx, "Phoenix | Lobby | Server") {
+	if a.tabLabelPreview() != "Phoenix | Lobby | Server" {
 		t.Error("preview after delimiter edit did not draw Phoenix | Lobby | Server")
 	}
 
 	// A press-and-release on a segment without dragging still toggles it.
 	clickedRect := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))[0] // Character
-	ctx.focusID, ctx.typed = "", ""
-	ctx.mouseX, ctx.mouseY = clickedRect.X+clickedRect.W/2, clickedRect.Y+clickedRect.H/2
-	ctx.downX, ctx.downY = ctx.mouseX, ctx.mouseY
-	ctx.mouseDown, ctx.prevMouseDown, ctx.clicked = true, false, false
+	ctx.BeginFrame(frameHarnessDt)
+	ctx.Focus("")
+	cx, cy := clickedRect.X+clickedRect.W/2, clickedRect.Y+clickedRect.H/2
+	pressAt(ctx, cx, cy)
 	a.drawTabLabelSettings(sectionY)
-	ctx.prevMouseDown = true
-	ctx.mouseDown, ctx.clicked = false, true
+	ctx.BeginFrame(frameHarnessDt)
+	releaseAt(ctx, cx, cy)
 	a.drawTabLabelSettings(sectionY)
 	if a.d.Prefs.Load().TabLabelCharacter {
 		t.Error("a press-and-release without dragging did not toggle the segment")

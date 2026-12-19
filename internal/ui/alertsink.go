@@ -20,7 +20,7 @@ func (a *App) Alert(kind tabs.AlertKind, server, character, text string) {
 	case tabs.AlertModcall:
 		if a.alertModcallAudible {
 			a.playThemeSFXAt(a.alertURLs, "mod_call")
-			a.ctx.FlashWindow()
+			a.flash()
 		}
 		a.signalModcall(server, character, text)
 	}

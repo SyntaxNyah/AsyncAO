@@ -25,8 +25,8 @@ func TestToolWindow(t *testing.T) {
 	if !a.HandleToolEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, WindowID: tool.id, Y: 1}, tool.id) {
 		t.Error("left its own event")
 	}
-	if main.wheelY != 0 || tool.ctx.wheelY == 0 {
-		t.Errorf("wheel: main %d, tool %d", main.wheelY, tool.ctx.wheelY)
+	if main.Wheel() != 0 || tool.ctx.Wheel() == 0 {
+		t.Errorf("wheel: main %d, tool %d", main.Wheel(), tool.ctx.Wheel())
 	}
 	a.DrawToolWindows()
 	if a.ctx != main || tool.drawnAt.IsZero() || a.toolWakeCap() != toolAwakeRate {

@@ -357,17 +357,22 @@ func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeSingleClick = single })
 	const side = 100
 	card := sdl.Rect{W: side, H: side}
-	a.ctx.mouseX, a.ctx.mouseY = side/2, side/2
-	a.ctx.downX, a.ctx.downY = side/2, side/2
+	pointAt(a.ctx, side/2, side/2)
+	pressAt(a.ctx, side/2, side/2)
 	return a, card
 }
 
 // click releases the button on the card as the streak's nth same-spot click.
 func wardrobeClickOn(a *App, card sdl.Rect, nth int) {
-	const double = 2
-	a.ctx.clicked, a.ctx.clickStreak, a.ctx.dblClick = true, nth, nth == double
+	x, y := card.X+card.W/2, card.Y+card.H/2
+	clickAt(a.ctx, x, y)
+	for range nth - 1 { // the same spot again at once: the next click of the streak
+		pressAt(a.ctx, x, y)
+		releaseAt(a.ctx, x, y)
+	}
 	a.wardrobeItemInput(wardrobe.Item{Char: "Maya", Slot: 1}, card)
-	a.ctx.clicked, a.ctx.dblClick = false, false
+	a.ctx.TakeClick()
+	a.ctx.TakeDoubleClick()
 }
 
 func TestWardrobeSingleClickWearsOnce(t *testing.T) {
@@ -504,7 +509,6 @@ func TestCharactersCanBePickedBeforeTheWardrobeFileLoads(t *testing.T) {
 	const side = 100
 	card := sdl.Rect{X: side, Y: side, W: side, H: side}
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
-	a.ctx.clickStreak = 1
 	a.wardrobeItemInput(a.ward.flat[godot], card)
 	if a.activeState().sess.MyCharID != godot || a.screen != ScreenCourtroom {
 		t.Errorf("one click on a free character left slot %d on screen %v", a.activeState().sess.MyCharID, a.screen)
@@ -517,7 +521,6 @@ func TestATakenCharacterIsOnlySelectedByAClick(t *testing.T) {
 	const side = 100
 	card := sdl.Rect{X: side, Y: side, W: side, H: side}
 	clickAt(a.ctx, card.X+side/2, card.Y+side/2)
-	a.ctx.clickStreak = 1
 	a.wardrobeItemInput(a.ward.flat[maya], card)
 	if a.activeState().sess.MyCharID >= 0 || a.screen != ScreenCharSelect || a.ward.sel != "Maya" {
 		t.Errorf("a click on a taken character gave slot %d, screen %v, selection %q", a.activeState().sess.MyCharID, a.screen, a.ward.sel)

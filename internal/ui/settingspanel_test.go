@@ -237,7 +237,7 @@ func TestEverySettingTypeDraws(t *testing.T) {
 	a := settingsApp(t, &sent, settings...)
 	for _, kind := range types {
 		item, b := settingNamed(t, a, kind)
-		a.ctx.focusID = setFieldMark + item.key()
+		a.ctx.Focus(setFieldMark + item.key())
 		a.activeScreen().srvSettings.colorOpen = item.key()
 		a.activeScreen().srvSettings.scroll = b.y
 		settingsFrame(a, -1, -1, false)

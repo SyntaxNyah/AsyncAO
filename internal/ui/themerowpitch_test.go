@@ -9,12 +9,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
 
-// newPitchCtx is a Ctx with just enough state for SetThemeFaces — no renderer and
-// no face. The theme-face install is pure parsing; nothing here touches SDL.
-func newPitchCtx() *Ctx {
-	return &Ctx{textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
-}
-
 // TestThemeFaceRowPitchReadsTheInstalledFace holds the index contract: the Qt
 // pitch table is filled in SetThemeFaces's own loop, index-aligned with the cover
 // table, so slot N's pitch always belongs to slot N's bytes.
@@ -22,7 +16,7 @@ func newPitchCtx() *Ctx {
 // OpenDyslexic is the bundled face internal/theme's own gate measured against Qt
 // 6.5.3: 43 px at a 24 px em, 73 at 40.
 func TestThemeFaceRowPitchReadsTheInstalledFace(t *testing.T) {
-	c := newPitchCtx()
+	c := &Ctx{} // no renderer and no face: the theme-face install is pure parsing
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	if got, want := c.ThemeFaceRowPitch(0, 24), int32(43); got != want {
 		t.Errorf("slot 0 @24px = %d, want %d", got, want)
@@ -50,7 +44,7 @@ func TestThemeFaceRowPitchReadsTheInstalledFace(t *testing.T) {
 // ELEMENT's face binding, not merely the presence of a theme font: a theme that
 // dresses only its showname must not space the message for the showname's face.
 func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
-	c := newPitchCtx()
+	c := &Ctx{} // no renderer and no face: the theme-face install is pure parsing
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
 	if got := a.themeRowPitchLogical(ElemMessage, DefaultScalePct); got != 0 {
@@ -76,14 +70,15 @@ func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
 // device em or a 150% UI scale would space device-sized glyphs by logical-sized
 // rows — which is precisely the shape of the defect this whole mechanism fixes.
 func TestThemeRowPitchDeviceFollowsTheDeviceScale(t *testing.T) {
-	c := newPitchCtx()
+	c := &Ctx{} // no renderer and no face: the theme-face install is pure parsing
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
 	a.themeFonts.e[ElemMessage].face = 1
 
-	c.textDevPct = DefaultScalePct
+	c.SetTextDevScale(DefaultScalePct)
 	at100 := a.themeRowPitchDevice(ElemMessage, DefaultScalePct)
-	c.textDevPct = 200
+	const doubled = 200
+	c.SetTextDevScale(doubled)
 	at200 := a.themeRowPitchDevice(ElemMessage, DefaultScalePct)
 	if at100 <= 0 || at200 <= 0 {
 		t.Fatalf("both device pitches must be positive, got %d and %d", at100, at200)
@@ -97,7 +92,7 @@ func TestThemeRowPitchDeviceFollowsTheDeviceScale(t *testing.T) {
 		t.Fatal("fixture produced no logical pitch")
 	}
 	logical200 := a.themeRowPitchLogical(ElemMessage, DefaultScalePct)
-	c.textDevPct = DefaultScalePct
+	c.SetTextDevScale(DefaultScalePct)
 	if logical100 := a.themeRowPitchLogical(ElemMessage, DefaultScalePct); logical100 != logical200 {
 		t.Errorf("the logical pitch moved with the device scale: %d vs %d", logical100, logical200)
 	}
@@ -133,14 +128,13 @@ func TestFaceEmPxMatchesCanonFontPct(t *testing.T) {
 // max(): whatever the theme's OS/2 says, the row advance can never come out
 // below what SDL_ttf measured for the face actually drawing.
 func TestMessageRowPitchNeverTightensTheFaceMetric(t *testing.T) {
-	c := newFaceCtx(t) // skips without SDL_ttf
-	defer c.Destroy()
+	c := drawnCtx(t, nil)
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
-	face := render.FontLineSpacing(c.font)
+	face := render.FontLineSpacing(c.Font())
 	if face <= 0 {
 		t.Skip("the embedded face reported no line spacing")
 	}
-	if got := a.messageRowPitchLogical(DefaultScalePct, c.font); got != face {
+	if got := a.messageRowPitchLogical(DefaultScalePct, c.Font()); got != face {
 		t.Errorf("with no theme face the pitch must be the face's own %d, got %d", face, got)
 	}
 	// Install a face whose Qt pitch is far larger than the chrome face's metric
@@ -151,7 +145,7 @@ func TestMessageRowPitchNeverTightensTheFaceMetric(t *testing.T) {
 	if qt <= face {
 		t.Skipf("fixture pitch %d does not exceed the face metric %d", qt, face)
 	}
-	if got := a.messageRowPitchLogical(DefaultScalePct, c.font); got != qt {
+	if got := a.messageRowPitchLogical(DefaultScalePct, c.Font()); got != qt {
 		t.Errorf("pitch = %d, want the larger Qt figure %d", got, qt)
 	}
 }

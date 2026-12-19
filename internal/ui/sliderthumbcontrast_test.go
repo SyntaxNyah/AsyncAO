@@ -75,9 +75,9 @@ var sliderIdleTrackRect = sdl.Rect{X: 40, Y: 20, W: sliderThumbTrackW, H: slider
 func sampleSliderIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.Color {
 	t.Helper()
 	c := a.ctx
-	c.mouseX, c.mouseY = -1000, -1000 // nowhere near the track: forces the idle branch
-	c.mouseDown = false
-	c.dragID = ""
+	release(c)
+	c.BeginFrame(0)          // a drag ends with the button release
+	pointAt(c, -1000, -1000) // nowhere near the track: forces the idle branch
 	const maxVal = int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
 		c.Slider("thumb-contrast-test", sliderIdleTrackRect, maxVal/2, maxVal)
@@ -99,9 +99,9 @@ func sampleSliderIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.C
 func sampleVScrollbarIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.Color {
 	t.Helper()
 	c := a.ctx
-	c.mouseX, c.mouseY = -1000, -1000
-	c.mouseDown = false
-	c.dragID = ""
+	release(c)
+	c.BeginFrame(0) // a drag ends with the button release
+	pointAt(c, -1000, -1000)
 	track := sdl.Rect{X: 40, Y: 20, W: 16, H: 120}
 	// content/visible/scroll are chosen so the thumb (thumbH=120*100/300=40px)
 	// lands centered in the track: span=track.H-thumbH=80, and scroll=maxScroll/2
@@ -203,9 +203,9 @@ func TestSliderHoverStillFlipsToAccent(t *testing.T) {
 	c := a.ctx
 	// Park the pointer square inside the track (and thus inside the thumb's
 	// grab zone) so Slider's hover check is true.
-	c.mouseX, c.mouseY = sliderIdleTrackRect.X+sliderIdleTrackRect.W/2, sliderIdleTrackRect.Y+sliderIdleTrackRect.H/2
-	c.mouseDown = false
-	c.dragID = ""
+	release(c)
+	c.BeginFrame(0) // a drag ends with the button release
+	pointAt(c, sliderIdleTrackRect.X+sliderIdleTrackRect.W/2, sliderIdleTrackRect.Y+sliderIdleTrackRect.H/2)
 	const maxVal = int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
 		c.Slider("thumb-hover-test", sliderIdleTrackRect, maxVal/2, maxVal)

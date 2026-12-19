@@ -39,10 +39,11 @@ func testOffsetApp(t *testing.T) *App {
 // "+" button ~(186..210), all rows y=10..34.
 func offsetFrame(a *App, val *int, mx, my int32, click bool, wheel int32) {
 	a.ctx.BeginFrame(16 * time.Millisecond)
-	a.ctx.mouseX, a.ctx.mouseY = mx, my
-	a.ctx.downX, a.ctx.downY = mx, my
-	a.ctx.clicked = click
-	a.ctx.wheelY = wheel
+	pointAt(a.ctx, mx, my)
+	if click {
+		clickAt(a.ctx, mx, my)
+	}
+	wheelBy(a.ctx, wheel)
 	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", *val, &a.activeScreen().pairOffXText, &a.activeScreen().pairLockX); next != *val {
 		*val = next
 	}
@@ -55,15 +56,15 @@ func TestOffsetControlWheelRefreshesFocusedBuffer(t *testing.T) {
 	a := testOffsetApp(t)
 	val := 0
 	offsetFrame(a, &val, 120, 20, true, 0) // click INSIDE the field -> focus
-	if a.ctx.focusID != "pairoffx" {
-		t.Fatalf("field click must focus it, focusID=%q", a.ctx.focusID)
+	if a.ctx.Focused() != "pairoffx" {
+		t.Fatalf("field click must focus it, focusID=%q", a.ctx.Focused())
 	}
 	offsetFrame(a, &val, 120, 20, false, 1) // wheel up over the row, still focused
 	if val != offsetStep {
 		t.Fatalf("wheel must step the value, got %d want %d", val, offsetStep)
 	}
-	if a.ctx.focusID != "pairoffx" {
-		t.Fatalf("wheeling must not blur, focusID=%q", a.ctx.focusID)
+	if a.ctx.Focused() != "pairoffx" {
+		t.Fatalf("wheeling must not blur, focusID=%q", a.ctx.Focused())
 	}
 	if want := "5"; a.activeScreen().pairOffXText != want {
 		t.Errorf("focused buffer must mirror the wheel edit, buf=%q want %q", a.activeScreen().pairOffXText, want)
@@ -94,8 +95,8 @@ func TestOffsetControlTypingKeepsPartialInput(t *testing.T) {
 	val := 0
 	offsetFrame(a, &val, 120, 20, true, 0) // focus the field
 	a.ctx.BeginFrame(16 * time.Millisecond)
-	a.ctx.mouseX, a.ctx.mouseY = 120, 20
-	a.ctx.typed = "-" // like SDL text input would deliver
+	pointAt(a.ctx, 120, 20)
+	typeText(a.ctx, "-") // like SDL text input would deliver
 	if next := a.offsetControl("pairoffx", 10, 10, "Offset X %", val, &a.activeScreen().pairOffXText, &a.activeScreen().pairLockX); next != val {
 		val = next
 	}
@@ -164,8 +165,8 @@ func TestOffsetControlLockHoldsTheValue(t *testing.T) {
 
 	offsetFrame(a, &val, offsetFieldX+offsetFieldW/2, offsetMidY, true, 0) // focus the field
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.mouseX, a.ctx.mouseY = offsetFieldX+offsetFieldW/2, offsetMidY
-	a.ctx.typed = typedDigit
+	pointAt(a.ctx, offsetFieldX+offsetFieldW/2, offsetMidY)
+	typeText(a.ctx, typedDigit)
 	val = a.offsetControl("pairoffx", offsetRowX, offsetRowY, "Offset X %", val, &a.activeScreen().pairOffXText, lock)
 	if val != 0 {
 		t.Errorf("typing moved a locked axis to %d", val)
@@ -262,7 +263,7 @@ func TestResetPairOffsetZeroesBothAxesEvenWhenLocked(t *testing.T) {
 func TestResetPairOffsetRefreshesAFocusedField(t *testing.T) {
 	a := testOffsetApp(t)
 	a.draftRef().PairOffX, a.draftRef().PairOffY = focusedX, focusedY
-	a.ctx.focusID = "pairoffx"
+	a.ctx.Focus("pairoffx")
 	a.activeScreen().pairOffXText = strconv.Itoa(focusedX)
 	a.resetPairOffset()
 	if got := a.activeScreen().pairOffXText; got != "0" {

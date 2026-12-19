@@ -86,7 +86,7 @@ func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sd
 	}
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
-	a.ctx.mouseX, a.ctx.mouseY = -1000, -1000 // parked off-panel: no hover/border noise between the two renders
+	pointAt(a.ctx, -1000, -1000) // parked off-panel: no hover/border noise between the two renders
 	a.playerPct = 100
 	return a, ct, sdl.Rect{X: 0, Y: 0, W: w, H: h}, func() {
 		ct.Close()

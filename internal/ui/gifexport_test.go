@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 // newCaptureHarness spins SDL (dummy video) + ttf + a software renderer for the
@@ -59,10 +60,7 @@ func TestGifChatboxCompositesAndReveals(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	font, err := loadEmbeddedFont(UIFontSize)
-	if err != nil {
-		t.Skipf("embedded font unavailable: %v", err)
-	}
+	font := openTestFont(t, goregular.TTF, UIFontSize)
 	defer font.Close()
 
 	ct, err := render.NewCaptureTarget(ren, 240, 64)

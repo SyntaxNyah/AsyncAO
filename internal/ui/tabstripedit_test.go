@@ -55,15 +55,17 @@ func dragStrip(t *testing.T, a *App, ctx *Ctx, dx, dy int32) (before, after sdl.
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
-	ctx.mouseX, ctx.mouseY = before.X+before.W/2, before.Y+before.H/2
-	ctx.mouseDown, a.editPrev = true, false
+	pointAt(ctx, before.X+before.W/2, before.Y+before.H/2)
+	press(ctx)
+	a.editPrev = false
 	a.drawLayoutEditor(stripEditW, stripEditH, lay)
 	if a.editTgt.designKey() != themeTabBarKey || a.editDrag != 1 {
 		t.Fatalf("a press on the strip's box must grab it for a MOVE, got key=%q drag=%d", a.editTgt.designKey(), a.editDrag)
 	}
-	ctx.mouseX, ctx.mouseY = ctx.mouseX+dx, ctx.mouseY+dy
+	pointAt(ctx, pointerX(ctx)+dx, pointerY(ctx)+dy)
 	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-	ctx.mouseDown = false
+	release(ctx)
+	ctx.TakeClick()
 	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	after, ok = a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 	if !ok {
@@ -254,8 +256,9 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
 	// Press dead on the bottom-right corner grip.
-	ctx.mouseX, ctx.mouseY = box.X+box.W-1, box.Y+box.H-1
-	ctx.mouseDown, a.editPrev = true, false
+	pointAt(ctx, box.X+box.W-1, box.Y+box.H-1)
+	press(ctx)
+	a.editPrev = false
 	a.drawLayoutEditor(stripEditW, stripEditH, lay)
 	if a.editDrag == 2 {
 		t.Fatal("the corner grip started a RESIZE on the server-tab strip, which has no authored size")
@@ -264,9 +267,10 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 		t.Fatalf("the same press must still MOVE the strip, got key=%q drag=%d", a.editTgt.designKey(), a.editDrag)
 	}
 	// And dragging from that corner moves it without changing its size.
-	ctx.mouseX, ctx.mouseY = ctx.mouseX+30, ctx.mouseY+120
+	pointAt(ctx, pointerX(ctx)+30, pointerY(ctx)+120)
 	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-	ctx.mouseDown = false
+	release(ctx)
+	ctx.TakeClick()
 	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	after, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 	if after.W != box.W || after.H != box.H {
@@ -288,17 +292,17 @@ func TestTabStripResetPathsUnparkTheStrip(t *testing.T) {
 	}{
 		{"right-click reset", func(a *App, ctx *Ctx) {
 			box, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
-			ctx.mouseX, ctx.mouseY = box.X+box.W/2, box.Y+box.H/2
-			ctx.rightClicked = true
+			pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
+			rightClick(ctx)
 			a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-			ctx.rightClicked = false
+			ctx.TakeRightClick()
 		}},
 		{"reset all", func(a *App, ctx *Ctx) {
 			// The banner's "Reset all" chip, hit the way the editor hit-tests it.
-			ctx.mouseX, ctx.mouseY = stripEditW-70-pad-96+45, 12
-			ctx.clicked = true
+			pointAt(ctx, stripEditW-70-pad-96+45, 12)
+			click(ctx)
 			a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-			ctx.clicked = false
+			ctx.TakeClick()
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -503,17 +507,25 @@ func sameRegion(a, b []byte) bool {
 	return true
 }
 
-// textCacheHasLabel reports whether a string was rasterized into the label cache since
-// the last purge — the cheapest honest way to ask "did that widget draw this frame?"
-// for one whose own paint is alpha-blended (so a pixel comparison cannot tell one
-// paint from two) and whose tooltip is suppressed by the editor's input fence.
-func textCacheHasLabel(c *Ctx, text string) bool {
-	for k := range c.textCache {
-		if k.text == text {
-			return true
-		}
-	}
-	return false
+// passRegion is what the courtroom pass paints inside r on a cleared frame.
+func passRegion(t *testing.T, a *App, w, h int32, r sdl.Rect) []byte {
+	t.Helper()
+	ren := a.ctx.Ren
+	_ = ren.SetDrawColor(0, 0, 0, 255)
+	_ = ren.Clear()
+	a.drawCourtroom(w, h)
+	return readRegion(t, ren, r)
+}
+
+// passPaintsChip reports whether the courtroom pass paints the other sessions' tab chips inside r: the region differs
+// from the same pass with those sessions closed. The pass with every session open runs last.
+func passPaintsChip(t *testing.T, a *App, w, h int32, r sdl.Rect) bool {
+	t.Helper()
+	tabs := a.tabs
+	a.tabs = tabs[:1]
+	alone := passRegion(t, a, w, h, r)
+	a.tabs = tabs
+	return !sameRegion(alone, passRegion(t, a, w, h, r))
 }
 
 // TestLayoutEditorBannerSurvivesTheTabStrip is the pixel proof, per editor. The docked
@@ -610,16 +622,10 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 			if sameRegion(d1, dOver) {
 				t.Error("painting the strip after the editor changes nothing over Done — Done is already buried")
 			}
-			// …and the strip is not simply MISSING. Its chip labels are rasterized
-			// nowhere else, so a fresh cache that holds one is proof the courtroom pass
-			// painted the strip (underneath, per the two assertions above) rather than
-			// dropping it — the other way this gate could go wrong.
-			a.ctx.PurgeTextCache()
-			_ = ren.SetDrawColor(0, 0, 0, 255)
-			_ = ren.Clear()
-			a.drawCourtroom(w, h)
-			if label := a.tabChipLabel(1); !textCacheHasLabel(a.ctx, label) {
-				t.Errorf("the courtroom pass never painted the strip: no chip label %q was rasterized", label)
+			// …and the strip is not simply MISSING: the courtroom pass with the other sessions closed must draw a
+			// different strip band, or it painted no strip at all.
+			if !passPaintsChip(t, a, w, h, strip) {
+				t.Error("the courtroom pass never painted the strip: closing the other sessions changes nothing there")
 			}
 		})
 	}

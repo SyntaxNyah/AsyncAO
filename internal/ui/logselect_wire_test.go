@@ -244,18 +244,10 @@ const fractionalScalePct = config.MinAutoUIScalePercent + config.UIScaleStepPerc
 // GROWING with prefix length and needed 30-40+ runes before it became visible.
 const motdSelectionFixtureLine = "You may present your evidence to the court whenever you feel it necessary, and you may use it in any area you see fit."
 
-// drawnPrefixWidth is the row's TRUE on-screen width for its first n runes,
-// read off the PRODUCTION draw function itself (textTextureBold — the exact
-// call LabelClippedFont/LabelEmoji make) rather than any reimplementation
-// of the width math: cachedText.logicalW() is precisely the quantity blitLabel
-// blits (ui.go:2911-2928's own doc comment).
+// drawnPrefixWidth is the row's on-screen width for its first n runes, as the kit's label draw lays it out.
 func drawnPrefixWidth(t *testing.T, c *Ctx, font *ttf.Font, runes []rune, n int) int32 {
 	t.Helper()
-	tex, ok := c.textTextureBold(string(runes[:n]), ColText, font, false)
-	if !ok {
-		t.Fatalf("textTextureBold failed to rasterize a %d-rune prefix", n)
-	}
-	return tex.logicalW()
+	return c.DrawnTextWidth(font, string(runes[:n]), false)
 }
 
 // TestLogPrefixWidthMatchesTheActualDrawAtFractionalScale is the direct

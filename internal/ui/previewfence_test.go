@@ -50,9 +50,9 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 	a := previewFenceApp(t)
 	c := a.ctx
 	// Cursor over the overlap: inside both the row and the box.
-	c.mouseX, c.mouseY = previewTestBox.X+20, previewTestRow.Y+5
-	c.clicked = true
-	c.downX, c.downY = c.mouseX, c.mouseY // ClickedIn also needs the press origin
+	pointAt(c, previewTestBox.X+20, previewTestRow.Y+5)
+	click(c)
+	press(c) // ClickedIn also needs the press origin
 
 	// Baseline — this is the bug as reported.
 	if !c.Hovering(previewTestRow) || !c.ClickedIn(previewTestRow) {
@@ -79,8 +79,8 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 	c.PopOverlayOwner(prev)
 
 	// Rect-scoped, not a blanket: the exposed left end of the row is still clickable.
-	c.mouseX, c.mouseY = previewTestRow.X+5, previewTestRow.Y+5
-	c.downX, c.downY = c.mouseX, c.mouseY
+	pointAt(c, previewTestRow.X+5, previewTestRow.Y+5)
+	press(c)
 	if !c.Hovering(previewTestRow) {
 		t.Error("the row where the box does NOT cover it must stay live — a fence covers its rect, not the frame")
 	}
@@ -106,7 +106,7 @@ func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := previewFenceApp(t)
 			c := a.ctx
-			c.mouseX, c.mouseY = previewTestBox.X+20, previewTestRow.Y+5
+			pointAt(c, previewTestBox.X+20, previewTestRow.Y+5)
 			tc.apply(a)
 			a.fenceSpritePreview()
 			if a.previewFence.on {
@@ -126,7 +126,7 @@ func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
 	c.AddOverlay(someoneElse)
 	a.fenceSpritePreview()
 	prev := c.PushOverlayOwner(a.previewOwnerMark())
-	c.mouseX, c.mouseY = 100, 10
+	pointAt(c, 100, 10)
 	if c.Hovering(someoneElse) {
 		t.Error("a box that published nothing must still yield to what is painted above it")
 	}
@@ -139,19 +139,21 @@ func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
 func TestPreviewClickIsConsumed(t *testing.T) {
 	a := previewFenceApp(t)
 	c := a.ctx
-	inBody := func() { c.mouseX, c.mouseY = previewTestBox.X+20, previewTestBox.Y+20 }
+	inBody := func() { pointAt(c, previewTestBox.X+20, previewTestBox.Y+20) }
 
 	inBody()
-	c.mouseDown = true
+	press(c)
 	a.handlePreviewInput() // press frame: the box claims the gesture
 	if !a.previewDrag {
 		t.Fatal("a press on the box body must claim the press")
 	}
 
 	inBody()
-	c.mouseDown, c.clicked = false, true
+	release(c)
+	c.TakeClick()
+	click(c)
 	a.handlePreviewInput() // release frame, same pixel: no movement
-	if c.clicked {
+	if c.Clicked() {
 		t.Error("a press-release on the preview box must be consumed — unconsumed it played the track underneath (#37)")
 	}
 	if a.previewBase != "" {
@@ -170,14 +172,16 @@ func TestPreviewPinnedClickIsConsumedButKeepsBox(t *testing.T) {
 	c := a.ctx
 	a.previewPinned = true
 	// Below the × (top-right, 18px) and above the zoom strip: plain body.
-	c.mouseX, c.mouseY = previewTestBox.X+20, previewTestBox.Y+60
+	pointAt(c, previewTestBox.X+20, previewTestBox.Y+60)
 
-	c.mouseDown = true
+	press(c)
 	a.handlePreviewInput()
-	c.mouseDown, c.clicked = false, true
+	release(c)
+	c.TakeClick()
+	click(c)
 	a.handlePreviewInput()
 
-	if c.clicked {
+	if c.Clicked() {
 		t.Error("a pinned box must consume its own body click too")
 	}
 	if a.previewBase == "" {
@@ -193,7 +197,7 @@ func TestPreviewPinnedClickIsConsumedButKeepsBox(t *testing.T) {
 func TestPreviewDragFencesTheCourtroom(t *testing.T) {
 	a := previewFenceApp(t)
 	const w, h = int32(1280), int32(720)
-	a.ctx.mouseX, a.ctx.mouseY = previewTestBox.X+20, previewTestBox.Y+20
+	pointAt(a.ctx, previewTestBox.X+20, previewTestBox.Y+20)
 
 	if a.boxFencesPointer(w, h) {
 		t.Error("a box merely under the cursor must NOT fence the pass — its own zoom buttons draw inside it")
@@ -217,8 +221,8 @@ func TestPreviewSurvivesItsOwnDrag(t *testing.T) {
 	c := a.ctx
 	a.previewEntered = true
 	a.previewDrag = true
-	c.mouseX, c.mouseY = -1, -1 // exactly what BlockPointer leaves behind
-	c.hoverID = ""
+	pointAt(c, -1, -1) // exactly what BlockPointer leaves behind
+	c.DisarmHoverPreview()
 
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {

@@ -40,7 +40,7 @@ func popupPass(a *App, i int, events ...sdl.Event) {
 func clickPopup(a *App, i int, x, y int32) {
 	p := &a.popups[i]
 	button := func(kind uint32) sdl.Event {
-		return &sdl.MouseButtonEvent{Type: kind, WindowID: p.id, Button: sdl.BUTTON_LEFT, X: x - p.ctx.originX, Y: y - p.ctx.originY}
+		return &sdl.MouseButtonEvent{Type: kind, WindowID: p.id, Button: sdl.BUTTON_LEFT, X: x - p.frame.X, Y: y - p.frame.Y}
 	}
 	popupPass(a, i, button(sdl.MOUSEBUTTONDOWN))
 	popupPass(a, i, button(sdl.MOUSEBUTTONUP))

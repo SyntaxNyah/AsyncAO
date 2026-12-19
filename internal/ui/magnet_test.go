@@ -55,8 +55,8 @@ func TestLivePanelDragPersistsSnappedRect(t *testing.T) {
 	handle := sdl.Rect{X: r0.X, Y: r0.Y, W: r0.W - 80, H: floatTitleH}
 
 	// Press the title bar (grab offset 5,5).
-	a.ctx.mouseDown = true
-	a.ctx.mouseX, a.ctx.mouseY = handle.X+5, handle.Y+5
+	press(a.ctx)
+	pointAt(a.ctx, handle.X+5, handle.Y+5)
 	pressed := true
 	a.floatWinDrag(&a.msgWin, handle, &pressed)
 	if !a.msgWin.dragging {
@@ -65,7 +65,7 @@ func TestLivePanelDragPersistsSnappedRect(t *testing.T) {
 
 	// Move so the raw top-left would be siblingX+4 (4 px off the sibling's left
 	// edge, within alignSnapPx=6) — the magnet must pull it flush to siblingX.
-	a.ctx.mouseX = siblingX + 4 + 5 // +5 = the grab offset captured above
+	pointAt(a.ctx, siblingX+4+5, pointerY(a.ctx)) // +5 = the grab offset captured above
 	pressed = false
 	a.floatWinDrag(&a.msgWin, handle, &pressed)
 	if a.msgWin.x != siblingX {
@@ -73,7 +73,8 @@ func TestLivePanelDragPersistsSnappedRect(t *testing.T) {
 	}
 
 	// Release + persist (the gesture-END path drawMessagesPanel runs).
-	a.ctx.mouseDown = false
+	release(a.ctx)
+	a.ctx.TakeClick()
 	a.floatWinDrag(&a.msgWin, handle, &pressed)
 	a.persistMsgSlot(w, h)
 

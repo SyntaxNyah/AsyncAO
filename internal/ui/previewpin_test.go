@@ -90,8 +90,8 @@ func TestTogglePreviewPinClearsBoth(t *testing.T) {
 func TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.previewBase = "char/x/(a)normal"
-	a.ctx.hoverID = "emote:normal"
-	a.ctx.clicked = true
+	armHoverPreview(a.ctx, "emote:normal", sdl.Rect{W: 1, H: 1})
+	click(a.ctx)
 
 	a.previewPinned = true
 	a.dismissPreviewOnClick()
@@ -104,7 +104,7 @@ func TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell(t *testing.T) {
 	if a.previewBase != "" {
 		t.Fatal("an unpinned box must dismiss on a click")
 	}
-	if a.ctx.hoverID != "" {
+	if hoverArmed(a.ctx) {
 		t.Fatal("the dismiss must route through closeSpritePreview so the dwell id is disarmed")
 	}
 }

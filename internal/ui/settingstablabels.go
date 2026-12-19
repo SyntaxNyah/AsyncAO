@@ -185,11 +185,16 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 	c.LabelClipped(pad+hintX, y+tabLabelRowLabelDY, a.formW-hintX, "shown between enabled parts (blank joins them directly)", ColTextDim)
 	y += fieldH + tabLabelRowGap
 	c.Label(pad, y+tabChipLabelY, "Preview:", ColTextDim)
-	label := buildTabChipLabel(tabChipKey{
-		name: tabLabelPreviewServer, char: tabLabelPreviewCharacter, area: tabLabelPreviewArea,
-		active: true, format: a.tabLabelFormat(),
-	})
+	label := a.tabLabelPreview()
 	pr := sdl.Rect{X: pad + tabLabelPreviewX, Y: y, W: c.TextWidth(label) + tabChipTextPadX, H: tabBarH}
 	drawTabChip(c, pr, ColPanelHi, ColPanelHi, sdl.Color{}, false, label, ColText)
 	return y + tabBarH + tabLabelRowGap
+}
+
+// tabLabelPreview is the sample tab label the settings preview chip shows for the current format.
+func (a *App) tabLabelPreview() string {
+	return buildTabChipLabel(tabChipKey{
+		name: tabLabelPreviewServer, char: tabLabelPreviewCharacter, area: tabLabelPreviewArea,
+		active: true, format: a.tabLabelFormat(),
+	})
 }

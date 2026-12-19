@@ -92,7 +92,7 @@ func TestUICfgRetired(t *testing.T) {
 		t.Skip("SDL key names unavailable headless")
 	}
 	a.d.Prefs.SetHotkey(hotkeyUIChrome, key)
-	a.ctx.hotkey = sdl.K_F4
+	keyDown(a.ctx, sdl.K_F4, sdl.KMOD_CTRL)
 
 	a.handleHotkeys()
 
@@ -122,7 +122,7 @@ func TestEditLayoutHotkey(t *testing.T) {
 		t.Skip("SDL key names unavailable headless")
 	}
 	a.d.Prefs.SetHotkey(hotkeyEditLayout, key)
-	a.ctx.hotkey = sdl.K_F2
+	keyDown(a.ctx, sdl.K_F2, sdl.KMOD_CTRL)
 
 	a.handleHotkeys()
 
@@ -230,9 +230,9 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	// the checkbox must NOT toggle, because Hovering() is blanked. This is exactly
 	// why a naive "just un-suppress the panel in edit" would ship a dead panel.
 	clickAt(c, rowX, rowY)
-	c.modalOn = true
+	c.SetModal(true)
 	a.drawToolboxPieces(w, h)
-	c.modalOn = false
+	c.SetModal(false)
 	if a.panelHidden(firstID) {
 		t.Fatalf("with modalOn set (editor fence), the panel must be click-dead — got %q hidden", firstID)
 	}
@@ -240,7 +240,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	// Case 2 (app.go's release path): clear modalOn around the draw, as the
 	// post-courtroom edit block does — the same click must now toggle the piece.
 	clickAt(c, rowX, rowY)
-	c.modalOn = false // app.go saves+clears modalOn while editing, then restores
+	c.SetModal(false) // app.go saves+clears modalOn while editing, then restores
 	a.findMouseOwner(w, h)
 	a.drawToolboxPieces(w, h)
 	if !a.panelHidden(firstID) {

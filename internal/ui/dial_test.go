@@ -126,7 +126,7 @@ func TestThePlusButtonJoinsTheSameServerAgain(t *testing.T) {
 		t.Fatalf("%d tabs, active %d", len(a.tabs), a.activeTab)
 	}
 	browse := func(at sdl.Rect) {
-		a.ctx.mouseX, a.ctx.mouseY, a.ctx.clicked = at.X+tabChipGapX, at.Y+at.H/2, true
+		clickAt(a.ctx, at.X+tabChipGapX, at.Y+at.H/2)
 		a.handleTabBar(testListW, testListH)
 	}
 	tabs, _ := a.tabBarRects(testListW, testListH)

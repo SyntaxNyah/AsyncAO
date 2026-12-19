@@ -515,13 +515,12 @@ func TestTheNoticeBoxDrawsThroughTheFrameAndTakesItsClicks(t *testing.T) {
 	driveFrame(a)
 
 	const body = "Server maintenance at 20:00 UTC."
-	if textCacheHasLabel(a.ctx, body) {
-		t.Fatal("the fixture already drew the body text before anything opened the box")
-	}
+	centre := sdl.Rect{X: (frameHarnessW - serverNoticeW) / 2, Y: frameHarnessH/2 - serverNoticeLineH, W: serverNoticeW, H: 2 * serverNoticeLineH}
+	closed := readRegion(t, a.ctx.Ren, centre)
 	a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, "S", body)
 	driveFrame(a)
-	if !textCacheHasLabel(a.ctx, body) {
-		t.Fatal("the notice body never reached the screen — App.Frame is not drawing the box")
+	if sameRegion(closed, readRegion(t, a.ctx.Ren, centre)) {
+		t.Fatal("the notice never reached the screen — App.Frame is not drawing the box")
 	}
 
 	// A click inside the panel but NOT on a button must not dismiss it. This is what
@@ -601,8 +600,8 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 	}
 }
 
-// TestEscClosesTheNoticeBoxFirst pins the Esc rung. Esc arrives as ctx.escPressed (NOT
-// keyPressed) and is answered by closeTopOverlay, which is also the reason the box is
+// TestEscClosesTheNoticeBoxFirst pins the Esc rung. The kit reports Esc on its own, not
+// as a key, and it is answered by closeTopOverlay, which is also the reason the box is
 // still dismissable from the keyboard while handleHotkeys is standing down.
 //
 // Priority matters: a floating panel open behind the box must survive the press that
@@ -650,11 +649,8 @@ func TestTheNoticeBoxFreezesTheTabStrip(t *testing.T) {
 // server refused us, and for a rate-limit refusal (429) redialling is the one action
 // that makes the situation worse.
 //
-// The second half is not decoration, it is the only thing standing between this gate
-// and vacuity — the arm being fenced shipped DEAD. It read c.keyPressed, which
-// HandleEvent can never set to Return (Return is answered with c.enter in an earlier
-// arm of the same switch), so "Enter joins the selected server" has done nothing since
-// it shipped. A fence around dead code passes no matter which way it is written.
+// The second half keeps this gate from passing against dead code: Enter must still join
+// a server that did not refuse us.
 func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
@@ -668,7 +664,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	a.screen = ScreenLobby
 	a.servers = []network.ServerEntry{{Name: "Refuser", IP: "127.0.0.1", WSPort: 1}}
 	a.lobby.mark(wantURL)
-	a.ctx.focusID = "" // the arrow/Enter block only runs when no field holds the caret
+	a.ctx.Focus("") // the arrow/Enter block only runs when no field holds the caret
 	// Arm the on-open auto-refresh's cap. lastLobbyRefreshAt is zero in a fresh fixture,
 	// which lobbyAutoRefreshDue reads as "maximally due", and a real master-list fetch
 	// would replace a.servers from a goroutine mid-test.
@@ -687,7 +683,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 
 	a.closeServerNotice()
 	a.lobby.mark(wantURL)
-	a.ctx.focusID = ""
+	a.ctx.Focus("")
 	driveEnter(a)
 	if a.dial == nil || a.dial.url != wantURL {
 		t.Fatalf("Enter with nothing in the way started no dial to %q — the lobby's "+
@@ -737,7 +733,7 @@ func TestEnterInTheICFieldIsFencedWithoutEatingTheDraft(t *testing.T) {
 			const pairedWith = 7
 			a.draftRef().IC = draft
 			a.activeScreen().pairWith = pairedWith
-			a.ctx.focusID = icFieldID // the field only returns its Enter while it holds focus
+			a.ctx.Focus(icFieldID) // the field only returns its Enter while it holds focus
 			a.openServerNotice(serverNoticeRemoved, "The server banned you.", "S", noticeLockdownReason)
 
 			driveEnter(a)
@@ -755,7 +751,7 @@ func TestEnterInTheICFieldIsFencedWithoutEatingTheDraft(t *testing.T) {
 			}
 
 			a.closeServerNotice()
-			a.ctx.focusID = icFieldID
+			a.ctx.Focus(icFieldID)
 			driveEnter(a)
 			if a.draftRef().IC != "" || a.activeScreen().pairWith != protocol.UnpairedCharID {
 				t.Fatalf("Enter with nothing in the way left icInput=%q pairWith=%d — this layout's "+
@@ -883,9 +879,9 @@ func TestTheNoticeBoxStaysClickableInAWindowSmallerThanItself(t *testing.T) {
 
 	a.warnLine = ""
 	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.mouseX, a.ctx.mouseY = cx, cy
-	a.ctx.downX, a.ctx.downY = cx, cy
-	a.ctx.clicked = true
+	pointAt(a.ctx, cx, cy)
+	pressAt(a.ctx, cx, cy)
+	click(a.ctx)
 	a.drawServerNotice(tinyW, tinyH)
 
 	if a.warnLine == "" {

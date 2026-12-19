@@ -122,9 +122,9 @@ func TestBothArmsBounceFocusToTheICInput(t *testing.T) {
 		a := armsTestApp(t, "realization")
 		a.screen = ScreenCourtroom
 		tc.arm(a)
-		if a.ctx.focusNext != icFieldID {
+		if next := pendingFocus(a.ctx); next != icFieldID {
 			t.Errorf("%s: focus queued onto %q, want %q (focus_ic_input, courtroom.cpp:6178/:6195)",
-				tc.name, a.ctx.focusNext, icFieldID)
+				tc.name, next, icFieldID)
 		}
 	}
 }

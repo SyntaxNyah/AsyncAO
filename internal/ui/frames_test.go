@@ -229,10 +229,13 @@ func TestAnUploadDraws(t *testing.T) {
 func TestTheCaretDrawsAtItsBlink(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	drawn(a)
-	a.ctx.focusID, a.ctx.caretOn, a.drawnCaretOn = "field", true, true
-	a.ctx.caretAcc = 300 * time.Millisecond
-	expectFrame(t, a, true, caretBlink-a.ctx.caretAcc, reasonCaret)
-	a.ctx.caretOn = false
+	const shown = 300 * time.Millisecond
+	a.ctx.Focus("field")
+	a.ctx.BeginFrame(shown)
+	a.drawnCaretOn = true
+	flip, _ := a.ctx.NextCaretFlip()
+	expectFrame(t, a, true, flip, reasonCaret)
+	a.ctx.BeginFrame(flip) // the caret blinks off
 	if !isDue(a, true) {
 		t.Error("a blink that is not on screen yet waits")
 	}

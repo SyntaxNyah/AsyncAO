@@ -34,8 +34,8 @@ func TestMenuConnectByAddress(t *testing.T) {
 	a := stageMenuBarApp(t)
 	a.screen = ScreenCourtroom
 	a.fireMenuItem(menuRow(t, menuServersTitle, "Connect by address…"))
-	if a.screen != ScreenLobby || !a.lobby.isByAddress || a.ctx.focusNext != serverAddressID {
-		t.Errorf("the form is not open: screen %v, form %v, field %q", a.screen, a.lobby.isByAddress, a.ctx.focusNext)
+	if next := pendingFocus(a.ctx); a.screen != ScreenLobby || !a.lobby.isByAddress || next != serverAddressID {
+		t.Errorf("the form is not open: screen %v, form %v, field %q", a.screen, a.lobby.isByAddress, next)
 	}
 }
 

@@ -22,17 +22,14 @@ var menuBarUnderRect = sdl.Rect{X: 40, Y: 4, W: 120, H: 14}
 func stageMenuBarApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.ctx.mouseX, a.ctx.mouseY = -1, -1 // start with the pointer off every rect
+	pointAt(a.ctx, -1, -1) // start with the pointer off every rect
 	return a
 }
 
-// menuBarFrameFor runs one phase-1 the way App.Frame does — with the per-frame
-// overlay-fence registry cleared first. That clear is BeginFrame's job (ui.go) and
-// these unit fixtures don't run it; without it the BOUNDED registry (overlayCap)
-// fills across successive synthetic frames and later publications are dropped.
+// menuBarFrameFor runs one phase-1 the way App.Frame does, with the overlay registry BeginFrame clears released first:
+// these fixtures run no BeginFrame, and the bounded registry would fill across their frames.
 func menuBarFrameFor(a *App, w, h int32) {
-	a.ctx.overlayN, a.ctx.overlayDrops = 0, 0
-	a.ctx.overlayOwner, a.ctx.overlayOwnerMark = false, 0
+	a.ctx.ReleaseOverlays(0)
 	a.menuBarFrame(w, h)
 }
 
@@ -68,10 +65,10 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			if a.menuBar.draws {
 				t.Error("the editor owns the top band: the strip must not paint over its banner (Done lives at Y=2..24)")
 			}
-			if c.overlayN != 0 {
-				t.Errorf("a strip that paints nothing must fence nothing, got registry depth %d", c.overlayN)
+			if c.OverlayMark() != 0 {
+				t.Errorf("a strip that paints nothing must fence nothing, got registry depth %d", c.OverlayMark())
 			}
-			if a.menuBarOpen() || c.modalOn || a.menuFenceOn {
+			if a.menuBarOpen() || c.Modal() || a.menuFenceOn {
 				t.Error("an editor frame must close the pane and release the modal fence")
 			}
 			if got := a.topChromeH(); got != band {
@@ -118,8 +115,8 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 			t.Fatal("fixture: the Extras menu no longer carries an Edit layout row")
 		}
 		row := menuPaneRowRect(a.menuPaneRect(ei, w, h), menuExtrasItems, ri)
-		c.mouseX, c.mouseY = row.X+row.W/2, row.Y+row.H/2
-		c.clicked = true
+		pointAt(c, row.X+row.W/2, row.Y+row.H/2)
+		click(c)
 		menuBarFrameFor(a, w, h)
 
 		if !a.layoutEditorArmed() {
@@ -128,8 +125,8 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		if a.menuBar.draws {
 			t.Error("the frame our own row armed the editor still latched a paint — the strip lands on the banner")
 		}
-		if c.overlayN != 0 {
-			t.Errorf("the strip published %d fence(s) for pixels it no longer paints", c.overlayN)
+		if c.OverlayMark() != 0 {
+			t.Errorf("the strip published %d fence(s) for pixels it no longer paints", c.OverlayMark())
 		}
 		if a.menuBarOpen() || a.menuFenceOn {
 			t.Error("the pane must be closed and the modal fence released on the arm frame")
@@ -197,7 +194,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 				}
 				// Recovered INERT: no fence was published and no input was taken for it,
 				// so it must not offer hover feedback either.
-				a.ctx.mouseX, a.ctx.mouseY = a.menuBarTitleRect(0).X+1, 1
+				pointAt(a.ctx, a.menuBarTitleRect(0).X+1, 1)
 				if a.menuBarHot(a.menuBarTitleRect(0)) {
 					t.Error("the recovered strip highlights a title whose click it already refused")
 				}
@@ -236,17 +233,17 @@ func TestMenuBarReleaseDoesNotStealASiblingFence(t *testing.T) {
 
 	// The roster menu is open and holding the shared flag.
 	a.activeScreen().rosterMenuOpen, a.activeScreen().rosterMenuFenceOn = true, true
-	c.modalOn = true
+	c.SetModal(true)
 
 	a.menuOpen = menuBarMenus[0].title
 	menuBarFrameFor(a, w, h)
-	if !c.modalOn || !a.menuFenceOn {
+	if !c.Modal() || !a.menuFenceOn {
 		t.Fatal("the open pane must hold the fence too")
 	}
 
 	a.closeMenuBar()
 	menuBarFrameFor(a, w, h)
-	if !c.modalOn {
+	if !c.Modal() {
 		t.Error("closing our pane released the ROSTER MENU's fence: everything under it is live for a frame")
 	}
 	if a.menuFenceOn {
@@ -255,12 +252,12 @@ func TestMenuBarReleaseDoesNotStealASiblingFence(t *testing.T) {
 
 	// With no sibling holding it, the ordinary release still happens.
 	a.activeScreen().rosterMenuOpen, a.activeScreen().rosterMenuFenceOn = false, false
-	c.modalOn = false
+	c.SetModal(false)
 	a.menuOpen = menuBarMenus[0].title
 	menuBarFrameFor(a, w, h)
 	a.closeMenuBar()
 	menuBarFrameFor(a, w, h)
-	if c.modalOn || a.menuFenceOn {
+	if c.Modal() || a.menuFenceOn {
 		t.Error("with nobody else holding it, the frame the pane closes must release the fence")
 	}
 }
@@ -312,7 +309,7 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 
 	title := a.menuBarTitleRect(0)
-	c.mouseX, c.mouseY = title.X+title.W/2, title.Y+title.H/2
+	pointAt(c, title.X+title.W/2, title.Y+title.H/2)
 	menuBarFrameFor(a, w, h)
 	if !a.menuBarHot(title) {
 		t.Fatal("fixture: an ordinary frame must highlight the title under the cursor")
@@ -353,13 +350,16 @@ func TestMenuBarFrameFitsInTheFenceRegistry(t *testing.T) {
 		t.Fatal("fixture: the submenu must be open")
 	}
 	// The last publisher of a real frame: the compact toolbox, from inside the pass.
-	c.AddOverlay(sdl.Rect{X: 900, Y: 600, W: 160, H: 22})
-
-	if c.overlayDrops != 0 {
-		t.Errorf("%d fence publication(s) dropped on an ordinary frame — the LAST publisher (the toolbox) is the one that loses, silently restoring #26's click-through", c.overlayDrops)
+	toolbox := sdl.Rect{X: 900, Y: 600, W: 160, H: 22}
+	c.AddOverlay(toolbox)
+	if !c.UnderOverlay(toolbox.X+1, toolbox.Y+1) {
+		t.Error("the toolbox publication was dropped on an ordinary frame — the LAST publisher is the one that loses, silently restoring #26's click-through")
 	}
-	if c.overlayN >= overlayCap {
-		t.Errorf("the registry is full at %d/%d on an ordinary frame: no headroom left", c.overlayN, overlayCap)
+	// Headroom: one more publication still lands.
+	spare := sdl.Rect{X: 0, Y: 700, W: 10, H: 10}
+	c.AddOverlay(spare)
+	if !c.UnderOverlay(spare.X+1, spare.Y+1) {
+		t.Error("the registry is full on an ordinary frame: no headroom left")
 	}
 }
 
@@ -377,19 +377,19 @@ func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 
 	// Cursor over the buried widget, which is under the strip band. Baseline: this
 	// is the bug — with no fence the buried widget hovers and would fire.
-	c.mouseX, c.mouseY = menuBarUnderRect.X+10, menuBarUnderRect.Y+2
-	c.downX, c.downY = c.mouseX, c.mouseY
-	c.clicked = true
+	pointAt(c, menuBarUnderRect.X+10, menuBarUnderRect.Y+2)
+	press(c)
+	click(c)
 	if !c.Hovering(menuBarUnderRect) || !c.ClickedIn(menuBarUnderRect) {
 		t.Fatal("test setup: the cursor must start over the buried widget")
 	}
-	c.clicked = false
+	c.TakeClick()
 
 	menuBarFrameFor(a, w, h)
 	if !a.menuBar.draws || !a.menuBar.live {
 		t.Fatalf("the bar must draw and be live on a plain lobby frame (draws=%v live=%v)", a.menuBar.draws, a.menuBar.live)
 	}
-	if c.overlayN == 0 {
+	if c.OverlayMark() == 0 {
 		t.Fatal("menuBarFrame must publish the strip's overlay fence")
 	}
 	if c.Hovering(menuBarUnderRect) {
@@ -406,7 +406,7 @@ func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 
 	// Outside the strip the frame is untouched: this is a rect fence, not modalOn.
 	below := sdl.Rect{X: 40, Y: menuBarH + 40, W: 120, H: 20}
-	c.mouseX, c.mouseY = below.X+5, below.Y+5
+	pointAt(c, below.X+5, below.Y+5)
 	if !c.Hovering(below) {
 		t.Error("a widget clear of the strip must stay live — the bar fences its rect, not the frame")
 	}
@@ -433,13 +433,13 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 	strip := sdl.Rect{X: pane.X + 4, Y: pane.Y + 4, W: 80, H: 20}
 	ownMark := c.OverlayMark()
 	c.AddOverlay(strip)
-	c.mouseX, c.mouseY = strip.X+5, strip.Y+5
+	pointAt(c, strip.X+5, strip.Y+5)
 
 	prev := c.PushOverlayOwner(ownMark)
 	if c.Hovering(strip) {
 		t.Error("an occluder that suspends its OWN fence must still yield to the menu bar's earlier pane fence")
 	}
-	if !c.UnderOverlay(c.mouseX, c.mouseY) {
+	if !c.UnderOverlay(pointerX(c), pointerY(c)) {
 		t.Error("the raw query must agree with hovering(): the pane fence is published earlier, so it is still in force")
 	}
 	c.PopOverlayOwner(prev)
@@ -454,19 +454,19 @@ func TestMenuBarModalFenceHeldAndReleased(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 
 	menuBarFrameFor(a, w, h)
-	if c.modalOn || a.menuFenceOn {
+	if c.Modal() || a.menuFenceOn {
 		t.Fatal("a closed menu bar must not hold the modal fence")
 	}
 
 	a.menuOpen = menuBarMenus[1].title
 	menuBarFrameFor(a, w, h)
-	if !c.modalOn || !a.menuFenceOn {
+	if !c.Modal() || !a.menuFenceOn {
 		t.Fatal("an open pane must hold the kit's modal fence")
 	}
 
 	a.closeMenuBar()
 	menuBarFrameFor(a, w, h)
-	if c.modalOn || a.menuFenceOn {
+	if c.Modal() || a.menuFenceOn {
 		t.Fatal("the frame the pane closes must RELEASE the modal fence — an un-released modalOn freezes the UI")
 	}
 
@@ -475,7 +475,7 @@ func TestMenuBarModalFenceHeldAndReleased(t *testing.T) {
 	menuBarFrameFor(a, w, h)
 	a.gifExporting = true
 	menuBarFrameFor(a, w, h)
-	if c.modalOn || a.menuFenceOn || a.menuBarOpen() {
+	if c.Modal() || a.menuFenceOn || a.menuBarOpen() {
 		t.Fatal("hiding the bar (gif export) must close the pane and release the fence")
 	}
 }
@@ -508,25 +508,25 @@ func TestMenuBarClickOpensTogglesAndSwitches(t *testing.T) {
 	first := a.menuBarTitleRect(0)
 	second := a.menuBarTitleRect(1)
 
-	c.mouseX, c.mouseY = first.X+first.W/2, first.Y+first.H/2
-	c.clicked = true
+	pointAt(c, first.X+first.W/2, first.Y+first.H/2)
+	click(c)
 	menuBarFrameFor(a, w, h)
 	if a.menuOpen != menuBarMenus[0].title {
 		t.Fatalf("a click on a title must open its menu, got %q", a.menuOpen)
 	}
-	if c.clicked {
+	if c.Clicked() {
 		t.Error("the bar must consume the click it acted on")
 	}
 
 	// Hover-to-switch: no click, just the cursor on a neighbouring title.
-	c.mouseX, c.mouseY = second.X+second.W/2, second.Y+second.H/2
+	pointAt(c, second.X+second.W/2, second.Y+second.H/2)
 	menuBarFrameFor(a, w, h)
 	if a.menuOpen != menuBarMenus[1].title {
 		t.Fatalf("hovering another title while a pane is open must switch to it, got %q", a.menuOpen)
 	}
 
 	// Clicking the OPEN title toggles it shut.
-	c.clicked = true
+	click(c)
 	menuBarFrameFor(a, w, h)
 	if a.menuBarOpen() {
 		t.Fatal("clicking the open menu's own title must close it")
@@ -541,22 +541,22 @@ func TestMenuBarDoesNotStealClicksItDidNotConsume(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	c.mouseX, c.mouseY = 400, 400
-	c.clicked = true
+	pointAt(c, 400, 400)
+	click(c)
 	menuBarFrameFor(a, w, h)
-	if !c.clicked {
+	if !c.Clicked() {
 		t.Fatal("a closed menu bar must not swallow a click that landed on the screen")
 	}
 
 	// With a pane open, the dismissing click IS ours: it closes the menu and is
 	// swallowed, so the raw-PointIn sites underneath can't also act on it.
 	a.menuOpen = menuBarMenus[0].title
-	c.clicked = true
+	click(c)
 	menuBarFrameFor(a, w, h)
 	if a.menuBarOpen() {
 		t.Fatal("a click outside the strip and pane must close the open menu")
 	}
-	if c.clicked {
+	if c.Clicked() {
 		t.Error("the dismissing click must be swallowed — the user meant 'put the menu away', not 'press what's under it'")
 	}
 }
@@ -590,8 +590,8 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	pane := a.menuBar.pane
 	row := menuPaneRowRect(pane, items, si)
 
-	c.mouseX, c.mouseY = row.X+row.W/2, row.Y+row.H/2
-	fencesBefore := c.overlayN
+	pointAt(c, row.X+row.W/2, row.Y+row.H/2)
+	fencesBefore := c.OverlayMark()
 	menuBarFrameFor(a, w, h)
 	if a.menuSub != items[si].label {
 		t.Fatalf("hovering a submenu row must open it, got %q", a.menuSub)
@@ -599,7 +599,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	if a.menuBar.sub.W <= 0 || a.menuBar.sub.H <= 0 {
 		t.Fatal("an open submenu must resolve a pane rect")
 	}
-	if c.overlayN <= fencesBefore {
+	if c.OverlayMark() <= fencesBefore {
 		t.Error("the open submenu must publish its own overlay fence — it paints over the screen too")
 	}
 	// The submenu must not sit under the strip or off the window.
@@ -611,7 +611,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	for i := range items {
 		if items[i].kind == menuItemAction || items[i].kind == menuItemCheck {
 			r := menuPaneRowRect(pane, items, i)
-			c.mouseX, c.mouseY = r.X+r.W/2, r.Y+r.H/2
+			pointAt(c, r.X+r.W/2, r.Y+r.H/2)
 			break
 		}
 	}
@@ -729,7 +729,7 @@ func TestMenuBarSuppressedUnderBlockingModal(t *testing.T) {
 	if a.menuBarOpen() {
 		t.Error("a blocking modal must force the pane closed")
 	}
-	if c.modalOn || a.menuFenceOn {
+	if c.Modal() || a.menuFenceOn {
 		t.Error("and the bar's modal fence must be released, so the modal's buttons stay live")
 	}
 	if !a.menuBar.draws {
@@ -748,8 +748,8 @@ func TestMenuBarPublishesNothingWhilePointerIsFenced(t *testing.T) {
 
 	c.BlockPointer()
 	menuBarFrameFor(a, w, h)
-	if c.overlayN != 0 {
-		t.Errorf("a later overlay already owns the pointer: publish nothing (depth %d)", c.overlayN)
+	if c.OverlayMark() != 0 {
+		t.Errorf("a later overlay already owns the pointer: publish nothing (depth %d)", c.OverlayMark())
 	}
 	if a.menuBar.live {
 		t.Error("the latch must record that the bar is inert this frame")
@@ -858,7 +858,7 @@ func TestDrawLobbyWithMenuBarZeroAlloc(t *testing.T) {
 	defer cleanup()
 
 	const w, h = int32(1280), int32(720)
-	a.ctx.mouseX, a.ctx.mouseY = a.menuBarTitleRect(0).X+2, 6 // parked on a title: the hover highlight is measured too
+	pointAt(a.ctx, a.menuBarTitleRect(0).X+2, 6) // parked on a title: the hover highlight is measured too
 	draw := func() {
 		menuBarFrameFor(a, w, h)
 		a.noteScreenTransition()
@@ -902,8 +902,7 @@ func TestDrawMenuBarOpenPaneZeroAlloc(t *testing.T) {
 	if a.menuBar.sub.W <= 0 {
 		t.Fatal("the fixture must open a submenu")
 	}
-	a.ctx.mouseX = a.menuBar.sub.X + a.menuBar.sub.W/2
-	a.ctx.mouseY = a.menuBar.sub.Y + menuPanePadY + menuPaneRowH/2
+	pointAt(a.ctx, a.menuBar.sub.X+a.menuBar.sub.W/2, a.menuBar.sub.Y+menuPanePadY+menuPaneRowH/2)
 
 	draw := func() {
 		menuBarFrameFor(a, w, h)
