@@ -7,7 +7,7 @@ message: Hi
 <link rel="stylesheet" href="chatbox.css">
 <chatbox>
   <img class="tl" src="tl.png"><div class="t"></div><img class="tr" src="tr.png">
-  <div class="l"></div><div class="c"><message/></div><div class="r"></div>
+  <div class="l"></div><div class="c"><message></message></div><div class="r"></div>
   <img class="bl" src="bl.png"><div class="b"></div><img class="br" src="br.png">
 </chatbox>
 -- chatbox.css --

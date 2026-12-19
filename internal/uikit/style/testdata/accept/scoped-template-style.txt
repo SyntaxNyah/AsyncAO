@@ -21,7 +21,7 @@ name: a template's <style> applies only inside its instances, not to content pas
 -- templates/panel.html --
 <template name="panel" params="title">
   <style>.title { color: #ff0000; }</style>
-  <div class="panel"><span class="title" id="inner">{title}</span><slot/></div>
+  <div class="panel"><span class="title" id="inner">{title}</span><slot></slot></div>
 </template>
 -- base.css --
 .title { color: #00ff00; }

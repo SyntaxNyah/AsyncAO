@@ -1,0 +1,8 @@
+-- case --
+name: an end tag with no open element of that name is an error where it stands
+read: markup
+-- m.html --
+<div>one</div>
+</span>
+-- problems --
+m.html:2: error: span

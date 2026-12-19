@@ -84,15 +84,15 @@ separate theme, listed under its own title.
 </head>
 <body>
   <screen name="courtroom">
-    <module src="modules/viewport.html"    class="viewport"/>
-    <module src="modules/side.html"        class="side"/>
-    <module src="modules/ic-controls.html" class="controls"/>
+    <module src="modules/viewport.html"    class="viewport"></module>
+    <module src="modules/side.html"        class="side"></module>
+    <module src="modules/ic-controls.html" class="controls"></module>
   </screen>
   <screen name="charselect">
-    <module src="modules/charselect.html"/>
+    <module src="modules/charselect.html"></module>
   </screen>
   <screen name="about">
-    <module src="modules/about.html"/>
+    <module src="modules/about.html"></module>
   </screen>
 </body>
 </html>
@@ -153,14 +153,16 @@ Attributes on any element:
 
 A template instance also takes its declared params (section 5).
 
-**Reading is forgiving.** Unclosed tags close with their parent; `/>` closes any tag;
-attribute values need no quotes; HTML's named entities work.
-
-**Invalid HTML is an error, never repaired.** An unquoted value directly before `/>`
-(`<panel title=Evidence/>`: in HTML the slash is part of the value) and a self-closed
-`<textarea/>`, `<style/>` or `<title/>` (in HTML they start raw text that runs to the end of the
-file) are load errors with their file and line. Quote the value or put a space before `/>`;
-write `<textarea></textarea>`. Tag and attribute names are not
+**Strict HTML.** Invalid HTML is a load error with its file and line; AsyncAO never repairs it.
+- Every element that is not void needs its end tag, also those HTML lets you leave out
+  (`</option>`, `</head>`, `</body>`). End tags close the innermost open element.
+- `/>` is allowed only on void elements: `img`, `input`, `link`, `meta`, `br`, `col`, `area`,
+  `hr`, `source`, `wbr`. `<slot/>`, `<module src="x"/>` and `<div/>` are errors; write
+  `<slot></slot>`. A self-closed `<textarea/>`, `<style/>` or `<title/>` would, in HTML, start
+  raw text that runs to the end of the file.
+- Attribute values need no quotes, as in HTML; an unquoted value ends at a space or `>`, so in
+  `<img src=a.png/>` the slash is part of the value.
+- HTML's named entities work. Tag and attribute names are not
 case sensitive. Comments and the doctype are ignored; text that is only whitespace between
 elements is dropped, and runs of whitespace in text become one space.
 
@@ -208,21 +210,21 @@ map keys to the same actions buttons call.
 <template name="panel" params="title">
   <div class="panel">
     <span class="panel-title">{title}</span>
-    <slot/>
+    <slot></slot>
   </div>
 </template>
 ```
 
 ```html
-<shout-button shout="objection"/>
+<shout-button shout="objection"></shout-button>
 <panel title="Evidence"><repeat model="court.evidence" as="ev">…</repeat></panel>
 ```
 
 - A template is used by its name as a tag. A param written `name=default` has a default; a
   param without one is required, and leaving it out is a load error.
-- `<slot/>` is replaced by the instance's children. A template has at most one slot.
+- `<slot></slot>` is replaced by the instance's children. A template has at most one slot.
 - A `<style>` inside a template or a module applies only inside its instances. Content passed
-  into a `<slot/>` belongs to the file that wrote it, so the template's scoped rules do not
+  into a `<slot></slot>` belongs to the file that wrote it, so the template's scoped rules do not
   reach it.
 - A template that uses itself, directly or through others, is a load error; nesting is capped
   (section 15).
@@ -390,15 +392,15 @@ A skin is `chatbox.html`, `chatbox.css`, or both, in `chatboxes/<name>/`:
 <!-- chatboxes/butterfly/chatbox.html -->
 <link rel="stylesheet" href="chatbox.css">
 <chatbox>
-  <div class="body"><message/><arrow/></div>
-  <div class="plate"><char-icon/><showname/></div>
+  <div class="body"><message></message><arrow></arrow></div>
+  <div class="plate"><char-icon></char-icon><showname></showname></div>
   <img class="ribbon" src="ribbon.webp">
 </chatbox>
-<shout name="objection" src="shouts/objection.webp" sound="shouts/objection.opus">
-<shout name="holdit"    src="shouts/holdit.webp">
-<shout name="takethat"  src="shouts/takethat.webp">
-<speedlines side="pro"  src="lines/prosecution.webp">
-<speedlines side="def"  src="lines/defense.webp">
+<shout name="objection" src="shouts/objection.webp" sound="shouts/objection.opus"></shout>
+<shout name="holdit"    src="shouts/holdit.webp"></shout>
+<shout name="takethat"  src="shouts/takethat.webp"></shout>
+<speedlines side="pro"  src="lines/prosecution.webp"></speedlines>
+<speedlines side="def"  src="lines/defense.webp"></speedlines>
 ```
 
 ```css
@@ -421,7 +423,7 @@ chatbox[side=pro] .plate { border-image-source: url("plate-red.png"); }
 @keyframes blink { to { opacity: 1; } }
 ```
 
-- A skin with only `chatbox.css` gets `<chatbox><showname/><message/><arrow/></chatbox>`.
+- A skin with only `chatbox.css` gets `<chatbox><showname></showname><message></message><arrow></arrow></chatbox>`.
 - A skin may be one `chatbox.html` with its own `<style>`.
 - Elements allowed: `chatbox` (the root, exactly one), `div`, `img`, `showname`, `message`,
   `arrow`, `char-icon`, `evidence`, `shout` (`name`, `src`, `sound`), `speedlines` (`side`,

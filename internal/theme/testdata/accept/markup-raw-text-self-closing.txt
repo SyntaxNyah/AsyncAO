@@ -1,5 +1,5 @@
 -- case --
-name: <textarea/>, <style/> and <title/> are invalid HTML (they start raw text that swallows the file); a load error, never repaired
+name: <textarea/> is invalid HTML (it starts raw text that swallows the file); a load error, never repaired
 read: markup
 -- m.html --
 <div>before</div>

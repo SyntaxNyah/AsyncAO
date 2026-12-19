@@ -77,7 +77,7 @@ feature first (step 7's "API first, extract, move"), then give it markup.
 | Missing parts | What a theme leaves out is not loaded and does not appear; the theme report lists it. A minimal theme is valid. New themes start as a copy of the default theme. |
 | Theme metadata | In `layout.html`'s `<head>`: `<title>`, and `<meta>` `author`, `license`, `version`, `description`, `format`. A newer major `format` is refused. |
 | Old themes | AO2 themes are refused today. Old AsyncAO themes (`asyncao_theme.ini`) are refused from phase 4 on. No converter. |
-| HTML parsing | Forgiving: unclosed tags close with their parent, `/>` closes any tag, attributes need no quotes. Built on `golang.org/x/net/html`'s **tokenizer** with our own tree builder (its full parser ignores `/>` on custom tags). Unknown tags, attributes, properties or binding names are load errors with file and line. |
+| HTML parsing (strict, 2026-12-19) | Strict HTML: invalid HTML is a load error with file and line, never repaired. Every non-void element needs its end tag, also those HTML lets you leave out (`</option>`, `</body>`); end tags close the innermost open element only; `/>` is allowed only on void elements (`img`, `input`, `link`, `meta`, …). Attribute values need no quotes, as in HTML. Built on `golang.org/x/net/html`'s **tokenizer** with our own tree builder (its full parser repairs everything silently and keeps no line numbers). Unknown tags, attributes, properties or binding names are load errors with file and line. |
 | Where code lives | Parsing in `internal/theme` (no SDL, fuzz tested). Selector matching, cascade and layout in SDL-free `internal/uikit/style` and `internal/uikit/layout`. The kit (today's `Ctx` and widgets), bindings, painting and input in `internal/uikit`. No other new packages. |
 | uikit in this plan | RESTRUCTURING_PLAN steps 4 and 5 are done here (phases U and 1), so there is one plan for the kit, its layout engine and the markup on top. Their requirements (issues, input model, export surface, `AsyncResult`) carry over unchanged. |
 | Reuse | Inside each theme: `base.css` → tokens → component tokens → variants → templates → one-offs. `style=` may set only custom properties (`--x`). |
@@ -110,7 +110,7 @@ feature first (step 7's "API first, extract, move"), then give it markup.
 | Chatbox skins | Their own category, not part of themes. A skin is `chatbox.html` and/or `chatbox.css` in the theme's HTML/CSS subset, with no actions, bindings, templates or modules. A theme may ship a default chatbox in its `chatbox/` folder (new format only). A character's skin replaces it whole while the Character chatboxes setting is on; never mixed. |
 | Skin lookup | `char.ini chat=` names the skin. `chatboxes/<name>/` first, then the old `misc/<name>/`; the player's folders, then the server. The new format wins. |
 | Old AO2 skins | Read by a legacy reader that writes the same document; it fills gaps with AO2's stock values. New-format skins: what is left out is not drawn. |
-| `chatbox.html` optional | A skin with only `chatbox.css` gets `<chatbox><showname/><message/><arrow/></chatbox>`. |
+| `chatbox.html` optional | A skin with only `chatbox.css` gets `<chatbox><showname></showname><message></message><arrow></arrow></chatbox>`. |
 | Content in HTML | `<shout>` and `<speedlines>` are elements in `chatbox.html`; `<img>` for extra parts. Looks stay in CSS. |
 | Content elements | `showname`, `message`, `arrow`, `char-icon` (speaker's icon), `evidence` (evidence being presented). The viewport fills them. |
 | Viewport attributes | `<chatbox>` gets `side` (`def`, `pro`, `wit`, …) and `pair` (while paired); classes `typing`, `done`, `idle`, `no-showname`. |
@@ -178,15 +178,15 @@ Only `layout.html` is required. Everything else is reached by `<link>`, `<module
 </head>
 <body>
   <screen name="courtroom">
-    <module src="modules/viewport.html"    class="viewport"/>
-    <module src="modules/side.html"        class="side"/>
-    <module src="modules/ic-controls.html" class="controls"/>
+    <module src="modules/viewport.html"    class="viewport"></module>
+    <module src="modules/side.html"        class="side"></module>
+    <module src="modules/ic-controls.html" class="controls"></module>
   </screen>
   <screen name="charselect">
-    <module src="modules/charselect.html"/>
+    <module src="modules/charselect.html"></module>
   </screen>
   <screen name="about">
-    <module src="modules/about.html"/>
+    <module src="modules/about.html"></module>
   </screen>
 </body>
 </html>
@@ -245,14 +245,14 @@ than `<link>`, any URL with a scheme (`http:`, `file:`, `data:`).
 <template name="panel" params="title">
   <div class="panel">
     <span class="panel-title">{title}</span>
-    <slot/>
+    <slot></slot>
   </div>
 </template>
 ```
 
-- A template is used by its name as a tag: `<shout-button shout="objection"/>`. A param with
+- A template is used by its name as a tag: `<shout-button shout="objection"></shout-button>`. A param with
   `=` has a default; a param without one is required (load error when missing).
-- `<slot/>` is replaced by the instance's child nodes (HTML's name for it; one unnamed slot per template).
+- `<slot></slot>` is replaced by the instance's child nodes (HTML's name for it; one unnamed slot per template).
 - A `<style>` inside a template or module applies only inside its instances (scoped).
 - Instantiation depth is capped (`maxTemplateDepth`); a template that uses itself is a load
   error.
@@ -308,15 +308,15 @@ through each other; `transform-origin` is always the centre of the box.
 <!-- chatboxes/butterfly/chatbox.html -->
 <link rel="stylesheet" href="chatbox.css">        <!-- or a <style> here -->
 <chatbox>
-  <div class="body"><message/><arrow/></div>
-  <div class="plate"><char-icon/><showname/></div>
+  <div class="body"><message></message><arrow></arrow></div>
+  <div class="plate"><char-icon></char-icon><showname></showname></div>
   <img class="ribbon" src="ribbon.webp">
 </chatbox>
-<shout name="objection" src="shouts/objection.webp">
-<shout name="holdit"    src="shouts/holdit.webp">
-<shout name="takethat"  src="shouts/takethat.webp">
-<speedlines side="pro"  src="lines/prosecution.webp">
-<speedlines side="def"  src="lines/defense.webp">
+<shout name="objection" src="shouts/objection.webp"></shout>
+<shout name="holdit"    src="shouts/holdit.webp"></shout>
+<shout name="takethat"  src="shouts/takethat.webp"></shout>
+<speedlines side="pro"  src="lines/prosecution.webp"></speedlines>
+<speedlines side="def"  src="lines/defense.webp"></speedlines>
 ```
 
 ```css
@@ -1100,8 +1100,8 @@ make pass.
    ```
 
    The reader for this layout is about twenty lines in the test file; do not add a dependency
-   for it. Cover at least: forgiving HTML (unclosed `<li>`, `/>` on custom tags, unquoted
-   attributes, entities); unknown tag, property and binding errors with file and line;
+   for it. Cover at least: strict HTML (unclosed tags, `/>` on non-void tags, mis-nested end
+   tags as errors; unquoted attributes, entities); unknown tag, property and binding errors with file and line;
    cascade order and specificity; `var()` with fallback and with user.css overriding; scoped
    template styles; flex grow/shrink/wrap; grid with areas, `fr`, `minmax`, `clamp`,
    `repeat(auto-fill, minmax())`; `@media`; absolute inset; text wrap and ellipsis; the
@@ -1125,10 +1125,10 @@ make pass.
 - `golang.org/x/net/html` (checked in a scratch module, v0.65.0): an unquoted value directly
   before `/>` keeps the slash (`src=a.html/` gives `a.html/` and an open tag), and
   `<textarea/>`, `<style/>` and `<title/>` swallow the rest of the file as raw text. Both are
-  invalid HTML, and invalid HTML is not repaired (maintainer, 2026-12-19): each is a load error
-  with file and line (`markup-unquoted-value-before-slash`, `markup-raw-text-self-closing`). The
-  reader detects the first by the raw token ending in `/>` while the last unquoted value ends in
-  `/`, the second by a self-closing token for a raw-text tag.
+  HTML's own behaviour, and invalid HTML is not repaired (maintainer, 2026-12-19), so the reader
+  is strict HTML (Part 1): the slash stays in the value (`markup-unquoted-value-before-slash`),
+  and `/>` on a non-void tag, `<textarea/>` included, is a load error with file and line
+  (`markup-self-closing-non-void`, `markup-raw-text-self-closing`).
 - `html`, `head` and `body` were missing from 2.3's element list; added.
 
 **Stop and ask when.** A case cannot be written without inventing behaviour that Part 2 does
@@ -1433,18 +1433,21 @@ Work:
   		switch tt {
   		case html.ErrorToken:
   			if z.Err() == io.EOF {
-  				return root, probs // EOF closes everything still open
+  				return root, unclosed(stack, probs) // every element still open is an error
   			}
   			return root, append(probs, Problem{Pos: pos, Msg: z.Err().Error()})
   		case html.StartTagToken, html.SelfClosingTagToken:
   			n := startNode(z, pos)
   			top := stack[len(stack)-1]
   			top.Kids = append(top.Kids, n)
+  			if tt == html.SelfClosingTagToken && !isVoid(n.Tag) {
+  				probs = append(probs, selfClosedProblem(n, raw)) // invalid HTML, never repaired
+  			}
   			if tt == html.StartTagToken && !isVoid(n.Tag) {
   				stack = append(stack, n)
   			}
   		case html.EndTagToken:
-  			stack, probs = closeTo(stack, tagName(z), pos, probs)
+  			stack, probs = closeInnermost(stack, tagName(z), pos, probs)
   		case html.TextToken:
   			appendText(stack[len(stack)-1], z.Text(), pos)
   		}
@@ -1453,12 +1456,17 @@ Work:
   }
   ```
 
-  `closeTo` pops up to and including the nearest open element with that tag; an end tag with
-  no open match is a notice, ignored. Void tags: `img`, `input`, `link`, `meta`, `br`, `col`,
+  `closeInnermost` closes the innermost open element when the end tag names it. Otherwise it
+  is an error: an end tag with no open element of that name is reported where it stands; one
+  that names an outer element reports each element it would skip as not closed (at that
+  element's start), then closes up to it, so the rest of the file still reads. At the end of the
+  file every open element is reported as not closed. A self-closing token for a non-void tag is
+  an error (`selfClosedProblem`; for `textarea`, `style` and `title` the tokenizer has already
+  swallowed the rest of the file as text). Void tags: `img`, `input`, `link`, `meta`, `br`, `col`,
   `area`, `hr`, `source`, `wbr`. Comments and the doctype are dropped. Whitespace-only text
   between elements is dropped; other text keeps single spaces (collapse runs).
 - Vocabulary check is a separate pass over the tree (`checkVocabulary`), so the builder stays
-  forgiving and the errors carry positions.
+  small and the errors carry positions.
 
 Tests: the phase 0 markup cases, plus `FuzzReadMarkup` joining the package's fuzz tests (no
 panic, positions within the file, depth cap holds).
@@ -1528,7 +1536,7 @@ Tests: phase 0 cascade cases; `TestResolveAllocs` (0 after the first call);
 
 Traps: `class.taken="{char.taken}"` adds or removes the class `taken`; it is not an attribute
 selector. Template-scoped rules must not match nodes outside their instances, including
-`<slot/>` content passed in from the module (that content belongs to the module's scope).
+`<slot></slot>` content passed in from the module (that content belongs to the module's scope).
 
 #### 1d. Layout (`internal/uikit/layout`)
 
@@ -1680,7 +1688,7 @@ change.
    `TestAnimationDelayAndFillMode`.
 1. `internal/theme/skin.go`: `ReadSkin(files fs.FS) (*Skin, []Problem)`. Accepts
    `chatbox.html`, `chatbox.css` or both. With only CSS, the document is
-   `<chatbox><showname/><message/><arrow/></chatbox>`. Checks the skin vocabulary (2.8).
+   `<chatbox><showname></showname><message></message><arrow></arrow></chatbox>`. Checks the skin vocabulary (2.8).
    Collects `<shout>` and `<speedlines>` into `Skin.Shouts` / `Skin.Speedlines`.
 2. `internal/theme/legacyskin.go`: `ReadLegacySkin(files fs.FS) (*Skin, []Problem)` for
    `misc/<name>/`: reads `courtroom_design.ini`, `courtroom_fonts.ini`, `chat_config.ini`,
@@ -1819,7 +1827,7 @@ or property outside 2.14 (record which, with the effect).
 **Work.**
 1. First commit: `BenchmarkCharSelectRoster` on **today's** Wardrobe grid (1000 characters, scroll by
    one row per frame, hover moving). Record the numbers; this is the target.
-2. Templates (`<template>`, params with defaults, `<slot/>`, scoped `<style>`), expanded
+2. Templates (`<template>`, params with defaults, `<slot></slot>`, scoped `<style>`), expanded
    on the worker with `maxTemplateDepth`.
 3. `repeat`: the container gets a `RowSource`; the body is instantiated once as a row
    template; per visible row, bind values (`{char.name}`) into that row's instance

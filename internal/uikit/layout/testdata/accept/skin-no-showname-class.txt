@@ -12,7 +12,7 @@ chatbox { position: absolute; inset: 0; }
 chatbox[side=pro] .plate { width: 80px; }
 chatbox.no-showname .plate { display: none; }
 </style>
-<chatbox><div class="plate"><showname/></div><message/></chatbox>
+<chatbox><div class="plate"><showname></showname></div><message></message></chatbox>
 -- want --
 .plate absent
 message 0,0 200x20

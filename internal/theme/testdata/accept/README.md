@@ -16,7 +16,7 @@ next such line.
 - `-- want --`: the expected output (format below). Absent: nothing is checked but problems.
 - `-- problems --`: the expected problems, one per line, in any order:
   `<file>:<line>: <error|notice>: <text>`, where `<text>` must appear in the problem's message.
-  Absent: the case expects no problems at all.
+  The problems reported must be exactly these. Absent: the case expects no problems at all.
 
 Blank lines at the end of a section are dropped; a file's text is everything else between its
 header and the next header.

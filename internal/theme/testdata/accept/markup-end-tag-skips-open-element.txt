@@ -1,0 +1,10 @@
+-- case --
+name: an end tag that skips an open element reports the skipped one at its start tag
+read: markup
+-- m.html --
+<div>
+  <span>one
+</div>
+<div>two</div>
+-- problems --
+m.html:2: error: span

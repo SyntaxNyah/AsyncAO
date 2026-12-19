@@ -7,8 +7,8 @@ message: aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa a
 -- chatbox.html --
 <link rel="stylesheet" href="chatbox.css">
 <chatbox>
-  <div class="body"><message/></div>
-  <div class="plate"><img class="cap-l" src="l.png"><div class="mid"><showname/></div><img class="cap-r" src="r.png"></div>
+  <div class="body"><message></message></div>
+  <div class="plate"><img class="cap-l" src="l.png"><div class="mid"><showname></showname></div><img class="cap-r" src="r.png"></div>
 </chatbox>
 -- chatbox.css --
 chatbox { position: absolute; inset: 0; }

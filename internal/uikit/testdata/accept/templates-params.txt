@@ -18,7 +18,7 @@ name: a required param must be given, an undeclared one is an error, defaults ap
 </html>
 -- templates/panel.html --
 <template name="panel" params="title tint=var(--accent)">
-  <div class="panel" style="--tint: {tint}"><span>{title}</span><slot/></div>
+  <div class="panel" style="--tint: {tint}"><span>{title}</span><slot></slot></div>
 </template>
 -- problems --
 layout.html:11: error: title
