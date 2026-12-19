@@ -59,6 +59,18 @@ differ, this file wins.
 - [ ] 6. Redraw only what changed (was a request inside old step 5)
 - [ ] Later: UI creator (not planned here)
 
+**Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
+review: 0, V1, U1, and U2's first two parts (App data off `Ctx`, input accessors) plus the
+reductions in U2's notes. Next is U2's third part, the move: export the names U2's notes list as
+"still to export", `git mv` the kit files (U1's "Kit, moving whole" list, with `emojilabel.go`
+and `shapemask.go`) to `internal/uikit`, and move or rewrite the kit tests and the ~40 test
+files that write `Ctx` fields, since `internal/ui` tests can no longer reach them. Before the
+commit that breaks them, convert or delete `srcgate_test.go`, the `allocgate_test.go` list and
+`zerowidthlanes_test.go` (rule 11). Compare pixels before and after any change to drawing (a
+throwaway test that dumps a render target to PNG at both commits); a changed pixel needs a
+reason in the commit message. The frame benchmarks swing about 45% between runs on the dev
+machine, so compare commits in one sitting, several runs each.
+
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
 run alongside U. RESTRUCTURING_PLAN step 6 (config typed keys) and step 7 (feature loop) may
 interleave with phases 2–4; where a phase moves a screen that step 7 also extracts, extract the
@@ -1297,9 +1309,9 @@ Sorted (2026-12-19):
 - Kit, moving whole: `ui.go`, `uiwidgets.go`, `uiwindow.go` (now with `notePointerWindow`, from
   `toolwindow.go`), `shapes.go` (now with `drawCheck` and `drawCrossMark`, from `serverhelp.go`),
   `textarea.go`, `overlayfence.go`, `markdown.go`, `fieldhistory.go`, `labelellipsis.go`.
-- Kit after a split: `emojilabel.go` (its `App` methods, which pick faces from settings and the
-  theme, moved to `labelfaces.go`), `shapemask.go` (the `App`'s mask cache moved to
-  `shapemaskcache.go`).
+- Kit after a split: `emojilabel.go` and `shapemask.go`. Their `App` methods first moved out to
+  `labelfaces.go` and `shapemaskcache.go`; in U2 both came back as kit code (`Ctx` label methods,
+  `ShapeCache`) and those two files are gone.
 - Feature, now plain functions taking `*Ctx`: `cutText` and `foundSpan` (`serverlisttext.go`),
   `logRowSplit` (`logselect_wire.go`). `ThemeFaceRowPitch` went back to the kit in U2: it reads
   only kit state.
