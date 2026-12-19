@@ -1349,10 +1349,18 @@ move.
   the app's key settings. Suspending input for a view-only pass is `SuspendInput`/`ResumeInput`.
 - Bugs found and fixed on the way, each with a test: all text areas shared one scroll offset;
   Esc closing a dropdown never released the pointer.
-- Still to export for the move (measured): 61 unexported `Ctx` methods, 11 functions, 2 types and
-  74 constants used by App code. 45 of the constants are icon shapes (one `Icon` type), 14 belong
-  to the shape-mask cache, and 11 are colours. Tests still write `Ctx` fields directly in about
-  40 files.
+- Reductions before the move: the shape-mask cache is the kit's `ShapeCache`; icon shapes are
+  one `Icon` type; label, markdown and message-raster building is the kit's (`MarkdownBlock`
+  with `ParseMarkdown`, `MarkdownHeight` and `DrawMarkdown`; `RasterizeText`; `FontResolver`;
+  `DrawnTextWidth`); every texture draw goes through `DrawTexture*`, with `DrawTextureMirrored`
+  added; `PushClip` returns one `ClipToken`; text functions take `bold` instead of having a
+  `Weight` twin.
+- Still to export for the move: the widgets App code calls directly (`textField`,
+  `layoutTextArea`, `selectionFor`, `drawCheck`, `drawCrossMark`, `borderShaped`), the font
+  helpers (`chromeFace`, `chromeFaceFor`, `fontTextWidth`, `fitLabelToFont`, `coversFace`,
+  `labelEmoji` and its kin), `hovering`, the pointer fences, and the push/pop pairs for panel
+  font, muted checkboxes, row label limit and overlay owner. Tests still write `Ctx` fields
+  directly in about 40 files.
 
 #### U3. Press and release with capture; act-on-press
 
