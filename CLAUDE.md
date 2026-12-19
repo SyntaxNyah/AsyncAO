@@ -72,13 +72,10 @@ add TCP framing back.
     id becomes a value the session constructor is handed. Keep the HDID derivation
     inside `internal/ui` so this gate keeps seeing it.
 
-    **Legacy, being retired:** seven more source-scan tests still exist
-    (`srcgate_test.go`, the `allocgate_test.go` census, `themeeditorseam_test.go`,
-    `themeeditorpreview_test.go`, `themeeditorcanvas_test.go`'s "only the document
-    writes the overrides tier" glob, `themeeditorw7b_test.go`'s type-table writer
-    glob, `zerowidthlanes_test.go`). Each is converted to a behavioural test or
-    deleted before the restructuring step that would break it; no new ones may be
-    added.
+    **Legacy, being retired:** three more source-scan tests still exist
+    (`srcgate_test.go`, the `allocgate_test.go` list, `zerowidthlanes_test.go`).
+    Each is converted to a behavioural test or deleted before the restructuring
+    step that would break it; no new ones may be added.
 
 12. **KISS, DRY, dependency injection** — for every type in every package.
     A type exists only if it owns behaviour or is plain data with one meaning;

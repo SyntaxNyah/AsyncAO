@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AsyncAO effect packs</title>
+<meta name="claude:search" content="A design for AsyncAO's effects as self-contained folders: each effect has an effect.json with its title, icon, sound and image, plus optional effect.html parts and effect.css motion using only existing CSS. effects.json configs list which effects a character offers. A working courtroom viewport stacks sample effects, with a comparison to AO2's effects.ini.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f3ef,#141012);--ink:light-dark(#1d1619,#efe9ec);--dim:light-dark(#5f5357,#b3a6ab);
+--panel:light-dark(#ffffff,#1f181b);--line:light-dark(#e2d9d3,#3a2e33);
+--deep:#22161b;--deep2:#2d1d24;--teal:#2fbfae;--tealink:light-dark(#0f766b,#5fe0d0);--gold:#e7b54a;--red:#e2574c;
+--code:#1b1216;--codeink:#f1e7ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3.4vw,38px);font-weight:800}
+h3{font-size:18px;font-weight:800}
+p{max-width:70ch;margin:0 0 1em}
+a{color:var(--tealink)}
+code{font:14px/1.4 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+pre,code{font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}
+td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.dark{background:var(--deep);color:#f3eaee}
+.dark p,.dark li{color:#e2d5da}
+.dark a{color:#7ff0e2}
+nav.scroll{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px;border:1px solid var(--line)}
+nav.scroll a:hover{border-color:var(--teal)}
+@media(max-width:900px){nav.scroll{position:static}}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:18px}
+.verdict{display:grid;gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.verdict li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start}
+.verdict i{width:14px;height:14px;border-radius:50%;margin-top:5px}
+.ok{background:var(--teal)}.mid{background:var(--gold)}.no{background:var(--red)}
+
+/* viewport demo */
+.vp{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;container-type:size;background:linear-gradient(#6d7fa6,#3e4b6d 58%,#2a2232 58%,#211a24);box-shadow:0 10px 30px #0006}
+.vp{--behind:1;--character:3;--over:5;--chat:7;--speaker-x:0cqw;--speaker-flip:1}
+.vp>.L{position:absolute;inset:0}
+.vp>section{transition:translate .25s}
+.lay-behind{z-index:1}.char{z-index:2}.lay-character{z-index:3}.desk{z-index:4}.lay-over{z-index:5}.cb{z-index:6}.lay-chat{z-index:7}
+.char{position:absolute;bottom:18%;width:30%;height:58%;left:35%;transition:left .25s}
+.char .body{position:absolute;inset:22% 8% 0;background:#b58e74;border-radius:46% 46% 8% 8%}
+.char .head{position:absolute;left:28%;top:0;width:44%;height:34%;background:#e0b896;border-radius:50%}
+.char .hair{position:absolute;left:22%;top:-4%;width:56%;height:20%;background:#3b2530;border-radius:50% 50% 30% 30%}
+.char .nose{position:absolute;top:16%;left:64%;width:9%;height:6%;background:#c99777;border-radius:50%;transition:left .2s}
+.char.flipped .nose{left:27%}
+.desk{position:absolute;left:0;right:0;bottom:18%;height:14%;background:linear-gradient(#7a4a2d,#5a3420);border-top:3px solid #9b6640}
+.cb{position:absolute;left:3%;right:3%;bottom:3%;height:15%;background:#1b1216e6;border:2px solid #c9a25a;border-radius:6px;color:#fff;font:600 4.2cqh/1.3 Figtree,sans-serif;padding:1.6cqh 2.4cqh}
+.cb b{color:#ffd27a;display:block;font-size:3.6cqh}
+.anchor{position:absolute;inset:0;transition:translate .25s}
+.lbl{position:absolute;left:8px;top:8px;z-index:9;font:600 12px/1 Figtree,sans-serif;color:#fff;background:#0008;padding:5px 8px;border-radius:999px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button,select{font:600 15px Figtree,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button.on{background:var(--teal);color:#062421;border-color:var(--teal)}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:15px}
+.row label{display:flex;gap:8px;align-items:center}
+input[type=range]{accent-color:var(--teal);width:150px}
+.small{font-size:13px;color:var(--dim)}
+.dark .small{color:#bfaeb5}
+
+/* code */
+.pane{background:var(--code);color:var(--codeink);border-radius:10px;overflow:hidden;border:1px solid #3a2a31}
+.pane header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#26191f;font:600 13px "JetBrains Mono",monospace;color:#d9c7cf}
+.pane header button{min-height:32px;padding:4px 10px;font-size:13px;background:#33232a;color:#f1e7ea;border-color:#4a3640}
+.pane pre{margin:0;padding:12px 14px;overflow-x:auto;font:13px/1.55 "JetBrains Mono",monospace}
+.k{color:#ff9fb6}.a{color:#ffd27a}.s{color:#8ff0c8}.c{color:#9d8b93}.p{color:#9cc7ff}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{min-height:38px;font-size:14px}
+
+/* tables and grids */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--dim);font-weight:600}
+tr:last-child td{border-bottom:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.dark .card{background:var(--deep2);border-color:#47323b}
+.card h3{display:flex;gap:8px;align-items:center}
+.card h3 i{flex:none;width:12px;height:12px;border-radius:50%}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
+.steps div{background:var(--deep2);border-radius:10px;padding:14px;border-top:4px solid var(--teal)}
+.steps b{display:block;margin-bottom:4px;color:#fff}
+.steps span{font-size:14px;color:#dccbd2}
+.when{display:block;font-size:12px;color:#7ff0e2;margin-bottom:6px;font-weight:600}
+.layers{display:grid;gap:4px;margin-top:10px}
+.layers div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:6px;background:var(--deep2);font-size:14px}
+.layers div b{color:#ffd27a}.layers div span{color:#e9dde2}
+.q{display:grid;gap:12px}
+.q div{background:var(--deep2);color:#e9dde2;border:1px solid #47323b;border-left:5px solid var(--gold);border-radius:8px;padding:14px 16px}
+.q b{display:block;margin-bottom:4px;color:#fff}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--dim)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.vp *{animation-duration:1ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+<style id="fxcss"></style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band dark">
+<div class="wrap hero">
+  <div>
+    <h1>Effects as self-contained folders</h1>
+    <p class="lede">AO2's effects are an INI file in a theme or in a character's misc folder, eleven loosely typed keys and one animated image. Here every effect is a folder of its own: a small JSON file says what it is, an HTML file what it shows, a CSS file how it moves. A config is just the list of effects a character offers.</p>
+    <ul class="verdict">
+      <li><i class="ok"></i><span><b>One folder, one effect.</b> <code>effects/&lt;name&gt;/</code> holds <code>effect.json</code>, <code>effect.html</code>, <code>effect.css</code> and its media, always the same three files. Shared by every server, theme and character.</span></li>
+      <li><i class="ok"></i><span><b>JSON where JSON works.</b> Title, icon, sound and looping are JSON. What the effect shows is always <code>effect.html</code>, even for one image: one way to write it.</span></li>
+      <li><i class="ok"></i><span><b>Nothing added to CSS.</b> The viewport gives a few variables; layer, following the speaker and mirroring are <code>z-index</code>, <code>translate</code> and <code>scale</code>.</span></li>
+      <li><i class="ok"></i><span><b>Configs are lists.</b> <code>effects.json</code> names the effects a character offers; characters share library configs or carry their own.</span></li>
+      <li><i class="ok"></i><span><b>Stock effects ship with AsyncAO</b>, realization among them. As in AO2, the realization field plays it when the message names no effect. Several effects play at once. Penalty bar changes are the theme's own CSS.</span></li>
+    </ul>
+  </div>
+  <div>
+    <div class="vp" id="vp">
+      <span class="lbl" id="vplbl">Viewport</span>
+      <div class="char" id="char"><div class="body"></div><div class="head"></div><div class="hair"></div><div class="nose"></div></div>
+      <div class="desk"></div>
+      <div class="cb"><b>Mira</b>The receipt says nine, but the shop closed at eight.</div>
+    </div>
+    <div class="ctl" id="fxbtns" role="group" aria-label="Effect for the next message"></div>
+    <div class="row">
+      <label for="real"><input type="checkbox" id="real" style="width:20px;height:20px;accent-color:var(--teal)"> Realization field</label>
+      <button id="send" class="on">Send message</button>
+    </div>
+    <div class="row">
+      <label for="off">Speaker offset <input type="range" id="off" min="-30" max="30" value="0"></label>
+      <label for="flip"><input type="checkbox" id="flip" style="width:20px;height:20px;accent-color:var(--teal)"> Flipped</label>
+    </div>
+    <p class="small" style="margin-top:8px">Pick an effect, then send. The realization field plays only when no effect is picked, as in AO2. Effects stack; looping ones stop at the next message. The buttons come from the config below; each effect runs from its folder's files exactly as written. Images are drawn as flat shapes.</p>
+  </div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#today">AO2 today</a><a href="#problems">Problems</a><a href="#place">The library</a><a href="#folder">One effect</a><a href="#vars">Variables</a><a href="#configs">Configs</a><a href="#legacy">Old effects</a><a href="#play">How one plays</a><a href="#decided">Decisions</a>
+</nav>
+
+<section class="band" id="today">
+<div class="wrap">
+  <h2>AO2 reads effects from two places and eleven keys</h2>
+  <p>Both files are looked up by the <b>receiving</b> player. The message carries only a name, a folder and a sound.</p>
+  <div class="two">
+    <div>
+      <h3>Where an effect comes from</h3>
+      <div class="tw"><table class="stack"><thead><tr><th>Source</th><th>Files</th><th>AO2</th></tr></thead><tbody>
+        <tr><td>The receiver's theme</td><td><code>themes/&lt;t&gt;/effects/effects.ini</code> and images beside it</td><td><code>text_file_functions.cpp:770</code></td></tr>
+        <tr><td>The character's misc folder</td><td><code>misc/&lt;char.ini effects=&gt;/effects.ini</code>, images, <code>icons/</code></td><td><code>text_file_functions.cpp:771</code>, <code>courtroom.cpp:5627</code></td></tr>
+        <tr><td>Realization flash</td><td>effect <code>realization</code> in the speaker's <b>chat skin</b> folder</td><td><code>courtroom.cpp:3190</code></td></tr>
+        <tr><td>Penalty bar change</td><td><code>hp_*_effect</code> in the theme's <code>penalty/penalty.ini</code></td><td><code>courtroom.cpp:4962</code></td></tr>
+        <tr><td>On the wire</td><td>MS fields: effects <code>name|folder|sound</code>, realization <code>0|1</code></td><td><code>courtroom.cpp:2313</code>, <code>:4174</code></td></tr>
+      </tbody></table></div>
+    </div>
+    <div>
+      <h3>effects.ini, version 2</h3>
+      <div class="pane"><header>misc/hearts/effects.ini<button data-copy="iniSrc">Copy</button></header><pre id="iniSrc"></pre></div>
+    </div>
+  </div>
+  <h3 style="margin-top:24px">The eleven keys, and where each goes</h3>
+  <div class="tw"><table class="stack"><thead><tr><th>Key</th><th>What AO2 does</th><th>Trap</th><th>Now</th></tr></thead><tbody id="keys"></tbody></table></div>
+</div>
+</section>
+
+<section class="band dark" id="problems">
+<div class="wrap">
+  <h2>Why effects are a bad feature today</h2>
+  <div class="cards" id="probs"></div>
+</div>
+</section>
+
+<section class="band" id="place">
+<div class="wrap">
+  <h2>A library of effect folders, and lists of them</h2>
+  <p>An effect is content for the viewport, like a background or music. It is not part of a theme or of a character, so it lives in its own folder, shared by every server, theme and character. A config only says which of them a character offers.</p>
+  <div class="two">
+    <div class="pane"><header>The library</header><pre id="tree"></pre></div>
+    <div class="tw"><table class="stack"><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody>
+      <tr><td>Who owns an effect?</td><td>Its folder. A theme or character cannot change how an effect looks.</td></tr>
+      <tr><td>How is it named?</td><td>By its folder name, which is unique in the library.</td></tr>
+      <tr><td>How is it spelled?</td><td>Lowercase for every lookup, as in webAO. The picker shows its <code>title</code>, in any casing.</td></tr>
+      <tr><td>Where is it looked up?</td><td>Each place in the player's folders, then on the server: <code>effects/&lt;name&gt;/</code>; then old content in AO2's order, <code>themes/default/effects/</code> (AO2's default theme, which servers host for webAO), then <code>misc/&lt;folder&gt;/</code>; then the stock effects.</td></tr>
+      <tr><td>On the wire</td><td>Unchanged: <code>name|folder|sound</code>. <code>name</code> is the effect folder; <code>folder</code> is the character's old <code>char.ini effects=</code>, if any, so AO2 players still find their misc copy; <code>sound</code>: for old effects as AO2 sends it (the <code>effects.ini</code> sound, or <code>0</code> when an emote sound also plays) and played from the field on receive; empty for new effects, which play their own file.</td></tr>
+      <tr><td>Stock effects</td><td>Built into AsyncAO, the same for everyone and offline: realization, and the stock config. Used when no other place has the effect, so an old skin's realization image still wins.</td></tr>
+      <tr><td>Themes</td><td>Define no effects and hold no effect media.</td></tr>
+    </tbody></table></div>
+  </div>
+</div>
+</section>
+
+<section class="band dark" id="folder">
+<div class="wrap">
+  <h2>One effect is one folder</h2>
+  <p>Every effect has the same three files, so every effect is read, laid out and checked the same way. <code>effect.json</code> says what it is, <code>effect.html</code> what it shows (even when that is one image), <code>effect.css</code> where it sits and how it moves. Everything an effect uses sits in its folder.</p>
+  <div class="tabs" id="etabs"></div>
+  <div class="two">
+    <div>
+      <div class="tabs" id="ftabs"></div>
+      <div class="pane"><header id="fhd">effect.json<button data-copy="fsrc">Copy</button></header><pre id="fsrc"></pre></div>
+    </div>
+    <div>
+      <h3>effect.json</h3>
+      <div class="tw" style="background:var(--deep2);border-color:#47323b"><table class="stack"><thead><tr><th>Key</th><th>Meaning</th></tr></thead><tbody id="jsonkeys"></tbody></table></div>
+      <h3 style="margin-top:18px">effect.html and effect.css</h3>
+      <div class="tw" style="background:var(--deep2);border-color:#47323b"><table class="stack"><thead><tr><th>File</th><th>Holds</th></tr></thead><tbody id="filekeys"></tbody></table></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="vars">
+<div class="wrap">
+  <h2>The viewport gives variables, not properties</h2>
+  <p><code>effect.css</code> is ordinary CSS in the theme subset; <code>:root</code> is the effect itself, sized to the viewport. Nothing is added to CSS: the viewport sets these variables, and an effect uses them with properties CSS already has. <code>cqw</code> and <code>cqh</code> are 1% of the viewport.</p>
+  <div class="two">
+    <div class="tw"><table class="stack"><thead><tr><th>Variable</th><th>Meaning</th><th>Replaces</th></tr></thead><tbody id="varrows"></tbody></table></div>
+    <div>
+      <h3>Layers, as AO2 stacks them</h3>
+      <div class="layers lightlayers" id="layers"></div>
+      <p class="small" style="margin-top:8px">An effect with no <code>z-index</code> sits at <code>--over</code>. Values between two layers stack between them.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:24px">How an effect ends</h3>
+  <div class="cards" id="ends"></div>
+</div>
+</section>
+
+<section class="band dark" id="configs">
+<div class="wrap">
+  <h2>A config is the list of effects a character offers</h2>
+  <p>Configs only fill the sender's picker, in their order; a receiver plays whatever effect the message names. Shared configs sit at the top of the library so many characters can use one; a character that needs its own carries its own file.</p>
+  <div class="two">
+    <div>
+      <div class="tabs" id="ctabs"></div>
+      <div class="pane"><header id="chd">effects/court.json<button data-copy="csrc">Copy</button></header><pre id="csrc"></pre></div>
+    </div>
+    <div>
+      <h3>Which config the picker uses</h3>
+      <div class="tw" style="background:var(--deep2);border-color:#47323b"><table class="stack"><thead><tr><th>Order</th><th>Source</th></tr></thead><tbody>
+        <tr><td>1</td><td>The character's own <code>characters/&lt;char&gt;/effects.json</code></td></tr>
+        <tr><td>2</td><td>A library config named by <code>char.ini [Options] effects=</code>: <code>effects/&lt;name&gt;.json</code></td></tr>
+        <tr><td>3</td><td>Old content: <code>misc/&lt;name&gt;/effects.ini</code>, its entries in file order</td></tr>
+        <tr><td>4</td><td>The stock config</td></tr>
+      </tbody></table></div>
+      <p class="small" style="margin-top:10px">A listed effect that cannot be found is left out of the picker and listed in the effects report; the rest still show.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="legacy">
+<div class="wrap">
+  <h2>Old effects become the same folders</h2>
+  <p>A legacy reader turns each <code>effects.ini</code> entry into the same three files, in memory, and the file into a config, so everything after reading is one path. It never writes to the player's files (AO2 rewrites version 1 files in place and keeps a <code>.old</code> copy, <code>text_file_functions.cpp:788</code>).</p>
+  <div class="two">
+    <div class="pane"><header>misc/hearts/effects.ini<button data-copy="legIni">Copy</button></header><pre id="legIni"></pre></div>
+    <div class="pane"><header>After the legacy reader<button data-copy="legOut">Copy</button></header><pre id="legOut"></pre></div>
+  </div>
+</div>
+</section>
+
+<section class="band dark" id="play">
+<div class="wrap">
+  <h2>Only drawing runs every frame</h2>
+  <div class="steps" id="steps"></div>
+  <h3 style="margin-top:26px">Penalty bar changes are the theme's</h3>
+  <div class="two">
+    <p>No effect plays when a bar changes. The theme's penalty bar markup gets a class for a moment, and the theme's CSS animates it; the sound is the theme's <code>penalty_up</code> or <code>penalty_down</code>. AO2's <code>hp_*_effect</code> keys are not read.</p>
+    <div class="pane"><header>In a theme: modules/penalty.html</header><pre id="pen"></pre></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="decided">
+<div class="wrap">
+  <h2>Decided on 2026-12-17 and 2026-12-19</h2>
+  <div class="q" id="qs"></div>
+</div>
+</section>
+
+<script>
+{
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const hlCss=s=>esc(s)
+  .replace(/(\/\*[\s\S]*?\*\/)/g,'<span class="c">$1</span>')
+  .replace(/^([^{}\n]+)\{/gm,'<span class="k">$1</span>{')
+  .replace(/([a-z-]+):( )/g,'<span class="p">$1</span>:$2');
+const hlHtml=src=>{let out="",inStyle=false;
+  for(const part of src.split(/(<!--[\s\S]*?-->|<[^>]+>)/)){
+    if(!part)continue;
+    if(part.startsWith("<!--")){out+='<span class="c">'+esc(part)+'</span>';continue;}
+    if(part.startsWith("<")){
+      const m=part.match(/^<(\/?)([a-z-]+)([\s\S]*?)(\/?)>$/);
+      if(!m){out+=esc(part);continue;}
+      inStyle=m[2]==="style"&&!m[1];
+      const attrs=esc(m[3]).replace(/([a-z-]+)="([^"]*?)"/g,'<span class="a">$1</span>=<span class="s">"$2"</span>');
+      out+='&lt;'+m[1]+'<span class="k">'+m[2]+'</span>'+attrs+m[4]+'&gt;';continue;}
+    out+=inStyle?hlCss(part):esc(part);}
+  return out;};
+const hlIni=s=>esc(s).replace(/^(\[.*\])$/gm,'<span class="k">$1</span>').replace(/^([a-z_]+)( *=)/gm,'<span class="p">$1</span>$2').replace(/(;.*)$/gm,'<span class="c">$1</span>');
+const hlJson=s=>esc(s).replace(/("[^"]*")(\s*:)/g,'<span class="p">$1</span>$2').replace(/: ("[^"]*"|true|false|\d+)/g,': <span class="s">$1</span>').replace(/^(\s+)("[^"]*")(,?)$/gm,'$1<span class="s">$2</span>$3').replace(/(\/\/.*)$/gm,'<span class="c">$1</span>');
+const $=id=>document.getElementById(id);
+
+/* the library: one folder per effect */
+const lib={
+hearts:{dir:"effects/hearts/",
+json:`{
+  "title": "Hearts",
+  "icon": "icon.png",
+  "sound": "love.opus"
+}`,
+html:`<img class="h" src="heart.webp" style="--x: 18%; --d: 0ms">
+<img class="h" src="heart.webp" style="--x: 46%; --d: 180ms">
+<img class="h" src="heart.webp" style="--x: 70%; --d: 90ms">
+<img class="h" src="heart.webp" style="--x: 32%; --d: 380ms">`,
+css:`:root { translate: var(--speaker-x) 0;     /* follows the speaker */
+        scale: var(--speaker-flip) 1; }    /* mirrors with them   */
+.h { position: absolute; left: var(--x); bottom: 30%;
+     width: 9cqh; height: 9cqh;
+     animation: rise 1400ms ease-out var(--d) both; }
+@keyframes rise {
+  0%   { translate: 0 0;       opacity: 0; }
+  20%  { opacity: 1; }
+  100% { translate: 0 -45cqh;  opacity: 0; }
+}`},
+rain:{dir:"effects/rain/",
+json:`{
+  "title": "Rain",
+  "icon": "icon.png"
+}`,
+html:`<img class="sheet" src="rain.webp">`,
+css:`.sheet { position: absolute; inset: -30% 0 0 0;
+      animation: fall 450ms linear infinite; }  /* loops until the next message */
+@keyframes fall { to { translate: 0 30%; } }`},
+aura:{dir:"effects/aura/",
+json:`{
+  "title": "Aura",
+  "icon": "icon.png",
+  "sound": "aura.opus"
+}`,
+html:`<img class="glow" src="aura.webp">`,
+css:`:root { z-index: var(--behind); translate: var(--speaker-x) 0; }
+.glow { position: absolute; inset: 8% 22% 20%;
+      animation: pulse 500ms ease-in-out 6 alternate both; }
+@keyframes pulse { from { opacity: 0.15; } to { opacity: 0.9; } }`},
+realization:{dir:"(stock) realization/",stock:true,
+json:`{
+  "title": "Realization",
+  "sound": "realization.opus"
+}`,
+html:`<img class="fill" src="flash.webp">`,
+css:`:root { z-index: var(--chat); }           /* over the chatbox */
+.fill { position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: fill; animation: flash 350ms ease-out both; }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }`}};
+const paint={hearts:`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z' fill='%23ff6f98' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") center/contain no-repeat`,
+rain:"repeating-linear-gradient(105deg,transparent 0 14px,#cfe3ffaa 14px 16px,transparent 16px 40px)",
+aura:"radial-gradient(closest-side,#ffe38a,#ffb84a88 55%,transparent)",realization:"#fff"};
+
+/* the page runs each effect.css as written, scoped to its effect: :root is the effect, img is a part */
+const scope=(css,name)=>{const P=`.vp section[data-fx=${name}]`;
+  return css.replace(/^([^\s@}{][^{]*)\{/gm,(m,sel)=>sel.split(",").map(x=>{x=x.trim().replace(/^img\b/,".img");return x===":root"?P:P+" "+x;}).join(", ")+" {");};
+const base=`.vp section{position:absolute;inset:0;z-index:var(--over)}`;
+$("fxcss").textContent=base+Object.entries(lib).map(([n,e])=>scope(e.css,n)+`\n.vp section[data-fx=${n}] .img{background:${paint[n]}}`).join("\n");
+
+const partsOf=(name)=>{const html=lib[name].html;
+  return html.replace(/<img([^>]*?)class="([^"]*)"([^>]*)>/g,'<div$1class="img $2"$3></div>').replace(/<img([^>]*)>/g,'<div class="img"$1></div>');};
+
+const config=`{
+  "title": "Court",
+  "effects": ["hearts", "rain", "aura"]
+}`;
+const layerNames={1:"behind",3:"character",5:"over",7:"chat"};
+let pick="hearts";
+const running=new Set();
+function start(name){
+  if(!lib[name])return;
+  const fx=document.createElement("section");fx.dataset.fx=name;fx.innerHTML=partsOf(name);
+  $("vp").append(fx);
+  const item={fx,name,layer:layerNames[getComputedStyle(fx).zIndex]||"?"};running.add(item);
+  const anims=fx.getAnimations({subtree:true});
+  item.loops=anims.some(a=>a.effect.getTiming().iterations===Infinity);
+  if(!item.loops)Promise.all(anims.map(a=>a.finished)).then(()=>stop(item)).catch(()=>{});
+  label();
+}
+function stop(item){item.fx.remove();running.delete(item);label();}
+function label(){const l=[...running].map(i=>`${i.name} (${i.layer})`);$("vplbl").textContent=l.length?"Playing: "+l.join(", "):"Viewport";}
+function send(){
+  for(const it of [...running])if(it.loops)stop(it);
+  if(pick)start(pick);
+  else if($("real").checked)start("realization"); /* AO2: the field plays only without an effect */
+}
+$("fxbtns").innerHTML=["none",...JSON.parse(config).effects].map(n=>`<button data-fx="${n}" class="${n===pick?"on":""}" aria-pressed="${n===pick}">${n==="none"?"No effect":JSON.parse(lib[n].json).title}</button>`).join("");
+$("fxbtns").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;pick=b.dataset.fx==="none"?"":b.dataset.fx;document.querySelectorAll("#fxbtns button").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on);});});
+$("send").addEventListener("click",send);
+function syncChar(){const o=$("off").value,f=$("flip").checked;$("char").style.left=`calc(35% + ${o}%)`;$("char").classList.toggle("flipped",f);$("vp").style.setProperty("--speaker-x",o+"cqw");$("vp").style.setProperty("--speaker-flip",f?-1:1);}
+$("off").addEventListener("input",syncChar);$("flip").addEventListener("change",syncChar);
+
+/* folder viewer */
+let curE="hearts",curF="effect.json";
+function filesOf(n){const e=lib[n];return {"effect.json":[e.json,hlJson],"effect.html":[e.html,hlHtml],"effect.css":[e.css,hlCss]};}
+function showFolder(){
+  $("etabs").innerHTML=Object.keys(lib).map(n=>`<button data-e="${n}" class="${n===curE?"on":""}">${lib[n].dir}</button>`).join("");
+  const fs=filesOf(curE);if(!fs[curF])curF="effect.json";
+  $("ftabs").innerHTML=Object.keys(fs).map(n=>`<button data-f="${n}" class="${n===curF?"on":""}">${n}</button>`).join("");
+  $("fsrc").innerHTML=fs[curF][1](fs[curF][0]);$("fhd").firstChild.textContent=lib[curE].dir.replace("(stock) ","")+curF;}
+$("etabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){curE=b.dataset.e;showFolder();}});
+$("ftabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){curF=b.dataset.f;showFolder();}});
+showFolder();
+
+const jsonkeys=[
+["<code>title</code>","Required. Its name in the picker; an effect without one is left out. Old content: the ini <code>name</code> as written"],
+["<code>icon</code>","Optional. Its picture in the picker; a file in the folder"],
+["<code>sound</code>","Plays each time the effect plays: at the start and at each repeat; a file in the folder, or an AO2 sound name for old content"],
+["<code>loop</code>","<code>true</code>: animated images repeat until the next message. Otherwise they play as the file says"]];
+$("jsonkeys").innerHTML=jsonkeys.map(v=>`<tr><td>${v[0]}</td><td>${v[1]}</td></tr>`).join("");
+const filekeys=[
+["<code>effect.html</code>","Required. Only the parts: <code>img</code> and <code>div</code>, with <code>class</code> and <code>style=</code> (variables only, so parts can differ in place, delay or size). No document, head or links. One image is one line."],
+["<code>effect.css</code>","Required, may be empty. Read automatically. <code>:root</code> is the effect; the theme CSS subset, nothing added."]];
+$("filekeys").innerHTML=filekeys.map(v=>`<tr><td>${v[0]}</td><td>${v[1]}</td></tr>`).join("");
+
+const varrows=[
+["<code>--behind</code>, <code>--character</code>, <code>--over</code>, <code>--chat</code>","z-index values of AO2's four layers","<code>layer</code>"],
+["<code>--speaker-x</code>","the speaker's offset, for <code>translate</code>","<code>respect_offset</code>"],
+["<code>--speaker-flip</code>","<code>1</code>, or <code>-1</code> while the speaker is flipped, for <code>scale</code>","<code>respect_flip</code>"]];
+$("varrows").innerHTML=varrows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+const layers=[["--chat","Over the chatbox, under shouts"],["--over","Over the desk, under the chatbox"],["--character","Over the characters, under the desk"],["--behind","Under the speaker"]];
+$("layers").innerHTML=layers.map(l=>`<div><b>${l[0]}</b><span>${l[1]}</span></div>`).join("");
+
+const ends=[
+["Finite","When its last finite animation and its animated images are done, the effect removes itself."],
+["Looping","An infinite animation, or <code>\"loop\": true</code>, keeps it until the next message."],
+["Static","No animation and no animated image: it stays until the next message."],
+["In step","A message's effects load with its other files; the message and its effects start together. One that cannot be found is left out."],
+["Several at once","Each effect ends on its own; a new message starts its effect beside those still running, up to a named cap."]];
+$("ends").innerHTML=ends.map(e=>`<div class="card"><h3><i class="ok"></i>${e[0]}</h3><p style="margin:0">${e[1]}</p></div>`).join("");
+
+$("iniSrc").innerHTML=hlIni(`[version]
+major = 2
+
+[0]
+name = hearts
+sound = sfx-love
+layer = over
+respect_offset = true
+respect_flip = TRUE      ; false: AO2 only accepts "true"
+cull = true
+max_duration = 40        ; limits each frame, not the effect
+
+[1]
+name = rain
+layer = over
+loop = true
+stretch = true
+sticky = true            ; keeps the picker's choice`);
+
+const keys=[
+["name","Identifies the effect, case-insensitively","Group numbers decide picker order","The folder name; the config decides picker order"],
+["sound","Plays with the effect; the sender may send <code>0</code>","Sender's pick, looked up on the receiver","JSON: <code>sound</code>. Old effects keep AO2's wire field both ways; new ones send it empty"],
+["layer","<code>behind</code>, <code>character</code>, <code>over</code>, else <code>chat</code>","A typo lands on <code>chat</code>","CSS: <code>z-index: var(--over)</code>; a typo is a load error"],
+["respect_offset","Moves the effect by the speaker's offset","Only exactly <code>true</code>","CSS: <code>translate: var(--speaker-x) 0</code>"],
+["respect_flip","Mirrors the effect when the speaker is flipped","Only lowercase <code>true</code>","CSS: <code>scale: var(--speaker-flip) 1</code>"],
+["stretch","Stretches the image over the layer","Image only","CSS: <code>object-fit: fill</code>, or any layout"],
+["scaling","Smooth or pixel scaling","Raw token","CSS: <code>image-rendering</code>"],
+["loop","Repeats the animated image","Until the next effect or message","JSON: <code>loop</code>"],
+["cull","Hides the image when it ends","Default differs between versions","Always: the effect ends with its last finite animation"],
+["max_duration","Limits <b>each frame's</b> delay","The name says the opposite","Dropped: animations say how long"],
+["sticky","Keeps the picker's choice after sending","Picker behaviour in a content file","Dropped: an app setting"]];
+$("keys").innerHTML=keys.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+
+const probs=[
+["Different for every receiver","An effect with no folder comes from each receiver's own theme, so two players see two effects, or one sees nothing."],
+["Owned by the wrong things","Theme effects belong to a window theme; misc effects belong to a character. Neither is what an effect is."],
+["Strings, not types","<code>TRUE</code> is false, a layer typo silently means <code>chat</code>, and every key is read as raw text."],
+["One at a time, one image","One animated image on one layer; a new effect replaces the last, and several parts must be baked into one animation."],
+["Misleading keys","<code>max_duration</code> limits each frame; <code>sticky</code> is picker behaviour stored in content."],
+["Writes to your files","Opening an old <code>effects.ini</code> rewrites it in place and leaves a <code>.old</code> copy beside it."],
+["Hidden borrowing","Realization comes from the chat skin's folder; penalty effects come from the theme's <code>penalty.ini</code>."]];
+$("probs").innerHTML=probs.map(p=>`<div class="card"><h3><i class="no"></i>${p[0]}</h3><p style="margin:0">${p[1]}</p></div>`).join("");
+
+$("tree").innerHTML=esc(`effects/
+  court.json             a config: which effects, in order
+  hearts/                an effect
+    effect.json          what it is: title, icon, sound
+    effect.html          what it shows
+    effect.css           where it sits and how it moves
+    heart.webp  love.opus  icon.png
+  rain/                  the same three files,
+    effect.json          even for one image
+    effect.html  effect.css  rain.webp  icon.png
+
+characters/Mira/effects.json   Mira's own config
+misc/hearts/effects.ini        old format, read by the legacy reader
+(stock)                        built into AsyncAO: realization and
+                               the stock config`).replace(/^(\s*\S+\/)(\s|$)/gm,'<span class="k">$1</span>$2').replace(/(\s{2,})(a config.*|an effect.*|what it is.*|what it shows|where it sits.*|the same three.*|even for one.*|Mira's own.*|old format.*|built into.*|the stock config)$/gm,'$1<span class="c">$2</span>');
+
+const cfgs={
+"effects/court.json":config,
+"characters/Mira/effects.json":`{
+  "effects": ["aura", "hearts", "sparkle"]
+}`,
+"char.ini":`[Options]
+effects = court        ; uses effects/court.json`};
+$("ctabs").innerHTML=Object.keys(cfgs).map((n,i)=>`<button data-c="${n}" class="${i?"":"on"}">${n.endsWith("/effects.json")?"a character's own":n==="char.ini"?"char.ini":"shared config"}</button>`).join("");
+function showCfg(n){$("csrc").innerHTML=n==="char.ini"?hlIni(cfgs[n]):hlJson(cfgs[n]);$("chd").firstChild.textContent=n;document.querySelectorAll("#ctabs button").forEach(b=>b.classList.toggle("on",b.dataset.c===n));}
+$("ctabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)showCfg(b.dataset.c);});
+showCfg("effects/court.json");
+
+$("legIni").innerHTML=hlIni(`[version]
+major = 2
+
+[0]
+name = hearts
+sound = sfx-love
+layer = over
+respect_offset = true
+respect_flip = true
+scaling = pixel
+
+[1]
+name = rain
+layer = over
+loop = true
+stretch = true`);
+$("legOut").innerHTML=hlCss(`hearts: effect.json
+  { "title": "hearts", "icon": "icons/hearts", "sound": "sfx-love" }
+hearts: effect.html
+  <img src="hearts">
+hearts: effect.css
+  :root { translate: var(--speaker-x) 0; scale: var(--speaker-flip) 1; }
+  img   { position: absolute; inset: 0; object-fit: none;
+          object-position: left top;            /* AO2 draws at size */
+          image-rendering: pixelated; }
+
+rain: effect.json
+  { "title": "rain", "icon": "icons/rain", "loop": true }
+rain: effect.html
+  <img src="rain">
+rain: effect.css
+  img   { position: absolute; inset: 0; width: 100%; height: 100%;
+          object-fit: fill; }
+
+config: ["hearts", "rain"]                      /* file order */
+/* "sfx-love": an AO2 sound name, resolved as AO2 does */`);
+
+$("pen").innerHTML=hlHtml(`<div class="hp def" class.up="{court.defense.rose}"
+                     class.down="{court.defense.fell}">
+  <img src="images/defensebar{court.defense.value}.png">
+</div>
+<style>
+  .hp.down { animation: shake 300ms steps(6); }
+  .hp.up   { animation: glow 400ms ease-out; }
+</style>`);
+
+const steps=[
+["Find","first time an effect is named or listed","Name lowercased. Each place in the player's folders, then on the server: <code>effects/&lt;name&gt;/effect.json</code>; old content in AO2's order, <code>themes/default/effects/</code> then <code>misc/&lt;folder&gt;/</code>; then stock. One request per file; misses remembered."],
+["Read","once per effect","On a worker. <code>effect.json</code> typed; <code>effect.html</code> and <code>effect.css</code> with the theme readers. Images and sounds go through media."],
+["Lay out","viewport size, offset or flip","uikit/layout turns the effect into boxes on its layer, in device pixels. Cached."],
+["Play","a message arrives","Its effect, or realization when the field is set and no effect is named, starts beside effects still running. Sounds play."],
+["Draw","every frame","<code>render.Viewport.Render</code> draws each effect's boxes in their place in the scene. No allocation."],
+["End","per effect","Finite effects remove themselves; looping ones end at the next message."]];
+$("steps").innerHTML=steps.map(s=>`<div><span class="when">${s[1]}</span><b>${s[0]}</b><span>${s[2]}</span></div>`).join("");
+
+const qs=[
+["A place of their own","<code>effects/</code>: shared by every server, theme and character. No theme or character owns an effect."],
+["One folder per effect","<code>effects/&lt;name&gt;/</code> is self-contained: always <code>effect.json</code>, <code>effect.html</code> and <code>effect.css</code>, and its media."],
+["JSON where JSON works","Title, icon, sound and looping are JSON. HTML says what the effect shows, always, even for one image: consistency over shorter files. CSS places and moves it. Nothing added to either."],
+["Configs","<code>effects.json</code> is the list of effects a character offers. Shared configs live in the library; a character may carry its own. A theme defines no effect and holds no effect media."],
+["Stock effects","AsyncAO ships stock effects and a stock config, realization among them."],
+["Realization","An effect like any other, found in the same order, so an old skin's realization image still wins over stock. The realization button picks it and sets the field; the field alone plays it only when the message names no effect, as in AO2. Its sound is <code>char.ini realization=</code>, else its own."],
+["Names","Lowercase for every lookup, as in webAO; the picker shows <code>title</code> in any casing. <code>title</code> is required."],
+["Penalty bar changes","The theme's own configuration: markup classes and CSS on its penalty bars, and its <code>penalty_up</code>/<code>penalty_down</code> sounds."],
+["Several at once","Allowed. Each effect ends on its own; looping effects end at the next message."]];
+$("qs").innerHTML=qs.map(q=>`<div style="border-left-color:var(--teal)"><b>${q[0]}</b>${q[1]}</div>`).join("");
+
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-copy]");if(!b)return;const t=$(b.dataset.copy).innerText;navigator.clipboard.writeText(t).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1200)}).catch(()=>{b.textContent="Select the text";});});
+
+$("real").checked=true;setTimeout(send,300);
+}
+</script>
+</body>
+</html>

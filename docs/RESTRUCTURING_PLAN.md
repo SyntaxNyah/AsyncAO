@@ -893,8 +893,8 @@ The small shared UI pieces that were planned as `shell` services (Toast, Nav, Ke
 FrameState) land in uikit during step 4, each replacing its hand-written copies in one commit
 (Toast: the 178 `warnLine/warnAt` assignments).
 
-**Source-scan tests**: before the move that breaks each (srcgate, allocgate census,
-themeeditorseam, themeeditorpreview, zerowidthlanes), convert to a behavioural test or delete
+**Source-scan tests**: before the move that breaks each (srcgate, the allocgate list,
+zerowidthlanes), convert to a behavioural test or delete
 under rule 11. HDID derivation stays in `internal/ui` so `hdidgate_test.go` keeps working.
 
 **Commit hygiene**: move commits stay mechanical (`git mv` + minimal edits) so rename detection
