@@ -122,7 +122,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 			t.Fatal("fixture: the row did not arm an editor, so nothing is being tested")
 		}
 		if a.menuBar.draws {
-			t.Error("the frame our own row armed the editor still latched a paint — the strip lands on the banner")
+			t.Error("the frame our own row armed the editor still recorded a paint — the strip lands on the banner")
 		}
 		pointAt(c, menuBarUnderRect.X, menuBarUnderRect.Y)
 		if !c.Hovering(menuBarUnderRect) {
@@ -236,6 +236,44 @@ func TestMenuBarPaneBlocksBaseOnFirstFrame(t *testing.T) {
 	}
 }
 
+func TestMenuPaneClickDoesNotReachTabStrip(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	second := *a.activeState()
+	second.serverName = "second session"
+	a.tabs = []*courtTab{{state: a.activeState()}, {state: &second}}
+	a.activeTab = 0
+	a.menuOpen = menuHelpTitle
+	mi := menuBarIndexOf(a.menuOpen)
+	pane := a.menuPaneRect(mi, frameHarnessW, frameHarnessH)
+	row := menuPaneRowRect(pane, menuHelpItems, 0)
+	// Put the background chip under the menu row; the stock centred strip is far to its right.
+	strip := sdl.Rect{X: row.X - a.tabChipW(0) - tabChipGapX, Y: menuBarH, W: a.tabStripTotalW(), H: tabBarH}
+	a.classicOv = map[string][4]float64{slotTabBar: rectToFrac(strip, frameHarnessW, frameHarnessH)}
+	a.classicOvLoaded = true
+	pointAt(a.ctx, -1, -1)
+	driveFrame(a) // publish the pane for the next pass's hit tests
+
+	rects, _ := a.tabBarRects(frameHarnessW, frameHarnessH)
+	if len(rects) <= 1 {
+		t.Fatal("fixture: the tab strip needs a background tab to click")
+	}
+	tab := rects[1]
+	x0, x1 := max(row.X, tab.X), min(row.X+row.W, tab.X+tab.W)
+	y0, y1 := max(row.Y, tab.Y), min(row.Y+row.H, tab.Y+tab.H)
+	if x0 >= x1 || y0 >= y1 {
+		t.Fatalf("fixture: menu row %+v does not overlap tab %+v", row, tab)
+	}
+	activeBefore, hotkeysBefore := a.activeTab, a.showHotkeys
+	driveClickAt(a, (x0+x1)/2, (y0+y1)/2)
+	if a.activeTab != activeBefore {
+		t.Errorf("the menu click also activated tab %d, want tab %d to stay active", a.activeTab, activeBefore)
+	}
+	if a.showHotkeys == hotkeysBefore {
+		t.Fatal("test setup: the menu row itself did not fire")
+	}
+}
+
 // TestMenuPaneCullAndHitTestAgree pins that a row past a CLAMPED pane's bottom edge is
 // neither painted nor clickable. The draw stopped at the first row whose bottom passed
 // the clamp while the hit test accepted any point inside both the pane and the row — so
@@ -264,15 +302,22 @@ func TestMenuPaneCullAndHitTestAgree(t *testing.T) {
 	if culled < 0 {
 		t.Fatalf("fixture: the %d-tall window must cut a row mid-row (pane %+v)", h, pane)
 	}
+	c := a.ctx
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerPopover, uikit.ID("TestMenuPaneCullAndHitTestAgree/pane"), pane)
 	row := menuPaneRowRect(pane, items, culled)
-	if got := menuPaneRowAt(pane, items, row.X+row.W/2, sliverY); got >= 0 {
+	pointAt(c, row.X+row.W/2, sliverY)
+	if got := a.menuPaneRowAt(pane, items); got >= 0 {
 		t.Errorf("row %d is culled by the draw but hit-tested as row %d — a menu must never fire a command it did not paint", culled, got)
 	}
 	// The rows that DO fit are still reachable, i.e. the fix culls and nothing more.
 	first := menuPaneRowRect(pane, items, 0)
-	if got := menuPaneRowAt(pane, items, first.X+first.W/2, first.Y+first.H/2); got != 0 {
+	pointAt(c, first.X+first.W/2, first.Y+first.H/2)
+	if got := a.menuPaneRowAt(pane, items); got != 0 {
 		t.Errorf("the first row must still hit, got %d", got)
 	}
+	c.PopLayer()
+	c.FinishFrame()
 }
 
 // TestMenuBarShowsNoHoverFeedbackWhileInert: under a blocking window modal the strip
@@ -285,7 +330,12 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	title := a.menuBarTitleRect(0)
 	pointAt(c, title.X+title.W/2, title.Y+title.H/2)
 	menuBarFrameFor(a, w, h)
-	if !a.menuBarHot(title) {
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	hot := a.menuBarHot(title)
+	c.PopLayer()
+	c.FinishFrame()
+	if !hot {
 		t.Fatal("fixture: an ordinary frame must highlight the title under the cursor")
 	}
 
@@ -299,7 +349,7 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 		t.Fatal("the strip still paints under a modal — it just goes inert")
 	}
 	if !a.menuBar.inert {
-		t.Fatal("the latch must record the inert frame, so phase 2 replays phase 1's answer")
+		t.Fatal("the decision must record the inert frame, so phase 2 replays phase 1's answer")
 	}
 	if a.menuBarHot(title) {
 		t.Error("a title that cannot be opened must not light up under the cursor")
@@ -701,7 +751,7 @@ func TestMenuBarStandsDownUnderModalLayer(t *testing.T) {
 		t.Fatal("fixture: the modal layer is not published")
 	}
 	if a.menuBar.live {
-		t.Error("the latch must record that the bar is inert this frame")
+		t.Error("the decision must record that the bar is inert this frame")
 	}
 }
 

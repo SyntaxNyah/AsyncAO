@@ -391,7 +391,8 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// can't block it; otherwise move the armed box.
 	// Design keys only: this overlay edits prefs and can't persist an element edit, and elements would need a priority
 	// of their own (editorProbe).
-	if pressed && a.editDrag == 0 && my > layoutBannerH && !overToolbox {
+	if pressed && a.editDrag == 0 && c.Hovering(sdl.Rect{W: w, H: h}) &&
+		!c.Hovering(sdl.Rect{W: w, H: layoutBannerH}) && !overToolbox {
 		resizeKey, resizeEdges := "", uint8(0)
 		var gripArea int64 = -1
 		for _, k := range keys {

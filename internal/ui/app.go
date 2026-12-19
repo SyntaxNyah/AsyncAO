@@ -851,17 +851,17 @@ type App struct {
 	// toolboxFence is this frame's single toolbox decision: set at the top of the courtroom pass and replayed by the
 	// draw at the bottom, so overlay blocking and painted pixels agree even with handleHotkeys and the modal return
 	// between them. Cleared at the top of every drawCourtroom so other frames can't replay a stale one.
-	toolboxFence compactToolboxLatch
+	toolboxFence compactToolboxFrameState
 	// tabStripPaint is this frame's answer to which of the tab strip's two draw sites paints it, so a mid-frame change
 	// can neither paint it twice nor drop it. Reset by App.Frame; a frame with no courtroom pass uses the
 	// over-everything site.
-	tabStripPaint tabStripPaintLatch
+	tabStripPaint tabStripPaintDecision
 	// App-wide menu bar. menuOpen and menuSub are the title and label of the open menu and submenu: strings, so the
 	// zero App is closed and reordering the model can't change which pane is up. menuBar is computed by menuBarFrame
 	// above the screen dispatch and replayed by drawMenuBar after the screens.
 	menuOpen      string
 	menuSub       string
-	menuBar       menuBarLatch
+	menuBar       menuBarFrameState
 	menuPaneLayer uikit.WidgetID
 	menuSubLayer  uikit.WidgetID
 	// editorBannerPainted says a layout editor's banner reached the screen this frame; reset by App.Frame,

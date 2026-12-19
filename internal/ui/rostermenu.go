@@ -113,12 +113,12 @@ func (a *App) rosterMenuFrame(w, h int32) {
 	}
 	panel := a.rosterMenuRect(w, h)
 	c.PushLayer(uikit.LayerPopover, rosterMenuInputID, panel)
-	c.PopLayer()
+	defer c.PopLayer()
 	if c.TakePressOutside(panel) {
 		s.rosterMenuOpen = false
 		c.TakeClick()
 	}
-	if c.RightClicked() && !c.MouseIn(panel) {
+	if c.RightClicked() && !c.Hovering(panel) {
 		s.rosterMenuOpen = false
 		c.TakeRightClick()
 	}
@@ -180,7 +180,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 		a.activeScreen().rosterMenuOpen = false
 		c.TakeClick()
 	}
-	if c.RightClicked() && !c.MouseIn(panel) {
+	if c.RightClicked() && !c.Hovering(panel) {
 		a.activeScreen().rosterMenuOpen = false
 		c.TakeRightClick()
 	}

@@ -42,7 +42,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	// occlude, and the theme button underneath must stay live.
 	a.fenceCompactToolbox(w, h)
 	if a.toolboxFence.draws {
-		t.Errorf("latch must say the strip does NOT paint in normal play: %+v", a.toolboxFence)
+		t.Errorf("decision must say the strip does NOT paint in normal play: %+v", a.toolboxFence)
 	}
 	if !c.Hovering(themeBtn) {
 		t.Error("the theme button must stay live now the strip is retired")
@@ -74,7 +74,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 		t.Error("the in-pass toolbox layer did not stand down for a layout editor")
 	}
 	if a.toolboxFence.set {
-		t.Error("with an editor armed the POST-courtroom site owns the draw — the in-pass latch must stay unset")
+		t.Error("with an editor armed the POST-courtroom site owns the draw — the in-pass decision must stay unset")
 	}
 }
 
@@ -119,7 +119,7 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 			t.Errorf("modal %d: the toolbox published a layer for pixels it did not paint", i)
 		}
 		if a.toolboxFence.draws {
-			t.Errorf("modal %d: the latch must record that the toolbox does NOT paint this frame", i)
+			t.Errorf("modal %d: the decision must record that the toolbox does NOT paint this frame", i)
 		}
 	}
 }
@@ -129,7 +129,7 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 // toolbox has two draw sites — in-pass (courtroom) and post-courtroom (over a
 // layout editor) — and handleHotkeys can arm the editor from INSIDE the pass, so
 // both could fire on the same frame. Drawing twice hit-tests every chip twice on
-// one press, which for the Pin chip means toggling straight back off. The latch is
+// one press, which for the Pin chip means toggling straight back off. The decision is
 // what makes them mutually exclusive; without it a consume was papering over it.
 func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
@@ -152,18 +152,18 @@ func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 	chipX, chipY := pinChip.X+pinChip.W/2, pinChip.Y+pinChip.H/2
 	a.classicEdit = true // the post-courtroom site's real context
 
-	// Control: with no in-pass latch, the post-courtroom site owns the draw and the
+	// Control: with no in-pass decision, the post-courtroom site owns the draw and the
 	// chip fires. (Proves the assertion below isn't vacuous.)
-	a.toolboxFence = compactToolboxLatch{}
+	a.toolboxFence = compactToolboxFrameState{}
 	clickAt(ctx, chipX, chipY)
 	a.drawCompactToolboxOverEditor(w, h)
 	if !a.toolboxPinned {
-		t.Fatal("test setup: with no in-pass latch the post-courtroom site must draw and its Pin chip must fire")
+		t.Fatal("test setup: with no in-pass decision the post-courtroom site must draw and its Pin chip must fire")
 	}
 
 	// The real case: the in-pass site already drew this frame (a hotkey armed the
 	// editor mid-pass). The post-courtroom site must stand down entirely.
-	a.toolboxFence = compactToolboxLatch{set: true, draws: true, expanded: true, strip: strip}
+	a.toolboxFence = compactToolboxFrameState{set: true, draws: true, expanded: true, strip: strip}
 	ctx.BeginFrame(frameHarnessDt)
 	clickAt(ctx, chipX, chipY)
 	a.drawCompactToolboxOverEditor(w, h)

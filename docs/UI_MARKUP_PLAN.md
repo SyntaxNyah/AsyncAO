@@ -65,7 +65,7 @@ review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `int
 (press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
 over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
 dropdown lists on it), U5b (dialogs, menus and editors on it) and U5c (every remaining
-surface on it; Escape by layer). Next is U5d. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+surface on it; Escape by layer) and U5d (pointer decisions through the layers). Next is U6. The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1551,6 +1551,16 @@ Work:
 Tests: one click-through test per converted family (a press on a floating window, menu or
 open list over the site does not reach it); the latch tests keep passing or are replaced with
 the behaviour they pinned.
+
+Notes from building U5d (2026-12-19). Every pointer decision (hover, press, the start of a drag)
+goes through `Hovering`/`Pressable`; `Ctx.MouseIn` is deleted. `Mouse()` stays for coordinates
+only: a drag in progress, zoom anchors, menu and ghost placement, each after a layer-aware
+start. The three latches stay, renamed `menuBarFrameState`, `compactToolboxFrameState` and
+`tabStripPaintDecision`: each chooses which of two paint sites draws this frame when an editor
+is armed or dismissed mid-frame, which previous-pass hit tests cannot decide. They go when the
+menu bar, toolbox and tab strip become markup (one paint site each). Tests:
+`TestMenuPaneClickDoesNotReachTabStrip`, `TestOpenDropdownDoesNotClickServerRow`,
+`TestServerDragContinuesAcrossFloatingLayer`.
 
 #### U6. Shared pieces
 

@@ -273,15 +273,15 @@ func TestPointerBlockedBelowModal(t *testing.T) {
 		c.PushLayer(LayerModal, modalID, full)
 		c.PopLayer()
 		baseClicked = c.Pressable(baseID, r, PressOpts{}).Clicked
-		baseRaw = c.MouseIn(r)
 		x, y := c.Mouse()
+		baseRaw = PointIn(x, y, r)
 		baseOffscreen = x == -1 && y == -1
 		baseRight = c.RightClicked()
 		baseWheel = c.WheelIn(r)
 		c.PushLayer(LayerModal, modalID, full)
 		modalClicked = c.Pressable(modalID, r, PressOpts{}).Clicked
-		modalRaw = c.MouseIn(r)
 		x, y = c.Mouse()
+		modalRaw = PointIn(x, y, r)
 		modalPosition = x == r.X+1 && y == r.Y+1
 		modalRight = c.RightClicked()
 		modalWheel = c.WheelIn(r)
@@ -330,11 +330,13 @@ func TestSecondModalWins(t *testing.T) {
 	draw := func() {
 		c.PushLayer(LayerModal, firstID, full)
 		firstClicked = c.Pressable(firstID, r, PressOpts{}).Clicked
-		firstRaw = c.MouseIn(r)
+		x, y := c.Mouse()
+		firstRaw = PointIn(x, y, r)
 		c.PopLayer()
 		c.PushLayer(LayerModal, secondID, full)
 		secondClicked = c.Pressable(secondID, r, PressOpts{}).Clicked
-		secondRaw = c.MouseIn(r)
+		x, y = c.Mouse()
+		secondRaw = PointIn(x, y, r)
 		c.PopLayer()
 	}
 	layerTestFrame(c, draw)

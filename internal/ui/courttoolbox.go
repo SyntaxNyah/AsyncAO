@@ -237,26 +237,26 @@ func (a *App) drawCompactToolboxOverEditor(w, h int32) {
 	if a.toolboxFence.set {
 		return
 	}
-	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxOverEditor/drawCompactToolbox"), a.latchCompactToolbox(w, h))
+	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxOverEditor/drawCompactToolbox"), a.decideCompactToolbox(w, h))
 }
 
 // drawCompactToolbox paints the grip and, while hovered or pinned, the chips, from an already-decided answer. Not drawn
 // when hidden via panelToolbox. While a layout editor is armed it draws post-courtroom.
-func (a *App) drawCompactToolbox(id uikit.WidgetID, lat compactToolboxLatch) {
-	if !lat.draws {
+func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameState) {
+	if !state.draws {
 		return
 	}
 	c := a.ctx
-	// From lat, not a fresh compactToolboxStripRect call: the blocked rect is the painted rect. A moved toolbox carries
+	// From state, not a fresh compactToolboxStripRect call: the blocked rect is the painted rect. A moved toolbox carries
 	// its grip, which derives from the strip.
-	strip := lat.strip
+	strip := state.strip
 	grip := compactToolboxGripRect(strip)
 	hoverArea := compactToolboxHoverRect(grip)
 	if !a.layoutEditorArmed() {
 		c.PushLayer(uikit.LayerFloating, compactToolboxLayerID, strip)
 		defer c.PopLayer()
 	}
-	expanded := lat.expanded
+	expanded := state.expanded
 
 	if expanded && !a.d.Prefs.Load().ToolboxSeen {
 		// First expand stops the ring. The setter is idempotent, so no per-frame markDirty once seen.
@@ -371,7 +371,7 @@ func compactToolboxHoverRect(grip sdl.Rect) sdl.Rect {
 }
 
 // compactToolboxExpanded reports whether the chip strip paints; an armed layout editor forces it. Evaluated once, by
-// latchCompactToolbox: at draw time handleHotkeys may have flipped classicEdit / layoutEdit, and the answers would
+// decideCompactToolbox: at draw time handleHotkeys may have flipped classicEdit / layoutEdit, and the answers would
 // differ.
 func (a *App) compactToolboxExpanded(strip, grip sdl.Rect) bool {
 	c := a.ctx
@@ -379,10 +379,10 @@ func (a *App) compactToolboxExpanded(strip, grip sdl.Rect) bool {
 		c.Hovering(compactToolboxHoverRect(grip)) || c.Hovering(strip)
 }
 
-// compactToolboxLatch is the one answer blocking and draw share for a frame. Blocking is published at the top of the
+// compactToolboxFrameState is the one answer blocking and draw share for a frame. Blocking is published at the top of the
 // pass and painting happens at the bottom, and handleHotkeys and drawCourtroomModals sit between; disagreeing would eat
 // clicks over pixels nothing painted.
-type compactToolboxLatch struct {
+type compactToolboxFrameState struct {
 	// set means the in-pass site owns the toolbox this frame; false means the post-courtroom site does.
 	set bool
 	// draws is false when hidden via panelToolbox or a modal took the screen before the draw.
@@ -395,22 +395,22 @@ type compactToolboxLatch struct {
 
 var compactToolboxLayerID = uikit.ID("App.compactToolbox/layer")
 
-// latchCompactToolbox computes that answer. It must run inside the pass, below the theme dispatch, because
+// decideCompactToolbox computes that answer. It must run inside the pass, below the theme dispatch, because
 // a.toolboxThemeRectOn is cleared every frame by drawCourtroom and re-armed only by drawCourtroomThemed.
-func (a *App) latchCompactToolbox(w, h int32) compactToolboxLatch {
-	lat := compactToolboxLatch{set: true}
+func (a *App) decideCompactToolbox(w, h int32) compactToolboxFrameState {
+	state := compactToolboxFrameState{set: true}
 	if a.panelHidden(panelToolbox) {
-		return lat // drawCompactToolbox early-returns; nothing is painted, so nothing is fenced
+		return state // drawCompactToolbox early-returns; nothing is painted, so nothing is fenced
 	}
 	// In normal play the commands live on the Extras menu, the palette and the hotkeys; the strip draws only under an
 	// armed layout editor, where the menu bar stands down.
 	if !a.classicEdit && !a.layoutEdit {
-		return lat
+		return state
 	}
-	lat.draws = true
-	lat.strip = a.compactToolboxStripRect(w, h)
-	lat.expanded = a.compactToolboxExpanded(lat.strip, compactToolboxGripRect(lat.strip))
-	return lat
+	state.draws = true
+	state.strip = a.compactToolboxStripRect(w, h)
+	state.expanded = a.compactToolboxExpanded(state.strip, compactToolboxGripRect(state.strip))
+	return state
 }
 
 // fenceCompactToolbox records this frame's answer and publishes the painted strip as an overlay, so a press on a chip
@@ -419,7 +419,7 @@ func (a *App) latchCompactToolbox(w, h int32) compactToolboxLatch {
 // post-courtroom site draws), a return-to-top modal open, hidden, or collapsed, it would eat clicks over empty pixels.
 func (a *App) fenceCompactToolbox(w, h int32) {
 	c := a.ctx
-	a.toolboxFence = compactToolboxLatch{}
+	a.toolboxFence = compactToolboxFrameState{}
 	if a.classicEdit || a.layoutEdit {
 		return
 	}
@@ -428,7 +428,7 @@ func (a *App) fenceCompactToolbox(w, h int32) {
 		a.toolboxFence.set = true
 		return
 	}
-	a.toolboxFence = a.latchCompactToolbox(w, h)
+	a.toolboxFence = a.decideCompactToolbox(w, h)
 	if !a.toolboxFence.expanded {
 		return
 	}

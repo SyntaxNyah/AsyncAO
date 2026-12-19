@@ -19,19 +19,19 @@ func (a *App) screenDispatchPreempted() bool {
 // True only on frames where an editor's draw site actually runs, or the strip would vanish.
 func (a *App) tabStripPaintsUnderEditor() bool { return a.editorDrawSiteRuns() }
 
-// tabStripPaintLatch records once per frame which of the strip's two draw sites paints it. Re-deriving it at each site
+// tabStripPaintDecision records once per frame which of the strip's two draw sites paints it. Re-deriving it at each site
 // could paint twice on the frame an editor is dismissed, or not at all on the frame one is armed.
 // It is taken at the top of the courtroom pass, before anything can change an editor mid-frame.
-type tabStripPaintLatch struct {
+type tabStripPaintDecision struct {
 	// set marks that a courtroom pass decided this frame; false means App.Frame's site paints.
 	set bool
 	// inPass means the courtroom pass paints the strip, under a layout editor's overlay.
 	inPass bool
 }
 
-// latchTabStripPaint records the decision; call once at the top of the courtroom pass.
-func (a *App) latchTabStripPaint() {
-	a.tabStripPaint = tabStripPaintLatch{set: true, inPass: a.tabStripPaintsUnderEditor()}
+// decideTabStripPaint records the decision; call once at the top of the courtroom pass.
+func (a *App) decideTabStripPaint() {
+	a.tabStripPaint = tabStripPaintDecision{set: true, inPass: a.tabStripPaintsUnderEditor()}
 }
 
 // drawTabBarInPass is the courtroom pass's strip site, using the recorded decision; both passes call it.

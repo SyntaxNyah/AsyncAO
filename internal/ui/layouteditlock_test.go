@@ -183,11 +183,11 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 // --- the strip's paint site is decided ONCE per frame --------------------------------
 
 // exactlyOneStripPaint drives one whole frame the way App.Frame does — reset the
-// latch, run the courtroom pass, then consult the over-everything gate — and reports
+// decision, run the courtroom pass, then consult the over-everything gate — and reports
 // whether the in-pass site painted and whether App.Frame's site still wants to.
 func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPass func(*App)) (inPass, overEverything bool) {
 	t.Helper()
-	a.tabStripPaint = tabStripPaintLatch{} // App.Frame's per-frame reset
+	a.tabStripPaint = tabStripPaintDecision{} // App.Frame's per-frame reset
 	if beforePass != nil {
 		beforePass(a)
 	}
@@ -210,7 +210,7 @@ func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPas
 	return !sameRegion(chip, alone), a.tabStripPaintsOverEverything()
 }
 
-// TestTabStripPaintSiteIsLatchedOncePerFrame pins the frame-level decision.
+// TestTabStripPaintSiteIsDecidedOncePerFrame pins the frame-level decision.
 //
 // The strip has two draw sites — the courtroom pass (under a layout editor's overlay)
 // and App.Frame's over-everything paint — and exactly one may run per frame. They used
@@ -225,9 +225,9 @@ func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPas
 //     the in-pass site): the pass had already gone by, and App.Frame's re-test now said
 //     the editor owned it. Nobody painted the strip at all.
 //
-// One latch, taken at the top of the pass and replayed by both sites, makes the two
+// One decision, taken at the top of the pass and replayed by both sites, makes the two
 // exact complements.
-func TestTabStripPaintSiteIsLatchedOncePerFrame(t *testing.T) {
+func TestTabStripPaintSiteIsDecidedOncePerFrame(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		beforePass func(*App)
@@ -279,19 +279,19 @@ func TestTabStripPaintSiteIsLatchedOncePerFrame(t *testing.T) {
 	}
 }
 
-// TestTabStripPaintLatchIsClearOffTheCourtroom pins the reset half. Only a courtroom
+// TestTabStripPaintDecisionIsClearOffTheCourtroom pins the reset half. Only a courtroom
 // pass takes the decision; a frame with no pass at all (the lobby, char select, and the
-// three full-window modes) must fall back to App.Frame's site, or a stale latch from
+// three full-window modes) must fall back to App.Frame's site, or a stale decision from
 // the last courtroom frame would delete the strip from every screen after it.
-func TestTabStripPaintLatchIsClearOffTheCourtroom(t *testing.T) {
+func TestTabStripPaintDecisionIsClearOffTheCourtroom(t *testing.T) {
 	a, w, h, cleanup := stageThemedEditorFixture(t)
 	defer cleanup()
-	a.tabStripPaint = tabStripPaintLatch{}
+	a.tabStripPaint = tabStripPaintDecision{}
 	drawCourtroomTestFrame(a, w, h)
 	if !a.tabStripPaint.inPass {
-		t.Fatal("fixture: the editor's pass did not claim the strip, so the stale-latch case is not being tested")
+		t.Fatal("fixture: the editor's pass did not claim the strip, so the stale decision case is not being tested")
 	}
-	a.tabStripPaint = tabStripPaintLatch{} // App.Frame's reset, on a lobby frame
+	a.tabStripPaint = tabStripPaintDecision{} // App.Frame's reset, on a lobby frame
 	if !a.tabStripPaintsOverEverything() {
 		t.Error("a frame with no courtroom pass must fall back to App.Frame's site, or the strip vanishes off the courtroom")
 	}

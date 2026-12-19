@@ -631,7 +631,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 		c.Hovering(snapBtn) || c.Hovering(aspectBtn) ||
 		c.Hovering(gridBtn) || c.Hovering(magnetBtn) ||
 		(a.hasLayoutProfiles() && c.Hovering(profileBtn))
-	if pressed && a.classicEditDrag == 0 && !overChip && !overTray && !overToolbox {
+	if pressed && a.classicEditDrag == 0 && c.Hovering(sdl.Rect{W: w, H: h}) && !overChip && !overTray && !overToolbox {
 		// Alt forces a move: a small widget is almost all edge, so a plain drag would resize it. Shift stays
 		// pixel-precise.
 		resizeKey, resizeEdges := "", uint8(0)

@@ -55,7 +55,6 @@ const (
 
 func (a *App) drawCourtroom(w, h int32) {
 	c := a.ctx
-	_, my := c.Mouse()
 	// The registry is rebuilt from this frame's draws while editing, so a piece hidden mid-session stops showing
 	// handles.
 	if a.classicEdit {
@@ -70,10 +69,10 @@ func (a *App) drawCourtroom(w, h int32) {
 	// post-court in app.go.
 	a.toolboxThemeRectOn = false
 	// Only fenceCompactToolbox sets this, so a dropped-session or lobby frame can't replay last frame's answer.
-	a.toolboxFence = compactToolboxLatch{}
+	a.toolboxFence = compactToolboxFrameState{}
 	// Decided once here and replayed by both paint sites (chrometop.go). It must precede anything that arms or disarms
 	// an editor mid-pass, or the strip paints twice or not at all.
-	a.latchTabStripPaint()
+	a.decideTabStripPaint()
 	a.pollCharINI()
 	a.pollBackgroundDesigns()
 	if a.activeState().room == nil || a.activeState().sess == nil {
@@ -140,7 +139,8 @@ func (a *App) drawCourtroom(w, h int32) {
 	a.handleVpDivider(vp, w) // drag the right edge to resize (claims the press BEFORE zoom/sprite-drag)
 	// Camera input first; sprite drag only at 1×, because zoomed hit rects would be wrong.
 	chatBandH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
-	a.handleViewportZoom(vp, my >= vp.Y+vp.H-chatBandH)
+	chatBand := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - chatBandH, W: vp.W, H: chatBandH}
+	a.handleViewportZoom(vp, c.Hovering(chatBand))
 	if a.activeScreen().vpZoom <= 1 {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
@@ -369,7 +369,8 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 
 	// Front-most first, matching render z-order; the chat box area belongs to the text.
 	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
-	inChatBox := my >= vp.Y+vp.H-boxH
+	chatBand := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - boxH, W: vp.W, H: boxH}
+	inChatBox := c.Hovering(chatBand)
 	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
@@ -608,12 +609,12 @@ func (a *App) drawQuitConfirm(w, h int32) {
 // handleSpriteHide opens the hide confirm on right-clicking a sprite, only at 1× zoom and not over the chatbox.
 func (a *App) handleSpriteHide(vp sdl.Rect) {
 	c := a.ctx
-	_, my := c.Mouse()
 	if !c.RightClicked() || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
 		return // a blocking popup fences the stage
 	}
 	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
-	if !c.Hovering(vp) || my >= vp.Y+vp.H-boxH {
+	chatBand := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - boxH, W: vp.W, H: boxH}
+	if !c.Hovering(vp) || c.Hovering(chatBand) {
 		return
 	}
 	sc := &a.activeState().room.Scene

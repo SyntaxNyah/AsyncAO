@@ -224,6 +224,88 @@ func TestDragSavedServer(t *testing.T) {
 	wantServers(t, a, "Two", "Three", "One", "Alpha", "Beta", "Gamma")
 }
 
+func TestOpenDropdownDoesNotClickServerRow(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	a.screen = ScreenLobby
+	a.d.Prefs.AddFavorite("Home", "ws://home.home:1", "")
+	a.servers = a.mergedFavorites()
+	driveFrame(a)
+
+	y := rowMiddle(t, a, "Home")
+	cols := serverColumnsFor(serverPadWide, testListW-2*serverPadWide, false)
+	x := cols.star.x + cols.star.w/2
+	rowH := serverRowH(false)
+	control := sdl.Rect{X: x - cols.star.w/2, Y: y - rowH, W: cols.star.w, H: rowH}
+	id := uikit.ID("TestOpenDropdownDoesNotClickServerRow/dropdown")
+	openDropdownList(a.ctx, id, control, []string{"one", "two"})
+	if a.ctx.OpenDropdown() != id {
+		t.Fatal("fixture: the list did not open over the server row")
+	}
+	before := len(a.d.Prefs.Load().Favorites)
+	driveClickAt(a, x, y)
+	after := a.d.Prefs.Load().Favorites
+	if len(after) != before || len(after) == 0 || after[0].Name != "Home" {
+		t.Fatalf("the dropdown click reached the row's star: favorites before=%d after=%v", before, after)
+	}
+}
+
+func TestServerDragContinuesAcrossFloatingLayer(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	a.screen = ScreenLobby
+	const savedCount = 3
+	for _, name := range []string{"One", "Two", "Three"} {
+		a.d.Prefs.AddFavorite(name, "ws://"+strings.ToLower(name)+".home:1", "")
+	}
+	a.servers = a.mergedFavorites()
+	driveFrame(a)
+
+	c := a.ctx
+	cols := serverColumnsFor(serverPadWide, testListW-2*serverPadWide, false)
+	x := cols.name.x + 1
+	fromY, toY := rowMiddle(t, a, "One"), rowMiddle(t, a, "Three")
+	c.BeginFrame(frameHarnessDt)
+	pressAt(c, x, fromY)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	c.BeginFrame(frameHarnessDt)
+	pointAt(c, x, fromY+(toY-fromY)/2)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	drag := &a.lobby.drag
+	if !drag.isOn {
+		t.Fatal("fixture: the server drag did not start on its own row")
+	}
+	if c.HasCapture(uikit.NoWidget) {
+		t.Fatal("fixture: the row does not hold the press capture")
+	}
+
+	rowH := serverRowH(false)
+	orderBefore := slices.Clone(drag.order)
+	overlay := sdl.Rect{X: x - cols.name.w/2, Y: toY - rowH, W: cols.name.w, H: 2 * rowH}
+	c.BeginFrame(frameHarnessDt)
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerFloating, uikit.ID("TestServerDragContinuesAcrossFloatingLayer/window"), overlay)
+	c.PopLayer()
+	c.FinishFrame()
+	c.BeginFrame(frameHarnessDt)
+	pointAt(c, x, toY)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	if !drag.isOn || slices.Equal(drag.order, orderBefore) {
+		t.Fatalf("the drag stopped under the floating window: on=%v order=%v", drag.isOn, drag.order)
+	}
+
+	c.BeginFrame(frameHarnessDt)
+	pointAt(c, x, toY+rowH)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	c.BeginFrame(frameHarnessDt)
+	releaseAt(c, x, toY+rowH)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	favorites := a.d.Prefs.Load().Favorites
+	if len(favorites) != savedCount || favorites[0].Name != "Two" || favorites[1].Name != "Three" || favorites[2].Name != "One" {
+		t.Fatalf("the completed drag saved order %v", favorites)
+	}
+}
+
 func TestConnectByAddress(t *testing.T) {
 	a, cleanup := stageServerList(t)
 	defer cleanup()

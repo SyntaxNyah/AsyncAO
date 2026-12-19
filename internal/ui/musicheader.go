@@ -363,12 +363,12 @@ func (a *App) musicMenuFrame(w, h int32) {
 	}
 	panel := a.musicMenuRect(w, h, s.musicMenuThemed)
 	c.PushLayer(uikit.LayerPopover, musicMenuInputID, panel)
-	c.PopLayer()
+	defer c.PopLayer()
 	if c.TakePressOutside(panel) {
 		s.musicMenuOpen = false
 		c.TakeClick()
 	}
-	if c.RightClicked() && !c.MouseIn(panel) {
+	if c.RightClicked() && !c.Hovering(panel) {
 		s.musicMenuOpen = false
 		c.TakeRightClick()
 	}
@@ -465,7 +465,7 @@ func (a *App) drawMusicMenu(w, h int32) {
 		a.activeScreen().musicMenuOpen = false
 		c.TakeClick()
 	}
-	if c.RightClicked() && !c.MouseIn(panel) {
+	if c.RightClicked() && !c.Hovering(panel) {
 		a.activeScreen().musicMenuOpen = false
 		c.TakeRightClick()
 	}

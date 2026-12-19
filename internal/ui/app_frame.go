@@ -379,7 +379,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.menuBarFrame(winW, winH)
 
 	// Only a courtroom pass decides this; clear on any other frame means the over-everything site paints.
-	a.tabStripPaint = tabStripPaintLatch{}
+	a.tabStripPaint = tabStripPaintDecision{}
 	// Editors set this by painting and drawMenuBar reads it, so clear it after phase 1 and before the dispatch.
 	a.editorBannerPainted = false
 	// Pre-screen: editors draw last in their pass, after every other arrow-key consumer has seen the key.

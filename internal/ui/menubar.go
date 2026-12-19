@@ -8,7 +8,7 @@ package ui
 // A layout editor owns the top band, so the strip stands down (menuBarPaints); that is re-decided after menuBarInput
 // and settled at the paint site by menuBarPaintsNow. menuBarHeight follows none of it.
 //
-// Panels retire their layers when closed. Raw PointIn remains for hover-to-switch and right-click.
+// Panels retire their layers when closed. Press-position geometry remains for outside-press dismissal.
 // An unclaimed press outside the strip and panes closes the menu and is swallowed.
 // Escape closes through the pane's popover layer.
 //
@@ -387,10 +387,10 @@ func menuSetThemeFit(a *App, mode int) {
 	a.invalidateThemeCanvases() // both canvases re-fit under the new mode (the settings.go idiom)
 }
 
-// menuBarLatch is this frame's single menu-bar decision: phase 1 computes it, phase 2 replays it. A screen draw sits
+// menuBarFrameState is this frame's single menu-bar decision: phase 1 computes it, phase 2 replays it. A screen draw sits
 // between the two and can change the state they read, and a pointer block that disagrees with the pixels eats clicks
 // over nothing.
-type menuBarLatch struct {
+type menuBarFrameState struct {
 	// draws is whether the strip paints at all this frame.
 	draws bool
 	// live means the bar published its pointer blocks and may take input; false while a later overlay owns the pointer,
@@ -410,9 +410,9 @@ type menuBarLatch struct {
 	subRow int
 }
 
-// newMenuBarLatch is the only way to build one: the zero value's open/subRow would read as menu 0 / row 0 open.
-func newMenuBarLatch() menuBarLatch {
-	return menuBarLatch{open: -1, subRow: -1}
+// newMenuBarFrameState is the only way to build one: the zero value's open/subRow would read as menu 0 / row 0 open.
+func newMenuBarFrameState() menuBarFrameState {
+	return menuBarFrameState{open: -1, subRow: -1}
 }
 
 var menuBarStripLayerID = uikit.ID("App.menuBar/strip")
@@ -528,12 +528,9 @@ func (a *App) menuBarTitleRect(i int) sdl.Rect {
 	return sdl.Rect{X: x, Y: 0, W: a.menuBarTitleW(i), H: menuBarH}
 }
 
-func (a *App) menuBarTitleAt(x, y int32) int {
-	if y < 0 || y >= menuBarH {
-		return -1
-	}
+func (a *App) menuBarTitleAt() int {
 	for i := range menuBarMenus {
-		if uikit.PointIn(x, y, a.menuBarTitleRect(i)) {
+		if a.ctx.Hovering(a.menuBarTitleRect(i)) {
 			return i
 		}
 	}
@@ -606,9 +603,10 @@ func menuPaneRowRect(pane sdl.Rect, items []menuItem, idx int) sdl.Rect {
 // last row would be clickable through the pixels above the pane's bottom edge.
 func menuPaneRowFits(pane, row sdl.Rect) bool { return row.Y+row.H <= pane.Y+pane.H }
 
-// menuPaneRowAt returns the row under (x, y), or -1, also for a separator or a row past a clamped pane's bottom.
-func menuPaneRowAt(pane sdl.Rect, items []menuItem, x, y int32) int {
-	if !uikit.PointIn(x, y, pane) {
+// menuPaneRowAt returns the row under the pointer, or -1, also for a separator or a row past a clamped pane's bottom.
+func (a *App) menuPaneRowAt(pane sdl.Rect, items []menuItem) int {
+	c := a.ctx
+	if !c.Hovering(pane) {
 		return -1
 	}
 	for i := range items {
@@ -619,7 +617,7 @@ func menuPaneRowAt(pane sdl.Rect, items []menuItem, x, y int32) int {
 		if items[i].kind == menuItemSeparator {
 			continue
 		}
-		if uikit.PointIn(x, y, row) {
+		if c.Hovering(row) {
 			return i
 		}
 	}
@@ -651,7 +649,7 @@ func (a *App) menuSubRect(pane sdl.Rect, items []menuItem, idx int, w, h int32) 
 // menuBarFrame resolves the bar for this frame. It must be called above the screen dispatch; see the top of this file.
 func (a *App) menuBarFrame(w, h int32) {
 	c := a.ctx
-	a.menuBar = newMenuBarLatch()
+	a.menuBar = newMenuBarFrameState()
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
 		c.RetireLayer(menuBarStripLayerID)
@@ -671,7 +669,7 @@ func (a *App) menuBarFrame(w, h int32) {
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
 		c.RetireLayer(menuBarStripLayerID)
-		a.menuBar = newMenuBarLatch()
+		a.menuBar = newMenuBarFrameState()
 		a.menuBarStandDown(w)
 		return
 	}
@@ -713,13 +711,12 @@ func (a *App) menuBarStandDown(w int32) {
 	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
 }
 
-// menuBarInput resolves the bar's own interaction. Raw hit tests remain for hover-to-switch and right-click.
+// menuBarInput resolves the bar's own interaction through the same layers the panes paint in.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
 	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
 	defer c.PopLayer()
-	mx, my := c.Mouse()
-	title := a.menuBarTitleAt(mx, my)
+	title := a.menuBarTitleAt()
 	open := menuBarIndexOf(a.menuOpen)
 	if open >= 0 {
 		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
@@ -762,7 +759,10 @@ func (a *App) menuBarInput(w, h int32) {
 	items := menuBarMenus[open].items
 	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
 	pane := a.menuPaneRect(open, w, h)
-	row := menuPaneRowAt(pane, items, mx, my)
+	paneID := menuID.With("pane")
+	c.PushLayer(uikit.LayerPopover, paneID, pane)
+	row := a.menuPaneRowAt(pane, items)
+	rightPane := c.RightClicked() && c.Hovering(pane)
 
 	// Hovering the parent pane drives the submenu: a submenu row opens it, any other row closes it. Off the pane
 	// changes nothing, for travel into the submenu.
@@ -783,12 +783,13 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 
 	// The child paints above its parent, so its rows and background ask for the press first.
-	paneID := menuID.With("pane")
-	c.PushLayer(uikit.LayerPopover, paneID, pane)
-	subClicked := -1
+	subClicked, subRow := -1, -1
+	rightSub := false
 	if sub >= 0 {
 		subID := menuID.With("submenu").With(items[sub].label)
 		c.PushLayer(uikit.LayerPopover, subID, subPane)
+		subRow = a.menuPaneRowAt(subPane, items[sub].sub)
+		rightSub = c.RightClicked() && c.Hovering(subPane)
 		for i := range items[sub].sub {
 			it := &items[sub].sub[i]
 			if it.kind == menuItemSeparator {
@@ -821,6 +822,7 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 	c.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
 	c.PopLayer()
+	rightStrip := c.RightClicked() && c.Hovering(a.menuBar.strip)
 	c.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
 
 	acted := false
@@ -837,15 +839,15 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 	if c.RightClicked() && !acted {
 		switch {
-		case sub >= 0 && uikit.PointIn(mx, my, subPane):
-			if r := menuPaneRowAt(subPane, items[sub].sub, mx, my); r >= 0 {
-				a.fireMenuItem(&items[sub].sub[r])
+		case rightSub:
+			if subRow >= 0 {
+				a.fireMenuItem(&items[sub].sub[subRow])
 			}
-		case uikit.PointIn(mx, my, pane):
+		case rightPane:
 			if row >= 0 {
 				a.fireMenuItem(&items[row])
 			}
-		case uikit.PointIn(mx, my, a.menuBar.strip):
+		case rightStrip:
 			// The strip's empty stretch: swallow, but a press on the bar's background is not a dismissal.
 		default:
 			a.closeMenuBar()
@@ -927,7 +929,7 @@ func (a *App) drawMenuPanes() {
 // menuBarHot is the hover rule for titles and rows. It reads phase 1's state: highlighting under a cursor whose click
 // the bar refused advertises a control that isn't there.
 func (a *App) menuBarHot(r sdl.Rect) bool {
-	return a.menuBar.live && !a.menuBar.inert && a.ctx.MouseIn(r)
+	return a.menuBar.live && !a.menuBar.inert && a.ctx.Hovering(r)
 }
 
 // menuBarTextY is the y offset that vertically centres the chrome font in a row of the given height.
@@ -938,7 +940,7 @@ func (a *App) menuBarTextY(rowHeight int32) int32 {
 	return (rowHeight - int32(a.ctx.Font().Height())) / 2
 }
 
-// drawMenuPane paints one pane's background, border and rows, with the same raw PointIn and cursor as the input phase.
+// drawMenuPane paints one pane's background, border and rows in the same layer as the input phase.
 func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 	c := a.ctx
 	c.Fill(pane, col.bg)

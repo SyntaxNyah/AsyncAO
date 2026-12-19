@@ -197,11 +197,6 @@ func (c *Ctx) RouteUndoChords() {
 	}
 }
 
-// MouseIn reports the pointer inside r unless a modal covers the current layer.
-func (c *Ctx) MouseIn(r sdl.Rect) bool {
-	return !c.pointerBelowModal() && PointIn(c.mouseX, c.mouseY, r)
-}
-
 // WindowFocused reports whether the window has input focus and isn't minimised, to gate desktop toasts to when you're
 // tabbed away. A nil window (headless) reads as focused so tests never toast. Render thread only.
 func (c *Ctx) WindowFocused() bool {

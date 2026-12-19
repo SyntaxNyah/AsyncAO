@@ -230,7 +230,7 @@ func driveUntilThemeApplied(t *testing.T, a *App) {
 // the harness is ever quietly rewired to a screen draw:
 //
 //   - lastFrameDrawn is stamped at the top of Frame and nowhere else;
-//   - the menu-bar latch is taken by menuBarFrame (phase 1), which sits ABOVE the
+//   - the menu-bar frame state is taken by menuBarFrame (phase 1), which sits ABOVE the
 //     screen dispatch and which no drawCourtroom call reaches;
 //   - themeFXFrame is advanced by beginThemeFXPass, which rides the element pass;
 //   - the themed branch really ran, so the gates below are measuring the layout a
@@ -246,7 +246,7 @@ func TestTheFrameHarnessReallyDrivesAFrame(t *testing.T) {
 		t.Fatal("App.Frame did not stamp lastFrameDrawn — the harness is not driving a frame at all")
 	}
 	if !a.menuBar.draws {
-		t.Fatal("the menu bar's phase-1 latch was never taken — menuBarFrame runs above the screen " +
+		t.Fatal("the menu bar's phase-1 state was never taken — menuBarFrame runs above the screen " +
 			"dispatch, so nothing that calls drawCourtroom can reach it")
 	}
 	if !a.themeLay.valid {

@@ -273,8 +273,9 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	if a.logSelActive {
 		a.logSelFill = a.highlightFill() // cache once/frame; the per-line draw won't lock
 	}
-	inText := mx >= list.X && mx <= list.X+wrapW // exclude the scrollbar
-	if a.logSelPressed && n > 0 && c.Hovering(list) && inText {
+	text := sdl.Rect{X: list.X, Y: list.Y, W: wrapW, H: list.H} // exclude the scrollbar
+	inText := c.Hovering(text)
+	if a.logSelPressed && n > 0 && inText {
 		p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		a.logSelWhich = which
 		a.logSelAnchor, a.logSelHead = p, p
@@ -309,14 +310,14 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	// Double-click selects the word under the cursor, triple-click the whole wrapped line; dragging selects any
 	// range.
 	// Event-gated.
-	if c.TripleClicked() && n > 0 && c.Hovering(list) && inText {
-		a.selectLogLine(which, list, scroll, lineH)
+	if c.TripleClicked() && n > 0 && inText {
+		a.selectLogLine(which, list, scroll, lineH, mx, my)
 		c.TakeClick()       // the line is selected — don't also open a link under it
 		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
 		c.TakeTripleClick() // consume: this triple-click was the log's
 	}
-	if c.DoubleClicked() && n > 0 && c.Hovering(list) && inText {
-		a.selectLogWord(which, list, scroll, lineH)
+	if c.DoubleClicked() && n > 0 && inText {
+		a.selectLogWord(which, list, scroll, lineH, mx, my)
 		c.TakeClick()       // the word is selected — don't also open a link under it
 		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
 		c.TakeDoubleClick() // consume: this double-click was the log's
@@ -324,7 +325,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	// Right-click copies. A deliberate selection wins and is consumed (so a link line's copy-URL and the unread pill
 	// don't also fire); otherwise copy the whole line under the cursor without consuming, so an OOC link line still
 	// copies its URL after (last write wins). Pin-to-notes has its own chord (default Ctrl+N).
-	if c.RightClicked() && n > 0 && c.Hovering(list) && inText {
+	if c.RightClicked() && n > 0 && inText {
 		if a.logSelActive && a.logSelWhich == which {
 			lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 			if !lo.equal(hi) {
@@ -347,9 +348,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 
 // selectLogLine selects the whole wrapped line under the cursor in log `which` (triple-click): anchor at its start,
 // head at its end, so the highlight and copy paths treat it like a drag.
-func (a *App) selectLogLine(which int, list sdl.Rect, scroll, lineH int32) {
-	c := a.ctx
-	mx, my := c.Mouse()
+func (a *App) selectLogLine(which int, list sdl.Rect, scroll, lineH, mx, my int32) {
 	li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 	a.logSelWhich = which
 	a.logSelAnchor = selPoint{entry: li, off: 0}
@@ -360,9 +359,7 @@ func (a *App) selectLogLine(which int, list sdl.Rect, scroll, lineH int32) {
 
 // selectLogWord selects the word under the cursor (double-click): the maximal non-space run around the hit
 // boundary, within one wrapped display line. It shares WordBoundsAt with the text fields and chatbox.
-func (a *App) selectLogWord(which int, list sdl.Rect, scroll, lineH int32) {
-	c := a.ctx
-	mx, my := c.Mouse()
+func (a *App) selectLogWord(which int, list sdl.Rect, scroll, lineH, mx, my int32) {
 	p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 	runes := []rune(a.logLineText(which, p.entry))
 	lo, hi := uikit.WordBoundsAt(runes, p.off)

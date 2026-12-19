@@ -138,7 +138,7 @@ func TestSidecarRefusalChipStaysInTheBand(t *testing.T) {
 	a, cleanup := stageThemedCourtroom(t)
 	defer cleanup()
 	const w, h = int32(1280), int32(720)
-	a.drawCourtroom(w, h) // one frame so the menu bar's own latch is live
+	a.drawCourtroom(w, h) // one frame so the menu bar's own input state is live
 
 	a.themeSidecarErr = "theme \"x\": refused"
 	a.themeSidecarTip = "refused"

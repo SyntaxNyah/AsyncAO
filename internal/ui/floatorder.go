@@ -289,15 +289,31 @@ func (a *App) movingFloat() floatID {
 	return floatID{}
 }
 
+// floatHit reports whether id's own layer receives the pointer at its rect.
+func (a *App) floatHit(id floatID, w, h int32) bool {
+	if !a.floatOpen(id) {
+		return false
+	}
+	r := a.floatRect(id, w, h)
+	kind := uikit.LayerFloating
+	if id.layer == floatPalette {
+		kind = uikit.LayerModal
+	}
+	c := a.ctx
+	c.PushLayer(kind, id.widgetID(), r)
+	hit := c.Hovering(r)
+	c.PopLayer()
+	return hit
+}
+
 // floatAtCursor returns the topmost window under the cursor, else floatNone.
 func (a *App) floatAtCursor(w, h int32) floatID {
-	mx, my := a.ctx.Mouse()
 	live := a.extrasSurfaceLive()
 	for l := floatLayerCount - 1; l >= floatPieces; l-- {
 		if l == floatPieces && !live {
 			continue
 		}
-		if id := (floatID{layer: l}); a.floatOpen(id) && uikit.PointIn(mx, my, a.floatRect(id, w, h)) {
+		if id := (floatID{layer: l}); a.floatHit(id, w, h) {
 			return id
 		}
 	}
@@ -305,7 +321,7 @@ func (a *App) floatAtCursor(w, h int32) floatID {
 		return floatID{}
 	}
 	for _, id := range slices.Backward(a.floatZ) {
-		if a.floatOpen(id) && uikit.PointIn(mx, my, a.floatRect(id, w, h)) {
+		if a.floatHit(id, w, h) {
 			return id
 		}
 	}

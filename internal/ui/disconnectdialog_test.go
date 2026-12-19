@@ -240,7 +240,7 @@ func TestDialogCloseAlwaysReleasesLayer(t *testing.T) {
 		a.ctx.BeginDraw()
 		a.ctx.BeginDraw()
 		pointAt(a.ctx, 1, 1)
-		if a.ctx.ModalOpen() || !a.ctx.MouseIn(sdl.Rect{W: w, H: h}) {
+		if a.ctx.ModalOpen() || !a.ctx.Hovering(sdl.Rect{W: w, H: h}) {
 			t.Errorf("%s: the closed dialog's layer still blocks the pointer", name)
 		}
 	}
