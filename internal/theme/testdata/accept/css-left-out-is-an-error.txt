@@ -1,0 +1,17 @@
+-- case --
+name: unknown properties and at-rules, !important and pseudo-elements are errors, never ignored
+read: css
+-- a.css --
+.a { colr: red; }
+@import url("b.css");
+.b { color: red !important; }
+.c::before { color: red; }
+.d { float: left; }
+.e { rotate: 10deg; }
+-- problems --
+a.css:1: error: colr
+a.css:2: error: @import
+a.css:3: error: !important
+a.css:4: error: ::before
+a.css:5: error: float
+a.css:6: error: rotate

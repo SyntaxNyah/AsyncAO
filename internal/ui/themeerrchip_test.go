@@ -27,7 +27,7 @@ import (
 // CHANGED FIXTURE (v1.90.0 W8, the metadata-cap ruling). It used to be `credit`,
 // and `credit` no longer refuses: metadata degrades with a note, precisely so that
 // a stranger's attribution line cannot cost them their whole theme (see
-// internal/theme/metatext.go and THEME-FORMAT §7). The PROPERTY these gates pin —
+// internal/theme/metatext.go and THEME-FORMAT-v1 §7). The PROPERTY these gates pin —
 // "a refused sidecar reaches a surface the user can see" — is unchanged, so the
 // fixture moves to a [theme] key that is still structural: `base` names the
 // terminal AO2 fallback FOLDER, and a shortened one resolves a different theme or

@@ -1,0 +1,30 @@
+-- case --
+name: flex grows items in proportion to flex-grow; cross axis stretches
+window: 600x100
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module class="row">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.row { display: flex; height: 100px; gap: 10px; }
+.a { flex: 1 1 100px; }
+.b { flex: 2 1 100px; }
+.c { width: 50px; flex-shrink: 0; }
+-- want --
+.a 0,0 210x100
+.b 220,0 320x100
+.c 550,0 50x100

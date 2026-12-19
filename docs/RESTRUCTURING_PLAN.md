@@ -221,8 +221,8 @@ step's requirements and the diff, ticks the box. A step is done only when all of
   - [x] Step 4 — mostly done: `scene.Feedback` + `Courtroom.Apply`; `internal/scene` + `internal/sound` extracted with
         package tests; `render.StageView` owns chat raster/animated text/glyph cache/key; `ui.pane` holds per-visible-stage
         texture pages (icons/emotes/player/pair/pos/style) and IC/OOC/area/pinned log wrap caches; `StageView.Rebind`
-        clears animation/held-previous/sticky scenery/chat on tab/replay moves. Remaining: `render.StageView.Draw` moving
-        full chatbox skin/showname/egg drawing out of `ui`, and golden-picture tests.
+        clears animation/held-previous/sticky scenery/chat on tab/replay moves. Remaining: one chatbox drawer in
+        `render.Viewport` (moved to `docs/UI_MARKUP_PLAN.md` phase V1), and golden-picture tests.
   - [x] Step 5 — core done: `internal/connection` owns reconnect/backoff policy, status/end reasons, players/AP admission,
         kick/ban, auth/mute; `protocol.Conn` is one queue per socket with `Packet.Player`/`Seq` and `SendAs`; UI has the
         connection packet dispatcher (`connectiondispatch.go`), per-packet alert collapse, connection-driven reconnect + login
@@ -290,17 +290,9 @@ step's requirements and the diff, ticks the box. A step is done only when all of
     replaces the embedded state pointer for pinned/editor passes; and the full chatbox skin/showname/egg drawing still
     lives in `ui` rather than `render.StageView.Draw`. golden-picture tests were intentionally skipped as brittle;
     functional behaviour is pinned by the behaviour tests and the full race suite instead.
-- [ ] 4. `internal/uikit`: extract the kit, then the input model (press/release + capture,
-      wheel routing, layer stack)
-- [ ] 5. uikit scaling, layout and text (logical units, layout, nine-slice, scroll
-      container) + shared widgets; one text-colour palette in the engine
-      Redraw only what changed (requested 2026-11-14, from a CPU-renderer profile): today every drawn frame repaints
-      the whole window, while Qt's AO2 repaints only changed regions. Track damaged regions per frame, or keep static
-      panels (log, OOC, area list, toolbox) in their own textures and copy them 1:1 until their content changes. On SDL's
-      software renderer the panels' fills and text were about a third of a 65 ms frame at 2560×1334
-      Font database (proposed 2026-10-31, Qt's QFontDatabase as the model): one off-thread index of family, style and
-      coverage, fonts opened only when used, `AddFolder` for system, user, theme and pack folders. Replaces the curated
-      lists, `fontCensus` and file-stem matching; `platform.Fonts` supplies the starting folders. Its own testing round
+- [ ] 4. Moved to `docs/UI_MARKUP_PLAN.md` (phase U).
+- [ ] 5. Moved to `docs/UI_MARKUP_PLAN.md` (phase U7 and phase 1, with the font database as 1g;
+      redraw-only-what-changed is phase 6).
 - [ ] 6. Config API: typed-key foundation (saver package, store, `Declare`, loading pass, live
       import; learned formats move to `assets`; presets redesigned; Part 3 "Config: typed keys");
       engine option structs; engine stops importing config
@@ -569,6 +561,7 @@ compositor no longer depends on the message state machine. KFO/DRO scene rules (
 #111) are tested here without SDL.
 
 ### uikit — input model (step 4)
+Implemented by `docs/UI_MARKUP_PLAN.md` phase U.
 Fixes #86, #113, #87, #34, #32, #103, #60/#100, #105.
 - **Click** = press and release on the same widget. The widget under the press owns the
   pointer until release (capture); dragging a scrollbar and releasing over a button does
@@ -582,6 +575,7 @@ Fixes #86, #113, #87, #34, #32, #103, #60/#100, #105.
   `drawTabContent`) and the fence/overlay calls.
 
 ### uikit — scaling, layout and text (step 5)
+Implemented by `docs/UI_MARKUP_PLAN.md` phases U7 and 1.
 Fixes #62, #76, #77, #90, #116, #53, #67, #97.
 - **One unit system.** All layout is in logical units; uikit converts to device pixels at draw
   time using `SDL_GetWindowDisplayScale` × the user's UI scale. Glyphs and nine-slice edges are
@@ -591,8 +585,6 @@ Fixes #62, #76, #77, #90, #116, #53, #67, #97.
   ascent, not the line's (fixed on SDL_ttf main, not yet released). Labels compose runs on the
   primary's baseline (`Ctx.renderLabel`) and messages use the per-run raster until msys2 and the
   distros ship a fixed release; then mixed text can draw through the fallback chain in one call.
-- **AO themes** keep their absolute element rectangles for the theme's design size, scaled
-  uniformly to fit with letterboxing. Per-element anchors in the sidecar are a later option.
 - Primitives: nine-slice draw, aspect-fit image draw, scroll container (culling by measured
   rows), text layout with tab expansion and coloured spans.
 - Shared widgets, built once: combobox with autocomplete and row icons (#71, #79, #96, #104),
@@ -601,14 +593,16 @@ Fixes #62, #76, #77, #90, #116, #53, #67, #97.
   the colour pickers (#89, #91, #93, #68).
 
 ### uikit export surface
+Implemented by `docs/UI_MARKUP_PLAN.md` phase U2.
 Accessors and explicit consume methods instead of ~40 exported fields: `Mouse()`, `Clicked()`,
-`Wheel()`/`TakeWheel()`, `Key()`/`TakeKey()`, `Hotkey()`/`TakeHotkey()`, `Esc()`/`TakeEsc()`,
+`Wheel()`/`TakeWheel()`, `Key()`/`TakeKey()`, `Esc()`/`TakeEsc()`,
 `Mods()`, `Focused()`/`Blur()`/`FocusNext()`, `SuspendModal() ModalToken` + `RestoreModal(t)` (a value
 token: no returned closures on draw paths), `PushClip`/`PopClip`, `PushPanelFont`/`PopPanelFont`,
 `FontRole` enum, `Layer` enum. The fence/overlay calls go away with the layer stack. Tests drive
 input through the public `HandleEvent`/`BeginFrame` with synthetic SDL events.
 
 ### AsyncResult[T] — one async primitive (replaces 5 of the 7 patterns), in uikit
+Implemented by `docs/UI_MARKUP_PLAN.md` phase U6.
 ```go
 func NewAsyncResult[T any](wake func()) *AsyncResult[T]
 func (p *AsyncResult[T]) Start(what string, fn func(context.Context) (T, error)) bool // one goroutine, recover → crash log, wake on done; false if busy
@@ -847,12 +841,13 @@ Rollout:
      (#115); one log append rule (#64).
    - tabs held by pointer (`[]*courtTab`); park/activate, the pinned pass and the editor
      preview stop copying `sessionState`.
-4. **uikit, input model.** Extract the kit: kit files lose their App methods, Ctx gets its
+4. **uikit, input model.** Moved to `docs/UI_MARKUP_PLAN.md` (phase U). Extract the kit: kit files lose their App methods, Ctx gets its
    exported API, `git mv` to `internal/uikit`, `newTestApp` replaces the 169 `&App{…}`
    literals, CLAUDE.md rule 1 + package map updated. Then, one commit each with behavioural
    tests driven by synthetic SDL events: press/release + capture (#86, #113 first), act-on-press
    opt-in, wheel routing, the layer stack replacing the four hand-kept panel lists.
-5. **uikit, scaling, layout and text.** Logical units + device rasterisation (delete
+5. **uikit, scaling, layout and text.** Moved to `docs/UI_MARKUP_PLAN.md` (phases U7 and 1;
+   redraw-only-what-changed is phase 6). Logical units + device rasterisation (delete
    `SetScale` and the scale overrides); layout; nine-slice, aspect-fit, scroll container, text
    layout; shared widgets; the single text-colour palette in the engine.
 6. **Config API first** (C2): the typed-key foundation (Part 3 "Config: typed keys", rollout 1);
@@ -862,7 +857,8 @@ Rollout:
    notebook (proves a per-tab `Tab` + `AsyncResult` + the first `Dock` panel), update, timer,
    lobby (first `Screen`), effects picker, messaging, evidence, roster, wardrobe, mod/CM,
    logs, composer, studio, split, layout editors, settings, courtroom screen composition.
-   Theme runtime and the font pipeline go into uikit styling, not a package of their own.
+   Theme runtime and the font pipeline go into uikit styling, not a package of their own
+   (`docs/UI_MARKUP_PLAN.md` phases 1–4).
    Each feature goes through:
    - **a. API first:** reshape any lower API the feature calls (Manager forwarders before
      studio/settings; `courtroom.Options` + injected resolvers before composer/split;

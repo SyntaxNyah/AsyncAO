@@ -1,0 +1,18 @@
+-- case --
+name: an unknown element is a load error with file and line
+read: theme
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+</head>
+<body>
+  <screen name="about">
+    <blink>hi</blink>
+  </screen>
+</body>
+</html>
+-- problems --
+layout.html:9: error: blink

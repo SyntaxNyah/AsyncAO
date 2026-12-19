@@ -200,7 +200,7 @@ theme report and shows nothing.
 
 | Group | Elements |
 |---|---|
-| Structure | `screen`, `module` (`src` or inline), `template` (`name`, `params`), `slot`, `repeat` (`model`, `as`), `tabs`/`tab` (`title`), `dialog` (floating panel on the layer stack) |
+| Structure | `html`, `head`, `body`, `screen`, `module` (`src` or inline), `template` (`name`, `params`), `slot`, `repeat` (`model`, `as`), `tabs`/`tab` (`title`), `dialog` (floating panel on the layer stack) |
 | Plain | `div`, `span`, `img` (`src`), `button`, `option` (inside `select`), `link`, `meta`, `title`, `style` |
 | Kit controls | `input` (`type=text | checkbox | range | color`), `textarea`, `select` (Part 2.11) |
 | Go-drawn | `viewport`, `chat-log` (`source="ic|ooc"`), `mascot` (Part 2.11) |
@@ -344,7 +344,7 @@ is not loaded (a notice), and `font-family` names fonts the player has. Fonts ar
 from a server.
 
 Elements allowed in a skin: `chatbox` (root, exactly one), `div`, `img`, `showname`,
-`message`, `arrow`, `char-icon`, `evidence`, `shout` (`name`, `src`), `speedlines` (`side`,
+`message`, `arrow`, `char-icon`, `evidence`, `shout` (`name`, `src`, `sound`), `speedlines` (`side`,
 `src`), `link rel=stylesheet`, `style`. Nothing else.
 
 Multi-piece chatboxes are ordinary markup and CSS. These must all work and are golden cases:
@@ -1113,6 +1113,24 @@ make pass.
 **Done when.** The three docs are changed; the cases exist; `go test ./...` is unchanged
 (cases are data); the maintainer has answered the assumptions.
 
+**Notes from building (2026-12-19).**
+- The version 1 spec is a test input (`internal/theme/formatdoc_test.go`, `metatext_test.go`,
+  `internal/ui/themefontbind_test.go`) and version 1 themes load until phase 4, so it moved to
+  `docs/THEME-FORMAT-v1.md`; version 2 is `docs/THEME-FORMAT.md`. Phase 4 deletes the v1 file with
+  the sidecar reader and its tests.
+- A fourth case folder, `internal/uikit/testdata/accept/`, holds template, binding and action
+  cases (they belong to the bind pass, not to the readers or the cascade). Each folder's
+  `README.md` says what its `want` lines mean; the layout cases use a test text measurer defined
+  there.
+- `golang.org/x/net/html` (checked in a scratch module, v0.65.0): an unquoted value directly
+  before `/>` keeps the slash (`src=a.html/` gives `a.html/` and an open tag), and
+  `<textarea/>`, `<style/>` and `<title/>` swallow the rest of the file as raw text. Both are
+  invalid HTML, and invalid HTML is not repaired (maintainer, 2026-12-19): each is a load error
+  with file and line (`markup-unquoted-value-before-slash`, `markup-raw-text-self-closing`). The
+  reader detects the first by the raw token ending in `/>` while the last unquoted value ends in
+  `/`, the second by a self-closing token for a raw-text tag.
+- `html`, `head` and `body` were missing from 2.3's element list; added.
+
 **Stop and ask when.** A case cannot be written without inventing behaviour that Part 2 does
 not state.
 
@@ -1448,9 +1466,9 @@ panic, positions within the file, depth cap holds).
 Traps:
 - The tokenizer lowercases tag and attribute names. `class.taken` keeps its dot. Template
   tag names (`shout-button`) are fine.
-- `<style>`, `<textarea>` and `<title>` switch the tokenizer into raw text. Write a test that
-  `<textarea/>` followed by more markup does not swallow the rest of the file; if it does,
-  rewrite `<textarea/>` to `<textarea></textarea>` before tokenizing, with a test.
+- `<style>`, `<textarea>` and `<title>` switch the tokenizer into raw text, also when written
+  `<textarea/>`, which swallows the rest of the file: a load error, never rewritten (Phase 0
+  notes).
 - `<script>` is a load error, also inside a template.
 - `z.Text()` unescapes entities; `z.TagAttr()` returns raw bytes that are reused on the next
   call: copy them into strings.

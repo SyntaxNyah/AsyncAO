@@ -83,7 +83,7 @@ const (
 	TextSizeMaxPt = 256
 	// AngleCount is the modulus of the angle byte, the convention ThemeRectRotations persists, so 64 is 90 degrees.
 	AngleCount = 256
-	// ZMin and ZMax bound Element.Z and 9-slice insets (int16); reader, writer and docs/THEME-FORMAT.md
+	// ZMin and ZMax bound Element.Z and 9-slice insets (int16); reader, writer and docs/THEME-FORMAT-v1.md
 	// must agree, or a save rewrites an untouched line.
 	ZMin = -32768
 	ZMax = 32767

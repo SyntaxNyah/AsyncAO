@@ -1,0 +1,22 @@
+-- case --
+name: on* attributes other than the four, and href off <link>, are load errors
+read: theme
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+</head>
+<body>
+  <screen name="about">
+    <div onclick="x"></div>
+    <div href="x"></div>
+    <div on-hover="x"></div>
+  </screen>
+</body>
+</html>
+-- problems --
+layout.html:9: error: onclick
+layout.html:10: error: href
+layout.html:11: error: on-hover

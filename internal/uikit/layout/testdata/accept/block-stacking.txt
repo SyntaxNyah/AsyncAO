@@ -1,0 +1,32 @@
+-- case --
+name: block stacks children top to bottom with no margin collapsing
+window: 400x300
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module class="m">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+screen { padding: 10px; }
+.m { padding: 5px; }
+.a { height: 50px; margin-bottom: 10px; }
+.b { height: 30px; margin-top: 20px; }
+.c { height: 20px; width: 100px; margin-left: 8px; }
+-- want --
+.m 10,10 380x140
+.a 15,15 370x50
+.b 15,95 370x30
+.c 23,125 100x20

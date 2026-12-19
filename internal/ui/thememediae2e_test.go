@@ -308,7 +308,7 @@ func TestExportDrawsTheSameElementBandsAsTheScreen(t *testing.T) {
 			"same decoration the player is looking at", len(exported), len(live))
 	}
 	// PAINT ORDER, not just count. The three bands are the format's promise
-	// (docs/THEME-FORMAT.md §4) and the baked array is band-sorted, so a correct pass
+	// (docs/THEME-FORMAT-v1.md §4) and the baked array is band-sorted, so a correct pass
 	// walks it in strictly increasing index order. A single band call in the wrong
 	// place — or two of them transposed — shows up here and nowhere else.
 	lay := &a.themeLay

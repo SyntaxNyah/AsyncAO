@@ -583,7 +583,7 @@ func TestVisibleWhenSurvivesARebake(t *testing.T) {
 }
 
 // TestUnknownConditionAxisLeavesTheElementVisible is the format's own rule
-// (docs/THEME-FORMAT.md §3): "an unknown axis leaves the element visible — an
+// (docs/THEME-FORMAT-v1.md §3): "an unknown axis leaves the element visible — an
 // element a future condition would have hidden is better shown than lost".
 //
 // It is checked against an axis OUT of the enum, which is exactly what a theme from

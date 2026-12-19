@@ -1,0 +1,22 @@
+-- case --
+name: an unknown theme sound name is a load error; realization is not a theme sound
+read: theme
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="sound" name="evidence_present" href="sounds/present.opus">
+  <link rel="sound" name="realization" href="sounds/r.opus">
+</head>
+<body>
+  <screen name="about"></screen>
+</body>
+</html>
+-- sounds/present.opus --
+x
+-- sounds/r.opus --
+x
+-- problems --
+layout.html:7: error: realization

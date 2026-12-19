@@ -1,0 +1,28 @@
+-- case --
+name: a percentage height of an auto-height parent is auto
+window: 400x300
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module class="auto"><div id="a"></div></module>
+    <module class="fixed"><div id="b"></div></module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.auto { width: 100px; }
+.fixed { height: 100px; width: 100px; }
+#a { height: 50%; }
+#b { height: 50%; }
+-- want --
+.auto 0,0 100x0
+#a 0,0 100x0
+.fixed 0,0 100x100
+#b 0,0 100x50

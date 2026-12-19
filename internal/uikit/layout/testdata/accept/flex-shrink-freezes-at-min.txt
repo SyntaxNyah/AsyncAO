@@ -1,0 +1,30 @@
+-- case --
+name: flex shrinks by flex-shrink × base size; an item at its min freezes and the rest shrink again
+window: 300x50
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module class="row">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.row { display: flex; height: 50px; }
+.a { flex: 0 1 200px; }
+.b { flex: 0 1 200px; min-width: 150px; }
+.c { flex: 0 2 100px; }
+-- want --
+.a 0,0 125x50
+.b 125,0 150x50
+.c 275,0 25x50

@@ -1,0 +1,24 @@
+-- case --
+name: nowrap with ellipsis keeps one line and ends it with …
+window: 400x200
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module>
+      <div class="e">abcdefghij</div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.e { width: 60px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+-- want --
+.e 0,0 60x20
+.e lines: abcdef…

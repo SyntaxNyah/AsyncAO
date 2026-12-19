@@ -1,0 +1,18 @@
+-- case --
+name: style= may set only custom properties
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+</head>
+<body>
+  <screen name="about">
+    <div style="--x: 18%">a</div>
+    <div style="color: red">b</div>
+  </screen>
+</body>
+</html>
+-- problems --
+layout.html:10: error: color

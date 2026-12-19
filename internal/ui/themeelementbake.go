@@ -1,6 +1,6 @@
 package ui
 
-// Free-element bake (docs/THEME-FORMAT.md): everything expensive about an element happens here, once per cold rebuild
+// Free-element bake (docs/THEME-FORMAT-v1.md): everything expensive about an element happens here, once per cold rebuild
 // of themeLayoutCache: pane reparenting, anchor resolution, space transform, canvas fit, clamp, label truncation,
 // condition interning and band sort. The draw path (themeelements.go) then reads values.
 //
@@ -234,7 +234,7 @@ const elemBindZ = int16(32767)
 
 // bakeEffectBind turns one [effect.<widget key>] section into a baked element.
 //
-// A bind is additive paint like every element ("Elements are additive paint only", docs/THEME-FORMAT.md): a plate over
+// A bind is additive paint like every element ("Elements are additive paint only", docs/THEME-FORMAT-v1.md): a plate over
 // the widget's rect driven by the bind's effect, not a transform on the widget. lay.r is the geometry the widget draws
 // and hit-tests at, so an effect that offset or scaled it would slide a button's pixels away from its click target.
 //
@@ -351,7 +351,7 @@ func (a *App) internCondition(lay *themeLayoutCache, cond theme.Condition) int16
 	return int16(lay.condN - 1)
 }
 
-// resolveElementRect resolves an element's absolute rect (docs/THEME-FORMAT.md).
+// resolveElementRect resolves an element's absolute rect (docs/THEME-FORMAT-v1.md).
 //
 // With a non-empty anchor the authored rect is a signed delta on the anchor's resolved box, in design pixels for every
 // space except `window`. With an empty anchor it is absolute in its declared space.
@@ -403,7 +403,7 @@ func (a *App) resolveElementRect(lay *themeLayoutCache, sc *theme.Sidecar, src *
 }
 
 // elementAnchorRect resolves an element's anchor to an absolute box: a pane id for `space = pane`, else a themeSlots
-// key. Anchors may not chain (docs/THEME-FORMAT.md), so one bake pass suffices.
+// key. Anchors may not chain (docs/THEME-FORMAT-v1.md), so one bake pass suffices.
 func (a *App) elementAnchorRect(lay *themeLayoutCache, sc *theme.Sidecar, src *theme.Element) (sdl.Rect, bool) {
 	if src.Space == theme.SpacePane {
 		p, found := sc.FindPane(src.Anchor)
@@ -574,7 +574,7 @@ func (a *App) paneRect(lay *themeLayoutCache, p *theme.Pane) (sdl.Rect, bool) {
 // sortBakedElements orders lay.el[0:n] by (band, z, declaration index) with an insertion sort: stable, allocation-free,
 // and faster over at most elemZSortCap entries than sort.SliceStable's closure and reflect swapper.
 //
-// Stability is the format (docs/THEME-FORMAT.md): within a band elements paint in ascending z, ties by declaration
+// Stability is the format (docs/THEME-FORMAT-v1.md): within a band elements paint in ascending z, ties by declaration
 // order. The input is already in declaration order, so the draw path never sorts.
 func (a *App) sortBakedElements(lay *themeLayoutCache, n int) {
 	if n > elemZSortCap {

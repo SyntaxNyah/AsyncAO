@@ -1,0 +1,25 @@
+-- case --
+name: a template that uses itself, directly or through another, is a load error
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="templates" href="templates/t.html">
+</head>
+<body>
+  <screen name="about">
+    <a-one></a-one>
+  </screen>
+</body>
+</html>
+-- templates/t.html --
+<template name="a-one">
+  <div><a-two></a-two></div>
+</template>
+<template name="a-two">
+  <div><a-one></a-one></div>
+</template>
+-- problems --
+templates/t.html:1: error: a-one

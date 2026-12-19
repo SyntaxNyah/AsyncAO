@@ -1,0 +1,28 @@
+-- case --
+name: the body grows to max-height; the message box keeps the whole message's height and scrolls inside it
+read: skin
+viewport: 640x480
+showname: Mira
+message: aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa
+-- chatbox.html --
+<link rel="stylesheet" href="chatbox.css">
+<chatbox>
+  <div class="body"><message/></div>
+  <div class="plate"><img class="cap-l" src="l.png"><div class="mid"><showname/></div><img class="cap-r" src="r.png"></div>
+</chatbox>
+-- chatbox.css --
+chatbox { position: absolute; inset: 0; }
+.body { position: absolute; left: 10px; right: 10px; bottom: 10px; max-height: 100px;
+        padding: 8px; overflow: hidden; }
+.plate { position: absolute; left: 20px; bottom: 120px; height: 24px; display: flex; }
+.cap-l, .cap-r { width: 8px; height: 24px; }
+.mid { background: url("m.png") repeat-x; }
+-- l.png --
+x
+-- r.png --
+x
+-- m.png --
+x
+-- want --
+.body 10,370 620x100
+message 18,378 604x140

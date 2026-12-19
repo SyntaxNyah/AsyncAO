@@ -173,8 +173,8 @@ const subthemeHint = "a variant folder inside the theme — its files win over t
 
 const themeDropNote = "drop a theme folder in here (or anywhere on this screen) and it shows up in the list above"
 
-// themeGetNote points theme authors at the format reference in the source repository (docs/THEME-FORMAT.md).
-const themeGetNote = "themes are not bundled with the client — the source repository carries the theme format reference (docs/THEME-FORMAT.md) if you want to write one"
+// themeGetNote points theme authors at the format reference in the source repository (docs/THEME-FORMAT-v1.md).
+const themeGetNote = "themes are not bundled with the client — the source repository carries the theme format reference (docs/THEME-FORMAT-v1.md) if you want to write one"
 
 // themeRowLabelW is the label gutter shared by the catalog rows.
 const themeRowLabelW = 130

@@ -1,0 +1,24 @@
+-- case --
+name: <script> is a load error, also inside a template
+read: theme
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="templates" href="templates/t.html">
+</head>
+<body>
+  <screen name="about">
+    <script>x()</script>
+  </screen>
+</body>
+</html>
+-- templates/t.html --
+<template name="t">
+  <div><script>y()</script></div>
+</template>
+-- problems --
+layout.html:10: error: script
+templates/t.html:2: error: script

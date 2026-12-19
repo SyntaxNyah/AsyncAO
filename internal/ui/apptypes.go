@@ -243,7 +243,7 @@ type themeApply struct {
 	// (thememedia.go). media holds what the plan admitted, keyed by the final theme:// key.
 	mediaPlan themeMediaPlan
 	media     map[string]*assets.Decoded
-	// themeID is the folder name sanitized into the cache-key namespace (docs/THEME-FORMAT.md); resolved here so
+	// themeID is the folder name sanitized into the cache-key namespace (docs/THEME-FORMAT-v1.md); resolved here so
 	// the render thread cannot derive it differently.
 	themeID string
 	// shownameAlign is courtroom_design.ini's `showname_align`, not a rect so it cannot ride `layout`. Parsed off the

@@ -167,17 +167,17 @@ func TestElementFontAndSizeAreCarriedNotDrawn(t *testing.T) {
 	// NOT DRAWN: the baked row still points at the client chrome face.
 	if got := a.themeLay.el[0].fontIdx; got != elemFontChrome {
 		t.Errorf("the bake resolved fontIdx %d for an element that declares a font — if element fonts now "+
-			"render, docs/THEME-FORMAT.md §3's \"carried, not drawn in format 1\" paragraph is a lie", got)
+			"render, docs/THEME-FORMAT-v1.md §3's \"carried, not drawn in format 1\" paragraph is a lie", got)
 	}
 
 	// And the format doc says so, in the section an author reads.
-	src, err := os.ReadFile(filepath.Join("..", "..", "docs", "THEME-FORMAT.md"))
+	src, err := os.ReadFile(filepath.Join("..", "..", "docs", "THEME-FORMAT-v1.md"))
 	if err != nil {
 		t.Fatalf("reading the format doc: %v", err)
 	}
 	for _, want := range []string{"Carried, not drawn in format 1", "`font` and `size` are carried, not drawn in format 1"} {
 		if !strings.Contains(string(src), want) {
-			t.Errorf("docs/THEME-FORMAT.md never says %q — an author who sets `size = 27` and sees nothing "+
+			t.Errorf("docs/THEME-FORMAT-v1.md never says %q — an author who sets `size = 27` and sees nothing "+
 				"has no way to find out that is the answer", want)
 		}
 	}

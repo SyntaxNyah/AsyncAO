@@ -11,7 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/themepack"
 )
 
-// themePackExt is the AsyncAO theme bundle, a zip whose single root entry is the theme folder (docs/THEME-FORMAT.md).
+// themePackExt is the AsyncAO theme bundle, a zip whose single root entry is the theme folder (docs/THEME-FORMAT-v1.md).
 // The extension is only for routing; themepack sniffs the zip's magic bytes.
 const themePackExt = themepack.PackExt
 

@@ -1,0 +1,15 @@
+-- case --
+name: a skin with only chatbox.css gets showname, message and arrow
+read: skin
+viewport: 200x100
+showname: Mira
+message: hi
+-- chatbox.css --
+chatbox { position: absolute; inset: 50% 0 0 0; }
+showname { height: 20px; }
+arrow { width: 10px; height: 10px; }
+-- want --
+chatbox 0,50 200x50
+showname 0,50 200x20
+message 0,70 200x20
+arrow 0,90 10x10

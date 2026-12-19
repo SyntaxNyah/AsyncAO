@@ -1,0 +1,29 @@
+-- case --
+name: paragraphs wrap at spaces to their width; spans are part of the paragraph
+window: 400x200
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module>
+      <div class="p">aaaa bbbb cccc dddd</div>
+      <div class="q">one <span class="b">two</span> three</div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.p { width: 100px; font-size: 16px; }
+.q { width: 64px; font-size: 16px; }
+.b { font-weight: 700; }
+-- want --
+.p 0,0 100x40
+.p lines: aaaa bbbb | cccc dddd
+.q 0,40 64x40
+.q lines: one two | three

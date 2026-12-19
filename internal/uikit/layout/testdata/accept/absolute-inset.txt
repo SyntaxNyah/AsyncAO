@@ -1,0 +1,30 @@
+-- case --
+name: absolute boxes place against the padding box of the nearest absolute ancestor, or the screen
+window: 400x300
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module class="m">
+      <div class="pos"><div id="a1"></div></div>
+      <div id="a2"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.m { position: absolute; inset: 20px 40px 30px 10px; padding: 5px; }
+.pos { height: 30px; }
+#a1 { position: absolute; top: 10px; left: 10%; width: 50px; height: 20%; }
+#a2 { position: absolute; right: 0; bottom: 0; width: 100px; height: 40px; }
+-- want --
+.m 10,20 350x250
+.pos 15,25 340x30
+#a1 45,30 50x50
+#a2 260,230 100x40

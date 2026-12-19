@@ -834,7 +834,7 @@ func (a *App) drawExportScene(j *gifExportJob, sc *scene.Scene, dst sdl.Rect) {
 // themed courtroom. Free elements paint here too: the three band calls are the same three drawCourtroomThemed makes.
 // Without them a native theme's wallpaper, chatbox frame and masthead would be missing from exports. An export has no
 // logs, panels or modals, so the mid band and the overlay band both land after the chatbox, in that order. Band order
-// is what the format promises (docs/THEME-FORMAT.md); the widgets between bands are the client's. The comic exporter is
+// is what the format promises (docs/THEME-FORMAT-v1.md); the widgets between bands are the client's. The comic exporter is
 // not wired: it composes paper panels with its own speech bubble (captureComicPanel renders the bare viewport).
 func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect, lay *themeLayoutCache) {
 	c := a.ctx

@@ -13,7 +13,7 @@ import (
 
 // themeFormatDocPath is the published spec, relative to this package. It is
 // checked in; a missing file is a failure, never a skip.
-const themeFormatDocPath = "../../docs/THEME-FORMAT.md"
+const themeFormatDocPath = "../../docs/THEME-FORMAT-v1.md"
 
 // capsTableHeading opens §7's caps table. Matched as a PREFIX so the prose
 // after it ("— refuse, never truncate") can be reworded freely.
@@ -32,7 +32,7 @@ var docInteger = regexp.MustCompile(`-?\d+`)
 // separately, so both halves of that row are pinned.
 const mibNumeral = 1
 
-// TestPublishedCapsMatchTheConstants pins docs/THEME-FORMAT.md against the
+// TestPublishedCapsMatchTheConstants pins docs/THEME-FORMAT-v1.md against the
 // constants it publishes: §7's caps table row by row, plus the numeric bounds
 // stated in prose elsewhere. When this fails, the DOCUMENT is usually the thing
 // that is wrong — but exactly one of the two is, and the diff says which.

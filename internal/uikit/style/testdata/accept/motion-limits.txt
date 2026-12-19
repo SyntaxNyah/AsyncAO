@@ -1,0 +1,28 @@
+-- case --
+name: layout properties never animate; in a theme only img may scale
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body>
+  <screen name="about">
+    <module>
+      <div class="a"></div>
+      <img class="i" src="i.png">
+    </module>
+  </screen>
+</body>
+</html>
+-- base.css --
+.a { transition: width 200ms; }
+.a { scale: 2; }
+.i { scale: 2; transition: opacity 200ms, translate 1s; }
+-- i.png --
+x
+-- problems --
+base.css:1: error: width
+base.css:2: error: scale

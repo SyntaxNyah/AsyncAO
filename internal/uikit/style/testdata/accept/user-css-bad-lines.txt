@@ -1,0 +1,37 @@
+-- case --
+name: user.css lines the theme does not read, or of another kind, are skipped and reported; the rest applies
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module>
+      <div class="side" id="side"></div>
+      <div id="music"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.side { width: var(--side-width, 30%); }
+-- user.css --
+/* written by AsyncAO */
+:root {
+  --side-width: 41.5%;
+  --nope: 3px;
+  color: red;
+}
+#music { display: none; }
+.side { width: 10px; }
+-- want --
+#side width: 41.5%
+#music display: none
+-- problems --
+user.css:4: notice: --nope
+user.css:5: notice: color
+user.css:8: notice: .side

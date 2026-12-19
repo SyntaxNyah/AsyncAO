@@ -1,0 +1,29 @@
+-- case --
+name: fixed tracks first, fr tracks share the rest; clamp() on the width
+window: 1000x400
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="about">
+    <module class="g">
+      <div id="a"></div>
+      <div id="b"></div>
+      <div id="c"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- style.css --
+.g { display: grid; grid-template-columns: 200px minmax(100px, 1fr) 2fr; gap: 10px;
+     width: clamp(300px, 80%, 900px); grid-auto-rows: 50px; }
+-- want --
+.g 0,0 800x50
+#a 0,0 200x50
+#b 210,0 193.33x50
+#c 413.33,0 386.67x50

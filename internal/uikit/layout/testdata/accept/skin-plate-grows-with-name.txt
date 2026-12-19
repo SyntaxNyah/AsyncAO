@@ -1,0 +1,32 @@
+-- case --
+name: a plate of end caps and a tiled middle grows with the name; a body anchored at the bottom grows upward
+read: skin
+viewport: 640x480
+showname: Mira
+message: aaaa bbbb cccc
+-- chatbox.html --
+<link rel="stylesheet" href="chatbox.css">
+<chatbox>
+  <div class="body"><message/></div>
+  <div class="plate"><img class="cap-l" src="l.png"><div class="mid"><showname/></div><img class="cap-r" src="r.png"></div>
+</chatbox>
+-- chatbox.css --
+chatbox { position: absolute; inset: 0; }
+.body { position: absolute; left: 10px; right: 10px; bottom: 10px; max-height: 100px;
+        padding: 8px; overflow: hidden; }
+.plate { position: absolute; left: 20px; bottom: 120px; height: 24px; display: flex; }
+.cap-l, .cap-r { width: 8px; height: 24px; }
+.mid { background: url("m.png") repeat-x; }
+-- l.png --
+x
+-- r.png --
+x
+-- m.png --
+x
+-- want --
+.plate 20,336 48x24
+.cap-l 20,336 8x24
+.mid 28,336 32x24
+.cap-r 60,336 8x24
+.body 10,434 620x36
+message 18,442 604x20

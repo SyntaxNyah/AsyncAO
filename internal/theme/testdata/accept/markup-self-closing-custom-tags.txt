@@ -1,0 +1,15 @@
+-- case --
+name: /> closes any tag
+read: markup
+-- m.html --
+<screen name=about>
+<module src="modules/about.html"/>
+<shout-button shout=objection />
+<div>after</div>
+</screen>
+-- want --
+<screen name="about">
+  <module src="modules/about.html">
+  <shout-button shout="objection">
+  <div>
+    "after"

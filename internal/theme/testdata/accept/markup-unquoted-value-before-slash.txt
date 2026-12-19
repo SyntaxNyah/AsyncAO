@@ -1,0 +1,9 @@
+-- case --
+name: an unquoted value directly before /> is invalid HTML (the slash belongs to the value); a load error, never repaired
+read: markup
+-- m.html --
+<screen name=about>
+<panel title=Evidence/>
+</screen>
+-- problems --
+m.html:2: error: title

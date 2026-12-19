@@ -1,0 +1,14 @@
+-- case --
+name: a theme with one screen and nothing else loads without problems
+read: theme
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+</head>
+<body>
+  <screen name="about"></screen>
+</body>
+</html>

@@ -1,0 +1,26 @@
+-- case --
+name: @media on the window width
+window: 540x700
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body>
+  <screen name="about">
+    <module>
+      <div class="a"></div>
+      <div class="b"></div>
+    </module>
+  </screen>
+</body>
+</html>
+-- base.css --
+@media (max-width: 560px) { .a { display: none; } }
+@media (min-width: 600px) { .b { display: none; } }
+-- want --
+.a display: none
+.b display: block

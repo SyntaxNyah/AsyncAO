@@ -1,6 +1,6 @@
 package theme
 
-// Procedural generator specs (docs/THEME-FORMAT.md section 5).
+// Procedural generator specs (docs/THEME-FORMAT-v1.md section 5).
 // Generators must be deterministic, or the cache serves whichever raster came first.
 
 import (

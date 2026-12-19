@@ -1,0 +1,16 @@
+-- case --
+name: an unknown screen name is a load error
+read: theme
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+</head>
+<body>
+  <screen name="lobbyy"></screen>
+</body>
+</html>
+-- problems --
+layout.html:8: error: lobbyy

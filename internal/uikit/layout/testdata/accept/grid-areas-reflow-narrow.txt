@@ -1,0 +1,36 @@
+-- case --
+name: grid areas reflow below 560px
+window: 540x700
+-- layout.html --
+<!doctype html>
+<html>
+<head>
+  <title>Case</title>
+  <meta name="format" content="2">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <screen name="courtroom">
+    <module class="viewport"></module>
+    <module class="controls"></module>
+    <module class="side"></module>
+  </screen>
+</body>
+</html>
+-- style.css --
+screen { display: grid; padding: 6px; gap: 6px;
+  grid-template-columns: 1fr 320px;
+  grid-template-rows: 1fr 120px;
+  grid-template-areas: "viewport side" "controls side"; }
+.viewport { grid-area: viewport; }
+.controls { grid-area: controls; }
+.side { grid-area: side; }
+@media (max-width: 560px) {
+  screen { grid-template-columns: 1fr; grid-template-rows: 396px 120px 1fr;
+           grid-template-areas: "viewport" "controls" "side"; }
+}
+-- want --
+screen 0,0 540x700
+.viewport 6,6 528x396
+.controls 6,408 528x120
+.side 6,534 528x160

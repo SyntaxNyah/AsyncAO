@@ -15,7 +15,7 @@ import (
 )
 
 // themesFixtureDir holds the hand-authored theme fixtures. They were written
-// AGAINST docs/THEME-FORMAT.md BY HAND, never exported by our own writer:
+// AGAINST docs/THEME-FORMAT-v1.md BY HAND, never exported by our own writer:
 // hand-writing the format is what exposes its mistakes while they are still
 // cheap, and a fixture the writer produced would only prove the writer agrees
 // with itself.
@@ -928,7 +928,7 @@ func TestUnknownKindsPastNoteCapStillLoad(t *testing.T) {
 	s, err := ParseSidecar([]byte(src))
 	if err != nil {
 		t.Fatalf("a legal format-2 theme with %d unknown-kind elements was REFUSED: %v\n"+
-			"NoteCap bounds the report, not the load (THEME-FORMAT §7.1 and §7.4).", ElementCap, err)
+			"NoteCap bounds the report, not the load (THEME-FORMAT-v1 §7.1 and §7.4).", ElementCap, err)
 	}
 	if !s.IsFutureFormat() {
 		t.Error("format = 2 did not read as a future format")

@@ -175,7 +175,7 @@ func TestEveryMetadataFieldDegradesThroughTheOneTable(t *testing.T) {
 	}
 }
 
-// TestTheDocumentPublishesExactlyTheMetadataClass pins docs/THEME-FORMAT.md's
+// TestTheDocumentPublishesExactlyTheMetadataClass pins docs/THEME-FORMAT-v1.md's
 // metadata row against metaTextFields, in BOTH directions.
 // The spec is written so a third party can implement a reader without this
 // source, so "which keys degrade" is a promise; a promise nothing checks drifts,
