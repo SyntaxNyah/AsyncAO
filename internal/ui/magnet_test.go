@@ -96,11 +96,11 @@ func TestPanelMagnetCensusExcludesDraggedAndClosed(t *testing.T) {
 	const w, h = int32(1000), int32(800)
 
 	// Two panels open; the pair panel is the one being dragged.
-	a.activeScreen().showPair = true
+	a.openFloatPanel(floatPair)
 	a.pairWin.dragging = true
-	a.activeScreen().showEvid = true // a second, non-dragged open panel → a legit candidate
+	a.openFloatPanel(floatEvidence) // a second, non-dragged open panel → a legit candidate
 	// A closed panel must contribute nothing even though its floatWin has a rect.
-	a.activeScreen().showCMPanel = false
+	a.closeFloatPanel(floatCM)
 
 	a.rebuildPanelMagnetRects(w, h)
 

@@ -26,9 +26,9 @@ var exModalPanels = []struct {
 	open func(*App)
 	rect func(*App, int32, int32) sdl.Rect
 }{
-	{"timer", floatID{layer: floatTimer}, func(a *App) { a.showTimer = true }, (*App).timerPanelRect},
-	{"login", floatID{layer: floatLogin}, func(a *App) { a.prompts().Show() }, (*App).loginPanelRect},
-	{"pair popup", floatID{layer: floatPairPopup}, func(a *App) { a.activeScreen().pairPopupOpen = true }, (*App).pairPopPanelRect},
+	{"timer", floatID{layer: floatTimer}, func(a *App) { a.openFloatPanel(floatTimer) }, (*App).timerPanelRect},
+	{"login", floatID{layer: floatLogin}, func(a *App) { a.openFloatPanel(floatLogin) }, (*App).loginPanelRect},
+	{"pair popup", floatID{layer: floatPairPopup}, func(a *App) { a.openFloatPanel(floatPairPopup) }, (*App).pairPopPanelRect},
 }
 
 // TestExModalsNoLongerTakeTheScreen is the issue as reported: with one of them open
@@ -39,7 +39,7 @@ func TestExModalsNoLongerTakeTheScreen(t *testing.T) {
 			a := newTestApp(t, fullTestApp, nil)
 			a.activeState().sess = courtroom.NewOfflineSession()
 			a.activeState().room = &courtroom.Courtroom{}
-			a.showWidgets = true
+			a.openFloatPanel(floatExtras)
 			p.open(a)
 
 			if a.courtroomModalUp() {
@@ -51,7 +51,7 @@ func TestExModalsNoLongerTakeTheScreen(t *testing.T) {
 			if !a.extrasSurfaceLive() {
 				t.Error("the Extras surface must stay live behind it")
 			}
-			if !(a.showWidgets && a.extrasSurfaceLive()) {
+			if !(a.floatPanelOpen(floatID{layer: floatExtras}) && a.extrasSurfaceLive()) {
 				t.Error("the Extras box must stay visible — you open the Timer FROM it")
 			}
 		})
@@ -86,7 +86,7 @@ func TestExModalsAreClosedByEsc(t *testing.T) {
 				pressed := false
 				a.drawFloat(p.id, frameHarnessW, frameHarnessH, &pressed)
 			})
-			if a.showTimer || a.prompts().Shown() || a.activeScreen().pairPopupOpen {
+			if a.floatPanelOpen(p.id) {
 				t.Error("Esc left the panel open")
 			}
 		})

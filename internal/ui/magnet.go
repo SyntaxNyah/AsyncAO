@@ -49,10 +49,10 @@ func (a *App) collectOpenPanelRects(w, h int32) {
 		add(fw.rect(row.defW, row.defH, row.minW, row.minH, w, h))
 	}
 	// msgWin is not in panelSlotTable.
-	if a.activeScreen().showMessages && !a.msgWin.dragging {
+	if a.floatPanelOpen(floatID{layer: floatMessages}) && !a.msgWin.dragging {
 		add(a.msgPanelRect(w, h))
 	}
-	if a.showWidgets && !a.extrasDragging {
+	if a.floatPanelOpen(floatID{layer: floatExtras}) && !a.extrasDragging {
 		add(a.extrasBoxRect(w, h))
 	}
 	for i := range a.extrasDetached {

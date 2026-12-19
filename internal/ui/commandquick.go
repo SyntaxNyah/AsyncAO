@@ -120,7 +120,7 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 
 func (a *App) drawQuickCommands(w, h int32) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
-	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget {
+	if c.Input.Esc() && c.Dropdowns.Open() == uikit.NoWidget {
 		a.leaveQuickCommands()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())

@@ -79,8 +79,8 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
 		{"an Alt chord (a relocated bind namespace)", func(a *App) { holdMods(a.ctx, sdl.KMOD_ALT) }},
 		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
-		{"the layout editor owns the keyboard", func(a *App) { a.layoutEdit = true }},
-		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},
+		{"the layout editor owns the keyboard", func(a *App) { a.startLayoutEdit() }},
+		{"the classic editor owns the keyboard", func(a *App) { a.startClassicEdit() }},
 		{"the IC field is not on screen", func(a *App) { a.ctx.Frame.BeginDraw(); a.ctx.Frame.BeginDraw() }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -98,7 +98,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 
 func TestTypingClaimRefusesAModalThroughAFrame(t *testing.T) {
 	a := drawnICApp(t)
-	a.showQuitConfirm = true
+	a.openQuitConfirm()
 	driveTypedText(a, "h")
 	if a.ctx.Focus.ID() == icFieldID {
 		t.Fatal("the IC field took a keystroke while a modal owned the keyboard")
@@ -227,7 +227,7 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	// Enter must not reach the IC input's send. The ONE documented divergence.
 	d := colorPickTestApp(t)
 	d.applyICColorPick(icColorCustomIdx)
-	if !d.activeScreen().showICColorWheel {
+	if !d.floatPanelOpen(floatID{layer: floatColorWheel}) {
 		t.Fatal("Custom… did not open the colour wheel — this case is no longer the one being excepted")
 	}
 	if next := pendingFocus(d.ctx); next != uikit.NoWidget {

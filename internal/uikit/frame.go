@@ -52,5 +52,6 @@ func (fr *Frame) BeginDraw() {
 func (fr *Frame) Finish() {
 	fr.window.applyCursor()
 	fr.dropdowns.finish()
+	fr.layers.handleOutsidePress()
 	fr.layers.finish()
 }

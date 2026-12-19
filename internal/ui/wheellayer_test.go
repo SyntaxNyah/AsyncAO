@@ -15,7 +15,8 @@ func TestUpdateModalLayerLifetime(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 
 	a.updateRel = &update.Release{Version: "9.9.9"}
-	a.updateShow = true
+	c.Layers.SetWindowRect(sdl.Rect{W: w, H: h})
+	a.openUpdateModal()
 	pointAt(c, 1, 1)
 	c.Frame.BeginDraw()
 	a.handleUpdateInput(w, h)
@@ -26,7 +27,7 @@ func TestUpdateModalLayerLifetime(t *testing.T) {
 		t.Fatal("the base layer must not hover beneath the update modal")
 	}
 
-	a.updateShow = false
+	a.closeUpdateModal()
 	c.Frame.BeginDraw()
 	a.handleUpdateInput(w, h)
 	c.Frame.BeginDraw()
@@ -45,7 +46,7 @@ func TestHkSheetLayerBlocksOnlyItsRect(t *testing.T) {
 	a.ctx = drawnCtx(t, nil)
 	const w, h = int32(1280), int32(720)
 
-	a.showHotkeys = true
+	a.openHotkeyCheatSheet()
 	r := a.hkSheetRect(w, h)
 	draw := func() { a.drawHotkeyCheatSheet(w, h) }
 	a.ctx.Frame.Begin(0)
@@ -66,7 +67,7 @@ func TestHkSheetLayerBlocksOnlyItsRect(t *testing.T) {
 	a.hkWin.dragging = false
 
 	driveDrawEscape(a.ctx, draw)
-	if a.showHotkeys {
+	if a.ctx.Layers.IsOpen(hotkeyLayerID) {
 		t.Fatal("Escape did not close the sheet")
 	}
 	pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)

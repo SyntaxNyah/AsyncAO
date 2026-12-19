@@ -284,8 +284,11 @@ func TestServerDragContinuesAcrossFloatingLayer(t *testing.T) {
 	overlay := sdl.Rect{X: x - cols.name.w/2, Y: toY - rowH, W: cols.name.w, H: 2 * rowH}
 	c.Frame.Begin(frameHarnessDt)
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestServerDragContinuesAcrossFloatingLayer/window"), overlay)
-	c.Layers.Pop()
+	overlayLayer := uikit.ID("TestServerDragContinuesAcrossFloatingLayer/window")
+	c.Layers.Open(overlayLayer, uikit.LayerFloating, uikit.CloseOpts{})
+	if c.Layers.Begin(overlayLayer, overlay) {
+		c.Layers.End()
+	}
 	c.Frame.Finish()
 	c.Frame.Begin(frameHarnessDt)
 	pointAt(c, x, toY)

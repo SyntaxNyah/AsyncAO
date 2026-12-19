@@ -83,7 +83,12 @@ func (dd *Dropdowns) NextPickDue() (time.Duration, bool) {
 }
 
 // Open is the id of the open dropdown, "" for none.
-func (dd *Dropdowns) Open() WidgetID { return dd.ddOpen }
+func (dd *Dropdowns) Open() WidgetID {
+	if !dd.layers.IsOpen(dd.ddOpen) {
+		return NoWidget
+	}
+	return dd.ddOpen
+}
 
 // ddDraw is one deferred dropdown overlay: geometry resolves at Dropdown call time, Frame.Finish only paints, so the
 // list stacks above later widgets.
@@ -101,7 +106,9 @@ type ddDraw struct {
 func (dd *Dropdowns) finish() {
 	for i := range dd.ddDraws {
 		d := &dd.ddDraws[i]
-		dd.layers.Push(LayerPopover, d.id, d.list)
+		if !dd.layers.Begin(d.id, d.list) {
+			continue
+		}
 		dd.draw.Fill(d.list, ColPanel)
 		dd.draw.Border(d.list, ColAccent)
 		y := d.list.Y - d.scroll
@@ -125,7 +132,7 @@ func (dd *Dropdowns) finish() {
 			// Same as the closed control: an open row can show a saved showname or server name, so it must not box.
 			dd.text.labelCoveringCentered(labelX, row.Y, d.rowH, row.X+row.W-labelX-ddTextPadX, opt, ColText)
 		}
-		dd.layers.Pop()
+		dd.layers.End()
 	}
 	dd.ddDraws = dd.ddDraws[:0]
 }
@@ -216,7 +223,10 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 	if cur < 0 || cur >= len(options) {
 		cur = 0
 	}
-	open := dd.ddOpen == id
+	if _, closed := dd.layers.TakeClosed(id); closed && dd.ddOpen == id {
+		dd.ddOpen = NoWidget
+	}
+	open := dd.layers.IsOpen(id)
 	if open && dd.layers.pointerBelowModal() {
 		dd.Close()
 		open = false
@@ -275,7 +285,7 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 
 	if !open {
 		if control.Clicked {
-			dd.ddOpen = id
+			dd.open(id)
 			dd.ddScroll = 0
 		}
 		return next, changed
@@ -308,12 +318,11 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 		}
 	}
 
-	dd.layers.Push(LayerPopover, id, list)
-	defer dd.layers.Pop()
-	if dd.layers.EscFor(id) {
-		dd.Close()
+	if !dd.layers.Begin(id, list) {
+		dd.ddOpen = NoWidget
 		return next, changed
 	}
+	defer dd.layers.End()
 
 	// Wheel scrolls long lists; raw hit tests keep the open list's own input independent of other fences.
 	contentH := int32(len(options)) * rowH
@@ -376,8 +385,16 @@ func (dd *Dropdowns) RowRightClicked(id WidgetID) (int, bool) {
 	return idx, true
 }
 
-// Close closes the open dropdown and retires its layer.
+func (dd *Dropdowns) open(id WidgetID) {
+	if dd.ddOpen != NoWidget && dd.ddOpen != id {
+		dd.layers.Close(dd.ddOpen)
+	}
+	dd.layers.Open(id, LayerPopover, CloseOpts{Escape: true, OutsidePress: true})
+	dd.ddOpen = id
+}
+
+// Close closes the open dropdown.
 func (dd *Dropdowns) Close() {
-	dd.layers.Retire(dd.ddOpen)
+	dd.layers.Close(dd.ddOpen)
 	dd.ddOpen = NoWidget
 }

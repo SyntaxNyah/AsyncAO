@@ -24,7 +24,7 @@ func TestPollUpdateUpToDateClearsStaleOffer(t *testing.T) {
 	if a.updateChecking || a.updateCheckedAt.IsZero() {
 		t.Fatalf("checking = %v checkedAt = %v, want a finished check", a.updateChecking, a.updateCheckedAt)
 	}
-	if a.updateRel != nil || a.updateShow {
+	if a.updateRel != nil || a.ctx.Layers.IsOpen(updateModalLayerID) {
 		t.Fatal("an up-to-date answer must drop the earlier offer")
 	}
 }
@@ -33,7 +33,7 @@ func TestPollUpdateFoundOpensModal(t *testing.T) {
 	a := newUpdateCheckApp(t)
 	a.updateRes <- updateCheckResult{rel: &update.Release{Version: "9.9.9", Prerelease: true}}
 	a.pollUpdate()
-	if a.updateRel == nil || !a.updateShow {
+	if a.updateRel == nil || !a.ctx.Layers.IsOpen(updateModalLayerID) {
 		t.Fatal("a found release must be kept and shown")
 	}
 }

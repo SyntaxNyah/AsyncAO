@@ -277,6 +277,7 @@ func (a *App) paintTool(ctx *uikit.Ctx, k *toolKind, w, h int32) {
 	main := a.ctx
 	a.ctx = ctx
 	defer func() { a.ctx = main }()
+	ctx.Layers.SetWindowRect(sdl.Rect{W: w, H: h})
 	ctx.Frame.BeginDraw()
 	k.draw(a, w, h)
 	ctx.Frame.Finish()

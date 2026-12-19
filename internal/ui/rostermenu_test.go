@@ -33,7 +33,7 @@ func TestRosterMenuItems(t *testing.T) {
 	p := areaPlayer{uid: "7", name: "Phoenix", ipid: "AbCd1234"}
 
 	a.openRosterMenu(&p, false, false, sdl.Point{X: 10, Y: 10})
-	if !a.activeScreen().rosterMenuOpen {
+	if !a.tabLayerOpen(rosterMenuInputID) {
 		t.Fatal("a rich row must open the menu")
 	}
 	got := menuKinds(a)
@@ -51,7 +51,7 @@ func TestRosterMenuItems(t *testing.T) {
 
 	// Spectators: no Message (DM threads key on the character name — ambiguous),
 	// no Pair-manual; the UID copy still works when a live UID exists.
-	a.activeScreen().rosterMenuOpen = false
+	a.closeRosterMenu()
 	spec := areaPlayer{uid: "9", name: "Spectator"}
 	a.openRosterMenu(&spec, false, true, sdl.Point{})
 	got = menuKinds(a)
@@ -63,7 +63,7 @@ func TestRosterMenuItems(t *testing.T) {
 	}
 
 	// UI… hide prefs trim menu entries (same ids that hid the old buttons).
-	a.activeScreen().rosterMenuOpen = false
+	a.closeRosterMenu()
 	a.hidden = map[string]bool{rosterBtnPair: true, rosterBtnUID: true, rosterBtnIPID: true, rosterBtnIgnore: true}
 	a.openRosterMenu(&p, false, false, sdl.Point{})
 	got = menuKinds(a)
@@ -82,6 +82,9 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 	c := a.ctx
 	a.screen = ScreenCourtroom
 	a.activeState().serverKey = "ws://test"
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.tabs = []*courtTab{{state: a.activeState()}, {state: &sessionState{sess: courtroom.NewOfflineSession()}}}
+	a.activeTab = 0
 	p := areaPlayer{uid: "3", name: "Edgeworth"}
 	a.openRosterMenu(&p, false, false, sdl.Point{X: 5, Y: 5})
 	const w, h = int32(1280), int32(720)
@@ -90,14 +93,14 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 	a.rosterMenuFrame(w, h)
 	panel := a.rosterMenuRect(w, h)
 	pointAt(c, panel.X+1, panel.Y+1)
-	if !a.activeScreen().rosterMenuOpen || !c.Layers.ModalOrPopoverUnderPointer() {
+	if !a.tabLayerOpen(rosterMenuInputID) || !c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("the open menu must publish its popover layer")
 	}
 
-	a.activeTab = a.activeScreen().rosterMenuTab + 1
+	a.activateTab(1)
 	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
-	if a.activeScreen().rosterMenuOpen {
+	if a.ctx.Layers.IsOpenIn(a.tabs[0].layerScope(), rosterMenuInputID) {
 		t.Fatal("a tab switch must force-close the menu")
 	}
 	c.Frame.BeginDraw()
@@ -106,9 +109,10 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 		t.Fatal("the forced close left its popover layer behind")
 	}
 
-	a.activeTab = 0
+	a.activateTab(0)
+	a.screen = ScreenCourtroom
 	a.activeScreen().rosterMenuTab = 0
-	a.activeScreen().rosterMenuOpen = true
+	a.openRosterMenu(&p, false, false, sdl.Point{X: 5, Y: 5})
 	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
 	if !c.Layers.ModalOrPopoverUnderPointer() {
@@ -119,7 +123,7 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 	a.rosterMenuFrame(w, h)
 	c.Frame.BeginDraw()
 	c.Frame.BeginDraw()
-	if a.activeScreen().rosterMenuOpen || c.Layers.ModalOrPopoverUnderPointer() {
+	if a.tabLayerOpen(rosterMenuInputID) || c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("leaving the courtroom must close the menu and its layer")
 	}
 }
@@ -141,7 +145,7 @@ func TestRosterMenuOutsidePressDoesNotClickThrough(t *testing.T) {
 	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
 	clicked := c.Input.Pressable(uikit.ID("roster-menu-outside/base"), base, uikit.PressOpts{}).Clicked
-	if a.activeScreen().rosterMenuOpen || clicked {
+	if a.tabLayerOpen(rosterMenuInputID) || clicked {
 		t.Fatal("the outside press must close the menu without clicking the base widget")
 	}
 }
@@ -150,9 +154,10 @@ func TestRosterMenuOutsidePressDoesNotClickThrough(t *testing.T) {
 func TestRosterMenuEscCloses(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = drawnCtx(t, nil)
-	a.activeScreen().rosterMenuOpen = true
+	p := areaPlayer{uid: "3", name: "Edgeworth"}
+	a.openRosterMenu(&p, false, false, sdl.Point{})
 	driveDrawEscape(a.ctx, func() { a.drawRosterMenu(frameHarnessW, frameHarnessH) })
-	if a.activeScreen().rosterMenuOpen {
+	if a.tabLayerOpen(rosterMenuInputID) {
 		t.Fatal("Esc must close the roster menu")
 	}
 }

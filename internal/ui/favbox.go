@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -69,17 +68,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, uikit.ColPanelHi)
 	c.Text.Label(r.X+8, r.Y+6, "★ Favourite Emotes", uikit.ColStar)
 	if c.Widgets.Button(uikit.ID("App.drawFavEmoteBox/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FavEmoteBox =
-
-				false
-
-		})
-
+		a.closeFloatPanel(floatFavEmotes)
 		return
 	}
 	a.handleFavBoxDrag(sdl.Rect{X: r.X, Y: r.Y, W: r.W - 28, H: extrasTitleH}, w, h, pressed)

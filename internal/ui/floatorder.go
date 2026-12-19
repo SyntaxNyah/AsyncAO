@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
@@ -59,70 +60,119 @@ func (id floatID) widgetID() uikit.WidgetID {
 // floatOpen reports whether a panel is open in the main window, even if a full-screen popup hides it for now.
 func (a *App) floatOpen(id floatID) bool { return !a.floatIsOut[id.layer] && a.panelShown(id) }
 
-// publishFloatLayer blocks input below an always-on-top window before the screen draws.
-func (a *App) publishFloatLayer(id floatID, kind uikit.Layer, w, h int32) {
-	if !a.floatOpen(id) {
+func floatLayerGlobal(layer floatLayer) bool {
+	switch layer {
+	case floatClient, floatExtras, floatTornWidget, floatFavEmotes, floatTimer, floatTornTab, floatPieces, floatPalette, floatHotkeys:
+		return true
+	}
+	return false
+}
+
+func floatLayerClosable(layer floatLayer) bool {
+	switch layer {
+	case floatExtras, floatStyle, floatPair, floatModDash, floatDebug, floatFxPicker, floatColorWheel,
+		floatCM, floatEvidence, floatTimer, floatLogin, floatPairPopup, floatModcall, floatMessages, floatBan, floatPieces:
+		return true
+	}
+	return false
+}
+
+func (a *App) openFloatWindow(id floatID) {
+	if a.ctx == nil {
 		return
 	}
-	a.ctx.Layers.Push(kind, id.widgetID(), a.floatRect(id, w, h))
-	a.ctx.Layers.Pop()
+	if id.layer == floatEvidence && a.activeScreen().evidInspectorDetached {
+		a.openFloatWindow(floatID{layer: floatEvidInspector})
+	}
+	opts := uikit.CloseOpts{Escape: floatLayerClosable(id.layer)}
+	kind := uikit.LayerFloating
+	if id.layer == floatPalette {
+		kind = uikit.LayerModal
+	}
+	if id.layer == floatFavEmotes {
+		a.d.Prefs.Update(func(s *config.Settings) { s.FavEmoteBox = true })
+	}
+	if floatLayerGlobal(id.layer) {
+		a.ctx.Layers.Open(id.widgetID(), kind, opts)
+		return
+	}
+	a.openTabLayer(id.widgetID(), kind, opts)
+}
+
+func (a *App) openFloatPanel(layer floatLayer) { a.openFloatWindow(floatID{layer: layer}) }
+
+func (a *App) toggleFloatPanel(layer floatLayer) {
+	if a.floatPanelOpen(floatID{layer: layer}) {
+		a.closeFloatPanel(layer)
+		return
+	}
+	a.openFloatPanel(layer)
+}
+
+func (a *App) closeFloatWindow(id floatID) {
+	if a.ctx == nil {
+		return
+	}
+	if id.layer == floatEvidence {
+		a.closeFloatWindow(floatID{layer: floatEvidInspector})
+	}
+	if id.layer == floatFavEmotes {
+		a.d.Prefs.Update(func(s *config.Settings) { s.FavEmoteBox = false })
+	}
+	if floatLayerGlobal(id.layer) {
+		a.ctx.Layers.Close(id.widgetID())
+		return
+	}
+	a.closeTabLayer(id.widgetID())
+}
+
+func (a *App) floatPanelOpen(id floatID) bool {
+	if a.ctx == nil {
+		return false
+	}
+	if floatLayerGlobal(id.layer) {
+		return a.ctx.Layers.IsOpen(id.widgetID())
+	}
+	return a.tabLayerOpen(id.widgetID())
+}
+
+func (a *App) beginFloatPanel(id floatID, r sdl.Rect) bool {
+	if floatLayerGlobal(id.layer) {
+		return a.ctx.Layers.Begin(id.widgetID(), r)
+	}
+	return a.beginTabLayer(id.widgetID(), r)
+}
+
+func (a *App) takeFloatPanelClosed(id floatID) (uikit.CloseReason, bool) {
+	if floatLayerGlobal(id.layer) {
+		return a.ctx.Layers.TakeClosed(id.widgetID())
+	}
+	return a.takeTabLayerClosed(id.widgetID())
 }
 
 // panelShown reports whether the user has a panel open, here or in its own window.
 func (a *App) panelShown(id floatID) bool {
-	switch id.layer {
-	case floatClient:
-		return a.splitActive()
-	case floatExtras:
-		return a.showWidgets
-	case floatTornWidget:
-		return a.tornWidgetIndex(id.item) >= 0
-	case floatFavEmotes:
-		return a.d.Prefs.Load().FavEmoteBox
-	case floatStyle:
-		return a.activeScreen().showStyleBox
-	case floatPair:
-		return a.activeScreen().showPair
-	case floatModDash:
-		return a.activeScreen().showModDash && a.activeScreen().banBoxKind == 0 // the dashboard hides while its ban box is open
-	case floatDebug:
-		return a.activeScreen().showDebugPanel
-	case floatFxPicker:
-		return a.activeScreen().showFxPicker
-	case floatColorWheel:
-		return a.activeScreen().showICColorWheel
-	case floatCM:
-		return a.activeScreen().showCMPanel
-	case floatEvidence:
-		return a.activeScreen().showEvid
-	case floatEvidInspector:
-		return a.activeScreen().showEvid && a.activeScreen().evidInspectorDetached
-	case floatTimer:
-		return a.showTimer
-	case floatLogin:
-		return a.prompts().Shown()
-	case floatPairPopup:
-		return a.activeScreen().pairPopupOpen
-	case floatModcall:
-		return a.activeScreen().showModcall
-	case floatMessages:
-		return a.activeScreen().showMessages
-	case floatBan:
-		return a.activeScreen().banBoxKind != 0
-	case floatTornTab:
-		t := tornTabTable[id.item]
-		_, torn := a.classicOv[t.key]
-		return torn && !a.tabHidden(t.id)
-	case floatPieces:
-		return a.toolboxPinned && a.toolboxPieces && !a.paletteOpen // it steps aside for the palette
-	case floatPalette:
-		return a.paletteOpen
-	case floatInvite:
-		return len(a.activeScreen().pendingInvites) > 0
-	case floatHotkeys:
-		return a.showHotkeys
+	if id.layer == floatPieces && a.ctx.Layers.IsOpen(paletteLayerID) {
+		return false // it steps aside for the palette without losing its retained open state
 	}
-	return false
+	return a.floatPanelOpen(id)
+}
+
+// restoreFloatLayers opens saved floating surfaces once at startup.
+func (a *App) restoreFloatLayers() {
+	if a.floatLayersRestored {
+		return
+	}
+	a.floatLayersRestored = true
+	a.ensureClassicOv()
+	if a.d.Prefs.Load().FavEmoteBox {
+		a.openFloatPanel(floatFavEmotes)
+	}
+	for i := range tornTabTable {
+		if _, ok := a.classicOv[tornTabTable[i].key]; ok && !a.tabHidden(tornTabTable[i].id) {
+			a.openFloatWindow(floatID{layer: floatTornTab, item: i})
+		}
+	}
 }
 
 // floatRect is an open window's rect.
@@ -269,6 +319,11 @@ func (a *App) raiseFloat(id floatID) {
 	if i := slices.Index(a.floatZ, id); i >= 0 {
 		a.floatZ = append(slices.Delete(a.floatZ, i, i+1), id)
 	}
+	if floatLayerGlobal(id.layer) {
+		a.ctx.Layers.Raise(id.widgetID())
+		return
+	}
+	a.raiseTabLayer(id.widgetID())
 }
 
 // movingFloat returns the window being dragged or resized, else floatNone. A window closed mid-drag keeps its flag, so
@@ -295,14 +350,11 @@ func (a *App) floatHit(id floatID, w, h int32) bool {
 		return false
 	}
 	r := a.floatRect(id, w, h)
-	kind := uikit.LayerFloating
-	if id.layer == floatPalette {
-		kind = uikit.LayerModal
+	if !a.beginFloatPanel(id, r) {
+		return false
 	}
-	c := a.ctx
-	c.Layers.Push(kind, id.widgetID(), r)
-	hit := c.Input.Hovering(r)
-	c.Layers.Pop()
+	hit := a.ctx.Input.Hovering(r)
+	a.ctx.Layers.End()
 	return hit
 }
 
@@ -367,54 +419,34 @@ func (a *App) floatDragHover(r sdl.Rect) bool {
 
 // closeFloat answers Escape for a closable floating panel and closes it.
 func (a *App) closeFloat(id floatID) bool {
-	layer := id.layer
-	switch layer {
-	case floatExtras, floatStyle, floatPair, floatModDash, floatDebug, floatFxPicker, floatColorWheel,
-		floatCM, floatEvidence, floatTimer, floatLogin, floatPairPopup, floatModcall, floatMessages, floatBan:
-		if !a.ctx.Layers.EscFor(id.widgetID()) {
-			return false
-		}
-	default:
+	if !floatLayerClosable(id.layer) {
 		return false
 	}
-	return a.closeFloatPanel(layer)
+	if _, closed := a.takeFloatPanelClosed(id); !closed {
+		return false
+	}
+	return a.closeFloatPanel(id.layer)
 }
 
 // closeFloatPanel closes a floating panel without consulting Escape.
 func (a *App) closeFloatPanel(layer floatLayer) bool {
-	switch layer {
-	case floatExtras:
-		a.showWidgets = false
-	case floatStyle:
-		a.activeScreen().showStyleBox = false
-	case floatPair:
-		a.activeScreen().showPair = false
-	case floatModDash:
-		a.activeScreen().showModDash = false
-	case floatDebug:
-		a.activeScreen().showDebugPanel = false
-	case floatFxPicker:
-		a.activeScreen().showFxPicker = false
-	case floatColorWheel:
-		a.activeScreen().showICColorWheel = false
-	case floatCM:
-		a.activeScreen().showCMPanel = false
-	case floatEvidence:
-		a.activeScreen().showEvid = false
-	case floatTimer:
-		a.showTimer = false
-	case floatLogin:
-		a.prompts().Hide()
-	case floatPairPopup:
-		a.activeScreen().pairPopupOpen = false
-	case floatModcall:
-		a.activeScreen().showModcall = false
-	case floatMessages:
-		a.activeScreen().showMessages = false
-	case floatBan:
-		a.activeScreen().banBoxKind = 0
-	default:
+	if layer <= floatNone || layer >= floatLayerCount {
 		return false
 	}
+	switch layer {
+	case floatPairPopup:
+		a.activeScreen().pairPopupChar, a.activeScreen().pairPopupUID = "", ""
+	case floatModcall:
+		a.activeScreen().modReason = ""
+	case floatBan:
+		wasOpen := a.floatPanelOpen(floatID{layer: floatBan}) || a.activeScreen().banBoxKind != 0
+		a.activeScreen().banBoxKind = 0
+		a.closeFloatWindow(floatID{layer: floatBan})
+		if wasOpen {
+			a.openFloatPanel(floatModDash)
+		}
+		return true
+	}
+	a.closeFloatWindow(floatID{layer: layer})
 	return true
 }

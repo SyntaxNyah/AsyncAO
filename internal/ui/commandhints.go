@@ -98,7 +98,7 @@ func (a *App) updateCommandHints() bool {
 func (a *App) handleCommandHints() {
 	c, h := a.ctx, &a.activeScreen().cmdHints
 	h.field = sdl.Rect{}
-	if a.paletteOpen || !a.updateCommandHints() || h.panel.W == 0 {
+	if c.Layers.IsOpen(paletteLayerID) || !a.updateCommandHints() || h.panel.W == 0 {
 		return
 	}
 	if c.Input.Hovering(h.panel) {
@@ -167,7 +167,7 @@ func (a *App) drawCommandHints(w, h int32) {
 	c, hints := a.ctx, &a.activeScreen().cmdHints
 	hints.panel = sdl.Rect{}
 	field := hints.field
-	if field.W == 0 || a.paletteOpen || !a.updateCommandHints() {
+	if field.W == 0 || c.Layers.IsOpen(paletteLayerID) || !a.updateCommandHints() {
 		return
 	}
 	rows := int32(hints.inView() + len(hints.usage))

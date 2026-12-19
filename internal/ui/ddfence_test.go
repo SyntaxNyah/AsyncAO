@@ -10,7 +10,7 @@ import (
 // TestOpenDropdownLayerStaysAboveFloatingPanel pins row input above a float without a screen-wide modal hold.
 func TestOpenDropdownLayerStaysAboveFloatingPanel(t *testing.T) {
 	a := floatLayerProbeApp(t)
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	const w, h = int32(320), int32(240)
 	r := a.extrasBoxRect(w, h)
 	const volumeRowCount = int32(4)
@@ -63,7 +63,7 @@ func TestOpenDropdownLayerStaysAboveFloatingPanel(t *testing.T) {
 	if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
 		t.Error("the floating panel stopped blocking input away from the closed list")
 	}
-	a.showWidgets = false
+	a.closeFloatPanel(floatExtras)
 	if !floatProbeClick(a, w, h, probe) {
 		t.Error("the closed list or panel left a stale input layer behind")
 	}
@@ -71,7 +71,7 @@ func TestOpenDropdownLayerStaysAboveFloatingPanel(t *testing.T) {
 
 func TestOpenDropdownOutsidePressDoesNotReachFloat(t *testing.T) {
 	a := floatLayerProbeApp(t)
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	const w, h = int32(320), int32(240)
 	r := a.extrasBoxRect(w, h)
 	const volumeRowCount = int32(4)

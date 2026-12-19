@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+)
 
 func TestEscapeTakesTheSafeDialogAnswer(t *testing.T) {
 	const (
@@ -15,7 +19,7 @@ func TestEscapeTakesTheSafeDialogAnswer(t *testing.T) {
 	}{
 		{
 			name: "hide sprite cancels",
-			open: func(a *App) { a.activeScreen().hidePrompt = "normal" },
+			open: func(a *App) { a.openHideSpriteConfirm("normal") },
 			draw: func(a *App) { a.drawHideSpriteConfirm(frameHarnessW, frameHarnessH) },
 			check: func(t *testing.T, a *App) {
 				if a.activeScreen().hidePrompt != "" || len(a.activeScreen().hiddenSprites) != 0 {
@@ -27,12 +31,13 @@ func TestEscapeTakesTheSafeDialogAnswer(t *testing.T) {
 			name: "evidence discard keeps editing",
 			open: func(a *App) {
 				s := a.activeScreen()
-				s.evidDiscardConfirm, s.evidEditing, s.evidIdx, s.evidDiscardTarget = true, true, 0, otherEvidence
+				s.evidEditing, s.evidIdx = true, 0
+				a.openEvidenceDiscardConfirm(otherEvidence)
 			},
 			draw: func(a *App) { a.drawEvidenceDiscardConfirm(frameHarnessW, frameHarnessH) },
 			check: func(t *testing.T, a *App) {
 				s := a.activeScreen()
-				if s.evidDiscardConfirm || !s.evidEditing || s.evidIdx != 0 {
+				if a.tabLayerOpen(evidDiscardConfirmLayerID) || !s.evidEditing || s.evidIdx != 0 {
 					t.Error("Escape discarded the evidence edit instead of keeping it")
 				}
 			},
@@ -40,22 +45,23 @@ func TestEscapeTakesTheSafeDialogAnswer(t *testing.T) {
 		{
 			name: "server evidence picker closes",
 			open: func(a *App) {
-				a.activeScreen().evidServerPickerOpen = true
+				a.activeState().sess = courtroom.NewOfflineSession()
+				a.openServerEvidencePicker()
 				a.activeScreen().evidImage = "before.png"
 			},
 			draw: func(a *App) { a.drawServerEvidencePicker(frameHarnessW, frameHarnessH) },
 			check: func(t *testing.T, a *App) {
-				if a.activeScreen().evidServerPickerOpen || a.activeScreen().evidImage != "before.png" {
+				if a.tabLayerOpen(evidServerPickerLayerID) || a.activeScreen().evidImage != "before.png" {
 					t.Error("Escape did not close the server evidence picker without changing the pick")
 				}
 			},
 		},
 		{
 			name: "missing font warning acknowledges",
-			open: func(a *App) { a.fontWarnDlg = fontWarnDialog{open: true, theme: "test"} },
+			open: func(a *App) { a.maybeWarnMissingFonts("test", []string{"Family"}, "body", "") },
 			draw: func(a *App) { a.drawFontWarnDialog(frameHarnessW, frameHarnessH) },
 			check: func(t *testing.T, a *App) {
-				if a.fontWarnDlg.open {
+				if a.ctx.Layers.IsOpen(fontWarnLayerID) {
 					t.Error("Escape did not acknowledge the missing-font warning")
 				}
 			},
@@ -63,7 +69,7 @@ func TestEscapeTakesTheSafeDialogAnswer(t *testing.T) {
 		{
 			name: "archive export cancels",
 			open: func(a *App) {
-				a.makerExportPack = packCount
+				a.openExportPackConfirm(packCount)
 				a.makerExportScene = &sceneRecording{Origin: "keep"}
 				a.makerExportPackOK = true
 			},

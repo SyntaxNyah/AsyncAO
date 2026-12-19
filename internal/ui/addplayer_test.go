@@ -265,7 +265,7 @@ func TestFreezeAddedPlayerDoesNotCloseSharedConnection(t *testing.T) {
 	if _, ok := conn.Player(connection.FirstPlayerID); !ok {
 		t.Error("the first player must stay on the shared connection")
 	}
-	if a.activeState().conn != nil || !a.activeScreen().disconnectDlg.open {
-		t.Errorf("freeze state: conn=%v dialog=%v", a.activeState().conn != nil, a.activeScreen().disconnectDlg.open)
+	if a.activeState().conn != nil || !a.tabLayerOpen(disconnectDialogLayerID) {
+		t.Errorf("freeze state: conn=%v dialog=%v", a.activeState().conn != nil, a.tabLayerOpen(disconnectDialogLayerID))
 	}
 }

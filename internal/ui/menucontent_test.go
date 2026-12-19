@@ -223,7 +223,7 @@ func TestMenuExtrasCourtroomRowsDimElsewhere(t *testing.T) {
 		if a.menuItemEnabled(row) {
 			t.Errorf("%q must be disabled off the courtroom", label)
 		}
-		a.menuOpen = menuExtrasTitle
+		a.openMenuBar(menuIndex(menuExtrasTitle))
 		a.fireMenuItem(row)
 		if !a.menuBarOpen() {
 			t.Errorf("%q fired while disabled", label)
@@ -303,9 +303,9 @@ func TestFxIsReachableUnderATheme(t *testing.T) {
 		t.Errorf("%q has no action", "Text FX…")
 	}
 	// The row must actually toggle the picker, not merely exist.
-	before := a.activeScreen().showFxPicker
+	before := a.floatPanelOpen(floatID{layer: floatFxPicker})
 	row.act(a, row.arg)
-	if a.activeScreen().showFxPicker == before {
+	if a.floatPanelOpen(floatID{layer: floatFxPicker}) == before {
 		t.Error("the Text FX row did not toggle the picker")
 	}
 }

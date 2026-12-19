@@ -115,7 +115,7 @@ func (a *App) applyGroupText(id uint32, fromUID int, fromName, text string) {
 	}
 	g.addMember(fromUID, fromName)
 	g.appendLine(fromName, text, false, a.rosterCharByUID(fromUID))
-	if !a.activeScreen().showMessages || a.activeScreen().msgSelGroup != id {
+	if !a.floatPanelOpen(floatID{layer: floatMessages}) || a.activeScreen().msgSelGroup != id {
 		g.unread++
 	}
 }

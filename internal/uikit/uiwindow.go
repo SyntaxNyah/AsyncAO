@@ -91,7 +91,7 @@ func NewBareCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) *Ctx {
 	tx := newText(ren, dr, fo, sc)
 	in := newInput(dr, fc, sc)
 	wn := newWindow(in)
-	ly := newLayers(in)
+	ly := newLayers(in, ren, sc)
 	dd := newDropdowns(ren, dr, fo, in, ly, sc, tx)
 	tp := newTips(dr, in, tx)
 	wg := newWidgets(dr, fo, in, tx, tp, wn)
@@ -104,5 +104,7 @@ func NewBareCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) *Ctx {
 	in.layers = ly    // cycle break
 	in.dropdowns = dd // cycle break
 	fc.fields = fl    // cycle break
+	fc.layers = ly    // cycle break
+	ly.focus = fc     // cycle break
 	return &Ctx{Ren: ren, Frame: fr, Scale: sc, Window: wn, Fonts: fo, Draw: dr, Text: tx, Input: in, Layers: ly, Focus: fc, Tips: tp, Fields: fl, Dropdowns: dd, Widgets: wg}
 }

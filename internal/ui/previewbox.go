@@ -18,6 +18,7 @@ const (
 )
 
 var (
+	previewLayerID       = uikit.ID(previewLayerName)
 	previewPopupButtonID = uikit.ID("previewBox.drawSpritePreview/drawPopupButton")
 	previewZoomMinusID   = uikit.ID("previewBox.drawPreviewZoom/minus")
 	previewZoomPlusID    = uikit.ID("previewBox.drawPreviewZoom/plus")
@@ -101,6 +102,20 @@ func (p *previewBox) assignSource(src spriteSource, caption string) {
 func (p *previewBox) setSource(src spriteSource, caption string) {
 	p.assignSource(src, caption)
 	p.view.show(p.env(), src, true)
+	p.openSpritePreview()
+}
+
+func (p *previewBox) openSpritePreviewIn(c *uikit.Ctx) {
+	if p.previewBase == "" || c == nil {
+		return
+	}
+	c.Layers.Open(previewLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: p.previewIsPinned()})
+}
+
+func (p *previewBox) openSpritePreview() {
+	if p.owner != nil {
+		p.openSpritePreviewIn(p.owner.ctx)
+	}
 }
 
 // showHoverSource activates a temporary hover preview on a source.
@@ -117,6 +132,7 @@ func (p *previewBox) showOverlaySource(src spriteSource, caption string) {
 	p.overlayPreviewBase = src.base
 	p.view.show(p.env(), src, false)
 	p.view.restartAnimation()
+	p.openSpritePreview()
 }
 
 // previewedEmoteName returns the name previewEmote cached for the current previewBase, or "" after another setter.
@@ -207,11 +223,19 @@ func (p *previewBox) previewIsPinned() bool {
 // pinPreview makes the preview stay open: pinned, no longer temporary.
 func (p *previewBox) pinPreview() {
 	p.previewPinned, p.previewTemp = true, false
+	if p.owner != nil && p.owner.ctx != nil {
+		p.owner.ctx.Layers.Close(previewLayerID)
+	}
+	p.openSpritePreview()
 }
 
 // unpinPreview releases the pin and puts the box back on temporary hover behavior.
 func (p *previewBox) unpinPreview() {
 	p.previewPinned, p.previewTemp = false, true
+	if p.owner != nil && p.owner.ctx != nil {
+		p.owner.ctx.Layers.Close(previewLayerID)
+	}
+	p.openSpritePreview()
 }
 
 // togglePreviewPin flips both flag and preference; clearing the flag alone would leave a pref-pinned box up.
@@ -259,10 +283,9 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		return
 	}
 	overBox := false
-	if p.previewFrameRect.W > 0 && p.previewFrameRect.H > 0 {
-		c.Layers.Push(uikit.LayerFloating, uikit.ID(previewLayerName), p.previewFrameRect)
+	if p.previewFrameRect.W > 0 && p.previewFrameRect.H > 0 && c.Layers.Begin(previewLayerID, p.previewFrameRect) {
 		overBox = c.Input.Hovering(p.previewFrameRect)
-		c.Layers.Pop()
+		c.Layers.End()
 	}
 	// The trigger id goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
 	trigger, armed := c.Tips.HoverPreviewTrigger()
@@ -288,6 +311,9 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 
 // closeSpritePreview tears down the hover-preview box and resets its travel state.
 func (p *previewBox) closeSpritePreview() {
+	if p.owner != nil && p.owner.ctx != nil {
+		p.owner.ctx.Layers.Close(previewLayerID)
+	}
 	p.previewBase = ""
 	p.previewEntered = false
 	p.previewPinned = false
@@ -318,6 +344,7 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	c := a.ctx
 	mx, my := c.Input.Mouse()
 	if p.previewInOwnWindow() && a.drawnPopup == nil { // its own window draws it (popupwindow.go)
+		c.Layers.Close(previewLayerID)
 		p.previewOutName, p.previewFrameRect = name, sdl.Rect{}
 		return
 	}
@@ -363,8 +390,10 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	dst := sdl.Rect{X: value.Clamp(baseX+p.previewOffX, pad, hiX), Y: value.Clamp(baseY+p.previewOffY, pad, hiY), W: pw, H: ph}
 	frame := sdl.Rect{X: dst.X - 4, Y: dst.Y - 4, W: dst.W + 8, H: dst.H + 8 + previewCaptionH}
 	p.previewFrameRect = frame // cached for handlePreviewInput (wheel zoom + drag + resize)
-	c.Layers.Push(uikit.LayerFloating, uikit.ID(previewLayerName), frame)
-	defer c.Layers.Pop()
+	if !c.Layers.Begin(previewLayerID, frame) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(frame, uikit.ColPanel)
 	c.Draw.Border(frame, uikit.ColAccent)
 	if p.previewZoom > 1 {
@@ -431,12 +460,14 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	if box.W <= 0 || box.H <= 0 { // no preview drawn yet
 		return
 	}
-	c.Layers.Push(uikit.LayerFloating, uikit.ID(previewLayerName), box)
-	defer c.Layers.Pop()
-	if p.previewIsPinned() && !a.previewIsOut() && c.Layers.EscFor(uikit.ID(previewLayerName)) {
+	if _, closed := c.Layers.TakeClosed(previewLayerID); closed && p.previewIsPinned() && !a.previewIsOut() {
 		p.closeSpritePreview()
 		return
 	}
+	if !c.Layers.Begin(previewLayerID, box) {
+		return
+	}
+	defer c.Layers.End()
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
 	if c.Input.Pressable(previewPopupButtonID.With("b"), detachB, uikit.PressOpts{}).Clicked {

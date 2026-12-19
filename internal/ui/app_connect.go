@@ -177,7 +177,7 @@ func (a *App) finishTabReconnect(d *pendingDial, r dialResult) {
 	if behind == nil {
 		conn.SetKeepalive(sess.KeepalivePacket())
 	}
-	a.activeScreen().disconnectDlg = disconnectDialog{}
+	a.closeDisconnectDialog()
 	a.deliberateClose = false
 	a.ensureThemeForSession()
 	a.updatePresence()
@@ -386,9 +386,9 @@ func (a *App) disconnectToLobby() { a.disconnectActive(false) }
 
 func (a *App) disconnectActive(returnToPrevious bool) {
 	// A full teardown ends any frozen-courtroom dialog: it only makes sense while a session is drawn-but-dead, and a
-	// modal must not be stranded over the empty lobby. Invariant: disconnectDlg.open implies screen == Courtroom.
-	if a.activeScreen().disconnectDlg.open {
-		a.activeScreen().disconnectDlg = disconnectDialog{}
+	// modal must not be stranded over the empty lobby. Invariant: an open disconnect dialog implies screen == Courtroom.
+	if a.tabLayerOpen(disconnectDialogLayerID) {
+		a.closeDisconnectDialog()
 	}
 	a.autoDropConn = nil
 	if a.activeState().conn != nil {
@@ -430,7 +430,7 @@ func (a *App) disconnectActive(returnToPrevious bool) {
 		}
 	}
 	a.lobby.mark("") // Enter must not join a server nobody picked
-	a.activeScreen().bgPick.show = false
+	a.closeBgPicker()
 	// Drain in-flight fetches so stale payloads can't land later.
 	select {
 	case <-a.activeScreen().bgPick.res:

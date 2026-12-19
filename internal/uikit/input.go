@@ -150,10 +150,6 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 				in.mouseDown = true
 				in.downX, in.downY = in.mouseX, in.mouseY
 				in.notePress()
-				if in.dropdowns.ddOpen != NoWidget && in.dropdowns.ddHitID == in.dropdowns.ddOpen {
-					// An open list closes on an outside press without clicking the screen beneath it.
-					in.TakePressOutside(in.dropdowns.ddHitList)
-				}
 			case sdl.BUTTON_MIDDLE:
 				in.middleHeld = true // held = fast log-zoom modifier
 			}

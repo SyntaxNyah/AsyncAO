@@ -222,10 +222,10 @@ type App struct {
 	appState   *sessionState
 	passState  *sessionState
 	passScreen *tabScreen
+	passScope  uikit.Scope
 
 	// --- app-wide view state (one value across tabs: the local timer, key-bind caches, hotkey sheet, overlays and
 	// the settings helpers; the state-ownership table in internal/tabs/README.md lists them as app-wide) ---
-	showTimer            bool
 	timerEndAt           time.Time
 	timerPausedLeft      time.Duration
 	timerSetSec          int
@@ -236,9 +236,6 @@ type App struct {
 	timerLabelSecs       [courtroom.TimerCount]int
 	hkCache              []hkEntry
 	hkCapture            string
-	showHotkeys          bool
-	showJukebox          bool
-	showReset            bool
 	showPowerUser        bool
 	powerNukeArm         bool
 	partEditSlot         int
@@ -497,7 +494,6 @@ type App struct {
 	// updateNotes is updateNotesFor's notes as markdown blocks, which keep their height estimates between frames.
 	updateNotes    []uikit.MarkdownBlock
 	updateNotesFor *update.Release
-	updateShow     bool
 	updateScroll   int32
 	// Update apply flow: updateBusy while it runs, updateStaged once the new binary is in place, updateErr on failure.
 	updateApplyRes chan error
@@ -834,10 +830,9 @@ type App struct {
 	// layoutProfileCursor is the banner Profile chip's index into sorted saved-profile names; -1 = none applied this
 	// session. Names are read each draw, so a deleted or renamed profile can't strand it.
 	layoutProfileCursor int
-	// The bottom-right toolbox is the single show/hide and editor surface. toolboxPinned holds the flyout open; while
-	// pinned, toolboxPieces reveals the per-piece panel. The zero value is collapsed.
+	// The bottom-right toolbox is the single show/hide and editor surface. toolboxPinned holds the flyout open;
+	// the retained pieces layer reveals the per-piece panel. The zero value is collapsed.
 	toolboxPinned       bool
-	toolboxPieces       bool
 	toolboxPiecesScroll int32
 	// toolboxFilter is the pieces-panel text filter; toolboxFilterLower is recomputed only when it changes,
 	// so per-row matching allocates nothing.
@@ -856,14 +851,9 @@ type App struct {
 	// can neither paint it twice nor drop it. Reset by App.Frame; a frame with no courtroom pass uses the
 	// over-everything site.
 	tabStripPaint tabStripPaintDecision
-	// App-wide menu bar. menuOpen and menuSub are the title and label of the open menu and submenu: strings, so the
-	// zero App is closed and reordering the model can't change which pane is up. menuBar is computed by menuBarFrame
-	// above the screen dispatch and replayed by drawMenuBar after the screens.
-	menuOpen      string
-	menuSub       string
-	menuBar       menuBarFrameState
-	menuPaneLayer uikit.WidgetID
-	menuSubLayer  uikit.WidgetID
+	// App-wide menu bar. menuBar is computed by menuBarFrame above the screen dispatch and replayed by drawMenuBar
+	// after the screens; the retained layers own which panes are open.
+	menuBar menuBarFrameState
 	// editorBannerPainted says a layout editor's banner reached the screen this frame; reset by App.Frame,
 	// read once by drawMenuBar (noteEditorBanner explains why armed flags don't suffice).
 	editorBannerPainted bool
@@ -886,9 +876,7 @@ type App struct {
 	// themeAppliedName is the last theme that landed, so per-server bindings only load when something changes.
 	themeAppliedName string
 
-	// showWidgets opens the Extras box: every AsyncAO feature an AO2 theme has no button for. themedHintShown limits
-	// the hint pointing players at it to once, since legacy themes carry no AsyncAO element keys.
-	showWidgets     bool
+	// themedHintShown limits the Extras hint to once, since legacy themes carry no AsyncAO element keys.
 	themedHintShown bool
 	// Floating Extras box: extrasPlaced false means centered until first dragged or seeded.
 	// Position and size persist via slotExtras (seedExtrasFromSlot, persistExtrasSlot).
@@ -926,10 +914,11 @@ type App struct {
 	clicksGoThrough bool
 	// The popups that can have one too (popupwindow.go). floatIsOut tells which floating panels are out of the main
 	// window; drawnPopup is the one drawn right now, and drawnFloat the floating panel.
-	popups     [popupCount]popupWindow
-	floatIsOut [floatLayerCount]bool
-	drawnPopup *popupWindow
-	drawnFloat floatLayer
+	popups              [popupCount]popupWindow
+	floatIsOut          [floatLayerCount]bool
+	floatLayersRestored bool
+	drawnPopup          *popupWindow
+	drawnFloat          floatLayer
 	// popupCanvas is what popups are drawn on, at least as large as the largest one open; popupPixels is for the copy.
 	popupCanvas                *sdl.Texture
 	popupCanvasW, popupCanvasH int32
@@ -943,9 +932,7 @@ type App struct {
 	makerExportName   string
 	makerExportPackOK bool
 
-	// showQuitConfirm means the "Quit AsyncAO?" dialog is up; skipped when QuitConfirmSkip is set.
-	showQuitConfirm bool
-	msgIconAsk      map[string]time.Time // paced char-icon demands for the messaging surfaces (bounded)
+	msgIconAsk map[string]time.Time // paced char-icon demands for the messaging surfaces (bounded)
 	// Remote-speaker char.ini metadata: URL-keyed, bounded cache plus async results. Per-server by key structure.
 	charMetaCache map[string]charMeta
 	charMetaRes   chan charMetaFetch
@@ -999,7 +986,6 @@ type App struct {
 	// overlayIconSize is `effects_icon_size` (courtroom.cpp:979). Zero means the strip is sized from the row height.
 	overlayIconSize [2]int
 	// Command palette (Ctrl+Space).
-	paletteOpen  bool
 	paletteQuery string
 	paletteSel   int
 	// hkPrevDown is the hotkey sheet's own press edge: it draws over every screen, outside the courtroom box pass.

@@ -53,7 +53,7 @@ func (a *App) openCommandForm(name string, form int) {
 
 func (a *App) drawCommandLookup(w, h int32) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
-	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget {
+	if c.Input.Esc() && c.Dropdowns.Open() == uikit.NoWidget {
 		a.leaveCommandLookup()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())

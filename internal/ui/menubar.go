@@ -98,7 +98,7 @@ const (
 )
 
 // menuItem is one row of a menu. checked, enabled and act take arg so table entries stay non-capturing functions.
-// label is also the key menuSub remembers a submenu by. A nil checked is never checked, a nil enabled is always
+// label is also the key the retained submenu layer uses. A nil checked is never checked, a nil enabled is always
 // enabled, a nil act is inert; act fires on click, then the menu closes.
 type menuItem struct {
 	kind     menuItemKind
@@ -120,8 +120,8 @@ type menu struct {
 // removed, so a menu's shape doesn't change under the cursor.
 var menuBarMenus = []menu{
 	{menuServersTitle, menuServersItems},
-	{"View", menuViewItems},
-	{"Window", menuWindowItems},
+	{menuViewTitle, menuViewItems},
+	{menuWindowTitle, menuWindowItems},
 	{menuExtrasTitle, menuExtrasItems},
 	{menuHelpTitle, menuHelpItems},
 }
@@ -129,6 +129,8 @@ var menuBarMenus = []menu{
 const (
 	// Named because code outside the table looks these panes up, and the open pane is remembered by title.
 	menuServersTitle = "Servers"
+	menuViewTitle    = "View"
+	menuWindowTitle  = "Window"
 	menuExtrasTitle  = "Extras"
 	menuHelpTitle    = "Help"
 )
@@ -201,7 +203,7 @@ var menuHelpItems = []menuItem{
 }
 
 const (
-	// menuThemeFitLabel is the submenu row's label and also the key menuSub remembers the open child by.
+	// menuThemeFitLabel is the submenu row's label and also the key its retained layer uses.
 	menuThemeFitLabel = "Theme fit"
 	// helpTabGlossary / helpTabPrivacy are openHelp's section indexes, positions in helpSectionNames (help.go).
 	helpTabGlossary = 0
@@ -293,33 +295,33 @@ func menuInCourtroom(a *App, _ int) bool { return a.screen == ScreenCourtroom }
 func menuActEditLayout(a *App, _ int)   { a.compactEditLayout() }
 func menuActHideUIPieces(a *App, _ int) { a.compactHideUI() }
 
-func menuToolboxPiecesOpen(a *App, _ int) bool { return a.toolboxPinned && a.toolboxPieces }
+func menuToolboxPiecesOpen(a *App, _ int) bool {
+	return a.toolboxPinned && a.ctx.Layers.IsOpen(toolboxPiecesLayerID)
+}
 
 // Package-level funcs, never method values: a method value in the menu table allocates a closure, and the themed frame
 // must not allocate.
-func menuExtrasBoxOpen(a *App, _ int) bool { return a.showWidgets }
-func menuToggleExtrasBox(a *App, _ int)    { a.showWidgets = !a.showWidgets }
+func menuExtrasBoxOpen(a *App, _ int) bool { return a.floatPanelOpen(floatID{layer: floatExtras}) }
+func menuToggleExtrasBox(a *App, _ int)    { a.toggleFloatPanel(floatExtras) }
 
 func menuActJukebox(a *App, _ int) { a.openJukebox() }
 
 func menuActWardrobe(a *App, _ int) { a.openWardrobe() }
 
-func menuSpriteStyleOpen(a *App, _ int) bool { return a.activeScreen().showStyleBox }
+func menuSpriteStyleOpen(a *App, _ int) bool { return a.floatPanelOpen(floatID{layer: floatStyle}) }
 func menuToggleSpriteStyle(a *App, _ int)    { a.openSpriteStyle() }
 
 // Text FX has no AO2 design key, so this menu is the only place a themed player reaches it.
-func menuFxPickerOpen(a *App, _ int) bool { return a.activeScreen().showFxPicker }
-func menuToggleFxPicker(a *App, _ int) {
-	a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
-}
+func menuFxPickerOpen(a *App, _ int) bool { return a.floatPanelOpen(floatID{layer: floatFxPicker}) }
+func menuToggleFxPicker(a *App, _ int)    { a.toggleFloatPanel(floatFxPicker) }
 
 // Mod and CM rows grey out rather than hide, so the row still says the command exists until the server grants it.
 func menuAmIMod(a *App, _ int) bool      { return a.amIMod() }
-func menuModDashOpen(a *App, _ int) bool { return a.activeScreen().showModDash }
+func menuModDashOpen(a *App, _ int) bool { return a.floatPanelOpen(floatID{layer: floatModDash}) }
 func menuActModDash(a *App, _ int)       { a.toggleModDash() }
 
 func menuAmICM(a *App, _ int) bool       { return a.activeState().amICMNow }
-func menuCMPanelOpen(a *App, _ int) bool { return a.activeScreen().showCMPanel }
+func menuCMPanelOpen(a *App, _ int) bool { return a.floatPanelOpen(floatID{layer: floatCM}) }
 func menuActCMPanel(a *App, _ int)       { a.toggleCMPanel() }
 
 func menuHasCommandList(a *App, _ int) bool { return a.hasCommandList() }
@@ -362,9 +364,8 @@ func menuOpenServerHelp(a *App, _ int) { a.menuGoto(ScreenServerHelp) }
 
 // menuToggleHotkeys mirrors App.Frame's F1 arm, including dropping the cached rows.
 func menuToggleHotkeys(a *App, _ int) {
-	if a.showHotkeys {
-		a.showHotkeys = false
-		a.hkCache = nil
+	if a.ctx.Layers.IsOpen(hotkeyLayerID) {
+		a.closeHotkeyCheatSheet()
 		return
 	}
 	a.openHotkeyCheatSheet()
@@ -461,46 +462,83 @@ func (a *App) menuBarHeight() int32 {
 	return menuBarH
 }
 
-func (a *App) menuBarOpen() bool { return menuBarIndexOf(a.menuOpen) >= 0 }
+var menuBarPaneLayerIDs = [...]uikit.WidgetID{
+	uikit.ID("App.menuBarInput").With(menuServersTitle).With("pane"),
+	uikit.ID("App.menuBarInput").With(menuViewTitle).With("pane"),
+	uikit.ID("App.menuBarInput").With(menuWindowTitle).With("pane"),
+	uikit.ID("App.menuBarInput").With(menuExtrasTitle).With("pane"),
+	uikit.ID("App.menuBarInput").With(menuHelpTitle).With("pane"),
+}
 
-// closeMenuBar shuts the pane and any submenu.
+var menuBarSubLayerIDs = [...]uikit.WidgetID{
+	uikit.ID("App.menuBarInput").With(menuViewTitle).With("submenu").With(menuThemeFitLabel),
+}
+
+func menuPaneLayerID(mi int) uikit.WidgetID { return menuBarPaneLayerIDs[mi] }
+
+func menuSubLayerID(mi, si int) uikit.WidgetID {
+	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[mi].title)
+	return menuID.With("submenu").With(menuBarMenus[mi].items[si].label)
+}
+
+func (a *App) openMenuIndex() int {
+	for i := range menuBarMenus {
+		if a.ctx.Layers.IsOpen(menuPaneLayerID(i)) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *App) openSubIndex(mi int) int {
+	if mi < 0 {
+		return -1
+	}
+	for i, item := range menuBarMenus[mi].items {
+		if item.kind == menuItemSubmenu && a.ctx.Layers.IsOpen(menuSubLayerID(mi, i)) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *App) menuBarOpen() bool { return a.openMenuIndex() >= 0 }
+
+func (a *App) openMenuBar(mi int) {
+	a.closeMenuBar()
+	a.ctx.Layers.Open(menuPaneLayerID(mi), uikit.LayerPopover, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) openMenuSub(mi, si int) {
+	for i, item := range menuBarMenus[mi].items {
+		if item.kind == menuItemSubmenu && i != si {
+			a.ctx.Layers.Close(menuSubLayerID(mi, i))
+		}
+	}
+	a.ctx.Layers.Open(menuSubLayerID(mi, si), uikit.LayerPopover, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeMenuSubs(mi int) {
+	for i, item := range menuBarMenus[mi].items {
+		if item.kind == menuItemSubmenu {
+			a.ctx.Layers.Close(menuSubLayerID(mi, i))
+		}
+	}
+}
+
+// closeMenuBar shuts every pane and submenu.
 func (a *App) closeMenuBar() {
-	a.ctx.Layers.Retire(a.menuPaneLayer)
-	a.ctx.Layers.Retire(a.menuSubLayer)
-	a.menuPaneLayer, a.menuSubLayer = uikit.NoWidget, uikit.NoWidget
-	a.menuOpen, a.menuSub = "", ""
+	for _, id := range menuBarSubLayerIDs {
+		a.ctx.Layers.Close(id)
+	}
+	for _, id := range menuBarPaneLayerIDs {
+		a.ctx.Layers.Close(id)
+	}
 }
 
 // menuBarSuppressed reports when a full-window modal makes the strip inert though it paints.
 func (a *App) menuBarSuppressed() bool {
 	return a.ctx.Layers.ModalOpen()
-}
-
-// menuBarIndexOf maps a stored menu title to its index, or -1. Stored by title so the &App{} zero value is closed and
-// reordering the model can't reinterpret the open pane.
-func menuBarIndexOf(title string) int {
-	if title == "" {
-		return -1
-	}
-	for i := range menuBarMenus {
-		if menuBarMenus[i].title == title {
-			return i
-		}
-	}
-	return -1
-}
-
-// menuItemIndexOf maps a stored item label to its row index, or -1, for the same reasons as menuBarIndexOf.
-func menuItemIndexOf(items []menuItem, label string) int {
-	if label == "" {
-		return -1
-	}
-	for i := range items {
-		if items[i].label == label {
-			return i
-		}
-	}
-	return -1
 }
 
 // menuItemEnabled resolves a row's enabled predicate; separators are never enabled.
@@ -652,7 +690,7 @@ func (a *App) menuBarFrame(w, h int32) {
 	a.menuBar = newMenuBarFrameState()
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
-		c.Layers.Retire(menuBarStripLayerID)
+		c.Layers.Close(menuBarStripLayerID)
 		a.menuBarStandDown(w)
 		return
 	}
@@ -663,40 +701,42 @@ func (a *App) menuBarFrame(w, h int32) {
 		a.closeMenuBar()
 	}
 	a.menuBar.live = !c.Layers.ModalOpen()
+	if a.menuBar.live {
+		c.Layers.Open(menuBarStripLayerID, uikit.LayerFloating, uikit.CloseOpts{})
+	} else {
+		c.Layers.Close(menuBarStripLayerID)
+	}
 	if a.menuBar.live && !a.menuBar.inert {
 		a.menuBarInput(w, h)
 	}
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
-		c.Layers.Retire(menuBarStripLayerID)
+		c.Layers.Close(menuBarStripLayerID)
 		a.menuBar = newMenuBarFrameState()
 		a.menuBarStandDown(w)
 		return
 	}
-	if a.menuBar.live {
-		c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
-		c.Layers.Pop()
+	if a.menuBar.live && c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+		c.Layers.End()
 	}
-	if mi := menuBarIndexOf(a.menuOpen); mi >= 0 {
+	for i := range menuBarMenus {
+		if _, closed := c.Layers.TakeClosed(menuPaneLayerID(i)); closed {
+			a.closeMenuBar()
+		}
+	}
+	if mi := a.openMenuIndex(); mi >= 0 {
 		items := menuBarMenus[mi].items
 		a.menuBar.open = mi
 		a.menuBar.pane = a.menuPaneRect(mi, w, h)
-		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[mi].title)
-		a.menuPaneLayer, a.menuSubLayer = menuID.With("pane"), uikit.NoWidget
-		if a.menuBar.live {
-			c.Layers.Push(uikit.LayerPopover, a.menuPaneLayer, a.menuBar.pane)
-			c.Layers.Pop()
+		if a.menuBar.live && c.Layers.Begin(menuPaneLayerID(mi), a.menuBar.pane) {
+			c.Layers.End()
 		}
-		if si := menuItemIndexOf(items, a.menuSub); si >= 0 && items[si].kind == menuItemSubmenu {
+		if si := a.openSubIndex(mi); si >= 0 {
 			a.menuBar.subRow = si
 			a.menuBar.sub = a.menuSubRect(a.menuBar.pane, items, si, w, h)
-			a.menuSubLayer = menuID.With("submenu").With(items[si].label)
-			if a.menuBar.live {
-				c.Layers.Push(uikit.LayerPopover, a.menuSubLayer, a.menuBar.sub)
-				c.Layers.Pop()
+			if a.menuBar.live && c.Layers.Begin(menuSubLayerID(mi, si), a.menuBar.sub) {
+				c.Layers.End()
 			}
-		} else {
-			a.menuSub = ""
 		}
 	}
 }
@@ -714,21 +754,12 @@ func (a *App) menuBarStandDown(w int32) {
 // menuBarInput resolves the bar's own interaction through the same layers the panes paint in.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
-	c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
-	defer c.Layers.Pop()
-	title := a.menuBarTitleAt()
-	open := menuBarIndexOf(a.menuOpen)
-	if open >= 0 {
-		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
-		paneID := menuID.With("pane")
-		c.Layers.Push(uikit.LayerPopover, paneID, a.menuPaneRect(open, w, h))
-		if c.Layers.EscFor(paneID) {
-			a.closeMenuBar()
-			c.Layers.Pop()
-			return
-		}
-		c.Layers.Pop()
+	if !c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+		return
 	}
+	defer c.Layers.End()
+	title := a.menuBarTitleAt()
+	open := a.openMenuIndex()
 
 	titleClicked := -1
 	for i := range menuBarMenus {
@@ -743,24 +774,25 @@ func (a *App) menuBarInput(w, h int32) {
 		if open == title {
 			a.closeMenuBar()
 		} else {
-			a.menuOpen, a.menuSub = menuBarMenus[title].title, ""
+			a.openMenuBar(title)
 		}
 		c.Input.TakeClick()
 	case title >= 0 && open >= 0 && title != open:
 		// Once a pane is open, sliding across the strip moves it with the cursor.
-		a.menuOpen, a.menuSub = menuBarMenus[title].title, ""
+		a.openMenuBar(title)
 	}
 
-	open = menuBarIndexOf(a.menuOpen)
+	open = a.openMenuIndex()
 	if open < 0 {
-		// A click that missed the strip is not ours.
 		return
 	}
 	items := menuBarMenus[open].items
 	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
 	pane := a.menuPaneRect(open, w, h)
-	paneID := menuID.With("pane")
-	c.Layers.Push(uikit.LayerPopover, paneID, pane)
+	paneID := menuPaneLayerID(open)
+	if !c.Layers.Begin(paneID, pane) {
+		return
+	}
 	row := a.menuPaneRowAt(pane, items)
 	rightPane := c.Input.RightClicked() && c.Input.Hovering(pane)
 
@@ -768,43 +800,42 @@ func (a *App) menuBarInput(w, h int32) {
 	// changes nothing, for travel into the submenu.
 	if row >= 0 {
 		if items[row].kind == menuItemSubmenu {
-			a.menuSub = items[row].label
+			a.openMenuSub(open, row)
 		} else {
-			a.menuSub = ""
+			a.closeMenuSubs(open)
 		}
 	}
 
-	sub := menuItemIndexOf(items, a.menuSub)
+	sub := a.openSubIndex(open)
 	var subPane sdl.Rect
-	if sub >= 0 && items[sub].kind == menuItemSubmenu {
+	if sub >= 0 {
 		subPane = a.menuSubRect(pane, items, sub, w, h)
-	} else {
-		sub = -1
 	}
 
 	// The child paints above its parent, so its rows and background ask for the press first.
 	subClicked, subRow := -1, -1
 	rightSub := false
 	if sub >= 0 {
-		subID := menuID.With("submenu").With(items[sub].label)
-		c.Layers.Push(uikit.LayerPopover, subID, subPane)
-		subRow = a.menuPaneRowAt(subPane, items[sub].sub)
-		rightSub = c.Input.RightClicked() && c.Input.Hovering(subPane)
-		for i := range items[sub].sub {
-			it := &items[sub].sub[i]
-			if it.kind == menuItemSeparator {
-				continue
+		subID := menuSubLayerID(open, sub)
+		if c.Layers.Begin(subID, subPane) {
+			subRow = a.menuPaneRowAt(subPane, items[sub].sub)
+			rightSub = c.Input.RightClicked() && c.Input.Hovering(subPane)
+			for i := range items[sub].sub {
+				it := &items[sub].sub[i]
+				if it.kind == menuItemSeparator {
+					continue
+				}
+				r := menuPaneRowRect(subPane, items[sub].sub, i)
+				if !menuPaneRowFits(subPane, r) {
+					break
+				}
+				if c.Input.Pressable(subID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
+					subClicked = i
+				}
 			}
-			r := menuPaneRowRect(subPane, items[sub].sub, i)
-			if !menuPaneRowFits(subPane, r) {
-				break
-			}
-			if c.Input.Pressable(subID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
-				subClicked = i
-			}
+			c.Input.Pressable(subID.With("panel"), subPane, uikit.PressOpts{})
+			c.Layers.End()
 		}
-		c.Input.Pressable(subID.With("panel"), subPane, uikit.PressOpts{})
-		c.Layers.Pop()
 	}
 	rowClicked := -1
 	for i := range items {
@@ -821,7 +852,7 @@ func (a *App) menuBarInput(w, h int32) {
 		}
 	}
 	c.Input.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
-	c.Layers.Pop()
+	c.Layers.End()
 	rightStrip := c.Input.RightClicked() && c.Input.Hovering(a.menuBar.strip)
 	c.Input.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
 
@@ -854,15 +885,6 @@ func (a *App) menuBarInput(w, h int32) {
 		}
 		c.Input.TakeRightClick()
 	}
-
-	// A press outside every painted menu surface closes the bar and belongs to no widget underneath.
-	downX, downY := c.Input.PressPos()
-	outside := !uikit.PointIn(downX, downY, a.menuBar.strip) && !uikit.PointIn(downX, downY, pane) &&
-		(sub < 0 || !uikit.PointIn(downX, downY, subPane))
-	if outside && c.Input.TakePressOutside(a.menuBar.strip) {
-		a.closeMenuBar()
-		c.Input.TakeClick()
-	}
 }
 
 // fireMenuItem runs one row: disabled and separator rows do nothing, a submenu opens its child, anything else fires and
@@ -872,8 +894,7 @@ func (a *App) fireMenuItem(it *menuItem) {
 		return
 	}
 	if it.kind == menuItemSubmenu {
-		a.menuSub = it.label
-		return
+		return // menuBarInput opens the child from its row hover
 	}
 	if it.act != nil {
 		it.act(a, it.arg)
@@ -888,8 +909,9 @@ func (a *App) drawMenuBar(w, _ int32) {
 		return
 	}
 	c := a.ctx
-	c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
-	defer c.Layers.Pop()
+	if c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+		defer c.Layers.End()
+	}
 	col := menuBarColors()
 	c.Draw.Fill(a.menuBar.strip, col.bg)
 	c.Draw.Fill(sdl.Rect{X: 0, Y: menuBarH - menuBarHairlineH, W: w, H: menuBarHairlineH}, col.hi)
@@ -913,17 +935,19 @@ func (a *App) drawMenuPanes() {
 	}
 	col := menuBarColors()
 	items := menuBarMenus[a.menuBar.open].items
-	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[a.menuBar.open].title)
 	c := a.ctx
-	c.Layers.Push(uikit.LayerPopover, menuID.With("pane"), a.menuBar.pane)
+	mi := a.menuBar.open
+	if !c.Layers.Begin(menuPaneLayerID(mi), a.menuBar.pane) {
+		return
+	}
 	a.drawMenuPane(a.menuBar.pane, items, col)
 	if a.menuBar.subRow >= 0 {
-		subID := menuID.With("submenu").With(items[a.menuBar.subRow].label)
-		c.Layers.Push(uikit.LayerPopover, subID, a.menuBar.sub)
-		a.drawMenuPane(a.menuBar.sub, items[a.menuBar.subRow].sub, col)
-		c.Layers.Pop()
+		if c.Layers.Begin(menuSubLayerID(mi, a.menuBar.subRow), a.menuBar.sub) {
+			a.drawMenuPane(a.menuBar.sub, items[a.menuBar.subRow].sub, col)
+			c.Layers.End()
+		}
 	}
-	c.Layers.Pop()
+	c.Layers.End()
 }
 
 // menuBarHot is the hover rule for titles and rows. It reads phase 1's state: highlighting under a cursor whose click
@@ -966,7 +990,7 @@ func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 		}
 		// Keep an open submenu's parent lit while the cursor is in the child pane.
 		if (on && a.menuBarHot(row)) ||
-			(it.kind == menuItemSubmenu && a.menuSub == it.label) {
+			(it.kind == menuItemSubmenu && a.menuBar.open >= 0 && a.menuBar.subRow == i && c.Layers.IsOpen(menuSubLayerID(a.menuBar.open, i))) {
 			c.Draw.Fill(row, col.hi)
 		}
 		if it.kind == menuItemCheck && it.checked != nil && it.checked(a, it.arg) {

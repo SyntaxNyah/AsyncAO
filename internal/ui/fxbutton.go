@@ -47,7 +47,7 @@ func (a *App) fxButton(id uikit.WidgetID, r sdl.Rect) {
 	}
 	a.activeScreen().fxBtnRect = r
 	if c.Widgets.ButtonCol(id.With("button"), r, label, uikit.ColPanel, uikit.ColPanelHi, border, txt) {
-		a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
+		a.toggleFloatPanel(floatFxPicker)
 	}
 	tip := "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline."
 	if note := a.styleTravelNote(); note != "" {
@@ -162,7 +162,7 @@ func (a *App) drawFxPicker(w, h int32) {
 			c.Draw.Fill(row, uikit.ColPanelHi)
 			if press.Clicked {
 				a.draftRef().ICEffect = e
-				a.activeScreen().showFxPicker = false
+				a.closeFloatPanel(floatFxPicker)
 			}
 		}
 		name, col := "Off", uikit.ColTextDim
@@ -187,7 +187,7 @@ func (a *App) drawFxPicker(w, h int32) {
 			c.Draw.Fill(row, uikit.ColPanelHi)
 			if press.Clicked {
 				a.insertICInline(b.code)
-				a.activeScreen().showFxPicker = false
+				a.closeFloatPanel(floatFxPicker)
 			}
 		}
 		c.Text.Label(row.X+4, y+3, b.label, uikit.ColText)

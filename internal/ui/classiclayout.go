@@ -42,9 +42,9 @@ const (
 	// slotToolbox is the compact toolbox's saved position. Move-only: the strip sizes itself from its fixed chip count.
 	// The themed courtroom's parallel key is "asyncao_toolbox".
 	slotToolbox = "toolbox"
-	// slotMessages is the Group Chat / DMs panel's saved geometry only; visibility stays the showMessages toggle.
+	// slotMessages is the Group Chat / DMs panel's saved geometry only; visibility stays in its retained layer.
 	slotMessages = "panel:messages"
-	// The other floatWin panels save geometry the same way, via panelSlotTable; open state stays their own flag.
+	// The other floatWin panels save geometry the same way, via panelSlotTable; open state stays in their retained layers.
 	// msgWin keeps its slotMessages key for backward compatibility.
 	slotPanelPair    = "panel:pair"    // pairWin (Pairing)
 	slotPanelMod     = "panel:mod"     // modWin (Mod dashboard)
@@ -359,6 +359,8 @@ func classicHandles(r sdl.Rect) [handleCount]sdl.Rect {
 func (a *App) startClassicEdit() {
 	a.ensureClassicOv()
 	a.classicEdit = true
+	a.ctx.Layers.Open(classicEditLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+	a.ctx.Layers.Open(compactToolboxLayerID, uikit.LayerFloating, uikit.CloseOpts{})
 	// The compact toolbox stays up in edit mode, drawn post-courtroom inside the editor's layer.
 	a.closeEditorBlockingOverlays() // table-driven, shared with startLayoutEdit (layoutedit.go)
 	a.classicTgt = noTarget()
@@ -378,6 +380,8 @@ func (a *App) startClassicEdit() {
 // stopClassicEdit disarms the editor.
 func (a *App) stopClassicEdit() {
 	a.classicEdit = false
+	a.ctx.Layers.Close(classicEditLayerID)
+	a.ctx.Layers.Close(compactToolboxLayerID)
 	a.classicTgt = noTarget()
 	a.classicEditDrag = 0
 	a.classicEditEdges = 0
@@ -388,9 +392,8 @@ var classicEditLayerID = uikit.ID("App.classicEditor/layer")
 
 // classicEditFence publishes the editor's window layer before the courtroom's widgets draw.
 func (a *App) classicEditFence(w, h int32) {
-	if a.classicEdit {
-		a.ctx.Layers.Push(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
-		a.ctx.Layers.Pop()
+	if a.classicEdit && a.ctx.Layers.Begin(classicEditLayerID, sdl.Rect{W: w, H: h}) {
+		a.ctx.Layers.End()
 	}
 }
 
@@ -426,6 +429,11 @@ func (a *App) clearClassicSlot(name string) {
 	}
 	if a.classicAnchor != nil {
 		delete(a.classicAnchor, name)
+	}
+	for i := range tornTabTable {
+		if tornTabTable[i].key == name {
+			a.closeFloatWindow(floatID{layer: floatTornTab, item: i})
+		}
 	}
 	if a.classicRot != nil {
 		delete(a.classicRot, name) // rotation dies with the override (A4), like the pin
@@ -485,8 +493,14 @@ func (a *App) classicEditRedo() {
 // drawClassicEditor paints the overlay and owns input. Called last from drawCourtroom, after every slotRect this frame.
 func (a *App) drawClassicEditor(w, h int32) {
 	c := a.ctx
-	c.Layers.Push(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
+	if _, closed := c.Layers.TakeClosed(classicEditLayerID); closed {
+		a.stopClassicEdit()
+		return
+	}
+	if !c.Layers.Begin(classicEditLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	mx, my := c.Input.Mouse()
 	if w <= 0 || h <= 0 {
 		a.stopClassicEdit()
@@ -510,10 +524,6 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Input.Hotkey(), never c.Input.Key().
 
-	if c.Layers.EscFor(classicEditLayerID) {
-		a.stopClassicEdit()
-		return
-	}
 	doneClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
 	resetClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
 	snapClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked

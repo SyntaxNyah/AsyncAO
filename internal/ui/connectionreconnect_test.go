@@ -117,7 +117,7 @@ func TestConnectionStatusDrivesReconnectAndReplaysLoginOnce(t *testing.T) {
 	if a.activeState().conn == nil || len(a.tabs) != 1 || a.tabs[0].dead {
 		t.Fatal("a connection-driven disconnect must keep the tab alive while reconnecting")
 	}
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("the connection-driven reconnect path must not freeze under the disconnect dialog")
 	}
 	if label := a.tabChipLabel(0); !strings.HasSuffix(label, "(reconnecting)") {
@@ -325,7 +325,7 @@ func TestReconnectKeepsTheActiveRoomThroughTheHandshake(t *testing.T) {
 	if a.screen != ScreenCourtroom {
 		t.Fatalf("screen = %v, want the frozen courtroom (not character select)", a.screen)
 	}
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("an automatic reconnect must not open the disconnect dialog")
 	}
 }
@@ -450,7 +450,7 @@ func TestAutoReconnectClearsTheDropDialog(t *testing.T) {
 
 	a.onConnectionReconnected(conn)
 
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("the drop dialog must close once the auto-retry reconnected")
 	}
 	if len(a.tabs) != 1 || a.activeTab != 0 || a.activeState().conn != conn {

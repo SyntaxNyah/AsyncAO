@@ -19,7 +19,6 @@ import (
 
 // fontWarnDialog is the modal's state. The zero value is closed.
 type fontWarnDialog struct {
-	open bool
 	// theme is the theme this warning is about, so dismissing marks the right one even if another apply lands
 	// meanwhile.
 	theme string
@@ -32,6 +31,8 @@ type fontWarnDialog struct {
 	dir string
 }
 
+var fontWarnLayerID = uikit.ID("App.drawFontWarnDialog/layer")
+
 // maybeWarnMissingFonts opens the modal for a theme whose fonts did not resolve, unless already warned about. Called on
 // theme apply; never for a theme that resolved everything.
 func (a *App) maybeWarnMissingFonts(themeName string, families []string, body, dir string) bool {
@@ -43,8 +44,14 @@ func (a *App) maybeWarnMissingFonts(themeName string, families []string, body, d
 	}
 	// Marked shown at open, not at dismiss: a user who quits with the modal up has still seen it.
 	a.d.Prefs.MarkFontWarnShown(themeName)
-	a.fontWarnDlg = fontWarnDialog{open: true, theme: themeName, families: families, body: body, dir: dir}
+	a.fontWarnDlg = fontWarnDialog{theme: themeName, families: families, body: body, dir: dir}
+	a.ctx.Layers.Open(fontWarnLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 	return true
+}
+
+func (a *App) closeFontWarnDialog() {
+	a.ctx.Layers.Close(fontWarnLayerID)
+	a.fontWarnDlg = fontWarnDialog{}
 }
 
 // Modal geometry; taller than the disconnect box because the body is a paragraph plus a font list, both wrapped.
@@ -57,16 +64,14 @@ const (
 // reach the screen behind it.
 func (a *App) drawFontWarnDialog(w, h int32) {
 	c := a.ctx
-	if !a.fontWarnDlg.open {
+	if _, closed := c.Layers.TakeClosed(fontWarnLayerID); closed {
+		a.closeFontWarnDialog()
 		return
 	}
-	id := uikit.ID("App.drawFontWarnDialog/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.fontWarnDlg = fontWarnDialog{}
+	if !c.Layers.Begin(fontWarnLayerID, sdl.Rect{W: w, H: h}) {
 		return
 	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	m := sdl.Rect{X: (w - fontWarnW) / 2, Y: (h - fontWarnH) / 2, W: fontWarnW, H: fontWarnH}
 	c.Draw.Fill(m, uikit.ColPanel)
@@ -93,13 +98,13 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 			a.openInFileManager(a.fontWarnDlg.dir)
 		}
 		if c.Widgets.Button(uikit.ID("App.drawFontWarnDialog/Reload theme"), sdl.Rect{X: m.X + pad + 178, Y: by, W: 140, H: btnH}, "Reload theme") {
-			a.fontWarnDlg = fontWarnDialog{}
+			a.closeFontWarnDialog()
 			a.applyThemeAsync()
 			return
 		}
 	}
 	if c.Widgets.Button(uikit.ID("App.drawFontWarnDialog/Got it"), sdl.Rect{X: m.X + fontWarnW - pad - 110, Y: by, W: 110, H: btnH}, "Got it") {
-		a.fontWarnDlg = fontWarnDialog{}
+		a.closeFontWarnDialog()
 	}
 }
 

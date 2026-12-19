@@ -237,7 +237,7 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 	c.Text.Heading(panel.X+pad, panel.Y+6, "Auto-login", uikit.ColText) // the server name moves into the body — a narrow panel would clip it off the title bar
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
 	if c.Widgets.Button(uikit.ID("App.drawLoginDialog/X"), closeB, "X") {
-		a.prompts().Hide()
+		a.closeFloatPanel(floatLogin)
 		return
 	}
 	a.floatWinDrag(&a.loginWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
@@ -268,15 +268,15 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 		user, pass, auto := p.Credentials()
 		a.d.Prefs.SetServerLogin(a.activeState().serverKey, user, pass, auto)
 		a.loginNow()
-		p.Hide()
+		a.closeFloatPanel(floatLogin)
 	}
 	if c.Widgets.Button(uikit.ID("App.drawLoginDialog/Save"), sdl.Rect{X: panel.X + pad + 140, Y: by, W: 90, H: btnH}, "Save") {
 		user, pass, auto := p.Credentials()
 		a.d.Prefs.SetServerLogin(a.activeState().serverKey, user, pass, auto)
-		p.Hide()
+		a.closeFloatPanel(floatLogin)
 	}
 	if c.Widgets.Button(uikit.ID("App.drawLoginDialog/Cancel"), sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: by, W: 90, H: btnH}, "Cancel") {
-		p.Hide()
+		a.closeFloatPanel(floatLogin)
 	}
 }
 
@@ -285,7 +285,7 @@ func (a *App) openLoginDialog() {
 	p := a.prompts()
 	info := a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey)
 	p.Load(info.LoginUser, info.LoginPass, info.AutoLogin)
-	p.Show()
+	a.openFloatPanel(floatLogin)
 }
 
 // macroLineSeparator splits the editor's one-field line entry; "|" is very rare in OOC commands.

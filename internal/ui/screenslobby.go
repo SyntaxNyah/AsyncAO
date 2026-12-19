@@ -41,10 +41,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	a.drawCharSelectBackdrop(w, h, csLay)
 	// Drain preview parses here, or the goroutine blocks on its result channel and the portrait stays empty.
 	a.pollPreviewEmotes()
-	if !g.themed {
-		a.ward.show = false // the Wardrobe is the screen itself here, not a window over it
-	}
-	if a.ward.show || !g.themed {
+	if a.ctx.Layers.IsOpen(wardrobeLayerID) || !g.themed {
 		a.drawWardrobePanel(w, h)
 		return
 	}

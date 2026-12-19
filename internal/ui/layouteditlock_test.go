@@ -25,13 +25,13 @@ var courtroomModalOpeners = []struct {
 	name string
 	open func(*App)
 }{
-	{"wardrobe", func(a *App) { a.ward.show = true }},
-	{"jukebox", func(a *App) { a.showJukebox = true }},
-	{"background picker", func(a *App) { a.activeScreen().bgPick.show = true }},
+	{"wardrobe", func(a *App) { a.openWardrobe() }},
+	{"jukebox", func(a *App) { a.openJukebox() }},
+	{"background picker", func(a *App) { a.openBgPicker() }},
 	// The timer, the login dialog and the pair popup left this table in #31 — they are
 	// non-blocking floatWin panels now, so they cannot end the pass and cannot strand
 	// an editor. What remains is the set that genuinely takes the screen.
-	{"SFX browser", func(a *App) { a.activeScreen().showSfxBrowser = true }},
+	{"SFX browser", func(a *App) { a.openSfxBrowser() }},
 }
 
 // TestEveryCourtroomModalCloseUndoesItsOpen pins the modal table's internal
@@ -109,7 +109,8 @@ func stageThemedEditorFixture(t *testing.T) (*App, int32, int32, func()) {
 	a.activeState().serverName = "first session"
 	a.tabs = []*courtTab{{state: a.activeState()}, {state: &sessionState{serverName: "second session"}}}
 	a.activeTab = 0
-	a.layoutEdit, a.layoutSnap = true, false
+	a.startLayoutEdit()
+	a.layoutSnap = false
 	return a, w, h, cleanup
 }
 
@@ -136,9 +137,9 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 		name string
 		open func(*App)
 	}{
-		{"jukebox", func(a *App) { a.showJukebox = true }},
-		{"background picker", func(a *App) { a.activeScreen().bgPick.show = true }},
-		{"SFX browser", func(a *App) { a.activeScreen().showSfxBrowser = true }},
+		{"jukebox", func(a *App) { a.openJukebox() }},
+		{"background picker", func(a *App) { a.openBgPicker() }},
+		{"SFX browser", func(a *App) { a.openSfxBrowser() }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, w, h, cleanup := stageThemedEditorFixture(t)
@@ -149,9 +150,9 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 			}
 
 			banner := sdl.Rect{W: w, H: layoutBannerH}
-			a.layoutEdit = false
+			a.stopLayoutEdit()
 			noEditor := passRegion(t, a, w, h, banner)
-			a.layoutEdit = true
+			a.startLayoutEdit()
 			if sameRegion(noEditor, passRegion(t, a, w, h, banner)) {
 				t.Error("the editor's banner never drew: the modal took the pass and the editor is stranded behind its own input fence")
 			}
@@ -236,23 +237,23 @@ func TestTabStripPaintSiteIsDecidedOncePerFrame(t *testing.T) {
 	}{
 		{
 			name:       "arm frame (menu bar: armed before the pass)",
-			beforePass: func(a *App) { a.layoutEdit = true },
+			beforePass: func(a *App) { a.startLayoutEdit() },
 			wantInPass: true,
 		},
 		{
 			name:       "arm frame (command palette: armed after the in-pass site)",
-			afterPass:  func(a *App) { a.layoutEdit = true },
+			afterPass:  func(a *App) { a.startLayoutEdit() },
 			wantInPass: false,
 		},
 		{
 			name:       "steady frame",
-			beforePass: func(a *App) { a.layoutEdit = true },
+			beforePass: func(a *App) { a.startLayoutEdit() },
 			wantInPass: true,
 		},
 		{
 			name: "dismiss frame (the theme went away mid-pass)",
 			beforePass: func(a *App) {
-				a.layoutEdit = true
+				a.startLayoutEdit()
 				a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false }) // drawCourtroom force-stops the themed editor
 			},
 			wantInPass: true,
@@ -265,7 +266,7 @@ func TestTabStripPaintSiteIsDecidedOncePerFrame(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a, w, h, cleanup := stageThemedEditorFixture(t)
 			defer cleanup()
-			a.layoutEdit = false // each case arms (or does not) for itself
+			a.stopLayoutEdit() // each case arms (or does not) for itself
 
 			inPass, overEverything := exactlyOneStripPaint(t, a, w, h, tc.beforePass, tc.afterPass)
 			if inPass != tc.wantInPass {
@@ -324,7 +325,8 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 				a := stageTabbarlessCourtroom(t, stripEditTheme)
 				a.ctx = ctx
 				a.uiScalePct = 100
-				a.layoutEdit, a.layoutSnap = true, false
+				a.startLayoutEdit()
+				a.layoutSnap = false
 				tc.apply(a)
 				a.themeLay.valid = false
 
@@ -401,7 +403,8 @@ func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 				a := stageTabbarlessCourtroom(t, stripEditTheme)
 				a.ctx = ctx
 				a.uiScalePct = 100
-				a.layoutEdit, a.layoutSnap = true, false
+				a.startLayoutEdit()
+				a.layoutSnap = false
 				tc.apply(a)
 				a.themeLay.valid = false
 
@@ -644,7 +647,8 @@ func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 			a := stageTabbarlessCourtroom(t, stripEditTheme)
 			a.ctx = ctx
 			a.uiScalePct = 100
-			a.layoutEdit, a.layoutSnap = true, true
+			a.startLayoutEdit()
+			a.layoutSnap = true
 			tc.apply(a)
 			a.themeLay.valid = false
 
@@ -722,7 +726,8 @@ func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 			a := stageTabbarlessCourtroom(t, stripEditTheme)
 			a.ctx = ctx
 			a.uiScalePct = 100
-			a.layoutEdit, a.layoutSnap = true, true
+			a.startLayoutEdit()
+			a.layoutSnap = true
 			tc.apply(a)
 			a.themeLay.valid = false
 

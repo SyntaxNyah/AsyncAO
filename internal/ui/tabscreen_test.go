@@ -196,33 +196,40 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 	a.activeTab = 0
 
 	s0 := a.activeScreen()
-	if s0.evidIdx != -1 || s0.showEvid || s0.showModDash || s0.showCMPanel || s0.showModcall ||
-		s0.showStyleBox || s0.showFxPicker || s0.showICColorWheel || s0.showEmojiPicker {
-		t.Fatalf("fresh screen defaults: evidIdx=%d showEvid=%v mod=%v/%v modcall=%v styles=%v/%v/%v emoji=%v",
-			s0.evidIdx, s0.showEvid, s0.showModDash, s0.showCMPanel, s0.showModcall,
-			s0.showStyleBox, s0.showFxPicker, s0.showICColorWheel, s0.showEmojiPicker)
+	if s0.evidIdx != -1 || s0.showEmojiPicker || a.floatPanelOpen(floatID{layer: floatEvidence}) ||
+		a.floatPanelOpen(floatID{layer: floatModDash}) || a.floatPanelOpen(floatID{layer: floatCM}) ||
+		a.floatPanelOpen(floatID{layer: floatModcall}) || a.floatPanelOpen(floatID{layer: floatStyle}) ||
+		a.floatPanelOpen(floatID{layer: floatFxPicker}) || a.floatPanelOpen(floatID{layer: floatColorWheel}) {
+		t.Fatal("fresh screen must start with every retained panel closed")
 	}
 	if s0.modAudit != nil || s0.modDashSelected != nil || s0.bulkBoxUIDs != nil || s0.evidServerNames != nil {
 		t.Fatalf("fresh screen must not allocate panel lists: %+v", s0)
 	}
-	s0.showEvid, s0.evidIdx, s0.evidEditing = true, testEvidIdx, true
+	a.activeState().sess = courtroom.NewOfflineSession()
+	s0.evidIdx, s0.evidEditing = testEvidIdx, true
 	s0.evidName, s0.evidDesc, s0.evidImage = testName, testDesc, testImage
 	s0.evidScroll, s0.evidDescScroll, s0.evidDescScrollIdx = testScroll, testScroll, testEvidIdx
-	s0.evidCtxMenu, s0.evidCtxX, s0.evidCtxY = true, testX, testY
+	s0.evidCtxX, s0.evidCtxY = testX, testY
+	a.openEvidenceContextMenu(testX, testY)
 	s0.evidInspectorDetached = true
 	s0.evidInspectorWin = floatWin{x: testX, y: testY, w: testW, placed: true}
+	a.openFloatPanel(floatEvidence)
 	s0.evidGridView, s0.evidIconSize = true, testIcon
 	s0.evidStream, s0.evidLocalOrigin = true, testOrigin
-	s0.evidServerPickerOpen, s0.evidServerBusy = true, true
+	a.openServerEvidencePicker()
+	s0.evidServerBusy = true
 	s0.evidServerNames, s0.evidServerLower = []string{testName}, []string{"knife"}
 	s0.evidServerSearch, s0.evidServerScroll = testSearch, testScroll
-	s0.evidDiscardConfirm, s0.evidDiscardTarget = true, testTargetIdx
+	a.openEvidenceDiscardConfirm(testTargetIdx)
 	s0.evidConflict, s0.evidIncoming = true, courtroom.EvidenceItem{Name: testName, Description: testDesc, Image: testImage}
-	s0.showModDash, s0.showCMPanel = true, true
-	s0.showModcall, s0.modReason = true, testReason
+	a.openFloatPanel(floatModDash)
+	a.openFloatPanel(floatCM)
+	a.openFloatPanel(floatModcall)
+	s0.modReason = testReason
 	s0.modDashTargetUID = testUID
 	s0.modDashScroll, s0.cmRosterScroll = testScroll, testScroll
-	s0.banBoxKind, s0.banBoxUID, s0.banBoxIPID, s0.banBoxName = 1, testUID, "ipid", testName
+	s0.banBoxUID, s0.banBoxIPID, s0.banBoxName = testUID, "ipid", testName
+	a.openBanBox(1)
 	s0.banBoxDur, s0.banBoxCustomDur, s0.banBoxReason = courtroom.Ban1Day, testCustomDur, testReason
 	s0.modDashShowAudit, s0.modAuditScroll = true, testScroll
 	s0.modAudit = []modAuditEntry{{action: testAuditAction}}
@@ -230,13 +237,16 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 	s0.modTemplatesEdit, s0.modDurEdit, s0.modDurInput = true, true, testDurInput
 	s0.favBoxX, s0.favBoxY, s0.favBoxPlaced = testX, testY, true
 	s0.favBoxDragging, s0.favBoxGrabDX, s0.favBoxGrabDY = true, testX, testY
-	s0.showStyleBox, s0.styleBoxX, s0.styleBoxY, s0.styleBoxPlaced = true, testX, testY, true
+	s0.styleBoxX, s0.styleBoxY, s0.styleBoxPlaced = testX, testY, true
+	a.openFloatPanel(floatStyle)
 	s0.styleBoxDragging, s0.styleBoxResizing, s0.styleBoxUserW = true, true, testW
 	s0.styleBoxScroll, s0.styleBoxGrabDX, s0.styleBoxGrabDY = testScroll, testX, testY
 	s0.stylePrevOff, s0.stylePrevBgKey, s0.stylePrevWarm = true, testBgKey, testWarm
 	a.glitchHexA, a.glitchHexB = testHexA, testHexB
-	s0.showFxPicker, s0.fxBtnRect = true, sdl.Rect{X: testX, Y: testY, W: testW, H: testW}
-	s0.showICColorWheel, s0.icSwatchRect, s0.icColorHexBuf = true, sdl.Rect{X: testX, Y: testY}, testHexA
+	s0.fxBtnRect = sdl.Rect{X: testX, Y: testY, W: testW, H: testW}
+	a.openFloatPanel(floatFxPicker)
+	s0.icSwatchRect, s0.icColorHexBuf = sdl.Rect{X: testX, Y: testY}, testHexA
+	a.openFloatPanel(floatColorWheel)
 	s0.showEmojiPicker, s0.emojiBtnRect = true, sdl.Rect{X: testX, Y: testY}
 
 	a.activeTab = 1
@@ -244,39 +254,56 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 	if s1 == s0 {
 		t.Fatal("two tabs must not share one screen state")
 	}
-	if s1.evidIdx != -1 || s1.showEvid || s1.evidEditing || s1.evidName != "" || s1.evidScroll != 0 ||
-		s1.evidCtxMenu || s1.evidInspectorDetached || s1.evidGridView || s1.evidIconSize != 0 ||
-		s1.evidStream || s1.evidLocalOrigin != "" || s1.evidServerPickerOpen || s1.evidServerBusy ||
-		s1.evidServerNames != nil || s1.evidServerSearch != "" || s1.evidDiscardConfirm ||
-		s1.evidConflict || s1.showModDash || s1.showCMPanel || s1.showModcall || s1.modReason != "" ||
+	if s1.evidIdx != -1 || s1.evidEditing || s1.evidName != "" || s1.evidScroll != 0 ||
+		s1.evidInspectorDetached || s1.evidGridView || s1.evidIconSize != 0 ||
+		s1.evidStream || s1.evidLocalOrigin != "" || s1.evidServerBusy ||
+		s1.evidServerNames != nil || s1.evidServerSearch != "" || s1.evidConflict || s1.modReason != "" ||
 		s1.modDashTargetUID != "" || s1.modDashScroll != 0 || s1.cmRosterScroll != 0 ||
 		s1.banBoxKind != 0 || s1.banBoxUID != "" || s1.modDashShowAudit || s1.modAudit != nil ||
 		s1.modAuditScroll != 0 || s1.modDashSelected != nil || s1.bulkBoxUIDs != nil ||
 		s1.modTemplatesEdit || s1.modDurEdit || s1.modDurInput != "" ||
 		s1.favBoxX != 0 || s1.favBoxY != 0 || s1.favBoxPlaced || s1.favBoxDragging ||
-		s1.showStyleBox || s1.styleBoxX != 0 || s1.styleBoxPlaced || s1.styleBoxScroll != 0 ||
-		s1.stylePrevOff || s1.stylePrevBgKey != "" ||
-		s1.showFxPicker || s1.fxBtnRect != (sdl.Rect{}) || s1.showICColorWheel ||
+		s1.styleBoxX != 0 || s1.styleBoxPlaced || s1.styleBoxScroll != 0 ||
+		s1.stylePrevOff || s1.stylePrevBgKey != "" || s1.fxBtnRect != (sdl.Rect{}) ||
 		s1.icSwatchRect != (sdl.Rect{}) || s1.icColorHexBuf != "" ||
-		s1.showEmojiPicker || s1.emojiBtnRect != (sdl.Rect{}) {
+		s1.showEmojiPicker || s1.emojiBtnRect != (sdl.Rect{}) ||
+		a.floatPanelOpen(floatID{layer: floatEvidence}) || a.floatPanelOpen(floatID{layer: floatEvidInspector}) ||
+		a.floatPanelOpen(floatID{layer: floatModDash}) || a.floatPanelOpen(floatID{layer: floatCM}) ||
+		a.floatPanelOpen(floatID{layer: floatModcall}) || a.floatPanelOpen(floatID{layer: floatBan}) ||
+		a.floatPanelOpen(floatID{layer: floatStyle}) || a.floatPanelOpen(floatID{layer: floatFxPicker}) ||
+		a.floatPanelOpen(floatID{layer: floatColorWheel}) || a.tabLayerOpen(evidenceContextMenuLayerID) ||
+		a.tabLayerOpen(evidServerPickerLayerID) || a.tabLayerOpen(evidDiscardConfirmLayerID) {
 		t.Fatalf("second tab inherited first tab's panel view state: %+v", s1)
 	}
 	s1.evidName = testOtherTab
 
 	a.activeTab = 0
 	got := a.activeScreen()
-	if got != s0 || !got.showEvid || got.evidIdx != testEvidIdx || !got.evidEditing ||
+	if got != s0 {
+		t.Fatal("returning to a tab must restore its own screen state")
+	}
+	if !a.floatPanelOpen(floatID{layer: floatEvidence}) || !a.floatPanelOpen(floatID{layer: floatEvidInspector}) ||
+		!a.floatPanelOpen(floatID{layer: floatCM}) || !a.floatPanelOpen(floatID{layer: floatModcall}) ||
+		!a.floatPanelOpen(floatID{layer: floatBan}) || !a.floatPanelOpen(floatID{layer: floatStyle}) ||
+		!a.floatPanelOpen(floatID{layer: floatFxPicker}) || !a.floatPanelOpen(floatID{layer: floatColorWheel}) ||
+		!a.tabLayerOpen(evidenceContextMenuLayerID) || !a.tabLayerOpen(evidServerPickerLayerID) ||
+		!a.tabLayerOpen(evidDiscardConfirmLayerID) {
+		t.Fatal("returning to a tab lost its retained open surfaces")
+	}
+	if a.floatPanelOpen(floatID{layer: floatModDash}) {
+		t.Fatal("the dashboard must stay hidden while its ban box is open")
+	}
+	if got.evidIdx != testEvidIdx || !got.evidEditing ||
 		got.evidName != testName || got.evidDesc != testDesc || got.evidImage != testImage ||
 		got.evidScroll != testScroll || got.evidDescScroll != testScroll || got.evidDescScrollIdx != testEvidIdx ||
-		!got.evidCtxMenu || got.evidCtxX != testX || got.evidCtxY != testY ||
+		got.evidCtxX != testX || got.evidCtxY != testY ||
 		!got.evidInspectorDetached || got.evidInspectorWin != (floatWin{x: testX, y: testY, w: testW, placed: true}) ||
 		!got.evidGridView || got.evidIconSize != testIcon || !got.evidStream || got.evidLocalOrigin != testOrigin ||
-		!got.evidServerPickerOpen || !got.evidServerBusy || len(got.evidServerNames) != 1 ||
+		!got.evidServerBusy || len(got.evidServerNames) != 1 ||
 		len(got.evidServerLower) != 1 || got.evidServerSearch != testSearch || got.evidServerScroll != testScroll ||
-		!got.evidDiscardConfirm || got.evidDiscardTarget != testTargetIdx || !got.evidConflict ||
+		got.evidDiscardTarget != testTargetIdx || !got.evidConflict ||
 		got.evidIncoming.Name != testName || got.evidIncoming.Description != testDesc ||
-		got.evidIncoming.Image != testImage ||
-		!got.showModDash || !got.showCMPanel || !got.showModcall || got.modReason != testReason ||
+		got.evidIncoming.Image != testImage || got.modReason != testReason ||
 		got.modDashTargetUID != testUID || got.modDashScroll != testScroll || got.cmRosterScroll != testScroll ||
 		got.banBoxKind != 1 || got.banBoxUID != testUID || got.banBoxIPID != "ipid" || got.banBoxName != testName ||
 		got.banBoxDur != courtroom.Ban1Day || got.banBoxCustomDur != testCustomDur || got.banBoxReason != testReason ||
@@ -285,13 +312,13 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		!got.modTemplatesEdit || !got.modDurEdit || got.modDurInput != testDurInput ||
 		got.favBoxX != testX || got.favBoxY != testY || !got.favBoxPlaced || !got.favBoxDragging ||
 		got.favBoxGrabDX != testX || got.favBoxGrabDY != testY ||
-		!got.showStyleBox || got.styleBoxX != testX || got.styleBoxY != testY || !got.styleBoxPlaced ||
+		got.styleBoxX != testX || got.styleBoxY != testY || !got.styleBoxPlaced ||
 		!got.styleBoxDragging || !got.styleBoxResizing || got.styleBoxUserW != testW ||
 		got.styleBoxScroll != testScroll || got.styleBoxGrabDX != testX || got.styleBoxGrabDY != testY ||
 		!got.stylePrevOff || got.stylePrevBgKey != testBgKey || got.stylePrevWarm != testWarm ||
 		a.glitchHexA != testHexA || a.glitchHexB != testHexB ||
-		!got.showFxPicker || got.fxBtnRect != (sdl.Rect{X: testX, Y: testY, W: testW, H: testW}) ||
-		!got.showICColorWheel || got.icSwatchRect != (sdl.Rect{X: testX, Y: testY}) ||
+		got.fxBtnRect != (sdl.Rect{X: testX, Y: testY, W: testW, H: testW}) ||
+		got.icSwatchRect != (sdl.Rect{X: testX, Y: testY}) ||
 		got.icColorHexBuf != testHexA || !got.showEmojiPicker ||
 		got.emojiBtnRect != (sdl.Rect{X: testX, Y: testY}) {
 		t.Fatalf("returning tab lost its panel view state: %+v", got)
@@ -302,14 +329,18 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 
 	a.resetSessionState()
 	got = a.activeScreen()
-	if got.showEvid || got.evidIdx != -1 || got.evidEditing || got.evidName != "" || got.evidScroll != 0 ||
-		got.evidCtxMenu || got.evidInspectorDetached || got.evidGridView || got.evidStream ||
-		got.evidServerPickerOpen || got.evidServerNames != nil || got.evidDiscardConfirm || got.evidConflict ||
-		got.showModDash || got.showCMPanel || got.showModcall || got.modReason != "" ||
+	if got.evidIdx != -1 || got.evidEditing || got.evidName != "" || got.evidScroll != 0 ||
+		got.evidInspectorDetached || got.evidGridView || got.evidStream ||
+		got.evidServerNames != nil || got.evidConflict || got.modReason != "" ||
 		got.banBoxKind != 0 || got.modAudit != nil || got.modDashSelected != nil || got.bulkBoxUIDs != nil ||
 		got.modTemplatesEdit || got.modDurEdit || got.modDurInput != "" ||
-		got.favBoxPlaced || got.showStyleBox || got.stylePrevOff ||
-		got.showFxPicker || got.showICColorWheel || got.showEmojiPicker {
+		got.favBoxPlaced || got.stylePrevOff || got.showEmojiPicker ||
+		a.floatPanelOpen(floatID{layer: floatEvidence}) || a.floatPanelOpen(floatID{layer: floatEvidInspector}) ||
+		a.floatPanelOpen(floatID{layer: floatModDash}) || a.floatPanelOpen(floatID{layer: floatCM}) ||
+		a.floatPanelOpen(floatID{layer: floatModcall}) || a.floatPanelOpen(floatID{layer: floatBan}) ||
+		a.floatPanelOpen(floatID{layer: floatStyle}) || a.floatPanelOpen(floatID{layer: floatFxPicker}) ||
+		a.floatPanelOpen(floatID{layer: floatColorWheel}) || a.tabLayerOpen(evidenceContextMenuLayerID) ||
+		a.tabLayerOpen(evidServerPickerLayerID) || a.tabLayerOpen(evidDiscardConfirmLayerID) {
 		t.Fatalf("fresh session did not reset panel view state: %+v", got)
 	}
 }
@@ -367,18 +398,18 @@ func TestPMComposeAndPanelStateArePerTab(t *testing.T) {
 	a.tabs = []*courtTab{first, second}
 	a.activeTab = 0
 
-	a.activeScreen().showMessages = true
+	a.openFloatPanel(floatMessages)
 	a.activeScreen().msgSel = "Maya"
 	a.activeScreen().msgInput = "draft in A"
 	a.activeScreen().msgListScroll = 7
 
 	a.activeTab = 1
-	if scr := a.activeScreen(); scr.showMessages || scr.msgSel != "" || scr.msgInput != "" || scr.msgListScroll != 0 {
+	if scr := a.activeScreen(); a.floatPanelOpen(floatID{layer: floatMessages}) || scr.msgSel != "" || scr.msgInput != "" || scr.msgListScroll != 0 {
 		t.Fatalf("tab B inherited tab A's PM panel/draft: %+v", scr)
 	}
 	a.activeScreen().msgInput = "draft in B"
 	a.activeTab = 0
-	if scr := a.activeScreen(); !scr.showMessages || scr.msgSel != "Maya" || scr.msgInput != "draft in A" || scr.msgListScroll != 7 {
+	if scr := a.activeScreen(); !a.floatPanelOpen(floatID{layer: floatMessages}) || scr.msgSel != "Maya" || scr.msgInput != "draft in A" || scr.msgListScroll != 7 {
 		t.Fatalf("tab A lost its PM state: %+v", scr)
 	}
 }

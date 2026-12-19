@@ -35,7 +35,7 @@ func TestBanActionSummary(t *testing.T) {
 func TestBanBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
 	a := floatLayerProbeApp(t)
 	const w, h = int32(1000), int32(800)
-	a.activeScreen().banBoxKind = 1
+	a.openBanBox(1)
 	if a.courtModalOpen() {
 		t.Error("the ban/kick box must NOT be a blocking modal — the courtroom stays live behind it")
 	}
@@ -46,7 +46,7 @@ func TestBanBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
 	if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
 		t.Error("the ban box blocked a widget outside its footprint")
 	}
-	a.activeScreen().banBoxKind = 0
+	a.closeFloatPanel(floatBan)
 	if !floatProbeClick(a, w, h, floatProbeRect(r, true)) {
 		t.Error("the closed ban box still blocked input")
 	}
@@ -56,8 +56,8 @@ func TestBanBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
 func TestBanBoxHidesDashboard(t *testing.T) {
 	a := floatLayerProbeApp(t)
 	const w, h = int32(1000), int32(800)
-	a.activeScreen().showModDash = true
-	a.activeScreen().banBoxKind = 2
+	a.openFloatPanel(floatModDash)
+	a.openBanBox(2)
 	dr := a.modDashRect(w, h)
 	br := a.banBoxRect(w, h)
 	probe := sdl.Rect{X: dr.X + 4, Y: dr.Y + 4, W: floatProbeW, H: floatProbeH}

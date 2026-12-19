@@ -89,24 +89,34 @@ func TestWardrobeFinishDragAppliesTheDrop(t *testing.T) {
 }
 
 func TestWardrobeEscClosesOneLayerAtATime(t *testing.T) {
+	const narrowW = int32(320)
 	a := wardrobeTestApp(t)
 	a.ctx = drawnCtx(t, nil)
-	a.ward.show, a.ward.addOpen, a.ward.moreMenu, a.ward.lookFor = true, true, true, "f1"
-	escape := func() { driveDrawEscape(a.ctx, func() { a.drawWardrobePanel(frameHarnessW, frameHarnessH) }) }
+	a.openWardrobe()
+	a.ward.store.Add([]string{"Phoenix"}, wardrobe.Unfiled)
+	a.ward.sel = "Phoenix"
+	a.setWardrobeSource(wardrobe.SourceUser)
+	a.refreshWardrobeView()
+	a.openWardrobeMoreLayer()
+	a.ward.moreN = 1
+	a.ward.moreIDs[0], a.ward.moreLabels[0] = wardActFolders, "Folders"
+	a.openWardrobeAddLayer()
+	a.ward.lookFor = "f1"
+	escape := func() { driveDrawEscape(a.ctx, func() { a.drawWardrobePanel(narrowW, frameHarnessH) }) }
 	escape()
-	if a.ward.addOpen || !a.ward.moreMenu {
+	if a.ctx.Layers.IsOpen(wardrobeAddLayerID) || !a.ctx.Layers.IsOpen(wardrobeMoreLayerID) {
 		t.Fatal("Escape must close the Add window first, and only it")
 	}
 	escape()
-	if a.ward.moreMenu || a.ward.lookFor == "" {
+	if a.ctx.Layers.IsOpen(wardrobeMoreLayerID) || a.ward.lookFor == "" {
 		t.Fatal("then the menus, and only them")
 	}
 	escape()
-	if a.ward.lookFor != "" || !a.ward.show {
+	if a.ward.lookFor != "" || !a.ctx.Layers.IsOpen(wardrobeLayerID) {
 		t.Fatal("then the folder editors, leaving the window open")
 	}
 	escape()
-	if a.ward.show {
+	if a.ctx.Layers.IsOpen(wardrobeLayerID) {
 		t.Fatal("and last the window itself")
 	}
 }
@@ -439,15 +449,15 @@ func TestCourtWardrobeButtonTakesTheIniswapOff(t *testing.T) {
 	a.ctx.Frame.BeginDraw()
 	clickAt(a.ctx, r.X+r.W-1, r.Y+r.H/2)
 	a.courtWardrobeButton(uikit.ID("TestCourtWardrobeButtonTakesTheIniswapOff/courtWardrobeButton"), r)
-	if a.activeCharName() != "Phoenix" || a.ward.show {
-		t.Fatalf("the X left %q worn, Wardrobe open %v; want Phoenix and closed", a.activeCharName(), a.ward.show)
+	if a.activeCharName() != "Phoenix" || a.ctx.Layers.IsOpen(wardrobeLayerID) {
+		t.Fatalf("the X left %q worn, Wardrobe open %v; want Phoenix and closed", a.activeCharName(), a.ctx.Layers.IsOpen(wardrobeLayerID))
 	}
 	// Nothing worn now: a new click on the same spot is the Wardrobe button, not a second action from the first click.
 	a.ctx.Frame.Begin(0)
 	a.ctx.Frame.BeginDraw()
 	clickAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
 	a.courtWardrobeButton(uikit.ID("TestCourtWardrobeButtonTakesTheIniswapOff/courtWardrobeButton"), r)
-	if !a.ward.show {
+	if !a.ctx.Layers.IsOpen(wardrobeLayerID) {
 		t.Error("with nothing worn the whole button must open the Wardrobe")
 	}
 }
@@ -594,33 +604,34 @@ func TestWardrobeWindowKeepsItsListAndCharacterSelectResetsIt(t *testing.T) {
 	a.showWardrobeDefault()
 	a.setWardrobeSource(wardrobe.SourceUser)
 	a.openWardrobe()
-	if !a.ward.show || a.ward.source != wardrobe.SourceUser {
+	if !a.ctx.Layers.IsOpen(wardrobeLayerID) || a.ward.source != wardrobe.SourceUser {
 		t.Fatal("the Wardrobe button must open the list last looked at")
 	}
 	a.closeWardrobe()
 	a.openCharSelect()
-	if !a.ward.show || a.ward.source != wardrobe.SourceCharacters || a.screen != ScreenCourtroom {
-		t.Errorf("opening character select in court: window %v, source %v, screen %v", a.ward.show, a.ward.source, a.screen)
+	if !a.ctx.Layers.IsOpen(wardrobeLayerID) || a.ward.source != wardrobe.SourceCharacters || a.screen != ScreenCourtroom {
+		t.Errorf("opening character select in court: window %v, source %v, screen %v", a.ctx.Layers.IsOpen(wardrobeLayerID), a.ward.source, a.screen)
 	}
 }
 
 func TestEscOnTheCharacterSelectClosesWhatIsOpenFirst(t *testing.T) {
 	a := charSelectApp(t)
 	openTestWardrobe(t, a)
-	a.ward.addOpen = true
+	a.openWardrobeAddLayer()
 	driveFrame(a)
 	driveEscape(a)
-	if a.ward.addOpen || a.screen != ScreenCharSelect {
+	if a.ctx.Layers.IsOpen(wardrobeAddLayerID) || a.screen != ScreenCharSelect {
 		t.Error("Escape must close the Add window and stay on character select")
 	}
 	driveEscape(a)
-	if !a.activeScreen().confirmDisconnect {
+	if !a.tabLayerOpen(disconnectConfirmLayerID) {
 		t.Error("with nothing open, Escape did not reach the character-select screen fallback")
 	}
-	a.ward.addOpen = true
+	a.openWardrobeAddLayer()
+	a.raiseTabLayer(disconnectConfirmLayerID)
 	driveFrame(a)
 	driveEscape(a)
-	if a.activeScreen().confirmDisconnect || !a.ward.addOpen {
+	if a.tabLayerOpen(disconnectConfirmLayerID) || !a.ctx.Layers.IsOpen(wardrobeAddLayerID) {
 		t.Error("Escape must cancel the disconnect question before anything under it")
 	}
 }

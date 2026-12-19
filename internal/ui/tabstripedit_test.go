@@ -32,7 +32,7 @@ func stripEditFixture(t *testing.T) (*App, *uikit.Ctx, func()) {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
 	a.ctx = ctx
 	a.uiScalePct = 100
-	a.layoutEdit = true
+	a.startLayoutEdit()
 	a.layoutSnap = false
 	return a, ctx, cleanup
 }
@@ -434,8 +434,8 @@ func TestTabStripUndoOfTheFirstDragSendsItHome(t *testing.T) {
 // the whole screen dispatch), and the strip would then vanish on those frames.
 func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 	arm := map[string]func(*App){
-		"themed editor":  func(a *App) { a.layoutEdit = true },
-		"classic editor": func(a *App) { a.classicEdit = true },
+		"themed editor":  func(a *App) { a.startLayoutEdit() },
+		"classic editor": func(a *App) { a.startClassicEdit() },
 	}
 	for editor, armEditor := range arm {
 		t.Run(editor, func(t *testing.T) {
@@ -550,7 +550,8 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 			name: "themed editor",
 			arm: func(a *App) {
 				a.d.Prefs.SetTheme(stripEditTheme, "")
-				a.layoutEdit, a.layoutSnap = true, false
+				a.startLayoutEdit()
+				a.layoutSnap = false
 			},
 			// Mirrors drawLayoutEditor's own banner geometry.
 			done: func(w int32) sdl.Rect { return sdl.Rect{X: w - 70 - pad, Y: 2, W: 70, H: 22} },
@@ -559,7 +560,7 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 			name: "classic editor",
 			arm: func(a *App) {
 				a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false }) // send drawCourtroom down the classic branch
-				a.classicEdit = true
+				a.startClassicEdit()
 			},
 			// Mirrors drawClassicEditor's own banner geometry.
 			done: func(w int32) sdl.Rect {

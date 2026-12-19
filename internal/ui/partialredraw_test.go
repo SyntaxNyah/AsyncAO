@@ -75,14 +75,14 @@ func TestPartialRedraw(t *testing.T) {
 		t.Error("pending UI changes asked for a partial frame")
 	}
 
-	a.activeScreen().showDebugPanel = true
+	a.openFloatPanel(floatDebug)
 	driveFrames(a, 1)
 	region, ok = ask(noEvent)
 	if !ok || !contains(region, a.stageRect) || !contains(region, a.debugRect) {
 		t.Errorf("with the F8 panel open the partial region = %+v (ok %v), want the stage %+v and the panel %+v",
 			region, ok, a.stageRect, a.debugRect)
 	}
-	a.activeScreen().showDebugPanel = false
+	a.closeFloatPanel(floatDebug)
 	driveFrames(a, 1)
 
 	a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(0, "Witch", partialMessageText)})

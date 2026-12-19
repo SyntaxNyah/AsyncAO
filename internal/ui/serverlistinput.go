@@ -110,8 +110,8 @@ func (a *App) nextServerListDue(now time.Time) (time.Duration, bool) {
 // serverListIsCovered reports whether a question or a menu above the list has the keyboard.
 func (a *App) serverListIsCovered() bool {
 	c := a.ctx
-	return c.Layers.ModalOpen() || c.Layers.PopoverOpen() || a.serverNoticeDlg.open || a.showQuitConfirm ||
-		a.pendingCloseTab != nil || a.tabRename != nil || a.showReset || a.paletteOpen
+	return c.Layers.ModalOpen() || c.Layers.PopoverOpen() || c.Layers.IsOpen(serverNoticeLayerID) || c.Layers.IsOpen(quitConfirmLayerID) ||
+		c.Layers.IsOpen(closeTabConfirmLayerID) || c.Layers.IsOpen(tabRenameLayerID) || c.Layers.IsOpen(resetConfirmLayerID) || c.Layers.IsOpen(paletteLayerID)
 }
 
 // handleServerKeys: arrows move the mark, Enter joins, and typing searches.

@@ -140,27 +140,11 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		}
 		a.debugRectOK, a.debugRect = a.frameDebugDrawn, a.frameDebug
 	}()
+	a.restoreFloatLayers()
+	a.ctx.Layers.SetWindowRect(sdl.Rect{W: winW, H: winH})
+	a.ctx.Layers.SetLive([uikit.LayerLiveScopeCap]uikit.Scope{a.activeLayerScope(), a.pinnedLayerScope()})
 	a.ctx.Frame.BeginDraw()     // the visible-field order rebuilds as this frame's TextFields register
 	a.winW, a.winH = winW, winH // cached for deep draw helpers (preview clamp)
-	s := a.activeScreen()
-	if s.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || s.hidePrompt != "" ||
-		a.showQuitConfirm || a.makerExportPack > 0 || s.disconnectDlg.open || a.serverNoticeDlg.open ||
-		a.fontWarnDlg.open || s.evidDiscardConfirm || s.evidServerPickerOpen || demoBrowser.open ||
-		contentPanel.open || a.showReset || a.classicEdit || a.layoutEdit || (a.updateRel != nil && a.updateShow) {
-		a.ctx.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
-		a.ctx.Layers.Pop()
-	} else {
-		a.ctx.Layers.Retire(appModalLayerID)
-	}
-	courtLive := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying && !a.makerOpen
-	if courtLive && a.extrasSurfaceLive() {
-		a.publishFloatLayer(floatID{layer: floatPieces}, uikit.LayerFloating, winW, winH)
-	}
-	if courtLive {
-		a.publishFloatLayer(floatID{layer: floatPalette}, uikit.LayerModal, winW, winH)
-		a.publishFloatLayer(floatID{layer: floatInvite}, uikit.LayerFloating, winW, winH)
-	}
-	a.publishFloatLayer(floatID{layer: floatHotkeys}, uikit.LayerFloating, winW, winH)
 	a.activeScreen().frameDtMs = float32(frameDt.Seconds() * 1000)
 	a.recordFrameDt(a.activeScreen().frameDtMs)
 	// Push the initial Discord presence so it appears on launch; updatePresence no-ops when unset or toggled off.
@@ -185,9 +169,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// Consumed so plain-key macro or character binds named "f1" can't double-fire.
 	if a.ctx.Input.Key() == sdl.K_F1 {
-		if a.showHotkeys {
-			a.showHotkeys = false
-			a.hkCache = nil
+		if a.ctx.Layers.IsOpen(hotkeyLayerID) {
+			a.closeHotkeyCheatSheet()
 		} else {
 			a.openHotkeyCheatSheet() // (re)builds the rows so it reflects current bindings
 		}
@@ -202,7 +185,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	if a.ctx.Input.Esc() && a.capturingKey() {
 		a.cancelKeyCapture()
 		a.ctx.Input.TakeEsc()
-	} else if a.ctx.Input.Esc() && !a.ctx.Layers.EscGoesToLayer() {
+	}
+	a.ctx.Layers.HandleInput()
+	if a.ctx.Input.Esc() {
 		handled := true
 		switch a.screen {
 		case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
@@ -256,7 +241,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.fireAutoConnect()          // one-shot: auto-connect to the last server on launch (opt-in)
 	// The courtroom hotkey handler never runs in the lobby, so dispatch here while offline.
 	// Not under the notice box: the server just removed us, and a keypress must not reconnect past it.
-	if a.activeState().sess == nil && !a.serverNoticeDlg.open && a.ctx.Input.Hotkey() != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.Input.Hotkey())) == a.hotkeyFor(hotkeyQuickConnect) {
+	if a.activeState().sess == nil && !a.ctx.Layers.IsOpen(serverNoticeLayerID) && a.ctx.Input.Hotkey() != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.Input.Hotkey())) == a.hotkeyFor(hotkeyQuickConnect) {
 		a.quickConnect()
 	}
 	a.maybeKickUpdateCheck()        // one-shot, off the boot path (fires on frame 1)
@@ -270,7 +255,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.pendingControlSwap = false
 		// activateTab's parkActive would copy an open disconnect dialog into the frozen tab and resurface it cross-tab.
 		// The pinned client draws after drawCourtroom's pointer block lifts, so stop it here; always consume the flag.
-		if !a.activeScreen().disconnectDlg.open {
+		if !a.tabLayerOpen(disconnectDialogLayerID) {
 			a.controlPinnedClient()
 		}
 	}
@@ -414,11 +399,12 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				if a.layoutEdit {
 					layerID = layoutEditLayerID
 				}
-				a.ctx.Layers.Push(uikit.LayerModal, layerID, sdl.Rect{W: winW, H: winH})
-				a.drawCompactToolboxOverEditor(winW, winH)
-				// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
-				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
-				a.ctx.Layers.Pop()
+				if a.ctx.Layers.Begin(layerID, sdl.Rect{W: winW, H: winH}) {
+					a.drawCompactToolboxOverEditor(winW, winH)
+					// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
+					a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
+					a.ctx.Layers.End()
+				}
 			} else {
 				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 			}
@@ -457,55 +443,43 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// A dropdown belongs above the F3 graph, so this paints separately from the strip, replaying phase 1's decision.
 	a.drawMenuPanes()
-	if a.showHotkeys {
+	if a.ctx.Layers.IsOpen(hotkeyLayerID) {
 		a.drawHotkeyCheatSheet(winW, winH)
 	}
 	// A found update shows a persistent chip and, the first time, the patch-notes modal.
 	a.drawUpdateAvailable(winW, winH)
-	// Paint the confirm family over everything, one at a time.
-	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
-		a.ctx.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
-		switch {
-		case a.makerExportPack > 0:
-			a.drawExportPackConfirm(winW, winH)
-		case a.showQuitConfirm:
-			a.drawQuitConfirm(winW, winH)
-		case a.activeScreen().confirmDisconnect:
-			a.drawDisconnectConfirm(winW, winH)
-		case a.tabRename != nil:
-			a.drawTabRename(winW, winH)
-		case a.pendingCloseTab != nil:
-			// Before default: a lone pending close must not fall into the hide-sprite branch.
-			a.drawCloseTabConfirm(winW, winH)
-		case a.activeScreen().evidDiscardConfirm:
-			a.drawEvidenceDiscardConfirm(winW, winH)
-		case a.activeScreen().evidServerPickerOpen:
-			a.drawServerEvidencePicker(winW, winH)
-		default:
-			a.drawHideSpriteConfirm(winW, winH)
-		}
-		a.ctx.Layers.Pop()
+	// Paint retained surfaces over everything; each draw begins its own layer.
+	if a.ctx.Layers.IsOpen(exportPackConfirmLayerID) {
+		a.drawExportPackConfirm(winW, winH)
 	}
-	if a.activeScreen().disconnectDlg.open {
-		a.drawDisconnectDialog(winW, winH)
+	if a.ctx.Layers.IsOpen(quitConfirmLayerID) {
+		a.drawQuitConfirm(winW, winH)
 	}
-	// Below the disconnect dialog, though handleInvoluntaryDrop's branches make the two mutually exclusive.
-	if a.serverNoticeDlg.open {
-		a.drawServerNotice(winW, winH)
+	if a.tabLayerOpen(disconnectConfirmLayerID) {
+		a.drawDisconnectConfirm(winW, winH)
 	}
-	// Last because least urgent, with any disconnect dialog in front.
-	if a.fontWarnDlg.open {
-		a.drawFontWarnDialog(winW, winH)
+	if a.ctx.Layers.IsOpen(tabRenameLayerID) {
+		a.drawTabRename(winW, winH)
 	}
-	// Also draws over the courtroom, painted last to top the evidence panel.
-	if demoBrowser.open {
-		a.drawDemoBrowser(uikit.ID("App.Frame/drawDemoBrowser"), winW, winH)
+	if a.ctx.Layers.IsOpen(closeTabConfirmLayerID) {
+		a.drawCloseTabConfirm(winW, winH)
 	}
+	if a.tabLayerOpen(evidDiscardConfirmLayerID) {
+		a.drawEvidenceDiscardConfirm(winW, winH)
+	}
+	if a.tabLayerOpen(evidServerPickerLayerID) {
+		a.drawServerEvidencePicker(winW, winH)
+	}
+	if a.tabLayerOpen(hideSpriteConfirmLayerID) {
+		a.drawHideSpriteConfirm(winW, winH)
+	}
+	a.drawDisconnectDialog(winW, winH)
+	a.drawServerNotice(winW, winH)
+	a.drawFontWarnDialog(winW, winH)
+	a.drawDemoBrowser(uikit.ID("App.Frame/drawDemoBrowser"), winW, winH)
 	a.ctx.Frame.Finish()
 	a.ctx.Tips.DrawTooltip(winW, winH)
 }
-
-var appModalLayerID = uikit.ID("App.Frame/modal")
 
 // themeLoadRoots orders the roots theme.Load searches, dropping the custom root for the stock "default":
 // theme packs ship their own themes/default, which would otherwise shadow the built-in one.

@@ -20,7 +20,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	// Diagnostics: the Debug panel only reads state, so it sits above the reveal. Also on F8 and Extras > Debug.
 	y = a.settingsSection(y, w, "Diagnostics")
 	if c.Widgets.Button(uikit.ID("App.drawSettingsPowerUser/Open Debug panel (F8)"), sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Open Debug panel (F8)") {
-		a.activeScreen().showDebugPanel = true
+		a.openFloatPanel(floatDebug)
 		a.screen = a.prevScreen // back to the courtroom, where the panel is drawn
 	}
 	y += btnH + 6

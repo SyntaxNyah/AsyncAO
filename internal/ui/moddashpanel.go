@@ -325,6 +325,16 @@ func (a *App) countSelectedPresent() int {
 	return n
 }
 
+func (a *App) openBanBox(kind int) {
+	if kind == 0 {
+		a.closeFloatPanel(floatBan)
+		return
+	}
+	a.activeScreen().banBoxKind = kind
+	a.openFloatPanel(floatBan)
+	a.closeFloatWindow(floatID{layer: floatModDash})
+}
+
 // openModBulkBox freezes the ticked, present UIDs so a roster rebuild can't repoint the batch.
 // over from the single box, so default the reason empty and the duration to a sane value.
 func (a *App) openModBulkBox(kind int) {
@@ -332,7 +342,7 @@ func (a *App) openModBulkBox(kind int) {
 	if len(uids) == 0 {
 		return
 	}
-	a.activeScreen().banBoxKind = kind
+	a.openBanBox(kind)
 	a.activeScreen().bulkBoxUIDs = uids
 	a.activeScreen().banBoxReason = ""
 	a.activeScreen().banBoxDur = courtroom.Ban1Day
@@ -356,10 +366,12 @@ func (a *App) bulkCommandFor(uid string, isBan bool) string {
 
 // toggleModDash opens or closes the dashboard; closing drops any half-filled ban/kick box.
 func (a *App) toggleModDash() {
-	a.activeScreen().showModDash = !a.activeScreen().showModDash
-	if !a.activeScreen().showModDash {
-		a.activeScreen().banBoxKind = 0
+	if a.floatPanelOpen(floatID{layer: floatModDash}) || a.floatPanelOpen(floatID{layer: floatBan}) {
+		a.closeFloatPanel(floatBan)
+		a.closeFloatPanel(floatModDash)
+		return
 	}
+	a.openFloatPanel(floatModDash)
 }
 
 // cycleModDashSoftware advances the software override; SoftwareUnknown means auto-detect.
@@ -407,7 +419,7 @@ func (a *App) openModDashBox(kind int) {
 	if !ok {
 		return
 	}
-	a.activeScreen().banBoxKind = kind
+	a.openBanBox(kind)
 	a.activeScreen().banBoxUID = row.uid
 	a.activeScreen().banBoxIPID = row.ipid
 	a.activeScreen().banBoxName = rosterDisplayName(row)
@@ -457,7 +469,7 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 
 	c.Text.Heading(x, panel.Y+12, "Moderation — Ban / Kick", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawModDashPanel/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.activeScreen().showModDash = false
+		a.closeFloatPanel(floatModDash)
 		return
 	}
 
@@ -842,7 +854,7 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	}
 	c.Text.Heading(x, panel.Y+12, title+"  ["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawModDashBanBox/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.activeScreen().banBoxKind = 0
+		a.closeFloatPanel(floatBan)
 		return
 	}
 	y := panel.Y + 44
@@ -911,12 +923,12 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 		if c.Widgets.Button(uikit.ID("App.drawModDashBanBox").With(send), sdl.Rect{X: x, Y: by, W: 160, H: btnH}, send) {
 			a.recordModAudit(title, "["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, cmd) // #13 audit log: record before it goes out
 			a.sendModCommand(cmd)
-			a.activeScreen().banBoxKind = 0
+			a.closeFloatPanel(floatBan)
 			return
 		}
 	}
 	if c.Widgets.Button(uikit.ID("App.drawModDashBanBox/Cancel"), sdl.Rect{X: x + 172, Y: by, W: 100, H: btnH}, "Cancel") {
-		a.activeScreen().banBoxKind = 0
+		a.closeFloatPanel(floatBan)
 	}
 }
 
@@ -949,7 +961,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	n := len(a.activeScreen().bulkBoxUIDs)
 	c.Text.Heading(x, panel.Y+12, title+"  —  "+strconv.Itoa(n)+" player(s)", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawModBulkBox/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.activeScreen().banBoxKind = 0
+		a.closeFloatPanel(floatBan)
 		return
 	}
 	y := panel.Y + 44
@@ -1029,12 +1041,12 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	if ready > 0 {
 		if c.Widgets.Button(uikit.ID("App.drawModBulkBox/#1042"), sdl.Rect{X: x, Y: by, W: 200, H: btnH}, title+" (send "+strconv.Itoa(ready)+")") {
 			a.sendBulk(isBan)
-			a.activeScreen().banBoxKind = 0
+			a.closeFloatPanel(floatBan)
 			return
 		}
 	}
 	if c.Widgets.Button(uikit.ID("App.drawModBulkBox/Cancel"), sdl.Rect{X: x + 212, Y: by, W: 100, H: btnH}, "Cancel") {
-		a.activeScreen().banBoxKind = 0
+		a.closeFloatPanel(floatBan)
 	}
 }
 

@@ -210,16 +210,30 @@ func (a *App) compactEditLayout() { a.openLayoutEditor() }
 func (a *App) compactTogglePin() {
 	a.toolboxPinned = !a.toolboxPinned
 	if !a.toolboxPinned {
-		a.toolboxPieces = false
+		a.closeToolboxPieces()
 	}
+}
+
+var toolboxPiecesLayerID = floatID{layer: floatPieces}.widgetID()
+
+func (a *App) openToolboxPieces() {
+	a.toolboxPinned = true
+	a.ctx.Layers.Open(toolboxPiecesLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeToolboxPieces() {
+	a.ctx.Layers.Close(toolboxPiecesLayerID)
+	a.toolboxFilter = ""
+	a.toolboxFilterLower = ""
 }
 
 // compactHideUI toggles the per-piece panel. Opening also pins, because the panel only shows while pinned.
 func (a *App) compactHideUI() {
-	a.toolboxPieces = !a.toolboxPieces
-	if a.toolboxPieces {
-		a.toolboxPinned = true
+	if a.ctx.Layers.IsOpen(toolboxPiecesLayerID) {
+		a.closeToolboxPieces()
+		return
 	}
+	a.openToolboxPieces()
 }
 
 // drawCompactToolboxInPass paints what fenceCompactToolbox decided this frame, so blocking and pixels can't disagree.
@@ -252,9 +266,8 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 	strip := state.strip
 	grip := compactToolboxGripRect(strip)
 	hoverArea := compactToolboxHoverRect(grip)
-	if !a.layoutEditorArmed() {
-		c.Layers.Push(uikit.LayerFloating, compactToolboxLayerID, strip)
-		defer c.Layers.Pop()
+	if !a.layoutEditorArmed() && c.Layers.Begin(compactToolboxLayerID, strip) {
+		defer c.Layers.End()
 	}
 	expanded := state.expanded
 
@@ -322,7 +335,7 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 			bg = uikit.ColPanelHi
 		}
 		// The Pin and Hide-UI chips show their state, so both read as toggles.
-		if (ch.icon == iconPin && a.toolboxPinned) || (ch.icon == iconEyeOff && a.toolboxPieces) {
+		if (ch.icon == iconPin && a.toolboxPinned) || (ch.icon == iconEyeOff && a.ctx.Layers.IsOpen(toolboxPiecesLayerID)) {
 			bg = uikit.ColAccent
 		}
 		// The background follows the chrome shape; the icon stays sharp, like a shaped button's text.
@@ -432,8 +445,9 @@ func (a *App) fenceCompactToolbox(w, h int32) {
 	if !a.toolboxFence.expanded {
 		return
 	}
-	c.Layers.Push(uikit.LayerFloating, compactToolboxLayerID, a.toolboxFence.strip)
-	c.Layers.Pop()
+	if c.Layers.Begin(compactToolboxLayerID, a.toolboxFence.strip) {
+		c.Layers.End()
+	}
 }
 
 // compactToolboxStripRect is the strip's footprint (grip + chips), routed through the slotToolbox override.
@@ -478,7 +492,7 @@ func (a *App) editOverToolbox(w, h int32) bool {
 		}
 	}
 	// The pieces panel takes its own input post-courtroom, so a press under it must not grab a box.
-	if a.toolboxPinned && a.toolboxPieces && c.Input.Hovering(a.toolboxPiecesRect(w, h)) {
+	if a.toolboxPinned && a.ctx.Layers.IsOpen(toolboxPiecesLayerID) && c.Input.Hovering(a.toolboxPiecesRect(w, h)) {
 		return true
 	}
 	return false
@@ -619,10 +633,10 @@ func (a *App) lastMouseLifeline(id string) bool {
 	return true
 }
 
-// drawToolboxPieces paints the per-piece panel, conditional on toolboxPinned && toolboxPieces only, not
+// drawToolboxPieces paints the per-piece panel while its retained layer is open and the toolbox is pinned, not
 // panelHidden(panelToolbox), so a user who hid the toolbox can still reach it by hotkey.
 func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
-	if !a.toolboxPinned || !a.toolboxPieces {
+	if !a.toolboxPinned || !a.ctx.Layers.IsOpen(toolboxPiecesLayerID) {
 		return
 	}
 	// Must match floatAtCursor, which skips this panel without extrasSurfaceLive, or a blocking modal would leak a click.
@@ -631,18 +645,18 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	}
 	// The palette draws on top but neither is modal, and this panel polls input first and would eat clicks under the
 	// palette's rows. floatAtCursor reads the same flag.
-	if a.paletteOpen {
+	if a.ctx.Layers.IsOpen(paletteLayerID) {
 		return
 	}
 	c := a.ctx
 	panel := a.toolboxPiecesRect(w, h)
 	if !a.layoutEditorArmed() {
-		layerID := floatID{layer: floatPieces}.widgetID()
-		c.Layers.Push(uikit.LayerFloating, layerID, panel)
-		defer c.Layers.Pop()
-		if c.Layers.EscFor(layerID) {
-			a.toolboxPieces = false
+		if _, closed := c.Layers.TakeClosed(toolboxPiecesLayerID); closed {
+			a.closeToolboxPieces()
 			return
+		}
+		if c.Layers.Begin(toolboxPiecesLayerID, panel) {
+			defer c.Layers.End()
 		}
 	}
 	c.Draw.Fill(panel, uikit.ColPanel)
@@ -756,7 +770,7 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	// Close is outside the scroll body and the filter, so a hotkey-opened panel is never stranded.
 	footerY := panel.Y + panel.H - btnH - 8
 	if c.Widgets.Button(id.With("Close"), sdl.Rect{X: panel.X + panel.W - 84 - pad, Y: footerY, W: 84, H: btnH}, "Close") {
-		a.toolboxPieces = false
+		a.closeToolboxPieces()
 	}
 }
 

@@ -29,7 +29,6 @@ type tabScreen struct {
 	iniswapChoices        []string
 	iniswapChoicesForChar string
 	iniswapChoicesWorn    string
-	showSfxBrowser        bool
 	sfxBrowserQuery       string
 	sfxBrowserScroll      int32
 	emotePageLabel        string
@@ -125,7 +124,6 @@ type tabScreen struct {
 	srvSettings     serverSettings
 	cmdLookup       commandLookup
 	cmdQuick        commandQuick
-	showDebugPanel  bool
 	debugSection    int
 	debugPktScroll  int32
 	debugLogScroll  int32
@@ -157,7 +155,6 @@ type tabScreen struct {
 	pairLockX, pairLockY bool
 
 	// --- Group Chat / DMs panel and compose state (per tab) ---
-	showMessages   bool
 	msgSel         string
 	msgSelGroup    uint32 // selected group id (0 = a DM is selected via msgSel)
 	msgGroupManage bool   // group view is showing the members / invite panel
@@ -167,28 +164,23 @@ type tabScreen struct {
 	pendingInvites []groupInvite        // group invites awaiting Accept / Decline
 
 	// --- modal / panel / menu view state ---
-	showAreaWheel     bool
-	confirmDisconnect bool
-	pairPopupOpen     bool
-	pairPopupChar     string
-	pairPopupUID      string
-	pairAreaReset     bool
-	rosterMenuOpen    bool
-	rosterMenuMe      bool
-	rosterMenuAt      sdl.Point
-	rosterMenuTab     int
-	rosterMenuP       areaPlayer
-	rosterMenuItems   []rosterMenuItem
-	musicMenuOpen     bool
-	musicMenuAt       sdl.Point
-	musicMenuTab      int
-	musicMenuThemed   bool
-	musicMenuFrom     musicMenuSource
-	pairSearch        string
-	pairScroll        int32
-	pairWith          int
-	pairOrder         int
-	showPair          bool
+	showAreaWheel   bool
+	pairPopupChar   string
+	pairPopupUID    string
+	pairAreaReset   bool
+	rosterMenuMe    bool
+	rosterMenuAt    sdl.Point
+	rosterMenuTab   int
+	rosterMenuP     areaPlayer
+	rosterMenuItems []rosterMenuItem
+	musicMenuAt     sdl.Point
+	musicMenuTab    int
+	musicMenuThemed bool
+	musicMenuFrom   musicMenuSource
+	pairSearch      string
+	pairScroll      int32
+	pairWith        int
+	pairOrder       int
 
 	// --- character select ---
 	charSearch     string
@@ -258,8 +250,6 @@ type tabScreen struct {
 	rosterLegacy       bool
 
 	// --- mod / CM panels ---
-	showModDash      bool // the mod (ban/kick) dashboard panel is open
-	showCMPanel      bool // the separate CM (area control) panel is open
 	modDashTargetUID string
 	// Ban/Kick box: a frozen snapshot of the target taken when the box opens, so a roster rebuild can't repoint a
 	// destructive command. Only the IPID may fill in later (re-resolved by the frozen UID).
@@ -281,11 +271,9 @@ type tabScreen struct {
 	modTemplatesEdit bool            // the ban box's reason-template editor is open (× removes a chip)
 	modDurEdit       bool            // the ban box's custom-duration editor is open (× removes a chip)
 	modDurInput      string          // the "add custom duration" field's draft ("45m", "2 days", …)
-	showModcall      bool            // modcall reason dialog
 	modReason        string
 
 	// --- evidence panel ---
-	showEvid          bool // evidence panel
 	evidIdx           int  // selected evidence (-1 = none)
 	evidEditing       bool // editor open (add when evidIdx == -1)
 	evidName          string
@@ -294,10 +282,9 @@ type tabScreen struct {
 	evidScroll        int32
 	evidDescScroll    int32 // scrolls the inspector's description
 	evidDescScrollIdx int   // the item evidDescScroll belongs to, so changing the selection resets the scroll
-	// evidCtxMenu opens the right-click menu over the evidence list at evidCtxX/evidCtxY.
-	evidCtxMenu bool
-	evidCtxX    int32
-	evidCtxY    int32
+	// evidCtxX/evidCtxY locate the right-click menu over the evidence list.
+	evidCtxX int32
+	evidCtxY int32
 	// evidInspectorDetached pops the inspector out into its own floating window; evidInspectorWin is its geometry.
 	evidInspectorDetached bool
 	evidInspectorWin      floatWin
@@ -313,16 +300,13 @@ type tabScreen struct {
 	evidLocalOrigin string
 	// Server evidence image picker: with streaming on, the editor's "Browse…" opens a modal grid of the server's
 	// evidence/ autoindex instead of the local folder browser.
-	evidServerPickerOpen bool
-	evidServerNames      []string
-	evidServerLower      []string
-	evidServerBusy       bool
-	evidServerSearch     string
-	evidServerScroll     int32
-	// evidDiscardConfirm is the "Stop editing?" modal shown when the selection changes while the editor is open.
+	evidServerNames  []string
+	evidServerLower  []string
+	evidServerBusy   bool
+	evidServerSearch string
+	evidServerScroll int32
 	// evidDiscardTarget is the index the swap would land on (-1 = Add new).
-	evidDiscardConfirm bool
-	evidDiscardTarget  int
+	evidDiscardTarget int
 	// evidConflict is the incoming-edit compare view: an EE for the item being edited arrived mid-edit.
 	// evidIncoming snapshots the server's new {name,desc,image} for Keep mine / Accept theirs.
 	evidConflict bool
@@ -337,7 +321,6 @@ type tabScreen struct {
 	favBoxGrabDX     int32
 	favBoxGrabDY     int32
 	// Floating Sprite Style box: non-modal, draggable picker for the transmitted sprite style; session-only.
-	showStyleBox     bool
 	styleBoxX        int32
 	styleBoxY        int32
 	styleBoxPlaced   bool
@@ -353,12 +336,10 @@ type tabScreen struct {
 	stylePrevBgKey string
 	stylePrevWarm  string
 	// The FX button opens a floating effect list.
-	showFxPicker bool
 	// icSwatchRect is where the IC colour swatch drew this frame; the colour wheel anchors to it.
-	showICColorWheel bool
-	icSwatchRect     sdl.Rect
-	icColorHexBuf    string
-	fxBtnRect        sdl.Rect // last-drawn FX button rect (the picker anchors above it + the fence finds it)
+	icSwatchRect  sdl.Rect
+	icColorHexBuf string
+	fxBtnRect     sdl.Rect // last-drawn FX button rect (the picker anchors above it + the fence finds it)
 	// Emoji picker: emojiBtnRect anchors the overlay.
 	showEmojiPicker bool
 	emojiBtnRect    sdl.Rect

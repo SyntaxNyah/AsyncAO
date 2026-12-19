@@ -162,7 +162,7 @@ func TestClickedPressIsNoLongerNew(t *testing.T) {
 	if !c.Input.Pressable(pressTestA, pressTestRectA, PressOpts{}).Clicked {
 		t.Fatal("a press and release in one frame did not click")
 	}
-	if c.Input.Pressed() || c.Input.TakePressOutside(pressTestRectB) {
+	if c.Input.Pressed() {
 		t.Fatal("the press that clicked still counts as new, so what it opened would close on it")
 	}
 }
@@ -171,9 +171,16 @@ func TestPressOutsideLeavesAnotherWidgetsPress(t *testing.T) {
 	c := NewBareCtx(nil, nil)
 	pressTestFrame(c, 25, 10, sdl.MOUSEBUTTONDOWN)
 	c.Input.Pressable(pressTestA, pressTestRectA, PressOpts{})
+	menuID := ID("press-outside-menu")
 	menu := sdl.Rect{X: 100, Y: 100, W: 30, H: 30}
-	if !c.Input.TakePressOutside(menu) {
-		t.Fatal("a press outside the menu on another widget was not reported")
+	c.Layers.Open(menuID, LayerPopover, CloseOpts{OutsidePress: true})
+	if !c.Layers.Begin(menuID, menu) {
+		t.Fatal("the menu did not open")
+	}
+	c.Layers.End()
+	c.Layers.HandleInput()
+	if c.Layers.IsOpen(menuID) {
+		t.Fatal("a press outside the menu did not close it")
 	}
 	if !c.Input.HasCapture(pressTestA) {
 		t.Fatal("the menu's click-away took the press from the widget that had it")

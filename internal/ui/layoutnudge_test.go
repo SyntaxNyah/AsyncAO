@@ -121,7 +121,7 @@ func stageThemedNudge(t *testing.T) *App {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
 	a.activeState().sess = &courtroom.Session{} // editorDrawSiteRuns: an editor only owns a live courtroom
 	applyThemeGeometryForTest(a, nudgeThemeLayout())
-	a.layoutEdit = true
+	a.startLayoutEdit()
 	a.editTgt = designTarget(nudgeWidgetKey)
 	a.themeWindowLayout(stripEditW, stripEditH) // the cache the nudge reads is built by the pass
 	return a
@@ -283,7 +283,7 @@ func TestTabStripNudgeMovesOneScreenPixelAtEveryScale(t *testing.T) {
 			a := stageTabbarlessCourtroom(t, stripEditTheme)
 			a.activeState().sess = &courtroom.Session{}
 			tc.apply(a)
-			a.layoutEdit = true
+			a.startLayoutEdit()
 			a.editTgt = designTarget(themeTabBarKey)
 			a.themeLay.valid = false
 
@@ -365,7 +365,7 @@ func stageClassicNudge(t *testing.T) *App {
 	a.screen = ScreenCourtroom
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().sess = &courtroom.Session{}
-	a.classicEdit = true
+	a.startClassicEdit()
 	a.classicTgt = classicTarget(slotOOC)
 	a.regSlot(slotOOC, sdl.Rect{X: 301, Y: 205, W: 320, H: 140}, sdl.Rect{X: 301, Y: 205, W: 320, H: 140})
 	return a
@@ -522,7 +522,10 @@ func TestArrowsAreUntouchedWithNoEditorArmed(t *testing.T) {
 		name  string
 		spoil func(*App)
 	}{
-		{"no editor armed", func(a *App) { a.classicEdit, a.layoutEdit = false, false }},
+		{"no editor armed", func(a *App) {
+			a.stopClassicEdit()
+			a.stopLayoutEdit()
+		}},
 		{"not on the courtroom screen", func(a *App) { a.screen = ScreenSettings }},
 		{"no room", func(a *App) { a.activeState().room = nil }},
 		{"no session", func(a *App) { a.activeState().sess = nil }},
@@ -598,7 +601,7 @@ func TestNudgeConsumesTheKeyItOwns(t *testing.T) {
 func TestNudgeIgnoresADegenerateBox(t *testing.T) {
 	a := stageTabbarlessCourtroom(t, stripEditTheme)
 	a.activeState().sess = &courtroom.Session{}
-	a.layoutEdit = true
+	a.startLayoutEdit()
 	a.editTgt = designTarget(themeTabBarKey)
 	a.themeLay.valid = false
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
@@ -641,7 +644,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	a := stageClassicNudge(t)
 	before := classicNudgeRect(a)
 	a.togglePalette() // the real front door: Ctrl+Space reaches this with an editor armed
-	if !a.paletteOpen {
+	if !a.ctx.Layers.IsOpen(paletteLayerID) {
 		t.Fatal("fixture: the palette did not open")
 	}
 
@@ -660,7 +663,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	}
 
 	// A blurred search field is NOT the same question: clicking the palette's own
-	// chrome drops the focus while its row selection stays live, so paletteOpen has to
+	// chrome drops the focus while its row selection stays live, so the palette layer has to
 	// be checked as well as focusID, not instead of it.
 	a.ctx.Focus.Set(uikit.NoWidget)
 	keyDown(a.ctx, sdl.K_DOWN, 0)
@@ -672,7 +675,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	// And the nudge comes straight back when the palette closes — the yield is scoped
 	// to the frames another surface actually owns.
 	a.togglePalette()
-	if a.paletteOpen {
+	if a.ctx.Layers.IsOpen(paletteLayerID) {
 		t.Fatal("fixture: the palette did not close")
 	}
 	if !pressNudge(t, a, sdl.K_DOWN, false, classicNudgeW, classicNudgeH) {
@@ -721,7 +724,8 @@ func TestArmingAnEditorDropsTheFocusedField(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageClassicNudge(t)
-			a.classicEdit, a.layoutEdit = false, false
+			a.stopClassicEdit()
+			a.stopLayoutEdit()
 			a.ctx.Focus.Set(uikit.ID("icmsg"))
 			tc.arm(a)
 			if a.ctx.Focus.ID() != uikit.NoWidget {
@@ -733,7 +737,7 @@ func TestArmingAnEditorDropsTheFocusedField(t *testing.T) {
 	// End to end on the classic editor: arm with a field focused, re-select the slot
 	// the way a user's click does, and the very first arrow must still nudge.
 	a := stageClassicNudge(t)
-	a.classicEdit = false
+	a.stopClassicEdit()
 	a.ctx.Focus.Set(uikit.ID("icmsg"))
 	a.startClassicEdit()
 	a.classicTgt = classicTarget(slotOOC) // the arm clears the selection; the user's click re-sets it
@@ -812,7 +816,7 @@ func stageElementNudge(t *testing.T, mutate func(*theme.Element)) *App {
 	a.screen = ScreenCourtroom
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().sess = &courtroom.Session{}
-	a.layoutEdit = true
+	a.startLayoutEdit()
 	el := theme.Element{ID: "badge", Kind: theme.ElemShape, Rect: elemNudgeRect}
 	if mutate != nil {
 		mutate(&el)

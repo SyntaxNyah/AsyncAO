@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -71,20 +70,20 @@ const (
 // magnetism list; it is iterated only on cold paths and during a drag, so no settled frame touches it.
 // Adding a panel needs a slotPanel const, a row here and seed/persist wiring in its draw.
 var panelSlotTable = []panelSlot{
-	{slotPanelPair, func(a *App) *floatWin { return &a.pairWin }, pairPanelDefW, panelNomPairH, pairPanelMinW, pairPanelMinH, func(a *App) bool { return a.activeScreen().showPair }},
+	{slotPanelPair, func(a *App) *floatWin { return &a.pairWin }, pairPanelDefW, panelNomPairH, pairPanelMinW, pairPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatPair}) }},
 	// The mod dashboard hides while its ban box is open, so the magnetism list must skip it too.
-	{slotPanelMod, func(a *App) *floatWin { return &a.modWin }, modDashW, modDashH, modDashMinW, modDashMinH, func(a *App) bool { return a.activeScreen().showModDash && a.activeScreen().banBoxKind == 0 }},
-	{slotPanelCM, func(a *App) *floatWin { return &a.cmWin }, cmPanelDefW, cmPanelDefH, cmPanelMinW, cmPanelMinH, func(a *App) bool { return a.activeScreen().showCMPanel }},
-	{slotPanelHK, func(a *App) *floatWin { return &a.hkWin }, hkSheetDefW, panelNomHKH, hkSheetMinW, hkSheetMinH, func(a *App) bool { return a.showHotkeys }},
-	{slotPanelEvid, func(a *App) *floatWin { return &a.evidWin }, evidPanelDefW, evidPanelDefH, evidPanelMinW, evidPanelMinH, func(a *App) bool { return a.activeScreen().showEvid }},
-	{slotPanelModcall, func(a *App) *floatWin { return &a.modcallWin }, modcallPanelDefW, modcallPanelDefH, modcallPanelMinW, modcallPanelMinH, func(a *App) bool { return a.activeScreen().showModcall }},
-	{slotPanelBan, func(a *App) *floatWin { return &a.banWin }, banBoxDefW, panelNomBanH, banBoxMinW, panelNomBanMinH, func(a *App) bool { return a.activeScreen().banBoxKind != 0 }},
-	{slotPanelDebug, func(a *App) *floatWin { return &a.debugWin }, debugPanelW, debugPanelH, debugPanelMinW, debugPanelMinH, func(a *App) bool { return a.activeScreen().showDebugPanel }},
-	{slotPanelClient, func(a *App) *floatWin { return &a.clientWin }, clientWinDefW, clientWinDefH, clientWinMinW, clientWinMinH, func(a *App) bool { return a.splitActive() }},
-	{slotPanelPieces, func(a *App) *floatWin { return &a.piecesWin }, toolboxPiecesW, toolboxPiecesMaxH, toolboxPiecesMinW, toolboxPiecesMinH, func(a *App) bool { return a.toolboxPinned && a.toolboxPieces }},
-	{slotPanelTimer, func(a *App) *floatWin { return &a.timerWin }, timerPanelDefW, timerPanelDefH, timerPanelMinW, timerPanelMinH, func(a *App) bool { return a.showTimer }},
-	{slotPanelLogin, func(a *App) *floatWin { return &a.loginWin }, loginPanelDefW, loginPanelDefH, loginPanelMinW, loginPanelMinH, func(a *App) bool { return a.prompts().Shown() }},
-	{slotPanelPairPop, func(a *App) *floatWin { return &a.pairPopWin }, pairPopPanelDefW, pairPopPanelDefH, pairPopPanelMinW, pairPopPanelMinH, func(a *App) bool { return a.activeScreen().pairPopupOpen }},
+	{slotPanelMod, func(a *App) *floatWin { return &a.modWin }, modDashW, modDashH, modDashMinW, modDashMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatModDash}) }},
+	{slotPanelCM, func(a *App) *floatWin { return &a.cmWin }, cmPanelDefW, cmPanelDefH, cmPanelMinW, cmPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatCM}) }},
+	{slotPanelHK, func(a *App) *floatWin { return &a.hkWin }, hkSheetDefW, panelNomHKH, hkSheetMinW, hkSheetMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatHotkeys}) }},
+	{slotPanelEvid, func(a *App) *floatWin { return &a.evidWin }, evidPanelDefW, evidPanelDefH, evidPanelMinW, evidPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatEvidence}) }},
+	{slotPanelModcall, func(a *App) *floatWin { return &a.modcallWin }, modcallPanelDefW, modcallPanelDefH, modcallPanelMinW, modcallPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatModcall}) }},
+	{slotPanelBan, func(a *App) *floatWin { return &a.banWin }, banBoxDefW, panelNomBanH, banBoxMinW, panelNomBanMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatBan}) }},
+	{slotPanelDebug, func(a *App) *floatWin { return &a.debugWin }, debugPanelW, debugPanelH, debugPanelMinW, debugPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatDebug}) }},
+	{slotPanelClient, func(a *App) *floatWin { return &a.clientWin }, clientWinDefW, clientWinDefH, clientWinMinW, clientWinMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatClient}) }},
+	{slotPanelPieces, func(a *App) *floatWin { return &a.piecesWin }, toolboxPiecesW, toolboxPiecesMaxH, toolboxPiecesMinW, toolboxPiecesMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatPieces}) }},
+	{slotPanelTimer, func(a *App) *floatWin { return &a.timerWin }, timerPanelDefW, timerPanelDefH, timerPanelMinW, timerPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatTimer}) }},
+	{slotPanelLogin, func(a *App) *floatWin { return &a.loginWin }, loginPanelDefW, loginPanelDefH, loginPanelMinW, loginPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatLogin}) }},
+	{slotPanelPairPop, func(a *App) *floatWin { return &a.pairPopWin }, pairPopPanelDefW, pairPopPanelDefH, pairPopPanelMinW, pairPopPanelMinH, func(a *App) bool { return a.panelShown(floatID{layer: floatPairPopup}) }},
 }
 
 // extrasWidgets returns the widget table, built once; the closures capture the stable *App, so caching is safe.
@@ -96,22 +95,12 @@ func (a *App) extrasWidgets() []extrasWidget {
 			{"Jukebox", "Your saved music playlists", hotkeyJukebox, func() { a.openJukebox() }},
 			{"Background", "Change the courtroom background", hotkeyBackground, func() { a.openBgPicker() }},
 			{"Evidence", "Add / view case evidence", hotkeyEvidence, func() { a.toggleEvidence() }},
-			{"Call Mod", "Call a moderator to this room", hotkeyModcall, func() { a.activeScreen().showModcall = true }},
+			{"Call Mod", "Call a moderator to this room", hotkeyModcall, func() { a.openFloatPanel(floatModcall) }},
 			{"Mod / CM", "Server-aware moderation + room (CM) controls — ban/kick with a live command preview", hotkeyModDash, func() { a.toggleModDash() }},
-			{"Pair", "Pair up — share the stage with another character", hotkeyPairMenu, func() { a.activeScreen().showPair = true }},
+			{"Pair", "Pair up — share the stage with another character", hotkeyPairMenu, func() { a.openFloatPanel(floatPair) }},
 			{"Login", "Log in with saved credentials", hotkeyLogin, func() { a.openLoginDialog() }},
 			{"★ Fav Emotes", "Floating box of just your starred emotes (Ctrl+A)", hotkeyFavEmotes, func() {
-				a.d.Prefs.Update(func(
-					sn *config.
-						Settings) {
-
-					sn.
-						FavEmoteBox =
-
-						true
-
-				})
-
+				a.openFloatPanel(floatFavEmotes)
 			}},
 			{"Hotkeys", "Show every keyboard shortcut, including your custom ones (F1)", "", func() { a.openHotkeyCheatSheet() }},
 			{"Debug", "Diagnostics: server software, live packet inspector, performance + asset/prefetch stats, and the failure log (F8, or Settings → Power user)", "", func() { a.toggleDebugPanel() }},
@@ -136,7 +125,7 @@ func (a *App) extrasWidgets() []extrasWidget {
 
 // toggleExtrasBox shows or hides the box (hotkeyExtras, or Esc in the bare courtroom).
 func (a *App) toggleExtrasBox() {
-	a.showWidgets = !a.showWidgets
+	a.toggleFloatPanel(floatExtras)
 }
 
 // extrasPalette is the resolved Extras-box theme for a frame; empty prefs keep the stock kit colours.
@@ -178,7 +167,7 @@ func (a *App) blockingCourtPopup() bool {
 	// by footprint, and adding one would make extrasSurfaceLive false and disable its own fence.
 	// Not courtroomModalUp's set: this adds classicEdit. Ask courtroomModalUp whether drawCourtroomModals will take the
 	// screen.
-	return a.ward.show || a.showJukebox || a.activeScreen().bgPick.show || a.activeScreen().showSfxBrowser ||
+	return a.ctx.Layers.IsOpen(wardrobeLayerID) || a.ctx.Layers.IsOpen(jukeboxLayerID) || a.tabLayerOpen(bgPickerLayerID) || a.tabLayerOpen(sfxBrowserInputID) ||
 		a.classicEdit
 }
 
@@ -365,6 +354,7 @@ func (a *App) detachWidget(id int, mx, my int32) {
 	}
 	x, y := mx-detachedBoxW/2, my-extrasTitleH/2
 	a.extrasDetached = append(a.extrasDetached, detachedWidget{id: id, x: x, y: y})
+	a.openFloatWindow(floatID{layer: floatTornWidget, item: id})
 	a.extrasDetachDragging = true
 	a.extrasDetachIdx = len(a.extrasDetached) - 1
 	a.extrasGrabDX, a.extrasGrabDY = mx-x, my-y
@@ -395,6 +385,7 @@ func (a *App) reattachWidget(i int) {
 		return
 	}
 	a.clearClassicSlot(tornWidgetSlotKey(a.extrasDetached[i].id)) // capture id BEFORE the splice
+	a.closeFloatWindow(floatID{layer: floatTornWidget, item: a.extrasDetached[i].id})
 	a.extrasDetached = append(a.extrasDetached[:i], a.extrasDetached[i+1:]...)
 	a.extrasDetachDragging = false
 }
@@ -425,6 +416,7 @@ func (a *App) reconstructTornWidgets(w, h int32) {
 		}
 		r := fracToRect(frac, w, h) // torn widgets are unanchored → plain frac→px
 		a.extrasDetached = append(a.extrasDetached, detachedWidget{id: id, x: r.X, y: r.Y, w: r.W, h: r.H})
+		a.openFloatWindow(floatID{layer: floatTornWidget, item: id})
 	}
 }
 
@@ -500,11 +492,13 @@ func (a *App) drawFloatingPanels(w, h int32) {
 // drawFloat draws one floating window. pressed is the frame's press edge, which the window that takes it clears.
 func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
 	c := a.ctx
-	c.Layers.Push(uikit.LayerFloating, id.widgetID(), a.floatRect(id, w, h))
-	defer c.Layers.Pop()
 	if a.closeFloat(id) {
 		return
 	}
+	if !a.beginFloatPanel(id, a.floatRect(id, w, h)) {
+		return
+	}
+	defer c.Layers.End()
 	a.drawnFloat = id.layer
 	defer func() { a.drawnFloat = floatNone }()
 	switch id.layer {
@@ -566,7 +560,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
 	c.Text.Label(r.X+10, r.Y+6, "AsyncAO Extras", pal.text)
 	if c.Widgets.ButtonCol(uikit.ID("App.drawExtrasMainBox/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 4, W: 20, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
-		a.showWidgets = false
+		a.closeFloatPanel(floatExtras)
 		if !a.extrasCloseHintShown { // tell them how to get it back — once per session
 			a.extrasCloseHintShown = true
 			a.warnLine = clampLine("Extras hidden — press Ctrl+" + strings.ToUpper(a.hotkeyFor(hotkeyExtras)) + " or Extras → AsyncAO Extras box to reopen")

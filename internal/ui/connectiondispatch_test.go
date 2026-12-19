@@ -374,7 +374,7 @@ func TestActiveDropWithAutoReconnectFreezesUnderDialog(t *testing.T) {
 	if conn.Status().Phase != connection.Reconnecting {
 		t.Fatalf("setup: connection phase = %v, want Reconnecting", conn.Status().Phase)
 	}
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("an active drop with auto-reconnect on must show the reason over the frozen courtroom")
 	}
 	if a.screen != ScreenCourtroom || a.activeState().room == nil || a.activeState().sess == nil {

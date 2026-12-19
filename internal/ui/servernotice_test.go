@@ -53,8 +53,7 @@ const (
 // (the server answers our join with BD and closes, so there is no courtroom yet). It
 // must now raise the box, attribute it to the server we dialled, and keep the WHOLE
 // reason — the last line especially. The disconnect dialog must NOT open: the two
-// surfaces are mutually exclusive branches, and `disconnectDlg.open ⇒ screen ==
-// Courtroom` is an invariant the frame tail relies on.
+// surfaces are mutually exclusive branches, and an open disconnect dialog implies a courtroom screen.
 func TestAPreCourtroomBanRaisesTheNoticeBoxWithTheTail(t *testing.T) {
 	a := froomApp(t)
 	a.activeState().room = nil // a drop before the courtroom: char-select, or a refused join
@@ -63,7 +62,7 @@ func TestAPreCourtroomBanRaisesTheNoticeBoxWithTheTail(t *testing.T) {
 	a.handleInvoluntaryDrop("Banned: " + noticeLockdownReason)
 
 	d := &a.serverNoticeDlg
-	if !d.open {
+	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Fatal("a pre-courtroom ban raised no box — the reason is back to one lobby label, " +
 			"which is the bug this exists to fix")
 	}
@@ -87,7 +86,7 @@ func TestAPreCourtroomBanRaisesTheNoticeBoxWithTheTail(t *testing.T) {
 	if d.title == "" {
 		t.Error("no title: the box would draw a blank heading band")
 	}
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("the disconnect dialog opened too — it must never be up off the courtroom screen")
 	}
 	if a.screen != ScreenLobby {
@@ -119,7 +118,7 @@ func TestOnlyAServersOwnWordsRaiseTheBox(t *testing.T) {
 			a := froomApp(t)
 			a.activeState().room = nil
 			a.handleInvoluntaryDrop(tc.reason)
-			if got := a.serverNoticeDlg.open; got != tc.want {
+			if got := a.ctx.Layers.IsOpen(serverNoticeLayerID); got != tc.want {
 				t.Errorf("box open = %v, want %v for %q", got, tc.want, tc.reason)
 			}
 		})
@@ -135,7 +134,7 @@ func TestADeliberateDisconnectIsSilent(t *testing.T) {
 	a.activeState().room = nil
 	a.deliberateClose = true
 	a.handleInvoluntaryDrop("Kicked: you left")
-	if a.serverNoticeDlg.open {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("a deliberate close raised a modal")
 	}
 }
@@ -156,7 +155,7 @@ func TestARemovalNoticeCannotBeBuriedByAnythingElse(t *testing.T) {
 	// The disconnect dialog is the other blocking modal: it dismisses a live INFO
 	// notice (moot the instant the session is gone) and must leave a removal alone.
 	a.openDisconnectDialog("S", "ws://s", "connection lost", a.now())
-	if !a.serverNoticeDlg.open || a.serverNoticeDlg.kind != serverNoticeRemoved {
+	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) || a.serverNoticeDlg.kind != serverNoticeRemoved {
 		t.Error("the disconnect dialog destroyed a removal notice")
 	}
 
@@ -164,7 +163,7 @@ func TestARemovalNoticeCannotBeBuriedByAnythingElse(t *testing.T) {
 	b := froomApp(t)
 	b.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, "S", "motd")
 	b.openDisconnectDialog("S", "ws://s", "connection lost", b.now())
-	if b.serverNoticeDlg.open {
+	if b.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("an info notice stayed up under the disconnect dialog — two blocking modals stacked")
 	}
 
@@ -191,7 +190,7 @@ func TestOpeningANoticeDropsEveryFieldOfThePreviousOne(t *testing.T) {
 	}
 	a.closeServerNotice()
 	d := &a.serverNoticeDlg
-	if d.open || d.kind != serverNoticeNone || d.title != "" || d.server != "" || d.body != "" ||
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) || d.kind != serverNoticeNone || d.title != "" || d.server != "" || d.body != "" ||
 		d.wrap.lines != nil {
 		t.Errorf("closing left state behind (%+v) — the zero value is the closed state", *d)
 	}
@@ -528,12 +527,12 @@ func TestTheNoticeBoxDrawsThroughTheFrameAndTakesItsClicks(t *testing.T) {
 	// makes the arm below meaningful rather than "any click closes it".
 	x, y := serverNoticeCloseCentre(a, frameHarnessW, frameHarnessH)
 	driveClickAt(a, frameHarnessW/2, y-serverNoticeLineH*3)
-	if !a.serverNoticeDlg.open {
+	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Fatal("a click on the panel body closed the box")
 	}
 
 	driveClickAt(a, x, y)
-	if a.serverNoticeDlg.open {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("the box's own dismiss button did nothing — the frame tail is not restoring the " +
 			"pointer for it, so the modal is unclosable by mouse")
 	}
@@ -569,7 +568,7 @@ func TestTheNoticeBoxLeavesTheChromeBehindItDead(t *testing.T) {
 		t.Error("the menu bar took a click through the notice box — the strip must be inert " +
 			"(menuBarSuppressed) and the pointer fenced while a blocking modal is up")
 	}
-	if !a.serverNoticeDlg.open {
+	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("the click dismissed the box from outside the panel")
 	}
 }
@@ -588,14 +587,14 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 		t.Skip("no key is bound to the evidence action in this build")
 	}
 	driveHotkey(a, key)
-	if !a.activeScreen().showEvid {
+	if !a.floatPanelOpen(floatID{layer: floatEvidence}) {
 		t.Skip("the evidence chord does not fire in this fixture, so the gate below proves nothing")
 	}
 
-	a.activeScreen().showEvid = false
+	a.closeFloatPanel(floatEvidence)
 	a.openServerNotice(serverNoticeInfo, serverNoticeInfoTitle, "S", "read the rules")
 	driveHotkey(a, key)
-	if a.activeScreen().showEvid {
+	if a.floatPanelOpen(floatID{layer: floatEvidence}) {
 		t.Error("a courtroom chord fired under the notice box — handleHotkeys must stand down " +
 			"for it, exactly as it does for the disconnect dialog")
 	}
@@ -608,7 +607,7 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 func TestEscClosesTheNoticeBoxFirst(t *testing.T) {
 	a := froomApp(t)
 	a.ctx = drawnCtx(t, nil)
-	a.activeScreen().showMessages = true
+	a.openFloatPanel(floatMessages)
 	a.openServerNotice(serverNoticeRemoved, "The server banned you.", "S", noticeLockdownReason)
 
 	driveDrawEscape(a.ctx, func() {
@@ -616,10 +615,10 @@ func TestEscClosesTheNoticeBoxFirst(t *testing.T) {
 		a.drawFloat(floatID{layer: floatMessages}, frameHarnessW, frameHarnessH, &pressed)
 		a.drawServerNotice(frameHarnessW, frameHarnessH)
 	})
-	if a.serverNoticeDlg.open {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("Esc closed something else and left the box up")
 	}
-	if !a.activeScreen().showMessages {
+	if !a.floatPanelOpen(floatID{layer: floatMessages}) {
 		t.Error("Esc closed the panel behind the box as well — one layer per press")
 	}
 }
@@ -678,7 +677,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 		t.Errorf("Enter under the notice box dialled %q — the box's own text is the reason that "+
 			"server is unreachable", a.dial.url)
 	}
-	if !a.serverNoticeDlg.open {
+	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("Enter dismissed the box; only Esc and its own button do that, and a ban reason " +
 			"must not vanish on the keystroke that was trying to rejoin")
 	}
@@ -892,7 +891,7 @@ func TestTheNoticeBoxStaysClickableInAWindowSmallerThanItself(t *testing.T) {
 			"panel is off the left edge or its buttons are above their own heading, which is "+
 			"exactly the state where a whitelist code cannot be copied", cx, cy, tinyW, tinyH)
 	}
-	if !a.serverNoticeDlg.open {
+	if !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		t.Error("Copy dismissed the box")
 	}
 }

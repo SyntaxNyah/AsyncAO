@@ -23,6 +23,7 @@ func previewLayerApp(t *testing.T) *App {
 	a.activeState().room = &courtroom.Courtroom{}
 	a.previewBase = "characters/Phoenix/(a)normal"
 	a.previewFrameRect = previewTestBox()
+	a.openSpritePreview()
 	return a
 }
 
@@ -42,7 +43,7 @@ func previewProbeClick(a *App, draw func(), x, y int32) {
 
 func TestPreviewLayerBlocksRowBeneath(t *testing.T) {
 	a := previewLayerApp(t)
-	a.previewPinned = true
+	a.pinPreview()
 	box, row := previewTestBox(), previewTestRow()
 	clicked := false
 	draw := previewProbeDraw(a, row, &clicked)
@@ -58,7 +59,8 @@ func TestPreviewLayerBlocksRowBeneath(t *testing.T) {
 
 func TestPreviewLayerKeepsOwnControlsClickable(t *testing.T) {
 	a := previewLayerApp(t)
-	a.previewPinned, a.previewZoom = true, 1
+	a.pinPreview()
+	a.previewZoom = 1
 	_, plus, _ := previewZoomRects(previewTestBox())
 	draw := func() { a.handlePreviewInput(uikit.ID("preview-layer-input")) }
 	previewProbeClick(a, draw, plus.X+plus.W/2, plus.Y+plus.H/2)
@@ -97,8 +99,11 @@ func TestPreviewWithoutBoxKeepsEarlierLayerBlocking(t *testing.T) {
 	probe := sdl.Rect{X: 100, Y: 10, W: floatProbeW, H: floatProbeH}
 	clicked := false
 	draw := func() {
-		a.ctx.Layers.Push(uikit.LayerFloating, uikit.ID("preview-menu-layer"), menu)
-		a.ctx.Layers.Pop()
+		menuLayer := uikit.ID("preview-menu-layer")
+		a.ctx.Layers.Open(menuLayer, uikit.LayerFloating, uikit.CloseOpts{})
+		if a.ctx.Layers.Begin(menuLayer, menu) {
+			a.ctx.Layers.End()
+		}
 		a.handlePreviewInput(uikit.ID("preview-layer-input"))
 		clicked = a.ctx.Input.Pressable(uikit.ID("preview-menu-under"), probe, uikit.PressOpts{}).Clicked
 	}
@@ -112,7 +117,9 @@ func TestPreviewClickIsConsumed(t *testing.T) {
 	for _, pinned := range []bool{false, true} {
 		t.Run(map[bool]string{false: "temporary", true: "pinned"}[pinned], func(t *testing.T) {
 			a := previewLayerApp(t)
-			a.previewPinned = pinned
+			if pinned {
+				a.pinPreview()
+			}
 			box := previewTestBox()
 			row := sdl.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H}
 			clicked := false
@@ -138,7 +145,7 @@ func TestPreviewDragAndResizeKeepPressCapture(t *testing.T) {
 	for _, resize := range []bool{false, true} {
 		t.Run(map[bool]string{false: "drag", true: "resize"}[resize], func(t *testing.T) {
 			a := previewLayerApp(t)
-			a.previewPinned = true
+			a.pinPreview()
 			box, row := previewTestBox(), previewTestRow()
 			startX, startY := box.X+20, box.Y+60
 			if resize {

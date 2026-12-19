@@ -108,10 +108,10 @@ func (a *App) pollUpdate() {
 		}
 		a.updateRel = out.rel
 		if out.rel == nil {
-			a.updateShow = false
+			a.closeUpdateModal()
 			break
 		}
-		a.updateShow = true
+		a.openUpdateModal()
 	default:
 	}
 	select {
@@ -264,23 +264,29 @@ func updateModalRects(w, h int32) (panel, notes, getBtn, laterBtn sdl.Rect) {
 
 var updateModalLayerID = uikit.ID("App.updateModal/layer")
 
+func (a *App) openUpdateModal() {
+	a.ctx.Layers.Open(updateModalLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeUpdateModal() {
+	a.ctx.Layers.Close(updateModalLayerID)
+}
+
 // handleUpdateInput consumes the modal's clicks and wheel before the screens see them.
 func (a *App) handleUpdateInput(w, h int32) {
 	if a.updateRel == nil {
 		return
 	}
 	c := a.ctx
-	if !a.updateShow {
-		c.Layers.Retire(updateModalLayerID)
-		return
-	}
-	c.Layers.Push(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(updateModalLayerID) {
-		a.updateShow = false
+	if _, closed := c.Layers.TakeClosed(updateModalLayerID); closed {
+		a.closeUpdateModal()
 		return
 	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
+	if !c.Layers.Begin(updateModalLayerID, panel) {
+		return
+	}
+	defer c.Layers.End()
 	if ticks := c.Input.WheelIn(notes); ticks != 0 {
 		a.updateScroll = max(a.updateScroll-ticks*uikit.ScrollStepPx, 0)
 	}
@@ -288,7 +294,6 @@ func (a *App) handleUpdateInput(w, h int32) {
 	laterPress := c.Input.Pressable(uikit.ID("App.handleUpdateInput/later"), laterBtn, uikit.PressOpts{})
 	// The buttons win their presses; this registers only the blank panel around them.
 	c.Input.Pressable(uikit.ID("App.handleUpdateInput/panel"), panel, uikit.PressOpts{})
-	outside := c.Input.TakePressOutside(panel)
 	switch {
 	case getPress.Clicked:
 		if a.updateStaged {
@@ -297,11 +302,7 @@ func (a *App) handleUpdateInput(w, h int32) {
 			a.startSelfUpdate() // download, verify, staged swap (or degrade)
 		}
 	case laterPress.Clicked:
-		a.updateShow = false
-		c.Layers.Retire(updateModalLayerID)
-	case outside:
-		a.updateShow = false // press off the panel dismisses
-		c.Layers.Retire(updateModalLayerID)
+		a.closeUpdateModal()
 	}
 }
 
@@ -310,14 +311,12 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 	if a.updateRel == nil {
 		return
 	}
-	if !a.updateShow {
+	c := a.ctx
+	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
+	if !c.Layers.Begin(updateModalLayerID, panel) {
 		return
 	}
-	c := a.ctx
-	c.Layers.Push(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-
-	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{A: 150}) // scrim
 	c.Draw.Fill(panel, sdl.Color{R: 12, G: 12, B: 18, A: 245})
 	c.Draw.Border(panel, uikit.ColAccent)

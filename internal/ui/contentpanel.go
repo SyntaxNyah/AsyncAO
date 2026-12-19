@@ -58,7 +58,6 @@ type cpVisibleRow struct {
 // contentPanelState is the single content panel. It keeps the last non-nil report because tickContentPackage nils
 // a.content when packaging finishes, which is exactly when the summary must still show.
 type contentPanelState struct {
-	open bool
 	// rec is the recording the report came from; packaging needs its Events and StartBg, which the report doesn't
 	// carry.
 	rec  *sceneRecording
@@ -113,6 +112,12 @@ type contentPanelState struct {
 
 var contentPanel contentPanelState
 
+var contentPanelLayerID = uikit.ID("App.drawContentPanel/layer")
+
+func (a *App) openContentPanel() {
+	a.ctx.Layers.Open(contentPanelLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
 // openContentReportFor loads a recording, starts the single-flight probe and opens the panel; pkg requests packaging
 // once ready.
 // Render thread only. A bad load or refused start leaves the panel closed with warnLine explaining why.
@@ -141,7 +146,7 @@ func (a *App) openContentReportFor(path string, pkg bool) {
 		return // StartContentReport set warnLine (busy / empty) and returned false
 	}
 	// Fresh run: reset the cached report + rows so a prior panel's data can't flash.
-	s.open = true
+	a.openContentPanel()
 	s.rec = rec
 	s.stem = stem
 	a.resetContentPanelRun(pkg)
@@ -222,7 +227,7 @@ func (a *App) switchContentSource(useLocal bool) bool {
 // strand the probe goroutines.
 func (a *App) closeContentPanel() {
 	s := &contentPanel
-	s.open = false
+	a.ctx.Layers.Close(contentPanelLayerID)
 	s.rec = nil
 	s.report = nil
 	s.packageWhenReady = false
@@ -412,17 +417,15 @@ func (a *App) useLocalSetupPath() {
 // drawContentPanel draws the modal last in drawSettings inside its own window layer.
 func (a *App) drawContentPanel(w, h int32) {
 	s := &contentPanel
-	if !s.open {
-		return
-	}
 	c := a.ctx
-	id := uikit.ID("App.drawContentPanel/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
+	if _, closed := c.Layers.TakeClosed(contentPanelLayerID); closed {
 		a.closeContentPanel()
 		return
 	}
+	if !c.Layers.Begin(contentPanelLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 
 	// Keep the last non-nil report: tickContentPackage nils a.content when packaging finishes.
 	if r := a.ContentJobReport(); r != nil {

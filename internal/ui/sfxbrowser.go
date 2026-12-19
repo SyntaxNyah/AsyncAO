@@ -19,13 +19,25 @@ const (
 	sfxBrowserH    = int32(460)
 )
 
+func (a *App) openSfxBrowser() {
+	a.activeScreen().sfxBrowserQuery = ""
+	a.activeScreen().sfxBrowserScroll = 0
+	a.openTabLayer(sfxBrowserInputID, uikit.LayerPopover, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeSfxBrowser() {
+	a.closeTabLayer(sfxBrowserInputID)
+	a.activeScreen().sfxBrowserQuery = ""
+	a.activeScreen().sfxBrowserScroll = 0
+}
+
 // toggleSfxBrowser opens or closes the browser; opening clears the stale query.
 func (a *App) toggleSfxBrowser() {
-	a.activeScreen().showSfxBrowser = !a.activeScreen().showSfxBrowser
-	if a.activeScreen().showSfxBrowser {
-		a.activeScreen().sfxBrowserQuery = ""
-		a.activeScreen().sfxBrowserScroll = 0
+	if a.ctx.Layers.IsOpen(sfxBrowserInputID) {
+		a.closeSfxBrowser()
+		return
 	}
+	a.openSfxBrowser()
 }
 
 // selectSFXOverride points the IC-bar override at a sound name via sfxChoiceIdx: select it if listed, else append it.
@@ -105,41 +117,34 @@ func sfxBrowserRect(w, h int32) sdl.Rect {
 
 // sfxBrowserFrame publishes the browser before the screen and keeps an outside press from clicking through.
 func (a *App) sfxBrowserFrame(w, h int32) {
-	if !a.activeScreen().showSfxBrowser {
+	c := a.ctx
+	if !a.tabLayerOpen(sfxBrowserInputID) {
 		return
 	}
-	c := a.ctx
 	if c.Layers.ModalOpen() {
-		a.activeScreen().showSfxBrowser = false
+		a.closeSfxBrowser()
 		return
 	}
 	panel := sfxBrowserRect(w, h)
-	c.Layers.Push(uikit.LayerPopover, sfxBrowserInputID, panel)
-	c.Layers.Pop()
-	if c.Input.TakePressOutside(panel) {
-		a.activeScreen().showSfxBrowser = false
-		c.Input.TakeClick()
+	if a.beginTabLayer(sfxBrowserInputID, panel) {
+		c.Layers.End()
 	}
 }
 
 // drawSfxBrowser paints the modal: a search / free-text field, a "use the typed name" row, and a scrollable list.
 func (a *App) drawSfxBrowser(w, h int32) {
 	c := a.ctx
-	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
+	if _, closed := a.takeTabLayerClosed(sfxBrowserInputID); closed {
+		a.closeSfxBrowser()
+		return
+	}
 	bw, bh := sfxBrowserW, sfxBrowserH
 	panel := sfxBrowserRect(w, h)
-	c.Layers.Push(uikit.LayerPopover, sfxBrowserInputID, panel)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(sfxBrowserInputID) {
-		a.activeScreen().showSfxBrowser = false
+	if !a.beginTabLayer(sfxBrowserInputID, panel) {
 		return
 	}
-	// A press on the dimmed backdrop closes; a press inside is handled by the widgets below.
-	if c.Input.TakePressOutside(panel) {
-		a.activeScreen().showSfxBrowser = false
-		c.Input.TakeClick()
-		return
-	}
+	defer c.Layers.End()
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
 	c.Draw.Fill(panel, uikit.ColPanel)
 	c.Draw.Border(panel, uikit.ColAccent)
 	x := panel.X + 16
@@ -147,7 +152,7 @@ func (a *App) drawSfxBrowser(w, h int32) {
 
 	c.Text.Heading(x, panel.Y+12, "SFX Browser", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawSfxBrowser/Close"), sdl.Rect{X: panel.X + bw - 16 - 64, Y: panel.Y + 12, W: 64, H: btnH}, "Close") {
-		a.activeScreen().showSfxBrowser = false
+		a.closeSfxBrowser()
 		return
 	}
 
@@ -249,6 +254,6 @@ func (a *App) drawSfxRow(id uikit.WidgetID, r sdl.Rect, name string, fav bool, u
 		a.selectSFXOverride(name)
 		a.warnLine = clampLine("SFX for your next message: " + name)
 		a.warnAt = a.now()
-		a.activeScreen().showSfxBrowser = false
+		a.closeSfxBrowser()
 	}
 }

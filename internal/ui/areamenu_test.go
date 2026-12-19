@@ -50,7 +50,7 @@ func TestAreaMenuRowsAreAllReachableActions(t *testing.T) {
 	// The CM route is not a duplicate control: it opens the panel that already owns
 	// lock / unlock / area-kick.
 	a.areaMenuAct(areaMenuCMPanel)
-	if !a.activeScreen().showCMPanel {
+	if !a.floatPanelOpen(floatID{layer: floatCM}) {
 		t.Error("the CM row must open the CM panel rather than growing its own lock/kick copies")
 	}
 }
@@ -153,10 +153,11 @@ func TestEachListMenuHoldsOnlyItsOwnRows(t *testing.T) {
 		{"torn areas", logTabMusic, musicMenuFromAreas, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := newTestApp(t, bareTestApp, nil)
+			a := newTestApp(t, fullTestApp, nil)
 			a.activeScreen().logTab = tc.tab
 			if tc.torn {
-				a.classicOv = map[string][4]float64{tornKeyFor(logTabAreas): {}}
+				a.classicOv = map[string][4]float64{}
+				a.tearOffTab(logTabAreas, 1280, 720)
 			}
 			a.activeScreen().musicMenuFrom = tc.from
 			first, last := -1, -1

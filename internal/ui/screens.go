@@ -245,10 +245,10 @@ type courtroomModal struct {
 // courtroomModals is that list in priority order; plain function values, so walking it allocates nothing. A row here
 // ends the courtroom pass, so non-blocking panels belong in drawFloatingPanels instead.
 var courtroomModals = []courtroomModal{
-	{func(a *App) bool { return a.ward.show }, (*App).drawWardrobePanel, (*App).closeWardrobe},
-	{func(a *App) bool { return a.showJukebox }, (*App).drawJukeboxPanel, (*App).closeJukebox},
-	{func(a *App) bool { return a.activeScreen().bgPick.show }, (*App).drawBgPanel, func(a *App) { a.activeScreen().bgPick.show = false }},
-	{func(a *App) bool { return a.activeScreen().showSfxBrowser }, (*App).drawSfxBrowser, func(a *App) { a.activeScreen().showSfxBrowser = false }}, // #12 SFX Browser (preview + favourites)
+	{func(a *App) bool { return a.ctx.Layers.IsOpen(wardrobeLayerID) }, (*App).drawWardrobePanel, (*App).closeWardrobe},
+	{func(a *App) bool { return a.ctx.Layers.IsOpen(jukeboxLayerID) }, (*App).drawJukeboxPanel, (*App).closeJukebox},
+	{func(a *App) bool { return a.tabLayerOpen(bgPickerLayerID) }, (*App).drawBgPanel, (*App).closeBgPicker},
+	{func(a *App) bool { return a.tabLayerOpen(sfxBrowserInputID) }, (*App).drawSfxBrowser, (*App).closeSfxBrowser}, // #12 SFX Browser (preview + favourites)
 }
 
 // closeCourtroomModals shuts every popup in the table; both layout editors call it as they arm.
@@ -410,6 +410,12 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 }
 
+var disconnectConfirmLayerID = uikit.ID("App.drawDisconnectConfirm/layer")
+var closeTabConfirmLayerID = uikit.ID("App.drawCloseTabConfirm/layer")
+var tabRenameLayerID = uikit.ID("App.drawTabRename/layer")
+var quitConfirmLayerID = uikit.ID("App.drawQuitConfirm/layer")
+var hideSpriteConfirmLayerID = uikit.ID("App.drawHideSpriteConfirm/layer")
+
 // requestDisconnect acts at once if "instant disconnect" is set, else opens a confirm. Internal disconnects call
 // Disconnect() directly.
 func (a *App) requestDisconnect() {
@@ -418,19 +424,24 @@ func (a *App) requestDisconnect() {
 		a.Disconnect()
 		return
 	}
-	a.activeScreen().confirmDisconnect = true
+	a.openTabLayer(disconnectConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeDisconnectConfirm() {
+	a.closeTabLayer(disconnectConfirmLayerID)
 }
 
 // drawDisconnectConfirm paints the confirm modal, top-level so it works from any Disconnect button.
 func (a *App) drawDisconnectConfirm(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawDisconnectConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.activeScreen().confirmDisconnect = false
+	if _, closed := a.takeTabLayerClosed(disconnectConfirmLayerID); closed {
+		a.closeDisconnectConfirm()
 		return
 	}
+	if !a.beginTabLayer(disconnectConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -458,13 +469,13 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 
 	}
 	if c.Widgets.Button(uikit.ID("App.drawDisconnectConfirm/Yes, disconnect"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, disconnect") {
-		a.activeScreen().confirmDisconnect = false
+		a.closeDisconnectConfirm()
 		a.deliberateClose = true // user confirmed leaving — suppress auto-reconnect on this teardown (#1)
 		a.Disconnect()
 		return
 	}
 	if c.Widgets.Button(uikit.ID("App.drawDisconnectConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.activeScreen().confirmDisconnect = false
+		a.closeDisconnectConfirm()
 	}
 }
 
@@ -476,13 +487,14 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	if t == nil {
 		return // defensive: the outer guard only draws this while pending
 	}
-	id := uikit.ID("App.drawCloseTabConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.pendingCloseTab = nil
+	if _, closed := c.Layers.TakeClosed(closeTabConfirmLayerID); closed {
+		a.closePendingCloseTab()
 		return
 	}
+	if !c.Layers.Begin(closeTabConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -521,7 +533,7 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		return
 	}
 	if c.Widgets.Button(uikit.ID("App.drawCloseTabConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.pendingCloseTab = nil
+		a.closePendingCloseTab()
 	}
 }
 
@@ -532,13 +544,14 @@ func (a *App) drawTabRename(w, h int32) {
 	if t == nil {
 		return
 	}
-	id := uikit.ID("App.drawTabRename/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
+	if _, closed := c.Layers.TakeClosed(tabRenameLayerID); closed {
 		a.closeTabRename()
 		return
 	}
+	if !c.Layers.Begin(tabRenameLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 158
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -567,7 +580,15 @@ func (a *App) requestQuit() {
 		a.doQuit()
 		return
 	}
-	a.showQuitConfirm = true
+	a.openQuitConfirm()
+}
+
+func (a *App) openQuitConfirm() {
+	a.ctx.Layers.Open(quitConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeQuitConfirm() {
+	a.ctx.Layers.Close(quitConfirmLayerID)
 }
 
 // doQuit pushes an SDL quit event, which the main loop drains to shut down cleanly.
@@ -578,13 +599,14 @@ func (a *App) doQuit() {
 // drawQuitConfirm is the "Quit AsyncAO?" modal, drawn top-level.
 func (a *App) drawQuitConfirm(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawQuitConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.showQuitConfirm = false
+	if _, closed := c.Layers.TakeClosed(quitConfirmLayerID); closed {
+		a.closeQuitConfirm()
 		return
 	}
+	if !c.Layers.Begin(quitConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -597,12 +619,12 @@ func (a *App) drawQuitConfirm(w, h int32) {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.QuitConfirmSkip = next })
 	}
 	if c.Widgets.Button(uikit.ID("App.drawQuitConfirm/Quit"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Quit") {
-		a.showQuitConfirm = false
+		a.closeQuitConfirm()
 		a.doQuit()
 		return
 	}
 	if c.Widgets.Button(uikit.ID("App.drawQuitConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.showQuitConfirm = false
+		a.closeQuitConfirm()
 	}
 }
 
@@ -624,22 +646,33 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 	}
 	for _, layer := range layers {
 		if r, ok := a.spriteHitRect(vp, layer); ok && c.Input.Hovering(r) && layer.Name != "" {
-			a.activeScreen().hidePrompt = layer.Name // open the confirm for this sprite
+			a.openHideSpriteConfirm(layer.Name)
 			break
 		}
 	}
 }
 
+func (a *App) openHideSpriteConfirm(name string) {
+	a.activeScreen().hidePrompt = name
+	a.openTabLayer(hideSpriteConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeHideSpriteConfirm() {
+	a.closeTabLayer(hideSpriteConfirmLayerID)
+	a.activeScreen().hidePrompt = ""
+}
+
 // drawHideSpriteConfirm paints the hide modal; Yes hides the sprite for the session.
 func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawHideSpriteConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.activeScreen().hidePrompt = ""
+	if _, closed := a.takeTabLayerClosed(hideSpriteConfirmLayerID); closed {
+		a.closeHideSpriteConfirm()
 		return
 	}
+	if !a.beginTabLayer(hideSpriteConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -653,11 +686,11 @@ func (a *App) drawHideSpriteConfirm(w, h int32) {
 			a.activeScreen().hiddenSprites = make(map[string]struct{}, 4)
 		}
 		a.activeScreen().hiddenSprites[strings.ToLower(a.activeScreen().hidePrompt)] = struct{}{}
-		a.activeScreen().hidePrompt = ""
+		a.closeHideSpriteConfirm()
 		return
 	}
 	if c.Widgets.Button(uikit.ID("App.drawHideSpriteConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.activeScreen().hidePrompt = ""
+		a.closeHideSpriteConfirm()
 	}
 }
 

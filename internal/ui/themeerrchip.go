@@ -73,7 +73,7 @@ func (a *App) handleThemeErrChipInput(w int32) {
 	if !press.Clicked {
 		return
 	}
-	a.activeScreen().showDebugPanel = true
+	a.openFloatPanel(floatDebug)
 	a.activeScreen().debugSection = debugLogTab()
 	// Acknowledged: the log holds the detail, and the next apply that still refuses re-arms the chip (pollThemeApply).
 	a.themeSidecarErrAck = true

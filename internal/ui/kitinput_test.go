@@ -64,6 +64,7 @@ func clickAt(c *uikit.Ctx, x, y int32) {
 	releaseAt(c, x+freshClickAway, y)
 	pressAt(c, x, y)
 	releaseAt(c, x, y)
+	c.Layers.HandleInput()
 }
 
 // clickOverFrames presses at (x, y) in one frame and releases in the next, running draw after each, as a real click
@@ -72,10 +73,12 @@ func clickOverFrames(c *uikit.Ctx, x, y int32, draw func()) {
 	c.Frame.Begin(0)
 	c.Frame.BeginDraw()
 	pressAt(c, x, y)
+	c.Layers.HandleInput()
 	draw()
 	c.Frame.Begin(0)
 	c.Frame.BeginDraw()
 	releaseAt(c, x, y)
+	c.Layers.HandleInput()
 	draw()
 }
 
@@ -116,6 +119,7 @@ func widgetFrame(c *uikit.Ctx, x, y int32, down bool) {
 	case !down && was:
 		releaseAt(c, x, y)
 	}
+	c.Layers.HandleInput()
 }
 
 // rightClickAt presses and releases the right button at (x, y).

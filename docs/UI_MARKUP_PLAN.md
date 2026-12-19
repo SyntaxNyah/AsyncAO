@@ -65,8 +65,8 @@ review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `int
 (press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
 over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
 dropdown lists on it), U5b (dialogs, menus and editors on it) and U5c (every remaining
-surface on it; Escape by layer), U5d (pointer decisions through the layers) and U6a (`Ctx`
-split into named parts). Next is U6b. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+surface on it; Escape by layer), U5d (pointer decisions through the layers) U6a (`Ctx`
+split into named parts) and U6b1 (retained layers). Next are U6b2 and U6c. The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1635,6 +1635,11 @@ Work, each replacing its hand-written copies in one commit:
   as before; `CloseScope` when a tab closes. Pop-out windows have their own `Ctx`, so their own
   layers. A value saying which or what (ban box kind, split mode) stays with its owner; only
   "is it shown" moves to the layer list.
+  Notes from building U6b1 (2026-12-20): about 45 open flags deleted; every surface has one open
+  and one close function; floating windows reopen from preferences once at startup
+  (`restoreFloatLayers`); `SetWindowRect` gives modals their minimum rect; `HandleInput` applies
+  Escape after key capture and outside presses before the screens. Left for U6b2: `floatZ`, a
+  second copy of the floating windows' order.
   Split for building: U6b1 retained layers, close options and focus scopes; U6b2 the drag API,
   the per-frame decision record and the one draw pass.
 - One drag API on `Input`: position and movement while an id holds capture. Every drag uses

@@ -99,6 +99,9 @@ func (a *App) applyProfile(p config.LayoutProfile) {
 	a.extrasPlaced = false
 	// SetClassicLayout replaced the whole map, so just drop the live torn-off boxes; the next courtroom frame rebuilds
 	// them from the profile with the real w and h, which this function doesn't have.
+	for _, d := range a.extrasDetached {
+		a.closeFloatWindow(floatID{layer: floatTornWidget, item: d.id})
+	}
 	a.extrasDetached = a.extrasDetached[:0]
 	a.extrasTornRebuilt = false
 }

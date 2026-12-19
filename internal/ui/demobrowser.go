@@ -51,7 +51,6 @@ type browseEntry struct {
 
 // demoBrowserState is package-level like settings; the remembered dir is session-only, deliberately not a pref.
 type demoBrowserState struct {
-	open bool
 	// purpose is what the picked file feeds; set once at open.
 	purpose browsePurpose
 	// keep is the purpose's file filter, resolved at open so the loader goroutine doesn't race a re-open reading
@@ -85,6 +84,8 @@ type browseResult struct {
 
 var demoBrowser = demoBrowserState{res: make(chan browseResult, browseResCap)}
 
+var demoBrowserLayerID = uikit.ID("App.drawDemoBrowser/layer")
+
 // isDrivesView reports the "" sentinel; in the merged browse "" is the merged root, which offers no volume list.
 func (s *demoBrowserState) isDrivesView() bool { return !s.merged && s.dir == "" }
 
@@ -112,12 +113,18 @@ func (a *App) openDemoBrowserFor(purpose browsePurpose) {
 	if s.merged {
 		// Both entry buttons open here every time, so a remembered merged dir can't make them differ.
 		start = evidenceBrowseSeed
-	} else if start == "" && !s.open {
+	} else if start == "" && !a.ctx.Layers.IsOpen(demoBrowserLayerID) {
 		// First open this session: seed from home. A remembered dir survives re-opens.
 		start = folders.Home
 	}
-	s.open = true
+	a.ctx.Layers.Open(demoBrowserLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 	a.navBrowseTo(start)
+}
+
+func (a *App) closeDemoBrowser() {
+	a.ctx.Layers.Close(demoBrowserLayerID)
+	demoBrowser.purpose = 0
+	demoBrowser.keep = nil
 }
 
 // navBrowseTo points the browser at dir and kicks one loader; a navigation during a load is dropped.
@@ -341,17 +348,15 @@ func browseFileIcon(p browsePurpose) string {
 // drawDemoBrowser draws the modal browser last in drawSettings inside its own window layer.
 func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	s := &demoBrowser
-	if !s.open {
-		return
-	}
 	c := a.ctx
-	layerID := id.With("layer")
-	c.Layers.Push(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(layerID) {
-		s.open = false
+	if _, closed := c.Layers.TakeClosed(demoBrowserLayerID); closed {
+		a.closeDemoBrowser()
 		return
 	}
+	if !c.Layers.Begin(demoBrowserLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 
 	// A result for a dir other than s.dir is superseded: clear loading but keep the current listing.
 	select {
@@ -385,7 +390,7 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	c.Text.Label(inX, y, browseTitle(s.purpose), uikit.ColText)
 	closeR := sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}
 	if c.Widgets.Button(id.With("✕"), closeR, "✕") {
-		s.open = false
+		a.closeDemoBrowser()
 		return
 	}
 	y += 26
@@ -553,7 +558,7 @@ func browseMoreLabel(more int) string {
 // pickBrowsedFile closes the browser and hands the pick to the existing owner for its purpose; no branch does the work.
 func (a *App) pickBrowsedFile(path string) {
 	purpose := demoBrowser.purpose
-	demoBrowser.open = false
+	a.closeDemoBrowser()
 	switch purpose {
 	case purposeCheck:
 		a.openContentReportFor(path, false)

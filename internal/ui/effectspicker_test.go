@@ -864,7 +864,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	ctx.Dropdowns.Close()
 	ctx.Frame.Begin(0)
 	b := newApp(ctx)
-	b.activeScreen().showSfxBrowser = true
+	b.openSfxBrowser()
 	row := sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}
 	pointAt(b.ctx, 200, sfxBrowserRowH/2) // over the LABEL, past ★ and ▶
 	rightClick(b.ctx)
@@ -875,7 +875,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	if b.draftRef().SFXChoice != 0 {
 		t.Errorf("the browser audition set the override to %d", b.draftRef().SFXChoice)
 	}
-	if !b.activeScreen().showSfxBrowser {
+	if !b.tabLayerOpen(sfxBrowserInputID) {
 		t.Error("auditioning closed the browser — that is what USING a sound does")
 	}
 	if b.warnLine != "" {

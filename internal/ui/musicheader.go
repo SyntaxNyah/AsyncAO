@@ -342,7 +342,12 @@ func (a *App) openMusicMenu(at sdl.Point, themed bool, from musicMenuSource) {
 	a.activeScreen().musicMenuTab = a.activeTab
 	a.activeScreen().musicMenuThemed = themed
 	a.activeScreen().musicMenuFrom = from
-	a.activeScreen().musicMenuOpen = true
+	a.openTabLayer(musicMenuInputID, uikit.LayerPopover, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeMusicMenu() {
+	a.closeTabLayer(musicMenuInputID)
+	a.activeScreen().musicMenuFrom = musicMenuFromMusic
 }
 
 // musicMenuFrame publishes the open menu before the screen and keeps an outside press from clicking through.
@@ -350,26 +355,23 @@ func (a *App) musicMenuFrame(w, h int32) {
 	s := a.activeScreen()
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == s.musicMenuTab
-	if s.musicMenuOpen && !live {
-		s.musicMenuOpen = false
+	c := a.ctx
+	if a.tabLayerOpen(musicMenuInputID) && !live {
+		a.closeMusicMenu()
 	}
-	if !s.musicMenuOpen {
+	if !a.tabLayerOpen(musicMenuInputID) {
 		return
 	}
-	c := a.ctx
 	if c.Layers.ModalOpen() {
-		s.musicMenuOpen = false
+		a.closeMusicMenu()
 		return
 	}
 	panel := a.musicMenuRect(w, h, s.musicMenuThemed)
-	c.Layers.Push(uikit.LayerPopover, musicMenuInputID, panel)
-	defer c.Layers.Pop()
-	if c.Input.TakePressOutside(panel) {
-		s.musicMenuOpen = false
-		c.Input.TakeClick()
+	if a.beginTabLayer(musicMenuInputID, panel) {
+		c.Layers.End()
 	}
 	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
-		s.musicMenuOpen = false
+		a.closeMusicMenu()
 		c.Input.TakeRightClick()
 	}
 }
@@ -408,21 +410,20 @@ func (a *App) musicMenuRect(w, h int32, themed bool) sdl.Rect {
 
 // drawMusicMenu paints the open menu and resolves its input.
 func (a *App) drawMusicMenu(w, h int32) {
-	if !a.activeScreen().musicMenuOpen {
+	c := a.ctx
+	if _, closed := a.takeTabLayerClosed(musicMenuInputID); closed {
+		a.closeMusicMenu()
 		return
 	}
-	c := a.ctx
 	if c.Layers.ModalOpen() {
 		return
 	}
 	themed := a.activeScreen().musicMenuThemed
 	panel := a.musicMenuRect(w, h, themed)
-	c.Layers.Push(uikit.LayerPopover, musicMenuInputID, panel)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(musicMenuInputID) {
-		a.activeScreen().musicMenuOpen = false
+	if !a.beginTabLayer(musicMenuInputID, panel) {
 		return
 	}
+	defer c.Layers.End()
 	c.Draw.Fill(panel, uikit.ColBackground)
 	c.Draw.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4
@@ -449,7 +450,7 @@ func (a *App) drawMusicMenu(w, h int32) {
 			a.musicMenuAct(row.kind)
 			c.Input.TakeClick()
 			if !musicMenuRowIsToggle(row.kind) {
-				a.activeScreen().musicMenuOpen = false
+				a.closeMusicMenu()
 				return
 			}
 		}
@@ -460,13 +461,9 @@ func (a *App) drawMusicMenu(w, h int32) {
 		y += musicMenuItemH
 	}
 	c.Input.Pressable(musicMenuInputID.With("panel"), panel, uikit.PressOpts{})
-	// Click-away or a fresh right-click closes. The opening press belongs to the button that raised the menu.
-	if c.Input.TakePressOutside(panel) {
-		a.activeScreen().musicMenuOpen = false
-		c.Input.TakeClick()
-	}
+	// A fresh right-click closes. The opening press belongs to the button that raised the menu.
 	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
-		a.activeScreen().musicMenuOpen = false
+		a.closeMusicMenu()
 		c.Input.TakeRightClick()
 	}
 }

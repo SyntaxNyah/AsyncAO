@@ -20,10 +20,11 @@ func TestBringTornToFront(t *testing.T) {
 
 	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeState().sess, a.activeState().room = &courtroom.Session{}, &courtroom.Courtroom{} // torn tabs need a live courtroom
-	a.classicOv = map[string][4]float64{
-		"tab:music":   {0.1, 0.1, 0.2, 0.2},
-		"tab:players": {0.2, 0.1, 0.2, 0.2},
-	}
+	a.classicOv = map[string][4]float64{}
+	a.tearOffTab(logTabMusic, 1000, 800)
+	a.tearOffTab(logTabPlayers, 1000, 800)
+	a.classicOv["tab:music"] = [4]float64{0.1, 0.1, 0.2, 0.2}
+	a.classicOv["tab:players"] = [4]float64{0.2, 0.1, 0.2, 0.2}
 	const music, players = 0, 2 // tornTabTable indices
 	a.findMouseOwner(1000, 800)
 	if want := []floatID{{floatTornTab, music}, {floatTornTab, players}}; !slices.Equal(a.floatZ, want) {

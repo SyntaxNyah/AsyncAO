@@ -11,7 +11,7 @@ import (
 
 func TestEditorUndoChordRoutesCtrlZY(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.classicEdit = true
+	a.startClassicEdit()
 	a.classicOv = map[string][4]float64{slotViewport: {0.1, 0.1, 0.5, 0.5}}
 	a.pushClassicUndo()                                        // snapshot BEFORE the "drag"
 	a.classicOv[slotViewport] = [4]float64{0.2, 0.2, 0.5, 0.5} // the drag
@@ -50,7 +50,7 @@ func TestEditorUndoChordScope(t *testing.T) {
 
 	// Armed with EMPTY history: still consumed, so the Ctrl+Y default bind
 	// (Reshow hidden sprites) can never fire mid-edit.
-	a.classicEdit = true
+	a.startClassicEdit()
 	keyDown(a.ctx, sdl.K_y, sdl.KMOD_CTRL)
 	if !a.editorUndoChord() || a.ctx.Input.Hotkey() != 0 {
 		t.Fatal("an armed editor owns Ctrl+Y even with empty history")

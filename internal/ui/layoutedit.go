@@ -196,6 +196,8 @@ func (a *App) restoreLayout(themeName string, snap layoutSnapshot) {
 // drawing.
 func (a *App) startLayoutEdit() {
 	a.layoutEdit = true
+	a.ctx.Layers.Open(layoutEditLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+	a.ctx.Layers.Open(compactToolboxLayerID, uikit.LayerFloating, uikit.CloseOpts{})
 	// The compact toolbox stays as the user set it; it draws after the courtroom pass inside the editor's layer.
 	a.closeEditorBlockingOverlays()
 	a.editTgt = noTarget()
@@ -215,9 +217,14 @@ func (a *App) startLayoutEdit() {
 // Esc.
 func (a *App) closeEditorBlockingOverlays() {
 	a.closeCourtroomModals()
-	a.activeScreen().showEvid, a.activeScreen().showModcall, a.activeScreen().showPair = false, false, false
-	a.activeScreen().showModDash, a.activeScreen().banBoxKind, a.activeScreen().showCMPanel = false, 0, false
-	a.activeScreen().showDebugPanel, a.activeScreen().showFxPicker = false, false
+	a.closeFloatPanel(floatEvidence)
+	a.closeFloatPanel(floatModcall)
+	a.closeFloatPanel(floatPair)
+	a.closeFloatPanel(floatBan)
+	a.closeFloatPanel(floatModDash)
+	a.closeFloatPanel(floatCM)
+	a.closeFloatPanel(floatDebug)
+	a.closeFloatPanel(floatFxPicker)
 	a.closeMenuBar()
 	a.ctx.Focus.Blur()
 }
@@ -225,6 +232,8 @@ func (a *App) closeEditorBlockingOverlays() {
 // stopLayoutEdit disarms the editor.
 func (a *App) stopLayoutEdit() {
 	a.layoutEdit = false
+	a.ctx.Layers.Close(layoutEditLayerID)
+	a.ctx.Layers.Close(compactToolboxLayerID)
 	a.editTgt = noTarget()
 	a.editDrag = 0
 	a.editEdges = 0
@@ -243,17 +252,22 @@ var layoutEditLayerID = uikit.ID("App.layoutEditor/layer")
 
 // layoutEditFence publishes the editor's window layer before themed widgets draw.
 func (a *App) layoutEditFence(w, h int32) {
-	if a.layoutEdit {
-		a.ctx.Layers.Push(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
-		a.ctx.Layers.Pop()
+	if a.layoutEdit && a.ctx.Layers.Begin(layoutEditLayerID, sdl.Rect{W: w, H: h}) {
+		a.ctx.Layers.End()
 	}
 }
 
 // drawLayoutEditor paints the overlay and owns every interaction; called last from the themed courtroom draw.
 func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx
-	c.Layers.Push(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
+	if _, closed := c.Layers.TakeClosed(layoutEditLayerID); closed {
+		a.stopLayoutEdit()
+		return
+	}
+	if !c.Layers.Begin(layoutEditLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	mx, my := c.Input.Mouse()
 	themeName, _ := a.d.Prefs.Load().Theme()
 	if themeName == "" || lay.scaleX <= 0 || lay.scaleY <= 0 {
@@ -298,10 +312,6 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Input.Hotkey(), never c.Input.Key().
 
-	if c.Layers.EscFor(layoutEditLayerID) {
-		a.stopLayoutEdit()
-		return
-	}
 	doneClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
 	resetClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
 	snapClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked

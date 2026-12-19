@@ -4,9 +4,6 @@ import "testing"
 
 func TestPromptsZeroValue(t *testing.T) {
 	var p Prompts
-	if p.Shown() {
-		t.Error("zero Prompts is shown, want closed")
-	}
 	if p.User() != "" || p.Pass() != "" || p.AutoLogin() {
 		t.Errorf("zero Prompts fields = %q/%q/%v, want empty", p.User(), p.Pass(), p.AutoLogin())
 	}
@@ -16,37 +13,6 @@ func TestPromptsZeroValue(t *testing.T) {
 	}
 	if p.CanLogin() {
 		t.Error("zero Prompts can log in, want no")
-	}
-}
-
-func TestPromptsShowHide(t *testing.T) {
-	var p Prompts
-	p.Hide()
-	if p.Shown() {
-		t.Error("Hide on a closed dialog opened it")
-	}
-	p.Load("mod", "secret", true)
-	if p.Shown() {
-		t.Error("Load opened the dialog, want it closed")
-	}
-	p.Show()
-	if !p.Shown() {
-		t.Error("Show left the dialog closed")
-	}
-	p.Show()
-	if !p.Shown() {
-		t.Error("second Show closed the dialog")
-	}
-	p.Hide()
-	if p.Shown() {
-		t.Error("Hide left the dialog open")
-	}
-	if p.User() != "mod" || p.Pass() != "secret" || !p.AutoLogin() {
-		t.Errorf("Hide changed the fields to %q/%q/%v, want them kept", p.User(), p.Pass(), p.AutoLogin())
-	}
-	p.Show()
-	if !p.Shown() || p.User() != "mod" || p.Pass() != "secret" || !p.AutoLogin() {
-		t.Error("Show after Hide changed the dialog or its input")
 	}
 }
 
@@ -152,16 +118,12 @@ func TestPromptsClearingUsernameTurnsAutoOffOnSave(t *testing.T) {
 func TestPromptsTabsDoNotShareInput(t *testing.T) {
 	var first, second Prompts
 	first.Load("alice", "a-pass", true)
-	first.Show()
 	second.Load("bob", "", false)
-	if second.Shown() {
-		t.Error("loading the second tab's credentials opened its dialog")
-	}
 	if second.User() != "bob" || second.Pass() != "" || second.AutoLogin() {
 		t.Errorf("second tab = %q/%q/%v, want bob/empty/false", second.User(), second.Pass(), second.AutoLogin())
 	}
-	if first.User() != "alice" || first.Pass() != "a-pass" || !first.AutoLogin() || !first.Shown() {
-		t.Errorf("first tab = %q/%q/%v shown=%v, want alice/a-pass/true shown", first.User(), first.Pass(), first.AutoLogin(), first.Shown())
+	if first.User() != "alice" || first.Pass() != "a-pass" || !first.AutoLogin() {
+		t.Errorf("first tab = %q/%q/%v, want alice/a-pass/true", first.User(), first.Pass(), first.AutoLogin())
 	}
 	second.SetUser("carol")
 	if first.User() != "alice" {
@@ -172,11 +134,7 @@ func TestPromptsTabsDoNotShareInput(t *testing.T) {
 func TestPromptsLoadReplacesTypedInput(t *testing.T) {
 	var p Prompts
 	p.Load("alice", "a-pass", true)
-	p.Show()
 	p.Load("bob", "", false)
-	if !p.Shown() {
-		t.Error("Load closed the open dialog, want it kept open")
-	}
 	if p.User() != "bob" || p.Pass() != "" || p.AutoLogin() {
 		t.Errorf("after loading another server = %q/%q/%v, want bob/empty/false", p.User(), p.Pass(), p.AutoLogin())
 	}

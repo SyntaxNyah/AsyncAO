@@ -22,9 +22,8 @@ import (
 func resetContentPanel(t *testing.T) {
 	t.Helper()
 	contentPanel = contentPanelState{}
-	demoBrowser.open = false
 	demoBrowser.purpose = purposeCheck
-	t.Cleanup(func() { contentPanel = contentPanelState{}; demoBrowser.open = false })
+	t.Cleanup(func() { contentPanel = contentPanelState{} })
 }
 
 // mkReport builds a probed ContentReport with a mix of statuses across two
@@ -152,7 +151,7 @@ func TestContentPanelCloseCancels(t *testing.T) {
 	if !a.StartContentReport(rec, "scene") {
 		t.Fatal("StartContentReport refused")
 	}
-	contentPanel.open = true
+	a.openContentPanel()
 	contentPanel.rec = rec
 	if !a.contentBusy {
 		t.Fatal("job should be busy after start")
@@ -161,7 +160,7 @@ func TestContentPanelCloseCancels(t *testing.T) {
 	if a.contentBusy || a.content != nil {
 		t.Error("closeContentPanel must cancel the job (clear contentBusy + content)")
 	}
-	if contentPanel.open {
+	if a.ctx.Layers.IsOpen(contentPanelLayerID) {
 		t.Error("closeContentPanel must close the panel")
 	}
 	// A fresh report must now be accepted (the single-flight slot is free again).
@@ -178,11 +177,11 @@ func TestContentPanelCloseViaEsc(t *testing.T) {
 	if !a.StartContentReport(rec, "scene") {
 		t.Fatal("start refused")
 	}
-	contentPanel.open = true
-	contentPanel.rec = rec
 	a.ctx = drawnCtx(t, nil)
+	a.openContentPanel()
+	contentPanel.rec = rec
 	driveDrawEscape(a.ctx, func() { a.drawContentPanel(frameHarnessW, frameHarnessH) })
-	if contentPanel.open || a.contentBusy {
+	if a.ctx.Layers.IsOpen(contentPanelLayerID) || a.contentBusy {
 		t.Error("Esc close must close the panel and cancel the job")
 	}
 }
@@ -195,13 +194,13 @@ func TestBrowserPurposeCheckOpensPanel(t *testing.T) {
 	resetContentPanel(t)
 	a := headlessProbeApp(t, nil, false)
 	path := writeTestRecording(t, "myscene")
-	demoBrowser.open = true
+	a.openDemoBrowserFor(purposeCheck)
 	demoBrowser.purpose = purposeCheck
 	a.pickBrowsedFile(path)
-	if demoBrowser.open {
+	if a.ctx.Layers.IsOpen(demoBrowserLayerID) {
 		t.Error("pick must close the browser")
 	}
-	if !contentPanel.open {
+	if !a.ctx.Layers.IsOpen(contentPanelLayerID) {
 		t.Fatal("check purpose must open the content panel")
 	}
 	if contentPanel.rec == nil {
@@ -231,7 +230,7 @@ func TestContentPanelReportRetainedAfterClear(t *testing.T) {
 	if !a.StartContentReport(rec, "scene") {
 		t.Skip("probe start refused in this environment")
 	}
-	contentPanel.open = true
+	a.openContentPanel()
 	contentPanel.rec = rec
 	// Simulate a frame's retain step: while the job's report is live, stash it.
 	if r := a.ContentJobReport(); r != nil {
@@ -303,7 +302,7 @@ func TestContentPickerDefaultDemoLocal(t *testing.T) {
 	a, mountOrigin := mountedProbeApp(t, mount)
 
 	a.openContentReportFor(writeDemoFile(t, "scene"), false)
-	if !contentPanel.open {
+	if !a.ctx.Layers.IsOpen(contentPanelLayerID) {
 		t.Fatal("panel must open")
 	}
 	if !contentPanel.useLocal {
@@ -337,7 +336,7 @@ func TestContentPickerAorecDefaultsToStamped(t *testing.T) {
 	// OriginMissing — proving mounts did NOT override the .aorec's stamped origin.
 	path := writeTestRecording(t, "stamped") // stamped Origin == "" (server, empty)
 	a.openContentReportFor(path, false)
-	if !contentPanel.open {
+	if !a.ctx.Layers.IsOpen(contentPanelLayerID) {
 		t.Fatal("panel must open")
 	}
 	if contentPanel.useLocal {
@@ -420,7 +419,7 @@ func TestContentPickerSwitchNoMountsNoOp(t *testing.T) {
 	if !a.StartContentReport(rec, "scene") {
 		t.Fatal("start refused")
 	}
-	contentPanel.open = true
+	a.openContentPanel()
 	contentPanel.rec = rec
 	contentPanel.originServer = ""
 	contentPanel.originLocal = "" // no mounts
@@ -465,7 +464,7 @@ func TestContentPickerLocalSetupUseRunsReport(t *testing.T) {
 
 	// A .demo with no mounts → the default server origin ("" offline) → OriginMissing.
 	a.openContentReportFor(writeDemoFile(t, "scene"), false)
-	if !contentPanel.open {
+	if !a.ctx.Layers.IsOpen(contentPanelLayerID) {
 		t.Fatal("panel must open")
 	}
 	if contentPanel.originLocal != "" {
@@ -523,31 +522,38 @@ func TestContentPanelDrawNoPanic(t *testing.T) {
 	a.d.Prefs = prefs
 
 	// Probed report, both filters.
-	contentPanel = contentPanelState{open: true, stem: "scene", report: mkReport("http://cdn.example/")}
+	contentPanel = contentPanelState{stem: "scene", report: mkReport("http://cdn.example/")}
+	a.openContentPanel()
 	a.drawContentPanel(1024, 700)
 	contentPanel.showAll = true
+	a.openContentPanel()
 	a.drawContentPanel(1024, 700)
 
 	// Post-package state: a done-summary snapshot (sawJob + doneMsg) with the job
 	// cleared (a.content nil) — the summary + retained report must draw cleanly.
-	contentPanel = contentPanelState{open: true, stem: "scene", report: mkReport("http://cdn.example/"), sawJob: true, doneMsg: "Packaged 3 assets (1.2 MB) into scene-bundle."}
+	contentPanel = contentPanelState{stem: "scene", report: mkReport("http://cdn.example/"), sawJob: true, doneMsg: "Packaged 3 assets (1.2 MB) into scene-bundle."}
+	a.openContentPanel()
 	a.drawContentPanel(1024, 700)
 
 	// Origin-missing report: the no-server notice branch.
-	contentPanel = contentPanelState{open: true, stem: "silent", report: &ContentReport{OriginMissing: true, Categories: make([]CategoryReport, contentCatCount)}}
+	contentPanel = contentPanelState{stem: "silent", report: &ContentReport{OriginMissing: true, Categories: make([]CategoryReport, contentCatCount)}}
+	a.openContentPanel()
 	a.drawContentPanel(1024, 700)
 
 	// A nil report (still enumerating) must also draw cleanly.
-	contentPanel = contentPanelState{open: true, stem: "warming"}
+	contentPanel = contentPanelState{stem: "warming"}
+	a.openContentPanel()
 	a.drawContentPanel(1024, 700)
 
 	// The inline "set a local base" row (localSetupOpen, no base configured): the
 	// expanded Fields.TextField + Use button must draw through the real Ctx without panic.
-	contentPanel = contentPanelState{open: true, stem: "scene", report: mkReport("http://cdn.example/"), localSetupOpen: true}
+	contentPanel = contentPanelState{stem: "scene", report: mkReport("http://cdn.example/"), localSetupOpen: true}
+	a.openContentPanel()
 	a.drawContentPanel(1024, 700)
 
 	// A tiny window (the clamp floor) must not panic either.
-	contentPanel = contentPanelState{open: true, report: mkReport("http://cdn.example/")}
+	contentPanel = contentPanelState{report: mkReport("http://cdn.example/")}
+	a.openContentPanel()
 	a.drawContentPanel(200, 160)
 }
 

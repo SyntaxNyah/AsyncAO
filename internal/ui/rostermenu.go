@@ -92,7 +92,14 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 	a.activeScreen().rosterMenuMe = isMe
 	a.activeScreen().rosterMenuAt = at
 	a.activeScreen().rosterMenuTab = a.activeTab
-	a.activeScreen().rosterMenuOpen = true
+	a.openTabLayer(rosterMenuInputID, uikit.LayerPopover, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeRosterMenu() {
+	a.closeTabLayer(rosterMenuInputID)
+	s := a.activeScreen()
+	s.rosterMenuItems = s.rosterMenuItems[:0]
+	s.rosterMenuP = areaPlayer{}
 }
 
 // rosterMenuFrame publishes the open menu before the screen and keeps an outside press from clicking through.
@@ -100,26 +107,23 @@ func (a *App) rosterMenuFrame(w, h int32) {
 	s := a.activeScreen()
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == s.rosterMenuTab
-	if s.rosterMenuOpen && !live {
-		s.rosterMenuOpen = false
+	c := a.ctx
+	if a.tabLayerOpen(rosterMenuInputID) && !live {
+		a.closeRosterMenu()
 	}
-	if !s.rosterMenuOpen {
+	if !a.tabLayerOpen(rosterMenuInputID) {
 		return
 	}
-	c := a.ctx
 	if c.Layers.ModalOpen() {
-		s.rosterMenuOpen = false
+		a.closeRosterMenu()
 		return
 	}
 	panel := a.rosterMenuRect(w, h)
-	c.Layers.Push(uikit.LayerPopover, rosterMenuInputID, panel)
-	defer c.Layers.Pop()
-	if c.Input.TakePressOutside(panel) {
-		s.rosterMenuOpen = false
-		c.Input.TakeClick()
+	if a.beginTabLayer(rosterMenuInputID, panel) {
+		c.Layers.End()
 	}
 	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
-		s.rosterMenuOpen = false
+		a.closeRosterMenu()
 		c.Input.TakeRightClick()
 	}
 }
@@ -141,20 +145,19 @@ func (a *App) rosterMenuRect(w, h int32) sdl.Rect {
 
 // drawRosterMenu paints the open menu. An item click acts on the snapshot and closes; a click elsewhere closes.
 func (a *App) drawRosterMenu(w, h int32) {
-	if !a.activeScreen().rosterMenuOpen {
+	c := a.ctx
+	if _, closed := a.takeTabLayerClosed(rosterMenuInputID); closed {
+		a.closeRosterMenu()
 		return
 	}
-	c := a.ctx
 	if c.Layers.ModalOpen() {
 		return
 	}
 	panel := a.rosterMenuRect(w, h)
-	c.Layers.Push(uikit.LayerPopover, rosterMenuInputID, panel)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(rosterMenuInputID) {
-		a.activeScreen().rosterMenuOpen = false
+	if !a.beginTabLayer(rosterMenuInputID, panel) {
 		return
 	}
+	defer c.Layers.End()
 	c.Draw.Fill(panel, uikit.ColBackground)
 	c.Draw.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4
@@ -167,7 +170,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 		}
 		if press.Clicked {
 			a.rosterMenuAct(it.kind)
-			a.activeScreen().rosterMenuOpen = false
+			a.closeRosterMenu()
 			c.Input.TakeClick()
 			return
 		}
@@ -175,13 +178,9 @@ func (a *App) drawRosterMenu(w, h int32) {
 		y += rosterMenuItemH
 	}
 	c.Input.Pressable(rosterMenuInputID.With("panel"), panel, uikit.PressOpts{})
-	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.
-	if c.Input.TakePressOutside(panel) {
-		a.activeScreen().rosterMenuOpen = false
-		c.Input.TakeClick()
-	}
+	// A fresh right-click closes; outside left presses are taken by the layer's close option.
 	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
-		a.activeScreen().rosterMenuOpen = false
+		a.closeRosterMenu()
 		c.Input.TakeRightClick()
 	}
 }
@@ -197,7 +196,7 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 	switch kind {
 	case rosterActMessage:
 		// Open the Group Chat panel on this player's DM thread (keyed by character name); it rides the server's /pm.
-		a.activeScreen().showMessages = true
+		a.openFloatPanel(floatMessages)
 		a.activeScreen().msgSel = p.name
 		a.activeScreen().msgSelGroup = 0
 		a.activeScreen().msgGroupManage = false

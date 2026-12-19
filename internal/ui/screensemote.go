@@ -496,7 +496,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Text.Heading(r.X+pad, r.Y+6, "Pairing", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawPairPanel/Close"), sdl.Rect{X: r.X + r.W - 84 - pad, Y: r.Y + 3, W: 84, H: btnH}, "Close") {
-		a.activeScreen().showPair = false
+		a.closeFloatPanel(floatPair)
 		return
 	}
 	a.floatWinDrag(&a.pairWin, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 94 - pad, H: floatTitleH}, pressed)
@@ -1389,7 +1389,7 @@ func (a *App) applyICColorChoice(next int) {
 		// Seed from the last saved custom colour and open the wheel.
 		a.draftRef().ICCustomOn = true
 		a.draftRef().ICCustomRGB = a.d.Prefs.Load().ICCustomColorRGB()
-		a.activeScreen().showICColorWheel = true
+		a.openFloatPanel(floatColorWheel)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowMessages = false })
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RandomMessageColor = false })
 		a.draftRef().ICExtColor = 0

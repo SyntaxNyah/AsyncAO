@@ -372,7 +372,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	c.Draw.Fill(sw, swCol)
 	c.Draw.Border(sw, uikit.ColBackground)
 	if c.Widgets.Button(uikit.ID("App.drawSpriteStyleBox/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
-		a.activeScreen().showStyleBox = false
+		a.closeFloatPanel(floatStyle)
 		return
 	}
 	a.handleStyleBoxDrag(sdl.Rect{X: r.X, Y: r.Y, W: r.W - 56, H: extrasTitleH}, w, h, pressed)

@@ -838,6 +838,16 @@ func (a *App) drawSettingsAssets(y, _ int32) int32 {
 	return a.drawMissingSpriteSettings(y)
 }
 
+var resetConfirmLayerID = uikit.ID("App.drawResetConfirm/layer")
+
+func (a *App) openResetConfirm() {
+	a.ctx.Layers.Open(resetConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeResetConfirm() {
+	a.ctx.Layers.Close(resetConfirmLayerID)
+}
+
 // drawSettingsReset is the Reset tab: the factory-reset launcher, on its own to avoid misclicks.
 func (a *App) drawSettingsReset(y, _ int32) int32 {
 	c := a.ctx
@@ -848,7 +858,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 	y += 26
 	// Factory reset: opens a pop-up offering settings-only or a full wipe.
 	if c.Widgets.Button(uikit.ID("App.drawSettingsReset/Reset to defaults…"), sdl.Rect{X: pad, Y: y, W: 220, H: btnH}, "Reset to defaults…") {
-		a.showReset = true
+		a.openResetConfirm()
 	}
 	y += 34
 	return y
@@ -857,13 +867,14 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 // drawResetConfirm is the factory-reset pop-up (settings-only or full wipe); it owns input while open.
 func (a *App) drawResetConfirm(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawResetConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.showReset = false
+	if _, closed := c.Layers.TakeClosed(resetConfirmLayerID); closed {
+		a.closeResetConfirm()
 		return
 	}
+	if !c.Layers.Begin(resetConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 235})
 	pw, ph := int32(620), int32(300)
 	panel := sdl.Rect{X: (w - pw) / 2, Y: (h - ph) / 2, W: pw, H: ph}
@@ -893,7 +904,7 @@ func (a *App) drawResetConfirm(w, h int32) {
 	}
 	y += 42
 	if c.Widgets.Button(uikit.ID("App.drawResetConfirm/Cancel"), sdl.Rect{X: x, Y: y, W: 120, H: btnH}, "Cancel") {
-		a.showReset = false
+		a.closeResetConfirm()
 	}
 }
 
@@ -921,7 +932,7 @@ func (a *App) applyFactoryReset(wipeAll bool) {
 	}
 	a.applyPrefsToState()
 	a.RefreshServers() // favourites/master re-merge
-	a.showReset = false
+	a.closeResetConfirm()
 	a.warnAt = time.Now()
 }
 

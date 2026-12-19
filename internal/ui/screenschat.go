@@ -528,7 +528,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 	// the draft's armed shout.
 	//
 	// Sending is also gated on the notice box: layers block the mouse, not Enter, so the field still takes the keystroke.
-	if a.drawICInputRow(icBar, rowY, w, h, fH) && !a.serverNoticeDlg.open {
+	if a.drawICInputRow(icBar, rowY, w, h, fH) && !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		a.sendIC()
 	}
 
@@ -632,7 +632,7 @@ func (a *App) drawICShoutRow(clusterX, y, w, h int32) {
 	}
 	if !a.panelHidden("ctrl.pair") { // hideable: hiding compacts, like ctrlSlot
 		if a.movableButton(uikit.ID("App.drawICShoutRow/movableButton/ctrl.pair"), "ctrl.pair", sdl.Rect{X: x, Y: y, W: 70, H: btnH}, "Pair...", w, h) {
-			a.activeScreen().showPair = !a.activeScreen().showPair
+			a.toggleFloatPanel(floatPair)
 		}
 		x += 80
 	}
@@ -682,7 +682,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 	}
 	x += 106
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/Mods..."), sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "Mods...") {
-		a.activeScreen().showModcall = true
+		a.openFloatPanel(floatModcall)
 	}
 	x += 86
 	if c.Widgets.Button(uikit.ID("App.drawICUtilityRowLegacy/Login..."), sdl.Rect{X: x, Y: y2, W: 70, H: btnH}, "Login...") {
@@ -796,7 +796,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	// — Moderation —
 	if r, ok := a.ctrlSlot(&x, y2, 80, 86, w, h, "ctrl.mods"); ok {
 		if c.Widgets.Button(uikit.ID("App.drawICUtilityRowGrouped/Mods..."), r, "Mods...") {
-			a.activeScreen().showModcall = true
+			a.openFloatPanel(floatModcall)
 		}
 	}
 	if a.amIMod() {
@@ -907,7 +907,7 @@ func (a *App) drawICColorStrip(colorBox sdl.Rect) {
 	c.Draw.Border(swatch, uikit.ColPanelHi)
 	a.activeScreen().icSwatchRect = swatch // the free-hex wheel anchors here
 	if a.draftRef().ICCustomOn && c.Input.Pressable(uikit.ID("App.drawICColorStrip/swatch"), swatch, uikit.PressOpts{}).Clicked {
-		a.activeScreen().showICColorWheel = !a.activeScreen().showICColorWheel // re-open to adjust (re-picking "Custom…" in the dropdown doesn't fire changed)
+		a.toggleFloatPanel(floatColorWheel) // re-open to adjust (re-picking "Custom…" in the dropdown doesn't fire changed)
 	}
 	colorDDW := colorBox.W - 32
 	if colorDDW < 60 {

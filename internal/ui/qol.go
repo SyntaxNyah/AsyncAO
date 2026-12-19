@@ -232,11 +232,11 @@ func (a *App) editorUndoChord() bool {
 // handleHotkeys consumes this frame's Ctrl chord on the courtroom screen, then macro and character keybinds;
 // macros win a key conflict.
 func (a *App) handleHotkeys() {
-	if a.serverNoticeDlg.open {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		// A BB notice owns the frame, so a chord must not fire blind beneath it; Esc is handled earlier.
 		return
 	}
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		// The courtroom is frozen under the disconnect dialog with its socket gone, and keyboard chords are not blocked
 		// by the modal, so stop them here before they send into the dead connection. Esc is handled earlier.
 		return
@@ -305,12 +305,13 @@ func (a *App) handleHotkeys() {
 	case a.hotkeyFor(hotkeyEvidence):
 		a.toggleEvidence()
 	case a.hotkeyFor(hotkeyPairMenu):
-		a.activeScreen().showPair = true
+		a.openFloatPanel(floatPair)
 	case a.hotkeyFor(hotkeyModcall):
-		a.activeScreen().showModcall = true
+		a.openFloatPanel(floatModcall)
 	case a.hotkeyFor(hotkeyUIChrome):
 		// Opens the per-piece panel even when the grip is hidden, so a user who hid the toolbox can recover it.
-		a.toolboxPinned, a.toolboxPieces = true, true
+		a.toolboxPinned = true
+		a.openToolboxPieces()
 	case a.hotkeyFor(hotkeyToggleMenuBar):
 		a.toggleChromePanel(panelMenuBar, "Menu bar")
 	case a.hotkeyFor(hotkeyToggleToolbox):
@@ -360,18 +361,8 @@ func (a *App) handleHotkeys() {
 
 // toggleFavEmoteBox flips the floating favourite-emotes box; a short toast points at how to fill it.
 func (a *App) toggleFavEmoteBox() {
-	on := !a.d.Prefs.Load().FavEmoteBox
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			FavEmoteBox =
-
-			on
-
-	})
-
+	on := !a.floatPanelOpen(floatID{layer: floatFavEmotes})
+	a.toggleFloatPanel(floatFavEmotes)
 	if on {
 		a.warnLine = "Favourite-emotes box shown — ★ emotes in the grid to fill it"
 	} else {
@@ -579,20 +570,20 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	pressed := c.Input.MouseDown() && !a.hkPrevDown // own press edge (drawn over every screen)
 	a.hkPrevDown = c.Input.MouseDown()
 	r := a.hkSheetRect(w, h)
-	id := floatID{layer: floatHotkeys}.widgetID()
-	c.Layers.Push(uikit.LayerFloating, id, r)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.showHotkeys, a.hkCache = false, nil
+	if _, closed := c.Layers.TakeClosed(hotkeyLayerID); closed {
+		a.closeHotkeyCheatSheet()
 		return
 	}
+	if !c.Layers.Begin(hotkeyLayerID, r) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(r, sdl.Color{R: 12, G: 12, B: 18, A: 245})
 	c.Draw.Border(r, uikit.ColAccent)
 	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	c.Text.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawHotkeyCheatSheet/x"), sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
-		a.showHotkeys = false
-		a.hkCache = nil
+		a.closeHotkeyCheatSheet()
 		return
 	}
 	c.Text.Label(r.X+r.W-150, r.Y+10, "F1 to close", uikit.ColTextDim)

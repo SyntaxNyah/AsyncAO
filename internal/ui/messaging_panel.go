@@ -24,7 +24,7 @@ const (
 	msgPanelMinH = 240
 )
 
-func (a *App) toggleMessages() { a.activeScreen().showMessages = !a.activeScreen().showMessages }
+func (a *App) toggleMessages() { a.toggleFloatPanel(floatMessages) }
 
 // seedPanelFromSlot is the first-open seed shared by every persistable floatWin panel. If the layout editor positioned
 // the panel (classicOv[slot]) and it hasn't been dragged this session, it adopts that rect via anchoredRect and
@@ -160,7 +160,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	c.Text.Heading(r.X+pad, r.Y+6, "Group Chat", uikit.ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 70 - pad, Y: r.Y + 3, W: 70, H: btnH}
 	if c.Widgets.Button(uikit.ID("App.drawMessagesPanel/Close"), closeB, "Close") {
-		a.activeScreen().showMessages = false
+		a.closeFloatPanel(floatMessages)
 		return
 	}
 	a.floatWinDrag(&a.msgWin, sdl.Rect{X: r.X, Y: r.Y, W: closeB.X - r.X - 4, H: floatTitleH}, pressed)

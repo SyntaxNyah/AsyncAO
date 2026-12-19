@@ -41,7 +41,7 @@ var debugSections = []string{"Session", "Packets", "Perf", "Cache", "Workers", "
 
 // toggleDebugPanel opens / closes the Debug panel (Extras → Debug, the F8 key,
 // or Settings → Power user → Diagnostics).
-func (a *App) toggleDebugPanel() { a.activeScreen().showDebugPanel = !a.activeScreen().showDebugPanel }
+func (a *App) toggleDebugPanel() { a.toggleFloatPanel(floatDebug) }
 
 // debugPanelRect is the Debug panel's floating-window rect (floatwin.go).
 func (a *App) debugPanelRect(w, h int32) sdl.Rect {
@@ -73,7 +73,7 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 
 	c.Text.Heading(x, panel.Y+12, "Debug", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawDebugPanel/Close"), sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.activeScreen().showDebugPanel = false
+		a.closeFloatPanel(floatDebug)
 		return
 	}
 

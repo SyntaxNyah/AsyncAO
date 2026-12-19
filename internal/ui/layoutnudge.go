@@ -31,7 +31,7 @@ func (a *App) editorDrawSiteRuns() bool {
 // command palette, which can stay open over an editor, or a focused field.
 // Both are tested because they can disagree. It can't strand the nudge: arming an editor drops focus.
 func (a *App) keyboardSurfaceOverEditor() bool {
-	return a.paletteOpen || a.ctx.Focus.ID() != uikit.NoWidget
+	return a.ctx.Layers.IsOpen(paletteLayerID) || a.ctx.Focus.ID() != uikit.NoWidget
 }
 
 // nudgeKeyDir maps an arrow keycode to a unit step, Y growing downward; ok=false for any other key.

@@ -118,7 +118,7 @@ func TestTabBarSlotIsMoveOnlyAndRegisters(t *testing.T) {
 		t.Errorf("classicSlotLabel(slotTabBar) = %q, want it to name the Server tabs", got)
 	}
 	a := newTestApp(t, fullTestApp, nil)
-	a.classicEdit = true
+	a.startClassicEdit()
 	a.slotRect(slotTabBar, sdl.Rect{X: 10, Y: 0, W: 100, H: tabBarH}, 1000, 800)
 	if _, ok := a.slotReg[slotTabBar]; !ok {
 		t.Error("while editing, the strip must register its slot so the editor hands it drag handles")

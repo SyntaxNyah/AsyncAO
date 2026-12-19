@@ -30,7 +30,6 @@ import (
 // reactivation (tabs.go, activateTab). The close paths (closeDisconnectDialogToLobby /
 // reconnectFromDisconnectDialog) snapshot name/url and clear the dialog before any teardown.
 type disconnectDialog struct {
-	open   bool
 	reason disconnectReason
 	// name/url are the server we dropped from, captured at freeze time so Reconnect reconnects to exactly it; the teardown
 	// would otherwise re-point the global lastConn*.
@@ -118,12 +117,10 @@ func (a *App) freezeSessionUnderDialog(raw string) {
 	if a.activeState().conn != nil {
 		a.lastConnName, a.lastConnURL = a.activeState().serverName, a.activeState().serverKey
 	}
-	// Close any courtroom-owned confirm open at freeze time so it doesn't stack with this modal. confirmDisconnect
-	// and
-	// hidePrompt are moot after the drop. Not cleared: showQuitConfirm (a global choice) and pendingCloseTab (another
-	// tab's confirm).
-	a.activeScreen().confirmDisconnect = false
-	a.activeScreen().hidePrompt = ""
+	// Close any courtroom-owned confirm open at freeze time so it doesn't stack with this modal. The disconnect and
+	// hide-sprite confirms are moot after the drop. Not cleared: the global quit choice and another tab's close confirm.
+	a.closeDisconnectConfirm()
+	a.closeHideSpriteConfirm()
 	if a.activeState().conn != nil {
 		a.releaseConnectionPlayer(a.activeState().conn, a.activeState().playerID) // an added player leaves only itself; first player closes
 	}
@@ -154,7 +151,7 @@ func (a *App) handleInvoluntaryDrop(reason string) {
 	// could not show a later line, where a lockdown puts the access code. Snapshot before the teardown:
 	// serverName is on sessionState and resetSessionState rebuilds it, so reading it after Disconnect names nobody.
 	// The two surfaces are exclusive: the branch above returns, so a drop either freezes under the disconnect dialog
-	// or lands here and raises the notice box. The a.activeScreen().disconnectDlg.open implies screen == Courtroom invariant holds.
+	// or lands here and raises the notice box. An open disconnect dialog implies screen == Courtroom.
 	noticeBody, showNotice := "", false
 	if !deliberate {
 		noticeBody, showNotice = serverRemovalMessage(reason)
@@ -176,6 +173,8 @@ func (a *App) handleInvoluntaryDrop(reason string) {
 	}
 }
 
+var disconnectDialogLayerID = uikit.ID("App.drawDisconnectDialog/layer")
+
 // openDisconnectDialog is the single place the dialog's open state is set, so both entry paths (activating a tab
 // that died in the background, and an active-tab drop through the shared freeze) show the same modal. name/url
 // are the reconnect target captured for Reconnect (see the disconnectDialog field doc). hiddenUntil is the zero value
@@ -184,16 +183,16 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 	// A BB popup notice can be on screen when the link dies, and two blocking modals would stack. Only an info notice
 	// is dismissed: a serverNoticeRemoved box is the only copy of the appeal instructions. (It can't be open here,
 	// since a removal takes the other branch of handleInvoluntaryDrop.)
-	if a.serverNoticeDlg.open && a.serverNoticeDlg.kind == serverNoticeInfo {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) && a.serverNoticeDlg.kind == serverNoticeInfo {
 		a.closeServerNotice()
 	}
 	a.activeScreen().disconnectDlg = disconnectDialog{
-		open:        true,
 		reason:      friendlyDisconnectReason(raw),
 		name:        name,
 		url:         url,
 		hiddenUntil: hiddenUntil,
 	}
+	a.openTabLayer(disconnectDialogLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 	if hiddenUntil.IsZero() {
 		// Flash only for a drop we're showing now, using the same Window.Flash idiom as modcalls and callwords;
 		// FLASH_UNTIL_FOCUSED keeps the taskbar icon flashing until the user returns.
@@ -201,12 +200,17 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 	}
 }
 
+func (a *App) closeDisconnectDialog() {
+	a.closeTabLayer(disconnectDialogLayerID)
+	a.activeScreen().disconnectDlg = disconnectDialog{}
+}
+
 // closeDisconnectDialogToLobby is Back to lobby: it runs the real Disconnect() (session reset, tab closed, lobby,
 // connErr showing the reason). The freeze already nilled a.activeState().conn, so Disconnect's conn-guarded steps skip. The
 // auto-reconnect decision was made on the drop path, so mark this teardown deliberate to avoid re-arming. The
 // dialog is cleared last so its fence releases this frame.
 func (a *App) closeDisconnectDialogToLobby() {
-	a.activeScreen().disconnectDlg = disconnectDialog{}
+	a.closeDisconnectDialog()
 	a.deliberateClose = true // Back to lobby is a user choice — this teardown must not auto-reconnect
 	a.disconnectToLobby()
 }
@@ -216,7 +220,7 @@ func (a *App) closeDisconnectDialogToLobby() {
 // is cleared first so its fence releases; a failed dial lands on the lobby with connErr.
 func (a *App) reconnectFromDisconnectDialog() {
 	name, url := a.activeScreen().disconnectDlg.name, a.activeScreen().disconnectDlg.url
-	a.activeScreen().disconnectDlg = disconnectDialog{}
+	a.closeDisconnectDialog()
 	if url == "" {
 		a.disconnectToLobby()
 		return
@@ -238,19 +242,20 @@ func (a *App) reconnectFromDisconnectDialog() {
 // the frame tail with its family on the modal layer list. Only while open.
 func (a *App) drawDisconnectDialog(w, h int32) {
 	c := a.ctx
-	if !a.activeScreen().disconnectDlg.open {
-		return // defensive: the outer guard only draws this while open
+	if reason, closed := a.takeTabLayerClosed(disconnectDialogLayerID); closed && reason == uikit.CloseEscape {
+		a.closeDisconnectDialogToLobby()
+		return
+	}
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
+		return
 	}
 	if a.now().Before(a.activeScreen().disconnectDlg.hiddenUntil) {
 		return // still within the grace window — a quick self-heal must stay invisible
 	}
-	id := uikit.ID("App.drawDisconnectDialog/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.closeDisconnectDialogToLobby()
+	if !a.beginTabLayer(disconnectDialogLayerID, sdl.Rect{W: w, H: h}) {
 		return
 	}
+	defer c.Layers.End()
 	raw := a.activeScreen().disconnectDlg.reason.raw
 	if raw == "" {
 		raw = "connection ended"

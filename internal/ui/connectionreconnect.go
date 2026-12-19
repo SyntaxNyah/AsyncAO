@@ -184,8 +184,8 @@ func (a *App) onConnectionReconnected(c *connection.Connection) {
 	if a.autoDropConn == c {
 		// the automatic retry landed; the frozen-courtroom drop dialog has done its job.
 		a.autoDropConn = nil
-		if scr := a.activeScreen(); scr.disconnectDlg.open {
-			scr.disconnectDlg = disconnectDialog{}
+		if a.tabLayerOpen(disconnectDialogLayerID) {
+			a.closeDisconnectDialog()
 		}
 	}
 	oldChar := sessionCharName(s)

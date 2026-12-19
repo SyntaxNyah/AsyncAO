@@ -2,24 +2,13 @@ package tab
 
 import "strings"
 
-// Prompts is one tab's login dialog state: whether it is shown and what the player typed in its username,
-// password and auto-login fields. The zero value is a closed dialog with empty fields; saved credentials stay in
+// Prompts is one tab's login dialog input: username, password and auto-login fields. Saved credentials stay in
 // config.Prefs, keyed by server address, and are loaded in with Load and handed back through Credentials.
 type Prompts struct {
-	shown bool
-	user  string
-	pass  string
-	auto  bool
+	user string
+	pass string
+	auto bool
 }
-
-// Shown reports whether the login dialog is open.
-func (p *Prompts) Shown() bool { return p.shown }
-
-// Show opens the login dialog with the input it already holds.
-func (p *Prompts) Show() { p.shown = true }
-
-// Hide closes the login dialog and keeps the typed input, as Cancel and the close button do.
-func (p *Prompts) Hide() { p.shown = false }
 
 // Load replaces the edit fields with a server's saved credentials without opening the dialog, so another server's
 // typed input never lingers.

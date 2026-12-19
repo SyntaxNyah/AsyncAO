@@ -92,7 +92,7 @@ type wardrobeImageImport struct {
 
 // wardrobeWindow is the window's state; the App holds one as a.ward.
 type wardrobeWindow struct {
-	show     bool
+	windowed bool // presentation mode: floating window over a courtroom, or the character-select screen itself
 	store    *config.Wardrobe
 	storeRes chan *config.Wardrobe
 
@@ -141,9 +141,7 @@ type wardrobeWindow struct {
 	confirmRemove bool
 	nickOpen      bool
 	nickText      string
-	moveMenu      bool
 	// moreMenu lists the bottom-bar actions that didn't fit (moreIDs and moreLabels, moreN of them) above moreAt.
-	moreMenu   bool
 	moreN      int
 	moreIDs    [wardActCount]int
 	moreLabels [wardActCount]string
@@ -171,7 +169,6 @@ type wardrobeWindow struct {
 	serverErr  string
 	serverRes  chan wardrobeListFetch
 
-	addOpen   bool
 	addServer bool
 	addText   string
 	addPick   map[string]bool
@@ -269,11 +266,68 @@ func (a *App) resetWardrobeForSession() {
 	a.showWardrobeDefault()
 }
 
+var wardrobeLayerID = uikit.ID("App.drawWardrobePanel/layer")
+var wardrobeAddLayerID = uikit.ID("App.drawWardrobePanel/add")
+var wardrobeMoveLayerID = uikit.ID("App.drawWardrobePanel/move")
+var wardrobeMoreLayerID = uikit.ID("App.drawWardrobePanel/more")
+
+func (a *App) openWardrobeMainLayer() {
+	a.ctx.Layers.Open(wardrobeLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) openWardrobeAddLayer() {
+	a.openWardrobeMainLayer()
+	a.ctx.Layers.Open(wardrobeAddLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeWardrobeAddLayer() {
+	a.ctx.Layers.Close(wardrobeAddLayerID)
+	a.ward.addText, a.ward.addParsed, a.ward.addParsedFor = "", nil, ""
+	clear(a.ward.addPick)
+}
+
+func (a *App) openWardrobeMoveLayer() {
+	a.openWardrobeMainLayer()
+	a.ctx.Layers.Open(wardrobeMoveLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeWardrobeMoveLayer() { a.ctx.Layers.Close(wardrobeMoveLayerID) }
+
+func (a *App) openWardrobeMoreLayer() {
+	a.openWardrobeMainLayer()
+	a.ctx.Layers.Open(wardrobeMoreLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true, OutsidePress: true})
+}
+
+func (a *App) closeWardrobeMoreLayer() {
+	a.ctx.Layers.Close(wardrobeMoreLayerID)
+	a.ward.moreN = 0
+}
+
+func (a *App) closeWardrobeOverlay(id uikit.WidgetID) {
+	switch id {
+	case wardrobeAddLayerID:
+		a.closeWardrobeAddLayer()
+	case wardrobeMoveLayerID:
+		a.closeWardrobeMoveLayer()
+	case wardrobeMoreLayerID:
+		a.closeWardrobeMoreLayer()
+	}
+	if !a.ward.windowed && !a.wardrobeInnerOpen() {
+		a.ctx.Layers.Close(wardrobeLayerID)
+	}
+}
+
 // openWardrobe shows the window; over a character select that already is the Wardrobe there is nothing to open.
 func (a *App) openWardrobe() {
 	w := &a.ward
-	w.show = !a.charSelectIsWardrobe()
-	w.confirmRemove, w.nickOpen, w.moveMenu = false, false, false
+	w.windowed = !a.charSelectIsWardrobe()
+	if w.windowed {
+		a.openWardrobeMainLayer()
+	} else {
+		a.ctx.Layers.Close(wardrobeLayerID)
+	}
+	w.confirmRemove, w.nickOpen = false, false
+	a.closeWardrobeMoveLayer()
 }
 
 // closeWardrobe hides the window and drops every half-finished edit in it. A character select with a courtroom behind
@@ -283,8 +337,12 @@ func (a *App) closeWardrobe() {
 	if a.activeState().room != nil && a.charSelectIsWardrobe() {
 		a.screen = ScreenCourtroom
 	}
-	w.show = false
-	w.addOpen, w.confirmRemove, w.nickOpen, w.moveMenu, w.moreMenu = false, false, false, false, false
+	a.ctx.Layers.Close(wardrobeLayerID)
+	w.windowed = false
+	a.closeWardrobeAddLayer()
+	a.closeWardrobeMoveLayer()
+	a.closeWardrobeMoreLayer()
+	w.confirmRemove, w.nickOpen = false, false
 	w.lookFor, w.renaming, w.deleting, w.creating = "", "", "", false
 	w.dragKind, w.dragging = wardDragNone, false
 }
@@ -292,7 +350,7 @@ func (a *App) closeWardrobe() {
 // wardrobeInnerOpen reports whether the Wardrobe has a dialog, menu or editor open.
 func (a *App) wardrobeInnerOpen() bool {
 	w := &a.ward
-	return w.addOpen || w.moveMenu || w.moreMenu || w.nickOpen || w.confirmRemove ||
+	return a.ctx.Layers.IsOpen(wardrobeAddLayerID) || a.ctx.Layers.IsOpen(wardrobeMoveLayerID) || a.ctx.Layers.IsOpen(wardrobeMoreLayerID) || w.nickOpen || w.confirmRemove ||
 		w.lookFor != "" || w.renaming != "" || w.deleting != "" || w.creating
 }
 
@@ -300,14 +358,19 @@ func (a *App) wardrobeInnerOpen() bool {
 func (a *App) closeWardrobeLayer() bool {
 	w := &a.ward
 	switch {
-	case w.addOpen:
-		w.addOpen = false
-	case w.moveMenu || w.moreMenu || w.nickOpen || w.confirmRemove:
-		w.moveMenu, w.moreMenu, w.nickOpen, w.confirmRemove = false, false, false, false
+	case a.ctx.Layers.IsOpen(wardrobeAddLayerID):
+		a.closeWardrobeAddLayer()
+	case a.ctx.Layers.IsOpen(wardrobeMoveLayerID) || a.ctx.Layers.IsOpen(wardrobeMoreLayerID) || w.nickOpen || w.confirmRemove:
+		a.closeWardrobeMoveLayer()
+		a.closeWardrobeMoreLayer()
+		w.nickOpen, w.confirmRemove = false, false
 	case w.lookFor != "" || w.renaming != "" || w.deleting != "" || w.creating:
 		w.lookFor, w.renaming, w.deleting, w.creating = "", "", "", false
 	default:
 		return false
+	}
+	if !w.windowed && !a.wardrobeInnerOpen() {
+		a.ctx.Layers.Close(wardrobeLayerID)
 	}
 	return true
 }

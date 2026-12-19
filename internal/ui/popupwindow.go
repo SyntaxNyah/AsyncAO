@@ -125,6 +125,14 @@ func (a *App) updatePopups() {
 		p, k := &a.popups[i], &popupKinds[i]
 		wasOut := p.isOut
 		p.isOut = a.d.OpenPopup != nil && !p.failed && prefs.PopupInWindow(k.name)
+		id := floatID{layer: k.layer}
+		if wasOut && !p.isOut && p.win != nil {
+			if k.layer == floatNone {
+				a.openSpritePreview()
+			} else {
+				a.openFloatWindow(id)
+			}
+		}
 		wanted := p.isOut && a.popupShown(i)
 		switch {
 		case !wanted && p.win != nil:
@@ -133,7 +141,22 @@ func (a *App) updatePopups() {
 		case p.win == nil:
 			a.openPopupWindow(p, k)
 		}
-		if k.layer != floatNone {
+		if k.layer == floatNone {
+			if p.isOut && !wasOut {
+				a.ctx.Layers.Close(previewLayerID)
+			}
+			if p.isOut && p.win != nil {
+				a.openSpritePreviewIn(p.ctx)
+			}
+		} else {
+			if p.isOut && p.win != nil {
+				if !wasOut {
+					a.closeFloatWindow(id)
+				}
+				if !p.ctx.Layers.IsOpen(id.widgetID()) {
+					p.ctx.Layers.Open(id.widgetID(), uikit.LayerFloating, uikit.CloseOpts{Escape: floatLayerClosable(k.layer)})
+				}
+			}
 			a.floatIsOut[k.layer] = p.isOut
 		}
 		if p.isOut != wasOut {
@@ -154,6 +177,9 @@ func (a *App) popupShown(i int) bool {
 	if i == popupPreview {
 		return a.previewBase != "" && a.previewInOwnWindow()
 	}
+	if a.popups[i].isOut && a.popups[i].ctx != nil {
+		return a.popups[i].ctx.Layers.IsOpen(floatID{layer: popupKinds[i].layer}.widgetID())
+	}
 	return a.activeState().room != nil && a.activeState().sess != nil && a.panelShown(floatID{layer: popupKinds[i].layer})
 }
 
@@ -165,7 +191,7 @@ func (a *App) closePopup(i int) {
 	case popupPreview:
 		a.closeSpritePreview()
 	case popupFavEmotes:
-		a.d.Prefs.Update(func(s *config.Settings) { s.FavEmoteBox = false })
+		a.closeFloatPanel(floatFavEmotes)
 	default:
 		a.closeFloatPanel(popupKinds[i].layer)
 	}
@@ -359,6 +385,7 @@ func (a *App) paintPopup(i int) {
 	c, id := p.ctx, floatID{layer: k.layer}
 	pressed := c.Input.Pressed()
 
+	c.Layers.SetWindowRect(sdl.Rect{W: p.canvasW, H: p.canvasH})
 	c.Frame.BeginDraw()
 	main, winW, winH, owner, previewInside := a.ctx, a.winW, a.winH, a.mouseOwner, a.previewFrameRect
 	if p.geometry.resizing && !c.Input.MouseDown() {
@@ -382,7 +409,7 @@ func (a *App) paintPopup(i int) {
 		}
 		p.frame = a.previewFrameRect
 	}
-	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget && a.popupShown(i) {
+	if c.Input.Esc() && c.Dropdowns.Open() == uikit.NoWidget && a.popupShown(i) {
 		a.closePopup(i)
 	}
 	c.Frame.Finish()

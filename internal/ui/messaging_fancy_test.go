@@ -6,18 +6,18 @@ import "testing"
 // isn't on screen counts as unread; one landing while it's selected AND the
 // panel is open doesn't; opening the group clears the count (drawGroupView).
 func TestGroupUnreadFlow(t *testing.T) {
-	a := newTestApp(t, bareTestApp, nil)
+	a := newTestApp(t, fullTestApp, nil)
 	g := a.ensureGroup(7)
 	g.name = "case prep"
 	g.ownerUID = 1
 
-	a.activeScreen().showMessages = false
+	a.closeFloatPanel(floatMessages)
 	a.applyGroupText(7, 2, "Edgeworth", "hello")
 	a.applyGroupText(7, 2, "Edgeworth", "anyone?")
 	if g.unread != 2 {
 		t.Fatalf("unread = %d, want 2 (panel closed)", g.unread)
 	}
-	a.activeScreen().showMessages = true
+	a.openFloatPanel(floatMessages)
 	a.activeScreen().msgSelGroup = 7
 	a.applyGroupText(7, 2, "Edgeworth", "oh hi")
 	if g.unread != 2 {

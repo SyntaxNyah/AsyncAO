@@ -11,7 +11,7 @@ import (
 // greyed until the server grants the role, because chips there painted over the theme's canvas.
 
 // toggleCMPanel opens / closes the CM panel (its row button + the mod dashboard's pointer).
-func (a *App) toggleCMPanel() { a.activeScreen().showCMPanel = !a.activeScreen().showCMPanel }
+func (a *App) toggleCMPanel() { a.toggleFloatPanel(floatCM) }
 
 // cmPanelRect is the CM panel's floating-window rect (floatwin.go).
 func (a *App) cmPanelRect(w, h int32) sdl.Rect {
@@ -33,7 +33,7 @@ const (
 func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	if !a.activeState().amICMNow {
-		a.activeScreen().showCMPanel = false
+		a.closeFloatPanel(floatCM)
 		return
 	}
 	sw := a.detectedSoftware()
@@ -54,7 +54,7 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 
 	c.Text.Heading(x, panel.Y+12, "CM — Area Control", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawCMPanel/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
-		a.activeScreen().showCMPanel = false
+		a.closeFloatPanel(floatCM)
 		return
 	}
 	c.Text.LabelClipped(x, panel.Y+46, pw-2*modDashIn, "Area: "+a.myAreaName(), uikit.ColTextDim)

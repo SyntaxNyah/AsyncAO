@@ -20,6 +20,7 @@ const (
 )
 
 var paletteInputID = uikit.ID("palette_q")
+var paletteLayerID = floatID{layer: floatPalette}.widgetID()
 
 // paletteMatch is one filtered row: an Extras action (widget >= 0), a slash
 // command reference line (cmd != ""), or a palette-only extra action (run != nil).
@@ -130,26 +131,36 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 	return out
 }
 
-// togglePalette opens/closes the palette (the Ctrl+Space hotkey).
-func (a *App) togglePalette() {
-	a.paletteOpen = !a.paletteOpen
-	if a.paletteOpen {
-		a.paletteQuery = ""
-		a.paletteSel = 0
-		a.ctx.Focus.Set(paletteInputID) // type immediately, and binds stand down
-	} else if a.ctx.Focus.ID() == paletteInputID {
+func (a *App) openPalette() {
+	a.paletteQuery = ""
+	a.paletteSel = 0
+	a.ctx.Layers.Open(paletteLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true, OutsidePress: true})
+	a.ctx.Focus.Set(paletteInputID) // type immediately, and binds stand down
+}
+
+func (a *App) closePalette() {
+	a.ctx.Layers.Close(paletteLayerID)
+	a.paletteQuery = ""
+	a.paletteSel = 0
+	if a.ctx.Focus.ID() == paletteInputID {
 		a.ctx.Focus.Blur()
 	}
+}
+
+// togglePalette opens/closes the palette (the Ctrl+Space hotkey).
+func (a *App) togglePalette() {
+	if a.ctx.Layers.IsOpen(paletteLayerID) {
+		a.closePalette()
+		return
+	}
+	a.openPalette()
 }
 
 // runPaletteMatch executes a picked row: an action fires (palette closes
 // first, so an action that opens a screen isn't covered), a command form
 // lands in the OOC input ready to fill in.
 func (a *App) runPaletteMatch(m paletteMatch) {
-	a.paletteOpen = false
-	if a.ctx.Focus.ID() == paletteInputID {
-		a.ctx.Focus.Blur()
-	}
+	a.closePalette()
 	if m.widget >= 0 {
 		ws := a.extrasWidgets()
 		if m.widget < len(ws) {
@@ -171,18 +182,12 @@ func (a *App) runPaletteMatch(m paletteMatch) {
 // drawPalette renders the overlay: a centred search field + the filtered rows.
 // ↑/↓ move, Enter runs, Escape and click-outside close.
 func (a *App) drawPalette(w, h int32) {
-	if !a.paletteOpen {
+	c := a.ctx
+	if _, closed := c.Layers.TakeClosed(paletteLayerID); closed {
+		a.closePalette()
 		return
 	}
-	c := a.ctx
-	layerID := floatID{layer: floatPalette}.widgetID()
-	c.Layers.Push(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(layerID) {
-		a.paletteOpen = false
-		if c.Focus.ID() == paletteInputID {
-			c.Focus.Blur()
-		}
+	if !c.Layers.IsOpen(paletteLayerID) {
 		return
 	}
 	matches := a.paletteMatches(a.paletteQuery)
@@ -200,6 +205,10 @@ func (a *App) drawPalette(w, h int32) {
 	px := (w - pw) / 2
 	py := h / 6
 	panel := sdl.Rect{X: px, Y: py, W: pw, H: ph}
+	if !c.Layers.Begin(paletteLayerID, panel) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(panel, uikit.ColBackground)
 	c.Draw.Border(panel, uikit.ColAccent)
 
@@ -262,13 +271,4 @@ func (a *App) drawPalette(w, h int32) {
 	}
 	// Empty panel space belongs to the palette too; rows and the field asked first keep their priority.
 	c.Input.Pressable(uikit.ID("App.drawPalette/panel"), panel, uikit.PressOpts{})
-	// A press outside the panel closes it (and doesn't leak underneath).
-	if c.Input.TakePressOutside(panel) {
-		a.paletteOpen = false
-		c.Layers.Retire(layerID)
-		if c.Focus.ID() == paletteInputID {
-			c.Focus.Blur()
-		}
-		c.Input.TakeClick()
-	}
 }

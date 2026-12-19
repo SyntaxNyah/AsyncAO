@@ -292,15 +292,21 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	ward := &a.ward
 	chromeH := a.topChromeH()
 	panel := sdl.Rect{Y: chromeH, W: w, H: h - chromeH}
-	layerID := uikit.ID("App.drawWardrobePanel/layer")
-	closable := ward.show || a.wardrobeInnerOpen()
+	closable := c.Layers.IsOpen(wardrobeLayerID) || a.wardrobeInnerOpen()
+	scoped := false
 	if closable {
-		c.Layers.Push(uikit.LayerFloating, layerID, panel)
-		defer c.Layers.Pop()
-		if c.Layers.EscFor(layerID) {
+		if _, closed := c.Layers.TakeClosed(wardrobeLayerID); closed {
 			a.closeWardrobeTop()
+			if a.ward.windowed || a.wardrobeInnerOpen() {
+				a.openWardrobeMainLayer()
+			}
 			return
 		}
+		scoped = c.Layers.Begin(wardrobeLayerID, panel)
+		if !scoped {
+			return
+		}
+		defer c.Layers.End()
 	}
 	mx, my := c.Input.Mouse()
 	defer c.Fonts.PopPanel(c.Fonts.PushPanel(a.elemChromeFont(uikit.ElemWardrobe, uikit.DefaultScalePct)))
@@ -324,12 +330,28 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	a.refreshWardrobeView()
 	a.updateWardrobeDrag()
 	c.Draw.Fill(panel, wcPanel)
-	overlay := ward.addOpen || ward.moveMenu || ward.moreMenu
-	overlayID := uikit.ID("App.drawWardrobePanel/overlay")
-	if overlay {
-		c.Layers.Push(uikit.LayerModal, overlayID, panel)
-		c.Layers.Pop()
+	if _, closed := c.Layers.TakeClosed(wardrobeAddLayerID); closed {
+		a.closeWardrobeOverlay(wardrobeAddLayerID)
+		return
 	}
+	if _, closed := c.Layers.TakeClosed(wardrobeMoreLayerID); closed {
+		a.closeWardrobeOverlay(wardrobeMoreLayerID)
+		return
+	}
+	if _, closed := c.Layers.TakeClosed(wardrobeMoveLayerID); closed {
+		a.closeWardrobeOverlay(wardrobeMoveLayerID)
+		return
+	}
+	overlayID := uikit.NoWidget
+	switch {
+	case c.Layers.IsOpen(wardrobeAddLayerID):
+		overlayID = wardrobeAddLayerID
+	case c.Layers.IsOpen(wardrobeMoreLayerID):
+		overlayID = wardrobeMoreLayerID
+	case c.Layers.IsOpen(wardrobeMoveLayerID):
+		overlayID = wardrobeMoveLayerID
+	}
+	overlay := overlayID != uikit.NoWidget
 	if a.drawWardrobeBanner(panel) {
 		return
 	}
@@ -340,24 +362,18 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	content := sdl.Rect{X: body.X + drawerW, Y: body.Y + 1, W: body.W - drawerW, H: body.H - 1}
 	a.drawWardrobeContent(content)
 	if overlay {
-		c.Layers.Push(uikit.LayerModal, overlayID, panel)
-		if c.Layers.EscFor(overlayID) {
-			a.closeWardrobeLayer()
-			if !ward.show && !a.wardrobeInnerOpen() {
-				c.Layers.Retire(layerID)
-			}
-			c.Layers.Pop()
+		if !c.Layers.Begin(overlayID, panel) {
 			return
 		}
-		switch {
-		case ward.addOpen:
+		switch overlayID {
+		case wardrobeAddLayerID:
 			a.drawWardrobeAdd(panel)
-		case ward.moreMenu:
+		case wardrobeMoreLayerID:
 			a.drawWardrobeMoreMenu()
 		default:
 			a.drawWardrobeMoveMenu(content)
 		}
-		c.Layers.Pop()
+		c.Layers.End()
 	}
 	a.finishWardrobeDrag()
 	if ward.dragging && ward.dragID != "" {
@@ -387,7 +403,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 		return a.wardButton(uikit.ID("App.drawWardrobeBanner/wardButton").With(label), r, label, look)
 	}
 	// Without a courtroom to go back to, character select can only be left by picking, spectating or disconnecting.
-	if (ward.show || a.activeState().room != nil) && button("Close", wbNormal) {
+	if (c.Layers.IsOpen(wardrobeLayerID) || a.activeState().room != nil) && button("Close", wbNormal) {
 		a.closeWardrobe()
 		return true
 	}
@@ -557,7 +573,8 @@ func (a *App) setWardrobeSource(s wardrobe.Source) {
 		return
 	}
 	ward.source, ward.sel, ward.scroll = s, "", 0
-	ward.confirmRemove, ward.nickOpen, ward.moveMenu = false, false, false
+	ward.confirmRemove, ward.nickOpen = false, false
+	a.closeWardrobeMoveLayer()
 	if s != wardrobe.SourceUser && ward.sort != wardrobe.SortName { // a server list has only its own order and by name
 		ward.sort, ward.reverse = wardrobe.SortCustom, false
 	}
@@ -1000,7 +1017,7 @@ func (a *App) drawWardrobeContent(r sdl.Rect) {
 	a.drawWardrobeItems(listR)
 	a.drawWardrobeBar(sdl.Rect{X: r.X, Y: r.Y + r.H - wardBarH, W: r.W, H: wardBarH})
 	// Enter on a selection with no field focused does what a double-click does.
-	if ward.sel != "" && c.Focus.ID() == uikit.NoWidget && c.Input.Key() == sdl.K_RETURN && !ward.addOpen {
+	if ward.sel != "" && c.Focus.ID() == uikit.NoWidget && c.Input.Key() == sdl.K_RETURN && !c.Layers.IsOpen(wardrobeAddLayerID) {
 		if it, ok := a.wardrobeSelected(); ok {
 			a.wardrobeUse(it)
 		}
@@ -1469,7 +1486,8 @@ func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect, ids ...uikit.Widge
 		a.wardrobeUse(it)
 	case press.Clicked:
 		if ward.sel != it.Char {
-			ward.sel, ward.confirmRemove, ward.nickOpen, ward.moveMenu = it.Char, false, false, false
+			ward.sel, ward.confirmRemove, ward.nickOpen = it.Char, false, false
+			a.closeWardrobeMoveLayer()
 		}
 		// Only a streak's first click uses it: the second of a double-click would use it again, or wear it.
 		if (single || takes) && c.Input.ClickCount() == 1 {
@@ -1576,7 +1594,7 @@ func (a *App) wardrobeBarActions(it wardrobe.Item, dst *[wardActCount]wardBarAct
 // doWardrobeAction runs a bottom-bar action on the selection.
 func (a *App) doWardrobeAction(id int, it wardrobe.Item) {
 	ward := &a.ward
-	ward.moreMenu = false
+	a.closeWardrobeMoreLayer()
 	switch id {
 	case wardActSwitch:
 		a.wardrobeTake(it.Slot)
@@ -1585,7 +1603,7 @@ func (a *App) doWardrobeAction(id int, it wardrobe.Item) {
 	case wardActTakeOff:
 		a.takeOffIniswap()
 	case wardActFolders:
-		ward.moveMenu = true
+		a.openWardrobeMoveLayer()
 	case wardActNickname:
 		ward.nickOpen, ward.nickText = true, ""
 		if it.HasNickname {
@@ -1677,7 +1695,7 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 	if ward.moreN > 0 {
 		ward.moreAt = sdl.Rect{X: x, Y: y, W: moreW, H: wardBtnH}
 		if a.wardButton(uikit.ID("App.drawWardrobeBar/wardButton/More…"), ward.moreAt, "More…", wbNormal) {
-			ward.moreMenu = true
+			a.openWardrobeMoreLayer()
 		}
 	}
 }
@@ -1688,7 +1706,7 @@ func (a *App) drawWardrobeMoreMenu() {
 	ward := &a.ward
 	it, ok := a.wardrobeSelected()
 	if !ok || ward.moreN == 0 {
-		ward.moreMenu = false
+		a.closeWardrobeMoreLayer()
 		return
 	}
 	h := int32(ward.moreN)*wardMenuRowH + wardPanelPad
@@ -1708,9 +1726,6 @@ func (a *App) drawWardrobeMoreMenu() {
 			a.doWardrobeAction(ward.moreIDs[i], it)
 			return
 		}
-	}
-	if c.Input.TakePressOutside(menu) {
-		ward.moreMenu = false
 	}
 }
 
@@ -1793,7 +1808,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 	ward := &a.ward
 	it, ok := a.wardrobeSelected()
 	if !ok {
-		ward.moveMenu = false
+		a.closeWardrobeMoveLayer()
 		return
 	}
 	checklist := a.wardrobeFolderChecklist(it)
@@ -1830,12 +1845,9 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 			ward.store.MoveToFolder(it.Char, ward.folder, mr.folder)
 		}
 		if !checklist {
-			ward.moveMenu = false
+			a.closeWardrobeMoveLayer()
 		}
 		return
-	}
-	if c.Input.TakePressOutside(menu) {
-		ward.moveMenu = false
 	}
 }
 

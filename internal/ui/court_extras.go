@@ -895,7 +895,7 @@ func (a *App) demandEvidence(idx int, url string) {
 }
 
 // toggleEvidence flips the Evidence floating window; its button and hotkey toggle rather than only open.
-func (a *App) toggleEvidence() { a.activeScreen().showEvid = !a.activeScreen().showEvid }
+func (a *App) toggleEvidence() { a.toggleFloatPanel(floatEvidence) }
 
 // evidPanelDefW etc. size the floating Evidence window; the min keeps the grid and inspector usable.
 const (
@@ -986,7 +986,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	}
 	c.Text.LabelClippedFont(c.Fonts.Big(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), uikit.ColText, false)
 	if c.Widgets.Button(uikit.ID("App.drawEvidencePanel/Close"), closeB, "Close") {
-		a.activeScreen().showEvid = false
+		a.closeFloatPanel(floatEvidence)
 		c.Draw.PopClip(titleClip)
 		return
 	}
@@ -998,7 +998,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 		popLabel = "Pop in"
 	}
 	if c.Widgets.Button(uikit.ID("App.drawEvidencePanel/PopToggle"), popB, popLabel) {
-		a.activeScreen().evidInspectorDetached = !a.activeScreen().evidInspectorDetached
+		a.setEvidenceInspectorDetached(!a.activeScreen().evidInspectorDetached)
 	}
 	// List/grid layout toggle: a quick flip between the DRO icon list and the AO2 thumbnail grid, not persisted.
 	viewLabel := "View: List"
@@ -1108,11 +1108,11 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		c.Text.LabelClipped(row.X+icon+8, row.Y+(rowH-evidNameLineH)/2, rowW-icon-12, item.Name, uikit.ColText)
 		if c.Input.Pressable(uikit.ID("App.drawEvidenceList/row").At(i), row, uikit.PressOpts{}).Clicked {
 			a.requestEvidenceSelection(i)
-			a.activeScreen().evidCtxMenu = false
+			a.closeEvidenceContextMenu()
 		}
 		if c.Input.Hovering(row) && c.Input.RightClicked() {
 			a.requestEvidenceSelection(i)
-			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
+			a.openEvidenceContextMenu(mx, my)
 		}
 	}
 	c.Draw.PopClip(listClipPrev)
@@ -1172,14 +1172,26 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 		}
 		if c.Input.Pressable(uikit.ID("App.drawEvidenceGrid/rc").At(i), rc, uikit.PressOpts{}).Clicked {
 			a.requestEvidenceSelection(i)
-			a.activeScreen().evidCtxMenu = false
+			a.closeEvidenceContextMenu()
 		}
 		if c.Input.Hovering(rc) && c.Input.RightClicked() {
 			a.requestEvidenceSelection(i)
-			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
+			a.openEvidenceContextMenu(mx, my)
 		}
 	}
 	c.Draw.PopClip(clipPrev)
+}
+
+func (a *App) setEvidenceInspectorDetached(detached bool) {
+	a.activeScreen().evidInspectorDetached = detached
+	id := floatID{layer: floatEvidInspector}
+	if detached && a.floatPanelOpen(floatID{layer: floatEvidence}) {
+		a.openFloatWindow(id)
+		return
+	}
+	if !detached {
+		a.closeFloatWindow(id)
+	}
 }
 
 // drawEvidenceInspector draws the inspector (right column or popped-out window body) into rect. Editing is merged
@@ -1322,12 +1334,23 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 	}
 }
 
+var evidDiscardConfirmLayerID = uikit.ID("App.drawEvidenceDiscardConfirm/layer")
+
+func (a *App) openEvidenceDiscardConfirm(idx int) {
+	a.activeScreen().evidDiscardTarget = idx
+	a.openTabLayer(evidDiscardConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeEvidenceDiscardConfirm() {
+	a.closeTabLayer(evidDiscardConfirmLayerID)
+	a.activeScreen().evidDiscardTarget = 0
+}
+
 // requestEvidenceSelection changes the evidence selection from the list/grid. While the editor is open it asks
 // "Stop editing?" instead of discarding the unsaved work.
 func (a *App) requestEvidenceSelection(idx int) {
 	if a.activeScreen().evidEditing && idx != a.activeScreen().evidIdx {
-		a.activeScreen().evidDiscardConfirm = true
-		a.activeScreen().evidDiscardTarget = idx
+		a.openEvidenceDiscardConfirm(idx)
 		return
 	}
 	a.activeScreen().evidIdx = idx
@@ -1337,8 +1360,7 @@ func (a *App) requestEvidenceSelection(idx int) {
 // progress (re-adding while adding resets the draft).
 func (a *App) startEvidenceAdd() {
 	if a.activeScreen().evidEditing && a.activeScreen().evidIdx != -1 {
-		a.activeScreen().evidDiscardConfirm = true
-		a.activeScreen().evidDiscardTarget = -1
+		a.openEvidenceDiscardConfirm(-1)
 		return
 	}
 	a.activeScreen().evidIdx = -1
@@ -1350,13 +1372,14 @@ func (a *App) startEvidenceAdd() {
 // drawEvidenceDiscardConfirm is the "Stop editing?" modal, drawn top-level over the courtroom like drawQuitConfirm.
 func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawEvidenceDiscardConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.activeScreen().evidDiscardConfirm = false
+	if _, closed := a.takeTabLayerClosed(evidDiscardConfirmLayerID); closed {
+		a.closeEvidenceDiscardConfirm()
 		return
 	}
+	if !a.beginTabLayer(evidDiscardConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 180
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -1365,10 +1388,11 @@ func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 	c.Text.Heading(m.X+pad, m.Y+pad, "Stop editing?", uikit.ColText)
 	c.Text.Label(m.X+pad, m.Y+50, "You have an unsaved evidence edit. Switching away will discard it.", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawEvidenceDiscardConfirm/Discard"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Discard") {
-		a.activeScreen().evidDiscardConfirm = false
+		target := a.activeScreen().evidDiscardTarget
+		a.closeEvidenceDiscardConfirm()
 		a.activeScreen().evidEditing = false
 		a.activeScreen().evidConflict = false
-		a.activeScreen().evidIdx = a.activeScreen().evidDiscardTarget
+		a.activeScreen().evidIdx = target
 		if a.activeScreen().evidIdx < 0 {
 			a.activeScreen().evidEditing = true
 			a.activeScreen().evidName, a.activeScreen().evidDesc, a.activeScreen().evidImage = "", "", "empty.png"
@@ -1376,7 +1400,7 @@ func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 		return
 	}
 	if c.Widgets.Button(uikit.ID("App.drawEvidenceDiscardConfirm/Keep editing"), sdl.Rect{X: m.X + mw - pad - 130, Y: m.Y + mh - btnH - pad, W: 130, H: btnH}, "Keep editing") {
-		a.activeScreen().evidDiscardConfirm = false
+		a.closeEvidenceDiscardConfirm()
 	}
 }
 
@@ -1467,7 +1491,7 @@ func (a *App) drawEvidenceInspectorWindow(w, h int32, pressed *bool) {
 	c.Text.Heading(r.X+pad, r.Y+6, title, uikit.ColText)
 	popB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
 	if c.Widgets.Button(uikit.ID("App.drawEvidenceInspectorWindow/Pop in"), popB, "Pop in") {
-		a.activeScreen().evidInspectorDetached = false
+		a.setEvidenceInspectorDetached(false)
 		return
 	}
 	a.floatWinDrag(&a.activeScreen().evidInspectorWin, sdl.Rect{X: r.X, Y: r.Y, W: popB.X - r.X - 4, H: floatTitleH}, pressed)
@@ -1510,7 +1534,7 @@ const (
 // evidenceContextMenuRect is the open right-click menu's rect, empty while it is closed.
 func (a *App) evidenceContextMenuRect() sdl.Rect {
 	s := a.activeScreen()
-	if !s.evidCtxMenu {
+	if !a.tabLayerOpen(evidenceContextMenuLayerID) {
 		return sdl.Rect{}
 	}
 	h := int32(len(evidCtxMenuLabels))*btnH + 2*evidCtxMenuPad
@@ -1519,39 +1543,48 @@ func (a *App) evidenceContextMenuRect() sdl.Rect {
 
 var evidenceContextMenuLayerID = uikit.ID("App.drawEvidenceContextMenu/layer")
 
+func (a *App) openEvidenceContextMenu(x, y int32) {
+	a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = x, y
+	a.openTabLayer(evidenceContextMenuLayerID, uikit.LayerFloating, uikit.CloseOpts{OutsidePress: true})
+	if a.beginTabLayer(evidenceContextMenuLayerID, a.evidenceContextMenuRect()) {
+		a.ctx.Layers.End()
+	}
+}
+
+func (a *App) closeEvidenceContextMenu() {
+	a.closeTabLayer(evidenceContextMenuLayerID)
+}
+
 // publishEvidenceContextMenu covers the open menu's rect before the list draws.
 func (a *App) publishEvidenceContextMenu() {
-	if !a.activeScreen().evidCtxMenu {
-		return
+	if a.beginTabLayer(evidenceContextMenuLayerID, a.evidenceContextMenuRect()) {
+		a.ctx.Layers.End()
 	}
-	a.ctx.Layers.Push(uikit.LayerFloating, evidenceContextMenuLayerID, a.evidenceContextMenuRect())
-	a.ctx.Layers.Pop()
 }
 
 // drawEvidenceContextMenu draws the evidence list's right-click menu at the click spot. A press outside closes it.
 func (a *App) drawEvidenceContextMenu(id uikit.WidgetID) {
 	c := a.ctx
-	if !a.activeScreen().evidCtxMenu {
+	if _, closed := a.takeTabLayerClosed(evidenceContextMenuLayerID); closed {
+		a.closeEvidenceContextMenu()
 		return
 	}
 	if a.activeScreen().evidIdx < 0 || a.activeScreen().evidIdx >= len(a.activeState().sess.Evidence) {
-		a.activeScreen().evidCtxMenu = false
+		a.closeEvidenceContextMenu()
 		return
 	}
 	menu := a.evidenceContextMenuRect()
-	c.Layers.Push(uikit.LayerFloating, evidenceContextMenuLayerID, menu)
-	defer c.Layers.Pop()
-	if c.Input.TakePressOutside(menu) {
-		a.activeScreen().evidCtxMenu = false // left-press anywhere outside dismisses
+	if !a.beginTabLayer(evidenceContextMenuLayerID, menu) {
 		return
 	}
+	defer c.Layers.End()
 	c.Draw.Fill(menu, uikit.ColPanel)
 	c.Draw.Border(menu, uikit.ColAccent)
 	y := menu.Y + evidCtxMenuPad
 	for i, label := range evidCtxMenuLabels {
 		if c.Widgets.Button(id.With("item").At(i), sdl.Rect{X: menu.X + evidCtxMenuPad, Y: y, W: menu.W - 2*evidCtxMenuPad, H: btnH}, label) {
 			a.evidenceContextMenuAct(evidCtxAction(i))
-			a.activeScreen().evidCtxMenu = false
+			a.closeEvidenceContextMenu()
 		}
 		y += btnH + evidCtxMenuRowG
 	}
@@ -1610,7 +1643,7 @@ func (a *App) drawModcallPanel(w, h int32, pressed *bool) {
 	c.Text.Heading(r.X+pad, r.Y+6, "Call a moderator", uikit.ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
 	if c.Widgets.Button(uikit.ID("App.drawModcallPanel/Close"), closeB, "Close") {
-		a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
+		a.closeFloatPanel(floatModcall)
 		return
 	}
 	a.floatWinDrag(&a.modcallWin, sdl.Rect{X: r.X, Y: r.Y, W: closeB.X - r.X - 4, H: floatTitleH}, pressed)
@@ -1625,7 +1658,7 @@ func (a *App) drawModcallPanel(w, h int32, pressed *bool) {
 	a.activeScreen().modReason, _ = c.Fields.TextField(uikit.ID("modreason"), sdl.Rect{X: r.X + pad, Y: r.Y + floatTitleH + 32, W: r.W - 2*pad, H: fieldH}, a.activeScreen().modReason, "What needs attention?")
 	if c.Widgets.Button(uikit.ID("App.drawModcallPanel/Call mod"), sdl.Rect{X: r.X + pad, Y: r.Y + r.H - btnH - 12, W: 110, H: btnH}, "Call mod") {
 		a.sendModCall(strings.TrimSpace(a.activeScreen().modReason))
-		a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
+		a.closeFloatPanel(floatModcall)
 	}
 }
 

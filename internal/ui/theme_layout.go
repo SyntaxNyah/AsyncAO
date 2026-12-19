@@ -676,7 +676,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		a.recallIC() // #8: Up/Down recall recently-sent lines when the IC field is focused
 		a.drawMsgCounter(in, counterOn)
 		// Mirrors the classic send site: layers block the mouse, so this separately keeps Enter out of a removed room.
-		if send && !a.serverNoticeDlg.open {
+		if send && !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 			a.sendIC()
 		}
 	}
@@ -689,7 +689,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		c.Draw.Border(swatch, uikit.ColPanelHi)
 		a.activeScreen().icSwatchRect = swatch // the free-hex wheel anchors here (v1.52.0)
 		if a.draftRef().ICCustomOn && c.Input.Pressable(uikit.ID("App.drawCourtroomThemed/swatch"), swatch, uikit.PressOpts{}).Clicked {
-			a.activeScreen().showICColorWheel = !a.activeScreen().showICColorWheel // re-open to adjust (same as the classic row)
+			a.toggleFloatPanel(floatColorWheel) // re-open to adjust (same as the classic row)
 		}
 		// Freeze the IC field's selection so a picked colour can wrap it (AO2's on_text_color_changed).
 		a.captureICColorSel()
@@ -946,12 +946,12 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	if r, ok := lay.rect("pair_button"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/pair_button"), "pair_button", "Pair", r) {
-			a.activeScreen().showPair = !a.activeScreen().showPair
+			a.toggleFloatPanel(floatPair)
 		}
 	}
 	if r, ok := lay.rect("call_mod"); ok {
 		if a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/call_mod"), "call_mod", "Call Mod", r) {
-			a.activeScreen().showModcall = true
+			a.openFloatPanel(floatModcall)
 		}
 	}
 	// AO2's three utility buttons beside Call Mod; labels match AO2's setText (courtroom.cpp:1036-1056).

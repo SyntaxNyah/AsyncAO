@@ -12,6 +12,8 @@ import (
 
 const maxPendingInvites = 8
 
+var inviteToastLayerID = floatID{layer: floatInvite}.widgetID()
+
 type groupInvite struct {
 	gid       uint32
 	name      string
@@ -37,6 +39,9 @@ func (a *App) queueGroupInvite(gid uint32, name string, ownerUID int, ownerName 
 		return
 	}
 	a.activeScreen().pendingInvites = append(a.activeScreen().pendingInvites, groupInvite{gid: gid, name: name, ownerUID: ownerUID, ownerName: ownerName})
+	if len(a.activeScreen().pendingInvites) == 1 {
+		a.openInviteToast()
+	}
 	a.warnLine = clampLine(ownerName + " invited you to the group \"" + name + "\"")
 	a.warnAt = a.now()
 	a.flash()
@@ -51,7 +56,8 @@ func (a *App) acceptInvite(inv groupInvite) {
 		a.activeState().sess.SendOOC(a.oocNameOrDefault(), courtroom.PMCommand([]int{inv.ownerUID}, body))
 	}
 	a.removePendingInvite(inv.gid)
-	a.activeScreen().showMessages, a.activeScreen().msgSelGroup, a.activeScreen().msgSel = true, inv.gid, ""
+	a.openFloatPanel(floatMessages)
+	a.activeScreen().msgSelGroup, a.activeScreen().msgSel = inv.gid, ""
 }
 
 // declineInvite drops the invite and tells the owner to remove us.
@@ -72,6 +78,17 @@ func (a *App) removePendingInvite(gid uint32) {
 		}
 	}
 	a.activeScreen().pendingInvites = out
+	if len(out) == 0 {
+		a.closeInviteToast()
+	}
+}
+
+func (a *App) openInviteToast() {
+	a.openTabLayer(inviteToastLayerID, uikit.LayerFloating, uikit.CloseOpts{})
+}
+
+func (a *App) closeInviteToast() {
+	a.closeTabLayer(inviteToastLayerID)
 }
 
 // inviteToastGapY is the gap between the app-chrome band and the invite banner: the banner draws from the courtroom arm
@@ -93,8 +110,10 @@ func (a *App) drawGroupInviteToast(w, h int32) {
 	c := a.ctx
 	inv := a.activeScreen().pendingInvites[len(a.activeScreen().pendingInvites)-1]
 	r := a.inviteToastRect(w)
-	c.Layers.Push(uikit.LayerFloating, floatID{layer: floatInvite}.widgetID(), r)
-	defer c.Layers.Pop()
+	if !a.beginTabLayer(inviteToastLayerID, r) {
+		return
+	}
+	defer c.Layers.End()
 	bw, bh := r.W, r.H
 	c.Draw.Fill(r, uikit.ColPanel)
 	c.Draw.Border(r, uikit.ColAccent)

@@ -520,7 +520,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	if !ok {
 		t.Fatal("the themed editor must be handed a box for the strip")
 	}
-	a.layoutEdit = true
+	a.startLayoutEdit()
 	a.layoutSnap = false // exact arithmetic: no grid rounding, no piece-to-piece magnet
 
 	// Press on the box.
@@ -539,7 +539,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	release(ctx)
 	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, w, h, a.themeWindowLayout(w, h))
-	a.layoutEdit = false
+	a.stopLayoutEdit()
 
 	// The box travelled exactly as far as the cursor did, and did not resize.
 	moved, ok := a.themeWindowLayout(w, h).rect(themeTabBarKey)

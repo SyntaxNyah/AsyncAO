@@ -115,9 +115,9 @@ func TestRequestDisconnectConfirms(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
+	a := newTestApp(t, fullTestApp, &App{d: Deps{Prefs: prefs}})
 	a.requestDisconnect()
-	if !a.activeScreen().confirmDisconnect {
+	if !a.tabLayerOpen(disconnectConfirmLayerID) {
 		t.Error("with instant-disconnect off, requestDisconnect must open the confirm modal, not disconnect")
 	}
 }

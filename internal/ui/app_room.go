@@ -44,10 +44,11 @@ func (a *App) buildRoom() {
 	a.d.Prefs.RememberServerChar(a.activeState().serverKey, a.myCharName())
 	// Court extras are per room.
 	a.activeScreen().wtceName = ""
-	a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
-	a.activeScreen().showEvid, a.activeScreen().evidEditing, a.draftRef().EvidencePresent, a.activeScreen().evidIdx = false, false, false, -1
+	a.closeFloatPanel(floatModcall)
+	a.closeFloatPanel(floatEvidence)
+	a.activeScreen().evidEditing, a.draftRef().EvidencePresent, a.activeScreen().evidIdx = false, false, -1
 	a.draftRef().EvidenceImage = ""
-	a.activeScreen().evidCtxMenu = false
+	a.closeEvidenceContextMenu()
 	a.activeScreen().evidAsk = nil
 	a.activeScreen().evShowImg = ""
 	a.enterRoomScreen()
@@ -142,6 +143,7 @@ func (a *App) splitActive() bool {
 // clearSplit closes the floating client, keeping the pin pane for reuse; the pinned stage's chat textures are freed.
 // Its room goes back to hidden, as a background tab's.
 func (a *App) clearSplit() {
+	a.closeFloatWindow(floatID{layer: floatClient})
 	if a.splitPane != nil {
 		a.splitPane.stage.Rebind()
 		a.splitPane.stage.PurgeChat()
@@ -229,6 +231,7 @@ func (a *App) pinToSplit(t *courtTab) {
 	// The pin pane is reused across pins, so without this its sticky scenery and sprite state hold the previous
 	// tab's picture until the new assets land.
 	a.splitPane.stage.Rebind()
+	a.openFloatPanel(floatClient)
 }
 
 // placeClientAt centres the floating client under (mx,my), for dropping a torn-off tab.
@@ -496,7 +499,7 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	s.draftRef().IC, send = c.Fields.TextFieldEmoji(pinnedICFieldID, box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
 	// The notice box blocks the pointer for the whole frame, leaving a focused field's Enter able to fire during a ban
 	// notice; a line the user did not see themselves send is wrong on whichever server receives it.
-	if send && !a.serverNoticeDlg.open {
+	if send && !a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		a.sendICSplit()
 	}
 }

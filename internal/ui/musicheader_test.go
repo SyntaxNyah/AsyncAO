@@ -203,17 +203,20 @@ func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 			t.Fatal("a click inside the ⋮ rect must press it — fix the harness, not the code")
 		}
 		a.openMusicMenu(at, false, musicMenuFromMusic)
+		c.Frame.BeginDraw()
 		a.drawMusicMenu(winW, winH) // same frame, exactly as the courtroom orders it
+		c.Frame.Finish()
 		return a
 	}
 
-	if a := frame(true); !a.activeScreen().musicMenuOpen {
+	if a := frame(true); !a.tabLayerOpen(musicMenuInputID) {
 		t.Error("the ⋮ menu closed on the frame it opened — every row it hosts (volume " +
 			"view, the four MC playback flags, stop, random) is then reachable only by " +
 			"right-clicking the track list")
 	}
 	// Control: the same press, which no button used, is a press outside the new menu and closes it.
-	if a := frame(false); a.activeScreen().musicMenuOpen {
+	kit.Layers.Close(musicMenuInputID) // each frame gets independent retained state
+	if a := frame(false); a.tabLayerOpen(musicMenuInputID) {
 		t.Error("an unused press outside the menu no longer closes it, so the check above proves nothing")
 	}
 }

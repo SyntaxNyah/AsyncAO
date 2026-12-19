@@ -9,7 +9,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
-	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // froomApp builds a headless App parked in a courtroom: an offline session
@@ -88,7 +87,7 @@ func TestHandleInvoluntaryDropFreezesALiveCourtroom(t *testing.T) {
 		a := froomApp(t)
 		a.handleInvoluntaryDrop(tc.reason)
 
-		if !a.activeScreen().disconnectDlg.open {
+		if !a.tabLayerOpen(disconnectDialogLayerID) {
 			t.Errorf("%s: a live courtroom must freeze under the dialog, not vanish", tc.name)
 		}
 		if a.screen != ScreenCourtroom {
@@ -129,7 +128,7 @@ func TestHandleInvoluntaryDropWithNoRoomGoesToLobby(t *testing.T) {
 		}
 		a.handleInvoluntaryDrop(tc.reason)
 
-		if a.activeScreen().disconnectDlg.open {
+		if a.tabLayerOpen(disconnectDialogLayerID) {
 			t.Errorf("%s: nothing to freeze, so no dialog", tc.name)
 		}
 		if a.screen != ScreenLobby {
@@ -150,7 +149,7 @@ func TestVoluntaryDisconnectGoesToLobby(t *testing.T) {
 	a.activeState().room = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, a.activeState().sess, courtroom.NopAudio{})
 	a.deliberateClose = true // the user chose to leave
 	a.handleInvoluntaryDrop("connection closed")
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("a deliberate close must NEVER open the dialog")
 	}
 	if a.screen != ScreenLobby {
@@ -165,7 +164,7 @@ func TestBackToLobbyLandsInPostDisconnectState(t *testing.T) {
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 	a.closeDisconnectDialogToLobby()
 
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("Back to lobby must clear the dialog (release its fence)")
 	}
 	if a.screen != ScreenLobby {
@@ -191,7 +190,7 @@ func TestReconnectFromDialogRedials(t *testing.T) {
 	if a.lastConnURL != "ws://test.example" {
 		t.Errorf("Reconnect must redial the dialog's server, got lastConnURL=%q", a.lastConnURL)
 	}
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("a failed redial must show the right dialog again with the reason")
 	}
 	if len(a.tabs) != 1 || a.activeTab != 0 {
@@ -209,7 +208,7 @@ func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 
 	driveDrawEscape(a.ctx, func() { a.drawDisconnectDialog(frameHarnessW, frameHarnessH) })
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("Esc must clear the dialog")
 	}
 	if a.screen != ScreenLobby {
@@ -231,10 +230,12 @@ func TestDialogCloseAlwaysReleasesLayer(t *testing.T) {
 		a.ctx = drawnCtx(t, nil)
 		a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 		a.ctx.Frame.BeginDraw()
-		a.ctx.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-		a.ctx.Layers.Pop()
+		if !a.beginTabLayer(disconnectDialogLayerID, sdl.Rect{W: w, H: h}) {
+			t.Fatal("the disconnect dialog did not open")
+		}
+		a.ctx.Layers.End()
 		close(a)
-		if a.activeScreen().disconnectDlg.open {
+		if a.tabLayerOpen(disconnectDialogLayerID) {
 			t.Errorf("%s: the dialog must be closed", name)
 		}
 		a.ctx.Frame.BeginDraw()
@@ -261,7 +262,7 @@ func TestParkedTabDeathArmsWithoutActiveModal(t *testing.T) {
 	if bg.deadReason != "Kicked: afk" {
 		t.Errorf("the reason must latch on the tab, got %q", bg.deadReason)
 	}
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("a PARKED tab's death must NOT open a modal over the active tab")
 	}
 }
@@ -282,7 +283,7 @@ func TestActivateDeadInCourtTabOpensDialog(t *testing.T) {
 
 	a.activateTab(1)
 
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Fatal("activating a dead-in-court tab must open the disconnect dialog")
 	}
 	if a.screen != ScreenCourtroom {
@@ -310,7 +311,7 @@ func TestTabBarInertUnderDialog(t *testing.T) {
 	if a.activeTab != before {
 		t.Errorf("the strip must be inert under the dialog (active tab changed %d→%d)", before, a.activeTab)
 	}
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("the dialog must still be up (the click must not have resolved it)")
 	}
 }

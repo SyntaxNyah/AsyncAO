@@ -238,7 +238,7 @@ func looksLikeAreaList(text string) bool {
 
 // openPairPopup opens the popup for char, pre-filling the UID only on a confident /getarea name match.
 func (a *App) openPairPopup(char string) {
-	a.activeScreen().pairPopupOpen = true
+	a.openFloatPanel(floatPairPopup)
 	a.activeScreen().pairPopupChar = char
 	a.activeScreen().pairPopupUID = a.activeScreen().areaUIDs[strings.ToLower(strings.TrimSpace(char))]
 	a.activeScreen().pairListScroll = 0
@@ -273,7 +273,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	c.Text.Heading(panel.X+pad, panel.Y+6, "Pair via /pair <UID>", uikit.ColText)
 	closeB := sdl.Rect{X: panel.X + pw - 74 - pad, Y: panel.Y + 4, W: 74, H: btnH}
 	if c.Widgets.Button(uikit.ID("App.drawPairPopup/Close"), closeB, "Close") {
-		a.activeScreen().pairPopupOpen = false
+		a.closeFloatPanel(floatPairPopup)
 		return
 	}
 	a.floatWinDrag(&a.pairPopWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
@@ -297,7 +297,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 		a.queueOOCLines([]string{"/pair " + uid})
 		a.warnLine = clampLine("Sent /pair " + uid + " (pairs on servers that support it).")
 		a.warnAt = a.now()
-		a.activeScreen().pairPopupOpen = false
+		a.closeFloatPanel(floatPairPopup)
 		return
 	}
 	y += fieldH + 10

@@ -56,7 +56,6 @@ const (
 )
 
 type serverNoticeDialog struct {
-	open bool
 	kind serverNoticeKind
 	// title is the client-authored headline, clamped at open to serverNoticeTitleRuneCap.
 	title string
@@ -69,18 +68,19 @@ type serverNoticeDialog struct {
 	wrap paraWrapCache
 }
 
+var serverNoticeLayerID = uikit.ID("App.drawServerNotice/layer")
+
 // openServerNotice raises the box; title must be client-authored and short, and it does not navigate.
 // A removal replaces anything showing and info never replaces a removal, so a MOTD popup cannot bury a ban reason.
 func (a *App) openServerNotice(kind serverNoticeKind, title, server, body string) {
 	if kind == serverNoticeNone {
 		return
 	}
-	if a.serverNoticeDlg.open && kind == serverNoticeInfo && a.serverNoticeDlg.kind == serverNoticeRemoved {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) && kind == serverNoticeInfo && a.serverNoticeDlg.kind == serverNoticeRemoved {
 		return
 	}
 	// Whole-struct assignment, so no field, wrap cache included, survives from a previous notice.
 	a.serverNoticeDlg = serverNoticeDialog{
-		open: true,
 		kind: kind,
 		// The attribution is not client-authored: a.activeState().serverName comes from the master list with no length limit, and
 		// Text.LabelClipped rasterizes the whole string before clipping, so a long name draws nothing.
@@ -88,10 +88,11 @@ func (a *App) openServerNotice(kind serverNoticeKind, title, server, body string
 		server: clampRunes(server, serverNoticeTitleRuneCap),
 		body:   body,
 	}
+	a.ctx.Layers.Open(serverNoticeLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 }
 
 func (a *App) closeServerNotice() {
-	a.ctx.Layers.Retire(uikit.ID("App.drawServerNotice/layer"))
+	a.ctx.Layers.Close(serverNoticeLayerID)
 	a.serverNoticeDlg = serverNoticeDialog{}
 }
 
@@ -150,10 +151,14 @@ func (a *App) chromeWrapMeasure() func(string) int32 {
 
 // drawServerNotice paints the box at the frame tail with the other blocking modals.
 func (a *App) drawServerNotice(w, h int32) {
-	if !a.serverNoticeDlg.open {
+	c := a.ctx
+	if _, closed := c.Layers.TakeClosed(serverNoticeLayerID); closed {
+		a.closeServerNotice()
 		return
 	}
-	c := a.ctx
+	if !c.Layers.IsOpen(serverNoticeLayerID) {
+		return
+	}
 	d := &a.serverNoticeDlg
 
 	textW := int32(serverNoticeW) - 2*pad
@@ -182,14 +187,10 @@ func (a *App) drawServerNotice(w, h int32) {
 		mx = 0
 	}
 	m := sdl.Rect{X: mx, Y: my, W: serverNoticeW, H: mh}
-	layerRect := uikit.UnionRect(sdl.Rect{W: w, H: h}, m)
-	id := uikit.ID("App.drawServerNotice/layer")
-	c.Layers.Push(uikit.LayerModal, id, layerRect)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.closeServerNotice()
+	if !c.Layers.Begin(serverNoticeLayerID, sdl.Rect{W: w, H: h}) {
 		return
 	}
+	defer c.Layers.End()
 
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	c.Draw.Fill(m, uikit.ColPanel)

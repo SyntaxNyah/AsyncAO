@@ -147,7 +147,7 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 		t.Fatal("a dropped socket should have stopped the pump")
 	}
 
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Error("an in-court drop must freeze under the disconnect dialog, not boot to the lobby")
 	}
 	if a.screen != ScreenCourtroom {

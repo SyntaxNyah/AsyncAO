@@ -696,7 +696,7 @@ func (a *App) pollMakerExport() {
 	case out := <-a.makerExportCh:
 		a.makerExporting = false
 		if out.packFiles > 0 {
-			a.makerExportPack = out.packFiles // opens the "include your own files?" dialog
+			a.openExportPackConfirm(out.packFiles) // opens the "include your own files?" dialog
 			a.warnLine = ""
 			return
 		}
@@ -1262,18 +1262,31 @@ func packContribution(folders *assets.Folders, scene *sceneRecording) int {
 	return n
 }
 
+var exportPackConfirmLayerID = uikit.ID("App.drawExportPackConfirm/layer")
+
+func (a *App) openExportPackConfirm(packFiles int) {
+	a.makerExportPack = packFiles
+	a.ctx.Layers.Open(exportPackConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeExportPackConfirm() {
+	a.ctx.Layers.Close(exportPackConfirmLayerID)
+	a.makerExportPack, a.makerExportScene = 0, nil
+	a.makerExportPackOK = false
+}
+
 // drawExportPackConfirm asks before a bundle carries the user's private art. Declining exports nothing: a partial,
 // server-only bundle would play wrong for the recipient.
 func (a *App) drawExportPackConfirm(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawExportPackConfirm/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.makerExportPack, a.makerExportScene = 0, nil
-		a.makerExportPackOK = false
+	if _, closed := c.Layers.TakeClosed(exportPackConfirmLayerID); closed {
+		a.closeExportPackConfirm()
 		return
 	}
+	if !c.Layers.Begin(exportPackConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 560, 244
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -1288,13 +1301,12 @@ func (a *App) drawExportPackConfirm(w, h int32) {
 
 	if c.Widgets.Button(uikit.ID("App.drawExportPackConfirm/Include my files"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 210, H: btnH}, "Include my files") {
 		scene, name := a.makerExportScene, a.makerExportName
-		a.makerExportPack, a.makerExportScene = 0, nil
+		a.closeExportPackConfirm()
 		a.makerExportPackOK = true
 		a.exportSceneArchive(scene, name)
 		return
 	}
 	if c.Widgets.Button(uikit.ID("App.drawExportPackConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
-		a.makerExportPack, a.makerExportScene = 0, nil
-		a.makerExportPackOK = false
+		a.closeExportPackConfirm()
 	}
 }

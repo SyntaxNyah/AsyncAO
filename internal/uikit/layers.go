@@ -4,24 +4,46 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// Layers owns pointer-input layers.
-type Layers struct {
-	// Layer lists use fixed backing arrays and swap slice headers in Frame.BeginDraw; the stack names the current layer.
-	layerBuffers  [2][layerCap]layerEntry
-	layerSeq      []layerEntry
-	drawnLayerSeq []layerEntry
-	layerStack    [layerCap]layerEntry
-	layerStackN   int
-	layerOverflow int
-	drawPassOpen  bool // raw pointer reads are layer-filtered only between Frame.BeginDraw and Frame.Finish
-	input         *Input
+// Scope identifies the courtroom tab a layer belongs to. The zero value is global.
+type Scope struct{ state *scopeState }
+
+type scopeState struct{ _ byte }
+
+// GlobalScope is the zero Scope shared by app-wide surfaces; it is never mutated.
+var GlobalScope Scope
+
+// NewScope returns a distinct scope for one courtroom tab.
+func NewScope() Scope { return Scope{state: &scopeState{}} }
+
+type layerKey struct {
+	scope Scope
+	id    WidgetID
 }
 
-func newLayers(in *Input) *Layers { return &Layers{input: in} }
+// Layers owns retained pointer-input layers and their close options.
+type Layers struct {
+	entries       [layerCap]layerEntry
+	stack         [layerCap]layerKey
+	stackN        int
+	stackOverflow int
+	nextOrder     uint64
+	live          [LayerLiveScopeCap]Scope
+	liveSet       bool
+	windowRect    sdl.Rect
+	drawPassOpen  bool // raw pointer reads are layer-filtered only between Frame.BeginDraw and Frame.Finish
+	input         *Input
+	focus         *Focus
+	ren           *sdl.Renderer
+	scale         *Scale
+}
+
+func newLayers(in *Input, ren *sdl.Renderer, sc *Scale) *Layers {
+	return &Layers{input: in, ren: ren, scale: sc}
+}
 
 func (ly *Layers) beginFrame() { ly.drawPassOpen = false }
 func (ly *Layers) openPass()   { ly.drawPassOpen = true }
-func (ly *Layers) finish()     { ly.drawPassOpen = false }
+func (ly *Layers) finish()     { ly.drawPassOpen = false; ly.stackN = 0; ly.stackOverflow = 0 }
 
 // Layer is a pointer-input layer above the implicit base screen.
 type Layer uint8
@@ -33,152 +55,354 @@ const (
 	LayerPopover
 )
 
-// layerCap holds every floating window and popover with headroom for repeated torn-off windows.
+// layerCap bounds open layers and the retained rectangles of closed floating windows.
 const layerCap = 64
 
-// layerEntry is one layer rectangle published during a draw pass.
+// LayerLiveScopeCap holds the active courtroom tab and the pinned split tab.
+const LayerLiveScopeCap = 2
+
+// CloseOpts says which input actions close a layer.
+type CloseOpts struct {
+	Escape       bool
+	OutsidePress bool
+}
+
+// CloseReason is the option that closed a layer.
+type CloseReason uint8
+
+const (
+	CloseEscape CloseReason = iota + 1
+	CloseOutsidePress
+)
+
 type layerEntry struct {
-	kind   Layer
-	id     WidgetID
-	rect   sdl.Rect
-	fresh  bool
-	esc    bool
-	closed bool
+	kind         Layer
+	key          layerKey
+	rect         sdl.Rect
+	opts         CloseOpts
+	order        uint64
+	open         bool
+	begun        bool
+	closedReason CloseReason
+	closePending bool
 }
 
-// Push makes what follows belong to id's layer covering r.
-func (ly *Layers) Push(l Layer, id WidgetID, r sdl.Rect) {
-	// Past the cap a layer is not recorded and blocks nothing; the list never outgrows its fixed array.
-	if ly.layerStackN >= layerCap || len(ly.layerSeq) >= layerCap {
-		ly.layerOverflow++
+// SetLive sets the tab scopes that participate in input, alongside GlobalScope.
+func (ly *Layers) SetLive(scopes [LayerLiveScopeCap]Scope) {
+	old, oldSet := ly.live, ly.liveSet
+	ly.live, ly.liveSet = scopes, true
+	if ly.focus == nil {
 		return
 	}
-	e := layerEntry{kind: l, id: id, rect: r, fresh: !ly.layerDrawn(layerEntry{kind: l, id: id})}
-	ly.layerSeq = append(ly.layerSeq, e)
-	ly.layerStack[ly.layerStackN] = e
-	ly.layerStackN++
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if !e.open || e.kind != LayerModal {
+			continue
+		}
+		was, now := !oldSet || liveScope(old, e.key.scope), liveScope(ly.live, e.key.scope)
+		if was && !now {
+			ly.focus.closeScope(e.key)
+		} else if !was && now {
+			ly.focus.openScope(e.key)
+		}
+	}
 }
 
-// Pop returns to the enclosing layer.
-func (ly *Layers) Pop() {
-	if ly.layerOverflow > 0 {
-		ly.layerOverflow--
+func liveScope(scopes [LayerLiveScopeCap]Scope, want Scope) bool {
+	if want == GlobalScope {
+		return true
+	}
+	return scopes[0] == want || scopes[1] == want
+}
+
+func (ly *Layers) isLive(scope Scope) bool {
+	return !ly.liveSet || liveScope(ly.live, scope) // headless users are live until their first frame sets scopes
+}
+
+// Open opens id in GlobalScope, or leaves an already-open id unchanged.
+func (ly *Layers) Open(id WidgetID, kind Layer, opts CloseOpts) {
+	ly.OpenIn(GlobalScope, id, kind, opts)
+}
+
+// OpenIn opens id in scope, or leaves an already-open id unchanged.
+func (ly *Layers) OpenIn(scope Scope, id WidgetID, kind Layer, opts CloseOpts) {
+	if id == NoWidget {
 		return
 	}
-	if ly.layerStackN > 0 {
-		ly.layerStackN--
+	key := layerKey{scope: scope, id: id}
+	e := ly.find(key)
+	if e != nil && e.open {
+		return
+	}
+	if e == nil {
+		e = ly.freeEntry()
+		if e == nil {
+			return
+		}
+	}
+	e.kind, e.key, e.opts = kind, key, opts
+	e.order = ly.takeOrder()
+	e.open = true
+	e.begun = false
+	e.closePending = false
+	e.closedReason = 0
+	if kind == LayerModal && ly.windowRect.W > 0 && ly.windowRect.H > 0 {
+		e.rect = ly.windowRect
+	}
+	if kind == LayerModal && ly.focus != nil && ly.isLive(scope) {
+		ly.focus.openScope(key)
 	}
 }
 
-// beginLayerPass publishes last pass's list and opens an empty one.
-func (ly *Layers) beginLayerPass() {
-	if ly.layerSeq == nil {
-		ly.layerSeq = ly.layerBuffers[0][:0]
-		ly.drawnLayerSeq = ly.layerBuffers[1][:0]
+// Close closes id in GlobalScope without reporting a close reason.
+func (ly *Layers) Close(id WidgetID) { ly.CloseIn(GlobalScope, id) }
+
+// CloseIn closes id in scope without reporting a close reason.
+func (ly *Layers) CloseIn(scope Scope, id WidgetID) {
+	e := ly.find(layerKey{scope: scope, id: id})
+	if e == nil || !e.open {
+		return
 	}
-	ly.drawnLayerSeq, ly.layerSeq = ly.layerSeq, ly.drawnLayerSeq[:0]
-	ly.layerStackN, ly.layerOverflow = 0, 0
+	key, kind, live := e.key, e.kind, ly.isLive(e.key.scope)
+	e.open = false
+	e.closePending = false
+	e.closedReason = 0
+	if kind == LayerModal && live && ly.focus != nil {
+		ly.focus.closeScope(key)
+	}
 }
 
-// currentLayer returns the open layer, or the implicit base screen.
+// CloseScope closes and forgets every layer in scope when its tab closes.
+func (ly *Layers) CloseScope(scope Scope) {
+	if scope == GlobalScope {
+		return
+	}
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.key.scope != scope {
+			continue
+		}
+		if e.open && e.kind == LayerModal && ly.isLive(scope) && ly.focus != nil {
+			ly.focus.closeScope(e.key)
+		}
+		*e = layerEntry{}
+	}
+}
+
+// IsOpen reports whether id is open in GlobalScope, including while its scope is not live.
+func (ly *Layers) IsOpen(id WidgetID) bool { return ly.IsOpenIn(GlobalScope, id) }
+
+// IsOpenIn reports whether id is open in scope, including while scope is not live.
+func (ly *Layers) IsOpenIn(scope Scope, id WidgetID) bool {
+	e := ly.find(layerKey{scope: scope, id: id})
+	return e != nil && e.open
+}
+
+// TakeClosed returns the option that closed id in GlobalScope once.
+func (ly *Layers) TakeClosed(id WidgetID) (CloseReason, bool) {
+	return ly.TakeClosedIn(GlobalScope, id)
+}
+
+// TakeClosedIn returns the option that closed id in scope once.
+func (ly *Layers) TakeClosedIn(scope Scope, id WidgetID) (CloseReason, bool) {
+	e := ly.find(layerKey{scope: scope, id: id})
+	if e == nil || !e.closePending {
+		return 0, false
+	}
+	reason := e.closedReason
+	e.closePending = false
+	e.closedReason = 0
+	return reason, true
+}
+
+// Raise moves id in GlobalScope above other live layers of its kind.
+func (ly *Layers) Raise(id WidgetID) { ly.RaiseIn(GlobalScope, id) }
+
+// RaiseIn moves id in scope above other live layers of its kind.
+func (ly *Layers) RaiseIn(scope Scope, id WidgetID) {
+	if e := ly.find(layerKey{scope: scope, id: id}); e != nil && e.open && ly.isLive(scope) {
+		e.order = ly.takeOrder()
+	}
+}
+
+// Begin scopes the widgets that follow to a live id in GlobalScope and updates its rectangle.
+func (ly *Layers) Begin(id WidgetID, r sdl.Rect) bool { return ly.BeginIn(GlobalScope, id, r) }
+
+// BeginIn scopes the widgets that follow to a live id in scope and updates its rectangle.
+func (ly *Layers) BeginIn(scope Scope, id WidgetID, r sdl.Rect) bool {
+	key := layerKey{scope: scope, id: id}
+	e := ly.find(key)
+	if e == nil || !e.open || !ly.isLive(scope) {
+		return false
+	}
+	if ly.stackOverflow > 0 {
+		ly.stackOverflow++
+		return true
+	}
+	if ly.stackN >= layerCap {
+		ly.stackOverflow = 1
+		return true
+	}
+	if e.kind == LayerModal && ly.ren == nil && ly.windowRect.W == 0 && ly.windowRect.H == 0 {
+		ly.windowRect = r
+	}
+	e.rect = r
+	e.begun = true
+	ly.stack[ly.stackN] = key
+	ly.stackN++
+	return true
+}
+
+// End leaves the layer scope started by Begin or BeginIn.
+func (ly *Layers) End() {
+	if ly.stackOverflow > 0 {
+		ly.stackOverflow--
+		return
+	}
+	if ly.stackN > 0 {
+		ly.stackN--
+	}
+}
+
+// HandleInput applies retained-layer close options after key captures and before screen input.
+func (ly *Layers) HandleInput() {
+	if ly.input.escPressed {
+		if e := ly.topWithEscape(); e != nil {
+			ly.closeByOption(e, CloseEscape)
+			ly.input.TakeEsc()
+			return
+		}
+	}
+	ly.handleOutsidePress()
+}
+
+// handleOutsidePress applies outside-close after input and again after drawing published rects.
+func (ly *Layers) handleOutsidePress() {
+	if !ly.input.pressFresh {
+		return
+	}
+	e := ly.topWithOutsidePress()
+	if e == nil || PointIn(ly.input.downX, ly.input.downY, e.rect) {
+		return
+	}
+	ly.closeByOption(e, CloseOutsidePress)
+	if ly.input.capture == NoWidget {
+		ly.input.capture = pressOnNothing
+	}
+	ly.input.pressFresh = false
+	ly.input.clicked = false
+}
+
+func (ly *Layers) closeByOption(e *layerEntry, reason CloseReason) {
+	key, kind := e.key, e.kind
+	e.open = false
+	e.closedReason = reason
+	e.closePending = true
+	if kind == LayerModal && ly.focus != nil {
+		ly.focus.closeScope(key)
+	}
+}
+
+func (ly *Layers) find(key layerKey) *layerEntry {
+	for i := range ly.entries {
+		if ly.entries[i].key == key {
+			return &ly.entries[i]
+		}
+	}
+	return nil
+}
+
+func (ly *Layers) freeEntry() *layerEntry {
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.key.id == NoWidget || (!e.open && !e.closePending) {
+			return e
+		}
+	}
+	return nil
+}
+
+func (ly *Layers) takeOrder() uint64 {
+	ly.nextOrder++
+	return ly.nextOrder
+}
+
+func higherLayer(a, b *layerEntry) bool {
+	if a.kind != b.kind {
+		return a.kind > b.kind
+	}
+	return a.order > b.order
+}
+
+// hitRect blocks the whole window from Open while still allowing a modal's own overflowing panel to take input.
+func (ly *Layers) hitRect(e *layerEntry) sdl.Rect {
+	if e.kind == LayerModal {
+		return UnionRect(ly.windowRect, e.rect)
+	}
+	return e.rect
+}
+
 func (ly *Layers) currentLayer() layerEntry {
-	if ly.layerStackN == 0 {
+	if ly.stackN == 0 {
 		return layerEntry{kind: layerBase}
 	}
-	return ly.layerStack[ly.layerStackN-1]
+	if e := ly.find(ly.stack[ly.stackN-1]); e != nil {
+		return *e
+	}
+	return layerEntry{kind: layerBase}
 }
 
-// layerDrawn reports whether the same layer was in last pass's list.
-func (ly *Layers) layerDrawn(want layerEntry) bool {
-	for _, e := range ly.drawnLayerSeq {
-		if !e.closed && e.kind == want.kind && e.id == want.id {
-			return true
+func (ly *Layers) currentLayerKey() layerKey {
+	if ly.stackN == 0 {
+		return layerKey{}
+	}
+	return ly.stack[ly.stackN-1]
+}
+
+func (ly *Layers) currentLayerID() WidgetID { return ly.currentLayerKey().id }
+
+func (ly *Layers) topModal() *layerEntry {
+	var top *layerEntry
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.kind == LayerModal && ly.isLive(e.key.scope) && (top == nil || higherLayer(e, top)) {
+			top = e
 		}
 	}
-	return false
+	return top
 }
 
-// layerIterator walks last pass's entries, then entries first published this pass.
-type layerIterator struct {
-	c       *Layers
-	index   int
-	current bool
-}
-
-func (ly *Layers) layers() layerIterator { return layerIterator{c: ly} }
-
-func (it *layerIterator) next() (layerEntry, bool) {
-	for it.index < len(it.c.drawnLayerSeq) {
-		e := it.c.drawnLayerSeq[it.index]
-		it.index++
-		if !e.closed {
-			return e, true
-		}
-	}
-	if !it.current {
-		it.current, it.index = true, 0
-	}
-	for it.index < len(it.c.layerSeq) {
-		e := it.c.layerSeq[it.index]
-		it.index++
-		if e.fresh && !e.closed {
-			return e, true
-		}
-	}
-	return layerEntry{}, false
-}
-
-// layerTop returns the top layer at x,y, including layers first published this pass after last pass's list.
 func (ly *Layers) layerTop(x, y int32) (layerEntry, bool) {
-	top, covered := layerEntry{}, false
-	it := ly.layers()
-	for {
-		e, ok := it.next()
-		if !ok {
-			break
-		}
-		if PointIn(x, y, e.rect) && (!covered || e.kind >= top.kind) {
-			top, covered = e, true
+	var top *layerEntry
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && ly.isLive(e.key.scope) && PointIn(x, y, ly.hitRect(e)) && (top == nil || higherLayer(e, top)) {
+			top = e
 		}
 	}
-	return top, covered
+	if top == nil {
+		return layerEntry{}, false
+	}
+	return *top, true
 }
 
-// layerHit reports whether x,y belongs to the current layer under last pass's stacking.
+// layerHit reports whether x,y belongs to the current layer under retained stacking.
 func (ly *Layers) layerHit(x, y int32) bool {
 	cur := ly.currentLayer()
 	if cur.kind == layerBase {
-		it := ly.layers()
-		for {
-			e, ok := it.next()
-			if !ok {
-				return true
-			}
-			if PointIn(x, y, e.rect) {
+		for i := range ly.entries {
+			e := &ly.entries[i]
+			if e.open && ly.isLive(e.key.scope) && PointIn(x, y, ly.hitRect(e)) {
 				return false
 			}
 		}
+		return true
 	}
-	if !PointIn(x, y, cur.rect) {
+	if !cur.open || !PointIn(x, y, ly.hitRect(&cur)) {
 		return false
 	}
 	top, covered := ly.layerTop(x, y)
-	if covered && top.kind == cur.kind && top.id == cur.id {
-		return true
-	}
-	if ly.layerDrawn(cur) {
-		return false
-	}
-	it := ly.layers()
-	for {
-		e, ok := it.next()
-		if !ok {
-			return true
-		}
-		if e.kind > cur.kind && PointIn(x, y, e.rect) {
-			return false
-		}
-	}
+	return covered && top.key == cur.key
 }
 
 // pointerBelowModal reports that raw pointer reads belong below the top modal during a draw pass.
@@ -190,126 +414,85 @@ func (ly *Layers) pointerBelowModal() bool {
 	if cur.kind >= LayerPopover {
 		return false
 	}
-	top, covered := layerEntry{}, false
-	it := ly.layers()
-	for {
-		e, ok := it.next()
-		if !ok {
-			break
-		}
-		if e.kind == LayerModal && PointIn(ly.input.mouseX, ly.input.mouseY, e.rect) {
-			top, covered = e, true
+	var top *layerEntry
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.kind == LayerModal && ly.isLive(e.key.scope) && PointIn(ly.input.mouseX, ly.input.mouseY, ly.hitRect(e)) && (top == nil || higherLayer(e, top)) {
+			top = e
 		}
 	}
-	if !covered {
+	if top == nil {
 		return false
 	}
-	return cur.kind != LayerModal || cur.id != top.id
+	return cur.kind != LayerModal || cur.key != top.key
 }
 
-// Layers.ModalOpen reports whether a modal layer is open in the last or current draw pass.
-func (ly *Layers) ModalOpen() bool {
-	it := ly.layers()
-	for {
-		e, ok := it.next()
-		if !ok {
-			return false
-		}
-		if e.kind == LayerModal {
-			return true
-		}
-	}
-}
+// ModalOpen reports whether a live modal layer is open.
+func (ly *Layers) ModalOpen() bool { return ly.topModal() != nil }
 
-// Layers.PopoverOpen reports whether a popover layer is open in the last or current draw pass.
+// PopoverOpen reports whether a live popover layer is open.
 func (ly *Layers) PopoverOpen() bool {
-	it := ly.layers()
-	for {
-		e, ok := it.next()
-		if !ok {
-			return false
-		}
-		if e.kind == LayerPopover {
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.kind == LayerPopover && ly.isLive(e.key.scope) {
 			return true
 		}
 	}
+	return false
 }
 
-// Layers.ModalOrPopoverUnderPointer reports whether a modal or popover layer covers the real pointer.
+// ModalOrPopoverUnderPointer reports whether a live modal or popover layer covers the real pointer.
 func (ly *Layers) ModalOrPopoverUnderPointer() bool {
-	it := ly.layers()
-	for {
-		e, ok := it.next()
-		if !ok {
-			return false
-		}
-		if e.kind >= LayerModal && PointIn(ly.input.mouseX, ly.input.mouseY, e.rect) {
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.kind >= LayerModal && ly.isLive(e.key.scope) && PointIn(ly.input.mouseX, ly.input.mouseY, ly.hitRect(e)) {
 			return true
 		}
 	}
+	return false
 }
 
-// escLayer returns the topmost layer that asked for Escape in the last pass.
-func (ly *Layers) escLayer() (layerEntry, bool) {
-	top, found := layerEntry{}, false
-	for _, e := range ly.drawnLayerSeq {
-		if e.esc && !e.closed && (!found || e.kind >= top.kind) {
-			top, found = e, true
+func (ly *Layers) topWithEscape() *layerEntry {
+	var top *layerEntry
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.opts.Escape && ly.isLive(e.key.scope) && (top == nil || higherLayer(e, top)) {
+			top = e
 		}
 	}
-	return top, found
+	return top
 }
 
-// Retire stops id from blocking input in the current and next pass.
-func (ly *Layers) Retire(id WidgetID) {
-	for i := range ly.drawnLayerSeq {
-		if ly.drawnLayerSeq[i].id == id {
-			ly.drawnLayerSeq[i].closed = true
+func (ly *Layers) topWithOutsidePress() *layerEntry {
+	var top *layerEntry
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.opts.OutsidePress && ly.isLive(e.key.scope) && (top == nil || higherLayer(e, top)) {
+			top = e
 		}
 	}
-	for i := range ly.layerSeq {
-		if ly.layerSeq[i].id == id {
-			ly.layerSeq[i].closed = true
-		}
-	}
-	for i := 0; i < ly.layerStackN; i++ {
-		if ly.layerStack[i].id == id {
-			ly.layerStack[i].closed = true
+	return top
+}
+
+// SetWindowRect sets the logical window used as a modal's minimum hit rect.
+func (ly *Layers) SetWindowRect(r sdl.Rect) {
+	ly.windowRect = r
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.kind == LayerModal && !e.begun {
+			e.rect = r
 		}
 	}
 }
 
-// Layers.EscFor reports and takes Escape when id is the topmost layer that called Layers.EscFor in the last pass.
-func (ly *Layers) EscFor(id WidgetID) bool {
-	if ly.layerStackN == 0 {
-		return false
+// beginLayerPass updates the window rectangle used by modal layers.
+func (ly *Layers) beginLayerPass() {
+	ly.stackN, ly.stackOverflow = 0, 0
+	if ly.ren == nil {
+		return
 	}
-	cur := &ly.layerStack[ly.layerStackN-1]
-	if cur.id != id || cur.closed {
-		return false
+	w, h, err := ly.ren.GetOutputSize()
+	if err == nil {
+		ly.windowRect = sdl.Rect{W: ly.scale.toLogical(w), H: ly.scale.toLogical(h)}
 	}
-	cur.esc = true
-	for i := len(ly.layerSeq) - 1; i >= 0; i-- {
-		e := &ly.layerSeq[i]
-		if e.kind == cur.kind && e.id == cur.id && !e.closed {
-			e.esc = true
-			break
-		}
-	}
-	top, ok := ly.escLayer()
-	if !ly.input.escPressed || !ok || top.kind != cur.kind || top.id != cur.id {
-		return false
-	}
-	ly.input.TakeEsc()
-	ly.Retire(id)
-	return true
-}
-
-// Layers.EscGoesToLayer reports that Escape was pressed and a layer called Layers.EscFor in the last pass.
-func (ly *Layers) EscGoesToLayer() bool {
-	if !ly.input.escPressed {
-		return false
-	}
-	_, ok := ly.escLayer()
-	return ok
 }

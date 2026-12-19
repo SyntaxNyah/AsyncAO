@@ -47,7 +47,6 @@ type bgFetch struct {
 
 // bgPicker holds the modal state; the App embeds one as a.activeScreen().bgPick.
 type bgPicker struct {
-	show     bool
 	list     []string // current + remembered + favorites, then the autoindex names
 	lower    []string // lowercased, parallel — search filter
 	fav      []bool   // parallel to list — starred (favorite) on this server
@@ -69,13 +68,19 @@ type bgPicker struct {
 	forKey   string // serverKey the current list belongs to
 }
 
+var bgPickerLayerID = uikit.ID("App.drawBgPanel/layer")
+
 // openBgPicker shows the modal and starts (or reuses) the listing fetch.
 func (a *App) openBgPicker() {
-	a.activeScreen().bgPick.show = true
-	if a.activeScreen().bgPick.sel == "" {
+	a.openTabLayer(bgPickerLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: true})
+	if a.activeScreen().bgPick.sel == "" && a.activeState().sess != nil {
 		a.activeScreen().bgPick.sel = a.activeState().sess.Background // default the /bg target to what's up now
 	}
 	a.ensureBgList()
+}
+
+func (a *App) closeBgPicker() {
+	a.closeTabLayer(bgPickerLayerID)
 }
 
 // ensureBgList rebuilds the list from local seeds at once and fetches background/ once via assets.Raw (cached).
@@ -206,22 +211,26 @@ func (a *App) requestBackground(name string) {
 
 func (a *App) drawBgPanel(w, h int32) {
 	c := a.ctx
+	if _, closed := a.takeTabLayerClosed(bgPickerLayerID); closed {
+		a.closeBgPicker()
+		return
+	}
+	if !a.tabLayerOpen(bgPickerLayerID) {
+		return
+	}
 	a.pollBgList()
 	// Kept clear of the app-chrome band (chrometop.go), which paints after the screens.
 	top := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: top + pad*3, W: w - pad*6, H: h - top - pad*6}
-	id := uikit.ID("App.drawBgPanel/layer")
-	c.Layers.Push(uikit.LayerFloating, id, panel)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.activeScreen().bgPick.show = false
+	if !a.beginTabLayer(bgPickerLayerID, panel) {
 		return
 	}
+	defer c.Layers.End()
 	c.Draw.Fill(panel, uikit.ColPanel)
 	c.Draw.Border(panel, uikit.ColAccent)
 	c.Text.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawBgPanel/Close"), sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: panel.Y + 8, W: 90, H: btnH}, "Close") {
-		a.activeScreen().bgPick.show = false
+		a.closeBgPicker()
 		return
 	}
 

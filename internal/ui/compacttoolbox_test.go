@@ -68,7 +68,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	// A layout editor owns the pointer through its window layer and the toolbox draws
 	// post-courtroom there, so the in-pass fence must stand down.
 	delete(a.hidden, panelToolbox)
-	a.classicEdit = true
+	a.startClassicEdit()
 	a.fenceCompactToolbox(w, h)
 	if !c.Input.Hovering(themeBtn) {
 		t.Error("the in-pass toolbox layer did not stand down for a layout editor")
@@ -98,13 +98,13 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 			// set the flags directly through the same fields the predicate reads.
 			switch i {
 			case 0:
-				a.ward.show = true
+				a.openWardrobe()
 			case 1:
-				a.showJukebox = true
+				a.openJukebox()
 			case 2:
-				a.activeScreen().bgPick.show = true
+				a.openBgPicker()
 			case 3:
-				a.activeScreen().showSfxBrowser = true
+				a.openSfxBrowser()
 			default:
 				t.Fatalf("courtroomModals grew to %d entries — extend this switch", len(courtroomModals))
 			}
@@ -150,7 +150,7 @@ func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 	grip := compactToolboxGripRect(strip)
 	pinChip := sdl.Rect{X: grip.X - compactChipH - 4, Y: grip.Y, W: compactChipH, H: compactChipH}
 	chipX, chipY := pinChip.X+pinChip.W/2, pinChip.Y+pinChip.H/2
-	a.classicEdit = true // the post-courtroom site's real context
+	a.startClassicEdit() // the post-courtroom site's real context
 
 	// Control: with no in-pass decision, the post-courtroom site owns the draw and the
 	// chip fires. (Proves the assertion below isn't vacuous.)
@@ -189,12 +189,12 @@ func TestCourtroomModalUpMatchesDraw(t *testing.T) {
 	// blockingCourtPopup is a DIFFERENT question and must not be mistaken for this
 	// one: it adds classicEdit. Pinned so a future "just reuse it" refactor has to
 	// confront that.
-	a.activeScreen().showSfxBrowser = true
+	a.openSfxBrowser()
 	if !a.courtroomModalUp() {
 		t.Error("the SFX browser IS in the return-to-top modal set (drawCourtroomModals draws it)")
 	}
-	a.activeScreen().showSfxBrowser = false
-	a.classicEdit = true
+	a.closeSfxBrowser()
+	a.startClassicEdit()
 	if a.courtroomModalUp() {
 		t.Error("the layout editor is not a return-to-top modal, though blockingCourtPopup counts it")
 	}

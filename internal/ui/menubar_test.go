@@ -14,6 +14,39 @@ import (
 // painted under the strip by a pass that runs after menuBarFrame.
 var menuBarUnderRect = sdl.Rect{X: 40, Y: 4, W: 120, H: 14}
 
+func menuIndex(title string) int {
+	for i := range menuBarMenus {
+		if menuBarMenus[i].title == title {
+			return i
+		}
+	}
+	return -1
+}
+
+func menuItemIndex(items []menuItem, label string) int {
+	for i := range items {
+		if items[i].label == label {
+			return i
+		}
+	}
+	return -1
+}
+
+func menuOpenTitle(a *App) string {
+	if mi := a.openMenuIndex(); mi >= 0 {
+		return menuBarMenus[mi].title
+	}
+	return ""
+}
+
+func menuSubTitle(a *App) string {
+	mi := a.openMenuIndex()
+	if si := a.openSubIndex(mi); si >= 0 {
+		return menuBarMenus[mi].items[si].label
+	}
+	return ""
+}
+
 // stageMenuBarApp builds the minimal App the bar needs: real prefs (the placeholder
 // items read them) and a fontless Ctx, which is enough for every geometry and input
 // path — Text.Width returns 0 without a font, so titles are pad-only but present.
@@ -47,8 +80,8 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 		name string
 		set  func(*App)
 	}{
-		{"classic slot editor", func(a *App) { a.classicEdit = true }},
-		{"themed rect editor", func(a *App) { a.layoutEdit = true }},
+		{"classic slot editor", func(a *App) { a.startClassicEdit() }},
+		{"themed rect editor", func(a *App) { a.startLayoutEdit() }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageMenuBarApp(t)
@@ -56,7 +89,7 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			const w, h = int32(1280), int32(720)
 			band := a.topChromeH()
 
-			a.menuOpen = menuBarMenus[0].title
+			a.openMenuBar(0)
 			tc.set(a)
 			pointAt(c, menuBarUnderRect.X, menuBarUnderRect.Y)
 			menuBarFrameFor(a, w, h)
@@ -78,7 +111,8 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			}
 
 			// Leaving the editor brings the strip straight back.
-			a.classicEdit, a.layoutEdit = false, false
+			a.stopClassicEdit()
+			a.stopLayoutEdit()
 			menuBarFrameFor(a, w, h)
 			if !a.menuBar.draws {
 				t.Error("leaving the editor must bring the strip back")
@@ -107,13 +141,14 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		a := stageMenuBarApp(t)
 		c := a.ctx
 		a.screen = ScreenCourtroom // menuInCourtroom gates the row
-		a.menuOpen = menuExtrasTitle
-		ei := menuBarIndexOf(menuExtrasTitle)
-		ri := menuItemIndexOf(menuExtrasItems, "Edit layout…")
+		a.openMenuBar(menuIndex(menuExtrasTitle))
+		ei := menuIndex(menuExtrasTitle)
+		ri := menuItemIndex(menuExtrasItems, "Edit layout…")
 		if ei < 0 || ri < 0 {
 			t.Fatal("fixture: the Extras menu no longer carries an Edit layout row")
 		}
 		row := menuPaneRowRect(a.menuPaneRect(ei, w, h), menuExtrasItems, ri)
+		menuBarFrameFor(a, w, h) // publish the retained pane rect before clicking it
 		pointAt(c, row.X+row.W/2, row.Y+row.H/2)
 		click(c)
 		menuBarFrameFor(a, w, h)
@@ -148,7 +183,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		if !a.menuBar.draws {
 			t.Fatal("fixture: the bar must be painting before the editor arms")
 		}
-		a.classicEdit = true
+		a.startClassicEdit()
 		a.editorBannerPainted = true // what drawClassicEditor publishes when it paints
 		if a.menuBarPaintsNow() {
 			t.Error("an editor armed after phase 1 still had the strip painted over its banner")
@@ -162,7 +197,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		a := stageMenuBarApp(t)
 		a.screen = ScreenCourtroom
 		menuBarFrameFor(a, w, h)
-		a.layoutEdit = true // armed, but nothing drew a banner this frame
+		a.startLayoutEdit() // armed, but nothing drew a banner this frame
 		if !a.menuBarPaintsNow() {
 			t.Error("the strip vanished on a frame where no editor banner was ever painted")
 		}
@@ -179,12 +214,14 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				a := stageMenuBarApp(t)
 				a.screen = ScreenCourtroom
-				a.classicEdit, a.layoutEdit = true, true
+				a.stopClassicEdit()
+				a.startLayoutEdit()
 				menuBarFrameFor(a, w, h)
 				if a.menuBar.draws {
 					t.Fatal("fixture: phase 1 must have stood the bar down")
 				}
-				a.classicEdit, a.layoutEdit = false, false
+				a.stopClassicEdit()
+				a.stopLayoutEdit()
 				tc.stop(a)
 				if !a.menuBarPaintsNow() {
 					t.Error("the editor stopped without painting anything, and the top band was left empty for the frame")
@@ -210,7 +247,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 			"scene maker": func(a *App) { a.makerOpen = true },
 		} {
 			a := stageMenuBarApp(t)
-			a.classicEdit = true
+			a.startClassicEdit()
 			set(a)
 			menuBarFrameFor(a, w, h)
 			if a.menuBar.editorHeld || a.menuBarPaintsNow() {
@@ -225,8 +262,8 @@ func TestMenuBarPaneBlocksBaseOnFirstFrame(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 	const paneInset = int32(2)
-	a.menuOpen = menuBarMenus[0].title
-	pane := a.menuPaneRect(menuBarIndexOf(a.menuOpen), w, h)
+	a.openMenuBar(0)
+	pane := a.menuPaneRect(menuIndex(menuOpenTitle(a)), w, h)
 	base := sdl.Rect{X: pane.X + 1, Y: pane.Y + 1, W: pane.W - paneInset, H: pane.H - paneInset}
 	pointAt(c, base.X+1, base.Y+1)
 	click(c)
@@ -243,8 +280,8 @@ func TestMenuPaneClickDoesNotReachTabStrip(t *testing.T) {
 	second.serverName = "second session"
 	a.tabs = []*courtTab{{state: a.activeState()}, {state: &second}}
 	a.activeTab = 0
-	a.menuOpen = menuHelpTitle
-	mi := menuBarIndexOf(a.menuOpen)
+	a.openMenuBar(menuIndex(menuHelpTitle))
+	mi := menuIndex(menuOpenTitle(a))
 	pane := a.menuPaneRect(mi, frameHarnessW, frameHarnessH)
 	row := menuPaneRowRect(pane, menuHelpItems, 0)
 	// Put the background chip under the menu row; the stock centred strip is far to its right.
@@ -264,12 +301,12 @@ func TestMenuPaneClickDoesNotReachTabStrip(t *testing.T) {
 	if x0 >= x1 || y0 >= y1 {
 		t.Fatalf("fixture: menu row %+v does not overlap tab %+v", row, tab)
 	}
-	activeBefore, hotkeysBefore := a.activeTab, a.showHotkeys
+	activeBefore, hotkeysBefore := a.activeTab, a.ctx.Layers.IsOpen(hotkeyLayerID)
 	driveClickAt(a, (x0+x1)/2, (y0+y1)/2)
 	if a.activeTab != activeBefore {
 		t.Errorf("the menu click also activated tab %d, want tab %d to stay active", a.activeTab, activeBefore)
 	}
-	if a.showHotkeys == hotkeysBefore {
+	if a.ctx.Layers.IsOpen(hotkeyLayerID) == hotkeysBefore {
 		t.Fatal("test setup: the menu row itself did not fire")
 	}
 }
@@ -281,7 +318,7 @@ func TestMenuPaneClickDoesNotReachTabStrip(t *testing.T) {
 func TestMenuPaneCullAndHitTestAgree(t *testing.T) {
 	a := stageMenuBarApp(t)
 	const w = int32(1280)
-	mi := menuBarIndexOf(menuServersTitle)
+	mi := menuIndex(menuServersTitle)
 	items := menuBarMenus[mi].items
 
 	// A window with room for two and a half rows: the third is cut mid-row, which is
@@ -304,7 +341,11 @@ func TestMenuPaneCullAndHitTestAgree(t *testing.T) {
 	}
 	c := a.ctx
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerPopover, uikit.ID("TestMenuPaneCullAndHitTestAgree/pane"), pane)
+	paneLayer := uikit.ID("TestMenuPaneCullAndHitTestAgree/pane")
+	c.Layers.Open(paneLayer, uikit.LayerPopover, uikit.CloseOpts{})
+	if !c.Layers.Begin(paneLayer, pane) {
+		t.Fatal("the menu pane did not open")
+	}
 	row := menuPaneRowRect(pane, items, culled)
 	pointAt(c, row.X+row.W/2, sliverY)
 	if got := a.menuPaneRowAt(pane, items); got >= 0 {
@@ -316,7 +357,7 @@ func TestMenuPaneCullAndHitTestAgree(t *testing.T) {
 	if got := a.menuPaneRowAt(pane, items); got != 0 {
 		t.Errorf("the first row must still hit, got %d", got)
 	}
-	c.Layers.Pop()
+	c.Layers.End()
 	c.Frame.Finish()
 }
 
@@ -331,18 +372,23 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	pointAt(c, title.X+title.W/2, title.Y+title.H/2)
 	menuBarFrameFor(a, w, h)
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	c.Layers.Open(menuBarStripLayerID, uikit.LayerFloating, uikit.CloseOpts{})
+	if !c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+		t.Fatal("the menu strip did not open")
+	}
 	hot := a.menuBarHot(title)
-	c.Layers.Pop()
+	c.Layers.End()
 	c.Frame.Finish()
 	if !hot {
 		t.Fatal("fixture: an ordinary frame must highlight the title under the cursor")
 	}
 
-	a.showQuitConfirm = true
+	a.openQuitConfirm()
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.Layers.Pop()
+	if !c.Layers.Begin(quitConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		t.Fatal("the quit confirmation did not open")
+	}
+	c.Layers.End()
 	a.menuBarFrame(w, h)
 	c.Frame.Finish()
 	if !a.menuBar.draws {
@@ -362,11 +408,11 @@ func TestMenuBarFrameLayersAcceptToolboxAndSpare(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	mi := menuBarIndexOf("View")
-	a.menuOpen = menuBarMenus[mi].title
-	for _, it := range menuBarMenus[mi].items {
+	mi := menuIndex("View")
+	a.openMenuBar(mi)
+	for i, it := range menuBarMenus[mi].items {
 		if it.kind == menuItemSubmenu {
-			a.menuSub = it.label
+			a.openMenuSub(mi, i)
 			break
 		}
 	}
@@ -375,15 +421,21 @@ func TestMenuBarFrameLayersAcceptToolboxAndSpare(t *testing.T) {
 		t.Fatal("fixture: the submenu must be open")
 	}
 	toolbox := sdl.Rect{X: 900, Y: 600, W: 160, H: 22}
-	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/toolbox"), toolbox)
-	c.Layers.Pop()
+	toolboxLayer := uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/toolbox")
+	c.Layers.Open(toolboxLayer, uikit.LayerFloating, uikit.CloseOpts{})
+	if c.Layers.Begin(toolboxLayer, toolbox) {
+		c.Layers.End()
+	}
 	pointAt(c, toolbox.X+1, toolbox.Y+1)
 	if c.Input.Hovering(toolbox) {
 		t.Error("the toolbox layer did not block the base screen")
 	}
 	spare := sdl.Rect{X: 0, Y: 700, W: 10, H: 10}
-	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/spare"), spare)
-	c.Layers.Pop()
+	spareLayer := uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/spare")
+	c.Layers.Open(spareLayer, uikit.LayerFloating, uikit.CloseOpts{})
+	if c.Layers.Begin(spareLayer, spare) {
+		c.Layers.End()
+	}
 	pointAt(c, spare.X+1, spare.Y+1)
 	if c.Input.Hovering(spare) {
 		t.Error("an additional ordinary layer did not block the base screen")
@@ -414,8 +466,12 @@ func TestMenuBarLayerOutlivesTheScreenPass(t *testing.T) {
 		t.Error("a widget a screen draws under the menu bar must be inert (#14/#26): the strip paints over it")
 	}
 
-	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarLayerOutlivesTheScreenPass/toolbox"), sdl.Rect{X: 900, Y: 600, W: 120, H: 22})
-	c.Layers.Pop()
+	toolboxLayer := uikit.ID("TestMenuBarLayerOutlivesTheScreenPass/toolbox")
+	toolboxRect := sdl.Rect{X: 900, Y: 600, W: 120, H: 22}
+	c.Layers.Open(toolboxLayer, uikit.LayerFloating, uikit.CloseOpts{})
+	if c.Layers.Begin(toolboxLayer, toolboxRect) {
+		c.Layers.End()
+	}
 	if c.Input.Hovering(menuBarUnderRect) {
 		t.Error("another pass's layer retired the app-level menu bar layer")
 	}
@@ -434,7 +490,7 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	a.menuOpen = menuBarMenus[0].title
+	a.openMenuBar(0)
 	menuBarFrameFor(a, w, h)
 	pane := a.menuBar.pane
 	if pane.W <= 0 || pane.H <= 0 {
@@ -442,11 +498,15 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 	}
 	strip := sdl.Rect{X: pane.X + 4, Y: pane.Y + 4, W: 80, H: 20}
 	pointAt(c, strip.X+5, strip.Y+5)
-	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarPaneOccludesAnOccluder/toolbox"), strip)
+	toolboxLayer := uikit.ID("TestMenuBarPaneOccludesAnOccluder/toolbox")
+	c.Layers.Open(toolboxLayer, uikit.LayerFloating, uikit.CloseOpts{})
+	if !c.Layers.Begin(toolboxLayer, strip) {
+		t.Fatal("the floating toolbox did not open")
+	}
 	if c.Input.Hovering(strip) {
 		t.Error("the later floating toolbox saw through the menu's higher popover")
 	}
-	c.Layers.Pop()
+	c.Layers.End()
 }
 
 func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
@@ -460,7 +520,7 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 		t.Fatal("a closed menu bar must not publish a popover")
 	}
 
-	a.menuOpen = menuBarMenus[1].title
+	a.openMenuBar(1)
 	menuBarFrameFor(a, w, h)
 	pane := a.menuBar.pane
 	pointAt(c, pane.X+1, pane.Y+1)
@@ -475,7 +535,7 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 		t.Fatal("the closed pane left its popover layer behind")
 	}
 
-	a.menuOpen = menuBarMenus[1].title
+	a.openMenuBar(1)
 	menuBarFrameFor(a, w, h)
 	a.gifExporting = true
 	menuBarFrameFor(a, w, h)
@@ -488,7 +548,7 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 // TestMenuBarEscapeClosesPane proves the open pane consumes Escape before the screen fallback.
 func TestMenuBarEscapeClosesPane(t *testing.T) {
 	a := stageMenuBarApp(t)
-	a.menuOpen = menuBarMenus[0].title
+	a.openMenuBar(0)
 	driveDrawEscape(a.ctx, func() { a.menuBarFrame(frameHarnessW, frameHarnessH) })
 	if a.menuBarOpen() {
 		t.Fatal("Escape did not close the open pane")
@@ -509,8 +569,8 @@ func TestMenuBarClickOpensTogglesAndSwitches(t *testing.T) {
 	pointAt(c, first.X+first.W/2, first.Y+first.H/2)
 	click(c)
 	menuBarFrameFor(a, w, h)
-	if a.menuOpen != menuBarMenus[0].title {
-		t.Fatalf("a click on a title must open its menu, got %q", a.menuOpen)
+	if menuOpenTitle(a) != menuBarMenus[0].title {
+		t.Fatalf("a click on a title must open its menu, got %q", menuOpenTitle(a))
 	}
 	if clickReachesBelow(c) {
 		t.Error("the bar must consume the click it acted on")
@@ -519,8 +579,8 @@ func TestMenuBarClickOpensTogglesAndSwitches(t *testing.T) {
 	// Hover-to-switch: no click, just the cursor on a neighbouring title.
 	pointAt(c, second.X+second.W/2, second.Y+second.H/2)
 	menuBarFrameFor(a, w, h)
-	if a.menuOpen != menuBarMenus[1].title {
-		t.Fatalf("hovering another title while a pane is open must switch to it, got %q", a.menuOpen)
+	if menuOpenTitle(a) != menuBarMenus[1].title {
+		t.Fatalf("hovering another title while a pane is open must switch to it, got %q", menuOpenTitle(a))
 	}
 
 	// Clicking the OPEN title toggles it shut.
@@ -548,7 +608,7 @@ func TestMenuBarDoesNotStealClicksItDidNotConsume(t *testing.T) {
 
 	// With a pane open, the dismissing click IS ours: it closes the menu and is
 	// swallowed, so the raw-PointIn sites underneath can't also act on it.
-	a.menuOpen = menuBarMenus[0].title
+	a.openMenuBar(0)
 	click(c)
 	menuBarFrameFor(a, w, h)
 	if a.menuBarOpen() {
@@ -567,7 +627,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	mi := menuBarIndexOf("View")
+	mi := menuIndex("View")
 	if mi < 0 {
 		t.Fatal("the View menu is the fixture: it is the one carrying a submenu")
 	}
@@ -583,15 +643,15 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 		t.Fatal("the View menu must carry a submenu row")
 	}
 
-	a.menuOpen = menuBarMenus[mi].title
+	a.openMenuBar(mi)
 	menuBarFrameFor(a, w, h)
 	pane := a.menuBar.pane
 	row := menuPaneRowRect(pane, items, si)
 
 	pointAt(c, row.X+row.W/2, row.Y+row.H/2)
 	menuBarFrameFor(a, w, h)
-	if a.menuSub != items[si].label {
-		t.Fatalf("hovering a submenu row must open it, got %q", a.menuSub)
+	if menuSubTitle(a) != items[si].label {
+		t.Fatalf("hovering a submenu row must open it, got %q", menuSubTitle(a))
 	}
 	if a.menuBar.sub.W <= 0 || a.menuBar.sub.H <= 0 {
 		t.Fatal("an open submenu must resolve a pane rect")
@@ -614,8 +674,8 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 		}
 	}
 	menuBarFrameFor(a, w, h)
-	if a.menuSub != "" {
-		t.Errorf("hovering a non-submenu row must close the child pane, got %q", a.menuSub)
+	if menuSubTitle(a) != "" {
+		t.Errorf("hovering a non-submenu row must close the child pane, got %q", menuSubTitle(a))
 	}
 }
 
@@ -625,12 +685,12 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 // the moment the tables carried real content.
 func menuRow(t *testing.T, menuTitle, label string) *menuItem {
 	t.Helper()
-	mi := menuBarIndexOf(menuTitle)
+	mi := menuIndex(menuTitle)
 	if mi < 0 {
 		t.Fatalf("no %q menu", menuTitle)
 	}
 	items := menuBarMenus[mi].items
-	ri := menuItemIndexOf(items, label)
+	ri := menuItemIndex(items, label)
 	if ri < 0 {
 		t.Fatalf("the %q menu has no %q row", menuTitle, label)
 	}
@@ -643,9 +703,9 @@ func TestMenuBarItemActionFiresAndCloses(t *testing.T) {
 	a := stageMenuBarApp(t)
 
 	// Enabled + checkable: the View menu's performance-overlay toggle.
-	viewTitle := menuBarMenus[menuBarIndexOf("View")].title
+	viewTitle := menuBarMenus[menuIndex("View")].title
 	perf := menuRow(t, "View", "Performance overlay")
-	a.menuOpen = viewTitle
+	a.openMenuBar(menuIndex(viewTitle))
 	before := a.perfHUD
 	a.fireMenuItem(perf)
 	if a.perfHUD == before {
@@ -656,7 +716,7 @@ func TestMenuBarItemActionFiresAndCloses(t *testing.T) {
 	}
 
 	// A separator is never a target.
-	viewItems := menuBarMenus[menuBarIndexOf("View")].items
+	viewItems := menuBarMenus[menuIndex("View")].items
 	sep := -1
 	for i := range viewItems {
 		if viewItems[i].kind == menuItemSeparator {
@@ -667,7 +727,7 @@ func TestMenuBarItemActionFiresAndCloses(t *testing.T) {
 	if sep < 0 {
 		t.Fatal("the View menu must carry a separator (the decoration fixture)")
 	}
-	a.menuOpen = viewTitle
+	a.openMenuBar(menuIndex(viewTitle))
 	a.fireMenuItem(&viewItems[sep])
 	if !a.menuBarOpen() {
 		t.Error("a separator must not fire and must not close the menu")
@@ -679,7 +739,7 @@ func TestMenuBarItemActionFiresAndCloses(t *testing.T) {
 	if a.menuItemEnabled(disc) {
 		t.Fatal("Disconnect must be disabled with no session (the enabled-predicate fixture)")
 	}
-	a.menuOpen = menuServersTitle
+	a.openMenuBar(menuIndex(menuServersTitle))
 	a.fireMenuItem(disc)
 	if !a.menuBarOpen() {
 		t.Error("a disabled item must neither fire nor close the menu")
@@ -719,11 +779,13 @@ func TestMenuBarSuppressedUnderBlockingModal(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	a.menuOpen = menuBarMenus[0].title
-	a.showQuitConfirm = true
+	a.openMenuBar(0)
+	a.openQuitConfirm()
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.Layers.Pop()
+	if !c.Layers.Begin(quitConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		t.Fatal("the quit confirmation did not open")
+	}
+	c.Layers.End()
 	a.menuBarFrame(w, h)
 	c.Frame.Finish()
 	if a.menuBarOpen() {
@@ -742,9 +804,12 @@ func TestMenuBarStandsDownUnderModalLayer(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
+	a.openQuitConfirm()
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.Layers.Pop()
+	if !c.Layers.Begin(quitConfirmLayerID, sdl.Rect{W: w, H: h}) {
+		t.Fatal("the quit confirmation did not open")
+	}
+	c.Layers.End()
 	a.menuBarFrame(w, h)
 	c.Frame.Finish()
 	if !c.Layers.ModalOpen() {
@@ -787,7 +852,7 @@ func TestMenuBarModelWellFormed(t *testing.T) {
 	for i := range menuBarMenus {
 		m := &menuBarMenus[i]
 		if m.title == "" {
-			t.Fatalf("menu %d has no title — menuBarIndexOf keys on it", i)
+			t.Fatalf("menu %d has no title — menuIndex keys on it", i)
 		}
 		if seen[m.title] {
 			t.Fatalf("duplicate menu title %q: the open pane is remembered BY TITLE", m.title)
@@ -884,12 +949,12 @@ func TestDrawMenuBarOpenPaneZeroAlloc(t *testing.T) {
 	defer cleanup()
 
 	const w, h = int32(1280), int32(720)
-	mi := menuBarIndexOf("View")
-	a.menuOpen = menuBarMenus[mi].title
+	mi := menuIndex("View")
+	a.openMenuBar(mi)
 	items := menuBarMenus[mi].items
 	for i := range items {
 		if items[i].kind == menuItemSubmenu {
-			a.menuSub = items[i].label
+			a.openMenuSub(mi, i)
 			break
 		}
 	}

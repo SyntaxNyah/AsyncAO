@@ -17,7 +17,7 @@ const wardAddIconPx int32 = 28
 // openWardrobeAdd opens the Add window on its server tab when asked and the server has a list.
 func (a *App) openWardrobeAdd(server bool) {
 	ward := &a.ward
-	ward.addOpen = true
+	a.openWardrobeAddLayer()
 	ward.addServer = server && len(ward.serverList) > 0
 	ward.addText, ward.addScroll = "", 0
 	if ward.addPick == nil {
@@ -28,7 +28,7 @@ func (a *App) openWardrobeAdd(server bool) {
 	if i := a.wardrobeFolderIndex(ward.folder); i >= 0 {
 		ward.addTarget = i + 1
 	}
-	ward.moveMenu = false
+	a.closeWardrobeMoveLayer()
 	if !ward.addServer {
 		a.ctx.Focus.Request(uikit.ID("wardaddtext"))
 	}
@@ -73,7 +73,7 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 	// Close.
 	closeR := sdl.Rect{X: head.X + head.W - wardBtnH + wardPanelPad/2, Y: head.Y + (head.H-wardBtnH+wardPanelPad)/2, W: wardBtnH - wardPanelPad/2, H: wardBtnH - wardPanelPad/2}
 	if a.wardButton(uikit.ID("App.drawWardrobeAdd/wardButton/"), closeR, "", wbGhost) {
-		ward.addOpen = false
+		a.closeWardrobeAddLayer()
 		return
 	}
 	c.Draw.Icon(uikit.IconCross, sdl.Rect{X: closeR.X + (closeR.W-wardCheckIcon)/2, Y: closeR.Y + (closeR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
@@ -230,7 +230,7 @@ func (a *App) drawWardrobeAddFooter(r sdl.Rect) {
 	addR := sdl.Rect{X: r.X + r.W - 2*wardPanelPad - a.wardButtonW(label), Y: y, W: a.wardButtonW(label), H: wardBtnH}
 	cancelR := sdl.Rect{X: addR.X - wardPanelPad - wardCloseW, Y: y, W: wardCloseW, H: wardBtnH}
 	if a.wardButton(uikit.ID("App.drawWardrobeAddFooter/wardButton/Cancel"), cancelR, "Cancel", wbNormal) {
-		ward.addOpen = false
+		a.closeWardrobeAddLayer()
 		return
 	}
 	look := wbPrimary
@@ -240,7 +240,7 @@ func (a *App) drawWardrobeAddFooter(r sdl.Rect) {
 	if a.wardButton(uikit.ID("App.drawWardrobeAddFooter/wardButton"), addR, label, look) {
 		folder := a.wardrobeChoiceFolder(ward.addTarget)
 		added := ward.store.Add(names, folder)
-		ward.addOpen = false
+		a.closeWardrobeAddLayer()
 		a.setWardrobeSource(wardrobe.SourceUser)
 		ward.folder, ward.sel, ward.search, ward.scroll = folder, "", "", 0
 		a.wardWarn("Added " + strconv.Itoa(added) + " to " + strings.ToLower(a.wardrobeFolderName(folder)))

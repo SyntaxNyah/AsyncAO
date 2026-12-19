@@ -376,19 +376,9 @@ func (a *App) drawSettings(w, h int32) {
 	if settings.tab != tabGeneral || strings.TrimSpace(settings.search) != "" {
 		resetTabLabelDrag()
 	}
-	if a.showReset { // factory-reset pop-up owns the screen + input this frame
+	if c.Layers.IsOpen(resetConfirmLayerID) { // factory-reset pop-up owns the screen + input this frame
 		a.drawResetConfirm(w, h)
 		return
-	}
-	if demoBrowser.open {
-		id := uikit.ID("App.drawSettings/drawDemoBrowser").With("layer")
-		c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-		c.Layers.Pop()
-	}
-	if contentPanel.open {
-		id := uikit.ID("App.drawContentPanel/layer")
-		c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-		c.Layers.Pop()
 	}
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 
@@ -499,7 +489,7 @@ func (a *App) drawSettings(w, h int32) {
 	c.Draw.Fill(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH}, uikit.CardColor())
 
 	// With a query, the card becomes a list of matching settings. Skipped while the .demo browser is open.
-	if q := strings.ToLower(strings.TrimSpace(settings.search)); q != "" && !demoBrowser.open {
+	if q := strings.ToLower(strings.TrimSpace(settings.search)); q != "" && !c.Layers.IsOpen(demoBrowserLayerID) {
 		if !settings.indexBuilt {
 			a.buildSettingsIndex(w, contentTop)
 			settings.indexBuilt = true
@@ -1082,19 +1072,13 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.activeScreen().emoteFavRev++ // rebuild the visible list for the new filter state
 	}
 	y += 26
-	favBox := a.d.Prefs.Load().FavEmoteBox
+	favBox := a.floatPanelOpen(floatID{layer: floatFavEmotes})
 	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsGeneral/Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab)."), pad, y, "Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab).", favBox); next != favBox {
-		a.d.Prefs.Update(func(
-			sn *config.
-				Settings) {
-
-			sn.
-				FavEmoteBox =
-
-				next
-
-		})
-
+		if next {
+			a.openFloatPanel(floatFavEmotes)
+		} else {
+			a.closeFloatPanel(floatFavEmotes)
+		}
 	}
 	y += 30
 	dbg := a.d.Prefs.Load().DebugOverlay

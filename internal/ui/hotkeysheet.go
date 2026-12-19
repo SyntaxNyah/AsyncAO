@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Input.Hotkey cheat-sheet: every shortcut including the user's own bindings (remaps, macros, character and showname keys).
@@ -112,8 +113,15 @@ func appendKeyMapSection(out []hkEntry, header string, binds map[string]string, 
 
 // bareBindLabel / bareBindChordPrefix live in bindlabel.go, where every bind surface can use them.
 
+var hotkeyLayerID = floatID{layer: floatHotkeys}.widgetID()
+
 // openHotkeyCheatSheet shows the sheet and rebuilds its rows; the F1 toggle rebuilds the same way.
 func (a *App) openHotkeyCheatSheet() {
-	a.showHotkeys = true
 	a.hkCache = a.hotkeyCheatEntries()
+	a.ctx.Layers.Open(hotkeyLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closeHotkeyCheatSheet() {
+	a.ctx.Layers.Close(hotkeyLayerID)
+	a.hkCache = nil
 }

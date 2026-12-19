@@ -118,15 +118,20 @@ func TestOnlyOneTooltipIsArmedPerFrame(t *testing.T) {
 
 	// The layer above publishes its rect before the widget underneath draws.
 	id := ID("tooltip-layer")
-	c.Layers.Push(LayerFloating, id, over)
-	c.Layers.Pop()
+	c.Layers.Open(id, LayerFloating, CloseOpts{})
+	if !c.Layers.Begin(id, over) {
+		t.Fatal("the open tooltip layer did not begin")
+	}
+	c.Layers.End()
 	c.Tips.Tooltip(under, "the widget underneath")
 	if c.Input.tipText != "" {
 		t.Fatalf("a blocked widget armed a tooltip: %q", c.Input.tipText)
 	}
-	c.Layers.Push(LayerFloating, id, over)
+	if !c.Layers.Begin(id, over) {
+		t.Fatal("the open tooltip layer did not begin again")
+	}
 	c.Tips.Tooltip(over, "the layer on top")
-	c.Layers.Pop()
+	c.Layers.End()
 	if c.Input.tipText != "the layer on top" {
 		t.Fatalf("tipText = %q, want the topmost widget's hint", c.Input.tipText)
 	}

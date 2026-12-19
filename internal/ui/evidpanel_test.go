@@ -11,7 +11,7 @@ import (
 func TestEvidencePanelLayerBlocksOnlyItsFootprint(t *testing.T) {
 	a := floatLayerProbeApp(t)
 	const w, h = int32(1000), int32(800)
-	a.activeScreen().showEvid = true
+	a.openFloatPanel(floatEvidence)
 	if a.courtModalOpen() {
 		t.Error("evidence open must NOT be a blocking modal — chat stays live (#5)")
 	}
@@ -22,7 +22,7 @@ func TestEvidencePanelLayerBlocksOnlyItsFootprint(t *testing.T) {
 	if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
 		t.Error("the evidence panel blocked a widget outside its footprint")
 	}
-	a.activeScreen().showEvid = false
+	a.closeFloatPanel(floatEvidence)
 	if !floatProbeClick(a, w, h, floatProbeRect(r, true)) {
 		t.Error("the closed evidence panel still blocked input")
 	}
@@ -54,12 +54,13 @@ func TestEvidenceMenuOverRowsTakesItsClick(t *testing.T) {
 		items[i].Name = "item"
 	}
 	a.activeState().sess.Evidence = items
-	a.activeScreen().showEvid = true
+	a.openFloatPanel(floatEvidence)
 	r := a.evidPanelRect(frameHarnessW, frameHarnessH)
 	scr := a.activeScreen()
 	scr.evidIdx = 0
 	// Left half, halfway down: inside the list.
-	scr.evidCtxMenu, scr.evidCtxX, scr.evidCtxY = true, r.X+2*pad, r.Y+r.H/2
+	scr.evidCtxX, scr.evidCtxY = r.X+2*pad, r.Y+r.H/2
+	a.openEvidenceContextMenu(scr.evidCtxX, scr.evidCtxY)
 	menu := a.evidenceContextMenuRect()
 	present := sdl.Point{
 		X: menu.X + menu.W/2,

@@ -76,13 +76,13 @@ func TestFloatingPanelBlocksTheScreenBeneath(t *testing.T) {
 	if a.ctx.Focus.ID() != icFieldID {
 		t.Fatal("test setup: the uncovered IC input did not take the click")
 	}
-	a.activeScreen().showEvid = true
+	a.openFloatPanel(floatEvidence)
 	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, x, y)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	a.ctx.Focus.Set(uikit.NoWidget)
 	driveClickAt(a, x, y)
-	if a.activeScreen().showEvid {
+	if a.floatPanelOpen(floatID{layer: floatEvidence}) {
 		t.Error("the click did not reach the floating window's Close button")
 	}
 	if a.ctx.Focus.ID() == icFieldID {
@@ -104,17 +104,17 @@ func TestExtrasBoxVisibility(t *testing.T) {
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 
-	a.showWidgets = true
-	if !(a.showWidgets && a.extrasSurfaceLive()) {
+	a.openFloatPanel(floatExtras)
+	if !(a.floatPanelOpen(floatID{layer: floatExtras}) && a.extrasSurfaceLive()) {
 		t.Fatal("open box in a live courtroom must be visible")
 	}
-	a.showJukebox = true // a blocking courtroom popup (showEvid is non-blocking now, #5)
-	if a.showWidgets && a.extrasSurfaceLive() {
+	a.openJukebox() // a blocking courtroom popup (showEvid is non-blocking now, #5)
+	if a.floatPanelOpen(floatID{layer: floatExtras}) && a.extrasSurfaceLive() {
 		t.Error("a blocking popup must hide the box (it reappears when that closes)")
 	}
-	a.showJukebox = false
-	a.showWidgets = false
-	if a.showWidgets && a.extrasSurfaceLive() {
+	a.closeJukebox()
+	a.closeFloatPanel(floatExtras)
+	if a.floatPanelOpen(floatID{layer: floatExtras}) && a.extrasSurfaceLive() {
 		t.Error("a closed box must not be visible")
 	}
 }
@@ -122,7 +122,7 @@ func TestExtrasBoxVisibility(t *testing.T) {
 // TestExtrasBoxLayerBlocksOnlyItsFootprint pins click-through protection without a screen-wide fence.
 func TestExtrasBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
 	a := floatLayerProbeApp(t)
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	const w, h = int32(1280), int32(720)
 	r := a.extrasBoxRect(w, h)
 	if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
@@ -131,7 +131,7 @@ func TestExtrasBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
 	if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
 		t.Error("the Extras box blocked a widget outside its footprint")
 	}
-	a.showWidgets = false
+	a.closeFloatPanel(floatExtras)
 	if !floatProbeClick(a, w, h, floatProbeRect(r, true)) {
 		t.Error("the closed Extras box still blocked the widget beneath it")
 	}
@@ -144,7 +144,7 @@ func TestExtrasDrag(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	const w, h = int32(1280), int32(720)
 	r0 := a.extrasBoxRect(w, h)
 	handle := sdl.Rect{X: r0.X, Y: r0.Y, W: r0.W - 30, H: extrasTitleH}
@@ -250,9 +250,10 @@ func TestExtrasReattach(t *testing.T) {
 // TestDetachedBoxLayerBlocksOnlyItsFootprint pins torn-off click protection and press capture during a drag.
 func TestDetachedBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
 	a := floatLayerProbeApp(t)
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
+	a.openFloatWindow(floatID{layer: floatTornWidget, item: 1})
 	dr := a.detachedBoxRect(0, w, h)
 	if uikit.PointIn(dr.X+5, dr.Y+5, a.extrasBoxRect(w, h)) {
 		t.Skip("detached box overlaps the main box in this layout")
@@ -289,7 +290,8 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 	a := floatLayerProbeApp(t)
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
-	a.showWidgets = false
+	a.openFloatWindow(floatID{layer: floatTornWidget, item: 1})
+	a.closeFloatPanel(floatExtras)
 	dr := a.detachedBoxRect(0, w, h)
 	if floatProbeClick(a, w, h, floatProbeRect(dr, true)) {
 		t.Error("a torn-off box stopped blocking input when the main box closed")
@@ -310,7 +312,7 @@ func TestExtrasResize(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	const w, h = int32(1280), int32(720)
 	r := a.extrasBoxRect(w, h)
 	grip := sdl.Rect{X: r.X + r.W - extrasGripSz, Y: r.Y + r.H - extrasGripSz, W: extrasGripSz, H: extrasGripSz}

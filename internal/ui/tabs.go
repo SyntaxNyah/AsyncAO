@@ -73,6 +73,7 @@ const (
 // (t.ref) owns the tab's Logs, Draft, Prompts, colour, name and connection role; nothing here copies them.
 type courtTab struct {
 	state *sessionState
+	scope uikit.Scope
 	// ref is the tab's model: identity in the tab set and owner of Logs, Draft and Prompts. Created by tabRefFor.
 	ref    *tab.Tab
 	unread int  // IC+OOC lines landed while backgrounded
@@ -187,6 +188,75 @@ func (a *App) fieldScope() string {
 	return "tab:0"
 }
 
+func (t *courtTab) layerScope() uikit.Scope {
+	if t.scope == uikit.GlobalScope {
+		t.scope = uikit.NewScope()
+	}
+	return t.scope
+}
+
+func (a *App) activeLayerScope() uikit.Scope {
+	if a.drawnPopup != nil {
+		return uikit.GlobalScope // a pop-out has its own Ctx and layer list
+	}
+	if a.passState != nil {
+		if t := a.courtTabForState(a.passState); t != nil {
+			return t.layerScope()
+		}
+		if a.splitTab != nil && a.splitTab.state == a.passState {
+			return a.splitTab.layerScope()
+		}
+		if a.passScope == uikit.GlobalScope {
+			a.passScope = uikit.NewScope()
+		}
+		return a.passScope
+	}
+	if t := a.activeTabRef(); t != nil {
+		return t.layerScope()
+	}
+	return uikit.GlobalScope
+}
+
+func (a *App) pinnedLayerScope() uikit.Scope {
+	if a.splitActive() {
+		return a.splitTab.layerScope()
+	}
+	return uikit.GlobalScope
+}
+
+func (a *App) openTabLayer(id uikit.WidgetID, kind uikit.Layer, opts uikit.CloseOpts) {
+	if a.ctx != nil {
+		a.ctx.Layers.OpenIn(a.activeLayerScope(), id, kind, opts)
+	}
+}
+
+func (a *App) closeTabLayer(id uikit.WidgetID) {
+	if a.ctx != nil {
+		a.ctx.Layers.CloseIn(a.activeLayerScope(), id)
+	}
+}
+
+func (a *App) tabLayerOpen(id uikit.WidgetID) bool {
+	return a.ctx != nil && a.ctx.Layers.IsOpenIn(a.activeLayerScope(), id)
+}
+
+func (a *App) beginTabLayer(id uikit.WidgetID, r sdl.Rect) bool {
+	return a.ctx != nil && a.ctx.Layers.BeginIn(a.activeLayerScope(), id, r)
+}
+
+func (a *App) takeTabLayerClosed(id uikit.WidgetID) (uikit.CloseReason, bool) {
+	if a.ctx == nil {
+		return 0, false
+	}
+	return a.ctx.Layers.TakeClosedIn(a.activeLayerScope(), id)
+}
+
+func (a *App) raiseTabLayer(id uikit.WidgetID) {
+	if a.ctx != nil {
+		a.ctx.Layers.RaiseIn(a.activeLayerScope(), id)
+	}
+}
+
 // activeTabRef is the active tab, or nil while no tab is active (the lobby).
 func (a *App) activeTabRef() *courtTab {
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
@@ -247,6 +317,7 @@ func (a *App) allocateTab() bool {
 	for i := 0; i < len(a.tabs); i++ {
 		if a.tabs[i].dead && a.tabs[i].state.conn == nil {
 			a.forgetTabHistory(a.tabs[i])
+			a.ctx.Layers.CloseScope(a.tabs[i].layerScope())
 			a.dropTabScreen(a.tabs[i])
 			a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 			if a.activeTab > i {
@@ -259,7 +330,7 @@ func (a *App) allocateTab() bool {
 	if reaped {
 		a.reapTranscripts() // a reaped dead tab's transcript writer goes with it (F4)
 	}
-	ct := &courtTab{state: a.activeState()}
+	ct := &courtTab{state: a.activeState(), scope: uikit.NewScope()}
 	ref := a.tabRefFor(ct)
 	ct.bind()
 	if !a.syncTabSet().Open(ref) {
@@ -318,6 +389,8 @@ func (a *App) parkActive() {
 	if a.activeTab < 0 || a.activeTab >= len(a.tabs) {
 		return
 	}
+	a.closeRosterMenu()
+	a.closeMusicMenu()
 	a.rememberActiveTab(a.activeTabRef())
 	// where the reader was at the bottom when leaving, the messages that arrive in the background start the
 	// unread stretch, so the divider is drawn at the position last seen.
@@ -457,6 +530,7 @@ func (a *App) closeActiveTab() {
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) {
 		a.musicApply(a.musicPolicy().Closed(a.tabRefFor(a.tabs[a.activeTab]), a.now()))
 		a.forgetTabHistory(a.tabs[a.activeTab])
+		a.ctx.Layers.CloseScope(a.tabs[a.activeTab].layerScope())
 		a.dropTabScreen(a.tabs[a.activeTab])
 		a.tabs = append(a.tabs[:a.activeTab], a.tabs[a.activeTab+1:]...)
 	}
@@ -485,6 +559,7 @@ func (a *App) closeParkedTab(i int) {
 	}
 	a.musicApply(a.musicPolicy().Closed(a.tabRefFor(t), a.now()))
 	a.forgetTabHistory(t)
+	a.ctx.Layers.CloseScope(t.layerScope())
 	a.dropTabScreen(t)
 	a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 	if a.activeTab > i {
@@ -505,6 +580,12 @@ func (a *App) requestCloseTab(i int) {
 		return
 	}
 	a.pendingCloseTab = t // stash the pointer; the modal revalidates it before acting
+	a.ctx.Layers.Open(closeTabConfirmLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
+}
+
+func (a *App) closePendingCloseTab() {
+	a.ctx.Layers.Close(closeTabConfirmLayerID)
+	a.pendingCloseTab = nil
 }
 
 // tabRenameFieldID is the rename modal's text field id.
@@ -521,6 +602,7 @@ func (a *App) openTabRename(i int) {
 	a.tabRename = a.tabs[i]
 	a.tabRenameInput = a.tabRefFor(a.tabs[i]).CustomLabel
 	if a.ctx != nil {
+		a.ctx.Layers.Open(tabRenameLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 		a.ctx.Focus.Set(tabRenameFieldID)
 	}
 }
@@ -536,6 +618,9 @@ func (a *App) confirmTabRename() {
 
 // closeTabRename closes the rename modal without changing the tab.
 func (a *App) closeTabRename() {
+	if a.ctx != nil {
+		a.ctx.Layers.Close(tabRenameLayerID)
+	}
 	a.tabRename = nil
 	a.tabRenameInput = ""
 	if a.ctx != nil && a.ctx.Focus.ID() == tabRenameFieldID {
@@ -546,7 +631,7 @@ func (a *App) closeTabRename() {
 // confirmPendingCloseTab closes the pending tab at its current index; it may have moved or gone while the modal was up.
 func (a *App) confirmPendingCloseTab() {
 	t := a.pendingCloseTab
-	a.pendingCloseTab = nil
+	a.closePendingCloseTab()
 	if t == nil {
 		return
 	}
@@ -868,19 +953,19 @@ func (a *App) handleTabBar(w, h int32) {
 	}
 	// The tab-close and rename modals overlay this strip, and this runs before the frame's pointer blocking, so keep
 	// the strip inert or clicks leak through.
-	if a.pendingCloseTab != nil || a.tabRename != nil {
+	if c.Layers.IsOpen(closeTabConfirmLayerID) || c.Layers.IsOpen(tabRenameLayerID) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
 	// A chip click here would park the frozen session (conn nil) into a tab dispatchBackgroundConnections never drains. Resolve
 	// the dialog first.
-	if a.activeScreen().disconnectDlg.open {
+	if a.tabLayerOpen(disconnectDialogLayerID) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
 	// The notice box stays on App and doesn't park with the tab, and a removal notice's appeal text must not be
 	// switched away from unread.
-	if a.serverNoticeDlg.open {
+	if a.ctx.Layers.IsOpen(serverNoticeLayerID) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
@@ -1151,6 +1236,9 @@ func (l *loweredCache) get(src string) string {
 
 // resetSessionState replaces the live session with a pristine one (maps initialized, sentinel ids set).
 func (a *App) resetSessionState() {
+	if a.ctx != nil && a.activeTab >= 0 && a.activeTab < len(a.tabs) {
+		a.ctx.Layers.CloseScope(a.activeLayerScope())
+	}
 	// Minted here, the one place a pristine state is built, so no tab can share another's log file; ids are never
 	// reused.
 	a.nextLogSession++

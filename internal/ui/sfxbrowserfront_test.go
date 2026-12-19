@@ -12,7 +12,7 @@ func TestSfxBrowserHidesTheExtrasBox(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 
 	a.toggleSfxBrowser()
 	if a.extrasSurfaceLive() {

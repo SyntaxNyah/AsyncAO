@@ -10,19 +10,23 @@ func TestLayerBlocksPointerWithoutHidingRawState(t *testing.T) {
 	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	id := ID("layer-pointer")
+	c.Layers.Open(id, LayerFloating, CloseOpts{})
 	layerTestFrame(c, func() {
-		c.Layers.Push(LayerFloating, id, r)
-		c.Layers.Pop()
+		if c.Layers.Begin(id, r) {
+			c.Layers.End()
+		}
 	}, layerTestMotion(r.X+1, r.Y+1))
 	c.Frame.BeginDraw()
 	if c.Input.Hovering(r) {
 		t.Fatal("the base layer saw the pointer beneath a floating layer")
 	}
-	c.Layers.Push(LayerFloating, id, r)
+	if !c.Layers.Begin(id, r) {
+		t.Fatal("the open floating layer did not begin")
+	}
 	if !c.Input.Hovering(r) {
 		t.Fatal("the floating layer could not see its own pointer")
 	}
-	c.Layers.Pop()
+	c.Layers.End()
 	c.Frame.Finish()
 	if x, y := c.Input.Mouse(); x != r.X+1 || y != r.Y+1 {
 		t.Fatalf("raw Mouse = (%d,%d), want the real pointer", x, y)

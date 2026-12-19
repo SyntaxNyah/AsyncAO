@@ -25,11 +25,12 @@ func TestTornKeyFor(t *testing.T) {
 }
 
 func TestTabTorn(t *testing.T) {
-	a := *newTestApp(t, bareTestApp, nil)
+	a := *newTestApp(t, fullTestApp, nil)
 	if a.tabTorn(logTabMusic) {
 		t.Fatal("no overrides: music must not read as torn")
 	}
-	a.classicOv = map[string][4]float64{"tab:music": {0.1, 0.1, 0.3, 0.3}}
+	a.classicOv = map[string][4]float64{}
+	a.tearOffTab(logTabMusic, 1280, 720)
 	if !a.tabTorn(logTabMusic) {
 		t.Fatal("tab:music present: music must read as torn")
 	}
@@ -43,7 +44,7 @@ func TestTabTorn(t *testing.T) {
 
 func TestDockedLogTabs(t *testing.T) {
 	// Nothing torn, new default (OOC is its own box): Log+Music+Areas+Players+Notes+Friends.
-	a := *newTestApp(t, bareTestApp, nil)
+	a := *newTestApp(t, fullTestApp, nil)
 	d, n := a.dockedLogTabs(false)
 	if n != 5 {
 		t.Fatalf("default docked count = %d, want 5", n)
@@ -69,10 +70,9 @@ func TestDockedLogTabs(t *testing.T) {
 	}
 
 	// Tear Music + Players out → they leave the strip and the rest compact.
-	a.classicOv = map[string][4]float64{
-		"tab:music":   {0.1, 0.1, 0.3, 0.3},
-		"tab:players": {0.4, 0.1, 0.3, 0.3},
-	}
+	a.classicOv = map[string][4]float64{}
+	a.tearOffTab(logTabMusic, 1280, 720)
+	a.tearOffTab(logTabPlayers, 1280, 720)
 	d, n = a.dockedLogTabs(false)
 	if n != 3 {
 		t.Fatalf("two torn: docked count = %d, want 3", n)
@@ -84,9 +84,9 @@ func TestDockedLogTabs(t *testing.T) {
 	}
 
 	// Every tear-offable tab torn → only Log remains (new default).
-	a.classicOv = map[string][4]float64{
-		"tab:music": {0, 0, .1, .1}, "tab:areas": {0, 0, .1, .1},
-		"tab:players": {0, 0, .1, .1}, "tab:notes": {0, 0, .1, .1},
+	a.classicOv = map[string][4]float64{}
+	for _, id := range []int{logTabMusic, logTabAreas, logTabPlayers, logTabNotes} {
+		a.tearOffTab(id, 1280, 720)
 	}
 	if d, n := a.dockedLogTabs(false); n != 1 || d[0].id != logTabLog {
 		t.Fatalf("all torn: got count=%d first=%d, want 1 / Log", n, d[0].id)
@@ -96,8 +96,9 @@ func TestDockedLogTabs(t *testing.T) {
 // TestDockedLogTabsNoAlloc pins the hard rule: building the docked strip on the
 // render path allocates nothing, even with a tab torn out (the worst case).
 func TestDockedLogTabsNoAlloc(t *testing.T) {
-	a := *newTestApp(t, bareTestApp, nil)
-	a.classicOv = map[string][4]float64{"tab:music": {0.1, 0.1, 0.3, 0.3}}
+	a := *newTestApp(t, fullTestApp, nil)
+	a.classicOv = map[string][4]float64{}
+	a.tearOffTab(logTabMusic, 1280, 720)
 	if n := testing.AllocsPerRun(200, func() {
 		_, _ = a.dockedLogTabs(false)
 		_, _ = a.dockedLogTabs(true)

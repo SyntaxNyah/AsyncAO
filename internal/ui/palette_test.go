@@ -101,13 +101,12 @@ func TestPaletteClosesWhenAPressOutsideLandsOnAWidget(t *testing.T) {
 	under := sdl.Rect{W: btnH, H: btnH}
 	clicked := false
 	clickOverFrames(a.ctx, under.X+under.W/2, under.Y+under.H/2, func() {
-		a.publishFloatLayer(floatID{layer: floatPalette}, uikit.LayerModal, frameHarnessW, frameHarnessH)
 		if a.ctx.Widgets.Button(uikit.ID("TestPaletteClosesWhenAPressOutsideLandsOnAWidget/under"), under, "x") {
 			clicked = true
 		}
 		a.drawPalette(frameHarnessW, frameHarnessH)
 	})
-	if a.paletteOpen {
+	if a.ctx.Layers.IsOpen(paletteLayerID) {
 		t.Error("a press outside the palette on another widget left the palette open")
 	}
 	if clicked {

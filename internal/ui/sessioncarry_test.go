@@ -73,7 +73,7 @@ func TestReconnectFromDialogRestoresLogOnSameServer(t *testing.T) {
 	seedCarryableLog(a, "before")
 
 	a.handleInvoluntaryDrop("connection closed") // freezes: sess/room/logs all survive
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Fatal("test setup: expected the dialog to freeze open")
 	}
 	if a.activeScreen().disconnectDlg.url != url {
@@ -133,7 +133,7 @@ func TestDeliberateLeavePathsNeverCarryTheLog(t *testing.T) {
 		a.lastConnName, a.lastConnURL = "Test Server", url
 		seedCarryableLog(a, "stale")
 		a.handleInvoluntaryDrop("connection closed") // freeze first, as the real path requires
-		if !a.activeScreen().disconnectDlg.open {
+		if !a.tabLayerOpen(disconnectDialogLayerID) {
 			t.Fatal("test setup: expected the dialog to freeze open")
 		}
 
@@ -304,7 +304,7 @@ func TestSessionCarryDoesNotLeakIntoAParkedTab(t *testing.T) {
 	a.tabs = append(a.tabs, parked)
 
 	a.handleInvoluntaryDrop("connection closed") // freezes tab 0 in place
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Fatal("test setup: expected the dialog to freeze open")
 	}
 	a.reconnectFromDisconnectDialog()

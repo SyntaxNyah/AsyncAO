@@ -172,19 +172,22 @@ func (a *App) jukePasteMerge() {
 // jukeboxCloseW is the Close button's width in the window's title row.
 const jukeboxCloseW = 90
 
+var jukeboxLayerID = uikit.ID("App.drawJukeboxPanel/layer")
+
 // drawJukeboxPanel is the Jukebox window: a title row with Close, then the library.
 func (a *App) drawJukeboxPanel(w, h int32) {
 	c := a.ctx
 	// Clear of the app-chrome band: the menu bar and tab strip paint after the screens and would cover the panel's top.
 	chromeH := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: chromeH + pad*3, W: w - pad*6, H: h - chromeH - pad*6}
-	id := uikit.ID("App.drawJukeboxPanel/layer")
-	c.Layers.Push(uikit.LayerFloating, id, panel)
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
+	if _, closed := c.Layers.TakeClosed(jukeboxLayerID); closed {
 		a.closeJukebox()
 		return
 	}
+	if !c.Layers.Begin(jukeboxLayerID, panel) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(panel, uikit.ColPanel)
 	c.Draw.Border(panel, uikit.ColAccent)
 	c.Text.Heading(panel.X+pad, panel.Y+8, "Jukebox", uikit.ColText)
@@ -196,11 +199,13 @@ func (a *App) drawJukeboxPanel(w, h int32) {
 }
 
 // openJukebox shows the Jukebox window.
-func (a *App) openJukebox() { a.showJukebox = true }
+func (a *App) openJukebox() {
+	a.ctx.Layers.Open(jukeboxLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: true})
+}
 
 // closeJukebox hides the window and cancels a key capture it armed.
 func (a *App) closeJukebox() {
-	a.showJukebox = false
+	a.ctx.Layers.Close(jukeboxLayerID)
 	a.jukeBindFor = ""
 }
 

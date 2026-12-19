@@ -1202,7 +1202,7 @@ func TestTabPromptStateIsPerTab(t *testing.T) {
 	a.activeState().serverKey = "wss://first.example"
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.prompts().Load(firstUser, firstPass, true)
-	a.prompts().Show()
+	a.openFloatPanel(floatLogin)
 	a.parkActive()
 
 	if !a.allocateTab() {
@@ -1210,36 +1210,36 @@ func TestTabPromptStateIsPerTab(t *testing.T) {
 	}
 	a.activeState().sess = courtroom.NewOfflineSession()
 	second := a.prompts()
-	if second.Shown() || second.User() != "" || second.Pass() != "" || second.AutoLogin() {
+	if a.floatPanelOpen(floatID{layer: floatLogin}) || second.User() != "" || second.Pass() != "" || second.AutoLogin() {
 		t.Fatalf("a fresh session must start with a closed, empty login dialog: shown=%v user=%q pass=%q auto=%v",
-			second.Shown(), second.User(), second.Pass(), second.AutoLogin())
+			a.floatPanelOpen(floatID{layer: floatLogin}), second.User(), second.Pass(), second.AutoLogin())
 	}
 	second.SetUser(secondUser)
 	second.SetPass(secondPass)
-	second.Show()
+	a.openFloatPanel(floatLogin)
 
 	a.activateTab(0)
 	first := a.prompts()
-	if !first.Shown() || first.User() != firstUser || first.Pass() != firstPass || !first.AutoLogin() {
+	if !a.floatPanelOpen(floatID{layer: floatLogin}) || first.User() != firstUser || first.Pass() != firstPass || !first.AutoLogin() {
 		t.Fatalf("first tab lost its login dialog state: shown=%v user=%q pass=%q auto=%v",
-			first.Shown(), first.User(), first.Pass(), first.AutoLogin())
+			a.floatPanelOpen(floatID{layer: floatLogin}), first.User(), first.Pass(), first.AutoLogin())
 	}
 	a.activateTab(1)
 	second = a.prompts()
-	if !second.Shown() || second.User() != secondUser || second.Pass() != secondPass || second.AutoLogin() {
+	if !a.floatPanelOpen(floatID{layer: floatLogin}) || second.User() != secondUser || second.Pass() != secondPass || second.AutoLogin() {
 		t.Fatalf("second tab lost its login dialog state: shown=%v user=%q pass=%q auto=%v",
-			second.Shown(), second.User(), second.Pass(), second.AutoLogin())
+			a.floatPanelOpen(floatID{layer: floatLogin}), second.User(), second.Pass(), second.AutoLogin())
 	}
 
 	a.resetSessionState()
-	if p := a.prompts(); p.Shown() || p.User() != "" || p.Pass() != "" || p.AutoLogin() {
+	if p := a.prompts(); a.floatPanelOpen(floatID{layer: floatLogin}) || p.User() != "" || p.Pass() != "" || p.AutoLogin() {
 		t.Fatalf("a fresh reset must restore login dialog defaults: shown=%v user=%q pass=%q auto=%v",
-			p.Shown(), p.User(), p.Pass(), p.AutoLogin())
+			a.floatPanelOpen(floatID{layer: floatLogin}), p.User(), p.Pass(), p.AutoLogin())
 	}
 	a.activateTab(0)
-	if p := a.prompts(); !p.Shown() || p.User() != firstUser || p.Pass() != firstPass || !p.AutoLogin() {
+	if p := a.prompts(); !a.floatPanelOpen(floatID{layer: floatLogin}) || p.User() != firstUser || p.Pass() != firstPass || !p.AutoLogin() {
 		t.Fatalf("resetting one tab must not clear the other tab's prompts: shown=%v user=%q pass=%q auto=%v",
-			p.Shown(), p.User(), p.Pass(), p.AutoLogin())
+			a.floatPanelOpen(floatID{layer: floatLogin}), p.User(), p.Pass(), p.AutoLogin())
 	}
 }
 
@@ -1279,7 +1279,7 @@ func TestDeadPreCourtTabKeepsLogsAndShowsReason(t *testing.T) {
 	if len(a.tabs) != 2 || a.activeTab != 1 {
 		t.Fatalf("dead pre-court tab was torn down: tabs=%d active=%d, want it kept", len(a.tabs), a.activeTab)
 	}
-	if !a.activeScreen().disconnectDlg.open {
+	if !a.tabLayerOpen(disconnectDialogLayerID) {
 		t.Fatal("opening a dead pre-court tab must show its reason (disconnect dialog)")
 	}
 	if got := a.activeScreen().disconnectDlg.reason.raw; got != "Banned: naughty" {

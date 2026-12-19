@@ -307,7 +307,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	done := sdl.Rect{X: hx, Y: wheel.Y + diam - btnH, W: 90, H: btnH}
 	a.rawChip(done, "Done")
 	if c.Input.Pressable(uikit.ID("App.drawICColorWheel/done"), done, uikit.PressOpts{}).Clicked {
-		a.activeScreen().showICColorWheel = false
+		a.closeFloatPanel(floatColorWheel)
 	}
 }
 

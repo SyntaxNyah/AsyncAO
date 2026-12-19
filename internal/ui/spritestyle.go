@@ -47,7 +47,7 @@ func (a *App) mySpriteStyle() scene.SpriteStyle {
 	return styleFromPref(a.d.Prefs.Load().MySpriteStyle)
 }
 
-func (a *App) openSpriteStyle() { a.activeScreen().showStyleBox = !a.activeScreen().showStyleBox }
+func (a *App) openSpriteStyle() { a.toggleFloatPanel(floatStyle) }
 
 // styleTravels says how others get the sprite style and text effects: with a MEX, or as hidden characters in the
 // message on a server without it if the player wants that. Neither means only this player sees them.

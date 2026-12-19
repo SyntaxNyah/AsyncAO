@@ -102,18 +102,6 @@ func (in *Input) Capture(id WidgetID) { in.capture = id }
 // Input.HasCapture reports that id holds the pointer.
 func (in *Input) HasCapture(id WidgetID) bool { return in.capture == id }
 
-// Input.TakePressOutside reports a new press outside r, so a menu closes on it. A press no widget holds is taken, so its
-// release clicks nothing; a widget that already took it keeps it.
-func (in *Input) TakePressOutside(r sdl.Rect) bool {
-	if !in.Pressed() || PointIn(in.downX, in.downY, r) {
-		return false
-	}
-	if in.capture == NoWidget {
-		in.capture = pressOnNothing
-	}
-	return true
-}
-
 // hitAt is Input.Hovering for any point: it honors clip and layer blocks.
 func (in *Input) hitAt(x, y int32, r sdl.Rect) bool {
 	// A clipped widget only exists inside its clip; without this a half-culled list row hit-tests below its panel.

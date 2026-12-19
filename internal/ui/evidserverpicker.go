@@ -24,6 +24,8 @@ const (
 	evidServerNameBand = int32(16)
 )
 
+var evidServerPickerLayerID = uikit.ID("App.drawServerEvidencePicker/layer")
+
 // openServerEvidencePicker opens the modal and starts the server-index discovery.
 func (a *App) openServerEvidencePicker() {
 	if a.activeScreen().evidServerRes == nil {
@@ -45,13 +47,19 @@ func (a *App) openServerEvidencePicker() {
 			a.activeScreen().evidServerLower[i] = strings.ToLower(n)
 		}
 	}
-	a.activeScreen().evidServerPickerOpen = true
+	a.openTabLayer(evidServerPickerLayerID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 	a.activeScreen().evidServerScroll = 0
 	a.activeScreen().evidServerSearch = ""
 	if !a.activeScreen().evidServerBusy && a.activeState().urls.Origin() != "" {
 		a.activeScreen().evidServerBusy = true
 		go a.fetchServerEvidenceIndex()
 	}
+}
+
+func (a *App) closeServerEvidencePicker() {
+	a.closeTabLayer(evidServerPickerLayerID)
+	a.activeScreen().evidServerScroll = 0
+	a.activeScreen().evidServerSearch = ""
 }
 
 // fetchServerEvidenceIndex fetches the server's evidence/ autoindex and extracts image filenames,
@@ -136,13 +144,14 @@ func serverEvidenceEmptyLabel(busy, hasFilter bool) string {
 // A click fills Image file and closes.
 func (a *App) drawServerEvidencePicker(w, h int32) {
 	c := a.ctx
-	id := uikit.ID("App.drawServerEvidencePicker/layer")
-	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.Layers.Pop()
-	if c.Layers.EscFor(id) {
-		a.activeScreen().evidServerPickerOpen = false
+	if _, closed := a.takeTabLayerClosed(evidServerPickerLayerID); closed {
+		a.closeServerEvidencePicker()
 		return
 	}
+	if !a.beginTabLayer(evidServerPickerLayerID, sdl.Rect{W: w, H: h}) {
+		return
+	}
+	defer c.Layers.End()
 	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 440
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -150,7 +159,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	c.Draw.Border(m, uikit.ColAccent)
 	c.Text.Heading(m.X+pad, m.Y+pad, "Choose evidence image — server", uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawServerEvidencePicker/Close"), sdl.Rect{X: m.X + mw - 80 - pad, Y: m.Y + pad - 4, W: 80, H: btnH}, "Close") {
-		a.activeScreen().evidServerPickerOpen = false
+		a.closeServerEvidencePicker()
 		return
 	}
 	y := m.Y + pad + 40
@@ -202,7 +211,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		c.Text.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, uikit.ColTextDim)
 		if c.Input.Pressable(uikit.ID("App.drawServerEvidencePicker/rc").At(i), rc, uikit.PressOpts{}).Clicked {
 			a.activeScreen().evidImage = name
-			a.activeScreen().evidServerPickerOpen = false
+			a.closeServerEvidencePicker()
 		}
 	}
 	c.Draw.PopClip(clipPrev)

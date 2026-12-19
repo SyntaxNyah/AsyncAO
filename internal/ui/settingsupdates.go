@@ -64,7 +64,7 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 		y = a.settingsDesc(pad, y, "New version available", uikit.ColTextDim)
 		y += settDetailGap
 		if c.Widgets.Button(uikit.ID("App.drawSettingsUpdates/Patch notes & install…"), sdl.Rect{X: pad, Y: y, W: updBtnW, H: btnH}, "Patch notes & install…") {
-			a.updateShow = true
+			a.openUpdateModal()
 		}
 		y += btnH + settBtnGap
 	}
@@ -81,7 +81,7 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.UpdatePrerelease = next })
 		// Drop a stale offer; a check in flight is redone by pollUpdate.
 		a.updateRel = nil
-		a.updateShow = false
+		a.closeUpdateModal()
 		a.updateCheckedAt = time.Time{}
 		a.updateCheckErr = ""
 		a.startUpdateCheck()

@@ -23,11 +23,13 @@ func TestLayerRectScopeAndOwnerInput(t *testing.T) {
 	over := sdl.Rect{X: overX, Y: overY, W: overW, H: overH}
 	underID, overID := ID("layer-under"), ID("layer-over")
 	underClicked, overClicked := false, false
+	c.Layers.Open(overID, LayerFloating, CloseOpts{})
 	draw := func() {
 		underClicked = c.Input.Pressable(underID, under, PressOpts{}).Clicked
-		c.Layers.Push(LayerFloating, overID, over)
-		overClicked = c.Input.Pressable(overID, over, PressOpts{}).Clicked
-		c.Layers.Pop()
+		if c.Layers.Begin(overID, over) {
+			overClicked = c.Input.Pressable(overID, over, PressOpts{}).Clicked
+			c.Layers.End()
+		}
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(overX+inset, underY+inset)...)

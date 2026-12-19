@@ -33,8 +33,9 @@ func styleAfterClicks(a *App, r sdl.Rect, reset func()) bool {
 
 // restyleAt opens the Restyle window at x, y and returns the part below its title bar.
 func restyleAt(a *App, x, y int32) sdl.Rect {
-	a.activeScreen().showStyleBox, a.activeScreen().styleBoxPlaced, a.activeScreen().stylePrevOff = true, true, true
+	a.activeScreen().styleBoxPlaced, a.activeScreen().stylePrevOff = true, true
 	a.activeScreen().styleBoxX, a.activeScreen().styleBoxY = x, y
+	a.openFloatPanel(floatStyle)
 	r, _ := a.styleBoxRect(frameHarnessW, frameHarnessH)
 	return sdl.Rect{X: r.X, Y: r.Y + extrasTitleH, W: r.W - styleGripW, H: r.H - extrasTitleH}
 }
@@ -43,7 +44,8 @@ func restyleAt(a *App, x, y int32) sdl.Rect {
 const pinnedX, pinnedY = int32(300), int32(60)
 
 func placePair(a *App) {
-	a.activeScreen().showPair, a.pairWin.placed, a.pairWin.x, a.pairWin.y = true, true, pinnedX, pinnedY
+	a.pairWin.placed, a.pairWin.x, a.pairWin.y = true, pinnedX, pinnedY
+	a.openFloatPanel(floatPair)
 }
 
 func TestClickReachesOnlyTheTopWindow(t *testing.T) {
@@ -58,20 +60,21 @@ func TestClickReachesOnlyTheTopWindow(t *testing.T) {
 		},
 		"timer": {
 			open: func(a *App) {
-				a.showTimer, a.timerWin.placed, a.timerWin.x, a.timerWin.y = true, true, pinnedX, pinnedY
+				a.timerWin.placed, a.timerWin.x, a.timerWin.y = true, pinnedX, pinnedY
+				a.openFloatPanel(floatTimer)
 			},
 			rect: func(a *App) sdl.Rect { return a.timerPanelRect(w, h) },
 		},
 		"hotkey sheet": {
-			open: func(a *App) { a.showHotkeys = true },
+			open: func(a *App) { a.openHotkeyCheatSheet() },
 			rect: func(a *App) sdl.Rect { return a.hkSheetRect(w, h) },
 		},
 		"quit dialog": {
-			open: func(a *App) { a.showQuitConfirm = true },
+			open: func(a *App) { a.openQuitConfirm() },
 			rect: func(a *App) sdl.Rect { return sdl.Rect{W: w, H: h} },
 		},
 		"command palette": {
-			open: func(a *App) { a.paletteOpen, a.paletteQuery = true, "no such command" },
+			open: func(a *App) { a.openPalette(); a.paletteQuery = "no such command" },
 			rect: func(a *App) sdl.Rect { return sdl.Rect{W: w, H: h} },
 		},
 	} {
@@ -103,7 +106,7 @@ func TestClickReachesOnlyTheTopWindow(t *testing.T) {
 func TestClickOnRestyleDoesNotReachTheExtrasBoxUnderIt(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	extras := a.extrasBoxRect(frameHarnessW, frameHarnessH)
 	body := restyleAt(a, extras.X+pad, extras.Y+pad)
 	area := overlap(body, extras)
@@ -122,7 +125,7 @@ func TestClickOnRestyleDoesNotReachTheExtrasBoxUnderIt(t *testing.T) {
 	if ran {
 		t.Error("a click on Restyle also ran an Extras button underneath")
 	}
-	a.activeScreen().showStyleBox = false
+	a.closeFloatPanel(floatStyle)
 	click()
 	if !ran {
 		t.Error("with Restyle closed the Extras buttons must work")
@@ -146,7 +149,8 @@ func driveHeldMouse(a *App, x, y int32, down bool) {
 func TestPressMovesOnlyTheTopWindow(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
-	a.activeScreen().showStyleBox, a.activeScreen().styleBoxPlaced = true, true
+	a.activeScreen().styleBoxPlaced = true
+	a.openFloatPanel(floatStyle)
 	a.activeScreen().styleBoxX, a.activeScreen().styleBoxY = pinnedX, 0
 	driveFrame(a)
 	style, _ := a.styleBoxRect(frameHarnessW, frameHarnessH)
@@ -194,21 +198,21 @@ func TestHeldPressStaysWithItsWindow(t *testing.T) {
 func TestClickThatOpensAWindowDoesNotPressInIt(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
-	a.showWidgets = true
+	a.openFloatPanel(floatExtras)
 	extras := a.extrasBoxRect(frameHarnessW, frameHarnessH)
 	area := sdl.Rect{X: extras.X + pad, Y: extras.Y + extras.H/3, W: extras.W - 4*pad, H: extras.H / 2}
 	for i := range a.extrasWidgets() {
 		a.extrasWidgetCache[i].run = func() { restyleAt(a, area.X, area.Y) }
 	}
 	for y := area.Y + extrasTitleH; y < area.Y+area.H; y += clickStep {
-		a.activeScreen().showStyleBox = false
+		a.closeFloatPanel(floatStyle)
 		driveFrame(a)
 		driveClickAt(a, area.X+styleBoxPad+1, y)
 		if a.d.Prefs.Load().MySpriteStyle != (config.SpriteStylePref{}) {
 			t.Fatal("the click that opened Restyle also pressed a control in it")
 		}
 	}
-	if !a.activeScreen().showStyleBox {
+	if !a.floatPanelOpen(floatID{layer: floatStyle}) {
 		t.Error("no click reached an Extras button")
 	}
 }
@@ -222,7 +226,7 @@ func TestWindowClosedMidDragReleasesTheMouse(t *testing.T) {
 	if !a.pairWin.dragging {
 		t.Fatal("the Pair window didn't start moving")
 	}
-	a.activeScreen().showPair = false
+	a.closeFloatPanel(floatPair)
 	driveHeldMouse(a, 0, 0, false)
 	if !styleAfterClicks(a, restyleAt(a, pad, pad), func() {}) {
 		t.Error("Restyle is dead after another window closed mid-drag")
@@ -249,7 +253,7 @@ func TestOpenedWindowComesToTheFront(t *testing.T) {
 	if front(a) != floatStyle || windowAt(a, x, y) != floatStyle {
 		t.Error("Restyle opened last but isn't in front")
 	}
-	a.activeScreen().showPair = false
+	a.closeFloatPanel(floatPair)
 	driveFrame(a)
 	placePair(a)
 	driveFrame(a)
@@ -267,13 +271,17 @@ func TestPiecesAndInviteLayersBlockTheWindowBeneath(t *testing.T) {
 	t.Run("pieces", func(t *testing.T) {
 		a, cleanup := stageFrameDrivenApp(t)
 		defer cleanup()
-		a.toolboxPinned, a.toolboxPieces = true, true
+		a.toolboxPinned = true
+		a.openToolboxPieces()
 		a.piecesWin.placed, a.piecesWin.x, a.piecesWin.y = true, pinnedX, pinnedY
 		panel := a.toolboxPiecesRect(frameHarnessW, frameHarnessH)
 		restyleAt(a, panel.X, panel.Y-extrasTitleH)
 		driveFrame(a)
 		under := sdl.Rect{X: panel.X, Y: panel.Y, W: clickStep, H: clickStep}
-		if styleAfterClicks(a, under, func() { a.toolboxPinned, a.toolboxPieces = true, true }) {
+		if styleAfterClicks(a, under, func() {
+			a.toolboxPinned = true
+			a.openToolboxPieces()
+		}) {
 			t.Error("a click beneath the pieces panel changed the window under it")
 		}
 	})
@@ -317,7 +325,7 @@ func TestPressBringsAWindowToTheFront(t *testing.T) {
 func TestDialogPressDoesNotReorderTheWindows(t *testing.T) {
 	a, _, _ := styleOverPair(t)
 	pair := a.pairPanelRect(frameHarnessW, frameHarnessH)
-	a.showQuitConfirm = true
+	a.openQuitConfirm()
 	driveFrame(a)
 	driveHeldMouse(a, pair.X+pair.W-pad, pair.Y+pair.H/2, true)
 	if front(a) != floatStyle {
@@ -328,11 +336,11 @@ func TestDialogPressDoesNotReorderTheWindows(t *testing.T) {
 func TestEscClosesTheFrontWindowFirst(t *testing.T) {
 	a, _, _ := styleOverPair(t)
 	driveEscape(a)
-	if a.activeScreen().showStyleBox || !a.activeScreen().showPair {
-		t.Errorf("after one Esc: Restyle open %v, Pair open %v; want only Pair", a.activeScreen().showStyleBox, a.activeScreen().showPair)
+	if a.floatPanelOpen(floatID{layer: floatStyle}) || !a.floatPanelOpen(floatID{layer: floatPair}) {
+		t.Errorf("after one Esc: Restyle open %v, Pair open %v; want only Pair", a.floatPanelOpen(floatID{layer: floatStyle}), a.floatPanelOpen(floatID{layer: floatPair}))
 	}
 	driveEscape(a)
-	if a.activeScreen().showPair {
+	if a.floatPanelOpen(floatID{layer: floatPair}) {
 		t.Error("the second Esc left Pair open")
 	}
 }
@@ -340,9 +348,9 @@ func TestEscClosesTheFrontWindowFirst(t *testing.T) {
 func TestWindowOrderSurvivesAFullScreenPopup(t *testing.T) {
 	a, _, _ := styleOverPair(t)
 	a.raiseFloat(floatID{layer: floatPair})
-	a.activeScreen().bgPick.show = true
+	a.openBgPicker()
 	driveFrame(a)
-	a.activeScreen().bgPick.show = false
+	a.closeBgPicker()
 	driveFrame(a)
 	if front(a) != floatPair {
 		t.Error("the windows changed order behind the background picker")

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestTabRenameCustomLabel pins the rename flow: the modal starts from the current custom label, confirming applies
@@ -71,10 +73,40 @@ func TestTabRenameEscClosesModal(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: &sessionState{serverName: "Srv"}}}
 	a.activeTab = 0
-	a.openTabRename(0)
 	a.ctx = drawnCtx(t, nil)
+	a.openTabRename(0)
 	driveDrawEscape(a.ctx, func() { a.drawTabRename(frameHarnessW, frameHarnessH) })
 	if a.tabRename != nil || a.ctx.Focus.ID() == tabRenameFieldID {
 		t.Error("Esc must clear the rename modal and its focus")
+	}
+}
+
+func TestModalKeepsFocusAndReturnsIt(t *testing.T) {
+	a := newTestApp(t, fullTestApp, nil)
+	a.tabs = []*courtTab{{state: &sessionState{serverName: "Srv"}}}
+	a.activeTab = 0
+	a.ctx = drawnCtx(t, nil)
+	baseID := uikit.ID("rename-focus-base")
+	a.ctx.Focus.Set(baseID)
+	a.openTabRename(0)
+	draw := func() {
+		a.ctx.Fields.TextField(baseID, sdl.Rect{X: 10, Y: 10, W: 100, H: fieldH}, "", "base")
+		a.drawTabRename(frameHarnessW, frameHarnessH)
+	}
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
+	draw()
+	a.ctx.Frame.Finish()
+	if a.ctx.Focus.ID() != tabRenameFieldID {
+		t.Fatal("opening the modal did not move focus into its field")
+	}
+	keyDown(a.ctx, sdl.K_TAB, 0)
+	a.ctx.Frame.Begin(0)
+	if a.ctx.Focus.ID() != tabRenameFieldID {
+		t.Fatal("Tab moved focus outside the modal")
+	}
+	driveDrawEscape(a.ctx, draw)
+	if a.tabRename != nil || a.ctx.Focus.ID() != baseID {
+		t.Fatal("closing the modal did not restore the previous focus")
 	}
 }

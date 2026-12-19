@@ -23,6 +23,7 @@ func escapeOverlayTestFrame(c *uikit.Ctx, draw func(), events ...sdl.Event) {
 	for _, ev := range events {
 		c.Input.HandleEvent(ev)
 	}
+	c.Layers.HandleInput()
 	c.Frame.BeginDraw()
 	draw()
 	c.Frame.Finish()
@@ -39,21 +40,18 @@ func TestEscapeClosesDropdownBeforeDialog(t *testing.T) {
 	)
 	c := drawnCtx(t, nil)
 	dialogID, dropdownID := uikit.ID("escape-dialog"), uikit.ID("escape-dialog-dropdown")
-	dialogOpen := true
+	c.Layers.Open(dialogID, uikit.LayerModal, uikit.CloseOpts{Escape: true})
 	control := sdl.Rect{X: controlX, Y: controlY, W: controlW, H: controlH}
 	options := []string{"one", "two"}
 	draw := func() {
-		if !dialogOpen {
+		if _, closed := c.Layers.TakeClosed(dialogID); closed {
 			return
 		}
-		c.Layers.Push(uikit.LayerModal, dialogID, sdl.Rect{W: windowW, H: windowH})
-		if c.Layers.EscFor(dialogID) {
-			dialogOpen = false
-			c.Layers.Pop()
+		if !c.Layers.Begin(dialogID, sdl.Rect{W: windowW, H: windowH}) {
 			return
 		}
+		defer c.Layers.End()
 		c.Dropdowns.Show(dropdownID, control, options, 0)
-		c.Layers.Pop()
 	}
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestClick(controlX+1, controlY+1)...)
 	if c.Dropdowns.Open() != dropdownID {
@@ -61,11 +59,11 @@ func TestEscapeClosesDropdownBeforeDialog(t *testing.T) {
 	}
 	escapeOverlayTestFrame(c, draw)
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
-	if c.Dropdowns.Open() != uikit.NoWidget || !dialogOpen {
-		t.Fatalf("first Escape left dropdown=%v dialog=%v, want only the dropdown closed", c.Dropdowns.Open() != uikit.NoWidget, dialogOpen)
+	if c.Dropdowns.Open() != uikit.NoWidget || !c.Layers.IsOpen(dialogID) {
+		t.Fatalf("first Escape left dropdown=%v dialog=%v, want only the dropdown closed", c.Dropdowns.Open() != uikit.NoWidget, c.Layers.IsOpen(dialogID))
 	}
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
-	if dialogOpen {
+	if c.Layers.IsOpen(dialogID) {
 		t.Fatal("the second Escape did not close the dialog")
 	}
 }
@@ -95,8 +93,7 @@ func TestCapturingKey(t *testing.T) {
 func TestEscapeCancelsHotkeyCaptureAndKeepsSheetOpen(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
-	a.showHotkeys = true
-	a.hkCache = a.hotkeyCheatEntries()
+	a.openHotkeyCheatSheet()
 	a.hkCapture = hotkeyToggleToolbox
 	before := a.hotkeyFor(hotkeyToggleToolbox)
 	driveFrame(a)
@@ -104,7 +101,7 @@ func TestEscapeCancelsHotkeyCaptureAndKeepsSheetOpen(t *testing.T) {
 	if a.hkCapture != "" {
 		t.Fatal("Escape did not cancel the hotkey capture")
 	}
-	if !a.showHotkeys {
+	if !a.ctx.Layers.IsOpen(hotkeyLayerID) {
 		t.Fatal("Escape closed the hotkey sheet instead of only cancelling its capture")
 	}
 	if after := a.hotkeyFor(hotkeyToggleToolbox); after != before {

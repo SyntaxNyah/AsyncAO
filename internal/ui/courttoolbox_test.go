@@ -97,8 +97,8 @@ func TestUICfgRetired(t *testing.T) {
 
 	a.handleHotkeys()
 
-	if !a.toolboxPinned || !a.toolboxPieces {
-		t.Fatalf("hotkeyUIChrome must open the pinned per-piece panel (pinned=%v pieces=%v), even with the toolbox hidden", a.toolboxPinned, a.toolboxPieces)
+	if !a.toolboxPinned || !a.ctx.Layers.IsOpen(toolboxPiecesLayerID) {
+		t.Fatalf("hotkeyUIChrome must open the pinned per-piece panel (pinned=%v pieces=%v), even with the toolbox hidden", a.toolboxPinned, a.ctx.Layers.IsOpen(toolboxPiecesLayerID))
 	}
 	// The panel draws gated ONLY on pinned+pieces, never on panelHidden(panelToolbox):
 	// prove the grip stays hidden but the panel is armed.
@@ -158,7 +158,8 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	a.hidden = map[string]bool{}
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
-	a.toolboxPinned, a.toolboxPieces = true, true
+	a.toolboxPinned = true
+	a.openToolboxPieces()
 
 	const w, h = int32(1280), int32(720)
 	panel := a.toolboxPiecesRect(w, h)
@@ -182,11 +183,13 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 
 	// The same click beneath the editor's window layer must not toggle the piece.
 	a.setPanelHidden(firstID, false)
-	a.layoutEdit = true
+	a.startLayoutEdit()
 	clickAt(c, rowX, rowY)
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.Layers.Pop()
+	if !c.Layers.Begin(layoutEditLayerID, sdl.Rect{W: w, H: h}) {
+		t.Fatal("the layout editor layer did not open")
+	}
+	c.Layers.End()
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelClickable/drawToolboxPieces"), w, h)
 	if a.panelHidden(firstID) {
 		t.Fatalf("a pass beneath the editor layer must NOT toggle %q", firstID)
@@ -205,8 +208,9 @@ func TestToolboxPiecesPanelEditorLayer(t *testing.T) {
 	a.hidden = map[string]bool{}
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
-	a.toolboxPinned, a.toolboxPieces = true, true
-	a.layoutEdit = true
+	a.toolboxPinned = true
+	a.openToolboxPieces()
+	a.startLayoutEdit()
 
 	const w, h = int32(1280), int32(720)
 	panel := a.toolboxPiecesRect(w, h)
@@ -216,8 +220,10 @@ func TestToolboxPiecesPanelEditorLayer(t *testing.T) {
 
 	clickAt(c, rowX, rowY)
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.Layers.Pop()
+	if !c.Layers.Begin(layoutEditLayerID, sdl.Rect{W: w, H: h}) {
+		t.Fatal("the layout editor layer did not open")
+	}
+	c.Layers.End()
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelEditorLayer/below"), w, h)
 	if a.panelHidden(firstID) {
 		t.Fatalf("the panel beneath the editor layer toggled %q", firstID)
@@ -225,9 +231,11 @@ func TestToolboxPiecesPanelEditorLayer(t *testing.T) {
 
 	clickAt(c, rowX, rowY)
 	c.Frame.BeginDraw()
-	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	if !c.Layers.Begin(layoutEditLayerID, sdl.Rect{W: w, H: h}) {
+		t.Fatal("the layout editor layer did not open")
+	}
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelEditorLayer/inside"), w, h)
-	c.Layers.Pop()
+	c.Layers.End()
 	if !a.panelHidden(firstID) {
 		t.Fatalf("the panel inside the editor layer did not hide %q", firstID)
 	}

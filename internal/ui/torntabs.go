@@ -62,14 +62,17 @@ func tornTabIndex(id int) int {
 	return 0
 }
 
-// tabTorn reports whether tab id is currently torn out into a floating panel; a nil classicOv is a cheap miss.
+// tabTorn reports whether tab id is currently torn out into a floating panel.
 func (a *App) tabTorn(id int) bool {
-	k := tornKeyFor(id)
-	if k == "" {
+	if tornKeyFor(id) == "" {
 		return false
 	}
-	_, ok := a.classicOv[k]
-	return ok
+	for i := range tornTabTable {
+		if tornTabTable[i].id == id {
+			return a.floatPanelOpen(floatID{layer: floatTornTab, item: i})
+		}
+	}
+	return false
 }
 
 // tabHideID maps a log tab to its hide pref id, or "" for Log / OOC, which are not individually hideable.
@@ -184,7 +187,7 @@ func (a *App) tearOffTab(id int, w, h int32) {
 	if key == "" {
 		return
 	}
-	if _, exists := a.classicOv[key]; exists {
+	if a.tabTorn(id) {
 		return // already torn
 	}
 	frac := rectToFrac(a.tornTabDefaultRect(tornTabIndex(id), w, h), w, h)
@@ -193,6 +196,7 @@ func (a *App) tearOffTab(id int, w, h int32) {
 	}
 	a.classicOv[key] = frac
 	a.d.Prefs.SetClassicSlot(key, frac)
+	a.openFloatWindow(floatID{layer: floatTornTab, item: tornTabIndex(id)})
 }
 
 // drawTornTabsWhileEditing draws the torn-off tabs inside the courtroom pass, where the classic editor gives them
@@ -261,7 +265,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	tx := int32(pad)
 	for i := range tornTabTable {
 		t := tornTabTable[i]
-		_, torn := a.classicOv[t.key]
+		torn := a.floatPanelOpen(floatID{layer: floatTornTab, item: i})
 		cw := c.Text.Width(t.title) + 18
 		chip := sdl.Rect{X: tx, Y: trayY + 14, W: cw, H: 22}
 		press := c.Input.Pressable(uikit.ID("App.drawClassicTabTray/chip").With(t.key), chip, uikit.PressOpts{})

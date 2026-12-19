@@ -112,7 +112,7 @@ func settingSectionColor(s *settingSection) sdl.Color {
 // drawServerSettings draws the whole window.
 func (a *App) drawServerSettings(w, h int32) {
 	c := a.ctx
-	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget {
+	if c.Input.Esc() && c.Dropdowns.Open() == uikit.NoWidget {
 		a.leaveServerSettings()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())

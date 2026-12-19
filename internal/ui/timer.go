@@ -42,7 +42,7 @@ func (a *App) openTimer() {
 		a.timerRepeat = a.d.Prefs.Load().TimerRepeat
 		a.timerSeeded = true
 	}
-	a.showTimer = true
+	a.openFloatPanel(floatTimer)
 }
 
 // startTimer begins the countdown from the configured duration and remembers it.
@@ -184,7 +184,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	c.Text.Heading(panel.X+pad, panel.Y+6, "Timer", uikit.ColText)
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
 	if c.Widgets.Button(uikit.ID("App.drawTimerPanel/X"), closeB, "X") {
-		a.showTimer = false
+		a.closeFloatPanel(floatTimer)
 		return
 	}
 	a.floatWinDrag(&a.timerWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)

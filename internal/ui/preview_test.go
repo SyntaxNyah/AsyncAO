@@ -44,6 +44,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	open := func() {
 		a.previewBase, a.previewEntered = "x", false
 		a.previewFrameRect, a.previewTriggerRect = box, trigger
+		a.openSpritePreview()
 		c.Input.TakeClick()
 		c.Tips.DisarmHoverPreview()
 	}
@@ -361,6 +362,7 @@ func TestTemporaryPreviewPopOutButtonPinsAndOpensWindow(t *testing.T) {
 		a := newTestApp(t, fullTestApp, nil)
 		a.previewBase, a.previewTemp = "char/x/(a)normal", true
 		a.previewFrameRect = sdl.Rect{X: 100, Y: 100, W: 200, H: 240}
+		a.openSpritePreview()
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(popOutAlready) })
 		a.popups[popupPreview].isOut = popOutAlready // what updatePopups records from the setting
 		detach := previewDetachRect(a.previewFrameRect)
