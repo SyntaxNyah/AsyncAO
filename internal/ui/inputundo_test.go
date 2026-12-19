@@ -148,11 +148,11 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	driveFrame(a)
 	selectIC(a, 0, staleHi)
 	a.captureICColorSel()
-	openDropdownList(a.ctx, icColorDDID, sdl.Rect{W: 100, H: 30}, []string{"white", "green"})
+	openDropdownList(a.ctx, icColorDDID, sdl.Rect{X: frameHarnessW / 2, Y: frameHarnessH / 2, W: 100, H: 30}, []string{"white", "green"})
 	a.ctx.Focus(uikit.NoWidget)
 	a.captureICColorSel()
 	if !a.activeScreen().icColorSel.active {
-		t.Fatal("the frozen snapshot must survive while the colour dropdown is open")
+		t.Fatalf("the frozen snapshot must survive while the colour dropdown is open (open id %v, want %v)", a.ctx.OpenDropdown(), icColorDDID)
 	}
 	a.ctx.CloseDropdown()
 }

@@ -193,7 +193,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			c.Fill(sdl.Rect{X: px - 3, Y: lane.Y + lane.H/2 - 3, W: 6, H: 6}, uikit.ColAccent)
 		}
 	}
-	if press && c.MouseIn(lane) {
+	if press && c.Hovering(lane) {
 		a.makerScrub = true
 	}
 	if a.makerScrub {
@@ -232,11 +232,11 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	// Interaction: grab a crop handle on the press edge, else select the clicked block and arm it for a reorder drag.
 	if press {
 		switch {
-		case c.MouseIn(inH):
+		case c.Hovering(inH):
 			a.makerDragHandle = 1
-		case c.MouseIn(outH):
+		case c.Hovering(outH):
 			a.makerDragHandle = 2
-		case c.MouseIn(track):
+		case c.Hovering(track):
 			if seg := a.makerTLSegAt(mx, x); seg >= 0 {
 				a.makerSel = seg     // select immediately (feedback)
 				a.makerDragSeg = seg // arm a potential reorder drag

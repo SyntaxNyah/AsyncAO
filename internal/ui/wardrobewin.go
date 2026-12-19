@@ -289,6 +289,13 @@ func (a *App) closeWardrobe() {
 	w.dragKind, w.dragging = wardDragNone, false
 }
 
+// wardrobeInnerOpen reports whether the Wardrobe has a dialog, menu or editor open.
+func (a *App) wardrobeInnerOpen() bool {
+	w := &a.ward
+	return w.addOpen || w.moveMenu || w.moreMenu || w.nickOpen || w.confirmRemove ||
+		w.lookFor != "" || w.renaming != "" || w.deleting != "" || w.creating
+}
+
 // closeWardrobeLayer closes the topmost dialog, menu or editor in the window, and reports whether one was open.
 func (a *App) closeWardrobeLayer() bool {
 	w := &a.ward

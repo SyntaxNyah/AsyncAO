@@ -1402,7 +1402,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 	}
 	open := c.ddOpen == id
 	if open && c.pointerBelowModal() {
-		c.ddOpen = NoWidget
+		c.CloseDropdown()
 		open = false
 	}
 	var control PressResult
@@ -1494,6 +1494,10 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 
 	c.PushLayer(LayerPopover, id, list)
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		c.CloseDropdown()
+		return next, changed
+	}
 
 	// Wheel scrolls long lists; raw hit tests keep the open list's own input independent of other fences.
 	contentH := int32(len(options)) * rowH
@@ -1516,7 +1520,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 		if PointIn(c.downX, c.downY, list) {
 			c.ddPressRow = int((c.downY - list.Y + c.ddScroll) / rowH)
 		} else {
-			c.ddOpen = NoWidget
+			c.CloseDropdown()
 		}
 	}
 	if c.clickPending() && c.capture == id && c.ddOpen == id {
@@ -1524,7 +1528,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 		idx := int((c.mouseY - list.Y + c.ddScroll) / rowH)
 		if PointIn(c.mouseX, c.mouseY, list) && idx == c.ddPressRow && idx >= 0 && idx < len(options) {
 			next, changed = idx, idx != cur
-			c.ddOpen = NoWidget
+			c.CloseDropdown()
 		}
 	}
 	c.ddDraws = append(c.ddDraws, ddDraw{

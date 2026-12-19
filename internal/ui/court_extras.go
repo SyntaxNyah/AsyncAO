@@ -1057,13 +1057,13 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 		listRect = sdl.Rect{X: r.X + pad, Y: contentTop, W: leftW - 2*pad, H: r.Y + r.H - contentTop - pad}
 		inspRect = sdl.Rect{X: r.X + leftW + pad, Y: contentTop, W: leftW - 2*pad, H: r.Y + r.H - contentTop - pad}
 	}
-	menuMark := a.publishEvidenceContextMenu()
+	a.publishEvidenceContextMenu()
 	if a.activeScreen().evidGridView {
 		a.drawEvidenceGrid(listRect)
 	} else {
 		a.drawEvidenceList(listRect)
 	}
-	a.drawEvidenceContextMenu(uikit.ID("App.drawEvidencePanel/drawEvidenceContextMenu"), menuMark)
+	a.drawEvidenceContextMenu(uikit.ID("App.drawEvidencePanel/drawEvidenceContextMenu"))
 	if a.activeScreen().evidInspectorDetached {
 		return // the inspector draws in its own window (drawEvidenceInspectorWindow)
 	}
@@ -1350,8 +1350,13 @@ func (a *App) startEvidenceAdd() {
 // drawEvidenceDiscardConfirm is the "Stop editing?" modal, drawn top-level over the courtroom like drawQuitConfirm.
 func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawEvidenceDiscardConfirm/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawEvidenceDiscardConfirm/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.activeScreen().evidDiscardConfirm = false
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 180
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -1512,19 +1517,20 @@ func (a *App) evidenceContextMenuRect() sdl.Rect {
 	return sdl.Rect{X: s.evidCtxX, Y: s.evidCtxY, W: evidCtxMenuW, H: h}
 }
 
-// publishEvidenceContextMenu covers the open menu's rect before the list draws, so the rows under the menu leave its
-// presses to it; it returns the mark drawEvidenceContextMenu releases.
-func (a *App) publishEvidenceContextMenu() int {
-	mark := a.ctx.OverlayMark()
-	a.ctx.AddOverlay(a.evidenceContextMenuRect())
-	return mark
+var evidenceContextMenuLayerID = uikit.ID("App.drawEvidenceContextMenu/layer")
+
+// publishEvidenceContextMenu covers the open menu's rect before the list draws.
+func (a *App) publishEvidenceContextMenu() {
+	if !a.activeScreen().evidCtxMenu {
+		return
+	}
+	a.ctx.PushLayer(uikit.LayerFloating, evidenceContextMenuLayerID, a.evidenceContextMenuRect())
+	a.ctx.PopLayer()
 }
 
-// drawEvidenceContextMenu draws the evidence list's right-click menu at the click spot and releases the cover
-// publishEvidenceContextMenu published at mark. A press outside closes it.
-func (a *App) drawEvidenceContextMenu(id uikit.WidgetID, mark int) {
+// drawEvidenceContextMenu draws the evidence list's right-click menu at the click spot. A press outside closes it.
+func (a *App) drawEvidenceContextMenu(id uikit.WidgetID) {
 	c := a.ctx
-	defer c.ReleaseOverlays(mark)
 	if !a.activeScreen().evidCtxMenu {
 		return
 	}
@@ -1532,9 +1538,9 @@ func (a *App) drawEvidenceContextMenu(id uikit.WidgetID, mark int) {
 		a.activeScreen().evidCtxMenu = false
 		return
 	}
-	owner := c.PushOverlayOwner(mark)
-	defer c.PopOverlayOwner(owner)
 	menu := a.evidenceContextMenuRect()
+	c.PushLayer(uikit.LayerFloating, evidenceContextMenuLayerID, menu)
+	defer c.PopLayer()
 	if c.TakePressOutside(menu) {
 		a.activeScreen().evidCtxMenu = false // left-press anywhere outside dismisses
 		return

@@ -94,10 +94,6 @@ func (a *App) pollStylePresetBind() {
 		return
 	}
 	c := a.ctx
-	if c.Esc() {
-		a.stylePresetBindFor = ""
-		return
-	}
 	if c.Key() == 0 {
 		return
 	}

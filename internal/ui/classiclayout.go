@@ -510,7 +510,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Hotkey(), never c.Key().
 
-	if c.Esc() {
+	if c.EscFor(classicEditLayerID) {
 		a.stopClassicEdit()
 		return
 	}
@@ -588,7 +588,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 		hoverKey = editKey // mid-drag: keep the grabbed box highlighted
 	} else {
 		for _, k := range keys {
-			if c.MouseIn(a.slotReg[k].cur) {
+			if c.Hovering(a.slotReg[k].cur) {
 				stack = append(stack, k)
 			}
 		}
@@ -627,10 +627,10 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Resize takes priority over move, on the hovered box. A drag can begin anywhere except over the editor's own chips
 	// or the pop-out tray.
-	overChip := c.MouseIn(doneBtn) || c.MouseIn(resetBtn) ||
-		c.MouseIn(snapBtn) || c.MouseIn(aspectBtn) ||
-		c.MouseIn(gridBtn) || c.MouseIn(magnetBtn) ||
-		(a.hasLayoutProfiles() && c.MouseIn(profileBtn))
+	overChip := c.Hovering(doneBtn) || c.Hovering(resetBtn) ||
+		c.Hovering(snapBtn) || c.Hovering(aspectBtn) ||
+		c.Hovering(gridBtn) || c.Hovering(magnetBtn) ||
+		(a.hasLayoutProfiles() && c.Hovering(profileBtn))
 	if pressed && a.classicEditDrag == 0 && !overChip && !overTray && !overToolbox {
 		// Alt forces a move: a small widget is almost all edge, so a plain drag would resize it. Shift stays
 		// pixel-precise.

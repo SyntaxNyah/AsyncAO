@@ -108,7 +108,7 @@ func TestUnionRectGroupsTheWholeSurface(t *testing.T) {
 
 // TestOnlyOneTooltipIsArmedPerFrame pins the exclusivity the kit already has by
 // construction (one tipText string, cleared every BeginFrame, last writer wins)
-// and that Hovering() honours the overlays — so of two stacked controls only
+// and that Hovering() honours layers — so of two stacked controls only
 // the TOPMOST can arm a hint. A future second painter would break this.
 func TestOnlyOneTooltipIsArmedPerFrame(t *testing.T) {
 	c := &Ctx{}
@@ -116,17 +116,18 @@ func TestOnlyOneTooltipIsArmedPerFrame(t *testing.T) {
 	over := sdl.Rect{X: 120, Y: 100, W: 100, H: 40}
 	c.mouseX, c.mouseY = 150, 110
 
-	// The overlay ABOVE publishes its rect first, exactly as a courtroom pass does.
-	c.AddOverlay(over)
+	// The layer above publishes its rect before the widget underneath draws.
+	id := ID("tooltip-layer")
+	c.PushLayer(LayerFloating, id, over)
+	c.PopLayer()
 	c.Tooltip(under, "the widget underneath")
 	if c.tipText != "" {
 		t.Fatalf("a blocked widget armed a tooltip: %q", c.tipText)
 	}
-	// The overlay's own widgets suspend the overlay for themselves.
-	prev := c.PushOverlayOwner(0)
-	c.Tooltip(over, "the overlay on top")
-	c.PopOverlayOwner(prev)
-	if c.tipText != "the overlay on top" {
+	c.PushLayer(LayerFloating, id, over)
+	c.Tooltip(over, "the layer on top")
+	c.PopLayer()
+	if c.tipText != "the layer on top" {
 		t.Fatalf("tipText = %q, want the topmost widget's hint", c.tipText)
 	}
 	if c.tipAnchor != over {

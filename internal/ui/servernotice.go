@@ -91,6 +91,7 @@ func (a *App) openServerNotice(kind serverNoticeKind, title, server, body string
 }
 
 func (a *App) closeServerNotice() {
+	a.ctx.RetireLayer(uikit.ID("App.drawServerNotice/layer"))
 	a.serverNoticeDlg = serverNoticeDialog{}
 }
 
@@ -182,8 +183,13 @@ func (a *App) drawServerNotice(w, h int32) {
 	}
 	m := sdl.Rect{X: mx, Y: my, W: serverNoticeW, H: mh}
 	layerRect := uikit.UnionRect(sdl.Rect{W: w, H: h}, m)
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawServerNotice/layer"), layerRect)
+	id := uikit.ID("App.drawServerNotice/layer")
+	c.PushLayer(uikit.LayerModal, id, layerRect)
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.closeServerNotice()
+		return
+	}
 
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	c.Fill(m, uikit.ColPanel)

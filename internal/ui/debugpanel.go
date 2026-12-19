@@ -53,10 +53,6 @@ func (a *App) debugPanelRect(w, h int32) sdl.Rect {
 
 func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.Esc() {
-		a.activeScreen().showDebugPanel = false
-		return
-	}
 	wasActive := a.debugWin.dragging || a.debugWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.debugPanelRect(w, h)
 	if a.drawnPopup == nil {

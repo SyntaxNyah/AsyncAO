@@ -205,10 +205,14 @@ func openDropdownList(c *uikit.Ctx, id uikit.WidgetID, r sdl.Rect, options []str
 	x, y := c.Mouse()
 	c.BeginFrame(0)
 	clickAt(c, r.X+r.W/2, r.Y+r.H/2)
+	c.BeginDraw()
 	c.Dropdown(id, r, options, 0)
+	c.FinishFrame()
 	c.BeginFrame(0)
 	pointAt(c, x, y)
+	c.BeginDraw()
 	c.Dropdown(id, r, options, 0)
+	c.FinishFrame()
 }
 
 // tabPressed reports a Tab press this frame that nothing has taken.

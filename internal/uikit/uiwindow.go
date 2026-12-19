@@ -115,8 +115,11 @@ func (c *Ctx) PressIn(r sdl.Rect) bool {
 // ForgetPress drops where the button went down, so letting go counts as no click on anything.
 func (c *Ctx) ForgetPress() { c.downX, c.downY = -1, -1 }
 
-// CloseDropdown closes the open dropdown.
-func (c *Ctx) CloseDropdown() { c.ddOpen = NoWidget }
+// CloseDropdown closes the open dropdown and retires its layer.
+func (c *Ctx) CloseDropdown() {
+	c.RetireLayer(c.ddOpen)
+	c.ddOpen = NoWidget
+}
 
 // Key is this frame's plain key press, 0 for none or once taken; Ctrl chords arrive on Hotkey instead.
 func (c *Ctx) Key() sdl.Keycode { return c.keyPressed }

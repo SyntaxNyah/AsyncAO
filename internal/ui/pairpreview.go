@@ -85,7 +85,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	pressed := c.MouseDown() && !p.prevDown
 	p.prevDown = c.MouseDown()
 	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
-	if pressed && c.Hovering(pv) && !c.MouseIn(grip) {
+	if pressed && c.Hovering(pv) && !c.Hovering(grip) {
 		p.drag = true
 		p.dragStart = [2]int32{mx, my}
 		p.dragBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}

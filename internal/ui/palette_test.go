@@ -93,8 +93,7 @@ func TestPaletteExtraActions(t *testing.T) {
 	}
 }
 
-// TestPaletteClosesWhenAPressOutsideLandsOnAWidget: a press outside the palette closes it even when a widget drawn
-// before the palette takes that press, and the widget still gets its click.
+// TestPaletteClosesWhenAPressOutsideLandsOnAWidget: an outside press closes the palette without clicking the widget beneath.
 func TestPaletteClosesWhenAPressOutsideLandsOnAWidget(t *testing.T) {
 	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
 	a.togglePalette()
@@ -102,6 +101,7 @@ func TestPaletteClosesWhenAPressOutsideLandsOnAWidget(t *testing.T) {
 	under := sdl.Rect{W: btnH, H: btnH}
 	clicked := false
 	clickOverFrames(a.ctx, under.X+under.W/2, under.Y+under.H/2, func() {
+		a.publishFloatLayer(floatID{layer: floatPalette}, uikit.LayerModal, frameHarnessW, frameHarnessH)
 		if a.ctx.Button(uikit.ID("TestPaletteClosesWhenAPressOutsideLandsOnAWidget/under"), under, "x") {
 			clicked = true
 		}
@@ -110,7 +110,7 @@ func TestPaletteClosesWhenAPressOutsideLandsOnAWidget(t *testing.T) {
 	if a.paletteOpen {
 		t.Error("a press outside the palette on another widget left the palette open")
 	}
-	if !clicked {
-		t.Error("the widget under the press lost its click")
+	if clicked {
+		t.Error("the outside press clicked through the palette to the widget beneath")
 	}
 }

@@ -455,8 +455,7 @@ func TestTornWidgetPersistence(t *testing.T) {
 	}
 }
 
-// TestPaletteKeepsTheCourtroomBeneathItDead: until U5c moves the palette onto a layer, the courtroom under it must not
-// take a click while it is open.
+// TestPaletteKeepsTheCourtroomBeneathItDead proves the palette's modal layer blocks the courtroom beneath it.
 func TestPaletteKeepsTheCourtroomBeneathItDead(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()

@@ -32,8 +32,8 @@ const (
 // box that self-closes the moment amICMNow drops.
 func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.Esc() || !a.activeState().amICMNow {
-		a.activeScreen().showCMPanel = false // Esc, or we no longer hold CM
+	if !a.activeState().amICMNow {
+		a.activeScreen().showCMPanel = false
 		return
 	}
 	sw := a.detectedSoftware()

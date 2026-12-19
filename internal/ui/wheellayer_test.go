@@ -39,33 +39,38 @@ func TestUpdateModalLayerLifetime(t *testing.T) {
 	}
 }
 
-// TestHkSheetFencesPointer pins the sheet's screen-pass fence: hovered or
-// mid-drag/resize fences, elsewhere doesn't, closed never does.
-func TestHkSheetFencesPointer(t *testing.T) {
+// TestHkSheetLayerBlocksOnlyItsRect pins the sheet's floating layer and its retirement on Escape.
+func TestHkSheetLayerBlocksOnlyItsRect(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
+	a.ctx = drawnCtx(t, nil)
 	const w, h = int32(1280), int32(720)
 
 	a.showHotkeys = true
 	r := a.hkSheetRect(w, h)
+	draw := func() { a.drawHotkeyCheatSheet(w, h) }
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	draw()
+	a.ctx.FinishFrame()
 	pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
-	if !a.hkSheetFencesPointer(w, h) {
-		t.Fatal("cursor over the open sheet must fence the screen pass")
+	if a.ctx.Hovering(r) {
+		t.Fatal("the base screen saw the pointer beneath the open sheet")
 	}
 
-	pointAt(a.ctx, r.X-10, r.Y-10)
-	if a.hkSheetFencesPointer(w, h) {
-		t.Fatal("cursor off the sheet must not fence")
-	}
-
-	a.hkWin.dragging = true // a drag in flight keeps the fence even off-rect
-	if !a.hkSheetFencesPointer(w, h) {
-		t.Fatal("an in-flight sheet drag must keep the fence")
+	outside := sdl.Rect{X: r.X - 10, Y: r.Y - 10, W: 20, H: 20}
+	pointAt(a.ctx, outside.X, outside.Y)
+	a.hkWin.dragging = true
+	if !a.ctx.Hovering(outside) {
+		t.Fatal("the sheet's rectangle blocked the screen outside its rect during a drag")
 	}
 	a.hkWin.dragging = false
 
-	a.showHotkeys = false
+	driveDrawEscape(a.ctx, draw)
+	if a.showHotkeys {
+		t.Fatal("Escape did not close the sheet")
+	}
 	pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
-	if a.hkSheetFencesPointer(w, h) {
-		t.Fatal("a closed sheet must never fence")
+	if !a.ctx.Hovering(r) {
+		t.Fatal("the closed sheet's layer still blocks its old rect")
 	}
 }

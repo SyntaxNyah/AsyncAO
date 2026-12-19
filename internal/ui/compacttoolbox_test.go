@@ -41,9 +41,6 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	// must publish no fence — there is nothing parked over the theme's buttons to
 	// occlude, and the theme button underneath must stay live.
 	a.fenceCompactToolbox(w, h)
-	if c.OverlayMark() != 0 {
-		t.Fatalf("a retired (normal-play) toolbox must publish no fence, got depth %d", c.OverlayMark())
-	}
 	if a.toolboxFence.draws {
 		t.Errorf("latch must say the strip does NOT paint in normal play: %+v", a.toolboxFence)
 	}
@@ -52,28 +49,29 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	}
 
 	// Collapsed: cursor parked far away, nothing pinned → publish nothing.
-	c.ReleaseOverlays(0)
 	a.toolboxPinned = false
-	pointAt(c, 10, 10)
+	away := sdl.Rect{X: pad, Y: pad, W: strip.W, H: strip.H}
+	pointAt(c, away.X, away.Y)
 	a.fenceCompactToolbox(w, h)
-	if c.OverlayMark() != 0 {
-		t.Errorf("a collapsed toolbox must publish no fence, got depth %d — it would blank the bottom-right corner", c.OverlayMark())
+	if !c.Hovering(away) {
+		t.Error("a collapsed toolbox blocked a widget away from its strip")
 	}
 
 	// Hidden via panelToolbox: drawCompactToolbox early-returns, so must the fence.
 	a.toolboxPinned = true
 	a.hidden[panelToolbox] = true
+	pointAt(c, grip.X+grip.W/2, grip.Y+grip.H/2)
 	a.fenceCompactToolbox(w, h)
-	if c.OverlayMark() != 0 {
-		t.Errorf("a hidden toolbox must publish no fence, got depth %d", c.OverlayMark())
+	if !c.Hovering(themeBtn) {
+		t.Error("a hidden toolbox blocked the theme button beneath its strip")
 	}
 	// A layout editor owns the pointer through its window layer and the toolbox draws
 	// post-courtroom there, so the in-pass fence must stand down.
 	delete(a.hidden, panelToolbox)
 	a.classicEdit = true
 	a.fenceCompactToolbox(w, h)
-	if c.OverlayMark() != 0 {
-		t.Errorf("no in-pass fence while a layout editor is armed, got depth %d", c.OverlayMark())
+	if !c.Hovering(themeBtn) {
+		t.Error("the in-pass toolbox layer did not stand down for a layout editor")
 	}
 	if a.toolboxFence.set {
 		t.Error("with an editor armed the POST-courtroom site owns the draw — the in-pass latch must stay unset")
@@ -114,10 +112,11 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 		if !a.courtroomModalUp() {
 			t.Fatalf("modal %d: the predicate must see the flag it was built from", i)
 		}
+		strip := a.compactToolboxStripRect(w, h)
+		pointAt(a.ctx, strip.X+strip.W/2, strip.Y+strip.H/2)
 		a.fenceCompactToolbox(w, h)
-		if a.ctx.OverlayMark() != 0 {
-			t.Errorf("modal %d: the pass returns before the toolbox draws, so it must publish no fence (depth %d)",
-				i, a.ctx.OverlayMark())
+		if !a.ctx.Hovering(strip) {
+			t.Errorf("modal %d: the toolbox published a layer for pixels it did not paint", i)
 		}
 		if a.toolboxFence.draws {
 			t.Errorf("modal %d: the latch must record that the toolbox does NOT paint this frame", i)

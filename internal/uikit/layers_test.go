@@ -46,6 +46,10 @@ func layerTestClick(x, y int32) []sdl.Event {
 	return []sdl.Event{layerTestDown(x, y), layerTestUp(x, y)}
 }
 
+func layerTestEscape() sdl.Event {
+	return &sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_ESCAPE}}
+}
+
 func TestLayerBlocksWidgetBeneath(t *testing.T) {
 	c := &Ctx{}
 	r := layerTestRect()
@@ -366,6 +370,51 @@ func TestLayerOrderPopoverModalFloatingBase(t *testing.T) {
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
 	if clicked[layerBase] || clicked[LayerFloating] || clicked[LayerModal] || !clicked[LayerPopover] {
 		t.Fatalf("layer order is popover > modal > floating > base: %v", clicked)
+	}
+}
+
+func TestEscapeClosesTopLayerOnly(t *testing.T) {
+	c := &Ctx{}
+	r := layerTestRect()
+	firstID, secondID, plainID := ID("esc-first"), ID("esc-second"), ID("esc-plain")
+	firstOpen, secondOpen, plainOpen := true, true, true
+	draw := func() {
+		if firstOpen {
+			c.PushLayer(LayerFloating, firstID, r)
+			if c.EscFor(firstID) {
+				firstOpen = false
+			}
+			c.PopLayer()
+		}
+		if secondOpen {
+			c.PushLayer(LayerFloating, secondID, r)
+			if c.EscFor(secondID) {
+				secondOpen = false
+			}
+			c.PopLayer()
+		}
+		if plainOpen {
+			c.PushLayer(LayerPopover, plainID, r)
+			c.PopLayer()
+		}
+	}
+	layerTestFrame(c, draw)
+	if c.EscGoesToLayer() {
+		t.Fatal("Escape goes to a layer before any Escape was pressed")
+	}
+	layerTestFrame(c, draw, layerTestEscape())
+	if !firstOpen || secondOpen || !plainOpen {
+		t.Fatalf("first Escape closed first=%v second=%v plain=%v, want only second", firstOpen, secondOpen, plainOpen)
+	}
+	layerTestFrame(c, draw, layerTestEscape())
+	if firstOpen || secondOpen || !plainOpen {
+		t.Fatalf("second Escape closed first=%v second=%v plain=%v, want only first", firstOpen, secondOpen, plainOpen)
+	}
+	plainOpen = false
+	layerTestFrame(c, draw)
+	layerTestFrame(c, draw, layerTestEscape())
+	if c.EscGoesToLayer() {
+		t.Fatal("Escape goes to a layer when none called EscFor in the last pass")
 	}
 }
 

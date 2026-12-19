@@ -345,8 +345,13 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		return
 	}
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, id.With("layer"), sdl.Rect{W: w, H: h})
+	layerID := id.With("layer")
+	c.PushLayer(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(layerID) {
+		s.open = false
+		return
+	}
 
 	// A result for a dir other than s.dir is superseded: clear loading but keep the current listing.
 	select {

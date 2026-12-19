@@ -167,32 +167,15 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 				t.Error("the courtroom pass never painted the server-tab strip, and App.Frame's site has stood down for the editor: the strip is simply gone")
 			}
 
-			// Esc, route 1: closeTopOverlay. The app-level handler runs this BEFORE any
-			// draw, so it is the route that has to answer even on a frame where the
-			// editor's own draw does not run at all.
-			if !a.closeTopOverlay() {
-				t.Fatal("Esc had nowhere to go: closeTopOverlay does not answer for an armed editor, so the key falls through to the courtroom's leave-the-server confirm")
-			}
+			driveDrawEscape(a.ctx, func() { a.drawCourtroom(w, h) })
 			if a.layoutEdit {
-				t.Error("closeTopOverlay did not exit the editor")
+				t.Error("Escape did not exit the editor")
 			}
-			a.ctx.BeginDraw()
 			a.ctx.BeginDraw()
 			if a.ctx.ModalOpen() {
 				t.Error("the editor's layer outlived it and still blocks the pointer")
 			}
-
-			// Esc, route 2: the editor's own draw-time handler, which the modal return
-			// used to delete from the frame. Belt and braces — either one alone gets the
-			// user out.
-			a.layoutEdit = true
-			tc.open(a)
-			keyDown(a.ctx, sdl.K_ESCAPE, 0)
-			drawCourtroomTestFrame(a, w, h)
-			a.ctx.TakeEsc()
-			if a.layoutEdit {
-				t.Error("the editor's own Esc handler never fired: its draw is still being skipped")
-			}
+			a.ctx.FinishFrame()
 		})
 	}
 }
@@ -264,15 +247,6 @@ func TestTabStripPaintSiteIsLatchedOncePerFrame(t *testing.T) {
 		{
 			name:       "steady frame",
 			beforePass: func(a *App) { a.layoutEdit = true },
-			wantInPass: true,
-		},
-		{
-			name: "dismiss frame (Esc inside the pass)",
-			beforePass: func(a *App) {
-				a.layoutEdit = true
-				keyDown(a.ctx, sdl.K_ESCAPE, 0)
-			},
-			afterPass:  func(a *App) { a.ctx.TakeEsc() },
 			wantInPass: true,
 		},
 		{

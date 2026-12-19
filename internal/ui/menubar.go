@@ -5,17 +5,12 @@ package ui
 //
 // menuBarFrame must run above the screen dispatch; drawMenuBar runs after the screens because the kit is single-pass
 // and the last paint is on top.
-// Registry order is paint order, and the compact toolbox's owner-suspend ignores rects published at or after its mark
-// (overlayfence.go). A pane published late would be suspended with the toolbox strip, and the toolbox would hit-test
-// straight through it.
 // A layout editor owns the top band, so the strip stands down (menuBarPaints); that is re-decided after menuBarInput
 // and settled at the paint site by menuBarPaintsNow. menuBarHeight follows none of it.
 //
-// While a pane is open the bar holds the modal and must release it the frame it closes: an unreleased modal freezes
-// the whole UI.
-// The bar suspends its own modal and overlay fence for Pressable input. Raw PointIn remains for hover-to-switch and
-// right-click. An unclaimed press outside the strip and panes closes the menu and is swallowed.
-// Escape closes through closeTopOverlay; a popup that skips it lets Esc leave the screen and reappears on return.
+// Panels retire their layers when closed. Raw PointIn remains for hover-to-switch and right-click.
+// An unclaimed press outside the strip and panes closes the menu and is swallowed.
+// Escape closes through the pane's popover layer.
 //
 // Colours come from ActiveColors (the user's chrome preset), not the Col* globals an AO2 theme overwrites, so the
 // bar stays readable over any background.
@@ -413,14 +408,14 @@ type menuBarLatch struct {
 	// open indexes menuBarMenus (-1 closed); subRow indexes that menu's items (-1 none).
 	open   int
 	subRow int
-	// mark is the overlay registry depth from just before our own publications.
-	mark int
 }
 
 // newMenuBarLatch is the only way to build one: the zero value's open/subRow would read as menu 0 / row 0 open.
-func newMenuBarLatch(mark int) menuBarLatch {
-	return menuBarLatch{open: -1, subRow: -1, mark: mark}
+func newMenuBarLatch() menuBarLatch {
+	return menuBarLatch{open: -1, subRow: -1}
 }
+
+var menuBarStripLayerID = uikit.ID("App.menuBar/strip")
 
 // menuBarShows reports whether the strip reserves its band at all: false for full-window modes, and when the user hid
 // it, in which case they want the pixels back.
@@ -469,11 +464,16 @@ func (a *App) menuBarHeight() int32 {
 func (a *App) menuBarOpen() bool { return menuBarIndexOf(a.menuOpen) >= 0 }
 
 // closeMenuBar shuts the pane and any submenu.
-func (a *App) closeMenuBar() { a.menuOpen, a.menuSub = "", "" }
+func (a *App) closeMenuBar() {
+	a.ctx.RetireLayer(a.menuPaneLayer)
+	a.ctx.RetireLayer(a.menuSubLayer)
+	a.menuPaneLayer, a.menuSubLayer = uikit.NoWidget, uikit.NoWidget
+	a.menuOpen, a.menuSub = "", ""
+}
 
 // menuBarSuppressed reports when a full-window modal makes the strip inert though it paints.
 func (a *App) menuBarSuppressed() bool {
-	return a.appModalOpen() || a.ctx.ModalOpen()
+	return a.ctx.ModalOpen()
 }
 
 // menuBarIndexOf maps a stored menu title to its index, or -1. Stored by title so the &App{} zero value is closed and
@@ -651,11 +651,10 @@ func (a *App) menuSubRect(pane sdl.Rect, items []menuItem, idx int, w, h int32) 
 // menuBarFrame resolves the bar for this frame. It must be called above the screen dispatch; see the top of this file.
 func (a *App) menuBarFrame(w, h int32) {
 	c := a.ctx
-	a.menuBar = newMenuBarLatch(c.OverlayMark())
-	// menuBarPaints, not menuBarShows: a layout editor owns the band's pixels and input, so the bar stands down whole
-	// while its height stays reserved.
+	a.menuBar = newMenuBarLatch()
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
+		c.RetireLayer(menuBarStripLayerID)
 		a.menuBarStandDown(w)
 		return
 	}
@@ -663,44 +662,43 @@ func (a *App) menuBarFrame(w, h int32) {
 	a.menuBar.inert = a.menuBarSuppressed()
 	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
 	if a.menuBar.inert {
-		a.closeMenuBar() // a full-window modal owns input
+		a.closeMenuBar()
 	}
-	// Publishing follows the pixels, input follows ownership. A fenced pointer means a later overlay owns the pointer, and a
-	// rect left in the registry would blank its widgets, so publish nothing. Otherwise the strip is painted over the
-	// band, so screens must not hit-test under it.
 	a.menuBar.live = !c.ModalOpen()
-	if a.menuBar.live {
-		c.AddOverlay(a.menuBar.strip)
-	}
 	if a.menuBar.live && !a.menuBar.inert {
 		a.menuBarInput(w, h)
 	}
-	// menuBarInput may have just armed a layout editor, leaving the decision above stale, so re-decide and drop what
-	// was published.
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
-		c.ReleaseOverlays(a.menuBar.mark) // a strip that paints nothing fences nothing
-		a.menuBar = newMenuBarLatch(a.menuBar.mark)
+		c.RetireLayer(menuBarStripLayerID)
+		a.menuBar = newMenuBarLatch()
 		a.menuBarStandDown(w)
 		return
 	}
-	// Resolve the open pane after the input, which may have opened or closed one, so the published rect is the one
-	// painted.
+	if a.menuBar.live {
+		c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+		c.PopLayer()
+	}
 	if mi := menuBarIndexOf(a.menuOpen); mi >= 0 {
 		items := menuBarMenus[mi].items
 		a.menuBar.open = mi
 		a.menuBar.pane = a.menuPaneRect(mi, w, h)
+		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[mi].title)
+		a.menuPaneLayer, a.menuSubLayer = menuID.With("pane"), uikit.NoWidget
 		if a.menuBar.live {
-			c.AddOverlay(a.menuBar.pane)
+			c.PushLayer(uikit.LayerPopover, a.menuPaneLayer, a.menuBar.pane)
+			c.PopLayer()
 		}
 		if si := menuItemIndexOf(items, a.menuSub); si >= 0 && items[si].kind == menuItemSubmenu {
 			a.menuBar.subRow = si
 			a.menuBar.sub = a.menuSubRect(a.menuBar.pane, items, si, w, h)
+			a.menuSubLayer = menuID.With("submenu").With(items[si].label)
 			if a.menuBar.live {
-				c.AddOverlay(a.menuBar.sub)
+				c.PushLayer(uikit.LayerPopover, a.menuSubLayer, a.menuBar.sub)
+				c.PopLayer()
 			}
 		} else {
-			a.menuSub = "" // a stale label (the model changed under us) is not a submenu
+			a.menuSub = ""
 		}
 	}
 }
@@ -718,11 +716,22 @@ func (a *App) menuBarStandDown(w int32) {
 // menuBarInput resolves the bar's own interaction. Raw hit tests remain for hover-to-switch and right-click.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
-	owner := c.PushOverlayOwner(a.menuBar.mark)
-	defer c.PopOverlayOwner(owner)
+	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	defer c.PopLayer()
 	mx, my := c.Mouse()
 	title := a.menuBarTitleAt(mx, my)
 	open := menuBarIndexOf(a.menuOpen)
+	if open >= 0 {
+		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
+		paneID := menuID.With("pane")
+		c.PushLayer(uikit.LayerPopover, paneID, a.menuPaneRect(open, w, h))
+		if c.EscFor(paneID) {
+			a.closeMenuBar()
+			c.PopLayer()
+			return
+		}
+		c.PopLayer()
+	}
 
 	titleClicked := -1
 	for i := range menuBarMenus {
@@ -774,7 +783,8 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 
 	// The child paints above its parent, so its rows and background ask for the press first.
-	c.PushLayer(uikit.LayerPopover, menuID.With("pane"), pane)
+	paneID := menuID.With("pane")
+	c.PushLayer(uikit.LayerPopover, paneID, pane)
 	subClicked := -1
 	if sub >= 0 {
 		subID := menuID.With("submenu").With(items[sub].label)
@@ -876,6 +886,8 @@ func (a *App) drawMenuBar(w, _ int32) {
 		return
 	}
 	c := a.ctx
+	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	defer c.PopLayer()
 	col := menuBarColors()
 	c.Fill(a.menuBar.strip, col.bg)
 	c.Fill(sdl.Rect{X: 0, Y: menuBarH - menuBarHairlineH, W: w, H: menuBarHairlineH}, col.hi)

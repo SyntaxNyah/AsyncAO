@@ -433,6 +433,10 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	}
 	c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), box)
 	defer c.PopLayer()
+	if p.previewIsPinned() && !a.previewIsOut() && c.EscFor(uikit.ID(previewLayerName)) {
+		p.closeSpritePreview()
+		return
+	}
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
 	if c.Pressable(previewPopupButtonID.With("b"), detachB, uikit.PressOpts{}).Clicked {

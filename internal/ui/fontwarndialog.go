@@ -60,8 +60,13 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 	if !a.fontWarnDlg.open {
 		return
 	}
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawFontWarnDialog/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawFontWarnDialog/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.fontWarnDlg = fontWarnDialog{}
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	m := sdl.Rect{X: (w - fontWarnW) / 2, Y: (h - fontWarnH) / 2, W: fontWarnW, H: fontWarnH}
 	c.Fill(m, uikit.ColPanel)

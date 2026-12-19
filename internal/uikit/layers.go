@@ -17,10 +17,12 @@ const layerCap = 64
 
 // layerEntry is one layer rectangle published during a draw pass.
 type layerEntry struct {
-	kind  Layer
-	id    WidgetID
-	rect  sdl.Rect
-	fresh bool
+	kind   Layer
+	id     WidgetID
+	rect   sdl.Rect
+	fresh  bool
+	esc    bool
+	closed bool
 }
 
 // PushLayer makes what follows belong to id's layer covering r.
@@ -68,7 +70,7 @@ func (c *Ctx) currentLayer() layerEntry {
 // layerDrawn reports whether the same layer was in last pass's list.
 func (c *Ctx) layerDrawn(want layerEntry) bool {
 	for _, e := range c.drawnLayerSeq {
-		if e.kind == want.kind && e.id == want.id {
+		if !e.closed && e.kind == want.kind && e.id == want.id {
 			return true
 		}
 	}
@@ -85,10 +87,12 @@ type layerIterator struct {
 func (c *Ctx) layers() layerIterator { return layerIterator{c: c} }
 
 func (it *layerIterator) next() (layerEntry, bool) {
-	if it.index < len(it.c.drawnLayerSeq) {
+	for it.index < len(it.c.drawnLayerSeq) {
 		e := it.c.drawnLayerSeq[it.index]
 		it.index++
-		return e, true
+		if !e.closed {
+			return e, true
+		}
 	}
 	if !it.current {
 		it.current, it.index = true, 0
@@ -96,7 +100,7 @@ func (it *layerIterator) next() (layerEntry, bool) {
 	for it.index < len(it.c.layerSeq) {
 		e := it.c.layerSeq[it.index]
 		it.index++
-		if e.fresh {
+		if e.fresh && !e.closed {
 			return e, true
 		}
 	}
@@ -196,6 +200,20 @@ func (c *Ctx) ModalOpen() bool {
 	}
 }
 
+// PopoverOpen reports whether a popover layer is open in the last or current draw pass.
+func (c *Ctx) PopoverOpen() bool {
+	it := c.layers()
+	for {
+		e, ok := it.next()
+		if !ok {
+			return false
+		}
+		if e.kind == LayerPopover {
+			return true
+		}
+	}
+}
+
 // ModalOrPopoverUnderPointer reports whether a modal or popover layer covers the real pointer.
 func (c *Ctx) ModalOrPopoverUnderPointer() bool {
 	it := c.layers()
@@ -208,4 +226,69 @@ func (c *Ctx) ModalOrPopoverUnderPointer() bool {
 			return true
 		}
 	}
+}
+
+// escLayer returns the topmost layer that asked for Escape in the last pass.
+func (c *Ctx) escLayer() (layerEntry, bool) {
+	top, found := layerEntry{}, false
+	for _, e := range c.drawnLayerSeq {
+		if e.esc && !e.closed && (!found || e.kind >= top.kind) {
+			top, found = e, true
+		}
+	}
+	return top, found
+}
+
+// RetireLayer stops id from blocking input in the current and next pass.
+func (c *Ctx) RetireLayer(id WidgetID) {
+	for i := range c.drawnLayerSeq {
+		if c.drawnLayerSeq[i].id == id {
+			c.drawnLayerSeq[i].closed = true
+		}
+	}
+	for i := range c.layerSeq {
+		if c.layerSeq[i].id == id {
+			c.layerSeq[i].closed = true
+		}
+	}
+	for i := 0; i < c.layerStackN; i++ {
+		if c.layerStack[i].id == id {
+			c.layerStack[i].closed = true
+		}
+	}
+}
+
+// EscFor reports and takes Escape when id is the topmost layer that called EscFor in the last pass.
+func (c *Ctx) EscFor(id WidgetID) bool {
+	if c.layerStackN == 0 {
+		return false
+	}
+	cur := &c.layerStack[c.layerStackN-1]
+	if cur.id != id || cur.closed {
+		return false
+	}
+	cur.esc = true
+	for i := len(c.layerSeq) - 1; i >= 0; i-- {
+		e := &c.layerSeq[i]
+		if e.kind == cur.kind && e.id == cur.id && !e.closed {
+			e.esc = true
+			break
+		}
+	}
+	top, ok := c.escLayer()
+	if !c.escPressed || !ok || top.kind != cur.kind || top.id != cur.id {
+		return false
+	}
+	c.escPressed = false
+	c.RetireLayer(id)
+	return true
+}
+
+// EscGoesToLayer reports that Escape was pressed and a layer called EscFor in the last pass.
+func (c *Ctx) EscGoesToLayer() bool {
+	if !c.escPressed {
+		return false
+	}
+	_, ok := c.escLayer()
+	return ok
 }

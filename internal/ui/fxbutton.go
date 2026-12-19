@@ -151,10 +151,6 @@ func (a *App) fxPickerRect(w, h int32) sdl.Rect {
 // drawFxPicker is a non-blocking floating list; Esc or clicking the FX button closes it.
 func (a *App) drawFxPicker(w, h int32) {
 	c := a.ctx
-	if c.Esc() {
-		a.activeScreen().showFxPicker = false
-		return
-	}
 	r := a.fxPickerRect(w, h)
 	c.Fill(r, uikit.ColPanel)
 	c.Border(r, uikit.ColAccent)

@@ -178,6 +178,13 @@ func (a *App) drawJukeboxPanel(w, h int32) {
 	// Clear of the app-chrome band: the menu bar and tab strip paint after the screens and would cover the panel's top.
 	chromeH := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: chromeH + pad*3, W: w - pad*6, H: h - chromeH - pad*6}
+	id := uikit.ID("App.drawJukeboxPanel/layer")
+	c.PushLayer(uikit.LayerFloating, id, panel)
+	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.closeJukebox()
+		return
+	}
 	c.Fill(panel, uikit.ColPanel)
 	c.Border(panel, uikit.ColAccent)
 	c.Heading(panel.X+pad, panel.Y+8, "Jukebox", uikit.ColText)
@@ -527,10 +534,6 @@ func (a *App) pollJukeBind() {
 		return
 	}
 	c := a.ctx
-	if c.Esc() {
-		a.jukeBindFor = ""
-		return
-	}
 	if c.Key() == 0 {
 		return
 	}

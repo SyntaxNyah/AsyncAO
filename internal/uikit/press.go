@@ -114,15 +114,10 @@ func (c *Ctx) TakePressOutside(r sdl.Rect) bool {
 	return true
 }
 
-// hitAt is Hovering for any point: it honors clip, overlay and layer blocks.
+// hitAt is Hovering for any point: it honors clip and layer blocks.
 func (c *Ctx) hitAt(x, y int32, r sdl.Rect) bool {
 	// A clipped widget only exists inside its clip; without this a half-culled list row hit-tests below its panel.
 	if c.clipOn && !PointIn(x, y, c.clipRect) {
-		return false
-	}
-	// A later-drawn overlay owns its pixels, and so the input there. Raw PointIn() sites still see through unless they
-	// call c.UnderOverlay. The occluder hit-tests from inside PushOverlayOwner.
-	if c.UnderOverlay(x, y) {
 		return false
 	}
 	if !c.layerHit(x, y) {

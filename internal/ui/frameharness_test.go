@@ -131,13 +131,8 @@ const macroBindIdle = -1
 // order: Ctx.BeginFrame, then App.Frame.
 //
 // BOTH HALVES, and the order is load-bearing rather than tidy. cmd/asyncao's loop
-// calls BeginFrame before it polls events, and BeginFrame is what clears the
-// per-frame input snapshot AND ZEROES THE OVERLAY FENCE REGISTRY — "a pass that
-// returns early still starts the next frame with a clear registry" (overlayfence.go).
-// A harness that called App.Frame alone would accumulate every frame's fences
-// forever, so from frame two onward the menu bar's own strip fence would cover the
-// band's three chips and every one of them would hit-test dead. That is not a
-// property of the client; it is a property of half a loop.
+// calls BeginFrame before it polls events; BeginDraw then rebuilds the layer list.
+// A harness that called App.Frame alone would not advance either input or layers.
 //
 // It is the only way a gate advances the harness, and that is the point: a gate that
 // reached for drawCourtroom instead would be back to testing the function and not the
@@ -181,6 +176,27 @@ func driveEnter(a *App) {
 	a.ctx.BeginFrame(frameHarnessDt)
 	keyDown(a.ctx, sdl.K_RETURN, 0)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+}
+
+// driveEscape runs one real frame carrying Escape.
+func driveEscape(a *App) {
+	a.ctx.BeginFrame(frameHarnessDt)
+	keyDown(a.ctx, sdl.K_ESCAPE, 0)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+}
+
+// driveDrawEscape primes a draw pass, then sends Escape through the next one.
+func driveDrawEscape(c *uikit.Ctx, draw func()) {
+	const passes = 2
+	for i := 0; i < passes; i++ {
+		c.BeginFrame(frameHarnessDt)
+		if i == 1 {
+			keyDown(c, sdl.K_ESCAPE, 0)
+		}
+		c.BeginDraw()
+		draw()
+		c.FinishFrame()
+	}
 }
 
 // driveUntilThemeApplied kicks a theme apply and drives REAL FRAMES until

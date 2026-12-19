@@ -29,11 +29,6 @@ func (a *App) consumeHotkeyCapture() {
 	if a.hkCapture == "" {
 		return
 	}
-	if c.Esc() { // the kit reports Escape apart from the other keys
-		a.hkCapture = ""
-		c.TakeEsc()
-		return
-	}
 	if c.Key() == 0 {
 		return
 	}

@@ -210,6 +210,13 @@ func (a *App) drawBgPanel(w, h int32) {
 	// Kept clear of the app-chrome band (chrometop.go), which paints after the screens.
 	top := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: top + pad*3, W: w - pad*6, H: h - top - pad*6}
+	id := uikit.ID("App.drawBgPanel/layer")
+	c.PushLayer(uikit.LayerFloating, id, panel)
+	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.activeScreen().bgPick.show = false
+		return
+	}
 	c.Fill(panel, uikit.ColPanel)
 	c.Border(panel, uikit.ColAccent)
 	c.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", uikit.ColText)

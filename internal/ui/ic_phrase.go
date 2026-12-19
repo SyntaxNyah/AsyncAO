@@ -50,10 +50,6 @@ func (a *App) pollICPhraseBind() {
 		return
 	}
 	c := a.ctx
-	if c.Esc() {
-		a.icPhraseBindFor = ""
-		return
-	}
 	if c.Key() == 0 {
 		return
 	}

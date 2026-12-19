@@ -93,6 +93,8 @@ func (a *App) drawGroupInviteToast(w, h int32) {
 	c := a.ctx
 	inv := a.activeScreen().pendingInvites[len(a.activeScreen().pendingInvites)-1]
 	r := a.inviteToastRect(w)
+	c.PushLayer(uikit.LayerFloating, floatID{layer: floatInvite}.widgetID(), r)
+	defer c.PopLayer()
 	bw, bh := r.W, r.H
 	c.Fill(r, uikit.ColPanel)
 	c.Border(r, uikit.ColAccent)

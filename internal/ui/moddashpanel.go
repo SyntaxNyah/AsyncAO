@@ -440,10 +440,6 @@ func (a *App) modDashRect(w, h int32) sdl.Rect {
 
 func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.Esc() {
-		a.activeScreen().showModDash = false
-		return
-	}
 	wasActive := a.modWin.dragging || a.modWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.modDashRect(w, h)                        // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
@@ -822,10 +818,6 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 			a.activeScreen().banBoxIPID = ip
 		}
 	}
-	if c.Esc() {
-		a.activeScreen().banBoxKind = 0
-		return
-	}
 	isBan := a.activeScreen().banBoxKind == 1
 	_, minH := banBoxDims(a.activeScreen().banBoxKind)
 	wasActive := a.banWin.dragging || a.banWin.resizing // detect the drag/resize-end frame for slot persistence
@@ -932,10 +924,6 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 // per ready target.
 func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.Esc() {
-		a.activeScreen().banBoxKind = 0
-		return
-	}
 	isBan := a.activeScreen().banBoxKind == 3
 	_, minH := banBoxDims(a.activeScreen().banBoxKind)
 	wasActive := a.banWin.dragging || a.banWin.resizing // detect the drag/resize-end frame for slot persistence

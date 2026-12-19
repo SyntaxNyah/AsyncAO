@@ -289,8 +289,20 @@ func (a *App) wardField(id uikit.WidgetID, r sdl.Rect, value, placeholder string
 // drawWardrobePanel draws the whole Wardrobe, as a window over the courtroom or as the character select screen.
 func (a *App) drawWardrobePanel(w, h int32) {
 	c := a.ctx
-	mx, my := c.Mouse()
 	ward := &a.ward
+	chromeH := a.topChromeH()
+	panel := sdl.Rect{Y: chromeH, W: w, H: h - chromeH}
+	layerID := uikit.ID("App.drawWardrobePanel/layer")
+	closable := ward.show || a.wardrobeInnerOpen()
+	if closable {
+		c.PushLayer(uikit.LayerFloating, layerID, panel)
+		defer c.PopLayer()
+		if c.EscFor(layerID) {
+			a.closeWardrobeTop()
+			return
+		}
+	}
+	mx, my := c.Mouse()
 	defer c.PopPanelFont(c.PushPanelFont(a.elemChromeFont(uikit.ElemWardrobe, uikit.DefaultScalePct)))
 	ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
 	ward.padPx = int32(a.d.Prefs.Load().WardrobePadPx)
@@ -311,19 +323,14 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	}
 	a.refreshWardrobeView()
 	a.updateWardrobeDrag()
-	chromeH := a.topChromeH()
-	panel := sdl.Rect{Y: chromeH, W: w, H: h - chromeH}
 	c.Fill(panel, wcPanel)
-	// A dialog or menu on top takes the pointer from everything under it.
 	overlay := ward.addOpen || ward.moveMenu || ward.moreMenu
-	mouse := c.Pointer()
+	overlayID := uikit.ID("App.drawWardrobePanel/overlay")
 	if overlay {
-		c.HidePointer()
+		c.PushLayer(uikit.LayerModal, overlayID, panel)
+		c.PopLayer()
 	}
 	if a.drawWardrobeBanner(panel) {
-		if overlay {
-			c.RestorePointer(mouse)
-		}
 		return
 	}
 	body := sdl.Rect{X: panel.X, Y: panel.Y + wardBannerH, W: panel.W, H: panel.H - wardBannerH}
@@ -333,7 +340,15 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	content := sdl.Rect{X: body.X + drawerW, Y: body.Y + 1, W: body.W - drawerW, H: body.H - 1}
 	a.drawWardrobeContent(content)
 	if overlay {
-		c.RestorePointer(mouse)
+		c.PushLayer(uikit.LayerModal, overlayID, panel)
+		if c.EscFor(overlayID) {
+			a.closeWardrobeLayer()
+			if !ward.show && !a.wardrobeInnerOpen() {
+				c.RetireLayer(layerID)
+			}
+			c.PopLayer()
+			return
+		}
 		switch {
 		case ward.addOpen:
 			a.drawWardrobeAdd(panel)
@@ -342,6 +357,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		default:
 			a.drawWardrobeMoveMenu(content)
 		}
+		c.PopLayer()
 	}
 	a.finishWardrobeDrag()
 	if ward.dragging && ward.dragID != "" {
@@ -800,7 +816,7 @@ func (a *App) wardNameField(id uikit.WidgetID, r sdl.Rect, text *string, exceptI
 	}
 	okHit := a.wardButton(id.With("ok"), sdl.Rect{X: r.X, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, okLabel, look)
 	cancelHit := a.wardButton(id.With("cancel"), sdl.Rect{X: r.X + half + wardRowGap*2, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, "Cancel", wbGhost)
-	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit || (c.Esc() && c.Focused() == id)
+	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit
 }
 
 // drawWardrobeRename replaces a row with its name field while renaming.
@@ -1733,7 +1749,7 @@ func (a *App) drawWardrobeNickname(it wardrobe.Item, r sdl.Rect) {
 	case it.HasNickname && a.wardButton(uikit.ID("App.drawWardrobeNickname/wardButton/Clear"), clearR, "Clear", wbGhost):
 		ward.store.SetNickname(it.Char, "")
 		ward.nickOpen = false
-	case a.wardButton(uikit.ID("App.drawWardrobeNickname/wardButton/Cancel"), cancelR, "Cancel", wbNormal) || (c.Esc() && c.Focused() == uikit.ID("wardnick")):
+	case a.wardButton(uikit.ID("App.drawWardrobeNickname/wardButton/Cancel"), cancelR, "Cancel", wbNormal):
 		ward.nickOpen = false
 	}
 }

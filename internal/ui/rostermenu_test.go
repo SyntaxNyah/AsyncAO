@@ -146,13 +146,12 @@ func TestRosterMenuOutsidePressDoesNotClickThrough(t *testing.T) {
 	}
 }
 
-// TestRosterMenuEscCloses pins Esc's closeTopOverlay rung for the menu.
+// TestRosterMenuEscCloses proves the menu's popover consumes Escape.
 func TestRosterMenuEscCloses(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
+	a.ctx = drawnCtx(t, nil)
 	a.activeScreen().rosterMenuOpen = true
-	if !a.closeTopOverlay() {
-		t.Fatal("closeTopOverlay must claim the open roster menu")
-	}
+	driveDrawEscape(a.ctx, func() { a.drawRosterMenu(frameHarnessW, frameHarnessH) })
 	if a.activeScreen().rosterMenuOpen {
 		t.Fatal("Esc must close the roster menu")
 	}

@@ -36,10 +36,6 @@ func (a *App) pollShownameBind() {
 		return
 	}
 	c := a.ctx
-	if c.Esc() {
-		a.shownameBindFor = ""
-		return
-	}
 	if c.Key() == 0 {
 		return
 	}

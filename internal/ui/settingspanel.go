@@ -112,7 +112,7 @@ func settingSectionColor(s *settingSection) sdl.Color {
 // drawServerSettings draws the whole window.
 func (a *App) drawServerSettings(w, h int32) {
 	c := a.ctx
-	if c.Esc() {
+	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget {
 		a.leaveServerSettings()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
@@ -145,8 +145,6 @@ func toolRects(w, h int32) (drawer, form, bar sdl.Rect) {
 func (a *App) leaveServerSettings() {
 	c := a.ctx
 	switch {
-	case c.OpenDropdown() != uikit.NoWidget:
-		c.CloseDropdown()
 	case c.Focused() != uikit.NoWidget:
 		c.Blur()
 	case a.activeScreen().srvSettings.search != "":

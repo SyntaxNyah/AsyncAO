@@ -72,9 +72,8 @@ func TestTabRenameEscClosesModal(t *testing.T) {
 	a.tabs = []*courtTab{{state: &sessionState{serverName: "Srv"}}}
 	a.activeTab = 0
 	a.openTabRename(0)
-	if !a.closeTopOverlay() {
-		t.Fatal("Esc must close the rename modal")
-	}
+	a.ctx = drawnCtx(t, nil)
+	driveDrawEscape(a.ctx, func() { a.drawTabRename(frameHarnessW, frameHarnessH) })
 	if a.tabRename != nil || a.ctx.Focused() == tabRenameFieldID {
 		t.Error("Esc must clear the rename modal and its focus")
 	}

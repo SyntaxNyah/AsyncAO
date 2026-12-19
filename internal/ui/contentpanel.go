@@ -1,7 +1,7 @@
 package ui
 
 // The Studio "Check demo content" / "Package this RP" modal over the content engine (contentjob.go).
-// Esc must route through closeTopOverlay, or a popup that blocks input silently reappears on the next Settings open.
+// Escape closes through the panel's own layer.
 // The draw is allocation-free: rows and summaries are cached until the report or filter changes.
 
 import (
@@ -416,8 +416,13 @@ func (a *App) drawContentPanel(w, h int32) {
 		return
 	}
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawContentPanel/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawContentPanel/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.closeContentPanel()
+		return
+	}
 
 	// Keep the last non-nil report: tickContentPackage nils a.content when packaging finishes.
 	if r := a.ContentJobReport(); r != nil {

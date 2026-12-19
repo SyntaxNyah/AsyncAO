@@ -151,6 +151,10 @@ func (a *App) drawRosterMenu(w, h int32) {
 	panel := a.rosterMenuRect(w, h)
 	c.PushLayer(uikit.LayerPopover, rosterMenuInputID, panel)
 	defer c.PopLayer()
+	if c.EscFor(rosterMenuInputID) {
+		a.activeScreen().rosterMenuOpen = false
+		return
+	}
 	c.Fill(panel, uikit.ColBackground)
 	c.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4

@@ -65,14 +65,6 @@ func (a *App) drawCourtroom(w, h int32) {
 	// set. Both are memoized, so this stays alloc-free.
 	a.ensureClassicOv()
 	a.reconstructTornWidgets(w, h)
-	// The always-on-top kinds (pieces, palette, invite, hotkey sheet) still fence by hiding the pointer until U5c.
-	if a.mouseOwner.layer >= floatPieces {
-		defer c.RestorePointer(c.HidePointer())
-	}
-	// Rects published during this pass release when it returns, because the post-courtroom overlays paint above the
-	// toolbox and must not inherit them. A mark, not a clear, lets the menu bar outlive this pass.
-	fenceMark := c.OverlayMark()
-	defer c.ReleaseOverlays(fenceMark)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic toolbox, which draws
 	// post-court in app.go.
@@ -431,8 +423,13 @@ func (a *App) requestDisconnect() {
 // drawDisconnectConfirm paints the confirm modal, top-level so it works from any Disconnect button.
 func (a *App) drawDisconnectConfirm(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawDisconnectConfirm/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawDisconnectConfirm/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.activeScreen().confirmDisconnect = false
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -478,8 +475,13 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	if t == nil {
 		return // defensive: the outer guard only draws this while pending
 	}
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawCloseTabConfirm/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawCloseTabConfirm/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.pendingCloseTab = nil
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -529,8 +531,13 @@ func (a *App) drawTabRename(w, h int32) {
 	if t == nil {
 		return
 	}
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawTabRename/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawTabRename/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.closeTabRename()
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 158
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -570,8 +577,13 @@ func (a *App) doQuit() {
 // drawQuitConfirm is the "Quit AsyncAO?" modal, drawn top-level.
 func (a *App) drawQuitConfirm(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawQuitConfirm/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawQuitConfirm/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.showQuitConfirm = false
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -620,8 +632,13 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 // drawHideSpriteConfirm paints the hide modal; Yes hides the sprite for the session.
 func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawHideSpriteConfirm/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawHideSpriteConfirm/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.activeScreen().hidePrompt = ""
+		return
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}

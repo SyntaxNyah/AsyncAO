@@ -202,7 +202,7 @@ func (a *App) drawTornTabsWhileEditing(w, h int32) {
 	a.updateFloatOrder()
 	if c.Pressed() && c.HasCapture(uikit.NoWidget) {
 		for _, id := range slices.Backward(a.floatZ) {
-			if id.layer == floatTornTab && c.MouseIn(a.floatRect(id, w, h)) {
+			if id.layer == floatTornTab && c.Hovering(a.floatRect(id, w, h)) {
 				a.raiseFloat(id)
 				break
 			}
@@ -257,7 +257,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	trayStrip := sdl.Rect{X: 0, Y: trayY - 4, W: w, H: 40}
 	c.Fill(trayStrip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
 	c.Label(pad, trayY-2, "Pop a tab out into its own movable panel (click again to redock):", uikit.ColTierYellow)
-	overTray := c.MouseIn(trayStrip)
+	overTray := c.Hovering(trayStrip)
 	tx := int32(pad)
 	for i := range tornTabTable {
 		t := tornTabTable[i]

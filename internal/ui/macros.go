@@ -464,10 +464,6 @@ func (a *App) pollMacroBind() {
 		return
 	}
 	c := a.ctx
-	if c.Esc() {
-		a.macroBind = -1
-		return
-	}
 	if c.Key() == 0 {
 		return
 	}

@@ -90,20 +90,21 @@ func TestPreviewLayerPublishesNothingWhenNoBox(t *testing.T) {
 	}
 }
 
-func TestPreviewWithoutBoxKeepsEarlierOverlayBlocking(t *testing.T) {
+func TestPreviewWithoutBoxKeepsEarlierLayerBlocking(t *testing.T) {
 	a := previewLayerApp(t)
 	a.previewBase = ""
 	menu := sdl.Rect{X: 0, Y: 0, W: 1280, H: 22}
 	probe := sdl.Rect{X: 100, Y: 10, W: floatProbeW, H: floatProbeH}
 	clicked := false
 	draw := func() {
-		a.ctx.AddOverlay(menu)
+		a.ctx.PushLayer(uikit.LayerFloating, uikit.ID("preview-menu-layer"), menu)
+		a.ctx.PopLayer()
 		a.handlePreviewInput(uikit.ID("preview-layer-input"))
 		clicked = a.ctx.Pressable(uikit.ID("preview-menu-under"), probe, uikit.PressOpts{}).Clicked
 	}
 	previewProbeClick(a, draw, probe.X+1, probe.Y+1)
 	if clicked {
-		t.Error("an empty preview suspended an earlier overlay")
+		t.Error("an empty preview suspended an earlier layer")
 	}
 }
 

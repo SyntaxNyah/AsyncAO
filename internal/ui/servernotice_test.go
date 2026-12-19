@@ -601,20 +601,21 @@ func TestTheNoticeBoxKeepsCourtroomHotkeysOffTheWire(t *testing.T) {
 	}
 }
 
-// TestEscClosesTheNoticeBoxFirst pins the Esc rung. The kit reports Esc on its own, not
-// as a key, and it is answered by closeTopOverlay, which is also the reason the box is
-// still dismissable from the keyboard while handleHotkeys is standing down.
+// TestEscClosesTheNoticeBoxFirst pins the notice layer's Escape action while handleHotkeys stands down.
 //
 // Priority matters: a floating panel open behind the box must survive the press that
 // closes the box, or one keystroke would tear down two layers.
 func TestEscClosesTheNoticeBoxFirst(t *testing.T) {
 	a := froomApp(t)
+	a.ctx = drawnCtx(t, nil)
 	a.activeScreen().showMessages = true
 	a.openServerNotice(serverNoticeRemoved, "The server banned you.", "S", noticeLockdownReason)
 
-	if !a.closeTopOverlay() {
-		t.Fatal("Esc did not close anything with the box up")
-	}
+	driveDrawEscape(a.ctx, func() {
+		pressed := false
+		a.drawFloat(floatID{layer: floatMessages}, frameHarnessW, frameHarnessH, &pressed)
+		a.drawServerNotice(frameHarnessW, frameHarnessH)
+	})
 	if a.serverNoticeDlg.open {
 		t.Error("Esc closed something else and left the box up")
 	}

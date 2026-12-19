@@ -258,6 +258,43 @@ func TestOpenedWindowComesToTheFront(t *testing.T) {
 	}
 }
 
+func TestPiecesAndInviteLayersBlockTheWindowBeneath(t *testing.T) {
+	const (
+		inviteGID      = 1
+		inviteOwnerUID = 2
+		inviteClickW   = 100
+	)
+	t.Run("pieces", func(t *testing.T) {
+		a, cleanup := stageFrameDrivenApp(t)
+		defer cleanup()
+		a.toolboxPinned, a.toolboxPieces = true, true
+		a.piecesWin.placed, a.piecesWin.x, a.piecesWin.y = true, pinnedX, pinnedY
+		panel := a.toolboxPiecesRect(frameHarnessW, frameHarnessH)
+		restyleAt(a, panel.X, panel.Y-extrasTitleH)
+		driveFrame(a)
+		under := sdl.Rect{X: panel.X, Y: panel.Y, W: clickStep, H: clickStep}
+		if styleAfterClicks(a, under, func() { a.toolboxPinned, a.toolboxPieces = true, true }) {
+			t.Error("a click beneath the pieces panel changed the window under it")
+		}
+	})
+	t.Run("invite", func(t *testing.T) {
+		a, cleanup := stageFrameDrivenApp(t)
+		defer cleanup()
+		r := a.inviteToastRect(frameHarnessW)
+		body := restyleAt(a, r.X, r.Y-extrasTitleH)
+		driveFrame(a)
+		a.queueGroupInvite(inviteGID, "Squad", inviteOwnerUID, "Owner")
+		under := overlap(body, r)
+		under.W = min(under.W, inviteClickW)
+		if under.W < clickStep || under.H < clickStep {
+			t.Fatalf("the invite and the window beneath do not overlap: %+v", under)
+		}
+		if styleAfterClicks(a, under, func() {}) {
+			t.Error("a click beneath the invite banner changed the window under it")
+		}
+	})
+}
+
 func TestPressBringsAWindowToTheFront(t *testing.T) {
 	a, x, y := styleOverPair(t)
 	pair := a.pairPanelRect(frameHarnessW, frameHarnessH)
@@ -290,11 +327,11 @@ func TestDialogPressDoesNotReorderTheWindows(t *testing.T) {
 
 func TestEscClosesTheFrontWindowFirst(t *testing.T) {
 	a, _, _ := styleOverPair(t)
-	a.closeTopOverlay()
+	driveEscape(a)
 	if a.activeScreen().showStyleBox || !a.activeScreen().showPair {
 		t.Errorf("after one Esc: Restyle open %v, Pair open %v; want only Pair", a.activeScreen().showStyleBox, a.activeScreen().showPair)
 	}
-	a.closeTopOverlay()
+	driveEscape(a)
 	if a.activeScreen().showPair {
 		t.Error("the second Esc left Pair open")
 	}

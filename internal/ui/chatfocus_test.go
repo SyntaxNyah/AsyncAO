@@ -78,7 +78,6 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		{"not in the courtroom", func(a *App) { a.screen = ScreenSettings }},
 		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
 		{"an Alt chord (a relocated bind namespace)", func(a *App) { holdMods(a.ctx, sdl.KMOD_ALT) }},
-		{"a modal is open", func(a *App) { a.showQuitConfirm = true }},
 		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
 		{"the layout editor owns the keyboard", func(a *App) { a.layoutEdit = true }},
 		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},
@@ -94,6 +93,15 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 				t.Errorf("%s: focus moved to %d — that keystroke was not the chat box's", tc.name, a.ctx.Focused())
 			}
 		})
+	}
+}
+
+func TestTypingClaimRefusesAModalThroughAFrame(t *testing.T) {
+	a := drawnICApp(t)
+	a.showQuitConfirm = true
+	driveTypedText(a, "h")
+	if a.ctx.Focused() == icFieldID {
+		t.Fatal("the IC field took a keystroke while a modal owned the keyboard")
 	}
 }
 

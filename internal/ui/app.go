@@ -859,9 +859,11 @@ type App struct {
 	// App-wide menu bar. menuOpen and menuSub are the title and label of the open menu and submenu: strings, so the
 	// zero App is closed and reordering the model can't change which pane is up. menuBar is computed by menuBarFrame
 	// above the screen dispatch and replayed by drawMenuBar after the screens.
-	menuOpen string
-	menuSub  string
-	menuBar  menuBarLatch
+	menuOpen      string
+	menuSub       string
+	menuBar       menuBarLatch
+	menuPaneLayer uikit.WidgetID
+	menuSubLayer  uikit.WidgetID
 	// editorBannerPainted says a layout editor's banner reached the screen this frame; reset by App.Frame,
 	// read once by drawMenuBar (noteEditorBanner explains why armed flags don't suffice).
 	editorBannerPainted bool

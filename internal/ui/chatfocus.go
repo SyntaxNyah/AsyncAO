@@ -29,7 +29,7 @@ func (a *App) claimTypingForIC() {
 	if c.Focused() != uikit.NoWidget || c.Typed() == "" || a.screen != ScreenCourtroom {
 		return
 	}
-	if c.Ctrl() || c.Alt() || a.appKeyboardCovered() {
+	if c.Ctrl() || c.Alt() || c.ModalOpen() || c.PopoverOpen() {
 		return
 	}
 	if a.capturingKey() || a.classicEdit || a.layoutEdit {

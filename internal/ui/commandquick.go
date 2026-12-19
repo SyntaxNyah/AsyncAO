@@ -120,7 +120,7 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 
 func (a *App) drawQuickCommands(w, h int32) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
-	if c.Esc() {
+	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget {
 		a.leaveQuickCommands()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
@@ -152,10 +152,8 @@ func (a *App) drawQuickCommands(w, h int32) {
 
 // leaveQuickCommands is Escape: the label first, then the open command, the search and the window.
 func (a *App) leaveQuickCommands() {
-	c, quick := a.ctx, &a.activeScreen().cmdQuick
+	quick := &a.activeScreen().cmdQuick
 	switch {
-	case c.OpenDropdown() != uikit.NoWidget:
-		c.CloseDropdown()
 	case quick.fill.naming:
 		quick.fill.naming = false
 	case quick.editing:

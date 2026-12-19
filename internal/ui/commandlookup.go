@@ -53,7 +53,7 @@ func (a *App) openCommandForm(name string, form int) {
 
 func (a *App) drawCommandLookup(w, h int32) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
-	if c.Esc() {
+	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget {
 		a.leaveCommandLookup()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
@@ -77,10 +77,8 @@ func (a *App) drawCommandLookup(w, h int32) {
 
 // leaveCommandLookup is Escape: the label first, then the search, the open command and the window.
 func (a *App) leaveCommandLookup() {
-	c, look := a.ctx, &a.activeScreen().cmdLookup
+	look := &a.activeScreen().cmdLookup
 	switch {
-	case c.OpenDropdown() != uikit.NoWidget:
-		c.CloseDropdown()
 	case look.fill.naming:
 		look.fill.naming = false
 	case look.search != "":

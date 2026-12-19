@@ -202,16 +202,13 @@ func TestReconnectFromDialogRedials(t *testing.T) {
 	}
 }
 
-// TestEscClosesDisconnectDialogToLobby pins the closeTopOverlay routing: Esc while
-// the (background-tab) dialog is up must route through Back to lobby, so it reports
-// handled AND we land on the lobby with the dialog cleared — never a frozen dead end.
+// TestEscClosesDisconnectDialogToLobby pins Escape's Back to lobby action.
 func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 	a := froomApp(t)
+	a.ctx = drawnCtx(t, nil)
 	a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 
-	if !a.closeTopOverlay() {
-		t.Fatal("Esc must be handled by closeTopOverlay while the dialog is up")
-	}
+	driveDrawEscape(a.ctx, func() { a.drawDisconnectDialog(frameHarnessW, frameHarnessH) })
 	if a.activeScreen().disconnectDlg.open {
 		t.Error("Esc must clear the dialog")
 	}
@@ -223,12 +220,15 @@ func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 func TestDialogCloseAlwaysReleasesLayer(t *testing.T) {
 	closers := map[string]func(a *App){
 		"back to lobby": (*App).closeDisconnectDialogToLobby,
-		"esc":           func(a *App) { a.closeTopOverlay() },
-		"disconnect":    (*App).Disconnect,
+		"esc": func(a *App) {
+			driveDrawEscape(a.ctx, func() { a.drawDisconnectDialog(frameHarnessW, frameHarnessH) })
+		},
+		"disconnect": (*App).Disconnect,
 	}
 	const w, h = int32(1280), int32(720)
 	for name, close := range closers {
 		a := froomApp(t)
+		a.ctx = drawnCtx(t, nil)
 		a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
 		a.ctx.BeginDraw()
 		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})

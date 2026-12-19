@@ -451,17 +451,6 @@ type Ctx struct {
 	ddPendingPick  dropdownPick
 	ddFinishedPick dropdownPick
 
-	// Overlay registry: rects from chrome painted over other widgets, so Hovering() can refuse hits
-	// under them in a single-pass kit. A fixed array (hard rule 4). overlayOwner suspends the test for the occluder's
-	// own widgets; overlayOwnerMark limits that to its own publication onwards, as registry order is paint order.
-	// Zeroed every BeginFrame, so an unreleased entry can't freeze the UI. overlayDrops counts refusals when full,
-	// which are otherwise silent.
-	overlayRects     [overlayCap]sdl.Rect
-	overlayN         int
-	overlayDrops     int
-	overlayOwner     bool
-	overlayOwnerMark int
-
 	// hover preview tracking
 	hoverID    WidgetID
 	hoverSince time.Time
@@ -1529,10 +1518,6 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 		c.caretAcc = 0
 	}
 	c.ddDraws = c.ddDraws[:0]
-	// Zeroed here rather than trusting each publisher, so a pass that returns early can't leave stale overlay input.
-	// overlayOwner resets too, so a panic can't leave overlay blocking disabled.
-	c.overlayN, c.overlayDrops = 0, 0
-	c.overlayOwner, c.overlayOwnerMark = false, 0
 
 	c.settlePress()
 	c.clicked = false
@@ -1914,19 +1899,6 @@ func (c *Ctx) toLogical(v int32) int32 {
 // Hovering reports whether the mouse is inside r and nothing blocks it there.
 func (c *Ctx) Hovering(r sdl.Rect) bool { return c.hitAt(c.mouseX, c.mouseY, r) }
 
-// PointerState is the mouse as one part of the frame sees it.
-type PointerState struct {
-	x, y, wheelY                int32
-	clicked, right, down, fresh bool
-}
-
-func (c *Ctx) Pointer() PointerState {
-	return PointerState{
-		x: c.mouseX, y: c.mouseY, wheelY: c.wheelY,
-		clicked: c.clicked, right: c.rightClicked, down: c.mouseDown, fresh: c.pressFresh,
-	}
-}
-
 // applyCursor shows the cursor shape this frame asked for. A shape the system lacks keeps the one on screen.
 func (c *Ctx) applyCursor() {
 	if c.pointerAway {
@@ -1944,19 +1916,6 @@ func (c *Ctx) applyCursor() {
 	if cur := c.cursors[c.cursor]; cur != nil {
 		_ = sdl.SetCursor(cur)
 	}
-}
-
-// HidePointer makes the next widgets draw as if the mouse were absent and returns the state for RestorePointer.
-// Pairs nest. Keyboard is untouched.
-func (c *Ctx) HidePointer() PointerState {
-	was := c.Pointer()
-	c.RestorePointer(PointerState{x: -1, y: -1})
-	return was
-}
-
-func (c *Ctx) RestorePointer(p PointerState) {
-	c.mouseX, c.mouseY, c.wheelY = p.x, p.y, p.wheelY
-	c.clicked, c.rightClicked, c.mouseDown, c.pressFresh = p.clicked, p.right, p.down, p.fresh
 }
 
 // Fill draws a solid rect.

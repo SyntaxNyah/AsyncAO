@@ -569,16 +569,6 @@ func (a *App) hkSheetRect(w, h int32) sdl.Rect {
 	return a.hkWin.rect(hkSheetDefW, defH, hkSheetMinW, hkSheetMinH, w, h)
 }
 
-// hkSheetFencesPointer reports whether the screen pass should ignore the pointer because the sheet owns it: open and
-// hovered, or mid drag or resize, so a fast drag cannot leak presses beneath.
-func (a *App) hkSheetFencesPointer(w, h int32) bool {
-	if !a.showHotkeys {
-		return false
-	}
-	return a.hkWin.dragging || a.hkWin.resizing ||
-		a.ctx.MouseIn(a.hkSheetRect(w, h))
-}
-
 // drawHotkeyCheatSheet overlays every binding in a movable, resizable floating box; rows are cached per open.
 func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c := a.ctx
@@ -589,6 +579,13 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	pressed := c.MouseDown() && !a.hkPrevDown // own press edge (drawn over every screen)
 	a.hkPrevDown = c.MouseDown()
 	r := a.hkSheetRect(w, h)
+	id := floatID{layer: floatHotkeys}.widgetID()
+	c.PushLayer(uikit.LayerFloating, id, r)
+	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.showHotkeys, a.hkCache = false, nil
+		return
+	}
 	c.Fill(r, sdl.Color{R: 12, G: 12, B: 18, A: 245})
 	c.Border(r, uikit.ColAccent)
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle

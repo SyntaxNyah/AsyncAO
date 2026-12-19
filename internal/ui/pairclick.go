@@ -264,10 +264,6 @@ func (a *App) pairPopPanelRect(w, h int32) sdl.Rect {
 // clickable roster. A non-blocking floatWin, so the OOC log and the player to pair with stay visible.
 func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.Esc() {
-		a.activeScreen().pairPopupOpen = false
-		return
-	}
 	wasActive := a.pairPopWin.dragging || a.pairPopWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.pairPopPanelRect(w, h)
 	pw := panel.W

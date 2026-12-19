@@ -90,20 +90,22 @@ func TestWardrobeFinishDragAppliesTheDrop(t *testing.T) {
 
 func TestWardrobeEscClosesOneLayerAtATime(t *testing.T) {
 	a := wardrobeTestApp(t)
+	a.ctx = drawnCtx(t, nil)
 	a.ward.show, a.ward.addOpen, a.ward.moreMenu, a.ward.lookFor = true, true, true, "f1"
-	a.closeWardrobeTop()
+	escape := func() { driveDrawEscape(a.ctx, func() { a.drawWardrobePanel(frameHarnessW, frameHarnessH) }) }
+	escape()
 	if a.ward.addOpen || !a.ward.moreMenu {
-		t.Fatal("Esc must close the Add window first, and only it")
+		t.Fatal("Escape must close the Add window first, and only it")
 	}
-	a.closeWardrobeTop()
+	escape()
 	if a.ward.moreMenu || a.ward.lookFor == "" {
 		t.Fatal("then the menus, and only them")
 	}
-	a.closeWardrobeTop()
+	escape()
 	if a.ward.lookFor != "" || !a.ward.show {
 		t.Fatal("then the folder editors, leaving the window open")
 	}
-	a.closeWardrobeTop()
+	escape()
 	if a.ward.show {
 		t.Fatal("and last the window itself")
 	}
@@ -606,15 +608,20 @@ func TestEscOnTheCharacterSelectClosesWhatIsOpenFirst(t *testing.T) {
 	a := charSelectApp(t)
 	openTestWardrobe(t, a)
 	a.ward.addOpen = true
-	if !a.closeTopOverlay() || a.ward.addOpen || a.screen != ScreenCharSelect {
-		t.Error("Esc must close the Add window and stay on character select")
+	driveFrame(a)
+	driveEscape(a)
+	if a.ward.addOpen || a.screen != ScreenCharSelect {
+		t.Error("Escape must close the Add window and stay on character select")
 	}
-	if a.closeTopOverlay() {
-		t.Error("with nothing open, Esc is the screen's to handle")
+	driveEscape(a)
+	if !a.activeScreen().confirmDisconnect {
+		t.Error("with nothing open, Escape did not reach the character-select screen fallback")
 	}
-	a.ward.addOpen, a.activeScreen().confirmDisconnect = true, true
-	if !a.closeTopOverlay() || a.activeScreen().confirmDisconnect || !a.ward.addOpen {
-		t.Error("Esc must cancel the disconnect question before anything under it")
+	a.ward.addOpen = true
+	driveFrame(a)
+	driveEscape(a)
+	if a.activeScreen().confirmDisconnect || !a.ward.addOpen {
+		t.Error("Escape must cancel the disconnect question before anything under it")
 	}
 }
 

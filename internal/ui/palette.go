@@ -169,12 +169,22 @@ func (a *App) runPaletteMatch(m paletteMatch) {
 }
 
 // drawPalette renders the overlay: a centred search field + the filtered rows.
-// ↑/↓ move, Enter runs, Esc closes (closeTopOverlay), click-outside closes.
+// ↑/↓ move, Enter runs, Escape and click-outside close.
 func (a *App) drawPalette(w, h int32) {
 	if !a.paletteOpen {
 		return
 	}
 	c := a.ctx
+	layerID := floatID{layer: floatPalette}.widgetID()
+	c.PushLayer(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
+	if c.EscFor(layerID) {
+		a.paletteOpen = false
+		if c.Focused() == paletteInputID {
+			c.Blur()
+		}
+		return
+	}
 	matches := a.paletteMatches(a.paletteQuery)
 	if a.paletteSel >= len(matches) {
 		a.paletteSel = len(matches) - 1
@@ -255,6 +265,7 @@ func (a *App) drawPalette(w, h int32) {
 	// A press outside the panel closes it (and doesn't leak underneath).
 	if c.TakePressOutside(panel) {
 		a.paletteOpen = false
+		c.RetireLayer(layerID)
 		if c.Focused() == paletteInputID {
 			c.Blur()
 		}

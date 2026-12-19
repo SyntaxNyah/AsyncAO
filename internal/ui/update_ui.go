@@ -271,10 +271,15 @@ func (a *App) handleUpdateInput(w, h int32) {
 	}
 	c := a.ctx
 	if !a.updateShow {
+		c.RetireLayer(updateModalLayerID)
 		return
 	}
 	c.PushLayer(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(updateModalLayerID) {
+		a.updateShow = false
+		return
+	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
 	if ticks := c.WheelIn(notes); ticks != 0 {
 		a.updateScroll = max(a.updateScroll-ticks*uikit.ScrollStepPx, 0)
@@ -284,7 +289,6 @@ func (a *App) handleUpdateInput(w, h int32) {
 	// The buttons win their presses; this registers only the blank panel around them.
 	c.Pressable(uikit.ID("App.handleUpdateInput/panel"), panel, uikit.PressOpts{})
 	outside := c.TakePressOutside(panel)
-	// Esc closes via closeTopOverlay.
 	switch {
 	case getPress.Clicked:
 		if a.updateStaged {
@@ -294,8 +298,10 @@ func (a *App) handleUpdateInput(w, h int32) {
 		}
 	case laterPress.Clicked:
 		a.updateShow = false
+		c.RetireLayer(updateModalLayerID)
 	case outside:
 		a.updateShow = false // press off the panel dismisses
+		c.RetireLayer(updateModalLayerID)
 	}
 }
 
@@ -370,7 +376,7 @@ func (a *App) updateNotesBlocks() []uikit.MarkdownBlock {
 func (a *App) drawUpdateButton(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := uikit.ColPanelHi
-	if c.MouseIn(r) {
+	if c.Hovering(r) {
 		bg = uikit.ColAccent
 	}
 	c.Fill(r, bg)

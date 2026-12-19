@@ -2,127 +2,145 @@ package ui
 
 import (
 	"testing"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// TestCloseTopOverlay pins Esc's "back out one layer" behaviour: it closes the
-// single topmost overlay (dropdown → modal → floating panel), reports whether it
-// closed anything, and leaves the rest for the next press.
-func TestCloseTopOverlay(t *testing.T) {
-	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
+func escapeOverlayTestEvent() sdl.Event {
+	return &sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_ESCAPE}}
+}
 
-	if a.closeTopOverlay() {
-		t.Fatal("nothing open: closeTopOverlay should return false")
-	}
-
-	// A floating panel closes and reports true.
-	a.activeScreen().showMessages = true
-	if !a.closeTopOverlay() || a.activeScreen().showMessages {
-		t.Errorf("showMessages should close (closed=%v)", !a.activeScreen().showMessages)
-	}
-
-	// Priority: a confirm modal closes before a floating panel.
-	a.activeScreen().showMessages = true
-	a.activeScreen().banBoxKind = 1
-	if !a.closeTopOverlay() {
-		t.Fatal("should close the modal")
-	}
-	if a.activeScreen().banBoxKind != 0 {
-		t.Error("ban confirm should close before the panel")
-	}
-	if !a.activeScreen().showMessages {
-		t.Error("the panel must survive until the modal is gone")
-	}
-	if !a.closeTopOverlay() || a.activeScreen().showMessages {
-		t.Error("the next press should close the panel")
-	}
-
-	// A dropdown wins over everything.
-	a.activeScreen().showMessages = true
-	openDropdownList(a.ctx, uikit.ID("swatch"), sdl.Rect{W: 100, H: 30}, []string{"red"})
-	a.closeTopOverlay()
-	if a.ctx.OpenDropdown() != uikit.NoWidget {
-		t.Error("an open dropdown should close first")
-	}
-	if !a.activeScreen().showMessages {
-		t.Error("the panel must survive while a dropdown was open")
+func escapeOverlayTestClick(x, y int32) []sdl.Event {
+	return []sdl.Event{
+		&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y},
+		&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y},
 	}
 }
 
-// TestCapturingKey pins that the Esc handler stands down while a key-bind capture
-// is armed (those use Esc to cancel).
+func escapeOverlayTestFrame(c *uikit.Ctx, draw func(), events ...sdl.Event) {
+	c.BeginFrame(0)
+	for _, ev := range events {
+		c.HandleEvent(ev)
+	}
+	c.BeginDraw()
+	draw()
+	c.FinishFrame()
+}
+
+func TestEscapeClosesDropdownBeforeDialog(t *testing.T) {
+	const (
+		windowW  = int32(640)
+		windowH  = int32(480)
+		controlX = int32(20)
+		controlY = int32(20)
+		controlW = int32(120)
+		controlH = int32(24)
+	)
+	c := drawnCtx(t, nil)
+	dialogID, dropdownID := uikit.ID("escape-dialog"), uikit.ID("escape-dialog-dropdown")
+	dialogOpen := true
+	control := sdl.Rect{X: controlX, Y: controlY, W: controlW, H: controlH}
+	options := []string{"one", "two"}
+	draw := func() {
+		if !dialogOpen {
+			return
+		}
+		c.PushLayer(uikit.LayerModal, dialogID, sdl.Rect{W: windowW, H: windowH})
+		if c.EscFor(dialogID) {
+			dialogOpen = false
+			c.PopLayer()
+			return
+		}
+		c.Dropdown(dropdownID, control, options, 0)
+		c.PopLayer()
+	}
+	escapeOverlayTestFrame(c, draw, escapeOverlayTestClick(controlX+1, controlY+1)...)
+	if c.OpenDropdown() != dropdownID {
+		t.Fatal("the dialog's dropdown did not open")
+	}
+	escapeOverlayTestFrame(c, draw)
+	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
+	if c.OpenDropdown() != uikit.NoWidget || !dialogOpen {
+		t.Fatalf("first Escape left dropdown=%v dialog=%v, want only the dropdown closed", c.OpenDropdown() != uikit.NoWidget, dialogOpen)
+	}
+	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
+	if dialogOpen {
+		t.Fatal("the second Escape did not close the dialog")
+	}
+}
+
 func TestCapturingKey(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.macroBind = -1 // mirror the real App default (NewApp sets -1 = no macro armed)
+	a.macroBind = macroBindIdle
 	if a.capturingKey() {
-		t.Fatal("fresh app should not be capturing a key (macroBind must default to -1)")
+		t.Fatal("fresh app should not be capturing a key")
 	}
 	a.shownameBindFor = "Judge"
 	if !a.capturingKey() {
-		t.Error("an armed hotkey capture should report capturingKey")
+		t.Error("an armed showname capture should report capturingKey")
 	}
 	a.shownameBindFor = ""
-	a.macroBind = 0 // 0 = armed (slot 0)
+	a.macroBind = 0
 	if !a.capturingKey() {
 		t.Error("an armed macro capture should report capturingKey")
 	}
+	a.macroBind = macroBindIdle
+	a.hkCapture = hotkeyToggleToolbox
+	if !a.capturingKey() {
+		t.Error("an armed hotkey-sheet capture should report capturingKey")
+	}
 }
 
-// TestEscClosedDropdownGivesPointerBack proves Escape removes the list's input layer after the list rebuilds.
+func TestEscapeCancelsHotkeyCaptureAndKeepsSheetOpen(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	a.showHotkeys = true
+	a.hkCache = a.hotkeyCheatEntries()
+	a.hkCapture = hotkeyToggleToolbox
+	before := a.hotkeyFor(hotkeyToggleToolbox)
+	driveFrame(a)
+	driveEscape(a)
+	if a.hkCapture != "" {
+		t.Fatal("Escape did not cancel the hotkey capture")
+	}
+	if !a.showHotkeys {
+		t.Fatal("Escape closed the hotkey sheet instead of only cancelling its capture")
+	}
+	if after := a.hotkeyFor(hotkeyToggleToolbox); after != before {
+		t.Fatalf("Escape changed the binding from %q to %q", before, after)
+	}
+}
+
 func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 	const (
-		frame  = time.Millisecond
-		inside = 5
+		boxX   = int32(10)
+		boxY   = int32(10)
+		boxW   = int32(120)
+		boxH   = int32(24)
+		inside = int32(5)
+		otherW = int32(40)
+		otherH = int32(20)
 	)
-	ren, cleanup := newCaptureHarness(t)
-	defer cleanup()
-	c, err := uikit.NewCtx(ren, nil)
-	if err != nil {
-		t.Skipf("kit unavailable: %v", err)
-	}
-	a := newTestApp(t, fullTestApp, &App{ctx: c})
-	box := sdl.Rect{X: 10, Y: 10, W: 120, H: 24}
-	other := sdl.Rect{X: box.X + inside, Y: box.Y + box.H + inside, W: 40, H: 20}
+	c := drawnCtx(t, nil)
+	box := sdl.Rect{X: boxX, Y: boxY, W: boxW, H: boxH}
+	other := sdl.Rect{X: box.X + inside, Y: box.Y + box.H + inside, W: otherW, H: otherH}
 	options := []string{"one", "two"}
 	id := uikit.ID("pick")
-	click := func(x, y int32) {
-		c.BeginFrame(frame)
-		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
-		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
-		c.BeginDraw()
-		c.Dropdown(id, box, options, 0)
-		c.FinishFrame()
-	}
-	drawOpen := func() {
-		c.BeginFrame(frame)
-		c.BeginDraw()
-		c.Dropdown(id, box, options, 0)
-		c.FinishFrame()
-	}
-	click(box.X+inside, box.Y+inside)
-	drawOpen()
+	draw := func() { c.Dropdown(id, box, options, 0) }
+	escapeOverlayTestFrame(c, draw, escapeOverlayTestClick(box.X+inside, box.Y+inside)...)
+	escapeOverlayTestFrame(c, draw)
 	if c.OpenDropdown() != id {
 		t.Fatal("a clicked dropdown did not open")
 	}
-	drawOpen()
-	if c.Hovering(other) {
-		t.Fatal("the open list did not block the widget inside its rect")
-	}
-
-	a.closeTopOverlay()
+	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
 	if c.OpenDropdown() != uikit.NoWidget {
-		t.Fatal("Esc must close the dropdown")
+		t.Fatal("Escape did not close the dropdown")
 	}
-	c.BeginFrame(frame)
-	c.BeginDraw()
-	c.FinishFrame()
-	c.BeginFrame(frame)
-	c.BeginDraw()
-	c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})
-	if !c.Hovering(other) {
-		t.Fatal("after Esc closed the dropdown and the list rebuilt, the widget stayed blocked")
-	}
+	escapeOverlayTestFrame(c, func() {})
+	escapeOverlayTestFrame(c, func() {
+		if !c.Hovering(other) {
+			t.Error("the widget stayed blocked after the dropdown's layer was retired")
+		}
+	}, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})
 }

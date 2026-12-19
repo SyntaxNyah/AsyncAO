@@ -857,9 +857,10 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 // drawResetConfirm is the factory-reset pop-up (settings-only or full wipe); it owns input while open.
 func (a *App) drawResetConfirm(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawResetConfirm/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawResetConfirm/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
-	if c.Esc() { // ESC cancels the confirm (the safe default), like Cancel
+	if c.EscFor(id) {
 		a.showReset = false
 		return
 	}

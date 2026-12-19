@@ -190,86 +190,16 @@ func (a *App) courtModalOpen() bool {
 
 // capturingKey reports whether any key-bind capture is armed; they use Esc to cancel.
 func (a *App) capturingKey() bool {
-	return a.shownameBindFor != "" || a.jukeBindFor != "" ||
+	return a.shownameBindFor != "" || a.jukeBindFor != "" || a.hkCapture != "" ||
 		a.icPhraseBindFor != "" || a.stylePresetBindFor != "" || a.holdKeyArmed || a.macroBind >= 0
 }
 
-// closeTopOverlay closes the topmost open popup or panel, most modal first, and reports whether it closed anything;
-// one Esc press peels one layer.
-func (a *App) closeTopOverlay() bool {
-	c := a.ctx
-	switch {
-	// The menu bar pane is the topmost chrome and holds the modal; an Esc falling through to the screen arms in app.go
-	// would leave the screen with the pane still open.
-	case a.menuBarOpen():
-		a.closeMenuBar()
-	case c.OpenDropdown() != uikit.NoWidget:
-		c.CloseDropdown() // an open dropdown first
-	case a.paletteOpen: // #39: the palette sits above everything it launches
-		a.paletteOpen = false
-		if c.Focused() == paletteInputID {
-			c.Blur()
-		}
-	// The .demo browser is a blocking modal behind the modal; else Esc leaves Settings.
-	case demoBrowser.open:
-		demoBrowser.open = false
-	// Same for the content-report panel; closeContentPanel also cancels the running job, or the next report is refused.
-	case contentPanel.open:
-		a.closeContentPanel()
-	// Blocking modals. The disconnect dialog comes first and cannot just close: the session under it is dead but drawn,
-	// so Esc means Back to lobby, which tears down and releases the dialog's fence.
-	case a.activeScreen().disconnectDlg.open:
-		a.closeDisconnectDialogToLobby()
-	// Server notice: without this, Esc reaches the screen arm and on the lobby stacks the Quit confirm over the box.
-	case a.serverNoticeDlg.open:
-		a.closeServerNotice()
-	case a.pendingCloseTab != nil:
-		// Reachable on the lobby; the pointer fence does not cover Esc, which would stack a Quit modal.
-		a.pendingCloseTab = nil
-	case a.tabRename != nil:
-		a.closeTabRename()
-	case a.showQuitConfirm:
-		a.showQuitConfirm = false
-	case a.activeScreen().confirmDisconnect:
-		a.activeScreen().confirmDisconnect = false
-	case a.activeScreen().banBoxKind != 0:
-		a.activeScreen().banBoxKind = 0
-	case a.showReset:
-		a.showReset = false
-	// Layout editors, at the height of their pixels: the modals above paint over the banner, everything below under it.
-	// Answered here: draw-time handling is dead when the editor does not draw.
-	// Each runs its own teardown, which disarms its layer on the next pass.
-	case a.layoutEdit:
-		a.stopLayoutEdit()
-	case a.classicEdit:
-		a.stopClassicEdit()
-	case a.updateShow:
-		a.updateShow = false
-	case a.activeScreen().rosterMenuOpen:
-		a.activeScreen().rosterMenuOpen = false // the player-row … menu (anchored popup, like the pickers)
-	case a.activeScreen().musicMenuOpen:
-		a.activeScreen().musicMenuOpen = false // the music panel's ⋮ menu (same anchored-popup contract)
-	case a.activeScreen().bgPick.show:
-		a.activeScreen().bgPick.show = false
-	case a.ward.show:
-		a.closeWardrobeTop()
-	case a.charSelectIsWardrobe() && a.closeWardrobeLayer(): // the window itself is the screen's to close
-	case a.showJukebox:
-		a.closeJukebox()
-	case a.toolboxPinned && a.toolboxPieces:
-		a.toolboxPieces = false // A1: Esc closes the pinned per-piece panel first
-	case a.showHotkeys:
-		a.showHotkeys, a.hkCache = false, nil
-	case a.activeScreen().showSfxBrowser:
-		a.activeScreen().showSfxBrowser = false
-	case a.closeFrontFloat():
-	// A pinned sprite preview paints inside the courtroom pass, under the panels above; unpinned boxes close on leave.
-	case a.previewBase != "" && a.previewIsPinned() && !a.previewIsOut():
-		a.closeSpritePreview()
-	default:
-		return false
-	}
-	return true
+// cancelKeyCapture disarms the active key capture without binding Escape.
+func (a *App) cancelKeyCapture() {
+	a.shownameBindFor, a.jukeBindFor, a.hkCapture = "", "", ""
+	a.icPhraseBindFor, a.stylePresetBindFor = "", ""
+	a.holdKeyArmed, a.macroBind = false, -1
+	a.hkCache = nil
 }
 
 // extrasSurfaceLive reports whether the Extras surface may show: a live courtroom with no blocking popup;
@@ -557,9 +487,6 @@ func (a *App) drawFloatingPanels(w, h int32) {
 		}
 	}
 	a.updateFloatOrder()
-	if a.mouseOwner.layer >= floatPieces { // Deferred always-on-top kinds still own the legacy pointer fence.
-		defer c.RestorePointer(c.HidePointer())
-	}
 	for i := 0; i < len(a.floatZ); i++ {
 		if a.floatOpen(a.floatZ[i]) { // one drawn before it may have closed it
 			a.drawFloat(a.floatZ[i], w, h, &pressed)
@@ -575,6 +502,9 @@ func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
 	c := a.ctx
 	c.PushLayer(uikit.LayerFloating, id.widgetID(), a.floatRect(id, w, h))
 	defer c.PopLayer()
+	if a.closeFloat(id) {
+		return
+	}
 	a.drawnFloat = id.layer
 	defer func() { a.drawnFloat = floatNone }()
 	switch id.layer {

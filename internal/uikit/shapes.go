@@ -428,7 +428,7 @@ func (c *Ctx) DrawCrossMark(x, y, s int32, col sdl.Color) {
 // strokePasses is how many one-pixel offset passes draw a tick or cross: a readable stroke width.
 const strokePasses = 3
 
-// PointIn is a raw hit test that ignores modal and overlay blocking.
+// PointIn is a raw hit test that ignores layer blocking.
 func PointIn(x, y int32, r sdl.Rect) bool {
 	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
 }

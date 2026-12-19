@@ -190,17 +190,6 @@ func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 		t.Error("the sheet's cached rows survived a rebind — it would keep showing the old key")
 	}
 
-	// Esc cancels without binding anything.
-	a.hkCapture = hotkeyToggleMenuBar
-	before := a.hotkeyFor(hotkeyToggleMenuBar)
-	keyDown(a.ctx, sdl.K_ESCAPE, 0)
-	a.consumeHotkeyCapture()
-	if a.hkCapture != "" {
-		t.Error("Esc did not disarm the capture")
-	}
-	if got := a.hotkeyFor(hotkeyToggleMenuBar); got != before {
-		t.Errorf("Esc rebound the action to %q", got)
-	}
 }
 
 // TestChromeToggleCannotStrandYou is the reason the hotkey routes through the

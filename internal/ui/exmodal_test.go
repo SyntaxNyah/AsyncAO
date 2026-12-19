@@ -22,12 +22,13 @@ import (
 // the fence and the draw share.
 var exModalPanels = []struct {
 	name string
+	id   floatID
 	open func(*App)
 	rect func(*App, int32, int32) sdl.Rect
 }{
-	{"timer", func(a *App) { a.showTimer = true }, (*App).timerPanelRect},
-	{"login", func(a *App) { a.prompts().Show() }, (*App).loginPanelRect},
-	{"pair popup", func(a *App) { a.activeScreen().pairPopupOpen = true }, (*App).pairPopPanelRect},
+	{"timer", floatID{layer: floatTimer}, func(a *App) { a.showTimer = true }, (*App).timerPanelRect},
+	{"login", floatID{layer: floatLogin}, func(a *App) { a.prompts().Show() }, (*App).loginPanelRect},
+	{"pair popup", floatID{layer: floatPairPopup}, func(a *App) { a.activeScreen().pairPopupOpen = true }, (*App).pairPopPanelRect},
 }
 
 // TestExModalsNoLongerTakeTheScreen is the issue as reported: with one of them open
@@ -75,17 +76,16 @@ func TestExModalsLayerBlocksOnlyTheirFootprint(t *testing.T) {
 	}
 }
 
-// TestExModalsAreClosedByEsc pins that each still answers Esc. closeTopOverlay is
-// the app-level handler, and a popup that does not appear there lets Esc fall
-// through to the courtroom's leave-the-server confirm.
+// TestExModalsAreClosedByEsc pins that each floating layer still answers Escape.
 func TestExModalsAreClosedByEsc(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
-			a := newTestApp(t, fullTestApp, nil)
+			a := floatLayerProbeApp(t)
 			p.open(a)
-			if !a.closeTopOverlay() {
-				t.Fatal("Esc must resolve this panel, not fall through to the leave-the-server shortcut")
-			}
+			driveDrawEscape(a.ctx, func() {
+				pressed := false
+				a.drawFloat(p.id, frameHarnessW, frameHarnessH, &pressed)
+			})
 			if a.showTimer || a.prompts().Shown() || a.activeScreen().pairPopupOpen {
 				t.Error("Esc left the panel open")
 			}

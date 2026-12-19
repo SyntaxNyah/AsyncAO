@@ -22,7 +22,7 @@ import (
 // dialog is up so a chip click can't park the session into a zombie tab (tabs.go). Back to lobby runs the real
 // Disconnect(); Reconnect tears the frozen session down and reconnects to the same server and name.
 // It follows the confirm-modal family (drawDisconnectConfirm / drawCloseTabConfirm / drawQuitConfirm): dimmed
-// backdrop, fenced in app.go's frame tail with the pointer restored just before it draws, Esc via closeTopOverlay.
+// backdrop and a modal layer in the frame tail; Escape takes the Back to lobby action.
 
 // disconnectDialog is the modal's state. The zero value is closed, so an idle App pays one bool check per frame.
 // It lives on sessionState (see the field doc in app.go) and parks with its tab. A tab that drops while
@@ -244,8 +244,13 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	if a.now().Before(a.activeScreen().disconnectDlg.hiddenUntil) {
 		return // still within the grace window — a quick self-heal must stay invisible
 	}
-	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawDisconnectDialog/layer"), sdl.Rect{W: w, H: h})
+	id := uikit.ID("App.drawDisconnectDialog/layer")
+	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
 	defer c.PopLayer()
+	if c.EscFor(id) {
+		a.closeDisconnectDialogToLobby()
+		return
+	}
 	raw := a.activeScreen().disconnectDlg.reason.raw
 	if raw == "" {
 		raw = "connection ended"

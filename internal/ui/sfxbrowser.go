@@ -126,14 +126,14 @@ func (a *App) sfxBrowserFrame(w, h int32) {
 func (a *App) drawSfxBrowser(w, h int32) {
 	c := a.ctx
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
-	if c.Esc() {
-		a.activeScreen().showSfxBrowser = false
-		return
-	}
 	bw, bh := sfxBrowserW, sfxBrowserH
 	panel := sfxBrowserRect(w, h)
 	c.PushLayer(uikit.LayerPopover, sfxBrowserInputID, panel)
 	defer c.PopLayer()
+	if c.EscFor(sfxBrowserInputID) {
+		a.activeScreen().showSfxBrowser = false
+		return
+	}
 	// A press on the dimmed backdrop closes; a press inside is handled by the widgets below.
 	if c.TakePressOutside(panel) {
 		a.activeScreen().showSfxBrowser = false

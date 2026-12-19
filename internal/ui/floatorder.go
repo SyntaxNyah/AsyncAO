@@ -59,6 +59,15 @@ func (id floatID) widgetID() uikit.WidgetID {
 // floatOpen reports whether a panel is open in the main window, even if a full-screen popup hides it for now.
 func (a *App) floatOpen(id floatID) bool { return !a.floatIsOut[id.layer] && a.panelShown(id) }
 
+// publishFloatLayer blocks input below an always-on-top window before the screen draws.
+func (a *App) publishFloatLayer(id floatID, kind uikit.Layer, w, h int32) {
+	if !a.floatOpen(id) {
+		return
+	}
+	a.ctx.PushLayer(kind, id.widgetID(), a.floatRect(id, w, h))
+	a.ctx.PopLayer()
+}
+
 // panelShown reports whether the user has a panel open, here or in its own window.
 func (a *App) panelShown(id floatID) bool {
 	switch id.layer {
@@ -327,45 +336,36 @@ func (a *App) findMouseOwner(w, h int32) {
 // aboveFloats reports whether a menu, modal or open dropdown suppresses raising a window.
 func (a *App) aboveFloats() bool {
 	c := a.ctx
-	mx, my := c.Mouse()
-	return c.UnderOverlay(mx, my) || c.OpenDropdown() != uikit.NoWidget || c.ModalOrPopoverUnderPointer()
+	return c.OpenDropdown() != uikit.NoWidget || c.ModalOrPopoverUnderPointer()
 }
 
-// floatHover uses an uncaptured layer hit for drawFloat windows and the legacy raw hit for deferred kinds.
+// floatHover uses an uncaptured layer hit for drawFloat windows.
 func (a *App) floatHover(r sdl.Rect) bool {
-	if a.drawnFloat != floatNone {
-		return a.ctx.HasCapture(uikit.NoWidget) && a.ctx.Hovering(r)
-	}
-	return a.ctx.MouseIn(r)
+	return a.ctx.HasCapture(uikit.NoWidget) && a.ctx.Hovering(r)
 }
 
 // floatDragHover keeps a continuous float drag active after its initial press capture settles.
 func (a *App) floatDragHover(r sdl.Rect) bool {
-	if a.drawnFloat != floatNone {
-		return a.ctx.Hovering(r) && (!a.ctx.Pressed() || a.ctx.HasCapture(uikit.NoWidget))
-	}
-	return a.ctx.MouseIn(r)
+	return a.ctx.Hovering(r) && (!a.ctx.Pressed() || a.ctx.HasCapture(uikit.NoWidget))
 }
 
-// ownsMouse reports whether a deferred always-on-top window may react to the mouse.
-func (a *App) ownsMouse(id floatID) bool {
-	// An open dropdown keeps its owner window eligible for the closing click.
-	return a.ctx.OpenDropdown() != uikit.NoWidget || id == a.mouseOwner
-}
-
-// closeFrontFloat closes the frontmost window that Esc can close and reports whether there was one.
-func (a *App) closeFrontFloat() bool {
-	a.updateFloatOrder()
-	for _, id := range slices.Backward(a.floatZ) {
-		if a.closeFloat(id.layer) {
-			return true
+// closeFloat answers Escape for a closable floating panel and closes it.
+func (a *App) closeFloat(id floatID) bool {
+	layer := id.layer
+	switch layer {
+	case floatExtras, floatStyle, floatPair, floatModDash, floatDebug, floatFxPicker, floatColorWheel,
+		floatCM, floatEvidence, floatTimer, floatLogin, floatPairPopup, floatModcall, floatMessages, floatBan:
+		if !a.ctx.EscFor(id.widgetID()) {
+			return false
 		}
+	default:
+		return false
 	}
-	return false
+	return a.closeFloatPanel(layer)
 }
 
-// closeFloat closes a floating panel, if it is one that Esc can close.
-func (a *App) closeFloat(layer floatLayer) bool {
+// closeFloatPanel closes a floating panel without consulting Escape.
+func (a *App) closeFloatPanel(layer floatLayer) bool {
 	switch layer {
 	case floatExtras:
 		a.showWidgets = false
@@ -395,6 +395,8 @@ func (a *App) closeFloat(layer floatLayer) bool {
 		a.activeScreen().showModcall = false
 	case floatMessages:
 		a.activeScreen().showMessages = false
+	case floatBan:
+		a.activeScreen().banBoxKind = 0
 	default:
 		return false
 	}

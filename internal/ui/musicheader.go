@@ -419,6 +419,10 @@ func (a *App) drawMusicMenu(w, h int32) {
 	panel := a.musicMenuRect(w, h, themed)
 	c.PushLayer(uikit.LayerPopover, musicMenuInputID, panel)
 	defer c.PopLayer()
+	if c.EscFor(musicMenuInputID) {
+		a.activeScreen().musicMenuOpen = false
+		return
+	}
 	c.Fill(panel, uikit.ColBackground)
 	c.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4

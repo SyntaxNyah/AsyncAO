@@ -167,7 +167,7 @@ func (a *App) closePopup(i int) {
 	case popupFavEmotes:
 		a.d.Prefs.Update(func(s *config.Settings) { s.FavEmoteBox = false })
 	default:
-		a.closeFloat(popupKinds[i].layer)
+		a.closeFloatPanel(popupKinds[i].layer)
 	}
 }
 
@@ -382,12 +382,8 @@ func (a *App) paintPopup(i int) {
 		}
 		p.frame = a.previewFrameRect
 	}
-	if c.Esc() && a.popupShown(i) {
-		if c.OpenDropdown() != uikit.NoWidget {
-			c.CloseDropdown()
-		} else {
-			a.closePopup(i)
-		}
+	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget && a.popupShown(i) {
+		a.closePopup(i)
 	}
 	c.FinishFrame()
 	c.DrawTooltip(p.frame.X+p.frame.W, p.frame.Y+p.frame.H)
@@ -504,7 +500,7 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 	if p.systemDrags {
 		return
 	}
-	if *pressed && c.MouseIn(handle) {
+	if *pressed && c.Hovering(handle) {
 		*pressed = false
 		p.isMoving = true
 		pct := int32(a.UIScale())

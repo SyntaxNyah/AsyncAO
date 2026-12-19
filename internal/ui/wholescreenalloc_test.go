@@ -207,8 +207,8 @@ func stageThemedCourtroom(t testing.TB) (*App, func()) {
 	// toolboxDesignRect: the compact toolbox strip parked in the one genuinely EMPTY
 	// band of the stock 714×579 design space — x 5…125, y 354…378, between the emote
 	// grid's bottom edge (emotes = 5,253,490,98 ends at y 351) and pos_dropdown
-	// (y 380). It must be clear of the table above, because the toolbox publishes an
-	// overlay fence over exactly this rect and a fence landing on a live widget would
+	// (y 380). It must be clear of the table above, because the toolbox publishes a
+	// layer over exactly this rect and a layer landing on a live widget would
 	// change what the frame hit-tests — the gate would then be measuring a different
 	// screen than a real theme draws. (It used to sit at y 300, which is INSIDE
 	// `emotes`.) What the gate measures is that the themed arm of the toolbox

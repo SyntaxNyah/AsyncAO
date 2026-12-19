@@ -298,7 +298,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Hotkey(), never c.Key().
 
-	if c.Esc() {
+	if c.EscFor(layoutEditLayerID) {
 		a.stopLayoutEdit()
 		return
 	}
@@ -349,7 +349,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Boxes under the cursor, smallest first; Tab cycles them, so a big box under a small one is reachable.
 	var stack []string
 	for _, k := range keys {
-		if c.MouseIn(lay.r[k]) {
+		if c.Hovering(lay.r[k]) {
 			stack = append(stack, k)
 		}
 	}
@@ -673,7 +673,7 @@ func clampTabStripScreen(r theme.Rect, lay *themeLayoutCache, w, h int32) theme.
 func (a *App) rawChip(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := uikit.ColPanel
-	if c.MouseIn(r) {
+	if c.Hovering(r) {
 		bg = uikit.ColPanelHi
 	}
 	c.Fill(r, bg)

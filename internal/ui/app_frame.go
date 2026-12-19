@@ -142,6 +142,25 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}()
 	a.ctx.BeginDraw()           // the visible-field order rebuilds as this frame's TextFields register
 	a.winW, a.winH = winW, winH // cached for deep draw helpers (preview clamp)
+	s := a.activeScreen()
+	if s.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || s.hidePrompt != "" ||
+		a.showQuitConfirm || a.makerExportPack > 0 || s.disconnectDlg.open || a.serverNoticeDlg.open ||
+		a.fontWarnDlg.open || s.evidDiscardConfirm || s.evidServerPickerOpen || demoBrowser.open ||
+		contentPanel.open || a.showReset || a.classicEdit || a.layoutEdit || (a.updateRel != nil && a.updateShow) {
+		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
+		a.ctx.PopLayer()
+	} else {
+		a.ctx.RetireLayer(appModalLayerID)
+	}
+	courtLive := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying && !a.makerOpen
+	if courtLive && a.extrasSurfaceLive() {
+		a.publishFloatLayer(floatID{layer: floatPieces}, uikit.LayerFloating, winW, winH)
+	}
+	if courtLive {
+		a.publishFloatLayer(floatID{layer: floatPalette}, uikit.LayerModal, winW, winH)
+		a.publishFloatLayer(floatID{layer: floatInvite}, uikit.LayerFloating, winW, winH)
+	}
+	a.publishFloatLayer(floatID{layer: floatHotkeys}, uikit.LayerFloating, winW, winH)
 	a.activeScreen().frameDtMs = float32(frameDt.Seconds() * 1000)
 	a.recordFrameDt(a.activeScreen().frameDtMs)
 	// Push the initial Discord presence so it appears on launch; updatePresence no-ops when unset or toggled off.
@@ -179,50 +198,42 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.toggleDebugPanel()
 		a.ctx.TakeKey()
 	}
-	// Esc backs out one layer per press. Test escPressed: HandleEvent maps K_ESCAPE there, not to keyPressed.
-	// No editor guard here: a guard assumes a draw-time handler answers, which fails on frames the editor's draw does
-	// not run, a hard lock. closeTopOverlay owns the editors, so whoever is on top consumes the key.
-	if a.ctx.Esc() && !a.capturingKey() {
-		// The topmost popup or panel first; only if nothing was open, drop a focused field or leave a full-screen menu.
-		handled := a.closeTopOverlay()
-		if !handled {
-			switch a.screen {
-			case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
-				if a.ctx.Focused() != uikit.NoWidget {
-					a.ctx.Blur() // first ESC: drop a focused field
-				} else {
-					a.screen = a.prevScreen // then leave the menu
-				}
-				handled = true
-			case ScreenLobby:
-				// With nothing left to close, Esc offers to quit, the way out when fullscreen hides the close button.
-				if !a.closeServerPart() {
-					a.requestQuit()
-				}
-				handled = true
-			case ScreenCourtroom:
-				// Esc toggles the Extras box, whose Disconnect entry confirms; leaving must not be a reflex key.
-				// A focused field eats the first Esc, which is how you step out of the chat box (chatfocus.go).
-				if a.ctx.Focused() != uikit.NoWidget {
-					a.ctx.Blur()
-				} else {
-					a.toggleExtrasBox()
-				}
-				handled = true
-			case ScreenCharSelect:
-				// From the courtroom this backs out like Back; a fresh char select can only leave, with a confirm.
-				if a.ctx.Focused() != uikit.NoWidget {
-					a.ctx.Blur()
-				} else if a.activeState().room != nil {
-					a.screen = ScreenCourtroom
-				} else {
-					a.requestDisconnect()
-				}
-				handled = true
+	// Key captures take Escape before any layer; screen fallbacks run only when no layer owns it.
+	if a.ctx.Esc() && a.capturingKey() {
+		a.cancelKeyCapture()
+		a.ctx.TakeEsc()
+	} else if a.ctx.Esc() && !a.ctx.EscGoesToLayer() {
+		handled := true
+		switch a.screen {
+		case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
+			if a.ctx.Focused() != uikit.NoWidget {
+				a.ctx.Blur()
+			} else {
+				a.screen = a.prevScreen
 			}
+		case ScreenLobby:
+			if !a.closeServerPart() {
+				a.requestQuit()
+			}
+		case ScreenCourtroom:
+			if a.ctx.Focused() != uikit.NoWidget {
+				a.ctx.Blur()
+			} else {
+				a.toggleExtrasBox()
+			}
+		case ScreenCharSelect:
+			if a.ctx.Focused() != uikit.NoWidget {
+				a.ctx.Blur()
+			} else if a.activeState().room != nil {
+				a.screen = ScreenCourtroom
+			} else {
+				a.requestDisconnect()
+			}
+		default:
+			handled = false
 		}
 		if handled {
-			a.ctx.TakeEsc() // consume it so a draw-time Esc handler can't double-fire
+			a.ctx.TakeEsc()
 		}
 	}
 	// The keyboard way out when a too-big window drags the Settings controls off the monitor.
@@ -357,27 +368,14 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// Before any screen draws, so it wins the wheel and press over what is under the box.
 	a.handlePreviewInput(uikit.ID("App.Frame/handlePreviewInput"))
 
-	// Publish full-window modals before any screen input, including on the frame one opens.
-	modalOpen := a.appModalOpen()
-	if modalOpen {
-		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
-		a.ctx.PopLayer()
-	}
 	a.rosterMenuFrame(winW, winH)
 	a.musicMenuFrame(winW, winH)
 	a.sfxBrowserFrame(winW, winH)
-	// The hotkey sheet still uses its own pointer fence until U5c.
-	hotkeyHidden := !modalOpen && a.hkSheetFencesPointer(winW, winH)
-	hotkeyPointer := uikit.PointerState{}
-	if hotkeyHidden {
-		hotkeyPointer = a.ctx.HidePointer()
-	}
 
 	// Claimed before the bar publishes its strip block, which covers these rects and blanks Hovering() for them.
 	a.handleThemeErrChipInput(winW)
 
-	// Must stay above the screen dispatch: drawCourtroom's pointer blocks and the compact toolbox's suspend are scoped
-	// by OverlayMark, so one published later cannot cover that pass. The paint half runs after the screens.
+	// The input half stays above the screen dispatch; the paint half runs after the screens.
 	a.menuBarFrame(winW, winH)
 
 	// Only a courtroom pass decides this; clear on any other frame means the over-everything site paints.
@@ -459,9 +457,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// A dropdown belongs above the F3 graph, so this paints separately from the strip, replaying phase 1's decision.
 	a.drawMenuPanes()
-	if hotkeyHidden {
-		a.ctx.RestorePointer(hotkeyPointer)
-	}
 	if a.showHotkeys {
 		a.drawHotkeyCheatSheet(winW, winH)
 	}
@@ -511,21 +506,6 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 }
 
 var appModalLayerID = uikit.ID("App.Frame/modal")
-
-// appModalOpen reports every full-window modal that must publish before the screen draws.
-func (a *App) appModalOpen() bool {
-	s := a.activeScreen()
-	return s.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || s.hidePrompt != "" ||
-		a.showQuitConfirm || a.makerExportPack > 0 || s.disconnectDlg.open || a.serverNoticeDlg.open ||
-		a.fontWarnDlg.open || s.evidDiscardConfirm || s.evidServerPickerOpen || demoBrowser.open ||
-		contentPanel.open || a.showReset || a.classicEdit || a.layoutEdit || (a.updateRel != nil && a.updateShow)
-}
-
-// appKeyboardCovered reports the live surfaces that own keys, without reading last pass's pointer layers.
-func (a *App) appKeyboardCovered() bool {
-	s := a.activeScreen()
-	return a.appModalOpen() || a.menuBarOpen() || s.rosterMenuOpen || s.musicMenuOpen || s.showSfxBrowser
-}
 
 // themeLoadRoots orders the roots theme.Load searches, dropping the custom root for the stock "default":
 // theme packs ship their own themes/default, which would otherwise shadow the built-in one.

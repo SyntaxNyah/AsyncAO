@@ -252,10 +252,10 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, lat compactToolboxLatch) {
 	strip := lat.strip
 	grip := compactToolboxGripRect(strip)
 	hoverArea := compactToolboxHoverRect(grip)
-	// The strip is published as an overlay covering the widgets beneath it, so own the pointer or it would blank our
-	// own widgets. lat.mark predates our publication, so an earlier overlay (the menu bar's dropdown) still blanks us.
-	prevOwner := c.PushOverlayOwner(lat.mark)
-	defer c.PopOverlayOwner(prevOwner)
+	if !a.layoutEditorArmed() {
+		c.PushLayer(uikit.LayerFloating, compactToolboxLayerID, strip)
+		defer c.PopLayer()
+	}
 	expanded := lat.expanded
 
 	if expanded && !a.d.Prefs.Load().ToolboxSeen {
@@ -391,15 +391,14 @@ type compactToolboxLatch struct {
 	expanded bool
 	// strip is the one rect published and painted.
 	strip sdl.Rect
-	// mark is the overlay registry depth before our publication, so we are exempt from our own rect but not earlier
-	// ones.
-	mark int
 }
+
+var compactToolboxLayerID = uikit.ID("App.compactToolbox/layer")
 
 // latchCompactToolbox computes that answer. It must run inside the pass, below the theme dispatch, because
 // a.toolboxThemeRectOn is cleared every frame by drawCourtroom and re-armed only by drawCourtroomThemed.
 func (a *App) latchCompactToolbox(w, h int32) compactToolboxLatch {
-	lat := compactToolboxLatch{set: true, mark: a.ctx.OverlayMark()}
+	lat := compactToolboxLatch{set: true}
 	if a.panelHidden(panelToolbox) {
 		return lat // drawCompactToolbox early-returns; nothing is painted, so nothing is fenced
 	}
@@ -420,7 +419,7 @@ func (a *App) latchCompactToolbox(w, h int32) compactToolboxLatch {
 // post-courtroom site draws), a return-to-top modal open, hidden, or collapsed, it would eat clicks over empty pixels.
 func (a *App) fenceCompactToolbox(w, h int32) {
 	c := a.ctx
-	a.toolboxFence = compactToolboxLatch{mark: c.OverlayMark()}
+	a.toolboxFence = compactToolboxLatch{}
 	if a.classicEdit || a.layoutEdit {
 		return
 	}
@@ -433,7 +432,8 @@ func (a *App) fenceCompactToolbox(w, h int32) {
 	if !a.toolboxFence.expanded {
 		return
 	}
-	c.AddOverlay(a.toolboxFence.strip)
+	c.PushLayer(uikit.LayerFloating, compactToolboxLayerID, a.toolboxFence.strip)
+	c.PopLayer()
 }
 
 // compactToolboxStripRect is the strip's footprint (grip + chips), routed through the slotToolbox override.
@@ -473,12 +473,12 @@ func (a *App) editOverToolbox(w, h int32) bool {
 	if !a.toolboxThemeRectOn && !a.panelHidden(panelToolbox) {
 		strip := a.compactToolboxStripRect(w, h)
 		grip := compactToolboxGripRect(strip)
-		if c.MouseIn(strip) && !c.MouseIn(grip) {
+		if c.Hovering(strip) && !c.Hovering(grip) {
 			return true // over a chip, not the grip
 		}
 	}
 	// The pieces panel takes its own input post-courtroom, so a press under it must not grab a box.
-	if a.toolboxPinned && a.toolboxPieces && c.MouseIn(a.toolboxPiecesRect(w, h)) {
+	if a.toolboxPinned && a.toolboxPieces && c.Hovering(a.toolboxPiecesRect(w, h)) {
 		return true
 	}
 	return false
@@ -635,10 +635,16 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 		return
 	}
 	c := a.ctx
-	if !a.ownsMouse(floatID{layer: floatPieces}) && !a.layoutEditorArmed() {
-		defer c.RestorePointer(c.HidePointer())
-	}
 	panel := a.toolboxPiecesRect(w, h)
+	if !a.layoutEditorArmed() {
+		layerID := floatID{layer: floatPieces}.widgetID()
+		c.PushLayer(uikit.LayerFloating, layerID, panel)
+		defer c.PopLayer()
+		if c.EscFor(layerID) {
+			a.toolboxPieces = false
+			return
+		}
+	}
 	c.Fill(panel, uikit.ColPanel)
 	c.Border(panel, uikit.ColAccent)
 	c.Heading(panel.X+pad, panel.Y+6, "Hide UI pieces", uikit.ColText)

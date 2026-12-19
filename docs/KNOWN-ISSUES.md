@@ -12,28 +12,20 @@ it is covering. This is a bug **class**, not a bug — it recurs every time a ne
 overlay is added, which is why the client grew ad-hoc answers before the shared
 layer list and overlay registry.
 
-The generalized primitive now exists: `AddOverlay` (`internal/uikit/overlays.go`)
-publishes an overlay's painted rect into a bounded, frame-scoped registry, and
-`Hovering()` (`internal/uikit/ui.go`) reads it alongside the layer and `clipOn`
-checks, so anything beneath a published rect reads as not-hovered. It nests, it
-cannot strand (it is cleared in `BeginFrame`), and an occluder's
-own chips stay live because it hit-tests from inside its own ownership scope.
+The shared layer list (`internal/uikit/layers.go`) publishes each surface's
+painted rect, and `Hovering()` (`internal/uikit/ui.go`) reads it alongside the
+`clipOn` checks, so anything beneath a published rect reads as not-hovered. Layers
+are rebuilt every pass and retired when their surface closes.
 
-**Two limits keep this open.** First, adoption: only the compact toolbox strip and
-the menu bar (its strip, its panes and its submenus) publish today. Every other
-overlay still relies on the older per-case fences or on nothing at all. Second,
-reach: `hovering()` is the **only** consumer, so the registry covers
-`hovering()`-based hit tests only — raw `pointIn()` sites (the layout editors' drag
-tests, a dropdown's own list rows) still see straight through a fence unless they
-call `c.overlayFenced` themselves.
+**Reach keeps this open.** `Hovering()`-based hit tests honour the list, but raw
+`PointIn` sites still see through it unless they deliberately use raw input. Each
+new raw site needs a decision, not an assumption that the layer list covers it.
 
-The rule for anything new: **an overlay that paints over pixels a screen already
-drew must publish that rect**, from **inside** the pass that draws it — never from
-a site that also runs on frames where that pass didn't draw, because a latched
-position is stale then and a fence over pixels nothing painted is the mirror image
-of the leak it fixes. Closing this entry means sweeping every remaining overlay
-onto the primitive and deciding, per raw `pointIn()` site, whether it should honour
-a fence — an audit across the whole kit rather than a localized change.
+The rule for anything new: **a surface that paints over pixels a screen already
+drew must publish a layer over that rect**, from inside the pass that draws it.
+A latched position is stale on frames where that pass did not draw, and a layer
+over pixels nothing painted is the mirror image of the leak it fixes. Closing this
+entry means finishing the raw-`PointIn` audit across the whole kit.
 
 ## Theme font `_sharp` is parsed and deliberately not applied
 

@@ -170,9 +170,7 @@ func TestContentPanelCloseCancels(t *testing.T) {
 	}
 }
 
-// TestContentPanelCloseViaEsc pins that closeTopOverlay claims the open content
-// panel (its Esc rung), cancelling the job — mutually exclusive with the demo
-// browser rung above it.
+// TestContentPanelCloseViaEsc pins that the panel's layer closes it and cancels the job.
 func TestContentPanelCloseViaEsc(t *testing.T) {
 	resetContentPanel(t)
 	a := headlessProbeApp(t, nil, false)
@@ -182,9 +180,8 @@ func TestContentPanelCloseViaEsc(t *testing.T) {
 	}
 	contentPanel.open = true
 	contentPanel.rec = rec
-	if !a.closeTopOverlay() {
-		t.Fatal("closeTopOverlay must claim the open content panel")
-	}
+	a.ctx = drawnCtx(t, nil)
+	driveDrawEscape(a.ctx, func() { a.drawContentPanel(frameHarnessW, frameHarnessH) })
 	if contentPanel.open || a.contentBusy {
 		t.Error("Esc close must close the panel and cancel the job")
 	}

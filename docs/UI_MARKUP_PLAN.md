@@ -64,8 +64,8 @@ differ, this file wins.
 review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`), U3
 (press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
 over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
-dropdown lists on it) and U5b (dialogs, menus and editors on it). Next is U5c (see U5's
-notes). The frame benchmarks swing about 45% between runs on the dev machine, so compare
+dropdown lists on it), U5b (dialogs, menus and editors on it) and U5c (every remaining
+surface on it; Escape by layer). Next is U5d. The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1504,6 +1504,20 @@ remains for the hotkey sheet and the four always-on-top kinds: U5c. Tests:
 `TestPointerBlockedBelowModal`, `TestMouseRealBetweenPasses`, `TestDropdownInsideModalIsClickable`,
 `TestSecondModalWins`, `TestRosterMenuOutsidePressDoesNotClickThrough`.
 
+Notes from building U5c (2026-12-19). The pieces, hotkey sheet and invite banner are
+`LayerFloating`; the palette is `LayerModal` over the window and closes on an outside press
+without clicking through. A layer owner calls `EscFor(id)` while drawing; the topmost layer
+that called it in the last pass gets Escape, and `EscGoesToLayer` gates the per-screen
+fallbacks in `App.Frame`. Key captures (hotkey sheet included, the old bug) take Escape
+before any layer. The five button-only dialogs take their safe answer on Escape.
+`RetireLayer(id)` stops a closed layer from blocking in the current and next pass; without
+it a closed dropdown or menu blocked the frame after it closed. The overlay registry,
+`HidePointer`/`RestorePointer`, `closeTopOverlay` and `hkSheetFencesPointer` are deleted.
+Still there: the 17 dialog flags that publish `appModalLayerID` before the screens draw,
+now inline at the top of `App.Frame` (U5d). Tests: `TestEscapeClosesTopLayerOnly`,
+`TestEscapeTakesTheSafeDialogAnswer`, `TestEscapeCancelsHotkeyCaptureAndKeepsSheetOpen`,
+`TestPiecesAndInviteLayersBlockTheWindowBeneath`, `TestWardrobeEscClosesOneLayerAtATime`.
+
 #### U5d. Direct pointer reads and paint-order workarounds
 
 Added after U5b's review (2026-12-19): after U5c the layer list should be the one place that
@@ -1517,6 +1531,9 @@ Work:
 - `menuBarLatch`, `compactToolboxLatch` and `tabStripPaintLatch` exist because input had to
   be settled before the screen drew. With hit tests on last pass's layers they may be
   unnecessary: delete each one whose test still passes without it, and note why any must stay.
+- The dialog flag list at the top of `App.Frame` publishes one shared modal layer before the
+  screens draw, because each dialog paints after them. Each dialog publishes its own layer
+  instead (from where its open state lives, or by drawing before the screens); the list goes.
 
 Tests: one click-through test per converted family (a press on a floating window, menu or
 open list over the site does not reach it); the latch tests keep passing or are replaced with
