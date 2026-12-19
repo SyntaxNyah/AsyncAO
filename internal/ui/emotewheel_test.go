@@ -174,7 +174,7 @@ func TestWheelEventOverEmoteGridSelectsWithoutOverflow(t *testing.T) {
 	if a.emoteGridScrolls() {
 		t.Fatal("fixture must fit on one page so the wheel cannot rely on overflow scrolling")
 	}
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, first.X+first.W/2, first.Y+first.H/2)
 	wheelBy(a.ctx, wheelTestDown)
 	draw()
@@ -182,7 +182,7 @@ func TestWheelEventOverEmoteGridSelectsWithoutOverflow(t *testing.T) {
 		t.Fatalf("real wheel down over the grid selected %d, want %d", got, wheelTestSecondEmote)
 	}
 
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, first.X+first.W/2, first.Y+first.H/2)
 	wheelBy(a.ctx, wheelTestUp)
 	draw()

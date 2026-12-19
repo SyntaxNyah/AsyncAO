@@ -344,20 +344,20 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 	c := drawnCtx(t, nil)
 	a.ctx = c
 	a.oocPct, a.logPct = uikit.DefaultScalePct, uikit.DefaultScalePct
-	c.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // the "theme font" stand-in
-	c.SetEmojiFont(twemojiTTF)                                            // colour emoji, as a real session has
+	c.Fonts.SetChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // the "theme font" stand-in
+	c.Fonts.SetEmoji(twemojiTTF)                                            // colour emoji, as a real session has
 
 	// Preconditions — assert them, don't assume: two faces of equal width can't diverge.
 	const motd = "\U0001F49B Welcome to Killing Fever Online, or KFO for short. This server is responsible " +
 		"for the KFO-Server codebase, used by Vanilla and everyone else."
 	plain := "Welcome to Killing Fever Online, or KFO for short."
-	if fontWidth(c.LogFont(a.oocPct), plain) == fontWidth(base, plain) {
+	if fontWidth(c.Fonts.Log(a.oocPct), plain) == fontWidth(base, plain) {
 		t.Fatal("fixture must use faces of DIFFERENT width, else the desync is invisible")
 	}
-	if c.EmojiFont(a.oocPct) == nil {
+	if c.Fonts.Emoji(a.oocPct) == nil {
 		t.Fatal("fixture must load a colour-emoji face, else the emoji wrap branch never runs")
 	}
-	if c.LogFontFor(a.oocPct, motd) != c.LogFontFor(a.oocPct, plain) {
+	if c.Fonts.LogFor(a.oocPct, motd) != c.Fonts.LogFor(a.oocPct, plain) {
 		t.Error("the paragraph and a plain row picked different faces — the line moved off the set's first face")
 	}
 

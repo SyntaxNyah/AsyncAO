@@ -32,7 +32,7 @@ func (a *App) ensureFallbackFontLoad() {
 // queued for the font scan, or a finished load waiting to be installed. A static screen draws only for a
 // reason, and a wake event alone is not one. Cheap: field reads and channel lengths.
 func (a *App) fontWorkPending() bool {
-	if a.ctx != nil && a.ctx.FontWorkPending() {
+	if a.ctx != nil && a.ctx.Fonts.WorkPending() {
 		return true
 	}
 	return len(a.fallbackFontRes) > 0 || len(a.cjkFontRes) > 0 || len(a.emojiFontRes) > 0 || len(a.censusRes) > 0
@@ -62,7 +62,7 @@ func loadFontFiles(paths []string, ch chan<- [][]byte) {
 func (a *App) pollFallbackFont() {
 	select {
 	case data := <-a.fallbackFontRes:
-		a.ctx.SetFallbackFonts(data)
+		a.ctx.Fonts.SetFallbacks(data)
 		a.stage().InvalidateChatText() // re-raster the visible message with the broader coverage
 	default:
 	}
@@ -126,7 +126,7 @@ func (a *App) ensureCJKFontLoad() {
 func (a *App) pollCJKFont() {
 	select {
 	case data := <-a.cjkFontRes:
-		a.ctx.SetCJKFonts(data)
+		a.ctx.Fonts.SetCJK(data)
 		a.stage().InvalidateChatText()
 	default:
 	}

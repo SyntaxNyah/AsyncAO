@@ -146,32 +146,32 @@ func (a *App) drawMissingSpriteSettings(y int32) int32 {
 	c := a.ctx
 	pad := a.formX
 	snap := a.d.Prefs.Load()
-	if next := c.Checkbox(uikit.ID("App.drawMissingSpriteSettings/Show a placeholder when a character sprite can't be found"), pad, y, "Show a placeholder when a character sprite can't be found", snap.ShowMissingPlaceholder); next != snap.ShowMissingPlaceholder {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawMissingSpriteSettings/Show a placeholder when a character sprite can't be found"), pad, y, "Show a placeholder when a character sprite can't be found", snap.ShowMissingPlaceholder); next != snap.ShowMissingPlaceholder {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShowMissingPlaceholder = next })
 	}
 	y += settRowH
 
 	custom := snap.ErrorSpriteCustom
-	if next := c.Checkbox(uikit.ID("App.drawMissingSpriteSettings").With(errorSpriteUseLabel), pad, y, errorSpriteUseLabel, custom); next != custom {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawMissingSpriteSettings").With(errorSpriteUseLabel), pad, y, errorSpriteUseLabel, custom); next != custom {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ErrorSpriteCustom = next })
 		a.reloadErrorSprite()
 	}
-	fieldX := pad + c.CheckboxWidth(errorSpriteUseLabel) + settBtnGap
+	fieldX := pad + c.Widgets.CheckboxWidth(errorSpriteUseLabel) + settBtnGap
 	fieldW := pad + a.formW - fieldX
 	picker := a.d.Capabilities.Has(platform.PickFile)
 	if picker {
-		browseW := c.TextWidth(errorSpriteBrowse) + labelBtnPadX
+		browseW := c.Text.Width(errorSpriteBrowse) + labelBtnPadX
 		fieldW -= browseW + settBtnGap
-		if c.Button(uikit.ID("App.drawMissingSpriteSettings").With(errorSpriteBrowse), sdl.Rect{X: fieldX + fieldW + settBtnGap, Y: y, W: browseW, H: btnH}, errorSpriteBrowse) {
+		if c.Widgets.Button(uikit.ID("App.drawMissingSpriteSettings").With(errorSpriteBrowse), sdl.Rect{X: fieldX + fieldW + settBtnGap, Y: y, W: browseW, H: btnH}, errorSpriteBrowse) {
 			a.browseForErrorSprite()
 		}
 	}
 	field := sdl.Rect{X: fieldX, Y: y, W: fieldW, H: fieldH}
-	path, enter := c.TextField(errorSpriteFieldID, field, snap.ErrorSpriteFile, "PNG, WebP, GIF, APNG or JPG file")
+	path, enter := c.Fields.TextField(errorSpriteFieldID, field, snap.ErrorSpriteFile, "PNG, WebP, GIF, APNG or JPG file")
 	if path != snap.ErrorSpriteFile {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ErrorSpriteFile = path })
 	}
-	focused := c.Focused() == errorSpriteFieldID
+	focused := c.Focus.ID() == errorSpriteFieldID
 	if enter || (settings.errorSpriteFocused && !focused) {
 		a.reloadErrorSprite()
 	}
@@ -196,7 +196,7 @@ func (a *App) browseForErrorSprite() {
 		location = filepath.Dir(current)
 	}
 	a.d.Desktop.PickFiles(sdl.DialogOptions{
-		Window:   a.ctx.Window(),
+		Window:   a.ctx.Window.Handle(),
 		Title:    "Pick a missing-sprite image",
 		Location: location,
 		Filters:  errorSpriteFilters,

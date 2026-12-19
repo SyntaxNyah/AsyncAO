@@ -171,11 +171,11 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 			if a.layoutEdit {
 				t.Error("Escape did not exit the editor")
 			}
-			a.ctx.BeginDraw()
-			if a.ctx.ModalOpen() {
+			a.ctx.Frame.BeginDraw()
+			if a.ctx.Layers.ModalOpen() {
 				t.Error("the editor's layer outlived it and still blocks the pointer")
 			}
-			a.ctx.FinishFrame()
+			a.ctx.Frame.Finish()
 		})
 	}
 }
@@ -343,7 +343,7 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 				pointAt(ctx, pointerX(ctx)+d, pointerY(ctx)+d)
 				drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 				release(ctx)
-				ctx.TakeClick()
+				ctx.Input.TakeClick()
 				drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 				after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
@@ -420,7 +420,7 @@ func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 					drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 				}
 				release(ctx)
-				ctx.TakeClick()
+				ctx.Input.TakeClick()
 				drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 				if a.tabStripThemeParked() {
@@ -532,7 +532,7 @@ func TestTabStripDragReleaseInvalidatesTheLayoutCache(t *testing.T) {
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 
 	release(ctx)
-	ctx.TakeClick()
+	ctx.Input.TakeClick()
 	a.themeWindowLayout(stripEditW, stripEditH) // the frame's rebuild, before the release is seen
 	if !a.themeLay.valid {
 		t.Fatal("fixture: the cache must be valid going into the release, or nothing is being tested")
@@ -660,7 +660,7 @@ func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 			pointAt(ctx, pointerX(ctx)+37, pointerY(ctx)+143)
 			drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 			release(ctx)
-			ctx.TakeClick()
+			ctx.Input.TakeClick()
 			drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)
@@ -738,7 +738,7 @@ func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 			pointAt(ctx, pointerX(ctx), pointerY(ctx)+stripGridDragDY)
 			drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 			release(ctx)
-			ctx.TakeClick()
+			ctx.Input.TakeClick()
 			drawLayoutEditorTestFrame(a, tc.w, tc.h, a.themeWindowLayout(tc.w, tc.h))
 
 			after, ok := a.themeWindowLayout(tc.w, tc.h).rect(themeTabBarKey)

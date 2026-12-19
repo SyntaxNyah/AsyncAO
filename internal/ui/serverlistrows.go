@@ -76,7 +76,7 @@ func (a *App) drawServerRows(r, view sdl.Rect, cols serverColumns, isNarrow bool
 	for i := range list.cards {
 		card := &list.cards[i]
 		if y := r.Y + card.y; inView(y, card.h) {
-			c.RoundRect(sdl.Rect{X: r.X, Y: y, W: r.W, H: card.h}, a.wardRad(wardRadCard), serverCardEdge, lcCard, lcLine)
+			c.Draw.RoundRect(sdl.Rect{X: r.X, Y: y, W: r.W, H: card.h}, a.wardRad(wardRadCard), serverCardEdge, lcCard, lcLine)
 		}
 	}
 	for i := range list.rows {
@@ -113,12 +113,12 @@ func (p serverPlace) fill(a *App, part sdl.Rect, col sdl.Color) {
 	if !p.isFirst && !p.isLast {
 		part.X = max(part.X, inner.X)
 		part.W = min(part.W, inner.W)
-		c.Fill(part, col)
+		c.Draw.Fill(part, col)
 		return
 	}
-	prev := c.PushClip(part)
-	c.FillRound(inner, a.wardRad(wardRadCard-serverCardEdge), col)
-	c.PopClip(prev)
+	prev := c.Draw.PushClip(part)
+	c.Draw.FillRound(inner, a.wardRad(wardRadCard-serverCardEdge), col)
+	c.Draw.PopClip(prev)
 }
 
 // edge draws the coloured edge at the left of the row.
@@ -129,7 +129,7 @@ func (p serverPlace) edge(a *App, col sdl.Color) {
 // line draws the thin line between this row and the one above.
 func (p serverPlace) line(a *App) {
 	if p.hasLine {
-		a.ctx.Fill(sdl.Rect{X: p.box.X + serverLineInset, Y: p.box.Y, W: p.box.W - 2*serverLineInset, H: 1}, lcLine)
+		a.ctx.Draw.Fill(sdl.Rect{X: p.box.X + serverLineInset, Y: p.box.Y, W: p.box.W - 2*serverLineInset, H: 1}, lcLine)
 	}
 }
 
@@ -163,7 +163,7 @@ func (a *App) drawServerRow(row *serverRow, p serverPlace) {
 
 func (a *App) drawServerHead(group serverGroup, r sdl.Rect, isNarrow bool) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
-	face, textY, x := c.ChromeFace(), midY-a.wardLineH()/2, r.X+serverLineInset
+	face, textY, x := c.Fonts.ChromeFace(), midY-a.wardLineH()/2, r.X+serverLineInset
 	title, after, ink := "", "", wcSoft
 	switch group {
 	case serverGroupSaved:
@@ -189,11 +189,11 @@ func (a *App) drawServerHead(group serverGroup, r sdl.Rect, isNarrow bool) {
 		after = "Loading the public list …"
 	}
 	if title != "" {
-		c.LabelClippedFont(face, x, textY, r.W, title, ink, true)
-		w, _ := c.FontTextWidth(face, title, true)
+		c.Text.LabelClippedFont(face, x, textY, r.W, title, ink, true)
+		w, _ := c.Text.FontWidth(face, title, true)
 		x += w + serverGap
 	}
-	c.LabelClipped(x, textY, r.X+r.W-x, after, lcDim)
+	c.Text.LabelClipped(x, textY, r.X+r.W-x, after, lcDim)
 }
 
 // drawShowOld draws the tick box for the incompatible servers at the right of the heading.
@@ -203,7 +203,7 @@ func (a *App) drawShowOld(r sdl.Rect, midY int32) {
 	if a.serverCheck(uikit.ID("App.drawShowOld/serverCheck"), x, midY, list.oldLabel, list.showOld, lcDim) {
 		list.press(serverShowOld, nil)
 	}
-	a.ctx.Tooltip(sdl.Rect{X: x, Y: r.Y, W: r.X + r.W - x, H: r.H}, "Servers that only take old connections, which AsyncAO cannot make")
+	a.ctx.Tips.Tooltip(sdl.Rect{X: x, Y: r.Y, W: r.X + r.W - x, H: r.H}, "Servers that only take old connections, which AsyncAO cannot make")
 }
 
 // isBusy reports whether somebody is on the server.
@@ -223,7 +223,7 @@ func (a *App) cutRow(row *serverRow, cols serverColumns, isNarrow bool) {
 }
 
 func (a *App) drawServer(row *serverRow, p serverPlace) {
-	c, list, face := a.ctx, &a.lobby, a.ctx.ChromeFace()
+	c, list, face := a.ctx, &a.lobby, a.ctx.Fonts.ChromeFace()
 	a.cutRow(row, p.cols, p.isNarrow)
 	// top is the line that every row has; an opened one goes on below it.
 	top := sdl.Rect{X: p.box.X, Y: p.box.Y, W: p.box.W, H: serverRowH(p.isNarrow)}
@@ -233,7 +233,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 	isDragged := list.drag.isOn && list.drag.url == row.entry.SavedAs
 
 	a.drawServerBack(row, p, isMarked, isDragged)
-	if (isDragged || c.Hovering(p.box)) && list.canDrag(row) {
+	if (isDragged || c.Input.Hovering(p.box)) && list.canDrag(row) {
 		a.drawServerGrip(p.box.X+serverGripX, midY)
 	}
 
@@ -253,14 +253,14 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 	}
 	a.drawServerName(row, p.cols.name, textY, ink, tab >= 0)
 	if row.nameIsCut {
-		c.Tooltip(sdl.Rect{X: p.cols.name.x, Y: top.Y, W: p.cols.name.w, H: top.H}, row.entry.Name)
+		c.Tips.Tooltip(sdl.Rect{X: p.cols.name.x, Y: top.Y, W: p.cols.name.w, H: top.H}, row.entry.Name)
 	}
 	if !isOpen || p.isNarrow {
-		c.LabelClipped(p.cols.about.x, textY, p.cols.about.w, row.about, aboutInk)
+		c.Text.LabelClipped(p.cols.about.x, textY, p.cols.about.w, row.about, aboutInk)
 		a.drawFound(p.cols.about.x, textY, row.about, row.aboutHit, false)
 	}
-	playersW, _ := c.FontTextWidth(face, row.players, isBusy)
-	c.LabelClippedFont(face, p.cols.players.right()-playersW, textY, p.cols.players.w, row.players, playersInk, isBusy)
+	playersW, _ := c.Text.FontWidth(face, row.players, isBusy)
+	c.Text.LabelClippedFont(face, p.cols.players.right()-playersW, textY, p.cols.players.w, row.players, playersInk, isBusy)
 
 	isTaken := false // a button of the row took the click
 	if !isOld {
@@ -284,7 +284,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 	if isOpen {
 		a.drawOpenServer(row, p, top)
 	}
-	if !isTaken && c.Pressable(uikit.ID("App.drawServer/top"), top, uikit.PressOpts{}).Clicked {
+	if !isTaken && c.Input.Pressable(uikit.ID("App.drawServer/top"), top, uikit.PressOpts{}).Clicked {
 		list.press(serverMark, &row.entry)
 	}
 }
@@ -296,14 +296,14 @@ func (a *App) drawServerBack(row *serverRow, p serverPlace, isMarked, isDragged 
 		p.fill(a, p.box, lcHover)
 	case isMarked:
 		p.fill(a, p.box, mixColor(lcCard, a.ward.accent, serverMixMarked))
-	case c.Hovering(p.box):
+	case c.Input.Hovering(p.box):
 		p.fill(a, p.box, lcHover)
 	}
 	p.hasLine = p.hasLine && !isMarked
 	p.line(a)
 	p.edge(a, serverSecurityColor(&row.entry))
 	if isDragged {
-		c.Border(sdl.Rect{X: p.box.X + serverCardEdge, Y: p.box.Y, W: p.box.W - 2*serverCardEdge, H: p.box.H}, a.ward.accent)
+		c.Draw.Border(sdl.Rect{X: p.box.X + serverCardEdge, Y: p.box.Y, W: p.box.W - 2*serverCardEdge, H: p.box.H}, a.ward.accent)
 	}
 }
 
@@ -312,7 +312,7 @@ func (a *App) isServerGrip(row *serverRow, view sdl.Rect, top int32) bool {
 	c, key := a.ctx, &a.lobby.key
 	pad := (view.W - key.w) / 2
 	cols := serverColumnsFor(pad, key.w, key.isNarrow)
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	isOnButton := (mx >= cols.star.x && mx < cols.star.right()) || mx >= cols.button.x
 	return mx >= pad && !isOnButton && my < top+row.y+serverRowH(key.isNarrow)
 }
@@ -320,7 +320,7 @@ func (a *App) isServerGrip(row *serverRow, view sdl.Rect, top int32) bool {
 func (a *App) drawServerGrip(x, midY int32) {
 	for col := range int32(2) {
 		for row := range int32(3) {
-			a.ctx.Fill(sdl.Rect{X: x + col*serverGripStepX, Y: midY - serverGripStepY - 1 + row*serverGripStepY, W: serverGripDot, H: serverGripDot}, lcDim)
+			a.ctx.Draw.Fill(sdl.Rect{X: x + col*serverGripStepX, Y: midY - serverGripStepY - 1 + row*serverGripStepY, W: serverGripDot, H: serverGripDot}, lcDim)
 		}
 	}
 }
@@ -330,12 +330,12 @@ func (a *App) drawServerStar(row *serverRow, r sdl.Rect) bool {
 	icon, ink, hint := uikit.IconStar, lcStar, "Save, so that it stays on top"
 	if row.entry.SavedAs != "" {
 		icon, ink, hint = uikit.IconStarFull, lcGold, "Saved. Click to remove"
-	} else if c.Hovering(r) {
+	} else if c.Input.Hovering(r) {
 		ink = lcGold
 	}
 	a.drawServerIcon(icon, r, serverStarIcon, ink)
-	c.Tooltip(r, hint)
-	if !c.Pressable(uikit.ID("App.drawServerStar/r"), r, uikit.PressOpts{}).Clicked {
+	c.Tips.Tooltip(r, hint)
+	if !c.Input.Pressable(uikit.ID("App.drawServerStar/r"), r, uikit.PressOpts{}).Clicked {
 		return false
 	}
 	a.lobby.press(serverStar, &row.entry)
@@ -344,13 +344,13 @@ func (a *App) drawServerStar(row *serverRow, r sdl.Rect) bool {
 
 func (a *App) drawServerName(row *serverRow, col serverSpan, textY int32, ink sdl.Color, isInTab bool) {
 	const tag = "open"
-	c, face, w := a.ctx, a.ctx.ChromeFace(), col.w
+	c, face, w := a.ctx, a.ctx.Fonts.ChromeFace(), col.w
 	if isInTab {
-		nameW, _ := c.FontTextWidth(face, row.name, row.isBusy())
-		w = min(nameW, col.w-c.TextWidth(tag)-serverGap)
-		c.Label(col.x+w+serverGap, textY, tag, a.serverPale())
+		nameW, _ := c.Text.FontWidth(face, row.name, row.isBusy())
+		w = min(nameW, col.w-c.Text.Width(tag)-serverGap)
+		c.Text.Label(col.x+w+serverGap, textY, tag, a.serverPale())
 	}
-	c.LabelClippedFont(face, col.x, textY, w, row.name, ink, row.isBusy())
+	c.Text.LabelClippedFont(face, col.x, textY, w, row.name, ink, row.isBusy())
 	a.drawFound(col.x, textY, row.name, row.nameHit, row.isBusy())
 }
 
@@ -360,20 +360,20 @@ func (a *App) drawFound(x, y int32, text string, hit textSpan, isBold bool) {
 		return
 	}
 	c := a.ctx
-	prev := c.PushClip(sdl.Rect{X: x + hit.x0, Y: y, W: hit.x1 - hit.x0, H: a.wardLineH()})
-	c.LabelClippedFont(c.ChromeFace(), x, y, hit.x1, text, a.ward.accent, isBold)
-	c.PopClip(prev)
+	prev := c.Draw.PushClip(sdl.Rect{X: x + hit.x0, Y: y, W: hit.x1 - hit.x0, H: a.wardLineH()})
+	c.Text.LabelClippedFont(c.Fonts.ChromeFace(), x, y, hit.x1, text, a.ward.accent, isBold)
+	c.Draw.PopClip(prev)
 }
 
 func (a *App) drawServerShield(isEncrypted bool, r sdl.Rect) {
 	if !isEncrypted {
 		a.drawServerIcon(uikit.IconShield, r, serverIcon, lcYellow)
-		a.ctx.Tooltip(r, "The connection is not encrypted. You can still join.")
+		a.ctx.Tips.Tooltip(r, "The connection is not encrypted. You can still join.")
 		return
 	}
 	a.drawServerIcon(uikit.IconShieldFull, r, serverIcon, lcGreen)
 	a.drawServerIcon(uikit.IconCheck, r, serverTickIcon, lcPanel)
-	a.ctx.Tooltip(r, "The connection is encrypted")
+	a.ctx.Tips.Tooltip(r, "The connection is encrypted")
 }
 
 // drawOpenServer draws the whole text of an opened server and the facts below it.
@@ -401,9 +401,9 @@ func (a *App) drawOpenServer(row *serverRow, p serverPlace, top sdl.Rect) {
 	case network.SecurityLegacyTCP:
 		security, ink = "Incompatible", wcDangerSoft
 	}
-	x += c.Label(x, textY, row.address, lcDim) + serverFactsGap
-	x += c.Label(x, textY, security, ink) + serverFactsGap
-	x += c.Label(x, textY, row.visit, lcDim) + serverFactsGap
+	x += c.Text.Label(x, textY, row.address, lcDim) + serverFactsGap
+	x += c.Text.Label(x, textY, security, ink) + serverFactsGap
+	x += c.Text.Label(x, textY, row.visit, lcDim) + serverFactsGap
 	if row.canEdit() {
 		const edit = "Edit"
 		if a.serverButton(uikit.ID("App.drawOpenServer/serverButton"), sdl.Rect{X: x, Y: y, W: a.serverButtonW(edit), H: factsH}, edit, a.outlineLook(false), false) {
@@ -423,10 +423,10 @@ func (a *App) drawServerTextLine(id uikit.WidgetID, x, y, maxW, line int32, text
 		end := min(link.x1, maxW)
 		a.drawServerTextPart(x, y, maxW, drawn, link.x0, text, wcSoft)
 		a.drawServerTextPart(x, y, maxW, link.x0, end, text, a.ward.accent)
-		if r := (sdl.Rect{X: x + link.x0, Y: y, W: end - link.x0, H: serverTextLineH}); c.Hovering(r) {
-			c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 1}, a.ward.accent)
-			c.Tooltip(r, link.url)
-			if c.Pressable(id.With("r").At(i), r, uikit.PressOpts{}).Clicked {
+		if r := (sdl.Rect{X: x + link.x0, Y: y, W: end - link.x0, H: serverTextLineH}); c.Input.Hovering(r) {
+			c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 1}, a.ward.accent)
+			c.Tips.Tooltip(r, link.url)
+			if c.Input.Pressable(id.With("r").At(i), r, uikit.PressOpts{}).Clicked {
 				a.openBrowser(schemeForOpen(link.url))
 			}
 		}
@@ -441,20 +441,20 @@ func (a *App) drawServerTextPart(x, y, maxW, lo, hi int32, text string, ink sdl.
 		return
 	}
 	c := a.ctx
-	prev := c.PushClip(sdl.Rect{X: x + lo, Y: y, W: hi - lo, H: serverTextLineH})
-	c.LabelClipped(x, y+(serverTextLineH-a.wardLineH())/2, maxW, text, ink)
-	c.PopClip(prev)
+	prev := c.Draw.PushClip(sdl.Rect{X: x + lo, Y: y, W: hi - lo, H: serverTextLineH})
+	c.Text.LabelClipped(x, y+(serverTextLineH-a.wardLineH())/2, maxW, text, ink)
+	c.Draw.PopClip(prev)
 }
 
 // drawServerTool draws a row that is not a server but does something.
 func (a *App) drawServerTool(id uikit.WidgetID, row *serverRow, p serverPlace, icon uikit.Icon, title, about string, do serverAction) {
 	c, ink := a.ctx, a.serverPale()
-	if c.Hovering(p.box) {
+	if c.Input.Hovering(p.box) {
 		p.fill(a, p.box, lcHover)
 		ink = wcText
 	}
 	a.drawServerToolText(row, p, icon, title, about, ink, a.ward.accent)
-	if c.Pressable(id.With("p.box"), p.box, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(id.With("p.box"), p.box, uikit.PressOpts{}).Clicked {
 		a.lobby.press(do, nil)
 	}
 }
@@ -475,8 +475,8 @@ func (a *App) drawToolFace(row *serverRow, p serverPlace, icon uikit.Icon, ink, 
 	p.line(a)
 	p.edge(a, a.serverCalm())
 	a.drawServerIcon(icon, sdl.Rect{X: p.cols.star.x, Y: p.box.Y, W: p.cols.star.w, H: p.box.H}, serverIcon, mark)
-	c.LabelClipped(p.cols.name.x, textY, p.cols.name.w, row.name, ink)
-	c.LabelClipped(p.cols.about.x, textY, p.cols.about.w, row.about, lcDim)
+	c.Text.LabelClipped(p.cols.name.x, textY, p.cols.name.w, row.name, ink)
+	c.Text.LabelClipped(p.cols.about.x, textY, p.cols.about.w, row.about, lcDim)
 }
 
 // addressShareHalves is where the parts of the row for connecting by address and sharing saved servers are. The
@@ -524,7 +524,7 @@ func (a *App) cutAddressShare(row *serverRow, p serverPlace, half addressShareHa
 	}
 	shareRoom := max(half.shareTextRight-half.shareTextX, 0)
 	row.shareName, _ = cutText(c, title, shareRoom, false)
-	row.shareNameW, _ = c.FontTextWidth(c.ChromeFace(), row.shareName, false)
+	row.shareNameW, _ = c.Text.FontWidth(c.Fonts.ChromeFace(), row.shareName, false)
 	row.shareAbout = ""
 	if room := shareRoom - row.shareNameW - serverGap; room >= serverHalfAboutMinW {
 		row.shareAbout, _ = cutText(c, about, room, false)
@@ -541,21 +541,21 @@ func (a *App) drawAddressShareRow(row *serverRow, p serverPlace) {
 		a.cutAddressShare(row, p, half, hasSaved)
 	}
 	ink := a.serverPale()
-	if c.Hovering(half.left) {
+	if c.Input.Hovering(half.left) {
 		p.fill(a, half.left, lcHover)
 		ink = wcText
 	}
 	a.drawToolFace(row, p, uikit.IconPlus, ink, a.ward.accent)
-	if c.Pressable(uikit.ID("App.drawAddressShareRow/half.left"), half.left, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(uikit.ID("App.drawAddressShareRow/half.left"), half.left, uikit.PressOpts{}).Clicked {
 		list.press(serverByAddress, nil)
 	}
 
-	c.Fill(half.divider, lcLine)
+	c.Draw.Fill(half.divider, lcLine)
 	textY := p.box.Y + (p.box.H-a.wardLineH())/2
 	a.drawServerIcon(uikit.IconShare, half.shareIcon, serverIcon, a.ward.accent)
-	c.LabelClipped(half.shareTextX, textY, half.shareTextRight-half.shareTextX, row.shareName, wcSoft)
+	c.Text.LabelClipped(half.shareTextX, textY, half.shareTextRight-half.shareTextX, row.shareName, wcSoft)
 	aboutX := half.shareTextX + row.shareNameW + serverGap
-	c.LabelClipped(aboutX, textY, half.shareTextRight-aboutX, row.shareAbout, lcDim)
+	c.Text.LabelClipped(aboutX, textY, half.shareTextRight-aboutX, row.shareAbout, lcDim)
 	if hasSaved && a.serverButton(uikit.ID("App.drawAddressShareRow/serverButton/Export"), half.exportR, "Export", a.outlineLook(false), false) {
 		list.press(serverExport, nil)
 	}
@@ -610,7 +610,7 @@ func (a *App) drawAddressForm(p serverPlace) {
 	}
 	x += checkW + 2*serverGap
 	if a.serverButton(uikit.ID("App.drawAddressForm/serverButton"), sdl.Rect{X: x, Y: field.Y, W: connectW, H: field.H}, label, look, false) || enter || enterName {
-		c.TakeEnter()
+		c.Input.TakeEnter()
 		list.press(serverConnect, nil)
 	}
 	x += connectW + serverGap
@@ -650,7 +650,7 @@ func (a *App) drawServerEdit(row *serverRow, p serverPlace) {
 		button.X, button.Y = x, p.box.Y+serverEditNarrowH-serverRowPad-field.H
 	}
 	if a.serverButton(uikit.ID("App.drawServerEdit/serverButton"), button, save, a.strongLook(), false) || enter || enterName {
-		c.TakeEnter()
+		c.Input.TakeEnter()
 		list.press(serverEditSave, &row.entry)
 	}
 	button.X, button.W = button.X+button.W+serverGap, cancelW
@@ -671,12 +671,12 @@ func (a *App) drawServerLoading(p serverPlace) {
 	for i := int32(0); i*rowH < p.box.H; i++ {
 		y := p.box.Y + i*rowH
 		if i > 0 {
-			c.Fill(sdl.Rect{X: p.box.X + serverLineInset, Y: y, W: p.box.W - 2*serverLineInset, H: 1}, lcLine)
+			c.Draw.Fill(sdl.Rect{X: p.box.X + serverLineInset, Y: y, W: p.box.W - 2*serverLineInset, H: 1}, lcLine)
 		}
 		// Different widths, so that it looks like text.
 		nameW, aboutW := 95+i*37%65, cols.about.w*(38+i*29%55)/wardPercent
 		for _, bar := range [...]serverSpan{{cols.star.x + 7, 12}, {cols.name.x, nameW}, {cols.about.x, aboutW}, {cols.players.right() - 14, 14}, {cols.button.x + 19, 40}} {
-			c.FillRound(sdl.Rect{X: bar.x, Y: y + (rowH-serverLoadingBarH)/2, W: bar.w, H: serverLoadingBarH}, a.wardRad(wardRadBadge), lcLoading)
+			c.Draw.FillRound(sdl.Rect{X: bar.x, Y: y + (rowH-serverLoadingBarH)/2, W: bar.w, H: serverLoadingBarH}, a.wardRad(wardRadBadge), lcLoading)
 		}
 	}
 }
@@ -686,8 +686,8 @@ func (a *App) drawServerMessage(p serverPlace, title, text, label string, do ser
 	c, midY, lineH := a.ctx, p.box.Y+p.box.H/2, a.wardLineH()
 	x, w := p.box.X+serverBarGap, a.serverButtonW(label)
 	button := sdl.Rect{X: p.box.X + p.box.W - serverBarGap - w, Y: midY - serverFormButtonH/2, W: w, H: serverFormButtonH}
-	c.LabelClippedFont(c.ChromeFace(), x, midY-lineH-1, button.X-x, title, wcText, true)
-	c.LabelClipped(x, midY+1, button.X-serverGap-x, text, lcDim)
+	c.Text.LabelClippedFont(c.Fonts.ChromeFace(), x, midY-lineH-1, button.X-x, title, wcText, true)
+	c.Text.LabelClipped(x, midY+1, button.X-serverGap-x, text, lcDim)
 	if a.serverButton(uikit.ID("App.drawServerMessage/serverButton"), button, label, a.strongLook(), false) {
 		a.lobby.press(do, nil)
 	}

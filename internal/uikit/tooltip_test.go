@@ -91,7 +91,7 @@ func TestTipBoxFallsBackWhenNothingDodges(t *testing.T) {
 	}
 }
 
-// TestUnionRectGroupsTheWholeSurface pins TooltipGroup's arithmetic: a container's
+// TestUnionRectGroupsTheWholeSurface pins Tips.TooltipGroup's arithmetic: a container's
 // claim widens the anchor to cover the whole strip, so the hint clears the hovered
 // chip AND its neighbours.
 func TestUnionRectGroupsTheWholeSurface(t *testing.T) {
@@ -107,30 +107,30 @@ func TestUnionRectGroupsTheWholeSurface(t *testing.T) {
 }
 
 // TestOnlyOneTooltipIsArmedPerFrame pins the exclusivity the kit already has by
-// construction (one tipText string, cleared every BeginFrame, last writer wins)
-// and that Hovering() honours layers — so of two stacked controls only
+// construction (one tipText string, cleared every Frame.Begin, last writer wins)
+// and that Input.Hovering() honours layers — so of two stacked controls only
 // the TOPMOST can arm a hint. A future second painter would break this.
 func TestOnlyOneTooltipIsArmedPerFrame(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	under := sdl.Rect{X: 100, Y: 100, W: 200, H: 40}
 	over := sdl.Rect{X: 120, Y: 100, W: 100, H: 40}
-	c.mouseX, c.mouseY = 150, 110
+	c.Input.mouseX, c.Input.mouseY = 150, 110
 
 	// The layer above publishes its rect before the widget underneath draws.
 	id := ID("tooltip-layer")
-	c.PushLayer(LayerFloating, id, over)
-	c.PopLayer()
-	c.Tooltip(under, "the widget underneath")
-	if c.tipText != "" {
-		t.Fatalf("a blocked widget armed a tooltip: %q", c.tipText)
+	c.Layers.Push(LayerFloating, id, over)
+	c.Layers.Pop()
+	c.Tips.Tooltip(under, "the widget underneath")
+	if c.Input.tipText != "" {
+		t.Fatalf("a blocked widget armed a tooltip: %q", c.Input.tipText)
 	}
-	c.PushLayer(LayerFloating, id, over)
-	c.Tooltip(over, "the layer on top")
-	c.PopLayer()
-	if c.tipText != "the layer on top" {
-		t.Fatalf("tipText = %q, want the topmost widget's hint", c.tipText)
+	c.Layers.Push(LayerFloating, id, over)
+	c.Tips.Tooltip(over, "the layer on top")
+	c.Layers.Pop()
+	if c.Input.tipText != "the layer on top" {
+		t.Fatalf("tipText = %q, want the topmost widget's hint", c.Input.tipText)
 	}
-	if c.tipAnchor != over {
-		t.Errorf("tipAnchor = %+v, want the armed widget's rect %+v", c.tipAnchor, over)
+	if c.Tips.tipAnchor != over {
+		t.Errorf("tipAnchor = %+v, want the armed widget's rect %+v", c.Tips.tipAnchor, over)
 	}
 }

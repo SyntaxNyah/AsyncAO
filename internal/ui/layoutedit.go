@@ -219,7 +219,7 @@ func (a *App) closeEditorBlockingOverlays() {
 	a.activeScreen().showModDash, a.activeScreen().banBoxKind, a.activeScreen().showCMPanel = false, 0, false
 	a.activeScreen().showDebugPanel, a.activeScreen().showFxPicker = false, false
 	a.closeMenuBar()
-	a.ctx.Blur()
+	a.ctx.Focus.Blur()
 }
 
 // stopLayoutEdit disarms the editor.
@@ -244,17 +244,17 @@ var layoutEditLayerID = uikit.ID("App.layoutEditor/layer")
 // layoutEditFence publishes the editor's window layer before themed widgets draw.
 func (a *App) layoutEditFence(w, h int32) {
 	if a.layoutEdit {
-		a.ctx.PushLayer(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
-		a.ctx.PopLayer()
+		a.ctx.Layers.Push(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
+		a.ctx.Layers.Pop()
 	}
 }
 
 // drawLayoutEditor paints the overlay and owns every interaction; called last from the themed courtroom draw.
 func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	mx, my := c.Mouse()
+	c.Layers.Push(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	mx, my := c.Input.Mouse()
 	themeName, _ := a.d.Prefs.Load().Theme()
 	if themeName == "" || lay.scaleX <= 0 || lay.scaleY <= 0 {
 		a.stopLayoutEdit()
@@ -265,7 +265,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// window.
 	banner := "LAYOUT EDIT — drag = move, arrows = nudge 1 px (Ctrl = grid), corner grip = resize, Tab = cycle, R = rotate, right-click = reset, Ctrl+Z/Y = undo, Esc = exit"
 	a.noteEditorBanner() // the top band is ours this frame, so the menu bar stands down (menubar.go)
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: layoutBannerH}, sdl.Color{R: 0, G: 0, B: 0, A: 210})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: layoutBannerH}, sdl.Color{R: 0, G: 0, B: 0, A: 210})
 	doneBtn := sdl.Rect{X: w - 70 - pad, Y: 2, W: 70, H: 22}
 	resetBtn := sdl.Rect{X: doneBtn.X - 96, Y: 2, W: 90, H: 22}
 	snapBtn := sdl.Rect{X: resetBtn.X - 106, Y: 2, W: 100, H: 22}
@@ -284,7 +284,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	if a.hasLayoutProfiles() {
 		leftmostChipX = profileBtn.X
 	}
-	c.LabelClipped(pad, 5, leftmostChipX-pad-editBannerHintGap, banner, uikit.ColTierYellow)
+	c.Text.LabelClipped(pad, 5, leftmostChipX-pad-editBannerHintGap, banner, uikit.ColTierYellow)
 	a.rawChip(doneBtn, "Done")
 	a.rawChip(resetBtn, "Reset all")
 	a.rawChip(snapBtn, snapLabel)
@@ -293,22 +293,22 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		a.rawChip(profileBtn, name)
 	}
 
-	pressed := c.MouseDown() && !a.editPrev
-	a.editPrev = c.MouseDown()
+	pressed := c.Input.MouseDown() && !a.editPrev
+	a.editPrev = c.Input.MouseDown()
 
-	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Hotkey(), never c.Key().
+	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Input.Hotkey(), never c.Input.Key().
 
-	if c.EscFor(layoutEditLayerID) {
+	if c.Layers.EscFor(layoutEditLayerID) {
 		a.stopLayoutEdit()
 		return
 	}
-	doneClick := c.Pressable(uikit.ID("App.drawLayoutEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
-	resetClick := c.Pressable(uikit.ID("App.drawLayoutEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
-	snapClick := c.Pressable(uikit.ID("App.drawLayoutEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
-	magnetClick := c.Pressable(uikit.ID("App.drawLayoutEditor/magnet"), magnetBtn, uikit.PressOpts{}).Clicked
+	doneClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
+	resetClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
+	snapClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
+	magnetClick := c.Input.Pressable(uikit.ID("App.drawLayoutEditor/magnet"), magnetBtn, uikit.PressOpts{}).Clicked
 	profileClick := false
 	if a.hasLayoutProfiles() {
-		profileClick = c.Pressable(uikit.ID("App.drawLayoutEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
+		profileClick = c.Input.Pressable(uikit.ID("App.drawLayoutEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
 	}
 
 	if doneClick {
@@ -349,7 +349,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Boxes under the cursor, smallest first; Tab cycles them, so a big box under a small one is reachable.
 	var stack []string
 	for _, k := range keys {
-		if c.Hovering(lay.r[k]) {
+		if c.Input.Hovering(lay.r[k]) {
 			stack = append(stack, k)
 		}
 	}
@@ -367,9 +367,9 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		if sig := strings.Join(stack, "\x00"); sig != a.editPickSig {
 			a.editPickSig, a.editPickIdx = sig, 0 // a new stack under the cursor
 		}
-		if c.Key() == sdl.K_TAB {
+		if c.Input.Key() == sdl.K_TAB {
 			a.editPickIdx++
-			c.TakeKey()
+			c.Input.TakeKey()
 		}
 		a.editPickIdx %= len(stack)
 		hoverKey = stack[a.editPickIdx]
@@ -379,9 +379,9 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 	// R rotates the hovered widget's art 90 degrees, Shift+R by 15, on rotatable keys only.
 	// Not undoable, like the classic rotation; consumed so a char keybind on R can't fire.
-	if a.editDrag == 0 && hoverKey != "" && c.Key() == sdl.K_r {
+	if a.editDrag == 0 && hoverKey != "" && c.Input.Key() == sdl.K_r {
 		a.cycleThemeRotation(themeName, hoverKey, sdl.GetModState()&sdl.KMOD_SHIFT != 0)
-		c.TakeKey()
+		c.Input.TakeKey()
 	}
 
 	// A press over the compact toolbox must not also grab or reset the box under it.
@@ -391,8 +391,8 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// can't block it; otherwise move the armed box.
 	// Design keys only: this overlay edits prefs and can't persist an element edit, and elements would need a priority
 	// of their own (editorProbe).
-	if pressed && a.editDrag == 0 && c.Hovering(sdl.Rect{W: w, H: h}) &&
-		!c.Hovering(sdl.Rect{W: w, H: layoutBannerH}) && !overToolbox {
+	if pressed && a.editDrag == 0 && c.Input.Hovering(sdl.Rect{W: w, H: h}) &&
+		!c.Input.Hovering(sdl.Rect{W: w, H: layoutBannerH}) && !overToolbox {
 		resizeKey, resizeEdges := "", uint8(0)
 		var gripArea int64 = -1
 		for _, k := range keys {
@@ -420,7 +420,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		}
 	}
 	// Right-click resets the hovered widget to the theme's own rect.
-	if c.RightClicked() && hoverKey != "" && !overToolbox {
+	if c.Input.RightClicked() && hoverKey != "" && !overToolbox {
 		if orig, ok := a.themeRectsOrig[hoverKey]; ok {
 			a.pushLayoutUndo()
 			a.themeRects[hoverKey] = orig
@@ -434,7 +434,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// Live drag: theme widgets map screen deltas back through the layout scale. The tab strip takes the raw cursor
 	// delta because its drag is screen-space throughout and the stored value is tabStripCacheRect's exact inverse, so
 	// nothing rounds.
-	if a.editDrag != 0 && c.MouseDown() && editKey != "" {
+	if a.editDrag != 0 && c.Input.MouseDown() && editKey != "" {
 		screenDrag := editKey == themeTabBarKey
 		dx, dy := int(mx-a.editStart[0]), int(my-a.editStart[1])
 		if !screenDrag {
@@ -510,7 +510,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		a.invalidateThemeCanvases()
 	}
 	// Release persists the edit.
-	if a.editDrag != 0 && !c.MouseDown() {
+	if a.editDrag != 0 && !c.Input.MouseDown() {
 		if editKey != "" {
 			r := a.themeRects[editKey]
 			if r == a.editBase { // a click with no move: discard the begin snapshot
@@ -547,7 +547,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		case hoverKey:
 			col, active = uikit.ColTierYellow, true
 		}
-		c.Border(r, col)
+		c.Draw.Border(r, col)
 		// A move-only key paints no grip: an affordance that does nothing is worse than none.
 		if m := handleGripMask(r, resizeEdgesFor(designTarget(k))); m != 0 {
 			for i, hnd := range classicHandles(r) {
@@ -557,10 +557,10 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 				if !active && i != handleBottomRight {
 					continue
 				}
-				c.Fill(hnd, col)
+				c.Draw.Fill(hnd, col)
 			}
 		}
-		c.LabelClipped(r.X+3, r.Y+2, r.W-6, k, col)
+		c.Text.LabelClipped(r.X+3, r.Y+2, r.W-6, k, col)
 	}
 	// Magnet guides, drawn in the space the magnet ran in: design guides map through the layout scale, the strip's are
 	// already screen px.
@@ -572,13 +572,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 				if screenGuides {
 					x = g.pos
 				}
-				c.Fill(sdl.Rect{X: x, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
+				c.Draw.Fill(sdl.Rect{X: x, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
 			} else {
 				y := lay.offY + int32(float64(g.pos)*lay.scaleY)
 				if screenGuides {
 					y = g.pos
 				}
-				c.Fill(sdl.Rect{X: 0, Y: y, W: w, H: 1}, uikit.ColTierGreen)
+				c.Draw.Fill(sdl.Rect{X: 0, Y: y, W: w, H: 1}, uikit.ColTierGreen)
 			}
 		}
 	}
@@ -589,11 +589,11 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		if editKey == themeTabBarKey {
 			units = "client px from the canvas origin"
 		}
-		c.Label(pad, h-22, fmt.Sprintf("%s: x=%d y=%d w=%d h=%d (%s)", editKey, r.X, r.Y, r.W, r.H, units), uikit.ColText)
+		c.Text.Label(pad, h-22, fmt.Sprintf("%s: x=%d y=%d w=%d h=%d (%s)", editKey, r.X, r.Y, r.W, r.H, units), uikit.ColText)
 	}
 	// Stacked-boxes hint: when several boxes overlap under the cursor, surface that Tab cycles them.
 	if a.editDrag == 0 && len(stack) > 1 {
-		c.Label(pad, h-40, fmt.Sprintf("%s — %d boxes stacked here, Tab to cycle (%d/%d)", hoverKey, len(stack), a.editPickIdx+1, len(stack)), uikit.ColTierYellow)
+		c.Text.Label(pad, h-40, fmt.Sprintf("%s — %d boxes stacked here, Tab to cycle (%d/%d)", hoverKey, len(stack), a.editPickIdx+1, len(stack)), uikit.ColTierYellow)
 	}
 	// Rotation readout beside the banner chips, shown only when the hovered or selected widget has a nonzero angle.
 	rotKey := hoverKey
@@ -674,12 +674,12 @@ func clampTabStripScreen(r theme.Rect, lay *themeLayoutCache, w, h int32) theme.
 func (a *App) rawChip(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := uikit.ColPanel
-	if c.Hovering(r) {
+	if c.Input.Hovering(r) {
 		bg = uikit.ColPanelHi
 	}
-	c.Fill(r, bg)
-	c.Border(r, uikit.ColAccent)
-	c.LabelClipped(r.X+6, r.Y+3, r.W-12, label, uikit.ColText)
+	c.Draw.Fill(r, bg)
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Text.LabelClipped(r.X+6, r.Y+3, r.W-12, label, uikit.ColText)
 }
 
 // applyRectOverrides lays the active theme's saved edits over a fresh design map after a theme load.

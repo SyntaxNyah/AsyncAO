@@ -31,26 +31,26 @@ func TestTextAreaScrollBelongsToOneArea(t *testing.T) {
 	firstVal, secondVal := long, long
 	firstID, secondID := ID("first"), ID("second")
 	draw := func() {
-		c.BeginDraw()
-		firstVal = c.TextArea(firstID, first, firstVal, "")
-		secondVal = c.TextArea(secondID, second, secondVal, "")
-		c.FinishFrame()
+		c.Frame.BeginDraw()
+		firstVal = c.Fields.TextArea(firstID, first, firstVal, "")
+		secondVal = c.Fields.TextArea(secondID, second, secondVal, "")
+		c.Frame.Finish()
 	}
 
-	c.BeginFrame(frame)
-	c.FocusField(firstID) // the caret goes to the end, scrolling the first area down
+	c.Frame.Begin(frame)
+	c.Focus.Request(firstID) // the caret goes to the end, scrolling the first area down
 	draw()
 	draw()
 
 	x, y := second.X+inset, second.Y+inset
-	c.BeginFrame(frame)
-	c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
+	c.Frame.Begin(frame)
+	c.Input.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
 	draw()
-	c.BeginFrame(frame)
-	c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
+	c.Frame.Begin(frame)
+	c.Input.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
 	draw()
-	c.BeginFrame(frame)
-	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_RETURN}})
+	c.Frame.Begin(frame)
+	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_RETURN}})
 	draw()
 
 	if !strings.HasPrefix(secondVal, "\n") {

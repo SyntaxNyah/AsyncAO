@@ -22,15 +22,15 @@ func TestOpenDropdownLayerStaysAboveFloatingPanel(t *testing.T) {
 	options := []string{"white", "green", "red"}
 	id := uikit.ID("iccolor")
 	c := a.ctx
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	clickAt(c, control.X+control.W/2, control.Y+control.H/2)
-	c.Dropdown(id, control, options, 1)
-	c.FinishFrame()
-	c.BeginFrame(0)
-	c.BeginDraw()
-	c.Dropdown(id, control, options, 1)
-	c.FinishFrame()
+	c.Dropdowns.Show(id, control, options, 1)
+	c.Frame.Finish()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
+	c.Dropdowns.Show(id, control, options, 1)
+	c.Frame.Finish()
 
 	cur := 1
 	floatClicked := false
@@ -39,16 +39,16 @@ func TestOpenDropdownLayerStaysAboveFloatingPanel(t *testing.T) {
 	probe := sdl.Rect{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2, W: floatProbeW, H: floatProbeH}
 	draw := func() {
 		a.findMouseOwner(w, h)
-		baseClicked = c.Pressable(uikit.ID("dropdown-float-probe"), probe, uikit.PressOpts{}).Clicked
-		next, changed := c.Dropdown(id, control, options, cur)
+		baseClicked = c.Input.Pressable(uikit.ID("dropdown-float-probe"), probe, uikit.PressOpts{}).Clicked
+		next, changed := c.Dropdowns.Show(id, control, options, cur)
 		if changed {
 			cur = next
 		}
 		a.drawFloatingPanels(w, h)
-		c.FinishFrame()
+		c.Frame.Finish()
 	}
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	draw()
 	clickOverFrames(c, probe.X+1, probe.Y+1, draw)
 	if cur != 0 {
@@ -82,15 +82,15 @@ func TestOpenDropdownOutsidePressDoesNotReachFloat(t *testing.T) {
 	options := []string{"one", "two"}
 	id := uikit.ID("outside-float-dropdown")
 	c := a.ctx
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	clickAt(c, control.X+control.W/2, control.Y+control.H/2)
-	c.Dropdown(id, control, options, 0)
-	c.FinishFrame()
-	c.BeginFrame(0)
-	c.BeginDraw()
-	c.Dropdown(id, control, options, 0)
-	c.FinishFrame()
+	c.Dropdowns.Show(id, control, options, 0)
+	c.Frame.Finish()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
+	c.Dropdowns.Show(id, control, options, 0)
+	c.Frame.Finish()
 
 	floatClicked := false
 	a.extrasWidgets()[0].run = func() { floatClicked = true }
@@ -98,23 +98,23 @@ func TestOpenDropdownOutsidePressDoesNotReachFloat(t *testing.T) {
 	probe := sdl.Rect{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2, W: floatProbeW, H: floatProbeH}
 	draw := func() {
 		a.findMouseOwner(w, h)
-		baseClicked = c.Pressable(uikit.ID("dropdown-outside-float-probe"), probe, uikit.PressOpts{}).Clicked
-		c.Dropdown(id, control, options, 0)
+		baseClicked = c.Input.Pressable(uikit.ID("dropdown-outside-float-probe"), probe, uikit.PressOpts{}).Clicked
+		c.Dropdowns.Show(id, control, options, 0)
 		a.drawFloatingPanels(w, h)
-		c.FinishFrame()
+		c.Frame.Finish()
 	}
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	draw()
 	clickOverFrames(c, probe.X+1, probe.Y+1, draw)
-	if c.OpenDropdown() != uikit.NoWidget {
+	if c.Dropdowns.Open() != uikit.NoWidget {
 		t.Error("the outside press did not close the list")
 	}
 	if floatClicked || baseClicked {
 		t.Error("the outside press reached a widget beneath the open list")
 	}
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	draw()
 	clickOverFrames(c, probe.X+1, probe.Y+1, draw)
 	if !floatClicked {

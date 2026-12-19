@@ -80,7 +80,7 @@ func (a *App) tickComicExport(j *gifExportJob) {
 }
 
 // captureComicPanel feeds one message, fast-forwards to PhaseLinger, captures a panel unless it's a blank post, and
-// drains to idle. The room is idle on entry, so HandleEvent begins this message at once rather than queueing it.
+// drains to idle. The room is idle on entry, so Input.HandleEvent begins this message at once rather than queueing it.
 func (a *App) captureComicPanel(j *gifExportJob, ev recEvent) {
 	j.room.HandleEvent(eventFromRec(ev))
 	// Stop at PhaseLinger (full text, still on stage); the viewport advances too, so the sprite shows its talking pose.
@@ -317,8 +317,8 @@ func (a *App) drawComicBubble(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 
 	// Tail first, so the bubble and its border cover its base.
 	a.drawComicTail(bubble.X+bubble.W*2/3, bubble.Y, comicTailHalf, comicTailH)
-	c.Fill(bubble, comicBubbleFill)
-	c.Border(bubble, comicBubbleInk)
+	c.Draw.Fill(bubble, comicBubbleFill)
+	c.Draw.Border(bubble, comicBubbleInk)
 
 	if j.chatRaster != nil {
 		_ = c.Ren.SetClipRect(&bubble) // a long line clips INSIDE the bubble, never off-panel
@@ -329,13 +329,13 @@ func (a *App) drawComicBubble(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 	// A caption tag straddling the bubble's top-left; the covering-face pick keeps a non-Latin showname from being
 	// tofu.
 	if sc.ShownameText != "" {
-		nameW := c.TextWidth(sc.ShownameText) + 14
+		nameW := c.Text.Width(sc.ShownameText) + 14
 		if nameW > bubble.W {
 			nameW = bubble.W
 		}
 		tag := sdl.Rect{X: bubble.X + 6, Y: bubble.Y - comicNameTagH + 1, W: nameW, H: comicNameTagH}
-		c.Fill(tag, comicNameFill)
-		a.ctx.LabelEmoji(c.ChatFontFor(uikit.DefaultScalePct, sc.ShownameText), c.EmojiFont(uikit.DefaultScalePct), tag.X+7, tag.Y+3, tag.W-12, sc.ShownameText, comicNameInk, false)
+		c.Draw.Fill(tag, comicNameFill)
+		a.ctx.Text.LabelEmoji(c.Fonts.ChatFor(uikit.DefaultScalePct, sc.ShownameText), c.Fonts.Emoji(uikit.DefaultScalePct), tag.X+7, tag.Y+3, tag.W-12, sc.ShownameText, comicNameInk, false)
 	}
 }
 
@@ -346,9 +346,9 @@ func (a *App) drawComicTail(cx, baseY, half, h int32) {
 	for dy := int32(0); dy < h; dy++ {
 		w := half * dy / h // widens from the apex (0) down to the base (half)
 		y := baseY - h + dy
-		c.Fill(sdl.Rect{X: cx - w - 1, Y: y, W: 2*w + 2, H: 1}, comicBubbleInk) // dark border row
+		c.Draw.Fill(sdl.Rect{X: cx - w - 1, Y: y, W: 2*w + 2, H: 1}, comicBubbleInk) // dark border row
 		if w > 0 {
-			c.Fill(sdl.Rect{X: cx - w, Y: y, W: 2 * w, H: 1}, comicBubbleFill) // paper inset
+			c.Draw.Fill(sdl.Rect{X: cx - w, Y: y, W: 2 * w, H: 1}, comicBubbleFill) // paper inset
 		}
 	}
 }

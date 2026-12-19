@@ -22,7 +22,7 @@ import (
 
 const (
 	// toolbarTestGlyphPx is the per-rune width the stub measure reports. The chrome
-	// font is loaded from a TTF at runtime and is unavailable headlessly (Ctx.TextWidth
+	// font is loaded from a TTF at runtime and is unavailable headlessly (Ctx.Text.Width
 	// returns 0 with no font), so the tests need their own measure — and it has to be
 	// REALISTIC, not the 1 px/rune of checkboxin_test.go's fixedWidth, or every label
 	// would fit everywhere and the wrap path would never run. 7 px is close to the
@@ -384,7 +384,7 @@ func TestRosterDetailCmdIsNeverInert(t *testing.T) {
 // on EVERY frame the Players tab is up, and internal/ui is held to a zero-allocation
 // render loop. The plan is a fixed-size value for exactly this reason.
 //
-// The second half passes the real Ctx.TextWidth METHOD VALUE, which is what
+// The second half passes the real Ctx.Text.Width METHOD VALUE, which is what
 // drawPlayerList hands the planner. A method value is a closure over the receiver;
 // if the planner ever let its measure func escape, that closure would be heap
 // allocated once per frame and only this half would catch it.
@@ -396,9 +396,9 @@ func TestPlayerToolbarPlanIsAllocFree(t *testing.T) {
 	}); n != 0 {
 		t.Errorf("planPlayerToolbar allocates %.1f/op with a plain measure, want 0", n)
 	}
-	c := &uikit.Ctx{} // no font: TextWidth returns 0, which is fine — this measures the CALL, not the text
+	c := uikit.NewBareCtx(nil, nil) // no font: Text.Width returns 0, which is fine — this measures the CALL, not the text
 	if n := testing.AllocsPerRun(200, func() {
-		_ = planPlayerToolbar(panel, labels, true, c.TextWidth)
+		_ = planPlayerToolbar(panel, labels, true, c.Text.Width)
 	}); n != 0 {
 		t.Errorf("planPlayerToolbar allocates %.1f/op with Ctx.TextWidth, want 0 — the measure func is escaping", n)
 	}

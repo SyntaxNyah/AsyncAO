@@ -348,7 +348,7 @@ func importDroppedRecording(path string) string {
 }
 
 // HandleFileDrop imports a file dropped onto the window: a .aorec or AO2 .demo is copied into recordings\ and then
-// starts playing. Anything else is ignored. This is the single owner of dropped recordings (the Settings c.Dropped()
+// starts playing. Anything else is ignored. This is the single owner of dropped recordings (the Settings c.Input.Dropped()
 // consumer skips them) and of dropped theme bundles via claimDroppedFile; see dropclaim.go.
 func (a *App) HandleFileDrop(path string) {
 	switch claimDroppedFile(path, settings.importArmed) {
@@ -365,7 +365,7 @@ func (a *App) HandleFileDrop(path string) {
 }
 
 // handleUnclaimedDrop is the global fallback. A dropped folder is the theme import the Settings screen owns (its
-// c.Dropped() arm resolves it through normalizeThemeRoot), so this points the user at that screen instead of
+// c.Input.Dropped() arm resolves it through normalizeThemeRoot), so this points the user at that screen instead of
 // warning. One os.Stat on the event loop, never a render path (hard rule 2).
 func (a *App) handleUnclaimedDrop(path string) {
 	if info, err := os.Stat(path); err == nil && info.IsDir() {

@@ -153,7 +153,7 @@ func TestCharSelectThemedRowNeedsItsThreeEssentials(t *testing.T) {
 // char_search at y=-318, back_to_lobby at y=-323 and spectator at y=1385 on a 1080 px
 // window. All three resolved, so the themed row was taken and the client's own header
 // was suppressed: no search, no Spectate, no way out. The draw pushes lay.clip, so
-// they were painted nowhere and Hovering() rejected them.
+// they were painted nowhere and Input.Hovering() rejected them.
 func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a := stageCharSelect(t, stockCharSelectDesign())
@@ -407,7 +407,7 @@ func TestCharListRowHNeverCollapses(t *testing.T) {
 }
 
 // TestThemedGridLeavesTheWheelForTheNameColumn is the one place the two views compete
-// for input. WheelIn is single-consumer and the grid draws first; with the classic
+// for input. Input.WheelIn is single-consumer and the grid draws first; with the classic
 // full-window band the grid would swallow every notch aimed at the column, which
 // shares its Y range, and the names would never scroll.
 func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
@@ -433,12 +433,12 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	if got := a.charGridScroll(uikit.ID("charscroll"), g, 0, 1000); got != 0 {
 		t.Errorf("the grid scrolled to %d on a wheel notch aimed at the name column", got)
 	}
-	if ctx.WheelIn(col) == 0 {
+	if ctx.Input.WheelIn(col) == 0 {
 		t.Error("the grid consumed a wheel notch over the name column")
 	}
 	// Pointer over the GRID, next frame: it does take the wheel.
-	ctx.BeginFrame(frameHarnessDt)
-	ctx.BeginDraw()
+	ctx.Frame.Begin(frameHarnessDt)
+	ctx.Frame.BeginDraw()
 	pointAt(ctx, g.view.X+g.view.W/2, g.view.Y+g.view.H/2)
 	wheelBy(ctx, -1)
 	if got := a.charGridScroll(uikit.ID("charscroll"), g, 0, 1000); got == 0 {
@@ -536,7 +536,7 @@ func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 		t.Errorf("a filter change left stale scroll offsets: grid %d, column %d", a.activeScreen().charScroll, a.activeScreen().charListScroll)
 	}
 	// A frame with no click leaves it alone.
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	a.drawCharSelectControls(lay, g)
 	if a.activeScreen().charShowTaken {
 		t.Error("the filter re-checked itself on a quiet frame")

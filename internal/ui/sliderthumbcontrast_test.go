@@ -10,12 +10,12 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// GH #50 ("default color of BLACK SLIDER BALL is SCARY!!!"): Ctx.Slider and
-// Ctx.VScrollbar both painted their idle thumb with the raw ColPanelHi
+// GH #50 ("default color of BLACK SLIDER BALL is SCARY!!!"): Ctx.Widgets.Slider and
+// Ctx.Widgets.VScrollbar both painted their idle thumb with the raw ColPanelHi
 // against a ColPanel track, and every built-in chrome preset put those two
 // within 28 luma units of each other — under the kit's own 48-unit
-// MinInkContrast readability floor (see sliderIdleThumbColor, ui.go).
-// These tests drive the REAL draw path (an actual Ctx.Slider/VScrollbar call
+// MinInkContrast readability floor (see sliderIdleThumbColor, uicolor.go).
+// These tests drive the REAL draw path (an actual Ctx.Widgets.Slider/Ctx.Widgets.VScrollbar call
 // into an offscreen render target, with the painted pixel read back) rather
 // than re-checking sliderIdleThumbColor's arithmetic in isolation — a test
 // that only re-derived the math would stay green even if a callsite reverted
@@ -23,17 +23,17 @@ import (
 
 const (
 	// sliderThumbFixtureW/H size the offscreen target the tests paint into —
-	// just big enough for one Slider track or the (taller) VScrollbar track
+	// just big enough for one Slider track or the (taller) Widgets.VScrollbar track
 	// below with room either side, so ReadPixels stays cheap per preset.
-	// H=160 must clear the VScrollbar track's Y(20)+H(120) below with margin.
+	// H=160 must clear the Widgets.VScrollbar track's Y(20)+H(120) below with margin.
 	sliderThumbFixtureW = int32(200)
 	sliderThumbFixtureH = int32(160)
 	// sliderThumbTrackW/H is the Slider track geometry driven below; wide
-	// enough that the 10px thumb (ui.go's sliderThumbW) sits well clear of
+	// enough that the 10px thumb (widgets.go's sliderThumbW) sits well clear of
 	// both rect edges wherever `value` places it.
 	sliderThumbTrackW = int32(120)
 	sliderThumbTrackH = int32(16)
-	// testSliderThumbW mirrors Ctx.Slider's own private sliderThumbW (ui.go) —
+	// testSliderThumbW mirrors Ctx.Widgets.Slider's own private sliderThumbW (widgets.go) —
 	// it's unexported (a draw-geometry constant, not part of the contract this
 	// file tests), so the pixel-center math below needs its own copy to find
 	// the thumb rect it must sample.
@@ -71,17 +71,17 @@ func sliderThumbFixture(t *testing.T) (*App, *render.CaptureTarget, func()) {
 // masquerade as the sample.
 var sliderIdleTrackRect = sdl.Rect{X: 40, Y: 20, W: sliderThumbTrackW, H: sliderThumbTrackH}
 
-// sampleSliderIdleThumb draws one idle (unhovered, undragged) Ctx.Slider at
+// sampleSliderIdleThumb draws one idle (unhovered, undragged) Ctx.Widgets.Slider at
 // half its range and returns the painted color at the thumb's center pixel.
 func sampleSliderIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.Color {
 	t.Helper()
 	c := a.ctx
 	release(c)
-	c.BeginFrame(0)          // a drag ends with the button release
+	c.Frame.Begin(0)         // a drag ends with the button release
 	pointAt(c, -1000, -1000) // nowhere near the track: forces the idle branch
 	const maxVal = int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
-		c.Slider(uikit.ID("thumb-contrast-test"), sliderIdleTrackRect, maxVal/2, maxVal)
+		c.Widgets.Slider(uikit.ID("thumb-contrast-test"), sliderIdleTrackRect, maxVal/2, maxVal)
 	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
@@ -94,14 +94,14 @@ func sampleSliderIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.C
 	return sdl.Color{R: rc.R, G: rc.G, B: rc.B, A: rc.A}
 }
 
-// sampleVScrollbarIdleThumb draws one idle Ctx.VScrollbar at a scroll offset
+// sampleVScrollbarIdleThumb draws one idle Ctx.Widgets.VScrollbar at a scroll offset
 // that keeps the thumb clear of the track's top/bottom edges, and returns the
 // painted color at the thumb's center pixel.
 func sampleVScrollbarIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.Color {
 	t.Helper()
 	c := a.ctx
 	release(c)
-	c.BeginFrame(0) // a drag ends with the button release
+	c.Frame.Begin(0) // a drag ends with the button release
 	pointAt(c, -1000, -1000)
 	track := sdl.Rect{X: 40, Y: 20, W: 16, H: 120}
 	// content/visible/scroll are chosen so the thumb (thumbH=120*100/300=40px)
@@ -111,7 +111,7 @@ func sampleVScrollbarIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) s
 	// its bottom edge.
 	const content, visible, scroll = int32(300), int32(100), int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
-		c.VScrollbar(uikit.ID("scrollbar-contrast-test"), track, scroll, content, visible)
+		c.Widgets.VScrollbar(uikit.ID("scrollbar-contrast-test"), track, scroll, content, visible)
 	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
@@ -124,7 +124,7 @@ func sampleVScrollbarIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) s
 
 // TestSliderIdleThumbClearsReadabilityFloor is the encapsulation seam for GH
 // #50: it drives EVERY entry in the real chromePresets table (not a
-// hand-written color list) through the real Ctx.Slider draw path and demands
+// hand-written color list) through the real Ctx.Widgets.Slider draw path and demands
 // the painted idle-thumb pixel clear MinInkContrast against the live
 // ColPanel — so a 7th preset that regresses this, or a callsite that reverts
 // to the raw ColPanelHi, both fail the suite.
@@ -147,7 +147,7 @@ func TestSliderIdleThumbClearsReadabilityFloor(t *testing.T) {
 }
 
 // TestVScrollbarIdleThumbClearsReadabilityFloor is TestSliderIdleThumbClears-
-// ReadabilityFloor's sibling for Ctx.VScrollbar: the dossier for #50 found
+// ReadabilityFloor's sibling for Ctx.Widgets.VScrollbar: the dossier for #50 found
 // the identical `col := ColPanelHi` / hover-flips-to-ColAccent pattern there,
 // a second, unnamed instance of the same class of bug.
 func TestVScrollbarIdleThumbClearsReadabilityFloor(t *testing.T) {
@@ -170,7 +170,7 @@ func TestVScrollbarIdleThumbClearsReadabilityFloor(t *testing.T) {
 
 // TestSliderIdleThumbFloorSurvivesADerivedPanelHi covers the OTHER route to
 // a near-black ColPanelHi: an AO2 theme that sets Panel but not PanelHi,
-// which ApplyThemePalette derives as Panel×130% (ui.go) — 130% of a
+// which ApplyThemePalette derives as Panel×130% (uicolor.go) — 130% of a
 // near-black stays near-black, reproducing #50 without touching any
 // chromePreset table entry. Exercises ApplyThemePalette directly (the AO2
 // theme-overlay path), proving the fix isn't scoped to only the six
@@ -205,11 +205,11 @@ func TestSliderHoverStillFlipsToAccent(t *testing.T) {
 	// Park the pointer square inside the track (and thus inside the thumb's
 	// grab zone) so Slider's hover check is true.
 	release(c)
-	c.BeginFrame(0) // a drag ends with the button release
+	c.Frame.Begin(0) // a drag ends with the button release
 	pointAt(c, sliderIdleTrackRect.X+sliderIdleTrackRect.W/2, sliderIdleTrackRect.Y+sliderIdleTrackRect.H/2)
 	const maxVal = int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
-		c.Slider(uikit.ID("thumb-hover-test"), sliderIdleTrackRect, maxVal/2, maxVal)
+		c.Widgets.Slider(uikit.ID("thumb-hover-test"), sliderIdleTrackRect, maxVal/2, maxVal)
 	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)

@@ -368,7 +368,7 @@ func (a *App) activateTab(i int) {
 	a.logViewEpoch++
 	a.warnLine = "" // warnings are per-session context
 	// Field undo histories are per tab: switch to this tab's own stacks instead of wiping them all.
-	a.ctx.SetFieldHistoryScope(a.fieldScope())
+	a.ctx.Fields.SetHistoryScope(a.fieldScope())
 	if t.dead && a.activeState().sess != nil && t.inCourt {
 		// Died in the background while in court: the drop couldn't open a dialog then, so show the stored reason now,
 		// over the restored courtroom. The socket is already gone.
@@ -521,7 +521,7 @@ func (a *App) openTabRename(i int) {
 	a.tabRename = a.tabs[i]
 	a.tabRenameInput = a.tabRefFor(a.tabs[i]).CustomLabel
 	if a.ctx != nil {
-		a.ctx.Focus(tabRenameFieldID)
+		a.ctx.Focus.Set(tabRenameFieldID)
 	}
 }
 
@@ -538,8 +538,8 @@ func (a *App) confirmTabRename() {
 func (a *App) closeTabRename() {
 	a.tabRename = nil
 	a.tabRenameInput = ""
-	if a.ctx != nil && a.ctx.Focused() == tabRenameFieldID {
-		a.ctx.Blur()
+	if a.ctx != nil && a.ctx.Focus.ID() == tabRenameFieldID {
+		a.ctx.Focus.Blur()
 	}
 }
 
@@ -603,9 +603,9 @@ func tabStripDefaultX(total, w int32) int32 {
 	return x
 }
 
-// tabChipW is the i-th chip's width; alloc-free because tabChipLabel and TextWidth are memoized.
+// tabChipW is the i-th chip's width; alloc-free because tabChipLabel and Text.Width are memoized.
 func (a *App) tabChipW(i int) int32 {
-	return a.ctx.TextWidth(a.tabChipLabel(i)) + tabChipTextPadX
+	return a.ctx.Text.Width(a.tabChipLabel(i)) + tabChipTextPadX
 }
 
 // tabStripTotalW is the strip's intrinsic width, without allocating rects or reading the layout cache being built.
@@ -884,8 +884,8 @@ func (a *App) handleTabBar(w, h int32) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
-	pressed := c.MouseDown() && !a.tabPrevDown
-	a.tabPrevDown = c.MouseDown()
+	pressed := c.Input.MouseDown() && !a.tabPrevDown
+	a.tabPrevDown = c.Input.MouseDown()
 	if rects == nil {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
@@ -897,49 +897,49 @@ func (a *App) handleTabBar(w, h int32) {
 		chipRect := r
 		if i != a.activeTab {
 			closeRect := sdl.Rect{X: r.X + r.W - tabChipCloseW, Y: r.Y, W: tabChipCloseW, H: r.H}
-			closePress[i] = c.Pressable(id.With("close"), closeRect, uikit.PressOpts{})
+			closePress[i] = c.Input.Pressable(id.With("close"), closeRect, uikit.PressOpts{})
 			chipRect.W -= tabChipCloseW
 		}
-		chipPress[i] = c.Pressable(id.With("chip"), chipRect, uikit.PressOpts{})
+		chipPress[i] = c.Input.Pressable(id.With("chip"), chipRect, uikit.PressOpts{})
 	}
 	addPress := uikit.PressResult{}
 	if add.W > 0 {
-		addPress = c.Pressable(uikit.ID("App.handleTabBar/add"), add, uikit.PressOpts{})
+		addPress = c.Input.Pressable(uikit.ID("App.handleTabBar/add"), add, uikit.PressOpts{})
 	}
 	addPlayerRect := a.addPlayerChipRect(add)
 	addPlayerPress := uikit.PressResult{}
 	if addPlayerRect.W > 0 {
-		addPlayerPress = c.Pressable(uikit.ID("App.handleTabBar/addPlayer"), addPlayerRect, uikit.PressOpts{})
+		addPlayerPress = c.Input.Pressable(uikit.ID("App.handleTabBar/addPlayer"), addPlayerRect, uikit.PressOpts{})
 	}
 	if a.handleTabDrag(rects, pressed) {
 		return // a reorder drag consumed this gesture; don't switch/close
 	}
 	// Right-click a BACKGROUND tab to pin/unpin it as the split's right pane.
-	if c.RightClicked() {
+	if c.Input.RightClicked() {
 		for i, r := range rects {
-			if i != a.activeTab && c.Hovering(r) {
+			if i != a.activeTab && c.Input.Hovering(r) {
 				a.pinToSplit(a.tabs[i])
-				c.TakeRightClick()
+				c.Input.TakeRightClick()
 				return
 			}
 		}
 	}
 	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch or close.
-	if c.Shift() {
+	if c.Input.Shift() {
 		for i := range rects {
 			if chipPress[i].Clicked || closePress[i].Clicked {
 				a.openTabRename(i)
-				c.TakeClick()
+				c.Input.TakeClick()
 				return
 			}
 		}
 	}
 	// Ctrl+click a chip cycles its colour; consumes the click so it doesn't switch or close.
-	if c.Ctrl() {
+	if c.Input.Ctrl() {
 		for i := range rects {
 			if chipPress[i].Clicked || closePress[i].Clicked {
 				a.cycleTabColor(i)
-				c.TakeClick()
+				c.Input.TakeClick()
 				return
 			}
 		}
@@ -960,7 +960,7 @@ func (a *App) handleTabBar(w, h int32) {
 	for i := range rects {
 		if closePress[i].Clicked {
 			a.requestCloseTab(i) // manual click confirms first (easy to fat-finger) — internal teardowns still call closeParkedTab direct
-			c.TakeClick()
+			c.Input.TakeClick()
 			return
 		}
 		if !chipPress[i].Clicked {
@@ -975,14 +975,14 @@ func (a *App) handleTabBar(w, h int32) {
 		} else {
 			a.activateTab(i)
 		}
-		c.TakeClick() // swallowed: nothing underneath reacts
+		c.Input.TakeClick() // swallowed: nothing underneath reacts
 		return
 	}
 }
 
 // tearOffPointerY is the pointer's height, which past tabTearOffY tears a dragged chip off.
 func (a *App) tearOffPointerY() int32 {
-	_, y := a.ctx.Mouse()
+	_, y := a.ctx.Input.Mouse()
 	return y
 }
 
@@ -1018,10 +1018,10 @@ func dragSlotAt(rects []sdl.Rect, x int32, cur int) int {
 // Pressing the ✕ end never arms.
 func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if pressed && a.tabDragFrom < 0 {
 		for i, r := range rects {
-			if c.Hovering(r) && mx < r.X+r.W-tabChipCloseW { // chip body, not the ✕
+			if c.Input.Hovering(r) && mx < r.X+r.W-tabChipCloseW { // chip body, not the ✕
 				a.tabDragFrom = i
 				a.tabDragStart = [2]int32{mx, my}
 				a.tabDragging = false
@@ -1029,7 +1029,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 			}
 		}
 	}
-	if a.tabDragFrom >= 0 && c.MouseDown() {
+	if a.tabDragFrom >= 0 && c.Input.MouseDown() {
 		if !a.tabDragging {
 			dx, dy := mx-a.tabDragStart[0], my-a.tabDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
@@ -1044,13 +1044,13 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 			}
 		}
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		wasDragging := a.tabDragging
 		tearOff := a.tabTearingOff() // capture before clearing the drag state
 		from := a.tabDragFrom
 		a.tabDragFrom, a.tabDragging = -1, false
 		if wasDragging {
-			c.TakeClick()
+			c.Input.TakeClick()
 			if tearOff && from >= 0 && from < len(a.tabs) {
 				t := a.tabs[from]
 				if a.splitTab != t {
@@ -1067,18 +1067,18 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 // drawTabChip paints one tab chip: its backdrop, the optional colour-coding stripe, border and clipped label, so the
 // tab strip and the Settings preview cannot drift apart.
 func drawTabChip(c *uikit.Ctx, r sdl.Rect, bg, border, tint sdl.Color, tinted bool, label string, col sdl.Color) {
-	c.Fill(r, sdl.Color{R: bg.R, G: bg.G, B: bg.B, A: tabChipBackdropAlpha})
+	c.Draw.Fill(r, sdl.Color{R: bg.R, G: bg.G, B: bg.B, A: tabChipBackdropAlpha})
 	if tinted { // #22: colour-coding stripe along the chip's top
-		c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: tabChipTintH}, tint)
+		c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: tabChipTintH}, tint)
 	}
-	c.Border(r, border)
-	c.LabelClipped(r.X+tabChipLabelX, r.Y+tabChipLabelY, r.W-tabChipLabelClip, label, col)
+	c.Draw.Border(r, border)
+	c.Text.LabelClipped(r.X+tabChipLabelX, r.Y+tabChipLabelY, r.W-tabChipLabelClip, label, col)
 }
 
 // drawTabBar paints the strip (after the screens, before overlays).
 func (a *App) drawTabBar(w, h int32) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	// Tear-off preview: a ghost of the floating window under the cursor, at the size it will appear.
 	if a.tabTearingOff() {
 		pw, ph := a.clientWin.w, a.clientWin.h
@@ -1089,11 +1089,11 @@ func (a *App) drawTabBar(w, h int32) {
 			ph = clientWinDefH
 		}
 		ghost := sdl.Rect{X: mx - pw/2, Y: my - floatTitleH/2, W: pw, H: ph}
-		c.Fill(ghost, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: 40})
-		c.Border(ghost, uikit.ColAccent)
-		c.Fill(sdl.Rect{X: ghost.X, Y: ghost.Y, W: ghost.W, H: floatTitleH}, sdl.Color{R: uikit.ColPanelHi.R, G: uikit.ColPanelHi.G, B: uikit.ColPanelHi.B, A: 220})
-		c.LabelClipped(ghost.X+10, ghost.Y+8, ghost.W-20, "▣ "+a.tabName(a.tabDragFrom), uikit.ColAccent)
-		c.LabelClipped(ghost.X+10, ghost.Y+floatTitleH+10, ghost.W-20, "Release to pop out as a floating window", uikit.ColText)
+		c.Draw.Fill(ghost, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: 40})
+		c.Draw.Border(ghost, uikit.ColAccent)
+		c.Draw.Fill(sdl.Rect{X: ghost.X, Y: ghost.Y, W: ghost.W, H: floatTitleH}, sdl.Color{R: uikit.ColPanelHi.R, G: uikit.ColPanelHi.G, B: uikit.ColPanelHi.B, A: 220})
+		c.Text.LabelClipped(ghost.X+10, ghost.Y+8, ghost.W-20, "▣ "+a.tabName(a.tabDragFrom), uikit.ColAccent)
+		c.Text.LabelClipped(ghost.X+10, ghost.Y+floatTitleH+10, ghost.W-20, "Release to pop out as a floating window", uikit.ColText)
 	}
 	rects, add := a.tabBarRects(w, h)
 	for i, r := range rects {
@@ -1114,27 +1114,27 @@ func (a *App) drawTabBar(w, h int32) {
 		tint, tinted := a.tabChipTint(i)
 		drawTabChip(c, r, bg, border, tint, tinted, a.tabChipLabel(i), col)
 		if i != a.activeTab {
-			c.Label(r.X+r.W-tabChipCloseInset, r.Y+tabChipLabelY, "✕", uikit.ColTextDim)
+			c.Text.Label(r.X+r.W-tabChipCloseInset, r.Y+tabChipLabelY, "✕", uikit.ColTextDim)
 		}
 		if !a.tabDragging {
 			hint := "Click to switch  •  drag to reorder (↓ to pop out)  •  Ctrl+click to colour  •  ✕ to close"
 			if i == a.activeTab {
 				hint = "Drag to reorder  •  click to browse the lobby"
 			}
-			c.Tooltip(r, hint)
+			c.Tips.Tooltip(r, hint)
 		}
 	}
 	if add.W > 0 {
-		c.Fill(add, sdl.Color{R: uikit.ColPanel.R, G: uikit.ColPanel.G, B: uikit.ColPanel.B, A: 235})
-		c.Border(add, uikit.ColAccent)
-		c.Label(add.X+9, add.Y+3, "+", uikit.ColAccent)
-		c.Tooltip(add, "Open a server in a new tab, also one you are already on")
+		c.Draw.Fill(add, sdl.Color{R: uikit.ColPanel.R, G: uikit.ColPanel.G, B: uikit.ColPanel.B, A: 235})
+		c.Draw.Border(add, uikit.ColAccent)
+		c.Text.Label(add.X+9, add.Y+3, "+", uikit.ColAccent)
+		c.Tips.Tooltip(add, "Open a server in a new tab, also one you are already on")
 	}
 	if r := a.addPlayerChipRect(add); r.W > 0 {
-		c.Fill(r, sdl.Color{R: uikit.ColPanel.R, G: uikit.ColPanel.G, B: uikit.ColPanel.B, A: 235})
-		c.Border(r, uikit.ColAccent)
-		c.Label(r.X+6, r.Y+3, addPlayerChipText, uikit.ColAccent)
-		c.Tooltip(r, "Play another character on this server in its own tab")
+		c.Draw.Fill(r, sdl.Color{R: uikit.ColPanel.R, G: uikit.ColPanel.G, B: uikit.ColPanel.B, A: 235})
+		c.Draw.Border(r, uikit.ColAccent)
+		c.Text.Label(r.X+6, r.Y+3, addPlayerChipText, uikit.ColAccent)
+		c.Tips.Tooltip(r, "Play another character on this server in its own tab")
 	}
 }
 
@@ -1189,7 +1189,7 @@ func (a *App) resetSessionState() {
 	// Field undo histories too: a fresh session must not Ctrl+Z into another session's drafts; only this tab's
 	// histories are dropped, other tabs keep theirs.
 	if a.ctx != nil {
-		a.ctx.ClearFieldHistoryScope(a.fieldScope())
+		a.ctx.Fields.ClearHistoryScope(a.fieldScope())
 	}
 	// Reap last, after the new id is in place; parkActive copies the outgoing state first, which keeps a background
 	// tab's log open.

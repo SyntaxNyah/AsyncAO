@@ -28,11 +28,11 @@ import (
 type themeElemFont struct {
 	// pct is the declared point size folded onto AsyncAO's percent scale; 0 = none declared.
 	pct int
-	// face is 1-based into Ctx.themeFaceData; 0 = no family named or it didn't resolve, so the client's own font chain
+	// face is 1-based into Ctx.Fonts.themeFaceData; 0 = no family named or it didn't resolve, so the client's own font chain
 	// is used.
 	face int
 	// bold mirrors "<id>_bold = 1"; drawn as SDL_ttf's STYLE_BOLD, which synthesises the weight as QFont::setBold does
-	// when the family has no bold file. A second draw pass smeared at a fractional UI scale (see Ctx.textTextureBold).
+	// when the family has no bold file. A second draw pass smeared at a fractional UI scale (see Ctx.Text.textTextureBold).
 	bold bool
 	// color / colorSet are "<id>_color", the element's foreground ink (courtroom.cpp:1300 stamps it as `<class> {
 	// color: rgba(...) }`). colorSet false = none named, so the draw site keeps the kit's colour.
@@ -50,7 +50,7 @@ type themeElemFont struct {
 // dressed reports whether the theme said ANYTHING about this element.
 func (f themeElemFont) dressed() bool { return f.pct != 0 || f.face != 0 }
 
-// faceIdx converts the 1-based face to a Ctx.themeFaceData index (-1 = none).
+// faceIdx converts the 1-based face to a Ctx.Fonts.themeFaceData index (-1 = none).
 func (f themeElemFont) faceIdx() int { return f.face - 1 }
 
 // themeFontTable is the applied theme's font data, a value type copied on apply: no locking or pointer chasing at draw
@@ -123,12 +123,12 @@ func elemChat(el uikit.ThemeFontElem) bool {
 }
 
 // Undressed log elements get their own font set too. The IC log, OOC log, music list and area list each have their own
-// Ctrl+wheel zoom and a themed courtroom paints all of them in one frame, so sharing c.logSet would rebuild it (and
-// PurgeTextCache) repeatedly every frame. The undressed case therefore routes to themeElemSets[el] with face = -1,
+// Ctrl+wheel zoom and a themed courtroom paints all of them in one frame, so sharing c.Fonts.logSet would rebuild it (and
+// Text.PurgeCache) repeatedly every frame. The undressed case therefore routes to themeElemSets[el] with face = -1,
 // which makes themeFontsFor use the client's own chain: same metrics, no sharing. The sets are a fixed
 // [ThemeFontElemCount]fontSet array on Ctx (hard rule 4).
 //
-// The chat pair (showname + message) still routes to c.chatSet: the GIF/comic exports build the message raster at a
+// The chat pair (showname + message) still routes to c.Fonts.chatSet: the GIF/comic exports build the message raster at a
 // caller-fitted pct (messageFontFor), and pinning that to an element set would make an export thrash the live chatbox's
 // set.
 
@@ -143,9 +143,9 @@ func (a *App) elemFontFor(el uikit.ThemeFontElem, userPct int, text string) *ttf
 func (a *App) elemFontAtPct(el uikit.ThemeFontElem, pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[el]
 	if !f.dressed() && elemChat(el) {
-		return a.ctx.ChatFontFor(pct, text)
+		return a.ctx.Fonts.ChatFor(pct, text)
 	}
-	return a.ctx.ThemeFontFor(el, f.faceIdx(), pct, text) // faceIdx() == -1 when undressed
+	return a.ctx.Fonts.ThemeFor(el, f.faceIdx(), pct, text) // faceIdx() == -1 when undressed
 }
 
 // elemFont is elemFontFor's metrics twin (line height, column measure): the set's primary face, no per-line coverage
@@ -154,16 +154,16 @@ func (a *App) elemFont(el uikit.ThemeFontElem, userPct int) *ttf.Font {
 	f := a.themeFonts.e[el]
 	pct := a.elemPct(el, userPct)
 	if !f.dressed() && elemChat(el) {
-		return a.ctx.ChatFont(pct)
+		return a.ctx.Fonts.Chat(pct)
 	}
-	return a.ctx.ThemeFont(el, f.faceIdx(), pct) // faceIdx() == -1 when undressed
+	return a.ctx.Fonts.Theme(el, f.faceIdx(), pct) // faceIdx() == -1 when undressed
 }
 
 // elemLabelFont is elemFont for a surface that used the fixed chrome face (the "Now playing" line): an undressed
-// element keeps that face, resolved through ChromeFaceFor so symbols and other scripts use the fallback chain.
+// element keeps that face, resolved through Fonts.ChromeFaceFor so symbols and other scripts use the fallback chain.
 func (a *App) elemLabelFont(el uikit.ThemeFontElem, userPct int, text string) *ttf.Font {
 	if !a.themeFonts.e[el].dressed() {
-		return a.ctx.ChromeFaceFor(text)
+		return a.ctx.Fonts.ChromeFaceFor(text)
 	}
 	return a.elemFont(el, userPct)
 }
@@ -175,22 +175,22 @@ func (a *App) elemLabelFont(el uikit.ThemeFontElem, userPct int, text string) *t
 func (a *App) elemLabelFontAtPct(el uikit.ThemeFontElem, pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[el]
 	if !f.dressed() {
-		return a.ctx.ChromeFaceFor(text)
+		return a.ctx.Fonts.ChromeFaceFor(text)
 	}
 	// Dressed, so this is elemFont's dressed arm with pct handed in.
-	return a.ctx.ThemeFont(el, f.faceIdx(), pct)
+	return a.ctx.Fonts.Theme(el, f.faceIdx(), pct)
 }
 
 // elemEmoji is the colour-emoji face at el's resolved scale; the baseline must match the text face in the same row.
 func (a *App) elemEmoji(el uikit.ThemeFontElem, userPct int) *ttf.Font {
-	return a.ctx.EmojiFont(a.elemPct(el, userPct))
+	return a.ctx.Fonts.Emoji(a.elemPct(el, userPct))
 }
 
 // elemBold reports el's "<id>_bold", OR'd into each draw site's existing bold gate.
 func (a *App) elemBold(el uikit.ThemeFontElem) bool { return a.themeFonts.e[el].bold }
 
 // elemChromeFont is the face a panel should dress itself in, or nil to leave the chrome alone; handed to
-// Ctx.PushPanelFont. Armed only when the user picked a font or size for that element, never on a theme's own dressing,
+// Ctx.Fonts.PushPanel. Armed only when the user picked a font or size for that element, never on a theme's own dressing,
 // so with nothing set it returns nil and widgets read the usual chrome pointer.
 //
 // Not a replacement for elemFont/elemFontFor at a row site: those zoom with Ctrl+wheel even when undressed (they route
@@ -223,9 +223,9 @@ func (a *App) messagePct() int { return a.elemPct(uikit.ElemMessage, a.chatPct) 
 func (a *App) messageFontFor(pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[uikit.ElemMessage]
 	if !f.dressed() {
-		return a.ctx.ChatFontFor(pct, text)
+		return a.ctx.Fonts.ChatFor(pct, text)
 	}
-	return a.ctx.ThemeFontFor(uikit.ElemMessage, f.faceIdx(), pct, text)
+	return a.ctx.Fonts.ThemeFor(uikit.ElemMessage, f.faceIdx(), pct, text)
 }
 
 // buildThemeFontTable resolves every courtroom_fonts.ini element of t into the apply result: point size to percent,
@@ -373,7 +373,7 @@ func (res *themeApply) applyPanelFonts(overrides map[string]config.PanelFont, co
 }
 
 // facesIfReferenced returns data when some element in tbl points into it, else nil. Face bytes are not free
-// (Ctx.SetThemeFaces holds them for the theme's lifetime, parses a cmap per face and purges every cached label), so a
+// (Ctx.Fonts.SetThemeFaces holds them for the theme's lifetime, parses a cmap per face and purges every cached label), so a
 // table where every element fell back to the client's chain must hand back nil.
 func facesIfReferenced(tbl *themeFontTable, data [][]byte) [][]byte {
 	for i := range tbl.e {
@@ -528,7 +528,7 @@ func (a *App) landThemeFonts(res *themeApply) {
 	res.mergePanelFonts(&tbl, !dyslexia)
 	// Install the face bytes only if something points at them; otherwise they stay alive, re-parse a cmap per face and
 	// purge the text cache for nothing.
-	a.ctx.SetThemeFaces(facesIfReferenced(&tbl, res.faceData))
+	a.ctx.Fonts.SetThemeFaces(facesIfReferenced(&tbl, res.faceData))
 	// Readability guard for the per-element ink: render thread, since it compares against ColPanel, which is final only
 	// after ApplyThemePalette landed this theme's stylesheet. The pixel sampling already happened off-thread.
 	guardThemeInk(res, &tbl)

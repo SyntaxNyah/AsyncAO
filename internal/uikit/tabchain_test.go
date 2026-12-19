@@ -6,7 +6,7 @@ import (
 )
 
 // TestOrderTabChainIdempotent pins that re-ordering an already-ordered sequence
-// is a no-op: BeginFrame may cycle several times against the SAME fieldSeq when
+// is a no-op: Frame.Begin may cycle several times against the SAME fieldSeq when
 // the loop skips draw passes, so every pass after the first must see the same
 // chain.
 func tabTestSeq(names ...string) []WidgetID {

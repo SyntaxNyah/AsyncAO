@@ -32,7 +32,7 @@ func (a *App) drawCasingRow(y int32) int32 {
 	pad := a.formX
 	enabled, roles := a.d.Prefs.Load().Casing()
 	changed := false
-	if next := c.Checkbox(uikit.ID("App.drawCasingRow/Case announcements (get notified when someone needs your role)"), pad, y, "Case announcements (get notified when someone needs your role)", enabled); next != enabled {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawCasingRow/Case announcements (get notified when someone needs your role)"), pad, y, "Case announcements (get notified when someone needs your role)", enabled); next != enabled {
 		enabled = next
 		changed = true
 	}
@@ -41,11 +41,11 @@ func (a *App) drawCasingRow(y int32) int32 {
 		x := pad + 20
 		for _, r := range casingRoles {
 			on := roles&r.bit != 0
-			if next := c.Checkbox(uikit.ID("App.drawCasingRow").With(r.label), x, y, r.label, on); next != on {
+			if next := c.Widgets.Checkbox(uikit.ID("App.drawCasingRow").With(r.label), x, y, r.label, on); next != on {
 				roles ^= r.bit
 				changed = true
 			}
-			x += c.TextWidth(r.label) + 52
+			x += c.Text.Width(r.label) + 52
 		}
 		y += 26
 	}
@@ -64,12 +64,12 @@ func (a *App) drawThemePreview(y int32) int32 {
 	prev := sdl.Rect{X: pad, Y: y, W: prevW, H: prevH}
 	skinned := false
 	if page, ok := a.themePage(themeStemChatbox); ok {
-		c.DrawTexture(a.themeFrame(page), prev)
+		c.Draw.Texture(a.themeFrame(page), prev)
 		skinned = true
 	}
 	if !skinned {
-		c.Fill(prev, sdl.Color{R: 16, G: 16, B: 24, A: 215})
-		c.Border(prev, uikit.ColAccent)
+		c.Draw.Fill(prev, sdl.Color{R: 16, G: 16, B: 24, A: 215})
+		c.Draw.Border(prev, uikit.ColAccent)
 	}
 	// Same skin-only color rule as the live chatbox.
 	nameCol := uikit.ColAccent
@@ -80,13 +80,13 @@ func (a *App) drawThemePreview(y int32) int32 {
 	if skinned && a.themeHasMsg {
 		msgCol = a.themeMsgCol
 	}
-	c.Label(prev.X+8, prev.Y+6, "Showname", nameCol)
-	c.Label(prev.X+8, prev.Y+30, "Message text preview.", msgCol)
+	c.Text.Label(prev.X+8, prev.Y+6, "Showname", nameCol)
+	c.Text.Label(prev.X+8, prev.Y+30, "Message text preview.", msgCol)
 	label := "preview: theme chatbox skin"
 	if !skinned {
 		label = "preview: no chatbox skin in this theme (flat panel)"
 	}
-	c.Label(prev.X+prevW+12, prev.Y+6, label, uikit.ColTextDim)
+	c.Text.Label(prev.X+prevW+12, prev.Y+6, label, uikit.ColTextDim)
 	return y + prevH + 10
 }
 
@@ -110,12 +110,12 @@ func (a *App) drawThemeBindRow(y, _ int32) int32 {
 		}
 	}
 	settings.themeBindKey = keys[cur]
-	c.Label(pad, y+4, "Bind theme to server:", uikit.ColText)
-	if next, changed := c.Dropdown(uikit.ID("themebindsrv"), sdl.Rect{X: pad + 170, Y: y, W: 260, H: btnH}, names, cur); changed {
+	c.Text.Label(pad, y+4, "Bind theme to server:", uikit.ColText)
+	if next, changed := c.Dropdowns.Show(uikit.ID("themebindsrv"), sdl.Rect{X: pad + 170, Y: y, W: 260, H: btnH}, names, cur); changed {
 		settings.themeBindKey = keys[next]
 	}
 	bound := a.d.Prefs.Load().ServerWarmInfoFor(settings.themeBindKey).Theme
-	if c.Button(uikit.ID("App.drawThemeBindRow/#118"), sdl.Rect{X: pad + 440, Y: y, W: 150, H: btnH}, "Bind "+clampLine(settings.themeName)) {
+	if c.Widgets.Button(uikit.ID("App.drawThemeBindRow/#118"), sdl.Rect{X: pad + 440, Y: y, W: 150, H: btnH}, "Bind "+clampLine(settings.themeName)) {
 		a.d.Prefs.SetServerTheme(settings.themeBindKey, settings.themeName)
 		if settings.themeBindKey == a.activeState().serverKey && a.activeState().sess != nil {
 			a.activeState().themeBound = settings.themeName
@@ -124,7 +124,7 @@ func (a *App) drawThemeBindRow(y, _ int32) int32 {
 		settings.statusLine = "Theme " + settings.themeName + " bound — that server always uses it now."
 	}
 	if bound != "" {
-		if c.Button(uikit.ID("App.drawThemeBindRow/Unbind"), sdl.Rect{X: pad + 600, Y: y, W: 90, H: btnH}, "Unbind") {
+		if c.Widgets.Button(uikit.ID("App.drawThemeBindRow/Unbind"), sdl.Rect{X: pad + 600, Y: y, W: 90, H: btnH}, "Unbind") {
 			a.d.Prefs.SetServerTheme(settings.themeBindKey, "")
 			if settings.themeBindKey == a.activeState().serverKey && a.activeState().sess != nil {
 				a.activeState().themeBound = ""
@@ -132,9 +132,9 @@ func (a *App) drawThemeBindRow(y, _ int32) int32 {
 			}
 			settings.statusLine = "Theme binding removed."
 		}
-		c.LabelClipped(pad+700, y+4, w-pad-700-uikit.ScrollBarW, "bound: "+bound, uikit.ColAccent)
+		c.Text.LabelClipped(pad+700, y+4, w-pad-700-uikit.ScrollBarW, "bound: "+bound, uikit.ColAccent)
 	} else {
-		c.Label(pad+600, y+4, "no binding (uses the global theme)", uikit.ColTextDim)
+		c.Text.Label(pad+600, y+4, "no binding (uses the global theme)", uikit.ColTextDim)
 	}
 	return y + 32
 }
@@ -301,24 +301,24 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 		rows.rebuild(cat, settings.themeName, sub)
 	}
 
-	c.CollectRow("Theme badge", y)
-	c.Label(pad, y+4, "This theme:", uikit.ColText)
+	c.Widgets.CollectRow("Theme badge", y)
+	c.Text.Label(pad, y+4, "This theme:", uikit.ColText)
 	switch {
 	case cat == nil:
-		c.Label(pad+themeRowLabelW, y+4, "reading your themes folder…", uikit.ColTextDim)
+		c.Text.Label(pad+themeRowLabelW, y+4, "reading your themes folder…", uikit.ColTextDim)
 	case !rows.have:
 		// The built-in default has no folder, and a bare-folder import resolves outside themes/: neither is an error.
-		c.Label(pad+themeRowLabelW, y+4, "built in (no theme folder of its own)", uikit.ColTextDim)
+		c.Text.Label(pad+themeRowLabelW, y+4, "built in (no theme folder of its own)", uikit.ColTextDim)
 	default:
-		c.LabelClipped(pad+themeRowLabelW, y+4, themeBadgeW-themeBadgeGap, rows.badge, uikit.ColAccent)
-		c.LabelClipped(pad+themeRowLabelW+themeBadgeW, y+4, w-pad-themeRowLabelW-themeBadgeW-uikit.ScrollBarW, rows.dir, uikit.ColTextDim)
+		c.Text.LabelClipped(pad+themeRowLabelW, y+4, themeBadgeW-themeBadgeGap, rows.badge, uikit.ColAccent)
+		c.Text.LabelClipped(pad+themeRowLabelW+themeBadgeW, y+4, w-pad-themeRowLabelW-themeBadgeW-uikit.ScrollBarW, rows.dir, uikit.ColTextDim)
 	}
 	y += themeBadgeRowH
 
-	c.CollectRow("Subtheme", y)
-	c.Label(pad, y+4, "Subtheme:", uikit.ColText)
+	c.Widgets.CollectRow("Subtheme", y)
+	c.Text.Label(pad, y+4, "Subtheme:", uikit.ColText)
 	if len(rows.subOpts) > 0 {
-		if next, changed := c.Dropdown(subthemeDropdownID, sdl.Rect{X: pad + themeRowLabelW, Y: y, W: subthemeDropdownW, H: btnH}, rows.subOpts, rows.subSel); changed {
+		if next, changed := c.Dropdowns.Show(subthemeDropdownID, sdl.Rect{X: pad + themeRowLabelW, Y: y, W: subthemeDropdownW, H: btnH}, rows.subOpts, rows.subSel); changed {
 			pick := ""
 			switch {
 			case next == rows.subStale:
@@ -330,16 +330,16 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 			a.d.Prefs.SetSubtheme(pick)
 			a.applyThemeAsync() // the variant changes rects, art and fonts: reload like a theme swap
 		}
-		c.LabelClipped(pad+themeRowLabelW+subthemeDropdownW+subthemeHintGap, y+4,
+		c.Text.LabelClipped(pad+themeRowLabelW+subthemeDropdownW+subthemeHintGap, y+4,
 			w-pad-themeRowLabelW-subthemeDropdownW-subthemeHintGap-uikit.ScrollBarW, subthemeHint, uikit.ColTextDim)
 	} else {
 		msgW := w - pad - themeRowLabelW - uikit.ScrollBarW
 		if sub != "" {
 			msgW -= subthemeClearBtnW + subthemeClearGap // leave the Clear button its own room
 		}
-		c.LabelClipped(pad+themeRowLabelW, y+4, msgW, rows.subMsg, uikit.ColTextDim)
+		c.Text.LabelClipped(pad+themeRowLabelW, y+4, msgW, rows.subMsg, uikit.ColTextDim)
 		if sub != "" {
-			if c.Button(uikit.ID("App.drawThemeCatalogRows/Clear"), sdl.Rect{X: w - subthemeClearBtnW - uikit.ScrollBarW, Y: y, W: subthemeClearBtnW, H: btnH}, "Clear") {
+			if c.Widgets.Button(uikit.ID("App.drawThemeCatalogRows/Clear"), sdl.Rect{X: w - subthemeClearBtnW - uikit.ScrollBarW, Y: y, W: subthemeClearBtnW, H: btnH}, "Clear") {
 				a.d.Prefs.SetSubtheme("")
 				a.applyThemeAsync()
 			}
@@ -348,10 +348,10 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	y += themeSubthemeRowH
 
 	// Where to get themes. Above the write root so it still draws when that could not be resolved.
-	c.CollectRow("Get themes", y)
-	c.Label(pad, y+4, "Get themes:", uikit.ColText)
-	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-uikit.ScrollBarW, themeGetNote, uikit.ColTextDim)
-	if c.Button(uikit.ID("App.drawThemeCatalogRows/Open the repo"), sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, "Open the repo") {
+	c.Widgets.CollectRow("Get themes", y)
+	c.Text.Label(pad, y+4, "Get themes:", uikit.ColText)
+	c.Text.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-uikit.ScrollBarW, themeGetNote, uikit.ColTextDim)
+	if c.Widgets.Button(uikit.ID("App.drawThemeCatalogRows/Open the repo"), sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, "Open the repo") {
 		// The About screen's launcher and aboutRepoURL, so the two surfaces cannot name different repositories.
 		a.openBrowser(aboutRepoURL)
 	}
@@ -360,26 +360,26 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	// Import an existing theme bundle (the receiving half of theme sharing).
 	y = a.drawThemeImportRow(y, w)
 
-	c.CollectRow("Your themes folder", y)
-	c.Label(pad, y+4, "Your themes:", uikit.ColText)
+	c.Widgets.CollectRow("Your themes folder", y)
+	c.Text.Label(pad, y+4, "Your themes:", uikit.ColText)
 	root := rows.root
 	if root == "" {
-		c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-uikit.ScrollBarW,
+		c.Text.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-uikit.ScrollBarW,
 			"couldn't work out where to keep themes on this machine", uikit.ColTextDim)
 		y += themeFolderErrRowH
 		return y
 	}
-	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeFolderBtnsW-uikit.ScrollBarW, root, uikit.ColAccent)
-	if c.Button(uikit.ID("App.drawThemeCatalogRows/Open folder"), sdl.Rect{X: w - themeFolderBtnsW - uikit.ScrollBarW, Y: y, W: themeOpenFolderBtnW, H: btnH}, "Open folder") {
+	c.Text.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeFolderBtnsW-uikit.ScrollBarW, root, uikit.ColAccent)
+	if c.Widgets.Button(uikit.ID("App.drawThemeCatalogRows/Open folder"), sdl.Rect{X: w - themeFolderBtnsW - uikit.ScrollBarW, Y: y, W: themeOpenFolderBtnW, H: btnH}, "Open folder") {
 		a.openThemesFolder(root)
 	}
-	if c.Button(uikit.ID("App.drawThemeCatalogRows/Refresh"), sdl.Rect{X: w - themeRefreshBtnW - uikit.ScrollBarW, Y: y, W: themeRefreshBtnW, H: btnH}, "Refresh") {
+	if c.Widgets.Button(uikit.ID("App.drawThemeCatalogRows/Refresh"), sdl.Rect{X: w - themeRefreshBtnW - uikit.ScrollBarW, Y: y, W: themeRefreshBtnW, H: btnH}, "Refresh") {
 		a.requestThemeCatalog(themeScanExplicit) // trigger 4: unconditional
-		// fromUser stays false: it does not affect the rescan, but arms the window snap, and ResizeWindow recenters.
+		// fromUser stays false: it does not affect the rescan, but arms the window snap, and Window.Resize recenters.
 		a.scanThemes(false)
 	}
 	y += themeFolderRowH
-	c.LabelClipped(pad, y, w-pad-uikit.ScrollBarW, rows.note, uikit.ColTextDim)
+	c.Text.LabelClipped(pad, y, w-pad-uikit.ScrollBarW, rows.note, uikit.ColTextDim)
 	y += themeNoteRowH
 	return y
 }
@@ -423,7 +423,7 @@ func (r *themeArtBarText) refresh(bytes, budget int64, images, gens int) {
 func (a *App) drawThemeArtBudgetRow(y, w int32) int32 {
 	c := a.ctx
 	pad := a.formX // the settings-origin shadow rule (see drawThemeCatalogRows)
-	c.CollectRow("Theme art budget", y)
+	c.Widgets.CollectRow("Theme art budget", y)
 	budget := render.ThemeMediaByteCap(a.d.Prefs.Load().TexBudgetMiB())
 	// The store is nil in a headless App, but the height must not change: search jumps to this row by offset.
 	var bytes int64
@@ -433,9 +433,9 @@ func (a *App) drawThemeArtBudgetRow(y, w int32) int32 {
 	}
 	settings.themeArt.refresh(bytes, budget, images, gens)
 
-	c.Label(pad, y+4, "Theme art:", uikit.ColText)
+	c.Text.Label(pad, y+4, "Theme art:", uikit.ColText)
 	track := sdl.Rect{X: pad + themeRowLabelW, Y: y + themeArtBarTrackYOff, W: themeArtBarTrackW, H: themeArtBarTrackH}
-	c.Fill(track, uikit.ColPanel)
+	c.Draw.Fill(track, uikit.ColPanel)
 	col := uikit.ColAccent
 	if themeArtOverWarnPct(bytes, budget) {
 		col = uikit.ColDanger
@@ -449,12 +449,12 @@ func (a *App) drawThemeArtBudgetRow(y, w int32) int32 {
 		if fill < 1 {
 			fill = 1 // anything resident at all is visible: "0 px" and "nothing loaded" must not look alike
 		}
-		c.Fill(sdl.Rect{X: track.X, Y: track.Y, W: fill, H: track.H}, col)
+		c.Draw.Fill(sdl.Rect{X: track.X, Y: track.Y, W: fill, H: track.H}, col)
 	}
 	labelX := track.X + track.W + themeArtBarLabelGap
-	c.LabelClipped(labelX, y+4, w-labelX-uikit.ScrollBarW, settings.themeArt.label, col)
+	c.Text.LabelClipped(labelX, y+4, w-labelX-uikit.ScrollBarW, settings.themeArt.label, col)
 	y += themeArtBarRowH
-	c.LabelClipped(pad, y, w-pad-uikit.ScrollBarW, themeArtNote, uikit.ColTextDim)
+	c.Text.LabelClipped(pad, y, w-pad-uikit.ScrollBarW, themeArtNote, uikit.ColTextDim)
 	return y + themeArtNoteRowH
 }
 

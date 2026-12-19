@@ -542,7 +542,7 @@ func TestContentPanelDrawNoPanic(t *testing.T) {
 	a.drawContentPanel(1024, 700)
 
 	// The inline "set a local base" row (localSetupOpen, no base configured): the
-	// expanded TextField + Use button must draw through the real Ctx without panic.
+	// expanded Fields.TextField + Use button must draw through the real Ctx without panic.
 	contentPanel = contentPanelState{open: true, stem: "scene", report: mkReport("http://cdn.example/"), localSetupOpen: true}
 	a.drawContentPanel(1024, 700)
 

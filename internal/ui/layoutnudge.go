@@ -31,7 +31,7 @@ func (a *App) editorDrawSiteRuns() bool {
 // command palette, which can stay open over an editor, or a focused field.
 // Both are tested because they can disagree. It can't strand the nudge: arming an editor drops focus.
 func (a *App) keyboardSurfaceOverEditor() bool {
-	return a.paletteOpen || a.ctx.Focused() != uikit.NoWidget
+	return a.paletteOpen || a.ctx.Focus.ID() != uikit.NoWidget
 }
 
 // nudgeKeyDir maps an arrow keycode to a unit step, Y growing downward; ok=false for any other key.
@@ -49,16 +49,16 @@ func nudgeKeyDir(key sdl.Keycode) (dx, dy int, ok bool) {
 	return 0, 0, false
 }
 
-// takeNudgeKey reads and consumes this frame's nudge: Ctrl chords arrive on c.Hotkey(), plain keys on c.Key().
+// takeNudgeKey reads and consumes this frame's nudge: Ctrl chords arrive on c.Input.Hotkey(), plain keys on c.Input.Key().
 // Consumed even if the nudge is a no-op, so a key an armed editor owns can't reach a hotkey, caret or recall ring.
 // Ctrl means coarser because Shift already means pixel-precise and Alt means force-move in the drag paths.
 func takeNudgeKey(c *uikit.Ctx) (dx, dy int, coarse, ok bool) {
-	if dx, dy, ok = nudgeKeyDir(c.Hotkey()); ok {
-		c.TakeHotkey()
+	if dx, dy, ok = nudgeKeyDir(c.Input.Hotkey()); ok {
+		c.Input.TakeHotkey()
 		return dx, dy, true, true
 	}
-	if dx, dy, ok = nudgeKeyDir(c.Key()); ok {
-		c.TakeKey()
+	if dx, dy, ok = nudgeKeyDir(c.Input.Key()); ok {
+		c.Input.TakeKey()
 		return dx, dy, false, true
 	}
 	return 0, 0, false, false
@@ -98,7 +98,7 @@ func nudgeCoord(v, dir int, coarse bool, phase, grid int) int {
 }
 
 // editorNudgeKeys routes this frame's arrow key to the armed editor, reporting whether one consumed it.
-// It runs pre-screen because the editors draw last, after other code has already spent c.Key().
+// It runs pre-screen because the editors draw last, after other code has already spent c.Input.Key().
 func (a *App) editorNudgeKeys(w, h int32) bool {
 	if !a.editorDrawSiteRuns() || a.keyboardSurfaceOverEditor() {
 		return false // no editor owns the screen: arrows belong to whoever else wants them

@@ -12,7 +12,7 @@ import (
 // keeps the menu open, and the two server rows grey out with no session rather than
 // vanishing.
 func TestAreaMenuRowsAreAllReachableActions(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	for _, row := range areaMenuRows {
 		if row.kind == musicMenuSeparator {
 			continue

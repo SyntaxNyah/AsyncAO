@@ -67,17 +67,17 @@ func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 	defer c.Destroy()
 
 	// A scaled set (not the chrome face): the gate resolves the chain through
-	// Ctx.setOf, which only knows the scaled sets.
-	primary := c.LogFontFor(DefaultScalePct, "probe")
+	// Ctx.Fonts.setOf, which only knows the scaled sets.
+	primary := c.Fonts.LogFor(DefaultScalePct, "probe")
 	if primary == nil {
 		t.Skip("no log face in this environment")
 	}
-	if c.setOf(primary) == nil {
+	if c.Fonts.setOf(primary) == nil {
 		t.Skip("the log face is not in a scaled set here (single-font fast path)")
 	}
 
 	// Ordinary Latin must never be promoted, whatever else is on the line.
-	if c.uncoveredPictograph(primary, "Objection!") {
+	if c.Fonts.uncoveredPictograph(primary, "Objection!") {
 		t.Error("plain Latin text was flagged for the colour face — the gate must be coverage-driven")
 	}
 
@@ -90,7 +90,7 @@ func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 	probes := []rune{0x2764, 0x2600, 0x2602, 0x2714, 0x2733, 0x2665}
 	var gap rune
 	for _, r := range probes {
-		if c.uncoveredPictograph(primary, string(r)) {
+		if c.Fonts.uncoveredPictograph(primary, string(r)) {
 			gap = r
 			break
 		}
@@ -99,7 +99,7 @@ func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 		t.Skip("this machine's text chain covers every probe pictograph — nothing to promote")
 	}
 	line := "look: " + string(gap) + " !"
-	if !c.uncoveredPictograph(primary, line) {
+	if !c.Fonts.uncoveredPictograph(primary, line) {
 		t.Fatalf("U+%04X is uncovered alone but not inside a sentence — the scan must look at every rune", gap)
 	}
 	// And render.NeedsEmojiFallback must NOT see it: that is precisely why nothing
@@ -108,7 +108,7 @@ func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 		t.Fatalf("U+%04X trips NeedsEmojiFallback after all — then it was never the F5 gap and this gate is testing the wrong thing", gap)
 	}
 
-	mask := c.uncoveredPictographMask(primary, []rune(line))
+	mask := c.Fonts.uncoveredPictographMask(primary, []rune(line))
 	if mask == nil {
 		t.Fatal("uncoveredPictographMask returned nil for a line that uncoveredPictograph flagged — the two must agree")
 	}
@@ -125,7 +125,7 @@ func TestUncoveredSymbolsRouteToTheEmojiFace(t *testing.T) {
 		t.Errorf("promoted %d runes of %q, want exactly the one uncovered pictograph", promoted, line)
 	}
 	// Nothing to promote → nil, so an ordinary label allocates nothing extra.
-	if c.uncoveredPictographMask(primary, []rune("Objection!")) != nil {
+	if c.Fonts.uncoveredPictographMask(primary, []rune("Objection!")) != nil {
 		t.Error("uncoveredPictographMask allocated for a line with nothing to promote")
 	}
 }
@@ -198,11 +198,11 @@ func TestSymbolCensusCoversTheSymbolBlocks(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	primary := c.LogFontFor(DefaultScalePct, "probe")
-	if primary == nil || c.setOf(primary) == nil {
+	primary := c.Fonts.LogFor(DefaultScalePct, "probe")
+	if primary == nil || c.Fonts.setOf(primary) == nil {
 		t.Skip("no scaled log set in this environment")
 	}
-	set := c.setOf(primary)
+	set := c.Fonts.setOf(primary)
 	colour, err := sfnt.Parse(twemojiFace(t))
 	if err != nil {
 		t.Fatalf("parse the bundled colour face: %v", err)
@@ -213,7 +213,7 @@ func TestSymbolCensusCoversTheSymbolBlocks(t *testing.T) {
 	// below drives this same function, so a rewrite that made it always say yes
 	// fails immediately instead of silently retiring the census.
 	routed := func(r rune) bool {
-		if c.setCovers(set, r) {
+		if c.Fonts.setCovers(set, r) {
 			return true
 		}
 		return render.BMPPictograph(r) && sfntCovers(t, colour, r)
@@ -224,7 +224,7 @@ func TestSymbolCensusCoversTheSymbolBlocks(t *testing.T) {
 	for _, b := range symbolCorpus {
 		for _, r := range b.runes {
 			switch {
-			case c.setCovers(set, r):
+			case c.Fonts.setCovers(set, r):
 				chain++
 			case routed(r):
 				promoted++

@@ -137,15 +137,15 @@ func (a *App) themeImportRowAction() {
 func (a *App) drawThemeImportRow(y, w int32) int32 {
 	c := a.ctx
 	pad := a.formX // the settings-origin shadow rule
-	c.CollectRow("Import a theme bundle", y)
-	c.LabelClipped(pad, y+4, w-pad-uikit.ScrollBarW, themeImportIntro, uikit.ColTextDim)
+	c.Widgets.CollectRow("Import a theme bundle", y)
+	c.Text.LabelClipped(pad, y+4, w-pad-uikit.ScrollBarW, themeImportIntro, uikit.ColTextDim)
 	y += themeImportNoteRowH
 
-	c.CollectRow("Import:", y)
-	c.Label(pad, y+4, "Import:", uikit.ColText)
+	c.Widgets.CollectRow("Import:", y)
+	c.Text.Label(pad, y+4, "Import:", uikit.ColText)
 	imp := a.themeImportRow()
-	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-uikit.ScrollBarW, imp.note, uikit.ColTextDim)
-	if c.Button(uikit.ID("App.drawThemeImportRow").With(imp.button), sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, imp.button) {
+	c.Text.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-uikit.ScrollBarW, imp.note, uikit.ColTextDim)
+	if c.Widgets.Button(uikit.ID("App.drawThemeImportRow").With(imp.button), sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, imp.button) {
 		a.themeImportRowAction()
 	}
 	return y + themeGetRowH

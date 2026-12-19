@@ -225,9 +225,9 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 // visible would drag a style-change message off the chat face onto a stray font.
 func TestTheZeroWidthCodecNeverMovesTheChatFace(t *testing.T) {
 	c := drawnCtx(t, nil)
-	c.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // a chain face first, the embedded one after
-	plain := c.ChatFontFor(uikit.DefaultScalePct, "abc")
-	keepsFace := func(text string) bool { return c.ChatFontFor(uikit.DefaultScalePct, text) == plain }
+	c.Fonts.SetChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // a chain face first, the embedded one after
+	plain := c.Fonts.ChatFor(uikit.DefaultScalePct, "abc")
+	keepsFace := func(text string) bool { return c.Fonts.ChatFor(uikit.DefaultScalePct, text) == plain }
 	for _, r := range codecRunes(t) {
 		if !keepsFace("abc" + string(r)) {
 			t.Errorf("codec rune U+%04X moves the chat face", r)

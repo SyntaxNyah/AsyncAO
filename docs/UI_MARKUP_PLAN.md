@@ -65,7 +65,8 @@ review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `int
 (press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
 over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
 dropdown lists on it), U5b (dialogs, menus and editors on it) and U5c (every remaining
-surface on it; Escape by layer) and U5d (pointer decisions through the layers). Next is U6. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+surface on it; Escape by layer), U5d (pointer decisions through the layers) and U6a (`Ctx`
+split into named parts). Next is U6b. The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1580,6 +1581,14 @@ Call sites are rewritten by a type-checked tool from a method-to-part table (5,6
 264 files), not by hand; names that repeat the part are shortened (`PushLayer` ->
 `Layers.Push`, `BeginFrame` -> `Frame.Begin`, `WindowID` -> `Window.ID`, `Dropdown` ->
 `Dropdowns.Show`).
+
+Notes from building U6a (2026-12-19). `Ctx` holds `Ren`, the 13 parts and `Destroy`; `NewBareCtx`
+wires the parts without loading fonts (tests use it; `NewCtx` calls it). Each part lives in its
+own files (`draw.go`, `input.go`, `fields_textarea.go`, `text_markdown.go`, ...); `ui.go` and
+`uiwidgets.go` are gone. Names that repeated their part were shortened (`Text.Width`,
+`Fonts.Base`, `Focus.ID`, `Draw.Texture`, ...). Seven part pairs point at each other, each set once
+in `NewBareCtx` and commented: Scale/Fonts, Scale/Text, Fonts/Text, Input/Window, Input/Layers,
+Input/Dropdowns, Focus/Fields. Frame calls each part's begin/finish in the old reset order.
 
 Work, each replacing its hand-written copies in one commit:
 - `AsyncResult[T]` exactly as RESTRUCTURING_PLAN Part 3 specifies (one goroutine, recover to

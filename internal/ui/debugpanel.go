@@ -59,20 +59,20 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 		a.frameDebug, a.frameDebugDrawn = panel, true
 	}
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, uikit.ColPanel)
-	c.Border(panel, uikit.ColAccent)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: pw, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
+	c.Draw.Fill(panel, uikit.ColPanel)
+	c.Draw.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: pw, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.debugWin, sdl.Rect{X: panel.X, Y: panel.Y, W: pw - 84 - debugPanelIn, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: panel.X + pw - floatGripSz, Y: panel.Y + ph - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.debugWin, grip, panel, debugPanelMinW, debugPanelMinH, pressed)
-	a.ctx.ResizeGrip(grip)
+	a.ctx.Widgets.ResizeGrip(grip)
 	if wasActive && !a.debugWin.dragging && !a.debugWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelDebug, panel, w, h)
 	}
 	x := panel.X + debugPanelIn
 
-	c.Heading(x, panel.Y+12, "Debug", uikit.ColText)
-	if c.Button(uikit.ID("App.drawDebugPanel/Close"), sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
+	c.Text.Heading(x, panel.Y+12, "Debug", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawDebugPanel/Close"), sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showDebugPanel = false
 		return
 	}
@@ -81,13 +81,13 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	sy := panel.Y + 46
 	bx := x
 	for i, name := range debugSections {
-		bw := c.TextWidth(name) + 22
+		bw := c.Text.Width(name) + 22
 		r := sdl.Rect{X: bx, Y: sy, W: bw, H: btnH}
-		if c.Button(uikit.ID("App.drawDebugPanel").With(name).At(i), r, name) {
+		if c.Widgets.Button(uikit.ID("App.drawDebugPanel").With(name).At(i), r, name) {
 			a.activeScreen().debugSection = i
 		}
 		if a.activeScreen().debugSection == i {
-			c.Border(r, uikit.ColAccent)
+			c.Draw.Border(r, uikit.ColAccent)
 		}
 		bx += bw + 8
 	}
@@ -117,7 +117,7 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 	c := a.ctx
 	y := r.Y
 	line := func(s string, col sdl.Color) {
-		c.LabelClipped(r.X, y, r.W, s, col)
+		c.Text.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
 	if a.activeState().sess == nil {
@@ -161,24 +161,24 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 // drawDebugPackets renders in/out totals and a scrollable newest-first list of recent packets.
 func (a *App) drawDebugPackets(r sdl.Rect) {
 	c := a.ctx
-	c.LabelClipped(r.X, r.Y, r.W, fmt.Sprintf("Active connection — %d in · %d out (%d total)",
+	c.Text.LabelClipped(r.X, r.Y, r.W, fmt.Sprintf("Active connection — %d in · %d out (%d total)",
 		a.pkts.inTotal, a.pkts.outTotal, a.pkts.total), uikit.ColAccent)
 	listR := sdl.Rect{X: r.X, Y: r.Y + 22, W: r.W, H: r.Y + r.H - (r.Y + 22)}
-	c.Border(listR, uikit.ColPanelHi)
+	c.Draw.Border(listR, uikit.ColPanelHi)
 
 	a.activeScreen().debugPktBuf = a.pkts.recent(a.activeScreen().debugPktBuf, pktLogCap) // reused slice → alloc-free after warmup
 	if len(a.activeScreen().debugPktBuf) == 0 {
-		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No packets recorded yet on this connection.", uikit.ColTextDim)
+		c.Text.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No packets recorded yet on this connection.", uikit.ColTextDim)
 		return
 	}
-	if !c.Ctrl() {
-		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() {
+		a.activeScreen().debugPktScroll -= c.Input.WheelIn(listR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
-	a.activeScreen().debugPktScroll = c.VScrollbar(uikit.ID("debugpkts"), track, a.activeScreen().debugPktScroll, contentH, listR.H)
-	clipPrev := c.PushClip(listR)
-	defer c.PopClip(clipPrev)
+	a.activeScreen().debugPktScroll = c.Widgets.VScrollbar(uikit.ID("debugpkts"), track, a.activeScreen().debugPktScroll, contentH, listR.H)
+	clipPrev := c.Draw.PushClip(listR)
+	defer c.Draw.PopClip(clipPrev)
 	rowW := listR.W - uikit.ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugPktScroll
 	now := a.now()
@@ -192,7 +192,7 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 			if rec.out {
 				dir, col = "OUT", uikit.ColAccent
 			}
-			c.LabelClipped(listR.X+6, rowY+1, rowW,
+			c.Text.LabelClipped(listR.X+6, rowY+1, rowW,
 				fmt.Sprintf("%s  %-4s  %2df  %4dB   %5.1fs", dir, rec.hdr, rec.fields, rec.size, now.Sub(rec.at).Seconds()), col)
 		}
 		rowY += debugRowH
@@ -204,37 +204,37 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	c := a.ctx
 	avg, worst, fps := a.frameStats()
 	y := r.Y
-	c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Frame: %.2f ms avg · %.1f ms worst · %.0f fps", avg, worst, fps), uikit.ColText)
+	c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Frame: %.2f ms avg · %.1f ms worst · %.0f fps", avg, worst, fps), uikit.ColText)
 	y += debugSectionGap
 	graph := sdl.Rect{X: r.X, Y: y, W: r.W, H: 46}
-	c.Border(graph, uikit.ColPanelHi)
+	c.Draw.Border(graph, uikit.ColPanelHi)
 	a.drawFrameBars(graph)
 	y += graph.H + 12
 
 	if a.d.Profiler != nil {
 		if s := a.d.Profiler.Latest(); s != nil {
 			heapMiB := float64(s.HeapBytes) / (1 << 20)
-			c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Heap: %.1f MiB   ·   GC pause p99: %s", heapMiB, s.GCPauseP99), uikit.ColText)
+			c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Heap: %.1f MiB   ·   GC pause p99: %s", heapMiB, s.GCPauseP99), uikit.ColText)
 			y += debugLineH
-			c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Assets — cache hit %.0f%%   ·   network probes %d   ·   cached 404s %d",
+			c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Assets — cache hit %.0f%%   ·   network probes %d   ·   cached 404s %d",
 				s.CacheHitRate*100, s.Probes, s.Cached404s), uikit.ColText)
 			y += debugLineH
 		} else {
-			c.LabelClipped(r.X, y, r.W, "Profiler warming up (first 1 Hz sample)…", uikit.ColTextDim)
+			c.Text.LabelClipped(r.X, y, r.W, "Profiler warming up (first 1 Hz sample)…", uikit.ColTextDim)
 			y += debugLineH
 		}
 	}
-	c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Goroutines: %d", runtime.NumGoroutine()), uikit.ColTextDim)
+	c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Goroutines: %d", runtime.NumGoroutine()), uikit.ColTextDim)
 	y += debugLineH
 
-	c.LabelClipped(r.X, y, r.W, a.RedrawSummary(), uikit.ColTextDim)
+	c.Text.LabelClipped(r.X, y, r.W, a.RedrawSummary(), uikit.ColTextDim)
 	y += debugLineH
 
 	next := "nothing"
 	if a.nextFrameFor != 0 {
 		next = frameReasonLabels[a.nextFrameFor.First()]
 	}
-	c.LabelClipped(r.X, y, r.W, "Next frame for: "+next+focusSuffix(a.ctx.WindowFocused()), uikit.ColTextDim)
+	c.Text.LabelClipped(r.X, y, r.W, "Next frame for: "+next+focusSuffix(a.ctx.Window.Focused()), uikit.ColTextDim)
 	y += debugLineH
 
 	// Pump: GPU upload errors and transient network errors; rising uploads mean the texture budget is over-subscribed.
@@ -244,7 +244,7 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 		if ps.UploadErrs > 0 {
 			col = uikit.ColTierYellow
 		}
-		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Pump: %d upload errors · %d failed fetches", ps.UploadErrs, a.d.Results.Failed()), col)
+		c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Pump: %d upload errors · %d failed fetches", ps.UploadErrs, a.d.Results.Failed()), col)
 		y += debugLineH
 	}
 
@@ -252,7 +252,7 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	// A Current stuck at the cap means the heal isn't landing the real pages.
 	if a.d.Store != nil {
 		hs := a.d.Store.HeldStats()
-		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Held-frame bridge: %d steals · %d releases · %d held now", hs.Steals, hs.Releases, hs.Current), uikit.ColTextDim)
+		c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Held-frame bridge: %d steals · %d releases · %d held now", hs.Steals, hs.Releases, hs.Current), uikit.ColTextDim)
 		y += debugLineH
 		// Theme media: user-art bytes spent and remaining, and elements turned into placeholders. Pinned pages are
 		// eviction-exempt, so an accounting bug would otherwise show only as a heavier client.
@@ -260,7 +260,7 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 		if themeArtOverWarnPct(a.d.Store.ThemeMediaBytes(), render.ThemeMediaByteCap(a.d.Prefs.Load().TexBudgetMiB())) {
 			col = uikit.ColTierYellow
 		}
-		c.LabelClipped(r.X, y, r.W, a.themeMediaDebugLine(), col)
+		c.Text.LabelClipped(r.X, y, r.W, a.themeMediaDebugLine(), col)
 		y += debugLineH
 	}
 	// Element clocks and effects: a theme with live elements holds the frame rate at the animation cadence on purpose,
@@ -269,7 +269,7 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	if a.themeFXOver {
 		fxCol = uikit.ColTierYellow
 	}
-	c.LabelClipped(r.X, y, r.W, a.themeFXDebugLine(), fxCol)
+	c.Text.LabelClipped(r.X, y, r.W, a.themeFXDebugLine(), fxCol)
 }
 
 // themeFXDebugLine is the panel's `theme fx` row.
@@ -301,7 +301,7 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 	c := a.ctx
 	y := r.Y
 	line := func(s string, col sdl.Color) {
-		c.LabelClipped(r.X, y, r.W, s, col)
+		c.Text.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
 
@@ -360,7 +360,7 @@ func (a *App) drawDebugWorkers(r sdl.Rect) {
 	c := a.ctx
 	y := r.Y
 	line := func(s string, col sdl.Color) {
-		c.LabelClipped(r.X, y, r.W, s, col)
+		c.Text.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
 	decoding, audio, refused := a.d.Decoder.Running(), a.d.Results.Audio(), a.d.Media.Refused()
@@ -420,7 +420,7 @@ func (a *App) drawFrameBars(r sdl.Rect) {
 		case dt > frameBudgetMs:
 			col = uikit.ColTierYellow
 		}
-		c.Fill(sdl.Rect{X: r.X + int32(i)*barW, Y: r.Y + r.H - hPx, W: barW, H: hPx}, col)
+		c.Draw.Fill(sdl.Rect{X: r.X + int32(i)*barW, Y: r.Y + r.H - hPx, W: barW, H: hPx}, col)
 	}
 }
 
@@ -470,23 +470,23 @@ func (a *App) frameStats() (avg, worst, fps float32) {
 func (a *App) drawDebugLogSection(r sdl.Rect) {
 	c := a.ctx
 	btnR := sdl.Rect{X: r.X + r.W - 100, Y: r.Y, W: 90, H: btnH}
-	if c.Button(uikit.ID("App.drawDebugLogSection/Export Log"), btnR, "Export Log") {
+	if c.Widgets.Button(uikit.ID("App.drawDebugLogSection/Export Log"), btnR, "Export Log") {
 		a.exportDebugLog()
 	}
 	logR := sdl.Rect{X: r.X, Y: r.Y + btnH + 4, W: r.W, H: r.H - btnH - 4}
-	c.Border(logR, uikit.ColPanelHi)
+	c.Draw.Border(logR, uikit.ColPanelHi)
 	if len(a.debugLog) == 0 {
-		c.LabelClipped(logR.X+6, logR.Y+6, logR.W-12, "No failures logged this session.", uikit.ColTextDim)
+		c.Text.LabelClipped(logR.X+6, logR.Y+6, logR.W-12, "No failures logged this session.", uikit.ColTextDim)
 		return
 	}
-	if !c.Ctrl() {
-		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() {
+		a.activeScreen().debugLogScroll -= c.Input.WheelIn(logR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.debugLog)) * debugRowH
 	track := sdl.Rect{X: logR.X + logR.W - uikit.ScrollBarW, Y: logR.Y, W: uikit.ScrollBarW, H: logR.H}
-	a.activeScreen().debugLogScroll = c.VScrollbar(uikit.ID("debuglog"), track, a.activeScreen().debugLogScroll, contentH, logR.H)
-	clipPrev := c.PushClip(logR)
-	defer c.PopClip(clipPrev)
+	a.activeScreen().debugLogScroll = c.Widgets.VScrollbar(uikit.ID("debuglog"), track, a.activeScreen().debugLogScroll, contentH, logR.H)
+	clipPrev := c.Draw.PushClip(logR)
+	defer c.Draw.PopClip(clipPrev)
 	rowW := logR.W - uikit.ScrollBarW - 12
 	rowY := logR.Y - a.activeScreen().debugLogScroll
 	for i := len(a.debugLog) - 1; i >= 0; i-- { // newest first
@@ -494,7 +494,7 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 			break
 		}
 		if rowY >= logR.Y-debugRowH {
-			c.LabelClipped(logR.X+6, rowY+1, rowW, a.debugLog[i].text, uikit.ColTextDim)
+			c.Text.LabelClipped(logR.X+6, rowY+1, rowW, a.debugLog[i].text, uikit.ColTextDim)
 		}
 		rowY += debugRowH
 	}
@@ -539,7 +539,7 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 	c := a.ctx
 	y := r.Y
 	line := func(s string, col sdl.Color) {
-		c.LabelClipped(r.X, y, r.W, s, col)
+		c.Text.LabelClipped(r.X, y, r.W, s, col)
 		y += debugLineH
 	}
 
@@ -564,21 +564,21 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 	y += 4
 
 	listR := sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}
-	c.Border(listR, uikit.ColPanelHi)
+	c.Draw.Border(listR, uikit.ColPanelHi)
 
 	a.activeScreen().debugFontBuf = a.icFontPickRows(a.activeScreen().debugFontBuf)
 	if len(a.activeScreen().debugFontBuf) == 0 {
-		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No IC log rows yet.", uikit.ColTextDim)
+		c.Text.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No IC log rows yet.", uikit.ColTextDim)
 		return
 	}
-	if !c.Ctrl() {
-		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() {
+		a.activeScreen().debugFontScroll -= c.Input.WheelIn(listR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
-	a.activeScreen().debugFontScroll = c.VScrollbar(uikit.ID("debugfonts"), track, a.activeScreen().debugFontScroll, contentH, listR.H)
-	clipPrev := c.PushClip(listR)
-	defer c.PopClip(clipPrev)
+	a.activeScreen().debugFontScroll = c.Widgets.VScrollbar(uikit.ID("debugfonts"), track, a.activeScreen().debugFontScroll, contentH, listR.H)
+	clipPrev := c.Draw.PushClip(listR)
+	defer c.Draw.PopClip(clipPrev)
 	rowW := listR.W - uikit.ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugFontScroll
 	for i := range a.activeScreen().debugFontBuf {
@@ -594,7 +594,7 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 			case !rec.covered:
 				col = uikit.ColTierYellow
 			}
-			c.LabelClipped(listR.X+6, rowY+1, rowW,
+			c.Text.LabelClipped(listR.X+6, rowY+1, rowW,
 				fmt.Sprintf("[%s %d/%d] cov=%-5v col=#%02X%02X%02X (%s) %q%s",
 					rec.setName, rec.slot, rec.slotOf, rec.covered,
 					rec.color.R, rec.color.G, rec.color.B, rec.colorSrc, rec.text, flag),

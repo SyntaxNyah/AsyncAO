@@ -21,7 +21,7 @@ func TestPreviewWheelDoesNotZoomAfterEarlierWidget(t *testing.T) {
 	pointAt(a.ctx, a.previewFrameRect.W/2, a.previewFrameRect.H/2)
 	wheelBy(a.ctx, wheelListsTestTicks)
 
-	if got := a.ctx.WheelIn(a.previewFrameRect); got != wheelListsTestTicks {
+	if got := a.ctx.Input.WheelIn(a.previewFrameRect); got != wheelListsTestTicks {
 		t.Fatalf("earlier widget wheel = %d, want %d", got, wheelListsTestTicks)
 	}
 	a.handlePreviewInput(uikit.ID("TestPreviewWheelDoesNotZoomAfterEarlierWidget"))

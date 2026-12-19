@@ -232,7 +232,7 @@ func TestAnOversizedTitleCannotOverflowTheHeading(t *testing.T) {
 // at Copy. Silence is the actual defect: the tail of these payloads is the part you
 // need, so a body that just stops looks like the whole message.
 //
-// It runs on the frame harness because Ctx.TextWidth returns 0 with no font loaded —
+// It runs on the frame harness because Ctx.Text.Width returns 0 with no font loaded —
 // a wrap gate written against a fontless Ctx passes vacuously, every row measuring
 // zero and everything "fitting".
 func TestTheNoticeBodyNeverEndsSilently(t *testing.T) {
@@ -645,7 +645,7 @@ func TestTheNoticeBoxFreezesTheTabStrip(t *testing.T) {
 // holes the pointer fence structurally cannot cover.
 //
 // A modal layer blanks the MOUSE — clicked, mouseDown, the wheel, and the cursor itself
-// (ui.go) — and leaves the keyboard exactly as it was, so every site that reads a key
+// (input.go) — and leaves the keyboard exactly as it was, so every site that reads a key
 // without going through handleHotkeys needs its own guard. The lobby's arrow-key
 // selection is the worst of them: the box is on screen precisely BECAUSE the selected
 // server refused us, and for a rate-limit refusal (429) redialling is the one action
@@ -666,7 +666,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	a.screen = ScreenLobby
 	a.servers = []network.ServerEntry{{Name: "Refuser", IP: "127.0.0.1", WSPort: 1}}
 	a.lobby.mark(wantURL)
-	a.ctx.Focus(uikit.NoWidget) // the arrow/Enter block only runs when no field holds the caret
+	a.ctx.Focus.Set(uikit.NoWidget) // the arrow/Enter block only runs when no field holds the caret
 	// Arm the on-open auto-refresh's cap. lastLobbyRefreshAt is zero in a fresh fixture,
 	// which lobbyAutoRefreshDue reads as "maximally due", and a real master-list fetch
 	// would replace a.servers from a goroutine mid-test.
@@ -685,7 +685,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 
 	a.closeServerNotice()
 	a.lobby.mark(wantURL)
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	driveEnter(a)
 	if a.dial == nil || a.dial.url != wantURL {
 		t.Fatalf("Enter with nothing in the way started no dial to %q — the lobby's "+
@@ -735,7 +735,7 @@ func TestEnterInTheICFieldIsFencedWithoutEatingTheDraft(t *testing.T) {
 			const pairedWith = 7
 			a.draftRef().IC = draft
 			a.activeScreen().pairWith = pairedWith
-			a.ctx.Focus(icFieldID) // the field only returns its Enter while it holds focus
+			a.ctx.Focus.Set(icFieldID) // the field only returns its Enter while it holds focus
 			a.openServerNotice(serverNoticeRemoved, "The server banned you.", "S", noticeLockdownReason)
 
 			driveEnter(a)
@@ -753,7 +753,7 @@ func TestEnterInTheICFieldIsFencedWithoutEatingTheDraft(t *testing.T) {
 			}
 
 			a.closeServerNotice()
-			a.ctx.Focus(icFieldID)
+			a.ctx.Focus.Set(icFieldID)
 			driveEnter(a)
 			if a.draftRef().IC != "" || a.activeScreen().pairWith != protocol.UnpairedCharID {
 				t.Fatalf("Enter with nothing in the way left icInput=%q pairWith=%d — this layout's "+
@@ -820,7 +820,7 @@ func TestEveryWrapInputIsPartOfTheCacheKey(t *testing.T) {
 //
 // server comes from a.activeState().serverName, which for a lobby entry came out of the master list's
 // JSON with no per-field length of its own, so a server can choose it. It draws through
-// LabelClipped, which rasterizes the whole string before clipping the blit — the exact
+// Text.LabelClipped, which rasterizes the whole string before clipping the blit — the exact
 // mechanism that made a long BD reason draw NOTHING, reproduced on the attribution row
 // of the box built to end it.
 func TestAnOversizedAttributionCannotOverflowTheHeading(t *testing.T) {
@@ -880,11 +880,11 @@ func TestTheNoticeBoxStaysClickableInAWindowSmallerThanItself(t *testing.T) {
 	cy := mh - btnH - pad + btnH/2
 
 	a.warnLine = ""
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, cx, cy)
 	pressAt(a.ctx, cx, cy)
 	click(a.ctx)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.BeginDraw()
 	a.drawServerNotice(tinyW, tinyH)
 
 	if a.warnLine == "" {

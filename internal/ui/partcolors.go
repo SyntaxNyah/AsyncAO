@@ -53,7 +53,7 @@ func (a *App) partPanelOr(i int, def sdl.Color) sdl.Color {
 func (a *App) drawPartColorSettings(y int32) int32 {
 	c := a.ctx
 	pad := a.formX
-	c.Label(pad, y, "Layout part colours — tint each courtroom panel separately (blank = the chrome colour).", uikit.ColTextDim)
+	c.Text.Label(pad, y, "Layout part colours — tint each courtroom panel separately (blank = the chrome colour).", uikit.ColTextDim)
 	y += 24
 
 	for i := range partColorLabels {
@@ -62,20 +62,20 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 		if !on {
 			cur = uikit.ColPanel // preview the chrome default the part would use
 		}
-		c.Fill(sw, cur)
+		c.Draw.Fill(sw, cur)
 		ring := uikit.ColTextDim
 		if i == a.partEditSlot {
 			ring = uikit.ColAccent
 		}
-		c.Border(sw, ring)
-		c.Label(pad+34, y+3, partColorLabels[i], uikit.ColText)
+		c.Draw.Border(sw, ring)
+		c.Text.Label(pad+34, y+3, partColorLabels[i], uikit.ColText)
 		editR := sdl.Rect{X: pad + 220, Y: y, W: 54, H: 22}
-		if c.Button(uikit.ID("App.drawPartColorSettings/Edit").At(i), editR, "Edit") {
+		if c.Widgets.Button(uikit.ID("App.drawPartColorSettings/Edit").At(i), editR, "Edit") {
 			a.partEditSlot = i
 		}
 		if on {
 			resetR := sdl.Rect{X: editR.X + editR.W + 6, Y: y, W: 60, H: 22}
-			if c.Button(uikit.ID("App.drawPartColorSettings/Reset").At(i), resetR, "Reset") {
+			if c.Widgets.Button(uikit.ID("App.drawPartColorSettings/Reset").At(i), resetR, "Reset") {
 				a.d.Prefs.SetLayoutPartColor(i, "")
 				a.refreshPartColors()
 			}
@@ -89,7 +89,7 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 		sel = 0
 		a.partEditSlot = 0
 	}
-	c.Label(pad, y, "Editing: "+partColorLabels[sel], uikit.ColAccent)
+	c.Text.Label(pad, y, "Editing: "+partColorLabels[sel], uikit.ColAccent)
 	y += 22
 	cur, on := a.partPanel(sel)
 	if !on {

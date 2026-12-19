@@ -116,7 +116,7 @@ func TestStarClickWhileDrawing(t *testing.T) {
 		t.Error("the click on the star also opened the server")
 	}
 
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	pressServer(t, a, serverStar, "Beta")
 	wantServers(t, a, "Friend", "Beta", "Alpha", "Gamma")
 }
@@ -176,8 +176,8 @@ func TestServerKeys(t *testing.T) {
 
 	typeText(a.ctx, "b")
 	a.handleServerKeys()
-	if a.lobby.search != "b" || a.ctx.Focused() != serverSearchID {
-		t.Errorf("typing did not search: search %q, field %d", a.lobby.search, a.ctx.Focused())
+	if a.lobby.search != "b" || a.ctx.Focus.ID() != serverSearchID {
+		t.Errorf("typing did not search: search %q, field %d", a.lobby.search, a.ctx.Focus.ID())
 	}
 }
 
@@ -190,10 +190,10 @@ func TestDragSavedServer(t *testing.T) {
 	drag := func(from, to string) {
 		fromY, toY := rowMiddle(t, a, from), rowMiddle(t, a, to)
 		x := pointerX(c)
-		c.BeginFrame(frameHarnessDt) // the button was up last frame, so this press is its edge
+		c.Frame.Begin(frameHarnessDt) // the button was up last frame, so this press is its edge
 		pressAt(c, x, fromY)
 		drawServers(a)
-		c.BeginFrame(frameHarnessDt) // held since last frame
+		c.Frame.Begin(frameHarnessDt) // held since last frame
 		pointAt(c, x, fromY+(toY-fromY)/2)
 		drawServers(a)
 		pointAt(c, x, toY+(toY-fromY)/8)
@@ -206,7 +206,7 @@ func TestDragSavedServer(t *testing.T) {
 		t.Errorf("the order was saved before the mouse was let go: %s is first", got)
 	}
 	release(c)
-	c.TakeClick()
+	c.Input.TakeClick()
 	drawServers(a)
 	if got := a.d.Prefs.Load().Favorites[2].Name; got != "One" {
 		t.Errorf("after the drag %s is last, want One", got)
@@ -219,7 +219,7 @@ func TestDragSavedServer(t *testing.T) {
 	}
 	wantServers(t, a, "Two", "Three", "One", "Alpha", "Beta", "Gamma")
 	release(c)
-	c.TakeClick()
+	c.Input.TakeClick()
 	drawServers(a)
 	wantServers(t, a, "Two", "Three", "One", "Alpha", "Beta", "Gamma")
 }
@@ -239,7 +239,7 @@ func TestOpenDropdownDoesNotClickServerRow(t *testing.T) {
 	control := sdl.Rect{X: x - cols.star.w/2, Y: y - rowH, W: cols.star.w, H: rowH}
 	id := uikit.ID("TestOpenDropdownDoesNotClickServerRow/dropdown")
 	openDropdownList(a.ctx, id, control, []string{"one", "two"})
-	if a.ctx.OpenDropdown() != id {
+	if a.ctx.Dropdowns.Open() != id {
 		t.Fatal("fixture: the list did not open over the server row")
 	}
 	before := len(a.d.Prefs.Load().Favorites)
@@ -265,39 +265,39 @@ func TestServerDragContinuesAcrossFloatingLayer(t *testing.T) {
 	cols := serverColumnsFor(serverPadWide, testListW-2*serverPadWide, false)
 	x := cols.name.x + 1
 	fromY, toY := rowMiddle(t, a, "One"), rowMiddle(t, a, "Three")
-	c.BeginFrame(frameHarnessDt)
+	c.Frame.Begin(frameHarnessDt)
 	pressAt(c, x, fromY)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
-	c.BeginFrame(frameHarnessDt)
+	c.Frame.Begin(frameHarnessDt)
 	pointAt(c, x, fromY+(toY-fromY)/2)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	drag := &a.lobby.drag
 	if !drag.isOn {
 		t.Fatal("fixture: the server drag did not start on its own row")
 	}
-	if c.HasCapture(uikit.NoWidget) {
+	if c.Input.HasCapture(uikit.NoWidget) {
 		t.Fatal("fixture: the row does not hold the press capture")
 	}
 
 	rowH := serverRowH(false)
 	orderBefore := slices.Clone(drag.order)
 	overlay := sdl.Rect{X: x - cols.name.w/2, Y: toY - rowH, W: cols.name.w, H: 2 * rowH}
-	c.BeginFrame(frameHarnessDt)
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerFloating, uikit.ID("TestServerDragContinuesAcrossFloatingLayer/window"), overlay)
-	c.PopLayer()
-	c.FinishFrame()
-	c.BeginFrame(frameHarnessDt)
+	c.Frame.Begin(frameHarnessDt)
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestServerDragContinuesAcrossFloatingLayer/window"), overlay)
+	c.Layers.Pop()
+	c.Frame.Finish()
+	c.Frame.Begin(frameHarnessDt)
 	pointAt(c, x, toY)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	if !drag.isOn || slices.Equal(drag.order, orderBefore) {
 		t.Fatalf("the drag stopped under the floating window: on=%v order=%v", drag.isOn, drag.order)
 	}
 
-	c.BeginFrame(frameHarnessDt)
+	c.Frame.Begin(frameHarnessDt)
 	pointAt(c, x, toY+rowH)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
-	c.BeginFrame(frameHarnessDt)
+	c.Frame.Begin(frameHarnessDt)
 	releaseAt(c, x, toY+rowH)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	favorites := a.d.Prefs.Load().Favorites
@@ -385,7 +385,7 @@ func TestAddressShareHalvesPress(t *testing.T) {
 	half := splitAddressShare(serverPlace{box: box, cols: serverColumnsFor(serverPadWide, box.W, false)}, true)
 	midY := box.Y + box.H/2
 	click := func(x int32) {
-		a.ctx.TakeClick()
+		a.ctx.Input.TakeClick()
 		drawServers(a)
 		clickAt(a.ctx, x, midY)
 		drawServers(a)
@@ -495,7 +495,7 @@ func TestEscapeInServerList(t *testing.T) {
 	a, cleanup := stageServerList(t, "Home")
 	defer cleanup()
 	a.lobby.isOpen = true
-	a.ctx.Focus(serverSearchID)
+	a.ctx.Focus.Set(serverSearchID)
 	a.setSearch("alp")
 	a.connErr = "refused"
 	for _, part := range []struct {

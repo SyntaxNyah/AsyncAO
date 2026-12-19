@@ -62,13 +62,13 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	c := a.ctx
 	a.refreshEmoteView() // owns its data; never assume the grid ran this frame
 	r := a.favBoxRect(w, h)
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColStar)
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColStar)
 
 	// Title bar / drag handle + close.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, uikit.ColPanelHi)
-	c.Label(r.X+8, r.Y+6, "★ Favourite Emotes", uikit.ColStar)
-	if c.Button(uikit.ID("App.drawFavEmoteBox/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, uikit.ColPanelHi)
+	c.Text.Label(r.X+8, r.Y+6, "★ Favourite Emotes", uikit.ColStar)
+	if c.Widgets.Button(uikit.ID("App.drawFavEmoteBox/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -85,7 +85,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	a.handleFavBoxDrag(sdl.Rect{X: r.X, Y: r.Y, W: r.W - 28, H: extrasTitleH}, w, h, pressed)
 
 	if len(a.activeScreen().favBoxList) == 0 {
-		c.LabelClipped(r.X+favBoxPad, r.Y+extrasTitleH+favBoxPad, r.W-2*favBoxPad,
+		c.Text.LabelClipped(r.X+favBoxPad, r.Y+extrasTitleH+favBoxPad, r.W-2*favBoxPad,
 			"No favourites yet — click the ★ on emotes.", uikit.ColTextDim)
 		return
 	}
@@ -106,7 +106,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 		btn := sdl.Rect{X: gx + col*(favBoxCell+favBoxGap), Y: gy + row*(favBoxCell+favBoxGap), W: favBoxCell, H: favBoxCell}
 		selected := i == a.draftRef().EmoteIdx
 		if selected {
-			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
+			c.Draw.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
 		}
 		label := a.activeScreen().emotes[i].Comment
 		if label == "" {
@@ -116,17 +116,17 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 		if useImages {
 			picked = a.drawEmoteImageButton(uikit.ID("App.drawFavEmoteBox/drawEmoteImageButton").At(k), btn, me, i, selected, label)
 		} else {
-			picked = c.Button(uikit.ID("App.drawFavEmoteBox").With(label).At(k), btn, label)
+			picked = c.Widgets.Button(uikit.ID("App.drawFavEmoteBox").With(label).At(k), btn, label)
 		}
 		if picked {
 			a.selectEmote(i) // same as a grid click: warms art + focuses IC
 		}
-		if c.HoverPreview(uikit.ID("favemote:").With(a.activeScreen().emotes[i].Anim), btn) {
+		if c.Tips.HoverPreview(uikit.ID("favemote:").With(a.activeScreen().emotes[i].Anim), btn) {
 			a.previewHoveredEmote(me, &a.activeScreen().emotes[i])
 		}
 		// Emote-name tooltip as in the grid; gated on hovering(btn) so the id concat runs only for the hovered cell.
-		if hoverNamesOn && c.Hovering(btn) {
-			c.TooltipAfterDelay(uikit.ID("favemotename:").With(a.activeScreen().emotes[i].Anim), btn, label, hoverNamesDelay)
+		if hoverNamesOn && c.Input.Hovering(btn) {
+			c.Tips.TooltipAfterDelay(uikit.ID("favemotename:").With(a.activeScreen().emotes[i].Anim), btn, label, hoverNamesDelay)
 		}
 	}
 }
@@ -134,7 +134,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 // handleFavBoxDrag moves the box by its title bar, like handleExtrasDrag; the shared press edge is zeroed on grab.
 func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
@@ -146,7 +146,7 @@ func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.activeScreen().favBoxDragging = true
 		a.activeScreen().favBoxGrabDX, a.activeScreen().favBoxGrabDY = mx-r.X, my-r.Y
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		a.activeScreen().favBoxDragging = false
 	}
 	if a.activeScreen().favBoxDragging {

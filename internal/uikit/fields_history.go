@@ -1,23 +1,19 @@
 package uikit
 
-// Per-field undo/redo for the kit's text fields, fed by the field's own edits and by out-of-band rewrites (own-echo
-// IC clear, a macro eating the draft), which textField detects even while unfocused, so a sent line is recoverable.
-// Histories are wiped on tab switch and fresh session so a draft never resurfaces across sessions.
-
 import (
 	"time"
 	"unicode/utf8"
 )
 
-const (
-	// fieldUndoDepth caps one field's undo (and redo) stack.
-	fieldUndoDepth = 64
-	// fieldHistFieldsCap caps how many fields keep a history at once (LRU-evicted).
-	fieldHistFieldsCap = 16
-	// fieldUndoCoalesce groups ±1-rune edits into one undo step; bigger jumps always get their own, so a burst can
-	// never swallow a recoverable line.
-	fieldUndoCoalesce = 600 * time.Millisecond
-)
+// fieldUndoDepth caps one field's undo (and redo) stack.
+const fieldUndoDepth = 64
+
+// fieldHistFieldsCap caps how many fields keep a history at once (LRU-evicted).
+const fieldHistFieldsCap = 16
+
+// fieldUndoCoalesce groups ±1-rune edits into one undo step; bigger jumps always get their own, so a burst can
+// never swallow a recoverable line.
+const fieldUndoCoalesce = 600 * time.Millisecond
 
 type fieldSnap struct {
 	value string
@@ -81,61 +77,61 @@ type fieldHistKey struct {
 
 // fieldTrack fetches the field's history and records any out-of-band change. A first sighting only seeds lastKnown:
 // a restored draft is a starting state, not a change to undo out of.
-func (c *Ctx) fieldTrack(id WidgetID, value string) *fieldHistory {
-	if c.fieldHists == nil {
-		c.fieldHists = make(map[fieldHistKey]*fieldHistory, fieldHistFieldsCap)
+func (fl *Fields) fieldTrack(id WidgetID, value string) *fieldHistory {
+	if fl.fieldHists == nil {
+		fl.fieldHists = make(map[fieldHistKey]*fieldHistory, fieldHistFieldsCap)
 	}
-	key := fieldHistKey{scope: c.fieldHistScope, id: id}
-	if h, ok := c.fieldHists[key]; ok {
+	key := fieldHistKey{scope: fl.fieldHistScope, id: id}
+	if h, ok := fl.fieldHists[key]; ok {
 		if h.lastKnown != value {
 			h.record(h.lastKnown, h.lastCaret, value, time.Now())
 		}
 		return h
 	}
-	if len(c.fieldHists) >= fieldHistFieldsCap && len(c.fieldHistUse) > 0 {
+	if len(fl.fieldHists) >= fieldHistFieldsCap && len(fl.fieldHistUse) > 0 {
 		// Evict the least recently created history (the use list is in append order).
-		oldest := c.fieldHistUse[0]
-		c.fieldHistUse = c.fieldHistUse[1:]
-		delete(c.fieldHists, oldest)
+		oldest := fl.fieldHistUse[0]
+		fl.fieldHistUse = fl.fieldHistUse[1:]
+		delete(fl.fieldHists, oldest)
 	}
 	h := &fieldHistory{lastKnown: value}
-	c.fieldHists[key] = h
-	c.fieldHistUse = append(c.fieldHistUse, key)
+	fl.fieldHists[key] = h
+	fl.fieldHistUse = append(fl.fieldHistUse, key)
 	return h
 }
 
-// SetFieldHistoryScope switches which tab's undo/redo histories fieldTrack tracks; the other tabs keep theirs.
-func (c *Ctx) SetFieldHistoryScope(scope string) {
-	if c.fieldHistScope == scope {
+// SetHistoryScope switches which tab's undo/redo histories fieldTrack tracks; the other tabs keep theirs.
+func (fl *Fields) SetHistoryScope(scope string) {
+	if fl.fieldHistScope == scope {
 		return
 	}
-	c.fieldHistScope = scope
-	c.selAnchor = -1 // a selection anchored in the old tab's field must not survive the switch
+	fl.fieldHistScope = scope
+	fl.selAnchor = -1 // a selection anchored in the old tab's field must not survive the switch
 }
 
-// ClearFieldHistoryScope drops only scope's histories (a fresh session for that tab).
-func (c *Ctx) ClearFieldHistoryScope(scope string) {
-	for key := range c.fieldHists {
+// ClearHistoryScope drops only scope's histories (a fresh session for that tab).
+func (fl *Fields) ClearHistoryScope(scope string) {
+	for key := range fl.fieldHists {
 		if key.scope == scope {
-			delete(c.fieldHists, key)
+			delete(fl.fieldHists, key)
 		}
 	}
-	kept := c.fieldHistUse[:0]
-	for _, key := range c.fieldHistUse {
+	kept := fl.fieldHistUse[:0]
+	for _, key := range fl.fieldHistUse {
 		if key.scope != scope {
 			kept = append(kept, key)
 		}
 	}
-	c.fieldHistUse = kept
-	c.selAnchor = -1
+	fl.fieldHistUse = kept
+	fl.selAnchor = -1
 }
 
 // fieldSel returns the focused field's ordered selection [lo,hi) clamped to rc runes, (0,0) when there is none.
-func (c *Ctx) fieldSel(rc int) (int, int) {
-	if c.selAnchor < 0 {
+func (fl *Fields) fieldSel(rc int) (int, int) {
+	if fl.selAnchor < 0 {
 		return 0, 0
 	}
-	lo, hi := c.selAnchor, c.caret
+	lo, hi := fl.selAnchor, fl.caret
 	if lo > hi {
 		lo, hi = hi, lo
 	}
@@ -151,13 +147,13 @@ func (c *Ctx) fieldSel(rc int) (int, int) {
 	return lo, hi
 }
 
-// SelectionFor returns the [lo,hi) rune selection of field id; ok is false when id isn't focused or nothing is
+// Fields.SelectionFor returns the [lo,hi) rune selection of field id; ok is false when id isn't focused or nothing is
 // selected.
-func (c *Ctx) SelectionFor(id WidgetID, value string) (lo, hi int, ok bool) {
-	if c.focusID != id {
+func (fl *Fields) SelectionFor(id WidgetID, value string) (lo, hi int, ok bool) {
+	if fl.focus.focusID != id {
 		return 0, 0, false
 	}
-	lo, hi = c.fieldSel(utf8.RuneCountInString(value))
+	lo, hi = fl.fieldSel(utf8.RuneCountInString(value))
 	return lo, hi, hi > lo
 }
 

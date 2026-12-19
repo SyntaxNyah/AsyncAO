@@ -57,7 +57,7 @@ const (
 	menuBarHairlineH = int32(1)
 )
 
-// Named indices into ActiveColors / DefaultColors (ui.go), a fixed [7]sdl.Color (hard rule 9).
+// Named indices into ActiveColors / DefaultColors (uicolor.go), a fixed [7]sdl.Color (hard rule 9).
 const (
 	kitColBackground = iota
 	kitColPanel
@@ -465,15 +465,15 @@ func (a *App) menuBarOpen() bool { return menuBarIndexOf(a.menuOpen) >= 0 }
 
 // closeMenuBar shuts the pane and any submenu.
 func (a *App) closeMenuBar() {
-	a.ctx.RetireLayer(a.menuPaneLayer)
-	a.ctx.RetireLayer(a.menuSubLayer)
+	a.ctx.Layers.Retire(a.menuPaneLayer)
+	a.ctx.Layers.Retire(a.menuSubLayer)
 	a.menuPaneLayer, a.menuSubLayer = uikit.NoWidget, uikit.NoWidget
 	a.menuOpen, a.menuSub = "", ""
 }
 
 // menuBarSuppressed reports when a full-window modal makes the strip inert though it paints.
 func (a *App) menuBarSuppressed() bool {
-	return a.ctx.ModalOpen()
+	return a.ctx.Layers.ModalOpen()
 }
 
 // menuBarIndexOf maps a stored menu title to its index, or -1. Stored by title so the &App{} zero value is closed and
@@ -515,10 +515,10 @@ func (a *App) menuItemEnabled(it *menuItem) bool {
 }
 
 func (a *App) menuBarTitleW(i int) int32 {
-	return a.ctx.TextWidth(menuBarMenus[i].title) + 2*menuBarTitlePadX
+	return a.ctx.Text.Width(menuBarMenus[i].title) + 2*menuBarTitlePadX
 }
 
-// menuBarTitleRect is the i-th title's rect, walked rather than cached because c.TextWidth is memoized and allocates
+// menuBarTitleRect is the i-th title's rect, walked rather than cached because c.Text.Width is memoized and allocates
 // nothing.
 func (a *App) menuBarTitleRect(i int) sdl.Rect {
 	x := menuBarPadX
@@ -530,7 +530,7 @@ func (a *App) menuBarTitleRect(i int) sdl.Rect {
 
 func (a *App) menuBarTitleAt() int {
 	for i := range menuBarMenus {
-		if a.ctx.Hovering(a.menuBarTitleRect(i)) {
+		if a.ctx.Input.Hovering(a.menuBarTitleRect(i)) {
 			return i
 		}
 	}
@@ -554,12 +554,12 @@ func (a *App) menuPaneSize(items []menuItem) (int32, int32) {
 		if it.kind == menuItemSeparator {
 			continue
 		}
-		rowW := menuPaneGutterW + c.TextWidth(it.label) + menuPaneLabelPadX
+		rowW := menuPaneGutterW + c.Text.Width(it.label) + menuPaneLabelPadX
 		switch {
 		case it.shortcut != "":
-			rowW += menuPaneTailGapW + c.TextWidth(it.shortcut)
+			rowW += menuPaneTailGapW + c.Text.Width(it.shortcut)
 		case it.kind == menuItemSubmenu:
-			rowW += menuPaneTailGapW + c.TextWidth(menuBarSubmenuGlyph)
+			rowW += menuPaneTailGapW + c.Text.Width(menuBarSubmenuGlyph)
 		}
 		if rowW > paneW {
 			paneW = rowW
@@ -606,7 +606,7 @@ func menuPaneRowFits(pane, row sdl.Rect) bool { return row.Y+row.H <= pane.Y+pan
 // menuPaneRowAt returns the row under the pointer, or -1, also for a separator or a row past a clamped pane's bottom.
 func (a *App) menuPaneRowAt(pane sdl.Rect, items []menuItem) int {
 	c := a.ctx
-	if !c.Hovering(pane) {
+	if !c.Input.Hovering(pane) {
 		return -1
 	}
 	for i := range items {
@@ -617,7 +617,7 @@ func (a *App) menuPaneRowAt(pane sdl.Rect, items []menuItem) int {
 		if items[i].kind == menuItemSeparator {
 			continue
 		}
-		if c.Hovering(row) {
+		if c.Input.Hovering(row) {
 			return i
 		}
 	}
@@ -652,7 +652,7 @@ func (a *App) menuBarFrame(w, h int32) {
 	a.menuBar = newMenuBarFrameState()
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
-		c.RetireLayer(menuBarStripLayerID)
+		c.Layers.Retire(menuBarStripLayerID)
 		a.menuBarStandDown(w)
 		return
 	}
@@ -662,20 +662,20 @@ func (a *App) menuBarFrame(w, h int32) {
 	if a.menuBar.inert {
 		a.closeMenuBar()
 	}
-	a.menuBar.live = !c.ModalOpen()
+	a.menuBar.live = !c.Layers.ModalOpen()
 	if a.menuBar.live && !a.menuBar.inert {
 		a.menuBarInput(w, h)
 	}
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
-		c.RetireLayer(menuBarStripLayerID)
+		c.Layers.Retire(menuBarStripLayerID)
 		a.menuBar = newMenuBarFrameState()
 		a.menuBarStandDown(w)
 		return
 	}
 	if a.menuBar.live {
-		c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
-		c.PopLayer()
+		c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+		c.Layers.Pop()
 	}
 	if mi := menuBarIndexOf(a.menuOpen); mi >= 0 {
 		items := menuBarMenus[mi].items
@@ -684,16 +684,16 @@ func (a *App) menuBarFrame(w, h int32) {
 		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[mi].title)
 		a.menuPaneLayer, a.menuSubLayer = menuID.With("pane"), uikit.NoWidget
 		if a.menuBar.live {
-			c.PushLayer(uikit.LayerPopover, a.menuPaneLayer, a.menuBar.pane)
-			c.PopLayer()
+			c.Layers.Push(uikit.LayerPopover, a.menuPaneLayer, a.menuBar.pane)
+			c.Layers.Pop()
 		}
 		if si := menuItemIndexOf(items, a.menuSub); si >= 0 && items[si].kind == menuItemSubmenu {
 			a.menuBar.subRow = si
 			a.menuBar.sub = a.menuSubRect(a.menuBar.pane, items, si, w, h)
 			a.menuSubLayer = menuID.With("submenu").With(items[si].label)
 			if a.menuBar.live {
-				c.PushLayer(uikit.LayerPopover, a.menuSubLayer, a.menuBar.sub)
-				c.PopLayer()
+				c.Layers.Push(uikit.LayerPopover, a.menuSubLayer, a.menuBar.sub)
+				c.Layers.Pop()
 			}
 		} else {
 			a.menuSub = ""
@@ -714,26 +714,26 @@ func (a *App) menuBarStandDown(w int32) {
 // menuBarInput resolves the bar's own interaction through the same layers the panes paint in.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
-	defer c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	defer c.Layers.Pop()
 	title := a.menuBarTitleAt()
 	open := menuBarIndexOf(a.menuOpen)
 	if open >= 0 {
 		menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
 		paneID := menuID.With("pane")
-		c.PushLayer(uikit.LayerPopover, paneID, a.menuPaneRect(open, w, h))
-		if c.EscFor(paneID) {
+		c.Layers.Push(uikit.LayerPopover, paneID, a.menuPaneRect(open, w, h))
+		if c.Layers.EscFor(paneID) {
 			a.closeMenuBar()
-			c.PopLayer()
+			c.Layers.Pop()
 			return
 		}
-		c.PopLayer()
+		c.Layers.Pop()
 	}
 
 	titleClicked := -1
 	for i := range menuBarMenus {
 		id := uikit.ID("App.menuBarInput/title").With(menuBarMenus[i].title)
-		if c.Pressable(id, a.menuBarTitleRect(i), uikit.PressOpts{}).Clicked {
+		if c.Input.Pressable(id, a.menuBarTitleRect(i), uikit.PressOpts{}).Clicked {
 			titleClicked = i
 		}
 	}
@@ -745,7 +745,7 @@ func (a *App) menuBarInput(w, h int32) {
 		} else {
 			a.menuOpen, a.menuSub = menuBarMenus[title].title, ""
 		}
-		c.TakeClick()
+		c.Input.TakeClick()
 	case title >= 0 && open >= 0 && title != open:
 		// Once a pane is open, sliding across the strip moves it with the cursor.
 		a.menuOpen, a.menuSub = menuBarMenus[title].title, ""
@@ -760,11 +760,11 @@ func (a *App) menuBarInput(w, h int32) {
 	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
 	pane := a.menuPaneRect(open, w, h)
 	paneID := menuID.With("pane")
-	c.PushLayer(uikit.LayerPopover, paneID, pane)
+	c.Layers.Push(uikit.LayerPopover, paneID, pane)
 	row := a.menuPaneRowAt(pane, items)
-	rightPane := c.RightClicked() && c.Hovering(pane)
+	rightPane := c.Input.RightClicked() && c.Input.Hovering(pane)
 
-	// Hovering the parent pane drives the submenu: a submenu row opens it, any other row closes it. Off the pane
+	// Input.Hovering the parent pane drives the submenu: a submenu row opens it, any other row closes it. Off the pane
 	// changes nothing, for travel into the submenu.
 	if row >= 0 {
 		if items[row].kind == menuItemSubmenu {
@@ -787,9 +787,9 @@ func (a *App) menuBarInput(w, h int32) {
 	rightSub := false
 	if sub >= 0 {
 		subID := menuID.With("submenu").With(items[sub].label)
-		c.PushLayer(uikit.LayerPopover, subID, subPane)
+		c.Layers.Push(uikit.LayerPopover, subID, subPane)
 		subRow = a.menuPaneRowAt(subPane, items[sub].sub)
-		rightSub = c.RightClicked() && c.Hovering(subPane)
+		rightSub = c.Input.RightClicked() && c.Input.Hovering(subPane)
 		for i := range items[sub].sub {
 			it := &items[sub].sub[i]
 			if it.kind == menuItemSeparator {
@@ -799,12 +799,12 @@ func (a *App) menuBarInput(w, h int32) {
 			if !menuPaneRowFits(subPane, r) {
 				break
 			}
-			if c.Pressable(subID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
+			if c.Input.Pressable(subID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
 				subClicked = i
 			}
 		}
-		c.Pressable(subID.With("panel"), subPane, uikit.PressOpts{})
-		c.PopLayer()
+		c.Input.Pressable(subID.With("panel"), subPane, uikit.PressOpts{})
+		c.Layers.Pop()
 	}
 	rowClicked := -1
 	for i := range items {
@@ -816,14 +816,14 @@ func (a *App) menuBarInput(w, h int32) {
 		if !menuPaneRowFits(pane, r) {
 			break
 		}
-		if c.Pressable(menuID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
+		if c.Input.Pressable(menuID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
 			rowClicked = i
 		}
 	}
-	c.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
-	c.PopLayer()
-	rightStrip := c.RightClicked() && c.Hovering(a.menuBar.strip)
-	c.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
+	c.Input.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
+	c.Layers.Pop()
+	rightStrip := c.Input.RightClicked() && c.Input.Hovering(a.menuBar.strip)
+	c.Input.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
 
 	acted := false
 	switch {
@@ -835,9 +835,9 @@ func (a *App) menuBarInput(w, h int32) {
 		acted = true
 	}
 	if acted {
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
-	if c.RightClicked() && !acted {
+	if c.Input.RightClicked() && !acted {
 		switch {
 		case rightSub:
 			if subRow >= 0 {
@@ -852,16 +852,16 @@ func (a *App) menuBarInput(w, h int32) {
 		default:
 			a.closeMenuBar()
 		}
-		c.TakeRightClick()
+		c.Input.TakeRightClick()
 	}
 
 	// A press outside every painted menu surface closes the bar and belongs to no widget underneath.
-	downX, downY := c.PressPos()
+	downX, downY := c.Input.PressPos()
 	outside := !uikit.PointIn(downX, downY, a.menuBar.strip) && !uikit.PointIn(downX, downY, pane) &&
 		(sub < 0 || !uikit.PointIn(downX, downY, subPane))
-	if outside && c.TakePressOutside(a.menuBar.strip) {
+	if outside && c.Input.TakePressOutside(a.menuBar.strip) {
 		a.closeMenuBar()
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
 }
 
@@ -888,18 +888,18 @@ func (a *App) drawMenuBar(w, _ int32) {
 		return
 	}
 	c := a.ctx
-	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
-	defer c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	defer c.Layers.Pop()
 	col := menuBarColors()
-	c.Fill(a.menuBar.strip, col.bg)
-	c.Fill(sdl.Rect{X: 0, Y: menuBarH - menuBarHairlineH, W: w, H: menuBarHairlineH}, col.hi)
+	c.Draw.Fill(a.menuBar.strip, col.bg)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: menuBarH - menuBarHairlineH, W: w, H: menuBarHairlineH}, col.hi)
 	textY := a.menuBarTextY(menuBarH)
 	for i := range menuBarMenus {
 		r := a.menuBarTitleRect(i)
 		if i == a.menuBar.open || a.menuBarHot(r) {
-			c.Fill(r, col.hi)
+			c.Draw.Fill(r, col.hi)
 		}
-		c.Label(r.X+menuBarTitlePadX, r.Y+textY, menuBarMenus[i].title, col.text)
+		c.Text.Label(r.X+menuBarTitlePadX, r.Y+textY, menuBarMenus[i].title, col.text)
 	}
 	// The band's chips are drawn only here so they can't intrude on an AO2 design canvas or the emote grid.
 	a.drawThemeErrChip(w)
@@ -915,36 +915,36 @@ func (a *App) drawMenuPanes() {
 	items := menuBarMenus[a.menuBar.open].items
 	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[a.menuBar.open].title)
 	c := a.ctx
-	c.PushLayer(uikit.LayerPopover, menuID.With("pane"), a.menuBar.pane)
+	c.Layers.Push(uikit.LayerPopover, menuID.With("pane"), a.menuBar.pane)
 	a.drawMenuPane(a.menuBar.pane, items, col)
 	if a.menuBar.subRow >= 0 {
 		subID := menuID.With("submenu").With(items[a.menuBar.subRow].label)
-		c.PushLayer(uikit.LayerPopover, subID, a.menuBar.sub)
+		c.Layers.Push(uikit.LayerPopover, subID, a.menuBar.sub)
 		a.drawMenuPane(a.menuBar.sub, items[a.menuBar.subRow].sub, col)
-		c.PopLayer()
+		c.Layers.Pop()
 	}
-	c.PopLayer()
+	c.Layers.Pop()
 }
 
 // menuBarHot is the hover rule for titles and rows. It reads phase 1's state: highlighting under a cursor whose click
 // the bar refused advertises a control that isn't there.
 func (a *App) menuBarHot(r sdl.Rect) bool {
-	return a.menuBar.live && !a.menuBar.inert && a.ctx.Hovering(r)
+	return a.menuBar.live && !a.menuBar.inert && a.ctx.Input.Hovering(r)
 }
 
 // menuBarTextY is the y offset that vertically centres the chrome font in a row of the given height.
 func (a *App) menuBarTextY(rowHeight int32) int32 {
-	if a.ctx.Font() == nil {
+	if a.ctx.Fonts.Base() == nil {
 		return 0 // headless test Ctx; the real kit always has the chrome font
 	}
-	return (rowHeight - int32(a.ctx.Font().Height())) / 2
+	return (rowHeight - int32(a.ctx.Fonts.Base().Height())) / 2
 }
 
 // drawMenuPane paints one pane's background, border and rows in the same layer as the input phase.
 func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 	c := a.ctx
-	c.Fill(pane, col.bg)
-	c.Border(pane, col.border)
+	c.Draw.Fill(pane, col.bg)
+	c.Draw.Border(pane, col.border)
 	textY := a.menuBarTextY(menuPaneRowH)
 	for i := range items {
 		it := &items[i]
@@ -953,7 +953,7 @@ func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 			break // past a clamped pane's bottom edge — the same rule menuPaneRowAt applies
 		}
 		if it.kind == menuItemSeparator {
-			c.Fill(sdl.Rect{
+			c.Draw.Fill(sdl.Rect{
 				X: row.X + menuPaneLabelPadX, Y: row.Y + row.H/2,
 				W: row.W - 2*menuPaneLabelPadX, H: menuBarHairlineH,
 			}, col.dim)
@@ -967,18 +967,18 @@ func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 		// Keep an open submenu's parent lit while the cursor is in the child pane.
 		if (on && a.menuBarHot(row)) ||
 			(it.kind == menuItemSubmenu && a.menuSub == it.label) {
-			c.Fill(row, col.hi)
+			c.Draw.Fill(row, col.hi)
 		}
 		if it.kind == menuItemCheck && it.checked != nil && it.checked(a, it.arg) {
-			c.Label(row.X+menuPaneLabelPadX, row.Y+textY, menuBarCheckGlyph, col.border)
+			c.Text.Label(row.X+menuPaneLabelPadX, row.Y+textY, menuBarCheckGlyph, col.border)
 		}
-		c.LabelClipped(row.X+menuPaneGutterW, row.Y+textY,
+		c.Text.LabelClipped(row.X+menuPaneGutterW, row.Y+textY,
 			row.W-menuPaneGutterW-menuPaneLabelPadX, it.label, ink)
 		switch {
 		case it.shortcut != "":
-			c.Label(row.X+row.W-menuPaneLabelPadX-c.TextWidth(it.shortcut), row.Y+textY, it.shortcut, col.dim)
+			c.Text.Label(row.X+row.W-menuPaneLabelPadX-c.Text.Width(it.shortcut), row.Y+textY, it.shortcut, col.dim)
 		case it.kind == menuItemSubmenu:
-			c.Label(row.X+row.W-menuPaneLabelPadX-c.TextWidth(menuBarSubmenuGlyph), row.Y+textY, menuBarSubmenuGlyph, col.dim)
+			c.Text.Label(row.X+row.W-menuPaneLabelPadX-c.Text.Width(menuBarSubmenuGlyph), row.Y+textY, menuBarSubmenuGlyph, col.dim)
 		}
 	}
 }

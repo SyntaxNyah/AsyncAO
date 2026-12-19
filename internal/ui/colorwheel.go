@@ -66,7 +66,7 @@ func (a *App) drawNameColorPicker(y, w int32) int32 {
 	pad := a.formX // rebase into the settings content card
 	_ = w
 	on := a.d.Prefs.Load().NameColors
-	if next := c.Checkbox(uikit.ID("App.drawNameColorPicker/Colour each speaker's name (OFF by default): every name gets its own stable colour from its text"), pad, y, "Colour each speaker's name (OFF by default): every name gets its own stable colour from its text", on); next != on {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawNameColorPicker/Colour each speaker's name (OFF by default): every name gets its own stable colour from its text"), pad, y, "Colour each speaker's name (OFF by default): every name gets its own stable colour from its text", on); next != on {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -85,21 +85,21 @@ func (a *App) drawNameColorPicker(y, w int32) int32 {
 	}
 	sat, val := a.d.Prefs.Load().NameSat, a.d.Prefs.Load().NameVal
 	ns := a.sliderRow(y, uikit.ID("Name saturation"), "Name saturation", sat, 5, 0, 100)
-	c.Label(pad+270, y+4, "0 = grey · 100 = vivid", uikit.ColTextDim)
+	c.Text.Label(pad+270, y+4, "0 = grey · 100 = vivid", uikit.ColTextDim)
 	y += 30
 	nv := a.sliderRow(y, uikit.ID("Name brightness"), "Name brightness", val, 5, 50, 100)
-	c.Label(pad+270, y+4, "kept ≥ 50 so names stay readable on the dark panel", uikit.ColTextDim)
+	c.Text.Label(pad+270, y+4, "kept ≥ 50 so names stay readable on the dark panel", uikit.ColTextDim)
 	y += 30
 	if ns != sat || nv != val {
 		a.d.Prefs.SetNameColorSatVal(ns, nv)
 	}
 	// Live preview: sample names in their hash colours at the current sliders.
 	fs, fv := float64(a.d.Prefs.Load().NameSat)/100, float64(a.d.Prefs.Load().NameVal)/100
-	c.Label(pad, y+4, "Preview:", uikit.ColTextDim)
+	c.Text.Label(pad, y+4, "Preview:", uikit.ColTextDim)
 	px := pad + 70
 	for _, nm := range []string{"Phoenix", "Edgeworth", "Maya", "Franziska", "Klavier", "Apollo"} {
-		c.Label(px, y+4, nm, nameColor(nm, fs, fv))
-		px += c.TextWidth(nm) + 16
+		c.Text.Label(px, y+4, nm, nameColor(nm, fs, fv))
+		px += c.Text.Width(nm) + 16
 	}
 	y += 28
 	return y
@@ -240,13 +240,13 @@ func (a *App) setICCustomRGB(rgb int) {
 // field. A non-blocking floating panel like the FX picker; Esc, Done, or clicking the swatch again closes it.
 func (a *App) drawICColorWheel(w, h int32) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	r := a.icColorWheelRect(w, h)
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColAccent)
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColAccent)
 	// Clip to the panel interior (8px margin each side): the panel is sized to the controls, not the caption, so an
-	// unclipped c.Label would paint past the border. LabelClipped shares the same text cache.
-	c.LabelClipped(r.X+8, r.Y+5, r.W-16, icColorWheelCaption, uikit.ColTextDim)
+	// unclipped c.Text.Label would paint past the border. Text.LabelClipped shares the same text cache.
+	c.Text.LabelClipped(r.X+8, r.Y+5, r.W-16, icColorWheelCaption, uikit.ColTextDim)
 
 	cur := a.draftRef().ICCustomRGB
 	r8, g8, b8 := uint8(cur>>16), uint8(cur>>8), uint8(cur)
@@ -256,14 +256,14 @@ func (a *App) drawICColorWheel(w, h int32) {
 	rad := float64(diam) / 2
 	wheel := sdl.Rect{X: r.X + 12, Y: r.Y + 26, W: diam, H: diam}
 	if tex := a.ensureColorWheel(); tex != nil {
-		c.DrawTexture(tex, wheel)
+		c.Draw.Texture(tex, wheel)
 	}
 	ang := hh * 2 * math.Pi
 	dotX := wheel.X + int32(rad+math.Cos(ang)*ss*rad)
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*ss*rad)
-	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
-	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
-	if c.MouseDown() && a.floatDragHover(wheel) {
+	c.Draw.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
+	c.Draw.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
+	if c.Input.MouseDown() && a.floatDragHover(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -278,12 +278,12 @@ func (a *App) drawICColorWheel(w, h int32) {
 	for i := int32(0); i < sl.H; i++ {
 		br := 1 - float64(i)/float64(sl.H)
 		rr, gg, bb := hsvToRGB(hh, ss, br)
-		c.Fill(sdl.Rect{X: sl.X, Y: sl.Y + i, W: sl.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
+		c.Draw.Fill(sdl.Rect{X: sl.X, Y: sl.Y + i, W: sl.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
 	}
-	c.Border(sl, uikit.ColPanelHi)
+	c.Draw.Border(sl, uikit.ColPanelHi)
 	knobY := sl.Y + int32((1-vv)*float64(sl.H-4))
-	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
-	if c.MouseDown() && a.floatDragHover(sl) {
+	c.Draw.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
+	if c.Input.MouseDown() && a.floatDragHover(sl) {
 		nv := value.Clamp(1-float64(my-sl.Y)/float64(sl.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
 		a.setICCustomRGB(packRGB(nr, ng, nb))
@@ -291,22 +291,22 @@ func (a *App) drawICColorWheel(w, h int32) {
 
 	// Swatch + hex field + Done.
 	hx := sl.X + sl.W + 20
-	c.Fill(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
-	c.Border(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, uikit.ColPanelHi)
-	if c.Focused() != uikit.ID("iccustomhex") {
+	c.Draw.Fill(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
+	c.Draw.Border(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, uikit.ColPanelHi)
+	if c.Focus.ID() != uikit.ID("iccustomhex") {
 		a.activeScreen().icColorHexBuf = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
-	if next, _ := c.TextField(uikit.ID("iccustomhex"), sdl.Rect{X: hx, Y: wheel.Y + 42, W: 100, H: fieldH}, a.activeScreen().icColorHexBuf, "RRGGBB"); next != a.activeScreen().icColorHexBuf {
+	if next, _ := c.Fields.TextField(uikit.ID("iccustomhex"), sdl.Rect{X: hx, Y: wheel.Y + 42, W: 100, H: fieldH}, a.activeScreen().icColorHexBuf, "RRGGBB"); next != a.activeScreen().icColorHexBuf {
 		a.activeScreen().icColorHexBuf = next
 		if c, ok := parse.HexColor(next); ok {
 			rgb := packRGB(c.R, c.G, c.B)
 			a.setICCustomRGB(rgb)
 		}
 	}
-	c.Label(hx, wheel.Y+42+fieldH+4, "hex code", uikit.ColTextDim)
+	c.Text.Label(hx, wheel.Y+42+fieldH+4, "hex code", uikit.ColTextDim)
 	done := sdl.Rect{X: hx, Y: wheel.Y + diam - btnH, W: 90, H: btnH}
 	a.rawChip(done, "Done")
-	if c.Pressable(uikit.ID("App.drawICColorWheel/done"), done, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(uikit.ID("App.drawICColorWheel/done"), done, uikit.PressOpts{}).Clicked {
 		a.activeScreen().showICColorWheel = false
 	}
 }
@@ -316,7 +316,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 // brightness (floored so a black pick still shows its hue). Returns the next y and the swatch column's x.
 func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, hexX int32) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	r8, g8, b8 := uint8(cur>>16), uint8(cur>>8), uint8(cur)
 	h, s, v := rgbToHSV(r8, g8, b8)
 
@@ -325,15 +325,15 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	rad := float64(diam) / 2
 	wheel := sdl.Rect{X: x, Y: y, W: diam, H: diam}
 	if tex := a.ensureColorWheel(); tex != nil {
-		c.DrawTexture(tex, wheel)
+		c.Draw.Texture(tex, wheel)
 	}
 	// Selector ring at the current hue/sat.
 	ang := h * 2 * math.Pi
 	dotX := wheel.X + int32(rad+math.Cos(ang)*s*rad)
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*s*rad)
-	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
-	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
-	if c.MouseDown() && c.Hovering(wheel) {
+	c.Draw.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
+	c.Draw.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
+	if c.Input.MouseDown() && c.Input.Hovering(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -348,12 +348,12 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	for i := int32(0); i < sl.H; i++ { // gradient of the current hue/sat
 		br := 1 - float64(i)/float64(sl.H)
 		rr, gg, bb := hsvToRGB(h, s, br)
-		c.Fill(sdl.Rect{X: sl.X, Y: sl.Y + i, W: sl.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
+		c.Draw.Fill(sdl.Rect{X: sl.X, Y: sl.Y + i, W: sl.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
 	}
-	c.Border(sl, uikit.ColPanelHi)
+	c.Draw.Border(sl, uikit.ColPanelHi)
 	knobY := sl.Y + int32((1-v)*float64(sl.H-4))
-	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
-	if c.MouseDown() && c.Hovering(sl) {
+	c.Draw.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
+	if c.Input.MouseDown() && c.Input.Hovering(sl) {
 		nv := 1 - float64(my-sl.Y)/float64(sl.H)
 		nv = value.Clamp(nv, 0, 1)
 		nr, ng, nb := hsvToRGB(h, s, nv)
@@ -362,8 +362,8 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 
 	// --- live swatch (the caller's hex/buttons column starts at hexX) ---
 	hexX = sl.X + sl.W + 20
-	c.Fill(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
-	c.Border(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, uikit.ColPanelHi)
+	c.Draw.Fill(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
+	c.Draw.Border(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, uikit.ColPanelHi)
 	return y + diam + 12, hexX
 }
 
@@ -375,7 +375,7 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 	_ = w
 	cur := a.d.Prefs.Load().HighlightColorRGB()
 
-	c.Label(pad, y, "Log selection highlight colour (drag the wheel, slide brightness, or type a hex code):", uikit.ColText)
+	c.Text.Label(pad, y, "Log selection highlight colour (drag the wheel, slide brightness, or type a hex code):", uikit.ColText)
 	wy := y + 22
 	nextY, hx := a.drawWheelPicker(pad, wy, cur, func(rgb int) {
 		a.d.Prefs.Update(func(
@@ -390,10 +390,10 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 		})
 
 	})
-	if c.Focused() != uikit.ID("highlighthex") {
+	if c.Focus.ID() != uikit.ID("highlighthex") {
 		a.colorHex = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
-	if next, _ := c.TextField(uikit.ID("highlighthex"), sdl.Rect{X: hx, Y: wy + 42, W: 100, H: fieldH}, a.colorHex, "RRGGBB"); next != a.colorHex {
+	if next, _ := c.Fields.TextField(uikit.ID("highlighthex"), sdl.Rect{X: hx, Y: wy + 42, W: 100, H: fieldH}, a.colorHex, "RRGGBB"); next != a.colorHex {
 		a.colorHex = next
 		if c, ok := parse.HexColor(next); ok {
 			rgb := packRGB(c.R, c.G, c.B)
@@ -410,6 +410,6 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 
 		}
 	}
-	c.Label(hx, wy+42+fieldH+4, "hex code", uikit.ColTextDim)
+	c.Text.Label(hx, wy+42+fieldH+4, "hex code", uikit.ColTextDim)
 	return nextY
 }

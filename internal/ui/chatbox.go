@@ -136,7 +136,7 @@ func (a *App) layoutChatbox(p *pane, sc *scene.Scene, s chatboxSpec, cb *render.
 		Clip: chatCrawlClip(g.box, g.msg.Y, anim), ScrollY: scroll})
 	prefs := a.d.Prefs.Load()
 	cb.ReduceMotion = prefs.ReduceMotionOn || prefs.DisableEffects
-	cb.ScalePct = c.RenderScalePct()
+	cb.ScalePct = c.Scale.RenderPct()
 	cb.Selection = render.ChatSelection{}
 	if !live {
 		return g.box
@@ -241,7 +241,7 @@ func (a *App) ensureChatText(sc *scene.Scene, wrapW int32, skinned bool, pct int
 // ensureShowname builds the viewport's showname raster when the name, its face or its ink changed.
 func (a *App) ensureShowname(st *render.Viewport, primary, emoji *ttf.Font, text string, col sdl.Color, bold bool) {
 	c := a.ctx
-	key := render.ShownameKey{Text: text, Color: col, Font: primary, Emoji: emoji, Bold: bold, DevPct: c.TextDevPct(), Gen: c.FontGen()}
+	key := render.ShownameKey{Text: text, Color: col, Font: primary, Emoji: emoji, Bold: bold, DevPct: c.Scale.TextDevPct(), Gen: c.Fonts.Generation()}
 	if st.ShownameMatches(key) {
 		return
 	}
@@ -249,7 +249,7 @@ func (a *App) ensureShowname(st *render.Viewport, primary, emoji *ttf.Font, text
 		st.SetShowname(key, nil)
 		return
 	}
-	st.SetShowname(key, a.ctx.LabelRaster(primary, emoji, text, col, bold))
+	st.SetShowname(key, a.ctx.Text.LabelRaster(primary, emoji, text, col, bold))
 }
 
 // noteChatDiag records the chatbox geometry for Debug → Session.
@@ -257,7 +257,7 @@ func (a *App) noteChatDiag(p *pane, sc *scene.Scene, vp sdl.Rect, g chatboxGeome
 	d := &p.chatDiag
 	d.vpH, d.boxY, d.boxH = vp.H, g.box.Y, g.box.H
 	d.textY, d.wrapW = g.msg.Y, g.msg.W
-	d.renderPct, d.devScale = a.ctx.RenderScalePct(), a.ctx.TextDevPct()
+	d.renderPct, d.devScale = a.ctx.Scale.RenderPct(), a.ctx.Scale.TextDevPct()
 	d.visible = int32(sc.VisibleRunes)
 	d.lines, d.lineH, d.total = 0, 0, 0
 	if r := p.stage.Raster(); r != nil {

@@ -19,7 +19,7 @@ func TestChromePresetApplies(t *testing.T) {
 		uikit.ActiveColors = uikit.DefaultColors
 		uikit.ApplyThemePalette(theme.Palette{})
 	}()
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 
 	a.applyChromePreset("light")
 	if uikit.Luma(uikit.ColPanel) < uikit.PaletteLightPanelLuma {
@@ -73,7 +73,7 @@ func TestCustomChromeApplies(t *testing.T) {
 		t.Fatalf("config.New: %v", err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, d: Deps{Prefs: prefs}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), d: Deps{Prefs: prefs}})
 
 	// All-blank custom = stock dark in every slot.
 	a.applyChromePreset(chromeCustomKey)

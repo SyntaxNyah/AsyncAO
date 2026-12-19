@@ -20,7 +20,7 @@ func armsTestApp(t *testing.T, names ...string) *App {
 	t.Helper()
 	// macroBind:-1 mirrors NewApp: the zero value reads as "a macro bind capture is
 	// armed" (capturingKey), which would make every focus bounce a no-op.
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {set: theme.MergeOverlayFX(names)},
@@ -110,7 +110,7 @@ func TestScreenshakeIsTheFlagAlone(t *testing.T) {
 
 // TestBothArmsBounceFocusToTheICInput pins courtroom.cpp:6178 / :6195: every arm
 // ends in focus_ic_input, so the keyboard is never stranded on the button
-// mid-sentence. Queued (FocusField), which is what survives the same frame's
+// mid-sentence. Queued (Focus.Request), which is what survives the same frame's
 // click-away unfocus.
 func TestBothArmsBounceFocusToTheICInput(t *testing.T) {
 	for _, tc := range []struct {

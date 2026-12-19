@@ -6,6 +6,25 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
+// Palette: dark chrome, AO-flavored accents, and the lobby tier colors.
+//
+//nolint:mnd // a named colour table (rule 9)
+var (
+	ColBackground = sdl.Color{R: 24, G: 24, B: 28, A: 255}
+	ColPanel      = sdl.Color{R: 36, G: 36, B: 42, A: 255}
+	ColPanelHi    = sdl.Color{R: 52, G: 52, B: 60, A: 255}
+	ColAccent     = sdl.Color{R: 120, G: 170, B: 255, A: 255}
+	ColText       = sdl.Color{R: 235, G: 235, B: 235, A: 255}
+	ColTextDim    = sdl.Color{R: 150, G: 150, B: 155, A: 255}
+	ColDanger     = sdl.Color{R: 235, G: 80, B: 80, A: 255}
+
+	// Lobby security tiers.
+	ColTierGreen  = sdl.Color{R: 70, G: 200, B: 90, A: 255}  // wss: fastest & secure
+	ColTierYellow = sdl.Color{R: 222, G: 205, B: 58, A: 255} // ws only: insecure
+	ColTierBlack  = sdl.Color{R: 10, G: 10, B: 10, A: 255}   // legacy: unsupported
+	ColStar       = sdl.Color{R: 255, G: 215, B: 0, A: 255}  // favorites
+)
+
 // DefaultColors snapshots the stock palette so a theme switch or picking none restores it exactly.
 var DefaultColors = [...]sdl.Color{
 	ColBackground, ColPanel, ColPanelHi, ColAccent, ColText, ColTextDim, ColDanger,
@@ -48,7 +67,7 @@ var PaletteDarkText = sdl.Color{R: 20, G: 20, B: 24, A: 255}
 // PaletteLightPanelLuma splits dark panels (light text) from light panels (dark text) in the readability floor.
 const PaletteLightPanelLuma = 128
 
-// sliderIdleThumbColor is the un-hovered thumb fill for Slider and VScrollbar.
+// sliderIdleThumbColor is the un-hovered thumb fill for sliders and scrollbars.
 // ColPanelHi fails MinInkContrast on ColPanel for every preset, so this uses ApplyThemePalette's floor and inks.
 func sliderIdleThumbColor() sdl.Color {
 	if value.Abs(Luma(ColPanelHi)-Luma(ColPanel)) >= MinInkContrast {

@@ -73,17 +73,17 @@ func eggMintBandIsCocoa(i int32, t float64) bool {
 	return (i+step)%2 == 1
 }
 
-// drawEggFrost paints the Mint stage half clipped to vp; rects are values through c.Fill, as a &local would escape.
+// drawEggFrost paints the Mint stage half clipped to vp; rects are values through c.Draw.Fill, as a &local would escape.
 func (a *App) drawEggFrost(vp sdl.Rect, t float64) {
 	c := a.ctx
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev := c.PushClip(vp)
+	prev := c.Draw.PushClip(vp)
 	a.drawEggFrostEdge(vp, t, false) // top edge, growing down
 	a.drawEggFrostEdge(vp, t, true)  // bottom edge, growing up
 	a.drawEggFlecks(vp, t)
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 }
 
 // drawEggFrostEdge grows one edge's fingers, shared so a tuning change cannot miss one edge.
@@ -122,7 +122,7 @@ func (a *App) drawEggFrostEdge(vp sdl.Rect, t float64, fromBottom bool) {
 			if fromBottom {
 				y = vp.Y + vp.H - (s+1)*segH
 			}
-			c.Fill(sdl.Rect{X: x, Y: y, W: w, H: segH}, col)
+			c.Draw.Fill(sdl.Rect{X: x, Y: y, W: w, H: segH}, col)
 		}
 	}
 }
@@ -149,7 +149,7 @@ func (a *App) drawEggFlecks(vp sdl.Rect, t float64) {
 		col := eggMintCocoa
 		// Fade at the lane ends, so a fleck does not pop in on the clip line.
 		col.A = uint8(float64(eggMintFleckAlpha) * eggPetalFade(p))
-		c.Fill(sdl.Rect{X: x, Y: y, W: e, H: e}, col)
+		c.Draw.Fill(sdl.Rect{X: x, Y: y, W: e, H: e}, col)
 	}
 }
 
@@ -166,6 +166,6 @@ func (a *App) drawEggMintRing(box, win sdl.Rect, t float64) {
 			col = eggMintCocoa
 		}
 		col.A = eggRingAlpha(i)
-		c.Border(ring, col)
+		c.Draw.Border(ring, col)
 	}
 }

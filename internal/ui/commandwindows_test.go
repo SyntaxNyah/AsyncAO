@@ -206,8 +206,8 @@ func TestPickCommandForQuickButton(t *testing.T) {
 		t.Fatalf("open %q, naming %v, sent %q", quick.fill.name, quick.fill.naming, sent)
 	}
 	toolFrame(a, toolQuick, -1, -1, false)
-	a.ctx.BeginFrame(0)
-	a.ctx.Focus(commandLabelID)
+	a.ctx.Frame.Begin(0)
+	a.ctx.Focus.Set(commandLabelID)
 	keyDown(a.ctx, sdl.K_RETURN, 0)
 	a.drawQuickCommands(toolKinds[toolQuick].w, toolKinds[toolQuick].h)
 	macros := a.d.Prefs.Load().Macros()
@@ -241,7 +241,7 @@ func TestQuickCommandsWithTheKeyboard(t *testing.T) {
 	a.activeScreen().cmdQuick.search = "a"
 	press := func(key sdl.Keycode) {
 		widgetFrame(a.ctx, -1, -1, false)
-		a.ctx.Focus(commandSearchID)
+		a.ctx.Focus.Set(commandSearchID)
 		keyDown(a.ctx, key, 0)
 		a.drawQuickCommands(toolKinds[toolQuick].w, toolKinds[toolQuick].h)
 	}

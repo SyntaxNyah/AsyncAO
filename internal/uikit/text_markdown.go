@@ -1,40 +1,40 @@
 package uikit
 
-// Inline markdown for the What's New screen and the update window: **bold**, `code` and [text](link) become the
-// chatbox's styled raster spans. Interim: like the chatbox it wraps by the regular weight's widths, and each block owns
-// its textures, so only blocks on screen are rasterized.
-
 import (
-	"strings"
-	"unicode/utf8"
-
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"strings"
+	"unicode/utf8"
 )
 
-const (
-	// markdownRasterMax bounds the block raster cache; each entry owns its textures, so a full cache is dropped whole.
-	markdownRasterMax = 64
-	markdownBold      = "**"
-	markdownLinkMid   = "]("
-	// markdownMaxHeading is the deepest heading level read; deeper "#" lines are paragraphs.
-	markdownMaxHeading = 3
-	// markdownParaGap is the space above a block that follows a blank line.
-	markdownParaGap int32 = 8
-	// markdownBulletGap separates consecutive bullets so wrapped ones read apart.
-	markdownBulletGap int32 = 4
-	// markdownBullet marks a bullet block; its text hangs indented past it.
-	markdownBullet = "•"
-	// markdownHeadingPad is added to the font height for a heading's line.
-	markdownHeadingPad = 4
-)
+// markdownRasterMax bounds the block raster cache; each entry owns its textures, so a full cache is dropped whole.
+const markdownRasterMax = 64
 
-// Heading levels, as MarkdownBlock.Level.
-const (
-	MarkdownTitle   = 1
-	MarkdownSection = 2
-	MarkdownSub     = 3
-)
+const markdownBold = "**"
+
+const markdownLinkMid = "]("
+
+// markdownMaxHeading is the deepest heading level read; deeper "#" lines are paragraphs.
+const markdownMaxHeading = 3
+
+// markdownParaGap is the space above a block that follows a blank line.
+const markdownParaGap int32 = 8
+
+// markdownBulletGap separates consecutive bullets so wrapped ones read apart.
+const markdownBulletGap int32 = 4
+
+// markdownBullet marks a bullet block; its text hangs indented past it.
+const markdownBullet = "•"
+
+// markdownHeadingPad is added to the font height for a heading's line.
+const markdownHeadingPad = 4
+
+// Text.Heading levels, as MarkdownBlock.Level.
+const MarkdownTitle = 1
+
+const MarkdownSection = 2
+
+const MarkdownSub = 3
 
 // markdownKey names one rasterized block: the same source, colour, width and device scale give the same raster.
 type markdownKey struct {
@@ -131,20 +131,20 @@ func ParseMarkdown(doc string, col sdl.Color) []MarkdownBlock {
 	return out
 }
 
-// MarkdownHeight is the height blocks take at width w; a block not rasterized yet counts at its estimate.
-func (c *Ctx) MarkdownHeight(blocks []MarkdownBlock, w int32) int32 {
+// Text.MarkdownHeight is the height blocks take at width w; a block not rasterized yet counts at its estimate.
+func (tx *Text) MarkdownHeight(blocks []MarkdownBlock, w int32) int32 {
 	total := int32(0)
 	for i := range blocks {
-		total += blocks[i].Gap + c.markdownBlockHeight(&blocks[i], w)
+		total += blocks[i].Gap + tx.markdownBlockHeight(&blocks[i], w)
 	}
 	return total
 }
 
-// DrawMarkdown draws blocks in r, scrolled up by scroll and clipped to r; only blocks on screen are rasterized.
-func (c *Ctx) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
-	indent := c.TextWidth(markdownBullet + "  ")
-	prev := c.PushClip(r)
-	defer c.PopClip(prev)
+// Text.DrawMarkdown draws blocks in r, scrolled up by scroll and clipped to r; only blocks on screen are rasterized.
+func (tx *Text) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
+	indent := tx.Width(markdownBullet + "  ")
+	prev := tx.draw.PushClip(r)
+	defer tx.draw.PopClip(prev)
 	y := r.Y - scroll
 	for i := range blocks {
 		b := &blocks[i]
@@ -152,16 +152,16 @@ func (c *Ctx) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
 		if y > r.Y+r.H {
 			return
 		}
-		h := c.markdownBlockHeight(b, r.W)
+		h := tx.markdownBlockHeight(b, r.W)
 		if y+h > r.Y {
 			switch {
 			case b.Level > 0:
-				c.LabelClippedFont(c.font, r.X, y, r.W, b.Text, b.Color, b.Bold)
+				tx.LabelClippedFont(tx.fonts.font, r.X, y, r.W, b.Text, b.Color, b.Bold)
 			case b.Bullet:
-				c.Label(r.X, y, markdownBullet, b.Color)
-				h = c.drawMarkdownText(r.X+indent, y, r.W-indent, b.Text, b.Color)
+				tx.Label(r.X, y, markdownBullet, b.Color)
+				h = tx.drawMarkdownText(r.X+indent, y, r.W-indent, b.Text, b.Color)
 			default:
-				h = c.drawMarkdownText(r.X, y, r.W, b.Text, b.Color)
+				h = tx.drawMarkdownText(r.X, y, r.W, b.Text, b.Color)
 			}
 		}
 		y += h
@@ -169,18 +169,18 @@ func (c *Ctx) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
 }
 
 // markdownBlockHeight is b's height at width w: one line for a heading, else its raster's or its remembered estimate.
-func (c *Ctx) markdownBlockHeight(b *MarkdownBlock, w int32) int32 {
+func (tx *Text) markdownBlockHeight(b *MarkdownBlock, w int32) int32 {
 	if b.Level > 0 {
-		return int32(c.font.Height()) + markdownHeadingPad
+		return int32(tx.fonts.font.Height()) + markdownHeadingPad
 	}
 	if b.Bullet {
-		w -= c.TextWidth(markdownBullet + "  ")
+		w -= tx.Width(markdownBullet + "  ")
 	}
-	if h, ok := c.markdownBuiltHeight(b.Text, b.Color, w); ok {
+	if h, ok := tx.markdownBuiltHeight(b.Text, b.Color, w); ok {
 		return h
 	}
 	if b.estW != w {
-		b.estW, b.estH = w, c.markdownEstimate(b.Text, w)
+		b.estW, b.estH = w, tx.markdownEstimate(b.Text, w)
 	}
 	return b.estH
 }
@@ -215,39 +215,39 @@ func plainMarkdown(line string) string {
 }
 
 // markdownRaster is line rasterized at wrapW logical px with its bold runs, cached; nil when building fails.
-func (c *Ctx) markdownRaster(line string, col sdl.Color, wrapW int32) *render.MessageRaster {
-	key := markdownKey{source: line, color: col, wrapW: wrapW, dev: c.textDevPct}
-	if m, ok := c.markdownCache[key]; ok {
+func (tx *Text) markdownRaster(line string, col sdl.Color, wrapW int32) *render.MessageRaster {
+	key := markdownKey{source: line, color: col, wrapW: wrapW, dev: tx.scale.textDevPct}
+	if m, ok := tx.markdownCache[key]; ok {
 		return m
 	}
 	text, spans := parseInlineMarkdown(line, col)
-	m, err := c.RasterizeText(c.font, DefaultScalePct, text, spans, col, wrapW)
+	m, err := tx.Rasterize(tx.fonts.font, DefaultScalePct, text, spans, col, wrapW)
 	if err != nil {
 		m = nil
 	}
-	if c.markdownCache == nil {
-		c.markdownCache = make(map[markdownKey]*render.MessageRaster, markdownRasterMax)
-	} else if len(c.markdownCache) >= markdownRasterMax {
-		c.purgeMarkdownCache()
+	if tx.markdownCache == nil {
+		tx.markdownCache = make(map[markdownKey]*render.MessageRaster, markdownRasterMax)
+	} else if len(tx.markdownCache) >= markdownRasterMax {
+		tx.purgeMarkdownCache()
 	}
-	c.markdownCache[key] = m
+	tx.markdownCache[key] = m
 	if m != nil {
-		c.markdownLineH = m.LineH()
+		tx.markdownLineH = m.LineH()
 	}
 	return m
 }
 
 // markdownHeight is the height line takes at wrapW: the raster's when it is built, else markdownEstimate.
-func (c *Ctx) markdownHeight(line string, col sdl.Color, wrapW int32) int32 {
-	if h, ok := c.markdownBuiltHeight(line, col, wrapW); ok {
+func (tx *Text) markdownHeight(line string, col sdl.Color, wrapW int32) int32 {
+	if h, ok := tx.markdownBuiltHeight(line, col, wrapW); ok {
 		return h
 	}
-	return c.markdownEstimate(line, wrapW)
+	return tx.markdownEstimate(line, wrapW)
 }
 
 // markdownBuiltHeight is the height of line's raster at wrapW, when that raster is cached.
-func (c *Ctx) markdownBuiltHeight(line string, col sdl.Color, wrapW int32) (int32, bool) {
-	m, ok := c.markdownCache[markdownKey{source: line, color: col, wrapW: wrapW, dev: c.textDevPct}]
+func (tx *Text) markdownBuiltHeight(line string, col sdl.Color, wrapW int32) (int32, bool) {
+	m, ok := tx.markdownCache[markdownKey{source: line, color: col, wrapW: wrapW, dev: tx.scale.textDevPct}]
 	if !ok || m == nil {
 		return 0, false
 	}
@@ -256,36 +256,36 @@ func (c *Ctx) markdownBuiltHeight(line string, col sdl.Color, wrapW int32) (int3
 
 // markdownEstimate is line's height from the regular weight's wrap, before its raster exists; callers that lay out
 // many blocks cache it per width.
-func (c *Ctx) markdownEstimate(line string, wrapW int32) int32 {
-	lineH := c.markdownLineH
-	if lineH <= 0 && c.font != nil {
-		lineH = int32(c.font.Height())
+func (tx *Text) markdownEstimate(line string, wrapW int32) int32 {
+	lineH := tx.markdownLineH
+	if lineH <= 0 && tx.fonts.font != nil {
+		lineH = int32(tx.fonts.font.Height())
 	}
-	return int32(max(1, len(c.WrapText(plainMarkdown(line), wrapW, 0)))) * lineH
+	return int32(max(1, len(tx.Wrap(plainMarkdown(line), wrapW, 0)))) * lineH
 }
 
 // drawMarkdownText draws line wrapped to wrapW at x, y and returns the height it took; plain text if rasterizing fails.
-// Draw inside a PushClip so the raster re-asserts the clip in device pixels.
-func (c *Ctx) drawMarkdownText(x, y, wrapW int32, line string, col sdl.Color) int32 {
-	m := c.markdownRaster(line, col, wrapW)
+// Draw inside a Draw.PushClip so the raster re-asserts the clip in device pixels.
+func (tx *Text) drawMarkdownText(x, y, wrapW int32, line string, col sdl.Color) int32 {
+	m := tx.markdownRaster(line, col, wrapW)
 	if m == nil {
-		c.LabelClipped(x, y, wrapW, plainMarkdown(line), col)
-		return c.markdownHeight(line, col, wrapW)
+		tx.LabelClipped(x, y, wrapW, plainMarkdown(line), col)
+		return tx.markdownHeight(line, col, wrapW)
 	}
 	var clip *sdl.Rect
-	if c.clipOn {
-		clip = &c.clipRect
+	if tx.draw.clipOn {
+		clip = &tx.draw.clipRect
 	}
-	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), clip)
+	m.DrawScaled(tx.ren, m.TotalRunes(), x, y, tx.scale.RenderPct(), clip)
 	return m.Height()
 }
 
 // purgeMarkdownCache destroys every cached block raster; render thread only.
-func (c *Ctx) purgeMarkdownCache() {
-	for k, m := range c.markdownCache {
+func (tx *Text) purgeMarkdownCache() {
+	for k, m := range tx.markdownCache {
 		if m != nil {
 			m.Destroy()
 		}
-		delete(c.markdownCache, k)
+		delete(tx.markdownCache, k)
 	}
 }

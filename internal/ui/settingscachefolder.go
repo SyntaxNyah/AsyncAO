@@ -43,10 +43,10 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 	}
 	right := a.formX + a.formW
 	btnsX := right - cacheFolderBtns*cacheActionW - (cacheFolderBtns-1)*mountCtlGap
-	c.Label(a.formX, y+settBadgeDY, "Folder:", uikit.ColText)
+	c.Text.Label(a.formX, y+settBadgeDY, "Folder:", uikit.ColText)
 	pathX := a.formX + cacheSliderX
-	c.LabelClipped(pathX, y+settBadgeDY, btnsX-mountCtlGap-pathX, path, uikit.ColTextDim)
-	c.Tooltip(sdl.Rect{X: pathX, Y: y, W: btnsX - mountCtlGap - pathX, H: mountCtlH}, path)
+	c.Text.LabelClipped(pathX, y+settBadgeDY, btnsX-mountCtlGap-pathX, path, uikit.ColTextDim)
+	c.Tips.Tooltip(sdl.Rect{X: pathX, Y: y, W: btnsX - mountCtlGap - pathX, H: mountCtlH}, path)
 
 	// Buttons fill from the right, so a missing one leaves no hole between the path and the rest.
 	btn := func(i int32) sdl.Rect {
@@ -55,39 +55,39 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 	switch {
 	case settings.cacheMoving:
 	case confirming:
-		if c.Button(uikit.ID("App.drawCacheFolderSettings/Cancel"), btn(0), "Cancel") {
+		if c.Widgets.Button(uikit.ID("App.drawCacheFolderSettings/Cancel"), btn(0), "Cancel") {
 			settings.cacheNewDir, settings.cacheToDefault = "", false
 		}
 		drop := btn(1)
-		if c.ButtonCol(uikit.ID("App.drawCacheFolderSettings/Delete"), drop, "Delete", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
+		if c.Widgets.ButtonCol(uikit.ID("App.drawCacheFolderSettings/Delete"), drop, "Delete", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.startCacheMove(settings.cacheNewDir, false)
 		}
-		c.Tooltip(drop, "Delete the files already cached; they are fetched again when needed")
+		c.Tips.Tooltip(drop, "Delete the files already cached; they are fetched again when needed")
 		move := btn(2)
-		if c.Button(uikit.ID("App.drawCacheFolderSettings/Move"), move, "Move") {
+		if c.Widgets.Button(uikit.ID("App.drawCacheFolderSettings/Move"), move, "Move") {
 			a.startCacheMove(settings.cacheNewDir, true)
 		}
-		c.Tooltip(move, "Move the files already cached to the new folder")
+		c.Tips.Tooltip(move, "Move the files already cached to the new folder")
 	default:
 		i := int32(0)
 		if a.d.Prefs.Load().CacheDir() != "" {
 			def := btn(i)
-			if c.Button(uikit.ID("App.drawCacheFolderSettings/Default"), def, "Default") {
+			if c.Widgets.Button(uikit.ID("App.drawCacheFolderSettings/Default"), def, "Default") {
 				settings.cacheToDefault = true
 			}
-			c.Tooltip(def, "Move the cache back to the system's cache folder")
+			c.Tips.Tooltip(def, "Move the cache back to the system's cache folder")
 			i++
 		}
 		change := btn(i)
-		if c.Button(uikit.ID("App.drawCacheFolderSettings/Change…"), change, "Change…") {
+		if c.Widgets.Button(uikit.ID("App.drawCacheFolderSettings/Change…"), change, "Change…") {
 			a.browseCacheFolder()
 		}
-		c.Tooltip(change, "Pick a folder; the cache goes in an AsyncAO folder inside it")
+		c.Tips.Tooltip(change, "Pick a folder; the cache goes in an AsyncAO folder inside it")
 		open := btn(i + 1)
-		if c.Button(uikit.ID("App.drawCacheFolderSettings/Open"), open, "Open") {
+		if c.Widgets.Button(uikit.ID("App.drawCacheFolderSettings/Open"), open, "Open") {
 			a.openInFileManager(a.d.Disk.Root())
 		}
-		c.Tooltip(open, "Open the cache folder")
+		c.Tips.Tooltip(open, "Open the cache folder")
 	}
 	y += settRowH
 
@@ -114,7 +114,7 @@ func (a *App) browseCacheFolder() {
 	}
 	settings.cachePickBusy = true
 	ch := settings.cachePickRes
-	a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.Window(), Title: "Pick a folder for the cache"}, func(paths []string, err error) {
+	a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.Window.Handle(), Title: "Pick a folder for the cache"}, func(paths []string, err error) {
 		// cachePickBusy keeps the channel's one place free, so SDL's callback never blocks here.
 		ch <- dialogPick{paths: paths, err: err}
 		a.Scheduler.Invalidate(reasonDamage)

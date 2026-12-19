@@ -19,7 +19,7 @@ import (
 // followed by plain message text, or as one plain-weight run, and where it splits. drawLogLineNamed draws it and
 // logPrefixWidth measures it for selection, and neither may re-derive it, or the selection measures a row at plain
 // weight while the draw puts a bold speaker on it.
-// ok=false means the whole line draws and measures at plain weight via a.LabelEmoji: no speaker, name colours and
+// ok=false means the whole line draws and measures at plain weight via a.Text.LabelEmoji: no speaker, name colours and
 // bold both off, speaker not in the line, a line no single face covers (or needing the emoji/mixed-script raster),
 // or either segment's width lookup failing.
 // boldEnd is a byte offset into line (nameStart+len(speaker)); convert with utf8.RuneCountInString for rune offsets.
@@ -39,17 +39,17 @@ func logRowSplit(c *uikit.Ctx, font, emojiFont *ttf.Font, line, speaker string, 
 	// An emoji line or a mixed-script line no single face covers skips the per-speaker split and renders whole via
 	// the
 	// raster; coverage wins over the tint and bold.
-	if (emojiFont != nil && render.NeedsEmojiFallback(line)) || !c.CoversFace(font, line) {
+	if (emojiFont != nil && render.NeedsEmojiFallback(line)) || !c.Fonts.CoversFace(font, line) {
 		return 0, 0, false
 	}
 	// Widths come from the memo, never font.SizeUTF8 directly: this runs for every named row every frame, and a raw
 	// SizeUTF8 is a cgo call into SDL_ttf's shaper.
 	if pre := line[:idx]; pre != "" {
-		if _, ok := c.FontTextWidth(font, pre, bold); !ok {
+		if _, ok := c.Text.FontWidth(font, pre, bold); !ok {
 			return 0, 0, false
 		}
 	}
-	if _, ok := c.FontTextWidth(font, speaker, bold); !ok {
+	if _, ok := c.Text.FontWidth(font, speaker, bold); !ok {
 		return 0, 0, false
 	}
 	return idx, idx + len(speaker), true
@@ -64,26 +64,26 @@ func (a *App) drawLogLineNamed(font, emojiFont *ttf.Font, x, y, wrapW int32, lin
 	// logRowSplit proves both segments will measure before anything is drawn, so there is no partial-draw state to
 	// fall into the plain-weight fallback below.
 	if nameStart, boldEnd, ok := logRowSplit(c, font, emojiFont, line, speaker, nameOn, bold); ok {
-		// The weight rides the raster (LabelClippedFont, SDL_ttf STYLE_BOLD), not a second pass one pixel to
+		// The weight rides the raster (Text.LabelClippedFont, SDL_ttf STYLE_BOLD), not a second pass one pixel to
 		// the
 		// right: at a fractional UI scale two copies land on different sub-pixel phases and the name reads doubled.
 		// Widths
 		// are measured at the same weight, so the message starts where the bold name ends.
 		px, used := x, int32(0)
 		if pre := line[:nameStart]; pre != "" { // timestamp / leading prefix — bold, line colour
-			pw, _ := c.FontTextWidth(font, pre, bold) // logRowSplit already proved this succeeds
-			c.LabelClippedFont(font, px, y, wrapW-used, pre, col, bold)
+			pw, _ := c.Text.FontWidth(font, pre, bold) // logRowSplit already proved this succeeds
+			c.Text.LabelClippedFont(font, px, y, wrapW-used, pre, col, bold)
 			px += pw
 			used += pw
 		}
-		nw, _ := c.FontTextWidth(font, speaker, bold) // logRowSplit already proved this succeeds
-		c.LabelClippedFont(font, px, y, wrapW-used, speaker, ink.of(speaker, col), bold)
+		nw, _ := c.Text.FontWidth(font, speaker, bold) // logRowSplit already proved this succeeds
+		c.Text.LabelClippedFont(font, px, y, wrapW-used, speaker, ink.of(speaker, col), bold)
 		used += nw
-		c.LabelClippedFont(font, px+nw, y, wrapW-used, line[boldEnd:], col, false)
+		c.Text.LabelClippedFont(font, px+nw, y, wrapW-used, line[boldEnd:], col, false)
 		return
 	}
-	// Default path: LabelEmoji is the plain LabelClippedFont for plain text, the cached multi-font raster for emoji.
-	a.ctx.LabelEmoji(font, emojiFont, x, y, wrapW, line, col, false)
+	// Default path: Text.LabelEmoji is the plain Text.LabelClippedFont for plain text, the cached multi-font raster for emoji.
+	a.ctx.Text.LabelEmoji(font, emojiFont, x, y, wrapW, line, col, false)
 }
 
 // logNameInk is how a log row colours its speaker's name: a fixed ink, a colour per speaker, or the line's own.
@@ -163,7 +163,7 @@ func (a *App) logLineText(which, i int) string {
 // Used for the two partial-end lines of a selection (interior lines fill the column).
 // Measuring at plain weight under-measures a named row by the bold/plain advance delta, so the mouse had to travel
 // past the last glyph before hitTestRune concluded the line was fully covered.
-// Every partial-row width goes through DrawnTextWidth, not FontTextWidth: the two faces are hinted apart and agree only
+// Every partial-row width goes through Text.DrawnWidth, not Text.FontWidth: the two faces are hinted apart and agree only
 // at 100% UI scale, and a logical-only measure drifts along a long wrapped row until the highlight and copy land on
 // different runes than the ones drawn.
 func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes []rune, off int) int32 {
@@ -179,12 +179,12 @@ func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes [
 		// boldEndByte is a byte offset into `text`; runes/off are rune-indexed, so fold it once.
 		boldEnd := utf8.RuneCountInString(text[:boldEndByte])
 		if off <= boldEnd {
-			return c.DrawnTextWidth(font, string(runes[:off]), bold)
+			return c.Text.DrawnWidth(font, string(runes[:off]), bold)
 		}
-		return c.DrawnTextWidth(font, string(runes[:boldEnd]), bold) + c.DrawnTextWidth(font, string(runes[boldEnd:off]), false)
+		return c.Text.DrawnWidth(font, string(runes[:boldEnd]), bold) + c.Text.DrawnWidth(font, string(runes[boldEnd:off]), false)
 	}
 	// No split: the whole row drew and is measured at plain weight (such as a MOTD continuation row).
-	return c.DrawnTextWidth(font, string(runes[:off]), false)
+	return c.Text.DrawnWidth(font, string(runes[:off]), false)
 }
 
 // logRowFont is the face one display row of log `which` is drawn in. The IC and OOC logs are separate
@@ -268,13 +268,13 @@ func (a *App) logPointAt(which int, listX, listY, scroll, lineH, mx, my int32) s
 // also fire). No-op when the cursor isn't in this log and nothing is selected.
 func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int32) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	n := a.logLineCount(which)
 	if a.logSelActive {
 		a.logSelFill = a.highlightFill() // cache once/frame; the per-line draw won't lock
 	}
 	text := sdl.Rect{X: list.X, Y: list.Y, W: wrapW, H: list.H} // exclude the scrollbar
-	inText := c.Hovering(text)
+	inText := c.Input.Hovering(text)
 	if a.logSelPressed && n > 0 && inText {
 		p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		a.logSelWhich = which
@@ -284,58 +284,58 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		a.chatSelActive = false // the log owns the highlight now (don't double-select with the chatbox)
 	}
 	if a.logSelDragging && a.logSelWhich == which {
-		if c.MouseDown() {
+		if c.Input.MouseDown() {
 			a.logSelHead = a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		} else {
 			a.logSelDragging = false
 			if a.logSelAnchor.equal(a.logSelHead) {
 				a.logSelActive = false // a plain click clears the selection
 			} else {
-				c.TakeClick() // a real drag must not also open a link / pin
-				c.Blur()      // ...and it unfocuses the IC/OOC input, so Ctrl+C copies the SELECTION, not the (still-focused) field
+				c.Input.TakeClick() // a real drag must not also open a link / pin
+				c.Focus.Blur()      // ...and it unfocuses the IC/OOC input, so Ctrl+C copies the SELECTION, not the (still-focused) field
 			}
 		}
 	}
 	// Ctrl+C copies the active selection when no text field is focused (a focused field's own copy wins). copyReq is
 	// consumed so it fires once.
-	if c.CopyRequested() && c.Focused() == uikit.NoWidget && a.logSelActive && a.logSelWhich == which {
+	if c.Input.CopyRequested() && c.Focus.ID() == uikit.NoWidget && a.logSelActive && a.logSelWhich == which {
 		lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 		if !lo.equal(hi) {
 			_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
 			a.warnLine = "Copied selection to clipboard"
 			a.warnAt = time.Now()
 		}
-		c.TakeCopy()
+		c.Input.TakeCopy()
 	}
 	// Double-click selects the word under the cursor, triple-click the whole wrapped line; dragging selects any
 	// range.
 	// Event-gated.
-	if c.TripleClicked() && n > 0 && inText {
+	if c.Input.TripleClicked() && n > 0 && inText {
 		a.selectLogLine(which, list, scroll, lineH, mx, my)
-		c.TakeClick()       // the line is selected — don't also open a link under it
-		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
-		c.TakeTripleClick() // consume: this triple-click was the log's
+		c.Input.TakeClick()       // the line is selected — don't also open a link under it
+		c.Focus.Blur()            // unfocus so Ctrl+C / right-click copies the selection
+		c.Input.TakeTripleClick() // consume: this triple-click was the log's
 	}
-	if c.DoubleClicked() && n > 0 && inText {
+	if c.Input.DoubleClicked() && n > 0 && inText {
 		a.selectLogWord(which, list, scroll, lineH, mx, my)
-		c.TakeClick()       // the word is selected — don't also open a link under it
-		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
-		c.TakeDoubleClick() // consume: this double-click was the log's
+		c.Input.TakeClick()       // the word is selected — don't also open a link under it
+		c.Focus.Blur()            // unfocus so Ctrl+C / right-click copies the selection
+		c.Input.TakeDoubleClick() // consume: this double-click was the log's
 	}
 	// Right-click copies. A deliberate selection wins and is consumed (so a link line's copy-URL and the unread pill
 	// don't also fire); otherwise copy the whole line under the cursor without consuming, so an OOC link line still
 	// copies its URL after (last write wins). Pin-to-notes has its own chord (default Ctrl+N).
-	if c.RightClicked() && n > 0 && inText {
+	if c.Input.RightClicked() && n > 0 && inText {
 		if a.logSelActive && a.logSelWhich == which {
 			lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 			if !lo.equal(hi) {
 				_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
 				a.warnLine = "Copied selection to clipboard"
 				a.warnAt = time.Now()
-				c.TakeRightClick()
+				c.Input.TakeRightClick()
 			}
 		}
-		if c.RightClicked() { // no selection consumed it: copy the hovered line
+		if c.Input.RightClicked() { // no selection consumed it: copy the hovered line
 			li := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my).entry
 			if t := a.logLineText(which, li); t != "" {
 				_ = sdl.SetClipboardText(t)
@@ -393,6 +393,6 @@ func (a *App) drawLogSelHighlight(which, li int, listX, y, wrapW, lineH int32, t
 		x1 = listX + a.logRowIndent(which, li) + a.logPrefixWidth(which, li, text, font, runes, hi.off)
 	}
 	if x1 > x0 {
-		a.ctx.Fill(sdl.Rect{X: x0, Y: y, W: x1 - x0, H: lineH}, a.logSelFill)
+		a.ctx.Draw.Fill(sdl.Rect{X: x0, Y: y, W: x1 - x0, H: lineH}, a.logSelFill)
 	}
 }

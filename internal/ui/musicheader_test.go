@@ -12,9 +12,9 @@ import (
 // nothing, and the 28 px covering it belonged to the now-playing label — which a
 // theme's music_display plate takes over. With the plate external AND the search
 // external, Expand all was painted at the identical origin as Stop music, and
-// since Ctx.Button ends in `hover && c.clicked` with no click consumption, ONE
+// since Ctx.Widgets.Button ends in `hover && c.Input.clicked` with no click consumption, ONE
 // click fired BOTH: expanding the categories also stopped the music. With only the
-// plate external, the search TextField landed on the button instead.
+// plate external, the search Fields.TextField landed on the button instead.
 //
 // These drive the REAL planner across the whole flag matrix, so the property the
 // bug violated is the thing asserted.
@@ -197,7 +197,7 @@ func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 		t.Helper()
 		a := newTestApp(t, fullTestApp, &App{ctx: kit})
 		c := a.ctx
-		c.BeginFrame(0)
+		c.Frame.Begin(0)
 		clickAt(c, btn.X+btn.W/2, btn.Y+btn.H/2)
 		if clickButton && !a.musicIconButton(btn, iconKebab, "More") {
 			t.Fatal("a click inside the ⋮ rect must press it — fix the harness, not the code")

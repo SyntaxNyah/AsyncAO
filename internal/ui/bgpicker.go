@@ -211,16 +211,16 @@ func (a *App) drawBgPanel(w, h int32) {
 	top := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: top + pad*3, W: w - pad*6, H: h - top - pad*6}
 	id := uikit.ID("App.drawBgPanel/layer")
-	c.PushLayer(uikit.LayerFloating, id, panel)
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerFloating, id, panel)
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.activeScreen().bgPick.show = false
 		return
 	}
-	c.Fill(panel, uikit.ColPanel)
-	c.Border(panel, uikit.ColAccent)
-	c.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", uikit.ColText)
-	if c.Button(uikit.ID("App.drawBgPanel/Close"), sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: panel.Y + 8, W: 90, H: btnH}, "Close") {
+	c.Draw.Fill(panel, uikit.ColPanel)
+	c.Draw.Border(panel, uikit.ColAccent)
+	c.Text.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawBgPanel/Close"), sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: panel.Y + 8, W: 90, H: btnH}, "Close") {
 		a.activeScreen().bgPick.show = false
 		return
 	}
@@ -230,29 +230,29 @@ func (a *App) drawBgPanel(w, h int32) {
 	if cur == "" {
 		cur = "(none)"
 	}
-	c.LabelClipped(panel.X+pad, y+4, 300, "Current: "+cur, uikit.ColAccent)
+	c.Text.LabelClipped(panel.X+pad, y+4, 300, "Current: "+cur, uikit.ColAccent)
 	if a.activeScreen().bgPick.sel != "" {
 		label := "Change to '" + clampLine(a.activeScreen().bgPick.sel) + "' (/bg)"
-		bw := c.TextWidth(label) + 24
-		if c.Button(uikit.ID("App.drawBgPanel").With(label), sdl.Rect{X: panel.X + panel.W - pad - bw, Y: y, W: bw, H: btnH}, label) {
+		bw := c.Text.Width(label) + 24
+		if c.Widgets.Button(uikit.ID("App.drawBgPanel").With(label), sdl.Rect{X: panel.X + panel.W - pad - bw, Y: y, W: bw, H: btnH}, label) {
 			a.requestBackground(a.activeScreen().bgPick.sel)
 		}
 	}
 	y += 32
 
-	a.activeScreen().bgPick.search, _ = c.TextField(uikit.ID("bgsearch"), sdl.Rect{X: panel.X + pad, Y: y, W: 230, H: fieldH}, a.activeScreen().bgPick.search, "Search...")
+	a.activeScreen().bgPick.search, _ = c.Fields.TextField(uikit.ID("bgsearch"), sdl.Rect{X: panel.X + pad, Y: y, W: 230, H: fieldH}, a.activeScreen().bgPick.search, "Search...")
 	// Favorites-only filter: stars are per server, so this works even on a host with no listing.
-	a.activeScreen().bgPick.favOnly = c.Checkbox(uikit.ID("App.drawBgPanel/Favorites only"), panel.X+pad+244, y+(fieldH-16)/2, "Favorites only", a.activeScreen().bgPick.favOnly)
+	a.activeScreen().bgPick.favOnly = c.Widgets.Checkbox(uikit.ID("App.drawBgPanel/Favorites only"), panel.X+pad+244, y+(fieldH-16)/2, "Favorites only", a.activeScreen().bgPick.favOnly)
 	statusX := panel.X + pad + 380
 	switch {
 	case a.activeScreen().bgPick.busy:
-		c.Label(statusX, y+4, "Fetching background list...", uikit.ColTextDim)
+		c.Text.Label(statusX, y+4, "Fetching background list...", uikit.ColTextDim)
 	case a.activeScreen().bgPick.status != "":
-		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.status, uikit.ColAccent)
+		c.Text.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.status, uikit.ColAccent)
 	case a.activeScreen().bgPick.listErr != "":
-		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.listErr, uikit.ColTextDim)
+		c.Text.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.listErr, uikit.ColTextDim)
 	default:
-		c.Label(statusX, y+4, fmt.Sprintf("%d backgrounds — hover to preview, click to select", len(a.activeScreen().bgPick.list)), uikit.ColTextDim)
+		c.Text.Label(statusX, y+4, fmt.Sprintf("%d backgrounds — hover to preview, click to select", len(a.activeScreen().bgPick.list)), uikit.ColTextDim)
 	}
 	y += 36
 
@@ -282,14 +282,14 @@ func (a *App) drawBgPanel(w, h int32) {
 	contentH := (matches + cols - 1) / cols * cellStride
 	visibleH := panel.Y + panel.H - gridTop - pad
 
-	a.activeScreen().bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * uikit.ScrollStepPx
+	a.activeScreen().bgPick.scroll -= c.Input.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * uikit.ScrollStepPx
 	track := sdl.Rect{X: panel.X + panel.W - pad - uikit.ScrollBarW, Y: gridTop, W: uikit.ScrollBarW, H: visibleH}
-	a.activeScreen().bgPick.scroll = c.VScrollbar(uikit.ID("bgscroll"), track, a.activeScreen().bgPick.scroll, contentH, visibleH)
+	a.activeScreen().bgPick.scroll = c.Widgets.VScrollbar(uikit.ID("bgscroll"), track, a.activeScreen().bgPick.scroll, contentH, visibleH)
 
 	// Clip the grid so a partially scrolled row stays inside the panel.
 	// Texture budget for this frame's visible thumbnails; once spent, cells show their name. See bgThumbBudgetBytes.
 	thumbBudget := bgThumbBudgetBytes
-	clipPrev := c.PushClip(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH})
+	clipPrev := c.Draw.PushClip(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH})
 	col, row := int32(0), int32(0)
 	for i := range a.activeScreen().bgPick.list {
 		if query != "" && !strings.Contains(a.activeScreen().bgPick.lower[i], query) {
@@ -309,7 +309,7 @@ func (a *App) drawBgPanel(w, h int32) {
 			row++
 		}
 	}
-	c.PopClip(clipPrev)
+	c.Draw.PopClip(clipPrev)
 
 	if a.previewBase != "" {
 		a.drawSpritePreview(w, h, "") // background preview: no emote-name caption
@@ -320,11 +320,11 @@ func (a *App) drawBgPanel(w, h int32) {
 func (a *App) drawBgCell(id uikit.WidgetID, idx int, cell sdl.Rect, budget *int64) {
 	c := a.ctx
 	name := a.activeScreen().bgPick.list[idx]
-	c.Fill(cell, uikit.ColBackground)
+	c.Draw.Fill(cell, uikit.ColBackground)
 	base := a.activeState().urls.Background(name, bgThumbPart)
 	if page, ok := a.cachedPage(&a.activeScreen().bgPick.pages, &a.activeScreen().bgPick.pagesGen, len(a.activeScreen().bgPick.list), idx, base); ok && len(page.Frames) > 0 {
 		// Resident: always draw it and bill its footprint.
-		c.DrawTexture(page.Frames[0], cell)
+		c.Draw.Texture(page.Frames[0], cell)
 		b := int64(page.W) * int64(page.H) * 4
 		*budget -= b
 		if b > a.activeScreen().bgPick.thumbMax {
@@ -334,35 +334,35 @@ func (a *App) drawBgCell(id uikit.WidgetID, idx int, cell sdl.Rect, budget *int6
 		// Not resident and budget remains: demand it, billing the estimate to avoid over-committing.
 		*budget -= est
 		a.demandAsset(&a.activeScreen().bgPick.ask, len(a.activeScreen().bgPick.list), idx, base, assets.AssetTypeBackground) // AssetType: Background (picker thumb)
-		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, uikit.ColTextDim)
+		c.Text.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, uikit.ColTextDim)
 	} else {
 		// Budget spent: show the name (scrolling brings it into budget) without demanding a texture.
-		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, uikit.ColTextDim)
+		c.Text.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, uikit.ColTextDim)
 	}
-	c.Border(cell, uikit.ColPanelHi)
+	c.Draw.Border(cell, uikit.ColPanelHi)
 
 	// The selected cell gets the accent ring; the live background gets a "current" tag.
 	if strings.EqualFold(name, a.activeScreen().bgPick.sel) {
-		c.Border(sdl.Rect{X: cell.X - 2, Y: cell.Y - 2, W: cell.W + 4, H: cell.H + 4}, uikit.ColAccent)
+		c.Draw.Border(sdl.Rect{X: cell.X - 2, Y: cell.Y - 2, W: cell.W + 4, H: cell.H + 4}, uikit.ColAccent)
 	}
 	if strings.EqualFold(name, a.activeState().sess.Background) {
-		tag := sdl.Rect{X: cell.X + 1, Y: cell.Y + 1, W: c.TextWidth("current") + 8, H: 16}
-		c.Fill(tag, sdl.Color{R: 0, G: 0, B: 0, A: 190})
-		c.Label(tag.X+4, tag.Y+1, "current", uikit.ColAccent)
+		tag := sdl.Rect{X: cell.X + 1, Y: cell.Y + 1, W: c.Text.Width("current") + 8, H: 16}
+		c.Draw.Fill(tag, sdl.Color{R: 0, G: 0, B: 0, A: 190})
+		c.Text.Label(tag.X+4, tag.Y+1, "current", uikit.ColAccent)
 	}
-	c.LabelClipped(cell.X, cell.Y+cell.H+1, cell.W, name, uikit.ColTextDim)
+	c.Text.LabelClipped(cell.X, cell.Y+cell.H+1, cell.W, name, uikit.ColTextDim)
 
 	// Favorite star: pins this background on this server (persisted); starred ones float to the top.
 	starred := idx < len(a.activeScreen().bgPick.fav) && a.activeScreen().bgPick.fav[idx]
 	star := sdl.Rect{X: cell.X + cell.W - 22, Y: cell.Y + 2, W: 20, H: 18}
-	c.Fill(star, sdl.Color{R: 0, G: 0, B: 0, A: 150}) // backing: the star must read over busy thumbnails
+	c.Draw.Fill(star, sdl.Color{R: 0, G: 0, B: 0, A: 150}) // backing: the star must read over busy thumbnails
 	starCol := uikit.ColTextDim
 	if starred {
 		starCol = uikit.ColStar
 	}
-	c.IconLabel(star, "★", starCol)
-	c.Tooltip(star, "Favorite this background (saved per server)")
-	if c.Pressable(id.With("star"), star, uikit.PressOpts{}).Clicked {
+	c.Text.IconLabel(star, "★", starCol)
+	c.Tips.Tooltip(star, "Favorite this background (saved per server)")
+	if c.Input.Pressable(id.With("star"), star, uikit.PressOpts{}).Clicked {
 		if starred {
 			a.d.Prefs.RemoveFavBackground(a.activeState().serverKey, name)
 		} else {
@@ -373,10 +373,10 @@ func (a *App) drawBgCell(id uikit.WidgetID, idx int, cell sdl.Rect, budget *int6
 	}
 
 	// Hover shows the large preview at high priority; click selects the /bg target.
-	if c.HoverPreview(uikit.ID("bg:").With(name), cell) {
+	if c.Tips.HoverPreview(uikit.ID("bg:").With(name), cell) {
 		a.showHoverSource(spriteSource{base: base, kind: assets.AssetTypeBackground}, "")
 	}
-	if c.Pressable(id.With("cell"), cell, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(id.With("cell"), cell, uikit.PressOpts{}).Clicked {
 		a.activeScreen().bgPick.sel = name
 		a.activeScreen().bgPick.status = ""
 		a.setSource(spriteSource{base: base, kind: assets.AssetTypeBackground}, "")

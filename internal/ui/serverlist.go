@@ -172,7 +172,7 @@ func (a *App) layOutServers(w int32, isNarrow bool) {
 	list := &a.lobby
 	prefs := a.d.Prefs.Load()
 	key := serverListKey{
-		prefs: prefs, count: len(a.servers), order: list.drag.moves, yearDay: a.now().YearDay(), w: w, face: a.ctx.ChromeFace(),
+		prefs: prefs, count: len(a.servers), order: list.drag.moves, yearDay: a.now().YearDay(), w: w, face: a.ctx.Fonts.ChromeFace(),
 		search: list.search, sel: list.sel, editURL: list.editURL, isOpen: list.isOpen, showOld: list.showOld,
 		isLoading: a.serverListIsLoading(), isFailed: a.serverListIsFailed(), isByAddress: list.isByAddress,
 		isListed: len(a.masterEntries) > 0, isNarrow: isNarrow, isDrag: list.drag.isOn,
@@ -532,14 +532,14 @@ func (b *serverListBuilder) openText(row *serverRow) {
 			break
 		}
 		at := len(row.lines)
-		lines := c.WrapText(paragraph, w, room)
+		lines := c.Text.Wrap(paragraph, w, room)
 		row.lines = append(row.lines, lines...)
 		row.links, nextLink = wrappedLinkSpans(row.links, lines, at, paragraph, strings.Join(lines, " "), nextLink)
 	}
 	for i := range row.links {
 		link := &row.links[i]
 		line := row.lines[link.row]
-		link.x0, link.x1 = c.TextWidth(line[:link.lo]), c.TextWidth(line[:link.hi])
+		link.x0, link.x1 = c.Text.Width(line[:link.lo]), c.Text.Width(line[:link.hi])
 	}
 	facts := serverFactsH
 	if row.canEdit() {

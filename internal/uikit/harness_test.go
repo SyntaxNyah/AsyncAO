@@ -78,16 +78,16 @@ func allocsPerCall(runs int, f func()) float64 {
 }
 
 // pointAt moves the pointer to (x, y).
-func pointAt(c *Ctx, x, y int32) { c.mouseX, c.mouseY = x, y }
+func pointAt(c *Ctx, x, y int32) { c.Input.mouseX, c.Input.mouseY = x, y }
 
 // pointerX is the pointer's x.
-func pointerX(c *Ctx) int32 { return c.mouseX }
+func pointerX(c *Ctx) int32 { return c.Input.mouseX }
 
 // rightClick right-clicks where the pointer is.
-func rightClick(c *Ctx) { c.rightClicked = true }
+func rightClick(c *Ctx) { c.Input.rightClicked = true }
 
 // hoverArmed reports a hover preview trigger registered.
-func hoverArmed(c *Ctx) bool { return c.hoverID != NoWidget }
+func hoverArmed(c *Ctx) bool { return c.Tips.hoverID != NoWidget }
 
 // testFieldID is a text field id for tests that need one.
 var testFieldID = ID("ic")

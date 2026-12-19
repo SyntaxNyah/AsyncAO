@@ -46,14 +46,14 @@ func (a *App) fxButton(id uikit.WidgetID, r sdl.Rect) {
 		label, border, txt = icEffectLabel(a.draftRef().ICEffect), uikit.ColAccent, uikit.ColAccent
 	}
 	a.activeScreen().fxBtnRect = r
-	if c.ButtonCol(id.With("button"), r, label, uikit.ColPanel, uikit.ColPanelHi, border, txt) {
+	if c.Widgets.ButtonCol(id.With("button"), r, label, uikit.ColPanel, uikit.ColPanelHi, border, txt) {
 		a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
 	}
 	tip := "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline."
 	if note := a.styleTravelNote(); note != "" {
 		tip += " " + note
 	}
-	c.Tooltip(r, tip)
+	c.Tips.Tooltip(r, tip)
 }
 
 func icEffectLabel(e uint8) string {
@@ -152,14 +152,14 @@ func (a *App) fxPickerRect(w, h int32) sdl.Rect {
 func (a *App) drawFxPicker(w, h int32) {
 	c := a.ctx
 	r := a.fxPickerRect(w, h)
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColAccent)
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColAccent)
 	y := r.Y + 4
 	for i, e := range fxEffectOrder {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
-		press := c.Pressable(uikit.ID("App.drawFxPicker/effect").At(i), row, uikit.PressOpts{})
+		press := c.Input.Pressable(uikit.ID("App.drawFxPicker/effect").At(i), row, uikit.PressOpts{})
 		if press.Hover {
-			c.Fill(row, uikit.ColPanelHi)
+			c.Draw.Fill(row, uikit.ColPanelHi)
 			if press.Clicked {
 				a.draftRef().ICEffect = e
 				a.activeScreen().showFxPicker = false
@@ -172,26 +172,26 @@ func (a *App) drawFxPicker(w, h int32) {
 		if e == a.draftRef().ICEffect {
 			col = uikit.ColAccent // mark the active effect
 		}
-		c.Label(row.X+4, y+3, name, col)
+		c.Text.Label(row.X+4, y+3, name, col)
 		y += fxPickerRow
 	}
 	y += 2
-	c.Fill(sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: 1}, uikit.ColPanelHi)
+	c.Draw.Fill(sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: 1}, uikit.ColPanelHi)
 	y += 5
-	c.Label(r.X+4, y+3, "Type in the middle", uikit.ColTextDim)
+	c.Text.Label(r.X+4, y+3, "Type in the middle", uikit.ColTextDim)
 	y += fxPickerRow
 	for i, b := range inlineMarkupButtons {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
-		press := c.Pressable(uikit.ID("App.drawFxPicker/inline").At(i), row, uikit.PressOpts{})
+		press := c.Input.Pressable(uikit.ID("App.drawFxPicker/inline").At(i), row, uikit.PressOpts{})
 		if press.Hover {
-			c.Fill(row, uikit.ColPanelHi)
+			c.Draw.Fill(row, uikit.ColPanelHi)
 			if press.Clicked {
 				a.insertICInline(b.code)
 				a.activeScreen().showFxPicker = false
 			}
 		}
-		c.Label(row.X+4, y+3, b.label, uikit.ColText)
-		c.Tooltip(row, "Inserts "+b.code+" at the caret in your IC message")
+		c.Text.Label(row.X+4, y+3, b.label, uikit.ColText)
+		c.Tips.Tooltip(row, "Inserts "+b.code+" at the caret in your IC message")
 		y += fxPickerRow
 	}
 }

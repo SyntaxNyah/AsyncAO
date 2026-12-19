@@ -67,7 +67,7 @@ func lastSentMS(t *testing.T, a *App, sent *[]protocol.Packet) *protocol.ChatMes
 }
 
 // TestICBarFlipRidesSharedField pins that the IC-bar Flip checkbox and the Pair panel
-// checkbox are ONE bool: both draw sites do `a.draftRef().Flip = c.Checkbox(...)`, so whichever
+// checkbox are ONE bool: both draw sites do `a.draftRef().Flip = c.Widgets.Checkbox(...)`, so whichever
 // view the user toggles, the SAME draft Flip rides OutgoingMS.Flip. We can't headlessly
 // click SDL, so we set the shared field directly (which is exactly what an unclicked
 // Checkbox leaves it at from EITHER view) and confirm the wire carries it, both ways.

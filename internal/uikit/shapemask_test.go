@@ -38,7 +38,7 @@ func newShapeKit(t *testing.T) *shapeKit {
 
 // refresh is the per-frame hook: resolve shape's masks and hand them to the kit.
 func (k *shapeKit) refresh(shape string) {
-	k.c.SetShapeMasks(k.cache.Masks(k.store, shape, shapeTestTier, k.now))
+	k.c.Draw.SetShapeMasks(k.cache.Masks(k.store, shape, shapeTestTier, k.now))
 }
 
 // residentMasks probes every tier and role key for kind and counts the resident ones.
@@ -95,16 +95,16 @@ func TestBuildShapeMasksIdempotent(t *testing.T) {
 func TestSharpDefaultNoShapedPath(t *testing.T) {
 	k := newShapeKit(t)
 	k.refresh(ShapeSharp)
-	if k.c.shaped() || k.c.shape.Fill != nil || k.c.shape.Stroke != nil {
+	if k.c.Draw.shaped() || k.c.Draw.shape.Fill != nil || k.c.Draw.shape.Stroke != nil {
 		t.Fatal("sharp must leave the masks unset")
 	}
 	if n := k.residentMasks(ShapeRounded) + k.residentMasks(ShapePillKey); n != 0 {
 		t.Fatalf("sharp uploaded %d masks, want 0", n)
 	}
 	r := sdl.Rect{W: 40, H: 20}
-	k.c.FillShaped(r, ColPanel)
-	k.c.BorderShaped(r, ColAccent)
-	if k.c.shaped() {
+	k.c.Draw.FillShaped(r, ColPanel)
+	k.c.Draw.BorderShaped(r, ColAccent)
+	if k.c.Draw.shaped() {
 		t.Fatal("sharp FillShaped/BorderShaped must not enable the shaped path")
 	}
 }
@@ -113,10 +113,10 @@ func TestSharpDefaultNoShapedPath(t *testing.T) {
 func TestChromeShapeActivates(t *testing.T) {
 	k := newShapeKit(t)
 	k.refresh(ShapePillKey)
-	if !k.c.shaped() || k.c.shape.Fill == nil || k.c.shape.Stroke == nil {
+	if !k.c.Draw.shaped() || k.c.Draw.shape.Fill == nil || k.c.Draw.shape.Stroke == nil {
 		t.Fatal("pill must resolve fill and stroke masks and enable the shaped path")
 	}
-	if !k.c.shape.Pill {
+	if !k.c.Draw.shape.Pill {
 		t.Fatal("the pill preset must set the pill draw flag")
 	}
 }
@@ -126,16 +126,16 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 	const runs = 200
 	k := newShapeKit(t)
 	k.refresh(ShapePillKey)
-	if !k.c.shaped() {
+	if !k.c.Draw.shaped() {
 		t.Skip("shape masks not resident headlessly")
 	}
 	c := k.c
 	r := sdl.Rect{X: 20, Y: 20, W: 90, H: 26}
 	id := ID("pill-button")
 	draw := func() {
-		c.ButtonCol(id, r, "Play", ColPanel, ColPanelHi, ColAccent, ColText)
-		c.FillShaped(r, ColPanel)
-		c.BorderShaped(r, ColAccent)
+		c.Widgets.ButtonCol(id, r, "Play", ColPanel, ColPanelHi, ColAccent, ColText)
+		c.Draw.FillShaped(r, ColPanel)
+		c.Draw.BorderShaped(r, ColAccent)
 	}
 	draw() // warm the label cache and lazy renderer state
 	if n := testing.AllocsPerRun(runs, draw); n != 0 {
@@ -149,7 +149,7 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	const runs = 200
 	k := newShapeKit(t)
 	k.refresh(ShapePillKey)
-	if !k.c.shaped() {
+	if !k.c.Draw.shaped() {
 		t.Skip("shape masks not resident headlessly")
 	}
 	if n := testing.AllocsPerRun(runs, func() { k.refresh(ShapePillKey) }); n != 0 {
@@ -157,7 +157,7 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	}
 	k.cache.build(k.store, ShapePillKey, k.now) // same keys, new pages, new generation
 	k.refresh(ShapePillKey)
-	if !k.c.shaped() || k.cache.resolvedGen != k.store.Generation() {
+	if !k.c.Draw.shaped() || k.cache.resolvedGen != k.store.Generation() {
 		t.Fatalf("post-rebuild refresh resolved at generation %d, want the store's %d", k.cache.resolvedGen, k.store.Generation())
 	}
 }

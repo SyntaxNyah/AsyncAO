@@ -30,9 +30,9 @@ func TestSearchMatchesBlankQuery(t *testing.T) {
 
 // TestFocusLogSearch pins that the find hotkey arms the log search field.
 func TestFocusLogSearch(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.focusLogSearch()
-	if a.ctx.Focused() != uikit.ID("logsearch") {
-		t.Errorf("focusID = %d, want %q", a.ctx.Focused(), "logsearch")
+	if a.ctx.Focus.ID() != uikit.ID("logsearch") {
+		t.Errorf("focusID = %d, want %q", a.ctx.Focus.ID(), "logsearch")
 	}
 }

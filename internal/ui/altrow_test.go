@@ -12,7 +12,7 @@ import (
 
 // TestDisableAltEmoteRowGatesNumberRow pins the kill-switch: with the pref on, a
 // valid Alt+1 press over a laid-out grid must NOT select an emote. The selection
-// path refocuses the IC input (selectEmote → FocusField), so a still-empty
+// path refocuses the IC input (selectEmote → Focus.Request), so a still-empty
 // A queued focus request proves handleEmoteKeys returned before doing anything.
 func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	prefs, err := config.New(filepath.Join(t.TempDir(), config.PrefsFileName))
@@ -21,7 +21,7 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeScreen().emotePerPage = 9
 	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal"}}
 	a.activeScreen().emoteVisible = []int{0}

@@ -21,9 +21,9 @@ import (
 // SCOPE (stated honestly, not "whole screen"): the courtroom gate stages a
 // settled &courtroom.Session{} at the app's real default layout scales, so it
 // exercises the ALWAYS-DRAWN composite — the viewport/scene at real size, the IC
-// input row / drawICControls decomposition, the log-panel chrome and its PushClip
+// input row / drawICControls decomposition, the log-panel chrome and its Draw.PushClip
 // conversions — AND the IC-log raster: 2–3 settled lines are appended through the
-// live pushIC path so drawICLogList's per-line loop (drawLogLineNamed → LabelEmoji
+// live pushIC path so drawICLogList's per-line loop (drawLogLineNamed → Text.LabelEmoji
 // → the text-texture cache), the most alloc-prone whole-screen path, is measured
 // rather than skipped on an empty log. It does NOT cover the data-dependent
 // branches that only render with populated live state: the areas filter, the
@@ -113,7 +113,7 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 
 	// Populate the IC scrollback through the SAME append path the live app uses
 	// (pushIC), so drawICLogList's per-line raster loop — drawLogLineNamed /
-	// LabelEmoji / the text-texture cache — is actually measured, not skipped on
+	// Text.LabelEmoji / the text-texture cache — is actually measured, not skipped on
 	// an empty log. ASCII only: a non-Latin/emoji line would latch the CJK/emoji
 	// font chain (bumping fontChainGen) and rebuild the wrap cache every frame,
 	// which is a legitimate one-off cost but not a SETTLED frame. A few short
@@ -122,7 +122,7 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	a.pushIC(a.activeState(), "Judge: the court is now in session", 3, "Judge")
 	a.pushIC(a.activeState(), "Witch: a second settled line for the raster", 0, "Witch")
 	// Caught-up-at-bottom is the faithful settled state — and it skips BOTH the
-	// "↓ N new" and "↓ Latest" pills, whose fmt.Sprintf / TextWidth would
+	// "↓ N new" and "↓ Latest" pills, whose fmt.Sprintf / Text.Width would
 	// otherwise allocate every frame (that's a scrolled-up frame, not settled).
 	a.activeScreen().icStick = true
 	a.logs().MarkICRead()
@@ -170,7 +170,7 @@ func TestDrawCourtroomThemeFontsZeroAlloc(t *testing.T) {
 	defer cleanup()
 
 	// Sizes deliberately DIFFER per element: one shared fontSet would rebuild —
-	// and PurgeTextCache — every frame, which would read as a huge alloc count.
+	// and Text.PurgeCache — every frame, which would read as a huge alloc count.
 	a.themeFonts.e[uikit.ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
 	a.themeFonts.e[uikit.ElemMessage] = themeElemFont{pct: themeFontPct(13)}
 	a.themeFonts.e[uikit.ElemICChatlog] = themeElemFont{pct: themeFontPct(11)}
@@ -229,8 +229,8 @@ func stageThemedCourtroom(t testing.TB) (*App, func()) {
 // actually renders, and the one branch TestDrawCourtroomZeroAlloc above can
 // never reach. It exists because drawCourtroomThemed could not have passed a
 // gate until the &court / &box / &cell cgo pointer arguments became the shared
-// c.cgoRect scratch: a pointer argument escapes through cgo, so &local
-// heap-allocated on every themed frame (see the cgoRect contract in ui.go).
+// c.Draw.cgoRect scratch: a pointer argument escapes through cgo, so &local
+// heap-allocated on every themed frame (see the cgoRect contract in draw.go).
 func TestDrawCourtroomThemedZeroAlloc(t *testing.T) {
 	a, cleanup := stageThemedCourtroom(t)
 	defer cleanup()
@@ -261,7 +261,7 @@ func TestDrawCourtroomThemedZeroAlloc(t *testing.T) {
 // It exists because equal zooms hid a whole class of bug. The themed frame draws
 // the IC log, the OOC log AND the music list at once; while all three asked for the
 // same percent, one shared fontSet answered all three and never rebuilt. Diverge
-// any of them and that set was rebuilt — with a full PurgeTextCache and text-atlas
+// any of them and that set was rebuilt — with a full Text.PurgeCache and text-atlas
 // teardown — on EVERY FRAME. The zoom knobs are per panel by design, so "they
 // happen to match" is not an invariant anything may rely on.
 func TestDrawCourtroomThemedDivergentZoomZeroAlloc(t *testing.T) {
@@ -298,9 +298,9 @@ func TestDrawCourtroomThemedDivergentZoomZeroAlloc(t *testing.T) {
 // Left alignment short-circuits before measuring anything (shownameSpanFor), so
 // the gates above never touch the measuring path at all. Centre and right have to
 // know how wide the name is, and the only honest way to get that is through the
-// same caches the draw uses — LabelEmojiWidth re-probes textCache / emojiCache
+// same caches the draw uses — Text.LabelEmojiWidth re-probes textCache / emojiCache
 // rather than re-rendering or measuring the wrong face. A rendered measure, or a
-// c.TextWidth call on the chrome face, would show up here immediately.
+// c.Text.Width call on the chrome face, would show up here immediately.
 func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	a, cleanup := stageThemedCourtroom(t)
 	defer cleanup()
@@ -324,7 +324,7 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	// vacuously on a name that measures 0 and never reaches the caches.
 	snFont := a.elemFontFor(uikit.ElemShowname, uikit.DefaultScalePct, name)
 	snEmoji := a.elemEmoji(uikit.ElemShowname, uikit.DefaultScalePct)
-	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, uikit.ColAccent); px <= 0 {
+	if px := a.ctx.Text.LabelEmojiWidth(snFont, snEmoji, name, uikit.ColAccent); px <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — the centring path is doing no work", name, px)
 	}
 

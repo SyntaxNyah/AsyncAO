@@ -166,16 +166,16 @@ func (a *App) refreshAreaFilter(query string, slot int) []int {
 // drawMusicVolume is the Music tab's volume view, in place of the track list: Master, the three channels and blip rate.
 func (a *App) drawMusicVolume(r sdl.Rect) {
 	c := a.ctx
-	c.LabelClipped(r.X, r.Y, r.W, "Volume — the IC box stays live below, so adjust and keep chatting.", uikit.ColTextDim)
+	c.Text.LabelClipped(r.X, r.Y, r.W, "Volume — the IC box stays live below, so adjust and keep chatting.", uikit.ColTextDim)
 	y := r.Y + 30
 	// Drive the effective (per-server when connected) volumes, like the strip and Settings; a per-server profile
 	// overrides the global prefs, so sliders on those would do nothing.
 	master, music, sfx, blip := a.effectiveVolumes()
 	row := func(id, label string, val int) int {
-		c.Label(r.X, y+6, label, uikit.ColText)
+		c.Text.Label(r.X, y+6, label, uikit.ColText)
 		track := sdl.Rect{X: r.X + 80, Y: y + 7, W: r.W - 80 - 56, H: 16}
-		nv := int(c.Slider(uikit.ID("musicvol:").With(id), track, int32(val), 100))
-		c.Label(r.X+r.W-48, y+6, strconv.Itoa(nv)+"%", uikit.ColTextDim)
+		nv := int(c.Widgets.Slider(uikit.ID("musicvol:").With(id), track, int32(val), 100))
+		c.Text.Label(r.X+r.W-48, y+6, strconv.Itoa(nv)+"%", uikit.ColTextDim)
 		y += 40
 		return nv
 	}
@@ -193,11 +193,11 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 	}
 	// Blip rate, the same control as the volume strip's "Rate" column and Settings → Blips; left is faster.
 	rate, onSpaces := a.d.Prefs.Load().BlipTyping()
-	c.Label(r.X, y+6, "Blip rate", uikit.ColText)
+	c.Text.Label(r.X, y+6, "Blip rate", uikit.ColText)
 	rtrack := sdl.Rect{X: r.X + 80, Y: y + 7, W: r.W - 80 - 56, H: 16}
-	nr := value.Clamp(c.Slider(uikit.ID("musicvol:rate"), rtrack, int32(rate), int32(config.MaxBlipRate)), int32(config.MinBlipRate), int32(config.MaxBlipRate))
-	c.Tooltip(rtrack, "Blip cadence: 1 blip every N letters (left = faster)")
-	c.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), uikit.ColTextDim)
+	nr := value.Clamp(c.Widgets.Slider(uikit.ID("musicvol:rate"), rtrack, int32(rate), int32(config.MaxBlipRate)), int32(config.MinBlipRate), int32(config.MaxBlipRate))
+	c.Tips.Tooltip(rtrack, "Blip cadence: 1 blip every N letters (left = faster)")
+	c.Text.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), uikit.ColTextDim)
 	if int(nr) != rate {
 		a.d.Prefs.SetBlipTyping(int(nr), onSpaces)
 		a.applyTimingTo(a.activeState().room)
@@ -208,13 +208,13 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 // the Volume toggle.
 func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExternal, nowPlayingExternal bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	scr := a.activeScreen()
 	if a.musicPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.musicPct = a.logPct
 	}
 	// After the zoom is settled and before the volume-mode return, so the sliders are dressed too.
-	defer c.PopPanelFont(c.PushPanelFont(a.elemChromeFont(uikit.ElemMusicList, a.musicPct)))
+	defer c.Fonts.PopPanel(c.Fonts.PushPanel(a.elemChromeFont(uikit.ElemMusicList, a.musicPct)))
 	// Here as well as in the classic log panel, so it works on the themed courtroom; in classic the panel already took
 	// the wheel, so no double step.
 	a.zoomWheel(r, &a.musicPct, config.MinLogScalePercent, config.MaxLogScalePercent)
@@ -241,7 +241,7 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 	if strings.TrimSpace(scr.musicSearch) != "" {
 		prevShown = len(scr.musicFiltered)
 	}
-	plan := planMusicHeader(r, nowLabel, scr.musicCount.text(prevShown, total), hideSearchRow, nowPlayingExternal, c.TextWidth)
+	plan := planMusicHeader(r, nowLabel, scr.musicCount.text(prevShown, total), hideSearchRow, nowPlayingExternal, c.Text.Width)
 
 	if br, ok := plan.rect(musicItemStop); ok {
 		if a.musicIconButton(br, iconStop, "Stop the current song (also the M hotkey)") {
@@ -278,12 +278,12 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 			nameInk = a.elemInkOr(uikit.ElemMusicName, themed, uikit.ColAccent)
 		}
 		ty := br.Y + (br.H-fontLineH(nameFont))/2
-		c.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(uikit.ElemMusicName))
+		c.Text.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(uikit.ElemMusicName))
 	}
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the
 	// plan then skips this row.
 	if br, ok := plan.rect(musicItemSearch); ok {
-		scr.musicSearch, _ = c.TextField(uikit.ID("musicsearch"), sdl.Rect{X: br.X, Y: br.Y, W: br.W, H: fieldH}, scr.musicSearch, "Search music…  (Ctrl+wheel resizes)")
+		scr.musicSearch, _ = c.Fields.TextField(uikit.ID("musicsearch"), sdl.Rect{X: br.X, Y: br.Y, W: br.W, H: fieldH}, scr.musicSearch, "Search music…  (Ctrl+wheel resizes)")
 	}
 	// After the field, so the filter, count and rows all use the text typed this frame.
 	query := strings.ToLower(strings.TrimSpace(scr.musicSearch))
@@ -293,7 +293,7 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 		shown = len(scr.musicFiltered)
 	}
 	if br, ok := plan.rect(musicItemCount); ok {
-		c.Label(br.X, br.Y+plStripLabelOffY, scr.musicCount.text(shown, total), uikit.ColTextDim)
+		c.Text.Label(br.X, br.Y+plStripLabelOffY, scr.musicCount.text(shown, total), uikit.ColTextDim)
 	}
 	r.Y += plan.h
 	r.H -= plan.h
@@ -302,8 +302,8 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 		return
 	}
 
-	if !c.Ctrl() { // ctrl+wheel resizes text (musicPct), never scrolls
-		scr.musicScroll -= c.WheelIn(r) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() { // ctrl+wheel resizes text (musicPct), never scrolls
+		scr.musicScroll -= c.Input.WheelIn(r) * uikit.ScrollStepPx
 	}
 	// The theme's "music_list" size and family, folded with the music zoom.
 	font := a.elemFont(uikit.ElemMusicList, a.musicPct)
@@ -316,9 +316,9 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 	rows := scr.musicRows
 	contentH := int32(len(rows)) * lineH
 	bar := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	scr.musicScroll = c.VScrollbar(uikit.ID("musicscroll"), bar, scr.musicScroll, contentH, r.H)
-	clipPrev := c.PushClip(r) // partial top/bottom row stays inside the panel
-	defer c.PopClip(clipPrev)
+	scr.musicScroll = c.Widgets.VScrollbar(uikit.ID("musicscroll"), bar, scr.musicScroll, contentH, r.H)
+	clipPrev := c.Draw.PushClip(r) // partial top/bottom row stays inside the panel
+	defer c.Draw.PopClip(clipPrev)
 	y := r.Y - scr.musicScroll
 	for _, mr := range rows {
 		if y > r.Y+r.H {
@@ -327,17 +327,17 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 		if y >= r.Y-lineH && mr.ti >= 0 && mr.ti < len(a.activeState().sess.Music) {
 			entry := a.activeState().sess.Music[mr.ti]
 			row := sdl.Rect{X: r.X, Y: y, W: r.W - uikit.ScrollBarW - scrollBarGap, H: lineH - 4}
-			hover := c.Hovering(row)
+			hover := c.Input.Hovering(row)
 			if mr.header {
-				c.Fill(row, uikit.ColPanelHi) // section header, like drawJukeGroupHeader (music_history.go)
-				// ASCII fold marker: LogFont's primary face isn't guaranteed to cover Geometric Shapes.
+				c.Draw.Fill(row, uikit.ColPanelHi) // section header, like drawJukeGroupHeader (music_history.go)
+				// ASCII fold marker: Fonts.Log's primary face isn't guaranteed to cover Geometric Shapes.
 				glyph := "[-] " // expanded
 				if scr.musicCollapsed[mr.ti] {
 					glyph = "[+] " // collapsed
 				}
 				header := glyph + musicCategoryLabel(entry)
-				c.LabelClippedFont(font, r.X+4, y+4, row.W-8, header, uikit.ColAccent, musicBold)
-				if c.Pressable(id.With("row"), row, uikit.PressOpts{}).Clicked { // toggle just this category, not a track request
+				c.Text.LabelClippedFont(font, r.X+4, y+4, row.W-8, header, uikit.ColAccent, musicBold)
+				if c.Input.Pressable(id.With("row"), row, uikit.PressOpts{}).Clicked { // toggle just this category, not a track request
 					if scr.musicCollapsed == nil {
 						scr.musicCollapsed = make(map[int]bool)
 					}
@@ -350,16 +350,16 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 				}
 			} else {
 				if hover {
-					c.Fill(row, uikit.ColPanelHi)
+					c.Draw.Fill(row, uikit.ColPanelHi)
 				}
 				// AO2's display name (courtroom.MusicDisplayName mirrors Courtroom::list_music). The click sends the
 				// raw entry: the MC packet and URL are built from it.
 				display := courtroom.MusicDisplayName(entry)
-				c.LabelClippedFont(font, r.X+20, y+4, row.W-24, display, trackInk, musicBold) // indented under its category, tree-style
+				c.Text.LabelClippedFont(font, r.X+20, y+4, row.W-24, display, trackInk, musicBold) // indented under its category, tree-style
 				if hover {
-					c.Tooltip(row, entry) // the RAW entry on hover — the full path is still one hover away
+					c.Tips.Tooltip(row, entry) // the RAW entry on hover — the full path is still one hover away
 				}
-				if c.Pressable(id.With("row"), row, uikit.PressOpts{}).Clicked { // press+release in-row: a scrollbar-drag release must not play a track
+				if c.Input.Pressable(id.With("row"), row, uikit.PressOpts{}).Clicked { // press+release in-row: a scrollbar-drag release must not play a track
 					a.requestMusicTrack(entry) // wire name byte-exact, plus AO2's showname/flags tail
 				}
 			}
@@ -371,13 +371,13 @@ func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExterna
 		if query != "" {
 			hint = "No tracks match your search."
 		}
-		c.Label(r.X+4, r.Y+6, hint, uikit.ColTextDim)
+		c.Text.Label(r.X+4, r.Y+6, hint, uikit.ColTextDim)
 	}
 	// Right-click opens the same menu as the ⋮ button; AO2's entry point is on_music_list_context_menu_requested
 	// (courtroom.cpp:5821).
-	if c.RightClicked() && c.Hovering(r) {
+	if c.Input.RightClicked() && c.Input.Hovering(r) {
 		a.openMusicMenu(sdl.Point{X: mx, Y: my}, themed, musicMenuFromMusic)
-		c.TakeRightClick()
+		c.Input.TakeRightClick()
 	}
 }
 

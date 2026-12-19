@@ -8,55 +8,55 @@ import (
 )
 
 // TestInputSnapshotOrder pins the Ctx frame contract main.go's loop relies
-// on: BeginFrame opens (and clears) the input snapshot, HandleEvent then
+// on: Frame.Begin opens (and clears) the input snapshot, Input.HandleEvent then
 // fills it, and widgets read it during the draw pass. The inverse order
-// shipped once — events fed before BeginFrame — and the reset erased every
+// shipped once — events fed before Frame.Begin — and the reset erased every
 // click/keypress/wheel tick before any widget saw it, leaving the whole UI
 // dead. No SDL init is needed: events are plain structs and GetMouseState
 // reads SDL's static mouse state.
 func TestInputSnapshotOrder(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 
-	c.BeginFrame(time.Millisecond)
-	c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: 5, Y: 6})
-	if c.mouseX != 5 || c.mouseY != 6 {
-		t.Fatalf("motion event must refresh the cursor snapshot, got (%d,%d)", c.mouseX, c.mouseY)
+	c.Frame.Begin(time.Millisecond)
+	c.Input.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: 5, Y: 6})
+	if c.Input.mouseX != 5 || c.Input.mouseY != 6 {
+		t.Fatalf("motion event must refresh the cursor snapshot, got (%d,%d)", c.Input.mouseX, c.Input.mouseY)
 	}
-	c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: 40, Y: 20})
-	c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: 40, Y: 20})
-	if !c.clicked {
+	c.Input.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: 40, Y: 20})
+	c.Input.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: 40, Y: 20})
+	if !c.Input.clicked {
 		t.Fatal("MOUSEBUTTONUP after BeginFrame must leave clicked set for the draw pass")
 	}
-	if c.mouseX != 40 || c.mouseY != 20 {
-		t.Fatalf("button event must move the cursor snapshot to the release point, got (%d,%d)", c.mouseX, c.mouseY)
+	if c.Input.mouseX != 40 || c.Input.mouseY != 20 {
+		t.Fatalf("button event must move the cursor snapshot to the release point, got (%d,%d)", c.Input.mouseX, c.Input.mouseY)
 	}
-	if !c.Hovering(sdl.Rect{X: 30, Y: 10, W: 20, H: 20}) {
+	if !c.Input.Hovering(sdl.Rect{X: 30, Y: 10, W: 20, H: 20}) {
 		t.Fatal("hovering must hit-test against the release coordinates")
 	}
-	c.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: 3})
-	if c.wheelY != 3 {
-		t.Fatalf("wheel ticks must accumulate, got %d", c.wheelY)
+	c.Input.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: 3})
+	if c.Input.wheelY != 3 {
+		t.Fatalf("wheel ticks must accumulate, got %d", c.Input.wheelY)
 	}
 
-	// The next BeginFrame consumes the frame's input.
-	c.BeginFrame(time.Millisecond)
-	if c.clicked || c.wheelY != 0 {
+	// The next Frame.Begin consumes the frame's input.
+	c.Frame.Begin(time.Millisecond)
+	if c.Input.clicked || c.Input.wheelY != 0 {
 		t.Fatal("BeginFrame must clear the previous frame's input snapshot")
 	}
 }
 
 // TestSelectAllChordArms pins Ctrl+A semantics: the chord arms a pending
-// select-all that survives BeginFrame until a field consumes it (typing
-// replaces the whole value, backspace clears it — handled in TextField).
+// select-all that survives Frame.Begin until a field consumes it (typing
+// replaces the whole value, backspace clears it — handled in Fields.TextField).
 func TestSelectAllChordArms(t *testing.T) {
-	c := &Ctx{}
-	c.BeginFrame(time.Millisecond)
-	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_a, Mod: sdl.KMOD_LCTRL}})
-	if !c.selectAll {
+	c := NewBareCtx(nil, nil)
+	c.Frame.Begin(time.Millisecond)
+	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_a, Mod: sdl.KMOD_LCTRL}})
+	if !c.Input.selectAll {
 		t.Fatal("Ctrl+A must arm select-all")
 	}
-	c.BeginFrame(time.Millisecond)
-	if !c.selectAll {
+	c.Frame.Begin(time.Millisecond)
+	if !c.Input.selectAll {
 		t.Fatal("select-all must persist across frames until consumed")
 	}
 }
@@ -192,20 +192,20 @@ func TestWordDeleteBoundary(t *testing.T) {
 // cut handler swallowed the chord before dispatch).
 func TestCtrlXFallsThroughToHotkey(t *testing.T) {
 	// A focused field → cut, never a hotkey.
-	c := &Ctx{}
-	c.BeginFrame(time.Millisecond)
-	c.focusID = ID("ic")
-	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
-	if !c.cutReq || c.hotkey != 0 {
-		t.Errorf("Ctrl+X with a focused field must cut (cutReq=%v hotkey=%d)", c.cutReq, c.hotkey)
+	c := NewBareCtx(nil, nil)
+	c.Frame.Begin(time.Millisecond)
+	c.Focus.focusID = ID("ic")
+	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
+	if !c.Input.cutReq || c.Input.hotkey != 0 {
+		t.Errorf("Ctrl+X with a focused field must cut (cutReq=%v hotkey=%d)", c.Input.cutReq, c.Input.hotkey)
 	}
 	// Nothing focused → a hotkey, not a (no-op) cut.
-	c = &Ctx{}
-	c.BeginFrame(time.Millisecond)
-	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
-	if c.cutReq || c.hotkey != sdl.K_x {
+	c = NewBareCtx(nil, nil)
+	c.Frame.Begin(time.Millisecond)
+	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
+	if c.Input.cutReq || c.Input.hotkey != sdl.K_x {
 		t.Errorf("Ctrl+X with nothing focused must dispatch as a hotkey (cutReq=%v hotkey=%d, want %d)",
-			c.cutReq, c.hotkey, sdl.K_x)
+			c.Input.cutReq, c.Input.hotkey, sdl.K_x)
 	}
 }
 
@@ -243,14 +243,14 @@ func TestShelfPacker(t *testing.T) {
 
 // TestWrapTextCaps pins the lobby description wrapper: nil for blank
 // input, the line cap holds, and the capped line gains an ellipsis.
-// (Headless: TextWidth returns 0 without a font, so everything fits one
+// (Headless: Text.Width returns 0 without a font, so everything fits one
 // line unless the cap forces splits — we exercise the cap path.)
 func TestWrapTextCaps(t *testing.T) {
-	c := &Ctx{widthCache: map[string]int32{}}
-	if got := c.WrapText("   ", 100, 4); got != nil {
+	c := NewBareCtx(nil, nil)
+	if got := c.Text.Wrap("   ", 100, 4); got != nil {
 		t.Fatalf("blank input → %v, want nil", got)
 	}
-	if got := c.WrapText("one two three", 100, 4); len(got) != 1 {
+	if got := c.Text.Wrap("one two three", 100, 4); len(got) != 1 {
 		t.Fatalf("zero-width font must yield one line, got %v", got)
 	}
 }

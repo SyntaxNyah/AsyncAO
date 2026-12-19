@@ -131,14 +131,14 @@ func TestClickOnRestyleDoesNotReachTheExtrasBoxUnderIt(t *testing.T) {
 
 // driveHeldMouse runs one real frame with the button held or not.
 func driveHeldMouse(a *App, x, y int32, down bool) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, x, y)
 	switch {
-	case down && !a.ctx.MouseDown():
+	case down && !a.ctx.Input.MouseDown():
 		press(a.ctx)
-	case !down && a.ctx.MouseDown():
+	case !down && a.ctx.Input.MouseDown():
 		release(a.ctx)
-		a.ctx.TakeClick()
+		a.ctx.Input.TakeClick()
 	}
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }

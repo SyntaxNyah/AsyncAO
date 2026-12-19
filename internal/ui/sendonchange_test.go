@@ -12,7 +12,7 @@ import (
 )
 
 // newRoomForTest builds a real Courtroom over a local-mode Manager (mirrors the
-// courtroom package's rig) so HandleEvent can populate the per-speaker style memory.
+// courtroom package's rig) so Input.HandleEvent can populate the per-speaker style memory.
 // testing.TB so benchmarks can stage a room too — see newCaptureHarness.
 func newRoomForTest(t testing.TB) *courtroom.Courtroom {
 	t.Helper()

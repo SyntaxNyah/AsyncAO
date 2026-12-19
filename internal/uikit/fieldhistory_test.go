@@ -55,23 +55,23 @@ func TestFieldHistoryCoalesceAndCap(t *testing.T) {
 // fresh-session wipe (multi-tab isolation: another session's draft must never
 // resurface through a shared field id).
 func TestFieldHistoriesBoundedAndIsolated(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	for i := 0; i < fieldHistFieldsCap+4; i++ {
 		id := ID(string(rune('a' + i)))
-		c.fieldTrack(id, "seed")
+		c.Fields.fieldTrack(id, "seed")
 	}
-	if n := len(c.fieldHists); n != fieldHistFieldsCap {
+	if n := len(c.Fields.fieldHists); n != fieldHistFieldsCap {
 		t.Fatalf("field histories = %d, want capped at %d", n, fieldHistFieldsCap)
 	}
 
-	c.fieldTrack(ID("ic"), "tab A draft")
-	c.ClearFieldHistoryScope("") // the fresh session hook, for the scope these fields were tracked under
-	if len(c.fieldHists) != 0 {
+	c.Fields.fieldTrack(ID("ic"), "tab A draft")
+	c.Fields.ClearHistoryScope("") // the fresh session hook, for the scope these fields were tracked under
+	if len(c.Fields.fieldHists) != 0 {
 		t.Fatal("ClearFieldHistoryScope must wipe every history of its scope")
 	}
 	// A fresh track after the wipe starts clean: the other tab's value is not
 	// an "external change" to undo into.
-	if h := c.fieldTrack(ID("ic"), "tab B draft"); len(h.undo) != 0 {
+	if h := c.Fields.fieldTrack(ID("ic"), "tab B draft"); len(h.undo) != 0 {
 		t.Fatal("a post-wipe track must not record the previous tab's value")
 	}
 }

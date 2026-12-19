@@ -19,7 +19,7 @@ package ui
 //     pad (8) short of the panel edge, so the grip's top-left 8x8 quadrant is
 //     inside the stage. floatWinResize consumed the press through the shared
 //     `pressed` flag, but the ghost editor armed its own drag off raw
-//     c.mouseDown — so resizing the Pairing window silently rewrote the pair
+//     c.Input.mouseDown — so resizing the Pairing window silently rewrote the pair
 //     offsets to wherever the corner had been dragged.
 
 import (
@@ -45,7 +45,7 @@ func containedIn(inner, outer sdl.Rect) bool {
 //     required rather than tidy. Cropping the GEOMETRY instead is refused
 //     deliberately — the preview would then lie about what the real viewport is
 //     going to show, which is the one job this box has.
-//  2. THE CLIP HOLDS. Driven through PushClip itself, not a copy of its arithmetic
+//  2. THE CLIP HOLDS. Driven through Draw.PushClip itself, not a copy of its arithmetic
 //     written here: a nested clip may only ever narrow the region in force, and a
 //     disjoint result is ClipNowhere.
 //     Replace that rule with a plain "the inner rect wins" and this reddens.
@@ -70,7 +70,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 	offsets := []int{-100, -53, 0, 4, 53, 100}
 
 	escaped := 0
-	clips := &uikit.Ctx{}
+	clips := uikit.NewBareCtx(nil, nil)
 	for _, pv := range stages {
 		for _, sp := range sprites {
 			for _, ox := range offsets {
@@ -79,10 +79,10 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 					if !containedIn(dst, pv) {
 						escaped++
 					}
-					outer := clips.PushClip(pv)
-					clips.PushClip(dst)
-					painted := *clips.ClipRect()
-					clips.PopClip(outer)
+					outer := clips.Draw.PushClip(pv)
+					clips.Draw.PushClip(dst)
+					painted := *clips.Draw.ClipRect()
+					clips.Draw.PopClip(outer)
 					if painted == uikit.ClipNowhere {
 						continue // slid entirely off the stage (±100% does exactly that): nothing lands, which is correct
 					}

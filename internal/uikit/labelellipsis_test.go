@@ -1,10 +1,10 @@
 package uikit
 
-// The truncation MARKER (labelellipsis.go) and the arithmetic it feeds
-// (truncateChopFor / TruncateLabelToMarker, ui.go).
+// The truncation MARKER (text_ellipsis.go) and the arithmetic it feeds
+// (truncateChopFor / TruncateLabelToMarker, text_measure.go).
 //
 // Both shipped untested. truncateChopFor's own doc comment named a test that was
-// never written, and the marker ladder shipped INERT: it asked Ctx.setCovers, which
+// never written, and the marker ladder shipped INERT: it asked Ctx.Fonts.setCovers, which
 // answers for the whole font CHAIN, and buildSet appends the embedded goregular face
 // to every chain as the last resort — goregular has U+2026, so the answer was always
 // "yes" and the fallback rungs were unreachable. These pin both halves.
@@ -123,49 +123,49 @@ func TestEllipsisForAsksTheDrawingFace(t *testing.T) {
 	// No face and a face in no built set (the chrome-only and headless paths) keep
 	// AO2's marker: refusing to guess is what leaves every existing truncation
 	// byte-identical.
-	if got := c.EllipsisFor(nil); got != TruncateEllipsis {
+	if got := c.Text.EllipsisFor(nil); got != TruncateEllipsis {
 		t.Errorf("nil face = %q, want %q", got, TruncateEllipsis)
 	}
-	if c.setOf(c.font) == nil { // the chrome face belongs to no scaled set
-		if got := c.EllipsisFor(c.font); got != TruncateEllipsis {
+	if c.Fonts.setOf(c.Fonts.font) == nil { // the chrome face belongs to no scaled set
+		if got := c.Text.EllipsisFor(c.Fonts.font); got != TruncateEllipsis {
 			t.Errorf("an unresolvable face = %q, want %q", got, TruncateEllipsis)
 		}
 	}
 
 	// A face out of a real scaled set: the embedded text face, which has U+2026.
-	if primary := c.LogFontFor(DefaultScalePct, "probe"); primary != nil && c.setOf(primary) != nil {
-		if got := c.EllipsisFor(primary); got != TruncateEllipsis {
+	if primary := c.Fonts.LogFor(DefaultScalePct, "probe"); primary != nil && c.Fonts.setOf(primary) != nil {
+		if got := c.Text.EllipsisFor(primary); got != TruncateEllipsis {
 			t.Errorf("the embedded text face = %q, want AO2's %q", got, TruncateEllipsis)
 		}
-		if c.faceCover(primary) == nil {
+		if c.Fonts.faceCover(primary) == nil {
 			t.Error("a face out of a built set must resolve its own cover")
 		}
 	}
 
 	// The theme-declared face, installed through the production path.
-	c.SetThemeFaces([][]byte{twemojiFace(t)})
-	defer c.SetThemeFaces(nil)
-	face := c.ThemeFont(ElemMusicName, 0, DefaultScalePct)
+	c.Fonts.SetThemeFaces([][]byte{twemojiFace(t)})
+	defer c.Fonts.SetThemeFaces(nil)
+	face := c.Fonts.Theme(ElemMusicName, 0, DefaultScalePct)
 	if face == nil {
 		t.Skip("the theme face did not open in this environment")
 	}
-	set := c.setOf(face)
+	set := c.Fonts.setOf(face)
 	if set == nil {
 		t.Skip("the theme face is not in a built set here")
 	}
 	// The premise, asserted rather than assumed: the CHAIN covers the ellipsis (the
 	// embedded last resort does) while the drawing FACE does not.
-	if !c.setCovers(set, ellipsisRune) {
+	if !c.Fonts.setCovers(set, ellipsisRune) {
 		t.Fatal("the theme set does not cover U+2026 — the fixture no longer reproduces the chain-vs-face split this gate exists for")
 	}
-	if cov := c.faceCover(face); cov == nil || coverHasRune(cov, &c.sfntBuf, ellipsisRune) {
+	if cov := c.Fonts.faceCover(face); cov == nil || coverHasRune(cov, &c.Fonts.sfntBuf, ellipsisRune) {
 		t.Fatal("the theme FACE covers U+2026 — pick a face that does not, or this proves nothing")
 	}
-	if got := c.EllipsisFor(face); got != "" {
+	if got := c.Text.EllipsisFor(face); got != "" {
 		t.Errorf("a face with neither U+2026 nor '.' returned %q, want the empty marker — the probe is answering for the chain again", got)
 	}
 	// End to end: the shortened label carries no marker the face cannot draw.
-	if shown := c.FitLabelToFont(face, "[Cat] Also Sprach Zarathustra", 40, false); strings.ContainsRune(shown, ellipsisRune) {
+	if shown := c.Text.FitLabelToFont(face, "[Cat] Also Sprach Zarathustra", 40, false); strings.ContainsRune(shown, ellipsisRune) {
 		t.Errorf("fitLabelToFont appended U+2026 in a face that has no glyph for it: %q", shown)
 	}
 }

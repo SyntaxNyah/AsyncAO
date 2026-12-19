@@ -40,7 +40,7 @@ func TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess(t *testing.T) {
 	a, cleanup := stageSettledCourtroom(t)
 	defer cleanup()
 	c := a.ctx
-	c.SetThemeFaces([][]byte{openDyslexicOTF})
+	c.Fonts.SetThemeFaces([][]byte{openDyslexicOTF})
 	a.themeFonts.e[uikit.ElemICChatlog] = themeElemFont{face: 1, pct: themeFontPct(11)}
 	a.themeFaceNames = []string{"OpenDyslexic-Regular.otf"}
 

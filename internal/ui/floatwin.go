@@ -86,7 +86,7 @@ func (fw *floatWin) snapToEdges() {
 // floatWinDrag moves a window by its handle; pressed is zeroed when grabbed, so one press moves one window.
 func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
@@ -97,7 +97,7 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 		fw.dragging = true
 		fw.grabDX, fw.grabDY = mx-handle.X, my-handle.Y
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		if fw.dragging && fw.lastWinW > 0 && fw.lastWinH > 0 {
 			// On release, cascade off a sibling it was dropped nearly on top of; fw.dragging is still true, so the
 			// search skips this window.
@@ -121,14 +121,14 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 // default".
 func (a *App) floatWinResize(fw *floatWin, grip, r sdl.Rect, minW, minH int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
 		fw.resizing = true
 		fw.x, fw.y, fw.placed = r.X, r.Y, true // pin the corner so resizing doesn't re-center
 		fw.grabDX, fw.grabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		fw.resizing = false
 	}
 	if fw.resizing {

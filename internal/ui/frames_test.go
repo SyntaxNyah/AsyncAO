@@ -232,12 +232,12 @@ func TestTheCaretDrawsAtItsBlink(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	drawn(a)
 	const shown = 300 * time.Millisecond
-	a.ctx.Focus(uikit.ID("field"))
-	a.ctx.BeginFrame(shown)
+	a.ctx.Focus.Set(uikit.ID("field"))
+	a.ctx.Frame.Begin(shown)
 	a.drawnCaretOn = true
-	flip, _ := a.ctx.NextCaretFlip()
+	flip, _ := a.ctx.Focus.NextCaretFlip()
 	expectFrame(t, a, true, flip, reasonCaret)
-	a.ctx.BeginFrame(flip) // the caret blinks off
+	a.ctx.Frame.Begin(flip) // the caret blinks off
 	if !isDue(a, true) {
 		t.Error("a blink that is not on screen yet waits")
 	}
@@ -253,12 +253,12 @@ func TestPendingDropdownPickAsksForAFrame(t *testing.T) {
 	drawn(a)
 	rect := sdl.Rect{W: pickRectW, H: pickRectH}
 	options := []string{"zero", "one"}
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
-	a.ctx.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.W / 2, Y: rect.H / 2})
-	a.ctx.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: pickWheelDown})
-	a.ctx.Dropdown(uikit.ID("frame-pick"), rect, options, 0)
-	if _, ok := a.ctx.NextPickDue(); !ok {
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
+	a.ctx.Input.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.W / 2, Y: rect.H / 2})
+	a.ctx.Input.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: pickWheelDown})
+	a.ctx.Dropdowns.Show(uikit.ID("frame-pick"), rect, options, 0)
+	if _, ok := a.ctx.Dropdowns.NextPickDue(); !ok {
 		t.Fatal("the wheel did not leave a pending pick")
 	}
 	a.RequestFrames(time.Now(), true)

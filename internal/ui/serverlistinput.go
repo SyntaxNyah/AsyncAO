@@ -110,29 +110,29 @@ func (a *App) nextServerListDue(now time.Time) (time.Duration, bool) {
 // serverListIsCovered reports whether a question or a menu above the list has the keyboard.
 func (a *App) serverListIsCovered() bool {
 	c := a.ctx
-	return c.ModalOpen() || c.PopoverOpen() || a.serverNoticeDlg.open || a.showQuitConfirm ||
+	return c.Layers.ModalOpen() || c.Layers.PopoverOpen() || a.serverNoticeDlg.open || a.showQuitConfirm ||
 		a.pendingCloseTab != nil || a.tabRename != nil || a.showReset || a.paletteOpen
 }
 
 // handleServerKeys: arrows move the mark, Enter joins, and typing searches.
 func (a *App) handleServerKeys() {
 	c, list := a.ctx, &a.lobby
-	if a.serverListIsCovered() || (c.Focused() != uikit.NoWidget && c.Focused() != serverSearchID) {
+	if a.serverListIsCovered() || (c.Focus.ID() != uikit.NoWidget && c.Focus.ID() != serverSearchID) {
 		return
 	}
-	if c.Focused() == uikit.NoWidget && strings.TrimSpace(c.Typed()) != "" && !list.drag.isOn {
-		c.Focus(serverSearchID)
-		a.setSearch(list.search + c.Typed())
-		c.TakeTyped()
+	if c.Focus.ID() == uikit.NoWidget && strings.TrimSpace(c.Input.Typed()) != "" && !list.drag.isOn {
+		c.Focus.Set(serverSearchID)
+		a.setSearch(list.search + c.Input.Typed())
+		c.Input.TakeTyped()
 	}
-	if c.Enter() {
-		c.TakeEnter()
+	if c.Input.Enter() {
+		c.Input.TakeEnter()
 		if row := list.row(list.sel); row != nil {
 			list.press(serverJoin, &row.entry)
 		}
 	}
 	steps := 0
-	switch c.Key() {
+	switch c.Input.Key() {
 	case sdl.K_DOWN:
 		steps = 1
 	case sdl.K_UP:
@@ -142,17 +142,17 @@ func (a *App) handleServerKeys() {
 	case sdl.K_PAGEUP:
 		steps = -serverPageRows
 	case sdl.K_RIGHT, sdl.K_LEFT:
-		if c.Focused() == uikit.NoWidget {
-			list.isOpen, list.wantShow = c.Key() == sdl.K_RIGHT && list.sel != "", true
-			c.TakeKey()
+		if c.Focus.ID() == uikit.NoWidget {
+			list.isOpen, list.wantShow = c.Input.Key() == sdl.K_RIGHT && list.sel != "", true
+			c.Input.TakeKey()
 		}
 		return
 	default:
 		return
 	}
-	c.TakeKey()
+	c.Input.TakeKey()
 	list.wantShow = true
-	if c.Alt() {
+	if c.Input.Alt() {
 		a.moveMarkedServer(steps)
 		return
 	}
@@ -214,7 +214,7 @@ func moveString(list []string, from, to int) {
 func (a *App) dragServers(view sdl.Rect, top int32) {
 	c, list := a.ctx, &a.lobby
 	drag := &list.drag
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		if drag.isOn {
 			a.saveServerOrder(drag.order)
 			a.endServerDrag()
@@ -222,10 +222,10 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 		drag.pressed = ""
 		return
 	}
-	if c.Pressed() && c.HasCapture(uikit.NoWidget) && c.Hovering(view) {
+	if c.Input.Pressed() && c.Input.HasCapture(uikit.NoWidget) && c.Input.Hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
-			_, my := c.Mouse()
+			_, my := c.Input.Mouse()
 			if list.canDrag(row) && list.editURL != row.entry.SavedAs && row.holds(my-top) && a.isServerGrip(row, view, top) {
 				drag.pressed, drag.fromY = row.id, my
 			}
@@ -234,7 +234,7 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 	if drag.pressed == "" {
 		return
 	}
-	_, my := c.Mouse()
+	_, my := c.Input.Mouse()
 	if !drag.isOn {
 		if moved := my - drag.fromY; moved < serverDragSlop && moved > -serverDragSlop {
 			return
@@ -275,7 +275,7 @@ func (r *serverRow) holds(y int32) bool { return y >= r.y && y < r.y+r.h }
 
 // endServerDrag ends a drag. Letting go of the mouse is no click then.
 func (a *App) endServerDrag() {
-	a.ctx.ForgetPress()
+	a.ctx.Input.ForgetPress()
 	a.lobby.drag = serverDrag{moves: a.lobby.drag.moves + 1}
 }
 
@@ -287,7 +287,7 @@ func (a *App) closeServerPart() bool {
 		a.endServerDrag()
 	case list.editURL != "":
 		list.editURL = ""
-		c.Blur()
+		c.Focus.Blur()
 	case a.dial != nil:
 		a.cancelDial()
 		a.sayServers("Stopped connecting.")
@@ -295,11 +295,11 @@ func (a *App) closeServerPart() bool {
 		list.isOpen = false
 	case list.search != "":
 		a.setSearch("")
-		c.Blur()
+		c.Focus.Blur()
 	case list.isByAddress:
 		a.closeAddressForm()
-	case c.Focused() != uikit.NoWidget:
-		c.Blur()
+	case c.Focus.ID() != uikit.NoWidget:
+		c.Focus.Blur()
 	case a.connErr != "" || list.badField != uikit.NoWidget:
 		a.connErr, list.badField = "", uikit.NoWidget
 	default:
@@ -351,7 +351,7 @@ func (a *App) doServerPress() {
 	case serverEdit:
 		list.editURL, list.editName, list.editAddress = e.SavedAs, e.Name, serverAddress(e)
 		list.isEditSecure, list.isOpen = e.Security() == network.SecurityWSS, false
-		a.ctx.FocusField(serverEditNameID)
+		a.ctx.Focus.Request(serverEditNameID)
 	case serverEditSave:
 		a.saveServerEdit(e)
 	case serverEditCancel:
@@ -379,7 +379,7 @@ func (a *App) doServerPress() {
 		list.showOld = !list.showOld
 	case serverClearSearch:
 		a.setSearch("")
-		a.ctx.FocusField(serverSearchID)
+		a.ctx.Focus.Request(serverSearchID)
 	case serverReload:
 		list.isReload = true
 		a.RefreshServers()
@@ -471,15 +471,15 @@ func (a *App) openAddressForm() {
 	list := &a.lobby
 	list.mark("")
 	list.isByAddress, list.editURL = true, ""
-	a.ctx.FocusField(serverAddressID)
+	a.ctx.Focus.Request(serverAddressID)
 }
 
 func (a *App) closeAddressForm() {
 	list := &a.lobby
 	list.isByAddress, list.address, list.addressName, list.isAddressSecure, list.addressURL = false, "", "", false, ""
 	list.badField = uikit.NoWidget
-	if id := a.ctx.Focused(); id == serverAddressID || id == serverAddressNameID {
-		a.ctx.Blur()
+	if id := a.ctx.Focus.ID(); id == serverAddressID || id == serverAddressNameID {
+		a.ctx.Focus.Blur()
 	}
 }
 
@@ -488,7 +488,7 @@ func (a *App) typedAddress(id uikit.WidgetID, text string, isSecure bool) (strin
 	url, err := network.ParseDirectAddress(text, isSecure)
 	if err != nil {
 		a.lobby.badField = id
-		a.ctx.FocusField(id)
+		a.ctx.Focus.Request(id)
 		return "", false
 	}
 	a.lobby.badField = uikit.NoWidget

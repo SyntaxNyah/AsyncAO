@@ -11,32 +11,32 @@ import (
 )
 
 // TestThemeFaceRowPitchReadsTheInstalledFace holds the index contract: the Qt
-// pitch table is filled in SetThemeFaces's own loop, index-aligned with the cover
+// pitch table is filled in Fonts.SetThemeFaces's own loop, index-aligned with the cover
 // table, so slot N's pitch always belongs to slot N's bytes.
 //
 // OpenDyslexic is the bundled face internal/theme's own gate measured against Qt
 // 6.5.3: 43 px at a 24 px em, 73 at 40.
 func TestThemeFaceRowPitchReadsTheInstalledFace(t *testing.T) {
-	c := &uikit.Ctx{} // no renderer and no face: the theme-face install is pure parsing
-	c.SetThemeFaces([][]byte{openDyslexicOTF})
-	if got, want := c.ThemeFaceRowPitch(0, 24), int32(43); got != want {
+	c := uikit.NewBareCtx(nil, nil) // no renderer and no face: the theme-face install is pure parsing
+	c.Fonts.SetThemeFaces([][]byte{openDyslexicOTF})
+	if got, want := c.Fonts.ThemeFaceRowPitch(0, 24), int32(43); got != want {
 		t.Errorf("slot 0 @24px = %d, want %d", got, want)
 	}
-	if got, want := c.ThemeFaceRowPitch(0, 40), int32(73); got != want {
+	if got, want := c.Fonts.ThemeFaceRowPitch(0, 40), int32(73); got != want {
 		t.Errorf("slot 0 @40px = %d, want %d", got, want)
 	}
 	// The undressed element's slot index and any out-of-range one answer "no
 	// opinion" rather than panicking — faceIdx() returns -1 for an element the
 	// theme never dressed, and that value reaches here on every unthemed frame.
 	for _, bad := range []int{-1, 1, 99} {
-		if got := c.ThemeFaceRowPitch(bad, 24); got != 0 {
+		if got := c.Fonts.ThemeFaceRowPitch(bad, 24); got != 0 {
 			t.Errorf("slot %d = %d, want 0", bad, got)
 		}
 	}
 	// Clearing the theme has to clear the pitches with the bytes, or the next
 	// theme's elements inherit the previous theme's leading.
-	c.SetThemeFaces(nil)
-	if got := c.ThemeFaceRowPitch(0, 24); got != 0 {
+	c.Fonts.SetThemeFaces(nil)
+	if got := c.Fonts.ThemeFaceRowPitch(0, 24); got != 0 {
 		t.Errorf("after SetThemeFaces(nil), slot 0 = %d, want 0", got)
 	}
 }
@@ -45,8 +45,8 @@ func TestThemeFaceRowPitchReadsTheInstalledFace(t *testing.T) {
 // ELEMENT's face binding, not merely the presence of a theme font: a theme that
 // dresses only its showname must not space the message for the showname's face.
 func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
-	c := &uikit.Ctx{} // no renderer and no face: the theme-face install is pure parsing
-	c.SetThemeFaces([][]byte{openDyslexicOTF})
+	c := uikit.NewBareCtx(nil, nil) // no renderer and no face: the theme-face install is pure parsing
+	c.Fonts.SetThemeFaces([][]byte{openDyslexicOTF})
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
 	if got := a.themeRowPitchLogical(uikit.ElemMessage, uikit.DefaultScalePct); got != 0 {
 		t.Errorf("an undressed message element = %d, want 0", got)
@@ -57,7 +57,7 @@ func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
 		t.Errorf("dressing the SHOWNAME moved the message pitch to %d", got)
 	}
 	a.themeFonts.e[uikit.ElemMessage].face = 1
-	want := c.ThemeFaceRowPitch(0, faceEmPx(uikit.DefaultScalePct, uikit.DefaultScalePct))
+	want := c.Fonts.ThemeFaceRowPitch(0, faceEmPx(uikit.DefaultScalePct, uikit.DefaultScalePct))
 	if got := a.themeRowPitchLogical(uikit.ElemMessage, uikit.DefaultScalePct); got != want {
 		t.Errorf("a dressed message element = %d, want %d", got, want)
 	}
@@ -71,15 +71,15 @@ func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
 // device em or a 150% UI scale would space device-sized glyphs by logical-sized
 // rows — which is precisely the shape of the defect this whole mechanism fixes.
 func TestThemeRowPitchDeviceFollowsTheDeviceScale(t *testing.T) {
-	c := &uikit.Ctx{} // no renderer and no face: the theme-face install is pure parsing
-	c.SetThemeFaces([][]byte{openDyslexicOTF})
+	c := uikit.NewBareCtx(nil, nil) // no renderer and no face: the theme-face install is pure parsing
+	c.Fonts.SetThemeFaces([][]byte{openDyslexicOTF})
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
 	a.themeFonts.e[uikit.ElemMessage].face = 1
 
-	c.SetTextDevScale(uikit.DefaultScalePct)
+	c.Scale.SetTextDev(uikit.DefaultScalePct)
 	at100 := a.themeRowPitchDevice(uikit.ElemMessage, uikit.DefaultScalePct)
 	const doubled = 200
-	c.SetTextDevScale(doubled)
+	c.Scale.SetTextDev(doubled)
 	at200 := a.themeRowPitchDevice(uikit.ElemMessage, uikit.DefaultScalePct)
 	if at100 <= 0 || at200 <= 0 {
 		t.Fatalf("both device pitches must be positive, got %d and %d", at100, at200)
@@ -93,7 +93,7 @@ func TestThemeRowPitchDeviceFollowsTheDeviceScale(t *testing.T) {
 		t.Fatal("fixture produced no logical pitch")
 	}
 	logical200 := a.themeRowPitchLogical(uikit.ElemMessage, uikit.DefaultScalePct)
-	c.SetTextDevScale(uikit.DefaultScalePct)
+	c.Scale.SetTextDev(uikit.DefaultScalePct)
 	if logical100 := a.themeRowPitchLogical(uikit.ElemMessage, uikit.DefaultScalePct); logical100 != logical200 {
 		t.Errorf("the logical pitch moved with the device scale: %d vs %d", logical100, logical200)
 	}
@@ -131,22 +131,22 @@ func TestFaceEmPxMatchesCanonFontPct(t *testing.T) {
 func TestMessageRowPitchNeverTightensTheFaceMetric(t *testing.T) {
 	c := drawnCtx(t, nil)
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
-	face := render.FontLineSpacing(c.Font())
+	face := render.FontLineSpacing(c.Fonts.Base())
 	if face <= 0 {
 		t.Skip("the embedded face reported no line spacing")
 	}
-	if got := a.messageRowPitchLogical(uikit.DefaultScalePct, c.Font()); got != face {
+	if got := a.messageRowPitchLogical(uikit.DefaultScalePct, c.Fonts.Base()); got != face {
 		t.Errorf("with no theme face the pitch must be the face's own %d, got %d", face, got)
 	}
 	// Install a face whose Qt pitch is far larger than the chrome face's metric
 	// and bind it to the message: the answer must move to the larger number.
-	c.SetThemeFaces([][]byte{openDyslexicOTF})
+	c.Fonts.SetThemeFaces([][]byte{openDyslexicOTF})
 	a.themeFonts.e[uikit.ElemMessage].face = 1
 	qt := a.themeRowPitchLogical(uikit.ElemMessage, uikit.DefaultScalePct)
 	if qt <= face {
 		t.Skipf("fixture pitch %d does not exceed the face metric %d", qt, face)
 	}
-	if got := a.messageRowPitchLogical(uikit.DefaultScalePct, c.Font()); got != qt {
+	if got := a.messageRowPitchLogical(uikit.DefaultScalePct, c.Fonts.Base()); got != qt {
 		t.Errorf("pitch = %d, want the larger Qt figure %d", got, qt)
 	}
 }

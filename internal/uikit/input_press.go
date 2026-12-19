@@ -1,28 +1,28 @@
 package uikit
 
-import "github.com/SyntaxNyah/AsyncAO/internal/sdl"
-
-// A click is a press and a release on the same widget. The first widget this pass asks about a new press, and that
-// covers the press point, takes the pointer until the button goes up: no other widget hovers or clicks meanwhile.
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+)
 
 // WidgetID names a widget across frames, so the press it took can be matched with its release.
 type WidgetID uint64
 
-const (
-	// NoWidget is no widget: nothing holds the pointer or the keyboard.
-	NoWidget WidgetID = 0
-	// pressOnNothing holds the pointer for a press no widget took, so none hovers or clicks until the release.
-	pressOnNothing = ^NoWidget
-)
+// NoWidget is no widget: nothing holds the pointer or the keyboard.
+const NoWidget WidgetID = 0
+
+// pressOnNothing holds the pointer for a press no widget took, so none hovers or clicks until the release.
+const pressOnNothing = ^NoWidget
 
 // FNV-1a, 64-bit.
-const (
-	idOffsetBasis WidgetID = 14695981039346656037
-	idPrime       WidgetID = 1099511628211
-	idIntBytes             = 8
-	byteBits               = 8
-	byteMask      WidgetID = 0xff
-)
+const idOffsetBasis WidgetID = 14695981039346656037
+
+const idPrime WidgetID = 1099511628211
+
+const idIntBytes = 8
+
+const byteBits = 8
+
+const byteMask WidgetID = 0xff
 
 // ID is the WidgetID for a name.
 func ID(name string) WidgetID { return idOffsetBasis.With(name) }
@@ -63,86 +63,86 @@ type PressResult struct {
 	Clicked bool
 }
 
-// Pressable is a widget that can be clicked, with rect r this frame.
-func (c *Ctx) Pressable(id WidgetID, r sdl.Rect, opts PressOpts) PressResult {
-	took := c.takePress(id, r)
-	own := c.capture == id
-	hover := c.Hovering(r) && (own || c.capture == NoWidget)
-	res := PressResult{Hover: hover, Pressed: own && c.MouseDown()}
+// Input.Pressable is a widget that can be clicked, with rect r this frame.
+func (in *Input) Pressable(id WidgetID, r sdl.Rect, opts PressOpts) PressResult {
+	took := in.takePress(id, r)
+	own := in.capture == id
+	hover := in.Hovering(r) && (own || in.capture == NoWidget)
+	res := PressResult{Hover: hover, Pressed: own && in.MouseDown()}
 	switch {
 	case opts.OnPress:
 		res.Clicked = took
-	case own && c.clickPending():
+	case own && in.clickPending():
 		// The owner consumes its release even outside its rect. No widget underneath a drag may see that release.
 		res.Clicked = hover
-		c.clicked = false
+		in.clicked = false
 	}
 	if res.Clicked {
 		// A press that clicked is used up: what the click opens this frame must not close on it.
-		c.pressFresh = false
+		in.pressFresh = false
 	}
 	return res
 }
 
 // clickPending reports an unconsumed left click visible to the current layer.
-func (c *Ctx) clickPending() bool { return c.clicked && !c.pointerBelowModal() }
+func (in *Input) clickPending() bool { return in.clicked && !in.layers.pointerBelowModal() }
 
 // takePress gives a new press to id when it is the first widget asked that covers the press point.
-func (c *Ctx) takePress(id WidgetID, r sdl.Rect) bool {
-	if id == NoWidget || !c.Pressed() || c.capture != NoWidget || !c.hitAt(c.downX, c.downY, r) {
+func (in *Input) takePress(id WidgetID, r sdl.Rect) bool {
+	if id == NoWidget || !in.Pressed() || in.capture != NoWidget || !in.hitAt(in.downX, in.downY, r) {
 		return false
 	}
-	c.capture = id
+	in.capture = id
 	return true
 }
 
 // Capture gives the pointer to id until the button goes up, whichever widget took the press.
-func (c *Ctx) Capture(id WidgetID) { c.capture = id }
+func (in *Input) Capture(id WidgetID) { in.capture = id }
 
-// HasCapture reports that id holds the pointer.
-func (c *Ctx) HasCapture(id WidgetID) bool { return c.capture == id }
+// Input.HasCapture reports that id holds the pointer.
+func (in *Input) HasCapture(id WidgetID) bool { return in.capture == id }
 
-// TakePressOutside reports a new press outside r, so a menu closes on it. A press no widget holds is taken, so its
+// Input.TakePressOutside reports a new press outside r, so a menu closes on it. A press no widget holds is taken, so its
 // release clicks nothing; a widget that already took it keeps it.
-func (c *Ctx) TakePressOutside(r sdl.Rect) bool {
-	if !c.Pressed() || PointIn(c.downX, c.downY, r) {
+func (in *Input) TakePressOutside(r sdl.Rect) bool {
+	if !in.Pressed() || PointIn(in.downX, in.downY, r) {
 		return false
 	}
-	if c.capture == NoWidget {
-		c.capture = pressOnNothing
+	if in.capture == NoWidget {
+		in.capture = pressOnNothing
 	}
 	return true
 }
 
-// hitAt is Hovering for any point: it honors clip and layer blocks.
-func (c *Ctx) hitAt(x, y int32, r sdl.Rect) bool {
+// hitAt is Input.Hovering for any point: it honors clip and layer blocks.
+func (in *Input) hitAt(x, y int32, r sdl.Rect) bool {
 	// A clipped widget only exists inside its clip; without this a half-culled list row hit-tests below its panel.
-	if c.clipOn && !PointIn(x, y, c.clipRect) {
+	if in.draw.clipOn && !PointIn(x, y, in.draw.clipRect) {
 		return false
 	}
-	if !c.layerHit(x, y) {
+	if !in.layers.layerHit(x, y) {
 		return false
 	}
 	return PointIn(x, y, r)
 }
 
 // notePress starts a new press: no widget holds the pointer until a draw pass gives it one.
-func (c *Ctx) notePress() {
-	c.pressFresh = true
-	c.capture = NoWidget
+func (in *Input) notePress() {
+	in.pressFresh = true
+	in.capture = NoWidget
 }
 
 // settlePress runs at the start of a frame. A press a finished pass gave to no widget goes to nobody, and the pointer
 // is free again once the button is up.
-func (c *Ctx) settlePress() {
-	if c.drewSinceFrame {
-		if c.pressFresh && c.capture == NoWidget {
-			c.capture = pressOnNothing
+func (in *Input) settlePress() {
+	if in.drewSinceFrame {
+		if in.pressFresh && in.capture == NoWidget {
+			in.capture = pressOnNothing
 		}
-		c.pressFresh = false
+		in.pressFresh = false
 	}
-	c.drewSinceFrame = false
-	if !c.mouseDown && !c.pressFresh {
-		c.capture = NoWidget
+	in.drewSinceFrame = false
+	if !in.mouseDown && !in.pressFresh {
+		in.capture = NoWidget
 	}
 }

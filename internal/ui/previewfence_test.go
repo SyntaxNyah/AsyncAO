@@ -29,13 +29,13 @@ func previewLayerApp(t *testing.T) *App {
 func previewProbeDraw(a *App, row sdl.Rect, clicked *bool) func() {
 	return func() {
 		a.handlePreviewInput(uikit.ID("preview-layer-input"))
-		*clicked = a.ctx.Pressable(uikit.ID("preview-under-row"), row, uikit.PressOpts{}).Clicked
+		*clicked = a.ctx.Input.Pressable(uikit.ID("preview-under-row"), row, uikit.PressOpts{}).Clicked
 	}
 }
 
 func previewProbeClick(a *App, draw func(), x, y int32) {
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	draw()
 	clickOverFrames(a.ctx, x, y, draw)
 }
@@ -97,10 +97,10 @@ func TestPreviewWithoutBoxKeepsEarlierLayerBlocking(t *testing.T) {
 	probe := sdl.Rect{X: 100, Y: 10, W: floatProbeW, H: floatProbeH}
 	clicked := false
 	draw := func() {
-		a.ctx.PushLayer(uikit.LayerFloating, uikit.ID("preview-menu-layer"), menu)
-		a.ctx.PopLayer()
+		a.ctx.Layers.Push(uikit.LayerFloating, uikit.ID("preview-menu-layer"), menu)
+		a.ctx.Layers.Pop()
 		a.handlePreviewInput(uikit.ID("preview-layer-input"))
-		clicked = a.ctx.Pressable(uikit.ID("preview-menu-under"), probe, uikit.PressOpts{}).Clicked
+		clicked = a.ctx.Input.Pressable(uikit.ID("preview-menu-under"), probe, uikit.PressOpts{}).Clicked
 	}
 	previewProbeClick(a, draw, probe.X+1, probe.Y+1)
 	if clicked {
@@ -173,7 +173,7 @@ func TestPreviewSurvivesItsOwnDrag(t *testing.T) {
 	a.previewEntered = true
 	a.previewDrag = true
 	pointAt(a.ctx, -1, -1)
-	a.ctx.DisarmHoverPreview()
+	a.ctx.Tips.DisarmHoverPreview()
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
 		t.Fatal("a box being dragged closed under its own pointer capture")

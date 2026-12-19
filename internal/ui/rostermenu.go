@@ -107,20 +107,20 @@ func (a *App) rosterMenuFrame(w, h int32) {
 		return
 	}
 	c := a.ctx
-	if c.ModalOpen() {
+	if c.Layers.ModalOpen() {
 		s.rosterMenuOpen = false
 		return
 	}
 	panel := a.rosterMenuRect(w, h)
-	c.PushLayer(uikit.LayerPopover, rosterMenuInputID, panel)
-	defer c.PopLayer()
-	if c.TakePressOutside(panel) {
+	c.Layers.Push(uikit.LayerPopover, rosterMenuInputID, panel)
+	defer c.Layers.Pop()
+	if c.Input.TakePressOutside(panel) {
 		s.rosterMenuOpen = false
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
-	if c.RightClicked() && !c.Hovering(panel) {
+	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
 		s.rosterMenuOpen = false
-		c.TakeRightClick()
+		c.Input.TakeRightClick()
 	}
 }
 
@@ -129,7 +129,7 @@ func (a *App) rosterMenuRect(w, h int32) sdl.Rect {
 	c := a.ctx
 	mw := rosterMenuMinW
 	for _, it := range a.activeScreen().rosterMenuItems {
-		if lw := c.TextWidth(it.label) + 2*rosterMenuPadX; lw > mw {
+		if lw := c.Text.Width(it.label) + 2*rosterMenuPadX; lw > mw {
 			mw = lw
 		}
 	}
@@ -145,44 +145,44 @@ func (a *App) drawRosterMenu(w, h int32) {
 		return
 	}
 	c := a.ctx
-	if c.ModalOpen() {
+	if c.Layers.ModalOpen() {
 		return
 	}
 	panel := a.rosterMenuRect(w, h)
-	c.PushLayer(uikit.LayerPopover, rosterMenuInputID, panel)
-	defer c.PopLayer()
-	if c.EscFor(rosterMenuInputID) {
+	c.Layers.Push(uikit.LayerPopover, rosterMenuInputID, panel)
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(rosterMenuInputID) {
 		a.activeScreen().rosterMenuOpen = false
 		return
 	}
-	c.Fill(panel, uikit.ColBackground)
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(panel, uikit.ColBackground)
+	c.Draw.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4
 	for i := range a.activeScreen().rosterMenuItems {
 		it := &a.activeScreen().rosterMenuItems[i]
 		row := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: rosterMenuItemH - 2}
-		press := c.Pressable(rosterMenuInputID.With("row").At(i), row, uikit.PressOpts{})
+		press := c.Input.Pressable(rosterMenuInputID.With("row").At(i), row, uikit.PressOpts{})
 		if press.Hover {
-			c.Fill(row, uikit.ColPanelHi)
+			c.Draw.Fill(row, uikit.ColPanelHi)
 		}
 		if press.Clicked {
 			a.rosterMenuAct(it.kind)
 			a.activeScreen().rosterMenuOpen = false
-			c.TakeClick()
+			c.Input.TakeClick()
 			return
 		}
-		c.LabelClipped(row.X+rosterMenuPadX-2, row.Y+4, row.W-2*rosterMenuPadX+4, it.label, uikit.ColText)
+		c.Text.LabelClipped(row.X+rosterMenuPadX-2, row.Y+4, row.W-2*rosterMenuPadX+4, it.label, uikit.ColText)
 		y += rosterMenuItemH
 	}
-	c.Pressable(rosterMenuInputID.With("panel"), panel, uikit.PressOpts{})
+	c.Input.Pressable(rosterMenuInputID.With("panel"), panel, uikit.PressOpts{})
 	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.
-	if c.TakePressOutside(panel) {
+	if c.Input.TakePressOutside(panel) {
 		a.activeScreen().rosterMenuOpen = false
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
-	if c.RightClicked() && !c.Hovering(panel) {
+	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
 		a.activeScreen().rosterMenuOpen = false
-		c.TakeRightClick()
+		c.Input.TakeRightClick()
 	}
 }
 
@@ -201,7 +201,7 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 		a.activeScreen().msgSel = p.name
 		a.activeScreen().msgSelGroup = 0
 		a.activeScreen().msgGroupManage = false
-		a.ctx.FocusField(uikit.ID("msgcompose"))
+		a.ctx.Focus.Request(uikit.ID("msgcompose"))
 	case rosterActPair:
 		a.queueOOCLines([]string{"/pair " + p.uid}) // we have the UID — no popup needed
 		a.warnLine = clampLine("Sent /pair " + p.uid + " — " + display)

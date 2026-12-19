@@ -274,10 +274,10 @@ func (a *App) drawCharSelectBackdrop(w, h int32, lay *charSelectLayoutCache) {
 		a.drawScreenBackdrop(w, h, themeStemCharSelectBG)
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground) // the bars around the canvas
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground) // the bars around the canvas
 	page, ok := a.themePage(themeStemCharSelectBG)
 	if !ok {
 		return // theme ships no charselect art; the canvas is just empty room
 	}
-	c.DrawTexture(a.themeFrame(page), lay.area)
+	c.Draw.Texture(a.themeFrame(page), lay.area)
 }

@@ -36,10 +36,10 @@ func (a *App) pollShownameBind() {
 		return
 	}
 	c := a.ctx
-	if c.Key() == 0 {
+	if c.Input.Key() == 0 {
 		return
 	}
-	key := strings.ToLower(sdl.GetKeyName(c.Key()))
+	key := strings.ToLower(sdl.GetKeyName(c.Input.Key()))
 	a.d.Prefs.SetShownameKeyBind(key, a.shownameBindFor)
 	a.pushDebug(fmt.Sprintf("key %q now sets showname %q", key, a.shownameBindFor))
 	a.shownameBindFor = ""

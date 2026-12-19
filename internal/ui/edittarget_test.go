@@ -382,7 +382,7 @@ func TestThemedEditorResizesFromTheTopLeftHandle(t *testing.T) {
 	pointAt(ctx, pointerX(ctx)+dx, pointerY(ctx)+dy)
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
-	ctx.TakeClick()
+	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 
 	want := theme.Rect{X: 120, Y: 410, W: 180, H: 110}
@@ -416,7 +416,7 @@ func TestThemedResizeHandleReachesTheMagnet(t *testing.T) {
 	pointAt(ctx, pointerX(ctx)+1, pointerY(ctx))
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
-	ctx.TakeClick()
+	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 
 	// Flush with ic_chatlog's right edge, with the widget's own right edge unmoved.

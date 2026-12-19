@@ -208,7 +208,7 @@ func (a *App) chatboxSkinLadder(nameBox sdl.Rect, lay *themeLayoutCache, base *r
 		return nameBox, base
 	}
 	big, hasBig := a.themePage(chatboxRungBig.texStem())
-	rung, w := shownameLadder(nameBox.W, a.ctx.LabelEmojiWidth(primary, emoji, text, col), extra, hasMed, hasBig)
+	rung, w := shownameLadder(nameBox.W, a.ctx.Text.LabelEmojiWidth(primary, emoji, text, col), extra, hasMed, hasBig)
 	nameBox.W = w
 	switch rung {
 	case chatboxRungMed:
@@ -251,7 +251,7 @@ func foldCanvasFontPct(pct, canvasPct, devPct int) int {
 
 // canonFontPct snaps a scale to the smallest percent opening the same face size. A fontSet rebuild purges every label
 // texture and the text atlas, and the percent now moves with the window, so a drag-resize would rebuild every frame;
-// this collapses it to one rebuild per distinct size. devPct is Ctx.textDevPct: buildSet folds it into the size too,
+// this collapses it to one rebuild per distinct size. devPct is Ctx.Scale.textDevPct: buildSet folds it into the size too,
 // so the snap uses device size, or a high-DPI face lands a pixel under ideal.
 func canonFontPct(pct, devPct int) int {
 	if devPct <= 0 {
@@ -269,12 +269,12 @@ func canonFontPct(pct, devPct int) int {
 
 // themedChatPct is element el's draw scale in a themed chatbox: theme point size, user zoom, then canvas scale.
 func (a *App) themedChatPct(el uikit.ThemeFontElem, userPct int, lay *themeLayoutCache) int {
-	return foldCanvasFontPct(a.elemPct(el, userPct), lay.textScalePct(), int(a.ctx.TextDevPct()))
+	return foldCanvasFontPct(a.elemPct(el, userPct), lay.textScalePct(), int(a.ctx.Scale.TextDevPct()))
 }
 
 // themedChatFace resolves a themed-chatbox child's text and emoji faces from one scale, since they must open at the
 // same percent or the baselines part.
 func (a *App) themedChatFace(el uikit.ThemeFontElem, userPct int, lay *themeLayoutCache, text string) (primary, emoji *ttf.Font) {
 	pct := a.themedChatPct(el, userPct, lay)
-	return a.elemFontAtPct(el, pct, text), a.ctx.EmojiFont(pct)
+	return a.elemFontAtPct(el, pct, text), a.ctx.Fonts.Emoji(pct)
 }

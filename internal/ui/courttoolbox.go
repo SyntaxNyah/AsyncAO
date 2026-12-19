@@ -60,7 +60,7 @@ const (
 	iconPopOut
 )
 
-// drawToolIcon paints the glyph for k inside r using only c.Fill rects, so it stays allocation-free.
+// drawToolIcon paints the glyph for k inside r using only c.Draw.Fill rects, so it stays allocation-free.
 func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 	// The chip rect inset by toolboxIconPad on every side.
 	ix, iy := r.X+toolboxIconPad, r.Y+toolboxIconPad
@@ -82,30 +82,30 @@ func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 			if by < iy {
 				by = iy
 			}
-			c.Fill(sdl.Rect{X: bx, Y: by, W: th, H: th}, col)
+			c.Draw.Fill(sdl.Rect{X: bx, Y: by, W: th, H: th}, col)
 		}
-		c.Fill(sdl.Rect{X: ix, Y: iy + ih - th/2, W: th, H: th / 2}, col)
+		c.Draw.Fill(sdl.Rect{X: ix, Y: iy + ih - th/2, W: th, H: th / 2}, col)
 	case iconEyeOff:
 		// A lens bar with a thin bar crossing it: an eye struck through.
 		lensH := ih / 3
 		lensY := iy + (ih-lensH)/2
-		c.Fill(sdl.Rect{X: ix, Y: lensY, W: iw, H: lensH}, col)
+		c.Draw.Fill(sdl.Rect{X: ix, Y: lensY, W: iw, H: lensH}, col)
 		// The slash is two offset segments.
 		slashH := ih / 5
 		if slashH < 2 {
 			slashH = 2
 		}
-		c.Fill(sdl.Rect{X: ix, Y: iy + ih - slashH, W: iw / 2, H: slashH}, col)
-		c.Fill(sdl.Rect{X: ix + iw/2, Y: iy, W: iw / 2, H: slashH}, col)
+		c.Draw.Fill(sdl.Rect{X: ix, Y: iy + ih - slashH, W: iw / 2, H: slashH}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + iw/2, Y: iy, W: iw / 2, H: slashH}, col)
 	case iconPin:
 		// A pushpin: a wide head over a narrow stem.
 		headH := ih / 3
-		c.Fill(sdl.Rect{X: ix, Y: iy, W: iw, H: headH}, col)
+		c.Draw.Fill(sdl.Rect{X: ix, Y: iy, W: iw, H: headH}, col)
 		stemW := iw / 4
 		if stemW < 2 {
 			stemW = 2
 		}
-		c.Fill(sdl.Rect{X: ix + (iw-stemW)/2, Y: iy + headH, W: stemW, H: ih - headH}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + (iw-stemW)/2, Y: iy + headH, W: stemW, H: ih - headH}, col)
 	case iconGrid:
 		// A 2x2 block of small squares.
 		gap := iw / 8
@@ -114,18 +114,18 @@ func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 		}
 		cw := (iw - gap) / 2
 		ch := (ih - gap) / 2
-		c.Fill(sdl.Rect{X: ix, Y: iy, W: cw, H: ch}, col)
-		c.Fill(sdl.Rect{X: ix + cw + gap, Y: iy, W: cw, H: ch}, col)
-		c.Fill(sdl.Rect{X: ix, Y: iy + ch + gap, W: cw, H: ch}, col)
-		c.Fill(sdl.Rect{X: ix + cw + gap, Y: iy + ch + gap, W: cw, H: ch}, col)
+		c.Draw.Fill(sdl.Rect{X: ix, Y: iy, W: cw, H: ch}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + cw + gap, Y: iy, W: cw, H: ch}, col)
+		c.Draw.Fill(sdl.Rect{X: ix, Y: iy + ch + gap, W: cw, H: ch}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + cw + gap, Y: iy + ch + gap, W: cw, H: ch}, col)
 	case iconStop:
 		// One filled square, inset so it reads as a symbol.
 		in := iw / 6
-		c.Fill(sdl.Rect{X: ix + in, Y: iy + in, W: iw - 2*in, H: ih - 2*in}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + in, Y: iy + in, W: iw - 2*in, H: ih - 2*in}, col)
 	case iconDice:
 		// A bordered square with five pips, the smallest die face readable at 22 px.
 		box := sdl.Rect{X: ix, Y: iy, W: iw, H: ih}
-		c.Border(box, col)
+		c.Draw.Border(box, col)
 		pip := iw / 5
 		if pip < 2 {
 			pip = 2
@@ -137,22 +137,22 @@ func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 			{X: cx - off, Y: cy - off}, {X: cx + off, Y: cy - off},
 			{X: cx - off, Y: cy + off}, {X: cx + off, Y: cy + off},
 		} {
-			c.Fill(sdl.Rect{X: p.X, Y: p.Y, W: pip, H: pip}, col)
+			c.Draw.Fill(sdl.Rect{X: p.X, Y: p.Y, W: pip, H: pip}, col)
 		}
 	case iconExpandAll, iconCollapseAll:
 		// A bordered box with a minus bar, plus a vertical bar for expand: the same language as the "[+]" / "[-]"
 		// markers.
 		box := sdl.Rect{X: ix, Y: iy, W: iw, H: ih}
-		c.Border(box, col)
+		c.Draw.Border(box, col)
 		th := ih / 5
 		if th < 2 {
 			th = 2
 		}
 		barW := iw / 2
-		c.Fill(sdl.Rect{X: ix + (iw-barW)/2, Y: iy + (ih-th)/2, W: barW, H: th}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + (iw-barW)/2, Y: iy + (ih-th)/2, W: barW, H: th}, col)
 		if k == iconExpandAll {
 			barH := ih / 2
-			c.Fill(sdl.Rect{X: ix + (iw-th)/2, Y: iy + (ih-barH)/2, W: th, H: barH}, col)
+			c.Draw.Fill(sdl.Rect{X: ix + (iw-th)/2, Y: iy + (ih-barH)/2, W: th, H: barH}, col)
 		}
 	case iconKebab:
 		// Three stacked squares down the centre.
@@ -166,7 +166,7 @@ func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 		}
 		x := ix + (iw-sq)/2
 		for i := int32(0); i < 3; i++ {
-			c.Fill(sdl.Rect{X: x, Y: iy + gap + i*(sq+gap), W: sq, H: sq}, col)
+			c.Draw.Fill(sdl.Rect{X: x, Y: iy + gap + i*(sq+gap), W: sq, H: sq}, col)
 		}
 	case iconPopOut:
 		small := iw * 3 / 5
@@ -177,9 +177,9 @@ func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 		if smallH < 2 {
 			smallH = 2
 		}
-		c.Border(sdl.Rect{X: ix, Y: iy + ih - smallH, W: small, H: smallH}, col)
+		c.Draw.Border(sdl.Rect{X: ix, Y: iy + ih - smallH, W: small, H: smallH}, col)
 		// The popped-out window is filled so the two read as distinct without a third colour.
-		c.Fill(sdl.Rect{X: ix + iw - small, Y: iy, W: small, H: smallH}, col)
+		c.Draw.Fill(sdl.Rect{X: ix + iw - small, Y: iy, W: small, H: smallH}, col)
 	}
 }
 
@@ -190,7 +190,7 @@ type compactChip struct {
 	run  func(a *App)
 }
 
-// Dwell-tooltip ids are stable values: TooltipAfter keys its timer on the id, and deriving one must not allocate.
+// Dwell-tooltip ids are stable values: Tips.TooltipAfter keys its timer on the id, and deriving one must not allocate.
 var (
 	toolboxTipIDCollapsed = uikit.ID("toolbox:collapsed")
 	toolboxTipIDGrip      = uikit.ID("toolbox:grip")
@@ -253,8 +253,8 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 	grip := compactToolboxGripRect(strip)
 	hoverArea := compactToolboxHoverRect(grip)
 	if !a.layoutEditorArmed() {
-		c.PushLayer(uikit.LayerFloating, compactToolboxLayerID, strip)
-		defer c.PopLayer()
+		c.Layers.Push(uikit.LayerFloating, compactToolboxLayerID, strip)
+		defer c.Layers.Pop()
 	}
 	expanded := state.expanded
 
@@ -265,42 +265,42 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 
 	if !expanded {
 		// A drawn hamburger rather than a glyph, so it renders on any font.
-		c.Fill(grip, sdl.Color{R: 0, G: 0, B: 0, A: 120})
+		c.Draw.Fill(grip, sdl.Color{R: 0, G: 0, B: 0, A: 120})
 		barW := grip.W - 8
 		for i := int32(0); i < 3; i++ {
 			bar := sdl.Rect{X: grip.X + 4, Y: grip.Y + 5 + i*5, W: barW, H: 2}
-			c.Fill(bar, sdl.Color{R: 200, G: 200, B: 210, A: 180})
+			c.Draw.Fill(bar, sdl.Color{R: 200, G: 200, B: 210, A: 180})
 		}
 		if !a.d.Prefs.Load().ToolboxSeen {
 			// Static, not a pulse, so it never registers an animating frame and wakes the loop.
 			ring := sdl.Rect{X: grip.X - 1, Y: grip.Y - 1, W: grip.W + 2, H: grip.H + 2}
-			c.Border(ring, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: toolboxRingAlpha})
+			c.Draw.Border(ring, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: toolboxRingAlpha})
 		}
-		c.TooltipAfter(toolboxTipIDCollapsed, hoverArea, "Toolbox — hover or click for Edit layout & Hide UI")
+		c.Tips.TooltipAfter(toolboxTipIDCollapsed, hoverArea, "Toolbox — hover or click for Edit layout & Hide UI")
 		return
 	}
 
 	// The strip stays sharp-cornered because the grip overlaps its right end and a rounded strip would show corner
 	// nubs.
-	c.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-	c.Border(strip, uikit.ColAccent)
+	c.Draw.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
+	c.Draw.Border(strip, uikit.ColAccent)
 	x := grip.X // chips fan LEFT from the grip's left edge (grip is derived from the strip)
 	// Accent colours show where the strip folds back to and whether it is pinned.
 	gripCol := uikit.ColPanelHi
 	if a.toolboxPinned {
 		gripCol = uikit.ColAccent
 	}
-	c.Fill(grip, gripCol)
+	c.Draw.Fill(grip, gripCol)
 	for i := int32(0); i < 3; i++ {
 		bar := sdl.Rect{X: grip.X + 4, Y: grip.Y + 5 + i*5, W: grip.W - 8, H: 2}
-		c.Fill(bar, uikit.ColText)
+		c.Draw.Fill(bar, uikit.ColText)
 	}
 	// Clicking the grip toggles the pin, except while a layout editor is armed: there it is the drag handle, and the
 	// same press already grabbed the toolbox, so a toggle would double-fire.
 	editing := a.classicEdit || a.layoutEdit
 	// Overlay blocking keeps widgets drawn under us from the press. The one double-fire is closed by
 	// drawCompactToolboxOverEditor's check.
-	if !editing && c.Pressable(id.With("grip"), grip, uikit.PressOpts{}).Clicked {
+	if !editing && c.Input.Pressable(id.With("grip"), grip, uikit.PressOpts{}).Clicked {
 		a.compactTogglePin()
 	}
 	gripTip := "Toolbox — click to pin/unpin"
@@ -308,14 +308,14 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 		gripTip = "Toolbox — drag this grip to move it"
 	}
 	// The strip sits on the theme's bottom-right buttons, so an instant hint would cover them as the cursor sweeps
-	// past: TooltipAfter makes it deliberate, and TooltipGroup keeps the box off the strip and its neighbouring chips.
-	c.TooltipGroup(strip)
-	c.TooltipAfter(toolboxTipIDGrip, grip, gripTip)
+	// past: Tips.TooltipAfter makes it deliberate, and Tips.TooltipGroup keeps the box off the strip and its neighbouring chips.
+	c.Tips.TooltipGroup(strip)
+	c.Tips.TooltipAfter(toolboxTipIDGrip, grip, gripTip)
 	for i, ch := range compactToolboxChips {
 		cw := compactChipH // square icon chip
 		x -= cw + 4
 		chip := sdl.Rect{X: x, Y: grip.Y + (compactGripH-compactChipH)/2, W: cw, H: compactChipH}
-		press := c.Pressable(id.With("chip").At(i), chip, uikit.PressOpts{})
+		press := c.Input.Pressable(id.With("chip").At(i), chip, uikit.PressOpts{})
 		hover := press.Hover
 		bg := uikit.ColPanel
 		if hover {
@@ -326,8 +326,8 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 			bg = uikit.ColAccent
 		}
 		// The background follows the chrome shape; the icon stays sharp, like a shaped button's text.
-		c.FillShaped(chip, bg)
-		c.BorderShaped(chip, uikit.ColAccent)
+		c.Draw.FillShaped(chip, bg)
+		c.Draw.BorderShaped(chip, uikit.ColAccent)
 		iconCol := uikit.ColText
 		if !hover {
 			iconCol = uikit.ColTextDim
@@ -336,9 +336,9 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameSta
 		if press.Clicked {
 			ch.run(a)
 		}
-		c.TooltipAfter(toolboxChipTipID.At(i), chip, ch.tip)
+		c.Tips.TooltipAfter(toolboxChipTipID.At(i), chip, ch.tip)
 	}
-	c.TooltipGroup(sdl.Rect{}) // the strip's claim ends with its chips
+	c.Tips.TooltipGroup(sdl.Rect{}) // the strip's claim ends with its chips
 	// The per-piece panel draws post-courtroom (drawToolboxPieces), reachable by hotkey when the grip is hidden.
 }
 
@@ -376,7 +376,7 @@ func compactToolboxHoverRect(grip sdl.Rect) sdl.Rect {
 func (a *App) compactToolboxExpanded(strip, grip sdl.Rect) bool {
 	c := a.ctx
 	return a.classicEdit || a.layoutEdit || a.toolboxPinned ||
-		c.Hovering(compactToolboxHoverRect(grip)) || c.Hovering(strip)
+		c.Input.Hovering(compactToolboxHoverRect(grip)) || c.Input.Hovering(strip)
 }
 
 // compactToolboxFrameState is the one answer blocking and draw share for a frame. Blocking is published at the top of the
@@ -432,8 +432,8 @@ func (a *App) fenceCompactToolbox(w, h int32) {
 	if !a.toolboxFence.expanded {
 		return
 	}
-	c.PushLayer(uikit.LayerFloating, compactToolboxLayerID, a.toolboxFence.strip)
-	c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, compactToolboxLayerID, a.toolboxFence.strip)
+	c.Layers.Pop()
 }
 
 // compactToolboxStripRect is the strip's footprint (grip + chips), routed through the slotToolbox override.
@@ -473,12 +473,12 @@ func (a *App) editOverToolbox(w, h int32) bool {
 	if !a.toolboxThemeRectOn && !a.panelHidden(panelToolbox) {
 		strip := a.compactToolboxStripRect(w, h)
 		grip := compactToolboxGripRect(strip)
-		if c.Hovering(strip) && !c.Hovering(grip) {
+		if c.Input.Hovering(strip) && !c.Input.Hovering(grip) {
 			return true // over a chip, not the grip
 		}
 	}
 	// The pieces panel takes its own input post-courtroom, so a press under it must not grab a box.
-	if a.toolboxPinned && a.toolboxPieces && c.Hovering(a.toolboxPiecesRect(w, h)) {
+	if a.toolboxPinned && a.toolboxPieces && c.Input.Hovering(a.toolboxPiecesRect(w, h)) {
 		return true
 	}
 	return false
@@ -638,34 +638,34 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	panel := a.toolboxPiecesRect(w, h)
 	if !a.layoutEditorArmed() {
 		layerID := floatID{layer: floatPieces}.widgetID()
-		c.PushLayer(uikit.LayerFloating, layerID, panel)
-		defer c.PopLayer()
-		if c.EscFor(layerID) {
+		c.Layers.Push(uikit.LayerFloating, layerID, panel)
+		defer c.Layers.Pop()
+		if c.Layers.EscFor(layerID) {
 			a.toolboxPieces = false
 			return
 		}
 	}
-	c.Fill(panel, uikit.ColPanel)
-	c.Border(panel, uikit.ColAccent)
-	c.Heading(panel.X+pad, panel.Y+6, "Hide UI pieces", uikit.ColText)
+	c.Draw.Fill(panel, uikit.ColPanel)
+	c.Draw.Border(panel, uikit.ColAccent)
+	c.Text.Heading(panel.X+pad, panel.Y+6, "Hide UI pieces", uikit.ColText)
 
 	// The title strip above the filter box is the drag handle, so it can't swallow a filter click. piecesPressed is
 	// this panel's own press edge: it draws over other surfaces and can't share the frame's click.
-	piecesPressed := c.MouseDown() && !a.piecesPrevDown
-	a.piecesPrevDown = c.MouseDown()
+	piecesPressed := c.Input.MouseDown() && !a.piecesPrevDown
+	a.piecesPrevDown = c.Input.MouseDown()
 	wasManip := a.piecesWin.dragging
 	a.floatWinDrag(&a.piecesWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: toolboxFilterY}, &piecesPressed)
 	if wasManip && !a.piecesWin.dragging {
 		a.persistPanelSlot(slotPanelPieces, panel, w, h) // remember where, across sessions
 	}
-	if !c.MouseDown() && wasManip {
-		c.TakeClick() // a finished drag is not a click on whatever is underneath
+	if !c.Input.MouseDown() && wasManip {
+		c.Input.TakeClick() // a finished drag is not a click on whatever is underneath
 	}
 
 	// In the header, outside the scroll body, so it can't displace Close. The lowered text is re-derived only on a
 	// change.
 	filterRect := sdl.Rect{X: panel.X + pad, Y: panel.Y + toolboxFilterY, W: panel.W - 2*pad, H: toolboxFilterH}
-	if next, _ := c.TextField(uikit.ID("toolboxfilter"), filterRect, a.toolboxFilter, "Filter pieces…"); next != a.toolboxFilter {
+	if next, _ := c.Fields.TextField(uikit.ID("toolboxfilter"), filterRect, a.toolboxFilter, "Filter pieces…"); next != a.toolboxFilter {
 		a.toolboxFilter = next
 		a.toolboxFilterLower = strings.ToLower(strings.TrimSpace(next)) // lowered ONCE per edit, not per frame
 	}
@@ -684,12 +684,12 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	if needsBar {
 		barReserve = uikit.ScrollBarW + scrollBarGap
 	}
-	if !c.Ctrl() {
-		a.toolboxPiecesScroll -= c.WheelIn(body) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() {
+		a.toolboxPiecesScroll -= c.Input.WheelIn(body) * uikit.ScrollStepPx
 	}
 	if needsBar {
 		track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW - pad, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-		a.toolboxPiecesScroll = c.VScrollbar(uikit.ID("toolboxpieces"), track, a.toolboxPiecesScroll, contentH, body.H)
+		a.toolboxPiecesScroll = c.Widgets.VScrollbar(uikit.ID("toolboxpieces"), track, a.toolboxPiecesScroll, contentH, body.H)
 	} else {
 		a.toolboxPiecesScroll = 0
 	}
@@ -698,7 +698,7 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	if needsBar {
 		clipBody.W -= barReserve
 	}
-	clipPrev := c.PushClip(clipBody)
+	clipPrev := c.Draw.PushClip(clipBody)
 	rowW := panel.W - 2*pad - barReserve
 	colW := rowW / toolboxPiecesCols
 	y := body.Y - a.toolboxPiecesScroll
@@ -707,15 +707,15 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 			continue
 		}
 		hidden := a.panelHidden(p.id)
-		if next := c.Checkbox(id.With("panel").With(p.id), panel.X+pad, y, "Hide "+p.short, hidden); next != hidden {
+		if next := c.Widgets.Checkbox(id.With("panel").With(p.id), panel.X+pad, y, "Hide "+p.short, hidden); next != hidden {
 			a.setPanelHiddenGuarded(p.id, next)
 		}
 		y += toolboxPiecesRowPitch
 	}
 	if showBtnGrid {
-		// Heading only with a visible row, so a filter leaves no stranded heading.
+		// Text.Heading only with a visible row, so a filter leaves no stranded heading.
 		if toolboxButtonsHaveMatch(q) {
-			c.Label(panel.X+pad, y+4, "Control buttons (tick to hide):", uikit.ColTextDim)
+			c.Text.Label(panel.X+pad, y+4, "Control buttons (tick to hide):", uikit.ColTextDim)
 			y += toolboxPiecesRowPitch
 			// vis is the visible-row index, keeping the grid gapless under a filter.
 			vis := int32(0)
@@ -726,7 +726,7 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 				cx := panel.X + pad + vis%toolboxPiecesCols*colW
 				cy := y + vis/toolboxPiecesCols*toolboxPiecesRowPitch
 				hidden := a.panelHidden(b.id)
-				if next := c.Checkbox(id.With("button").With(b.id), cx, cy, b.label, hidden); next != hidden {
+				if next := c.Widgets.Checkbox(id.With("button").With(b.id), cx, cy, b.label, hidden); next != hidden {
 					a.setPanelHiddenGuarded(b.id, next)
 				}
 				vis++
@@ -735,7 +735,7 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 		}
 	}
 	if toolboxRosterHaveMatch(q) {
-		c.Label(panel.X+pad, y+4, "Players-list row actions (tick to hide):", uikit.ColTextDim)
+		c.Text.Label(panel.X+pad, y+4, "Players-list row actions (tick to hide):", uikit.ColTextDim)
 		y += toolboxPiecesRowPitch
 		vis := int32(0)
 		for _, b := range hideableRosterButtons {
@@ -745,17 +745,17 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 			cx := panel.X + pad + vis%toolboxPiecesCols*colW
 			cy := y + vis/toolboxPiecesCols*toolboxPiecesRowPitch
 			hidden := a.panelHidden(b.id)
-			if next := c.Checkbox(id.With("roster").With(b.id), cx, cy, b.label, hidden); next != hidden {
+			if next := c.Widgets.Checkbox(id.With("roster").With(b.id), cx, cy, b.label, hidden); next != hidden {
 				a.setPanelHiddenGuarded(b.id, next)
 			}
 			vis++
 		}
 	}
-	c.PopClip(clipPrev)
+	c.Draw.PopClip(clipPrev)
 
 	// Close is outside the scroll body and the filter, so a hotkey-opened panel is never stranded.
 	footerY := panel.Y + panel.H - btnH - 8
-	if c.Button(id.With("Close"), sdl.Rect{X: panel.X + panel.W - 84 - pad, Y: footerY, W: 84, H: btnH}, "Close") {
+	if c.Widgets.Button(id.With("Close"), sdl.Rect{X: panel.X + panel.W - 84 - pad, Y: footerY, W: 84, H: btnH}, "Close") {
 		a.toolboxPieces = false
 	}
 }

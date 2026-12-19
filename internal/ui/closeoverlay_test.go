@@ -19,13 +19,13 @@ func escapeOverlayTestClick(x, y int32) []sdl.Event {
 }
 
 func escapeOverlayTestFrame(c *uikit.Ctx, draw func(), events ...sdl.Event) {
-	c.BeginFrame(0)
+	c.Frame.Begin(0)
 	for _, ev := range events {
-		c.HandleEvent(ev)
+		c.Input.HandleEvent(ev)
 	}
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	draw()
-	c.FinishFrame()
+	c.Frame.Finish()
 }
 
 func TestEscapeClosesDropdownBeforeDialog(t *testing.T) {
@@ -46,23 +46,23 @@ func TestEscapeClosesDropdownBeforeDialog(t *testing.T) {
 		if !dialogOpen {
 			return
 		}
-		c.PushLayer(uikit.LayerModal, dialogID, sdl.Rect{W: windowW, H: windowH})
-		if c.EscFor(dialogID) {
+		c.Layers.Push(uikit.LayerModal, dialogID, sdl.Rect{W: windowW, H: windowH})
+		if c.Layers.EscFor(dialogID) {
 			dialogOpen = false
-			c.PopLayer()
+			c.Layers.Pop()
 			return
 		}
-		c.Dropdown(dropdownID, control, options, 0)
-		c.PopLayer()
+		c.Dropdowns.Show(dropdownID, control, options, 0)
+		c.Layers.Pop()
 	}
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestClick(controlX+1, controlY+1)...)
-	if c.OpenDropdown() != dropdownID {
+	if c.Dropdowns.Open() != dropdownID {
 		t.Fatal("the dialog's dropdown did not open")
 	}
 	escapeOverlayTestFrame(c, draw)
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
-	if c.OpenDropdown() != uikit.NoWidget || !dialogOpen {
-		t.Fatalf("first Escape left dropdown=%v dialog=%v, want only the dropdown closed", c.OpenDropdown() != uikit.NoWidget, dialogOpen)
+	if c.Dropdowns.Open() != uikit.NoWidget || !dialogOpen {
+		t.Fatalf("first Escape left dropdown=%v dialog=%v, want only the dropdown closed", c.Dropdowns.Open() != uikit.NoWidget, dialogOpen)
 	}
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
 	if dialogOpen {
@@ -127,19 +127,19 @@ func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 	other := sdl.Rect{X: box.X + inside, Y: box.Y + box.H + inside, W: otherW, H: otherH}
 	options := []string{"one", "two"}
 	id := uikit.ID("pick")
-	draw := func() { c.Dropdown(id, box, options, 0) }
+	draw := func() { c.Dropdowns.Show(id, box, options, 0) }
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestClick(box.X+inside, box.Y+inside)...)
 	escapeOverlayTestFrame(c, draw)
-	if c.OpenDropdown() != id {
+	if c.Dropdowns.Open() != id {
 		t.Fatal("a clicked dropdown did not open")
 	}
 	escapeOverlayTestFrame(c, draw, escapeOverlayTestEvent())
-	if c.OpenDropdown() != uikit.NoWidget {
+	if c.Dropdowns.Open() != uikit.NoWidget {
 		t.Fatal("Escape did not close the dropdown")
 	}
 	escapeOverlayTestFrame(c, func() {})
 	escapeOverlayTestFrame(c, func() {
-		if !c.Hovering(other) {
+		if !c.Input.Hovering(other) {
 			t.Error("the widget stayed blocked after the dropdown's layer was retired")
 		}
 	}, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})

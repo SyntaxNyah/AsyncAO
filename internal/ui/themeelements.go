@@ -254,7 +254,7 @@ func (a *App) stageShout() string {
 }
 
 // elemShape ids, append-only: the id is baked and a theme reloaded mid-session must resolve to the same silhouette.
-// Names extend shapemask.go's vocabulary (sharp, rounded, pill); "rect" stays an alias of sharp for older themes.
+// Names extend draw_shapemask.go's vocabulary (sharp, rounded, pill); "rect" stays an alias of sharp for older themes.
 const (
 	elemShapeSharp   uint8 = iota // a plain box — also what an unknown name degrades to
 	elemShapeRounded              // rounded rectangle
@@ -309,7 +309,7 @@ func paintElementShape(a *App, e *bakedElement) {
 			continue
 		}
 		if fill {
-			c.Fill(sdl.Rect{X: e.r.X + l, Y: y0, W: w, H: y1 - y0}, e.col)
+			c.Draw.Fill(sdl.Rect{X: e.r.X + l, Y: y0, W: w, H: y1 - y0}, e.col)
 		}
 		if !line {
 			continue
@@ -319,8 +319,8 @@ func paintElementShape(a *App, e *bakedElement) {
 		if p > w {
 			p = w
 		}
-		c.Fill(sdl.Rect{X: e.r.X + l, Y: y0, W: p, H: y1 - y0}, e.stroke)
-		c.Fill(sdl.Rect{X: e.r.X + e.r.W - r - p, Y: y0, W: p, H: y1 - y0}, e.stroke)
+		c.Draw.Fill(sdl.Rect{X: e.r.X + l, Y: y0, W: p, H: y1 - y0}, e.stroke)
+		c.Draw.Fill(sdl.Rect{X: e.r.X + e.r.W - r - p, Y: y0, W: p, H: y1 - y0}, e.stroke)
 		// An inset jump leaves a gap in the outline; bridge it so a steep chamfer stays closed.
 		if i > 0 {
 			elemShapeBridge(c, e, y0, pen, prevL, l, prevR, r)
@@ -334,10 +334,10 @@ func paintElementShape(a *App, e *bakedElement) {
 	tl, tr := elemShapeInset(e.shape, 0, n, e.r.W, e.r.H)
 	bl, br := elemShapeInset(e.shape, n-1, n, e.r.W, e.r.H)
 	if w := e.r.W - tl - tr; w > 0 {
-		c.Fill(sdl.Rect{X: e.r.X + tl, Y: e.r.Y, W: w, H: pen}, e.stroke)
+		c.Draw.Fill(sdl.Rect{X: e.r.X + tl, Y: e.r.Y, W: w, H: pen}, e.stroke)
 	}
 	if w := e.r.W - bl - br; w > 0 {
-		c.Fill(sdl.Rect{X: e.r.X + bl, Y: e.r.Y + e.r.H - pen, W: w, H: pen}, e.stroke)
+		c.Draw.Fill(sdl.Rect{X: e.r.X + bl, Y: e.r.Y + e.r.H - pen, W: w, H: pen}, e.stroke)
 	}
 }
 
@@ -345,11 +345,11 @@ func paintElementShape(a *App, e *bakedElement) {
 func elemShapeBridge(c *uikit.Ctx, e *bakedElement, y int32, pen, prevL, l, prevR, r int32) {
 	if d := value.Abs(l - prevL); d > pen {
 		x := min(l, prevL)
-		c.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
+		c.Draw.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
 	}
 	if d := value.Abs(r - prevR); d > pen {
 		x := e.r.W - max(r, prevR)
-		c.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
+		c.Draw.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
 	}
 }
 
@@ -447,7 +447,7 @@ func paintElementGradient(a *App, e *bakedElement) {
 		n = span
 	}
 	if n <= 1 {
-		c.Fill(e.r, e.col)
+		c.Draw.Fill(e.r, e.col)
 		return
 	}
 	// dir 2 and 3 are the same axes reversed, so the stops swap rather than the loop.
@@ -460,9 +460,9 @@ func paintElementGradient(a *App, e *bakedElement) {
 		lo := i * span / n
 		hi := (i + 1) * span / n
 		if vertical {
-			c.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y + lo, W: e.r.W, H: hi - lo}, col)
+			c.Draw.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y + lo, W: e.r.W, H: hi - lo}, col)
 		} else {
-			c.Fill(sdl.Rect{X: e.r.X + lo, Y: e.r.Y, W: hi - lo, H: e.r.H}, col)
+			c.Draw.Fill(sdl.Rect{X: e.r.X + lo, Y: e.r.Y, W: hi - lo, H: e.r.H}, col)
 		}
 	}
 }
@@ -475,7 +475,7 @@ func paintElementRadial(c *uikit.Ctx, e *bakedElement) {
 		n = half
 	}
 	if n <= 1 {
-		c.Fill(e.r, e.col)
+		c.Draw.Fill(e.r, e.col)
 		return
 	}
 	for i := int32(0); i < n; i++ {
@@ -485,7 +485,7 @@ func paintElementRadial(c *uikit.Ctx, e *bakedElement) {
 		if ring.W <= 0 || ring.H <= 0 {
 			return
 		}
-		c.Fill(ring, elemStopColor(e.col2, e.col, i, n-1))
+		c.Draw.Fill(ring, elemStopColor(e.col2, e.col, i, n-1))
 	}
 }
 
@@ -519,13 +519,13 @@ func paintElementText(a *App, e *bakedElement) {
 		return
 	}
 	c := a.ctx
-	f := c.ChromeFaceFor(e.label)
+	f := c.Fonts.ChromeFaceFor(e.label)
 	if f == nil {
 		return
 	}
 	x := e.r.X
 	if e.align != uint8(theme.AlignLeft) {
-		if w, ok := c.FontTextWidth(f, e.label, false); ok && w < e.r.W {
+		if w, ok := c.Text.FontWidth(f, e.label, false); ok && w < e.r.W {
 			switch theme.TextAlign(e.align) {
 			case theme.AlignCenter:
 				x += (e.r.W - w) / 2
@@ -540,7 +540,7 @@ func paintElementText(a *App, e *bakedElement) {
 		y += (e.r.H - lh) / 2
 	}
 	// Effect alpha rides a texture alpha mod, not the ink colour; see bakedElement.fxDim.
-	c.LabelClippedFontAlpha(f, x, y, e.r.W, e.label, e.col, 255-e.fxDim)
+	c.Text.LabelClippedFontAlpha(f, x, y, e.r.W, e.label, e.col, 255-e.fxDim)
 }
 
 // elemTileCap bounds blits per tiled element; `fit = tile` at native size scales with the window (hard rule 4),
@@ -582,7 +582,7 @@ func paintElementArt(a *App, e *bakedElement) {
 // so the pieces would come apart.
 func paintElementBlit(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture, dst sdl.Rect) {
 	// The 360/256 angle byte, as ThemeRectRotations.
-	c.DrawTextureRotated(tex, dst, float64(e.ang)*360/float64(theme.AngleCount))
+	c.Draw.TextureRotated(tex, dst, float64(e.ang)*360/float64(theme.AngleCount))
 }
 
 // paintElementTiled repeats the source at native size, clipped to the element so an edge tile is cropped.
@@ -598,13 +598,13 @@ func paintElementTiled(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture) {
 		paintElementBlit(c, e, tex, e.r)
 		return
 	}
-	prev := c.PushClip(e.r)
+	prev := c.Draw.PushClip(e.r)
 	for row := int32(0); row < rows; row++ {
 		for col := int32(0); col < cols; col++ {
-			c.DrawTexture(tex, sdl.Rect{X: e.r.X + col*tw, Y: e.r.Y + row*th, W: tw, H: th})
+			c.Draw.Texture(tex, sdl.Rect{X: e.r.X + col*tw, Y: e.r.Y + row*th, W: tw, H: th})
 		}
 	}
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 }
 
 // paintElementFitted is `contain` (letterboxed) and `cover` (cropped), which differ only in which scale wins.
@@ -628,9 +628,9 @@ func paintElementFitted(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture) {
 	}
 	if e.fit == theme.FitCover {
 		// Cover overflows the rect, so it is clipped to it.
-		prev := c.PushClip(e.r)
+		prev := c.Draw.PushClip(e.r)
 		paintElementBlit(c, e, tex, dst)
-		c.PopClip(prev)
+		c.Draw.PopClip(prev)
 		return
 	}
 	paintElementBlit(c, e, tex, dst)
@@ -680,7 +680,7 @@ func paintElementNineSlice(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture) {
 			if sWs[col] <= 0 || dWs[col] <= 0 {
 				continue
 			}
-			c.DrawTexturePart(tex, sdl.Rect{X: sx[col], Y: sy[row], W: sWs[col], H: sHs[row]},
+			c.Draw.TexturePart(tex, sdl.Rect{X: sx[col], Y: sy[row], W: sWs[col], H: sHs[row]},
 				sdl.Rect{X: dx[col], Y: dy[row], W: dWs[col], H: dHs[row]})
 		}
 	}
@@ -693,7 +693,7 @@ func paintElementPane(a *App, e *bakedElement) {
 	}
 	c := a.ctx
 	if e.col.A > 0 {
-		c.Fill(e.r, e.col)
+		c.Draw.Fill(e.r, e.col)
 	}
 	if e.stroke.A == 0 || e.strokePx <= 0 {
 		return
@@ -705,8 +705,8 @@ func paintElementPane(a *App, e *bakedElement) {
 	if pen <= 0 {
 		return
 	}
-	c.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y, W: e.r.W, H: pen}, e.stroke)
-	c.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y + e.r.H - pen, W: e.r.W, H: pen}, e.stroke)
-	c.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y, W: pen, H: e.r.H}, e.stroke)
-	c.Fill(sdl.Rect{X: e.r.X + e.r.W - pen, Y: e.r.Y, W: pen, H: e.r.H}, e.stroke)
+	c.Draw.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y, W: e.r.W, H: pen}, e.stroke)
+	c.Draw.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y + e.r.H - pen, W: e.r.W, H: pen}, e.stroke)
+	c.Draw.Fill(sdl.Rect{X: e.r.X, Y: e.r.Y, W: pen, H: e.r.H}, e.stroke)
+	c.Draw.Fill(sdl.Rect{X: e.r.X + e.r.W - pen, Y: e.r.Y, W: pen, H: e.r.H}, e.stroke)
 }

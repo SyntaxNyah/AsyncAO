@@ -195,7 +195,7 @@ func (a *App) openDisconnectDialog(name, url, raw string, hiddenUntil time.Time)
 		hiddenUntil: hiddenUntil,
 	}
 	if hiddenUntil.IsZero() {
-		// Flash only for a drop we're showing now, using the same FlashWindow idiom as modcalls and callwords;
+		// Flash only for a drop we're showing now, using the same Window.Flash idiom as modcalls and callwords;
 		// FLASH_UNTIL_FOCUSED keeps the taskbar icon flashing until the user returns.
 		a.flash()
 	}
@@ -245,9 +245,9 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 		return // still within the grace window — a quick self-heal must stay invisible
 	}
 	id := uikit.ID("App.drawDisconnectDialog/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.closeDisconnectDialogToLobby()
 		return
 	}
@@ -265,7 +265,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	// tail matters (a lockdown puts its access code on the last line). Copy hands over the whole string.
 	textW := int32(discDlgW) - 2*pad
 	rows := discDlgRawRows(h, friendlyH)
-	lines, _ := a.activeScreen().disconnectDlg.wrap.get(a.chromeWrapMeasure(), a.ctx.FontGen(),
+	lines, _ := a.activeScreen().disconnectDlg.wrap.get(a.chromeWrapMeasure(), a.ctx.Fonts.Generation(),
 		raw, textW, rows, serverNoticeTruncMark)
 
 	mh := discDlgChromeH() + friendlyH + int32(len(lines))*discDlgLineH
@@ -281,7 +281,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	if floor := discDlgChromeH() + friendlyH + discDlgLineH; mh < floor {
 		mh = floor
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw = discDlgW
 	mx, my := (w-mw)/2, (h-mh)/2
 	if mx < 0 {
@@ -291,15 +291,15 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 		my = 0 // taller than the window: heading and first reason rows stay on screen
 	}
 	m := sdl.Rect{X: mx, Y: my, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Disconnected from the server", uikit.ColText)
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Disconnected from the server", uikit.ColText)
 
 	// The friendly line (when we could name the cause) in the normal colour, then the raw reason always below it,
 	// dimmer. Both are variable length, so clip to the panel.
 	y := m.Y + discDlgHeadH
 	if friendly != "" {
-		c.LabelClipped(m.X+pad, y, mw-2*pad, friendly, uikit.ColText)
+		c.Text.LabelClipped(m.X+pad, y, mw-2*pad, friendly, uikit.ColText)
 		y += friendlyH
 	}
 	bodyLimit := m.Y + mh - btnH - pad - discDlgFooterGap
@@ -307,24 +307,24 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 		if y+discDlgLineH > bodyLimit {
 			break // the height clamp already told the wrap its budget; belt and braces
 		}
-		c.LabelClipped(m.X+pad, y, mw-2*pad, line, uikit.ColTextDim)
+		c.Text.LabelClipped(m.X+pad, y, mw-2*pad, line, uikit.ColTextDim)
 		y += discDlgLineH
 	}
 
 	by := m.Y + mh - btnH - pad
-	if c.Button(uikit.ID("App.drawDisconnectDialog/Reconnect"), sdl.Rect{X: m.X + pad, Y: by, W: 150, H: btnH}, "Reconnect") {
+	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Reconnect"), sdl.Rect{X: m.X + pad, Y: by, W: 150, H: btnH}, "Reconnect") {
 		a.reconnectFromDisconnectDialog()
 		return
 	}
 	// Copy, between the two actions: the raw reason is the server's own text and for a kick or ban may carry an
 	// appeal
 	// link, invite or whitelist code. It sends the whole raw string, never the wrapped view.
-	if c.Button(uikit.ID("App.drawDisconnectDialog/Copy"), sdl.Rect{X: m.X + (mw-discDlgCopyW)/2, Y: by, W: discDlgCopyW, H: btnH}, "Copy") {
+	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Copy"), sdl.Rect{X: m.X + (mw-discDlgCopyW)/2, Y: by, W: discDlgCopyW, H: btnH}, "Copy") {
 		_ = sdl.SetClipboardText(raw)
 		a.warnLine = clampLine("Copied the disconnect reason.")
 		a.warnAt = a.now()
 	}
-	if c.Button(uikit.ID("App.drawDisconnectDialog/Back to lobby"), sdl.Rect{X: m.X + mw - pad - 150, Y: by, W: 150, H: btnH}, "Back to lobby") {
+	if c.Widgets.Button(uikit.ID("App.drawDisconnectDialog/Back to lobby"), sdl.Rect{X: m.X + mw - pad - 150, Y: by, W: 150, H: btnH}, "Back to lobby") {
 		a.closeDisconnectDialogToLobby()
 	}
 }

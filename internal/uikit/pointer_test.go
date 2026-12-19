@@ -7,51 +7,53 @@ import (
 )
 
 func TestLayerBlocksPointerWithoutHidingRawState(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	id := ID("layer-pointer")
 	layerTestFrame(c, func() {
-		c.PushLayer(LayerFloating, id, r)
-		c.PopLayer()
+		c.Layers.Push(LayerFloating, id, r)
+		c.Layers.Pop()
 	}, layerTestMotion(r.X+1, r.Y+1))
-	c.BeginDraw()
-	if c.Hovering(r) {
+	c.Frame.BeginDraw()
+	if c.Input.Hovering(r) {
 		t.Fatal("the base layer saw the pointer beneath a floating layer")
 	}
-	c.PushLayer(LayerFloating, id, r)
-	if !c.Hovering(r) {
+	c.Layers.Push(LayerFloating, id, r)
+	if !c.Input.Hovering(r) {
 		t.Fatal("the floating layer could not see its own pointer")
 	}
-	c.PopLayer()
-	c.FinishFrame()
-	if x, y := c.Mouse(); x != r.X+1 || y != r.Y+1 {
+	c.Layers.Pop()
+	c.Frame.Finish()
+	if x, y := c.Input.Mouse(); x != r.X+1 || y != r.Y+1 {
 		t.Fatalf("raw Mouse = (%d,%d), want the real pointer", x, y)
 	}
 }
 
 // TestWheelInSingleConsumer pins that two stacked scroll regions can't both
-// take the same frame's wheel: the first hovered WheelIn wins, every later
+// take the same frame's wheel: the first hovered Input.WheelIn wins, every later
 // one (an overlapped list underneath) reads 0.
 func TestWheelInSingleConsumer(t *testing.T) {
-	c := &Ctx{mouseX: 50, mouseY: 50, wheelY: 3}
+	c := NewBareCtx(nil, nil)
+	c.Input.mouseX, c.Input.mouseY, c.Input.wheelY = 50, 50, 3
 	top := sdl.Rect{X: 0, Y: 0, W: 200, H: 200}
 	under := sdl.Rect{X: 0, Y: 0, W: 400, H: 400}
 
-	if got := c.WheelIn(top); got != 3 {
+	if got := c.Input.WheelIn(top); got != 3 {
 		t.Fatalf("first hovered WheelIn = %d, want 3", got)
 	}
-	if got := c.WheelIn(under); got != 0 {
+	if got := c.Input.WheelIn(under); got != 0 {
 		t.Fatalf("second overlapping WheelIn = %d, want 0 (wheel already consumed)", got)
 	}
-	if !c.wheelTaken {
+	if !c.Input.wheelTaken {
 		t.Error("a consumed wheel must be marked taken for the page-level handlers")
 	}
 
-	c2 := &Ctx{mouseX: 300, mouseY: 300, wheelY: -2}
-	if got := c2.WheelIn(top); got != 0 {
+	c2 := NewBareCtx(nil, nil)
+	c2.Input.mouseX, c2.Input.mouseY, c2.Input.wheelY = 300, 300, -2
+	if got := c2.Input.WheelIn(top); got != 0 {
 		t.Fatalf("unhovered WheelIn = %d, want 0", got)
 	}
-	if got := c2.WheelIn(under); got != -2 {
+	if got := c2.Input.WheelIn(under); got != -2 {
 		t.Fatalf("hovered WheelIn after a miss = %d, want -2", got)
 	}
 }

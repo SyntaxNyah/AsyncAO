@@ -58,7 +58,7 @@ func (a *App) previewSFX(name string) {
 // it doesn't reach the widget under the open list; row 0 ("SFX: auto", no name to play) is refused after that consume,
 // because the consume belongs to every in-range row.
 func (a *App) sfxRowRightClickPreview() {
-	row, ok := a.ctx.DropdownRowRightClicked(uikit.ID("sfxdd"))
+	row, ok := a.ctx.Dropdowns.RowRightClicked(uikit.ID("sfxdd"))
 	if !ok || row <= 0 || row >= len(a.activeScreen().sfxChoices) {
 		return
 	}
@@ -109,50 +109,50 @@ func (a *App) sfxBrowserFrame(w, h int32) {
 		return
 	}
 	c := a.ctx
-	if c.ModalOpen() {
+	if c.Layers.ModalOpen() {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
 	panel := sfxBrowserRect(w, h)
-	c.PushLayer(uikit.LayerPopover, sfxBrowserInputID, panel)
-	c.PopLayer()
-	if c.TakePressOutside(panel) {
+	c.Layers.Push(uikit.LayerPopover, sfxBrowserInputID, panel)
+	c.Layers.Pop()
+	if c.Input.TakePressOutside(panel) {
 		a.activeScreen().showSfxBrowser = false
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
 }
 
 // drawSfxBrowser paints the modal: a search / free-text field, a "use the typed name" row, and a scrollable list.
 func (a *App) drawSfxBrowser(w, h int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
 	bw, bh := sfxBrowserW, sfxBrowserH
 	panel := sfxBrowserRect(w, h)
-	c.PushLayer(uikit.LayerPopover, sfxBrowserInputID, panel)
-	defer c.PopLayer()
-	if c.EscFor(sfxBrowserInputID) {
+	c.Layers.Push(uikit.LayerPopover, sfxBrowserInputID, panel)
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(sfxBrowserInputID) {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
 	// A press on the dimmed backdrop closes; a press inside is handled by the widgets below.
-	if c.TakePressOutside(panel) {
+	if c.Input.TakePressOutside(panel) {
 		a.activeScreen().showSfxBrowser = false
-		c.TakeClick()
+		c.Input.TakeClick()
 		return
 	}
-	c.Fill(panel, uikit.ColPanel)
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(panel, uikit.ColPanel)
+	c.Draw.Border(panel, uikit.ColAccent)
 	x := panel.X + 16
 	innerW := bw - 32
 
-	c.Heading(x, panel.Y+12, "SFX Browser", uikit.ColText)
-	if c.Button(uikit.ID("App.drawSfxBrowser/Close"), sdl.Rect{X: panel.X + bw - 16 - 64, Y: panel.Y + 12, W: 64, H: btnH}, "Close") {
+	c.Text.Heading(x, panel.Y+12, "SFX Browser", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawSfxBrowser/Close"), sdl.Rect{X: panel.X + bw - 16 - 64, Y: panel.Y + 12, W: 64, H: btnH}, "Close") {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
 
 	y := panel.Y + 46
-	a.activeScreen().sfxBrowserQuery, _ = c.TextField(uikit.ID("sfxquery"), sdl.Rect{X: x, Y: y, W: innerW, H: fieldH}, a.activeScreen().sfxBrowserQuery, "search sounds — or type any sound name…")
+	a.activeScreen().sfxBrowserQuery, _ = c.Fields.TextField(uikit.ID("sfxquery"), sdl.Rect{X: x, Y: y, W: innerW, H: fieldH}, a.activeScreen().sfxBrowserQuery, "search sounds — or type any sound name…")
 	y += fieldH + 6
 
 	// Free-text row: Use / preview / star the exact typed name; hidden when the query is already an exact list entry.
@@ -163,24 +163,24 @@ func (a *App) drawSfxBrowser(w, h int32) {
 		y += sfxBrowserRowH + 4
 	}
 
-	c.Label(x, y, "Favourites ★ and this character's sounds:", uikit.ColTextDim)
+	c.Text.Label(x, y, "Favourites ★ and this character's sounds:", uikit.ColTextDim)
 	y += 20
 
 	listR := sdl.Rect{X: x, Y: y, W: innerW, H: panel.Y + bh - 16 - y}
 	rows := a.sfxBrowserRows()
 	if len(rows) == 0 {
-		c.LabelClipped(listR.X+4, listR.Y+6, listR.W-8, "No matches. Type a sound name above to use it directly.", uikit.ColTextDim)
-		c.Pressable(sfxBrowserInputID.With("panel"), panel, uikit.PressOpts{})
+		c.Text.LabelClipped(listR.X+4, listR.Y+6, listR.W-8, "No matches. Type a sound name above to use it directly.", uikit.ColTextDim)
+		c.Input.Pressable(sfxBrowserInputID.With("panel"), panel, uikit.PressOpts{})
 		return
 	}
-	c.Border(listR, uikit.ColPanelHi)
-	if !c.Ctrl() {
-		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * uikit.ScrollStepPx
+	c.Draw.Border(listR, uikit.ColPanelHi)
+	if !c.Input.Ctrl() {
+		a.activeScreen().sfxBrowserScroll -= c.Input.WheelIn(listR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(rows)) * sfxBrowserRowH
 	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
-	a.activeScreen().sfxBrowserScroll = c.VScrollbar(uikit.ID("sfxbrowserlist"), track, a.activeScreen().sfxBrowserScroll, contentH, listR.H)
-	clipPrev := c.PushClip(listR)
+	a.activeScreen().sfxBrowserScroll = c.Widgets.VScrollbar(uikit.ID("sfxbrowserlist"), track, a.activeScreen().sfxBrowserScroll, contentH, listR.H)
+	clipPrev := c.Draw.PushClip(listR)
 	rowW := listR.W - uikit.ScrollBarW - 4
 	rowY := listR.Y - a.activeScreen().sfxBrowserScroll
 	for i := range rows {
@@ -192,8 +192,8 @@ func (a *App) drawSfxBrowser(w, h int32) {
 		}
 		rowY += sfxBrowserRowH
 	}
-	c.PopClip(clipPrev)
-	c.Pressable(sfxBrowserInputID.With("panel"), panel, uikit.PressOpts{})
+	c.Draw.PopClip(clipPrev)
+	c.Input.Pressable(sfxBrowserInputID.With("panel"), panel, uikit.PressOpts{})
 }
 
 // sfxBrowserHasExact reports whether a name is already an exact (case-insensitive) list entry, so the free-text row
@@ -211,8 +211,8 @@ func (a *App) sfxBrowserHasExact(name string) bool {
 // browser. The buttons consume their click so the body Use doesn't also fire. useLabel replaces the name.
 func (a *App) drawSfxRow(id uikit.WidgetID, r sdl.Rect, name string, fav bool, useLabel string) {
 	c := a.ctx
-	if c.Hovering(r) {
-		c.Fill(r, uikit.ColPanelHi)
+	if c.Input.Hovering(r) {
+		c.Draw.Fill(r, uikit.ColPanelHi)
 	}
 	consumed := false
 
@@ -221,13 +221,13 @@ func (a *App) drawSfxRow(id uikit.WidgetID, r sdl.Rect, name string, fav bool, u
 	if fav {
 		starTxt = "★"
 	}
-	if c.Button(id.With("star"), star, starTxt) {
+	if c.Widgets.Button(id.With("star"), star, starTxt) {
 		a.d.Prefs.ToggleSfxFavorite(name)
 		consumed = true
 	}
 
 	play := sdl.Rect{X: star.X + star.W + 4, Y: r.Y + (r.H-20)/2, W: 30, H: 20}
-	if c.Button(id.With("play"), play, "▶") {
+	if c.Widgets.Button(id.With("play"), play, "▶") {
 		a.previewSFX(name)
 		consumed = true
 	}
@@ -237,11 +237,11 @@ func (a *App) drawSfxRow(id uikit.WidgetID, r sdl.Rect, name string, fav bool, u
 	if useLabel != "" {
 		label = useLabel
 	}
-	c.LabelClipped(labelX, r.Y+(r.H-14)/2, r.X+r.W-labelX-4, label, uikit.ColText)
-	body := c.Pressable(id.With("r"), r, uikit.PressOpts{})
+	c.Text.LabelClipped(labelX, r.Y+(r.H-14)/2, r.X+r.W-labelX-4, label, uikit.ColText)
+	body := c.Input.Pressable(id.With("r"), r, uikit.PressOpts{})
 	// Right-click auditions without using, via previewSFX; consumed so it can't reach the backdrop's close-on-click.
-	if c.Hovering(r) && c.RightClicked() {
-		c.TakeRightClick()
+	if c.Input.Hovering(r) && c.Input.RightClicked() {
+		c.Input.TakeRightClick()
 		a.previewSFX(name)
 		return
 	}

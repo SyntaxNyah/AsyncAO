@@ -79,10 +79,10 @@ func charListRowH(fontH int32) int32 {
 
 // fontLineH is the client font's line height, or 0 when there is no font yet.
 func (a *App) fontLineH() int32 {
-	if a.ctx == nil || a.ctx.Font() == nil {
+	if a.ctx == nil || a.ctx.Fonts.Base() == nil {
 		return 0
 	}
-	return int32(a.ctx.Font().Height())
+	return int32(a.ctx.Fonts.Base().Height())
 }
 
 // charSelectWidgetsThemed reports whether the theme's canvas can host the char-select controls, so this screen
@@ -163,9 +163,9 @@ func (a *App) drawCharSelectControls(lay *charSelectLayoutCache, g charGridPlan)
 	c := a.ctx
 	// The canvas region under the app-chrome band: under Crop and Custom the canvas runs off the window edges, and
 	// this keeps controls out of the menu bar and server-tab strip.
-	prev := c.PushClip(lay.clip)
+	prev := c.Draw.PushClip(lay.clip)
 	done := a.drawCharSelectControlsIn(lay, g)
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 	return done
 }
 
@@ -173,7 +173,7 @@ func (a *App) drawCharSelectControls(lay *charSelectLayoutCache, g charGridPlan)
 func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPlan) bool {
 	c, scr := a.ctx, a.activeScreen()
 	if r, ok := lay.rect(charSelectSearchKey); ok {
-		scr.charSearch, _ = c.TextField(uikit.ID("charsearch"), r, scr.charSearch, "Search...")
+		scr.charSearch, _ = c.Fields.TextField(uikit.ID("charsearch"), r, scr.charSearch, "Search...")
 	}
 	// char_taken: AO2's filter checkbox, default checked (charselect.cpp:99); the theme sizes the slot, not the box.
 	if r, ok := lay.rect(charSelectTakenKey); ok {
@@ -183,17 +183,17 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 			y += gap
 		}
 		was := scr.charShowTaken
-		scr.charShowTaken = c.Checkbox(uikit.ID("App.drawCharSelectControlsIn/Taken"), r.X, y, "Taken", scr.charShowTaken)
+		scr.charShowTaken = c.Widgets.Checkbox(uikit.ID("App.drawCharSelectControlsIn/Taken"), r.X, y, "Taken", scr.charShowTaken)
 		if scr.charShowTaken != was {
 			// The filter changed under both views; a stale scroll offset could park either past its end.
 			scr.charScroll, scr.charListScroll = 0, 0
 		}
-		c.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: uikit.CheckboxBoxPx},
+		c.Tips.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: uikit.CheckboxBoxPx},
 			"Show characters other players are already using")
 	}
 	// Spectate needs a session; this row draws before the handshake completes, so the button is absent until then.
 	if r, ok := lay.rect(charSelectSpectatorKey); ok && a.activeState().sess != nil {
-		if c.Button(uikit.ID("App.drawCharSelectControlsIn/Spectate"), r, "Spectate") {
+		if c.Widgets.Button(uikit.ID("App.drawCharSelectControlsIn/Spectate"), r, "Spectate") {
 			a.spectate()
 			return true
 		}
@@ -202,11 +202,11 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	// is Back, and Disconnect stays in the menu bar.
 	if r, ok := lay.rect(charSelectBackKey); ok {
 		if a.activeState().room != nil {
-			if c.Button(uikit.ID("App.drawCharSelectControlsIn/Back"), r, "Back") {
+			if c.Widgets.Button(uikit.ID("App.drawCharSelectControlsIn/Back"), r, "Back") {
 				a.screen = ScreenCourtroom
 				return true
 			}
-		} else if c.ButtonCol(uikit.ID("App.drawCharSelectControlsIn/Disconnect"), r, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
+		} else if c.Widgets.ButtonCol(uikit.ID("App.drawCharSelectControlsIn/Disconnect"), r, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.requestDisconnect() // confirm first unless instant-disconnect is set
 			return true
 		}
@@ -232,10 +232,10 @@ func (a *App) charSelectReady() bool {
 
 // charSelectWardrobeButton opens the Wardrobe from Character Select.
 func (a *App) charSelectWardrobeButton(id uikit.WidgetID, r sdl.Rect) {
-	if a.ctx.Button(id.With("Wardrobe"), r, "Wardrobe") {
+	if a.ctx.Widgets.Button(id.With("Wardrobe"), r, "Wardrobe") {
 		a.openWardrobe()
 	}
-	a.ctx.Tooltip(r, "Your saved characters: switch to one, or wear it as an iniswap")
+	a.ctx.Tips.Tooltip(r, "Your saved characters: switch to one, or wear it as an iniswap")
 }
 
 // drawCharSelectPageArrows wires char_select_left / char_select_right.
@@ -251,16 +251,16 @@ func (a *App) drawCharSelectPageArrows(lay *charSelectLayoutCache, g charGridPla
 	}
 	page := g.rowOffset(rows)
 	if r, ok := lay.rect(charSelectLeftKey); ok {
-		if c.Button(uikit.ID("App.drawCharSelectPageArrows/<"), r, "<") {
+		if c.Widgets.Button(uikit.ID("App.drawCharSelectPageArrows/<"), r, "<") {
 			*scroll -= page
 		}
-		c.Tooltip(r, "Previous page")
+		c.Tips.Tooltip(r, "Previous page")
 	}
 	if r, ok := lay.rect(charSelectRightKey); ok {
-		if c.Button(uikit.ID("App.drawCharSelectPageArrows/>"), r, ">") {
+		if c.Widgets.Button(uikit.ID("App.drawCharSelectPageArrows/>"), r, ">") {
 			*scroll += page
 		}
-		c.Tooltip(r, "Next page")
+		c.Tips.Tooltip(r, "Next page")
 	}
 }
 
@@ -279,16 +279,16 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 	matches := rows.matches(query, showTaken)
 	contentH := matches * rowH
 	scroll := scr.charListScroll
-	scroll -= c.WheelIn(body) * uikit.ScrollStepPx
+	scroll -= c.Input.WheelIn(body) * uikit.ScrollStepPx
 	track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-	scroll = c.VScrollbar(uikit.ID("charlist"), track, scroll, contentH, body.H)
+	scroll = c.Widgets.VScrollbar(uikit.ID("charlist"), track, scroll, contentH, body.H)
 	scr.charListScroll = scroll
 	textW := body.W - uikit.ScrollBarW - scrollBarGap - charListTextInsetPx
 	if textW < 1 {
 		return
 	}
-	// PushClip, not SetClipRect: it fences input too, so a row scrolled under the header is not clickable.
-	prev := c.PushClip(body)
+	// Draw.PushClip, not SetClipRect: it fences input too, so a row scrolled under the header is not clickable.
+	prev := c.Draw.PushClip(body)
 	n := int32(0)
 	for i := range rows.chars {
 		if rows.hidden(i, query, showTaken) {
@@ -301,26 +301,26 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 			continue // culled: a 4000-name column draws one screenful, not 4000 rows
 		}
 		row := sdl.Rect{X: body.X, Y: y, W: body.W - uikit.ScrollBarW, H: rowH}
-		press := c.Pressable(uikit.ID("App.drawCharNameList/row").At(i), row, uikit.PressOpts{})
+		press := c.Input.Pressable(uikit.ID("App.drawCharNameList/row").At(i), row, uikit.PressOpts{})
 		switch {
 		case i == scr.charListSel:
-			c.Fill(row, uikit.ColAccent) // the same character the grid outlines
+			c.Draw.Fill(row, uikit.ColAccent) // the same character the grid outlines
 		case press.Hover:
-			c.Fill(row, uikit.ColPanelHi)
+			c.Draw.Fill(row, uikit.ColPanelHi)
 		}
 		// AO2 disables a taken row rather than hiding it while the taken filter is on (charselect.cpp:381-384).
 		ink := uikit.ColText
 		if rows.taken(i) {
 			ink = uikit.ColTextDim
 		}
-		c.LabelClipped(row.X+charListTextInsetPx, y+(rowH-a.fontLineH())/2, textW, rows.name(i), ink)
+		c.Text.LabelClipped(row.X+charListTextInsetPx, y+(rowH-a.fontLineH())/2, textW, rows.name(i), ink)
 		if !press.Hover {
 			continue
 		}
-		if c.DoubleClicked() && !rows.taken(i) {
+		if c.Input.DoubleClicked() && !rows.taken(i) {
 			// AO2's itemDoubleClicked → char_clicked (charselect.cpp:55, :183).
-			c.TakeDoubleClick() // consumed: the grid must not also read it
-			c.PopClip(prev)
+			c.Input.TakeDoubleClick() // consumed: the grid must not also read it
+			c.Draw.PopClip(prev)
 			a.pickCharacter(i)
 			return
 		}
@@ -329,7 +329,7 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 			scr.charScroll = revealRowInGrid(g, ord, scr.charScroll)
 		}
 	}
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 }
 
 // revealRowInGrid returns the grid scroll offset that brings the ord-th filtered cell into view with the least

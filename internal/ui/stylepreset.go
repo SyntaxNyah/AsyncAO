@@ -56,11 +56,11 @@ func (a *App) saveStylePreset(name string) {
 // row per saved mood (Apply, bind a key, delete). It returns the y below the last row for the sections that follow.
 // styleBoxRect already counts these rows into the box height, and the body scrolls.
 func (a *App) drawStylePresets(c *uikit.Ctx, x, y, w int32) int32 {
-	c.LabelClipped(x, y, w, "Saved styles — Save current, click to apply, bind a key:", uikit.ColTextDim)
+	c.Text.LabelClipped(x, y, w, "Saved styles — Save current, click to apply, bind a key:", uikit.ColTextDim)
 	y += 20
 	const saveBtnW = int32(70)
-	a.stylePresetNameInput, _ = c.TextField(uikit.ID("stylePresetName"), sdl.Rect{X: x, Y: y, W: w - saveBtnW - 4, H: 22}, a.stylePresetNameInput, "name this mood")
-	if c.Button(uikit.ID("App.drawStylePresets/Save"), sdl.Rect{X: x + w - saveBtnW, Y: y, W: saveBtnW, H: 22}, "Save") {
+	a.stylePresetNameInput, _ = c.Fields.TextField(uikit.ID("stylePresetName"), sdl.Rect{X: x, Y: y, W: w - saveBtnW - 4, H: 22}, a.stylePresetNameInput, "name this mood")
+	if c.Widgets.Button(uikit.ID("App.drawStylePresets/Save"), sdl.Rect{X: x + w - saveBtnW, Y: y, W: saveBtnW, H: 22}, "Save") {
 		a.saveStylePreset(a.stylePresetNameInput)
 		a.stylePresetNameInput = ""
 	}
@@ -68,16 +68,16 @@ func (a *App) drawStylePresets(c *uikit.Ctx, x, y, w int32) int32 {
 	const bindW, delW = int32(48), int32(22)
 	applyW := w - bindW - delW - 8
 	for i, pr := range a.d.Prefs.Load().StylePresets() {
-		if c.Button(uikit.ID("App.drawStylePresets").With(pr.Name).At(i), sdl.Rect{X: x, Y: y, W: applyW, H: 22}, pr.Name) {
+		if c.Widgets.Button(uikit.ID("App.drawStylePresets").With(pr.Name).At(i), sdl.Rect{X: x, Y: y, W: applyW, H: 22}, pr.Name) {
 			a.applyStylePreset(pr)
 		}
 		// The chord, not the letter: handleStylePresetKeys reads bareBindKey
 		// (qol.go), so this preset applies on Alt+<key>. "..." is armed.
 		keyLabel := bindChipLabel(pr.Key, a.stylePresetBindFor == pr.Name, "...", "key")
-		if c.Button(uikit.ID("App.drawStylePresets").With(keyLabel).At(i), sdl.Rect{X: x + applyW + 4, Y: y, W: bindW, H: 22}, keyLabel) {
+		if c.Widgets.Button(uikit.ID("App.drawStylePresets").With(keyLabel).At(i), sdl.Rect{X: x + applyW + 4, Y: y, W: bindW, H: 22}, keyLabel) {
 			a.stylePresetBindFor = pr.Name // arm the key-capture (pollStylePresetBind finishes it)
 		}
-		if c.Button(uikit.ID("App.drawStylePresets/x").At(i), sdl.Rect{X: x + applyW + bindW + 8, Y: y, W: delW, H: 22}, "x") {
+		if c.Widgets.Button(uikit.ID("App.drawStylePresets/x").At(i), sdl.Rect{X: x + applyW + bindW + 8, Y: y, W: delW, H: 22}, "x") {
 			a.d.Prefs.DeleteStylePreset(i)
 			break // the list changed; the rest redraws next frame
 		}
@@ -94,10 +94,10 @@ func (a *App) pollStylePresetBind() {
 		return
 	}
 	c := a.ctx
-	if c.Key() == 0 {
+	if c.Input.Key() == 0 {
 		return
 	}
-	key := strings.ToLower(sdl.GetKeyName(c.Key()))
+	key := strings.ToLower(sdl.GetKeyName(c.Input.Key()))
 	for i, pr := range a.d.Prefs.Load().StylePresets() {
 		if pr.Name == a.stylePresetBindFor {
 			a.d.Prefs.SetStylePresetKey(i, key)

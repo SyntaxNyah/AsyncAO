@@ -28,7 +28,7 @@ import (
 // (a.chatPct).
 const exportChatFontDivisor = 252 // ≈ 18 text rows × UIFontSize(14)
 
-// exportChatPct maps the capture height and the user's TextScale to a ChatFontFor percent, clamped to the chat-scale
+// exportChatPct maps the capture height and the user's TextScale to a Fonts.ChatFor percent, clamped to the chat-scale
 // range.
 func exportChatPct(vpH int32, textScale int) int {
 	if textScale <= 0 {
@@ -189,26 +189,26 @@ func (a *App) drawExportOptions(id uikit.WidgetID, x, y int32, withSpeed bool) i
 	opts := a.d.Prefs.Load().Export
 	fx := int32(pad + 130)
 
-	c.Label(pad, y+5, "Size:", uikit.ColText)
-	if next, changed := c.Dropdown(uikit.ID("exp_size"), sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportHeightLabels, nearestPresetIdx(exportHeightPresets, opts.HeightPx)); changed {
+	c.Text.Label(pad, y+5, "Size:", uikit.ColText)
+	if next, changed := c.Dropdowns.Show(uikit.ID("exp_size"), sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportHeightLabels, nearestPresetIdx(exportHeightPresets, opts.HeightPx)); changed {
 		opts.HeightPx = exportHeightPresets[next]
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	hh := int32(opts.HeightPx)
 	maxSecs := exportMaxFrames(hh*4/3, hh) / max(1, opts.FPS)
-	c.Label(fx+190, y+5, fmt.Sprintf("GIF up to ~%ds (bigger = shorter); WebP runs longer", maxSecs), uikit.ColTextDim)
+	c.Text.Label(fx+190, y+5, fmt.Sprintf("GIF up to ~%ds (bigger = shorter); WebP runs longer", maxSecs), uikit.ColTextDim)
 	y += 32
 
-	c.Label(pad, y+5, "Frame rate:", uikit.ColText)
-	if next, changed := c.Dropdown(uikit.ID("exp_fps"), sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportFPSLabels, nearestPresetIdx(exportFPSPresets, opts.FPS)); changed {
+	c.Text.Label(pad, y+5, "Frame rate:", uikit.ColText)
+	if next, changed := c.Dropdowns.Show(uikit.ID("exp_fps"), sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportFPSLabels, nearestPresetIdx(exportFPSPresets, opts.FPS)); changed {
 		opts.FPS = exportFPSPresets[next]
 		a.d.Prefs.SetExportOpts(opts)
 	}
-	c.Label(fx+190, y+5, "higher = smoother but bigger", uikit.ColTextDim)
+	c.Text.Label(fx+190, y+5, "higher = smoother but bigger", uikit.ColTextDim)
 	y += 32
 
 	// Put the finished export file on the clipboard (Windows) so it pastes straight into Discord.
-	if next := c.Checkbox(id.With("Copy the finished file to the clipboard (paste straight into Discord — Windows)"), pad, y, "Copy the finished file to the clipboard (paste straight into Discord — Windows)", opts.CopyToClipboard); next != opts.CopyToClipboard {
+	if next := c.Widgets.Checkbox(id.With("Copy the finished file to the clipboard (paste straight into Discord — Windows)"), pad, y, "Copy the finished file to the clipboard (paste straight into Discord — Windows)", opts.CopyToClipboard); next != opts.CopyToClipboard {
 		opts.CopyToClipboard = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
@@ -229,25 +229,25 @@ func (a *App) drawExportOptions(id uikit.WidgetID, x, y int32, withSpeed bool) i
 	}
 	y += 30
 
-	if next := c.Checkbox(id.With("Loop the animation forever (off = play once)"), pad, y, "Loop the animation forever (off = play once)", opts.Loop); next != opts.Loop {
+	if next := c.Widgets.Checkbox(id.With("Loop the animation forever (off = play once)"), pad, y, "Loop the animation forever (off = play once)", opts.Loop); next != opts.Loop {
 		opts.Loop = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	y += 28
 
 	// Watermark: a small corner credit on GIF/WebP exports, not the comic.
-	if next := c.Checkbox(id.With("Watermark the export (top-right corner stamp)"), pad, y, "Watermark the export (top-right corner stamp)", opts.Watermark); next != opts.Watermark {
+	if next := c.Widgets.Checkbox(id.With("Watermark the export (top-right corner stamp)"), pad, y, "Watermark the export (top-right corner stamp)", opts.Watermark); next != opts.Watermark {
 		opts.Watermark = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	y += 28
 	if opts.Watermark {
-		c.Label(pad+16, y+5, "Text:", uikit.ColTextDim)
-		if next, _ := c.TextField(uikit.ID("exp_wmtext"), sdl.Rect{X: fx, Y: y, W: 220, H: fieldH}, opts.WatermarkText, "blank = server · date"); next != opts.WatermarkText {
+		c.Text.Label(pad+16, y+5, "Text:", uikit.ColTextDim)
+		if next, _ := c.Fields.TextField(uikit.ID("exp_wmtext"), sdl.Rect{X: fx, Y: y, W: 220, H: fieldH}, opts.WatermarkText, "blank = server · date"); next != opts.WatermarkText {
 			opts.WatermarkText = next
 			a.d.Prefs.SetExportOpts(opts)
 		}
-		c.Label(fx+230, y+5, "blank stamps the recording's server + date", uikit.ColTextDim)
+		c.Text.Label(fx+230, y+5, "blank stamps the recording's server + date", uikit.ColTextDim)
 		y += 30
 	}
 
@@ -525,8 +525,8 @@ func (a *App) beginExportScaleBracket() {
 	if a.exportSavedDevScale != 0 {
 		return // already bracketed
 	}
-	a.exportSavedDevScale = int(a.ctx.TextDevPct())
-	a.ctx.SetTextDevScale(uikit.DefaultScalePct)
+	a.exportSavedDevScale = int(a.ctx.Scale.TextDevPct())
+	a.ctx.Scale.SetTextDev(uikit.DefaultScalePct)
 }
 
 // endExportScaleBracket restores the live text device scale saved by beginExportScaleBracket. No-op when not bracketed.
@@ -534,7 +534,7 @@ func (a *App) endExportScaleBracket() {
 	if a.exportSavedDevScale == 0 {
 		return
 	}
-	a.ctx.SetTextDevScale(a.exportSavedDevScale)
+	a.ctx.Scale.SetTextDev(a.exportSavedDevScale)
 	a.exportSavedDevScale = 0
 }
 
@@ -831,9 +831,9 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect,
 	// into.
 	court := lay.area
 	if page, ok := a.themePage("courtroombackground"); ok {
-		c.DrawTexture(a.themeFrame(page), court)
+		c.Draw.Texture(a.themeFrame(page), court)
 	} else {
-		c.Fill(court, uikit.ColPanel)
+		c.Draw.Fill(court, uikit.ColPanel)
 	}
 	// visible_when is resolved once per export frame against the export's room (j.room), not the live session, so
 	// `visible_when = shout:objection` lights up on the recorded objection.
@@ -843,7 +843,7 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect,
 	a.drawElementBands(lay, theme.BandBackdrop)
 
 	vp, _ := lay.rect("viewport")
-	c.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
+	c.Draw.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	a.exportGraphPane(j).stage.Render(c.Ren, sc, vp)
 	if box, ok := lay.rect("ao2_chatbox"); ok {
 		a.drawExportChatbox(j, sc, chatboxSpec{vp: vp, lay: lay, box: box})
@@ -901,11 +901,11 @@ func (a *App) drawExportStamp(j *gifExportJob, vp sdl.Rect) {
 		return
 	}
 	c := a.ctx
-	w := c.TextWidth(j.stamp)
+	w := c.Text.Width(j.stamp)
 	x := vp.X + vp.W - w - 8
 	y := vp.Y + 6
-	c.Label(x+1, y+1, j.stamp, sdl.Color{R: 10, G: 10, B: 12, A: 255})
-	c.Label(x, y, j.stamp, sdl.Color{R: 228, G: 228, B: 232, A: 255})
+	c.Text.Label(x+1, y+1, j.stamp, sdl.Color{R: 10, G: 10, B: 12, A: 255})
+	c.Text.Label(x, y, j.stamp, sdl.Color{R: 228, G: 228, B: 232, A: 255})
 }
 
 // finishGifExport tears down the capture, restores the viewport's preanim callback, and hands the frames to an
@@ -1031,7 +1031,7 @@ func (a *App) pollGifExport() {
 	case res := <-a.gifResultCh:
 		a.warnLine = res.msg
 		if res.path != "" && a.d.Prefs.Load().Export.CopyToClipboard {
-			if a.d.Desktop.CopyFileToClipboard(a.ctx.Window(), res.path) {
+			if a.d.Desktop.CopyFileToClipboard(a.ctx.Window.Handle(), res.path) {
 				a.warnLine += "  📋 on the clipboard"
 			}
 		}
@@ -1044,7 +1044,7 @@ func (a *App) pollGifExport() {
 // viewport.
 func (a *App) drawGifProgress(winW, winH int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: winW, H: winH}, sdl.Color{R: 10, G: 10, B: 14, A: 255})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: winW, H: winH}, sdl.Color{R: 10, G: 10, B: 14, A: 255})
 	j := a.gif
 	cx := winW / 2
 	cy := winH / 2
@@ -1056,9 +1056,9 @@ func (a *App) drawGifProgress(winW, winH int32) {
 		if strings.EqualFold(filepath.Ext(j.loadPath), recordingExt) {
 			verb = "recording"
 		}
-		c.Label(cx-120, cy-30, "📖  Reading "+verb+"…", uikit.ColText)
-		c.LabelClipped(cx-160, cy, 320, j.loadName, uikit.ColTextDim)
-		if c.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
+		c.Text.Label(cx-120, cy-30, "📖  Reading "+verb+"…", uikit.ColText)
+		c.Text.LabelClipped(cx-160, cy, 320, j.loadName, uikit.ColTextDim)
+		if c.Widgets.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
 			a.gif = nil // abandon the pending result; the goroutine finishes and dies
 			a.gifExporting = false
 		}
@@ -1068,9 +1068,9 @@ func (a *App) drawGifProgress(winW, winH int32) {
 	// Format-seed phase: fetching the server's extensions.json before the warm. A brief, network-bounded step with a
 	// Cancel that abandons the pending seed result.
 	if j != nil && j.seeding {
-		c.Label(cx-120, cy-30, "🔎  Checking server formats…", uikit.ColText)
-		c.LabelClipped(cx-160, cy, 320, j.seedOriginTo, uikit.ColTextDim)
-		if c.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
+		c.Text.Label(cx-120, cy-30, "🔎  Checking server formats…", uikit.ColText)
+		c.Text.LabelClipped(cx-160, cy, 320, j.seedOriginTo, uikit.ColTextDim)
+		if c.Widgets.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
 			a.releaseExportGraph(j)
 			a.gif = nil // abandon the pending seed; the goroutine finishes and dies
 			a.gifExporting = false
@@ -1082,15 +1082,15 @@ func (a *App) drawGifProgress(winW, winH int32) {
 	// Pre-warm phase: loading the scene's sprites before the first capture.
 	if j != nil && j.warming {
 		total := len(j.warmRefs)
-		c.Label(cx-120, cy-30, "🎞  Loading scene assets…", uikit.ColText)
-		c.Label(cx-120, cy, fmt.Sprintf("%d / %d ready", j.warmResident, total), uikit.ColTextDim)
+		c.Text.Label(cx-120, cy-30, "🎞  Loading scene assets…", uikit.ColText)
+		c.Text.Label(cx-120, cy, fmt.Sprintf("%d / %d ready", j.warmResident, total), uikit.ColTextDim)
 		bar := sdl.Rect{X: cx - 160, Y: cy + 26, W: 320, H: 14}
-		c.Fill(bar, uikit.ColPanel)
+		c.Draw.Fill(bar, uikit.ColPanel)
 		if total > 0 {
 			fillW := int32(j.warmResident) * bar.W / int32(total)
-			c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
+			c.Draw.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
 		}
-		if c.Button(uikit.ID("App.drawGifProgress/▶ Start now"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "▶ Start now") {
+		if c.Widgets.Button(uikit.ID("App.drawGifProgress/▶ Start now"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "▶ Start now") {
 			j.warming = false // skip the wait; capture with whatever has loaded
 		}
 		return
@@ -1106,7 +1106,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 			label = "🖼  Rendering comic…"
 		}
 	}
-	c.Label(cx-120, cy-30, label, uikit.ColText)
+	c.Text.Label(cx-120, cy-30, label, uikit.ColText)
 
 	// Progress fraction: GIF/WebP are bounded by the frame cap, so their bar is frames/cap. A comic streams the script
 	// rather than fill a frame cap, so its bar tracks progress through the events.
@@ -1125,14 +1125,14 @@ func (a *App) drawGifProgress(winW, winH int32) {
 		frac = float64(done) / float64(capFrames)
 		sub = fmt.Sprintf("%d frames captured (%d%% of the cap)", done, int(frac*100))
 	}
-	c.Label(cx-120, cy, sub, uikit.ColTextDim)
+	c.Text.Label(cx-120, cy, sub, uikit.ColTextDim)
 
 	bar := sdl.Rect{X: cx - 160, Y: cy + 26, W: 320, H: 14}
-	c.Fill(bar, uikit.ColPanel)
+	c.Draw.Fill(bar, uikit.ColPanel)
 	fillW := int32(frac * float64(bar.W))
 	fillW = value.Clamp(fillW, 0, bar.W)
-	c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
-	if c.Button(uikit.ID("App.drawGifProgress/■ Stop & save"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "■ Stop & save") {
+	c.Draw.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
+	if c.Widgets.Button(uikit.ID("App.drawGifProgress/■ Stop & save"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "■ Stop & save") {
 		a.finishGifExport() // keep what's been captured so far
 	}
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // TestDrawnTextWidthIsTheRasterWidth: at a fractional UI scale, where the logical and device faces round apart,
-// DrawnTextWidth is the width of the texture the label draw blits, to the pixel.
+// Text.DrawnWidth is the width of the texture the label draw blits, to the pixel.
 func TestDrawnTextWidthIsTheRasterWidth(t *testing.T) {
 	const (
 		scalePct = 125
@@ -20,14 +20,14 @@ func TestDrawnTextWidthIsTheRasterWidth(t *testing.T) {
 		t.Skipf("kit unavailable: %v", err)
 	}
 	defer c.Destroy()
-	c.SetUIScale(scalePct)
+	c.Scale.SetUI(scalePct)
 	runes := []rune(line)
 	for _, n := range []int{len(runes) / 2, len(runes)} {
-		tex, ok := c.textTextureBold(string(runes[:n]), ColText, c.font, false)
+		tex, ok := c.Text.textTextureBold(string(runes[:n]), ColText, c.Fonts.font, false)
 		if !ok {
 			t.Fatalf("the %d-rune prefix did not rasterize", n)
 		}
-		if got, want := c.DrawnTextWidth(c.font, string(runes[:n]), false), tex.logicalW(); value.Abs(got-want) > 1 {
+		if got, want := c.Text.DrawnWidth(c.Fonts.font, string(runes[:n]), false), tex.logicalW(); value.Abs(got-want) > 1 {
 			t.Errorf("DrawnTextWidth of a %d-rune prefix = %d, the drawn texture is %d px (±1)", n, got, want)
 		}
 	}

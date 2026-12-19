@@ -1,6 +1,8 @@
 package uikit
 
-import "golang.org/x/image/font/sfnt"
+import (
+	"golang.org/x/image/font/sfnt"
+)
 
 // cjkLeadByte is the UTF-8 lead byte of U+3000, where the CJK blocks begin.
 const cjkLeadByte = 0xE3
@@ -73,13 +75,11 @@ func parseCover(data []byte) *sfnt.Font {
 }
 
 // Caps on the faces the kit holds (hard rule 4).
-const (
-	// CensusFaceCap bounds faces added to the live chain per session; buildSet opens each in every per-size font set.
-	CensusFaceCap = 6
+// CensusFaceCap bounds faces added to the live chain per session; buildSet opens each in every per-size font set.
+const CensusFaceCap = 6
 
-	// CensusQueueCap bounds runes awaiting an answer in a fixed array; past it recording stops until the queue drains.
-	CensusQueueCap = 32
-)
+// CensusQueueCap bounds runes awaiting an answer in a fixed array; past it recording stops until the queue drains.
+const CensusQueueCap = 32
 
 // ThemeFaceCap bounds the distinct theme-declared face files held at once. Real themes reuse one or two families, so 4
 // (matching FontChainCap) is enough; past it an element keeps the client font (hard rule 4).

@@ -40,24 +40,24 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	wasActive := a.cmWin.dragging || a.cmWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.cmPanelRect(w, h)                      // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, uikit.ColPanel)
-	c.Border(panel, chipCMColor)                                                           // gold = CM
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
+	c.Draw.Fill(panel, uikit.ColPanel)
+	c.Draw.Border(panel, chipCMColor)                                                           // gold = CM
+	c.Draw.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.cmWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W - 84 - modDashIn, H: floatTitleH}, pressed)
 	cgrip := sdl.Rect{X: panel.X + panel.W - floatGripSz, Y: panel.Y + panel.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.cmWin, cgrip, panel, cmPanelMinW, cmPanelMinH, pressed)
-	a.ctx.ResizeGrip(cgrip)
+	a.ctx.Widgets.ResizeGrip(cgrip)
 	if wasActive && !a.cmWin.dragging && !a.cmWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelCM, panel, w, h)
 	}
 	x := panel.X + modDashIn
 
-	c.Heading(x, panel.Y+12, "CM — Area Control", uikit.ColText)
-	if c.Button(uikit.ID("App.drawCMPanel/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
+	c.Text.Heading(x, panel.Y+12, "CM — Area Control", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawCMPanel/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showCMPanel = false
 		return
 	}
-	c.LabelClipped(x, panel.Y+46, pw-2*modDashIn, "Area: "+a.myAreaName(), uikit.ColTextDim)
+	c.Text.LabelClipped(x, panel.Y+46, pw-2*modDashIn, "Area: "+a.myAreaName(), uikit.ColTextDim)
 
 	// Global area controls (no target needed). Flow + wrap.
 	y := panel.Y + 72
@@ -66,12 +66,12 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 		if cmd == "" {
 			return
 		}
-		bw := c.TextWidth(label) + 18
+		bw := c.Text.Width(label) + 18
 		if bx+bw > panel.X+pw-modDashIn {
 			bx = x
 			y += btnH + 6
 		}
-		if c.Button(uikit.ID("App.drawCMPanel").With(label), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, label) {
+		if c.Widgets.Button(uikit.ID("App.drawCMPanel").With(label), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, label) {
 			a.sendModCommand(cmd)
 		}
 		bx += bw + 6
@@ -82,32 +82,32 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	y += btnH + 14
 
 	// Room roster with a per-row area-kick.
-	c.Label(x, y, "Players in this area:", uikit.ColTextDim)
+	c.Text.Label(x, y, "Players in this area:", uikit.ColTextDim)
 	y += 22
 	footerH := int32(36)
 	a.drawCMRoster(sdl.Rect{X: x, Y: y, W: pw - 2*modDashIn, H: panel.Y + ph - footerH - 12 - y}, sw)
 
 	fy := panel.Y + ph - footerH
-	c.LabelClipped(x, fy, pw-2*modDashIn, "Claim / leave CM with /cm · /uncm. Lock seals the area to newcomers.", uikit.ColTextDim)
+	c.Text.LabelClipped(x, fy, pw-2*modDashIn, "Claim / leave CM with /cm · /uncm. Lock seals the area to newcomers.", uikit.ColTextDim)
 }
 
 // drawCMRoster lists the area's players with a per-row "Kick" for the detected server software.
 func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 	c := a.ctx
-	c.Border(r, uikit.ColPanelHi)
+	c.Draw.Border(r, uikit.ColPanelHi)
 	roster := a.rosterView()
 	if len(roster) == 0 {
-		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players in the live list yet.", uikit.ColTextDim)
+		c.Text.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players in the live list yet.", uikit.ColTextDim)
 		return
 	}
-	if !c.Ctrl() {
-		a.activeScreen().cmRosterScroll -= c.WheelIn(r) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() {
+		a.activeScreen().cmRosterScroll -= c.Input.WheelIn(r) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(roster)) * modRosterRowH
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	a.activeScreen().cmRosterScroll = c.VScrollbar(uikit.ID("cmroster"), track, a.activeScreen().cmRosterScroll, contentH, r.H)
-	clipPrev := c.PushClip(r)
-	defer c.PopClip(clipPrev)
+	a.activeScreen().cmRosterScroll = c.Widgets.VScrollbar(uikit.ID("cmroster"), track, a.activeScreen().cmRosterScroll, contentH, r.H)
+	clipPrev := c.Draw.PushClip(r)
+	defer c.Draw.PopClip(clipPrev)
 	rowY := r.Y - a.activeScreen().cmRosterScroll
 	rowW := r.W - uikit.ScrollBarW - 4
 	for i := range roster {
@@ -117,15 +117,15 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 		}
 		if rowY >= r.Y-modRosterRowH {
 			rrow := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: modRosterRowH - 2}
-			if c.Hovering(rrow) {
-				c.Fill(rrow, uikit.ColPanelHi)
+			if c.Input.Hovering(rrow) {
+				c.Draw.Fill(rrow, uikit.ColPanelHi)
 			}
 			textW := rowW - 12
 			// Per-row area-kick when the software supports it and the row has a UID.
 			if cmd := courtroom.AreaKick(sw, p.uid); cmd != "" {
-				kw := c.TextWidth("Kick") + 14
+				kw := c.Text.Width("Kick") + 14
 				kr := sdl.Rect{X: rrow.X + rowW - kw - 2, Y: rowY + (modRosterRowH-btnH)/2, W: kw, H: btnH}
-				if c.Button(uikit.ID("App.drawCMRoster/Kick").At(i), kr, "Kick") {
+				if c.Widgets.Button(uikit.ID("App.drawCMRoster/Kick").At(i), kr, "Kick") {
 					a.sendModCommand(cmd)
 				}
 				textW = rowW - kw - 16

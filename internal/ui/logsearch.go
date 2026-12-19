@@ -47,7 +47,7 @@ func searchMatches(text, query string) []matchSpan {
 // focusLogSearch puts the caret into the log find field; the focus stays armed if the panel is off screen.
 func (a *App) focusLogSearch() {
 	if a.ctx != nil {
-		a.ctx.Focus(uikit.ID("logsearch"))
+		a.ctx.Focus.Set(uikit.ID("logsearch"))
 	}
 }
 
@@ -67,7 +67,7 @@ func (a *App) drawLogSearchHighlight(which, li int, listX, y, wrapW, lineH int32
 		x0 := listX + indent + a.logPrefixWidth(which, li, text, font, runes, m.start)
 		x1 := listX + indent + a.logPrefixWidth(which, li, text, font, runes, m.end)
 		if x1 > x0 {
-			a.ctx.Fill(sdl.Rect{X: x0, Y: y, W: x1 - x0, H: lineH}, searchFillColor)
+			a.ctx.Draw.Fill(sdl.Rect{X: x0, Y: y, W: x1 - x0, H: lineH}, searchFillColor)
 		}
 	}
 }

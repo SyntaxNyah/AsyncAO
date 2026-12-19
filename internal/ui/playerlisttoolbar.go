@@ -119,7 +119,7 @@ func (s *plStrip) placeFlex(want, min int32) (sdl.Rect, bool) {
 		return sdl.Rect{}, false // narrower than a bare tick box: nothing legible fits
 	}
 	if min > lineW {
-		// Wider than the whole panel: clamp rather than drop, because Button and CheckboxIn clip their own labels.
+		// Wider than the whole panel: clamp rather than drop, because Button and Widgets.CheckboxIn clip their own labels.
 		min = lineW
 	}
 	if want < min {

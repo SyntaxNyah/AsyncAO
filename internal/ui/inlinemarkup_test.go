@@ -13,11 +13,11 @@ func TestInsertICInlineAtCaret(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
 	a.draftRef().IC = "hello"
-	a.ctx.Focus(icFieldID)
+	a.ctx.Focus.Set(icFieldID)
 	driveFrame(a) // the caret lands at the end
 	const back = 3
 	for range back {
-		a.ctx.BeginFrame(frameHarnessDt)
+		a.ctx.Frame.Begin(frameHarnessDt)
 		keyDown(a.ctx, sdl.K_LEFT, 0)
 		a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	}
@@ -34,9 +34,9 @@ func TestInsertICInlineAtCaret(t *testing.T) {
 // TestInsertICInlineAppendsWhenUnfocused pins the fallback: an unfocused field
 // appends, so the button always lands the code.
 func TestInsertICInlineAppendsWhenUnfocused(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.draftRef().IC = "hi"
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	a.insertICInline(`\f`)
 	if a.draftRef().IC != "hi\\f" {
 		t.Fatalf("icInput = %q, want %q", a.draftRef().IC, "hi\\f")

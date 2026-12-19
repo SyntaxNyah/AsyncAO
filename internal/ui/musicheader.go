@@ -1,12 +1,12 @@
 package ui
 
 // The Music panel's header row: the planner and the overflow menu.
-// One left-to-right cursor, so controls can't overlap: Ctx.Button doesn't consume clicks, so one click on two
+// One left-to-right cursor, so controls can't overlap: Ctx.Widgets.Button doesn't consume clicks, so one click on two
 // overlapped buttons fires both.
 // AO2-Client keeps these actions and its playback flags in the music list's right-click menu (courtroom.cpp:5821-5875),
 // so here the common actions are icon buttons and the rest moves to an overflow menu that right-clicking the list also
 // opens.
-// Icons are vector (drawToolIcon), not font glyphs: LogFont's primary face isn't guaranteed to cover Geometric Shapes.
+// Icons are vector (drawToolIcon), not font glyphs: Fonts.Log's primary face isn't guaranteed to cover Geometric Shapes.
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
@@ -357,20 +357,20 @@ func (a *App) musicMenuFrame(w, h int32) {
 		return
 	}
 	c := a.ctx
-	if c.ModalOpen() {
+	if c.Layers.ModalOpen() {
 		s.musicMenuOpen = false
 		return
 	}
 	panel := a.musicMenuRect(w, h, s.musicMenuThemed)
-	c.PushLayer(uikit.LayerPopover, musicMenuInputID, panel)
-	defer c.PopLayer()
-	if c.TakePressOutside(panel) {
+	c.Layers.Push(uikit.LayerPopover, musicMenuInputID, panel)
+	defer c.Layers.Pop()
+	if c.Input.TakePressOutside(panel) {
 		s.musicMenuOpen = false
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
-	if c.RightClicked() && !c.Hovering(panel) {
+	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
 		s.musicMenuOpen = false
-		c.TakeRightClick()
+		c.Input.TakeRightClick()
 	}
 }
 
@@ -396,7 +396,7 @@ func (a *App) musicMenuRect(w, h int32, themed bool) sdl.Rect {
 		if row.kind == musicMenuSeparator || !a.musicMenuRowDrawn(i, themed) {
 			continue
 		}
-		if lw := c.TextWidth(row.label) + musicMenuGutterW + 2*musicMenuPadX; lw > mw {
+		if lw := c.Text.Width(row.label) + musicMenuGutterW + 2*musicMenuPadX; lw > mw {
 			mw = lw
 		}
 	}
@@ -412,62 +412,62 @@ func (a *App) drawMusicMenu(w, h int32) {
 		return
 	}
 	c := a.ctx
-	if c.ModalOpen() {
+	if c.Layers.ModalOpen() {
 		return
 	}
 	themed := a.activeScreen().musicMenuThemed
 	panel := a.musicMenuRect(w, h, themed)
-	c.PushLayer(uikit.LayerPopover, musicMenuInputID, panel)
-	defer c.PopLayer()
-	if c.EscFor(musicMenuInputID) {
+	c.Layers.Push(uikit.LayerPopover, musicMenuInputID, panel)
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(musicMenuInputID) {
 		a.activeScreen().musicMenuOpen = false
 		return
 	}
-	c.Fill(panel, uikit.ColBackground)
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(panel, uikit.ColBackground)
+	c.Draw.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4
 	for i, row := range musicMenuRows {
 		if !a.musicMenuRowDrawn(i, themed) {
 			continue
 		}
 		if row.kind == musicMenuSeparator {
-			c.Fill(sdl.Rect{X: panel.X + musicMenuPadX, Y: y + musicMenuSepH/2, W: panel.W - 2*musicMenuPadX, H: 1}, uikit.ColPanelHi)
+			c.Draw.Fill(sdl.Rect{X: panel.X + musicMenuPadX, Y: y + musicMenuSepH/2, W: panel.W - 2*musicMenuPadX, H: 1}, uikit.ColPanelHi)
 			y += musicMenuSepH
 			continue
 		}
 		r := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: musicMenuItemH - 2}
-		press := c.Pressable(musicMenuInputID.With("row").At(i), r, uikit.PressOpts{})
+		press := c.Input.Pressable(musicMenuInputID.With("row").At(i), r, uikit.PressOpts{})
 		enabled := a.musicMenuRowEnabled(row.kind)
 		ink := uikit.ColText
 		if !enabled {
 			ink = uikit.ColTextDim
 		}
 		if enabled && press.Hover {
-			c.Fill(r, uikit.ColPanelHi)
+			c.Draw.Fill(r, uikit.ColPanelHi)
 		}
 		if enabled && press.Clicked {
 			a.musicMenuAct(row.kind)
-			c.TakeClick()
+			c.Input.TakeClick()
 			if !musicMenuRowIsToggle(row.kind) {
 				a.activeScreen().musicMenuOpen = false
 				return
 			}
 		}
 		if a.musicMenuRowChecked(row.kind) {
-			c.Label(r.X+musicMenuPadX-4, r.Y+3, menuBarCheckGlyph, ink)
+			c.Text.Label(r.X+musicMenuPadX-4, r.Y+3, menuBarCheckGlyph, ink)
 		}
-		c.LabelClipped(r.X+musicMenuPadX-4+musicMenuGutterW, r.Y+3, r.W-musicMenuGutterW-2*musicMenuPadX+8, row.label, ink)
+		c.Text.LabelClipped(r.X+musicMenuPadX-4+musicMenuGutterW, r.Y+3, r.W-musicMenuGutterW-2*musicMenuPadX+8, row.label, ink)
 		y += musicMenuItemH
 	}
-	c.Pressable(musicMenuInputID.With("panel"), panel, uikit.PressOpts{})
+	c.Input.Pressable(musicMenuInputID.With("panel"), panel, uikit.PressOpts{})
 	// Click-away or a fresh right-click closes. The opening press belongs to the button that raised the menu.
-	if c.TakePressOutside(panel) {
+	if c.Input.TakePressOutside(panel) {
 		a.activeScreen().musicMenuOpen = false
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
-	if c.RightClicked() && !c.Hovering(panel) {
+	if c.Input.RightClicked() && !c.Input.Hovering(panel) {
 		a.activeScreen().musicMenuOpen = false
-		c.TakeRightClick()
+		c.Input.TakeRightClick()
 	}
 }
 

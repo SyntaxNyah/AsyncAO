@@ -537,9 +537,9 @@ type cutName struct {
 
 // fit returns text on at most maxLines lines of width.
 func (n *cutName) fit(c *uikit.Ctx, text string, width int32, maxLines int) [wardNameLines]string {
-	if face := c.ChromeFace(); n.text != text || n.width != width || n.face != face {
+	if face := c.Fonts.ChromeFace(); n.text != text || n.width != width || n.face != face {
 		*n = cutName{text: text, width: width, face: face}
-		cutToLines(n.lines[:maxLines], text, width, c.EllipsisFor(face), c.TextWidth)
+		cutToLines(n.lines[:maxLines], text, width, c.Text.EllipsisFor(face), c.Text.Width)
 	}
 	return n.lines
 }
@@ -728,7 +728,7 @@ func (a *App) wardrobeChoiceFolder(i int) string {
 // startWardrobeDrag arms a press on a card or folder; it becomes a drag past wardrobeDragThreshold.
 func (a *App) startWardrobeDrag(kind int, id string) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	w := &a.ward
 	w.dragKind, w.dragID, w.dragging = kind, id, false
 	w.pressX, w.pressY = mx, my
@@ -737,13 +737,13 @@ func (a *App) startWardrobeDrag(kind int, id string) {
 // updateWardrobeDrag runs once per frame before drawing: it promotes a press to a drag and clears last frame's target.
 func (a *App) updateWardrobeDrag() {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	w := &a.ward
 	w.dropKind, w.dropID, w.dropOver = wardDragNone, "", false
 	if w.dragKind == wardDragNone {
 		return
 	}
-	if !w.dragging && c.MouseDown() {
+	if !w.dragging && c.Input.MouseDown() {
 		dx, dy := mx-w.pressX, my-w.pressY
 		if dx*dx+dy*dy > wardrobeDragThreshold*wardrobeDragThreshold {
 			w.dragging = true
@@ -754,7 +754,7 @@ func (a *App) updateWardrobeDrag() {
 // offerWardrobeDrop marks r as where the dragged thing would land this frame, when the pointer is over it.
 func (a *App) offerWardrobeDrop(r sdl.Rect, kind int, id string) bool {
 	w := &a.ward
-	if !w.dragging || !a.ctx.Hovering(r) {
+	if !w.dragging || !a.ctx.Input.Hovering(r) {
 		return false
 	}
 	w.dropKind, w.dropID, w.dropOver = kind, id, true
@@ -766,7 +766,7 @@ func (a *App) offerWardrobeDrop(r sdl.Rect, kind int, id string) bool {
 func (a *App) finishWardrobeDrag() {
 	c := a.ctx
 	w := &a.ward
-	if w.dragKind == wardDragNone || c.MouseDown() {
+	if w.dragKind == wardDragNone || c.Input.MouseDown() {
 		return
 	}
 	if w.dragging && w.dropOver && w.store != nil {
@@ -912,7 +912,7 @@ func (a *App) browseWardrobeImage(folder string) {
 	w.pickFor = folder
 	ch := w.pickRes
 	a.d.Desktop.PickFiles(sdl.DialogOptions{
-		Window:  a.ctx.Window(),
+		Window:  a.ctx.Window.Handle(),
 		Title:   "Pick a folder image",
 		Filters: wardrobeImageFilters,
 	}, func(paths []string, err error) {

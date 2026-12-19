@@ -230,17 +230,17 @@ func TestDialogCloseAlwaysReleasesLayer(t *testing.T) {
 		a := froomApp(t)
 		a.ctx = drawnCtx(t, nil)
 		a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
-		a.ctx.BeginDraw()
-		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-		a.ctx.PopLayer()
+		a.ctx.Frame.BeginDraw()
+		a.ctx.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+		a.ctx.Layers.Pop()
 		close(a)
 		if a.activeScreen().disconnectDlg.open {
 			t.Errorf("%s: the dialog must be closed", name)
 		}
-		a.ctx.BeginDraw()
-		a.ctx.BeginDraw()
+		a.ctx.Frame.BeginDraw()
+		a.ctx.Frame.BeginDraw()
 		pointAt(a.ctx, 1, 1)
-		if a.ctx.ModalOpen() || !a.ctx.Hovering(sdl.Rect{W: w, H: h}) {
+		if a.ctx.Layers.ModalOpen() || !a.ctx.Input.Hovering(sdl.Rect{W: w, H: h}) {
 			t.Errorf("%s: the closed dialog's layer still blocks the pointer", name)
 		}
 	}

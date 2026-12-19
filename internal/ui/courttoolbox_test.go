@@ -50,8 +50,8 @@ func TestToolboxIDsUnique(t *testing.T) {
 // collapsed grip's discoverability ring is 0-alloc (gated by the whole-screen
 // courtroom gate), but the icon chips draw on the EXPANDED/pinned path which the
 // whole-screen gate does NOT cover (the headless cursor never hovers the grip),
-// so this measures drawToolIcon directly. Constant geometry fed to c.Fill (which
-// copies into c.cgoRect) must never heap-allocate.
+// so this measures drawToolIcon directly. Constant geometry fed to c.Draw.Fill (which
+// copies into c.Draw.cgoRect) must never heap-allocate.
 func TestToolIconAllocFree(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
@@ -184,9 +184,9 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	a.setPanelHidden(firstID, false)
 	a.layoutEdit = true
 	clickAt(c, rowX, rowY)
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.PopLayer()
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.Layers.Pop()
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelClickable/drawToolboxPieces"), w, h)
 	if a.panelHidden(firstID) {
 		t.Fatalf("a pass beneath the editor layer must NOT toggle %q", firstID)
@@ -215,19 +215,19 @@ func TestToolboxPiecesPanelEditorLayer(t *testing.T) {
 	rowY := panel.Y + toolboxPiecesHeaderH + 3
 
 	clickAt(c, rowX, rowY)
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.PopLayer()
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.Layers.Pop()
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelEditorLayer/below"), w, h)
 	if a.panelHidden(firstID) {
 		t.Fatalf("the panel beneath the editor layer toggled %q", firstID)
 	}
 
 	clickAt(c, rowX, rowY)
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelEditorLayer/inside"), w, h)
-	c.PopLayer()
+	c.Layers.Pop()
 	if !a.panelHidden(firstID) {
 		t.Fatalf("the panel inside the editor layer did not hide %q", firstID)
 	}

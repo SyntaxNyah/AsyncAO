@@ -16,7 +16,7 @@ var menuBarUnderRect = sdl.Rect{X: 40, Y: 4, W: 120, H: 14}
 
 // stageMenuBarApp builds the minimal App the bar needs: real prefs (the placeholder
 // items read them) and a fontless Ctx, which is enough for every geometry and input
-// path — TextWidth returns 0 without a font, so titles are pad-only but present.
+// path — Text.Width returns 0 without a font, so titles are pad-only but present.
 func stageMenuBarApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
@@ -26,9 +26,9 @@ func stageMenuBarApp(t *testing.T) *App {
 
 // menuBarFrameFor runs one draw pass.
 func menuBarFrameFor(a *App, w, h int32) {
-	a.ctx.BeginDraw()
+	a.ctx.Frame.BeginDraw()
 	a.menuBarFrame(w, h)
-	a.ctx.FinishFrame()
+	a.ctx.Frame.Finish()
 }
 
 // TestMenuBarStandsDownUnderALayoutEditor is the top-band ownership rule. Both layout
@@ -64,7 +64,7 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			if a.menuBar.draws {
 				t.Error("the editor owns the top band: the strip must not paint over its banner (Done lives at Y=2..24)")
 			}
-			if !c.Hovering(menuBarUnderRect) {
+			if !c.Input.Hovering(menuBarUnderRect) {
 				t.Error("a strip that paints nothing still blocks the screen beneath it")
 			}
 			if a.menuBarOpen() {
@@ -125,7 +125,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 			t.Error("the frame our own row armed the editor still recorded a paint — the strip lands on the banner")
 		}
 		pointAt(c, menuBarUnderRect.X, menuBarUnderRect.Y)
-		if !c.Hovering(menuBarUnderRect) {
+		if !c.Input.Hovering(menuBarUnderRect) {
 			t.Error("the strip kept blocking pixels it no longer paints")
 		}
 		if a.menuBarOpen() {
@@ -231,7 +231,7 @@ func TestMenuBarPaneBlocksBaseOnFirstFrame(t *testing.T) {
 	pointAt(c, base.X+1, base.Y+1)
 	click(c)
 	menuBarFrameFor(a, w, h)
-	if c.Pressable(uikit.ID("menu-bar-first-frame/base"), base, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(uikit.ID("menu-bar-first-frame/base"), base, uikit.PressOpts{}).Clicked {
 		t.Fatal("the base widget received the pane's first-frame click")
 	}
 }
@@ -303,8 +303,8 @@ func TestMenuPaneCullAndHitTestAgree(t *testing.T) {
 		t.Fatalf("fixture: the %d-tall window must cut a row mid-row (pane %+v)", h, pane)
 	}
 	c := a.ctx
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerPopover, uikit.ID("TestMenuPaneCullAndHitTestAgree/pane"), pane)
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerPopover, uikit.ID("TestMenuPaneCullAndHitTestAgree/pane"), pane)
 	row := menuPaneRowRect(pane, items, culled)
 	pointAt(c, row.X+row.W/2, sliverY)
 	if got := a.menuPaneRowAt(pane, items); got >= 0 {
@@ -316,8 +316,8 @@ func TestMenuPaneCullAndHitTestAgree(t *testing.T) {
 	if got := a.menuPaneRowAt(pane, items); got != 0 {
 		t.Errorf("the first row must still hit, got %d", got)
 	}
-	c.PopLayer()
-	c.FinishFrame()
+	c.Layers.Pop()
+	c.Frame.Finish()
 }
 
 // TestMenuBarShowsNoHoverFeedbackWhileInert: under a blocking window modal the strip
@@ -330,21 +330,21 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	title := a.menuBarTitleRect(0)
 	pointAt(c, title.X+title.W/2, title.Y+title.H/2)
 	menuBarFrameFor(a, w, h)
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerFloating, menuBarStripLayerID, a.menuBar.strip)
 	hot := a.menuBarHot(title)
-	c.PopLayer()
-	c.FinishFrame()
+	c.Layers.Pop()
+	c.Frame.Finish()
 	if !hot {
 		t.Fatal("fixture: an ordinary frame must highlight the title under the cursor")
 	}
 
 	a.showQuitConfirm = true
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.PopLayer()
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.Layers.Pop()
 	a.menuBarFrame(w, h)
-	c.FinishFrame()
+	c.Frame.Finish()
 	if !a.menuBar.draws {
 		t.Fatal("the strip still paints under a modal — it just goes inert")
 	}
@@ -375,17 +375,17 @@ func TestMenuBarFrameLayersAcceptToolboxAndSpare(t *testing.T) {
 		t.Fatal("fixture: the submenu must be open")
 	}
 	toolbox := sdl.Rect{X: 900, Y: 600, W: 160, H: 22}
-	c.PushLayer(uikit.LayerFloating, uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/toolbox"), toolbox)
-	c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/toolbox"), toolbox)
+	c.Layers.Pop()
 	pointAt(c, toolbox.X+1, toolbox.Y+1)
-	if c.Hovering(toolbox) {
+	if c.Input.Hovering(toolbox) {
 		t.Error("the toolbox layer did not block the base screen")
 	}
 	spare := sdl.Rect{X: 0, Y: 700, W: 10, H: 10}
-	c.PushLayer(uikit.LayerFloating, uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/spare"), spare)
-	c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarFrameLayersAcceptToolboxAndSpare/spare"), spare)
+	c.Layers.Pop()
 	pointAt(c, spare.X+1, spare.Y+1)
-	if c.Hovering(spare) {
+	if c.Input.Hovering(spare) {
 		t.Error("an additional ordinary layer did not block the base screen")
 	}
 }
@@ -401,29 +401,29 @@ func TestMenuBarLayerOutlivesTheScreenPass(t *testing.T) {
 	pointAt(c, menuBarUnderRect.X+10, menuBarUnderRect.Y+2)
 	press(c)
 	click(c)
-	if !c.Hovering(menuBarUnderRect) || !c.Pressable(uikit.ID("TestMenuBarFenceOutlivesTheScreenPass/menuBarUnderRect"), menuBarUnderRect, uikit.PressOpts{}).Clicked {
+	if !c.Input.Hovering(menuBarUnderRect) || !c.Input.Pressable(uikit.ID("TestMenuBarFenceOutlivesTheScreenPass/menuBarUnderRect"), menuBarUnderRect, uikit.PressOpts{}).Clicked {
 		t.Fatal("test setup: the cursor must start over the buried widget")
 	}
-	c.TakeClick()
+	c.Input.TakeClick()
 
 	menuBarFrameFor(a, w, h)
 	if !a.menuBar.draws || !a.menuBar.live {
 		t.Fatalf("the bar must draw and be live on a plain lobby frame (draws=%v live=%v)", a.menuBar.draws, a.menuBar.live)
 	}
-	if c.Hovering(menuBarUnderRect) {
+	if c.Input.Hovering(menuBarUnderRect) {
 		t.Error("a widget a screen draws under the menu bar must be inert (#14/#26): the strip paints over it")
 	}
 
-	c.PushLayer(uikit.LayerFloating, uikit.ID("TestMenuBarLayerOutlivesTheScreenPass/toolbox"), sdl.Rect{X: 900, Y: 600, W: 120, H: 22})
-	c.PopLayer()
-	if c.Hovering(menuBarUnderRect) {
+	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarLayerOutlivesTheScreenPass/toolbox"), sdl.Rect{X: 900, Y: 600, W: 120, H: 22})
+	c.Layers.Pop()
+	if c.Input.Hovering(menuBarUnderRect) {
 		t.Error("another pass's layer retired the app-level menu bar layer")
 	}
 
 	// Outside the strip the frame is untouched: this is a rect fence, not a window layer.
 	below := sdl.Rect{X: 40, Y: menuBarH + 40, W: 120, H: 20}
 	pointAt(c, below.X+5, below.Y+5)
-	if !c.Hovering(below) {
+	if !c.Input.Hovering(below) {
 		t.Error("a widget clear of the strip must stay live — the bar fences its rect, not the frame")
 	}
 }
@@ -442,11 +442,11 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 	}
 	strip := sdl.Rect{X: pane.X + 4, Y: pane.Y + 4, W: 80, H: 20}
 	pointAt(c, strip.X+5, strip.Y+5)
-	c.PushLayer(uikit.LayerFloating, uikit.ID("TestMenuBarPaneOccludesAnOccluder/toolbox"), strip)
-	if c.Hovering(strip) {
+	c.Layers.Push(uikit.LayerFloating, uikit.ID("TestMenuBarPaneOccludesAnOccluder/toolbox"), strip)
+	if c.Input.Hovering(strip) {
 		t.Error("the later floating toolbox saw through the menu's higher popover")
 	}
-	c.PopLayer()
+	c.Layers.Pop()
 }
 
 func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
@@ -456,7 +456,7 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 	pointAt(c, 1, 1)
 
 	menuBarFrameFor(a, w, h)
-	if c.ModalOrPopoverUnderPointer() {
+	if c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("a closed menu bar must not publish a popover")
 	}
 
@@ -464,14 +464,14 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 	menuBarFrameFor(a, w, h)
 	pane := a.menuBar.pane
 	pointAt(c, pane.X+1, pane.Y+1)
-	if !c.ModalOrPopoverUnderPointer() || c.ModalOpen() {
+	if !c.Layers.ModalOrPopoverUnderPointer() || c.Layers.ModalOpen() {
 		t.Fatal("an open pane must publish a popover, not a modal")
 	}
 
 	a.closeMenuBar()
 	menuBarFrameFor(a, w, h)
 	menuBarFrameFor(a, w, h)
-	if c.ModalOrPopoverUnderPointer() {
+	if c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("the closed pane left its popover layer behind")
 	}
 
@@ -480,7 +480,7 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 	a.gifExporting = true
 	menuBarFrameFor(a, w, h)
 	menuBarFrameFor(a, w, h)
-	if c.ModalOrPopoverUnderPointer() || a.menuBarOpen() {
+	if c.Layers.ModalOrPopoverUnderPointer() || a.menuBarOpen() {
 		t.Fatal("hiding the bar must close the pane and its layer")
 	}
 }
@@ -597,7 +597,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 		t.Fatal("an open submenu must resolve a pane rect")
 	}
 	pointAt(c, a.menuBar.sub.X+1, a.menuBar.sub.Y+1)
-	if !c.ModalOrPopoverUnderPointer() {
+	if !c.Layers.ModalOrPopoverUnderPointer() {
 		t.Error("the open submenu did not publish its popover layer")
 	}
 	// The submenu must not sit under the strip or off the window.
@@ -605,7 +605,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 		t.Errorf("the submenu must stay on-window and below the strip: %+v", a.menuBar.sub)
 	}
 
-	// Hovering an ordinary row of the parent pane closes the child.
+	// Input.Hovering an ordinary row of the parent pane closes the child.
 	for i := range items {
 		if items[i].kind == menuItemAction || items[i].kind == menuItemCheck {
 			r := menuPaneRowRect(pane, items, i)
@@ -721,15 +721,15 @@ func TestMenuBarSuppressedUnderBlockingModal(t *testing.T) {
 
 	a.menuOpen = menuBarMenus[0].title
 	a.showQuitConfirm = true
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.PopLayer()
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.Layers.Pop()
 	a.menuBarFrame(w, h)
-	c.FinishFrame()
+	c.Frame.Finish()
 	if a.menuBarOpen() {
 		t.Error("a blocking modal must force the pane closed")
 	}
-	if !c.ModalOpen() || !a.menuBar.inert {
+	if !c.Layers.ModalOpen() || !a.menuBar.inert {
 		t.Error("the bar did not become inert under the published modal")
 	}
 	if !a.menuBar.draws {
@@ -742,12 +742,12 @@ func TestMenuBarStandsDownUnderModalLayer(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	c.BeginDraw()
-	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
-	c.PopLayer()
+	c.Frame.BeginDraw()
+	c.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.Layers.Pop()
 	a.menuBarFrame(w, h)
-	c.FinishFrame()
-	if !c.ModalOpen() {
+	c.Frame.Finish()
+	if !c.Layers.ModalOpen() {
 		t.Fatal("fixture: the modal layer is not published")
 	}
 	if a.menuBar.live {

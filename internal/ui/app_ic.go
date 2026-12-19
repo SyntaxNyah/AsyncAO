@@ -319,7 +319,7 @@ func (a *App) pollThemeApply() {
 	// Label textures are color-keyed, so the text cache is purged to re-rasterize in the new colors.
 	a.themePalette = res.palette // remember it so a chrome-preset change can re-overlay it (#M3)
 	uikit.ApplyThemePalette(res.palette)
-	a.ctx.PurgeTextCache()
+	a.ctx.Text.PurgeCache()
 	a.pushRealizationToRoom()
 	a.themeMsgCol, a.themeHasMsg = res.msgCol, res.hasMsg
 	a.themeNameCol, a.themeHasName = res.nameCol, res.hasName
@@ -844,7 +844,7 @@ func (a *App) ignoreSpeaker(serverKey string, m *protocol.ChatMessage) bool {
 
 // signalModcall pops a desktop toast for a modcall.
 func (a *App) signalModcall(serverName, character, notice string) {
-	if !a.d.Prefs.Load().ModcallToast || a.ctx.WindowFocused() {
+	if !a.d.Prefs.Load().ModcallToast || a.ctx.Window.Focused() {
 		return // #M4: only toast when tabbed away (the in-app OOC + flash cover the focused case)
 	}
 	if time.Since(a.lastOSToast) < osToastMinInterval {

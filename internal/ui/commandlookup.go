@@ -53,13 +53,13 @@ func (a *App) openCommandForm(name string, form int) {
 
 func (a *App) drawCommandLookup(w, h int32) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
-	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget {
+	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget {
 		a.leaveCommandLookup()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
-	c.Fill(sdl.Rect{W: w, H: h}, wcPanel)
+	c.Draw.Fill(sdl.Rect{W: w, H: h}, wcPanel)
 	if !a.hasCommandList() {
-		c.Label(setPad, setPad, "This server does not send its commands.", wcDim)
+		c.Text.Label(setPad, setPad, "This server does not send its commands.", wcDim)
 		return
 	}
 	search, _ := a.drawToolBanner(sdl.Rect{W: w, H: wardBannerH}, "THE COMMANDS OF", commandSearchID, look.search, "Search all commands")
@@ -169,8 +169,8 @@ func (a *App) commandParts() []commandPart {
 func (a *App) drawCommandList(r sdl.Rect) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
 	look.scroll = a.toolScroll(commandWindowID.With("list"), r, look.scroll, look.height)
-	clipPrev := c.PushClip(r)
-	defer c.PopClip(clipPrev)
+	clipPrev := c.Draw.PushClip(r)
+	defer c.Draw.PopClip(clipPrev)
 	x, w := r.X+setPad, min(r.W-2*setPad, setFormMaxW)
 	top := r.Y - look.scroll
 	y := top
@@ -184,14 +184,14 @@ func (a *App) drawCommandList(r sdl.Rect) {
 		a.drawToolHead(sdl.Rect{X: x, Y: y, W: w, H: setHeadH}, b.icon, b.col, b.title, count)
 		y += setHeadH
 		if len(part.commands) == 0 {
-			c.Label(x, y, "The star of a command puts it here.", wcDim)
+			c.Text.Label(x, y, "The star of a command puts it here.", wcDim)
 			y += setPad
 			continue
 		}
 		y = a.drawCommandCard(part.commands, sdl.Rect{X: x, Y: y, W: w}, r) + setCardGap
 	}
 	if len(parts) == 0 {
-		c.Label(x, y+setPad, "No command matches your search.", wcDim)
+		c.Text.Label(x, y+setPad, "No command matches your search.", wcDim)
 	}
 	look.height = y - top + setGap
 }
@@ -205,7 +205,7 @@ func (a *App) drawCommandCard(commands []*courtroom.Command, r, view sdl.Rect) i
 	if open >= 0 {
 		r.H += openH - cmdRowH
 	}
-	c.RoundRect(r, a.wardRad(wardRadCard), 1, wcCard, wcLine)
+	c.Draw.RoundRect(r, a.wardRad(wardRadCard), 1, wcCard, wcLine)
 	y := r.Y
 	for i, command := range commands {
 		row := sdl.Rect{X: r.X, Y: y, W: r.W, H: cmdRowH}
@@ -217,7 +217,7 @@ func (a *App) drawCommandCard(commands []*courtroom.Command, r, view sdl.Rect) i
 			a.drawCommandRow(uikit.ID("App.drawCommandCard/drawCommandRow").At(i), command, row, false)
 		}
 		if i > 0 && i != open && i-1 != open {
-			c.Fill(sdl.Rect{X: r.X + setCardPad, Y: y, W: r.W - 2*setCardPad, H: 1}, wcLine)
+			c.Draw.Fill(sdl.Rect{X: r.X + setCardPad, Y: y, W: r.W - 2*setCardPad, H: 1}, wcLine)
 		}
 		y += row.H
 	}
@@ -255,21 +255,21 @@ func (a *App) drawCommandRow(id uikit.WidgetID, command *courtroom.Command, r sd
 		if isOpen {
 			icon = uikit.IconMinus
 		}
-		c.Icon(icon, sdl.Rect{X: end.X + (end.W-wardCheckIcon)/2, Y: midY - wardCheckIcon/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
+		c.Draw.Icon(icon, sdl.Rect{X: end.X + (end.W-wardCheckIcon)/2, Y: midY - wardCheckIcon/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
 	}
 	star := sdl.Rect{X: end.X - setGap - cmdStarW, Y: midY - cmdStarW/2, W: cmdStarW, H: cmdStarW}
 	a.drawCommandStar(command, star)
 
 	click := sdl.Rect{X: r.X, Y: r.Y, W: star.X - r.X, H: cmdRowH}
 	x, y, ink := r.X+setCardPad, midY-a.wardLineH()/2, wcText
-	if c.Hovering(click) {
+	if c.Input.Hovering(click) {
 		ink = a.ward.accent
 	}
-	c.LabelClippedFont(c.ChromeFace(), x, y, cmdNameW, "/"+command.Name, ink, true)
+	c.Text.LabelClippedFont(c.Fonts.ChromeFace(), x, y, cmdNameW, "/"+command.Name, ink, true)
 	if !isOpen {
-		c.LabelClipped(x+cmdNameW+setGap, y, star.X-x-cmdNameW-2*setGap, command.Description, wcDim)
+		c.Text.LabelClipped(x+cmdNameW+setGap, y, star.X-x-cmdNameW-2*setGap, command.Description, wcDim)
 	}
-	if !c.Pressable(id.With("click"), click, uikit.PressOpts{}).Clicked && (hasRun || !c.Pressable(id.With("end"), end, uikit.PressOpts{}).Clicked) {
+	if !c.Input.Pressable(id.With("click"), click, uikit.PressOpts{}).Clicked && (hasRun || !c.Input.Pressable(id.With("end"), end, uikit.PressOpts{}).Clicked) {
 		return
 	}
 	look.news, look.fill = "", commandFill{}
@@ -297,12 +297,12 @@ func (a *App) drawCommandStar(command *courtroom.Command, r sdl.Rect) {
 	if isFavourite {
 		ink = wcYellow
 	}
-	if c.Hovering(r) {
-		c.FillRound(r, a.wardRad(wardRadSeg), wcLine)
+	if c.Input.Hovering(r) {
+		c.Draw.FillRound(r, a.wardRad(wardRadSeg), wcLine)
 	}
-	c.Icon(uikit.IconStar, sdl.Rect{X: r.X + (r.W-wardIconPx)/2, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)
-	c.Tooltip(r, "Favourite, shows in the quick commands too")
-	if c.Pressable(uikit.ID("App.drawCommandStar/r"), r, uikit.PressOpts{}).Clicked {
+	c.Draw.Icon(uikit.IconStar, sdl.Rect{X: r.X + (r.W-wardIconPx)/2, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)
+	c.Tips.Tooltip(r, "Favourite, shows in the quick commands too")
+	if c.Input.Pressable(uikit.ID("App.drawCommandStar/r"), r, uikit.PressOpts{}).Clicked {
 		a.starCommand(command.Name, !isFavourite)
 	}
 }
@@ -310,20 +310,20 @@ func (a *App) drawCommandStar(command *courtroom.Command, r sdl.Rect) {
 // drawOpenCommand draws the open command and notes its height.
 func (a *App) drawOpenCommand(command *courtroom.Command, r sdl.Rect) {
 	c, look, lh := a.ctx, &a.activeScreen().cmdLookup, a.wardLineH()
-	c.FillRound(r, a.wardRad(wardRadCard), mixColor(wcCard, a.ward.accent, cmdOpenTint))
-	c.FillRound(sdl.Rect{X: r.X, Y: r.Y, W: setDraftRail, H: r.H}, setDraftRail/2, a.ward.accent)
+	c.Draw.FillRound(r, a.wardRad(wardRadCard), mixColor(wcCard, a.ward.accent, cmdOpenTint))
+	c.Draw.FillRound(sdl.Rect{X: r.X, Y: r.Y, W: setDraftRail, H: r.H}, setDraftRail/2, a.ward.accent)
 	a.drawCommandRow(uikit.ID("App.drawOpenCommand/drawCommandRow"), command, r, true)
 	_, form := a.filledCommand(&look.fill)
 	if form == nil {
 		return // the click closed it
 	}
 	x, y, w := r.X+setCardPad, r.Y+cmdRowH-setGap/2, r.W-2*setCardPad
-	for _, line := range c.WrapText(command.Description, w, cmdHelpMaxH) {
-		c.Label(x, y, line, wcSoft)
+	for _, line := range c.Text.Wrap(command.Description, w, cmdHelpMaxH) {
+		c.Text.Label(x, y, line, wcSoft)
 		y += setLineH
 	}
 	if len(command.Aliases) > 0 {
-		c.LabelClipped(x, y, w, "Also /"+strings.Join(command.Aliases, ", /"), wcDim)
+		c.Text.LabelClipped(x, y, w, "Also /"+strings.Join(command.Aliases, ", /"), wcDim)
 		y += setLineH
 	}
 	y += setGap + setGap/2
@@ -335,12 +335,12 @@ func (a *App) drawOpenCommand(command *courtroom.Command, r sdl.Rect) {
 	if look.fill.sent != "" {
 		answer := a.commandAnswer(&look.fill, w-2*setCardPad)
 		box := sdl.Rect{X: x, Y: y, W: w, H: lh + int32(len(answer))*setLineH + 2*setGap}
-		c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, wcLine)
+		c.Draw.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, wcLine)
 		mark := sdl.Rect{X: box.X + setGap, Y: box.Y + setGap + (lh-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}
-		c.Icon(uikit.IconCheck, mark, wcGreen)
-		c.LabelClipped(mark.X+mark.W+setGap, box.Y+setGap, box.W-4*setGap, "Sent "+look.fill.sent, wcGreen)
+		c.Draw.Icon(uikit.IconCheck, mark, wcGreen)
+		c.Text.LabelClipped(mark.X+mark.W+setGap, box.Y+setGap, box.W-4*setGap, "Sent "+look.fill.sent, wcGreen)
 		for i, line := range answer {
-			c.LabelClipped(box.X+setGap, box.Y+setGap+lh+int32(i)*setLineH, box.W-2*setGap, line, wcSoft)
+			c.Text.LabelClipped(box.X+setGap, box.Y+setGap+lh+int32(i)*setLineH, box.W-2*setGap, line, wcSoft)
 		}
 		y += box.H + setGap
 	}
@@ -358,20 +358,20 @@ func (a *App) startCommand() {
 // drawCommandBar shows the line that will be sent, with the buttons for it.
 func (a *App) drawCommandBar(r sdl.Rect) {
 	c, look, lh := a.ctx, &a.activeScreen().cmdLookup, a.wardLineH()
-	c.Fill(r, wcDrawer)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
+	c.Draw.Fill(r, wcDrawer)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
 	x, midY, right := r.X+setPad, r.Y+r.H/2, r.X+r.W-setPad
 	command, form := a.filledCommand(&look.fill)
 	if command == nil {
-		c.LabelClipped(x, midY-lh/2, right-x, "Open a command to fill it in. Typing / in the OOC box still works as before.", wcDim)
+		c.Text.LabelClipped(x, midY-lh/2, right-x, "Open a command to fill it in. Typing / in the OOC box still works as before.", wcDim)
 		return
 	}
 	button := func(label string, kind int) bool { return a.drawButtonBefore(&right, midY, label, kind) }
 	if look.fill.naming {
 		isAdded, isCancelled := button("Add", wbPrimary), button("Cancel", wbGhost)
 		const lead = "Label of the quick command"
-		c.Label(x, midY-lh/2, lead, wcSoft)
-		x += c.TextWidth(lead) + setGap
+		c.Text.Label(x, midY-lh/2, lead, wcSoft)
+		x += c.Text.Width(lead) + setGap
 		label, enter := a.wardField(commandLabelID, sdl.Rect{X: x, Y: midY - wardFieldH/2, W: min(cmdBarLabelW, right-x), H: wardFieldH}, look.fill.label, "")
 		look.fill.label = cutLabel(label)
 		if isAdded || enter {
@@ -407,10 +407,10 @@ func (a *App) drawCommandBar(r sdl.Rect) {
 	}
 	y := midY - lh/2
 	if below != "" {
-		c.LabelClipped(x, midY+wardRowGap, right-x, below, ink)
+		c.Text.LabelClipped(x, midY+wardRowGap, right-x, below, ink)
 		y = midY - lh + wardRowGap
 	}
-	c.LabelClipped(x, y, right-x, shownLine(command, form, look.fill.typed), wcText)
+	c.Text.LabelClipped(x, y, right-x, shownLine(command, form, look.fill.typed), wcText)
 }
 
 // drawButtonBefore draws a button that ends at right, and moves right in front of it.

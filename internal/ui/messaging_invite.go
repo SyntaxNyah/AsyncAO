@@ -93,17 +93,17 @@ func (a *App) drawGroupInviteToast(w, h int32) {
 	c := a.ctx
 	inv := a.activeScreen().pendingInvites[len(a.activeScreen().pendingInvites)-1]
 	r := a.inviteToastRect(w)
-	c.PushLayer(uikit.LayerFloating, floatID{layer: floatInvite}.widgetID(), r)
-	defer c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, floatID{layer: floatInvite}.widgetID(), r)
+	defer c.Layers.Pop()
 	bw, bh := r.W, r.H
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColAccent)
-	c.LabelClipped(r.X+10, r.Y+8, bw-20, inv.ownerName+" invited you to a group chat:", uikit.ColTextDim)
-	c.LabelClipped(r.X+10, r.Y+28, bw-170, "\""+inv.name+"\"", uikit.ColText)
-	if c.Button(uikit.ID("App.drawGroupInviteToast/Accept"), sdl.Rect{X: r.X + bw - 156, Y: r.Y + bh - 28, W: 72, H: 22}, "Accept") {
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Text.LabelClipped(r.X+10, r.Y+8, bw-20, inv.ownerName+" invited you to a group chat:", uikit.ColTextDim)
+	c.Text.LabelClipped(r.X+10, r.Y+28, bw-170, "\""+inv.name+"\"", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawGroupInviteToast/Accept"), sdl.Rect{X: r.X + bw - 156, Y: r.Y + bh - 28, W: 72, H: 22}, "Accept") {
 		a.acceptInvite(inv)
 	}
-	if c.Button(uikit.ID("App.drawGroupInviteToast/Decline"), sdl.Rect{X: r.X + bw - 78, Y: r.Y + bh - 28, W: 70, H: 22}, "Decline") {
+	if c.Widgets.Button(uikit.ID("App.drawGroupInviteToast/Decline"), sdl.Rect{X: r.X + bw - 78, Y: r.Y + bh - 28, W: 70, H: 22}, "Decline") {
 		a.declineInvite(inv)
 	}
 }

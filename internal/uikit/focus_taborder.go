@@ -8,7 +8,7 @@ const TabRankNone = -1
 const tabChainSpanCap = 16
 
 // orderTabChain rewrites seq in place so its ranked fields form one block in rank order, starting where the first was;
-// unranked fields between them slide just after the block. Draw order breaks ties. Idempotent, because BeginFrame may
+// unranked fields between them slide just after the block. Draw order breaks ties. Idempotent, because Frame.Begin may
 // cycle several times against the same field order.
 func orderTabChain(seq []WidgetID, rank func(id WidgetID) int) {
 	if rank == nil {

@@ -45,7 +45,7 @@ const (
 	serverNoticeBtnGap = 10
 	// serverNoticeBtnW is the width of both buttons.
 	serverNoticeBtnW = 110
-	// serverNoticeTitleRuneCap bounds the heading: c.Heading is unclipped, so a long title would overflow the panel.
+	// serverNoticeTitleRuneCap bounds the heading: c.Text.Heading is unclipped, so a long title would overflow the panel.
 	serverNoticeTitleRuneCap = 96
 	// serverNoticeTruncMark marks the cut, since wrapToWidthMeasured truncates silently.
 	serverNoticeTruncMark = "… more (use Copy for the whole message)"
@@ -83,7 +83,7 @@ func (a *App) openServerNotice(kind serverNoticeKind, title, server, body string
 		open: true,
 		kind: kind,
 		// The attribution is not client-authored: a.activeState().serverName comes from the master list with no length limit, and
-		// LabelClipped rasterizes the whole string before clipping, so a long name draws nothing.
+		// Text.LabelClipped rasterizes the whole string before clipping, so a long name draws nothing.
 		title:  clampRunes(title, serverNoticeTitleRuneCap),
 		server: clampRunes(server, serverNoticeTitleRuneCap),
 		body:   body,
@@ -91,7 +91,7 @@ func (a *App) openServerNotice(kind serverNoticeKind, title, server, body string
 }
 
 func (a *App) closeServerNotice() {
-	a.ctx.RetireLayer(uikit.ID("App.drawServerNotice/layer"))
+	a.ctx.Layers.Retire(uikit.ID("App.drawServerNotice/layer"))
 	a.serverNoticeDlg = serverNoticeDialog{}
 }
 
@@ -135,15 +135,15 @@ func (a *App) serverNoticeBody(width int32, rows int) ([]string, bool) {
 	if src == "" {
 		src = serverNoticeNoReason
 	}
-	return d.wrap.get(a.chromeWrapMeasure(), a.ctx.FontGen(), src, width, rows, serverNoticeTruncMark)
+	return d.wrap.get(a.chromeWrapMeasure(), a.ctx.Fonts.Generation(), src, width, rows, serverNoticeTruncMark)
 }
 
-// chromeWrapMeasure measures a row in the face LabelClipped draws it in, not ctx.TextWidth's base chrome font,
-// which may not cover the script. It also triggers the off-thread fallback load (NoteScript).
+// chromeWrapMeasure measures a row in the face Text.LabelClipped draws it in, not ctx.Text.Width's base chrome font,
+// which may not cover the script. It also triggers the off-thread fallback load (Fonts.NoteScript).
 // Built once and kept, because a closure allocates and the wrap cache consults this every frame.
 func (a *App) chromeWrapMeasure() func(string) int32 {
 	if a.chromeMeasure == nil {
-		a.chromeMeasure = func(s string) int32 { return fontWidth(a.ctx.ChromeFaceFor(s), s) }
+		a.chromeMeasure = func(s string) int32 { return fontWidth(a.ctx.Fonts.ChromeFaceFor(s), s) }
 	}
 	return a.chromeMeasure
 }
@@ -184,26 +184,26 @@ func (a *App) drawServerNotice(w, h int32) {
 	m := sdl.Rect{X: mx, Y: my, W: serverNoticeW, H: mh}
 	layerRect := uikit.UnionRect(sdl.Rect{W: w, H: h}, m)
 	id := uikit.ID("App.drawServerNotice/layer")
-	c.PushLayer(uikit.LayerModal, id, layerRect)
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, layerRect)
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.closeServerNotice()
 		return
 	}
 
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
-	c.Fill(m, uikit.ColPanel)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(m, uikit.ColPanel)
 	// The danger color says "you are out", not "the server has news".
 	border := uikit.ColAccent
 	head := uikit.ColText
 	if d.kind == serverNoticeRemoved {
 		border, head = uikit.ColDanger, uikit.ColDanger
 	}
-	c.Border(m, border)
-	c.Heading(m.X+pad, m.Y+pad, d.title, head)
+	c.Draw.Border(m, border)
+	c.Text.Heading(m.X+pad, m.Y+pad, d.title, head)
 
 	if d.server != "" {
-		c.LabelClipped(m.X+pad, m.Y+serverNoticeHeadH, textW, d.server, uikit.ColAccent)
+		c.Text.LabelClipped(m.X+pad, m.Y+serverNoticeHeadH, textW, d.server, uikit.ColAccent)
 	}
 
 	y := m.Y + serverNoticeHeadH + serverNoticeMetaH
@@ -212,13 +212,13 @@ func (a *App) drawServerNotice(w, h int32) {
 		if y+serverNoticeLineH > bodyLimit {
 			break // the height clamp above already told the wrap its budget; belt and braces
 		}
-		c.LabelClipped(m.X+pad, y, textW, line, uikit.ColTextDim)
+		c.Text.LabelClipped(m.X+pad, y, textW, line, uikit.ColTextDim)
 		y += serverNoticeLineH
 	}
 
 	by := m.Y + mh - btnH - pad
 	// Copy the raw body, since a re-flowed code is useless; an empty body copies nothing, not our stand-in sentence.
-	if c.Button(uikit.ID("App.drawServerNotice/Copy"), sdl.Rect{X: m.X + pad, Y: by, W: serverNoticeBtnW, H: btnH}, "Copy") {
+	if c.Widgets.Button(uikit.ID("App.drawServerNotice/Copy"), sdl.Rect{X: m.X + pad, Y: by, W: serverNoticeBtnW, H: btnH}, "Copy") {
 		if d.body != "" {
 			_ = sdl.SetClipboardText(d.body)
 			a.warnLine = clampLine("Copied the server's message.")
@@ -229,7 +229,7 @@ func (a *App) drawServerNotice(w, h int32) {
 	if d.kind == serverNoticeRemoved {
 		label = "Close"
 	}
-	if c.Button(uikit.ID("App.drawServerNotice").With(label), sdl.Rect{X: m.X + serverNoticeW - pad - serverNoticeBtnW, Y: by, W: serverNoticeBtnW, H: btnH}, label) {
+	if c.Widgets.Button(uikit.ID("App.drawServerNotice").With(label), sdl.Rect{X: m.X + serverNoticeW - pad - serverNoticeBtnW, Y: by, W: serverNoticeBtnW, H: btnH}, label) {
 		a.closeServerNotice()
 	}
 }

@@ -128,7 +128,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 // drawCacheAction draws a row's action button, if it has one, before the row itself; true when pressed.
 func (a *App) drawCacheAction(id uikit.WidgetID, y int32, label string) bool {
 	r := sdl.Rect{X: a.formX + a.formW - cacheActionW, Y: y, W: cacheActionW, H: mountCtlH}
-	return a.ctx.Button(id.With(label), r, label)
+	return a.ctx.Widgets.Button(id.With(label), r, label)
 }
 
 // drawCacheRow draws a row's name and what it holds, its fold arrow when it has settings, and the settings when open,
@@ -143,12 +143,12 @@ func (a *App) drawCacheRow(y int32, row int, name, holds string, settingsFn func
 		if a.moveButton(uikit.ID("App.drawCacheRow/moveButton"), fold, settings.cacheOpen[row], true) {
 			settings.cacheOpen[row] = !settings.cacheOpen[row]
 		}
-		c.Tooltip(fold, "Settings")
+		c.Tips.Tooltip(fold, "Settings")
 		right = fold.X - mountCtlGap
 	}
 	textY := y + (mountCtlH-settBadgeH)/2 + settBadgeDY
-	c.Label(pad, textY, name, uikit.ColText)
-	c.LabelClipped(pad+cacheNameW, textY, right-pad-cacheNameW-mountCtlGap, holds, uikit.ColTextDim)
+	c.Text.Label(pad, textY, name, uikit.ColText)
+	c.Text.LabelClipped(pad+cacheNameW, textY, right-pad-cacheNameW-mountCtlGap, holds, uikit.ColTextDim)
 	y += mountRowH
 	if settingsFn != nil && settings.cacheOpen[row] {
 		// The settings draw against the form, so the form is moved in for them.
@@ -216,7 +216,7 @@ func (a *App) drawLearnedSettings(y int32) int32 {
 	r := row.next(fixLabel)
 	// A server repack or stale CDN needs the learned format and the cached file dropped together; either alone
 	// leaves the other stuck.
-	if c.Button(uikit.ID("App.drawLearnedSettings").With(fixLabel), r, fixLabel) {
+	if c.Widgets.Button(uikit.ID("App.drawLearnedSettings").With(fixLabel), r, fixLabel) {
 		a.d.Hosts.ForgetLearned()
 		settings.statusLine = "Cleared learned formats and the disk cache, so images load fresh."
 		if err := a.d.Disk.Clear(); err != nil {
@@ -224,7 +224,7 @@ func (a *App) drawLearnedSettings(y int32) int32 {
 		}
 		settings.cacheMeasuredAt = time.Time{}
 	}
-	c.Tooltip(r, "Clears learned formats and the disk cache together, for art that is wrong everywhere.")
+	c.Tips.Tooltip(r, "Clears learned formats and the disk cache together, for art that is wrong everywhere.")
 	a.noteSearchRow(fixLabel, r.Y)
 	return row.y + mountCtlH
 }
@@ -237,7 +237,7 @@ type cacheButtonRow struct {
 
 // next is the rect for a button labelled label.
 func (br *cacheButtonRow) next(label string) sdl.Rect {
-	w := max(br.a.ctx.TextWidth(label)+cacheButtonPadX*2, cacheActionW)
+	w := max(br.a.ctx.Text.Width(label)+cacheButtonPadX*2, cacheActionW)
 	if br.x > br.a.formX && br.x+w > br.a.formX+br.a.formW {
 		br.x, br.y = br.a.formX, br.y+mountCtlH+mountCtlGap
 	}
@@ -249,15 +249,15 @@ func (br *cacheButtonRow) next(label string) sdl.Rect {
 // cacheSlider draws a folded setting's label and slider and returns the value the slider is at.
 func (a *App) cacheSlider(y int32, id uikit.WidgetID, label string, cur, maxVal int, tip string) int {
 	c := a.ctx
-	c.Label(a.formX, y+settBadgeDY, label, uikit.ColText)
+	c.Text.Label(a.formX, y+settBadgeDY, label, uikit.ColText)
 	track := sdl.Rect{X: a.formX + cacheSliderX, Y: y + settDetailGap, W: a.cacheSliderWidth(), H: cacheSliderH}
-	c.Tooltip(track, tip)
-	return int(value.Clamp(c.Slider(id, track, int32(cur), int32(maxVal)), 0, int32(maxVal)))
+	c.Tips.Tooltip(track, tip)
+	return int(value.Clamp(c.Widgets.Slider(id, track, int32(cur), int32(maxVal)), 0, int32(maxVal)))
 }
 
 // cacheSliderValue draws the value beside a cacheSlider.
 func (a *App) cacheSliderValue(y int32, text string) {
-	a.ctx.Label(a.formX+cacheSliderX+a.cacheSliderWidth()+cacheValueGap, y+settBadgeDY, text, uikit.ColTextDim)
+	a.ctx.Text.Label(a.formX+cacheSliderX+a.cacheSliderWidth()+cacheValueGap, y+settBadgeDY, text, uikit.ColTextDim)
 }
 
 // cacheSliderWidth fits a slider and its value text into the form, up to cacheSliderW.

@@ -39,15 +39,15 @@ func newDropdownWheelFixture(ctx *Ctx, id WidgetID, x int32, options []string) *
 
 func (f *dropdownWheelFixture) draw(cur int) (int, bool) {
 	f.shown = -1
-	return f.ctx.DropdownThumbs(f.id, f.rect, f.options, cur, dropdownWheelTestRowH, dropdownWheelTestThumbW,
+	return f.ctx.Dropdowns.ShowThumbs(f.id, f.rect, f.options, cur, dropdownWheelTestRowH, dropdownWheelTestThumbW,
 		func(idx int, _ sdl.Rect) { f.shown = idx })
 }
 
 func dropdownWheelTestFrame(ctx *Ctx, dt time.Duration, events ...sdl.Event) {
-	ctx.BeginFrame(dt)
-	ctx.BeginDraw()
+	ctx.Frame.Begin(dt)
+	ctx.Frame.BeginDraw()
 	for _, ev := range events {
-		ctx.HandleEvent(ev)
+		ctx.Input.HandleEvent(ev)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestDropdownWheelDrawsBeforeReporting(t *testing.T) {
 	if fixture.shown != want {
 		t.Fatalf("first wheel drew option %d, want %d", fixture.shown, want)
 	}
-	if due, ok := ctx.NextPickDue(); !ok || due != dropdownWheelSettle {
+	if due, ok := ctx.Dropdowns.NextPickDue(); !ok || due != dropdownWheelSettle {
 		t.Fatalf("NextPickDue = (%v, %v), want (%v, true)", due, ok, dropdownWheelSettle)
 	}
 
@@ -97,7 +97,7 @@ func TestDropdownWheelDrawsBeforeReporting(t *testing.T) {
 	if next != want || changed {
 		t.Fatalf("next frame returned (%d, %v), want (%d, false)", next, changed, want)
 	}
-	if _, ok := ctx.NextPickDue(); ok {
+	if _, ok := ctx.Dropdowns.NextPickDue(); ok {
 		t.Fatal("a reported pick remains pending")
 	}
 }
@@ -218,7 +218,7 @@ func TestDropdownClickFlushesPendingPick(t *testing.T) {
 	if next != 0 || changed {
 		t.Fatalf("opening click returned (%d, %v), want (0, false)", next, changed)
 	}
-	if ctx.OpenDropdown() != fixture.id {
+	if ctx.Dropdowns.Open() != fixture.id {
 		t.Fatal("the opening click did not open the dropdown")
 	}
 	dropdownWheelTestFrame(ctx, 0)
@@ -232,17 +232,17 @@ func TestDropdownClickFlushesPendingPick(t *testing.T) {
 func TestNextPickDueTracksDropdownWheelSettle(t *testing.T) {
 	ctx := drawnCtx(t)
 	fixture := newDropdownWheelFixture(ctx, ID("wheel-due"), dropdownWheelTestX, []string{"zero", "one", "two"})
-	if _, ok := ctx.NextPickDue(); ok {
+	if _, ok := ctx.Dropdowns.NextPickDue(); ok {
 		t.Fatal("NextPickDue reports a pick before any wheel input")
 	}
 	dropdownWheelTestFrame(ctx, 0, dropdownWheelTestMotion(fixture), dropdownWheelTestWheel(dropdownWheelTestDown))
 	_, _ = fixture.draw(0)
-	if due, ok := ctx.NextPickDue(); !ok || due != dropdownWheelSettle {
+	if due, ok := ctx.Dropdowns.NextPickDue(); !ok || due != dropdownWheelSettle {
 		t.Fatalf("initial NextPickDue = (%v, %v), want (%v, true)", due, ok, dropdownWheelSettle)
 	}
 	dropdownWheelTestFrame(ctx, dropdownWheelTestStep)
 	_, _ = fixture.draw(0)
-	if due, ok := ctx.NextPickDue(); !ok || due != dropdownWheelSettle-dropdownWheelTestStep {
+	if due, ok := ctx.Dropdowns.NextPickDue(); !ok || due != dropdownWheelSettle-dropdownWheelTestStep {
 		t.Fatalf("remaining NextPickDue = (%v, %v), want (%v, true)", due, ok, dropdownWheelSettle-dropdownWheelTestStep)
 	}
 	dropdownWheelTestFrame(ctx, dropdownWheelSettle-dropdownWheelTestStep)
@@ -250,7 +250,7 @@ func TestNextPickDueTracksDropdownWheelSettle(t *testing.T) {
 	if next != dropdownWheelTestSecondOption || !changed {
 		t.Fatalf("due pick returned (%d, %v), want (%d, true)", next, changed, dropdownWheelTestSecondOption)
 	}
-	if _, ok := ctx.NextPickDue(); ok {
+	if _, ok := ctx.Dropdowns.NextPickDue(); ok {
 		t.Fatal("NextPickDue remains true after the owner consumes the pick")
 	}
 }
@@ -264,7 +264,7 @@ func TestDropdownWheelPickDropsWhenItsDropdownIsGone(t *testing.T) {
 	fixture.draw(0)
 	dropdownWheelTestFrame(ctx, dropdownWheelSettle) // a pass without the dropdown
 	dropdownWheelTestFrame(ctx, 0)
-	if _, due := ctx.NextPickDue(); due {
+	if _, due := ctx.Dropdowns.NextPickDue(); due {
 		t.Fatal("a pick whose dropdown is no longer drawn still asks for frames")
 	}
 	if next, changed := fixture.draw(0); next != 0 || changed {

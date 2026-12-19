@@ -26,11 +26,11 @@ type pairPreview struct {
 // grip is the panel's resize corner, which overlaps the stage; a press there must not also start a drag.
 func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	// Clip the stage: a sprite is fitted to stage height with its aspect ratio (animationlayer.cpp:229-260), so it can
-	// be wider than this column; AO2's child widgets clip, ours must. PushClip so Hovering() honours the same rect.
-	prevClip := c.PushClip(pv)
-	defer c.PopClip(prevClip)
+	// be wider than this column; AO2's child widgets clip, ours must. Draw.PushClip so Input.Hovering() honours the same rect.
+	prevClip := c.Draw.PushClip(pv)
+	defer c.Draw.PopClip(prevClip)
 	env := a.spriteEnv()
 	// Real background behind the ghosts, from your own position; a flat fill until it streams in.
 	scenery := a.activeState().urls.PositionScenery(a.activeState().sess.Background, a.mySide(), nil)
@@ -45,12 +45,12 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 		}
 	}
 	if !bgReady {
-		c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
+		c.Draw.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
 		if bgBase != "" {
 			p.backdrop.show(env, bgSrc, true)
 		}
 	}
-	c.Border(pv, uikit.ColPanelHi)
+	c.Draw.Border(pv, uikit.ColPanelHi)
 
 	// Partner ghost first (behind), then me.
 	if a.activeScreen().pairWith >= 0 && a.activeScreen().pairWith < len(a.activeState().sess.Chars) {
@@ -79,13 +79,13 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 		alts := a.activeState().urls.EmoteAlts(me, anim, courtroom.EmoteIdle)
 		p.drawSprite(a, &p.self, env, pv, me, base, alts, a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip, 255)
 	}
-	c.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", uikit.ColTextDim)
+	c.Text.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", uikit.ColTextDim)
 
 	// Drag anywhere in the stage moves your sprite, the only thing being edited.
-	pressed := c.MouseDown() && !p.prevDown
-	p.prevDown = c.MouseDown()
+	pressed := c.Input.MouseDown() && !p.prevDown
+	p.prevDown = c.Input.MouseDown()
 	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
-	if pressed && c.Hovering(pv) && !c.Hovering(grip) {
+	if pressed && c.Input.Hovering(pv) && !c.Input.Hovering(grip) {
 		p.drag = true
 		p.dragStart = [2]int32{mx, my}
 		p.dragBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}
@@ -93,7 +93,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	if a.pairWin.resizing { // a resize that started outside pv must not capture it mid-gesture either
 		p.drag = false
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		p.drag = false
 	}
 	if p.drag && pv.W > 0 && pv.H > 0 {
@@ -101,9 +101,9 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
 	}
 	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.
-	if c.Focused() == uikit.NoWidget {
+	if c.Focus.ID() == uikit.NoWidget {
 		x, y := a.draftRef().PairOffX, a.draftRef().PairOffY
-		switch c.Key() {
+		switch c.Input.Key() {
 		case sdl.K_LEFT:
 			a.setPairOffset(x-1, y)
 		case sdl.K_RIGHT:
@@ -123,7 +123,7 @@ func (p *pairPreview) drawSprite(a *App, v *spriteView, env spriteEnv, pv sdl.Re
 	page, ok := v.pageForSource(env)
 	if !ok || len(page.Frames) == 0 || page.H == 0 {
 		c := a.ctx
-		c.Label(pv.X+pv.W/2-c.TextWidth(name)/2, pv.Y+pv.H/2, name, uikit.ColTextDim)
+		c.Text.Label(pv.X+pv.W/2-c.Text.Width(name)/2, pv.Y+pv.H/2, name, uikit.ColTextDim)
 		v.show(env, src, true)
 		return
 	}

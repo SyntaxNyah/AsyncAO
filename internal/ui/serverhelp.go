@@ -216,14 +216,14 @@ func (a *App) drawServerHelp(w, h int32) {
 	a.drawScreenBackdrop(w, h, "lobbybackground")
 	// Content starts below the app-chrome band.
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "For server owners — the AsyncAO-ready ecosystem", uikit.ColText)
+	c.Text.Heading(pad, hdrY, "For server owners — the AsyncAO-ready ecosystem", uikit.ColText)
 	// Back returns to prevScreen, like Esc, because the Help menu can open this screen from the courtroom.
-	if c.Button(uikit.ID("App.drawServerHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	if c.Widgets.Button(uikit.ID("App.drawServerHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
 	top := hdrY + 44
-	c.Fill(sdl.Rect{X: 0, Y: top - 8, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
+	c.Draw.Fill(sdl.Rect{X: 0, Y: top - 8, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 	view := sdl.Rect{X: 0, Y: top, W: w, H: h - top - pad}
 
 	// Centered reading column.
@@ -233,20 +233,20 @@ func (a *App) drawServerHelp(w, h int32) {
 	if x0 < pad {
 		x0 = pad
 	}
-	lineH := int32(c.Font().Height()) + 4
+	lineH := int32(c.Fonts.Base().Height()) + 4
 
-	// PushClip (not a raw clip) makes Hovering() honour the clip,
+	// Draw.PushClip (not a raw clip) makes Input.Hovering() honour the clip,
 	// so a link scrolled behind the header can't be clicked.
-	clipPrev := c.PushClip(view)
-	defer c.PopClip(clipPrev)
+	clipPrev := c.Draw.PushClip(view)
+	defer c.Draw.PopClip(clipPrev)
 
 	// Two passes: measure for the scrollbar, then draw.
 	draw := func(measure bool) int32 {
 		y := top - a.helpScroll
 		para := func(text string, col sdl.Color, x, wrapW int32, maxLines int) {
-			for _, ln := range c.WrapText(text, wrapW, maxLines) {
+			for _, ln := range c.Text.Wrap(text, wrapW, maxLines) {
 				if !measure && y+lineH > top && y < top+view.H {
-					c.Label(x, y, ln, col)
+					c.Text.Label(x, y, ln, col)
 				}
 				y += lineH
 			}
@@ -272,8 +272,8 @@ func (a *App) drawServerHelp(w, h int32) {
 			ch := a.serverCardHeight(p, innerW, lineH)
 			if !measure && y+ch > top && y < top+view.H {
 				card := sdl.Rect{X: cardX, Y: y, W: cardW, H: ch}
-				c.Fill(card, uikit.CardColor())
-				c.Border(card, uikit.ColPanelHi)
+				c.Draw.Fill(card, uikit.CardColor())
+				c.Draw.Border(card, uikit.ColPanelHi)
 				if p.parent != "" {
 					a.drawForkConnector(x0, cardX, y)
 				}
@@ -282,26 +282,26 @@ func (a *App) drawServerHelp(w, h int32) {
 				if p.parent != "" {
 					header += "  ·  fork of " + p.parent
 				}
-				c.Label(ix, cy, header, uikit.ColAccent)
+				c.Text.Label(ix, cy, header, uikit.ColAccent)
 				cy += lineH
 				a.drawServerCaps(ix, cy, p)
 				cy += shCapsH + 8
 				for _, s := range p.desc {
-					for _, ln := range c.WrapText(s, innerW, 8) {
-						c.Label(ix, cy, ln, uikit.ColText)
+					for _, ln := range c.Text.Wrap(s, innerW, 8) {
+						c.Text.Label(ix, cy, ln, uikit.ColText)
 						cy += lineH
 					}
 				}
 				if p.warn != "" {
-					for _, ln := range c.WrapText("⚠ "+p.warn, innerW, 6) {
-						c.Label(ix, cy, ln, uikit.ColDanger)
+					for _, ln := range c.Text.Wrap("⚠ "+p.warn, innerW, 6) {
+						c.Text.Label(ix, cy, ln, uikit.ColDanger)
 						cy += lineH
 					}
 				}
 				if p.credits != "" {
 					cy += 6
-					for _, ln := range c.WrapText("Credits: "+p.credits, innerW, 10) {
-						c.Label(ix, cy, ln, uikit.ColTextDim)
+					for _, ln := range c.Text.Wrap("Credits: "+p.credits, innerW, 10) {
+						c.Text.Label(ix, cy, ln, uikit.ColTextDim)
 						cy += lineH
 					}
 				}
@@ -322,13 +322,13 @@ func (a *App) drawServerHelp(w, h int32) {
 	}
 
 	contentH := draw(true)
-	if !c.Ctrl() {
-		if ticks := c.WheelIn(view); ticks != 0 {
+	if !c.Input.Ctrl() {
+		if ticks := c.Input.WheelIn(view); ticks != 0 {
 			a.helpScroll -= ticks * uikit.ScrollStepPx
 		}
 	}
 	track := sdl.Rect{X: w - uikit.ScrollBarW - 4, Y: view.Y, W: uikit.ScrollBarW, H: view.H}
-	a.helpScroll = c.VScrollbar(uikit.ID("helpscroll"), track, a.helpScroll, contentH, view.H)
+	a.helpScroll = c.Widgets.VScrollbar(uikit.ID("helpscroll"), track, a.helpScroll, contentH, view.H)
 	draw(false)
 }
 
@@ -340,13 +340,13 @@ func (a *App) serverCardHeight(p *serverProject, innerW, lineH int32) int32 {
 	hgt += lineH            // header (name · lang · fork-of)
 	hgt += shCapsH + 8      // capability chips + gap
 	for _, s := range p.desc {
-		hgt += int32(len(c.WrapText(s, innerW, 8))) * lineH
+		hgt += int32(len(c.Text.Wrap(s, innerW, 8))) * lineH
 	}
 	if p.warn != "" {
-		hgt += int32(len(c.WrapText("⚠ "+p.warn, innerW, 6))) * lineH
+		hgt += int32(len(c.Text.Wrap("⚠ "+p.warn, innerW, 6))) * lineH
 	}
 	if p.credits != "" {
-		hgt += 6 + int32(len(c.WrapText("Credits: "+p.credits, innerW, 10)))*lineH
+		hgt += 6 + int32(len(c.Text.Wrap("Credits: "+p.credits, innerW, 10)))*lineH
 	}
 	if len(p.links) > 0 {
 		hgt += 6 + int32(len(p.links))*lineH
@@ -359,8 +359,8 @@ func (a *App) drawForkConnector(x0, cardX, y int32) {
 	c := a.ctx
 	railX := x0 + 9
 	headMid := y + shCardPad + 7 // ≈ the header text's vertical middle
-	c.Fill(sdl.Rect{X: railX, Y: y - shCardGap, W: 2, H: headMid - (y - shCardGap)}, uikit.ColAccent)
-	c.Fill(sdl.Rect{X: railX, Y: headMid, W: cardX - railX, H: 2}, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: railX, Y: y - shCardGap, W: 2, H: headMid - (y - shCardGap)}, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: railX, Y: headMid, W: cardX - railX, H: 2}, uikit.ColAccent)
 }
 
 // serverCapBox is the brighter cell behind each capability tick so it reads against the dark backdrop.
@@ -373,25 +373,25 @@ var serverCapBox = sdl.Color{R: 78, G: 82, B: 96, A: 255}
 func (a *App) drawServerCaps(x, y int32, p *serverProject) {
 	c := a.ctx
 	const icon = 13
-	// cell: label, then a DRAWN tick/cross (not a glyph — see DrawCheck), then an
+	// cell: label, then a DRAWN tick/cross (not a glyph — see Draw.Check), then an
 	// optional suffix word ("plugin"). ok picks tick vs cross; okCol tints the tick.
 	cell := func(bx int32, label string, ok bool, okCol sdl.Color, suffix string) int32 {
-		labelW := c.TextWidth(label + " ")
+		labelW := c.Text.Width(label + " ")
 		sufW := int32(0)
 		if suffix != "" {
-			sufW = c.TextWidth(" " + suffix)
+			sufW = c.Text.Width(" " + suffix)
 		}
 		cw := labelW + icon + sufW + 16
-		c.Fill(sdl.Rect{X: bx, Y: y, W: cw, H: 20}, serverCapBox)
-		c.Label(bx+8, y+2, label, uikit.ColText)
+		c.Draw.Fill(sdl.Rect{X: bx, Y: y, W: cw, H: 20}, serverCapBox)
+		c.Text.Label(bx+8, y+2, label, uikit.ColText)
 		ix := bx + 8 + labelW
 		if ok {
-			c.DrawCheck(ix, y+3, icon, okCol)
+			c.Draw.Check(ix, y+3, icon, okCol)
 		} else {
-			c.DrawCrossMark(ix, y+3, icon, uikit.ColDanger)
+			c.Draw.CrossMark(ix, y+3, icon, uikit.ColDanger)
 		}
 		if suffix != "" {
-			c.Label(ix+icon+2, y+2, suffix, okCol)
+			c.Text.Label(ix+icon+2, y+2, suffix, okCol)
 		}
 		return bx + cw + 8
 	}
@@ -412,21 +412,21 @@ func (a *App) drawServerCaps(x, y int32, p *serverProject) {
 // line origin distinguishes repeated URLs while scrolling keeps that origin unchanged.
 func (a *App) linkLabel(x, y, maxW int32, url string, owner ...uikit.WidgetID) {
 	c := a.ctx
-	tw := c.TextWidth(url)
+	tw := c.Text.Width(url)
 	if tw > maxW {
 		tw = maxW
 	}
 	hit := sdl.Rect{X: x, Y: y, W: tw, H: 18}
-	c.LabelClipped(x, y, maxW, url, uikit.ColAccent)
+	c.Text.LabelClipped(x, y, maxW, url, uikit.ColAccent)
 	id := uikit.ID("App.linkLabel").With(url)
 	if len(owner) > 0 {
 		id = owner[0]
 	} else {
 		id = id.At(int(x)).At(int(y + a.activeScreen().evidDescScroll))
 	}
-	press := c.Pressable(id, hit, uikit.PressOpts{})
+	press := c.Input.Pressable(id, hit, uikit.PressOpts{})
 	if press.Hover {
-		c.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, uikit.ColAccent) // underline
+		c.Draw.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, uikit.ColAccent) // underline
 	}
 	if press.Clicked {
 		a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time

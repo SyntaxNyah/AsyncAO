@@ -304,7 +304,7 @@ func (a *App) widgetDetached(id int) bool {
 // handleExtrasDrag moves the main box by its title bar; pressed is zeroed when this handle grabs it, one press one box.
 func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	wasDragging := a.extrasDragging
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
@@ -312,7 +312,7 @@ func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.extrasDragging = true
 		a.extrasGrabDX, a.extrasGrabDY = mx-r.X, my-r.Y
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		a.extrasDragging = false
 	}
 	if a.extrasDragging {
@@ -332,7 +332,7 @@ func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 // handleDetachedDrag moves the i-th torn-off box by its title bar, sharing the press edge and the single grab offset.
 func (a *App) handleDetachedDrag(i int, handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	wasDragging := a.extrasDetachDragging && a.extrasDetachIdx == i // detect this box's drag-end frame
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
@@ -341,7 +341,7 @@ func (a *App) handleDetachedDrag(i int, handle sdl.Rect, w, h int32, pressed *bo
 		a.extrasGrabDX, a.extrasGrabDY = mx-a.extrasDetached[i].x, my-a.extrasDetached[i].y
 	}
 	if a.extrasDetachDragging && a.extrasDetachIdx == i {
-		if !c.MouseDown() {
+		if !c.Input.MouseDown() {
 			a.extrasDetachDragging = false
 		} else {
 			a.extrasDetached[i].x = mx - a.extrasGrabDX
@@ -431,14 +431,14 @@ func (a *App) reconstructTornWidgets(w, h int32) {
 // extrasTearDetect starts a tear-off when cell id is dragged past the threshold; on true the caller must stop the grid.
 func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if *pressed && a.floatHover(cell) {
 		*pressed = false
 		a.extrasPressing = true
 		a.extrasPressID = id
 		a.extrasPressX, a.extrasPressY = mx, my
 	}
-	if a.extrasPressing && a.extrasPressID == id && c.MouseDown() &&
+	if a.extrasPressing && a.extrasPressID == id && c.Input.MouseDown() &&
 		(value.Abs(int(mx-a.extrasPressX)) > int(extrasTearPx) ||
 			value.Abs(int(my-a.extrasPressY)) > int(extrasTearPx)) {
 		a.extrasPressing = false
@@ -455,8 +455,8 @@ func (a *App) drawFloatingPanels(w, h int32) {
 		return
 	}
 	c := a.ctx
-	pressed := c.MouseDown() && !a.extrasPrevDown
-	a.extrasPrevDown = c.MouseDown()
+	pressed := c.Input.MouseDown() && !a.extrasPrevDown
+	a.extrasPrevDown = c.Input.MouseDown()
 	// Rebuild the magnet list and clear guides before any drag handler reads them; no-ops on a settled frame.
 	a.rebuildPanelMagnetRects(w, h)
 	a.alignGuides = a.alignGuides[:0]
@@ -480,10 +480,10 @@ func (a *App) drawFloatingPanels(w, h int32) {
 			a.panelMagnetRects = a.panelMagnetRects[:0]
 		}
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		a.extrasPressing = false // a cell press can't outlive the button
 		if a.movingFloat().layer != floatNone {
-			c.TakeClick() // a finished drag/resize isn't a click on whatever's now underneath
+			c.Input.TakeClick() // a finished drag/resize isn't a click on whatever's now underneath
 		}
 	}
 	a.updateFloatOrder()
@@ -500,8 +500,8 @@ func (a *App) drawFloatingPanels(w, h int32) {
 // drawFloat draws one floating window. pressed is the frame's press edge, which the window that takes it clears.
 func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerFloating, id.widgetID(), a.floatRect(id, w, h))
-	defer c.PopLayer()
+	c.Layers.Push(uikit.LayerFloating, id.widgetID(), a.floatRect(id, w, h))
+	defer c.Layers.Pop()
 	if a.closeFloat(id) {
 		return
 	}
@@ -557,15 +557,15 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	r := a.extrasBoxRect(w, h) // seeds from the persisted slot on first open (see extrasBoxRect)
 	pal := a.extrasPalette()   // stock colours unless the user themed the box
 	if pal.gradient {
-		c.FillGradient(r, pal.bg, pal.bg2)
+		c.Draw.FillGradient(r, pal.bg, pal.bg2)
 	} else {
-		c.Fill(r, pal.bg)
+		c.Draw.Fill(r, pal.bg)
 	}
-	c.Border(r, pal.border)
+	c.Draw.Border(r, pal.border)
 	// Title bar / drag handle.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
-	c.Label(r.X+10, r.Y+6, "AsyncAO Extras", pal.text)
-	if c.ButtonCol(uikit.ID("App.drawExtrasMainBox/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 4, W: 20, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
+	c.Text.Label(r.X+10, r.Y+6, "AsyncAO Extras", pal.text)
+	if c.Widgets.ButtonCol(uikit.ID("App.drawExtrasMainBox/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 4, W: 20, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
 		a.showWidgets = false
 		if !a.extrasCloseHintShown { // tell them how to get it back — once per session
 			a.extrasCloseHintShown = true
@@ -579,16 +579,16 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	// Handled before the grid so a corner press resizes rather than arming a tear on a cell.
 	grip := sdl.Rect{X: r.X + r.W - extrasGripSz, Y: r.Y + r.H - extrasGripSz, W: extrasGripSz, H: extrasGripSz}
 	a.handleExtrasResize(grip, r, w, h, pressed)
-	a.ctx.ResizeGrip(grip)
+	a.ctx.Widgets.ResizeGrip(grip)
 
 	// Master scales the others; each channel is independent.
 	master, music, sfx, blip := a.effectiveVolumes() // per-server when connected, else global
 	volY := r.Y + extrasTitleH + 4
 	drawVol := func(id, label string, val int) int {
-		c.Label(r.X+10, volY+2, label, pal.text)
+		c.Text.Label(r.X+10, volY+2, label, pal.text)
 		track := sdl.Rect{X: r.X + 62, Y: volY + 4, W: r.W - 62 - 48, H: 12}
-		nv := int(c.Slider(uikit.ID("exvol:").With(id), track, int32(val), 100))
-		c.Label(r.X+r.W-42, volY+2, strconv.Itoa(nv)+"%", uikit.ColTextDim)
+		nv := int(c.Widgets.Slider(uikit.ID("exvol:").With(id), track, int32(val), 100))
+		c.Text.Label(r.X+r.W-42, volY+2, strconv.Itoa(nv)+"%", uikit.ColTextDim)
 		volY += extrasVolRowH
 		return nv
 	}
@@ -618,19 +618,19 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 
 	// The wheel is consumed so a sibling surface does not read it too; the fence is footprint-scoped.
 	if g.maxScroll > 0 {
-		if ticks := c.WheelIn(g.view); ticks != 0 {
+		if ticks := c.Input.WheelIn(g.view); ticks != 0 {
 			a.extrasScroll = value.Clamp(a.extrasScroll-ticks*extrasScrollStep, 0, g.maxScroll)
 		}
 	}
 	a.extrasScroll = value.Clamp(a.extrasScroll, 0, g.maxScroll) // a tear-off can shrink the content under us
 	if g.barW > 0 {
-		a.extrasScroll = c.VScrollbar(uikit.ID("extrasgrid"),
+		a.extrasScroll = c.Widgets.VScrollbar(uikit.ID("extrasgrid"),
 			sdl.Rect{X: g.view.X + g.view.W - extrasScrollW, Y: g.view.Y, W: extrasScrollW, H: g.view.H},
 			a.extrasScroll, g.contentH, g.view.H)
 	}
 
-	// PushClip, not SetClipRect: Hovering() honours it, so a half-scrolled cell is not clickable.
-	prevClip := c.PushClip(g.view)
+	// Draw.PushClip, not SetClipRect: Input.Hovering() honours it, so a half-scrolled cell is not clickable.
+	prevClip := c.Draw.PushClip(g.view)
 	slot := int32(0) // visible cells compact past torn-off widgets
 	for id, wd := range widgets {
 		if a.widgetDetached(id) {
@@ -644,11 +644,11 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		// Tear-off has priority over the Button. Its cell is clipped to the viewport; it hit-tests with raw PointIn,
 		// which the clip does not reach; a fully clipped cell has zero width and misses.
 		if a.extrasTearDetect(id, intersectRect(br, g.view), pressed) {
-			c.PopClip(prevClip)
+			c.Draw.PopClip(prevClip)
 			return // grid changed — stop drawing stale cells this frame
 		}
-		if c.ButtonCol(uikit.ID("App.drawExtrasMainBox").With(wd.label).At(id), br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
-			c.PopClip(prevClip)
+		if c.Widgets.ButtonCol(uikit.ID("App.drawExtrasMainBox").With(wd.label).At(id), br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
+			c.Draw.PopClip(prevClip)
 			wd.run()
 			return // an action can open a sub-panel / switch screen — stop here
 		}
@@ -656,10 +656,10 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		if wd.key != "" {
 			tip += "  ·  Ctrl+" + strings.ToUpper(a.hotkeyFor(wd.key))
 		}
-		c.TooltipAfter(uikit.ID("fextra:").With(wd.label), br, tip)
+		c.Tips.TooltipAfter(uikit.ID("fextra:").With(wd.label), br, tip)
 	}
-	c.PopClip(prevClip)
-	c.LabelClipped(r.X+10, r.Y+r.H-18, r.W-20-extrasGripSz,
+	c.Draw.PopClip(prevClip)
+	c.Text.LabelClipped(r.X+10, r.Y+r.H-18, r.W-20-extrasGripSz,
 		"Drag a widget out to pop it loose · drag the title to move · × closes", pal.text)
 }
 
@@ -722,7 +722,7 @@ func (g extrasGrid) cellRect(slot, scroll int32) sdl.Rect {
 // handleExtrasResize resizes the main box from its grip, pinning the top-left; extrasBoxRect clamps the result.
 func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	wasResizing := a.extrasResizing
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
@@ -731,7 +731,7 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 		a.extrasPlaced = true
 		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		a.extrasResizing = false
 	}
 	if a.extrasResizing {
@@ -753,7 +753,7 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 // handleDetachedResize resizes the i-th torn-off box from its grip, pinning the top-left; saved on the end frame.
 func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	wasResizing := a.extrasDetachResizing && a.extrasDetachIdx == i // detect this box's resize-end frame
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
@@ -763,7 +763,7 @@ func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed 
 		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
 	}
 	if a.extrasDetachResizing && a.extrasDetachIdx == i {
-		if !c.MouseDown() {
+		if !c.Input.MouseDown() {
 			a.extrasDetachResizing = false
 		} else {
 			nw, nh := (mx+a.extrasGrabDX)-r.X, (my+a.extrasGrabDY)-r.Y
@@ -788,14 +788,14 @@ func (a *App) drawTornWidget(i int, w, h int32, pressed *bool) {
 	pal := a.extrasPalette() // torn-off boxes share the main box's theme
 	r := a.detachedBoxRect(i, w, h)
 	if pal.gradient {
-		c.FillGradient(r, pal.bg, pal.bg2)
+		c.Draw.FillGradient(r, pal.bg, pal.bg2)
 	} else {
-		c.Fill(r, pal.bg)
+		c.Draw.Fill(r, pal.bg)
 	}
-	c.Border(r, pal.border)
+	c.Draw.Border(r, pal.border)
 	// Title strip = drag handle + close. Identity lives on the body button.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
-	if c.ButtonCol(uikit.ID("App.drawTornWidget/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
+	if c.Widgets.ButtonCol(uikit.ID("App.drawTornWidget/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
 		a.reattachWidget(i)
 		return
 	}
@@ -804,10 +804,10 @@ func (a *App) drawTornWidget(i int, w, h int32, pressed *bool) {
 	grip := sdl.Rect{X: r.X + r.W - detachedGripSz, Y: r.Y + r.H - detachedGripSz, W: detachedGripSz, H: detachedGripSz}
 	a.handleDetachedResize(i, grip, r, w, h, pressed)
 	body := sdl.Rect{X: r.X + 8, Y: r.Y + extrasTitleH + 6, W: r.W - 16, H: r.H - extrasTitleH - 12}
-	if c.ButtonCol(uikit.ID("App.drawTornWidget").With(wd.label), body, wd.label, pal.bg, pal.title, pal.border, pal.text) {
+	if c.Widgets.ButtonCol(uikit.ID("App.drawTornWidget").With(wd.label), body, wd.label, pal.bg, pal.title, pal.border, pal.text) {
 		wd.run()
 		return
 	}
-	a.ctx.ResizeGrip(grip) // over the body's corner, so it's always visible
-	c.TooltipAfter(uikit.ID("fdetach:").With(wd.label), body, wd.desc)
+	a.ctx.Widgets.ResizeGrip(grip) // over the body's corner, so it's always visible
+	c.Tips.TooltipAfter(uikit.ID("fdetach:").With(wd.label), body, wd.desc)
 }

@@ -78,14 +78,14 @@ func isOOCField(id uikit.WidgetID) bool { return id == oocFieldID || id == oocBo
 
 // noteOOCField tells the hints where the OOC field that has the focus drew.
 func (a *App) noteOOCField(id uikit.WidgetID, r sdl.Rect) {
-	if a.ctx.Focused() == id {
+	if a.ctx.Focus.ID() == id {
 		a.activeScreen().cmdHints.field = r
 	}
 }
 
 // updateCommandHints reports whether there is help for the line. An unchanged line does no work.
 func (a *App) updateCommandHints() bool {
-	if a.activeState().sess == nil || !isOOCField(a.ctx.Focused()) || a.d.Prefs.Load().HideCommandHints {
+	if a.activeState().sess == nil || !isOOCField(a.ctx.Focus.ID()) || a.d.Prefs.Load().HideCommandHints {
 		return false
 	}
 	if h := &a.activeScreen().cmdHints; h.stale || h.line != a.draftRef().OOC {
@@ -101,9 +101,9 @@ func (a *App) handleCommandHints() {
 	if a.paletteOpen || !a.updateCommandHints() || h.panel.W == 0 {
 		return
 	}
-	if c.Hovering(h.panel) {
+	if c.Input.Hovering(h.panel) {
 		a.logSelPressed = false // a press here must not start a selection in the log underneath
-		if ticks := c.WheelIn(h.panel); ticks != 0 {
+		if ticks := c.Input.WheelIn(h.panel); ticks != 0 {
 			h.scrollTo(h.top - int(ticks)*commandHintWheelRows)
 		}
 	}
@@ -112,13 +112,13 @@ func (a *App) handleCommandHints() {
 	row := sdl.Rect{X: list.X, Y: list.Y, W: list.W, H: commandHintRowH}
 	taken := -1
 	for i := h.top; i < h.top+h.inView(); i++ {
-		if c.Pressable(commandHintScrollID.With("row").At(i), row, uikit.PressOpts{}).Clicked {
+		if c.Input.Pressable(commandHintScrollID.With("row").At(i), row, uikit.PressOpts{}).Clicked {
 			taken = i
 		}
 		row.Y += commandHintRowH
 	}
 	// Rows win their presses; this registers only the blank panel left around them.
-	c.Pressable(commandHintScrollID.With("blank"), h.panel, uikit.PressOpts{})
+	c.Input.Pressable(commandHintScrollID.With("blank"), h.panel, uikit.PressOpts{})
 	if taken >= 0 {
 		a.takeCommandHint(h.list[taken])
 		return
@@ -128,17 +128,17 @@ func (a *App) handleCommandHints() {
 	}
 	// While sent lines are being recalled, Up and Down go on doing that.
 	if !a.activeScreen().oocRecalling {
-		switch c.Key() {
+		switch c.Input.Key() {
 		case sdl.K_UP:
 			h.selectRow(h.selected - 1)
-			c.TakeKey()
+			c.Input.TakeKey()
 		case sdl.K_DOWN:
 			h.selectRow(h.selected + 1)
-			c.TakeKey()
+			c.Input.TakeKey()
 		}
 	}
-	if pressed, back := c.Tab(); pressed && !back {
-		c.TakeTab()
+	if pressed, back := c.Input.Tab(); pressed && !back {
+		c.Input.TakeTab()
 		a.takeCommandHint(h.list[h.selected])
 	}
 }
@@ -149,7 +149,7 @@ func (a *App) takeCommandHint(hint courtroom.CommandHint) {
 	}
 	a.draftRef().OOC = hint.Line
 	a.activeScreen().oocRecalling = false // a taken hint is a new draft
-	a.ctx.ResetCaret()
+	a.ctx.Fields.ResetCaret()
 }
 
 // commandHintListRect is the scrolling rows' part of the panel, without the scrollbar.
@@ -178,14 +178,14 @@ func (a *App) drawCommandHints(w, h int32) {
 		panel.Y = min(field.Y+field.H+commandHintGap, max(h-panel.H, 0))
 	}
 	hints.panel = panel
-	c.Fill(panel, uikit.ColBackground)
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(panel, uikit.ColBackground)
+	c.Draw.Border(panel, uikit.ColAccent)
 
 	list := a.commandHintListRect()
 	if hidden := len(hints.list) - hints.inView(); hidden > 0 {
 		track := sdl.Rect{X: list.X + list.W + scrollBarGap, Y: list.Y, W: uikit.ScrollBarW, H: list.H}
 		was := int32(hints.top) * commandHintRowH
-		now := c.VScrollbar(commandHintScrollID, track, was, int32(len(hints.list))*commandHintRowH, list.H)
+		now := c.Widgets.VScrollbar(commandHintScrollID, track, was, int32(len(hints.list))*commandHintRowH, list.H)
 		if now != was {
 			hints.scrollTo(int((now + commandHintRowH/2) / commandHintRowH))
 		}
@@ -208,14 +208,14 @@ func (a *App) drawCommandHint(r sdl.Rect, hint courtroom.CommandHint, selected b
 	if hint.Line != "" {
 		ink = uikit.ColText
 		if selected {
-			c.Fill(r, uikit.ColPanelHi)
-		} else if c.Hovering(r) {
-			c.Fill(r, uikit.ColPanel)
+			c.Draw.Fill(r, uikit.ColPanelHi)
+		} else if c.Input.Hovering(r) {
+			c.Draw.Fill(r, uikit.ColPanel)
 		}
 	}
-	c.LabelClipped(r.X+commandHintPad, r.Y+commandHintGap, r.W-2*commandHintPad, hint.Text, ink)
-	used := c.TextWidth(hint.Text) + commandHintSepW + 2*commandHintPad
+	c.Text.LabelClipped(r.X+commandHintPad, r.Y+commandHintGap, r.W-2*commandHintPad, hint.Text, ink)
+	used := c.Text.Width(hint.Text) + commandHintSepW + 2*commandHintPad
 	if hint.Detail != "" && used < r.W {
-		c.LabelClipped(r.X+used, r.Y+commandHintGap, r.W-used, hint.Detail, uikit.ColTextDim)
+		c.Text.LabelClipped(r.X+used, r.Y+commandHintGap, r.W-used, hint.Detail, uikit.ColTextDim)
 	}
 }

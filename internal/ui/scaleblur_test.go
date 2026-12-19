@@ -48,8 +48,8 @@ func TestAutoScaleStepRerastersTextAtDeviceScale(t *testing.T) {
 		t.Fatalf("window %dx%d detected %d%%, want %d%% — the step moved",
 			autoScaleStepW-1, autoScaleStepH-1, a.detectedScalePct, config.MinAutoUIScalePercent)
 	}
-	if c.TextDevPct() != int32(config.MinAutoUIScalePercent) {
-		t.Fatalf("textDevPct = %d at 100%% UI scale, want %d", c.TextDevPct(), config.MinAutoUIScalePercent)
+	if c.Scale.TextDevPct() != int32(config.MinAutoUIScalePercent) {
+		t.Fatalf("textDevPct = %d at 100%% UI scale, want %d", c.Scale.TextDevPct(), config.MinAutoUIScalePercent)
 	}
 
 	// The step itself. The renderer is about to draw the whole frame at 105%; the
@@ -60,18 +60,19 @@ func TestAutoScaleStepRerastersTextAtDeviceScale(t *testing.T) {
 	if a.detectedScalePct != want {
 		t.Fatalf("window %dx%d detected %d%%, want %d%%", autoScaleStepW, autoScaleStepH, a.detectedScalePct, want)
 	}
-	if int(c.TextDevPct()) != a.detectedScalePct {
+	if int(c.Scale.TextDevPct()) != a.detectedScalePct {
 		t.Errorf("textDevPct = %d but the frame draws at %d%% — text would rasterize at one scale and blit at another (the #77 wiring is cut)",
-			c.TextDevPct(), a.detectedScalePct)
+			c.Scale.TextDevPct(), a.detectedScalePct)
 	}
 }
 
 // F1 continued — "blur is still there" after v1.93.0/12d1965. That fix reached
-// only LabelEmoji/labelCoveringCentered's RARE emoji/mixed-script raster branch,
+// only Text.LabelEmoji/labelCoveringCentered's RARE emoji/mixed-script raster branch,
 // the text field's own emoji-fallback branch, and reaction badges. It never
-// touched blitLabel (ui.go), the single choke point every PLAIN Label/Heading/
-// LabelClipped*/Button/Checkbox/Dropdown/Tooltip call in the client draws
-// through — including the exact widgets in the report's own screenshot
-// (Settings > WINDOW: a Checkbox, a Label, a Button, a Label). blitLabel now
-// carries the same device-exact bracket (blitLabelExact), gated the same way
+// touched Text.blitLabel (text_draw.go), the single choke point every plain
+// Text.Label/Text.Heading/Text.LabelClipped*/Widgets.Button/Widgets.Checkbox/
+// Dropdowns.Show/Tips.Tooltip call in the client draws through — including the
+// exact widgets in the report's own screenshot (Settings > WINDOW: a
+// Widgets.Checkbox, a Text.Label, a Widgets.Button, a Text.Label). Text.blitLabel
+// now carries the same device-exact bracket (Text.blitLabelExact), gated the same way
 // MessageRaster/Badge already are (uiDeviceExactAt).

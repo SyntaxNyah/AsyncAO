@@ -448,16 +448,16 @@ func (a *App) disconnectActive(returnToPrevious bool) {
 // applyWindowSize resizes the window to a clamped, recentered size and persists it; it leaves fullscreen first.
 func (a *App) applyWindowSize(w, h int) {
 	if a.d.Prefs.Load().WindowFull {
-		a.ctx.SetWindowFullscreen(false)
+		a.ctx.Window.SetFullscreen(false)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WindowFull = false })
 	}
 	// A maximized window swallows the resize (SDL_SetWindowSize has no maximized guard, and on Windows SetWindowPos
-	// runs against an HWND still carrying WS_MAXIMIZE), so unmaximize first. Not in Ctx.ResizeWindow: applyFullscreen
-	// shares it and F11 must not un-maximize. See Ctx.UnmaximizeWindow for the SDL sources.
-	a.ctx.UnmaximizeWindow()
-	uw, uh := a.ctx.WindowDisplayUsable()
+	// runs against an HWND still carrying WS_MAXIMIZE), so unmaximize first. Not in Ctx.Window.Resize: applyFullscreen
+	// shares it and F11 must not un-maximize. See Ctx.Window.Unmaximize for the SDL sources.
+	a.ctx.Window.Unmaximize()
+	uw, uh := a.ctx.Window.DisplayUsable()
 	w, h = config.ClampWindowSize(w, h, uw, uh)
-	a.ctx.ResizeWindow(w, h)
+	a.ctx.Window.Resize(w, h)
 	a.d.Prefs.SetWindowSize(w, h)
 }
 
@@ -520,7 +520,7 @@ func (a *App) applyThemeDesignWindowSize() bool {
 // landing carries the previous theme's geometry, a newer one may be a server's own theme. A newer landing also disarms,
 // since the armed apply can then never arrive (themeRes is a single slot and generations only increase).
 //
-// Skipped under fullscreen, maximized, the themed-layout opt-out, and a no-op resize (ResizeWindow recenters).
+// Skipped under fullscreen, maximized, the themed-layout opt-out, and a no-op resize (Window.Resize recenters).
 func (a *App) maybeResizeToThemeDesign(gen uint64) {
 	if a.themeResizeArmGen == 0 {
 		return
@@ -534,7 +534,7 @@ func (a *App) maybeResizeToThemeDesign(gen uint64) {
 		return
 	}
 	a.themeResizeArmGen = 0
-	if a.d.Prefs.Load().WindowFull || a.ctx.WindowMaximized() || !a.d.Prefs.Load().ThemeLayoutOn {
+	if a.d.Prefs.Load().WindowFull || a.ctx.Window.Maximized() || !a.d.Prefs.Load().ThemeLayoutOn {
 		return
 	}
 	w, h, ok := a.themeDesignWindowTarget()
@@ -542,9 +542,9 @@ func (a *App) maybeResizeToThemeDesign(gen uint64) {
 		return
 	}
 	// ClampWindowSize is pure, so clamping here to compare and again inside applyWindowSize gives the same target.
-	uw, uh := a.ctx.WindowDisplayUsable()
+	uw, uh := a.ctx.Window.DisplayUsable()
 	tw, th := config.ClampWindowSize(w, h, uw, uh)
-	if cw, ch := a.ctx.WindowSize(); cw == tw && ch == th {
+	if cw, ch := a.ctx.Window.Size(); cw == tw && ch == th {
 		return
 	}
 	a.applyWindowSize(w, h)
@@ -566,7 +566,7 @@ func (a *App) armBootThemeResize(gen uint64) {
 // fitWindowToScreen sizes the window to the display's usable area and recenters: the rescue for a window bigger than
 // the monitor.
 func (a *App) fitWindowToScreen() {
-	uw, uh := a.ctx.WindowDisplayUsable()
+	uw, uh := a.ctx.Window.DisplayUsable()
 	if uw <= 0 || uh <= 0 {
 		a.applyWindowSize(config.DefaultWindowW, config.DefaultWindowH)
 		return
@@ -576,16 +576,16 @@ func (a *App) fitWindowToScreen() {
 
 // applyFullscreen toggles borderless fullscreen and persists it; leaving snaps back to a clamped windowed size.
 func (a *App) applyFullscreen(on bool) {
-	a.ctx.SetWindowFullscreen(on)
+	a.ctx.Window.SetFullscreen(on)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.WindowFull = on })
 	if !on {
 		w, h := a.d.Prefs.Load().WindowSize()
 		if w <= 0 || h <= 0 {
 			w, h = config.DefaultWindowW, config.DefaultWindowH
 		}
-		uw, uh := a.ctx.WindowDisplayUsable()
+		uw, uh := a.ctx.Window.DisplayUsable()
 		w, h = config.ClampWindowSize(w, h, uw, uh)
-		a.ctx.ResizeWindow(w, h)
+		a.ctx.Window.Resize(w, h)
 	}
 }
 
@@ -616,7 +616,7 @@ func (a *App) pickNameDropdown(id uikit.WidgetID, r sdl.Rect) string {
 	if len(a.nameOpts) <= 1 {
 		return ""
 	}
-	if next, changed := a.ctx.Dropdown(id, r, a.nameOpts, 0); changed && next > 0 {
+	if next, changed := a.ctx.Dropdowns.Show(id, r, a.nameOpts, 0); changed && next > 0 {
 		return a.nameOpts[next]
 	}
 	return ""
@@ -1174,12 +1174,12 @@ func (a *App) applyFontConfig() {
 
 	switch fontChainSource(a.d.Prefs.Load().DyslexiaFont, a.d.Prefs.Load().FontOverridePaths) {
 	case fontSourceDyslexia:
-		a.ctx.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF})
+		a.ctx.Fonts.SetChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF})
 		// Font-everywhere (opt-in): the same face drives the chrome; otherwise restore the embedded chrome.
 		if a.d.Prefs.Load().FontEverywhere {
-			a.ctx.SetChromeFont(openDyslexicOTF)
+			a.ctx.Fonts.SetChrome(openDyslexicOTF)
 		} else {
-			a.ctx.SetChromeFont(nil)
+			a.ctx.Fonts.SetChrome(nil)
 		}
 		a.stage().InvalidateChatText() // re-raster the visible message in the new font
 	default:
@@ -1198,8 +1198,8 @@ func (a *App) applyFontConfig() {
 func (a *App) loadFontChainAsync(raw string) {
 	paths := strings.FieldsFunc(raw, func(r rune) bool { return r == ';' || r == ',' })
 	if len(paths) == 0 {
-		a.ctx.SetFontChain(nil, nil)
-		a.ctx.SetChromeFont(nil)       // no override chain → the chrome is embedded again
+		a.ctx.Fonts.SetChain(nil, nil)
+		a.ctx.Fonts.SetChrome(nil)     // no override chain → the chrome is embedded again
 		a.stage().InvalidateChatText() // re-raster the visible message with the embedded font
 		return
 	}
@@ -1246,12 +1246,12 @@ func (a *App) pollFontChain() {
 		// Precedence guard: if the dyslexia toggle flipped on while this chain loaded off-thread, the embedded font
 		// already won.
 		if len(res.data) > 0 && !a.d.Prefs.Load().DyslexiaFont {
-			a.ctx.SetFontChain(res.names, res.data)
+			a.ctx.Fonts.SetChain(res.names, res.data)
 			// Font-everywhere (opt-in): the chain's primary face drives the chrome; otherwise restore the embedded
 			// chrome. On a failed open the chrome keeps the embedded font and the note says so.
 			if !a.d.Prefs.Load().FontEverywhere {
-				a.ctx.SetChromeFont(nil)
-			} else if !a.ctx.SetChromeFont(res.data[0]) {
+				a.ctx.Fonts.SetChrome(nil)
+			} else if !a.ctx.Fonts.SetChrome(res.data[0]) {
 				res.note += " — chrome font failed to open, whole-UI font stays embedded"
 			}
 		}

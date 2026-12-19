@@ -17,7 +17,7 @@ import (
 func TestChromeFaceIsTheClientFontWhenUnset(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
-	if c.ChromeFace() != c.Font() {
+	if c.Fonts.ChromeFace() != c.Fonts.Base() {
 		t.Error("chromeFace() differs from c.font with nothing armed — every label would miss its cache entry")
 	}
 	// An element the USER never touched must not arm anything, even when a THEME
@@ -76,7 +76,7 @@ func TestPanelScopeSurvivesThemeFontsOff(t *testing.T) {
 	}
 	// The face itself only exists where a real font chain does; headlessly the
 	// element set can come back empty, and that is not what this test is about.
-	if a.ctx.Font() != nil {
+	if a.ctx.Fonts.Base() != nil {
 		if got := a.elemChromeFont(uikit.ElemNotes, uikit.DefaultScalePct); got == nil {
 			t.Error("no face armed for a panel the user sized")
 		}

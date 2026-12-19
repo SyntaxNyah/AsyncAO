@@ -37,7 +37,7 @@ func (a *App) themeErrChipRect(w int32) (sdl.Rect, bool) {
 	if !a.themeErrChipActive() || !a.menuBarPaints() {
 		return sdl.Rect{}, false
 	}
-	cw := a.ctx.TextWidth(themeErrChipLabel) + 2*themeErrChipPadX
+	cw := a.ctx.Text.Width(themeErrChipLabel) + 2*themeErrChipPadX
 	r := sdl.Rect{
 		X: w - cw - themeErrChipMarginX,
 		Y: themeErrChipInsetY,
@@ -66,9 +66,9 @@ func (a *App) handleThemeErrChipInput(w int32) {
 		return
 	}
 	c := a.ctx
-	press := c.Pressable(uikit.ID("App.handleThemeErrChipInput/chip"), r, uikit.PressOpts{})
+	press := c.Input.Pressable(uikit.ID("App.handleThemeErrChipInput/chip"), r, uikit.PressOpts{})
 	if press.Hover {
-		c.Tooltip(r, a.themeSidecarTip)
+		c.Tips.Tooltip(r, a.themeSidecarTip)
 	}
 	if !press.Clicked {
 		return
@@ -87,9 +87,9 @@ func (a *App) drawThemeErrChip(w int32) {
 	}
 	c := a.ctx
 	// Filled plate with a danger border.
-	c.Fill(r, uikit.ColPanelHi)
-	c.Border(r, uikit.ColDanger)
-	c.Label(r.X+themeErrChipPadX, r.Y+a.menuBarTextY(r.H), themeErrChipLabel, uikit.ColDanger)
+	c.Draw.Fill(r, uikit.ColPanelHi)
+	c.Draw.Border(r, uikit.ColDanger)
+	c.Text.Label(r.X+themeErrChipPadX, r.Y+a.menuBarTextY(r.H), themeErrChipLabel, uikit.ColDanger)
 }
 
 // themeAO2OnlyRefusalLine explains why an AO2-only theme folder was not applied.

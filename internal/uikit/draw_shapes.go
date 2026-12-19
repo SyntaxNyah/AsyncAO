@@ -1,33 +1,31 @@
 package uikit
 
-// Rounded rectangles and line icons for chrome that needs more than axis-aligned fills. Each shape is rasterised once
-// in Go (golang.org/x/image/vector) as a white, anti-aliased mask, uploaded as a texture, and tinted per draw with the
-// texture's colour and alpha mods, so drawing one costs a few copies and never allocates.
-
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"golang.org/x/image/vector"
 	"image"
 	"math"
 	"unsafe"
-
-	"golang.org/x/image/vector"
-
-	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-const (
-	// shapeDiscPx is the disc mask's size; corners are drawn from its quadrants, so it is the sharpest radius drawn.
-	shapeDiscPx = 128
-	// shapeIconPx is an icon mask's size; icons are drawn far smaller and scaled down with linear filtering.
-	shapeIconPx = 96
-	// shapeStroke is an icon's line width in its own viewBox units, the mockup's 1.5.
-	shapeStroke = 1.5
-	// shapeRoundSteps is how many segments flatten a circle or curve.
-	shapeRoundSteps = 24
-	// shapeDiscSteps flattens the disc mask, which is drawn larger than the icons.
-	shapeDiscSteps     = 96
-	shapeBytesPerPixel = 4
-	shapeOpaque        = 255
-)
+// shapeDiscPx is the disc mask's size; corners are drawn from its quadrants, so it is the sharpest radius drawn.
+const shapeDiscPx = 128
+
+// shapeIconPx is an icon mask's size; icons are drawn far smaller and scaled down with linear filtering.
+const shapeIconPx = 96
+
+// shapeStroke is an icon's line width in its own viewBox units, the mockup's 1.5.
+const shapeStroke = 1.5
+
+// shapeRoundSteps is how many segments flatten a circle or curve.
+const shapeRoundSteps = 24
+
+// shapeDiscSteps flattens the disc mask, which is drawn larger than the icons.
+const shapeDiscSteps = 96
+
+const shapeBytesPerPixel = 4
+
+const shapeOpaque = 255
 
 // shapePart is one run of points in an icon's viewBox: a line, or a closed outline, stroked, or filled.
 type shapePart struct {
@@ -44,7 +42,7 @@ type shapeIcon struct {
 	parts []shapePart
 }
 
-// Icon names a line icon Ctx.Icon draws.
+// Icon names a line icon Ctx.Draw.Icon draws.
 type Icon int
 
 // The icons; IconCount is how many there are.
@@ -88,14 +86,13 @@ const (
 	IconCount
 )
 
-var (
-	starPts   = []vec2{{8, 1.8}, {9.9, 5.8}, {14.2, 6.2}, {11, 9.1}, {11.9, 13.4}, {8, 11.2}, {4.1, 13.4}, {5, 9.1}, {1.8, 6.2}, {6.1, 5.8}}
-	shieldPts = concatPts(
-		[]vec2{{8, 1.8}, {13, 3.6}, {13, 7.6}},
-		cubicPts(vec2{13, 7.6}, vec2{13, 10.8}, vec2{10.8, 13}, vec2{8, 14.2}),
-		cubicPts(vec2{8, 14.2}, vec2{5.2, 13}, vec2{3, 10.8}, vec2{3, 7.6}),
-		[]vec2{{3, 3.6}},
-	)
+var starPts = []vec2{{8, 1.8}, {9.9, 5.8}, {14.2, 6.2}, {11, 9.1}, {11.9, 13.4}, {8, 11.2}, {4.1, 13.4}, {5, 9.1}, {1.8, 6.2}, {6.1, 5.8}}
+
+var shieldPts = concatPts(
+	[]vec2{{8, 1.8}, {13, 3.6}, {13, 7.6}},
+	cubicPts(vec2{13, 7.6}, vec2{13, 10.8}, vec2{10.8, 13}, vec2{8, 14.2}),
+	cubicPts(vec2{8, 14.2}, vec2{5.2, 13}, vec2{3, 10.8}, vec2{3, 7.6}),
+	[]vec2{{3, 3.6}},
 )
 
 // shapeIcons are the mockup's SVG icons as outlines. Curves are flattened when the mask is built.
@@ -287,7 +284,7 @@ func stroke(z *vector.Rasterizer, pts []vec2, closed bool, w float64) {
 }
 
 // maskTexture uploads z's coverage as a white texture whose alpha is the mask, with linear filtering.
-func (c *Ctx) maskTexture(z *vector.Rasterizer, size int) *sdl.Texture {
+func (dr *Draw) maskTexture(z *vector.Rasterizer, size int) *sdl.Texture {
 	alpha := image.NewAlpha(image.Rect(0, 0, size, size))
 	z.Draw(alpha, alpha.Bounds(), image.Opaque, image.Point{})
 	pix := make([]byte, size*size*shapeBytesPerPixel)
@@ -296,7 +293,7 @@ func (c *Ctx) maskTexture(z *vector.Rasterizer, size int) *sdl.Texture {
 		o := i * shapeBytesPerPixel
 		pix[o], pix[o+1], pix[o+2], pix[o+3] = shapeOpaque, shapeOpaque, shapeOpaque, a
 	}
-	tex, err := c.Ren.CreateTexture(uint32(sdl.PIXELFORMAT_ABGR8888), sdl.TEXTUREACCESS_STATIC, int32(size), int32(size))
+	tex, err := dr.ren.CreateTexture(uint32(sdl.PIXELFORMAT_ABGR8888), sdl.TEXTUREACCESS_STATIC, int32(size), int32(size))
 	if err != nil {
 		return nil
 	}
@@ -310,8 +307,8 @@ func (c *Ctx) maskTexture(z *vector.Rasterizer, size int) *sdl.Texture {
 }
 
 // shapeDisc is the disc mask, built on first use.
-func (c *Ctx) shapeDisc() *sdl.Texture {
-	if c.discTex == nil && c.Ren != nil {
+func (dr *Draw) shapeDisc() *sdl.Texture {
+	if dr.discTex == nil && dr.ren != nil {
 		z := vector.NewRasterizer(shapeDiscPx, shapeDiscPx)
 		pts := make([]vec2, shapeDiscSteps)
 		for i := range pts {
@@ -319,17 +316,17 @@ func (c *Ctx) shapeDisc() *sdl.Texture {
 			pts[i] = vec2{shapeDiscPx/2 + shapeDiscPx/2*math.Cos(t), shapeDiscPx/2 + shapeDiscPx/2*math.Sin(t)}
 		}
 		polygon(z, pts)
-		c.discTex = c.maskTexture(z, shapeDiscPx)
+		dr.discTex = dr.maskTexture(z, shapeDiscPx)
 	}
-	return c.discTex
+	return dr.discTex
 }
 
 // shapeIconTex is icon k's mask, built on first use.
-func (c *Ctx) shapeIconTex(k Icon) *sdl.Texture {
-	if k < 0 || k >= IconCount || c.Ren == nil {
+func (dr *Draw) shapeIconTex(k Icon) *sdl.Texture {
+	if k < 0 || k >= IconCount || dr.ren == nil {
 		return nil
 	}
-	if c.iconTex[k] == nil {
+	if dr.iconTex[k] == nil {
 		ic := shapeIcons[k]
 		scale := shapeIconPx / ic.vb
 		z := vector.NewRasterizer(shapeIconPx, shapeIconPx)
@@ -344,84 +341,84 @@ func (c *Ctx) shapeIconTex(k Icon) *sdl.Texture {
 				stroke(z, pts, part.closed, shapeStroke*scale)
 			}
 		}
-		c.iconTex[k] = c.maskTexture(z, shapeIconPx)
+		dr.iconTex[k] = dr.maskTexture(z, shapeIconPx)
 	}
-	return c.iconTex[k]
+	return dr.iconTex[k]
 }
 
 // tinted copies tex (or its src part, when part) into dst, coloured col. The scratch rects keep the cgo pointers off
 // the heap.
-func (c *Ctx) tinted(tex *sdl.Texture, src sdl.Rect, part bool, dst sdl.Rect, col sdl.Color) {
+func (dr *Draw) tinted(tex *sdl.Texture, src sdl.Rect, part bool, dst sdl.Rect, col sdl.Color) {
 	if tex == nil || dst.W <= 0 || dst.H <= 0 {
 		return
 	}
 	_ = tex.SetColorMod(col.R, col.G, col.B)
 	_ = tex.SetAlphaMod(col.A)
-	c.cgoRect = dst
+	dr.cgoRect = dst
 	if !part {
-		c.copy(tex, nil, &c.cgoRect)
+		dr.copy(tex, nil, &dr.cgoRect)
 		return
 	}
-	c.cgoSrc = src
-	c.copy(tex, &c.cgoSrc, &c.cgoRect)
+	dr.cgoSrc = src
+	dr.copy(tex, &dr.cgoSrc, &dr.cgoRect)
 }
 
 // Icon draws line icon k in r, coloured col.
-func (c *Ctx) Icon(k Icon, r sdl.Rect, col sdl.Color) {
-	c.tinted(c.shapeIconTex(k), sdl.Rect{}, false, r, col)
+func (dr *Draw) Icon(k Icon, r sdl.Rect, col sdl.Color) {
+	dr.tinted(dr.shapeIconTex(k), sdl.Rect{}, false, r, col)
 }
 
-// FillRound fills r with corners of radius rad; a radius over half the short side makes a pill.
-func (c *Ctx) FillRound(r sdl.Rect, rad int32, col sdl.Color) {
+// Draw.FillRound fills r with corners of radius rad; a radius over half the short side makes a pill.
+func (dr *Draw) FillRound(r sdl.Rect, rad int32, col sdl.Color) {
 	rad = min(rad, r.W/2, r.H/2)
-	disc := c.shapeDisc()
+	disc := dr.shapeDisc()
 	if rad <= 0 || disc == nil {
-		c.Fill(r, col)
+		dr.Fill(r, col)
 		return
 	}
 	const q = shapeDiscPx / 2
-	c.tinted(disc, sdl.Rect{X: 0, Y: 0, W: q, H: q}, true, sdl.Rect{X: r.X, Y: r.Y, W: rad, H: rad}, col)
-	c.tinted(disc, sdl.Rect{X: q, Y: 0, W: q, H: q}, true, sdl.Rect{X: r.X + r.W - rad, Y: r.Y, W: rad, H: rad}, col)
-	c.tinted(disc, sdl.Rect{X: 0, Y: q, W: q, H: q}, true, sdl.Rect{X: r.X, Y: r.Y + r.H - rad, W: rad, H: rad}, col)
-	c.tinted(disc, sdl.Rect{X: q, Y: q, W: q, H: q}, true, sdl.Rect{X: r.X + r.W - rad, Y: r.Y + r.H - rad, W: rad, H: rad}, col)
-	c.Fill(sdl.Rect{X: r.X + rad, Y: r.Y, W: r.W - 2*rad, H: rad}, col)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y + rad, W: r.W, H: r.H - 2*rad}, col)
-	c.Fill(sdl.Rect{X: r.X + rad, Y: r.Y + r.H - rad, W: r.W - 2*rad, H: rad}, col)
+	dr.tinted(disc, sdl.Rect{X: 0, Y: 0, W: q, H: q}, true, sdl.Rect{X: r.X, Y: r.Y, W: rad, H: rad}, col)
+	dr.tinted(disc, sdl.Rect{X: q, Y: 0, W: q, H: q}, true, sdl.Rect{X: r.X + r.W - rad, Y: r.Y, W: rad, H: rad}, col)
+	dr.tinted(disc, sdl.Rect{X: 0, Y: q, W: q, H: q}, true, sdl.Rect{X: r.X, Y: r.Y + r.H - rad, W: rad, H: rad}, col)
+	dr.tinted(disc, sdl.Rect{X: q, Y: q, W: q, H: q}, true, sdl.Rect{X: r.X + r.W - rad, Y: r.Y + r.H - rad, W: rad, H: rad}, col)
+	dr.Fill(sdl.Rect{X: r.X + rad, Y: r.Y, W: r.W - 2*rad, H: rad}, col)
+	dr.Fill(sdl.Rect{X: r.X, Y: r.Y + rad, W: r.W, H: r.H - 2*rad}, col)
+	dr.Fill(sdl.Rect{X: r.X + rad, Y: r.Y + r.H - rad, W: r.W - 2*rad, H: rad}, col)
 }
 
-// RoundRect fills r rounded with an outline thick wide in border; a zero-alpha border draws none. The fill is drawn
+// Draw.RoundRect fills r rounded with an outline thick wide in border; a zero-alpha border draws none. The fill is drawn
 // over the outline, so it must be opaque.
-func (c *Ctx) RoundRect(r sdl.Rect, rad, thick int32, fill, border sdl.Color) {
+func (dr *Draw) RoundRect(r sdl.Rect, rad, thick int32, fill, border sdl.Color) {
 	if border.A == 0 || thick <= 0 {
-		c.FillRound(r, rad, fill)
+		dr.FillRound(r, rad, fill)
 		return
 	}
-	c.FillRound(r, rad, border)
-	c.FillRound(sdl.Rect{X: r.X + thick, Y: r.Y + thick, W: r.W - 2*thick, H: r.H - 2*thick}, max(rad-thick, 0), fill)
+	dr.FillRound(r, rad, border)
+	dr.FillRound(sdl.Rect{X: r.X + thick, Y: r.Y + thick, W: r.W - 2*thick, H: r.H - 2*thick}, max(rad-thick, 0), fill)
 }
 
-// DrawCheck / DrawCrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
-func (c *Ctx) DrawCheck(x, y, s int32, col sdl.Color) {
-	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
+// Check / Draw.CrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
+func (dr *Draw) Check(x, y, s int32, col sdl.Color) {
+	_ = dr.ren.SetDrawColor(col.R, col.G, col.B, col.A)
 	// The tick's three points, in percent of s.
 	const ax0, ay0, bx0, by0, cx0, cy0 = 15, 55, 40, 80, 85, 20
 	ax, ay := x+s*ax0/percent, y+s*ay0/percent
 	bx, by := x+s*bx0/percent, y+s*by0/percent
 	cx, cy := x+s*cx0/percent, y+s*cy0/percent
 	for d := int32(0); d < strokePasses; d++ { // a few offset passes = a readable stroke width
-		_ = c.Ren.DrawLine(ax, ay+d, bx, by+d)
-		_ = c.Ren.DrawLine(bx, by+d, cx, cy+d)
+		_ = dr.ren.DrawLine(ax, ay+d, bx, by+d)
+		_ = dr.ren.DrawLine(bx, by+d, cx, cy+d)
 	}
 }
 
-func (c *Ctx) DrawCrossMark(x, y, s int32, col sdl.Color) {
-	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
+func (dr *Draw) CrossMark(x, y, s int32, col sdl.Color) {
+	_ = dr.ren.SetDrawColor(col.R, col.G, col.B, col.A)
 	// The cross spans lo..hi percent of s on both axes.
 	const lo, hi = 20, 80
 	x0, y0, x1, y1 := x+s*lo/percent, y+s*lo/percent, x+s*hi/percent, y+s*hi/percent
 	for d := int32(0); d < strokePasses; d++ {
-		_ = c.Ren.DrawLine(x0, y0+d, x1, y1+d)
-		_ = c.Ren.DrawLine(x1, y0+d, x0, y1+d)
+		_ = dr.ren.DrawLine(x0, y0+d, x1, y1+d)
+		_ = dr.ren.DrawLine(x1, y0+d, x0, y1+d)
 	}
 }
 

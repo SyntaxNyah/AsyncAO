@@ -166,7 +166,7 @@ func (p *previewBox) followPinnedPreview(char string, e *courtroom.Emote) {
 	p.previewEmote(char, e)
 }
 
-// setCharPortraitPreview points the hover box at name's portrait; idempotent, as HoverPreview fires every frame.
+// setCharPortraitPreview points the hover box at name's portrait; idempotent, as Tips.HoverPreview fires every frame.
 func (p *previewBox) setCharPortraitPreview(name string) {
 	a := p.owner
 	urls := a.activeState().urls
@@ -236,10 +236,10 @@ func (p *previewBox) dismissPreviewOnPress() {
 // pressedOutsidePreview reports a new press anywhere but on the box, whose presses handlePreviewInput owns.
 func (p *previewBox) pressedOutsidePreview() bool {
 	c := p.owner.ctx
-	if !c.Pressed() {
+	if !c.Input.Pressed() {
 		return false
 	}
-	x, y := c.PressPos()
+	x, y := c.Input.PressPos()
 	return !uikit.PointIn(x, y, p.previewFrameRect)
 }
 
@@ -260,13 +260,13 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 	}
 	overBox := false
 	if p.previewFrameRect.W > 0 && p.previewFrameRect.H > 0 {
-		c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), p.previewFrameRect)
-		overBox = c.Hovering(p.previewFrameRect)
-		c.PopLayer()
+		c.Layers.Push(uikit.LayerFloating, uikit.ID(previewLayerName), p.previewFrameRect)
+		overBox = c.Input.Hovering(p.previewFrameRect)
+		c.Layers.Pop()
 	}
 	// The trigger id goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
-	trigger, armed := c.HoverPreviewTrigger()
-	overTrigger := armed && c.Hovering(trigger)
+	trigger, armed := c.Tips.HoverPreviewTrigger()
+	overTrigger := armed && c.Input.Hovering(trigger)
 	if overTrigger && !overBox {
 		p.previewEntered = false       // back on a cell → (re)enter the travel phase
 		p.previewTriggerRect = trigger // remember it so the corridor spans cell→box
@@ -279,7 +279,7 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		if !overBox && !overTrigger {
 			p.closeSpritePreview() // used the box, then left it → close
 		}
-	case overTrigger || overBox || c.Hovering(uikit.UnionRect(p.previewTriggerRect, p.previewFrameRect)):
+	case overTrigger || overBox || c.Input.Hovering(uikit.UnionRect(p.previewTriggerRect, p.previewFrameRect)):
 		// still on the cell, the box, or the corridor between them → keep it up to travel
 	default:
 		p.closeSpritePreview() // strayed off the travel path → close
@@ -293,7 +293,7 @@ func (p *previewBox) closeSpritePreview() {
 	p.previewPinned = false
 	p.previewTemp = false
 	// Disarm the dwell: with the pointer still on the trigger, the elapsed hoverSince would reopen it next frame.
-	p.owner.ctx.DisarmHoverPreview()
+	p.owner.ctx.Tips.DisarmHoverPreview()
 }
 
 // overlayPreviewCloseEdge takes an effect preview down when the list closes, once per frame; an edge, not a state.
@@ -302,7 +302,7 @@ func (p *previewBox) overlayPreviewCloseEdge() {
 	if p.overlayPreviewBase == "" || a.ctx == nil {
 		return
 	}
-	if a.ctx.OpenDropdown() == overlayEffectsDDID {
+	if a.ctx.Dropdowns.Open() == overlayEffectsDDID {
 		return // still open: keep the box up across rows
 	}
 	if p.previewBase == p.overlayPreviewBase {
@@ -316,7 +316,7 @@ func (p *previewBox) overlayPreviewCloseEdge() {
 func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	a := p.owner
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if p.previewInOwnWindow() && a.drawnPopup == nil { // its own window draws it (popupwindow.go)
 		p.previewOutName, p.previewFrameRect = name, sdl.Rect{}
 		return
@@ -363,10 +363,10 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	dst := sdl.Rect{X: value.Clamp(baseX+p.previewOffX, pad, hiX), Y: value.Clamp(baseY+p.previewOffY, pad, hiY), W: pw, H: ph}
 	frame := sdl.Rect{X: dst.X - 4, Y: dst.Y - 4, W: dst.W + 8, H: dst.H + 8 + previewCaptionH}
 	p.previewFrameRect = frame // cached for handlePreviewInput (wheel zoom + drag + resize)
-	c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), frame)
-	defer c.PopLayer()
-	c.Fill(frame, uikit.ColPanel)
-	c.Border(frame, uikit.ColAccent)
+	c.Layers.Push(uikit.LayerFloating, uikit.ID(previewLayerName), frame)
+	defer c.Layers.Pop()
+	c.Draw.Fill(frame, uikit.ColPanel)
+	c.Draw.Border(frame, uikit.ColAccent)
 	if p.previewZoom > 1 {
 		// Magnifier: blit a window of the sprite centred on the cursor, so moving the mouse pans.
 		zw, zh := page.W/int32(p.previewZoom), page.H/int32(p.previewZoom)
@@ -387,16 +387,16 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	// Resize grip at the image's bottom-right, above the caption; handlePreviewInput does the drag.
 	gr := previewGripRect(frame)
 	for i := int32(0); i < 3; i++ {
-		c.Fill(sdl.Rect{X: gr.X + 3 + i*3, Y: gr.Y + gr.H - 3 - i*3, W: 2, H: 2}, uikit.ColAccent)
-		c.Fill(sdl.Rect{X: gr.X + gr.W - 3 - i*3, Y: gr.Y + 3 + i*3, W: 2, H: 2}, uikit.ColAccent)
+		c.Draw.Fill(sdl.Rect{X: gr.X + 3 + i*3, Y: gr.Y + gr.H - 3 - i*3, W: 2, H: 2}, uikit.ColAccent)
+		c.Draw.Fill(sdl.Rect{X: gr.X + gr.W - 3 - i*3, Y: gr.Y + 3 + i*3, W: 2, H: 2}, uikit.ColAccent)
 	}
-	c.Tooltip(gr, "Drag to resize the preview")
+	c.Tips.Tooltip(gr, "Drag to resize the preview")
 	// The chrome paints after the blit, or the sprite would cover buttons that remain clickable.
 	// Emote-name strip: skipped with no name (character previews).
 	if name != "" {
 		strip := sdl.Rect{X: frame.X, Y: frame.Y, W: frame.W, H: previewNameStripH}
-		c.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-		c.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, uikit.ColAccent)
+		c.Draw.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
+		c.Text.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, uikit.ColAccent)
 	}
 	if a.d.OpenPopup != nil {
 		a.drawPopupButton(previewPopupButtonID, popupPreview, previewDetachRect(frame))
@@ -407,14 +407,14 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	if p.previewIsPinned() {
 		pinBg = uikit.ColAccent
 	}
-	c.Fill(pinB, pinBg)
+	c.Draw.Fill(pinB, pinBg)
 	drawToolIcon(c, iconPin, pinB, uikit.ColText)
-	c.Tooltip(pinB, "Pin the preview open. This also sets it to stay pinned by default — unpin to turn that off.")
+	c.Tips.Tooltip(pinB, "Pin the preview open. This also sets it to stay pinned by default — unpin to turn that off.")
 	// Close always draws: unpinned it matches a body click, pinned it is the only exit.
 	closeB := previewCloseRect(frame)
-	c.Fill(closeB, uikit.ColPanelHi)
-	c.Label(closeB.X+5, closeB.Y+1, "x", uikit.ColText)
-	c.Tooltip(closeB, "Close the preview")
+	c.Draw.Fill(closeB, uikit.ColPanelHi)
+	c.Text.Label(closeB.X+5, closeB.Y+1, "x", uikit.ColText)
+	c.Tips.Tooltip(closeB, "Close the preview")
 }
 
 // handlePreviewInput drives the preview box's wheel zoom, chrome buttons, resize and drag. It runs before any screen
@@ -422,7 +422,7 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	a := p.owner
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if p.previewBase == "" {
 		p.previewDrag = false
 		return
@@ -431,59 +431,59 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	if box.W <= 0 || box.H <= 0 { // no preview drawn yet
 		return
 	}
-	c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), box)
-	defer c.PopLayer()
-	if p.previewIsPinned() && !a.previewIsOut() && c.EscFor(uikit.ID(previewLayerName)) {
+	c.Layers.Push(uikit.LayerFloating, uikit.ID(previewLayerName), box)
+	defer c.Layers.Pop()
+	if p.previewIsPinned() && !a.previewIsOut() && c.Layers.EscFor(uikit.ID(previewLayerName)) {
 		p.closeSpritePreview()
 		return
 	}
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
-	if c.Pressable(previewPopupButtonID.With("b"), detachB, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(previewPopupButtonID.With("b"), detachB, uikit.PressOpts{}).Clicked {
 		if p.previewTemp {
 			p.pinPreview()
 		}
 		if !a.previewIsOut() {
 			a.switchPopup(popupPreview)
 		}
-		c.TakeClick()
+		c.Input.TakeClick()
 		return
 	}
-	if c.Pressable(id.With("pinB"), pinB, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(id.With("pinB"), pinB, uikit.PressOpts{}).Clicked {
 		p.togglePreviewPin()
-		c.TakeClick()
+		c.Input.TakeClick()
 		return
 	}
-	if c.Pressable(id.With("closeB"), closeB, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(id.With("closeB"), closeB, uikit.PressOpts{}).Clicked {
 		p.closeSpritePreview()
-		c.TakeClick()
+		c.Input.TakeClick()
 		return
 	}
 	minus, plus, _ := previewZoomRects(box)
-	if c.Pressable(previewZoomMinusID, minus, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(previewZoomMinusID, minus, uikit.PressOpts{}).Clicked {
 		if p.previewZoom > 1 {
 			p.previewZoom--
 		}
-		c.TakeClick()
+		c.Input.TakeClick()
 		return
 	}
-	if c.Pressable(previewZoomPlusID, plus, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(previewZoomPlusID, plus, uikit.PressOpts{}).Clicked {
 		if p.previewZoom < previewZoomMax {
 			p.previewZoom++
 		}
-		c.TakeClick()
+		c.Input.TakeClick()
 		return
 	}
 	// Claim the wheel so the list or grid under the box doesn't also scroll.
-	if ticks := c.WheelIn(box); ticks != 0 {
+	if ticks := c.Input.WheelIn(box); ticks != 0 {
 		p.previewZoom = int(value.Clamp(int32(p.previewZoom)+ticks, 1, previewZoomMax))
 	}
 	// Corner-grip resize: drag vertically to change the height; width follows the art's aspect on the next draw.
 	grip := previewGripRect(box)
-	if c.Hovering(grip) {
-		c.SetCursor(sdl.CursorResizeCorner)
+	if c.Input.Hovering(grip) {
+		c.Window.SetCursor(sdl.CursorResizeCorner)
 	}
-	if c.MouseDown() && c.HasCapture(uikit.NoWidget) && !p.previewResize && !p.previewDrag && c.Hovering(grip) {
+	if c.Input.MouseDown() && c.Input.HasCapture(uikit.NoWidget) && !p.previewResize && !p.previewDrag && c.Input.Hovering(grip) {
 		p.previewResize = true
 		p.previewResizeFrom = my
 		p.previewResizeBase = p.previewUserH
@@ -492,29 +492,29 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 		}
 	}
 	if p.previewResize {
-		if c.MouseDown() {
+		if c.Input.MouseDown() {
 			p.previewUserH = value.Clamp(p.previewResizeBase+(my-p.previewResizeFrom), previewMinH, previewMaxH)
 		} else {
 			p.previewResize = false
-			c.TakeClick() // a finished resize isn't a dismiss/selection
+			c.Input.TakeClick() // a finished resize isn't a dismiss/selection
 		}
 		return // resizing owns the pointer — no move-drag underneath
 	}
 	// Left-drag to reposition, starting only on the body. Chrome buttons are excluded.
 	body := sdl.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H - previewDragBottomReserve}
 	if a.drawnPopup != nil {
-		chrome, pressed := detachB.Y+detachB.H-box.Y, c.Pressed()
+		chrome, pressed := detachB.Y+detachB.H-box.Y, c.Input.Pressed()
 		a.movePopup(sdl.Rect{X: body.X, Y: body.Y + chrome, W: body.W, H: body.H - chrome}, &pressed)
 		return
 	}
-	if c.MouseDown() && c.HasCapture(uikit.NoWidget) && !p.previewDrag && c.Hovering(body) && !c.Hovering(detachB) && !c.Hovering(pinB) && !c.Hovering(closeB) {
+	if c.Input.MouseDown() && c.Input.HasCapture(uikit.NoWidget) && !p.previewDrag && c.Input.Hovering(body) && !c.Input.Hovering(detachB) && !c.Input.Hovering(pinB) && !c.Input.Hovering(closeB) {
 		p.previewDrag = true
 		p.previewDragMoved = false
 		p.previewDragStart = [2]int32{mx, my}
 		p.previewDragBase = [2]int32{p.previewOffX, p.previewOffY}
 	}
 	if p.previewDrag {
-		if c.MouseDown() {
+		if c.Input.MouseDown() {
 			dx, dy := mx-p.previewDragStart[0], my-p.previewDragStart[1]
 			if dx != 0 || dy != 0 {
 				p.previewDragMoved = true
@@ -525,7 +525,7 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 			if !p.previewDragMoved && !p.previewIsPinned() {
 				p.closeSpritePreview()
 			}
-			c.TakeClick()
+			c.Input.TakeClick()
 			p.previewDrag = false
 		}
 	}
@@ -551,15 +551,15 @@ func (p *previewBox) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 	if p.previewZoom > 1 {
 		caption += fmt.Sprintf(" · %dx", p.previewZoom)
 	}
-	capW := c.TextWidth(caption) + 12
+	capW := c.Text.Width(caption) + 12
 	lvl := sdl.Rect{X: frame.X + (frame.W-capW)/2, Y: y, W: capW, H: previewZoomButtonH}
 	for _, b := range []struct {
 		r     sdl.Rect
 		label string
 	}{{minus, "-"}, {lvl, caption}, {plus, "+"}} {
-		c.Fill(b.r, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-		c.LabelClipped(b.r.X+6, b.r.Y+1, b.r.W-8, b.label, uikit.ColAccent)
+		c.Draw.Fill(b.r, sdl.Color{R: 0, G: 0, B: 0, A: 205})
+		c.Text.LabelClipped(b.r.X+6, b.r.Y+1, b.r.W-8, b.label, uikit.ColAccent)
 	}
-	c.Tooltip(minus, "Zoom out (or scroll the wheel over the box)")
-	c.Tooltip(plus, "Zoom in (or scroll the wheel) — at >1× move the mouse to pan. Drag the box to move it.")
+	c.Tips.Tooltip(minus, "Zoom out (or scroll the wheel over the box)")
+	c.Tips.Tooltip(plus, "Zoom in (or scroll the wheel) — at >1× move the mouse to pan. Drag the box to move it.")
 }

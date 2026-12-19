@@ -10,7 +10,7 @@ import (
 
 // TestSetChromeFontSwapAndLastResort pins the whole-UI font swap ("font
 // everywhere"): installing override bytes swaps the chrome faces, purges the
-// Pointer-keyed caches, and STOPS the chat/log sets sharing c.font as their
+// Pointer-keyed caches, and STOPS the chat/log sets sharing c.Fonts.font as their
 // embedded last resort (a custom chrome must never stand in for goregular's
 // coverage — the cover entry in that slot is the embedded cmap). Clearing
 // restores the shared fast path, and re-installing the same slice is a no-op.
@@ -34,49 +34,45 @@ func TestSetChromeFontSwapAndLastResort(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embedded heading font: %v", err)
 	}
-	c := &Ctx{
-		font:       font,
-		fontBig:    fontBig,
-		textCache:  map[textKey]cachedText{},
-		widthCache: map[string]int32{},
-	}
+	c := NewBareCtx(nil, nil)
+	c.Fonts.font, c.Fonts.fontBig = font, fontBig
 
 	// Embedded default: the 100% chat set SHARES the chrome font (the
 	// no-duplicate-rasters fast path).
-	if got := c.ChatFont(DefaultScalePct); got != c.font {
+	if got := c.Fonts.Chat(DefaultScalePct); got != c.Fonts.font {
 		t.Fatal("with the embedded chrome, the 100% chat set must share c.font")
 	}
-	embedded := c.font
-	c.widthCache["probe"] = 42
+	embedded := c.Fonts.font
+	c.Text.widthCache["probe"] = 42
 
-	if !c.SetChromeFont(dyslexic) {
+	if !c.Fonts.SetChrome(dyslexic) {
 		t.Fatal("SetChromeFont(OpenDyslexic) must succeed")
 	}
-	if c.font == embedded {
+	if c.Fonts.font == embedded {
 		t.Error("chrome font must have swapped to the override face")
 	}
-	if _, stale := c.widthCache["probe"]; stale {
+	if _, stale := c.Text.widthCache["probe"]; stale {
 		t.Error("the width memo must purge on a chrome swap (metrics changed)")
 	}
-	if got := c.ChatFont(DefaultScalePct); got == c.font {
+	if got := c.Fonts.Chat(DefaultScalePct); got == c.Fonts.font {
 		t.Error("a CUSTOM chrome font must not double as the chat set's embedded last resort")
 	}
 
 	// Idempotence: the same slice again must be a free no-op (applyFontConfig
 	// re-runs on unrelated settings changes).
-	before := c.font
-	if !c.SetChromeFont(dyslexic) {
+	before := c.Fonts.font
+	if !c.Fonts.SetChrome(dyslexic) {
 		t.Error("same-bytes SetChromeFont must report success")
 	}
-	if c.font != before {
+	if c.Fonts.font != before {
 		t.Error("same-bytes SetChromeFont must not rebuild the chrome faces")
 	}
 
 	// Clearing restores the embedded font and the shared fast path.
-	if !c.SetChromeFont(nil) {
+	if !c.Fonts.SetChrome(nil) {
 		t.Fatal("SetChromeFont(nil) must succeed")
 	}
-	if got := c.ChatFont(DefaultScalePct); got != c.font {
+	if got := c.Fonts.Chat(DefaultScalePct); got != c.Fonts.font {
 		t.Error("with the chrome back on embedded, the 100% chat set must share c.font again")
 	}
 }
@@ -98,16 +94,17 @@ func TestSetChromeFontRejectsGarbage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embedded font: %v", err)
 	}
-	c := &Ctx{font: font, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
-	c.widthCache["keep"] = 7
+	c := NewBareCtx(nil, nil)
+	c.Fonts.font = font
+	c.Text.widthCache["keep"] = 7
 
-	if c.SetChromeFont([]byte("this is not a font file at all")) {
+	if c.Fonts.SetChrome([]byte("this is not a font file at all")) {
 		t.Fatal("garbage bytes must be rejected")
 	}
-	if c.font != font || c.chromeData != nil {
+	if c.Fonts.font != font || c.Fonts.chromeData != nil {
 		t.Error("a rejected install must leave the chrome untouched")
 	}
-	if _, ok := c.widthCache["keep"]; !ok {
+	if _, ok := c.Text.widthCache["keep"]; !ok {
 		t.Error("a rejected install must not purge the caches")
 	}
 }

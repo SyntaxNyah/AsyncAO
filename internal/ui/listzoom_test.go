@@ -12,7 +12,7 @@ import "testing"
 
 // TestAreaRowLineHNScales pins that the two-row area card height is 2×fontH plus
 // the fixed slack, grows monotonically with the font, and that contentH is
-// exactly shown×lineH (the VScrollbar content-height the draw feeds).
+// exactly shown×lineH (the Widgets.VScrollbar content-height the draw feeds).
 func TestAreaRowLineHNScales(t *testing.T) {
 	lineH := func(fontH int32) int32 { return areaRowLineHN(fontH, 2) }
 	// At the historical 100%-zoom chrome height (~17px) the formula reproduces

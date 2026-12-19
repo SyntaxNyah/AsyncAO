@@ -80,11 +80,11 @@ func (a *App) drawEmoteFavStar(id uikit.WidgetID, cell, sr sdl.Rect, realIdx int
 	if fav {
 		col = uikit.ColStar
 	}
-	if fav || c.Hovering(cell) {
-		c.Fill(sr, uikit.ColPanelHi) // backing for contrast only when it matters
+	if fav || c.Input.Hovering(cell) {
+		c.Draw.Fill(sr, uikit.ColPanelHi) // backing for contrast only when it matters
 	}
-	c.IconLabel(sr, "★", col)
-	if c.Pressable(id.With("sr"), sr, uikit.PressOpts{}).Clicked {
+	c.Text.IconLabel(sr, "★", col)
+	if c.Input.Pressable(id.With("sr"), sr, uikit.PressOpts{}).Clicked {
 		a.toggleEmoteFav(realIdx)
 		return true
 	}
@@ -100,9 +100,9 @@ func (a *App) drawEmoteFavToggle(btn sdl.Rect) {
 	c := a.ctx
 	on := a.d.Prefs.Load().EmoteFavOnly
 	if on { // accent ring so it's clearly engaged
-		c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColStar)
+		c.Draw.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColStar)
 	}
-	if c.Button(uikit.ID("App.drawEmoteFavToggle/★ Favs"), btn, "★ Favs") {
+	if c.Widgets.Button(uikit.ID("App.drawEmoteFavToggle/★ Favs"), btn, "★ Favs") {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -116,5 +116,5 @@ func (a *App) drawEmoteFavToggle(btn sdl.Rect) {
 
 		a.activeScreen().emoteFavRev++ // force the visible list to rebuild for the new filter state
 	}
-	c.Tooltip(btn, "Show only your favourite emotes — click the ★ on an emote to add it")
+	c.Tips.Tooltip(btn, "Show only your favourite emotes — click the ★ on an emote to add it")
 }

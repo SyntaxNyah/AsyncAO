@@ -18,7 +18,7 @@ func hintApp(t *testing.T, line string) *App {
 	for i := range manyCommands {
 		a.activeState().sess.Commands = append(a.activeState().sess.Commands, courtroom.Command{Name: fmt.Sprintf("c%02d", i)})
 	}
-	a.ctx.Focus(oocBoxFieldID)
+	a.ctx.Focus.Set(oocBoxFieldID)
 	a.draftRef().OOC = line
 	a.activeScreen().cmdHints.panel = sdl.Rect{W: commandHintMinW, H: commandHintRows*commandHintRowH + 2*commandHintPad}
 	pointAt(a.ctx, -1, -1)
@@ -37,8 +37,8 @@ func TestSwitchedOffHintsLeaveTheKeysAlone(t *testing.T) {
 	a.d.Prefs.Update(func(s *config.Settings) { s.HideCommandHints = true })
 	keyDown(a.ctx, sdl.K_TAB, 0)
 	pressHintKey(a, sdl.K_DOWN, 1)
-	if a.updateCommandHints() || !tabPressed(a.ctx) || a.ctx.Key() != sdl.K_DOWN || a.draftRef().OOC != "/" {
-		t.Errorf("line %q, tab %v, key %v", a.draftRef().OOC, tabPressed(a.ctx), a.ctx.Key())
+	if a.updateCommandHints() || !tabPressed(a.ctx) || a.ctx.Input.Key() != sdl.K_DOWN || a.draftRef().OOC != "/" {
+		t.Errorf("line %q, tab %v, key %v", a.draftRef().OOC, tabPressed(a.ctx), a.ctx.Input.Key())
 	}
 }
 
@@ -52,8 +52,8 @@ func TestTabTakesTheSelectedCommand(t *testing.T) {
 	}
 	keyDown(a.ctx, sdl.K_TAB, 0)
 	a.handleCommandHints()
-	if a.draftRef().OOC != "/c11 " || tabPressed(a.ctx) || a.ctx.Key() != 0 {
-		t.Errorf("line %q, tab %v, key %v", a.draftRef().OOC, tabPressed(a.ctx), a.ctx.Key())
+	if a.draftRef().OOC != "/c11 " || tabPressed(a.ctx) || a.ctx.Input.Key() != 0 {
+		t.Errorf("line %q, tab %v, key %v", a.draftRef().OOC, tabPressed(a.ctx), a.ctx.Input.Key())
 	}
 }
 
@@ -64,15 +64,15 @@ func TestTheWheelReachesEveryCommand(t *testing.T) {
 	pointAt(a.ctx, commandHintPad+1, commandHintPad+commandHintRows*commandHintRowH-1)
 	press(a.ctx)
 	for range manyCommands {
-		a.ctx.BeginFrame(frameHarnessDt)
-		a.ctx.BeginDraw()
+		a.ctx.Frame.Begin(frameHarnessDt)
+		a.ctx.Frame.BeginDraw()
 		pointAt(a.ctx, commandHintPad+1, commandHintPad+commandHintRows*commandHintRowH-1)
 		wheelBy(a.ctx, -1)
 		a.handleCommandHints()
 	}
 	const logSize = int32(1000)
 	logRect := sdl.Rect{W: logSize, H: logSize}
-	ticks := a.ctx.WheelIn(logRect)
+	ticks := a.ctx.Input.WheelIn(logRect)
 	click(a.ctx)
 	a.handleCommandHints()
 	leaked := clickReachesBelow(a.ctx)
@@ -100,7 +100,7 @@ func TestHintsLeaveOtherKeysAlone(t *testing.T) {
 				a.draftRef().OOC = tc.line
 			}
 			pressHintKey(a, sdl.K_UP, 1)
-			if a.ctx.Key() != sdl.K_UP {
+			if a.ctx.Input.Key() != sdl.K_UP {
 				t.Error("Up must still reach the recall of sent lines")
 			}
 		})

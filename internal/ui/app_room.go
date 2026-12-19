@@ -152,8 +152,8 @@ func (a *App) clearSplit() {
 	}
 	a.syncTabSet().Unpin()
 	a.splitTab, a.splitRoom = nil, nil
-	if a.ctx != nil && a.ctx.Focused() == pinnedICFieldID {
-		a.ctx.Blur() // the client's field is gone — don't leave focus dangling on it
+	if a.ctx != nil && a.ctx.Focus.ID() == pinnedICFieldID {
+		a.ctx.Focus.Blur() // the client's field is gone — don't leave focus dangling on it
 	}
 	if a.clientTex != nil {
 		_ = a.clientTex.Destroy()
@@ -188,9 +188,9 @@ func (a *App) controlPinnedClient() {
 // clientControlClick requests a control swap on a click, deferred so the session never changes mid-render.
 func (a *App) clientControlClick(view sdl.Rect) {
 	c := a.ctx
-	mx, my := c.Mouse()
-	downX, downY := c.PressPos()
-	if c.Pressable(uikit.ID("App.clientControlClick/view"), view, uikit.PressOpts{}).Clicked && !a.clientPanning &&
+	mx, my := c.Input.Mouse()
+	downX, downY := c.Input.PressPos()
+	if c.Input.Pressable(uikit.ID("App.clientControlClick/view"), view, uikit.PressOpts{}).Clicked && !a.clientPanning &&
 		value.Abs(int(mx-downX))+value.Abs(int(my-downY)) <= clientClickSlop {
 		a.pendingControlSwap = true
 	}
@@ -257,24 +257,24 @@ func (a *App) drawFloatClient(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.clientWin.dragging || a.clientWin.resizing // detect the drag/resize-end frame for slot persistence
 	r := a.clientWinRect(w, h)
-	c.Fill(r, uikit.ColBackground)
-	c.Border(r, uikit.ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Draw.Fill(r, uikit.ColBackground)
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	if a.clientHdrName != a.splitTab.state.serverName { // memoized: no per-frame concat
 		a.clientHdrName = a.splitTab.state.serverName
 		a.clientHdr = "▣ " + a.clientHdrName
 	}
-	c.LabelClipped(r.X+10, r.Y+8, r.W-102, a.clientHdr, uikit.ColAccent)
+	c.Text.LabelClipped(r.X+10, r.Y+8, r.W-102, a.clientHdr, uikit.ColAccent)
 	tgl := sdl.Rect{X: r.X + r.W - 92, Y: r.Y + 5, W: 60, H: floatTitleH - 10}
 	tglLabel := "Full view"
 	if a.clientFull {
 		tglLabel = "Compact"
 	}
-	if c.Button(uikit.ID("App.drawFloatClient/toggle"), tgl, tglLabel) {
+	if c.Widgets.Button(uikit.ID("App.drawFloatClient/toggle"), tgl, tglLabel) {
 		a.clientFull = !a.clientFull
 	}
-	c.TooltipAfter(uikit.ID("cli-full"), tgl, "Show the WHOLE theme (emote grid, buttons…) — view-only; chat in the strip below. Roughly doubles render cost while open.")
-	if c.Button(uikit.ID("App.drawFloatClient/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 5, W: 20, H: floatTitleH - 10}, "x") {
+	c.Tips.TooltipAfter(uikit.ID("cli-full"), tgl, "Show the WHOLE theme (emote grid, buttons…) — view-only; chat in the strip below. Roughly doubles render cost while open.")
+	if c.Widgets.Button(uikit.ID("App.drawFloatClient/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 5, W: 20, H: floatTitleH - 10}, "x") {
 		a.clearSplit()
 		return
 	}
@@ -291,7 +291,7 @@ func (a *App) drawFloatClient(w, h int32, pressed *bool) {
 	} else {
 		a.drawClientBody(body)
 	}
-	a.ctx.ResizeGrip(grip)
+	a.ctx.Widgets.ResizeGrip(grip)
 }
 
 // canRenderFullClient is false in the layout editors: they reskin drawCourtroom globally.
@@ -312,7 +312,7 @@ func (a *App) drawClientBody(r sdl.Rect) {
 	a.clientControlClick(stage) // click the stage → take control of this server
 	logTop := stage.Y + stage.H + 3
 	logRect := sdl.Rect{X: r.X, Y: logTop, W: r.W, H: inputRow.Y - logTop}
-	c.Fill(sdl.Rect{X: logRect.X, Y: logRect.Y - 2, W: logRect.W, H: 1}, uikit.ColPanelHi) // rule above the log
+	c.Draw.Fill(sdl.Rect{X: logRect.X, Y: logRect.Y - 2, W: logRect.W, H: 1}, uikit.ColPanelHi) // rule above the log
 	a.drawSplitLog(logRect, a.splitTab.state)
 	a.drawSplitInput(inputRow)
 }
@@ -324,27 +324,27 @@ func (a *App) drawClientFull(w, h int32, body sdl.Rect, pressed *bool) {
 	view := sdl.Rect{X: body.X, Y: body.Y, W: body.W, H: body.H - splitInputH}
 	a.renderFullClientTexture(w, h)
 	if a.clientTex == nil {
-		c.LabelClipped(view.X+10, view.Y+10, view.W-20, "Full-theme view unavailable on this renderer.", uikit.ColTextDim)
+		c.Text.LabelClipped(view.X+10, view.Y+10, view.W-20, "Full-theme view unavailable on this renderer.", uikit.ColTextDim)
 		a.drawSplitInput(inputRow)
 		return
 	}
 	a.handleClientZoomPan(view, pressed) // scroll = zoom (cursor-anchored), drag = pan
 	a.clientControlClick(view)           // a plain click on the client = take control of that server
 	src := a.clientViewSrc()             // sub-rect of the texture from zoom + pan
-	c.DrawTexturePart(a.clientTex, src, view)
+	c.Draw.TexturePart(a.clientTex, src, view)
 	const ctlHint = "▶ Click to control this server (buttons + chat)"
-	hintPill := sdl.Rect{X: view.X, Y: view.Y, W: c.TextWidth(ctlHint) + 12, H: 18}
-	c.Fill(hintPill, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-	c.LabelClipped(hintPill.X+6, hintPill.Y+3, view.W-12, ctlHint, uikit.ColAccent)
+	hintPill := sdl.Rect{X: view.X, Y: view.Y, W: c.Text.Width(ctlHint) + 12, H: 18}
+	c.Draw.Fill(hintPill, sdl.Color{R: 0, G: 0, B: 0, A: 150})
+	c.Text.LabelClipped(hintPill.X+6, hintPill.Y+3, view.W-12, ctlHint, uikit.ColAccent)
 	// Memoized so the per-frame draw never calls Sprintf.
 	pct := int(a.clientZoom*100 + 0.5)
 	if pct != a.clientZoomLblPct {
 		a.clientZoomLblPct = pct
 		a.clientZoomLbl = fmt.Sprintf("Zoom %d%%  ·  scroll to zoom · drag to pan", pct)
 	}
-	pill := sdl.Rect{X: view.X, Y: view.Y + view.H - 18, W: c.TextWidth(a.clientZoomLbl) + 12, H: 18}
-	c.Fill(pill, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-	c.LabelClipped(pill.X+6, pill.Y+3, view.W-12, a.clientZoomLbl, uikit.ColAccent)
+	pill := sdl.Rect{X: view.X, Y: view.Y + view.H - 18, W: c.Text.Width(a.clientZoomLbl) + 12, H: 18}
+	c.Draw.Fill(pill, sdl.Color{R: 0, G: 0, B: 0, A: 150})
+	c.Text.LabelClipped(pill.X+6, pill.Y+3, view.W-12, a.clientZoomLbl, uikit.ColAccent)
 	a.drawSplitInput(inputRow) // quick-chat strip (sendICSplit) — fire a line without taking control
 }
 
@@ -366,12 +366,12 @@ func (a *App) clientViewSrc() sdl.Rect {
 // handleClientZoomPan applies wheel zoom at the cursor, drag pan and double-click reset over the full view.
 func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if a.clientZoom < clientZoomMin {
 		a.clientZoom = clientZoomMin
 	}
 	hover := a.floatHover(view)
-	if ticks := c.WheelIn(view); ticks != 0 { // zoom around the cursor
+	if ticks := c.Input.WheelIn(view); ticks != 0 { // zoom around the cursor
 		old := a.clientZoom
 		nz := old * clientZoomStep
 		if ticks < 0 {
@@ -399,7 +399,7 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 			a.clientPanGrabX, a.clientPanGrabY = mx, my
 			a.clientPanBaseX, a.clientPanBaseY = a.clientPanX, a.clientPanY
 		}
-		if !c.MouseDown() {
+		if !c.Input.MouseDown() {
 			a.clientPanning = false
 		}
 		if a.clientPanning {
@@ -455,10 +455,10 @@ func (a *App) renderFullClientTexture(w, h int32) {
 			s = 1 // never strand the renderer at scale 0 (UIScale unset)
 		}
 		_ = c.Ren.SetScale(s, s)
-		c.EndRenderScaleOverride()
+		c.Scale.EndRenderOverride()
 	}()
 	// Without this the chatbox's device-exact blit reads the live UI scale and draws pinned chat text too big.
-	c.BeginRenderScaleOverride(uikit.DefaultScalePct)
+	c.Scale.BeginRenderOverride(uikit.DefaultScalePct)
 	_ = c.Ren.SetScale(1, 1)
 	_ = c.Ren.SetDrawColor(0, 0, 0, 255)
 	_ = c.Ren.Clear()
@@ -468,7 +468,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	savedPane := a.pane
 	savedVP := a.d.Viewport
 	savedScreen := a.screen // view-only pass must not change the primary's screen…
-	in := c.SuspendInput()  // …tooltip, focus order, or handle any input
+	in := c.Input.Suspend() // …tooltip, focus order, or handle any input
 
 	a.passState = a.splitTab.state // promotes the pinned tab's sess, room, draft and emote state for this pass
 	a.pane = a.splitPane
@@ -482,18 +482,18 @@ func (a *App) renderFullClientTexture(w, h int32) {
 	a.pane = savedPane
 	a.d.Viewport = savedVP
 	a.screen = savedScreen
-	c.ResumeInput(in)
+	c.Input.Resume(in)
 }
 
 // drawSplitInput draws the pinned pane's IC field, which edits that tab's own icInput and sends through sendICSplit.
 func (a *App) drawSplitInput(r sdl.Rect) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, uikit.ColPanelHi) // rule above the input
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, uikit.ColPanelHi) // rule above the input
 	box := sdl.Rect{X: r.X + 6, Y: r.Y + 5, W: r.W - 12, H: r.H - 10}
 	s := a.splitTab.state
-	primary, emoji := a.ctx.ICFieldFonts(s.draftRef().IC)
+	primary, emoji := a.ctx.Fonts.ICFields(s.draftRef().IC)
 	var send bool
-	s.draftRef().IC, send = c.TextFieldEmoji(pinnedICFieldID, box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
+	s.draftRef().IC, send = c.Fields.TextFieldEmoji(pinnedICFieldID, box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
 	// The notice box blocks the pointer for the whole frame, leaving a focused field's Enter able to fire during a ban
 	// notice; a line the user did not see themselves send is wrong on whichever server receives it.
 	if send && !a.serverNoticeDlg.open {
@@ -507,19 +507,19 @@ func (a *App) sendICSplit() {
 	if a.splitTab == nil {
 		return
 	}
-	savedFocus := a.ctx.Focused()
+	savedFocus := a.ctx.Focus.ID()
 	savedPass := a.passState
 	a.passState = a.splitTab.state // cleared input, lastSent* markers and the rate-limit stamp land on the pinned tab
 	a.sendIC()
 	a.passState = savedPass
 	// sendIC's random-emote path refocuses "ic"; keep the caret in the pinned pane.
 	if savedFocus == pinnedICFieldID {
-		a.ctx.FocusField(pinnedICFieldID)
+		a.ctx.Focus.Request(pinnedICFieldID)
 	}
 }
 
 // splitLogWrapMaxLines caps one entry's wrapped rows, derived so a legitimate message is never clipped.
-// wrapToWidth needs a finite cap: maxLines <= 0 cuts to nothing, unlike WrapText.
+// wrapToWidth needs a finite cap: maxLines <= 0 cuts to nothing, unlike Text.Wrap.
 const splitLogWrapMaxLines = icLineCap / oocWrapMinCharsPerRow
 
 type splitLogRow struct {
@@ -530,15 +530,15 @@ type splitLogRow struct {
 // drawSplitLog renders the pinned session's IC log into r, with wrapping cached by width and log seq.
 func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 	c := a.ctx
-	font := c.LogFont(a.logPct)
+	font := c.Fonts.Log(a.logPct)
 	lineH := int32(font.Height()) + logRowGapPx
 	wrapW := r.W - 8
 	logs := s.logsRef()
 	seq := logs.ICSeq()
 	if wrapW != a.splitPane.splitWrapW || seq != a.splitPane.splitWrapSeq || a.splitPinEpoch != a.splitPane.splitWrapEpoch ||
-		a.logPct != a.splitPane.splitWrapPct || c.FontGen() != a.splitPane.splitWrapGen {
+		a.logPct != a.splitPane.splitWrapPct || c.Fonts.Generation() != a.splitPane.splitWrapGen {
 		a.splitPane.splitWrapW, a.splitPane.splitWrapSeq, a.splitPane.splitWrapEpoch = wrapW, seq, a.splitPinEpoch
-		a.splitPane.splitWrapPct, a.splitPane.splitWrapGen = a.logPct, c.FontGen()
+		a.splitPane.splitWrapPct, a.splitPane.splitWrapGen = a.logPct, c.Fonts.Generation()
 		a.splitPane.splitWrapRows = a.splitPane.splitWrapRows[:0]
 		ic := logs.IC()
 		for i := range ic {
@@ -547,7 +547,7 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 			if e.Color > 0 {
 				col = render.TextColor(e.Color)
 			}
-			// Measure in the face this pane draws in, not WrapText's: they differ with a custom font or zoom.
+			// Measure in the face this pane draws in, not Text.Wrap's: they differ with a custom font or zoom.
 			// constFont because every row uses the log's primary face, with no per-row font pick or emoji raster.
 			for _, ln := range wrapToWidth(constFont(font), e.Text, wrapW, splitLogWrapMaxLines) {
 				a.splitPane.splitWrapRows = append(a.splitPane.splitWrapRows, splitLogRow{text: ln, col: col})
@@ -555,16 +555,16 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 		}
 	}
 	rows := a.splitPane.splitWrapRows
-	clipPrev := c.PushClip(r)
+	clipPrev := c.Draw.PushClip(r)
 	y := r.Y + r.H - lineH // newest line pinned to the bottom, drawing upward
 	for ri := len(rows) - 1; ri >= 0; ri-- {
 		if y < r.Y-lineH {
 			break
 		}
-		c.LabelClippedFont(font, r.X+4, y, wrapW, rows[ri].text, rows[ri].col, false)
+		c.Text.LabelClippedFont(font, r.X+4, y, wrapW, rows[ri].text, rows[ri].col, false)
 		y -= lineH
 	}
-	c.PopClip(clipPrev)
+	c.Draw.PopClip(clipPrev)
 }
 
 // crossfadeDur is the speaker-swap blend from prefs, zero under Reduce motion.

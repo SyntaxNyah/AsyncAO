@@ -193,8 +193,8 @@ func TestMarqueeSlotSteadyStateAllocatesNothing(t *testing.T) {
 
 // TestMarqueeTileWidthIsTheDrawnWidth is the behavioural half: the number
 // drawMusicMarquee passes as maxW AND as the tile step must be at least the width of
-// the texture LabelClippedFont actually blits, or the draw clamps
-// (ui.go LabelClippedFont: `if w > maxW { w = maxW }`) and the tail of every
+// the texture Text.LabelClippedFont actually blits, or the draw clamps
+// (text_draw.go Text.LabelClippedFont: `if w > maxW { w = maxW }`) and the tail of every
 // copy — the separator — is cut.
 //
 // It drives the two production functions against each other rather than
@@ -212,9 +212,9 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	var m marquee
 	tiled, _ := m.frame("[Cat] Also Sprach Zarathustra", time.Second)
 
-	drawnBold := c.DrawnTextWidth(c.Font(), tiled, true) // the width the bold tile blits
-	boldW, okb := c.FontTextWidth(c.Font(), tiled, true)
-	plainW, okp := c.FontTextWidth(c.Font(), tiled, false)
+	drawnBold := c.Text.DrawnWidth(c.Fonts.Base(), tiled, true) // the width the bold tile blits
+	boldW, okb := c.Text.FontWidth(c.Fonts.Base(), tiled, true)
+	plainW, okp := c.Text.FontWidth(c.Fonts.Base(), tiled, false)
 	if !okb || !okp {
 		t.Fatalf("measure failed: bold ok=%v plain ok=%v", okb, okp)
 	}
@@ -235,7 +235,7 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	}
 	// The separator is the part that gets eaten, so say how much of it the plain
 	// bound would have thrown away.
-	sepW, _ := c.FontTextWidth(c.Font(), ao2MarqueeSeparator, true)
+	sepW, _ := c.Text.FontWidth(c.Fonts.Base(), ao2MarqueeSeparator, true)
 	if lost := drawnBold - plainW; sepW > 0 && lost <= 0 {
 		t.Errorf("expected the plain bound to be short by some of the %d px separator, lost %d", sepW, lost)
 	}

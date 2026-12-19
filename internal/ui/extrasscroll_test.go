@@ -148,7 +148,7 @@ func TestExtrasMinHeightFitsItsFurniture(t *testing.T) {
 }
 
 // TestExtrasTearHitRectFollowsTheClip pins what the tear-off hit test is handed:
-// it hit-tests with a raw PointIn that PushClip does not reach, so a cell scrolled
+// it hit-tests with a raw PointIn that Draw.PushClip does not reach, so a cell scrolled
 // half under the volume sliders must only be grabbable where it is actually drawn,
 // and one scrolled away entirely must not be grabbable at all.
 func TestExtrasTearHitRectFollowsTheClip(t *testing.T) {

@@ -234,7 +234,7 @@ func (a *App) startCensus() {
 
 // drainMissingRunes hands the frame's uncovered runes to the scan, whose goroutine starts on the first miss.
 func (a *App) drainMissingRunes() {
-	a.missingBuf = a.ctx.TakeMissingRunes(a.missingBuf)
+	a.missingBuf = a.ctx.Fonts.TakeMissingRunes(a.missingBuf)
 	if len(a.missingBuf) == 0 {
 		return
 	}
@@ -243,7 +243,7 @@ func (a *App) drainMissingRunes() {
 	if !a.d.Prefs.Load().FontCensus {
 		return
 	}
-	if a.ctx.CensusFaceCount() >= uikit.CensusFaceCap {
+	if a.ctx.Fonts.CensusFaceCount() >= uikit.CensusFaceCap {
 		return // the chain is already at its cap; more faces would be evicted anyway
 	}
 	a.startCensus()
@@ -262,7 +262,7 @@ func (a *App) pollCensusFont() {
 	}
 	select {
 	case data := <-a.censusRes:
-		a.ctx.AddCensusFace(data)
+		a.ctx.Fonts.AddCensusFace(data)
 		a.stage().InvalidateChatText() // re-raster the visible message with the wider coverage
 	default:
 	}

@@ -23,7 +23,7 @@ import (
 // append-only, never renamed. An unknown name degrades to elemShapeSharp rather than skipping the element, so the
 // author keeps fill, stroke, colour and position.
 //
-// The first three are shapemask.go's shipped vocabulary (shapemask.go:38-40, and internal/config), and every `shape =`
+// The first three are draw_shapemask.go's shipped vocabulary (draw_shapemask.go:38-40, and internal/config), and every `shape =`
 // line in the shipped themes uses one of them. `shape` is read as free text, not an enum, so a rename would degrade
 // silently with no note in the import report.
 var elemShapeNames = [elemShapeCount]string{"sharp", "rounded", "hex", "ribbon", "tape", "pill"}
@@ -289,7 +289,7 @@ func (a *App) bakeElementLabel(text string, availW int32) string {
 	if c == nil {
 		return text // headless construction; the draw path clips anyway
 	}
-	return c.FitLabelToFont(c.ChromeFaceFor(text), text, availW, false)
+	return c.Text.FitLabelToFont(c.Fonts.ChromeFaceFor(text), text, availW, false)
 }
 
 // elemShoutConditions is the `visible_when = shout:<name>` vocabulary. AO2 spells a shout two ways: the design key a
@@ -493,7 +493,7 @@ func snapFullCanvas(r, canvas sdl.Rect) sdl.Rect {
 
 // bakePanes reparents every pane host: the host's entry in lay.r is rewritten to a box inside the pane, and the
 // widget's own draw site, unchanged and called once, paints there. It can't call the draw site twice with two rects:
-// the kit has one drag owner (c.Dragging()) and a single wheel consumer (c.WheelIn), and Hovering() would register twice.
+// the kit has one drag owner (c.Dragging()) and a single wheel consumer (c.Input.WheelIn), and Input.Hovering() would register twice.
 //
 // Exactly once per host per rebuild: host sets are disjoint (the reader drops a duplicate claim), so no key is
 // rewritten twice; a second reparent would compose the pane offset onto an already-reparented rect and walk the widget

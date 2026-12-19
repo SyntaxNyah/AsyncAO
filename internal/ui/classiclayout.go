@@ -49,7 +49,7 @@ const (
 	slotPanelPair    = "panel:pair"    // pairWin (Pairing)
 	slotPanelMod     = "panel:mod"     // modWin (Mod dashboard)
 	slotPanelCM      = "panel:cm"      // cmWin (CM room controls)
-	slotPanelHK      = "panel:hk"      // hkWin (Hotkey sheet)
+	slotPanelHK      = "panel:hk"      // hkWin (Input.Hotkey sheet)
 	slotPanelEvid    = "panel:evid"    // evidWin (Evidence)
 	slotPanelModcall = "panel:modcall" // modcallWin (Call Mod)
 	slotPanelBan     = "panel:ban"     // banWin (ban / kick box)
@@ -190,7 +190,7 @@ func (a *App) slotRect(name string, def sdl.Rect, w, h int32) sdl.Rect {
 // movableButton draws a button movable in the classic editor; the caller advances by its default width, so moving it
 // never cascades the row. key must be a string literal, to stay allocation-free. Returns whether it was clicked.
 func (a *App) movableButton(id uikit.WidgetID, key string, def sdl.Rect, label string, w, h int32) bool {
-	return a.ctx.Button(id, a.slotRect(key, def, w, h), label)
+	return a.ctx.Widgets.Button(id, a.slotRect(key, def, w, h), label)
 }
 
 // ctrlSlot places one control button at *x and advances past it by adv, unless the user hid it: then ok=false and the
@@ -389,8 +389,8 @@ var classicEditLayerID = uikit.ID("App.classicEditor/layer")
 // classicEditFence publishes the editor's window layer before the courtroom's widgets draw.
 func (a *App) classicEditFence(w, h int32) {
 	if a.classicEdit {
-		a.ctx.PushLayer(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
-		a.ctx.PopLayer()
+		a.ctx.Layers.Push(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
+		a.ctx.Layers.Pop()
 	}
 }
 
@@ -485,9 +485,9 @@ func (a *App) classicEditRedo() {
 // drawClassicEditor paints the overlay and owns input. Called last from drawCourtroom, after every slotRect this frame.
 func (a *App) drawClassicEditor(w, h int32) {
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	mx, my := c.Mouse()
+	c.Layers.Push(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	mx, my := c.Input.Mouse()
 	if w <= 0 || h <= 0 {
 		a.stopClassicEdit()
 		return
@@ -505,24 +505,24 @@ func (a *App) drawClassicEditor(w, h int32) {
 	// Cycles saved layout profiles; drawn only when at least one exists.
 	profileBtn := sdl.Rect{X: magnetBtn.X - editChipProfileW - 6, Y: 2, W: editChipProfileW, H: classicBannerH - 4}
 
-	pressed := c.MouseDown() && !a.classicEditPrev
-	a.classicEditPrev = c.MouseDown()
+	pressed := c.Input.MouseDown() && !a.classicEditPrev
+	a.classicEditPrev = c.Input.MouseDown()
 
-	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Hotkey(), never c.Key().
+	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Input.Hotkey(), never c.Input.Key().
 
-	if c.EscFor(classicEditLayerID) {
+	if c.Layers.EscFor(classicEditLayerID) {
 		a.stopClassicEdit()
 		return
 	}
-	doneClick := c.Pressable(uikit.ID("App.drawClassicEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
-	resetClick := c.Pressable(uikit.ID("App.drawClassicEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
-	snapClick := c.Pressable(uikit.ID("App.drawClassicEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
-	gridClick := c.Pressable(uikit.ID("App.drawClassicEditor/grid"), gridBtn, uikit.PressOpts{}).Clicked
-	aspectClick := c.Pressable(uikit.ID("App.drawClassicEditor/aspect"), aspectBtn, uikit.PressOpts{}).Clicked
-	magnetClick := c.Pressable(uikit.ID("App.drawClassicEditor/magnet"), magnetBtn, uikit.PressOpts{}).Clicked
+	doneClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
+	resetClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
+	snapClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
+	gridClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/grid"), gridBtn, uikit.PressOpts{}).Clicked
+	aspectClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/aspect"), aspectBtn, uikit.PressOpts{}).Clicked
+	magnetClick := c.Input.Pressable(uikit.ID("App.drawClassicEditor/magnet"), magnetBtn, uikit.PressOpts{}).Clicked
 	profileClick := false
 	if a.hasLayoutProfiles() {
-		profileClick = c.Pressable(uikit.ID("App.drawClassicEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
+		profileClick = c.Input.Pressable(uikit.ID("App.drawClassicEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
 	}
 
 	if doneClick {
@@ -588,7 +588,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 		hoverKey = editKey // mid-drag: keep the grabbed box highlighted
 	} else {
 		for _, k := range keys {
-			if c.Hovering(a.slotReg[k].cur) {
+			if c.Input.Hovering(a.slotReg[k].cur) {
 				stack = append(stack, k)
 			}
 		}
@@ -600,9 +600,9 @@ func (a *App) drawClassicEditor(w, h int32) {
 			if sig := strings.Join(stack, "\x00"); sig != a.classicPickSig {
 				a.classicPickSig, a.classicPickIdx = sig, 0 // a new stack under the cursor
 			}
-			if c.Key() == sdl.K_TAB {
+			if c.Input.Key() == sdl.K_TAB {
 				a.classicPickIdx++
-				c.TakeKey()
+				c.Input.TakeKey()
 			}
 			a.classicPickIdx %= len(stack)
 			hoverKey = stack[a.classicPickIdx]
@@ -613,25 +613,25 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// A pins the hovered box to a window corner or the centre, keeping its pixel offsets on resize.
 	// Consumed so a char keybind on A can't also fire.
-	if a.classicEditDrag == 0 && hoverKey != "" && c.Key() == sdl.K_a {
+	if a.classicEditDrag == 0 && hoverKey != "" && c.Input.Key() == sdl.K_a {
 		a.cycleSlotAnchor(hoverKey, w, h)
-		c.TakeKey()
+		c.Input.TakeKey()
 	}
 
 	// R rotates the hovered box's texture-backed chrome (Shift+R: fine step). Not undoable. Consumed like A.
 	// No classic slot is texture-backed today, so cycleSlotRotation reports "n/a".
-	if a.classicEditDrag == 0 && hoverKey != "" && c.Key() == sdl.K_r {
+	if a.classicEditDrag == 0 && hoverKey != "" && c.Input.Key() == sdl.K_r {
 		a.cycleSlotRotation(hoverKey, sdl.GetModState()&sdl.KMOD_SHIFT != 0)
-		c.TakeKey()
+		c.Input.TakeKey()
 	}
 
 	// Resize takes priority over move, on the hovered box. A drag can begin anywhere except over the editor's own chips
 	// or the pop-out tray.
-	overChip := c.Hovering(doneBtn) || c.Hovering(resetBtn) ||
-		c.Hovering(snapBtn) || c.Hovering(aspectBtn) ||
-		c.Hovering(gridBtn) || c.Hovering(magnetBtn) ||
-		(a.hasLayoutProfiles() && c.Hovering(profileBtn))
-	if pressed && a.classicEditDrag == 0 && c.Hovering(sdl.Rect{W: w, H: h}) && !overChip && !overTray && !overToolbox {
+	overChip := c.Input.Hovering(doneBtn) || c.Input.Hovering(resetBtn) ||
+		c.Input.Hovering(snapBtn) || c.Input.Hovering(aspectBtn) ||
+		c.Input.Hovering(gridBtn) || c.Input.Hovering(magnetBtn) ||
+		(a.hasLayoutProfiles() && c.Input.Hovering(profileBtn))
+	if pressed && a.classicEditDrag == 0 && c.Input.Hovering(sdl.Rect{W: w, H: h}) && !overChip && !overTray && !overToolbox {
 		// Alt forces a move: a small widget is almost all edge, so a plain drag would resize it. Shift stays
 		// pixel-precise.
 		resizeKey, resizeEdges := "", uint8(0)
@@ -655,7 +655,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// Right-click resets to default; snapshot only with an override to clear, so the history gets no no-ops.
-	if c.RightClicked() && hoverKey != "" && !overTray && !overToolbox {
+	if c.Input.RightClicked() && hoverKey != "" && !overTray && !overToolbox {
 		if _, ov := a.classicOv[hoverKey]; ov {
 			a.pushClassicUndo()
 			a.clearClassicSlot(hoverKey)
@@ -663,7 +663,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// Screen deltas, clamped and snapped, then written to the local override; the widget redraws there next frame.
-	if a.classicEditDrag != 0 && c.MouseDown() && editKey != "" {
+	if a.classicEditDrag != 0 && c.Input.MouseDown() && editKey != "" {
 		dx := mx - a.classicEditStart[0]
 		dy := my - a.classicEditStart[1]
 		if dx != 0 || dy != 0 {
@@ -746,7 +746,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// Release persists the edit; a no-move click discards the snapshot, leaving no no-op on the undo stack.
-	if a.classicEditDrag != 0 && !c.MouseDown() {
+	if a.classicEditDrag != 0 && !c.Input.MouseDown() {
 		switch {
 		case a.classicEditMoved && editKey != "":
 			if ov, ok := a.classicOv[editKey]; ok {
@@ -776,15 +776,15 @@ func (a *App) drawClassicEditor(w, h int32) {
 		}
 		switch {
 		case k == editKey:
-			c.Border(r, uikit.ColDanger)
+			c.Draw.Border(r, uikit.ColDanger)
 			a.drawSlotHandles(r, k, uikit.ColDanger)
 			a.drawSlotTag(r, k, uikit.ColDanger)
 		case k == hoverKey:
-			c.Border(r, uikit.ColTierYellow)
+			c.Draw.Border(r, uikit.ColTierYellow)
 			a.drawSlotHandles(r, k, uikit.ColTierYellow)
 			a.drawSlotTag(r, k, uikit.ColTierYellow)
 		default:
-			c.Border(r, dimEdge) // resting: structure only, no clutter
+			c.Draw.Border(r, dimEdge) // resting: structure only, no clutter
 		}
 		a.drawAnchorPin(r, k) // pinned boxes show a green dot at their reference
 	}
@@ -792,17 +792,17 @@ func (a *App) drawClassicEditor(w, h int32) {
 	if a.classicEditDrag != 0 {
 		for _, g := range a.alignGuides {
 			if g.vertical {
-				c.Fill(sdl.Rect{X: g.pos, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
+				c.Draw.Fill(sdl.Rect{X: g.pos, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
 			} else {
-				c.Fill(sdl.Rect{X: 0, Y: g.pos, W: w, H: 1}, uikit.ColTierGreen)
+				c.Draw.Fill(sdl.Rect{X: 0, Y: g.pos, W: w, H: 1}, uikit.ColTierGreen)
 			}
 		}
 	}
 	// Chrome last, topmost and translucent so widgets in the top strip stay visible. Painting after the click handlers
 	// means labels show the state a click just set.
 	a.noteEditorBanner() // the top band is ours this frame, so the menu bar stands down (menubar.go)
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: classicBannerH}, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-	c.Label(pad, 6, "Edit Layout", uikit.ColTierYellow)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: classicBannerH}, sdl.Color{R: 0, G: 0, B: 0, A: 150})
+	c.Text.Label(pad, 6, "Edit Layout", uikit.ColTierYellow)
 	snapLabel := "Snap: off"
 	if a.layoutSnap {
 		snapLabel = "Snap: on"
@@ -820,9 +820,9 @@ func (a *App) drawClassicEditor(w, h int32) {
 	if a.hasLayoutProfiles() {
 		leftmostChipX = profileBtn.X
 	}
-	hintX := pad + c.TextWidth("Edit Layout") + 18
+	hintX := pad + c.Text.Width("Edit Layout") + 18
 	// The line clips from the right, so the tail is what a narrow window loses first.
-	c.LabelClipped(hintX, 6, leftmostChipX-hintX-editBannerHintGap, "Drag to move · arrows = nudge 1 px (Ctrl = grid) · edge to resize · green lines = aligned · Alt = move · Shift = precise", uikit.ColTextDim)
+	c.Text.LabelClipped(hintX, 6, leftmostChipX-hintX-editBannerHintGap, "Drag to move · arrows = nudge 1 px (Ctrl = grid) · edge to resize · green lines = aligned · Alt = move · Shift = precise", uikit.ColTextDim)
 	a.rawChip(aspectBtn, aspectLabel)
 	a.rawChip(magnetBtn, magnetLabel)
 	if name := a.currentLayoutProfileLabel(); name != "" {
@@ -847,18 +847,18 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	switch { // bottom line: the per-box context (kept off the busy top banner)
 	case editKey != "":
-		c.Label(pad, h-22, "Moving "+classicSlotLabel(editKey)+"  ·  release to save", uikit.ColText)
+		c.Text.Label(pad, h-22, "Moving "+classicSlotLabel(editKey)+"  ·  release to save", uikit.ColText)
 	case len(stack) > 1:
-		c.Label(pad, h-22, fmt.Sprintf("%s  ·  %d boxes here — Tab to pick (%d/%d)",
+		c.Text.Label(pad, h-22, fmt.Sprintf("%s  ·  %d boxes here — Tab to pick (%d/%d)",
 			classicSlotLabel(hoverKey), len(stack), a.classicPickIdx+1, len(stack)), uikit.ColTierYellow)
 	case hoverKey != "":
 		hint := classicSlotLabel(hoverKey) + "  ·  drag to move (Alt = always move) · edge to resize · right-click to reset · A = pin · R = rotate"
 		if m := a.slotAnchorMode(hoverKey); m != "" {
 			hint = classicSlotLabel(hoverKey) + "  ·  pinned to the " + anchorModeLabel(m) + " (stays glued when the window resizes) · A = next pin · right-click to reset"
 		}
-		c.Label(pad, h-22, hint, uikit.ColTierYellow)
+		c.Text.Label(pad, h-22, hint, uikit.ColTierYellow)
 	case len(keys) > 0:
-		c.Label(pad, h-22, "Hover a box to move or resize it  ·  Ctrl+Z undo  ·  changes save automatically", uikit.ColTextDim)
+		c.Text.Label(pad, h-22, "Hover a box to move or resize it  ·  Ctrl+Z undo  ·  changes save automatically", uikit.ColTextDim)
 	}
 }
 
@@ -879,8 +879,8 @@ func (a *App) drawSlotHandles(r sdl.Rect, key string, col sdl.Color) {
 		if handleEdgeMask[i]&^allowed != 0 {
 			continue // the handle grips an edge this slot doesn't honour
 		}
-		c.Fill(hnd, col)
-		c.Border(hnd, sdl.Color{R: 0, G: 0, B: 0, A: 170})
+		c.Draw.Fill(hnd, col)
+		c.Draw.Border(hnd, sdl.Color{R: 0, G: 0, B: 0, A: 170})
 	}
 }
 
@@ -890,7 +890,7 @@ func (a *App) drawSlotTag(r sdl.Rect, key string, col sdl.Color) {
 	c := a.ctx
 	label := classicSlotLabel(key)
 	const th = int32(16)
-	tw := c.TextWidth(label) + 14
+	tw := c.Text.Width(label) + 14
 	if tw > r.W && r.W > 0 {
 		tw = r.W
 	}
@@ -906,7 +906,7 @@ func (a *App) drawSlotTag(r sdl.Rect, key string, col sdl.Color) {
 		}
 	}
 	tag := sdl.Rect{X: r.X, Y: tagY, W: tw, H: th}
-	c.Fill(tag, sdl.Color{R: 12, G: 14, B: 20, A: 235})
-	c.Border(tag, col)
-	c.LabelClipped(tag.X+6, tag.Y+1, tw-12, label, col)
+	c.Draw.Fill(tag, sdl.Color{R: 12, G: 14, B: 20, A: 235})
+	c.Draw.Border(tag, col)
+	c.Text.LabelClipped(tag.X+6, tag.Y+1, tw-12, label, col)
 }

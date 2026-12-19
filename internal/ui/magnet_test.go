@@ -74,7 +74,7 @@ func TestLivePanelDragPersistsSnappedRect(t *testing.T) {
 
 	// Release + persist (the gesture-END path drawMessagesPanel runs).
 	release(a.ctx)
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	a.floatWinDrag(&a.msgWin, handle, &pressed)
 	a.persistMsgSlot(w, h)
 

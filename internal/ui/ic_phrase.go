@@ -50,10 +50,10 @@ func (a *App) pollICPhraseBind() {
 		return
 	}
 	c := a.ctx
-	if c.Key() == 0 {
+	if c.Input.Key() == 0 {
 		return
 	}
-	key := strings.ToLower(sdl.GetKeyName(c.Key()))
+	key := strings.ToLower(sdl.GetKeyName(c.Input.Key()))
 	a.d.Prefs.SetICPhraseKey(key, a.icPhraseBindFor)
 	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.icPhraseBindFor))
 	a.icPhraseBindFor = ""
@@ -66,7 +66,7 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	pad := a.formX
 	_ = w // laid out by formX/formW; w param kept for the call signature
 	binds := a.d.Prefs.Load().ICPhraseBinds()
-	c.Label(pad, y+4, fmt.Sprintf("IC quick-phrases (%d) — a bound key makes your CHARACTER say the line in IC:", len(binds)), uikit.ColText)
+	c.Text.Label(pad, y+4, fmt.Sprintf("IC quick-phrases (%d) — a bound key makes your CHARACTER say the line in IC:", len(binds)), uikit.ColText)
 	y += 26
 
 	keys := make([]string, 0, len(binds))
@@ -75,29 +75,29 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	}
 	sort.Strings(keys) // stable display order
 	for _, k := range keys {
-		c.LabelClipped(pad+12, y+3, a.formW-90, clampLine(fmt.Sprintf("[%s]  %s", bareBindLabel(k), binds[k])), uikit.ColTextDim)
-		if c.Button(uikit.ID("App.drawICPhraseSettings/✕"), sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
+		c.Text.LabelClipped(pad+12, y+3, a.formW-90, clampLine(fmt.Sprintf("[%s]  %s", bareBindLabel(k), binds[k])), uikit.ColTextDim)
+		if c.Widgets.Button(uikit.ID("App.drawICPhraseSettings/✕"), sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
 			a.d.Prefs.SetICPhraseKey(k, "") // empty clears the bind
 			a.refreshICPhraseKeys()
 		}
 		y += 24
 	}
 
-	settings.icPhrase, _ = c.TextField(uikit.ID("icphrase"), sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
+	settings.icPhrase, _ = c.Fields.TextField(uikit.ID("icphrase"), sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
 	keyLabel := "Bind key"
 	if a.icPhraseBindFor != "" {
 		keyLabel = "press..."
 	}
-	if c.Button(uikit.ID("App.drawICPhraseSettings").With(keyLabel), sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
+	if c.Widgets.Button(uikit.ID("App.drawICPhraseSettings").With(keyLabel), sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
 		if p := strings.TrimSpace(settings.icPhrase); p != "" {
 			a.icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
-			a.ctx.Blur()
+			a.ctx.Focus.Blur()
 			settings.icPhrase = ""
 			settings.statusLine = "Press a key to bind that IC phrase (Esc cancels)."
 		}
 	}
 	y += 30
 	// An Alt chord is never text, so the phrase fires even while a text box has focus.
-	c.Label(pad, y, "Fires on "+bareBindChordPrefix+"<key>, even while you are typing, as your character with your current emote. A /command phrase runs the command.", uikit.ColTextDim)
+	c.Text.Label(pad, y, "Fires on "+bareBindChordPrefix+"<key>, even while you are typing, as your character with your current emote. A /command phrase runs the command.", uikit.ColTextDim)
 	return y + 24
 }

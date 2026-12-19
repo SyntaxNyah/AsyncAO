@@ -86,40 +86,40 @@ func TestRosterMenuLayerLifetime(t *testing.T) {
 	a.openRosterMenu(&p, false, false, sdl.Point{X: 5, Y: 5})
 	const w, h = int32(1280), int32(720)
 
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
 	panel := a.rosterMenuRect(w, h)
 	pointAt(c, panel.X+1, panel.Y+1)
-	if !a.activeScreen().rosterMenuOpen || !c.ModalOrPopoverUnderPointer() {
+	if !a.activeScreen().rosterMenuOpen || !c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("the open menu must publish its popover layer")
 	}
 
 	a.activeTab = a.activeScreen().rosterMenuTab + 1
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
 	if a.activeScreen().rosterMenuOpen {
 		t.Fatal("a tab switch must force-close the menu")
 	}
-	c.BeginDraw()
-	c.BeginDraw()
-	if c.ModalOrPopoverUnderPointer() {
+	c.Frame.BeginDraw()
+	c.Frame.BeginDraw()
+	if c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("the forced close left its popover layer behind")
 	}
 
 	a.activeTab = 0
 	a.activeScreen().rosterMenuTab = 0
 	a.activeScreen().rosterMenuOpen = true
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
-	if !c.ModalOrPopoverUnderPointer() {
+	if !c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("re-open must publish the popover again")
 	}
 	a.screen = ScreenLobby
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
-	c.BeginDraw()
-	c.BeginDraw()
-	if a.activeScreen().rosterMenuOpen || c.ModalOrPopoverUnderPointer() {
+	c.Frame.BeginDraw()
+	c.Frame.BeginDraw()
+	if a.activeScreen().rosterMenuOpen || c.Layers.ModalOrPopoverUnderPointer() {
 		t.Fatal("leaving the courtroom must close the menu and its layer")
 	}
 }
@@ -131,16 +131,16 @@ func TestRosterMenuOutsidePressDoesNotClickThrough(t *testing.T) {
 	a.openRosterMenu(&p, false, false, sdl.Point{})
 	const w, h = int32(1280), int32(720)
 	c := a.ctx
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
 
 	const baseX, baseY, baseW, baseH = int32(900), int32(600), int32(120), int32(22)
 	base := sdl.Rect{X: baseX, Y: baseY, W: baseW, H: baseH}
 	pointAt(c, baseX+1, baseY+1)
 	click(c)
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.rosterMenuFrame(w, h)
-	clicked := c.Pressable(uikit.ID("roster-menu-outside/base"), base, uikit.PressOpts{}).Clicked
+	clicked := c.Input.Pressable(uikit.ID("roster-menu-outside/base"), base, uikit.PressOpts{}).Clicked
 	if a.activeScreen().rosterMenuOpen || clicked {
 		t.Fatal("the outside press must close the menu without clicking the base widget")
 	}

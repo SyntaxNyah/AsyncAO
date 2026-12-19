@@ -137,24 +137,24 @@ func serverEvidenceEmptyLabel(busy, hasFilter bool) string {
 func (a *App) drawServerEvidencePicker(w, h int32) {
 	c := a.ctx
 	id := uikit.ID("App.drawServerEvidencePicker/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.activeScreen().evidServerPickerOpen = false
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 440
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Choose evidence image — server", uikit.ColText)
-	if c.Button(uikit.ID("App.drawServerEvidencePicker/Close"), sdl.Rect{X: m.X + mw - 80 - pad, Y: m.Y + pad - 4, W: 80, H: btnH}, "Close") {
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Choose evidence image — server", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawServerEvidencePicker/Close"), sdl.Rect{X: m.X + mw - 80 - pad, Y: m.Y + pad - 4, W: 80, H: btnH}, "Close") {
 		a.activeScreen().evidServerPickerOpen = false
 		return
 	}
 	y := m.Y + pad + 40
-	a.activeScreen().evidServerSearch, _ = c.TextField(uikit.ID("evidserverpickersearch"), sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: fieldH}, a.activeScreen().evidServerSearch, "filter server images…")
+	a.activeScreen().evidServerSearch, _ = c.Fields.TextField(uikit.ID("evidserverpickersearch"), sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: fieldH}, a.activeScreen().evidServerSearch, "filter server images…")
 	y += fieldH + 10
 
 	grid := sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: m.Y + mh - pad - y}
@@ -171,18 +171,18 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		}
 	}
 	if len(names) == 0 {
-		c.LabelClipped(grid.X, grid.Y+4, grid.W, serverEvidenceEmptyLabel(a.activeScreen().evidServerBusy, a.activeScreen().evidServerSearch != ""), uikit.ColTextDim)
+		c.Text.LabelClipped(grid.X, grid.Y+4, grid.W, serverEvidenceEmptyLabel(a.activeScreen().evidServerBusy, a.activeScreen().evidServerSearch != ""), uikit.ColTextDim)
 		return
 	}
 	rows := (int32(len(names)) + cols - 1) / cols
 	rowPitch := evidServerCell + evidServerCellGap + evidServerNameBand
 	contentH := rows*rowPitch - evidServerCellGap
-	a.activeScreen().evidServerScroll -= c.WheelIn(grid) * rowPitch
+	a.activeScreen().evidServerScroll -= c.Input.WheelIn(grid) * rowPitch
 	track := sdl.Rect{X: grid.X + grid.W - uikit.ScrollBarW, Y: grid.Y, W: uikit.ScrollBarW, H: grid.H}
-	a.activeScreen().evidServerScroll = c.VScrollbar(uikit.ID("evidserverpicker"), track, a.activeScreen().evidServerScroll, contentH, grid.H)
-	// Clip after the wheel/scrollbar resolve, like the other icon grids: Hovering() honours clipOn, and the scrollbar's
+	a.activeScreen().evidServerScroll = c.Widgets.VScrollbar(uikit.ID("evidserverpicker"), track, a.activeScreen().evidServerScroll, contentH, grid.H)
+	// Clip after the wheel/scrollbar resolve, like the other icon grids: Input.Hovering() honours clipOn, and the scrollbar's
 	// grab slop extends past the grid's right edge, so an earlier clip leaves the wheel band and thumb un-hoverable.
-	clipPrev := c.PushClip(grid)
+	clipPrev := c.Draw.PushClip(grid)
 	for i, name := range names {
 		col, row := int32(i)%cols, int32(i)/cols
 		cx := grid.X + col*(evidServerCell+evidServerCellGap)
@@ -193,17 +193,17 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		rc := sdl.Rect{X: cx, Y: cy, W: evidServerCell, H: evidServerCell}
 		url := a.activeState().urls.Evidence(name)
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
-			c.DrawTexture(page.Frames[0], rc)
+			c.Draw.Texture(page.Frames[0], rc)
 		} else {
-			c.Fill(rc, uikit.ColPanelHi)
+			c.Draw.Fill(rc, uikit.ColPanelHi)
 			a.d.Media.Get(assets.ExactKey(url, assets.AssetTypeMisc), media.Later, 0) // AssetType: Misc (server evidence picker thumbnail)
 		}
-		c.Border(rc, uikit.ColPanelHi)
-		c.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, uikit.ColTextDim)
-		if c.Pressable(uikit.ID("App.drawServerEvidencePicker/rc").At(i), rc, uikit.PressOpts{}).Clicked {
+		c.Draw.Border(rc, uikit.ColPanelHi)
+		c.Text.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, uikit.ColTextDim)
+		if c.Input.Pressable(uikit.ID("App.drawServerEvidencePicker/rc").At(i), rc, uikit.PressOpts{}).Clicked {
 			a.activeScreen().evidImage = name
 			a.activeScreen().evidServerPickerOpen = false
 		}
 	}
-	c.PopClip(clipPrev)
+	c.Draw.PopClip(clipPrev)
 }

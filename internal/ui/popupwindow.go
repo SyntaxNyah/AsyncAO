@@ -207,13 +207,13 @@ func (a *App) openPopupWindow(p *popupWindow, k *popupKind) {
 		}
 	}
 	SetWindowIcon(win)
-	if a.ctx.Window() != nil {
-		if err := win.SetParent(a.ctx.Window()); err != nil {
+	if a.ctx.Window.Handle() != nil {
+		if err := win.SetParent(a.ctx.Window.Handle()); err != nil {
 			log.Printf("%s: does not stay above the main window: %v", k.title, err)
 		}
 	}
-	p.ctx.SetWindow(win)
-	p.ctx.SetWindowID(p.id)
+	p.ctx.Window.Set(win)
+	p.ctx.Window.SetID(p.id)
 	p.systemDrags = sdl.GetCurrentVideoDriver() == "wayland"
 	p.canvasW, p.canvasH = a.popupRoom()
 	a.placePopup(p, k)
@@ -247,11 +247,11 @@ func (a *App) placePopup(p *popupWindow, k *popupKind) {
 	k.swap(a, &now)
 	p.geometry = floatWin{w: now.w, h: now.h}
 	k.swap(a, &now)
-	if inside.W <= 0 || a.ctx.Window() == nil {
+	if inside.W <= 0 || a.ctx.Window.Handle() == nil {
 		return
 	}
 	pct := int32(a.UIScale())
-	x, y := a.ctx.Window().GetPosition()
+	x, y := a.ctx.Window.Handle().GetPosition()
 	p.firstPlace, p.hasPlace = sdl.Point{X: x + inside.X*pct/uikit.DefaultScalePct, Y: y + inside.Y*pct/uikit.DefaultScalePct}, true
 }
 
@@ -289,7 +289,7 @@ func (a *App) drawPopup(i int, now time.Time) {
 	}
 	p.sawEvent, p.drawnAt, p.isAnimated = false, now, false
 	a.prepareWindowCtx(&p.toolWindow)
-	p.ctx.SetHoverPreview(a.d.Prefs.Load().SpritePreviewOn, a.d.Prefs.PreviewHoverDelay())
+	p.ctx.Tips.SetHoverPreview(a.d.Prefs.Load().SpritePreviewOn, a.d.Prefs.PreviewHoverDelay())
 
 	// The panels draw at a fixed place on the canvas, whatever their place in the main window.
 	p.geometry.x, p.geometry.y, p.geometry.placed = popupOrigin, popupOrigin, true
@@ -300,7 +300,7 @@ func (a *App) drawPopup(i int, now time.Time) {
 		k.swap(a, &p.geometry)
 		w, h = p.frame.X+p.frame.W, p.frame.Y+p.frame.H
 	}
-	ren, scale := a.ctx.Ren, float32(a.UIScale())/uikit.DefaultScalePct*a.ctx.DeviceScale()
+	ren, scale := a.ctx.Ren, float32(a.UIScale())/uikit.DefaultScalePct*a.ctx.Scale.Device()
 	if !a.fitPopupCanvas(int32(float32(w)*scale)+1, int32(float32(h)*scale)+1) {
 		return
 	}
@@ -321,7 +321,7 @@ func (a *App) drawPopup(i int, now time.Time) {
 		}
 	}
 	_ = ren.SetRenderTarget(before)
-	a.ctx.TakeFontRequests(p.ctx)
+	a.ctx.Fonts.TakeRequests(p.ctx)
 
 	if wasHeld && !p.isMoving && !p.geometry.resizing {
 		a.rememberPopup(p, k)
@@ -357,12 +357,12 @@ func (a *App) dropPopupCanvas() {
 func (a *App) paintPopup(i int) {
 	p, k := &a.popups[i], &popupKinds[i]
 	c, id := p.ctx, floatID{layer: k.layer}
-	pressed := c.Pressed()
+	pressed := c.Input.Pressed()
 
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	main, winW, winH, owner, previewInside := a.ctx, a.winW, a.winH, a.mouseOwner, a.previewFrameRect
-	if p.geometry.resizing && !c.MouseDown() {
-		c.TakeClick() // the end of a resize is no click on what is under it
+	if p.geometry.resizing && !c.Input.MouseDown() {
+		c.Input.TakeClick() // the end of a resize is no click on what is under it
 	}
 	k.swap(a, &p.geometry)
 	a.ctx, a.drawnPopup, a.mouseOwner, a.winW, a.winH = c, p, id, p.canvasW, p.canvasH
@@ -382,19 +382,19 @@ func (a *App) paintPopup(i int) {
 		}
 		p.frame = a.previewFrameRect
 	}
-	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget && a.popupShown(i) {
+	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget && a.popupShown(i) {
 		a.closePopup(i)
 	}
-	c.FinishFrame()
-	c.DrawTooltip(p.frame.X+p.frame.W, p.frame.Y+p.frame.H)
+	c.Frame.Finish()
+	c.Tips.DrawTooltip(p.frame.X+p.frame.W, p.frame.Y+p.frame.H)
 	if !k.takesKeys { // a pick puts the caret into the chat field, which the main window has
-		c.PassFocusRequest(main)
+		c.Focus.PassRequest(main)
 	}
 }
 
 // showPopup copies what the popup covers on the canvas into its window and gives the window that size.
 func (a *App) showPopup(p *popupWindow, scale float32) error {
-	p.ctx.SetOrigin(p.frame.X, p.frame.Y)
+	p.ctx.Window.SetOrigin(p.frame.X, p.frame.Y)
 	from := sdl.Rect{X: int32(float32(p.frame.X) * scale), Y: int32(float32(p.frame.Y) * scale),
 		W: max(int32(float32(p.frame.W)*scale), 1), H: max(int32(float32(p.frame.H)*scale), 1)}
 	pitch := int(from.W) * popupPixelBytes
@@ -453,11 +453,11 @@ func (a *App) showPopup(p *popupWindow, scale float32) error {
 func (a *App) putPopup(p *popupWindow, w, h int32) {
 	x, y := p.firstPlace.X, p.firstPlace.Y
 	if !p.hasPlace {
-		if a.ctx.Window() == nil {
+		if a.ctx.Window.Handle() == nil {
 			return
 		}
-		x, y = a.ctx.Window().GetPosition()
-		mainW, mainH := a.ctx.Window().GetSize()
+		x, y = a.ctx.Window.Handle().GetPosition()
+		mainW, mainH := a.ctx.Window.Handle().GetSize()
 		x, y = x+mainW-w-2*pad, y+(mainH-h)/2
 	}
 	p.win.SetPosition(keepOnDisplays(x, y, w, h))
@@ -500,11 +500,11 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 	if p.systemDrags {
 		return
 	}
-	if *pressed && c.Hovering(handle) {
+	if *pressed && c.Input.Hovering(handle) {
 		*pressed = false
 		p.isMoving = true
 		pct := int32(a.UIScale())
-		px, py := c.PressInWindow()
+		px, py := c.Input.PressInWindow()
 		p.grabX, p.grabY = px*pct/uikit.DefaultScalePct, py*pct/uikit.DefaultScalePct
 	}
 	if !p.isMoving {
@@ -513,7 +513,7 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 	// The mouse in the window's coordinates stays the same while the window follows it.
 	x, y := sdl.GetGlobalMouseState()
 	p.win.SetPosition(x-p.grabX, y-p.grabY)
-	p.isMoving = c.MouseDown()
+	p.isMoving = c.Input.MouseDown()
 }
 
 // popupButton draws the button that moves the panel being drawn out of the main window or back, at the right end of
@@ -532,18 +532,18 @@ func (a *App) popupButton(handle sdl.Rect) sdl.Rect {
 func (a *App) drawPopupButton(id uikit.WidgetID, i int, b sdl.Rect) {
 	c := a.ctx
 	col := uikit.ColPanelHi
-	if c.Hovering(b) {
+	if c.Input.Hovering(b) {
 		col = uikit.ColAccent
 	}
-	c.Fill(b, col)
+	c.Draw.Fill(b, col)
 	drawToolIcon(c, iconPopOut, b, uikit.ColText)
 	if a.drawnPopup != nil {
-		c.Tooltip(b, "Put it back into the main window")
+		c.Tips.Tooltip(b, "Put it back into the main window")
 	} else {
-		c.Tooltip(b, "Open it in a window of its own")
+		c.Tips.Tooltip(b, "Open it in a window of its own")
 	}
-	if c.Pressable(id.With("b"), b, uikit.PressOpts{}).Clicked {
-		c.TakeClick()
+	if c.Input.Pressable(id.With("b"), b, uikit.PressOpts{}).Clicked {
+		c.Input.TakeClick()
 		a.switchPopup(i)
 	}
 }

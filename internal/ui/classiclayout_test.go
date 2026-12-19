@@ -138,12 +138,12 @@ func TestPickResizeSlot(t *testing.T) {
 	}
 	keys := []string{slotControls, slotTabBar, slotOOC, slotViewport}
 
-	// Hovering OOC, gripping its right edge → resize OOC (not the move-only tab strip
+	// Input.Hovering OOC, gripping its right edge → resize OOC (not the move-only tab strip
 	// touching the same spot, not the big viewport behind it).
 	if k, e := pickResizeSlot(reg, keys, slotOOC, 296, 150, m); k != slotOOC || e&edgeR == 0 {
 		t.Fatalf("hovering ooc at its right edge must resize ooc/edgeR, got %q/%04b", k, e)
 	}
-	// Hovering the move-only tab strip → no resize (the caller moves it instead).
+	// Input.Hovering the move-only tab strip → no resize (the caller moves it instead).
 	if k, _ := pickResizeSlot(reg, keys, slotTabBar, 282, 102, m); k != "" {
 		t.Fatalf("the move-only tab strip must never resize, got %q", k)
 	}

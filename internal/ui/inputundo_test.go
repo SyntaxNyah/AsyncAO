@@ -13,7 +13,7 @@ import (
 
 // driveChord runs one real frame carrying key pressed with the modifiers in mod.
 func driveChord(a *App, key sdl.Keycode, mod uint16) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	keyDown(a.ctx, key, mod)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
@@ -35,7 +35,7 @@ func focusedICApp(t *testing.T, text string) *App {
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
 	a.draftRef().IC = text
-	a.ctx.Focus(icFieldID)
+	a.ctx.Focus.Set(icFieldID)
 	driveFrame(a) // the field draws once with the text: first sight seeds its history
 	return a
 }
@@ -68,7 +68,7 @@ func TestEchoClearRecoverableViaHistory(t *testing.T) {
 
 	// With nothing focused the chord is a hotkey, not an undo.
 	driveChord(a, sdl.K_z, sdl.KMOD_CTRL)
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	driveChord(a, sdl.K_y, sdl.KMOD_CTRL)
 	if a.draftRef().IC != line {
 		t.Errorf("an unfocused Ctrl+Y reached the IC history, got %q", a.draftRef().IC)
@@ -87,7 +87,7 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	if sel := a.activeScreen().icColorSel; !sel.active || sel.lo != worldLo || sel.hi != worldHi {
 		t.Fatalf("capture = %+v, want {lo:6 hi:11 active:true}", sel)
 	}
-	a.ctx.Focus(uikit.NoWidget) // the dropdown's open-click unfocuses the field; the frozen snapshot still drives the wrap
+	a.ctx.Focus.Set(uikit.NoWidget) // the dropdown's open-click unfocuses the field; the frozen snapshot still drives the wrap
 	a.applyICColorPick(1)
 	if a.draftRef().IC != "hello `world`" {
 		t.Fatalf("splice = %q, want \"hello `world`\" (selection wrapped)", a.draftRef().IC)
@@ -95,7 +95,7 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	if a.draftRef().ICColor != 0 {
 		t.Fatalf("wrap must leave the whole-message colour at default, icColor=%d", a.draftRef().ICColor)
 	}
-	a.ctx.Focus(icFieldID)
+	a.ctx.Focus.Set(icFieldID)
 	driveFrame(a) // the field records the splice
 	driveChord(a, sdl.K_z, sdl.KMOD_CTRL)
 	if a.draftRef().IC != "hello world" {
@@ -133,7 +133,7 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	driveFrame(a)
 	selectIC(a, 0, staleHi)
 	a.captureICColorSel()
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	a.captureICColorSel()
 	if a.activeScreen().icColorSel.active {
 		t.Fatalf("stale snapshot must clear when unfocused without the colour dropdown open, got %+v", a.activeScreen().icColorSel)
@@ -144,17 +144,17 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	}
 
 	// Unfocused because the colour dropdown is the open one: the frozen snapshot stays.
-	a.ctx.Focus(icFieldID)
+	a.ctx.Focus.Set(icFieldID)
 	driveFrame(a)
 	selectIC(a, 0, staleHi)
 	a.captureICColorSel()
 	openDropdownList(a.ctx, icColorDDID, sdl.Rect{X: frameHarnessW / 2, Y: frameHarnessH / 2, W: 100, H: 30}, []string{"white", "green"})
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	a.captureICColorSel()
 	if !a.activeScreen().icColorSel.active {
-		t.Fatalf("the frozen snapshot must survive while the colour dropdown is open (open id %v, want %v)", a.ctx.OpenDropdown(), icColorDDID)
+		t.Fatalf("the frozen snapshot must survive while the colour dropdown is open (open id %v, want %v)", a.ctx.Dropdowns.Open(), icColorDDID)
 	}
-	a.ctx.CloseDropdown()
+	a.ctx.Dropdowns.Close()
 }
 
 // TestFieldUndoHistoryIsPerTab: a field's undo history belongs to its tab, so switching away and back keeps the tab's
@@ -167,7 +167,7 @@ func TestFieldUndoHistoryIsPerTab(t *testing.T) {
 	a.tabs = []*courtTab{{state: a.activeState(), inCourt: true}, second}
 	a.activeTab = 0
 	edit := func(text string) {
-		a.ctx.Focus(icFieldID)
+		a.ctx.Focus.Set(icFieldID)
 		a.draftRef().IC = text
 		driveFrame(a)
 	}
@@ -175,7 +175,7 @@ func TestFieldUndoHistoryIsPerTab(t *testing.T) {
 	a.activateTab(1)
 	edit("tab B line")
 	edit("tab B line!") // records the previous value as undoable
-	if !a.ctx.FieldDrewLastFrame(icFieldID) {
+	if !a.ctx.Fields.DrewLastFrame(icFieldID) {
 		t.Fatal("fixture: the second tab's courtroom drew no IC input")
 	}
 	a.activateTab(0)

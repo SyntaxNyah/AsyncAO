@@ -79,7 +79,7 @@ func (a *App) filledCommand(fill *commandFill) (*courtroom.Command, *courtroom.C
 func (a *App) focusNextArgument(fill *commandFill) {
 	if next := slices.Index(fill.typed, ""); next >= 0 {
 		fill.active, fill.picked = next, false
-		a.ctx.FocusField(commandFieldID(next))
+		a.ctx.Focus.Request(commandFieldID(next))
 	}
 }
 
@@ -149,17 +149,17 @@ func (a *App) drawCommandFields(fill *commandFill, command *courtroom.Command, f
 			labelY, ink = y+(wardFieldH-lh)/2, wcText
 		}
 		label := choiceLabel(argument.Name)
-		c.LabelClipped(r.X, labelY, cmdLabelW, label, ink)
-		if used := c.TextWidth(label) + setGap; argument.Optional && used < cmdLabelW {
-			c.LabelClipped(r.X+used, labelY, cmdLabelW-used, "optional", wcFaint)
+		c.Text.LabelClipped(r.X, labelY, cmdLabelW, label, ink)
+		if used := c.Text.Width(label) + setGap; argument.Optional && used < cmdLabelW {
+			c.Text.LabelClipped(r.X+used, labelY, cmdLabelW-used, "optional", wcFaint)
 		}
 		enter = a.drawCommandArgument(fill, argument, i, sdl.Rect{X: x, Y: y, W: w, H: wardFieldH}) || enter
 		y += wardFieldH
 		isFixed := len(fixedValues(argument)) > 0
 		if !isNarrow && !isFixed && argument.Description != "" {
 			text := strings.ToUpper(argument.Description[:1]) + argument.Description[1:]
-			for _, line := range c.WrapText(text, w, cmdTextMaxH) {
-				c.Label(x, y+setGap/2, line, wcDim)
+			for _, line := range c.Text.Wrap(text, w, cmdTextMaxH) {
+				c.Text.Label(x, y+setGap/2, line, wcDim)
 				y += setLineH
 			}
 			y += setGap / 2
@@ -185,7 +185,7 @@ func (a *App) drawCommandArgument(fill *commandFill, argument *courtroom.Command
 		next, enter = a.wardSecretField(id, r, value, argument.Default)
 	case argument.Type == courtroom.SettingNumber && argument.Separator == "" && argument.List == "" && len(argument.Choices) == 0:
 		edge := wcLine
-		if c.Focused() == id {
+		if c.Focus.ID() == id {
 			edge = a.ward.accent
 		}
 		limits := &courtroom.Setting{Type: courtroom.SettingNumber, Min: argument.Min, Max: argument.Max}
@@ -196,7 +196,7 @@ func (a *App) drawCommandArgument(fill *commandFill, argument *courtroom.Command
 	if next != value {
 		fill.typed[i], fill.picked = next, false
 	}
-	if c.Focused() == id && fill.active != i {
+	if c.Focus.ID() == id && fill.active != i {
 		fill.active, fill.picked = i, false
 	}
 	return enter
@@ -238,10 +238,10 @@ func (a *App) drawCommandChips(id uikit.WidgetID, fill *commandFill, argument *c
 	c, x, y, active := a.ctx, r.X, r.Y, fill.active
 	given, current := argument.Values(fill.typed[active])
 	for _, value := range values {
-		textW := c.TextWidth(value.Text)
+		textW := c.Text.Width(value.Text)
 		w := textW + 2*cmdChipPad
 		if value.Detail != "" {
-			w += c.TextWidth(value.Detail) + setGap
+			w += c.Text.Width(value.Detail) + setGap
 		}
 		w = min(w, r.W)
 		if x > r.X && x+w > r.X+r.W {
@@ -251,16 +251,16 @@ func (a *App) drawCommandChips(id uikit.WidgetID, fill *commandFill, argument *c
 		x += w + cmdChipGap
 		isOn := value.Text == current || slices.Contains(given, value.Text)
 		edge, ink := wcLine, wcSoft
-		if isOn || c.Hovering(chip) {
+		if isOn || c.Input.Hovering(chip) {
 			edge, ink = a.ward.accent, wcText
 		}
-		c.RoundRect(chip, a.wardRad(wardRadRow), 1, wcInset, edge)
+		c.Draw.RoundRect(chip, a.wardRad(wardRadRow), 1, wcInset, edge)
 		textY := chip.Y + (chip.H-a.wardLineH())/2
-		c.LabelClipped(chip.X+cmdChipPad, textY, chip.W-2*cmdChipPad, value.Text, ink)
+		c.Text.LabelClipped(chip.X+cmdChipPad, textY, chip.W-2*cmdChipPad, value.Text, ink)
 		if left := chip.W - 2*cmdChipPad - textW - setGap; value.Detail != "" && left > 0 {
-			c.LabelClipped(chip.X+cmdChipPad+textW+setGap, textY, left+1, value.Detail, wcDim)
+			c.Text.LabelClipped(chip.X+cmdChipPad+textW+setGap, textY, left+1, value.Detail, wcDim)
 		}
-		if c.Pressable(id.With("chip"), chip, uikit.PressOpts{}).Clicked {
+		if c.Input.Pressable(id.With("chip"), chip, uikit.PressOpts{}).Clicked {
 			if argument.Separator != "" {
 				fill.toggleValue(argument, value.Text)
 				continue // there may be more to pick
@@ -354,7 +354,7 @@ func (a *App) commandAnswer(fill *commandFill, width int32) []string {
 			if left <= 0 {
 				return fill.answer
 			}
-			fill.answer = append(fill.answer, a.ctx.WrapText(line, width, left)...)
+			fill.answer = append(fill.answer, a.ctx.Text.Wrap(line, width, left)...)
 		}
 	}
 	return fill.answer
@@ -369,7 +369,7 @@ func (a *App) startNaming(fill *commandFill, command *courtroom.Command, form *c
 		}
 	}
 	fill.naming, fill.label = true, cutLabel(label)
-	a.ctx.FocusField(commandLabelID)
+	a.ctx.Focus.Request(commandLabelID)
 }
 
 // keepQuick makes the quick command and says how that went, "" when the label is missing.

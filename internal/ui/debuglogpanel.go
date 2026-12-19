@@ -58,29 +58,29 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	if d := c.WheelIn(body); d != 0 {
+	if d := c.Input.WheelIn(body); d != 0 {
 		scr.debugOOCScroll -= d * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-	scr.debugOOCScroll = c.VScrollbar(uikit.ID("debugoocscroll"), track, scr.debugOOCScroll, contentH, body.H)
+	scr.debugOOCScroll = c.Widgets.VScrollbar(uikit.ID("debugoocscroll"), track, scr.debugOOCScroll, contentH, body.H)
 	scr.debugOOCScroll = value.Clamp(scr.debugOOCScroll, 0, maxScroll)
 
 	if len(lines) == 0 {
-		// LabelClippedFont: the row pitch above is measured in the debug_log face.
-		c.LabelClippedFont(font, body.X, body.Y, wrapW, "No failures logged this session.", uikit.ColTextDim, false)
+		// Text.LabelClippedFont: the row pitch above is measured in the debug_log face.
+		c.Text.LabelClippedFont(font, body.X, body.Y, wrapW, "No failures logged this session.", uikit.ColTextDim, false)
 		return
 	}
 	// Clip so partly scrolled rows stop at the panel edge.
-	clipPrev := c.PushClip(body)
+	clipPrev := c.Draw.PushClip(body)
 	y := body.Y - scr.debugOOCScroll
 	for _, e := range lines {
 		ln := e.text
 		if y+lineH > body.Y && y < body.Y+body.H { // skip rows scrolled out of view
 			// One weighted draw: a 1 px logical offset scales with the UI, landing on another sub-pixel phase so the
 			// row reads doubled.
-			c.LabelClippedFont(font, body.X, y, wrapW, ln, ink, bold)
+			c.Text.LabelClippedFont(font, body.X, y, wrapW, ln, ink, bold)
 		}
 		y += lineH
 	}
-	c.PopClip(clipPrev)
+	c.Draw.PopClip(clipPrev)
 }

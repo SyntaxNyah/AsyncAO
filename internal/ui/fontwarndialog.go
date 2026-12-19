@@ -61,21 +61,21 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 		return
 	}
 	id := uikit.ID("App.drawFontWarnDialog/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.fontWarnDlg = fontWarnDialog{}
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	m := sdl.Rect{X: (w - fontWarnW) / 2, Y: (h - fontWarnH) / 2, W: fontWarnW, H: fontWarnH}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "This theme's fonts are missing", uikit.ColText)
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "This theme's fonts are missing", uikit.ColText)
 
 	// The families first, in the normal ink: they are what the user has to go and find.
 	y := m.Y + 48
-	c.LabelClipped(m.X+pad, y, fontWarnW-2*pad, strings.Join(a.fontWarnDlg.families, ", "), uikit.ColAccent)
+	c.Text.LabelClipped(m.X+pad, y, fontWarnW-2*pad, strings.Join(a.fontWarnDlg.families, ", "), uikit.ColAccent)
 	y += 26
 
 	// Then the explanation, wrapped to the panel so a long font list can't spill past the border.
@@ -83,22 +83,22 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 		if y > m.Y+fontWarnH-btnH-pad-24 {
 			break
 		}
-		c.LabelClipped(m.X+pad, y, fontWarnW-2*pad, line, uikit.ColTextDim)
+		c.Text.LabelClipped(m.X+pad, y, fontWarnW-2*pad, line, uikit.ColTextDim)
 		y += 20
 	}
 
 	by := m.Y + fontWarnH - btnH - pad
 	if a.fontWarnDlg.dir != "" {
-		if c.Button(uikit.ID("App.drawFontWarnDialog/Open fonts folder"), sdl.Rect{X: m.X + pad, Y: by, W: 170, H: btnH}, "Open fonts folder") {
+		if c.Widgets.Button(uikit.ID("App.drawFontWarnDialog/Open fonts folder"), sdl.Rect{X: m.X + pad, Y: by, W: 170, H: btnH}, "Open fonts folder") {
 			a.openInFileManager(a.fontWarnDlg.dir)
 		}
-		if c.Button(uikit.ID("App.drawFontWarnDialog/Reload theme"), sdl.Rect{X: m.X + pad + 178, Y: by, W: 140, H: btnH}, "Reload theme") {
+		if c.Widgets.Button(uikit.ID("App.drawFontWarnDialog/Reload theme"), sdl.Rect{X: m.X + pad + 178, Y: by, W: 140, H: btnH}, "Reload theme") {
 			a.fontWarnDlg = fontWarnDialog{}
 			a.applyThemeAsync()
 			return
 		}
 	}
-	if c.Button(uikit.ID("App.drawFontWarnDialog/Got it"), sdl.Rect{X: m.X + fontWarnW - pad - 110, Y: by, W: 110, H: btnH}, "Got it") {
+	if c.Widgets.Button(uikit.ID("App.drawFontWarnDialog/Got it"), sdl.Rect{X: m.X + fontWarnW - pad - 110, Y: by, W: 110, H: btnH}, "Got it") {
 		a.fontWarnDlg = fontWarnDialog{}
 	}
 }
@@ -110,5 +110,5 @@ const fontWarnBodyLines = 6
 // wrapDialogBody splits the explanation to fit the panel, measured in the chrome
 // font the modal actually draws in.
 func (a *App) wrapDialogBody(s string, width int32) []string {
-	return wrapToWidthMeasured(a.ctx.TextWidth, s, width, fontWarnBodyLines)
+	return wrapToWidthMeasured(a.ctx.Text.Width, s, width, fontWarnBodyLines)
 }

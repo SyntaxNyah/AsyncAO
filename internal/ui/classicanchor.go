@@ -246,6 +246,6 @@ func (a *App) drawAnchorPin(r sdl.Rect, name string) {
 		py = r.Y + r.H - anchorPinDot - 1
 	}
 	dot := sdl.Rect{X: px, Y: py, W: anchorPinDot, H: anchorPinDot}
-	a.ctx.Fill(dot, uikit.ColTierGreen)
-	a.ctx.Border(dot, uikit.ColBackground)
+	a.ctx.Draw.Fill(dot, uikit.ColTierGreen)
+	a.ctx.Draw.Border(dot, uikit.ColBackground)
 }

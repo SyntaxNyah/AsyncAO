@@ -1,6 +1,27 @@
 package uikit
 
-import "github.com/SyntaxNyah/AsyncAO/internal/sdl"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+)
+
+// Layers owns pointer-input layers.
+type Layers struct {
+	// Layer lists use fixed backing arrays and swap slice headers in Frame.BeginDraw; the stack names the current layer.
+	layerBuffers  [2][layerCap]layerEntry
+	layerSeq      []layerEntry
+	drawnLayerSeq []layerEntry
+	layerStack    [layerCap]layerEntry
+	layerStackN   int
+	layerOverflow int
+	drawPassOpen  bool // raw pointer reads are layer-filtered only between Frame.BeginDraw and Frame.Finish
+	input         *Input
+}
+
+func newLayers(in *Input) *Layers { return &Layers{input: in} }
+
+func (ly *Layers) beginFrame() { ly.drawPassOpen = false }
+func (ly *Layers) openPass()   { ly.drawPassOpen = true }
+func (ly *Layers) finish()     { ly.drawPassOpen = false }
 
 // Layer is a pointer-input layer above the implicit base screen.
 type Layer uint8
@@ -25,51 +46,51 @@ type layerEntry struct {
 	closed bool
 }
 
-// PushLayer makes what follows belong to id's layer covering r.
-func (c *Ctx) PushLayer(l Layer, id WidgetID, r sdl.Rect) {
+// Push makes what follows belong to id's layer covering r.
+func (ly *Layers) Push(l Layer, id WidgetID, r sdl.Rect) {
 	// Past the cap a layer is not recorded and blocks nothing; the list never outgrows its fixed array.
-	if c.layerStackN >= layerCap || len(c.layerSeq) >= layerCap {
-		c.layerOverflow++
+	if ly.layerStackN >= layerCap || len(ly.layerSeq) >= layerCap {
+		ly.layerOverflow++
 		return
 	}
-	e := layerEntry{kind: l, id: id, rect: r, fresh: !c.layerDrawn(layerEntry{kind: l, id: id})}
-	c.layerSeq = append(c.layerSeq, e)
-	c.layerStack[c.layerStackN] = e
-	c.layerStackN++
+	e := layerEntry{kind: l, id: id, rect: r, fresh: !ly.layerDrawn(layerEntry{kind: l, id: id})}
+	ly.layerSeq = append(ly.layerSeq, e)
+	ly.layerStack[ly.layerStackN] = e
+	ly.layerStackN++
 }
 
-// PopLayer returns to the enclosing layer.
-func (c *Ctx) PopLayer() {
-	if c.layerOverflow > 0 {
-		c.layerOverflow--
+// Pop returns to the enclosing layer.
+func (ly *Layers) Pop() {
+	if ly.layerOverflow > 0 {
+		ly.layerOverflow--
 		return
 	}
-	if c.layerStackN > 0 {
-		c.layerStackN--
+	if ly.layerStackN > 0 {
+		ly.layerStackN--
 	}
 }
 
 // beginLayerPass publishes last pass's list and opens an empty one.
-func (c *Ctx) beginLayerPass() {
-	if c.layerSeq == nil {
-		c.layerSeq = c.layerBuffers[0][:0]
-		c.drawnLayerSeq = c.layerBuffers[1][:0]
+func (ly *Layers) beginLayerPass() {
+	if ly.layerSeq == nil {
+		ly.layerSeq = ly.layerBuffers[0][:0]
+		ly.drawnLayerSeq = ly.layerBuffers[1][:0]
 	}
-	c.drawnLayerSeq, c.layerSeq = c.layerSeq, c.drawnLayerSeq[:0]
-	c.layerStackN, c.layerOverflow = 0, 0
+	ly.drawnLayerSeq, ly.layerSeq = ly.layerSeq, ly.drawnLayerSeq[:0]
+	ly.layerStackN, ly.layerOverflow = 0, 0
 }
 
 // currentLayer returns the open layer, or the implicit base screen.
-func (c *Ctx) currentLayer() layerEntry {
-	if c.layerStackN == 0 {
+func (ly *Layers) currentLayer() layerEntry {
+	if ly.layerStackN == 0 {
 		return layerEntry{kind: layerBase}
 	}
-	return c.layerStack[c.layerStackN-1]
+	return ly.layerStack[ly.layerStackN-1]
 }
 
 // layerDrawn reports whether the same layer was in last pass's list.
-func (c *Ctx) layerDrawn(want layerEntry) bool {
-	for _, e := range c.drawnLayerSeq {
+func (ly *Layers) layerDrawn(want layerEntry) bool {
+	for _, e := range ly.drawnLayerSeq {
 		if !e.closed && e.kind == want.kind && e.id == want.id {
 			return true
 		}
@@ -79,12 +100,12 @@ func (c *Ctx) layerDrawn(want layerEntry) bool {
 
 // layerIterator walks last pass's entries, then entries first published this pass.
 type layerIterator struct {
-	c       *Ctx
+	c       *Layers
 	index   int
 	current bool
 }
 
-func (c *Ctx) layers() layerIterator { return layerIterator{c: c} }
+func (ly *Layers) layers() layerIterator { return layerIterator{c: ly} }
 
 func (it *layerIterator) next() (layerEntry, bool) {
 	for it.index < len(it.c.drawnLayerSeq) {
@@ -108,9 +129,9 @@ func (it *layerIterator) next() (layerEntry, bool) {
 }
 
 // layerTop returns the top layer at x,y, including layers first published this pass after last pass's list.
-func (c *Ctx) layerTop(x, y int32) (layerEntry, bool) {
+func (ly *Layers) layerTop(x, y int32) (layerEntry, bool) {
 	top, covered := layerEntry{}, false
-	it := c.layers()
+	it := ly.layers()
 	for {
 		e, ok := it.next()
 		if !ok {
@@ -124,10 +145,10 @@ func (c *Ctx) layerTop(x, y int32) (layerEntry, bool) {
 }
 
 // layerHit reports whether x,y belongs to the current layer under last pass's stacking.
-func (c *Ctx) layerHit(x, y int32) bool {
-	cur := c.currentLayer()
+func (ly *Layers) layerHit(x, y int32) bool {
+	cur := ly.currentLayer()
 	if cur.kind == layerBase {
-		it := c.layers()
+		it := ly.layers()
 		for {
 			e, ok := it.next()
 			if !ok {
@@ -141,14 +162,14 @@ func (c *Ctx) layerHit(x, y int32) bool {
 	if !PointIn(x, y, cur.rect) {
 		return false
 	}
-	top, covered := c.layerTop(x, y)
+	top, covered := ly.layerTop(x, y)
 	if covered && top.kind == cur.kind && top.id == cur.id {
 		return true
 	}
-	if c.layerDrawn(cur) {
+	if ly.layerDrawn(cur) {
 		return false
 	}
-	it := c.layers()
+	it := ly.layers()
 	for {
 		e, ok := it.next()
 		if !ok {
@@ -161,22 +182,22 @@ func (c *Ctx) layerHit(x, y int32) bool {
 }
 
 // pointerBelowModal reports that raw pointer reads belong below the top modal during a draw pass.
-func (c *Ctx) pointerBelowModal() bool {
-	if !c.drawPassOpen {
+func (ly *Layers) pointerBelowModal() bool {
+	if !ly.drawPassOpen {
 		return false
 	}
-	cur := c.currentLayer()
+	cur := ly.currentLayer()
 	if cur.kind >= LayerPopover {
 		return false
 	}
 	top, covered := layerEntry{}, false
-	it := c.layers()
+	it := ly.layers()
 	for {
 		e, ok := it.next()
 		if !ok {
 			break
 		}
-		if e.kind == LayerModal && PointIn(c.mouseX, c.mouseY, e.rect) {
+		if e.kind == LayerModal && PointIn(ly.input.mouseX, ly.input.mouseY, e.rect) {
 			top, covered = e, true
 		}
 	}
@@ -186,9 +207,9 @@ func (c *Ctx) pointerBelowModal() bool {
 	return cur.kind != LayerModal || cur.id != top.id
 }
 
-// ModalOpen reports whether a modal layer is open in the last or current draw pass.
-func (c *Ctx) ModalOpen() bool {
-	it := c.layers()
+// Layers.ModalOpen reports whether a modal layer is open in the last or current draw pass.
+func (ly *Layers) ModalOpen() bool {
+	it := ly.layers()
 	for {
 		e, ok := it.next()
 		if !ok {
@@ -200,9 +221,9 @@ func (c *Ctx) ModalOpen() bool {
 	}
 }
 
-// PopoverOpen reports whether a popover layer is open in the last or current draw pass.
-func (c *Ctx) PopoverOpen() bool {
-	it := c.layers()
+// Layers.PopoverOpen reports whether a popover layer is open in the last or current draw pass.
+func (ly *Layers) PopoverOpen() bool {
+	it := ly.layers()
 	for {
 		e, ok := it.next()
 		if !ok {
@@ -214,24 +235,24 @@ func (c *Ctx) PopoverOpen() bool {
 	}
 }
 
-// ModalOrPopoverUnderPointer reports whether a modal or popover layer covers the real pointer.
-func (c *Ctx) ModalOrPopoverUnderPointer() bool {
-	it := c.layers()
+// Layers.ModalOrPopoverUnderPointer reports whether a modal or popover layer covers the real pointer.
+func (ly *Layers) ModalOrPopoverUnderPointer() bool {
+	it := ly.layers()
 	for {
 		e, ok := it.next()
 		if !ok {
 			return false
 		}
-		if e.kind >= LayerModal && PointIn(c.mouseX, c.mouseY, e.rect) {
+		if e.kind >= LayerModal && PointIn(ly.input.mouseX, ly.input.mouseY, e.rect) {
 			return true
 		}
 	}
 }
 
 // escLayer returns the topmost layer that asked for Escape in the last pass.
-func (c *Ctx) escLayer() (layerEntry, bool) {
+func (ly *Layers) escLayer() (layerEntry, bool) {
 	top, found := layerEntry{}, false
-	for _, e := range c.drawnLayerSeq {
+	for _, e := range ly.drawnLayerSeq {
 		if e.esc && !e.closed && (!found || e.kind >= top.kind) {
 			top, found = e, true
 		}
@@ -239,56 +260,56 @@ func (c *Ctx) escLayer() (layerEntry, bool) {
 	return top, found
 }
 
-// RetireLayer stops id from blocking input in the current and next pass.
-func (c *Ctx) RetireLayer(id WidgetID) {
-	for i := range c.drawnLayerSeq {
-		if c.drawnLayerSeq[i].id == id {
-			c.drawnLayerSeq[i].closed = true
+// Retire stops id from blocking input in the current and next pass.
+func (ly *Layers) Retire(id WidgetID) {
+	for i := range ly.drawnLayerSeq {
+		if ly.drawnLayerSeq[i].id == id {
+			ly.drawnLayerSeq[i].closed = true
 		}
 	}
-	for i := range c.layerSeq {
-		if c.layerSeq[i].id == id {
-			c.layerSeq[i].closed = true
+	for i := range ly.layerSeq {
+		if ly.layerSeq[i].id == id {
+			ly.layerSeq[i].closed = true
 		}
 	}
-	for i := 0; i < c.layerStackN; i++ {
-		if c.layerStack[i].id == id {
-			c.layerStack[i].closed = true
+	for i := 0; i < ly.layerStackN; i++ {
+		if ly.layerStack[i].id == id {
+			ly.layerStack[i].closed = true
 		}
 	}
 }
 
-// EscFor reports and takes Escape when id is the topmost layer that called EscFor in the last pass.
-func (c *Ctx) EscFor(id WidgetID) bool {
-	if c.layerStackN == 0 {
+// Layers.EscFor reports and takes Escape when id is the topmost layer that called Layers.EscFor in the last pass.
+func (ly *Layers) EscFor(id WidgetID) bool {
+	if ly.layerStackN == 0 {
 		return false
 	}
-	cur := &c.layerStack[c.layerStackN-1]
+	cur := &ly.layerStack[ly.layerStackN-1]
 	if cur.id != id || cur.closed {
 		return false
 	}
 	cur.esc = true
-	for i := len(c.layerSeq) - 1; i >= 0; i-- {
-		e := &c.layerSeq[i]
+	for i := len(ly.layerSeq) - 1; i >= 0; i-- {
+		e := &ly.layerSeq[i]
 		if e.kind == cur.kind && e.id == cur.id && !e.closed {
 			e.esc = true
 			break
 		}
 	}
-	top, ok := c.escLayer()
-	if !c.escPressed || !ok || top.kind != cur.kind || top.id != cur.id {
+	top, ok := ly.escLayer()
+	if !ly.input.escPressed || !ok || top.kind != cur.kind || top.id != cur.id {
 		return false
 	}
-	c.escPressed = false
-	c.RetireLayer(id)
+	ly.input.TakeEsc()
+	ly.Retire(id)
 	return true
 }
 
-// EscGoesToLayer reports that Escape was pressed and a layer called EscFor in the last pass.
-func (c *Ctx) EscGoesToLayer() bool {
-	if !c.escPressed {
+// Layers.EscGoesToLayer reports that Escape was pressed and a layer called Layers.EscFor in the last pass.
+func (ly *Layers) EscGoesToLayer() bool {
+	if !ly.input.escPressed {
 		return false
 	}
-	_, ok := c.escLayer()
+	_, ok := ly.escLayer()
 	return ok
 }

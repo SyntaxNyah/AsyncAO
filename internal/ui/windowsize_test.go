@@ -27,7 +27,7 @@ import (
 //
 // The un-maximize half of the fix is NOT covered here: SDL's dummy video driver
 // implements no MaximizeWindow, so SDL_WINDOW_MAXIMIZED can never be raised
-// headlessly. It rests on the SDL sources quoted at Ctx.UnmaximizeWindow and
+// headlessly. It rests on the SDL sources quoted at Ctx.Window.Unmaximize and
 // needs a human at a real display.
 
 // designCanvas is one theme's declared courtroom_design.ini geometry, in the

@@ -24,7 +24,7 @@ const (
 func newFallbackCtx(t *testing.T) *Ctx {
 	t.Helper()
 	c := newFontCtx(t)
-	c.SetFallbackFonts([][]byte{twemojiFace(t)})
+	c.Fonts.SetFallbacks([][]byte{twemojiFace(t)})
 	return c
 }
 
@@ -54,7 +54,8 @@ func newFontCtx(t *testing.T) *Ctx {
 	if err != nil {
 		t.Fatalf("embedded heading font: %v", err)
 	}
-	c := &Ctx{font: font, fontBig: fontBig, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
+	c := NewBareCtx(nil, nil)
+	c.Fonts.font, c.Fonts.fontBig = font, fontBig
 	t.Cleanup(func() {
 		c.Destroy()
 		ttf.Quit()
@@ -71,7 +72,7 @@ func newFontCtx(t *testing.T) *Ctx {
 func TestChromeLabelTakesMissingGlyphsFromTheFallbackFace(t *testing.T) {
 	c := newFallbackCtx(t)
 	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	if top, _ := colouredRows(t, c.font, fallbackLabel, white); top >= 0 {
+	if top, _ := colouredRows(t, c.Fonts.font, fallbackLabel, white); top >= 0 {
 		t.Fatal("the chrome face alone drew a coloured pixel — the check below proves nothing")
 	}
 	twemoji, err := memFont(twemojiFace(t), UIFontSize)
@@ -84,11 +85,11 @@ func TestChromeLabelTakesMissingGlyphsFromTheFallbackFace(t *testing.T) {
 		t.Skip("this SDL_ttf build draws no colour glyphs, so the star cannot be told from a box")
 	}
 
-	face := c.ChromeFaceFor(fallbackLabel)
-	if c.CoversFace(face, fallbackLabel) {
+	face := c.Fonts.ChromeFaceFor(fallbackLabel)
+	if c.Fonts.CoversFace(face, fallbackLabel) {
 		t.Error("the chrome face alone cannot draw the star, but the pick says it covers the label")
 	}
-	surf, err := c.renderLabel(face, face, fallbackLabel, white, false)
+	surf, err := c.Text.renderLabel(face, face, fallbackLabel, white, false)
 	if err != nil {
 		t.Fatalf("renderLabel: %v", err)
 	}
@@ -107,7 +108,7 @@ func TestChromeLabelTakesMissingGlyphsFromTheFallbackFace(t *testing.T) {
 func TestFallbackGlyphSitsOnTheLabelBaseline(t *testing.T) {
 	c := newFallbackCtx(t)
 	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	face := c.ChromeFaceFor(fallbackLabel)
+	face := c.Fonts.ChromeFaceFor(fallbackLabel)
 	twemoji, err := memFont(twemojiFace(t), UIFontSize)
 	if err != nil {
 		t.Fatalf("open the Twemoji face: %v", err)
@@ -126,7 +127,7 @@ func TestFallbackGlyphSitsOnTheLabelBaseline(t *testing.T) {
 	// own font: the star's top above its baseline, the H's bottom above its own.
 	want := (starTop - twemoji.Ascent()) - (hBottom - face.Ascent())
 
-	surf, err := c.renderLabel(face, face, fallbackLabel, white, false)
+	surf, err := c.Text.renderLabel(face, face, fallbackLabel, white, false)
 	if err != nil {
 		t.Fatalf("renderLabel: %v", err)
 	}
@@ -212,9 +213,9 @@ func TestPlainLabelDrawsColourEmoji(t *testing.T) {
 		t.Skip("this SDL_ttf build draws no colour glyphs, so the emoji cannot be told from a box")
 	}
 
-	c.SetEmojiFont(twemojiFace(t))
-	face := c.ChromeFaceFor(label)
-	surf, err := c.renderLabel(face, face, label, white, false)
+	c.Fonts.SetEmoji(twemojiFace(t))
+	face := c.Fonts.ChromeFaceFor(label)
+	surf, err := c.Text.renderLabel(face, face, label, white, false)
 	if err != nil {
 		t.Fatalf("renderLabel: %v", err)
 	}
@@ -224,7 +225,7 @@ func TestPlainLabelDrawsColourEmoji(t *testing.T) {
 	}
 	// Layout measures, the label draws: the two must agree or a centred label is
 	// off-centre and a clipped one is cut early.
-	if w, ok := c.FontTextWidth(face, label, false); !ok || w != surf.W {
+	if w, ok := c.Text.FontWidth(face, label, false); !ok || w != surf.W {
 		t.Errorf("label measures %d px but draws %d px", w, surf.W)
 	}
 }
@@ -235,22 +236,22 @@ func TestPlainLabelDrawsColourEmoji(t *testing.T) {
 func TestLabelsAskForTheEmojiFaceOnce(t *testing.T) {
 	c := newFontCtx(t)
 	asked := 0
-	c.emojiLoad = func() { asked++ }
+	c.Fonts.emojiLoad = func() { asked++ }
 
-	c.ChromeFaceFor("Привет, Phoenix")
+	c.Fonts.ChromeFaceFor("Привет, Phoenix")
 	if asked != 0 {
 		t.Errorf("a label without emoji asked for the colour face")
 	}
-	c.ChromeFaceFor("hi 😀")
-	c.ChromeFaceFor("bye 👋")
+	c.Fonts.ChromeFaceFor("hi 😀")
+	c.Fonts.ChromeFaceFor("bye 👋")
 	if asked != 1 {
 		t.Errorf("labels with emoji asked %d times, want once", asked)
 	}
 
 	c2 := newFontCtx(t)
 	asked2 := 0
-	c2.emojiLoad = func() { asked2++ }
-	c2.noteUncovered('✨') // a pictograph no text face on this machine has
+	c2.Fonts.emojiLoad = func() { asked2++ }
+	c2.Fonts.noteUncovered('✨') // a pictograph no text face on this machine has
 	if asked2 != 1 {
 		t.Errorf("an uncovered pictograph asked %d times, want once", asked2)
 	}

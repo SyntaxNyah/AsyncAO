@@ -39,8 +39,8 @@ func testOffsetApp(t *testing.T) *App {
 // offsetFrame drives one frame of the offset row at (10,10): field ~(96..152),
 // "+" button ~(186..210), all rows y=10..34.
 func offsetFrame(a *App, val *int, mx, my int32, click bool, wheel int32) {
-	a.ctx.BeginFrame(16 * time.Millisecond)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(16 * time.Millisecond)
+	a.ctx.Frame.BeginDraw()
 	pointAt(a.ctx, mx, my)
 	if click {
 		clickAt(a.ctx, mx, my)
@@ -58,15 +58,15 @@ func TestOffsetControlWheelRefreshesFocusedBuffer(t *testing.T) {
 	a := testOffsetApp(t)
 	val := 0
 	offsetFrame(a, &val, 120, 20, true, 0) // click INSIDE the field -> focus
-	if a.ctx.Focused() != pairOffXFieldID {
-		t.Fatalf("field click must focus it, focusID=%d", a.ctx.Focused())
+	if a.ctx.Focus.ID() != pairOffXFieldID {
+		t.Fatalf("field click must focus it, focusID=%d", a.ctx.Focus.ID())
 	}
 	offsetFrame(a, &val, 120, 20, false, 1) // wheel up over the row, still focused
 	if val != offsetStep {
 		t.Fatalf("wheel must step the value, got %d want %d", val, offsetStep)
 	}
-	if a.ctx.Focused() != pairOffXFieldID {
-		t.Fatalf("wheeling must not blur, focusID=%d", a.ctx.Focused())
+	if a.ctx.Focus.ID() != pairOffXFieldID {
+		t.Fatalf("wheeling must not blur, focusID=%d", a.ctx.Focus.ID())
 	}
 	if want := "5"; a.activeScreen().pairOffXText != want {
 		t.Errorf("focused buffer must mirror the wheel edit, buf=%q want %q", a.activeScreen().pairOffXText, want)
@@ -96,8 +96,8 @@ func TestOffsetControlTypingKeepsPartialInput(t *testing.T) {
 	a := testOffsetApp(t)
 	val := 0
 	offsetFrame(a, &val, 120, 20, true, 0) // focus the field
-	a.ctx.BeginFrame(16 * time.Millisecond)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(16 * time.Millisecond)
+	a.ctx.Frame.BeginDraw()
 	pointAt(a.ctx, 120, 20)
 	typeText(a.ctx, "-") // like SDL text input would deliver
 	if next := a.offsetControl(uikit.ID("pairoffx"), 10, 10, "Offset X %", val, &a.activeScreen().pairOffXText, &a.activeScreen().pairLockX); next != val {
@@ -167,8 +167,8 @@ func TestOffsetControlLockHoldsTheValue(t *testing.T) {
 	}
 
 	offsetFrame(a, &val, offsetFieldX+offsetFieldW/2, offsetMidY, true, 0) // focus the field
-	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(frameHarnessDt)
+	a.ctx.Frame.BeginDraw()
 	pointAt(a.ctx, offsetFieldX+offsetFieldW/2, offsetMidY)
 	typeText(a.ctx, typedDigit)
 	val = a.offsetControl(uikit.ID("pairoffx"), offsetRowX, offsetRowY, "Offset X %", val, &a.activeScreen().pairOffXText, lock)
@@ -267,7 +267,7 @@ func TestResetPairOffsetZeroesBothAxesEvenWhenLocked(t *testing.T) {
 func TestResetPairOffsetRefreshesAFocusedField(t *testing.T) {
 	a := testOffsetApp(t)
 	a.draftRef().PairOffX, a.draftRef().PairOffY = focusedX, focusedY
-	a.ctx.Focus(pairOffXFieldID)
+	a.ctx.Focus.Set(pairOffXFieldID)
 	a.activeScreen().pairOffXText = strconv.Itoa(focusedX)
 	a.resetPairOffset()
 	if got := a.activeScreen().pairOffXText; got != "0" {

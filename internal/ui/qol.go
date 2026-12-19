@@ -26,7 +26,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// Hotkey actions, with persisted overrides in Prefs.Hotkeys; all fire on Ctrl+<key>.
+// Input.Hotkey actions, with persisted overrides in Prefs.Hotkeys; all fire on Ctrl+<key>.
 const (
 	hotkeyHoldIt      = "holdit"
 	hotkeyObjection   = "objection"
@@ -181,10 +181,10 @@ func (a *App) hotkeyConflictKeys() map[string]bool {
 // The bind-capture paths keep reading the plain key: you press "m" to bind m, and it fires as Alt+M.
 func (a *App) bareBindKey() sdl.Keycode {
 	c := a.ctx
-	if c.Key() == 0 || !c.Alt() || c.Ctrl() || a.capturingKey() {
+	if c.Input.Key() == 0 || !c.Input.Alt() || c.Input.Ctrl() || a.capturingKey() {
 		return 0
 	}
-	return c.Key()
+	return c.Input.Key()
 }
 
 // handleEmoteKeys picks the emote in number-key position N on Alt+1..9.
@@ -204,28 +204,28 @@ func (a *App) handleEmoteKeys() {
 	}
 }
 
-// editorUndoChord routes Ctrl+Z and Ctrl+Y to the armed layout editor ahead of other chords, since HandleEvent puts
-// them in c.Hotkey() where the overlay editors' own c.Key() checks cannot see them. It consumes the chord
+// editorUndoChord routes Ctrl+Z and Ctrl+Y to the armed layout editor ahead of other chords, since Input.HandleEvent puts
+// them in c.Input.Hotkey() where the overlay editors' own c.Input.Key() checks cannot see them. It consumes the chord
 // regardless. Its call site is handleHotkeys, which runs only during the courtroom pass.
 func (a *App) editorUndoChord() bool {
 	c := a.ctx
 	if !a.classicEdit && !a.layoutEdit {
 		return false
 	}
-	if c.Hotkey() != sdl.K_z && c.Hotkey() != sdl.K_y {
+	if c.Input.Hotkey() != sdl.K_z && c.Input.Hotkey() != sdl.K_y {
 		return false
 	}
 	switch {
-	case a.classicEdit && c.Hotkey() == sdl.K_z:
+	case a.classicEdit && c.Input.Hotkey() == sdl.K_z:
 		a.classicEditUndo()
 	case a.classicEdit:
 		a.classicEditRedo()
-	case c.Hotkey() == sdl.K_z:
+	case c.Input.Hotkey() == sdl.K_z:
 		a.layoutEditUndo()
 	default:
 		a.layoutEditRedo()
 	}
-	c.TakeHotkey()
+	c.Input.TakeHotkey()
 	return true
 }
 
@@ -247,7 +247,7 @@ func (a *App) handleHotkeys() {
 	if !a.handleMacroKeys() && !a.handleJukeboxKeys() && !a.handleShownameKeys() && !a.handleICPhraseKeys() && !a.handleStylePresetKeys() {
 		a.handleEmoteKeys()
 	}
-	key := a.ctx.Hotkey()
+	key := a.ctx.Input.Hotkey()
 	if key == 0 || a.activeState().sess == nil {
 		return
 	}
@@ -576,38 +576,38 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 		a.hkCache = a.hotkeyCheatEntries()
 	}
 	entries := a.hkCache
-	pressed := c.MouseDown() && !a.hkPrevDown // own press edge (drawn over every screen)
-	a.hkPrevDown = c.MouseDown()
+	pressed := c.Input.MouseDown() && !a.hkPrevDown // own press edge (drawn over every screen)
+	a.hkPrevDown = c.Input.MouseDown()
 	r := a.hkSheetRect(w, h)
 	id := floatID{layer: floatHotkeys}.widgetID()
-	c.PushLayer(uikit.LayerFloating, id, r)
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerFloating, id, r)
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.showHotkeys, a.hkCache = false, nil
 		return
 	}
-	c.Fill(r, sdl.Color{R: 12, G: 12, B: 18, A: 245})
-	c.Border(r, uikit.ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
-	c.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", uikit.ColText)
-	if c.Button(uikit.ID("App.drawHotkeyCheatSheet/x"), sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
+	c.Draw.Fill(r, sdl.Color{R: 12, G: 12, B: 18, A: 245})
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
+	c.Text.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawHotkeyCheatSheet/x"), sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
 		a.showHotkeys = false
 		a.hkCache = nil
 		return
 	}
-	c.Label(r.X+r.W-150, r.Y+10, "F1 to close", uikit.ColTextDim)
+	c.Text.Label(r.X+r.W-150, r.Y+10, "F1 to close", uikit.ColTextDim)
 	// The sheet does its own capture, or a rebind started here would wait until Settings opened.
 	a.consumeHotkeyCapture()
 	wasManip := a.hkWin.dragging || a.hkWin.resizing
 	a.floatWinDrag(&a.hkWin, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 160, H: floatTitleH}, &pressed)
 	hgrip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.hkWin, hgrip, r, hkSheetMinW, hkSheetMinH, &pressed)
-	a.ctx.ResizeGrip(hgrip)
+	a.ctx.Widgets.ResizeGrip(hgrip)
 	if wasManip && !a.hkWin.dragging && !a.hkWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelHK, r, w, h)
 	}
-	if !c.MouseDown() && wasManip {
-		c.TakeClick() // a finished drag/resize isn't a click underneath
+	if !c.Input.MouseDown() && wasManip {
+		c.Input.TakeClick() // a finished drag/resize isn't a click underneath
 	}
 
 	// Single-column and scrollable: shrinking never drops rows, and each label gets the full window width.
@@ -616,20 +616,20 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 		return
 	}
 	contentH := int32(len(entries)) * hkRowH
-	if !c.Ctrl() {
-		a.hkScroll -= c.WheelIn(body) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() {
+		a.hkScroll -= c.Input.WheelIn(body) * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW - 2, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-	a.hkScroll = c.VScrollbar(uikit.ID("hkscroll"), track, a.hkScroll, contentH, body.H)
-	clipPrev := c.PushClip(body)
-	defer c.PopClip(clipPrev)
+	a.hkScroll = c.Widgets.VScrollbar(uikit.ID("hkscroll"), track, a.hkScroll, contentH, body.H)
+	clipPrev := c.Draw.PushClip(body)
+	defer c.Draw.PopClip(clipPrev)
 	x := r.X + pad
 	labelW := (r.X + r.W - uikit.ScrollBarW - 8) - (x + hkKeyGap) // label fills to the scrollbar
 	y := body.Y - a.hkScroll
 	for _, e := range entries {
 		if y+hkRowH > body.Y && y < body.Y+body.H { // only draw rows in view
 			if e.header {
-				c.Label(x, y, e.label, uikit.ColStar)
+				c.Text.Label(x, y, e.label, uikit.ColStar)
 			} else {
 				keyCol := uikit.ColAccent
 				if e.custom {
@@ -638,15 +638,15 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 				// A row naming an action is rebindable here, through the same a.hkCapture as the Settings rows.
 				row := sdl.Rect{X: x, Y: y, W: labelW + hkKeyGap, H: hkRowH}
 				if e.action != "" {
-					if c.Hovering(row) {
-						c.Fill(row, uikit.ColPanelHi)
-						c.Tooltip(row, "Click to rebind · right-click to reset to the default")
+					if c.Input.Hovering(row) {
+						c.Draw.Fill(row, uikit.ColPanelHi)
+						c.Tips.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
-					if c.Pressable(uikit.ID("App.drawHotkeyCheatSheet/row"), row, uikit.PressOpts{}).Clicked {
+					if c.Input.Pressable(uikit.ID("App.drawHotkeyCheatSheet/row"), row, uikit.PressOpts{}).Clicked {
 						a.hkCapture = e.action // the next keypress binds this action
-						c.Blur()               // the capture owns that keypress
+						c.Focus.Blur()         // the capture owns that keypress
 					}
-					if c.RightClicked() && c.Hovering(row) {
+					if c.Input.RightClicked() && c.Input.Hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")
 						if a.hkCapture == e.action {
 							a.hkCapture = ""
@@ -659,8 +659,8 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 					shown = "press a key…"
 					keyCol = uikit.ColStar
 				}
-				c.Label(x, y, shown, keyCol)
-				c.LabelClipped(x+hkKeyGap, y, labelW, e.label, uikit.ColText)
+				c.Text.Label(x, y, shown, keyCol)
+				c.Text.LabelClipped(x+hkKeyGap, y, labelW, e.label, uikit.ColText)
 			}
 		}
 		y += hkRowH
@@ -776,7 +776,7 @@ func (a *App) callwordAlert(osTitle, body string) {
 		a.warnLine = clampLine(body)
 		a.warnAt = time.Now()
 	}
-	if a.d.Prefs.Load().CallwordOSToast && !a.ctx.WindowFocused() && time.Since(a.lastOSToast) >= osToastMinInterval {
+	if a.d.Prefs.Load().CallwordOSToast && !a.ctx.Window.Focused() && time.Since(a.lastOSToast) >= osToastMinInterval {
 		a.lastOSToast = time.Now()
 		a.showOSToast(osTitle, body)
 	}
@@ -1028,8 +1028,8 @@ func (a *App) measureLinkSpans(dst []linkSpan, start int, rows []string, rowBase
 	for k := start; k < len(dst); k++ {
 		s := dst[k]
 		row := rows[int(s.row)-rowBase]
-		font := a.elemFontFor(uikit.ElemServerChatlog, a.oocPct, row) // memoized; also the pick CoversFace() reads
-		if render.NeedsEmojiFallback(row) || !a.ctx.CoversFace(font, row) {
+		font := a.elemFontFor(uikit.ElemServerChatlog, a.oocPct, row) // memoized; also the pick Fonts.CoversFace() reads
+		if render.NeedsEmojiFallback(row) || !a.ctx.Fonts.CoversFace(font, row) {
 			if w > start && dst[w-1].row == s.row {
 				continue // this row already collapsed to a whole-row span
 			}
@@ -1061,7 +1061,7 @@ func (a *App) oocWrapped(width int32) []string {
 	logs := a.logs()
 	seq := logs.OOCSeq()
 	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == seq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
-		a.drawingPane().oocWrapGen == a.ctx.FontGen() &&
+		a.drawingPane().oocWrapGen == a.ctx.Fonts.Generation() &&
 		a.drawingPane().oocWrapW == width && a.drawingPane().oocWrapPct == pct {
 		return a.drawingPane().oocWrap
 	}
@@ -1090,14 +1090,14 @@ func (a *App) oocWrapped(width int32) []string {
 			para := rawPara
 			// Trigger the font load off the whole paragraph: per-candidate picks see only rows within budget,
 			// and a script past the cut would otherwise never load its face.
-			a.ctx.NoteScript(para)
+			a.ctx.Fonts.NoteScript(para)
 			trimmed := strings.TrimRight(para, "\r")
 			// Rune-granular wrap for emoji lines: the word-wrap would size emoji as tofu and split mid-rune.
 			// Ask for remaining+1 rows: wrappers cap silently, so the extra row separates an exact fit from overflow.
 			// That also sidesteps maxLines <= 0, where wrapToWidth yields nothing and WrapMeasured is unbounded.
 			probe := remaining + 1
 			var lines []string
-			if ef := a.ctx.EmojiFont(pct); ef != nil && render.NeedsEmojiFallback(trimmed) {
+			if ef := a.ctx.Fonts.Emoji(pct); ef != nil && render.NeedsEmojiFallback(trimmed) {
 				lines = render.WrapMeasured(measure, trimmed, width, probe)
 			} else {
 				lines = wrapToWidthMeasured(measure, trimmed, width, probe)
@@ -1155,7 +1155,7 @@ func (a *App) oocWrapped(width int32) []string {
 	a.drawingPane().oocWrapLink, a.drawingPane().oocWrapLinkAt = links, linkAt
 	a.drawingPane().oocWrapSeq, a.drawingPane().oocWrapW, a.drawingPane().oocWrapPct = seq, width, pct
 	a.drawingPane().oocWrapEpoch = a.logViewEpoch
-	a.drawingPane().oocWrapGen = a.ctx.FontGen()
+	a.drawingPane().oocWrapGen = a.ctx.Fonts.Generation()
 	return out
 }
 
@@ -1204,7 +1204,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == seq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
 		a.drawingPane().icWrapQuery == scr.logSearch && a.drawingPane().icWrapShowname == scr.logFilterShowname && a.drawingPane().icWrapPos == scr.logFilterPos &&
 		a.drawingPane().icWrapColor == scr.logFilterColor &&
-		a.drawingPane().icWrapW == width && a.drawingPane().icWrapPct == pct && a.drawingPane().icWrapGen == a.ctx.FontGen() &&
+		a.drawingPane().icWrapW == width && a.drawingPane().icWrapPct == pct && a.drawingPane().icWrapGen == a.ctx.Fonts.Generation() &&
 		a.drawingPane().icWrapStamp == showStamps {
 		return a.drawingPane().icWrap
 	}
@@ -1240,9 +1240,9 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		}
 		// Wrap against the drawn width; emoji entries use the rune-granular wrap, as the word-wrap sizes them as tofu.
 		// Trigger the font load off the whole entry first: per-candidate picks see only rows within the cap.
-		a.ctx.NoteScript(text)
+		a.ctx.Fonts.NoteScript(text)
 		var wrapped []string
-		if ef := a.ctx.EmojiFont(pct); ef != nil && render.NeedsEmojiFallback(text) {
+		if ef := a.ctx.Fonts.Emoji(pct); ef != nil && render.NeedsEmojiFallback(text) {
 			wrapped = render.WrapMeasured(measure, text, width, icWrapMaxLinesPerEntry)
 		} else {
 			wrapped = wrapToWidthMeasured(measure, text, width, icWrapMaxLinesPerEntry)
@@ -1276,7 +1276,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		out = []icWrapLine{} // non-nil marks the cache as populated
 	}
 	a.drawingPane().icWrap, a.drawingPane().icWrapSeq, a.drawingPane().icWrapQuery, a.drawingPane().icWrapW, a.drawingPane().icWrapPct, a.drawingPane().icWrapGen, a.drawingPane().icWrapStamp =
-		out, seq, scr.logSearch, width, pct, a.ctx.FontGen(), showStamps
+		out, seq, scr.logSearch, width, pct, a.ctx.Fonts.Generation(), showStamps
 	a.drawingPane().icWrapShowname, a.drawingPane().icWrapPos, a.drawingPane().icWrapColor = scr.logFilterShowname, scr.logFilterPos, scr.logFilterColor
 	a.drawingPane().icWrapEpoch = a.logViewEpoch
 	return out
@@ -1306,18 +1306,18 @@ func fontWidth(font *ttf.Font, s string) int32 {
 // and a plain measure would let the last word overflow. speaker == "" or bold == false measures plain.
 func (a *App) logDrawnWidthNamed(el uikit.ThemeFontElem, userPct int, s, speaker string, nameOn, bold bool) int32 {
 	c := a.ctx
-	primary := a.elemFontFor(el, userPct, s) // also populates the pick CoversFace() reads below
+	primary := a.elemFontFor(el, userPct, s) // also populates the pick Fonts.CoversFace() reads below
 	if primary == nil {
 		return fontWidth(nil, s) // headless Ctx: the rough per-byte stand-in
 	}
 	ef := a.elemEmoji(el, userPct)
-	if (ef == nil || !render.NeedsEmojiFallback(s)) && c.CoversFace(primary, s) {
+	if (ef == nil || !render.NeedsEmojiFallback(s)) && c.Fonts.CoversFace(primary, s) {
 		if bold {
 			if _, boldEndByte, ok := logRowSplit(c, primary, ef, s, speaker, nameOn, bold); ok {
 				runes := []rune(s)
 				boldEnd := utf8.RuneCountInString(s[:boldEndByte])
-				nameW, nameOK := c.FontTextWidth(primary, string(runes[:boldEnd]), true)
-				restW, restOK := c.FontTextWidth(primary, string(runes[boldEnd:]), false)
+				nameW, nameOK := c.Text.FontWidth(primary, string(runes[:boldEnd]), true)
+				restW, restOK := c.Text.FontWidth(primary, string(runes[boldEnd:]), false)
 				if nameOK && restOK {
 					return nameW + restW
 				}
@@ -1326,7 +1326,7 @@ func (a *App) logDrawnWidthNamed(el uikit.ThemeFontElem, userPct int, s, speaker
 		return fontWidth(primary, s)
 	}
 	runes := []rune(s)
-	return render.MeasureFallbackWidth(c.CoverRunes(primary, runes), ef, runes)
+	return render.MeasureFallbackWidth(c.Fonts.CoverRunes(primary, runes), ef, runes)
 }
 
 func wrapToWidth(pick func(string) *ttf.Font, text string, maxW int32, maxLines int) []string {

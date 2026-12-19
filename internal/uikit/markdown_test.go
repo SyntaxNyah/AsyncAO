@@ -88,9 +88,9 @@ func TestMarkdownRasterDrawsWithoutMarkup(t *testing.T) {
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	defer c.purgeMarkdownCache()
+	defer c.Text.purgeMarkdownCache()
 	line := "**Drawing on the CPU is many times faster.** Sprites and backgrounds are kept at their size on screen."
-	m := c.markdownRaster(line, ColText, mdTestWrapW)
+	m := c.Text.markdownRaster(line, ColText, mdTestWrapW)
 	if m == nil {
 		t.Fatal("no raster built")
 	}
@@ -100,10 +100,10 @@ func TestMarkdownRasterDrawsWithoutMarkup(t *testing.T) {
 	if m.Lines() < 2 {
 		t.Errorf("raster has %d lines, want it wrapped in a %d px column", m.Lines(), mdTestWrapW)
 	}
-	if again := c.markdownRaster(line, ColText, mdTestWrapW); again != m {
+	if again := c.Text.markdownRaster(line, ColText, mdTestWrapW); again != m {
 		t.Error("the same block was rasterized twice; it should come from the cache")
 	}
-	if h, ok := c.markdownBuiltHeight(line, ColText, mdTestWrapW); !ok || h != m.Height() {
+	if h, ok := c.Text.markdownBuiltHeight(line, ColText, mdTestWrapW); !ok || h != m.Height() {
 		t.Errorf("built height %d (ok %v), want the raster's %d", h, ok, m.Height())
 	}
 }

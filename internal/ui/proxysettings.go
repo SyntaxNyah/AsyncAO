@@ -107,10 +107,10 @@ func (a *App) drawProxyTest(pad, y, w int32) int32 {
 	if busy {
 		label = "Testing…"
 	}
-	if c.Button(uikit.ID("App.drawProxyTest").With(label), sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH}, label) && !busy {
+	if c.Widgets.Button(uikit.ID("App.drawProxyTest").With(label), sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH}, label) && !busy {
 		a.startProxyTest()
 	}
-	c.Tooltip(sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH},
+	c.Tips.Tooltip(sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH},
 		"Opens one connection using the setting above, to the server you last joined or else the server list, and says which step failed.")
 	a.noteSearchRow("Test connection", y)
 	if result := a.proxyTestResult.Load(); result != nil && !busy {
@@ -118,7 +118,7 @@ func (a *App) drawProxyTest(pad, y, w int32) int32 {
 		if result.OK() {
 			col = uikit.ColTierGreen
 		}
-		c.LabelClipped(pad+testBtnW+10, y+4, w-pad-testBtnW-18, result.Message+" ("+result.Elapsed.String()+")", col)
+		c.Text.LabelClipped(pad+testBtnW+10, y+4, w-pad-testBtnW-18, result.Message+" ("+result.Elapsed.String()+")", col)
 	}
 	return y + btnH + 8
 }
@@ -137,7 +137,7 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 		{config.ProxyModeDirect, "Don't use a proxy"},
 		{config.ProxyModeManual, "Configure the proxy manually"},
 	} {
-		if c.Checkbox(uikit.ID("App.drawProxySettings").With(choice.label), pad, y, choice.label, mode == choice.mode) && mode != choice.mode {
+		if c.Widgets.Checkbox(uikit.ID("App.drawProxySettings").With(choice.label), pad, y, choice.label, mode == choice.mode) && mode != choice.mode {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ProxyModeVal = choice.mode })
 			a.applyProxyPrefs()
 		}
@@ -158,17 +158,17 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 	} else if p.UsesProxy() {
 		statusCol = uikit.ColAccent
 	}
-	c.Label(pad, y+4, "In effect:", uikit.ColText)
-	c.LabelClipped(pad+90, y+4, w-90-8, p.Describe(), statusCol)
+	c.Text.Label(pad, y+4, "In effect:", uikit.ColText)
+	c.Text.LabelClipped(pad+90, y+4, w-90-8, p.Describe(), statusCol)
 	y += 26
 	y = a.drawProxyTest(pad, y, w)
 
 	if mode == config.ProxyModeSystem {
 		// Re-check is for a user who just joined a VPN or changed network: they should not have to restart.
-		if c.Button(uikit.ID("App.drawProxySettings/Re-check"), sdl.Rect{X: pad, Y: y, W: 110, H: btnH}, "Re-check") {
+		if c.Widgets.Button(uikit.ID("App.drawProxySettings/Re-check"), sdl.Rect{X: pad, Y: y, W: 110, H: btnH}, "Re-check") {
 			a.applyProxyPrefs()
 		}
-		c.Tooltip(sdl.Rect{X: pad, Y: y, W: 110, H: btnH},
+		c.Tips.Tooltip(sdl.Rect{X: pad, Y: y, W: 110, H: btnH},
 			"Read this computer's proxy configuration again — after connecting to a VPN, or changing network settings, without restarting.")
 		y += btnH + 6
 	}
@@ -179,20 +179,20 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 // drawManualProxy is the address and bypass fields, which exist only in manual mode.
 func (a *App) drawManualProxy(pad, y int32) int32 {
 	c := a.ctx
-	c.Label(pad, y+4, "Proxy address:", uikit.ColText)
+	c.Text.Label(pad, y+4, "Proxy address:", uikit.ColText)
 	cur := a.d.Prefs.Load().ProxyURL
-	next, addressEntered := c.TextField(uikit.ID("proxyurl"), sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, cur, "http://host:8080")
+	next, addressEntered := c.Fields.TextField(uikit.ID("proxyurl"), sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, cur, "http://host:8080")
 	if next != cur {
 		a.d.Prefs.SetProxyURL(next)
 	}
 	y += 24
-	c.Label(pad, y+4, "Skip the proxy for:", uikit.ColText)
+	c.Text.Label(pad, y+4, "Skip the proxy for:", uikit.ColText)
 	curBypass := a.d.Prefs.Load().ProxyBypass
-	nextBypass, bypassEntered := c.TextField(uikit.ID("proxybypass"), sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, curBypass, "lan.example;192.168.*")
+	nextBypass, bypassEntered := c.Fields.TextField(uikit.ID("proxybypass"), sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, curBypass, "lan.example;192.168.*")
 	if nextBypass != curBypass {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ProxyBypass = nextBypass })
 	}
-	if addressEntered || bypassEntered || (c.Focused() != uikit.ID("proxyurl") && c.Focused() != uikit.ID("proxybypass")) {
+	if addressEntered || bypassEntered || (c.Focus.ID() != uikit.ID("proxyurl") && c.Focus.ID() != uikit.ID("proxybypass")) {
 		a.applyProxyFields()
 	}
 	y += 24

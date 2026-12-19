@@ -146,11 +146,11 @@ var censusAccepted = map[string]string{
 	censusPairKey("viewport", "ao2_chatbox"): "AO2 overlays the chatbox on the stage by design (courtroom.cpp:3301)",
 	// The canvas contains everything; the stage and the panels are surfaces.
 	censusPairKey("ic_chatlog", "music_search"): "the search band abuts the log panel; AO2 declares both (0..300, 300..319)",
-	// Theme-authored overlap, already documented in production: ui.go's CheckboxIn
+	// Theme-authored overlap, already documented in production: widgets.go's Widgets.CheckboxIn
 	// consumes its click precisely because AO2 design rects legitimately overlap and
 	// Qt would have delivered the press to exactly one widget.
 	censusPairKey("guard", "additive"): "AO2-AUTHORED: aceattorney2x declares guard 425,473,61x19 and additive 428,473,80x19 " +
-		"(58 px). Qt delivered the press to one widget; CheckboxIn reproduces that by consuming the click (ui.go:2575-2587). " +
+		"(58 px). Qt delivered the press to one widget; CheckboxIn reproduces that by consuming the click (widgets.go). " +
 		"Both are gated (guard=mod only, additive=feature+pref) so they are rarely up together",
 }
 
@@ -489,7 +489,7 @@ func censusToggleGate(key string) string {
 // TestAceAttorney2xCensusOverlaps is audit (a): any two boxes that can be on
 // screen together and share pixels. Everything not in the written censusAccepted
 // ledger is a defect — an overlapping pair is not only ugly, it is a STOLEN
-// CLICK: CheckboxIn consumes the press (ui.go:2584-2587), so whichever box draws
+// CLICK: Widgets.CheckboxIn consumes the press (widgets.go), so whichever box draws
 // first in drawCourtroomThemed silently eats the other's input.
 func TestAceAttorney2xCensusOverlaps(t *testing.T) {
 	boxes, _ := buildAceCensus(t)

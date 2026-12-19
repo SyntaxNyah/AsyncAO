@@ -112,13 +112,13 @@ func settingSectionColor(s *settingSection) sdl.Color {
 // drawServerSettings draws the whole window.
 func (a *App) drawServerSettings(w, h int32) {
 	c := a.ctx
-	if c.Esc() && !c.EscGoesToLayer() && c.OpenDropdown() == uikit.NoWidget {
+	if c.Input.Esc() && !c.Layers.EscGoesToLayer() && c.Dropdowns.Open() == uikit.NoWidget {
 		a.leaveServerSettings()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
-	c.Fill(sdl.Rect{W: w, H: h}, wcPanel)
+	c.Draw.Fill(sdl.Rect{W: w, H: h}, wcPanel)
 	if !a.hasServerSettings() {
-		c.Label(setPad, setPad, "This server does not send its settings.", wcDim)
+		c.Text.Label(setPad, setPad, "This server does not send its settings.", wcDim)
 		return
 	}
 	a.refreshSettingSections()
@@ -145,8 +145,8 @@ func toolRects(w, h int32) (drawer, form, bar sdl.Rect) {
 func (a *App) leaveServerSettings() {
 	c := a.ctx
 	switch {
-	case c.Focused() != uikit.NoWidget:
-		c.Blur()
+	case c.Focus.ID() != uikit.NoWidget:
+		c.Focus.Blur()
 	case a.activeScreen().srvSettings.search != "":
 		a.activeScreen().srvSettings.search, a.activeScreen().srvSettings.scroll = "", 0
 	default:
@@ -157,32 +157,32 @@ func (a *App) leaveServerSettings() {
 // drawToolBanner draws the top of a window, "THE SETTINGS OF <server>" and a search, and returns what is searched.
 func (a *App) drawToolBanner(r sdl.Rect, lead string, searchID uikit.WidgetID, search, hint string) (string, bool) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H, W: r.W, H: 1}, wcLine)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H, W: r.W, H: 1}, wcLine)
 	midY := r.Y + r.H/2
 	box := sdl.Rect{X: r.X + r.W - pad - setSearchW, Y: midY - wardBtnH/2, W: setSearchW, H: wardBtnH}
 	search, enter := a.drawToolSearch(box, searchID, search, hint)
 	x, y := r.X+pad+setGap, midY-a.wardLineH()/2
-	c.Label(x, y, lead, wcDim)
-	x += c.TextWidth(lead) + setGap
+	c.Text.Label(x, y, lead, wcDim)
+	x += c.Text.Width(lead) + setGap
 	name := a.activeState().serverName
 	if name == "" {
 		name = "this server"
 	}
-	c.LabelClippedFont(c.ChromeFace(), x, y, box.X-x-setGap, name, wcText, true)
+	c.Text.LabelClippedFont(c.Fonts.ChromeFace(), x, y, box.X-x-setGap, name, wcText, true)
 	return search, enter
 }
 
 func (a *App) drawToolSearch(box sdl.Rect, id uikit.WidgetID, search, hint string) (next string, enter bool) {
 	c, midY := a.ctx, box.Y+box.H/2
 	edge := wcLine
-	if c.Focused() == id {
+	if c.Focus.ID() == id {
 		edge = a.ward.accent
 	}
-	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
+	c.Draw.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
 	const mark = wardCheckIcon + 2*wardOutline
-	c.Icon(uikit.IconSearch, sdl.Rect{X: box.X + setGap + wardOutline, Y: midY - mark/2, W: mark, H: mark}, wcDim)
+	c.Draw.Icon(uikit.IconSearch, sdl.Rect{X: box.X + setGap + wardOutline, Y: midY - mark/2, W: mark, H: mark}, wcDim)
 	fieldX := box.X + 3*setGap + wardOutline
-	return c.TextFieldBare(id, sdl.Rect{X: fieldX, Y: midY - fieldH/2, W: box.X + box.W - fieldX - setGap/2, H: fieldH}, search, hint)
+	return c.Fields.TextFieldBare(id, sdl.Rect{X: fieldX, Y: midY - fieldH/2, W: box.X + box.W - fieldX - setGap/2, H: fieldH}, search, hint)
 }
 
 // settingDrawerHead is the heading above a section, "" when the one before stands under the same.
@@ -230,18 +230,18 @@ type drawerRow struct {
 // drawToolDrawer draws the rows that list calls row for; row tells whether it was clicked.
 func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawerRow) bool)) {
 	c := a.ctx
-	c.Fill(r, wcDrawer)
-	c.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
-	if c.OpenDropdown() == uikit.NoWidget {
-		*scroll = max(*scroll-c.WheelIn(r)*uikit.ScrollStepPx, 0)
+	c.Draw.Fill(r, wcDrawer)
+	c.Draw.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
+	if c.Dropdowns.Open() == uikit.NoWidget {
+		*scroll = max(*scroll-c.Input.WheelIn(r)*uikit.ScrollStepPx, 0)
 	}
-	clipPrev := c.PushClip(r)
-	defer c.PopClip(clipPrev)
+	clipPrev := c.Draw.PushClip(r)
+	defer c.Draw.PopClip(clipPrev)
 	top := r.Y + setGap - *scroll
 	y := top
 	list(func(b drawerRow) bool {
 		if b.head != "" {
-			c.Label(r.X+2*setGap, y+setGap+wardRowGap, b.head, wcDim)
+			c.Text.Label(r.X+2*setGap, y+setGap+wardRowGap, b.head, wcDim)
 			y += a.wardLineH() + 2*setGap
 		}
 		at := sdl.Rect{X: r.X + setGap, Y: y, W: r.W - 2*setGap - 1, H: wardRowH}
@@ -255,24 +255,24 @@ func (a *App) drawToolDrawerRow(id uikit.WidgetID, b drawerRow, r sdl.Rect) bool
 	c, ink := a.ctx, wcSoft
 	switch {
 	case b.isOpen:
-		c.RoundRect(r, a.wardRad(wardRadRow), 1, mixColor(wcDrawer, b.col, wardSelectedTint), mixColor(wcDrawer, b.col, wardSelectedEdge))
+		c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, mixColor(wcDrawer, b.col, wardSelectedTint), mixColor(wcDrawer, b.col, wardSelectedEdge))
 		ink = wcText
-	case c.Hovering(r):
-		c.FillRound(r, a.wardRad(wardRadRow), wcHover)
+	case c.Input.Hovering(r):
+		c.Draw.FillRound(r, a.wardRad(wardRadRow), wcHover)
 	}
 	icon := sdl.Rect{X: r.X + setGap + wardOutline, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}
-	c.Icon(b.icon, icon, b.col)
+	c.Draw.Icon(b.icon, icon, b.col)
 	x, right, y := icon.X+icon.W+setGap+wardOutline, r.X+r.W-setGap-wardOutline, r.Y+(r.H-a.wardLineH())/2
 	if b.hasDraft {
 		right -= wardDotPx
-		c.FillRound(sdl.Rect{X: right, Y: r.Y + (r.H-wardDotPx)/2, W: wardDotPx, H: wardDotPx}, wardDotPx, a.ward.accent)
+		c.Draw.FillRound(sdl.Rect{X: right, Y: r.Y + (r.H-wardDotPx)/2, W: wardDotPx, H: wardDotPx}, wardDotPx, a.ward.accent)
 	} else {
 		count := strconv.Itoa(b.count)
-		right -= c.TextWidth(count)
-		c.Label(right, y, count, wcDim)
+		right -= c.Text.Width(count)
+		c.Text.Label(right, y, count, wcDim)
 	}
-	c.LabelClipped(x, y, right-x-setGap, b.title, ink)
-	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
+	c.Text.LabelClipped(x, y, right-x-setGap, b.title, ink)
+	return c.Input.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 func (a *App) sectionHasDraft(section *settingSection) bool {
@@ -331,7 +331,7 @@ func (a *App) settingFormFor(width int32) *settingForm {
 			card := len(form.blocks)
 			add(settingBlock{kind: setBlockCard})
 			top := form.height
-			lines := a.ctx.WrapText(refusal, width-3*setCardPad-wardIconPx, setTextMaxH)
+			lines := a.ctx.Text.Wrap(refusal, width-3*setCardPad-wardIconPx, setTextMaxH)
 			add(settingBlock{kind: setBlockLocked, lines: lines, h: int32(len(lines))*setLineH + 2*setCardPad - setGap})
 			for _, item := range section.items {
 				if item.s.Refusal == refusal {
@@ -360,7 +360,7 @@ func (a *App) addSettingRow(add func(settingBlock) *settingBlock, item settingIt
 	if w := a.settingControlW(item.s); w > 0 {
 		textW -= w + setPad
 	}
-	lines := a.ctx.WrapText(item.s.Description, textW, setTextMaxH)
+	lines := a.ctx.Text.Wrap(item.s.Description, textW, setTextMaxH)
 	h := 2*setCardPad + a.wardLineH() + setGap/2 + int32(len(lines))*setLineH
 	if lowH > 0 {
 		h += setGap + lowH
@@ -371,13 +371,13 @@ func (a *App) addSettingRow(add func(settingBlock) *settingBlock, item settingIt
 func (a *App) drawSettingForm(r sdl.Rect) {
 	c, state := a.ctx, &a.activeScreen().srvSettings
 	if len(state.sections) == 0 {
-		c.Label(r.X+setPad, r.Y+setPad, "Waiting for the server…", wcDim)
+		c.Text.Label(r.X+setPad, r.Y+setPad, "Waiting for the server…", wcDim)
 		return
 	}
 	form := a.settingFormFor(min(r.W-2*setPad, setFormMaxW))
 	state.scroll = a.toolScroll(uikit.ID("srvsettings"), r, state.scroll, form.height+setGap)
-	clipPrev := c.PushClip(r)
-	defer c.PopClip(clipPrev)
+	clipPrev := c.Draw.PushClip(r)
+	defer c.Draw.PopClip(clipPrev)
 	for i := range form.blocks {
 		b := &form.blocks[i]
 		at := sdl.Rect{X: r.X + setPad, Y: r.Y + b.y - state.scroll, W: form.width, H: b.h}
@@ -394,23 +394,23 @@ func (a *App) drawSettingBlock(b *settingBlock, r sdl.Rect) {
 	case setBlockHead:
 		a.drawToolHead(r, settingSectionIcon(&b.section), settingSectionColor(&b.section), b.section.title, b.section.where)
 	case setBlockNote:
-		c.RoundRect(r, a.wardRad(wardRadRow), 1, mixColor(wcPanel, wcYellow, setNoteTint), mixColor(wcPanel, wcYellow, wardSelectedMix+setNoteTint))
-		c.LabelClipped(r.X+setCardPad, r.Y+(r.H-lh)/2, r.W-2*setCardPad, b.lines[0], wcYellow)
+		c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, mixColor(wcPanel, wcYellow, setNoteTint), mixColor(wcPanel, wcYellow, wardSelectedMix+setNoteTint))
+		c.Text.LabelClipped(r.X+setCardPad, r.Y+(r.H-lh)/2, r.W-2*setCardPad, b.lines[0], wcYellow)
 	case setBlockCard:
-		c.RoundRect(r, a.wardRad(wardRadCard), 1, wcCard, wcLine)
+		c.Draw.RoundRect(r, a.wardRad(wardRadCard), 1, wcCard, wcLine)
 	case setBlockRow:
 		a.drawSettingRow(b, r)
 	case setBlockLocked:
-		c.Icon(uikit.IconLock, sdl.Rect{X: r.X + setCardPad, Y: r.Y + setCardPad - wardOutline, W: wardIconPx, H: wardIconPx}, wcDim)
+		c.Draw.Icon(uikit.IconLock, sdl.Rect{X: r.X + setCardPad, Y: r.Y + setCardPad - wardOutline, W: wardIconPx, H: wardIconPx}, wcDim)
 		for i, line := range b.lines {
-			c.Label(r.X+setCardPad+wardIconPx+setGap, r.Y+setCardPad+int32(i)*setLineH, line, wcDim)
+			c.Text.Label(r.X+setCardPad+wardIconPx+setGap, r.Y+setCardPad+int32(i)*setLineH, line, wcDim)
 		}
 	case setBlockLockedRow:
 		a.drawLockedSetting(b.item, r)
 	case setBlockTableRow:
 		a.drawSettingTableRow(b, r)
 	case setBlockEmpty:
-		c.Label(r.X, r.Y+setPad, "No setting matches your search.", wcDim)
+		c.Text.Label(r.X, r.Y+setPad, "No setting matches your search.", wcDim)
 	}
 }
 
@@ -418,22 +418,22 @@ func (a *App) drawSettingBlock(b *settingBlock, r sdl.Rect) {
 func (a *App) drawToolHead(r sdl.Rect, icon uikit.Icon, col sdl.Color, title, below string) {
 	c := a.ctx
 	box := sdl.Rect{X: r.X, Y: r.Y + (r.H-setHeadIcon)/2, W: setHeadIcon, H: setHeadIcon}
-	c.FillRound(box, a.wardRad(wardRadCard), mixColor(wcPanel, col, setHeadTint))
-	c.Icon(icon, sdl.Rect{X: box.X + (box.W-setHeadMark)/2, Y: box.Y + (box.H-setHeadMark)/2, W: setHeadMark, H: setHeadMark}, col)
+	c.Draw.FillRound(box, a.wardRad(wardRadCard), mixColor(wcPanel, col, setHeadTint))
+	c.Draw.Icon(icon, sdl.Rect{X: box.X + (box.W-setHeadMark)/2, Y: box.Y + (box.H-setHeadMark)/2, W: setHeadMark, H: setHeadMark}, col)
 	x := box.X + box.W + setGap + setGap/2
-	c.Heading(x, box.Y-wardOutline, title, wcText)
-	c.LabelClipped(x, box.Y+box.H-a.wardLineH(), r.W, below, wcDim)
+	c.Text.Heading(x, box.Y-wardOutline, title, wcText)
+	c.Text.LabelClipped(x, box.Y+box.H-a.wardLineH(), r.W, below, wcDim)
 }
 
 // toolScroll moves the content of r with the wheel and the bar at its right, and returns the new offset.
 func (a *App) toolScroll(id uikit.WidgetID, r sdl.Rect, scroll, height int32) int32 {
 	c := a.ctx
-	if !c.Ctrl() && c.OpenDropdown() == uikit.NoWidget {
-		scroll -= c.WheelIn(r) * uikit.ScrollStepPx
+	if !c.Input.Ctrl() && c.Dropdowns.Open() == uikit.NoWidget {
+		scroll -= c.Input.WheelIn(r) * uikit.ScrollStepPx
 	}
-	c.SetBareBox(true)
-	defer c.SetBareBox(false)
-	return c.VScrollbar(id, sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}, scroll, height, r.H)
+	c.Draw.SetBareBox(true)
+	defer c.Draw.SetBareBox(false)
+	return c.Widgets.VScrollbar(id, sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}, scroll, height, r.H)
 }
 
 func (a *App) drawSettingTableRow(b *settingBlock, r sdl.Rect) {
@@ -445,51 +445,51 @@ func (a *App) drawSettingTableRow(b *settingBlock, r sdl.Rect) {
 		ink = wcDim
 	}
 	for i, cell := range b.lines {
-		c.LabelClipped(x+int32(i)*cellW, r.Y+(r.H-a.wardLineH())/2, cellW-setGap, cell, ink)
+		c.Text.LabelClipped(x+int32(i)*cellW, r.Y+(r.H-a.wardLineH())/2, cellW-setGap, cell, ink)
 	}
-	c.Fill(sdl.Rect{X: x, Y: r.Y + r.H - 1, W: w, H: 1}, wcLine)
+	c.Draw.Fill(sdl.Rect{X: x, Y: r.Y + r.H - 1, W: w, H: 1}, wcLine)
 }
 
 func (a *App) drawLockedSetting(item settingItem, r sdl.Rect) {
 	c, y := a.ctx, r.Y+(r.H-a.wardLineH())/2
 	x := r.X + setCardPad + wardIconPx + setGap
-	titleW := c.TextWidth(item.s.Title)
-	c.Label(x, y, item.s.Title, wcSoft)
-	c.Tooltip(r, item.s.Description)
+	titleW := c.Text.Width(item.s.Title)
+	c.Text.Label(x, y, item.s.Title, wcSoft)
+	c.Tips.Tooltip(r, item.s.Description)
 	if item.s.Type == courtroom.SettingTable && settingTable(item.s.Value) != nil {
 		return
 	}
 	text, right := settingText(item.s), r.X+r.W-setCardPad
 	room := right - x - titleW - setPad
-	c.LabelClipped(right-min(c.TextWidth(text), room), y, room, text, wcDim)
+	c.Text.LabelClipped(right-min(c.Text.Width(text), room), y, room, text, wcDim)
 }
 
 func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 	c, s, lh := a.ctx, b.item.s, a.wardLineH()
 	draft, typed := a.settingDraft(b.item)
 	if !b.isFirst {
-		c.Fill(sdl.Rect{X: r.X + setCardPad, Y: r.Y, W: r.W - 2*setCardPad, H: 1}, wcLine)
+		c.Draw.Fill(sdl.Rect{X: r.X + setCardPad, Y: r.Y, W: r.W - 2*setCardPad, H: 1}, wcLine)
 	}
 	if typed {
-		c.FillRound(sdl.Rect{X: r.X + setGap/2, Y: r.Y + setCardPad, W: setDraftRail, H: r.H - 2*setCardPad}, setDraftRail/2, a.ward.accent)
+		c.Draw.FillRound(sdl.Rect{X: r.X + setGap/2, Y: r.Y + setCardPad, W: setDraftRail, H: r.H - 2*setCardPad}, setDraftRail/2, a.ward.accent)
 	}
 	x, y, controlW := r.X+setCardPad, r.Y+setCardPad, a.settingControlW(s)
 	textW := r.W - 2*setCardPad
 	if controlW > 0 {
 		textW -= controlW + setPad
 	}
-	c.LabelClippedFont(c.ChromeFace(), x, y, textW, s.Title, wcText, true)
-	titleW, _ := c.FontTextWidth(c.ChromeFace(), s.Title, true)
+	c.Text.LabelClippedFont(c.Fonts.ChromeFace(), x, y, textW, s.Title, wcText, true)
+	titleW, _ := c.Text.FontWidth(c.Fonts.ChromeFace(), s.Title, true)
 	after := x + titleW + setGap
 	saved, message := a.settingNews(b.item)
 	switch {
 	case saved:
 		badge := sdl.Rect{X: after, Y: y + (lh-setBadge)/2, W: setBadge, H: setBadge}
-		c.FillRound(badge, setBadge/2, mixColor(wcCard, wcGreen, wardSelectedMix))
-		c.Icon(uikit.IconCheck, sdl.Rect{X: badge.X + (setBadge-setBadgeMark)/2, Y: badge.Y + (setBadge-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, wcGreen)
-		c.LabelClipped(after+setBadge+setGap/2, y, x+textW-after-setBadge, "Saved", wcGreen)
+		c.Draw.FillRound(badge, setBadge/2, mixColor(wcCard, wcGreen, wardSelectedMix))
+		c.Draw.Icon(uikit.IconCheck, sdl.Rect{X: badge.X + (setBadge-setBadgeMark)/2, Y: badge.Y + (setBadge-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, wcGreen)
+		c.Text.LabelClipped(after+setBadge+setGap/2, y, x+textW-after-setBadge, "Saved", wcGreen)
 	case b.tag:
-		c.LabelClipped(after, y, x+textW-after, "after a restart", wcYellow)
+		c.Text.LabelClipped(after, y, x+textW-after, "after a restart", wcYellow)
 	}
 	if typed {
 		if problem := settingProblem(s, draft); problem != "" {
@@ -498,11 +498,11 @@ func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 	}
 	y += lh + setGap/2
 	if message != "" {
-		c.LabelClipped(x, y, textW, message, wcDangerSoft)
-		c.Tooltip(sdl.Rect{X: x, Y: y, W: textW, H: setLineH}, message)
+		c.Text.LabelClipped(x, y, textW, message, wcDangerSoft)
+		c.Tips.Tooltip(sdl.Rect{X: x, Y: y, W: textW, H: setLineH}, message)
 	} else {
 		for i, line := range b.lines {
-			c.Label(x, y+int32(i)*setLineH, line, wcDim)
+			c.Text.Label(x, y+int32(i)*setLineH, line, wcDim)
 		}
 	}
 	topH := r.H
@@ -518,12 +518,12 @@ func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 // drawSettingBar is the bar at the bottom: what is not saved yet, and the buttons for it.
 func (a *App) drawSettingBar(r sdl.Rect) {
 	c, lh := a.ctx, a.wardLineH()
-	c.Fill(r, wcDrawer)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
+	c.Draw.Fill(r, wcDrawer)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, wcLine)
 	x, right := r.X+setPad, r.X+r.W-setPad
 	items, allFine := a.settingDrafts()
 	if len(items) == 0 {
-		c.LabelClipped(x, r.Y+(r.H-lh)/2, right-x, "Switches and choices change at once. What you type waits here until you save it.", wcDim)
+		c.Text.LabelClipped(x, r.Y+(r.H-lh)/2, right-x, "Switches and choices change at once. What you type waits here until you save it.", wcDim)
 		return
 	}
 	look, label := wbPrimary, "Save"
@@ -536,7 +536,7 @@ func (a *App) drawSettingBar(r sdl.Rect) {
 	b := sdl.Rect{X: right - a.wardButtonW(label) - setGap, Y: r.Y + (r.H-wardBtnH)/2, W: a.wardButtonW(label) + setGap, H: wardBtnH}
 	if a.wardButton(uikit.ID("App.drawSettingBar/wardButton"), b, label, look) {
 		a.saveSettingDrafts()
-		c.Blur()
+		c.Focus.Blur()
 	}
 	b.W = a.wardButtonW("Undo")
 	b.X -= b.W + setGap
@@ -550,6 +550,6 @@ func (a *App) drawSettingBar(r sdl.Rect) {
 			names += ", " + item.s.Title
 		}
 	}
-	c.LabelClippedFont(c.ChromeFace(), x, r.Y+r.H/2-lh+wardRowGap, b.X-x-setGap, text, wcText, true)
-	c.LabelClipped(x, r.Y+r.H/2+wardRowGap, b.X-x-setGap, names, wcDim)
+	c.Text.LabelClippedFont(c.Fonts.ChromeFace(), x, r.Y+r.H/2-lh+wardRowGap, b.X-x-setGap, text, wcText, true)
+	c.Text.LabelClipped(x, r.Y+r.H/2+wardRowGap, b.X-x-setGap, names, wcDim)
 }

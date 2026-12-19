@@ -29,17 +29,17 @@ func stageEmotePressApp(t *testing.T) (*App, func(), sdl.Rect, sdl.Rect) {
 	first := sdl.Rect{X: grid.X, Y: grid.Y, W: emoteTextCellW, H: btnH}
 	second := sdl.Rect{X: grid.X + emoteTextCellW + gap, Y: grid.Y, W: emoteTextCellW, H: btnH}
 	draw := func() {
-		a.ctx.BeginDraw()
+		a.ctx.Frame.BeginDraw()
 		a.drawEmoteRow(grid, grid)
 	}
-	a.ctx.BeginFrame(0)
+	a.ctx.Frame.Begin(0)
 	draw()
 	return a, draw, first, second
 }
 
 func TestEmoteButtonActsOnPressNotSlowRelease(t *testing.T) {
 	a, draw, first, second := stageEmotePressApp(t)
-	a.ctx.BeginFrame(0)
+	a.ctx.Frame.Begin(0)
 	pressAt(a.ctx, second.X+second.W/2, second.Y+second.H/2)
 	draw()
 	if got := a.draftRef().EmoteIdx; got != 1 {
@@ -47,7 +47,7 @@ func TestEmoteButtonActsOnPressNotSlowRelease(t *testing.T) {
 	}
 
 	// Moving onto the first emote before a slow release must not change the press-time pick.
-	a.ctx.BeginFrame(0)
+	a.ctx.Frame.Begin(0)
 	releaseAt(a.ctx, first.X+first.W/2, first.Y+first.H/2)
 	draw()
 	if got := a.draftRef().EmoteIdx; got != 1 {
@@ -64,13 +64,13 @@ func TestEmoteFavStarWinsCellPress(t *testing.T) {
 		t.Fatal("the fixture did not enable the favourite star")
 	}
 	x, y := star.X+star.W/2, star.Y+star.H/2
-	a.ctx.BeginFrame(0)
+	a.ctx.Frame.Begin(0)
 	pressAt(a.ctx, x, y)
 	draw()
 	if got := a.draftRef().EmoteIdx; got != 0 {
 		t.Fatalf("pressing the star selected emote %d", got)
 	}
-	a.ctx.BeginFrame(0)
+	a.ctx.Frame.Begin(0)
 	releaseAt(a.ctx, x, y)
 	draw()
 	if got := a.draftRef().EmoteIdx; got != 0 {

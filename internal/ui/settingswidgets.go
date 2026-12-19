@@ -21,17 +21,17 @@ const volumeWheelStep = 2
 func (a *App) volumeRow(y int32, id uikit.WidgetID, name string, value int) int {
 	c := a.ctx
 	pad := a.formX
-	c.CollectRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
-	c.Label(pad, y+4, name+":", uikit.ColText)
+	c.Widgets.CollectRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
+	c.Text.Label(pad, y+4, name+":", uikit.ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}
-	value = int(c.Slider(id, track, int32(value), 100))
+	value = int(c.Widgets.Slider(id, track, int32(value), 100))
 	// The label+track band owns the wheel so a hover-scroll tunes the value instead of paging the settings list.
 	row := sdl.Rect{X: pad, Y: y, W: track.X + track.W - pad, H: 26}
-	if ticks := c.WheelIn(row); ticks != 0 {
+	if ticks := c.Input.WheelIn(row); ticks != 0 {
 		value += int(ticks) * volumeWheelStep
 		value = hvalue.Clamp(value, 0, 100)
 	}
-	c.Label(track.X+track.W+12, y+4, fmt.Sprintf("%3d%%", value), uikit.ColAccent)
+	c.Text.Label(track.X+track.W+12, y+4, fmt.Sprintf("%3d%%", value), uikit.ColAccent)
 	return value
 }
 
@@ -39,17 +39,17 @@ func (a *App) volumeRow(y int32, id uikit.WidgetID, name string, value int) int 
 func (a *App) numberRow(id uikit.WidgetID, y int32, label string, value, step, min, max int, tip ...string) int {
 	c := a.ctx
 	pad := a.formX
-	c.CollectRow(label, y) // gather-search: number rows are findable like sliders/checkboxes (#52)
-	c.Label(pad, y+4, label+":", uikit.ColText)
-	if c.Button(id.With("-"), sdl.Rect{X: pad + 130, Y: y, W: 24, H: 24}, "-") && value-step >= min {
+	c.Widgets.CollectRow(label, y) // gather-search: number rows are findable like sliders/checkboxes (#52)
+	c.Text.Label(pad, y+4, label+":", uikit.ColText)
+	if c.Widgets.Button(id.With("-"), sdl.Rect{X: pad + 130, Y: y, W: 24, H: 24}, "-") && value-step >= min {
 		value -= step
 	}
-	c.Label(pad+162, y+4, fmt.Sprintf("%5d", value), uikit.ColAccent)
-	if c.Button(id.With("+"), sdl.Rect{X: pad + 224, Y: y, W: 24, H: 24}, "+") && value+step <= max {
+	c.Text.Label(pad+162, y+4, fmt.Sprintf("%5d", value), uikit.ColAccent)
+	if c.Widgets.Button(id.With("+"), sdl.Rect{X: pad + 224, Y: y, W: 24, H: 24}, "+") && value+step <= max {
 		value += step
 	}
 	row := sdl.Rect{X: pad, Y: y, W: 252, H: 26}
-	if ticks := c.WheelIn(row); ticks != 0 {
+	if ticks := c.Input.WheelIn(row); ticks != 0 {
 		next := value + int(ticks)*step
 		if next >= min && next <= max {
 			value = next
@@ -62,7 +62,7 @@ func (a *App) numberRow(id uikit.WidgetID, y int32, label string, value, step, m
 // settingTip shows a value row's tooltip when one was passed.
 func settingTip(c *uikit.Ctx, row sdl.Rect, tip []string) {
 	if len(tip) > 0 && tip[0] != "" {
-		c.Tooltip(row, tip[0])
+		c.Tips.Tooltip(row, tip[0])
 	}
 }
 
@@ -70,13 +70,13 @@ func settingTip(c *uikit.Ctx, row sdl.Rect, tip []string) {
 func (a *App) sliderRow(y int32, id uikit.WidgetID, label string, value, step, min, max int, tip ...string) int {
 	c := a.ctx
 	pad := a.formX
-	c.CollectRow(label, y) // gather-search: slider rows are findable like checkboxes
-	c.Label(pad, y+4, label+":", uikit.ColText)
+	c.Widgets.CollectRow(label, y) // gather-search: slider rows are findable like checkboxes
+	c.Text.Label(pad, y+4, label+":", uikit.ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 90, H: 16}
 	if span := max - min; span > 0 {
-		value = min + int(c.Slider(id, track, int32(value-min), int32(span)))
+		value = min + int(c.Widgets.Slider(id, track, int32(value-min), int32(span)))
 	}
-	if ticks := c.WheelIn(sdl.Rect{X: pad, Y: y, W: 252, H: 26}); ticks != 0 {
+	if ticks := c.Input.WheelIn(sdl.Rect{X: pad, Y: y, W: 252, H: 26}); ticks != 0 {
 		value += int(ticks) * step
 	}
 	value = hvalue.Clamp(value, min, max)
@@ -86,7 +86,7 @@ func (a *App) sliderRow(y int32, id uikit.WidgetID, label string, value, step, m
 			value = max
 		}
 	}
-	c.Label(track.X+track.W+8, y+4, fmt.Sprintf("%d", value), uikit.ColAccent)
+	c.Text.Label(track.X+track.W+8, y+4, fmt.Sprintf("%d", value), uikit.ColAccent)
 	settingTip(c, sdl.Rect{X: pad, Y: y, W: 252, H: 26}, tip) // #19: optional "what's this" hover explanation
 	return value
 }
@@ -110,7 +110,7 @@ func (a *App) drawManualUIScale(y int32) int32 {
 	switch {
 	// The mouseDown guard is load-bearing: the capture ends only on a frame that starts with the button up, so on the
 	// release frame the slider still holds it; without the guard uiScalePending is clobbered with the un-applied base.
-	case c.HasCapture(uiScaleSliderID) && c.MouseDown():
+	case c.Input.HasCapture(uiScaleSliderID) && c.Input.MouseDown():
 		// Dragging: remember the value but do not rescale yet (that would be a feedback loop).
 		a.uiScaleDragging = true
 		a.uiScalePending = next
@@ -128,11 +128,11 @@ func (a *App) drawManualUIScale(y int32) int32 {
 	cx := pad + 130
 	for _, p := range []int{100, 125, 150, 175, 200} {
 		r := sdl.Rect{X: cx, Y: y, W: 46, H: btnH}
-		if c.Button(uikit.ID("App.drawManualUIScale/#134"), r, fmt.Sprintf("%d%%", p)) {
+		if c.Widgets.Button(uikit.ID("App.drawManualUIScale/#134"), r, fmt.Sprintf("%d%%", p)) {
 			a.applyManualUIScale(p)
 		}
 		if a.uiScalePct == p {
-			c.Border(r, uikit.ColAccent) // mark the active preset
+			c.Draw.Border(r, uikit.ColAccent) // mark the active preset
 		}
 		cx += 52
 	}
@@ -146,7 +146,7 @@ func (a *App) applyManualUIScale(pct int) {
 		return
 	}
 	a.uiScalePct = pct
-	a.ctx.SetUIScale(a.UIScale())
+	a.ctx.Scale.SetUI(a.UIScale())
 	a.d.Prefs.SetUIScale(pct)
 }
 
@@ -167,16 +167,16 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 		}
 	}
 
-	c.Label(pad, y+4, "Stage size:", uikit.ColText)
+	c.Text.Label(pad, y+4, "Stage size:", uikit.ColText)
 	x := pad + 130
 	chip := func(label string, px int) {
-		bw := c.TextWidth(label) + 16
+		bw := c.Text.Width(label) + 16
 		r := sdl.Rect{X: x, Y: y, W: bw, H: btnH}
-		if c.Button(uikit.ID("App.drawViewportSizeRow").With(label), r, label) {
+		if c.Widgets.Button(uikit.ID("App.drawViewportSizeRow").With(label), r, label) {
 			set(px)
 		}
 		if cur == px {
-			c.Border(r, uikit.ColAccent) // the active size
+			c.Draw.Border(r, uikit.ColAccent) // the active size
 		}
 		x += bw + 5
 	}
@@ -190,8 +190,8 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 	maxM := config.MaxViewportExactPx / config.ViewportArtW
 	curM := cur / config.ViewportArtW
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 160, H: 16}
-	newM := int(c.Slider(uikit.ID("vpexact"), track, int32(curM), int32(maxM)))
-	if ticks := c.WheelIn(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}); ticks != 0 {
+	newM := int(c.Widgets.Slider(uikit.ID("vpexact"), track, int32(curM), int32(maxM)))
+	if ticks := c.Input.WheelIn(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}); ticks != 0 {
 		newM = curM + int(ticks)
 	}
 	newM = hvalue.Clamp(newM, 0, maxM)
@@ -201,7 +201,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 
 	// Exact-px entry, committed on Enter; Atoi ignores junk on submit.
 	box := sdl.Rect{X: track.X + track.W + 14, Y: y, W: 64, H: fieldH}
-	next, submitted := c.TextField(uikit.ID("vpexactpx"), box, a.vpExactBuf, "px")
+	next, submitted := c.Fields.TextField(uikit.ID("vpexactpx"), box, a.vpExactBuf, "px")
 	a.vpExactBuf = next
 	if submitted {
 		if v, err := strconv.Atoi(strings.TrimSpace(a.vpExactBuf)); err == nil {
@@ -211,17 +211,17 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 
 	rx := box.X + box.W + 12
 	if cur == 0 {
-		c.LabelClipped(rx, y+4, a.formX+a.formW-rx, "Fit window (sized by the View % knob / edge drag)", uikit.ColTextDim)
+		c.Text.LabelClipped(rx, y+4, a.formX+a.formW-rx, "Fit window (sized by the View % knob / edge drag)", uikit.ColTextDim)
 	} else {
 		hh := cur * config.ViewportArtH / config.ViewportArtW
 		if cur%config.ViewportArtW == 0 {
-			c.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  %d× — sharp", cur, hh, cur/config.ViewportArtW), uikit.ColAccent)
+			c.Text.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  %d× — sharp", cur, hh, cur/config.ViewportArtW), uikit.ColAccent)
 		} else {
-			c.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  off-grid — may blur", cur, hh), uikit.ColTierYellow)
+			c.Text.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  off-grid — may blur", cur, hh), uikit.ColTierYellow)
 		}
 	}
 	y += 28
-	c.LabelClipped(pad, y, a.formW, "Integer multiples of 256×192 stay sharp; for pixel-perfect scaling also turn Smooth texture scaling off.", uikit.ColTextDim)
+	c.Text.LabelClipped(pad, y, a.formW, "Integer multiples of 256×192 stay sharp; for pixel-perfect scaling also turn Smooth texture scaling off.", uikit.ColTextDim)
 	return y + 20
 }
 
@@ -231,12 +231,12 @@ func (a *App) delayRow(y int32, ms int, label string, id uikit.WidgetID, maxMs i
 	c := a.ctx
 	pad := a.formX
 	const minMs, stepMs = 500, 500 // half-second dwell grid
-	c.Label(pad, y+4, label, uikit.ColText)
+	c.Text.Label(pad, y+4, label, uikit.ColText)
 	track := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
 	if span := maxMs - minMs; span > 0 {
-		ms = minMs + int(c.Slider(id, track, int32(ms-minMs), int32(span)))
+		ms = minMs + int(c.Widgets.Slider(id, track, int32(ms-minMs), int32(span)))
 	}
-	if ticks := c.WheelIn(sdl.Rect{X: pad, Y: y, W: 300, H: 26}); ticks != 0 {
+	if ticks := c.Input.WheelIn(sdl.Rect{X: pad, Y: y, W: 300, H: 26}); ticks != 0 {
 		ms += int(ticks) * stepMs
 	}
 	ms = hvalue.Clamp(ms, minMs, maxMs)
@@ -244,7 +244,7 @@ func (a *App) delayRow(y int32, ms int, label string, id uikit.WidgetID, maxMs i
 	if ms > maxMs {
 		ms = maxMs
 	}
-	c.Label(track.X+track.W+8, y+4, fmt.Sprintf("%.1f s", float64(ms)/1000), uikit.ColAccent)
+	c.Text.Label(track.X+track.W+8, y+4, fmt.Sprintf("%.1f s", float64(ms)/1000), uikit.ColAccent)
 	return ms
 }
 
@@ -263,7 +263,7 @@ func (a *App) emoteNameDelayRow(y int32, ms int) int {
 // and the value is not snapped, because every pixel in range must be reachable.
 func (a *App) emoteGridGapRow(y int32, gap int) int {
 	pad := a.formX
-	a.ctx.Label(pad, y+4, "Emote icon spacing:", uikit.ColText)
+	a.ctx.Text.Label(pad, y+4, "Emote icon spacing:", uikit.ColText)
 	return a.pixelSlider(uikit.ID("emotegridgap"), pad+170, y, gap, config.MaxEmoteGridGapPx)
 }
 
@@ -271,12 +271,12 @@ func (a *App) emoteGridGapRow(y int32, gap int) int {
 func (a *App) pixelSlider(id uikit.WidgetID, x, y int32, now, most int) int {
 	c := a.ctx
 	track := sdl.Rect{X: x, Y: y + 5, W: 120, H: 16}
-	now = int(c.Slider(id, track, int32(now), int32(most)))
-	if ticks := c.WheelIn(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}); ticks != 0 {
+	now = int(c.Widgets.Slider(id, track, int32(now), int32(most)))
+	if ticks := c.Input.WheelIn(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}); ticks != 0 {
 		now += int(ticks)
 	}
 	now = hvalue.Clamp(now, 0, most)
-	c.Label(track.X+track.W+8, y+4, strconv.Itoa(now)+" px", uikit.ColAccent)
+	c.Text.Label(track.X+track.W+8, y+4, strconv.Itoa(now)+" px", uikit.ColAccent)
 	return now
 }
 
@@ -287,7 +287,7 @@ func (a *App) browseForFolder() bool {
 	}
 	settings.browseBusy = true
 	a.d.Desktop.PickFolders(sdl.DialogOptions{
-		Window:   a.ctx.Window(),
+		Window:   a.ctx.Window.Handle(),
 		Title:    "Pick the folder that CONTAINS themes/<name>",
 		Location: settings.themeDir,
 	}, func(paths []string, err error) {

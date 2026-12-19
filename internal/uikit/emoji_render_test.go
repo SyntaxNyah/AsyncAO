@@ -59,7 +59,7 @@ func TestRasterizeFallbackBuildsSpans(t *testing.T) {
 	r2.Destroy()
 }
 
-// TestEmojiRasterCacheGate pins LabelEmoji's routing + cache (the showname / IC-log
+// TestEmojiRasterCacheGate pins Text.LabelEmoji's routing + cache (the showname / IC-log
 // colour-emoji fix): a plain label never needs the fallback, an emoji label builds
 // a raster and CACHES it (a second call returns the same pointer, not a rebuild), a
 // nil emoji face degrades to nil (the single-font tofu path), and purge frees the
@@ -78,7 +78,7 @@ func TestEmojiRasterCacheGate(t *testing.T) {
 	}
 	defer emojiFace.Close()
 
-	c := &Ctx{Ren: ren}
+	c := NewBareCtx(ren, nil)
 	col := sdl.Color{R: 240, G: 240, B: 240, A: 255}
 
 	// The gate: a plain showname stays on the fast path; one with emoji does not.
@@ -91,14 +91,14 @@ func TestEmojiRasterCacheGate(t *testing.T) {
 	}
 
 	// Emoji label builds a raster and caches it (same pointer on the second call).
-	m1 := c.emojiRaster(name, col, textFont, emojiFace, false)
+	m1 := c.Text.emojiRaster(name, col, textFont, emojiFace, false)
 	if m1 == nil {
 		t.Fatal("emojiRaster returned nil for emoji text with a face")
 	}
-	if m2 := c.emojiRaster(name, col, textFont, emojiFace, false); m1 != m2 {
+	if m2 := c.Text.emojiRaster(name, col, textFont, emojiFace, false); m1 != m2 {
 		t.Error("emojiRaster did not cache: the second call rebuilt the raster")
 	}
-	if n := len(c.emojiCache); n != 1 {
+	if n := len(c.Text.emojiCache); n != 1 {
 		t.Errorf("emojiCache size = %d, want 1", n)
 	}
 
@@ -106,13 +106,13 @@ func TestEmojiRasterCacheGate(t *testing.T) {
 	// the primary): a CACHE-MISS nil-face call degrades to nil (single-font tofu). A
 	// fresh string, since the face isn't in the cache key — a hit would return the
 	// already-built raster, which is fine but not what this asserts.
-	if m := c.emojiRaster("Fresh 😀", col, textFont, nil, false); m != nil {
+	if m := c.Text.emojiRaster("Fresh 😀", col, textFont, nil, false); m != nil {
 		t.Error("emojiRaster with a nil face (cache miss, no script fallback) must degrade to nil")
 	}
 
 	// Purge frees the textures and empties the cache.
-	c.purgeEmojiCache()
-	if n := len(c.emojiCache); n != 0 {
+	c.Text.purgeEmojiCache()
+	if n := len(c.Text.emojiCache); n != 0 {
 		t.Errorf("after purgeEmojiCache, size = %d, want 0", n)
 	}
 }

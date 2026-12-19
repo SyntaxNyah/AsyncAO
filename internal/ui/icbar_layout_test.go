@@ -354,7 +354,7 @@ func TestICBarAdditiveSacrifice(t *testing.T) {
 // TestMsgCounterInsideField pins the counter move: drawMsgCounter now places the count
 // INSIDE the input box's right edge (never right of it), so its drawn x-range stays within
 // the field bounds — mirroring the muted-chip idiom. The placement is pure arithmetic
-// (TextWidth is 0 in headless tests, so the count is a tight glyph-less box, but the inset
+// (Text.Width is 0 in headless tests, so the count is a tight glyph-less box, but the inset
 // math is what we pin). When muted, the count yields LEFT of the chip band.
 func TestMsgCounterInsideField(t *testing.T) {
 	// Reproduce drawMsgCounter's placement math for a representative field and count width.
@@ -373,7 +373,7 @@ func TestMsgCounterInsideField(t *testing.T) {
 		}
 	}
 	// Muted: the count must stack LEFT of the chip band, never overlapping it.
-	chipBandW := int32(80) // stand-in for TextWidth("🔇 muted")+12; the metric is > 0 in the app
+	chipBandW := int32(80) // stand-in for Text.Width("🔇 muted")+12; the metric is > 0 in the app
 	mutedRightEdge := field.X + field.W - chipBandW - 2 - msgCounterChipGap
 	if mutedRightEdge >= field.X+field.W-msgCounterPad {
 		t.Error("muted count right edge must sit LEFT of the plain-count edge (yield to the chip)")

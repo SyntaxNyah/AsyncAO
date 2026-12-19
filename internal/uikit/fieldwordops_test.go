@@ -1,6 +1,6 @@
 package uikit
 
-// Gates for the shared text-field machinery this batch changed (ui.go): the
+// Gates for the shared text-field machinery this batch changed (fields_text.go): the
 // word-granular edits, the STICKY view that stopped sliding text out from under a
 // drag-selection, and the right-gutter reservation that stops typed text running
 // under the IC character counter.
@@ -120,23 +120,23 @@ func TestScrollKeepMovesTheMinimumWhenTheCaretLeaves(t *testing.T) {
 // would allocate on the draw path, and a reservation declared for a field that then
 // does not draw must not mis-size an unrelated one.
 func TestReserveFieldTailIsOneSlotAndSelfClearing(t *testing.T) {
-	c := &Ctx{}
-	c.ReserveFieldTail(testFieldID, 48)
-	if got := c.takeFieldTail(ID("areasearch")); got != 0 {
+	c := NewBareCtx(nil, nil)
+	c.Fields.ReserveTail(testFieldID, 48)
+	if got := c.Fields.takeFieldTail(ID("areasearch")); got != 0 {
 		t.Errorf("another field consumed %d px of the IC input's reservation", got)
 	}
-	if got := c.takeFieldTail(testFieldID); got != 48 {
+	if got := c.Fields.takeFieldTail(testFieldID); got != 48 {
 		t.Errorf("the declared field got %d px, want 48", got)
 	}
-	if got := c.takeFieldTail(testFieldID); got != 0 {
+	if got := c.Fields.takeFieldTail(testFieldID); got != 0 {
 		t.Errorf("the reservation was consumed twice (%d px the second time)", got)
 	}
 	// Degenerate declarations are no-ops, so a caller whose overlay is hidden
 	// simply skips the call.
-	c.ReserveFieldTail(NoWidget, 20)
-	c.ReserveFieldTail(testFieldID, 0)
-	c.ReserveFieldTail(testFieldID, -5)
-	if got := c.takeFieldTail(testFieldID); got != 0 {
+	c.Fields.ReserveTail(NoWidget, 20)
+	c.Fields.ReserveTail(testFieldID, 0)
+	c.Fields.ReserveTail(testFieldID, -5)
+	if got := c.Fields.takeFieldTail(testFieldID); got != 0 {
 		t.Errorf("a degenerate reservation stuck (%d px)", got)
 	}
 }

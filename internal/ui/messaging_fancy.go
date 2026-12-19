@@ -85,20 +85,20 @@ func (a *App) drawMsgCharIcon(char, displayName string, cell sdl.Rect) {
 	if char != "" {
 		base := a.activeState().urls.CharIcon(char)
 		if page, ok := a.d.Store.Get(base); ok && len(page.Frames) > 0 {
-			c.DrawTexture(page.Frames[0], cell)
-			c.Border(cell, uikit.ColPanelHi)
+			c.Draw.Texture(page.Frames[0], cell)
+			c.Draw.Border(cell, uikit.ColPanelHi)
 			return
 		}
 		a.demandMsgIcon(base)
 	}
 	// Fallback: a coloured disc with the display initial (offline / spectator).
 	col := nameColor(displayName, msgNameSat, 0.55)
-	c.Fill(cell, col)
+	c.Draw.Fill(cell, col)
 	initial := strings.ToUpper(displayName)
 	if initial != "" {
-		c.LabelClipped(cell.X+5, cell.Y+2, cell.W-6, initial[:1], uikit.ColText)
+		c.Text.LabelClipped(cell.X+5, cell.Y+2, cell.W-6, initial[:1], uikit.ColText)
 	}
-	c.Border(cell, uikit.ColPanelHi)
+	c.Draw.Border(cell, uikit.ColPanelHi)
 }
 
 // groupChipColor is a group's stable accent (hash of its id) for the list chip and header.
@@ -121,11 +121,11 @@ func msgStamp(at time.Time) string {
 func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, string, bool, string, time.Time)) {
 	c := a.ctx
 	if n == 0 {
-		c.LabelClipped(box.X+6, box.Y+6, box.W-12, "No messages yet — say hi below.", uikit.ColTextDim)
+		c.Text.LabelClipped(box.X+6, box.Y+6, box.W-12, "No messages yet — say hi below.", uikit.ColTextDim)
 		return
 	}
-	clipPrev := c.PushClip(box)
-	defer c.PopClip(clipPrev)
+	clipPrev := c.Draw.PushClip(box)
+	defer c.Draw.PopClip(clipPrev)
 	wrapW := box.W - msgBubbleIconPx - 40
 	if wrapW < 60 {
 		wrapW = 60
@@ -133,7 +133,7 @@ func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, s
 	y := box.Y + box.H - 6
 	for i := n - 1; i >= 0 && y > box.Y; i-- {
 		from, text, mine, char, at := lineAt(i)
-		lines := c.WrapText(text, wrapW, msgBubbleMaxLines)
+		lines := c.Text.Wrap(text, wrapW, msgBubbleMaxLines)
 		if len(lines) == 0 {
 			lines = []string{""}
 		}
@@ -141,11 +141,11 @@ func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, s
 		y -= bubbleH + 6
 		bw := int32(0)
 		for _, ln := range lines {
-			if w := c.TextWidth(ln); w > bw {
+			if w := c.Text.Width(ln); w > bw {
 				bw = w
 			}
 		}
-		if nw := c.TextWidth(from) + 44; nw > bw { // name row + stamp never overflow the bubble
+		if nw := c.Text.Width(from) + 44; nw > bw { // name row + stamp never overflow the bubble
 			bw = nw
 		}
 		bw += 16
@@ -159,18 +159,18 @@ func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, s
 			fill = sdl.Color{R: uikit.ColPanelHi.R, G: uikit.ColPanelHi.G, B: uikit.ColPanelHi.B, A: 200}
 			a.drawMsgCharIcon(char, from, sdl.Rect{X: box.X + 4, Y: y, W: msgBubbleIconPx, H: msgBubbleIconPx})
 		}
-		c.Fill(bubble, fill)
+		c.Draw.Fill(bubble, fill)
 		nameCol := uikit.ColAccent
 		if !mine {
 			nameCol = nameColor(from, msgNameSat, msgNameVal)
 		}
-		a.ctx.LabelName(bubble.X+6, bubble.Y+2, bubble.W-46, from, nameCol) // CJK-safe name
+		a.ctx.Text.LabelName(bubble.X+6, bubble.Y+2, bubble.W-46, from, nameCol) // CJK-safe name
 		if st := msgStamp(at); st != "" {
-			c.Label(bubble.X+bubble.W-c.TextWidth(st)-6, bubble.Y+2, st, uikit.ColTextDim)
+			c.Text.Label(bubble.X+bubble.W-c.Text.Width(st)-6, bubble.Y+2, st, uikit.ColTextDim)
 		}
 		ty := bubble.Y + 18
 		for _, ln := range lines {
-			a.ctx.LabelName(bubble.X+6, ty, bubble.W-12, ln, uikit.ColText) // CJK-safe message body
+			a.ctx.Text.LabelName(bubble.X+6, ty, bubble.W-12, ln, uikit.ColText) // CJK-safe message body
 			ty += msgBubbleLineH
 		}
 	}

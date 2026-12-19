@@ -31,14 +31,14 @@ type fontPickRow struct {
 	// shared marks the font as the base face, which buildSet aliases across
 	// every 100%-scale set with no custom chrome font, so setIndexOf is ambiguous for it.
 	shared bool
-	// covered is CoversFace(font, text); false means this row draws through the per-glyph raster, not the fast path.
+	// covered is Fonts.CoversFace(font, text); false means this row draws through the per-glyph raster, not the fast path.
 	covered bool
 
 	color    sdl.Color
 	colorSrc string // which branch of the real colour pipeline produced color
 }
 
-// icFontPickRows runs elemFontFor and CoversFace, as drawICLogList's row loop does, on the latest IC log entries.
+// icFontPickRows runs elemFontFor and Fonts.CoversFace, as drawICLogList's row loop does, on the latest IC log entries.
 // It does not reproduce icWrapped's word-wrap: a wrapped message is inspected as the single unwrapped string.
 func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	out = out[:0]
@@ -62,7 +62,7 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 			text = e.Stamp + "  " + text
 		}
 		font := a.elemFontFor(uikit.ElemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
-		covered := c.CoversFace(font, text)                        // SAME gate logRowSplit/LabelEmoji read
+		covered := c.Fonts.CoversFace(font, text)                  // SAME gate logRowSplit/Text.LabelEmoji read
 
 		col, src := icInk, "theme ink / default"
 		if e.Color > 0 {
@@ -88,7 +88,7 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 
 // fontSetLabel names the fontSet the kit resolves font to; it makes no pick of its own.
 func fontSetLabel(c *uikit.Ctx, font *ttf.Font) (name string, slot, slotOf int, shared bool) {
-	kind, elem, slot, slotOf, shared := c.FontSetOf(font)
+	kind, elem, slot, slotOf, shared := c.Fonts.SetOf(font)
 	switch kind {
 	case uikit.FontSetNone:
 		name = "(none - chrome/headless)"

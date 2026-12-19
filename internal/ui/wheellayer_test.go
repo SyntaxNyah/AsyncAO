@@ -17,24 +17,24 @@ func TestUpdateModalLayerLifetime(t *testing.T) {
 	a.updateRel = &update.Release{Version: "9.9.9"}
 	a.updateShow = true
 	pointAt(c, 1, 1)
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.handleUpdateInput(w, h)
-	if !c.ModalOpen() {
+	if !c.Layers.ModalOpen() {
 		t.Fatal("the open update modal must publish its layer before the screen")
 	}
-	if c.Hovering(sdl.Rect{W: w, H: h}) {
+	if c.Input.Hovering(sdl.Rect{W: w, H: h}) {
 		t.Fatal("the base layer must not hover beneath the update modal")
 	}
 
 	a.updateShow = false
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	a.handleUpdateInput(w, h)
-	c.BeginDraw()
-	if c.ModalOpen() {
+	c.Frame.BeginDraw()
+	if c.Layers.ModalOpen() {
 		t.Fatal("the closed update modal left its layer behind")
 	}
-	c.BeginDraw()
-	if c.ModalOpen() {
+	c.Frame.BeginDraw()
+	if c.Layers.ModalOpen() {
 		t.Fatal("the update modal's layer must stay closed")
 	}
 }
@@ -48,19 +48,19 @@ func TestHkSheetLayerBlocksOnlyItsRect(t *testing.T) {
 	a.showHotkeys = true
 	r := a.hkSheetRect(w, h)
 	draw := func() { a.drawHotkeyCheatSheet(w, h) }
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	draw()
-	a.ctx.FinishFrame()
+	a.ctx.Frame.Finish()
 	pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
-	if a.ctx.Hovering(r) {
+	if a.ctx.Input.Hovering(r) {
 		t.Fatal("the base screen saw the pointer beneath the open sheet")
 	}
 
 	outside := sdl.Rect{X: r.X - 10, Y: r.Y - 10, W: 20, H: 20}
 	pointAt(a.ctx, outside.X, outside.Y)
 	a.hkWin.dragging = true
-	if !a.ctx.Hovering(outside) {
+	if !a.ctx.Input.Hovering(outside) {
 		t.Fatal("the sheet's rectangle blocked the screen outside its rect during a drag")
 	}
 	a.hkWin.dragging = false
@@ -70,7 +70,7 @@ func TestHkSheetLayerBlocksOnlyItsRect(t *testing.T) {
 		t.Fatal("Escape did not close the sheet")
 	}
 	pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
-	if !a.ctx.Hovering(r) {
+	if !a.ctx.Input.Hovering(r) {
 		t.Fatal("the closed sheet's layer still blocks its old rect")
 	}
 }

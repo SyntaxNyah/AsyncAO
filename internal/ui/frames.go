@@ -193,15 +193,15 @@ func (a *App) requestUIClocks(ask func(platform.FrameReason, bool, time.Time), n
 	pickAt, hasPick := time.Time{}, false
 	if a.ctx != nil {
 		var due time.Duration
-		if due, hasCaret = a.ctx.NextCaretFlip(); hasCaret {
+		if due, hasCaret = a.ctx.Focus.NextCaretFlip(); hasCaret {
 			caretAt = now.Add(due)
 		}
-		if on, isFocused := a.ctx.CaretVisible(); isFocused && on != a.drawnCaretOn {
+		if on, isFocused := a.ctx.Focus.CaretVisible(); isFocused && on != a.drawnCaretOn {
 			caretAt, hasCaret = now, true
 		}
-		due, hasHover = a.ctx.NextHoverDue()
+		due, hasHover = a.ctx.Tips.NextHoverDue()
 		hoverAt = now.Add(due)
-		if due, hasPick = a.ctx.NextPickDue(); hasPick {
+		if due, hasPick = a.ctx.Dropdowns.NextPickDue(); hasPick {
 			pickAt = now.Add(due)
 		}
 	}

@@ -30,7 +30,7 @@ const (
 	setTagFieldW  int32 = 120 // what the field for a new entry needs, else it goes to the next line
 	setTextMin          = 2   // lines of a long text
 	setTextMax          = 8
-	setTextLead   int32 = 4 // what TextArea adds to a line of the font
+	setTextLead   int32 = 4 // what Fields.TextArea adds to a line of the font
 	setTextInset  int32 = 6
 	setColorCell  int32 = 24
 	setHues             = 12
@@ -73,7 +73,7 @@ func (a *App) settingLowH(item settingItem, w int32) int32 {
 		_, _, h := a.settingTags(listEntries(value), w)
 		return h
 	case item.s.Type == courtroom.SettingLongText && !item.s.Secret:
-		lines := len(a.ctx.LayoutTextArea(value, w-2*setTextInset-uikit.ScrollBarW))
+		lines := len(a.ctx.Fields.LayoutTextArea(value, w-2*setTextInset-uikit.ScrollBarW))
 		return int32(min(max(lines, setTextMin), setTextMax))*(a.wardLineH()+setTextLead) + 2*setTextInset
 	}
 	return wardFieldH
@@ -130,12 +130,12 @@ func (a *App) drawSettingSwitch(item settingItem, isOn bool, r sdl.Rect) {
 	if isOn {
 		x, fill, edge, ink, value = r.X+r.W-setKnobInset-knob, a.ward.accent, a.ward.accent, wcAccentInk, courtroom.SettingNo
 	}
-	if c.Hovering(r) {
+	if c.Input.Hovering(r) {
 		fill = mixColor(fill, wcText, wardHoverMix)
 	}
-	c.RoundRect(r, r.H/2, 1, fill, edge)
-	c.FillRound(sdl.Rect{X: x, Y: r.Y + setKnobInset, W: knob, H: knob}, knob/2, ink)
-	if c.Pressable(uikit.ID("App.drawSettingSwitch/r"), r, uikit.PressOpts{}).Clicked {
+	c.Draw.RoundRect(r, r.H/2, 1, fill, edge)
+	c.Draw.FillRound(sdl.Rect{X: x, Y: r.Y + setKnobInset, W: knob, H: knob}, knob/2, ink)
+	if c.Input.Pressable(uikit.ID("App.drawSettingSwitch/r"), r, uikit.PressOpts{}).Clicked {
 		a.sendSetting(item, value)
 	}
 }
@@ -189,17 +189,17 @@ func (a *App) wardPillsW(labels []string) int32 {
 func (a *App) wardDropdown(id uikit.WidgetID, r sdl.Rect, options []string, current int) (int, bool) {
 	c := a.ctx
 	fill, edge := wcInset, uikit.ColLineHi
-	if c.OpenDropdown() == id {
+	if c.Dropdowns.Open() == id {
 		edge = a.ward.accent
-	} else if c.Hovering(r) {
+	} else if c.Input.Hovering(r) {
 		fill = wcHover
 	}
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, edge)
+	c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, fill, edge)
 	mark := sdl.Rect{X: r.X + r.W - wardCheckIcon - setGap, Y: r.Y + (r.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}
-	c.Icon(uikit.IconChevron, mark, wcDim)
-	c.SetBareBox(true)
-	next, changed := c.Dropdown(id, r, options, current)
-	c.SetBareBox(false)
+	c.Draw.Icon(uikit.IconChevron, mark, wcDim)
+	c.Draw.SetBareBox(true)
+	next, changed := c.Dropdowns.Show(id, r, options, current)
+	c.Draw.SetBareBox(false)
 	return next, changed
 }
 
@@ -211,9 +211,9 @@ func (a *App) drawSettingNumber(item settingItem, value string, r sdl.Rect) {
 // wardNumber is a field with - and + around it; s has the type and the limits.
 func (a *App) wardNumber(id uikit.WidgetID, r sdl.Rect, value, hint string, edge sdl.Color, s *courtroom.Setting) (next string, enter bool) {
 	c := a.ctx
-	c.RoundRect(r, a.wardRad(wardRadPanel), 1, wcInset, edge)
+	c.Draw.RoundRect(r, a.wardRad(wardRadPanel), 1, wcInset, edge)
 	field := sdl.Rect{X: r.X + setStepW + 2*wardOutline, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*setStepW - 4*wardOutline, H: fieldH}
-	next, enter = c.TextFieldBare(id, field, value, hint)
+	next, enter = c.Fields.TextFieldBare(id, field, value, hint)
 	less := sdl.Rect{X: r.X + wardOutline, Y: r.Y + (r.H-wardSegH)/2, W: setStepW, H: wardSegH}
 	more := less
 	more.X = r.X + r.W - wardOutline - setStepW
@@ -229,7 +229,7 @@ func (a *App) wardNumber(id uikit.WidgetID, r sdl.Rect, value, hint string, edge
 		if a.wardSegment(uikit.ID("App.wardNumber/wardSegment/"), b.at, "", false, stepped != value) {
 			next = stepped
 		}
-		c.Icon(b.icon, sdl.Rect{X: b.at.X + (b.at.W-wardCheckIcon)/2, Y: b.at.Y + (b.at.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, ink)
+		c.Draw.Icon(b.icon, sdl.Rect{X: b.at.X + (b.at.W-wardCheckIcon)/2, Y: b.at.Y + (b.at.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, ink)
 	}
 	return next, enter
 }
@@ -239,7 +239,7 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 	if _, typed := a.activeScreen().srvSettings.drafts[item.key()]; typed && settingProblem(item.s, value) != "" {
 		return wcDanger
 	}
-	if a.ctx.Focused() == setFieldID.With(item.key()) {
+	if a.ctx.Focus.ID() == setFieldID.With(item.key()) {
 		return a.ward.accent
 	}
 	return plain
@@ -248,8 +248,8 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 // settingBox is a rounded field of one line.
 func (a *App) settingBox(item settingItem, value, hint string, r sdl.Rect) (next string, enter bool) {
 	c, id := a.ctx, setFieldID.With(item.key())
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
-	return c.TextFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
+	c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
+	return c.Fields.TextFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
 }
 
 func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
@@ -265,11 +265,11 @@ func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
 // wardSecretField is wardField with stars for what is typed.
 func (a *App) wardSecretField(id uikit.WidgetID, r sdl.Rect, value, hint string) (string, bool) {
 	c, edge := a.ctx, uikit.ColLineHi
-	if c.Focused() == id {
+	if c.Focus.ID() == id {
 		edge = a.ward.accent
 	}
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
-	return c.PasswordFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
+	c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
+	return c.Fields.PasswordFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
 }
 
 // takeSettingInput keeps what was typed; Enter saves.
@@ -284,10 +284,10 @@ func (a *App) takeSettingInput(item settingItem, value, next string, enter bool)
 
 func (a *App) drawSettingLongText(item settingItem, value string, r sdl.Rect) {
 	c, id := a.ctx, setFieldID.With(item.key())
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
-	c.SetBareBox(true)
-	next := c.TextArea(id, sdl.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 4}, value, "Empty")
-	c.SetBareBox(false)
+	c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
+	c.Draw.SetBareBox(true)
+	next := c.Fields.TextArea(id, sdl.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 4}, value, "Empty")
+	c.Draw.SetBareBox(false)
 	a.takeSettingInput(item, value, next, false)
 }
 
@@ -295,7 +295,7 @@ func (a *App) drawSettingLongText(item settingItem, value string, r sdl.Rect) {
 func (a *App) settingTags(entries []string, w int32) (tags []sdl.Rect, field sdl.Rect, h int32) {
 	x, y, right := setTagGap, setTagGap, w-setTagGap
 	for _, entry := range entries {
-		tagW := min(a.ctx.TextWidth(entry)+3*setTagPad+setTagCross, right-setTagGap)
+		tagW := min(a.ctx.Text.Width(entry)+3*setTagPad+setTagCross, right-setTagGap)
 		if x > setTagGap && x+tagW > right {
 			x, y = setTagGap, y+setTagH+setTagGap
 		}
@@ -310,21 +310,21 @@ func (a *App) settingTags(entries []string, w int32) (tags []sdl.Rect, field sdl
 
 func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 	c, state, id := a.ctx, &a.activeScreen().srvSettings, setFieldID.With(item.key())
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
+	c.Draw.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	entries := listEntries(value)
 	tags, field, _ := a.settingTags(entries, r.W)
 	removed := -1
 	for i, tag := range tags {
 		tag.X, tag.Y = tag.X+r.X, tag.Y+r.Y
-		c.RoundRect(tag, a.wardRad(wardRadSeg), 1, wcHover, uikit.ColLineHi)
-		c.LabelClipped(tag.X+setTagPad, tag.Y+(tag.H-a.wardLineH())/2, tag.W-3*setTagPad-setTagCross+1, entries[i], wcText)
+		c.Draw.RoundRect(tag, a.wardRad(wardRadSeg), 1, wcHover, uikit.ColLineHi)
+		c.Text.LabelClipped(tag.X+setTagPad, tag.Y+(tag.H-a.wardLineH())/2, tag.W-3*setTagPad-setTagCross+1, entries[i], wcText)
 		cross := sdl.Rect{X: tag.X + tag.W - 2*setTagPad - setTagCross + setTagPad/2, Y: tag.Y, W: setTagCross + setTagPad + setTagPad/2, H: tag.H}
 		ink := wcDim
-		if c.Hovering(cross) {
+		if c.Input.Hovering(cross) {
 			ink = wcDangerSoft
 		}
-		c.Icon(uikit.IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
-		if c.Pressable(uikit.ID("App.drawSettingList/cross").At(i), cross, uikit.PressOpts{}).Clicked {
+		c.Draw.Icon(uikit.IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
+		if c.Input.Pressable(uikit.ID("App.drawSettingList/cross").At(i), cross, uikit.PressOpts{}).Clicked {
 			removed = i
 		}
 	}
@@ -334,14 +334,14 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 	}
 	field.X, field.Y = field.X+r.X, field.Y+r.Y+(field.H-fieldH)/2
 	field.H = fieldH
-	next, enter := c.TextFieldBare(id, field, adding, "Type and press Enter")
+	next, enter := c.Fields.TextFieldBare(id, field, adding, "Type and press Enter")
 	if next != adding {
 		state.adding, state.addingTo = next, item.key()
 	}
 	switch {
 	case removed >= 0:
 		a.typeSetting(item, strings.Join(slices.Delete(entries, removed, removed+1), settingListComma))
-	case next != "" && (enter || c.Focused() != id || strings.Contains(next, settingListComma)):
+	case next != "" && (enter || c.Focus.ID() != id || strings.Contains(next, settingListComma)):
 		a.addListEntry(item, value)
 	case enter:
 		a.saveSettingDrafts()
@@ -353,12 +353,12 @@ func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 	c, state, rgb := a.ctx, &a.activeScreen().srvSettings, colorValue(value)
 	box := sdl.Rect{X: r.X, Y: r.Y, W: setSwatchW, H: r.H}
 	edge := uikit.ColLineHi
-	if c.Hovering(box) || state.colorOpen == item.key() {
+	if c.Input.Hovering(box) || state.colorOpen == item.key() {
 		edge = a.ward.accent
 	}
-	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
-	c.FillRound(sdl.Rect{X: box.X + setKnobInset, Y: box.Y + setKnobInset, W: box.W - 2*setKnobInset, H: box.H - 2*setKnobInset}, a.wardRad(wardRadSeg), rgbColor(rgb))
-	if c.Pressable(uikit.ID("App.drawSettingColor/box"), box, uikit.PressOpts{}).Clicked {
+	c.Draw.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
+	c.Draw.FillRound(sdl.Rect{X: box.X + setKnobInset, Y: box.Y + setKnobInset, W: box.W - 2*setKnobInset, H: box.H - 2*setKnobInset}, a.wardRad(wardRadSeg), rgbColor(rgb))
+	if c.Input.Pressable(uikit.ID("App.drawSettingColor/box"), box, uikit.PressOpts{}).Clicked {
 		state.form.isDone = false
 		if state.colorOpen == item.key() {
 			state.colorOpen = ""
@@ -367,7 +367,7 @@ func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 		}
 	}
 	text := colorHex(rgb)
-	if c.Focused() == setFieldID.With(item.key()) && state.hexOf == item.key() {
+	if c.Focus.ID() == setFieldID.With(item.key()) && state.hexOf == item.key() {
 		text = state.hex
 	}
 	next, enter := a.settingBox(item, text, "", sdl.Rect{X: r.X + setSwatchW + setGap, Y: r.Y, W: setHexW, H: r.H})
@@ -400,12 +400,12 @@ func (a *App) drawSettingColors(item settingItem, rgb int, r sdl.Rect) {
 			cell := sdl.Rect{X: r.X + int32(hue)*(setColorCell+setTagGap), Y: r.Y + int32(shade)*setColorCell, W: setColorCell, H: setColorCell - 2*wardOutline}
 			col := settingShade(hue, shade)
 			edge := rgbColor(col)
-			if col == rgb || c.Hovering(cell) {
+			if col == rgb || c.Input.Hovering(cell) {
 				edge = wcText
 			}
-			c.RoundRect(cell, a.wardRad(wardRadSeg), 2, rgbColor(col), edge)
-			if c.Pressable(uikit.ID("App.drawSettingColors/cell").At(hue).At(shade), cell, uikit.PressOpts{}).Clicked {
-				c.Blur()
+			c.Draw.RoundRect(cell, a.wardRad(wardRadSeg), 2, rgbColor(col), edge)
+			if c.Input.Pressable(uikit.ID("App.drawSettingColors/cell").At(hue).At(shade), cell, uikit.PressOpts{}).Clicked {
+				c.Focus.Blur()
 				a.typeSetting(item, strconv.Itoa(col))
 			}
 		}

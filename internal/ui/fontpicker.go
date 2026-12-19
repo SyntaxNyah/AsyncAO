@@ -116,11 +116,11 @@ func (a *App) fontFamilyField(id uikit.WidgetID, r sdl.Rect, value, placeholder 
 	fp := &a.fontPick
 	a.ensureFontNames()
 	wasOpen := fp.open == id
-	next, _ := c.TextField(id, r, value, placeholder)
-	if wasOpen && c.PressIn(fp.listR) {
-		c.Focus(id)
+	next, _ := c.Fields.TextField(id, r, value, placeholder)
+	if wasOpen && c.Input.PressIn(fp.listR) {
+		c.Focus.Set(id)
 	}
-	if c.Focused() != id {
+	if c.Focus.ID() != id {
 		if wasOpen {
 			fp.open = uikit.NoWidget
 		}
@@ -134,25 +134,25 @@ func (a *App) fontFamilyField(id uikit.WidgetID, r sdl.Rect, value, placeholder 
 	if n == 0 {
 		fp.listR = sdl.Rect{}
 		if fp.loading {
-			c.Label(r.X, r.Y+r.H+fontPickTextInset/2, "Listing fonts…", uikit.ColTextDim)
+			c.Text.Label(r.X, r.Y+r.H+fontPickTextInset/2, "Listing fonts…", uikit.ColTextDim)
 			return next, fontPickRowH
 		}
 		return next, 0
 	}
 	list := sdl.Rect{X: r.X, Y: r.Y + r.H + 2, W: r.W, H: int32(n) * fontPickRowH}
-	c.Fill(list, uikit.ColPanel)
-	c.Border(list, uikit.ColAccent)
+	c.Draw.Fill(list, uikit.ColPanel)
+	c.Draw.Border(list, uikit.ColAccent)
 	for i := range n {
 		row := sdl.Rect{X: list.X + 1, Y: list.Y + int32(i)*fontPickRowH, W: list.W - 2, H: fontPickRowH}
 		name := fp.names[fp.match[i]]
-		p := c.Pressable(id.With("pick").At(i), row, uikit.PressOpts{})
+		p := c.Input.Pressable(id.With("pick").At(i), row, uikit.PressOpts{})
 		if p.Hover {
-			c.Fill(row, uikit.ColPanelHi)
+			c.Draw.Fill(row, uikit.ColPanelHi)
 		}
-		c.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, uikit.ColText)
+		c.Text.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, uikit.ColText)
 		if p.Clicked {
 			next = name
-			c.Blur()
+			c.Focus.Blur()
 			fp.open = uikit.NoWidget
 		}
 	}

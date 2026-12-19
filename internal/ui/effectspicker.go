@@ -480,7 +480,7 @@ func (a *App) drawEffectsPicker(rect sdl.Rect) {
 			rowH = h
 		}
 	}
-	next, changed := c.DropdownThumbs(overlayEffectsDDID, rect, choices, a.draftRef().OverlayChoice, rowH, thumbW, a.overlayThumbFn)
+	next, changed := c.Dropdowns.ShowThumbs(overlayEffectsDDID, rect, choices, a.draftRef().OverlayChoice, rowH, thumbW, a.overlayThumbFn)
 	if changed {
 		a.draftRef().OverlayChoice = next
 		// on_effects_dropdown_changed also calls focus_ic_input (courtroom.cpp:5653-5657). Here and not in the arm
@@ -490,10 +490,10 @@ func (a *App) drawEffectsPicker(rect sdl.Rect) {
 	}
 	// Right-click previews the art and sound without touching the selection;
 	// AO2's menu here opens a folder, meaningless to us.
-	if row, ok := c.DropdownRowRightClicked(overlayEffectsDDID); ok {
+	if row, ok := c.Dropdowns.RowRightClicked(overlayEffectsDDID); ok {
 		a.previewOverlayRow(choices, row)
 	}
-	c.TooltipAfter(overlayEffectsDDID.With("-tip"), rect, "Screen effect sent with your messages (AO2 effects.ini). It stays picked until you set it back to None. Right-click a row to preview it without picking it.")
+	c.Tips.TooltipAfter(overlayEffectsDDID.With("-tip"), rect, "Screen effect sent with your messages (AO2 effects.ini). It stays picked until you set it back to None. Right-click a row to preview it without picking it.")
 }
 
 // overlayIconDraw paints one row's icon from the deferred overlay paint, only for the visible rows.
@@ -507,8 +507,8 @@ func (a *App) overlayIconDraw(i int, tr sdl.Rect) {
 	path := a.overlayIconPaths[i]
 	if base == "" {
 		// Row 0 and rows with no art get the empty chip, never a probe.
-		c.Fill(tr, overlayIconChipColor)
-		c.Border(tr, uikit.ColPanelHi)
+		c.Draw.Fill(tr, overlayIconChipColor)
+		c.Draw.Border(tr, uikit.ColPanelHi)
 		return
 	}
 	if path != "" {
@@ -516,15 +516,15 @@ func (a *App) overlayIconDraw(i int, tr sdl.Rect) {
 		a.overlayDemandTheme(path, base)
 	}
 	if page, ok := a.cachedPage(&a.overlayIconPages, &a.overlayIconGen, n, i, base); ok && len(page.Frames) > 0 {
-		c.DrawTexture(page.Frames[0], render.FitRect(tr, page.W, page.H))
+		c.Draw.Texture(page.Frames[0], render.FitRect(tr, page.W, page.H))
 	} else {
-		c.Fill(tr, overlayIconChipColor)
+		c.Draw.Fill(tr, overlayIconChipColor)
 		if path == "" {
 			// AssetType: Effect (dropdown row icon, visible rows only, LOW priority)
 			a.demandAsset(&a.overlayIconAsk, n, i, base, assets.AssetTypeEffect)
 		}
 	}
-	c.Border(tr, uikit.ColPanelHi)
+	c.Draw.Border(tr, uikit.ColPanelHi)
 }
 
 // previewOverlayRow opens the preview box on one effect's art and plays its sound, leaving the selection alone.

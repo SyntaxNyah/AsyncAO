@@ -115,7 +115,7 @@ func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 			}
 			out = append(out, aboutFlatLine{text: s.heading, col: uikit.ColAccent, gap: gap})
 			for pi, p := range s.body {
-				for i, ln := range c.WrapText(p, colW, 0) {
+				for i, ln := range c.Text.Wrap(p, colW, 0) {
 					fl := aboutFlatLine{text: ln, col: uikit.ColText}
 					if i == 0 && pi > 0 {
 						fl.gap = 8 // space between paragraphs in a section
@@ -131,7 +131,7 @@ func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 				gap = 0
 			}
 			out = append(out, aboutFlatLine{text: e.term, col: uikit.ColAccent, gap: gap})
-			for _, ln := range c.WrapText(e.def, colW, 0) {
+			for _, ln := range c.Text.Wrap(e.def, colW, 0) {
 				out = append(out, aboutFlatLine{text: ln, col: uikit.ColText})
 			}
 		}
@@ -147,12 +147,12 @@ func (a *App) openHelp(tab int) {
 
 func (a *App) drawHelp(w, h int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 	// Content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "Help", uikit.ColText)
-	c.Label(pad, hdrY+30, "What the words mean — and what a server can see about you.", uikit.ColTextDim)
-	if c.Button(uikit.ID("App.drawHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	c.Text.Heading(pad, hdrY, "Help", uikit.ColText)
+	c.Text.Label(pad, hdrY+30, "What the words mean — and what a server can see about you.", uikit.ColTextDim)
+	if c.Widgets.Button(uikit.ID("App.drawHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
@@ -162,19 +162,19 @@ func (a *App) drawHelp(w, h int32) {
 	if len(helpSectionNames) > 1 {
 		tx := pad
 		for i, name := range helpSectionNames {
-			bw := c.TextWidth(name) + 24
+			bw := c.Text.Width(name) + 24
 			r := sdl.Rect{X: tx, Y: top, W: bw, H: btnH}
-			if c.Button(uikit.ID("App.drawHelp").With(name).At(i), r, name) && a.helpTab != i {
+			if c.Widgets.Button(uikit.ID("App.drawHelp").With(name).At(i), r, name) && a.helpTab != i {
 				a.helpTab, a.helpFlat, a.helpDocScroll = i, nil, 0
 			}
 			if a.helpTab == i {
-				c.Border(r, uikit.ColAccent)
+				c.Draw.Border(r, uikit.ColAccent)
 			}
 			tx += bw + 6
 		}
 		top += btnH + 10
 	}
-	c.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
+	c.Draw.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 	viewH := h - top - pad
 
 	// Centered reading column (mirrors drawChangelog).
@@ -189,16 +189,16 @@ func (a *App) drawHelp(w, h int32) {
 		a.helpFlatW = colW
 	}
 
-	lineH := int32(c.Font().Height()) + 4
+	lineH := int32(c.Fonts.Base().Height()) + 4
 	contentH := int32(0)
 	for _, fl := range a.helpFlat {
 		contentH += fl.gap + lineH
 	}
 	contentH += pad
-	a.helpDocScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
+	a.helpDocScroll -= c.Input.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
 	// A draggable scrollbar on the right for fast up/down navigation.
 	track := sdl.Rect{X: w - uikit.ScrollBarW - pad, Y: top, W: uikit.ScrollBarW, H: viewH}
-	a.helpDocScroll = c.VScrollbar(uikit.ID("helpdocbar"), track, a.helpDocScroll, contentH, viewH)
+	a.helpDocScroll = c.Widgets.VScrollbar(uikit.ID("helpdocbar"), track, a.helpDocScroll, contentH, viewH)
 
 	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}
 	_ = c.Ren.SetClipRect(&clip)
@@ -207,7 +207,7 @@ func (a *App) drawHelp(w, h int32) {
 	for _, fl := range a.helpFlat {
 		y += fl.gap
 		if y+lineH > top && y < top+viewH {
-			c.Label(x0+fl.indent, y, fl.text, fl.col)
+			c.Text.Label(x0+fl.indent, y, fl.text, fl.col)
 		}
 		y += lineH
 	}

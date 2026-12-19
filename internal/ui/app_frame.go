@@ -114,7 +114,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.refreshShapeMasks()
 	// Read once per frame: themeFrame reads it at theme-chrome sites on screens that never open an element pass.
 	a.themeFXFrozen = a.reduceMotionNow()
-	a.drawnCaretOn = a.ctx.CaretShown()
+	a.drawnCaretOn = a.ctx.Focus.CaretShown()
 	// The draw sites below set this; it is promoted at frame end so RequestFrames reads what this frame drew.
 	a.frameAnimChrome = false
 	// A draw leaving a streaming cell blank sets this, so frames keep coming until it fills.
@@ -140,17 +140,17 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		}
 		a.debugRectOK, a.debugRect = a.frameDebugDrawn, a.frameDebug
 	}()
-	a.ctx.BeginDraw()           // the visible-field order rebuilds as this frame's TextFields register
+	a.ctx.Frame.BeginDraw()     // the visible-field order rebuilds as this frame's TextFields register
 	a.winW, a.winH = winW, winH // cached for deep draw helpers (preview clamp)
 	s := a.activeScreen()
 	if s.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || s.hidePrompt != "" ||
 		a.showQuitConfirm || a.makerExportPack > 0 || s.disconnectDlg.open || a.serverNoticeDlg.open ||
 		a.fontWarnDlg.open || s.evidDiscardConfirm || s.evidServerPickerOpen || demoBrowser.open ||
 		contentPanel.open || a.showReset || a.classicEdit || a.layoutEdit || (a.updateRel != nil && a.updateShow) {
-		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
-		a.ctx.PopLayer()
+		a.ctx.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
+		a.ctx.Layers.Pop()
 	} else {
-		a.ctx.RetireLayer(appModalLayerID)
+		a.ctx.Layers.Retire(appModalLayerID)
 	}
 	courtLive := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying && !a.makerOpen
 	if courtLive && a.extrasSurfaceLive() {
@@ -168,46 +168,46 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.activeState().presenceInit = true
 		a.updatePresence()
 	}
-	// Once per frame, so every HoverPreview call this frame reads a consistent value without locks.
-	a.ctx.SetHoverPreview(a.d.Prefs.Load().SpritePreviewOn, a.d.Prefs.PreviewHoverDelay())
-	// The hold timer runs in BeginFrame.
+	// Once per frame, so every Tips.HoverPreview call this frame reads a consistent value without locks.
+	a.ctx.Tips.SetHoverPreview(a.d.Prefs.Load().SpritePreviewOn, a.d.Prefs.PreviewHoverDelay())
+	// The hold timer runs in Frame.Begin.
 	if on, keyName, ms := a.d.Prefs.Load().HoldClear(); on {
-		a.ctx.SetHoldClear(true, sdl.GetKeyFromName(keyName), time.Duration(ms)*time.Millisecond)
+		a.ctx.Fields.SetHoldClear(true, sdl.GetKeyFromName(keyName), time.Duration(ms)*time.Millisecond)
 	} else {
-		a.ctx.SetHoldClear(false, sdl.K_UNKNOWN, 0)
+		a.ctx.Fields.SetHoldClear(false, sdl.K_UNKNOWN, 0)
 	}
-	// HandleEvent sets the chord flag when focused; the kit's text fields check this pref on consumption.
-	a.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
+	// Input.HandleEvent sets the chord flag when focused; the kit's text fields check this pref on consumption.
+	a.ctx.Fields.SetWordDelete(a.d.Prefs.Load().WordDelete)
 	// Consumed so plain-key macro or character binds named "f3" can't double-fire.
-	if a.ctx.Key() == sdl.K_F3 {
+	if a.ctx.Input.Key() == sdl.K_F3 {
 		a.perfHUD = !a.perfHUD
-		a.ctx.TakeKey()
+		a.ctx.Input.TakeKey()
 	}
 	// Consumed so plain-key macro or character binds named "f1" can't double-fire.
-	if a.ctx.Key() == sdl.K_F1 {
+	if a.ctx.Input.Key() == sdl.K_F1 {
 		if a.showHotkeys {
 			a.showHotkeys = false
 			a.hkCache = nil
 		} else {
 			a.openHotkeyCheatSheet() // (re)builds the rows so it reflects current bindings
 		}
-		a.ctx.TakeKey()
+		a.ctx.Input.TakeKey()
 	}
 	// Consumed so plain-key macro or character binds named "f8" can't double-fire.
-	if a.ctx.Key() == sdl.K_F8 {
+	if a.ctx.Input.Key() == sdl.K_F8 {
 		a.toggleDebugPanel()
-		a.ctx.TakeKey()
+		a.ctx.Input.TakeKey()
 	}
 	// Key captures take Escape before any layer; screen fallbacks run only when no layer owns it.
-	if a.ctx.Esc() && a.capturingKey() {
+	if a.ctx.Input.Esc() && a.capturingKey() {
 		a.cancelKeyCapture()
-		a.ctx.TakeEsc()
-	} else if a.ctx.Esc() && !a.ctx.EscGoesToLayer() {
+		a.ctx.Input.TakeEsc()
+	} else if a.ctx.Input.Esc() && !a.ctx.Layers.EscGoesToLayer() {
 		handled := true
 		switch a.screen {
 		case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
-			if a.ctx.Focused() != uikit.NoWidget {
-				a.ctx.Blur()
+			if a.ctx.Focus.ID() != uikit.NoWidget {
+				a.ctx.Focus.Blur()
 			} else {
 				a.screen = a.prevScreen
 			}
@@ -216,14 +216,14 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				a.requestQuit()
 			}
 		case ScreenCourtroom:
-			if a.ctx.Focused() != uikit.NoWidget {
-				a.ctx.Blur()
+			if a.ctx.Focus.ID() != uikit.NoWidget {
+				a.ctx.Focus.Blur()
 			} else {
 				a.toggleExtrasBox()
 			}
 		case ScreenCharSelect:
-			if a.ctx.Focused() != uikit.NoWidget {
-				a.ctx.Blur()
+			if a.ctx.Focus.ID() != uikit.NoWidget {
+				a.ctx.Focus.Blur()
 			} else if a.activeState().room != nil {
 				a.screen = ScreenCourtroom
 			} else {
@@ -233,20 +233,20 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			handled = false
 		}
 		if handled {
-			a.ctx.TakeEsc()
+			a.ctx.Input.TakeEsc()
 		}
 	}
 	// The keyboard way out when a too-big window drags the Settings controls off the monitor.
-	if a.ctx.FullscreenRequested() {
+	if a.ctx.Window.FullscreenRequested() {
 		a.toggleFullscreen()
 	}
 	// Computed once so both on-screen logs read the same edge; whichever draws first can't steal it.
-	a.logSelPressed = a.ctx.MouseDown() && !a.logSelPrevDown
-	a.logSelPrevDown = a.ctx.MouseDown()
+	a.logSelPressed = a.ctx.Input.MouseDown() && !a.logSelPrevDown
+	a.logSelPrevDown = a.ctx.Input.MouseDown()
 	// Consumed pre-screen so no later chord consumer (dispatcher, quick-connect, hotkey) double-fires.
 	// Layout editors keep their own Ctrl+Z (editorUndoChord).
 	if !a.classicEdit && !a.layoutEdit {
-		a.ctx.RouteUndoChords()
+		a.ctx.Input.RouteUndoChords()
 	}
 	// The two overlay editors keep claiming their chords via handleHotkeys.
 	a.advanceRoom(dt + stalled)
@@ -256,7 +256,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.fireAutoConnect()          // one-shot: auto-connect to the last server on launch (opt-in)
 	// The courtroom hotkey handler never runs in the lobby, so dispatch here while offline.
 	// Not under the notice box: the server just removed us, and a keypress must not reconnect past it.
-	if a.activeState().sess == nil && !a.serverNoticeDlg.open && a.ctx.Hotkey() != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.Hotkey())) == a.hotkeyFor(hotkeyQuickConnect) {
+	if a.activeState().sess == nil && !a.serverNoticeDlg.open && a.ctx.Input.Hotkey() != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.Input.Hotkey())) == a.hotkeyFor(hotkeyQuickConnect) {
 		a.quickConnect()
 	}
 	a.maybeKickUpdateCheck()        // one-shot, off the boot path (fires on frame 1)
@@ -284,11 +284,11 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollFontChain()
 	a.pollLogBrowser()
 	a.pollEmojiFont()
-	if a.ctx.TakeWantsFallback() { // a non-ASCII rune was drawn → kick the one broad-font read
+	if a.ctx.Fonts.TakeWantsFallback() { // a non-ASCII rune was drawn → kick the one broad-font read
 		a.ensureFallbackFontLoad()
 	}
 	a.pollFallbackFont()
-	if a.ctx.TakeWantsCJK() { // a CJK rune was drawn → kick the (independent) CJK-font read
+	if a.ctx.Fonts.TakeWantsCJK() { // a CJK rune was drawn → kick the (independent) CJK-font read
 		a.ensureCJKFontLoad()
 	}
 	a.pollCJKFont()
@@ -372,7 +372,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.musicMenuFrame(winW, winH)
 	a.sfxBrowserFrame(winW, winH)
 
-	// Claimed before the bar publishes its strip block, which covers these rects and blanks Hovering() for them.
+	// Claimed before the bar publishes its strip block, which covers these rects and blanks Input.Hovering() for them.
 	a.handleThemeErrChipInput(winW)
 
 	// The input half stays above the screen dispatch; the paint half runs after the screens.
@@ -414,11 +414,11 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				if a.layoutEdit {
 					layerID = layoutEditLayerID
 				}
-				a.ctx.PushLayer(uikit.LayerModal, layerID, sdl.Rect{W: winW, H: winH})
+				a.ctx.Layers.Push(uikit.LayerModal, layerID, sdl.Rect{W: winW, H: winH})
 				a.drawCompactToolboxOverEditor(winW, winH)
 				// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
 				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
-				a.ctx.PopLayer()
+				a.ctx.Layers.Pop()
 			} else {
 				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 			}
@@ -464,7 +464,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.drawUpdateAvailable(winW, winH)
 	// Paint the confirm family over everything, one at a time.
 	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
-		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
+		a.ctx.Layers.Push(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
 		switch {
 		case a.makerExportPack > 0:
 			a.drawExportPackConfirm(winW, winH)
@@ -484,7 +484,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		default:
 			a.drawHideSpriteConfirm(winW, winH)
 		}
-		a.ctx.PopLayer()
+		a.ctx.Layers.Pop()
 	}
 	if a.activeScreen().disconnectDlg.open {
 		a.drawDisconnectDialog(winW, winH)
@@ -501,8 +501,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	if demoBrowser.open {
 		a.drawDemoBrowser(uikit.ID("App.Frame/drawDemoBrowser"), winW, winH)
 	}
-	a.ctx.FinishFrame()
-	a.ctx.DrawTooltip(winW, winH)
+	a.ctx.Frame.Finish()
+	a.ctx.Tips.DrawTooltip(winW, winH)
 }
 
 var appModalLayerID = uikit.ID("App.Frame/modal")

@@ -63,7 +63,7 @@ func (a *App) drawCharSelect(w, h int32) {
 			return
 		}
 	} else {
-		c.Heading(pad, hdrY, a.charSelectTitle(), uikit.ColText)
+		c.Text.Heading(pad, hdrY, a.charSelectTitle(), uikit.ColText)
 
 		// Back takes the consistent top-right spot; Disconnect stays out of it and is danger-tinted.
 		// Buttons lay out right to left.
@@ -71,7 +71,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		if a.activeState().room != nil {
 			backW := int32(90)
 			rightX -= backW
-			if c.Button(uikit.ID("App.drawCharSelect/Back"), sdl.Rect{X: rightX, Y: hdrY, W: backW, H: btnH}, "Back") {
+			if c.Widgets.Button(uikit.ID("App.drawCharSelect/Back"), sdl.Rect{X: rightX, Y: hdrY, W: backW, H: btnH}, "Back") {
 				a.screen = ScreenCourtroom
 				return
 			}
@@ -79,7 +79,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		}
 		dcW := int32(120)
 		rightX -= dcW
-		if c.ButtonCol(uikit.ID("App.drawCharSelect/Disconnect"), sdl.Rect{X: rightX, Y: hdrY, W: dcW, H: btnH}, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
+		if c.Widgets.ButtonCol(uikit.ID("App.drawCharSelect/Disconnect"), sdl.Rect{X: rightX, Y: hdrY, W: dcW, H: btnH}, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.requestDisconnect() // confirm first unless instant-disconnect is set
 			return
 		}
@@ -87,7 +87,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		// Opens Help's Privacy tab.
 		privW := int32(120)
 		rightX -= privW
-		if c.Button(uikit.ID("App.drawCharSelect/Privacy"), sdl.Rect{X: rightX, Y: hdrY, W: privW, H: btnH}, "Privacy") {
+		if c.Widgets.Button(uikit.ID("App.drawCharSelect/Privacy"), sdl.Rect{X: rightX, Y: hdrY, W: privW, H: btnH}, "Privacy") {
 			a.prevScreen = ScreenCharSelect
 			a.openHelp(1)
 		}
@@ -97,30 +97,30 @@ func (a *App) drawCharSelect(w, h int32) {
 		}
 	}
 	if a.activeState().sess == nil {
-		c.Label(statusX, statusY, "Loading...", uikit.ColTextDim)
+		c.Text.Label(statusX, statusY, "Loading...", uikit.ColTextDim)
 		return
 	}
 	if a.activeState().sess.Phase() != courtroom.PhaseReady {
-		c.Label(statusX, statusY, "Handshaking with server...", uikit.ColTextDim)
+		c.Text.Label(statusX, statusY, "Handshaking with server...", uikit.ColTextDim)
 		return
 	}
 
 	scr := a.activeScreen()
 	if !themedUI {
-		scr.charSearch, _ = c.TextField(uikit.ID("charsearch"), sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, scr.charSearch, "Search...")
+		scr.charSearch, _ = c.Fields.TextField(uikit.ID("charsearch"), sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, scr.charSearch, "Search...")
 
 		specX := pad + 240
-		if c.Button(uikit.ID("App.drawCharSelect/Spectate"), sdl.Rect{X: specX, Y: hdrY + 36, W: 90, H: btnH}, "Spectate") {
+		if c.Widgets.Button(uikit.ID("App.drawCharSelect/Spectate"), sdl.Rect{X: specX, Y: hdrY + 36, W: 90, H: btnH}, "Spectate") {
 			a.spectate()
 			return
 		}
 		if a.warnActive() {
-			c.LabelClipped(specX+200, hdrY+42, w-specX-200-pad, a.warnLine, uikit.ColDanger)
+			c.Text.LabelClipped(specX+200, hdrY+42, w-specX-200-pad, a.warnLine, uikit.ColDanger)
 		}
 	} else if a.warnActive() {
 		// No header row to hang it from, so along the canvas bottom, off clip rather than area: Crop can run the canvas
 		// off-window.
-		c.LabelClipped(csLay.clip.X+pad, csLay.clip.Y+csLay.clip.H-charListRowH(a.fontLineH())-pad,
+		c.Text.LabelClipped(csLay.clip.X+pad, csLay.clip.Y+csLay.clip.H-charListRowH(a.fontLineH())-pad,
 			csLay.clip.W-2*pad, a.warnLine, uikit.ColDanger)
 	}
 
@@ -141,8 +141,8 @@ func (a *App) drawCharSelect(w, h int32) {
 	// AO2 raises char_selector above every button (aocharbutton.cpp); paint it after the loop or the next cell covers
 	// it.
 	hoverCell := sdl.Rect{}
-	// PushClip, not raw SetClipRect, so scrolled cells slide under the top bar and cannot be clicked or hovered there.
-	prev := c.PushClip(g.view)
+	// Draw.PushClip, not raw SetClipRect, so scrolled cells slide under the top bar and cannot be clicked or hovered there.
+	prev := c.Draw.PushClip(g.view)
 	for i := range a.activeState().sess.Chars {
 		slot := &a.activeState().sess.Chars[i]
 		if rows.hidden(i, query, showTaken) {
@@ -151,15 +151,15 @@ func (a *App) drawCharSelect(w, h int32) {
 		cell := g.cellAt(n, scr.charScroll)
 		n++
 		if g.visible(cell) { // only rows touching the viewport (no draw/hover through the bar)
-			if c.Hovering(cell) {
+			if c.Input.Hovering(cell) {
 				hoverCell = cell
 			}
 			a.drawCharCell(slot, cell, i)
 			if i == scr.charListSel {
 				// The name column's selection, shown on the grid too (charselectwidgets.go).
-				c.Border(cell, uikit.ColStar)
+				c.Draw.Border(cell, uikit.ColStar)
 			}
-			if c.HoverPreview(uikit.ID(a.charHoverID(i)), cell) {
+			if c.Tips.HoverPreview(uikit.ID(a.charHoverID(i)), cell) {
 				// Parse the char.ini behind the portrait once per character: "normal" is only a convention, and packs
 				// differ.
 				// AssetType: CharSprite (preview)
@@ -172,7 +172,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	if hoverCell.W > 0 {
 		a.drawCharSelectorHalo(hoverCell, g.haloPx)
 	}
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 	if a.previewBase != "" {
 		a.drawSpritePreview(w, h, "") // character preview: no emote-name caption
 		a.closeSpritePreviewOnLeave()
@@ -181,11 +181,11 @@ func (a *App) drawCharSelect(w, h int32) {
 
 func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int) {
 	c := a.ctx
-	c.Fill(cell, uikit.ColPanel)
+	c.Draw.Fill(cell, uikit.ColPanel)
 	base := a.activeState().urls.CharIcon(slot.Name)
 	pn := a.drawingPane()
 	if page, ok := a.cachedPage(&pn.iconPages, &pn.iconPagesGen, len(a.activeState().sess.Chars), idx, base); ok && len(page.Frames) > 0 {
-		c.DrawTexture(page.Frames[0], cell)
+		c.Draw.Texture(page.Frames[0], cell)
 	} else {
 		// Not resident: demand it (visible, not speculation) and draw the initials placeholder.
 		a.demandAsset(&pn.iconAsk, len(a.activeState().sess.Chars), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon
@@ -195,24 +195,24 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 		if len(initial) > 2 {
 			initial = initial[:2]
 		}
-		c.Label(cell.X+cell.W/2-8, cell.Y+cell.H/2-8, initial, uikit.ColTextDim)
+		c.Text.Label(cell.X+cell.W/2-8, cell.Y+cell.H/2-8, initial, uikit.ColTextDim)
 	}
 	if slot.Taken {
 		// AO2's char_taken is a full-cover child of the button (aocharbutton.cpp:14-17, :31-32); no art gets a scrim.
 		if !a.drawCharOverlayArt(themeStemCharTaken, cell) {
-			c.Fill(sdl.Rect{X: cell.X, Y: cell.Y, W: cell.W, H: cell.H}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
-			c.Label(cell.X+6, cell.Y+cell.H/2-8, "taken", uikit.ColDanger)
+			c.Draw.Fill(sdl.Rect{X: cell.X, Y: cell.Y, W: cell.W, H: cell.H}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+			c.Text.Label(cell.X+6, cell.Y+cell.H/2-8, "taken", uikit.ColDanger)
 		}
 	}
 	// No caption on a theme's grid: it would print across the next row. AO2 uses a tooltip (charselect.cpp:304).
-	c.Tooltip(cell, slot.Name)
+	c.Tips.Tooltip(cell, slot.Name)
 	if a.ward.store != nil && cellFitsCornerChrome(cell) { // left off cells too small to carry it
 		starR := sdl.Rect{X: cell.X + cell.W - charCellStarPx - charCellStarInsetPx, Y: cell.Y + charCellStarInsetPx, W: charCellStarPx, H: charCellStarPx}
 		if a.drawSaveStar(uikit.ID("App.drawCharCell/drawSaveStar").At(idx), slot.Name, idx < len(a.activeScreen().charLower) && a.wardrobeHas(a.activeScreen().charLower[idx]), starR) {
 			return
 		}
 	}
-	press := c.Pressable(uikit.ID("App.drawCharCell/cell").At(idx), cell, uikit.PressOpts{})
+	press := c.Input.Pressable(uikit.ID("App.drawCharCell/cell").At(idx), cell, uikit.PressOpts{})
 	if press.Hover {
 		a.warmCharINI(slot.Name) // pick = memory hit, not an RTT
 	}
@@ -225,19 +225,19 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 // consumed so it can't also pick the character. It works on taken characters too.
 func (a *App) drawSaveStar(id uikit.WidgetID, name string, saved bool, starR sdl.Rect) bool {
 	c := a.ctx
-	c.FillRound(starR, charCellStarRad, sdl.Color{R: 0, G: 0, B: 0, A: charCellStarAlpha})
+	c.Draw.FillRound(starR, charCellStarRad, sdl.Color{R: 0, G: 0, B: 0, A: charCellStarAlpha})
 	col := uikit.ColTextDim
 	if saved {
 		col = uikit.ColStar
 	}
 	icon := sdl.Rect{X: starR.X + (starR.W-charCellStarIconPx)/2, Y: starR.Y + (starR.H-charCellStarIconPx)/2, W: charCellStarIconPx, H: charCellStarIconPx}
-	c.Icon(uikit.IconStar, icon, col)
-	press := c.Pressable(id.With(name).With("starR"), starR, uikit.PressOpts{})
+	c.Draw.Icon(uikit.IconStar, icon, col)
+	press := c.Input.Pressable(id.With(name).With("starR"), starR, uikit.PressOpts{})
 	if press.Hover {
 		if saved {
-			c.Tooltip(starR, "★ Saved in your Wardrobe. Click to remove it")
+			c.Tips.Tooltip(starR, "★ Saved in your Wardrobe. Click to remove it")
 		} else {
-			c.Tooltip(starR, "★ Save to your Wardrobe")
+			c.Tips.Tooltip(starR, "★ Save to your Wardrobe")
 		}
 	}
 	if !press.Clicked {
@@ -248,7 +248,7 @@ func (a *App) drawSaveStar(id uikit.WidgetID, name string, saved bool, starR sdl
 	} else {
 		a.ward.store.Add([]string{name}, "")
 	}
-	c.TakeClick()
+	c.Input.TakeClick()
 	return true
 }
 
@@ -332,7 +332,7 @@ func (a *App) noteScreenTransition() {
 	a.drawnScreen = a.screen
 	a.applyProxyFields() // leaving Settings ends an edit of the manual proxy
 	if a.previewInOwnWindow() {
-		a.ctx.DisarmHoverPreview() // its window stays, whatever the main one shows
+		a.ctx.Tips.DisarmHoverPreview() // its window stays, whatever the main one shows
 	} else {
 		a.closeSpritePreview() // also clears the trigger id — no cross-screen dwell carry-over
 	}

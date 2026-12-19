@@ -80,13 +80,13 @@ func eggNorthShimmer(t, phase, period float64) float64 {
 
 // drawEggAurora paints the curtain field across vp: columns hanging from the stage's top edge, feet riding one
 // travelling ripple, colour from a sliding green to violet ramp. Clipped to the stage and allocation-free: fixed
-// counts, no slices or closures, and every rect passed by value through c.Fill (a &local would escape through cgo).
+// counts, no slices or closures, and every rect passed by value through c.Draw.Fill (a &local would escape through cgo).
 func (a *App) drawEggAurora(vp sdl.Rect, t float64) {
 	c := a.ctx
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev := c.PushClip(vp)
+	prev := c.Draw.PushClip(vp)
 	rampBase := math.Mod(t/eggNorthDriftSecs, 1)
 	// One column width for the whole field so the curtains abut and the hem is continuous. +1 avoids a gap
 	// column.
@@ -117,10 +117,10 @@ func (a *App) drawEggAurora(vp sdl.Rect, t float64) {
 			f := float64(b) / float64(eggNorthBands-1)
 			alpha := float64(eggNorthAlphaHead) + (float64(eggNorthAlphaFoot)-float64(eggNorthAlphaHead))*f
 			col.A = uint8(alpha * breath)
-			c.Fill(sdl.Rect{X: x, Y: vp.Y + b*bandH, W: colW, H: bandH}, col)
+			c.Draw.Fill(sdl.Rect{X: x, Y: vp.Y + b*bandH, W: colW, H: bandH}, col)
 		}
 	}
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 }
 
 // drawEggAuroraRing is the Northgate chatbox half: three rings holding three points on the same sliding ramp, the
@@ -137,6 +137,6 @@ func (a *App) drawEggAuroraRing(box, win sdl.Rect, t float64) {
 		}
 		col := eggAuroraColor(base+float64(i)*eggNorthRingRampStep, eggNorthSaturation)
 		col.A = uint8(float64(eggRingAlpha(i)) * breath)
-		c.Border(ring, col)
+		c.Draw.Border(ring, col)
 	}
 }

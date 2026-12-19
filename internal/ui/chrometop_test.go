@@ -537,7 +537,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	pointAt(ctx, box.X+box.W/2+dx, box.Y+box.H/2+dy)
 	drawLayoutEditorTestFrame(a, w, h, a.themeWindowLayout(w, h))
 	release(ctx)
-	ctx.TakeClick()
+	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, w, h, a.themeWindowLayout(w, h))
 	a.layoutEdit = false
 

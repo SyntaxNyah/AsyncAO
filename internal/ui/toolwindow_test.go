@@ -27,7 +27,7 @@ func TestToolWindow(t *testing.T) {
 	}
 	const reach = int32(1 << 20)
 	everywhere := sdl.Rect{X: -reach, Y: -reach, W: 2 * reach, H: 2 * reach}
-	if mainTicks, toolTicks := main.WheelIn(everywhere), tool.ctx.WheelIn(everywhere); mainTicks != 0 || toolTicks == 0 {
+	if mainTicks, toolTicks := main.Input.WheelIn(everywhere), tool.ctx.Input.WheelIn(everywhere); mainTicks != 0 || toolTicks == 0 {
 		t.Errorf("wheel: main %d, tool %d", mainTicks, toolTicks)
 	}
 	a.DrawToolWindows()

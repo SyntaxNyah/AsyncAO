@@ -54,15 +54,15 @@ func (a *App) renderViewportZoomed(id uikit.WidgetID, vp sdl.Rect) {
 		a.drawStageFrame(vp)   // #56 decorative frame (Off by default → no-op)
 		return
 	}
-	prev := c.PushClip(vp)
+	prev := c.Draw.PushClip(vp)
 	a.d.Viewport.Render(c.Ren, sc, a.zoomDst(vp))
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 	// Petals ride the stage rect, not the zoomed scene rect: they are chrome over the stage, like the frame below.
 	a.drawStageEgg(vp, sc)
 	a.drawStageFrame(vp) // frame is chrome — it stays fixed while the camera zooms
 	// Reset chip, top-right of the stage.
 	chip := sdl.Rect{X: vp.X + vp.W - 40, Y: vp.Y + 4, W: 36, H: 20}
-	if c.Button(id.With("1×"), chip, "1×") {
+	if c.Widgets.Button(id.With("1×"), chip, "1×") {
 		a.activeScreen().vpZoom, a.activeScreen().vpPanX, a.activeScreen().vpPanY = 1, 0, 0
 	}
 }
@@ -71,15 +71,15 @@ func (a *App) renderViewportZoomed(id uikit.WidgetID, vp sdl.Rect) {
 // cursor is in the chat box band, where Ctrl+wheel resizes text.
 func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	if vp.W <= 0 || vp.H <= 0 || a.activeScreen().dragVpDivider || a.courtModalOpen() {
 		return // a blocking popup (Pair menu, evidence…) fences the stage
 	}
 
 	// Zoom: Ctrl+wheel over the stage (outside the chat text band).
 	var ticks int32
-	if c.Ctrl() && !inChatBox {
-		ticks = c.WheelIn(vp)
+	if c.Input.Ctrl() && !inChatBox {
+		ticks = c.Input.WheelIn(vp)
 	}
 	if ticks != 0 {
 		old := a.activeScreen().vpZoom
@@ -122,14 +122,14 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 		a.activeScreen().zoomDrag = false
 		return
 	}
-	pressed := c.MouseDown() && !a.activeScreen().zoomPrev
-	a.activeScreen().zoomPrev = c.MouseDown()
-	if pressed && c.Ctrl() && c.Hovering(vp) {
+	pressed := c.Input.MouseDown() && !a.activeScreen().zoomPrev
+	a.activeScreen().zoomPrev = c.Input.MouseDown()
+	if pressed && c.Input.Ctrl() && c.Input.Hovering(vp) {
 		a.activeScreen().zoomDrag = true
 		a.activeScreen().zoomStart = [2]int32{mx, my}
 		a.activeScreen().zoomBase = [2]float64{a.activeScreen().vpPanX, a.activeScreen().vpPanY}
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		a.activeScreen().zoomDrag = false
 	}
 	if a.activeScreen().zoomDrag {

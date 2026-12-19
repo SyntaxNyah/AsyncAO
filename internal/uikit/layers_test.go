@@ -34,11 +34,11 @@ func layerTestUp(x, y int32) sdl.Event {
 }
 
 func layerTestFrame(c *Ctx, draw func(), events ...sdl.Event) {
-	c.BeginFrame(0)
+	c.Frame.Begin(0)
 	for _, ev := range events {
-		c.HandleEvent(ev)
+		c.Input.HandleEvent(ev)
 	}
-	c.BeginDraw()
+	c.Frame.BeginDraw()
 	draw()
 }
 
@@ -51,15 +51,15 @@ func layerTestEscape() sdl.Event {
 }
 
 func TestLayerBlocksWidgetBeneath(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	baseID, floatID := ID("layer-base"), ID("layer-float")
 	baseClicked, floatClicked := false, false
 	draw := func() {
-		baseClicked = c.Pressable(baseID, r, PressOpts{}).Clicked
-		c.PushLayer(LayerFloating, floatID, r)
-		floatClicked = c.Pressable(floatID, r, PressOpts{}).Clicked
-		c.PopLayer()
+		baseClicked = c.Input.Pressable(baseID, r, PressOpts{}).Clicked
+		c.Layers.Push(LayerFloating, floatID, r)
+		floatClicked = c.Input.Pressable(floatID, r, PressOpts{}).Clicked
+		c.Layers.Pop()
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
@@ -72,17 +72,17 @@ func TestLayerBlocksWidgetBeneath(t *testing.T) {
 }
 
 func TestLayerLaterFloatWinsOverlap(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	firstID, secondID := ID("layer-first"), ID("layer-second")
 	firstClicked, secondClicked := false, false
 	draw := func() {
-		c.PushLayer(LayerFloating, firstID, r)
-		firstClicked = c.Pressable(firstID, r, PressOpts{}).Clicked
-		c.PopLayer()
-		c.PushLayer(LayerFloating, secondID, r)
-		secondClicked = c.Pressable(secondID, r, PressOpts{}).Clicked
-		c.PopLayer()
+		c.Layers.Push(LayerFloating, firstID, r)
+		firstClicked = c.Input.Pressable(firstID, r, PressOpts{}).Clicked
+		c.Layers.Pop()
+		c.Layers.Push(LayerFloating, secondID, r)
+		secondClicked = c.Input.Pressable(secondID, r, PressOpts{}).Clicked
+		c.Layers.Pop()
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
@@ -95,17 +95,17 @@ func TestLayerLaterFloatWinsOverlap(t *testing.T) {
 }
 
 func TestLayerPopoverAboveFloating(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	floatID, popoverID := ID("layer-under-popover"), ID("layer-popover")
 	floatClicked, popoverClicked := false, false
 	draw := func() {
-		c.PushLayer(LayerFloating, floatID, r)
-		floatClicked = c.Pressable(floatID, r, PressOpts{}).Clicked
-		c.PopLayer()
-		c.PushLayer(LayerPopover, popoverID, r)
-		popoverClicked = c.Pressable(popoverID, r, PressOpts{}).Clicked
-		c.PopLayer()
+		c.Layers.Push(LayerFloating, floatID, r)
+		floatClicked = c.Input.Pressable(floatID, r, PressOpts{}).Clicked
+		c.Layers.Pop()
+		c.Layers.Push(LayerPopover, popoverID, r)
+		popoverClicked = c.Input.Pressable(popoverID, r, PressOpts{}).Clicked
+		c.Layers.Pop()
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
@@ -118,14 +118,14 @@ func TestLayerPopoverAboveFloating(t *testing.T) {
 }
 
 func TestLayerOpenedThisFrameResponds(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	id := ID("layer-new")
 	clicked := false
 	draw := func() {
-		c.PushLayer(LayerFloating, id, r)
-		clicked = c.Pressable(id, r, PressOpts{}).Clicked
-		c.PopLayer()
+		c.Layers.Push(LayerFloating, id, r)
+		clicked = c.Input.Pressable(id, r, PressOpts{}).Clicked
+		c.Layers.Pop()
 	}
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
 	if !clicked {
@@ -134,17 +134,17 @@ func TestLayerOpenedThisFrameResponds(t *testing.T) {
 }
 
 func TestLayerListRebuiltEachPass(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	floatID, baseID := ID("layer-removed"), ID("layer-revealed")
 	layerTestFrame(c, func() {
-		c.PushLayer(LayerFloating, floatID, r)
-		c.PopLayer()
+		c.Layers.Push(LayerFloating, floatID, r)
+		c.Layers.Pop()
 	})
 	layerTestFrame(c, func() {})
 	clicked := false
 	layerTestFrame(c, func() {
-		clicked = c.Pressable(baseID, r, PressOpts{}).Clicked
+		clicked = c.Input.Pressable(baseID, r, PressOpts{}).Clicked
 	}, layerTestClick(r.X+1, r.Y+1)...)
 	if !clicked {
 		t.Error("a layer absent from last pass still blocked the base widget")
@@ -152,19 +152,19 @@ func TestLayerListRebuiltEachPass(t *testing.T) {
 }
 
 func TestLayerPastCapKeepsInputWorking(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	outside := sdl.Rect{X: layerTestOutsideX, Y: layerTestOutsideY, W: layerTestW, H: layerTestH}
 	id := ID("layer-cap")
 	clicked := false
 	draw := func() {
 		for i := 0; i < layerCap+layerTestOvershoot; i++ {
-			c.PushLayer(LayerFloating, id.At(i), outside)
+			c.Layers.Push(LayerFloating, id.At(i), outside)
 		}
 		for i := 0; i < layerCap+layerTestOvershoot; i++ {
-			c.PopLayer()
+			c.Layers.Pop()
 		}
-		clicked = c.Pressable(id, r, PressOpts{}).Clicked
+		clicked = c.Input.Pressable(id, r, PressOpts{}).Clicked
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
@@ -174,20 +174,20 @@ func TestLayerPastCapKeepsInputWorking(t *testing.T) {
 }
 
 func TestLayerZeroAllocsPerFrame(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	id := ID("layer-alloc")
 	motion := layerTestMotion(r.X+1, r.Y+1)
 	frame := func() {
-		c.BeginFrame(0)
-		c.HandleEvent(motion)
-		c.BeginDraw()
-		c.PushLayer(LayerFloating, id, r)
-		_ = c.Hovering(r)
-		_, _ = c.Mouse()
-		_ = c.ModalOpen()
-		_ = c.ModalOrPopoverUnderPointer()
-		c.PopLayer()
+		c.Frame.Begin(0)
+		c.Input.HandleEvent(motion)
+		c.Frame.BeginDraw()
+		c.Layers.Push(LayerFloating, id, r)
+		_ = c.Input.Hovering(r)
+		_, _ = c.Input.Mouse()
+		_ = c.Layers.ModalOpen()
+		_ = c.Layers.ModalOrPopoverUnderPointer()
+		c.Layers.Pop()
 	}
 	frame()
 	if n := testing.AllocsPerRun(layerTestAllocRuns, frame); n != 0 {
@@ -215,16 +215,16 @@ func TestDropdownOutsidePressClosesWithoutClickThrough(t *testing.T) {
 	cur := 0
 	clicked := false
 	draw := func() {
-		clicked = c.Button(ID("outside-close-button"), outside, "outside")
-		next, changed := c.Dropdown(id, control, options, cur)
+		clicked = c.Widgets.Button(ID("outside-close-button"), outside, "outside")
+		next, changed := c.Dropdowns.Show(id, control, options, cur)
 		if changed {
 			cur = next
 		}
-		c.FinishFrame()
+		c.Frame.Finish()
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(outside.X+1, outside.Y+1)...)
-	if c.OpenDropdown() != NoWidget {
+	if c.Dropdowns.Open() != NoWidget {
 		t.Error("the outside press did not close the dropdown")
 	}
 	if clicked {
@@ -239,15 +239,15 @@ func TestDropdownOutsidePressClosesWithoutClickThrough(t *testing.T) {
 
 // TestSiblingLayersPastCapDoNotAllocate: more windows than the cap in one pass must not grow the list.
 func TestSiblingLayersPastCapDoNotAllocate(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	id := ID("layer-siblings")
 	frame := func() {
-		c.BeginFrame(0)
-		c.BeginDraw()
+		c.Frame.Begin(0)
+		c.Frame.BeginDraw()
 		for i := 0; i < layerCap+layerTestOvershoot; i++ {
-			c.PushLayer(LayerFloating, id.At(i), r)
-			c.PopLayer()
+			c.Layers.Push(LayerFloating, id.At(i), r)
+			c.Layers.Pop()
 		}
 	}
 	frame()
@@ -262,7 +262,7 @@ func TestPointerBlockedBelowModal(t *testing.T) {
 		modalTestH     = int32(800)
 		modalTestWheel = int32(2)
 	)
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	full := sdl.Rect{W: modalTestW, H: modalTestH}
 	baseID, modalID := ID("modal-base"), ID("modal-owner")
@@ -270,22 +270,22 @@ func TestPointerBlockedBelowModal(t *testing.T) {
 	var baseWheel, modalWheel int32
 	var baseRight, modalRight bool
 	draw := func() {
-		c.PushLayer(LayerModal, modalID, full)
-		c.PopLayer()
-		baseClicked = c.Pressable(baseID, r, PressOpts{}).Clicked
-		x, y := c.Mouse()
+		c.Layers.Push(LayerModal, modalID, full)
+		c.Layers.Pop()
+		baseClicked = c.Input.Pressable(baseID, r, PressOpts{}).Clicked
+		x, y := c.Input.Mouse()
 		baseRaw = PointIn(x, y, r)
 		baseOffscreen = x == -1 && y == -1
-		baseRight = c.RightClicked()
-		baseWheel = c.WheelIn(r)
-		c.PushLayer(LayerModal, modalID, full)
-		modalClicked = c.Pressable(modalID, r, PressOpts{}).Clicked
-		x, y = c.Mouse()
+		baseRight = c.Input.RightClicked()
+		baseWheel = c.Input.WheelIn(r)
+		c.Layers.Push(LayerModal, modalID, full)
+		modalClicked = c.Input.Pressable(modalID, r, PressOpts{}).Clicked
+		x, y = c.Input.Mouse()
 		modalRaw = PointIn(x, y, r)
 		modalPosition = x == r.X+1 && y == r.Y+1
-		modalRight = c.RightClicked()
-		modalWheel = c.WheelIn(r)
-		c.PopLayer()
+		modalRight = c.Input.RightClicked()
+		modalWheel = c.Input.WheelIn(r)
+		c.Layers.Pop()
 	}
 	events := append(layerTestClick(r.X+1, r.Y+1),
 		&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_RIGHT, X: r.X + 1, Y: r.Y + 1},
@@ -300,19 +300,19 @@ func TestPointerBlockedBelowModal(t *testing.T) {
 }
 
 func TestMouseRealBetweenPasses(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	id := ID("modal-between-passes")
 	layerTestFrame(c, func() {
-		c.PushLayer(LayerModal, id, r)
-		c.PopLayer()
+		c.Layers.Push(LayerModal, id, r)
+		c.Layers.Pop()
 	}, layerTestMotion(r.X+1, r.Y+1))
-	c.BeginDraw()
-	if x, y := c.Mouse(); x != -1 || y != -1 {
+	c.Frame.BeginDraw()
+	if x, y := c.Input.Mouse(); x != -1 || y != -1 {
 		t.Fatal("fixture: the open pass did not hide the pointer beneath its modal")
 	}
-	c.FinishFrame()
-	if x, y := c.Mouse(); x != r.X+1 || y != r.Y+1 {
+	c.Frame.Finish()
+	if x, y := c.Input.Mouse(); x != r.X+1 || y != r.Y+1 {
 		t.Fatalf("between passes Mouse = (%d,%d), want the real (%d,%d)", x, y, r.X+1, r.Y+1)
 	}
 }
@@ -322,22 +322,22 @@ func TestSecondModalWins(t *testing.T) {
 		secondModalW = int32(1000)
 		secondModalH = int32(800)
 	)
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	full := sdl.Rect{W: secondModalW, H: secondModalH}
 	firstID, secondID := ID("modal-first"), ID("modal-second")
 	firstClicked, secondClicked, firstRaw, secondRaw := false, false, false, false
 	draw := func() {
-		c.PushLayer(LayerModal, firstID, full)
-		firstClicked = c.Pressable(firstID, r, PressOpts{}).Clicked
-		x, y := c.Mouse()
+		c.Layers.Push(LayerModal, firstID, full)
+		firstClicked = c.Input.Pressable(firstID, r, PressOpts{}).Clicked
+		x, y := c.Input.Mouse()
 		firstRaw = PointIn(x, y, r)
-		c.PopLayer()
-		c.PushLayer(LayerModal, secondID, full)
-		secondClicked = c.Pressable(secondID, r, PressOpts{}).Clicked
-		x, y = c.Mouse()
+		c.Layers.Pop()
+		c.Layers.Push(LayerModal, secondID, full)
+		secondClicked = c.Input.Pressable(secondID, r, PressOpts{}).Clicked
+		x, y = c.Input.Mouse()
 		secondRaw = PointIn(x, y, r)
-		c.PopLayer()
+		c.Layers.Pop()
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
@@ -350,7 +350,7 @@ func TestSecondModalWins(t *testing.T) {
 }
 
 func TestLayerOrderPopoverModalFloatingBase(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	baseID := ID("order-base")
 	floatID := ID("order-float")
@@ -358,14 +358,14 @@ func TestLayerOrderPopoverModalFloatingBase(t *testing.T) {
 	popoverID := ID("order-popover")
 	var clicked [LayerPopover + 1]bool
 	draw := func() {
-		clicked[layerBase] = c.Pressable(baseID, r, PressOpts{}).Clicked
+		clicked[layerBase] = c.Input.Pressable(baseID, r, PressOpts{}).Clicked
 		for _, e := range []struct {
 			kind Layer
 			id   WidgetID
 		}{{LayerFloating, floatID}, {LayerModal, modalID}, {LayerPopover, popoverID}} {
-			c.PushLayer(e.kind, e.id, r)
-			clicked[e.kind] = c.Pressable(e.id, r, PressOpts{}).Clicked
-			c.PopLayer()
+			c.Layers.Push(e.kind, e.id, r)
+			clicked[e.kind] = c.Input.Pressable(e.id, r, PressOpts{}).Clicked
+			c.Layers.Pop()
 		}
 	}
 	layerTestFrame(c, draw)
@@ -376,32 +376,32 @@ func TestLayerOrderPopoverModalFloatingBase(t *testing.T) {
 }
 
 func TestEscapeClosesTopLayerOnly(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	r := layerTestRect()
 	firstID, secondID, plainID := ID("esc-first"), ID("esc-second"), ID("esc-plain")
 	firstOpen, secondOpen, plainOpen := true, true, true
 	draw := func() {
 		if firstOpen {
-			c.PushLayer(LayerFloating, firstID, r)
-			if c.EscFor(firstID) {
+			c.Layers.Push(LayerFloating, firstID, r)
+			if c.Layers.EscFor(firstID) {
 				firstOpen = false
 			}
-			c.PopLayer()
+			c.Layers.Pop()
 		}
 		if secondOpen {
-			c.PushLayer(LayerFloating, secondID, r)
-			if c.EscFor(secondID) {
+			c.Layers.Push(LayerFloating, secondID, r)
+			if c.Layers.EscFor(secondID) {
 				secondOpen = false
 			}
-			c.PopLayer()
+			c.Layers.Pop()
 		}
 		if plainOpen {
-			c.PushLayer(LayerPopover, plainID, r)
-			c.PopLayer()
+			c.Layers.Push(LayerPopover, plainID, r)
+			c.Layers.Pop()
 		}
 	}
 	layerTestFrame(c, draw)
-	if c.EscGoesToLayer() {
+	if c.Layers.EscGoesToLayer() {
 		t.Fatal("Escape goes to a layer before any Escape was pressed")
 	}
 	layerTestFrame(c, draw, layerTestEscape())
@@ -415,7 +415,7 @@ func TestEscapeClosesTopLayerOnly(t *testing.T) {
 	plainOpen = false
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestEscape())
-	if c.EscGoesToLayer() {
+	if c.Layers.EscGoesToLayer() {
 		t.Fatal("Escape goes to a layer when none called EscFor in the last pass")
 	}
 }
@@ -435,22 +435,22 @@ func TestDropdownInsideModalIsClickable(t *testing.T) {
 	options := []string{"one", "two"}
 	cur := 0
 	draw := func() {
-		c.PushLayer(LayerModal, modalID, full)
-		next, changed := c.Dropdown(dropdownID, control, options, cur)
+		c.Layers.Push(LayerModal, modalID, full)
+		next, changed := c.Dropdowns.Show(dropdownID, control, options, cur)
 		if changed {
 			cur = next
 		}
-		c.PopLayer()
-		c.FinishFrame()
+		c.Layers.Pop()
+		c.Frame.Finish()
 	}
 	layerTestFrame(c, draw)
 	layerTestFrame(c, draw, layerTestClick(control.X+1, control.Y+1)...)
-	if c.OpenDropdown() != dropdownID {
+	if c.Dropdowns.Open() != dropdownID {
 		t.Fatal("the dropdown inside the modal did not open")
 	}
 	listY := control.Y + control.H
 	layerTestFrame(c, draw, layerTestClick(control.X+1, listY+control.H+control.H/2)...)
-	if cur != dropdownPickedIndex || c.OpenDropdown() != NoWidget {
-		t.Fatalf("the dropdown row inside the modal did not pick: cur=%d open=%v", cur, c.OpenDropdown() != NoWidget)
+	if cur != dropdownPickedIndex || c.Dropdowns.Open() != NoWidget {
+		t.Fatalf("the dropdown row inside the modal did not pick: cur=%d open=%v", cur, c.Dropdowns.Open() != NoWidget)
 	}
 }

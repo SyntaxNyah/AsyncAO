@@ -69,15 +69,15 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 		y += 6
 	}
 	if dir := config.UserFontsDir(); dir != "" {
-		c.Label(pad, y+4, "Folder:", uikit.ColText)
-		c.LabelClipped(pad+60, y+4, w-60-190, dir, uikit.ColTextDim)
-		if c.Button(uikit.ID("App.drawPanelFontSettings/Open"), sdl.Rect{X: pad + w - 186, Y: y, W: 86, H: btnH}, "Open") {
+		c.Text.Label(pad, y+4, "Folder:", uikit.ColText)
+		c.Text.LabelClipped(pad+60, y+4, w-60-190, dir, uikit.ColTextDim)
+		if c.Widgets.Button(uikit.ID("App.drawPanelFontSettings/Open"), sdl.Rect{X: pad + w - 186, Y: y, W: 86, H: btnH}, "Open") {
 			a.openInFileManager(dir)
 		}
-		if c.Button(uikit.ID("App.drawPanelFontSettings/Reload theme"), sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH}, "Reload theme") {
+		if c.Widgets.Button(uikit.ID("App.drawPanelFontSettings/Reload theme"), sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH}, "Reload theme") {
 			a.applyThemeAsync()
 		}
-		c.Tooltip(sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH},
+		c.Tips.Tooltip(sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH},
 			"Read the theme again — use this after adding font files, so you don't have to restart.")
 		y += btnH + 10
 	}
@@ -85,16 +85,16 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 	y = a.settingsSection(y, w, "Font and size per panel")
 	y = a.settingsDesc(pad, y, "Your own font and text size for each part of the courtroom, overriding whatever the theme picked. Leave a box empty to keep the theme's choice for that panel — the two are independent, so you can make one panel bigger without changing its font.", uikit.ColTextDim)
 	y += 6
-	c.Label(pad+panelFontLabelW, y, "Font family or file", uikit.ColTextDim)
-	c.Label(pad+panelFontLabelW+panelFontFamilyW+8, y, "Size", uikit.ColTextDim)
+	c.Text.Label(pad+panelFontLabelW, y, "Font family or file", uikit.ColTextDim)
+	c.Text.Label(pad+panelFontLabelW+panelFontFamilyW+8, y, "Size", uikit.ColTextDim)
 	y += 18
 
 	for i := range panelFontRows {
 		row := &panelFontRows[i]
 		cur := a.d.Prefs.Load().PanelFontFor(row.id)
 
-		c.Label(pad, y+4, row.label, uikit.ColText)
-		c.Tooltip(sdl.Rect{X: pad, Y: y, W: panelFontLabelW, H: fieldH}, row.hint)
+		c.Text.Label(pad, y+4, row.label, uikit.ColText)
+		c.Tips.Tooltip(sdl.Rect{X: pad, Y: y, W: panelFontLabelW, H: fieldH}, row.hint)
 
 		famRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontFamilyW, H: fieldH}
 		next, below := a.fontFamilyField(uikit.ID("panelfont-").With(row.id), famRect, cur.Family, a.panelFontPlaceholder(row.el))
@@ -110,18 +110,18 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 		sizeID := uikit.ID("panelsize-").With(row.id)
 		sizeRect := sdl.Rect{X: pad + panelFontLabelW + panelFontFamilyW + 8, Y: y, W: panelFontSizeW, H: fieldH}
 		shown := a.panelSizeText(sizeID, row.id, cur.SizePx)
-		if next, _ := c.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(row.el))); next != shown {
+		if next, _ := c.Fields.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(row.el))); next != shown {
 			a.commitPanelSize(sizeID, row.id, cur, next)
 		}
 		y += fieldH + 4 + below
 	}
 
 	y += 4
-	if c.Button(uikit.ID("App.drawPanelFontSettings/Put every panel back"), sdl.Rect{X: pad, Y: y, W: 190, H: btnH}, "Put every panel back") {
+	if c.Widgets.Button(uikit.ID("App.drawPanelFontSettings/Put every panel back"), sdl.Rect{X: pad, Y: y, W: 190, H: btnH}, "Put every panel back") {
 		a.d.Prefs.ClearPanelFonts()
 		a.applyPanelFontPrefs()
 	}
-	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 190, H: btnH},
+	c.Tips.Tooltip(sdl.Rect{X: pad, Y: y, W: 190, H: btnH},
 		"Clear all eight overrides at once and go back to the theme's fonts. Worth knowing about before you try a font you can't read.")
 	y += btnH + 6
 
@@ -140,7 +140,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 // panelSizeText is the size box's text: what the user is typing while focused, otherwise the saved value.
 // A half-typed number is held as text and never goes through the clamp.
 func (a *App) panelSizeText(fieldID uikit.WidgetID, rowID string, saved int) string {
-	if a.ctx.Focused() == fieldID {
+	if a.ctx.Focus.ID() == fieldID {
 		if s, editing := a.panelSizeEdit[rowID]; editing {
 			return s
 		}

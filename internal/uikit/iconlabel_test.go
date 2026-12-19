@@ -7,7 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// TestIconLabelCentresTheInk pins IconLabel's contract: the visible pixels of the
+// TestIconLabelCentresTheInk pins Text.IconLabel's contract: the visible pixels of the
 // symbol end up centred in the rect, however low or high the glyph sits in its
 // font's line box. A full stop is the stand-in: it is in the embedded face (no
 // system font needed) and its ink sits on the baseline, far below the line's
@@ -31,7 +31,7 @@ func TestIconLabelCentresTheInk(t *testing.T) {
 	_ = ren.SetDrawColor(0, 0, 0, 0)
 	_ = ren.Clear()
 	r := sdl.Rect{X: rectInset, Y: rectInset, W: rectEdge, H: rectEdge}
-	c.IconLabel(r, ".", sdl.Color{R: 255, G: 255, B: 255, A: 255})
+	c.Text.IconLabel(r, ".", sdl.Color{R: 255, G: 255, B: 255, A: 255})
 
 	pix := make([]byte, canvas*canvas*bytesPP)
 	if err := ren.ReadPixels(&sdl.Rect{W: canvas, H: canvas}, uint32(sdl.PIXELFORMAT_ARGB8888), unsafe.Pointer(&pix[0]), canvas*bytesPP); err != nil {

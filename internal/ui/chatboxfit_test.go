@@ -226,7 +226,7 @@ func TestShownameAlignZeroValueIsLeft(t *testing.T) {
 func TestClassicChatOverlayInsetValuesUnchanged(t *testing.T) {
 	// chatOverlayBoldNudge is deliberately GONE from this list, and from the client
 	// (F1b): the showname's weight is now rasterized into the glyphs by
-	// LabelEmoji instead of drawn a second time one logical pixel to the right.
+	// Text.LabelEmoji instead of drawn a second time one logical pixel to the right.
 	// That offset was the only inset here that was not a layout value — it was a
 	// rendering trick — and at a fractional UI scale it multiplied into a visible
 	// double image. Every remaining inset is unchanged, which is what this test is for.
@@ -260,7 +260,7 @@ func TestClassicChatOverlayInsetValuesUnchanged(t *testing.T) {
 // Text-to-box scale parity: the canvas fold.
 // ---------------------------------------------------------------------------
 
-// faceSizeFor mirrors Ctx.buildSet's own size arithmetic
+// faceSizeFor mirrors Ctx.Fonts.buildSet's own size arithmetic
 //
 //	size = UIFontSize * pct * devPct / (DefaultScalePct ^ 2)
 //
@@ -393,7 +393,7 @@ func TestCanonFontPctOpensTheSameFaceSize(t *testing.T) {
 // TestCanvasFontFoldDoesNotThrashOnDragResize is the performance contract.
 //
 // Every fontSet keys on the percent, and a rebuild there closes and re-opens the
-// whole chain and then calls PurgeTextCache — which destroys every cached label
+// whole chain and then calls Text.PurgeCache — which destroys every cached label
 // texture and the entire text atlas. That is priced as a settings action. Folding
 // the canvas scale in means the percent now moves with the WINDOW, and a live
 // drag-resize delivers a new size every frame, so the fold must not ask for a new

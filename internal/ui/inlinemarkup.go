@@ -6,10 +6,10 @@ package ui
 // insertICInline inserts code into the IC message at the caret, keeping focus and advancing the caret past the
 // inserted runes. If the IC field isn't focused it appends.
 func (a *App) insertICInline(code string) {
-	if next, ok := a.ctx.InsertAtCaret(icFieldID, a.draftRef().IC, code); ok {
+	if next, ok := a.ctx.Fields.InsertAtCaret(icFieldID, a.draftRef().IC, code); ok {
 		a.draftRef().IC = next
 		return
 	}
 	a.draftRef().IC += code
-	a.ctx.FocusField(icFieldID)
+	a.ctx.Focus.Request(icFieldID)
 }

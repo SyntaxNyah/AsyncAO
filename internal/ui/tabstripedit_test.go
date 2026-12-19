@@ -66,7 +66,7 @@ func dragStrip(t *testing.T, a *App, ctx *uikit.Ctx, dx, dy int32) (before, afte
 	pointAt(ctx, pointerX(ctx)+dx, pointerY(ctx)+dy)
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
-	ctx.TakeClick()
+	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	after, ok = a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 	if !ok {
@@ -271,7 +271,7 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 	pointAt(ctx, pointerX(ctx)+30, pointerY(ctx)+120)
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
-	ctx.TakeClick()
+	ctx.Input.TakeClick()
 	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	after, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 	if after.W != box.W || after.H != box.H {
@@ -296,14 +296,14 @@ func TestTabStripResetPathsUnparkTheStrip(t *testing.T) {
 			pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
 			rightClick(ctx)
 			drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-			ctx.TakeRightClick()
+			ctx.Input.TakeRightClick()
 		}},
 		{"reset all", func(a *App, ctx *uikit.Ctx) {
 			// The banner's "Reset all" chip, hit the way the editor hit-tests it.
 			pointAt(ctx, stripEditW-70-pad-96+45, 12)
 			click(ctx)
 			drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
-			ctx.TakeClick()
+			ctx.Input.TakeClick()
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

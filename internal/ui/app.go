@@ -1096,7 +1096,7 @@ type App struct {
 	jukeSearch   string // filters playlists (top) or songs (inside one)
 	jukeScroll   int32
 	aboutScroll  int32 // About screen scroll offset (the page outgrew small windows)
-	// About prose is reflowed with WrapText and cached by column width, so the wrap runs only on a resize.
+	// About prose is reflowed with Text.Wrap and cached by column width, so the wrap runs only on a resize.
 	aboutFlatW int32           // content width the cache was built for (0 = none)
 	aboutFlat  []aboutFlatLine // flattened, wrapped render lines
 	// Changelog: same width-keyed reflow cache as About.
@@ -1129,7 +1129,7 @@ type App struct {
 func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a := &App{
 		ctx:                 ctx,
-		flash:               ctx.FlashWindow,
+		flash:               ctx.Window.Flash,
 		d:                   d,
 		screen:              ScreenLobby,
 		lastDPIDisplayIndex: -1, // #77 Part B: no DPI query yet (SeedDisplayDPIScale sets it)
@@ -1170,7 +1170,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	}
 	// A dropdown row or lobby label can be the first emoji on screen, so the widget kit must be able to start the face
 	// read.
-	ctx.SetEmojiLoader(a.ensureEmojiFontLoad)
+	ctx.Fonts.SetEmojiLoader(a.ensureEmojiFontLoad)
 	// Held-frame bridge: when the LRU must evict an on-screen stage layer to fit a cap-sized page, the store moves one
 	// frame to its pinned tier and the viewport draws that instead of exposing the black stage fill
 	// (render/textures.go).
@@ -1195,7 +1195,7 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a.areaPct = a.logPct                                                               // same for the Areas list (all three hosts: docked tab, torn, themed)
 	a.modDashPct = a.logPct                                                            // same for the Mod/CM dashboard lists
 	a.uiScalePct = d.Prefs.Load().UIScalePct
-	ctx.SetUIScale(a.uiScalePct)
+	ctx.Scale.SetUI(a.uiScalePct)
 	a.applyFontConfig() // dyslexia toggle or manual font path, resolved once
 	a.RefreshServers()
 	// Restore-on-launch: Frame reconnects one tab per frame. Capped so we never queue a connect allocateTab would
@@ -1269,7 +1269,7 @@ func (a *App) SetDisplayDPIScale(pct int) {
 // display change. It prefers host.WindowDPI because sdl.GetDisplayDPI reports a flat 96 under per-monitor-v2 awareness.
 // Runtime-only and auto path only: a saved manual scale still wins.
 func (a *App) SeedDisplayDPIScale() {
-	win := a.ctx.Window()
+	win := a.ctx.Window.Handle()
 	if win == nil {
 		return
 	}
@@ -1296,7 +1296,7 @@ func (a *App) SeedDisplayDPIScale() {
 // NoteDisplayChanged re-seeds the auto scale once the window has moved to a different monitor.
 // WINDOWEVENT_MOVED fires per drag, so a same-monitor move must cost no syscall or font rebuild. Render thread.
 func (a *App) NoteDisplayChanged() {
-	win := a.ctx.Window()
+	win := a.ctx.Window.Handle()
 	if win == nil {
 		return
 	}
@@ -1316,14 +1316,14 @@ func (a *App) NoteFocusLost() {
 	if a.ctx == nil {
 		return
 	}
-	a.ctx.Blur()
+	a.ctx.Focus.Blur()
 }
 
 // SetAutoScaleFromWindow updates the auto UI scale from the physical window size while auto-scale is on: the larger of
 // DPI and window scale, floored at 100, snapped to the step, capped at the manual bounds.
 //
-// Text stays crisp across a step because SetUIScale re-rasterizes at device size and blits stay device-exact
-// (MessageRaster.DrawScaled, see deviceExact). Image surfaces and procedural textures (colorwheel.go, shapemask.go,
+// Text stays crisp across a step because Scale.SetUI re-rasterizes at device size and blits stay device-exact
+// (MessageRaster.DrawScaled, see deviceExact). Image surfaces and procedural textures (colorwheel.go, draw_shapemask.go,
 // gentex.go) have no higher-resolution source and stretch.
 func (a *App) SetAutoScaleFromWindow(winW, winH int32) {
 	if !a.d.Prefs.Load().UIScaleAutoOn {
@@ -1339,7 +1339,7 @@ func (a *App) SetAutoScaleFromWindow(winW, winH int32) {
 	pct = value.Clamp(pct, config.MinUIScalePercent, config.MaxUIScalePercent)
 	if pct != a.detectedScalePct {
 		a.detectedScalePct = pct
-		a.ctx.SetUIScale(a.UIScale()) // mouse unprojection follows immediately
+		a.ctx.Scale.SetUI(a.UIScale()) // mouse unprojection follows immediately
 	}
 }
 
@@ -1369,11 +1369,11 @@ func (a *App) ensureCharLower() {
 	}
 }
 
-// charHoverIDPrefix namespaces the grid's HoverPreview ids: the kit keys dwell state by id across the frame,
+// charHoverIDPrefix namespaces the grid's Tips.HoverPreview ids: the kit keys dwell state by id across the frame,
 // so a bare character name could collide with other widgets built from it.
 const charHoverIDPrefix = "char:"
 
-// charHoverID is char i's cached HoverPreview id. Out of range it rebuilds rather than panic in a draw loop.
+// charHoverID is char i's cached Tips.HoverPreview id. Out of range it rebuilds rather than panic in a draw loop.
 func (a *App) charHoverID(i int) string {
 	if i >= 0 && i < len(a.activeScreen().charHoverIDs) {
 		return a.activeScreen().charHoverIDs[i]

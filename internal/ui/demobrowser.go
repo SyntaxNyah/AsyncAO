@@ -346,9 +346,9 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	}
 	c := a.ctx
 	layerID := id.With("layer")
-	c.PushLayer(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(layerID) {
+	c.Layers.Push(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(layerID) {
 		s.open = false
 		return
 	}
@@ -375,16 +375,16 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	px := (w - pw) / 2
 	py := (h - ph) / 2
 	panel := sdl.Rect{X: px, Y: py, W: pw, H: ph}
-	c.Fill(panel, uikit.ColBackground)
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(panel, uikit.ColBackground)
+	c.Draw.Border(panel, uikit.ColAccent)
 
 	inX := px + 12
 	inW := pw - 24
 	y := py + 10
 
-	c.Label(inX, y, browseTitle(s.purpose), uikit.ColText)
+	c.Text.Label(inX, y, browseTitle(s.purpose), uikit.ColText)
 	closeR := sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}
-	if c.Button(id.With("✕"), closeR, "✕") {
+	if c.Widgets.Button(id.With("✕"), closeR, "✕") {
 		s.open = false
 		return
 	}
@@ -395,19 +395,19 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	pathW := inW
 	if s.merged {
 		const srcLabel = "asset sources ▸"
-		sw := c.TextWidth(srcLabel) + 8
-		c.Label(inX, y, srcLabel, uikit.ColTextDim)
+		sw := c.Text.Width(srcLabel) + 8
+		c.Text.Label(inX, y, srcLabel, uikit.ColTextDim)
 		if s.dir == "" {
-			c.LabelClipped(inX+sw, y, pathW-sw, "(merged root)", uikit.ColTextDim)
+			c.Text.LabelClipped(inX+sw, y, pathW-sw, "(merged root)", uikit.ColTextDim)
 		} else {
-			c.LabelClipped(inX+sw, y, pathW-sw, s.dir, uikit.ColText)
+			c.Text.LabelClipped(inX+sw, y, pathW-sw, s.dir, uikit.ColText)
 		}
 	} else {
 		pathText := s.dir
 		if s.isDrivesView() {
 			pathText = "This PC (drives)"
 		}
-		c.LabelClipped(inX, y, pathW, pathText, uikit.ColTextDim)
+		c.Text.LabelClipped(inX, y, pathW, pathText, uikit.ColTextDim)
 	}
 	y += 22
 
@@ -415,17 +415,17 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	// because every one leaves the mounts;
 	// its row says the listing is local only.
 	if s.merged {
-		c.LabelClipped(inX, y+4, inW, mergedBrowseTip, uikit.ColAccent)
+		c.Text.LabelClipped(inX, y+4, inW, mergedBrowseTip, uikit.ColAccent)
 		y += btnH + 8
 	} else {
 		qx := inX
 		quick := func(label, target string, enabled bool) {
-			bw := c.TextWidth(label) + 16
+			bw := c.Text.Width(label) + 16
 			if bw < 40 {
 				bw = 40
 			}
 			r := sdl.Rect{X: qx, Y: y, W: bw, H: btnH}
-			if c.Button(id.With(label), r, label) && enabled {
+			if c.Widgets.Button(id.With(label), r, label) && enabled {
 				a.navBrowseTo(target)
 			}
 			qx += bw + 6
@@ -441,7 +441,7 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	}
 
 	if s.loading {
-		c.Label(inX, y, "Loading…", uikit.ColTextDim)
+		c.Text.Label(inX, y, "Loading…", uikit.ColTextDim)
 		y += 18
 	} else if s.loadErr != "" {
 		// The merged browse's one refusal is the no-sources state, already a sentence,
@@ -450,7 +450,7 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		if s.merged {
 			note = ""
 		}
-		c.LabelClipped(inX, y, inW, note+s.loadErr, uikit.ColDanger)
+		c.Text.LabelClipped(inX, y, inW, note+s.loadErr, uikit.ColDanger)
 		y += 18
 	}
 
@@ -460,7 +460,7 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		listH = browseRowH
 	}
 	listRect := sdl.Rect{X: inX, Y: listTop, W: inW, H: listH}
-	c.Fill(listRect, uikit.ColPanel)
+	c.Draw.Fill(listRect, uikit.ColPanel)
 
 	// A leading ".." row, except at the drives view and the merged root,
 	// where the clamp keeps the browser in its mounts.
@@ -479,7 +479,7 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		rowW -= trackW + 4
 	}
 
-	if ticks := c.WheelIn(listRect); ticks != 0 {
+	if ticks := c.Input.WheelIn(listRect); ticks != 0 {
 		s.scroll -= ticks * browseRowH
 	}
 	maxScroll := contentH - listH
@@ -488,9 +488,9 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	}
 	s.scroll = value.Clamp(s.scroll, 0, maxScroll)
 
-	// Raw SetClipRect clips drawing only; PushClip mirrors the clip into hovering and pressing. A flat loop,
+	// Raw SetClipRect clips drawing only; Draw.PushClip mirrors the clip into hovering and pressing. A flat loop,
 	// so no closure.
-	clipPrev := c.PushClip(listRect)
+	clipPrev := c.Draw.PushClip(listRect)
 	upRows := int32(0)
 	if showUp {
 		upRows = 1
@@ -503,24 +503,24 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		row := sdl.Rect{X: inX + 4, Y: ry, W: rowW, H: browseRowH - 2}
 
 		if s.more > 0 && i == int32(rowCount)-1 {
-			c.LabelClipped(row.X+8, row.Y+4, row.W-16, browseMoreLabel(s.more), uikit.ColTextDim)
+			c.Text.LabelClipped(row.X+8, row.Y+4, row.W-16, browseMoreLabel(s.more), uikit.ColTextDim)
 			continue
 		}
 
-		if c.Hovering(row) {
-			c.Fill(row, uikit.ColPanelHi)
+		if c.Input.Hovering(row) {
+			c.Draw.Fill(row, uikit.ColPanelHi)
 		}
 
 		if showUp && i == 0 {
-			if c.Pressable(id.With("row").At(int(i)), row, uikit.PressOpts{}).Clicked {
+			if c.Input.Pressable(id.With("row").At(int(i)), row, uikit.PressOpts{}).Clicked {
 				a.navBrowseTo(s.parentDir())
 			}
-			c.Label(row.X+8, row.Y+4, "⬆", uikit.ColText)
-			c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, "..", uikit.ColText)
+			c.Text.Label(row.X+8, row.Y+4, "⬆", uikit.ColText)
+			c.Text.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, "..", uikit.ColText)
 			continue
 		}
 		e := s.entries[i-upRows]
-		if c.Pressable(id.With("row").At(int(i)), row, uikit.PressOpts{}).Clicked {
+		if c.Input.Pressable(id.With("row").At(int(i)), row, uikit.PressOpts{}).Clicked {
 			if e.isDir {
 				a.navBrowseTo(s.joinBrowseDir(e.name))
 			} else {
@@ -532,14 +532,14 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		if e.isDir {
 			icon = "📁"
 		}
-		c.Label(row.X+8, row.Y+4, icon, uikit.ColText)
-		c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, e.name, uikit.ColText)
+		c.Text.Label(row.X+8, row.Y+4, icon, uikit.ColText)
+		c.Text.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, e.name, uikit.ColText)
 	}
-	c.PopClip(clipPrev)
+	c.Draw.PopClip(clipPrev)
 
 	if contentH > listH {
 		track := sdl.Rect{X: inX + inW - trackW, Y: listTop, W: trackW, H: listH}
-		s.scroll = c.VScrollbar(uikit.ID("demobrowse"), track, s.scroll, contentH, listH)
+		s.scroll = c.Widgets.VScrollbar(uikit.ID("demobrowse"), track, s.scroll, contentH, listH)
 	}
 }
 

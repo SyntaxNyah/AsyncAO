@@ -19,7 +19,7 @@ const (
 // drawCPURendererSetting is the switch for the CPU renderer the client falls back to when the graphics driver freezes.
 func (a *App) drawCPURendererSetting(y int32) int32 {
 	on := a.d.Prefs.Load().CPURenderer
-	if next := a.ctx.Checkbox(uikit.ID("App.drawCPURendererSetting").With(cpuRendererLabel), a.formX, y, cpuRendererLabel, on); next != on {
+	if next := a.ctx.Widgets.Checkbox(uikit.ID("App.drawCPURendererSetting").With(cpuRendererLabel), a.formX, y, cpuRendererLabel, on); next != on {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.CPURenderer = next })
 		settings.statusLine = cpuRendererRestartNote
 	}

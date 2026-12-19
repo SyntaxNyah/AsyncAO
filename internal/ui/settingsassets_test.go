@@ -27,21 +27,21 @@ func TestScrollbarReleaseDoesNotRemoveMount(t *testing.T) {
 	remove := sdl.Rect{X: a.formX + a.formW - mountRemoveW, W: mountRemoveW, H: mountCtlH}
 	x, y := remove.X+remove.W/2, remove.Y+remove.H/2
 
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	pressAt(a.ctx, track.W/2, track.H/2)
-	scroll = a.ctx.VScrollbar(scrollID, track, scroll, scrollContentH, track.H)
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	scroll = a.ctx.Widgets.VScrollbar(scrollID, track, scroll, scrollContentH, track.H)
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	releaseAt(a.ctx, x, y)
-	a.ctx.VScrollbar(scrollID, track, scroll, scrollContentH, track.H)
+	a.ctx.Widgets.VScrollbar(scrollID, track, scroll, scrollContentH, track.H)
 	if act := a.rowControls(controlsID, 0, 0, 1); act != rowKeep {
 		t.Fatalf("scrollbar release over Remove returned action %d, want rowKeep", act)
 	}
 
 	// A fresh click after the drag still reaches Remove, proving the fixture and capture release both work.
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	clickAt(a.ctx, x, y)
 	if act := a.rowControls(controlsID, 0, 0, 1); act != rowRemove {
 		t.Fatalf("fresh Remove click returned action %d, want rowRemove", act)

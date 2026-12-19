@@ -96,21 +96,23 @@ func serverSecurityColor(e *network.ServerEntry) sdl.Color {
 func (a *App) serverButton(id uikit.WidgetID, r sdl.Rect, label string, look serverLook, isBold bool) bool {
 	c := a.ctx
 	fill, edge, ink := look.fill, look.edge, look.ink
-	if c.Hovering(r) {
+	if c.Input.Hovering(r) {
 		fill, edge, ink = look.hoverFill, look.hoverEdge, look.hoverInk
 	}
-	c.RoundRect(r, a.wardRad(wardRadSeg), 1, fill, edge)
-	face := c.ChromeFace()
-	w, _ := c.FontTextWidth(face, label, isBold)
-	c.LabelClippedFont(face, r.X+max((r.W-w)/2, 0), r.Y+(r.H-a.wardLineH())/2, r.W, label, ink, isBold)
-	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
+	c.Draw.RoundRect(r, a.wardRad(wardRadSeg), 1, fill, edge)
+	face := c.Fonts.ChromeFace()
+	w, _ := c.Text.FontWidth(face, label, isBold)
+	c.Text.LabelClippedFont(face, r.X+max((r.W-w)/2, 0), r.Y+(r.H-a.wardLineH())/2, r.W, label, ink, isBold)
+	return c.Input.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
-func (a *App) serverButtonW(label string) int32 { return a.ctx.TextWidth(label) + 2*serverButtonPad }
+func (a *App) serverButtonW(label string) int32 {
+	return a.ctx.Text.Width(label) + 2*serverButtonPad
+}
 
 // drawServerIcon draws an icon, size pixels wide, in the middle of r.
 func (a *App) drawServerIcon(icon uikit.Icon, r sdl.Rect, size int32, ink sdl.Color) {
-	a.ctx.Icon(icon, sdl.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, ink)
+	a.ctx.Draw.Icon(icon, sdl.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, ink)
 }
 
 func (a *App) serverField(id uikit.WidgetID, r sdl.Rect, value, hint string, isLocked bool) (string, bool) {
@@ -119,15 +121,15 @@ func (a *App) serverField(id uikit.WidgetID, r sdl.Rect, value, hint string, isL
 	switch {
 	case a.lobby.badField == id:
 		edge = wcDanger
-	case c.Focused() == id:
+	case c.Focus.ID() == id:
 		edge = a.ward.accent
 	}
-	c.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)
+	c.Draw.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)
 	if isLocked {
-		c.LabelClipped(r.X+serverGap, r.Y+(r.H-a.wardLineH())/2, r.W-2*serverGap, value, lcDim)
+		c.Text.LabelClipped(r.X+serverGap, r.Y+(r.H-a.wardLineH())/2, r.W-2*serverGap, value, lcDim)
 		return value, false
 	}
-	next, enter := c.TextFieldBare(id, sdl.Rect{X: r.X + 2, Y: r.Y + 1, W: r.W - 4, H: r.H - 2}, value, hint)
+	next, enter := c.Fields.TextFieldBare(id, sdl.Rect{X: r.X + 2, Y: r.Y + 1, W: r.W - 4, H: r.H - 2}, value, hint)
 	if next != value && a.lobby.badField == id {
 		a.lobby.badField = uikit.NoWidget
 	}
@@ -138,28 +140,28 @@ func (a *App) serverField(id uikit.WidgetID, r sdl.Rect, value, hint string, isL
 func (a *App) serverCheck(id uikit.WidgetID, x, midY int32, label string, isOn bool, ink sdl.Color) bool {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: serverCheckW(c, label), H: serverBarButtonH}
-	if c.Hovering(r) {
+	if c.Input.Hovering(r) {
 		ink = wcText
 	}
 	a.wardCheck(x, midY-wardCheckPx/2, isOn)
-	c.Label(x+wardCheckPx+serverGap, midY-a.wardLineH()/2, label, ink)
-	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
+	c.Text.Label(x+wardCheckPx+serverGap, midY-a.wardLineH()/2, label, ink)
+	return c.Input.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 func serverCheckW(c *uikit.Ctx, label string) int32 {
-	return wardCheckPx + serverGap + c.TextWidth(label)
+	return wardCheckPx + serverGap + c.Text.Width(label)
 }
 
 // serverLink draws a word to click at x.
 func (a *App) serverLink(id uikit.WidgetID, x, midY int32, label string, do serverAction) {
 	c := a.ctx
-	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: c.TextWidth(label), H: serverBarButtonH}
+	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: c.Text.Width(label), H: serverBarButtonH}
 	ink := a.ward.accent
-	if c.Hovering(r) {
+	if c.Input.Hovering(r) {
 		ink = a.serverPale()
 	}
-	c.Label(x, midY-a.wardLineH()/2, label, ink)
-	if c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
+	c.Text.Label(x, midY-a.wardLineH()/2, label, ink)
+	if c.Input.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
 		a.lobby.press(do, nil)
 	}
 }
@@ -170,12 +172,12 @@ func (a *App) serverClose(id uikit.WidgetID, x, midY int32, do serverAction) {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: serverBarButtonH, H: serverBarButtonH}
 	ink := lcDim
-	if c.Hovering(r) {
-		c.FillRound(sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, a.wardRad(wardRadSeg), lcLine)
+	if c.Input.Hovering(r) {
+		c.Draw.FillRound(sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, a.wardRad(wardRadSeg), lcLine)
 		ink = wcText
 	}
 	a.drawServerIcon(uikit.IconCross, r, cross, ink)
-	if c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
+	if c.Input.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
 		a.lobby.press(do, nil)
 	}
 }

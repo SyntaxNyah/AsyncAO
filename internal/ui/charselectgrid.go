@@ -297,11 +297,11 @@ func intersectRect(a, b sdl.Rect) sdl.Rect {
 func (a *App) charGridScroll(id uikit.WidgetID, g charGridPlan, scroll, matches int32) int32 {
 	c := a.ctx
 	contentH := g.contentHeight(matches)
-	// Only the grid's own viewport takes the wheel: the char_list name column shares its Y range, WheelIn is
+	// Only the grid's own viewport takes the wheel: the char_list name column shares its Y range, Input.WheelIn is
 	// single-consumer, and the grid draws first, so a full-width band would swallow every notch aimed at the column.
 	// The step is one row: ScrollStepPx (32 px) is under half the stock 67 px pitch, so a notch would snap back.
-	scroll -= c.WheelIn(g.view) * g.pitchY
-	scroll = c.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: uikit.ScrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
+	scroll -= c.Input.WheelIn(g.view) * g.pitchY
+	scroll = c.Widgets.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: uikit.ScrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
 	return g.snapScroll(scroll, contentH)
 }
 
@@ -343,7 +343,7 @@ func (a *App) drawCharOverlayArt(stem string, dst sdl.Rect) bool {
 		return false
 	}
 	c := a.ctx
-	c.DrawTexture(a.themeFrame(page), dst)
+	c.Draw.Texture(a.themeFrame(page), dst)
 	return true
 }
 

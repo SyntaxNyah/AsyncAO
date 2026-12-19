@@ -3,7 +3,7 @@ package uikit
 import "testing"
 
 // TestFitLabelToFontFitsAtTheDrawnWeight pins the third member of the weighted
-// trio from the OUTSIDE: whatever FitLabelToFont returns for bold must actually
+// trio from the OUTSIDE: whatever Text.FitLabelToFont returns for bold must actually
 // measure within avail AT BOLD. A body that accepted the flag and then measured plain
 // (the twin's whole failure mode, and one the theme_layout source gate cannot see
 // because the call site would still read correctly) returns a string that overflows
@@ -18,7 +18,7 @@ func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 	defer c.Destroy()
 
 	const label = "[Cat] Also Sprach Zarathustra (Deluxe Remaster)"
-	full, ok := c.FontTextWidth(c.font, label, true)
+	full, ok := c.Text.FontWidth(c.Fonts.font, label, true)
 	if !ok || full <= 0 {
 		t.Fatalf("measure failed (ok=%v w=%d)", ok, full)
 	}
@@ -26,14 +26,14 @@ func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 	// actually runs, and far from the boundary where a one-rune difference decides it.
 	avail := full * 3 / 4
 
-	shownPlain := c.FitLabelToFont(c.font, label, avail, false)
-	plainAtBold, _ := c.FontTextWidth(c.font, shownPlain, true)
+	shownPlain := c.Text.FitLabelToFont(c.Fonts.font, label, avail, false)
+	plainAtBold, _ := c.Text.FontWidth(c.Fonts.font, shownPlain, true)
 	if plainAtBold <= avail {
 		t.Skipf("this face emboldens without widening: the plain fit %q already fits %d px at bold", shownPlain, avail)
 	}
 
-	shownBold := c.FitLabelToFont(c.font, label, avail, true)
-	boldAtBold, okb := c.FontTextWidth(c.font, shownBold, true)
+	shownBold := c.Text.FitLabelToFont(c.Fonts.font, label, avail, true)
+	boldAtBold, okb := c.Text.FontWidth(c.Fonts.font, shownBold, true)
 	if !okb {
 		t.Fatal("measuring the weighted fit failed")
 	}
@@ -46,7 +46,7 @@ func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 			shownPlain, plainAtBold-avail)
 	}
 	// And the unweighted entry point is unchanged: same measure, same result.
-	if again := c.FitLabelToFont(c.font, label, avail, false); again != shownPlain {
+	if again := c.Text.FitLabelToFont(c.Fonts.font, label, avail, false); again != shownPlain {
 		t.Errorf("fitLabelToFont(%q) = %q but fitLabelToFont(..., false) = %q — the plain path is no longer byte-identical",
 			label, shownPlain, again)
 	}

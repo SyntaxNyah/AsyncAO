@@ -45,7 +45,7 @@ func TestPaletteCommandForm(t *testing.T) {
 // TestPaletteMatches pins the row builder: offline (sess nil) lists actions
 // only, the query filters, and the result is bounded by paletteMaxN.
 func TestPaletteMatches(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	all := a.paletteMatches("")
 	if len(all) == 0 || len(all) > paletteMaxN {
 		t.Fatalf("unfiltered matches = %d, want (0, %d]", len(all), paletteMaxN)
@@ -65,7 +65,7 @@ func TestPaletteMatches(t *testing.T) {
 // must appear as a runnable row (widget < 0, a non-nil run method value) when
 // searched for by name.
 func TestPaletteExtraActions(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	for _, want := range []string{"Edit Layout", "Hide UI pieces"} {
 		matches := a.paletteMatches(want)
 		var found *paletteMatch
@@ -102,7 +102,7 @@ func TestPaletteClosesWhenAPressOutsideLandsOnAWidget(t *testing.T) {
 	clicked := false
 	clickOverFrames(a.ctx, under.X+under.W/2, under.Y+under.H/2, func() {
 		a.publishFloatLayer(floatID{layer: floatPalette}, uikit.LayerModal, frameHarnessW, frameHarnessH)
-		if a.ctx.Button(uikit.ID("TestPaletteClosesWhenAPressOutsideLandsOnAWidget/under"), under, "x") {
+		if a.ctx.Widgets.Button(uikit.ID("TestPaletteClosesWhenAPressOutsideLandsOnAWidget/under"), under, "x") {
 			clicked = true
 		}
 		a.drawPalette(frameHarnessW, frameHarnessH)

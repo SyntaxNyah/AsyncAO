@@ -7,7 +7,7 @@ package ui
 import "github.com/SyntaxNyah/AsyncAO/internal/sdl"
 
 const (
-	// themedChipMinW is the narrowest chip that still says something; Ctx.Button clips its label to r.W-8.
+	// themedChipMinW is the narrowest chip that still says something; Ctx.Widgets.Button clips its label to r.W-8.
 	themedChipMinW = int32(24)
 	// themedChipsMax bounds one strip and sizes the fitter's returned array, so laying out a strip does not allocate.
 	themedChipsMax = 3

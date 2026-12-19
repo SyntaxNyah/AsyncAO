@@ -374,8 +374,8 @@ func wardrobeClickOn(a *App, card sdl.Rect, nth int) {
 		releaseAt(a.ctx, x, y)
 	}
 	a.wardrobeItemInput(wardrobe.Item{Char: "Maya", Slot: 1}, card)
-	a.ctx.TakeClick()
-	a.ctx.TakeDoubleClick()
+	a.ctx.Input.TakeClick()
+	a.ctx.Input.TakeDoubleClick()
 }
 
 func TestWardrobeSingleClickWearsOnce(t *testing.T) {
@@ -435,16 +435,16 @@ func iniswapWearingApp(t *testing.T) *App {
 func TestCourtWardrobeButtonTakesTheIniswapOff(t *testing.T) {
 	a := iniswapWearingApp(t)
 	r := sdl.Rect{X: 100, Y: 100, W: 90, H: btnH}
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	clickAt(a.ctx, r.X+r.W-1, r.Y+r.H/2)
 	a.courtWardrobeButton(uikit.ID("TestCourtWardrobeButtonTakesTheIniswapOff/courtWardrobeButton"), r)
 	if a.activeCharName() != "Phoenix" || a.ward.show {
 		t.Fatalf("the X left %q worn, Wardrobe open %v; want Phoenix and closed", a.activeCharName(), a.ward.show)
 	}
 	// Nothing worn now: a new click on the same spot is the Wardrobe button, not a second action from the first click.
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	clickAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
 	a.courtWardrobeButton(uikit.ID("TestCourtWardrobeButtonTakesTheIniswapOff/courtWardrobeButton"), r)
 	if !a.ward.show {

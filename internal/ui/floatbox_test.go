@@ -35,17 +35,17 @@ func floatProbeRect(r sdl.Rect, inside bool) sdl.Rect {
 func floatProbeDraw(a *App, w, h int32, probe sdl.Rect, clicked *bool) func() {
 	return func() {
 		a.findMouseOwner(w, h)
-		*clicked = a.ctx.Pressable(uikit.ID("float-layer-probe"), probe, uikit.PressOpts{}).Clicked
+		*clicked = a.ctx.Input.Pressable(uikit.ID("float-layer-probe"), probe, uikit.PressOpts{}).Clicked
 		a.drawFloatingPanels(w, h)
-		a.ctx.FinishFrame()
+		a.ctx.Frame.Finish()
 	}
 }
 
 func floatProbeClick(a *App, w, h int32, probe sdl.Rect) bool {
 	clicked := false
 	draw := floatProbeDraw(a, w, h, probe, &clicked)
-	a.ctx.BeginFrame(0)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(0)
+	a.ctx.Frame.BeginDraw()
 	draw()
 	clickOverFrames(a.ctx, probe.X+1, probe.Y+1, draw)
 	return clicked
@@ -71,28 +71,28 @@ func TestFloatingPanelBlocksTheScreenBeneath(t *testing.T) {
 	if !uikit.PointIn(x, y, in) {
 		t.Fatalf("the evidence Close button at (%d,%d) does not overlap the IC input %+v", x, y, in)
 	}
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	driveClickAt(a, x, y)
-	if a.ctx.Focused() != icFieldID {
+	if a.ctx.Focus.ID() != icFieldID {
 		t.Fatal("test setup: the uncovered IC input did not take the click")
 	}
 	a.activeScreen().showEvid = true
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, x, y)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	driveClickAt(a, x, y)
 	if a.activeScreen().showEvid {
 		t.Error("the click did not reach the floating window's Close button")
 	}
-	if a.ctx.Focused() == icFieldID {
+	if a.ctx.Focus.ID() == icFieldID {
 		t.Error("the click also reached the courtroom widget beneath the floating window")
 	}
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, x, y)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	driveClickAt(a, x, y)
-	if a.ctx.Focused() != icFieldID {
+	if a.ctx.Focus.ID() != icFieldID {
 		t.Error("the closed floating window's layer still blocked the courtroom")
 	}
 }
@@ -172,7 +172,7 @@ func TestExtrasDrag(t *testing.T) {
 	}
 
 	release(a.ctx)
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	a.handleExtrasDrag(handle, w, h, &pressed)
 	if a.extrasDragging {
 		t.Error("release must end the drag")
@@ -222,7 +222,7 @@ func TestExtrasWidgetTearOff(t *testing.T) {
 	}
 
 	release(a.ctx)
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	a.handleDetachedDrag(0, sdl.Rect{}, w, h, &pressed)
 	if a.extrasDetachDragging {
 		t.Error("release must end the detached drag")
@@ -337,7 +337,7 @@ func TestExtrasResize(t *testing.T) {
 	}
 
 	release(a.ctx)
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	a.handleExtrasResize(grip, r, w, h, &pressed)
 	if a.extrasResizing {
 		t.Error("release must end the resize")
@@ -378,7 +378,7 @@ func TestDetachedResize(t *testing.T) {
 	}
 
 	release(a.ctx)
-	a.ctx.TakeClick()
+	a.ctx.Input.TakeClick()
 	a.handleDetachedResize(0, grip, r, w, h, &pressed)
 	if a.extrasDetachResizing {
 		t.Error("release must end the resize")
@@ -465,18 +465,18 @@ func TestPaletteKeepsTheCourtroomBeneathItDead(t *testing.T) {
 		t.Fatal("the staged courtroom has no themed IC input")
 	}
 	x, y := in.X+in.W/2, in.Y+in.H/2
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	driveClickAt(a, x, y)
-	if a.ctx.Focused() != icFieldID {
+	if a.ctx.Focus.ID() != icFieldID {
 		t.Fatal("test setup: the IC input did not take the click with the palette closed")
 	}
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	a.togglePalette()
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	pointAt(a.ctx, x, y)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	driveClickAt(a, x, y)
-	if a.ctx.Focused() == icFieldID {
+	if a.ctx.Focus.ID() == icFieldID {
 		t.Error("the courtroom beneath the open palette took the click")
 	}
 }

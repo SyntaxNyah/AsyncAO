@@ -33,7 +33,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	if !a.compactToolboxExpanded(strip, grip) {
 		t.Fatal("test setup: a pinned toolbox must read as expanded")
 	}
-	if !c.Hovering(themeBtn) {
+	if !c.Input.Hovering(themeBtn) {
 		t.Fatal("test setup: the cursor must start over the buried theme button")
 	}
 
@@ -44,7 +44,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	if a.toolboxFence.draws {
 		t.Errorf("decision must say the strip does NOT paint in normal play: %+v", a.toolboxFence)
 	}
-	if !c.Hovering(themeBtn) {
+	if !c.Input.Hovering(themeBtn) {
 		t.Error("the theme button must stay live now the strip is retired")
 	}
 
@@ -53,7 +53,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	away := sdl.Rect{X: pad, Y: pad, W: strip.W, H: strip.H}
 	pointAt(c, away.X, away.Y)
 	a.fenceCompactToolbox(w, h)
-	if !c.Hovering(away) {
+	if !c.Input.Hovering(away) {
 		t.Error("a collapsed toolbox blocked a widget away from its strip")
 	}
 
@@ -62,7 +62,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	a.hidden[panelToolbox] = true
 	pointAt(c, grip.X+grip.W/2, grip.Y+grip.H/2)
 	a.fenceCompactToolbox(w, h)
-	if !c.Hovering(themeBtn) {
+	if !c.Input.Hovering(themeBtn) {
 		t.Error("a hidden toolbox blocked the theme button beneath its strip")
 	}
 	// A layout editor owns the pointer through its window layer and the toolbox draws
@@ -70,7 +70,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	delete(a.hidden, panelToolbox)
 	a.classicEdit = true
 	a.fenceCompactToolbox(w, h)
-	if !c.Hovering(themeBtn) {
+	if !c.Input.Hovering(themeBtn) {
 		t.Error("the in-pass toolbox layer did not stand down for a layout editor")
 	}
 	if a.toolboxFence.set {
@@ -115,7 +115,7 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 		strip := a.compactToolboxStripRect(w, h)
 		pointAt(a.ctx, strip.X+strip.W/2, strip.Y+strip.H/2)
 		a.fenceCompactToolbox(w, h)
-		if !a.ctx.Hovering(strip) {
+		if !a.ctx.Input.Hovering(strip) {
 			t.Errorf("modal %d: the toolbox published a layer for pixels it did not paint", i)
 		}
 		if a.toolboxFence.draws {
@@ -164,7 +164,7 @@ func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 	// The real case: the in-pass site already drew this frame (a hotkey armed the
 	// editor mid-pass). The post-courtroom site must stand down entirely.
 	a.toolboxFence = compactToolboxFrameState{set: true, draws: true, expanded: true, strip: strip}
-	ctx.BeginFrame(frameHarnessDt)
+	ctx.Frame.Begin(frameHarnessDt)
 	clickAt(ctx, chipX, chipY)
 	a.drawCompactToolboxOverEditor(w, h)
 	if !a.toolboxPinned {

@@ -4,7 +4,7 @@ package ui
 //
 // The selection is anchored to content (source entry plus rune offset), never a screen row, so scrolling or a
 // newly appended or capped line cannot corrupt it. Hit-testing binary-searches prefix widths via an injected
-// measure func, avoiding per-rune-per-row metrics (ui.go pickMemo). All wiring is gated on an active selection.
+// measure func, avoiding per-rune-per-row metrics (fonts.go pickMemo). All wiring is gated on an active selection.
 
 import "strings"
 

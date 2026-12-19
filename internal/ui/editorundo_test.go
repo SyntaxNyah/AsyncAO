@@ -20,7 +20,7 @@ func TestEditorUndoChordRoutesCtrlZY(t *testing.T) {
 	if !a.editorUndoChord() {
 		t.Fatal("Ctrl+Z while editing must be consumed by the editor")
 	}
-	if a.ctx.Hotkey() != 0 {
+	if a.ctx.Input.Hotkey() != 0 {
 		t.Error("consumed chord must zero c.Hotkey()")
 	}
 	if got := a.classicOv[slotViewport]; got != ([4]float64{0.1, 0.1, 0.5, 0.5}) {
@@ -44,7 +44,7 @@ func TestEditorUndoChordScope(t *testing.T) {
 	if a.editorUndoChord() {
 		t.Fatal("no editor armed — Ctrl+Z must fall through")
 	}
-	if a.ctx.Hotkey() != sdl.K_z {
+	if a.ctx.Input.Hotkey() != sdl.K_z {
 		t.Fatal("fall-through must leave the chord for the dispatcher")
 	}
 
@@ -52,7 +52,7 @@ func TestEditorUndoChordScope(t *testing.T) {
 	// (Reshow hidden sprites) can never fire mid-edit.
 	a.classicEdit = true
 	keyDown(a.ctx, sdl.K_y, sdl.KMOD_CTRL)
-	if !a.editorUndoChord() || a.ctx.Hotkey() != 0 {
+	if !a.editorUndoChord() || a.ctx.Input.Hotkey() != 0 {
 		t.Fatal("an armed editor owns Ctrl+Y even with empty history")
 	}
 

@@ -179,8 +179,8 @@ func TestElemLabelFontAtPctKeepsTheUndressedContract(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
 	for _, pct := range []int{50, 100, 200} {
-		if got := a.elemLabelFontAtPct(uikit.ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.Font() {
-			t.Errorf("undressed at %d%%: got %p, want the chrome face %p", pct, got, a.ctx.Font())
+		if got := a.elemLabelFontAtPct(uikit.ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.Fonts.Base() {
+			t.Errorf("undressed at %d%%: got %p, want the chrome face %p", pct, got, a.ctx.Fonts.Base())
 		}
 	}
 }
@@ -505,5 +505,5 @@ func TestDeclaredFontInkIgnoresTheParserDefault(t *testing.T) {
 // themeFaceInstalled reports a theme face in slot 0.
 func themeFaceInstalled(c *uikit.Ctx) bool {
 	const em = 24
-	return c.ThemeFaceRowPitch(0, em) != 0
+	return c.Fonts.ThemeFaceRowPitch(0, em) != 0
 }

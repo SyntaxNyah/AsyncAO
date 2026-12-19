@@ -302,7 +302,7 @@ func TestDrawElementBandsZeroAllocWithNoElements(t *testing.T) {
 //
 // This is the constitution every future painter is bound by. A painter that
 // formats a string, clones a slice, probes a map with a built key, takes &localRect
-// into cgo (the classic themed-frame leak — see the cgoRect contract in ui.go) or
+// into cgo (the classic themed-frame leak — see the cgoRect contract in draw.go) or
 // reads prefs per element fails HERE, at 96x amplification, instead of shipping.
 func TestDrawElementBandsZeroAllocWith96Elements(t *testing.T) {
 	a, cleanup := stageThemedCourtroom(t)

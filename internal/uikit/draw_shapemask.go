@@ -1,16 +1,15 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"image"
 	"image/color"
 	"math"
 	"strconv"
 	"time"
-
-	"github.com/SyntaxNyah/AsyncAO/internal/assets"
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
-	"github.com/SyntaxNyah/AsyncAO/internal/render"
-	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // Chrome shape presets: chrome.go recolours the kit, this reshapes it. Hit-testing stays the same rectangle everywhere.
@@ -19,11 +18,11 @@ import (
 // per-frame allocation.
 // Sharp is the default: with it, or before masks are resident, every shaped draw falls through to plain Fill and
 // Border. It has no mask.
-const (
-	ShapeSharp   = "sharp"   // flat rect — the byte-identical default (no mask)
-	ShapeRounded = "rounded" // rounded-rectangle corners (radius by tier)
-	ShapePillKey = "pill"    // full-radius pill: corner = min(w,h)/2 at draw time
-)
+const ShapeSharp = "sharp" // flat rect — the byte-identical default (no mask)
+
+const ShapeRounded = "rounded" // rounded-rectangle corners (radius by tier)
+
+const ShapePillKey = "pill" // full-radius pill: corner = min(w,h)/2 at draw time
 
 // ShapeRadiusTiers is the number of "rounded" corner-radius classes, a named cap on the mask cache (hard rule 4). It
 // must match config.ShapeRadiusTiers.
@@ -115,10 +114,9 @@ func roundedRectCoverage(x, y, dim, radius int32) float64 {
 	return value.Clamp(pixelCentre-sd/shapeMaskAA, 0, 1)
 }
 
-const (
-	shapeRoleFill   = "fill"
-	shapeRoleStroke = "stroke"
-)
+const shapeRoleFill = "fill"
+
+const shapeRoleStroke = "stroke"
 
 // ShapeMasks is a chrome shape as 9-slice alpha masks, white and tinted per draw; the zero value is sharp corners.
 type ShapeMasks struct {
@@ -129,47 +127,47 @@ type ShapeMasks struct {
 	Pill   bool         // corners are half the drawn rect's shorter side
 }
 
-// SetShapeMasks sets the chrome shape for the frames that follow.
-func (c *Ctx) SetShapeMasks(m ShapeMasks) { c.shape = m }
+// Draw.SetShapeMasks sets the chrome shape for the frames that follow.
+func (dr *Draw) SetShapeMasks(m ShapeMasks) { dr.shape = m }
 
 // shaped reports whether panels and buttons draw in a shape rather than sharp.
-func (c *Ctx) shaped() bool { return c.shape.Fill != nil && c.shape.Stroke != nil }
+func (dr *Draw) shaped() bool { return dr.shape.Fill != nil && dr.shape.Stroke != nil }
 
-// FillShaped fills r with col in the active chrome shape, or exactly c.Fill on sharp or before masks are resident.
+// Draw.FillShaped fills r with col in the active chrome shape, or exactly c.Draw.Fill on sharp or before masks are resident.
 // Panel bodies under a flat title bar stay on Fill: the sharp bar would poke square nubs past rounded corners.
-func (c *Ctx) FillShaped(r sdl.Rect, col sdl.Color) {
-	if !c.shaped() {
-		c.Fill(r, col)
+func (dr *Draw) FillShaped(r sdl.Rect, col sdl.Color) {
+	if !dr.shaped() {
+		dr.Fill(r, col)
 		return
 	}
-	c.draw9Slice(c.shape.Fill, r, col)
+	dr.draw9Slice(dr.shape.Fill, r, col)
 }
 
-// BorderShaped outlines r in col in the active chrome shape, or exactly c.Border on sharp or before masks are resident.
-func (c *Ctx) BorderShaped(r sdl.Rect, col sdl.Color) {
-	if !c.shaped() {
-		c.Border(r, col)
+// Draw.BorderShaped outlines r in col in the active chrome shape, or exactly c.Draw.Border on sharp or before masks are resident.
+func (dr *Draw) BorderShaped(r sdl.Rect, col sdl.Color) {
+	if !dr.shaped() {
+		dr.Border(r, col)
 		return
 	}
-	c.draw9Slice(c.shape.Stroke, r, col)
+	dr.draw9Slice(dr.shape.Stroke, r, col)
 }
 
 // draw9Slice paints a mask into dst as a 9-slice tinted to col, with corners at the mask radius (min(w,h)/2 for pill).
 // The scratch rects keep &local from escaping through cgo.
 // The mods are deliberately not restored to 255: these textures are shape-dedicated and every draw re-sets both. Don't
 // copy this onto a texture anything else draws.
-func (c *Ctx) draw9Slice(tex *sdl.Texture, dst sdl.Rect, col sdl.Color) {
+func (dr *Draw) draw9Slice(tex *sdl.Texture, dst sdl.Rect, col sdl.Color) {
 	if dst.W <= 0 || dst.H <= 0 {
 		return
 	}
 	_ = tex.SetColorMod(col.R, col.G, col.B)
 	_ = tex.SetAlphaMod(col.A)
 
-	src := c.shape.Radius
-	dim := c.shape.Dim
+	src := dr.shape.Radius
+	dim := dr.shape.Dim
 	// Clamp to half the smaller dimension so the corners never overlap. Pill wants the full half for true semicircles.
 	corner := src
-	if c.shape.Pill {
+	if dr.shape.Pill {
 		corner = min(dst.W, dst.H) / 2
 	}
 	if maxC := min(dst.W, dst.H) / 2; corner > maxC {
@@ -177,7 +175,7 @@ func (c *Ctx) draw9Slice(tex *sdl.Texture, dst sdl.Rect, col sdl.Color) {
 	}
 	if corner < 1 {
 		// Degenerate (a 1px clip strip): a plain tinted stretch is cheaper than nine Copies.
-		c.copy9(tex, 0, 0, dim, dim, dst.X, dst.Y, dst.W, dst.H)
+		dr.copy9(tex, 0, 0, dim, dim, dst.X, dst.Y, dst.W, dst.H)
 		return
 	}
 	srcCenter := dim - 2*src // source center/edge span
@@ -189,31 +187,31 @@ func (c *Ctx) draw9Slice(tex *sdl.Texture, dst sdl.Rect, col sdl.Color) {
 	lx, mx, rx := dst.X, dst.X+corner, dst.X+dst.W-corner
 	ty, my, by := dst.Y, dst.Y+corner, dst.Y+dst.H-corner
 
-	c.copy9(tex, 0, 0, src, src, lx, ty, corner, corner)             // TL
-	c.copy9(tex, dim-src, 0, src, src, rx, ty, corner, corner)       // TR
-	c.copy9(tex, 0, dim-src, src, src, lx, by, corner, corner)       // BL
-	c.copy9(tex, dim-src, dim-src, src, src, rx, by, corner, corner) // BR
+	dr.copy9(tex, 0, 0, src, src, lx, ty, corner, corner)             // TL
+	dr.copy9(tex, dim-src, 0, src, src, rx, ty, corner, corner)       // TR
+	dr.copy9(tex, 0, dim-src, src, src, lx, by, corner, corner)       // BL
+	dr.copy9(tex, dim-src, dim-src, src, src, rx, by, corner, corner) // BR
 	if dstMidW > 0 {
-		c.copy9(tex, src, 0, srcCenter, src, mx, ty, dstMidW, corner)       // top
-		c.copy9(tex, src, dim-src, srcCenter, src, mx, by, dstMidW, corner) // bottom
+		dr.copy9(tex, src, 0, srcCenter, src, mx, ty, dstMidW, corner)       // top
+		dr.copy9(tex, src, dim-src, srcCenter, src, mx, by, dstMidW, corner) // bottom
 	}
 	if dstMidH > 0 {
-		c.copy9(tex, 0, src, src, srcCenter, lx, my, corner, dstMidH)       // left
-		c.copy9(tex, dim-src, src, src, srcCenter, rx, my, corner, dstMidH) // right
+		dr.copy9(tex, 0, src, src, srcCenter, lx, my, corner, dstMidH)       // left
+		dr.copy9(tex, dim-src, src, src, srcCenter, rx, my, corner, dstMidH) // right
 	}
 	if dstMidW > 0 && dstMidH > 0 {
-		c.copy9(tex, src, src, srcCenter, srcCenter, mx, my, dstMidW, dstMidH)
+		dr.copy9(tex, src, src, srcCenter, srcCenter, mx, my, dstMidW, dstMidH)
 	}
 }
 
 // copy9 blits one 9-slice cell through the scratch rects: a &sdl.Rect local would heap-allocate per Copy through cgo.
-func (c *Ctx) copy9(tex *sdl.Texture, sx, sy, sw, sh, dx, dy, dw, dh int32) {
+func (dr *Draw) copy9(tex *sdl.Texture, sx, sy, sw, sh, dx, dy, dw, dh int32) {
 	if dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0 {
 		return
 	}
-	c.shapeSrcScratch = sdl.Rect{X: sx, Y: sy, W: sw, H: sh}
-	c.shapeDstScratch = sdl.Rect{X: dx, Y: dy, W: dw, H: dh}
-	c.copy(tex, &c.shapeSrcScratch, &c.shapeDstScratch)
+	dr.shapeSrcScratch = sdl.Rect{X: sx, Y: sy, W: sw, H: sh}
+	dr.shapeDstScratch = sdl.Rect{X: dx, Y: dy, W: dw, H: dh}
+	dr.copy(tex, &dr.shapeSrcScratch, &dr.shapeDstScratch)
 }
 
 // ShapeCache keeps the chrome shape's masks resident in a texture store's pinned tier and resolves them once a frame.

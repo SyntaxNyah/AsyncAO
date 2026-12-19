@@ -64,7 +64,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// set. Both are memoized, so this stays alloc-free.
 	a.ensureClassicOv()
 	a.reconstructTornWidgets(w, h)
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic toolbox, which draws
 	// post-court in app.go.
 	a.toolboxThemeRectOn = false
@@ -132,7 +132,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	vp := a.slotRect(slotViewport, vpDef, w, h)
 	// Black shows only where the background leaves the stage uncovered; a zoomed camera can pan past the art.
 	if a.activeScreen().vpZoom > 1 || a.d.Viewport == nil || !a.d.Viewport.CoversStage(a.renderScene(), vp) {
-		c.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
+		c.Draw.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	}
 	a.renderViewportZoomed(uikit.ID("App.drawCourtroom/renderViewportZoomed"), vp)
 	a.drawStageRecordButton(vp)
@@ -140,7 +140,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// Camera input first; sprite drag only at 1×, because zoomed hit rects would be wrong.
 	chatBandH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	chatBand := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - chatBandH, W: vp.W, H: chatBandH}
-	a.handleViewportZoom(vp, c.Hovering(chatBand))
+	a.handleViewportZoom(vp, c.Input.Hovering(chatBand))
 	if a.activeScreen().vpZoom <= 1 {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
@@ -221,11 +221,11 @@ func (a *App) drawCleanRightColumn(rcol sdl.Rect, vp sdl.Rect, w, h int32) {
 			}
 		}
 	}
-	c.Fill(box, a.partPanelOr(partOOC, uikit.ColPanel)) // per-part tint
-	c.Border(box, uikit.ColAccent)
+	c.Draw.Fill(box, a.partPanelOr(partOOC, uikit.ColPanel)) // per-part tint
+	c.Draw.Border(box, uikit.ColAccent)
 	hdr := sdl.Rect{X: box.X + 1, Y: box.Y + 1, W: box.W - 2, H: cleanHeaderH}
-	c.Fill(hdr, uikit.ColPanelHi)
-	c.Label(hdr.X+7, hdr.Y+3, "OOC", uikit.ColText)
+	c.Draw.Fill(hdr, uikit.ColPanelHi)
+	c.Text.Label(hdr.X+7, hdr.Y+3, "OOC", uikit.ColText)
 	a.drawOOCPanel(sdl.Rect{
 		X: box.X + boxBodyInsetPx,
 		Y: box.Y + cleanHeaderH + boxHeaderGapPx,
@@ -292,28 +292,28 @@ func (a *App) drawCourtroomModals(w, h int32) bool {
 // sprite drag so a grab on the edge wins. Past the height clamp the edge stops tracking the mouse.
 func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	c := a.ctx
-	mx, _ := c.Mouse()
+	mx, _ := c.Input.Mouse()
 	if !a.d.Prefs.Load().DragLayout || a.activeScreen().vpZoom > 1 || a.courtModalOpen() || a.viewportOverridden() { // off, zoomed, a blocking popup, or the stage has an editor size override (the divider would change the now-shadowed vpPct)
 		a.activeScreen().dragVpDivider = false
-		a.activeScreen().dividerPrevDwn = c.MouseDown()
+		a.activeScreen().dividerPrevDwn = c.Input.MouseDown()
 		return
 	}
 	handle := sdl.Rect{X: vp.X + vp.W - 4, Y: vp.Y, W: 12, H: vp.H}
-	hot := c.Hovering(handle)
+	hot := c.Input.Hovering(handle)
 	grip := uikit.ColPanelHi
 	if hot {
-		c.SetCursor(sdl.CursorResizeWidth)
+		c.Window.SetCursor(sdl.CursorResizeWidth)
 	}
 	if hot || a.activeScreen().dragVpDivider {
 		grip = uikit.ColAccent
 	}
-	c.Fill(sdl.Rect{X: vp.X + vp.W - 1, Y: vp.Y + vp.H/2 - 24, W: 3, H: 48}, grip) // a subtle edge grip
-	pressed := c.MouseDown() && !a.activeScreen().dividerPrevDwn
-	a.activeScreen().dividerPrevDwn = c.MouseDown()
+	c.Draw.Fill(sdl.Rect{X: vp.X + vp.W - 1, Y: vp.Y + vp.H/2 - 24, W: 3, H: 48}, grip) // a subtle edge grip
+	pressed := c.Input.MouseDown() && !a.activeScreen().dividerPrevDwn
+	a.activeScreen().dividerPrevDwn = c.Input.MouseDown()
 	if pressed && hot {
 		a.activeScreen().dragVpDivider = true
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		if a.activeScreen().dragVpDivider {
 			a.saveLayout() // persist the new width on release
 		}
@@ -359,26 +359,26 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		return // opt-in (Settings → General); off by default so stray clicks can't nudge sprites
 	}
 	c := a.ctx
-	mx, my := c.Mouse()
+	mx, my := c.Input.Mouse()
 	sc := &a.activeState().room.Scene
-	pressed := c.MouseDown() && !a.activeScreen().prevDown
-	a.activeScreen().prevDown = c.MouseDown()
-	if !c.MouseDown() {
+	pressed := c.Input.MouseDown() && !a.activeScreen().prevDown
+	a.activeScreen().prevDown = c.Input.MouseDown()
+	if !c.Input.MouseDown() {
 		a.activeScreen().dragName = "" // release keeps the override, ends the drag
 	}
 
 	// Front-most first, matching render z-order; the chat box area belongs to the text.
 	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	chatBand := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - boxH, W: vp.W, H: boxH}
-	inChatBox := c.Hovering(chatBand)
+	inChatBox := c.Input.Hovering(chatBand)
 	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
 
-	if pressed && c.Hovering(vp) && !inChatBox && a.activeScreen().dragName == "" {
+	if pressed && c.Input.Hovering(vp) && !inChatBox && a.activeScreen().dragName == "" {
 		for _, layer := range layers {
-			if r, ok := a.spriteHitRect(vp, layer); ok && c.Hovering(r) && layer.Name != "" {
+			if r, ok := a.spriteHitRect(vp, layer); ok && c.Input.Hovering(r) && layer.Name != "" {
 				if _, have := a.activeScreen().spriteOv[strings.ToLower(layer.Name)]; !have && len(a.activeScreen().spriteOv) >= spriteOvCap {
 					break // table full; never unbounded
 				}
@@ -390,7 +390,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		}
 	}
 
-	if a.activeScreen().dragName != "" && c.MouseDown() && vp.W > 0 && vp.H > 0 {
+	if a.activeScreen().dragName != "" && c.Input.MouseDown() && vp.W > 0 && vp.H > 0 {
 		dx := int(mx-a.activeScreen().dragStart[0]) * 100 / int(vp.W)
 		dy := int(my-a.activeScreen().dragStart[1]) * 100 / int(vp.H)
 		a.activeScreen().spriteOv[a.activeScreen().dragName] = [2]int{
@@ -400,9 +400,9 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 
 	// Right-click drops the move override, only when right-click-to-hide is off so the two don't both fire.
-	if c.RightClicked() && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.Hovering(vp) && !inChatBox {
+	if c.Input.RightClicked() && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.Input.Hovering(vp) && !inChatBox {
 		for _, layer := range layers {
-			if r, ok := a.spriteHitRect(vp, layer); ok && c.Hovering(r) {
+			if r, ok := a.spriteHitRect(vp, layer); ok && c.Input.Hovering(r) {
 				delete(a.activeScreen().spriteOv, strings.ToLower(layer.Name))
 				break
 			}
@@ -425,26 +425,26 @@ func (a *App) requestDisconnect() {
 func (a *App) drawDisconnectConfirm(w, h int32) {
 	c := a.ctx
 	id := uikit.ID("App.drawDisconnectConfirm/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.activeScreen().confirmDisconnect = false
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", uikit.ColText)
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", uikit.ColText)
 	question := "Yes will disconnect you from the server (you'll return to the lobby)."
 	if a.endsOtherPlayers(a.activeState().conn, a.activeState().playerID) {
 		question = "This also ends your other players on this connection."
 	}
-	c.Label(m.X+pad, m.Y+50, question, uikit.ColText)
+	c.Text.Label(m.X+pad, m.Y+50, question, uikit.ColText)
 	// "Don't ask again" ticks the Instant-disconnect pref, which requestDisconnect reads.
 	inst := a.d.Prefs.Load().InstantDisconnect
-	if next := c.Checkbox(uikit.ID("App.drawDisconnectConfirm/Don't ask again (disconnect instantly from now on)"), m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawDisconnectConfirm/Don't ask again (disconnect instantly from now on)"), m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -457,13 +457,13 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 		})
 
 	}
-	if c.Button(uikit.ID("App.drawDisconnectConfirm/Yes, disconnect"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, disconnect") {
+	if c.Widgets.Button(uikit.ID("App.drawDisconnectConfirm/Yes, disconnect"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, disconnect") {
 		a.activeScreen().confirmDisconnect = false
 		a.deliberateClose = true // user confirmed leaving — suppress auto-reconnect on this teardown (#1)
 		a.Disconnect()
 		return
 	}
-	if c.Button(uikit.ID("App.drawDisconnectConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Widgets.Button(uikit.ID("App.drawDisconnectConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.activeScreen().confirmDisconnect = false
 	}
 }
@@ -477,33 +477,33 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		return // defensive: the outer guard only draws this while pending
 	}
 	id := uikit.ID("App.drawCloseTabConfirm/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.pendingCloseTab = nil
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
 	// The name is variable-length on a fixed-width panel, so clip it.
 	name := t.state.serverName
 	if name == "" {
 		name = "this server"
 	}
-	c.Heading(m.X+pad, m.Y+pad, "Close this tab?", uikit.ColText)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Close this tab?", uikit.ColText)
 	question := "Close and disconnect from " + name + "? You'll stay where you are."
 	if names := a.closingTabNames(t); len(names) > 0 {
 		question = "This also closes: " + strings.Join(names, ", ") + "."
 	} else if a.endsOtherPlayers(t.state.conn, t.state.playerID) {
 		question = "This also ends your other players on this connection to " + name + "."
 	}
-	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, uikit.ColText)
+	c.Text.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, uikit.ColText)
 	// "Don't ask again" ticks the same Instant-disconnect pref as the disconnect modal.
 	inst := a.d.Prefs.Load().InstantDisconnect
-	if next := c.Checkbox(uikit.ID("App.drawCloseTabConfirm/Don't ask again (close/disconnect instantly from now on)"), m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawCloseTabConfirm/Don't ask again (close/disconnect instantly from now on)"), m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -516,11 +516,11 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		})
 
 	}
-	if c.Button(uikit.ID("App.drawCloseTabConfirm/Yes, close tab"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, close tab") {
+	if c.Widgets.Button(uikit.ID("App.drawCloseTabConfirm/Yes, close tab"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, close tab") {
 		a.confirmPendingCloseTab() // revalidates the pointer's current index, then closeParkedTab
 		return
 	}
-	if c.Button(uikit.ID("App.drawCloseTabConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Widgets.Button(uikit.ID("App.drawCloseTabConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.pendingCloseTab = nil
 	}
 }
@@ -533,30 +533,30 @@ func (a *App) drawTabRename(w, h int32) {
 		return
 	}
 	id := uikit.ID("App.drawTabRename/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.closeTabRename()
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 158
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Rename tab", uikit.ColText)
-	next, enter := c.TextField(tabRenameFieldID, sdl.Rect{X: m.X + pad, Y: m.Y + 42, W: mw - 2*pad, H: fieldH}, a.tabRenameInput, "Tab name (blank = automatic)")
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Rename tab", uikit.ColText)
+	next, enter := c.Fields.TextField(tabRenameFieldID, sdl.Rect{X: m.X + pad, Y: m.Y + 42, W: mw - 2*pad, H: fieldH}, a.tabRenameInput, "Tab name (blank = automatic)")
 	a.tabRenameInput = next
 	if enter {
 		a.confirmTabRename()
 		return
 	}
-	c.LabelClipped(m.X+pad, m.Y+70, mw-2*pad, "Shown before the character and area; leave blank for the server name.", uikit.ColTextDim)
-	if c.Button(uikit.ID("App.drawTabRename/Rename"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Rename") {
+	c.Text.LabelClipped(m.X+pad, m.Y+70, mw-2*pad, "Shown before the character and area; leave blank for the server name.", uikit.ColTextDim)
+	if c.Widgets.Button(uikit.ID("App.drawTabRename/Rename"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Rename") {
 		a.confirmTabRename()
 		return
 	}
-	if c.Button(uikit.ID("App.drawTabRename/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Widgets.Button(uikit.ID("App.drawTabRename/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.closeTabRename()
 	}
 }
@@ -579,29 +579,29 @@ func (a *App) doQuit() {
 func (a *App) drawQuitConfirm(w, h int32) {
 	c := a.ctx
 	id := uikit.ID("App.drawQuitConfirm/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.showQuitConfirm = false
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Quit AsyncAO?", uikit.ColText)
-	c.Label(m.X+pad, m.Y+50, "Close the AsyncAO window?", uikit.ColText)
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Quit AsyncAO?", uikit.ColText)
+	c.Text.Label(m.X+pad, m.Y+50, "Close the AsyncAO window?", uikit.ColText)
 	skip := a.d.Prefs.Load().QuitConfirmSkip
-	if next := c.Checkbox(uikit.ID("App.drawQuitConfirm/Don't ask again"), m.X+pad, m.Y+82, "Don't ask again", skip); next != skip {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawQuitConfirm/Don't ask again"), m.X+pad, m.Y+82, "Don't ask again", skip); next != skip {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.QuitConfirmSkip = next })
 	}
-	if c.Button(uikit.ID("App.drawQuitConfirm/Quit"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Quit") {
+	if c.Widgets.Button(uikit.ID("App.drawQuitConfirm/Quit"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Quit") {
 		a.showQuitConfirm = false
 		a.doQuit()
 		return
 	}
-	if c.Button(uikit.ID("App.drawQuitConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Widgets.Button(uikit.ID("App.drawQuitConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.showQuitConfirm = false
 	}
 }
@@ -609,12 +609,12 @@ func (a *App) drawQuitConfirm(w, h int32) {
 // handleSpriteHide opens the hide confirm on right-clicking a sprite, only at 1× zoom and not over the chatbox.
 func (a *App) handleSpriteHide(vp sdl.Rect) {
 	c := a.ctx
-	if !c.RightClicked() || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
+	if !c.Input.RightClicked() || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
 		return // a blocking popup fences the stage
 	}
 	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	chatBand := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - boxH, W: vp.W, H: boxH}
-	if !c.Hovering(vp) || c.Hovering(chatBand) {
+	if !c.Input.Hovering(vp) || c.Input.Hovering(chatBand) {
 		return
 	}
 	sc := &a.activeState().room.Scene
@@ -623,7 +623,7 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
 	for _, layer := range layers {
-		if r, ok := a.spriteHitRect(vp, layer); ok && c.Hovering(r) && layer.Name != "" {
+		if r, ok := a.spriteHitRect(vp, layer); ok && c.Input.Hovering(r) && layer.Name != "" {
 			a.activeScreen().hidePrompt = layer.Name // open the confirm for this sprite
 			break
 		}
@@ -634,21 +634,21 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c := a.ctx
 	id := uikit.ID("App.drawHideSpriteConfirm/layer")
-	c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(id) {
+	c.Layers.Push(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(id) {
 		a.activeScreen().hidePrompt = ""
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, uikit.ColPanel)
-	c.Border(m, uikit.ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Hide this sprite?", uikit.ColText)
-	c.Label(m.X+pad, m.Y+50, "Hide \""+a.activeScreen().hidePrompt+"\" from the viewport for this session?", uikit.ColText)
-	c.Label(m.X+pad, m.Y+74, "Reshow all with the \"Reshow hidden sprites\" key, or turn this off in Settings → General.", uikit.ColTextDim)
-	if c.Button(uikit.ID("App.drawHideSpriteConfirm/Hide it"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 150, H: btnH}, "Hide it") {
+	c.Draw.Fill(m, uikit.ColPanel)
+	c.Draw.Border(m, uikit.ColAccent)
+	c.Text.Heading(m.X+pad, m.Y+pad, "Hide this sprite?", uikit.ColText)
+	c.Text.Label(m.X+pad, m.Y+50, "Hide \""+a.activeScreen().hidePrompt+"\" from the viewport for this session?", uikit.ColText)
+	c.Text.Label(m.X+pad, m.Y+74, "Reshow all with the \"Reshow hidden sprites\" key, or turn this off in Settings → General.", uikit.ColTextDim)
+	if c.Widgets.Button(uikit.ID("App.drawHideSpriteConfirm/Hide it"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 150, H: btnH}, "Hide it") {
 		if a.activeScreen().hiddenSprites == nil {
 			a.activeScreen().hiddenSprites = make(map[string]struct{}, 4)
 		}
@@ -656,7 +656,7 @@ func (a *App) drawHideSpriteConfirm(w, h int32) {
 		a.activeScreen().hidePrompt = ""
 		return
 	}
-	if c.Button(uikit.ID("App.drawHideSpriteConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Widgets.Button(uikit.ID("App.drawHideSpriteConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.activeScreen().hidePrompt = ""
 	}
 }

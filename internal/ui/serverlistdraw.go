@@ -34,9 +34,9 @@ func (a *App) drawLobby(w, h int32) {
 	a.pollLobbyFetch()
 	c, list := a.ctx, &a.lobby
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
-	defer c.PopPanelFont(c.PushPanelFont(c.ListFont(serverListFontPct)))
+	defer c.Fonts.PopPanel(c.Fonts.PushPanel(c.Fonts.List(serverListFontPct)))
 	if a.d.Prefs.Load().PlainLobby {
-		c.Fill(sdl.Rect{W: w, H: h}, lcPanel)
+		c.Draw.Fill(sdl.Rect{W: w, H: h}, lcPanel)
 	} else {
 		a.drawScreenBackdrop(w, h, "lobbybackground")
 	}
@@ -66,13 +66,13 @@ func (a *App) drawLobby(w, h int32) {
 	}
 	cols := serverColumnsFor(pad, head.W, isNarrow)
 	textY := head.Y + (head.H-a.wardLineH())/2
-	c.Label(cols.name.x, textY, "Server", lcQuiet)
-	c.Label(cols.about.x, textY, "About", lcQuiet)
-	c.Label(cols.players.right()-c.TextWidth("Players"), textY, "Players", lcQuiet)
+	c.Text.Label(cols.name.x, textY, "Server", lcQuiet)
+	c.Text.Label(cols.about.x, textY, "About", lcQuiet)
+	c.Text.Label(cols.players.right()-c.Text.Width("Players"), textY, "Players", lcQuiet)
 
-	prev := c.PushClip(view)
+	prev := c.Draw.PushClip(view)
 	a.drawServerRows(sdl.Rect{X: pad, Y: view.Y - list.scroll, W: head.W, H: list.height}, view, cols, isNarrow)
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 	a.drawServerFooter(footer, pad, isNarrow)
 	a.doServerPress()
 }
@@ -98,13 +98,13 @@ func (a *App) showMarkedServer(viewH int32) {
 
 func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
-	c.Fill(r, mixColor(lcPanel, a.ward.accent, serverMixBar))
-	c.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, a.ward.accent, serverMixBarLine))
+	c.Draw.Fill(r, mixColor(lcPanel, a.ward.accent, serverMixBar))
+	c.Draw.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, a.ward.accent, serverMixBarLine))
 	x := pad
-	if c.BigFont() != nil {
+	if c.Fonts.Big() != nil {
 		const title = "AsyncAO"
-		c.LabelClippedFont(c.BigFont(), x, midY-int32(c.BigFont().Height())/2, r.W, title, wcText, false)
-		w, _ := c.FontTextWidth(c.BigFont(), title, false)
+		c.Text.LabelClippedFont(c.Fonts.Big(), x, midY-int32(c.Fonts.Big().Height())/2, r.W, title, wcText, false)
+		w, _ := c.Text.FontWidth(c.Fonts.Big(), title, false)
 		x += w
 	}
 
@@ -117,7 +117,7 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 		list.press(serverReload, nil)
 	}
 	a.drawServerIcon(uikit.IconRefresh, reload, serverIcon+2, look.ink)
-	c.Tooltip(reload, "Load the list again")
+	c.Tips.Tooltip(reload, "Load the list again")
 
 	search := sdl.Rect{X: reload.X - serverGap - serverSearchW, Y: reload.Y, W: serverSearchW, H: serverBarButtonH}
 	if isNarrow {
@@ -125,7 +125,7 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 		search.W = max(reload.X-serverGap-search.X, serverSearchWMin)
 	} else {
 		x += 2 * serverGap
-		x += c.Label(x, midY-a.wardLineH()/2, list.count, lcDim) + serverBarGap
+		x += c.Text.Label(x, midY-a.wardLineH()/2, list.count, lcDim) + serverBarGap
 		a.drawLastServer(x, search.X-serverBarGap, midY, true)
 	}
 	a.drawServerSearch(search)
@@ -134,17 +134,17 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 func (a *App) drawServerSearch(r sdl.Rect) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
 	edge := lcLine
-	if c.Focused() == serverSearchID {
+	if c.Focus.ID() == serverSearchID {
 		edge = a.ward.accent
 	}
-	c.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)
+	c.Draw.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)
 	a.drawServerIcon(uikit.IconSearch, sdl.Rect{X: r.X + serverGap, Y: r.Y, W: serverSmallIcon, H: r.H}, serverSmallIcon, lcDim)
 	field := sdl.Rect{X: r.X + serverGap + serverSmallIcon + 2, Y: r.Y + 1, W: r.W - 2*serverGap - serverSmallIcon, H: r.H - 2}
 	if list.search != "" {
 		field.W -= serverBarButtonH
 		a.serverClose(uikit.ID("App.drawServerSearch/serverClose"), r.X+r.W-serverBarButtonH, midY, serverClearSearch)
 	}
-	search, _ := c.TextFieldBare(serverSearchID, field, list.search, "Search servers")
+	search, _ := c.Fields.TextFieldBare(serverSearchID, field, list.search, "Search servers")
 	a.setSearch(search)
 }
 
@@ -163,21 +163,21 @@ func (a *App) drawLastServer(x, right, midY int32, hasLead bool) {
 	case a.tabToGoTo(url) >= 0:
 		label = "Go to tab"
 	}
-	face, textY := c.ChromeFace(), midY-a.wardLineH()/2
-	nameW, _ := c.FontTextWidth(face, list.lastName, true)
+	face, textY := c.Fonts.ChromeFace(), midY-a.wardLineH()/2
+	nameW, _ := c.Text.FontWidth(face, list.lastName, true)
 	buttonW := a.serverButtonW(label)
 	if hasLead {
-		leadW := c.TextWidth(lead) + serverGap
+		leadW := c.Text.Width(lead) + serverGap
 		if x+serverBarGap+leadW+nameW+serverGap+buttonW > right {
 			return
 		}
-		c.Fill(sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: 1, H: serverBarButtonH}, lcLineHi)
+		c.Draw.Fill(sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: 1, H: serverBarButtonH}, lcLineHi)
 		x += serverBarGap
-		c.Label(x, textY, lead, lcDim)
+		c.Text.Label(x, textY, lead, lcDim)
 		x += leadW
 	}
 	nameW = min(nameW, right-x-serverGap-buttonW)
-	c.LabelClippedFont(face, x, textY, nameW, list.lastName, wcText, true)
+	c.Text.LabelClippedFont(face, x, textY, nameW, list.lastName, wcText, true)
 	if a.serverButton(uikit.ID("App.drawLastServer/serverButton"), sdl.Rect{X: x + nameW + serverGap, Y: midY - serverBarButtonH/2, W: buttonW, H: serverBarButtonH}, label, look, false) {
 		list.press(serverJoinLast, nil)
 	}
@@ -224,8 +224,8 @@ func (a *App) updateServerStrip() bool {
 func (a *App) drawServerStrip(r sdl.Rect, pad int32) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
 	strip := &list.strip
-	c.Fill(r, mixColor(lcPanel, wcDanger, serverMixStrip))
-	c.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, wcDanger, serverMixStripEnd))
+	c.Draw.Fill(r, mixColor(lcPanel, wcDanger, serverMixStrip))
+	c.Draw.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, wcDanger, serverMixStripEnd))
 	right := r.W - pad
 	right -= serverBarButtonH
 	a.serverClose(uikit.ID("App.drawServerStrip/serverClose"), right, midY, serverCloseStrip)
@@ -242,16 +242,16 @@ func (a *App) drawServerStrip(r sdl.Rect, pad int32) {
 		button(strip.again, serverJoinAgain)
 	}
 	text := sdl.Rect{X: pad, Y: r.Y, W: max(right-pad, 0), H: r.H}
-	c.LabelClipped(text.X, midY-a.wardLineH()/2, text.W, strip.text, wcDangerSoft)
+	c.Text.LabelClipped(text.X, midY-a.wardLineH()/2, text.W, strip.text, wcDangerSoft)
 	if strip.err != "" {
-		c.Tooltip(text, strip.err)
+		c.Tips.Tooltip(text, strip.err)
 	}
 }
 
 func (a *App) drawServerFooter(r sdl.Rect, pad int32, isNarrow bool) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
-	c.Fill(r, lcBar)
-	c.Fill(sdl.Rect{Y: r.Y, W: r.W, H: 1}, lcLine)
+	c.Draw.Fill(r, lcBar)
+	c.Draw.Fill(sdl.Rect{Y: r.Y, W: r.W, H: 1}, lcLine)
 	right := r.W - pad - serverFanatW
 	look := a.outlineLook(false)
 	look.fill, look.hoverFill, look.ink = lcBar, lcBar, lcDim
@@ -266,7 +266,7 @@ func (a *App) drawServerFooter(r sdl.Rect, pad int32, isNarrow bool) {
 		label string
 		do    serverAction
 	}{{"What's new", serverNews}, {"Glossary", serverGlossary}, {"Privacy", serverPrivacy}} {
-		right -= gap + c.TextWidth(link.label)
+		right -= gap + c.Text.Width(link.label)
 		a.serverLink(uikit.ID("App.drawServerFooter/serverLink"), right, midY, link.label, link.do)
 	}
 	right -= gap
@@ -275,9 +275,9 @@ func (a *App) drawServerFooter(r sdl.Rect, pad int32, isNarrow bool) {
 		a.drawLastServer(pad, right, midY, false)
 		return
 	}
-	c.LabelClipped(pad, midY-a.wardLineH()/2, right-pad, text, ink)
-	if c.TextWidth(text) > right-pad {
-		c.Tooltip(sdl.Rect{X: pad, Y: r.Y, W: right - pad, H: r.H}, text)
+	c.Text.LabelClipped(pad, midY-a.wardLineH()/2, right-pad, text, ink)
+	if c.Text.Width(text) > right-pad {
+		c.Tips.Tooltip(sdl.Rect{X: pad, Y: r.Y, W: right - pad, H: r.H}, text)
 	}
 }
 

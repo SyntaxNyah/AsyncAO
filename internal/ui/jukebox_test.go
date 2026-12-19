@@ -26,12 +26,12 @@ func TestJukeBindCaptureConsumesKey(t *testing.T) {
 
 	// macroBind:-1 mirrors NewApp so the macro guard doesn't mask the keypress
 	// guard we're actually testing.
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, juke: j, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), juke: j, macroBind: -1})
 	a.jukeBindFor = "e:0:0"
 	keyDown(a.ctx, sdl.K_a, 0)
 	a.pollJukeBind()
 
-	if a.ctx.Key() != 0 {
+	if a.ctx.Input.Key() != 0 {
 		t.Error("pollJukeBind must consume the keypress so it can't also fire this frame")
 	}
 	if a.jukeBindFor != "" {

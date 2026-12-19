@@ -44,8 +44,8 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	open := func() {
 		a.previewBase, a.previewEntered = "x", false
 		a.previewFrameRect, a.previewTriggerRect = box, trigger
-		c.TakeClick()
-		c.DisarmHoverPreview()
+		c.Input.TakeClick()
+		c.Tips.DisarmHoverPreview()
 	}
 
 	// On the trigger → stays up.
@@ -58,7 +58,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	}
 
 	// In the gap between trigger and box (over neither) → stays up to travel.
-	c.DisarmHoverPreview()
+	c.Tips.DisarmHoverPreview()
 	pointAt(c, 350, 300)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
@@ -75,7 +75,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	// Reached the box → entered latches; leaving the box then closes even though the
 	// cursor is back inside the corridor.
 	open()
-	c.DisarmHoverPreview()
+	c.Tips.DisarmHoverPreview()
 	pointAt(c, box.X+10, box.Y+10)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" || !a.previewEntered {
@@ -98,7 +98,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	}
 }
 
-// TestSpritePreviewStaleTriggerCloses: a trigger is cleared only by its own HoverPreview call, so once it stops being
+// TestSpritePreviewStaleTriggerCloses: a trigger is cleared only by its own Tips.HoverPreview call, so once it stops being
 // drawn (drawer closed, page flipped, screen switched) it lingers; close-on-leave must need the pointer on its rect.
 func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)

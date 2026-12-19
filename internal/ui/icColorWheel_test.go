@@ -7,7 +7,7 @@ import (
 // TestICColorWheelCaptionFits pins §3.4: the free-hex chat-colour picker's
 // heading must fit inside the picker's fixed-width floating panel at the
 // default chrome font. Before the fix the caption was drawn with the
-// unclipped c.Label and overflowed the ~340px interior by ~110px, painting
+// unclipped c.Text.Label and overflowed the ~340px interior by ~110px, painting
 // past the panel border onto the live scene behind the popup. The draw now
 // clips as a hard guard AND the wording is trimmed to fit; this test measures
 // the exact constant the draw call uses (icColorWheelCaption) against the same
@@ -23,7 +23,7 @@ func TestICColorWheelCaptionFits(t *testing.T) {
 	const labelSideMargin = 16 // 8px left + 8px right, matching the r.X+8 draw offset
 	interior := a.icColorWheelRect(1280, 720).W - labelSideMargin
 
-	if got := c.TextWidth(icColorWheelCaption); got > interior {
+	if got := c.Text.Width(icColorWheelCaption); got > interior {
 		t.Errorf("caption %q measures %dpx at the default font, wider than the %dpx panel interior — it will paint past the border",
 			icColorWheelCaption, got, interior)
 	}

@@ -17,8 +17,8 @@ func TestWheelDoesNotFallThroughViewportToOffset(t *testing.T) {
 	)
 	a := testOffsetApp(t)
 	a.activeScreen().vpZoom = initialZoom
-	a.ctx.BeginFrame(frameHarnessDt)
-	a.ctx.BeginDraw()
+	a.ctx.Frame.Begin(frameHarnessDt)
+	a.ctx.Frame.BeginDraw()
 	pointAt(a.ctx, offsetFieldX+offsetFieldW/2, offsetMidY)
 	holdMods(a.ctx, sdl.KMOD_CTRL)
 	wheelBy(a.ctx, wheelSteps)

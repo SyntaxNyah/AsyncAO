@@ -136,9 +136,9 @@ func (a *App) togglePalette() {
 	if a.paletteOpen {
 		a.paletteQuery = ""
 		a.paletteSel = 0
-		a.ctx.Focus(paletteInputID) // type immediately, and binds stand down
-	} else if a.ctx.Focused() == paletteInputID {
-		a.ctx.Blur()
+		a.ctx.Focus.Set(paletteInputID) // type immediately, and binds stand down
+	} else if a.ctx.Focus.ID() == paletteInputID {
+		a.ctx.Focus.Blur()
 	}
 }
 
@@ -147,8 +147,8 @@ func (a *App) togglePalette() {
 // lands in the OOC input ready to fill in.
 func (a *App) runPaletteMatch(m paletteMatch) {
 	a.paletteOpen = false
-	if a.ctx.Focused() == paletteInputID {
-		a.ctx.Blur()
+	if a.ctx.Focus.ID() == paletteInputID {
+		a.ctx.Focus.Blur()
 	}
 	if m.widget >= 0 {
 		ws := a.extrasWidgets()
@@ -162,9 +162,9 @@ func (a *App) runPaletteMatch(m paletteMatch) {
 		return
 	}
 	if m.cmd != "" {
-		// Overwriting the OOC draft is recoverable: the field's undo history records the rewrite (fieldhistory.go).
-		a.draftRef().OOC = m.cmd   // both layouts' OOC fields read this
-		a.ctx.Focus(oocBoxFieldID) // caret into the default layout's OOC box
+		// Overwriting the OOC draft is recoverable: the field's undo history records the rewrite (fields_history.go).
+		a.draftRef().OOC = m.cmd       // both layouts' OOC fields read this
+		a.ctx.Focus.Set(oocBoxFieldID) // caret into the default layout's OOC box
 	}
 }
 
@@ -176,12 +176,12 @@ func (a *App) drawPalette(w, h int32) {
 	}
 	c := a.ctx
 	layerID := floatID{layer: floatPalette}.widgetID()
-	c.PushLayer(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(layerID) {
+	c.Layers.Push(uikit.LayerModal, layerID, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(layerID) {
 		a.paletteOpen = false
-		if c.Focused() == paletteInputID {
-			c.Blur()
+		if c.Focus.ID() == paletteInputID {
+			c.Focus.Blur()
 		}
 		return
 	}
@@ -200,27 +200,27 @@ func (a *App) drawPalette(w, h int32) {
 	px := (w - pw) / 2
 	py := h / 6
 	panel := sdl.Rect{X: px, Y: py, W: pw, H: ph}
-	c.Fill(panel, uikit.ColBackground)
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(panel, uikit.ColBackground)
+	c.Draw.Border(panel, uikit.ColAccent)
 
 	prev := a.paletteQuery
 	var submit bool
-	a.paletteQuery, submit = c.TextField(paletteInputID, sdl.Rect{X: px + 6, Y: py + 6, W: pw - 12, H: fieldH}, a.paletteQuery, "type a command… (↑↓ pick · Enter run · Esc close)")
+	a.paletteQuery, submit = c.Fields.TextField(paletteInputID, sdl.Rect{X: px + 6, Y: py + 6, W: pw - 12, H: fieldH}, a.paletteQuery, "type a command… (↑↓ pick · Enter run · Esc close)")
 	if a.paletteQuery != prev {
 		a.paletteSel = 0 // a new query restarts the selection at the best match
 	}
 	// Keyboard: ↑/↓ steer even while the field has focus (arrows don't type).
-	switch c.Key() {
+	switch c.Input.Key() {
 	case sdl.K_DOWN:
 		if a.paletteSel < len(matches)-1 {
 			a.paletteSel++
 		}
-		c.TakeKey()
+		c.Input.TakeKey()
 	case sdl.K_UP:
 		if a.paletteSel > 0 {
 			a.paletteSel--
 		}
-		c.TakeKey()
+		c.Input.TakeKey()
 	}
 	ry := py + 6 + fieldH + 4
 	for i, m := range matches {
@@ -234,41 +234,41 @@ func (a *App) drawPalette(w, h int32) {
 		default:
 			id = id.With("action").With(m.owner).With(m.label).With(m.hint)
 		}
-		press := c.Pressable(id, r, uikit.PressOpts{})
+		press := c.Input.Pressable(id, r, uikit.PressOpts{})
 		if i == a.paletteSel {
-			c.Fill(r, uikit.ColPanelHi)
-			c.Border(r, uikit.ColAccent)
+			c.Draw.Fill(r, uikit.ColPanelHi)
+			c.Draw.Border(r, uikit.ColAccent)
 		} else if press.Hover {
-			c.Fill(r, uikit.ColPanel)
+			c.Draw.Fill(r, uikit.ColPanel)
 		}
-		labW := c.TextWidth(m.label)
-		c.LabelClipped(r.X+6, r.Y+3, r.W-12, m.label, uikit.ColText)
+		labW := c.Text.Width(m.label)
+		c.Text.LabelClipped(r.X+6, r.Y+3, r.W-12, m.label, uikit.ColText)
 		if hintW := r.W - 12 - labW - 14; hintW > 60 {
-			c.LabelClipped(r.X+6+labW+14, r.Y+3, hintW, m.hint, uikit.ColTextDim)
+			c.Text.LabelClipped(r.X+6+labW+14, r.Y+3, hintW, m.hint, uikit.ColTextDim)
 		}
 		if press.Clicked {
 			a.runPaletteMatch(m)
-			c.TakeClick()
+			c.Input.TakeClick()
 			return
 		}
 		ry += paletteRowH
 	}
 	if len(matches) == 0 {
-		c.LabelClipped(px+8, ry+2, pw-16, "no matches — try fewer letters", uikit.ColTextDim)
+		c.Text.LabelClipped(px+8, ry+2, pw-16, "no matches — try fewer letters", uikit.ColTextDim)
 	}
 	if submit && len(matches) > 0 {
 		a.runPaletteMatch(matches[a.paletteSel])
 		return
 	}
 	// Empty panel space belongs to the palette too; rows and the field asked first keep their priority.
-	c.Pressable(uikit.ID("App.drawPalette/panel"), panel, uikit.PressOpts{})
+	c.Input.Pressable(uikit.ID("App.drawPalette/panel"), panel, uikit.PressOpts{})
 	// A press outside the panel closes it (and doesn't leak underneath).
-	if c.TakePressOutside(panel) {
+	if c.Input.TakePressOutside(panel) {
 		a.paletteOpen = false
-		c.RetireLayer(layerID)
-		if c.Focused() == paletteInputID {
-			c.Blur()
+		c.Layers.Retire(layerID)
+		if c.Focus.ID() == paletteInputID {
+			c.Focus.Blur()
 		}
-		c.TakeClick()
+		c.Input.TakeClick()
 	}
 }

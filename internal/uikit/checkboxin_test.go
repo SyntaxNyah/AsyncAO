@@ -82,22 +82,22 @@ func TestTruncateLabelToTerminatesOnAPathologicalMeasure(t *testing.T) {
 // draw site must agree on: measure with a different number than you clip with and a
 // label ellipsises early or overflows.
 func TestCheckboxLabelAvailSubtractsTheBox(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	for _, w := range []int32{51, 60, 80, 200} {
 		r := sdl.Rect{X: 10, Y: 20, W: w, H: 19}
-		if got, want := c.CheckboxLabelAvail(r), w-CheckboxBoxPx-CheckboxLabelGapPx; got != want {
+		if got, want := c.Widgets.CheckboxLabelAvail(r), w-CheckboxBoxPx-CheckboxLabelGapPx; got != want {
 			t.Errorf("CheckboxLabelAvail(W=%d) = %d, want %d", w, got, want)
 		}
 	}
 	// aceattorney2x's real flip rect is 51x19, which leaves 29 px — far less than
 	// "Flip" needs at the theme's own font size, so the ladder really does run.
-	if got := c.CheckboxLabelAvail(sdl.Rect{W: 51, H: 19}); got != 29 {
+	if got := c.Widgets.CheckboxLabelAvail(sdl.Rect{W: 51, H: 19}); got != 29 {
 		t.Errorf("the theme's 51px flip rect leaves %d px for its label, want 29", got)
 	}
 }
 
 // TestCheckboxBoxYSurvivesADownscaledRect pins the ThemeFitNative hazard: a
-// downscaled canvas can hand CheckboxIn a rect SHORTER than the 16 px tick box, and
+// downscaled canvas can hand Widgets.CheckboxIn a rect SHORTER than the 16 px tick box, and
 // an un-floored (r.H-box)/2 would lift the box out of its own row and into whatever
 // is drawn above it.
 //

@@ -98,11 +98,11 @@ func (a *App) drawMessagesSlotGhost(w, h int32) {
 	if r.W < classicMinPx || r.H < classicMinPx {
 		return
 	}
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
-	c.Label(r.X+pad, r.Y+6, "Group Chat", uikit.ColText)
-	c.LabelClipped(r.X+pad, r.Y+floatTitleH+8, r.W-2*pad, "(opens here when you click Extras → Group Chat)", uikit.ColTextDim)
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Text.Label(r.X+pad, r.Y+6, "Group Chat", uikit.ColText)
+	c.Text.LabelClipped(r.X+pad, r.Y+floatTitleH+8, r.W-2*pad, "(opens here when you click Extras → Group Chat)", uikit.ColTextDim)
 }
 
 // msgEntry is one left-column row: a group (gid != 0) or a DM (keyed by name).
@@ -154,19 +154,19 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.msgWin.dragging || a.msgWin.resizing // detect the drag/resize-end frame for slot persistence
 	r := a.msgPanelRect(w, h)
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
-	c.Heading(r.X+pad, r.Y+6, "Group Chat", uikit.ColText)
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Text.Heading(r.X+pad, r.Y+6, "Group Chat", uikit.ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 70 - pad, Y: r.Y + 3, W: 70, H: btnH}
-	if c.Button(uikit.ID("App.drawMessagesPanel/Close"), closeB, "Close") {
+	if c.Widgets.Button(uikit.ID("App.drawMessagesPanel/Close"), closeB, "Close") {
 		a.activeScreen().showMessages = false
 		return
 	}
 	a.floatWinDrag(&a.msgWin, sdl.Rect{X: r.X, Y: r.Y, W: closeB.X - r.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.msgWin, grip, r, msgPanelMinW, msgPanelMinH, pressed)
-	a.ctx.ResizeGrip(grip)
+	a.ctx.Widgets.ResizeGrip(grip)
 	if wasActive && !a.msgWin.dragging && !a.msgWin.resizing { // drag/resize just ended → remember where
 		a.persistMsgSlot(w, h)
 	}
@@ -176,7 +176,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 
 	// Left column: a scrollable list of chats + a "+ New Group" button beneath it.
 	const leftW = int32(170)
-	c.Label(r.X+pad, top, "Chats", uikit.ColTextDim)
+	c.Text.Label(r.X+pad, top, "Chats", uikit.ColTextDim)
 	listR := sdl.Rect{X: r.X + pad, Y: top + 18, W: leftW, H: bottom - (top + 18) - btnH - 6}
 	entries := a.msgEntries()
 	labels := make([]string, len(entries))
@@ -201,7 +201,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 			a.activeScreen().msgSel, a.activeScreen().msgSelGroup = e.name, 0
 		}
 	}
-	if c.Button(uikit.ID("App.drawMessagesPanel/+ New Group"), sdl.Rect{X: listR.X, Y: bottom - btnH, W: leftW, H: btnH}, "+ New Group") {
+	if c.Widgets.Button(uikit.ID("App.drawMessagesPanel/+ New Group"), sdl.Rect{X: listR.X, Y: bottom - btnH, W: leftW, H: btnH}, "+ New Group") {
 		a.createGroup("New group")
 		a.activeScreen().msgGroupManage = true // jump straight to the members / invite picker
 	}
@@ -218,7 +218,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	case a.activeScreen().msgSel != "":
 		a.drawDMView(rx, top, rw, bottom)
 	default:
-		c.LabelClipped(rx, top, rw, "Pick an AsyncAO player (AO badge) to DM, or + New Group to start a group chat.", uikit.ColTextDim)
+		c.Text.LabelClipped(rx, top, rw, "Pick an AsyncAO player (AO badge) to DM, or + New Group to start a group chat.", uikit.ColTextDim)
 	}
 }
 
@@ -228,13 +228,13 @@ func (a *App) drawDMView(rx, top, rw, bottom int32) {
 	hy := top
 	partnerChar := a.rosterCharByName(a.activeScreen().msgSel)
 	a.drawMsgCharIcon(partnerChar, a.activeScreen().msgSel, sdl.Rect{X: rx, Y: hy - 2, W: 22, H: 22})
-	a.ctx.LabelName(rx+28, hy, rw-28, a.activeScreen().msgSel, nameColor(a.activeScreen().msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
+	a.ctx.Text.LabelName(rx+28, hy, rw-28, a.activeScreen().msgSel, nameColor(a.activeScreen().msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
 	hy += 22
 	composeY := bottom - fieldH
-	sendW := c.TextWidth("Send") + 16
+	sendW := c.Text.Width("Send") + 16
 	var send bool
-	a.activeScreen().msgInput, send = c.TextField(uikit.ID("msgcompose"), sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message…")
-	if c.Button(uikit.ID("App.drawDMView/Send"), sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
+	a.activeScreen().msgInput, send = c.Fields.TextField(uikit.ID("msgcompose"), sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message…")
+	if c.Widgets.Button(uikit.ID("App.drawDMView/Send"), sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
 		a.sendDirectMessage(a.activeScreen().msgSel, a.activeScreen().msgInput)
 		a.activeScreen().msgInput = ""
 	}
@@ -252,16 +252,16 @@ func (a *App) drawGroupView(rx, top, rw, bottom int32) {
 	}
 	g.unread = 0 // on screen = read (the chat-list badge clears)
 	chip := groupChipColor(g.id)
-	c.Fill(sdl.Rect{X: rx, Y: top + 1, W: 10, H: 14}, chip)
+	c.Draw.Fill(sdl.Rect{X: rx, Y: top + 1, W: 10, H: 14}, chip)
 	head := "# " + g.name + "  ·  " + strconv.Itoa(len(g.members)) + " members"
 	if g.ownerUID == a.myUID() {
 		head += "  ★"
 	}
-	c.LabelClipped(rx+14, top, rw-184, head, uikit.ColAccent)
-	if c.Button(uikit.ID("App.drawGroupView/Members"), sdl.Rect{X: rx + rw - 162, Y: top - 2, W: 86, H: btnH}, "Members") {
+	c.Text.LabelClipped(rx+14, top, rw-184, head, uikit.ColAccent)
+	if c.Widgets.Button(uikit.ID("App.drawGroupView/Members"), sdl.Rect{X: rx + rw - 162, Y: top - 2, W: 86, H: btnH}, "Members") {
 		a.activeScreen().msgGroupManage = !a.activeScreen().msgGroupManage
 	}
-	if c.Button(uikit.ID("App.drawGroupView/Leave"), sdl.Rect{X: rx + rw - 70, Y: top - 2, W: 70, H: btnH}, "Leave") {
+	if c.Widgets.Button(uikit.ID("App.drawGroupView/Leave"), sdl.Rect{X: rx + rw - 70, Y: top - 2, W: 70, H: btnH}, "Leave") {
 		a.leaveGroup(g)
 		return
 	}
@@ -271,10 +271,10 @@ func (a *App) drawGroupView(rx, top, rw, bottom int32) {
 		return
 	}
 	composeY := bottom - fieldH
-	sendW := c.TextWidth("Send") + 16
+	sendW := c.Text.Width("Send") + 16
 	var send bool
-	a.activeScreen().msgInput, send = c.TextField(uikit.ID("msgcompose"), sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message the group…")
-	if c.Button(uikit.ID("App.drawGroupView/Send"), sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
+	a.activeScreen().msgInput, send = c.Fields.TextField(uikit.ID("msgcompose"), sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message the group…")
+	if c.Widgets.Button(uikit.ID("App.drawGroupView/Send"), sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
 		a.sendGroupText(g, a.activeScreen().msgInput)
 		a.activeScreen().msgInput = ""
 	}
@@ -288,7 +288,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 	owner := g.ownerUID == a.myUID()
 	const rowH = int32(20)
 	y := box.Y
-	c.Label(box.X, y, "Members:", uikit.ColTextDim)
+	c.Text.Label(box.X, y, "Members:", uikit.ColTextDim)
 	y += 18
 	for _, m := range g.members {
 		if y > box.Y+box.H/2-rowH {
@@ -303,18 +303,18 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 		if m.uid == a.myUID() {
 			label += "  (you)"
 		}
-		a.ctx.LabelName(box.X+8+rowH, y+2, box.W-98-rowH, label, nameColor(m.name, msgNameSat, msgNameVal)) // CJK-safe member
+		a.ctx.Text.LabelName(box.X+8+rowH, y+2, box.W-98-rowH, label, nameColor(m.name, msgNameSat, msgNameVal)) // CJK-safe member
 		if owner && m.uid != a.myUID() {
-			if c.Button(uikit.ID("App.drawGroupManage/Kick"), sdl.Rect{X: box.X + box.W - 68, Y: y, W: 62, H: rowH - 2}, "Kick") {
+			if c.Widgets.Button(uikit.ID("App.drawGroupManage/Kick"), sdl.Rect{X: box.X + box.W - 68, Y: y, W: 62, H: rowH - 2}, "Kick") {
 				a.kickMember(g, m.uid)
 			}
 		}
 		y += rowH
 	}
 	y = box.Y + box.H/2
-	c.Label(box.X, y, "Invite players in this area:", uikit.ColTextDim)
+	c.Text.Label(box.X, y, "Invite players in this area:", uikit.ColTextDim)
 	y += 16
-	c.LabelClipped(box.X, y, box.W-8, "Group chat needs AsyncAO. Other clients get the invite and the messages as ordinary PMs.", uikit.ColTierYellow)
+	c.Text.LabelClipped(box.X, y, box.W-8, "Group chat needs AsyncAO. Other clients get the invite and the messages as ordinary PMs.", uikit.ColTierYellow)
 	y += 18
 	if a.activeState().room == nil {
 		return
@@ -341,15 +341,15 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 		if oc := strings.TrimSpace(p.ooc); oc != "" && !strings.EqualFold(oc, disp) {
 			disp += "   ·   OOC: " + oc
 		}
-		a.ctx.LabelName(tx, y+2, box.X+box.W-80-tx, disp, uikit.ColText) // CJK-safe invite name
-		if c.Button(uikit.ID("App.drawGroupManage/Invite").At(i), sdl.Rect{X: box.X + box.W - 80, Y: y, W: 74, H: rowH - 2}, "Invite") {
+		a.ctx.Text.LabelName(tx, y+2, box.X+box.W-80-tx, disp, uikit.ColText) // CJK-safe invite name
+		if c.Widgets.Button(uikit.ID("App.drawGroupManage/Invite").At(i), sdl.Rect{X: box.X + box.W - 80, Y: y, W: 74, H: rowH - 2}, "Invite") {
 			a.inviteToGroup(g, uid, name)
 		}
 		y += rowH
 		shown++
 	}
 	if shown == 0 {
-		c.LabelClipped(box.X+8, y+2, box.W-12, "No other players in this area. Open the player list to see who's around.", uikit.ColTextDim)
+		c.Text.LabelClipped(box.X+8, y+2, box.W-12, "No other players in this area. Open the player list to see who's around.", uikit.ColTextDim)
 	}
 }
 
@@ -359,7 +359,7 @@ func (a *App) drawGroupThread(g *msgGroup, box sdl.Rect) {
 		return
 	}
 	c := a.ctx
-	c.Border(box, uikit.ColPanelHi)
+	c.Draw.Border(box, uikit.ColPanelHi)
 	a.drawChatBubbles(box, len(g.lines), func(i int) (string, string, bool, string, time.Time) {
 		ln := &g.lines[i]
 		from := ln.from
@@ -377,7 +377,7 @@ func (a *App) drawMsgThreadBody(box sdl.Rect) {
 		return
 	}
 	c := a.ctx
-	c.Border(box, uikit.ColPanelHi)
+	c.Draw.Border(box, uikit.ColPanelHi)
 	lines := a.logs().PM(strings.ToLower(strings.TrimSpace(a.activeScreen().msgSel)))
 	partnerChar := a.rosterCharByName(a.activeScreen().msgSel)
 	a.drawChatBubbles(box, len(lines), func(i int) (string, string, bool, string, time.Time) {

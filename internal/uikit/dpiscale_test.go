@@ -40,7 +40,7 @@ func TestUIDeviceFromLogicalMatchesRender(t *testing.T) {
 	}
 }
 
-// TestTextWidthScaleInvariant is the core #77 Part-A regression: TextWidth must
+// TestTextWidthScaleInvariant is the core #77 Part-A regression: Text.Width must
 // return the SAME logical width for a string regardless of the global UI scale,
 // because layout happens in logical pixels (the device scale folds into the font
 // POINT size and the renderer's SetScale maps the rasterized glyphs back 1:1). A
@@ -57,20 +57,20 @@ func TestTextWidthScaleInvariant(t *testing.T) {
 	defer c.Destroy()
 
 	const probe = "Objection! The witness is lying."
-	c.SetUIScale(100)
-	w100 := c.TextWidth(probe)
+	c.Scale.SetUI(100)
+	w100 := c.Text.Width(probe)
 	if w100 <= 0 {
 		t.Fatalf("TextWidth at 100%% returned %d (want > 0)", w100)
 	}
 	for _, scale := range []int{125, 150, 175, 200} {
-		c.SetUIScale(scale)
-		if got := c.TextWidth(probe); got != w100 {
+		c.Scale.SetUI(scale)
+		if got := c.Text.Width(probe); got != w100 {
 			t.Errorf("TextWidth at %d%% = %d, want %d (logical width must not change with UI scale)", scale, got, w100)
 		}
 	}
 }
 
-// TestTextDevScaleNoOpUnchanged pins the per-frame-safe contract: SetTextDevScale
+// TestTextDevScaleNoOpUnchanged pins the per-frame-safe contract: Scale.SetTextDev
 // with the CURRENT value must not rebuild anything (the export/split brackets and
 // the main loop can call it every frame). We prove the no-op by seeding a width-memo
 // entry and checking it survives a same-value call but is purged by a real change.
@@ -84,21 +84,21 @@ func TestTextDevScaleNoOpUnchanged(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	c.SetTextDevScale(150)
-	c.widthCache["probe"] = 42
-	c.SetTextDevScale(150) // same value → no-op, memo survives
-	if _, ok := c.widthCache["probe"]; !ok {
+	c.Scale.SetTextDev(150)
+	c.Text.widthCache["probe"] = 42
+	c.Scale.SetTextDev(150) // same value → no-op, memo survives
+	if _, ok := c.Text.widthCache["probe"]; !ok {
 		t.Error("SetTextDevScale(same) must be a no-op — it purged the width memo (per-frame perf trap)")
 	}
-	c.SetTextDevScale(200) // real change → purge
-	if _, ok := c.widthCache["probe"]; ok {
+	c.Scale.SetTextDev(200) // real change → purge
+	if _, ok := c.Text.widthCache["probe"]; ok {
 		t.Error("SetTextDevScale(new) must purge the width memo (stale-size glyphs otherwise)")
 	}
 }
 
 // TestDevTextWidthIdentityAt100 pins the 100% bypass (#77 S1b): at devPct==100 the
 // device face IS the logical face, so the field's device-face measure must equal
-// TextWidth exactly. The fractional field path folds this back to logical, so any
+// Text.Width exactly. The fractional field path folds this back to logical, so any
 // divergence at 100% would move every caret/selection/click off the glyph — the
 // identity is what keeps the common case byte-for-byte.
 func TestDevTextWidthIdentityAt100(t *testing.T) {
@@ -111,16 +111,16 @@ func TestDevTextWidthIdentityAt100(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	c.SetUIScale(100)
+	c.Scale.SetUI(100)
 	for _, probe := range []string{"", "a", "Objection!", "The witness is lying, your honor."} {
-		if got, want := c.devTextWidth(probe), c.TextWidth(probe); got != want {
+		if got, want := c.Text.devTextWidth(probe), c.Text.Width(probe); got != want {
 			t.Errorf("devTextWidth(%q)=%d != TextWidth=%d at 100%% (identity path broken)", probe, got, want)
 		}
 	}
 }
 
 // TestDevWidthCachePurgeContract mirrors TestTextDevScaleNoOpUnchanged's shape for
-// the new device-face field memo: a same-value SetTextDevScale must NOT purge it
+// the new device-face field memo: a same-value Scale.SetTextDev must NOT purge it
 // (per-frame perf trap — the split brackets call it every frame), and a real change
 // MUST purge it (a stale-size device entry would put the caret on the wrong seam).
 func TestDevWidthCachePurgeContract(t *testing.T) {
@@ -133,24 +133,24 @@ func TestDevWidthCachePurgeContract(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	c.SetTextDevScale(150)
+	c.Scale.SetTextDev(150)
 	// Seed AFTER the scale is set (the memo is lazily created otherwise).
-	c.devWidthCache = map[string]int32{"probe": 42}
+	c.Text.devWidthCache = map[string]int32{"probe": 42}
 	// Same value → no-op: the memo must survive (the split brackets call this every frame).
-	c.SetTextDevScale(150)
-	if _, ok := c.devWidthCache["probe"]; !ok {
+	c.Scale.SetTextDev(150)
+	if _, ok := c.Text.devWidthCache["probe"]; !ok {
 		t.Error("SetTextDevScale(same) must be a no-op — it purged the device-width memo (per-frame perf trap)")
 	}
 	// Real change → purge: the entry carries the old device point size.
-	c.SetTextDevScale(200)
-	if _, ok := c.devWidthCache["probe"]; ok {
+	c.Scale.SetTextDev(200)
+	if _, ok := c.Text.devWidthCache["probe"]; ok {
 		t.Error("SetTextDevScale(new) must purge the device-width memo (stale-size caret otherwise)")
 	}
 }
 
 // TestDevTextWidthDivergesAtFractionalScale is the premise-of-the-fix regression:
 // at a fractional scale the device-face measure (folded back to logical) can differ
-// from the logical-face TextWidth over a long string, because SDL_ttf re-quantizes
+// from the logical-face Text.Width over a long string, because SDL_ttf re-quantizes
 // each glyph advance at the larger device point size (#77 S1b, the length-growing
 // caret drift). If the embedded font happens NOT to diverge at 150% we surface that
 // as a skip rather than forcing a false !=: the fix is then a no-op for THIS font
@@ -166,11 +166,11 @@ func TestDevTextWidthDivergesAtFractionalScale(t *testing.T) {
 	defer c.Destroy()
 
 	const probe = "Objection! The witness is clearly lying about the events of that night."
-	c.SetUIScale(150)
+	c.Scale.SetUI(150)
 	// logical = the chrome-face layout width; folded = the device-face field metric
 	// folded back to logical (what the caret/selection/click now use).
-	logical := c.TextWidth(probe)
-	folded := uiLogicalFromDevice(c.devTextWidth(probe), c.TextDevPct())
+	logical := c.Text.Width(probe)
+	folded := uiLogicalFromDevice(c.Text.devTextWidth(probe), c.Scale.TextDevPct())
 	if logical <= 0 || folded <= 0 {
 		t.Skipf("font measurement unavailable (logical=%d folded=%d)", logical, folded)
 	}
@@ -197,16 +197,16 @@ func TestMessageRasterLogicalHeightAcrossScale(t *testing.T) {
 	const msg = "The courtroom fell silent."
 	white := render.TextColor(0)
 
-	c.SetTextDevScale(100)
-	m1, err := render.Rasterize(ren, c.font, msg, 200, white, 100)
+	c.Scale.SetTextDev(100)
+	m1, err := render.Rasterize(ren, c.Fonts.font, msg, 200, white, 100)
 	if err != nil {
 		t.Fatalf("rasterize 100%%: %v", err)
 	}
 	defer m1.Destroy()
 	h1 := m1.Height()
 
-	c.SetTextDevScale(200)
-	dev := c.deviceTextFont(c.font)
+	c.Scale.SetTextDev(200)
+	dev := c.Fonts.deviceTextFont(c.Fonts.font)
 	m2, err := render.Rasterize(ren, dev, msg, 200, white, 200)
 	if err != nil {
 		t.Fatalf("rasterize 200%%: %v", err)

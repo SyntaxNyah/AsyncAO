@@ -34,33 +34,33 @@ func TestInvisibleRunesNeverQueueACensusLookup(t *testing.T) {
 // array that never allocates, dedupes within a frame, and simply stops accepting
 // once full — a paragraph of unknown runes needs one answer, not four hundred.
 func TestMissingRuneQueueIsBoundedAndDedupes(t *testing.T) {
-	c := &Ctx{}
+	c := NewBareCtx(nil, nil)
 	for i := 0; i < CensusQueueCap*4; i++ {
-		c.noteUncovered(rune(0x10000 + i))
+		c.Fonts.noteUncovered(rune(0x10000 + i))
 	}
-	if c.missingN != CensusQueueCap {
-		t.Errorf("queued %d runes, want the cap %d", c.missingN, CensusQueueCap)
+	if c.Fonts.missingN != CensusQueueCap {
+		t.Errorf("queued %d runes, want the cap %d", c.Fonts.missingN, CensusQueueCap)
 	}
-	got := c.TakeMissingRunes(nil)
+	got := c.Fonts.TakeMissingRunes(nil)
 	if len(got) != CensusQueueCap {
 		t.Errorf("drained %d runes, want %d", len(got), CensusQueueCap)
 	}
-	if c.missingN != 0 {
-		t.Errorf("the queue must be empty after a drain, got %d", c.missingN)
+	if c.Fonts.missingN != 0 {
+		t.Errorf("the queue must be empty after a drain, got %d", c.Fonts.missingN)
 	}
 
-	c.noteUncovered('ก')
-	c.noteUncovered('ก')
-	c.noteUncovered('ก')
-	if c.missingN != 1 {
-		t.Errorf("the same rune queued %d times in one frame, want 1", c.missingN)
+	c.Fonts.noteUncovered('ก')
+	c.Fonts.noteUncovered('ก')
+	c.Fonts.noteUncovered('ก')
+	if c.Fonts.missingN != 1 {
+		t.Errorf("the same rune queued %d times in one frame, want 1", c.Fonts.missingN)
 	}
 
 	// The drain reuses the caller's buffer, so it must not allocate.
 	buf := make([]rune, 0, CensusQueueCap)
 	if n := testing.AllocsPerRun(100, func() {
-		c.noteUncovered('ก')
-		buf = c.TakeMissingRunes(buf)
+		c.Fonts.noteUncovered('ก')
+		buf = c.Fonts.TakeMissingRunes(buf)
 	}); n != 0 {
 		t.Errorf("the missing-rune drain allocates %v per frame, want 0", n)
 	}
@@ -92,18 +92,18 @@ func TestScaledChatboxStillAsksTheCensus(t *testing.T) {
 	if len(loaded) == 0 {
 		t.Skip("no system fallback face installed")
 	}
-	c.SetFallbackFonts(loaded)
+	c.Fonts.SetFallbacks(loaded)
 
 	const hieroglyph = '\U00013000' // in no curated face — the census's whole reason to exist
 	for _, pct := range []int{100, 125, 150, 200} {
-		c.SetUIScale(pct)
-		primary := c.ChatFontFor(DefaultScalePct, "warm the set")
+		c.Scale.SetUI(pct)
+		primary := c.Fonts.ChatFor(DefaultScalePct, "warm the set")
 		if primary == nil {
 			t.Skip("no chat face")
 		}
-		c.missingN = 0
-		c.deviceCoverRunes(primary, []rune{hieroglyph})
-		if c.missingN == 0 {
+		c.Fonts.missingN = 0
+		c.Fonts.deviceCoverRunes(primary, []rune{hieroglyph})
+		if c.Fonts.missingN == 0 {
 			t.Errorf("at %d%% UI scale an uncoverable chatbox rune queued nothing — the census is never asked at this scale", pct)
 		}
 	}

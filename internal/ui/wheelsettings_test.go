@@ -22,11 +22,11 @@ func TestSettingsWheelDoesNotFallThrough(t *testing.T) {
 	a.formX = formX
 	row := sdl.Rect{X: formX, Y: rowY, W: rowW, H: rowH}
 
-	c.BeginFrame(frameHarnessDt)
-	c.BeginDraw()
+	c.Frame.Begin(frameHarnessDt)
+	c.Frame.BeginDraw()
 	pointAt(c, row.X+row.W/2, row.Y+row.H/2)
 	wheelBy(c, wheelTicks)
-	if got := c.WheelIn(row); got != wheelTicks {
+	if got := c.Input.WheelIn(row); got != wheelTicks {
 		t.Fatalf("earlier widget got wheel %d, want %d", got, wheelTicks)
 	}
 	if got := a.volumeRow(rowY, uikit.ID("wheel settings volume"), "Master volume", initialVolume); got != initialVolume {

@@ -10,7 +10,7 @@ import (
 )
 
 // faceEmPx is the pixel em a fontSet opens its faces at for (pct, devPct).
-// It must mirror buildSet (ui.go), floor included: the Qt pitch is right only at the size the glyphs were rasterised.
+// It must mirror Fonts.buildSet (fonts.go), floor included: the Qt pitch is right only at the size the glyphs were rasterised.
 func faceEmPx(pct, devPct int) int32 {
 	if devPct <= 0 {
 		devPct = uikit.DefaultScalePct
@@ -26,12 +26,12 @@ func faceEmPx(pct, devPct int) int32 {
 // When a line routes to a fallback face the pitch stays the theme's, as Qt uses the widget's metrics;
 // UseRowPitch only raises the advance, so the worst case is slightly more leading.
 func (a *App) themeRowPitchDevice(el uikit.ThemeFontElem, pct int) int32 {
-	return a.ctx.ThemeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, int(a.ctx.TextDevPct())))
+	return a.ctx.Fonts.ThemeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, int(a.ctx.Scale.TextDevPct())))
 }
 
 // themeRowPitchLogical is the same in logical pixels, for the animated per-glyph path, which stays on the logical face.
 func (a *App) themeRowPitchLogical(el uikit.ThemeFontElem, pct int) int32 {
-	return a.ctx.ThemeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, uikit.DefaultScalePct))
+	return a.ctx.Fonts.ThemeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, uikit.DefaultScalePct))
 }
 
 // messageRowPitchLogical is a chatbox message's row advance in logical pixels: SDL_ttf line spacing raised to AO2's Qt

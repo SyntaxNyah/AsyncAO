@@ -271,24 +271,24 @@ func (a *App) handleUpdateInput(w, h int32) {
 	}
 	c := a.ctx
 	if !a.updateShow {
-		c.RetireLayer(updateModalLayerID)
+		c.Layers.Retire(updateModalLayerID)
 		return
 	}
-	c.PushLayer(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
-	if c.EscFor(updateModalLayerID) {
+	c.Layers.Push(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
+	if c.Layers.EscFor(updateModalLayerID) {
 		a.updateShow = false
 		return
 	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
-	if ticks := c.WheelIn(notes); ticks != 0 {
+	if ticks := c.Input.WheelIn(notes); ticks != 0 {
 		a.updateScroll = max(a.updateScroll-ticks*uikit.ScrollStepPx, 0)
 	}
-	getPress := c.Pressable(uikit.ID("App.handleUpdateInput/get"), getBtn, uikit.PressOpts{})
-	laterPress := c.Pressable(uikit.ID("App.handleUpdateInput/later"), laterBtn, uikit.PressOpts{})
+	getPress := c.Input.Pressable(uikit.ID("App.handleUpdateInput/get"), getBtn, uikit.PressOpts{})
+	laterPress := c.Input.Pressable(uikit.ID("App.handleUpdateInput/later"), laterBtn, uikit.PressOpts{})
 	// The buttons win their presses; this registers only the blank panel around them.
-	c.Pressable(uikit.ID("App.handleUpdateInput/panel"), panel, uikit.PressOpts{})
-	outside := c.TakePressOutside(panel)
+	c.Input.Pressable(uikit.ID("App.handleUpdateInput/panel"), panel, uikit.PressOpts{})
+	outside := c.Input.TakePressOutside(panel)
 	switch {
 	case getPress.Clicked:
 		if a.updateStaged {
@@ -298,10 +298,10 @@ func (a *App) handleUpdateInput(w, h int32) {
 		}
 	case laterPress.Clicked:
 		a.updateShow = false
-		c.RetireLayer(updateModalLayerID)
+		c.Layers.Retire(updateModalLayerID)
 	case outside:
 		a.updateShow = false // press off the panel dismisses
-		c.RetireLayer(updateModalLayerID)
+		c.Layers.Retire(updateModalLayerID)
 	}
 }
 
@@ -314,35 +314,35 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 		return
 	}
 	c := a.ctx
-	c.PushLayer(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
-	defer c.PopLayer()
+	c.Layers.Push(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
+	defer c.Layers.Pop()
 
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{A: 150}) // scrim
-	c.Fill(panel, sdl.Color{R: 12, G: 12, B: 18, A: 245})
-	c.Border(panel, uikit.ColAccent)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{A: 150}) // scrim
+	c.Draw.Fill(panel, sdl.Color{R: 12, G: 12, B: 18, A: 245})
+	c.Draw.Border(panel, uikit.ColAccent)
 	kind := "Update "
 	if a.updateRel.Prerelease {
 		kind = "Pre-release "
 	}
-	c.Heading(notes.X, panel.Y+updateModalInset, kind+a.updateRel.Version+" available", uikit.ColText)
-	c.Label(notes.X, panel.Y+updateModalInset+30, "What's new:", uikit.ColAccent)
+	c.Text.Heading(notes.X, panel.Y+updateModalInset, kind+a.updateRel.Version+" available", uikit.ColText)
+	c.Text.Label(notes.X, panel.Y+updateModalInset+30, "What's new:", uikit.ColAccent)
 
 	// The release notes are the changelog's markdown: headings bold, bullets with a hanging indent, bold runs inline.
 	blocks := a.updateNotesBlocks()
-	contentH := c.MarkdownHeight(blocks, notes.W)
+	contentH := c.Text.MarkdownHeight(blocks, notes.W)
 	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: uikit.ScrollBarW, H: notes.H}
-	a.updateScroll = c.VScrollbar(uikit.ID("updatenotesbar"), track, a.updateScroll, contentH, notes.H)
-	c.DrawMarkdown(blocks, notes, a.updateScroll)
+	a.updateScroll = c.Widgets.VScrollbar(uikit.ID("updatenotesbar"), track, a.updateScroll, contentH, notes.H)
+	c.Text.DrawMarkdown(blocks, notes, a.updateScroll)
 
 	statusY := getBtn.Y - 20
 	switch {
 	case a.updateErr != "":
-		c.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, a.updateErr, uikit.ColDanger)
+		c.Text.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, a.updateErr, uikit.ColDanger)
 	case a.updateStaged:
-		c.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, "Installed - restart AsyncAO to finish updating.", uikit.ColAccent)
+		c.Text.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, "Installed - restart AsyncAO to finish updating.", uikit.ColAccent)
 	case a.updateBusy:
-		c.Label(notes.X, statusY, "Downloading and installing...", uikit.ColTextDim)
+		c.Text.Label(notes.X, statusY, "Downloading and installing...", uikit.ColTextDim)
 	}
 	getLabel := "Download & Install…"
 	switch {
@@ -376,10 +376,10 @@ func (a *App) updateNotesBlocks() []uikit.MarkdownBlock {
 func (a *App) drawUpdateButton(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := uikit.ColPanelHi
-	if c.Hovering(r) {
+	if c.Input.Hovering(r) {
 		bg = uikit.ColAccent
 	}
-	c.Fill(r, bg)
-	c.Border(r, uikit.ColAccent)
-	c.Label(r.X+10, r.Y+(r.H-16)/2, label, uikit.ColText)
+	c.Draw.Fill(r, bg)
+	c.Draw.Border(r, uikit.ColAccent)
+	c.Text.Label(r.X+10, r.Y+(r.H-16)/2, label, uikit.ColText)
 }

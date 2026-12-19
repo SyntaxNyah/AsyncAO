@@ -8,18 +8,18 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// Test input for the kit, fed through HandleEvent as SDL would feed it.
+// Test input for the kit, fed through Input.HandleEvent as SDL would feed it.
 
 func drawCourtroomTestFrame(a *App, w, h int32) {
-	a.ctx.BeginDraw()
+	a.ctx.Frame.BeginDraw()
 	a.drawCourtroom(w, h)
-	a.ctx.FinishFrame()
+	a.ctx.Frame.Finish()
 }
 
 func drawLayoutEditorTestFrame(a *App, w, h int32, lay *themeLayoutCache) {
-	a.ctx.BeginDraw()
+	a.ctx.Frame.BeginDraw()
 	a.drawLayoutEditor(w, h, lay)
-	a.ctx.FinishFrame()
+	a.ctx.Frame.Finish()
 }
 
 // pointerFixups bounds the steps pointAt takes to land on a logical position at a scaled or offset window.
@@ -29,8 +29,8 @@ const pointerFixups = 4
 func pointAt(c *uikit.Ctx, x, y int32) (devX, devY int32) {
 	devX, devY = x, y
 	for range pointerFixups {
-		c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: devX, Y: devY})
-		mx, my := c.Mouse()
+		c.Input.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: devX, Y: devY})
+		mx, my := c.Input.Mouse()
 		if mx == x && my == y {
 			break
 		}
@@ -46,7 +46,7 @@ func mouseButton(c *uikit.Ctx, x, y int32, button uint8, down bool) {
 	if down {
 		ev.Type = sdl.MOUSEBUTTONDOWN
 	}
-	c.HandleEvent(ev)
+	c.Input.HandleEvent(ev)
 }
 
 // pressAt puts the left button down at (x, y).
@@ -69,12 +69,12 @@ func clickAt(c *uikit.Ctx, x, y int32) {
 // clickOverFrames presses at (x, y) in one frame and releases in the next, running draw after each, as a real click
 // spans frames.
 func clickOverFrames(c *uikit.Ctx, x, y int32, draw func()) {
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	pressAt(c, x, y)
 	draw()
-	c.BeginFrame(0)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Frame.BeginDraw()
 	releaseAt(c, x, y)
 	draw()
 }
@@ -82,33 +82,33 @@ func clickOverFrames(c *uikit.Ctx, x, y int32, draw func()) {
 // clickReachesBelow reports whether a widget asked now, under the pointer, would get a click: a click nothing took.
 // It asks as a widget, so call it last for a gesture.
 func clickReachesBelow(c *uikit.Ctx) bool {
-	x, y := c.Mouse()
-	return c.Pressable(uikit.ID("clickReachesBelow"), sdl.Rect{X: x, Y: y, W: 1, H: 1}, uikit.PressOpts{}).Clicked
+	x, y := c.Input.Mouse()
+	return c.Input.Pressable(uikit.ID("clickReachesBelow"), sdl.Rect{X: x, Y: y, W: 1, H: 1}, uikit.PressOpts{}).Clicked
 }
 
 // click presses and releases the left button where the pointer is.
 func click(c *uikit.Ctx) {
-	x, y := c.Mouse()
+	x, y := c.Input.Mouse()
 	clickAt(c, x, y)
 }
 
 // press puts the left button down where the pointer is.
 func press(c *uikit.Ctx) {
-	x, y := c.Mouse()
+	x, y := c.Input.Mouse()
 	pressAt(c, x, y)
 }
 
 // release lets the left button up where the pointer is.
 func release(c *uikit.Ctx) {
-	x, y := c.Mouse()
+	x, y := c.Input.Mouse()
 	releaseAt(c, x, y)
 }
 
 // widgetFrame starts one frame with the pointer at (x, y) and the left button held or not; letting it up is a click.
 func widgetFrame(c *uikit.Ctx, x, y int32, down bool) {
-	was := c.MouseDown()
-	c.BeginFrame(frameHarnessDt)
-	c.BeginDraw()
+	was := c.Input.MouseDown()
+	c.Frame.Begin(frameHarnessDt)
+	c.Frame.BeginDraw()
 	pointAt(c, x, y)
 	switch {
 	case down && !was:
@@ -126,62 +126,62 @@ func rightClickAt(c *uikit.Ctx, x, y int32) {
 
 // wheelBy scrolls the wheel by steps.
 func wheelBy(c *uikit.Ctx, steps int32) {
-	c.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: steps})
+	c.Input.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: steps})
 }
 
 // keyDown presses key with the modifiers in mod held.
 func keyDown(c *uikit.Ctx, key sdl.Keycode, mod uint16) {
-	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, State: 1, Keysym: sdl.Keysym{Sym: key, Mod: mod}})
+	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, State: 1, Keysym: sdl.Keysym{Sym: key, Mod: mod}})
 }
 
 // holdMods holds the modifiers in mod and nothing else, as the release of an unrelated key reports them.
 func holdMods(c *uikit.Ctx, mod uint16) {
-	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYUP, Keysym: sdl.Keysym{Mod: mod}})
+	c.Input.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYUP, Keysym: sdl.Keysym{Mod: mod}})
 }
 
 // typeText commits text as an input method would.
 func typeText(c *uikit.Ctx, text string) {
-	c.HandleEvent(&sdl.TextInputEvent{Type: sdl.TEXTINPUT, Text: text})
+	c.Input.HandleEvent(&sdl.TextInputEvent{Type: sdl.TEXTINPUT, Text: text})
 }
 
 // rightClick presses and releases the right button where the pointer is.
 func rightClick(c *uikit.Ctx) {
-	x, y := c.Mouse()
+	x, y := c.Input.Mouse()
 	rightClickAt(c, x, y)
 }
 
 // pointerX and pointerY are the pointer's logical position, one axis at a time.
 func pointerX(c *uikit.Ctx) int32 {
-	x, _ := c.Mouse()
+	x, _ := c.Input.Mouse()
 	return x
 }
 
 func pointerY(c *uikit.Ctx) int32 {
-	_, y := c.Mouse()
+	_, y := c.Input.Mouse()
 	return y
 }
 
-// pendingFocus is the field a FocusField request will focus at the next frame, NoWidget for none; it takes the request.
+// pendingFocus is the field a Focus.Request request will focus at the next frame, NoWidget for none; it takes the request.
 func pendingFocus(c *uikit.Ctx) uikit.WidgetID {
-	probe := &uikit.Ctx{}
-	c.PassFocusRequest(probe)
-	probe.BeginFrame(0)
-	return probe.Focused()
+	probe := uikit.NewBareCtx(nil, nil)
+	c.Focus.PassRequest(probe)
+	probe.Frame.Begin(0)
+	return probe.Focus.ID()
 }
 
 // armHoverPreview registers trigger r under id as the open hover preview's, as a right-click on it does, and leaves
 // the pointer where it was.
 func armHoverPreview(c *uikit.Ctx, id uikit.WidgetID, r sdl.Rect) {
-	x, y := c.Mouse()
+	x, y := c.Input.Mouse()
 	rightClickAt(c, r.X+r.W/2, r.Y+r.H/2)
-	c.HoverPreview(id, r)
-	c.TakeRightClick()
+	c.Tips.HoverPreview(id, r)
+	c.Input.TakeRightClick()
 	pointAt(c, x, y)
 }
 
 // hoverArmed reports a hover preview trigger registered.
 func hoverArmed(c *uikit.Ctx) bool {
-	_, armed := c.HoverPreviewTrigger()
+	_, armed := c.Tips.HoverPreviewTrigger()
 	return armed
 }
 
@@ -202,40 +202,40 @@ func drawnCtx(t *testing.T, tabRank func(id uikit.WidgetID) int) *uikit.Ctx {
 // openDropdownList opens dropdown id over r as a click on it does, and draws it open once so its list takes input;
 // c must come from drawnCtx. The list opens below r, one row per option, each r.H tall when the font fits.
 func openDropdownList(c *uikit.Ctx, id uikit.WidgetID, r sdl.Rect, options []string) {
-	x, y := c.Mouse()
-	c.BeginFrame(0)
+	x, y := c.Input.Mouse()
+	c.Frame.Begin(0)
 	clickAt(c, r.X+r.W/2, r.Y+r.H/2)
-	c.BeginDraw()
-	c.Dropdown(id, r, options, 0)
-	c.FinishFrame()
-	c.BeginFrame(0)
+	c.Frame.BeginDraw()
+	c.Dropdowns.Show(id, r, options, 0)
+	c.Frame.Finish()
+	c.Frame.Begin(0)
 	pointAt(c, x, y)
-	c.BeginDraw()
-	c.Dropdown(id, r, options, 0)
-	c.FinishFrame()
+	c.Frame.BeginDraw()
+	c.Dropdowns.Show(id, r, options, 0)
+	c.Frame.Finish()
 }
 
 // tabPressed reports a Tab press this frame that nothing has taken.
 func tabPressed(c *uikit.Ctx) bool {
-	pressed, _ := c.Tab()
+	pressed, _ := c.Input.Tab()
 	return pressed
 }
 
 // tabFrom is the field Tab, or Shift+Tab when back, focuses from field from, with fields drawn in seq's order.
 func tabFrom(c *uikit.Ctx, seq []string, from uikit.WidgetID, back bool) uikit.WidgetID {
-	c.BeginFrame(0)
-	c.Focus(from)
-	c.BeginDraw()
+	c.Frame.Begin(0)
+	c.Focus.Set(from)
+	c.Frame.BeginDraw()
 	for _, id := range seq {
-		c.TextField(uikit.ID(id), sdl.Rect{W: 1, H: 1}, "", "")
+		c.Fields.TextField(uikit.ID(id), sdl.Rect{W: 1, H: 1}, "", "")
 	}
 	var mod uint16
 	if back {
 		mod = sdl.KMOD_SHIFT
 	}
 	keyDown(c, sdl.K_TAB, mod)
-	c.BeginFrame(0)
-	return c.Focused()
+	c.Frame.Begin(0)
+	return c.Focus.ID()
 }
 
 // openTestFont opens the font in data at size, for a test that has SDL_ttf running; data must stay referenced while

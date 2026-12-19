@@ -50,7 +50,7 @@ func (a *App) tabLabelButtonRects(y int32, order [tabLabelSegmentCount]tabLabelS
 	var rects [tabLabelSegmentCount]sdl.Rect
 	x := a.formX
 	for pos, id := range order {
-		w := c.TextWidth(tabLabelSegments[id].label) + labelBtnPadX
+		w := c.Text.Width(tabLabelSegments[id].label) + labelBtnPadX
 		rects[pos] = sdl.Rect{X: x, Y: y, W: w, H: btnH}
 		x += w + tabLabelToggleGap
 	}
@@ -97,10 +97,10 @@ func resetTabLabelDrag() {
 // the drag threshold lifts it and moves it between slots, and a release without a drag is left for the button click.
 func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [tabLabelSegmentCount]tabLabelSegmentID) {
 	c := a.ctx
-	mx, my := c.Mouse()
-	if c.Pressed() && !settings.tabLabelDragActive {
+	mx, my := c.Input.Mouse()
+	if c.Input.Pressed() && !settings.tabLabelDragActive {
 		for pos, id := range order {
-			if c.Hovering(rects[pos]) {
+			if c.Input.Hovering(rects[pos]) {
 				settings.tabLabelDragActive = true
 				settings.tabLabelDragID = id
 				settings.tabLabelDragStart = [2]int32{mx, my}
@@ -122,7 +122,7 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 			a.setTabLabelOrder(moveTabLabelSegment(order, cur, target))
 		}
 	}
-	if c.MouseDown() {
+	if c.Input.MouseDown() {
 		if !settings.tabLabelDragging {
 			dx, dy := mx-settings.tabLabelDragStart[0], my-settings.tabLabelDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
@@ -136,7 +136,7 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 	}
 	if settings.tabLabelDragging {
 		move()
-		c.TakeClick() // a drag release must not also toggle the segment
+		c.Input.TakeClick() // a drag release must not also toggle the segment
 	}
 	resetTabLabelDrag()
 }
@@ -148,7 +148,7 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Tab labels")
-	c.LabelClipped(pad, y+tabLabelRowLabelDY, a.formW, "Click a part to show or hide it; drag parts to reorder them. Choose what sits between the shown parts.", uikit.ColTextDim)
+	c.Text.LabelClipped(pad, y+tabLabelRowLabelDY, a.formW, "Click a part to show or hide it; drag parts to reorder them. Choose what sits between the shown parts.", uikit.ColTextDim)
 	y += tabLabelDescH
 	prefs := a.d.Prefs.Load()
 	order := config.ParseTabLabelOrder(prefs.TabLabelOrder)
@@ -168,27 +168,27 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 		if settings.tabLabelDragging && id == settings.tabLabelDragID {
 			border = uikit.ColTierYellow // the lifted segment
 		}
-		if c.Hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
-			c.SetCursor(sdl.CursorResizeWidth)
+		if c.Input.Hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
+			c.Window.SetCursor(sdl.CursorResizeWidth)
 		}
-		if c.ButtonCol(uikit.ID("App.drawTabLabelSettings").With(seg.label).At(pos), rects[pos], seg.label, bg, uikit.ColPanelHi, border, fg) {
+		if c.Widgets.ButtonCol(uikit.ID("App.drawTabLabelSettings").With(seg.label).At(pos), rects[pos], seg.label, bg, uikit.ColPanelHi, border, fg) {
 			a.d.Prefs.Update(func(sn *config.Settings) { *seg.field(sn) = !on })
 		}
-		c.Tooltip(rects[pos], "Click to show or hide · drag to reorder")
+		c.Tips.Tooltip(rects[pos], "Click to show or hide · drag to reorder")
 	}
 	y += btnH + tabLabelRowGap
-	c.Label(pad, y+tabLabelRowLabelDY, tabLabelDelimiterLabel, uikit.ColText)
+	c.Text.Label(pad, y+tabLabelRowLabelDY, tabLabelDelimiterLabel, uikit.ColText)
 	delim := prefs.TabLabelDelimiter
-	if next, _ := c.TextField(tabLabelDelimiterFieldID, sdl.Rect{X: pad + tabLabelDelimiterX, Y: y, W: tabLabelDelimiterW, H: fieldH}, delim, config.DefaultTabLabelDelimiter); next != delim {
+	if next, _ := c.Fields.TextField(tabLabelDelimiterFieldID, sdl.Rect{X: pad + tabLabelDelimiterX, Y: y, W: tabLabelDelimiterW, H: fieldH}, delim, config.DefaultTabLabelDelimiter); next != delim {
 		delim = text.Truncate(next, config.MaxTabLabelDelimiterRunes)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TabLabelDelimiter = delim })
 	}
 	hintX := tabLabelDelimiterX + tabLabelDelimiterW + tabLabelRowGap
-	c.LabelClipped(pad+hintX, y+tabLabelRowLabelDY, a.formW-hintX, "shown between enabled parts (blank joins them directly)", uikit.ColTextDim)
+	c.Text.LabelClipped(pad+hintX, y+tabLabelRowLabelDY, a.formW-hintX, "shown between enabled parts (blank joins them directly)", uikit.ColTextDim)
 	y += fieldH + tabLabelRowGap
-	c.Label(pad, y+tabChipLabelY, "Preview:", uikit.ColTextDim)
+	c.Text.Label(pad, y+tabChipLabelY, "Preview:", uikit.ColTextDim)
 	label := a.tabLabelPreview()
-	pr := sdl.Rect{X: pad + tabLabelPreviewX, Y: y, W: c.TextWidth(label) + tabChipTextPadX, H: tabBarH}
+	pr := sdl.Rect{X: pad + tabLabelPreviewX, Y: y, W: c.Text.Width(label) + tabChipTextPadX, H: tabBarH}
 	drawTabChip(c, pr, uikit.ColPanelHi, uikit.ColPanelHi, sdl.Color{}, false, label, uikit.ColText)
 	return y + tabBarH + tabLabelRowGap
 }

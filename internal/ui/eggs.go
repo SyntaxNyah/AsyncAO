@@ -278,7 +278,7 @@ func (a *App) drawEggRainbow(box, win sdl.Rect, t float64) {
 		if !ringVisible(ring, win) {
 			continue
 		}
-		c.Border(ring, sdl.Color{R: r, G: g, B: b, A: eggRingAlpha(i)})
+		c.Draw.Border(ring, sdl.Color{R: r, G: g, B: b, A: eggRingAlpha(i)})
 	}
 }
 
@@ -294,7 +294,7 @@ func (a *App) drawEggOmni(box, win sdl.Rect, t float64) {
 			continue
 		}
 		col.A = eggRingAlpha(i)
-		c.Border(ring, col)
+		c.Draw.Border(ring, col)
 	}
 	// Drawn last so it sits over the glow.
 	a.drawEggSweep(outsetRing(box, eggRingCount*eggRingGap), win, t)
@@ -317,7 +317,7 @@ func (a *App) drawEggSweep(ring, win sdl.Rect, t float64) {
 			break
 		}
 		if clampRingToWindow(&r, win) {
-			c.Fill(r, eggGold)
+			c.Draw.Fill(r, eggGold)
 		}
 		start = math.Mod(start+consumed, perim)
 		length -= consumed
@@ -365,7 +365,7 @@ func (a *App) drawEggNyah(box, win sdl.Rect, t float64) {
 		ra := alpha * int32(eggRingAlpha(i)) / 255
 		col := MayoPink
 		col.A = uint8(ra)
-		c.Border(ring, col)
+		c.Draw.Border(ring, col)
 	}
 }
 
@@ -392,7 +392,7 @@ func (a *App) drawEggScatter(box, win sdl.Rect, t float64) {
 		// Each ring sits further along the cycle, so the band reads as one colour drifting outward.
 		col := eggPaletteAt(math.Mod(t/eggScatterBloomSecs+float64(i)*eggScatterRingStep, 1))
 		col.A = eggRingAlpha(i)
-		c.Border(ring, col)
+		c.Draw.Border(ring, col)
 	}
 }
 
@@ -424,7 +424,7 @@ func (a *App) drawEggPetals(vp sdl.Rect, t float64) {
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev := c.PushClip(vp)
+	prev := c.Draw.PushClip(vp)
 	for i := uint32(0); i < eggScatterPetals; i++ {
 		// Separate salts rather than bit-fields of one hash, so no two properties correlate.
 		lane := eggUnit(eggHash(i*4 + 0))
@@ -445,9 +445,9 @@ func (a *App) drawEggPetals(vp sdl.Rect, t float64) {
 
 		col := eggScatterPalette[i%uint32(len(eggScatterPalette))]
 		col.A = uint8(float64(eggScatterAlphaPeak) * eggPetalFade(p))
-		c.Fill(sdl.Rect{X: x, Y: y, W: w, H: h}, col)
+		c.Draw.Fill(sdl.Rect{X: x, Y: y, W: w, H: h}, col)
 	}
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 }
 
 // Crystalwarrior: procedural shards over the stage and a ring on the chatbox, a pure function of (index, clock).
@@ -494,7 +494,7 @@ func (a *App) drawEggShards(vp sdl.Rect, t float64) {
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev := c.PushClip(vp)
+	prev := c.Draw.PushClip(vp)
 	hueBase := math.Mod(t/eggCrystalHueDriftSecs, 1)
 	for i := uint32(0); i < eggCrystalShards; i++ {
 		// Separate salts, so no two properties correlate.
@@ -540,7 +540,7 @@ func (a *App) drawEggShards(vp sdl.Rect, t float64) {
 			if sw < 1 {
 				sw = 1
 			}
-			c.Fill(sdl.Rect{X: cx - sw/2, Y: top + s*segH, W: sw, H: segH}, col)
+			c.Draw.Fill(sdl.Rect{X: cx - sw/2, Y: top + s*segH, W: sw, H: segH}, col)
 		}
 	}
 	// Last, so it lies over the facets; colourless on purpose.
@@ -549,9 +549,9 @@ func (a *App) drawEggShards(vp sdl.Rect, t float64) {
 		bw = 1
 	}
 	bx := vp.X + int32(math.Mod(t/eggCrystalBeamSecs, 1)*float64(vp.W))
-	c.Fill(sdl.Rect{X: bx, Y: vp.Y, W: bw, H: vp.H},
+	c.Draw.Fill(sdl.Rect{X: bx, Y: vp.Y, W: bw, H: vp.H},
 		sdl.Color{R: 0xff, G: 0xff, B: 0xff, A: eggCrystalBeamAlpha})
-	c.PopClip(prev)
+	c.Draw.PopClip(prev)
 }
 
 // eggShardTaper is segment s's width as a fraction of the widest point: 0 at both ends, 1 in the middle.
@@ -583,7 +583,7 @@ func (a *App) drawEggCrystalRing(box, win sdl.Rect, t float64) {
 		h := math.Mod(base+float64(i)*eggCrystalRingHueStep, 1)
 		// The glint desaturates toward white: the colour washes out at the crest instead of just brightening.
 		r, g, b := hsvToRGB(h, eggCrystalSaturation*(1-glint), 1)
-		c.Border(ring, sdl.Color{R: r, G: g, B: b, A: eggRingAlpha(i)})
+		c.Draw.Border(ring, sdl.Color{R: r, G: g, B: b, A: eggRingAlpha(i)})
 	}
 }
 

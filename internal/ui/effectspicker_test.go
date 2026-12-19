@@ -297,7 +297,7 @@ func TestOverlayIconBakeNeedsAnOrigin(t *testing.T) {
 // KFO's `sound = 0` no-sound idiom.
 func effectPreviewApp(t *testing.T) (*App, []string) {
 	t.Helper()
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {
@@ -339,7 +339,7 @@ func TestEffectPreviewFiltersTheSoundSentinels(t *testing.T) {
 }
 
 // TestPreviewClearsWhenTheDropdownCloses (spec §1.d) — the preview box is PINNED
-// while the list is open (the modal capture blanks Hovering(), so
+// while the list is open (the modal capture blanks Input.Hovering(), so
 // closeSpritePreviewOnLeave would otherwise kill it on the next frame), which
 // means it must be taken down on the close EDGE. Without that the box outlives the
 // dropdown, the message and the rest of the session, with only its own x to close
@@ -359,7 +359,7 @@ func TestPreviewClearsWhenTheDropdownCloses(t *testing.T) {
 		t.Fatal("the box must survive while the list is OPEN — auditioning a second row re-points it")
 	}
 
-	a.ctx.CloseDropdown() // click-away / pick / toggle shut
+	a.ctx.Dropdowns.Close() // click-away / pick / toggle shut
 	a.pollOverlayRosters()
 	if a.previewBase != "" {
 		t.Errorf("previewBase = %q — the preview must clear when the dropdown closes (spec 1.d)", a.previewBase)
@@ -375,7 +375,7 @@ func TestPreviewClearsWhenTheDropdownCloses(t *testing.T) {
 	open()
 	a.previewOverlayRow(choices, 1)
 	a.previewBase = "characters/phoenix/(a)normal" // an emote-grid hover took the shared slot
-	a.ctx.CloseDropdown()
+	a.ctx.Dropdowns.Close()
 	a.pollOverlayRosters()
 	if a.previewBase != "characters/phoenix/(a)normal" {
 		t.Error("the close edge closed a box it does not own (previewBase is one shared slot)")
@@ -477,7 +477,7 @@ func drawableEffectsApp(t *testing.T, iconPath string) *App {
 // no-effect frames must be byte-identical to today", measured where it bites.
 //
 // dropdownEx paints the CLOSED control's current pick through the SAME thumb
-// painter on every frame (ui.go:3938-3942) — the open list is the exceptional
+// painter on every frame (dropdowns.go) — the open list is the exceptional
 // case, the closed chip is the steady state. So from the moment a user picks an
 // effect, overlayIconDraw runs once per courtroom frame forever, and the version
 // that built its page key inside the painter (overlayThemeKey's concatenation, or
@@ -526,7 +526,7 @@ func TestEffectsDropdownClosedIsZeroAlloc(t *testing.T) {
 // change, so two packs of equal size would otherwise wear each other's icons.
 func TestOverlayIconKeysFollowTheRoster(t *testing.T) {
 	const localIcon = "/themes/t/misc/packb/icons/tv on.png"
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey("packa"): {
@@ -580,7 +580,7 @@ func TestOverlayIconKeysFollowTheRoster(t *testing.T) {
 // old theme's effects until something else invalidates the cache. Same class as
 // the v1.81 theme-font stale-gen fix, and the same shape of guard.
 func TestStaleRosterResultIsDropped(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.themeAppliedGen = 7
 	key := a.overlayRosterKey("transitions")
@@ -624,7 +624,7 @@ func TestStaleRosterResultIsDropped(t *testing.T) {
 // the real resolver goroutine with no Manager and therefore no network rung, so
 // the only thing under test is the marker discipline.
 func TestOverlayManifestFetchedOncePerFolderAndMissesAreCached(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	key := a.overlayRosterKey("transitions")
 
@@ -670,7 +670,7 @@ func TestOverlayManifestFetchedOncePerFolderAndMissesAreCached(t *testing.T) {
 // effectsPickerRoster stages n effects on a drawable App with a claimed
 // character (courtroom.cpp:5586-5598) and a COUNTING thumb painter bound ahead of
 // the draw — drawEffectsPicker only binds its own when the slot is empty, so this
-// counts every call dropdownEx and FinishFrame make without touching the real
+// counts every call dropdownEx and Frame.Finish make without touching the real
 // painter's demand paths (this fixture has neither Store nor Manager).
 func effectsPickerRoster(t *testing.T, n int) (*App, *int) {
 	t.Helper()
@@ -706,7 +706,7 @@ func effectsPickerRoster(t *testing.T, n int) (*App, *int) {
 func TestEffectIconsAreNotFetchedUntilTheDropdownOpens(t *testing.T) {
 	a, painted := effectsPickerRoster(t, 27)
 	a.drawEffectsPicker(sdl.Rect{X: 8, Y: 8, W: 140, H: 22})
-	a.ctx.FinishFrame()
+	a.ctx.Frame.Finish()
 	if *painted != 1 {
 		t.Fatalf("a CLOSED dropdown painted %d icons, want exactly 1 (the current pick)", *painted)
 	}
@@ -730,11 +730,11 @@ func TestEffectIconRowsDemandOnlyVisibleRows(t *testing.T) {
 	control := sdl.Rect{X: 8, Y: 8, W: 140, H: 22}
 	clickAt(a.ctx, control.X+control.W/2, control.Y+control.H/2)
 	a.drawEffectsPicker(control) // the click opens the list
-	a.ctx.FinishFrame()
-	a.ctx.BeginFrame(0)
+	a.ctx.Frame.Finish()
+	a.ctx.Frame.Begin(0)
 	*painted = 0
 	a.drawEffectsPicker(control)
-	a.ctx.FinishFrame()
+	a.ctx.Frame.Finish()
 	if *painted <= 1 {
 		t.Fatalf("an OPEN list painted %d icons — the rows are not being drawn at all", *painted)
 	}
@@ -751,7 +751,7 @@ func TestEffectIconRowsDemandOnlyVisibleRows(t *testing.T) {
 // (courtroom.cpp:2299 calls that very accessor), so the wire must carry the
 // character's own sound rather than the pack's default.
 func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}}}
 	a.activeState().sess.MyCharID = 0
@@ -833,7 +833,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	// Half 1 — the open sfxdd list. Row 0 is "SFX: auto" (the emote's own sound,
 	// which has no name to play): the audition refuses it, but the click is still
 	// consumed. The consume is the OPEN LIST's fence, decided once in
-	// DropdownRowRightClicked — every in-range row belongs to the list; only the
+	// Dropdowns.RowRightClicked — every in-range row belongs to the list; only the
 	// dead tail past the last row is left for others (TestDropdownRowRightClicked).
 	// previewOverlayRow's row-0 "None" arm has the identical shape, and the proof
 	// that row 0 does nothing is the negative case in TestRightClickSFXRowActuallyPreviews.
@@ -842,7 +842,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	pointAt(a.ctx, 150, sfxListTop+65) // 65 px in → row 2
 	rightClick(a.ctx)
 	a.sfxRowRightClickPreview()
-	if a.ctx.RightClicked() {
+	if a.ctx.Input.RightClicked() {
 		t.Error("the right-click must be CONSUMED — an unconsumed one leaks past the modal capture")
 	}
 	if a.draftRef().SFXChoice != 0 {
@@ -851,7 +851,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	pointAt(a.ctx, pointerX(a.ctx), sfxListTop+5) // row 0
 	rightClick(a.ctx)
 	a.sfxRowRightClickPreview()
-	if a.ctx.RightClicked() {
+	if a.ctx.Input.RightClicked() {
 		t.Error("row 0 is still a row of the OPEN list: in-range rows are consumed whether or not " +
 			"the caller has anything to do with them, or the click leaks past the modal capture")
 	}
@@ -861,15 +861,15 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 
 	// Half 2 — an SFX-BROWSER row. Same gesture, same result: no override, no
 	// toast, and the browser stays open (a left-click on the body would close it).
-	ctx.CloseDropdown()
-	ctx.BeginFrame(0)
+	ctx.Dropdowns.Close()
+	ctx.Frame.Begin(0)
 	b := newApp(ctx)
 	b.activeScreen().showSfxBrowser = true
 	row := sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}
 	pointAt(b.ctx, 200, sfxBrowserRowH/2) // over the LABEL, past ★ and ▶
 	rightClick(b.ctx)
 	b.drawSfxRow(uikit.ID("TestRightClickSFXRowPreviewsWithoutSelecting/drawSfxRow/sfx-two"), row, "sfx-two", false, "")
-	if b.ctx.RightClicked() {
+	if b.ctx.Input.RightClicked() {
 		t.Error("the browser row must consume its right-click (the modal backdrop is underneath)")
 	}
 	if b.draftRef().SFXChoice != 0 {
@@ -899,8 +899,8 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 		a := newTestApp(t, bareTestApp, &App{ctx: c})
 		a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base") // an origin: previewSFX proceeds
 		a.activeScreen().sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
-		c.CloseDropdown()
-		c.BeginFrame(0)
+		c.Dropdowns.Close()
+		c.Frame.Begin(0)
 		defer func() { fired = recover() != nil }()
 		hit(a)
 		return false

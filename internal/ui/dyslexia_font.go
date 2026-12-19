@@ -7,7 +7,7 @@ import (
 
 // openDyslexicOTF is the bundled OpenDyslexic Regular (SIL OFL 1.1, fonts/OpenDyslexic-LICENSE-OFL.txt), so the
 // dyslexia toggle needs no install. It applies to IC/OOC chat and log text through the manual font-path override
-// chain, leaving chrome metrics alone unless "font everywhere" (SetChromeFont) is on.
+// chain, leaving chrome metrics alone unless "font everywhere" (Fonts.SetChrome) is on.
 //
 //go:embed fonts/OpenDyslexic-Regular.otf
 var openDyslexicOTF []byte

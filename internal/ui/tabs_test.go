@@ -473,12 +473,12 @@ func TestClientZoomWheel(t *testing.T) {
 	if a.clientZoom <= 1 {
 		t.Fatalf("wheel up must zoom in, got %v", a.clientZoom)
 	}
-	if c.WheelIn(view) != 0 {
+	if c.Input.WheelIn(view) != 0 {
 		t.Error("zoom must consume the wheel so panels behind don't also scroll")
 	}
 	for i := 0; i < 50; i++ { // scroll all the way back out
-		c.BeginFrame(frameHarnessDt)
-		c.BeginDraw()
+		c.Frame.Begin(frameHarnessDt)
+		c.Frame.BeginDraw()
 		pointAt(c, 200, 150)
 		wheelBy(c, -1)
 		a.handleClientZoomPan(view, &pressed)
@@ -544,11 +544,11 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 // we add no per-frame GARBAGE on top of it (the avoidable sin). The default/compact
 // path never runs any of this (gated on clientFull && splitActive).
 func BenchmarkClientInputSnapshot(b *testing.B) {
-	a := newTestApp(b, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(b, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		in := a.ctx.SuspendInput()
-		a.ctx.ResumeInput(in)
+		in := a.ctx.Input.Suspend()
+		a.ctx.Input.Resume(in)
 	}
 }
 
@@ -581,7 +581,7 @@ func TestTabTearOffToSplit(t *testing.T) {
 	}
 	// Release below the strip → the background tab pins to the split's right pane.
 	release(c)
-	c.TakeClick()
+	c.Input.TakeClick()
 	if !a.handleTabDrag(rects, false) {
 		t.Fatal("releasing a drag must report completion so the click is swallowed")
 	}
@@ -599,7 +599,7 @@ func TestTabTearOffToSplit(t *testing.T) {
 	pointAt(c, 300, tabTearOffY+40)
 	a.handleTabDrag(rects, false)
 	release(c)
-	c.TakeClick()
+	c.Input.TakeClick()
 	a.handleTabDrag(rects, false)
 	if !a.splitActive() || a.splitTab != a.tabs[1] {
 		t.Fatal("re-dropping the pinned tab must reposition its window, not close it")
@@ -616,7 +616,7 @@ func TestTabTearOffToSplit(t *testing.T) {
 		t.Error("the active tab must never enter tear-off mode")
 	}
 	release(c)
-	c.TakeClick()
+	c.Input.TakeClick()
 	a.handleTabDrag(rects, false)
 	if a.splitActive() {
 		t.Error("dragging the active tab below the strip must not create a split")
@@ -650,7 +650,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	}}
 	a.tabs = append(a.tabs, pin)
 	a.splitTab = pin
-	a.ctx.Focus(pinnedICFieldID)
+	a.ctx.Focus.Set(pinnedICFieldID)
 
 	a.sendICSplit()
 

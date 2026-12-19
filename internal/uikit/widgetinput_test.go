@@ -8,15 +8,15 @@ import (
 
 // widgetFrame seeds one frame: the cursor at x, y with the button held or not, and a release when it just came up.
 func widgetFrame(c *Ctx, x, y int32, down bool) {
-	was := c.mouseDown
-	c.BeginFrame(frameHarnessDt)
-	c.BeginDraw()
-	c.mouseX, c.mouseY = x, y
+	was := c.Input.mouseDown
+	c.Frame.Begin(frameHarnessDt)
+	c.Frame.BeginDraw()
+	c.Input.mouseX, c.Input.mouseY = x, y
 	if down && !was {
-		c.downX, c.downY = x, y
-		c.notePress()
+		c.Input.downX, c.Input.downY = x, y
+		c.Input.notePress()
 	}
-	c.mouseDown, c.clicked = down, was && !down
+	c.Input.mouseDown, c.Input.clicked = down, was && !down
 }
 
 var (
@@ -30,14 +30,14 @@ func TestButtonsNeedThePressToStartOnThem(t *testing.T) {
 	c := newFontCtx(t)
 	const inside = int32(105)
 	for name, draw := range map[string]func() bool{
-		"button":             func() bool { return c.Button(ID("button"), widgetRect, "Send") },
-		"checkbox":           func() bool { return c.Checkbox(ID("checkbox"), widgetRect.X, widgetRect.Y, "Flip", false) },
-		"checkbox in a rect": func() bool { return c.CheckboxIn(ID("checkbox-in"), widgetRect, "Flip", false) },
+		"button":             func() bool { return c.Widgets.Button(ID("button"), widgetRect, "Send") },
+		"checkbox":           func() bool { return c.Widgets.Checkbox(ID("checkbox"), widgetRect.X, widgetRect.Y, "Flip", false) },
+		"checkbox in a rect": func() bool { return c.Widgets.CheckboxIn(ID("checkbox-in"), widgetRect, "Flip", false) },
 		"dropdown": func() bool {
 			id := ID("dd")
-			c.Dropdown(id, widgetRect, []string{"a", "b"}, 0)
-			open := c.ddOpen != NoWidget
-			c.ddOpen = NoWidget
+			c.Dropdowns.Show(id, widgetRect, []string{"a", "b"}, 0)
+			open := c.Dropdowns.ddOpen != NoWidget
+			c.Dropdowns.ddOpen = NoWidget
 			return open
 		},
 	} {
@@ -67,7 +67,7 @@ func TestButtonsNeedThePressToStartOnThem(t *testing.T) {
 func TestControlsShowHoverAndPress(t *testing.T) {
 	c := newFontCtx(t)
 	face := func() sdl.Color {
-		p := c.Pressable(ID("face"), widgetRect, PressOpts{})
+		p := c.Input.Pressable(ID("face"), widgetRect, PressOpts{})
 		return faceColor(p, ColPanel, ColPanelHi)
 	}
 	widgetFrame(c, outsideX, widgetMidY, false)
@@ -92,7 +92,7 @@ func TestSliderDrag(t *testing.T) {
 	value := start
 	frame := func(x int32, down bool) {
 		widgetFrame(c, x, widgetMidY, down)
-		value = c.Slider(ID("s"), widgetRect, value, maxVal)
+		value = c.Widgets.Slider(ID("s"), widgetRect, value, maxVal)
 	}
 
 	frame(outsideX, true)
@@ -133,7 +133,7 @@ func TestScrollbarThumbStaysUnderTheCursor(t *testing.T) {
 	scroll := int32(0)
 	frame := func(y int32, down bool) {
 		widgetFrame(c, x, y, down)
-		scroll = c.VScrollbar(ID("v"), track, scroll, content, visible)
+		scroll = c.Widgets.VScrollbar(ID("v"), track, scroll, content, visible)
 	}
 	frame(thumbTop, true)
 	if scroll != 0 {
@@ -153,9 +153,9 @@ func TestCursorShapeFollowsTheWidgets(t *testing.T) {
 	c := newFontCtx(t)
 	frame := func(x int32, down bool) sdl.SystemCursor {
 		widgetFrame(c, x, widgetMidY, down)
-		c.TextField(ID("f"), widgetRect, "", "")
-		c.FinishFrame()
-		return c.cursorShown
+		c.Fields.TextField(ID("f"), widgetRect, "", "")
+		c.Frame.Finish()
+		return c.Window.cursorShown
 	}
 	if got := frame(outsideX, false); got != sdl.CursorArrow {
 		t.Errorf("beside the field: cursor %d, want the arrow", got)
@@ -177,9 +177,9 @@ func TestResizeGripShowsTheCornerCursor(t *testing.T) {
 	grip := sdl.Rect{X: widgetRect.X, Y: widgetRect.Y, W: widgetRect.H, H: widgetRect.H}
 	frame := func(x int32) sdl.SystemCursor {
 		widgetFrame(c, x, widgetMidY, false)
-		c.ResizeGrip(grip)
-		c.FinishFrame()
-		return c.cursorShown
+		c.Widgets.ResizeGrip(grip)
+		c.Frame.Finish()
+		return c.Window.cursorShown
 	}
 	if got := frame(grip.X + 1); got != sdl.CursorResizeCorner {
 		t.Errorf("over the grip: cursor %d, want the corner resize cursor", got)

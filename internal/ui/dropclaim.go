@@ -1,7 +1,7 @@
 package ui
 
 // Who owns a dropped file. SDL hands the path to HandleFileDrop (demofile.go) and the visible screen sees it as
-// c.Dropped() in the same frame, so the classification lives here once and both call it. Each keeps its own per-screen
+// c.Input.Dropped() in the same frame, so the classification lives here once and both call it. Each keeps its own per-screen
 // fallback.
 
 import (

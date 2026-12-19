@@ -19,7 +19,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 	// Diagnostics: the Debug panel only reads state, so it sits above the reveal. Also on F8 and Extras > Debug.
 	y = a.settingsSection(y, w, "Diagnostics")
-	if c.Button(uikit.ID("App.drawSettingsPowerUser/Open Debug panel (F8)"), sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Open Debug panel (F8)") {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsPowerUser/Open Debug panel (F8)"), sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Open Debug panel (F8)") {
 		a.activeScreen().showDebugPanel = true
 		a.screen = a.prevScreen // back to the courtroom, where the panel is drawn
 	}
@@ -31,7 +31,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Power user (advanced)")
 	y = a.settingsDesc(pad, y, "⚠ Everything here is for people who KNOW what their server needs. The wrong value can make characters fetch 0 assets or stop you connecting. If unsure, leave it all at the defaults.", uikit.ColDanger)
 	y += 4
-	if c.Button(uikit.ID("App.drawSettingsPowerUser/#34"), sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.showPowerUser)) {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsPowerUser/#34"), sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.showPowerUser)) {
 		a.showPowerUser = !a.showPowerUser
 		a.powerNukeArm = false // never carry an armed nuke across a hide/reveal
 	}
@@ -45,7 +45,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if a.powerNukeArm {
 		nukeLabel = "⚠ Click again to confirm the reset"
 	}
-	if c.Button(uikit.ID("App.drawSettingsPowerUser").With(nukeLabel), sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsPowerUser").With(nukeLabel), sdl.Rect{X: pad, Y: y, W: 340, H: btnH}, nukeLabel) {
 		if a.powerNukeArm {
 			a.d.Prefs.ResetPowerUser()
 			a.applyTimingTo(a.activeState().room) // push the reset loading-mode and shout knobs to the live room
@@ -62,7 +62,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	// it touches the render/message path, so it sits behind the reveal.
 	y = a.settingsSection(y, w, "Message sequencing")
 	slm := a.d.Prefs.Load().SpriteLoadModeVal
-	if c.Button(uikit.ID("App.drawSettingsPowerUser/#65"), sdl.Rect{X: pad, Y: y, W: 520, H: btnH}, spriteLoadModeLabel(slm)) {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsPowerUser/#65"), sdl.Rect{X: pad, Y: y, W: 520, H: btnH}, spriteLoadModeLabel(slm)) {
 		a.d.Prefs.SetSpriteLoadMode((slm + 1) % config.SpriteLoadModeCount)
 		a.applyTimingTo(a.activeState().room) // the wait gate lives on the live room — flip it now
 	}
@@ -70,44 +70,44 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsDesc(pad, y, spriteLoadModeDesc(slm), uikit.ColTextDim)
 	y += 6
 	if slm == config.SpriteLoadWait {
-		c.Label(pad, y+4, "Max hold per message:", uikit.ColText)
+		c.Text.Label(pad, y+4, "Max hold per message:", uikit.ColText)
 		waitMs := a.d.Prefs.Load().SpriteWaitMs()
 		wtrack := sdl.Rect{X: pad + 170, Y: y + 2, W: 260, H: 16}
-		nw := int(value.Clamp(c.Slider(uikit.ID("spritewaitms"), wtrack, int32(waitMs), config.SpriteWaitMaxMs), config.SpriteWaitMinMs, config.SpriteWaitMaxMs))
-		c.Tooltip(wtrack, "How long one message may wait for its sprite before playing anyway (50 ms – 30 s).")
-		c.Label(pad+170+266, y+4, formatWaitMs(nw), uikit.ColTextDim)
+		nw := int(value.Clamp(c.Widgets.Slider(uikit.ID("spritewaitms"), wtrack, int32(waitMs), config.SpriteWaitMaxMs), config.SpriteWaitMinMs, config.SpriteWaitMaxMs))
+		c.Tips.Tooltip(wtrack, "How long one message may wait for its sprite before playing anyway (50 ms – 30 s).")
+		c.Text.Label(pad+170+266, y+4, formatWaitMs(nw), uikit.ColTextDim)
 		if nw != waitMs {
 			a.d.Prefs.SetSpriteWaitMs(nw)
 			a.applyTimingTo(a.activeState().room)
 		}
 		y += 26
 		wp := a.d.Prefs.Load().SpriteWaitPair
-		if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Also wait for the pair partner's sprite"), pad, y, "Also wait for the pair partner's sprite", wp); next != wp {
+		if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Also wait for the pair partner's sprite"), pad, y, "Also wait for the pair partner's sprite", wp); next != wp {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWaitPair = next })
 			a.applyTimingTo(a.activeState().room)
 		}
 		y += 24
 		wpre := a.d.Prefs.Load().SpriteWaitPreanim
-		if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Also wait for the pre-animation"), pad, y, "Also wait for the pre-animation", wpre); next != wpre {
+		if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Also wait for the pre-animation"), pad, y, "Also wait for the pre-animation", wpre); next != wpre {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWaitPreanim = next })
 			a.applyTimingTo(a.activeState().room)
 		}
 		y += 26
 	}
 	if slm != config.SpriteLoadBlank { // hold-previous applies in Hold mode AND as Wait's timeout fallback
-		c.Label(pad, y+4, "Keep the previous sprite for:", uikit.ColText)
+		c.Text.Label(pad, y+4, "Keep the previous sprite for:", uikit.ColText)
 		ageMs := a.d.Prefs.Load().HoldPrevMaxAgeMsVal
 		atrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
-		na := int(value.Clamp(c.Slider(uikit.ID("holdmaxage"), atrack, int32(ageMs), config.HoldPrevMaxAgeMaxMs), 0, config.HoldPrevMaxAgeMaxMs))
+		na := int(value.Clamp(c.Widgets.Slider(uikit.ID("holdmaxage"), atrack, int32(ageMs), config.HoldPrevMaxAgeMaxMs), 0, config.HoldPrevMaxAgeMaxMs))
 		if na != 0 && na < config.HoldPrevMaxAgeMinMs {
 			na = 0 // the bottom of the track snaps to "forever" (0)
 		}
-		c.Tooltip(atrack, "How long the stand-in may bridge a still-loading sprite before giving up to blank. Far left = forever.")
+		c.Tips.Tooltip(atrack, "How long the stand-in may bridge a still-loading sprite before giving up to blank. Far left = forever.")
 		ageLabel := "forever"
 		if na != 0 {
 			ageLabel = formatWaitMs(na)
 		}
-		c.Label(pad+200+236, y+4, ageLabel, uikit.ColTextDim)
+		c.Text.Label(pad+200+236, y+4, ageLabel, uikit.ColTextDim)
 		if na != ageMs {
 			a.d.Prefs.Update(func(
 				sn *config.
@@ -123,7 +123,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		}
 		y += 26
 		tint := a.d.Prefs.Load().HoldDebugTint
-		if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Tint stand-in sprites amber (diagnostic: shows when a stand-in is bridging a load)"), pad, y, "Tint stand-in sprites amber (diagnostic: shows when a stand-in is bridging a load)", tint); next != tint {
+		if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Tint stand-in sprites amber (diagnostic: shows when a stand-in is bridging a load)"), pad, y, "Tint stand-in sprites amber (diagnostic: shows when a stand-in is bridging a load)", tint); next != tint {
 			a.d.Prefs.Update(func(
 				sn *config.
 					Settings) {
@@ -138,19 +138,19 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		}
 		y += 26
 	}
-	c.Label(pad, y+4, "Speaker-swap crossfade:", uikit.ColText)
+	c.Text.Label(pad, y+4, "Speaker-swap crossfade:", uikit.ColText)
 	cfMs := a.d.Prefs.Load().CrossfadeMsVal
 	cftrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
-	ncf := int(value.Clamp(c.Slider(uikit.ID("crossfadems"), cftrack, int32(cfMs), config.CrossfadeMaxMs), 0, config.CrossfadeMaxMs))
+	ncf := int(value.Clamp(c.Widgets.Slider(uikit.ID("crossfadems"), cftrack, int32(cfMs), config.CrossfadeMaxMs), 0, config.CrossfadeMaxMs))
 	if ncf != 0 && ncf < config.CrossfadeMinMs {
 		ncf = 0 // bottom of the track = off (the default hard swap)
 	}
-	c.Tooltip(cftrack, "Blend a sprite change: the new sprite fades in over this long instead of snapping (0 = off). Suppressed by Reduce motion.")
+	c.Tips.Tooltip(cftrack, "Blend a sprite change: the new sprite fades in over this long instead of snapping (0 = off). Suppressed by Reduce motion.")
 	cfLabel := "off (hard swap)"
 	if ncf != 0 {
 		cfLabel = formatWaitMs(ncf)
 	}
-	c.Label(pad+200+236, y+4, cfLabel, uikit.ColTextDim)
+	c.Text.Label(pad+200+236, y+4, cfLabel, uikit.ColTextDim)
 	if ncf != cfMs {
 		a.d.Prefs.Update(func(
 			sn *config.
@@ -172,7 +172,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	// the Default mode they wait for their bubble art and cry.
 	y = a.settingsSection(y, w, "Shouts")
 	shoutBypass := a.d.Prefs.Load().ShoutBypassQueue
-	if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Shouts skip the queue and play immediately (AO2 default)"), pad, y, "Shouts skip the queue and play immediately (AO2 default)", shoutBypass); next != shoutBypass {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Shouts skip the queue and play immediately (AO2 default)"), pad, y, "Shouts skip the queue and play immediately (AO2 default)", shoutBypass); next != shoutBypass {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutBypassQueue = next })
 		a.applyTimingTo(a.activeState().room)
 	}
@@ -213,18 +213,18 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	// Ignore the background rate entirely (pacingfocus.go): overrides the focus boolean the pacer branches on, so the
 	// background rate, static park and wake schedule all stop applying.
 	ufr := a.d.Prefs.Load().UnfocusedFullRate
-	if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Keep full speed when another window has focus (OFF by default)"), pad, y, "Keep full speed when another window has focus (OFF by default)", ufr); next != ufr {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Keep full speed when another window has focus (OFF by default)"), pad, y, "Keep full speed when another window has focus (OFF by default)", ufr); next != ufr {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.UnfocusedFullRate = next })
 	}
 	y += 26
 	y = a.settingsDesc(pad, y, "On, the client paces an unfocused window exactly like a focused one — the Unfocused frame rate above stops applying, including its 0 = never-redraw setting. For a second monitor, or for capture software recording AsyncAO while you work in another app. Costs power: leave it off unless you can see the window.", uikit.ColTextDim)
 	y += 6
 	// Post-input full-rate hold, in frames: default 1, so the input's own frame shows and the rate then drops to idle.
-	c.Label(pad, y+4, "Input responsiveness:", uikit.ColText)
+	c.Text.Label(pad, y+4, "Input responsiveness:", uikit.ColText)
 	ig := a.d.Prefs.Load().InputGraceFrames()
 	igtrack := sdl.Rect{X: pad + 210, Y: y + 2, W: 220, H: 16}
-	nig := int(value.Clamp(c.Slider(uikit.ID("inputgrace"), igtrack, int32(ig), config.InputGraceFramesMax), 0, config.InputGraceFramesMax))
-	c.Tooltip(igtrack, "How long the frame rate stays at the active cap after a click or keypress, in frames (0–60). 0 = off (just the input's own frame), 1 = snappiest, higher = a smoother tail. Mouse movement isn't affected.")
+	nig := int(value.Clamp(c.Widgets.Slider(uikit.ID("inputgrace"), igtrack, int32(ig), config.InputGraceFramesMax), 0, config.InputGraceFramesMax))
+	c.Tips.Tooltip(igtrack, "How long the frame rate stays at the active cap after a click or keypress, in frames (0–60). 0 = off (just the input's own frame), 1 = snappiest, higher = a smoother tail. Mouse movement isn't affected.")
 	igLabel := strconv.Itoa(nig) + " frame"
 	if nig != 1 {
 		igLabel += "s"
@@ -232,7 +232,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if nig == 0 {
 		igLabel = "off"
 	}
-	c.Label(pad+210+226, y+4, igLabel, uikit.ColTextDim)
+	c.Text.Label(pad+210+226, y+4, igLabel, uikit.ColTextDim)
 	if nig != ig {
 		a.d.Prefs.SetInputGraceFrames(nig)
 	}
@@ -242,7 +242,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsDesc(pad, y, "\"Animating\" = messages typing or queued, shouts/preanims, shakes/flashes, replays, the Scene Maker, exports, toasts, the pinned second courtroom, the F3 graph, and any always-moving effect you enable. Sprite loops and theme art run at their own ≤15 fps timings, so the idle default never visibly slows them; raise it if something looks choppy while idle.", uikit.ColTextDim)
 	y += 10
 	mrp := a.d.Prefs.Load().MotionRedrawPerEvent
-	if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Redraw once per mouse-move event (less power on cursor motion)"), pad, y, "Redraw once per mouse-move event (less power on cursor motion)", mrp); next != mrp {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Redraw once per mouse-move event (less power on cursor motion)"), pad, y, "Redraw once per mouse-move event (less power on cursor motion)", mrp); next != mrp {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -259,7 +259,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	y = a.settingsDesc(pad, y, "Event-driven renderer only. On (default): each mouse-move event draws a single frame and the renderer parks again — the cursor still tracks, but sweeping it over static UI stops burning frames and power. Off: moving the mouse holds the full frame rate for a moment, so a hover sweep renders at your active cap. Clicks, keys and the scroll wheel keep their normal full-rate response.", uikit.ColTextDim)
 	y += 10
 	nolimit := a.d.Prefs.Load().DisableFrameLimiter
-	if next := c.Checkbox(uikit.ID("App.drawSettingsPowerUser/Disable the frame limiter entirely (render every frame — vsync only, HIGH GPU)"), pad, y, "Disable the frame limiter entirely (render every frame — vsync only, HIGH GPU)", nolimit); next != nolimit {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsPowerUser/Disable the frame limiter entirely (render every frame — vsync only, HIGH GPU)"), pad, y, "Disable the frame limiter entirely (render every frame — vsync only, HIGH GPU)", nolimit); next != nolimit {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -301,7 +301,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	y += 8
 	// Hotkeys are opt-in: every Ctrl+key chord is OFF until ticked. Bindings stay editable either way.
 	hk := a.d.Prefs.Load().HotkeysEnabled
-	if next := c.Checkbox(uikit.ID("App.drawSettingsHotkeys/Enable hotkeys (Ctrl+key shortcuts) — OFF by default"), pad, y, "Enable hotkeys (Ctrl+key shortcuts) — OFF by default", hk); next != hk {
+	if next := c.Widgets.Checkbox(uikit.ID("App.drawSettingsHotkeys/Enable hotkeys (Ctrl+key shortcuts) — OFF by default"), pad, y, "Enable hotkeys (Ctrl+key shortcuts) — OFF by default", hk); next != hk {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -319,7 +319,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	hkConflicts := a.hotkeyConflictKeys()
 	hx := pad
 	for _, def := range hotkeyDefs {
-		c.LabelClipped(hx, y+4, 190, def.label, uikit.ColText)
+		c.Text.LabelClipped(hx, y+4, 190, def.label, uikit.ColText)
 		key := a.hotkeyFor(def.id)
 		lbl := "Ctrl+" + strings.ToUpper(key)
 		switch {
@@ -329,19 +329,19 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 			lbl = "(unset)"
 		}
 		br := sdl.Rect{X: hx + 198, Y: y, W: 110, H: btnH}
-		if c.Button(uikit.ID("App.drawSettingsHotkeys").With(lbl), br, lbl) {
+		if c.Widgets.Button(uikit.ID("App.drawSettingsHotkeys").With(lbl), br, lbl) {
 			a.hkCapture = def.id // arm capture for this action
-			c.Blur()             // the capture owns the next keypress
+			c.Focus.Blur()       // the capture owns the next keypress
 		}
-		if c.RightClicked() && c.Hovering(br) {
+		if c.Input.RightClicked() && c.Input.Hovering(br) {
 			a.d.Prefs.SetHotkey(def.id, "") // reset to the built-in default
 			if a.hkCapture == def.id {
 				a.hkCapture = ""
 			}
 		}
 		if a.hkCapture != def.id && hkConflicts[key] {
-			c.Border(br, uikit.ColDanger) // clash: another action shares this key
-			c.Tooltip(br, "Ctrl+"+strings.ToUpper(key)+" is bound to more than one action — only the first fires. Rebind one.")
+			c.Draw.Border(br, uikit.ColDanger) // clash: another action shares this key
+			c.Tips.Tooltip(br, "Ctrl+"+strings.ToUpper(key)+" is bound to more than one action — only the first fires. Rebind one.")
 		}
 		hx += 340
 		if hx > 560 {
@@ -354,7 +354,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	}
 	a.consumeHotkeyCapture()
 	y += 8
-	if c.Button(uikit.ID("App.drawSettingsHotkeys/Reset all to defaults"), sdl.Rect{X: pad, Y: y, W: 170, H: btnH}, "Reset all to defaults") {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsHotkeys/Reset all to defaults"), sdl.Rect{X: pad, Y: y, W: 170, H: btnH}, "Reset all to defaults") {
 		for _, def := range hotkeyDefs {
 			a.d.Prefs.SetHotkey(def.id, "")
 		}
@@ -384,7 +384,7 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Your settings file")
 	y = a.settingsDesc(pad, y, "Every setting is ONE editable JSON file (asset_preferences.json). Close AsyncAO before hand-editing — it autosaves.", uikit.ColTextDim)
 	y += 6
-	c.LabelClipped(pad, y, w-pad, configDir(), uikit.ColAccent) // the actual path
+	c.Text.LabelClipped(pad, y, w-pad, configDir(), uikit.ColAccent) // the actual path
 	y += 24
 	if config.ConfigIsPortable() {
 		y = a.settingsDesc(pad, y, "Storage: PORTABLE — this folder sits next to AsyncAO, so it travels with a copied install / USB stick.", uikit.ColAccent)
@@ -392,32 +392,32 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 		y = a.settingsDesc(pad, y, "Storage: OS config folder. Use \"Make portable\" to keep settings beside AsyncAO (USB stick / copy).", uikit.ColTextDim)
 	}
 	y += 6
-	if c.Button(uikit.ID("App.drawSettingsData/Open config folder"), sdl.Rect{X: pad, Y: y, W: 180, H: btnH}, "Open config folder") {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsData/Open config folder"), sdl.Rect{X: pad, Y: y, W: 180, H: btnH}, "Open config folder") {
 		a.openConfigFolder()
 	}
-	if c.Button(uikit.ID("App.drawSettingsData/Open settings file"), sdl.Rect{X: pad + 190, Y: y, W: 180, H: btnH}, "Open settings file") {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsData/Open settings file"), sdl.Rect{X: pad + 190, Y: y, W: 180, H: btnH}, "Open settings file") {
 		a.openSettingsFile()
 	}
 	y += 38
 	if !config.ConfigIsPortable() {
-		if c.Button(uikit.ID("App.drawSettingsData/Make portable (copy beside AsyncAO)"), sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Make portable (copy beside AsyncAO)") {
+		if c.Widgets.Button(uikit.ID("App.drawSettingsData/Make portable (copy beside AsyncAO)"), sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Make portable (copy beside AsyncAO)") {
 			makePortableAsync(a.d)
 		}
-		c.Label(pad+270, y+6, "Copies settings next to the program; takes effect on restart.", uikit.ColTextDim)
+		c.Text.Label(pad+270, y+6, "Copies settings next to the program; takes effect on restart.", uikit.ColTextDim)
 		y += 38
 	}
 
 	y = a.settingsSection(y, w, "Back up / move to another PC")
 	y = a.settingsDesc(pad, y, "Export everything (favourites, layout, hotkeys, wardrobes, learned formats — NOT passwords) to a portable JSON; import it elsewhere.", uikit.ColTextDim)
 	y += 6
-	if c.Button(uikit.ID("App.drawSettingsData/Export settings"), sdl.Rect{X: pad, Y: y, W: 180, H: btnH}, "Export settings") {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsData/Export settings"), sdl.Rect{X: pad, Y: y, W: 180, H: btnH}, "Export settings") {
 		exportSettingsAsync(a.d)
 	}
 	importLabel := "Import settings..."
 	if settings.importArmed {
 		importLabel = "Drop the .json here"
 	}
-	if c.Button(uikit.ID("App.drawSettingsData").With(importLabel), sdl.Rect{X: pad + 190, Y: y, W: 200, H: btnH}, importLabel) {
+	if c.Widgets.Button(uikit.ID("App.drawSettingsData").With(importLabel), sdl.Rect{X: pad + 190, Y: y, W: 200, H: btnH}, importLabel) {
 		settings.importArmed = !settings.importArmed
 		if settings.importArmed {
 			settings.statusLine = "Drop an exported asyncao-settings .json anywhere on this window."
@@ -429,18 +429,18 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Setting presets")
 	y = a.settingsDesc(pad, y, "Save your current settings under a name and switch between bundles. A preset is a full snapshot (passwords excluded); applying one replaces your settings on the next restart, like an import. Save your current setup as its own preset first if you'll want it back.", uikit.ColTextDim)
 	y += 6
-	settings.presetName, _ = c.TextField(uikit.ID("presetname"), sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, settings.presetName, "preset name (e.g. casing)")
-	if c.Button(uikit.ID("App.drawSettingsData/💾 Save as preset"), sdl.Rect{X: pad + 228, Y: y, W: 170, H: btnH}, "💾 Save as preset") {
+	settings.presetName, _ = c.Fields.TextField(uikit.ID("presetname"), sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, settings.presetName, "preset name (e.g. casing)")
+	if c.Widgets.Button(uikit.ID("App.drawSettingsData/💾 Save as preset"), sdl.Rect{X: pad + 228, Y: y, W: 170, H: btnH}, "💾 Save as preset") {
 		savePresetAsync(a.d, settings.presetName)
 		settings.presetName = ""
 	}
 	y += btnH + 8
 	for _, name := range a.d.Prefs.ListPresets() {
-		c.Label(pad, y+4, name, uikit.ColText)
-		if c.Button(uikit.ID("App.drawSettingsData/Apply (restart)"), sdl.Rect{X: pad + 240, Y: y, W: 150, H: btnH}, "Apply (restart)") {
+		c.Text.Label(pad, y+4, name, uikit.ColText)
+		if c.Widgets.Button(uikit.ID("App.drawSettingsData/Apply (restart)"), sdl.Rect{X: pad + 240, Y: y, W: 150, H: btnH}, "Apply (restart)") {
 			applyPresetAsync(a.d, name)
 		}
-		if c.Button(uikit.ID("App.drawSettingsData/×"), sdl.Rect{X: pad + 396, Y: y, W: 30, H: btnH}, "×") {
+		if c.Widgets.Button(uikit.ID("App.drawSettingsData/×"), sdl.Rect{X: pad + 396, Y: y, W: 30, H: btnH}, "×") {
 			_ = a.d.Prefs.DeletePreset(name)
 		}
 		y += btnH + 4

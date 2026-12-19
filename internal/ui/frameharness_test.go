@@ -128,17 +128,17 @@ func stageFrameDrivenApp(t testing.TB) (*App, func()) {
 const macroBindIdle = -1
 
 // driveFrame runs ONE real frame at the harness geometry, in the event loop's own
-// order: Ctx.BeginFrame, then App.Frame.
+// order: Ctx.Frame.Begin, then App.Frame.
 //
 // BOTH HALVES, and the order is load-bearing rather than tidy. cmd/asyncao's loop
-// calls BeginFrame before it polls events; BeginDraw then rebuilds the layer list.
+// calls Frame.Begin before it polls events; Frame.BeginDraw then rebuilds the layer list.
 // A harness that called App.Frame alone would not advance either input or layers.
 //
 // It is the only way a gate advances the harness, and that is the point: a gate that
 // reached for drawCourtroom instead would be back to testing the function and not the
 // wiring, which is the whole failure this file exists to end.
 func driveFrame(a *App) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
@@ -149,38 +149,38 @@ func driveFrames(a *App, n int) {
 	}
 }
 
-// driveClickAt runs one real frame carrying a fresh left-click at (x, y), delivered between BeginFrame and App.Frame
+// driveClickAt runs one real frame carrying a fresh left-click at (x, y), delivered between Frame.Begin and App.Frame
 // as the event loop delivers it.
 func driveClickAt(a *App, x, y int32) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	clickAt(a.ctx, x, y)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
 // driveTypedText runs one real frame carrying the text one printable keystroke delivers: text input, no keycode.
 func driveTypedText(a *App, s string) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	typeText(a.ctx, s)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
-// driveHotkey runs one real frame carrying a Ctrl chord, as the event loop delivers it between BeginFrame and App.Frame.
+// driveHotkey runs one real frame carrying a Ctrl chord, as the event loop delivers it between Frame.Begin and App.Frame.
 func driveHotkey(a *App, key sdl.Keycode) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	keyDown(a.ctx, key, sdl.KMOD_CTRL)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
 // driveEnter runs one real frame carrying a Return press, which the kit reports as Enter, never as a key.
 func driveEnter(a *App) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	keyDown(a.ctx, sdl.K_RETURN, 0)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
 
 // driveEscape runs one real frame carrying Escape.
 func driveEscape(a *App) {
-	a.ctx.BeginFrame(frameHarnessDt)
+	a.ctx.Frame.Begin(frameHarnessDt)
 	keyDown(a.ctx, sdl.K_ESCAPE, 0)
 	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 }
@@ -189,13 +189,13 @@ func driveEscape(a *App) {
 func driveDrawEscape(c *uikit.Ctx, draw func()) {
 	const passes = 2
 	for i := 0; i < passes; i++ {
-		c.BeginFrame(frameHarnessDt)
+		c.Frame.Begin(frameHarnessDt)
 		if i == 1 {
 			keyDown(c, sdl.K_ESCAPE, 0)
 		}
-		c.BeginDraw()
+		c.Frame.BeginDraw()
 		draw()
-		c.FinishFrame()
+		c.Frame.Finish()
 	}
 }
 
@@ -549,7 +549,7 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 		return a
 	}
 	if a.ctx == nil {
-		a.ctx = &uikit.Ctx{}
+		a.ctx = uikit.NewBareCtx(nil, nil)
 	}
 	if a.tabs == nil {
 		a.activeTab = -1

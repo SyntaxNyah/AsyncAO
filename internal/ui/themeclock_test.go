@@ -659,7 +659,7 @@ func TestIdleElementsDoNotPinTheFrameRate(t *testing.T) {
 //
 // It is also the gate that catches the subtle one: an alpha effect on an ElemText
 // that folded its alpha into the ink colour would miss the label cache and rasterise
-// a texture EVERY FRAME (ui.go textKey includes the colour). That is invisible to
+// a texture EVERY FRAME (text_draw.go textKey includes the colour). That is invisible to
 // every other gate in the package.
 func TestElementEffectsAreAllocFreeAtCap(t *testing.T) {
 	a, cleanup := stageThemedCourtroom(t)

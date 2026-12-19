@@ -12,7 +12,7 @@ import (
 // `int displayIndex = (x & 0xFFFF);`), and SDL_video.h defines the bare
 // SDL_WINDOWPOS_CENTERED as SDL_WINDOWPOS_CENTERED_DISPLAY(0). So "centered"
 // literally means "on the primary monitor" unless the index is encoded — which
-// is the bug: WindowDisplayUsable clamps the size against the display the window
+// is the bug: Window.DisplayUsable clamps the size against the display the window
 // is ON, and the old recenter then dropped it on display 0 anyway.
 func TestCenteredWindowPosTargetsTheGivenDisplay(t *testing.T) {
 	if got := CenteredWindowPos(0); got != int32(sdl.WINDOWPOS_CENTERED) {

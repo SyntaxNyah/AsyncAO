@@ -53,7 +53,7 @@ func TestSceneRecordingRoundTrip(t *testing.T) {
 }
 
 // TestEventFromRec pins that a recorded entry reconstructs the courtroom event
-// the replay player feeds back into HandleEvent.
+// the replay player feeds back into Input.HandleEvent.
 func TestEventFromRec(t *testing.T) {
 	ev := eventFromRec(recEvent{
 		Kind: int(courtroom.EventMusic), Text: "Song.opus", Name: "Phoenix", Int: 7,

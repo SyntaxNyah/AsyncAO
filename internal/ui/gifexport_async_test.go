@@ -212,7 +212,7 @@ func TestTickGifLoadPendingKeepsOverlay(t *testing.T) {
 func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	// A native-scale bracket that's a no-op (no font-cache rebuild needed headless).
-	a.ctx.SetTextDevScale(uikit.DefaultScalePct)
+	a.ctx.Scale.SetTextDev(uikit.DefaultScalePct)
 
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
@@ -290,7 +290,7 @@ func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 func newWarmHarness(t *testing.T) (*App, *render.TextureStore) {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.ctx.SetTextDevScale(uikit.DefaultScalePct)
+	a.ctx.Scale.SetTextDev(uikit.DefaultScalePct)
 
 	// Drainer stop: registered FIRST so its cleanup runs LAST (t.Cleanup is
 	// LIFO) — pool.Close/decoder.Close must complete while the drainer below

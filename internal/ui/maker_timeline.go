@@ -127,13 +127,13 @@ func (a *App) makerTLGapAt(mx, stripX int32) int {
 // drawMakerTimeline paints the strip and handles its clicks; press is this frame's press edge.
 func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	c := a.ctx
-	mx, _ := c.Mouse()
+	mx, _ := c.Input.Mouse()
 	evs := a.makerScene.Events
-	c.Label(x, y, "Timeline — width ∝ pacing · click selects · drag a block reorders · ⟦ ⟧ crop · drag the lane below to SCRUB", uikit.ColTextDim)
+	c.Text.Label(x, y, "Timeline — width ∝ pacing · click selects · drag a block reorders · ⟦ ⟧ crop · drag the lane below to SCRUB", uikit.ColTextDim)
 	ty := y + 18
 	track := sdl.Rect{X: x, Y: ty, W: w, H: makerTrackH}
-	c.Fill(track, uikit.ColPanel)
-	c.Border(track, uikit.ColPanelHi)
+	c.Draw.Fill(track, uikit.ColPanel)
+	c.Draw.Border(track, uikit.ColPanelHi)
 	if len(evs) == 0 {
 		return
 	}
@@ -143,7 +143,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	if scrollMax < 0 {
 		scrollMax = 0
 	}
-	if ticks := c.WheelIn(track); ticks != 0 {
+	if ticks := c.Input.WheelIn(track); ticks != 0 {
 		a.makerTLScroll -= ticks * makerTLWheelPx
 	}
 	a.makerTLScroll = value.Clamp(a.makerTLScroll, 0, scrollMax)
@@ -165,43 +165,43 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 		if cropOn && (i < s || i > e) { // excluded from the crop → dim
 			col = sdl.Color{R: col.R / 3, G: col.G / 3, B: col.B / 3, A: 255}
 		}
-		c.Fill(seg, col)
+		c.Draw.Fill(seg, col)
 		if i == a.makerSel { // playhead = the selected event
-			c.Border(seg, uikit.ColText)
+			c.Draw.Border(seg, uikit.ColText)
 		}
 		if a.makerDragMoved && i == a.makerDragSeg { // the block being moved dims in place; the caret shows its target slot
-			c.Fill(seg, sdl.Color{R: 0, G: 0, B: 0, A: 110})
+			c.Draw.Fill(seg, sdl.Color{R: 0, G: 0, B: 0, A: 110})
 		}
-		if c.Hovering(seg) && !a.makerDragMoved { // suppress tooltips mid-drag
+		if c.Input.Hovering(seg) && !a.makerDragMoved { // suppress tooltips mid-drag
 			tag, text := eventSummary(evs[i])
 			if len(text) > 60 {
 				text = text[:60] + "…"
 			}
-			c.Tooltip(seg, fmt.Sprintf("#%d  %s  %s", i+1, tag, text))
+			c.Tips.Tooltip(seg, fmt.Sprintf("#%d  %s  %s", i+1, tag, text))
 		}
 	}
 
 	// Scrub lane: pressing and dragging along it moves the selection to the segment under the cursor, and the preview
 	// re-plays as ensureMakerPreview rebuilds on any makerSel change. Its own lane, so it can't fight the reorder drag.
 	lane := sdl.Rect{X: x, Y: ty + makerTrackH + 2, W: w, H: makerScrubH}
-	c.Fill(lane, uikit.ColBackground)
-	c.Border(lane, uikit.ColPanelHi)
+	c.Draw.Fill(lane, uikit.ColBackground)
+	c.Draw.Border(lane, uikit.ColPanelHi)
 	if a.makerSel >= 0 && a.makerSel < len(a.makerSegX) {
 		px := x + a.makerSegX[a.makerSel] + (a.makerSegW[a.makerSel]-makerSegGap)/2 - a.makerTLScroll
 		if px >= x && px <= x+w {
-			c.Fill(sdl.Rect{X: px - 1, Y: lane.Y + 1, W: 2, H: lane.H - 2}, uikit.ColAccent)
-			c.Fill(sdl.Rect{X: px - 3, Y: lane.Y + lane.H/2 - 3, W: 6, H: 6}, uikit.ColAccent)
+			c.Draw.Fill(sdl.Rect{X: px - 1, Y: lane.Y + 1, W: 2, H: lane.H - 2}, uikit.ColAccent)
+			c.Draw.Fill(sdl.Rect{X: px - 3, Y: lane.Y + lane.H/2 - 3, W: 6, H: 6}, uikit.ColAccent)
 		}
 	}
-	if press && c.Hovering(lane) {
+	if press && c.Input.Hovering(lane) {
 		a.makerScrub = true
 	}
 	if a.makerScrub {
-		if !c.MouseDown() {
+		if !c.Input.MouseDown() {
 			a.makerScrub = false
-			c.TakeClick() // a finished scrub isn't a click
+			c.Input.TakeClick() // a finished scrub isn't a click
 		} else {
-			c.Capture(makerScrubDragID) // own the pointer while sweeping
+			c.Input.Capture(makerScrubDragID) // own the pointer while sweeping
 			seg := a.makerTLSegAt(mx, x)
 			if seg < 0 { // past the ends → clamp
 				if mx <= x {
@@ -226,17 +226,17 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	outX := x + a.makerSegX[e] + a.makerSegW[e] - makerSegGap - a.makerTLScroll
 	inH := sdl.Rect{X: inX - makerHandleW/2, Y: ty - 3, W: makerHandleW, H: makerTrackH + 6}
 	outH := sdl.Rect{X: outX - makerHandleW/2, Y: ty - 3, W: makerHandleW, H: makerTrackH + 6}
-	c.Fill(inH, uikit.ColAccent)
-	c.Fill(outH, uikit.ColAccent)
+	c.Draw.Fill(inH, uikit.ColAccent)
+	c.Draw.Fill(outH, uikit.ColAccent)
 
 	// Interaction: grab a crop handle on the press edge, else select the clicked block and arm it for a reorder drag.
 	if press {
 		switch {
-		case c.Hovering(inH):
+		case c.Input.Hovering(inH):
 			a.makerDragHandle = 1
-		case c.Hovering(outH):
+		case c.Input.Hovering(outH):
 			a.makerDragHandle = 2
-		case c.Hovering(track):
+		case c.Input.Hovering(track):
 			if seg := a.makerTLSegAt(mx, x); seg >= 0 {
 				a.makerSel = seg     // select immediately (feedback)
 				a.makerDragSeg = seg // arm a potential reorder drag
@@ -245,10 +245,10 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			}
 		}
 	}
-	if !c.MouseDown() {
+	if !c.Input.MouseDown() {
 		a.makerDragHandle = 0
 	}
-	if a.makerDragHandle != 0 && c.MouseDown() {
+	if a.makerDragHandle != 0 && c.Input.MouseDown() {
 		seg := a.makerTLSegAt(mx, x)
 		if seg < 0 { // dragged past an end → clamp to it
 			if mx <= x {
@@ -272,13 +272,13 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 
 	// Reorder drag: once the armed press travels past a small threshold it is a drag, not a click. A caret marks the
 	// drop gap, an edge nudge auto-scrolls, and release commits the move.
-	if a.makerDragSeg >= 0 && c.MouseDown() {
+	if a.makerDragSeg >= 0 && c.Input.MouseDown() {
 		if !a.makerDragMoved && value.Abs(mx-a.makerDragX) > makerDragThreshPx {
 			a.makerDragMoved = true
 		}
 		if a.makerDragMoved {
-			c.Capture(makerSegDragID) // claim the drag so editor sliders/scrollbars can't grab as it drifts up
-			switch {                  // edge auto-scroll
+			c.Input.Capture(makerSegDragID) // claim the drag so editor sliders/scrollbars can't grab as it drifts up
+			switch {                        // edge auto-scroll
 			case mx < x+makerTLEdgePx:
 				a.makerTLScroll -= makerTLWheelPx
 			case mx > x+w-makerTLEdgePx:
@@ -297,10 +297,10 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 				caretRel = a.makerSegX[g]
 			}
 			caretX := x + caretRel - a.makerTLScroll
-			c.Fill(sdl.Rect{X: caretX - 1, Y: ty - 3, W: 2, H: makerTrackH + 6}, uikit.ColAccent)
+			c.Draw.Fill(sdl.Rect{X: caretX - 1, Y: ty - 3, W: 2, H: makerTrackH + 6}, uikit.ColAccent)
 		}
 	}
-	if a.makerDragSeg >= 0 && !c.MouseDown() { // release
+	if a.makerDragSeg >= 0 && !c.Input.MouseDown() { // release
 		if a.makerDragMoved {
 			g := a.makerTLGapAt(mx, x)
 			dst := g
@@ -314,7 +314,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 				dst = len(evs) - 1
 			}
 			a.makerMoveEvent(a.makerDragSeg, dst)
-			c.TakeClick() // a finished drag is not a click (don't leak it underneath)
+			c.Input.TakeClick() // a finished drag is not a click (don't leak it underneath)
 		}
 		a.makerDragSeg = -1
 		a.makerDragMoved = false

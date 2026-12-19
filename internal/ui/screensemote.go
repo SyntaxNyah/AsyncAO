@@ -42,10 +42,10 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	c := a.ctx
 	// The grid has no backing panel by default; a set colour adds one.
 	if col, ok := a.partPanel(partEmotes); ok {
-		c.Fill(r, col)
+		c.Draw.Fill(r, col)
 	}
 	if a.activeScreen().charINIBusy {
-		c.Label(r.X, r.Y, "Loading emotes...", uikit.ColTextDim)
+		c.Text.Label(r.X, r.Y, "Loading emotes...", uikit.ColTextDim)
 		return
 	}
 	me := a.activeCharName() // iniswap override drives emotes + buttons
@@ -74,8 +74,8 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	// emotescroll.go derives the scroll range, number-key origin and page readout from this.
 	a.setEmoteGridMetrics(int(cols), int(gridRows(gridH, cellH, gap)), len(vis))
 	perPage := a.activeScreen().emotePerPage
-	// Wheel selects the next/previous visible emote; WheelIn consumes the ticks so nothing else moves.
-	if d := c.WheelIn(r); d != 0 {
+	// Wheel selects the next/previous visible emote; Input.WheelIn consumes the ticks so nothing else moves.
+	if d := c.Input.WheelIn(r); d != 0 {
 		a.wheelEmote(d)
 	}
 	start := a.emoteFirstSlot()
@@ -95,18 +95,18 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 		}
 		selected := i == a.draftRef().EmoteIdx
 		if selected {
-			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
+			c.Draw.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
 		}
 		favID := uikit.ID("App.drawEmoteRow/drawEmoteFavStar").At(slot)
 		star, hasStar := a.emoteFavStarRect(btn)
-		if hasStar && c.Pressed() && c.Hovering(star) {
-			c.Capture(favID.With("sr"))
+		if hasStar && c.Input.Pressed() && c.Input.Hovering(star) {
+			c.Input.Capture(favID.With("sr"))
 		}
 		var picked bool
 		if useImages {
 			picked = a.drawEmoteImageButton(uikit.ID("App.drawEmoteRow/drawEmoteImageButton").At(slot), btn, me, i, selected, label)
 		} else {
-			picked = c.Button(uikit.ID("App.drawEmoteRow").With(label).At(slot), btn, label, uikit.PressOpts{OnPress: true})
+			picked = c.Widgets.Button(uikit.ID("App.drawEmoteRow").With(label).At(slot), btn, label, uikit.PressOpts{OnPress: true})
 		}
 		// The favourite star is drawn on top and wins the press over selecting the emote.
 		starPicked := hasStar && a.drawEmoteFavStar(favID, btn, star, i)
@@ -114,32 +114,32 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 			a.selectEmote(i)
 		}
 		// Full-size preview after a 3 s hover; right-click opens it at once.
-		if c.RightClicked() && c.Hovering(btn) {
+		if c.Input.RightClicked() && c.Input.Hovering(btn) {
 			a.pinPreview() // right-click pins the preview open until you close it
 			// Pins this box only; the box's own pin button writes the sticky preference.
 		}
-		if c.HoverPreview(uikit.ID("emote:").With(e.Anim), btn) {
+		if c.Tips.HoverPreview(uikit.ID("emote:").With(e.Anim), btn) {
 			a.previewHoveredEmote(me, e)
 		}
 		// Name tooltip, separate from the preview; hovering(btn) first so the id concat runs only for the hovered cell.
-		if hoverNamesOn && c.Hovering(btn) {
-			c.TooltipAfterDelay(uikit.ID("emotename:").With(e.Anim), btn, label, hoverNamesDelay)
+		if hoverNamesOn && c.Input.Hovering(btn) {
+			c.Tips.TooltipAfterDelay(uikit.ID("emotename:").With(e.Anim), btn, label, hoverNamesDelay)
 		}
 	}
 	if len(vis) == 0 && a.d.Prefs.Load().EmoteFavOnly {
-		c.Label(r.X, r.Y+4, "No favourite emotes yet — turn off ★ Favs, then click the ★ on an emote.", uikit.ColTextDim)
+		c.Text.Label(r.X, r.Y+4, "No favourite emotes yet — turn off ★ Favs, then click the ★ on an emote.", uikit.ColTextDim)
 	}
 
 	// "<" and ">" move a whole page, and show only where they can, as AO2's emote arrows (emotes.cpp:110-147).
 	if a.emoteGridScrolls() {
 		cy := r.Y + r.H - btnH
-		if a.emoteCanScrollUp() && c.Button(uikit.ID("App.drawEmoteRow/<"), sdl.Rect{X: r.X, Y: cy, W: 30, H: btnH}, "<") {
+		if a.emoteCanScrollUp() && c.Widgets.Button(uikit.ID("App.drawEmoteRow/<"), sdl.Rect{X: r.X, Y: cy, W: 30, H: btnH}, "<") {
 			a.scrollEmotePages(-1)
 		}
-		if a.emoteCanScrollDown() && c.Button(uikit.ID("App.drawEmoteRow/>"), sdl.Rect{X: r.X + 34, Y: cy, W: 30, H: btnH}, ">") {
+		if a.emoteCanScrollDown() && c.Widgets.Button(uikit.ID("App.drawEmoteRow/>"), sdl.Rect{X: r.X + 34, Y: cy, W: 30, H: btnH}, ">") {
 			a.scrollEmotePages(1)
 		}
-		c.Label(r.X+72, cy+6, a.emotePageCounter(a.emotePageShown(), a.emotePagesShown(), len(vis)), uikit.ColTextDim)
+		c.Text.Label(r.X+72, cy+6, a.emotePageCounter(a.emotePageShown(), a.emotePagesShown(), len(vis)), uikit.ColTextDim)
 	}
 
 	// Default position is the grid's bottom-right corner, but each button can be moved and hidden like any control.
@@ -148,7 +148,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	}
 	if !a.panelHidden("ctrl.randchar") {
 		rcb := a.slotRect("ctrl.randchar", sdl.Rect{X: r.X + r.W - 92, Y: r.Y + r.H - btnH, W: 92, H: btnH}, a.winW, a.winH)
-		if c.Button(uikit.ID("App.drawEmoteRow/Rand char"), rcb, "Rand char") {
+		if c.Widgets.Button(uikit.ID("App.drawEmoteRow/Rand char"), rcb, "Rand char") {
 			a.randomChar()
 		}
 	}
@@ -178,7 +178,7 @@ func (a *App) selectEmote(i int) {
 	a.d.Media.Get(assets.ChainKey(a.activeState().urls.EmoteButton(me, i+1, false), assets.AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (off fallback)
 	a.speculateEmote(me, &a.activeScreen().emotes[i])
 	a.followPinnedPreview(me, &a.activeScreen().emotes[i]) // a pinned box follows the pick; a closed one stays closed
-	a.ctx.FocusField(icFieldID)
+	a.ctx.Focus.Request(icFieldID)
 }
 
 // emotePageCounter returns the "page x/y · N emotes" label, memoized so a stable grid draw allocates nothing.
@@ -206,13 +206,13 @@ type nowPlayingMemo struct {
 // musicIconButton is one square icon control of the Music header; the tooltip is its accessible name.
 func (a *App) musicIconButton(r sdl.Rect, k iconKind, tip string) bool {
 	c := a.ctx
-	press := c.Pressable(uikit.ID("App.musicIconButton").With(tip), r, uikit.PressOpts{})
+	press := c.Input.Pressable(uikit.ID("App.musicIconButton").With(tip), r, uikit.PressOpts{})
 	if press.Hover {
-		c.Fill(r, uikit.ColPanelHi)
+		c.Draw.Fill(r, uikit.ColPanelHi)
 	}
-	c.Border(r, uikit.ColAccent)
+	c.Draw.Border(r, uikit.ColAccent)
 	drawToolIcon(c, k, r, uikit.ColText)
-	c.Tooltip(r, tip)
+	c.Tips.Tooltip(r, tip)
 	return press.Clicked
 }
 
@@ -318,7 +318,7 @@ func (a *App) drawMsgCounter(input sdl.Rect, on bool) {
 	if countX < input.X+msgCounterPad { // no room left inside the field: drop it (chip/text win)
 		return
 	}
-	c.Label(countX, input.Y+(input.H-14)/2, a.activeScreen().icCountStr, col)
+	c.Text.Label(countX, input.Y+(input.H-14)/2, a.activeScreen().icCountStr, col)
 }
 
 // refreshICCount updates the cached count string on a length change and returns the length;
@@ -333,7 +333,7 @@ func (a *App) refreshICCount() int {
 
 // icCountBandW is the count's glyph width plus its inset; width-cached, so a stable count does not allocate.
 func (a *App) icCountBandW() int32 {
-	return a.ctx.TextWidth(a.activeScreen().icCountStr) + msgCounterPad
+	return a.ctx.Text.Width(a.activeScreen().icCountStr) + msgCounterPad
 }
 
 // icMutedBandW is the width of the input's right edge taken by the muted chip, 0 when not muted.
@@ -345,7 +345,7 @@ func (a *App) icMutedBandW() int32 {
 }
 
 // mutedChipW is the muted chip's drawn width.
-func (a *App) mutedChipW() int32 { return a.ctx.TextWidth(mutedChipLabel) + mutedChipPadPx }
+func (a *App) mutedChipW() int32 { return a.ctx.Text.Width(mutedChipLabel) + mutedChipPadPx }
 
 // mutedChipLabel and mutedChipPadPx are shared by the chip draw, the counter maths and the field tail reservation.
 const (
@@ -354,7 +354,7 @@ const (
 )
 
 // icFieldTailReserve is the width at the IC input's right edge owned by the counter and muted chip, given to
-// Ctx.ReserveFieldTail before the field draws; it reuses drawMsgCounter's helpers so the two cannot disagree.
+// Ctx.Fields.ReserveTail before the field draws; it reuses drawMsgCounter's helpers so the two cannot disagree.
 func (a *App) icFieldTailReserve(counterOn bool) int32 {
 	band := a.icMutedBandW()
 	if counterOn {
@@ -452,16 +452,16 @@ func (a *App) drawEmoteImageButton(id uikit.WidgetID, btn sdl.Rect, me string, i
 	}
 	if ok && len(page.Frames) > 0 {
 		// Fills the cell: AO2 scales button art with Qt::IgnoreAspectRatio (aobutton.cpp AOButton::updateIcon).
-		c.DrawTexture(page.Frames[0], btn)
+		c.Draw.Texture(page.Frames[0], btn)
 	} else {
 		// No button art (404 or still streaming): fall back to the character icon, one small image per character.
 		iconBase := a.activeState().urls.CharIcon(me)
 		if ip, iok := a.cachedPage(&pn.emoteIconPages, &pn.emoteIconGen, 1, 0, iconBase); iok && len(ip.Frames) > 0 {
-			c.DrawTexture(ip.Frames[0], btn)
+			c.Draw.Texture(ip.Frames[0], btn)
 		} else {
 			pending := a.demandAsset(&pn.emoteIconAsk, 1, 0, iconBase, assets.AssetTypeCharIcon) // AssetType: CharIcon
-			c.Fill(btn, uikit.ColPanel)
-			c.Border(btn, uikit.ColPanelHi)
+			c.Draw.Fill(btn, uikit.ColPanel)
+			c.Draw.Border(btn, uikit.ColPanelHi)
 			if pending {
 				// Keep the demand pump alive only while art can still arrive; flagging every blank cell
 				// would hold a character with no art at the demand cadence forever.
@@ -471,11 +471,11 @@ func (a *App) drawEmoteImageButton(id uikit.WidgetID, btn sdl.Rect, me string, i
 		// Name strip over the fallback icon, opt-in.
 		if a.d.Prefs.Load().EmoteCaptions {
 			strip := sdl.Rect{X: btn.X, Y: btn.Y + btn.H - 15, W: btn.W, H: 15}
-			c.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-			c.LabelClipped(btn.X+3, strip.Y+1, btn.W-6, label, uikit.ColText)
+			c.Draw.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 150})
+			c.Text.LabelClipped(btn.X+3, strip.Y+1, btn.W-6, label, uikit.ColText)
 		}
 	}
-	return c.Pressable(id.With("btn"), btn, uikit.PressOpts{OnPress: true}).Clicked
+	return c.Input.Pressable(id.With("btn"), btn, uikit.PressOpts{OnPress: true}).Clicked
 }
 
 // sendPairOrder issues /pairorder to reorder the active group roster; op is front, back, up or down.
@@ -490,19 +490,19 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.pairWin.dragging || a.pairWin.resizing // detect the drag/resize-end frame for slot persistence
 	r := a.pairPanelRect(w, h)
-	c.Fill(r, uikit.ColPanel)
-	c.Border(r, uikit.ColAccent)
+	c.Draw.Fill(r, uikit.ColPanel)
+	c.Draw.Border(r, uikit.ColAccent)
 	// Non-blocking floating box, so the courtroom behind stays live.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
-	c.Heading(r.X+pad, r.Y+6, "Pairing", uikit.ColText)
-	if c.Button(uikit.ID("App.drawPairPanel/Close"), sdl.Rect{X: r.X + r.W - 84 - pad, Y: r.Y + 3, W: 84, H: btnH}, "Close") {
+	c.Draw.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Text.Heading(r.X+pad, r.Y+6, "Pairing", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawPairPanel/Close"), sdl.Rect{X: r.X + r.W - 84 - pad, Y: r.Y + 3, W: 84, H: btnH}, "Close") {
 		a.activeScreen().showPair = false
 		return
 	}
 	a.floatWinDrag(&a.pairWin, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 94 - pad, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.pairWin, grip, r, pairPanelMinW, pairPanelMinH, pressed)
-	a.ctx.ResizeGrip(grip)
+	a.ctx.Widgets.ResizeGrip(grip)
 	if wasActive && !a.pairWin.dragging && !a.pairWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelPair, r, w, h)
 	}
@@ -512,10 +512,10 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	// Left: searchable partner list.
 	listW := r.W/2 - pad*2
 	y := contentTop
-	c.LabelClipped(r.X+pad, y, listW, "Partner: "+a.pairLabel(), uikit.ColAccent)
+	c.Text.LabelClipped(r.X+pad, y, listW, "Partner: "+a.pairLabel(), uikit.ColAccent)
 	y += 24
-	a.activeScreen().pairSearch, _ = c.TextField(uikit.ID("pairsearch"), sdl.Rect{X: r.X + pad, Y: y, W: listW - 80, H: fieldH}, a.activeScreen().pairSearch, "Search...")
-	if c.Button(uikit.ID("App.drawPairPanel/Unpair"), sdl.Rect{X: r.X + pad + listW - 74, Y: y, W: 74, H: btnH}, "Unpair") {
+	a.activeScreen().pairSearch, _ = c.Fields.TextField(uikit.ID("pairsearch"), sdl.Rect{X: r.X + pad, Y: y, W: listW - 80, H: fieldH}, a.activeScreen().pairSearch, "Search...")
+	if c.Widgets.Button(uikit.ID("App.drawPairPanel/Unpair"), sdl.Rect{X: r.X + pad + listW - 74, Y: y, W: 74, H: btnH}, "Unpair") {
 		a.activeScreen().pairWith = protocol.UnpairedCharID
 	}
 	y += fieldH + 8
@@ -531,11 +531,11 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			matches++
 		}
 	}
-	if ticks := c.WheelIn(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}); ticks != 0 {
+	if ticks := c.Input.WheelIn(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}); ticks != 0 {
 		a.activeScreen().pairScroll -= ticks * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: r.X + pad + listW - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
-	a.activeScreen().pairScroll = c.VScrollbar(uikit.ID("pairscroll"), track, a.activeScreen().pairScroll, matches*lineH, listH)
+	a.activeScreen().pairScroll = c.Widgets.VScrollbar(uikit.ID("pairscroll"), track, a.activeScreen().pairScroll, matches*lineH, listH)
 	rowY := listTop - a.activeScreen().pairScroll
 	for i := range a.activeState().sess.Chars {
 		if i == a.activeState().sess.MyCharID { // can't pair with yourself
@@ -549,13 +549,13 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		}
 		if rowY >= listTop-lineH {
 			row := sdl.Rect{X: r.X + pad, Y: rowY, W: listW - uikit.ScrollBarW - scrollBarGap, H: lineH - 2}
-			press := c.Pressable(uikit.ID("App.drawPairPanel/charRow").At(i), row, uikit.PressOpts{})
+			press := c.Input.Pressable(uikit.ID("App.drawPairPanel/charRow").At(i), row, uikit.PressOpts{})
 			if i == a.activeScreen().pairWith {
-				c.Fill(row, uikit.ColAccent)
+				c.Draw.Fill(row, uikit.ColAccent)
 			} else if press.Hover {
-				c.Fill(row, uikit.ColPanelHi)
+				c.Draw.Fill(row, uikit.ColPanelHi)
 			}
-			c.LabelClipped(row.X+4, rowY+3, row.W-8, a.activeState().sess.Chars[i].Name, uikit.ColText)
+			c.Text.LabelClipped(row.X+4, rowY+3, row.W-8, a.activeState().sess.Chars[i].Name, uikit.ColText)
 			if press.Clicked {
 				a.activeScreen().pairWith = i
 			}
@@ -571,13 +571,13 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	a.draftRef().PairOffY = a.offsetControl(pairOffYFieldID, rx, ry, "Offset Y %", a.draftRef().PairOffY, &a.activeScreen().pairOffYText, &a.activeScreen().pairLockY)
 	ry += pairOffsetRowStep
 	const resetLabel = "Reset Position"
-	resetR := sdl.Rect{X: rx, Y: ry, W: c.TextWidth(resetLabel) + 2*pad, H: btnH}
-	c.Tooltip(resetR, "Put both Offset X and Offset Y back at 0, even a locked one")
-	if c.Button(uikit.ID("App.drawPairPanel").With(resetLabel), resetR, resetLabel) {
+	resetR := sdl.Rect{X: rx, Y: ry, W: c.Text.Width(resetLabel) + 2*pad, H: btnH}
+	c.Tips.Tooltip(resetR, "Put both Offset X and Offset Y back at 0, even a locked one")
+	if c.Widgets.Button(uikit.ID("App.drawPairPanel").With(resetLabel), resetR, resetLabel) {
 		a.resetPairOffset()
 	}
 	ry += pairResetRowH
-	a.draftRef().Flip = c.Checkbox(uikit.ID("App.drawPairPanel/Flip my sprite"), rx, ry, "Flip my sprite", a.draftRef().Flip)
+	a.draftRef().Flip = c.Widgets.Checkbox(uikit.ID("App.drawPairPanel/Flip my sprite"), rx, ry, "Flip my sprite", a.draftRef().Flip)
 	ry += pairFlipRowH
 	// Wire-aware order control: FantaCode sets a.activeScreen().pairOrder for the ^order suffix; in a JSON group the server owns the
 	// roster, so the same segments send /pairorder. Wording follows AO2-Client's ui_pair_order_dropdown.
@@ -592,7 +592,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			}
 		}
 	}
-	c.Label(rx, ry+4, "Order:", uikit.ColText)
+	c.Text.Label(rx, ry+4, "Order:", uikit.ColText)
 	const (
 		pairOrderLabelW = 44 // "Order:" label lead before the segments
 		pairOrderSegW   = 72 // one order segment ("To behind" fits in the chrome font)
@@ -605,15 +605,15 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		segX += pairOrderSegW + pairOrderSegGap
 		if active {
 			// Accent on every state so it reads as selected, not hoverable; re-selecting is harmless.
-			return c.ButtonCol(uikit.ID("App.drawPairPanel").With(label), r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
+			return c.Widgets.ButtonCol(uikit.ID("App.drawPairPanel").With(label), r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
 		}
-		return c.Button(uikit.ID("App.drawPairPanel").With(label), r, label)
+		return c.Widgets.Button(uikit.ID("App.drawPairPanel").With(label), r, label)
 	}
 	orderTip := "Pair order rides the classic ^0/^1 suffix (FantaCode): ^0 = you in front, ^1 = you behind. FantaCode can only carry one partner."
 	if inGroup {
 		orderTip = "Group order (JSON additional_chars): reorders the whole group roster — any member to any position, not just front/behind."
 	}
-	c.Tooltip(sdl.Rect{X: rx, Y: ry, W: pairOrderLabelW + 2*pairOrderSegW + pairOrderSegGap, H: btnH}, orderTip)
+	c.Tips.Tooltip(sdl.Rect{X: rx, Y: ry, W: pairOrderLabelW + 2*pairOrderSegW + pairOrderSegGap, H: btnH}, orderTip)
 
 	frontActive := a.activeScreen().pairOrder == protocol.PairSpeakerInFront
 	if inGroup {
@@ -637,7 +637,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 
 	if inGroup {
 		// Group roster, front to back; each row moves that member one step with /pairorder.
-		c.Label(rx, ry, "Group (front→back):", uikit.ColText)
+		c.Text.Label(rx, ry, "Group (front→back):", uikit.ColText)
 		ry += 20
 		for _, m := range gp.Members {
 			upR := sdl.Rect{X: rx, Y: ry, W: 22, H: btnH}
@@ -649,21 +649,21 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			if m.CharID == a.activeState().sess.MyCharID {
 				name += " (you)"
 			}
-			c.Tooltip(upR, "Move this member toward the front")
-			if c.Button(uikit.ID("App.drawPairPanel/▲"), upR, "▲") {
+			c.Tips.Tooltip(upR, "Move this member toward the front")
+			if c.Widgets.Button(uikit.ID("App.drawPairPanel/▲"), upR, "▲") {
 				a.sendPairOrder(m.UID, "up")
 			}
-			c.Tooltip(dnR, "Move this member toward the back")
-			if c.Button(uikit.ID("App.drawPairPanel/▼"), dnR, "▼") {
+			c.Tips.Tooltip(dnR, "Move this member toward the back")
+			if c.Widgets.Button(uikit.ID("App.drawPairPanel/▼"), dnR, "▼") {
 				a.sendPairOrder(m.UID, "down")
 			}
-			c.LabelClipped(rx+54, ry+4, r.W/2-2*pad-54, name, uikit.ColText)
+			c.Text.LabelClipped(rx+54, ry+4, r.W/2-2*pad-54, name, uikit.ColText)
 			ry += 24
 		}
 		ry += 4
 	} else {
-		c.Label(rx, ry, "Both sides must pair with each other;", uikit.ColTextDim)
-		c.Label(rx, ry+18, "applies from your next message.", uikit.ColTextDim)
+		c.Text.Label(rx, ry, "Both sides must pair with each other;", uikit.ColTextDim)
+		c.Text.Label(rx, ry+18, "applies from your next message.", uikit.ColTextDim)
 		ry += pairHintRowsH
 	}
 
@@ -739,12 +739,12 @@ const (
 // a lock. While *isLocked is set the value stays as it is: typing, the buttons and the wheel change nothing.
 func (a *App) offsetControl(id uikit.WidgetID, x, y int32, label string, val int, buf *string, isLocked *bool) int {
 	c := a.ctx
-	c.Label(x, y+4, label, uikit.ColText)
+	c.Text.Label(x, y+4, label, uikit.ColText)
 	fx := x + offsetLabelW
-	if c.Focused() != id || *isLocked {
+	if c.Focus.ID() != id || *isLocked {
 		*buf = strconv.Itoa(val) // not editing, or locked: mirror the canonical value
 	}
-	next, _ := c.TextField(id, sdl.Rect{X: fx, Y: y, W: offsetFieldW, H: fieldH}, *buf, "0")
+	next, _ := c.Fields.TextField(id, sdl.Rect{X: fx, Y: y, W: offsetFieldW, H: fieldH}, *buf, "0")
 	if next != *buf && !*isLocked {
 		*buf = next
 		if n, err := strconv.Atoi(strings.TrimSpace(next)); err == nil {
@@ -758,17 +758,17 @@ func (a *App) offsetControl(id uikit.WidgetID, x, y int32, label string, val int
 	lock := sdl.Rect{X: plus.X + offsetBtnPx + offsetBtnGap, Y: y, W: offsetBtnPx, H: offsetBtnPx}
 	if *isLocked {
 		// Greyed out and not clickable; only the lock button reacts.
-		c.ButtonCol(id.With("-"), minus, "-", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
-		c.ButtonCol(id.With("+"), plus, "+", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
+		c.Widgets.ButtonCol(id.With("-"), minus, "-", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
+		c.Widgets.ButtonCol(id.With("+"), plus, "+", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
 	} else {
-		if c.Button(id.With("-"), minus, "-") {
+		if c.Widgets.Button(id.With("-"), minus, "-") {
 			val = clampOffset(val - offsetStep)
 		}
-		if c.Button(id.With("+"), plus, "+") {
+		if c.Widgets.Button(id.With("+"), plus, "+") {
 			val = clampOffset(val + offsetStep)
 		}
 		row := sdl.Rect{X: x, Y: y, W: lock.X - x, H: offsetRowH}
-		if ticks := c.WheelIn(row); ticks != 0 {
+		if ticks := c.Input.WheelIn(row); ticks != 0 {
 			val = clampOffset(val + int(ticks)*offsetStep)
 		}
 	}
@@ -776,7 +776,7 @@ func (a *App) offsetControl(id uikit.WidgetID, x, y int32, label string, val int
 		*isLocked = !*isLocked
 	}
 	// While focused the field shows the edit buffer, so a mouse edit must refresh it; typing keeps its partial input.
-	if val != typed && c.Focused() == id {
+	if val != typed && c.Focus.ID() == id {
 		*buf = strconv.Itoa(val) // textField clamps the caret to the new length
 	}
 	return val
@@ -792,10 +792,10 @@ func (a *App) offsetLockButton(r sdl.Rect, isLocked bool) bool {
 		icon, tip = uikit.IconLock, "This axis is locked. Click to unlock it"
 		bg, hoverBg, border, ink = uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground
 	}
-	clicked := c.ButtonCol(uikit.ID("App.offsetLockButton/"), r, "", bg, hoverBg, border, ink)
+	clicked := c.Widgets.ButtonCol(uikit.ID("App.offsetLockButton/"), r, "", bg, hoverBg, border, ink)
 	inset := (r.W - offsetLockIconPx) / 2
-	c.Icon(icon, sdl.Rect{X: r.X + inset, Y: r.Y + (r.H-offsetLockIconPx)/2, W: offsetLockIconPx, H: offsetLockIconPx}, ink)
-	c.Tooltip(r, tip)
+	c.Draw.Icon(icon, sdl.Rect{X: r.X + inset, Y: r.Y + (r.H-offsetLockIconPx)/2, W: offsetLockIconPx, H: offsetLockIconPx}, ink)
+	c.Tips.Tooltip(r, tip)
 	return clicked
 }
 
@@ -832,7 +832,7 @@ func clampOffset(v int) int {
 
 // refreshPairOffsetBufs re-syncs a focused offset field's buffer after the value changed by stage drag or arrow nudge.
 func (a *App) refreshPairOffsetBufs() {
-	switch a.ctx.Focused() {
+	switch a.ctx.Focus.ID() {
 	case pairOffXFieldID:
 		a.activeScreen().pairOffXText = strconv.Itoa(a.draftRef().PairOffX)
 	case pairOffYFieldID:
@@ -1144,29 +1144,29 @@ func (s *sessionState) noteOwnICEcho() {
 // recallIC walks the IC sent history on Up/Down when the IC field is focused.
 func (a *App) recallIC() {
 	c := a.ctx
-	if c.Focused() != icFieldID || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
+	if c.Focus.ID() != icFieldID || (c.Input.Key() != sdl.K_UP && c.Input.Key() != sdl.K_DOWN) {
 		return
 	}
-	if a.draftRef().RecallIC(c.Key() == sdl.K_UP) {
-		c.TakeKey()
+	if a.draftRef().RecallIC(c.Input.Key() == sdl.K_UP) {
+		c.Input.TakeKey()
 	}
 }
 
 // recallOOC walks the OOC sent history on Up/Down when any OOC field is focused.
 func (a *App) recallOOC() {
 	c := a.ctx
-	if !isOOCField(c.Focused()) || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
+	if !isOOCField(c.Focus.ID()) || (c.Input.Key() != sdl.K_UP && c.Input.Key() != sdl.K_DOWN) {
 		return
 	}
 	d := a.draftRef()
-	up := c.Key() == sdl.K_UP
+	up := c.Input.Key() == sdl.K_UP
 	if up && !a.activeScreen().oocRecalling {
 		a.activeScreen().oocRecallDraft = d.OOC
 	}
 	if !d.RecallOOC(up) {
 		return
 	}
-	c.TakeKey()
+	c.Input.TakeKey()
 	if up {
 		a.activeScreen().oocRecalling = true
 	} else if a.activeScreen().oocRecalling && d.OOC == a.activeScreen().oocRecallDraft {
@@ -1255,7 +1255,7 @@ func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, c
 	if sceneNeedsStyled(sc.MessageStyles) {
 		spans = buildColorSpans(sc.MessageStyles, col)
 	}
-	m, err := a.ctx.RasterizeText(logFont, pct, sc.MessageText, spans, col, wrapW)
+	m, err := a.ctx.Text.Rasterize(logFont, pct, sc.MessageText, spans, col, wrapW)
 	// AO2's row advance for the theme's message face in device pixels; 0 with no family or no OS/2 value in the face.
 	return centerRaster(m, err, sc, wrapW, a.themeRowPitchDevice(uikit.ElemMessage, pct))
 }
@@ -1300,8 +1300,8 @@ func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int)
 	// Logical face: pen positions and effect offsets are not scale-aware, so this path draws 1:1, soft above 100%.
 	font := a.messageFontFor(pct, sc.MessageText) // #39: the theme's "message" family, if it names one
 	// Resolves each rune's face as a plain message does (CJK, emoji); built once per message so Draw stays zero-alloc.
-	resolve := a.ctx.FontResolver(font, pct, sc.MessageText)
-	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.FontGen())
+	resolve := a.ctx.Fonts.Resolver(font, pct, sc.MessageText)
+	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.Fonts.Generation())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
 	at.UseRowPitch(a.themeRowPitchLogical(uikit.ElemMessage, pct))
 	return at, font
@@ -1438,16 +1438,16 @@ type icColorSel struct {
 	active bool
 }
 
-// captureICColorSel snapshots the IC selection; call it every frame right before c.Dropdown("colordd", …) in both rows.
+// captureICColorSel snapshots the IC selection; call it every frame right before c.Dropdowns.Show("colordd", …) in both rows.
 // The colour strip draws before the field, so the field is still focused here; the dropdown's open-click then
 // reaches the field and unfocuses it before the pick lands next frame.
 func (a *App) captureICColorSel() {
 	c := a.ctx
-	if lo, hi, ok := c.SelectionFor(icFieldID, a.draftRef().IC); ok {
+	if lo, hi, ok := c.Fields.SelectionFor(icFieldID, a.draftRef().IC); ok {
 		a.activeScreen().icColorSel = icColorSel{lo: lo, hi: hi, active: true} // focused + non-empty: track live
 		return
 	}
-	if c.Focused() == icFieldID || c.OpenDropdown() != icColorDDID {
+	if c.Focus.ID() == icFieldID || c.Dropdowns.Open() != icColorDDID {
 		// Any other unfocus (a click on another widget) makes the snapshot stale; never wrap old rune indices.
 		a.activeScreen().icColorSel.active = false
 		return

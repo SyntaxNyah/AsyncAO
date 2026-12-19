@@ -7,7 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// Hotkey cheat-sheet: every shortcut including the user's own bindings (remaps, macros, character and showname keys).
+// Input.Hotkey cheat-sheet: every shortcut including the user's own bindings (remaps, macros, character and showname keys).
 // Opened with F1 or Extras > Hotkeys. Rows are cached once per open (hotkeyCheatEntries), not built per frame.
 
 // hkEntry is one cheat-sheet row; custom marks a user-created or remapped binding, drawn brighter.
@@ -29,13 +29,13 @@ func (a *App) consumeHotkeyCapture() {
 	if a.hkCapture == "" {
 		return
 	}
-	if c.Key() == 0 {
+	if c.Input.Key() == 0 {
 		return
 	}
-	a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.Key())))
+	a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.Input.Key())))
 	a.hkCache = nil
 	a.hkCapture = ""
-	c.TakeKey()
+	c.Input.TakeKey()
 }
 
 // hotkeyCheatEntries gathers every binding in display order; map-derived sections are sorted so the list is stable.
@@ -80,8 +80,8 @@ func (a *App) hotkeyCheatEntries() []hkEntry {
 	if macros := a.d.Prefs.Load().Macros(); len(macros) > 0 {
 		out = append(out, hkEntry{label: "Your macros", header: true})
 		for _, m := range macros {
-			// Alt+, not Ctrl+: handleMacroKeys reads c.Key(), which a Ctrl chord never reaches
-			// (HandleEvent routes it to c.Hotkey()), so the real chord is Alt (bareBindKey).
+			// Alt+, not Ctrl+: handleMacroKeys reads c.Input.Key(), which a Ctrl chord never reaches
+			// (Input.HandleEvent routes it to c.Input.Hotkey()), so the real chord is Alt (bareBindKey).
 			out = append(out, hkEntry{key: bareBindLabel(m.Key), label: m.Name, custom: true})
 		}
 	}

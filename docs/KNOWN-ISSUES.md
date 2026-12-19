@@ -13,11 +13,11 @@ overlay is added, which is why the client grew ad-hoc answers before the shared
 layer list and overlay registry.
 
 The shared layer list (`internal/uikit/layers.go`) publishes each surface's
-painted rect, and `Hovering()` (`internal/uikit/ui.go`) reads it alongside the
+painted rect, and `Input.Hovering()` (`internal/uikit/input.go`) reads it alongside the
 `clipOn` checks, so anything beneath a published rect reads as not-hovered. Layers
 are rebuilt every pass and retired when their surface closes.
 
-**Reach keeps this open.** `Hovering()`-based hit tests honour the list, but raw
+**Reach keeps this open.** `Input.Hovering()`-based hit tests honour the list, but raw
 `PointIn` sites still see through it unless they deliberately use raw input. Each
 new raw site needs a decision, not an assumption that the layer list covers it.
 
@@ -149,10 +149,10 @@ false uncovered report, and it is still loaded:
    appended to *every* set's chain unconditionally. Any future fault that reports a
    covered rune uncovered lands here again, and the visible result is a whole row in a
    console face. Ranking should prefer a proportional cut for a proportional element.
-2. **Shared-pointer reverse resolution.** `buildSet` shares `Ctx.font` / `Ctx.fontDev`
+2. **Shared-pointer reverse resolution.** `Fonts.buildSet` shares `Ctx.Fonts.font` / `Ctx.Fonts.fontDev`
    as the embedded last-resort face across every `fontSet` built at 100%/100% with no
-   custom chrome font. `setIndexOf` reverse-resolves that shared pointer by a
-   first-match linear scan over `setPairs()`, so a raster asking "which set owns this
+   custom chrome font. `Fonts.setIndexOf` reverse-resolves that shared pointer by a
+   first-match linear scan over `Fonts.setPairs()`, so a raster asking "which set owns this
    pointer" can silently get `chatSet` when the real call was for `elemICChatlog`.
    Never disproven, just not the mechanism behind the reported rows.
 
@@ -160,7 +160,7 @@ Ruled out for that defect, do not re-chase: ghosting (`ghosted(e)` is `e >= g.en
 in `ghosttext.go`, monotonic to the tail, and normal rows appeared *after* both dim
 ones); `themeGenericFontClasses` (`mono` / `monospace` / `serif` are explicit no-ops
 that fall back to the client's own chain); the `drawLogLineNamed` fall-through
-double-draw, fixed in `f922bfd`; and `setOf` / `coverRunes` aliasing as a standalone
+double-draw, fixed in `f922bfd`; and `Fonts.setOf` / `Fonts.CoverRunes` aliasing as a standalone
 cause, structurally inert for covered ASCII.
 
 The Debug panel's Fonts tab (`internal/ui/fontpickdebug.go`) shipped as a diagnostic

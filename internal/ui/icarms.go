@@ -78,8 +78,8 @@ func (a *App) drawArmedOverlay(r sdl.Rect, armed bool) {
 		return
 	}
 	c := a.ctx
-	c.Fill(r, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: armedOverlayAlpha})
-	c.Border(r, uikit.ColAccent)
+	c.Draw.Fill(r, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: armedOverlayAlpha})
+	c.Draw.Border(r, uikit.ColAccent)
 }
 
 // selectOverlayEffectByName is effects_dropdown_find_and_set (courtroom.cpp:5659-5671): point the effects pick at

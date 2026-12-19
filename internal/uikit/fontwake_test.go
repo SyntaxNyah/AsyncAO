@@ -26,16 +26,16 @@ func TestFontRequestsWakeAnIdleScreen(t *testing.T) {
 	}
 	drainWake()
 
-	c := &Ctx{}
-	c.NoteScript("★ Saved")
+	c := NewBareCtx(nil, nil)
+	c.Fonts.NoteScript("★ Saved")
 	if !drainWake() {
 		t.Error("a label asking for the fallback faces did not wake the loop")
 	}
-	c.NoteScript("「Edgeworth」") // the broad request is already raised; this one is the CJK tier
+	c.Fonts.NoteScript("「Edgeworth」") // the broad request is already raised; this one is the CJK tier
 	if !drainWake() {
 		t.Error("a label asking for the CJK faces did not wake the loop")
 	}
-	c.noteUncovered('ⵜ')
+	c.Fonts.noteUncovered('ⵜ')
 	if !drainWake() {
 		t.Error("a rune queued for the census did not wake the loop")
 	}

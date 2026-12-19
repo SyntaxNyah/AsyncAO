@@ -162,9 +162,9 @@ func visitedWhen(now, at time.Time) string {
 
 // cutText shortens text to w pixels in the current face and reports whether it had to.
 func cutText(c *uikit.Ctx, text string, w int32, isBold bool) (string, bool) {
-	face := c.ChromeFace()
+	face := c.Fonts.ChromeFace()
 	width := func(s string) int32 {
-		w, _ := c.FontTextWidth(face, s, isBold)
+		w, _ := c.Text.FontWidth(face, s, isBold)
 		return w
 	}
 	runes := []rune(text)
@@ -196,7 +196,7 @@ func foundSpan(c *uikit.Ctx, text, query string, isBold bool) textSpan {
 	if query == "" || at < 0 || len(lower) != len(text) {
 		return textSpan{}
 	}
-	x0, _ := c.FontTextWidth(c.ChromeFace(), text[:at], isBold)
-	x1, _ := c.FontTextWidth(c.ChromeFace(), text[:at+len(query)], isBold)
+	x0, _ := c.Text.FontWidth(c.Fonts.ChromeFace(), text[:at], isBold)
+	x1, _ := c.Text.FontWidth(c.Fonts.ChromeFace(), text[:at+len(query)], isBold)
 	return textSpan{x0, x1}
 }

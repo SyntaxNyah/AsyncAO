@@ -9,7 +9,7 @@ import (
 )
 
 // TestManualUIScaleCommitOnRelease drives the manual UI-scale slider through a
-// real press → drag → release frame sequence (BeginFrame → events → draw, the
+// real press → drag → release frame sequence (Frame.Begin → events → draw, the
 // main-loop order) and pins the commit-on-release contract: the value PREVIEWS
 // during the drag (no mid-drag rescale — that's the feedback loop the control
 // exists to avoid) and applies to uiScalePct + the prefs exactly once, on the
@@ -21,16 +21,16 @@ func TestManualUIScaleCommitOnRelease(t *testing.T) {
 	a.ctx.Ren = ren
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.UIScaleAutoOn = false })
 	a.uiScalePct = 100
-	a.ctx.SetUIScale(100)
+	a.ctx.Scale.SetUI(100)
 
 	c := a.ctx
 	const rowY = int32(40)
 	// sliderRow's track geometry with formX=0: {X: 130, Y: rowY+5, W: 90, H: 16}.
 	a.formX = 0
 	frame := func(evs ...sdl.Event) {
-		c.BeginFrame(16 * time.Millisecond)
+		c.Frame.Begin(16 * time.Millisecond)
 		for _, ev := range evs {
-			c.HandleEvent(ev)
+			c.Input.HandleEvent(ev)
 		}
 		a.drawManualUIScale(rowY)
 	}

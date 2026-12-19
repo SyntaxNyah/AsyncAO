@@ -17,7 +17,7 @@ func TestRowLabelLimitIsInertWhenUnarmed(t *testing.T) {
 
 	labels := rowLabelSamples()
 	for _, s := range labels {
-		shown, fit := c.fitRowLabel(0, s)
+		shown, fit := c.Text.fitRowLabel(0, s)
 		if shown != s || !fit {
 			t.Fatalf("unarmed fitRowLabel altered a label (fit=%v): %.40q", fit, s)
 		}
@@ -28,7 +28,7 @@ func TestRowLabelLimitIsInertWhenUnarmed(t *testing.T) {
 	// inside frame draws gated at zero allocs.
 	if n := testing.AllocsPerRun(200, func() {
 		for _, s := range labels {
-			_, _ = c.fitRowLabel(0, s)
+			_, _ = c.Text.fitRowLabel(0, s)
 		}
 	}); n != 0 {
 		t.Errorf("unarmed fitRowLabel allocates %.1f/op — it is on every Label draw now, and the frame is gated at zero", n)
@@ -54,21 +54,21 @@ func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 	long := rowLabelSamples()[0]
 	x, y := int32(200), int32(0)
 	right := x + 300
-	if c.TextWidth(long) <= right-x {
+	if c.Text.Width(long) <= right-x {
 		t.Fatalf("fixture: the checkbox label is not long enough to overflow a %d px row", right-x)
 	}
 
 	var sawLabel string
 	var sawY int32
-	c.onRow = func(label string, y int32) { sawLabel, sawY = label, y }
+	c.Widgets.onRow = func(label string, y int32) { sawLabel, sawY = label, y }
 
 	// Rest the pointer on the checkbox so the truncation tooltip (the DRAWN signal
 	// that a row was shortened) is what we read back.
 	pointAt(c, x+1, y)
 
-	prev := c.PushRowLabelLimit(right)
-	c.Checkbox(ID("long-row"), x, y, long, false)
-	c.PopRowLabelLimit(prev)
+	prev := c.Text.PushRowLabelLimit(right)
+	c.Widgets.Checkbox(ID("long-row"), x, y, long, false)
+	c.Text.PopRowLabelLimit(prev)
 
 	if sawLabel != long {
 		t.Errorf("onRow received %q, want the FULL label %q — search would stop matching the sentence a row had to shorten", sawLabel, long)
@@ -76,16 +76,16 @@ func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 	if sawY != y {
 		t.Errorf("onRow y = %d, want %d", sawY, y)
 	}
-	if c.tipText != long {
+	if c.Input.tipText != long {
 		t.Errorf("Checkbox drew the row un-shortened under an armed limit (no truncation tooltip) — the label would run off the card again (F2)")
 	}
 }
 
 // TestLabelAndLabelClippedHonourTheRowLabelLimit is the behavioural replacement for
-// the old "Label/LabelClipped consult fitRowLabel" source scan. Both general label
+// the old "Label/Text.LabelClipped consult fitRowLabel" source scan. Both general label
 // primitives must ellipsise under an armed row-label limit; the observable is the
 // DRAWN width — Label's return value, and the last blit's dst width for the void
-// LabelClipped — never the truncation memo.
+// Text.LabelClipped — never the truncation memo.
 func TestLabelAndLabelClippedHonourTheRowLabelLimit(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
@@ -98,28 +98,28 @@ func TestLabelAndLabelClippedHonourTheRowLabelLimit(t *testing.T) {
 	long := rowLabelSamples()[1]
 	x, y := int32(0), int32(0)
 	right := int32(300)
-	if c.TextWidth(long) <= right-x {
+	if c.Text.Width(long) <= right-x {
 		t.Fatalf("fixture: the label is not long enough to overflow a %d px bound", right-x)
 	}
-	maxW := c.TextWidth(long) + 500 // a clip WIDER than the full label, so unarmed LabelClipped draws it whole
+	maxW := c.Text.Width(long) + 500 // a clip WIDER than the full label, so unarmed Text.LabelClipped draws it whole
 
 	// Label reports the width of what it DREW; under the armed limit that is the
 	// ellipsised text, which fits the card edge.
-	prev := c.PushRowLabelLimit(right)
-	labelW := c.Label(x, y, long, ColText)
-	c.PopRowLabelLimit(prev)
+	prev := c.Text.PushRowLabelLimit(right)
+	labelW := c.Text.Label(x, y, long, ColText)
+	c.Text.PopRowLabelLimit(prev)
 	if x+labelW > right {
 		t.Errorf("Label drew past the armed row-label limit (%d > %d) — a settings help line would run off the card again (F2)", x+labelW, right)
 	}
 
-	// LabelClipped is void, so observe the last blit's dst width: armed it must be
+	// Text.LabelClipped is void, so observe the last blit's dst width: armed it must be
 	// strictly narrower than unarmed, or it is hard-clipping instead of ellipsising.
-	c.LabelClipped(x, y, maxW, long, ColText)
-	unarmedW := c.drawDst.W
-	prev = c.PushRowLabelLimit(right)
-	c.LabelClipped(x, y, maxW, long, ColText)
-	armedW := c.drawDst.W
-	c.PopRowLabelLimit(prev)
+	c.Text.LabelClipped(x, y, maxW, long, ColText)
+	unarmedW := c.Text.drawDst.W
+	prev = c.Text.PushRowLabelLimit(right)
+	c.Text.LabelClipped(x, y, maxW, long, ColText)
+	armedW := c.Text.drawDst.W
+	c.Text.PopRowLabelLimit(prev)
 	if armedW >= unarmedW {
 		t.Errorf("LabelClipped drew the label as wide armed (%d px) as unarmed (%d px) — it did not ellipsise at the card edge (F2)", armedW, unarmedW)
 	}

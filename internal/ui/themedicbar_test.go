@@ -96,16 +96,16 @@ func TestThemedICInputAcceptsAClickWhereTheCramUsedToBe(t *testing.T) {
 	if in.W <= cramLead {
 		t.Skipf("the staged rect is %d px wide, too narrow for the cram lead to be meaningful", in.W)
 	}
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	pointAt(a.ctx, in.X+cramLead/2, in.Y+in.H/2)
 	click(a.ctx)
 	press(a.ctx) // held again at once: this frame's press edge and its click
 
 	a.drawCourtroom(w, h)
 
-	if a.ctx.Focused() != icFieldID {
+	if a.ctx.Focus.ID() != icFieldID {
 		t.Errorf("clicking %d px into the theme's own input rect focused %d, want the IC field — the cram is back",
-			cramLead/2, a.ctx.Focused())
+			cramLead/2, a.ctx.Focus.ID())
 	}
 }
 
@@ -258,8 +258,8 @@ func TestThemedFlipRectIsTightEnoughToTruncate(t *testing.T) {
 	if !ok {
 		t.Fatal("fixture must declare flip")
 	}
-	c := &uikit.Ctx{}
-	if avail := c.CheckboxLabelAvail(r); avail > 40 {
+	c := uikit.NewBareCtx(nil, nil)
+	if avail := c.Widgets.CheckboxLabelAvail(r); avail > 40 {
 		t.Errorf("flip leaves %d px for its label — roomy enough that the fixture no longer exercises truncation", avail)
 	}
 }

@@ -13,22 +13,22 @@ import (
 
 // focusTestApp is a courtroom App with nothing focused.
 func focusTestApp(t testing.TB) *App {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
 	a.screen = ScreenCourtroom
 	return a
 }
 
 // drawnICApp is a courtroom App whose IC field drew on the last painted frame, with nothing focused: the state
 // claimTypingForIC requires before it will take a keystroke. Two frames, because the drawn order is published at the
-// next BeginDraw.
+// next Frame.BeginDraw.
 func drawnICApp(t testing.TB) *App {
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
 	driveFrames(a, 2)
-	if !a.ctx.FieldDrewLastFrame(icFieldID) {
+	if !a.ctx.Fields.DrewLastFrame(icFieldID) {
 		t.Fatal("the fixture's courtroom painted no IC input")
 	}
-	a.ctx.Focus(uikit.NoWidget)
+	a.ctx.Focus.Set(uikit.NoWidget)
 	return a
 }
 
@@ -40,27 +40,27 @@ func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 	defer cleanup()
 
 	// TWO settled frames, because the drawn order is PUBLISHED at the next
-	// BeginDraw: after frame 1 the IC input is in the list this pass built, after
+	// Frame.BeginDraw: after frame 1 the IC input is in the list this pass built, after
 	// frame 2 it is in the list a pre-screen reader sees. That one-frame lag is the
 	// same one the Tab cycle has always run on.
 	driveFrames(a, 2)
-	if !a.ctx.FieldDrewLastFrame(icFieldID) {
+	if !a.ctx.Fields.DrewLastFrame(icFieldID) {
 		t.Fatal("the fixture's courtroom painted no IC input, so nothing below is measuring the claim")
 	}
-	a.ctx.Focus(uikit.NoWidget) // nothing focused, which is the whole precondition
+	a.ctx.Focus.Set(uikit.NoWidget) // nothing focused, which is the whole precondition
 	before := a.draftRef().IC
 
 	driveTypedText(a, "h")
 
-	if a.ctx.Focused() != icFieldID {
+	if a.ctx.Focus.ID() != icFieldID {
 		t.Fatalf("focus = %d after typing with nothing focused, want %d — the claim refused a real "+
-			"frame's keystroke (it reads the list BeginDraw just emptied)", a.ctx.Focused(), icFieldID)
+			"frame's keystroke (it reads the list BeginDraw just emptied)", a.ctx.Focus.ID(), icFieldID)
 	}
 	if want := before + "h"; a.draftRef().IC != want {
 		t.Fatalf("the IC input holds %q, want %q — the FIRST keystroke was swallowed: the claim has to "+
 			"land before the field draws, in the same frame, or this is plain click-to-focus", a.draftRef().IC, want)
 	}
-	if !a.ctx.CaretShown() {
+	if !a.ctx.Focus.CaretShown() {
 		t.Error("the caret must land visible, as the Tab cycle does")
 	}
 }
@@ -73,24 +73,24 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		name   string
 		mangle func(*App)
 	}{
-		{"another field is focused", func(a *App) { a.ctx.Focus(uikit.ID("areasearch")) }},
-		{"no text this frame", func(a *App) { a.ctx.TakeTyped() }},
+		{"another field is focused", func(a *App) { a.ctx.Focus.Set(uikit.ID("areasearch")) }},
+		{"no text this frame", func(a *App) { a.ctx.Input.TakeTyped() }},
 		{"not in the courtroom", func(a *App) { a.screen = ScreenSettings }},
 		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
 		{"an Alt chord (a relocated bind namespace)", func(a *App) { holdMods(a.ctx, sdl.KMOD_ALT) }},
 		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
 		{"the layout editor owns the keyboard", func(a *App) { a.layoutEdit = true }},
 		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},
-		{"the IC field is not on screen", func(a *App) { a.ctx.BeginDraw(); a.ctx.BeginDraw() }},
+		{"the IC field is not on screen", func(a *App) { a.ctx.Frame.BeginDraw(); a.ctx.Frame.BeginDraw() }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := drawnICApp(t)
 			typeText(a.ctx, "h")
 			tc.mangle(a)
-			before := a.ctx.Focused()
+			before := a.ctx.Focus.ID()
 			a.claimTypingForIC()
-			if a.ctx.Focused() != before {
-				t.Errorf("%s: focus moved to %d — that keystroke was not the chat box's", tc.name, a.ctx.Focused())
+			if a.ctx.Focus.ID() != before {
+				t.Errorf("%s: focus moved to %d — that keystroke was not the chat box's", tc.name, a.ctx.Focus.ID())
 			}
 		})
 	}
@@ -100,7 +100,7 @@ func TestTypingClaimRefusesAModalThroughAFrame(t *testing.T) {
 	a := drawnICApp(t)
 	a.showQuitConfirm = true
 	driveTypedText(a, "h")
-	if a.ctx.Focused() == icFieldID {
+	if a.ctx.Focus.ID() == icFieldID {
 		t.Fatal("the IC field took a keystroke while a modal owned the keyboard")
 	}
 }
@@ -108,7 +108,7 @@ func TestTypingClaimRefusesAModalThroughAFrame(t *testing.T) {
 // TestBounceFocusToICQueuesRatherThanAssigns pins half (b) and HOW it is done.
 // AO2 calls focus_ic_input after an emote pick (emotes.cpp:225), a colour pick
 // (courtroom.cpp:6402) and the additive space insert (:6572). Queuing
-// (FocusField) is what survives the same frame's click-away unfocus regardless of
+// (Focus.Request) is what survives the same frame's click-away unfocus regardless of
 // where the calling widget sits in draw order.
 func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	a := focusTestApp(t)
@@ -116,7 +116,7 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	if next := pendingFocus(a.ctx); next != icFieldID {
 		t.Errorf("focus queued onto %d, want %d", next, icFieldID)
 	}
-	if a.ctx.Focused() == icFieldID {
+	if a.ctx.Focus.ID() == icFieldID {
 		t.Error("the bounce must QUEUE focus, not assign it — an assignment loses to the same frame's click-away")
 	}
 	// Shared widgets (the SFX picker also appears in the theme editor's preview)
@@ -203,17 +203,17 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	defer cleanup()
 	b.macroBind = macroBindIdle
 	b.draftRef().IC = "hello world"
-	b.ctx.Focus(icFieldID)
+	b.ctx.Focus.Set(icFieldID)
 	driveFrame(b) // the caret lands at the end
-	b.ctx.BeginFrame(frameHarnessDt)
+	b.ctx.Frame.Begin(frameHarnessDt)
 	keyDown(b.ctx, sdl.K_LEFT, sdl.KMOD_CTRL|sdl.KMOD_SHIFT) // select the word before the caret
 	b.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
 	const worldLo, worldHi = 6, 11
-	if lo, hi, ok := b.ctx.SelectionFor(icFieldID, b.draftRef().IC); !ok || lo != worldLo || hi != worldHi {
+	if lo, hi, ok := b.ctx.Fields.SelectionFor(icFieldID, b.draftRef().IC); !ok || lo != worldLo || hi != worldHi {
 		t.Fatalf("selection = [%d,%d) ok=%v, want \"world\" [%d,%d)", lo, hi, ok, worldLo, worldHi)
 	}
 	b.captureICColorSel()
-	b.ctx.Focus(uikit.NoWidget) // the dropdown's open-click unfocuses the field
+	b.ctx.Focus.Set(uikit.NoWidget) // the dropdown's open-click unfocuses the field
 	b.applyICColorPick(1)
 	if b.draftRef().IC != "hello `world`" {
 		t.Fatalf("the wrap did not land (%q) — nothing below is measuring the bounce", b.draftRef().IC)
@@ -273,7 +273,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		{"a capture owns the key", true, false, true, sdl.K_m, 0},
 		{"no key this frame", true, false, false, 0, 0},
 	} {
-		a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
+		a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
 		var mod uint16
 		if tc.alt {
 			mod |= sdl.KMOD_ALT
@@ -291,9 +291,9 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 	}
 	// Focus is deliberately NOT a fence any more: an Alt chord is never text, so a
 	// bind must still fire while the user is in the chat box.
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil), macroBind: -1})
 	keyDown(a.ctx, sdl.K_m, sdl.KMOD_ALT)
-	a.ctx.Focus(icFieldID)
+	a.ctx.Focus.Set(icFieldID)
 	if a.bareBindKey() != sdl.K_m {
 		t.Error("an Alt chord must fire even with the IC box focused — it can never be mistaken for typing")
 	}

@@ -184,7 +184,7 @@ func TestApplyThemePaletteReadabilityFloor(t *testing.T) {
 // their entry index (color source), and the cache returns the same backing
 // until log/width/query move.
 func TestICWrapped(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.logPct = uikit.DefaultScalePct // share the (nil) chrome font: 8 px/char path
 	a.logs().AppendIC(tab.ICLine{Text: strings.Repeat("word ", 40), Color: 2})
 	a.logs().AppendIC(tab.ICLine{Text: "short", Color: 0})
@@ -216,7 +216,7 @@ func TestICWrapped(t *testing.T) {
 // first wrapped row of an entry carries its stamp; toggling rewraps (the stamp
 // is part of the memo key). The stamp is formatted once on append, never here.
 func TestICWrappedTimestamps(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: uikit.NewBareCtx(nil, nil)})
 	a.logPct = uikit.DefaultScalePct
 	a.logs().AppendIC(tab.ICLine{Text: "Phoenix: hold it", Color: 2, Stamp: "14:32"})
 

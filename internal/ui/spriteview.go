@@ -145,11 +145,11 @@ func (v *spriteView) draw(c *uikit.Ctx, env spriteEnv, page *render.TexturePage,
 	}
 	switch {
 	case style.flip:
-		c.DrawTextureMirrored(tex, style.src, dst)
+		c.Draw.TextureMirrored(tex, style.src, dst)
 	case style.src != nil:
-		c.DrawTexturePart(tex, *style.src, dst)
+		c.Draw.TexturePart(tex, *style.src, dst)
 	default:
-		c.DrawTexture(tex, dst)
+		c.Draw.Texture(tex, dst)
 	}
 	if alpha != 255 {
 		_ = tex.SetAlphaMod(255)

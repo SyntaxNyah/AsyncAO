@@ -64,8 +64,8 @@ func (a *App) publishFloatLayer(id floatID, kind uikit.Layer, w, h int32) {
 	if !a.floatOpen(id) {
 		return
 	}
-	a.ctx.PushLayer(kind, id.widgetID(), a.floatRect(id, w, h))
-	a.ctx.PopLayer()
+	a.ctx.Layers.Push(kind, id.widgetID(), a.floatRect(id, w, h))
+	a.ctx.Layers.Pop()
 }
 
 // panelShown reports whether the user has a panel open, here or in its own window.
@@ -300,9 +300,9 @@ func (a *App) floatHit(id floatID, w, h int32) bool {
 		kind = uikit.LayerModal
 	}
 	c := a.ctx
-	c.PushLayer(kind, id.widgetID(), r)
-	hit := c.Hovering(r)
-	c.PopLayer()
+	c.Layers.Push(kind, id.widgetID(), r)
+	hit := c.Input.Hovering(r)
+	c.Layers.Pop()
 	return hit
 }
 
@@ -336,15 +336,15 @@ func (a *App) findMouseOwner(w, h int32) {
 	c := a.ctx
 	a.updateFloatOrder()
 	wasHeld := a.mouseHeld
-	a.mouseHeld = c.MouseDown()
+	a.mouseHeld = c.Input.MouseDown()
 	if moving := a.movingFloat(); moving.layer != floatNone {
 		a.mouseOwner = moving
-	} else if !c.MouseDown() || !wasHeld {
+	} else if !c.Input.MouseDown() || !wasHeld {
 		a.mouseOwner = a.floatAtCursor(w, h)
 	}
 	// A quick click can arrive pressed and released within one frame.
-	newPress := c.Pressed() && !wasHeld
-	if newPress && c.HasCapture(uikit.NoWidget) && !a.aboveFloats() {
+	newPress := c.Input.Pressed() && !wasHeld
+	if newPress && c.Input.HasCapture(uikit.NoWidget) && !a.aboveFloats() {
 		a.raiseFloat(a.mouseOwner)
 	}
 }
@@ -352,17 +352,17 @@ func (a *App) findMouseOwner(w, h int32) {
 // aboveFloats reports whether a menu, modal or open dropdown suppresses raising a window.
 func (a *App) aboveFloats() bool {
 	c := a.ctx
-	return c.OpenDropdown() != uikit.NoWidget || c.ModalOrPopoverUnderPointer()
+	return c.Dropdowns.Open() != uikit.NoWidget || c.Layers.ModalOrPopoverUnderPointer()
 }
 
 // floatHover uses an uncaptured layer hit for drawFloat windows.
 func (a *App) floatHover(r sdl.Rect) bool {
-	return a.ctx.HasCapture(uikit.NoWidget) && a.ctx.Hovering(r)
+	return a.ctx.Input.HasCapture(uikit.NoWidget) && a.ctx.Input.Hovering(r)
 }
 
 // floatDragHover keeps a continuous float drag active after its initial press capture settles.
 func (a *App) floatDragHover(r sdl.Rect) bool {
-	return a.ctx.Hovering(r) && (!a.ctx.Pressed() || a.ctx.HasCapture(uikit.NoWidget))
+	return a.ctx.Input.Hovering(r) && (!a.ctx.Input.Pressed() || a.ctx.Input.HasCapture(uikit.NoWidget))
 }
 
 // closeFloat answers Escape for a closable floating panel and closes it.
@@ -371,7 +371,7 @@ func (a *App) closeFloat(id floatID) bool {
 	switch layer {
 	case floatExtras, floatStyle, floatPair, floatModDash, floatDebug, floatFxPicker, floatColorWheel,
 		floatCM, floatEvidence, floatTimer, floatLogin, floatPairPopup, floatModcall, floatMessages, floatBan:
-		if !a.ctx.EscFor(id.widgetID()) {
+		if !a.ctx.Layers.EscFor(id.widgetID()) {
 			return false
 		}
 	default:

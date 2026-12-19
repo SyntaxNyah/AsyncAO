@@ -286,7 +286,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		return err
 	}
 	defer uiCtx.Destroy()
-	uiCtx.SetWindow(window)  // modcall/case-alert taskbar flashing
+	uiCtx.Window.Set(window) // modcall/case-alert taskbar flashing
 	ui.SetWindowIcon(window) // window / taskbar icon = the Mayo mascot (mascot.go)
 
 	// Enabled is checked in updatePresence, so dialing here is safe; it idles without Discord.
@@ -333,7 +333,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	}
 	pump := render.NewPump(store, results, cached, folders, app.IsLiveBase)
 	app.SetPump(pump)
-	uiCtx.SetDeviceScaleFactor(retinaScale) // macOS Retina: device pixel scale for text raster only (no-op off macOS)
+	uiCtx.Scale.SetDeviceFactor(retinaScale) // macOS Retina: device pixel scale for text raster only (no-op off macOS)
 
 	// Auto UI scale combines display DPI and window size, floored at 100% so a bad reading never shrinks the UI.
 	// sdl.GetDisplayDPI reports a flat 96 under per-monitor-v2 awareness, hence the per-monitor query.
@@ -413,9 +413,9 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		now := time.Now()
 		dt := nextDelta(now)
 
-		// BeginFrame resets the input snapshot HandleEvent fills, so it must run first.
+		// Frame.Begin resets the input snapshot Input.HandleEvent fills, so it must run first.
 		app.BeginToolFrames(dt)
-		uiCtx.BeginFrame(dt)
+		uiCtx.Frame.Begin(dt)
 		sawEvent := false
 		sawInput := false // any non-motion event (click, key, wheel, window)
 		handleEv := func(ev sdl.Event) {
@@ -429,7 +429,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 			if id, ok := eventWindowID(ev); ok && app.HandleToolEvent(ev, id) {
 				return
 			}
-			uiCtx.HandleEvent(ev)
+			uiCtx.Input.HandleEvent(ev)
 			switch e := ev.(type) {
 			case *sdl.RenderEvent:
 				if e.Type == sdl.RENDER_DEVICE_RESET || e.Type == sdl.RENDER_DEVICE_LOST {

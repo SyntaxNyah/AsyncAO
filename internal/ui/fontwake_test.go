@@ -67,17 +67,17 @@ func TestPendingFontWorkGetsAFrame(t *testing.T) {
 		t.Fatal("precondition: a static lobby must skip")
 	}
 
-	a.ctx.NoteScript("★ Saved")
+	a.ctx.Fonts.NoteScript("★ Saved")
 	if !asksForFonts() {
 		t.Error("a label's font request did not get a frame to start the load")
 	}
-	if !a.ctx.TakeWantsFallback() {
+	if !a.ctx.Fonts.TakeWantsFallback() {
 		t.Fatal("the label did not raise a font request")
 	}
 	if asksForFonts() {
 		t.Error("with the request taken, the static lobby must skip again")
 	}
-	a.ctx.NoteScript("★ Saved")
+	a.ctx.Fonts.NoteScript("★ Saved")
 	if asksForFonts() {
 		t.Error("the request was raised a second time — on a machine without the faces the loop would never rest")
 	}

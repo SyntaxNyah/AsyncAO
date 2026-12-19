@@ -21,7 +21,7 @@ func (a *App) addPlayerChipW() int32 {
 	if !a.canAddPlayer() {
 		return 0
 	}
-	return a.ctx.TextWidth(addPlayerChipText) + tabChipTextPadX/2 + tabChipGapX
+	return a.ctx.Text.Width(addPlayerChipText) + tabChipTextPadX/2 + tabChipGapX
 }
 
 // addPlayerChipRect places the button after the "+" chip, with W 0 while it doesn't show.

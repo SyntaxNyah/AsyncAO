@@ -136,7 +136,7 @@ type aboutFlatLine struct {
 // buildAboutFlat reflows every prose block to colW; cached by width in drawAbout so it runs only on resize.
 func (a *App) buildAboutFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 	out := make([]aboutFlatLine, 0, len(aboutBlocks)*3)
-	bulletIndent := c.TextWidth("•  ")
+	bulletIndent := c.Text.Width("•  ")
 	for bi, b := range aboutBlocks {
 		col := uikit.ColText
 		switch b.kind {
@@ -149,7 +149,7 @@ func (a *App) buildAboutFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 		}
 		switch b.kind {
 		case abBullet:
-			lines := c.WrapText(b.text, colW-bulletIndent, 0)
+			lines := c.Text.Wrap(b.text, colW-bulletIndent, 0)
 			for i, ln := range lines {
 				fl := aboutFlatLine{text: ln, col: col, indent: bulletIndent}
 				if i == 0 {
@@ -160,7 +160,7 @@ func (a *App) buildAboutFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 				out = append(out, fl)
 			}
 		default:
-			lines := c.WrapText(b.text, colW, 0)
+			lines := c.Text.Wrap(b.text, colW, 0)
 			for i, ln := range lines {
 				fl := aboutFlatLine{text: ln, col: col}
 				if i == 0 {
@@ -179,18 +179,18 @@ func (a *App) buildAboutFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 
 func (a *App) drawAbout(w, h int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
+	c.Draw.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 
 	// Header band: content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "About AsyncAO", uikit.ColText)
-	if c.Button(uikit.ID("App.drawAbout/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	c.Text.Heading(pad, hdrY, "About AsyncAO", uikit.ColText)
+	if c.Widgets.Button(uikit.ID("App.drawAbout/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.mayoRoamers = a.mayoRoamers[:0] // #234: leave the loose Mayos behind
 		a.screen = a.prevScreen
 		return
 	}
 	top := hdrY + 48
-	c.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
+	c.Draw.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 	viewH := h - top - pad
 
 	// Centered reading column.
@@ -207,7 +207,7 @@ func (a *App) drawAbout(w, h int32) {
 		a.aboutFlatW = colW
 	}
 
-	lineH := int32(c.Font().Height()) + 4
+	lineH := int32(c.Fonts.Base().Height()) + 4
 	mayoTex, mayoLogW, mayoLogH := a.mayoTexture()
 	hasMayo := mayoTex != nil && mayoLogW > 0 && mayoLogH > 0
 	mayoBlock := int32(0)
@@ -233,14 +233,14 @@ func (a *App) drawAbout(w, h int32) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	a.aboutScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
+	a.aboutScroll -= c.Input.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
 	a.aboutScroll = value.Clamp(a.aboutScroll, 0, maxScroll)
 
-	// PushClip, not a raw SetClipRect, so Hovering() honours the clip: a link or the portrait scrolled behind the
+	// Draw.PushClip, not a raw SetClipRect, so Input.Hovering() honours the clip: a link or the portrait scrolled behind the
 	// header must not hit-test in its hidden half (raw clips are draw-only).
 	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}
-	clipPrev := c.PushClip(clip)
-	defer c.PopClip(clipPrev)
+	clipPrev := c.Draw.PushClip(clip)
+	defer c.Draw.PopClip(clipPrev)
 
 	y := top - a.aboutScroll
 	for _, fl := range a.aboutFlat {
@@ -251,7 +251,7 @@ func (a *App) drawAbout(w, h int32) {
 			y += mayoBlock
 		}
 		if y+lineH > top && y < top+viewH { // skip lines scrolled out of view
-			c.Label(x0+fl.indent, y, fl.text, fl.col)
+			c.Text.Label(x0+fl.indent, y, fl.text, fl.col)
 		}
 		y += lineH
 	}
@@ -264,21 +264,21 @@ func (a *App) drawAbout(w, h int32) {
 		// Only draw and hit-test a card while any of it is on screen.
 		if y+ch > top && y < top+viewH {
 			card := sdl.Rect{X: x0, Y: y, W: colW, H: ch}
-			c.Fill(card, uikit.CardColor())
-			c.Border(card, uikit.ColPanelHi)
+			c.Draw.Fill(card, uikit.CardColor())
+			c.Draw.Border(card, uikit.ColPanelHi)
 			ry := y + aboutCardPad
 			if g.title != "" {
-				c.Label(x0+aboutCardPad, ry, g.title, uikit.ColAccent)
+				c.Text.Label(x0+aboutCardPad, ry, g.title, uikit.ColAccent)
 				ry += lineH + aboutTitleGap
 			}
 			for ii, it := range g.items {
-				bw := c.TextWidth(it.label) + 24
+				bw := c.Text.Width(it.label) + 24
 				if bw > colW-2*aboutCardPad {
 					bw = colW - 2*aboutCardPad
 				}
-				// No per-button guard: PushClip gates the hit-test through Hovering(); the card cull only skips
+				// No per-button guard: Draw.PushClip gates the hit-test through Input.Hovering(); the card cull only skips
 				// drawing.
-				if c.Button(uikit.ID("App.drawAbout/link").At(gi).At(ii), sdl.Rect{X: x0 + aboutCardPad, Y: ry, W: bw, H: btnH}, it.label) {
+				if c.Widgets.Button(uikit.ID("App.drawAbout/link").At(gi).At(ii), sdl.Rect{X: x0 + aboutCardPad, Y: ry, W: bw, H: btnH}, it.label) {
 					a.openBrowser(it.url)
 				}
 				ry += btnH + aboutLinkGap
@@ -314,16 +314,16 @@ func (a *App) drawMayoPortrait(c *uikit.Ctx, tex *sdl.Texture, dst sdl.Rect) {
 			a.NoteAnimating() // the wiggle decays on the wall clock: keep frames coming so it plays out at idle=0
 		}
 	}
-	c.DrawTextureRotated(tex, dst, angle)
+	c.Draw.TextureRotated(tex, dst, angle)
 
-	// No on-screen guard: the enclosing PushClip makes the press hit-test ignore the scrolled-out half.
-	press := c.Pressable(uikit.ID("App.drawMayoPortrait/portrait"), dst, uikit.PressOpts{})
+	// No on-screen guard: the enclosing Draw.PushClip makes the press hit-test ignore the scrolled-out half.
+	press := c.Input.Pressable(uikit.ID("App.drawMayoPortrait/portrait"), dst, uikit.PressOpts{})
 	if press.Hover {
 		tip := "Pet Mayo!"
 		if a.mayoPets > 0 {
 			tip = fmt.Sprintf("Pet Mayo!  (petted %d)", a.mayoPets)
 		}
-		c.Tooltip(dst, tip)
+		c.Tips.Tooltip(dst, tip)
 		if press.Clicked {
 			a.mayoPets++
 			a.mayoPetAt = a.now()
@@ -336,11 +336,11 @@ func (a *App) drawMayoPortrait(c *uikit.Ctx, tex *sdl.Texture, dst sdl.Rect) {
 			a.NoteAnimating()                             // the caption drifts + fades on the wall clock: keep frames coming at idle=0
 			frac := float64(el) / float64(mayoCaptionDur) // 0 → 1
 			msg := mayoPetFlavor(a.mayoPets)
-			cx := dst.X + (dst.W-c.TextWidth(msg))/2
+			cx := dst.X + (dst.W-c.Text.Width(msg))/2
 			cy := dst.Y + 4 - int32(float64(mayoCaptionRise)*frac)
 			col := uikit.ColAccent
 			col.A = uint8(255 * (1 - frac)) // fade out (if the kit honours text alpha)
-			c.Label(cx, cy, msg, col)
+			c.Text.Label(cx, cy, msg, col)
 		}
 	}
 }
@@ -468,7 +468,7 @@ func (a *App) updateAndDrawRoamers(c *uikit.Ctx, tex *sdl.Texture, box sdl.Rect)
 			r.y, r.vy = float64(box.Y+box.H)-sz, -math.Abs(r.vy)
 		}
 		dst := sdl.Rect{X: int32(r.x), Y: int32(r.y), W: r.size, H: r.size}
-		c.DrawTextureRotated(tex, dst, r.angle)
+		c.Draw.TextureRotated(tex, dst, r.angle)
 	}
 }
 

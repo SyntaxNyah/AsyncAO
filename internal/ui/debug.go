@@ -26,16 +26,16 @@ func (a *App) drawDebugOverlay(w, h int32) {
 	// Header and lines anchor bottom-left; 55% width leaves the right column readable.
 	panelH := int32(len(lines)+3)*lineH + 2*panelPad // 3 header lines (health + diag + cold-load)
 	panel := sdl.Rect{X: 0, Y: h - panelH, W: w * 55 / 100, H: panelH}
-	c.Fill(panel, sdl.Color{R: 0, G: 0, B: 0, A: 200})
+	c.Draw.Fill(panel, sdl.Color{R: 0, G: 0, B: 0, A: 200})
 	y := panel.Y + panelPad
-	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugHealthLine(), uikit.ColAccent)
+	c.Text.LabelClipped(panel.X+6, y, panel.W-12, a.debugHealthLine(), uikit.ColAccent)
 	y += lineH
-	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugDiagLine(), uikit.ColAccent)
+	c.Text.LabelClipped(panel.X+6, y, panel.W-12, a.debugDiagLine(), uikit.ColAccent)
 	y += lineH
-	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugColdLoadLine(), uikit.ColAccent)
+	c.Text.LabelClipped(panel.X+6, y, panel.W-12, a.debugColdLoadLine(), uikit.ColAccent)
 	y += lineH
 	for _, e := range lines {
-		c.LabelClipped(panel.X+6, y, panel.W-12, e.text, uikit.ColTextDim)
+		c.Text.LabelClipped(panel.X+6, y, panel.W-12, e.text, uikit.ColTextDim)
 		y += lineH
 	}
 }

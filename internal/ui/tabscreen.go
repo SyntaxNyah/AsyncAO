@@ -489,7 +489,7 @@ func (a *App) dropTabScreen(t *courtTab) {
 		return
 	}
 	if a.ctx != nil {
-		a.ctx.ClearFieldHistoryScope(fmt.Sprintf("tab:%d", t.ref.ID))
+		a.ctx.Fields.ClearHistoryScope(fmt.Sprintf("tab:%d", t.ref.ID))
 	}
 	delete(a.screens, t.ref.ID)
 }

@@ -86,10 +86,10 @@ func (a *App) openTool(kind int) {
 		log.Printf("%s: no text input: %v", k.title, err)
 	}
 	SetWindowIcon(win)
-	host.LinkWindowOwner(win, a.ctx.Window())
-	ctx.SetWindow(win)
-	ctx.SetWindowID(id)
-	ctx.FocusField(k.focus)
+	host.LinkWindowOwner(win, a.ctx.Window.Handle())
+	ctx.Window.Set(win)
+	ctx.Window.SetID(id)
+	ctx.Focus.Request(k.focus)
 	t.win, t.ren, t.ctx, t.id = win, ren, ctx, id
 	t.awakeUntil = time.Now().Add(toolAwakeTime)
 }
@@ -128,7 +128,7 @@ func (a *App) otherWindow(i int) *toolWindow {
 
 // BeginToolFrames starts a pass: it opens and closes windows and resets the input of those that are open.
 func (a *App) BeginToolFrames(dt time.Duration) {
-	a.ctx.SetWindowID(0)
+	a.ctx.Window.SetID(0)
 	for i := range a.tools {
 		t := &a.tools[i]
 		switch {
@@ -141,11 +141,11 @@ func (a *App) BeginToolFrames(dt time.Duration) {
 	a.updatePopups()
 	for i := range otherWindowCount {
 		if t := a.otherWindow(i); t.win != nil {
-			t.ctx.BeginFrame(dt)
-			a.ctx.SetWindowID(a.mainWindowID())
+			t.ctx.Frame.Begin(dt)
+			a.ctx.Window.SetID(a.mainWindowID())
 		}
 	}
-	a.letClicksThrough(a.ctx.WindowID() != 0 && (a.ToolWindowFocused() || a.ctx.Window().GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0))
+	a.letClicksThrough(a.ctx.Window.ID() != 0 && (a.ToolWindowFocused() || a.ctx.Window.Handle().GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0))
 }
 
 // letClicksThrough decides whether the click that moves the keyboard to another window counts. Between our own windows
@@ -163,10 +163,10 @@ func (a *App) letClicksThrough(on bool) {
 }
 
 func (a *App) mainWindowID() uint32 {
-	if a.ctx.Window() == nil {
+	if a.ctx.Window.Handle() == nil {
 		return 0
 	}
-	id, _ := a.ctx.Window().GetID()
+	id, _ := a.ctx.Window.Handle().GetID()
 	return id
 }
 
@@ -183,7 +183,7 @@ func (a *App) HandleToolEvent(ev sdl.Event, windowID uint32) bool {
 				a.closePopup(i - toolCount)
 			}
 		}
-		t.ctx.HandleEvent(ev)
+		t.ctx.Input.HandleEvent(ev)
 		t.sawEvent = true
 		return true
 	}
@@ -255,21 +255,21 @@ func (a *App) drawTool(t *toolWindow, k *toolKind) {
 	a.prepareWindowCtx(t)
 	w, h := t.win.GetSize()
 	scale := float32(a.UIScale()) / uikit.DefaultScalePct
-	_ = t.ren.SetScale(scale*a.ctx.DeviceScale(), scale*a.ctx.DeviceScale())
+	_ = t.ren.SetScale(scale*a.ctx.Scale.Device(), scale*a.ctx.Scale.Device())
 	_ = t.ren.SetDrawColor(0, 0, 0, 255)
 	_ = t.ren.Clear()
 	// What does not fit in a small window is cut off rather than squeezed into itself.
 	a.paintTool(t.ctx, k, max(int32(float32(w)/scale), k.minW), max(int32(float32(h)/scale), k.minH))
 	_ = t.ren.Present()
-	a.ctx.TakeFontRequests(t.ctx)
+	a.ctx.Fonts.TakeRequests(t.ctx)
 }
 
 // prepareWindowCtx gives the Ctx of a window the fonts and the settings of the main one.
 func (a *App) prepareWindowCtx(t *toolWindow) {
-	t.ctx.ShareFontsFrom(a.ctx)
-	t.ctx.SetUIScale(a.UIScale())
-	t.ctx.SetDeviceScaleFactor(a.ctx.DeviceScale())
-	t.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
+	t.ctx.Fonts.ShareFrom(a.ctx)
+	t.ctx.Scale.SetUI(a.UIScale())
+	t.ctx.Scale.SetDeviceFactor(a.ctx.Scale.Device())
+	t.ctx.Fields.SetWordDelete(a.d.Prefs.Load().WordDelete)
 }
 
 // paintTool draws the content of a window through its Ctx.
@@ -277,8 +277,8 @@ func (a *App) paintTool(ctx *uikit.Ctx, k *toolKind, w, h int32) {
 	main := a.ctx
 	a.ctx = ctx
 	defer func() { a.ctx = main }()
-	ctx.BeginDraw()
+	ctx.Frame.BeginDraw()
 	k.draw(a, w, h)
-	ctx.FinishFrame()
-	ctx.DrawTooltip(w, h)
+	ctx.Frame.Finish()
+	ctx.Tips.DrawTooltip(w, h)
 }
