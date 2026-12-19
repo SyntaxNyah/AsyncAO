@@ -206,13 +206,13 @@ func (a *App) openPopupWindow(p *popupWindow, k *popupKind) {
 		}
 	}
 	SetWindowIcon(win)
-	if a.ctx.win != nil {
-		if err := win.SetParent(a.ctx.win); err != nil {
+	if a.ctx.Window() != nil {
+		if err := win.SetParent(a.ctx.Window()); err != nil {
 			log.Printf("%s: does not stay above the main window: %v", k.title, err)
 		}
 	}
 	p.ctx.SetWindow(win)
-	p.ctx.winID, p.ctx.cursorShown = p.id, noCursor
+	p.ctx.SetWindowID(p.id)
 	p.systemDrags = sdl.GetCurrentVideoDriver() == "wayland"
 	p.canvasW, p.canvasH = a.popupRoom()
 	a.placePopup(p, k)
@@ -246,11 +246,11 @@ func (a *App) placePopup(p *popupWindow, k *popupKind) {
 	k.swap(a, &now)
 	p.geometry = floatWin{w: now.w, h: now.h}
 	k.swap(a, &now)
-	if inside.W <= 0 || a.ctx.win == nil {
+	if inside.W <= 0 || a.ctx.Window() == nil {
 		return
 	}
 	pct := int32(a.UIScale())
-	x, y := a.ctx.win.GetPosition()
+	x, y := a.ctx.Window().GetPosition()
 	p.firstPlace, p.hasPlace = sdl.Point{X: x + inside.X*pct/DefaultScalePct, Y: y + inside.Y*pct/DefaultScalePct}, true
 }
 
@@ -398,7 +398,7 @@ func (a *App) paintPopup(i int) {
 
 // showPopup copies what the popup covers on the canvas into its window and gives the window that size.
 func (a *App) showPopup(p *popupWindow, scale float32) error {
-	p.ctx.originX, p.ctx.originY = p.frame.X, p.frame.Y
+	p.ctx.SetOrigin(p.frame.X, p.frame.Y)
 	from := sdl.Rect{X: int32(float32(p.frame.X) * scale), Y: int32(float32(p.frame.Y) * scale),
 		W: max(int32(float32(p.frame.W)*scale), 1), H: max(int32(float32(p.frame.H)*scale), 1)}
 	pitch := int(from.W) * popupPixelBytes
@@ -457,11 +457,11 @@ func (a *App) showPopup(p *popupWindow, scale float32) error {
 func (a *App) putPopup(p *popupWindow, w, h int32) {
 	x, y := p.firstPlace.X, p.firstPlace.Y
 	if !p.hasPlace {
-		if a.ctx.win == nil {
+		if a.ctx.Window() == nil {
 			return
 		}
-		x, y = a.ctx.win.GetPosition()
-		mainW, mainH := a.ctx.win.GetSize()
+		x, y = a.ctx.Window().GetPosition()
+		mainW, mainH := a.ctx.Window().GetSize()
 		x, y = x+mainW-w-2*pad, y+(mainH-h)/2
 	}
 	p.win.SetPosition(keepOnDisplays(x, y, w, h))
@@ -508,7 +508,8 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 		*pressed = false
 		p.isMoving = true
 		pct := int32(a.UIScale())
-		p.grabX, p.grabY = (c.downX-c.originX)*pct/DefaultScalePct, (c.downY-c.originY)*pct/DefaultScalePct
+		px, py := c.PressInWindow()
+		p.grabX, p.grabY = px*pct/DefaultScalePct, py*pct/DefaultScalePct
 	}
 	if !p.isMoving {
 		return

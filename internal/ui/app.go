@@ -1275,7 +1275,7 @@ func (a *App) SetDisplayDPIScale(pct int) {
 // display change. It prefers host.WindowDPI because sdl.GetDisplayDPI reports a flat 96 under per-monitor-v2 awareness.
 // Runtime-only and auto path only: a saved manual scale still wins.
 func (a *App) SeedDisplayDPIScale() {
-	win := a.ctx.win
+	win := a.ctx.Window()
 	if win == nil {
 		return
 	}
@@ -1302,7 +1302,7 @@ func (a *App) SeedDisplayDPIScale() {
 // NoteDisplayChanged re-seeds the auto scale once the window has moved to a different monitor.
 // WINDOWEVENT_MOVED fires per drag, so a same-monitor move must cost no syscall or font rebuild. Render thread.
 func (a *App) NoteDisplayChanged() {
-	win := a.ctx.win
+	win := a.ctx.Window()
 	if win == nil {
 		return
 	}

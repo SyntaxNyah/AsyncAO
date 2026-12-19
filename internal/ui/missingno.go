@@ -194,7 +194,7 @@ func (a *App) browseForErrorSprite() {
 		location = filepath.Dir(current)
 	}
 	a.d.Desktop.PickFiles(sdl.DialogOptions{
-		Window:   a.ctx.win,
+		Window:   a.ctx.Window(),
 		Title:    "Pick a missing-sprite image",
 		Location: location,
 		Filters:  errorSpriteFilters,

@@ -298,7 +298,7 @@ func (a *App) browseForFolder() bool {
 	}
 	settings.browseBusy = true
 	a.d.Desktop.PickFolders(sdl.DialogOptions{
-		Window:   a.ctx.win,
+		Window:   a.ctx.Window(),
 		Title:    "Pick the folder that CONTAINS themes/<name>",
 		Location: settings.themeDir,
 	}, func(paths []string, err error) {

@@ -28,6 +28,9 @@ type taLine struct {
 	hard  bool
 }
 
+// textAreaBarID prefixes a text area's id to name its scrollbar.
+const textAreaBarID = "ta"
+
 // TextArea edits a multiline string in place (id keys focus). Enter inserts a newline instead of submitting;
 // Up/Down move between visual lines; long lines soft-wrap and the box scrolls vertically. Returns the new value.
 func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) string {
@@ -50,6 +53,16 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 		}
 	}
 	focused := c.focusID == id
+	// The kit keeps one scroll offset, for the area the focus, the wheel or its scrollbar last touched; others draw from
+	// the top.
+	wheel := c.WheelIn(r)
+	if (focused || wheel != 0 || c.dragID == textAreaBarID+id) && c.taScrollField != id {
+		c.taScrollField, c.taScroll = id, 0
+	}
+	scroll := int32(0)
+	if c.taScrollField == id {
+		scroll = c.taScroll
+	}
 
 	if !c.bareBox {
 		c.Fill(r, ColPanel)
@@ -102,7 +115,7 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	// the
 	// current caret (as textField does).
 	if (press && hover && c.dragID == "") || (c.dragID == id && c.mouseDown) {
-		ly := int((c.mouseY - (r.Y + padY) + c.taScroll) / lineH)
+		ly := int((c.mouseY - (r.Y + padY) + scroll) / lineH)
 		idx := c.taIndexAt(lines, ly, c.mouseX-(r.X+padX))
 		if press && hover && c.dragID == "" {
 			if c.shiftHeld {
@@ -202,26 +215,26 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	lines = c.layoutTextArea(value, innerW)
 
 	// Wheel scroll and keep the caret line visible, then clamp.
-	c.taScroll -= c.WheelIn(r) * scrollStepPx
+	scroll -= wheel * scrollStepPx
 	contentH := int32(len(lines)) * lineH
 	if focused {
 		cl := c.taCaretLine(lines, c.taCaret)
-		top := int32(cl)*lineH - c.taScroll
+		top := int32(cl)*lineH - scroll
 		if top < 0 {
-			c.taScroll += top
+			scroll += top
 		}
 		if top+lineH > innerH {
-			c.taScroll += (top + lineH) - innerH
+			scroll += (top + lineH) - innerH
 		}
 	}
 	if contentH < innerH {
-		c.taScroll = 0
+		scroll = 0
 	}
-	if max := contentH - innerH; c.taScroll > max {
-		c.taScroll = max
+	if max := contentH - innerH; scroll > max {
+		scroll = max
 	}
-	if c.taScroll < 0 {
-		c.taScroll = 0
+	if scroll < 0 {
+		scroll = 0
 	}
 
 	// Draw: selection highlight under the text, then text, then the caret.
@@ -233,7 +246,7 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	if value == "" && !focused {
 		c.Label(r.X+padX, r.Y+padY, placeholder, ColTextDim)
 	} else {
-		y := r.Y + padY - c.taScroll
+		y := r.Y + padY - scroll
 		for i := range lines {
 			ln := &lines[i]
 			dy := y + int32(i)*lineH
@@ -263,13 +276,16 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 		n := utf8.RuneCountInString(lines[cl].text)
 		col := hvalue.Clamp(c.taCaret-lines[cl].start, 0, n)
 		cx := r.X + padX + c.TextWidth(string([]rune(lines[cl].text)[:col]))
-		c.Fill(sdl.Rect{X: cx, Y: r.Y + padY + int32(cl)*lineH - c.taScroll, W: 2, H: lineH}, ColText)
+		c.Fill(sdl.Rect{X: cx, Y: r.Y + padY + int32(cl)*lineH - scroll, W: 2, H: lineH}, ColText)
 	}
 	c.popClip(clipPrev, clipHad)
 
 	// Draggable scrollbar on the right.
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	c.taScroll = c.VScrollbar("ta"+id, track, c.taScroll, contentH, innerH)
+	scroll = c.VScrollbar(textAreaBarID+id, track, scroll, contentH, innerH)
+	if c.taScrollField == id || c.dragID == textAreaBarID+id {
+		c.taScrollField, c.taScroll = id, scroll
+	}
 
 	return value
 }

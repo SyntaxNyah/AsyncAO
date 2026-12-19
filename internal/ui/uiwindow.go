@@ -31,7 +31,26 @@ func NewCtx(ren *sdl.Renderer) (*Ctx, error) {
 }
 
 // SetWindow attaches the SDL window for attention requests (FlashWindow).
-func (c *Ctx) SetWindow(win *sdl.Window) { c.win = win }
+func (c *Ctx) SetWindow(win *sdl.Window) {
+	c.win = win
+	c.cursorShown = noCursor // a new window shows the system's cursor, whatever c last set
+}
+
+// Window is the window c draws into; nil before SetWindow.
+func (c *Ctx) Window() *sdl.Window { return c.win }
+
+// SetWindowID names c's window while several are open, so the pointer counts as gone when it is over another one; 0
+// while c's is the only window.
+func (c *Ctx) SetWindowID(id uint32) { c.winID = id }
+
+// WindowID is the id SetWindowID gave.
+func (c *Ctx) WindowID() uint32 { return c.winID }
+
+// SetOrigin says where the corner of c's window is, in the coordinates c draws in: a popup drawn on a shared canvas.
+func (c *Ctx) SetOrigin(x, y int32) { c.originX, c.originY = x, y }
+
+// PressInWindow is where the button went down, measured from the window's corner.
+func (c *Ctx) PressInWindow() (x, y int32) { return c.downX - c.originX, c.downY - c.originY }
 
 // MousePos returns this frame's logical cursor position, the coordinates every widget's hit-testing uses; exported so a
 // caller outside this package can observe the shared cursor state.
@@ -174,3 +193,6 @@ func (c *Ctx) notePointerWindow() {
 	}
 	c.pointerAway = away
 }
+
+// noCursor is no cursor SDL has, so the next one asked for is set.
+const noCursor sdl.SystemCursor = -1

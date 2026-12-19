@@ -902,7 +902,7 @@ func (a *App) browseWardrobeImage(folder string) {
 	w.pickFor = folder
 	ch := w.pickRes
 	a.d.Desktop.PickFiles(sdl.DialogOptions{
-		Window:  a.ctx.win,
+		Window:  a.ctx.Window(),
 		Title:   "Pick a folder image",
 		Filters: wardrobeImageFilters,
 	}, func(paths []string, err error) {

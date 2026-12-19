@@ -29,9 +29,6 @@ const (
 	toolIdleRate  = 250 * time.Millisecond // what came from the server shows this late at most
 )
 
-// noCursor is no cursor SDL has, so the next one asked for is set.
-const noCursor sdl.SystemCursor = -1
-
 type toolKind struct {
 	title      string
 	w, h       int32
@@ -88,10 +85,10 @@ func (a *App) openTool(kind int) {
 		log.Printf("%s: no text input: %v", k.title, err)
 	}
 	SetWindowIcon(win)
-	host.LinkWindowOwner(win, a.ctx.win)
+	host.LinkWindowOwner(win, a.ctx.Window())
 	ctx.SetWindow(win)
+	ctx.SetWindowID(id)
 	ctx.FocusField(k.focus)
-	ctx.winID, ctx.cursorShown = id, noCursor
 	t.win, t.ren, t.ctx, t.id = win, ren, ctx, id
 	t.awakeUntil = time.Now().Add(toolAwakeTime)
 }
@@ -130,7 +127,7 @@ func (a *App) otherWindow(i int) *toolWindow {
 
 // BeginToolFrames starts a pass: it opens and closes windows and resets the input of those that are open.
 func (a *App) BeginToolFrames(dt time.Duration) {
-	a.ctx.winID = 0
+	a.ctx.SetWindowID(0)
 	for i := range a.tools {
 		t := &a.tools[i]
 		switch {
@@ -144,10 +141,10 @@ func (a *App) BeginToolFrames(dt time.Duration) {
 	for i := range otherWindowCount {
 		if t := a.otherWindow(i); t.win != nil {
 			t.ctx.BeginFrame(dt)
-			a.ctx.winID = a.mainWindowID()
+			a.ctx.SetWindowID(a.mainWindowID())
 		}
 	}
-	a.letClicksThrough(a.ctx.winID != 0 && (a.ToolWindowFocused() || a.ctx.win.GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0))
+	a.letClicksThrough(a.ctx.WindowID() != 0 && (a.ToolWindowFocused() || a.ctx.Window().GetFlags()&sdl.WINDOW_INPUT_FOCUS != 0))
 }
 
 // letClicksThrough decides whether the click that moves the keyboard to another window counts. Between our own windows
@@ -165,10 +162,10 @@ func (a *App) letClicksThrough(on bool) {
 }
 
 func (a *App) mainWindowID() uint32 {
-	if a.ctx.win == nil {
+	if a.ctx.Window() == nil {
 		return 0
 	}
-	id, _ := a.ctx.win.GetID()
+	id, _ := a.ctx.Window().GetID()
 	return id
 }
 

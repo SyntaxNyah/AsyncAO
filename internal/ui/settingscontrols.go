@@ -194,9 +194,9 @@ func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int)
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, edge)
 	mark := sdl.Rect{X: r.X + r.W - wardCheckIcon - setGap, Y: r.Y + (r.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}
 	c.Icon(iconShapeChevron, mark, wcDim)
-	c.bareBox = true
+	c.SetBareBox(true)
 	next, changed := c.Dropdown(id, r, options, current)
-	c.bareBox = false
+	c.SetBareBox(false)
 	return next, changed
 }
 
@@ -282,17 +282,9 @@ func (a *App) takeSettingInput(item settingItem, value, next string, enter bool)
 func (a *App) drawSettingLongText(item settingItem, value string, r sdl.Rect) {
 	c, id := a.ctx, setFieldMark+item.key()
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, wcLineHi))
-	// The kit has one scroll offset for all text areas, and it belongs to the one with the focus.
-	scroll := c.taScroll
-	if c.focusID != id {
-		c.taScroll = 0
-	}
-	c.bareBox = true
+	c.SetBareBox(true)
 	next := c.TextArea(id, sdl.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 4}, value, "Empty")
-	c.bareBox = false
-	if c.focusID != id {
-		c.taScroll = scroll
-	}
+	c.SetBareBox(false)
 	a.takeSettingInput(item, value, next, false)
 }
 

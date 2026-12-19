@@ -365,6 +365,8 @@ type Ctx struct {
 	taSelAnchor  int
 	taCaretField string
 	taScroll     int32
+	// taScrollField is the text area taScroll belongs to.
+	taScrollField string
 
 	// Tab focus cycling: TextField records draw order here, and the next BeginFrame moves focus along it.
 	// orderTabChain re-seats the chat block into AO2's showname, IC, OOC, OOC-name chain at Tab time.
@@ -2021,6 +2023,9 @@ func (c *Ctx) pushMuted(on bool) (prev bool) {
 	prev, c.muted = c.muted, c.muted || on
 	return prev
 }
+
+// SetBareBox leaves the frame of a closed dropdown, a text area or a scrollbar to the caller until it is set back.
+func (c *Ctx) SetBareBox(on bool) { c.bareBox = on }
 
 // popMuted restores the mute state captured by pushMuted.
 func (c *Ctx) popMuted(prev bool) { c.muted = prev }

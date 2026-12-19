@@ -31,14 +31,14 @@ var packFilters = []sdl.DialogFilter{{Name: ".zip packs", Pattern: "zip"}}
 // browseForMounts shows the folder dialog; the result lands on mountPickRes for pollMountPick.
 func (a *App) browseForMounts(many bool) {
 	if a.mountPickOpen() {
-		a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.win, Title: mountPickLabel(many), Many: many}, a.deliverMountPick)
+		a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.Window(), Title: mountPickLabel(many), Many: many}, a.deliverMountPick)
 	}
 }
 
 // browseForPacks shows the file dialog for .zip packs; the picks land on mountPickRes like picked folders.
 func (a *App) browseForPacks() {
 	if a.mountPickOpen() {
-		a.d.Desktop.PickFiles(sdl.DialogOptions{Window: a.ctx.win, Title: "Add .zip packs", Many: true, Filters: packFilters}, a.deliverMountPick)
+		a.d.Desktop.PickFiles(sdl.DialogOptions{Window: a.ctx.Window(), Title: "Add .zip packs", Many: true, Filters: packFilters}, a.deliverMountPick)
 	}
 }
 

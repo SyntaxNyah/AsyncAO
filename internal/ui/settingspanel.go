@@ -432,8 +432,8 @@ func (a *App) toolScroll(id string, r sdl.Rect, scroll, height int32) int32 {
 	if !c.ctrlHeld && c.ddOpen == "" {
 		scroll -= c.WheelIn(r) * scrollStepPx
 	}
-	c.bareBox = true
-	defer func() { c.bareBox = false }()
+	c.SetBareBox(true)
+	defer c.SetBareBox(false)
 	return c.VScrollbar(id, sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}, scroll, height, r.H)
 }
 
