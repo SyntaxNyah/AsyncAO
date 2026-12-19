@@ -2007,9 +2007,17 @@ func (c *Ctx) textTextureBold(text string, col sdl.Color, font *ttf.Font, bold b
 // dev's baseline. SDL_ttf 3.2.2 places a fallback glyph by its own font's ascent, not the line's (fixed on main,
 // unreleased). The label grows above dev's top only when a run's ink reaches past it.
 func (c *Ctx) renderLabel(font, dev *ttf.Font, text string, col sdl.Color, bold bool) (*sdl.Surface, error) {
+	surf, _, err := c.renderLabelBox(font, dev, text, col, bold)
+	return surf, err
+}
+
+// renderLabelBox is renderLabel that also reports above, the rows over dev's ascent line; dev's glyph box (ascent to
+// descent) starts there and is dev.Height() tall.
+func (c *Ctx) renderLabelBox(font, dev *ttf.Font, text string, col sdl.Color, bold bool) (*sdl.Surface, int32, error) {
 	runs := c.labelRuns(font, text, true)
 	if runs == nil {
-		return renderStyled(dev, text, col, bold)
+		surf, err := renderStyled(dev, text, col, bold)
+		return surf, 0, err
 	}
 	surfs := make([]*sdl.Surface, 0, len(runs))
 	defer func() {
@@ -2022,7 +2030,7 @@ func (c *Ctx) renderLabel(font, dev *ttf.Font, text string, col sdl.Color, bold 
 	for _, r := range runs {
 		s, err := renderStyled(r.face, r.text, col, bold)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		surfs = append(surfs, s)
 		if inkTop, _, inked := inkRows(s); inked { // a run with no ink (a space) needs no room
@@ -2036,17 +2044,17 @@ func (c *Ctx) renderLabel(font, dev *ttf.Font, text string, col sdl.Color, bold 
 	}
 	out, err := sdl.CreateRGBSurfaceWithFormat(0, width, height, 0, uint32(sdl.PIXELFORMAT_ARGB8888))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	x := int32(0)
 	for i, r := range runs {
 		if err := surfs[i].CopyTo(out, x, above+ascent-int32(r.face.Ascent())); err != nil {
 			out.Free()
-			return nil, err
+			return nil, 0, err
 		}
 		x += surfs[i].W
 	}
-	return out, nil
+	return out, above, nil
 }
 
 // measureLabel is the width renderLabel draws at: one measure or the sum of runs. Measuring through the fallback chain

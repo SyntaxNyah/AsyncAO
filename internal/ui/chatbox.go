@@ -21,6 +21,10 @@ type chatboxSpec struct {
 	exportPct int
 }
 
+// chatboxNameVAlign places the showname up and down its box, in every chatbox. AO2 draws a non-outlined name at
+// its rect's top (courtroom.cpp:93 sets AlignLeft only); render.VAlignTop gives that back.
+const chatboxNameVAlign = render.VAlignCenter
+
 // chatboxOpaque is full alpha.
 const chatboxOpaque = 255
 
@@ -122,7 +126,7 @@ func (a *App) layoutChatbox(p *pane, sc *scene.Scene, s chatboxSpec, cb *render.
 		cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxFill, Rect: g.box, Color: a.chatPanelColor(sc.ShownameText), Border: ColAccent})
 	}
 	a.ensureShowname(p.stage, g.nameFont, g.nameEmoji, sc.ShownameText, nameCol, g.nameBold)
-	cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxShowname, Rect: g.name, Align: g.align})
+	cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxShowname, Rect: g.name, Align: g.align, VAlign: chatboxNameVAlign})
 
 	st := p.stage
 	raster, anim := st.Raster(), st.Animated()
@@ -204,7 +208,8 @@ func (a *App) overlayChatboxGeometry(p *pane, sc *scene.Scene, s chatboxSpec, th
 		g.skin, _ = a.chatboxSkinForShowname(sc.ShownameText, themeSkin)
 	}
 	g.box = box
-	g.name = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatOverlayNameY, W: wrapW, H: chatBoxTopStrip - chatOverlayNameY}
+	// The name row is the strip above the message, inset alike above and below.
+	g.name = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatOverlayNameY, W: wrapW, H: chatBoxTopStrip - 2*chatOverlayNameY}
 	g.msg = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatBoxTopStrip, W: wrapW, H: box.H - chatBoxTopStrip}
 	g.nameFont = a.elemFontFor(elemShowname, DefaultScalePct, sc.ShownameText)
 	g.nameEmoji = a.elemEmoji(elemShowname, DefaultScalePct)

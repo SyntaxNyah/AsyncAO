@@ -151,9 +151,11 @@ type MessageRaster struct {
 	centerOff []int32
 	// devScale is the device font scale; textures are device-sized, while selection metrics use logical px.
 	devScale int32
-	srcGet   sdl.Rect // scratch
-	dstGet   sdl.Rect // scratch
-	cgoClip  sdl.Rect // scratch for the device-exact clip re-assert (&local would escape through cgo)
+	// glyphTop and glyphH are the first line's glyph box (ascent to descent) in device rows; glyphH 0 is the whole line.
+	glyphTop, glyphH int32
+	srcGet           sdl.Rect // scratch
+	dstGet           sdl.Rect // scratch
+	cgoClip          sdl.Rect // scratch for the device-exact clip re-assert (&local would escape through cgo)
 }
 
 // Center aligns lines to the centre of alignW (webAO "~~"); call once after rasterizing.
@@ -215,8 +217,9 @@ func Rasterize(ren *sdl.Renderer, font *ttf.Font, text string, wrapW int32, colo
 }
 
 // LabelRaster wraps an already rendered one-line label, drawn whole: it counts as one rune, so a reveal shows all or
-// nothing. The raster owns the texture it makes; the caller still frees surf.
-func LabelRaster(ren *sdl.Renderer, surf *sdl.Surface, text string, devScale int32) (*MessageRaster, error) {
+// nothing. glyphTop and glyphH are the font's glyph box (ascent to descent) in surf's rows. The raster owns the
+// texture it makes; the caller still frees surf.
+func LabelRaster(ren *sdl.Renderer, surf *sdl.Surface, text string, devScale, glyphTop, glyphH int32) (*MessageRaster, error) {
 	if devScale <= 0 {
 		devScale = DefaultDevScale
 	}
@@ -224,7 +227,7 @@ func LabelRaster(ren *sdl.Renderer, surf *sdl.Surface, text string, devScale int
 	if err != nil {
 		return nil, err
 	}
-	m := &MessageRaster{text: text, lineH: surf.H, devScale: devScale}
+	m := &MessageRaster{text: text, lineH: surf.H, devScale: devScale, glyphTop: glyphTop, glyphH: glyphH}
 	m.lines = []rasterLine{{tex: tex, w: surf.W, h: surf.H, runes: 1, advances: []int32{0, surf.W}}}
 	m.lineRanges = []lineRange{{start: 0, end: 1}}
 	return m, nil
@@ -603,6 +606,14 @@ func (m *MessageRaster) Height() int32 {
 func (m *MessageRaster) Text() string { return m.text }
 
 // Selection geometry: relative to the Draw origin, using the blits' own advances, so highlights can't drift.
+
+// GlyphBox returns the first line's glyph box, ascent to descent, as a logical offset from the top and a height.
+func (m *MessageRaster) GlyphBox() (top, h int32) {
+	if m.glyphH <= 0 {
+		return 0, m.LineH()
+	}
+	return logicalFromDevice(m.glyphTop, m.devScale), logicalFromDevice(m.glyphH, m.devScale)
+}
 
 // LineH returns Draw's logical line step, so a highlight lines up with the glyphs.
 func (m *MessageRaster) LineH() int32 { return logicalFromDevice(m.lineH, m.devScale) }

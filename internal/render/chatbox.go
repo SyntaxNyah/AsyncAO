@@ -13,7 +13,7 @@ const (
 	ChatboxImage ChatboxPart = iota
 	// ChatboxFill is a flat panel with a one-pixel outline.
 	ChatboxFill
-	// ChatboxShowname is the speaker's name from the viewport's showname raster, at the top of the box.
+	// ChatboxShowname is the speaker's name from the viewport's showname raster.
 	ChatboxShowname
 	// ChatboxMessage is the message from the viewport's chat raster or animated text.
 	ChatboxMessage
@@ -31,6 +31,16 @@ const (
 	AlignRight
 )
 
+// VerticalAlign places a line of text up and down its box.
+type VerticalAlign uint8
+
+const (
+	// VAlignTop is the zero value: the text's line starts at the box's top edge.
+	VAlignTop VerticalAlign = iota
+	// VAlignCenter centres the font's glyph box (ascent to descent) in the box.
+	VAlignCenter
+)
+
 // ChatboxBox is one laid-out part of the chatbox, in the renderer's units, in z order.
 type ChatboxBox struct {
 	Kind ChatboxPart
@@ -42,8 +52,9 @@ type ChatboxBox struct {
 	// Color fills a ChatboxFill; Border outlines it.
 	Color  sdl.Color
 	Border sdl.Color
-	// Align places the showname across Rect.
-	Align TextAlign
+	// Align and VAlign place the showname across and up and down Rect.
+	Align  TextAlign
+	VAlign VerticalAlign
 	// Clip is where the message may paint; ScrollY lifts it to keep the revealing row in view.
 	Clip    sdl.Rect
 	ScrollY int32
@@ -116,18 +127,28 @@ func (v *Viewport) fillChatRect(ren *sdl.Renderer, r sdl.Rect, col sdl.Color) {
 	_ = ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
 }
 
-// drawShowname draws the name raster at the top of b.Rect, aligned across it and clipped to its width.
+// drawShowname draws the name raster in b.Rect, placed by b.Align and b.VAlign and clipped to the box's width.
 func (v *Viewport) drawShowname(ren *sdl.Renderer, cb *ChatboxBoxes, b *ChatboxBox) {
 	m := v.name
 	if m == nil {
 		return
 	}
 	x, w := alignedSpan(b.Rect, m.PrefixWidth(m.TotalRunes()), b.Align)
-	clip := sdl.Rect{X: x, Y: b.Rect.Y, W: w, H: m.Height()}
+	y := shownameY(b.Rect, m, b.VAlign)
+	clip := sdl.Rect{X: x, Y: y, W: w, H: m.Height()}
 	v.chatRect = clip
 	_ = ren.SetClipRect(&v.chatRect)
-	m.DrawScaled(ren, m.TotalRunes(), x, b.Rect.Y, cb.ScalePct, &clip)
+	m.DrawScaled(ren, m.TotalRunes(), x, y, cb.ScalePct, &clip)
 	_ = ren.SetClipRect(nil)
+}
+
+// shownameY is where the name raster's top goes in box: the top edge, or the glyph box centred in the box.
+func shownameY(box sdl.Rect, m *MessageRaster, al VerticalAlign) int32 {
+	if al != VAlignCenter {
+		return box.Y
+	}
+	top, h := m.GlyphBox()
+	return box.Y + (box.H-h)/2 - top
 }
 
 // alignedSpan is where a line textW wide starts in box and how much of the box is left for it; never left of box.

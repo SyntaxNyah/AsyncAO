@@ -293,12 +293,13 @@ func (a *App) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, 
 			return m
 		}
 	}
-	surf, err := c.renderLabel(primary, c.deviceTextFont(primary), text, col, bold)
+	dev := c.deviceTextFont(primary)
+	surf, above, err := c.renderLabelBox(primary, dev, text, col, bold)
 	if err != nil {
 		return nil
 	}
 	defer surf.Free()
-	m, err := render.LabelRaster(c.Ren, surf, text, c.textDevPct)
+	m, err := render.LabelRaster(c.Ren, surf, text, c.textDevPct, above, int32(dev.Height()))
 	if err != nil {
 		return nil
 	}

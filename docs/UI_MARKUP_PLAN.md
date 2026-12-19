@@ -1231,9 +1231,11 @@ recorded baseline beyond run-to-run noise (report both in the commit message); `
 - The showname is a raster the viewport owns (`render.LabelRaster` over the same label the old
   code drew), so its pixels are unchanged. Boxes are rebuilt every frame into a reused slice;
   building them is cheap and allocates nothing, so there is no change key.
-- Step 5 is not done: AO2 draws a non-outlined showname at the top of its rect
-  (`courtroom.cpp:93` sets `Qt::AlignLeft` only; `AOChatboxLabel::paintEvent` centres only the
-  outlined mode), which disagrees with "centre the showname". Waiting for the maintainer.
+- Step 5: the showname is centred by its glyph box (ascent to descent), as the maintainer chose
+  on 2026-12-19, and the choice is one constant, `chatboxNameVAlign` in `internal/ui/chatbox.go`:
+  `render.VAlignTop` gives AO2's placement back (`courtroom.cpp:93` sets `Qt::AlignLeft` only, so
+  a non-outlined name sits at its rect's top). The classic name row is the strip above the
+  message, inset 4 px above and below, so top alignment there is exactly the old position.
 - The easter-egg rings draw after the chatbox, from `drawChatbox`, the one function that builds
   the boxes (step 6's second option).
 - Behaviour the old drawers disagreed on, now one rule: reduce motion for text is
