@@ -207,7 +207,7 @@ func (a *App) chatboxSkinLadder(nameBox sdl.Rect, lay *themeLayoutCache, base *r
 		return nameBox, base
 	}
 	big, hasBig := a.themePage(chatboxRungBig.texStem())
-	rung, w := shownameLadder(nameBox.W, a.labelEmojiWidth(primary, emoji, text, col), extra, hasMed, hasBig)
+	rung, w := shownameLadder(nameBox.W, a.ctx.labelEmojiWidth(primary, emoji, text, col), extra, hasMed, hasBig)
 	nameBox.W = w
 	switch rung {
 	case chatboxRungMed:

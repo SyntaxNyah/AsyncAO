@@ -491,7 +491,7 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, ColPanelHi) // rule above the input
 	box := sdl.Rect{X: r.X + 6, Y: r.Y + 5, W: r.W - 12, H: r.H - 10}
 	s := a.splitTab.state
-	primary, emoji := a.icFieldFonts(s.draftRef().IC)
+	primary, emoji := a.ctx.icFieldFonts(s.draftRef().IC)
 	var send bool
 	s.draftRef().IC, send = c.TextFieldEmoji("ic-split", box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
 	// The notice box blocks the pointer for the whole frame, leaving a focused field's Enter able to fire during a ban

@@ -160,7 +160,7 @@ func (a *App) drawReplayChapters(stage sdl.Rect, w int32) {
 		if a.replayIdx > ch.idx {
 			cur = "·" // already passed — a subtle progress tick
 		}
-		a.labelName(r.X+4, r.Y+3, r.W-8, cur+" "+ch.label, ColText) // CJK-safe (embeds showname / bg / music names)
+		a.ctx.labelName(r.X+4, r.Y+3, r.W-8, cur+" "+ch.label, ColText) // CJK-safe (embeds showname / bg / music names)
 		if c.ClickedIn(r) {
 			a.replayJumpTo(ch.idx)
 			a.replayChaptersOpen = false

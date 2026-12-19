@@ -404,7 +404,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	// a.playerPct is the per-panel zoom on top of the per-element font.
 	// labelEmoji, not LabelClippedFont: a server-supplied name may need more than one face, or it renders as tofu.
 	rosterEmoji := a.elemEmoji(elemPlayerList, a.playerPct)
-	a.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, ic), rosterEmoji, cx, row.Y+5, textW-(cx-textX), ic, nameCol)
+	a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, ic), rosterEmoji, cx, row.Y+5, textW-(cx-textX), ic, nameCol)
 	// OOC name, plus IPID for mods; skip OOC when it was promoted to the display name above.
 	sub := ""
 	if p.ooc != "" && p.showname != "" {
@@ -418,7 +418,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	}
 	if sub != "" {
 		// As on the identity line: the OOC name is the player's own text.
-		a.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, sub), rosterEmoji, textX, row.Y+row.H-int32(16*a.playerPct/100), textW, sub, ColTextDim)
+		a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, sub), rosterEmoji, textX, row.Y+row.H-int32(16*a.playerPct/100), textW, sub, ColTextDim)
 	}
 }
 

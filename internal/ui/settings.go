@@ -905,14 +905,14 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	c.Label(pad, y+4, "Showname:", ColText)
 	shown := a.d.Prefs.Load().Showname
 	// A non-Latin showname must render as real glyphs while typed; plain ASCII keeps the single-font path.
-	snPrimary, snEmoji := a.icFieldFonts(shown)
+	snPrimary, snEmoji := a.ctx.icFieldFonts(shown)
 	if next, _ := c.TextFieldEmoji("showname", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, shown, "your saved showname", snPrimary, snEmoji); next != shown {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.Showname = next })
 	}
 	// Seeds every new tab (blank sends a sticky AsyncAO<n>); the courtroom's OOC-name fields are tab-local.
 	c.Label(pad+390, y+4, "OOC name:", ColText)
 	savedOOC := a.d.Prefs.Load().OOCName
-	onPrimary, onEmoji := a.icFieldFonts(savedOOC) // CJK-safe OOC name (ASCII stays fast path)
+	onPrimary, onEmoji := a.ctx.icFieldFonts(savedOOC) // CJK-safe OOC name (ASCII stays fast path)
 	if next, _ := c.TextFieldEmoji("oocdefault", sdl.Rect{X: pad + 480, Y: y, W: 200, H: fieldH}, savedOOC, "blank = AsyncAO<n>", onPrimary, onEmoji); next != savedOOC {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.OOCName = next })
 		a.draftRef().OOCName = next // the ACTIVE tab adopts the new default right away
@@ -922,7 +922,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	// A saved, global list, swapped in-game with keybinds; cleared only by a factory reset.
 	c.Label(pad, y+4, "Presets:", ColText)
 	var addNow bool
-	saP, saE := a.icFieldFonts(a.activeScreen().shownameAdd) // CJK-safe preset entry (ASCII stays fast path)
+	saP, saE := a.ctx.icFieldFonts(a.activeScreen().shownameAdd) // CJK-safe preset entry (ASCII stays fast path)
 	a.activeScreen().shownameAdd, addNow = c.TextFieldEmoji("shownameadd", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, a.activeScreen().shownameAdd, "type a name to save…", saP, saE)
 	if c.Button(sdl.Rect{X: pad + 378, Y: y, W: 60, H: btnH}, "Save") || addNow {
 		if a.d.Prefs.AddShownamePreset(a.activeScreen().shownameAdd) {
@@ -965,7 +965,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			if strings.EqualFold(active, name) {
 				lbl, col = name+"   ← active", ColTierGreen
 			}
-			a.labelName(pad+194, y+1, 280, lbl, col) // CJK-safe saved preset name
+			a.ctx.labelName(pad+194, y+1, 280, lbl, col) // CJK-safe saved preset name
 			y += 24
 		}
 	}

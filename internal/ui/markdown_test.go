@@ -59,15 +59,15 @@ func TestParseInlineMarkdown(t *testing.T) {
 
 // TestParseMarkdownBlocks pins the block split: headings by level without markup, bullets, a hard-wrapped bullet and
 // paragraph joined into one block each, and the blank line before a block remembered.
-func TestParseMarkdownBlocks(t *testing.T) {
+func TestParseMarkdown(t *testing.T) {
 	doc := "# Title\n\n## v1 - **date**\n- **Lead.** first line\n  second line\n\nA paragraph\nthat wraps.\n### Sub"
-	got := parseMarkdownBlocks(doc)
-	want := []markdownBlock{
-		{level: markdownTitle, text: "Title"},
-		{level: markdownSection, text: "v1 - date", afterBlank: true},
-		{text: "**Lead.** first line second line", bullet: true},
-		{text: "A paragraph that wraps.", afterBlank: true},
-		{level: markdownSub, text: "Sub"},
+	got := ParseMarkdown(doc, ColText)
+	want := []MarkdownBlock{
+		{Level: MarkdownTitle, Text: "Title", Color: ColText},
+		{Level: MarkdownSection, Text: "v1 - date", AfterBlank: true, Color: ColText, Gap: markdownParaGap},
+		{Text: "**Lead.** first line second line", Bullet: true, Color: ColText},
+		{Text: "A paragraph that wraps.", AfterBlank: true, Color: ColText, Gap: markdownParaGap},
+		{Level: MarkdownSub, Text: "Sub", Color: ColText},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%d blocks %+v, want %d", len(got), got, len(want))
@@ -82,15 +82,15 @@ func TestParseMarkdownBlocks(t *testing.T) {
 // TestShippedChangelog pins what the What's New screen shows: the newest release is the first entry, and no heading
 // keeps markdown markup.
 func TestShippedChangelog(t *testing.T) {
-	const newest = "v2.3.0 "
-	blocks := parseMarkdownBlocks(changelogMD)
+	const newest = "v2.3.0-rc.5 "
+	blocks := ParseMarkdown(changelogMD, ColText)
 	first := ""
 	for _, b := range blocks {
-		if b.level == markdownSection && first == "" {
-			first = b.text
+		if b.Level == MarkdownSection && first == "" {
+			first = b.Text
 		}
-		if b.level > 0 && strings.ContainsAny(b.text, "*`") {
-			t.Errorf("heading %q keeps markup", b.text)
+		if b.Level > 0 && strings.ContainsAny(b.Text, "*`") {
+			t.Errorf("heading %q keeps markup", b.Text)
 		}
 	}
 	if !strings.HasPrefix(first, newest) {

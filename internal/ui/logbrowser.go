@@ -418,7 +418,7 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 			} else if c.hovering(rr) {
 				c.Fill(rr, ColPanelHi)
 			}
-			a.labelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
+			a.ctx.labelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
 			if c.ClickedIn(rr) {
 				clicked = i
 			}
@@ -493,7 +493,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 				c.LabelClipped(tx, rr.Y+(rowH-14)/2, gutter-10, prefix, ColTextDim)
 				tx += gutter
 			}
-			a.labelName(tx, rr.Y+(rowH-14)/2, rr.X+rr.W-tx-4, ln.Text, ColText) // CJK-safe transcript (showname + message)
+			a.ctx.labelName(tx, rr.Y+(rowH-14)/2, rr.X+rr.W-tx-4, ln.Text, ColText) // CJK-safe transcript (showname + message)
 		}
 		rowY += rowH
 	}

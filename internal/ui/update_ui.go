@@ -29,12 +29,8 @@ const (
 	updateNotesTop int32 = 66
 	// updateButtonsH is the button row's height plus the gap and status line above it.
 	updateButtonsH int32 = 60
-	// updateNotesLineH is the patch-notes line pitch.
-	updateNotesLineH int32 = 18
 	// updateNotesMaxBlocks bounds the patch notes' headings, bullets and paragraphs; the overflow is on the release page.
 	updateNotesMaxBlocks = 200
-	// updateNotesGap is the space a blank line in the notes leaves.
-	updateNotesGap int32 = 8
 )
 
 // updateCheckResult is one finished check; prerelease says whether it asked for pre-releases, so a toggle mid-check drops it.
@@ -338,54 +334,10 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 
 	// The release notes are the changelog's markdown: headings bold, bullets with a hanging indent, bold runs inline.
 	blocks := a.updateNotesBlocks()
-	bulletIndent := c.TextWidth(changelogBullet + "  ")
-	blockH := func(b markdownBlock) int32 {
-		switch {
-		case b.level > 0:
-			return updateNotesLineH
-		case b.bullet:
-			return c.markdownHeight(b.text, ColText, notes.W-bulletIndent)
-		default:
-			return c.markdownHeight(b.text, ColText, notes.W)
-		}
-	}
-	gapBefore := func(i int) int32 {
-		switch {
-		case blocks[i].afterBlank:
-			return updateNotesGap
-		case blocks[i].bullet && i > 0 && blocks[i-1].bullet:
-			return changelogBulletGap
-		}
-		return 0
-	}
-	contentH := int32(0)
-	for i, b := range blocks {
-		contentH += gapBefore(i) + blockH(b)
-	}
+	contentH := c.MarkdownHeight(blocks, notes.W)
 	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: scrollBarW, H: notes.H}
 	a.updateScroll = c.VScrollbar("updatenotesbar", track, a.updateScroll, contentH, notes.H)
-	clipPrev, clipHad := c.pushClip(notes)
-	y := notes.Y - a.updateScroll
-	for i, b := range blocks {
-		y += gapBefore(i)
-		if y > notes.Y+notes.H {
-			break
-		}
-		h := blockH(b)
-		if y+h >= notes.Y {
-			switch {
-			case b.level > 0:
-				c.LabelClippedFontWeight(c.Font(), notes.X, y, notes.W, b.text, ColText, true)
-			case b.bullet:
-				c.Label(notes.X, y, changelogBullet, ColText)
-				h = c.drawMarkdown(notes.X+bulletIndent, y, notes.W-bulletIndent, b.text, ColText)
-			default:
-				h = c.drawMarkdown(notes.X, y, notes.W, b.text, ColText)
-			}
-		}
-		y += h
-	}
-	c.popClip(clipPrev, clipHad)
+	c.DrawMarkdown(blocks, notes, a.updateScroll)
 
 	statusY := getBtn.Y - 20
 	switch {
@@ -407,13 +359,20 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 	a.drawUpdateButton(laterBtn, "Close")
 }
 
-// updateNotesBlocks is the release body split into markdown blocks, capped at updateNotesMaxBlocks; the rest is on the
-// release page.
-func (a *App) updateNotesBlocks() []markdownBlock {
-	blocks := parseMarkdownBlocks(a.updateRel.Notes)
+// updateNotesBlocks is the release body as markdown blocks with bold headings, capped at updateNotesMaxBlocks (the rest
+// is on the release page), parsed once per release.
+func (a *App) updateNotesBlocks() []MarkdownBlock {
+	if a.updateNotesFor == a.updateRel {
+		return a.updateNotes
+	}
+	blocks := ParseMarkdown(a.updateRel.Notes, ColText)
 	if len(blocks) > updateNotesMaxBlocks {
 		blocks = blocks[:updateNotesMaxBlocks]
 	}
+	for i := range blocks {
+		blocks[i].Bold = blocks[i].Level > 0
+	}
+	a.updateNotes, a.updateNotesFor = blocks, a.updateRel
 	return blocks
 }
 

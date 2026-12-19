@@ -570,7 +570,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		if oocBar.H > fH {
 			oocRowY = oocBar.Y + (oocBar.H-fH)/2
 		}
-		oocPrimary, oocEmoji := a.icFieldFonts(a.draftRef().OOC) // #M5: emoji/unicode in the OOC bar too
+		oocPrimary, oocEmoji := a.ctx.icFieldFonts(a.draftRef().OOC) // #M5: emoji/unicode in the OOC bar too
 		var sendOOC bool
 		field := sdl.Rect{X: oocBar.X, Y: oocRowY, W: oocBar.W, H: fH}
 		a.draftRef().OOC, sendOOC = c.TextFieldEmoji("ooc", field, a.draftRef().OOC, "OOC chat…  (set your OOC name in the OOC tab)", oocPrimary, oocEmoji)
@@ -994,9 +994,9 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	}
 	// CJK / non-Latin shownames must render real glyphs while typed (TextFieldEmoji + icFieldFonts, as the IC input
 	// does); ASCII keeps the single-font fast path. The placeholder can itself be CJK.
-	snPrimary, snEmoji := a.icFieldFonts(a.draftRef().Showname)
+	snPrimary, snEmoji := a.ctx.icFieldFonts(a.draftRef().Showname)
 	if a.draftRef().Showname == "" {
-		snPrimary, snEmoji = a.icFieldFonts(namePlaceholder) // route a CJK placeholder too
+		snPrimary, snEmoji = a.ctx.icFieldFonts(namePlaceholder) // route a CJK placeholder too
 	}
 	a.draftRef().Showname, _ = c.TextFieldEmoji("icshownameov", sdl.Rect{X: nameBox.X, Y: nameBox.Y, W: snW, H: nameBox.H}, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
 	if name := a.pickNameDropdown("snpick", sdl.Rect{X: nameBox.X + snW + 2, Y: nameBox.Y, W: snDD, H: nameBox.H}); name != "" {
@@ -1126,7 +1126,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	// The IC text input is a movable, resizable slot filling the rest of the bar; the message counter draws inside its
 	// right edge (drawMsgCounter).
 	icBox := a.slotRect(slotICInput, sdl.Rect{X: icX, Y: rowY, W: icW, H: fH}, w, h)
-	icPrimary, icEmoji := a.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
+	icPrimary, icEmoji := a.ctx.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
 	// Reserve the counter and muted-chip band before the field draws so typed text clips short of them.
 	c.ReserveFieldTail(icFieldID, a.icFieldTailReserve(icCounterOn))
 	a.draftRef().IC, send = c.TextFieldEmoji(icFieldID, icBox, a.draftRef().IC, "Talk in-character here…  (/pair <id>, /unpair, /offset <x> [y], /pos <side>)", icPrimary, icEmoji)

@@ -506,7 +506,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 	const name = "Furiously Long Showname"
 	lay := &themeLayoutCache{valid: true, r: map[string]sdl.Rect{}}
 	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, name)
-	textW := a.labelEmojiWidth(snFont, snEmoji, name, ColAccent)
+	textW := a.ctx.labelEmojiWidth(snFont, snEmoji, name, ColAccent)
 	if textW <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — nothing below would be exercised", name, textW)
 	}
@@ -649,7 +649,7 @@ func TestDrawCourtroomThemedLadderZeroAlloc(t *testing.T) {
 	name := a.activeState().room.Scene.ShownameText
 	nameBox, _ := chatboxTextRects(mustRect(t, lay, "ao2_chatbox"), lay, 0)
 	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, name)
-	if px := a.labelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= nameBox.W {
+	if px := a.ctx.labelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= nameBox.W {
 		t.Fatalf("the staged showname %q measures %d px inside a %d px box — it never overflows, so no rung is taken",
 			name, px, nameBox.W)
 	}

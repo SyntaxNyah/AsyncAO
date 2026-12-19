@@ -600,7 +600,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			}
 			// Tab-local like the classic OOC box: the saved default is only the Settings field, so a name here can't
 			// follow to other tabs.
-			onP, onE := a.icFieldFonts(a.draftRef().OOCName) // CJK-safe OOC name (ASCII stays fast path)
+			onP, onE := a.ctx.icFieldFonts(a.draftRef().OOCName) // CJK-safe OOC name (ASCII stays fast path)
 			a.draftRef().OOCName, _ = c.TextFieldEmoji("oocname", nameR, a.draftRef().OOCName, "OOC name", onP, onE)
 			if name := a.pickNameDropdown("oocpick", sdl.Rect{X: nameR.X + nameR.W + 2, Y: nameR.Y, W: dd, H: nameR.H}); name != "" {
 				a.draftRef().OOCName = name
@@ -669,7 +669,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// (courtroom.cpp:1334).
 	if in, ok := lay.rect("ao2_ic_chat_message"); ok {
 		var send bool
-		icPrimary, icEmoji := a.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
+		icPrimary, icEmoji := a.ctx.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
 		// AO2's own placeholder (courtroom.cpp ui_ic_chat_message). The counter band is declared before the field so
 		// text clips short of it.
 		counterOn := a.d.Prefs.Load().MessageCounter
@@ -821,9 +821,9 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			nameR.W -= dd + 2
 		}
 		// CJK showname renders as real glyphs while typed; plain ASCII keeps the single-font fast path.
-		snPrimary, snEmoji := a.icFieldFonts(a.draftRef().Showname)
+		snPrimary, snEmoji := a.ctx.icFieldFonts(a.draftRef().Showname)
 		if a.draftRef().Showname == "" {
-			snPrimary, snEmoji = a.icFieldFonts(namePlaceholder) // route a CJK placeholder too
+			snPrimary, snEmoji = a.ctx.icFieldFonts(namePlaceholder) // route a CJK placeholder too
 		}
 		a.draftRef().Showname, _ = c.TextFieldEmoji("icshownameov", nameR, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
 		if name := a.pickNameDropdown("snpick", sdl.Rect{X: nameR.X + nameR.W + 2, Y: nameR.Y, W: dd, H: nameR.H}); name != "" {

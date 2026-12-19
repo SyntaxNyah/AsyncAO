@@ -1041,8 +1041,10 @@ func (c *Ctx) FontGen() int { return c.fontChainGen }
 // BigFont is the heading face.
 func (c *Ctx) BigFont() *ttf.Font { return c.fontBig }
 
-// ShareFontsFrom gives c the faces of from, a Ctx drawing another window, when they changed since the last call.
+// ShareFontsFrom gives c the faces of from, a Ctx drawing another window, when they changed since the last call, and
+// from's emoji loader.
 func (c *Ctx) ShareFontsFrom(from *Ctx) {
+	c.emojiLoad = from.emojiLoad
 	if c.sharedFontGen == from.fontChainGen+1 {
 		return
 	}

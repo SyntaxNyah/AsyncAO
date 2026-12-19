@@ -82,7 +82,7 @@ func (a *App) drawLogLineNamed(font, emojiFont *ttf.Font, x, y, wrapW int32, lin
 		return
 	}
 	// Default path: labelEmoji is the plain LabelClippedFont for plain text, the cached multi-font raster for emoji.
-	a.labelEmoji(font, emojiFont, x, y, wrapW, line, col)
+	a.ctx.labelEmoji(font, emojiFont, x, y, wrapW, line, col)
 }
 
 // logNameInk is how a log row colours its speaker's name: a fixed ink, a colour per speaker, or the line's own.

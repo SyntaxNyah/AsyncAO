@@ -248,7 +248,7 @@ func (a *App) ensureShowname(st *render.Viewport, primary, emoji *ttf.Font, text
 		st.SetShowname(key, nil)
 		return
 	}
-	st.SetShowname(key, a.labelRaster(primary, emoji, text, col, bold))
+	st.SetShowname(key, a.ctx.labelRaster(primary, emoji, text, col, bold))
 }
 
 // noteChatDiag records the chatbox geometry for Debug → Session.

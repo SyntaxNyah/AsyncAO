@@ -323,7 +323,7 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	// vacuously on a name that measures 0 and never reaches the caches.
 	snFont := a.elemFontFor(elemShowname, DefaultScalePct, name)
 	snEmoji := a.elemEmoji(elemShowname, DefaultScalePct)
-	if px := a.labelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= 0 {
+	if px := a.ctx.labelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — the centring path is doing no work", name, px)
 	}
 

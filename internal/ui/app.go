@@ -491,9 +491,12 @@ type App struct {
 	updateCheckedAt time.Time // zero until a check has finished
 	updateCheckErr  string
 	updateRel       *update.Release
-	updateShow      bool
-	updateFenceOn   bool // WE hold the modal fence for the open What's New modal (released on close — see updateModalFence)
-	updateScroll    int32
+	// updateNotes is updateNotesFor's notes as markdown blocks, which keep their height estimates between frames.
+	updateNotes    []MarkdownBlock
+	updateNotesFor *update.Release
+	updateShow     bool
+	updateFenceOn  bool // WE hold the modal fence for the open What's New modal (released on close — see updateModalFence)
+	updateScroll   int32
 	// Update apply flow: updateBusy while it runs, updateStaged once the new binary is in place, updateErr on failure.
 	updateApplyRes chan error
 	updateBusy     bool
@@ -1097,7 +1100,7 @@ type App struct {
 	aboutFlat  []aboutFlatLine // flattened, wrapped render lines
 	// Changelog: same width-keyed reflow cache as About.
 	changelogScroll int32
-	changelogBlocks []changelogBlock
+	changelogBlocks []MarkdownBlock
 	// Help screen: same width-keyed reflow cache.
 	helpTab       int
 	helpDocScroll int32

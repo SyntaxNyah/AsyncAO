@@ -561,7 +561,7 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	if withInput {
 		// The OOC message bar lives inside the box.
 		var sent bool
-		oocPrimary, oocEmoji := a.icFieldFonts(a.draftRef().OOC)
+		oocPrimary, oocEmoji := a.ctx.icFieldFonts(a.draftRef().OOC)
 		field := sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}
 		a.draftRef().OOC, sent = c.TextFieldEmoji("oocmsg", field, a.draftRef().OOC, "OOC chat… (Enter to send)", oocPrimary, oocEmoji)
 		if sent {
@@ -573,7 +573,7 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	}
 	// OOC carries only an OOC name and the OOC chat. The field is tab-local; the permanent default is in Settings.
 	// A CJK OOC name renders via the IC input's font fallback; plain ASCII keeps the single-font path.
-	onPrimary, onEmoji := a.icFieldFonts(a.draftRef().OOCName)
+	onPrimary, onEmoji := a.ctx.icFieldFonts(a.draftRef().OOCName)
 	a.draftRef().OOCName, _ = c.TextFieldEmoji("oocname2", sdl.Rect{X: r.X, Y: fy, W: r.W - 4, H: fH}, a.draftRef().OOCName, "OOC name (this tab)", onPrimary, onEmoji)
 }
 

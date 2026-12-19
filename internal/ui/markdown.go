@@ -19,10 +19,21 @@ const (
 	markdownLinkMid   = "]("
 	// markdownMaxHeading is the deepest heading level read; deeper "#" lines are paragraphs.
 	markdownMaxHeading = 3
-	// Heading levels the screens style.
-	markdownTitle   = 1
-	markdownSection = 2
-	markdownSub     = 3
+	// markdownParaGap is the space above a block that follows a blank line.
+	markdownParaGap int32 = 8
+	// markdownBulletGap separates consecutive bullets so wrapped ones read apart.
+	markdownBulletGap int32 = 4
+	// markdownBullet marks a bullet block; its text hangs indented past it.
+	markdownBullet = "•"
+	// markdownHeadingPad is added to the font height for a heading's line.
+	markdownHeadingPad = 4
+)
+
+// Heading levels, as MarkdownBlock.Level.
+const (
+	MarkdownTitle   = 1
+	MarkdownSection = 2
+	MarkdownSub     = 3
 )
 
 // markdownKey names one rasterized block: the same source, colour, width and device scale give the same raster.
@@ -71,18 +82,25 @@ func parseInlineMarkdown(line string, col sdl.Color) (string, []render.ColorSpan
 	return b.String(), spans
 }
 
-// markdownBlock is one heading, bullet or paragraph of a markdown document.
-type markdownBlock struct {
-	level      int    // heading level, 1 for "# "; 0 for a bullet or paragraph
-	text       string // a heading's text without markup, or a bullet's or paragraph's markdown
-	bullet     bool
-	afterBlank bool // a blank line came before it
+// MarkdownBlock is one heading, bullet or paragraph of a markdown document; ParseMarkdown fills it and a caller may
+// restyle it before drawing.
+type MarkdownBlock struct {
+	Level      int    // heading level, MarkdownTitle for "# "; 0 for a bullet or paragraph
+	Text       string // a heading's text without markup, or a bullet's or paragraph's inline markdown
+	Bullet     bool
+	AfterBlank bool      // a blank line came before it
+	Color      sdl.Color // ParseMarkdown's colour unless the caller restyles the block
+	Gap        int32     // space above the block
+	Bold       bool      // a heading draws bold
+	// estW and estH remember the height estimate at one width, until the block is rasterized and its height is known.
+	estW, estH int32
 }
 
-// parseMarkdownBlocks splits doc into headings ("#" to "###"), bullets ("- " or "* ") and paragraphs. A line that
-// continues a bullet or paragraph is joined to it, so a hard-wrapped source reflows and ** spanning lines stays bold.
-func parseMarkdownBlocks(doc string) []markdownBlock {
-	var out []markdownBlock
+// ParseMarkdown splits doc into headings ("#" to "###"), bullets ("- " or "* ") and paragraphs, in col, with a gap above
+// a block after a blank line and between bullets. A line that continues a bullet or paragraph is joined to it, so a
+// hard-wrapped source reflows and ** spanning lines stays bold.
+func ParseMarkdown(doc string, col sdl.Color) []MarkdownBlock {
+	var out []MarkdownBlock
 	blank := false
 	for _, raw := range strings.Split(doc, "\n") {
 		line := strings.TrimSpace(strings.TrimRight(raw, "\r"))
@@ -91,17 +109,80 @@ func parseMarkdownBlocks(doc string) []markdownBlock {
 			continue
 		}
 		if level := markdownHeadingLevel(line); level > 0 {
-			out = append(out, markdownBlock{level: level, text: plainMarkdown(strings.TrimSpace(line[level+1:])), afterBlank: blank})
+			out = append(out, MarkdownBlock{Level: level, Text: plainMarkdown(strings.TrimSpace(line[level+1:])), AfterBlank: blank})
 		} else if strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") {
-			out = append(out, markdownBlock{text: strings.TrimSpace(line[2:]), bullet: true, afterBlank: blank})
-		} else if n := len(out); n > 0 && out[n-1].level == 0 && !blank {
-			out[n-1].text += " " + line
+			out = append(out, MarkdownBlock{Text: strings.TrimSpace(line[2:]), Bullet: true, AfterBlank: blank})
+		} else if n := len(out); n > 0 && out[n-1].Level == 0 && !blank {
+			out[n-1].Text += " " + line
 		} else {
-			out = append(out, markdownBlock{text: line, afterBlank: blank})
+			out = append(out, MarkdownBlock{Text: line, AfterBlank: blank})
 		}
 		blank = false
 	}
+	for i := range out {
+		out[i].Color = col
+		switch {
+		case out[i].AfterBlank:
+			out[i].Gap = markdownParaGap
+		case out[i].Bullet && i > 0 && out[i-1].Bullet:
+			out[i].Gap = markdownBulletGap
+		}
+	}
 	return out
+}
+
+// MarkdownHeight is the height blocks take at width w; a block not rasterized yet counts at its estimate.
+func (c *Ctx) MarkdownHeight(blocks []MarkdownBlock, w int32) int32 {
+	total := int32(0)
+	for i := range blocks {
+		total += blocks[i].Gap + c.markdownBlockHeight(&blocks[i], w)
+	}
+	return total
+}
+
+// DrawMarkdown draws blocks in r, scrolled up by scroll and clipped to r; only blocks on screen are rasterized.
+func (c *Ctx) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
+	indent := c.TextWidth(markdownBullet + "  ")
+	prev, had := c.pushClip(r)
+	defer c.popClip(prev, had)
+	y := r.Y - scroll
+	for i := range blocks {
+		b := &blocks[i]
+		y += b.Gap
+		if y > r.Y+r.H {
+			return
+		}
+		h := c.markdownBlockHeight(b, r.W)
+		if y+h > r.Y {
+			switch {
+			case b.Level > 0:
+				c.LabelClippedFontWeight(c.font, r.X, y, r.W, b.Text, b.Color, b.Bold)
+			case b.Bullet:
+				c.Label(r.X, y, markdownBullet, b.Color)
+				h = c.drawMarkdownText(r.X+indent, y, r.W-indent, b.Text, b.Color)
+			default:
+				h = c.drawMarkdownText(r.X, y, r.W, b.Text, b.Color)
+			}
+		}
+		y += h
+	}
+}
+
+// markdownBlockHeight is b's height at width w: one line for a heading, else its raster's or its remembered estimate.
+func (c *Ctx) markdownBlockHeight(b *MarkdownBlock, w int32) int32 {
+	if b.Level > 0 {
+		return int32(c.font.Height()) + markdownHeadingPad
+	}
+	if b.Bullet {
+		w -= c.TextWidth(markdownBullet + "  ")
+	}
+	if h, ok := c.markdownBuiltHeight(b.Text, b.Color, w); ok {
+		return h
+	}
+	if b.estW != w {
+		b.estW, b.estH = w, c.markdownEstimate(b.Text, w)
+	}
+	return b.estH
 }
 
 // markdownHeadingLevel is the level of a "# " to "### " heading line, 0 for any other line.
@@ -193,9 +274,9 @@ func (c *Ctx) markdownEstimate(line string, wrapW int32) int32 {
 	return int32(max(1, len(c.WrapText(plainMarkdown(line), wrapW, 0)))) * lineH
 }
 
-// drawMarkdown draws line wrapped to wrapW at x, y and returns the height it took; plain text if rasterizing fails.
+// drawMarkdownText draws line wrapped to wrapW at x, y and returns the height it took; plain text if rasterizing fails.
 // Draw inside a pushClip so the raster re-asserts the clip in device pixels.
-func (c *Ctx) drawMarkdown(x, y, wrapW int32, line string, col sdl.Color) int32 {
+func (c *Ctx) drawMarkdownText(x, y, wrapW int32, line string, col sdl.Color) int32 {
 	m := c.markdownRaster(line, col, wrapW)
 	if m == nil {
 		c.LabelClipped(x, y, wrapW, plainMarkdown(line), col)
