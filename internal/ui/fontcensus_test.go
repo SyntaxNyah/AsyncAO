@@ -155,7 +155,7 @@ func TestScaledChatboxStillAsksTheCensus(t *testing.T) {
 			t.Skip("no chat face")
 		}
 		c.missingN = 0
-		c.deviceCoverRunes(primary, DefaultScalePct, []rune{hieroglyph})
+		c.deviceCoverRunes(primary, []rune{hieroglyph})
 		if c.missingN == 0 {
 			t.Errorf("at %d%% UI scale an uncoverable chatbox rune queued nothing — the census is never asked at this scale", pct)
 		}

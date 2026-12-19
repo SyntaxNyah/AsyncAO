@@ -1242,34 +1242,14 @@ func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, c
 	col := chatBaseColor(a, sc, skinned, comicInk)
 	// The theme's "message" family when declared, else the first covering font; the export passes a frame-fitted size.
 	logFont := a.messageFontFor(pct, sc.MessageText)
-	// Device-scaled face keeps the live chatbox crisp; exports bracket textDevPct to 100, so UI scale cannot leak in.
-	dev := a.ctx.TextDevPct()
-	font := a.ctx.deviceFontFor(logFont, pct)
-	// AO2's row advance for the theme's message face in device pixels; 0 with no family or no OS/2 value in the face.
-	pitch := a.themeRowPitchDevice(elemMessage, pct)
-	// Per-glyph fallback for emoji or mixed scripts no single face covers; plain messages stay on the fast paths below.
-	needEmoji := render.NeedsEmojiFallback(sc.MessageText)
-	if needEmoji || !a.ctx.coversFace(logFont, sc.MessageText) {
-		if needEmoji {
-			a.ensureEmojiFontLoad() // kick off the one off-thread system-emoji read
-		}
-		var spans []render.ColorSpan
-		if sceneNeedsStyled(sc.MessageStyles) {
-			spans = buildColorSpans(sc.MessageStyles, col)
-		} else {
-			spans = []render.ColorSpan{{Len: len([]rune(sc.MessageText)), Color: col}}
-		}
-		textFonts := a.ctx.deviceCoverRunes(logFont, pct, []rune(sc.MessageText))
-		m, err := render.RasterizeFallback(a.ctx.Ren, textFonts, a.ctx.emojiDeviceFont(pct), sc.MessageText, spans, wrapW, dev)
-		return centerRaster(m, err, sc, wrapW, pitch)
-	}
-	// Inline \cN colours take the span raster; plain messages the single-colour path.
+	// Exports bracket textDevPct to 100, so UI scale cannot leak into the device face.
+	var spans []render.ColorSpan
 	if sceneNeedsStyled(sc.MessageStyles) {
-		m, err := render.RasterizeStyled(a.ctx.Ren, font, sc.MessageText, buildColorSpans(sc.MessageStyles, col), wrapW, dev)
-		return centerRaster(m, err, sc, wrapW, pitch)
+		spans = buildColorSpans(sc.MessageStyles, col)
 	}
-	m, err := render.Rasterize(a.ctx.Ren, font, sc.MessageText, wrapW, col, dev)
-	return centerRaster(m, err, sc, wrapW, pitch)
+	m, err := a.ctx.RasterizeText(logFont, pct, sc.MessageText, spans, col, wrapW)
+	// AO2's row advance for the theme's message face in device pixels; 0 with no family or no OS/2 value in the face.
+	return centerRaster(m, err, sc, wrapW, a.themeRowPitchDevice(elemMessage, pct))
 }
 
 // centerRaster applies webAO "~~" centring (Scene.Centered) and the theme's row pitch to a freshly built raster.
@@ -1312,7 +1292,7 @@ func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int)
 	// Logical face: pen positions and effect offsets are not scale-aware, so this path draws 1:1, soft above 100%.
 	font := a.messageFontFor(pct, sc.MessageText) // #39: the theme's "message" family, if it names one
 	// Resolves each rune's face as a plain message does (CJK, emoji); built once per message so Draw stays zero-alloc.
-	resolve := a.animFontResolver(font, pct, sc.MessageText)
+	resolve := a.ctx.FontResolver(font, pct, sc.MessageText)
 	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.FontGen())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
 	at.UseRowPitch(a.themeRowPitchLogical(elemMessage, pct))

@@ -224,7 +224,7 @@ func TestLogPrefixWidthUsesBoldWeightForNamedICRow(t *testing.T) {
 // OOC share logPrefixWidth verbatim: MOTD is simply the longest text most logs
 // ever contain, so it's the first place the drift crosses a whole character.
 //
-// The fix routes logPrefixWidth through devTextWidthWeight — the SAME two steps
+// The fix routes logPrefixWidth through DrawnTextWidth — the SAME two steps
 // (device-face SizeUTF8, uiLogicalFromDevice fold) the draw performs — instead of
 // fontTextWidth's logical-only SizeUTF8. At textDevPct==100 the two are
 // provably identical (deviceTextFont(font)==font, uiLogicalFromDevice is the
@@ -266,7 +266,7 @@ func drawnPrefixWidth(t *testing.T, c *Ctx, font *ttf.Font, runes []rune, n int)
 // the production draw as ground truth.
 //
 // Deleting the fix (routing logPrefixWidth's width lookups back through
-// fontTextWidth instead of devTextWidthWeight) reproduces the drift this
+// fontTextWidth instead of DrawnTextWidth) reproduces the drift this
 // asserts against — confirmed by running this test against the unfixed tree
 // before adding the fix (see the implementer's report).
 func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScale(t *testing.T) {

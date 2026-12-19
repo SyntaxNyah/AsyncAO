@@ -221,17 +221,7 @@ func (c *Ctx) markdownRaster(line string, col sdl.Color, wrapW int32) *render.Me
 		return m
 	}
 	text, spans := parseInlineMarkdown(line, col)
-	var m *render.MessageRaster
-	var err error
-	if render.NeedsEmojiFallback(text) || !c.coversFace(c.font, text) {
-		if c.emojiLoad != nil {
-			c.emojiLoad()
-		}
-		m, err = render.RasterizeFallback(c.Ren, c.deviceCoverRunes(c.font, DefaultScalePct, []rune(text)),
-			c.emojiDeviceFont(DefaultScalePct), text, spans, wrapW, c.textDevPct)
-	} else {
-		m, err = render.RasterizeStyled(c.Ren, c.deviceTextFont(c.font), text, spans, wrapW, c.textDevPct)
-	}
+	m, err := c.RasterizeText(c.font, DefaultScalePct, text, spans, col, wrapW)
 	if err != nil {
 		m = nil
 	}

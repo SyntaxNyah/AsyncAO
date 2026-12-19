@@ -187,7 +187,7 @@ func TestAnimFontResolverEmoji(t *testing.T) {
 
 	// "A😀" — ASCII 'A' then a supplementary-plane emoji (2 runes).
 	text := "A\U0001F600"
-	resolve := a.animFontResolver(base, DefaultScalePct, text)
+	resolve := a.ctx.FontResolver(base, DefaultScalePct, text)
 	if resolve == nil {
 		t.Fatal("emoji text got a nil resolver — the emoji rune would lay out as base-font tofu")
 	}
@@ -200,7 +200,7 @@ func TestAnimFontResolverEmoji(t *testing.T) {
 	}
 
 	// Plain ASCII → no resolver (single-font fast path preserved).
-	if r := a.animFontResolver(base, DefaultScalePct, "plain ascii"); r != nil {
+	if r := a.ctx.FontResolver(base, DefaultScalePct, "plain ascii"); r != nil {
 		t.Error("plain ASCII got a resolver, want nil (single-font fast path)")
 	}
 }

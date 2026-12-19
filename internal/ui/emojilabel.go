@@ -7,6 +7,8 @@ package ui
 // steady-state frame just blits.
 
 import (
+	"unicode/utf8"
+
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
@@ -313,4 +315,51 @@ func (c *Ctx) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, 
 		return nil
 	}
 	return m
+}
+
+// RasterizeText rasterizes text at wrapW logical px on font's device face, picked at pct: spans colour it, or col when
+// spans is nil. Text with emoji, or runes font cannot draw, is built glyph by glyph over the font chain.
+func (c *Ctx) RasterizeText(font *ttf.Font, pct int, text string, spans []render.ColorSpan, col sdl.Color, wrapW int32) (*render.MessageRaster, error) {
+	needEmoji := render.NeedsEmojiFallback(text)
+	if needEmoji || !c.coversFace(font, text) {
+		if needEmoji {
+			c.requestEmoji()
+		}
+		if spans == nil {
+			spans = []render.ColorSpan{{Len: utf8.RuneCountInString(text), Color: col}}
+		}
+		return render.RasterizeFallback(c.Ren, c.deviceCoverRunes(font, []rune(text)), c.emojiDeviceFont(pct), text, spans, wrapW, c.textDevPct)
+	}
+	if spans != nil {
+		return render.RasterizeStyled(c.Ren, c.deviceTextFont(font), text, spans, wrapW, c.textDevPct)
+	}
+	return render.Rasterize(c.Ren, c.deviceTextFont(font), text, wrapW, col, c.textDevPct)
+}
+
+// FontResolver builds one animated message's per-rune resolver: emoji face, then covering face, else base. It returns nil
+// when base covers the text and there is no emoji. Call once per message, at layout; emoji kick the off-thread load.
+func (c *Ctx) FontResolver(base *ttf.Font, pct int, text string) render.FontResolver {
+	needEmoji := render.NeedsEmojiFallback(text)
+	runes := []rune(text)
+	// Plain single-script text: coverRunes would return base for every rune.
+	if !needEmoji && c.coversFace(base, text) {
+		return nil
+	}
+	if needEmoji {
+		c.requestEmoji()
+	}
+	// Logical faces: the animated path draws 1:1 and the renderer's SetScale scales it. SDL_ttf draws a missing rune as
+	// tofu without an error, so every rune is resolved here.
+	textFonts := c.coverRunes(base, runes)
+	mask := render.AssignEmoji(runes)
+	emojiFont := c.EmojiFont(pct)
+	return func(gi int, _ rune) (*ttf.Font, bool) {
+		if gi < 0 || gi >= len(runes) {
+			return base, false // out of range (shouldn't happen: gi indexes []rune(text)) — safe base
+		}
+		if mask[gi] && emojiFont != nil {
+			return emojiFont, true // colour-emoji glyph: drawn tint-free (render.Draw skips the recolour)
+		}
+		return textFonts[gi], false // covering text face (base when nothing else covers it)
+	}
 }

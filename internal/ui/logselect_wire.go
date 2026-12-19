@@ -162,11 +162,9 @@ func (a *App) logLineText(which, i int) string {
 // Used for the two partial-end lines of a selection (interior lines fill the column).
 // Measuring at plain weight under-measures a named row by the bold/plain advance delta, so the mouse had to travel
 // past the last glyph before hitTestRune concluded the line was fully covered.
-// Every partial-row width goes through devTextWidthWeight, not fontTextWidth: it does what the row's draw
-// does (device-face SizeUTF8, uiLogicalFromDevice fold). The two faces are separately hinted and agree only at
-// textDevPct==100; at a fractional UI scale a logical-only measure drifts, growing along a long wrapped row, until
-// the highlight and copy land on different runes than the ones drawn. Both branches fold with the same
-// c.TextDevPct(), so a bold+plain split sums to one device-exact width.
+// Every partial-row width goes through DrawnTextWidth, not fontTextWidth: the two faces are hinted apart and agree only
+// at 100% UI scale, and a logical-only measure drifts along a long wrapped row until the highlight and copy land on
+// different runes than the ones drawn.
 func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes []rune, off int) int32 {
 	c := a.ctx
 	if font == nil || off <= 0 {
@@ -180,16 +178,12 @@ func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes [
 		// boldEndByte is a byte offset into `text`; runes/off are rune-indexed, so fold it once.
 		boldEnd := utf8.RuneCountInString(text[:boldEndByte])
 		if off <= boldEnd {
-			w, _ := c.devTextWidthWeight(font, string(runes[:off]), bold)
-			return uiLogicalFromDevice(w, c.TextDevPct())
+			return c.DrawnTextWidth(font, string(runes[:off]), bold)
 		}
-		boldW, _ := c.devTextWidthWeight(font, string(runes[:boldEnd]), bold)
-		restW, _ := c.devTextWidthWeight(font, string(runes[boldEnd:off]), false)
-		return uiLogicalFromDevice(boldW, c.TextDevPct()) + uiLogicalFromDevice(restW, c.TextDevPct())
+		return c.DrawnTextWidth(font, string(runes[:boldEnd]), bold) + c.DrawnTextWidth(font, string(runes[boldEnd:off]), false)
 	}
 	// No split: the whole row drew and is measured at plain weight (such as a MOTD continuation row).
-	w, _ := c.devTextWidthWeight(font, string(runes[:off]), false)
-	return uiLogicalFromDevice(w, c.TextDevPct())
+	return c.DrawnTextWidth(font, string(runes[:off]), false)
 }
 
 // logRowFont is the face one display row of log `which` is drawn in. The IC and OOC logs are separate

@@ -126,10 +126,16 @@ func (c *Ctx) devTextWidth(text string) int32 {
 	return int32(w)
 }
 
-// devTextWidthWeight is fontTextWidth on the device face, for log-row selection. It returns raw device px;
-// callers fold with uiLogicalFromDevice (logPrefixWidth). Measuring the logical face instead drifted from the drawn
-// device texture at every scale but 100%, so selection and the copied runes disagreed. Memoized in logDevWidth; it
-// shares panelWidth's purge site (purgeTextCache).
+// DrawnTextWidth is text's width in logical px as the label draw lays it out: measured on the device face, then
+// converted. Measuring the logical face instead drifts from the drawn texture at every scale but 100%, so a selection
+// and the runes it copies would disagree.
+func (c *Ctx) DrawnTextWidth(f *ttf.Font, text string, bold bool) int32 {
+	w, _ := c.devTextWidthWeight(f, text, bold)
+	return uiLogicalFromDevice(w, c.textDevPct)
+}
+
+// devTextWidthWeight is fontTextWidth on the device face, in device px. Memoized in logDevWidth; it shares
+// panelWidth's purge site (purgeTextCache).
 func (c *Ctx) devTextWidthWeight(f *ttf.Font, text string, bold bool) (int32, bool) {
 	if f == nil {
 		return 0, false

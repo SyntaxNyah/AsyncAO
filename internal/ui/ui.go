@@ -960,25 +960,8 @@ func (c *Ctx) ThemeFaceRowPitch(face int, emPx int32) int32 {
 // censusFaceCount is how many faces the machine-font scan has added to the chain.
 func (c *Ctx) censusFaceCount() int { return len(c.censusData) }
 
-// deviceFontFor returns the device-scaled sibling of a logical face picked at pct, or primary when the set can't be
-// resolved. At textDevPct==100 it is the same face. Render thread.
-func (c *Ctx) deviceFontFor(primary *ttf.Font, pct int) *ttf.Font {
-	if c.textDevPct == DefaultScalePct || c.textDevPct == 0 {
-		return primary // 1:1 — device set mirrors logical
-	}
-	log, dev, idx := c.setIndexOf(primary)
-	if log == nil || idx < 0 {
-		return primary
-	}
-	df := c.fontsForDev(log, dev, log.pct) // build the sibling at the SAME per-element pct
-	if idx < len(df) {
-		return df[idx]
-	}
-	return primary
-}
-
 // deviceCoverRunes is coverRunes over the device set; once per raster build.
-func (c *Ctx) deviceCoverRunes(logicalPrimary *ttf.Font, pct int, runes []rune) []*ttf.Font {
+func (c *Ctx) deviceCoverRunes(logicalPrimary *ttf.Font, runes []rune) []*ttf.Font {
 	out := make([]*ttf.Font, len(runes))
 	log, dev, _ := c.setIndexOf(logicalPrimary)
 	if log == nil || c.textDevPct == DefaultScalePct || c.textDevPct == 0 {
@@ -2187,7 +2170,7 @@ func (c *Ctx) labelRuns(font *ttf.Font, text string, device bool) []textRun {
 	runes := []rune(text)
 	faces, self, emoji := c.coverRunes(font, runes), font, s.emoji
 	if device {
-		faces, self, emoji = c.deviceCoverRunes(font, DefaultScalePct, runes), c.deviceTextFont(font), c.deviceEmojiFace(font)
+		faces, self, emoji = c.deviceCoverRunes(font, runes), c.deviceTextFont(font), c.deviceEmojiFace(font)
 	}
 	if emoji != nil && render.NeedsEmojiFallback(text) {
 		for i, isEmoji := range render.AssignEmoji(runes) {
