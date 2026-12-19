@@ -1544,9 +1544,9 @@ Work:
 - `menuBarLatch`, `compactToolboxLatch` and `tabStripPaintLatch` exist because input had to
   be settled before the screen drew. With hit tests on last pass's layers they may be
   unnecessary: delete each one whose test still passes without it, and note why any must stay.
-- The dialog flag list at the top of `App.Frame` publishes one shared modal layer before the
-  screens draw, because each dialog paints after them. Each dialog publishes its own layer
-  instead (from where its open state lives, or by drawing before the screens); the list goes.
+- Not in U5d (decided 2026-12-19): the dialog flag list at the top of `App.Frame` stays until
+  the dialogs become markup in phase 3, where input from the laid-out tree (Part 1, "Markup
+  input") removes it without extra work. Phase 3 deletes it.
 
 Tests: one click-through test per converted family (a press on a floating window, menu or
 open list over the site does not reach it); the latch tests keep passing or are replaced with
@@ -2093,6 +2093,9 @@ rows. Never call `RowSource` from a goroutine other than the game thread.
 ---
 
 ### Phase 3 — Inputs and menus: server list, settings, Wardrobe
+
+Also: the dialogs become markup `<dialog>` nodes, and the 17-flag list at the top of
+`App.Frame` that publishes `appModalLayerID` before the screens is deleted (moved here from U5d).
 
 **Goal.** Forms and lists as markup.
 
