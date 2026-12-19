@@ -53,7 +53,7 @@ func TestTabStripDefaultXCentresInTheWindow(t *testing.T) {
 // content, so nothing a screen draws can be underneath it. This is the invariant that
 // replaces the old "clears the dock tabs" X check.
 func TestTabStripDocksInsideTheChromeBand(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	const w, h = 1152, 864
@@ -95,7 +95,7 @@ func TestTabStripDocksInsideTheChromeBand(t *testing.T) {
 // with a "tabbar" override present, its rect comes from the stored window-fraction, not
 // the computed default — the mechanism that lets users move it themselves (issue #2).
 func TestTabBarSlotOverrideRepositions(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	def := sdl.Rect{X: 500, Y: 0, W: 160, H: tabBarH}
 	if got := a.slotRect(slotTabBar, def, 1000, 800); got != def {
 		t.Errorf("no override: slotRect = %+v, want the default %+v", got, def)
@@ -117,7 +117,7 @@ func TestTabBarSlotIsMoveOnlyAndRegisters(t *testing.T) {
 	if got := classicSlotLabel(slotTabBar); !strings.Contains(got, "Server tabs") {
 		t.Errorf("classicSlotLabel(slotTabBar) = %q, want it to name the Server tabs", got)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.classicEdit = true
 	a.slotRect(slotTabBar, sdl.Rect{X: 10, Y: 0, W: 100, H: tabBarH}, 1000, 800)
 	if _, ok := a.slotReg[slotTabBar]; !ok {

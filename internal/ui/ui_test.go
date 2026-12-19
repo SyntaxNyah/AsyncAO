@@ -484,7 +484,7 @@ func TestWrapToWidthMOTD(t *testing.T) {
 // Post-#38 the pieces are spans that share ONE link id, so the hover tint still
 // covers the whole link across the rows it was split into.
 func TestOOCWrapURLFullLink(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const url = "https://cdn.discordapp.com/attachments/151/151/asyncao-windows-x86_64.zip?ex=6a31e0a4&is=6a308f24&hm=335a54ec&"
 	a.pushOOC("Nyah: "+url, "Nyah", false)
 
@@ -530,7 +530,7 @@ func TestOOCWrapURLFullLink(t *testing.T) {
 // — not the entry's first one for every line (the "hovering only one of two
 // links" bug).
 func TestOOCWrapURLPerParagraph(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const u1 = "https://github.com/SyntaxNyah/Nyathena"
 	const u2 = "https://github.com/MangosArentLiterature/Athena"
 	a.pushOOC("Server: Fork:\n"+u1+"\nUpstream:\n"+u2, "Server", false)
@@ -641,7 +641,7 @@ func TestCapLogLine(t *testing.T) {
 // TestICLogStoresLongLine pins that pushIC keeps a long message intact (it now
 // wraps at draw time) instead of truncating at 120 chars.
 func TestICLogStoresLongLine(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	msg := "Phoenix: " + strings.Repeat("b", 200) // 209 chars, over the old cap
 	a.pushIC(a.activeState(), msg, 0, "Phoenix")
 	if got := a.logs().IC()[0].Text; got != msg {
@@ -653,7 +653,7 @@ func TestICLogStoresLongLine(t *testing.T) {
 // TestICLogFilterCache pins the per-frame filter cache: stable while
 // nothing changed, invalidated by pushes and query edits.
 func TestICLogFilterCache(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.pushIC(a.activeState(), "Phoenix: hello court", 0, "Phoenix")
 	a.pushIC(a.activeState(), "Edgeworth: OBJECTION", 2, "Edgeworth")
 
@@ -678,7 +678,7 @@ func TestICLogFilterCache(t *testing.T) {
 // a showname filter keeps only that speaker and a pos filter keeps only that
 // position, both inclusive and stackable on top of the text search.
 func TestICLogFilterShownamePos(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.logs().AppendIC(tab.ICLine{Text: "Phoenix: hello court", Speaker: "Phoenix", Pos: "def"})
 	a.logs().AppendIC(tab.ICLine{Text: "Edgeworth: OBJECTION", Color: 2, Speaker: "Edgeworth", Pos: "pro"})
 	a.logs().AppendIC(tab.ICLine{Text: "Judge: order in the court", Color: 3, Speaker: "Judge", Pos: "jud"})

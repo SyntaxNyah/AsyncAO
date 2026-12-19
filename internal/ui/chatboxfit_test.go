@@ -204,7 +204,7 @@ func TestShownameAlignReadFromDesignINI(t *testing.T) {
 // TestShownameAlignZeroValueIsLeft pins that a themeless App — and every theme
 // that says nothing — keeps the placement AsyncAO has always drawn.
 func TestShownameAlignZeroValueIsLeft(t *testing.T) {
-	a := *withSession(&App{})
+	a := *newTestApp(t, bareTestApp, nil)
 	if a.themeShownameAlign != shownameAlignLeft {
 		t.Fatalf("zero-value themeShownameAlign = %d, want left", a.themeShownameAlign)
 	}

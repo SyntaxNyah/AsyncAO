@@ -8,7 +8,7 @@ import "testing"
 // higher zoom) makes each row TALLER and the scrollbar content-height LARGER in
 // lock-step, so click hitboxes and the scroll clamp track the text. The helpers
 // are pure (font metric passed in / an int pct), so no SDL font is needed —
-// mirroring how playerlist_test pins rowHeight geometry with a bare &App{}.
+// mirroring how playerlist_test pins rowHeight geometry with a bare test App.
 
 // TestAreaRowLineHNScales pins that the two-row area card height is 2×fontH plus
 // the fixed slack, grows monotonically with the font, and that contentH is

@@ -190,7 +190,7 @@ func TestRestoreAsksAddedPlayersAgain(t *testing.T) {
 // Explicit Back to lobby must land on the lobby with the active tab closed and consume the deliberate-close intent,
 // even when other tabs stay open (the return-to-previous rule does not apply to that explicit choice).
 func TestDisconnectGoesToLobbyAndConsumesIntent(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "ws://srv.example"}}
 	second := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "ws://srv.example"}}
 	a.tabs = []*courtTab{first, second}
@@ -214,7 +214,7 @@ func TestDisconnectGoesToLobbyAndConsumesIntent(t *testing.T) {
 func liveApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	ctx, err := NewCtx(ren)
 	if err != nil {
 		cleanup()
@@ -228,7 +228,7 @@ func liveApp(t *testing.T) *App {
 	}
 	a.d.Store = store
 	a.d.Viewport = render.NewViewport(store, false)
-	a.charINIres = make(chan charINIFetch, 4) // production NewApp owns this channel; testTabApp leaves it nil
+	a.charINIres = make(chan charINIFetch, 4) // production NewApp owns this channel; newTestApp leaves it nil
 	client := network.NewClientNotFoundTTL(0, netproxy.Direct())
 	addAssets(t, a, client)
 	a.d.Client = client

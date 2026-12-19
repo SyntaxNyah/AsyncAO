@@ -15,7 +15,7 @@ import (
 // the two strips added together and not one of them, because a screen offsetting by
 // only the menu bar would put its first row straight under the tab chips.
 func TestTopChromeHIsTheSumOfTheTwoStrips(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if got := a.topChromeH(); got != menuBarH {
 		t.Errorf("with no sessions the band = %d, want just the menu bar (%d)", got, menuBarH)
 	}
@@ -43,7 +43,7 @@ func TestTopChromeHDropsTheMenuBarOnFullWindowOverlays(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.tabs = []*courtTab{{state: a.activeState()}}
 			a.activeTab = 0
 			tc.set(a)
@@ -62,7 +62,7 @@ func TestTopChromeHDropsTheMenuBarOnFullWindowOverlays(t *testing.T) {
 // every screen would keep offsetting its content past a strip that is not there. The
 // tab strip is unaffected — it docks under the bar and reads topChromeH itself.
 func TestHidingTheMenuBarGivesTheBandBack(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.seedHiddenFromPrefs() // the production path that builds a.hidden
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
@@ -104,7 +104,7 @@ func TestHidingTheMenuBarGivesTheBandBack(t *testing.T) {
 // and then the menu bar left a themed user with no mouse chrome at all, while the
 // old two-way guard could never fire.
 func TestMenuBarIsAMouseLifeline(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.seedHiddenFromPrefs()
 
 	// Hiding two of the three is allowed — one route survives.
@@ -123,7 +123,7 @@ func TestMenuBarIsAMouseLifeline(t *testing.T) {
 		t.Error("the refusal must say why, not silently do nothing")
 	}
 	// Order must not matter: the menu bar is not privileged, it is just one of three.
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	b.seedHiddenFromPrefs()
 	b.setPanelHiddenGuarded(panelMenuBar, true)
 	b.setPanelHiddenGuarded(ctrlSettingsSlot, true)
@@ -133,7 +133,7 @@ func TestMenuBarIsAMouseLifeline(t *testing.T) {
 	}
 	// A wholesale write that strands (a saved set predating the guard, a profile
 	// apply, a prefs import) is normalised on load instead of refused.
-	c := testTabApp(t)
+	c := newTestApp(t, fullTestApp, nil)
 	c.d.Prefs.SetHiddenPanels([]string{panelToolbox, ctrlSettingsSlot, panelMenuBar})
 	c.seedHiddenFromPrefs()
 	if c.panelHidden(panelToolbox) {
@@ -145,7 +145,7 @@ func TestMenuBarIsAMouseLifeline(t *testing.T) {
 // theme's design canvas is laid out inside the height LEFT under the band and
 // offset down by it, so it can never slide beneath the strips.
 func TestThemedCanvasSitsUnderTheChromeBand(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.themeRects = map[string]theme.Rect{
@@ -185,7 +185,7 @@ func TestThemedCanvasSitsUnderTheChromeBand(t *testing.T) {
 // share one cache — so the cache key has to include the band or an export would
 // inherit the window's offset (a black stripe across every exported frame).
 func TestExportFrameCarriesNoChromeBand(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.themeRects = map[string]theme.Rect{
@@ -226,7 +226,7 @@ func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
 	}
 	for _, tc := range modes {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.tabs = []*courtTab{{state: a.activeState()}}
 			a.activeTab = 0
 			a.themeRects = map[string]theme.Rect{
@@ -256,7 +256,7 @@ func TestThemedWidgetsStayClearOfTheBandInEveryFitMode(t *testing.T) {
 		})
 	}
 	// And the overflow modes really do overflow, or the loop above proved nothing.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.themeRects = map[string]theme.Rect{
@@ -338,7 +338,7 @@ func applyThemeGeometryWithSidecarForTest(a *App, layout map[string]theme.Rect, 
 // the client chrome band. The author's line did nothing and said nothing.
 func TestThemeAuthorCanPlaceTheTabStripFromTheSidecar(t *testing.T) {
 	const themeName = "authored-tabbar"
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetTheme(themeName, "")
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true })
 	a.tabs = []*courtTab{{state: a.activeState()}}
@@ -370,7 +370,7 @@ func TestThemeAuthorCanPlaceTheTabStripFromTheSidecar(t *testing.T) {
 
 	// And the silent case is unchanged: a theme with no sidecar still gets the
 	// client seed, still reports it, and still docks.
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	b.d.Prefs.SetTheme(themeName+"-bare", "")
 	b.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true })
 	b.tabs = []*courtTab{{state: b.activeState()}}
@@ -389,7 +389,7 @@ func TestThemeAuthorCanPlaceTheTabStripFromTheSidecar(t *testing.T) {
 // the tab strip.
 func stageTabbarlessCourtroom(t *testing.T, themeName string) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetTheme(themeName, "")
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = true }) // default-ON today; pinned so a default flip can't silently un-gate these
 	a.tabs = []*courtTab{{state: a.activeState()}}
@@ -626,7 +626,7 @@ func parkTabStripForTest(a *App, themeName string, r theme.Rect) {
 // on any other screen the same cache must NOT move it (the strip paints over every
 // screen, so a latched courtroom rect would teleport it on the lobby).
 func TestTabStripFollowsTheThemeRect(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: a.activeState()}}
 	a.activeTab = 0
 	a.activeState().room = newRoomForTest(t)

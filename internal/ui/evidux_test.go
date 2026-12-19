@@ -6,7 +6,7 @@ import "testing"
 // selection swap (or Add new) while the editor is open must ask first and leave
 // the current selection untouched; a swap while not editing applies directly.
 func TestRequestEvidenceSelectionAsksWhileEditing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().evidIdx = 0
 	a.activeScreen().evidEditing = true
 	a.requestEvidenceSelection(2)

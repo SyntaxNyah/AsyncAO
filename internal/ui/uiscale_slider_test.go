@@ -17,7 +17,7 @@ import (
 func TestManualUIScaleCommitOnRelease(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx.Ren = ren
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.UIScaleAutoOn = false })
 	a.uiScalePct = 100

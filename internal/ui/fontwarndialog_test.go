@@ -12,7 +12,7 @@ import (
 // intend to install the fonts, and the second showing is what teaches people to
 // dismiss a dialog without reading it.
 func TestFontWarnDialogOpensOncePerTheme(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	fams := []string{"Ace Name", "Igiari Cyrillic"}
 
 	if !a.maybeWarnMissingFonts("AceAttorney 2x", fams, "body", `C:\fonts`) {
@@ -40,7 +40,7 @@ func TestFontWarnDialogOpensOncePerTheme(t *testing.T) {
 // dismissed warning stays dismissed. Held in the preferences rather than in
 // memory precisely so "once per theme" does not silently mean "once per launch".
 func TestFontWarnDialogSurvivesARestart(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.maybeWarnMissingFonts("AceAttorney 2x", []string{"Ace Name"}, "body", "")
 	if !a.d.Prefs.Load().FontWarnShownFor("AceAttorney 2x") {
 		t.Fatal("showing the dialog did not record the theme")
@@ -60,7 +60,7 @@ func TestFontWarnDialogSurvivesARestart(t *testing.T) {
 // somebody sees a dialog. A theme that resolved everything, or one we have no
 // message for, opens nothing.
 func TestFontWarnDialogStaysShutWhenNothingIsMissing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for _, tc := range []struct {
 		name  string
 		fams  []string

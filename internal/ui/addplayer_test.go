@@ -150,7 +150,7 @@ func TestClosingTabNames(t *testing.T) {
 	elsewhere.sess.MyCharID = 0
 	elsewhere.sess.PlayerID = 6
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: first}, {state: added}, {state: unpicked}, {state: elsewhere}}
 	names := a.closingTabNames(a.tabs[0])
 	if len(names) != 2 || names[0] != "Edgeworth" || names[1] != "player 5" {

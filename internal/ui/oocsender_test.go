@@ -11,7 +11,7 @@ func TestOOCSenderNameInk(t *testing.T) {
 	const wide = 1000
 	serverInk := sdl.Color{R: 250, G: 200, B: 40, A: 255}
 	playerInk := sdl.Color{R: 90, G: 220, B: 250, A: 255}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 	a.pushOOC("Server: welcome", "Server", true)
 	a.pushOOC("Bob: hi", "Bob", false)

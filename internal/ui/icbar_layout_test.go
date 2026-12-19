@@ -40,7 +40,7 @@ func TestICBarSlotsAreEditable(t *testing.T) {
 		}
 		seen[label] = true
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	def := sdl.Rect{X: 100, Y: 50, W: 200, H: 24}
 	if got := a.slotRect(slotICInput, def, 1000, 800); got != def {
 		t.Errorf("no override: slotRect = %+v, want the default %+v", got, def)
@@ -206,7 +206,7 @@ func TestICBarPreFXSurvive720p(t *testing.T) {
 	// width math — tailReserve is minICInputW whether it's ON or OFF. This test builds the
 	// real prefs and flips MessageCounter both ways; the survival outcome must be IDENTICAL,
 	// which structurally guards against a future re-coupling of the counter into the tail.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	var last struct {
 		pre, fx  bool
 		inputW   int32

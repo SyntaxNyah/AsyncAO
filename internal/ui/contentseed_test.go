@@ -249,7 +249,7 @@ func TestContentSeedLocalMountResolves(t *testing.T) {
 	// default is [.webp], so only the full-chain walk finds it.
 	seedMount(t, mount, "characters/phoenix/(a)normal.png", pngBytes())
 
-	a, origin := testTabApp(t), assets.LocalOriginFor([]string{mount})
+	a, origin := newTestApp(t, fullTestApp, nil), assets.LocalOriginFor([]string{mount})
 	addAssets(t, a, assets.NewLocalFetcher([]string{mount}), mount)
 	if !strings.HasPrefix(origin, assets.LocalScheme) {
 		t.Fatalf("mount origin %q is not a local:// origin", origin)

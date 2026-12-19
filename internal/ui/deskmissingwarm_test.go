@@ -31,7 +31,7 @@ func TestWarmKeeperSkipsAConclusivelyMissingDesk(t *testing.T) {
 		if err != nil {
 			t.Skipf("texture store unavailable: %v", err)
 		}
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.d.Store = store
 		a.activeState().room = &courtroom.Courtroom{}
 		a.activeState().room.Scene.ShowDesk = true
@@ -64,7 +64,7 @@ func TestWarmKeeperSkipsAConclusivelyMissingDesk(t *testing.T) {
 // sprites used).
 func TestCharINIURLGoesThroughTheCharacterFolderSeam(t *testing.T) {
 	const origin = "https://cdn/base/"
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	a.activeState().urls = courtroom.NewURLBuilder(origin)
 	if got, want := a.charINIURL("SG/Faris NyanNyan"), origin+"characters/sg/faris%20nyannyan/char.ini"; got != want {

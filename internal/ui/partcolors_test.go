@@ -11,7 +11,7 @@ import (
 )
 
 func TestPartColorsCache(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetLayoutPartColor(partLog, "ff0080")
 	a.d.Prefs.SetLayoutPartColor(partChatbox, "102030")
 	a.d.Prefs.SetLayoutPartColor(partOOC, "zz-bad") // unparseable = off, never a panic

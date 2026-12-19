@@ -259,7 +259,7 @@ func TestOverlayFenceZeroAlloc(t *testing.T) {
 // publishes nothing (fencing a slim grip's whole strip would eat clicks over empty
 // pixels — the mirror of the bug being fixed).
 func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.hidden = map[string]bool{} // App init seeds this; a bare fixture must too
 	const w, h = int32(1280), int32(720)
 	c := a.ctx
@@ -339,7 +339,7 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 	// hole. Each flag is set on a fresh App: the switch is first-match-wins, and a
 	// stale flag would make later cases unreachable.
 	for i := range courtroomModals {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.hidden = map[string]bool{}
 		a.toolboxPinned = true // expanded, so a fence WOULD be published but for the modal
 		if !courtroomModals[i].open(a) {
@@ -386,7 +386,7 @@ func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.hidden = map[string]bool{}
 	a.uiScalePct = 100
@@ -425,7 +425,7 @@ func TestCompactToolboxDrawsFromExactlyOneSite(t *testing.T) {
 // draw but not the predicate is the dead-band bug above; one added to the
 // predicate but not the draw blanks the courtroom with nothing on screen.
 func TestCourtroomModalUpMatchesDraw(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.courtroomModalUp() {
 		t.Fatal("a fresh App has no modal open")
 	}

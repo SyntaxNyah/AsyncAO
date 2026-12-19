@@ -12,7 +12,7 @@ import (
 // font (the wrapToWidth headless-test convention: ~8px/char) so no SDL is
 // needed.
 func TestAreaWrappedWordWraps(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	long := "Courtroom Number One With A Very Long Extended Name For Wrapping"
 	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{long, "Lobby"},
@@ -41,7 +41,7 @@ func TestAreaWrappedWordWraps(t *testing.T) {
 // width, zoom, and font chain must return the cached slice untouched, and a
 // bump of areaInfoSeq (what EventAreasUpdated does) must force a rebuild.
 func TestAreaWrappedCache(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Alpha", "Beta"},
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}, {Players: -1}},
@@ -70,7 +70,7 @@ func TestAreaWrappedCache(t *testing.T) {
 // WIDTH at once. With one slot the two rebuilt each other's rows every frame —
 // and this rebuild word-wraps every area, which allocates.
 func TestAreaWrappedSlotsAreIndependent(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Alpha", "Beta", "Alabama"},
 		AreaInfo: []courtroom.AreaInfo{{Players: -1}, {Players: -1}, {Players: -1}},
@@ -127,7 +127,7 @@ func TestMusicCategoryLabel(t *testing.T) {
 // visible, a collapsed header hides its tracks, and an EXPANDED header (or no
 // header at all yet) shows every track.
 func TestRefreshMusicGroups(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Music: []string{
 		"==Cave Story==", "a.mp3", "b.mp3",
 		"==Umineko==", "c.mp3",
@@ -162,7 +162,7 @@ func TestRefreshMusicGroups(t *testing.T) {
 // tracks must reveal that track AND pull in its header for context — manual
 // collapse state is bypassed while searching, not mutated.
 func TestRefreshMusicGroupsSearchBypassesCollapse(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Music: []string{
 		"==Cave Story==", "balcony.mp3", "gravity.mp3",
 		"==Umineko==", "dawn.mp3",
@@ -192,7 +192,7 @@ func TestRefreshMusicGroupsSearchBypassesCollapse(t *testing.T) {
 // (the default all-expanded state), and both bump musicCollapseGen so the
 // memoized row layout rebuilds.
 func TestSetAllMusicCollapsed(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Music: []string{
 		"==A==", "a1.mp3", "==B==", "b1.mp3", "b2.mp3",
 	}}

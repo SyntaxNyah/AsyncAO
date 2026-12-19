@@ -99,7 +99,7 @@ func TestAO2OnlyThemeIsRefusedAtApply(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetTheme(name, root)
 	awaitThemeApply(t, a)
 
@@ -134,7 +134,7 @@ func TestAO2OnlyThemeIsRefusedAtApply(t *testing.T) {
 // `_ = res.sidecar` and this test must fail on ovLiveMovedKey. If it does not, the
 // gate is measuring the mirror again.
 func TestThemeApplyRunsTheOverridesTier(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetTheme(ovLiveThemeName, ovWriteLiveTheme(t))
 	awaitThemeApply(t, a)
 

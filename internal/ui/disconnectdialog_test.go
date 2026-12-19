@@ -16,7 +16,7 @@ import (
 // is a no-op (no async theme reload). One live tab holds the session.
 func froomApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.d.Viewport = render.NewViewport(nil, false)
@@ -242,7 +242,7 @@ func TestDialogCloseAlwaysReleasesFence(t *testing.T) {
 // tab's connection dying must mark the tab dead and LATCH its reason, but must NOT
 // pop the dialog over whatever ACTIVE tab the user is looking at.
 func TestParkedTabDeathArmsWithoutActiveModal(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	bg := &courtTab{state: &sessionState{serverName: "Background", serverKey: "ws://bg"}, inCourt: true}
 	a.tabs = []*courtTab{bg, {state: a.activeState()}}
 	a.activeTab = 1

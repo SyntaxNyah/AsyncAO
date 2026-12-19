@@ -20,7 +20,7 @@ import (
 // wireRoomCharMeta is where a room is handed the char.ini-backed callbacks; a
 // room that leaves this one nil silently loses the middle rung of the name chain.
 func TestEveryRoomGetsTheShownameRung(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	room := &courtroom.Courtroom{}
 	a.wireRoomCharMeta(room, nil)
 	if room.Chars == nil {
@@ -43,7 +43,7 @@ func TestEveryRoomGetsTheShownameRung(t *testing.T) {
 // answers a real EMPTY name, and reading emptiness as "not fetched" would put
 // the folder name back on exactly the characters that asked for none.
 func TestShownameRungIsUnknownUntilTheFetchLands(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// A real origin, because charMetaFor keys by the full char.ini URL and answers
 	// nothing at all without one — the same per-server separation every cache in
 	// this client is built on.

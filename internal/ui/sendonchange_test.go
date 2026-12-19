@@ -23,7 +23,7 @@ func newRoomForTest(t testing.TB) *courtroom.Courtroom {
 	t.Cleanup(func() { _ = prefs.Close() })
 	mount := t.TempDir()
 	local := assets.NewLocalFetcher([]string{mount})
-	a := withSession(&App{d: Deps{Prefs: prefs}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
 	addAssets(t, a, local, mount)
 	return courtroom.NewCourtroom(courtroom.NewURLBuilder(local.BaseURL()), a.d.Media, a.d.Cache, nil, courtroom.NopAudio{})
 }
@@ -41,7 +41,7 @@ func msgFor(charID int, name, text string) *protocol.ChatMessage {
 // recorder therefore re-injects the speaker's remembered style into a COPY of a
 // no-marker line (never the live msg), keeping recordings self-contained.
 func TestRecEventSelfContainsStyle(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeState().room = newRoomForTest(t)
 	style := scene.SpriteStyle{Tint: true, R: 200, G: 40, B: 40, Glow: true}
 

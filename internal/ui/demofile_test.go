@@ -400,7 +400,7 @@ func TestDemoDefaultOriginPolicy(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			if tc.mounts {
 				a.d.Prefs.SetLocalAssets(true, []string{mount})
 				a.d.Prefs.SetLayeredAssets(true)
@@ -450,7 +450,7 @@ func TestMountOriginIgnoresEnabledFlag(t *testing.T) {
 			name = "connected"
 		}
 		t.Run(name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.d.Prefs.SetLocalAssets(false, []string{mount})
 			a.d.Prefs.SetLayeredAssets(true)
 			if connected {
@@ -476,7 +476,7 @@ func TestMountOriginIgnoresEnabledFlag(t *testing.T) {
 // positive "resolving from your local assets" note. This is the end-to-end proof
 // that the empty-origin warning is suppressed when mounts cover the demo.
 func TestDemoImportUnderMountsWarnsPositively(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	mount := t.TempDir()
 	a.d.Prefs.SetLocalAssets(true, []string{mount})
 	a.d.Prefs.SetLayeredAssets(true)
@@ -510,7 +510,7 @@ func TestDemoImportUnderMountsWarnsPositively(t *testing.T) {
 // imported with no mounts AND no session gets an empty origin and the honest
 // empty-origin warning (the v1.72.0 behavior — not regressed by the policy).
 func TestDemoImportNoMountsNoSessionWarns(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	demo := strings.Join([]string{
 		"SC#Phoenix#%",
 		demoMS("Phoenix", "hold it", 0),

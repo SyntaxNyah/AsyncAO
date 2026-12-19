@@ -18,7 +18,7 @@ func newShapeTestApp(t *testing.T) (*App, func()) {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	store, err := render.NewTextureStoreBudget(ren, 0)
 	if err != nil {

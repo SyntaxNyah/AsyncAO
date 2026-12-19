@@ -30,7 +30,7 @@ func stripSpaces(s string) string {
 // IC rows key off entry adjacency, OOC rows off the cont flags built at wrap
 // time. Nil fonts take the 8 px/char fallback measure, so 160 px ≈ 20 chars.
 func TestLogHangingIndent(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.logPct = DefaultScalePct
 	a.oocPct = DefaultScalePct
 
@@ -69,7 +69,7 @@ func TestLogHangingIndent(t *testing.T) {
 // the scrollbar gutter all miss. Rows 1..3 hold one hard-split link (id 0, the
 // wrapped-across-rows case), row 5 holds two distinct links side by side.
 func TestOOCHoverSpan(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.drawingPane().oocWrapLink = []linkSpan{
 		{row: 1, x0: 0, x1: 100, link: 0, url: "u1"},
 		{row: 2, x0: 0, x1: 100, link: 0, url: "u1"},
@@ -221,7 +221,7 @@ func TestWrapEmojiAwareBreaksEmojiNames(t *testing.T) {
 // whitespace-stripped proves nothing was cut. Nil fonts take the 8 px/char
 // fallback, so a 160 px column holds ~20 chars; ~3000 chars → ~150 rows.
 func TestOOCWrapLongHelpNoLoss(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 
 	// A single paragraph (no '\n'): short single-spaced ASCII words so the wrap
@@ -266,7 +266,7 @@ const oocWrapMaxLinesPerEntryOld = 24
 // slice can't split a multibyte rune, and plain prose so it isn't mistaken for
 // an area list (which the /getarea paths would swallow before storing).
 func TestPushOOCStoreCapIntact(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	huge := strings.Repeat("x", oocLineCap+500) // comfortably over the cap
 	a.pushOOC(huge, "", false)
 	if len(a.logs().OOC()) != 1 {
@@ -280,7 +280,7 @@ func TestPushOOCStoreCapIntact(t *testing.T) {
 		t.Fatalf("stored entry %d bytes exceeds oocLineCap+… (%d)", len(stored), oocLineCap+len("…"))
 	}
 	// A legitimately long /help UNDER the cap is stored whole (not clipped).
-	a2 := testTabApp(t)
+	a2 := newTestApp(t, fullTestApp, nil)
 	fits := strings.Repeat("y", oocLineCap-1)
 	a2.pushOOC(fits, "", false)
 	if ooc := a2.logs().OOC(); len(ooc) != 1 || ooc[0].Text != fits {
@@ -295,7 +295,7 @@ func TestPushOOCStoreCapIntact(t *testing.T) {
 // longer than the budget hard-splits into more rows than the budget at width 8
 // px (≈ 1 char/row under the fallback metric).
 func TestOOCWrapPathologicalMarker(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 
 	// No spaces → the wrap hard-splits it; longer than the budget so it overflows.
@@ -352,7 +352,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 	if err != nil {
 		t.Skipf("embedded font: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := &Ctx{font: base, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
 	a.ctx = c
 	a.oocPct, a.logPct = DefaultScalePct, DefaultScalePct
@@ -429,7 +429,7 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 	if err != nil {
 		t.Skipf("embedded font: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = &Ctx{font: base, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
 	a.oocPct = DefaultScalePct
 	a.d.Prefs.SetBoldNames(true) // bold is the stock default; set it so the fixture can't drift

@@ -10,7 +10,7 @@ import (
 // TestExtrasBoxVisibility pins when the floating Extras box draws: opened, in a
 // live courtroom, and not shadowed by a blocking popup.
 func TestExtrasBoxVisibility(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 
@@ -33,7 +33,7 @@ func TestExtrasBoxVisibility(t *testing.T) {
 // only while the box is up AND the cursor is over it — so clicks in the box
 // don't leak through, but the courtroom stays live everywhere else.
 func TestBoxFencesPointer(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
@@ -59,7 +59,7 @@ func TestBoxFencesPointer(t *testing.T) {
 // box then tracks the cursor by the captured grab offset and is marked placed,
 // and release ends the drag.
 func TestExtrasDrag(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
@@ -100,7 +100,7 @@ func TestExtrasDrag(t *testing.T) {
 // the threshold pops the widget into its own box (removed from the grid, set as
 // the active drag), and that box then tracks the cursor by its grab offset.
 func TestExtrasWidgetTearOff(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1280), int32(720)
 	cell := sdl.Rect{X: 200, Y: 200, W: 160, H: 34}
 	const id = 3
@@ -148,7 +148,7 @@ func TestExtrasWidgetTearOff(t *testing.T) {
 // TestExtrasReattach pins closing a torn-off box: it's removed, its widget
 // returns to the grid, and no drag is left dangling.
 func TestExtrasReattach(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.extrasDetached = []detachedWidget{{id: 5, x: 100, y: 100}, {id: 2, x: 200, y: 200}}
 	a.extrasDetachDragging = true
 	a.reattachWidget(0)
@@ -167,7 +167,7 @@ func TestExtrasReattach(t *testing.T) {
 // over a detached box fences even off the main box, an in-flight drag fences
 // regardless of position, and the cursor clear of every box does not.
 func TestBoxFencesPointerDetached(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
@@ -197,7 +197,7 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 // a live surface, that box still fences the courtroom (clicks can't leak), while
 // the closed main box does not.
 func TestExtrasDetachedPersistsClosed(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1280), int32(720)
@@ -224,7 +224,7 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 // resize that grows W/H with the drag, a far-inward drag clamps at the minimum,
 // and a release ends it.
 func TestExtrasResize(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true
@@ -265,7 +265,7 @@ func TestExtrasResize(t *testing.T) {
 // resize that grows the box with the drag, a far-inward drag clamps at the
 // minimum, and release ends it.
 func TestDetachedResize(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1280), int32(720)
@@ -327,7 +327,7 @@ func TestPointerFence(t *testing.T) {
 // entry, reattaching clears the slot, and reconstruction ignores unknown / already-
 // torn ids without unbounding the set.
 func TestTornWidgetPersistence(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1280), int32(720)
 	id := 3 // a stable, in-range extrasWidgets() index
 	if id >= len(a.extrasWidgets()) {

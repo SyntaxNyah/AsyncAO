@@ -15,7 +15,7 @@ import (
 )
 
 func TestEditorUndoChordRoutesCtrlZY(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.classicEdit = true
 	a.classicOv = map[string][4]float64{slotViewport: {0.1, 0.1, 0.5, 0.5}}
 	a.pushClassicUndo()                                        // snapshot BEFORE the "drag"
@@ -42,7 +42,7 @@ func TestEditorUndoChordRoutesCtrlZY(t *testing.T) {
 }
 
 func TestEditorUndoChordScope(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	// No editor armed: the chord falls through to normal hotkey dispatch.
 	a.ctx.hotkey = sdl.K_z

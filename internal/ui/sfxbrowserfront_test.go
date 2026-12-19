@@ -9,7 +9,7 @@ import (
 // TestSfxBrowserHidesTheExtrasBox: opened from the Extras box, the SFX Browser shows in front, as the Wardrobe and
 // Jukebox do; the box comes back when it closes (#32).
 func TestSfxBrowserHidesTheExtrasBox(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.showWidgets = true

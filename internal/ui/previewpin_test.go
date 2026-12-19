@@ -51,7 +51,7 @@ func TestPreviewChromeRectsAreDisjointAndInsideTheFrame(t *testing.T) {
 // TestPreviewPinLatchAndPrefBothHoldTheBox pins previewIsPinned: the per-session
 // latch (a right-click open) OR the sticky preference keeps the box up.
 func TestPreviewPinLatchAndPrefBothHoldTheBox(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.previewIsPinned() {
 		t.Fatal("a fresh session must not be pinned (the pref defaults OFF)")
 	}
@@ -70,7 +70,7 @@ func TestPreviewPinLatchAndPrefBothHoldTheBox(t *testing.T) {
 // pref on, clearing only the latch would leave the pref holding the box up and the
 // pin button would look broken.
 func TestTogglePreviewPinClearsBoth(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewPinned = true })
 	a.previewPinned = false
 	a.togglePreviewPin()
@@ -88,7 +88,7 @@ func TestTogglePreviewPinClearsBoth(t *testing.T) {
 // ignored the pin AND skipped closeSpritePreview — so the trigger's dwell id was never cleared and the already-elapsed
 // hover re-opened the box the very next frame (the trap closeSpritePreview documents).
 func TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.previewBase = "char/x/(a)normal"
 	a.ctx.hoverID = "emote:normal"
 	a.ctx.clicked = true
@@ -113,7 +113,7 @@ func TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell(t *testing.T) {
 // is not "stop pinning previews". The screen-switch orphan drop (which calls
 // closeSpritePreview) must not silently wipe a setting the user chose.
 func TestClosePreviewClearsTheLatchNotThePreference(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewPinned = true })
 	a.previewBase, a.previewPinned = "x", true
 	a.closeSpritePreview()

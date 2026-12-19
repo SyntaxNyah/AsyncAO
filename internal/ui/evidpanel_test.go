@@ -10,7 +10,7 @@ import (
 // floating box now, so opening it does NOT fence the whole courtroom (you can keep
 // chatting / follow the log) — only the cursor being OVER the panel fences.
 func TestEvidencePanelNonBlocking(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
@@ -39,7 +39,7 @@ func TestEvidencePanelNonBlocking(t *testing.T) {
 // (not centred) so it can't blanket the IC input / log — the practical point of #5
 // (keep talking while browsing evidence). Once dragged (placed) the floatWin wins.
 func TestEvidencePanelDefaultClearsInput(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1000), int32(800)
 	if r := a.evidPanelRect(w, h); r.X != floatWinMargin || r.Y != floatTitleH {
 		t.Errorf("first-open evidence rect = %+v, want top-left (X=%d, Y=%d) so the IC input/log stay clear", r, floatWinMargin, floatTitleH)

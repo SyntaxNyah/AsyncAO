@@ -16,7 +16,7 @@ const tabEventsServer = "wss://behind.example"
 // behindTab is a tab behind the screen on tabEventsServer, with a session that knows two characters.
 func behindTab(t *testing.T) (*App, *courtTab) {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sess := courtroom.NewOfflineSession("Phoenix", "Edgeworth")
 	tab := &courtTab{state: &sessionState{serverName: "Behind", serverKey: tabEventsServer, sess: sess}}
 	a.tabs = append(a.tabs, tab)
@@ -100,7 +100,7 @@ func TestBackgroundDisconnectDetachesConnection(t *testing.T) {
 // markConnectionTabsEnded still clears conn on a tab already marked dead by the EventDisconnect path, and keeps the
 // reason that path latched.
 func TestMarkConnectionTabsEndedClearsAlreadyDeadTabConn(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	conn := &connection.Connection{}
 	tabs := []*courtTab{
 		{state: &sessionState{serverName: "Dead", conn: conn}, dead: true, deadReason: "Kicked: afk"},
@@ -154,7 +154,7 @@ func TestServerLinesOnlyCountUnreadWithNotifyOnOOC(t *testing.T) {
 
 // the pinned tab counts as background except that it is on screen, so it counts no unread messages.
 func TestPinnedTabCountsNoUnread(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	active := &courtTab{state: a.activeState()}
 	pinned := &courtTab{state: &sessionState{serverName: "Pinned", serverKey: "ws://pinned",
 		sess: courtroom.NewOfflineSession("Phoenix", "Edgeworth")}}

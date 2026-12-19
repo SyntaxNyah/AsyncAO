@@ -24,10 +24,10 @@ import (
 // reaches the network fails by timing out rather than by quietly succeeding.
 const packAppOrigin = "http://pack.invalid.test/base/"
 
-// packApp is testTabApp plus a streaming Manager with a folder holding files layered over packAppOrigin.
+// packApp is a full test App plus a streaming Manager with a folder holding files layered over packAppOrigin.
 func packApp(t *testing.T, files map[string]string) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	addAssets(t, a, network.NewClientNotFoundTTL(0, netproxy.Direct()))
 

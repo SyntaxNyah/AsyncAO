@@ -233,7 +233,7 @@ func TestElemInkNeedsColorSetNotHasFont(t *testing.T) {
 // backdrop, and returns it.
 func inkApp(t *testing.T, backdrop map[themeFontElem]int) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	th := loadAceAttorney2x(t)
 	res := &themeApply{}
 	res.buildThemeFontTable(th, nil)
@@ -261,7 +261,7 @@ func TestElemInkGuardKeepsHighContrast(t *testing.T) {
 // found_song brush per row first, which is a synchronous local disk stat per row
 // and a deliberate non-goal here — so the ink drops instead.
 func TestElemInkGuardDropsLowContrast(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	th := loadAceAttorney2x(t)
 	res := &themeApply{}
 	res.buildThemeFontTable(th, nil)
@@ -291,7 +291,7 @@ func TestElemInkOnlyOnCanvas(t *testing.T) {
 // TestThemeFontsOffClearsInk: the opt-out zeroes the whole table, which is the
 // only reason this feature needs no preference of its own.
 func TestThemeFontsOffClearsInk(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFonts = false })
 	th := loadAceAttorney2x(t)
 	res := &themeApply{}
@@ -312,7 +312,7 @@ func TestThemeFontsOffClearsInk(t *testing.T) {
 // Zeroing the ink there would make an accessibility font silently discard the
 // theme's palette too.
 func TestElemInkSurvivesAUserFontOverride(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {

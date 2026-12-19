@@ -134,7 +134,7 @@ func TestCharSelectThemedRowNeedsItsThreeEssentials(t *testing.T) {
 	}
 	// A classic (non-themed) grid never carries the themed row either: there is no
 	// canvas layout for it to be consistent with.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	lay := a.charSelectLayout(w, h)
 	if a.charSelectWidgetsThemed(lay, a.charSelectGridPlan(w, 0, lay)) {
 		t.Error("a themeless install claimed the themed control row")
@@ -346,7 +346,7 @@ func TestCharSelectFilterIsAO2sTakenCheckbox(t *testing.T) {
 // CHECKED on every join (charselect.cpp:99) and never persists it; the zero value
 // would silently hide every taken character on a fresh session.
 func TestCharSelectTakenFilterDefaultsToShowing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.activeScreen().charShowTaken {
 		t.Error("a fresh session hides taken characters — AO2 seeds char_taken checked")
 	}

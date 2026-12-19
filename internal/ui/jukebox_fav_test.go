@@ -10,7 +10,7 @@ import (
 // every playlist are gathered (in playlist/entry order), the count label is
 // cached, and the list is memoized against the library revision.
 func TestRefreshJukeFavs(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Build entries with field assignment for Fav (avoids the keyed-literal
 	// "unknown field" build glitch noted in memory).
 	a0 := config.JukeboxEntry{Title: "a0", URL: "u0"}

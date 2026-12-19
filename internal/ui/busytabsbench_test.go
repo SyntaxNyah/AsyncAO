@@ -150,7 +150,7 @@ func BenchmarkTabSwitch(b *testing.B) {
 // at 20 a second. Graphics memory needs the real client and is measured there.
 func BenchmarkBusyTabsMemory(b *testing.B) {
 	for i := 0; i < b.N; i++ {
-		a := testTabApp(b)
+		a := newTestApp(b, fullTestApp, nil)
 		for t := 0; t < busyMemoryTabs; t++ {
 			a.tabs = append(a.tabs, &courtTab{state: &sessionState{serverName: "busy", serverKey: "ws://busy.example"}})
 		}

@@ -35,7 +35,7 @@ var (
 // hit-tested against).
 func previewFenceApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.previewBase = "characters/Phoenix/(a)normal"

@@ -1094,7 +1094,7 @@ func existingAorecs(t *testing.T) map[string]bool {
 // never touch T1 or the pool's async delivery, so no channel drainer is needed).
 func headlessProbeApp(t *testing.T, source assets.Fetcher, localMode bool) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !localMode {
 		addAssets(t, a, source)
 		return a
@@ -1108,7 +1108,7 @@ func headlessProbeApp(t *testing.T, source assets.Fetcher, localMode bool) *App 
 // seedMount — standing in for the cache tiers the probe would have filled.
 func localMgr(t *testing.T, mount string) (*media.Manager, string) {
 	t.Helper()
-	a := testTabApp(t) // reuse its prefs (a real config); we only need the Manager
+	a := newTestApp(t, fullTestApp, nil) // reuse its prefs (a real config); we only need the Manager
 	local := assets.NewLocalFetcher([]string{mount})
 	addAssets(t, a, local, mount)
 	return a.d.Media, local.BaseURL()

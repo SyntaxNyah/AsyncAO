@@ -32,7 +32,7 @@ func sharedConnApp(t *testing.T, bgChar, activeChar string) (*App, *connection.C
 	}
 	t.Cleanup(conn.Close)
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{} // disabled device: alert calls are safe no-ops
 	a.activeState().conn = conn
 	a.activeState().playerID = 1
@@ -386,7 +386,7 @@ func TestActiveDropWithAutoReconnectFreezesUnderDialog(t *testing.T) {
 func TestActiveConnectionBudgetsBackgroundPlayers(t *testing.T) {
 	const frames = 150
 	conn := &connection.Connection{}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	bgState := &sessionState{serverName: "Shared", serverKey: "ws://shared", conn: conn,
 		playerID: connection.FirstPlayerID, sess: courtroom.NewOfflineSession("Phoenix")}
 	act := &sessionState{serverName: "Shared", serverKey: "ws://shared", conn: conn, playerID: 1,

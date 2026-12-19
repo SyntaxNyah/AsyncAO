@@ -50,7 +50,7 @@ func TestICEntryUsesColor(t *testing.T) {
 // it narrows to the entries that use the selected colour and invalidates the
 // cache on every colour change (back to "Any color" restores the full set).
 func TestICLogFilterColor(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.logs().AppendIC(tab.ICLine{Text: "Phoenix: hello court", Speaker: "Phoenix"})             // white, no inline
 	a.logs().AppendIC(tab.ICLine{Text: "Edgeworth: OBJECTION", Color: 2, Speaker: "Edgeworth"}) // red message colour
 	a.logs().AppendIC(tab.ICLine{Text: "Maya: green fact", Speaker: "Maya", Styles: []scene.StyleRun{{Len: 11, Color: 1}}})

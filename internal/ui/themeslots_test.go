@@ -331,7 +331,7 @@ func TestOOCToggleLabelNamesTheVisiblePanel(t *testing.T) {
 // QString::number(n + 1) + ": " + comment), and the empty-comment fallback, which
 // is deliberately NOT AO2's — see the comment at ensureEmoteChoices.
 func TestEmoteDropdownRowIndexIsTheEmoteIndex(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().emotes = []courtroom.Emote{
 		{Comment: "normal", Anim: "normal"},
 		{Comment: "", Anim: "pointing"}, // no comment: falls back to the anim name
@@ -363,7 +363,7 @@ func TestEmoteDropdownRowIndexIsTheEmoteIndex(t *testing.T) {
 // draw site calls this EVERY frame, so a guard that misses would rebuild three
 // strings per frame forever on the zero-allocation render path.
 func TestEnsureEmoteChoicesIsAllocFreeWhenSettled(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal", Anim: "normal"}, {Comment: "point", Anim: "point"}}
 	a.ensureEmoteChoices() // prime
 

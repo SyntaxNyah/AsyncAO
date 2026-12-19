@@ -28,7 +28,7 @@ import (
 // snapshots the pending line — so a server-swallowed message costs a re-Enter,
 // not a retype.
 func TestSendICKeepsInputUntilEcho(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	var sent []protocol.Packet
 	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 	a.activeState().sess.MyCharID = 7
@@ -51,7 +51,7 @@ func TestSendICKeepsInputUntilEcho(t *testing.T) {
 // pending line and the one-shot evidence present, clearing the box because it
 // still holds exactly what was sent.
 func TestOwnEchoClearsUnchangedInput(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().IC, a.draftRef().ICPendingSent, a.draftRef().EvidencePresent = "same line", "same line", true
 
 	a.noteOwnICEcho()
@@ -66,7 +66,7 @@ func TestOwnEchoClearsUnchangedInput(t *testing.T) {
 // between send and echo survives (AO2-Client wipes it; we only clear an
 // UNCHANGED box), while the pending snapshot is still consumed.
 func TestOwnEchoKeepsEditedInput(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().IC, a.draftRef().ICPendingSent = "already retyping the next line", "the sent line"
 
 	a.noteOwnICEcho()
@@ -85,7 +85,7 @@ func TestOwnEchoKeepsEditedInput(t *testing.T) {
 // portion is consumed; the continuation the user was already typing survives
 // verbatim, so it is never lost and never has to be retyped.
 func TestOwnEchoStripsAppendedContinuation(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().IC, a.draftRef().ICPendingSent = "gotcha and here's more", "gotcha"
 
 	a.noteOwnICEcho()
@@ -105,7 +105,7 @@ func TestOwnEchoStripsAppendedContinuation(t *testing.T) {
 // being special-cased into an unconditional clear (a plausible slip: reading
 // "nothing pending" as "a blankpost was sent, so clear anyway").
 func TestOwnEchoStripsAppendedContinuation_EmptyPending(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().IC, a.draftRef().ICPendingSent = "fresh draft", ""
 
 	a.noteOwnICEcho()
@@ -121,7 +121,7 @@ func TestOwnEchoStripsAppendedContinuation_EmptyPending(t *testing.T) {
 // that stops routing through it — or diverges in what it passes — breaks this
 // test instead of silently reverting to the old exact-match behavior.
 func TestActiveTabOwnEchoStripsAppendedContinuation(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.activeState().sess.MyCharID = 0
 	a.draftRef().IC, a.draftRef().ICPendingSent = "gotcha and here's more", "gotcha"
@@ -143,7 +143,7 @@ func TestActiveTabOwnEchoStripsAppendedContinuation(t *testing.T) {
 // prefix-strip lands for a background/pinned tab too — the dossier's claim
 // that a single shared method covers both tabs, pinned rather than assumed.
 func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
 	ct := &courtTab{state: &sessionState{
@@ -167,7 +167,7 @@ func TestBackgroundEchoStripsAppendedContinuation(t *testing.T) {
 // routeBackgroundEvent clears a tab's pending line only on ITS OWN char id —
 // a foreign speaker (the race winner) must never touch it.
 func TestBackgroundEchoClearsParkedInput(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.MyCharID = 0
 	ct := &courtTab{state: &sessionState{

@@ -34,7 +34,7 @@ var nudgeCanvas = theme.Rect{X: 0, Y: 0, W: 714, H: 579}
 // persisted layout by name. Only a caller passing a COMPUTED key can reach it, which
 // is exactly what W7's element work will be doing.
 func TestRegSlotRefusesAnUnnamedSlot(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	r := sdl.Rect{X: 10, Y: 20, W: 30, H: 40}
 	a.regSlot("", r, r)
 	if _, present := a.slotReg[""]; present {
@@ -363,7 +363,7 @@ const (
 // registered and selected — the state a press leaves behind.
 func stageClassicNudge(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.screen = ScreenCourtroom
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().sess = &courtroom.Session{}
@@ -809,7 +809,7 @@ var elemNudgeRect = theme.Rect{X: 101, Y: 403, W: 90, H: 24}
 // rect is the thing being moved, and the bake is what turns it into pixels afterwards.
 func stageElementNudge(t *testing.T, mutate func(*theme.Element)) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.screen = ScreenCourtroom
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().sess = &courtroom.Session{}

@@ -79,7 +79,7 @@ func TestToolIconAllocFree(t *testing.T) {
 // panelHidden(panelToolbox) — so a user who hid the toolbox can still reach the
 // per-piece list. The old showUICfg field is gone; this is now the only trigger.
 func TestUICfgRetired(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{} // handleHotkeys early-returns without a session
 	a.hidden = map[string]bool{}                // App init seeds this; bare test fixture must too
 	a.setPanelHidden(panelToolbox, true)        // hide the grip: the un-strand scenario
@@ -111,7 +111,7 @@ func TestUICfgRetired(t *testing.T) {
 // reach the toolbox Edit chip. With no theme layout, openLayoutEditor arms the
 // classic slot editor (classicEdit).
 func TestEditLayoutHotkey(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{} // handleHotkeys early-returns without a session
 	// Bind the action to whatever name SDL gives Ctrl+F2's keycode (headless
 	// GetKeyName can differ from the "f2" default the dispatch compares against), so
@@ -148,7 +148,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Real fonts + renderer so the panel actually draws and hit-tests; a live
 	// surface (room + sess + no blocking popup) so extrasSurfaceLive is true; the
 	// backing hidden map (it lives on App, not sessionState); and the panel's own
@@ -210,7 +210,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = c
 	a.hidden = map[string]bool{}
 	a.activeState().sess = courtroom.NewOfflineSession()
@@ -301,7 +301,7 @@ func TestToolboxPieceMatches(t *testing.T) {
 // empty filter reports the full unfiltered height. Uses the guard-free counts, so
 // no SDL is needed.
 func TestToolboxFilteredContentHShrinks(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Derive showBtnGrid exactly as drawToolboxPieces does, so the empty-filter
 	// height matches toolboxPiecesContentH regardless of the test theme.
 	showBtnGrid := !a.d.Prefs.Load().LegacyDevTheme

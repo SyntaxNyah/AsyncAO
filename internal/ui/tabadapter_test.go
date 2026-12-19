@@ -8,7 +8,7 @@ import (
 
 // sending from a tab uses that tab's own model value, not a transient copy.
 func TestSendUsesTheTabsOwnModel(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a", sess: courtroom.NewOfflineSession("Phoenix")}}
 	a.tabs = []*courtTab{first}
 	a.activeTab = 0

@@ -161,7 +161,7 @@ func TestPairPreviewFitIsHeightBoundAndCentred(t *testing.T) {
 // there is no preference, no seed and no migration behind these — a fresh
 // session's pair placement is dead centre, and anything else came from a WRITE.
 func TestPairOffsetsDefaultToZero(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.draftRef().PairOffX != 0 || a.draftRef().PairOffY != 0 {
 		t.Fatalf("fresh pair offsets = %d,%d, want 0,0", a.draftRef().PairOffX, a.draftRef().PairOffY)
 	}

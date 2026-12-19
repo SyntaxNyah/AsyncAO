@@ -10,7 +10,7 @@ import (
 // local (default) reads the cached local:// origin, stream reads the server URL,
 // and a local request with no mounts falls back to streaming.
 func TestEvidURL(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeState().urls = courtroom.NewURLBuilder("https://server/base")
 
 	// Default (local) with a cached local:// origin.

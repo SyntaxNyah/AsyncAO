@@ -6,7 +6,7 @@ import "testing"
 // a new sound is appended and selected — reusing the IC-bar dropdown's sfxChoiceIdx so the dropdown
 // reflects the browser's pick.
 func TestSelectSFXOverride(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().sfxChoices = []string{sfxAutoLabel, "stab", "boom"}
 	a.draftRef().SFXChoice = 0
 
@@ -31,7 +31,7 @@ func TestSelectSFXOverride(t *testing.T) {
 // TestSfxBrowserRows pins the list: starred favourites first, then this character's distinct sounds
 // (a sound that's BOTH is shown once, as a favourite), and the query filters case-insensitively.
 func TestSfxBrowserRows(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().Iniswap = "tester"                                                       // activeCharName() -> "tester" (no session needed)
 	a.activeScreen().sfxChoices = []string{sfxAutoLabel, "stab", "boom"}                  // idx 0 is auto; "stab"/"boom" are char sounds
 	a.activeScreen().sfxChoicesForName, a.activeScreen().sfxChoicesForCount = "tester", 0 // matches ensureSFXChoices' guard (0 emotes) -> no rebuild

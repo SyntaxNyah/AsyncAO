@@ -12,7 +12,7 @@ import (
 // sess.AreaInfo), so the draw loop looks up the right player count / status /
 // lock for each shown row rather than the wrong parallel entry.
 func TestRefreshAreaFilter(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Areas: []string{
 		"Courtroom 1", "Basement", "Courtyard", "Rooftop", "Court Records",
 	}}
@@ -38,7 +38,7 @@ func TestRefreshAreaFilter(t *testing.T) {
 // and neither memo ever hit. Same clobber trick as the memo test below: a slot
 // that re-scanned would refill its result.
 func TestRefreshAreaFilterSlotsDoNotEvictEachOther(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Areas: []string{"Alpha", "Beta", "Alabama"}}
 
 	if got := a.refreshAreaFilter("al", areaQuerySlotOwn); len(got) != 2 {
@@ -64,7 +64,7 @@ func TestRefreshAreaFilterSlotsDoNotEvictEachOther(t *testing.T) {
 // by mutating the RESULT slice out from under the memo — a re-scan would rebuild
 // it, the memo leaves it as-is.
 func TestRefreshAreaFilterMemo(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Areas: []string{"Alpha", "Beta", "Alabama"}}
 
 	if got := a.refreshAreaFilter("al", areaQuerySlotOwn); len(got) != 2 { // Alpha (0), Alabama (2)

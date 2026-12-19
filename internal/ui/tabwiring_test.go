@@ -28,7 +28,7 @@ func captureTabSession(t *testing.T, a *App) *[]protocol.Packet {
 // name goes on the wire, the draft's recall ring/box update through Draft.SendOOC, and a blank OOCName field is not
 // polluted by the wire-only fallback.
 func TestSubmitOOCRoutesThroughTabSendOOC(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sent := captureTabSession(t, a)
 	a.draftRef().OOC = "hello there"
 	a.activeScreen().oocRecalling = true
@@ -58,7 +58,7 @@ func TestSubmitOOCRoutesThroughTabSendOOC(t *testing.T) {
 // TestSendICRoutesThroughTabSendIC pins that the IC composer's clean path builds the MS through tab.Tab.SendIC and
 // copies the Draft state back (pending line kept until echo, one-shot arms cleared).
 func TestSendICRoutesThroughTabSendIC(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sent := captureTabSession(t, a)
 	a.activeState().sess.Features = protocol.ParseFeatures([]string{protocol.FeatureCCCCIC})
 	a.draftRef().IC = "hold it!"
@@ -89,7 +89,7 @@ func TestSendICRoutesThroughTabSendIC(t *testing.T) {
 // TestRequestMusicTrackRoutesThroughTabSendMusic pins that the music list sends MC through tab.Tab.SendMusic with the
 // draft showname override and the resolved preference flags.
 func TestRequestMusicTrackRoutesThroughTabSendMusic(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sent := captureTabSession(t, a)
 	a.activeState().sess.Features = protocol.ParseFeatures([]string{protocol.FeatureCCCCIC, protocol.FeatureEffects})
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicFlagsVal = 3 })
@@ -109,7 +109,7 @@ func TestRequestMusicTrackRoutesThroughTabSendMusic(t *testing.T) {
 // TestSendModCallRoutesThroughTabSendModCall pins that the Call Mod panel path sends ZZ and logs the client line
 // through tab.Tab.SendModCall (once, committed back into the session's OOC log).
 func TestSendModCallRoutesThroughTabSendModCall(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sent := captureTabSession(t, a)
 
 	a.sendModCall("  spam  ")
@@ -126,7 +126,7 @@ func TestSendModCallRoutesThroughTabSendModCall(t *testing.T) {
 // TestSendDirectMessageRoutesThroughTabSendPM pins that a one-to-one DM sends through tab.Tab.SendPM and mirrors its
 // clean text into the partner's PM thread.
 func TestSendDirectMessageRoutesThroughTabSendPM(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sent := captureTabSession(t, a)
 
 	a.sendDirectMessage("Phoenix", "hello")

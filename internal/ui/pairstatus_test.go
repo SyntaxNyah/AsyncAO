@@ -11,7 +11,7 @@ import (
 // message clears it (so the map reflects the player's CURRENT pairing), matching is case-insensitive,
 // and the map stays bounded by pairPartnersCap.
 func TestNotePairPartner(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	paired := &protocol.ChatMessage{CharName: "Phoenix", Pair: protocol.PairInfo{CharID: 5, Name: "Maya"}}
 	solo := &protocol.ChatMessage{CharName: "Phoenix"}
 

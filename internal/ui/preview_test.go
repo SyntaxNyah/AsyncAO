@@ -35,7 +35,7 @@ func TestUnionRect(t *testing.T) {
 // box, vanish if the cursor strays off that path, and close promptly once the cursor has
 // reached the box and then left it.
 func TestSpritePreviewTravelCorridor(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
@@ -103,7 +103,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 // pinned "over trigger" true forever and the box could never leave-close —
 // close-on-leave must demand the pointer actually be ON the remembered rect.
 func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
@@ -122,7 +122,7 @@ func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 // already-elapsed dwell re-opens the box on the very next frame — the silent
 // re-arm that carried a "closed" preview across a char pick into the courtroom.
 func TestCloseSpritePreviewDisarmsDwell(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.previewBase = "x"
 	a.ctx.hoverID = "char:x"
 	a.closeSpritePreview()
@@ -137,7 +137,7 @@ func TestCloseSpritePreviewDisarmsDwell(t *testing.T) {
 // a switched-away preview has no owner: it held the event-driven loop at the
 // ACTIVE cap and its ghost rect kept claiming wheel/press on the new screen.
 func TestScreenSwitchDropsOrphanPreview(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.screen = ScreenCharSelect
 	a.noteScreenTransition() // absorb the initial lobby→charselect flip
 	a.previewBase, a.previewPinned = "x", true
@@ -360,7 +360,7 @@ func TestRightClickPreviewStillPinsWithPopupsEnabled(t *testing.T) {
 // inside.
 func TestTemporaryPreviewPopOutButtonPinsAndOpensWindow(t *testing.T) {
 	for _, popOutAlready := range []bool{false, true} {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.previewBase, a.previewTemp = "char/x/(a)normal", true
 		a.previewFrameRect = sdl.Rect{X: 100, Y: 100, W: 200, H: 240}
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(popOutAlready) })

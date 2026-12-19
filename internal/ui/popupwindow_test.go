@@ -206,7 +206,7 @@ func newPreviewFeedApp(t testing.TB) *App {
 		t.Fatalf("prefs: %v", err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{ctx: ctx, activeTab: -1, uiScalePct: DefaultScalePct})
+	a := newTestApp(t, bareTestApp, &App{ctx: ctx, activeTab: -1, uiScalePct: DefaultScalePct})
 	a.d.Prefs, a.d.Store = prefs, store
 	a.resetSessionState()
 	a.setSource(spriteSource{base: previewFeedFixtureBase, kind: assets.AssetTypeCharSprite}, "")

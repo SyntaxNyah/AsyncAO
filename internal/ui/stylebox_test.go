@@ -87,7 +87,7 @@ func TestHuePaintSliderRoundTrip(t *testing.T) {
 // mode: it is nothing but Tint+Grayscale, two v1 wire fields, so the marker an
 // old client decodes carries the full effect (no new bytes, no degradation).
 func TestHuePaintIsExistingWire(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	p := a.d.Prefs.Load().MySpriteStyle
 	p.Tint, p.Grayscale = true, true
 	p.R, p.G, p.B = hsvToRGB(200.0/360, 1, 1)

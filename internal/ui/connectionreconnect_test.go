@@ -415,7 +415,7 @@ func TestPinnedDropWhileReconnectingClosesPane(t *testing.T) {
 	}
 	t.Cleanup(conn.Close)
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	pinned := &courtTab{state: &sessionState{serverName: "PinnedSrv", serverKey: url, conn: conn,
 		sess: courtroom.NewOfflineSession("Phoenix")}}
 	a.tabs = []*courtTab{{state: a.activeState()}, pinned}

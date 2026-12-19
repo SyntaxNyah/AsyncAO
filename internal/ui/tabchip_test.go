@@ -17,7 +17,7 @@ func TestTabChipShowsCharacterAndArea(t *testing.T) {
 	bgState.sess.PlayerID = 4
 	bgState.isAddedPlayer = true
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: activeState}, {state: bgState}, {state: bgState}}
 	a.activeTab = 0
 	a.tabs[0].state = activeState
@@ -135,7 +135,7 @@ func TestTabChipLabelFollowsSegmentSettings(t *testing.T) {
 	bgState := &sessionState{serverName: "Other", curArea: "Court", sess: courtroom.NewOfflineSession("Edgeworth")}
 	bgState.sess.MyCharID = 0
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: activeState}, {state: bgState}}
 	a.activeTab = 0
 	a.tabs[0].state = activeState
@@ -179,7 +179,7 @@ func TestTabChipLabelFollowsOrderAndDelimiter(t *testing.T) {
 	bgState := &sessionState{serverName: "Other", curArea: "Court", sess: courtroom.NewOfflineSession("Edgeworth")}
 	bgState.sess.MyCharID = 0
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: activeState}, {state: bgState}}
 	a.activeTab = 0
 	a.tabs[0].state = activeState

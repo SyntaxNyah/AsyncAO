@@ -160,7 +160,7 @@ func TestWarmRoom(t *testing.T) {
 // the warnLine — with nothing to leak (the loading shell holds no capture target
 // or encoder yet, so a failed load can't strand the scale bracket or an encoder).
 func TestTickGifLoadErrorTeardown(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	loadCh := make(chan gifLoadResult, gifLoadBuf)
 	a.gif = &gifExportJob{loading: true, loadCh: loadCh, loadName: "broken.demo", loadPath: "broken.demo", loadKind: exportWebP}
 	a.gifExporting = true
@@ -187,7 +187,7 @@ func TestTickGifLoadErrorTeardown(t *testing.T) {
 // always-alive "Reading …" overlay keeps drawing (the fix's headline behavior —
 // no frozen window with no screen).
 func TestTickGifLoadPendingKeepsOverlay(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	loadCh := make(chan gifLoadResult, gifLoadBuf) // empty: loader still working
 	a.gif = &gifExportJob{loading: true, loadCh: loadCh, loadName: "big.aorec", loadPath: "big.aorec"}
 	a.gifExporting = true
@@ -209,7 +209,7 @@ func TestTickGifLoadPendingKeepsOverlay(t *testing.T) {
 // in one storm). Uses the real capture-target/manager harness; skips headlessly
 // if SDL/render targets aren't available.
 func TestTickGifLoadTransitionsToWarming(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// A native-scale bracket that's a no-op (no font-cache rebuild needed headless).
 	a.ctx.textDevPct = DefaultScalePct
 
@@ -288,7 +288,7 @@ func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 // headlessly when SDL/render targets aren't available.
 func newWarmHarness(t *testing.T) (*App, *render.TextureStore) {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx.textDevPct = DefaultScalePct
 
 	// Drainer stop: registered FIRST so its cleanup runs LAST (t.Cleanup is

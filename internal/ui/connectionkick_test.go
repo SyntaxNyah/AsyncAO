@@ -56,7 +56,7 @@ func TestDispatchConnectionSurvivesServerKick(t *testing.T) {
 	}
 	defer conn.Close()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Neutralize the async theme reload Disconnect()→ensureThemeForSession would
 	// otherwise kick off: with the applied name already matching the pref, it's a
 	// no-op (themeAppliedName lives on App, so resetSessionState won't clear it).

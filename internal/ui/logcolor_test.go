@@ -112,7 +112,7 @@ func TestICLogColorsLandOnTheirLetters(t *testing.T) {
 		{"newline", `ab\n~cd~ef`, "cd", false, wide},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.logPct = DefaultScalePct
 			line, speaker, start, styles := icLogEntry(&protocol.ChatMessage{CharName: "Nya", Message: tc.msg}, true, nil)
 			a.logs().AppendIC(tab.ICLine{Text: line, Speaker: speaker, Styles: styles, BodyRuneStart: start, Stamp: "[12:00]"})

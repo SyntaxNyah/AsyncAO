@@ -42,7 +42,7 @@ func TestPinnedPaneDeathSurfacesWarning(t *testing.T) {
 	}
 	defer conn.Close()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// A background tab pinned as the float pane, on the live-then-closing conn.
 	pinned := &courtTab{state: &sessionState{
 		serverName: "PinnedServer",

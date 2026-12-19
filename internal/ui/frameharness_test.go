@@ -51,6 +51,8 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -525,20 +527,78 @@ func itoa32(v int32) string {
 // Used by the chip gates above and by anything later that clicks band chrome.
 func frameHarnessRectCentre(r sdl.Rect) (int32, int32) { return r.X + r.W/2, r.Y + r.H/2 }
 
-// withSession gives a hand-built App the empty session state NewApp would give it, since App reaches its session
-// through a pointer.
-func withSession(a *App) *App {
+// testAppKind picks how much of a real App a test gets.
+type testAppKind uint8
+
+const (
+	// bareTestApp is the fields the test gives plus the empty session NewApp would give.
+	bareTestApp testAppKind = iota
+	// fullTestApp adds real preferences with hotkeys on, a reset session, and the test's connections and transcripts
+	// closed at cleanup; no SDL, no network.
+	fullTestApp
+)
+
+// newTestApp builds a headless App for a test from the fields in a (nil for none); testing.TB so benchmarks can
+// stage one too.
+func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
+	t.Helper()
+	if a == nil {
+		a = &App{}
+	}
 	if a.appState == nil && len(a.tabs) == 0 {
 		a.appState = &sessionState{}
 	}
 	a.previewBox.owner = a
+	if kind == bareTestApp {
+		return a
+	}
+	if a.ctx == nil {
+		a.ctx = &Ctx{}
+	}
+	if a.tabs == nil {
+		a.activeTab = -1
+	}
+	prefs, err := config.New(filepath.Join(t.TempDir(), "prefs.json"))
+	if err != nil {
+		t.Fatalf("prefs: %v", err)
+	}
+	a.d.Prefs = prefs
+	// Hotkeys are opt-in in production, but the test fixtures exercise the
+	// dispatcher directly — enable them so those tests keep their old, on-by-default
+	// behaviour without each one having to opt in.
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.HotkeysEnabled = true })
+	a.resetSessionState()
+	// Detailed transcript logging is ON by default, so any test that writes an IC
+	// message opens a transcript writer goroutine (transcriptFor). Join it here so
+	// the suite does not leak one goroutine per message-writing test. A test that
+	// dials (connectWith) leaves a live protocol Conn — close it so its
+	// read/deliver/keepalive loops and the peer's websocket/handler all stop.
+	t.Cleanup(func() {
+		// Close every connection the test opened: one socket can be carried by several tabs (added players), and
+		// after a tab switch or a Disconnect the active state is not necessarily the one holding it.
+		closed := map[*connection.Connection]bool{}
+		closeConn := func(c *connection.Connection) {
+			if c != nil && !closed[c] {
+				closed[c] = true
+				c.Close()
+			}
+		}
+		closeConn(a.activeState().conn)
+		for _, tab := range a.tabs {
+			if tab != nil && tab.state != nil {
+				closeConn(tab.state.conn)
+			}
+		}
+		a.CloseTranscript()
+		_ = prefs.Close()
+	})
 	return a
 }
 
 // TestFrameFlagsSurviveAPassOnAnotherTabsState is bug 4: the pinned window and the editor preview point App at
 // another state for their pass, and a timed animation they draw must still keep frames coming for the window.
 func TestFrameFlagsSurviveAPassOnAnotherTabsState(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	savedPass := a.passState
 	a.passState = &sessionState{} // what the pinned pass does
 	a.NoteAnimating()

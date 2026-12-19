@@ -10,7 +10,7 @@ import (
 
 func newUpdateCheckApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.updateRes = make(chan updateCheckResult, 1)
 	a.updateChecking = true
 	return a
@@ -64,7 +64,7 @@ func TestStartUpdateCheckSkipsWhileInstalling(t *testing.T) {
 
 func TestTickPrereleaseOncePerBuild(t *testing.T) {
 	const rc2, rc3 = "v2.1.0-rc.2", "v2.1.0-rc.3"
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	untick := func() { a.d.Prefs.Update(func(sn *config.Settings) { sn.UpdatePrerelease = false }) }
 	ticked := func() bool { return a.d.Prefs.Load().UpdatePrerelease }
 

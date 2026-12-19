@@ -17,8 +17,8 @@ import (
 // and it is empty for the whole pre-screen half of App.Frame, which is where the
 // claim runs. Seeding the wrong one is how this file used to pass against a claim
 // that could not fire — see the frame-driven gate below.
-func focusTestApp() *App {
-	a := withSession(&App{ctx: &Ctx{}, macroBind: -1})
+func focusTestApp(t testing.TB) *App {
+	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
 	a.screen = ScreenCourtroom
 	a.ctx.drawnFieldSeq = []string{icFieldID}
 	return a
@@ -122,7 +122,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},
 		{"the IC field is not on screen", func(a *App) { a.ctx.drawnFieldSeq = nil }},
 	} {
-		a := focusTestApp()
+		a := focusTestApp(t)
 		a.ctx.typed = "h"
 		tc.mangle(a)
 		before := a.ctx.focusID
@@ -139,7 +139,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 // (FocusField) is what survives the same frame's click-away unfocus regardless of
 // where the calling widget sits in draw order.
 func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
-	a := focusTestApp()
+	a := focusTestApp(t)
 	a.bounceFocusToIC()
 	if a.ctx.focusNext != icFieldID {
 		t.Errorf("focus queued onto %q, want %q", a.ctx.focusNext, icFieldID)
@@ -149,14 +149,14 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	}
 	// Shared widgets (the SFX picker also appears in the theme editor's preview)
 	// call it unconditionally, so it must be inert off the courtroom.
-	b := focusTestApp()
+	b := focusTestApp(t)
 	b.screen = ScreenSettings
 	b.bounceFocusToIC()
 	if b.ctx.focusNext != "" {
 		t.Error("the bounce must be a no-op outside the courtroom")
 	}
 	// …and while a bind capture owns the next key.
-	d := focusTestApp()
+	d := focusTestApp(t)
 	d.shownameBindFor = "Judge"
 	d.bounceFocusToIC()
 	if d.ctx.focusNext != "" {
@@ -170,7 +170,7 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 // frame — stealing focus from the OOC box, the search fields and the layout editor
 // for as long as the bar is on screen. Only a click bounces.
 func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
-	a := focusTestApp()
+	a := focusTestApp(t)
 	if got := a.bounceOnToggle(true, false); !got {
 		t.Error("the toggle's new value must pass straight through")
 	}
@@ -180,7 +180,7 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 	// Unchanged: no bounce. This is also what keeps Flip's two views (the IC bar and
 	// the Pair panel) from bouncing each other — the second draw carries the value
 	// the first already wrote.
-	b := focusTestApp()
+	b := focusTestApp(t)
 	if got := b.bounceOnToggle(true, true); !got {
 		t.Error("an unchanged toggle must still pass its value through")
 	}
@@ -193,7 +193,7 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 // is `custom_sfx = ""; focus_ic_input();` (courtroom.cpp:5498-5502) — picking a sound
 // is a step in composing the line, so the keyboard goes back to the line.
 func TestSFXPickBouncesFocusAndAuditions(t *testing.T) {
-	a := focusTestApp()
+	a := focusTestApp(t)
 	a.applySFXPick(0) // row 0 is "auto": no audition, so no audio device is needed
 	if a.draftRef().SFXChoice != 0 {
 		t.Errorf("the pick did not land (idx %d)", a.draftRef().SFXChoice)
@@ -267,7 +267,7 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 // every bounce assertion below would pass or fail for the wrong reason.
 func colorPickTestApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.screen = ScreenCourtroom
 	a.macroBind = macroBindIdle
 	return a
@@ -292,7 +292,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		{"a capture owns the key", true, false, true, sdl.K_m, 0},
 		{"no key this frame", true, false, false, 0, 0},
 	} {
-		a := withSession(&App{ctx: &Ctx{}, macroBind: -1})
+		a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
 		a.ctx.keyPressed, a.ctx.altHeld, a.ctx.ctrlHeld = tc.key, tc.alt, tc.ctrl
 		if tc.arm {
 			a.shownameBindFor = "Judge"
@@ -303,7 +303,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 	}
 	// Focus is deliberately NOT a fence any more: an Alt chord is never text, so a
 	// bind must still fire while the user is in the chat box.
-	a := withSession(&App{ctx: &Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
 	a.ctx.keyPressed, a.ctx.altHeld, a.ctx.focusID = sdl.K_m, true, icFieldID
 	if a.bareBindKey() != sdl.K_m {
 		t.Error("an Alt chord must fire even with the IC box focused — it can never be mistaken for typing")

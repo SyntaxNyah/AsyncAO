@@ -28,7 +28,7 @@ func TestOwnerMusicInputs(t *testing.T) {
 	const activeKey = "wss://active:2096"
 	const ownerKey = "wss://owner:2096"
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
 	a.activeState().serverKey = activeKey
 	activeTab := &courtTab{state: &sessionState{serverKey: activeKey}}
@@ -72,7 +72,7 @@ func TestOwnerMusicInputs(t *testing.T) {
 
 // TestOwnerClearedOnStop pins that the active tab's real track makes it the policy owner and a ~stop clears it.
 func TestOwnerClearedOnStop(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().serverName, a.activeState().serverKey = "Srv", "wss://srv:2096"
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	active := &courtTab{state: a.activeState()}
@@ -95,7 +95,7 @@ func TestOwnerClearedOnStop(t *testing.T) {
 // TestBackgroundMusicEventFollowsPolicy pins that a background tab's track change only reaches the channel while that
 // tab owns it under Music across tabs, and a second tab on the same server does not count as the owner.
 func TestBackgroundMusicEventFollowsPolicy(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
 	mk := func(track string) *courtTab {
@@ -132,7 +132,7 @@ func TestBackgroundMusicEventFollowsPolicy(t *testing.T) {
 // TestMusicSettingsDrivePolicy pins that the cross-tab toggle updates the music policy and streaming-off clears the
 // owner.
 func TestMusicSettingsDrivePolicy(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = false })
 	a.activeState().serverName, a.activeState().serverKey = "Srv", "wss://srv:2096"
@@ -165,7 +165,7 @@ func TestMusicSettingsDrivePolicy(t *testing.T) {
 // TestRouteBackgroundEventMusicPreservesLatch pins that a background EventMusic only changes music state and leaves
 // the deadReason kick/ban latch untouched.
 func TestRouteBackgroundEventMusicPreservesLatch(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{}
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.MusicAcrossTabs = true })
 	tab := &courtTab{state: &sessionState{serverName: "BG", serverKey: "wss://bg:2096", urls: courtroom.NewURLBuilder("https://cdn.example/base/")}}

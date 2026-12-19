@@ -6,7 +6,7 @@ import "testing"
 // drops the focused text field (caret stops blinking, typing goes elsewhere)
 // and a nil-ctx App (headless) is safe.
 func TestNoteFocusLostClearsFocus(t *testing.T) {
-	a := withSession(&App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
 	a.ctx.focusID = icFieldID
 	a.ctx.selAnchor = 5
 
@@ -20,6 +20,6 @@ func TestNoteFocusLostClearsFocus(t *testing.T) {
 	}
 
 	// A headless/partial App must not panic.
-	bare := *withSession(&App{})
+	bare := *newTestApp(t, bareTestApp, nil)
 	bare.NoteFocusLost()
 }

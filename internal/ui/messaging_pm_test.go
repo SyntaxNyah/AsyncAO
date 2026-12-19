@@ -45,7 +45,7 @@ func TestPMThreadBounds(t *testing.T) {
 		t.Fatalf("config.New: %v", err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{d: Deps{Prefs: prefs}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
 	a.activeState().serverKey = "s"
 
 	// Per-thread line cap keeps only the newest tab.PMThreadLineCap lines.
@@ -65,7 +65,7 @@ func TestPMThreadBounds(t *testing.T) {
 	}
 
 	// detectIncomingPM: outgoing echo creates nothing; a real "PM from" records once.
-	a2 := withSession(&App{d: Deps{Prefs: prefs}})
+	a2 := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
 	a2.activeState().serverKey = "s"
 	a2.detectIncomingPM("PM sent to Phoenix: hi")
 	if len(a2.logs().PMThreads()) != 0 {

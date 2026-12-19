@@ -21,7 +21,7 @@ var menuBarUnderRect = sdl.Rect{X: 40, Y: 4, W: 120, H: 14}
 // path — TextWidth returns 0 without a font, so titles are pad-only but present.
 func stageMenuBarApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx.mouseX, a.ctx.mouseY = -1, -1 // start with the pointer off every rect
 	return a
 }
@@ -842,7 +842,7 @@ func stageMenuBarDrawApp(t *testing.T) (*App, func()) {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.screen = ScreenLobby

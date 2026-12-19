@@ -215,7 +215,7 @@ func buildAceCensusAt(t *testing.T, winW, winH int32) ([]censusBox, *themeLayout
 	}
 	applyAO2DefaultRects(layout)
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.themeRects = layout
 	a.d.Prefs.SetThemeFit(config.ThemeFitNative)
 	a.themeLay.valid = false

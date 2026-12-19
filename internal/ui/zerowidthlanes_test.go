@@ -286,7 +286,7 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 	marker := courtroom.EncodeStyleMarker(scene.SpriteStyle{Tint: true, R: 9, G: 9, B: 9})
 	const url = "https://example.test/x"
 
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.pushIC(a.activeState(), "Nick: see "+url+marker, 0, "Nick")
 	if len(a.logs().IC()) != 1 {
 		t.Fatalf("pushIC stored %d entries, want 1", len(a.logs().IC()))

@@ -41,7 +41,7 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.activeState().sess = courtroom.NewOfflineSession("Phoenix", "Edgeworth")
 			a.activeState().sess.Areas = []string{"Courtroom"}
 			tc.setup(a)
@@ -70,7 +70,7 @@ func TestNoSessionEverFiresATimedRosterPoll(t *testing.T) {
 // server that refuses now SAYS SO instead of being silently latched off, and repeated
 // presses still collapse to one command.
 func TestAManualRosterFetchStillWorksAndShowsItsReply(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.frameNow = time.Now()
 

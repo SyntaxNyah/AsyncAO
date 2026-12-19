@@ -10,7 +10,7 @@ import (
 
 // TestWebAOModeBriefHold: webAO mode gives a sprite that is only decoding a moment to land, then plays regardless.
 func TestWebAOModeBriefHold(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir()
 	local, cleanup := wireLocalManager(t, a, dir)
 	defer cleanup()

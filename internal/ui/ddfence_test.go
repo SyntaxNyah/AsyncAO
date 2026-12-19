@@ -14,7 +14,7 @@ import (
 // cursor is simultaneously inside a floating panel's rect. Closed (or cursor off
 // the list), the panel fence behaves exactly as before.
 func TestOpenDropdownPunchesThroughPanelFence(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)

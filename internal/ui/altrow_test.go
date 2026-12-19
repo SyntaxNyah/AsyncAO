@@ -20,7 +20,7 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := withSession(&App{d: Deps{Prefs: prefs}, ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: &Ctx{}})
 	a.activeScreen().emotePerPage = 9
 	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal"}}
 	a.activeScreen().emoteVisible = []int{0}

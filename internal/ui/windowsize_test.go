@@ -125,7 +125,7 @@ func TestCenteredWindowPosTargetsTheGivenDisplay(t *testing.T) {
 // and the window simply IS the canvas. It is also the only rect present on 100%
 // of the reference corpus, unlike char_select.
 func TestThemeDesignWindowSizeReadsTheCourtroomRect(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if _, _, ok := a.themeDesignWindowSize(); ok {
 		t.Error("no theme loaded must report no design size (the Settings entry hides)")
 	}
@@ -155,7 +155,7 @@ func TestThemeDesignWindowSizeReadsTheCourtroomRect(t *testing.T) {
 // band: scale exactly 1, no horizontal bars, and the vertical origin sitting exactly
 // on the band with nothing left over.
 func TestThemeDesignResizeDeliversOneToOne(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// One session, strip undragged: the live band then equals themeDesignWindowInset,
 	// which is the state the snap target is computed for (a real courtroom).
 	a.tabs = []*courtTab{{state: a.activeState()}}
@@ -193,7 +193,7 @@ func TestThemeDesignResizeDeliversOneToOne(t *testing.T) {
 // the window below the floor. Those themes letterbox permanently, which is the
 // correct reproduction: upscaling is the one thing stock AO2 never does.
 func TestThemeDesignResizeClampsToTheMinimumWindow(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	stageThemeCanvas(a, 256, 256) // the corpus's `Viewport` theme
 	if !a.applyThemeDesignWindowSize() {
 		t.Fatal("applyThemeDesignWindowSize reported no design size")
@@ -209,7 +209,7 @@ func TestThemeDesignResizeClampsToTheMinimumWindow(t *testing.T) {
 // pipeline on a texture eviction, mid-scene) would yank the window whenever it
 // fired.
 func TestThemeResizeOneShotFiresOnceThenClears(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	gen := startThemeApply(a)
 	a.themeResizeArmGen = gen
 	landThemeApplyGen(a, gen, designCanvas(714, 579))
@@ -242,7 +242,7 @@ func TestThemeResizeOneShotFiresOnceThenClears(t *testing.T) {
 // ensureThemeForSession server bind spend it, which is the one thing the feature
 // promises never to do.
 func TestThemeResizeArmingIsNotSpentByAnOlderApply(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// A heal (or a server bind) starts first, carrying the OLD theme's canvas.
 	stale := startThemeApply(a)
 	// The user then picks a theme: a newer apply, and the arming names IT.
@@ -276,7 +276,7 @@ func TestThemeResizeArmingIsNotSpentByAnOlderApply(t *testing.T) {
 // whatever that later apply carries, which for a server bind is precisely the
 // "never when a server binds its own theme" guarantee.
 func TestThemeResizeArmingIgnoresANewerApply(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	picked := startThemeApply(a)
 	a.themeResizeArmGen = picked
 	newer := startThemeApply(a)
@@ -301,7 +301,7 @@ func TestThemeResizeArmingIgnoresANewerApply(t *testing.T) {
 // the case a "did the theme name change?" heuristic gets wrong, because the
 // applied name starts empty and therefore always looks like a change.
 func TestThemeResizeNeverFiresUnarmed(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	landThemeApply(a, designCanvas(714, 579))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("boot apply persisted window %dx%d, want it untouched (0x0 = never set)", w, h)
@@ -322,7 +322,7 @@ func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 		landThemeApplyGen(a, gen, layout)
 	}
 	t.Run("fullscreen", func(t *testing.T) {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WindowFull = true })
 		armAndLand(a, designCanvas(714, 579))
 		if a.themeResizeArmGen != 0 {
@@ -336,7 +336,7 @@ func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 		// With the theme's courtroom geometry switched off the classic layout is on
 		// screen, so the theme's canvas is not what is being drawn and snapping the
 		// window to it would just make the classic layout cramped.
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
 		armAndLand(a, designCanvas(714, 579))
 		if a.themeResizeArmGen != 0 {
@@ -347,7 +347,7 @@ func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 		}
 	})
 	t.Run("theme declares no canvas", func(t *testing.T) {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		armAndLand(a, map[string]theme.Rect{"viewport": {X: 0, Y: 0, W: 256, H: 192}})
 		if a.themeResizeArmGen != 0 {
 			t.Error("the one-shot survived a theme with no courtroom rect")
@@ -364,7 +364,7 @@ func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 // the user asked for may arm the resize, or merely opening Settings would move
 // the window of everyone who has a custom theme folder saved.
 func TestThemeScanFromUserGatesTheAutoResize(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	t.Cleanup(resetThemeScanState)
 
 	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false}
@@ -408,7 +408,7 @@ func resetThemeScanState() {
 // it again. The intent is latched instead, so the in-flight scan's landing
 // honours it.
 func TestThemeScanIntentSurvivesABusyScan(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	t.Cleanup(resetThemeScanState)
 
 	// An automatic scan is already running (as it is for the first frames after
@@ -468,7 +468,7 @@ func awaitThemeScan(t *testing.T) themeScan {
 // theme root they never chose, while the folder they did choose was never scanned
 // at all. The request has to be re-issued instead.
 func TestThemeScanReIssuesForAStaleFolder(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	t.Cleanup(resetThemeScanState)
 
 	const staleRoot = `C:\old-theme-root`
@@ -519,7 +519,7 @@ func TestThemeScanReIssuesForAStaleFolder(t *testing.T) {
 // the bundled themes has an empty theme-folder field — so clearing the intent
 // there would swallow an "Apply & rescan" click and arm nothing.
 func TestThemeScanIntentSurvivesALandingThatResolvedNothing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	t.Cleanup(resetThemeScanState)
 
 	settings.themeBusy = true
@@ -554,7 +554,7 @@ func TestThemeScanIntentSurvivesALandingThatResolvedNothing(t *testing.T) {
 // stranded it for the life of the process. It still must not RESIZE there: a
 // newer apply can be a server binding its own theme.
 func TestThemeResizeArmingDisarmsWhenOutraced(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	picked := startThemeApply(a)
 	a.themeResizeArmGen = picked
 	newer := startThemeApply(a) // a heal, a purge recovery, or a server bind
@@ -581,7 +581,7 @@ func TestThemeResizeArmingDisarmsWhenOutraced(t *testing.T) {
 // CLASSIC layout, so its canvas is not on screen — offering "the window becomes
 // the canvas" or snapping to it would be a lie about what is being drawn.
 func TestThemeDesignSizeNeedsAViewportToo(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	courtOnly := map[string]theme.Rect{"courtroom": {X: 0, Y: 0, W: 714, H: 579}}
 	a.themeRectsOrig, a.themeRects = courtOnly, courtOnly
 	a.themeLay.valid = false
@@ -631,7 +631,7 @@ func TestThemeFitUpgradeSnapIsArmedOnceAtBoot(t *testing.T) {
 		t.Fatal("the pre-stamp file did not report the one-shot move — nothing would arm")
 	}
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs = upgraded
 	gen := startThemeApply(a)
 	a.armBootThemeResize(gen)
@@ -658,7 +658,7 @@ func TestThemeFitUpgradeSnapIsArmedOnceAtBoot(t *testing.T) {
 	if relaunched.ThemeFitDefaultJustMoved() {
 		t.Fatal("the move re-reported on the next launch — the window would snap every boot")
 	}
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	b.d.Prefs = relaunched
 	if w, h := b.d.Prefs.Load().WindowSize(); w != 714 || h != wantH {
 		t.Fatalf("the snapped window did not persist: reloaded %dx%d", w, h)
@@ -696,7 +696,7 @@ func TestThemeFitUpgradeSnapSkipsPreservedPicks(t *testing.T) {
 		t.Fatal("a preserved pick reported the move — their window would snap for no reason")
 	}
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs = prefs
 	a.armBootThemeResize(startThemeApply(a))
 	if a.themeResizeArmGen != 0 {
@@ -710,7 +710,7 @@ func TestThemeFitUpgradeSnapSkipsPreservedPicks(t *testing.T) {
 // not on screen at all, so the button would merely cramp the classic layout while
 // its hint promised the window would become the canvas.
 func TestThemeDesignSizeRowFollowsTheThemedLayout(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// No theme at all: nothing to offer either way.
 	if _, _, ok := a.themeDesignSizeOffer(); ok {
 		t.Error("offered a design size with no theme loaded")

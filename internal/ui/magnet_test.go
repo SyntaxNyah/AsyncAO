@@ -11,7 +11,7 @@ import (
 // not run this session) the sibling snap is a no-op, even with a candidate that
 // would otherwise capture it.
 func TestSnapToSiblingsNoOpBeforeRect(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.panelMagnetRects = []sdl.Rect{{X: 100, Y: 100, W: 200, H: 150}}
 	fw := &floatWin{x: 104, y: 100} // 4 px off the candidate's left; but lastWinW/H == 0
 	a.snapToSiblings(fw)
@@ -23,7 +23,7 @@ func TestSnapToSiblingsNoOpBeforeRect(t *testing.T) {
 // TestSnapToSiblingsEmptyCensusNoOp pins that with no candidates (a settled frame
 // or the only open panel) the sibling snap leaves the window exactly where it is.
 func TestSnapToSiblingsEmptyCensusNoOp(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.panelMagnetRects = a.panelMagnetRects[:0]
 	fw := &floatWin{x: 250, y: 175, lastW: 200, lastH: 150, lastWinW: 1000, lastWinH: 800}
 	a.snapToSiblings(fw)
@@ -39,7 +39,7 @@ func TestSnapToSiblingsEmptyCensusNoOp(t *testing.T) {
 // mouse position. This proves the magnet mutates fw.x/fw.y before the gesture-END
 // slot write sees it.
 func TestLivePanelDragPersistsSnappedRect(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1000), int32(800)
 
 	// Give the Group Chat panel a known placed geometry and stamp its rect() dims
@@ -91,7 +91,7 @@ func TestLivePanelDragPersistsSnappedRect(t *testing.T) {
 // flag) and any panel that isn't open, so a dragged panel never snaps to itself
 // or to an invisible sibling. It also stays within panelMagnetCap.
 func TestPanelMagnetCensusExcludesDraggedAndClosed(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1000), int32(800)
 
 	// Two panels open; the pair panel is the one being dragged.

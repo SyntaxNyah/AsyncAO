@@ -29,7 +29,7 @@ func TestOOCLogDrawsHalfVisibleBottomRow(t *testing.T) {
 	}
 	defer ct.Close()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.oocPct = DefaultScalePct
 	for range lineCount {

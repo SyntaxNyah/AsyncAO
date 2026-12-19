@@ -19,7 +19,7 @@ import (
 //   - a missing base inside the throttle window: the demand is skipped (the
 //     nil Manager again proves it), so a cold sprite can't spam the pool.
 func TestKeepSceneAssetsWarm(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.keepSceneAssetsWarm() // lobby: must be a no-op without Store/Manager
 
 	ren, cleanup := newCaptureHarness(t)
@@ -73,7 +73,7 @@ func TestKeepSceneAssetsWarm(t *testing.T) {
 // latch, a settled scene whose decoded working set exceeds the T1 main tier
 // churned decode→upload→evict→re-demand forever, whole cores at "idle".
 func TestSceneWarmFutilityLatch(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 	store, err := render.NewTextureStoreBudget(ren, 0)
@@ -111,7 +111,7 @@ func TestSceneWarmFutilityLatch(t *testing.T) {
 // over-tier or permanently-404 base stops being re-demanded from the
 // live-scene heal too — the nil Manager is the tripwire; a demand would panic.
 func TestHealSceneryFutilityLatch(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 	store, err := render.NewTextureStoreBudget(ren, 0)
@@ -134,7 +134,7 @@ func TestHealSceneryFutilityLatch(t *testing.T) {
 //   - landed-then-evicted-again cycles bound at warmMaxHealChurns;
 //   - an idle→ceremony phase transition resets everything, warm set unchanged.
 func TestSceneHealBudget(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	// Slow-load shape: repeated asks with no landing stay allowed up to the
 	// asks bound, then latch.
@@ -200,7 +200,7 @@ func TestSceneHealBudget(t *testing.T) {
 // no demand fires, at the futility cap none ever does — the nil Manager is
 // the tripwire for both — and a char/emote change resets the counters.
 func TestActiveWarmThrottleAndLatch(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 	store, err := render.NewTextureStoreBudget(ren, 0)

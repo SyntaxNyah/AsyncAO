@@ -270,7 +270,7 @@ func TestCharGridOverhangIsClippedNotShifted(t *testing.T) {
 // stands in.
 func TestCharSelectWithoutAThemeIsTheWardrobe(t *testing.T) {
 	const w, h int32 = 1152, 864
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.winW, a.winH = w, h
 	a.screen = ScreenCharSelect
 	if a.charSelectPlan(w, h).grid.themed || !a.charSelectIsWardrobe() {
@@ -540,7 +540,7 @@ func TestCharSelectorHaloIsAO2Geometry(t *testing.T) {
 // frame. The cache must produce the identical string, stay in lockstep with
 // charLower, and survive an out-of-range index without panicking a draw.
 func TestCharHoverIDsAreCachedNotRebuilt(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}, {Name: "Edgeworth"}}}
 	a.ensureCharLower()
 	if len(a.activeScreen().charHoverIDs) != len(a.activeState().sess.Chars) {
@@ -571,7 +571,7 @@ func TestCharHoverIDsAreCachedNotRebuilt(t *testing.T) {
 // heading was concatenated with the server name on every frame of a screen that is
 // otherwise pure integer layout.
 func TestCharSelectTitleIsCached(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if got := a.charSelectTitle(); got != charSelectHeading {
 		t.Errorf("no server: title = %q, want %q", got, charSelectHeading)
 	}

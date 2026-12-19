@@ -24,7 +24,7 @@ const (
 // nothing has been dragged and nothing is saved, so it must appear exactly where
 // it always did.
 func TestPiecesPanelKeepsItsOldHomeUntilMoved(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	got := a.toolboxPiecesRect(piecesTestW, piecesTestH)
 
 	if got.W != toolboxPiecesW {
@@ -43,7 +43,7 @@ func TestPiecesPanelKeepsItsOldHomeUntilMoved(t *testing.T) {
 // TestPiecesPanelFollowsWhereItWasDragged is the feature itself: once placed, the
 // panel is wherever the user put it.
 func TestPiecesPanelFollowsWhereItWasDragged(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	before := a.toolboxPiecesRect(piecesTestW, piecesTestH)
 
 	// Simulate a completed drag to the top-left.
@@ -64,7 +64,7 @@ func TestPiecesPanelFollowsWhereItWasDragged(t *testing.T) {
 // layout — so it must never be the thing that strands you. floatWin.rect clamps;
 // this pins that the panel actually goes through it.
 func TestPiecesPanelStaysOnScreen(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for _, pos := range []struct{ x, y int32 }{
 		{-5000, -5000},
 		{9000, 9000},
@@ -84,7 +84,7 @@ func TestPiecesPanelStaysOnScreen(t *testing.T) {
 // makes the panel behave like every other floating window rather than like a
 // special case that has to be remembered.
 func TestPiecesPanelIsInTheFloatingRegistry(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	var found *panelSlot
 	for i := range panelSlotTable {
 		if panelSlotTable[i].slot == slotPanelPieces {
@@ -114,7 +114,7 @@ func TestPiecesPanelIsInTheFloatingRegistry(t *testing.T) {
 // must stop above the filter field — otherwise grabbing the panel to move it
 // would swallow clicks meant for typing in it.
 func TestPiecesDragHandleClearsTheFilterBox(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	panel := a.toolboxPiecesRect(piecesTestW, piecesTestH)
 	handle := sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: toolboxFilterY}
 	filter := sdl.Rect{X: panel.X + pad, Y: panel.Y + toolboxFilterY, W: panel.W - 2*pad, H: toolboxFilterH}

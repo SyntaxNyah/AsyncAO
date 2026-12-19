@@ -17,7 +17,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	}
 	defer ctx.Destroy()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.formX = 20
 	a.formW = 520
@@ -97,7 +97,7 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 		settings.tabLabelDragActive, settings.tabLabelDragging = false, false
 	})
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.formX = 20
 	a.formW = 520

@@ -34,7 +34,7 @@ func TestLobbyAutoRefreshDue(t *testing.T) {
 // staged master URL has no scheme, so the fetch goroutine fails at request
 // build and only delivers an error through the (test-allocated) result channel.
 func TestLobbyEntryAutoRefresh(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	base := time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)
 	a.frameNow = base // fake clock: a.now() reads the frame snapshot (reconnect.go idiom)
 	a.lobbyResult = make(chan lobbyFetch, 1)
@@ -94,7 +94,7 @@ func TestLobbyEntryAutoRefresh(t *testing.T) {
 // in-flight dedup gate: a coalesced RefreshServers call starts no fetch, so it
 // must not push the cap out (only fetch STARTS arm it).
 func TestRefreshServersDedupKeepsCapStamp(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.frameNow = time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)
 	a.lobbyFetching = true // a fetch is already in flight
 	armed := a.frameNow.Add(-lobbyAutoRefreshMinInterval / 2)
@@ -113,7 +113,7 @@ func TestRefreshServersDedupKeepsCapStamp(t *testing.T) {
 // not no-op against RefreshServers' dedup gate and show the stale list for the
 // whole visit.
 func TestLobbyEntryDrainsParkedFetch(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	base := time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)
 	a.frameNow = base
 	a.lobbyResult = make(chan lobbyFetch, 1)

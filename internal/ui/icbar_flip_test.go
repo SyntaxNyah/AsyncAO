@@ -16,7 +16,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 )
 
-// flipSendApp wires a testTabApp with a capturing session that advertises the flipping,
+// flipSendApp wires a full test App with a capturing session that advertises the flipping,
 // cccc_ic, and effects features. cccc_ic lets the pair block ride the wire at all; effects
 // is what gates the "<id>^<order>" pair suffix — formatPairID emits ^order ONLY when the
 // server has "effects" (ms.go:460, features.go:22 "also gates pair ^order"), so without it
@@ -24,7 +24,7 @@ import (
 // app plus a pointer to the slice the session appends sent packets to.
 func flipSendApp(t *testing.T) (*App, *[]protocol.Packet) {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	var sent []protocol.Packet
 	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 	// A tiny two-char list so MyCharID / PairWith are in range and ParseMS accepts them.
@@ -94,7 +94,7 @@ func TestICBarFlipRidesSharedField(t *testing.T) {
 // pins that exact gate so a future refactor can't strand the toggle on a non-flipping
 // server (where AO2 hides ui_flip) or hide it on one that supports it.
 func TestICBarFlipGatedOnFlippingFeature(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	// No session → never shown (the nil guard).
 	a.activeState().sess = nil

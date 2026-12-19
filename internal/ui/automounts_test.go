@@ -9,7 +9,7 @@ import (
 // manual-then-auto, so a user's explicit folder always wins over a packages/
 // folder (issue #128).
 func TestLocalAssetsAppendsAutoMounts(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	mount := t.TempDir()
 	pkg := t.TempDir()
 	if !a.d.Prefs.SetLocalAssets(true, []string{mount}) {
@@ -29,7 +29,7 @@ func TestLocalAssetsAppendsAutoMounts(t *testing.T) {
 
 // TestLayeredAssetsAppendsAutoMounts pins the layered-mode twin of the above.
 func TestLayeredAssetsAppendsAutoMounts(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	mount := t.TempDir()
 	pkg := t.TempDir()
 	if !a.d.Prefs.SetLocalAssets(false, []string{mount}) {
@@ -50,7 +50,7 @@ func TestLayeredAssetsAppendsAutoMounts(t *testing.T) {
 // TestPackagesAloneCanBeUsed: with no folders of your own, packages still count as something local to read, so
 // streaming can stay off.
 func TestPackagesAloneCanBeUsed(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.haveLocalSources() {
 		t.Fatal("nothing local, but haveLocalSources said yes")
 	}
@@ -62,7 +62,7 @@ func TestPackagesAloneCanBeUsed(t *testing.T) {
 
 // TestPackagesSwitchLeavesThemOut: switched off, packages leave the search order and your folders stay.
 func TestPackagesSwitchLeavesThemOut(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	mount, pkg := t.TempDir(), t.TempDir()
 	if !a.d.Prefs.SetLocalAssets(false, []string{mount}) {
 		t.Fatal("mount rejected")
@@ -83,7 +83,7 @@ func TestPackagesSwitchLeavesThemOut(t *testing.T) {
 // TestPackagesOffNeverLeavesNothingToRead: in "only my folders" mode with packages as the only source, switching
 // them off turns streaming back on.
 func TestPackagesOffNeverLeavesNothingToRead(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.AutoMounts = []string{t.TempDir()}
 	a.setSources(true, false, nil)
 

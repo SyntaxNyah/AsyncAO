@@ -45,7 +45,7 @@ func TestChromeTogglesAreRebindableAndListed(t *testing.T) {
 	}
 
 	// And they really do reach the F1 sheet, which is built from the same table.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sheet := a.hotkeyCheatEntries()
 	for id := range want {
 		label := ""
@@ -112,7 +112,7 @@ func TestChromeToggleDefaultsAvoidTheTakenSpace(t *testing.T) {
 // bind whose whole purpose is being usable when you cannot see the panel would
 // be useless if it gave no feedback about which way it went.
 func TestChromeToggleFlipsAndReports(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.panelHidden(panelToolbox) {
 		t.Fatal("the toolbox starts hidden in this fixture; the test assumes shown")
 	}
@@ -138,7 +138,7 @@ func TestChromeToggleFlipsAndReports(t *testing.T) {
 // clickable — while the fixed keys and the sections with their own editors must
 // NOT, or clicking them would arm a capture that binds nothing.
 func TestEveryBuiltInRowIsRebindableFromTheSheet(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	byLabel := map[string]string{}
 	for _, def := range hotkeyDefs {
 		byLabel[def.label] = def.id
@@ -170,7 +170,7 @@ func TestEveryBuiltInRowIsRebindableFromTheSheet(t *testing.T) {
 // "press a key…" until the user opened Settings, which is exactly the detour the
 // sheet-side rebinding was added to remove.
 func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.hkCapture = hotkeyToggleToolbox
 	a.hkCache = a.hotkeyCheatEntries()
 	a.ctx.keyPressed = sdl.K_F9
@@ -208,7 +208,7 @@ func TestHotkeyCaptureCompletesOutsideSettings(t *testing.T) {
 // controls is worse than no key at all, because the person who pressed it is by
 // definition the one who could not find the way back.
 func TestChromeToggleCannotStrandYou(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Hide every lifeline but the last, the way a determined user would.
 	a.setPanelHiddenGuarded(ctrlSettingsSlot, true)
 	a.setPanelHiddenGuarded(panelToolbox, true)

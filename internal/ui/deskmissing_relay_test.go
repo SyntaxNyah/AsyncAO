@@ -56,7 +56,7 @@ func (l loadedAs) SceneryFile(string) string { return l.file }
 // No extra network probe: the Warning rides the desk prefetch the courtroom already
 // issues for every message.
 func TestDrainWarningsRelaysDeskMissing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir() // empty pack: background/gs4/defensedesk exists in no format
 	local, cleanup := wireLocalManager(t, a, dir)
 	defer cleanup()
@@ -118,7 +118,7 @@ func TestDrainWarningsRelaysDeskMissing(t *testing.T) {
 // relayed to the courtroom but NOT MarkMissing'd (the background arm has a
 // witness-fallback, unlike the desk).
 func TestDrainWarningsRelaysBackgroundMissToGate(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir() // empty pack: background/gs4/<pos> exists in no format
 	local, cleanup := wireLocalManager(t, a, dir)
 	defer cleanup()

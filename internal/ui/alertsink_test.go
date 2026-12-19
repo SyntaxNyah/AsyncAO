@@ -14,7 +14,7 @@ import (
 
 // a callword alert names the server and the tab's character.
 func TestCallwordAlertNamesServerAndCharacter(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{} // disabled device
 	a.Alert(tabs.AlertCallword, "CourtServer", "Phoenix", "objection")
 	if !strings.Contains(a.warnLine, "CourtServer") || !strings.Contains(a.warnLine, "Phoenix") {
@@ -34,7 +34,7 @@ func TestBackgroundOnlyModcallFlashesAndAlerts(t *testing.T) {
 		t.Fatalf("Dial: %v", err)
 	}
 	t.Cleanup(conn.Close)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Audio = &render.Audio{}
 	bg := &courtTab{state: &sessionState{serverName: "Shared", serverKey: url, conn: conn,
 		sess: courtroom.NewOfflineSession("Phoenix")}}

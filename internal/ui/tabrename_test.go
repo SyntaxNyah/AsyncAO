@@ -13,7 +13,7 @@ func TestTabRenameCustomLabel(t *testing.T) {
 	s := &sessionState{serverName: "Srv", curArea: "Lobby", sess: courtroom.NewOfflineSession("Phoenix")}
 	s.sess.MyCharID = 0
 	tab := &courtTab{state: s}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{tab}
 	a.activeTab = 0
 	a.tabs[0].state = s
@@ -68,7 +68,7 @@ func TestTabRenameCustomLabel(t *testing.T) {
 
 // TestTabRenameEscClosesModal pins that Esc peels the rename modal before any screen-level action.
 func TestTabRenameEscClosesModal(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{{state: &sessionState{serverName: "Srv"}}}
 	a.activeTab = 0
 	a.openTabRename(0)

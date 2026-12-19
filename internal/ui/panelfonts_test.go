@@ -94,7 +94,7 @@ func typePanelSize(t *testing.T, a *App, rowID, typed string) []string {
 // Driven through applyThemeAsync + pollThemeApply, the real path, because the
 // defect was entirely in WHERE the call sat rather than in what it did.
 func TestPanelFontsApplyWithNoThemeLoaded(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Point the client at a theme that cannot possibly load.
 	name, _ := a.d.Prefs.Load().Theme()
 	a.d.Prefs.SetTheme(name, filepath.Join(t.TempDir(), "no-such-theme-root"))
@@ -120,7 +120,7 @@ func TestPanelFontsApplyWithNoThemeLoaded(t *testing.T) {
 // survive the apply, or the row is a control that does nothing. Cheap insurance
 // against a row being added to the table and nowhere else.
 func TestPanelFontsCoverEveryPanelRow(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.d.Prefs.SetTheme(name, filepath.Join(t.TempDir(), "no-such-theme-root"))
 	for i := range panelFontRows {
@@ -162,7 +162,7 @@ func awaitThemeApply(t *testing.T, a *App) {
 // be typed. Every size below ten was unreachable, and every one above it had to
 // be arrived at through a number the box had already rewritten.
 func TestPanelSizeAcceptsATwoDigitNumber(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	shown := typePanelSize(t, a, "ic_chatlog", "18")
 
 	if shown[0] != "1" {
@@ -184,7 +184,7 @@ func TestPanelSizeAcceptsATwoDigitNumber(t *testing.T) {
 // TestPanelSizeHoldsIncompleteInput: a number on its way somewhere is not a size,
 // and must change nothing until it is one.
 func TestPanelSizeHoldsIncompleteInput(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetPanelFont("music_list", config.PanelFont{SizePx: 20})
 
 	fieldID := "panelsize-music_list"
@@ -207,7 +207,7 @@ func TestPanelSizeHoldsIncompleteInput(t *testing.T) {
 // TestPanelSizeClearsAndClamps: emptying the box is how a panel is put back, and
 // a genuinely over-large number still lands on the ceiling.
 func TestPanelSizeClearsAndClamps(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetPanelFont("area_list", config.PanelFont{SizePx: 20})
 	fieldID := "panelsize-area_list"
 	a.ctx.focusID = fieldID
@@ -314,7 +314,7 @@ func TestApplyPanelFontsReportsAMissingFamily(t *testing.T) {
 // lands it, and returns the App — the shape every ladder case below needs.
 func landWithPanel(t *testing.T, tune func(a *App)) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if tune != nil {
 		tune(a)
 	}

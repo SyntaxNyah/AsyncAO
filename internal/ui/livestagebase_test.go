@@ -25,7 +25,7 @@ func TestIsLiveStageBase(t *testing.T) {
 		other   = "live://characters/edgeworth/(a)thinking" // a base NOT on stage
 	)
 
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeState().room = &courtroom.Courtroom{}
 	sc := &a.activeState().room.Scene
 	sc.BackgroundBase = bg

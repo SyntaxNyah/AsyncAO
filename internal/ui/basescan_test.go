@@ -216,7 +216,7 @@ func TestFolderChecksCoverEveryListedFolderAndForgetRemovedOnes(t *testing.T) {
 	empty := t.TempDir()
 	auto := writeBaseTree(t, t.TempDir(), map[string]string{"sounds/music/": ""})
 
-	waitFolderChecks(t, withSession(&App{}), []string{good, empty}, []string{auto})
+	waitFolderChecks(t, newTestApp(t, bareTestApp, nil), []string{good, empty}, []string{auto})
 	if !settings.folderScans[good].looksLikeBase() || !settings.folderScans[auto].looksLikeBase() {
 		t.Error("a base folder was not recognised")
 	}
@@ -225,7 +225,7 @@ func TestFolderChecksCoverEveryListedFolderAndForgetRemovedOnes(t *testing.T) {
 	}
 
 	settings.folderOpen[empty] = true
-	waitFolderChecks(t, withSession(&App{}), []string{good}, nil)
+	waitFolderChecks(t, newTestApp(t, bareTestApp, nil), []string{good}, nil)
 	if _, kept := settings.folderScans[empty]; kept {
 		t.Error("a removed folder kept its report")
 	}

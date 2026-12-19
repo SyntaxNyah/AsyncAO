@@ -23,7 +23,7 @@ func stageServerList(t *testing.T, saved ...string) (*App, func()) {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx, a.uiScalePct, a.screen = ctx, 100, ScreenLobby
 	a.frameNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	a.masterEntries = []network.ServerEntry{

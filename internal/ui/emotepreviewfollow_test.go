@@ -27,7 +27,7 @@ import (
 // App state, not a draw.
 func emotePreviewFollowTestApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	mount := t.TempDir()
 	addAssets(t, a, assets.NewLocalFetcher([]string{mount}), mount)
 	a.activeState().urls = courtroom.NewURLBuilder(assets.LocalOriginFor([]string{mount}))

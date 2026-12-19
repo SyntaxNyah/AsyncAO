@@ -21,7 +21,7 @@ func TestPollCharINIKeepsTheIniswapsEmotesWhenTheSlotsLandsLater(t *testing.T) {
 		slotChar = "ange"
 		worn     = "witch"
 	)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	wireEmptyPackManager(t, a) // the success path warms the first sprites
 	a.charINIres = make(chan charINIFetch, 2)
 	a.draftRef().Iniswap = worn
@@ -39,7 +39,7 @@ func TestPollCharINIKeepsTheIniswapsEmotesWhenTheSlotsLandsLater(t *testing.T) {
 }
 
 func TestPollCharINIForcesRedraw(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.charINIres == nil {
 		a.charINIres = make(chan charINIFetch, 1)
 	}
@@ -59,7 +59,7 @@ func TestPollCharINIForcesRedraw(t *testing.T) {
 // a frame — so the modal's button flips "Downloading…" → "Restart to apply" at
 // idle=0 instead of waiting for cursor motion.
 func TestPollUpdateForcesRedraw(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.updateApplyRes == nil {
 		a.updateApplyRes = make(chan error, 1)
 	}

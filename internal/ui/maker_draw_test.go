@@ -24,7 +24,7 @@ func TestRebuildBgListOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{d: Deps{Prefs: prefs}}) // a.activeState().sess == nil (offline)
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}}) // a.activeState().sess == nil (offline)
 	a.activeScreen().bgPick.server = []string{"court", "gs4", "lobby"}
 	a.rebuildBgList() // would nil-deref a.activeState().sess.Background before the guard
 	if len(a.activeScreen().bgPick.list) == 0 {
@@ -41,7 +41,7 @@ func TestHideSpriteSuppression(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{}) // field assignment, not a keyed literal (known phantom "unknown field" glitch)
+	a := newTestApp(t, bareTestApp, nil) // field assignment, not a keyed literal (known phantom "unknown field" glitch)
 	a.d.Prefs = prefs
 	a.activeState().room = &courtroom.Courtroom{}
 	a.activeState().room.Scene.Speaker = scene.SpriteLayer{Name: "Booba", Visible: true}
@@ -114,7 +114,7 @@ func TestRequestDisconnectConfirms(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{d: Deps{Prefs: prefs}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
 	a.requestDisconnect()
 	if !a.activeScreen().confirmDisconnect {
 		t.Error("with instant-disconnect off, requestDisconnect must open the confirm modal, not disconnect")
@@ -140,7 +140,7 @@ func TestMakerDrawNoPanic(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := withSession(&App{ctx: ctx, d: Deps{Prefs: prefs}, makerName: "test", makerTrimStart: -1, makerTrimEnd: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: ctx, d: Deps{Prefs: prefs}, makerName: "test", makerTrimStart: -1, makerTrimEnd: -1})
 	// A real session + bg list enables the char/background autocompletes — the
 	// draw paths a nil-session test would skip.
 	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Sekai"}, {Name: "Phoenix"}, {Name: "Häschen"}}}
@@ -205,7 +205,7 @@ func TestMakerDrawNoPanic(t *testing.T) {
 // (toggle or keybind) left the desk drawn in the pinned pane, and a character
 // hidden with Missingno reappeared there.
 func TestSpriteOverridesReachEveryLiveRoom(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {

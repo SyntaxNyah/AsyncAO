@@ -115,7 +115,7 @@ func TestThemeFontPctRoundTripsToThePixelSize(t *testing.T) {
 // TestElemPctFolds pins the fold of theme size × user zoom, the untouched
 // pass-through for an element the theme didn't size, and the clamps.
 func TestElemPctFolds(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for _, tc := range []struct {
 		name          string
 		themePct      int
@@ -152,7 +152,7 @@ func TestElemPctFolds(t *testing.T) {
 // the box shrank and the glyphs did not. It was the only themed text surface that
 // never got the fold the chatbox children have had since #21.
 func TestMusicNamePctFoldsTheCanvas(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
 	a.themeFonts.e[elemMusicName].pct = 100
 
@@ -175,7 +175,7 @@ func TestMusicNamePctFoldsTheCanvas(t *testing.T) {
 // consequence — an undressed music_name cannot shrink with the canvas — is
 // deliberate, not an oversight.
 func TestElemLabelFontAtPctKeepsTheUndressedContract(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
 	for _, pct := range []int{50, 100, 200} {
 		if got := a.elemLabelFontAtPct(elemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.font {
@@ -315,7 +315,7 @@ func TestThemeFontsSuppressedByUserOverride(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			tc.apply(a)
 			res := &themeApply{}
 			res.fontTable.e[elemICChatlog] = themeElemFont{pct: 150, face: 1, bold: true}
@@ -338,7 +338,7 @@ func TestThemeFontsSuppressedByUserOverride(t *testing.T) {
 // TestThemeFontsOffRestoresDefaults: with the setting off the table is zeroed, so
 // every accessor returns the pre-#39 value — the opt-out has to be complete.
 func TestThemeFontsOffRestoresDefaults(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.d.Prefs.Load().ThemeFonts {
 		t.Fatal("theme fonts must ship ON (an AO2 theme's fonts are part of the theme)")
 	}
@@ -370,7 +370,7 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 // wrapped at the previous theme's point size after a theme swap — measured in one
 // size, drawn in another.
 func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.logPct, a.oocPct, a.areaPct = DefaultScalePct, DefaultScalePct, DefaultScalePct
 	a.logs().AppendIC(tab.ICLine{Text: "Objection! That contradicts the autopsy report."})
 	a.logs().AppendOOC(tab.OOCLine{Text: "Welcome to the server, please read the rules.", Speaker: "MOTD"})
@@ -408,7 +408,7 @@ func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 // TestThemeFontsPrefRoundTrips guards the known "saves but doesn't load" trap:
 // the pref must be in the live struct, the on-disk DTO and the load overlay.
 func TestThemeFontsPrefRoundTrips(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.d.Prefs.Load().ThemeFonts {
 		t.Fatal("default must be ON")
 	}

@@ -70,7 +70,7 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 // per session: raised again on every draw, a machine without the faces would keep
 // the loop rendering forever.
 func TestPendingFontWorkGetsAFrame(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	asksForFonts := func() bool {
 		a.RequestFrames(time.Now(), true)
 		return a.Scheduler.Pending() != 0

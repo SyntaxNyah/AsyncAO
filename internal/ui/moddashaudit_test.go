@@ -10,7 +10,7 @@ import (
 // the stored fields, and stays bounded at modAuditCap (dropping the oldest) so a long mod session
 // can never grow it unbounded (hard rule #4).
 func TestRecordModAudit(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.recordModAudit("Kick", "[5] Phoenix", "/kick 5 spam")
 	a.recordModAudit("Ban", "[6] Edgeworth", "") // empty command — not recorded
 	a.recordModAudit("Ban", "[7] Maya", "/ban -u 7 -d perma trolling")
@@ -39,7 +39,7 @@ func TestRecordModAudit(t *testing.T) {
 // TestFormatModAudit pins the clipboard export text: a header line (with the server) plus one
 // tab-separated row per entry (action, target, command), in record order.
 func TestFormatModAudit(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().serverName = "Test Server"
 	a.recordModAudit("Kick", "[5] Phoenix", "/kick 5 spam")
 	a.recordModAudit("Ban", "[7] Maya", "/ban -u 7 -d perma trolling")

@@ -11,7 +11,7 @@ import (
 // character, system/area changes (no valid charID) and area-name transfers log
 // nothing, and ~stop reads as "has stopped the music".
 func TestLogMusicChange(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix", "Maya")
 
 	a.logMusicChange(a.activeState(), courtroom.Event{Kind: courtroom.EventMusic, Text: "Trial.opus", Int: 1, Name: "Mystic Maya"})

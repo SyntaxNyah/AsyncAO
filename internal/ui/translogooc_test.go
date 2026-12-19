@@ -20,7 +20,7 @@ import (
 // detailed logging off: pushOOC must not open (or write to) any transcript writer,
 // so a user who turned logging off never gets a file appearing on disk.
 func TestOOCLogRespectsDetailedLogPref(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -77,7 +77,7 @@ func transcriptNewFile(t *testing.T, server string, before map[string]bool) (str
 func TestPushOOCSuppressedRosterBurstNeverReachesDisk(t *testing.T) {
 	withExeDataRoot(t)
 	const server = "Skrapegropen-ooc-suppressed"
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -129,7 +129,7 @@ func TestPushOOCSuppressedRosterBurstNeverReachesDisk(t *testing.T) {
 func TestTwoTabsOOCLogsGoToSeparateFiles(t *testing.T) {
 	withExeDataRoot(t)
 	const server = "Skrapegropen-ooc-split"
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {

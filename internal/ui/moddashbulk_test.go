@@ -12,7 +12,7 @@ import (
 // returns only ticked-and-present UIDs in roster order — a ticked player who isn't in the roster
 // (left) is dropped, so a bulk command never targets a stale slot.
 func TestModBulkSelection(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().rosterLegacy = true
 	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "1", name: "phoenix"},
@@ -41,7 +41,7 @@ func TestModBulkSelection(t *testing.T) {
 // TestModBulkSelectionCap pins the modBulkCap guard rail (hard rule #4): the selection can't grow
 // past modBulkCap, bounding the set and guarding against a fat-fingered "ban the whole room".
 func TestModBulkSelectionCap(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for i := 0; i < modBulkCap+10; i++ {
 		a.toggleModSelected("u" + strconv.Itoa(i))
 	}
@@ -53,7 +53,7 @@ func TestModBulkSelectionCap(t *testing.T) {
 // TestSendBulk pins the bulk send: one paced OOC command per ready frozen target, each audited, the
 // selection cleared after. Whisker kicks by UID, so no IPID fetch is needed for the test.
 func TestSendBulk(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession() // swallows sends
 	a.frameNow = time.Now()
 	a.activeState().cmSoftwareOverride = courtroom.SoftwareWhisker // "/kick <uid> <reason>" — builds from UID alone

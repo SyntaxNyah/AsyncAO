@@ -25,7 +25,7 @@ import (
 func transcriptTestApp(t *testing.T, server string) *App {
 	t.Helper()
 	withExeDataRoot(t)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {

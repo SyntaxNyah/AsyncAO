@@ -84,7 +84,7 @@ func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sd
 		cleanup()
 		t.Skipf("capture target unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.ctx.mouseX, a.ctx.mouseY = -1000, -1000 // parked off-panel: no hover/border noise between the two renders
 	a.playerPct = 100

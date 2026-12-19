@@ -46,7 +46,7 @@ func TestWheelInSingleConsumer(t *testing.T) {
 // modalOn while shown (everything underneath pointer-blind, on any screen),
 // released the frame after it closes — an un-released modalOn freezes the UI.
 func TestUpdateModalFence(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 
 	a.updateRel = &update.Release{Version: "9.9.9"}
@@ -74,7 +74,7 @@ func TestUpdateModalFence(t *testing.T) {
 // TestHkSheetFencesPointer pins the sheet's screen-pass fence: hovered or
 // mid-drag/resize fences, elsewhere doesn't, closed never does.
 func TestHkSheetFencesPointer(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1280), int32(720)
 
 	a.showHotkeys = true

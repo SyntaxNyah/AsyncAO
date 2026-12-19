@@ -27,7 +27,7 @@ const (
 // (A B A B A B …) must collapse to one row per distinct message, each carrying
 // its own counter.
 func TestInterleavedRepeatsFoldIntoOneRow(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	now := time.Now()
 	const rounds = 12
 	for i := 0; i < rounds; i++ {
@@ -58,7 +58,7 @@ func TestInterleavedRepeatsFoldIntoOneRow(t *testing.T) {
 // one-off failure logged before a long flood is still in the ring afterwards.
 // Before the fix, debugLogCap rows of two repeated messages flushed it out.
 func TestFoldedFloodCannotEvictRealFailures(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	now := time.Now()
 	const realFailure = "connect failed: dial tcp: connection refused"
 	a.pushDebugAt(realFailure, now)
@@ -79,7 +79,7 @@ func TestFoldedFloodCannotEvictRealFailures(t *testing.T) {
 // permanent counter: the same failure recurring much later is a new event and
 // must read as one, with its own stamp.
 func TestRepeatOutsideTheWindowStartsANewRow(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	now := time.Now()
 	a.pushDebugAt(assetMissLine, now)
 	a.pushDebugAt(assetMissLine, now.Add(debugFoldWindow/2)) // inside: folds
@@ -98,7 +98,7 @@ func TestRepeatOutsideTheWindowStartsANewRow(t *testing.T) {
 // TestDebugRingStaysBounded pins rule 4 across the rewrite: distinct messages
 // still fall off at debugLogCap, oldest first.
 func TestDebugRingStaysBounded(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	now := time.Now()
 	for i := 0; i < 3*debugLogCap; i++ {
 		now = now.Add(time.Millisecond)
@@ -115,7 +115,7 @@ func TestDebugRingStaysBounded(t *testing.T) {
 // TestPushDebugStampsAndCounts pins the rendered row's shape — the format the
 // panel and the overlay both draw, and the one the field screenshot shows.
 func TestPushDebugStampsAndCounts(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	at := time.Date(2026, 8, 9, 2, 5, 32, 0, time.Local)
 	a.pushDebugAt(icPacketLine, at)
 	if want := "02:05:32 " + icPacketLine; a.debugLog[0].text != want {

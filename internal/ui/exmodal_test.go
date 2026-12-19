@@ -35,7 +35,7 @@ var exModalPanels = []struct {
 func TestExModalsNoLongerTakeTheScreen(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.activeState().sess = courtroom.NewOfflineSession()
 			a.activeState().room = &courtroom.Courtroom{}
 			a.showWidgets = true
@@ -64,7 +64,7 @@ func TestExModalsFenceTheirFootprint(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.activeState().sess = courtroom.NewOfflineSession()
 			a.activeState().room = &courtroom.Courtroom{}
 			p.open(a)
@@ -88,7 +88,7 @@ func TestExModalsFenceTheirFootprint(t *testing.T) {
 func TestExModalsAreClosedByEsc(t *testing.T) {
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			p.open(a)
 			if !a.closeTopOverlay() {
 				t.Fatal("Esc must resolve this panel, not fall through to the leave-the-server shortcut")
@@ -110,7 +110,7 @@ func TestExModalsPersistTheirPosition(t *testing.T) {
 		for i := range panelSlotTable {
 			if panelSlotTable[i].slot == slot {
 				found = true
-				a := testTabApp(t)
+				a := newTestApp(t, fullTestApp, nil)
 				fw := panelSlotTable[i].fw(a)
 				if panelSlotTable[i].open(a) {
 					t.Errorf("%s: the open predicate must read false on a fresh App", slot)

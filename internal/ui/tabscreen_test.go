@@ -13,7 +13,7 @@ import (
 // TestTabScreenStateIsPerTab pins the per-tab ownership: character-select view state belongs to the tab, survives
 // switching away and back, and a fresh tab/session starts with AO2's defaults.
 func TestTabScreenStateIsPerTab(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: a.activeState()}
 	second := &courtTab{state: &sessionState{}}
 	a.tabs = []*courtTab{first, second}
@@ -65,7 +65,7 @@ func TestTabScreenColumnStateIsPerTab(t *testing.T) {
 		testHistory  = "Lobby"
 		testOtherTab = "edgeworth"
 	)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: a.activeState()}
 	second := &courtTab{state: &sessionState{}}
 	a.tabs = []*courtTab{first, second}
@@ -189,7 +189,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		testOtherTab    = "edgeworth"
 		testAuditAction = "Kick"
 	)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: a.activeState()}
 	second := &courtTab{state: &sessionState{}}
 	a.tabs = []*courtTab{first, second}
@@ -317,7 +317,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 // TestTabScreenCappedAndDropped pins the screen map's bound and cleanup when a tab closes. The tab-less screen (ID 0)
 // lives on App.noTabScreen, so it never takes a map slot: the map holds one screen per tab.
 func TestTabScreenCappedAndDropped(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if a.activeScreen() != a.screenFor(0) || a.noTabScreen == nil {
 		t.Fatal("the tab-less screen must resolve through noTabScreen")
 	}
@@ -338,7 +338,7 @@ func TestTabScreenCappedAndDropped(t *testing.T) {
 		t.Fatal("a screen past the cap must still answer")
 	}
 
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	b.screens, b.screenFallback, b.noTabScreen = nil, nil, nil
 	first := &courtTab{state: b.activeState()}
 	second := &courtTab{state: &sessionState{}}
@@ -361,7 +361,7 @@ func TestTabScreenCappedAndDropped(t *testing.T) {
 
 // the private-message compose box, selected partner, group selection and panel visibility are per tab.
 func TestPMComposeAndPanelStateArePerTab(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a"}}
 	second := &courtTab{state: &sessionState{serverName: "B", serverKey: "ws://b"}}
 	a.tabs = []*courtTab{first, second}
@@ -385,7 +385,7 @@ func TestPMComposeAndPanelStateArePerTab(t *testing.T) {
 
 // every tab allowed by the tab limit gets its own view state, including the last ID; none shares the fallback.
 func TestTabScreensAtMaxTabsAreDistinct(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	seen := map[*tabScreen]tab.ID{}
 	for id := tab.ID(1); id <= tabs.MaxTabs; id++ {
 		scr := a.screenFor(id)
@@ -399,7 +399,7 @@ func TestTabScreensAtMaxTabsAreDistinct(t *testing.T) {
 // activeScreen follows passState the way activeState does: a pinned pass resolves the pinned tab's screen, and a
 // pass over a session with no tab (the editor preview) gets a screen of its own.
 func TestActiveScreenFollowsPassState(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	pin := &courtTab{state: &sessionState{serverName: "PinnedServer"}}
 	a.tabs = append(a.tabs, pin)
 	active := a.activeScreen()
@@ -425,7 +425,7 @@ func TestActiveScreenFollowsPassState(t *testing.T) {
 
 // The pinned pass writes its own tab's view state (here: an HP change's memo), not the active tab's.
 func TestPinnedPassWritesOnlyThePinnedTabsScreen(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	pin := &courtTab{state: &sessionState{serverName: "PinnedServer"}}
 	a.tabs = append(a.tabs, pin)

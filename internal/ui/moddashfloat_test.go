@@ -34,7 +34,7 @@ func TestBanActionSummary(t *testing.T) {
 // modal, only the cursor being OVER it fences the courtroom, and a closed box never fences. Mirrors
 // TestEvidencePanelNonBlocking (#5) for the moderation box.
 func TestBanBoxNonBlocking(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)
@@ -64,7 +64,7 @@ func TestBanBoxNonBlocking(t *testing.T) {
 // fencing the courtroom in that region is the box itself. Guards the banBoxKind==0 gate on the
 // dashboard fence from silently fencing an invisible panel.
 func TestBanBoxHidesDashboard(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	const w, h = int32(1000), int32(800)

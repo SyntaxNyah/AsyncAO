@@ -10,7 +10,7 @@ import (
 // through the main pane, a special pass (pinned, preview, replay) redirects App.pane to its own stage, and restoring
 // the pane pointer brings the main stage back.
 func TestDrawingPaneFollowsThePass(t *testing.T) {
-	a := &App{}
+	a := newTestApp(t, bareTestApp, nil)
 	mainStage := render.NewViewport(nil, false)
 	a.mainPane = paneForStage(mainStage)
 	if a.stage() != mainStage {

@@ -9,7 +9,7 @@ import (
 // isn't flashed, a genuine new joiner is stamped, a player who leaves is dropped, and
 // a rejoin flashes again.
 func TestJoinFlash(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	now := time.Now()
 
 	a.activeScreen().liveRoster = []areaPlayer{{uid: "1"}, {uid: "2"}}

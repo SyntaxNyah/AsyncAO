@@ -13,7 +13,7 @@ import (
 // the unedited courtroom byte-identical.
 
 func TestClassicSlotRotationResolve(t *testing.T) {
-	a := *withSession(&App{})
+	a := *newTestApp(t, bareTestApp, nil)
 	// No rotation map at all → 0 (the plain-Copy path), the settled/unedited case.
 	if got := a.classicSlotRotation(slotViewport); got != 0 {
 		t.Fatalf("nil classicRot → %g, want 0 (plain Copy path)", got)
@@ -36,7 +36,7 @@ func TestClassicSlotRotationResolve(t *testing.T) {
 // TestClassicSlotRotationNoAlloc pins that the always-drawn resolve stays off the
 // heap on the settled path (the unrotated case reads a nil/empty map).
 func TestClassicSlotRotationNoAlloc(t *testing.T) {
-	a := *withSession(&App{})
+	a := *newTestApp(t, bareTestApp, nil)
 	if n := testing.AllocsPerRun(200, func() {
 		_ = a.classicSlotRotation(slotViewport) // nil map: the settled-gate case
 	}); n != 0 {
@@ -51,7 +51,7 @@ func TestClassicSlotRotationNoAlloc(t *testing.T) {
 }
 
 func TestThemedRotationResolve(t *testing.T) {
-	a := *withSession(&App{})
+	a := *newTestApp(t, bareTestApp, nil)
 	// nil ang cache → 0.
 	if got := a.themedRotationDeg("defense_bar"); got != 0 {
 		t.Fatalf("nil ang → %g, want 0", got)

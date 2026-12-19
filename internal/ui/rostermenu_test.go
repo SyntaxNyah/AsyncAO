@@ -25,7 +25,7 @@ func menuKinds(a *App) map[rosterMenuKind]bool {
 // TestRosterMenuItems pins the full item set for a rich row (live UID + IPID +
 // session), the spectator trims, and the UI…-popup hide prefs.
 func TestRosterMenuItems(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.screen = ScreenCourtroom
 	a.activeState().serverKey = "ws://test"
 	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { return nil }, "")
@@ -80,7 +80,7 @@ func TestRosterMenuItems(t *testing.T) {
 // courtroom, force-closed (and released) when the active tab changes or the
 // screen leaves the courtroom — the snapshot must never act cross-session.
 func TestRosterMenuFence(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	a.screen = ScreenCourtroom
 	a.activeState().serverKey = "ws://test"
@@ -121,7 +121,7 @@ func TestRosterMenuFence(t *testing.T) {
 
 // TestRosterMenuEscCloses pins Esc's closeTopOverlay rung for the menu.
 func TestRosterMenuEscCloses(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().rosterMenuOpen = true
 	if !a.closeTopOverlay() {
 		t.Fatal("closeTopOverlay must claim the open roster menu")

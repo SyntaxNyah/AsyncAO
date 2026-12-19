@@ -42,7 +42,7 @@ func TestRefreshEmoteView(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := withSession(&App{d: Deps{Prefs: prefs}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
 	a.draftRef().Iniswap = "Apollo" // activeCharName() returns this with no session
 	a.activeScreen().emotes = make([]courtroom.Emote, 5)
 

@@ -52,7 +52,7 @@ var (
 	autoScaleStepH = int32(autoScaleRefHeight) * (config.MinAutoUIScalePercent + config.UIScaleStepPercent) / config.MinAutoUIScalePercent
 )
 
-// scaleTestApp is testTabApp with a REAL Ctx (fonts + renderer), which the device
+// scaleTestApp is a full test App with a REAL Ctx (fonts + renderer), which the device
 // font rebuild needs.
 func scaleTestApp(t *testing.T) *App {
 	t.Helper()
@@ -63,7 +63,7 @@ func scaleTestApp(t *testing.T) *App {
 		t.Fatalf("NewCtx: %v", err)
 	}
 	t.Cleanup(c.Destroy)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = c
 	return a
 }

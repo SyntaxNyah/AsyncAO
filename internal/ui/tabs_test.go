@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -16,59 +15,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 )
 
-// testTabApp builds a headless App with just enough wiring for the tab
-// machinery (real prefs for callword checks; no SDL, no network).
-//
-// testing.TB so benchmarks can stage an App too — see newCaptureHarness.
-func testTabApp(t testing.TB) *App {
-	t.Helper()
-	prefs, err := config.New(filepath.Join(t.TempDir(), "prefs.json"))
-	if err != nil {
-		t.Fatalf("prefs: %v", err)
-	}
-	a := withSession(&App{ctx: &Ctx{}, activeTab: -1})
-	a.d.Prefs = prefs
-	// Hotkeys are opt-in in production, but the test fixtures exercise the
-	// dispatcher directly — enable them so those tests keep their old, on-by-default
-	// behaviour without each one having to opt in.
-	a.d.Prefs.Update(func(
-		sn *config.
-			Settings) {
-
-		sn.
-			HotkeysEnabled =
-
-			true
-
-	})
-	a.resetSessionState()
-	// Detailed transcript logging is ON by default, so any test that writes an IC
-	// message opens a transcript writer goroutine (transcriptFor). Join it here so
-	// the suite does not leak one goroutine per message-writing test. A test that
-	// dials (connectWith) leaves a live protocol Conn — close it so its
-	// read/deliver/keepalive loops and the peer's websocket/handler all stop.
-	t.Cleanup(func() {
-		// Close every connection the test opened: one socket can be carried by several tabs (added players), and
-		// after a tab switch or a Disconnect the active state is not necessarily the one holding it.
-		closed := map[*connection.Connection]bool{}
-		closeConn := func(c *connection.Connection) {
-			if c != nil && !closed[c] {
-				closed[c] = true
-				c.Close()
-			}
-		}
-		closeConn(a.activeState().conn)
-		for _, tab := range a.tabs {
-			if tab != nil && tab.state != nil {
-				closeConn(tab.state.conn)
-			}
-		}
-		a.CloseTranscript()
-		_ = prefs.Close()
-	})
-	return a
-}
-
 // TestMuteStateSurvivesResetSessionState pins the fix for the connect/
 // disconnect mute trap: masterMuted/musicMuted/blipMuted live on sessionState,
 // which resetSessionState rebuilds from scratch on every NewApp/Connect/
@@ -76,12 +22,12 @@ func testTabApp(t testing.TB) *App {
 // and then silently un-mute the instant the user connected. sfxMuted is the
 // deliberate exception: it is session-only, so resetSessionState must NOT
 // reseed it from prefs (an accidental Mute-SFX hotkey press must never survive
-// a restart). This drives the REAL a.resetSessionState() (via testTabApp's
+// a restart). This drives the REAL a.resetSessionState() (via newTestApp's
 // constructor, then again explicitly) rather than poking the bool fields
 // directly, and calls it a SECOND time specifically to catch a regression back
 // to "seed once in NewApp".
 func TestMuteStateSurvivesResetSessionState(t *testing.T) {
-	a := testTabApp(t) // already ran resetSessionState() once, with mutes off in prefs
+	a := newTestApp(t, fullTestApp, nil) // already ran resetSessionState() once, with mutes off in prefs
 	if a.activeState().masterMuted || a.activeState().musicMuted || a.activeState().sfxMuted || a.activeState().blipMuted {
 		t.Fatal("a fresh session must default unmuted")
 	}
@@ -123,7 +69,7 @@ func TestMuteStateSurvivesResetSessionState(t *testing.T) {
 // clash, but rebinding two actions onto the same key flags that key (the
 // dispatch switch would otherwise silently drop the later action).
 func TestHotkeyConflictKeys(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if got := a.hotkeyConflictKeys(); len(got) != 0 {
 		t.Fatalf("default hotkeys must not conflict, got %v", got)
 	}
@@ -201,7 +147,7 @@ func TestExtColorCodesConsistent(t *testing.T) {
 // WHOLE session out (live state pristine afterwards), activating moves it
 // back bit-for-bit (logs, seqs, identity).
 func TestTabParkActivateRoundTrip(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.allocateTab() {
 		t.Fatal("first allocate must succeed")
 	}
@@ -263,7 +209,7 @@ func TestTabParkActivateRoundTrip(t *testing.T) {
 // TestSeedRoomSkipsAnIgnoredSpeaker pins the seed a new room gets from its session: the last IC message is staged
 // when the room is shown, unless its speaker is ignored on that tab's server, exactly like the live #81 filter.
 func TestSeedRoomSkipsAnIgnoredSpeaker(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	sess := courtroom.NewOfflineSession("Phoenix")
 	sess.LastIC = &protocol.ChatMessage{CharName: "Phoenix", Emote: "normal", Message: "Hello!", EmoteMod: protocol.EmoteModIdle}
 	const server = "wss://test.example/ws"
@@ -297,7 +243,7 @@ func TestSeedRoomSkipsAnIgnoredSpeaker(t *testing.T) {
 // active tab's wrapped IC + OOC output contains ONLY its own lines both directions,
 // plus that the epoch actually advanced across the switch (the fixed seam).
 func TestTabSwitchNoLogCrossover(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.logPct, a.oocPct = DefaultScalePct, DefaultScalePct // nil-font 8 px/char path
 
 	// Tab A: distinctive IC + OOC content at seq 1.
@@ -405,7 +351,7 @@ func TestBuildRoomRebindsSceneryPerTab(t *testing.T) {
 // character's DISTINCT emote sounds (char.ini [SoundN]); the AO silence values
 // ("0"/"1"/empty) and duplicates are dropped, and an out-of-range pick clamps to auto.
 func TestEnsureSFXChoices(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().Iniswap = "TestChar" // activeCharName() → this, no session needed
 	a.activeScreen().emotes = []courtroom.Emote{
 		{Anim: "normal", SFXName: "0"},       // silence → skipped
@@ -436,7 +382,7 @@ func TestEnsureSFXChoices(t *testing.T) {
 // server the live courtroom promotes it to the active tab and demotes the old primary
 // into the float — the two trade places, both stay open.
 func TestControlPinnedClientSwaps(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.allocateTab() {
 		t.Fatal("allocate primary tab")
 	}
@@ -465,7 +411,7 @@ func TestControlPinnedClientSwaps(t *testing.T) {
 // TestClientControlClick pins the gesture filter: a plain click in the client view
 // requests a control swap, but a drag (cursor travel) does not (that's a pan).
 func TestClientControlClick(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	view := sdl.Rect{X: 0, Y: 0, W: 200, H: 200}
 
@@ -489,7 +435,7 @@ func TestClientControlClick(t *testing.T) {
 // whole texture (fit), zooming in shows a centred window, and panning clamps so the
 // window never leaves the texture.
 func TestClientViewSrcZoom(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.clientTexW, a.clientTexH = 1000, 800
 	a.clientZoom, a.clientPanX, a.clientPanY = 1, 0.5, 0.5
 	if s := a.clientViewSrc(); s.X != 0 || s.Y != 0 || s.W != 1000 || s.H != 800 {
@@ -514,7 +460,7 @@ func TestClientViewSrcZoom(t *testing.T) {
 // TestClientZoomWheel pins wheel-zoom: scrolling up over the view zooms in and consumes
 // the wheel; scrolling all the way out clamps back to the fit floor.
 func TestClientZoomWheel(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.clientTexW, a.clientTexH = 1000, 800
 	a.clientZoom, a.clientPanX, a.clientPanY = 1, 0.5, 0.5
 	c := a.ctx
@@ -546,7 +492,7 @@ func TestClientZoomWheel(t *testing.T) {
 func TestRenderFullClientTextureRestores(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx.Ren = ren
 	a.uiScalePct = 100
 	// Distinctive primary state that must survive the pinned pass untouched.
@@ -593,7 +539,7 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 // we add no per-frame GARBAGE on top of it (the avoidable sin). The default/compact
 // path never runs any of this (gated on clientFull && splitActive).
 func BenchmarkClientInputSnapshot(b *testing.B) {
-	a := withSession(&App{ctx: &Ctx{}})
+	a := newTestApp(b, bareTestApp, &App{ctx: &Ctx{}})
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		in := a.snapshotInput()
@@ -607,7 +553,7 @@ func BenchmarkClientInputSnapshot(b *testing.B) {
 // (it is the left pane already). handleTabDrag takes the chip rects directly, so
 // the gesture drives without the font-dependent tabBarRects.
 func TestTabTearOffToSplit(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	a.tabs = []*courtTab{
 		{state: a.activeState()}, // index 0: the active (left) tab — its live session lives in a.activeState()
@@ -676,7 +622,7 @@ func TestTabTearOffToSplit(t *testing.T) {
 // the unmodified sendIC, so a regression that forgets to restore the primary —
 // or that sends on the wrong conn/identity — fails here.
 func TestSendICSplitTargetsPinnedSession(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// Primary (left) session: a distinct identity that must survive the send.
 	a.activeState().serverName = "PrimaryServer"
 	a.draftRef().IC = "primary draft"
@@ -741,7 +687,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 // (playtest: offsets survived client restarts unexpectedly), and
 // one tab's live placement never seeds another's.
 func TestResetSessionStatePairIsSessionOnly(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip = 15, 25, true // a live tab's placement
 	a.resetSessionState()                                                          // new tab / disconnect / park path
 	if a.draftRef().PairOffX != 0 || a.draftRef().PairOffY != 0 || a.draftRef().Flip {
@@ -753,7 +699,7 @@ func TestResetSessionStatePairIsSessionOnly(t *testing.T) {
 // tab stays in that tab — a fresh session seeds from the SAVED default, the
 // typed name never rewrites that default, and the parked tab keeps its own.
 func TestOOCNamePerTab(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.OOCName = "DefaultName" })
 	// The connect flow: park → allocate → fresh session (connectWith order).
 	a.parkActive()
@@ -784,7 +730,7 @@ func TestOOCNamePerTab(t *testing.T) {
 // TestResetSessionStateSeedsPlayerSort pins that a fresh session seeds the
 // Players-tab sorts from prefs, clamped to the valid mode range.
 func TestResetSessionStateSeedsPlayerSort(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PlayerListSort = playerSortName })
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.PlayerListAreaSort = areaSortPop })
 	a.resetSessionState()
@@ -801,7 +747,7 @@ func TestResetSessionStateSeedsPlayerSort(t *testing.T) {
 // TestTabCap pins the bound: config.DefaultMultiTabCap sessions, the next connect
 // refuses with a visible reason and leaves the active session untouched.
 func TestTabCap(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for i := 0; i < config.DefaultMultiTabCap; i++ {
 		if !a.allocateTab() {
 			t.Fatalf("allocate %d must succeed", i)
@@ -821,7 +767,7 @@ func TestTabCap(t *testing.T) {
 // their own logs with caps and unread counts; disconnects mark dead; and
 // the dead slot reaps on the next allocate.
 func TestTabBackgroundRouting(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.allocateTab() {
 		t.Fatal("allocate")
 	}
@@ -879,7 +825,7 @@ func TestTabBackgroundRouting(t *testing.T) {
 // tab comes from the session fields, parked tabs from their stored state, in
 // order, and dead / blank-URL / duplicate-URL slots are skipped.
 func TestCollectOpenTabs(t *testing.T) {
-	a := withSession(&App{activeTab: 1})
+	a := newTestApp(t, bareTestApp, &App{activeTab: 1})
 	a.activeState().serverName = "Active"
 	a.activeState().serverKey = "wss://active:2096"
 	a.tabs = []*courtTab{
@@ -908,7 +854,7 @@ func TestCollectOpenTabs(t *testing.T) {
 // saves its log, entering a fresh one starts empty, and returning restores it.
 // With the toggle OFF (default) switching areas never touches the log.
 func TestPerAreaScrollback(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -947,7 +893,7 @@ func TestPerAreaScrollback(t *testing.T) {
 	}
 
 	// OFF (default): switching areas must not touch the log.
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	b.logs().AppendIC(tab.ICLine{Text: "x"})
 	b.switchAreaScrollback("Other")
 	if len(b.logs().IC()) != 1 {
@@ -978,7 +924,7 @@ func TestLoweredCacheMemo(t *testing.T) {
 // gate guards against being asked to close it anyway.
 func TestRequestCloseTabConfirms(t *testing.T) {
 	// Instant OFF, a live background tab: the ✕ opens the confirm, tab survives.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.tabs = []*courtTab{
 		{state: a.activeState()},                 // index 0: the active (left) tab — live session in a.activeState()
 		{state: &sessionState{serverName: "Bg"}}, // index 1: live background tab (dead == false)
@@ -1008,7 +954,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	}
 
 	// Instant ON: the ✕ closes immediately, no modal.
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	b.tabs = []*courtTab{{state: b.activeState()}, {state: &sessionState{serverName: "Bg"}}}
 	b.activeTab = 0
 	b.d.Prefs.Update(func(
@@ -1031,7 +977,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 	}
 
 	// A DEAD tab always closes immediately, even with Instant OFF.
-	d := testTabApp(t)
+	d := newTestApp(t, fullTestApp, nil)
 	d.tabs = []*courtTab{{state: d.activeState()}, {state: &sessionState{serverName: "Bg"}, dead: true}}
 	d.activeTab = 0
 	d.requestCloseTab(1)
@@ -1049,7 +995,7 @@ func TestRequestCloseTabConfirms(t *testing.T) {
 // for, not whatever now sits at the old index. Close another tab in between, then
 // confirm, and assert the right tab died and activeTab bookkeeping stayed correct.
 func TestConfirmPendingCloseTabByPointer(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	keep := &courtTab{state: &sessionState{serverName: "Keep"}}
 	target := &courtTab{state: &sessionState{serverName: "Target"}}
 	other := &courtTab{state: &sessionState{serverName: "Other"}}
@@ -1086,7 +1032,7 @@ func TestConfirmPendingCloseTabByPointer(t *testing.T) {
 // time the user hits "Yes", the confirm silently drops the close instead of acting
 // on a dangling pointer — no panic, no wrong tab closed.
 func TestConfirmPendingCloseTabDropsStale(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	gone := &courtTab{state: &sessionState{serverName: "Gone"}}
 	survivor := &courtTab{state: &sessionState{serverName: "Survivor"}}
 	a.tabs = []*courtTab{{state: a.activeState()}, survivor}
@@ -1107,7 +1053,7 @@ func TestConfirmPendingCloseTabDropsStale(t *testing.T) {
 // tears the split down before closing) — the pointer target survives the pin, and
 // the split is gone afterward with the right tab removed.
 func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	pinned := &courtTab{state: &sessionState{
 		serverName: "Pinned",
 		sess:       courtroom.NewOfflineSession("X"),
@@ -1153,7 +1099,7 @@ func TestMoveTab(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			orig := []*courtTab{{}, {}, {}, {}}
-			a := withSession(&App{tabs: append([]*courtTab(nil), orig...), activeTab: tc.active})
+			a := newTestApp(t, bareTestApp, &App{tabs: append([]*courtTab(nil), orig...), activeTab: tc.active})
 			a.moveTab(tc.from, tc.to)
 			if a.activeTab != tc.wantActive {
 				t.Errorf("activeTab = %d, want %d", a.activeTab, tc.wantActive)
@@ -1177,7 +1123,7 @@ func TestMoveTab(t *testing.T) {
 // volume — the derivation is the ONLY thing that lifts it, and before the fix it ran
 // only in Frame, so a minimized tab stayed ducked until restore.
 func TestRederiveMessageDuckClearsStale(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -1205,7 +1151,7 @@ func TestRederiveMessageDuckClearsStale(t *testing.T) {
 // stuck at 35% with nothing on stage. The flag must be false after park regardless of
 // whether a message was mid-flight when the switch happened.
 func TestParkClearsMessageDuckBeforeVolumes(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -1241,7 +1187,7 @@ func TestTabPromptStateIsPerTab(t *testing.T) {
 		secondUser = "second"
 		secondPass = "two"
 	)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.allocateTab() {
 		t.Fatal("allocate first tab")
 	}
@@ -1356,7 +1302,7 @@ func TestDeadTabWithNoSessionKeepsReason(t *testing.T) {
 // collectOpenTabs remembers how many added-player tabs belong to a first-player tab and keeps them (not as
 // duplicate-URL entries).
 func TestCollectOpenTabsRemembersAddedPlayers(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	conn := &connection.Connection{}
 	first := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "wss://srv:2096", conn: conn, playerID: connection.FirstPlayerID}}
 	added1 := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "wss://srv:2096", conn: conn, playerID: 1}}
@@ -1406,7 +1352,7 @@ func TestCloseActiveTabPrunesHistory(t *testing.T) {
 
 // allocateTab must never make the new tab share the previous active tab's session state.
 func TestAllocateTabDoesNotShareStateWithTheActiveTab(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	old := &courtTab{state: &sessionState{serverName: "Srv", serverKey: "ws://srv.example"}}
 	a.tabs = []*courtTab{old}
 	a.activeTab = 0
@@ -1432,7 +1378,7 @@ func TestAllocateTabDoesNotShareStateWithTheActiveTab(t *testing.T) {
 // The return history skips dead tabs, tabs without a session and tabs no longer open; a live tab is returned once
 // and not again.
 func TestTakePreviousActiveTabSkipsDeadAndClosed(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	live := &courtTab{state: &sessionState{sess: courtroom.NewOfflineSession("Phoenix")}}
 	dead := &courtTab{dead: true, state: &sessionState{}}
 	gone := &courtTab{state: &sessionState{}}
@@ -1449,7 +1395,7 @@ func TestTakePreviousActiveTabSkipsDeadAndClosed(t *testing.T) {
 
 // Closing a tab removes it from the return history so a later close can never return to it.
 func TestClosingTabPrunesTabHistory(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	keep := &courtTab{state: &sessionState{serverName: "Keep"}}
 	gone := &courtTab{state: &sessionState{serverName: "Gone"}}
 	a.tabs = []*courtTab{gone, keep}
@@ -1465,7 +1411,7 @@ func TestClosingTabPrunesTabHistory(t *testing.T) {
 
 // The pinned pass must read and write the PINNED tab's view state, never the active tab's.
 func TestPinnedSendUsesPinnedTabsEmotes(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.activeState().sess.MyCharID = 1
 	a.activeScreen().emotes = []courtroom.Emote{{Anim: "ACTIVE_EMOTE", Preanim: "-"}}

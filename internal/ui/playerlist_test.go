@@ -27,7 +27,7 @@ func TestUIDLess(t *testing.T) {
 // TestPlayerRosterOrder pins the three roster sorts: UID (numeric), Name
 // (case-insensitive IC name), and Speaking (the current speaker floats up).
 func TestPlayerRosterOrder(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
 	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "10", name: "zeta", showname: "Zed"},
@@ -61,7 +61,7 @@ func TestPlayerRosterOrder(t *testing.T) {
 // in parse order, that area's players under it (sorted by the active mode), and
 // the player rows still index into areaPlayers (the icon-cache key).
 func TestPlayerRosterRowsGrouped(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
 	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "0", name: "phoenix", area: "Lobby"},
@@ -94,7 +94,7 @@ func TestPlayerRosterRowsGrouped(t *testing.T) {
 // "Most" puts the fullest room first. Flipping the mode between calls also proves
 // the grouped-rows memo invalidates on playerAreaSort (else the cached order leaks).
 func TestPlayerRosterRowsAreaSort(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
 	// /gas parse order: Courtroom 2 (3 players), Basement (1), Courtroom 1 (2).
 	a.activeScreen().areaPlayers = []areaPlayer{
@@ -138,7 +138,7 @@ func TestPlayerRosterRowsAreaSort(t *testing.T) {
 // order (from the areaPlayers snapshot). Reproduces the report: UID 0 (Marty) in
 // "Pizza Room 1" must not sit above the "Lobby" we're standing in.
 func TestPlayerRosterRowsLiveUsesGasOrder(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().livePlayersOn = true // rosterView() == liveRoster (UID order)
 	a.activeScreen().liveRoster = []areaPlayer{
 		{uid: "0", name: "marty", area: "Pizza Room 1"}, // lowest UID, different area
@@ -171,7 +171,7 @@ func TestPlayerRosterRowsLiveUsesGasOrder(t *testing.T) {
 // TestPlayerRosterRowsFlat pins that a single-area roster (/ga) yields no
 // headers — just the flat sorted player rows.
 func TestPlayerRosterRowsFlat(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
 	a.activeScreen().areaPlayers = []areaPlayer{
 		{uid: "5", name: "maya", area: "Lobby"},
@@ -214,7 +214,7 @@ func TestRosterNameOOCFallback(t *testing.T) {
 // TestCMNameSet pins that the CM marker source excludes ""/FREE and splits a
 // multi-CM list into individual names.
 func TestCMNameSet(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeState().sess = &courtroom.Session{AreaInfo: []courtroom.AreaInfo{
 		{CM: "FREE"},
 		{CM: "Phoenix, Edgeworth"},
@@ -233,7 +233,7 @@ func TestCMNameSet(t *testing.T) {
 // area-0 fallback on a fresh join, and ok=false when the server hasn't reported
 // the count (-1).
 func TestCurAreaPlayers(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeState().sess = &courtroom.Session{
 		Areas:    []string{"Lobby", "Courtroom"},
 		AreaInfo: []courtroom.AreaInfo{{Players: 5}, {Players: 2}},
@@ -259,7 +259,7 @@ func TestCurAreaPlayers(t *testing.T) {
 // Per-area scrollback is OFF here (the default), so switchAreaScrollback no-ops
 // and exactly one MC packet goes out.
 func TestJumpToAreaSelectsAndSends(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	var sent []protocol.Packet
 	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 
@@ -282,7 +282,7 @@ func TestJumpToAreaSelectsAndSends(t *testing.T) {
 // If the order were reversed, the save would land under the new area and the
 // old log would be lost.
 func TestJumpToAreaDrivesScrollback(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -316,7 +316,7 @@ func TestJumpToAreaDrivesScrollback(t *testing.T) {
 // name leaves the selection and the IC log untouched (no half-applied jump).
 func TestJumpToAreaGuards(t *testing.T) {
 	// nil session: nothing to transfer to.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -355,8 +355,8 @@ func TestJumpToAreaGuards(t *testing.T) {
 //
 // so "Lobby" is the above-the-viewport header (top 0) and "Pizza Room 3" the
 // below-it header (top 114) — the two nudge directions.
-func scrollFollowTestApp() *App {
-	a := withSession(&App{})
+func scrollFollowTestApp(t testing.TB) *App {
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().rosterLegacy = true // snapshot path: rosterView() == areaPlayers
 	a.playerPct = 100                    // zero value would make player rows 0-high and collapse the geometry
 	a.activeScreen().areaPlayers = []areaPlayer{
@@ -420,7 +420,7 @@ func TestScrollAreaIntoView(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := scrollFollowTestApp()
+			a := scrollFollowTestApp(t)
 			rows := a.playerRosterRows("")
 			a.activeScreen().playerScroll = tc.start
 			a.scrollAreaIntoView(tc.area, rows, tc.viewH)
@@ -434,7 +434,7 @@ func TestScrollAreaIntoView(t *testing.T) {
 // TestScrollAreaIntoViewFlatRoster pins that a flat /ga roster (no area headers)
 // is a no-op: there's no header to scroll to, so the follow leaves the scroll put.
 func TestScrollAreaIntoViewFlatRoster(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().rosterLegacy = true
 	a.playerPct = 100
 	a.activeScreen().areaPlayers = []areaPlayer{ // single area → flat rows, no headers
@@ -458,7 +458,7 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 	base := time.Unix(1_000, 0)
 
 	t.Run("armed and live nudges", func(t *testing.T) {
-		a := scrollFollowTestApp()
+		a := scrollFollowTestApp(t)
 		a.frameNow = base
 		rows := a.playerRosterRows("")
 		a.activeScreen().areaJumpFollow = "Pizza Room 3"
@@ -474,7 +474,7 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 	})
 
 	t.Run("past deadline disarms and holds scroll", func(t *testing.T) {
-		a := scrollFollowTestApp()
+		a := scrollFollowTestApp(t)
 		a.frameNow = base
 		rows := a.playerRosterRows("")
 		a.activeScreen().areaJumpFollow = "Pizza Room 3"
@@ -490,7 +490,7 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 	})
 
 	t.Run("disarmed is a no-op", func(t *testing.T) {
-		a := scrollFollowTestApp()
+		a := scrollFollowTestApp(t)
 		a.frameNow = base
 		rows := a.playerRosterRows("")
 		a.activeScreen().areaJumpFollow = "" // disarmed
@@ -507,7 +507,7 @@ func TestApplyAreaJumpFollowLifecycle(t *testing.T) {
 // Driven through jumpToArea (with a live session, or the guard returns early) so the
 // arming site, not just the field, is covered.
 func TestJumpToAreaArmsFollow(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	base := time.Unix(2_000, 0)
 	a.frameNow = base
 	a.activeState().sess = courtroom.NewSession(func(protocol.Packet) error { return nil }, "")
@@ -525,7 +525,7 @@ func TestJumpToAreaArmsFollow(t *testing.T) {
 // TestAreaIDByName pins the room-id lookup: a name resolves to its index in the server's area list (0 = the
 // first room), and an unknown/empty name or a session-less App resolves nothing rather than guessing room 0.
 func TestAreaIDByName(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	if _, ok := a.areaIDByName("Lobby"); ok {
 		t.Error("nil session must not resolve an area id")
 	}

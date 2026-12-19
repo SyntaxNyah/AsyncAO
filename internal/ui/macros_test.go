@@ -13,7 +13,7 @@ import (
 // macroLineDelay cadence (prompt-style flows need the gap), never early,
 // and the queue is bounded.
 func TestMacroQueuePacing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession() // swallows sends
 	t0 := time.Now()
 	a.frameNow = t0
@@ -71,7 +71,7 @@ func TestMacroQueuePacing(t *testing.T) {
 // However long the drain is stalled, a single call must release at most ONE
 // line, and clearing a backlog must take one oocSendMinGap per line.
 func TestOOCQueueNeverBursts(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession() // swallows sends
 	t0 := time.Now()
 	a.frameNow = t0
@@ -110,7 +110,7 @@ func TestOOCQueueNeverBursts(t *testing.T) {
 // this was written against is deleted; the de-dup still matters, because a person
 // can hammer the Players panel's refresh.
 func TestFetchRosterDoesNotStackDuplicates(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	t0 := time.Now()
 	a.frameNow = t0
@@ -133,7 +133,7 @@ func TestFetchRosterDoesNotStackDuplicates(t *testing.T) {
 // TestOOCNameFallback pins the AsyncAO<1-200> identity: sticky within a
 // run, in range, and overridden by a real name.
 func TestOOCNameFallback(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := a.oocNameOrDefault()
 	if !strings.HasPrefix(first, "AsyncAO") {
 		t.Fatalf("fallback = %q, want AsyncAO<n>", first)
@@ -155,7 +155,7 @@ func TestOOCNameFallback(t *testing.T) {
 // on inside the window (so the server's name-echoing login replies don't
 // self-ping), and off again once it expires.
 func TestInLoginGrace(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	base := time.Now()
 	a.frameNow = base
 	if a.inLoginGrace() {
@@ -175,7 +175,7 @@ func TestInLoginGrace(t *testing.T) {
 // TestLoginLines pins the two wire shapes: Akashi's two-step prompt flow
 // vs the one-line form everyone else (and unknown servers) uses.
 func TestLoginLines(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 
 	a.activeState().sess.Software = "Akashi 1.8"
@@ -208,7 +208,7 @@ func TestLoginLines(t *testing.T) {
 // once on join.
 func TestAutoLoginFiresOnce(t *testing.T) {
 	newApp := func(software string) *App {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.activeState().sess = courtroom.NewOfflineSession()
 		a.activeState().sess.Software = software
 		a.frameNow = time.Now()
@@ -272,13 +272,13 @@ func TestMacroSanitize(t *testing.T) {
 
 func newTestMacroPrefs(t *testing.T) (*config.AssetPreferences, string) {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	return a.d.Prefs, ""
 }
 
 // a post-login callword grace window belongs to the tab that logged in; another tab's alerts are not muted.
 func TestLoginGraceIsPerTab(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a", sess: courtroom.NewOfflineSession("Phoenix")}}
 	second := &courtTab{state: &sessionState{serverName: "B", serverKey: "ws://b", sess: courtroom.NewOfflineSession("Maya")}}
 	a.tabs = []*courtTab{first, second}

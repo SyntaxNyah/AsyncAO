@@ -17,7 +17,7 @@ func TestRouteIncomingPM(t *testing.T) {
 		t.Fatalf("config.New: %v", err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := withSession(&App{d: Deps{Prefs: prefs}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
 	a.activeState().serverKey = "s"
 
 	body := "hey there" + courtroom.WireMessage{Kind: courtroom.MsgDM}.EncodeMarker()

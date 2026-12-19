@@ -75,7 +75,7 @@ func TestBuildIniswapChoicesReusesItsBuffer(t *testing.T) {
 // get_char_side returns for an unreadable ini (text_file_functions.cpp:480-483),
 // so the loading window matches mySide()'s own fallback and the button stays down.
 func TestPosRemoveHiddenWhileTheCharINIIsInFlight(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	// Nothing loaded yet: default is "wit", side is "wit" → hidden.
 	if a.defaultSide() != "wit" {
@@ -121,7 +121,7 @@ func TestPosRemoveHiddenWhileTheCharINIIsInFlight(t *testing.T) {
 // declared side survived into the window before the new ini landed. Verified in
 // the other direction too — deleting the clear makes this fail.
 func TestCharacterChangeClearsTheDeclaredSide(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeScreen().charDefaultSide = "def"
 	a.setIniswap("SomeOtherFolder")
 	if a.activeScreen().charDefaultSide != "" {
@@ -138,7 +138,7 @@ func TestCharacterChangeClearsTheDeclaredSide(t *testing.T) {
 // that must not put the side back to the char.ini default over the player's /pos. A different character or
 // iniswap still takes its declared side, as AO2's update_character does.
 func TestCharINIReloadKeepsThePosOverride(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	wireEmptyPackManager(t, a) // the success path warms the first sprites
 	a.charINIres = make(chan charINIFetch, 1)
 	a.draftRef().Iniswap = "phoenix" // worn folder, so the active character has a name

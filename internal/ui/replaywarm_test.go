@@ -31,7 +31,7 @@ func replayWarmRec(origin string) *sceneRecording {
 const warmTestOrigin = "http://example.test/"
 
 func TestStartReplayWarmSkipsEmptyOrigin(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	a.startReplayWarm(&sceneRecording{Origin: ""})
 	if a.replayWarming() {

@@ -83,7 +83,7 @@ func writeFolderSprite(t *testing.T, dir, char, prefix, emote string) {
 // placeholder over art that genuinely exists. Now it walks
 // courtroom.SpriteHealAlts' bare-then-folder chain, so the folder file resolves.
 func TestSceneWarmNoMissingnoForFolderOnlySprite(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir()
 	// The pack ships characters/hobo/(a)/normal.png (folder) — but NEITHER
 	// (a)normal.png (glued) NOR normal.png (bare).
@@ -130,7 +130,7 @@ func TestSceneWarmNoMissingnoForFolderOnlySprite(t *testing.T) {
 // healSpriteLayer (not the scene-warm loop) — a separate call site with its own
 // gap before the GH #70 fix.
 func TestHealSpriteLayerFolderOnlySprite(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir()
 	writeFolderSprite(t, dir, "hobo", "a", "normal")
 	local, cleanup := wireLocalManager(t, a, dir)
@@ -175,7 +175,7 @@ func TestHealSpriteLayerFolderOnlySprite(t *testing.T) {
 // exists. A single-spelling warm (the pre-fix bug) would 404 the prefixed base,
 // report it missing, and fail this test.
 func TestSceneWarmNoMissingnoForBareOnlySprite(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir()
 	// The pack ships characters/hobo/normal.png (bare) — but NOT (a)normal.
 	writeBareSprite(t, dir, "hobo", "normal")
@@ -231,7 +231,7 @@ func TestSceneWarmNoMissingnoForBareOnlySprite(t *testing.T) {
 // genuinely-absent sprite. This proves the guard above tests a real distinction,
 // not a dead assertion.
 func TestSceneWarmMarksTrulyMissingSprite(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	dir := t.TempDir() // empty: no sprite files at all
 	local, cleanup := wireLocalManager(t, a, dir)
 	defer cleanup()

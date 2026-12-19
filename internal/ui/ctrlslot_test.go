@@ -10,7 +10,7 @@ import "testing"
 // shifts every later button left by precisely that button's advance — the row
 // compacts with no gap, no overlap.
 func TestCtrlSlotCompaction(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.hidden = map[string]bool{}
 
 	// A miniature of the real toolbar row: (key, width, advance) in draw order.

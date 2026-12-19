@@ -47,7 +47,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	if err != nil {
 		t.Skipf("texture store unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx.Ren = ren
 	a.activeState().room = &courtroom.Courtroom{}
 	a.d.Viewport = render.NewViewport(store, false)
@@ -136,7 +136,7 @@ func TestAParkedLoopWakesForAnEffect(t *testing.T) {
 	if err != nil {
 		t.Skipf("texture store unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx.Ren = ren
 	a.activeState().room = &courtroom.Courtroom{}
 	a.d.Viewport = render.NewViewport(store, false)

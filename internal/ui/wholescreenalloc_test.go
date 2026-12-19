@@ -45,13 +45,13 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.screen = ScreenCourtroom
 	a.activeState().serverName = "AllocGate"
 	// Seed the layout scales exactly as the live app does (app.go: loadPrefs).
-	// testTabApp never runs that path, so vpPct/logPct/... default to Go's zero
+	// newTestApp never runs that path, so vpPct/logPct/... default to Go's zero
 	// — a 0% viewport is 0×0, which collapses the whole right column (rcol.H=0)
 	// and leaves the IC-log list a degenerate few px high. That silently robbed
 	// the gate of the log raster (empty list, no rows drawn). With the real
@@ -347,7 +347,7 @@ func TestDrawLobbyZeroAlloc(t *testing.T) {
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.screen = ScreenLobby

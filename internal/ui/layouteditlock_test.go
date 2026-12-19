@@ -44,7 +44,7 @@ func TestEveryCourtroomModalCloseUndoesItsOpen(t *testing.T) {
 			len(courtroomModals), len(courtroomModalOpeners))
 	}
 	for i, o := range courtroomModalOpeners {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		o.open(a)
 		if !courtroomModals[i].open(a) {
 			t.Fatalf("row %d (%s): the test's opener does not set the flag row %d reads", i, o.name, i)
@@ -73,7 +73,7 @@ func TestArmingALayoutEditorClosesEveryCourtroomModal(t *testing.T) {
 		{"classic editor", (*App).startClassicEdit},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			for _, o := range courtroomModalOpeners {
 				o.open(a)
 			}

@@ -11,7 +11,7 @@ import (
 // layout-slot geometry on first open: a stored override makes msgPanelRect place
 // the live floatWin exactly there (the "I arranged it in Edit Layout" path).
 func TestMessagesSlotSeedsPanel(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1000), int32(800)
 	a.classicOv = map[string][4]float64{slotMessages: {0.1, 0.1, 0.5, 0.5}}
 
@@ -29,7 +29,7 @@ func TestMessagesSlotSeedsPanel(t *testing.T) {
 // its rect to the layout slot (live snapshot AND durable pref) so it survives a
 // relaunch. Visibility is untouched — the slot is geometry only.
 func TestMessagesSlotPersistsOnMove(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const w, h = int32(1000), int32(800)
 	a.msgWin.x, a.msgWin.y, a.msgWin.w, a.msgWin.h, a.msgWin.placed = 200, 100, 480, 360, true
 

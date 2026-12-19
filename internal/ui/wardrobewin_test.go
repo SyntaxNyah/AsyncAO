@@ -17,7 +17,7 @@ import (
 // wardrobeTestApp is a headless App with an empty Wardrobe store in a temp folder.
 func wardrobeTestApp(t *testing.T) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ward.store = config.OpenWardrobe(filepath.Join(t.TempDir(), config.WardrobeFileName), nil)
 	t.Cleanup(func() { _ = a.ward.store.Close() })
 	a.ward.folder = wardrobe.AllFolders

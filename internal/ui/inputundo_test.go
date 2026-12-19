@@ -19,7 +19,7 @@ import (
 // clears the box (keep-until-echo), the next fieldTrack records it, and an
 // undo step brings the sent line back — a redo re-clears.
 func TestEchoClearRecoverableViaHistory(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 
 	a.draftRef().IC, a.draftRef().ICPendingSent = "the eaten line", "the eaten line"
@@ -54,7 +54,7 @@ func TestEchoClearRecoverableViaHistory(t *testing.T) {
 // Ctrl+Z-able via the out-of-band history, and a no-selection pick sets the
 // whole-message colour like before.
 func TestAO2ColorSpliceAndUndo(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 
 	a.draftRef().IC = "hello world"
@@ -237,7 +237,7 @@ func TestFieldHistoriesBoundedAndIsolated(t *testing.T) {
 // is consumed — so a z/y-bound hotkey can't fire while typing. With no focus
 // the chord passes through untouched.
 func TestUndoChordRouting(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 
 	route := func() { // the App.Frame conversion, verbatim gate
@@ -304,7 +304,7 @@ func TestWordBoundsAt(t *testing.T) {
 // field undo/redo history belongs to its tab: switching away and back keeps the tab's own undo stack, and one
 // tab's draft cannot undo into another tab's.
 func TestFieldUndoHistoryIsPerTab(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	first := &courtTab{state: &sessionState{serverName: "A", serverKey: "ws://a", sess: courtroom.NewOfflineSession("Phoenix")}}
 	second := &courtTab{state: &sessionState{serverName: "B", serverKey: "ws://b", sess: courtroom.NewOfflineSession("Maya")}}

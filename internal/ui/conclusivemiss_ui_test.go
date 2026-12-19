@@ -83,7 +83,7 @@ func settleMissUI(t *testing.T, a *App, base string, typ assets.AssetType) {
 // decrement is the observable: one ask spends one slot, and a gated cell must
 // spend none.
 func TestDemandAssetStopsAskingForAConclusiveMiss(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	local := wireEmptyPackManager(t, a)
 	a.installAssetOrigin(local.BaseURL())
 
@@ -143,7 +143,7 @@ func TestDemandAssetStopsAskingForAConclusiveMiss(t *testing.T) {
 // TestRetryMissingAssetsResumesTheDemand: forgetting the missing assets re-opens the demand, so files a server adds
 // mid-session show without a restart.
 func TestRetryMissingAssetsResumesTheDemand(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	local := wireEmptyPackManager(t, a)
 	a.installAssetOrigin(local.BaseURL())
 

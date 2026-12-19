@@ -31,7 +31,7 @@ func TestEmotePageArrowsHideAtTheEnds(t *testing.T) {
 	}
 	defer ct.Close()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.EmoteButtonImages = false }) // text cells need no texture store
 	a.activeScreen().emotes = make([]courtroom.Emote, emoteCount)

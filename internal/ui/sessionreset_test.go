@@ -12,7 +12,7 @@ import (
 func TestPartColorsSurviveSessionReset(t *testing.T) {
 	const logTint = "ff0080"
 	want := sdl.Color{R: 0xff, G: 0, B: 0x80, A: 0xff}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetLayoutPartColor(partLog, logTint)
 	a.refreshPartColors()
 	a.resetSessionState()

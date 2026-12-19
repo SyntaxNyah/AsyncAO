@@ -377,7 +377,7 @@ func TestChatboxLadderArtSkippedWithoutABaseSkin(t *testing.T) {
 	}
 	// With no base stem the loader never reaches the variant probe, so no stem is
 	// pinned and every draw-time lookup answers false from the themeTex map.
-	a := *withSession(&App{})
+	a := *newTestApp(t, bareTestApp, nil)
 	if _, ok := a.themePage(chatboxRungMed.texStem()); ok {
 		t.Error("a med skin resolved with nothing loaded")
 	}
@@ -458,7 +458,7 @@ func ladderHarness(t *testing.T) (*App, func()) {
 		cleanup()
 		t.Skipf("texture store unavailable: %v", err)
 	}
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
 	a.uiScalePct = 100
 	a.d.Store = store

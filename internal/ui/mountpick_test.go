@@ -27,7 +27,7 @@ func TestMergeMountsSkipsDuplicatesAndStopsAtTheLimit(t *testing.T) {
 }
 
 func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetLocalAssets(false, nil)
 	t.Cleanup(func() { settings.mountPickBusy = false })
 
@@ -53,7 +53,7 @@ func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
 // TestPickedPacksJoinTheList: .zip packs from the pack dialog join the list like picked folders, and only one
 // folder-or-pack dialog opens at a time.
 func TestPickedPacksJoinTheList(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.SetLocalAssets(false, nil)
 	t.Cleanup(func() { settings.mountPickBusy = false })
 

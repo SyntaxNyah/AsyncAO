@@ -31,7 +31,7 @@ func spanText(a *App, s linkSpan) string {
 // line gets its own span — with its own url, its own id, and a pixel range that
 // covers only its characters — instead of one url for the whole paragraph.
 func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 	const u1 = "https://aaa.example.com/one"
 	const u2 = "www.bbb.example.org"
@@ -105,7 +105,7 @@ func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 // TestOOCLinkSpansNoURL pins the empty case: an ordinary message contributes no
 // spans at all, so the draw keeps its single-pass fast path and nothing tints.
 func TestOOCLinkSpansNoURL(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 	a.pushOOC("Nyah: no links here, just a colon: and a dot.", "Nyah", false)
 
@@ -128,7 +128,7 @@ func TestOOCLinkSpansNoURL(t *testing.T) {
 // and the whole URL. That contiguity is what the earlier "highlight the whole
 // wrapped link" fix bought, and #38 had to keep it while narrowing the tint.
 func TestOOCLinkSpansWrapContiguous(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 	const url = "https://example.com/a/very/long/path/that/cannot/fit/one/row/at/all.zip"
 	a.pushOOC("see "+url+" ok", "", false)
@@ -179,7 +179,7 @@ func TestOOCLinkSpansWrapContiguous(t *testing.T) {
 // visible row for its spans and hit-tests the cursor once, both on the render
 // path — they must not touch the heap (hard rule: zero-allocation render loop).
 func TestOOCRowLinksNoAlloc(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.oocPct = DefaultScalePct
 	a.pushOOC("Nyah: see https://example.com/one and https://example.com/two", "Nyah", false)
 	rows := a.oocWrapped(2000)

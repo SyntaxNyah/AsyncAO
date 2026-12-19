@@ -11,7 +11,7 @@ import (
 
 // TestFreshSessionSeedsDraft pins a fresh session's draft defaults: the saved OOC name and Pre ticked.
 func TestFreshSessionSeedsDraft(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.OOCName = "DefaultName" })
 	a.resetSessionState()
 	d := a.draftRef()
@@ -30,7 +30,7 @@ func TestFreshSessionSeedsDraft(t *testing.T) {
 // TestDraftIsPerTabAcrossParkAndReset pins that each tab owns its draft and sent history, and that a park/reset
 // hands the live session a pristine draft without touching the parked tab.
 func TestDraftIsPerTabAcrossParkAndReset(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if !a.allocateTab() {
 		t.Fatal("first allocate must succeed")
 	}
@@ -84,7 +84,7 @@ func TestDraftIsPerTabAcrossParkAndReset(t *testing.T) {
 // TestRecordSentOOC pins the OOC recall ring (mirrors IC #8): newest-last, blanks skipped,
 // consecutive duplicates collapsed, capped, and any send resets the walk to the live draft.
 func TestRecordSentOOC(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	d := a.draftRef()
 	a.activeScreen().oocRecalling = true // pretend we were browsing history
 	for _, line := range []string{"hi", "   ", "hi", "there"} {
@@ -129,7 +129,7 @@ func TestRecordSentOOC(t *testing.T) {
 // TestRecallOOC pins the Up/Down walk driven by BOTH OOC fields (the "oocmsg" box and the "ooc"
 // bar — they share the OOC box and one ring), and that IC focus never touches the OOC ring.
 func TestRecallOOC(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	d := a.draftRef()
 	for _, line := range []string{"first", "second", "third"} { // oldest..newest
 		d.OOC = line

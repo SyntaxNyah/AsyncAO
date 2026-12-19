@@ -45,7 +45,7 @@ func TestSendBareInlineEffectReachesWire(t *testing.T) {
 		{"real blankpost stays a blankpost", "", " "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			sent := sendICOnce(t, testTabApp(t), tc.typed)
+			sent := sendICOnce(t, newTestApp(t, fullTestApp, nil), tc.typed)
 			if len(sent) != 1 || sent[0].Header != "MS" {
 				t.Fatalf("want exactly one MS out, got %+v", sent)
 			}
@@ -61,7 +61,7 @@ func TestSendBareInlineEffectReachesWire(t *testing.T) {
 // IC line, so a second one inside the window is dropped rather than becoming a
 // free screenshake channel.
 func TestSendBareInlineEffectObeysRateLimit(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	crawl, stay, _ := a.d.Prefs.Load().Timing()
 	const rateLimitMs = 3000 // comfortably longer than this test takes to run
 	a.d.Prefs.SetTiming(crawl, stay, rateLimitMs)
@@ -88,7 +88,7 @@ func TestSendBareInlineEffectObeysRateLimit(t *testing.T) {
 // is the case a stock AO2 peer produces — AO2 keeps the escape codes in the
 // transmitted text, so its bare-effect line arrives here as a literal "\f".
 func TestBareInlineEffectFromAnotherClient(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeState().room = newRoomForTest(t)
 	a.activeState().room.ScreenEffects, a.activeState().room.ReduceMotion = true, false
 

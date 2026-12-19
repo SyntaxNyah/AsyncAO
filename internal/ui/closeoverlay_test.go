@@ -6,7 +6,7 @@ import "testing"
 // single topmost overlay (dropdown → modal → floating panel), reports whether it
 // closed anything, and leaves the rest for the next press.
 func TestCloseTopOverlay(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 
 	if a.closeTopOverlay() {
 		t.Fatal("nothing open: closeTopOverlay should return false")
@@ -49,7 +49,7 @@ func TestCloseTopOverlay(t *testing.T) {
 // TestCapturingKey pins that the Esc handler stands down while a key-bind capture
 // is armed (those use Esc to cancel).
 func TestCapturingKey(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.macroBind = -1 // mirror the real App default (NewApp sets -1 = no macro armed)
 	if a.capturingKey() {
 		t.Fatal("fresh app should not be capturing a key (macroBind must default to -1)")

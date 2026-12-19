@@ -17,7 +17,7 @@ import (
 // pointer in means an identical textCache key, an identical atlas slot and
 // identical pixels out.
 func TestChromeFaceIsTheClientFontWhenUnset(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	if c.panelFont != nil {
 		t.Fatal("a fresh Ctx already has a panel font armed")
@@ -40,7 +40,7 @@ func TestChromeFaceIsTheClientFontWhenUnset(t *testing.T) {
 // panel to be theirs, and without the scope it renders half in the accessibility
 // font and half in the chrome one.
 func TestPanelScopeArmsUnderTheDyslexiaSwitch(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -68,7 +68,7 @@ func TestPanelScopeArmsUnderTheDyslexiaSwitch(t *testing.T) {
 // about the THEME. Turning it off must not silently disable a font the user set
 // on a different screen.
 func TestPanelScopeSurvivesThemeFontsOff(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFonts = false })
 	res := &themeApply{}
 	res.panelPct[elemNotes] = 200

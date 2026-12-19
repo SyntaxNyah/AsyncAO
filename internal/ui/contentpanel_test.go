@@ -521,7 +521,7 @@ func TestContentPanelDrawNoPanic(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := withSession(&App{ctx: ctx})
+	a := newTestApp(t, bareTestApp, &App{ctx: ctx})
 	a.d.Prefs = prefs
 
 	// Probed report, both filters.

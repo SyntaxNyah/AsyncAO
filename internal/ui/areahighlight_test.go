@@ -11,7 +11,7 @@ import (
 // green when unset, the user's hex when valid, and the green fallback on a
 // malformed value (never a black/zero colour on a typo mid-edit).
 func TestAreaHighlightColor(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if got := a.areaHighlightCol(); got != areaCurrentDefault {
 		t.Errorf("unset highlight = %+v, want the stock green %+v", got, areaCurrentDefault)
 	}
@@ -34,7 +34,7 @@ func TestAreaHighlightColor(t *testing.T) {
 // through areaHighlightCol — including a leading-zero channel (a naive "%x" would
 // shorten 0x00ff40 to "ff40" and fall back to green).
 func TestAreaWheelHexRoundTrip(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for _, rgb := range []int{0x00ff40, 0xff0080, 0x000001, 0xffffff} {
 		{
 			pv1 := fmt.Sprintf("%06x", rgb)

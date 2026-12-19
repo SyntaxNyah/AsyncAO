@@ -48,7 +48,7 @@ func setRates(a *App, active, idle, unfocused int) {
 
 // courtApp is in a courtroom with an empty stage.
 func courtApp(t *testing.T) *App {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().room, a.activeState().sess, a.screen = &courtroom.Courtroom{}, &courtroom.Session{}, ScreenCourtroom
 	return a
 }
@@ -66,7 +66,7 @@ func expectFrame(t *testing.T, a *App, isFocused bool, want time.Duration, reaso
 }
 
 func TestAStillScreenDrawsNothing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	for _, screen := range []Screen{ScreenLobby, ScreenSettings, ScreenAbout, ScreenHelp, ScreenLogs} {
 		a.screen = screen
 		drawn(a)
@@ -85,7 +85,7 @@ func TestAStillScreenDrawsNothing(t *testing.T) {
 
 // The looks that animate count once they are drawn on a stage, not while they are only switched on.
 func TestEffectSettingsAloneDrawNothing(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs.Update(func(s *config.Settings) {
 		s.RainbowSprites, s.SpriteWobble, s.SpriteSpin, s.IdleBreath = true, true, true, true
 	})
@@ -110,7 +110,7 @@ func TestWhatMovesKeepsDrawing(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			setRates(a, active, 2, 10)
 			drawn(a)
 			c.start(a)
@@ -122,7 +122,7 @@ func TestWhatMovesKeepsDrawing(t *testing.T) {
 
 // Without a cap, what moves forever still gets a rate: vsync does not block on every system.
 func TestAnimatedUIHasARateWithoutACap(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	setRates(a, config.FPSUnlimited, config.FPSOff, config.FPSUnlimited)
 	drawn(a)
 	a.drawnAnimChrome = true
@@ -133,7 +133,7 @@ func TestAnimatedUIHasARateWithoutACap(t *testing.T) {
 }
 
 func TestInputDrawsAtOnce(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	setRates(a, config.FPSUnlimited, config.FPSOff, 5)
 	drawn(a)
 	a.NoteInput()
@@ -148,7 +148,7 @@ func TestInputDrawsAtOnce(t *testing.T) {
 }
 
 func TestPointerMotion(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.NoteMotion()
 	drawn(a)
 	if isDue(a, true) {
@@ -167,7 +167,7 @@ func TestPointerMotion(t *testing.T) {
 }
 
 func TestTheCapsHoldBackConstantChanges(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	setRates(a, 30, config.FPSOff, 5)
 	drawn(a)
 	a.Scheduler.Invalidate(reasonDamage)
@@ -183,13 +183,13 @@ func TestTheCapsHoldBackConstantChanges(t *testing.T) {
 }
 
 func TestUnfocusedFullRateShipsOff(t *testing.T) {
-	if testTabApp(t).d.Prefs.Load().UnfocusedFullRate {
+	if newTestApp(t, fullTestApp, nil).d.Prefs.Load().UnfocusedFullRate {
 		t.Error("full rate in the background must be a choice")
 	}
 }
 
 func TestNothingIsDrawnWithTheBackgroundRateOff(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	setRates(a, 60, 10, config.FPSOff)
 	drawn(a)
 	a.replaying = true
@@ -201,7 +201,7 @@ func TestNothingIsDrawnWithTheBackgroundRateOff(t *testing.T) {
 }
 
 func TestIdleRate(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	setRates(a, 60, 4, 5)
 	drawn(a)
 	expectFrame(t, a, true, time.Second/4, reasonIdle)
@@ -227,7 +227,7 @@ func TestAnUploadDraws(t *testing.T) {
 }
 
 func TestTheCaretDrawsAtItsBlink(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	drawn(a)
 	a.ctx.focusID, a.ctx.caretOn, a.drawnCaretOn = "field", true, true
 	a.ctx.caretAcc = 300 * time.Millisecond
@@ -250,7 +250,7 @@ func TestARunningTimerDrawsEachSecond(t *testing.T) {
 }
 
 func TestBlankCellsKeepAsking(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	drawn(a)
 	a.drawnDemandPending = true
 	expectFrame(t, a, true, assetDemandWakeInterval, reasonLoading)
@@ -397,7 +397,7 @@ func TestAMessageIsNotSlowedByTheStage(t *testing.T) {
 
 // The loop is back when a phase of the live message ends, so that the next one begins in time.
 func TestTheLoopIsBackWhenAPhaseEnds(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if got := a.MaxSleep(); got != maxHousekeepingGap {
 		t.Errorf("sleeps up to %v with nothing going on, want %v", got, maxHousekeepingGap)
 	}
@@ -423,7 +423,7 @@ func TestTheRoomCatchesUpAfterAStallButNotAfterSleep(t *testing.T) {
 		{200 * time.Millisecond, 200 * time.Millisecond},
 		{time.Hour, 0},
 	} {
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.activeState().room = newRoomForTest(t)
 		a.activeState().room.Typewriter.Interval = 10 * time.Millisecond
 		a.activeState().room.HandleEvent(courtroom.Event{Kind: courtroom.EventMessage, Message: msgFor(3, "Phoenix", strings.Repeat("a", 100))})
@@ -467,7 +467,7 @@ func animSpeaker(t *testing.T, store *render.TextureStore, a *App, base string, 
 // (the "the chat log jumps then stops" report). A settled offset or a 1:1
 // scrollbar-drag snap marks nothing.
 func TestEaseICScrollAnimates(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	a.activeScreen().frameDtMs = 16 // frame-rate-independent ease constant (promoted from sessionState)
 
 	// Target far from the visual offset → still easing → animates, advancing partway.
@@ -500,7 +500,7 @@ func TestEaseICScrollAnimates(t *testing.T) {
 // per frame keeps every blip boundary on its own frame — and never faster than
 // the user's cap.
 func TestTalkBudget(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	full := paceBudget(60)
 
 	// No room: the flat staticTalkFPS cadence.

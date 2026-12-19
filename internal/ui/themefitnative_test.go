@@ -36,7 +36,7 @@ const (
 // over themeRects + prefs) whose design canvas is the given size, on Native fit.
 func stageNativeFit(t *testing.T, designW, designH int32) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	// courtroom + viewport are the two keys themeLayout() requires before it will
 	// validate; viewport is a quarter-size stage so it survives the
 	// minThemedElementPx floor at every scale exercised here.
@@ -171,7 +171,7 @@ func TestThemeFitNativeFloorAndCeiling(t *testing.T) {
 // theme looks right with zero settings tweaking, so the default itself has to be
 // the correct-looking mode.
 func TestThemeFitNativeIsTheDefault(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	if got := a.d.Prefs.Load().ThemeFit; got != config.ThemeFitNative {
 		t.Fatalf("stock ThemeFitMode = %d, want Native(%d)", got, config.ThemeFitNative)
 	}

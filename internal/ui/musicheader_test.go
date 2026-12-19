@@ -197,7 +197,7 @@ func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 
 	frame := func(open func(a *App, at sdl.Point)) *App {
 		t.Helper()
-		a := testTabApp(t)
+		a := newTestApp(t, fullTestApp, nil)
 		a.ctx = &Ctx{
 			Ren:        ren,
 			font:       font,

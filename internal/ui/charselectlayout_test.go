@@ -219,7 +219,7 @@ func TestCharSelectCanvasIgnoresRectPosition(t *testing.T) {
 // (the gate charSelectThemed reuses) plus the char-select design under test.
 func stageCharSelect(t *testing.T, d charSelectDesign) *App {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.themeRects = map[string]theme.Rect{
 		"courtroom": {X: 0, Y: 0, W: 944, H: 600},
 		"viewport":  {X: 0, Y: 0, W: 256, H: 192},
@@ -240,7 +240,7 @@ func stockCharSelectDesign() charSelectDesign {
 // a THEME feature — inventing a 714x668 box for someone with no theme art to align
 // to would be a regression, not a fix.
 func TestCharSelectStaysClassicWithoutATheme(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.charSelDesign = stockCharSelectDesign() // design present, but no themed courtroom
 	if lay := a.charSelectLayout(1152, 864); lay.valid {
 		t.Error("char select claimed a theme canvas with no themed courtroom geometry")
@@ -630,7 +630,7 @@ func TestCharSelectLayoutSteadyStateIsAllocFree(t *testing.T) {
 	}
 	// The classic (no canvas) path runs every frame for themeless users and takes the
 	// early return — it must not allocate either.
-	b := testTabApp(t)
+	b := newTestApp(t, fullTestApp, nil)
 	if b.charSelectLayout(w, h).valid {
 		t.Fatal("themeless fixture built a canvas")
 	}
@@ -656,7 +656,7 @@ func TestCharSelectKeysStayOutOfTheCourtroomLayout(t *testing.T) {
 	}
 	// And the courtroom layout genuinely does mangle them, which is why: build a
 	// courtroom layout from the stock design and confirm spectator would be dropped.
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.themeRects = map[string]theme.Rect{
 		"courtroom": {X: 0, Y: 0, W: 714, H: 579},
 		"viewport":  {X: 0, Y: 0, W: 256, H: 192},

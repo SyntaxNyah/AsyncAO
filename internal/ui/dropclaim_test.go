@@ -205,7 +205,7 @@ func TestEveryDropClaimHasASettingsAnswer(t *testing.T) {
 // indistinguishable from a broken client, which is how the .aotheme routing
 // would be read if it only stopped doing the wrong thing.
 func TestThemeBundleDropSaysWhereToPutIt(t *testing.T) {
-	a := withSession(&App{})
+	a := newTestApp(t, bareTestApp, nil)
 	before := a.warnAt
 	a.handleThemeBundleDrop(filepath.FromSlash("C:/Users/x/Downloads/umineko-meta-world.aotheme"))
 	if a.warnLine == "" {

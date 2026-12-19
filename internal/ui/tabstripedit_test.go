@@ -435,7 +435,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 	for editor, armEditor := range arm {
 		t.Run(editor, func(t *testing.T) {
 			base := func() *App {
-				a := testTabApp(t)
+				a := newTestApp(t, fullTestApp, nil)
 				a.tabs = []*courtTab{{state: a.activeState()}}
 				a.activeTab = 0
 				a.screen = ScreenCourtroom
@@ -462,7 +462,7 @@ func TestTabStripPaintSiteIsExclusiveWhileEditing(t *testing.T) {
 				}
 			}
 			// And with no editor armed the in-pass site must stay closed.
-			a := testTabApp(t)
+			a := newTestApp(t, fullTestApp, nil)
 			a.tabs = []*courtTab{{state: a.activeState()}}
 			a.activeTab = 0
 			a.screen = ScreenCourtroom

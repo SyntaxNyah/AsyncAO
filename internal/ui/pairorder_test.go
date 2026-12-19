@@ -13,7 +13,7 @@ import (
 
 func pairOrderSendApp(t *testing.T) (*App, *[]protocol.Packet) {
 	t.Helper()
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	var sent []protocol.Packet
 	a.activeState().sess = courtroom.NewSession(func(p protocol.Packet) error { sent = append(sent, p); return nil }, "")
 	a.activeState().sess.Chars = []courtroom.CharacterSlot{{Name: "Phoenix"}, {Name: "Maya"}}

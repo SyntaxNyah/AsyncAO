@@ -24,7 +24,7 @@ import (
 // to its own file, not start a third).
 func TestTwoTabsOnOneServerGetTwoLogSessions(t *testing.T) {
 	withExeDataRoot(t)
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	const server = "Skrapegropen"
 
 	first := a.activeState().logSession

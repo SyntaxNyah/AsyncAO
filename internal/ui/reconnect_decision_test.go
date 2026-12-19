@@ -68,7 +68,7 @@ func TestDispatchConnectionReconnectsOnTransportDrop(t *testing.T) {
 	}
 	defer conn.Close()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
 	a.lastConnName, a.lastConnURL = "Test Server", "ws://test.example"
 	a.activeState().conn = conn
@@ -122,7 +122,7 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 	}
 	defer conn.Close()
 
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
@@ -170,7 +170,7 @@ func TestDispatchConnectionFreezesAnInCourtDrop(t *testing.T) {
 // dead socket), dispatchConnection surfaces it by disconnecting and showing the reason instead of silently swallowing
 // every later outgoing packet. Driven with a session whose send func always fails.
 func TestDispatchConnectionSurfacesHalfDeadWrite(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
@@ -219,7 +219,7 @@ func TestDispatchConnectionSurfacesHalfDeadWrite(t *testing.T) {
 // though it flows through the same teardown. Uses the SendErr path as the
 // close-trigger stand-in (both drop paths gate on shouldAutoReconnect the same way).
 func TestDeliberateDisconnectDoesNotReconnect(t *testing.T) {
-	a := testTabApp(t)
+	a := newTestApp(t, fullTestApp, nil)
 	name, _ := a.d.Prefs.Load().Theme()
 	a.themeAppliedName = name
 	a.activeState().serverName, a.activeState().serverKey = "Test Server", "ws://test.example"
