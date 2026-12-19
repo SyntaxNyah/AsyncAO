@@ -1613,6 +1613,20 @@ Work, each replacing its hand-written copies in one commit:
   (a network event) blocks from its first frame. The kit closes on a close option and reports
   it once. `Push`/`Pop` per pass, `RetireLayer`, the `EscFor` call sites, the pre-published floats
   and the 17-flag dialog list in `App.Frame` go. Markup: `<dialog close="escape outside">`.
+  Design (2026-12-19): `Layers.Open(id, kind, CloseOpts)`, `Close(id)`, `IsOpen(id)`,
+  `TakeClosed(id) (CloseReason, bool)` (once, after the kit closed it by an option, so the owner
+  runs its cancel or safe answer), `Raise(id)` (a floating window pressed comes to the front).
+  While drawing, `Begin(id, r) bool` / `End()` scope widgets to an open layer and update its
+  rect; `Begin` on a layer that is not open returns false. Order: kind, then open order, then
+  `Raise`. A modal covers the window, so it blocks from the moment it opens; a floating window
+  keeps its last rect while closed (capped table), so reopening blocks at once too.
+  One owner for "open": the layer list. Dialogs, menus, the palette and dropdown lists delete
+  their own open flags and ask `IsOpen`; data a dialog carries (the tab to close, the rename
+  text) stays with its owner, set by the one function that opens the dialog and cleared when
+  it closes. Floating windows: the layer list is the live state; the saved preference is
+  written when one opens or closes and read once at startup to reopen them.
+  Split for building: U6b1 retained layers, close options and focus scopes; U6b2 the drag API,
+  the per-frame decision record and the one draw pass.
 - One drag API on `Input`: position and movement while an id holds capture. Every drag uses
   it; `Mouse()` stays only for placing things (menus, tooltips, zoom anchors).
 - One per-frame decision record in `Frame`: a decision made during input and read again at
