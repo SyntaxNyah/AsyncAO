@@ -1564,6 +1564,21 @@ menu bar, toolbox and tab strip become markup (one paint site each). Tests:
 
 #### U6. Shared pieces
 
+Cut into three commits (2026-12-19): U6a splits `Ctx` (below, last bullet), first, so the
+rest lands in the parts; U6b the kit's behaviour (one draw pass, close options on layers, focus
+scopes); U6c the app-wide pieces (`AsyncResult[T]`, toast, navigation, key capture).
+
+Decided for U6a (2026-12-19): every part is named at the call site, drawing included:
+`c.Draw.Fill`, `c.Text.Label`, `c.Input.Hovering`, `c.Layers.Push`. `Ctx` only holds the parts,
+the renderer (`Ren`) and `Destroy`; `NewCtx` builds the parts and hands each the parts it uses
+(constructor injection; a pointer between two parts that need each other is set once in
+`NewCtx` and commented as a cycle break). Parts: `Frame`, `Scale`, `Window`, `Fonts`, `Draw`,
+`Text`, `Input`, `Layers`, `Focus`, `Tips`, `Fields` (text editing), `Dropdowns`, `Widgets`.
+Call sites are rewritten by a type-checked tool from a method-to-part table (5,688 calls in
+264 files), not by hand; names that repeat the part are shortened (`PushLayer` ->
+`Layers.Push`, `BeginFrame` -> `Frame.Begin`, `WindowID` -> `Window.ID`, `Dropdown` ->
+`Dropdowns.Show`).
+
 Work, each replacing its hand-written copies in one commit:
 - `AsyncResult[T]` exactly as RESTRUCTURING_PLAN Part 3 specifies (one goroutine, recover to
   the crash log, wake on done, `Take` once, `Cancel` supersedes). Use it for the theme worker
