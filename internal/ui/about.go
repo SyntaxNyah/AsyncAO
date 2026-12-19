@@ -235,11 +235,11 @@ func (a *App) drawAbout(w, h int32) {
 	a.aboutScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * scrollStepPx
 	a.aboutScroll = value.Clamp(a.aboutScroll, 0, maxScroll)
 
-	// pushClip, not a raw SetClipRect, so hovering() honours the clip: a link or the portrait scrolled behind the
+	// PushClip, not a raw SetClipRect, so hovering() honours the clip: a link or the portrait scrolled behind the
 	// header must not hit-test in its hidden half (raw clips are draw-only).
 	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}
-	clipPrev, clipHad := c.pushClip(clip)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(clip)
+	defer c.PopClip(clipPrev)
 
 	y := top - a.aboutScroll
 	for _, fl := range a.aboutFlat {
@@ -275,7 +275,7 @@ func (a *App) drawAbout(w, h int32) {
 				if bw > colW-2*aboutCardPad {
 					bw = colW - 2*aboutCardPad
 				}
-				// No per-button guard: pushClip gates the hit-test through hovering(); the card cull only skips
+				// No per-button guard: PushClip gates the hit-test through hovering(); the card cull only skips
 				// drawing.
 				if c.Button(sdl.Rect{X: x0 + aboutCardPad, Y: ry, W: bw, H: btnH}, it.label) {
 					a.openBrowser(it.url)
@@ -315,7 +315,7 @@ func (a *App) drawMayoPortrait(c *Ctx, tex *sdl.Texture, dst sdl.Rect) {
 	}
 	c.DrawTextureRotated(tex, dst, angle)
 
-	// No on-screen guard: the enclosing pushClip makes hovering() ignore hits in the scrolled-out half.
+	// No on-screen guard: the enclosing PushClip makes hovering() ignore hits in the scrolled-out half.
 	if c.hovering(dst) {
 		tip := "Pet Mayo!"
 		if a.mayoPets > 0 {

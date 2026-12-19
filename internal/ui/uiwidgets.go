@@ -1027,29 +1027,29 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 	// wide glyphs.
 	drawn := false
 	if fbRaster != nil && show == display {
-		cp, ch := c.pushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
+		cp := c.PushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
 		// DrawScaled: fbRaster comes from c.emojiRaster (fieldRaster), which rasterizes its device-sibling faces like
 		// the log and showname raster.
 		fbRaster.DrawScaled(c.Ren, fbRaster.TotalRunes(), r.X+padX-scroll, r.Y+(r.H-fbRaster.Height())/2, c.RenderScalePct(), &c.clipRect)
-		c.popClip(cp, ch)
+		c.PopClip(cp)
 		drawn = true
 	}
 	// A non-ASCII placeholder (empty, unfocused) goes through the same raster on an opted-in field (fb.primary != nil),
 	// keyed by the dim colour so value and placeholder rasters never collide.
 	if !drawn && show == placeholder && show != "" && fb.primary != nil && !isASCII(show) {
 		if m := c.emojiRaster(show, col, fb.primary, fb.emoji); m != nil {
-			cp, ch := c.pushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
+			cp := c.PushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
 			m.DrawScaled(c.Ren, m.TotalRunes(), r.X+padX, r.Y+(r.H-m.Height())/2, c.RenderScalePct(), &c.clipRect)
-			c.popClip(cp, ch)
+			c.PopClip(cp)
 			drawn = true
 		}
 	}
 	if !drawn {
 		if scroll > 0 {
 			// Clip to the field interior so the scrolled-off head does not spill left.
-			cp, ch := c.pushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
+			cp := c.PushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
 			c.Label(r.X+padX-scroll, textY, show, col)
-			c.popClip(cp, ch)
+			c.PopClip(cp)
 		} else {
 			c.LabelClipped(r.X+padX, textY, avail, show, col)
 		}
@@ -1068,7 +1068,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 // texture's device origin.
 func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY int32, show string, col sdl.Color, selX0, selX1 int32, hasSel, caretOn bool) {
 	dev := c.textDevPct
-	// The device clip is the field interior in device px. Set the SDL clip directly, not pushClip: the mirror must keep
+	// The device clip is the field interior in device px. Set the SDL clip directly, not PushClip: the mirror must keep
 	// reflecting the ambient logical clip for hovering(). The prior clip comes from the mirror.
 	prevClip, prevOn := c.clipRect, c.clipOn
 	clipX := uiDeviceFromLogical(r.X+padX, dev)
@@ -1116,7 +1116,7 @@ func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY in
 		c.Fill(sdl.Rect{X: cx, Y: cTop, W: cw, H: cBot - cTop}, ColText)
 	}
 
-	// Restore the ambient render scale first (SDL clip rects are in scaled coordinates), then the prior clip as popClip
+	// Restore the ambient render scale first (SDL clip rects are in scaled coordinates), then the prior clip as PopClip
 	// would.
 	_ = c.Ren.SetScale(sx, sy)
 	if prevOn {

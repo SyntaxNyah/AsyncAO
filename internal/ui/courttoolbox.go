@@ -702,7 +702,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	if needsBar {
 		clipBody.W -= barReserve
 	}
-	clipPrev, clipHad := c.pushClip(clipBody)
+	clipPrev := c.PushClip(clipBody)
 	rowW := panel.W - 2*pad - barReserve
 	colW := rowW / toolboxPiecesCols
 	y := body.Y - a.toolboxPiecesScroll
@@ -755,7 +755,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 			vis++
 		}
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	// Close is outside the scroll body and the filter, so a hotkey-opened panel is never stranded.
 	footerY := panel.Y + panel.H - btnH - 8

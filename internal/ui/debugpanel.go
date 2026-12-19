@@ -180,8 +180,8 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
 	a.activeScreen().debugPktScroll = c.VScrollbar("debugpkts", track, a.activeScreen().debugPktScroll, contentH, listR.H)
-	clipPrev, clipHad := c.pushClip(listR)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(listR)
+	defer c.PopClip(clipPrev)
 	rowW := listR.W - scrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugPktScroll
 	now := a.now()
@@ -488,8 +488,8 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 	contentH := int32(len(a.debugLog)) * debugRowH
 	track := sdl.Rect{X: logR.X + logR.W - scrollBarW, Y: logR.Y, W: scrollBarW, H: logR.H}
 	a.activeScreen().debugLogScroll = c.VScrollbar("debuglog", track, a.activeScreen().debugLogScroll, contentH, logR.H)
-	clipPrev, clipHad := c.pushClip(logR)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(logR)
+	defer c.PopClip(clipPrev)
 	rowW := logR.W - scrollBarW - 12
 	rowY := logR.Y - a.activeScreen().debugLogScroll
 	for i := len(a.debugLog) - 1; i >= 0; i-- { // newest first
@@ -580,8 +580,8 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
 	a.activeScreen().debugFontScroll = c.VScrollbar("debugfonts", track, a.activeScreen().debugFontScroll, contentH, listR.H)
-	clipPrev, clipHad := c.pushClip(listR)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(listR)
+	defer c.PopClip(clipPrev)
 	rowW := listR.W - scrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugFontScroll
 	for i := range a.activeScreen().debugFontBuf {

@@ -635,7 +635,7 @@ func (a *App) drawWardrobeDrawer(r sdl.Rect) {
 	}
 	listR := sdl.Rect{X: r.X, Y: listTop, W: r.W - 1, H: r.Y + r.H - footH - listTop}
 	ward.drawerScroll = max(ward.drawerScroll-c.WheelIn(listR)*scrollStepPx, 0)
-	prev, had := c.pushClip(listR)
+	prev := c.PushClip(listR)
 	y := listR.Y - ward.drawerScroll
 	for _, row := range ward.rows {
 		if row.head != "" {
@@ -644,7 +644,7 @@ func (a *App) drawWardrobeDrawer(r sdl.Rect) {
 		}
 		y = a.drawWardrobeDrawerRow(row, sdl.Rect{X: r.X + wardPanelPad, Y: y, W: r.W - 2*wardPanelPad - 1, H: wardRowH}) + wardRowGap
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 	if over := y + ward.drawerScroll - listR.Y - listR.H; ward.drawerScroll > max(over, 0) {
 		ward.drawerScroll = max(over, 0)
 	}
@@ -1244,7 +1244,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 	}
 	ward.scroll -= c.WheelIn(r) * scrollStepPx
 	ward.scroll = c.VScrollbar("wardscroll", trackR, ward.scroll, contentH, r.H)
-	prev, had := c.pushClip(r)
+	prev := c.PushClip(r)
 	y := r.Y + wardRowGap - ward.scroll
 	idx := 0
 	for gi, g := range ward.groups {
@@ -1272,7 +1272,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 			y += (n + cols - 1) / cols * rowH
 		}
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 func (a *App) drawWardrobeGroupHead(g wardrobe.Group, title string, r sdl.Rect) {

@@ -20,7 +20,7 @@ import (
 // SCOPE (stated honestly, not "whole screen"): the courtroom gate stages a
 // settled &courtroom.Session{} at the app's real default layout scales, so it
 // exercises the ALWAYS-DRAWN composite — the viewport/scene at real size, the IC
-// input row / drawICControls decomposition, the log-panel chrome and its pushClip
+// input row / drawICControls decomposition, the log-panel chrome and its PushClip
 // conversions — AND the IC-log raster: 2–3 settled lines are appended through the
 // live pushIC path so drawICLogList's per-line loop (drawLogLineNamed → labelEmoji
 // → the text-texture cache), the most alloc-prone whole-screen path, is measured

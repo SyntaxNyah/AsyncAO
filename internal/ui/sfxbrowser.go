@@ -150,8 +150,8 @@ func (a *App) drawSfxBrowser(w, h int32) {
 	contentH := int32(len(rows)) * sfxBrowserRowH
 	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
 	a.activeScreen().sfxBrowserScroll = c.VScrollbar("sfxbrowserlist", track, a.activeScreen().sfxBrowserScroll, contentH, listR.H)
-	clipPrev, clipHad := c.pushClip(listR)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(listR)
+	defer c.PopClip(clipPrev)
 	rowW := listR.W - scrollBarW - 4
 	rowY := listR.Y - a.activeScreen().sfxBrowserScroll
 	for i := range rows {

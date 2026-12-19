@@ -238,7 +238,7 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	}
 
 	// Draw: selection highlight under the text, then text, then the caret.
-	clipPrev, clipHad := c.pushClip(sdl.Rect{X: r.X + padX, Y: r.Y + padY, W: innerW, H: innerH})
+	clipPrev := c.PushClip(sdl.Rect{X: r.X + padX, Y: r.Y + padY, W: innerW, H: innerH})
 	selLo, selHi := -1, -1
 	if focused {
 		selLo, selHi = c.taSelRange(rc)
@@ -278,7 +278,7 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 		cx := r.X + padX + c.TextWidth(string([]rune(lines[cl].text)[:col]))
 		c.Fill(sdl.Rect{X: cx, Y: r.Y + padY + int32(cl)*lineH - scroll, W: 2, H: lineH}, ColText)
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	// Draggable scrollbar on the right.
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}

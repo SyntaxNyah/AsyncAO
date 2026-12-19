@@ -317,8 +317,8 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	contentH := int32(len(rows)) * lineH
 	bar := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	scr.musicScroll = c.VScrollbar("musicscroll", bar, scr.musicScroll, contentH, r.H)
-	clipPrev, clipHad := c.pushClip(r) // partial top/bottom row stays inside the panel
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r) // partial top/bottom row stays inside the panel
+	defer c.PopClip(clipPrev)
 	y := r.Y - scr.musicScroll
 	for _, mr := range rows {
 		if y > r.Y+r.H {

@@ -27,9 +27,9 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	// Clip the stage: a sprite is fitted to stage height with its aspect ratio (animationlayer.cpp:229-260), so it can
-	// be wider than this column; AO2's child widgets clip, ours must. pushClip so hovering() honours the same rect.
-	prevClip, hadClip := c.pushClip(pv)
-	defer c.popClip(prevClip, hadClip)
+	// be wider than this column; AO2's child widgets clip, ours must. PushClip so hovering() honours the same rect.
+	prevClip := c.PushClip(pv)
+	defer c.PopClip(prevClip)
 	env := a.spriteEnv()
 	// Real background behind the ghosts, from your own position; a flat fill until it streams in.
 	scenery := a.activeState().urls.PositionScenery(a.activeState().sess.Background, a.mySide(), nil)

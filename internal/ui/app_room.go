@@ -555,7 +555,7 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 		}
 	}
 	rows := a.splitPane.splitWrapRows
-	clipPrev, clipHad := c.pushClip(r)
+	clipPrev := c.PushClip(r)
 	y := r.Y + r.H - lineH // newest line pinned to the bottom, drawing upward
 	for ri := len(rows) - 1; ri >= 0; ri-- {
 		if y < r.Y-lineH {
@@ -564,7 +564,7 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 		c.LabelClippedFont(font, r.X+4, y, wrapW, rows[ri].text, rows[ri].col)
 		y -= lineH
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 }
 
 // crossfadeDur is the speaker-swap blend from prefs, zero under Reduce motion.

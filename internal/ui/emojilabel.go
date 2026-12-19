@@ -71,11 +71,11 @@ func (c *Ctx) labelCoveringCentered(x, rowY, rowH, maxW int32, text string, col 
 	}
 	h := m.Height()
 	y := rowY + (rowH-h)/2
-	cp, ch := c.pushClip(sdl.Rect{X: x, Y: y, W: maxW, H: h})
+	cp := c.PushClip(sdl.Rect{X: x, Y: y, W: maxW, H: h})
 	// DrawScaled, as in labelEmojiWeight: this raster's spans are device-sibling faces too (emojiRaster shares
 	// emojiRasterWeight).
 	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), &c.clipRect)
-	c.popClip(cp, ch)
+	c.PopClip(cp)
 }
 
 // blitCenteredLabel is the single-face row label: cached texture, clipped to maxW, centred on the row's logical height.
@@ -127,7 +127,7 @@ func (c *Ctx) emojiRasterWeight(text string, col sdl.Color, primary, emoji *ttf.
 func (c *Ctx) buildEmojiRaster(text string, col sdl.Color, primary, emoji *ttf.Font, bold bool) *render.MessageRaster {
 	runes := []rune(text)
 	// Cache by the logical primary/emoji (what callers pass) but rasterize with the device siblings so the label is
-	// crisp at UI scale. Draw divides the device dst back to logical via the raster's devScale, so pushClip (logical)
+	// crisp at UI scale. Draw divides the device dst back to logical via the raster's devScale, so PushClip (logical)
 	// still fences it. A textDevPct change purges this cache (SetTextDevScale).
 	dev := c.textDevPct
 	textFonts := c.coverRunes(primary, runes) // per-rune covering face (mixed-script) — logical set
@@ -236,13 +236,13 @@ func (c *Ctx) labelEmojiWeight(primary, emoji *ttf.Font, x, y, maxW int32, text 
 		c.LabelClippedFontWeight(primary, x, y, maxW, text, col, bold)
 		return
 	}
-	cp, ch := c.pushClip(sdl.Rect{X: x, Y: y, W: maxW, H: m.Height()})
+	cp := c.PushClip(sdl.Rect{X: x, Y: y, W: maxW, H: m.Height()})
 	// DrawScaled, not Draw: the spans are rasterized at the device sibling faces (emojiRasterWeight folds
 	// c.TextDevPct()), so the plain scaled path would divide that device-precise geometry back to logical and let
-	// ren.SetScale multiply it up (the resample MessageRaster.deviceExact documents). c.clipRect is the rect pushClip
+	// ren.SetScale multiply it up (the resample MessageRaster.deviceExact documents). c.clipRect is the rect PushClip
 	// just asserted, in logical px; DrawScaled needs it to re-assert the clip in device pixels (see its doc).
 	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), c.ClipRect())
-	c.popClip(cp, ch)
+	c.PopClip(cp)
 }
 
 // labelEmojiWidth is the logical width labelEmoji would draw text at, measured through the same two paths and caches as

@@ -623,8 +623,8 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW - 2, Y: body.Y, W: scrollBarW, H: body.H}
 	a.hkScroll = c.VScrollbar("hkscroll", track, a.hkScroll, contentH, body.H)
-	clipPrev, clipHad := c.pushClip(body)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(body)
+	defer c.PopClip(clipPrev)
 	x := r.X + pad
 	labelW := (r.X + r.W - scrollBarW - 8) - (x + hkKeyGap) // label fills to the scrollbar
 	y := body.Y - a.hkScroll

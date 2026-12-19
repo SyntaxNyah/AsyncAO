@@ -53,9 +53,9 @@ func (a *App) renderViewportZoomed(vp sdl.Rect) {
 		a.drawStageFrame(vp)   // #56 decorative frame (Off by default → no-op)
 		return
 	}
-	prev, had := c.pushClip(vp)
+	prev := c.PushClip(vp)
 	a.d.Viewport.Render(c.Ren, sc, a.zoomDst(vp))
-	c.popClip(prev, had)
+	c.PopClip(prev)
 	// Petals ride the stage rect, not the zoomed scene rect: they are chrome over the stage, like the frame below.
 	a.drawStageEgg(vp, sc)
 	a.drawStageFrame(vp) // frame is chrome — it stays fixed while the camera zooms

@@ -490,7 +490,7 @@ func (a *App) drawSettings(w, h int32) {
 	scroll := &settings.tabScroll[settings.tab]
 
 	// Clip below the header and fill the card surface; settingsSection punches page-coloured gaps between cards.
-	clipPrev, clipHad := c.pushClip(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH})
+	clipPrev := c.PushClip(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH})
 	c.Fill(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH}, cardColor())
 
 	// With a query, the card becomes a list of matching settings. Skipped while the .demo browser is open: this branch
@@ -501,7 +501,7 @@ func (a *App) drawSettings(w, h int32) {
 			settings.indexBuilt = true
 		}
 		a.drawSettingsSearchResults(q, committed, cardX, cardW, contentTop, viewH)
-		c.popClip(clipPrev, clipHad)
+		c.PopClip(clipPrev)
 		return
 	}
 	settings.indexBuilt = false // stale the index when the search closes (rows move as prefs change)
@@ -525,7 +525,7 @@ func (a *App) drawSettings(w, h int32) {
 		}
 		c.Fill(sdl.Rect{X: cardX, Y: fy, W: cardW, H: contentTop + viewH - fy}, ColBackground)
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	// Everything below is full-window chrome, so release the card's right edge rather than shorten their labels.
 	c.popRowLabelLimit(cardLabelLimit)
 
@@ -589,7 +589,7 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 	in := c.SuspendInput()
 	modal := c.SuspendModal()
 	c.SetModal(true)
-	clipPrev, clipHad := c.pushClip(sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}) // off-screen: nothing lands
+	clipPrev := c.PushClip(sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}) // off-screen: nothing lands
 	curTab := 0
 	c.SetRowCollector(func(label string, y int32) {
 		label = strings.TrimSpace(label)
@@ -606,7 +606,7 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 		a.drawSettingsTabBody(t, contentTop, w, contentTop) // h only matters for the Theme grid's own scroll — harmless here
 	}
 	c.SetRowCollector(nil)
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	c.RestoreModal(modal)
 	c.ResumeInput(in)
 }

@@ -343,8 +343,8 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	contentH := int32(len(a.activeScreen().areaPlayers)) * lineH
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	scr.pairListScroll = c.VScrollbar("pairlist", track, scr.pairListScroll, contentH, r.H)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	rowY := r.Y - scr.pairListScroll
 	rowW := r.W - scrollBarW - 6
 	for _, p := range a.activeScreen().areaPlayers {

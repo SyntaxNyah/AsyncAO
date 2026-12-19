@@ -8,15 +8,15 @@ import (
 
 // The clip-NESTING contract. Nothing in the tree pinned it before, which is how a
 // themed AO2 chatlog came to paint over its own widget border: every scrollable
-// list wraps its row loop in pushClip, but labelEmoji's per-glyph raster branch
+// list wraps its row loop in PushClip, but labelEmoji's per-glyph raster branch
 // pushes an INNER clip that is deliberately the row's full height at the row's y —
-// and for a partially scrolled top row that band starts ABOVE the list. pushClip
+// and for a partially scrolled top row that band starts ABOVE the list. PushClip
 // used to REPLACE the outer clip with it, so the panel's own scissor was gone for
 // the duration of that blit. Only rows containing colour emoji or mixed scripts
 // took the raster branch, which is why it looked like a font bug: every plain row
 // beside it stopped neatly at the panel edge.
 //
-// clipIntersect is pushClip's whole arithmetic, split out so this runs headless.
+// clipIntersect is PushClip's whole arithmetic, split out so this runs headless.
 func TestClipIntersectNarrowsNeverWidens(t *testing.T) {
 	outer := sdl.Rect{X: 100, Y: 100, W: 200, H: 100}
 	for _, tc := range []struct {
@@ -64,7 +64,7 @@ func TestClipIntersectDisjointGoesNowhere(t *testing.T) {
 }
 
 // TestClipIntersectWithoutOuterIsTheRectItself pins the top-level case: the very
-// first pushClip of a pass has nothing to intersect with, so a plain rect passes
+// first PushClip of a pass has nothing to intersect with, so a plain rect passes
 // through unchanged — and a degenerate one still becomes the sentinel rather than
 // silently turning clipping off.
 func TestClipIntersectWithoutOuterIsTheRectItself(t *testing.T) {

@@ -140,8 +140,8 @@ func (a *App) drawCharSelect(w, h int32) {
 	// AO2 raises char_selector above every button (aocharbutton.cpp); paint it after the loop or the next cell covers
 	// it.
 	hoverCell := sdl.Rect{}
-	// pushClip, not raw SetClipRect, so scrolled cells slide under the top bar and cannot be clicked or hovered there.
-	prev, had := c.pushClip(g.view)
+	// PushClip, not raw SetClipRect, so scrolled cells slide under the top bar and cannot be clicked or hovered there.
+	prev := c.PushClip(g.view)
 	for i := range a.activeState().sess.Chars {
 		slot := &a.activeState().sess.Chars[i]
 		if rows.hidden(i, query, showTaken) {
@@ -171,7 +171,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	if hoverCell.W > 0 {
 		a.drawCharSelectorHalo(hoverCell, g.haloPx)
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 	if a.previewBase != "" {
 		a.drawSpritePreview(w, h, "") // character preview: no emote-name caption
 		a.closeSpritePreviewOnLeave()

@@ -596,13 +596,13 @@ func paintElementTiled(c *Ctx, e *bakedElement, tex *sdl.Texture) {
 		paintElementBlit(c, e, tex, e.r)
 		return
 	}
-	prev, had := c.pushClip(e.r)
+	prev := c.PushClip(e.r)
 	for row := int32(0); row < rows; row++ {
 		for col := int32(0); col < cols; col++ {
 			c.DrawTexture(tex, sdl.Rect{X: e.r.X + col*tw, Y: e.r.Y + row*th, W: tw, H: th})
 		}
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // paintElementFitted is `contain` (letterboxed) and `cover` (cropped), which differ only in which scale wins.
@@ -626,9 +626,9 @@ func paintElementFitted(c *Ctx, e *bakedElement, tex *sdl.Texture) {
 	}
 	if e.fit == theme.FitCover {
 		// Cover overflows the rect, so it is clipped to it.
-		prev, had := c.pushClip(e.r)
+		prev := c.PushClip(e.r)
 		paintElementBlit(c, e, tex, dst)
-		c.popClip(prev, had)
+		c.PopClip(prev)
 		return
 	}
 	paintElementBlit(c, e, tex, dst)

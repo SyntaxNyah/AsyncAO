@@ -143,8 +143,8 @@ func (c *Ctx) MarkdownHeight(blocks []MarkdownBlock, w int32) int32 {
 // DrawMarkdown draws blocks in r, scrolled up by scroll and clipped to r; only blocks on screen are rasterized.
 func (c *Ctx) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
 	indent := c.TextWidth(markdownBullet + "  ")
-	prev, had := c.pushClip(r)
-	defer c.popClip(prev, had)
+	prev := c.PushClip(r)
+	defer c.PopClip(prev)
 	y := r.Y - scroll
 	for i := range blocks {
 		b := &blocks[i]
@@ -275,7 +275,7 @@ func (c *Ctx) markdownEstimate(line string, wrapW int32) int32 {
 }
 
 // drawMarkdownText draws line wrapped to wrapW at x, y and returns the height it took; plain text if rasterizing fails.
-// Draw inside a pushClip so the raster re-asserts the clip in device pixels.
+// Draw inside a PushClip so the raster re-asserts the clip in device pixels.
 func (c *Ctx) drawMarkdownText(x, y, wrapW int32, line string, col sdl.Color) int32 {
 	m := c.markdownRaster(line, col, wrapW)
 	if m == nil {

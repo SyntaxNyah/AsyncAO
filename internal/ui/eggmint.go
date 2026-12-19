@@ -79,11 +79,11 @@ func (a *App) drawEggFrost(vp sdl.Rect, t float64) {
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev, had := c.pushClip(vp)
+	prev := c.PushClip(vp)
 	a.drawEggFrostEdge(vp, t, false) // top edge, growing down
 	a.drawEggFrostEdge(vp, t, true)  // bottom edge, growing up
 	a.drawEggFlecks(vp, t)
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // drawEggFrostEdge grows one edge's fingers, shared so a tuning change cannot miss one edge.

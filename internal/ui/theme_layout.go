@@ -1283,7 +1283,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	// Vertically centred in music_name's own height, like ScrollText (:78/:100).
 	ty := dst.Y + (dst.H-fontLineH(font))/2
 	// Qt clips ui_music_name to its parent ui_music_display.
-	clipPrev, clipHad := c.pushClip(md)
+	clipPrev := c.PushClip(md)
 	bold := a.elemBold(elemMusicName)
 	// An overlong title marquees, as in ScrollText; a title that fits, or ReduceMotion, takes the ellipsized draw.
 	// Measured at the drawn weight: AO2's fit test uses the widget's font (scrolltext.cpp:45-47), and a title that fits
@@ -1301,7 +1301,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 		// image.
 		c.LabelClippedFontWeight(font, dst.X+inset, ty, avail, shown, col, bold)
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	return true
 }
 
@@ -1322,8 +1322,8 @@ func (a *App) drawMusicMarquee(font *ttf.Font, dst sdl.Rect, inset, ty int32, la
 	}
 	// Qt confines ScrollText's painting to its own widget, so copies are cut at the widget inside the caller's plate
 	// clip.
-	clipPrev, clipHad := c.pushClip(dst)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(dst)
+	defer c.PopClip(clipPrev)
 
 	x := dst.X + marqueeFirstX(marqueeScrollPos(elapsed, wholeW), inset)
 	right := dst.X + dst.W

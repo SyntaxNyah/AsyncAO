@@ -70,7 +70,7 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 		return
 	}
 	// Clip so partly scrolled rows stop at the panel edge.
-	clipPrev, clipHad := c.pushClip(body)
+	clipPrev := c.PushClip(body)
 	y := body.Y - scr.debugOOCScroll
 	for _, e := range lines {
 		ln := e.text
@@ -81,5 +81,5 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 		}
 		y += lineH
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 }

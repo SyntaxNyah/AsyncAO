@@ -972,7 +972,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	// Title bar / drag handle, close, "Add new", "Pop out/in" and the resize grip. The strip is clipped so a narrow
 	// panel can't let a button or the heading escape the window.
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi)
-	titleClip, titleHad := c.pushClip(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH})
+	titleClip := c.PushClip(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH})
 	closeB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
 	addB := sdl.Rect{X: closeB.X - 90, Y: r.Y + 3, W: 84, H: btnH}
 	popB := sdl.Rect{X: addB.X - 86, Y: r.Y + 3, W: 80, H: btnH}
@@ -986,7 +986,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), ColText)
 	if c.Button(closeB, "Close") {
 		a.activeScreen().showEvid = false
-		c.popClip(titleClip, titleHad)
+		c.PopClip(titleClip)
 		return
 	}
 	if c.Button(addB, "Add new") {
@@ -1008,7 +1008,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 		a.activeScreen().evidGridView = !a.activeScreen().evidGridView
 		a.activeScreen().evidScroll = 0 // reflow: start the new layout scrolled to the top
 	}
-	c.popClip(titleClip, titleHad)
+	c.PopClip(titleClip)
 	a.floatWinDrag(&a.evidWin, sdl.Rect{X: r.X, Y: r.Y, W: viewB.X - r.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.evidWin, grip, r, evidPanelMinW, evidPanelMinH, pressed)
@@ -1081,7 +1081,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 	a.activeScreen().evidScroll -= c.WheelIn(list) * scrollStepPx
 	track := sdl.Rect{X: list.X + list.W - scrollBarW, Y: list.Y, W: scrollBarW, H: list.H}
 	a.activeScreen().evidScroll = c.VScrollbar("evidlist", track, a.activeScreen().evidScroll, contentH, list.H)
-	listClipPrev, listClipHad := c.pushClip(list)
+	listClipPrev := c.PushClip(list)
 	rowW := list.W - scrollBarW
 	for i := range a.activeState().sess.Evidence {
 		item := &a.activeState().sess.Evidence[i]
@@ -1112,7 +1112,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
 	}
-	c.popClip(listClipPrev, listClipHad)
+	c.PopClip(listClipPrev)
 	if a.activeScreen().evidCtxMenu {
 		a.drawEvidenceContextMenu()
 	}
@@ -1141,7 +1141,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	a.activeScreen().evidScroll -= c.WheelIn(grid) * scrollStepPx
 	track := sdl.Rect{X: grid.X + grid.W - scrollBarW, Y: grid.Y, W: scrollBarW, H: grid.H}
 	a.activeScreen().evidScroll = c.VScrollbar("evidgrid", track, a.activeScreen().evidScroll, contentH, grid.H)
-	clipPrev, clipHad := c.pushClip(grid)
+	clipPrev := c.PushClip(grid)
 	for i := range a.activeState().sess.Evidence {
 		item := &a.activeState().sess.Evidence[i]
 		col, row := int32(i)%cols, int32(i)/cols
@@ -1179,7 +1179,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	if a.activeScreen().evidCtxMenu {
 		a.drawEvidenceContextMenu()
 	}
@@ -1227,7 +1227,7 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	a.activeScreen().evidDescScroll -= c.WheelIn(viewport) * scrollStepPx
 	descTrack := sdl.Rect{X: ix + descTextW, Y: iy, W: scrollBarW, H: viewH}
 	a.activeScreen().evidDescScroll = c.VScrollbar("eviddescscroll", descTrack, a.activeScreen().evidDescScroll, descContentH, viewH)
-	clipPrev, clipHad := c.pushClip(viewport)
+	clipPrev := c.PushClip(viewport)
 	dy := iy - a.activeScreen().evidDescScroll
 	for _, line := range lines {
 		if dy+evidDescLineH >= iy && dy <= iy+viewH {
@@ -1235,7 +1235,7 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 		}
 		dy += evidDescLineH
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	iy += viewH
 
 	c.LabelClipped(ix, iy, iw, "image: "+sel.Image, ColTextDim)

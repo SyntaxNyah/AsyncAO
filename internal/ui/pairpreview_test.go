@@ -44,7 +44,7 @@ func containedIn(inner, outer sdl.Rect) bool {
 //     required rather than tidy. Cropping the GEOMETRY instead is refused
 //     deliberately — the preview would then lie about what the real viewport is
 //     going to show, which is the one job this box has.
-//  2. THE CLIP HOLDS. Driven through clipIntersect, which IS pushClip's own
+//  2. THE CLIP HOLDS. Driven through clipIntersect, which IS PushClip's own
 //     arithmetic (ui.go), not a copy of it written here: a nested clip may only
 //     ever narrow the region in force, and a disjoint result is clipNowhere.
 //     Replace that rule with a plain "the inner rect wins" and this reddens.
@@ -77,14 +77,14 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 					if !containedIn(dst, pv) {
 						escaped++
 					}
-					// pushClip's arithmetic, driven rather than mirrored.
+					// PushClip's arithmetic, driven rather than mirrored.
 					painted := clipIntersect(dst, pv, true)
 					if painted == clipNowhere {
 						continue // slid entirely off the stage (±100% does exactly that): nothing lands, which is correct
 					}
 					if !containedIn(painted, pv) {
 						t.Fatalf("stage %+v sprite %dx%d offset %d,%d: the clip resolved to %+v, "+
-							"which is not inside the preview box — pushClip is no longer narrowing",
+							"which is not inside the preview box — PushClip is no longer narrowing",
 							pv, sp[0], sp[1], ox, oy, painted)
 					}
 				}

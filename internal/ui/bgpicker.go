@@ -281,7 +281,7 @@ func (a *App) drawBgPanel(w, h int32) {
 	// Clip the grid so a partially scrolled row stays inside the panel.
 	// Texture budget for this frame's visible thumbnails; once spent, cells show their name. See bgThumbBudgetBytes.
 	thumbBudget := bgThumbBudgetBytes
-	clipPrev, clipHad := c.pushClip(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH})
+	clipPrev := c.PushClip(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH})
 	col, row := int32(0), int32(0)
 	for i := range a.activeScreen().bgPick.list {
 		if query != "" && !strings.Contains(a.activeScreen().bgPick.lower[i], query) {
@@ -301,7 +301,7 @@ func (a *App) drawBgPanel(w, h int32) {
 			row++
 		}
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	if a.previewBase != "" {
 		a.drawSpritePreview(w, h, "") // background preview: no emote-name caption

@@ -86,7 +86,7 @@ func (a *App) drawEggAurora(vp sdl.Rect, t float64) {
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev, had := c.pushClip(vp)
+	prev := c.PushClip(vp)
 	rampBase := math.Mod(t/eggNorthDriftSecs, 1)
 	// One column width for the whole field so the curtains abut and the hem is continuous. +1 avoids a gap
 	// column.
@@ -120,7 +120,7 @@ func (a *App) drawEggAurora(vp sdl.Rect, t float64) {
 			c.Fill(sdl.Rect{X: x, Y: vp.Y + b*bandH, W: colW, H: bandH}, col)
 		}
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // drawEggAuroraRing is the Northgate chatbox half: three rings holding three points on the same sliding ramp, the

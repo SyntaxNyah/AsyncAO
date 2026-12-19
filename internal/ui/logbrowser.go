@@ -370,8 +370,8 @@ func (a *App) drawLogStats(box sdl.Rect) {
 		maxLines = lb.stats[0].Lines
 	}
 	const rowH = int32(18)
-	clipPrev, clipHad := c.pushClip(box)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(box)
+	defer c.PopClip(clipPrev)
 	barX := box.X + 170
 	barMaxW := box.W - 170 - 96
 	for _, s := range lb.stats {
@@ -400,8 +400,8 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 	rowH := logBrowserRowH
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	*scroll = c.VScrollbar(id, track, *scroll, int32(len(labels))*rowH, r.H)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	rowW := r.W - scrollBarW - 2
 	rowY := r.Y - *scroll
 	clicked := -1
@@ -447,8 +447,8 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	lb.scroll = c.VScrollbar("logresults", track, lb.scroll, int32(len(idx))*rowH, r.H)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	rowW := r.W - scrollBarW - 4
 
 	var gutter int32 // dim scope prefix width (0 = single session, no prefix)

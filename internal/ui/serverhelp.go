@@ -234,10 +234,10 @@ func (a *App) drawServerHelp(w, h int32) {
 	}
 	lineH := int32(c.Font().Height()) + 4
 
-	// pushClip (not a raw clip) makes hovering() honour the clip,
+	// PushClip (not a raw clip) makes hovering() honour the clip,
 	// so a link scrolled behind the header can't be clicked.
-	clipPrev, clipHad := c.pushClip(view)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(view)
+	defer c.PopClip(clipPrev)
 
 	// Two passes: measure for the scrollbar, then draw.
 	draw := func(measure bool) int32 {

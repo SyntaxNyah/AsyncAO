@@ -115,9 +115,9 @@ func (p serverPlace) fill(a *App, part sdl.Rect, col sdl.Color) {
 		c.Fill(part, col)
 		return
 	}
-	prev, had := c.pushClip(part)
+	prev := c.PushClip(part)
 	c.FillRound(inner, a.wardRad(wardRadCard-serverCardEdge), col)
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // edge draws the coloured edge at the left of the row.
@@ -359,9 +359,9 @@ func (a *App) drawFound(x, y int32, text string, hit textSpan, isBold bool) {
 		return
 	}
 	c := a.ctx
-	prev, had := c.pushClip(sdl.Rect{X: x + hit.x0, Y: y, W: hit.x1 - hit.x0, H: a.wardLineH()})
+	prev := c.PushClip(sdl.Rect{X: x + hit.x0, Y: y, W: hit.x1 - hit.x0, H: a.wardLineH()})
 	c.LabelClippedFontWeight(c.chromeFace(), x, y, hit.x1, text, a.ward.accent, isBold)
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 func (a *App) drawServerShield(isEncrypted bool, r sdl.Rect) {
@@ -440,9 +440,9 @@ func (a *App) drawServerTextPart(x, y, maxW, lo, hi int32, text string, ink sdl.
 		return
 	}
 	c := a.ctx
-	prev, had := c.pushClip(sdl.Rect{X: x + lo, Y: y, W: hi - lo, H: serverTextLineH})
+	prev := c.PushClip(sdl.Rect{X: x + lo, Y: y, W: hi - lo, H: serverTextLineH})
 	c.LabelClipped(x, y+(serverTextLineH-a.wardLineH())/2, maxW, text, ink)
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // drawServerTool draws a row that is not a server but does something.

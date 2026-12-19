@@ -105,8 +105,8 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 	contentH := int32(len(roster)) * modRosterRowH
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	a.activeScreen().cmRosterScroll = c.VScrollbar("cmroster", track, a.activeScreen().cmRosterScroll, contentH, r.H)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	rowY := r.Y - a.activeScreen().cmRosterScroll
 	rowW := r.W - scrollBarW - 4
 	for i := range roster {

@@ -182,7 +182,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 		}
 	}
 	// Scissor to the list rect so a partially scrolled row cannot draw onto the tab strip above.
-	clipPrev, clipHad := c.pushClip(list)
+	clipPrev := c.PushClip(list)
 	y := list.Y - visScroll
 	for ri := range rows {
 		if y >= list.Y+list.H {
@@ -283,7 +283,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 			}
 		}
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 }
 
 // drawOOCLogList renders the OOC scrollback into rect (themed server_chatlog element).
@@ -329,7 +329,7 @@ func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 	a.handleLogSelect(logSelOOC, list, scr.oocScroll, lineH, wrapW)
 	// Hovering a link tints only that link, across the rows its wrap split it into.
 	hoverSpan, hoverID := a.oocHoverSpan(list, scr.oocScroll, lineH, wrapW, len(lines))
-	clipPrev, clipHad := c.pushClip(list) // top/bottom row clipped to the rect, not the tabs
+	clipPrev := c.PushClip(list) // top/bottom row clipped to the rect, not the tabs
 	y := list.Y - scr.oocScroll
 	for li, line := range lines {
 		if y >= list.Y+list.H {
@@ -351,7 +351,7 @@ func (a *App) drawOOCLogList(list sdl.Rect, canvasInk bool) {
 		}
 		y += lineH
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 }
 
 // oocHoverSpan resolves the cursor to one OOC link span: its index into a.drawingPane().oocWrapLink and the link id
@@ -431,9 +431,9 @@ func (a *App) drawOOCLogRow(list sdl.Rect, li int, font *ttf.Font, x, y, textW i
 		if hi <= lo {
 			return
 		}
-		prev, had := c.pushClip(sdl.Rect{X: x + lo, Y: list.Y, W: hi - lo, H: list.H})
+		prev := c.PushClip(sdl.Rect{X: x + lo, Y: list.Y, W: hi - lo, H: list.H})
 		a.drawLogLineNamed(font, ef, x, y, textW, line, sp, col, ink, bold)
-		c.popClip(prev, had)
+		c.PopClip(prev)
 	}
 	drawn := int32(0)
 	for k := range spans {
@@ -533,7 +533,7 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 	a.handleLogSelect(logSelOOC, list, scr.oocScroll, lineH, wrapW)
 	// Hovering a link tints only that link, as in the themed log.
 	hoverSpan, hoverID := a.oocHoverSpan(list, scr.oocScroll, lineH, wrapW, len(lines))
-	clipPrev, clipHad := c.pushClip(list) // scrollback only; restored before the fields below
+	clipPrev := c.PushClip(list) // scrollback only; restored before the fields below
 	y := list.Y - scr.oocScroll
 	for li, line := range lines {
 		if y >= list.Y+list.H {
@@ -554,7 +554,7 @@ func (a *App) drawOOCPanel(r sdl.Rect, withInput bool) {
 		}
 		y += lineH
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	// Identity fields: full width; the placeholders carry the labels.
 	fy := r.Y + r.H - fieldsH + 4
@@ -814,8 +814,8 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	scr.areaScroll = c.VScrollbar("areascroll", track, scr.areaScroll, contentH, r.H)
-	clipPrev, clipHad := c.pushClip(r) // partial top/bottom row stays inside the panel
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r) // partial top/bottom row stays inside the panel
+	defer c.PopClip(clipPrev)
 	y := r.Y - scr.areaScroll
 	for _, row := range rows {
 		rowH := areaRowLineHN(subH, row.lineCount())

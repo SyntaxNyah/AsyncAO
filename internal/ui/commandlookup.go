@@ -170,8 +170,8 @@ func (a *App) commandParts() []commandPart {
 func (a *App) drawCommandList(r sdl.Rect) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
 	look.scroll = a.toolScroll(commandFieldMark+"list", r, look.scroll, look.height)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	x, w := r.X+setPad, min(r.W-2*setPad, setFormMaxW)
 	top := r.Y - look.scroll
 	y := top

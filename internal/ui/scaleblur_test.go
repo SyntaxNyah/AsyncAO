@@ -426,9 +426,9 @@ func TestLabelAllocFreeAtFractionalScale(t *testing.T) {
 	// blitLabelExact is measured too, not just the no-clip path.
 	draw := func() {
 		c.Label(4, 4, "Fit to screen", ColText)
-		cp, ch := c.pushClip(sdl.Rect{X: 0, Y: 0, W: 200, H: 60})
+		cp := c.PushClip(sdl.Rect{X: 0, Y: 0, W: 200, H: 60})
 		c.Label(4, 20, "Custom:", ColText)
-		c.popClip(cp, ch)
+		c.PopClip(cp)
 	}
 	// Warm the label cache/atlas before measuring: only the STEADY STATE (cache
 	// hit, texture already resident) is the render-loop's contract; the first

@@ -236,8 +236,8 @@ func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawe
 	if c.OpenDropdown() == "" {
 		*scroll = max(*scroll-c.WheelIn(r)*scrollStepPx, 0)
 	}
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	top := r.Y + setGap - *scroll
 	y := top
 	list(func(b drawerRow) bool {
@@ -377,8 +377,8 @@ func (a *App) drawSettingForm(r sdl.Rect) {
 	}
 	form := a.settingFormFor(min(r.W-2*setPad, setFormMaxW))
 	state.scroll = a.toolScroll("srvsettings", r, state.scroll, form.height+setGap)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	for i := range form.blocks {
 		b := &form.blocks[i]
 		at := sdl.Rect{X: r.X + setPad, Y: r.Y + b.y - state.scroll, W: form.width, H: b.h}

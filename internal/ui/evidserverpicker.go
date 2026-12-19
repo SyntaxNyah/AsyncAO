@@ -174,7 +174,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	a.activeScreen().evidServerScroll = c.VScrollbar("evidserverpicker", track, a.activeScreen().evidServerScroll, contentH, grid.H)
 	// Clip after the wheel/scrollbar resolve, like the other icon grids: hovering() honours clipOn, and the scrollbar's
 	// grab slop extends past the grid's right edge, so an earlier clip leaves the wheel band and thumb un-hoverable.
-	clipPrev, clipHad := c.pushClip(grid)
+	clipPrev := c.PushClip(grid)
 	for i, name := range names {
 		col, row := int32(i)%cols, int32(i)/cols
 		cx := grid.X + col*(evidServerCell+evidServerCellGap)
@@ -197,5 +197,5 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 			a.activeScreen().evidServerPickerOpen = false
 		}
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 }

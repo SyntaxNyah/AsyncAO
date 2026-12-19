@@ -162,9 +162,9 @@ func (a *App) drawCharSelectControls(lay *charSelectLayoutCache, g charGridPlan)
 	c := a.ctx
 	// The canvas region under the app-chrome band: under Crop and Custom the canvas runs off the window edges, and
 	// this keeps controls out of the menu bar and server-tab strip.
-	prev, had := c.pushClip(lay.clip)
+	prev := c.PushClip(lay.clip)
 	done := a.drawCharSelectControlsIn(lay, g)
-	c.popClip(prev, had)
+	c.PopClip(prev)
 	return done
 }
 
@@ -286,8 +286,8 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 	if textW < 1 {
 		return
 	}
-	// pushClip, not SetClipRect: it fences input too, so a row scrolled under the header is not clickable.
-	prev, had := c.pushClip(body)
+	// PushClip, not SetClipRect: it fences input too, so a row scrolled under the header is not clickable.
+	prev := c.PushClip(body)
 	n := int32(0)
 	for i := range rows.chars {
 		if rows.hidden(i, query, showTaken) {
@@ -318,7 +318,7 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 		if c.DoubleClicked() && !rows.taken(i) {
 			// AO2's itemDoubleClicked → char_clicked (charselect.cpp:55, :183).
 			c.TakeDoubleClick() // consumed: the grid must not also read it
-			c.popClip(prev, had)
+			c.PopClip(prev)
 			a.pickCharacter(i)
 			return
 		}
@@ -327,7 +327,7 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 			scr.charScroll = revealRowInGrid(g, ord, scr.charScroll)
 		}
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // revealRowInGrid returns the grid scroll offset that brings the ord-th filtered cell into view with the least

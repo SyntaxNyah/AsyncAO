@@ -424,7 +424,7 @@ func (a *App) drawEggPetals(vp sdl.Rect, t float64) {
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev, had := c.pushClip(vp)
+	prev := c.PushClip(vp)
 	for i := uint32(0); i < eggScatterPetals; i++ {
 		// Separate salts rather than bit-fields of one hash, so no two properties correlate.
 		lane := eggUnit(eggHash(i*4 + 0))
@@ -447,7 +447,7 @@ func (a *App) drawEggPetals(vp sdl.Rect, t float64) {
 		col.A = uint8(float64(eggScatterAlphaPeak) * eggPetalFade(p))
 		c.Fill(sdl.Rect{X: x, Y: y, W: w, H: h}, col)
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // Crystalwarrior: procedural shards over the stage and a ring on the chatbox, a pure function of (index, clock).
@@ -494,7 +494,7 @@ func (a *App) drawEggShards(vp sdl.Rect, t float64) {
 	if vp.W <= 0 || vp.H <= 0 {
 		return
 	}
-	prev, had := c.pushClip(vp)
+	prev := c.PushClip(vp)
 	hueBase := math.Mod(t/eggCrystalHueDriftSecs, 1)
 	for i := uint32(0); i < eggCrystalShards; i++ {
 		// Separate salts, so no two properties correlate.
@@ -551,7 +551,7 @@ func (a *App) drawEggShards(vp sdl.Rect, t float64) {
 	bx := vp.X + int32(math.Mod(t/eggCrystalBeamSecs, 1)*float64(vp.W))
 	c.Fill(sdl.Rect{X: bx, Y: vp.Y, W: bw, H: vp.H},
 		sdl.Color{R: 0xff, G: 0xff, B: 0xff, A: eggCrystalBeamAlpha})
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // eggShardTaper is segment s's width as a fraction of the widest point: 0 at both ends, 1 in the middle.

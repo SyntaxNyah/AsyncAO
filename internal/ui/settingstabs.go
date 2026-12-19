@@ -778,7 +778,7 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 			Y: box.Y + (box.H-artH)/2 + int32(py)*box.H/100,
 			W: artW, H: artH,
 		}
-		clipPrev, clipHad := c.pushClip(box)
+		clipPrev := c.PushClip(box)
 		if page, pok := a.themePage("courtroombackground"); pok {
 			c.DrawTexture(a.themeFrame(page), art)
 		} else {
@@ -786,7 +786,7 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 			c.Border(art, ColAccent)
 			c.LabelClipped(art.X+6, art.Y+6, art.W-12, "(theme ships no courtroombackground — this outline is its design area)", ColTextDim)
 		}
-		c.popClip(clipPrev, clipHad)
+		c.PopClip(clipPrev)
 	} else {
 		c.LabelClipped(box.X+8, box.Y+8, box.W-16, themeFitNoDesignText, ColTextDim)
 	}

@@ -74,7 +74,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 		c.Label(list.X+4, list.Y+4, "No pins yet — right-click an IC log line,", ColTextDim)
 		c.Label(list.X+4, list.Y+4+lineH, "Pin evidence, or type a note below.", ColTextDim)
 	}
-	clipPrev, clipHad := c.pushClip(list) // scrollback only; restored before the input row
+	clipPrev := c.PushClip(list) // scrollback only; restored before the input row
 	y := list.Y - a.activeScreen().noteScroll
 	removeIdx := -1
 	for i, line := range lines {
@@ -96,7 +96,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 		}
 		y += lineH
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	if removeIdx >= 0 {
 		a.activeState().notebook.Remove(removeIdx)
 	}

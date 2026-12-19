@@ -646,8 +646,8 @@ func (a *App) drawModDashRoster(r sdl.Rect) {
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	a.activeScreen().modDashScroll = c.VScrollbar("moddashroster", track, a.activeScreen().modDashScroll, contentH, r.H)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	rowW := r.W - scrollBarW - 4
 	rowY := r.Y - a.activeScreen().modDashScroll
 	for i := range rows {
@@ -748,8 +748,8 @@ func (a *App) drawModDashAudit(r sdl.Rect) {
 	contentH := int32(len(a.activeScreen().modAudit)) * auditRowH
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
 	a.activeScreen().modAuditScroll = c.VScrollbar("moddashaudit", track, a.activeScreen().modAuditScroll, contentH, r.H)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	rowW := r.W - scrollBarW - 8
 	subLineY := int32(font.Height()) + modAuditSubLinePad // second line sits one scaled line + slack below the first
 	rowY := r.Y - a.activeScreen().modAuditScroll
@@ -970,7 +970,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	listH := maxListRows*16 + 8
 	listR := sdl.Rect{X: x, Y: y, W: maxW, H: listH}
 	c.Border(listR, ColPanelHi)
-	clipPrev, clipHad := c.pushClip(listR)
+	clipPrev := c.PushClip(listR)
 	ly := listR.Y + 4
 	shown, more := a.activeScreen().bulkBoxUIDs, 0
 	if int32(len(shown)) > maxListRows {
@@ -988,7 +988,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	if more > 0 {
 		c.LabelClipped(listR.X+6, ly, maxW-12, "…and "+strconv.Itoa(more)+" more", ColTextDim)
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 	y += listH + 12
 
 	if isBan {

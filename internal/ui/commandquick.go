@@ -280,8 +280,8 @@ func (a *App) removeQuick(macro int) {
 func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quickPart) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	quick.scroll = a.toolScroll(commandFieldMark+"quick", r, quick.scroll, quick.height)
-	clipPrev, clipHad := c.pushClip(r)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(r)
+	defer c.PopClip(clipPrev)
 	x, w := r.X+setGap, r.W-setGap-scrollBarW-wardOutline
 	top := r.Y - quick.scroll
 	y, at := top+wardOutline, 0

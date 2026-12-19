@@ -482,9 +482,9 @@ func (a *App) drawDemoBrowser(w, h int32) {
 	}
 	s.scroll = value.Clamp(s.scroll, 0, maxScroll)
 
-	// Raw SetClipRect clips drawing only; pushClip mirrors the clip into hovering and ClickedIn. A flat loop,
+	// Raw SetClipRect clips drawing only; PushClip mirrors the clip into hovering and ClickedIn. A flat loop,
 	// so no closure.
-	clipPrev, clipHad := c.pushClip(listRect)
+	clipPrev := c.PushClip(listRect)
 	upRows := int32(0)
 	if showUp {
 		upRows = 1
@@ -529,7 +529,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		c.Label(row.X+8, row.Y+4, icon, ColText)
 		c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, e.name, ColText)
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	if contentH > listH {
 		track := sdl.Rect{X: inX + inW - trackW, Y: listTop, W: trackW, H: listH}

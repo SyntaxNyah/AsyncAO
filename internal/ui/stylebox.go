@@ -385,8 +385,8 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	}
 	a.activeScreen().styleBoxScroll -= c.WheelIn(bodyRect) * scrollStepPx
 	a.activeScreen().styleBoxScroll = value.Clamp(a.activeScreen().styleBoxScroll, 0, maxScroll)
-	// pushClip, not SetClipRect, so hovering() honours the clip. Not deferred: the resize grip must stay unclipped.
-	clipPrev, clipHad := c.pushClip(bodyRect)
+	// PushClip, not SetClipRect, so hovering() honours the clip. Not deferred: the resize grip must stay unclipped.
+	clipPrev := c.PushClip(bodyRect)
 
 	x := r.X + styleBoxPad
 	y := r.Y + extrasTitleH + 6 - a.activeScreen().styleBoxScroll
@@ -809,7 +809,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	}
 
 	// Pop explicitly before the grip, so it hit-tests against the clamped rect, not the clipped region.
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	// Height stays content-driven. The hit strip is in the right margin, clear of every control.
 	grip := sdl.Rect{X: r.X + r.W - styleGripW, Y: r.Y + extrasTitleH, W: styleGripW, H: r.H - extrasTitleH}

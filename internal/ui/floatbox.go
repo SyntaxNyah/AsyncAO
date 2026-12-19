@@ -720,8 +720,8 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 			a.extrasScroll, g.contentH, g.view.H)
 	}
 
-	// pushClip, not SetClipRect: hovering() honours it, so a half-scrolled cell is not clickable.
-	prevClip, hadClip := c.pushClip(g.view)
+	// PushClip, not SetClipRect: hovering() honours it, so a half-scrolled cell is not clickable.
+	prevClip := c.PushClip(g.view)
 	slot := int32(0) // visible cells compact past torn-off widgets
 	for id, wd := range widgets {
 		if a.widgetDetached(id) {
@@ -735,11 +735,11 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		// Tear-off has priority over the Button. Its cell is clipped to the viewport; it hit-tests with raw pointIn,
 		// which the clip does not reach; a fully clipped cell has zero width and misses.
 		if a.extrasTearDetect(id, intersectRect(br, g.view), pressed) {
-			c.popClip(prevClip, hadClip)
+			c.PopClip(prevClip)
 			return // grid changed — stop drawing stale cells this frame
 		}
 		if c.ButtonCol(br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
-			c.popClip(prevClip, hadClip)
+			c.PopClip(prevClip)
 			wd.run()
 			return // an action can open a sub-panel / switch screen — stop here
 		}
@@ -749,7 +749,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		}
 		c.TooltipAfter("fextra:"+wd.label, br, tip)
 	}
-	c.popClip(prevClip, hadClip)
+	c.PopClip(prevClip)
 	c.LabelClipped(r.X+10, r.Y+r.H-18, r.W-20-extrasGripSz,
 		"Drag a widget out to pop it loose · drag the title to move · × closes", pal.text)
 }

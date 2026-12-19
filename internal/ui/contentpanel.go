@@ -571,8 +571,8 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 		return
 	}
 
-	// pushClip mirrors the clip into hovering(), so a wheel over the list doesn't leak past its edge.
-	clipPrev, clipHad := c.pushClip(listRect)
+	// PushClip mirrors the clip into hovering(), so a wheel over the list doesn't leak past its edge.
+	clipPrev := c.PushClip(listRect)
 	for i := int32(0); i < rowCount; i++ {
 		ry := listTop - s.scroll + i*cpRowH
 		if ry+cpRowH < listTop || ry > listTop+listH {
@@ -598,7 +598,7 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 		}
 		c.LabelClipped(inX+cpStatusColW, ry+4, nameW, it.Name, ColText)
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 
 	if contentH > listH {
 		track := sdl.Rect{X: inX + inW - scrollBarW, Y: listTop, W: scrollBarW, H: listH}

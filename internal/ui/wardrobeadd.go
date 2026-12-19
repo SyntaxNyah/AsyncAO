@@ -157,7 +157,7 @@ func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
 	ward.addScroll -= c.WheelIn(in) * scrollStepPx
 	track := sdl.Rect{X: in.X + in.W - scrollBarW, Y: in.Y, W: scrollBarW, H: in.H}
 	ward.addScroll = c.VScrollbar("wardaddscroll", track, ward.addScroll, int32(len(names))*wardAddRowH, in.H)
-	prev, had := c.pushClip(in)
+	prev := c.PushClip(in)
 	for i, n := range names {
 		row := sdl.Rect{X: in.X, Y: in.Y + int32(i)*wardAddRowH - ward.addScroll, W: in.W - scrollBarW - scrollBarGap, H: wardAddRowH - wardRowGap}
 		if row.Y+row.H < in.Y || row.Y > in.Y+in.H {
@@ -188,7 +188,7 @@ func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
 			c.Label(row.X+row.W-wardPanelPad-c.TextWidth(note), row.Y+(row.H-a.wardLineH())/2, note, wcFaint)
 		}
 	}
-	c.popClip(prev, had)
+	c.PopClip(prev)
 }
 
 // drawWardrobeAddIcon is a small initials box with the iniswap tag; the Add list shows names before any icon loads.

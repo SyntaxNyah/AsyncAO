@@ -69,9 +69,9 @@ func (a *App) drawLobby(w, h int32) {
 	c.Label(cols.about.x, textY, "About", lcQuiet)
 	c.Label(cols.players.right()-c.TextWidth("Players"), textY, "Players", lcQuiet)
 
-	prev, had := c.pushClip(view)
+	prev := c.PushClip(view)
 	a.drawServerRows(sdl.Rect{X: pad, Y: view.Y - list.scroll, W: head.W, H: list.height}, view, cols, isNarrow)
-	c.popClip(prev, had)
+	c.PopClip(prev)
 	a.drawServerFooter(footer, pad, isNarrow)
 	a.doServerPress()
 }

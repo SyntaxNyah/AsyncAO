@@ -1990,7 +1990,7 @@ func (c *Ctx) Border(r sdl.Rect, col sdl.Color) {
 // clipping" (SDL_render.c), the opposite of what the caller wants.
 var clipNowhere = sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}
 
-// clipIntersect is pushClip's arithmetic: an inner clip can only narrow; a disjoint result becomes clipNowhere.
+// clipIntersect is PushClip's arithmetic: an inner clip can only narrow; a disjoint result becomes clipNowhere.
 func clipIntersect(r, prev sdl.Rect, had bool) sdl.Rect {
 	if had {
 		sect, hit := r.Intersect(&prev)
@@ -2005,19 +2005,26 @@ func clipIntersect(r, prev sdl.Rect, had bool) sdl.Rect {
 	return r
 }
 
-// pushClip scissors to r intersected with the clip in force and returns the state for popClip. Intersecting matters:
-// an inner push reaching outside the panel (labelEmoji's raster band on a part-scrolled row) would otherwise let
-// that row paint over the border. By value, no closure, so per-frame list draws stay allocation-free.
-func (c *Ctx) pushClip(r sdl.Rect) (prev sdl.Rect, had bool) {
+// ClipToken is the clip PushClip replaced, for PopClip to put back.
+type ClipToken struct {
+	rect sdl.Rect
+	on   bool
+}
+
+// PushClip scissors to r intersected with the clip in force and returns the clip it replaced for PopClip.
+// Intersecting matters: an inner push reaching outside the panel (labelEmoji's raster band on a part-scrolled row) would
+// otherwise let that row paint over the border. A value token, no closure, so per-frame list draws stay
+// allocation-free.
+func (c *Ctx) PushClip(r sdl.Rect) ClipToken {
 	// From the mirror fields: GetClipRect's named-return pointer allocates through cgo. The mirror is authoritative
-	// because all nested clipping flows through pushClip/popClip; raw Ren.SetClipRect sites are leaf draw-only regions.
-	prev, had = c.clipRect, c.clipOn
-	r = clipIntersect(r, prev, had)
+	// because all nested clipping flows through PushClip/PopClip; raw Ren.SetClipRect sites are leaf draw-only regions.
+	prev := ClipToken{rect: c.clipRect, on: c.clipOn}
+	r = clipIntersect(r, prev.rect, prev.on)
 	c.cgoRect = r // &local would escape through cgo and heap-allocate per call
 	_ = c.Ren.SetClipRect(&c.cgoRect)
 	// Mirrored so hovering() can honour it without a cgo query per hit test.
 	c.clipOn, c.clipRect = true, r
-	return prev, had
+	return prev
 }
 
 // pushMuted greys out and disarms every Checkbox until popMuted; returns the previous value so the brackets nest.
@@ -2032,11 +2039,11 @@ func (c *Ctx) SetBareBox(on bool) { c.bareBox = on }
 // popMuted restores the mute state captured by pushMuted.
 func (c *Ctx) popMuted(prev bool) { c.muted = prev }
 
-// popClip restores the clip captured by pushClip.
-func (c *Ctx) popClip(prev sdl.Rect, had bool) {
-	c.clipOn, c.clipRect = had, prev
-	if had {
-		c.cgoRect = prev // &prev would escape through cgo and heap-allocate per call
+// PopClip puts back the clip PushClip replaced.
+func (c *Ctx) PopClip(prev ClipToken) {
+	c.clipOn, c.clipRect = prev.on, prev.rect
+	if prev.on {
+		c.cgoRect = prev.rect // &prev would escape through cgo and heap-allocate per call
 		_ = c.Ren.SetClipRect(&c.cgoRect)
 	} else {
 		_ = c.Ren.SetClipRect(nil)
@@ -2415,7 +2422,7 @@ func (c *Ctx) DrawTextureMirrored(tex *sdl.Texture, src *sdl.Rect, dst sdl.Rect)
 	c.copyFlip(tex, src, &c.cgoRect, sdl.FLIP_HORIZONTAL)
 }
 
-// ClipRect is the clip pushClip put in force; c owns it and callers only read it.
+// ClipRect is the clip PushClip put in force; c owns it and callers only read it.
 func (c *Ctx) ClipRect() *sdl.Rect { return &c.clipRect }
 
 // copyFlip is copy mirrored by flip.

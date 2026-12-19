@@ -253,7 +253,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	// Placed after the wheel and scrollbar disarms so a user scroll wins, after VScrollbar so the nudge sets the final
 	// scroll, and before the draw loop reads playerScroll.
 	a.applyAreaJumpFollow(rows, r.H)
-	clipPrev, clipHad := c.pushClip(r)
+	clipPrev := c.PushClip(r)
 	y := r.Y - scr.playerScroll
 	for i := range rows {
 		rh := a.rowHeight(rows[i])
@@ -269,7 +269,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		}
 		y += rh
 	}
-	c.popClip(clipPrev, clipHad)
+	c.PopClip(clipPrev)
 }
 
 // rowHeight is the display height of one roster row; player rows scale with the Players-tab text zoom.

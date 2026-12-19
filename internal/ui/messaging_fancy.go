@@ -123,8 +123,8 @@ func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, s
 		c.LabelClipped(box.X+6, box.Y+6, box.W-12, "No messages yet — say hi below.", ColTextDim)
 		return
 	}
-	clipPrev, clipHad := c.pushClip(box)
-	defer c.popClip(clipPrev, clipHad)
+	clipPrev := c.PushClip(box)
+	defer c.PopClip(clipPrev)
 	wrapW := box.W - msgBubbleIconPx - 40
 	if wrapW < 60 {
 		wrapW = 60
