@@ -191,7 +191,7 @@ func (a *App) drawManualProxy(pad, y int32) int32 {
 	if nextBypass != curBypass {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ProxyBypass = nextBypass })
 	}
-	if addressEntered || bypassEntered || (c.focusID != "proxyurl" && c.focusID != "proxybypass") {
+	if addressEntered || bypassEntered || (c.Focused() != "proxyurl" && c.Focused() != "proxybypass") {
 		a.applyProxyFields()
 	}
 	y += 24

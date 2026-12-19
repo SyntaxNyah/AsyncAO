@@ -111,11 +111,11 @@ func (a *App) serverListIsCovered() bool {
 // handleServerKeys: arrows move the mark, Enter joins, and typing searches.
 func (a *App) handleServerKeys() {
 	c, list := a.ctx, &a.lobby
-	if a.serverListIsCovered() || (c.focusID != "" && c.focusID != serverSearchID) {
+	if a.serverListIsCovered() || (c.Focused() != "" && c.Focused() != serverSearchID) {
 		return
 	}
-	if c.focusID == "" && strings.TrimSpace(c.Typed()) != "" && !list.drag.isOn {
-		c.focusID = serverSearchID
+	if c.Focused() == "" && strings.TrimSpace(c.Typed()) != "" && !list.drag.isOn {
+		c.Focus(serverSearchID)
 		a.setSearch(list.search + c.Typed())
 		c.TakeTyped()
 	}
@@ -136,7 +136,7 @@ func (a *App) handleServerKeys() {
 	case sdl.K_PAGEUP:
 		steps = -serverPageRows
 	case sdl.K_RIGHT, sdl.K_LEFT:
-		if c.focusID == "" {
+		if c.Focused() == "" {
 			list.isOpen, list.wantShow = c.Key() == sdl.K_RIGHT && list.sel != "", true
 			c.TakeKey()
 		}
@@ -216,7 +216,7 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 		drag.pressed = ""
 		return
 	}
-	if c.Pressed() && c.dragID == "" && c.hovering(view) {
+	if c.Pressed() && c.Dragging() == "" && c.hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
 			_, my := c.Mouse()
@@ -281,7 +281,7 @@ func (a *App) closeServerPart() bool {
 		a.endServerDrag()
 	case list.editURL != "":
 		list.editURL = ""
-		c.focusID = ""
+		c.Blur()
 	case a.dial != nil:
 		a.cancelDial()
 		a.sayServers("Stopped connecting.")
@@ -289,11 +289,11 @@ func (a *App) closeServerPart() bool {
 		list.isOpen = false
 	case list.search != "":
 		a.setSearch("")
-		c.focusID = ""
+		c.Blur()
 	case list.isByAddress:
 		a.closeAddressForm()
-	case c.focusID != "":
-		c.focusID = ""
+	case c.Focused() != "":
+		c.Blur()
 	case a.connErr != "" || list.badField != "":
 		a.connErr, list.badField = "", ""
 	default:
@@ -472,8 +472,8 @@ func (a *App) closeAddressForm() {
 	list := &a.lobby
 	list.isByAddress, list.address, list.addressName, list.isAddressSecure, list.addressURL = false, "", "", false, ""
 	list.badField = ""
-	if id := a.ctx.focusID; id == serverAddressID || id == serverAddressNameID {
-		a.ctx.focusID = ""
+	if id := a.ctx.Focused(); id == serverAddressID || id == serverAddressNameID {
+		a.ctx.Blur()
 	}
 }
 

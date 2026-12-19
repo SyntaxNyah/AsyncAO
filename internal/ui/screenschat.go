@@ -61,8 +61,8 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			case a.chatSelActive && raster != nil && a.chatSelA == a.chatSelB:
 				a.chatSelActive = false // wobbled past the slop but landed on one boundary — not a selection
 			case a.chatSelActive:
-				c.TakeClick()  // a real drag isn't a click on whatever's under it
-				c.focusID = "" // unfocus so Ctrl+C copies the selection, not a still-focused field
+				c.TakeClick() // a real drag isn't a click on whatever's under it
+				c.Blur()      // unfocus so Ctrl+C copies the selection, not a still-focused field
 			}
 		}
 	}
@@ -81,11 +81,11 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			a.chatSelActive = true
 			a.logSelActive = false
 			c.TakeClick()
-			c.focusID = ""
+			c.Blur()
 		}
 	}
 	if a.chatSelActive && sc.MessageText != "" {
-		if (c.CopyRequested() && c.focusID == "") || (c.RightClicked() && inText) {
+		if (c.CopyRequested() && c.Focused() == "") || (c.RightClicked() && inText) {
 			_ = sdl.SetClipboardText(a.chatSelText(sc))
 			a.warnLine = "Copied selection to clipboard"
 			a.warnAt = time.Now()

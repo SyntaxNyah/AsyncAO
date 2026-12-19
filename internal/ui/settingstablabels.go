@@ -167,7 +167,7 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 			border = ColTierYellow // the lifted segment
 		}
 		if c.hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
-			c.cursor = sdl.CursorResizeWidth
+			c.SetCursor(sdl.CursorResizeWidth)
 		}
 		if c.ButtonCol(rects[pos], seg.label, bg, ColPanelHi, border, fg) {
 			a.d.Prefs.Update(func(sn *config.Settings) { *seg.field(sn) = !on })

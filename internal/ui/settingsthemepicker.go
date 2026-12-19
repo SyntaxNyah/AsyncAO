@@ -300,9 +300,7 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 		rows.rebuild(cat, settings.themeName, sub)
 	}
 
-	if c.onRow != nil {
-		c.onRow("Theme badge", y)
-	}
+	c.CollectRow("Theme badge", y)
 	c.Label(pad, y+4, "This theme:", ColText)
 	switch {
 	case cat == nil:
@@ -316,9 +314,7 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	}
 	y += themeBadgeRowH
 
-	if c.onRow != nil {
-		c.onRow("Subtheme", y)
-	}
+	c.CollectRow("Subtheme", y)
 	c.Label(pad, y+4, "Subtheme:", ColText)
 	if len(rows.subOpts) > 0 {
 		if next, changed := c.Dropdown(subthemeDropdownID, sdl.Rect{X: pad + themeRowLabelW, Y: y, W: subthemeDropdownW, H: btnH}, rows.subOpts, rows.subSel); changed {
@@ -351,9 +347,7 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	y += themeSubthemeRowH
 
 	// Where to get themes. Above the write root so it still draws when that could not be resolved.
-	if c.onRow != nil {
-		c.onRow("Get themes", y)
-	}
+	c.CollectRow("Get themes", y)
 	c.Label(pad, y+4, "Get themes:", ColText)
 	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-scrollBarW, themeGetNote, ColTextDim)
 	if c.Button(sdl.Rect{X: w - themeGetBtnW - scrollBarW, Y: y, W: themeGetBtnW, H: btnH}, "Open the repo") {
@@ -365,9 +359,7 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	// Import an existing theme bundle (the receiving half of theme sharing).
 	y = a.drawThemeImportRow(y, w)
 
-	if c.onRow != nil {
-		c.onRow("Your themes folder", y)
-	}
+	c.CollectRow("Your themes folder", y)
 	c.Label(pad, y+4, "Your themes:", ColText)
 	root := rows.root
 	if root == "" {
@@ -430,9 +422,7 @@ func (r *themeArtBarText) refresh(bytes, budget int64, images, gens int) {
 func (a *App) drawThemeArtBudgetRow(y, w int32) int32 {
 	c := a.ctx
 	pad := a.formX // the settings-origin shadow rule (see drawThemeCatalogRows)
-	if c.onRow != nil {
-		c.onRow("Theme art budget", y)
-	}
+	c.CollectRow("Theme art budget", y)
 	budget := render.ThemeMediaByteCap(a.d.Prefs.Load().TexBudgetMiB())
 	// The store is nil in a headless App, but the height must not change: search jumps to this row by offset.
 	var bytes int64

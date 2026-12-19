@@ -646,7 +646,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 					}
 					if c.ClickedIn(row) {
 						a.hkCapture = e.action // the next keypress binds this action
-						c.focusID = ""         // the capture owns that keypress
+						c.Blur()               // the capture owns that keypress
 					}
 					if c.RightClicked() && c.hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")

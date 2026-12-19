@@ -518,7 +518,7 @@ func (a *App) openTabRename(i int) {
 	a.tabRename = a.tabs[i]
 	a.tabRenameInput = a.tabRefFor(a.tabs[i]).CustomLabel
 	if a.ctx != nil {
-		a.ctx.focusID = tabRenameFieldID
+		a.ctx.Focus(tabRenameFieldID)
 	}
 }
 
@@ -535,8 +535,8 @@ func (a *App) confirmTabRename() {
 func (a *App) closeTabRename() {
 	a.tabRename = nil
 	a.tabRenameInput = ""
-	if a.ctx != nil && a.ctx.focusID == tabRenameFieldID {
-		a.ctx.focusID = ""
+	if a.ctx != nil && a.ctx.Focused() == tabRenameFieldID {
+		a.ctx.Blur()
 	}
 }
 

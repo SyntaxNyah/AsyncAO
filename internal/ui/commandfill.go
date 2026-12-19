@@ -180,7 +180,7 @@ func (a *App) drawCommandArgument(fill *commandFill, argument *courtroom.Command
 		next, enter = a.wardSecretField(id, r, value, argument.Default)
 	case argument.Type == courtroom.SettingNumber && argument.Separator == "" && argument.List == "" && len(argument.Choices) == 0:
 		edge := wcLine
-		if c.focusID == id {
+		if c.Focused() == id {
 			edge = a.ward.accent
 		}
 		limits := &courtroom.Setting{Type: courtroom.SettingNumber, Min: argument.Min, Max: argument.Max}
@@ -191,7 +191,7 @@ func (a *App) drawCommandArgument(fill *commandFill, argument *courtroom.Command
 	if next != value {
 		fill.typed[i], fill.picked = next, false
 	}
-	if c.focusID == id && fill.active != i {
+	if c.Focused() == id && fill.active != i {
 		fill.active, fill.picked = i, false
 	}
 	return enter

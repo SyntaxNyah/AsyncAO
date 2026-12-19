@@ -330,7 +330,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 		br := sdl.Rect{X: hx + 198, Y: y, W: 110, H: btnH}
 		if c.Button(br, lbl) {
 			a.hkCapture = def.id // arm capture for this action
-			c.focusID = ""       // the capture owns the next keypress
+			c.Blur()             // the capture owns the next keypress
 		}
 		if c.RightClicked() && c.hovering(br) {
 			a.d.Prefs.SetHotkey(def.id, "") // reset to the built-in default

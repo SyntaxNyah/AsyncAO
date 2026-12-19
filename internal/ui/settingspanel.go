@@ -144,10 +144,10 @@ func toolRects(w, h int32) (drawer, form, bar sdl.Rect) {
 func (a *App) leaveServerSettings() {
 	c := a.ctx
 	switch {
-	case c.ddOpen != "":
+	case c.OpenDropdown() != "":
 		c.CloseDropdown()
-	case c.focusID != "":
-		c.focusID = ""
+	case c.Focused() != "":
+		c.Blur()
 	case a.activeScreen().srvSettings.search != "":
 		a.activeScreen().srvSettings.search, a.activeScreen().srvSettings.scroll = "", 0
 	default:
@@ -176,7 +176,7 @@ func (a *App) drawToolBanner(r sdl.Rect, lead, searchID, search, hint string) (s
 func (a *App) drawToolSearch(box sdl.Rect, id, search, hint string) (next string, enter bool) {
 	c, midY := a.ctx, box.Y+box.H/2
 	edge := wcLine
-	if c.focusID == id {
+	if c.Focused() == id {
 		edge = a.ward.accent
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
@@ -233,7 +233,7 @@ func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawe
 	c := a.ctx
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
-	if c.ddOpen == "" {
+	if c.OpenDropdown() == "" {
 		*scroll = max(*scroll-c.WheelIn(r)*scrollStepPx, 0)
 	}
 	clipPrev, clipHad := c.pushClip(r)
@@ -429,7 +429,7 @@ func (a *App) drawToolHead(r sdl.Rect, icon int, col sdl.Color, title, below str
 // toolScroll moves the content of r with the wheel and the bar at its right, and returns the new offset.
 func (a *App) toolScroll(id string, r sdl.Rect, scroll, height int32) int32 {
 	c := a.ctx
-	if !c.Ctrl() && c.ddOpen == "" {
+	if !c.Ctrl() && c.OpenDropdown() == "" {
 		scroll -= c.WheelIn(r) * scrollStepPx
 	}
 	c.SetBareBox(true)
@@ -537,7 +537,7 @@ func (a *App) drawSettingBar(r sdl.Rect) {
 	b := sdl.Rect{X: right - a.wardButtonW(label) - setGap, Y: r.Y + (r.H-wardBtnH)/2, W: a.wardButtonW(label) + setGap, H: wardBtnH}
 	if a.wardButton(b, label, look) {
 		a.saveSettingDrafts()
-		c.focusID = ""
+		c.Blur()
 	}
 	b.W = a.wardButtonW("Undo")
 	b.X -= b.W + setGap

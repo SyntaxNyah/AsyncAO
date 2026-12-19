@@ -186,7 +186,7 @@ func (a *App) wardPillsW(labels []string) int32 {
 func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int) (int, bool) {
 	c := a.ctx
 	fill, edge := wcInset, wcLineHi
-	if c.ddOpen == id {
+	if c.OpenDropdown() == id {
 		edge = a.ward.accent
 	} else if c.hovering(r) {
 		fill = wcHover
@@ -236,7 +236,7 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 	if _, typed := a.activeScreen().srvSettings.drafts[item.key()]; typed && settingProblem(item.s, value) != "" {
 		return wcDanger
 	}
-	if a.ctx.focusID == setFieldMark+item.key() {
+	if a.ctx.Focused() == setFieldMark+item.key() {
 		return a.ward.accent
 	}
 	return plain
@@ -262,7 +262,7 @@ func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
 // wardSecretField is wardField with stars for what is typed.
 func (a *App) wardSecretField(id string, r sdl.Rect, value, hint string) (string, bool) {
 	c, edge := a.ctx, wcLineHi
-	if c.focusID == id {
+	if c.Focused() == id {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
@@ -338,7 +338,7 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 	switch {
 	case removed >= 0:
 		a.typeSetting(item, strings.Join(slices.Delete(entries, removed, removed+1), settingListComma))
-	case next != "" && (enter || c.focusID != id || strings.Contains(next, settingListComma)):
+	case next != "" && (enter || c.Focused() != id || strings.Contains(next, settingListComma)):
 		a.addListEntry(item, value)
 	case enter:
 		a.saveSettingDrafts()
@@ -364,7 +364,7 @@ func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 		}
 	}
 	text := colorHex(rgb)
-	if c.focusID == setFieldMark+item.key() && state.hexOf == item.key() {
+	if c.Focused() == setFieldMark+item.key() && state.hexOf == item.key() {
 		text = state.hex
 	}
 	next, enter := a.settingBox(item, text, "", sdl.Rect{X: r.X + setSwatchW + setGap, Y: r.Y, W: setHexW, H: r.H})
@@ -402,7 +402,7 @@ func (a *App) drawSettingColors(item settingItem, rgb int, r sdl.Rect) {
 			}
 			c.RoundRect(cell, a.wardRad(wardRadSeg), 2, rgbColor(col), edge)
 			if c.ClickedIn(cell) {
-				c.focusID = ""
+				c.Blur()
 				a.typeSetting(item, strconv.Itoa(col))
 			}
 		}

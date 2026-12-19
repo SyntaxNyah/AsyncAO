@@ -1,6 +1,11 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+)
 
 // TestCloseTopOverlay pins Esc's "back out one layer" behaviour: it closes the
 // single topmost overlay (dropdown → modal → floating panel), reports whether it
@@ -62,5 +67,50 @@ func TestCapturingKey(t *testing.T) {
 	a.macroBind = 0 // 0 = armed (slot 0)
 	if !a.capturingKey() {
 		t.Error("an armed macro capture should report capturingKey")
+	}
+}
+
+// TestEscClosedDropdownGivesPointerBack: a dropdown closed by Esc rather than a click must release the pointer it held,
+// or every widget stays unhovered afterwards.
+func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
+	const (
+		frame  = time.Millisecond
+		inside = 5
+	)
+	ren, cleanup := newCaptureHarness(t)
+	defer cleanup()
+	c, err := NewCtx(ren)
+	if err != nil {
+		t.Skipf("kit unavailable: %v", err)
+	}
+	a := newTestApp(t, fullTestApp, &App{ctx: c})
+	box := sdl.Rect{X: 10, Y: 10, W: 120, H: 24}
+	other := sdl.Rect{X: 300, Y: 300, W: 40, H: 40}
+	options := []string{"one", "two"}
+	click := func(x, y int32) {
+		c.BeginFrame(frame)
+		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
+		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
+		c.BeginDraw()
+		c.Dropdown("pick", box, options, 0)
+		c.FinishFrame()
+	}
+	click(box.X+inside, box.Y+inside)
+	c.BeginFrame(frame)
+	c.BeginDraw()
+	c.Dropdown("pick", box, options, 0)
+	c.FinishFrame()
+	if c.OpenDropdown() != "pick" || !c.Modal() {
+		t.Fatal("a clicked dropdown must open and hold the pointer")
+	}
+
+	a.closeTopOverlay()
+	c.BeginFrame(frame)
+	c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})
+	if c.OpenDropdown() != "" {
+		t.Fatal("Esc must close the dropdown")
+	}
+	if !c.hovering(other) {
+		t.Fatal("after Esc closed the dropdown, the pointer must reach other widgets again")
 	}
 }

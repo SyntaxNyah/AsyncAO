@@ -136,15 +136,11 @@ func (a *App) themeImportRowAction() {
 func (a *App) drawThemeImportRow(y, w int32) int32 {
 	c := a.ctx
 	pad := a.formX // the settings-origin shadow rule
-	if c.onRow != nil {
-		c.onRow("Import a theme bundle", y)
-	}
+	c.CollectRow("Import a theme bundle", y)
 	c.LabelClipped(pad, y+4, w-pad-scrollBarW, themeImportIntro, ColTextDim)
 	y += themeImportNoteRowH
 
-	if c.onRow != nil {
-		c.onRow("Import:", y)
-	}
+	c.CollectRow("Import:", y)
 	c.Label(pad, y+4, "Import:", ColText)
 	imp := a.themeImportRow()
 	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-scrollBarW, imp.note, ColTextDim)

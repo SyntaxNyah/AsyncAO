@@ -337,7 +337,7 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	hx := slR.X + slR.W + 20
 	c.Fill(sdl.Rect{X: hx, Y: y, W: 90, H: 34}, cur)
 	c.Border(sdl.Rect{X: hx, Y: y, W: 90, H: 34}, ColPanelHi)
-	if c.focusID != fieldID {
+	if c.Focused() != fieldID {
 		*hexBuf = fmt.Sprintf("%02x%02x%02x", cur.R, cur.G, cur.B) // reflect wheel/slider edits when not typing
 	}
 	if next, _ := c.TextField(fieldID, sdl.Rect{X: hx, Y: y + 42, W: 100, H: fieldH}, *hexBuf, "RRGGBB"); next != *hexBuf {

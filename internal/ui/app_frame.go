@@ -113,7 +113,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.refreshShapeMasks()
 	// Read once per frame: themeFrame reads it at theme-chrome sites on screens that never open an element pass.
 	a.themeFXFrozen = a.reduceMotionNow()
-	a.drawnCaretOn = a.ctx.caretOn
+	a.drawnCaretOn = a.ctx.CaretShown()
 	// The draw sites below set this; it is promoted at frame end so RequestFrames reads what this frame drew.
 	a.frameAnimChrome = false
 	// A draw leaving a streaming cell blank sets this, so frames keep coming until it fills.
@@ -187,8 +187,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		if !handled {
 			switch a.screen {
 			case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
-				if a.ctx.focusID != "" {
-					a.ctx.focusID = "" // first ESC: drop a focused field
+				if a.ctx.Focused() != "" {
+					a.ctx.Blur() // first ESC: drop a focused field
 				} else {
 					a.screen = a.prevScreen // then leave the menu
 				}
@@ -202,16 +202,16 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			case ScreenCourtroom:
 				// Esc toggles the Extras box, whose Disconnect entry confirms; leaving must not be a reflex key.
 				// A focused field eats the first Esc, which is how you step out of the chat box (chatfocus.go).
-				if a.ctx.focusID != "" {
-					a.ctx.focusID = ""
+				if a.ctx.Focused() != "" {
+					a.ctx.Blur()
 				} else {
 					a.toggleExtrasBox()
 				}
 				handled = true
 			case ScreenCharSelect:
 				// From the courtroom this backs out like Back; a fresh char select can only leave, with a confirm.
-				if a.ctx.focusID != "" {
-					a.ctx.focusID = ""
+				if a.ctx.Focused() != "" {
+					a.ctx.Blur()
 				} else if a.activeState().room != nil {
 					a.screen = ScreenCourtroom
 				} else {

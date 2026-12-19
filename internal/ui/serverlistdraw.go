@@ -133,7 +133,7 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 func (a *App) drawServerSearch(r sdl.Rect) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
 	edge := lcLine
-	if c.focusID == serverSearchID {
+	if c.Focused() == serverSearchID {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)

@@ -330,7 +330,7 @@ func (a *App) noteScreenTransition() {
 	a.drawnScreen = a.screen
 	a.applyProxyFields() // leaving Settings ends an edit of the manual proxy
 	if a.previewInOwnWindow() {
-		a.ctx.hoverID = "" // its window stays, whatever the main one shows
+		a.ctx.DisarmHoverPreview() // its window stays, whatever the main one shows
 	} else {
 		a.closeSpritePreview() // also clears the trigger id — no cross-screen dwell carry-over
 	}

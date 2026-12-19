@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	hvalue "github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -435,6 +436,71 @@ func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
 
 // FocusField queues keyboard focus onto a TextField id (AO2-Client focus_ic_input).
 func (c *Ctx) FocusField(id string) { c.focusNext = id }
+
+// Focused is the id of the field that has the keyboard, "" for none.
+func (c *Ctx) Focused() string { return c.focusID }
+
+// Focus gives field id the keyboard now, with its caret shown.
+func (c *Ctx) Focus(id string) {
+	c.focusID = id
+	c.caretOn, c.caretAcc = true, 0
+}
+
+// Blur takes the keyboard from every field and drops the selection.
+func (c *Ctx) Blur() {
+	c.focusID = ""
+	c.selAnchor = -1
+}
+
+// PassFocusRequest moves a FocusField request made on c to another Ctx, for a window whose fields live in another.
+func (c *Ctx) PassFocusRequest(to *Ctx) {
+	if c.focusNext != "" {
+		to.FocusField(c.focusNext)
+		c.focusNext = ""
+	}
+}
+
+// CaretShown reports the blinking caret in its visible phase.
+func (c *Ctx) CaretShown() bool { return c.caretOn }
+
+// ResetCaret puts the focused field's caret at the end of its text at the next draw.
+func (c *Ctx) ResetCaret() { c.caretField = "" }
+
+// Dragging is the id of the widget that holds the pointer for a drag, "" for none.
+func (c *Ctx) Dragging() string { return c.dragID }
+
+// ClaimDrag gives the pointer to widget id until the button goes up, so no other widget starts a drag under it.
+func (c *Ctx) ClaimDrag(id string) { c.dragID = id }
+
+// OpenDropdown is the id of the open dropdown, "" for none.
+func (c *Ctx) OpenDropdown() string { return c.ddOpen }
+
+// OverOpenDropdown reports the pointer over the open dropdown's list.
+func (c *Ctx) OverOpenDropdown() bool {
+	return c.ddOpen != "" && pointIn(c.mouseX, c.mouseY, c.ddOpenList)
+}
+
+// SetCursor asks for the pointer shape this frame.
+func (c *Ctx) SetCursor(shape sdl.SystemCursor) { c.cursor = shape }
+
+// PointerFenced reports the pointer hidden from everything for a dialog that outlasts one draw.
+func (c *Ctx) PointerFenced() bool { return c.ptrFenced }
+
+// HoverPreviewTrigger is the rect of the widget whose hover preview is armed; false when none is.
+func (c *Ctx) HoverPreviewTrigger() (sdl.Rect, bool) { return c.hoverRect, c.hoverID != "" }
+
+// DisarmHoverPreview stops the hover preview's dwell, so a pointer still on its trigger does not open it again.
+func (c *Ctx) DisarmHoverPreview() { c.hoverID = "" }
+
+// SetRowCollector makes every labelled settings row report its label and y to collect; nil stops it.
+func (c *Ctx) SetRowCollector(collect func(label string, y int32)) { c.onRow = collect }
+
+// CollectRow reports a labelled row to the row collector, if one is set.
+func (c *Ctx) CollectRow(label string, y int32) {
+	if c.onRow != nil {
+		c.onRow(label, y)
+	}
+}
 
 // ReserveFieldTail declares px logical pixels at the right edge of the next text field with this id as covered by
 // something the caller paints on top (the IC counter, the muted chip), so the value clips before that band. One
@@ -1802,4 +1868,27 @@ func (c *Ctx) Destroy() {
 	if c.fontBig != nil {
 		c.fontBig.Close()
 	}
+}
+
+// insertRunesAt returns s with code spliced in at rune offset at (clamped). Pure, so a test can drive it.
+func insertRunesAt(s string, at int, code string) string {
+	rs := []rune(s)
+	at = value.Clamp(at, 0, len(rs))
+	out := make([]rune, 0, len(rs)+utf8.RuneCountInString(code))
+	out = append(out, rs[:at]...)
+	out = append(out, []rune(code)...)
+	out = append(out, rs[at:]...)
+	return string(out)
+}
+
+// InsertAtCaret returns value with code inserted at the caret of field id and moves the caret past it; false, with value
+// unchanged, when id is not the focused field or its caret is not inside value.
+func (c *Ctx) InsertAtCaret(id, value, code string) (string, bool) {
+	if c.focusID != id || c.caret < 0 || c.caret > utf8.RuneCountInString(value) {
+		return value, false
+	}
+	value = insertRunesAt(value, c.caret, code)
+	c.selAnchor = -1 // the inserted code is not selected; the caret follows it
+	c.caret += utf8.RuneCountInString(code)
+	return value, true
 }

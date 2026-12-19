@@ -76,14 +76,14 @@ func isOOCField(id string) bool { return id == "ooc" || id == "oocmsg" }
 
 // noteOOCField tells the hints where the OOC field that has the focus drew.
 func (a *App) noteOOCField(id string, r sdl.Rect) {
-	if a.ctx.focusID == id {
+	if a.ctx.Focused() == id {
 		a.activeScreen().cmdHints.field = r
 	}
 }
 
 // updateCommandHints reports whether there is help for the line. An unchanged line does no work.
 func (a *App) updateCommandHints() bool {
-	if a.activeState().sess == nil || !isOOCField(a.ctx.focusID) || a.d.Prefs.Load().HideCommandHints {
+	if a.activeState().sess == nil || !isOOCField(a.ctx.Focused()) || a.d.Prefs.Load().HideCommandHints {
 		return false
 	}
 	if h := &a.activeScreen().cmdHints; h.stale || h.line != a.draftRef().OOC {
@@ -143,7 +143,7 @@ func (a *App) takeCommandHint(hint courtroom.CommandHint) {
 	}
 	a.draftRef().OOC = hint.Line
 	a.activeScreen().oocRecalling = false // a taken hint is a new draft
-	a.ctx.caretField = ""                 // the caret goes to the end of the new line
+	a.ctx.ResetCaret()
 }
 
 // commandHintListRect is the scrolling rows' part of the panel, without the scrollbar.

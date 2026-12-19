@@ -133,9 +133,9 @@ func (a *App) togglePalette() {
 	if a.paletteOpen {
 		a.paletteQuery = ""
 		a.paletteSel = 0
-		a.ctx.focusID = paletteInputID // type immediately, and binds stand down
-	} else if a.ctx.focusID == paletteInputID {
-		a.ctx.focusID = ""
+		a.ctx.Focus(paletteInputID) // type immediately, and binds stand down
+	} else if a.ctx.Focused() == paletteInputID {
+		a.ctx.Blur()
 	}
 }
 
@@ -144,8 +144,8 @@ func (a *App) togglePalette() {
 // lands in the OOC input ready to fill in.
 func (a *App) runPaletteMatch(m paletteMatch) {
 	a.paletteOpen = false
-	if a.ctx.focusID == paletteInputID {
-		a.ctx.focusID = ""
+	if a.ctx.Focused() == paletteInputID {
+		a.ctx.Blur()
 	}
 	if m.widget >= 0 {
 		ws := a.extrasWidgets()
@@ -161,7 +161,7 @@ func (a *App) runPaletteMatch(m paletteMatch) {
 	if m.cmd != "" {
 		// Overwriting the OOC draft is recoverable: the field's undo history records the rewrite (fieldhistory.go).
 		a.draftRef().OOC = m.cmd // both layouts' OOC fields read this
-		a.ctx.focusID = "oocmsg" // caret into the default layout's OOC box
+		a.ctx.Focus("oocmsg")    // caret into the default layout's OOC box
 	}
 }
 
@@ -240,8 +240,8 @@ func (a *App) drawPalette(w, h int32) {
 	// A click outside the panel closes it (and doesn't leak underneath).
 	if c.Clicked() && !c.MouseIn(panel) {
 		a.paletteOpen = false
-		if c.focusID == paletteInputID {
-			c.focusID = ""
+		if c.Focused() == paletteInputID {
+			c.Blur()
 		}
 		c.TakeClick()
 	}

@@ -150,7 +150,7 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	}
 	// Smooth scrolling: the on-screen offset eases toward the target; a scrollbar drag snaps 1:1.
 	// Selection hit-math uses the same visual offset.
-	visScroll := a.easeICScroll(maxScroll, c.dragID == "icscroll")
+	visScroll := a.easeICScroll(maxScroll, c.Dragging() == "icscroll")
 	// Drag-select / Ctrl+C (before the loop so a real drag swallows the click).
 	a.handleLogSelect(logSelIC, list, visScroll, lineH, wrapW)
 	// Pin-to-notes chord (default Ctrl+N) pins the hovered line; resolved once, handleHotkeys leaves an

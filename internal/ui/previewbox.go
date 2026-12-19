@@ -237,11 +237,12 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		return
 	}
 	overBox := c.hovering(p.previewFrameRect)
-	// hoverID goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
-	overTrigger := c.hoverID != "" && c.hovering(c.hoverRect)
+	// The trigger id goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
+	trigger, armed := c.HoverPreviewTrigger()
+	overTrigger := armed && c.hovering(trigger)
 	if overTrigger && !overBox {
-		p.previewEntered = false           // back on a cell → (re)enter the travel phase
-		p.previewTriggerRect = c.hoverRect // remember it so the corridor spans cell→box
+		p.previewEntered = false       // back on a cell → (re)enter the travel phase
+		p.previewTriggerRect = trigger // remember it so the corridor spans cell→box
 	}
 	if overBox {
 		p.previewEntered = true
@@ -265,7 +266,7 @@ func (p *previewBox) closeSpritePreview() {
 	p.previewPinned = false
 	p.previewTemp = false
 	// Disarm the dwell: with the pointer still on the trigger, the elapsed hoverSince would reopen it next frame.
-	p.owner.ctx.hoverID = ""
+	p.owner.ctx.DisarmHoverPreview()
 }
 
 // overlayPreviewCloseEdge takes an effect preview down when the list closes, once per frame; an edge, not a state.
@@ -274,7 +275,7 @@ func (p *previewBox) overlayPreviewCloseEdge() {
 	if p.overlayPreviewBase == "" || a.ctx == nil {
 		return
 	}
-	if a.ctx.ddOpen == overlayEffectsDDID {
+	if a.ctx.OpenDropdown() == overlayEffectsDDID {
 		return // still open: keep the box up across rows
 	}
 	if p.previewBase == p.overlayPreviewBase {
@@ -458,7 +459,7 @@ func (p *previewBox) handlePreviewInput() {
 	// Corner-grip resize: drag vertically to change the height; width follows the art's aspect on the next draw.
 	grip := previewGripRect(box)
 	if c.hovering(grip) {
-		c.cursor = sdl.CursorResizeCorner
+		c.SetCursor(sdl.CursorResizeCorner)
 	}
 	if c.MouseDown() && !p.previewResize && !p.previewDrag && c.hovering(grip) {
 		p.previewResize = true

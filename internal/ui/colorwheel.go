@@ -293,7 +293,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	hx := sl.X + sl.W + 20
 	c.Fill(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
 	c.Border(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, ColPanelHi)
-	if c.focusID != "iccustomhex" {
+	if c.Focused() != "iccustomhex" {
 		a.activeScreen().icColorHexBuf = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
 	if next, _ := c.TextField("iccustomhex", sdl.Rect{X: hx, Y: wheel.Y + 42, W: 100, H: fieldH}, a.activeScreen().icColorHexBuf, "RRGGBB"); next != a.activeScreen().icColorHexBuf {
@@ -390,7 +390,7 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 		})
 
 	})
-	if c.focusID != "highlighthex" {
+	if c.Focused() != "highlighthex" {
 		a.colorHex = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
 	if next, _ := c.TextField("highlighthex", sdl.Rect{X: hx, Y: wy + 42, W: 100, H: fieldH}, a.colorHex, "RRGGBB"); next != a.colorHex {

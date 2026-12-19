@@ -295,14 +295,14 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 			if a.logSelAnchor.equal(a.logSelHead) {
 				a.logSelActive = false // a plain click clears the selection
 			} else {
-				c.TakeClick()  // a real drag must not also open a link / pin
-				c.focusID = "" // ...and it unfocuses the IC/OOC input, so Ctrl+C copies the SELECTION, not the (still-focused) field
+				c.TakeClick() // a real drag must not also open a link / pin
+				c.Blur()      // ...and it unfocuses the IC/OOC input, so Ctrl+C copies the SELECTION, not the (still-focused) field
 			}
 		}
 	}
 	// Ctrl+C copies the active selection when no text field is focused (a focused field's own copy wins). copyReq is
 	// consumed so it fires once.
-	if c.CopyRequested() && c.focusID == "" && a.logSelActive && a.logSelWhich == which {
+	if c.CopyRequested() && c.Focused() == "" && a.logSelActive && a.logSelWhich == which {
 		lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 		if !lo.equal(hi) {
 			_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
@@ -317,13 +317,13 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	if c.TripleClicked() && n > 0 && c.hovering(list) && inText {
 		a.selectLogLine(which, list, scroll, lineH)
 		c.TakeClick()       // the line is selected — don't also open a link under it
-		c.focusID = ""      // unfocus so Ctrl+C / right-click copies the selection
+		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
 		c.TakeTripleClick() // consume: this triple-click was the log's
 	}
 	if c.DoubleClicked() && n > 0 && c.hovering(list) && inText {
 		a.selectLogWord(which, list, scroll, lineH)
 		c.TakeClick()       // the word is selected — don't also open a link under it
-		c.focusID = ""      // unfocus so Ctrl+C / right-click copies the selection
+		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
 		c.TakeDoubleClick() // consume: this double-click was the log's
 	}
 	// Right-click copies. A deliberate selection wins and is consumed (so a link line's copy-URL and the unread pill

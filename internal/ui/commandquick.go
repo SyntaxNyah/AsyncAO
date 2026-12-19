@@ -153,7 +153,7 @@ func (a *App) drawQuickCommands(w, h int32) {
 func (a *App) leaveQuickCommands() {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	switch {
-	case c.ddOpen != "":
+	case c.OpenDropdown() != "":
 		c.CloseDropdown()
 	case quick.fill.naming:
 		quick.fill.naming = false
@@ -170,7 +170,7 @@ func (a *App) leaveQuickCommands() {
 func (a *App) moveQuickMark(count int) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	quick.marked = max(min(quick.marked, count-1), 0)
-	if c.focusID != commandSearchID {
+	if c.Focused() != commandSearchID {
 		return
 	}
 	switch c.Key() {
@@ -447,7 +447,7 @@ func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
 	icon, col := quickLook(macro)
 	id := commandFieldMark + "tile" + commandFieldID(i)
 	edge := mixColor(wcCard, col, wardSelectedEdge)
-	if c.focusID == id {
+	if c.Focused() == id {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)

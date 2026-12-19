@@ -118,7 +118,7 @@ func (a *App) serverField(id string, r sdl.Rect, value, hint string, isLocked bo
 	switch {
 	case a.lobby.badField == id:
 		edge = wcDanger
-	case c.focusID == id:
+	case c.Focused() == id:
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)

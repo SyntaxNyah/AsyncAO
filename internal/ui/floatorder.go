@@ -328,7 +328,7 @@ func (a *App) aboveFloats() bool {
 // ownsMouse reports whether floating window id may react to the mouse; every other one draws with it hidden.
 func (a *App) ownsMouse(id floatID) bool {
 	// An open dropdown already blocks every other widget, and its own window must see the click that closes it.
-	return a.ctx.ddOpen != "" || id == a.mouseOwner
+	return a.ctx.OpenDropdown() != "" || id == a.mouseOwner
 }
 
 // closeFrontFloat closes the frontmost window that Esc can close and reports whether there was one.

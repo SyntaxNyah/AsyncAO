@@ -155,7 +155,7 @@ func (a *App) drawWardrobeAccentPicker(y int32) int32 {
 	c.Label(pad, y, "Highlight colour: selections, active buttons, focused fields and drop outlines", ColText)
 	wy := y + fieldH
 	nextY, hx := a.drawWheelPicker(pad, wy, cur, set)
-	if c.focusID != wardHexID {
+	if c.Focused() != wardHexID {
 		settings.wardHex = fmt.Sprintf("%06x", cur) // follow the wheel while the field isn't being typed in
 	}
 	if next, _ := c.TextField(wardHexID, sdl.Rect{X: hx, Y: wy + wardSetHexY, W: wardSetHexW, H: fieldH}, settings.wardHex, "RRGGBB"); next != settings.wardHex {

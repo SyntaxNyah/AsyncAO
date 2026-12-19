@@ -20,9 +20,7 @@ const volumeWheelStep = 2
 func (a *App) volumeRow(y int32, name string, value int) int {
 	c := a.ctx
 	pad := a.formX
-	if c.onRow != nil {
-		c.onRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
-	}
+	c.CollectRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
 	c.Label(pad, y+4, name+":", ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}
 	value = int(c.Slider(name, track, int32(value), 100))
@@ -41,9 +39,7 @@ func (a *App) volumeRow(y int32, name string, value int) int {
 func (a *App) numberRow(y int32, label string, value, step, min, max int, tip ...string) int {
 	c := a.ctx
 	pad := a.formX
-	if c.onRow != nil {
-		c.onRow(label, y) // gather-search: number rows are findable like sliders/checkboxes (#52)
-	}
+	c.CollectRow(label, y) // gather-search: number rows are findable like sliders/checkboxes (#52)
 	c.Label(pad, y+4, label+":", ColText)
 	if c.Button(sdl.Rect{X: pad + 130, Y: y, W: 24, H: 24}, "-") && value-step >= min {
 		value -= step
@@ -75,9 +71,7 @@ func settingTip(c *Ctx, row sdl.Rect, tip []string) {
 func (a *App) sliderRow(y int32, label string, value, step, min, max int, tip ...string) int {
 	c := a.ctx
 	pad := a.formX
-	if c.onRow != nil {
-		c.onRow(label, y) // gather-search: slider rows are findable like checkboxes
-	}
+	c.CollectRow(label, y) // gather-search: slider rows are findable like checkboxes
 	c.Label(pad, y+4, label+":", ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 90, H: 16}
 	if span := max - min; span > 0 {
@@ -118,7 +112,7 @@ func (a *App) drawManualUIScale(y int32) int32 {
 	switch {
 	// The mouseDown guard is load-bearing: dragID is cleared only on a frame that starts with the button up, so on the
 	// release frame it still names this slider; without the guard uiScalePending is clobbered with the un-applied base.
-	case c.dragID == uiScaleSliderID && c.MouseDown():
+	case c.Dragging() == uiScaleSliderID && c.MouseDown():
 		// Dragging: remember the value but do not rescale yet (that would be a feedback loop).
 		a.uiScaleDragging = true
 		a.uiScalePending = next

@@ -1322,8 +1322,7 @@ func (a *App) NoteFocusLost() {
 	if a.ctx == nil {
 		return
 	}
-	a.ctx.focusID = ""
-	a.ctx.selAnchor = -1
+	a.ctx.Blur()
 }
 
 // SetAutoScaleFromWindow updates the auto UI scale from the physical window size while auto-scale is on: the larger of

@@ -185,7 +185,7 @@ func (a *App) typeSetting(item settingItem, value string) {
 
 func (a *App) undoSettingDrafts() {
 	a.activeScreen().srvSettings.drafts, a.activeScreen().srvSettings.adding, a.activeScreen().srvSettings.form.isDone = nil, "", false
-	a.ctx.focusID = ""
+	a.ctx.Blur()
 }
 
 // sendSetting sends the command for a value.

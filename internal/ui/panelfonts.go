@@ -139,7 +139,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 // panelSizeText is the size box's text: what the user is typing while focused, otherwise the saved value.
 // A half-typed number is held as text and never goes through the clamp.
 func (a *App) panelSizeText(fieldID, rowID string, saved int) string {
-	if a.ctx.focusID == fieldID {
+	if a.ctx.Focused() == fieldID {
 		if s, editing := a.panelSizeEdit[rowID]; editing {
 			return s
 		}

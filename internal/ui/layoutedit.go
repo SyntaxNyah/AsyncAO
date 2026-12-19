@@ -219,7 +219,7 @@ func (a *App) closeEditorBlockingOverlays() {
 	a.activeScreen().showModDash, a.activeScreen().banBoxKind, a.activeScreen().showCMPanel = false, 0, false
 	a.activeScreen().showDebugPanel, a.activeScreen().showFxPicker = false, false
 	a.closeMenuBar()
-	a.ctx.focusID = ""
+	a.ctx.Blur()
 }
 
 // stopLayoutEdit disarms the editor and unblocks input.

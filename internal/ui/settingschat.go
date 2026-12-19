@@ -175,7 +175,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	depth := a.d.Prefs.Load().ICLogDepthVal
 	depthFieldID := "iclogdepth"
 	depthField := sdl.Rect{X: pad + 150, Y: y, W: 64, H: fieldH}
-	if c.focusID != depthFieldID {
+	if c.Focused() != depthFieldID {
 		switch depth {
 		case config.ICLogDepthUnlimited:
 			settings.logDepthBuf = ""
@@ -214,7 +214,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 			// blank or garbage goes back to the default
 		}
-		c.focusID = ""
+		c.Blur()
 	}
 	c.Tooltip(depthField, "How many IC lines the on-screen log keeps before the oldest scrolls away. Type an exact number, or press ∞ to never cap it.")
 	depthInf := sdl.Rect{X: depthField.X + depthField.W + 6, Y: y, W: 28, H: btnH}

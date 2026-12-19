@@ -279,7 +279,7 @@ func (a *App) wardPillGroup(outer sdl.Rect) {
 func (a *App) wardField(id string, r sdl.Rect, value, placeholder string) (string, bool) {
 	c := a.ctx
 	edge := wcLineHi
-	if c.focusID == id {
+	if c.Focused() == id {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
@@ -714,7 +714,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 	}
 	if hover && !ward.dragging {
 		switch {
-		case !row.builtin && (c.DoubleClicked() || (c.focusID == "" && c.Key() == sdl.K_F2)):
+		case !row.builtin && (c.DoubleClicked() || (c.Focused() == "" && c.Key() == sdl.K_F2)):
 			ward.renaming, ward.renameText, ward.lookFor, ward.deleting = f.ID, f.Name, "", ""
 			c.FocusField("wardrename")
 		case c.ClickedIn(r):
@@ -798,7 +798,7 @@ func (a *App) wardNameField(id string, r sdl.Rect, text *string, exceptID, okLab
 	}
 	okHit := a.wardButton(sdl.Rect{X: r.X, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, okLabel, look)
 	cancelHit := a.wardButton(sdl.Rect{X: r.X + half + wardRowGap*2, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, "Cancel", wbGhost)
-	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit || (c.Esc() && c.focusID == id)
+	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit || (c.Esc() && c.Focused() == id)
 }
 
 // drawWardrobeRename replaces a row with its name field while renaming.
@@ -982,7 +982,7 @@ func (a *App) drawWardrobeContent(r sdl.Rect) {
 	a.drawWardrobeItems(listR)
 	a.drawWardrobeBar(sdl.Rect{X: r.X, Y: r.Y + r.H - wardBarH, W: r.W, H: wardBarH})
 	// Enter on a selection with no field focused does what a double-click does.
-	if ward.sel != "" && c.focusID == "" && c.Key() == sdl.K_RETURN && !ward.addOpen {
+	if ward.sel != "" && c.Focused() == "" && c.Key() == sdl.K_RETURN && !ward.addOpen {
 		if it, ok := a.wardrobeSelected(); ok {
 			a.wardrobeUse(it)
 		}
@@ -1036,7 +1036,7 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	}
 	box := sdl.Rect{X: x, Y: y, W: searchW, H: wardBtnH}
 	edge := wcLine
-	if c.focusID == "wardsearch" {
+	if c.Focused() == "wardsearch" {
 		edge = a.ward.accent
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
@@ -1726,7 +1726,7 @@ func (a *App) drawWardrobeNickname(it wardrobe.Item, r sdl.Rect) {
 	case it.HasNickname && a.wardButton(clearR, "Clear", wbGhost):
 		ward.store.SetNickname(it.Char, "")
 		ward.nickOpen = false
-	case a.wardButton(cancelR, "Cancel", wbNormal) || (c.Esc() && c.focusID == "wardnick"):
+	case a.wardButton(cancelR, "Cancel", wbNormal) || (c.Esc() && c.Focused() == "wardnick"):
 		ward.nickOpen = false
 	}
 }

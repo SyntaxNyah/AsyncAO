@@ -217,7 +217,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	}
 	// Opening the picker asks for a fresh catalog, on the rising edge only so a list held open does not rescan.
 	// The edge flag is updated outside the non-empty arm so a dropdown that stops drawing cannot leave it set.
-	themeDDOpen := c.ddOpen == themeDropdownID
+	themeDDOpen := c.OpenDropdown() == themeDropdownID
 	if themeDDOpen && !settings.themeDDWasOpen {
 		a.requestThemeCatalog(themeScanOnOpen)
 	}
@@ -544,7 +544,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 		sw := sdl.Rect{X: pad + 130, Y: y, W: 28, H: fieldH}
 		c.Fill(sw, sdl.Color{R: uint8(cur >> 16 & 0xFF), G: uint8(cur >> 8 & 0xFF), B: uint8(cur & 0xFF), A: 255})
 		c.Border(sw, ColPanelHi)
-		if c.focusID != "spritetinthex" {
+		if c.Focused() != "spritetinthex" {
 			a.spriteTintHex = fmt.Sprintf("%06x", cur) // reflect the pref when not typing
 		}
 		if next, _ := c.TextField("spritetinthex", sdl.Rect{X: pad + 166, Y: y, W: 100, H: fieldH}, a.spriteTintHex, "RRGGBB"); next != a.spriteTintHex {

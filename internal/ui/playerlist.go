@@ -247,7 +247,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	scr.playerScroll = c.VScrollbar("playerlist", track, scr.playerScroll, contentH, r.H)
 	// Disarm on a thumb drag, not a value change: VScrollbar also clamps with no drag when the roster shrinks,
 	// which would wrongly end the follow on the very reorder frame it must track.
-	if c.dragID == "playerlist" {
+	if c.Dragging() == "playerlist" {
 		a.activeScreen().areaJumpFollow = "" // the user is dragging the scrollbar — user scroll wins over the follow
 	}
 	// Placed after the wheel and scrollbar disarms so a user scroll wins, after VScrollbar so the nudge sets the final

@@ -783,7 +783,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			swR := sdl.Rect{X: hx + 10, Y: y + 2, W: 14, H: 14}
 			c.Fill(swR, eff)
 			c.Border(swR, ColBackground)
-			if c.focusID != id {
+			if c.Focused() != id {
 				*buf = fmt.Sprintf("%02x%02x%02x", eff.R, eff.G, eff.B)
 			}
 			if next, _ := c.TextField(id, sdl.Rect{X: hx + 30, Y: y, W: hexW, H: fieldH}, *buf, "RRGGBB"); next != *buf {
@@ -814,7 +814,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	// Height stays content-driven. The hit strip is in the right margin, clear of every control.
 	grip := sdl.Rect{X: r.X + r.W - styleGripW, Y: r.Y + extrasTitleH, W: styleGripW, H: r.H - extrasTitleH}
 	if c.hovering(grip) {
-		c.cursor = sdl.CursorResizeWidth
+		c.SetCursor(sdl.CursorResizeWidth)
 	}
 	a.handleStyleResize(grip, r, pressed)
 	for i := int32(0); i < 3; i++ { // three nubs down the right-edge centre so it reads as draggable

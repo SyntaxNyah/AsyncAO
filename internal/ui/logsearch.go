@@ -46,7 +46,7 @@ func searchMatches(text, query string) []matchSpan {
 // focusLogSearch puts the caret into the log find field; the focus stays armed if the panel is off screen.
 func (a *App) focusLogSearch() {
 	if a.ctx != nil {
-		a.ctx.focusID = "logsearch"
+		a.ctx.Focus("logsearch")
 	}
 }
 

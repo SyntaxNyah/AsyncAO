@@ -206,7 +206,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			a.makerScrub = false
 			c.TakeClick() // a finished scrub isn't a click
 		} else {
-			c.dragID = makerScrubDragID // own the pointer while sweeping
+			c.ClaimDrag(makerScrubDragID) // own the pointer while sweeping
 			seg := a.makerTLSegAt(mx, x)
 			if seg < 0 { // past the ends → clamp
 				if mx <= x {
@@ -282,8 +282,8 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			a.makerDragMoved = true
 		}
 		if a.makerDragMoved {
-			c.dragID = makerSegDragID // claim the drag so editor sliders/scrollbars can't grab as it drifts up
-			switch {                  // edge auto-scroll
+			c.ClaimDrag(makerSegDragID) // claim the drag so editor sliders/scrollbars can't grab as it drifts up
+			switch {                    // edge auto-scroll
 			case mx < x+makerTLEdgePx:
 				a.makerTLScroll -= makerTLWheelPx
 			case mx > x+w-makerTLEdgePx:

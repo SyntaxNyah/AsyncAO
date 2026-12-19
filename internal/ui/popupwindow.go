@@ -382,17 +382,16 @@ func (a *App) paintPopup(i int) {
 		p.frame = a.previewFrameRect
 	}
 	if c.Esc() && a.popupShown(i) {
-		if c.ddOpen != "" {
-			c.ddOpen = ""
+		if c.OpenDropdown() != "" {
+			c.CloseDropdown()
 		} else {
 			a.closePopup(i)
 		}
 	}
 	c.FinishFrame()
 	c.drawTooltip(p.frame.X+p.frame.W, p.frame.Y+p.frame.H)
-	if !k.takesKeys && c.focusNext != "" { // a pick puts the caret into the chat field, which the main window has
-		main.FocusField(c.focusNext)
-		c.focusNext = ""
+	if !k.takesKeys { // a pick puts the caret into the chat field, which the main window has
+		c.PassFocusRequest(main)
 	}
 }
 

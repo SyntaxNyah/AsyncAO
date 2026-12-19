@@ -321,7 +321,7 @@ func (a *App) drawMacroSettings(y int32, w int32) int32 {
 	keyLabel := bindChipLabel(settings.macroKey, a.macroBind >= 0, "press...", "set key")
 	if c.Button(sdl.Rect{X: pad + 136, Y: y, W: 86, H: btnH}, keyLabel) {
 		a.macroBind = 0 // arm capture (Esc cancels)
-		a.ctx.focusID = ""
+		a.ctx.Blur()
 	}
 	settings.macroLines, _ = c.TextField("macrolines", sdl.Rect{X: pad + 228, Y: y, W: a.formW - 358, H: fieldH},
 		settings.macroLines, `/cm `+macroLineSeparator+` /area 2 `+macroLineSeparator+` /tsundere 1   (each `+macroLineSeparator+` step sends as its own ENTER)`)

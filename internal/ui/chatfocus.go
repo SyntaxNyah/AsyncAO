@@ -24,7 +24,7 @@ package ui
 // yet.
 func (a *App) claimTypingForIC() {
 	c := a.ctx
-	if c.focusID != "" || c.Typed() == "" || a.screen != ScreenCourtroom {
+	if c.Focused() != "" || c.Typed() == "" || a.screen != ScreenCourtroom {
 		return
 	}
 	if c.Ctrl() || c.Alt() || c.Modal() {
@@ -36,8 +36,7 @@ func (a *App) claimTypingForIC() {
 	if !c.fieldDrewLastFrame(icFieldID) {
 		return
 	}
-	c.focusID = icFieldID
-	c.caretOn, c.caretAcc = true, 0 // land visible, exactly as the Tab cycle does
+	c.Focus(icFieldID)
 }
 
 // bounceFocusToIC is half (b): queued via FocusField so it survives the same frame's click-away unfocus in any draw

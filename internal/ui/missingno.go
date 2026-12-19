@@ -169,7 +169,7 @@ func (a *App) drawMissingSpriteSettings(y int32) int32 {
 	if path != snap.ErrorSpriteFile {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ErrorSpriteFile = path })
 	}
-	focused := c.focusID == errorSpriteFieldID
+	focused := c.Focused() == errorSpriteFieldID
 	if enter || (settings.errorSpriteFocused && !focused) {
 		a.reloadErrorSprite()
 	}

@@ -94,7 +94,7 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	if c.Button(sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
 		if p := strings.TrimSpace(settings.icPhrase); p != "" {
 			a.icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
-			a.ctx.focusID = ""
+			a.ctx.Blur()
 			settings.icPhrase = ""
 			settings.statusLine = "Press a key to bind that IC phrase (Esc cancels)."
 		}

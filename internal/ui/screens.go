@@ -314,7 +314,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	hot := c.hovering(handle)
 	grip := ColPanelHi
 	if hot {
-		c.cursor = sdl.CursorResizeWidth
+		c.SetCursor(sdl.CursorResizeWidth)
 	}
 	if hot || a.activeScreen().dragVpDivider {
 		grip = ColAccent

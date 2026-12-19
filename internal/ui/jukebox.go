@@ -570,7 +570,7 @@ func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	if c.hovering(r) {
 		if c.Clicked() {
 			a.jukeBindFor = target
-			c.focusID = "" // the capture owns the next keypress
+			c.Blur() // the capture owns the next keypress
 		} else if c.RightClicked() && bound != "" {
 			a.applyJukeKey(target, "")
 		}

@@ -670,10 +670,10 @@ func (a *App) menuBarFrame(w, h int32) {
 	if a.menuBar.inert {
 		a.closeMenuBar() // never hold modalOn under a modal that owns the frame
 	}
-	// Publishing follows the pixels, input follows ownership. c.ptrFenced means a later overlay owns the pointer, and a
+	// Publishing follows the pixels, input follows ownership. A fenced pointer means a later overlay owns the pointer, and a
 	// rect left in the registry would blank its widgets, so publish nothing. Otherwise the strip is painted over the
 	// band, so screens must not hit-test under it.
-	a.menuBar.live = !c.ptrFenced
+	a.menuBar.live = !c.PointerFenced()
 	if a.menuBar.live {
 		c.fenceOverlay(a.menuBar.strip)
 	}

@@ -119,9 +119,9 @@ func (a *App) fontFamilyField(id string, r sdl.Rect, value, placeholder string) 
 	pickedLast := wasOpen && c.ClickedIn(fp.listR)
 	next, _ := c.TextField(id, r, value, placeholder)
 	if pickedLast {
-		c.focusID = id // the click on the list unfocused the field; keep the list for this frame's hit test
+		c.Focus(id) // the click on the list unfocused the field; keep the list for this frame's hit test
 	}
-	if c.focusID != id {
+	if c.Focused() != id {
 		if wasOpen {
 			fp.open = ""
 		}
@@ -152,7 +152,7 @@ func (a *App) fontFamilyField(id string, r sdl.Rect, value, placeholder string) 
 		c.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, ColText)
 		if pickedLast && c.ClickedIn(row) {
 			next = name
-			c.focusID = ""
+			c.Blur()
 			fp.open = ""
 		}
 	}

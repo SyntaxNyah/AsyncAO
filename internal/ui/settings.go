@@ -582,7 +582,7 @@ func (a *App) drawSettingsTabBody(tab int, y, w, h int32) int32 {
 	return y
 }
 
-// buildSettingsIndex draws every tab once, input blocked and clipped away, to collect rows through Ctx.onRow.
+// buildSettingsIndex draws every tab once, input blocked and clipped away, to collect rows through the row collector.
 func (a *App) buildSettingsIndex(w, contentTop int32) {
 	c := a.ctx
 	settings.index = settings.index[:0]
@@ -591,13 +591,13 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 	c.SetModal(true)
 	clipPrev, clipHad := c.pushClip(sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}) // off-screen: nothing lands
 	curTab := 0
-	c.onRow = func(label string, y int32) {
+	c.SetRowCollector(func(label string, y int32) {
 		label = strings.TrimSpace(label)
 		if label == "" || len(settings.index) >= settingsIndexCap {
 			return
 		}
 		settings.index = append(settings.index, settingsIndexRow{label: label, tab: curTab, y: y - contentTop})
-	}
+	})
 	for t := 0; t < numSettingsTabs; t++ {
 		if t == tabReset {
 			continue // the Reset tab is all danger buttons — don't index it
@@ -605,7 +605,7 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 		curTab = t
 		a.drawSettingsTabBody(t, contentTop, w, contentTop) // h only matters for the Theme grid's own scroll — harmless here
 	}
-	c.onRow = nil
+	c.SetRowCollector(nil)
 	c.popClip(clipPrev, clipHad)
 	c.RestoreModal(modal)
 	c.ResumeInput(in)
@@ -705,9 +705,7 @@ const (
 // The w param is unused; the region comes from a.formX and a.formW.
 func (a *App) settingsSection(y, w int32, title string) int32 {
 	c := a.ctx
-	if c.onRow != nil {
-		c.onRow("§ "+title, y+settCardTopPad+2) // gather-search: sections are jumpable headers
-	}
+	c.CollectRow("§ "+title, y+settCardTopPad+2) // gather-search: sections are jumpable headers
 	// Search jump: the first section titled with the query scrolls to the top, one-shot, clamped next frame.
 	if settings.scrollToSection != "" && strings.Contains(strings.ToLower(title), settings.scrollToSection) {
 		settings.tabScroll[settings.tab] += y - (pad + settContentTop)
@@ -756,7 +754,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 	fieldID := id + "-num"
 	fr := sdl.Rect{X: track.X + track.W + 8, Y: y, W: 52, H: btnH}
 	// The getter maps 0 to the default, so cur is FPSUnlimited, FPSOff or a rate; "off" shows as 0, unlimited as blank.
-	if c.focusID != fieldID {
+	if c.Focused() != fieldID {
 		switch cur {
 		case config.FPSUnlimited:
 			*buf = ""
@@ -777,7 +775,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 			}
 			cur = get()
 		}
-		c.focusID = "" // commit releases the field so it reseeds from the pref
+		c.Blur() // commit releases the field so it reseeds from the pref
 	}
 	// No limit on or off; off returns to the default.
 	ub := sdl.Rect{X: fr.X + fr.W + 6, Y: y, W: 28, H: btnH}
@@ -856,7 +854,7 @@ func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, g
 
 	fieldID := id + "-num"
 	fr := sdl.Rect{X: plus.X + plus.W + 6, Y: y, W: 46, H: btnH}
-	if c.focusID != fieldID {
+	if c.Focused() != fieldID {
 		*buf = strconv.Itoa(cur)
 	}
 	var entered bool
@@ -871,7 +869,7 @@ func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, g
 			set(n)
 			cur = get()
 		}
-		c.focusID = "" // commit releases the field so it reseeds from the pref
+		c.Blur() // commit releases the field so it reseeds from the pref
 	}
 
 	var lbl string
@@ -956,7 +954,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			kr := sdl.Rect{X: pad + 90, Y: y, W: 96, H: 18}
 			if c.Button(kr, keyLbl) {
 				a.shownameBindFor = name
-				c.focusID = "" // the capture owns the next keypress
+				c.Blur() // the capture owns the next keypress
 			}
 			if bound != "" && c.RightClicked() && c.hovering(kr) {
 				a.d.Prefs.SetShownameKeyBind(bound, "")
@@ -1742,7 +1740,5 @@ func TextureScaleMode(smooth bool) sdl.ScaleMode {
 
 // noteSearchRow registers a button with the settings search; Checkbox does this itself.
 func (a *App) noteSearchRow(label string, y int32) {
-	if a.ctx.onRow != nil {
-		a.ctx.onRow(label, y)
-	}
+	a.ctx.CollectRow(label, y)
 }

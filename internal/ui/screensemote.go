@@ -739,7 +739,7 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 	c := a.ctx
 	c.Label(x, y+4, label, ColText)
 	fx := x + offsetLabelW
-	if c.focusID != id || *isLocked {
+	if c.Focused() != id || *isLocked {
 		*buf = strconv.Itoa(val) // not editing, or locked: mirror the canonical value
 	}
 	next, _ := c.TextField(id, sdl.Rect{X: fx, Y: y, W: offsetFieldW, H: fieldH}, *buf, "0")
@@ -774,7 +774,7 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 		*isLocked = !*isLocked
 	}
 	// While focused the field shows the edit buffer, so a mouse edit must refresh it; typing keeps its partial input.
-	if val != typed && c.focusID == id {
+	if val != typed && c.Focused() == id {
 		*buf = strconv.Itoa(val) // textField clamps the caret to the new length
 	}
 	return val
@@ -824,7 +824,7 @@ func clampOffset(v int) int {
 
 // refreshPairOffsetBufs re-syncs a focused offset field's buffer after the value changed by stage drag or arrow nudge.
 func (a *App) refreshPairOffsetBufs() {
-	switch a.ctx.focusID {
+	switch a.ctx.Focused() {
 	case "pairoffx":
 		a.activeScreen().pairOffXText = strconv.Itoa(a.draftRef().PairOffX)
 	case "pairoffy":
@@ -1136,7 +1136,7 @@ func (s *sessionState) noteOwnICEcho() {
 // recallIC walks the IC sent history on Up/Down when the IC field is focused.
 func (a *App) recallIC() {
 	c := a.ctx
-	if c.focusID != "ic" || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
+	if c.Focused() != "ic" || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
 		return
 	}
 	if a.draftRef().RecallIC(c.Key() == sdl.K_UP) {
@@ -1147,7 +1147,7 @@ func (a *App) recallIC() {
 // recallOOC walks the OOC sent history on Up/Down when any OOC field is focused.
 func (a *App) recallOOC() {
 	c := a.ctx
-	if !isOOCField(c.focusID) || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
+	if !isOOCField(c.Focused()) || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
 		return
 	}
 	d := a.draftRef()
@@ -1462,7 +1462,7 @@ func (a *App) captureICColorSel() {
 		a.activeScreen().icColorSel = icColorSel{lo: lo, hi: hi, active: true} // focused + non-empty: track live
 		return
 	}
-	if c.focusID == icFieldID || c.ddOpen != icColorDDID {
+	if c.Focused() == icFieldID || c.OpenDropdown() != icColorDDID {
 		// Any other unfocus (a click on another widget) makes the snapshot stale; never wrap old rune indices.
 		a.activeScreen().icColorSel.active = false
 		return

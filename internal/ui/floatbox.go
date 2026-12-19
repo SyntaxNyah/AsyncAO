@@ -203,12 +203,12 @@ func (a *App) closeTopOverlay() bool {
 	// would leave the screen with the pane still open.
 	case a.menuBarOpen():
 		a.closeMenuBar()
-	case c.ddOpen != "":
-		c.ddOpen = "" // an open dropdown first
+	case c.OpenDropdown() != "":
+		c.CloseDropdown() // an open dropdown first
 	case a.paletteOpen: // #39: the palette sits above everything it launches
 		a.paletteOpen = false
-		if c.focusID == paletteInputID {
-			c.focusID = ""
+		if c.Focused() == paletteInputID {
+			c.Blur()
 		}
 	// The .demo browser is a blocking modal behind the modal; else Esc leaves Settings.
 	case demoBrowser.open:
@@ -379,7 +379,7 @@ func (a *App) boxFencesPointer(w, h int32) bool {
 	}
 	// An open dropdown's list paints above the panels and resolves clicks with raw pointIn, so with the cursor over it
 	// the courtroom pass must not run pointer-blind, or the list's rows go dead.
-	if a.ctx.ddOpen != "" && a.ctx.MouseIn(a.ctx.ddOpenList) {
+	if a.ctx.OverOpenDropdown() {
 		return false
 	}
 	// The sprite preview fences during its gesture, because blanking mouseDown ends a log drag-selection underneath;
@@ -845,7 +845,7 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 func (a *App) drawResizeGrip(grip sdl.Rect) {
 	c := a.ctx
 	if c.hovering(grip) {
-		c.cursor = sdl.CursorResizeCorner
+		c.SetCursor(sdl.CursorResizeCorner)
 	}
 	c.Fill(grip, ColPanelHi)
 	for i := int32(0); i < 3; i++ { // dots along the bottom-right diagonal

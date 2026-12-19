@@ -493,7 +493,7 @@ func snapFullCanvas(r, canvas sdl.Rect) sdl.Rect {
 
 // bakePanes reparents every pane host: the host's entry in lay.r is rewritten to a box inside the pane, and the
 // widget's own draw site, unchanged and called once, paints there. It can't call the draw site twice with two rects:
-// the kit has one drag owner (c.dragID) and a single wheel consumer (c.WheelIn), and hovering() would register twice.
+// the kit has one drag owner (c.Dragging()) and a single wheel consumer (c.WheelIn), and hovering() would register twice.
 //
 // Exactly once per host per rebuild: host sets are disjoint (the reader drops a duplicate claim), so no key is
 // rewritten twice; a second reparent would compose the pane offset onto an already-reparented rect and walk the widget

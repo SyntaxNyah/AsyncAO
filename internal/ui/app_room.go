@@ -151,8 +151,8 @@ func (a *App) clearSplit() {
 	}
 	a.syncTabSet().Unpin()
 	a.splitTab, a.splitRoom = nil, nil
-	if a.ctx != nil && a.ctx.focusID == "ic-split" {
-		a.ctx.focusID = "" // the client's field is gone — don't leave focus dangling on it
+	if a.ctx != nil && a.ctx.Focused() == "ic-split" {
+		a.ctx.Blur() // the client's field is gone — don't leave focus dangling on it
 	}
 	if a.clientTex != nil {
 		_ = a.clientTex.Destroy()
@@ -507,14 +507,14 @@ func (a *App) sendICSplit() {
 	if a.splitTab == nil {
 		return
 	}
-	savedFocus := a.ctx.focusID
+	savedFocus := a.ctx.Focused()
 	savedPass := a.passState
 	a.passState = a.splitTab.state // cleared input, lastSent* markers and the rate-limit stamp land on the pinned tab
 	a.sendIC()
 	a.passState = savedPass
 	// sendIC's random-emote path refocuses "ic"; keep the caret in the pinned pane.
 	if savedFocus == "ic-split" {
-		a.ctx.focusNext = "ic-split"
+		a.ctx.FocusField("ic-split")
 	}
 }
 
