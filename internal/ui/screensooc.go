@@ -34,16 +34,19 @@ const logFastZoomMultiple = 5
 // Returns true if it consumed the wheel, so the caller skips scrolling.
 func (a *App) zoomWheel(rect sdl.Rect, pct *int, min, max int) bool {
 	c := a.ctx
-	if c.WheelTaken() || c.Wheel() == 0 || !c.Hovering(rect) || (!c.Ctrl() && !c.MiddleHeld()) {
+	if !c.Ctrl() && !c.MiddleHeld() {
+		return false
+	}
+	ticks := c.WheelIn(rect)
+	if ticks == 0 {
 		return false
 	}
 	step := config.ScaleStepPercent
 	if c.MiddleHeld() {
 		step *= logFastZoomMultiple
 	}
-	*pct = value.Clamp(*pct+int(c.Wheel())*step, min, max)
+	*pct = value.Clamp(*pct+int(ticks)*step, min, max)
 	a.saveLayout()
-	c.TakeWheel()
 	return true
 }
 

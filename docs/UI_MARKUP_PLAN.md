@@ -60,8 +60,9 @@ differ, this file wins.
 - [ ] Later: UI creator (not planned here)
 
 **Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
-review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`) and U3
-(press and release with capture, act-on-press). Next is U4. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`), U3
+(press and release with capture, act-on-press) and U4 part 1 (every wheel read through `WheelIn`).
+Next is U4 part 2 (#60/#100, #103; see U4's notes). The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1393,6 +1394,17 @@ Work: the wheel goes to the topmost hovered scrollable or adjustable
 widget and is consumed there; it never falls through.
 
 Tests: `TestWheelGoesToTopmostScrollable`; `TestWheelDoesNotFallThroughModal`.
+
+Notes from building (2026-12-19), part 1. The wheel follows the press model from U3: the first
+widget asked that is hovered gets it, and overlays block what lies beneath. `WheelIn(r)` was
+already that; about 30 call sites read `Wheel()` and claimed it with `TakeWheel()`/`ClearWheel()`,
+some without checking whether an earlier widget had used it, so one tick could move two
+things. Every call site now uses `WheelIn`; the kit's dropdown list and `Slider` share its
+`takeWheel(hit)`; `Wheel`, `TakeWheel`, `WheelTaken` and `ClearWheel` are deleted. The update
+modal reads its wheel inside `SuspendModal` instead of with a raw hit test. Part 2, the
+behaviour changes, is still open: wheel over a closed dropdown changes the pick (#60, #100;
+a pick that sends a packet, such as pos, must not send one per tick), and the emote list
+scrolls by emote, turning the page only at its edge (#103).
 
 The input-model issue list (#86, #113, #87, #34, #32, #103, #60/#100, #105) is
 RESTRUCTURING_PLAN's; before U3, read each issue, note in this file which sub-step fixes it,

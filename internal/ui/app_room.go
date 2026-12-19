@@ -371,10 +371,10 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 		a.clientZoom = clientZoomMin
 	}
 	hover := c.MouseIn(view)
-	if hover && c.Wheel() != 0 { // zoom around the cursor
+	if ticks := c.WheelIn(view); ticks != 0 { // zoom around the cursor
 		old := a.clientZoom
 		nz := old * clientZoomStep
-		if c.Wheel() < 0 {
+		if ticks < 0 {
 			nz = old / clientZoomStep
 		}
 		nz = value.Clamp(nz, clientZoomMin, clientZoomMax)
@@ -391,7 +391,6 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 			a.clientPanY = (texY - fy*sh + sh/2) / th
 			a.clampClientPan()
 		}
-		c.ClearWheel() // consumed
 	}
 	if a.clientZoom > clientZoomMin { // drag to pan (only meaningful when zoomed)
 		if *pressed && hover {

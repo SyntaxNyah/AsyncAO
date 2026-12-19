@@ -710,9 +710,10 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	g := extrasGridLayout(r, volY, shown)
 
 	// The wheel is consumed so a sibling surface does not read it too; the fence is footprint-scoped.
-	if c.Wheel() != 0 && g.maxScroll > 0 && c.Hovering(g.view) {
-		a.extrasScroll = value.Clamp(a.extrasScroll-c.Wheel()*extrasScrollStep, 0, g.maxScroll)
-		c.ClearWheel()
+	if g.maxScroll > 0 {
+		if ticks := c.WheelIn(g.view); ticks != 0 {
+			a.extrasScroll = value.Clamp(a.extrasScroll-ticks*extrasScrollStep, 0, g.maxScroll)
+		}
 	}
 	a.extrasScroll = value.Clamp(a.extrasScroll, 0, g.maxScroll) // a tear-off can shrink the content under us
 	if g.barW > 0 {

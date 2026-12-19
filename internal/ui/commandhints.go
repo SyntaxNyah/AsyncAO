@@ -103,9 +103,8 @@ func (a *App) handleCommandHints() {
 	}
 	if c.Hovering(h.panel) {
 		a.logSelPressed = false // a press here must not start a selection in the log underneath
-		if c.Wheel() != 0 {
-			h.scrollTo(h.top - int(c.Wheel())*commandHintWheelRows)
-			c.ClearWheel()
+		if ticks := c.WheelIn(h.panel); ticks != 0 {
+			h.scrollTo(h.top - int(ticks)*commandHintWheelRows)
 		}
 	}
 

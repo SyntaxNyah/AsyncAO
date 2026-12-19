@@ -433,10 +433,12 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	if got := a.charGridScroll(uikit.ID("charscroll"), g, 0, 1000); got != 0 {
 		t.Errorf("the grid scrolled to %d on a wheel notch aimed at the name column", got)
 	}
-	if ctx.WheelTaken() {
+	if ctx.WheelIn(col) == 0 {
 		t.Error("the grid consumed a wheel notch over the name column")
 	}
-	// Pointer over the GRID: it does take the wheel.
+	// Pointer over the GRID, next frame: it does take the wheel.
+	ctx.BeginFrame(frameHarnessDt)
+	ctx.BeginDraw()
 	pointAt(ctx, g.view.X+g.view.W/2, g.view.Y+g.view.H/2)
 	wheelBy(ctx, -1)
 	if got := a.charGridScroll(uikit.ID("charscroll"), g, 0, 1000); got == 0 {

@@ -489,9 +489,8 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 		return
 	}
 	// Claim the wheel so the list or grid under the box doesn't also scroll.
-	if c.Wheel() != 0 && c.Hovering(box) {
-		p.previewZoom = int(value.Clamp(int32(p.previewZoom)+c.Wheel(), 1, previewZoomMax))
-		c.ClearWheel()
+	if ticks := c.WheelIn(box); ticks != 0 {
+		p.previewZoom = int(value.Clamp(int32(p.previewZoom)+ticks, 1, previewZoomMax))
 	}
 	// Corner-grip resize: drag vertically to change the height; width follows the art's aspect on the next draw.
 	grip := previewGripRect(box)

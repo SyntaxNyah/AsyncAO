@@ -530,17 +530,20 @@ func (c *Ctx) takeFieldTail(id WidgetID) int32 {
 	return w
 }
 
-// WheelIn returns this frame's wheel ticks when the cursor is inside r and no earlier widget consumed them, else 0. A
-// hit marks the wheel taken, which also blocks every later WheelIn, so stacked surfaces never both scroll. Pre-screen
-// overlay handlers run first and win; later draws that should win blind the passes beneath via the pointer block
-// (BlockPointer / modalOn).
-func (c *Ctx) WheelIn(r sdl.Rect) int32 {
-	if c.wheelTaken || c.wheelY == 0 || !c.Hovering(r) {
+// takeWheel returns this frame's ticks and marks them used when hit and no widget used them yet, else 0.
+func (c *Ctx) takeWheel(hit bool) int32 {
+	if c.wheelTaken || c.wheelY == 0 || !hit {
 		return 0
 	}
 	c.wheelTaken = true
 	return c.wheelY
 }
+
+// WheelIn returns this frame's wheel ticks when the cursor is inside r and no earlier widget consumed them, else 0. A
+// hit marks the wheel taken, which also blocks every later WheelIn, so stacked surfaces never both scroll. Pre-screen
+// overlay handlers run first and win; later draws that should win blind the passes beneath via the pointer block
+// (BlockPointer / modalOn).
+func (c *Ctx) WheelIn(r sdl.Rect) int32 { return c.takeWheel(c.Hovering(r)) }
 
 // FieldDrewLastFrame reports whether a TextField with this id was painted on the last frame that drew. It reads
 // drawnFieldSeq, not fieldSeq: fieldSeq is the list this pass is building and is already emptied by BeginDraw when
@@ -1410,9 +1413,8 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 
 	// Wheel scrolls long lists (raw hit test, since Hovering() is blocked while open).
 	contentH := int32(len(options)) * rowH
-	if c.wheelY != 0 && PointIn(c.mouseX, c.mouseY, list) {
-		c.wheelTaken = true
-		c.ddScroll -= c.wheelY * rowH
+	if ticks := c.takeWheel(PointIn(c.mouseX, c.mouseY, list)); ticks != 0 {
+		c.ddScroll -= ticks * rowH
 	}
 	if max := contentH - list.H; c.ddScroll > max {
 		c.ddScroll = max
@@ -1773,13 +1775,12 @@ func (c *Ctx) Slider(id WidgetID, track sdl.Rect, value, maxVal int32) int32 {
 	value = c.dragThumb(id, grab, value, maxVal, thumbDrag{mouse: c.mouseX, press: c.downX, track: track.X, thumb: sliderThumbW, span: span})
 	// Wheel over the track nudges the value by 1/sliderWheelDivisor of the range, at least 1. Claiming the wheel keeps
 	// the page beneath from scrolling.
-	if !c.wheelTaken && c.wheelY != 0 && c.Hovering(grab) {
-		c.wheelTaken = true
+	if ticks := c.takeWheel(c.Hovering(grab)); ticks != 0 {
 		step := maxVal / sliderWheelDivisor
 		if step < 1 {
 			step = 1
 		}
-		value += c.wheelY * step
+		value += ticks * step
 		value = hvalue.Clamp(value, 0, maxVal)
 	}
 	c.Fill(track, ColPanel)

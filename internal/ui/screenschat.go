@@ -580,10 +580,12 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		}
 		a.recallOOC() // Up/Down recall recently-sent OOC lines when the bar is focused
 		a.noteOOCField(oocFieldID, field)
-		if c.Ctrl() && c.Wheel() != 0 && c.Hovering(field) {
-			a.oocPct = value.Clamp(a.oocPct+int(c.Wheel())*config.ScaleStepPercent,
-				config.MinLogScalePercent, config.MaxLogScalePercent)
-			a.saveLayout()
+		if c.Ctrl() {
+			if ticks := c.WheelIn(field); ticks != 0 {
+				a.oocPct = value.Clamp(a.oocPct+int(ticks)*config.ScaleStepPercent,
+					config.MinLogScalePercent, config.MaxLogScalePercent)
+				a.saveLayout()
+			}
 		}
 	}
 	if a.warnActive() {

@@ -322,8 +322,10 @@ func (a *App) drawServerHelp(w, h int32) {
 	}
 
 	contentH := draw(true)
-	if !c.Ctrl() && c.Hovering(view) {
-		a.helpScroll -= c.Wheel() * uikit.ScrollStepPx
+	if !c.Ctrl() {
+		if ticks := c.WheelIn(view); ticks != 0 {
+			a.helpScroll -= ticks * uikit.ScrollStepPx
+		}
 	}
 	track := sdl.Rect{X: w - uikit.ScrollBarW - 4, Y: view.Y, W: uikit.ScrollBarW, H: view.H}
 	a.helpScroll = c.VScrollbar(uikit.ID("helpscroll"), track, a.helpScroll, contentH, view.H)

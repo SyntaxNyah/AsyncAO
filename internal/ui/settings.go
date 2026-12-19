@@ -531,9 +531,9 @@ func (a *App) drawSettings(w, h int32) {
 	c.PopRowLabelLimit(cardLabelLimit)
 
 	contentH := (y + *scroll) - contentTop + pad
-	// Not under the modal: this wheel consume is unconditional, so the page must not scroll behind the .demo browser.
-	if !c.Ctrl() && !c.WheelTaken() && !c.Modal() {
-		*scroll -= c.Wheel() * uikit.ScrollStepPx
+	// Not under the modal: the page must not scroll behind the .demo browser.
+	if !c.Ctrl() && !c.Modal() {
+		*scroll -= c.WheelIn(sdl.Rect{X: 0, Y: contentTop, W: w, H: viewH}) * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: w - uikit.ScrollBarW - 2, Y: contentTop, W: uikit.ScrollBarW, H: viewH}
 	*scroll = c.VScrollbar(uikit.ID("settscroll"), track, *scroll, contentH, viewH)
@@ -1169,9 +1169,8 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	phTrack := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
 	nph := config.MinPreviewHeightPx + int(c.Slider(uikit.ID("previewheight"), phTrack,
 		int32(ph-config.MinPreviewHeightPx), int32(config.MaxPreviewHeightPx-config.MinPreviewHeightPx)))
-	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.Wheel() != 0 {
-		c.TakeWheel() // a hovered control owns the wheel — no page scroll
-		nph += int(c.Wheel()) * 16
+	if ticks := c.WheelIn(sdl.Rect{X: pad, Y: y, W: 300, H: 26}); ticks != 0 {
+		nph += int(ticks) * 16
 	}
 	nph = value.Clamp(nph, config.MinPreviewHeightPx, config.MaxPreviewHeightPx)
 	c.Label(pad+298, y+4, strconv.Itoa(nph)+" px", uikit.ColTextDim)

@@ -47,8 +47,8 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 	lineH := int32(28)
 	listTop := y
 	listH := bottom - listTop
-	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeFavScroll -= c.Wheel() * uikit.ScrollStepPx
+	if ticks := c.WheelIn(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}); ticks != 0 {
+		a.jukeFavScroll -= ticks * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.jukeFavScroll = c.VScrollbar(uikit.ID("jukefavscroll"), track, a.jukeFavScroll, int32(len(a.jukeFavs))*lineH, listH)

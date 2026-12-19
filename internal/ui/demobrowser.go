@@ -473,9 +473,8 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 		rowW -= trackW + 4
 	}
 
-	if c.Hovering(listRect) && c.Wheel() != 0 {
-		c.TakeWheel()
-		s.scroll -= c.Wheel() * browseRowH
+	if ticks := c.WheelIn(listRect); ticks != 0 {
+		s.scroll -= ticks * browseRowH
 	}
 	maxScroll := contentH - listH
 	if maxScroll < 0 {

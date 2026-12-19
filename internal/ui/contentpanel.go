@@ -558,9 +558,8 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 	}
 
 	// Wheel scrolls only while hovered.
-	if c.Hovering(listRect) && c.Wheel() != 0 {
-		c.TakeWheel()
-		s.scroll -= c.Wheel() * cpRowH
+	if ticks := c.WheelIn(listRect); ticks != 0 {
+		s.scroll -= ticks * cpRowH
 	}
 	maxScroll := contentH - listH
 	if maxScroll < 0 {

@@ -12,13 +12,13 @@ import (
 func TestBlockPointer(t *testing.T) {
 	c := &Ctx{mouseX: 100, mouseY: 50, clicked: true, rightClicked: true, mouseDown: true, wheelY: 3}
 	c.BlockPointer()
-	if c.mouseX != -1 || c.mouseY != -1 || c.clicked || c.RightClicked() || c.MouseDown() || c.Wheel() != 0 {
-		t.Fatalf("BlockPointer must blank the pointer, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.Wheel())
+	if c.mouseX != -1 || c.mouseY != -1 || c.clicked || c.RightClicked() || c.MouseDown() || c.wheelY != 0 {
+		t.Fatalf("BlockPointer must blank the pointer, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
 	}
 	c.BlockPointer() // idempotent: must not overwrite the saved real state with the blank
 	c.UnblockPointer()
-	if c.mouseX != 100 || c.mouseY != 50 || !c.clicked || !c.RightClicked() || !c.MouseDown() || c.Wheel() != 3 {
-		t.Fatalf("UnblockPointer must restore the original, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.Wheel())
+	if c.mouseX != 100 || c.mouseY != 50 || !c.clicked || !c.RightClicked() || !c.MouseDown() || c.wheelY != 3 {
+		t.Fatalf("UnblockPointer must restore the original, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
 	}
 	c.UnblockPointer() // no-op when not blocked
 	if c.mouseX != 100 {
@@ -40,7 +40,7 @@ func TestWheelInSingleConsumer(t *testing.T) {
 	if got := c.WheelIn(under); got != 0 {
 		t.Fatalf("second overlapping WheelIn = %d, want 0 (wheel already consumed)", got)
 	}
-	if !c.WheelTaken() {
+	if !c.wheelTaken {
 		t.Error("a consumed wheel must be marked taken for the page-level handlers")
 	}
 

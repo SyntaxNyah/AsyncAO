@@ -285,8 +285,8 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 			matches++
 		}
 	}
-	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.Wheel() * uikit.ScrollStepPx
+	if ticks := c.WheelIn(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}); ticks != 0 {
+		a.jukeScroll -= ticks * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar(uikit.ID("jukescroll"), track, a.jukeScroll, int32(matches)*lineH, listH)
@@ -408,8 +408,8 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	lineH := int32(28)
 	listTop := y
 	listH := bottom - listTop
-	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.Wheel() * uikit.ScrollStepPx
+	if ticks := c.WheelIn(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}); ticks != 0 {
+		a.jukeScroll -= ticks * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar(uikit.ID("jukeentscroll"), track, a.jukeScroll, int32(rows)*lineH, listH)

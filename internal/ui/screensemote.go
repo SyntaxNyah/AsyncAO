@@ -534,8 +534,8 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			matches++
 		}
 	}
-	if c.Hovering(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}) {
-		a.activeScreen().pairScroll -= c.Wheel() * uikit.ScrollStepPx
+	if ticks := c.WheelIn(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}); ticks != 0 {
+		a.activeScreen().pairScroll -= ticks * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: r.X + pad + listW - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.activeScreen().pairScroll = c.VScrollbar(uikit.ID("pairscroll"), track, a.activeScreen().pairScroll, matches*lineH, listH)
@@ -771,8 +771,8 @@ func (a *App) offsetControl(id uikit.WidgetID, x, y int32, label string, val int
 			val = clampOffset(val + offsetStep)
 		}
 		row := sdl.Rect{X: x, Y: y, W: lock.X - x, H: offsetRowH}
-		if c.Hovering(row) && c.Wheel() != 0 {
-			val = clampOffset(val + int(c.Wheel())*offsetStep)
+		if ticks := c.WheelIn(row); ticks != 0 {
+			val = clampOffset(val + int(ticks)*offsetStep)
 		}
 	}
 	if a.offsetLockButton(lock, *isLocked) {

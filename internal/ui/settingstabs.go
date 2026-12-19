@@ -798,10 +798,9 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 	}
 
 	// Wheel zooms and drag pans via the setters, then invalidate the geometry cache.
-	if c.Hovering(box) && c.Wheel() != 0 {
-		c.TakeWheel()
+	if ticks := c.WheelIn(box); ticks != 0 {
 		{
-			pv1 := a.d.Prefs.Load().ThemeZoom() + int(c.Wheel())*5
+			pv1 := a.d.Prefs.Load().ThemeZoom() + int(ticks)*5
 			a.d.Prefs.Update(func(sn *config.Settings) {
 				sn.ThemeFitZoom = pv1
 			})

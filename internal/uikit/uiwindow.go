@@ -122,18 +122,6 @@ func (c *Ctx) RestoreModal(t ModalToken) { c.modalOn = t.on }
 // CloseDropdown closes the open dropdown and gives the pointer back at the next frame.
 func (c *Ctx) CloseDropdown() { c.ddOpen, c.modalRelease = NoWidget, true }
 
-// Wheel is this frame's wheel steps, positive away from the user.
-func (c *Ctx) Wheel() int32 { return c.wheelY }
-
-// WheelTaken reports that a widget has used the wheel this frame.
-func (c *Ctx) WheelTaken() bool { return c.wheelTaken }
-
-// TakeWheel marks the wheel used, so scrolls that check WheelTaken leave it alone.
-func (c *Ctx) TakeWheel() { c.wheelTaken = true }
-
-// ClearWheel uses up the wheel for everything drawn after.
-func (c *Ctx) ClearWheel() { c.wheelY, c.wheelTaken = 0, true }
-
 // Key is this frame's plain key press, 0 for none or once taken; Ctrl chords arrive on Hotkey instead.
 func (c *Ctx) Key() sdl.Keycode { return c.keyPressed }
 

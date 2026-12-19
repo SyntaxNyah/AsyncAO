@@ -473,10 +473,12 @@ func TestClientZoomWheel(t *testing.T) {
 	if a.clientZoom <= 1 {
 		t.Fatalf("wheel up must zoom in, got %v", a.clientZoom)
 	}
-	if c.Wheel() != 0 {
+	if c.WheelIn(view) != 0 {
 		t.Error("zoom must consume the wheel so panels behind don't also scroll")
 	}
 	for i := 0; i < 50; i++ { // scroll all the way back out
+		c.BeginFrame(frameHarnessDt)
+		c.BeginDraw()
 		pointAt(c, 200, 150)
 		wheelBy(c, -1)
 		a.handleClientZoomPan(view, &pressed)

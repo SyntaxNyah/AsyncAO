@@ -64,14 +64,20 @@ func TestTheWheelReachesEveryCommand(t *testing.T) {
 	pointAt(a.ctx, commandHintPad+1, commandHintPad+commandHintRows*commandHintRowH-1)
 	press(a.ctx)
 	for range manyCommands {
+		a.ctx.BeginFrame(frameHarnessDt)
+		a.ctx.BeginDraw()
+		pointAt(a.ctx, commandHintPad+1, commandHintPad+commandHintRows*commandHintRowH-1)
 		wheelBy(a.ctx, -1)
 		a.handleCommandHints()
 	}
+	const logSize = int32(1000)
+	logRect := sdl.Rect{W: logSize, H: logSize}
+	ticks := a.ctx.WheelIn(logRect)
 	click(a.ctx)
 	a.handleCommandHints()
 	leaked := clickReachesBelow(a.ctx)
-	if a.draftRef().OOC != "/c39 " || leaked || a.ctx.Wheel() != 0 {
-		t.Errorf("line %q, click leaked %v, wheel %d", a.draftRef().OOC, leaked, a.ctx.Wheel())
+	if a.draftRef().OOC != "/c39 " || leaked || ticks != 0 {
+		t.Errorf("line %q, click leaked %v, log wheel ticks %d", a.draftRef().OOC, leaked, ticks)
 	}
 }
 

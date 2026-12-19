@@ -262,8 +262,7 @@ func updateModalRects(w, h int32) (panel, notes, getBtn, laterBtn sdl.Rect) {
 	return panel, notes, getBtn, laterBtn
 }
 
-// handleUpdateInput consumes the modal's clicks before the screens see them.
-// The modal hit-tests with raw PointIn because updateModalFence makes Hovering() false everywhere, itself included.
+// handleUpdateInput consumes the modal's clicks and wheel before the screens see them.
 func (a *App) handleUpdateInput(w, h int32) {
 	if a.updateRel == nil {
 		return
@@ -273,16 +272,11 @@ func (a *App) handleUpdateInput(w, h int32) {
 		return
 	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
-	// Consume the wheel so the list behind the scrim doesn't also scroll; WheelIn is Hovering()-based and fenced.
-	if c.Wheel() != 0 && c.MouseIn(notes) {
-		a.updateScroll -= c.Wheel() * uikit.ScrollStepPx
-		if a.updateScroll < 0 {
-			a.updateScroll = 0
-		}
-		c.ClearWheel()
-	}
 	// The persistent fence also covers this input pass, so suspend it only while the modal registers its own widgets.
 	modal := c.SuspendModal()
+	if ticks := c.WheelIn(notes); ticks != 0 {
+		a.updateScroll = max(a.updateScroll-ticks*uikit.ScrollStepPx, 0)
+	}
 	getPress := c.Pressable(uikit.ID("App.handleUpdateInput/get"), getBtn, uikit.PressOpts{})
 	laterPress := c.Pressable(uikit.ID("App.handleUpdateInput/later"), laterBtn, uikit.PressOpts{})
 	// The buttons win their presses; this registers only the blank panel around them.

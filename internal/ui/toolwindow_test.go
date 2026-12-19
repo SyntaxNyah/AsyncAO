@@ -25,8 +25,10 @@ func TestToolWindow(t *testing.T) {
 	if !a.HandleToolEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, WindowID: tool.id, Y: 1}, tool.id) {
 		t.Error("left its own event")
 	}
-	if main.Wheel() != 0 || tool.ctx.Wheel() == 0 {
-		t.Errorf("wheel: main %d, tool %d", main.Wheel(), tool.ctx.Wheel())
+	const reach = int32(1 << 20)
+	everywhere := sdl.Rect{X: -reach, Y: -reach, W: 2 * reach, H: 2 * reach}
+	if mainTicks, toolTicks := main.WheelIn(everywhere), tool.ctx.WheelIn(everywhere); mainTicks != 0 || toolTicks == 0 {
+		t.Errorf("wheel: main %d, tool %d", mainTicks, toolTicks)
 	}
 	a.DrawToolWindows()
 	if a.ctx != main || tool.drawnAt.IsZero() || a.toolWakeCap() != toolAwakeRate {

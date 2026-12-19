@@ -27,9 +27,8 @@ func (a *App) volumeRow(y int32, id uikit.WidgetID, name string, value int) int 
 	value = int(c.Slider(id, track, int32(value), 100))
 	// The label+track band owns the wheel so a hover-scroll tunes the value instead of paging the settings list.
 	row := sdl.Rect{X: pad, Y: y, W: track.X + track.W - pad, H: 26}
-	if c.Hovering(row) && c.Wheel() != 0 {
-		c.TakeWheel() // a hovered control owns the wheel — no page scroll
-		value += int(c.Wheel()) * volumeWheelStep
+	if ticks := c.WheelIn(row); ticks != 0 {
+		value += int(ticks) * volumeWheelStep
 		value = hvalue.Clamp(value, 0, 100)
 	}
 	c.Label(track.X+track.W+12, y+4, fmt.Sprintf("%3d%%", value), uikit.ColAccent)
@@ -50,9 +49,8 @@ func (a *App) numberRow(id uikit.WidgetID, y int32, label string, value, step, m
 		value += step
 	}
 	row := sdl.Rect{X: pad, Y: y, W: 252, H: 26}
-	if c.Hovering(row) && c.Wheel() != 0 {
-		c.TakeWheel() // a hovered spinbox owns the wheel — no page scroll
-		next := value + int(c.Wheel())*step
+	if ticks := c.WheelIn(row); ticks != 0 {
+		next := value + int(ticks)*step
 		if next >= min && next <= max {
 			value = next
 		}
@@ -78,9 +76,8 @@ func (a *App) sliderRow(y int32, id uikit.WidgetID, label string, value, step, m
 	if span := max - min; span > 0 {
 		value = min + int(c.Slider(id, track, int32(value-min), int32(span)))
 	}
-	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 252, H: 26}) && c.Wheel() != 0 {
-		c.TakeWheel() // a hovered control owns the wheel — no page scroll
-		value += int(c.Wheel()) * step
+	if ticks := c.WheelIn(sdl.Rect{X: pad, Y: y, W: 252, H: 26}); ticks != 0 {
+		value += int(ticks) * step
 	}
 	value = hvalue.Clamp(value, min, max)
 	if step > 1 { // snap to the step grid for clean values, then re-clamp
@@ -194,9 +191,8 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 	curM := cur / config.ViewportArtW
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 160, H: 16}
 	newM := int(c.Slider(uikit.ID("vpexact"), track, int32(curM), int32(maxM)))
-	if c.Hovering(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}) && c.Wheel() != 0 {
-		c.TakeWheel() // hovered control owns the wheel — no page scroll
-		newM = curM + int(c.Wheel())
+	if ticks := c.WheelIn(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}); ticks != 0 {
+		newM = curM + int(ticks)
 	}
 	newM = hvalue.Clamp(newM, 0, maxM)
 	if newM != curM {
@@ -240,9 +236,8 @@ func (a *App) delayRow(y int32, ms int, label string, id uikit.WidgetID, maxMs i
 	if span := maxMs - minMs; span > 0 {
 		ms = minMs + int(c.Slider(id, track, int32(ms-minMs), int32(span)))
 	}
-	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.Wheel() != 0 {
-		c.TakeWheel() // a hovered control owns the wheel — no page scroll
-		ms += int(c.Wheel()) * stepMs
+	if ticks := c.WheelIn(sdl.Rect{X: pad, Y: y, W: 300, H: 26}); ticks != 0 {
+		ms += int(ticks) * stepMs
 	}
 	ms = hvalue.Clamp(ms, minMs, maxMs)
 	ms = ((ms-minMs+stepMs/2)/stepMs)*stepMs + minMs // snap to the grid
@@ -277,9 +272,8 @@ func (a *App) pixelSlider(id uikit.WidgetID, x, y int32, now, most int) int {
 	c := a.ctx
 	track := sdl.Rect{X: x, Y: y + 5, W: 120, H: 16}
 	now = int(c.Slider(id, track, int32(now), int32(most)))
-	if c.Hovering(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}) && c.Wheel() != 0 {
-		c.TakeWheel() // a hovered control owns the wheel — no page scroll
-		now += int(c.Wheel())
+	if ticks := c.WheelIn(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}); ticks != 0 {
+		now += int(ticks)
 	}
 	now = hvalue.Clamp(now, 0, most)
 	c.Label(track.X+track.W+8, y+4, strconv.Itoa(now)+" px", uikit.ColAccent)
