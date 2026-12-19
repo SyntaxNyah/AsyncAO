@@ -23,12 +23,6 @@ const (
 	// spaceElement: a free element by index in Sidecar.Elements, never its id. Design px in the element's own Space,
 	// and a signed delta on its anchor when it has one.
 	spaceElement
-	// spaceFont: a row of a [fonts] or [fontbind] table, by index. It has no geometry. Which table is the op kind's
-	// business (opFontFamily, opFontBind): a target saying so would be a second, weaker copy of that distinction.
-	spaceFont
-	// spaceMedia: a row of the [media] table in Sidecar.Media, by index. Separate from spaceFont because an index
-	// meaning either table could not be validated without its op. No geometry: the rect belongs to the drawing element.
-	spaceMedia
 )
 
 // elemTargetNone is the "no element" index; -1 because 0 is a legitimate element.
@@ -55,7 +49,7 @@ func newEditTarget(space editSpace, key string, elem int) editTarget {
 		if elem != elemTargetNone {
 			panic("ui: editTarget in a key space must not carry an element index")
 		}
-	case spaceElement, spaceFont, spaceMedia:
+	case spaceElement:
 		if key != "" {
 			panic("ui: an index editTarget has no key — identity is the index")
 		}
@@ -111,9 +105,6 @@ func resizeEdgesFor(t editTarget) uint8 {
 	case spaceElement:
 		// A free element has an authored W and H, so every side is real.
 		return edgeL | edgeR | edgeT | edgeB
-	case spaceFont, spaceMedia:
-		// No edge to drag: a font or media row has no rect. A media row's picture belongs to its spaceElement.
-		return 0
 	}
 	return 0
 }

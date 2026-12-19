@@ -196,6 +196,3 @@ func (a *App) stage() *render.Viewport { return a.drawingPane().stage }
 
 // chatRaster returns the current pass's cached chat raster, nil when none.
 func (a *App) chatRaster() *render.MessageRaster { return a.stage().Raster() }
-
-// chatAnim returns the current pass's animated chat text, nil when none.
-func (a *App) chatAnim() *render.AnimatedText { return a.stage().Animated() }

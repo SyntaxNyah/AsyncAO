@@ -43,9 +43,11 @@ func TestSpriteViewResetsAnimationAndScalingOnSourceChange(t *testing.T) {
 // TestSpriteStageRectMatchesHeightBoundFit pins the shared geometry the pair presenter moved onto: height-bound aspect
 // fit, centring and percentage offsets.
 func TestSpriteStageRectMatchesHeightBoundFit(t *testing.T) {
-	stage := sdl.Rect{X: 100, Y: 50, W: 200, H: 150}
+	// A 256x192 sprite fitted to a 150 px tall stage is 200 px wide.
+	const stageW, fittedW = 200, 200
+	stage := sdl.Rect{X: 100, Y: 50, W: stageW, H: 150}
 	got := spriteStageRect(stage, 256, 192, spriteLayout{offXPct: 25, offYPct: -50})
-	want := sdl.Rect{X: 100 + 50, Y: 50 - 75, W: 200, H: 150}
+	want := sdl.Rect{X: 100 + (stageW-fittedW)/2 + 50, Y: 50 - 75, W: fittedW, H: 150}
 	if got != want {
 		t.Errorf("spriteStageRect = %+v, want %+v", got, want)
 	}
