@@ -214,6 +214,22 @@ func Rasterize(ren *sdl.Renderer, font *ttf.Font, text string, wrapW int32, colo
 	return m, nil
 }
 
+// LabelRaster wraps an already rendered one-line label, drawn whole: it counts as one rune, so a reveal shows all or
+// nothing. The raster owns the texture it makes; the caller still frees surf.
+func LabelRaster(ren *sdl.Renderer, surf *sdl.Surface, text string, devScale int32) (*MessageRaster, error) {
+	if devScale <= 0 {
+		devScale = DefaultDevScale
+	}
+	tex, err := ren.CreateTextureFromSurface(surf)
+	if err != nil {
+		return nil, err
+	}
+	m := &MessageRaster{text: text, lineH: surf.H, devScale: devScale}
+	m.lines = []rasterLine{{tex: tex, w: surf.W, h: surf.H, runes: 1, advances: []int32{0, surf.W}}}
+	m.lineRanges = []lineRange{{start: 0, end: 1}}
+	return m, nil
+}
+
 func rasterizeLine(ren *sdl.Renderer, font *ttf.Font, line string, color sdl.Color) (rasterLine, error) {
 	runes := []rune(line)
 	rl := rasterLine{runes: len(runes), advances: make([]int32, len(runes)+1)}

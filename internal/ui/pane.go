@@ -13,6 +13,7 @@ import (
 // whichever stage is on screen without swapping graphics through sessionState.
 type pane struct {
 	stage    *render.Viewport
+	chatbox  render.ChatboxBoxes // this frame's chatbox, reused so a steady frame does not allocate
 	chatDiag chatDiag
 
 	// iconAsk[i] is when char i's icon was last demanded by the visible grid.

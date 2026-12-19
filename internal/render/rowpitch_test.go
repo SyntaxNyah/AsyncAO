@@ -66,7 +66,7 @@ func TestAnimatedUseRowPitchRestridesTheRows(t *testing.T) {
 		{y: 0 * old}, {y: 1 * old}, {y: 2 * old}, {y: 3 * old},
 	}}
 	at.UseRowPitch(16)
-	if got := at.RowPitch(); got != 16 {
+	if got := at.lineH; got != 16 {
 		t.Fatalf("RowPitch = %d, want 16", got)
 	}
 	for i := range at.runes {
@@ -81,7 +81,7 @@ func TestAnimatedUseRowPitchRestridesTheRows(t *testing.T) {
 	}
 	// And the same never-tighten rule.
 	at.UseRowPitch(4)
-	if got := at.RowPitch(); got != 16 {
+	if got := at.lineH; got != 16 {
 		t.Errorf("UseRowPitch(4) tightened the animated advance to %d", got)
 	}
 	if at.runes[3].y != 48 {
@@ -97,7 +97,7 @@ func TestUseRowPitchIsNilSafe(t *testing.T) {
 	var at *AnimatedText
 	m.UseRowPitch(35)
 	at.UseRowPitch(35)
-	if m.RowPitch() != 0 || at.RowPitch() != 0 {
+	if m.RowPitch() != 0 {
 		t.Error("a nil raster must report a zero pitch, not panic or invent one")
 	}
 }

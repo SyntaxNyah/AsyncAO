@@ -652,7 +652,7 @@ func (c *Courtroom) wipeStage() {
 	c.Scene.PairActive = false
 	c.Scene.SpeakerInFront = true
 
-	// Clearing both texts is the hide: drawChatOverlay returns early when both are empty.
+	// Clearing both texts is the hide: the chatbox is hidden when both are empty.
 	c.Scene.ShownameText = ""
 	c.Scene.MessageText = ""
 	c.Scene.MessageRaw = ""

@@ -535,13 +535,13 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	}
 	a.handleHotkeys()
 
-	// Chatbox at its design rect; classic overlay when the theme has none.
+	// Chatbox at its design rect; the overlay when the theme has none.
+	sc := a.renderScene()
 	if box, ok := lay.rect("ao2_chatbox"); ok {
-		a.drawThemedChatBox(box, lay)
+		a.drawChatbox(sc, chatboxSpec{vp: vp, lay: lay, box: box})
 	} else {
-		a.drawChatOverlay(vp, false, 0, 0) // themed layout owns its chatbox geometry
+		a.drawChatbox(sc, chatboxSpec{vp: vp})
 	}
-	a.drawOverlayChatLayer(vp) // effects.ini layer=chat: over the chatbox (courtroom.cpp:3234-3237)
 	a.drawCourtOverlays(vp, lay)
 
 	// Band 2 of 3: over the viewport and chatbox, behind the logs and panels.
@@ -1039,136 +1039,6 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	if a.layoutEdit {
 		a.drawLayoutEditor(w, h, lay)
 	}
-}
-
-// drawThemedChatBox stretches the skin to the ao2_chatbox rect, with showname/message at chatbox-relative rects.
-func (a *App) drawThemedChatBox(box sdl.Rect, lay *themeLayoutCache) {
-	c := a.ctx
-	sc := &a.activeState().room.Scene
-	// Blankpost hides the whole chatbox so only the sprite shows.
-	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
-		return
-	}
-	// Per-character chatbox wins over the theme skin (AO2 get_chat priority); skinned means any skin drew.
-	var charSkin *sdl.Texture
-	if sc.ChatSkinBase != "" {
-		if page, ok := a.d.Store.Get(sc.ChatSkinBase); ok && len(page.Frames) > 0 {
-			charSkin = page.Frames[0]
-		}
-	}
-	skinPage, themeSkinned := a.themePage(themeStemChatbox)
-	skinned := charSkin != nil || themeSkinned
-	// Shared with the export's themed chatbox so frames match what the player saw. Resolved before the skin blit
-	// because the art depends on the showname's measured width; AO2 orders it the same way (courtroom.cpp:3301-3373).
-	nameBox, msgBox := chatboxTextRects(box, lay, box.Y+chatBoxTopStrip)
-	a.noteChatDrawn(box)
-	a.noteChatDrawn(msgBox)
-	a.frameChatRotated = a.frameChatRotated || lay.angle(themeChatboxKey) != 0
-
-	nameCol := ColAccent
-	if skinned && sc.ChatSkinNameHas {
-		nameCol = sdl.Color{R: sc.ChatSkinNameColor.R, G: sc.ChatSkinNameColor.G, B: sc.ChatSkinNameColor.B, A: 255}
-	} else if skinned && a.themeHasName {
-		nameCol = a.themeNameCol
-	}
-	if a.d.Prefs.Load().NameColors { // per-speaker name colour wins over accent/theme
-		nameCol = nameColor(sc.ShownameText, float64(a.d.Prefs.Load().NameSat)/100, float64(a.d.Prefs.Load().NameVal)/100)
-	}
-	// themedChatFace, not elemFontFor: AO2 scales rects and courtroom_fonts.ini sizes by one themeScalingFactor, so the
-	// font folds with the canvas.
-	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, sc.ShownameText)
-	// AO2's widen-and-swap ladder: a wide showname widens by showname_extra_width and swaps to the wider plate art.
-	// The variants are theme art, so a per-character skin skips them.
-	if charSkin == nil {
-		nameBox, skinPage = a.chatboxSkinLadder(nameBox, lay, skinPage, snFont, snEmoji, sc.ShownameText, nameCol)
-		// A blank showname takes the plate-less `chatblank` art and hides the label (courtroom.cpp:3320-3331). After
-		// the ladder because AO2's ladder lives in the non-blank arm; chatboxSkinLadder returns the base rung for empty
-		// text.
-		skinPage, _ = a.chatboxSkinForShowname(sc.ShownameText, skinPage)
-	}
-
-	if charSkin != nil {
-		c.cgoRect = box
-		// The skin art rotates; the showname/message text stays axis-aligned.
-		if ang := lay.angle(themeChatboxKey); ang == 0 {
-			c.copy(charSkin, nil, &c.cgoRect)
-		} else {
-			_ = c.Ren.CopyEx(charSkin, nil, &c.cgoRect, ang, nil, sdl.FLIP_NONE)
-		}
-	} else if themeSkinned {
-		// &box into cgo would heap-allocate the parameter on every themed frame, so use the shared scratch: SDL copies
-		// the rect during the call, and only a map read and a slice index run before the Copy.
-		c.cgoRect = box
-		// Only the skin rotates; text stays axis-aligned. The destination is the ao2_chatbox rect on every rung: AO2
-		// stretches swapped art into the widget it already sized (AOImage::setImage, aoimage.cpp:29-31).
-		if ang := lay.angle(themeChatboxKey); ang == 0 {
-			c.copy(a.themeFrame(skinPage), nil, &c.cgoRect)
-		} else {
-			_ = c.Ren.CopyEx(a.themeFrame(skinPage), nil, &c.cgoRect, ang, nil, sdl.FLIP_NONE)
-		}
-	}
-	if !skinned {
-		bg := sdl.Color{R: 16, G: 16, B: 24, A: 215}
-		if col, ok := a.partPanel(partChatbox); ok { // per-part tint (v1.52.0): custom base, opacity kept
-			bg = sdl.Color{R: col.R, G: col.G, B: col.B, A: bg.A}
-		}
-		if a.d.Prefs.Load().ChatboxTint && sc.ShownameText != "" { // #14 per-character tint
-			bg = chatboxTintFor(sc.ShownameText, bg)
-		}
-		c.Fill(box, bg)
-		c.Border(box, ColAccent)
-	}
-	// After the whole skin resolution, not in the !skinned branch: full AO2 themes usually ship a chatbox.png.
-	a.drawChatEgg(box, sc.MessageText)
-
-	msgX, msgY := msgBox.X, msgBox.Y
-	wrapW := msgBox.W
-
-	// Clipped so a long showname can't spill out of the theme's box; elemFontFor resolves a covering face for non-Latin
-	// names. showname_align spans the label's widget rect (courtroom.cpp:3338-3354). Y stays at the rect's top: AO2's
-	// horizontal-only alignment clears QLabel's default AlignVCenter (courtroom.cpp:93).
-	nameX, nameW := a.shownameSpanFor(nameBox, snFont, snEmoji, sc.ShownameText, nameCol)
-	a.noteChatDrawn(nameBox) // after the ladder, which can widen it
-	// Only the theme's showname_bold bolds here, unlike the classic overlay's "Bold names" pref.
-	// The weight is in the raster: a one-pixel second pass lands on a different sub-pixel phase at fractional UI scale.
-	a.labelEmojiWeight(snFont, snEmoji, nameX, nameBox.Y, nameW, sc.ShownameText, nameCol, a.elemBold(elemShowname))
-
-	// The message folds the canvas scale in too: its wrap width comes from a scaled design rect.
-	a.ensureChatRaster(wrapW, skinned, a.themedChatPct(elemMessage, a.chatPct, lay))
-	// Same text selection handler as the classic overlay. The height runs to the bottom of the chatbox, not msgBox.H:
-	// AO2 only offsets this widget by the chatbox origin (courtroom.cpp:3310), and several themes' message rects
-	// overhang their chatbox.
-	textRect := sdl.Rect{X: msgX, Y: msgY, W: wrapW, H: box.Y + box.H - msgY}
-	// The box follows its own crawl: AO2's ensureCursorVisible on every tick (courtroom.cpp:4514-4521); 0 for a message
-	// that fits.
-	st := a.stage()
-	raster, anim := st.Raster(), st.Animated()
-	msgScroll := chatCrawlOffset(raster, sc.VisibleRunes, textRect.H)
-	msgDrawY := msgY - msgScroll
-	// The clip's top is msgY because Qt's message viewport clips at the widget's top edge; otherwise a scrolled message
-	// paints over the showname. The animated painter gets the whole box because it lifts glyphs off their row.
-	msgClip := chatCrawlClip(box, msgY, anim)
-	a.handleChatSelect(textRect, msgScroll, sc)
-	if anim != nil || raster != nil {
-		// Shared scratch: SDL_RenderSetClipRect takes a const pointer (SDL_render.h:930) and keeps its own copy, so the
-		// draws below may overwrite cgoRect while this clip is in force.
-		c.cgoRect = msgClip
-		_ = c.Ren.SetClipRect(&c.cgoRect)
-		if a.chatSelActive { // selection highlight, UNDER the text so it reads through
-			a.drawChatSelHighlight(msgX, msgDrawY, wrapW, sc) // scrolled with the text it marks
-		}
-		if anim != nil { // #M5 animated message
-			reduce := a.d.Prefs.Load().ReduceMotionOn
-			if anim.Animates(reduce) {
-				a.NoteAnimating() // clock-driven text FX must not freeze at idle=0 — same census as the classic chatbox (screens.go)
-			}
-			anim.Draw(c.Ren, st.GlyphCache(), st.AnimatedFont(), st.AnimClock(), sc.VisibleRunes, msgX, msgDrawY, reduce)
-		} else {
-			raster.DrawScaled(c.Ren, sc.VisibleRunes, msgX, msgDrawY, c.RenderScalePct(), &msgClip) // device-exact crawl + the clip it must re-assert (msgClip, the one set above) — see the classic chatbox (screens.go)
-		}
-		_ = c.Ren.SetClipRect(nil)
-	}
-	a.chatZoomWheel(box)
 }
 
 // minEmoteCellPx rejects degenerate emote_button_size data; below it the grid falls back to AO2's stock emoteBtnCell

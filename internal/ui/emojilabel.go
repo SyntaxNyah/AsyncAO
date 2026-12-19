@@ -217,6 +217,14 @@ func (c *Ctx) emojiRasterWeight(text string, col sdl.Color, primary, emoji *ttf.
 	if m, ok := c.emojiCache[key]; ok {
 		return m
 	}
+	// A failed or empty build is cached as nil too: it fails the same way with these exact faces, and any face change
+	// purges the entry.
+	return c.cacheEmojiRaster(key, c.buildEmojiRaster(text, col, primary, emoji, bold))
+}
+
+// buildEmojiRaster rasterizes a label face by face, uncached; nil when no emoji face and one font covers every rune,
+// or when the build fails.
+func (c *Ctx) buildEmojiRaster(text string, col sdl.Color, primary, emoji *ttf.Font, bold bool) *render.MessageRaster {
 	runes := []rune(text)
 	// Cache by the logical primary/emoji (what callers pass) but rasterize with the device siblings so the label is
 	// crisp at UI scale. Draw divides the device dst back to logical via the raster's devScale, so pushClip (logical)
@@ -234,7 +242,7 @@ func (c *Ctx) emojiRasterWeight(text string, col sdl.Color, primary, emoji *ttf.
 	// The pictograph mask is not an escape from this bail: with no colour face there is nothing to promote to, so the
 	// label keeps its box and rebuilds when pollEmojiFont lands one (the key carries the face pointer).
 	if emoji == nil && allSameFont(textFonts, primary) {
-		return c.cacheEmojiRaster(key, nil)
+		return nil
 	}
 	// Swap the per-rune faces and the emoji face to their device siblings; the emoji size follows the primary's
 	// per-element pct.
@@ -261,12 +269,40 @@ func (c *Ctx) emojiRasterWeight(text string, col sdl.Color, primary, emoji *ttf.
 	}
 	spans := []render.ColorSpan{{Len: len(runes), Color: col, Bold: bold}}
 	m, err := render.RasterizeFallback(c.Ren, devFonts, devEmoji, text, spans, emojiNoWrap, dev)
-	if err != nil || m == nil {
-		// A failed build is cached as nil too: it fails deterministically with these exact faces, and retrying every
-		// frame is the same per-frame alloc as the unloaded-face case. Any face change purges the entry.
-		return c.cacheEmojiRaster(key, nil)
+	if err != nil {
+		return nil
 	}
-	return c.cacheEmojiRaster(key, m)
+	return m
+}
+
+// labelRaster is labelEmojiWeight's text as a raster the caller owns, built by the same rules.
+func (a *App) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, bold bool) *render.MessageRaster {
+	c := a.ctx
+	needEmoji := render.NeedsEmojiFallback(text)
+	if needEmoji || !c.coversFace(primary, text) {
+		if !needEmoji && c.uncoveredPictograph(primary, text) {
+			needEmoji = true
+			if emoji == nil {
+				emoji = c.emojiFaceFor(primary)
+			}
+		}
+		if needEmoji {
+			a.ensureEmojiFontLoad()
+		}
+		if m := c.buildEmojiRaster(text, col, primary, emoji, bold); m != nil {
+			return m
+		}
+	}
+	surf, err := c.renderLabel(primary, c.deviceTextFont(primary), text, col, bold)
+	if err != nil {
+		return nil
+	}
+	defer surf.Free()
+	m, err := render.LabelRaster(c.Ren, surf, text, c.textDevPct)
+	if err != nil {
+		return nil
+	}
+	return m
 }
 
 // cacheEmojiRaster records a build outcome for key, including nil (no emoji face yet or the build failed), so a

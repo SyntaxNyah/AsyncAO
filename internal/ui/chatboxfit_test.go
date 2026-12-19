@@ -2,9 +2,6 @@ package ui
 
 import (
 	"math"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -106,27 +103,6 @@ func TestChatboxTextRectsFallbackKeepsClassicOffsets(t *testing.T) {
 	// AO2 would have drawn through a QTextEdit.
 	if msg.X != box.X+chatOverlayPadX+themedMessageInsetPx || msg.Y != fallbackMsgY+themedMessageInsetPx {
 		t.Fatalf("fallback message = %+v, want the classic inset plus the document margin", msg)
-	}
-}
-
-// TestChatboxTextRectsHonourExportFallbackRow pins the ONE difference the export
-// mirror is allowed to keep: its taller fallback name row. It may only bite when
-// the theme declares no `message` rect — with one declared, the live chatbox and
-// an export frame must resolve byte-identical geometry or the video diverges from
-// what the player watched.
-func TestChatboxTextRectsHonourExportFallbackRow(t *testing.T) {
-	box := sdl.Rect{X: 0, Y: 0, W: 256, H: 78}
-
-	liveName, liveMsg := chatboxTextRects(box, layWith(stockChatboxRects), box.Y+chatBoxTopStrip)
-	expName, expMsg := chatboxTextRects(box, layWith(stockChatboxRects), box.Y+gifChatNameRowH)
-	if liveName != expName || liveMsg != expMsg {
-		t.Fatalf("declared child rects diverged between live %+v/%+v and export %+v/%+v", liveName, liveMsg, expName, expMsg)
-	}
-
-	_, bareLive := chatboxTextRects(box, layWith(nil), box.Y+chatBoxTopStrip)
-	_, bareExp := chatboxTextRects(box, layWith(nil), box.Y+gifChatNameRowH)
-	if bareLive.Y == bareExp.Y {
-		t.Fatal("the fallback message row is supposed to differ between the live chatbox and an export frame")
 	}
 }
 
@@ -238,62 +214,6 @@ func TestShownameAlignZeroValueIsLeft(t *testing.T) {
 	}
 }
 
-// TestShownameSpanPlacement runs the placement over real corpus showname rects,
-// including the flat ones that are SHORTER than their text is tall and the tall
-// ones where a mis-set alignment is most visible.
-func TestShownameSpanPlacement(t *testing.T) {
-	cases := []struct {
-		name     string
-		box      sdl.Rect
-		textW    int32
-		al       shownameAlign
-		wantX    int32
-		wantMaxW int32
-	}{
-		// AceAttorney2x, showname = 92x32.
-		{"2x left", sdl.Rect{X: 100, Y: 50, W: 92, H: 32}, 40, shownameAlignLeft, 100, 92},
-		{"2x center", sdl.Rect{X: 100, Y: 50, W: 92, H: 32}, 40, shownameAlignCenter, 126, 66},
-		{"2x right", sdl.Rect{X: 100, Y: 50, W: 92, H: 32}, 40, shownameAlignRight, 152, 40},
-		// microsoft surface 4k webao, showname = 232x120 — the tall fixture.
-		{"4k center", sdl.Rect{X: 0, Y: 0, W: 232, H: 120}, 100, shownameAlignCenter, 66, 166},
-		// va-11 hall-a, showname = 310x13 — a rect shorter than the text is tall.
-		// Height plays no part in horizontal placement, which is the point.
-		{"flat center", sdl.Rect{X: 5, Y: 5, W: 310, H: 13}, 110, shownameAlignCenter, 105, 210},
-		// CCSmol, showname = 256x17.
-		{"smol right", sdl.Rect{X: 0, Y: 0, W: 256, H: 17}, 56, shownameAlignRight, 200, 56},
-		// A name WIDER than its box: the offset floors at zero for every alignment,
-		// so the name's head always survives and its tail clips.
-		{"overflow center", sdl.Rect{X: 20, Y: 0, W: 46, H: 15}, 300, shownameAlignCenter, 20, 46},
-		{"overflow right", sdl.Rect{X: 20, Y: 0, W: 46, H: 15}, 300, shownameAlignRight, 20, 46},
-		{"exact fit right", sdl.Rect{X: 20, Y: 0, W: 46, H: 15}, 46, shownameAlignRight, 20, 46},
-	}
-	for _, c := range cases {
-		x, maxW := shownameSpan(c.box, c.textW, c.al)
-		if x != c.wantX || maxW != c.wantMaxW {
-			t.Errorf("%s: shownameSpan = (%d, %d), want (%d, %d)", c.name, x, maxW, c.wantX, c.wantMaxW)
-		}
-		if x < c.box.X {
-			t.Errorf("%s: origin %d is left of the box (%d) — the name's head would be cut", c.name, x, c.box.X)
-		}
-		if x+maxW != c.box.X+c.box.W {
-			t.Errorf("%s: the clip window ends at %d, want the box's right edge %d", c.name, x+maxW, c.box.X+c.box.W)
-		}
-	}
-}
-
-// TestShownameSpanLeftIsIdentity is the perf-shaped half of the contract: left
-// alignment must return the box untouched for ANY text width, which is what lets
-// shownameSpanFor skip measuring the name on the default path.
-func TestShownameSpanLeftIsIdentity(t *testing.T) {
-	box := sdl.Rect{X: 77, Y: 12, W: 46, H: 15}
-	for _, w := range []int32{0, 1, 45, 46, 47, 4000} {
-		x, maxW := shownameSpan(box, w, shownameAlignLeft)
-		if x != box.X || maxW != box.W {
-			t.Fatalf("left alignment moved the label for textW=%d: (%d, %d)", w, x, maxW)
-		}
-	}
-}
-
 // ---------------------------------------------------------------------------
 // The classic twin, and the anti-drift guard.
 // ---------------------------------------------------------------------------
@@ -313,7 +233,7 @@ func TestClassicChatOverlayInsetValuesUnchanged(t *testing.T) {
 		t.Fatalf("classic overlay inset changed: padX=%d nameY=%d topStrip=%d, want 8/4/26",
 			chatOverlayPadX, chatOverlayNameY, chatBoxTopStrip)
 	}
-	// Every expression drawChatOverlay builds out of them, against the literals it
+	// Every expression the overlay chatbox builds out of them, against the literals it
 	// used to build them out of. A representative box, not a special one.
 	box := sdl.Rect{X: 120, Y: 400, W: 300, H: 90}
 	for _, c := range []struct {
@@ -617,28 +537,5 @@ func TestThemeLayoutBakesTheCanvasTextScale(t *testing.T) {
 	}
 	if got, want := b.themedChatPct(elemShowname, DefaultScalePct, fit), b.elemPct(elemShowname, DefaultScalePct); got != want {
 		t.Fatalf("themed showname scale %d != unfolded %d at 1:1", got, want)
-	}
-}
-
-// TestThemedChatboxRectsResolvedInOnePlace is the mirror-site guard.
-//
-// The live themed chatbox (theme_layout.go) and the export's themed chatbox
-// (gifexport.go) each used to resolve the showname / message child rects with
-// their own copy of the arithmetic, so a fix to one silently left the other
-// behind — which is exactly how the export would have kept drawing an un-inset,
-// hard-left showname after the live box was fixed. Both now call
-// chatboxTextRects, and this test fails the moment either grows a second copy.
-func TestThemedChatboxRectsResolvedInOnePlace(t *testing.T) {
-	for _, file := range []string{"theme_layout.go", "gifexport.go"} {
-		src, err := os.ReadFile(filepath.Join(".", file))
-		if err != nil {
-			t.Fatalf("read %s: %v", file, err)
-		}
-		for _, key := range []string{`lay.rect("showname")`, `lay.rect("message")`} {
-			if strings.Contains(string(src), key) {
-				t.Errorf("%s resolves %s itself — the chatbox child rects belong to chatboxTextRects (chatboxfit.go), "+
-					"or the live chatbox and the video export will drift apart again", file, key)
-			}
-		}
 	}
 }

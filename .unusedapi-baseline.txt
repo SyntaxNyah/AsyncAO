@@ -64,7 +64,6 @@ internal/packetutil.WireToBool
 internal/protocol.DialError.Unwrap
 internal/protocol.socket.Ping
 internal/protocol.socket.SetJSONMode
-internal/render.AnimatedText.Height
 internal/render.AnimatedText.TotalRunes
 internal/render.Audio.MusicPlaying
 internal/render.Audio.SwappedOutSnap

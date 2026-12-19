@@ -13,183 +13,12 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// drawChatOverlay paints the message box (showname + spoken text) over the stage. movableBox (classic layout only) lets
-// the layout editor drag the box; w,h give the override its window-fraction frame.
 // noteChatDrawn adds r to the region the chatbox drew into this frame.
 func (a *App) noteChatDrawn(r sdl.Rect) {
 	if a.frameChatDrawn {
 		r = a.frameChat.Union(&r)
 	}
 	a.frameChat, a.frameChatDrawn = r, true
-}
-
-func (a *App) drawChatOverlay(vp sdl.Rect, movableBox bool, w, h int32) {
-	c := a.ctx
-	sc := a.renderScene() // live room, slideshow override, OR the replay scene (M16)
-	p := a.drawingPane()
-	// Blankpost hides the whole chatbox; the second clause is the idle case.
-	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
-		return
-	}
-	// Box height follows the MsgBox knob only; text size (the Text knob) clips at the box edge.
-	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
-	if max := vp.H * 3 / 5; boxH > max {
-		boxH = max
-	}
-	box := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - boxH, W: vp.W, H: boxH}
-	// Movable chatbox (classic layout): a layout-editor override can place it anywhere; everything below is relative to
-	// box.
-	if movableBox {
-		box = a.slotRect(slotChatbox, box, w, h)
-	}
-	// The speaker's own char.ini chat= box art wins over the theme skin (AO2 get_chat); until it is resident the
-	// theme/flat box covers.
-	var charSkin *sdl.Texture
-	if sc.ChatSkinBase != "" {
-		if page, ok := a.d.Store.Get(sc.ChatSkinBase); ok && len(page.Frames) > 0 {
-			charSkin = page.Frames[0]
-		}
-	}
-	// Grow the flat fallback panel upward to fit the whole wrapped message; authored skin art keeps its box.
-	if _, hasSkin := a.themePage(themeStemChatbox); !hasSkin && charSkin == nil {
-		// The theme's "message" point size sets the line height. FontLineSpacing, not font.Height(): the raster stacks
-		// rows by line spacing (linespacing.go), so the glyph box would under-grow the panel and clip a long message.
-		msgPct := a.messagePct()
-		lineH := a.messageRowPitchLogical(msgPct, a.messageFontFor(msgPct, sc.MessageText))
-		if g := grownChatBoxH(box.H, vp.H, int32(a.chatMsgLines(box.W-2*chatOverlayPadX, sc)), lineH); g > box.H {
-			box.Y -= g - box.H
-			box.H = g
-			p.chatDiag.grew = true
-		} else {
-			p.chatDiag.grew = false
-		}
-	}
-	// Skin priority: the speaker's art, the theme's, then the flat panel. Skin blits go via the Ctx scratch rect: &box
-	// into cgo would heap-allocate box every frame.
-	skinned := false
-	if charSkin != nil {
-		c.cgoRect = box
-		c.copy(charSkin, nil, &c.cgoRect)
-		skinned = true
-	}
-	if !skinned {
-		if page, ok := a.themePage(themeStemChatbox); ok {
-			// A blank showname takes the plate-less `chatblank` art (courtroom.cpp:3320-3331); same selection as the
-			// themed path (chatboxfit.go).
-			page, _ = a.chatboxSkinForShowname(sc.ShownameText, page)
-			c.cgoRect = box
-			c.copy(a.themeFrame(page), nil, &c.cgoRect)
-			skinned = true
-		}
-	}
-	if !skinned {
-		// Panel opacity is user-tunable; the border stays solid for legibility.
-		alpha := uint8(255 * a.d.Prefs.Load().ChatboxOpacity / 100)
-		bg := sdl.Color{R: 16, G: 16, B: 24, A: alpha}
-		if col, ok := a.partPanel(partChatbox); ok { // per-part tint: custom base, opacity kept
-			bg = sdl.Color{R: col.R, G: col.G, B: col.B, A: alpha}
-		}
-		if a.d.Prefs.Load().ChatboxTint && sc.ShownameText != "" { // #14 per-character tint
-			bg = chatboxTintFor(sc.ShownameText, bg)
-		}
-		c.Fill(box, bg)
-		c.Border(box, ColAccent)
-	}
-	// Creator easter egg, shared with the themed chatbox path; drawn after the skin so the glow rings sit on top.
-	a.drawChatEgg(box, sc.MessageText)
-	// Theme text ink applies over any drawn skin, including a per-character one (AO2 get_chat still inks it with theme
-	// colours). Only the flat fallback panel keeps the client's readable defaults.
-	nameCol := ColAccent
-	if skinned && sc.ChatSkinNameHas {
-		nameCol = sdl.Color{R: sc.ChatSkinNameColor.R, G: sc.ChatSkinNameColor.G, B: sc.ChatSkinNameColor.B, A: 255}
-	} else if skinned && a.themeHasName {
-		nameCol = a.themeNameCol
-	}
-	if a.d.Prefs.Load().NameColors { // per-speaker name colour wins over accent/theme
-		nameCol = nameColor(sc.ShownameText, float64(a.d.Prefs.Load().NameSat)/100, float64(a.d.Prefs.Load().NameVal)/100)
-	}
-	// Pick a covering face for the showname so non-Latin names don't render as tofu; the theme's showname size, family
-	// and bold drive it.
-	snFont := a.elemFontFor(elemShowname, DefaultScalePct, sc.ShownameText)
-	snEmoji := a.elemEmoji(elemShowname, DefaultScalePct)
-	// Not showname_align: this overlay has no theme-authored showname box to align across; the themed chatbox honours
-	// it (chatboxfit.go).
-	// The bold weight is rasterized into the glyphs (one device-exact draw); a second offset pass smeared the name at
-	// 105%+ UI scale.
-	snBold := a.d.Prefs.Load().BoldNamesOn() || a.elemBold(elemShowname)
-	a.labelEmojiWeight(snFont, snEmoji, box.X+chatOverlayPadX, box.Y+chatOverlayNameY, box.W-2*chatOverlayPadX, sc.ShownameText, nameCol, snBold)
-
-	wrapW := box.W - 2*chatOverlayPadX
-	// messagePct, not the themed fold: this overlay is sized from the viewport, so there is no theme canvas scale to
-	// keep a ratio to.
-	a.ensureChatRaster(wrapW, skinned, a.messagePct()) // theme ink over any drawn skin; only the flat panel keeps the client default
-	// Drag the message to highlight it, Ctrl+C / right-click to copy (webAO-style).
-	textRect := sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatBoxTopStrip, W: wrapW, H: box.H - chatBoxTopStrip}
-	// The box follows its own crawl (courtroom.cpp:4514-4521); the offset is 0 for a message that fits.
-	st := p.stage
-	raster, anim := st.Raster(), st.Animated()
-	msgScroll := chatCrawlOffset(raster, sc.VisibleRunes, textRect.H)
-	msgY := textRect.Y - msgScroll
-	// The clip starts at the text origin, not the box top: a scrolled message draws above textRect.Y, where the
-	// showname plate is. See chatcrawlscroll.go for the other edges and the animated painter.
-	msgClip := chatCrawlClip(box, textRect.Y, anim)
-	a.handleChatSelect(textRect, msgScroll, sc)
-	// Snapshot the geometry for Debug -> Session.
-	a.noteChatDrawn(box)
-	p.chatDiag.vpH, p.chatDiag.boxY, p.chatDiag.boxH = vp.H, box.Y, box.H
-	p.chatDiag.textY, p.chatDiag.wrapW = textRect.Y, wrapW
-	p.chatDiag.renderPct, p.chatDiag.devScale = c.RenderScalePct(), a.ctx.textDevPct
-	p.chatDiag.visible = int32(sc.VisibleRunes)
-	if raster != nil {
-		p.chatDiag.lines = int32(raster.Lines())
-		p.chatDiag.lineH = raster.LineH()
-		p.chatDiag.total = int32(raster.TotalRunes())
-	} else {
-		p.chatDiag.lines, p.chatDiag.lineH, p.chatDiag.total = 0, 0, 0
-	}
-	if anim != nil || raster != nil {
-		// Clip to the box below the name plate. Via the Ctx scratch rect: &msgClip into cgo would heap-allocate it
-		// every frame.
-		c.cgoRect = msgClip
-		_ = c.Ren.SetClipRect(&c.cgoRect)
-		if a.chatSelActive { // selection highlight, UNDER the text so it reads through
-			a.drawChatSelHighlight(textRect.X, msgY, wrapW, sc) // scrolled with the text it marks
-		}
-		if anim != nil { // #M5 animated message (shake/wave/rainbow spans)
-			// The master off-switch implies reduce-motion for text too: glyphs stay legible but stop moving.
-			reduce := a.d.Prefs.Load().ReduceMotionOn || a.d.Prefs.Load().DisableEffects
-			if anim.Animates(reduce) {
-				// Keep frames coming through the static skip while clock-driven text FX are on screen; self-clears when
-				// the message leaves. Gradient-only and reduce-motion render static and don't hold frames.
-				a.NoteAnimating()
-			}
-			anim.Draw(c.Ren, st.GlyphCache(), st.AnimatedFont(), st.AnimClock(), sc.VisibleRunes, textRect.X, msgY, reduce)
-		} else {
-			// DrawScaled so the revealed prefix blits device-exact at a scaled UI. Pass msgClip, the clip set above:
-			// the 1:1 bracket must re-assert it, and box would make the name band a paint target again.
-			raster.DrawScaled(c.Ren, sc.VisibleRunes, textRect.X, msgY, c.RenderScalePct(), &msgClip)
-		}
-		_ = c.Ren.SetClipRect(nil)
-	} else if st.FailedText() != "" && sc.MessageText != "" {
-		// Last resort when the raster could not be built: draw the plain wrapped label (no typewriter or glyph effects)
-		// rather than a silently blank chatbox.
-		c.cgoRect = box
-		_ = c.Ren.SetClipRect(&c.cgoRect)
-		msgPct := a.messagePct()
-		msgFont := a.messageFontFor(msgPct, sc.MessageText)
-		lineH := a.messageRowPitchLogical(msgPct, msgFont) // same row pitch the raster would have used
-		y := textRect.Y
-		for _, line := range c.WrapText(sc.MessageText, wrapW, 0) {
-			if y+lineH > box.Y+box.H {
-				break
-			}
-			a.labelEmoji(msgFont, a.elemEmoji(elemMessage, a.messagePct()), textRect.X, y, wrapW, line, chatBaseColor(a, sc, skinned, false))
-			y += lineH
-		}
-		_ = c.Ren.SetClipRect(nil)
-	}
-
-	a.chatZoomWheel(box)
 }
 
 // handleChatSelect runs chatbox text selection and copy: drag selects a rune range, double-click a word, triple-click
@@ -289,32 +118,6 @@ func (a *App) chatSelText(sc *scene.Scene) string {
 	return string(runes[lo:hi])
 }
 
-// drawChatSelHighlight fills the selected range behind the message, one band per wrapped line, clamped to revealed
-// glyphs. The animated path has no per-rune raster, so the whole visible block highlights.
-func (a *App) drawChatSelHighlight(x, y, wrapW int32, sc *scene.Scene) {
-	c := a.ctx
-	m := a.chatRaster()
-	if m == nil { // animated message: whole-block highlight
-		// The animated layout steps by its own row pitch; an unpainted stripe shows between wrapped rows otherwise.
-		lineH := a.chatAnim().RowPitch() // the step Draw will actually use, override included
-		c.Fill(sdl.Rect{X: x, Y: y, W: wrapW, H: int32(a.chatMsgLines(wrapW, sc)) * lineH}, a.highlightFill())
-		return
-	}
-	lo, hi := a.chatSelA, a.chatSelB
-	if lo > hi {
-		lo, hi = hi, lo
-	}
-	if hi > sc.VisibleRunes {
-		hi = sc.VisibleRunes // typewriter: never highlight unrevealed glyphs
-	}
-	fill := a.highlightFill()
-	for i := 0; i < m.Lines(); i++ {
-		if x0, x1, ok := m.LineSpanX(i, lo, hi); ok && x1 > x0 {
-			c.Fill(sdl.Rect{X: x + x0, Y: y + int32(i)*m.LineH(), W: x1 - x0, H: m.LineH()}, fill)
-		}
-	}
-}
-
 // sfxAutoLabel is the SFX picker's "no override" entry: AO2's "Default" row (courtroom.cpp:5488-5493, 5680-5683).
 const sfxAutoLabel = "SFX: auto"
 
@@ -364,9 +167,9 @@ func (a *App) chatMsgLines(wrapW int32, sc *scene.Scene) int {
 
 // ensureChatRaster re-rasterizes the message when text, color, zoom, wrap width or skin presence changed. pct is the
 // resolved message scale, passed in because the themed chatbox folds the theme canvas scale into it (chatboxfit.go).
+// fitH > 0 is an export frame's height: plain text only, shrunk until it fits.
 // The viewport's chat key remembers what was built, so a change re-rasters exactly once.
-func (a *App) ensureChatRaster(wrapW int32, skinned bool, pct int) {
-	sc := a.renderScene() // matches drawChatOverlay (live / slideshow / replay scene)
+func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct int, fitH int32) {
 	st := a.stage()
 	effSig := effectsSig(sc.MessageEffects)
 	// staleAnimChain: an effects line built before a lazily-loaded CJK/emoji font tier landed must re-raster against
@@ -391,7 +194,7 @@ func (a *App) ensureChatRaster(wrapW int32, skinned bool, pct int) {
 	if !staleAnimChain && st.ChatMatches(key) {
 		return
 	}
-	if oldRaw := st.BeginChatRebuild(); oldRaw != sc.MessageRaw {
+	if oldRaw := st.BeginChatRebuild(); oldRaw != sc.MessageRaw && fitH == 0 {
 		a.chatSelActive = false // a new message — drop the stale chatbox highlight/selection
 	}
 	if sc.MessageText == "" {
@@ -399,21 +202,25 @@ func (a *App) ensureChatRaster(wrapW int32, skinned bool, pct int) {
 	}
 	// A message with effect spans takes the per-glyph animated path; every other message keeps the MessageRaster fast
 	// path.
-	if len(sc.MessageEffects) > 0 {
-		glyphs := st.EnsureGlyphCache(glyphCacheCap)
-		anim, font := renderAnimated(a, sc, wrapW, skinned, pct)
-		anim.Warm(a.ctx.Ren, glyphs, font) // render all glyphs up front → 0-alloc draws
-		st.SetChatAnimated(key, anim, font)
-	} else {
+	if fitH > 0 {
+		if raster := a.fitChatRaster(sc, wrapW, fitH, pct, skinned, false); raster != nil {
+			st.SetChatRaster(key, raster)
+		}
+		return
+	}
+	if len(sc.MessageEffects) == 0 {
 		raster, err := renderRaster(a, sc, wrapW, skinned, pct, false)
-		if err != nil {
-			// Arm the plain-label fallback so drawChatOverlay still shows the text, and log the SDL error.
-			a.pushDebug("chatbox raster failed: " + err.Error() + " — drawing the message unrasterized")
-			st.SetChatFailed(sc.MessageText)
+		if err == nil {
+			st.SetChatRaster(key, raster)
 			return
 		}
-		st.SetChatRaster(key, raster)
+		// The per-glyph painter needs no line texture, so it still shows a message whose raster SDL refused.
+		a.pushDebug("chatbox raster failed: " + err.Error() + " — drawing the message glyph by glyph")
 	}
+	glyphs := st.EnsureGlyphCache(glyphCacheCap)
+	anim, font := renderAnimated(a, sc, wrapW, skinned, pct)
+	anim.Warm(a.ctx.Ren, glyphs, font) // render all glyphs up front → 0-alloc draws
+	st.SetChatAnimated(key, anim, font)
 }
 
 // chatZoomWheel: Ctrl+wheel over the chatbox zooms the chat text, shared by both chatbox flavors.

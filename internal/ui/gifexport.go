@@ -296,8 +296,7 @@ type gifExportJob struct {
 	maxFrames int           // frame cap for this size (memory-budgeted)
 	stamp     string        // #74 watermark text ("" = off), resolved once at start
 
-	// Conversation chatbox raster, rebuilt per message and revealed rune by rune. Cached here, never the live
-	// a.chatRaster().
+	// The comic bubble's raster, rebuilt per message; the GIF chatbox keeps its text on the job's pane.
 	chatRaster *render.MessageRaster
 	chatText   string
 	chatPct    int // export chat-font scale (fitted to the capture size, not live zoom)
@@ -755,34 +754,13 @@ func (a *App) tickGifWarm(j *gifExportJob) {
 	}
 }
 
-// drawGifChatbox composites the conversation chatbox (speaker name and the message typed out to the current rune) over
-// the captured scene. It mirrors the live flat-panel look and reuses renderRaster, but takes no input (no wheel zoom)
-// and caches its raster on the export job, never the live stage's chat raster. Render thread only (inside the capture draw
-// callback). gifChatNameRowH is the speaker-name row above the message text; the message is drawn this far below the
-// box top.
-const gifChatNameRowH = 24
-
-// gifChatboxHeight sizes the export chatbox to fit the rasterized message (height textH) in the capture frame (height
-// vpH): name row, text and padding, floored so a one-word line still gets a panel and capped at 3/5 of the frame. A
-// long message clips inside the box.
-func gifChatboxHeight(textH, vpH int32) int32 {
-	h := gifChatNameRowH + textH + 10
-	if minH := vpH / 5; h < minH {
-		h = minH
-	}
-	if maxH := vpH * 3 / 5; h > maxH {
-		h = maxH
-	}
-	return h
-}
-
 // fitChatRaster rasterizes the message at the export font scale (pct), shrinking the font if the message would overflow
 // the tallest the box can be (3/5 of the frame), so a full ~256-char line fits. Bounded iterations, floored at the min
 // chat scale. Render thread only.
 func (a *App) fitChatRaster(sc *scene.Scene, wrapW, vpH int32, pct int, skinned, comicInk bool) *render.MessageRaster {
-	maxTextH := vpH*3/5 - gifChatNameRowH - 10
-	if maxTextH < gifChatNameRowH {
-		maxTextH = gifChatNameRowH
+	maxTextH := vpH*3/5 - chatBoxTopStrip - chatBoxBottomPad
+	if maxTextH < chatBoxTopStrip {
+		maxTextH = chatBoxTopStrip
 	}
 	for attempt := 0; attempt < 5; attempt++ {
 		r, err := renderRaster(a, sc, wrapW, skinned, pct, comicInk)
@@ -825,7 +803,16 @@ func (a *App) drawExportScene(j *gifExportJob, sc *scene.Scene, dst sdl.Rect) {
 		}
 	}
 	a.exportGraphPane(j).stage.Render(a.ctx.Ren, sc, dst)
-	a.drawGifChatbox(j, sc, dst) // composite the conversation over the scene
+	a.drawExportChatbox(j, sc, chatboxSpec{vp: dst})
+}
+
+// drawExportChatbox draws the frame's chatbox through the export's own pane, by the live chatbox's rules.
+func (a *App) drawExportChatbox(j *gifExportJob, sc *scene.Scene, s chatboxSpec) {
+	s.exportPct = j.chatPct
+	saved := a.pane
+	a.pane = a.exportGraphPane(j)
+	a.drawChatbox(sc, s)
+	a.pane = saved
 }
 
 // drawGifThemedFrame renders the export frame through the theme's design geometry: the courtroom backdrop over the
@@ -859,9 +846,9 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect,
 	c.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	a.exportGraphPane(j).stage.Render(c.Ren, sc, vp)
 	if box, ok := lay.rect("ao2_chatbox"); ok {
-		a.drawGifThemedChatbox(j, sc, box, lay)
+		a.drawExportChatbox(j, sc, chatboxSpec{vp: vp, lay: lay, box: box})
 	} else {
-		a.drawGifChatbox(j, sc, vp) // theme has no chatbox rect: bottom overlay over the stage
+		a.drawExportChatbox(j, sc, chatboxSpec{vp: vp}) // theme has no chatbox rect: bottom overlay over the stage
 	}
 
 	// Bands 2 and 3: over the stage and the chatbox. They are adjacent because the widgets the live pass puts between
@@ -882,127 +869,6 @@ func (a *App) exportCondSource(j *gifExportJob) elemCondSource {
 	src.side = j.room.Scene.Position
 	src.shout = j.room.CurrentShout()
 	return src
-}
-
-// drawGifThemedChatbox draws the export chatbox at the theme's ao2_chatbox rect: the chatbox skin (or a flat panel),
-// and the showname and message at their chatbox-relative design rects, clipped to the box. It mirrors drawThemedChatBox
-// but reads the export room's scene and its own raster (j.chatRaster).
-func (a *App) drawGifThemedChatbox(j *gifExportJob, sc *scene.Scene, box sdl.Rect, lay *themeLayoutCache) {
-	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
-		return
-	}
-	c := a.ctx
-	// Per-character chatbox wins over the theme skin (AO2 get_chat priority), as in the live themed chatbox.
-	var charSkin *sdl.Texture
-	if sc.ChatSkinBase != "" {
-		if page, ok := a.d.Store.Get(sc.ChatSkinBase); ok && len(page.Frames) > 0 {
-			charSkin = page.Frames[0]
-		}
-	}
-	skinPage, themeSkinned := a.themePage(themeStemChatbox)
-	skinned := charSkin != nil || themeSkinned
-
-	// showname and message sit at their chatbox-relative design rects (AO2 child semantics), falling back to the
-	// classic offsets when the theme omits them. The arithmetic is shared with the live chatbox; the export keeps only
-	// its taller fallback name row (gifChatNameRowH), used when the theme declares no `message` rect. Resolved before
-	// the skin is painted because the widen-and-swap ladder below decides which skin is painted.
-	nameBox, msgBox := chatboxTextRects(box, lay, box.Y+gifChatNameRowH)
-	msgX, msgY, wrapW := msgBox.X, msgBox.Y, msgBox.W
-
-	nameCol := ColAccent
-	if skinned && sc.ChatSkinNameHas {
-		nameCol = sdl.Color{R: sc.ChatSkinNameColor.R, G: sc.ChatSkinNameColor.G, B: sc.ChatSkinNameColor.B, A: 255}
-	} else if skinned && a.themeHasName {
-		nameCol = a.themeNameCol
-	}
-	if a.d.Prefs.Load().NameColors { // per-speaker name colour wins over accent/theme
-		nameCol = nameColor(sc.ShownameText, float64(a.d.Prefs.Load().NameSat)/100, float64(a.d.Prefs.Load().NameVal)/100)
-	}
-	// Shared with the live chatbox (chatboxfit.go): the showname's point size folds with the export layout's own canvas
-	// scale (lay was built for the capture frame), so a name keeps its proportion to its box.
-	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, sc.ShownameText)
-	// The widen-and-swap ladder is shared too: a long showname that pushed the live chatbox onto its `med` skin must do
-	// the same for the export, against the capture-frame layout.
-	if charSkin == nil {
-		nameBox, skinPage = a.chatboxSkinLadder(nameBox, lay, skinPage, snFont, snEmoji, sc.ShownameText, nameCol)
-	}
-
-	if charSkin != nil {
-		c.cgoRect = box
-		c.copy(charSkin, nil, &c.cgoRect)
-	} else if themeSkinned {
-		c.cgoRect = box
-		c.copy(a.themeFrame(skinPage), nil, &c.cgoRect)
-	} else {
-		c.Fill(box, sdl.Color{R: 16, G: 16, B: 24, A: 215})
-		c.Border(box, ColAccent)
-	}
-	nameX, nameW := a.shownameSpanFor(nameBox, snFont, snEmoji, sc.ShownameText, nameCol)
-	a.labelEmoji(snFont, snEmoji, nameX, nameBox.Y, nameW, sc.ShownameText, nameCol)
-
-	// Rasterize once per line, wrapped to the design message width and shrunk to fit the box height (keyed by text like
-	// the default path; only one chatbox path runs per export). The message does not take the canvas fold the showname
-	// takes: j.chatPct (exportChatPct) already derives from the capture height and fitChatRaster shrinks it to fit, so
-	// a third factor would fight the fit loop.
-	if j.chatRaster == nil || j.chatText != sc.MessageText {
-		if j.chatRaster != nil {
-			j.chatRaster.Destroy()
-			j.chatRaster = nil
-		}
-		if sc.MessageText != "" {
-			j.chatRaster = a.fitChatRaster(sc, wrapW, box.H, j.chatPct, skinned, false)
-		}
-		j.chatText = sc.MessageText
-	}
-	if j.chatRaster != nil {
-		_ = c.Ren.SetClipRect(&box)
-		j.chatRaster.Draw(c.Ren, sc.VisibleRunes, msgX, msgY)
-		_ = c.Ren.SetClipRect(nil)
-	}
-}
-
-func (a *App) drawGifChatbox(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
-	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
-		return
-	}
-	c := a.ctx
-	wrapW := vp.W - 16
-	// Rasterize first so the box can be sized to fit the message: the capture is a small fixed frame, and a
-	// live-proportioned box would clip a multi-line message. Rebuilt only when the line changes; the font shrinks so a
-	// full ~256-char line fits.
-	if j.chatRaster == nil || j.chatText != sc.MessageText {
-		if j.chatRaster != nil {
-			j.chatRaster.Destroy()
-			j.chatRaster = nil
-		}
-		if sc.MessageText != "" {
-			j.chatRaster = a.fitChatRaster(sc, wrapW, vp.H, j.chatPct, false, false)
-		}
-		j.chatText = sc.MessageText
-	}
-
-	textH := int32(0)
-	if j.chatRaster != nil {
-		textH = j.chatRaster.Height()
-	}
-	boxH := gifChatboxHeight(textH, vp.H)
-	box := sdl.Rect{X: vp.X, Y: vp.Y + vp.H - boxH, W: vp.W, H: boxH}
-	c.Fill(box, sdl.Color{R: 16, G: 16, B: 24, A: 215})
-	c.Border(box, ColAccent)
-
-	nameCol := ColAccent
-	if a.d.Prefs.Load().NameColors { // per-speaker name colour, same as the live chatbox
-		nameCol = nameColor(sc.ShownameText, float64(a.d.Prefs.Load().NameSat)/100, float64(a.d.Prefs.Load().NameVal)/100)
-	}
-	// Same covering-face pick as the live nameplate, so a non-Latin showname renders instead of tofu.
-	a.labelEmoji(a.elemFontFor(elemShowname, DefaultScalePct, sc.ShownameText), a.elemEmoji(elemShowname, DefaultScalePct), // #39: theme showname family/size
-		box.X+8, box.Y+4, box.W-16, sc.ShownameText, nameCol)
-
-	if j.chatRaster != nil {
-		_ = c.Ren.SetClipRect(&box) // the cap case stays inside the box, never off-frame
-		j.chatRaster.Draw(c.Ren, sc.VisibleRunes, box.X+8, box.Y+gifChatNameRowH)
-		_ = c.Ren.SetClipRect(nil)
-	}
 }
 
 // exportStamp resolves the watermark text once per export: the custom text, or when blank the recording's asset host

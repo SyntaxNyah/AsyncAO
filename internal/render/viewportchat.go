@@ -1,6 +1,7 @@
 package render
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
@@ -21,20 +22,33 @@ type ChatTextKey struct {
 	Centered   bool
 }
 
+// ShownameKey is everything a cached showname raster depends on; equal keys reuse it.
+type ShownameKey struct {
+	Text   string
+	Color  sdl.Color
+	Font   *ttf.Font
+	Emoji  *ttf.Font
+	Bold   bool
+	DevPct int32
+	Gen    int
+}
+
+// ShownameMatches reports whether the cached showname raster was built for key.
+func (v *Viewport) ShownameMatches(key ShownameKey) bool { return v.name != nil && v.nameKey == key }
+
+// SetShowname replaces the cached showname raster; nil clears it.
+func (v *Viewport) SetShowname(key ShownameKey, m *MessageRaster) {
+	if v.name != nil && v.name != m {
+		v.name.Destroy()
+	}
+	v.name, v.nameKey = m, key
+}
+
 // Raster returns the plain message raster, nil when none is cached.
 func (v *Viewport) Raster() *MessageRaster { return v.raster }
 
 // Animated returns the per-glyph animated text, nil when none is cached.
 func (v *Viewport) Animated() *AnimatedText { return v.anim }
-
-// AnimatedFont returns the face the animated text was laid out with.
-func (v *Viewport) AnimatedFont() *ttf.Font { return v.animFont }
-
-// FailedText returns the message whose raster could not be built, arming the plain-label fallback.
-func (v *Viewport) FailedText() string { return v.failed }
-
-// GlyphCache returns the shared white-glyph cache, nil until an animated message creates it.
-func (v *Viewport) GlyphCache() *GlyphCache { return v.glyphs }
 
 // EnsureGlyphCache returns the glyph cache, creating it at cap on first use.
 func (v *Viewport) EnsureGlyphCache(cap int) *GlyphCache {
@@ -61,25 +75,20 @@ func (v *Viewport) BeginChatRebuild() string {
 		v.raster = nil
 	}
 	v.anim, v.animFont = nil, nil
-	v.failed = ""
 	return v.key.Raw
 }
 
 // SetChatRaster stores a freshly built raster as the current chat text.
 func (v *Viewport) SetChatRaster(key ChatTextKey, raster *MessageRaster) {
 	v.raster, v.anim, v.animFont = raster, nil, nil
-	v.key, v.failed = key, ""
+	v.key = key
 }
 
 // SetChatAnimated stores a freshly laid-out animated message as the current chat text.
 func (v *Viewport) SetChatAnimated(key ChatTextKey, anim *AnimatedText, font *ttf.Font) {
 	v.raster, v.anim, v.animFont = nil, anim, font
-	v.key, v.failed = key, ""
+	v.key = key
 }
-
-// SetChatFailed records that the message could not be rasterized; the next frame retries and, until then, the caller
-// draws the plain wrapped label.
-func (v *Viewport) SetChatFailed(text string) { v.failed = text }
 
 // InvalidateChatText forces the next Ensure to rebuild the chat text without discarding the cached copy yet.
 func (v *Viewport) InvalidateChatText() { v.key.Text = "" }
@@ -90,7 +99,11 @@ func (v *Viewport) ReleaseChat() {
 		v.raster.Destroy()
 	}
 	v.raster, v.anim, v.animFont = nil, nil, nil
-	v.key, v.failed = ChatTextKey{}, ""
+	v.key = ChatTextKey{}
+	if v.name != nil {
+		v.name.Destroy()
+	}
+	v.name, v.nameKey = nil, ShownameKey{}
 }
 
 // PurgeChat frees the cached chat raster, layout and white-glyph textures.

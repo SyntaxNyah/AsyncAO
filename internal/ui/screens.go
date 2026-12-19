@@ -155,10 +155,10 @@ func (a *App) drawCourtroom(w, h int32) {
 		a.handleSpriteDrag(vp)
 		a.handleSpriteHide(vp) // right-click → hide-sprite confirm (default ON)
 	}
-	a.handleHotkeys()                 // Ctrl-chords (shouts, pos, music, screenshot...)
-	a.drawChatOverlay(vp, true, w, h) // classic layout: the chatbox is a movable slot
-	a.drawOverlayChatLayer(vp)        // effects.ini layer=chat: over the chatbox (courtroom.cpp:3234-3237)
-	a.drawCourtOverlays(vp, nil)      // HP bars, clocks, badges, splashes
+	a.handleHotkeys() // Ctrl-chords (shouts, pos, music, screenshot...)
+	// Classic layout: the chatbox is a movable slot.
+	a.drawChatbox(a.renderScene(), chatboxSpec{vp: vp, movable: true, winW: w, winH: h})
+	a.drawCourtOverlays(vp, nil) // HP bars, clocks, badges, splashes
 
 	// The kit has no z-aware input, so controls under a modal simply don't draw. Skipped for either layout editor; see
 	// modalReturnSkippedWhileEditing.

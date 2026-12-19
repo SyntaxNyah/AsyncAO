@@ -528,7 +528,7 @@ func TestDrawCourtroomEggZeroAlloc(t *testing.T) {
 	// bodies have to be gated — the sweep's per-edge fill loop and the five nested
 	// stage loops are the alloc-prone ones. drawCourtroom covers both halves of the
 	// four two-part eggs: renderViewportZoomed reaches drawStageEgg,
-	// drawChatOverlay reaches drawChatEgg. Re-drive the SAME speaker (char 0
+	// drawChatbox reaches drawChatEgg. Re-drive the SAME speaker (char 0
 	// "Witch", whose stage bases the staging already made resident) with each
 	// creator-name message, settle the typewriter, and assert zero allocs.
 	for _, tc := range []struct {
@@ -757,7 +757,7 @@ func TestEggShardGlintIsAFlashNotAPulse(t *testing.T) {
 
 // TestEggSceneTextMirrorsChatboxGate pins the agreement between the egg's two
 // halves. The stage petals refresh from eggSceneText while the chatbox ring
-// refreshes from drawChatEgg, and drawChatOverlay early-returns on a blankpost /
+// refreshes from drawChatEgg, and drawChatbox skips the chatbox on a blankpost /
 // empty scene — so if eggSceneText did NOT reproduce that same gate, a blankpost
 // carrying a trigger word would latch the kind and leave petals falling over a
 // stage whose chatbox never drew (and never cleared it).

@@ -575,19 +575,6 @@ func (a *App) outgoingEffectsField() string {
 	return courtroom.BuildEffectsField(name, folder, sound)
 }
 
-// drawOverlayChatLayer paints the chat-rung overlay; AO2 reparents it onto the Courtroom (courtroom.cpp:3234-3237),
-// so it must paint after the chatbox, not in Viewport.Render.
-func (a *App) drawOverlayChatLayer(vp sdl.Rect) {
-	if a.d.Viewport == nil || a.ctx == nil {
-		return
-	}
-	// A themed layout can reach this with no chatbox rect, so renderScene's a.activeState().room deref needs its own guard.
-	if a.activeState().room == nil && !(a.replaying && a.replayRoom != nil) {
-		return
-	}
-	a.d.Viewport.DrawOverlayChat(a.ctx.Ren, a.renderScene(), vp)
-}
-
 // overlayIconPagesReset drops cached icon pages when the roster changes shape, because cachedPage keys by index.
 func (a *App) overlayIconPagesReset() {
 	a.overlayIconPages = nil

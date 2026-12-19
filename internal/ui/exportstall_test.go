@@ -46,7 +46,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	t.Cleanup(cleanup)
 	// A fully-initialized Ctx (embedded font, device faces at 100%) so the capture
 	// phase can rasterize the chatbox text into the offscreen target — the bare
-	// &Ctx{} from testTabApp has no font and drawGifChatbox would fault on it.
+	// &Ctx{} from testTabApp has no font and the export chatbox would fault on it.
 	ctx, err := NewCtx(ren)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)

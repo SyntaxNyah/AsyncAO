@@ -8,7 +8,7 @@ import (
 )
 
 // TestViewportChatCache pins the chat-text cache key lifecycle the viewport owns for a pane: a matching key keeps
-// the built raster, invalidation forces a rebuild, a failed build arms the fallback until the next attempt, and
+// the built raster, invalidation forces a rebuild, and
 // releasing the chat drops the raster while keeping the bounded glyph cache.
 func TestViewportChatCache(t *testing.T) {
 	s := NewViewport(nil, false)
@@ -24,10 +24,6 @@ func TestViewportChatCache(t *testing.T) {
 	if s.ChatMatches(ChatTextKey{Raw: "raw two", Text: "two"}) {
 		t.Fatal("a different key must not match the cached raster")
 	}
-	if s.FailedText() != "" {
-		t.Fatal("a successful build must clear the failure text")
-	}
-
 	// InvalidateChatText keeps the raster for this frame but breaks the key so the next Ensure rebuilds.
 	s.InvalidateChatText()
 	if s.Raster() != raster || s.ChatMatches(key) {
@@ -37,18 +33,12 @@ func TestViewportChatCache(t *testing.T) {
 	if old := s.BeginChatRebuild(); old != "raw one" {
 		t.Fatalf("BeginChatRebuild returned old raw %q, want raw one", old)
 	}
-	if s.ChatReady() || s.Raster() != nil || s.FailedText() != "" {
-		t.Fatal("BeginChatRebuild must drop the raster and clear the failure text")
+	if s.ChatReady() || s.Raster() != nil {
+		t.Fatal("BeginChatRebuild must drop the raster")
 	}
-
-	s.SetChatFailed("broken")
-	if s.FailedText() != "broken" || s.ChatReady() || s.ChatMatches(key) {
-		t.Fatal("SetChatFailed must arm the fallback without caching a key")
-	}
-	s.BeginChatRebuild()
 
 	glyphs := s.EnsureGlyphCache(16)
-	if glyphs == nil || s.GlyphCache() != glyphs || s.EnsureGlyphCache(64) != glyphs {
+	if glyphs == nil || s.glyphs != glyphs || s.EnsureGlyphCache(64) != glyphs {
 		t.Fatal("EnsureGlyphCache must create once and reuse the cache")
 	}
 	anim := &AnimatedText{}
@@ -57,11 +47,11 @@ func TestViewportChatCache(t *testing.T) {
 		t.Fatal("SetChatAnimated must install the animated text without a raster")
 	}
 	s.ReleaseChat()
-	if s.ChatReady() || s.Animated() != nil || s.GlyphCache() != glyphs {
+	if s.ChatReady() || s.Animated() != nil || s.glyphs != glyphs {
 		t.Fatal("ReleaseChat must drop text but keep the glyph cache")
 	}
 	s.PurgeChat()
-	if s.GlyphCache() != nil || s.ChatKey() != (ChatTextKey{}) {
+	if s.glyphs != nil || s.ChatKey() != (ChatTextKey{}) {
 		t.Fatal("PurgeChat must drop the glyph cache and clear the key")
 	}
 }
@@ -118,7 +108,7 @@ func TestViewportRebindClearsStageState(t *testing.T) {
 	if s.ChatReady() || s.ChatKey() != (ChatTextKey{}) {
 		t.Errorf("chat text survived Rebind: ready=%v key=%+v", s.ChatReady(), s.ChatKey())
 	}
-	if s.GlyphCache() != glyphs {
+	if s.glyphs != glyphs {
 		t.Error("Rebind dropped the bounded white-glyph cache; it is content-addressed and belongs to the pane")
 	}
 }

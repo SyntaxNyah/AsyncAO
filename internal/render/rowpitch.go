@@ -29,11 +29,3 @@ func (m *MessageRaster) RowPitch() int32 {
 	}
 	return m.lineH
 }
-
-// RowPitch is the row advance in logical px, which this path lays out and draws in.
-func (at *AnimatedText) RowPitch() int32 {
-	if at == nil {
-		return 0
-	}
-	return at.lineH
-}

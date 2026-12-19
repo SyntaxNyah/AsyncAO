@@ -4,7 +4,6 @@ import (
 	"image"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -681,27 +680,3 @@ func mustPage(t *testing.T, a *App, stem string) *render.TexturePage {
 	}
 	return page
 }
-
-// TestShownameLadderReachesBothDrawSites is the mirror-site guard (4.7e).
-//
-// The live themed chatbox and the video / comic export's themed chatbox draw the
-// same theme's chatbox. If only one of them runs the ladder, a long showname
-// renders on the wide plate on screen and spills off the narrow one in the
-// exported file — which is exactly the class of drift chatboxTextRects was
-// consolidated to end.
-func TestShownameLadderReachesBothDrawSites(t *testing.T) {
-	for _, file := range []string{"theme_layout.go", "gifexport.go"} {
-		src, err := os.ReadFile(filepath.Join(".", file))
-		if err != nil {
-			t.Fatalf("read %s: %v", file, err)
-		}
-		if !strings.Contains(string(src), "chatboxSkinLadder(") {
-			t.Errorf("%s draws a themed chatbox without running the showname widen-and-swap ladder — "+
-				"the live chatbox and the export must agree on which skin a long name is on", file)
-		}
-	}
-}
-
-// ---------------------------------------------------------------------------
-// The blank-skin selection's mirror-site guard.
-// ---------------------------------------------------------------------------

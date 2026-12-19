@@ -809,7 +809,7 @@ func (a *App) drawReplayOverlay(w, h int32) {
 	// The replay stage has its own pane, so drawing its chat text never touches the live tab's raster.
 	savedPane := a.pane
 	a.pane = rp
-	a.drawChatOverlay(stage, false, 0, 0) // M16: the spoken text (reads the replay scene via renderScene)
+	a.drawChatbox(&a.replayRoom.Scene, chatboxSpec{vp: stage}) // M16: the spoken text
 	a.pane = savedPane
 	a.drawReplayWarmBanner(stage) // H5: "Loading scene…" + Skip while the FLAT-replay pre-warm runs
 	c.Label(20, 16, "▶ Replaying — "+a.replayName, ColText)

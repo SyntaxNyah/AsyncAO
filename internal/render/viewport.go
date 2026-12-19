@@ -312,7 +312,9 @@ type Viewport struct {
 	animFont *ttf.Font
 	glyphs   *GlyphCache
 	key      ChatTextKey
-	failed   string
+	name     *MessageRaster
+	nameKey  ShownameKey
+	chatRect sdl.Rect // chatbox blit and clip scratch: &local into cgo would allocate per frame
 	// prescale keeps each layer's frame scaled to its size, for SDL's software renderer.
 	prescale bool
 	// flushLayers runs SDL's queued draws after each layer, so a CPU profile shows each layer's cost (-debug).
@@ -993,14 +995,6 @@ func (v *Viewport) drawFill(ren *sdl.Renderer, base string, anim *animState, vp 
 	if dimPct < percentMax {
 		_ = tex.SetColorMod(channelMax, channelMax, channelMax) // restore the shared page
 	}
-}
-
-// DrawOverlayChat draws the chat-layer overlay, which AO2 reparents over the chatbox (courtroom.cpp:3234-3237).
-func (v *Viewport) DrawOverlayChat(ren *sdl.Renderer, sc *scene.Scene, vp sdl.Rect) {
-	if sc == nil {
-		return
-	}
-	v.drawOverlay(ren, sc, vp, scene.OverlayLayerChat)
 }
 
 // drawOverlay blits the overlay for layer; the caller contains it, except chat, which AO2 reparents.

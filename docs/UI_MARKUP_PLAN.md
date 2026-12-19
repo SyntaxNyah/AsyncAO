@@ -1221,6 +1221,29 @@ plus the easter-egg rings around it (`internal/ui/eggs*.go`). The showname place
 recorded baseline beyond run-to-run noise (report both in the commit message); `go test -race
 ./...`, lint and `tools/unusedapi` pass.
 
+**Notes from building (2026-12-19).**
+- The chatbox draws in its own call, `Viewport.DrawChatbox(ren, scene, boxes, vp)`, not inside
+  `Render`: the stage frame, the easter-egg petals, the record button and the zoom clip draw
+  between the scene and the chatbox, and folding them into one call would change that order.
+  `DrawChatbox` also draws the chat-layer effect overlay; `DrawOverlayChat` is gone.
+- `ChatboxBox` carries the skin as a texture, not a store key: the theme's animated frames and
+  its reload-on-eviction stay where they are (`themeFrame`, `themePage`).
+- The showname is a raster the viewport owns (`render.LabelRaster` over the same label the old
+  code drew), so its pixels are unchanged. Boxes are rebuilt every frame into a reused slice;
+  building them is cheap and allocates nothing, so there is no change key.
+- Step 5 is not done: AO2 draws a non-outlined showname at the top of its rect
+  (`courtroom.cpp:93` sets `Qt::AlignLeft` only; `AOChatboxLabel::paintEvent` centres only the
+  outlined mode), which disagrees with "centre the showname". Waiting for the maintainer.
+- The easter-egg rings draw after the chatbox, from `drawChatbox`, the one function that builds
+  the boxes (step 6's second option).
+- Behaviour the old drawers disagreed on, now one rule: reduce motion for text is
+  `ReduceMotion` or `DisableEffects` everywhere (the themed chatbox read only the first); the
+  flat panel takes the user's opacity everywhere (the themed one was fixed at 215); a raster
+  SDL refuses falls back to the per-glyph painter (the plain-label fallback was in `ui`).
+- GIF export now lays out like the live view (skin, box size, bold name, chat-layer overlay)
+  and keeps its text on the job's own viewport; only its font still shrinks to fit the frame.
+  Live frames (classic, classic with a character skin, themed) are pixel-identical to before.
+
 **Stop and ask when.** GIF export needs a drawing difference from the live view that cannot
 be expressed as boxes (for example a different text renderer); the old three drawers disagree
 on a behaviour and it is unclear which one is right (AO2-Client wins; cite the line).

@@ -1,7 +1,6 @@
 package ui
 
-// Where the showname and message land inside a themed chatbox. One file, because the live chatbox (drawThemedChatBox)
-// and the export chatbox (drawGifThemedChatbox) must never drift. The insets are Qt defaults, not theme data.
+// Where the showname and message land inside a themed chatbox. The insets are Qt defaults, not theme data.
 
 import (
 	"strconv"
@@ -219,24 +218,6 @@ func (a *App) chatboxSkinLadder(nameBox sdl.Rect, lay *themeLayoutCache, base *r
 	return nameBox, base
 }
 
-// shownameSpan places the showname inside its box per showname_align, returning the draw origin and usable width.
-// Deliberate divergence from Qt: its offset goes negative for an oversized name and clips the head, while ours floors
-// at zero and clips the tail, since missing first letters are worse. Only a name too long for the widest skin gets
-// here.
-func shownameSpan(box sdl.Rect, textW int32, al shownameAlign) (x, maxW int32) {
-	off := int32(0)
-	switch al {
-	case shownameAlignCenter:
-		off = (box.W - textW) / 2
-	case shownameAlignRight:
-		off = box.W - textW
-	}
-	if off < 0 {
-		off = 0
-	}
-	return box.X + off, box.W - off
-}
-
 // AO2 multiplies design rects and courtroom_fonts.ini point sizes by the same themeScalingFactor()
 // (text_file_functions.cpp:236-239, courtroom.cpp:1217), so `rect width / font size` is an invariant of the theme art.
 // We scale rects by the window fit, so the canvas scale must be folded into the font to keep it.
@@ -295,13 +276,4 @@ func (a *App) themedChatPct(el themeFontElem, userPct int, lay *themeLayoutCache
 func (a *App) themedChatFace(el themeFontElem, userPct int, lay *themeLayoutCache, text string) (primary, emoji *ttf.Font) {
 	pct := a.themedChatPct(el, userPct, lay)
 	return a.elemFontAtPct(el, pct, text), a.ctx.EmojiFont(pct)
-}
-
-// shownameSpanFor is shownameSpan bound to the active theme. The left short-circuit keeps the default path from
-// measuring text at all; centre and right cost one cache probe per frame.
-func (a *App) shownameSpanFor(box sdl.Rect, primary, emoji *ttf.Font, text string, col sdl.Color) (x, maxW int32) {
-	if a.themeShownameAlign == shownameAlignLeft {
-		return box.X, box.W
-	}
-	return shownameSpan(box, a.labelEmojiWidth(primary, emoji, text, col), a.themeShownameAlign)
 }

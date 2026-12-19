@@ -97,10 +97,10 @@ func eggWordChar(s string, i int) bool {
 	return ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9'
 }
 
-// eggSceneText returns the displayed message, or "" when the chatbox is hidden. It must agree with
-// drawChatOverlay's early return, or petals fall over a stage whose chatbox never drew.
+// eggSceneText returns the displayed message, or "" when the chatbox is hidden, so petals never fall over a stage
+// whose chatbox did not draw.
 func eggSceneText(sc *scene.Scene) string {
-	if sc.IsBlankPost || (sc.MessageText == "" && sc.ShownameText == "") {
+	if chatboxHidden(sc) {
 		return ""
 	}
 	return sc.MessageText
@@ -116,7 +116,7 @@ func (a *App) refreshEggKind(text string) (scanned bool) {
 	return true
 }
 
-// drawChatEgg is the egg entry point for both chatbox draw paths; call after the skin and border have drawn.
+// drawChatEgg draws the egg's rings around the chatbox; drawChatbox calls it after the chatbox has drawn.
 func (a *App) drawChatEgg(box sdl.Rect, text string) {
 	a.refreshEggKind(text)
 	if a.activeScreen().eggKind != eggNone && a.d.Prefs.Load().ScreenEffects && !a.d.Prefs.Load().ReduceMotionOn {
@@ -229,7 +229,7 @@ func (a *App) drawCreatorEgg(box sdl.Rect, kind uint8) {
 }
 
 // drawStageEgg paints the viewport half of an egg; drawn before the frame and chat overlay so it falls behind them.
-// It refreshes detection itself: drawChatOverlay returns early on a blankpost, which would keep the old kind.
+// It refreshes detection itself: a hidden chatbox never calls drawChatEgg, which would keep the old kind.
 func (a *App) drawStageEgg(vp sdl.Rect, sc *scene.Scene) {
 	a.refreshEggKind(eggSceneText(sc))
 	if !eggDrawsOnStage(a.activeScreen().eggKind) || !a.d.Prefs.Load().ScreenEffects || a.d.Prefs.Load().ReduceMotionOn {
