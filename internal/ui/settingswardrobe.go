@@ -42,8 +42,9 @@ const (
 	// wardSetDefaultW is the highlight colour's Default button.
 	wardSetDefaultW int32 = 100
 	// wardHexID is the highlight colour's hex field.
-	wardHexID = "wardaccenthex"
 )
+
+var wardHexID = uikit.ID("wardaccenthex")
 
 func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	c := a.ctx
@@ -54,7 +55,7 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 
 	c.Label(pad, y+wardSetLabelY, "Font", uikit.ColText)
 	famRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontFamilyW, H: fieldH}
-	next, below := a.fontFamilyField("wardsetfont", famRect, cur.Family, a.panelFontPlaceholder(uikit.ElemWardrobe))
+	next, below := a.fontFamilyField(uikit.ID("wardsetfont"), famRect, cur.Family, a.panelFontPlaceholder(uikit.ElemWardrobe))
 	if next != cur.Family {
 		cur.Family = next
 		a.d.Prefs.SetPanelFont(wardrobePanelFontID, cur)
@@ -64,7 +65,7 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	y += fieldH + wardSetRowGap + below
 
 	c.Label(pad, y+wardSetLabelY, "Text size", uikit.ColText)
-	const sizeID = "wardsetsize"
+	sizeID := uikit.ID("wardsetsize")
 	sizeRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontSizeW, H: fieldH}
 	shown := a.panelSizeText(sizeID, wardrobePanelFontID, cur.SizePx)
 	if next, _ := c.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(uikit.ElemWardrobe))); next != shown {
@@ -76,25 +77,25 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	y = a.drawWardrobeIconSize(y)
 	c.Label(pad, y+wardSetLabelY, "Spacing", uikit.ColText)
 	gap := a.d.Prefs.Load().WardrobeGapPx
-	if next := a.pixelSlider("wardsetgap", pad+panelFontLabelW, y, gap, config.WardrobeGapMaxPx); next != gap {
+	if next := a.pixelSlider(uikit.ID("wardsetgap"), pad+panelFontLabelW, y, gap, config.WardrobeGapMaxPx); next != gap {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeGapPx = next })
 	}
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 2 * panelFontLabelW, H: btnH}, "The space between the characters in the Grid view. With less of it, more of them fit into a row.")
 	y += btnH + wardSetRowGap
 	c.Label(pad, y+wardSetLabelY, "Padding", uikit.ColText)
 	cardPad := a.d.Prefs.Load().WardrobePadPx
-	if next := a.pixelSlider("wardsetpad", pad+panelFontLabelW, y, cardPad, config.WardrobePadMaxPx); next != cardPad {
+	if next := a.pixelSlider(uikit.ID("wardsetpad"), pad+panelFontLabelW, y, cardPad, config.WardrobePadMaxPx); next != cardPad {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobePadPx = next })
 	}
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 2 * panelFontLabelW, H: btnH}, wardrobePadTip)
 	y += btnH + wardSetRowGap
-	y = a.drawWardrobeChoice(y, "Opens on", "Server characters", "Favourites",
+	y = a.drawWardrobeChoice(uikit.ID("App.drawWardrobeSettings/drawWardrobeChoice/Opens on"), y, "Opens on", "Server characters", "Favourites",
 		"The list you see when you join a server or open the character list. A theme's own character select screen isn't affected.",
 		func(sn *config.Settings) *bool { return &sn.WardrobeOpenFavourites })
-	y = a.drawWardrobeChoice(y, "Name", "Below icon", "Above icon",
+	y = a.drawWardrobeChoice(uikit.ID("App.drawWardrobeSettings/drawWardrobeChoice/Name"), y, "Name", "Below icon", "Above icon",
 		"Where a card's name sits in the Grid view; the List view always shows it beside the icon.",
 		func(sn *config.Settings) *bool { return &sn.WardrobeNameAbove })
-	y = a.drawWardrobeChoice(y, "Click", "Selects", "Wears",
+	y = a.drawWardrobeChoice(uikit.ID("App.drawWardrobeSettings/drawWardrobeChoice/Click"), y, "Click", "Selects", "Wears",
 		"What one click on a character does. Wears: it switches to the character, or wears it as an iniswap when its slot is taken, as double-click does. A free character in the server's list always takes one click.",
 		func(sn *config.Settings) *bool { return &sn.WardrobeSingleClick })
 	return a.drawWardrobeAccentPicker(y)
@@ -111,7 +112,7 @@ func (a *App) drawWardrobeIconSize(y int32) int32 {
 		if ch.px == cur {
 			bg, fg = uikit.ColAccent, uikit.ColBackground
 		}
-		if c.ButtonCol(sdl.Rect{X: x, Y: y, W: w, H: btnH}, ch.label, bg, uikit.ColPanelHi, uikit.ColAccent, fg) && ch.px != cur {
+		if c.ButtonCol(uikit.ID("App.drawWardrobeIconSize").With(ch.label), sdl.Rect{X: x, Y: y, W: w, H: btnH}, ch.label, bg, uikit.ColPanelHi, uikit.ColAccent, fg) && ch.px != cur {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeIconPxVal = ch.px })
 		}
 		x += w + wardSetGap
@@ -122,7 +123,7 @@ func (a *App) drawWardrobeIconSize(y int32) int32 {
 }
 
 // drawWardrobeChoice is a row of two buttons for a yes/no setting, off then on.
-func (a *App) drawWardrobeChoice(y int32, label, off, on, tip string, field func(*config.Settings) *bool) int32 {
+func (a *App) drawWardrobeChoice(id uikit.WidgetID, y int32, label, off, on, tip string, field func(*config.Settings) *bool) int32 {
 	c := a.ctx
 	pad := a.formX
 	c.Label(pad, y+wardSetLabelY, label, uikit.ColText)
@@ -137,7 +138,7 @@ func (a *App) drawWardrobeChoice(y int32, label, off, on, tip string, field func
 		if ch.value == cur {
 			bg, fg = uikit.ColAccent, uikit.ColBackground
 		}
-		if c.ButtonCol(r, ch.label, bg, uikit.ColPanelHi, uikit.ColAccent, fg) && ch.value != cur {
+		if c.ButtonCol(id.With(ch.label), r, ch.label, bg, uikit.ColPanelHi, uikit.ColAccent, fg) && ch.value != cur {
 			a.d.Prefs.Update(func(sn *config.Settings) { *field(sn) = ch.value })
 		}
 		x += wardSetChoiceW + wardSetGap
@@ -166,7 +167,7 @@ func (a *App) drawWardrobeAccentPicker(y int32) int32 {
 		}
 	}
 	defR := sdl.Rect{X: hx, Y: wy + wardSetHexY + fieldH + wardSetRowGap, W: wardSetDefaultW, H: btnH}
-	if c.Button(defR, "Default") {
+	if c.Button(uikit.ID("App.drawWardrobeAccentPicker/Default"), defR, "Default") {
 		set(0)
 	}
 	c.Tooltip(defR, "Back to the client's own blue")

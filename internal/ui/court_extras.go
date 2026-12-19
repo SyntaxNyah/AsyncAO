@@ -575,7 +575,7 @@ func (a *App) drawJudgeRow(x, y int32) int32 {
 	c := a.ctx
 	put := func(label string) bool {
 		w := c.TextWidth(label) + 16
-		hit := c.Button(sdl.Rect{X: x, Y: y, W: w, H: btnH}, label)
+		hit := c.Button(uikit.ID("App.drawJudgeRow").With(label), sdl.Rect{X: x, Y: y, W: w, H: btnH}, label)
 		x += w + 6
 		return hit
 	}
@@ -764,7 +764,7 @@ func (a *App) drawPosSelect(x, y, h int32) int32 {
 		bg = a.activeState().sess.Background
 	}
 	if bg == "" { // no background yet → nothing to thumbnail; plain text dropdown
-		if next, changed := c.Dropdown("posdd", ctrl, choices, cur); changed {
+		if next, changed := c.Dropdown(uikit.ID("posdd"), ctrl, choices, cur); changed {
 			a.applySide(choices[next]) // also /pos the server so the move is instant, not next-message
 		}
 		return x + adv
@@ -776,7 +776,7 @@ func (a *App) drawPosSelect(x, y, h int32) int32 {
 	if a.activeScreen().posThumbFn == nil { // bind once: a stable fn (reads the live bg/choices), so the per-frame Pos selector never allocates a closure
 		a.activeScreen().posThumbFn = a.posThumbDraw
 	}
-	if next, changed := c.DropdownThumbs("posdd", ctrl, choices, cur, posThumbRowH, posThumbW, a.activeScreen().posThumbFn); changed {
+	if next, changed := c.DropdownThumbs(uikit.ID("posdd"), ctrl, choices, cur, posThumbRowH, posThumbW, a.activeScreen().posThumbFn); changed {
 		a.applySide(choices[next]) // also /pos the server so the move is instant, not next-message
 	}
 	return x + adv
@@ -985,19 +985,19 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 		availW = 0
 	}
 	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), uikit.ColText, false)
-	if c.Button(closeB, "Close") {
+	if c.Button(uikit.ID("App.drawEvidencePanel/Close"), closeB, "Close") {
 		a.activeScreen().showEvid = false
 		c.PopClip(titleClip)
 		return
 	}
-	if c.Button(addB, "Add new") {
+	if c.Button(uikit.ID("App.drawEvidencePanel/Add new"), addB, "Add new") {
 		a.startEvidenceAdd()
 	}
 	popLabel := "Pop out"
 	if a.activeScreen().evidInspectorDetached {
 		popLabel = "Pop in"
 	}
-	if c.Button(popB, popLabel) {
+	if c.Button(uikit.ID("App.drawEvidencePanel/PopToggle"), popB, popLabel) {
 		a.activeScreen().evidInspectorDetached = !a.activeScreen().evidInspectorDetached
 	}
 	// List/grid layout toggle: a quick flip between the DRO icon list and the AO2 thumbnail grid, not persisted.
@@ -1005,7 +1005,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	if a.activeScreen().evidGridView {
 		viewLabel = "View: Grid"
 	}
-	if c.Button(viewB, viewLabel) {
+	if c.Button(uikit.ID("App.drawEvidencePanel/ViewToggle"), viewB, viewLabel) {
 		a.activeScreen().evidGridView = !a.activeScreen().evidGridView
 		a.activeScreen().evidScroll = 0 // reflow: start the new layout scrolled to the top
 	}
@@ -1024,7 +1024,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 		a.activeScreen().evidIconSize = evidIconDefault
 	}
 	c.Label(r.X+pad, contentTop+4, "Icon size:", uikit.ColTextDim)
-	a.activeScreen().evidIconSize = evidIconMin + c.Slider("evidiconsize",
+	a.activeScreen().evidIconSize = evidIconMin + c.Slider(uikit.ID("evidiconsize"),
 		sdl.Rect{X: r.X + pad + 66, Y: contentTop + 3, W: 120, H: 16},
 		a.activeScreen().evidIconSize-evidIconMin, evidIconMax-evidIconMin)
 	c.Label(r.X+pad+196, contentTop+4, fmt.Sprintf("%d px", a.activeScreen().evidIconSize), uikit.ColTextDim)
@@ -1034,13 +1034,13 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	// thumbnails re-demand against the new source.
 	streamB := sdl.Rect{X: r.X + pad, Y: contentTop + 1, W: 176, H: btnH}
 	if a.activeScreen().evidStream {
-		if c.ButtonCol(streamB, "Streaming from server", uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground) {
+		if c.ButtonCol(uikit.ID("App.drawEvidencePanel/StreamToggle"), streamB, "Streaming from server", uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground) {
 			a.activeScreen().evidStream = false
 			a.activeScreen().evidAsk = nil
 		}
 		c.Tooltip(streamB, "Evidence images are streaming from the server. Click to switch back to your local folders.")
 	} else {
-		if c.Button(streamB, "Stream from server") {
+		if c.Button(uikit.ID("App.drawEvidencePanel/StreamToggle"), streamB, "Stream from server") {
 			a.activeScreen().evidStream = true
 			a.activeScreen().evidAsk = nil
 		}
@@ -1057,15 +1057,17 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 		listRect = sdl.Rect{X: r.X + pad, Y: contentTop, W: leftW - 2*pad, H: r.Y + r.H - contentTop - pad}
 		inspRect = sdl.Rect{X: r.X + leftW + pad, Y: contentTop, W: leftW - 2*pad, H: r.Y + r.H - contentTop - pad}
 	}
+	menuMark := a.publishEvidenceContextMenu()
 	if a.activeScreen().evidGridView {
 		a.drawEvidenceGrid(listRect)
 	} else {
 		a.drawEvidenceList(listRect)
 	}
+	a.drawEvidenceContextMenu(uikit.ID("App.drawEvidencePanel/drawEvidenceContextMenu"), menuMark)
 	if a.activeScreen().evidInspectorDetached {
 		return // the inspector draws in its own window (drawEvidenceInspectorWindow)
 	}
-	a.drawEvidenceInspector(inspRect)
+	a.drawEvidenceInspector(uikit.ID("App.drawEvidencePanel/drawEvidenceInspector"), inspRect)
 }
 
 // drawEvidenceList draws the DRO-style icon list with a right-click context menu. The wheel scrolls the list
@@ -1081,7 +1083,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 	contentH := int32(len(a.activeState().sess.Evidence)) * (rowH + 4)
 	a.activeScreen().evidScroll -= c.WheelIn(list) * uikit.ScrollStepPx
 	track := sdl.Rect{X: list.X + list.W - uikit.ScrollBarW, Y: list.Y, W: uikit.ScrollBarW, H: list.H}
-	a.activeScreen().evidScroll = c.VScrollbar("evidlist", track, a.activeScreen().evidScroll, contentH, list.H)
+	a.activeScreen().evidScroll = c.VScrollbar(uikit.ID("evidlist"), track, a.activeScreen().evidScroll, contentH, list.H)
 	listClipPrev := c.PushClip(list)
 	rowW := list.W - uikit.ScrollBarW
 	for i := range a.activeState().sess.Evidence {
@@ -1104,7 +1106,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		}
 		c.Border(iconR, uikit.ColPanelHi)
 		c.LabelClipped(row.X+icon+8, row.Y+(rowH-evidNameLineH)/2, rowW-icon-12, item.Name, uikit.ColText)
-		if c.ClickedIn(row) {
+		if c.Pressable(uikit.ID("App.drawEvidenceList/row").At(i), row, uikit.PressOpts{}).Clicked {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
 		}
@@ -1114,9 +1116,6 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		}
 	}
 	c.PopClip(listClipPrev)
-	if a.activeScreen().evidCtxMenu {
-		a.drawEvidenceContextMenu()
-	}
 }
 
 // drawEvidenceGrid draws the AO2-style thumbnail grid (the grid side of the list/grid toggle), with the same
@@ -1141,7 +1140,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	contentH := rows*(cell+cellGap+evidNameBandH) - cellGap
 	a.activeScreen().evidScroll -= c.WheelIn(grid) * uikit.ScrollStepPx
 	track := sdl.Rect{X: grid.X + grid.W - uikit.ScrollBarW, Y: grid.Y, W: uikit.ScrollBarW, H: grid.H}
-	a.activeScreen().evidScroll = c.VScrollbar("evidgrid", track, a.activeScreen().evidScroll, contentH, grid.H)
+	a.activeScreen().evidScroll = c.VScrollbar(uikit.ID("evidgrid"), track, a.activeScreen().evidScroll, contentH, grid.H)
 	clipPrev := c.PushClip(grid)
 	for i := range a.activeState().sess.Evidence {
 		item := &a.activeState().sess.Evidence[i]
@@ -1171,7 +1170,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 			c.LabelClipped(cx+(cell-lw)/2, ny, cell, line, uikit.ColTextDim)
 			ny += evidNameLineH
 		}
-		if c.ClickedIn(rc) {
+		if c.Pressable(uikit.ID("App.drawEvidenceGrid/rc").At(i), rc, uikit.PressOpts{}).Clicked {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
 		}
@@ -1181,14 +1180,11 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 		}
 	}
 	c.PopClip(clipPrev)
-	if a.activeScreen().evidCtxMenu {
-		a.drawEvidenceContextMenu()
-	}
 }
 
 // drawEvidenceInspector draws the inspector (right column or popped-out window body) into rect. Editing is merged
 // in as a toggle rather than swapping the whole panel.
-func (a *App) drawEvidenceInspector(rect sdl.Rect) {
+func (a *App) drawEvidenceInspector(id uikit.WidgetID, rect sdl.Rect) {
 	c := a.ctx
 	ix, iw := rect.X, rect.W
 
@@ -1227,7 +1223,7 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	viewport := sdl.Rect{X: ix, Y: iy, W: descTextW, H: viewH}
 	a.activeScreen().evidDescScroll -= c.WheelIn(viewport) * uikit.ScrollStepPx
 	descTrack := sdl.Rect{X: ix + descTextW, Y: iy, W: uikit.ScrollBarW, H: viewH}
-	a.activeScreen().evidDescScroll = c.VScrollbar("eviddescscroll", descTrack, a.activeScreen().evidDescScroll, descContentH, viewH)
+	a.activeScreen().evidDescScroll = c.VScrollbar(uikit.ID("eviddescscroll"), descTrack, a.activeScreen().evidDescScroll, descContentH, viewH)
 	clipPrev := c.PushClip(viewport)
 	dy := iy - a.activeScreen().evidDescScroll
 	for _, line := range lines {
@@ -1244,27 +1240,27 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	// Present-image override: present this picture instead of the evidence's own image.
 	c.Label(ix, iy, "Present image (optional):", uikit.ColTextDim)
 	iy += 16
-	a.draftRef().EvidenceImage, _ = c.TextField("evpresentimg", sdl.Rect{X: ix, Y: iy, W: iw, H: fieldH}, a.draftRef().EvidenceImage, "leave blank to use the evidence's image")
+	a.draftRef().EvidenceImage, _ = c.TextField(uikit.ID("evpresentimg"), sdl.Rect{X: ix, Y: iy, W: iw, H: fieldH}, a.draftRef().EvidenceImage, "leave blank to use the evidence's image")
 	iy += fieldH + 8
 	presentLabel := "Present with next message"
 	if a.draftRef().EvidencePresent {
 		presentLabel = "Presenting — click to cancel"
 	}
-	if c.Button(sdl.Rect{X: ix, Y: iy, W: iw, H: btnH}, presentLabel) {
+	if c.Button(id.With("PresentToggle"), sdl.Rect{X: ix, Y: iy, W: iw, H: btnH}, presentLabel) {
 		a.draftRef().EvidencePresent = !a.draftRef().EvidencePresent
 	}
 	iy += btnH + 6
-	if c.Button(sdl.Rect{X: ix, Y: iy, W: (iw - 6) / 2, H: btnH}, "Edit") {
+	if c.Button(id.With("Edit"), sdl.Rect{X: ix, Y: iy, W: (iw - 6) / 2, H: btnH}, "Edit") {
 		a.activeScreen().evidEditing = true
 		a.activeScreen().evidName, a.activeScreen().evidDesc, a.activeScreen().evidImage = sel.Name, sel.Description, sel.Image
 	}
-	if c.Button(sdl.Rect{X: ix + (iw-6)/2 + 6, Y: iy, W: (iw - 6) / 2, H: btnH}, "Delete") {
+	if c.Button(id.With("Delete"), sdl.Rect{X: ix + (iw-6)/2 + 6, Y: iy, W: (iw - 6) / 2, H: btnH}, "Delete") {
 		a.activeState().sess.DeleteEvidence(a.activeScreen().evidIdx)
 		a.draftRef().EvidencePresent = false
 	}
 	iy += btnH + 6
 	// Pin to the case notebook: name + description in one quoted line.
-	if c.Button(sdl.Rect{X: ix, Y: iy, W: iw, H: btnH}, "Pin to notebook") {
+	if c.Button(id.With("Pin to notebook"), sdl.Rect{X: ix, Y: iy, W: iw, H: btnH}, "Pin to notebook") {
 		a.pinNote("[evidence] " + sel.Name + ": " + sel.Description)
 	}
 }
@@ -1275,7 +1271,7 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 	c := a.ctx
 	ix, iy, iw := rect.X, rect.Y, rect.W
 	c.Label(ix, iy+4, "Name:", uikit.ColText)
-	a.activeScreen().evidName, _ = c.TextField("evname", sdl.Rect{X: ix + 60, Y: iy, W: iw - 60, H: fieldH}, a.activeScreen().evidName, "Evidence name")
+	a.activeScreen().evidName, _ = c.TextField(uikit.ID("evname"), sdl.Rect{X: ix + 60, Y: iy, W: iw - 60, H: fieldH}, a.activeScreen().evidName, "Evidence name")
 	iy += fieldH + 8
 	c.Label(ix, iy, "Description:", uikit.ColText)
 	iy += 18
@@ -1283,7 +1279,7 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 	if descH < 60 {
 		descH = 60
 	}
-	a.activeScreen().evidDesc = c.TextArea("evdesc", sdl.Rect{X: ix, Y: iy, W: iw, H: descH}, a.activeScreen().evidDesc, "What it proves")
+	a.activeScreen().evidDesc = c.TextArea(uikit.ID("evdesc"), sdl.Rect{X: ix, Y: iy, W: iw, H: descH}, a.activeScreen().evidDesc, "What it proves")
 	iy += descH + 8
 	c.Label(ix, iy+4, "Image file:", uikit.ColText)
 	// One Browse button opens the merged local asset sources browser; the width goes to the image field, since asset
@@ -1293,14 +1289,14 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 	if imgW < 60 {
 		imgW = 60
 	}
-	a.activeScreen().evidImage, _ = c.TextField("evimg", sdl.Rect{X: ix + 60, Y: iy, W: imgW, H: fieldH}, a.activeScreen().evidImage, "knife.png (base/evidence/)")
+	a.activeScreen().evidImage, _ = c.TextField(uikit.ID("evimg"), sdl.Rect{X: ix + 60, Y: iy, W: imgW, H: fieldH}, a.activeScreen().evidImage, "knife.png (base/evidence/)")
 	// The picker source follows the panel's "Stream from server" toggle: local folders, or the server's evidence/
 	// index.
 	browseLabel := "Browse…"
 	if a.activeScreen().evidStream {
 		browseLabel = "Server…"
 	}
-	if c.Button(sdl.Rect{X: ix + 60 + imgW + 6, Y: iy, W: browseBtnW, H: fieldH}, browseLabel) {
+	if c.Button(uikit.ID("App.drawEvidenceEditor/Browse"), sdl.Rect{X: ix + 60 + imgW + 6, Y: iy, W: browseBtnW, H: fieldH}, browseLabel) {
 		if a.activeScreen().evidStream {
 			a.openServerEvidencePicker()
 		} else {
@@ -1308,7 +1304,7 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 		}
 	}
 	iy += fieldH + 8
-	if c.Button(sdl.Rect{X: ix, Y: iy, W: 90, H: btnH}, "Save") {
+	if c.Button(uikit.ID("App.drawEvidenceEditor/Save"), sdl.Rect{X: ix, Y: iy, W: 90, H: btnH}, "Save") {
 		name, desc, img := strings.TrimSpace(a.activeScreen().evidName), strings.TrimSpace(a.activeScreen().evidDesc), strings.TrimSpace(a.activeScreen().evidImage)
 		if name != "" {
 			if a.activeScreen().evidIdx < 0 {
@@ -1320,7 +1316,7 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 			a.activeScreen().evidConflict = false
 		}
 	}
-	if c.Button(sdl.Rect{X: ix + 100, Y: iy, W: 90, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawEvidenceEditor/Cancel"), sdl.Rect{X: ix + 100, Y: iy, W: 90, H: btnH}, "Cancel") {
 		a.activeScreen().evidEditing = false
 		a.activeScreen().evidConflict = false
 	}
@@ -1361,7 +1357,7 @@ func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 	c.Border(m, uikit.ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Stop editing?", uikit.ColText)
 	c.Label(m.X+pad, m.Y+50, "You have an unsaved evidence edit. Switching away will discard it.", uikit.ColText)
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Discard") {
+	if c.Button(uikit.ID("App.drawEvidenceDiscardConfirm/Discard"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Discard") {
 		a.activeScreen().evidDiscardConfirm = false
 		a.activeScreen().evidEditing = false
 		a.activeScreen().evidConflict = false
@@ -1372,7 +1368,7 @@ func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 		}
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 130, Y: m.Y + mh - btnH - pad, W: 130, H: btnH}, "Keep editing") {
+	if c.Button(uikit.ID("App.drawEvidenceDiscardConfirm/Keep editing"), sdl.Rect{X: m.X + mw - pad - 130, Y: m.Y + mh - btnH - pad, W: 130, H: btnH}, "Keep editing") {
 		a.activeScreen().evidDiscardConfirm = false
 	}
 }
@@ -1412,10 +1408,10 @@ func (a *App) drawEvidenceCompare(rect sdl.Rect) {
 	c.LabelClipped(leftX, iy, half, "image: "+a.activeScreen().evidImage, uikit.ColTextDim)
 	c.LabelClipped(rightX, iy, half, "image: "+a.activeScreen().evidIncoming.Image, uikit.ColTextDim)
 	iy += 28
-	if c.Button(sdl.Rect{X: ix, Y: iy, W: 120, H: btnH}, "Keep mine") {
+	if c.Button(uikit.ID("App.drawEvidenceCompare/Keep mine"), sdl.Rect{X: ix, Y: iy, W: 120, H: btnH}, "Keep mine") {
 		a.activeScreen().evidConflict = false
 	}
-	if c.Button(sdl.Rect{X: ix + 130, Y: iy, W: 130, H: btnH}, "Accept theirs") {
+	if c.Button(uikit.ID("App.drawEvidenceCompare/Accept theirs"), sdl.Rect{X: ix + 130, Y: iy, W: 130, H: btnH}, "Accept theirs") {
 		a.activeScreen().evidConflict = false
 		a.activeScreen().evidName, a.activeScreen().evidDesc, a.activeScreen().evidImage = a.activeScreen().evidIncoming.Name, a.activeScreen().evidIncoming.Description, a.activeScreen().evidIncoming.Image
 	}
@@ -1463,7 +1459,7 @@ func (a *App) drawEvidenceInspectorWindow(w, h int32, pressed *bool) {
 	}
 	c.Heading(r.X+pad, r.Y+6, title, uikit.ColText)
 	popB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
-	if c.Button(popB, "Pop in") {
+	if c.Button(uikit.ID("App.drawEvidenceInspectorWindow/Pop in"), popB, "Pop in") {
 		a.activeScreen().evidInspectorDetached = false
 		return
 	}
@@ -1472,7 +1468,7 @@ func (a *App) drawEvidenceInspectorWindow(w, h int32, pressed *bool) {
 	a.floatWinResize(&a.activeScreen().evidInspectorWin, grip, r, evidPanelMinW, evidPanelMinH, pressed)
 	a.ctx.ResizeGrip(grip)
 	contentTop := r.Y + floatTitleH + 8
-	a.drawEvidenceInspector(sdl.Rect{X: r.X + pad, Y: contentTop, W: r.W - 2*pad, H: r.Y + r.H - contentTop - pad})
+	a.drawEvidenceInspector(uikit.ID("App.drawEvidenceInspectorWindow/drawEvidenceInspector"), sdl.Rect{X: r.X + pad, Y: contentTop, W: r.W - 2*pad, H: r.Y + r.H - contentTop - pad})
 }
 
 // evidInspectorRect is the detached inspector window's rect (floatWin default size, centred until first placed).
@@ -1480,54 +1476,94 @@ func (a *App) evidInspectorRect(w, h int32) sdl.Rect {
 	return a.activeScreen().evidInspectorWin.rect(evidInspectorDefW, evidInspectorDefH, evidPanelMinW, evidPanelMinH, w, h)
 }
 
-// drawEvidenceContextMenu draws the evidence list's right-click menu (Edit / Delete / Present / Pin) at the click
-// spot. Clicking outside closes it.
-func (a *App) drawEvidenceContextMenu() {
+// evidCtxAction is a row of the evidence right-click menu.
+type evidCtxAction int
+
+const (
+	evidCtxEdit evidCtxAction = iota
+	evidCtxDelete
+	evidCtxPresent
+	evidCtxPin
+)
+
+// evidCtxMenuLabels are the menu's rows, in order.
+var evidCtxMenuLabels = [...]string{
+	evidCtxEdit:    "Edit",
+	evidCtxDelete:  "Delete",
+	evidCtxPresent: "Present",
+	evidCtxPin:     "Pin to notebook",
+}
+
+const (
+	evidCtxMenuW    = int32(140)
+	evidCtxMenuPad  = int32(6)
+	evidCtxMenuRowG = int32(2)
+)
+
+// evidenceContextMenuRect is the open right-click menu's rect, empty while it is closed.
+func (a *App) evidenceContextMenuRect() sdl.Rect {
+	s := a.activeScreen()
+	if !s.evidCtxMenu {
+		return sdl.Rect{}
+	}
+	h := int32(len(evidCtxMenuLabels))*btnH + 2*evidCtxMenuPad
+	return sdl.Rect{X: s.evidCtxX, Y: s.evidCtxY, W: evidCtxMenuW, H: h}
+}
+
+// publishEvidenceContextMenu covers the open menu's rect before the list draws, so the rows under the menu leave its
+// presses to it; it returns the mark drawEvidenceContextMenu releases.
+func (a *App) publishEvidenceContextMenu() int {
+	mark := a.ctx.OverlayMark()
+	a.ctx.AddOverlay(a.evidenceContextMenuRect())
+	return mark
+}
+
+// drawEvidenceContextMenu draws the evidence list's right-click menu at the click spot and releases the cover
+// publishEvidenceContextMenu published at mark. A press outside closes it.
+func (a *App) drawEvidenceContextMenu(id uikit.WidgetID, mark int) {
 	c := a.ctx
+	defer c.ReleaseOverlays(mark)
+	if !a.activeScreen().evidCtxMenu {
+		return
+	}
 	if a.activeScreen().evidIdx < 0 || a.activeScreen().evidIdx >= len(a.activeState().sess.Evidence) {
 		a.activeScreen().evidCtxMenu = false
 		return
 	}
-	items := []struct {
-		label string
-		act   func()
-	}{
-		{"Edit", func() {
-			sel := &a.activeState().sess.Evidence[a.activeScreen().evidIdx]
-			a.activeScreen().evidEditing = true
-			a.activeScreen().evidName, a.activeScreen().evidDesc, a.activeScreen().evidImage = sel.Name, sel.Description, sel.Image
-			a.activeScreen().evidCtxMenu = false
-		}},
-		{"Delete", func() {
-			a.activeState().sess.DeleteEvidence(a.activeScreen().evidIdx)
-			a.draftRef().EvidencePresent = false
-			a.activeScreen().evidCtxMenu = false
-		}},
-		{"Present", func() {
-			a.draftRef().EvidencePresent = !a.draftRef().EvidencePresent
-			a.activeScreen().evidCtxMenu = false
-		}},
-		{"Pin to notebook", func() {
-			sel := &a.activeState().sess.Evidence[a.activeScreen().evidIdx]
-			a.pinNote("[evidence] " + sel.Name + ": " + sel.Description)
-			a.activeScreen().evidCtxMenu = false
-		}},
-	}
-	mw := int32(140)
-	mh := int32(len(items))*btnH + 12
-	menu := sdl.Rect{X: a.activeScreen().evidCtxX, Y: a.activeScreen().evidCtxY, W: mw, H: mh}
-	if c.Clicked() && !c.Hovering(menu) {
-		a.activeScreen().evidCtxMenu = false // left-click anywhere outside dismisses
+	owner := c.PushOverlayOwner(mark)
+	defer c.PopOverlayOwner(owner)
+	menu := a.evidenceContextMenuRect()
+	if c.TakePressOutside(menu) {
+		a.activeScreen().evidCtxMenu = false // left-press anywhere outside dismisses
 		return
 	}
 	c.Fill(menu, uikit.ColPanel)
 	c.Border(menu, uikit.ColAccent)
-	y := menu.Y + 6
-	for _, it := range items {
-		if c.Button(sdl.Rect{X: menu.X + 6, Y: y, W: mw - 12, H: btnH}, it.label) {
-			it.act()
+	y := menu.Y + evidCtxMenuPad
+	for i, label := range evidCtxMenuLabels {
+		if c.Button(id.With("item").At(i), sdl.Rect{X: menu.X + evidCtxMenuPad, Y: y, W: menu.W - 2*evidCtxMenuPad, H: btnH}, label) {
+			a.evidenceContextMenuAct(evidCtxAction(i))
+			a.activeScreen().evidCtxMenu = false
 		}
-		y += btnH + 2
+		y += btnH + evidCtxMenuRowG
+	}
+}
+
+// evidenceContextMenuAct runs one menu row on the selected evidence.
+func (a *App) evidenceContextMenuAct(act evidCtxAction) {
+	switch act {
+	case evidCtxEdit:
+		sel := &a.activeState().sess.Evidence[a.activeScreen().evidIdx]
+		a.activeScreen().evidEditing = true
+		a.activeScreen().evidName, a.activeScreen().evidDesc, a.activeScreen().evidImage = sel.Name, sel.Description, sel.Image
+	case evidCtxDelete:
+		a.activeState().sess.DeleteEvidence(a.activeScreen().evidIdx)
+		a.draftRef().EvidencePresent = false
+	case evidCtxPresent:
+		a.draftRef().EvidencePresent = !a.draftRef().EvidencePresent
+	case evidCtxPin:
+		sel := &a.activeState().sess.Evidence[a.activeScreen().evidIdx]
+		a.pinNote("[evidence] " + sel.Name + ": " + sel.Description)
 	}
 }
 
@@ -1565,7 +1601,7 @@ func (a *App) drawModcallPanel(w, h int32, pressed *bool) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Heading(r.X+pad, r.Y+6, "Call a moderator", uikit.ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
-	if c.Button(closeB, "Close") {
+	if c.Button(uikit.ID("App.drawModcallPanel/Close"), closeB, "Close") {
 		a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
 		return
 	}
@@ -1578,8 +1614,8 @@ func (a *App) drawModcallPanel(w, h int32, pressed *bool) {
 	}
 
 	c.Label(r.X+pad, r.Y+floatTitleH+8, "Reason (some servers make it optional):", uikit.ColText)
-	a.activeScreen().modReason, _ = c.TextField("modreason", sdl.Rect{X: r.X + pad, Y: r.Y + floatTitleH + 32, W: r.W - 2*pad, H: fieldH}, a.activeScreen().modReason, "What needs attention?")
-	if c.Button(sdl.Rect{X: r.X + pad, Y: r.Y + r.H - btnH - 12, W: 110, H: btnH}, "Call mod") {
+	a.activeScreen().modReason, _ = c.TextField(uikit.ID("modreason"), sdl.Rect{X: r.X + pad, Y: r.Y + floatTitleH + 32, W: r.W - 2*pad, H: fieldH}, a.activeScreen().modReason, "What needs attention?")
+	if c.Button(uikit.ID("App.drawModcallPanel/Call mod"), sdl.Rect{X: r.X + pad, Y: r.Y + r.H - btnH - 12, W: 110, H: btnH}, "Call mod") {
 		a.sendModCall(strings.TrimSpace(a.activeScreen().modReason))
 		a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
 	}

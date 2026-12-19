@@ -69,23 +69,23 @@ func TestTabWalksTheChatChainInEveryLayout(t *testing.T) {
 			"icshownameov", "icshownameov"},
 	}
 	for _, m := range modes {
-		at := slices.Index(m.want, icFieldID)
+		at := slices.Index(m.want, "ic")
 		from := icFieldID
 		for step := range m.want {
 			next := tabFrom(c, m.seq, from, false)
-			if want := m.want[(at+step+1)%len(m.want)]; next != want {
-				t.Fatalf("%s: Tab from %q = %q, want %q (chain %v)", m.name, from, next, want, m.want)
+			if want := uikit.ID(m.want[(at+step+1)%len(m.want)]); next != want {
+				t.Fatalf("%s: Tab from %d = %d, want %d (chain %v)", m.name, from, next, want, m.want)
 			}
 			if back := tabFrom(c, m.seq, next, true); back != from {
-				t.Errorf("%s: Shift+Tab from %q = %q, want %q", m.name, next, back, from)
+				t.Errorf("%s: Shift+Tab from %d = %d, want %d", m.name, next, back, from)
 			}
 			from = next
 		}
-		if fwd := tabFrom(c, m.seq, icFieldID, false); fwd != m.fromIC {
-			t.Errorf("%s: Tab from ic = %q, want %q", m.name, fwd, m.fromIC)
+		if fwd := tabFrom(c, m.seq, icFieldID, false); fwd != uikit.ID(m.fromIC) {
+			t.Errorf("%s: Tab from ic = %d, want %q", m.name, fwd, m.fromIC)
 		}
-		if back := tabFrom(c, m.seq, icFieldID, true); back != m.backIC {
-			t.Errorf("%s: Shift+Tab from ic = %q, want %q", m.name, back, m.backIC)
+		if back := tabFrom(c, m.seq, icFieldID, true); back != uikit.ID(m.backIC) {
+			t.Errorf("%s: Shift+Tab from ic = %d, want %q", m.name, back, m.backIC)
 		}
 	}
 }
@@ -94,22 +94,22 @@ func TestTabWalksTheChatChainInEveryLayout(t *testing.T) {
 // silently dropping out of the AO2 chain: every chat id in every layout must
 // carry a role, and nothing else may.
 func TestTabRankCoversEveryChatFieldID(t *testing.T) {
-	chat := map[string]int{
-		"icshownameov": tabRankShowname,
-		icFieldID:      tabRankIC,
-		"oocmsg":       tabRankOOC,
-		"ooc":          tabRankOOC,
-		"oocname2":     tabRankOOCName,
-		"oocname":      tabRankOOCName,
+	chat := map[uikit.WidgetID]int{
+		uikit.ID("icshownameov"): tabRankShowname,
+		icFieldID:                tabRankIC,
+		uikit.ID("oocmsg"):       tabRankOOC,
+		uikit.ID("ooc"):          tabRankOOC,
+		uikit.ID("oocname2"):     tabRankOOCName,
+		uikit.ID("oocname"):      tabRankOOCName,
 	}
 	for id, want := range chat {
 		if got := ChatTabRank(id); got != want {
-			t.Errorf("ChatTabRank(%q) = %d, want %d", id, got, want)
+			t.Errorf("ChatTabRank(%d) = %d, want %d", id, got, want)
 		}
 	}
-	for _, id := range []string{"logsearch", "musicsearch", "areasearch", "noteadd", "pmmsg", "ic-split", "palette_q", "pairsearch", ""} {
+	for _, id := range []uikit.WidgetID{uikit.ID("logsearch"), uikit.ID("musicsearch"), uikit.ID("areasearch"), uikit.ID("noteadd"), uikit.ID("pmmsg"), uikit.ID("ic-split"), uikit.ID("palette_q"), uikit.ID("pairsearch"), uikit.NoWidget} {
 		if got := ChatTabRank(id); got != uikit.TabRankNone {
-			t.Errorf("ChatTabRank(%q) = %d, want TabRankNone", id, got)
+			t.Errorf("ChatTabRank(%d) = %d, want TabRankNone", id, got)
 		}
 	}
 }

@@ -430,7 +430,7 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	// Pointer over the NAME COLUMN: the grid must not take the wheel.
 	pointAt(ctx, col.X+col.W/2, col.Y+col.H/2)
 	wheelBy(ctx, -1)
-	if got := a.charGridScroll("charscroll", g, 0, 1000); got != 0 {
+	if got := a.charGridScroll(uikit.ID("charscroll"), g, 0, 1000); got != 0 {
 		t.Errorf("the grid scrolled to %d on a wheel notch aimed at the name column", got)
 	}
 	if ctx.WheelTaken() {
@@ -439,7 +439,7 @@ func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	// Pointer over the GRID: it does take the wheel.
 	pointAt(ctx, g.view.X+g.view.W/2, g.view.Y+g.view.H/2)
 	wheelBy(ctx, -1)
-	if got := a.charGridScroll("charscroll", g, 0, 1000); got == 0 {
+	if got := a.charGridScroll(uikit.ID("charscroll"), g, 0, 1000); got == 0 {
 		t.Error("the grid ignored a wheel notch aimed at itself")
 	}
 }
@@ -490,10 +490,10 @@ func TestCharNameListClickSelectsAndRevealsIsTheSharedSelection(t *testing.T) {
 	if a.activeScreen().charScroll != 0 {
 		t.Errorf("revealing an already-visible cell scrolled the grid to %d", a.activeScreen().charScroll)
 	}
-	// Now a name far down the list: the grid must follow.
+	// Now a name far down the list: scroll first, then click the first row now visible.
+	a.activeScreen().charListScroll = int32(300) * rowH
+	pointAt(a.ctx, pointerX(a.ctx), col.Y+rowH/2)
 	click(a.ctx)
-	a.activeScreen().charListScroll = int32(300) * rowH // scroll the column to name 300
-	pointAt(a.ctx, pointerX(a.ctx), col.Y+rowH/2)       // the first row now visible
 	a.drawCharNameList(lay, rows, "", true, g)
 	if a.activeScreen().charListSel < 290 {
 		t.Fatalf("a scrolled column selected %d, want a name near 300", a.activeScreen().charListSel)

@@ -297,7 +297,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	}
 	// Ctrl+C copies the active selection when no text field is focused (a focused field's own copy wins). copyReq is
 	// consumed so it fires once.
-	if c.CopyRequested() && c.Focused() == "" && a.logSelActive && a.logSelWhich == which {
+	if c.CopyRequested() && c.Focused() == uikit.NoWidget && a.logSelActive && a.logSelWhich == which {
 		lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 		if !lo.equal(hi) {
 			_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))

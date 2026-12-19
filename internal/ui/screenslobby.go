@@ -71,7 +71,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		if a.activeState().room != nil {
 			backW := int32(90)
 			rightX -= backW
-			if c.Button(sdl.Rect{X: rightX, Y: hdrY, W: backW, H: btnH}, "Back") {
+			if c.Button(uikit.ID("App.drawCharSelect/Back"), sdl.Rect{X: rightX, Y: hdrY, W: backW, H: btnH}, "Back") {
 				a.screen = ScreenCourtroom
 				return
 			}
@@ -79,7 +79,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		}
 		dcW := int32(120)
 		rightX -= dcW
-		if c.ButtonCol(sdl.Rect{X: rightX, Y: hdrY, W: dcW, H: btnH}, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
+		if c.ButtonCol(uikit.ID("App.drawCharSelect/Disconnect"), sdl.Rect{X: rightX, Y: hdrY, W: dcW, H: btnH}, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.requestDisconnect() // confirm first unless instant-disconnect is set
 			return
 		}
@@ -87,13 +87,13 @@ func (a *App) drawCharSelect(w, h int32) {
 		// Opens Help's Privacy tab.
 		privW := int32(120)
 		rightX -= privW
-		if c.Button(sdl.Rect{X: rightX, Y: hdrY, W: privW, H: btnH}, "Privacy") {
+		if c.Button(uikit.ID("App.drawCharSelect/Privacy"), sdl.Rect{X: rightX, Y: hdrY, W: privW, H: btnH}, "Privacy") {
 			a.prevScreen = ScreenCharSelect
 			a.openHelp(1)
 		}
 		if a.charSelectReady() {
 			rightX -= charSelectGap + charSelectWardrobeW
-			a.charSelectWardrobeButton(sdl.Rect{X: rightX, Y: hdrY, W: charSelectWardrobeW, H: btnH})
+			a.charSelectWardrobeButton(uikit.ID("App.drawCharSelect/charSelectWardrobeButton"), sdl.Rect{X: rightX, Y: hdrY, W: charSelectWardrobeW, H: btnH})
 		}
 	}
 	if a.activeState().sess == nil {
@@ -107,10 +107,10 @@ func (a *App) drawCharSelect(w, h int32) {
 
 	scr := a.activeScreen()
 	if !themedUI {
-		scr.charSearch, _ = c.TextField("charsearch", sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, scr.charSearch, "Search...")
+		scr.charSearch, _ = c.TextField(uikit.ID("charsearch"), sdl.Rect{X: pad, Y: hdrY + 36, W: 230, H: fieldH}, scr.charSearch, "Search...")
 
 		specX := pad + 240
-		if c.Button(sdl.Rect{X: specX, Y: hdrY + 36, W: 90, H: btnH}, "Spectate") {
+		if c.Button(uikit.ID("App.drawCharSelect/Spectate"), sdl.Rect{X: specX, Y: hdrY + 36, W: 90, H: btnH}, "Spectate") {
 			a.spectate()
 			return
 		}
@@ -135,7 +135,7 @@ func (a *App) drawCharSelect(w, h int32) {
 	}
 	// Pre-count matches so the scrollbar knows the content height.
 	matches := rows.matches(query, showTaken)
-	scr.charScroll = a.charGridScroll("charscroll", g, scr.charScroll, matches)
+	scr.charScroll = a.charGridScroll(uikit.ID("charscroll"), g, scr.charScroll, matches)
 
 	n := int32(0)
 	// AO2 raises char_selector above every button (aocharbutton.cpp); paint it after the loop or the next cell covers
@@ -159,7 +159,7 @@ func (a *App) drawCharSelect(w, h int32) {
 				// The name column's selection, shown on the grid too (charselectwidgets.go).
 				c.Border(cell, uikit.ColStar)
 			}
-			if c.HoverPreview(a.charHoverID(i), cell) {
+			if c.HoverPreview(uikit.ID(a.charHoverID(i)), cell) {
 				// Parse the char.ini behind the portrait once per character: "normal" is only a convention, and packs
 				// differ.
 				// AssetType: CharSprite (preview)
@@ -208,21 +208,22 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	c.Tooltip(cell, slot.Name)
 	if a.ward.store != nil && cellFitsCornerChrome(cell) { // left off cells too small to carry it
 		starR := sdl.Rect{X: cell.X + cell.W - charCellStarPx - charCellStarInsetPx, Y: cell.Y + charCellStarInsetPx, W: charCellStarPx, H: charCellStarPx}
-		if a.drawSaveStar(slot.Name, idx < len(a.activeScreen().charLower) && a.wardrobeHas(a.activeScreen().charLower[idx]), starR) {
+		if a.drawSaveStar(uikit.ID("App.drawCharCell/drawSaveStar").At(idx), slot.Name, idx < len(a.activeScreen().charLower) && a.wardrobeHas(a.activeScreen().charLower[idx]), starR) {
 			return
 		}
 	}
-	if c.Hovering(cell) {
+	press := c.Pressable(uikit.ID("App.drawCharCell/cell").At(idx), cell, uikit.PressOpts{})
+	if press.Hover {
 		a.warmCharINI(slot.Name) // pick = memory hit, not an RTT
-		if c.Clicked() && !slot.Taken {
-			a.pickCharacter(idx)
-		}
+	}
+	if press.Clicked && !slot.Taken {
+		a.pickCharacter(idx)
 	}
 }
 
 // drawSaveStar draws the ★ that saves a character to the Wardrobe or removes it, and reports a click on it, which is
 // consumed so it can't also pick the character. It works on taken characters too.
-func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
+func (a *App) drawSaveStar(id uikit.WidgetID, name string, saved bool, starR sdl.Rect) bool {
 	c := a.ctx
 	c.FillRound(starR, charCellStarRad, sdl.Color{R: 0, G: 0, B: 0, A: charCellStarAlpha})
 	col := uikit.ColTextDim
@@ -231,15 +232,15 @@ func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
 	}
 	icon := sdl.Rect{X: starR.X + (starR.W-charCellStarIconPx)/2, Y: starR.Y + (starR.H-charCellStarIconPx)/2, W: charCellStarIconPx, H: charCellStarIconPx}
 	c.Icon(uikit.IconStar, icon, col)
-	if !c.Hovering(starR) {
-		return false
+	press := c.Pressable(id.With(name).With("starR"), starR, uikit.PressOpts{})
+	if press.Hover {
+		if saved {
+			c.Tooltip(starR, "★ Saved in your Wardrobe. Click to remove it")
+		} else {
+			c.Tooltip(starR, "★ Save to your Wardrobe")
+		}
 	}
-	if saved {
-		c.Tooltip(starR, "★ Saved in your Wardrobe. Click to remove it")
-	} else {
-		c.Tooltip(starR, "★ Save to your Wardrobe")
-	}
-	if !c.ClickedIn(starR) {
+	if !press.Clicked {
 		return false
 	}
 	if saved {

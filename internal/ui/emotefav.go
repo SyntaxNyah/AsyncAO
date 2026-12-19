@@ -63,17 +63,19 @@ func (a *App) toggleEmoteFav(realIdx int) {
 	a.activeScreen().emoteFavRev++
 }
 
-// drawEmoteFavStar draws the favourite badge in an emote cell's top-right corner and reports whether this frame's click
-// toggled it (so the caller skips emote-select). The star is always shown, dim when not a favourite and gold when it
-// is, so the feature is discoverable; the backing appears only when favourited or hovered. Draw it after the cell
-// button; its result must win over the button's pick.
-func (a *App) drawEmoteFavStar(cell sdl.Rect, realIdx int) bool {
+// emoteFavStarRect returns the badge's rect when favourites are enabled. Callers use it to give the badge first refusal
+// of a press before the cell's act-on-press button asks for the same pointer.
+func (a *App) emoteFavStarRect(cell sdl.Rect) (sdl.Rect, bool) {
 	if !a.d.Prefs.Load().EmoteFavStars {
-		return false // favourites are opt-in (default off): no badge, no tofu on every cell
+		return sdl.Rect{}, false
 	}
+	return sdl.Rect{X: cell.X + cell.W - emoteFavStarPx, Y: cell.Y, W: emoteFavStarPx, H: emoteFavStarPx}, true
+}
+
+// drawEmoteFavStar draws the favourite badge after the cell and reports whether its release toggled the favourite.
+func (a *App) drawEmoteFavStar(id uikit.WidgetID, cell, sr sdl.Rect, realIdx int) bool {
 	c := a.ctx
 	_, fav := a.activeScreen().emoteFavSet[realIdx]
-	sr := sdl.Rect{X: cell.X + cell.W - emoteFavStarPx, Y: cell.Y, W: emoteFavStarPx, H: emoteFavStarPx}
 	col := uikit.ColTextDim
 	if fav {
 		col = uikit.ColStar
@@ -82,7 +84,7 @@ func (a *App) drawEmoteFavStar(cell sdl.Rect, realIdx int) bool {
 		c.Fill(sr, uikit.ColPanelHi) // backing for contrast only when it matters
 	}
 	c.IconLabel(sr, "★", col)
-	if c.ClickedIn(sr) {
+	if c.Pressable(id.With("sr"), sr, uikit.PressOpts{}).Clicked {
 		a.toggleEmoteFav(realIdx)
 		return true
 	}
@@ -100,7 +102,7 @@ func (a *App) drawEmoteFavToggle(btn sdl.Rect) {
 	if on { // accent ring so it's clearly engaged
 		c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColStar)
 	}
-	if c.Button(btn, "★ Favs") {
+	if c.Button(uikit.ID("App.drawEmoteFavToggle/★ Favs"), btn, "★ Favs") {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {

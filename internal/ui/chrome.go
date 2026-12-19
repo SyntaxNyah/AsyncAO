@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"math"
-	"strconv"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
@@ -113,7 +112,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 	c.Label(pad, y, "Client UI colours — AsyncAO's own panels, separate from AO2 courtroom themes.", uikit.ColTextDim)
 	y += 24
 	// Quick accent picker: edits just the accent of the Custom scheme.
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 170, H: btnH}, "Customize accent…") {
+	if c.Button(uikit.ID("App.drawChromeSettings/Customize accent…"), sdl.Rect{X: pad, Y: y, W: 170, H: btnH}, "Customize accent…") {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ChromeThemeKey = chromeCustomKey })
 		a.applyChromePreset(chromeCustomKey)
 		a.chromeEditSlot = 3 // the Accent slot → the wheel below edits it directly
@@ -129,7 +128,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 		c.Border(sw, uikit.ColTextDim)
 		bw := c.TextWidth(p.name) + 18
 		btn := sdl.Rect{X: x + 26, Y: y, W: bw, H: btnH}
-		clicked := c.Button(btn, p.name)
+		clicked := c.Button(uikit.ID("App.drawChromeSettings").With(p.name).At(i), btn, p.name)
 		if p.key == cur {
 			c.Border(btn, uikit.ColAccent) // ring the active preset
 		}
@@ -156,7 +155,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 	c.Border(csw, uikit.ColTextDim)
 	cbw := c.TextWidth("Custom") + 18
 	cbtn := sdl.Rect{X: x + 26, Y: y, W: cbw, H: btnH}
-	if c.Button(cbtn, "Custom") {
+	if c.Button(uikit.ID("App.drawChromeSettings/Custom"), cbtn, "Custom") {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ChromeThemeKey = chromeCustomKey })
 		a.applyChromePreset(chromeCustomKey)
 	}
@@ -197,7 +196,7 @@ func (a *App) drawShapeSettings(y int32) int32 {
 		e := &shapePickerEntries[i]
 		bw := c.TextWidth(e.name) + 22
 		btn := sdl.Rect{X: x, Y: y, W: bw, H: btnH}
-		clicked := c.Button(btn, e.name)
+		clicked := c.Button(uikit.ID("App.drawShapeSettings").With(e.name).At(i), btn, e.name)
 		if e.key == cur {
 			c.Border(btn, uikit.ColAccent) // ring the active preset
 		}
@@ -219,7 +218,7 @@ func (a *App) drawShapeSettings(y int32) int32 {
 		y += 20
 		tier := int32(a.d.Prefs.ChromeShapeTier())
 		// Slider yields a value in [0, ShapeRadiusTiers-1]; apply + rebuild on change.
-		if nv := c.Slider("shapeTier", sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, tier, uikit.ShapeRadiusTiers-1); nv != tier {
+		if nv := c.Slider(uikit.ID("shapeTier"), sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, tier, uikit.ShapeRadiusTiers-1); nv != tier {
 			a.d.Prefs.SetChromeShapeTier(int(nv))
 			// All tiers' masks are already resident, so a tier change only needs the per-frame resolve.
 			a.refreshShapeMasks()
@@ -265,10 +264,10 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 			ring = uikit.ColAccent
 		}
 		c.Border(sw, ring)
-		if c.ClickedIn(sw) {
+		if c.Pressable(uikit.ID("App.drawCustomChromeEditor/sw").At(i), sw, uikit.PressOpts{}).Clicked {
 			a.chromeEditSlot = i
 		}
-		c.TooltipAfter("chromeslot"+strconv.Itoa(i), sw, labels[i])
+		c.TooltipAfter(uikit.ID("chromeslot").At(i), sw, labels[i])
 		sx += 34
 	}
 	y += 36
@@ -276,10 +275,10 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 	c.Label(pad, y, "Editing: "+labels[sel], uikit.ColAccent)
 	y += 22
 
-	y = a.wheelHexEditor(y, "chromehex", &a.chromeHexBuf, colOf(sel), func(col sdl.Color) {
+	y = a.wheelHexEditor(y, uikit.ID("chromehex"), &a.chromeHexBuf, colOf(sel), func(col sdl.Color) {
 		apply(sel, col)
 	})
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 130, H: btnH}, "Reset all to Dark") {
+	if c.Button(uikit.ID("App.drawCustomChromeEditor/Reset all to Dark"), sdl.Rect{X: pad, Y: y, W: 130, H: btnH}, "Reset all to Dark") {
 		{
 			pv2 := [7]string{}
 			a.d.Prefs.Update(func(sn *config.Settings) {
@@ -293,7 +292,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 
 // wheelHexEditor is the shared colour-editing body: hue/sat disc, brightness slider, swatch and hex field editing cur.
 // apply fires on every change; fieldID keys the hex TextField; hexBuf is the caller's edit buffer. Returns next y.
-func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Color, apply func(sdl.Color)) int32 {
+func (a *App) wheelHexEditor(y int32, fieldID uikit.WidgetID, hexBuf *string, cur sdl.Color, apply func(sdl.Color)) int32 {
 	c := a.ctx
 	mx, my := c.Mouse()
 	pad := a.formX

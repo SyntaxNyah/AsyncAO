@@ -175,7 +175,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	// checkbox must flip the piece to hidden — proof the panel gets real input.
 	clickAt(c, rowX, rowY)
 	a.findMouseOwner(w, h)
-	a.drawToolboxPieces(w, h)
+	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelClickable/drawToolboxPieces"), w, h)
 	if !a.panelHidden(firstID) {
 		t.Fatalf("a click on the first pieces-panel checkbox must hide %q — the panel is blind to input", firstID)
 	}
@@ -190,7 +190,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	}
 	clickAt(c, rowX, rowY)
 	c.BlockPointer() // what the courtroom pass did over the panel
-	a.drawToolboxPieces(w, h)
+	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelClickable/drawToolboxPieces"), w, h)
 	c.UnblockPointer()
 	if a.panelHidden(firstID) {
 		t.Fatalf("a fenced pass must NOT toggle %q (this is the bug the move fixed)", firstID)
@@ -232,7 +232,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	// why a naive "just un-suppress the panel in edit" would ship a dead panel.
 	clickAt(c, rowX, rowY)
 	c.SetModal(true)
-	a.drawToolboxPieces(w, h)
+	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelModalFenced/drawToolboxPieces"), w, h)
 	c.SetModal(false)
 	if a.panelHidden(firstID) {
 		t.Fatalf("with modalOn set (editor fence), the panel must be click-dead — got %q hidden", firstID)
@@ -243,7 +243,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	clickAt(c, rowX, rowY)
 	c.SetModal(false) // app.go saves+clears modalOn while editing, then restores
 	a.findMouseOwner(w, h)
-	a.drawToolboxPieces(w, h)
+	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelModalFenced/drawToolboxPieces"), w, h)
 	if !a.panelHidden(firstID) {
 		t.Fatalf("with modalOn released (app.go edit path), a click must hide %q", firstID)
 	}

@@ -35,11 +35,11 @@ type toolKind struct {
 	w, h       int32
 	minW, minH int32
 	draw       func(a *App, w, h int32)
-	focus      string // the field that has the focus at first
+	focus      uikit.WidgetID // the field that has the focus at first
 }
 
 var toolKinds = [toolCount]toolKind{
-	toolSettings: {"AsyncAO: server settings", 960, 640, 640, 360, (*App).drawServerSettings, ""},
+	toolSettings: {"AsyncAO: server settings", 960, 640, 640, 360, (*App).drawServerSettings, uikit.NoWidget},
 	toolCommands: {"AsyncAO: commands", 960, 640, 640, 360, (*App).drawCommandLookup, commandSearchID},
 	toolQuick:    {"AsyncAO: quick commands", 380, 560, 300, 260, (*App).drawQuickCommands, commandSearchID},
 }

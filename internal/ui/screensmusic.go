@@ -174,7 +174,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 	row := func(id, label string, val int) int {
 		c.Label(r.X, y+6, label, uikit.ColText)
 		track := sdl.Rect{X: r.X + 80, Y: y + 7, W: r.W - 80 - 56, H: 16}
-		nv := int(c.Slider("musicvol:"+id, track, int32(val), 100))
+		nv := int(c.Slider(uikit.ID("musicvol:").With(id), track, int32(val), 100))
 		c.Label(r.X+r.W-48, y+6, strconv.Itoa(nv)+"%", uikit.ColTextDim)
 		y += 40
 		return nv
@@ -195,7 +195,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 	rate, onSpaces := a.d.Prefs.Load().BlipTyping()
 	c.Label(r.X, y+6, "Blip rate", uikit.ColText)
 	rtrack := sdl.Rect{X: r.X + 80, Y: y + 7, W: r.W - 80 - 56, H: 16}
-	nr := value.Clamp(c.Slider("musicvol:rate", rtrack, int32(rate), int32(config.MaxBlipRate)), int32(config.MinBlipRate), int32(config.MaxBlipRate))
+	nr := value.Clamp(c.Slider(uikit.ID("musicvol:rate"), rtrack, int32(rate), int32(config.MaxBlipRate)), int32(config.MinBlipRate), int32(config.MaxBlipRate))
 	c.Tooltip(rtrack, "Blip cadence: 1 blip every N letters (left = faster)")
 	c.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), uikit.ColTextDim)
 	if int(nr) != rate {
@@ -206,7 +206,7 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 
 // themed means this panel draws inside a theme's canvas, whose music_slider / sfx_slider / blip_slider rects win over
 // the Volume toggle.
-func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExternal bool) {
+func (a *App) drawMusicList(id uikit.WidgetID, r sdl.Rect, themed, searchExternal, nowPlayingExternal bool) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	scr := a.activeScreen()
@@ -265,8 +265,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	}
 	if br, ok := plan.rect(musicItemMenu); ok {
 		if a.musicIconButton(br, iconKebab, "More: playback options, volume sliders (right-click the list opens this too)") {
-			// FromButton: the press must be consumed or drawMusicMenu's click-away closes the menu the frame it opened.
-			a.openMusicMenuFromButton(sdl.Point{X: br.X, Y: br.Y + br.H}, themed, musicMenuFromMusic)
+			a.openMusicMenu(sdl.Point{X: br.X, Y: br.Y + br.H}, themed, musicMenuFromMusic)
 		}
 	}
 	// "music_name" is AO2's id for this line (courtroom.cpp:1201). elemLabelFont keeps the chrome face when the theme
@@ -284,7 +283,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the
 	// plan then skips this row.
 	if br, ok := plan.rect(musicItemSearch); ok {
-		scr.musicSearch, _ = c.TextField("musicsearch", sdl.Rect{X: br.X, Y: br.Y, W: br.W, H: fieldH}, scr.musicSearch, "Search music…  (Ctrl+wheel resizes)")
+		scr.musicSearch, _ = c.TextField(uikit.ID("musicsearch"), sdl.Rect{X: br.X, Y: br.Y, W: br.W, H: fieldH}, scr.musicSearch, "Search music…  (Ctrl+wheel resizes)")
 	}
 	// After the field, so the filter, count and rows all use the text typed this frame.
 	query := strings.ToLower(strings.TrimSpace(scr.musicSearch))
@@ -317,7 +316,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	rows := scr.musicRows
 	contentH := int32(len(rows)) * lineH
 	bar := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	scr.musicScroll = c.VScrollbar("musicscroll", bar, scr.musicScroll, contentH, r.H)
+	scr.musicScroll = c.VScrollbar(uikit.ID("musicscroll"), bar, scr.musicScroll, contentH, r.H)
 	clipPrev := c.PushClip(r) // partial top/bottom row stays inside the panel
 	defer c.PopClip(clipPrev)
 	y := r.Y - scr.musicScroll
@@ -338,7 +337,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 				}
 				header := glyph + musicCategoryLabel(entry)
 				c.LabelClippedFont(font, r.X+4, y+4, row.W-8, header, uikit.ColAccent, musicBold)
-				if c.ClickedIn(row) { // toggle just this category, not a track request
+				if c.Pressable(id.With("row"), row, uikit.PressOpts{}).Clicked { // toggle just this category, not a track request
 					if scr.musicCollapsed == nil {
 						scr.musicCollapsed = make(map[int]bool)
 					}
@@ -360,7 +359,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 				if hover {
 					c.Tooltip(row, entry) // the RAW entry on hover — the full path is still one hover away
 				}
-				if c.ClickedIn(row) { // press+release in-row: a scrollbar-drag release must not play a track
+				if c.Pressable(id.With("row"), row, uikit.PressOpts{}).Clicked { // press+release in-row: a scrollbar-drag release must not play a track
 					a.requestMusicTrack(entry) // wire name byte-exact, plus AO2's showname/flags tail
 				}
 			}

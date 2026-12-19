@@ -35,8 +35,10 @@ const (
 	setColorCell  int32 = 24
 	setHues             = 12
 	setShades           = 4
-	setFieldMark        = "srvset:" // keeps the field ids apart from every other field
 )
+
+// setFieldID holds the server settings' fields apart from every other widget.
+var setFieldID = uikit.ID("srvset")
 
 // settingControlW is the room a control takes at the right of its row, 0 for one in its own line below the description.
 func (a *App) settingControlW(s *courtroom.Setting) int32 {
@@ -133,7 +135,7 @@ func (a *App) drawSettingSwitch(item settingItem, isOn bool, r sdl.Rect) {
 	}
 	c.RoundRect(r, r.H/2, 1, fill, edge)
 	c.FillRound(sdl.Rect{X: x, Y: r.Y + setKnobInset, W: knob, H: knob}, knob/2, ink)
-	if c.ClickedIn(r) {
+	if c.Pressable(uikit.ID("App.drawSettingSwitch/r"), r, uikit.PressOpts{}).Clicked {
 		a.sendSetting(item, value)
 	}
 }
@@ -142,7 +144,7 @@ func (a *App) drawSettingChoice(item settingItem, value string, r sdl.Rect) {
 	choices := item.s.Choices
 	if a.settingPillW(item.s) == 0 {
 		labels := choiceLabels(choices)
-		if next, changed := a.wardDropdown(setFieldMark+item.key(), r, labels, slices.Index(choices, value)); changed {
+		if next, changed := a.wardDropdown(setFieldID.With(item.key()), r, labels, slices.Index(choices, value)); changed {
 			a.sendSetting(item, choices[next])
 		}
 		return
@@ -167,7 +169,7 @@ func (a *App) wardPills(r sdl.Rect, labels []string, on int) int {
 	seg := sdl.Rect{X: r.X + wardOutline, Y: r.Y + (r.H-wardSegH)/2, H: wardSegH}
 	for i, label := range labels {
 		seg.W = a.wardButtonW(label)
-		if a.wardSegment(seg, label, i == on, true) {
+		if a.wardSegment(uikit.ID("App.wardPills/wardSegment").At(i), seg, label, i == on, true) {
 			clicked = i
 		}
 		seg.X += seg.W + wardOutline
@@ -184,7 +186,7 @@ func (a *App) wardPillsW(labels []string) int32 {
 }
 
 // wardDropdown is the kit's dropdown with the Wardrobe's rounded look while it is closed.
-func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int) (int, bool) {
+func (a *App) wardDropdown(id uikit.WidgetID, r sdl.Rect, options []string, current int) (int, bool) {
 	c := a.ctx
 	fill, edge := wcInset, uikit.ColLineHi
 	if c.OpenDropdown() == id {
@@ -202,12 +204,12 @@ func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int)
 }
 
 func (a *App) drawSettingNumber(item settingItem, value string, r sdl.Rect) {
-	next, enter := a.wardNumber(setFieldMark+item.key(), r, value, "", a.settingEdge(item, value, wcLine), item.s)
+	next, enter := a.wardNumber(setFieldID.With(item.key()), r, value, "", a.settingEdge(item, value, wcLine), item.s)
 	a.takeSettingInput(item, value, next, enter)
 }
 
 // wardNumber is a field with - and + around it; s has the type and the limits.
-func (a *App) wardNumber(id string, r sdl.Rect, value, hint string, edge sdl.Color, s *courtroom.Setting) (next string, enter bool) {
+func (a *App) wardNumber(id uikit.WidgetID, r sdl.Rect, value, hint string, edge sdl.Color, s *courtroom.Setting) (next string, enter bool) {
 	c := a.ctx
 	c.RoundRect(r, a.wardRad(wardRadPanel), 1, wcInset, edge)
 	field := sdl.Rect{X: r.X + setStepW + 2*wardOutline, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*setStepW - 4*wardOutline, H: fieldH}
@@ -224,7 +226,7 @@ func (a *App) wardNumber(id string, r sdl.Rect, value, hint string, edge sdl.Col
 		if stepped == value {
 			ink = wcFaint
 		}
-		if a.wardSegment(b.at, "", false, stepped != value) {
+		if a.wardSegment(uikit.ID("App.wardNumber/wardSegment/"), b.at, "", false, stepped != value) {
 			next = stepped
 		}
 		c.Icon(b.icon, sdl.Rect{X: b.at.X + (b.at.W-wardCheckIcon)/2, Y: b.at.Y + (b.at.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, ink)
@@ -237,7 +239,7 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 	if _, typed := a.activeScreen().srvSettings.drafts[item.key()]; typed && settingProblem(item.s, value) != "" {
 		return wcDanger
 	}
-	if a.ctx.Focused() == setFieldMark+item.key() {
+	if a.ctx.Focused() == setFieldID.With(item.key()) {
 		return a.ward.accent
 	}
 	return plain
@@ -245,14 +247,14 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 
 // settingBox is a rounded field of one line.
 func (a *App) settingBox(item settingItem, value, hint string, r sdl.Rect) (next string, enter bool) {
-	c, id := a.ctx, setFieldMark+item.key()
+	c, id := a.ctx, setFieldID.With(item.key())
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	return c.TextFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
 }
 
 func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
 	if item.s.Secret {
-		next, enter := a.wardSecretField(setFieldMark+item.key(), r, value, settingText(item.s))
+		next, enter := a.wardSecretField(setFieldID.With(item.key()), r, value, settingText(item.s))
 		a.takeSettingInput(item, value, next, enter)
 		return
 	}
@@ -261,7 +263,7 @@ func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
 }
 
 // wardSecretField is wardField with stars for what is typed.
-func (a *App) wardSecretField(id string, r sdl.Rect, value, hint string) (string, bool) {
+func (a *App) wardSecretField(id uikit.WidgetID, r sdl.Rect, value, hint string) (string, bool) {
 	c, edge := a.ctx, uikit.ColLineHi
 	if c.Focused() == id {
 		edge = a.ward.accent
@@ -281,7 +283,7 @@ func (a *App) takeSettingInput(item settingItem, value, next string, enter bool)
 }
 
 func (a *App) drawSettingLongText(item settingItem, value string, r sdl.Rect) {
-	c, id := a.ctx, setFieldMark+item.key()
+	c, id := a.ctx, setFieldID.With(item.key())
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	c.SetBareBox(true)
 	next := c.TextArea(id, sdl.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 4}, value, "Empty")
@@ -307,7 +309,7 @@ func (a *App) settingTags(entries []string, w int32) (tags []sdl.Rect, field sdl
 }
 
 func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
-	c, state, id := a.ctx, &a.activeScreen().srvSettings, setFieldMark+item.key()
+	c, state, id := a.ctx, &a.activeScreen().srvSettings, setFieldID.With(item.key())
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	entries := listEntries(value)
 	tags, field, _ := a.settingTags(entries, r.W)
@@ -322,7 +324,7 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 			ink = wcDangerSoft
 		}
 		c.Icon(uikit.IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
-		if c.ClickedIn(cross) {
+		if c.Pressable(uikit.ID("App.drawSettingList/cross").At(i), cross, uikit.PressOpts{}).Clicked {
 			removed = i
 		}
 	}
@@ -356,7 +358,7 @@ func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
 	c.FillRound(sdl.Rect{X: box.X + setKnobInset, Y: box.Y + setKnobInset, W: box.W - 2*setKnobInset, H: box.H - 2*setKnobInset}, a.wardRad(wardRadSeg), rgbColor(rgb))
-	if c.ClickedIn(box) {
+	if c.Pressable(uikit.ID("App.drawSettingColor/box"), box, uikit.PressOpts{}).Clicked {
 		state.form.isDone = false
 		if state.colorOpen == item.key() {
 			state.colorOpen = ""
@@ -365,7 +367,7 @@ func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 		}
 	}
 	text := colorHex(rgb)
-	if c.Focused() == setFieldMark+item.key() && state.hexOf == item.key() {
+	if c.Focused() == setFieldID.With(item.key()) && state.hexOf == item.key() {
 		text = state.hex
 	}
 	next, enter := a.settingBox(item, text, "", sdl.Rect{X: r.X + setSwatchW + setGap, Y: r.Y, W: setHexW, H: r.H})
@@ -402,7 +404,7 @@ func (a *App) drawSettingColors(item settingItem, rgb int, r sdl.Rect) {
 				edge = wcText
 			}
 			c.RoundRect(cell, a.wardRad(wardRadSeg), 2, rgbColor(col), edge)
-			if c.ClickedIn(cell) {
+			if c.Pressable(uikit.ID("App.drawSettingColors/cell").At(hue).At(shade), cell, uikit.PressOpts{}).Clicked {
 				c.Blur()
 				a.typeSetting(item, strconv.Itoa(col))
 			}

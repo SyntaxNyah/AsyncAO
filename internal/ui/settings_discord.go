@@ -21,7 +21,7 @@ func (a *App) drawDiscordRow(y, _ int32) int32 {
 	w := a.formW2()
 	dp := a.d.Prefs.Load().DiscordRPC
 	changed := false
-	if next := c.Checkbox(pad, y, "Discord Rich Presence (\"Playing AsyncAO\" on your profile while Discord runs; fully optional)", dp.Enabled); next != dp.Enabled {
+	if next := c.Checkbox(uikit.ID("App.drawDiscordRow/Discord Rich Presence (\"Playing AsyncAO\" on your profile while Discord runs; fully optional)"), pad, y, "Discord Rich Presence (\"Playing AsyncAO\" on your profile while Discord runs; fully optional)", dp.Enabled); next != dp.Enabled {
 		dp.Enabled = next
 		changed = true
 	}
@@ -39,7 +39,7 @@ func (a *App) drawDiscordRow(y, _ int32) int32 {
 			{"area", &dp.ShowArea},
 		}
 		for _, f := range fields {
-			if next := c.Checkbox(x, y, f.label, *f.v); next != *f.v {
+			if next := c.Checkbox(uikit.ID("App.drawDiscordRow").With(f.label), x, y, f.label, *f.v); next != *f.v {
 				*f.v = next
 				changed = true
 			}

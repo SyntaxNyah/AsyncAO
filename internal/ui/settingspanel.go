@@ -122,7 +122,7 @@ func (a *App) drawServerSettings(w, h int32) {
 		return
 	}
 	a.refreshSettingSections()
-	search, _ := a.drawToolBanner(sdl.Rect{W: w, H: wardBannerH}, "THE SETTINGS OF", setFieldMark+"search", a.activeScreen().srvSettings.search, "Search all settings")
+	search, _ := a.drawToolBanner(sdl.Rect{W: w, H: wardBannerH}, "THE SETTINGS OF", setFieldID.With("search"), a.activeScreen().srvSettings.search, "Search all settings")
 	if search != a.activeScreen().srvSettings.search {
 		a.activeScreen().srvSettings.search, a.activeScreen().srvSettings.scroll = search, 0
 	}
@@ -145,9 +145,9 @@ func toolRects(w, h int32) (drawer, form, bar sdl.Rect) {
 func (a *App) leaveServerSettings() {
 	c := a.ctx
 	switch {
-	case c.OpenDropdown() != "":
+	case c.OpenDropdown() != uikit.NoWidget:
 		c.CloseDropdown()
-	case c.Focused() != "":
+	case c.Focused() != uikit.NoWidget:
 		c.Blur()
 	case a.activeScreen().srvSettings.search != "":
 		a.activeScreen().srvSettings.search, a.activeScreen().srvSettings.scroll = "", 0
@@ -157,7 +157,7 @@ func (a *App) leaveServerSettings() {
 }
 
 // drawToolBanner draws the top of a window, "THE SETTINGS OF <server>" and a search, and returns what is searched.
-func (a *App) drawToolBanner(r sdl.Rect, lead, searchID, search, hint string) (string, bool) {
+func (a *App) drawToolBanner(r sdl.Rect, lead string, searchID uikit.WidgetID, search, hint string) (string, bool) {
 	c := a.ctx
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H, W: r.W, H: 1}, wcLine)
 	midY := r.Y + r.H/2
@@ -174,7 +174,7 @@ func (a *App) drawToolBanner(r sdl.Rect, lead, searchID, search, hint string) (s
 	return search, enter
 }
 
-func (a *App) drawToolSearch(box sdl.Rect, id, search, hint string) (next string, enter bool) {
+func (a *App) drawToolSearch(box sdl.Rect, id uikit.WidgetID, search, hint string) (next string, enter bool) {
 	c, midY := a.ctx, box.Y+box.H/2
 	edge := wcLine
 	if c.Focused() == id {
@@ -234,7 +234,7 @@ func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawe
 	c := a.ctx
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
-	if c.OpenDropdown() == "" {
+	if c.OpenDropdown() == uikit.NoWidget {
 		*scroll = max(*scroll-c.WheelIn(r)*uikit.ScrollStepPx, 0)
 	}
 	clipPrev := c.PushClip(r)
@@ -248,12 +248,12 @@ func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawe
 		}
 		at := sdl.Rect{X: r.X + setGap, Y: y, W: r.W - 2*setGap - 1, H: wardRowH}
 		y += wardRowH + wardRowGap
-		return a.drawToolDrawerRow(b, at)
+		return a.drawToolDrawerRow(uikit.ID("App.drawToolDrawer/drawToolDrawerRow"), b, at)
 	})
 	*scroll = min(*scroll, max(y-top+2*setGap-r.H, 0))
 }
 
-func (a *App) drawToolDrawerRow(b drawerRow, r sdl.Rect) bool {
+func (a *App) drawToolDrawerRow(id uikit.WidgetID, b drawerRow, r sdl.Rect) bool {
 	c, ink := a.ctx, wcSoft
 	switch {
 	case b.isOpen:
@@ -274,7 +274,7 @@ func (a *App) drawToolDrawerRow(b drawerRow, r sdl.Rect) bool {
 		c.Label(right, y, count, wcDim)
 	}
 	c.LabelClipped(x, y, right-x-setGap, b.title, ink)
-	return c.ClickedIn(r)
+	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 func (a *App) sectionHasDraft(section *settingSection) bool {
@@ -377,7 +377,7 @@ func (a *App) drawSettingForm(r sdl.Rect) {
 		return
 	}
 	form := a.settingFormFor(min(r.W-2*setPad, setFormMaxW))
-	state.scroll = a.toolScroll("srvsettings", r, state.scroll, form.height+setGap)
+	state.scroll = a.toolScroll(uikit.ID("srvsettings"), r, state.scroll, form.height+setGap)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	for i := range form.blocks {
@@ -428,9 +428,9 @@ func (a *App) drawToolHead(r sdl.Rect, icon uikit.Icon, col sdl.Color, title, be
 }
 
 // toolScroll moves the content of r with the wheel and the bar at its right, and returns the new offset.
-func (a *App) toolScroll(id string, r sdl.Rect, scroll, height int32) int32 {
+func (a *App) toolScroll(id uikit.WidgetID, r sdl.Rect, scroll, height int32) int32 {
 	c := a.ctx
-	if !c.Ctrl() && c.OpenDropdown() == "" {
+	if !c.Ctrl() && c.OpenDropdown() == uikit.NoWidget {
 		scroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	c.SetBareBox(true)
@@ -536,13 +536,13 @@ func (a *App) drawSettingBar(r sdl.Rect) {
 		look = wbDisabled
 	}
 	b := sdl.Rect{X: right - a.wardButtonW(label) - setGap, Y: r.Y + (r.H-wardBtnH)/2, W: a.wardButtonW(label) + setGap, H: wardBtnH}
-	if a.wardButton(b, label, look) {
+	if a.wardButton(uikit.ID("App.drawSettingBar/wardButton"), b, label, look) {
 		a.saveSettingDrafts()
 		c.Blur()
 	}
 	b.W = a.wardButtonW("Undo")
 	b.X -= b.W + setGap
-	if a.wardButton(b, "Undo", wbGhost) {
+	if a.wardButton(uikit.ID("App.drawSettingBar/wardButton/Undo"), b, "Undo", wbGhost) {
 		a.undoSettingDrafts()
 	}
 	text, names := "1 change is not saved", items[0].s.Title

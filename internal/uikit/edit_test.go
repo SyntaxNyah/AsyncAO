@@ -22,6 +22,7 @@ func TestInputSnapshotOrder(t *testing.T) {
 	if c.mouseX != 5 || c.mouseY != 6 {
 		t.Fatalf("motion event must refresh the cursor snapshot, got (%d,%d)", c.mouseX, c.mouseY)
 	}
+	c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: 40, Y: 20})
 	c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: 40, Y: 20})
 	if !c.clicked {
 		t.Fatal("MOUSEBUTTONUP after BeginFrame must leave clicked set for the draw pass")
@@ -193,7 +194,7 @@ func TestCtrlXFallsThroughToHotkey(t *testing.T) {
 	// A focused field → cut, never a hotkey.
 	c := &Ctx{}
 	c.BeginFrame(time.Millisecond)
-	c.focusID = "ic"
+	c.focusID = ID("ic")
 	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, Keysym: sdl.Keysym{Sym: sdl.K_x, Mod: sdl.KMOD_LCTRL}})
 	if !c.cutReq || c.hotkey != 0 {
 		t.Errorf("Ctrl+X with a focused field must cut (cutReq=%v hotkey=%d)", c.cutReq, c.hotkey)

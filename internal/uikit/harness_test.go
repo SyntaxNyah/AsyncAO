@@ -87,10 +87,10 @@ func pointerX(c *Ctx) int32 { return c.mouseX }
 func rightClick(c *Ctx) { c.rightClicked = true }
 
 // hoverArmed reports a hover preview trigger registered.
-func hoverArmed(c *Ctx) bool { return c.hoverID != "" }
+func hoverArmed(c *Ctx) bool { return c.hoverID != NoWidget }
 
 // testFieldID is a text field id for tests that need one.
-const testFieldID = "ic"
+var testFieldID = ID("ic")
 
 // drawnCtx is a kit on a headless renderer with the embedded fonts, closed when the test ends.
 func drawnCtx(t *testing.T) *Ctx {

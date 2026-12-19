@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The sprite preview's PIN. previewPinned already existed, but the only writer was
@@ -83,24 +84,24 @@ func TestTogglePreviewPinClearsBoth(t *testing.T) {
 	}
 }
 
-// TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell pins the close paths: the background pickers, the two
+// TestDismissPreviewOnPressRespectsThePinAndDisarmsTheDwell pins the close paths: the background pickers, the two
 // wardrobe grids (since removed) and the AO2 THEMED emote grid all dismissed with a raw `a.previewBase = ""`, which
 // ignored the pin AND skipped closeSpritePreview — so the trigger's dwell id was never cleared and the already-elapsed
 // hover re-opened the box the very next frame (the trap closeSpritePreview documents).
-func TestDismissPreviewOnClickRespectsThePinAndDisarmsTheDwell(t *testing.T) {
+func TestDismissPreviewOnPressRespectsThePinAndDisarmsTheDwell(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.previewBase = "char/x/(a)normal"
-	armHoverPreview(a.ctx, "emote:normal", sdl.Rect{W: 1, H: 1})
+	armHoverPreview(a.ctx, uikit.ID("emote:normal"), sdl.Rect{W: 1, H: 1})
 	click(a.ctx)
 
 	a.previewPinned = true
-	a.dismissPreviewOnClick()
+	a.dismissPreviewOnPress()
 	if a.previewBase == "" {
 		t.Fatal("a PINNED box must survive a click elsewhere — its x is the only way out")
 	}
 
 	a.previewPinned = false
-	a.dismissPreviewOnClick()
+	a.dismissPreviewOnPress()
 	if a.previewBase != "" {
 		t.Fatal("an unpinned box must dismiss on a click")
 	}

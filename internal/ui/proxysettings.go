@@ -107,7 +107,7 @@ func (a *App) drawProxyTest(pad, y, w int32) int32 {
 	if busy {
 		label = "Testing…"
 	}
-	if c.Button(sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH}, label) && !busy {
+	if c.Button(uikit.ID("App.drawProxyTest").With(label), sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH}, label) && !busy {
 		a.startProxyTest()
 	}
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH},
@@ -137,7 +137,7 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 		{config.ProxyModeDirect, "Don't use a proxy"},
 		{config.ProxyModeManual, "Configure the proxy manually"},
 	} {
-		if c.Checkbox(pad, y, choice.label, mode == choice.mode) && mode != choice.mode {
+		if c.Checkbox(uikit.ID("App.drawProxySettings").With(choice.label), pad, y, choice.label, mode == choice.mode) && mode != choice.mode {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ProxyModeVal = choice.mode })
 			a.applyProxyPrefs()
 		}
@@ -165,7 +165,7 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 
 	if mode == config.ProxyModeSystem {
 		// Re-check is for a user who just joined a VPN or changed network: they should not have to restart.
-		if c.Button(sdl.Rect{X: pad, Y: y, W: 110, H: btnH}, "Re-check") {
+		if c.Button(uikit.ID("App.drawProxySettings/Re-check"), sdl.Rect{X: pad, Y: y, W: 110, H: btnH}, "Re-check") {
 			a.applyProxyPrefs()
 		}
 		c.Tooltip(sdl.Rect{X: pad, Y: y, W: 110, H: btnH},
@@ -181,18 +181,18 @@ func (a *App) drawManualProxy(pad, y int32) int32 {
 	c := a.ctx
 	c.Label(pad, y+4, "Proxy address:", uikit.ColText)
 	cur := a.d.Prefs.Load().ProxyURL
-	next, addressEntered := c.TextField("proxyurl", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, cur, "http://host:8080")
+	next, addressEntered := c.TextField(uikit.ID("proxyurl"), sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, cur, "http://host:8080")
 	if next != cur {
 		a.d.Prefs.SetProxyURL(next)
 	}
 	y += 24
 	c.Label(pad, y+4, "Skip the proxy for:", uikit.ColText)
 	curBypass := a.d.Prefs.Load().ProxyBypass
-	nextBypass, bypassEntered := c.TextField("proxybypass", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, curBypass, "lan.example;192.168.*")
+	nextBypass, bypassEntered := c.TextField(uikit.ID("proxybypass"), sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, curBypass, "lan.example;192.168.*")
 	if nextBypass != curBypass {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ProxyBypass = nextBypass })
 	}
-	if addressEntered || bypassEntered || (c.Focused() != "proxyurl" && c.Focused() != "proxybypass") {
+	if addressEntered || bypassEntered || (c.Focused() != uikit.ID("proxyurl") && c.Focused() != uikit.ID("proxybypass")) {
 		a.applyProxyFields()
 	}
 	y += 24

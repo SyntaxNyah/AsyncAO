@@ -295,11 +295,26 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Hotkey(), never c.Key().
 
-	if c.Esc() || (c.Clicked() && c.MouseIn(doneBtn)) {
+	if c.Esc() {
 		a.stopLayoutEdit()
 		return
 	}
-	if c.Clicked() && c.MouseIn(resetBtn) {
+	modal := c.SuspendModal()
+	doneClick := c.Pressable(uikit.ID("App.drawLayoutEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
+	resetClick := c.Pressable(uikit.ID("App.drawLayoutEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
+	snapClick := c.Pressable(uikit.ID("App.drawLayoutEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
+	magnetClick := c.Pressable(uikit.ID("App.drawLayoutEditor/magnet"), magnetBtn, uikit.PressOpts{}).Clicked
+	profileClick := false
+	if a.hasLayoutProfiles() {
+		profileClick = c.Pressable(uikit.ID("App.drawLayoutEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
+	}
+	c.RestoreModal(modal)
+
+	if doneClick {
+		a.stopLayoutEdit()
+		return
+	}
+	if resetClick {
 		a.pushLayoutUndo()
 		a.d.Prefs.ClearThemeRectOverride(themeName, "")
 		// Reset all clears tilt overrides too, as the classic editor does.
@@ -312,13 +327,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		return
 	}
 
-	if c.Clicked() && c.MouseIn(snapBtn) {
+	if snapClick {
 		a.layoutSnap = !a.layoutSnap
 	}
-	if c.Clicked() && c.MouseIn(magnetBtn) {
+	if magnetClick {
 		a.layoutMagnetOff = !a.layoutMagnetOff // persistent sibling-magnet toggle (session-only, like Snap)
 	}
-	if c.Clicked() && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
+	if profileClick {
 		a.cycleLayoutProfile() // apply the next saved full-state profile (applyProfile)
 	}
 

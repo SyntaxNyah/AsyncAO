@@ -32,7 +32,7 @@ func (a *App) drawCasingRow(y int32) int32 {
 	pad := a.formX
 	enabled, roles := a.d.Prefs.Load().Casing()
 	changed := false
-	if next := c.Checkbox(pad, y, "Case announcements (get notified when someone needs your role)", enabled); next != enabled {
+	if next := c.Checkbox(uikit.ID("App.drawCasingRow/Case announcements (get notified when someone needs your role)"), pad, y, "Case announcements (get notified when someone needs your role)", enabled); next != enabled {
 		enabled = next
 		changed = true
 	}
@@ -41,7 +41,7 @@ func (a *App) drawCasingRow(y int32) int32 {
 		x := pad + 20
 		for _, r := range casingRoles {
 			on := roles&r.bit != 0
-			if next := c.Checkbox(x, y, r.label, on); next != on {
+			if next := c.Checkbox(uikit.ID("App.drawCasingRow").With(r.label), x, y, r.label, on); next != on {
 				roles ^= r.bit
 				changed = true
 			}
@@ -111,11 +111,11 @@ func (a *App) drawThemeBindRow(y, _ int32) int32 {
 	}
 	settings.themeBindKey = keys[cur]
 	c.Label(pad, y+4, "Bind theme to server:", uikit.ColText)
-	if next, changed := c.Dropdown("themebindsrv", sdl.Rect{X: pad + 170, Y: y, W: 260, H: btnH}, names, cur); changed {
+	if next, changed := c.Dropdown(uikit.ID("themebindsrv"), sdl.Rect{X: pad + 170, Y: y, W: 260, H: btnH}, names, cur); changed {
 		settings.themeBindKey = keys[next]
 	}
 	bound := a.d.Prefs.Load().ServerWarmInfoFor(settings.themeBindKey).Theme
-	if c.Button(sdl.Rect{X: pad + 440, Y: y, W: 150, H: btnH}, "Bind "+clampLine(settings.themeName)) {
+	if c.Button(uikit.ID("App.drawThemeBindRow/#118"), sdl.Rect{X: pad + 440, Y: y, W: 150, H: btnH}, "Bind "+clampLine(settings.themeName)) {
 		a.d.Prefs.SetServerTheme(settings.themeBindKey, settings.themeName)
 		if settings.themeBindKey == a.activeState().serverKey && a.activeState().sess != nil {
 			a.activeState().themeBound = settings.themeName
@@ -124,7 +124,7 @@ func (a *App) drawThemeBindRow(y, _ int32) int32 {
 		settings.statusLine = "Theme " + settings.themeName + " bound — that server always uses it now."
 	}
 	if bound != "" {
-		if c.Button(sdl.Rect{X: pad + 600, Y: y, W: 90, H: btnH}, "Unbind") {
+		if c.Button(uikit.ID("App.drawThemeBindRow/Unbind"), sdl.Rect{X: pad + 600, Y: y, W: 90, H: btnH}, "Unbind") {
 			a.d.Prefs.SetServerTheme(settings.themeBindKey, "")
 			if settings.themeBindKey == a.activeState().serverKey && a.activeState().sess != nil {
 				a.activeState().themeBound = ""
@@ -159,9 +159,9 @@ func (a *App) cycleTheme(step int) {
 }
 
 // themeDropdownID is the theme picker's widget id, also used by the catalog trigger's open check.
-const themeDropdownID = "themedd"
+var themeDropdownID = uikit.ID("themedd")
 
-const subthemeDropdownID = "subthemedd"
+var subthemeDropdownID = uikit.ID("subthemedd")
 
 // subthemeNoneLabel is the subtheme dropdown's first row, the AO2 default (Options::subTheme() unset).
 const subthemeNoneLabel = "(none)"
@@ -339,7 +339,7 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 		}
 		c.LabelClipped(pad+themeRowLabelW, y+4, msgW, rows.subMsg, uikit.ColTextDim)
 		if sub != "" {
-			if c.Button(sdl.Rect{X: w - subthemeClearBtnW - uikit.ScrollBarW, Y: y, W: subthemeClearBtnW, H: btnH}, "Clear") {
+			if c.Button(uikit.ID("App.drawThemeCatalogRows/Clear"), sdl.Rect{X: w - subthemeClearBtnW - uikit.ScrollBarW, Y: y, W: subthemeClearBtnW, H: btnH}, "Clear") {
 				a.d.Prefs.SetSubtheme("")
 				a.applyThemeAsync()
 			}
@@ -351,7 +351,7 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 	c.CollectRow("Get themes", y)
 	c.Label(pad, y+4, "Get themes:", uikit.ColText)
 	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-uikit.ScrollBarW, themeGetNote, uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, "Open the repo") {
+	if c.Button(uikit.ID("App.drawThemeCatalogRows/Open the repo"), sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, "Open the repo") {
 		// The About screen's launcher and aboutRepoURL, so the two surfaces cannot name different repositories.
 		a.openBrowser(aboutRepoURL)
 	}
@@ -370,10 +370,10 @@ func (a *App) drawThemeCatalogRows(y, w int32) int32 {
 		return y
 	}
 	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeFolderBtnsW-uikit.ScrollBarW, root, uikit.ColAccent)
-	if c.Button(sdl.Rect{X: w - themeFolderBtnsW - uikit.ScrollBarW, Y: y, W: themeOpenFolderBtnW, H: btnH}, "Open folder") {
+	if c.Button(uikit.ID("App.drawThemeCatalogRows/Open folder"), sdl.Rect{X: w - themeFolderBtnsW - uikit.ScrollBarW, Y: y, W: themeOpenFolderBtnW, H: btnH}, "Open folder") {
 		a.openThemesFolder(root)
 	}
-	if c.Button(sdl.Rect{X: w - themeRefreshBtnW - uikit.ScrollBarW, Y: y, W: themeRefreshBtnW, H: btnH}, "Refresh") {
+	if c.Button(uikit.ID("App.drawThemeCatalogRows/Refresh"), sdl.Rect{X: w - themeRefreshBtnW - uikit.ScrollBarW, Y: y, W: themeRefreshBtnW, H: btnH}, "Refresh") {
 		a.requestThemeCatalog(themeScanExplicit) // trigger 4: unconditional
 		// fromUser stays false: it does not affect the rescan, but arms the window snap, and ResizeWindow recenters.
 		a.scanThemes(false)

@@ -32,7 +32,7 @@ func (a *App) drawSpritePreviewFallback(themed bool) {
 	a.emoteGridDrewPreview = true
 	a.drawSpritePreview(a.winW, a.winH, a.previewedEmoteName())
 	if themed {
-		a.dismissPreviewOnClick()
+		a.dismissPreviewOnPress()
 		return
 	}
 	a.closeSpritePreviewOnLeave()
@@ -99,16 +99,20 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 		if selected {
 			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
 		}
+		favID := uikit.ID("App.drawEmoteRow/drawEmoteFavStar").At(slot)
+		star, hasStar := a.emoteFavStarRect(btn)
+		if hasStar && c.Pressed() && c.Hovering(star) {
+			c.Capture(favID.With("sr"))
+		}
 		var picked bool
 		if useImages {
-			picked = a.drawEmoteImageButton(btn, me, i, selected, label)
+			picked = a.drawEmoteImageButton(uikit.ID("App.drawEmoteRow/drawEmoteImageButton").At(slot), btn, me, i, selected, label)
 		} else {
-			picked = c.Button(btn, label)
+			picked = c.Button(uikit.ID("App.drawEmoteRow").With(label).At(slot), btn, label, uikit.PressOpts{OnPress: true})
 		}
-		// The favourite star is drawn on top and wins the click over selecting the emote.
-		if a.drawEmoteFavStar(btn, i) {
-			// star toggled — swallow this cell's select for the frame
-		} else if picked {
+		// The favourite star is drawn on top and wins the press over selecting the emote.
+		starPicked := hasStar && a.drawEmoteFavStar(favID, btn, star, i)
+		if !starPicked && picked {
 			a.selectEmote(i)
 		}
 		// Full-size preview after a 3 s hover; right-click opens it at once.
@@ -116,12 +120,12 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 			a.pinPreview() // right-click pins the preview open until you close it
 			// Pins this box only; the box's own pin button writes the sticky preference.
 		}
-		if c.HoverPreview("emote:"+e.Anim, btn) {
+		if c.HoverPreview(uikit.ID("emote:").With(e.Anim), btn) {
 			a.previewHoveredEmote(me, e)
 		}
 		// Name tooltip, separate from the preview; hovering(btn) first so the id concat runs only for the hovered cell.
 		if hoverNamesOn && c.Hovering(btn) {
-			c.TooltipAfterDelay("emotename:"+e.Anim, btn, label, hoverNamesDelay)
+			c.TooltipAfterDelay(uikit.ID("emotename:").With(e.Anim), btn, label, hoverNamesDelay)
 		}
 	}
 	if len(vis) == 0 && a.d.Prefs.Load().EmoteFavOnly {
@@ -132,10 +136,10 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	// step belongs to the wheel.
 	if a.emoteGridScrolls() {
 		cy := r.Y + r.H - btnH
-		if a.emoteCanScrollUp() && c.Button(sdl.Rect{X: r.X, Y: cy, W: 30, H: btnH}, "<") {
+		if a.emoteCanScrollUp() && c.Button(uikit.ID("App.drawEmoteRow/<"), sdl.Rect{X: r.X, Y: cy, W: 30, H: btnH}, "<") {
 			a.scrollEmotePages(-1)
 		}
-		if a.emoteCanScrollDown() && c.Button(sdl.Rect{X: r.X + 34, Y: cy, W: 30, H: btnH}, ">") {
+		if a.emoteCanScrollDown() && c.Button(uikit.ID("App.drawEmoteRow/>"), sdl.Rect{X: r.X + 34, Y: cy, W: 30, H: btnH}, ">") {
 			a.scrollEmotePages(1)
 		}
 		c.Label(r.X+72, cy+6, a.emotePageCounter(a.emotePageShown(), a.emotePagesShown(), len(vis)), uikit.ColTextDim)
@@ -147,7 +151,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	}
 	if !a.panelHidden("ctrl.randchar") {
 		rcb := a.slotRect("ctrl.randchar", sdl.Rect{X: r.X + r.W - 92, Y: r.Y + r.H - btnH, W: 92, H: btnH}, a.winW, a.winH)
-		if c.Button(rcb, "Rand char") {
+		if c.Button(uikit.ID("App.drawEmoteRow/Rand char"), rcb, "Rand char") {
 			a.randomChar()
 		}
 	}
@@ -177,7 +181,7 @@ func (a *App) selectEmote(i int) {
 	a.d.Media.Get(assets.ChainKey(a.activeState().urls.EmoteButton(me, i+1, false), assets.AssetTypeEmoteButton), media.Now, 0) // AssetType: EmoteButton (off fallback)
 	a.speculateEmote(me, &a.activeScreen().emotes[i])
 	a.followPinnedPreview(me, &a.activeScreen().emotes[i]) // a pinned box follows the pick; a closed one stays closed
-	a.ctx.FocusField("ic")
+	a.ctx.FocusField(icFieldID)
 }
 
 // emotePageCounter returns the "page x/y · N emotes" label, memoized so a stable grid draw allocates nothing.
@@ -205,14 +209,14 @@ type nowPlayingMemo struct {
 // musicIconButton is one square icon control of the Music header; the tooltip is its accessible name.
 func (a *App) musicIconButton(r sdl.Rect, k iconKind, tip string) bool {
 	c := a.ctx
-	hover := c.Hovering(r)
-	if hover {
+	press := c.Pressable(uikit.ID("App.musicIconButton").With(tip), r, uikit.PressOpts{})
+	if press.Hover {
 		c.Fill(r, uikit.ColPanelHi)
 	}
 	c.Border(r, uikit.ColAccent)
 	drawToolIcon(c, k, r, uikit.ColText)
 	c.Tooltip(r, tip)
-	return hover && c.Clicked()
+	return press.Clicked
 }
 
 // playRandomMusic plays a random visible row of the screen's musicRows, excluding collapsed and filtered rows like
@@ -431,7 +435,7 @@ func gridRows(h, cellH, gap int32) int32 {
 }
 
 // drawEmoteImageButton draws one emotions/button<N> cell with _off art, then character icon fallbacks; reports clicks.
-func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool, label string) bool {
+func (a *App) drawEmoteImageButton(id uikit.WidgetID, btn sdl.Rect, me string, i int, selected bool, label string) bool {
 	c := a.ctx
 	pn := a.drawingPane()
 	var page *render.TexturePage
@@ -474,7 +478,7 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 			c.LabelClipped(btn.X+3, strip.Y+1, btn.W-6, label, uikit.ColText)
 		}
 	}
-	return c.ClickedIn(btn)
+	return c.Pressable(id.With("btn"), btn, uikit.PressOpts{OnPress: true}).Clicked
 }
 
 // sendPairOrder issues /pairorder to reorder the active group roster; op is front, back, up or down.
@@ -494,7 +498,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	// Non-blocking floating box, so the courtroom behind stays live.
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Heading(r.X+pad, r.Y+6, "Pairing", uikit.ColText)
-	if c.Button(sdl.Rect{X: r.X + r.W - 84 - pad, Y: r.Y + 3, W: 84, H: btnH}, "Close") {
+	if c.Button(uikit.ID("App.drawPairPanel/Close"), sdl.Rect{X: r.X + r.W - 84 - pad, Y: r.Y + 3, W: 84, H: btnH}, "Close") {
 		a.activeScreen().showPair = false
 		return
 	}
@@ -513,8 +517,8 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	y := contentTop
 	c.LabelClipped(r.X+pad, y, listW, "Partner: "+a.pairLabel(), uikit.ColAccent)
 	y += 24
-	a.activeScreen().pairSearch, _ = c.TextField("pairsearch", sdl.Rect{X: r.X + pad, Y: y, W: listW - 80, H: fieldH}, a.activeScreen().pairSearch, "Search...")
-	if c.Button(sdl.Rect{X: r.X + pad + listW - 74, Y: y, W: 74, H: btnH}, "Unpair") {
+	a.activeScreen().pairSearch, _ = c.TextField(uikit.ID("pairsearch"), sdl.Rect{X: r.X + pad, Y: y, W: listW - 80, H: fieldH}, a.activeScreen().pairSearch, "Search...")
+	if c.Button(uikit.ID("App.drawPairPanel/Unpair"), sdl.Rect{X: r.X + pad + listW - 74, Y: y, W: 74, H: btnH}, "Unpair") {
 		a.activeScreen().pairWith = protocol.UnpairedCharID
 	}
 	y += fieldH + 8
@@ -534,7 +538,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		a.activeScreen().pairScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: r.X + pad + listW - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
-	a.activeScreen().pairScroll = c.VScrollbar("pairscroll", track, a.activeScreen().pairScroll, matches*lineH, listH)
+	a.activeScreen().pairScroll = c.VScrollbar(uikit.ID("pairscroll"), track, a.activeScreen().pairScroll, matches*lineH, listH)
 	rowY := listTop - a.activeScreen().pairScroll
 	for i := range a.activeState().sess.Chars {
 		if i == a.activeState().sess.MyCharID { // can't pair with yourself
@@ -548,14 +552,14 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		}
 		if rowY >= listTop-lineH {
 			row := sdl.Rect{X: r.X + pad, Y: rowY, W: listW - uikit.ScrollBarW - scrollBarGap, H: lineH - 2}
-			hover := c.Hovering(row)
+			press := c.Pressable(uikit.ID("App.drawPairPanel/charRow").At(i), row, uikit.PressOpts{})
 			if i == a.activeScreen().pairWith {
 				c.Fill(row, uikit.ColAccent)
-			} else if hover {
+			} else if press.Hover {
 				c.Fill(row, uikit.ColPanelHi)
 			}
 			c.LabelClipped(row.X+4, rowY+3, row.W-8, a.activeState().sess.Chars[i].Name, uikit.ColText)
-			if hover && c.Clicked() {
+			if press.Clicked {
 				a.activeScreen().pairWith = i
 			}
 		}
@@ -565,18 +569,18 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 	// Right: placement controls (typed number, -/+ nudge or mouse wheel).
 	rx := r.X + r.W/2 + pad
 	ry := contentTop
-	a.draftRef().PairOffX = a.offsetControl("pairoffx", rx, ry, "Offset X %", a.draftRef().PairOffX, &a.activeScreen().pairOffXText, &a.activeScreen().pairLockX)
+	a.draftRef().PairOffX = a.offsetControl(pairOffXFieldID, rx, ry, "Offset X %", a.draftRef().PairOffX, &a.activeScreen().pairOffXText, &a.activeScreen().pairLockX)
 	ry += pairOffsetRowStep
-	a.draftRef().PairOffY = a.offsetControl("pairoffy", rx, ry, "Offset Y %", a.draftRef().PairOffY, &a.activeScreen().pairOffYText, &a.activeScreen().pairLockY)
+	a.draftRef().PairOffY = a.offsetControl(pairOffYFieldID, rx, ry, "Offset Y %", a.draftRef().PairOffY, &a.activeScreen().pairOffYText, &a.activeScreen().pairLockY)
 	ry += pairOffsetRowStep
 	const resetLabel = "Reset Position"
 	resetR := sdl.Rect{X: rx, Y: ry, W: c.TextWidth(resetLabel) + 2*pad, H: btnH}
 	c.Tooltip(resetR, "Put both Offset X and Offset Y back at 0, even a locked one")
-	if c.Button(resetR, resetLabel) {
+	if c.Button(uikit.ID("App.drawPairPanel").With(resetLabel), resetR, resetLabel) {
 		a.resetPairOffset()
 	}
 	ry += pairResetRowH
-	a.draftRef().Flip = c.Checkbox(rx, ry, "Flip my sprite", a.draftRef().Flip)
+	a.draftRef().Flip = c.Checkbox(uikit.ID("App.drawPairPanel/Flip my sprite"), rx, ry, "Flip my sprite", a.draftRef().Flip)
 	ry += pairFlipRowH
 	// Wire-aware order control: FantaCode sets a.activeScreen().pairOrder for the ^order suffix; in a JSON group the server owns the
 	// roster, so the same segments send /pairorder. Wording follows AO2-Client's ui_pair_order_dropdown.
@@ -604,9 +608,9 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		segX += pairOrderSegW + pairOrderSegGap
 		if active {
 			// Accent on every state so it reads as selected, not hoverable; re-selecting is harmless.
-			return c.ButtonCol(r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
+			return c.ButtonCol(uikit.ID("App.drawPairPanel").With(label), r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
 		}
-		return c.Button(r, label)
+		return c.Button(uikit.ID("App.drawPairPanel").With(label), r, label)
 	}
 	orderTip := "Pair order rides the classic ^0/^1 suffix (FantaCode): ^0 = you in front, ^1 = you behind. FantaCode can only carry one partner."
 	if inGroup {
@@ -649,11 +653,11 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 				name += " (you)"
 			}
 			c.Tooltip(upR, "Move this member toward the front")
-			if c.Button(upR, "▲") {
+			if c.Button(uikit.ID("App.drawPairPanel/▲"), upR, "▲") {
 				a.sendPairOrder(m.UID, "up")
 			}
 			c.Tooltip(dnR, "Move this member toward the back")
-			if c.Button(dnR, "▼") {
+			if c.Button(uikit.ID("App.drawPairPanel/▼"), dnR, "▼") {
 				a.sendPairOrder(m.UID, "down")
 			}
 			c.LabelClipped(rx+54, ry+4, r.W/2-2*pad-54, name, uikit.ColText)
@@ -736,7 +740,7 @@ const (
 
 // offsetControl draws one pair-offset row: a typed field that commits only on a valid parse, -/+ buttons, the wheel and
 // a lock. While *isLocked is set the value stays as it is: typing, the buttons and the wheel change nothing.
-func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *string, isLocked *bool) int {
+func (a *App) offsetControl(id uikit.WidgetID, x, y int32, label string, val int, buf *string, isLocked *bool) int {
 	c := a.ctx
 	c.Label(x, y+4, label, uikit.ColText)
 	fx := x + offsetLabelW
@@ -757,13 +761,13 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 	lock := sdl.Rect{X: plus.X + offsetBtnPx + offsetBtnGap, Y: y, W: offsetBtnPx, H: offsetBtnPx}
 	if *isLocked {
 		// Greyed out and not clickable; only the lock button reacts.
-		c.ButtonCol(minus, "-", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
-		c.ButtonCol(plus, "+", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
+		c.ButtonCol(id.With("-"), minus, "-", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
+		c.ButtonCol(id.With("+"), plus, "+", uikit.ColPanel, uikit.ColPanel, uikit.ColPanelHi, uikit.ColTextDim)
 	} else {
-		if c.Button(minus, "-") {
+		if c.Button(id.With("-"), minus, "-") {
 			val = clampOffset(val - offsetStep)
 		}
-		if c.Button(plus, "+") {
+		if c.Button(id.With("+"), plus, "+") {
 			val = clampOffset(val + offsetStep)
 		}
 		row := sdl.Rect{X: x, Y: y, W: lock.X - x, H: offsetRowH}
@@ -791,7 +795,7 @@ func (a *App) offsetLockButton(r sdl.Rect, isLocked bool) bool {
 		icon, tip = uikit.IconLock, "This axis is locked. Click to unlock it"
 		bg, hoverBg, border, ink = uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground
 	}
-	clicked := c.ButtonCol(r, "", bg, hoverBg, border, ink)
+	clicked := c.ButtonCol(uikit.ID("App.offsetLockButton/"), r, "", bg, hoverBg, border, ink)
 	inset := (r.W - offsetLockIconPx) / 2
 	c.Icon(icon, sdl.Rect{X: r.X + inset, Y: r.Y + (r.H-offsetLockIconPx)/2, W: offsetLockIconPx, H: offsetLockIconPx}, ink)
 	c.Tooltip(r, tip)
@@ -819,6 +823,12 @@ func (a *App) resetPairOffset() {
 // offsetLimit is the largest pair offset in either direction, in percent of the stage.
 const offsetLimit = 100
 
+// The pair offset fields.
+var (
+	pairOffXFieldID = uikit.ID("pairoffx")
+	pairOffYFieldID = uikit.ID("pairoffy")
+)
+
 func clampOffset(v int) int {
 	return min(max(v, -offsetLimit), offsetLimit)
 }
@@ -826,9 +836,9 @@ func clampOffset(v int) int {
 // refreshPairOffsetBufs re-syncs a focused offset field's buffer after the value changed by stage drag or arrow nudge.
 func (a *App) refreshPairOffsetBufs() {
 	switch a.ctx.Focused() {
-	case "pairoffx":
+	case pairOffXFieldID:
 		a.activeScreen().pairOffXText = strconv.Itoa(a.draftRef().PairOffX)
-	case "pairoffy":
+	case pairOffYFieldID:
 		a.activeScreen().pairOffYText = strconv.Itoa(a.draftRef().PairOffY)
 	}
 }
@@ -1137,7 +1147,7 @@ func (s *sessionState) noteOwnICEcho() {
 // recallIC walks the IC sent history on Up/Down when the IC field is focused.
 func (a *App) recallIC() {
 	c := a.ctx
-	if c.Focused() != "ic" || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
+	if c.Focused() != icFieldID || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
 		return
 	}
 	if a.draftRef().RecallIC(c.Key() == sdl.K_UP) {
@@ -1422,11 +1432,8 @@ func (a *App) icColorSelected() (sel int, swatch sdl.Color) {
 	}
 }
 
-// icFieldID is the immediate-mode id of the main IC field in both rows.
-const icFieldID = "ic"
-
 // icColorDDID is the immediate-mode id of the IC colour dropdown in both rows.
-const icColorDDID = "colordd"
+var icColorDDID = uikit.ID("colordd")
 
 // icColorSel is a snapshot of the IC field's [lo,hi) rune selection, kept for the dropdown after focus is lost.
 type icColorSel struct {

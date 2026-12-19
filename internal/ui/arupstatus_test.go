@@ -170,14 +170,18 @@ func TestDrawAreaHeaderRowReadsARUPStatusLive(t *testing.T) {
 		t.Fatal("no Lobby header row in a 2-area roster — test setup is wrong")
 	}
 
-	render1, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) { a.drawAreaHeaderRow(hr, rect) })
+	render1, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) {
+		a.drawAreaHeaderRow(uikit.ID("TestDrawAreaHeaderRowReadsARUPStatusLive/drawAreaHeaderRow"), hr, rect)
+	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
 	}
 	// Sanity: redrawing the SAME unchanged row must be byte-identical, or the
 	// byte-compare below (the actual regression check) can't be trusted on
 	// this backend.
-	repeat, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) { a.drawAreaHeaderRow(hr, rect) })
+	repeat, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) {
+		a.drawAreaHeaderRow(uikit.ID("TestDrawAreaHeaderRowReadsARUPStatusLive/drawAreaHeaderRow"), hr, rect)
+	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
 	}
@@ -201,7 +205,9 @@ func TestDrawAreaHeaderRowReadsARUPStatusLive(t *testing.T) {
 			"baked-in ARUP text (it would go stale by the same memo the header/count already goes stale by)")
 	}
 
-	render2, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) { a.drawAreaHeaderRow(hr2, rect) })
+	render2, err := ct.Capture(a.ctx.Ren, func(sdl.Rect) {
+		a.drawAreaHeaderRow(uikit.ID("TestDrawAreaHeaderRowReadsARUPStatusLive/drawAreaHeaderRow"), hr2, rect)
+	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
 	}

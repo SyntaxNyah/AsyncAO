@@ -41,12 +41,12 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 		if a.updateChecking {
 			label = "Checking…"
 		}
-		if c.Button(sdl.Rect{X: x, Y: y, W: updBtnW, H: btnH}, label) {
+		if c.Button(uikit.ID("App.drawSettingsUpdates").With(label), sdl.Rect{X: x, Y: y, W: updBtnW, H: btnH}, label) {
 			a.startUpdateCheck()
 		}
 		x += updBtnW + settBtnGap
 	}
-	if c.Button(sdl.Rect{X: x, Y: y, W: updBtnW, H: btnH}, "Copy version info") {
+	if c.Button(uikit.ID("App.drawSettingsUpdates/Copy version info"), sdl.Rect{X: x, Y: y, W: updBtnW, H: btnH}, "Copy version info") {
 		_ = sdl.SetClipboardText(versionReport(build))
 		settings.statusLine = "Version info copied."
 	}
@@ -63,7 +63,7 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 		y += settHeadingH + settDetailGap
 		y = a.settingsDesc(pad, y, "New version available", uikit.ColTextDim)
 		y += settDetailGap
-		if c.Button(sdl.Rect{X: pad, Y: y, W: updBtnW, H: btnH}, "Patch notes & install…") {
+		if c.Button(uikit.ID("App.drawSettingsUpdates/Patch notes & install…"), sdl.Rect{X: pad, Y: y, W: updBtnW, H: btnH}, "Patch notes & install…") {
 			a.updateShow = true
 		}
 		y += btnH + settBtnGap
@@ -72,12 +72,12 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Options")
 	upd := a.d.Prefs.Load().UpdateCheck
-	if next := c.Checkbox(pad, y, "Check for updates on launch", upd); next != upd {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsUpdates/Check for updates on launch"), pad, y, "Check for updates on launch", upd); next != upd {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.UpdateCheck = next })
 	}
 	y += settRowH
 	pre := a.d.Prefs.Load().UpdatePrerelease
-	if next := c.Checkbox(pad, y, "Include pre-releases", pre); next != pre {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsUpdates/Include pre-releases"), pad, y, "Include pre-releases", pre); next != pre {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.UpdatePrerelease = next })
 		// Drop a stale offer; a check in flight is redone by pollUpdate.
 		a.updateRel = nil

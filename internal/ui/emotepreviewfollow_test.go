@@ -69,7 +69,7 @@ func TestSelectEmoteUpdatesPinnedPreview(t *testing.T) {
 
 // TestSelectEmoteLeavesUnpinnedPreviewAlone: an UNPINNED open box (a bare hover
 // preview, not right-clicked) is not selectEmote's to touch — its close-on-click
-// contract lives at the draw site (closeSpritePreviewOnLeave / dismissPreviewOnClick),
+// contract lives at the draw site (closeSpritePreviewOnLeave / dismissPreviewOnPress),
 // which TestSpritePreviewTravelCorridor already pins as "a click always dismisses".
 // If selectEmote also repointed an unpinned box, that box would show the NEW
 // emote for one frame before the draw-site close ran — a visible flicker this

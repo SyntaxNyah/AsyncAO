@@ -211,7 +211,7 @@ const (
 )
 
 // wardButton draws a rounded button and reports a click; a disabled one never reports.
-func (a *App) wardButton(r sdl.Rect, label string, look int) bool {
+func (a *App) wardButton(id uikit.WidgetID, r sdl.Rect, label string, look int) bool {
 	c := a.ctx
 	hover := c.Hovering(r) && look != wbDisabled
 	fill, edge, ink := wcButton, uikit.ColLineHi, wcText
@@ -234,7 +234,7 @@ func (a *App) wardButton(r sdl.Rect, label string, look int) bool {
 	if label != "" {
 		c.LabelClipped(r.X+(r.W-min(c.TextWidth(label), r.W))/2, r.Y+(r.H-a.wardLineH())/2, r.W, label, ink)
 	}
-	return look != wbDisabled && c.ClickedIn(r)
+	return look != wbDisabled && c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 // wardLineH is the line height of the face the Wardrobe draws with: its own panel font when one is set.
@@ -252,7 +252,7 @@ const wardHoverMix = 8
 func (a *App) wardButtonW(label string) int32 { return a.ctx.TextWidth(label) + 2*wardSegPad }
 
 // wardSegment draws one segment of a pill group and reports a click; a disabled one never reports.
-func (a *App) wardSegment(r sdl.Rect, label string, on, enabled bool) bool {
+func (a *App) wardSegment(id uikit.WidgetID, r sdl.Rect, label string, on, enabled bool) bool {
 	c := a.ctx
 	ink := wcSoft
 	switch {
@@ -267,7 +267,7 @@ func (a *App) wardSegment(r sdl.Rect, label string, on, enabled bool) bool {
 	if label != "" {
 		c.Label(r.X+(r.W-c.TextWidth(label))/2, r.Y+(r.H-a.wardLineH())/2, label, ink)
 	}
-	return enabled && c.ClickedIn(r)
+	return enabled && c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 // wardPillGroup draws the inset track a run of segments sits in; inner is the segments' area.
@@ -276,7 +276,7 @@ func (a *App) wardPillGroup(outer sdl.Rect) {
 }
 
 // wardField is a rounded text field: the kit's field without its frame, inside a box that turns blue while focused.
-func (a *App) wardField(id string, r sdl.Rect, value, placeholder string) (string, bool) {
+func (a *App) wardField(id uikit.WidgetID, r sdl.Rect, value, placeholder string) (string, bool) {
 	c := a.ctx
 	edge := uikit.ColLineHi
 	if c.Focused() == id {
@@ -368,7 +368,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 	button := func(label string, look int) bool {
 		r := sdl.Rect{X: right - a.wardButtonW(label), Y: midY - wardBtnH/2, W: a.wardButtonW(label), H: wardBtnH}
 		right = r.X - wardPanelPad
-		return a.wardButton(r, label, look)
+		return a.wardButton(uikit.ID("App.drawWardrobeBanner/wardButton").With(label), r, label, look)
 	}
 	// Without a courtroom to go back to, character select can only be left by picking, spectating or disconnecting.
 	if (ward.show || a.activeState().room != nil) && button("Close", wbNormal) {
@@ -481,7 +481,7 @@ func (a *App) drawWardrobeYou(r sdl.Rect) int32 {
 	bottom := max(r.Y+wardYouH, y)
 	if ward.worn != "" {
 		b := sdl.Rect{X: x, Y: bottom, W: r.W - 3*wardPanelPad, H: wardBtnH}
-		if a.wardButton(b, "Take off iniswap", wbPrimary) {
+		if a.wardButton(uikit.ID("App.drawWardrobeYou/wardButton/Take off iniswap"), b, "Take off iniswap", wbPrimary) {
 			a.takeOffIniswap()
 		}
 		if c.Hovering(b) {
@@ -503,19 +503,19 @@ func (a *App) takeOffTip(worn string) string {
 
 // courtWardrobeButton draws the courtroom's Wardrobe button. While an iniswap is worn its right end is an X that takes
 // it off; the two share r, so the rest of the row stays put.
-func (a *App) courtWardrobeButton(r sdl.Rect) {
+func (a *App) courtWardrobeButton(id uikit.WidgetID, r sdl.Rect) {
 	c := a.ctx
 	if worn := a.wornIniswap(); worn != "" {
 		offR := sdl.Rect{X: r.X + r.W - wardTakeOffW, Y: r.Y, W: wardTakeOffW, H: r.H}
 		r.W -= wardTakeOffW
-		if c.ButtonCol(offR, "X", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
+		if c.ButtonCol(id.With("X"), offR, "X", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.takeOffIniswap()
 		}
 		if c.Hovering(offR) {
 			c.Tooltip(offR, a.takeOffTip(worn))
 		}
 	}
-	if c.Button(r, "Wardrobe") {
+	if c.Button(id.With("Wardrobe"), r, "Wardrobe") {
 		a.openWardrobe()
 	}
 	c.Border(r, uikit.ColAccent)
@@ -525,7 +525,7 @@ func (a *App) courtWardrobeButton(r sdl.Rect) {
 // wardIconSegment is a segment showing an icon instead of a label.
 func (a *App) wardIconSegment(r sdl.Rect, icon uikit.Icon, on bool) bool {
 	c := a.ctx
-	hit := a.wardSegment(r, "", on, true)
+	hit := a.wardSegment(uikit.ID("App.wardIconSegment/wardSegment").At(int(icon)), r, "", on, true)
 	ink := wcDim
 	if on {
 		ink = wcText
@@ -642,7 +642,7 @@ func (a *App) drawWardrobeDrawer(r sdl.Rect) {
 			c.Label(r.X+2*wardPanelPad, y+wardPanelPad+wardRowGap, row.head, wcDim)
 			y += a.wardLineH() + 2*wardPanelPad
 		}
-		y = a.drawWardrobeDrawerRow(row, sdl.Rect{X: r.X + wardPanelPad, Y: y, W: r.W - 2*wardPanelPad - 1, H: wardRowH}) + wardRowGap
+		y = a.drawWardrobeDrawerRow(uikit.ID("App.drawWardrobeDrawer/drawWardrobeDrawerRow"), row, sdl.Rect{X: r.X + wardPanelPad, Y: y, W: r.W - 2*wardPanelPad - 1, H: wardRowH}) + wardRowGap
 	}
 	c.PopClip(prev)
 	if over := y + ward.drawerScroll - listR.Y - listR.H; ward.drawerScroll > max(over, 0) {
@@ -657,7 +657,7 @@ func (a *App) drawWardrobeDrawer(r sdl.Rect) {
 }
 
 // drawWardrobeDrawerRow draws one row and any editor open under it, returning the y below them.
-func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
+func (a *App) drawWardrobeDrawerRow(id uikit.WidgetID, row wardrobeDrawerRow, r sdl.Rect) int32 {
 	c := a.ctx
 	ward := &a.ward
 	f := row.folder
@@ -709,15 +709,17 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 		ink = wcText
 	}
 	c.LabelClipped(textX, r.Y+(r.H-a.wardLineH())/2, right-textX, f.Name, ink)
-	if tools && a.drawWardrobeRowTools(f, r) {
+	toolsHit := tools && a.drawWardrobeRowTools(f, r)
+	rowPress := c.Pressable(id.At(int(row.source)).At(len(f.ID)).With(f.ID).At(len(f.Name)).With(f.Name).With("row"), r, uikit.PressOpts{})
+	if toolsHit {
 		return r.Y + r.H
 	}
-	if hover && !ward.dragging {
+	if rowPress.Hover && !ward.dragging {
 		switch {
-		case !row.builtin && (c.DoubleClicked() || (c.Focused() == "" && c.Key() == sdl.K_F2)):
+		case !row.builtin && (c.DoubleClicked() || (c.Focused() == uikit.NoWidget && c.Key() == sdl.K_F2)):
 			ward.renaming, ward.renameText, ward.lookFor, ward.deleting = f.ID, f.Name, "", ""
-			c.FocusField("wardrename")
-		case c.ClickedIn(r):
+			c.FocusField(uikit.ID("wardrename"))
+		case rowPress.Clicked:
 			a.setWardrobeSource(row.source)
 			if row.source == wardrobe.SourceUser {
 				ward.folder = f.ID
@@ -725,7 +727,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 			ward.sel, ward.scroll = "", 0
 			ward.confirmRemove, ward.nickOpen = false, false
 		}
-		if !row.builtin && c.Pressed() {
+		if !row.builtin && rowPress.Pressed && c.Pressed() {
 			a.startWardrobeDrag(wardDragFolder, f.ID)
 		}
 		if !row.builtin {
@@ -766,14 +768,14 @@ func (a *App) drawWardrobeRowTools(f config.WardrobeFolder, r sdl.Rect) bool {
 	c.Icon(uikit.IconCross, iconIn(del), wcDangerSoft)
 	c.Tooltip(del, "Delete folder")
 	switch {
-	case c.ClickedIn(edit):
+	case c.Pressable(uikit.ID("App.drawWardrobeRowTools/edit").With(f.ID), edit, uikit.PressOpts{}).Clicked:
 		if ward.lookFor == f.ID {
 			ward.lookFor = ""
 		} else {
 			ward.lookFor, ward.lookName, ward.deleting, ward.renaming = f.ID, f.Name, "", ""
 		}
 		return true
-	case c.ClickedIn(del):
+	case c.Pressable(uikit.ID("App.drawWardrobeRowTools/del").With(f.ID), del, uikit.PressOpts{}).Clicked:
 		ward.deleting, ward.lookFor, ward.renaming = f.ID, "", ""
 		return true
 	}
@@ -781,7 +783,7 @@ func (a *App) drawWardrobeRowTools(f config.WardrobeFolder, r sdl.Rect) bool {
 }
 
 // wardNameField is a folder-name field with its error line, Save/Create and Cancel; it reports ok or cancel.
-func (a *App) wardNameField(id string, r sdl.Rect, text *string, exceptID, okLabel string) (bottom int32, ok, cancel bool) {
+func (a *App) wardNameField(id uikit.WidgetID, r sdl.Rect, text *string, exceptID, okLabel string) (bottom int32, ok, cancel bool) {
 	c := a.ctx
 	var enter bool
 	*text, enter = a.wardField(id, sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: wardFieldH}, *text, "Folder name")
@@ -796,8 +798,8 @@ func (a *App) wardNameField(id string, r sdl.Rect, text *string, exceptID, okLab
 	if msg != "" {
 		look = wbDisabled
 	}
-	okHit := a.wardButton(sdl.Rect{X: r.X, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, okLabel, look)
-	cancelHit := a.wardButton(sdl.Rect{X: r.X + half + wardRowGap*2, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, "Cancel", wbGhost)
+	okHit := a.wardButton(id.With("ok"), sdl.Rect{X: r.X, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, okLabel, look)
+	cancelHit := a.wardButton(id.With("cancel"), sdl.Rect{X: r.X + half + wardRowGap*2, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, "Cancel", wbGhost)
 	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit || (c.Esc() && c.Focused() == id)
 }
 
@@ -806,7 +808,7 @@ func (a *App) drawWardrobeRename(f config.WardrobeFolder, r sdl.Rect) int32 {
 	ward := &a.ward
 	box := sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: wardFieldH + wardBtnH + 3*wardPanelPad}
 	a.ctx.RoundRect(box, a.wardRad(wardRadRow), 1, wcCard, uikit.ColLineHi)
-	bottom, ok, cancel := a.wardNameField("wardrename", sdl.Rect{X: r.X + wardPanelPad, Y: r.Y + wardPanelPad, W: r.W - 2*wardPanelPad}, &ward.renameText, f.ID, "Save")
+	bottom, ok, cancel := a.wardNameField(uikit.ID("wardrename"), sdl.Rect{X: r.X + wardPanelPad, Y: r.Y + wardPanelPad, W: r.W - 2*wardPanelPad}, &ward.renameText, f.ID, "Save")
 	switch {
 	case ok:
 		_ = ward.store.RenameFolder(f.ID, ward.renameText)
@@ -832,17 +834,17 @@ func (a *App) drawWardrobeDeleteConfirm(f config.WardrobeFolder, count int, r sd
 	if count > 0 {
 		withLabel = "Delete with its " + strconv.Itoa(count) + " characters"
 	}
-	if a.wardButton(sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, withLabel, wbDangerSolid) {
+	if a.wardButton(uikit.ID("App.drawWardrobeDeleteConfirm/wardButton"), sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, withLabel, wbDangerSolid) {
 		ward.store.DeleteFolder(f.ID, false)
 		ward.deleting = ""
 	}
 	y += btnH + wardPanelPad/2 + 1
-	if a.wardButton(sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, "Keep characters, move to Unfiled", wbNormal) {
+	if a.wardButton(uikit.ID("App.drawWardrobeDeleteConfirm/wardButton/Keep characters, move to Unfiled"), sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, "Keep characters, move to Unfiled", wbNormal) {
 		ward.store.DeleteFolder(f.ID, true)
 		ward.deleting = ""
 	}
 	y += btnH + wardPanelPad/2 + 1
-	if a.wardButton(sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, "Cancel", wbGhost) {
+	if a.wardButton(uikit.ID("App.drawWardrobeDeleteConfirm/wardButton/Cancel"), sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, "Cancel", wbGhost) {
 		ward.deleting = ""
 	}
 	return box.Y + box.H + wardPanelPad
@@ -862,7 +864,7 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 	c.Label(in.X, y, "NAME", wcDim)
 	y += lh + wardRowGap
 	var enter bool
-	ward.lookName, enter = a.wardField("wardlookname", sdl.Rect{X: in.X, Y: y, W: in.W, H: wardFieldH}, ward.lookName, "Folder name")
+	ward.lookName, enter = a.wardField(uikit.ID("wardlookname"), sdl.Rect{X: in.X, Y: y, W: in.W, H: wardFieldH}, ward.lookName, "Folder name")
 	msg := a.wardrobeNameError(ward.lookName, f.ID)
 	y += wardFieldH + wardPanelPad
 	if msg != "" {
@@ -889,7 +891,7 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 			ink = fcol
 		}
 		c.Icon(ic.shape, sdl.Rect{X: b.X + (b.W-wardIconPx)/2, Y: b.Y + (b.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)
-		if c.ClickedIn(b) {
+		if c.Pressable(uikit.ID("App.drawWardrobeLookPanel/icon").With(ic.id), b, uikit.PressOpts{}).Clicked {
 			ward.store.SetFolderLook(f.ID, ic.id, f.Color)
 		}
 		c.Tooltip(b, ic.name)
@@ -901,7 +903,7 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 		imgLook = wbPrimary
 	}
 	imgR := sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}
-	if a.wardButton(imgR, "Image…", imgLook) {
+	if a.wardButton(uikit.ID("App.drawWardrobeLookPanel/wardButton/Image…"), imgR, "Image…", imgLook) {
 		a.browseWardrobeImage(f.ID)
 	}
 	c.Tooltip(imgR, "Use your own PNG, WebP or GIF, or drop one onto the folder")
@@ -918,7 +920,7 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 			c.FillRound(sdl.Rect{X: b.X - wardOutline, Y: b.Y - wardOutline, W: b.W + 2*wardOutline, H: b.H + 2*wardOutline}, wardSwatch, wcText)
 		}
 		c.FillRound(b, wardSwatch/2, sw.col)
-		if c.ClickedIn(b) {
+		if c.Pressable(uikit.ID("App.drawWardrobeLookPanel/color").With(sw.id), b, uikit.PressOpts{}).Clicked {
 			ward.store.SetFolderColor(f.ID, sw.id)
 		}
 		c.Tooltip(b, sw.name)
@@ -929,7 +931,7 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 	if msg != "" {
 		look = wbDisabled
 	}
-	if (a.wardButton(sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, "Done", look) || enter) && msg == "" {
+	if (a.wardButton(uikit.ID("App.drawWardrobeLookPanel/wardButton/Done"), sdl.Rect{X: in.X, Y: y, W: in.W, H: btnH}, "Done", look) || enter) && msg == "" {
 		_ = ward.store.RenameFolder(f.ID, ward.lookName)
 		ward.lookFor = ""
 	}
@@ -952,14 +954,14 @@ func (a *App) drawWardrobeNewFolder(r sdl.Rect) {
 		ix := b.X + (b.W-lw-wardIconPx-wardPanelPad)/2
 		c.Icon(uikit.IconPlus, sdl.Rect{X: ix, Y: b.Y + (b.H-wardCheckIcon-wardOutline*2)/2, W: wardCheckIcon + wardOutline*2, H: wardCheckIcon + wardOutline*2}, wcText)
 		c.Label(ix+wardIconPx+wardPanelPad/2, b.Y+(b.H-a.wardLineH())/2, label, wcText)
-		if c.ClickedIn(b) {
+		if c.Pressable(uikit.ID("App.drawWardrobeNewFolder/b"), b, uikit.PressOpts{}).Clicked {
 			ward.creating, ward.newName = true, ""
 			ward.renaming, ward.lookFor, ward.deleting = "", "", ""
-			c.FocusField("wardnewfolder")
+			c.FocusField(uikit.ID("wardnewfolder"))
 		}
 		return
 	}
-	_, ok, cancel := a.wardNameField("wardnewfolder", r, &ward.newName, "", "Create")
+	_, ok, cancel := a.wardNameField(uikit.ID("wardnewfolder"), r, &ward.newName, "", "Create")
 	switch {
 	case ok:
 		color := wardrobeColors[(len(ward.folders)+1)%len(wardrobeColors)].id
@@ -982,7 +984,7 @@ func (a *App) drawWardrobeContent(r sdl.Rect) {
 	a.drawWardrobeItems(listR)
 	a.drawWardrobeBar(sdl.Rect{X: r.X, Y: r.Y + r.H - wardBarH, W: r.W, H: wardBarH})
 	// Enter on a selection with no field focused does what a double-click does.
-	if ward.sel != "" && c.Focused() == "" && c.Key() == sdl.K_RETURN && !ward.addOpen {
+	if ward.sel != "" && c.Focused() == uikit.NoWidget && c.Key() == sdl.K_RETURN && !ward.addOpen {
 		if it, ok := a.wardrobeSelected(); ok {
 			a.wardrobeUse(it)
 		}
@@ -1036,13 +1038,13 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	}
 	box := sdl.Rect{X: x, Y: y, W: searchW, H: wardBtnH}
 	edge := wcLine
-	if c.Focused() == "wardsearch" {
+	if c.Focused() == uikit.ID("wardsearch") {
 		edge = a.ward.accent
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
 	c.Icon(uikit.IconSearch, sdl.Rect{X: box.X + wardPanelPad + wardRowGap, Y: box.Y + (box.H-wardCheckIcon-wardOutline*2)/2, W: wardCheckIcon + wardOutline*2, H: wardCheckIcon + wardOutline*2}, wcDim)
 	fieldX := box.X + wardPanelPad*3 + wardOutline
-	ward.search, _ = c.TextFieldBare("wardsearch", sdl.Rect{X: fieldX, Y: box.Y + (box.H-fieldH)/2, W: box.X + box.W - fieldX - wardPanelPad/2, H: fieldH}, ward.search, "Search characters")
+	ward.search, _ = c.TextFieldBare(uikit.ID("wardsearch"), sdl.Rect{X: fieldX, Y: box.Y + (box.H-fieldH)/2, W: box.X + box.W - fieldX - wardPanelPad/2, H: fieldH}, ward.search, "Search characters")
 	x += searchW + wardPanelPad + wardRowGap
 	addR := sdl.Rect{X: x, Y: y, W: addW, H: wardBtnH}
 	if countW > 0 {
@@ -1052,7 +1054,7 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 		scr := a.activeScreen()
 		a.wardCheck(x, y+(wardBtnH-wardCheckPx)/2, scr.charShowTaken)
 		c.Label(x+wardCheckPx+wardPanelPad, y+(wardBtnH-a.wardLineH())/2, takenLabel, wcText)
-		if c.ClickedIn(addR) {
+		if c.Pressable(uikit.ID("App.drawWardrobeToolbar/addR"), addR, uikit.PressOpts{}).Clicked {
 			scr.charShowTaken, ward.scroll = !scr.charShowTaken, 0
 		}
 		return
@@ -1067,7 +1069,7 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	c.RoundRect(addR, a.wardRad(wardRadRow), 1, fill, uikit.ColLineHi)
 	c.Icon(uikit.IconPlus, sdl.Rect{X: addR.X + wardSegPad - wardRowGap, Y: addR.Y + (addR.H-wardCheckIcon-wardOutline)/2, W: wardCheckIcon + wardOutline, H: wardCheckIcon + wardOutline}, wcText)
 	c.LabelClippedFont(c.ChromeFace(), addR.X+wardSegPad+wardIconPx-wardRowGap, addR.Y+(addR.H-a.wardLineH())/2, addR.W, label, wcText, true)
-	if c.ClickedIn(addR) {
+	if c.Pressable(uikit.ID("App.drawWardrobeToolbar/addR"), addR, uikit.PressOpts{}).Clicked {
 		a.openWardrobeAdd(ward.source == wardrobe.SourceIniswaps)
 	}
 }
@@ -1108,11 +1110,11 @@ func (a *App) drawWardrobeSort(r sdl.Rect, minLeft int32) sdl.Rect {
 			s := choices.sorts[i]
 			seg := sdl.Rect{X: x, Y: track.Y + (track.H-wardSegH)/2, W: a.wardButtonW(l) + wardSortArrowW, H: wardSegH}
 			if ward.sort != s {
-				if a.wardSegment(seg, l, false, true) {
+				if a.wardSegment(uikit.ID("App.drawWardrobeSort/wardSegment").At(i), seg, l, false, true) {
 					a.pickWardrobeSort(s)
 				}
 			} else {
-				if a.wardSegment(seg, "", true, true) {
+				if a.wardSegment(uikit.ID("App.drawWardrobeSort/wardSegment").At(i), seg, "", true, true) {
 					a.pickWardrobeSort(s)
 				}
 				lx := seg.X + (seg.W-c.TextWidth(l)-wardSortArrowW)/2
@@ -1127,13 +1129,13 @@ func (a *App) drawWardrobeSort(r sdl.Rect, minLeft int32) sdl.Rect {
 	}
 	sortR := sdl.Rect{X: right - wardSortW, Y: r.Y + (r.H-btnH)/2, W: wardSortW, H: btnH}
 	dirR := sdl.Rect{X: sortR.X - wardRowGap - wardToggleW, Y: sortR.Y, W: wardToggleW, H: btnH}
-	if a.wardButton(dirR, "", wbNormal) {
+	if a.wardButton(uikit.ID("App.drawWardrobeSort/wardButton/"), dirR, "", wbNormal) {
 		ward.reverse, ward.scroll = !ward.reverse, 0
 	}
 	c.Icon(a.wardSortArrow(), sdl.Rect{X: dirR.X + (dirR.W-wardCheckIcon)/2, Y: dirR.Y + (dirR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcText)
 	c.Tooltip(dirR, "Reverse the order")
 	cur := max(slices.Index(choices.sorts, ward.sort), 0)
-	if next, changed := c.Dropdown("wardsort", sortR, choices.menu, cur); changed {
+	if next, changed := c.Dropdown(uikit.ID("wardsort"), sortR, choices.menu, cur); changed {
 		a.pickWardrobeSort(choices.sorts[next])
 	}
 	return sdl.Rect{X: dirR.X, Y: sortR.Y, W: sortR.X + sortR.W - dirR.X, H: sortR.H}
@@ -1243,7 +1245,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 		}
 	}
 	ward.scroll -= c.WheelIn(r) * uikit.ScrollStepPx
-	ward.scroll = c.VScrollbar("wardscroll", trackR, ward.scroll, contentH, r.H)
+	ward.scroll = c.VScrollbar(uikit.ID("wardscroll"), trackR, ward.scroll, contentH, r.H)
 	prev := c.PushClip(r)
 	y := r.Y + wardRowGap - ward.scroll
 	idx := 0
@@ -1261,7 +1263,8 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 				cell = sdl.Rect{X: inner.X + col*(cardW+gap), Y: y + row*rowH, W: cardW, H: cardH}
 			}
 			if cell.Y+cell.H > r.Y && cell.Y < r.Y+r.H {
-				a.drawWardrobeItem(idx, it, cell)
+				itemID := uikit.ID("App.drawWardrobeItem/input").At(int(ward.source)).At(len(g.Folder)).With(g.Folder).At(len(it.Char)).With(it.Char)
+				a.drawWardrobeItem(idx, itemID, it, cell)
 			}
 			idx++
 		}
@@ -1290,7 +1293,7 @@ func (a *App) drawWardrobeGroupHead(g wardrobe.Group, title string, r sdl.Rect) 
 }
 
 // drawWardrobeItem draws one card or row; idx indexes the icon cache.
-func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
+func (a *App) drawWardrobeItem(idx int, id uikit.WidgetID, it wardrobe.Item, r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
 	selected := ward.sel == it.Char
@@ -1363,19 +1366,17 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 		}
 		c.FillRound(r, rad, sdl.Color{R: wcPanel.R, G: wcPanel.G, B: wcPanel.B, A: wardDimAlpha})
 	}
-	if fromServer && ward.store != nil && a.drawSaveStar(it.Char, it.Saved, star) {
-		return
-	}
+	starHit := fromServer && ward.store != nil && a.drawSaveStar(id.With("star"), it.Char, it.Saved, star)
 	if card.hoverID == "" {
 		card.hoverID = wardHoverIDPrefix + it.Char
 	}
-	if c.HoverPreview(card.hoverID, r) && !ward.dragging {
+	if !starHit && c.HoverPreview(id.With("preview").With(card.hoverID), r) && !ward.dragging {
 		// AssetType: CharSprite (preview)
 		a.ensurePreviewEmotes(it.Char)
 		a.beginHoverPreview()
 		a.setCharPortraitPreview(it.Char)
 	}
-	a.wardrobeItemInput(it, r)
+	a.wardrobeItemInput(it, r, id)
 }
 
 // drawWardrobeIconMarks draws what an icon says about its character: taken, ours, worn, or an iniswap.
@@ -1409,11 +1410,17 @@ func (a *App) drawWardrobeIconMarks(it wardrobe.Item, r sdl.Rect) {
 }
 
 // wardrobeItemInput selects on click, uses on double-click (or on click with single click on), and arms a drag on press.
-// Among the server's characters one click takes a free one.
-func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
+// Among the server's characters one click takes a free one. ids carries the group-qualified identity when a character
+// appears in more than one folder group.
+func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect, ids ...uikit.WidgetID) {
 	c := a.ctx
 	ward := &a.ward
-	if !c.Hovering(r) {
+	id := uikit.ID("App.wardrobeItemInput/r").With(it.Char)
+	if len(ids) > 0 {
+		id = ids[0]
+	}
+	press := c.Pressable(id, r, uikit.PressOpts{})
+	if !press.Hover {
 		return
 	}
 	a.warmCharINI(it.Char) // using it is then a memory hit
@@ -1436,7 +1443,7 @@ func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
 	if ward.dragging {
 		return
 	}
-	if c.Pressed() && ward.store != nil {
+	if press.Pressed && c.Pressed() && ward.store != nil {
 		a.startWardrobeDrag(wardDragChar, it.Char)
 	}
 	single := a.d.Prefs.Load().WardrobeSingleClick
@@ -1444,7 +1451,7 @@ func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
 	case c.DoubleClicked() && !single && !takes:
 		c.TakeDoubleClick()
 		a.wardrobeUse(it)
-	case c.ClickedIn(r):
+	case press.Clicked:
 		if ward.sel != it.Char {
 			ward.sel, ward.confirmRemove, ward.nickOpen, ward.moveMenu = it.Char, false, false, false
 		}
@@ -1568,7 +1575,7 @@ func (a *App) doWardrobeAction(id int, it wardrobe.Item) {
 		if it.HasNickname {
 			ward.nickText = it.Name
 		}
-		a.ctx.FocusField("wardnick")
+		a.ctx.FocusField(uikit.ID("wardnick"))
 	case wardActRemove:
 		ward.confirmRemove = true
 	}
@@ -1606,11 +1613,11 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 		keepR := sdl.Rect{X: right - wardCloseW, Y: y, W: wardCloseW, H: wardBtnH}
 		removeR := sdl.Rect{X: keepR.X - wardPanelPad - wardCloseW, Y: y, W: wardCloseW, H: wardBtnH}
 		c.LabelClipped(x, r.Y+(r.H-lh)/2, removeR.X-x-wardPanelPad, "Remove "+it.Name+" from your favourites? Its folders forget it too.", wcText)
-		if a.wardButton(removeR, "Remove", wbDangerSolid) {
+		if a.wardButton(uikit.ID("App.drawWardrobeBar/wardButton/Remove"), removeR, "Remove", wbDangerSolid) {
 			ward.store.Remove(it.Char)
 			ward.sel, ward.confirmRemove = "", false
 		}
-		if a.wardButton(keepR, "Keep", wbNormal) {
+		if a.wardButton(uikit.ID("App.drawWardrobeBar/wardButton/Keep"), keepR, "Keep", wbNormal) {
 			ward.confirmRemove = false
 		}
 		return
@@ -1642,7 +1649,7 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 			b.X = right - b.W // Remove sits at the far right when everything fits
 		}
 		x += b.W + gap
-		if a.wardButton(b, act.label, act.look) {
+		if a.wardButton(uikit.ID("App.drawWardrobeBar/wardButton").At(act.id), b, act.label, act.look) {
 			a.doWardrobeAction(act.id, it)
 			return
 		}
@@ -1653,7 +1660,7 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 	}
 	if ward.moreN > 0 {
 		ward.moreAt = sdl.Rect{X: x, Y: y, W: moreW, H: wardBtnH}
-		if a.wardButton(ward.moreAt, "More…", wbNormal) {
+		if a.wardButton(uikit.ID("App.drawWardrobeBar/wardButton/More…"), ward.moreAt, "More…", wbNormal) {
 			ward.moreMenu = true
 		}
 	}
@@ -1681,12 +1688,12 @@ func (a *App) drawWardrobeMoreMenu() {
 			ink = wcDangerSoft
 		}
 		c.LabelClipped(row.X+wardPanelPad, row.Y+(row.H-a.wardLineH())/2, row.W-2*wardPanelPad, ward.moreLabels[i], ink)
-		if c.ClickedIn(row) {
+		if c.Pressable(uikit.ID("App.drawWardrobeMoreMenu/row").At(ward.moreIDs[i]), row, uikit.PressOpts{}).Clicked {
 			a.doWardrobeAction(ward.moreIDs[i], it)
 			return
 		}
 	}
-	if c.Clicked() && !c.Hovering(menu) {
+	if c.TakePressOutside(menu) {
 		ward.moreMenu = false
 	}
 }
@@ -1714,19 +1721,19 @@ func (a *App) drawWardrobeNickname(it wardrobe.Item, r sdl.Rect) {
 	x += c.TextWidth(label) + wardPanelPad + wardRowGap
 	fieldW := min(max(saveR.X-wardPanelPad-x, wardNickMinW), wardNickFieldW)
 	var enter bool
-	ward.nickText, enter = a.wardField("wardnick", sdl.Rect{X: x, Y: r.Y + (r.H-wardFieldH)/2, W: fieldW, H: wardFieldH}, ward.nickText, it.Char)
+	ward.nickText, enter = a.wardField(uikit.ID("wardnick"), sdl.Rect{X: x, Y: r.Y + (r.H-wardFieldH)/2, W: fieldW, H: wardFieldH}, ward.nickText, it.Char)
 	x += fieldW + wardPanelPad + wardRowGap
 	if note := "Only you see it; the real name is still sent."; x+c.TextWidth(note) < saveR.X-wardPanelPad {
 		c.Label(x, r.Y+(r.H-lh)/2, note, wcDim)
 	}
 	switch {
-	case a.wardButton(saveR, "Save", wbPrimary) || enter:
+	case a.wardButton(uikit.ID("App.drawWardrobeNickname/wardButton/Save"), saveR, "Save", wbPrimary) || enter:
 		ward.store.SetNickname(it.Char, ward.nickText)
 		ward.nickOpen = false
-	case it.HasNickname && a.wardButton(clearR, "Clear", wbGhost):
+	case it.HasNickname && a.wardButton(uikit.ID("App.drawWardrobeNickname/wardButton/Clear"), clearR, "Clear", wbGhost):
 		ward.store.SetNickname(it.Char, "")
 		ward.nickOpen = false
-	case a.wardButton(cancelR, "Cancel", wbNormal) || (c.Esc() && c.Focused() == "wardnick"):
+	case a.wardButton(uikit.ID("App.drawWardrobeNickname/wardButton/Cancel"), cancelR, "Cancel", wbNormal) || (c.Esc() && c.Focused() == uikit.ID("wardnick")):
 		ward.nickOpen = false
 	}
 }
@@ -1793,7 +1800,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 			x += wardCheckPx + wardPanelPad
 		}
 		c.LabelClipped(x, row.Y+(row.H-a.wardLineH())/2, row.X+row.W-x-wardPanelPad, mr.name, wcText)
-		if !c.ClickedIn(row) || (mr.folder == "" && mr.name != "Unfiled") {
+		if !c.Pressable(uikit.ID("App.drawWardrobeMoveMenu/row").At(len(mr.folder)).With(mr.folder).At(len(mr.name)).With(mr.name), row, uikit.PressOpts{}).Clicked || (mr.folder == "" && mr.name != "Unfiled") {
 			continue
 		}
 		switch {
@@ -1811,7 +1818,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 		}
 		return
 	}
-	if c.Clicked() && !c.Hovering(menu) {
+	if c.TakePressOutside(menu) {
 		ward.moveMenu = false
 	}
 }

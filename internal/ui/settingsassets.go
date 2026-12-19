@@ -155,7 +155,7 @@ func (a *App) drawAssetSourceSettings(y, _ int32) int32 {
 
 	streamOff, _ := a.d.Prefs.LocalAssets()
 	useFolders, stream := a.d.Prefs.Load().LocalAssetsLayered, !streamOff
-	if next := a.ctx.Checkbox(pad, y, asrcUseFolders, useFolders); next != useFolders {
+	if next := a.ctx.Checkbox(uikit.ID("App.drawAssetSourceSettings").With(asrcUseFolders), pad, y, asrcUseFolders, useFolders); next != useFolders {
 		a.setSources(next, stream, mounts)
 		return y
 	}
@@ -272,12 +272,12 @@ func (a *App) drawMountRows(y int32, mounts []string, on bool) (int32, bool) {
 		if !on {
 			pos = noPosition // not searched, so no place in the order
 		}
-		if fix := a.drawFoldingLine(y, pos, m, kind, col, hovered, true); fix != "" {
+		if fix := a.drawFoldingLine(uikit.ID("App.drawMountRows/drawFoldingLine").With(m), y, pos, m, kind, col, hovered, true); fix != "" {
 			a.replaceMount(i, fix)
 			return y, true
 		}
 		if hovered {
-			if act := a.rowControls(y, i, len(mounts)); act != rowKeep {
+			if act := a.rowControls(uikit.ID("App.drawMountRows/rowControls").With(m), y, i, len(mounts)); act != rowKeep {
 				a.applyMountAction(act, i, mounts)
 				return y, true
 			}
@@ -297,7 +297,7 @@ func (a *App) drawPackagesLine(y int32, mounts []string, on bool) (int32, bool) 
 	// Its own switch, like the folders': packages are read with it on, whatever the folder switch says. It shows even
 	// with no packages yet, so the switch is always where people look for it.
 	switchOn := !a.d.Prefs.Load().PackagesOff
-	if next := c.Checkbox(a.formX, y, asrcPackages, switchOn); next != switchOn {
+	if next := c.Checkbox(uikit.ID("App.drawPackagesLine").With(asrcPackages), a.formX, y, asrcPackages, switchOn); next != switchOn {
 		a.setPackagesInUse(next)
 		return y, true
 	}
@@ -330,11 +330,12 @@ func (a *App) drawPackagesLine(y int32, mounts []string, on bool) (int32, bool) 
 	}
 	a.hoverRow(y)
 	kindR, _ := a.drawSourceLine(y, line)
-	if c.Hovering(kindR) {
+	press := c.Pressable(uikit.ID("App.drawPackagesLine/kind"), kindR, uikit.PressOpts{})
+	if press.Hover {
 		c.Tooltip(kindR, "What each package contains")
-		if c.Clicked() {
-			settings.packagesOpen = !settings.packagesOpen
-		}
+	}
+	if press.Clicked {
+		settings.packagesOpen = !settings.packagesOpen
 	}
 	y += mountRowH
 	if settings.packagesOpen {
@@ -394,7 +395,7 @@ func searchedFolders(mounts []string, on bool) []string {
 // drawFoldingLine is drawSourceLine for a folder. Once its contents are known its kind label opens and closes the
 // line that lists them; a folder that can't be used says why on its own line, with the fix when there is one. It
 // returns the folder to switch to when the user takes the fix.
-func (a *App) drawFoldingLine(y int32, pos int, path, kind string, col sdl.Color, hovered, fixable bool) string {
+func (a *App) drawFoldingLine(id uikit.WidgetID, y int32, pos int, path, kind string, col sdl.Color, hovered, fixable bool) string {
 	c := a.ctx
 	line := sourceLine{pos: pos, text: path, kind: kind, col: col}
 	scan, scanned := settings.folderScans[path]
@@ -421,13 +422,16 @@ func (a *App) drawFoldingLine(y int32, pos int, path, kind string, col sdl.Color
 	kindR, fixR := a.drawSourceLine(y, line)
 	if fixLabel != "" {
 		c.Tooltip(fixR, scan.suggest)
-		if c.Button(fixR, fixLabel) {
+		if c.Button(id.With("fix"), fixR, fixLabel) {
 			return scan.suggest
 		}
 	}
-	if line.fold != foldNone && c.Hovering(kindR) {
-		c.Tooltip(kindR, "What it contains")
-		if c.Clicked() {
+	if line.fold != foldNone {
+		press := c.Pressable(id.With("kind"), kindR, uikit.PressOpts{})
+		if press.Hover {
+			c.Tooltip(kindR, "What it contains")
+		}
+		if press.Clicked {
 			settings.folderOpen[path] = line.fold == foldClosed
 		}
 	}
@@ -505,7 +509,7 @@ func (a *App) drawWebDivider(y int32, stream bool) (bool, string) {
 	c := a.ctx
 	pad := a.formX
 	toggleW := c.CheckboxWidth(asrcStream)
-	next := c.Checkbox(pad, y, asrcStream, stream)
+	next := c.Checkbox(uikit.ID("App.drawWebDivider").With(asrcStream), pad, y, asrcStream, stream)
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: toggleW, H: settRowH}, "Off reads only your folders, for servers with no asset URL.")
 	a.noteSearchRow("Extra asset hosts", y)
 	x := pad + toggleW + settBtnGap
@@ -514,7 +518,7 @@ func (a *App) drawWebDivider(y int32, stream bool) (bool, string) {
 		c.Label(x, y, "for", uikit.ColTextDim)
 		x += c.TextWidth("for") + settBtnGap
 		pick := sdl.Rect{X: x, Y: y - (btnH-uikit.CheckboxBoxPx)/2, W: asrcServerPickW, H: btnH}
-		if i, changed := c.Dropdown("assethostsrv", pick, names, slices.Index(keys, key)); changed {
+		if i, changed := c.Dropdown(uikit.ID("assethostsrv"), pick, names, slices.Index(keys, key)); changed {
 			settings.assetHostKey = keys[i]
 			key = keys[i]
 		}
@@ -583,34 +587,35 @@ func fillArrow(c *uikit.Ctx, cx, top, rows int32, up bool, col sdl.Color) {
 }
 
 // rowControls draws a row's move and Remove buttons and says which one was pressed.
-func (a *App) rowControls(y int32, i, n int) int {
+func (a *App) rowControls(id uikit.WidgetID, y int32, i, n int) int {
 	c := a.ctx
 	removeR := sdl.Rect{X: a.formX + a.formW - mountRemoveW, Y: y, W: mountRemoveW, H: mountCtlH}
 	downR := sdl.Rect{X: removeR.X - mountCtlGap - mountMoveW, Y: y, W: mountMoveW, H: mountCtlH}
 	upR := sdl.Rect{X: downR.X - mountCtlGap - mountMoveW, Y: y, W: mountMoveW, H: mountCtlH}
 	act := rowKeep
-	if a.moveButton(upR, true, i > 0) {
+	if a.moveButton(id.With("up"), upR, true, i > 0) {
 		act = rowUp
 	}
 	c.Tooltip(upR, "Search this one earlier")
-	if a.moveButton(downR, false, i < n-1) {
+	if a.moveButton(id.With("down"), downR, false, i < n-1) {
 		act = rowDown
 	}
 	c.Tooltip(downR, "Search this one later")
-	if c.Button(removeR, "Remove") {
+	if c.Button(id.With("Remove"), removeR, "Remove") {
 		act = rowRemove
 	}
 	return act
 }
 
 // moveButton is a square button with a drawn triangle; a disabled one draws muted and never fires.
-func (a *App) moveButton(r sdl.Rect, up, enabled bool) bool {
+func (a *App) moveButton(id uikit.WidgetID, r sdl.Rect, up, enabled bool) bool {
 	c := a.ctx
 	col := uikit.ColText
 	clicked := false
 	if enabled {
-		clicked = c.Button(r, "")
+		clicked = c.Button(id.With(""), r, "")
 	} else {
+		c.Pressable(id.With(""), r, uikit.PressOpts{})
 		c.Fill(r, uikit.ColPanel)
 		c.Border(r, uikit.ColPanelHi)
 		col = uikit.ColPanelHi
@@ -637,10 +642,10 @@ func (a *App) drawAddSourceRow(y int32, key string, mounts []string) int32 {
 		fieldW -= packW + settBtnGap
 	}
 	var commit bool
-	settings.mountInput, commit = c.TextField("mount", sdl.Rect{X: pad, Y: y, W: fieldW, H: fieldH}, settings.mountInput,
+	settings.mountInput, commit = c.TextField(uikit.ID("mount"), sdl.Rect{X: pad, Y: y, W: fieldW, H: fieldH}, settings.mountInput,
 		`C:\AO2\base, C:\AO2\mypack.zip or https://mirror.example/base/`)
 	x := pad + fieldW + settBtnGap
-	if c.Button(sdl.Rect{X: x, Y: y, W: mountAddBtnW, H: btnH}, "Add") || commit {
+	if c.Button(uikit.ID("App.drawAddSourceRow/Add"), sdl.Rect{X: x, Y: y, W: mountAddBtnW, H: btnH}, "Add") || commit {
 		if msg, ok := a.addSource(key, settings.mountInput, mounts); ok {
 			settings.mountInput = ""
 			settings.statusLine = msg
@@ -650,14 +655,14 @@ func (a *App) drawAddSourceRow(y int32, key string, mounts []string) int32 {
 	}
 	x += mountAddBtnW + settBtnGap
 	if picker {
-		if c.Button(sdl.Rect{X: x, Y: y, W: pickW, H: btnH}, pickLabel) {
+		if c.Button(uikit.ID("App.drawAddSourceRow/pick-folders"), sdl.Rect{X: x, Y: y, W: pickW, H: btnH}, pickLabel) {
 			a.browseForMounts(many)
 		}
 		x += pickW + settBtnGap
 	}
 	if packPicker {
 		r := sdl.Rect{X: x, Y: y, W: packW, H: btnH}
-		if c.Button(r, packPickLabel) {
+		if c.Button(uikit.ID("App.drawAddSourceRow/pick-pack"), r, packPickLabel) {
 			a.browseForPacks()
 		}
 		c.Tooltip(r, "Pick .zip packs; they're searched like folders.")

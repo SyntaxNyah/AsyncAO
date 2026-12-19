@@ -68,7 +68,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	// Title bar / drag handle + close.
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, uikit.ColPanelHi)
 	c.Label(r.X+8, r.Y+6, "★ Favourite Emotes", uikit.ColStar)
-	if c.Button(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
+	if c.Button(uikit.ID("App.drawFavEmoteBox/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -114,19 +114,19 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 		}
 		var picked bool
 		if useImages {
-			picked = a.drawEmoteImageButton(btn, me, i, selected, label)
+			picked = a.drawEmoteImageButton(uikit.ID("App.drawFavEmoteBox/drawEmoteImageButton").At(k), btn, me, i, selected, label)
 		} else {
-			picked = c.Button(btn, label)
+			picked = c.Button(uikit.ID("App.drawFavEmoteBox").With(label).At(k), btn, label)
 		}
 		if picked {
 			a.selectEmote(i) // same as a grid click: warms art + focuses IC
 		}
-		if c.HoverPreview("favemote:"+a.activeScreen().emotes[i].Anim, btn) {
+		if c.HoverPreview(uikit.ID("favemote:").With(a.activeScreen().emotes[i].Anim), btn) {
 			a.previewHoveredEmote(me, &a.activeScreen().emotes[i])
 		}
 		// Emote-name tooltip as in the grid; gated on hovering(btn) so the id concat runs only for the hovered cell.
 		if hoverNamesOn && c.Hovering(btn) {
-			c.TooltipAfterDelay("favemotename:"+a.activeScreen().emotes[i].Anim, btn, label, hoverNamesDelay)
+			c.TooltipAfterDelay(uikit.ID("favemotename:").With(a.activeScreen().emotes[i].Anim), btn, label, hoverNamesDelay)
 		}
 	}
 }

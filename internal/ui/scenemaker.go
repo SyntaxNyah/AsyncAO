@@ -747,7 +747,7 @@ func (a *App) drawSceneMaker(winW, winH int32) {
 	// maker (app.go draws it after the screen dispatch).
 	y := a.topChromeH() + int32(8)
 	c.Label(pad, y, "🎬 Scene Maker — build or edit a scene, then Preview / Save", uikit.ColText)
-	if c.Button(sdl.Rect{X: winW - pad - 92, Y: y - 4, W: 92, H: btnH}, "✖ Close") {
+	if c.Button(uikit.ID("App.drawSceneMaker/✖ Close"), sdl.Rect{X: winW - pad - 92, Y: y - 4, W: 92, H: btnH}, "✖ Close") {
 		a.closeSceneMaker()
 		return
 	}
@@ -755,64 +755,64 @@ func (a *App) drawSceneMaker(winW, winH int32) {
 
 	// Name + Origin/CDN.
 	c.Label(pad, y+5, "Name:", uikit.ColText)
-	a.makerName, _ = c.TextField("mk_name", sdl.Rect{X: pad + 52, Y: y, W: 200, H: fieldH}, a.makerName, "scene name")
+	a.makerName, _ = c.TextField(uikit.ID("mk_name"), sdl.Rect{X: pad + 52, Y: y, W: 200, H: fieldH}, a.makerName, "scene name")
 	c.Label(pad+266, y+5, "Origin/CDN:", uikit.ColText)
 	originX := pad + 352
 	originW := winW - originX - pad
 	if originW < 160 {
 		originW = 160
 	}
-	a.makerScene.Origin, _ = c.TextField("mk_origin", sdl.Rect{X: originX, Y: y, W: originW, H: fieldH}, a.makerScene.Origin, "https://your-cdn/base  — where characters/ and background/ live")
+	a.makerScene.Origin, _ = c.TextField(uikit.ID("mk_origin"), sdl.Rect{X: originX, Y: y, W: originW, H: fieldH}, a.makerScene.Origin, "https://your-cdn/base  — where characters/ and background/ live")
 	y += 34
 
 	// Actions.
 	bx := pad
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 104, H: btnH}, "▶ Preview") {
+	if c.Button(uikit.ID("App.drawSceneMaker/▶ Preview"), sdl.Rect{X: bx, Y: y, W: 104, H: btnH}, "▶ Preview") {
 		a.makerPreview()
 		return // a Preview takes over the window this frame
 	}
 	bx += 112
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 88, H: btnH}, "📂 Open") {
+	if c.Button(uikit.ID("App.drawSceneMaker/📂 Open"), sdl.Rect{X: bx, Y: y, W: 88, H: btnH}, "📂 Open") {
 		a.makerPickerOpen = !a.makerPickerOpen
 		a.makerExportOpen = false
 	}
 	bx += 96
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 120, H: btnH}, "💾 Save .aorec") {
+	if c.Button(uikit.ID("App.drawSceneMaker/💾 Save .aorec"), sdl.Rect{X: bx, Y: y, W: 120, H: btnH}, "💾 Save .aorec") {
 		a.makerSave()
 	}
 	bx += 128
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 96, H: btnH}, "⇄ .demo") {
+	if c.Button(uikit.ID("App.drawSceneMaker/⇄ .demo"), sdl.Rect{X: bx, Y: y, W: 96, H: btnH}, "⇄ .demo") {
 		a.makerExportDemo() // AO2 interchange: plays in AO2's own demo player
 	}
 	c.Tooltip(sdl.Rect{X: bx, Y: y, W: 96, H: btnH}, "Export as an AO2 .demo — watchable in vanilla AO2 (backwards compatibility). AO2 demos also OPEN here (📂 Open / Settings → Studio).")
 	bx += 104
 	if a.makerExporting {
 		c.Label(bx, y+6, "📦 exporting…", uikit.ColAccent)
-	} else if c.Button(sdl.Rect{X: bx, Y: y, W: 136, H: btnH}, "📦 Export archive") {
+	} else if c.Button(uikit.ID("App.drawSceneMaker/📦 Export archive"), sdl.Rect{X: bx, Y: y, W: 136, H: btnH}, "📦 Export archive") {
 		a.exportSceneArchive(a.makerScene, a.makerName) // CDN-proof: bundles the assets
 	}
 	bx += 144
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 120, H: btnH}, "🎞 Export GIF") {
+	if c.Button(uikit.ID("App.drawSceneMaker/🎞 Export GIF"), sdl.Rect{X: bx, Y: y, W: 120, H: btnH}, "🎞 Export GIF") {
 		a.startSceneExport(a.trimmedScene(), a.makerName, exportGIF) // honours the crop range
 	}
 	bx += 128
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 104, H: btnH}, "🎬 WebP") {
+	if c.Button(uikit.ID("App.drawSceneMaker/🎬 WebP"), sdl.Rect{X: bx, Y: y, W: 104, H: btnH}, "🎬 WebP") {
 		a.startSceneExport(a.trimmedScene(), a.makerName, exportWebP) // higher-quality animated WebP, cropped
 	}
 	bx += 112
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 110, H: btnH}, "🖼 Comic") {
+	if c.Button(uikit.ID("App.drawSceneMaker/🖼 Comic"), sdl.Rect{X: bx, Y: y, W: 110, H: btnH}, "🖼 Comic") {
 		a.startSceneExport(a.trimmedScene(), a.makerName, exportComic) // PNG storyboard page (pure Go), cropped
 	}
 	bx += 118
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 104, H: btnH}, "⚙ Export") {
+	if c.Button(uikit.ID("App.drawSceneMaker/⚙ Export"), sdl.Rect{X: bx, Y: y, W: 104, H: btnH}, "⚙ Export") {
 		a.makerExportOpen = !a.makerExportOpen // size / fps / quality / loop / speed
 	}
 	bx += 112
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 108, H: btnH}, "🆕 New scene") {
+	if c.Button(uikit.ID("App.drawSceneMaker/🆕 New scene"), sdl.Rect{X: bx, Y: y, W: 108, H: btnH}, "🆕 New scene") {
 		a.newScene()
 	}
 	bx += 116
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 96, H: btnH}, "📁 Folder") {
+	if c.Button(uikit.ID("App.drawSceneMaker/📁 Folder"), sdl.Rect{X: bx, Y: y, W: 96, H: btnH}, "📁 Folder") {
 		a.openRecordingsFolder()
 	}
 	y += btnH + 8
@@ -854,7 +854,7 @@ func (a *App) drawMakerExportPanel(x, y int32) {
 	c := a.ctx
 	c.Label(x, y, "⚙ Export options — apply to 🎞 GIF / 🎬 WebP (buttons above)", uikit.ColAccent)
 	y += 30
-	y = a.drawExportOptions(x, y, true)
+	y = a.drawExportOptions(uikit.ID("App.drawMakerExportPanel/drawExportOptions"), x, y, true)
 	y += 10
 	c.Label(x, y, "Bigger size / higher frame-rate = a larger file and a shorter GIF (WebP can run longer).", uikit.ColTextDim)
 	y += 20
@@ -865,7 +865,7 @@ func (a *App) drawMakerOpenPicker(x, y, w, h int32) {
 	c := a.ctx
 	recs := listRecordings()
 	c.Label(x, y, fmt.Sprintf("Open a recording to edit (%d found) — click one, or Cancel:", len(recs)), uikit.ColText)
-	if c.Button(sdl.Rect{X: x + w - 90, Y: y - 4, W: 90, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawMakerOpenPicker/Cancel"), sdl.Rect{X: x + w - 90, Y: y - 4, W: 90, H: btnH}, "Cancel") {
 		a.makerPickerOpen = false
 		return
 	}
@@ -884,7 +884,7 @@ func (a *App) drawMakerOpenPicker(x, y, w, h int32) {
 			break
 		}
 		row := sdl.Rect{X: x + 4, Y: y + 4 + int32(i)*rowH, W: w - 8, H: rowH - 2}
-		if c.ClickedIn(row) {
+		if c.Pressable(uikit.ID("App.drawMakerOpenPicker/row").At(i), row, uikit.PressOpts{}).Clicked {
 			a.editRecordingInMaker(recs[i].path) // loads + closes the picker (openSceneMaker)
 		}
 		if c.Hovering(row) {
@@ -929,7 +929,7 @@ func (a *App) drawMakerList(x, y, w, h int32) {
 		if i == a.makerSel {
 			c.Fill(rowRect, uikit.ColPanelHi)
 		}
-		if c.ClickedIn(rowRect) {
+		if c.Pressable(uikit.ID("App.drawMakerList/rowRect").At(i), rowRect, uikit.PressOpts{}).Clicked {
 			a.makerSel = i
 		}
 		// Crop visuals: in-range rows get an accent stripe; excluded rows dim.
@@ -949,48 +949,48 @@ func (a *App) drawMakerList(x, y, w, h int32) {
 	}
 
 	ty := y + listH + 8
-	if c.Button(sdl.Rect{X: x, Y: ty, W: 62, H: btnH}, "+ Line") {
+	if c.Button(uikit.ID("App.drawMakerList/+ Line"), sdl.Rect{X: x, Y: ty, W: 62, H: btnH}, "+ Line") {
 		a.makerInsert(a.makerNewLineSeed()) // inherits the previous speaker
 	}
-	if c.Button(sdl.Rect{X: x + 68, Y: ty, W: 56, H: btnH}, "+ BG") {
+	if c.Button(uikit.ID("App.drawMakerList/+ BG"), sdl.Rect{X: x + 68, Y: ty, W: 56, H: btnH}, "+ BG") {
 		a.makerInsert(newBackgroundEvent(""))
 	}
-	if c.Button(sdl.Rect{X: x + 130, Y: ty, W: 72, H: btnH}, "+ Music") {
+	if c.Button(uikit.ID("App.drawMakerList/+ Music"), sdl.Rect{X: x + 130, Y: ty, W: 72, H: btnH}, "+ Music") {
 		a.makerInsert(newMusicEvent(""))
 	}
 	ty += btnH + 6
-	if c.Button(sdl.Rect{X: x, Y: ty, W: 40, H: btnH}, "▲") {
+	if c.Button(uikit.ID("App.drawMakerList/▲"), sdl.Rect{X: x, Y: ty, W: 40, H: btnH}, "▲") {
 		a.makerMoveSel(-1)
 	}
-	if c.Button(sdl.Rect{X: x + 46, Y: ty, W: 40, H: btnH}, "▼") {
+	if c.Button(uikit.ID("App.drawMakerList/▼"), sdl.Rect{X: x + 46, Y: ty, W: 40, H: btnH}, "▼") {
 		a.makerMoveSel(1)
 	}
-	if c.Button(sdl.Rect{X: x + 92, Y: ty, W: 56, H: btnH}, "⎘ Dup") {
+	if c.Button(uikit.ID("App.drawMakerList/⎘ Dup"), sdl.Rect{X: x + 92, Y: ty, W: 56, H: btnH}, "⎘ Dup") {
 		a.makerDuplicateSel()
 	}
-	if c.Button(sdl.Rect{X: x + 154, Y: ty, W: 56, H: btnH}, "✖ Del") {
+	if c.Button(uikit.ID("App.drawMakerList/✖ Del"), sdl.Rect{X: x + 154, Y: ty, W: 56, H: btnH}, "✖ Del") {
 		a.makerDeleteSel()
 	}
 	ty += btnH + 6
-	if c.Button(sdl.Rect{X: x, Y: ty, W: 184, H: btnH}, "▶ Preview from this line") {
+	if c.Button(uikit.ID("App.drawMakerList/▶ Preview from this line"), sdl.Rect{X: x, Y: ty, W: 184, H: btnH}, "▶ Preview from this line") {
 		a.makerPreviewFrom(a.makerSel)
 	}
 	// Crop / trim: set In/Out around a span; Preview and Export use the range and excluded lines dim.
 	ty += btnH + 6
-	if c.Button(sdl.Rect{X: x, Y: ty, W: 76, H: btnH}, "⏮ Set In") {
+	if c.Button(uikit.ID("App.drawMakerList/⏮ Set In"), sdl.Rect{X: x, Y: ty, W: 76, H: btnH}, "⏮ Set In") {
 		a.makerTrimStart = a.makerSel
 		if a.makerTrimEnd >= 0 && a.makerTrimEnd < a.makerTrimStart {
 			a.makerTrimEnd = -1 // Out before In is meaningless — clear it
 		}
 	}
-	if c.Button(sdl.Rect{X: x + 82, Y: ty, W: 84, H: btnH}, "⏭ Set Out") {
+	if c.Button(uikit.ID("App.drawMakerList/⏭ Set Out"), sdl.Rect{X: x + 82, Y: ty, W: 84, H: btnH}, "⏭ Set Out") {
 		a.makerTrimEnd = a.makerSel
 		if a.makerTrimStart > a.makerTrimEnd {
 			a.makerTrimStart = -1
 		}
 	}
 	if a.trimActive() {
-		if c.Button(sdl.Rect{X: x + 172, Y: ty, W: 64, H: btnH}, "✕ Crop") {
+		if c.Button(uikit.ID("App.drawMakerList/✕ Crop"), sdl.Rect{X: x + 172, Y: ty, W: 64, H: btnH}, "✕ Crop") {
 			a.makerTrimStart, a.makerTrimEnd = -1, -1
 		}
 	}
@@ -1022,7 +1022,7 @@ func (a *App) drawCharSuggestions(x, y, leftX, availW int32, m *protocol.ChatMes
 			n++
 		}
 	}
-	return a.drawSuggestionChips(x, y, leftX, availW, buf[:n], &m.CharName)
+	return a.drawSuggestionChips(uikit.ID("App.drawCharSuggestions/drawSuggestionChips"), x, y, leftX, availW, buf[:n], &m.CharName)
 }
 
 // drawBgSuggestions is drawCharSuggestions for backgrounds, from the server's discovered list (a.activeScreen().bgPick.server).
@@ -1044,12 +1044,12 @@ func (a *App) drawBgSuggestions(x, y, leftX, availW int32, target *string) int32
 			n++
 		}
 	}
-	return a.drawSuggestionChips(x, y, leftX, availW, buf[:n], target)
+	return a.drawSuggestionChips(uikit.ID("App.drawBgSuggestions/drawSuggestionChips"), x, y, leftX, availW, buf[:n], target)
 }
 
 // drawSuggestionChips renders up to makerCharSuggest click-to-fill chips, writing the clicked name into *target.
 // Returns the y below the chips (== y when none).
-func (a *App) drawSuggestionChips(x, y, leftX, availW int32, names []string, target *string) int32 {
+func (a *App) drawSuggestionChips(id uikit.WidgetID, x, y, leftX, availW int32, names []string, target *string) int32 {
 	if len(names) == 0 {
 		return y
 	}
@@ -1065,7 +1065,7 @@ func (a *App) drawSuggestionChips(x, y, leftX, availW int32, names []string, tar
 			cx = leftX
 			cy += btnH + 4
 		}
-		if c.Button(sdl.Rect{X: cx, Y: cy, W: bw, H: btnH}, name) {
+		if c.Button(id.With(name), sdl.Rect{X: cx, Y: cy, W: bw, H: btnH}, name) {
 			*target = name
 		}
 		cx += bw + 6
@@ -1104,7 +1104,7 @@ func lowerASCII(b byte) byte {
 // drawMakerEditor renders the fields for the selected event, writing edits straight into the cloned scene buffer.
 // makerOffsetSlider draws a -100..100 % sprite-offset slider at column fx with a numeric readout (0 = centred).
 // The kit slider is 0..max, so the value is biased by +100 and unbiased on the way out.
-func makerOffsetSlider(c *uikit.Ctx, id string, fx, y int32, v int) int {
+func makerOffsetSlider(c *uikit.Ctx, id uikit.WidgetID, fx, y int32, v int) int {
 	track := sdl.Rect{X: fx, Y: y + 6, W: 150, H: 14}
 	nv := int(c.Slider(id, track, int32(v+100), 200)) - 100
 	c.Label(fx+162, y+5, fmt.Sprintf("%d%%", nv), uikit.ColAccent)
@@ -1134,21 +1134,21 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		c.Label(x, y, "Message line", uikit.ColAccent)
 		y += 28
 		c.Label(x, y+5, "Character:", uikit.ColText)
-		m.CharName, _ = c.TextField("mk_char", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.CharName, "character folder, e.g. Phoenix")
+		m.CharName, _ = c.TextField(uikit.ID("mk_char"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.CharName, "character folder, e.g. Phoenix")
 		y += 32
 		y = a.drawCharSuggestions(x, y, fx, fw, m) // searchable picker from the server roster
 		c.Label(x, y+5, "Emote:", uikit.ColText)
-		m.Emote, _ = c.TextField("mk_emote", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Emote, "sprite stem, e.g. normal or (a)normal")
+		m.Emote, _ = c.TextField(uikit.ID("mk_emote"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Emote, "sprite stem, e.g. normal or (a)normal")
 		y += 32
 		c.Label(x, y+5, "Showname:", uikit.ColText)
 		mkSnP, mkSnE := a.ctx.ICFieldFonts(m.Showname) // CJK-safe scene showname (ASCII stays fast path)
-		m.Showname, _ = c.TextFieldEmoji("mk_show", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Showname, "optional display name (blank = character name)", mkSnP, mkSnE)
+		m.Showname, _ = c.TextFieldEmoji(uikit.ID("mk_show"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Showname, "optional display name (blank = character name)", mkSnP, mkSnE)
 		y += 32
 		c.Label(x, y+5, "Text:", uikit.ColText)
-		m.Message, _ = c.TextField("mk_text", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Message, "what the character says")
+		m.Message, _ = c.TextField(uikit.ID("mk_text"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Message, "what the character says")
 		y += 36
 		c.Label(x, y+5, "Position:", uikit.ColText)
-		if next, changed := c.Dropdown("mk_side", sdl.Rect{X: fx, Y: y, W: 150, H: fieldH}, makerSideLabels, makerSideIndex(m.Side)); changed {
+		if next, changed := c.Dropdown(uikit.ID("mk_side"), sdl.Rect{X: fx, Y: y, W: 150, H: fieldH}, makerSideLabels, makerSideIndex(m.Side)); changed {
 			m.Side = makerSideValues[next]
 		}
 		c.Label(fx+162, y+5, "Colour:", uikit.ColText)
@@ -1156,17 +1156,17 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		if col < 0 || col >= render.TextColorCount {
 			col = 0
 		}
-		if next, changed := c.Dropdown("mk_color", sdl.Rect{X: fx + 220, Y: y, W: 130, H: fieldH}, render.TextColorNames(), col); changed {
+		if next, changed := c.Dropdown(uikit.ID("mk_color"), sdl.Rect{X: fx + 220, Y: y, W: 130, H: fieldH}, render.TextColorNames(), col); changed {
 			m.TextColor = next
 		}
 		y += 36
-		if next := c.Checkbox(x, y, "Flip the sprite horizontally", m.Flip); next != m.Flip {
+		if next := c.Checkbox(uikit.ID("App.drawMakerEditor/Flip the sprite horizontally"), x, y, "Flip the sprite horizontally", m.Flip); next != m.Flip {
 			m.Flip = next
 		}
 		y += 26
 		// Desk: on, the character stands behind the desk; off, the whole body floats on the background.
 		showDesk := m.DeskMod != protocol.DeskHide
-		if next := c.Checkbox(x, y, "Show the desk (character stands behind it — off = full body on the background)", showDesk); next != showDesk {
+		if next := c.Checkbox(uikit.ID("App.drawMakerEditor/Show the desk (character stands behind it — off = full body on the background)"), x, y, "Show the desk (character stands behind it — off = full body on the background)", showDesk); next != showDesk {
 			if next {
 				m.DeskMod = protocol.DeskShow
 			} else {
@@ -1175,7 +1175,7 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		}
 		y += 26
 		pre := m.EmoteMod == protocol.EmoteModPreanim || m.EmoteMod == protocol.EmoteModPreanimZoom
-		if next := c.Checkbox(x, y, "Play a pre-animation before the line", pre); next != pre {
+		if next := c.Checkbox(uikit.ID("App.drawMakerEditor/Play a pre-animation before the line"), x, y, "Play a pre-animation before the line", pre); next != pre {
 			if next {
 				m.EmoteMod = protocol.EmoteModPreanim
 			} else {
@@ -1186,7 +1186,7 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		y += 26
 		if pre {
 			c.Label(x, y+5, "Pre-anim:", uikit.ColText)
-			m.PreEmote, _ = c.TextField("mk_pre", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.PreEmote, "pre-animation stem, e.g. (a)point")
+			m.PreEmote, _ = c.TextField(uikit.ID("mk_pre"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.PreEmote, "pre-animation stem, e.g. (a)point")
 			y += 32
 		}
 		// Effects render in the live preview and the GIF/WebP export (the export ignores the live reduce-motion pref).
@@ -1194,23 +1194,23 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		if pre {
 			shakeLabel = "Screenshake (only without a pre-anim)" // AO fires shake on idle/zoom only
 		}
-		if next := c.Checkbox(x, y, shakeLabel, m.Screenshake); next != m.Screenshake {
+		if next := c.Checkbox(uikit.ID("App.drawMakerEditor").With(shakeLabel), x, y, shakeLabel, m.Screenshake); next != m.Screenshake {
 			m.Screenshake = next
 		}
-		if next := c.Checkbox(x+190, y, "Realization flash", m.Realization); next != m.Realization {
+		if next := c.Checkbox(uikit.ID("App.drawMakerEditor/Realization flash"), x+190, y, "Realization flash", m.Realization); next != m.Realization {
 			m.Realization = next
 		}
 		y += 28
 		// Move the character (offset as a percent of the viewport; 0 = centred).
 		c.Label(x, y+5, "Move X:", uikit.ColText)
-		m.SelfOffsetX = makerOffsetSlider(c, "mk_offx", fx, y, m.SelfOffsetX)
+		m.SelfOffsetX = makerOffsetSlider(c, uikit.ID("mk_offx"), fx, y, m.SelfOffsetX)
 		y += 28
 		c.Label(x, y+5, "Move Y:", uikit.ColText)
-		m.SelfOffsetY = makerOffsetSlider(c, "mk_offy", fx, y, m.SelfOffsetY)
+		m.SelfOffsetY = makerOffsetSlider(c, uikit.ID("mk_offy"), fx, y, m.SelfOffsetY)
 		y += 30
 		// Sound effect: plays in Preview / a recording; a GIF/WebP has no audio.
 		c.Label(x, y+5, "Sound FX:", uikit.ColText)
-		m.SFXName, _ = c.TextField("mk_sfx", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.SFXName, "sfx name — plays in replay, silent in the GIF")
+		m.SFXName, _ = c.TextField(uikit.ID("mk_sfx"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.SFXName, "sfx name — plays in replay, silent in the GIF")
 		y += 34
 		c.Label(x, y, "Effects + move show in Preview and the export. The character + emote must exist at the Origin/CDN.", uikit.ColTextDim)
 
@@ -1218,7 +1218,7 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		c.Label(x, y, "Background change", uikit.ColAccent)
 		y += 28
 		c.Label(x, y+5, "Background:", uikit.ColText)
-		e.Text, _ = c.TextField("mk_bg", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, e.Text, "background folder, e.g. courtroom or gs4")
+		e.Text, _ = c.TextField(uikit.ID("mk_bg"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, e.Text, "background folder, e.g. courtroom or gs4")
 		y += 32
 		y = a.drawBgSuggestions(x, y, fx, fw, &e.Text) // searchable picker from the server's background list
 		c.Label(x, y, "Sets the scene from this point on (shown under every line that follows).", uikit.ColTextDim)
@@ -1227,7 +1227,7 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		c.Label(x, y, "Music change", uikit.ColAccent)
 		y += 28
 		c.Label(x, y+5, "Track:", uikit.ColText)
-		e.Text, _ = c.TextField("mk_mus", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, e.Text, "music filename or full URL, e.g. trial.opus")
+		e.Text, _ = c.TextField(uikit.ID("mk_mus"), sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, e.Text, "music filename or full URL, e.g. trial.opus")
 		y += 36
 		c.Label(x, y, "Plays from this point on. Use a full URL for a CDN-hosted track.", uikit.ColTextDim)
 	}
@@ -1279,14 +1279,14 @@ func (a *App) drawExportPackConfirm(w, h int32) {
 	c.Label(m.X+pad, m.Y+124, "send it to — but it copies your own art into that file.", uikit.ColTextDim)
 	c.Label(m.X+pad, m.Y+152, "Only share it with people you're happy to share that art with.", uikit.ColTierYellow)
 
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 210, H: btnH}, "Include my files") {
+	if c.Button(uikit.ID("App.drawExportPackConfirm/Include my files"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 210, H: btnH}, "Include my files") {
 		scene, name := a.makerExportScene, a.makerExportName
 		a.makerExportPack, a.makerExportScene = 0, nil
 		a.makerExportPackOK = true
 		a.exportSceneArchive(scene, name)
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawExportPackConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.makerExportPack, a.makerExportScene = 0, nil
 		a.makerExportPackOK = false
 	}

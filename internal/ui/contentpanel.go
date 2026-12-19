@@ -341,7 +341,7 @@ func (a *App) drawContentSourcePicker(s *contentPanelState, inX, y int32) int32 
 		bx += cpSourceBtnW + 6
 		if active {
 			// Re-selecting the active source still reports a click, but switchContentSource ignores it.
-			return c.ButtonCol(r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
+			return c.ButtonCol(uikit.ID("App.drawContentSourcePicker").With(label), r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
 		}
 		if !enabled {
 			// Disabled: draw only, swallowing the click.
@@ -350,7 +350,7 @@ func (a *App) drawContentSourcePicker(s *contentPanelState, inX, y int32) int32 
 			c.LabelClipped(r.X+8, r.Y+cpBtnLabelInset, r.W-12, label, uikit.ColTextDim)
 			return false
 		}
-		return c.Button(r, label)
+		return c.Button(uikit.ID("App.drawContentSourcePicker").With(label), r, label)
 	}
 	useLocal := s.useLocal && s.originLocal != ""
 	// "Local base" stays enabled in streaming mode with no base, because the click opens the setup row.
@@ -381,10 +381,10 @@ func (a *App) drawLocalSetupRow(s *contentPanelState, inX, y int32) int32 {
 	c := a.ctx
 	c.Label(inX, y+4, "Local base folder:", uikit.ColTextDim)
 	fx := inX + cpSourceLabelW + cpLocalSetupLabelPad // clears the (wider) label before the field begins
-	s.localSetupInput, _ = c.TextField("contentLocalBase",
+	s.localSetupInput, _ = c.TextField(uikit.ID("contentLocalBase"),
 		sdl.Rect{X: fx, Y: y, W: cpLocalSetupFieldW, H: fieldH}, s.localSetupInput,
 		`C:\AO2\base or /home/you/ao2/base`)
-	if c.Button(sdl.Rect{X: fx + cpLocalSetupFieldW + 6, Y: y, W: cpLocalSetupUseW, H: btnH}, "Use") {
+	if c.Button(uikit.ID("App.drawLocalSetupRow/Use"), sdl.Rect{X: fx + cpLocalSetupFieldW + 6, Y: y, W: cpLocalSetupUseW, H: btnH}, "Use") {
 		a.useLocalSetupPath()
 	}
 	return y + btnH + 6
@@ -453,7 +453,7 @@ func (a *App) drawContentPanel(w, h int32) {
 
 	// Title and close; closing cancels the job.
 	c.LabelClipped(inX, y, inW-32, s.contentTitle(), uikit.ColText)
-	if c.Button(sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}, "✕") {
+	if c.Button(uikit.ID("App.drawContentPanel/✕"), sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}, "✕") {
 		a.closeContentPanel()
 		return
 	}
@@ -487,7 +487,7 @@ func (a *App) drawContentPanel(w, h int32) {
 	btn := func(label string, wide int32) bool {
 		r := sdl.Rect{X: bx, Y: y, W: wide, H: btnH}
 		bx += wide + 6
-		return c.Button(r, label)
+		return c.Button(uikit.ID("App.drawContentPanel").With(label), r, label)
 	}
 	if rep != nil && !rep.OriginMissing {
 		filterLabel := "Show all"
@@ -603,7 +603,7 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 
 	if contentH > listH {
 		track := sdl.Rect{X: inX + inW - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
-		s.scroll = c.VScrollbar("contentlist", track, s.scroll, contentH, listH)
+		s.scroll = c.VScrollbar(uikit.ID("contentlist"), track, s.scroll, contentH, listH)
 	}
 }
 

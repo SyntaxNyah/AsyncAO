@@ -54,6 +54,26 @@ func clickAt(c *uikit.Ctx, x, y int32) {
 	releaseAt(c, x, y)
 }
 
+// clickOverFrames presses at (x, y) in one frame and releases in the next, running draw after each, as a real click
+// spans frames.
+func clickOverFrames(c *uikit.Ctx, x, y int32, draw func()) {
+	c.BeginFrame(0)
+	c.BeginDraw()
+	pressAt(c, x, y)
+	draw()
+	c.BeginFrame(0)
+	c.BeginDraw()
+	releaseAt(c, x, y)
+	draw()
+}
+
+// clickReachesBelow reports whether a widget asked now, under the pointer, would get a click: a click nothing took.
+// It asks as a widget, so call it last for a gesture.
+func clickReachesBelow(c *uikit.Ctx) bool {
+	x, y := c.Mouse()
+	return c.Pressable(uikit.ID("clickReachesBelow"), sdl.Rect{X: x, Y: y, W: 1, H: 1}, uikit.PressOpts{}).Clicked
+}
+
 // click presses and releases the left button where the pointer is.
 func click(c *uikit.Ctx) {
 	x, y := c.Mouse()
@@ -129,8 +149,8 @@ func pointerY(c *uikit.Ctx) int32 {
 	return y
 }
 
-// pendingFocus is the field a FocusField request will focus at the next frame, "" for none; it takes the request.
-func pendingFocus(c *uikit.Ctx) string {
+// pendingFocus is the field a FocusField request will focus at the next frame, NoWidget for none; it takes the request.
+func pendingFocus(c *uikit.Ctx) uikit.WidgetID {
 	probe := &uikit.Ctx{}
 	c.PassFocusRequest(probe)
 	probe.BeginFrame(0)
@@ -139,7 +159,7 @@ func pendingFocus(c *uikit.Ctx) string {
 
 // armHoverPreview registers trigger r under id as the open hover preview's, as a right-click on it does, and leaves
 // the pointer where it was.
-func armHoverPreview(c *uikit.Ctx, id string, r sdl.Rect) {
+func armHoverPreview(c *uikit.Ctx, id uikit.WidgetID, r sdl.Rect) {
 	x, y := c.Mouse()
 	rightClickAt(c, r.X+r.W/2, r.Y+r.H/2)
 	c.HoverPreview(id, r)
@@ -155,7 +175,7 @@ func hoverArmed(c *uikit.Ctx) bool {
 
 // drawnCtx is a kit with a headless renderer and the embedded fonts, for tests that draw widgets; tabRank orders its
 // Tab chain as in NewCtx.
-func drawnCtx(t *testing.T, tabRank func(id string) int) *uikit.Ctx {
+func drawnCtx(t *testing.T, tabRank func(id uikit.WidgetID) int) *uikit.Ctx {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
@@ -169,7 +189,7 @@ func drawnCtx(t *testing.T, tabRank func(id string) int) *uikit.Ctx {
 
 // openDropdownList opens dropdown id over r as a click on it does, and draws it open once so its list takes input;
 // c must come from drawnCtx. The list opens below r, one row per option, each r.H tall when the font fits.
-func openDropdownList(c *uikit.Ctx, id string, r sdl.Rect, options []string) {
+func openDropdownList(c *uikit.Ctx, id uikit.WidgetID, r sdl.Rect, options []string) {
 	x, y := c.Mouse()
 	c.BeginFrame(0)
 	clickAt(c, r.X+r.W/2, r.Y+r.H/2)
@@ -186,12 +206,12 @@ func tabPressed(c *uikit.Ctx) bool {
 }
 
 // tabFrom is the field Tab, or Shift+Tab when back, focuses from field from, with fields drawn in seq's order.
-func tabFrom(c *uikit.Ctx, seq []string, from string, back bool) string {
+func tabFrom(c *uikit.Ctx, seq []string, from uikit.WidgetID, back bool) uikit.WidgetID {
 	c.BeginFrame(0)
 	c.Focus(from)
 	c.BeginDraw()
 	for _, id := range seq {
-		c.TextField(id, sdl.Rect{W: 1, H: 1}, "", "")
+		c.TextField(uikit.ID(id), sdl.Rect{W: 1, H: 1}, "", "")
 	}
 	var mod uint16
 	if back {

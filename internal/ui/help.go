@@ -152,7 +152,7 @@ func (a *App) drawHelp(w, h int32) {
 	hdrY := a.topChromeH() + pad
 	c.Heading(pad, hdrY, "Help", uikit.ColText)
 	c.Label(pad, hdrY+30, "What the words mean — and what a server can see about you.", uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	if c.Button(uikit.ID("App.drawHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
@@ -164,7 +164,7 @@ func (a *App) drawHelp(w, h int32) {
 		for i, name := range helpSectionNames {
 			bw := c.TextWidth(name) + 24
 			r := sdl.Rect{X: tx, Y: top, W: bw, H: btnH}
-			if c.Button(r, name) && a.helpTab != i {
+			if c.Button(uikit.ID("App.drawHelp").With(name).At(i), r, name) && a.helpTab != i {
 				a.helpTab, a.helpFlat, a.helpDocScroll = i, nil, 0
 			}
 			if a.helpTab == i {
@@ -198,7 +198,7 @@ func (a *App) drawHelp(w, h int32) {
 	a.helpDocScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
 	// A draggable scrollbar on the right for fast up/down navigation.
 	track := sdl.Rect{X: w - uikit.ScrollBarW - pad, Y: top, W: uikit.ScrollBarW, H: viewH}
-	a.helpDocScroll = c.VScrollbar("helpdocbar", track, a.helpDocScroll, contentH, viewH)
+	a.helpDocScroll = c.VScrollbar(uikit.ID("helpdocbar"), track, a.helpDocScroll, contentH, viewH)
 
 	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}
 	_ = c.Ren.SetClipRect(&clip)

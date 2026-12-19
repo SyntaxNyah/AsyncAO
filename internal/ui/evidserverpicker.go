@@ -142,12 +142,12 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	c.Fill(m, uikit.ColPanel)
 	c.Border(m, uikit.ColAccent)
 	c.Heading(m.X+pad, m.Y+pad, "Choose evidence image — server", uikit.ColText)
-	if c.Button(sdl.Rect{X: m.X + mw - 80 - pad, Y: m.Y + pad - 4, W: 80, H: btnH}, "Close") {
+	if c.Button(uikit.ID("App.drawServerEvidencePicker/Close"), sdl.Rect{X: m.X + mw - 80 - pad, Y: m.Y + pad - 4, W: 80, H: btnH}, "Close") {
 		a.activeScreen().evidServerPickerOpen = false
 		return
 	}
 	y := m.Y + pad + 40
-	a.activeScreen().evidServerSearch, _ = c.TextField("evidserverpickersearch", sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: fieldH}, a.activeScreen().evidServerSearch, "filter server images…")
+	a.activeScreen().evidServerSearch, _ = c.TextField(uikit.ID("evidserverpickersearch"), sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: fieldH}, a.activeScreen().evidServerSearch, "filter server images…")
 	y += fieldH + 10
 
 	grid := sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: m.Y + mh - pad - y}
@@ -172,7 +172,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	contentH := rows*rowPitch - evidServerCellGap
 	a.activeScreen().evidServerScroll -= c.WheelIn(grid) * rowPitch
 	track := sdl.Rect{X: grid.X + grid.W - uikit.ScrollBarW, Y: grid.Y, W: uikit.ScrollBarW, H: grid.H}
-	a.activeScreen().evidServerScroll = c.VScrollbar("evidserverpicker", track, a.activeScreen().evidServerScroll, contentH, grid.H)
+	a.activeScreen().evidServerScroll = c.VScrollbar(uikit.ID("evidserverpicker"), track, a.activeScreen().evidServerScroll, contentH, grid.H)
 	// Clip after the wheel/scrollbar resolve, like the other icon grids: Hovering() honours clipOn, and the scrollbar's
 	// grab slop extends past the grid's right edge, so an earlier clip leaves the wheel band and thumb un-hoverable.
 	clipPrev := c.PushClip(grid)
@@ -193,7 +193,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		}
 		c.Border(rc, uikit.ColPanelHi)
 		c.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, uikit.ColTextDim)
-		if c.ClickedIn(rc) {
+		if c.Pressable(uikit.ID("App.drawServerEvidencePicker/rc").At(i), rc, uikit.PressOpts{}).Clicked {
 			a.activeScreen().evidImage = name
 			a.activeScreen().evidServerPickerOpen = false
 		}

@@ -82,16 +82,16 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 
 	by := m.Y + fontWarnH - btnH - pad
 	if a.fontWarnDlg.dir != "" {
-		if c.Button(sdl.Rect{X: m.X + pad, Y: by, W: 170, H: btnH}, "Open fonts folder") {
+		if c.Button(uikit.ID("App.drawFontWarnDialog/Open fonts folder"), sdl.Rect{X: m.X + pad, Y: by, W: 170, H: btnH}, "Open fonts folder") {
 			a.openInFileManager(a.fontWarnDlg.dir)
 		}
-		if c.Button(sdl.Rect{X: m.X + pad + 178, Y: by, W: 140, H: btnH}, "Reload theme") {
+		if c.Button(uikit.ID("App.drawFontWarnDialog/Reload theme"), sdl.Rect{X: m.X + pad + 178, Y: by, W: 140, H: btnH}, "Reload theme") {
 			a.fontWarnDlg = fontWarnDialog{}
 			a.applyThemeAsync()
 			return
 		}
 	}
-	if c.Button(sdl.Rect{X: m.X + fontWarnW - pad - 110, Y: by, W: 110, H: btnH}, "Got it") {
+	if c.Button(uikit.ID("App.drawFontWarnDialog/Got it"), sdl.Rect{X: m.X + fontWarnW - pad - 110, Y: by, W: 110, H: btnH}, "Got it") {
 		a.fontWarnDlg = fontWarnDialog{}
 	}
 }

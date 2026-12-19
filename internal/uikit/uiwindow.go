@@ -7,7 +7,7 @@ import (
 
 // NewCtx loads the embedded Go font and prepares the kit. tabRank orders the fields Tab cycles through; nil keeps
 // draw order.
-func NewCtx(ren *sdl.Renderer, tabRank func(id string) int) (*Ctx, error) {
+func NewCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) (*Ctx, error) {
 	font, err := loadEmbeddedFont(UIFontSize)
 	if err != nil {
 		return nil, err
@@ -57,9 +57,6 @@ func (c *Ctx) PressInWindow() (x, y int32) { return c.downX - c.originX, c.downY
 // Mouse is this frame's pointer position in the logical coordinates every hit test uses.
 func (c *Ctx) Mouse() (x, y int32) { return c.mouseX, c.mouseY }
 
-// Clicked reports a left click released this frame that nothing has taken yet.
-func (c *Ctx) Clicked() bool { return c.clicked }
-
 // TakeClick uses up this frame's left click, so the widgets drawn after see none.
 func (c *Ctx) TakeClick() { c.clicked = false }
 
@@ -87,8 +84,9 @@ func (c *Ctx) ClickCount() int { return c.clickStreak }
 // MouseDown reports the left button held.
 func (c *Ctx) MouseDown() bool { return c.mouseDown }
 
-// Pressed reports the left button went down this frame.
-func (c *Ctx) Pressed() bool { return c.mouseDown && !c.prevMouseDown }
+// Pressed reports a left press no widget has had a frame to take and no click has used; a press and release within one
+// frame count.
+func (c *Ctx) Pressed() bool { return c.pressFresh }
 
 // MiddleHeld reports the middle button held.
 func (c *Ctx) MiddleHeld() bool { return c.middleHeld }
@@ -122,7 +120,7 @@ func (c *Ctx) SuspendModal() ModalToken {
 func (c *Ctx) RestoreModal(t ModalToken) { c.modalOn = t.on }
 
 // CloseDropdown closes the open dropdown and gives the pointer back at the next frame.
-func (c *Ctx) CloseDropdown() { c.ddOpen, c.modalRelease = "", true }
+func (c *Ctx) CloseDropdown() { c.ddOpen, c.modalRelease = NoWidget, true }
 
 // Wheel is this frame's wheel steps, positive away from the user.
 func (c *Ctx) Wheel() int32 { return c.wheelY }
@@ -199,7 +197,7 @@ func (c *Ctx) FullscreenRequested() bool { return c.fullscreenReq }
 // RouteUndoChords turns this frame's Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y into undo or redo for the focused field, so no
 // later chord handler sees them; without a focused field they stay on Hotkey.
 func (c *Ctx) RouteUndoChords() {
-	if c.focusID == "" {
+	if c.focusID == NoWidget {
 		return
 	}
 	switch c.hotkey {

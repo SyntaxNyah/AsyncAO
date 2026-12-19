@@ -18,13 +18,13 @@ import (
 const volumeWheelStep = 2
 
 // volumeRow draws one "<name>  [slider]  NN%" control (0-100); the wheel steps by volumeWheelStep.
-func (a *App) volumeRow(y int32, name string, value int) int {
+func (a *App) volumeRow(y int32, id uikit.WidgetID, name string, value int) int {
 	c := a.ctx
 	pad := a.formX
 	c.CollectRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
 	c.Label(pad, y+4, name+":", uikit.ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}
-	value = int(c.Slider(name, track, int32(value), 100))
+	value = int(c.Slider(id, track, int32(value), 100))
 	// The label+track band owns the wheel so a hover-scroll tunes the value instead of paging the settings list.
 	row := sdl.Rect{X: pad, Y: y, W: track.X + track.W - pad, H: 26}
 	if c.Hovering(row) && c.Wheel() != 0 {
@@ -37,16 +37,16 @@ func (a *App) volumeRow(y int32, name string, value int) int {
 }
 
 // numberRow is volumeRow for arbitrary units, steps and bounds (spinbox-style: -/+ plus wheel).
-func (a *App) numberRow(y int32, label string, value, step, min, max int, tip ...string) int {
+func (a *App) numberRow(id uikit.WidgetID, y int32, label string, value, step, min, max int, tip ...string) int {
 	c := a.ctx
 	pad := a.formX
 	c.CollectRow(label, y) // gather-search: number rows are findable like sliders/checkboxes (#52)
 	c.Label(pad, y+4, label+":", uikit.ColText)
-	if c.Button(sdl.Rect{X: pad + 130, Y: y, W: 24, H: 24}, "-") && value-step >= min {
+	if c.Button(id.With("-"), sdl.Rect{X: pad + 130, Y: y, W: 24, H: 24}, "-") && value-step >= min {
 		value -= step
 	}
 	c.Label(pad+162, y+4, fmt.Sprintf("%5d", value), uikit.ColAccent)
-	if c.Button(sdl.Rect{X: pad + 224, Y: y, W: 24, H: 24}, "+") && value+step <= max {
+	if c.Button(id.With("+"), sdl.Rect{X: pad + 224, Y: y, W: 24, H: 24}, "+") && value+step <= max {
 		value += step
 	}
 	row := sdl.Rect{X: pad, Y: y, W: 252, H: 26}
@@ -69,14 +69,14 @@ func settingTip(c *uikit.Ctx, row sdl.Rect, tip []string) {
 }
 
 // sliderRow is numberRow drawn as a draggable slider; the result snaps to the step grid and clamps to [min, max].
-func (a *App) sliderRow(y int32, label string, value, step, min, max int, tip ...string) int {
+func (a *App) sliderRow(y int32, id uikit.WidgetID, label string, value, step, min, max int, tip ...string) int {
 	c := a.ctx
 	pad := a.formX
 	c.CollectRow(label, y) // gather-search: slider rows are findable like checkboxes
 	c.Label(pad, y+4, label+":", uikit.ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 90, H: 16}
 	if span := max - min; span > 0 {
-		value = min + int(c.Slider(label, track, int32(value-min), int32(span)))
+		value = min + int(c.Slider(id, track, int32(value-min), int32(span)))
 	}
 	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 252, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered control owns the wheel — no page scroll
@@ -94,8 +94,8 @@ func (a *App) sliderRow(y int32, label string, value, step, min, max int, tip ..
 	return value
 }
 
-// uiScaleSliderID is the manual UI-scale slider's drag id (the label passed to sliderRow), used to commit on release.
-const uiScaleSliderID = "UI scale %"
+// uiScaleSliderID is the manual UI-scale slider's id, used to commit on release.
+var uiScaleSliderID = uikit.ID("UI scale %")
 
 // drawManualUIScale draws the manual UI-scale control. Applying live rescales this slider too, so it commits on
 // release; preset chips give a one-click path. Returns the new y.
@@ -107,13 +107,13 @@ func (a *App) drawManualUIScale(y int32) int32 {
 	if a.uiScaleDragging {
 		shown = a.uiScalePending
 	}
-	next := a.sliderRow(y, uiScaleSliderID, shown, config.UIScaleStepPercent,
+	next := a.sliderRow(y, uiScaleSliderID, "UI scale %", shown, config.UIScaleStepPercent,
 		config.MinUIScalePercent, config.MaxUIScalePercent,
 		"Zooms the WHOLE interface. Drag to preview, release to apply (applying mid-drag would rescale this slider under your cursor); or click a preset below.")
 	switch {
-	// The mouseDown guard is load-bearing: dragID is cleared only on a frame that starts with the button up, so on the
-	// release frame it still names this slider; without the guard uiScalePending is clobbered with the un-applied base.
-	case c.Dragging() == uiScaleSliderID && c.MouseDown():
+	// The mouseDown guard is load-bearing: the capture ends only on a frame that starts with the button up, so on the
+	// release frame the slider still holds it; without the guard uiScalePending is clobbered with the un-applied base.
+	case c.HasCapture(uiScaleSliderID) && c.MouseDown():
 		// Dragging: remember the value but do not rescale yet (that would be a feedback loop).
 		a.uiScaleDragging = true
 		a.uiScalePending = next
@@ -131,7 +131,7 @@ func (a *App) drawManualUIScale(y int32) int32 {
 	cx := pad + 130
 	for _, p := range []int{100, 125, 150, 175, 200} {
 		r := sdl.Rect{X: cx, Y: y, W: 46, H: btnH}
-		if c.Button(r, fmt.Sprintf("%d%%", p)) {
+		if c.Button(uikit.ID("App.drawManualUIScale/#134"), r, fmt.Sprintf("%d%%", p)) {
 			a.applyManualUIScale(p)
 		}
 		if a.uiScalePct == p {
@@ -175,7 +175,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 	chip := func(label string, px int) {
 		bw := c.TextWidth(label) + 16
 		r := sdl.Rect{X: x, Y: y, W: bw, H: btnH}
-		if c.Button(r, label) {
+		if c.Button(uikit.ID("App.drawViewportSizeRow").With(label), r, label) {
 			set(px)
 		}
 		if cur == px {
@@ -193,7 +193,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 	maxM := config.MaxViewportExactPx / config.ViewportArtW
 	curM := cur / config.ViewportArtW
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 160, H: 16}
-	newM := int(c.Slider("vpexact", track, int32(curM), int32(maxM)))
+	newM := int(c.Slider(uikit.ID("vpexact"), track, int32(curM), int32(maxM)))
 	if c.Hovering(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // hovered control owns the wheel — no page scroll
 		newM = curM + int(c.Wheel())
@@ -205,7 +205,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 
 	// Exact-px entry, committed on Enter; Atoi ignores junk on submit.
 	box := sdl.Rect{X: track.X + track.W + 14, Y: y, W: 64, H: fieldH}
-	next, submitted := c.TextField("vpexactpx", box, a.vpExactBuf, "px")
+	next, submitted := c.TextField(uikit.ID("vpexactpx"), box, a.vpExactBuf, "px")
 	a.vpExactBuf = next
 	if submitted {
 		if v, err := strconv.Atoi(strings.TrimSpace(a.vpExactBuf)); err == nil {
@@ -231,7 +231,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 
 // delayRow draws a hover-dwell slider with a seconds readout and returns the picked ms, clamped to [minMs, maxMs]
 // and snapped to the half-second grid. Callers differ in label, widget id and upper bound.
-func (a *App) delayRow(y int32, ms int, label, id string, maxMs int) int {
+func (a *App) delayRow(y int32, ms int, label string, id uikit.WidgetID, maxMs int) int {
 	c := a.ctx
 	pad := a.formX
 	const minMs, stepMs = 500, 500 // half-second dwell grid
@@ -255,12 +255,12 @@ func (a *App) delayRow(y int32, ms int, label, id string, maxMs int) int {
 
 // previewDelayRow draws the sprite-preview hover dwell slider; bounds mirror the config clamp.
 func (a *App) previewDelayRow(y int32, ms int) int {
-	return a.delayRow(y, ms, "Preview after hovering:", "previewdelay", 15000) // == config.maxPreviewHoverMs
+	return a.delayRow(y, ms, "Preview after hovering:", uikit.ID("previewdelay"), 15000) // == config.maxPreviewHoverMs
 }
 
 // emoteNameDelayRow draws the emote-name hover dwell slider; bounds mirror the config clamp.
 func (a *App) emoteNameDelayRow(y int32, ms int) int {
-	return a.delayRow(y, ms, "Name after hovering:", "emotenamedelay", 10000) // == config.maxEmoteHoverNamesMs
+	return a.delayRow(y, ms, "Name after hovering:", uikit.ID("emotenamedelay"), 10000) // == config.maxEmoteHoverNamesMs
 }
 
 // emoteGridGapRow draws the emote-grid icon-spacing slider and returns the gap in logical px. It shadows pad from
@@ -269,11 +269,11 @@ func (a *App) emoteNameDelayRow(y int32, ms int) int {
 func (a *App) emoteGridGapRow(y int32, gap int) int {
 	pad := a.formX
 	a.ctx.Label(pad, y+4, "Emote icon spacing:", uikit.ColText)
-	return a.pixelSlider("emotegridgap", pad+170, y, gap, config.MaxEmoteGridGapPx)
+	return a.pixelSlider(uikit.ID("emotegridgap"), pad+170, y, gap, config.MaxEmoteGridGapPx)
 }
 
 // pixelSlider picks 0 to most pixels by dragging or with the wheel, and returns the new number.
-func (a *App) pixelSlider(id string, x, y int32, now, most int) int {
+func (a *App) pixelSlider(id uikit.WidgetID, x, y int32, now, most int) int {
 	c := a.ctx
 	track := sdl.Rect{X: x, Y: y + 5, W: 120, H: 16}
 	now = int(c.Slider(id, track, int32(now), int32(most)))

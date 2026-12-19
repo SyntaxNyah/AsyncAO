@@ -122,7 +122,7 @@ func TestScrollKeepMovesTheMinimumWhenTheCaretLeaves(t *testing.T) {
 func TestReserveFieldTailIsOneSlotAndSelfClearing(t *testing.T) {
 	c := &Ctx{}
 	c.ReserveFieldTail(testFieldID, 48)
-	if got := c.takeFieldTail("areasearch"); got != 0 {
+	if got := c.takeFieldTail(ID("areasearch")); got != 0 {
 		t.Errorf("another field consumed %d px of the IC input's reservation", got)
 	}
 	if got := c.takeFieldTail(testFieldID); got != 48 {
@@ -133,7 +133,7 @@ func TestReserveFieldTailIsOneSlotAndSelfClearing(t *testing.T) {
 	}
 	// Degenerate declarations are no-ops, so a caller whose overlay is hidden
 	// simply skips the call.
-	c.ReserveFieldTail("", 20)
+	c.ReserveFieldTail(NoWidget, 20)
 	c.ReserveFieldTail(testFieldID, 0)
 	c.ReserveFieldTail(testFieldID, -5)
 	if got := c.takeFieldTail(testFieldID); got != 0 {

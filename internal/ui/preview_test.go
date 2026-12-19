@@ -50,7 +50,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 
 	// On the trigger → stays up.
 	open()
-	armHoverPreview(c, "char:x", trigger)
+	armHoverPreview(c, uikit.ID("char:x"), trigger)
 	pointAt(c, trigger.X+5, trigger.Y+5)
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
@@ -89,7 +89,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 
 	// A click always dismisses (a selection commits).
 	open()
-	armHoverPreview(c, "char:x", trigger)
+	armHoverPreview(c, uikit.ID("char:x"), trigger)
 	pointAt(c, trigger.X+5, trigger.Y+5)
 	click(c)
 	a.closeSpritePreviewOnLeave()
@@ -107,8 +107,8 @@ func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
 	a.previewBase, a.previewEntered = "x", false
 	a.previewFrameRect, a.previewTriggerRect = box, trigger
-	armHoverPreview(c, "char:x", trigger) // stale: the trigger's screen is gone
-	pointAt(c, 900, 40)                   // off the trigger, the box, and the corridor
+	armHoverPreview(c, uikit.ID("char:x"), trigger) // stale: the trigger's screen is gone
+	pointAt(c, 900, 40)                             // off the trigger, the box, and the corridor
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
 		t.Fatal("a stale trigger id must not pin the preview open (the cap-latch bug)")
@@ -122,7 +122,7 @@ func TestSpritePreviewStaleTriggerCloses(t *testing.T) {
 func TestCloseSpritePreviewDisarmsDwell(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.previewBase = "x"
-	armHoverPreview(a.ctx, "char:x", sdl.Rect{W: 1, H: 1})
+	armHoverPreview(a.ctx, uikit.ID("char:x"), sdl.Rect{W: 1, H: 1})
 	a.closeSpritePreview()
 	if a.previewBase != "" || hoverArmed(a.ctx) {
 		t.Fatal("closeSpritePreview must clear the trigger id (no instant dwell re-open)")
@@ -139,7 +139,7 @@ func TestScreenSwitchDropsOrphanPreview(t *testing.T) {
 	a.screen = ScreenCharSelect
 	a.noteScreenTransition() // absorb the initial lobby→charselect flip
 	a.previewBase, a.previewPinned = "x", true
-	armHoverPreview(a.ctx, "char:x", sdl.Rect{X: 1, Y: 1, W: 10, H: 10})
+	armHoverPreview(a.ctx, uikit.ID("char:x"), sdl.Rect{X: 1, Y: 1, W: 10, H: 10})
 	a.previewFrameRect = sdl.Rect{X: 5, Y: 5, W: 50, H: 50}
 	a.previewTriggerRect = sdl.Rect{X: 1, Y: 1, W: 10, H: 10}
 
@@ -318,7 +318,7 @@ func TestTemporaryHoverPreviewClosesWithPopupsEnabled(t *testing.T) {
 	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
 	a.previewFrameRect, a.previewTriggerRect = box, trigger
-	armHoverPreview(a.ctx, "emote:happy", trigger)
+	armHoverPreview(a.ctx, uikit.ID("emote:happy"), trigger)
 	pointAt(a.ctx, 900, 40) // off the trigger, box and corridor
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase != "" {
@@ -365,12 +365,40 @@ func TestTemporaryPreviewPopOutButtonPinsAndOpensWindow(t *testing.T) {
 		a.popups[popupPreview].isOut = popOutAlready // what updatePopups records from the setting
 		detach := previewDetachRect(a.previewFrameRect)
 		clickAt(a.ctx, detach.X+detach.W/2, detach.Y+detach.H/2)
-		a.handlePreviewInput()
+		a.handlePreviewInput(uikit.ID("TestTemporaryPreviewPopOutButtonPinsAndOpensWindow/handlePreviewInput"))
 		if a.previewTemp || !a.previewPinned {
 			t.Errorf("pop-out already=%v: arrow left temp=%v pinned=%v, want pinned", popOutAlready, a.previewTemp, a.previewPinned)
 		}
 		if !a.d.Prefs.Load().PopupInWindow("preview") {
 			t.Errorf("pop-out already=%v: arrow did not leave the preview popup in its own window", popOutAlready)
 		}
+	}
+}
+
+// TestSpritePreviewClosesOnAClickOverTwoFrames: a click on the trigger cell closes the unpinned preview when the press
+// and the release land in different frames.
+func TestSpritePreviewClosesOnAClickOverTwoFrames(t *testing.T) {
+	a := newTestApp(t, fullTestApp, nil)
+	c := a.ctx
+	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
+	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
+	a.previewBase, a.previewEntered = "x", false
+	a.previewFrameRect, a.previewTriggerRect = box, trigger
+	armHoverPreview(c, uikit.ID("char:x"), trigger)
+	clickOverFrames(c, trigger.X+trigger.W/2, trigger.Y+trigger.H/2, a.closeSpritePreviewOnLeave)
+	if a.previewBase != "" {
+		t.Fatal("a click over two frames must dismiss the preview")
+	}
+}
+
+// TestDismissPreviewOnPressOverTwoFrames: the pickers' dismiss sees a click whose press and release land in different
+// frames.
+func TestDismissPreviewOnPressOverTwoFrames(t *testing.T) {
+	a := newTestApp(t, fullTestApp, nil)
+	a.previewBase = "x"
+	a.previewFrameRect = sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
+	clickOverFrames(a.ctx, a.previewFrameRect.X/2, a.previewFrameRect.Y/2, a.dismissPreviewOnPress)
+	if a.previewBase != "" {
+		t.Fatal("a click outside the box over two frames must dismiss the preview")
 	}
 }

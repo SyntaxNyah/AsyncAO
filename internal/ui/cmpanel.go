@@ -53,7 +53,7 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	x := panel.X + modDashIn
 
 	c.Heading(x, panel.Y+12, "CM — Area Control", uikit.ColText)
-	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
+	if c.Button(uikit.ID("App.drawCMPanel/Close"), sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showCMPanel = false
 		return
 	}
@@ -71,7 +71,7 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 			bx = x
 			y += btnH + 6
 		}
-		if c.Button(sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, label) {
+		if c.Button(uikit.ID("App.drawCMPanel").With(label), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, label) {
 			a.sendModCommand(cmd)
 		}
 		bx += bw + 6
@@ -105,7 +105,7 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 	}
 	contentH := int32(len(roster)) * modRosterRowH
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	a.activeScreen().cmRosterScroll = c.VScrollbar("cmroster", track, a.activeScreen().cmRosterScroll, contentH, r.H)
+	a.activeScreen().cmRosterScroll = c.VScrollbar(uikit.ID("cmroster"), track, a.activeScreen().cmRosterScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowY := r.Y - a.activeScreen().cmRosterScroll
@@ -125,7 +125,7 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 			if cmd := courtroom.AreaKick(sw, p.uid); cmd != "" {
 				kw := c.TextWidth("Kick") + 14
 				kr := sdl.Rect{X: rrow.X + rowW - kw - 2, Y: rowY + (modRosterRowH-btnH)/2, W: kw, H: btnH}
-				if c.Button(kr, "Kick") {
+				if c.Button(uikit.ID("App.drawCMRoster/Kick").At(i), kr, "Kick") {
 					a.sendModCommand(cmd)
 				}
 				textW = rowW - kw - 16

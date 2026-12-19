@@ -26,11 +26,12 @@ const (
 	// errorSpriteMaxBytes caps a custom placeholder file read (hard rule 4); 8 MiB rejects an accidental huge file.
 	errorSpriteMaxBytes = 8 << 20
 	// errorSpriteFieldID keys the custom image path field's focus.
-	errorSpriteFieldID = "errorsprite"
 	// errorSpriteUseLabel is the checkbox that switches the custom image on; errorSpriteBrowse opens the file dialog.
 	errorSpriteUseLabel = "Use a custom image"
 	errorSpriteBrowse   = "Browse…"
 )
+
+var errorSpriteFieldID = uikit.ID("errorsprite")
 
 // errorSpriteFilters limits the file dialog to the formats the decoder reads.
 var errorSpriteFilters = []sdl.DialogFilter{{Name: "Images", Pattern: "png;webp;gif;apng;jpg;jpeg"}}
@@ -145,13 +146,13 @@ func (a *App) drawMissingSpriteSettings(y int32) int32 {
 	c := a.ctx
 	pad := a.formX
 	snap := a.d.Prefs.Load()
-	if next := c.Checkbox(pad, y, "Show a placeholder when a character sprite can't be found", snap.ShowMissingPlaceholder); next != snap.ShowMissingPlaceholder {
+	if next := c.Checkbox(uikit.ID("App.drawMissingSpriteSettings/Show a placeholder when a character sprite can't be found"), pad, y, "Show a placeholder when a character sprite can't be found", snap.ShowMissingPlaceholder); next != snap.ShowMissingPlaceholder {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShowMissingPlaceholder = next })
 	}
 	y += settRowH
 
 	custom := snap.ErrorSpriteCustom
-	if next := c.Checkbox(pad, y, errorSpriteUseLabel, custom); next != custom {
+	if next := c.Checkbox(uikit.ID("App.drawMissingSpriteSettings").With(errorSpriteUseLabel), pad, y, errorSpriteUseLabel, custom); next != custom {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ErrorSpriteCustom = next })
 		a.reloadErrorSprite()
 	}
@@ -161,7 +162,7 @@ func (a *App) drawMissingSpriteSettings(y int32) int32 {
 	if picker {
 		browseW := c.TextWidth(errorSpriteBrowse) + labelBtnPadX
 		fieldW -= browseW + settBtnGap
-		if c.Button(sdl.Rect{X: fieldX + fieldW + settBtnGap, Y: y, W: browseW, H: btnH}, errorSpriteBrowse) {
+		if c.Button(uikit.ID("App.drawMissingSpriteSettings").With(errorSpriteBrowse), sdl.Rect{X: fieldX + fieldW + settBtnGap, Y: y, W: browseW, H: btnH}, errorSpriteBrowse) {
 			a.browseForErrorSprite()
 		}
 	}

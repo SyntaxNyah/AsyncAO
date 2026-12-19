@@ -8,6 +8,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -36,7 +37,7 @@ func (a *App) zoomDst(vp sdl.Rect) sdl.Rect {
 }
 
 // renderViewportZoomed draws the scene at the current camera (clip set only while zoomed) and the 1x reset chip.
-func (a *App) renderViewportZoomed(vp sdl.Rect) {
+func (a *App) renderViewportZoomed(id uikit.WidgetID, vp sdl.Rect) {
 	c := a.ctx
 	sc := a.renderScene() // real scene, or the slideshow's background override
 	a.frameStages++
@@ -61,7 +62,7 @@ func (a *App) renderViewportZoomed(vp sdl.Rect) {
 	a.drawStageFrame(vp) // frame is chrome — it stays fixed while the camera zooms
 	// Reset chip, top-right of the stage.
 	chip := sdl.Rect{X: vp.X + vp.W - 40, Y: vp.Y + 4, W: 36, H: 20}
-	if c.Button(chip, "1×") {
+	if c.Button(id.With("1×"), chip, "1×") {
 		a.activeScreen().vpZoom, a.activeScreen().vpPanX, a.activeScreen().vpPanY = 1, 0, 0
 	}
 }

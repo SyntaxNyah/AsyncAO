@@ -183,7 +183,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Heading(panel.X+pad, panel.Y+6, "Timer", uikit.ColText)
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
-	if c.Button(closeB, "X") {
+	if c.Button(uikit.ID("App.drawTimerPanel/X"), closeB, "X") {
 		a.showTimer = false
 		return
 	}
@@ -206,15 +206,15 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	if a.timerActive() {
 		// Running or paused: transport controls only (the duration is locked in).
 		if a.timerRunning() {
-			if c.Button(sdl.Rect{X: panel.X + pad, Y: by, W: 110, H: btnH}, "Pause") {
+			if c.Button(uikit.ID("App.drawTimerPanel/Pause"), sdl.Rect{X: panel.X + pad, Y: by, W: 110, H: btnH}, "Pause") {
 				a.pauseTimer()
 			}
 		} else {
-			if c.Button(sdl.Rect{X: panel.X + pad, Y: by, W: 110, H: btnH}, "Resume") {
+			if c.Button(uikit.ID("App.drawTimerPanel/Resume"), sdl.Rect{X: panel.X + pad, Y: by, W: 110, H: btnH}, "Resume") {
 				a.resumeTimer()
 			}
 		}
-		if c.Button(sdl.Rect{X: panel.X + pad + 120, Y: by, W: 100, H: btnH}, "Reset") {
+		if c.Button(uikit.ID("App.drawTimerPanel/Reset"), sdl.Rect{X: panel.X + pad + 120, Y: by, W: 100, H: btnH}, "Reset") {
 			a.resetTimer()
 		}
 	} else {
@@ -226,11 +226,11 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 		trackW := panel.W - pad - 70 - timerValueColW
 		ry := panel.Y + 86
 		c.Label(panel.X+pad, ry+3, "Minutes", uikit.ColTextDim)
-		nm := c.Slider("tmin", sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, mins, 99)
+		nm := c.Slider(uikit.ID("tmin"), sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, mins, 99)
 		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", nm), uikit.ColText)
 		ry += 28
 		c.Label(panel.X+pad, ry+3, "Seconds", uikit.ColTextDim)
-		ns := c.Slider("tsec", sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, secs, 59)
+		ns := c.Slider(uikit.ID("tsec"), sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, secs, 59)
 		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", ns), uikit.ColText)
 		if nm != mins || ns != secs {
 			a.timerSetSec = int(nm)*60 + int(ns)
@@ -242,18 +242,18 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 			label string
 			sec   int
 		}{{"1m", 60}, {"3m", 180}, {"5m", 300}, {"10m", 600}} {
-			if c.Button(sdl.Rect{X: px, Y: ry, W: 56, H: btnH}, p.label) {
+			if c.Button(uikit.ID("App.drawTimerPanel").With(p.label), sdl.Rect{X: px, Y: ry, W: 56, H: btnH}, p.label) {
 				a.timerSetSec = p.sec
 			}
 			px += 62
 		}
-		if c.Button(sdl.Rect{X: panel.X + pad, Y: by, W: 110, H: btnH}, "Start") {
+		if c.Button(uikit.ID("App.drawTimerPanel/Start"), sdl.Rect{X: panel.X + pad, Y: by, W: 110, H: btnH}, "Start") {
 			a.startTimer()
 		}
 	}
 	// Repeat toggle (both states), persisted. It sits above the transport buttons because beside them it collides with
 	// the resize grip when the panel is narrow.
-	if rep := c.Checkbox(panel.X+pad, by-24, "Repeat", a.timerRepeat); rep != a.timerRepeat {
+	if rep := c.Checkbox(uikit.ID("App.drawTimerPanel/Repeat"), panel.X+pad, by-24, "Repeat", a.timerRepeat); rep != a.timerRepeat {
 		a.timerRepeat = rep
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TimerRepeat = rep })
 	}

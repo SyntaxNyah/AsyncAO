@@ -189,8 +189,8 @@ func (a *App) slotRect(name string, def sdl.Rect, w, h int32) sdl.Rect {
 
 // movableButton draws a button movable in the classic editor; the caller advances by its default width, so moving it
 // never cascades the row. key must be a string literal, to stay allocation-free. Returns whether it was clicked.
-func (a *App) movableButton(key string, def sdl.Rect, label string, w, h int32) bool {
-	return a.ctx.Button(a.slotRect(key, def, w, h), label)
+func (a *App) movableButton(id uikit.WidgetID, key string, def sdl.Rect, label string, w, h int32) bool {
+	return a.ctx.Button(id, a.slotRect(key, def, w, h), label)
 }
 
 // ctrlSlot places one control button at *x and advances past it by adv, unless the user hid it: then ok=false and the
@@ -506,11 +506,28 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Hotkey(), never c.Key().
 
-	if c.Esc() || (c.Clicked() && c.MouseIn(doneBtn)) {
+	if c.Esc() {
 		a.stopClassicEdit()
 		return
 	}
-	if c.Clicked() && c.MouseIn(resetBtn) {
+	modal := c.SuspendModal()
+	doneClick := c.Pressable(uikit.ID("App.drawClassicEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
+	resetClick := c.Pressable(uikit.ID("App.drawClassicEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
+	snapClick := c.Pressable(uikit.ID("App.drawClassicEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
+	gridClick := c.Pressable(uikit.ID("App.drawClassicEditor/grid"), gridBtn, uikit.PressOpts{}).Clicked
+	aspectClick := c.Pressable(uikit.ID("App.drawClassicEditor/aspect"), aspectBtn, uikit.PressOpts{}).Clicked
+	magnetClick := c.Pressable(uikit.ID("App.drawClassicEditor/magnet"), magnetBtn, uikit.PressOpts{}).Clicked
+	profileClick := false
+	if a.hasLayoutProfiles() {
+		profileClick = c.Pressable(uikit.ID("App.drawClassicEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
+	}
+	c.RestoreModal(modal)
+
+	if doneClick {
+		a.stopClassicEdit()
+		return
+	}
+	if resetClick {
 		a.pushClassicUndo() // so Reset all is itself undoable (pins aren't in history — see below)
 		a.d.Prefs.ClearClassicSlot("")
 		a.classicOv = nil
@@ -519,28 +536,28 @@ func (a *App) drawClassicEditor(w, h int32) {
 		a.pushDebug("edit layout: all boxes reset to default")
 		return
 	}
-	if c.Clicked() && c.MouseIn(snapBtn) {
+	if snapClick {
 		a.layoutSnap = !a.layoutSnap
 	}
 	// Cycles the snap step (4, 8, 16, 32), persisted.
-	if c.Clicked() && c.MouseIn(gridBtn) {
+	if gridClick {
 		gridPx := nextLayoutGridSize(a.d.Prefs.Load().LayoutGridSize())
 		a.d.Prefs.Update(func(sn *config.Settings) {
 			sn.LayoutGridPx = gridPx
 		})
 	}
 
-	if c.Clicked() && c.MouseIn(aspectBtn) {
+	if aspectClick {
 		a.layoutAspect = !a.layoutAspect // lock/unlock the stage's 4:3 while resizing it
 		// Turning it on snaps the stage to 4:3 at once, not only on future resize drags.
 		if a.layoutAspect {
 			a.snapViewportTo43(w, h)
 		}
 	}
-	if c.Clicked() && c.MouseIn(magnetBtn) {
+	if magnetClick {
 		a.layoutMagnetOff = !a.layoutMagnetOff // persistent sibling-magnet toggle (session-only, like Snap)
 	}
-	if c.Clicked() && a.hasLayoutProfiles() && c.MouseIn(profileBtn) {
+	if profileClick {
 		a.cycleLayoutProfile() // apply the next saved full-state profile (applyProfile)
 		// applyProfile replaced the override map, so this frame's slotReg is stale: bail and rebuild next frame.
 		return
@@ -610,7 +627,8 @@ func (a *App) drawClassicEditor(w, h int32) {
 	// or the pop-out tray.
 	overChip := c.MouseIn(doneBtn) || c.MouseIn(resetBtn) ||
 		c.MouseIn(snapBtn) || c.MouseIn(aspectBtn) ||
-		c.MouseIn(gridBtn)
+		c.MouseIn(gridBtn) || c.MouseIn(magnetBtn) ||
+		(a.hasLayoutProfiles() && c.MouseIn(profileBtn))
 	if pressed && a.classicEditDrag == 0 && !overChip && !overTray && !overToolbox {
 		// Alt forces a move: a small widget is almost all edge, so a plain drag would resize it. Shift stays
 		// pixel-precise.

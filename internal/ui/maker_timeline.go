@@ -26,13 +26,15 @@ const (
 
 	makerDragThreshPx = int32(6)  // px the press must travel before a click becomes a reorder drag
 	makerTLEdgePx     = int32(28) // a drag within this of a strip edge auto-scrolls toward it
-	makerSegDragID    = "maker_tl_seg"
-	makerScrubDragID  = "maker_tl_scrub"
 
 	makerTLMinMs  = 150.0  // floor so a near-instant bg/music change still shows
 	makerTLMaxMs  = 6000.0 // ceiling so dead air can't dominate the axis
 	makerTLTailMs = 2000.0 // the last event has no successor — assume this on-screen
 )
+
+var makerSegDragID = uikit.ID("maker_tl_seg")
+
+var makerScrubDragID = uikit.ID("maker_tl_scrub")
 
 // makerTLDurations fills durs (reused) with each event's display duration in ms: the OffsetMs gap to the next event,
 // clamped [min,max]. When every gap is <= 0 (no recorded pacing) it falls back to equal widths.
@@ -199,7 +201,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			a.makerScrub = false
 			c.TakeClick() // a finished scrub isn't a click
 		} else {
-			c.ClaimDrag(makerScrubDragID) // own the pointer while sweeping
+			c.Capture(makerScrubDragID) // own the pointer while sweeping
 			seg := a.makerTLSegAt(mx, x)
 			if seg < 0 { // past the ends → clamp
 				if mx <= x {
@@ -275,8 +277,8 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 			a.makerDragMoved = true
 		}
 		if a.makerDragMoved {
-			c.ClaimDrag(makerSegDragID) // claim the drag so editor sliders/scrollbars can't grab as it drifts up
-			switch {                    // edge auto-scroll
+			c.Capture(makerSegDragID) // claim the drag so editor sliders/scrollbars can't grab as it drifts up
+			switch {                  // edge auto-scroll
 			case mx < x+makerTLEdgePx:
 				a.makerTLScroll -= makerTLWheelPx
 			case mx > x+w-makerTLEdgePx:

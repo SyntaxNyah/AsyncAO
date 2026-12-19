@@ -6,12 +6,81 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
 // TestClampEmoteSel pins the per-tab emote-selection survival (the "emote
 // resets to the first one on tab switch" fix): a still-valid index is preserved
 // across a reactivation reload, while an out-of-range index (a shorter list)
 // snaps back to the first emote on page 0, carrying the page with it.
+func stageEmotePressApp(t *testing.T) (*App, func(), sdl.Rect, sdl.Rect) {
+	t.Helper()
+	a, cleanup := stageSettledCourtroom(t)
+	t.Cleanup(cleanup)
+	local := wireEmptyPackManager(t, a)
+	a.installAssetOrigin(local.BaseURL())
+	a.draftRef().Iniswap = "Apollo"
+	a.draftRef().EmoteIdx = 0
+	a.activeScreen().emotes = []courtroom.Emote{{Anim: "normal", Comment: "Normal"}, {Anim: "sad", Comment: "Sad"}}
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.EmoteButtonImages = false })
+	a.refreshEmoteView()
+	grid := sdl.Rect{W: 400, H: 200}
+	gap := int32(a.d.Prefs.EmoteGridGap())
+	first := sdl.Rect{X: grid.X, Y: grid.Y, W: emoteTextCellW, H: btnH}
+	second := sdl.Rect{X: grid.X + emoteTextCellW + gap, Y: grid.Y, W: emoteTextCellW, H: btnH}
+	draw := func() {
+		a.ctx.BeginDraw()
+		a.drawEmoteRow(grid, grid)
+	}
+	a.ctx.BeginFrame(0)
+	draw()
+	return a, draw, first, second
+}
+
+func TestEmoteButtonActsOnPressNotSlowRelease(t *testing.T) {
+	a, draw, first, second := stageEmotePressApp(t)
+	a.ctx.BeginFrame(0)
+	pressAt(a.ctx, second.X+second.W/2, second.Y+second.H/2)
+	draw()
+	if got := a.draftRef().EmoteIdx; got != 1 {
+		t.Fatalf("press selected emote %d, want 1", got)
+	}
+
+	// Moving onto the first emote before a slow release must not change the press-time pick.
+	a.ctx.BeginFrame(0)
+	releaseAt(a.ctx, first.X+first.W/2, first.Y+first.H/2)
+	draw()
+	if got := a.draftRef().EmoteIdx; got != 1 {
+		t.Fatalf("slow release changed the pick to emote %d", got)
+	}
+}
+
+func TestEmoteFavStarWinsCellPress(t *testing.T) {
+	a, draw, _, second := stageEmotePressApp(t)
+	a.d.Prefs.Update(func(sn *config.Settings) { sn.EmoteFavStars = true })
+	a.refreshEmoteView()
+	star, ok := a.emoteFavStarRect(second)
+	if !ok {
+		t.Fatal("the fixture did not enable the favourite star")
+	}
+	x, y := star.X+star.W/2, star.Y+star.H/2
+	a.ctx.BeginFrame(0)
+	pressAt(a.ctx, x, y)
+	draw()
+	if got := a.draftRef().EmoteIdx; got != 0 {
+		t.Fatalf("pressing the star selected emote %d", got)
+	}
+	a.ctx.BeginFrame(0)
+	releaseAt(a.ctx, x, y)
+	draw()
+	if got := a.draftRef().EmoteIdx; got != 0 {
+		t.Fatalf("releasing the star selected emote %d", got)
+	}
+	if favs := a.d.Prefs.Load().EmoteFavsFor("Apollo"); len(favs) != 1 || favs[0] != 1 {
+		t.Fatalf("star release saved favourites %v, want [1]", favs)
+	}
+}
+
 func TestClampEmoteSel(t *testing.T) {
 	// Same-length reload: a valid selection is kept (the tab-switch case).
 	if idx, page := clampEmoteSel(5, 2, 6); idx != 5 || page != 2 {

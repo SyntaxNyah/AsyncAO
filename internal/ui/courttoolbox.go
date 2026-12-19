@@ -190,22 +190,12 @@ type compactChip struct {
 	run  func(a *App)
 }
 
-// Dwell-tooltip ids must be constant strings: TooltipAfter keys its timer on the id, and concatenating per frame
-// would allocate on this path. A test holds this table to compactToolboxChips' length.
-const (
-	toolboxTipIDCollapsed = "toolbox:collapsed"
-	toolboxTipIDGrip      = "toolbox:grip"
+// Dwell-tooltip ids are stable values: TooltipAfter keys its timer on the id, and deriving one must not allocate.
+var (
+	toolboxTipIDCollapsed = uikit.ID("toolbox:collapsed")
+	toolboxTipIDGrip      = uikit.ID("toolbox:grip")
+	toolboxChipTipID      = uikit.ID("toolbox:chip")
 )
-
-var toolboxChipTipIDs = [...]string{"toolbox:chip:0", "toolbox:chip:1", "toolbox:chip:2"}
-
-// toolboxChipTipID falls back to the grip's id past the table's end; a shared id only shares a dwell timer.
-func toolboxChipTipID(i int) string {
-	if i < 0 || i >= len(toolboxChipTipIDs) {
-		return toolboxTipIDGrip
-	}
-	return toolboxChipTipIDs[i]
-}
 
 // compactToolboxChips is the fixed chip set, right to left from the grip: Pin, Edit layout, Hide-UI.
 var compactToolboxChips = []compactChip{
@@ -237,7 +227,7 @@ func (a *App) drawCompactToolboxInPass() {
 	if !a.toolboxFence.set {
 		return
 	}
-	a.drawCompactToolbox(a.toolboxFence)
+	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxInPass/drawCompactToolbox"), a.toolboxFence)
 }
 
 // drawCompactToolboxOverEditor draws post-courtroom over an armed editor, outside its modal blocking, force-expanded.
@@ -247,12 +237,12 @@ func (a *App) drawCompactToolboxOverEditor(w, h int32) {
 	if a.toolboxFence.set {
 		return
 	}
-	a.drawCompactToolbox(a.latchCompactToolbox(w, h))
+	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxOverEditor/drawCompactToolbox"), a.latchCompactToolbox(w, h))
 }
 
 // drawCompactToolbox paints the grip and, while hovered or pinned, the chips, from an already-decided answer. Not drawn
 // when hidden via panelToolbox. While a layout editor is armed it draws post-courtroom.
-func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
+func (a *App) drawCompactToolbox(id uikit.WidgetID, lat compactToolboxLatch) {
 	if !lat.draws {
 		return
 	}
@@ -308,9 +298,9 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 	// Clicking the grip toggles the pin, except while a layout editor is armed: there it is the drag handle, and the
 	// same press already grabbed the toolbox, so a toggle would double-fire.
 	editing := a.classicEdit || a.layoutEdit
-	// Not consumed: overlay blocking already keeps widgets drawn under us from the press, and consuming would invert Z
-	// for anything drawn later. The one double-fire is closed by drawCompactToolboxOverEditor's check.
-	if !editing && c.ClickedIn(grip) {
+	// Overlay blocking keeps widgets drawn under us from the press. The one double-fire is closed by
+	// drawCompactToolboxOverEditor's check.
+	if !editing && c.Pressable(id.With("grip"), grip, uikit.PressOpts{}).Clicked {
 		a.compactTogglePin()
 	}
 	gripTip := "Toolbox — click to pin/unpin"
@@ -325,7 +315,8 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 		cw := compactChipH // square icon chip
 		x -= cw + 4
 		chip := sdl.Rect{X: x, Y: grip.Y + (compactGripH-compactChipH)/2, W: cw, H: compactChipH}
-		hover := c.Hovering(chip)
+		press := c.Pressable(id.With("chip").At(i), chip, uikit.PressOpts{})
+		hover := press.Hover
 		bg := uikit.ColPanel
 		if hover {
 			bg = uikit.ColPanelHi
@@ -342,10 +333,10 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 			iconCol = uikit.ColTextDim
 		}
 		drawToolIcon(c, ch.icon, chip, iconCol)
-		if hover && c.Clicked() {
-			ch.run(a) // not consumed — see the grip branch above for why
+		if press.Clicked {
+			ch.run(a)
 		}
-		c.TooltipAfter(toolboxChipTipID(i), chip, ch.tip)
+		c.TooltipAfter(toolboxChipTipID.At(i), chip, ch.tip)
 	}
 	c.TooltipGroup(sdl.Rect{}) // the strip's claim ends with its chips
 	// The per-piece panel draws post-courtroom (drawToolboxPieces), where pointer blocking is lifted. That also keeps
@@ -631,7 +622,7 @@ func (a *App) lastMouseLifeline(id string) bool {
 
 // drawToolboxPieces paints the per-piece panel, conditional on toolboxPinned && toolboxPieces only, not
 // panelHidden(panelToolbox), so a user who hid the toolbox can still reach it by hotkey.
-func (a *App) drawToolboxPieces(w, h int32) {
+func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	if !a.toolboxPinned || !a.toolboxPieces {
 		return
 	}
@@ -670,7 +661,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	// In the header, outside the scroll body, so it can't displace Close. The lowered text is re-derived only on a
 	// change.
 	filterRect := sdl.Rect{X: panel.X + pad, Y: panel.Y + toolboxFilterY, W: panel.W - 2*pad, H: toolboxFilterH}
-	if next, _ := c.TextField("toolboxfilter", filterRect, a.toolboxFilter, "Filter pieces…"); next != a.toolboxFilter {
+	if next, _ := c.TextField(uikit.ID("toolboxfilter"), filterRect, a.toolboxFilter, "Filter pieces…"); next != a.toolboxFilter {
 		a.toolboxFilter = next
 		a.toolboxFilterLower = strings.ToLower(strings.TrimSpace(next)) // lowered ONCE per edit, not per frame
 	}
@@ -694,7 +685,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	}
 	if needsBar {
 		track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW - pad, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-		a.toolboxPiecesScroll = c.VScrollbar("toolboxpieces", track, a.toolboxPiecesScroll, contentH, body.H)
+		a.toolboxPiecesScroll = c.VScrollbar(uikit.ID("toolboxpieces"), track, a.toolboxPiecesScroll, contentH, body.H)
 	} else {
 		a.toolboxPiecesScroll = 0
 	}
@@ -712,7 +703,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 			continue
 		}
 		hidden := a.panelHidden(p.id)
-		if next := c.Checkbox(panel.X+pad, y, "Hide "+p.short, hidden); next != hidden {
+		if next := c.Checkbox(id.With("panel").With(p.id), panel.X+pad, y, "Hide "+p.short, hidden); next != hidden {
 			a.setPanelHiddenGuarded(p.id, next)
 		}
 		y += toolboxPiecesRowPitch
@@ -731,7 +722,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 				cx := panel.X + pad + vis%toolboxPiecesCols*colW
 				cy := y + vis/toolboxPiecesCols*toolboxPiecesRowPitch
 				hidden := a.panelHidden(b.id)
-				if next := c.Checkbox(cx, cy, b.label, hidden); next != hidden {
+				if next := c.Checkbox(id.With("button").With(b.id), cx, cy, b.label, hidden); next != hidden {
 					a.setPanelHiddenGuarded(b.id, next)
 				}
 				vis++
@@ -750,7 +741,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 			cx := panel.X + pad + vis%toolboxPiecesCols*colW
 			cy := y + vis/toolboxPiecesCols*toolboxPiecesRowPitch
 			hidden := a.panelHidden(b.id)
-			if next := c.Checkbox(cx, cy, b.label, hidden); next != hidden {
+			if next := c.Checkbox(id.With("roster").With(b.id), cx, cy, b.label, hidden); next != hidden {
 				a.setPanelHiddenGuarded(b.id, next)
 			}
 			vis++
@@ -760,7 +751,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 
 	// Close is outside the scroll body and the filter, so a hotkey-opened panel is never stranded.
 	footerY := panel.Y + panel.H - btnH - 8
-	if c.Button(sdl.Rect{X: panel.X + panel.W - 84 - pad, Y: footerY, W: 84, H: btnH}, "Close") {
+	if c.Button(id.With("Close"), sdl.Rect{X: panel.X + panel.W - 84 - pad, Y: footerY, W: 84, H: btnH}, "Close") {
 		a.toolboxPieces = false
 	}
 }

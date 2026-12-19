@@ -11,6 +11,17 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
+const (
+	previewZoomButtonW = int32(22)
+	previewZoomButtonH = int32(18)
+)
+
+var (
+	previewPopupButtonID = uikit.ID("previewBox.drawSpritePreview/drawPopupButton")
+	previewZoomMinusID   = uikit.ID("previewBox.drawPreviewZoom/minus")
+	previewZoomPlusID    = uikit.ID("previewBox.drawPreviewZoom/plus")
+)
+
 // previewBox is the sprite-preview box presenter: it wraps a shared spriteView with the box's own activation
 // (hover/right-click/overlay claims), controls (chrome, pin, pop-out window, drag, resize, zoom), close-on-leave
 // travel corridor and caption.
@@ -214,12 +225,22 @@ func (p *previewBox) togglePreviewPin() {
 	p.owner.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewPinned = on })
 }
 
-// dismissPreviewOnClick is the click dismiss for surfaces off the hover corridor; it honours the pin and disarms the
-// dwell.
-func (p *previewBox) dismissPreviewOnClick() {
-	if p.owner.ctx.Clicked() && !p.previewIsPinned() {
+// dismissPreviewOnPress closes the preview on a press outside it, for surfaces off the hover corridor; it honours the
+// pin and disarms the dwell.
+func (p *previewBox) dismissPreviewOnPress() {
+	if p.pressedOutsidePreview() && !p.previewIsPinned() {
 		p.closeSpritePreview()
 	}
+}
+
+// pressedOutsidePreview reports a new press anywhere but on the box, whose presses handlePreviewInput owns.
+func (p *previewBox) pressedOutsidePreview() bool {
+	c := p.owner.ctx
+	if !c.Pressed() {
+		return false
+	}
+	x, y := c.PressPos()
+	return !uikit.PointIn(x, y, p.previewFrameRect)
 }
 
 // closeSpritePreviewOnLeave dismisses the hover preview, which opens on a cell but lives elsewhere on screen.
@@ -233,7 +254,7 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		p.previewEntered = true
 		return
 	}
-	if c.Clicked() {
+	if p.pressedOutsidePreview() {
 		p.closeSpritePreview()
 		return
 	}
@@ -395,7 +416,7 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 		c.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, uikit.ColAccent)
 	}
 	if a.d.OpenPopup != nil {
-		a.drawPopupButton(popupPreview, previewDetachRect(frame))
+		a.drawPopupButton(previewPopupButtonID, popupPreview, previewDetachRect(frame))
 	}
 	// Pin toggle, lit accent while pinned.
 	pinB := previewPinRect(frame)
@@ -415,7 +436,7 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 
 // handlePreviewInput drives the preview box's wheel zoom, chrome buttons, resize and drag. It runs before any screen
 // draws, against last frame's box rect, so it claims input ahead of the widgets the box overlaps.
-func (p *previewBox) handlePreviewInput() {
+func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	a := p.owner
 	c := a.ctx
 	mx, my := c.Mouse()
@@ -432,7 +453,7 @@ func (p *previewBox) handlePreviewInput() {
 	}
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
-	if c.ClickedIn(detachB) {
+	if c.Pressable(previewPopupButtonID.With("b"), detachB, uikit.PressOpts{}).Clicked {
 		if p.previewTemp {
 			p.pinPreview()
 		}
@@ -442,13 +463,28 @@ func (p *previewBox) handlePreviewInput() {
 		c.TakeClick()
 		return
 	}
-	if c.ClickedIn(pinB) {
+	if c.Pressable(id.With("pinB"), pinB, uikit.PressOpts{}).Clicked {
 		p.togglePreviewPin()
 		c.TakeClick()
 		return
 	}
-	if c.ClickedIn(closeB) {
+	if c.Pressable(id.With("closeB"), closeB, uikit.PressOpts{}).Clicked {
 		p.closeSpritePreview()
+		c.TakeClick()
+		return
+	}
+	minus, plus, _ := previewZoomRects(box)
+	if c.Pressable(previewZoomMinusID, minus, uikit.PressOpts{}).Clicked {
+		if p.previewZoom > 1 {
+			p.previewZoom--
+		}
+		c.TakeClick()
+		return
+	}
+	if c.Pressable(previewZoomPlusID, plus, uikit.PressOpts{}).Clicked {
+		if p.previewZoom < previewZoomMax {
+			p.previewZoom++
+		}
 		c.TakeClick()
 		return
 	}
@@ -510,14 +546,18 @@ func (p *previewBox) handlePreviewInput() {
 	}
 }
 
-// drawPreviewZoom draws the bottom caption strip (source resolution and scale) with the − / + buttons, whose clicks are
-// consumed so click-to-dismiss doesn't fire.
+func previewZoomRects(frame sdl.Rect) (minus, plus sdl.Rect, y int32) {
+	y = frame.Y + frame.H - previewZoomButtonH - 1
+	minus = sdl.Rect{X: frame.X + 2, Y: y, W: previewZoomButtonW, H: previewZoomButtonH}
+	plus = sdl.Rect{X: frame.X + frame.W - previewZoomButtonW - 2, Y: y, W: previewZoomButtonW, H: previewZoomButtonH}
+	return minus, plus, y
+}
+
+// drawPreviewZoom draws the bottom caption strip (source resolution and scale). handlePreviewInput consumes the
+// buttons' clicks before underlying widgets or click-to-dismiss can see them.
 func (p *previewBox) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 	c := p.owner.ctx
-	const bh, bw int32 = 18, 22
-	y := frame.Y + frame.H - bh - 1
-	minus := sdl.Rect{X: frame.X + 2, Y: y, W: bw, H: bh}
-	plus := sdl.Rect{X: frame.X + frame.W - bw - 2, Y: y, W: bw, H: bh}
+	minus, plus, y := previewZoomRects(frame)
 	pct := int32(100)
 	if srcH > 0 {
 		pct = shownH * 100 / srcH
@@ -527,7 +567,7 @@ func (p *previewBox) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 		caption += fmt.Sprintf(" · %dx", p.previewZoom)
 	}
 	capW := c.TextWidth(caption) + 12
-	lvl := sdl.Rect{X: frame.X + (frame.W-capW)/2, Y: y, W: capW, H: bh}
+	lvl := sdl.Rect{X: frame.X + (frame.W-capW)/2, Y: y, W: capW, H: previewZoomButtonH}
 	for _, b := range []struct {
 		r     sdl.Rect
 		label string
@@ -537,16 +577,4 @@ func (p *previewBox) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 	}
 	c.Tooltip(minus, "Zoom out (or scroll the wheel over the box)")
 	c.Tooltip(plus, "Zoom in (or scroll the wheel) — at >1× move the mouse to pan. Drag the box to move it.")
-	if c.ClickedIn(minus) {
-		if p.previewZoom > 1 {
-			p.previewZoom--
-		}
-		c.TakeClick()
-	}
-	if c.ClickedIn(plus) {
-		if p.previewZoom < previewZoomMax {
-			p.previewZoom++
-		}
-		c.TakeClick()
-	}
 }

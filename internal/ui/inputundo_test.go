@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // driveChord runs one real frame carrying key pressed with the modifiers in mod.
@@ -67,7 +68,7 @@ func TestEchoClearRecoverableViaHistory(t *testing.T) {
 
 	// With nothing focused the chord is a hotkey, not an undo.
 	driveChord(a, sdl.K_z, sdl.KMOD_CTRL)
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	driveChord(a, sdl.K_y, sdl.KMOD_CTRL)
 	if a.draftRef().IC != line {
 		t.Errorf("an unfocused Ctrl+Y reached the IC history, got %q", a.draftRef().IC)
@@ -86,7 +87,7 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	if sel := a.activeScreen().icColorSel; !sel.active || sel.lo != worldLo || sel.hi != worldHi {
 		t.Fatalf("capture = %+v, want {lo:6 hi:11 active:true}", sel)
 	}
-	a.ctx.Focus("") // the dropdown's open-click unfocuses the field; the frozen snapshot still drives the wrap
+	a.ctx.Focus(uikit.NoWidget) // the dropdown's open-click unfocuses the field; the frozen snapshot still drives the wrap
 	a.applyICColorPick(1)
 	if a.draftRef().IC != "hello `world`" {
 		t.Fatalf("splice = %q, want \"hello `world`\" (selection wrapped)", a.draftRef().IC)
@@ -132,7 +133,7 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	driveFrame(a)
 	selectIC(a, 0, staleHi)
 	a.captureICColorSel()
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	a.captureICColorSel()
 	if a.activeScreen().icColorSel.active {
 		t.Fatalf("stale snapshot must clear when unfocused without the colour dropdown open, got %+v", a.activeScreen().icColorSel)
@@ -148,7 +149,7 @@ func TestAO2ColorSpliceAndUndo(t *testing.T) {
 	selectIC(a, 0, staleHi)
 	a.captureICColorSel()
 	openDropdownList(a.ctx, icColorDDID, sdl.Rect{W: 100, H: 30}, []string{"white", "green"})
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	a.captureICColorSel()
 	if !a.activeScreen().icColorSel.active {
 		t.Fatal("the frozen snapshot must survive while the colour dropdown is open")

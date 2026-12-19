@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // nudgeWidgetKey is the themed key the tests move. It is a real courtroom_design.ini
@@ -661,7 +662,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 	// A blurred search field is NOT the same question: clicking the palette's own
 	// chrome drops the focus while its row selection stays live, so paletteOpen has to
 	// be checked as well as focusID, not instead of it.
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	keyDown(a.ctx, sdl.K_DOWN, 0)
 	if a.editorNudgeKeys(classicNudgeW, classicNudgeH) || a.ctx.Key() != sdl.K_DOWN {
 		t.Error("with the palette open but its field blurred, ↓ still belongs to the palette")
@@ -690,7 +691,7 @@ func TestPaletteKeepsItsArrowsWhileAnEditorIsArmed(t *testing.T) {
 func TestFocusedFieldKeepsItsCaretKeys(t *testing.T) {
 	a := stageClassicNudge(t)
 	before := classicNudgeRect(a)
-	a.ctx.Focus("icmsg")
+	a.ctx.Focus(uikit.ID("icmsg"))
 
 	keyDown(a.ctx, sdl.K_LEFT, 0)
 	if a.editorNudgeKeys(classicNudgeW, classicNudgeH) {
@@ -721,10 +722,10 @@ func TestArmingAnEditorDropsTheFocusedField(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := stageClassicNudge(t)
 			a.classicEdit, a.layoutEdit = false, false
-			a.ctx.Focus("icmsg")
+			a.ctx.Focus(uikit.ID("icmsg"))
 			tc.arm(a)
-			if a.ctx.Focused() != "" {
-				t.Fatalf("focusID = %q after arming, want the field dropped", a.ctx.Focused())
+			if a.ctx.Focused() != uikit.NoWidget {
+				t.Fatalf("focusID = %d after arming, want the field dropped", a.ctx.Focused())
 			}
 		})
 	}
@@ -733,7 +734,7 @@ func TestArmingAnEditorDropsTheFocusedField(t *testing.T) {
 	// the way a user's click does, and the very first arrow must still nudge.
 	a := stageClassicNudge(t)
 	a.classicEdit = false
-	a.ctx.Focus("icmsg")
+	a.ctx.Focus(uikit.ID("icmsg"))
 	a.startClassicEdit()
 	a.classicTgt = classicTarget(slotOOC) // the arm clears the selection; the user's click re-sets it
 	before := classicNudgeRect(a)

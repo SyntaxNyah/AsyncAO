@@ -24,11 +24,12 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	a.formX = 20
 	a.formW = 520
 	const sectionY = int32(30)
+	draw := func() { ctx.BeginDraw(); a.drawTabLabelSettings(sectionY) }
 	// The toggle row sits under the section header and its description line.
 	rowY := sectionY + settCardGap + settCardTopPad + settSectionMid + settSectionBot + tabLabelDescH
 	rects := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))
 
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	if a.tabLabelPreview() != "Server · Phoenix · Lobby" {
 		t.Error("preview with every segment on did not draw the full tab label")
 	}
@@ -36,7 +37,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	clickSegment := func(i int) {
 		t.Helper()
 		clickAt(ctx, rects[i].X+rects[i].W/2, rects[i].Y+rects[i].H/2)
-		a.drawTabLabelSettings(sectionY)
+		draw()
 		ctx.TakeClick()
 	}
 
@@ -102,18 +103,19 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	a.formX = 20
 	a.formW = 520
 	const sectionY = int32(30)
+	draw := func() { ctx.BeginDraw(); a.drawTabLabelSettings(sectionY) }
 	rowY := sectionY + settCardGap + settCardTopPad + settSectionMid + settSectionBot + tabLabelDescH
 	rects := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))
 
 	// Press on Server name, drag past the right edge, release: the order moves Server name to the end.
 	pressAt(ctx, rects[0].X+rects[0].W/2, rects[0].Y+rects[0].H/2)
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	if !settings.tabLabelDragActive {
 		t.Fatal("pressing a segment button did not arm the reorder drag")
 	}
 	ctx.BeginFrame(frameHarnessDt)
 	pointAt(ctx, a.formX+a.formW-1, rowY)
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	if got := a.d.Prefs.Load().TabLabelOrder; got != "character,area,server" {
 		t.Fatalf("order after drag = %q, want character,area,server", got)
 	}
@@ -122,7 +124,7 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	}
 	ctx.BeginFrame(frameHarnessDt)
 	releaseAt(ctx, a.formX+a.formW-1, rowY)
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	if got := a.d.Prefs.Load().TabLabelOrder; got != "character,area,server" {
 		t.Errorf("order after release = %q, want the drag result kept", got)
 	}
@@ -137,13 +139,13 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	ctx.BeginFrame(frameHarnessDt)
 	pointAt(ctx, -1000, -1000)
 	ctx.Focus(tabLabelDelimiterFieldID)
-	a.drawTabLabelSettings(sectionY) // focus frame: the field seeds its caret and selection state
+	draw() // focus frame: the field seeds its caret and selection state
 	ctx.BeginFrame(frameHarnessDt)
 	keyDown(ctx, sdl.K_a, sdl.KMOD_CTRL) // select the old delimiter
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	ctx.BeginFrame(frameHarnessDt)
 	typeText(ctx, " | ")
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	if got := a.d.Prefs.Load().TabLabelDelimiter; got != " | " {
 		t.Fatalf("delimiter after typing = %q, want %q", got, " | ")
 	}
@@ -154,13 +156,13 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	// A press-and-release on a segment without dragging still toggles it.
 	clickedRect := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))[0] // Character
 	ctx.BeginFrame(frameHarnessDt)
-	ctx.Focus("")
+	ctx.Focus(uikit.NoWidget)
 	cx, cy := clickedRect.X+clickedRect.W/2, clickedRect.Y+clickedRect.H/2
 	pressAt(ctx, cx, cy)
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	ctx.BeginFrame(frameHarnessDt)
 	releaseAt(ctx, cx, cy)
-	a.drawTabLabelSettings(sectionY)
+	draw()
 	if a.d.Prefs.Load().TabLabelCharacter {
 		t.Error("a press-and-release without dragging did not toggle the segment")
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // notSoon is past every wait these tests expect.
@@ -230,7 +231,7 @@ func TestTheCaretDrawsAtItsBlink(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	drawn(a)
 	const shown = 300 * time.Millisecond
-	a.ctx.Focus("field")
+	a.ctx.Focus(uikit.ID("field"))
 	a.ctx.BeginFrame(shown)
 	a.drawnCaretOn = true
 	flip, _ := a.ctx.NextCaretFlip()

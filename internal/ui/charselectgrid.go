@@ -294,7 +294,7 @@ func intersectRect(a, b sdl.Rect) sdl.Rect {
 // charGridScroll runs the grid's scroll: wheel, scrollbar, and snapping to whole rows.
 // AO2 pages, so buttons always sit on frames; a pixel-scrolled grid would drift off them.
 // maxRow rounds up so the last row can always come fully into view.
-func (a *App) charGridScroll(id string, g charGridPlan, scroll, matches int32) int32 {
+func (a *App) charGridScroll(id uikit.WidgetID, g charGridPlan, scroll, matches int32) int32 {
 	c := a.ctx
 	contentH := g.contentHeight(matches)
 	// Only the grid's own viewport takes the wheel: the char_list name column shares its Y range, WheelIn is

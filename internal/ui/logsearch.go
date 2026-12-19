@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Log find (Ctrl+F): the search bar already filters the IC log (icLogFiltered); this file focuses it from the
@@ -46,7 +47,7 @@ func searchMatches(text, query string) []matchSpan {
 // focusLogSearch puts the caret into the log find field; the focus stays armed if the panel is off screen.
 func (a *App) focusLogSearch() {
 	if a.ctx != nil {
-		a.ctx.Focus("logsearch")
+		a.ctx.Focus(uikit.ID("logsearch"))
 	}
 }
 

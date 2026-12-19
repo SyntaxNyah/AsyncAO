@@ -10,7 +10,7 @@ const tabChainSpanCap = 16
 // orderTabChain rewrites seq in place so its ranked fields form one block in rank order, starting where the first was;
 // unranked fields between them slide just after the block. Draw order breaks ties. Idempotent, because BeginFrame may
 // cycle several times against the same field order.
-func orderTabChain(seq []string, rank func(id string) int) {
+func orderTabChain(seq []WidgetID, rank func(id WidgetID) int) {
 	if rank == nil {
 		return
 	}
@@ -31,7 +31,7 @@ func orderTabChain(seq []string, rank func(id string) int) {
 	if span > tabChainSpanCap {
 		return // past the named cap: leave draw order exactly as it was
 	}
-	var win [tabChainSpanCap]string
+	var win [tabChainSpanCap]WidgetID
 	var ranks [tabChainSpanCap]int
 	w := 0
 	for i := first; i <= last; i++ { // insertion sort, stable: draw order within a rank

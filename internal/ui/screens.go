@@ -146,7 +146,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	if a.activeScreen().vpZoom > 1 || a.d.Viewport == nil || !a.d.Viewport.CoversStage(a.renderScene(), vp) {
 		c.Fill(vp, sdl.Color{R: 0, G: 0, B: 0, A: 255})
 	}
-	a.renderViewportZoomed(vp)
+	a.renderViewportZoomed(uikit.ID("App.drawCourtroom/renderViewportZoomed"), vp)
 	a.drawStageRecordButton(vp)
 	a.handleVpDivider(vp, w) // drag the right edge to resize (claims the press BEFORE zoom/sprite-drag)
 	// Camera input first; sprite drag only at 1×, because zoomed hit rects would be wrong.
@@ -175,7 +175,7 @@ func (a *App) drawCourtroom(w, h int32) {
 		rcol := a.slotRect(slotRightCol, rcolDef, w, h)
 		// OOC gets its own box unless the Legacy theme or the "OOC in the log tab" toggle routes it to a log tab.
 		if a.d.Prefs.Load().LegacyDevTheme || a.d.Prefs.Load().OOCInLogTab {
-			a.drawLogPanel(rcol, vpDef)
+			a.drawLogPanel(uikit.ID("App.drawCourtroom/drawLogPanel"), rcol, vpDef)
 		} else {
 			a.drawCleanRightColumn(rcol, vpDef, w, h)
 		}
@@ -217,7 +217,7 @@ func (a *App) drawCleanRightColumn(rcol sdl.Rect, vp sdl.Rect, w, h int32) {
 	if oocMoved || oocHidden {
 		logH = rcol.H
 	}
-	a.drawLogPanel(sdl.Rect{X: rcol.X, Y: rcol.Y, W: rcol.W, H: logH}, vp)
+	a.drawLogPanel(uikit.ID("App.drawCleanRightColumn/drawLogPanel"), sdl.Rect{X: rcol.X, Y: rcol.Y, W: rcol.W, H: logH}, vp)
 	if oocHidden {
 		return // the log fills the column; there's no OOC box to draw
 	}
@@ -448,7 +448,7 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 	c.Label(m.X+pad, m.Y+50, question, uikit.ColText)
 	// "Don't ask again" ticks the Instant-disconnect pref, which requestDisconnect reads.
 	inst := a.d.Prefs.Load().InstantDisconnect
-	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
+	if next := c.Checkbox(uikit.ID("App.drawDisconnectConfirm/Don't ask again (disconnect instantly from now on)"), m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -461,13 +461,13 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 		})
 
 	}
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, disconnect") {
+	if c.Button(uikit.ID("App.drawDisconnectConfirm/Yes, disconnect"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, disconnect") {
 		a.activeScreen().confirmDisconnect = false
 		a.deliberateClose = true // user confirmed leaving — suppress auto-reconnect on this teardown (#1)
 		a.Disconnect()
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawDisconnectConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.activeScreen().confirmDisconnect = false
 	}
 }
@@ -500,7 +500,7 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, uikit.ColText)
 	// "Don't ask again" ticks the same Instant-disconnect pref as the disconnect modal.
 	inst := a.d.Prefs.Load().InstantDisconnect
-	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {
+	if next := c.Checkbox(uikit.ID("App.drawCloseTabConfirm/Don't ask again (close/disconnect instantly from now on)"), m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -513,11 +513,11 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 		})
 
 	}
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, close tab") {
+	if c.Button(uikit.ID("App.drawCloseTabConfirm/Yes, close tab"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 170, H: btnH}, "Yes, close tab") {
 		a.confirmPendingCloseTab() // revalidates the pointer's current index, then closeParkedTab
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawCloseTabConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.pendingCloseTab = nil
 	}
 }
@@ -542,11 +542,11 @@ func (a *App) drawTabRename(w, h int32) {
 		return
 	}
 	c.LabelClipped(m.X+pad, m.Y+70, mw-2*pad, "Shown before the character and area; leave blank for the server name.", uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Rename") {
+	if c.Button(uikit.ID("App.drawTabRename/Rename"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Rename") {
 		a.confirmTabRename()
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawTabRename/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.closeTabRename()
 	}
 }
@@ -576,15 +576,15 @@ func (a *App) drawQuitConfirm(w, h int32) {
 	c.Heading(m.X+pad, m.Y+pad, "Quit AsyncAO?", uikit.ColText)
 	c.Label(m.X+pad, m.Y+50, "Close the AsyncAO window?", uikit.ColText)
 	skip := a.d.Prefs.Load().QuitConfirmSkip
-	if next := c.Checkbox(m.X+pad, m.Y+82, "Don't ask again", skip); next != skip {
+	if next := c.Checkbox(uikit.ID("App.drawQuitConfirm/Don't ask again"), m.X+pad, m.Y+82, "Don't ask again", skip); next != skip {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.QuitConfirmSkip = next })
 	}
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Quit") {
+	if c.Button(uikit.ID("App.drawQuitConfirm/Quit"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Quit") {
 		a.showQuitConfirm = false
 		a.doQuit()
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawQuitConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.showQuitConfirm = false
 	}
 }
@@ -624,7 +624,7 @@ func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c.Heading(m.X+pad, m.Y+pad, "Hide this sprite?", uikit.ColText)
 	c.Label(m.X+pad, m.Y+50, "Hide \""+a.activeScreen().hidePrompt+"\" from the viewport for this session?", uikit.ColText)
 	c.Label(m.X+pad, m.Y+74, "Reshow all with the \"Reshow hidden sprites\" key, or turn this off in Settings → General.", uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 150, H: btnH}, "Hide it") {
+	if c.Button(uikit.ID("App.drawHideSpriteConfirm/Hide it"), sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 150, H: btnH}, "Hide it") {
 		if a.activeScreen().hiddenSprites == nil {
 			a.activeScreen().hiddenSprites = make(map[string]struct{}, 4)
 		}
@@ -632,7 +632,7 @@ func (a *App) drawHideSpriteConfirm(w, h int32) {
 		a.activeScreen().hidePrompt = ""
 		return
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawHideSpriteConfirm/Cancel"), sdl.Rect{X: m.X + mw - pad - 110, Y: m.Y + mh - btnH - pad, W: 110, H: btnH}, "Cancel") {
 		a.activeScreen().hidePrompt = ""
 	}
 }

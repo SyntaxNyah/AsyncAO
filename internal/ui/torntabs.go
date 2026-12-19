@@ -127,13 +127,13 @@ func (a *App) dockedLogTabs(oocAsTab bool) ([6]dockTab, int32) {
 func (a *App) drawTabContent(id int, inner sdl.Rect) {
 	switch id {
 	case logTabMusic:
-		a.drawMusicList(inner, false, false, false)
+		a.drawMusicList(uikit.ID("App.drawTabContent/drawMusicList"), inner, false, false, false)
 	case logTabAreas:
-		a.drawAreaList(inner, false)
+		a.drawAreaList(uikit.ID("App.drawTabContent/drawAreaList"), inner, false)
 	case logTabPlayers:
-		a.drawPlayerList(inner)
+		a.drawPlayerList(uikit.ID("App.drawTabContent/drawPlayerList"), inner)
 	case logTabNotes:
-		a.drawNotesTab(inner)
+		a.drawNotesTab(uikit.ID("App.drawTabContent/drawNotesTab"), inner)
 	}
 }
 
@@ -191,11 +191,11 @@ func (a *App) tearOffTab(id int, w, h int32) {
 }
 
 // drawTornTabsWhileEditing draws the torn-off tabs inside the courtroom pass, where the classic editor gives them
-// handles; in normal play they are ordinary floating windows. A click still brings one to the front.
+// handles; in normal play they are ordinary floating windows. A press still brings one to the front.
 func (a *App) drawTornTabsWhileEditing(w, h int32) {
 	c := a.ctx
 	a.updateFloatOrder()
-	if c.Clicked() {
+	if c.Pressed() && c.HasCapture(uikit.NoWidget) {
 		for _, id := range slices.Backward(a.floatZ) {
 			if id.layer == floatTornTab && c.MouseIn(a.floatRect(id, w, h)) {
 				a.raiseFloat(id)
@@ -225,7 +225,7 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 	c.Label(hdr.X+7, hdr.Y+3, t.title, uikit.ColText)
 	// Redock is a right-click on the header; in edit mode the tray chip or right-click-reset does it.
 	if !a.classicEdit {
-		c.TooltipAfter("redock:"+t.key, hdr, "Right-click to redock this panel")
+		c.TooltipAfter(uikit.ID("redock:").With(t.key), hdr, "Right-click to redock this panel")
 		if c.RightClicked() && c.Hovering(hdr) {
 			a.clearClassicSlot(t.key)
 			return // redocked — skip its body; other panels still draw
@@ -247,6 +247,8 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 // start a slot-move. It sits at the top so it doesn't cover bottom-anchored bars. Edit-only.
 func (a *App) drawClassicTabTray(w, h int32) bool {
 	c := a.ctx
+	modal := c.SuspendModal()
+	defer c.RestoreModal(modal)
 	trayY := int32(classicBannerH + 8)
 	// A dark backing strip so the tray reads as chrome; the whole strip suppresses slot-move (overTray).
 	trayStrip := sdl.Rect{X: 0, Y: trayY - 4, W: w, H: 40}
@@ -259,17 +261,18 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		_, torn := a.classicOv[t.key]
 		cw := c.TextWidth(t.title) + 18
 		chip := sdl.Rect{X: tx, Y: trayY + 14, W: cw, H: 22}
+		press := c.Pressable(uikit.ID("App.drawClassicTabTray/chip").With(t.key), chip, uikit.PressOpts{})
 		bg := uikit.ColPanel
 		switch {
 		case torn:
 			bg = uikit.ColAccent // already out → highlighted
-		case c.MouseIn(chip):
+		case press.Hover:
 			bg = uikit.ColPanelHi
 		}
 		c.Fill(chip, bg)
 		c.Border(chip, uikit.ColAccent)
 		c.LabelClipped(chip.X+6, chip.Y+3, chip.W-12, t.title, uikit.ColText)
-		if c.Clicked() && c.MouseIn(chip) {
+		if press.Clicked {
 			if torn {
 				a.clearClassicSlot(t.key) // redock
 			} else {
@@ -288,17 +291,18 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		}
 		ow := c.TextWidth(label) + 18
 		ooChip := sdl.Rect{X: tx, Y: trayY + 14, W: ow, H: 22}
+		ooPress := c.Pressable(uikit.ID("App.drawClassicTabTray/ooc"), ooChip, uikit.PressOpts{})
 		bg := uikit.ColPanel
 		if inTab {
 			bg = uikit.ColAccent
-		} else if c.MouseIn(ooChip) {
+		} else if ooPress.Hover {
 			bg = uikit.ColPanelHi
 		}
 		c.Fill(ooChip, bg)
 		c.Border(ooChip, uikit.ColTierYellow)
 		c.LabelClipped(ooChip.X+6, ooChip.Y+3, ooChip.W-12, label, uikit.ColText)
 		c.Tooltip(ooChip, "OOC chat: its own box (new) or back as a tab in the log panel (the old way)")
-		if c.Clicked() && c.MouseIn(ooChip) {
+		if ooPress.Clicked {
 			a.d.Prefs.Update(func(
 				sn *config.
 					Settings) {
@@ -319,17 +323,18 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	gcLabel := "Group Chat"
 	gw := c.TextWidth(gcLabel) + 18
 	gcChip := sdl.Rect{X: tx, Y: trayY + 14, W: gw, H: 22}
+	gcPress := c.Pressable(uikit.ID("App.drawClassicTabTray/groupChat"), gcChip, uikit.PressOpts{})
 	bg := uikit.ColPanel
 	if gcPlaced {
 		bg = uikit.ColAccent // has a home → highlighted
-	} else if c.MouseIn(gcChip) {
+	} else if gcPress.Hover {
 		bg = uikit.ColPanelHi
 	}
 	c.Fill(gcChip, bg)
 	c.Border(gcChip, uikit.ColAccent)
 	c.LabelClipped(gcChip.X+6, gcChip.Y+3, gcChip.W-12, gcLabel, uikit.ColText)
 	c.Tooltip(gcChip, "Give the Group Chat / DMs panel a fixed home here (then drag it). Open it with Extras → Group Chat.")
-	if c.Clicked() && c.MouseIn(gcChip) {
+	if gcPress.Clicked {
 		if gcPlaced {
 			a.clearClassicSlot(slotMessages)
 		} else {

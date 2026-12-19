@@ -81,7 +81,7 @@ func sampleSliderIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) sdl.C
 	pointAt(c, -1000, -1000) // nowhere near the track: forces the idle branch
 	const maxVal = int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
-		c.Slider("thumb-contrast-test", sliderIdleTrackRect, maxVal/2, maxVal)
+		c.Slider(uikit.ID("thumb-contrast-test"), sliderIdleTrackRect, maxVal/2, maxVal)
 	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
@@ -111,7 +111,7 @@ func sampleVScrollbarIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) s
 	// its bottom edge.
 	const content, visible, scroll = int32(300), int32(100), int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
-		c.VScrollbar("scrollbar-contrast-test", track, scroll, content, visible)
+		c.VScrollbar(uikit.ID("scrollbar-contrast-test"), track, scroll, content, visible)
 	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)
@@ -209,7 +209,7 @@ func TestSliderHoverStillFlipsToAccent(t *testing.T) {
 	pointAt(c, sliderIdleTrackRect.X+sliderIdleTrackRect.W/2, sliderIdleTrackRect.Y+sliderIdleTrackRect.H/2)
 	const maxVal = int32(100)
 	frame, err := ct.Capture(c.Ren, func(sdl.Rect) {
-		c.Slider("thumb-hover-test", sliderIdleTrackRect, maxVal/2, maxVal)
+		c.Slider(uikit.ID("thumb-hover-test"), sliderIdleTrackRect, maxVal/2, maxVal)
 	})
 	if err != nil {
 		t.Skipf("offscreen capture unavailable headlessly: %v", err)

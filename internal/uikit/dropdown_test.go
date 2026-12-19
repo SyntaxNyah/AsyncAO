@@ -8,7 +8,7 @@ import (
 
 // stampOpenDropdown fakes what dropdownEx stamps for an OPEN list, so the
 // right-click hit test can be exercised without an SDL renderer.
-func stampOpenDropdown(c *Ctx, id string, list sdl.Rect, rowH int32, rows int, scroll int32) {
+func stampOpenDropdown(c *Ctx, id WidgetID, list sdl.Rect, rowH int32, rows int, scroll int32) {
 	c.ddOpen = id
 	c.ddHitID, c.ddHitList, c.ddHitRowH, c.ddHitRows, c.ddHitScroll = id, list, rowH, rows, scroll
 }
@@ -19,13 +19,14 @@ func stampOpenDropdown(c *Ctx, id string, list sdl.Rect, rowH int32, rows int, s
 func TestDropdownRowRightClicked(t *testing.T) {
 	list := sdl.Rect{X: 100, Y: 200, W: 120, H: 120}
 	c := &Ctx{mouseX: 150, mouseY: 260} // 60px into the list → row 2 at rowH 30
-	stampOpenDropdown(c, "effectsdd", list, 30, 4, 0)
+	effectsID := ID("effectsdd")
+	stampOpenDropdown(c, effectsID, list, 30, 4, 0)
 
-	if _, ok := c.DropdownRowRightClicked("effectsdd"); ok {
+	if _, ok := c.DropdownRowRightClicked(effectsID); ok {
 		t.Fatal("no right-click this frame: nothing may fire")
 	}
 	rightClick(c)
-	row, ok := c.DropdownRowRightClicked("effectsdd")
+	row, ok := c.DropdownRowRightClicked(effectsID)
 	if !ok || row != 2 {
 		t.Fatalf("row = %d ok = %v, want row 2", row, ok)
 	}
@@ -35,32 +36,32 @@ func TestDropdownRowRightClicked(t *testing.T) {
 
 	// A different id must never answer for this list.
 	rightClick(c)
-	if _, ok := c.DropdownRowRightClicked("sfxdd"); ok {
+	if _, ok := c.DropdownRowRightClicked(ID("sfxdd")); ok {
 		t.Error("a stale stamp answered for another dropdown id")
 	}
 	// Outside the list rect: not our click.
 	pointAt(c, pointerX(c), 900)
-	if _, ok := c.DropdownRowRightClicked("effectsdd"); ok {
+	if _, ok := c.DropdownRowRightClicked(effectsID); ok {
 		t.Error("a right-click outside the open list must not select a row")
 	}
 	// A CLOSED list never answers.
 	pointAt(c, pointerX(c), 260)
-	c.ddOpen = ""
-	if _, ok := c.DropdownRowRightClicked("effectsdd"); ok {
+	c.ddOpen = NoWidget
+	if _, ok := c.DropdownRowRightClicked(effectsID); ok {
 		t.Error("a closed dropdown has no rows to right-click")
 	}
 	// Scrolled lists offset the row index by the scroll, exactly like the
 	// left-click hit test inside dropdownEx.
-	stampOpenDropdown(c, "effectsdd", list, 30, 10, 60)
+	stampOpenDropdown(c, effectsID, list, 30, 10, 60)
 	rightClick(c)
-	if row, ok = c.DropdownRowRightClicked("effectsdd"); !ok || row != 4 {
+	if row, ok = c.DropdownRowRightClicked(effectsID); !ok || row != 4 {
 		t.Errorf("scrolled row = %d ok = %v, want 4", row, ok)
 	}
 	// An out-of-range index (a click in the list's dead tail) is refused, and the
 	// click is NOT consumed — nothing happened, so nothing is swallowed.
-	stampOpenDropdown(c, "effectsdd", list, 30, 1, 0)
+	stampOpenDropdown(c, effectsID, list, 30, 1, 0)
 	rightClick(c)
-	if _, ok = c.DropdownRowRightClicked("effectsdd"); ok {
+	if _, ok = c.DropdownRowRightClicked(effectsID); ok {
 		t.Error("a click past the last row must not select one")
 	}
 	if !c.RightClicked() {

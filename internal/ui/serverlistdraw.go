@@ -58,7 +58,7 @@ func (a *App) drawLobby(w, h int32) {
 	a.dragServers(view, view.Y-list.scroll)
 	a.layOutServers(head.W, isNarrow)
 	a.showMarkedServer(view.H)
-	list.scroll = a.toolScroll("servers", sdl.Rect{Y: view.Y, W: w - 2, H: view.H}, list.scroll, list.height)
+	list.scroll = a.toolScroll(uikit.ID("servers"), sdl.Rect{Y: view.Y, W: w - 2, H: view.H}, list.scroll, list.height)
 
 	a.drawServerBar(bar, pad, isNarrow)
 	if strip.H > 0 {
@@ -113,7 +113,7 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 	if a.lobbyFetching {
 		look = a.joiningLook()
 	}
-	if a.serverButton(reload, "", look, false) && !a.lobbyFetching {
+	if a.serverButton(uikit.ID("App.drawServerBar/serverButton/"), reload, "", look, false) && !a.lobbyFetching {
 		list.press(serverReload, nil)
 	}
 	a.drawServerIcon(uikit.IconRefresh, reload, serverIcon+2, look.ink)
@@ -142,7 +142,7 @@ func (a *App) drawServerSearch(r sdl.Rect) {
 	field := sdl.Rect{X: r.X + serverGap + serverSmallIcon + 2, Y: r.Y + 1, W: r.W - 2*serverGap - serverSmallIcon, H: r.H - 2}
 	if list.search != "" {
 		field.W -= serverBarButtonH
-		a.serverClose(r.X+r.W-serverBarButtonH, midY, serverClearSearch)
+		a.serverClose(uikit.ID("App.drawServerSearch/serverClose"), r.X+r.W-serverBarButtonH, midY, serverClearSearch)
 	}
 	search, _ := c.TextFieldBare(serverSearchID, field, list.search, "Search servers")
 	a.setSearch(search)
@@ -178,7 +178,7 @@ func (a *App) drawLastServer(x, right, midY int32, hasLead bool) {
 	}
 	nameW = min(nameW, right-x-serverGap-buttonW)
 	c.LabelClippedFont(face, x, textY, nameW, list.lastName, wcText, true)
-	if a.serverButton(sdl.Rect{X: x + nameW + serverGap, Y: midY - serverBarButtonH/2, W: buttonW, H: serverBarButtonH}, label, look, false) {
+	if a.serverButton(uikit.ID("App.drawLastServer/serverButton"), sdl.Rect{X: x + nameW + serverGap, Y: midY - serverBarButtonH/2, W: buttonW, H: serverBarButtonH}, label, look, false) {
 		list.press(serverJoinLast, nil)
 	}
 }
@@ -187,7 +187,8 @@ func (a *App) isJoining(url string) bool { return a.dial != nil && a.dial.url ==
 
 // serverStripState is what the red strip under the bar is written from.
 type serverStripState struct {
-	err, badField, name string
+	err, name string
+	badField  uikit.WidgetID
 }
 
 type serverStripText struct {
@@ -206,7 +207,7 @@ func (a *App) updateServerStrip() bool {
 	}
 	text := ""
 	switch {
-	case next.badField != "":
+	case next.badField != uikit.NoWidget:
 		text = "That is not an address. Write it like 127.0.0.1:50001 or wss://example.com:443."
 	case next.err != "":
 		text = a.connErrLabel()
@@ -216,7 +217,7 @@ func (a *App) updateServerStrip() bool {
 		name, _ := cutText(a.ctx, next.name, serverLastNameW, false)
 		again = "Join " + name + " again"
 	}
-	*strip = serverStripText{serverStripState: next, isOn: text != "", text: text, again: again, canJoin: next.badField == "" && a.lastConnURL != ""}
+	*strip = serverStripText{serverStripState: next, isOn: text != "", text: text, again: again, canJoin: next.badField == uikit.NoWidget && a.lastConnURL != ""}
 	return strip.isOn
 }
 
@@ -227,12 +228,12 @@ func (a *App) drawServerStrip(r sdl.Rect, pad int32) {
 	c.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, wcDanger, serverMixStripEnd))
 	right := r.W - pad
 	right -= serverBarButtonH
-	a.serverClose(right, midY, serverCloseStrip)
+	a.serverClose(uikit.ID("App.drawServerStrip/serverClose"), right, midY, serverCloseStrip)
 	right -= serverGap
 	button := func(label string, do serverAction) {
 		w := a.serverButtonW(label)
 		right -= w
-		if a.serverButton(sdl.Rect{X: right, Y: midY - serverBarButtonH/2, W: w, H: serverBarButtonH}, label, a.outlineLook(true), false) {
+		if a.serverButton(uikit.ID("App.drawServerStrip/serverButton"), sdl.Rect{X: right, Y: midY - serverBarButtonH/2, W: w, H: serverBarButtonH}, label, a.outlineLook(true), false) {
 			list.press(do, nil)
 		}
 		right -= serverGap
@@ -254,7 +255,7 @@ func (a *App) drawServerFooter(r sdl.Rect, pad int32, isNarrow bool) {
 	right := r.W - pad - serverFanatW
 	look := a.outlineLook(false)
 	look.fill, look.hoverFill, look.ink = lcBar, lcBar, lcDim
-	if a.serverButton(sdl.Rect{X: right, Y: midY - serverBarButtonH/2, W: serverFanatW, H: serverBarButtonH}, "Phone Fanat", look, false) {
+	if a.serverButton(uikit.ID("App.drawServerFooter/serverButton/Phone Fanat"), sdl.Rect{X: right, Y: midY - serverBarButtonH/2, W: serverFanatW, H: serverBarButtonH}, "Phone Fanat", look, false) {
 		list.press(serverFanat, nil)
 	}
 	gap := serverFactsGap
@@ -266,7 +267,7 @@ func (a *App) drawServerFooter(r sdl.Rect, pad int32, isNarrow bool) {
 		do    serverAction
 	}{{"What's new", serverNews}, {"Glossary", serverGlossary}, {"Privacy", serverPrivacy}} {
 		right -= gap + c.TextWidth(link.label)
-		a.serverLink(right, midY, link.label, link.do)
+		a.serverLink(uikit.ID("App.drawServerFooter/serverLink"), right, midY, link.label, link.do)
 	}
 	right -= gap
 	text, ink := a.serverHint(isNarrow)

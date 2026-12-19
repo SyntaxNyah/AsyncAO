@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/SyntaxNyah/AsyncAO/internal/uikit"
+
 // The IC input's focus policy. (a) Typing with nothing focused lands in the IC input, including the first keystroke.
 // (b) Clicking a control of the message being composed bounces focus back to the input. AO2 has no equivalent of (a).
 // (b) follows AO2's focus_ic_input calls. Wired, in every bar that draws the control: courtroom.cpp:502 ui_pre,
@@ -24,7 +26,7 @@ package ui
 // yet.
 func (a *App) claimTypingForIC() {
 	c := a.ctx
-	if c.Focused() != "" || c.Typed() == "" || a.screen != ScreenCourtroom {
+	if c.Focused() != uikit.NoWidget || c.Typed() == "" || a.screen != ScreenCourtroom {
 		return
 	}
 	if c.Ctrl() || c.Alt() || c.Modal() {

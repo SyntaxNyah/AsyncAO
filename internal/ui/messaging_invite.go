@@ -98,10 +98,10 @@ func (a *App) drawGroupInviteToast(w, h int32) {
 	c.Border(r, uikit.ColAccent)
 	c.LabelClipped(r.X+10, r.Y+8, bw-20, inv.ownerName+" invited you to a group chat:", uikit.ColTextDim)
 	c.LabelClipped(r.X+10, r.Y+28, bw-170, "\""+inv.name+"\"", uikit.ColText)
-	if c.Button(sdl.Rect{X: r.X + bw - 156, Y: r.Y + bh - 28, W: 72, H: 22}, "Accept") {
+	if c.Button(uikit.ID("App.drawGroupInviteToast/Accept"), sdl.Rect{X: r.X + bw - 156, Y: r.Y + bh - 28, W: 72, H: 22}, "Accept") {
 		a.acceptInvite(inv)
 	}
-	if c.Button(sdl.Rect{X: r.X + bw - 78, Y: r.Y + bh - 28, W: 70, H: 22}, "Decline") {
+	if c.Button(uikit.ID("App.drawGroupInviteToast/Decline"), sdl.Rect{X: r.X + bw - 78, Y: r.Y + bh - 28, W: 70, H: 22}, "Decline") {
 		a.declineInvite(inv)
 	}
 }

@@ -36,7 +36,7 @@ func TestInsertICInlineAtCaret(t *testing.T) {
 func TestInsertICInlineAppendsWhenUnfocused(t *testing.T) {
 	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.draftRef().IC = "hi"
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	a.insertICInline(`\f`)
 	if a.draftRef().IC != "hi\\f" {
 		t.Fatalf("icInput = %q, want %q", a.draftRef().IC, "hi\\f")

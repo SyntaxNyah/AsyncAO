@@ -66,14 +66,13 @@ func (a *App) handleThemeErrChipInput(w int32) {
 		return
 	}
 	c := a.ctx
-	if !c.Hovering(r) {
+	press := c.Pressable(uikit.ID("App.handleThemeErrChipInput/chip"), r, uikit.PressOpts{})
+	if press.Hover {
+		c.Tooltip(r, a.themeSidecarTip)
+	}
+	if !press.Clicked {
 		return
 	}
-	c.Tooltip(r, a.themeSidecarTip)
-	if !c.Clicked() {
-		return
-	}
-	c.TakeClick()
 	a.activeScreen().showDebugPanel = true
 	a.activeScreen().debugSection = debugLogTab()
 	// Acknowledged: the log holds the detail, and the next apply that still refuses re-arms the chip (pollThemeApply).

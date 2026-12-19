@@ -41,7 +41,7 @@ func (a *App) pollNotebook() {
 }
 
 // drawNotesTab renders the wrapped notebook list, per-row delete, the free-form input and a copy-all button.
-func (a *App) drawNotesTab(r sdl.Rect) {
+func (a *App) drawNotesTab(id uikit.WidgetID, r sdl.Rect) {
 	// The whole panel follows the user's font pick, or nothing does.
 	defer a.ctx.PopPanelFont(a.ctx.PushPanelFont(a.elemChromeFont(uikit.ElemNotes, a.logPct)))
 	c := a.ctx
@@ -69,7 +69,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	if maxScroll := contentH - list.H; maxScroll > 0 && a.activeScreen().noteScroll >= maxScroll-lineH {
 		a.activeScreen().noteScroll = maxScroll
 	}
-	a.activeScreen().noteScroll = c.VScrollbar("notescroll", track, a.activeScreen().noteScroll, contentH, list.H)
+	a.activeScreen().noteScroll = c.VScrollbar(uikit.ID("notescroll"), track, a.activeScreen().noteScroll, contentH, list.H)
 
 	if len(lines) == 0 {
 		c.Label(list.X+4, list.Y+4, "No pins yet — right-click an IC log line,", uikit.ColTextDim)
@@ -89,7 +89,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 				// ✕ on the hovered row only — zero chrome at rest.
 				x := sdl.Rect{X: row.X + row.W - 16, Y: y + 1, W: 14, H: lineH - 2}
 				c.Label(x.X+3, y+2, "✕", uikit.ColDanger)
-				if c.ClickedIn(x) {
+				if c.Pressable(id.With("x").At(i), x, uikit.PressOpts{}).Clicked {
 					removeIdx = i
 				}
 			}
@@ -105,12 +105,12 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	iy := r.Y + r.H - inputH
 	const copyW = 52
 	var add bool
-	a.activeScreen().noteInput, add = c.TextField("noteadd", sdl.Rect{X: r.X, Y: iy, W: r.W - copyW - 6, H: inputH}, a.activeScreen().noteInput, "Add a note... (Enter)")
+	a.activeScreen().noteInput, add = c.TextField(uikit.ID("noteadd"), sdl.Rect{X: r.X, Y: iy, W: r.W - copyW - 6, H: inputH}, a.activeScreen().noteInput, "Add a note... (Enter)")
 	if add && strings.TrimSpace(a.activeScreen().noteInput) != "" {
 		a.activeState().notebook.Add(a.activeScreen().noteInput)
 		a.activeScreen().noteInput = ""
 	}
-	if c.Button(sdl.Rect{X: r.X + r.W - copyW, Y: iy, W: copyW, H: inputH}, "Copy") {
+	if c.Button(id.With("Copy"), sdl.Rect{X: r.X + r.W - copyW, Y: iy, W: copyW, H: inputH}, "Copy") {
 		_ = sdl.SetClipboardText(strings.Join(lines, "\r\n"))
 	}
 }

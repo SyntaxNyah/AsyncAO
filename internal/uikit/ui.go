@@ -281,8 +281,13 @@ type Ctx struct {
 	renderPctOverride int32
 
 	mouseX, mouseY int32
-	downX, downY   int32     // left-press origin (logical px); ClickedIn gates on it
-	clicked        bool      // left released this frame
+	downX, downY   int32 // left-press origin (logical px)
+	clicked        bool  // left released this frame
+	// pressFresh: a press no finished draw pass has seen and nothing has clicked on yet; capture: the widget holding the
+	// pointer.
+	pressFresh     bool
+	drewSinceFrame bool
+	capture        WidgetID
 	dblClick       bool      // a double-click landed this frame (doubleClickWindow)
 	tripleClick    bool      // a third click in the same spot/window (cycles 1→2→3→1)
 	clickStreak    int       // consecutive same-spot clicks (double/triple detection)
@@ -318,9 +323,7 @@ type Ctx struct {
 	wordLeft   bool
 	wordRight  bool
 	// Text-field selection: the anchor (rune index) in the focused field, -1 = none; the caret is the moving end.
-	// prevMouseDown feeds the press edge that starts a drag-selection.
-	selAnchor     int
-	prevMouseDown bool
+	selAnchor int
 	// Per-field undo/redo histories: bounded map + LRU order. fieldHistScope identifies the tab whose histories are
 	// being tracked, so each tab keeps its own undo/redo across switches and drafts cannot undo into another tab.
 	fieldHists     map[fieldHistKey]*fieldHistory
@@ -328,9 +331,8 @@ type Ctx struct {
 	fieldHistScope string
 	// wheelTaken marks the wheel consumed by a hovered widget, so page-level scrolls don't double-act.
 	wheelTaken bool
-	mouseDown  bool   // left button currently held (event-tracked)
-	middleHeld bool   // middle (wheel) button held — fast log zoom modifier (event-tracked)
-	dragID     string // widget owning the active drag ("" = none)
+	mouseDown  bool // left button currently held (event-tracked)
+	middleHeld bool // middle (wheel) button held — fast log zoom modifier (event-tracked)
 	// onRow, when non-nil, receives every Checkbox's label and y for the settings search; nil in normal play.
 	onRow func(label string, y int32)
 	// emojiLoad starts the one-shot colour-emoji read; the App owns it, but a widget can be the first to show an emoji.
@@ -378,10 +380,10 @@ type Ctx struct {
 	tipWrapW    int32
 	tipWrapLn   []string
 
-	focusID    string
+	focusID    WidgetID
 	caretOn    bool
-	caret      int    // caret position (RUNE index) in the focused field's value
-	caretField string // which field c.caret belongs to ("" = none); focus change resets it
+	caret      int      // caret position (RUNE index) in the focused field's value
+	caretField WidgetID // which field c.caret belongs to ("" = none); focus change resets it
 	caretAcc   time.Duration
 	// Hold-to-clear: holding holdKey for holdThreshold wipes the focused field. holdAcc uses SDL live state, so a
 	// missed KEYUP can't strand it.
@@ -395,43 +397,44 @@ type Ctx struct {
 	wordDeleteOn bool
 	// The focused field's sticky horizontal scroll: it moves only when the caret would leave the view (scrollKeep), so
 	// text doesn't slide under the cursor during a drag-selection. Resets with focus.
-	fieldScrollID string
+	fieldScrollID WidgetID
 	fieldScroll   int32
 	// Right-gutter reservation for the next text field with this id (ReserveFieldTail), so its text clips before a
 	// widget painted inside its box. A single value, as a map would allocate on the draw path; cleared each BeginFrame.
-	tailReserveID string
+	tailReserveID WidgetID
 	tailReserveW  int32
 
 	// Multiline TextArea state: taCaret/taSelAnchor are rune indices, taScroll is in pixels, taCaretField owns the
 	// caret. Focus is shared with TextField, but the caret lives here so the single-line math stays independent.
 	taCaret      int
 	taSelAnchor  int
-	taCaretField string
+	taCaretField WidgetID
 	taScroll     int32
 	// taScrollField is the text area taScroll belongs to.
-	taScrollField string
+	taScrollField WidgetID
 
 	// Tab focus cycling: TextField records draw order here, and the next BeginFrame moves focus along it.
 	// At Tab time orderTabChain re-seats the fields tabRank ranks into one block in rank order.
-	fieldSeq []string
-	tabRank  func(id string) int
+	fieldSeq []WidgetID
+	tabRank  func(id WidgetID) int
 	// drawnFieldSeq is fieldSeq from the last finished frame, swapped in BeginDraw. fieldSeq is empty for the
 	// pre-screen half of App.Frame, so claimTypingForIC needs this. Swapped, not copied, so it costs no allocation.
-	drawnFieldSeq []string
+	drawnFieldSeq []WidgetID
 	tabShift      bool // shift held at the Tab press → cycle backwards
 	// focusNext is a queued FocusField request, applied at the next BeginFrame so it survives this frame's click-away
 	// unfocus.
-	focusNext string
+	focusNext WidgetID
 
 	// One dropdown may be open; it owns the pointer, and its list paints in FinishFrame above later widgets. modalOn
 	// persists across frames, so widgets drawn before the dropdown are blocked too, and releases at the BeginFrame
 	// after the close.
-	ddOpen     string
+	ddPressRow int // the open list's row the press went down on, ddNoRow for none
+	ddOpen     WidgetID
 	ddScroll   int32
 	ddOpenList sdl.Rect // the OPEN dropdown's list rect (flip-adjusted), stashed each draw — read by the app's floating-panel pointer blocking so a list over a floating panel stays clickable
 	// Row geometry of the open list, stamped by dropdownEx for DropdownRowRightClicked. ddHitID names the owner, so a
 	// stale stamp from a list closed this frame can't answer for another id.
-	ddHitID      string
+	ddHitID      WidgetID
 	ddHitList    sdl.Rect
 	ddHitRowH    int32
 	ddHitScroll  int32
@@ -457,12 +460,12 @@ type Ctx struct {
 	blockedPointer PointerState
 
 	// hover preview tracking
-	hoverID    string
+	hoverID    WidgetID
 	hoverSince time.Time
 	hoverRect  sdl.Rect // the currently-hovered preview trigger's rect (for the close-on-leave travel corridor)
 	// Delayed-tooltip dwell (TooltipAfter), separate from hoverID so sprite-preview and tooltip dwells never clobber
 	// each other.
-	tipHoverID    string
+	tipHoverID    WidgetID
 	tipHoverSince time.Time
 	// tipHoverDelay is the active delayed tooltip's dwell; NextHoverDue schedules the event-loop wake from it. Zero =
 	// tooltipDwell.
@@ -1515,9 +1518,9 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	}
 	// fieldSeq is not cleared here: BeginFrame also runs on frames the loop skips, which would leave Tab cycling an
 	// empty list. It rolls over in BeginDraw.
-	if c.focusNext != "" {
+	if c.focusNext != NoWidget {
 		c.focusID = c.focusNext
-		c.focusNext = ""
+		c.focusNext = NoWidget
 		c.caretOn = true
 		c.caretAcc = 0
 	}
@@ -1533,8 +1536,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	c.overlayN, c.overlayDrops = 0, 0
 	c.overlayOwner, c.overlayOwnerMark = false, 0
 
-	// prevMouseDown is last frame's state, for the press edge that starts a drag-selection.
-	c.prevMouseDown = c.mouseDown
+	c.settlePress()
 	c.clicked = false
 	c.dblClick = false
 	c.tripleClick = false
@@ -1545,7 +1547,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	c.backspace = false
 	c.wordBack = false
 	c.wordFwdDel, c.wordLeft, c.wordRight = false, false, false
-	c.tailReserveID, c.tailReserveW = "", 0
+	c.tailReserveID, c.tailReserveW = NoWidget, 0
 	c.enter = false
 	c.tabPressed = false
 	c.escPressed = false
@@ -1569,9 +1571,6 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	c.ctrlHeld = mods&sdl.KMOD_CTRL != 0
 	c.shiftHeld = mods&sdl.KMOD_SHIFT != 0
 	c.altHeld = mods&sdl.KMOD_ALT != 0
-	if !c.mouseDown {
-		c.dragID = "" // drags end with the button release
-	}
 
 	c.caretAcc += dt
 	if c.caretAcc >= caretBlink {
@@ -1594,11 +1593,12 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 func (c *Ctx) BeginDraw() {
 	c.drawnFieldSeq, c.fieldSeq = c.fieldSeq, c.drawnFieldSeq[:0]
 	c.cursor = sdl.CursorArrow
+	c.drewSinceFrame = true
 }
 
 // NextCaretFlip reports the time until the focused caret toggles (ok=false with no focus), so the loop can wake then.
 func (c *Ctx) NextCaretFlip() (time.Duration, bool) {
-	if c.focusID == "" {
+	if c.focusID == NoWidget {
 		return 0, false
 	}
 	d := caretBlink - c.caretAcc
@@ -1610,7 +1610,7 @@ func (c *Ctx) NextCaretFlip() (time.Duration, bool) {
 
 // CaretVisible reports the blink state; the loop's skip check compares it with the state last drawn.
 func (c *Ctx) CaretVisible() (on, focused bool) {
-	return c.caretOn, c.focusID != ""
+	return c.caretOn, c.focusID != NoWidget
 }
 
 // NextHoverDue reports the nearest pending hover deadline, as a resting pointer generates no events.
@@ -1622,14 +1622,14 @@ func (c *Ctx) NextHoverDue() (time.Duration, bool) {
 			due, ok = d, true
 		}
 	}
-	if c.tipHoverID != "" {
+	if c.tipHoverID != NoWidget {
 		dwell := c.tipHoverDelay // a custom TooltipAfterDelay dwell; 0 = the fixed default
 		if dwell <= 0 {
 			dwell = tooltipDwell
 		}
 		consider(dwell - time.Since(c.tipHoverSince))
 	}
-	if c.hoverPreviewOn && c.hoverID != "" {
+	if c.hoverPreviewOn && c.hoverID != NoWidget {
 		consider(c.hoverPreviewDelay - time.Since(c.hoverSince))
 	}
 	return due, ok
@@ -1647,15 +1647,20 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 			switch e.Button {
 			case sdl.BUTTON_LEFT:
 				c.mouseDown = true
-				c.downX, c.downY = c.mouseX, c.mouseY // press origin (set above) for ClickedIn gating
+				c.downX, c.downY = c.mouseX, c.mouseY
+				c.notePress()
 			case sdl.BUTTON_MIDDLE:
 				c.middleHeld = true // held = fast log-zoom modifier
 			}
 		case sdl.MOUSEBUTTONUP:
 			switch e.Button {
 			case sdl.BUTTON_LEFT:
-				c.clicked = true
+				// A release without a press is not a click. A press and release in one frame still count.
+				c.clicked = c.mouseDown || c.pressFresh
 				c.mouseDown = false
+				if !c.clicked {
+					break
+				}
 				now := time.Now()
 				dx, dy := c.mouseX-c.lastClickX, c.mouseY-c.lastClickY
 				if dx < 0 {
@@ -1697,7 +1702,7 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 			switch e.Keysym.Sym {
 			case sdl.K_v:
 				// Only into a focused field; otherwise fall through, so a hotkey bound to "v" still works.
-				if c.focusID != "" {
+				if c.focusID != NoWidget {
 					if text, err := sdl.GetClipboardText(); err == nil && text != "" {
 						c.pasted += flattenClipboard(text)
 						c.pastedRaw += text
@@ -1709,7 +1714,7 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 				c.copyReq = true
 			case sdl.K_x:
 				// Only in a focused field; otherwise fall through, so a hotkey bound to "x" still works.
-				if c.focusID != "" {
+				if c.focusID != NoWidget {
 					c.cutReq = true
 				} else {
 					c.hotkey = e.Keysym.Sym
@@ -1721,14 +1726,14 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 			case sdl.K_BACKSPACE:
 				// Focused only, so an unfocused Ctrl+Backspace reaches the hotkeys. The WordDelete pref is checked in
 				// textField, so with it off this is a consumed no-op that never leaks to a hotkey mid-typing.
-				if c.focusID != "" {
+				if c.focusID != NoWidget {
 					c.wordBack = true
 				} else {
 					c.hotkey = e.Keysym.Sym
 				}
 			case sdl.K_DELETE:
 				// Ctrl+Delete: the same focused-only capture and consumed no-op as Ctrl+Backspace.
-				if c.focusID != "" {
+				if c.focusID != NoWidget {
 					c.wordFwdDel = true
 				} else {
 					c.hotkey = e.Keysym.Sym
@@ -1736,7 +1741,7 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 			case sdl.K_LEFT, sdl.K_RIGHT:
 				// Word caret jump; Shift makes it a selection through textField's extend path. Navigation, so not under
 				// WordDelete.
-				if c.focusID != "" {
+				if c.focusID != NoWidget {
 					if e.Keysym.Sym == sdl.K_LEFT {
 						c.wordLeft = true
 					} else {
@@ -1885,42 +1890,20 @@ func (c *Ctx) toLogical(v int32) int32 {
 	return v * DefaultScalePct / c.uiPct
 }
 
-// Hovering reports whether the mouse is inside r.
-func (c *Ctx) Hovering(r sdl.Rect) bool {
-	// While a modal is up every other widget reads as not hovered, even one directly under an open list, so a click
-	// can't fall through. The modal owner uses raw PointIn().
-	if c.modalOn {
-		return false
-	}
-	// A clipped widget only exists inside its clip; without this a half-culled list row hit-tests below its panel.
-	if c.clipOn && !(c.mouseX >= c.clipRect.X && c.mouseX < c.clipRect.X+c.clipRect.W &&
-		c.mouseY >= c.clipRect.Y && c.mouseY < c.clipRect.Y+c.clipRect.H) {
-		return false
-	}
-	// A later-drawn overlay owns its pixels, and so the input there. This is the only place the registry is consulted,
-	// so raw PointIn() sites still see through unless they call c.UnderOverlay. After modalOn and clipOn, which
-	// outrank it. The occluder hit-tests from inside PushOverlayOwner.
-	if c.UnderOverlay(c.mouseX, c.mouseY) {
-		return false
-	}
-	return c.mouseX >= r.X && c.mouseX < r.X+r.W && c.mouseY >= r.Y && c.mouseY < r.Y+r.H
-}
-
-// ClickedIn reports a left-click pressed and released inside r. `c.clicked && hovering(r)` fires on the release alone,
-// so a drag ending over a navigational row would send an area transfer.
-func (c *Ctx) ClickedIn(r sdl.Rect) bool {
-	return c.clicked && c.Hovering(r) &&
-		c.downX >= r.X && c.downX < r.X+r.W && c.downY >= r.Y && c.downY < r.Y+r.H
-}
+// Hovering reports whether the mouse is inside r and nothing blocks it there.
+func (c *Ctx) Hovering(r sdl.Rect) bool { return c.hitAt(c.mouseX, c.mouseY, r) }
 
 // PointerState is the mouse as one part of the frame sees it.
 type PointerState struct {
-	x, y, wheelY         int32
-	clicked, right, down bool
+	x, y, wheelY                int32
+	clicked, right, down, fresh bool
 }
 
 func (c *Ctx) Pointer() PointerState {
-	return PointerState{x: c.mouseX, y: c.mouseY, wheelY: c.wheelY, clicked: c.clicked, right: c.rightClicked, down: c.mouseDown}
+	return PointerState{
+		x: c.mouseX, y: c.mouseY, wheelY: c.wheelY,
+		clicked: c.clicked, right: c.rightClicked, down: c.mouseDown, fresh: c.pressFresh,
+	}
 }
 
 // applyCursor shows the cursor shape this frame asked for. A shape the system lacks keeps the one on screen.
@@ -1952,7 +1935,7 @@ func (c *Ctx) HidePointer() PointerState {
 
 func (c *Ctx) RestorePointer(p PointerState) {
 	c.mouseX, c.mouseY, c.wheelY = p.x, p.y, p.wheelY
-	c.clicked, c.rightClicked, c.mouseDown = p.clicked, p.right, p.down
+	c.clicked, c.rightClicked, c.mouseDown, c.pressFresh = p.clicked, p.right, p.down, p.fresh
 }
 
 // BlockPointer hides the mouse from everything until UnblockPointer, for a dialog that outlasts one draw pass.
@@ -2609,16 +2592,18 @@ func (c *Ctx) LabelClippedFont(font *ttf.Font, x, y, maxW int32, text string, co
 
 // SuspendedInput is a frame's input set aside by SuspendInput while a view-only pass draws.
 type SuspendedInput struct {
-	mouseX, mouseY, downX, downY, wheelY      int32
-	clicked, dblClick, tripleClick            bool
-	rightClicked                              bool
-	mouseDown, middleHeld                     bool
-	backspace, enter, tabPressed, escPressed  bool
-	keyPressed, hotkey                        sdl.Keycode
-	typed, pasted, pastedRaw, dropped, dragID string
-	copyReq, cutReq, selectAll, wheelTaken    bool
-	undoReq, redoReq                          bool
-	wordBack                                  bool
+	mouseX, mouseY, downX, downY, wheelY     int32
+	clicked, dblClick, tripleClick           bool
+	rightClicked                             bool
+	mouseDown, middleHeld                    bool
+	backspace, enter, tabPressed, escPressed bool
+	keyPressed, hotkey                       sdl.Keycode
+	typed, pasted, pastedRaw, dropped        string
+	pressFresh                               bool
+	capture                                  WidgetID
+	copyReq, cutReq, selectAll, wheelTaken   bool
+	undoReq, redoReq                         bool
+	wordBack                                 bool
 	// tipText and fieldCount are the tooltip and the Tab order's length before the pass.
 	tipText    string
 	fieldCount int
@@ -2636,7 +2621,8 @@ func (c *Ctx) SuspendInput() SuspendedInput {
 		mouseDown: c.mouseDown, middleHeld: c.middleHeld,
 		backspace: c.backspace, enter: c.enter, tabPressed: c.tabPressed, escPressed: c.escPressed,
 		keyPressed: c.keyPressed, hotkey: c.hotkey,
-		typed: c.typed, pasted: c.pasted, pastedRaw: c.pastedRaw, dropped: c.dropped, dragID: c.dragID,
+		typed: c.typed, pasted: c.pasted, pastedRaw: c.pastedRaw, dropped: c.dropped,
+		pressFresh: c.pressFresh, capture: c.capture,
 		copyReq: c.copyReq, cutReq: c.cutReq, selectAll: c.selectAll, wheelTaken: c.wheelTaken,
 		undoReq: c.undoReq, redoReq: c.redoReq,
 		wordBack: c.wordBack,
@@ -2648,7 +2634,8 @@ func (c *Ctx) SuspendInput() SuspendedInput {
 	c.mouseDown, c.middleHeld = false, false
 	c.backspace, c.enter, c.tabPressed, c.escPressed = false, false, false, false
 	c.keyPressed, c.hotkey = 0, 0
-	c.typed, c.pasted, c.pastedRaw, c.dropped, c.dragID = "", "", "", "", ""
+	c.typed, c.pasted, c.pastedRaw, c.dropped = "", "", "", ""
+	c.pressFresh, c.capture = false, pressOnNothing
 	c.copyReq, c.cutReq, c.selectAll, c.wheelTaken = false, false, false, false
 	c.undoReq, c.redoReq = false, false
 	c.wordBack = false
@@ -2662,7 +2649,8 @@ func (c *Ctx) ResumeInput(in SuspendedInput) {
 	c.mouseDown, c.middleHeld = in.mouseDown, in.middleHeld
 	c.backspace, c.enter, c.tabPressed, c.escPressed = in.backspace, in.enter, in.tabPressed, in.escPressed
 	c.keyPressed, c.hotkey = in.keyPressed, in.hotkey
-	c.typed, c.pasted, c.pastedRaw, c.dropped, c.dragID = in.typed, in.pasted, in.pastedRaw, in.dropped, in.dragID
+	c.typed, c.pasted, c.pastedRaw, c.dropped = in.typed, in.pasted, in.pastedRaw, in.dropped
+	c.pressFresh, c.capture = in.pressFresh, in.capture
 	c.copyReq, c.cutReq, c.selectAll, c.wheelTaken = in.copyReq, in.cutReq, in.selectAll, in.wheelTaken
 	c.undoReq, c.redoReq = in.undoReq, in.redoReq
 	c.wordBack = in.wordBack

@@ -76,7 +76,7 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	x := panel.X + debugPanelIn
 
 	c.Heading(x, panel.Y+12, "Debug", uikit.ColText)
-	if c.Button(sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
+	if c.Button(uikit.ID("App.drawDebugPanel/Close"), sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showDebugPanel = false
 		return
 	}
@@ -87,7 +87,7 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	for i, name := range debugSections {
 		bw := c.TextWidth(name) + 22
 		r := sdl.Rect{X: bx, Y: sy, W: bw, H: btnH}
-		if c.Button(r, name) {
+		if c.Button(uikit.ID("App.drawDebugPanel").With(name).At(i), r, name) {
 			a.activeScreen().debugSection = i
 		}
 		if a.activeScreen().debugSection == i {
@@ -180,7 +180,7 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 	}
 	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
-	a.activeScreen().debugPktScroll = c.VScrollbar("debugpkts", track, a.activeScreen().debugPktScroll, contentH, listR.H)
+	a.activeScreen().debugPktScroll = c.VScrollbar(uikit.ID("debugpkts"), track, a.activeScreen().debugPktScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
 	rowW := listR.W - uikit.ScrollBarW - 12
@@ -474,7 +474,7 @@ func (a *App) frameStats() (avg, worst, fps float32) {
 func (a *App) drawDebugLogSection(r sdl.Rect) {
 	c := a.ctx
 	btnR := sdl.Rect{X: r.X + r.W - 100, Y: r.Y, W: 90, H: btnH}
-	if c.Button(btnR, "Export Log") {
+	if c.Button(uikit.ID("App.drawDebugLogSection/Export Log"), btnR, "Export Log") {
 		a.exportDebugLog()
 	}
 	logR := sdl.Rect{X: r.X, Y: r.Y + btnH + 4, W: r.W, H: r.H - btnH - 4}
@@ -488,7 +488,7 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 	}
 	contentH := int32(len(a.debugLog)) * debugRowH
 	track := sdl.Rect{X: logR.X + logR.W - uikit.ScrollBarW, Y: logR.Y, W: uikit.ScrollBarW, H: logR.H}
-	a.activeScreen().debugLogScroll = c.VScrollbar("debuglog", track, a.activeScreen().debugLogScroll, contentH, logR.H)
+	a.activeScreen().debugLogScroll = c.VScrollbar(uikit.ID("debuglog"), track, a.activeScreen().debugLogScroll, contentH, logR.H)
 	clipPrev := c.PushClip(logR)
 	defer c.PopClip(clipPrev)
 	rowW := logR.W - uikit.ScrollBarW - 12
@@ -580,7 +580,7 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 	}
 	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH
 	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
-	a.activeScreen().debugFontScroll = c.VScrollbar("debugfonts", track, a.activeScreen().debugFontScroll, contentH, listR.H)
+	a.activeScreen().debugFontScroll = c.VScrollbar(uikit.ID("debugfonts"), track, a.activeScreen().debugFontScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
 	rowW := listR.W - uikit.ScrollBarW - 12

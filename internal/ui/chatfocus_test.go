@@ -28,7 +28,7 @@ func drawnICApp(t testing.TB) *App {
 	if !a.ctx.FieldDrewLastFrame(icFieldID) {
 		t.Fatal("the fixture's courtroom painted no IC input")
 	}
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	return a
 }
 
@@ -47,13 +47,13 @@ func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 	if !a.ctx.FieldDrewLastFrame(icFieldID) {
 		t.Fatal("the fixture's courtroom painted no IC input, so nothing below is measuring the claim")
 	}
-	a.ctx.Focus("") // nothing focused, which is the whole precondition
+	a.ctx.Focus(uikit.NoWidget) // nothing focused, which is the whole precondition
 	before := a.draftRef().IC
 
 	driveTypedText(a, "h")
 
 	if a.ctx.Focused() != icFieldID {
-		t.Fatalf("focus = %q after typing with nothing focused, want %q — the claim refused a real "+
+		t.Fatalf("focus = %d after typing with nothing focused, want %d — the claim refused a real "+
 			"frame's keystroke (it reads the list BeginDraw just emptied)", a.ctx.Focused(), icFieldID)
 	}
 	if want := before + "h"; a.draftRef().IC != want {
@@ -73,7 +73,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		name   string
 		mangle func(*App)
 	}{
-		{"another field is focused", func(a *App) { a.ctx.Focus("areasearch") }},
+		{"another field is focused", func(a *App) { a.ctx.Focus(uikit.ID("areasearch")) }},
 		{"no text this frame", func(a *App) { a.ctx.TakeTyped() }},
 		{"not in the courtroom", func(a *App) { a.screen = ScreenSettings }},
 		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
@@ -91,7 +91,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 			before := a.ctx.Focused()
 			a.claimTypingForIC()
 			if a.ctx.Focused() != before {
-				t.Errorf("%s: focus moved to %q — that keystroke was not the chat box's", tc.name, a.ctx.Focused())
+				t.Errorf("%s: focus moved to %d — that keystroke was not the chat box's", tc.name, a.ctx.Focused())
 			}
 		})
 	}
@@ -106,7 +106,7 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	a := focusTestApp(t)
 	a.bounceFocusToIC()
 	if next := pendingFocus(a.ctx); next != icFieldID {
-		t.Errorf("focus queued onto %q, want %q", next, icFieldID)
+		t.Errorf("focus queued onto %d, want %d", next, icFieldID)
 	}
 	if a.ctx.Focused() == icFieldID {
 		t.Error("the bounce must QUEUE focus, not assign it — an assignment loses to the same frame's click-away")
@@ -116,14 +116,14 @@ func TestBounceFocusToICQueuesRatherThanAssigns(t *testing.T) {
 	b := focusTestApp(t)
 	b.screen = ScreenSettings
 	b.bounceFocusToIC()
-	if next := pendingFocus(b.ctx); next != "" {
+	if next := pendingFocus(b.ctx); next != uikit.NoWidget {
 		t.Error("the bounce must be a no-op outside the courtroom")
 	}
 	// …and while a bind capture owns the next key.
 	d := focusTestApp(t)
 	d.shownameBindFor = "Judge"
 	d.bounceFocusToIC()
-	if next := pendingFocus(d.ctx); next != "" {
+	if next := pendingFocus(d.ctx); next != uikit.NoWidget {
 		t.Error("the bounce must be a no-op while a key-bind capture is armed")
 	}
 }
@@ -139,7 +139,7 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 		t.Error("the toggle's new value must pass straight through")
 	}
 	if next := pendingFocus(a.ctx); next != icFieldID {
-		t.Fatalf("a flipped toggle queued focus onto %q, want %q", next, icFieldID)
+		t.Fatalf("a flipped toggle queued focus onto %d, want %d", next, icFieldID)
 	}
 	// Unchanged: no bounce. This is also what keeps Flip's two views (the IC bar and
 	// the Pair panel) from bouncing each other — the second draw carries the value
@@ -148,8 +148,8 @@ func TestBounceOnToggleFiresOnTheCHANGEOnly(t *testing.T) {
 	if got := b.bounceOnToggle(true, true); !got {
 		t.Error("an unchanged toggle must still pass its value through")
 	}
-	if next := pendingFocus(b.ctx); next != "" {
-		t.Errorf("an unchanged toggle queued focus onto %q — every frame would steal the keyboard", next)
+	if next := pendingFocus(b.ctx); next != uikit.NoWidget {
+		t.Errorf("an unchanged toggle queued focus onto %d — every frame would steal the keyboard", next)
 	}
 }
 
@@ -163,7 +163,7 @@ func TestSFXPickBouncesFocusAndAuditions(t *testing.T) {
 		t.Errorf("the pick did not land (idx %d)", a.draftRef().SFXChoice)
 	}
 	if next := pendingFocus(a.ctx); next != icFieldID {
-		t.Errorf("an SFX pick queued focus onto %q, want %q (courtroom.cpp:5501)", next, icFieldID)
+		t.Errorf("an SFX pick queued focus onto %d, want %d (courtroom.cpp:5501)", next, icFieldID)
 	}
 }
 
@@ -184,7 +184,7 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 		t.Fatalf("the pick did not land (icColor %d) — nothing below is measuring the bounce", a.draftRef().ICColor)
 	}
 	if next := pendingFocus(a.ctx); next != icFieldID {
-		t.Errorf("a colour pick queued focus onto %q, want %q (courtroom.cpp:6402)", next, icFieldID)
+		t.Errorf("a colour pick queued focus onto %d, want %d (courtroom.cpp:6402)", next, icFieldID)
 	}
 
 	// Wrap branch: a selection frozen through captureICColorSel (the real path —
@@ -205,13 +205,13 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 		t.Fatalf("selection = [%d,%d) ok=%v, want \"world\" [%d,%d)", lo, hi, ok, worldLo, worldHi)
 	}
 	b.captureICColorSel()
-	b.ctx.Focus("") // the dropdown's open-click unfocuses the field
+	b.ctx.Focus(uikit.NoWidget) // the dropdown's open-click unfocuses the field
 	b.applyICColorPick(1)
 	if b.draftRef().IC != "hello `world`" {
 		t.Fatalf("the wrap did not land (%q) — nothing below is measuring the bounce", b.draftRef().IC)
 	}
 	if next := pendingFocus(b.ctx); next != icFieldID {
-		t.Errorf("a selection-wrapping pick queued focus onto %q, want %q — focus_ic_input is the last "+
+		t.Errorf("a selection-wrapping pick queued focus onto %d, want %d — focus_ic_input is the last "+
 			"statement of on_text_color_changed, not the tail of its else branch", next, icFieldID)
 	}
 
@@ -222,8 +222,8 @@ func TestICColorPickBouncesFocusExceptTheColourWheel(t *testing.T) {
 	if !d.activeScreen().showICColorWheel {
 		t.Fatal("Custom… did not open the colour wheel — this case is no longer the one being excepted")
 	}
-	if next := pendingFocus(d.ctx); next != "" {
-		t.Errorf("Custom… queued focus onto %q — the wheel's own hex field and the IC box's "+
+	if next := pendingFocus(d.ctx); next != uikit.NoWidget {
+		t.Errorf("Custom… queued focus onto %d — the wheel's own hex field and the IC box's "+
 			"Enter-to-send would be fighting over the keyboard", next)
 	}
 	if !icColorPickOpensWheel(icColorCustomIdx) || icColorPickOpensWheel(icColorRainbowIdx) {

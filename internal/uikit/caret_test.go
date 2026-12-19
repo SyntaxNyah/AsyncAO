@@ -13,7 +13,7 @@ func TestNextHoverDue(t *testing.T) {
 	if _, ok := c.NextHoverDue(); ok {
 		t.Error("no pending dwells: ok must be false")
 	}
-	c.tipHoverID = "btn"
+	c.tipHoverID = ID("btn")
 	c.tipHoverSince = time.Now().Add(-tooltipDwell / 2)
 	if due, ok := c.NextHoverDue(); !ok || due <= 0 || due > tooltipDwell/2+50*time.Millisecond {
 		t.Errorf("pending tooltip: due = %v ok=%v, want ≈ %v", due, ok, tooltipDwell/2)
@@ -22,8 +22,8 @@ func TestNextHoverDue(t *testing.T) {
 	if _, ok := c.NextHoverDue(); ok {
 		t.Error("a shown tooltip needs no further wakes")
 	}
-	c.tipHoverID = ""
-	c.hoverID = "emote:x"
+	c.tipHoverID = NoWidget
+	c.hoverID = ID("emote:x")
 	c.hoverSince = time.Now()
 	c.hoverPreviewDelay = 3 * time.Second
 	if _, ok := c.NextHoverDue(); ok {
@@ -44,7 +44,7 @@ func TestCaretFlipQuery(t *testing.T) {
 	if _, focused := c.CaretVisible(); focused {
 		t.Error("no focused field: focused must be false")
 	}
-	c.Focus("f")
+	c.Focus(ID("f"))
 	c.caretAcc = caretBlink - 100*time.Millisecond
 	if due, ok := c.NextCaretFlip(); !ok || due != 100*time.Millisecond {
 		t.Errorf("caret flip due = %v ok=%v, want 100ms", due, ok)

@@ -14,6 +14,7 @@ func widgetFrame(c *Ctx, x, y int32, down bool) {
 	c.mouseX, c.mouseY = x, y
 	if down && !was {
 		c.downX, c.downY = x, y
+		c.notePress()
 	}
 	c.mouseDown, c.clicked = down, was && !down
 }
@@ -29,13 +30,14 @@ func TestButtonsNeedThePressToStartOnThem(t *testing.T) {
 	c := newFontCtx(t)
 	const inside = int32(105)
 	for name, draw := range map[string]func() bool{
-		"button":             func() bool { return c.Button(widgetRect, "Send") },
-		"checkbox":           func() bool { return c.Checkbox(widgetRect.X, widgetRect.Y, "Flip", false) },
-		"checkbox in a rect": func() bool { return c.CheckboxIn(widgetRect, "Flip", false) },
+		"button":             func() bool { return c.Button(ID("button"), widgetRect, "Send") },
+		"checkbox":           func() bool { return c.Checkbox(ID("checkbox"), widgetRect.X, widgetRect.Y, "Flip", false) },
+		"checkbox in a rect": func() bool { return c.CheckboxIn(ID("checkbox-in"), widgetRect, "Flip", false) },
 		"dropdown": func() bool {
-			c.Dropdown("dd", widgetRect, []string{"a", "b"}, 0)
-			open := c.ddOpen != ""
-			c.ddOpen = ""
+			id := ID("dd")
+			c.Dropdown(id, widgetRect, []string{"a", "b"}, 0)
+			open := c.ddOpen != NoWidget
+			c.ddOpen = NoWidget
 			return open
 		},
 	} {
@@ -64,7 +66,10 @@ func TestButtonsNeedThePressToStartOnThem(t *testing.T) {
 
 func TestControlsShowHoverAndPress(t *testing.T) {
 	c := newFontCtx(t)
-	face := func() sdl.Color { return c.faceColor(widgetRect, ColPanel, ColPanelHi) }
+	face := func() sdl.Color {
+		p := c.Pressable(ID("face"), widgetRect, PressOpts{})
+		return faceColor(p, ColPanel, ColPanelHi)
+	}
 	widgetFrame(c, outsideX, widgetMidY, false)
 	idle := face()
 	widgetFrame(c, widgetRect.X, widgetMidY, false)
@@ -87,7 +92,7 @@ func TestSliderDrag(t *testing.T) {
 	value := start
 	frame := func(x int32, down bool) {
 		widgetFrame(c, x, widgetMidY, down)
-		value = c.Slider("s", widgetRect, value, maxVal)
+		value = c.Slider(ID("s"), widgetRect, value, maxVal)
 	}
 
 	frame(outsideX, true)
@@ -128,7 +133,7 @@ func TestScrollbarThumbStaysUnderTheCursor(t *testing.T) {
 	scroll := int32(0)
 	frame := func(y int32, down bool) {
 		widgetFrame(c, x, y, down)
-		scroll = c.VScrollbar("v", track, scroll, content, visible)
+		scroll = c.VScrollbar(ID("v"), track, scroll, content, visible)
 	}
 	frame(thumbTop, true)
 	if scroll != 0 {
@@ -148,7 +153,7 @@ func TestCursorShapeFollowsTheWidgets(t *testing.T) {
 	c := newFontCtx(t)
 	frame := func(x int32, down bool) sdl.SystemCursor {
 		widgetFrame(c, x, widgetMidY, down)
-		c.TextField("f", widgetRect, "", "")
+		c.TextField(ID("f"), widgetRect, "", "")
 		c.FinishFrame()
 		return c.cursorShown
 	}

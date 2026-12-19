@@ -99,7 +99,7 @@ func (a *App) drawChangelog(w, h int32) {
 		sub = "You're running a development build"
 	}
 	c.Label(x0, hdrY+30, sub, uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: x0 + colW - changelogBackW, Y: hdrY, W: changelogBackW, H: btnH}, "Back") {
+	if c.Button(uikit.ID("App.drawChangelog/Back"), sdl.Rect{X: x0 + colW - changelogBackW, Y: hdrY, W: changelogBackW, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
@@ -115,7 +115,7 @@ func (a *App) drawChangelog(w, h int32) {
 
 	a.changelogScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
 	track := sdl.Rect{X: w - uikit.ScrollBarW - pad, Y: top, W: uikit.ScrollBarW, H: viewH}
-	a.changelogScroll = c.VScrollbar("changelogbar", track, a.changelogScroll, contentH, viewH)
+	a.changelogScroll = c.VScrollbar(uikit.ID("changelogbar"), track, a.changelogScroll, contentH, viewH)
 
 	c.DrawMarkdown(a.changelogBlocks, view, a.changelogScroll)
 }

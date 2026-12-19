@@ -735,7 +735,7 @@ func (a *App) driveReplay(dt time.Duration) {
 func (a *App) drawStageRecordButton(vp sdl.Rect) {
 	c := a.ctx
 	if a.replaying {
-		if c.Button(sdl.Rect{X: vp.X + 6, Y: vp.Y + 6, W: 104, H: 22}, "■ Stop replay") {
+		if c.Button(uikit.ID("App.drawStageRecordButton/■ Stop replay"), sdl.Rect{X: vp.X + 6, Y: vp.Y + 6, W: 104, H: 22}, "■ Stop replay") {
 			a.stopReplay()
 		}
 		return
@@ -748,7 +748,7 @@ func (a *App) drawStageRecordButton(vp sdl.Rect) {
 	if a.recActive {
 		label = "■ Stop rec"
 	}
-	if c.Button(sdl.Rect{X: vp.X + 6, Y: vp.Y + 6, W: 92, H: 22}, label) {
+	if c.Button(uikit.ID("App.drawStageRecordButton/record"), sdl.Rect{X: vp.X + 6, Y: vp.Y + 6, W: 92, H: 22}, label) {
 		a.toggleRecording()
 	}
 }
@@ -763,7 +763,8 @@ func (a *App) drawInstantReplayDot(vp sdl.Rect) {
 	c := a.ctx
 	const sz = 18
 	r := sdl.Rect{X: vp.X + vp.W - 6 - sz, Y: vp.Y + 6, W: sz, H: sz}
-	hot := c.Hovering(r)
+	press := c.Pressable(uikit.ID("App.drawInstantReplayDot/r"), r, uikit.PressOpts{})
+	hot := press.Hover
 	backA := uint8(70)
 	if hot {
 		backA = 150
@@ -778,7 +779,7 @@ func (a *App) drawInstantReplayDot(vp sdl.Rect) {
 	if hot {
 		win := formatReplayWindow(time.Duration(a.d.Prefs.Load().InstantReplaySecondsValue()) * time.Second)
 		c.Tooltip(r, "Instant Replay armed — click or press Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyClipReplay))+" to clip the last "+win)
-		if c.Clicked() {
+		if press.Clicked {
 			a.clipInstantReplay()
 			c.TakeClick() // consumed: don't let the viewport treat it as a sprite click
 		}
@@ -814,7 +815,7 @@ func (a *App) drawReplayOverlay(w, h int32) {
 	a.pane = savedPane
 	a.drawReplayWarmBanner(stage) // H5: "Loading scene…" + Skip while the FLAT-replay pre-warm runs
 	c.Label(20, 16, "▶ Replaying — "+a.replayName, uikit.ColText)
-	if c.Button(sdl.Rect{X: w - 136, Y: 12, W: 120, H: 26}, "■ Stop replay") {
+	if c.Button(uikit.ID("App.drawReplayOverlay/■ Stop replay"), sdl.Rect{X: w - 136, Y: 12, W: 120, H: 26}, "■ Stop replay") {
 		a.stopReplay()
 	}
 	a.drawReplayControls(stage, w)
@@ -845,7 +846,7 @@ func (a *App) drawReplayWarmBanner(stage sdl.Rect) {
 		fillW := int32(w.resident) * bar.W / int32(total)
 		c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
 	}
-	if c.Button(sdl.Rect{X: strip.X + strip.W - 96, Y: strip.Y + 30, W: 84, H: 24}, "▶ Skip") {
+	if c.Button(uikit.ID("App.drawReplayWarmBanner/▶ Skip"), sdl.Rect{X: strip.X + strip.W - 96, Y: strip.Y + 30, W: 84, H: 24}, "▶ Skip") {
 		a.endReplayWarm() // play now with whatever has loaded; the rest streams on demand
 	}
 }
@@ -856,7 +857,7 @@ func (a *App) drawReplayControls(stage sdl.Rect, w int32) {
 	c := a.ctx
 	y := stage.Y + stage.H + 14
 	bx := stage.X
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 92, H: 28}, "⏮ Restart") {
+	if c.Button(uikit.ID("App.drawReplayControls/⏮ Restart"), sdl.Rect{X: bx, Y: y, W: 92, H: 28}, "⏮ Restart") {
 		a.replayRestart()
 		return // the room was rebuilt; don't touch it again this frame
 	}
@@ -865,11 +866,11 @@ func (a *App) drawReplayControls(stage sdl.Rect, w int32) {
 	if a.replayPaused {
 		pp = "▶ Play"
 	}
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 86, H: 28}, pp) {
+	if c.Button(uikit.ID("App.drawReplayControls/pause"), sdl.Rect{X: bx, Y: y, W: 86, H: 28}, pp) {
 		a.replayTogglePause()
 	}
 	bx += 94
-	if c.Button(sdl.Rect{X: bx, Y: y, W: 150, H: 28}, "⏭ Next message") {
+	if c.Button(uikit.ID("App.drawReplayControls/⏭ Next message"), sdl.Rect{X: bx, Y: y, W: 150, H: 28}, "⏭ Next message") {
 		a.replayNext()
 	}
 	bx += 160

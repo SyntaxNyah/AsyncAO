@@ -18,7 +18,7 @@ func hintApp(t *testing.T, line string) *App {
 	for i := range manyCommands {
 		a.activeState().sess.Commands = append(a.activeState().sess.Commands, courtroom.Command{Name: fmt.Sprintf("c%02d", i)})
 	}
-	a.ctx.Focus("oocmsg")
+	a.ctx.Focus(oocBoxFieldID)
 	a.draftRef().OOC = line
 	a.activeScreen().cmdHints.panel = sdl.Rect{W: commandHintMinW, H: commandHintRows*commandHintRowH + 2*commandHintPad}
 	pointAt(a.ctx, -1, -1)
@@ -69,8 +69,9 @@ func TestTheWheelReachesEveryCommand(t *testing.T) {
 	}
 	click(a.ctx)
 	a.handleCommandHints()
-	if a.draftRef().OOC != "/c39 " || a.ctx.Clicked() || a.ctx.Wheel() != 0 {
-		t.Errorf("line %q, clicked %v, wheel %d", a.draftRef().OOC, a.ctx.Clicked(), a.ctx.Wheel())
+	leaked := clickReachesBelow(a.ctx)
+	if a.draftRef().OOC != "/c39 " || leaked || a.ctx.Wheel() != 0 {
+		t.Errorf("line %q, click leaked %v, wheel %d", a.draftRef().OOC, leaked, a.ctx.Wheel())
 	}
 }
 

@@ -67,7 +67,7 @@ func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 	pointAt(c, x+1, y)
 
 	prev := c.PushRowLabelLimit(right)
-	c.Checkbox(x, y, long, false)
+	c.Checkbox(ID("long-row"), x, y, long, false)
 	c.PopRowLabelLimit(prev)
 
 	if sawLabel != long {

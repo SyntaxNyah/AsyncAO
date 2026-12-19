@@ -218,7 +218,7 @@ func (a *App) drawServerHelp(w, h int32) {
 	hdrY := a.topChromeH() + pad
 	c.Heading(pad, hdrY, "For server owners — the AsyncAO-ready ecosystem", uikit.ColText)
 	// Back returns to prevScreen, like Esc, because the Help menu can open this screen from the courtroom.
-	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	if c.Button(uikit.ID("App.drawServerHelp/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
@@ -307,8 +307,9 @@ func (a *App) drawServerHelp(w, h int32) {
 				}
 				if len(p.links) > 0 {
 					cy += 6
-					for _, link := range p.links {
-						a.linkLabel(ix, cy, innerW, link)
+					for i, link := range p.links {
+						id := uikit.ID("App.drawServerHelp/link").With(p.name).At(i)
+						a.linkLabel(ix, cy, innerW, link, id)
 						cy += lineH
 					}
 				}
@@ -325,7 +326,7 @@ func (a *App) drawServerHelp(w, h int32) {
 		a.helpScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: w - uikit.ScrollBarW - 4, Y: view.Y, W: uikit.ScrollBarW, H: view.H}
-	a.helpScroll = c.VScrollbar("helpscroll", track, a.helpScroll, contentH, view.H)
+	a.helpScroll = c.VScrollbar(uikit.ID("helpscroll"), track, a.helpScroll, contentH, view.H)
 	draw(false)
 }
 
@@ -405,8 +406,9 @@ func (a *App) drawServerCaps(x, y int32, p *serverProject) {
 }
 
 // linkLabel draws one clickable URL: accent text, hover underline, click
-// opens the system browser.
-func (a *App) linkLabel(x, y, maxW int32, url string) {
+// opens the system browser. An owner supplies a logical ID; without one, the evidence description's unscrolled
+// line origin distinguishes repeated URLs while scrolling keeps that origin unchanged.
+func (a *App) linkLabel(x, y, maxW int32, url string, owner ...uikit.WidgetID) {
 	c := a.ctx
 	tw := c.TextWidth(url)
 	if tw > maxW {
@@ -414,11 +416,18 @@ func (a *App) linkLabel(x, y, maxW int32, url string) {
 	}
 	hit := sdl.Rect{X: x, Y: y, W: tw, H: 18}
 	c.LabelClipped(x, y, maxW, url, uikit.ColAccent)
-	if c.Hovering(hit) {
+	id := uikit.ID("App.linkLabel").With(url)
+	if len(owner) > 0 {
+		id = owner[0]
+	} else {
+		id = id.At(int(x)).At(int(y + a.activeScreen().evidDescScroll))
+	}
+	press := c.Pressable(id, hit, uikit.PressOpts{})
+	if press.Hover {
 		c.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, uikit.ColAccent) // underline
-		if c.Clicked() {
-			a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time
-		}
+	}
+	if press.Clicked {
+		a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time
 	}
 }
 

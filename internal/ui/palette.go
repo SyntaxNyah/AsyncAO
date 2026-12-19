@@ -14,16 +14,18 @@ import (
 // courtroom only while open.
 
 const (
-	paletteW       = int32(540)
-	paletteRowH    = int32(24)
-	paletteMaxN    = 12 // visible matches (the query narrows the rest)
-	paletteInputID = "palette_q"
+	paletteW    = int32(540)
+	paletteRowH = int32(24)
+	paletteMaxN = 12 // visible matches (the query narrows the rest)
 )
+
+var paletteInputID = uikit.ID("palette_q")
 
 // paletteMatch is one filtered row: an Extras action (widget >= 0), a slash
 // command reference line (cmd != ""), or a palette-only extra action (run != nil).
 type paletteMatch struct {
 	label, hint string
+	owner       string // command name or action family, kept separate from the display label
 	// widget indexes extrasWidgets() (-1 for command / extra-action rows); cmd is
 	// the command form to insert ("" for actions); run is set ONLY for
 	// paletteExtraActions rows (a method value, so no per-call closure alloc).
@@ -99,7 +101,7 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 			continue
 		}
 		if fuzzyMatch(e.label+" "+e.desc, query) {
-			out = append(out, paletteMatch{label: e.label, hint: e.desc, widget: -1, run: e.run})
+			out = append(out, paletteMatch{label: e.label, hint: e.desc, owner: "extra", widget: -1, run: e.run})
 		}
 	}
 	if a.activeState().sess != nil && len(a.activeState().sess.Commands) > 0 { // the server's own list beats our reference
@@ -109,7 +111,7 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 					return out
 				}
 				if fuzzyMatch(form.Usage+" "+command.Description, query) {
-					out = append(out, paletteMatch{label: form.Usage, hint: command.Description, widget: -1, run: func(a *App) { a.openCommandForm(command.Name, i) }})
+					out = append(out, paletteMatch{label: form.Usage, hint: command.Description, owner: command.Name, widget: -1, run: func(a *App) { a.openCommandForm(command.Name, i) }})
 				}
 			}
 		}
@@ -122,7 +124,7 @@ func (a *App) paletteMatches(query string) []paletteMatch {
 			if cmd == "" || !fuzzyMatch(line, query) {
 				continue
 			}
-			out = append(out, paletteMatch{label: cmd, hint: "server command — inserts into OOC", widget: -1, cmd: cmd})
+			out = append(out, paletteMatch{label: cmd, hint: "server command — inserts into OOC", owner: "reference", widget: -1, cmd: cmd})
 		}
 	}
 	return out
@@ -161,8 +163,8 @@ func (a *App) runPaletteMatch(m paletteMatch) {
 	}
 	if m.cmd != "" {
 		// Overwriting the OOC draft is recoverable: the field's undo history records the rewrite (fieldhistory.go).
-		a.draftRef().OOC = m.cmd // both layouts' OOC fields read this
-		a.ctx.Focus("oocmsg")    // caret into the default layout's OOC box
+		a.draftRef().OOC = m.cmd   // both layouts' OOC fields read this
+		a.ctx.Focus(oocBoxFieldID) // caret into the default layout's OOC box
 	}
 }
 
@@ -213,10 +215,20 @@ func (a *App) drawPalette(w, h int32) {
 	ry := py + 6 + fieldH + 4
 	for i, m := range matches {
 		r := sdl.Rect{X: px + 4, Y: ry, W: pw - 8, H: paletteRowH - 2}
+		id := uikit.ID("App.drawPalette/r")
+		switch {
+		case m.widget >= 0:
+			id = id.With("widget").At(m.widget)
+		case m.cmd != "":
+			id = id.With("command").With(m.owner).With(m.cmd).With(m.hint)
+		default:
+			id = id.With("action").With(m.owner).With(m.label).With(m.hint)
+		}
+		press := c.Pressable(id, r, uikit.PressOpts{})
 		if i == a.paletteSel {
 			c.Fill(r, uikit.ColPanelHi)
 			c.Border(r, uikit.ColAccent)
-		} else if c.Hovering(r) {
+		} else if press.Hover {
 			c.Fill(r, uikit.ColPanel)
 		}
 		labW := c.TextWidth(m.label)
@@ -224,7 +236,7 @@ func (a *App) drawPalette(w, h int32) {
 		if hintW := r.W - 12 - labW - 14; hintW > 60 {
 			c.LabelClipped(r.X+6+labW+14, r.Y+3, hintW, m.hint, uikit.ColTextDim)
 		}
-		if c.ClickedIn(r) {
+		if press.Clicked {
 			a.runPaletteMatch(m)
 			c.TakeClick()
 			return
@@ -238,8 +250,10 @@ func (a *App) drawPalette(w, h int32) {
 		a.runPaletteMatch(matches[a.paletteSel])
 		return
 	}
-	// A click outside the panel closes it (and doesn't leak underneath).
-	if c.Clicked() && !c.MouseIn(panel) {
+	// Empty panel space belongs to the palette too; rows and the field asked first keep their priority.
+	c.Pressable(uikit.ID("App.drawPalette/panel"), panel, uikit.PressOpts{})
+	// A press outside the panel closes it (and doesn't leak underneath).
+	if c.TakePressOutside(panel) {
 		a.paletteOpen = false
 		if c.Focused() == paletteInputID {
 			c.Blur()

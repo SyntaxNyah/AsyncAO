@@ -381,7 +381,7 @@ func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 	pointAt(c, menuBarUnderRect.X+10, menuBarUnderRect.Y+2)
 	press(c)
 	click(c)
-	if !c.Hovering(menuBarUnderRect) || !c.ClickedIn(menuBarUnderRect) {
+	if !c.Hovering(menuBarUnderRect) || !c.Pressable(uikit.ID("TestMenuBarFenceOutlivesTheScreenPass/menuBarUnderRect"), menuBarUnderRect, uikit.PressOpts{}).Clicked {
 		t.Fatal("test setup: the cursor must start over the buried widget")
 	}
 	c.TakeClick()
@@ -515,7 +515,7 @@ func TestMenuBarClickOpensTogglesAndSwitches(t *testing.T) {
 	if a.menuOpen != menuBarMenus[0].title {
 		t.Fatalf("a click on a title must open its menu, got %q", a.menuOpen)
 	}
-	if c.Clicked() {
+	if clickReachesBelow(c) {
 		t.Error("the bar must consume the click it acted on")
 	}
 
@@ -545,7 +545,7 @@ func TestMenuBarDoesNotStealClicksItDidNotConsume(t *testing.T) {
 	pointAt(c, 400, 400)
 	click(c)
 	menuBarFrameFor(a, w, h)
-	if !c.Clicked() {
+	if !clickReachesBelow(c) {
 		t.Fatal("a closed menu bar must not swallow a click that landed on the screen")
 	}
 
@@ -557,7 +557,7 @@ func TestMenuBarDoesNotStealClicksItDidNotConsume(t *testing.T) {
 	if a.menuBarOpen() {
 		t.Fatal("a click outside the strip and pane must close the open menu")
 	}
-	if c.Clicked() {
+	if clickReachesBelow(c) {
 		t.Error("the dismissing click must be swallowed — the user meant 'put the menu away', not 'press what's under it'")
 	}
 }

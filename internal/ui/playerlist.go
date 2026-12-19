@@ -137,7 +137,7 @@ func (a *App) rosterMenuThemed() bool {
 }
 
 // drawPlayerList renders the area roster, one row per UID, under a one-row header with per-row icon and actions.
-func (a *App) drawPlayerList(r sdl.Rect) {
+func (a *App) drawPlayerList(id uikit.WidgetID, r sdl.Rect) {
 	// The user's font for this panel, if set; every control below follows it, so the panel changes as a whole.
 	defer a.ctx.PopPanelFont(a.ctx.PushPanelFont(a.elemChromeFont(uikit.ElemPlayerList, a.playerPct)))
 	c := a.ctx
@@ -167,7 +167,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		it := &plan.items[i]
 		switch it.id {
 		case plItemSort:
-			if c.Button(it.r, it.label) {
+			if c.Button(id.With(it.label).At(i), it.r, it.label) {
 				scr.playerSort = (scr.playerSort + 1) % playerSortModes
 				{
 					pv1 := scr.playerSort
@@ -178,7 +178,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 				}
 			}
 		case plItemRooms:
-			if c.Button(it.r, it.label) {
+			if c.Button(id.With(it.label).At(i), it.r, it.label) {
 				scr.playerAreaSort = (scr.playerAreaSort + 1) % areaSortModes
 				{
 					pv2 := scr.playerAreaSort
@@ -190,10 +190,9 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 			}
 			c.Tooltip(it.r, "Order the area groups: /gas (the server's own order), A–Z, or most players first.")
 		case plItemMenu:
-			// Same helper as the Music header, click consumption included, or click-away closes the menu at once.
 			// themed is derived: inside the theme's music_list, drawMusicList discards the Volume-sliders row.
 			if a.musicIconButton(it.r, iconKebab, "Roster options — refresh details, legacy snapshot, pair status, follow") {
-				a.openMusicMenuFromButton(sdl.Point{X: it.r.X, Y: it.r.Y + it.r.H}, a.rosterMenuThemed(), musicMenuFromRoster)
+				a.openMusicMenu(sdl.Point{X: it.r.X, Y: it.r.Y + it.r.H}, a.rosterMenuThemed(), musicMenuFromRoster)
 			}
 		}
 	}
@@ -245,10 +244,10 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		contentH += a.rowHeight(rows[i])
 	}
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	scr.playerScroll = c.VScrollbar("playerlist", track, scr.playerScroll, contentH, r.H)
+	scr.playerScroll = c.VScrollbar(uikit.ID("playerlist"), track, scr.playerScroll, contentH, r.H)
 	// Disarm on a thumb drag, not a value change: VScrollbar also clamps with no drag when the roster shrinks,
 	// which would wrongly end the follow on the very reorder frame it must track.
-	if c.Dragging() == "playerlist" {
+	if c.HasCapture(uikit.ID("playerlist")) {
 		a.activeScreen().areaJumpFollow = "" // the user is dragging the scrollbar — user scroll wins over the follow
 	}
 	// Placed after the wheel and scrollbar disarms so a user scroll wins, after VScrollbar so the nudge sets the final
@@ -263,9 +262,9 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		}
 		if y >= r.Y-rh {
 			if rows[i].header {
-				a.drawAreaHeaderRow(rows[i], sdl.Rect{X: r.X, Y: y, W: rowW, H: rh - 2})
+				a.drawAreaHeaderRow(id.With("drawAreaHeaderRow").At(i), rows[i], sdl.Rect{X: r.X, Y: y, W: rowW, H: rh - 2})
 			} else {
-				a.drawPlayerRow(rows[i].idx, sdl.Rect{X: r.X, Y: y, W: rowW, H: rh - 4}, myUID, speaker, cmSet)
+				a.drawPlayerRow(id.With("drawPlayerRow").At(i), rows[i].idx, sdl.Rect{X: r.X, Y: y, W: rowW, H: rh - 4}, myUID, speaker, cmSet)
 			}
 		}
 		y += rh
@@ -322,7 +321,7 @@ func (a *App) applyAreaJumpFollow(rows []rosterRow, viewH int32) {
 // joinFlashColor is the amber "just joined" row tint, faded out over joinFlashWindow.
 var joinFlashColor = sdl.Color{R: 240, G: 200, B: 90, A: 255}
 
-func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet map[string]bool) {
+func (a *App) drawPlayerRow(id uikit.WidgetID, idx int, row sdl.Rect, myUID, speaker string, cmSet map[string]bool) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	p := &a.rosterView()[idx]
@@ -369,7 +368,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	if hasRosterMenu(p) {
 		bx -= rosterMenuBtnW
 		mb := sdl.Rect{X: bx, Y: row.Y + (row.H-22)/2, W: rosterMenuBtnW, H: 22}
-		if c.Button(mb, "…") {
+		if c.Button(id.With("…"), mb, "…") {
 			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: mb.X + mb.W, Y: mb.Y + mb.H + 2})
 			c.TakeClick() // the opening click is the menu's, not a later widget's
 		}
@@ -711,7 +710,7 @@ func areaHeaderText(name string, areaID, count int) string {
 }
 
 // drawAreaHeaderRow draws a /gas area-group header, clickable to jump there; inert with no live session.
-func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
+func (a *App) drawAreaHeaderRow(id uikit.WidgetID, hr rosterRow, r sdl.Rect) {
 	c := a.ctx
 	c.Fill(r, uikit.ColPanelHi)
 	// The current area floats to the top of the /gas order, so mark it with a row wash, edge bar and "(current)".
@@ -728,7 +727,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 		if c.Hovering(r) {
 			c.Border(r, uikit.ColAccent)
 		}
-		if c.ClickedIn(r) { // press+release in-row, so a drag-in release can't jump areas
+		if c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked { // press+release in-row, so a drag-in release can't jump areas
 			a.jumpToArea(hr.area)
 		}
 		c.LabelClipped(r.X+r.W-120, r.Y+6, 116, "click to jump →", uikit.ColTextDim)

@@ -177,12 +177,8 @@ func TestMusicMenuCoversEveryDebloatedControl(t *testing.T) {
 // see: that one proves every function HAS a row, this one proves the rows can be
 // reached at all.
 //
-// musicIconButton reports `hover && c.clicked` and consumes nothing (Ctx.Button
-// is the same), while drawMusicMenu runs its click-away test LATER IN THE SAME
-// FRAME. The panel hangs off the button's bottom edge, so the cursor that just
-// pressed the button sits ABOVE panel.Y — outside it. An unconsumed press
-// therefore closed the menu on the frame it opened and the ⋮ read as inert.
-// Only driving both halves of one frame catches that.
+// The panel hangs off the button's bottom edge, so the cursor that opened it sits above panel.Y. The press that clicked
+// the button is used up, so the new menu's click-away must not close it in the same frame.
 func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
@@ -195,49 +191,40 @@ func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 	const winW, winH = int32(800), int32(600)
 	// The header's ⋮ rect; the anchor below is byte-for-byte the call site's.
 	btn := sdl.Rect{X: 240, Y: 40, W: 22, H: 22}
+	at := sdl.Point{X: btn.X, Y: btn.Y + btn.H}
 
-	frame := func(open func(a *App, at sdl.Point)) *App {
+	frame := func(clickButton bool) *App {
 		t.Helper()
 		a := newTestApp(t, fullTestApp, &App{ctx: kit})
 		c := a.ctx
 		c.BeginFrame(0)
 		clickAt(c, btn.X+btn.W/2, btn.Y+btn.H/2)
-		if !a.musicIconButton(btn, iconKebab, "More") {
+		if clickButton && !a.musicIconButton(btn, iconKebab, "More") {
 			t.Fatal("a click inside the ⋮ rect must press it — fix the harness, not the code")
 		}
-		open(a, sdl.Point{X: btn.X, Y: btn.Y + btn.H})
+		a.openMusicMenu(at, false, musicMenuFromMusic)
 		a.drawMusicMenu(winW, winH) // same frame, exactly as the courtroom orders it
 		return a
 	}
 
-	if a := frame(func(a *App, at sdl.Point) { a.openMusicMenuFromButton(at, false, musicMenuFromMusic) }); !a.activeScreen().musicMenuOpen {
+	if a := frame(true); !a.activeScreen().musicMenuOpen {
 		t.Error("the ⋮ menu closed on the frame it opened — every row it hosts (volume " +
 			"view, the four MC playback flags, stop, random) is then reachable only by " +
 			"right-clicking the track list")
 	}
-	// Mutation control: without the consumption the identical frame closes it, so
-	// the assertion above is load-bearing rather than vacuously true. If this one
-	// goes red, the click-away rule changed — re-derive whether the consumption is
-	// still what keeps the button alive.
-	if a := frame(func(a *App, at sdl.Point) { a.openMusicMenu(at, false, musicMenuFromMusic) }); a.activeScreen().musicMenuOpen {
-		t.Error("an unconsumed opening click no longer closes the menu, so this test can " +
-			"no longer prove openMusicMenuFromButton's consumption is what fixes the ⋮")
+	// Control: the same press, which no button used, is a press outside the new menu and closes it.
+	if a := frame(false); a.activeScreen().musicMenuOpen {
+		t.Error("an unused press outside the menu no longer closes it, so the check above proves nothing")
 	}
 }
 
-// TestToolboxChipTipIDsCoverEveryChip pins the dwell-id table against the chip
-// table: TooltipAfter keys its shared timer on the id, and this strip draws inside
-// the courtroom's zero-alloc gate, so the ids must be constant strings AND there
-// must be one per chip (a shared id makes two chips share one dwell timer).
+// TestToolboxChipTipIDsCoverEveryChip pins a distinct dwell id for every chip and for the strip's other controls.
 func TestToolboxChipTipIDsCoverEveryChip(t *testing.T) {
-	if len(toolboxChipTipIDs) < len(compactToolboxChips) {
-		t.Fatalf("%d dwell ids for %d chips", len(toolboxChipTipIDs), len(compactToolboxChips))
-	}
-	seen := map[string]bool{toolboxTipIDGrip: true, toolboxTipIDCollapsed: true}
+	seen := map[uikit.WidgetID]bool{toolboxTipIDGrip: true, toolboxTipIDCollapsed: true}
 	for i := range compactToolboxChips {
-		id := toolboxChipTipID(i)
+		id := toolboxChipTipID.At(i)
 		if seen[id] {
-			t.Errorf("chip %d reuses dwell id %q", i, id)
+			t.Errorf("chip %d reuses dwell id %d", i, id)
 		}
 		seen[id] = true
 	}

@@ -305,19 +305,19 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	}
 
 	by := m.Y + mh - btnH - pad
-	if c.Button(sdl.Rect{X: m.X + pad, Y: by, W: 150, H: btnH}, "Reconnect") {
+	if c.Button(uikit.ID("App.drawDisconnectDialog/Reconnect"), sdl.Rect{X: m.X + pad, Y: by, W: 150, H: btnH}, "Reconnect") {
 		a.reconnectFromDisconnectDialog()
 		return
 	}
 	// Copy, between the two actions: the raw reason is the server's own text and for a kick or ban may carry an
 	// appeal
 	// link, invite or whitelist code. It sends the whole raw string, never the wrapped view.
-	if c.Button(sdl.Rect{X: m.X + (mw-discDlgCopyW)/2, Y: by, W: discDlgCopyW, H: btnH}, "Copy") {
+	if c.Button(uikit.ID("App.drawDisconnectDialog/Copy"), sdl.Rect{X: m.X + (mw-discDlgCopyW)/2, Y: by, W: discDlgCopyW, H: btnH}, "Copy") {
 		_ = sdl.SetClipboardText(raw)
 		a.warnLine = clampLine("Copied the disconnect reason.")
 		a.warnAt = a.now()
 	}
-	if c.Button(sdl.Rect{X: m.X + mw - pad - 150, Y: by, W: 150, H: btnH}, "Back to lobby") {
+	if c.Button(uikit.ID("App.drawDisconnectDialog/Back to lobby"), sdl.Rect{X: m.X + mw - pad - 150, Y: by, W: 150, H: btnH}, "Back to lobby") {
 		a.closeDisconnectDialogToLobby()
 	}
 }

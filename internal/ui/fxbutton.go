@@ -39,14 +39,14 @@ var inlineMarkupButtons = []struct{ label, code string }{
 func fxPickerRowCount() int { return len(fxEffectOrder) + 1 + len(inlineMarkupButtons) }
 
 // fxButton draws the Text FX button, accent-coloured when active; its recorded rect anchors the picker.
-func (a *App) fxButton(r sdl.Rect) {
+func (a *App) fxButton(id uikit.WidgetID, r sdl.Rect) {
 	c := a.ctx
 	label, border, txt := "FX", uikit.ColTextDim, uikit.ColText
 	if a.draftRef().ICEffect != courtroom.TextEffectNone {
 		label, border, txt = icEffectLabel(a.draftRef().ICEffect), uikit.ColAccent, uikit.ColAccent
 	}
 	a.activeScreen().fxBtnRect = r
-	if c.ButtonCol(r, label, uikit.ColPanel, uikit.ColPanelHi, border, txt) {
+	if c.ButtonCol(id.With("button"), r, label, uikit.ColPanel, uikit.ColPanelHi, border, txt) {
 		a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
 	}
 	tip := "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline."
@@ -159,11 +159,12 @@ func (a *App) drawFxPicker(w, h int32) {
 	c.Fill(r, uikit.ColPanel)
 	c.Border(r, uikit.ColAccent)
 	y := r.Y + 4
-	for _, e := range fxEffectOrder {
+	for i, e := range fxEffectOrder {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
-		if c.Hovering(row) {
+		press := c.Pressable(uikit.ID("App.drawFxPicker/effect").At(i), row, uikit.PressOpts{})
+		if press.Hover {
 			c.Fill(row, uikit.ColPanelHi)
-			if c.Clicked() {
+			if press.Clicked {
 				a.draftRef().ICEffect = e
 				a.activeScreen().showFxPicker = false
 			}
@@ -183,11 +184,12 @@ func (a *App) drawFxPicker(w, h int32) {
 	y += 5
 	c.Label(r.X+4, y+3, "Type in the middle", uikit.ColTextDim)
 	y += fxPickerRow
-	for _, b := range inlineMarkupButtons {
+	for i, b := range inlineMarkupButtons {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
-		if c.Hovering(row) {
+		press := c.Pressable(uikit.ID("App.drawFxPicker/inline").At(i), row, uikit.PressOpts{})
+		if press.Hover {
 			c.Fill(row, uikit.ColPanelHi)
-			if c.Clicked() {
+			if press.Clicked {
 				a.insertICInline(b.code)
 				a.activeScreen().showFxPicker = false
 			}

@@ -62,7 +62,7 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 		scr.debugOOCScroll -= d * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-	scr.debugOOCScroll = c.VScrollbar("debugoocscroll", track, scr.debugOOCScroll, contentH, body.H)
+	scr.debugOOCScroll = c.VScrollbar(uikit.ID("debugoocscroll"), track, scr.debugOOCScroll, contentH, body.H)
 	scr.debugOOCScroll = value.Clamp(scr.debugOOCScroll, 0, maxScroll)
 
 	if len(lines) == 0 {

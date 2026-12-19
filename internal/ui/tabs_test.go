@@ -648,7 +648,7 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 	}}
 	a.tabs = append(a.tabs, pin)
 	a.splitTab = pin
-	a.ctx.Focus("ic-split")
+	a.ctx.Focus(pinnedICFieldID)
 
 	a.sendICSplit()
 
@@ -683,8 +683,8 @@ func TestSendICSplitTargetsPinnedSession(t *testing.T) {
 		t.Errorf("primary session pointer must be restored (MyCharID 1), got %d", a.activeState().sess.MyCharID)
 	}
 	// 4. Focus stays in the right pane so you can keep typing there.
-	if next := pendingFocus(a.ctx); next != "ic-split" {
-		t.Errorf("focus must stay on the split field, focus queued for %q", next)
+	if next := pendingFocus(a.ctx); next != pinnedICFieldID {
+		t.Errorf("focus must stay on the split field, focus queued for %d", next)
 	}
 }
 

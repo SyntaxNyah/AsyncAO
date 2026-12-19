@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Issues #37 and #36, both reported against the sprite-preview box.
@@ -52,10 +53,10 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 	// Cursor over the overlap: inside both the row and the box.
 	pointAt(c, previewTestBox.X+20, previewTestRow.Y+5)
 	click(c)
-	press(c) // ClickedIn also needs the press origin
+	press(c) // a click also needs the press origin
 
 	// Baseline — this is the bug as reported.
-	if !c.Hovering(previewTestRow) || !c.ClickedIn(previewTestRow) {
+	if !c.Hovering(previewTestRow) || !c.Pressable(uikit.ID("TestPreviewFenceBlocksRowBeneath/previewTestRow"), previewTestRow, uikit.PressOpts{}).Clicked {
 		t.Fatal("test setup: the cursor must start over the buried music row")
 	}
 
@@ -66,7 +67,7 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 	if c.Hovering(previewTestRow) {
 		t.Error("a music row under the preview box must not hover (#37)")
 	}
-	if c.ClickedIn(previewTestRow) {
+	if c.Pressable(uikit.ID("TestPreviewFenceBlocksRowBeneath/previewTestRow"), previewTestRow, uikit.PressOpts{}).Clicked {
 		t.Error("a music row under the preview box must not fire — this is the track that played (#37)")
 	}
 
@@ -143,7 +144,7 @@ func TestPreviewClickIsConsumed(t *testing.T) {
 
 	inBody()
 	press(c)
-	a.handlePreviewInput() // press frame: the box claims the gesture
+	a.handlePreviewInput(uikit.ID("TestPreviewClickIsConsumed/handlePreviewInput")) // press frame: the box claims the gesture
 	if !a.previewDrag {
 		t.Fatal("a press on the box body must claim the press")
 	}
@@ -152,8 +153,8 @@ func TestPreviewClickIsConsumed(t *testing.T) {
 	release(c)
 	c.TakeClick()
 	click(c)
-	a.handlePreviewInput() // release frame, same pixel: no movement
-	if c.Clicked() {
+	a.handlePreviewInput(uikit.ID("TestPreviewClickIsConsumed/handlePreviewInput")) // release frame, same pixel: no movement
+	if clickReachesBelow(c) {
 		t.Error("a press-release on the preview box must be consumed — unconsumed it played the track underneath (#37)")
 	}
 	if a.previewBase != "" {
@@ -175,13 +176,13 @@ func TestPreviewPinnedClickIsConsumedButKeepsBox(t *testing.T) {
 	pointAt(c, previewTestBox.X+20, previewTestBox.Y+60)
 
 	press(c)
-	a.handlePreviewInput()
+	a.handlePreviewInput(uikit.ID("TestPreviewPinnedClickIsConsumedButKeepsBox/handlePreviewInput"))
 	release(c)
 	c.TakeClick()
 	click(c)
-	a.handlePreviewInput()
+	a.handlePreviewInput(uikit.ID("TestPreviewPinnedClickIsConsumedButKeepsBox/handlePreviewInput"))
 
-	if c.Clicked() {
+	if clickReachesBelow(c) {
 		t.Error("a pinned box must consume its own body click too")
 	}
 	if a.previewBase == "" {

@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestFreshSessionSeedsDraft pins a fresh session's draft defaults: the saved OOC name and Pre ticked.
@@ -94,7 +95,7 @@ func TestRecordSentOOC(t *testing.T) {
 			t.Fatalf("a send must clear the OOC box, got %q", d.OOC)
 		}
 	}
-	a.ctx.Focus("oocmsg")
+	a.ctx.Focus(oocBoxFieldID)
 	up := func() string {
 		keyDown(a.ctx, sdl.K_UP, 0)
 		a.recallOOC()
@@ -137,7 +138,7 @@ func TestRecallOOC(t *testing.T) {
 	}
 	d.OOC = "draft"
 	press := func(focus string, k sdl.Keycode) {
-		a.ctx.Focus(focus)
+		a.ctx.Focus(uikit.ID(focus))
 		keyDown(a.ctx, k, 0)
 		a.recallOOC()
 	}

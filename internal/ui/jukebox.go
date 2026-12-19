@@ -181,7 +181,7 @@ func (a *App) drawJukeboxPanel(w, h int32) {
 	c.Fill(panel, uikit.ColPanel)
 	c.Border(panel, uikit.ColAccent)
 	c.Heading(panel.X+pad, panel.Y+8, "Jukebox", uikit.ColText)
-	if c.Button(sdl.Rect{X: panel.X + panel.W - jukeboxCloseW - pad, Y: panel.Y + 8, W: jukeboxCloseW, H: btnH}, "Close") {
+	if c.Button(uikit.ID("App.drawJukeboxPanel/Close"), sdl.Rect{X: panel.X + panel.W - jukeboxCloseW - pad, Y: panel.Y + 8, W: jukeboxCloseW, H: btnH}, "Close") {
 		a.closeJukebox()
 		return
 	}
@@ -222,7 +222,7 @@ func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 		}
 		fw := c.TextWidth(favLbl) + 24
 		bx -= fw
-		if c.Button(sdl.Rect{X: bx, Y: top - 4, W: fw, H: btnH}, favLbl) {
+		if c.Button(uikit.ID("App.drawJukeboxBody/Favorites"), sdl.Rect{X: bx, Y: top - 4, W: fw, H: btnH}, favLbl) {
 			a.jukeShowFav = true
 			a.jukeFavScroll = 0
 		}
@@ -244,15 +244,15 @@ func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 	c := a.ctx
 
-	a.jukeNewName, _ = c.TextField("jukenew", sdl.Rect{X: x, Y: y, W: 240, H: fieldH}, a.jukeNewName, "New playlist name…")
-	if c.Button(sdl.Rect{X: x + 246, Y: y, W: 90, H: btnH}, "+ Add") {
+	a.jukeNewName, _ = c.TextField(uikit.ID("jukenew"), sdl.Rect{X: x, Y: y, W: 240, H: fieldH}, a.jukeNewName, "New playlist name…")
+	if c.Button(uikit.ID("App.drawJukeboxPlaylists/+ Add"), sdl.Rect{X: x + 246, Y: y, W: 90, H: btnH}, "+ Add") {
 		if a.juke.AddPlaylist(a.jukeNewName) {
 			a.jukeNewName = ""
 		} else {
 			a.jukeWarn("Name it first (or you're at the playlist cap).")
 		}
 	}
-	if c.Button(sdl.Rect{X: x + wide - 110, Y: y, W: 110, H: btnH}, "Shuffle all") {
+	if c.Button(uikit.ID("App.drawJukeboxPlaylists/Shuffle all"), sdl.Rect{X: x + wide - 110, Y: y, W: 110, H: btnH}, "Shuffle all") {
 		if url, ok := a.juke.ShuffleAll(); ok {
 			a.jukePlay(url)
 		} else {
@@ -262,15 +262,15 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 	y += fieldH + 8
 
 	// Export writes the library beside the exe; Import merges one in.
-	a.jukeSearch, _ = c.TextField("jukesearch", sdl.Rect{X: x, Y: y, W: 240, H: fieldH}, a.jukeSearch, "Search playlists…")
+	a.jukeSearch, _ = c.TextField(uikit.ID("jukesearch"), sdl.Rect{X: x, Y: y, W: 240, H: fieldH}, a.jukeSearch, "Search playlists…")
 	c.Label(x+250, y+5, fmt.Sprintf("%d playlists · %d links total", len(a.jukeCache), a.juke.TotalEntries()), uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: x + wide - 350, Y: y, W: 104, H: btnH}, "Export…") {
+	if c.Button(uikit.ID("App.drawJukeboxPlaylists/Export…"), sdl.Rect{X: x + wide - 350, Y: y, W: 104, H: btnH}, "Export…") {
 		a.exportJukeboxAsync()
 	}
-	if c.Button(sdl.Rect{X: x + wide - 240, Y: y, W: 110, H: btnH}, "Import file") {
+	if c.Button(uikit.ID("App.drawJukeboxPlaylists/Import file"), sdl.Rect{X: x + wide - 240, Y: y, W: 110, H: btnH}, "Import file") {
 		a.importJukeboxAsync()
 	}
-	if c.Button(sdl.Rect{X: x + wide - 124, Y: y, W: 124, H: btnH}, "Paste & merge") {
+	if c.Button(uikit.ID("App.drawJukeboxPlaylists/Paste & merge"), sdl.Rect{X: x + wide - 124, Y: y, W: 124, H: btnH}, "Paste & merge") {
 		a.jukePasteMerge()
 	}
 	y += fieldH + 8
@@ -289,7 +289,7 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 		a.jukeScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
-	a.jukeScroll = c.VScrollbar("jukescroll", track, a.jukeScroll, int32(matches)*lineH, listH)
+	a.jukeScroll = c.VScrollbar(uikit.ID("jukescroll"), track, a.jukeScroll, int32(matches)*lineH, listH)
 	rowY := listTop - a.jukeScroll
 	rowW := wide - uikit.ScrollBarW - 6
 	for i := range a.jukeCache {
@@ -301,7 +301,7 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 			break
 		}
 		if rowY >= listTop-lineH {
-			a.drawJukePlaylistRow(*pl, i, sdl.Rect{X: x, Y: rowY, W: rowW, H: lineH - 4})
+			a.drawJukePlaylistRow(uikit.ID("App.drawJukeboxPlaylists/drawJukePlaylistRow").At(i), *pl, i, sdl.Rect{X: x, Y: rowY, W: rowW, H: lineH - 4})
 		}
 		rowY += lineH
 	}
@@ -310,18 +310,18 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 	}
 }
 
-func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
+func (a *App) drawJukePlaylistRow(id uikit.WidgetID, pl config.Playlist, idx int, r sdl.Rect) {
 	c := a.ctx
 	c.Fill(r, uikit.ColPanel)
 	if c.Hovering(r) {
 		c.Border(r, uikit.ColAccent)
 	}
 	bx := r.X + r.W - 30
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 28, H: r.H}, "×") {
+	if c.Button(id.With("×"), sdl.Rect{X: bx, Y: r.Y, W: 28, H: r.H}, "×") {
 		a.jukeDelPlaylist = idx
 	}
 	bx -= 116
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 110, H: r.H}, "▶ Shuffle") {
+	if c.Button(id.With("▶ Shuffle"), sdl.Rect{X: bx, Y: r.Y, W: 110, H: r.H}, "▶ Shuffle") {
 		if url, ok := a.juke.Shuffle(idx); ok {
 			a.jukePlay(url)
 		} else {
@@ -329,14 +329,14 @@ func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
 		}
 	}
 	bx -= 76
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 70, H: r.H}, "Open") {
+	if c.Button(id.With("Open"), sdl.Rect{X: bx, Y: r.Y, W: 70, H: r.H}, "Open") {
 		a.openJukePlaylist(idx)
 	}
 	bx -= 50
 	a.drawJukeKeyBadge(sdl.Rect{X: bx, Y: r.Y, W: 46, H: r.H}, pl.Key, fmt.Sprintf("p:%d", idx))
 	nameHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
 	c.LabelClipped(r.X+8, r.Y+6, nameHit.W-12, fmt.Sprintf("%s  (%d)", pl.Name, len(pl.Entries)), uikit.ColText)
-	if c.ClickedIn(nameHit) {
+	if c.Pressable(id.With("nameHit"), nameHit, uikit.PressOpts{}).Clicked {
 		a.openJukePlaylist(idx)
 	}
 
@@ -345,11 +345,11 @@ func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
 		c.Fill(cf, uikit.ColPanelHi)
 		c.Border(cf, uikit.ColDanger)
 		c.Label(cf.X+6, cf.Y+6, "Delete this playlist?", uikit.ColText)
-		if c.Button(sdl.Rect{X: cf.X + 150, Y: cf.Y, W: 40, H: r.H}, "Yes") {
+		if c.Button(id.With("Yes"), sdl.Rect{X: cf.X + 150, Y: cf.Y, W: 40, H: r.H}, "Yes") {
 			a.juke.RemovePlaylist(idx)
 			a.jukeDelPlaylist = -1
 		}
-		if c.Button(sdl.Rect{X: cf.X + 194, Y: cf.Y, W: 42, H: r.H}, "No") {
+		if c.Button(id.With("No"), sdl.Rect{X: cf.X + 194, Y: cf.Y, W: 42, H: r.H}, "No") {
 			a.jukeDelPlaylist = -1
 		}
 	}
@@ -366,14 +366,14 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	c := a.ctx
 	pl := &a.jukeCache[a.jukeOpen]
 
-	if c.Button(sdl.Rect{X: x, Y: y, W: 110, H: btnH}, "‹ Playlists") {
+	if c.Button(uikit.ID("App.drawJukeboxEntries/‹ Playlists"), sdl.Rect{X: x, Y: y, W: 110, H: btnH}, "‹ Playlists") {
 		a.jukeOpen = -1
 		a.jukeScroll = 0
 		a.jukeSearch = ""
 		return
 	}
 	c.LabelClipped(x+120, y+5, wide-360, fmt.Sprintf("%s  (%d songs)", pl.Name, len(pl.Entries)), uikit.ColAccent)
-	if c.Button(sdl.Rect{X: x + wide - 130, Y: y, W: 130, H: btnH}, "▶ Shuffle") {
+	if c.Button(uikit.ID("App.drawJukeboxEntries/▶ Shuffle"), sdl.Rect{X: x + wide - 130, Y: y, W: 130, H: btnH}, "▶ Shuffle") {
 		if url, ok := a.juke.Shuffle(a.jukeOpen); ok {
 			a.jukePlay(url)
 		} else {
@@ -382,9 +382,9 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	}
 	y += btnH + 8
 
-	a.jukeAddURL, _ = c.TextField("jukeurl", sdl.Rect{X: x, Y: y, W: wide - 360, H: fieldH}, a.jukeAddURL, "Paste a music URL (/play link)…")
-	a.jukeAddTitle, _ = c.TextField("juketitle", sdl.Rect{X: x + wide - 354, Y: y, W: 200, H: fieldH}, a.jukeAddTitle, "Title (optional)")
-	if c.Button(sdl.Rect{X: x + wide - 148, Y: y, W: 148, H: btnH}, "+ Add song") {
+	a.jukeAddURL, _ = c.TextField(uikit.ID("jukeurl"), sdl.Rect{X: x, Y: y, W: wide - 360, H: fieldH}, a.jukeAddURL, "Paste a music URL (/play link)…")
+	a.jukeAddTitle, _ = c.TextField(uikit.ID("juketitle"), sdl.Rect{X: x + wide - 354, Y: y, W: 200, H: fieldH}, a.jukeAddTitle, "Title (optional)")
+	if c.Button(uikit.ID("App.drawJukeboxEntries/+ Add song"), sdl.Rect{X: x + wide - 148, Y: y, W: 148, H: btnH}, "+ Add song") {
 		if a.juke.AddEntry(a.jukeOpen, a.jukeAddTitle, a.jukeAddURL) {
 			a.jukeAddURL, a.jukeAddTitle = "", ""
 		} else {
@@ -393,7 +393,7 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	}
 	y += fieldH + 8
 
-	a.jukeSearch, _ = c.TextField("jukesearch", sdl.Rect{X: x, Y: y, W: 260, H: fieldH}, a.jukeSearch, "Search songs in this playlist…")
+	a.jukeSearch, _ = c.TextField(uikit.ID("jukesearch"), sdl.Rect{X: x, Y: y, W: 260, H: fieldH}, a.jukeSearch, "Search songs in this playlist…")
 	y += fieldH + 8
 
 	query := strings.ToLower(strings.TrimSpace(a.jukeSearch))
@@ -412,7 +412,7 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 		a.jukeScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
-	a.jukeScroll = c.VScrollbar("jukeentscroll", track, a.jukeScroll, int32(rows)*lineH, listH)
+	a.jukeScroll = c.VScrollbar(uikit.ID("jukeentscroll"), track, a.jukeScroll, int32(rows)*lineH, listH)
 	rowY := listTop - a.jukeScroll
 	rowW := wide - uikit.ScrollBarW - 6
 	for i := 0; i < rows; i++ {
@@ -423,10 +423,10 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 			r := sdl.Rect{X: x, Y: rowY, W: rowW, H: lineH - 3}
 			if query != "" {
 				if ri := a.jukeFiltered[i]; ri >= 0 && ri < len(pl.Entries) {
-					a.drawJukeEntryRow(pl.Entries[ri], ri, r)
+					a.drawJukeEntryRow(uikit.ID("App.drawJukeboxEntries/drawJukeEntryRow").At(ri), pl.Entries[ri], ri, r)
 				}
 			} else {
-				a.drawJukeEntryRow(pl.Entries[i], i, r)
+				a.drawJukeEntryRow(uikit.ID("App.drawJukeboxEntries/drawJukeEntryRow").At(i), pl.Entries[i], i, r)
 			}
 		}
 		rowY += lineH
@@ -441,27 +441,27 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 }
 
 // drawJukeEntryRow draws one song: play (button or row click), open, share, remove.
-func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
+func (a *App) drawJukeEntryRow(id uikit.WidgetID, e config.JukeboxEntry, idx int, r sdl.Rect) {
 	c := a.ctx
 	c.Fill(r, uikit.ColPanel)
 	bx := r.X + r.W - 28
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 26, H: r.H}, "×") {
+	if c.Button(id.With("×"), sdl.Rect{X: bx, Y: r.Y, W: 26, H: r.H}, "×") {
 		a.juke.RemoveEntry(a.jukeOpen, idx)
 		return
 	}
 	bx -= 70
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 66, H: r.H}, "Share") {
+	if c.Button(id.With("Share"), sdl.Rect{X: bx, Y: r.Y, W: 66, H: r.H}, "Share") {
 		a.jukeShare(e.URL)
 	}
 	bx -= 64
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 60, H: r.H}, "Open") {
+	if c.Button(id.With("Open"), sdl.Rect{X: bx, Y: r.Y, W: 60, H: r.H}, "Open") {
 		a.openBrowser(schemeForOpen(e.URL)) // a bare "www." link saved from a log opens with https://
 	}
 	bx -= 50
 	a.drawJukeKeyBadge(sdl.Rect{X: bx, Y: r.Y, W: 46, H: r.H}, e.Key, fmt.Sprintf("e:%d:%d", a.jukeOpen, idx))
 	// A labelled button because a play glyph is missing from fonts without Geometric Shapes.
 	bx -= 60
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 56, H: r.H}, "Play") {
+	if c.Button(id.With("Play"), sdl.Rect{X: bx, Y: r.Y, W: 56, H: r.H}, "Play") {
 		a.jukePlay(e.URL)
 	}
 	bx -= 28
@@ -473,7 +473,7 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 	c.Fill(sr, uikit.ColPanelHi)
 	c.IconLabel(sr, "★", starCol)
 	c.Tooltip(sr, "Favorite this song (★) — find it fast in the Favorites view")
-	if c.ClickedIn(sr) {
+	if c.Pressable(id.With("sr"), sr, uikit.PressOpts{}).Clicked {
 		a.juke.SetEntryFav(a.jukeOpen, idx, !e.Fav)
 	}
 	label := e.Title
@@ -486,7 +486,7 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
 	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, uikit.ColText)
-	if c.ClickedIn(titleHit) {
+	if c.Pressable(id.With("titleHit"), titleHit, uikit.PressOpts{}).Clicked {
 		a.jukePlay(e.URL)
 	}
 }
@@ -568,12 +568,11 @@ func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	c.Fill(r, uikit.ColPanelHi)
 	c.LabelClipped(r.X+4, r.Y+(r.H-14)/2, r.W-6, label, col)
 	c.Tooltip(r, "Bind a key (click, then press a key) — it fires on "+bareBindChordPrefix+"that key. Right-click clears.")
-	if c.Hovering(r) {
-		if c.Clicked() {
-			a.jukeBindFor = target
-			c.Blur() // the capture owns the next keypress
-		} else if c.RightClicked() && bound != "" {
-			a.applyJukeKey(target, "")
-		}
+	press := c.Pressable(uikit.ID("App.drawJukeKeyBadge").With(target), r, uikit.PressOpts{})
+	if press.Clicked {
+		a.jukeBindFor = target
+		c.Blur() // the capture owns the next keypress
+	} else if c.Hovering(r) && c.RightClicked() && bound != "" {
+		a.applyJukeKey(target, "")
 	}
 }

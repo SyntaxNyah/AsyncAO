@@ -204,7 +204,7 @@ func (a *App) closeTopOverlay() bool {
 	// would leave the screen with the pane still open.
 	case a.menuBarOpen():
 		a.closeMenuBar()
-	case c.OpenDropdown() != "":
+	case c.OpenDropdown() != uikit.NoWidget:
 		c.CloseDropdown() // an open dropdown first
 	case a.paletteOpen: // #39: the palette sits above everything it launches
 		a.paletteOpen = false
@@ -658,7 +658,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	// Title bar / drag handle.
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
 	c.Label(r.X+10, r.Y+6, "AsyncAO Extras", pal.text)
-	if c.ButtonCol(sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 4, W: 20, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
+	if c.ButtonCol(uikit.ID("App.drawExtrasMainBox/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 4, W: 20, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
 		a.showWidgets = false
 		if !a.extrasCloseHintShown { // tell them how to get it back — once per session
 			a.extrasCloseHintShown = true
@@ -680,7 +680,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	drawVol := func(id, label string, val int) int {
 		c.Label(r.X+10, volY+2, label, pal.text)
 		track := sdl.Rect{X: r.X + 62, Y: volY + 4, W: r.W - 62 - 48, H: 12}
-		nv := int(c.Slider("exvol:"+id, track, int32(val), 100))
+		nv := int(c.Slider(uikit.ID("exvol:").With(id), track, int32(val), 100))
 		c.Label(r.X+r.W-42, volY+2, strconv.Itoa(nv)+"%", uikit.ColTextDim)
 		volY += extrasVolRowH
 		return nv
@@ -716,7 +716,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	}
 	a.extrasScroll = value.Clamp(a.extrasScroll, 0, g.maxScroll) // a tear-off can shrink the content under us
 	if g.barW > 0 {
-		a.extrasScroll = c.VScrollbar("extrasgrid",
+		a.extrasScroll = c.VScrollbar(uikit.ID("extrasgrid"),
 			sdl.Rect{X: g.view.X + g.view.W - extrasScrollW, Y: g.view.Y, W: extrasScrollW, H: g.view.H},
 			a.extrasScroll, g.contentH, g.view.H)
 	}
@@ -739,7 +739,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 			c.PopClip(prevClip)
 			return // grid changed — stop drawing stale cells this frame
 		}
-		if c.ButtonCol(br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
+		if c.ButtonCol(uikit.ID("App.drawExtrasMainBox").With(wd.label).At(id), br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
 			c.PopClip(prevClip)
 			wd.run()
 			return // an action can open a sub-panel / switch screen — stop here
@@ -748,7 +748,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		if wd.key != "" {
 			tip += "  ·  Ctrl+" + strings.ToUpper(a.hotkeyFor(wd.key))
 		}
-		c.TooltipAfter("fextra:"+wd.label, br, tip)
+		c.TooltipAfter(uikit.ID("fextra:").With(wd.label), br, tip)
 	}
 	c.PopClip(prevClip)
 	c.LabelClipped(r.X+10, r.Y+r.H-18, r.W-20-extrasGripSz,
@@ -887,7 +887,7 @@ func (a *App) drawTornWidget(i int, w, h int32, pressed *bool) {
 	c.Border(r, pal.border)
 	// Title strip = drag handle + close. Identity lives on the body button.
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, pal.title)
-	if c.ButtonCol(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
+	if c.ButtonCol(uikit.ID("App.drawTornWidget/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x", pal.bg, pal.title, pal.border, pal.text) {
 		a.reattachWidget(i)
 		return
 	}
@@ -896,10 +896,10 @@ func (a *App) drawTornWidget(i int, w, h int32, pressed *bool) {
 	grip := sdl.Rect{X: r.X + r.W - detachedGripSz, Y: r.Y + r.H - detachedGripSz, W: detachedGripSz, H: detachedGripSz}
 	a.handleDetachedResize(i, grip, r, w, h, pressed)
 	body := sdl.Rect{X: r.X + 8, Y: r.Y + extrasTitleH + 6, W: r.W - 16, H: r.H - extrasTitleH - 12}
-	if c.ButtonCol(body, wd.label, pal.bg, pal.title, pal.border, pal.text) {
+	if c.ButtonCol(uikit.ID("App.drawTornWidget").With(wd.label), body, wd.label, pal.bg, pal.title, pal.border, pal.text) {
 		wd.run()
 		return
 	}
 	a.ctx.ResizeGrip(grip) // over the body's corner, so it's always visible
-	c.TooltipAfter("fdetach:"+wd.label, body, wd.desc)
+	c.TooltipAfter(uikit.ID("fdetach:").With(wd.label), body, wd.desc)
 }

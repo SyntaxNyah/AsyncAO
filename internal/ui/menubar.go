@@ -13,8 +13,8 @@ package ui
 //
 // While a pane is open the bar holds the modal and must release it the frame it closes: an unreleased modal freezes
 // the whole UI.
-// The bar hit-tests with raw PointIn because its own modal state blanks Hovering(). A click outside the strip and pane
-// closes it and is swallowed.
+// The bar suspends its own modal and overlay fence for Pressable input. Raw PointIn remains for hover-to-switch and
+// right-click. An unclaimed press outside the strip and panes closes the menu and is swallowed.
 // Escape closes through closeTopOverlay; a popup that skips it lets Esc leave the screen and reappears on return.
 //
 // Colours come from ActiveColors (the user's chrome preset), not the Col* globals an AO2 theme overwrites, so the
@@ -749,15 +749,28 @@ func (a *App) otherModalFenceHeld() bool {
 	return a.activeScreen().rosterMenuFenceOn || a.activeScreen().musicMenuFenceOn || a.updateFenceOn
 }
 
-// menuBarInput resolves the bar's own interaction, with raw PointIn because the modal state blanks Hovering().
+// menuBarInput resolves the bar's own interaction. Raw hit tests remain for hover-to-switch and right-click; left
+// actions use capture while this owner pass suspends the bar's modal and overlay fence.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
+	modal := c.SuspendModal()
+	defer c.RestoreModal(modal)
+	owner := c.PushOverlayOwner(a.menuBar.mark)
+	defer c.PopOverlayOwner(owner)
 	mx, my := c.Mouse()
 	title := a.menuBarTitleAt(mx, my)
 	open := menuBarIndexOf(a.menuOpen)
 
+	titleClicked := -1
+	for i := range menuBarMenus {
+		id := uikit.ID("App.menuBarInput/title").With(menuBarMenus[i].title)
+		if c.Pressable(id, a.menuBarTitleRect(i), uikit.PressOpts{}).Clicked {
+			titleClicked = i
+		}
+	}
 	switch {
-	case title >= 0 && c.Clicked():
+	case titleClicked >= 0:
+		title = titleClicked
 		if open == title {
 			a.closeMenuBar()
 		} else {
@@ -775,6 +788,7 @@ func (a *App) menuBarInput(w, h int32) {
 		return
 	}
 	items := menuBarMenus[open].items
+	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[open].title)
 	pane := a.menuPaneRect(open, w, h)
 	row := menuPaneRowAt(pane, items, mx, my)
 
@@ -796,27 +810,80 @@ func (a *App) menuBarInput(w, h int32) {
 		sub = -1
 	}
 
-	if !c.Clicked() && !c.RightClicked() {
-		return
+	// The child paints above its parent, so its rows and background ask for the press first.
+	subClicked := -1
+	if sub >= 0 {
+		subID := menuID.With("submenu").With(items[sub].label)
+		for i := range items[sub].sub {
+			it := &items[sub].sub[i]
+			if it.kind == menuItemSeparator {
+				continue
+			}
+			r := menuPaneRowRect(subPane, items[sub].sub, i)
+			if !menuPaneRowFits(subPane, r) {
+				break
+			}
+			if c.Pressable(subID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
+				subClicked = i
+			}
+		}
+		c.Pressable(subID.With("panel"), subPane, uikit.PressOpts{})
 	}
+	rowClicked := -1
+	for i := range items {
+		it := &items[i]
+		if it.kind == menuItemSeparator {
+			continue
+		}
+		r := menuPaneRowRect(pane, items, i)
+		if !menuPaneRowFits(pane, r) {
+			break
+		}
+		if c.Pressable(menuID.With("row").At(i), r, uikit.PressOpts{}).Clicked {
+			rowClicked = i
+		}
+	}
+	c.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
+	c.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
+
+	acted := false
 	switch {
-	case sub >= 0 && uikit.PointIn(mx, my, subPane):
-		if r := menuPaneRowAt(subPane, items[sub].sub, mx, my); r >= 0 {
-			a.fireMenuItem(&items[sub].sub[r])
-		}
-	case uikit.PointIn(mx, my, pane):
-		if row >= 0 {
-			a.fireMenuItem(&items[row])
-		}
-	case uikit.PointIn(mx, my, a.menuBar.strip):
-		// The strip's empty stretch: swallow, but a press on the bar's background is not a dismissal.
-	default:
-		a.closeMenuBar()
+	case subClicked >= 0:
+		a.fireMenuItem(&items[sub].sub[subClicked])
+		acted = true
+	case rowClicked >= 0:
+		a.fireMenuItem(&items[rowClicked])
+		acted = true
 	}
-	// Swallow the click: raw PointIn sites (layout editors, an open dropdown's rows) would otherwise see the press
-	// meant to put the menu away.
-	c.TakeClick()
-	c.TakeRightClick()
+	if acted {
+		c.TakeClick()
+	}
+	if c.RightClicked() && !acted {
+		switch {
+		case sub >= 0 && uikit.PointIn(mx, my, subPane):
+			if r := menuPaneRowAt(subPane, items[sub].sub, mx, my); r >= 0 {
+				a.fireMenuItem(&items[sub].sub[r])
+			}
+		case uikit.PointIn(mx, my, pane):
+			if row >= 0 {
+				a.fireMenuItem(&items[row])
+			}
+		case uikit.PointIn(mx, my, a.menuBar.strip):
+			// The strip's empty stretch: swallow, but a press on the bar's background is not a dismissal.
+		default:
+			a.closeMenuBar()
+		}
+		c.TakeRightClick()
+	}
+
+	// A press outside every painted menu surface closes the bar and belongs to no widget underneath.
+	downX, downY := c.PressPos()
+	outside := !uikit.PointIn(downX, downY, a.menuBar.strip) && !uikit.PointIn(downX, downY, pane) &&
+		(sub < 0 || !uikit.PointIn(downX, downY, subPane))
+	if outside && c.TakePressOutside(a.menuBar.strip) {
+		a.closeMenuBar()
+		c.TakeClick()
+	}
 }
 
 // fireMenuItem runs one row: disabled and separator rows do nothing, a submenu opens its child, anything else fires and

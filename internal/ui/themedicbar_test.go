@@ -97,7 +97,7 @@ func TestThemedICInputAcceptsAClickWhereTheCramUsedToBe(t *testing.T) {
 	if in.W <= cramLead {
 		t.Skipf("the staged rect is %d px wide, too narrow for the cram lead to be meaningful", in.W)
 	}
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	pointAt(a.ctx, in.X+cramLead/2, in.Y+in.H/2)
 	click(a.ctx)
 	press(a.ctx) // held again at once: this frame's press edge and its click
@@ -105,7 +105,7 @@ func TestThemedICInputAcceptsAClickWhereTheCramUsedToBe(t *testing.T) {
 	a.drawCourtroom(w, h)
 
 	if a.ctx.Focused() != icFieldID {
-		t.Errorf("clicking %d px into the theme's own input rect focused %q, want the IC field — the cram is back",
+		t.Errorf("clicking %d px into the theme's own input rect focused %d, want the IC field — the cram is back",
 			cramLead/2, a.ctx.Focused())
 	}
 }
@@ -210,7 +210,10 @@ func TestShoutAdjacentIconsUseThemeArt(t *testing.T) {
 	}
 	// And the draw site must actually route through the art path.
 	src := readSourceFile(t, "theme_layout.go")
-	for _, want := range []string{`a.drawThemeButton("realization"`, `a.drawThemeButton("screenshake"`} {
+	for _, want := range []string{
+		`a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/realization"), "realization"`,
+		`a.drawThemeButton(uikit.ID("App.drawCourtroomThemed/drawThemeButton/screenshake"), "screenshake"`,
+	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the draw site does not call %s — the art stem would never be used", want)
 		}

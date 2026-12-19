@@ -164,32 +164,52 @@ func (c *Ctx) devTextWidthWeight(f *ttf.Font, text string, bold bool) (int32, bo
 // pressedShadePct darkens a control's hover colour while the mouse button holds it down.
 const pressedShadePct = 75
 
-// pressedIn reports whether the held mouse button went down inside r.
-func (c *Ctx) pressedIn(r sdl.Rect) bool {
-	return c.mouseDown && PointIn(c.downX, c.downY, r)
-}
-
-// faceColor is a clickable control's fill: idle, hovered, or held down.
-func (c *Ctx) faceColor(r sdl.Rect, idle, hover sdl.Color) sdl.Color {
+// faceColor is a clickable control's fill: idle, hovered, or held down over it.
+func faceColor(p PressResult, idle, hover sdl.Color) sdl.Color {
 	switch {
-	case !c.Hovering(r):
+	case !p.Hover:
 		return idle
-	case c.pressedIn(r):
+	case p.Pressed:
 		return ScaleColor(hover, pressedShadePct)
 	}
 	return hover
 }
 
-// Button draws a clickable button; returns true on click.
-func (c *Ctx) Button(r sdl.Rect, label string) bool {
-	return c.ButtonCol(r, label, ColPanel, ColPanelHi, ColAccent, ColText)
+// thumbHover reports the pointer over a scrollbar or slider that no other widget holds.
+func (c *Ctx) thumbHover(grab sdl.Rect) bool { return c.capture == NoWidget && c.Hovering(grab) }
+
+// pressField gives a text field a new press on it, with the keyboard; a new press elsewhere takes the keyboard away.
+func (c *Ctx) pressField(id WidgetID, r sdl.Rect) bool {
+	if !c.pressFresh {
+		return false
+	}
+	if c.takePress(id, r) {
+		c.selectAll = false
+		c.focusID = id
+		return true
+	}
+	if c.focusID == id {
+		c.selectAll = false
+		c.focusID = NoWidget
+	}
+	return false
+}
+
+// Button draws a clickable button; returns true on click. The optional press options default to release activation.
+func (c *Ctx) Button(id WidgetID, r sdl.Rect, label string, opts ...PressOpts) bool {
+	return c.ButtonCol(id, r, label, ColPanel, ColPanelHi, ColAccent, ColText, opts...)
 }
 
 // ButtonCol is Button in explicit colours (bg, hover bg, border, label) — so a
 // themed panel can colour its own buttons. Same look, click semantics and cost
 // as Button; Button is just ButtonCol in the stock palette.
-func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.Color) bool {
-	col := c.faceColor(r, bg, hoverBg)
+func (c *Ctx) ButtonCol(id WidgetID, r sdl.Rect, label string, bg, hoverBg, border, text sdl.Color, opts ...PressOpts) bool {
+	opt := PressOpts{}
+	if len(opts) > 0 {
+		opt = opts[0]
+	}
+	p := c.Pressable(id, r, opt)
+	col := faceColor(p, bg, hoverBg)
 	// A non-sharp chrome shape draws 9-sliced alpha masks and insets the label by shapeLabelInset so glyphs avoid the
 	// corner curve. Sharp, or before the masks are resident, draws plain Fill+Border+label.
 	shaped := c.shaped()
@@ -216,7 +236,7 @@ func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.
 		}
 		c.blitLabel(t, x, r.Y+(r.H-lh)/2, w)
 	}
-	return c.ClickedIn(r)
+	return p.Clicked
 }
 
 // Checkbox draws a toggle; returns the (possibly flipped) value. CheckboxBoxPx is the tick box side, CheckboxLabelGapPx
@@ -286,7 +306,7 @@ func (c *Ctx) fitRowLabel(x int32, label string) (string, bool) {
 	return s, false
 }
 
-func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
+func (c *Ctx) Checkbox(id WidgetID, x, y int32, label string, value bool) bool {
 	if c.onRow != nil {
 		c.onRow(label, y) // settings-search collect pass (#26 gather): record and draw as normal — the FULL label, so search still matches text the row had to shorten
 	}
@@ -303,8 +323,10 @@ func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
 	hit := sdl.Rect{X: x, Y: y, W: box + CheckboxLabelGapPx + w, H: box}
 	r := sdl.Rect{X: x, Y: y, W: box, H: box}
 	face := ColPanel
+	var p PressResult
 	if !c.muted {
-		face = c.faceColor(hit, ColPanel, ColPanelHi)
+		p = c.Pressable(id, hit, PressOpts{})
+		face = faceColor(p, ColPanel, ColPanelHi)
 	}
 	c.Fill(r, face)
 	c.Border(r, frame)
@@ -318,7 +340,7 @@ func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
 	if !fit {
 		c.Tooltip(hit, label) // the sentence the row could not fit is one hover away
 	}
-	if !c.muted && c.ClickedIn(hit) {
+	if p.Clicked {
 		return !value
 	}
 	return value
@@ -398,15 +420,17 @@ func checkboxBoxY(r sdl.Rect) int32 {
 }
 
 // CheckboxIn is Checkbox fitted to a design rect (AO2 set_size_and_pos), for toggles narrower than their label. The box
-// is centred vertically (floored at zero) and the label is clipped to the rest. It takes no id, like Checkbox: c.onRow
-// collects by label.
-func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
+// is centred vertically (floored at zero) and the label is clipped to the rest.
+func (c *Ctx) CheckboxIn(id WidgetID, r sdl.Rect, label string, value bool) bool {
 	if c.onRow != nil {
 		c.onRow(label, r.Y) // settings-search collect pass, as Checkbox does
 	}
 	box := CheckboxBoxPx
 	b := sdl.Rect{X: r.X, Y: checkboxBoxY(r), W: box, H: box}
-	c.Fill(b, c.faceColor(r, ColPanel, ColPanelHi))
+	// The hit area is the theme's rect, not the ink, so a truncated label does not shrink the click target. AO2 design
+	// rects can overlap (aceattorney2x guard and additive overlap by 58 px); only the first one drawn takes the press.
+	p := c.Pressable(id, r, PressOpts{})
+	c.Fill(b, faceColor(p, ColPanel, ColPanelHi))
 	c.Border(b, ColAccent)
 	if value {
 		inner := sdl.Rect{
@@ -418,39 +442,35 @@ func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
 	if avail := c.CheckboxLabelAvail(r); avail > 0 {
 		c.LabelClipped(r.X+box+CheckboxLabelGapPx, b.Y, avail, label, ColText)
 	}
-	// The hit area is the theme's rect, not the ink, so a truncated label does not shrink the click target. The click
-	// is consumed because AO2 design rects can overlap (aceattorney2x guard and additive overlap by 58 px) and
-	// immediate mode would otherwise fire both.
-	if c.ClickedIn(r) {
-		c.clicked = false
+	if p.Clicked {
 		return !value
 	}
 	return value
 }
 
 // FocusField queues keyboard focus onto a TextField id (AO2-Client focus_ic_input).
-func (c *Ctx) FocusField(id string) { c.focusNext = id }
+func (c *Ctx) FocusField(id WidgetID) { c.focusNext = id }
 
 // Focused is the id of the field that has the keyboard, "" for none.
-func (c *Ctx) Focused() string { return c.focusID }
+func (c *Ctx) Focused() WidgetID { return c.focusID }
 
 // Focus gives field id the keyboard now, with its caret shown.
-func (c *Ctx) Focus(id string) {
+func (c *Ctx) Focus(id WidgetID) {
 	c.focusID = id
 	c.caretOn, c.caretAcc = true, 0
 }
 
 // Blur takes the keyboard from every field and drops the selection.
 func (c *Ctx) Blur() {
-	c.focusID = ""
+	c.focusID = NoWidget
 	c.selAnchor = -1
 }
 
 // PassFocusRequest moves a FocusField request made on c to another Ctx, for a window whose fields live in another.
 func (c *Ctx) PassFocusRequest(to *Ctx) {
-	if c.focusNext != "" {
+	if c.focusNext != NoWidget {
 		to.FocusField(c.focusNext)
-		c.focusNext = ""
+		c.focusNext = NoWidget
 	}
 }
 
@@ -458,20 +478,14 @@ func (c *Ctx) PassFocusRequest(to *Ctx) {
 func (c *Ctx) CaretShown() bool { return c.caretOn }
 
 // ResetCaret puts the focused field's caret at the end of its text at the next draw.
-func (c *Ctx) ResetCaret() { c.caretField = "" }
-
-// Dragging is the id of the widget that holds the pointer for a drag, "" for none.
-func (c *Ctx) Dragging() string { return c.dragID }
-
-// ClaimDrag gives the pointer to widget id until the button goes up, so no other widget starts a drag under it.
-func (c *Ctx) ClaimDrag(id string) { c.dragID = id }
+func (c *Ctx) ResetCaret() { c.caretField = NoWidget }
 
 // OpenDropdown is the id of the open dropdown, "" for none.
-func (c *Ctx) OpenDropdown() string { return c.ddOpen }
+func (c *Ctx) OpenDropdown() WidgetID { return c.ddOpen }
 
 // OverOpenDropdown reports the pointer over the open dropdown's list.
 func (c *Ctx) OverOpenDropdown() bool {
-	return c.ddOpen != "" && PointIn(c.mouseX, c.mouseY, c.ddOpenList)
+	return c.ddOpen != NoWidget && PointIn(c.mouseX, c.mouseY, c.ddOpenList)
 }
 
 // SetCursor asks for the pointer shape this frame.
@@ -481,10 +495,10 @@ func (c *Ctx) SetCursor(shape sdl.SystemCursor) { c.cursor = shape }
 func (c *Ctx) PointerBlocked() bool { return c.pointerBlocked }
 
 // HoverPreviewTrigger is the rect of the widget whose hover preview is armed; false when none is.
-func (c *Ctx) HoverPreviewTrigger() (sdl.Rect, bool) { return c.hoverRect, c.hoverID != "" }
+func (c *Ctx) HoverPreviewTrigger() (sdl.Rect, bool) { return c.hoverRect, c.hoverID != NoWidget }
 
 // DisarmHoverPreview stops the hover preview's dwell, so a pointer still on its trigger does not open it again.
-func (c *Ctx) DisarmHoverPreview() { c.hoverID = "" }
+func (c *Ctx) DisarmHoverPreview() { c.hoverID = NoWidget }
 
 // SetRowCollector makes every labelled settings row report its label and y to collect; nil stops it.
 func (c *Ctx) SetRowCollector(collect func(label string, y int32)) { c.onRow = collect }
@@ -499,20 +513,20 @@ func (c *Ctx) CollectRow(label string, y int32) {
 // ReserveFieldTail declares px logical pixels at the right edge of the next text field with this id as covered by
 // something the caller paints on top (the IC counter, the muted chip), so the value clips before that band. One
 // reservation is kept, consumed by the first matching field and cleared by BeginFrame. px <= 0 is a no-op.
-func (c *Ctx) ReserveFieldTail(id string, px int32) {
-	if id == "" || px <= 0 {
+func (c *Ctx) ReserveFieldTail(id WidgetID, px int32) {
+	if id == NoWidget || px <= 0 {
 		return
 	}
 	c.tailReserveID, c.tailReserveW = id, px
 }
 
 // takeFieldTail consumes a pending ReserveFieldTail for id (0 if none or declared for another field).
-func (c *Ctx) takeFieldTail(id string) int32 {
+func (c *Ctx) takeFieldTail(id WidgetID) int32 {
 	if c.tailReserveID != id {
 		return 0
 	}
 	w := c.tailReserveW
-	c.tailReserveID, c.tailReserveW = "", 0
+	c.tailReserveID, c.tailReserveW = NoWidget, 0
 	return w
 }
 
@@ -531,7 +545,7 @@ func (c *Ctx) WheelIn(r sdl.Rect) int32 {
 // FieldDrewLastFrame reports whether a TextField with this id was painted on the last frame that drew. It reads
 // drawnFieldSeq, not fieldSeq: fieldSeq is the list this pass is building and is already emptied by BeginDraw when
 // pre-screen callers run. drawnFieldSeq survives skipped frames, which the Tab cycle needs too.
-func (c *Ctx) FieldDrewLastFrame(id string) bool {
+func (c *Ctx) FieldDrewLastFrame(id WidgetID) bool {
 	for _, f := range c.drawnFieldSeq {
 		if f == id {
 			return true
@@ -541,7 +555,7 @@ func (c *Ctx) FieldDrewLastFrame(id string) bool {
 }
 
 // cycleField picks the next focus target for Tab / Shift+Tab in draw order, wrapping; with nothing focused, the first.
-func cycleField(seq []string, cur string, back bool) string {
+func cycleField(seq []WidgetID, cur WidgetID, back bool) WidgetID {
 	for i, id := range seq {
 		if id != cur {
 			continue
@@ -563,29 +577,29 @@ type fieldOpts struct {
 }
 
 // TextField edits value in place; id keys focus. Returns (newValue, enterPressed).
-func (c *Ctx) TextField(id string, r sdl.Rect, value string, placeholder string) (string, bool) {
+func (c *Ctx) TextField(id WidgetID, r sdl.Rect, value string, placeholder string) (string, bool) {
 	return c.textField(id, r, value, placeholder, false, fieldOpts{})
 }
 
 // TextFieldBare is TextField without its own background and frame, for a field inside a box the caller draws.
-func (c *Ctx) TextFieldBare(id string, r sdl.Rect, value string, placeholder string) (string, bool) {
+func (c *Ctx) TextFieldBare(id WidgetID, r sdl.Rect, value string, placeholder string) (string, bool) {
 	return c.textField(id, r, value, placeholder, false, fieldOpts{bare: true})
 }
 
 // TextFieldEmoji is TextField that draws emoji and non-Latin runes through the per-glyph fallback raster; plain ASCII
 // stays on the single-font path.
-func (c *Ctx) TextFieldEmoji(id string, r sdl.Rect, value, placeholder string, primary, emoji *ttf.Font) (string, bool) {
+func (c *Ctx) TextFieldEmoji(id WidgetID, r sdl.Rect, value, placeholder string, primary, emoji *ttf.Font) (string, bool) {
 	return c.textField(id, r, value, placeholder, false, fieldOpts{primary: primary, emoji: emoji})
 }
 
 // PasswordField is TextField rendered as asterisks. Ctrl+C/X never put the secret on the clipboard; Ctrl+X still
 // clears.
-func (c *Ctx) PasswordField(id string, r sdl.Rect, value string, placeholder string) (string, bool) {
+func (c *Ctx) PasswordField(id WidgetID, r sdl.Rect, value string, placeholder string) (string, bool) {
 	return c.textField(id, r, value, placeholder, true, fieldOpts{})
 }
 
 // PasswordFieldBare is PasswordField without its own background and frame, for a field inside a box the caller draws.
-func (c *Ctx) PasswordFieldBare(id string, r sdl.Rect, value string, placeholder string) (string, bool) {
+func (c *Ctx) PasswordFieldBare(id WidgetID, r sdl.Rect, value string, placeholder string) (string, bool) {
 	return c.textField(id, r, value, placeholder, true, fieldOpts{bare: true})
 }
 
@@ -740,7 +754,7 @@ func editStep(value string, caret int, in editInput) (string, int) {
 	return value, caret
 }
 
-func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string, mask bool, fb fieldOpts) (string, bool) {
+func (c *Ctx) textField(id WidgetID, r sdl.Rect, value string, placeholder string, mask bool, fb fieldOpts) (string, bool) {
 	c.fieldSeq = append(c.fieldSeq, id) // Tab-cycle order = draw order
 	hover := c.Hovering(r)
 	if hover {
@@ -749,21 +763,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 	// Out-of-band changes (macro fill, palette template, own-echo IC clear) enter the history here so Ctrl+Z restores
 	// them (fieldhistory.go).
 	hist := c.fieldTrack(id, value)
-	press := c.mouseDown && !c.prevMouseDown
-	if press && hover && c.dragID == "" {
-		// Focus moves on press so a drag-selection starts immediately; the release block still covers click-away and
-		// synthetic clicks.
-		c.selectAll = false
-		c.focusID = id
-	}
-	if c.clicked && c.dragID != id { // our drag-select's release is not a click: never unfocus/refocus on it
-		c.selectAll = false // any single click drops a pending select-all
-		if hover {
-			c.focusID = id
-		} else if c.focusID == id {
-			c.focusID = ""
-		}
-	}
+	press := c.pressField(id, r)
 	focused := c.focusID == id
 
 	if !fb.bare {
@@ -790,10 +790,10 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 		return v
 	}
 	if !focused && c.caretField == id {
-		c.caretField = "" // dropped focus → a future re-focus resets the caret to the end
+		c.caretField = NoWidget // dropped focus → a future re-focus resets the caret to the end
 	}
 	if !focused && c.fieldScrollID == id {
-		c.fieldScrollID, c.fieldScroll = "", 0 // …and the view goes back to head-aligned
+		c.fieldScrollID, c.fieldScroll = NoWidget, 0 // …and the view goes back to head-aligned
 	}
 
 	enter := false
@@ -818,7 +818,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 		// Mouse: press places the caret and anchors a selection, holding drags the caret end, shift+press extends from
 		// the caret. Measured through fieldRaster, the raster the field draws with, so non-Latin text maps clicks to
 		// the right rune.
-		if (press && hover && c.dragID == "") || (c.dragID == id && c.mouseDown) {
+		if press || (c.capture == id && c.mouseDown) {
 			pre := maskOf(value)
 			preRaster := c.fieldRaster(fb, mask, pre)
 			// Use the scroll this field was drawn with last frame, never a re-derived one: re-centring the caret moved
@@ -829,7 +829,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 				preScroll = c.fieldScroll
 			}
 			idx := c.fieldIndexAtX(pre, preRaster, c.mouseX-(r.X+padX)+preScroll)
-			if press && hover && c.dragID == "" {
+			if press {
 				if c.shiftHeld {
 					if c.selAnchor < 0 {
 						c.selAnchor = c.caret // shift+click: extend from the old caret
@@ -837,7 +837,6 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 				} else {
 					c.selAnchor = idx
 				}
-				c.dragID = id // own the drag: selecting keeps working past the box edge
 			}
 			c.caret = idx
 		}
@@ -1316,20 +1315,23 @@ type ddDraw struct {
 // ddMaxVisibleRows caps an open dropdown list's height; longer lists wheel-scroll.
 const ddMaxVisibleRows = 12
 
+// ddNoRow is "the press was not on a row of the open list".
+const ddNoRow = -1
+
 // Dropdown is a click-to-open selector. Closed, it shows options[cur] and a chevron; open, the list paints above
 // everything and the pointer is modally captured. Returns the (possibly new) index and whether it changed.
-func (c *Ctx) Dropdown(id string, r sdl.Rect, options []string, cur int) (int, bool) {
+func (c *Ctx) Dropdown(id WidgetID, r sdl.Rect, options []string, cur int) (int, bool) {
 	return c.dropdownEx(id, r, options, cur, 0, 0, nil)
 }
 
 // DropdownThumbs is Dropdown with a thumbnail strip on each open row: rowHWant is the open-row height, thumbW the strip
 // width, and thumb paints the idx-th image in FinishFrame on the render thread, so on-demand cachedPage/Prefetch is
 // safe.
-func (c *Ctx) DropdownThumbs(id string, r sdl.Rect, options []string, cur int, rowHWant, thumbW int32, thumb func(idx int, r sdl.Rect)) (int, bool) {
+func (c *Ctx) DropdownThumbs(id WidgetID, r sdl.Rect, options []string, cur int, rowHWant, thumbW int32, thumb func(idx int, r sdl.Rect)) (int, bool) {
 	return c.dropdownEx(id, r, options, cur, rowHWant, thumbW, thumb)
 }
 
-func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHWant, thumbW int32, thumb func(idx int, r sdl.Rect)) (int, bool) {
+func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, rowHWant, thumbW int32, thumb func(idx int, r sdl.Rect)) (int, bool) {
 	if len(options) == 0 {
 		return cur, false
 	}
@@ -1337,10 +1339,14 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 		cur = 0
 	}
 	open := c.ddOpen == id
+	var control PressResult
+	if !open {
+		control = c.Pressable(id, r, PressOpts{})
+	}
 
 	// Closed control: button chrome with the pick and a chevron.
 	bg := ColPanel
-	if c.Hovering(r) || open {
+	if control.Hover || open {
 		bg = ColPanelHi
 	}
 	if !c.bareBox {
@@ -1361,7 +1367,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	}
 
 	if !open {
-		if c.ClickedIn(r) {
+		if control.Clicked {
 			c.ddOpen = id
 			c.ddScroll = 0
 		}
@@ -1415,28 +1421,28 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 		c.ddScroll = 0
 	}
 
-	// Interaction resolves now; painting defers. Every branch consumes the click so later widgets cannot react to a
-	// click that landed on or dismissed the list.
+	// Interaction resolves now; painting defers. The open list takes every new press, so its release clicks nothing
+	// else. A press on the control or away from the list closes it; a row is picked by a press and release on it.
+	// Raw hit tests: the dropdown owns the pointer, past the blocking.
 	next, changed := cur, false
-	if c.clicked {
-		switch {
-		case PointIn(c.mouseX, c.mouseY, list): // raw: the dropdown owns the pointer, bypass the blocking
-			idx := int((c.mouseY - list.Y + c.ddScroll) / rowH)
-			if idx >= 0 && idx < len(options) {
-				next, changed = idx, idx != cur
-			}
-			c.ddOpen = ""
-			c.modalRelease = true
-		case PointIn(c.mouseX, c.mouseY, r):
-			// Toggling the control shut.
-			c.ddOpen = ""
-			c.modalRelease = true
-		default:
-			// Click-away closes and the click is swallowed.
-			c.ddOpen = ""
+	if c.pressFresh && c.capture != id {
+		c.capture = id
+		c.ddPressRow = ddNoRow
+		if PointIn(c.downX, c.downY, list) {
+			c.ddPressRow = int((c.downY - list.Y + c.ddScroll) / rowH)
+		} else {
+			c.ddOpen = NoWidget
 			c.modalRelease = true
 		}
+	}
+	if c.clicked && c.capture == id && c.ddOpen == id {
 		c.clicked = false
+		idx := int((c.mouseY - list.Y + c.ddScroll) / rowH)
+		if PointIn(c.mouseX, c.mouseY, list) && idx == c.ddPressRow && idx >= 0 && idx < len(options) {
+			next, changed = idx, idx != cur
+			c.ddOpen = NoWidget
+			c.modalRelease = true
+		}
 	}
 	c.ddDraws = append(c.ddDraws, ddDraw{
 		list: list, options: options, cur: next, scroll: c.ddScroll, rowH: rowH,
@@ -1449,8 +1455,8 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 // DropdownRowRightClicked reports the row index under the pointer when the open list for id was right-clicked, and
 // consumes the click so it cannot leak to a widget under the list. Row hit-testing lives in dropdownEx, so this is the
 // only way to get a per-row secondary action. Call it in the same frame, right after Dropdown/DropdownThumbs.
-func (c *Ctx) DropdownRowRightClicked(id string) (int, bool) {
-	if !c.rightClicked || id == "" || c.ddHitID != id || c.ddOpen != id {
+func (c *Ctx) DropdownRowRightClicked(id WidgetID) (int, bool) {
+	if !c.rightClicked || id == NoWidget || c.ddHitID != id || c.ddOpen != id {
 		return 0, false
 	}
 	if !PointIn(c.mouseX, c.mouseY, c.ddHitList) { // raw hit test: the open list owns the pointer
@@ -1485,16 +1491,16 @@ func (c *Ctx) TooltipGroup(r sdl.Rect) { c.tipGroup = r }
 const tooltipDwell = 2 * time.Second
 
 // TooltipAfter is Tooltip with a dwell: the hint shows after the pointer rests on r (keyed by id) for tooltipDwell.
-func (c *Ctx) TooltipAfter(id string, r sdl.Rect, text string) {
+func (c *Ctx) TooltipAfter(id WidgetID, r sdl.Rect, text string) {
 	c.TooltipAfterDelay(id, r, text, tooltipDwell)
 }
 
 // TooltipAfterDelay is TooltipAfter with a caller-chosen dwell. One shared timer (tipHoverID/tipHoverSince) backs both;
 // moving off r or to another id resets it.
-func (c *Ctx) TooltipAfterDelay(id string, r sdl.Rect, text string, delay time.Duration) {
+func (c *Ctx) TooltipAfterDelay(id WidgetID, r sdl.Rect, text string, delay time.Duration) {
 	if text == "" || c.modalOn || !c.Hovering(r) {
 		if c.tipHoverID == id {
-			c.tipHoverID = ""
+			c.tipHoverID = NoWidget
 		}
 		return
 	}
@@ -1695,17 +1701,17 @@ type thumbDrag struct {
 
 // dragThumb returns the value after this frame's drag. Only a press that began on the control takes it. A press on the
 // thumb moves it from where it is; one on the bare track brings the thumb's centre there first.
-func (c *Ctx) dragThumb(id string, grab sdl.Rect, value, maxVal int32, d thumbDrag) int32 {
+func (c *Ctx) dragThumb(id WidgetID, grab sdl.Rect, value, maxVal int32, d thumbDrag) int32 {
 	if !c.mouseDown || d.span <= 0 {
 		return value
 	}
-	if c.dragID == "" && c.Hovering(grab) && c.pressedIn(grab) {
-		c.dragID, c.dragFrom = id, value
+	if c.takePress(id, grab) {
+		c.dragFrom = value
 		if at := d.press - d.track - value*d.span/maxVal; at < 0 || at >= d.thumb {
 			c.dragFrom = hvalue.Clamp(d.press-d.track-d.thumb/2, 0, d.span) * maxVal / d.span
 		}
 	}
-	if c.dragID != id {
+	if c.capture != id {
 		return value
 	}
 	return hvalue.Clamp(c.dragFrom+(d.mouse-d.press)*maxVal/d.span, 0, maxVal)
@@ -1714,7 +1720,7 @@ func (c *Ctx) dragThumb(id string, grab sdl.Rect, value, maxVal int32, d thumbDr
 // VScrollbar draws a proportional vertical scrollbar and returns the scroll offset, updated by thumb drags: pressing
 // the track centres the thumb there. content and visible are pixel heights; the result is clamped to [0,
 // content-visible]. Draws nothing when everything fits.
-func (c *Ctx) VScrollbar(id string, track sdl.Rect, scroll, content, visible int32) int32 {
+func (c *Ctx) VScrollbar(id WidgetID, track sdl.Rect, scroll, content, visible int32) int32 {
 	// A degenerate panel gives visible <= 0; with empty content maxScroll is positive and thumbH divides by zero. Guard
 	// both: nothing scrolls or draws without content or a viewport.
 	if content <= 0 || visible <= 0 {
@@ -1741,7 +1747,7 @@ func (c *Ctx) VScrollbar(id string, track sdl.Rect, scroll, content, visible int
 	if c.bareBox {
 		col = ColLineHi
 	}
-	if c.dragID == id || c.Hovering(grab) {
+	if c.capture == id || c.thumbHover(grab) {
 		col = ColAccent
 	}
 	c.Fill(sdl.Rect{X: track.X, Y: thumbY, W: track.W, H: thumbH}, col)
@@ -1753,7 +1759,7 @@ func (c *Ctx) VScrollbar(id string, track sdl.Rect, scroll, content, visible int
 // step to 1/100 of the range (at least 1), so percent sliders step by 1.
 const sliderWheelDivisor = 100
 
-func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
+func (c *Ctx) Slider(id WidgetID, track sdl.Rect, value, maxVal int32) int32 {
 	if maxVal <= 0 {
 		return 0
 	}
@@ -1785,7 +1791,7 @@ func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
 		c.Fill(sdl.Rect{X: track.X, Y: track.Y, W: thumbX - track.X, H: track.H}, ColPanelHi)
 	}
 	col := sliderIdleThumbColor()
-	if c.dragID == id || c.Hovering(grab) {
+	if c.capture == id || c.thumbHover(grab) {
 		col = ColAccent
 	}
 	c.Fill(sdl.Rect{X: thumbX, Y: track.Y, W: sliderThumbW, H: track.H}, col)
@@ -1794,10 +1800,10 @@ func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
 
 // HoverPreview tracks dwell time on a widget id and returns true when the full-size preview should show: after the
 // hover dwell, or instantly on right-click. The Settings previews toggle gates only the dwell path.
-func (c *Ctx) HoverPreview(id string, r sdl.Rect) bool {
+func (c *Ctx) HoverPreview(id WidgetID, r sdl.Rect) bool {
 	if !c.Hovering(r) {
 		if c.hoverID == id {
-			c.hoverID = ""
+			c.hoverID = NoWidget
 		}
 		return false
 	}
@@ -1878,7 +1884,7 @@ func insertRunesAt(s string, at int, code string) string {
 
 // InsertAtCaret returns value with code inserted at the caret of field id and moves the caret past it; false, with value
 // unchanged, when id is not the focused field or its caret is not inside value.
-func (c *Ctx) InsertAtCaret(id, value, code string) (string, bool) {
+func (c *Ctx) InsertAtCaret(id WidgetID, value, code string) (string, bool) {
 	if c.focusID != id || c.caret < 0 || c.caret > utf8.RuneCountInString(value) {
 		return value, false
 	}

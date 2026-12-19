@@ -145,7 +145,7 @@ func (a *App) drawThemeImportRow(y, w int32) int32 {
 	c.Label(pad, y+4, "Import:", uikit.ColText)
 	imp := a.themeImportRow()
 	c.LabelClipped(pad+themeRowLabelW, y+4, w-pad-themeRowLabelW-themeGetBtnsW-uikit.ScrollBarW, imp.note, uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, imp.button) {
+	if c.Button(uikit.ID("App.drawThemeImportRow").With(imp.button), sdl.Rect{X: w - themeGetBtnW - uikit.ScrollBarW, Y: y, W: themeGetBtnW, H: btnH}, imp.button) {
 		a.themeImportRowAction()
 	}
 	return y + themeGetRowH

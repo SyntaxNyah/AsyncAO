@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestOpenDropdownPunchesThroughPanelFence pins the custom-layout playtest bug
@@ -30,7 +31,7 @@ func TestOpenDropdownPunchesThroughPanelFence(t *testing.T) {
 	// An open dropdown whose flipped-up list covers that same spot: the list is
 	// visually on top, so the fence must stand down (input follows visuals).
 	const listW, rowH = 120, 30
-	openDropdownList(a.ctx, "iccolor", sdl.Rect{X: r.X, Y: r.Y - rowH, W: listW, H: rowH}, []string{"white", "green", "red"})
+	openDropdownList(a.ctx, uikit.ID("iccolor"), sdl.Rect{X: r.X, Y: r.Y - rowH, W: listW, H: rowH}, []string{"white", "green", "red"})
 	if a.boxFencesPointer(w, h) {
 		t.Error("an open dropdown list over the panel must punch through the fence (dead-rows bug)")
 	}

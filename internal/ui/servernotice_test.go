@@ -27,6 +27,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // ---------------------------------------------------------------------------
@@ -664,7 +665,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 	a.screen = ScreenLobby
 	a.servers = []network.ServerEntry{{Name: "Refuser", IP: "127.0.0.1", WSPort: 1}}
 	a.lobby.mark(wantURL)
-	a.ctx.Focus("") // the arrow/Enter block only runs when no field holds the caret
+	a.ctx.Focus(uikit.NoWidget) // the arrow/Enter block only runs when no field holds the caret
 	// Arm the on-open auto-refresh's cap. lastLobbyRefreshAt is zero in a fresh fixture,
 	// which lobbyAutoRefreshDue reads as "maximally due", and a real master-list fetch
 	// would replace a.servers from a goroutine mid-test.
@@ -683,7 +684,7 @@ func TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou(t *testing.T) {
 
 	a.closeServerNotice()
 	a.lobby.mark(wantURL)
-	a.ctx.Focus("")
+	a.ctx.Focus(uikit.NoWidget)
 	driveEnter(a)
 	if a.dial == nil || a.dial.url != wantURL {
 		t.Fatalf("Enter with nothing in the way started no dial to %q — the lobby's "+

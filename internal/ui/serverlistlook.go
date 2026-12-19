@@ -93,7 +93,7 @@ func serverSecurityColor(e *network.ServerEntry) sdl.Color {
 	return lcOldEdge
 }
 
-func (a *App) serverButton(r sdl.Rect, label string, look serverLook, isBold bool) bool {
+func (a *App) serverButton(id uikit.WidgetID, r sdl.Rect, label string, look serverLook, isBold bool) bool {
 	c := a.ctx
 	fill, edge, ink := look.fill, look.edge, look.ink
 	if c.Hovering(r) {
@@ -103,7 +103,7 @@ func (a *App) serverButton(r sdl.Rect, label string, look serverLook, isBold boo
 	face := c.ChromeFace()
 	w, _ := c.FontTextWidth(face, label, isBold)
 	c.LabelClippedFont(face, r.X+max((r.W-w)/2, 0), r.Y+(r.H-a.wardLineH())/2, r.W, label, ink, isBold)
-	return c.ClickedIn(r)
+	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 func (a *App) serverButtonW(label string) int32 { return a.ctx.TextWidth(label) + 2*serverButtonPad }
@@ -113,7 +113,7 @@ func (a *App) drawServerIcon(icon uikit.Icon, r sdl.Rect, size int32, ink sdl.Co
 	a.ctx.Icon(icon, sdl.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, ink)
 }
 
-func (a *App) serverField(id string, r sdl.Rect, value, hint string, isLocked bool) (string, bool) {
+func (a *App) serverField(id uikit.WidgetID, r sdl.Rect, value, hint string, isLocked bool) (string, bool) {
 	c := a.ctx
 	edge := lcLineHi
 	switch {
@@ -129,13 +129,13 @@ func (a *App) serverField(id string, r sdl.Rect, value, hint string, isLocked bo
 	}
 	next, enter := c.TextFieldBare(id, sdl.Rect{X: r.X + 2, Y: r.Y + 1, W: r.W - 4, H: r.H - 2}, value, hint)
 	if next != value && a.lobby.badField == id {
-		a.lobby.badField = ""
+		a.lobby.badField = uikit.NoWidget
 	}
 	return next, enter
 }
 
 // serverCheck draws a tick box with its label, starting at x, and reports a click.
-func (a *App) serverCheck(x, midY int32, label string, isOn bool, ink sdl.Color) bool {
+func (a *App) serverCheck(id uikit.WidgetID, x, midY int32, label string, isOn bool, ink sdl.Color) bool {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: serverCheckW(c, label), H: serverBarButtonH}
 	if c.Hovering(r) {
@@ -143,7 +143,7 @@ func (a *App) serverCheck(x, midY int32, label string, isOn bool, ink sdl.Color)
 	}
 	a.wardCheck(x, midY-wardCheckPx/2, isOn)
 	c.Label(x+wardCheckPx+serverGap, midY-a.wardLineH()/2, label, ink)
-	return c.ClickedIn(r)
+	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 func serverCheckW(c *uikit.Ctx, label string) int32 {
@@ -151,7 +151,7 @@ func serverCheckW(c *uikit.Ctx, label string) int32 {
 }
 
 // serverLink draws a word to click at x.
-func (a *App) serverLink(x, midY int32, label string, do serverAction) {
+func (a *App) serverLink(id uikit.WidgetID, x, midY int32, label string, do serverAction) {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: c.TextWidth(label), H: serverBarButtonH}
 	ink := a.ward.accent
@@ -159,13 +159,13 @@ func (a *App) serverLink(x, midY int32, label string, do serverAction) {
 		ink = a.serverPale()
 	}
 	c.Label(x, midY-a.wardLineH()/2, label, ink)
-	if c.ClickedIn(r) {
+	if c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
 		a.lobby.press(do, nil)
 	}
 }
 
 // serverClose draws an X button at x.
-func (a *App) serverClose(x, midY int32, do serverAction) {
+func (a *App) serverClose(id uikit.WidgetID, x, midY int32, do serverAction) {
 	const cross = 12
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: serverBarButtonH, H: serverBarButtonH}
@@ -175,7 +175,7 @@ func (a *App) serverClose(x, midY int32, do serverAction) {
 		ink = wcText
 	}
 	a.drawServerIcon(uikit.IconCross, r, cross, ink)
-	if c.ClickedIn(r) {
+	if c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
 		a.lobby.press(do, nil)
 	}
 }

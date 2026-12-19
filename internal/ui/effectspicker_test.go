@@ -838,7 +838,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	// previewOverlayRow's row-0 "None" arm has the identical shape, and the proof
 	// that row 0 does nothing is the negative case in TestRightClickSFXRowActuallyPreviews.
 	a := newApp(ctx)
-	openDropdownList(a.ctx, "sfxdd", sfxListControl(), a.activeScreen().sfxChoices)
+	openDropdownList(a.ctx, uikit.ID("sfxdd"), sfxListControl(), a.activeScreen().sfxChoices)
 	pointAt(a.ctx, 150, sfxListTop+65) // 65 px in → row 2
 	rightClick(a.ctx)
 	a.sfxRowRightClickPreview()
@@ -868,7 +868,7 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	row := sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}
 	pointAt(b.ctx, 200, sfxBrowserRowH/2) // over the LABEL, past ★ and ▶
 	rightClick(b.ctx)
-	b.drawSfxRow(row, "sfx-two", false, "")
+	b.drawSfxRow(uikit.ID("TestRightClickSFXRowPreviewsWithoutSelecting/drawSfxRow/sfx-two"), row, "sfx-two", false, "")
 	if b.ctx.RightClicked() {
 		t.Error("the browser row must consume its right-click (the modal backdrop is underneath)")
 	}
@@ -906,7 +906,7 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 		return false
 	}
 	if !reached(ctx, func(a *App) {
-		openDropdownList(a.ctx, "sfxdd", sfxListControl(), a.activeScreen().sfxChoices)
+		openDropdownList(a.ctx, uikit.ID("sfxdd"), sfxListControl(), a.activeScreen().sfxChoices)
 		pointAt(a.ctx, 150, sfxListTop+65)
 		rightClick(a.ctx)
 		a.sfxRowRightClickPreview()
@@ -916,7 +916,7 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 	if !reached(ctx, func(a *App) {
 		pointAt(a.ctx, 200, sfxBrowserRowH/2)
 		rightClick(a.ctx)
-		a.drawSfxRow(sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}, "sfx-two", false, "")
+		a.drawSfxRow(uikit.ID("TestRightClickSFXRowActuallyPreviews/drawSfxRow/sfx-two"), sdl.Rect{X: 0, Y: 0, W: 300, H: sfxBrowserRowH}, "sfx-two", false, "")
 	}) {
 		t.Error("right-clicking an SFX-browser row never reached previewSFX (spec §1.e, second half)")
 	}
@@ -925,7 +925,7 @@ func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 	// (AFTER the list consumes the click, which is the list's business), so the
 	// detector staying quiet is the only observable that it never reached previewSFX.
 	if reached(ctx, func(a *App) {
-		openDropdownList(a.ctx, "sfxdd", sfxListControl(), a.activeScreen().sfxChoices)
+		openDropdownList(a.ctx, uikit.ID("sfxdd"), sfxListControl(), a.activeScreen().sfxChoices)
 		pointAt(a.ctx, 150, sfxListTop+5) // row 0
 		rightClick(a.ctx)
 		a.sfxRowRightClickPreview()

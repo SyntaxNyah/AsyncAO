@@ -55,16 +55,16 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 	switch {
 	case settings.cacheMoving:
 	case confirming:
-		if c.Button(btn(0), "Cancel") {
+		if c.Button(uikit.ID("App.drawCacheFolderSettings/Cancel"), btn(0), "Cancel") {
 			settings.cacheNewDir, settings.cacheToDefault = "", false
 		}
 		drop := btn(1)
-		if c.ButtonCol(drop, "Delete", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
+		if c.ButtonCol(uikit.ID("App.drawCacheFolderSettings/Delete"), drop, "Delete", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.startCacheMove(settings.cacheNewDir, false)
 		}
 		c.Tooltip(drop, "Delete the files already cached; they are fetched again when needed")
 		move := btn(2)
-		if c.Button(move, "Move") {
+		if c.Button(uikit.ID("App.drawCacheFolderSettings/Move"), move, "Move") {
 			a.startCacheMove(settings.cacheNewDir, true)
 		}
 		c.Tooltip(move, "Move the files already cached to the new folder")
@@ -72,19 +72,19 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 		i := int32(0)
 		if a.d.Prefs.Load().CacheDir() != "" {
 			def := btn(i)
-			if c.Button(def, "Default") {
+			if c.Button(uikit.ID("App.drawCacheFolderSettings/Default"), def, "Default") {
 				settings.cacheToDefault = true
 			}
 			c.Tooltip(def, "Move the cache back to the system's cache folder")
 			i++
 		}
 		change := btn(i)
-		if c.Button(change, "Change…") {
+		if c.Button(uikit.ID("App.drawCacheFolderSettings/Change…"), change, "Change…") {
 			a.browseCacheFolder()
 		}
 		c.Tooltip(change, "Pick a folder; the cache goes in an AsyncAO folder inside it")
 		open := btn(i + 1)
-		if c.Button(open, "Open") {
+		if c.Button(uikit.ID("App.drawCacheFolderSettings/Open"), open, "Open") {
 			a.openInFileManager(a.d.Disk.Root())
 		}
 		c.Tooltip(open, "Open the cache folder")

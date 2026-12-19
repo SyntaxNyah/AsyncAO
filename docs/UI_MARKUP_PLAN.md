@@ -60,8 +60,8 @@ differ, this file wins.
 - [ ] Later: UI creator (not planned here)
 
 **Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
-review: 0, V1, U1 and U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`).
-Next is U3. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`) and U3
+(press and release with capture, act-on-press). Next is U4. The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1382,6 +1382,10 @@ func (c *Ctx) Pressable(id WidgetID, r Rect, opts PressOpts) PressResult // Hove
 
 Tests: `TestClickNeedsPressAndReleaseOnSameWidget`; `TestCaptureKeepsPointerUntilRelease`;
 `TestActOnPressFiresOnPress`.
+
+Issue review (2026-12-19): #86 and #113 are the same-widget press/release tests; #87 is the act-on-press test;
+#105 keeps a window drag's original press offset through capture. #103 and #60/#100 belong to U4 wheel routing.
+#34 and #32 are already closed and need no U3 change.
 
 #### U4. Wheel routing
 

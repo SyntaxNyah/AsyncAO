@@ -71,10 +71,10 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 	if dir := config.UserFontsDir(); dir != "" {
 		c.Label(pad, y+4, "Folder:", uikit.ColText)
 		c.LabelClipped(pad+60, y+4, w-60-190, dir, uikit.ColTextDim)
-		if c.Button(sdl.Rect{X: pad + w - 186, Y: y, W: 86, H: btnH}, "Open") {
+		if c.Button(uikit.ID("App.drawPanelFontSettings/Open"), sdl.Rect{X: pad + w - 186, Y: y, W: 86, H: btnH}, "Open") {
 			a.openInFileManager(dir)
 		}
-		if c.Button(sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH}, "Reload theme") {
+		if c.Button(uikit.ID("App.drawPanelFontSettings/Reload theme"), sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH}, "Reload theme") {
 			a.applyThemeAsync()
 		}
 		c.Tooltip(sdl.Rect{X: pad + w - 96, Y: y, W: 92, H: btnH},
@@ -97,7 +97,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 		c.Tooltip(sdl.Rect{X: pad, Y: y, W: panelFontLabelW, H: fieldH}, row.hint)
 
 		famRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontFamilyW, H: fieldH}
-		next, below := a.fontFamilyField("panelfont-"+row.id, famRect, cur.Family, a.panelFontPlaceholder(row.el))
+		next, below := a.fontFamilyField(uikit.ID("panelfont-").With(row.id), famRect, cur.Family, a.panelFontPlaceholder(row.el))
 		if next != cur.Family {
 			cur.Family = next
 			a.d.Prefs.SetPanelFont(row.id, cur)
@@ -107,7 +107,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 		// While focused the field's own text is authoritative: clamping each keystroke would turn the "1" of "18" into
 		// the
 		// minimum.
-		sizeID := "panelsize-" + row.id
+		sizeID := uikit.ID("panelsize-").With(row.id)
 		sizeRect := sdl.Rect{X: pad + panelFontLabelW + panelFontFamilyW + 8, Y: y, W: panelFontSizeW, H: fieldH}
 		shown := a.panelSizeText(sizeID, row.id, cur.SizePx)
 		if next, _ := c.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(row.el))); next != shown {
@@ -117,7 +117,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 	}
 
 	y += 4
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 190, H: btnH}, "Put every panel back") {
+	if c.Button(uikit.ID("App.drawPanelFontSettings/Put every panel back"), sdl.Rect{X: pad, Y: y, W: 190, H: btnH}, "Put every panel back") {
 		a.d.Prefs.ClearPanelFonts()
 		a.applyPanelFontPrefs()
 	}
@@ -139,7 +139,7 @@ func (a *App) drawPanelFontSettings(y, w int32) int32 {
 
 // panelSizeText is the size box's text: what the user is typing while focused, otherwise the saved value.
 // A half-typed number is held as text and never goes through the clamp.
-func (a *App) panelSizeText(fieldID, rowID string, saved int) string {
+func (a *App) panelSizeText(fieldID uikit.WidgetID, rowID string, saved int) string {
 	if a.ctx.Focused() == fieldID {
 		if s, editing := a.panelSizeEdit[rowID]; editing {
 			return s
@@ -153,7 +153,7 @@ func (a *App) panelSizeText(fieldID, rowID string, saved int) string {
 
 // commitPanelSize remembers the raw text and saves a size only when the text is one.
 // Empty clears the override; below the minimum is treated as mid-typing, not wrong.
-func (a *App) commitPanelSize(fieldID, rowID string, cur config.PanelFont, text string) {
+func (a *App) commitPanelSize(fieldID uikit.WidgetID, rowID string, cur config.PanelFont, text string) {
 	if a.panelSizeEdit == nil {
 		a.panelSizeEdit = make(map[string]string, len(panelFontRows))
 	}

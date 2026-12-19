@@ -65,6 +65,8 @@ const (
 	tabChipLabelY     int32 = 3
 	tabChipLabelClip  int32 = 24
 	tabChipCloseInset int32 = 14
+	// tabChipCloseW is the close hit width; the chip body and drag hit end where it begins.
+	tabChipCloseW int32 = 15
 )
 
 // courtTab is one player-tab: its session state, its model value in the tab set and its view state. The model
@@ -506,7 +508,7 @@ func (a *App) requestCloseTab(i int) {
 }
 
 // tabRenameFieldID is the rename modal's text field id.
-const tabRenameFieldID = "tabrename"
+var tabRenameFieldID = uikit.ID("tabrename")
 
 // tabRenameMaxLen caps a custom tab label in runes.
 const tabRenameMaxLen = 40
@@ -858,7 +860,6 @@ func (a *App) tabChipLabel(i int) string {
 // handleTabBar consumes clicks on the strip before the screens draw, so chips can't double-act with widgets underneath.
 func (a *App) handleTabBar(w, h int32) {
 	c := a.ctx
-	mx, _ := c.Mouse()
 	rects, add := a.tabBarRects(w, h) // also registers the strip's slot for the editor
 	// The Edit Layout editor owns the strip while open; tabBarRects above already registered it for the editor.
 	if a.classicEdit {
@@ -889,6 +890,27 @@ func (a *App) handleTabBar(w, h int32) {
 		a.tabDragFrom, a.tabDragging = -1, false
 		return
 	}
+	var chipPress, closePress [tabs.MaxTabs]uikit.PressResult
+	for i, r := range rects {
+		// The model id follows the tab through reordering; its position in the strip does not.
+		id := uikit.ID("App.handleTabBar/tab").At(int(a.tabRefFor(a.tabs[i]).ID))
+		chipRect := r
+		if i != a.activeTab {
+			closeRect := sdl.Rect{X: r.X + r.W - tabChipCloseW, Y: r.Y, W: tabChipCloseW, H: r.H}
+			closePress[i] = c.Pressable(id.With("close"), closeRect, uikit.PressOpts{})
+			chipRect.W -= tabChipCloseW
+		}
+		chipPress[i] = c.Pressable(id.With("chip"), chipRect, uikit.PressOpts{})
+	}
+	addPress := uikit.PressResult{}
+	if add.W > 0 {
+		addPress = c.Pressable(uikit.ID("App.handleTabBar/add"), add, uikit.PressOpts{})
+	}
+	addPlayerRect := a.addPlayerChipRect(add)
+	addPlayerPress := uikit.PressResult{}
+	if addPlayerRect.W > 0 {
+		addPlayerPress = c.Pressable(uikit.ID("App.handleTabBar/addPlayer"), addPlayerRect, uikit.PressOpts{})
+	}
 	if a.handleTabDrag(rects, pressed) {
 		return // a reorder drag consumed this gesture; don't switch/close
 	}
@@ -902,52 +924,49 @@ func (a *App) handleTabBar(w, h int32) {
 			}
 		}
 	}
-	if !c.Clicked() {
-		return
-	}
-	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch.
+	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch or close.
 	if c.Shift() {
-		for i, r := range rects {
-			if c.Hovering(r) {
+		for i := range rects {
+			if chipPress[i].Clicked || closePress[i].Clicked {
 				a.openTabRename(i)
 				c.TakeClick()
 				return
 			}
 		}
 	}
-	// Ctrl+click a chip cycles its colour; consumes the click so it doesn't switch.
+	// Ctrl+click a chip cycles its colour; consumes the click so it doesn't switch or close.
 	if c.Ctrl() {
-		for i, r := range rects {
-			if c.Hovering(r) {
+		for i := range rects {
+			if chipPress[i].Clicked || closePress[i].Clicked {
 				a.cycleTabColor(i)
 				c.TakeClick()
 				return
 			}
 		}
 	}
-	if add.W > 0 && c.Hovering(add) {
+	if addPress.Clicked {
 		// Park the active session, which keeps running, and show the lobby, where connecting opens the new tab.
 		a.parkActive()
 		a.ensureThemeForSession()
 		a.screen = ScreenLobby
 		a.lobby.isForNewTab = true
 		a.updatePresence()
-		c.TakeClick()
 		return
 	}
-	if c.Hovering(a.addPlayerChipRect(add)) {
+	if addPlayerPress.Clicked {
 		a.requestAddPlayer()
-		c.TakeClick()
 		return
 	}
-	for i, r := range rects {
-		if !c.Hovering(r) {
+	for i := range rects {
+		if closePress[i].Clicked {
+			a.requestCloseTab(i) // manual click confirms first (easy to fat-finger) — internal teardowns still call closeParkedTab direct
+			c.TakeClick()
+			return
+		}
+		if !chipPress[i].Clicked {
 			continue
 		}
-		// The right end of a chip closes; the rest switches.
-		if mx > r.X+r.W-16 && i != a.activeTab {
-			a.requestCloseTab(i) // manual click confirms first (easy to fat-finger) — internal teardowns still call closeParkedTab direct
-		} else if i == a.activeTab {
+		if i == a.activeTab {
 			// Clicking the active chip parks it and shows the lobby, to browse while connected.
 			a.parkActive()
 			a.ensureThemeForSession() // lobby shows the global theme
@@ -1002,7 +1021,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 	mx, my := c.Mouse()
 	if pressed && a.tabDragFrom < 0 {
 		for i, r := range rects {
-			if c.Hovering(r) && mx <= r.X+r.W-16 { // chip body, not the ✕
+			if c.Hovering(r) && mx < r.X+r.W-tabChipCloseW { // chip body, not the ✕
 				a.tabDragFrom = i
 				a.tabDragStart = [2]int32{mx, my}
 				a.tabDragging = false

@@ -131,8 +131,9 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 	}
 	c := k.c
 	r := sdl.Rect{X: 20, Y: 20, W: 90, H: 26}
+	id := ID("pill-button")
 	draw := func() {
-		c.ButtonCol(r, "Play", ColPanel, ColPanelHi, ColAccent, ColText)
+		c.ButtonCol(id, r, "Play", ColPanel, ColPanelHi, ColAccent, ColText)
 		c.FillShaped(r, ColPanel)
 		c.BorderShaped(r, ColAccent)
 	}

@@ -39,8 +39,8 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	})
 	a.handleEmoteKeys()
 
-	if next := pendingFocus(a.ctx); next != "" {
-		t.Errorf("a disabled number row still picked an emote: focus queued for %q", next)
+	if next := pendingFocus(a.ctx); next != uikit.NoWidget {
+		t.Errorf("a disabled number row still picked an emote: focus queued for %d", next)
 	}
 	if a.draftRef().EmoteIdx != 0 {
 		t.Errorf("a disabled number row changed the selection to %d", a.draftRef().EmoteIdx)

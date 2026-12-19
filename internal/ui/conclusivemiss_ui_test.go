@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -197,7 +198,7 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 	// against a draw that never flagged anything.
 	a.iconAskBudget = charIconAskPerFrame
 	a.frameDemandPending = false
-	a.drawEmoteImageButton(btn, me, 0, false, "normal")
+	a.drawEmoteImageButton(uikit.ID("TestBlankEmoteCellDoesNotHoldTheFramePumpAwake/drawEmoteImageButton/normal"), btn, me, 0, false, "normal")
 	if !a.frameDemandPending {
 		t.Fatal("a blank cell whose art is still unprobed did not hold the pump awake — it would sleep through " +
 			"the arriving texture, and the gate below would be vacuous")
@@ -214,7 +215,7 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 	for time.Now().Before(deadline) && !settled {
 		a.iconAskBudget = charIconAskPerFrame
 		a.drawingPane().emoteAsk, a.drawingPane().emoteIconAsk = nil, nil // reopen the retry window
-		a.drawEmoteImageButton(btn, me, 0, false, "normal")
+		a.drawEmoteImageButton(uikit.ID("TestBlankEmoteCellDoesNotHoldTheFramePumpAwake/drawEmoteImageButton/normal"), btn, me, 0, false, "normal")
 		drainManager(a)
 		if assets.IsMissing(a.d.Media, buttonBase, assets.AssetTypeEmoteButton) &&
 			assets.IsMissing(a.d.Media, iconBase, assets.AssetTypeCharIcon) {
@@ -233,7 +234,7 @@ func TestBlankEmoteCellDoesNotHoldTheFramePumpAwake(t *testing.T) {
 	a.iconAskBudget = charIconAskPerFrame
 	a.drawingPane().emoteAsk, a.drawingPane().emoteIconAsk = nil, nil
 	a.frameDemandPending = false
-	a.drawEmoteImageButton(btn, me, 0, false, "normal")
+	a.drawEmoteImageButton(uikit.ID("TestBlankEmoteCellDoesNotHoldTheFramePumpAwake/drawEmoteImageButton/normal"), btn, me, 0, false, "normal")
 	if a.frameDemandPending {
 		t.Error("a permanently-blank emote cell still held the frame pump awake — the client stays pinned at the " +
 			"demand cadence, re-rendering for art that can never arrive")

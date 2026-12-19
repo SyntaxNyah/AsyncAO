@@ -66,7 +66,7 @@ func (a *App) drawNameColorPicker(y, w int32) int32 {
 	pad := a.formX // rebase into the settings content card
 	_ = w
 	on := a.d.Prefs.Load().NameColors
-	if next := c.Checkbox(pad, y, "Colour each speaker's name (OFF by default): every name gets its own stable colour from its text", on); next != on {
+	if next := c.Checkbox(uikit.ID("App.drawNameColorPicker/Colour each speaker's name (OFF by default): every name gets its own stable colour from its text"), pad, y, "Colour each speaker's name (OFF by default): every name gets its own stable colour from its text", on); next != on {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -84,10 +84,10 @@ func (a *App) drawNameColorPicker(y, w int32) int32 {
 		return y
 	}
 	sat, val := a.d.Prefs.Load().NameSat, a.d.Prefs.Load().NameVal
-	ns := a.sliderRow(y, "Name saturation", sat, 5, 0, 100)
+	ns := a.sliderRow(y, uikit.ID("Name saturation"), "Name saturation", sat, 5, 0, 100)
 	c.Label(pad+270, y+4, "0 = grey · 100 = vivid", uikit.ColTextDim)
 	y += 30
-	nv := a.sliderRow(y, "Name brightness", val, 5, 50, 100)
+	nv := a.sliderRow(y, uikit.ID("Name brightness"), "Name brightness", val, 5, 50, 100)
 	c.Label(pad+270, y+4, "kept ≥ 50 so names stay readable on the dark panel", uikit.ColTextDim)
 	y += 30
 	if ns != sat || nv != val {
@@ -294,10 +294,10 @@ func (a *App) drawICColorWheel(w, h int32) {
 	hx := sl.X + sl.W + 20
 	c.Fill(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
 	c.Border(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, uikit.ColPanelHi)
-	if c.Focused() != "iccustomhex" {
+	if c.Focused() != uikit.ID("iccustomhex") {
 		a.activeScreen().icColorHexBuf = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
-	if next, _ := c.TextField("iccustomhex", sdl.Rect{X: hx, Y: wheel.Y + 42, W: 100, H: fieldH}, a.activeScreen().icColorHexBuf, "RRGGBB"); next != a.activeScreen().icColorHexBuf {
+	if next, _ := c.TextField(uikit.ID("iccustomhex"), sdl.Rect{X: hx, Y: wheel.Y + 42, W: 100, H: fieldH}, a.activeScreen().icColorHexBuf, "RRGGBB"); next != a.activeScreen().icColorHexBuf {
 		a.activeScreen().icColorHexBuf = next
 		if c, ok := parse.HexColor(next); ok {
 			rgb := packRGB(c.R, c.G, c.B)
@@ -307,7 +307,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	c.Label(hx, wheel.Y+42+fieldH+4, "hex code", uikit.ColTextDim)
 	done := sdl.Rect{X: hx, Y: wheel.Y + diam - btnH, W: 90, H: btnH}
 	a.rawChip(done, "Done")
-	if c.Clicked() && c.MouseIn(done) {
+	if c.Pressable(uikit.ID("App.drawICColorWheel/done"), done, uikit.PressOpts{}).Clicked {
 		a.activeScreen().showICColorWheel = false
 	}
 }
@@ -391,10 +391,10 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 		})
 
 	})
-	if c.Focused() != "highlighthex" {
+	if c.Focused() != uikit.ID("highlighthex") {
 		a.colorHex = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
-	if next, _ := c.TextField("highlighthex", sdl.Rect{X: hx, Y: wy + 42, W: 100, H: fieldH}, a.colorHex, "RRGGBB"); next != a.colorHex {
+	if next, _ := c.TextField(uikit.ID("highlighthex"), sdl.Rect{X: hx, Y: wy + 42, W: 100, H: fieldH}, a.colorHex, "RRGGBB"); next != a.colorHex {
 		a.colorHex = next
 		if c, ok := parse.HexColor(next); ok {
 			rgb := packRGB(c.R, c.G, c.B)

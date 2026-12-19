@@ -29,10 +29,16 @@ func TestOverlayBlocksWidgetsBeneath(t *testing.T) {
 	// Cursor over the overlap: inside both the early widget and the later overlay.
 	c.mouseX, c.mouseY = 160, 110
 	c.clicked = true
-	c.downX, c.downY = c.mouseX, c.mouseY // ClickedIn also needs the press origin
+	c.downX, c.downY = c.mouseX, c.mouseY
+	underID := ID("under")
+	c.capture = underID
+	clickUnder := func() bool {
+		c.clicked = true
+		return c.Pressable(underID, underRect, PressOpts{}).Clicked
+	}
 
 	// Baseline: this is the bug. Without a overlay the buried widget hovers and fires.
-	if !c.Hovering(underRect) || !c.ClickedIn(underRect) {
+	if !c.Hovering(underRect) || !clickUnder() {
 		t.Fatal("test setup: the cursor must start over the buried widget")
 	}
 
@@ -42,8 +48,8 @@ func TestOverlayBlocksWidgetsBeneath(t *testing.T) {
 	if c.Hovering(underRect) {
 		t.Error("a widget under a published overlay must not hover (#26/#37)")
 	}
-	if c.ClickedIn(underRect) {
-		t.Error("a widget under a published overlay must not fire — ClickedIn routes through hovering()")
+	if clickUnder() {
+		t.Error("a widget under a published overlay must not fire")
 	}
 	// The occluder itself: blocked like everyone else until it claims ownership.
 	if c.Hovering(overlayRect) {

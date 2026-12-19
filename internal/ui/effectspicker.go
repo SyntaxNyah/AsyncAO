@@ -47,7 +47,6 @@ const (
 	// overlayEffectsDDID is the widget id of ui_effects_dropdown;
 	// a mismatch in overlayPreviewCloseEdge strands the preview.
 	// Constant, so the tooltip's "-tip" concat folds at compile time.
-	overlayEffectsDDID = "effectsdd"
 	// overlayIconRowH and overlayIconThumbW size rows when the theme declares no effects_icon_size, like posThumbRowH.
 	overlayIconRowH   = int32(28)
 	overlayIconThumbW = int32(36)
@@ -55,6 +54,8 @@ const (
 	// (get_effect_property, text_file_functions.cpp:889-892).
 	overlayRealizationEffect = courtroom.OverlayRealizationEffect
 )
+
+var overlayEffectsDDID = uikit.ID("effectsdd")
 
 // overlayIconChipColor is the empty icon chip's fill; a package var so the settled dropdown draw doesn't allocate.
 var overlayIconChipColor = sdl.Color{R: 10, G: 10, B: 14, A: 255}
@@ -492,7 +493,7 @@ func (a *App) drawEffectsPicker(rect sdl.Rect) {
 	if row, ok := c.DropdownRowRightClicked(overlayEffectsDDID); ok {
 		a.previewOverlayRow(choices, row)
 	}
-	c.TooltipAfter(overlayEffectsDDID+"-tip", rect, "Screen effect sent with your messages (AO2 effects.ini). It stays picked until you set it back to None. Right-click a row to preview it without picking it.")
+	c.TooltipAfter(overlayEffectsDDID.With("-tip"), rect, "Screen effect sent with your messages (AO2 effects.ini). It stays picked until you set it back to None. Right-click a row to preview it without picking it.")
 }
 
 // overlayIconDraw paints one row's icon from the deferred overlay paint, only for the visible rows.

@@ -79,7 +79,7 @@ func (a *App) drawCommandLookup(w, h int32) {
 func (a *App) leaveCommandLookup() {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
 	switch {
-	case c.OpenDropdown() != "":
+	case c.OpenDropdown() != uikit.NoWidget:
 		c.CloseDropdown()
 	case look.fill.naming:
 		look.fill.naming = false
@@ -170,7 +170,7 @@ func (a *App) commandParts() []commandPart {
 
 func (a *App) drawCommandList(r sdl.Rect) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
-	look.scroll = a.toolScroll(commandFieldMark+"list", r, look.scroll, look.height)
+	look.scroll = a.toolScroll(commandWindowID.With("list"), r, look.scroll, look.height)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	x, w := r.X+setPad, min(r.W-2*setPad, setFormMaxW)
@@ -216,7 +216,7 @@ func (a *App) drawCommandCard(commands []*courtroom.Command, r, view sdl.Rect) i
 			a.drawOpenCommand(command, row)
 			a.revealCommand(row, view)
 		} else if row.Y+row.H >= view.Y && row.Y <= view.Y+view.H {
-			a.drawCommandRow(command, row, false)
+			a.drawCommandRow(uikit.ID("App.drawCommandCard/drawCommandRow").At(i), command, row, false)
 		}
 		if i > 0 && i != open && i-1 != open {
 			c.Fill(sdl.Rect{X: r.X + setCardPad, Y: y, W: r.W - 2*setCardPad, H: 1}, wcLine)
@@ -239,14 +239,14 @@ func (a *App) revealCommand(row, view sdl.Rect) {
 }
 
 // drawCommandRow draws the line of a command in the dictionary.
-func (a *App) drawCommandRow(command *courtroom.Command, r sdl.Rect, isOpen bool) {
+func (a *App) drawCommandRow(id uikit.WidgetID, command *courtroom.Command, r sdl.Rect, isOpen bool) {
 	c, look := a.ctx, &a.activeScreen().cmdLookup
 	right, midY := r.X+r.W-setCardPad, r.Y+cmdRowH/2
 	form, isReady := readyForm(command)
 	end := sdl.Rect{X: right - cmdRunW, Y: midY - wardSegH/2, W: cmdRunW, H: wardSegH}
 	hasRun := isReady && !isOpen
 	if hasRun {
-		if a.wardButton(end, "Run", wbGhost) {
+		if a.wardButton(id.With("wardButton/Run"), end, "Run", wbGhost) {
 			look.fill = commandFill{name: command.Name, form: form}
 			look.openH, look.reveal = cmdRowH, true
 			a.startCommand()
@@ -271,7 +271,7 @@ func (a *App) drawCommandRow(command *courtroom.Command, r sdl.Rect, isOpen bool
 	if !isOpen {
 		c.LabelClipped(x+cmdNameW+setGap, y, star.X-x-cmdNameW-2*setGap, command.Description, wcDim)
 	}
-	if !c.ClickedIn(click) && (hasRun || !c.ClickedIn(end)) {
+	if !c.Pressable(id.With("click"), click, uikit.PressOpts{}).Clicked && (hasRun || !c.Pressable(id.With("end"), end, uikit.PressOpts{}).Clicked) {
 		return
 	}
 	look.news, look.fill = "", commandFill{}
@@ -304,7 +304,7 @@ func (a *App) drawCommandStar(command *courtroom.Command, r sdl.Rect) {
 	}
 	c.Icon(uikit.IconStar, sdl.Rect{X: r.X + (r.W-wardIconPx)/2, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)
 	c.Tooltip(r, "Favourite, shows in the quick commands too")
-	if c.ClickedIn(r) {
+	if c.Pressable(uikit.ID("App.drawCommandStar/r"), r, uikit.PressOpts{}).Clicked {
 		a.starCommand(command.Name, !isFavourite)
 	}
 }
@@ -314,7 +314,7 @@ func (a *App) drawOpenCommand(command *courtroom.Command, r sdl.Rect) {
 	c, look, lh := a.ctx, &a.activeScreen().cmdLookup, a.wardLineH()
 	c.FillRound(r, a.wardRad(wardRadCard), mixColor(wcCard, a.ward.accent, cmdOpenTint))
 	c.FillRound(sdl.Rect{X: r.X, Y: r.Y, W: setDraftRail, H: r.H}, setDraftRail/2, a.ward.accent)
-	a.drawCommandRow(command, r, true)
+	a.drawCommandRow(uikit.ID("App.drawOpenCommand/drawCommandRow"), command, r, true)
 	_, form := a.filledCommand(&look.fill)
 	if form == nil {
 		return // the click closed it
@@ -420,5 +420,5 @@ func (a *App) drawButtonBefore(right *int32, midY int32, label string, kind int)
 	w := a.wardButtonW(label) + setGap
 	b := sdl.Rect{X: *right - w, Y: midY - wardBtnH/2, W: w, H: wardBtnH}
 	*right = b.X - setGap
-	return a.wardButton(b, label, kind)
+	return a.wardButton(uikit.ID("App.drawButtonBefore/wardButton"), b, label, kind)
 }

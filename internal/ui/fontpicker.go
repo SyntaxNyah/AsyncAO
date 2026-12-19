@@ -31,9 +31,8 @@ type fontPicker struct {
 	lower   []string
 	loading bool
 	res     chan []string
-	// open is the field whose list was shown last frame, and listR where; a click on the list lands after the field
-	// already dropped focus, so the hit test uses last frame's rect.
-	open  string
+	// open is the field whose list was shown last frame, and listR where: a press there keeps the field's focus.
+	open  uikit.WidgetID
 	listR sdl.Rect
 	match [fontPickRows]int
 }
@@ -112,19 +111,18 @@ func (fp *fontPicker) fontSuggestions(q string) int {
 
 // fontFamilyField is a text field for a font family or file path with suggestions under it while it is focused. It
 // returns the value and how far the suggestions pushed the content below it down.
-func (a *App) fontFamilyField(id string, r sdl.Rect, value, placeholder string) (string, int32) {
+func (a *App) fontFamilyField(id uikit.WidgetID, r sdl.Rect, value, placeholder string) (string, int32) {
 	c := a.ctx
 	fp := &a.fontPick
 	a.ensureFontNames()
 	wasOpen := fp.open == id
-	pickedLast := wasOpen && c.ClickedIn(fp.listR)
 	next, _ := c.TextField(id, r, value, placeholder)
-	if pickedLast {
-		c.Focus(id) // the click on the list unfocused the field; keep the list for this frame's hit test
+	if wasOpen && c.PressIn(fp.listR) {
+		c.Focus(id)
 	}
 	if c.Focused() != id {
 		if wasOpen {
-			fp.open = ""
+			fp.open = uikit.NoWidget
 		}
 		return next, 0
 	}
@@ -147,14 +145,15 @@ func (a *App) fontFamilyField(id string, r sdl.Rect, value, placeholder string) 
 	for i := range n {
 		row := sdl.Rect{X: list.X + 1, Y: list.Y + int32(i)*fontPickRowH, W: list.W - 2, H: fontPickRowH}
 		name := fp.names[fp.match[i]]
-		if c.Hovering(row) {
+		p := c.Pressable(id.With("pick").At(i), row, uikit.PressOpts{})
+		if p.Hover {
 			c.Fill(row, uikit.ColPanelHi)
 		}
 		c.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, uikit.ColText)
-		if pickedLast && c.ClickedIn(row) {
+		if p.Clicked {
 			next = name
 			c.Blur()
-			fp.open = ""
+			fp.open = uikit.NoWidget
 		}
 	}
 	fp.listR = list

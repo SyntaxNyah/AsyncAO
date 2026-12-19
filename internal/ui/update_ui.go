@@ -281,23 +281,27 @@ func (a *App) handleUpdateInput(w, h int32) {
 		}
 		c.ClearWheel()
 	}
+	// The persistent fence also covers this input pass, so suspend it only while the modal registers its own widgets.
+	modal := c.SuspendModal()
+	getPress := c.Pressable(uikit.ID("App.handleUpdateInput/get"), getBtn, uikit.PressOpts{})
+	laterPress := c.Pressable(uikit.ID("App.handleUpdateInput/later"), laterBtn, uikit.PressOpts{})
+	// The buttons win their presses; this registers only the blank panel around them.
+	c.Pressable(uikit.ID("App.handleUpdateInput/panel"), panel, uikit.PressOpts{})
+	outside := c.TakePressOutside(panel)
+	c.RestoreModal(modal)
 	// Esc closes via closeTopOverlay.
-	if !c.Clicked() {
-		return
-	}
 	switch {
-	case c.MouseIn(getBtn):
+	case getPress.Clicked:
 		if a.updateStaged {
 			a.requestRelaunch() // "Restart to apply": relaunch into the new binary
 		} else if !a.updateBusy {
 			a.startSelfUpdate() // download, verify, staged swap (or degrade)
 		}
-	case c.MouseIn(laterBtn):
+	case laterPress.Clicked:
 		a.updateShow = false
-	case !c.MouseIn(panel):
-		a.updateShow = false // click off the panel dismisses
+	case outside:
+		a.updateShow = false // press off the panel dismisses
 	}
-	c.TakeClick() // the modal owns this frame's click
 }
 
 // updateModalFence sets the kit's modal fence while the modal is up so nothing under the scrim reacts.
@@ -337,7 +341,9 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 	blocks := a.updateNotesBlocks()
 	contentH := c.MarkdownHeight(blocks, notes.W)
 	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: uikit.ScrollBarW, H: notes.H}
-	a.updateScroll = c.VScrollbar("updatenotesbar", track, a.updateScroll, contentH, notes.H)
+	modal := c.SuspendModal()
+	a.updateScroll = c.VScrollbar(uikit.ID("updatenotesbar"), track, a.updateScroll, contentH, notes.H)
+	c.RestoreModal(modal)
 	c.DrawMarkdown(blocks, notes, a.updateScroll)
 
 	statusY := getBtn.Y - 20

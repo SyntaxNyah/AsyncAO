@@ -42,9 +42,9 @@ func TestCloseTopOverlay(t *testing.T) {
 
 	// A dropdown wins over everything.
 	a.activeScreen().showMessages = true
-	openDropdownList(a.ctx, "swatch", sdl.Rect{W: 100, H: 30}, []string{"red"})
+	openDropdownList(a.ctx, uikit.ID("swatch"), sdl.Rect{W: 100, H: 30}, []string{"red"})
 	a.closeTopOverlay()
-	if a.ctx.OpenDropdown() != "" {
+	if a.ctx.OpenDropdown() != uikit.NoWidget {
 		t.Error("an open dropdown should close first")
 	}
 	if !a.activeScreen().showMessages {
@@ -93,22 +93,22 @@ func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
 		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
 		c.BeginDraw()
-		c.Dropdown("pick", box, options, 0)
+		c.Dropdown(uikit.ID("pick"), box, options, 0)
 		c.FinishFrame()
 	}
 	click(box.X+inside, box.Y+inside)
 	c.BeginFrame(frame)
 	c.BeginDraw()
-	c.Dropdown("pick", box, options, 0)
+	c.Dropdown(uikit.ID("pick"), box, options, 0)
 	c.FinishFrame()
-	if c.OpenDropdown() != "pick" || !c.Modal() {
+	if c.OpenDropdown() != uikit.ID("pick") || !c.Modal() {
 		t.Fatal("a clicked dropdown must open and hold the pointer")
 	}
 
 	a.closeTopOverlay()
 	c.BeginFrame(frame)
 	c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})
-	if c.OpenDropdown() != "" {
+	if c.OpenDropdown() != uikit.NoWidget {
 		t.Fatal("Esc must close the dropdown")
 	}
 	if !c.Hovering(other) {

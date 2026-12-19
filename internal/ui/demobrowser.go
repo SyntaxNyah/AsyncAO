@@ -340,7 +340,7 @@ func browseFileIcon(p browsePurpose) string {
 
 // drawDemoBrowser draws the modal browser last in drawSettings,
 // with the caller having released the page's modal capture.
-func (a *App) drawDemoBrowser(w, h int32) {
+func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	s := &demoBrowser
 	if !s.open {
 		return
@@ -378,7 +378,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 
 	c.Label(inX, y, browseTitle(s.purpose), uikit.ColText)
 	closeR := sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}
-	if c.Button(closeR, "✕") {
+	if c.Button(id.With("✕"), closeR, "✕") {
 		s.open = false
 		return
 	}
@@ -419,7 +419,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 				bw = 40
 			}
 			r := sdl.Rect{X: qx, Y: y, W: bw, H: btnH}
-			if c.Button(r, label) && enabled {
+			if c.Button(id.With(label), r, label) && enabled {
 				a.navBrowseTo(target)
 			}
 			qx += bw + 6
@@ -483,7 +483,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 	}
 	s.scroll = value.Clamp(s.scroll, 0, maxScroll)
 
-	// Raw SetClipRect clips drawing only; PushClip mirrors the clip into hovering and ClickedIn. A flat loop,
+	// Raw SetClipRect clips drawing only; PushClip mirrors the clip into hovering and pressing. A flat loop,
 	// so no closure.
 	clipPrev := c.PushClip(listRect)
 	upRows := int32(0)
@@ -507,7 +507,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		}
 
 		if showUp && i == 0 {
-			if c.ClickedIn(row) {
+			if c.Pressable(id.With("row").At(int(i)), row, uikit.PressOpts{}).Clicked {
 				a.navBrowseTo(s.parentDir())
 			}
 			c.Label(row.X+8, row.Y+4, "⬆", uikit.ColText)
@@ -515,7 +515,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 			continue
 		}
 		e := s.entries[i-upRows]
-		if c.ClickedIn(row) {
+		if c.Pressable(id.With("row").At(int(i)), row, uikit.PressOpts{}).Clicked {
 			if e.isDir {
 				a.navBrowseTo(s.joinBrowseDir(e.name))
 			} else {
@@ -534,7 +534,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 
 	if contentH > listH {
 		track := sdl.Rect{X: inX + inW - trackW, Y: listTop, W: trackW, H: listH}
-		s.scroll = c.VScrollbar("demobrowse", track, s.scroll, contentH, listH)
+		s.scroll = c.VScrollbar(uikit.ID("demobrowse"), track, s.scroll, contentH, listH)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The server list, the first screen: saved servers, the public list and connecting by address, in one list.
@@ -136,7 +137,7 @@ type serverList struct {
 	isAddressSecure      bool
 	addressURL           string
 	// badField is the field with something that is not an address.
-	badField string
+	badField uikit.WidgetID
 
 	editURL, editName, editAddress string
 	isEditSecure                   bool

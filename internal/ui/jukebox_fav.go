@@ -36,7 +36,7 @@ func (a *App) refreshJukeFavs() {
 // drawJukeFavorites is the top-level Favorites view: a back button and a scrollable list of every starred song.
 func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 	c := a.ctx
-	if c.Button(sdl.Rect{X: x, Y: y, W: 140, H: btnH}, "‹ Playlists") {
+	if c.Button(uikit.ID("App.drawJukeFavorites/‹ Playlists"), sdl.Rect{X: x, Y: y, W: 140, H: btnH}, "‹ Playlists") {
 		a.jukeShowFav = false
 		a.jukeFavScroll = 0
 		return
@@ -51,7 +51,7 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 		a.jukeFavScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
-	a.jukeFavScroll = c.VScrollbar("jukefavscroll", track, a.jukeFavScroll, int32(len(a.jukeFavs))*lineH, listH)
+	a.jukeFavScroll = c.VScrollbar(uikit.ID("jukefavscroll"), track, a.jukeFavScroll, int32(len(a.jukeFavs))*lineH, listH)
 	rowY := listTop - a.jukeFavScroll
 	rowW := wide - uikit.ScrollBarW - 6
 	for _, ref := range a.jukeFavs {
@@ -59,7 +59,7 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 			break
 		}
 		if rowY >= listTop-lineH {
-			a.drawFavSongRow(ref, sdl.Rect{X: x, Y: rowY, W: rowW, H: lineH - 3})
+			a.drawFavSongRow(uikit.ID("App.drawJukeFavorites/drawFavSongRow"), ref, sdl.Rect{X: x, Y: rowY, W: rowW, H: lineH - 3})
 		}
 		rowY += lineH
 	}
@@ -69,7 +69,7 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 }
 
 // drawFavSongRow draws one starred song using its own (pl, e), so unstarring hits the right entry.
-func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
+func (a *App) drawFavSongRow(id uikit.WidgetID, ref favRef, r sdl.Rect) {
 	c := a.ctx
 	if ref.pl < 0 || ref.pl >= len(a.jukeCache) {
 		return
@@ -83,16 +83,16 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 	isURL := strings.Contains(e.URL, "://")
 
 	bx := r.X + r.W - 60
-	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 56, H: r.H}, "Play") {
+	if c.Button(id.With("Play"), sdl.Rect{X: bx, Y: r.Y, W: 56, H: r.H}, "Play") {
 		a.jukePlay(e.URL)
 	}
 	if isURL {
 		bx -= 66
-		if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 62, H: r.H}, "Share") {
+		if c.Button(id.With("Share"), sdl.Rect{X: bx, Y: r.Y, W: 62, H: r.H}, "Share") {
 			a.jukeShare(e.URL)
 		}
 		bx -= 56
-		if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 52, H: r.H}, "Open") {
+		if c.Button(id.With("Open"), sdl.Rect{X: bx, Y: r.Y, W: 52, H: r.H}, "Open") {
 			a.openBrowser(schemeForOpen(e.URL)) // a bare "www." link saved from a log opens with https://
 		}
 	}
@@ -101,7 +101,7 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 	c.Fill(sr, uikit.ColPanelHi)
 	c.IconLabel(sr, "★", uikit.ColStar)
 	c.Tooltip(sr, "Remove from favorites")
-	if c.ClickedIn(sr) {
+	if c.Pressable(id.With("sr"), sr, uikit.PressOpts{}).Clicked {
 		a.juke.SetEntryFav(ref.pl, ref.e, false)
 	}
 
@@ -116,7 +116,7 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
 	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, uikit.ColText)
-	if c.ClickedIn(titleHit) {
+	if c.Pressable(id.With("titleHit"), titleHit, uikit.PressOpts{}).Clicked {
 		a.jukePlay(e.URL)
 	}
 }

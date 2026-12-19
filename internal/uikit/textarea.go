@@ -28,35 +28,44 @@ type TextAreaLine struct {
 	hard  bool
 }
 
-// textAreaBarID prefixes a text area's id to name its scrollbar.
+// textAreaBarID names a text area's scrollbar inside the area's id.
 const textAreaBarID = "ta"
 
 // TextArea edits a multiline string in place (id keys focus). Enter inserts a newline instead of submitting;
 // Up/Down move between visual lines; long lines soft-wrap and the box scrolls vertically. Returns the new value.
-func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) string {
+func (c *Ctx) TextArea(id WidgetID, r sdl.Rect, value string, placeholder string) string {
 	c.fieldSeq = append(c.fieldSeq, id) // Tab-cycle order = draw order
 	hover := c.Hovering(r)
 	if hover {
 		c.cursor = sdl.CursorText
 	}
-	press := c.mouseDown && !c.prevMouseDown
-	if press && hover && c.dragID == "" {
-		c.selectAll = false
-		c.focusID = id
+	const padX = int32(6)
+	const padY = int32(4)
+	innerW := r.W - 2*padX
+	if innerW < 1 {
+		innerW = 1
 	}
-	if c.clicked && c.dragID != id {
-		c.selectAll = false
-		if hover {
-			c.focusID = id
-		} else if c.focusID == id {
-			c.focusID = ""
-		}
+	const lineGap = 4
+	const lineMinH = 14
+	lineH := max(int32(c.ChromeFace().Height())+lineGap, lineMinH)
+	innerH := r.H - 2*padY
+	if innerH < lineH {
+		innerH = lineH
 	}
+
+	lines := c.LayoutTextArea(value, innerW)
+	// The scrollbar, when there is one, takes presses on itself: the area is drawn first and would take them.
+	hit := r
+	if int32(len(lines))*lineH > innerH {
+		hit.W -= ScrollBarW + scrollGrabSlopPx
+	}
+	press := c.pressField(id, hit)
+	barID := id.With(textAreaBarID)
 	focused := c.focusID == id
 	// The kit keeps one scroll offset, for the area the focus, the wheel or its scrollbar last touched; others draw from
 	// the top.
 	wheel := c.WheelIn(r)
-	if (focused || wheel != 0 || c.dragID == textAreaBarID+id) && c.taScrollField != id {
+	if (focused || wheel != 0 || c.capture == barID) && c.taScrollField != id {
 		c.taScrollField, c.taScroll = id, 0
 	}
 	scroll := int32(0)
@@ -91,32 +100,16 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 			c.selectAll = false
 		}
 	} else if c.taCaretField == id {
-		c.taCaretField = "" // dropped focus → a future re-focus resets the caret to the end
+		c.taCaretField = NoWidget // dropped focus → a future re-focus resets the caret to the end
 	}
-
-	const padX = int32(6)
-	const padY = int32(4)
-	innerW := r.W - 2*padX
-	if innerW < 1 {
-		innerW = 1
-	}
-	const lineGap = 4
-	const lineMinH = 14
-	lineH := max(int32(c.ChromeFace().Height())+lineGap, lineMinH)
-	innerH := r.H - 2*padY
-	if innerH < lineH {
-		innerH = lineH
-	}
-
-	lines := c.LayoutTextArea(value, innerW)
 
 	// Mouse: press places the caret and anchors a selection; holding drags the caret end; shift+press extends from
 	// the
 	// current caret (as textField does).
-	if (press && hover && c.dragID == "") || (c.dragID == id && c.mouseDown) {
+	if press || (c.capture == id && c.mouseDown) {
 		ly := int((c.mouseY - (r.Y + padY) + scroll) / lineH)
 		idx := c.taIndexAt(lines, ly, c.mouseX-(r.X+padX))
-		if press && hover && c.dragID == "" {
+		if press {
 			if c.shiftHeld {
 				if c.taSelAnchor < 0 {
 					c.taSelAnchor = c.taCaret
@@ -124,7 +117,6 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 			} else {
 				c.taSelAnchor = idx
 			}
-			c.dragID = id
 		}
 		c.taCaret = idx
 	}
@@ -281,8 +273,8 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 
 	// Draggable scrollbar on the right.
 	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
-	scroll = c.VScrollbar(textAreaBarID+id, track, scroll, contentH, innerH)
-	if c.taScrollField == id || c.dragID == textAreaBarID+id {
+	scroll = c.VScrollbar(barID, track, scroll, contentH, innerH)
+	if c.taScrollField == id || c.capture == barID {
 		c.taScrollField, c.taScroll = id, scroll
 	}
 

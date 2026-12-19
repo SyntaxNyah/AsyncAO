@@ -132,7 +132,7 @@ func (a *App) drawReplayChapters(stage sdl.Rect, w int32) {
 	}
 	y := stage.Y + stage.H + 14
 	btn := sdl.Rect{X: stage.X + stage.W - 110, Y: y, W: 110, H: 28}
-	if c.Button(btn, "☰ Chapters") {
+	if c.Button(uikit.ID("App.drawReplayChapters/☰ Chapters"), btn, "☰ Chapters") {
 		a.replayChaptersOpen = !a.replayChaptersOpen
 	}
 	if !a.replayChaptersOpen {
@@ -162,7 +162,7 @@ func (a *App) drawReplayChapters(stage sdl.Rect, w int32) {
 			cur = "·" // already passed — a subtle progress tick
 		}
 		a.ctx.LabelName(r.X+4, r.Y+3, r.W-8, cur+" "+ch.label, uikit.ColText) // CJK-safe (embeds showname / bg / music names)
-		if c.ClickedIn(r) {
+		if c.Pressable(uikit.ID("App.drawReplayChapters/r").At(int(i)), r, uikit.PressOpts{}).Clicked {
 			a.replayJumpTo(ch.idx)
 			a.replayChaptersOpen = false
 			return // the jump rebuilt the room — stop touching this frame's list

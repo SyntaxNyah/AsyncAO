@@ -76,12 +76,12 @@ func (h *fieldHistory) step(cur string, curCaret int, redo bool) (fieldSnap, boo
 // fieldHistKey identifies one field's history within its tab's scope, without building a string key per frame.
 type fieldHistKey struct {
 	scope string
-	id    string
+	id    WidgetID
 }
 
 // fieldTrack fetches the field's history and records any out-of-band change. A first sighting only seeds lastKnown:
 // a restored draft is a starting state, not a change to undo out of.
-func (c *Ctx) fieldTrack(id, value string) *fieldHistory {
+func (c *Ctx) fieldTrack(id WidgetID, value string) *fieldHistory {
 	if c.fieldHists == nil {
 		c.fieldHists = make(map[fieldHistKey]*fieldHistory, fieldHistFieldsCap)
 	}
@@ -153,7 +153,7 @@ func (c *Ctx) fieldSel(rc int) (int, int) {
 
 // SelectionFor returns the [lo,hi) rune selection of field id; ok is false when id isn't focused or nothing is
 // selected.
-func (c *Ctx) SelectionFor(id, value string) (lo, hi int, ok bool) {
+func (c *Ctx) SelectionFor(id WidgetID, value string) (lo, hi int, ok bool) {
 	if c.focusID != id {
 		return 0, 0, false
 	}

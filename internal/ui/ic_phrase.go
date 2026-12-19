@@ -80,19 +80,19 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	sort.Strings(keys) // stable display order
 	for _, k := range keys {
 		c.LabelClipped(pad+12, y+3, a.formW-90, clampLine(fmt.Sprintf("[%s]  %s", bareBindLabel(k), binds[k])), uikit.ColTextDim)
-		if c.Button(sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
+		if c.Button(uikit.ID("App.drawICPhraseSettings/✕"), sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
 			a.d.Prefs.SetICPhraseKey(k, "") // empty clears the bind
 			a.refreshICPhraseKeys()
 		}
 		y += 24
 	}
 
-	settings.icPhrase, _ = c.TextField("icphrase", sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
+	settings.icPhrase, _ = c.TextField(uikit.ID("icphrase"), sdl.Rect{X: pad, Y: y, W: a.formW - 130, H: fieldH}, settings.icPhrase, "what your character says, e.g. Happy Pride Month")
 	keyLabel := "Bind key"
 	if a.icPhraseBindFor != "" {
 		keyLabel = "press..."
 	}
-	if c.Button(sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
+	if c.Button(uikit.ID("App.drawICPhraseSettings").With(keyLabel), sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, keyLabel) {
 		if p := strings.TrimSpace(settings.icPhrase); p != "" {
 			a.icPhraseBindFor = p // arm: pollICPhraseBind binds the next key to this line
 			a.ctx.Blur()

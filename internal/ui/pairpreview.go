@@ -101,7 +101,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
 	}
 	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.
-	if c.Focused() == "" {
+	if c.Focused() == uikit.NoWidget {
 		x, y := a.draftRef().PairOffX, a.draftRef().PairOffY
 		switch c.Key() {
 		case sdl.K_LEFT:

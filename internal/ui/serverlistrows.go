@@ -149,9 +149,9 @@ func (a *App) drawServerRow(row *serverRow, p serverPlace) {
 		}
 		a.drawAddressShareRow(row, p)
 	case serverRowOwners:
-		a.drawServerTool(row, p, uikit.IconHelp, "Is one of these yours?", "How to update your server so that people can join it from here.", serverOwners)
+		a.drawServerTool(uikit.ID("App.drawServerRow/drawServerTool/Is one of these yours?"), row, p, uikit.IconHelp, "Is one of these yours?", "How to update your server so that people can join it from here.", serverOwners)
 	case serverRowHidden:
-		a.drawServerTool(row, p, uikit.IconPlus, "Incompatible servers", row.about, serverShowOld)
+		a.drawServerTool(uikit.ID("App.drawServerRow/drawServerTool/Incompatible servers"), row, p, uikit.IconPlus, "Incompatible servers", row.about, serverShowOld)
 	case serverRowLoading:
 		a.drawServerLoading(p)
 	case serverRowFailed:
@@ -200,7 +200,7 @@ func (a *App) drawServerHead(group serverGroup, r sdl.Rect, isNarrow bool) {
 func (a *App) drawShowOld(r sdl.Rect, midY int32) {
 	list := &a.lobby
 	x := r.X + r.W - serverGap - serverCheckW(a.ctx, list.oldLabel)
-	if a.serverCheck(x, midY, list.oldLabel, list.showOld, lcDim) {
+	if a.serverCheck(uikit.ID("App.drawShowOld/serverCheck"), x, midY, list.oldLabel, list.showOld, lcDim) {
 		list.press(serverShowOld, nil)
 	}
 	a.ctx.Tooltip(sdl.Rect{X: x, Y: r.Y, W: r.X + r.W - x, H: r.H}, "Servers that only take old connections, which AsyncAO cannot make")
@@ -276,7 +276,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 		case tab >= 0 && !list.isForNewTab:
 			label = "Go to"
 		}
-		if a.serverButton(sdl.Rect{X: p.cols.button.x, Y: midY - serverButtonH/2, W: p.cols.button.w, H: serverButtonH}, label, look, isBold) {
+		if a.serverButton(uikit.ID("App.drawServer/serverButton"), sdl.Rect{X: p.cols.button.x, Y: midY - serverButtonH/2, W: p.cols.button.w, H: serverButtonH}, label, look, isBold) {
 			list.press(serverJoin, &row.entry)
 			isTaken = true
 		}
@@ -284,7 +284,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 	if isOpen {
 		a.drawOpenServer(row, p, top)
 	}
-	if !isTaken && c.ClickedIn(top) {
+	if !isTaken && c.Pressable(uikit.ID("App.drawServer/top"), top, uikit.PressOpts{}).Clicked {
 		list.press(serverMark, &row.entry)
 	}
 }
@@ -335,7 +335,7 @@ func (a *App) drawServerStar(row *serverRow, r sdl.Rect) bool {
 	}
 	a.drawServerIcon(icon, r, serverStarIcon, ink)
 	c.Tooltip(r, hint)
-	if !c.ClickedIn(r) {
+	if !c.Pressable(uikit.ID("App.drawServerStar/r"), r, uikit.PressOpts{}).Clicked {
 		return false
 	}
 	a.lobby.press(serverStar, &row.entry)
@@ -385,7 +385,7 @@ func (a *App) drawOpenServer(row *serverRow, p serverPlace, top sdl.Rect) {
 		y = top.Y + top.H
 	}
 	for i, line := range row.lines {
-		a.drawServerTextLine(x, y, w, int32(i), line, row.links)
+		a.drawServerTextLine(uikit.ID("App.drawOpenServer/drawServerTextLine").At(i), x, y, w, int32(i), line, row.links)
 		y += serverTextLineH
 	}
 	y += serverTextGap
@@ -406,14 +406,14 @@ func (a *App) drawOpenServer(row *serverRow, p serverPlace, top sdl.Rect) {
 	x += c.Label(x, textY, row.visit, lcDim) + serverFactsGap
 	if row.canEdit() {
 		const edit = "Edit"
-		if a.serverButton(sdl.Rect{X: x, Y: y, W: a.serverButtonW(edit), H: factsH}, edit, a.outlineLook(false), false) {
+		if a.serverButton(uikit.ID("App.drawOpenServer/serverButton"), sdl.Rect{X: x, Y: y, W: a.serverButtonW(edit), H: factsH}, edit, a.outlineLook(false), false) {
 			a.lobby.press(serverEdit, &row.entry)
 		}
 	}
 }
 
 // drawServerTextLine draws one line of a server's text. Its links are in the highlight colour and open on a click.
-func (a *App) drawServerTextLine(x, y, maxW, line int32, text string, links []linkSpan) {
+func (a *App) drawServerTextLine(id uikit.WidgetID, x, y, maxW, line int32, text string, links []linkSpan) {
 	c, drawn := a.ctx, int32(0)
 	for i := range links {
 		link := &links[i]
@@ -426,7 +426,7 @@ func (a *App) drawServerTextLine(x, y, maxW, line int32, text string, links []li
 		if r := (sdl.Rect{X: x + link.x0, Y: y, W: end - link.x0, H: serverTextLineH}); c.Hovering(r) {
 			c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 1}, a.ward.accent)
 			c.Tooltip(r, link.url)
-			if c.ClickedIn(r) {
+			if c.Pressable(id.With("r").At(i), r, uikit.PressOpts{}).Clicked {
 				a.openBrowser(schemeForOpen(link.url))
 			}
 		}
@@ -447,14 +447,14 @@ func (a *App) drawServerTextPart(x, y, maxW, lo, hi int32, text string, ink sdl.
 }
 
 // drawServerTool draws a row that is not a server but does something.
-func (a *App) drawServerTool(row *serverRow, p serverPlace, icon uikit.Icon, title, about string, do serverAction) {
+func (a *App) drawServerTool(id uikit.WidgetID, row *serverRow, p serverPlace, icon uikit.Icon, title, about string, do serverAction) {
 	c, ink := a.ctx, a.serverPale()
 	if c.Hovering(p.box) {
 		p.fill(a, p.box, lcHover)
 		ink = wcText
 	}
 	a.drawServerToolText(row, p, icon, title, about, ink, a.ward.accent)
-	if c.ClickedIn(p.box) {
+	if c.Pressable(id.With("p.box"), p.box, uikit.PressOpts{}).Clicked {
 		a.lobby.press(do, nil)
 	}
 }
@@ -546,7 +546,7 @@ func (a *App) drawAddressShareRow(row *serverRow, p serverPlace) {
 		ink = wcText
 	}
 	a.drawToolFace(row, p, uikit.IconPlus, ink, a.ward.accent)
-	if c.ClickedIn(half.left) {
+	if c.Pressable(uikit.ID("App.drawAddressShareRow/half.left"), half.left, uikit.PressOpts{}).Clicked {
 		list.press(serverByAddress, nil)
 	}
 
@@ -556,10 +556,10 @@ func (a *App) drawAddressShareRow(row *serverRow, p serverPlace) {
 	c.LabelClipped(half.shareTextX, textY, half.shareTextRight-half.shareTextX, row.shareName, wcSoft)
 	aboutX := half.shareTextX + row.shareNameW + serverGap
 	c.LabelClipped(aboutX, textY, half.shareTextRight-aboutX, row.shareAbout, lcDim)
-	if hasSaved && a.serverButton(half.exportR, "Export", a.outlineLook(false), false) {
+	if hasSaved && a.serverButton(uikit.ID("App.drawAddressShareRow/serverButton/Export"), half.exportR, "Export", a.outlineLook(false), false) {
 		list.press(serverExport, nil)
 	}
-	if a.serverButton(half.importR, "Import", a.outlineLook(false), false) {
+	if a.serverButton(uikit.ID("App.drawAddressShareRow/serverButton/Import"), half.importR, "Import", a.outlineLook(false), false) {
 		list.press(serverImport, nil)
 	}
 }
@@ -605,19 +605,19 @@ func (a *App) drawAddressForm(p serverPlace) {
 	name, enterName := a.serverField(serverAddressNameID, field, list.addressName, "Name, to save it", isJoining)
 	list.addressName = name
 	x = field.X + field.W + 2*serverGap
-	if a.serverCheck(x, midY, encrypted, list.isAddressSecure, wcSoft) && !isJoining {
+	if a.serverCheck(uikit.ID("App.drawAddressForm/serverCheck"), x, midY, encrypted, list.isAddressSecure, wcSoft) && !isJoining {
 		list.isAddressSecure = !list.isAddressSecure
 	}
 	x += checkW + 2*serverGap
-	if a.serverButton(sdl.Rect{X: x, Y: field.Y, W: connectW, H: field.H}, label, look, false) || enter || enterName {
+	if a.serverButton(uikit.ID("App.drawAddressForm/serverButton"), sdl.Rect{X: x, Y: field.Y, W: connectW, H: field.H}, label, look, false) || enter || enterName {
 		c.TakeEnter()
 		list.press(serverConnect, nil)
 	}
 	x += connectW + serverGap
-	if a.serverButton(sdl.Rect{X: x, Y: field.Y, W: saveW, H: field.H}, save, a.outlineLook(false), false) && !isJoining {
+	if a.serverButton(uikit.ID("App.drawAddressForm/serverButton"), sdl.Rect{X: x, Y: field.Y, W: saveW, H: field.H}, save, a.outlineLook(false), false) && !isJoining {
 		list.press(serverSaveAddress, nil)
 	}
-	a.serverClose(p.box.X+p.box.W-serverBarButtonH-serverGap/2, midY, serverByAddress)
+	a.serverClose(uikit.ID("App.drawAddressForm/serverClose"), p.box.X+p.box.W-serverBarButtonH-serverGap/2, midY, serverByAddress)
 }
 
 // drawServerEdit draws the form that changes a saved server, in place of its row.
@@ -642,25 +642,25 @@ func (a *App) drawServerEdit(row *serverRow, p serverPlace) {
 		followScheme(address, &list.isEditSecure)
 	}
 	checkX := field.X + field.W + 2*serverGap
-	if a.serverCheck(checkX, midY, encrypted, list.isEditSecure, wcSoft) {
+	if a.serverCheck(uikit.ID("App.drawServerEdit/serverCheck"), checkX, midY, encrypted, list.isEditSecure, wcSoft) {
 		list.isEditSecure = !list.isEditSecure
 	}
 	button := sdl.Rect{X: checkX + checkW + 2*serverGap, Y: field.Y, W: saveW, H: field.H}
 	if p.isNarrow {
 		button.X, button.Y = x, p.box.Y+serverEditNarrowH-serverRowPad-field.H
 	}
-	if a.serverButton(button, save, a.strongLook(), false) || enter || enterName {
+	if a.serverButton(uikit.ID("App.drawServerEdit/serverButton"), button, save, a.strongLook(), false) || enter || enterName {
 		c.TakeEnter()
 		list.press(serverEditSave, &row.entry)
 	}
 	button.X, button.W = button.X+button.W+serverGap, cancelW
-	if a.serverButton(button, cancel, a.outlineLook(false), false) {
+	if a.serverButton(uikit.ID("App.drawServerEdit/serverButton"), button, cancel, a.outlineLook(false), false) {
 		list.press(serverEditCancel, nil)
 	}
 	button.X, button.W = right-removeW, removeW
 	look := a.outlineLook(false)
 	look.ink, look.hoverEdge = wcDangerSoft, wcDanger
-	if a.serverButton(button, remove, look, false) {
+	if a.serverButton(uikit.ID("App.drawServerEdit/serverButton"), button, remove, look, false) {
 		list.press(serverRemove, &row.entry)
 	}
 }
@@ -688,7 +688,7 @@ func (a *App) drawServerMessage(p serverPlace, title, text, label string, do ser
 	button := sdl.Rect{X: p.box.X + p.box.W - serverBarGap - w, Y: midY - serverFormButtonH/2, W: w, H: serverFormButtonH}
 	c.LabelClippedFont(c.ChromeFace(), x, midY-lineH-1, button.X-x, title, wcText, true)
 	c.LabelClipped(x, midY+1, button.X-serverGap-x, text, lcDim)
-	if a.serverButton(button, label, a.strongLook(), false) {
+	if a.serverButton(uikit.ID("App.drawServerMessage/serverButton"), button, label, a.strongLook(), false) {
 		a.lobby.press(do, nil)
 	}
 }

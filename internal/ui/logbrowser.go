@@ -250,20 +250,20 @@ func (a *App) drawLogBrowser(w, h int32) {
 	// Content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
 	c.Heading(pad, hdrY, "Logs — search your saved transcripts", uikit.ColText)
-	if c.Button(sdl.Rect{X: w - 110 - pad, Y: hdrY, W: 110, H: btnH}, "Back") {
+	if c.Button(uikit.ID("App.drawLogBrowser/Back"), sdl.Rect{X: w - 110 - pad, Y: hdrY, W: 110, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
 
 	idx := a.logFiltered()
-	if c.Button(sdl.Rect{X: w - 230 - pad, Y: hdrY, W: 110, H: btnH}, "Export") {
+	if c.Button(uikit.ID("App.drawLogBrowser/Export"), sdl.Rect{X: w - 230 - pad, Y: hdrY, W: 110, H: btnH}, "Export") {
 		a.exportLogView(idx)
 	}
 	statsLabel := "Stats"
 	if lb.showStats {
 		statsLabel = "Hide stats"
 	}
-	if c.Button(sdl.Rect{X: w - 350 - pad, Y: hdrY, W: 110, H: btnH}, statsLabel) {
+	if c.Button(uikit.ID("App.drawLogBrowser/Stats"), sdl.Rect{X: w - 350 - pad, Y: hdrY, W: 110, H: btnH}, statsLabel) {
 		lb.showStats = !lb.showStats
 	}
 	scope := "All servers"
@@ -298,7 +298,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 	srvLabels := make([]string, 0, len(lb.servers)+1)
 	srvLabels = append(srvLabels, "All servers")
 	srvLabels = append(srvLabels, lb.servers...)
-	if clicked := a.drawLogList("logsrv", srvR, srvLabels, lb.selServer+1, &lb.serverScroll); clicked >= 0 {
+	if clicked := a.drawLogList(uikit.ID("logsrv"), srvR, srvLabels, lb.selServer+1, &lb.serverScroll); clicked >= 0 {
 		if ns := clicked - 1; ns != lb.selServer {
 			lb.selServer, lb.selSession = ns, -1
 			lb.sessionScroll, lb.scroll = 0, 0
@@ -318,7 +318,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 		for _, s := range lb.sessions {
 			sesLabels = append(sesLabels, s.Label)
 		}
-		if clicked := a.drawLogList("logses", sesR, sesLabels, lb.selSession+1, &lb.sessionScroll); clicked >= 0 {
+		if clicked := a.drawLogList(uikit.ID("logses"), sesR, sesLabels, lb.selSession+1, &lb.sessionScroll); clicked >= 0 {
 			if ns := clicked - 1; ns != lb.selSession {
 				lb.selSession, lb.scroll = ns, 0
 				a.kickLogScope()
@@ -327,9 +327,9 @@ func (a *App) drawLogBrowser(w, h int32) {
 	}
 
 	// MAIN PANE: live filter (text / regex / speaker) + results.
-	lb.query, _ = c.TextField("logquery", sdl.Rect{X: mainX, Y: top, W: mainW, H: fieldH}, lb.query, "filter — name, word, phrase, or a regex…")
+	lb.query, _ = c.TextField(uikit.ID("logquery"), sdl.Rect{X: mainX, Y: top, W: mainW, H: fieldH}, lb.query, "filter — name, word, phrase, or a regex…")
 	fy := top + fieldH + 6
-	lb.useRegex = c.Checkbox(mainX, fy, "Regex", lb.useRegex)
+	lb.useRegex = c.Checkbox(uikit.ID("App.drawLogBrowser/Regex"), mainX, fy, "Regex", lb.useRegex)
 	charLabel := "Speaker: All"
 	if lb.charFilter != "" {
 		charLabel = "Speaker: " + lb.charFilter
@@ -338,7 +338,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 	if cbW > 220 {
 		cbW = 220
 	}
-	if c.Button(sdl.Rect{X: mainX + 90, Y: fy - 2, W: cbW, H: btnH}, charLabel) {
+	if c.Button(uikit.ID("App.drawLogBrowser/Speaker"), sdl.Rect{X: mainX + 90, Y: fy - 2, W: cbW, H: btnH}, charLabel) {
 		lb.charFilter = logbrowser.CycleChar(lb.chars, lb.charFilter)
 	}
 	if lb.regexErr {
@@ -392,7 +392,7 @@ func (a *App) drawLogStats(box sdl.Rect) {
 
 // drawLogList draws a bordered scrollable single-select list in r and returns the index clicked this frame, or -1.
 // id namespaces the scrollbar; the caller owns scroll.
-func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scroll *int32) int {
+func (a *App) drawLogList(id uikit.WidgetID, r sdl.Rect, labels []string, sel int, scroll *int32) int {
 	c := a.ctx
 	c.Border(r, uikit.ColPanelHi)
 	if !c.Ctrl() {
@@ -420,7 +420,7 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 				c.Fill(rr, uikit.ColPanelHi)
 			}
 			a.ctx.LabelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
-			if c.ClickedIn(rr) {
+			if c.Pressable(id.With("rr").At(i), rr, uikit.PressOpts{}).Clicked {
 				clicked = i
 			}
 		}
@@ -447,7 +447,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 		lb.scroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	lb.scroll = c.VScrollbar("logresults", track, lb.scroll, int32(len(idx))*rowH, r.H)
+	lb.scroll = c.VScrollbar(uikit.ID("logresults"), track, lb.scroll, int32(len(idx))*rowH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowW := r.W - uikit.ScrollBarW - 4
@@ -468,9 +468,10 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 		if rowY >= r.Y-rowH {
 			ln := lb.lines[li]
 			rr := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: rowH}
-			if c.Hovering(rr) {
+			press := c.Pressable(uikit.ID("App.drawLogResults/row").At(li), rr, uikit.PressOpts{})
+			if press.Hover {
 				c.Fill(rr, uikit.ColPanelHi)
-				if c.Clicked() {
+				if press.Clicked {
 					if strings.TrimSpace(lb.query) != "" || lb.charFilter != "" {
 						// Jump to context: clear the filter and scroll to this line.
 						lb.query, lb.charFilter, lb.useRegex = "", "", false

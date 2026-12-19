@@ -177,7 +177,7 @@ func TestServerKeys(t *testing.T) {
 	typeText(a.ctx, "b")
 	a.handleServerKeys()
 	if a.lobby.search != "b" || a.ctx.Focused() != serverSearchID {
-		t.Errorf("typing did not search: search %q, field %q", a.lobby.search, a.ctx.Focused())
+		t.Errorf("typing did not search: search %q, field %d", a.lobby.search, a.ctx.Focused())
 	}
 }
 
@@ -236,7 +236,7 @@ func TestConnectByAddress(t *testing.T) {
 	a.lobby.address, a.lobby.addressName = "127.0.0.1:50001", "Mine"
 	a.saveAddress()
 	wantServers(t, a, "Mine", "Alpha", "Beta", "Gamma")
-	if a.lobby.isByAddress || a.lobby.badField != "" {
+	if a.lobby.isByAddress || a.lobby.badField != uikit.NoWidget {
 		t.Error("the form is still open after saving")
 	}
 

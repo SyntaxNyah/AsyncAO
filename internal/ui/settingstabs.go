@@ -28,13 +28,13 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	c.Label(pad, y, "Record: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyRecordScene))+"   ·   Replay last: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyReplayLast))+"   (rebind in Controls). Files save under recordings\\.", uikit.ColTextDim)
 	y += 26
 	srb := a.d.Prefs.Load().ShowRecordButton
-	if next := c.Checkbox(pad, y, "Show a small ● Record button on the courtroom stage (OFF by default)", srb); next != srb {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStudio/Show a small ● Record button on the courtroom stage (OFF by default)"), pad, y, "Show a small ● Record button on the courtroom stage (OFF by default)", srb); next != srb {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShowRecordButton = next })
 	}
 	y += 28
 	// On stop, package the recorded scene's warm assets into a bundle so the recording outlives its CDN.
 	rka := a.d.Prefs.Load().RecordingsKeepAssets
-	if next := c.Checkbox(pad, y, "Recordings keep their assets (ON): on stop, also save a self-contained bundle so the replay survives its server", rka); next != rka {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStudio/Recordings keep their assets (ON): on stop, also save a self-contained bundle so the replay survives its server"), pad, y, "Recordings keep their assets (ON): on stop, also save a self-contained bundle so the replay survives its server", rka); next != rka {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RecordingsKeepAssets = next })
 	}
 	y += 32
@@ -45,7 +45,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	c.Label(pad, y, "two as a .aorec — WITHOUT starting a recording first. Off by default; nothing is kept until you tick it.", uikit.ColTextDim)
 	y += 24
 	ir := a.d.Prefs.Load().InstantReplay
-	if next := c.Checkbox(pad, y, "Pre-record recent conversation (Instant Replay)", ir); next != ir {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStudio/Pre-record recent conversation (Instant Replay)"), pad, y, "Pre-record recent conversation (Instant Replay)", ir); next != ir {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -64,7 +64,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 		c.Label(pad+16, y+4, "Capture window:", uikit.ColTextDim)
 		track := sdl.Rect{X: pad + 140, Y: y + 5, W: 240, H: 16}
 		lo, hi := config.InstantReplayMinSeconds, config.InstantReplayMaxSeconds
-		if nv := int(c.Slider("ir_window", track, int32(secs-lo), int32(hi-lo))) + lo; nv != secs {
+		if nv := int(c.Slider(uikit.ID("ir_window"), track, int32(secs-lo), int32(hi-lo))) + lo; nv != secs {
 			a.d.Prefs.SetInstantReplaySeconds(nv)
 			secs = nv
 		}
@@ -84,14 +84,14 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	y += 18
 	c.Label(pad, y, "The Scene Maker's ⇄ .demo button writes scenes AO2's own demo player can watch (import a .demo above).", uikit.ColTextDim)
 	y += 26
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "🎬 New scene") {
+	if c.Button(uikit.ID("App.drawSettingsStudio/🎬 New scene"), sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "🎬 New scene") {
 		a.newScene()
 	}
 	c.Label(pad+162, y+5, "opens the in-app Scene Maker (works offline — no server needed)", uikit.ColTextDim)
 	y += 36
 
 	y = a.settingsSection(y, w, "Recordings")
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "📁 Open folder") {
+	if c.Button(uikit.ID("App.drawSettingsStudio/📁 Open folder"), sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "📁 Open folder") {
 		a.openRecordingsFolder()
 	}
 	c.Label(pad+162, y+5, "the default recordings\\ folder (next to AsyncAO) where .aorec files are saved", uikit.ColTextDim)
@@ -111,19 +111,19 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 				y += 24
 				break
 			}
-			if c.Button(sdl.Rect{X: pad + 16, Y: y, W: 64, H: btnH}, "▶ Play") {
+			if c.Button(uikit.ID("App.drawSettingsStudio/▶ Play").At(i), sdl.Rect{X: pad + 16, Y: y, W: 64, H: btnH}, "▶ Play") {
 				a.replayFromPath(r.path)
 			}
-			if c.Button(sdl.Rect{X: pad + 84, Y: y, W: 58, H: btnH}, "✎ Edit") {
+			if c.Button(uikit.ID("App.drawSettingsStudio/✎ Edit").At(i), sdl.Rect{X: pad + 84, Y: y, W: 58, H: btnH}, "✎ Edit") {
 				a.editRecordingInMaker(r.path)
 			}
-			if c.Button(sdl.Rect{X: pad + 146, Y: y, W: 54, H: btnH}, "🎞 GIF") {
+			if c.Button(uikit.ID("App.drawSettingsStudio/🎞 GIF").At(i), sdl.Rect{X: pad + 146, Y: y, W: 54, H: btnH}, "🎞 GIF") {
 				a.sceneExportFromPath(r.path, exportGIF)
 			}
-			if c.Button(sdl.Rect{X: pad + 204, Y: y, W: 74, H: btnH}, "🎬 WebP") {
+			if c.Button(uikit.ID("App.drawSettingsStudio/🎬 WebP").At(i), sdl.Rect{X: pad + 204, Y: y, W: 74, H: btnH}, "🎬 WebP") {
 				a.sceneExportFromPath(r.path, exportWebP) // higher-quality animated WebP
 			}
-			if c.Button(sdl.Rect{X: pad + 282, Y: y, W: 82, H: btnH}, "🖼 Comic") {
+			if c.Button(uikit.ID("App.drawSettingsStudio/🖼 Comic").At(i), sdl.Rect{X: pad + 282, Y: y, W: 82, H: btnH}, "🖼 Comic") {
 				a.sceneExportFromPath(r.path, exportComic) // single PNG storyboard page (pure Go)
 			}
 			c.LabelClipped(pad+368, y+4, w-pad-368-uikit.ScrollBarW, r.name, uikit.ColText)
@@ -144,7 +144,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 		replayPctStep = 5
 	)
 	rspd := a.d.Prefs.Load().ReplayPlaybackSpeed
-	if next := a.sliderRow(y, "  Playback speed %", rspd, replayPctStep, minReplayPct, maxReplayPct); next != rspd {
+	if next := a.sliderRow(y, uikit.ID("Playback speed %"), "  Playback speed %", rspd, replayPctStep, minReplayPct, maxReplayPct); next != rspd {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ReplayPlaybackSpeed = next })
 	}
 	y += 32
@@ -154,7 +154,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	y += 18
 	c.Label(pad, y, "on a recording above, or build one in the Scene Maker. These settings apply to every export:", uikit.ColTextDim)
 	y += 26
-	y = a.drawExportOptions(a.formX, y, false) // speed lives in the Replay-playback section above
+	y = a.drawExportOptions(uikit.ID("App.drawSettingsStudio/drawExportOptions"), a.formX, y, false) // speed lives in the Replay-playback section above
 	return y
 }
 
@@ -233,10 +233,10 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	} else {
 		c.Label(pad+60, y+6, settings.themeName, uikit.ColAccent)
 	}
-	if c.Button(sdl.Rect{X: pad + 308, Y: y, W: 26, H: btnH}, "<") {
+	if c.Button(uikit.ID("App.drawSettingsTheme/<"), sdl.Rect{X: pad + 308, Y: y, W: 26, H: btnH}, "<") {
 		a.cycleTheme(-1)
 	}
-	if c.Button(sdl.Rect{X: pad + 338, Y: y, W: 26, H: btnH}, ">") {
+	if c.Button(uikit.ID("App.drawSettingsTheme/>"), sdl.Rect{X: pad + 338, Y: y, W: 26, H: btnH}, ">") {
 		a.cycleTheme(1)
 	}
 	if settings.themeBusy {
@@ -246,13 +246,13 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	}
 	y += 32
 	c.Label(pad, y+4, "Theme folder:", uikit.ColText)
-	settings.themeDir, _ = c.TextField("themedir", sdl.Rect{X: pad + 130, Y: y, W: 320, H: fieldH}, settings.themeDir, `optional root holding themes\<name> — or drop a folder anywhere`)
-	if c.Button(sdl.Rect{X: pad + 460, Y: y, W: 130, H: btnH}, "Apply & rescan") {
+	settings.themeDir, _ = c.TextField(uikit.ID("themedir"), sdl.Rect{X: pad + 130, Y: y, W: 320, H: fieldH}, settings.themeDir, `optional root holding themes\<name> — or drop a folder anywhere`)
+	if c.Button(uikit.ID("App.drawSettingsTheme/Apply & rescan"), sdl.Rect{X: pad + 460, Y: y, W: 130, H: btnH}, "Apply & rescan") {
 		a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
 		a.scanThemes(true) // user-driven: the scan landing may arm the #35 auto-resize
 		a.applyThemeAsync()
 	}
-	if c.Button(sdl.Rect{X: pad + 600, Y: y, W: 90, H: btnH}, "Browse...") {
+	if c.Button(uikit.ID("App.drawSettingsTheme/Browse..."), sdl.Rect{X: pad + 600, Y: y, W: 90, H: btnH}, "Browse...") {
 		if !a.browseForFolder() {
 			settings.statusLine = "The folder picker is already open — finish or close it first (Alt-Tab if you don't see it)."
 		}
@@ -281,7 +281,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	y += 30
 	// Built-in look is the main layout; "Legacy Developer" restores the old developer layout (OOC in a tab).
 	legacy := a.d.Prefs.Load().LegacyDevTheme
-	if next := c.Checkbox(pad, y, "Legacy Developer theme (revert to the old built-in look — OOC back in a tab; off = the new optimal layout)", legacy); next != legacy {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsTheme/Legacy Developer theme (revert to the old built-in look — OOC back in a tab; off = the new optimal layout)"), pad, y, "Legacy Developer theme (revert to the old built-in look — OOC back in a tab; off = the new optimal layout)", legacy); next != legacy {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -297,14 +297,14 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	y += 28
 	// Theme-driven courtroom geometry (courtroom_design.ini).
 	tlay := a.d.Prefs.Load().ThemeLayoutOn
-	if next := c.Checkbox(pad, y, "Use the theme's courtroom layout (courtroom_design.ini positions every widget; off = classic layout)", tlay); next != tlay {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsTheme/Use the theme's courtroom layout (courtroom_design.ini positions every widget; off = classic layout)"), pad, y, "Use the theme's courtroom layout (courtroom_design.ini positions every widget; off = classic layout)", tlay); next != tlay {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = next })
 		a.invalidateThemeCanvases()
 	}
 	y += 28
 	// Re-applies the theme so the fonts table is rebuilt and the faces read off-thread, like a theme swap.
 	tfonts := a.d.Prefs.Load().ThemeFonts
-	if next := c.Checkbox(pad, y, "Use the theme's fonts (courtroom_fonts.ini — per-element family, point size and bold)", tfonts); next != tfonts {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsTheme/Use the theme's fonts (courtroom_fonts.ini — per-element family, point size and bold)"), pad, y, "Use the theme's fonts (courtroom_fonts.ini — per-element family, point size and bold)", tfonts); next != tfonts {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFonts = next })
 		a.applyThemeAsync()
 	}
@@ -315,7 +315,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	// Theme fit: how the theme's fixed design size fills the window.
 	c.Label(pad, y+4, "Theme fit:", uikit.ColText)
 	fit := a.d.Prefs.Load().ThemeFit
-	if next, changed := c.Dropdown("themefit", sdl.Rect{X: pad + 90, Y: y, W: 230, H: fieldH}, themeFitLabels, themeFitRow(fit)); changed {
+	if next, changed := c.Dropdown(uikit.ID("themefit"), sdl.Rect{X: pad + 90, Y: y, W: 230, H: fieldH}, themeFitLabels, themeFitRow(fit)); changed {
 		fit = themeFitModeAt(next) // rows are ordered for the user, modes for the disk
 		a.d.Prefs.SetThemeFit(fit)
 		a.invalidateThemeCanvases() // both canvases re-fit under the new mode
@@ -338,18 +338,18 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 		a.drawThemeFitPreview(sdl.Rect{X: pad, Y: y, W: boxW, H: boxH})
 		y += boxH + 10
 		zoom := a.d.Prefs.Load().ThemeZoom()
-		if next := a.sliderRow(y, "  Zoom %", zoom, 5, config.MinThemeZoom, config.MaxThemeZoom); next != zoom {
+		if next := a.sliderRow(y, uikit.ID("Zoom %"), "  Zoom %", zoom, 5, config.MinThemeZoom, config.MaxThemeZoom); next != zoom {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFitZoom = next })
 			a.invalidateThemeCanvases()
 		}
 		y += 28
 		px, py := a.d.Prefs.Load().ThemePan()
-		if next := a.sliderRow(y, "  Pan X %", px, 1, -config.MaxThemePan, config.MaxThemePan); next != px {
+		if next := a.sliderRow(y, uikit.ID("Pan X %"), "  Pan X %", px, 1, -config.MaxThemePan, config.MaxThemePan); next != px {
 			a.d.Prefs.SetThemeFitPan(next, py)
 			a.invalidateThemeCanvases()
 		}
 		y += 28
-		if next := a.sliderRow(y, "  Pan Y %", py, 1, -config.MaxThemePan, config.MaxThemePan); next != py {
+		if next := a.sliderRow(y, uikit.ID("Pan Y %"), "  Pan Y %", py, 1, -config.MaxThemePan, config.MaxThemePan); next != py {
 			a.d.Prefs.SetThemeFitPan(px, next)
 			a.invalidateThemeCanvases()
 		}
@@ -375,14 +375,14 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 		{"Compact", [4]float64{0, 0, 0.50, 0.46}},
 	} {
 		bw := c.TextWidth(pm.label) + 16
-		if c.Button(sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, pm.label) {
+		if c.Button(uikit.ID("App.drawSettingsTheme").With(pm.label), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, pm.label) {
 			a.applyStagePreset(pm.vp)
 			a.pushDebug("layout: stage preset applied")
 		}
 		bx += bw + 6
 	}
 	y += btnH + 8
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "Reset to stock") {
+	if c.Button(uikit.ID("App.drawSettingsTheme/Reset to stock"), sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "Reset to stock") {
 		a.applyLayoutPreset(nil)
 		a.pushDebug("layout: reset to stock")
 	}
@@ -390,7 +390,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	// Drawn only while something is hidden.
 	if len(a.hidden) > 0 {
 		lbl := "Show all hidden UI pieces"
-		if c.Button(sdl.Rect{X: pad + 158, Y: y, W: c.TextWidth(lbl) + 16, H: btnH}, lbl) {
+		if c.Button(uikit.ID("App.drawSettingsTheme").With(lbl), sdl.Rect{X: pad + 158, Y: y, W: c.TextWidth(lbl) + 16, H: btnH}, lbl) {
 			a.hidden = map[string]bool{}
 			a.d.Prefs.SetHiddenPanels(nil)
 			a.pushDebug("layout: all hidden UI pieces restored")
@@ -409,8 +409,8 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	if fieldW < 80 {
 		fieldW = 80
 	}
-	a.layoutPresetName, _ = c.TextField("layoutpreset", sdl.Rect{X: nameX, Y: y, W: fieldW, H: fieldH}, a.layoutPresetName, "profile name")
-	if c.Button(sdl.Rect{X: nameX + fieldW + 8, Y: y, W: saveW, H: fieldH}, "Save") {
+	a.layoutPresetName, _ = c.TextField(uikit.ID("layoutpreset"), sdl.Rect{X: nameX, Y: y, W: fieldW, H: fieldH}, a.layoutPresetName, "profile name")
+	if c.Button(uikit.ID("App.drawSettingsTheme/Save"), sdl.Rect{X: nameX + fieldW + 8, Y: y, W: saveW, H: fieldH}, "Save") {
 		if name := strings.TrimSpace(a.layoutPresetName); name != "" {
 			a.d.Prefs.SaveLayoutProfile(name, config.LayoutProfile{
 				Classic:   a.d.Prefs.Load().ClassicLayoutOverrides(),
@@ -431,11 +431,11 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	} else {
 		sort.Strings(names)
 		for _, name := range names {
-			if c.Button(sdl.Rect{X: pad, Y: y, W: 60, H: btnH}, "Load") {
+			if c.Button(uikit.ID("App.drawSettingsTheme/Load"), sdl.Rect{X: pad, Y: y, W: 60, H: btnH}, "Load") {
 				a.applyProfile(a.d.Prefs.Load().LayoutProfile(name))
 				a.pushDebug("layout: profile loaded")
 			}
-			if c.Button(sdl.Rect{X: pad + 66, Y: y, W: 64, H: btnH}, "Delete") {
+			if c.Button(uikit.ID("App.drawSettingsTheme/Delete"), sdl.Rect{X: pad + 66, Y: y, W: 64, H: btnH}, "Delete") {
 				a.d.Prefs.DeleteLayoutProfile(name)
 			}
 			c.LabelClipped(pad+140, y+4, w-(pad+140)-8, name, uikit.ColText)
@@ -447,7 +447,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	y = a.settingsSection(y, w, "Lobby")
 	// Plain lobby keeps the readable client backdrop instead of the theme's lobbybackground.
 	plain := a.d.Prefs.Load().PlainLobby
-	if next := c.Checkbox(pad, y, "Plain lobby — keep my readable server-list backdrop, ignore the theme's lobby image (ON by default; the courtroom still uses the theme)", plain); next != plain {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsTheme/Plain lobby — keep my readable server-list backdrop, ignore the theme's lobby image (ON by default; the courtroom still uses the theme)"), pad, y, "Plain lobby — keep my readable server-list backdrop, ignore the theme's lobby image (ON by default; the courtroom still uses the theme)", plain); next != plain {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PlainLobby = next })
 	}
 	y += 28
@@ -469,7 +469,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y = a.settingsSection(y, w, "Stage & viewport effects")
 	// The master off-switch overrules the rows below without rewriting them; they stay visible but muted.
 	noFX := a.d.Prefs.Load().DisableEffects
-	if next := c.Checkbox(pad, y, "Disable all visual effects (OFF by default): one switch for a calm screen — stops other players' spinning / glowing / moving sprite styles, screen shake and flash, animated text, entrance slides, sprite washes and the post-processing overlays. Your settings below are remembered, just overruled while this is ticked.", noFX); next != noFX {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Disable all visual effects (OFF by default): one switch for a calm screen — stops other players' spinning / glowing / moving sprite styles, screen shake and flash, animated text, entrance slides, sprite washes and the post-processing overlays. Your settings below are remembered, just overruled while this is ticked."), pad, y, "Disable all visual effects (OFF by default): one switch for a calm screen — stops other players' spinning / glowing / moving sprite styles, screen shake and flash, animated text, entrance slides, sprite washes and the post-processing overlays. Your settings below are remembered, just overruled while this is ticked.", noFX); next != noFX {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -493,7 +493,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	unmute := c.PushMuted(noFX)
 	// Screen effects (AO2 parity, default ON): \s shake and \f flash codes plus field-based shake and realization.
 	seff := a.d.Prefs.Load().ScreenEffects
-	if next := c.Checkbox(pad, y, "Enable screen effects (ON by default): screenshake (\\s) and flash (\\f) typed into messages, plus authored shake / realization. Turn off to keep your screen still.", seff); next != seff {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Enable screen effects (ON by default): screenshake (\\s) and flash (\\f) typed into messages, plus authored shake / realization. Turn off to keep your screen still."), pad, y, "Enable screen effects (ON by default): screenshake (\\s) and flash (\\f) typed into messages, plus authored shake / realization. Turn off to keep your screen still.", seff); next != seff {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ScreenEffects = next })
 		if a.activeState().room != nil {
 			a.activeState().room.ScreenEffects = next // apply to the live room immediately
@@ -502,14 +502,14 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y += 26
 	// Sprite colour FX (default OFF): a local render-side wash on on-stage characters.
 	rbs := a.d.Prefs.Load().RainbowSprites
-	if next := c.Checkbox(pad, y, "Rainbow character sprites (OFF by default): washes every on-stage sprite through a hue cycle — local eye-candy only, nobody else sees it, zero render cost when off", rbs); next != rbs {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Rainbow character sprites (OFF by default): washes every on-stage sprite through a hue cycle — local eye-candy only, nobody else sees it, zero render cost when off"), pad, y, "Rainbow character sprites (OFF by default): washes every on-stage sprite through a hue cycle — local eye-candy only, nobody else sees it, zero render cost when off", rbs); next != rbs {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowSprites = next })
 	}
 	y += 26
 	if rbs {
 		sp := a.d.Prefs.Load().RainbowSpriteSpeed
 		c.Label(pad+16, y+4, "Speed:", uikit.ColTextDim)
-		if next := int(c.Slider("rbspeed", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(sp), 100)); next != sp {
+		if next := int(c.Slider(uikit.ID("rbspeed"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(sp), 100)); next != sp {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowSpriteSpeed = next })
 			sp = next
 		}
@@ -517,25 +517,25 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 		y += 26
 		vv := a.d.Prefs.Load().RainbowSpriteVividness
 		c.Label(pad+16, y+4, "Vividness:", uikit.ColTextDim)
-		if next := int(c.Slider("rbvivid", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(vv), 100)); next != vv {
+		if next := int(c.Slider(uikit.ID("rbvivid"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(vv), 100)); next != vv {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowSpriteVividness = next })
 			vv = next
 		}
 		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", vv), uikit.ColAccent)
 		y += 26
 		dsy := a.d.Prefs.Load().RainbowPairDesync
-		if next := c.Checkbox(pad+16, y, "Desync the pair's colour (the two characters show different hues at once)", dsy); next != dsy {
+		if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Desync the pair's colour (the two characters show different hues at once)"), pad+16, y, "Desync the pair's colour (the two characters show different hues at once)", dsy); next != dsy {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowPairDesync = next })
 		}
 		y += 26
 		pch := a.d.Prefs.Load().RainbowPerChar
-		if next := c.Checkbox(pad+16, y, "Different hue per character (each on-stage character cycles to its own colour)", pch); next != pch {
+		if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Different hue per character (each on-stage character cycles to its own colour)"), pad+16, y, "Different hue per character (each on-stage character cycles to its own colour)", pch); next != pch {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowPerChar = next })
 		}
 		y += 26
 	}
 	sst := a.d.Prefs.Load().SpriteSolidTint
-	if next := c.Checkbox(pad, y, "Solid colour sprite tint (OFF by default): wash sprites in one fixed colour instead of a cycle (rainbow takes priority if both are on)", sst); next != sst {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Solid colour sprite tint (OFF by default): wash sprites in one fixed colour instead of a cycle (rainbow takes priority if both are on)"), pad, y, "Solid colour sprite tint (OFF by default): wash sprites in one fixed colour instead of a cycle (rainbow takes priority if both are on)", sst); next != sst {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteSolidTint = next })
 	}
 	y += 26
@@ -545,10 +545,10 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 		sw := sdl.Rect{X: pad + 130, Y: y, W: 28, H: fieldH}
 		c.Fill(sw, sdl.Color{R: uint8(cur >> 16 & 0xFF), G: uint8(cur >> 8 & 0xFF), B: uint8(cur & 0xFF), A: 255})
 		c.Border(sw, uikit.ColPanelHi)
-		if c.Focused() != "spritetinthex" {
+		if c.Focused() != uikit.ID("spritetinthex") {
 			a.spriteTintHex = fmt.Sprintf("%06x", cur) // reflect the pref when not typing
 		}
-		if next, _ := c.TextField("spritetinthex", sdl.Rect{X: pad + 166, Y: y, W: 100, H: fieldH}, a.spriteTintHex, "RRGGBB"); next != a.spriteTintHex {
+		if next, _ := c.TextField(uikit.ID("spritetinthex"), sdl.Rect{X: pad + 166, Y: y, W: 100, H: fieldH}, a.spriteTintHex, "RRGGBB"); next != a.spriteTintHex {
 			a.spriteTintHex = next
 			if c, ok := parse.HexColor(next); ok {
 				rgb := packRGB(c.R, c.G, c.B)
@@ -559,52 +559,52 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	if rbs || sst { // glow applies to whichever wash is on
 		glw := a.d.Prefs.Load().RainbowSpriteGlow
-		if next := c.Checkbox(pad+16, y, "Neon glow (additive): the tint adds light so sprites glow — they become translucent neon ghosts (you can see the room through them)", glw); next != glw {
+		if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Neon glow (additive): the tint adds light so sprites glow — they become translucent neon ghosts (you can see the room through them)"), pad+16, y, "Neon glow (additive): the tint adds light so sprites glow — they become translucent neon ghosts (you can see the room through them)", glw); next != glw {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowSpriteGlow = next })
 		}
 		y += 26
 	}
 	// Motion FX (independent of the colour wash, OFF by default).
 	wob := a.d.Prefs.Load().SpriteWobble
-	if next := c.Checkbox(pad, y, "Wobble sprites (OFF by default): a gentle, continuous sway", wob); next != wob {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Wobble sprites (OFF by default): a gentle, continuous sway"), pad, y, "Wobble sprites (OFF by default): a gentle, continuous sway", wob); next != wob {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteWobble = next })
 	}
 	y += 26
 	spn := a.d.Prefs.Load().SpriteSpin
-	if next := c.Checkbox(pad, y, "Spin sprites (OFF by default): the on-stage characters rotate slowly — maximum chaos", spn); next != spn {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Spin sprites (OFF by default): the on-stage characters rotate slowly — maximum chaos"), pad, y, "Spin sprites (OFF by default): the on-stage characters rotate slowly — maximum chaos", spn); next != spn {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteSpin = next })
 	}
 	y += 26
 	punch := a.d.Prefs.Load().ShoutPunch
-	if next := c.Checkbox(pad, y, "Shout punch (OFF by default): a quick zoom-pop of the whole stage when an objection/shout appears", punch); next != punch {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Shout punch (OFF by default): a quick zoom-pop of the whole stage when an objection/shout appears"), pad, y, "Shout punch (OFF by default): a quick zoom-pop of the whole stage when an objection/shout appears", punch); next != punch {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ShoutPunch = next })
 	}
 	y += 26
 	// Post-processing overlays: retro looks over the whole stage, all OFF; the CRT preset leads the group.
 	crt := a.d.Prefs.Load().PostCRT
-	if next := c.Checkbox(pad, y, "CRT / retro TV (OFF by default): scanlines + an RGB phosphor grille + vignette — the whole old-TV look in one toggle", crt); next != crt {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/CRT / retro TV (OFF by default): scanlines + an RGB phosphor grille + vignette — the whole old-TV look in one toggle"), pad, y, "CRT / retro TV (OFF by default): scanlines + an RGB phosphor grille + vignette — the whole old-TV look in one toggle", crt); next != crt {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PostCRT = next })
 	}
 	y += 26
 	vig := a.d.Prefs.Load().PostVignette
-	if next := c.Checkbox(pad, y, "Vignette (OFF by default): darken the stage edges for a cinematic frame", vig); next != vig {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Vignette (OFF by default): darken the stage edges for a cinematic frame"), pad, y, "Vignette (OFF by default): darken the stage edges for a cinematic frame", vig); next != vig {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PostVignette = next })
 	}
 	y += 26
 	scan := a.d.Prefs.Load().PostScanlines
-	if next := c.Checkbox(pad, y, "Scanlines (OFF by default): faint CRT scan lines over the stage", scan); next != scan {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Scanlines (OFF by default): faint CRT scan lines over the stage"), pad, y, "Scanlines (OFF by default): faint CRT scan lines over the stage", scan); next != scan {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PostScanlines = next })
 	}
 	y += 26
 	grain := a.d.Prefs.Load().PostGrain
-	if next := c.Checkbox(pad, y, "Film grain (OFF by default): subtle animated noise over the stage", grain); next != grain {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Film grain (OFF by default): subtle animated noise over the stage"), pad, y, "Film grain (OFF by default): subtle animated noise over the stage", grain); next != grain {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PostGrain = next })
 	}
 	y += 26
 	c.PopMuted(unmute) // the next two rows are parity/decor, not effects — keep them live
 	// Per-character chatbox skins (char.ini chat=<misc>), default ON; off also stops the misc art fetches.
 	ccb := a.d.Prefs.Load().CharChatbox
-	if next := c.Checkbox(pad, y, "Per-character chatbox skins (ON by default): a speaker with their own chatbox art (char.ini chat=) shows it, like AO2/webAO", ccb); next != ccb {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Per-character chatbox skins (ON by default): a speaker with their own chatbox art (char.ini chat=) shows it, like AO2/webAO"), pad, y, "Per-character chatbox skins (ON by default): a speaker with their own chatbox art (char.ini chat=) shows it, like AO2/webAO", ccb); next != ccb {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -621,14 +621,14 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	// Stage frame: a decorative viewport border, Off by default.
 	c.Label(pad, y+4, "Stage frame:", uikit.ColText)
 	sf := a.d.Prefs.StageFrame()
-	if next, changed := c.Dropdown("stageframe", sdl.Rect{X: pad + 130, Y: y, W: 170, H: fieldH}, stageFrameNames, sf); changed {
+	if next, changed := c.Dropdown(uikit.ID("stageframe"), sdl.Rect{X: pad + 130, Y: y, W: 170, H: fieldH}, stageFrameNames, sf); changed {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.StageFrameKind = next })
 	}
 	c.Label(pad+312, y+4, "a decorative border on the stage — pure looks, zero cost when Off", uikit.ColTextDim)
 	y += 30
 	defer c.PopMuted(c.PushMuted(noFX)) // back under the master for the rest of the section
 	ent := a.d.Prefs.Load().AnimateEntrances
-	if next := c.Checkbox(pad, y, "Animate entrances (OFF by default): a new speaker slides in when they take the stage", ent); next != ent {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Animate entrances (OFF by default): a new speaker slides in when they take the stage"), pad, y, "Animate entrances (OFF by default): a new speaker slides in when they take the stage", ent); next != ent {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -643,7 +643,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	y += 26
 	dof := a.d.Prefs.Load().DepthOfField
-	if next := c.Checkbox(pad, y, "Depth of field (OFF by default): soft-focus + dim the background behind the speaker", dof); next != dof {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Depth of field (OFF by default): soft-focus + dim the background behind the speaker"), pad, y, "Depth of field (OFF by default): soft-focus + dim the background behind the speaker", dof); next != dof {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -659,7 +659,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y += 26
 	// Speaker spotlight: dims non-speaker characters and the desk; the Dim slider shows only while on.
 	spot := a.d.Prefs.Load().Spotlight
-	if next := c.Checkbox(pad, y, "Speaker spotlight (OFF by default): dim the other characters + the desk so the talking character pops", spot); next != spot {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Speaker spotlight (OFF by default): dim the other characters + the desk so the talking character pops"), pad, y, "Speaker spotlight (OFF by default): dim the other characters + the desk so the talking character pops", spot); next != spot {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.Spotlight = next })
 		spot = next
 	}
@@ -667,7 +667,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	if spot {
 		lv := a.d.Prefs.Load().SpotlightLevel()
 		c.Label(pad+16, y+4, "Dim:", uikit.ColTextDim)
-		if next := int(c.Slider("spotdim", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(lv), 100)); next != lv {
+		if next := int(c.Slider(uikit.ID("spotdim"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(lv), 100)); next != lv {
 			a.d.Prefs.SetSpotlightLevel(next)
 			lv = next
 		}
@@ -676,7 +676,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	// Idle breathing (AsyncAO-only): bob and scale on static sprites; the sliders and toggles show only while on.
 	brth := a.d.Prefs.Load().IdleBreath
-	if next := c.Checkbox(pad, y, "Idle breathing (OFF by default): static sprites gently bob + breathe so they feel alive — only other AsyncAO users won't see your local view, this is your viewer", brth); next != brth {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Idle breathing (OFF by default): static sprites gently bob + breathe so they feel alive — only other AsyncAO users won't see your local view, this is your viewer"), pad, y, "Idle breathing (OFF by default): static sprites gently bob + breathe so they feel alive — only other AsyncAO users won't see your local view, this is your viewer", brth); next != brth {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -694,7 +694,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	if brth {
 		amp := a.d.Prefs.Load().BreathAmp()
 		c.Label(pad+16, y+4, "Amount:", uikit.ColTextDim)
-		if next := int(c.Slider("breathamp", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(amp), 100)); next != amp {
+		if next := int(c.Slider(uikit.ID("breathamp"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(amp), 100)); next != amp {
 			a.d.Prefs.SetBreathAmp(next)
 			amp = next
 		}
@@ -702,25 +702,25 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 		y += 26
 		spd := a.d.Prefs.Load().BreathSpeed()
 		c.Label(pad+16, y+4, "Speed:", uikit.ColTextDim)
-		if next := int(c.Slider("breathspd", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(spd), 100)); next != spd {
+		if next := int(c.Slider(uikit.ID("breathspd"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(spd), 100)); next != spd {
 			a.d.Prefs.SetBreathSpeed(next)
 			spd = next
 		}
 		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", spd), uikit.ColAccent)
 		y += 26
 		bob := a.d.Prefs.Load().BreathBobOn()
-		if next := c.Checkbox(pad+16, y, "Vertical bob", bob); next != bob {
+		if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Vertical bob"), pad+16, y, "Vertical bob", bob); next != bob {
 			a.d.Prefs.SetBreathBob(next)
 		}
 		scl := a.d.Prefs.Load().BreathScaleOn()
-		if next := c.Checkbox(pad+180, y, "Breathing scale", scl); next != scl {
+		if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Breathing scale"), pad+180, y, "Breathing scale", scl); next != scl {
 			a.d.Prefs.SetBreathScale(next)
 		}
 		y += 26
 	}
 	// Glass-floor reflection: a flipped, faded mirror of the sprites below the floor line.
 	refl := a.d.Prefs.Load().Reflection
-	if next := c.Checkbox(pad, y, "Glass-floor reflection (OFF by default): a flipped, faded mirror of the characters on the floor below them", refl); next != refl {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsStageFX/Glass-floor reflection (OFF by default): a flipped, faded mirror of the characters on the floor below them"), pad, y, "Glass-floor reflection (OFF by default): a flipped, faded mirror of the characters on the floor below them", refl); next != refl {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.Reflection = next })
 		refl = next
 	}
@@ -728,7 +728,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	if refl {
 		op := a.d.Prefs.Load().ReflectStrength()
 		c.Label(pad+16, y+4, "Opacity:", uikit.ColTextDim)
-		if next := int(c.Slider("reflop", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(op), 100)); next != op {
+		if next := int(c.Slider(uikit.ID("reflop"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(op), 100)); next != op {
 			a.d.Prefs.SetReflectStrength(next)
 			op = next
 		}
@@ -738,14 +738,14 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	// Ambient weather: a cycle picker plus an Intensity slider while a weather is on.
 	wk := a.d.Prefs.WeatherType()
 	c.Label(pad, y+4, "Weather (OFF by default):", uikit.ColTextDim)
-	if c.Button(sdl.Rect{X: pad + 210, Y: y, W: 90, H: 22}, render.WeatherName(render.Weather(wk))) {
+	if c.Button(uikit.ID("App.drawSettingsStageFX/#741"), sdl.Rect{X: pad + 210, Y: y, W: 90, H: 22}, render.WeatherName(render.Weather(wk))) {
 		a.d.Prefs.SetWeatherType((wk + 1) % int(render.WeatherCount))
 	}
 	y += 26
 	if wk != 0 {
 		wi := a.d.Prefs.Load().WeatherIntensity()
 		c.Label(pad+16, y+4, "Intensity:", uikit.ColTextDim)
-		if next := int(c.Slider("wxint", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(wi), 100)); next != wi {
+		if next := int(c.Slider(uikit.ID("wxint"), sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(wi), 100)); next != wi {
 			a.d.Prefs.SetWeatherIntensity(next)
 			wi = next
 		}
@@ -848,7 +848,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 	c.Label(pad, y, "Reset the settings page, or wipe everything (favourites, logins, data, cache).", uikit.ColTextDim)
 	y += 26
 	// Factory reset: opens a pop-up offering settings-only or a full wipe.
-	if c.Button(sdl.Rect{X: pad, Y: y, W: 220, H: btnH}, "Reset to defaults…") {
+	if c.Button(uikit.ID("App.drawSettingsReset/Reset to defaults…"), sdl.Rect{X: pad, Y: y, W: 220, H: btnH}, "Reset to defaults…") {
 		a.showReset = true
 	}
 	y += 34
@@ -877,7 +877,7 @@ func (a *App) drawResetConfirm(w, h int32) {
 	y += 18
 	c.LabelClipped(x, y, pw-48, "logins, callwords, learned formats, and your disk cache.", uikit.ColTextDim)
 	y += 26
-	if c.Button(sdl.Rect{X: x, Y: y, W: pw - 48, H: btnH}, "Reset settings (keep my data, logins & cache)") {
+	if c.Button(uikit.ID("App.drawResetConfirm/Reset settings (keep my data, logins & cache)"), sdl.Rect{X: x, Y: y, W: pw - 48, H: btnH}, "Reset settings (keep my data, logins & cache)") {
 		a.applyFactoryReset(false)
 	}
 	y += 42
@@ -886,11 +886,11 @@ func (a *App) drawResetConfirm(w, h int32) {
 	y += 18
 	c.LabelClipped(x, y, pw-48, "servers, logins, callwords, jukebox, notes, and the disk cache. No undo.", uikit.ColDanger)
 	y += 26
-	if c.Button(sdl.Rect{X: x, Y: y, W: pw - 48, H: btnH}, "WIPE EVERYTHING — logins, data, cache (no undo)") {
+	if c.Button(uikit.ID("App.drawResetConfirm/WIPE EVERYTHING — logins, data, cache (no undo)"), sdl.Rect{X: x, Y: y, W: pw - 48, H: btnH}, "WIPE EVERYTHING — logins, data, cache (no undo)") {
 		a.applyFactoryReset(true)
 	}
 	y += 42
-	if c.Button(sdl.Rect{X: x, Y: y, W: 120, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawResetConfirm/Cancel"), sdl.Rect{X: x, Y: y, W: 120, H: btnH}, "Cancel") {
 		a.showReset = false
 	}
 }
@@ -953,19 +953,19 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 		y += 22
 	}
 	em, emu, es, eb := a.effectiveVolumes()
-	nm := a.volumeRow(y, "Master volume", em) // scales everything; also on the Extras box
+	nm := a.volumeRow(y, uikit.ID("Master volume"), "Master volume", em) // scales everything; also on the Extras box
 	y += 30
-	nmu := a.volumeRow(y, "Music volume", emu)
+	nmu := a.volumeRow(y, uikit.ID("Music volume"), "Music volume", emu)
 	y += 26
-	ns := a.volumeRow(y, "SFX volume", es)
+	ns := a.volumeRow(y, uikit.ID("SFX volume"), "SFX volume", es)
 	y += 26
-	nb := a.volumeRow(y, "Blip volume", eb)
+	nb := a.volumeRow(y, uikit.ID("Blip volume"), "Blip volume", eb)
 	y += 26
 	if nm != em || nmu != emu || ns != es || nb != eb {
 		a.setEffectiveVolumes(nm, nmu, ns, nb) // per-server when connected, else global
 	}
 	// Callword ping volume is global and independent of SFX, so muting SFX never silences name-pings.
-	if av := a.volumeRow(y, "Callword/alert volume", a.d.Prefs.Load().AlertVol); av != a.d.Prefs.Load().AlertVol {
+	if av := a.volumeRow(y, uikit.ID("Callword/alert volume"), "Callword/alert volume", a.d.Prefs.Load().AlertVol); av != a.d.Prefs.Load().AlertVol {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -982,7 +982,7 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	y += 32
 	// Music ducking (default OFF): dip the music while a message plays.
 	duck := a.d.Prefs.Load().MusicDuckingOn
-	if next := c.Checkbox(pad, y, "Duck music while someone talks (lower music during a message so dialogue stays clear)", duck); next != duck {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsAudio/Duck music while someone talks (lower music during a message so dialogue stays clear)"), pad, y, "Duck music while someone talks (lower music during a message so dialogue stays clear)", duck); next != duck {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -998,13 +998,13 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	y += 28
 	// Custom /play streaming (default ON); OFF downloads no custom music, so your own plays are silent for you too.
 	stream := a.d.Prefs.Load().MusicStreaming
-	if next := c.Checkbox(pad, y, "Stream custom /play music (off stops fetching /play tracks — including your own, which go silent for you)", stream); next != stream {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsAudio/Stream custom /play music (off stops fetching /play tracks — including your own, which go silent for you)"), pad, y, "Stream custom /play music (off stops fetching /play tracks — including your own, which go silent for you)", stream); next != stream {
 		a.applyMusicStreaming(next) // persists + re-syncs the room + stops playback on OFF
 	}
 	y += 28
 	// Cross-tab music continuity (default OFF): ON keeps a backgrounded tab's music audible; OFF ducks it to silence.
 	across := a.d.Prefs.Load().MusicAcrossTabs
-	if next := c.Checkbox(pad, y, "Keep music playing (audible) across server tabs (off = keep it playing but silent while backgrounded)", across); next != across {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsAudio/Keep music playing (audible) across server tabs (off = keep it playing but silent while backgrounded)"), pad, y, "Keep music playing (audible) across server tabs (off = keep it playing but silent while backgrounded)", across); next != across {
 		// Both directions act at once: ON clears both silencers and re-applies volumes; OFF re-ducks (not stops).
 		// See applyMusicAcrossTabs.
 		a.applyMusicAcrossTabs(next)
@@ -1013,13 +1013,13 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Blips")
 	rate, onSpaces := a.d.Prefs.Load().BlipTyping()
-	if v := a.sliderRow(y, "Blip rate (1 blip / N letters)", rate, 1, config.MinBlipRate, config.MaxBlipRate); v != rate {
+	if v := a.sliderRow(y, uikit.ID("Blip rate (1 blip / N letters)"), "Blip rate (1 blip / N letters)", rate, 1, config.MinBlipRate, config.MaxBlipRate); v != rate {
 		a.d.Prefs.SetBlipTyping(v, onSpaces)
 		a.applyTimingTo(a.activeState().room) // applies from the next message
 	}
 	c.LabelClipped(pad+300, y+4, w-pad-300-uikit.ScrollBarW, "2 = Ace Attorney style · 1 = every letter", uikit.ColTextDim)
 	y += 30
-	if next := c.Checkbox(pad, y, "Blip on spaces too (off = skip whitespace, like Ace Attorney)", onSpaces); next != onSpaces {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsAudio/Blip on spaces too (off = skip whitespace, like Ace Attorney)"), pad, y, "Blip on spaces too (off = skip whitespace, like Ace Attorney)", onSpaces); next != onSpaces {
 		a.d.Prefs.SetBlipTyping(rate, next)
 		a.applyTimingTo(a.activeState().room)
 	}

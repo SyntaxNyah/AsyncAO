@@ -82,12 +82,12 @@ func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 		}
 	}
 	rx := box.X + box.W + 8
-	if c.Button(sdl.Rect{X: rx, Y: box.Y, W: 84, H: btnH}, "Clear path") {
+	if c.Button(uikit.ID("App.drawStylePathEditor/Clear path"), sdl.Rect{X: rx, Y: box.Y, W: 84, H: btnH}, "Clear path") {
 		p.Path, p.PathLen = [16]uint8{}, 0
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	if p.PathLen > 0 { // undo the last waypoint (handy when click-building a path point by point)
-		if c.Button(sdl.Rect{X: rx, Y: box.Y + btnH + 6, W: 84, H: btnH}, "Undo point") {
+		if c.Button(uikit.ID("App.drawStylePathEditor/Undo point"), sdl.Rect{X: rx, Y: box.Y + btnH + 6, W: 84, H: btnH}, "Undo point") {
 			p.PathLen--
 			p.Path[p.PathLen] = 0 // zero the freed slot so equal paths stay == (the pref is compared by value)
 			a.d.Prefs.SetSpriteStyle(p)
@@ -371,7 +371,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	sw := sdl.Rect{X: r.X + r.W - 52, Y: r.Y + 5, W: 22, H: extrasTitleH - 10}
 	c.Fill(sw, swCol)
 	c.Border(sw, uikit.ColBackground)
-	if c.Button(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
+	if c.Button(uikit.ID("App.drawSpriteStyleBox/x"), sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
 		a.activeScreen().showStyleBox = false
 		return
 	}
@@ -410,7 +410,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if a.activeScreen().stylePrevOff {
 		tgl = "Show"
 	}
-	if c.Button(sdl.Rect{X: x + noteW - 44, Y: y - 1, W: 44, H: 18}, tgl) {
+	if c.Button(uikit.ID("App.drawSpriteStyleBox").With(tgl), sdl.Rect{X: x + noteW - 44, Y: y - 1, W: 44, H: 18}, tgl) {
 		a.activeScreen().stylePrevOff = !a.activeScreen().stylePrevOff
 	}
 	y += 20
@@ -455,13 +455,13 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 
 	// Hue paint is the tint over the sprite's grayscale variant, keeping each pixel's light and shadow.
 	// It composes the existing Tint and Grayscale wire fields, so every AsyncAO build renders it the same.
-	if next := c.Checkbox(x, y, "Recolour (tint)", p.Tint); next != p.Tint {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Recolour (tint)"), x, y, "Recolour (tint)", p.Tint); next != p.Tint {
 		p.Tint = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	huePaint := p.Tint && p.Grayscale
 	hpRect := sdl.Rect{X: x + 132, Y: y, W: 22 + c.TextWidth("Hue paint"), H: 16}
-	if next := c.Checkbox(x+132, y, "Hue paint", huePaint); next != huePaint {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Hue paint"), x+132, y, "Hue paint", huePaint); next != huePaint {
 		if next {
 			p.Tint, p.Grayscale = true, true
 			// Invert and Restyle override grayscale (courtroom.Variant() priority), so hue paint clears them.
@@ -487,7 +487,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			} else {
 				c.Border(sq, uikit.ColBackground)
 			}
-			if c.ClickedIn(sq) {
+			if c.Pressable(uikit.ID("App.drawSpriteStyleBox/sq"), sq, uikit.PressOpts{}).Clicked {
 				p.R, p.G, p.B = pr.r, pr.g, pr.b
 				a.d.Prefs.SetSpriteStyle(p)
 			}
@@ -507,19 +507,19 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		hue, _, _ := rgbToHSV(p.R, p.G, p.B)
 		huePos := value.Clamp(int32(hue*360+0.5), 0, 359)
 		c.Label(x, y, "Hue", uikit.ColTextDim)
-		if n := c.Slider("styleHue", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, huePos, 359); n != huePos {
+		if n := c.Slider(uikit.ID("styleHue"), sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, huePos, 359); n != huePos {
 			p.R, p.G, p.B = hsvToRGB(float64(n)/360, 1, 1)
 			a.d.Prefs.SetSpriteStyle(p)
 		}
 		y += 20
 		swW := r.W - 24 - styleBoxPad*2
-		nr := c.Slider("styleR", sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.R), 255)
+		nr := c.Slider(uikit.ID("styleR"), sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.R), 255)
 		c.Label(x, y, "R", uikit.ColTextDim)
 		y += 20
-		ng := c.Slider("styleG", sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.G), 255)
+		ng := c.Slider(uikit.ID("styleG"), sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.G), 255)
 		c.Label(x, y, "G", uikit.ColTextDim)
 		y += 20
-		nb := c.Slider("styleB", sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.B), 255)
+		nb := c.Slider(uikit.ID("styleB"), sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.B), 255)
 		c.Label(x, y, "B", uikit.ColTextDim)
 		y += 22
 		if nr != int32(p.R) || ng != int32(p.G) || nb != int32(p.B) {
@@ -530,7 +530,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		if p.Grayscale {
 			twoTone := p.PaintSplit != 0
 			ttRect := sdl.Rect{X: x, Y: y, W: 22 + c.TextWidth("Two-tone"), H: 16}
-			if next := c.Checkbox(x, y, "Two-tone", twoTone); next != twoTone {
+			if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Two-tone"), x, y, "Two-tone", twoTone); next != twoTone {
 				if next {
 					p.PaintSplit = defaultPaintSplit
 					if p.Paint2R == 0 && p.Paint2G == 0 && p.Paint2B == 0 { // seed the complement of colour A
@@ -547,7 +547,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			if twoTone {
 				sp := int32(p.PaintSplit)
 				c.Label(x, y, "Split", uikit.ColTextDim)
-				if n := c.Slider("paintSplit", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, sp, 99); n != sp {
+				if n := c.Slider(uikit.ID("paintSplit"), sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, sp, 99); n != sp {
 					if n < 1 {
 						n = 1 // 0 would mean "no split" on the wire
 					}
@@ -558,7 +558,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 				hueB, _, _ := rgbToHSV(p.Paint2R, p.Paint2G, p.Paint2B)
 				hbPos := value.Clamp(int32(hueB*360+0.5), 0, 359)
 				c.Label(x, y, "Hue B", uikit.ColTextDim)
-				if n := c.Slider("paintHueB", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, hbPos, 359); n != hbPos {
+				if n := c.Slider(uikit.ID("paintHueB"), sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, hbPos, 359); n != hbPos {
 					p.Paint2R, p.Paint2G, p.Paint2B = hsvToRGB(float64(n)/360, 1, 1)
 					a.d.Prefs.SetSpriteStyle(p)
 				}
@@ -573,7 +573,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		op = 100
 	}
 	c.Label(x, y+2, "Fade", uikit.ColTextDim)
-	if nop := c.Slider("styleOpacity", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 16}, op, 100); nop != op {
+	if nop := c.Slider(uikit.ID("styleOpacity"), sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 16}, op, 100); nop != op {
 		switch {
 		case nop >= 100:
 			p.Opacity = 0 // opaque
@@ -586,11 +586,11 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	}
 	y += 30
 
-	if next := c.Checkbox(x, y, "Rainbow", p.HueCycle); next != p.HueCycle {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Rainbow"), x, y, "Rainbow", p.HueCycle); next != p.HueCycle {
 		p.HueCycle = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
-	if next := c.Checkbox(x+110, y, "Mirror", p.FlipH); next != p.FlipH {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Mirror"), x+110, y, "Mirror", p.FlipH); next != p.FlipH {
 		p.FlipH = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
@@ -602,7 +602,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		br = 100
 	}
 	c.Label(x, y+1, "Bright", uikit.ColTextDim)
-	if n := c.Slider("styleBright", sdl.Rect{X: slX, Y: y, W: slW, H: 14}, br, 200); n != br {
+	if n := c.Slider(uikit.ID("styleBright"), sdl.Rect{X: slX, Y: y, W: slW, H: 14}, br, 200); n != br {
 		if n < 20 {
 			n = 20
 		}
@@ -615,7 +615,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		sc = 100
 	}
 	c.Label(x, y+1, "Size", uikit.ColTextDim)
-	if n := c.Slider("styleScale", sdl.Rect{X: slX, Y: y, W: slW, H: 14}, sc, 150); n != sc {
+	if n := c.Slider(uikit.ID("styleScale"), sdl.Rect{X: slX, Y: y, W: slW, H: 14}, sc, 150); n != sc {
 		if n < 50 {
 			n = 50
 		}
@@ -625,54 +625,54 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	y += 22
 	tilt := int32(int(p.Rotation) * 360 / 256)
 	c.Label(x, y+1, "Tilt", uikit.ColTextDim)
-	if n := c.Slider("styleTilt", sdl.Rect{X: slX, Y: y, W: slW, H: 14}, tilt, 359); n != tilt {
+	if n := c.Slider(uikit.ID("styleTilt"), sdl.Rect{X: slX, Y: y, W: slW, H: 14}, tilt, 359); n != tilt {
 		p.Rotation = uint8(n * 256 / 360)
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	y += 26
 
-	if next := c.Checkbox(x, y, "Glow", p.Glow); next != p.Glow {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Glow"), x, y, "Glow", p.Glow); next != p.Glow {
 		p.Glow = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
-	if next := c.Checkbox(x+86, y, "Wobble", p.Wobble); next != p.Wobble {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Wobble"), x+86, y, "Wobble", p.Wobble); next != p.Wobble {
 		p.Wobble = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
-	if next := c.Checkbox(x+176, y, "Spin", p.Spin); next != p.Spin {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Spin"), x+176, y, "Spin", p.Spin); next != p.Spin {
 		p.Spin = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	y += 26
 
 	// Per-pixel effects that interact with hue paint: overriding it must never leave the bare multiply tint.
-	if next := c.Checkbox(x, y, "Invert", p.Invert); next != p.Invert {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Invert"), x, y, "Invert", p.Invert); next != p.Invert {
 		p.Invert = next
 		if next && p.Tint && p.Grayscale {
 			p.Tint, p.Grayscale = false, false // Invert overrides hue paint's grayscale half — exit hue paint cleanly
 		}
 		a.d.Prefs.SetSpriteStyle(p)
 	}
-	if next := c.Checkbox(x+86, y, "Grayscale", p.Grayscale); next != p.Grayscale {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Grayscale"), x+86, y, "Grayscale", p.Grayscale); next != p.Grayscale {
 		p.Grayscale = next
 		if !next && p.Tint {
 			p.Tint = false // unchecking hue paint's grayscale half turns the whole paint off, not back to the dark tint
 		}
 		a.d.Prefs.SetSpriteStyle(p)
 	}
-	if next := c.Checkbox(x+186, y, "Sepia", p.Sepia); next != p.Sepia { // #34 warm brown tone
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Sepia"), x+186, y, "Sepia", p.Sepia); next != p.Sepia { // #34 warm brown tone
 		p.Sepia = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	y += 26
-	if next := c.Checkbox(x, y, "Posterize", p.Posterize); next != p.Posterize { // #34 poster / cel look
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Posterize"), x, y, "Posterize", p.Posterize); next != p.Posterize { // #34 poster / cel look
 		p.Posterize = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	y += 26
 	// Left-click moves next, right-click moves back.
 	rsb := sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}
-	if c.Button(rsb, restyleName(p.Restyle)) {
+	if c.Button(uikit.ID("App.drawSpriteStyleBox/#675"), rsb, restyleName(p.Restyle)) {
 		p.Restyle = nextRestyle(p.Restyle)
 		if p.Restyle != 0 && p.Tint && p.Grayscale {
 			p.Tint, p.Grayscale = false, false // a Restyle overrides hue paint's grayscale half — exit hue paint cleanly
@@ -689,7 +689,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	y += 30
 	// Transmitted looping motion that stacks with the effects above; the viewer's ReduceMotion suppresses it.
 	mb := sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}
-	if c.Button(mb, motionName(p.Motion)) {
+	if c.Button(uikit.ID("App.drawSpriteStyleBox/#692"), mb, motionName(p.Motion)) {
 		p.Motion = (p.Motion + 1) % scene.MotionCount
 		a.d.Prefs.SetSpriteStyle(p)
 	} else if c.RightClicked() && c.Hovering(mb) {
@@ -701,11 +701,11 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	y = a.drawStylePathEditor(x, y, p) // #34 B2: draw-your-own custom path
 
 	// Silhouette effects drawn behind the sprite, transmitted.
-	if next := c.Checkbox(x, y, "Outline", p.Outline); next != p.Outline {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Outline"), x, y, "Outline", p.Outline); next != p.Outline {
 		p.Outline = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
-	if next := c.Checkbox(x+86, y, "Shadow", p.DropShadow); next != p.DropShadow {
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Shadow"), x+86, y, "Shadow", p.DropShadow); next != p.DropShadow {
 		p.DropShadow = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
@@ -722,13 +722,13 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		c.Border(swR, uikit.ColBackground)
 		y += 20
 		osw := r.W - 24 - styleBoxPad*2
-		nr := c.Slider("outlineR", sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineR), 255)
+		nr := c.Slider(uikit.ID("outlineR"), sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineR), 255)
 		c.Label(x, y, "R", uikit.ColTextDim)
 		y += 20
-		ng := c.Slider("outlineG", sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineG), 255)
+		ng := c.Slider(uikit.ID("outlineG"), sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineG), 255)
 		c.Label(x, y, "G", uikit.ColTextDim)
 		y += 20
-		nb := c.Slider("outlineB", sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineB), 255)
+		nb := c.Slider(uikit.ID("outlineB"), sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineB), 255)
 		c.Label(x, y, "B", uikit.ColTextDim)
 		y += 22
 		if nr != int32(p.OutlineR) || ng != int32(p.OutlineG) || nb != int32(p.OutlineB) {
@@ -736,14 +736,14 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			a.d.Prefs.SetSpriteStyle(p)
 		}
 	}
-	if next := c.Checkbox(x, y, "Glitch", p.Glitch); next != p.Glitch { // #13 chromatic aberration
+	if next := c.Checkbox(uikit.ID("App.drawSpriteStyleBox/Glitch"), x, y, "Glitch", p.Glitch); next != p.Glitch { // #13 chromatic aberration
 		p.Glitch = next
 		a.d.Prefs.SetSpriteStyle(p)
 	}
 	y += 26
 	if p.Glitch { // glitch options: the look + the fringe colour pair
 		gb := sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}
-		if c.Button(gb, glitchModeName(p.GlitchMode)) {
+		if c.Button(uikit.ID("App.drawSpriteStyleBox/#746"), gb, glitchModeName(p.GlitchMode)) {
 			p.GlitchMode = (p.GlitchMode + 1) % scene.GlitchModeCount
 			a.d.Prefs.SetSpriteStyle(p)
 		} else if c.RightClicked() && c.Hovering(gb) {
@@ -766,7 +766,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			} else {
 				c.Border(sq, uikit.ColBackground)
 			}
-			if c.ClickedIn(sq) {
+			if c.Pressable(uikit.ID("App.drawSpriteStyleBox/sq"), sq, uikit.PressOpts{}).Clicked {
 				p.GlitchAR, p.GlitchAG, p.GlitchAB = pr.ar, pr.ag, pr.ab
 				p.GlitchBR, p.GlitchBG, p.GlitchBB = pr.br, pr.bg, pr.bb
 				a.d.Prefs.SetSpriteStyle(p)
@@ -779,7 +779,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		effA, effB := glitchEffective(p.GlitchAR, p.GlitchAG, p.GlitchAB, p.GlitchBR, p.GlitchBG, p.GlitchBB)
 		half := (r.W - styleBoxPad*2 - 8) / 2
 		hexW := half - 30
-		drawHex := func(hx int32, label, id string, buf *string, eff sdl.Color, set func(col sdl.Color)) {
+		drawHex := func(hx int32, label string, id uikit.WidgetID, buf *string, eff sdl.Color, set func(col sdl.Color)) {
 			c.Label(hx, y+4, label, uikit.ColTextDim)
 			swR := sdl.Rect{X: hx + 10, Y: y + 2, W: 14, H: 14}
 			c.Fill(swR, eff)
@@ -796,16 +796,16 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 				}
 			}
 		}
-		drawHex(x, "A", "glitchHexA", &a.glitchHexA, effA, func(col sdl.Color) {
+		drawHex(x, "A", uikit.ID("glitchHexA"), &a.glitchHexA, effA, func(col sdl.Color) {
 			p.GlitchAR, p.GlitchAG, p.GlitchAB = col.R, col.G, col.B
 		})
-		drawHex(x+half+8, "B", "glitchHexB", &a.glitchHexB, effB, func(col sdl.Color) {
+		drawHex(x+half+8, "B", uikit.ID("glitchHexB"), &a.glitchHexB, effB, func(col sdl.Color) {
 			p.GlitchBR, p.GlitchBG, p.GlitchBB = col.R, col.G, col.B
 		})
 		y += 30
 	}
 
-	if c.Button(sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}, "Clear style") {
+	if c.Button(uikit.ID("App.drawSpriteStyleBox/Clear style"), sdl.Rect{X: x, Y: y, W: r.W - styleBoxPad*2, H: btnH}, "Clear style") {
 		a.d.Prefs.SetSpriteStyle(config.SpriteStylePref{})
 	}
 

@@ -612,7 +612,7 @@ func (a *App) ensureNameOpts() {
 
 // pickNameDropdown draws the ▾ showname picker at r and returns the chosen preset, or "" if none; shown only when
 // presets exist.
-func (a *App) pickNameDropdown(id string, r sdl.Rect) string {
+func (a *App) pickNameDropdown(id uikit.WidgetID, r sdl.Rect) string {
 	if len(a.nameOpts) <= 1 {
 		return ""
 	}

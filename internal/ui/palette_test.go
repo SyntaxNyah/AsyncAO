@@ -3,6 +3,7 @@ package ui
 import (
 	"testing"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
@@ -89,5 +90,27 @@ func TestPaletteExtraActions(t *testing.T) {
 	// future edit can't silently drop one.
 	if len(paletteExtraActions) != 3 {
 		t.Fatalf("paletteExtraActions = %d rows, want 3 (Edit Layout / Hide UI pieces / Add a player)", len(paletteExtraActions))
+	}
+}
+
+// TestPaletteClosesWhenAPressOutsideLandsOnAWidget: a press outside the palette closes it even when a widget drawn
+// before the palette takes that press, and the widget still gets its click.
+func TestPaletteClosesWhenAPressOutsideLandsOnAWidget(t *testing.T) {
+	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
+	a.togglePalette()
+	// Top-left corner: the palette is centred and starts a sixth of the way down.
+	under := sdl.Rect{W: btnH, H: btnH}
+	clicked := false
+	clickOverFrames(a.ctx, under.X+under.W/2, under.Y+under.H/2, func() {
+		if a.ctx.Button(uikit.ID("TestPaletteClosesWhenAPressOutsideLandsOnAWidget/under"), under, "x") {
+			clicked = true
+		}
+		a.drawPalette(frameHarnessW, frameHarnessH)
+	})
+	if a.paletteOpen {
+		t.Error("a press outside the palette on another widget left the palette open")
+	}
+	if !clicked {
+		t.Error("the widget under the press lost its click")
 	}
 }

@@ -10,17 +10,12 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // What the player does in the server list: keys, dragging, and the clicks on its buttons.
 
 const (
-	serverSearchID      = "servers.search"
-	serverAddressID     = "servers.address"
-	serverAddressNameID = "servers.addressname"
-	serverEditNameID    = "servers.editname"
-	serverEditAddressID = "servers.editaddress"
-
 	// serverNoteTime is how long a message stays at the bottom.
 	serverNoteTime = 4500 * time.Millisecond
 	// serverStopDelay keeps the second click of a double click from stopping the connection the first one started.
@@ -30,6 +25,15 @@ const (
 
 	// serverPageRows is how far Page Up and Page Down go.
 	serverPageRows = 10
+)
+
+// The server list's fields.
+var (
+	serverSearchID      = uikit.ID("servers.search")
+	serverAddressID     = uikit.ID("servers.address")
+	serverAddressNameID = uikit.ID("servers.addressname")
+	serverEditNameID    = uikit.ID("servers.editname")
+	serverEditAddressID = uikit.ID("servers.editaddress")
 )
 
 // fanatLines are the in-jokes of the Phone Fanat button.
@@ -111,10 +115,10 @@ func (a *App) serverListIsCovered() bool {
 // handleServerKeys: arrows move the mark, Enter joins, and typing searches.
 func (a *App) handleServerKeys() {
 	c, list := a.ctx, &a.lobby
-	if a.serverListIsCovered() || (c.Focused() != "" && c.Focused() != serverSearchID) {
+	if a.serverListIsCovered() || (c.Focused() != uikit.NoWidget && c.Focused() != serverSearchID) {
 		return
 	}
-	if c.Focused() == "" && strings.TrimSpace(c.Typed()) != "" && !list.drag.isOn {
+	if c.Focused() == uikit.NoWidget && strings.TrimSpace(c.Typed()) != "" && !list.drag.isOn {
 		c.Focus(serverSearchID)
 		a.setSearch(list.search + c.Typed())
 		c.TakeTyped()
@@ -136,7 +140,7 @@ func (a *App) handleServerKeys() {
 	case sdl.K_PAGEUP:
 		steps = -serverPageRows
 	case sdl.K_RIGHT, sdl.K_LEFT:
-		if c.Focused() == "" {
+		if c.Focused() == uikit.NoWidget {
 			list.isOpen, list.wantShow = c.Key() == sdl.K_RIGHT && list.sel != "", true
 			c.TakeKey()
 		}
@@ -216,7 +220,7 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 		drag.pressed = ""
 		return
 	}
-	if c.Pressed() && c.Dragging() == "" && c.Hovering(view) {
+	if c.Pressed() && c.HasCapture(uikit.NoWidget) && c.Hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
 			_, my := c.Mouse()
@@ -292,10 +296,10 @@ func (a *App) closeServerPart() bool {
 		c.Blur()
 	case list.isByAddress:
 		a.closeAddressForm()
-	case c.Focused() != "":
+	case c.Focused() != uikit.NoWidget:
 		c.Blur()
-	case a.connErr != "" || list.badField != "":
-		a.connErr, list.badField = "", ""
+	case a.connErr != "" || list.badField != uikit.NoWidget:
+		a.connErr, list.badField = "", uikit.NoWidget
 	default:
 		return false
 	}
@@ -378,7 +382,7 @@ func (a *App) doServerPress() {
 		list.isReload = true
 		a.RefreshServers()
 	case serverCloseStrip:
-		a.connErr, list.badField = "", ""
+		a.connErr, list.badField = "", uikit.NoWidget
 	case serverPrivacy, serverGlossary:
 		page := 0
 		if pressed.do == serverPrivacy {
@@ -471,21 +475,21 @@ func (a *App) openAddressForm() {
 func (a *App) closeAddressForm() {
 	list := &a.lobby
 	list.isByAddress, list.address, list.addressName, list.isAddressSecure, list.addressURL = false, "", "", false, ""
-	list.badField = ""
+	list.badField = uikit.NoWidget
 	if id := a.ctx.Focused(); id == serverAddressID || id == serverAddressNameID {
 		a.ctx.Blur()
 	}
 }
 
 // typedAddress turns what is in field id into a URL. When it is not an address the field turns red.
-func (a *App) typedAddress(id, text string, isSecure bool) (string, bool) {
+func (a *App) typedAddress(id uikit.WidgetID, text string, isSecure bool) (string, bool) {
 	url, err := network.ParseDirectAddress(text, isSecure)
 	if err != nil {
 		a.lobby.badField = id
 		a.ctx.FocusField(id)
 		return "", false
 	}
-	a.lobby.badField = ""
+	a.lobby.badField = uikit.NoWidget
 	return url, true
 }
 

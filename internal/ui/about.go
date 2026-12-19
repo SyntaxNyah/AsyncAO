@@ -184,7 +184,7 @@ func (a *App) drawAbout(w, h int32) {
 	// Header band: content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
 	c.Heading(pad, hdrY, "About AsyncAO", uikit.ColText)
-	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	if c.Button(uikit.ID("App.drawAbout/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.mayoRoamers = a.mayoRoamers[:0] // #234: leave the loose Mayos behind
 		a.screen = a.prevScreen
 		return
@@ -258,7 +258,7 @@ func (a *App) drawAbout(w, h int32) {
 
 	// Credit cards.
 	y += aboutParaGap
-	for _, g := range aboutLinkGroups() {
+	for gi, g := range aboutLinkGroups() {
 		y += aboutCardGap
 		ch := g.height(lineH)
 		// Only draw and hit-test a card while any of it is on screen.
@@ -271,14 +271,14 @@ func (a *App) drawAbout(w, h int32) {
 				c.Label(x0+aboutCardPad, ry, g.title, uikit.ColAccent)
 				ry += lineH + aboutTitleGap
 			}
-			for _, it := range g.items {
+			for ii, it := range g.items {
 				bw := c.TextWidth(it.label) + 24
 				if bw > colW-2*aboutCardPad {
 					bw = colW - 2*aboutCardPad
 				}
 				// No per-button guard: PushClip gates the hit-test through Hovering(); the card cull only skips
 				// drawing.
-				if c.Button(sdl.Rect{X: x0 + aboutCardPad, Y: ry, W: bw, H: btnH}, it.label) {
+				if c.Button(uikit.ID("App.drawAbout/link").At(gi).At(ii), sdl.Rect{X: x0 + aboutCardPad, Y: ry, W: bw, H: btnH}, it.label) {
 					a.openBrowser(it.url)
 				}
 				ry += btnH + aboutLinkGap
@@ -316,14 +316,15 @@ func (a *App) drawMayoPortrait(c *uikit.Ctx, tex *sdl.Texture, dst sdl.Rect) {
 	}
 	c.DrawTextureRotated(tex, dst, angle)
 
-	// No on-screen guard: the enclosing PushClip makes Hovering() ignore hits in the scrolled-out half.
-	if c.Hovering(dst) {
+	// No on-screen guard: the enclosing PushClip makes the press hit-test ignore the scrolled-out half.
+	press := c.Pressable(uikit.ID("App.drawMayoPortrait/portrait"), dst, uikit.PressOpts{})
+	if press.Hover {
 		tip := "Pet Mayo!"
 		if a.mayoPets > 0 {
 			tip = fmt.Sprintf("Pet Mayo!  (petted %d)", a.mayoPets)
 		}
 		c.Tooltip(dst, tip)
-		if c.Clicked() {
+		if press.Clicked {
 			a.mayoPets++
 			a.mayoPetAt = a.now()
 			a.spawnMayoRoamer(dst)

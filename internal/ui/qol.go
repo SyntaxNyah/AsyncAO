@@ -593,7 +593,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c.Border(r, uikit.ColAccent)
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	c.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", uikit.ColText)
-	if c.Button(sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
+	if c.Button(uikit.ID("App.drawHotkeyCheatSheet/x"), sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
 		a.showHotkeys = false
 		a.hkCache = nil
 		return
@@ -623,7 +623,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 		a.hkScroll -= c.WheelIn(body) * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW - 2, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
-	a.hkScroll = c.VScrollbar("hkscroll", track, a.hkScroll, contentH, body.H)
+	a.hkScroll = c.VScrollbar(uikit.ID("hkscroll"), track, a.hkScroll, contentH, body.H)
 	clipPrev := c.PushClip(body)
 	defer c.PopClip(clipPrev)
 	x := r.X + pad
@@ -645,7 +645,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 						c.Fill(row, uikit.ColPanelHi)
 						c.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
-					if c.ClickedIn(row) {
+					if c.Pressable(uikit.ID("App.drawHotkeyCheatSheet/row"), row, uikit.PressOpts{}).Clicked {
 						a.hkCapture = e.action // the next keypress binds this action
 						c.Blur()               // the capture owns that keypress
 					}

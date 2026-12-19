@@ -181,7 +181,7 @@ func nearestPresetIdx(presets []int, v int) int {
 // withSpeed, playback speed) at the pad column, persisting each change immediately, and returns the y below the panel.
 // Settings Studio and the maker's export panel share it. withSpeed is off in Settings, whose Replay section owns the
 // slider.
-func (a *App) drawExportOptions(x, y int32, withSpeed bool) int32 {
+func (a *App) drawExportOptions(id uikit.WidgetID, x, y int32, withSpeed bool) int32 {
 	c := a.ctx
 	// Aligned to the caller's content origin so rows and sliders land in the right column.
 	a.formX = x
@@ -190,7 +190,7 @@ func (a *App) drawExportOptions(x, y int32, withSpeed bool) int32 {
 	fx := int32(pad + 130)
 
 	c.Label(pad, y+5, "Size:", uikit.ColText)
-	if next, changed := c.Dropdown("exp_size", sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportHeightLabels, nearestPresetIdx(exportHeightPresets, opts.HeightPx)); changed {
+	if next, changed := c.Dropdown(uikit.ID("exp_size"), sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportHeightLabels, nearestPresetIdx(exportHeightPresets, opts.HeightPx)); changed {
 		opts.HeightPx = exportHeightPresets[next]
 		a.d.Prefs.SetExportOpts(opts)
 	}
@@ -200,7 +200,7 @@ func (a *App) drawExportOptions(x, y int32, withSpeed bool) int32 {
 	y += 32
 
 	c.Label(pad, y+5, "Frame rate:", uikit.ColText)
-	if next, changed := c.Dropdown("exp_fps", sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportFPSLabels, nearestPresetIdx(exportFPSPresets, opts.FPS)); changed {
+	if next, changed := c.Dropdown(uikit.ID("exp_fps"), sdl.Rect{X: fx, Y: y, W: 180, H: fieldH}, exportFPSLabels, nearestPresetIdx(exportFPSPresets, opts.FPS)); changed {
 		opts.FPS = exportFPSPresets[next]
 		a.d.Prefs.SetExportOpts(opts)
 	}
@@ -208,14 +208,14 @@ func (a *App) drawExportOptions(x, y int32, withSpeed bool) int32 {
 	y += 32
 
 	// Put the finished export file on the clipboard (Windows) so it pastes straight into Discord.
-	if next := c.Checkbox(pad, y, "Copy the finished file to the clipboard (paste straight into Discord — Windows)", opts.CopyToClipboard); next != opts.CopyToClipboard {
+	if next := c.Checkbox(id.With("Copy the finished file to the clipboard (paste straight into Discord — Windows)"), pad, y, "Copy the finished file to the clipboard (paste straight into Discord — Windows)", opts.CopyToClipboard); next != opts.CopyToClipboard {
 		opts.CopyToClipboard = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	y += 28
 
 	// Quality drives the WebP encoder (higher = better and bigger).
-	if next := a.sliderRow(y, "  Quality % (WebP)", opts.Quality, 5, 20, 100); next != opts.Quality {
+	if next := a.sliderRow(y, uikit.ID("GIF quality %"), "  Quality % (WebP)", opts.Quality, 5, 20, 100); next != opts.Quality {
 		opts.Quality = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
@@ -223,27 +223,27 @@ func (a *App) drawExportOptions(x, y int32, withSpeed bool) int32 {
 
 	// Chat text size in the export, fitted to the output size at 100% and independent of the live chat zoom. Bounds
 	// mirror the config clamp.
-	if next := a.sliderRow(y, "  Text size %", opts.TextScale, 10, 50, 200); next != opts.TextScale {
+	if next := a.sliderRow(y, uikit.ID("GIF text size %"), "  Text size %", opts.TextScale, 10, 50, 200); next != opts.TextScale {
 		opts.TextScale = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	y += 30
 
-	if next := c.Checkbox(pad, y, "Loop the animation forever (off = play once)", opts.Loop); next != opts.Loop {
+	if next := c.Checkbox(id.With("Loop the animation forever (off = play once)"), pad, y, "Loop the animation forever (off = play once)", opts.Loop); next != opts.Loop {
 		opts.Loop = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	y += 28
 
 	// Watermark: a small corner credit on GIF/WebP exports, not the comic.
-	if next := c.Checkbox(pad, y, "Watermark the export (top-right corner stamp)", opts.Watermark); next != opts.Watermark {
+	if next := c.Checkbox(id.With("Watermark the export (top-right corner stamp)"), pad, y, "Watermark the export (top-right corner stamp)", opts.Watermark); next != opts.Watermark {
 		opts.Watermark = next
 		a.d.Prefs.SetExportOpts(opts)
 	}
 	y += 28
 	if opts.Watermark {
 		c.Label(pad+16, y+5, "Text:", uikit.ColTextDim)
-		if next, _ := c.TextField("exp_wmtext", sdl.Rect{X: fx, Y: y, W: 220, H: fieldH}, opts.WatermarkText, "blank = server · date"); next != opts.WatermarkText {
+		if next, _ := c.TextField(uikit.ID("exp_wmtext"), sdl.Rect{X: fx, Y: y, W: 220, H: fieldH}, opts.WatermarkText, "blank = server · date"); next != opts.WatermarkText {
 			opts.WatermarkText = next
 			a.d.Prefs.SetExportOpts(opts)
 		}
@@ -254,7 +254,7 @@ func (a *App) drawExportOptions(x, y int32, withSpeed bool) int32 {
 	// Playback speed is shared with the replay player and also drives export pacing.
 	if withSpeed {
 		spd := a.d.Prefs.Load().ReplayPlaybackSpeed
-		if next := a.sliderRow(y, "  Playback speed %", spd, 5, 25, 200); next != spd {
+		if next := a.sliderRow(y, uikit.ID("GIF playback speed %"), "  Playback speed %", spd, 5, 25, 200); next != spd {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ReplayPlaybackSpeed = next })
 		}
 		y += 30
@@ -1058,7 +1058,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 		}
 		c.Label(cx-120, cy-30, "📖  Reading "+verb+"…", uikit.ColText)
 		c.LabelClipped(cx-160, cy, 320, j.loadName, uikit.ColTextDim)
-		if c.Button(sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
+		if c.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
 			a.gif = nil // abandon the pending result; the goroutine finishes and dies
 			a.gifExporting = false
 		}
@@ -1070,7 +1070,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 	if j != nil && j.seeding {
 		c.Label(cx-120, cy-30, "🔎  Checking server formats…", uikit.ColText)
 		c.LabelClipped(cx-160, cy, 320, j.seedOriginTo, uikit.ColTextDim)
-		if c.Button(sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
+		if c.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
 			a.releaseExportGraph(j)
 			a.gif = nil // abandon the pending seed; the goroutine finishes and dies
 			a.gifExporting = false
@@ -1090,7 +1090,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 			fillW := int32(j.warmResident) * bar.W / int32(total)
 			c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
 		}
-		if c.Button(sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "▶ Start now") {
+		if c.Button(uikit.ID("App.drawGifProgress/▶ Start now"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "▶ Start now") {
 			j.warming = false // skip the wait; capture with whatever has loaded
 		}
 		return
@@ -1132,7 +1132,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 	fillW := int32(frac * float64(bar.W))
 	fillW = value.Clamp(fillW, 0, bar.W)
 	c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
-	if c.Button(sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "■ Stop & save") {
+	if c.Button(uikit.ID("App.drawGifProgress/■ Stop & save"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "■ Stop & save") {
 		a.finishGifExport() // keep what's been captured so far
 	}
 }

@@ -70,12 +70,12 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 		c.Border(sw, ring)
 		c.Label(pad+34, y+3, partColorLabels[i], uikit.ColText)
 		editR := sdl.Rect{X: pad + 220, Y: y, W: 54, H: 22}
-		if c.Button(editR, "Edit") {
+		if c.Button(uikit.ID("App.drawPartColorSettings/Edit").At(i), editR, "Edit") {
 			a.partEditSlot = i
 		}
 		if on {
 			resetR := sdl.Rect{X: editR.X + editR.W + 6, Y: y, W: 60, H: 22}
-			if c.Button(resetR, "Reset") {
+			if c.Button(uikit.ID("App.drawPartColorSettings/Reset").At(i), resetR, "Reset") {
 				a.d.Prefs.SetLayoutPartColor(i, "")
 				a.refreshPartColors()
 			}
@@ -95,7 +95,7 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 	if !on {
 		cur = uikit.ColPanel
 	}
-	y = a.wheelHexEditor(y, "parthex", &a.partHexBuf, cur, func(col sdl.Color) {
+	y = a.wheelHexEditor(y, uikit.ID("parthex"), &a.partHexBuf, cur, func(col sdl.Color) {
 		a.d.Prefs.SetLayoutPartColor(sel, fmt.Sprintf("%02x%02x%02x", col.R, col.G, col.B))
 		a.refreshPartColors()
 	})

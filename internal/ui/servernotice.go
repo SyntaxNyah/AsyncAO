@@ -209,7 +209,7 @@ func (a *App) drawServerNotice(w, h int32) {
 
 	by := m.Y + mh - btnH - pad
 	// Copy the raw body, since a re-flowed code is useless; an empty body copies nothing, not our stand-in sentence.
-	if c.Button(sdl.Rect{X: m.X + pad, Y: by, W: serverNoticeBtnW, H: btnH}, "Copy") {
+	if c.Button(uikit.ID("App.drawServerNotice/Copy"), sdl.Rect{X: m.X + pad, Y: by, W: serverNoticeBtnW, H: btnH}, "Copy") {
 		if d.body != "" {
 			_ = sdl.SetClipboardText(d.body)
 			a.warnLine = clampLine("Copied the server's message.")
@@ -220,7 +220,7 @@ func (a *App) drawServerNotice(w, h int32) {
 	if d.kind == serverNoticeRemoved {
 		label = "Close"
 	}
-	if c.Button(sdl.Rect{X: m.X + serverNoticeW - pad - serverNoticeBtnW, Y: by, W: serverNoticeBtnW, H: btnH}, label) {
+	if c.Button(uikit.ID("App.drawServerNotice").With(label), sdl.Rect{X: m.X + serverNoticeW - pad - serverNoticeBtnW, Y: by, W: serverNoticeBtnW, H: btnH}, label) {
 		a.closeServerNotice()
 	}
 }

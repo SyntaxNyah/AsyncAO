@@ -2,7 +2,7 @@ package ui
 
 // The player-row action menu: every single-player action lives in one anchored popup, opened by the row's "…" button or
 // a right-click, so the rows stay two lanes tall at high text zoom.
-// While open it holds the kit's modal fence and hit-tests with raw PointIn; Esc closes it.
+// While open it holds the kit's modal fence and suspends that fence for its own Pressable input; Esc closes it.
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -28,6 +28,8 @@ type rosterMenuItem struct {
 	kind  rosterMenuKind
 	label string
 }
+
+var rosterMenuInputID = uikit.ID("App.drawRosterMenu")
 
 const (
 	rosterMenuBtnW  = int32(28) // the per-row "…" trigger
@@ -126,13 +128,15 @@ func (a *App) rosterMenuRect(w, h int32) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
-// drawRosterMenu paints the open menu with raw PointIn, since the modal fence blanks Hovering().
+// drawRosterMenu paints the open menu. Its modal fence is suspended only for this owner pass.
 // An item click acts on the snapshot and closes; a click elsewhere closes.
 func (a *App) drawRosterMenu(w, h int32) {
 	if !a.activeScreen().rosterMenuOpen {
 		return
 	}
 	c := a.ctx
+	modal := c.SuspendModal()
+	defer c.RestoreModal(modal)
 	panel := a.rosterMenuRect(w, h)
 	c.Fill(panel, uikit.ColBackground)
 	c.Border(panel, uikit.ColAccent)
@@ -140,22 +144,27 @@ func (a *App) drawRosterMenu(w, h int32) {
 	for i := range a.activeScreen().rosterMenuItems {
 		it := &a.activeScreen().rosterMenuItems[i]
 		row := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: rosterMenuItemH - 2}
-		if c.MouseIn(row) {
+		press := c.Pressable(rosterMenuInputID.With("row").At(i), row, uikit.PressOpts{})
+		if press.Hover {
 			c.Fill(row, uikit.ColPanelHi)
-			if c.Clicked() {
-				a.rosterMenuAct(it.kind)
-				a.activeScreen().rosterMenuOpen = false
-				c.TakeClick()
-				return
-			}
+		}
+		if press.Clicked {
+			a.rosterMenuAct(it.kind)
+			a.activeScreen().rosterMenuOpen = false
+			c.TakeClick()
+			return
 		}
 		c.LabelClipped(row.X+rosterMenuPadX-2, row.Y+4, row.W-2*rosterMenuPadX+4, it.label, uikit.ColText)
 		y += rosterMenuItemH
 	}
+	c.Pressable(rosterMenuInputID.With("panel"), panel, uikit.PressOpts{})
 	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.
-	if (c.Clicked() || c.RightClicked()) && !c.MouseIn(panel) {
+	if c.TakePressOutside(panel) {
 		a.activeScreen().rosterMenuOpen = false
 		c.TakeClick()
+	}
+	if c.RightClicked() && !c.MouseIn(panel) {
+		a.activeScreen().rosterMenuOpen = false
 		c.TakeRightClick()
 	}
 }
@@ -175,7 +184,7 @@ func (a *App) rosterMenuAct(kind rosterMenuKind) {
 		a.activeScreen().msgSel = p.name
 		a.activeScreen().msgSelGroup = 0
 		a.activeScreen().msgGroupManage = false
-		a.ctx.FocusField("msgcompose")
+		a.ctx.FocusField(uikit.ID("msgcompose"))
 	case rosterActPair:
 		a.queueOOCLines([]string{"/pair " + p.uid}) // we have the UID — no popup needed
 		a.warnLine = clampLine("Sent /pair " + p.uid + " — " + display)

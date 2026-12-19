@@ -7,7 +7,46 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
+
+// A scrollbar drag released over a mount's Remove button removes nothing.
+func TestScrollbarReleaseDoesNotRemoveMount(t *testing.T) {
+	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
+	const (
+		formX, formW   = 20, 400
+		trackH         = 100
+		scrollContentH = 1000
+	)
+	a.formX, a.formW = formX, formW
+	track := sdl.Rect{W: uikit.ScrollBarW, H: trackH}
+	scrollID := uikit.ID("TestScrollbarReleaseDoesNotRemoveMount/scrollbar")
+	controlsID := uikit.ID("TestScrollbarReleaseDoesNotRemoveMount/controls")
+	scroll := int32(0)
+	remove := sdl.Rect{X: a.formX + a.formW - mountRemoveW, W: mountRemoveW, H: mountCtlH}
+	x, y := remove.X+remove.W/2, remove.Y+remove.H/2
+
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	pressAt(a.ctx, track.W/2, track.H/2)
+	scroll = a.ctx.VScrollbar(scrollID, track, scroll, scrollContentH, track.H)
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	releaseAt(a.ctx, x, y)
+	a.ctx.VScrollbar(scrollID, track, scroll, scrollContentH, track.H)
+	if act := a.rowControls(controlsID, 0, 0, 1); act != rowKeep {
+		t.Fatalf("scrollbar release over Remove returned action %d, want rowKeep", act)
+	}
+
+	// A fresh click after the drag still reaches Remove, proving the fixture and capture release both work.
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	clickAt(a.ctx, x, y)
+	if act := a.rowControls(controlsID, 0, 0, 1); act != rowRemove {
+		t.Fatalf("fresh Remove click returned action %d, want rowRemove", act)
+	}
+}
 
 // TestSwitchesAddUpToTheMode: the folder, packages and stream switches are independent, and the mode is what they
 // add up to.

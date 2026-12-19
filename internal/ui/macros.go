@@ -236,7 +236,7 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Heading(panel.X+pad, panel.Y+6, "Auto-login", uikit.ColText) // the server name moves into the body — a narrow panel would clip it off the title bar
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
-	if c.Button(closeB, "X") {
+	if c.Button(uikit.ID("App.drawLoginDialog/X"), closeB, "X") {
 		a.prompts().Hide()
 		return
 	}
@@ -253,29 +253,29 @@ func (a *App) drawLoginDialog(w, h int32, pressed *bool) {
 	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, a.loginFlowPreview(), uikit.ColAccent)
 	y += 22
 	p := a.prompts()
-	user, _ := c.TextField("loginuser", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, p.User(), "username")
+	user, _ := c.TextField(uikit.ID("loginuser"), sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, p.User(), "username")
 	p.SetUser(user)
 	y += fieldH + 6
-	pass, _ := c.PasswordField("loginpass", sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, p.Pass(), "password")
+	pass, _ := c.PasswordField(uikit.ID("loginpass"), sdl.Rect{X: panel.X + pad, Y: y, W: panel.W - 2*pad, H: fieldH}, p.Pass(), "password")
 	p.SetPass(pass)
 	y += fieldH + 6
-	p.SetAutoLogin(c.Checkbox(panel.X+pad, y, "Auto-login every time I join this server", p.AutoLogin()))
+	p.SetAutoLogin(c.Checkbox(uikit.ID("App.drawLoginDialog/Auto-login every time I join this server"), panel.X+pad, y, "Auto-login every time I join this server", p.AutoLogin()))
 	y += 24
 	c.LabelClipped(panel.X+pad, y, panel.W-2*pad, "Saved per server, in PLAIN TEXT in your prefs file.", uikit.ColTextDim)
 	// Clear of the resize grip in the corner (it would otherwise sit on Cancel).
 	by := panel.Y + panel.H - btnH - 18
-	if c.Button(sdl.Rect{X: panel.X + pad, Y: by, W: 130, H: btnH}, "Save & login") {
+	if c.Button(uikit.ID("App.drawLoginDialog/Save & login"), sdl.Rect{X: panel.X + pad, Y: by, W: 130, H: btnH}, "Save & login") {
 		user, pass, auto := p.Credentials()
 		a.d.Prefs.SetServerLogin(a.activeState().serverKey, user, pass, auto)
 		a.loginNow()
 		p.Hide()
 	}
-	if c.Button(sdl.Rect{X: panel.X + pad + 140, Y: by, W: 90, H: btnH}, "Save") {
+	if c.Button(uikit.ID("App.drawLoginDialog/Save"), sdl.Rect{X: panel.X + pad + 140, Y: by, W: 90, H: btnH}, "Save") {
 		user, pass, auto := p.Credentials()
 		a.d.Prefs.SetServerLogin(a.activeState().serverKey, user, pass, auto)
 		p.Hide()
 	}
-	if c.Button(sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: by, W: 90, H: btnH}, "Cancel") {
+	if c.Button(uikit.ID("App.drawLoginDialog/Cancel"), sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: by, W: 90, H: btnH}, "Cancel") {
 		p.Hide()
 	}
 }
@@ -307,7 +307,7 @@ func (a *App) drawMacroSettings(y int32, w int32) int32 {
 		key := bindChipLabel(m.Key, false, "", "—")
 		line := fmt.Sprintf("[%s] %s: %s", key, m.Name, strings.Join(m.Lines, " "+macroLineSeparator+" "))
 		c.LabelClipped(pad+12, y+3, a.formW-90, clampLine(line), uikit.ColTextDim)
-		if c.Button(sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
+		if c.Button(uikit.ID("App.drawMacroSettings/✕").At(i), sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
 			removeIdx = i
 		}
 		y += 24
@@ -318,15 +318,15 @@ func (a *App) drawMacroSettings(y int32, w int32) int32 {
 	}
 
 	// Editor row: name, key capture, lines, add.
-	settings.macroName, _ = c.TextField("macroname", sdl.Rect{X: pad, Y: y, W: 130, H: fieldH}, settings.macroName, "name")
+	settings.macroName, _ = c.TextField(uikit.ID("macroname"), sdl.Rect{X: pad, Y: y, W: 130, H: fieldH}, settings.macroName, "name")
 	keyLabel := bindChipLabel(settings.macroKey, a.macroBind >= 0, "press...", "set key")
-	if c.Button(sdl.Rect{X: pad + 136, Y: y, W: 86, H: btnH}, keyLabel) {
+	if c.Button(uikit.ID("App.drawMacroSettings").With(keyLabel), sdl.Rect{X: pad + 136, Y: y, W: 86, H: btnH}, keyLabel) {
 		a.macroBind = 0 // arm capture (Esc cancels)
 		a.ctx.Blur()
 	}
-	settings.macroLines, _ = c.TextField("macrolines", sdl.Rect{X: pad + 228, Y: y, W: a.formW - 358, H: fieldH},
+	settings.macroLines, _ = c.TextField(uikit.ID("macrolines"), sdl.Rect{X: pad + 228, Y: y, W: a.formW - 358, H: fieldH},
 		settings.macroLines, `/cm `+macroLineSeparator+` /area 2 `+macroLineSeparator+` /tsundere 1   (each `+macroLineSeparator+` step sends as its own ENTER)`)
-	if c.Button(sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, "Add macro") {
+	if c.Button(uikit.ID("App.drawMacroSettings/Add macro"), sdl.Rect{X: a.formX + a.formW - 124, Y: y, W: 118, H: btnH}, "Add macro") {
 		name := strings.TrimSpace(settings.macroName)
 		var lines []string
 		for _, l := range strings.Split(settings.macroLines, macroLineSeparator) {
@@ -377,7 +377,7 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 		settings.loginKey, settings.loginLoaded = keys[cur], false // stale pick: normalize
 	}
 	c.Label(pad+12, y+4, "Server:", uikit.ColText)
-	if next, changed := c.Dropdown("loginsrv", sdl.Rect{X: pad + 80, Y: y, W: 280, H: btnH}, names, cur); changed {
+	if next, changed := c.Dropdown(uikit.ID("loginsrv"), sdl.Rect{X: pad + 80, Y: y, W: 280, H: btnH}, names, cur); changed {
 		settings.loginKey, settings.loginLoaded = keys[next], false
 	}
 	if settings.loginKey == a.activeState().serverKey && a.activeState().sess != nil {
@@ -402,22 +402,22 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 	}
 
 	c.Label(pad+12, y+4, "Username:", uikit.ColText)
-	settings.loginUser, _ = c.TextField("loginuser", sdl.Rect{X: pad + 100, Y: y, W: 180, H: fieldH}, settings.loginUser, "username")
+	settings.loginUser, _ = c.TextField(uikit.ID("loginuser"), sdl.Rect{X: pad + 100, Y: y, W: 180, H: fieldH}, settings.loginUser, "username")
 	c.Label(pad+292, y+4, "Password:", uikit.ColText)
-	settings.loginPass, _ = c.PasswordField("loginpass", sdl.Rect{X: pad + 380, Y: y, W: 180, H: fieldH}, settings.loginPass, "password")
-	if c.Button(sdl.Rect{X: pad + 572, Y: y, W: 70, H: btnH}, "Save") {
+	settings.loginPass, _ = c.PasswordField(uikit.ID("loginpass"), sdl.Rect{X: pad + 380, Y: y, W: 180, H: fieldH}, settings.loginPass, "password")
+	if c.Button(uikit.ID("App.drawLoginSettings/Save"), sdl.Rect{X: pad + 572, Y: y, W: 70, H: btnH}, "Save") {
 		saveTarget()
 		settings.statusLine = "Login saved (plain text in the prefs file) — it fires on your next join."
 	}
 	// Login now only makes sense against the live session.
 	if settings.loginKey == a.activeState().serverKey && a.activeState().sess != nil {
-		if c.Button(sdl.Rect{X: pad + 648, Y: y, W: 100, H: btnH}, "Login now") {
+		if c.Button(uikit.ID("App.drawLoginSettings/Login now"), sdl.Rect{X: pad + 648, Y: y, W: 100, H: btnH}, "Login now") {
 			saveTarget()
 			a.loginNow()
 		}
 	}
 	y += fieldH + 6
-	next := c.Checkbox(pad+12, y, "Auto-login on join: OFF = log in only when YOU trigger it (Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyLogin))+" or the courtroom Login... button); ON = instantly on every join", settings.loginAuto)
+	next := c.Checkbox(uikit.ID("App.drawLoginSettings/#420"), pad+12, y, "Auto-login on join: OFF = log in only when YOU trigger it (Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyLogin))+" or the courtroom Login... button); ON = instantly on every join", settings.loginAuto)
 	if next != settings.loginAuto {
 		settings.loginAuto = next
 		saveTarget()

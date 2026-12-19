@@ -21,8 +21,9 @@ const (
 	commandHintGap       = int32(2) // between the rows and the field
 	commandHintMinW      = int32(360)
 	commandHintSepW      = int32(14) // between a row's text and its explanation
-	commandHintScrollID  = "cmdhints"
 )
+
+var commandHintScrollID = uikit.ID("cmdhints")
 
 // commandHints is the state of the help shown for one tab's OOC line.
 type commandHints struct {
@@ -73,10 +74,10 @@ func (h *commandHints) selectRow(row int) {
 	}
 }
 
-func isOOCField(id string) bool { return id == "ooc" || id == "oocmsg" }
+func isOOCField(id uikit.WidgetID) bool { return id == oocFieldID || id == oocBoxFieldID }
 
 // noteOOCField tells the hints where the OOC field that has the focus drew.
-func (a *App) noteOOCField(id string, r sdl.Rect) {
+func (a *App) noteOOCField(id uikit.WidgetID, r sdl.Rect) {
 	if a.ctx.Focused() == id {
 		a.activeScreen().cmdHints.field = r
 	}
@@ -97,7 +98,7 @@ func (a *App) updateCommandHints() bool {
 func (a *App) handleCommandHints() {
 	c, h := a.ctx, &a.activeScreen().cmdHints
 	h.field = sdl.Rect{}
-	if !a.updateCommandHints() || h.panel.W == 0 {
+	if a.paletteOpen || !a.updateCommandHints() || h.panel.W == 0 {
 		return
 	}
 	if c.Hovering(h.panel) {
@@ -106,17 +107,22 @@ func (a *App) handleCommandHints() {
 			h.scrollTo(h.top - int(c.Wheel())*commandHintWheelRows)
 			c.ClearWheel()
 		}
-		if c.Clicked() {
-			c.TakeClick()
-			_, my := c.Mouse()
-			row := (my - h.panel.Y - commandHintPad) / commandHintRowH
-			list := a.commandHintListRect()
-			// The press counts too: letting go of the scrollbar over a row must not take it.
-			if c.MouseIn(list) && c.PressIn(list) {
-				a.takeCommandHint(h.list[h.top+int(row)])
-			}
-			return
+	}
+
+	list := a.commandHintListRect()
+	row := sdl.Rect{X: list.X, Y: list.Y, W: list.W, H: commandHintRowH}
+	taken := -1
+	for i := h.top; i < h.top+h.inView(); i++ {
+		if c.Pressable(commandHintScrollID.With("row").At(i), row, uikit.PressOpts{}).Clicked {
+			taken = i
 		}
+		row.Y += commandHintRowH
+	}
+	// Rows win their presses; this registers only the blank panel left around them.
+	c.Pressable(commandHintScrollID.With("blank"), h.panel, uikit.PressOpts{})
+	if taken >= 0 {
+		a.takeCommandHint(h.list[taken])
+		return
 	}
 	if h.list[0].Line == "" {
 		return // nothing to choose from, only explanations

@@ -15,9 +15,6 @@ import (
 // values that fit below the one under way, and what makes a quick command out of it.
 
 const (
-	commandFieldMark = "cmdwin:" // keeps the field ids apart from every other field
-	commandSearchID  = commandFieldMark + "search"
-	commandLabelID   = commandFieldMark + "label"
 	commandLabelMax  = 40 // letters of a quick command's label
 	commandAsked     = "?"
 	commandAnswerCap = 60 // wrapped lines of the answer
@@ -86,7 +83,14 @@ func (a *App) focusNextArgument(fill *commandFill) {
 	}
 }
 
-func commandFieldID(argument int) string { return commandFieldMark + strconv.Itoa(argument) }
+// commandWindowID holds the command windows' widgets apart from every other widget.
+var (
+	commandWindowID = uikit.ID("cmdwin")
+	commandSearchID = commandWindowID.With("search")
+	commandLabelID  = commandWindowID.With("label")
+)
+
+func commandFieldID(argument int) uikit.WidgetID { return commandWindowID.At(argument) }
 
 // commandValues are values for an argument: those that fit what is typed, or all after one was picked.
 func (a *App) commandValues(fill *commandFill, form *courtroom.CommandForm, argument int) []courtroom.CommandHint {
@@ -124,7 +128,7 @@ func (a *App) drawCommandFields(fill *commandFill, command *courtroom.Command, f
 		next := -1
 		if w := a.wardPillsW(usages); w <= r.W {
 			next = a.wardPills(sdl.Rect{X: r.X, Y: y, W: w, H: wardTrackH}, usages, fill.form)
-		} else if picked, changed := a.wardDropdown(commandFieldMark+"form", sdl.Rect{X: r.X, Y: y, W: r.W, H: wardTrackH}, usages, fill.form); changed {
+		} else if picked, changed := a.wardDropdown(commandWindowID.With("form"), sdl.Rect{X: r.X, Y: y, W: r.W, H: wardTrackH}, usages, fill.form); changed {
 			next = picked
 		}
 		y += wardTrackH + setGap
@@ -161,7 +165,7 @@ func (a *App) drawCommandFields(fill *commandFill, command *courtroom.Command, f
 			y += setGap / 2
 		}
 		if fill.active == i && !isFixed {
-			y += a.drawCommandChips(fill, argument, a.commandValues(fill, form, i), sdl.Rect{X: x, Y: y + cmdChipGap, W: w})
+			y += a.drawCommandChips(uikit.ID("App.drawCommandFields/drawCommandChips").At(i), fill, argument, a.commandValues(fill, form, i), sdl.Rect{X: x, Y: y + cmdChipGap, W: w})
 		}
 		y += setGap + cmdChipGap
 	}
@@ -227,7 +231,7 @@ func (a *App) drawCommandChoice(fill *commandFill, argument *courtroom.CommandAr
 }
 
 // drawCommandChips draws values that can be clicked and returns the height they take below the field.
-func (a *App) drawCommandChips(fill *commandFill, argument *courtroom.CommandArgument, values []courtroom.CommandHint, r sdl.Rect) int32 {
+func (a *App) drawCommandChips(id uikit.WidgetID, fill *commandFill, argument *courtroom.CommandArgument, values []courtroom.CommandHint, r sdl.Rect) int32 {
 	if len(values) == 0 {
 		return 0
 	}
@@ -256,7 +260,7 @@ func (a *App) drawCommandChips(fill *commandFill, argument *courtroom.CommandArg
 		if left := chip.W - 2*cmdChipPad - textW - setGap; value.Detail != "" && left > 0 {
 			c.LabelClipped(chip.X+cmdChipPad+textW+setGap, textY, left+1, value.Detail, wcDim)
 		}
-		if c.ClickedIn(chip) {
+		if c.Pressable(id.With("chip"), chip, uikit.PressOpts{}).Clicked {
 			if argument.Separator != "" {
 				fill.toggleValue(argument, value.Text)
 				continue // there may be more to pick

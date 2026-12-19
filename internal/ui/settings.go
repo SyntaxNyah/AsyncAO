@@ -438,12 +438,12 @@ func (a *App) drawSettings(w, h int32) {
 	hdrY := a.topChromeH() + pad
 	c.Heading(pad, hdrY, "Settings", uikit.ColText)
 	// With a term typed, the page lists every matching setting across tabs; click or Enter jumps to that row.
-	q, committed := c.TextField("settsearch", sdl.Rect{X: pad + 130, Y: hdrY + 2, W: 240, H: fieldH}, settings.search, "Search settings…")
+	q, committed := c.TextField(uikit.ID("settsearch"), sdl.Rect{X: pad + 130, Y: hdrY + 2, W: 240, H: fieldH}, settings.search, "Search settings…")
 	settings.search = q
 	if strings.TrimSpace(q) != "" {
 		c.LabelClipped(pad+382, hdrY+6, w-pad-382-110, "showing every match — click one (or Enter for the top hit)", uikit.ColTextDim)
 	}
-	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
+	if c.Button(uikit.ID("App.drawSettings/Back"), sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
 		_ = a.d.Prefs.SaveNow() // Settings-Apply synchronous flush
 		a.screen = a.prevScreen
@@ -469,7 +469,7 @@ func (a *App) drawSettings(w, h int32) {
 			col = uikit.ColAccent
 		}
 		c.LabelClipped(r.X+14, r.Y+8, r.W-20, name, col)
-		if c.ClickedIn(r) {
+		if c.Pressable(uikit.ID("App.drawSettings/r").At(i), r, uikit.PressOpts{}).Clicked {
 			settings.tab = i
 		}
 		navY += settNavItemH + 2
@@ -536,7 +536,7 @@ func (a *App) drawSettings(w, h int32) {
 		*scroll -= c.Wheel() * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: w - uikit.ScrollBarW - 2, Y: contentTop, W: uikit.ScrollBarW, H: viewH}
-	*scroll = c.VScrollbar("settscroll", track, *scroll, contentH, viewH)
+	*scroll = c.VScrollbar(uikit.ID("settscroll"), track, *scroll, contentH, viewH)
 	settings.scrollToSection = "" // one-shot: consumed by the matching section this frame, else dropped
 	// Fixed position outside the scrolled clip, so it cannot scroll away.
 	if a.warnActive() {
@@ -548,7 +548,7 @@ func (a *App) drawSettings(w, h int32) {
 	if demoBrowser.open || contentPanel.open {
 		c.SetModal(false)
 	}
-	a.drawDemoBrowser(w, h)
+	a.drawDemoBrowser(uikit.ID("App.drawSettings/drawDemoBrowser"), w, h)
 	a.drawContentPanel(w, h)
 }
 
@@ -651,7 +651,7 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 		tw := c.TextWidth(tabName)
 		c.Label(r.X+6, r.Y+4, tabName, uikit.ColAccent)
 		c.LabelClipped(r.X+6+tw+10, r.Y+4, r.W-tw-24, m.label, uikit.ColText)
-		if c.ClickedIn(r) {
+		if c.Pressable(uikit.ID("App.drawSettingsSearchResults/r"), r, uikit.PressOpts{}).Clicked {
 			jump(m)
 			c.TakeClick()
 			return
@@ -669,7 +669,7 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 				c.Border(r, uikit.ColAccent)
 			}
 			c.LabelClipped(r.X+6, r.Y+4, r.W-12, "→ the "+settingsTabNames[mt]+" tab covers this — open it", uikit.ColAccent)
-			if enter || c.ClickedIn(r) {
+			if enter || c.Pressable(uikit.ID("App.drawSettingsSearchResults/r"), r, uikit.PressOpts{}).Clicked {
 				settings.tab = mt
 				settings.search = ""
 				settings.indexBuilt = false
@@ -731,7 +731,7 @@ func (a *App) formW2() int32 { return a.formX + a.formW + uikit.ScrollBarW }
 
 // fpsSettingRow draws a frame-rate row: slider, exact-number entry (Enter applies) and no-limit toggle.
 // zeroValue is what a slider bottom or typed 0 stores: config.FPSOff for Idle and Background, the min cap for Active.
-func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue int, get func() int, set func(int), buf *string, tip string) int32 {
+func (a *App) fpsSettingRow(y int32, id uikit.WidgetID, label string, min, max, def, zeroValue int, get func() int, set func(int), buf *string, tip string) int32 {
 	c := a.ctx
 	pad := a.formX // settings helpers must shadow the form origin (drawSettings rebase)
 	c.Label(pad, y+4, label, uikit.ColText)
@@ -752,7 +752,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 		set(nv)
 		cur = get()
 	}
-	fieldID := id + "-num"
+	fieldID := id.With("num")
 	fr := sdl.Rect{X: track.X + track.W + 8, Y: y, W: 52, H: btnH}
 	// The getter maps 0 to the default, so cur is FPSUnlimited, FPSOff or a rate; "off" shows as 0, unlimited as blank.
 	if c.Focused() != fieldID {
@@ -783,7 +783,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 	if cur == config.FPSUnlimited {
 		c.Fill(sdl.Rect{X: ub.X - 2, Y: ub.Y - 2, W: ub.W + 4, H: ub.H + 4}, uikit.ColAccent)
 	}
-	if c.Button(ub, "∞") {
+	if c.Button(id.With("∞"), ub, "∞") {
 		if cur == config.FPSUnlimited {
 			set(def) // unlimited off → the row's default
 		} else {
@@ -808,7 +808,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 }
 
 // numSliderRow renders a slider with -/+ nudges and an exact-value field; 0 is the off or default sentinel.
-func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, get func() int, set func(int), buf *string, suffix, tip string) int32 {
+func (a *App) numSliderRow(y int32, id uikit.WidgetID, label string, min, max, step, def int, get func() int, set func(int), buf *string, suffix, tip string) int32 {
 	c := a.ctx
 	pad := a.formX
 	c.Label(pad, y+4, label, uikit.ColText)
@@ -827,7 +827,7 @@ func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, g
 	}
 
 	minus := sdl.Rect{X: track.X + track.W + 6, Y: y, W: 20, H: btnH}
-	if c.Button(minus, "-") {
+	if c.Button(uikit.ID("App.numSliderRow/-"), minus, "-") {
 		n := cur - step
 		if n < min {
 			n = 0 // below the floor -> the off/default sentinel
@@ -838,7 +838,7 @@ func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, g
 	c.Tooltip(minus, "Decrease by "+strconv.Itoa(step)+suffix)
 
 	plus := sdl.Rect{X: minus.X + minus.W + 4, Y: y, W: 20, H: btnH}
-	if c.Button(plus, "+") {
+	if c.Button(uikit.ID("App.numSliderRow/+"), plus, "+") {
 		n := cur
 		if n == 0 {
 			n = min // sentinel -> the first real value
@@ -853,7 +853,7 @@ func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, g
 	}
 	c.Tooltip(plus, "Increase by "+strconv.Itoa(step)+suffix)
 
-	fieldID := id + "-num"
+	fieldID := id.With("num")
 	fr := sdl.Rect{X: plus.X + plus.W + 6, Y: y, W: 46, H: btnH}
 	if c.Focused() != fieldID {
 		*buf = strconv.Itoa(cur)
@@ -907,14 +907,14 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	shown := a.d.Prefs.Load().Showname
 	// A non-Latin showname must render as real glyphs while typed; plain ASCII keeps the single-font path.
 	snPrimary, snEmoji := a.ctx.ICFieldFonts(shown)
-	if next, _ := c.TextFieldEmoji("showname", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, shown, "your saved showname", snPrimary, snEmoji); next != shown {
+	if next, _ := c.TextFieldEmoji(uikit.ID("showname"), sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, shown, "your saved showname", snPrimary, snEmoji); next != shown {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.Showname = next })
 	}
 	// Seeds every new tab (blank sends a sticky AsyncAO<n>); the courtroom's OOC-name fields are tab-local.
 	c.Label(pad+390, y+4, "OOC name:", uikit.ColText)
 	savedOOC := a.d.Prefs.Load().OOCName
 	onPrimary, onEmoji := a.ctx.ICFieldFonts(savedOOC) // CJK-safe OOC name (ASCII stays fast path)
-	if next, _ := c.TextFieldEmoji("oocdefault", sdl.Rect{X: pad + 480, Y: y, W: 200, H: fieldH}, savedOOC, "blank = AsyncAO<n>", onPrimary, onEmoji); next != savedOOC {
+	if next, _ := c.TextFieldEmoji(uikit.ID("oocdefault"), sdl.Rect{X: pad + 480, Y: y, W: 200, H: fieldH}, savedOOC, "blank = AsyncAO<n>", onPrimary, onEmoji); next != savedOOC {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.OOCName = next })
 		a.draftRef().OOCName = next // the ACTIVE tab adopts the new default right away
 	}
@@ -924,13 +924,13 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	c.Label(pad, y+4, "Presets:", uikit.ColText)
 	var addNow bool
 	saP, saE := a.ctx.ICFieldFonts(a.activeScreen().shownameAdd) // CJK-safe preset entry (ASCII stays fast path)
-	a.activeScreen().shownameAdd, addNow = c.TextFieldEmoji("shownameadd", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, a.activeScreen().shownameAdd, "type a name to save…", saP, saE)
-	if c.Button(sdl.Rect{X: pad + 378, Y: y, W: 60, H: btnH}, "Save") || addNow {
+	a.activeScreen().shownameAdd, addNow = c.TextFieldEmoji(uikit.ID("shownameadd"), sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, a.activeScreen().shownameAdd, "type a name to save…", saP, saE)
+	if c.Button(uikit.ID("App.drawSettingsGeneral/Save"), sdl.Rect{X: pad + 378, Y: y, W: 60, H: btnH}, "Save") || addNow {
 		if a.d.Prefs.AddShownamePreset(a.activeScreen().shownameAdd) {
 			a.activeScreen().shownameAdd = ""
 		}
 	}
-	if c.Button(sdl.Rect{X: pad + 444, Y: y, W: 110, H: btnH}, "Save current") {
+	if c.Button(uikit.ID("App.drawSettingsGeneral/Save current"), sdl.Rect{X: pad + 444, Y: y, W: 110, H: btnH}, "Save current") {
 		a.d.Prefs.AddShownamePreset(a.effectiveShowname())
 	}
 	c.Label(pad+564, y+4, "global · Ctrl+H random · Ctrl+B cycle · bind a key per preset · resets on a factory wipe", uikit.ColTextDim)
@@ -941,11 +941,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	} else {
 		active := a.effectiveShowname()
 		for _, name := range presets {
-			if c.Button(sdl.Rect{X: pad + 12, Y: y, W: 20, H: 18}, "×") {
+			if c.Button(uikit.ID("App.drawSettingsGeneral/×"), sdl.Rect{X: pad + 12, Y: y, W: 20, H: 18}, "×") {
 				a.d.Prefs.RemoveShownamePreset(name)
 				a.refreshShownameKeys() // its keybind (if any) was cleared too
 			}
-			if c.Button(sdl.Rect{X: pad + 38, Y: y, W: 46, H: 18}, "Use") {
+			if c.Button(uikit.ID("App.drawSettingsGeneral/Use"), sdl.Rect{X: pad + 38, Y: y, W: 46, H: 18}, "Use") {
 				a.draftRef().Showname = name // apply now (the in-courtroom override)
 			}
 			// Arm a capture (pollShownameBind binds the next key); right-click clears the bind.
@@ -953,7 +953,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			// bindChipLabel, not "Key: "+bound: this namespace fires on Alt+<key> (bareBindKey, qol.go).
 			keyLbl := bindChipLabel(bound, a.shownameBindFor == name, "press a key…", "Bind key")
 			kr := sdl.Rect{X: pad + 90, Y: y, W: 96, H: 18}
-			if c.Button(kr, keyLbl) {
+			if c.Button(uikit.ID("App.drawSettingsGeneral").With(keyLbl), kr, keyLbl) {
 				a.shownameBindFor = name
 				c.Blur() // the capture owns the next keypress
 			}
@@ -980,7 +980,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Display & behaviour")
 	anims := a.d.Prefs.Load().PreferAnimated
-	if next := c.Checkbox(pad, y, "Play animations (off = render first frames only; never affects network probes)", anims); next != anims {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Play animations (off = render first frames only; never affects network probes)"), pad, y, "Play animations (off = render first frames only; never affects network probes)", anims); next != anims {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -995,14 +995,14 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	reduce := a.d.Prefs.Load().ReduceMotionOn
-	if next := c.Checkbox(pad, y, "Reduce motion (accessibility): stop the screen shake / realization flash (effect sounds still play)", reduce); next != reduce {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Reduce motion (accessibility): stop the screen shake / realization flash (effect sounds still play)"), pad, y, "Reduce motion (accessibility): stop the screen shake / realization flash (effect sounds still play)", reduce); next != reduce {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ReduceMotionOn = next })
 		a.applyTimingTo(a.activeState().room) // push the flag to the live room
 	}
 	y += 26
 	// Viewer opt-out of other players' sprite styles; reduce-motion only drops a received style's wobble and spin.
 	hideStyles := a.d.Prefs.Load().HideSpriteStyles
-	if next := c.Checkbox(pad, y, "Hide other players' sprite styles: show every character normally (ignore transmitted recolour, glow, spinning, wobble, motion paths and glitch)", hideStyles); next != hideStyles {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Hide other players' sprite styles: show every character normally (ignore transmitted recolour, glow, spinning, wobble, motion paths and glitch)"), pad, y, "Hide other players' sprite styles: show every character normally (ignore transmitted recolour, glow, spinning, wobble, motion paths and glitch)", hideStyles); next != hideStyles {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1020,12 +1020,12 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	inText := a.d.Prefs.Load().StyleInChatText
-	if next := c.Checkbox(pad, y, "On servers without MEX, hide your sprite style and Text FX in the message text (older AsyncAO versions read it; other players may hear extra blips)", inText); next != inText {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/On servers without MEX, hide your sprite style and Text FX in the message text (older AsyncAO versions read it; other players may hear extra blips)"), pad, y, "On servers without MEX, hide your sprite style and Text FX in the message text (older AsyncAO versions read it; other players may hear extra blips)", inText); next != inText {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.StyleInChatText = next })
 	}
 	y += 26
 	emoteImgs := a.d.Prefs.Load().EmoteButtonImages
-	if next := c.Checkbox(pad, y, "Image emote buttons (characters/<char>/emotions/button art — WebP by default, formats in Assets)", emoteImgs); next != emoteImgs {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Image emote buttons (characters/<char>/emotions/button art — WebP by default, formats in Assets)"), pad, y, "Image emote buttons (characters/<char>/emotions/button art — WebP by default, formats in Assets)", emoteImgs); next != emoteImgs {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1040,7 +1040,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	emoteCaps := a.d.Prefs.Load().EmoteCaptions
-	if next := c.Checkbox(pad, y, "Emote-name captions (OFF by default): when a character has no button art, overlay the emote name on the fallback icon. Off keeps the buttons clean (just icons); on helps tell identical fallback icons apart.", emoteCaps); next != emoteCaps {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Emote-name captions (OFF by default): when a character has no button art, overlay the emote name on the fallback icon. Off keeps the buttons clean (just icons); on helps tell identical fallback icons apart."), pad, y, "Emote-name captions (OFF by default): when a character has no button art, overlay the emote name on the fallback icon. Off keeps the buttons clean (just icons); on helps tell identical fallback icons apart.", emoteCaps); next != emoteCaps {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1055,7 +1055,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	favStars := a.d.Prefs.Load().EmoteFavStars
-	if next := c.Checkbox(pad, y, "Emote favourites (OFF by default): show a ★ on every emote button so you can star the ones you use, plus the ★ Favs filter. Off keeps the grid clean if you don't use it.", favStars); next != favStars {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Emote favourites (OFF by default): show a ★ on every emote button so you can star the ones you use, plus the ★ Favs filter. Off keeps the grid clean if you don't use it."), pad, y, "Emote favourites (OFF by default): show a ★ on every emote button so you can star the ones you use, plus the ★ Favs filter. Off keeps the grid clean if you don't use it.", favStars); next != favStars {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1071,7 +1071,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	favOnly := a.d.Prefs.Load().EmoteFavOnly
-	if next := c.Checkbox(pad, y, "Show favourite emotes only (OFF by default): hides everything but the emotes you've starred. Click the ★ on an emote button to favourite it (per character). The classic grid also has a ★ Favs button.", favOnly); next != favOnly {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Show favourite emotes only (OFF by default): hides everything but the emotes you've starred. Click the ★ on an emote button to favourite it (per character). The classic grid also has a ★ Favs button."), pad, y, "Show favourite emotes only (OFF by default): hides everything but the emotes you've starred. Click the ★ on an emote button to favourite it (per character). The classic grid also has a ★ Favs button.", favOnly); next != favOnly {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1087,7 +1087,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	favBox := a.d.Prefs.Load().FavEmoteBox
-	if next := c.Checkbox(pad, y, "Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab).", favBox); next != favBox {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab)."), pad, y, "Favourite-emotes box (OFF by default): a small movable box of just your starred emotes as clickable buttons — press one to use that emote. Also opens with Ctrl+A (rebindable in the Controls tab).", favBox); next != favBox {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1102,7 +1102,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 30
 	dbg := a.d.Prefs.Load().DebugOverlay
-	if next := c.Checkbox(pad, y, "Debug overlay (live log of failures: missing assets, theme problems, unhandled server packets)", dbg); next != dbg {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Debug overlay (live log of failures: missing assets, theme problems, unhandled server packets)"), pad, y, "Debug overlay (live log of failures: missing assets, theme problems, unhandled server packets)", dbg); next != dbg {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1117,7 +1117,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	notifOOC := a.d.Prefs.Load().NotifyOnOOC
-	if next := c.Checkbox(pad, y, "Count OOC in the unread tab badge (OFF by default): otherwise only IC chat lights up a background tab's \"(N)\" — so server auto-messages (hourly reminders, etc.) don't ping you", notifOOC); next != notifOOC {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Count OOC in the unread tab badge (OFF by default): otherwise only IC chat lights up a background tab's \"(N)\" — so server auto-messages (hourly reminders, etc.) don't ping you"), pad, y, "Count OOC in the unread tab badge (OFF by default): otherwise only IC chat lights up a background tab's \"(N)\" — so server auto-messages (hourly reminders, etc.) don't ping you", notifOOC); next != notifOOC {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1132,7 +1132,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	fcn := a.d.Prefs.Load().ForceCharNames
-	if next := c.Checkbox(pad, y, "Force character names (OFF by default): show everyone's CHARACTER name, not custom shownames — true-roleplay / anti-impersonation (casing)", fcn); next != fcn {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Force character names (OFF by default): show everyone's CHARACTER name, not custom shownames — true-roleplay / anti-impersonation (casing)"), pad, y, "Force character names (OFF by default): show everyone's CHARACTER name, not custom shownames — true-roleplay / anti-impersonation (casing)", fcn); next != fcn {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1151,7 +1151,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 26
 	// Hover preview of a character or emote button; this controls only the dwell, right-click previews always work.
 	prev := a.d.Prefs.Load().SpritePreviewOn
-	if next := c.Checkbox(pad, y, "Sprite hover-previews (ON by default): hovering a character or emote button shows the full-size sprite. Off only disables the hover pop-up — right-click still previews", prev); next != prev {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Sprite hover-previews (ON by default): hovering a character or emote button shows the full-size sprite. Off only disables the hover pop-up — right-click still previews"), pad, y, "Sprite hover-previews (ON by default): hovering a character or emote button shows the full-size sprite. Off only disables the hover pop-up — right-click still previews", prev); next != prev {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpritePreviewOn = next })
 	}
 	y += 26
@@ -1167,7 +1167,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	ph := a.d.Prefs.Load().PreviewHeightPx()
 	c.Label(pad, y+4, "Preview box height:", uikit.ColText)
 	phTrack := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
-	nph := config.MinPreviewHeightPx + int(c.Slider("previewheight", phTrack,
+	nph := config.MinPreviewHeightPx + int(c.Slider(uikit.ID("previewheight"), phTrack,
 		int32(ph-config.MinPreviewHeightPx), int32(config.MaxPreviewHeightPx-config.MinPreviewHeightPx)))
 	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered control owns the wheel — no page scroll
@@ -1183,18 +1183,18 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	// The box's pin button writes this same pref. A pinned animated preview holds the pacer at the active cap,
 	// hence the note. The label says "pin button", not the emoji, which many chrome faces lack (U+1F4CC).
 	pinned := a.d.Prefs.Load().PreviewPinned
-	if next := c.Checkbox(pad, y, "Keep the sprite preview pinned: it stays open until you close it (the pin button on the box toggles this too; an animated preview keeps the client at full frame rate while it is up)", pinned); next != pinned {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Keep the sprite preview pinned: it stays open until you close it (the pin button on the box toggles this too; an animated preview keeps the client at full frame rate while it is up)"), pad, y, "Keep the sprite preview pinned: it stays open until you close it (the pin button on the box toggles this too; an animated preview keeps the client at full frame rate while it is up)", pinned); next != pinned {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewPinned = next })
 	}
 	y += 26
 	popups := a.d.Prefs.Load().PopupsInWindows
-	if next := c.Checkbox(pad, y, "Open popups in windows of their own, which can leave AsyncAO's: sprite preview, Sprite Style, Pair, favourite emotes, evidence, timer, Mod / CM and Debug (the arrow on a popup changes only that one)", popups); next != popups {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Open popups in windows of their own, which can leave AsyncAO's: sprite preview, Sprite Style, Pair, favourite emotes, evidence, timer, Mod / CM and Debug (the arrow on a popup changes only that one)"), pad, y, "Open popups in windows of their own, which can leave AsyncAO's: sprite preview, Sprite Style, Pair, favourite emotes, evidence, timer, Mod / CM and Debug (the arrow on a popup changes only that one)", popups); next != popups {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SetPopupsInWindows(next) })
 	}
 	y += 26
 	// Name-only tooltip on an emote button, independent of the sprite pop-up above.
 	names := a.d.Prefs.Load().EmoteHoverNamesOn
-	if next := c.Checkbox(pad, y, "Emote name tooltips (ON by default): hovering an emote button shows its name after a short delay", names); next != names {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Emote name tooltips (ON by default): hovering an emote button shows its name after a short delay"), pad, y, "Emote name tooltips (ON by default): hovering an emote button shows its name after a short delay", names); next != names {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1209,7 +1209,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	altRow := a.d.Prefs.Load().DisableAltEmoteRow
-	if next := c.Checkbox(pad, y, "Disable the Alt+1..9 emote number row (OFF by default): the digits pick the emote shown on the current page. Disable to make Alt+1..9 type digits instead.", altRow); next != altRow {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Disable the Alt+1..9 emote number row (OFF by default): the digits pick the emote shown on the current page. Disable to make Alt+1..9 type digits instead."), pad, y, "Disable the Alt+1..9 emote number row (OFF by default): the digits pick the emote shown on the current page. Disable to make Alt+1..9 type digits instead.", altRow); next != altRow {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1243,12 +1243,12 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	// Drag a character to move them, sticking per character until reset; off by default so a stray click cannot nudge.
 	move := a.d.Prefs.Load().SpriteMoveOn
-	if next := c.Checkbox(pad, y, "Let me drag character sprites to reposition them (OFF by default; right-click a sprite to reset it)", move); next != move {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Let me drag character sprites to reposition them (OFF by default; right-click a sprite to reset it)"), pad, y, "Let me drag character sprites to reposition them (OFF by default; right-click a sprite to reset it)", move); next != move {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteMoveOn = next })
 	}
 	y += 26
 	if move {
-		if c.Button(sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reset all moved sprites") {
+		if c.Button(uikit.ID("App.drawSettingsGeneral/Reset all moved sprites"), sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reset all moved sprites") {
 			clear(a.activeScreen().spriteOv)
 			settings.statusLine = "Cleared every sprite reposition."
 		}
@@ -1257,19 +1257,19 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	// Right-click a sprite to hide it for the session.
 	hideRC := a.d.Prefs.Load().RightClickHideSprite
-	if next := c.Checkbox(pad, y, "Right-click a sprite to hide it from the viewport (ON by default): confirms, then hides it for the session. Reshow all with the Reshow-hidden-sprites key (Controls tab).", hideRC); next != hideRC {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Right-click a sprite to hide it from the viewport (ON by default): confirms, then hides it for the session. Reshow all with the Reshow-hidden-sprites key (Controls tab)."), pad, y, "Right-click a sprite to hide it from the viewport (ON by default): confirms, then hides it for the session. Reshow all with the Reshow-hidden-sprites key (Controls tab).", hideRC); next != hideRC {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RightClickHideSprite = next })
 	}
 	y += 26
 	if len(a.activeScreen().hiddenSprites) > 0 {
-		if c.Button(sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reshow hidden sprites") {
+		if c.Button(uikit.ID("App.drawSettingsGeneral/Reshow hidden sprites"), sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reshow hidden sprites") {
 			a.reshowSprites()
 		}
 		c.Label(pad+232, y+5, fmt.Sprintf("%d sprite(s) hidden this session — un-hide them all", len(a.activeScreen().hiddenSprites)), uikit.ColTextDim)
 		y += 32
 	}
 	hideDesk := a.d.Prefs.Load().HideDesk
-	if next := c.Checkbox(pad, y, "Hide the courtroom desk (OFF by default): suppresses the foreground desk so the full character shows.", hideDesk); next != hideDesk {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Hide the courtroom desk (OFF by default): suppresses the foreground desk so the full character shows."), pad, y, "Hide the courtroom desk (OFF by default): suppresses the foreground desk so the full character shows.", hideDesk); next != hideDesk {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1285,7 +1285,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 30
 	y = a.settingsSection(y, w, "Application")
 	alt := a.d.Prefs.Load().AutoLoginToast
-	if next := c.Checkbox(pad, y, "Notify me when auto-login signs me in (toast + desktop notification — ON by default, so a mod knows they're logged in)", alt); next != alt {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Notify me when auto-login signs me in (toast + desktop notification — ON by default, so a mod knows they're logged in)"), pad, y, "Notify me when auto-login signs me in (toast + desktop notification — ON by default, so a mod knows they're logged in)", alt); next != alt {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1300,14 +1300,14 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	tabCap := a.d.Prefs.Load().TabCap()
-	if next := a.numberRow(y, "Max server tabs", tabCap, 1, 1, 99,
+	if next := a.numberRow(uikit.ID("App.drawSettingsGeneral/numberRow/Max server tabs"), y, "Max server tabs", tabCap, 1, 1, 99,
 		"How many servers you can have open at once — each Join opens a tab (up to 99)."); next != tabCap {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.MultiTabCap = next })
 	}
 	c.Label(pad+270, y+4, "servers you can keep open at once — each is a live connection (default 6)", uikit.ColTextDim)
 	y += 30
 	restoreTabs := a.d.Prefs.Load().RestoreTabs
-	if next := c.Checkbox(pad, y, "Reopen my server tabs on launch (OFF by default): remembers open servers on exit and reconnects them next time", restoreTabs); next != restoreTabs {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Reopen my server tabs on launch (OFF by default): remembers open servers on exit and reconnects them next time"), pad, y, "Reopen my server tabs on launch (OFF by default): remembers open servers on exit and reconnects them next time", restoreTabs); next != restoreTabs {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.RestoreTabs = next })
 	}
 	y += 30
@@ -1318,7 +1318,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	if a.d.Prefs.Load().PublicServersFirst {
 		first = 1
 	}
-	if next, changed := c.Dropdown("serversfirst", sdl.Rect{X: pad + 130, Y: y, W: 200, H: btnH}, serversFirstLabels, first); changed {
+	if next, changed := c.Dropdown(uikit.ID("serversfirst"), sdl.Rect{X: pad + 130, Y: y, W: 200, H: btnH}, serversFirstLabels, first); changed {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PublicServersFirst = next == 1 })
 	}
 	y += 34
@@ -1326,7 +1326,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	// Master list override (blank = official). Refresh in the lobby applies.
 	c.Label(pad, y+4, "URL:", uikit.ColTextDim)
 	master := a.d.Prefs.Load().MasterListURL
-	if next, _ := c.TextField("masterurl", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, master, network.DefaultMasterServerURL); next != master {
+	if next, _ := c.TextField(uikit.ID("masterurl"), sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, master, network.DefaultMasterServerURL); next != master {
 		a.d.Prefs.SetMasterList(next)
 	}
 	y += 34
@@ -1337,13 +1337,13 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	// Per-speaker name colours: a stable hash per name, with sliders and a preview.
 	y = a.drawNameColorPicker(y, w)
 	boldNames := a.d.Prefs.Load().BoldNamesOn()
-	if next := c.Checkbox(pad, y, "Bold speaker names + timestamps (ON by default): renders the name prefix (and the IC-log time stamp) in the log and chatbox in bold for readability.", boldNames); next != boldNames {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Bold speaker names + timestamps (ON by default): renders the name prefix (and the IC-log time stamp) in the log and chatbox in bold for readability."), pad, y, "Bold speaker names + timestamps (ON by default): renders the name prefix (and the IC-log time stamp) in the log and chatbox in bold for readability.", boldNames); next != boldNames {
 		a.d.Prefs.SetBoldNames(next)
 	}
 	y += 28
 	y = a.settingsSection(y, w, "Stage")
 	slideOn := a.d.Prefs.Load().BgSlideshow
-	if next := c.Checkbox(pad, y, "Background slideshow (OFF by default): when the courtroom is idle, cycle the stage through this server's backgrounds as ambiance", slideOn); next != slideOn {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Background slideshow (OFF by default): when the courtroom is idle, cycle the stage through this server's backgrounds as ambiance"), pad, y, "Background slideshow (OFF by default): when the courtroom is idle, cycle the stage through this server's backgrounds as ambiance", slideOn); next != slideOn {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1360,7 +1360,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	if slideOn {
 		secs := a.d.Prefs.Load().BgSlideshowSeconds()
 		// Bounds match the config clamp; SetBgSlideshowSeconds is authoritative.
-		if next := a.numberRow(y, "  Seconds per background", secs, 1, 3, 600); next != secs {
+		if next := a.numberRow(uikit.ID("App.drawSettingsGeneral/numberRow/Seconds per background"), y, "  Seconds per background", secs, 1, 3, 600); next != secs {
 			a.d.Prefs.Update(func(
 				sn *config.
 					Settings) {
@@ -1377,7 +1377,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		y += 30
 	}
 	dragLay := a.d.Prefs.Load().DragLayout
-	if next := c.Checkbox(pad, y, "Drag panel edges to resize the courtroom (ON by default): grab the viewport's right edge to make it bigger / the log smaller — uncheck for the +/− View/Text/MsgBox/Log/Input knob buttons instead", dragLay); next != dragLay {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Drag panel edges to resize the courtroom (ON by default): grab the viewport's right edge to make it bigger / the log smaller — uncheck for the +/− View/Text/MsgBox/Log/Input knob buttons instead"), pad, y, "Drag panel edges to resize the courtroom (ON by default): grab the viewport's right edge to make it bigger / the log smaller — uncheck for the +/− View/Text/MsgBox/Log/Input knob buttons instead", dragLay); next != dragLay {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1392,7 +1392,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	smooth := a.d.Prefs.Load().SmoothScaling
-	if next := c.Checkbox(pad, y, "Smooth texture scaling (linear filtering; re-streams loaded images when toggled)", smooth); next != smooth {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Smooth texture scaling (linear filtering; re-streams loaded images when toggled)"), pad, y, "Smooth texture scaling (linear filtering; re-streams loaded images when toggled)", smooth); next != smooth {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SmoothScaling = next })
 		// The filter applies at texture creation, so purge and let everything re-stream.
 		_ = c.Ren.SetDefaultTextureScaleMode(TextureScaleMode(next))
@@ -1410,7 +1410,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	// Separate from the client-wide toggle above; resolved at draw time from the page memo, so it needs no purge.
 	spriteScale := a.d.Prefs.SpriteScalingMode()
 	c.Label(pad, y+4, "Sprite filtering:", uikit.ColText)
-	if next, changed := c.Dropdown("spritescale",
+	if next, changed := c.Dropdown(uikit.ID("spritescale"),
 		sdl.Rect{X: pad + spriteScaleDDX, Y: y, W: spriteScaleDDW, H: fieldH},
 		spriteScalingLabels[:], spriteScale); changed {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SpriteScaling = next })
@@ -1426,7 +1426,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	if a.detectedScalePct > 0 {
 		scaleAutoLabel = fmt.Sprintf("Auto UI scale — fits the window + display DPI (now: %d%%)", a.detectedScalePct)
 	}
-	if next := c.Checkbox(pad, y, scaleAutoLabel, scaleAuto); next != scaleAuto {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral").With(scaleAutoLabel), pad, y, scaleAutoLabel, scaleAuto); next != scaleAuto {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.UIScaleAutoOn = next })
 		a.ctx.SetUIScale(a.UIScale())
 	}
@@ -1440,19 +1440,19 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y = a.drawViewportSizeRow(y)
 
 	// Scales log and chatbox text without zooming the art; same persisted scales as the in-courtroom Ctrl+wheel zoom.
-	if v := a.sliderRow(y, "Chat log text size %", a.logPct, config.ScaleStepPercent, config.MinLogScalePercent, config.MaxLogScalePercent,
+	if v := a.sliderRow(y, uikit.ID("Chat log text size %"), "Chat log text size %", a.logPct, config.ScaleStepPercent, config.MinLogScalePercent, config.MaxLogScalePercent,
 		"Size of the IC/OOC log text only — not the courtroom art. Ctrl+wheel over the log does the same."); v != a.logPct {
 		a.logPct = v
 		a.saveLayout()
 	}
 	y += 30
-	if v := a.sliderRow(y, "OOC text size %", a.oocPct, config.ScaleStepPercent, config.MinLogScalePercent, config.MaxLogScalePercent,
+	if v := a.sliderRow(y, uikit.ID("OOC text size %"), "OOC text size %", a.oocPct, config.ScaleStepPercent, config.MinLogScalePercent, config.MaxLogScalePercent,
 		"Size of the OOC log text. Ctrl+wheel over the OOC area does the same."); v != a.oocPct {
 		a.oocPct = v
 		a.saveLayout()
 	}
 	y += 30
-	if v := a.sliderRow(y, "Chatbox text size %", a.chatPct, config.ScaleStepPercent, config.MinChatScalePercent, config.MaxChatScalePercent,
+	if v := a.sliderRow(y, uikit.ID("Chatbox text size %"), "Chatbox text size %", a.chatPct, config.ScaleStepPercent, config.MinChatScalePercent, config.MaxChatScalePercent,
 		"Size of the message text in the chatbox (the line over the sprite) — not the log."); v != a.chatPct {
 		a.chatPct = v
 		a.saveLayout()
@@ -1460,7 +1460,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 30
 	// Only affects the flat fallback skin; a theme chatbox keeps its own art.
 	op := a.d.Prefs.Load().ChatboxOpacity
-	if v := a.sliderRow(y, "Chatbox opacity %", op, 5, config.MinChatboxOpacity, config.MaxChatboxOpacity,
+	if v := a.sliderRow(y, uikit.ID("Chatbox opacity %"), "Chatbox opacity %", op, 5, config.MinChatboxOpacity, config.MaxChatboxOpacity,
 		"How see-through the chatbox panel is: 0 = text only, 100 = solid. Only the flat fallback panel — a theme's own skin keeps its art."); v != op {
 		a.d.Prefs.Update(func(
 			sn *config.
@@ -1476,7 +1476,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 34
 	tint := a.d.Prefs.Load().ChatboxTint
-	if next := c.Checkbox(pad, y, "Per-character chatbox tint (OFF by default): the chatbox takes a hint of each speaker's colour", tint); next != tint {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Per-character chatbox tint (OFF by default): the chatbox takes a hint of each speaker's colour"), pad, y, "Per-character chatbox tint (OFF by default): the chatbox takes a hint of each speaker's colour", tint); next != tint {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1494,7 +1494,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Window")
 	// A window bigger than the monitor cannot be dragged smaller; F11 and Fit to screen are the escapes. Render thread.
 	full := a.d.Prefs.Load().WindowFull
-	if next := c.Checkbox(pad, y, "Fullscreen (borderless) · F11 toggles", full); next != full {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Fullscreen (borderless) · F11 toggles"), pad, y, "Fullscreen (borderless) · F11 toggles", full); next != full {
 		a.applyFullscreen(next)
 	}
 	y += 28
@@ -1515,14 +1515,14 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			{"Default", config.DefaultWindowW, config.DefaultWindowH},
 		} {
 			bw := c.TextWidth(p.label) + labelBtnPadX
-			if c.Button(sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, p.label) {
+			if c.Button(uikit.ID("App.drawSettingsGeneral").With(p.label), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, p.label) {
 				a.applyWindowSize(p.w, p.h)
 				settings.winLoaded = false
 			}
 			bx += bw + 6
 		}
 		y += btnH + 8
-		if c.Button(sdl.Rect{X: pad, Y: y, W: 110, H: btnH}, "Fit to screen") {
+		if c.Button(uikit.ID("App.drawSettingsGeneral/Fit to screen"), sdl.Rect{X: pad, Y: y, W: 110, H: btnH}, "Fit to screen") {
 			a.fitWindowToScreen()
 			settings.winLoaded = false
 		}
@@ -1536,10 +1536,10 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		}
 		c.Label(pad+126, y+4, "Custom:", uikit.ColTextDim)
 		var wCommit, hCommit bool
-		settings.winWInput, wCommit = c.TextField("winw", sdl.Rect{X: pad + 190, Y: y, W: 66, H: fieldH}, settings.winWInput, "W")
+		settings.winWInput, wCommit = c.TextField(uikit.ID("winw"), sdl.Rect{X: pad + 190, Y: y, W: 66, H: fieldH}, settings.winWInput, "W")
 		c.Label(pad+262, y+4, "×", uikit.ColTextDim)
-		settings.winHInput, hCommit = c.TextField("winh", sdl.Rect{X: pad + 276, Y: y, W: 66, H: fieldH}, settings.winHInput, "H")
-		if c.Button(sdl.Rect{X: pad + 350, Y: y, W: 70, H: btnH}, "Apply") || wCommit || hCommit {
+		settings.winHInput, hCommit = c.TextField(uikit.ID("winh"), sdl.Rect{X: pad + 276, Y: y, W: 66, H: fieldH}, settings.winHInput, "H")
+		if c.Button(uikit.ID("App.drawSettingsGeneral/Apply"), sdl.Rect{X: pad + 350, Y: y, W: 70, H: btnH}, "Apply") || wCommit || hCommit {
 			if iw, okW := parse.Int32(settings.winWInput, math.MinInt32, math.MaxInt32); okW {
 				if ih, okH := parse.Int32(settings.winHInput, math.MinInt32, math.MaxInt32); okH && iw > 0 && ih > 0 {
 					a.applyWindowSize(int(iw), int(ih))
@@ -1554,7 +1554,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			tw, th, _ := a.themeDesignWindowTarget()
 			label := fmt.Sprintf("Theme's design size (%d×%d)", tw, th)
 			bw := c.TextWidth(label) + labelBtnPadX
-			if c.Button(sdl.Rect{X: pad, Y: y, W: bw, H: btnH}, label) {
+			if c.Button(uikit.ID("App.drawSettingsGeneral").With(label), sdl.Rect{X: pad, Y: y, W: bw, H: btnH}, label) {
 				a.applyThemeDesignWindowSize()
 				settings.winLoaded = false
 			}
@@ -1585,11 +1585,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		swR := sdl.Rect{X: pad + 120, Y: y + 1, W: 18, H: 18}
 		c.Fill(swR, swatch)
 		c.Border(swR, uikit.ColTextDim)
-		next[i], _ = c.TextField("excol"+strconv.Itoa(i), sdl.Rect{X: pad + 146, Y: y, W: 110, H: fieldH}, next[i], "rrggbb")
+		next[i], _ = c.TextField(uikit.ID("excol").At(i), sdl.Rect{X: pad + 146, Y: y, W: 110, H: fieldH}, next[i], "rrggbb")
 		y += 26
 	}
 	nextGrad := exGrad
-	if v := c.Checkbox(pad+16, y, "Background gradient (Background → Gradient ↓)", exGrad); v != exGrad {
+	if v := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Background gradient (Background → Gradient ↓)"), pad+16, y, "Background gradient (Background → Gradient ↓)", exGrad); v != exGrad {
 		nextGrad = v
 	}
 	y += 30
@@ -1604,7 +1604,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	// The scan reads the machine's own fonts, the only text path differing per OS,
 	// so a player seeing wrong text can take it out of the picture in one click.
 	census := a.d.Prefs.Load().FontCensus
-	if next := c.Checkbox(pad, y, "Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with.", census); next != census {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with."), pad, y, "Use fonts installed on this computer (ON by default): lets text in scripts the bundled fonts don't cover borrow a font from your system. Turn off if text renders wrongly or goes missing — the client then uses only the fonts it ships with.", census); next != census {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1619,7 +1619,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	dys := a.d.Prefs.Load().DyslexiaFont
-	if next := c.Checkbox(pad, y, "Dyslexia-friendly font (bundled OpenDyslexic) — applies to the chat & log text", dys); next != dys {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Dyslexia-friendly font (bundled OpenDyslexic) — applies to the chat & log text"), pad, y, "Dyslexia-friendly font (bundled OpenDyslexic) — applies to the chat & log text", dys); next != dys {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1648,9 +1648,9 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		settings.fontLoaded = true
 	}
 	var fontCommit bool
-	settings.fontInput, fontCommit = c.TextField("fontpaths", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH},
+	settings.fontInput, fontCommit = c.TextField(uikit.ID("fontpaths"), sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH},
 		settings.fontInput, `C:\Windows\Fonts\meiryo.ttc; more fallbacks... (blank = built-in)`)
-	if c.Button(sdl.Rect{X: pad + 540, Y: y, W: 70, H: btnH}, "Apply") || fontCommit {
+	if c.Button(uikit.ID("App.drawSettingsGeneral/Apply"), sdl.Rect{X: pad + 540, Y: y, W: 70, H: btnH}, "Apply") || fontCommit {
 		raw := strings.TrimSpace(settings.fontInput)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.FontOverridePaths = raw })
 		a.applyFontConfig()
@@ -1670,7 +1670,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 	// Opt-in: chrome's row and button metrics are tuned for the embedded face, so an unusual font can sit tight.
 	few := a.d.Prefs.Load().FontEverywhere
-	if next := c.Checkbox(pad, y, "Use the font everywhere — menus, buttons, lists & tabs too (not just chat)", few); next != few {
+	if next := c.Checkbox(uikit.ID("App.drawSettingsGeneral/Use the font everywhere — menus, buttons, lists & tabs too (not just chat)"), pad, y, "Use the font everywhere — menus, buttons, lists & tabs too (not just chat)", few); next != few {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {
@@ -1723,10 +1723,10 @@ func (a *App) drawContentToolsCallout(y, w int32) int32 {
 	iy += 18
 	c.LabelClipped(pad+12, iy, panel.W-24, contentToolsPkg, uikit.ColTextDim)
 	iy += 22
-	if c.Button(sdl.Rect{X: pad + 12, Y: iy, W: 184, H: btnH}, "🔍 Check demo content") {
+	if c.Button(uikit.ID("App.drawContentToolsCallout/🔍 Check demo content"), sdl.Rect{X: pad + 12, Y: iy, W: 184, H: btnH}, "🔍 Check demo content") {
 		a.openDemoBrowserFor(purposeCheck) // pick a recording → probe → report panel
 	}
-	if c.Button(sdl.Rect{X: pad + 204, Y: iy, W: 168, H: btnH}, "📦 Package this RP") {
+	if c.Button(uikit.ID("App.drawContentToolsCallout/📦 Package this RP"), sdl.Rect{X: pad + 204, Y: iy, W: 168, H: btnH}, "📦 Package this RP") {
 		a.openDemoBrowserFor(purposePackage) // pick → probe → package once ready
 	}
 	return y + panelH + 12

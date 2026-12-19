@@ -152,7 +152,7 @@ func (a *App) clearSplit() {
 	}
 	a.syncTabSet().Unpin()
 	a.splitTab, a.splitRoom = nil, nil
-	if a.ctx != nil && a.ctx.Focused() == "ic-split" {
+	if a.ctx != nil && a.ctx.Focused() == pinnedICFieldID {
 		a.ctx.Blur() // the client's field is gone — don't leave focus dangling on it
 	}
 	if a.clientTex != nil {
@@ -190,7 +190,7 @@ func (a *App) clientControlClick(view sdl.Rect) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	downX, downY := c.PressPos()
-	if c.Clicked() && !a.clientPanning && c.MouseIn(view) &&
+	if c.Pressable(uikit.ID("App.clientControlClick/view"), view, uikit.PressOpts{}).Clicked && !a.clientPanning &&
 		value.Abs(int(mx-downX))+value.Abs(int(my-downY)) <= clientClickSlop {
 		a.pendingControlSwap = true
 	}
@@ -270,11 +270,11 @@ func (a *App) drawFloatClient(w, h int32, pressed *bool) {
 	if a.clientFull {
 		tglLabel = "Compact"
 	}
-	if c.Button(tgl, tglLabel) {
+	if c.Button(uikit.ID("App.drawFloatClient/toggle"), tgl, tglLabel) {
 		a.clientFull = !a.clientFull
 	}
-	c.TooltipAfter("cli-full", tgl, "Show the WHOLE theme (emote grid, buttons…) — view-only; chat in the strip below. Roughly doubles render cost while open.")
-	if c.Button(sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 5, W: 20, H: floatTitleH - 10}, "x") {
+	c.TooltipAfter(uikit.ID("cli-full"), tgl, "Show the WHOLE theme (emote grid, buttons…) — view-only; chat in the strip below. Roughly doubles render cost while open.")
+	if c.Button(uikit.ID("App.drawFloatClient/x"), sdl.Rect{X: r.X + r.W - 26, Y: r.Y + 5, W: 20, H: floatTitleH - 10}, "x") {
 		a.clearSplit()
 		return
 	}
@@ -494,7 +494,7 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	s := a.splitTab.state
 	primary, emoji := a.ctx.ICFieldFonts(s.draftRef().IC)
 	var send bool
-	s.draftRef().IC, send = c.TextFieldEmoji("ic-split", box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
+	s.draftRef().IC, send = c.TextFieldEmoji(pinnedICFieldID, box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
 	// The notice box blocks the pointer for the whole frame, leaving a focused field's Enter able to fire during a ban
 	// notice; a line the user did not see themselves send is wrong on whichever server receives it.
 	if send && !a.serverNoticeDlg.open {
@@ -514,8 +514,8 @@ func (a *App) sendICSplit() {
 	a.sendIC()
 	a.passState = savedPass
 	// sendIC's random-emote path refocuses "ic"; keep the caret in the pinned pane.
-	if savedFocus == "ic-split" {
-		a.ctx.FocusField("ic-split")
+	if savedFocus == pinnedICFieldID {
+		a.ctx.FocusField(pinnedICFieldID)
 	}
 }
 

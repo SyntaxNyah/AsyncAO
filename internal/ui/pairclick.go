@@ -276,7 +276,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Heading(panel.X+pad, panel.Y+6, "Pair via /pair <UID>", uikit.ColText)
 	closeB := sdl.Rect{X: panel.X + pw - 74 - pad, Y: panel.Y + 4, W: 74, H: btnH}
-	if c.Button(closeB, "Close") {
+	if c.Button(uikit.ID("App.drawPairPopup/Close"), closeB, "Close") {
 		a.activeScreen().pairPopupOpen = false
 		return
 	}
@@ -295,9 +295,9 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	}
 	// Reliable core: an editable UID + Send, pre-filled only on a confident match.
 	c.Label(x, y+5, "UID:", uikit.ColTextDim)
-	a.activeScreen().pairPopupUID, _ = c.TextField("pairuid", sdl.Rect{X: x + 40, Y: y, W: 150, H: fieldH}, a.activeScreen().pairPopupUID, "client id")
+	a.activeScreen().pairPopupUID, _ = c.TextField(uikit.ID("pairuid"), sdl.Rect{X: x + 40, Y: y, W: 150, H: fieldH}, a.activeScreen().pairPopupUID, "client id")
 	uid := strings.TrimSpace(a.activeScreen().pairPopupUID)
-	if c.Button(sdl.Rect{X: x + 200, Y: y, W: 120, H: btnH}, "Send /pair") && uid != "" {
+	if c.Button(uikit.ID("App.drawPairPopup/Send /pair"), sdl.Rect{X: x + 200, Y: y, W: 120, H: btnH}, "Send /pair") && uid != "" {
 		a.queueOOCLines([]string{"/pair " + uid})
 		a.warnLine = clampLine("Sent /pair " + uid + " (pairs on servers that support it).")
 		a.warnAt = a.now()
@@ -310,7 +310,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	bx := x + 78
 	for _, cmd := range []string{"/ga", "/gas", "/getarea"} {
 		bw := c.TextWidth(cmd) + 16
-		if c.Button(sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, cmd) {
+		if c.Button(uikit.ID("App.drawPairPopup").With(cmd), sdl.Rect{X: bx, Y: y, W: bw, H: btnH}, cmd) {
 			a.activeScreen().pairAreaReset = true
 			a.queueOOCLines([]string{cmd})
 			a.warnLine = clampLine("Sent " + cmd + " — the roster fills from the reply.")
@@ -343,7 +343,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	}
 	contentH := int32(len(a.activeScreen().areaPlayers)) * lineH
 	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
-	scr.pairListScroll = c.VScrollbar("pairlist", track, scr.pairListScroll, contentH, r.H)
+	scr.pairListScroll = c.VScrollbar(uikit.ID("pairlist"), track, scr.pairListScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowY := r.Y - scr.pairListScroll
@@ -354,14 +354,15 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 		}
 		if rowY >= r.Y-lineH {
 			row := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: lineH - 3}
-			if c.Hovering(row) {
+			press := c.Pressable(uikit.ID("App.drawPairPlayerList/row").With(p.uid), row, uikit.PressOpts{})
+			if press.Hover {
 				c.Fill(row, uikit.ColPanelHi)
-				if c.Clicked() {
-					a.activeScreen().pairPopupUID = p.uid
-					a.activeScreen().pairPopupChar = p.name
-					if p.showname != "" {
-						a.activeScreen().pairPopupChar = p.showname // recognise them by the IC name
-					}
+			}
+			if press.Clicked {
+				a.activeScreen().pairPopupUID = p.uid
+				a.activeScreen().pairPopupChar = p.name
+				if p.showname != "" {
+					a.activeScreen().pairPopupChar = p.showname // recognise them by the IC name
 				}
 			}
 			label := "[" + p.uid + "]  " + p.name

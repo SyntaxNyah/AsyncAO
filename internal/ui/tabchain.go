@@ -13,16 +13,27 @@ const (
 	tabRankOOCName         // AO2 ui_ooc_chat_name
 )
 
+// The chat fields.
+var (
+	icFieldID         = uikit.ID("ic")           // the IC message box in both layouts
+	pinnedICFieldID   = uikit.ID("ic-split")     // the pinned server's IC box
+	shownameFieldID   = uikit.ID("icshownameov") // classic drawICInputRow / themed drawCourtroomThemed
+	oocFieldID        = uikit.ID("ooc")          // Legacy bottom bar / themed OOC input
+	oocBoxFieldID     = uikit.ID("oocmsg")       // the default OOC box
+	oocNameFieldID    = uikit.ID("oocname")      // themed OOC name
+	oocBoxNameFieldID = uikit.ID("oocname2")     // the default OOC box's name
+)
+
 // ChatTabRank maps a field id to its AO2 chat-chain role, or TabRankNone.
-func ChatTabRank(id string) int {
+func ChatTabRank(id uikit.WidgetID) int {
 	switch id {
-	case "icshownameov": // classic drawICInputRow / themed drawCourtroomThemed
+	case shownameFieldID:
 		return tabRankShowname
-	case icFieldID: // "ic" — the IC message box in both layouts
+	case icFieldID:
 		return tabRankIC
-	case "oocmsg", "ooc": // default OOC box / Legacy bottom bar / themed OOC input
+	case oocBoxFieldID, oocFieldID:
 		return tabRankOOC
-	case "oocname2", "oocname": // default OOC box / themed OOC name
+	case oocBoxNameFieldID, oocNameFieldID:
 		return tabRankOOCName
 	}
 	return uikit.TabRankNone

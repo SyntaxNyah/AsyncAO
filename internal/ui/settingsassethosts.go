@@ -54,7 +54,7 @@ func (a *App) drawHostRows(y int32, key string, first int, on bool) int32 {
 		a.drawSourceLine(y, mirror)
 		act := rowKeep
 		if hovered {
-			act = a.rowControls(y, i, len(hosts))
+			act = a.rowControls(uikit.ID("App.drawHostRows/rowControls").At(i), y, i, len(hosts))
 		}
 		switch act {
 		case rowUp:

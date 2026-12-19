@@ -24,12 +24,13 @@ const (
 	tabLabelDelimiterX     int32 = 80
 	tabLabelDelimiterW     int32 = 140
 	// tabLabelDelimiterFieldID keys the delimiter text field's focus.
-	tabLabelDelimiterFieldID = "tablabeldelimiter"
 	// The sample names the preview chip is built from, so the preview reads like a real tab label.
 	tabLabelPreviewServer    = "Server"
 	tabLabelPreviewCharacter = "Phoenix"
 	tabLabelPreviewArea      = "Lobby"
 )
+
+var tabLabelDelimiterFieldID = uikit.ID("tablabeldelimiter")
 
 // tabLabelSegment is one switchable, reorderable part of a server-tab label in Settings.
 type tabLabelSegment struct {
@@ -170,7 +171,7 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 		if c.Hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
 			c.SetCursor(sdl.CursorResizeWidth)
 		}
-		if c.ButtonCol(rects[pos], seg.label, bg, uikit.ColPanelHi, border, fg) {
+		if c.ButtonCol(uikit.ID("App.drawTabLabelSettings").With(seg.label).At(pos), rects[pos], seg.label, bg, uikit.ColPanelHi, border, fg) {
 			a.d.Prefs.Update(func(sn *config.Settings) { *seg.field(sn) = !on })
 		}
 		c.Tooltip(rects[pos], "Click to show or hide · drag to reorder")

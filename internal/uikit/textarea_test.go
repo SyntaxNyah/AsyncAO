@@ -29,15 +29,16 @@ func TestTextAreaScrollBelongsToOneArea(t *testing.T) {
 	first := sdl.Rect{X: 0, Y: 0, W: areaW, H: areaH}
 	second := sdl.Rect{X: 0, Y: areaH + gap, W: areaW, H: areaH}
 	firstVal, secondVal := long, long
+	firstID, secondID := ID("first"), ID("second")
 	draw := func() {
 		c.BeginDraw()
-		firstVal = c.TextArea("first", first, firstVal, "")
-		secondVal = c.TextArea("second", second, secondVal, "")
+		firstVal = c.TextArea(firstID, first, firstVal, "")
+		secondVal = c.TextArea(secondID, second, secondVal, "")
 		c.FinishFrame()
 	}
 
 	c.BeginFrame(frame)
-	c.FocusField("first") // the caret goes to the end, scrolling the first area down
+	c.FocusField(firstID) // the caret goes to the end, scrolling the first area down
 	draw()
 	draw()
 

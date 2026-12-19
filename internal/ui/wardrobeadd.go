@@ -30,7 +30,7 @@ func (a *App) openWardrobeAdd(server bool) {
 	}
 	ward.moveMenu = false
 	if !ward.addServer {
-		a.ctx.FocusField("wardaddtext")
+		a.ctx.FocusField(uikit.ID("wardaddtext"))
 	}
 }
 
@@ -72,7 +72,7 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 	c.LabelClippedFont(c.ChromeFace(), head.X, head.Y+(head.H-a.wardLineH())/2, head.W/2, "Add characters", wcText, true)
 	// Close.
 	closeR := sdl.Rect{X: head.X + head.W - wardBtnH + wardPanelPad/2, Y: head.Y + (head.H-wardBtnH+wardPanelPad)/2, W: wardBtnH - wardPanelPad/2, H: wardBtnH - wardPanelPad/2}
-	if a.wardButton(closeR, "", wbGhost) {
+	if a.wardButton(uikit.ID("App.drawWardrobeAdd/wardButton/"), closeR, "", wbGhost) {
 		ward.addOpen = false
 		return
 	}
@@ -90,10 +90,10 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 	a.wardPillGroup(track)
 	typR := sdl.Rect{X: track.X + wardOutline, Y: track.Y + (track.H-wardSegH)/2, W: typW, H: wardSegH}
 	srvR := sdl.Rect{X: typR.X + typW + wardOutline, Y: typR.Y, W: srvW, H: wardSegH}
-	if a.wardSegment(typR, "Type names", !ward.addServer, true) {
+	if a.wardSegment(uikit.ID("App.drawWardrobeAdd/wardSegment/Type names"), typR, "Type names", !ward.addServer, true) {
 		ward.addServer = false
 	}
-	if a.wardSegment(srvR, srvLabel, ward.addServer, len(ward.serverList) > 0) {
+	if a.wardSegment(uikit.ID("App.drawWardrobeAdd/wardSegment"), srvR, srvLabel, ward.addServer, len(ward.serverList) > 0) {
 		ward.addServer = true
 	}
 	if len(ward.serverList) == 0 {
@@ -115,12 +115,12 @@ func (a *App) drawWardrobeAddTyped(r sdl.Rect) {
 	lh := a.wardLineH()
 	c.Label(r.X, r.Y, "Character folder names, one per line or separated by commas", wcSoft)
 	y := r.Y + lh + wardPanelPad/2
-	ward.addText = c.TextArea("wardaddtext", sdl.Rect{X: r.X, Y: y, W: r.W, H: wardAddTextH}, ward.addText, "Phoenix, Phoenix (AJ), Kristoph")
+	ward.addText = c.TextArea(uikit.ID("wardaddtext"), sdl.Rect{X: r.X, Y: y, W: r.W, H: wardAddTextH}, ward.addText, "Phoenix, Phoenix (AJ), Kristoph")
 	y += wardAddTextH + wardPanelPad/2
 	c.Label(r.X, y, "A folder the server has no character slot for is saved as an iniswap.", wcDim)
 	y += lh + wardPanelPad
 	a.wardrobeAddNames() // refreshes the parse
-	a.drawWardrobeAddRows(sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}, ward.addParsed, false)
+	a.drawWardrobeAddRows(uikit.ID("App.drawWardrobeAddTyped/drawWardrobeAddRows"), sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}, ward.addParsed, false)
 }
 
 func (a *App) drawWardrobeAddServer(r sdl.Rect) {
@@ -133,7 +133,7 @@ func (a *App) drawWardrobeAddServer(r sdl.Rect) {
 			allNew = allNew && ward.addPick[n]
 		}
 	}
-	if next := c.Checkbox(r.X, r.Y, "Select all new", anyNew && allNew); next != (anyNew && allNew) {
+	if next := c.Checkbox(uikit.ID("App.drawWardrobeAddServer/Select all new"), r.X, r.Y, "Select all new", anyNew && allNew); next != (anyNew && allNew) {
 		for _, n := range ward.serverList {
 			if !ward.store.Has(n) {
 				ward.addPick[n] = next
@@ -143,11 +143,11 @@ func (a *App) drawWardrobeAddServer(r sdl.Rect) {
 	note := "From the server's iniswaps.ini"
 	c.Label(r.X+r.W-c.TextWidth(note), r.Y, note, wcDim)
 	y := r.Y + a.wardLineH() + wardPanelPad
-	a.drawWardrobeAddRows(sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}, ward.serverList, true)
+	a.drawWardrobeAddRows(uikit.ID("App.drawWardrobeAddServer/drawWardrobeAddRows"), sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}, ward.serverList, true)
 }
 
 // drawWardrobeAddRows lists names with their iniswap mark; with ticks, each new one has a checkbox.
-func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
+func (a *App) drawWardrobeAddRows(id uikit.WidgetID, r sdl.Rect, names []string, ticks bool) {
 	c := a.ctx
 	ward := &a.ward
 	if len(names) == 0 {
@@ -157,7 +157,7 @@ func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
 	in := sdl.Rect{X: r.X + wardPanelPad/2, Y: r.Y + wardPanelPad/2, W: r.W - wardPanelPad, H: r.H - wardPanelPad}
 	ward.addScroll -= c.WheelIn(in) * uikit.ScrollStepPx
 	track := sdl.Rect{X: in.X + in.W - uikit.ScrollBarW, Y: in.Y, W: uikit.ScrollBarW, H: in.H}
-	ward.addScroll = c.VScrollbar("wardaddscroll", track, ward.addScroll, int32(len(names))*wardAddRowH, in.H)
+	ward.addScroll = c.VScrollbar(uikit.ID("wardaddscroll"), track, ward.addScroll, int32(len(names))*wardAddRowH, in.H)
 	prev := c.PushClip(in)
 	for i, n := range names {
 		row := sdl.Rect{X: in.X, Y: in.Y + int32(i)*wardAddRowH - ward.addScroll, W: in.W - uikit.ScrollBarW - scrollBarGap, H: wardAddRowH - wardRowGap}
@@ -172,7 +172,7 @@ func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
 		if ticks {
 			box := sdl.Rect{X: x, Y: row.Y + (row.H-uikit.CheckboxBoxPx)/2, W: uikit.CheckboxBoxPx, H: uikit.CheckboxBoxPx}
 			on := saved || ward.addPick[n]
-			if c.CheckboxIn(box, "", on) != on && !saved {
+			if c.CheckboxIn(id.With("").At(i), box, "", on) != on && !saved {
 				ward.addPick[n] = !on
 			}
 			x += uikit.CheckboxBoxPx + wardPanelPad
@@ -216,7 +216,7 @@ func (a *App) drawWardrobeAddFooter(r sdl.Rect) {
 	x := r.X + 2*wardPanelPad
 	c.Label(x, r.Y+(r.H-a.wardLineH())/2, "Add to", wcSoft)
 	x += c.TextWidth("Add to") + wardPanelPad
-	if next, changed := c.Dropdown("wardaddtarget", sdl.Rect{X: x, Y: r.Y + (r.H-btnH)/2, W: wardMenuW, H: btnH}, ward.choices, ward.addTarget); changed {
+	if next, changed := c.Dropdown(uikit.ID("wardaddtarget"), sdl.Rect{X: x, Y: r.Y + (r.H-btnH)/2, W: wardMenuW, H: btnH}, ward.choices, ward.addTarget); changed {
 		ward.addTarget = next
 	}
 	names := a.wardrobeAddNames()
@@ -229,7 +229,7 @@ func (a *App) drawWardrobeAddFooter(r sdl.Rect) {
 	}
 	addR := sdl.Rect{X: r.X + r.W - 2*wardPanelPad - a.wardButtonW(label), Y: y, W: a.wardButtonW(label), H: wardBtnH}
 	cancelR := sdl.Rect{X: addR.X - wardPanelPad - wardCloseW, Y: y, W: wardCloseW, H: wardBtnH}
-	if a.wardButton(cancelR, "Cancel", wbNormal) {
+	if a.wardButton(uikit.ID("App.drawWardrobeAddFooter/wardButton/Cancel"), cancelR, "Cancel", wbNormal) {
 		ward.addOpen = false
 		return
 	}
@@ -237,7 +237,7 @@ func (a *App) drawWardrobeAddFooter(r sdl.Rect) {
 	if len(names) == 0 {
 		look = wbDisabled
 	}
-	if a.wardButton(addR, label, look) {
+	if a.wardButton(uikit.ID("App.drawWardrobeAddFooter/wardButton"), addR, label, look) {
 		folder := a.wardrobeChoiceFolder(ward.addTarget)
 		added := ward.store.Add(names, folder)
 		ward.addOpen = false

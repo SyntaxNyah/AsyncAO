@@ -208,6 +208,8 @@ var musicMenuRows = append([]musicMenuRow{
 // musicMenuSource is the list view whose ⋮ or right-click opened the shared menu.
 type musicMenuSource uint8
 
+var musicMenuInputID = uikit.ID("App.drawMusicMenu")
+
 const (
 	musicMenuFromMusic musicMenuSource = iota
 	musicMenuFromAreas
@@ -343,13 +345,6 @@ func (a *App) openMusicMenu(at sdl.Point, themed bool, from musicMenuSource) {
 	a.activeScreen().musicMenuOpen = true
 }
 
-// openMusicMenuFromButton opens the menu and consumes the press: musicIconButton never takes the click, and the panel
-// anchors below the button, so drawMusicMenu's click-away would close it the frame it opened.
-func (a *App) openMusicMenuFromButton(at sdl.Point, themed bool, from musicMenuSource) {
-	a.openMusicMenu(at, themed, from)
-	a.ctx.TakeClick() // the opening click is the menu's, not the click-away's
-}
-
 // musicMenuFence holds and releases the modal for the open menu, and closes it when its surface is gone. A stranded
 // modalOn freezes the UI.
 func (a *App) musicMenuFence(c *uikit.Ctx) {
@@ -399,13 +394,14 @@ func (a *App) musicMenuRect(w, h int32, themed bool) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
-// drawMusicMenu paints the open menu and resolves its input, with raw PointIn because the modal state blanks
-// Hovering().
+// drawMusicMenu paints the open menu and resolves its input. Its modal fence is suspended only for this owner pass.
 func (a *App) drawMusicMenu(w, h int32) {
 	if !a.activeScreen().musicMenuOpen {
 		return
 	}
 	c := a.ctx
+	modal := c.SuspendModal()
+	defer c.RestoreModal(modal)
 	themed := a.activeScreen().musicMenuThemed
 	panel := a.musicMenuRect(w, h, themed)
 	c.Fill(panel, uikit.ColBackground)
@@ -421,20 +417,21 @@ func (a *App) drawMusicMenu(w, h int32) {
 			continue
 		}
 		r := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: musicMenuItemH - 2}
+		press := c.Pressable(musicMenuInputID.With("row").At(i), r, uikit.PressOpts{})
 		enabled := a.musicMenuRowEnabled(row.kind)
 		ink := uikit.ColText
 		if !enabled {
 			ink = uikit.ColTextDim
 		}
-		if enabled && c.MouseIn(r) {
+		if enabled && press.Hover {
 			c.Fill(r, uikit.ColPanelHi)
-			if c.Clicked() {
-				a.musicMenuAct(row.kind)
-				c.TakeClick()
-				if !musicMenuRowIsToggle(row.kind) {
-					a.activeScreen().musicMenuOpen = false
-					return
-				}
+		}
+		if enabled && press.Clicked {
+			a.musicMenuAct(row.kind)
+			c.TakeClick()
+			if !musicMenuRowIsToggle(row.kind) {
+				a.activeScreen().musicMenuOpen = false
+				return
 			}
 		}
 		if a.musicMenuRowChecked(row.kind) {
@@ -443,10 +440,14 @@ func (a *App) drawMusicMenu(w, h int32) {
 		c.LabelClipped(r.X+musicMenuPadX-4+musicMenuGutterW, r.Y+3, r.W-musicMenuGutterW-2*musicMenuPadX+8, row.label, ink)
 		y += musicMenuItemH
 	}
-	// Click-away or a fresh right-click closes.
-	if (c.Clicked() || c.RightClicked()) && !c.MouseIn(panel) {
+	c.Pressable(musicMenuInputID.With("panel"), panel, uikit.PressOpts{})
+	// Click-away or a fresh right-click closes. The opening press belongs to the button that raised the menu.
+	if c.TakePressOutside(panel) {
 		a.activeScreen().musicMenuOpen = false
 		c.TakeClick()
+	}
+	if c.RightClicked() && !c.MouseIn(panel) {
+		a.activeScreen().musicMenuOpen = false
 		c.TakeRightClick()
 	}
 }

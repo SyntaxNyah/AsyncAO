@@ -158,10 +158,9 @@ func splitAreaHeaderRow(row sdl.Rect) areaHeaderLayout {
 }
 
 // drawAreaMenuButton draws the Areas view's ⋮ in the rect splitAreaHeaderRow reserved. It opens the same popup as the
-// Music header and roster toolbar, including openMusicMenuFromButton's click consumption: without it the menu's
-// click-away closes it on the frame it opened (musicheader.go).
+// Music header and roster toolbar.
 func (a *App) drawAreaMenuButton(btn sdl.Rect, themed bool) {
 	if a.musicIconButton(btn, iconKebab, "Area options — background, refresh the list, per-area chat log, CM controls") {
-		a.openMusicMenuFromButton(sdl.Point{X: btn.X, Y: btn.Y + btn.H}, themed, musicMenuFromAreas)
+		a.openMusicMenu(sdl.Point{X: btn.X, Y: btn.Y + btn.H}, themed, musicMenuFromAreas)
 	}
 }

@@ -93,7 +93,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	if measured {
 		disk = formatBytes(sizes.bytes) + " in " + plural(sizes.files, "file")
 	}
-	if a.drawCacheAction(y, "Clear") {
+	if a.drawCacheAction(uikit.ID("App.drawCacheSettings/drawCacheAction/Clear"), y, "Clear") {
 		if err := a.d.Disk.Clear(); err != nil {
 			settings.statusLine = "Couldn't clear the disk cache: " + err.Error()
 		} else {
@@ -103,7 +103,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	}
 	y = a.drawCacheRow(y, cacheRowDisk, "Disk", disk, a.drawDiskCacheSettings)
 
-	if a.drawCacheAction(y, "Retry") {
+	if a.drawCacheAction(uikit.ID("App.drawCacheSettings/drawCacheAction/Retry"), y, "Retry") {
 		n := a.d.Hosts.ForgetMissing("")
 		a.d.Client.ClearNotFound()
 		if a.d.Store != nil { // nil only in headless tests
@@ -114,7 +114,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	y = a.drawCacheRow(y, cacheRowMissing, "Missing assets",
 		plural(int(a.d.Results.Missing()), "asset")+" not found this session", a.drawMissingSettings)
 
-	if a.drawCacheAction(y, "Clear") {
+	if a.drawCacheAction(uikit.ID("App.drawCacheSettings/drawCacheAction/Clear"), y, "Clear") {
 		a.d.Hosts.ForgetLearned()
 		settings.statusLine = "Learned formats cleared."
 	}
@@ -126,9 +126,9 @@ func (a *App) drawCacheSettings(y int32) int32 {
 }
 
 // drawCacheAction draws a row's action button, if it has one, before the row itself; true when pressed.
-func (a *App) drawCacheAction(y int32, label string) bool {
+func (a *App) drawCacheAction(id uikit.WidgetID, y int32, label string) bool {
 	r := sdl.Rect{X: a.formX + a.formW - cacheActionW, Y: y, W: cacheActionW, H: mountCtlH}
-	return a.ctx.Button(r, label)
+	return a.ctx.Button(id.With(label), r, label)
 }
 
 // drawCacheRow draws a row's name and what it holds, its fold arrow when it has settings, and the settings when open,
@@ -140,7 +140,7 @@ func (a *App) drawCacheRow(y int32, row int, name, holds string, settingsFn func
 	right := pad + a.formW - cacheActionW - mountCtlGap
 	if settingsFn != nil {
 		fold := sdl.Rect{X: right - cacheFoldW, Y: y, W: cacheFoldW, H: mountCtlH}
-		if a.moveButton(fold, settings.cacheOpen[row], true) {
+		if a.moveButton(uikit.ID("App.drawCacheRow/moveButton"), fold, settings.cacheOpen[row], true) {
 			settings.cacheOpen[row] = !settings.cacheOpen[row]
 		}
 		c.Tooltip(fold, "Settings")
@@ -162,7 +162,7 @@ func (a *App) drawCacheRow(y int32, row int, name, holds string, settingsFn func
 
 // drawArtMemorySettings is the texture memory budget.
 func (a *App) drawArtMemorySettings(y int32) int32 {
-	y = a.numSliderRow(y, "texbudget", "Memory for art:", config.TexBudgetMinMiB, config.TexBudgetMaxMiB, cacheTexStepMiB, config.TexBudgetDefaultMiB, func() int { return a.d.Prefs.Load().TexBudgetMiB() }, func(v int) {
+	y = a.numSliderRow(y, uikit.ID("texbudget"), "Memory for art:", config.TexBudgetMinMiB, config.TexBudgetMaxMiB, cacheTexStepMiB, config.TexBudgetDefaultMiB, func() int { return a.d.Prefs.Load().TexBudgetMiB() }, func(v int) {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TexBudgetMiBVal = v })
 	}, &settings.texBudgetBuf, " MiB", "Above 128 MiB may stutter on machines with little memory.")
 	return a.settingsDesc(a.formX, y, "Applies after a restart.", uikit.ColTextDim)
@@ -171,7 +171,7 @@ func (a *App) drawArtMemorySettings(y int32) int32 {
 // drawDiskCacheSettings is the disk cache's size limit and folder.
 func (a *App) drawDiskCacheSettings(y int32) int32 {
 	cur := a.d.Prefs.Load().DiskCacheBudgetMiBVal
-	next := a.cacheSlider(y, "diskcachebudget", "Size limit:", cur, config.DiskCacheBudgetMaxMiB,
+	next := a.cacheSlider(y, uikit.ID("diskcachebudget"), "Size limit:", cur, config.DiskCacheBudgetMaxMiB,
 		"Past the limit the oldest files are deleted; far left keeps everything.")
 	if next != 0 { // a coarse grid, and nothing below the floor
 		next = max(next/diskCacheBudgetStepMiB*diskCacheBudgetStepMiB, config.DiskCacheBudgetMinMiB)
@@ -191,7 +191,7 @@ func (a *App) drawDiskCacheSettings(y int32) int32 {
 // drawMissingSettings is how long a missing asset is remembered before it is asked for again.
 func (a *App) drawMissingSettings(y int32) int32 {
 	cur := a.d.Prefs.Load().NotFoundTTLSecVal
-	next := a.cacheSlider(y, "notfoundttl", "Ask again after:", cur, config.NotFoundTTLMaxSec,
+	next := a.cacheSlider(y, uikit.ID("notfoundttl"), "Ask again after:", cur, config.NotFoundTTLMaxSec,
 		"Shorter finds newly uploaded art sooner; longer asks sparse servers less.")
 	if next != 0 && next < config.NotFoundTTLMinSec {
 		next = 0 // far left is the default
@@ -216,7 +216,7 @@ func (a *App) drawLearnedSettings(y int32) int32 {
 	r := row.next(fixLabel)
 	// A server repack or stale CDN needs the learned format and the cached file dropped together; either alone
 	// leaves the other stuck.
-	if c.Button(r, fixLabel) {
+	if c.Button(uikit.ID("App.drawLearnedSettings").With(fixLabel), r, fixLabel) {
 		a.d.Hosts.ForgetLearned()
 		settings.statusLine = "Cleared learned formats and the disk cache, so images load fresh."
 		if err := a.d.Disk.Clear(); err != nil {
@@ -247,7 +247,7 @@ func (br *cacheButtonRow) next(label string) sdl.Rect {
 }
 
 // cacheSlider draws a folded setting's label and slider and returns the value the slider is at.
-func (a *App) cacheSlider(y int32, id, label string, cur, maxVal int, tip string) int {
+func (a *App) cacheSlider(y int32, id uikit.WidgetID, label string, cur, maxVal int, tip string) int {
 	c := a.ctx
 	c.Label(a.formX, y+settBadgeDY, label, uikit.ColText)
 	track := sdl.Rect{X: a.formX + cacheSliderX, Y: y + settDetailGap, W: a.cacheSliderWidth(), H: cacheSliderH}

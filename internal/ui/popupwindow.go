@@ -376,14 +376,14 @@ func (a *App) paintPopup(i int) {
 		a.drawFloat(id, p.canvasW, p.canvasH, &pressed)
 	} else {
 		a.previewFrameRect = p.frame
-		a.handlePreviewInput()
+		a.handlePreviewInput(uikit.ID("App.paintPopup/handlePreviewInput"))
 		if a.previewBase != "" {
 			a.drawSpritePreview(0, 0, a.previewOutName)
 		}
 		p.frame = a.previewFrameRect
 	}
 	if c.Esc() && a.popupShown(i) {
-		if c.OpenDropdown() != "" {
+		if c.OpenDropdown() != uikit.NoWidget {
 			c.CloseDropdown()
 		} else {
 			a.closePopup(i)
@@ -528,12 +528,12 @@ func (a *App) popupButton(handle sdl.Rect) sdl.Rect {
 		return handle
 	}
 	b := sdl.Rect{X: handle.X + handle.W - popupButtonSize, Y: handle.Y + (handle.H-popupButtonSize)/2, W: popupButtonSize, H: popupButtonSize}
-	a.drawPopupButton(i, b)
+	a.drawPopupButton(uikit.ID("App.popupButton/drawPopupButton"), i, b)
 	handle.W -= popupButtonRoom
 	return handle
 }
 
-func (a *App) drawPopupButton(i int, b sdl.Rect) {
+func (a *App) drawPopupButton(id uikit.WidgetID, i int, b sdl.Rect) {
 	c := a.ctx
 	col := uikit.ColPanelHi
 	if c.Hovering(b) {
@@ -546,7 +546,7 @@ func (a *App) drawPopupButton(i int, b sdl.Rect) {
 	} else {
 		c.Tooltip(b, "Open it in a window of its own")
 	}
-	if c.ClickedIn(b) {
+	if c.Pressable(id.With("b"), b, uikit.PressOpts{}).Clicked {
 		c.TakeClick()
 		a.switchPopup(i)
 	}

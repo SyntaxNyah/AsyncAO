@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // A character with only _off button art shows it on the selected button too, from the first frame it is selected.
@@ -27,7 +28,7 @@ func TestSelectedEmoteButtonWithoutOnArtLoadsItsOffArt(t *testing.T) {
 	deadline := time.Now().Add(missGateSettle)
 	for time.Now().Before(deadline) {
 		a.iconAskBudget = charIconAskPerFrame
-		a.drawEmoteImageButton(btn, me, 0, true, "normal")
+		a.drawEmoteImageButton(uikit.ID("TestSelectedEmoteButtonWithoutOnArtLoadsItsOffArt/drawEmoteImageButton/normal"), btn, me, 0, true, "normal")
 		if deliveredBase(a, off) {
 			return
 		}

@@ -159,7 +159,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	c.Heading(r.X+pad, r.Y+6, "Group Chat", uikit.ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 70 - pad, Y: r.Y + 3, W: 70, H: btnH}
-	if c.Button(closeB, "Close") {
+	if c.Button(uikit.ID("App.drawMessagesPanel/Close"), closeB, "Close") {
 		a.activeScreen().showMessages = false
 		return
 	}
@@ -191,7 +191,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 			sel = i
 		}
 	}
-	if clicked := a.drawLogList("msgchats", listR, labels, sel, &a.activeScreen().msgListScroll); clicked >= 0 && clicked < len(entries) {
+	if clicked := a.drawLogList(uikit.ID("msgchats"), listR, labels, sel, &a.activeScreen().msgListScroll); clicked >= 0 && clicked < len(entries) {
 		if e := entries[clicked]; e.gid != 0 {
 			a.activeScreen().msgSelGroup, a.activeScreen().msgSel, a.activeScreen().msgGroupManage = e.gid, "", false
 			if g := a.activeScreen().msgGroups[e.gid]; g != nil {
@@ -201,7 +201,7 @@ func (a *App) drawMessagesPanel(w, h int32, pressed *bool) {
 			a.activeScreen().msgSel, a.activeScreen().msgSelGroup = e.name, 0
 		}
 	}
-	if c.Button(sdl.Rect{X: listR.X, Y: bottom - btnH, W: leftW, H: btnH}, "+ New Group") {
+	if c.Button(uikit.ID("App.drawMessagesPanel/+ New Group"), sdl.Rect{X: listR.X, Y: bottom - btnH, W: leftW, H: btnH}, "+ New Group") {
 		a.createGroup("New group")
 		a.activeScreen().msgGroupManage = true // jump straight to the members / invite picker
 	}
@@ -233,8 +233,8 @@ func (a *App) drawDMView(rx, top, rw, bottom int32) {
 	composeY := bottom - fieldH
 	sendW := c.TextWidth("Send") + 16
 	var send bool
-	a.activeScreen().msgInput, send = c.TextField("msgcompose", sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message…")
-	if c.Button(sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
+	a.activeScreen().msgInput, send = c.TextField(uikit.ID("msgcompose"), sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message…")
+	if c.Button(uikit.ID("App.drawDMView/Send"), sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
 		a.sendDirectMessage(a.activeScreen().msgSel, a.activeScreen().msgInput)
 		a.activeScreen().msgInput = ""
 	}
@@ -258,10 +258,10 @@ func (a *App) drawGroupView(rx, top, rw, bottom int32) {
 		head += "  ★"
 	}
 	c.LabelClipped(rx+14, top, rw-184, head, uikit.ColAccent)
-	if c.Button(sdl.Rect{X: rx + rw - 162, Y: top - 2, W: 86, H: btnH}, "Members") {
+	if c.Button(uikit.ID("App.drawGroupView/Members"), sdl.Rect{X: rx + rw - 162, Y: top - 2, W: 86, H: btnH}, "Members") {
 		a.activeScreen().msgGroupManage = !a.activeScreen().msgGroupManage
 	}
-	if c.Button(sdl.Rect{X: rx + rw - 70, Y: top - 2, W: 70, H: btnH}, "Leave") {
+	if c.Button(uikit.ID("App.drawGroupView/Leave"), sdl.Rect{X: rx + rw - 70, Y: top - 2, W: 70, H: btnH}, "Leave") {
 		a.leaveGroup(g)
 		return
 	}
@@ -273,8 +273,8 @@ func (a *App) drawGroupView(rx, top, rw, bottom int32) {
 	composeY := bottom - fieldH
 	sendW := c.TextWidth("Send") + 16
 	var send bool
-	a.activeScreen().msgInput, send = c.TextField("msgcompose", sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message the group…")
-	if c.Button(sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
+	a.activeScreen().msgInput, send = c.TextField(uikit.ID("msgcompose"), sdl.Rect{X: rx, Y: composeY, W: rw - sendW - 6, H: fieldH}, a.activeScreen().msgInput, "message the group…")
+	if c.Button(uikit.ID("App.drawGroupView/Send"), sdl.Rect{X: rx + rw - sendW, Y: composeY, W: sendW, H: fieldH}, "Send") || send {
 		a.sendGroupText(g, a.activeScreen().msgInput)
 		a.activeScreen().msgInput = ""
 	}
@@ -305,7 +305,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 		}
 		a.ctx.LabelName(box.X+8+rowH, y+2, box.W-98-rowH, label, nameColor(m.name, msgNameSat, msgNameVal)) // CJK-safe member
 		if owner && m.uid != a.myUID() {
-			if c.Button(sdl.Rect{X: box.X + box.W - 68, Y: y, W: 62, H: rowH - 2}, "Kick") {
+			if c.Button(uikit.ID("App.drawGroupManage/Kick"), sdl.Rect{X: box.X + box.W - 68, Y: y, W: 62, H: rowH - 2}, "Kick") {
 				a.kickMember(g, m.uid)
 			}
 		}
@@ -342,7 +342,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 			disp += "   ·   OOC: " + oc
 		}
 		a.ctx.LabelName(tx, y+2, box.X+box.W-80-tx, disp, uikit.ColText) // CJK-safe invite name
-		if c.Button(sdl.Rect{X: box.X + box.W - 80, Y: y, W: 74, H: rowH - 2}, "Invite") {
+		if c.Button(uikit.ID("App.drawGroupManage/Invite").At(i), sdl.Rect{X: box.X + box.W - 80, Y: y, W: 74, H: rowH - 2}, "Invite") {
 			a.inviteToGroup(g, uid, name)
 		}
 		y += rowH

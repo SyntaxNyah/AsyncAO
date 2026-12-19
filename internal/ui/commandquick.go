@@ -154,7 +154,7 @@ func (a *App) drawQuickCommands(w, h int32) {
 func (a *App) leaveQuickCommands() {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	switch {
-	case c.OpenDropdown() != "":
+	case c.OpenDropdown() != uikit.NoWidget:
 		c.CloseDropdown()
 	case quick.fill.naming:
 		quick.fill.naming = false
@@ -280,7 +280,7 @@ func (a *App) removeQuick(macro int) {
 
 func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quickPart) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
-	quick.scroll = a.toolScroll(commandFieldMark+"quick", r, quick.scroll, quick.height)
+	quick.scroll = a.toolScroll(commandWindowID.With("quick"), r, quick.scroll, quick.height)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	x, w := r.X+setGap, r.W-setGap-uikit.ScrollBarW-wardOutline
@@ -309,7 +309,7 @@ func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quick
 				at++
 				continue
 			}
-			b.H += a.drawQuickCommand(row, b, at == quick.marked)
+			b.H += a.drawQuickCommand(uikit.ID("App.drawQuickList/drawQuickCommand").At(i), row, b, at == quick.marked)
 			if at == quick.marked {
 				a.revealQuick(b, r)
 			}
@@ -341,24 +341,24 @@ func (a *App) revealQuick(row, view sdl.Rect) {
 func (a *App) drawQuickActions(r sdl.Rect) {
 	quick, right := &a.activeScreen().cmdQuick, r.X+r.W
 	if quick.editing {
-		if a.drawQuickAction(&right, r, "Done", "Keep the labels") {
+		if a.drawQuickAction(uikit.ID("App.drawQuickActions/drawQuickAction/Done"), &right, r, "Done", "Keep the labels") {
 			a.finishQuickEdit()
 		}
 		return
 	}
-	if a.drawQuickAction(&right, r, "Edit", "Change labels and remove buttons") {
+	if a.drawQuickAction(uikit.ID("App.drawQuickActions/drawQuickAction/Edit"), &right, r, "Edit", "Change labels and remove buttons") {
 		a.startQuickEdit()
 	}
-	if a.drawQuickAction(&right, r, "Export", "Copy your quick commands as text, without the ones that log in") {
+	if a.drawQuickAction(uikit.ID("App.drawQuickActions/drawQuickAction/Export"), &right, r, "Export", "Copy your quick commands as text, without the ones that log in") {
 		a.exportQuick()
 	}
-	if a.drawQuickAction(&right, r, "Import", "Add quick commands from copied text") {
+	if a.drawQuickAction(uikit.ID("App.drawQuickActions/drawQuickAction/Import"), &right, r, "Import", "Add quick commands from copied text") {
 		a.importQuick()
 	}
 }
 
 // drawQuickAction draws a word to click that ends at right, and moves right in front of it.
-func (a *App) drawQuickAction(right *int32, r sdl.Rect, label, hint string) bool {
+func (a *App) drawQuickAction(id uikit.WidgetID, right *int32, r sdl.Rect, label, hint string) bool {
 	c := a.ctx
 	w := c.TextWidth(label) + setGap
 	b, ink := sdl.Rect{X: *right - w, Y: r.Y, W: w, H: r.H}, wcDim
@@ -368,7 +368,7 @@ func (a *App) drawQuickAction(right *int32, r sdl.Rect, label, hint string) bool
 	}
 	c.Label(b.X+setGap/2, r.Y+setGap, label, ink)
 	c.Tooltip(b, hint)
-	return c.ClickedIn(b)
+	return c.Pressable(id.With("b"), b, uikit.PressOpts{}).Clicked
 }
 
 // drawQuickTiles draws the buttons in two columns and returns where they end.
@@ -383,10 +383,10 @@ func (a *App) drawQuickTiles(macros []config.MacroSpec, rows []quickRow, r, view
 	for i, row := range rows {
 		tile := next()
 		if quick.editing {
-			a.drawQuickTileEdit(&macros[row.macro], row.macro, tile)
+			a.drawQuickTileEdit(uikit.ID("App.drawQuickTiles/drawQuickTileEdit").At(i), &macros[row.macro], row.macro, tile)
 			continue
 		}
-		if a.drawQuickTile(&macros[row.macro], tile, i == quick.marked) {
+		if a.drawQuickTile(uikit.ID("App.drawQuickTiles/drawQuickTile").At(i), &macros[row.macro], tile, i == quick.marked) {
 			a.runQuick(macros, row.macro)
 		}
 		if i == quick.marked {
@@ -414,7 +414,7 @@ func quickLook(macro *config.MacroSpec) (icon uikit.Icon, col sdl.Color) {
 	return commandIcon(macro.Icon), wardrobeColorOf(name)
 }
 
-func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) bool {
+func (a *App) drawQuickTile(id uikit.WidgetID, macro *config.MacroSpec, r sdl.Rect, isMarked bool) bool {
 	c := a.ctx
 	icon, col := quickLook(macro)
 	tint, edge := quickTileTint, mixColor(wcCard, col, quickTileEdge)
@@ -436,26 +436,26 @@ func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) 
 		label += ": " + strings.Join(macro.Lines, "  ")
 	}
 	c.Tooltip(r, label)
-	return c.ClickedIn(r)
+	return c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked
 }
 
 // drawQuickTileEdit draws a button whose label can be typed, with a cross that removes it.
-func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
+func (a *App) drawQuickTileEdit(id uikit.WidgetID, macro *config.MacroSpec, i int, r sdl.Rect) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
 	if i >= len(quick.labels) {
 		return
 	}
 	icon, col := quickLook(macro)
-	id := commandFieldMark + "tile" + commandFieldID(i)
+	tileID := commandWindowID.With("tile").At(i)
 	edge := mixColor(wcCard, col, wardSelectedEdge)
-	if c.Focused() == id {
+	if c.Focused() == tileID {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
 	a.drawQuickIcon(icon, r, col)
 	cross := sdl.Rect{X: r.X + r.W - cmdStarW, Y: r.Y, W: cmdStarW, H: r.H}
 	x := r.X + quickPad + wardIconPx + setGap/2
-	label, enter := c.TextFieldBare(id, sdl.Rect{X: x, Y: r.Y + (r.H-fieldH)/2, W: cross.X - x, H: fieldH}, quick.labels[i], "")
+	label, enter := c.TextFieldBare(tileID, sdl.Rect{X: x, Y: r.Y + (r.H-fieldH)/2, W: cross.X - x, H: fieldH}, quick.labels[i], "")
 	quick.labels[i] = cutLabel(label)
 	ink := wcDangerSoft
 	if c.Hovering(cross) {
@@ -463,7 +463,7 @@ func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
 	}
 	c.Icon(uikit.IconCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
 	c.Tooltip(cross, "Remove")
-	if c.ClickedIn(cross) {
+	if c.Pressable(tileID.With("cross"), cross, uikit.PressOpts{}).Clicked {
 		a.removeQuick(i)
 	} else if enter {
 		a.finishQuickEdit()
@@ -478,7 +478,7 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, uikit.ColLineHi)
 	a.drawQuickIcon(uikit.IconPlus, r, wcDim)
 	c.Label(r.X+quickPad+wardIconPx+setGap, r.Y+(r.H-a.wardLineH())/2, "New", wcDim)
-	if !c.ClickedIn(r) {
+	if !c.Pressable(uikit.ID("App.drawQuickNew/r"), r, uikit.PressOpts{}).Clicked {
 		return
 	}
 	a.finishQuickEdit()
@@ -492,7 +492,7 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 }
 
 // drawQuickCommand draws a command, with its fields below when it is open, and returns how high those are.
-func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
+func (a *App) drawQuickCommand(id uikit.WidgetID, row quickRow, r sdl.Rect, isMarked bool) int32 {
 	c, quick, command := a.ctx, &a.activeScreen().cmdQuick, row.command
 	isOpen, whole := command.Name == quick.fill.name, r
 	if isOpen {
@@ -510,7 +510,7 @@ func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
 	x += nameW + setGap
 	c.LabelClipped(x, y, r.X+r.W-quickPad-x, command.Description, wcDim)
 	c.Tooltip(r, command.Description)
-	if c.ClickedIn(r) {
+	if c.Pressable(id.With("r"), r, uikit.PressOpts{}).Clicked {
 		if isOpen {
 			quick.fill = commandFill{}
 		} else {

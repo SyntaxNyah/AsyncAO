@@ -15,8 +15,8 @@ func TestNoteFocusLostClearsFocus(t *testing.T) {
 
 	a.NoteFocusLost()
 
-	if a.ctx.Focused() != "" {
-		t.Errorf("focusID = %q after focus loss, want cleared", a.ctx.Focused())
+	if a.ctx.Focused() != uikit.NoWidget {
+		t.Errorf("focusID = %d after focus loss, want cleared", a.ctx.Focused())
 	}
 
 	// A headless/partial App must not panic.

@@ -10,16 +10,16 @@ import "testing"
 func TestBeginDrawPublishesTheDrawnFieldOrder(t *testing.T) {
 	c := &Ctx{}
 	c.BeginDraw()
-	c.fieldSeq = append(c.fieldSeq, "showname", testFieldID) // two TextFields painted
-	c.BeginDraw()                                            // the next pass opens
+	c.fieldSeq = append(c.fieldSeq, ID("showname"), testFieldID) // two TextFields painted
+	c.BeginDraw()                                                // the next pass opens
 
 	if len(c.fieldSeq) != 0 {
 		t.Fatalf("the new pass started with %d fields already registered — Tab order would double up", len(c.fieldSeq))
 	}
-	if !c.FieldDrewLastFrame(testFieldID) || !c.FieldDrewLastFrame("showname") {
+	if !c.FieldDrewLastFrame(testFieldID) || !c.FieldDrewLastFrame(ID("showname")) {
 		t.Fatal("the fields painted last pass are not reported as on screen — every pre-screen reader is blind")
 	}
-	if c.FieldDrewLastFrame("areasearch") {
+	if c.FieldDrewLastFrame(ID("areasearch")) {
 		t.Error("a field that never drew is reported as on screen")
 	}
 	// A pass that draws no field publishes an empty list: "on screen" must mean the

@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // A live screen-effect overlay must hold the frame pacer up, and must let go when it
@@ -81,7 +82,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	// Baseline: an empty stage draws and censuses NOTHING (the zero-cost-closed half —
 	// a census that reports on a still screen is the idle-CPU-burn bug).
 	a.frameAnimChrome = false
-	a.renderViewportZoomed(vp)
+	a.renderViewportZoomed(uikit.ID("TestALiveEffectOverlayHoldsTheFrameRate/renderViewportZoomed"), vp)
 	if a.frameAnimChrome {
 		t.Fatal("a static stage must not report animating")
 	}
@@ -89,7 +90,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	// A live LOOPING effect on stage: the draw site reports it.
 	overlayPace(t, store, a, "theme://fx-loop", 80*time.Millisecond, true)
 	a.frameAnimChrome = false
-	a.renderViewportZoomed(vp)
+	a.renderViewportZoomed(uikit.ID("TestALiveEffectOverlayHoldsTheFrameRate/renderViewportZoomed"), vp)
 	if !a.frameAnimChrome {
 		t.Fatal("a live screen-effect overlay must report animating from its draw site — " +
 			"without it the effect plays at the idle rate (the ~10 fps report)")
@@ -108,7 +109,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 		a.d.Viewport.Update(&a.activeState().room.Scene, 20*time.Millisecond)
 	}
 	a.frameAnimChrome = false
-	a.renderViewportZoomed(vp)
+	a.renderViewportZoomed(uikit.ID("TestALiveEffectOverlayHoldsTheFrameRate/renderViewportZoomed"), vp)
 	if a.frameAnimChrome {
 		t.Error("a finished one-shot overlay must release the census — it is a still picture now")
 	}
@@ -117,7 +118,7 @@ func TestALiveEffectOverlayHoldsTheFrameRate(t *testing.T) {
 	a.activeState().room.Scene.Overlay = scene.SceneOverlay{Gen: a.activeState().room.Scene.Overlay.Gen}
 	a.d.Viewport.Update(&a.activeState().room.Scene, 0)
 	a.frameAnimChrome = false
-	a.renderViewportZoomed(vp)
+	a.renderViewportZoomed(uikit.ID("TestALiveEffectOverlayHoldsTheFrameRate/renderViewportZoomed"), vp)
 	if a.frameAnimChrome {
 		t.Error("with no overlay on stage nothing may report animating")
 	}

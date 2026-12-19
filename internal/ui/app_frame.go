@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 func (a *App) RefreshServers() {
@@ -187,7 +188,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		if !handled {
 			switch a.screen {
 			case ScreenSettings, ScreenAbout, ScreenChangelog, ScreenServerHelp, ScreenLogs, ScreenHelp:
-				if a.ctx.Focused() != "" {
+				if a.ctx.Focused() != uikit.NoWidget {
 					a.ctx.Blur() // first ESC: drop a focused field
 				} else {
 					a.screen = a.prevScreen // then leave the menu
@@ -202,7 +203,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			case ScreenCourtroom:
 				// Esc toggles the Extras box, whose Disconnect entry confirms; leaving must not be a reflex key.
 				// A focused field eats the first Esc, which is how you step out of the chat box (chatfocus.go).
-				if a.ctx.Focused() != "" {
+				if a.ctx.Focused() != uikit.NoWidget {
 					a.ctx.Blur()
 				} else {
 					a.toggleExtrasBox()
@@ -210,7 +211,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				handled = true
 			case ScreenCharSelect:
 				// From the courtroom this backs out like Back; a fresh char select can only leave, with a confirm.
-				if a.ctx.Focused() != "" {
+				if a.ctx.Focused() != uikit.NoWidget {
 					a.ctx.Blur()
 				} else if a.activeState().room != nil {
 					a.screen = ScreenCourtroom
@@ -354,7 +355,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// and keep claiming wheel and press. Must precede handlePreviewInput.
 	a.noteScreenTransition()
 	// Before any screen draws, so it wins the wheel and press over what is under the box.
-	a.handlePreviewInput()
+	a.handlePreviewInput(uikit.ID("App.Frame/handlePreviewInput"))
 
 	// A blocking modal owns the pointer, so the screen behind draws click-proof. The notice box can show with no
 	// session, where a click on the lobby's Reconnect would reach the server that just banned you.
@@ -420,10 +421,10 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			if editingLayout {
 				// Unblocking does not clear modalOn, so Hovering() would be false; restored for later draws.
 				modal := a.ctx.SuspendModal()
-				a.drawToolboxPieces(winW, winH)
+				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 				a.ctx.RestoreModal(modal)
 			} else {
-				a.drawToolboxPieces(winW, winH)
+				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 			}
 			a.drawCommandHints(winW, winH)     // help for the slash command being typed, above panels
 			a.drawPalette(winW, winH)          // #39: command palette (Ctrl+Space), above panels, below pickers
@@ -510,7 +511,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// Also draws over the courtroom. Same pointer block as the modals above, painted last to top the evidence panel.
 	if demoBrowser.open {
 		a.ctx.UnblockPointer()
-		a.drawDemoBrowser(winW, winH)
+		a.drawDemoBrowser(uikit.ID("App.Frame/drawDemoBrowser"), winW, winH)
 	}
 	a.ctx.UnblockPointer() // whatever hid the mouse may have closed itself this frame
 	a.ctx.FinishFrame()

@@ -86,7 +86,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 		}
 	}
 	if a.chatSelActive && sc.MessageText != "" {
-		if (c.CopyRequested() && c.Focused() == "") || (c.RightClicked() && inText) {
+		if (c.CopyRequested() && c.Focused() == uikit.NoWidget) || (c.RightClicked() && inText) {
 			_ = sdl.SetClipboardText(a.chatSelText(sc))
 			a.warnLine = "Copied selection to clipboard"
 			a.warnAt = time.Now()
@@ -291,7 +291,7 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 		labelCol := uikit.ColTextDim
 		if mute != nil { // #10: the channel label is a click-to-mute toggle (red = muted)
 			lbl := sdl.Rect{X: x, Y: r.Y, W: colW - 6, H: 16}
-			if c.ClickedIn(lbl) {
+			if c.Pressable(uikit.ID("App.drawVolumeStrip/lbl"), lbl, uikit.PressOpts{}).Clicked {
 				*mute = !*mute
 				a.applyAudioVolumes()           // the muted channel goes silent; the slider level is kept
 				a.persistChannelMute(id, *mute) // survives a restart, and Connect/Disconnect (resetSessionState reseeds it)
@@ -305,7 +305,7 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 		c.Label(x, r.Y+2, label, labelCol)
 		c.LabelClipped(x+c.TextWidth(label)+6, r.Y+2, colW-c.TextWidth(label)-12, valText, uikit.ColAccent)
 		track := sdl.Rect{X: x, Y: r.Y + 22, W: colW - 8, H: 14}
-		v := value.Clamp(c.Slider("volstrip:"+id, track, val, hi), lo, hi)
+		v := value.Clamp(c.Slider(uikit.ID("volstrip:").With(id), track, val, hi), lo, hi)
 		if tip != "" {
 			c.Tooltip(track, tip)
 		}
@@ -330,7 +330,7 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 	}
 }
 
-func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
+func (a *App) drawLogPanel(id uikit.WidgetID, r sdl.Rect, vp sdl.Rect) {
 	c := a.ctx
 	scr := a.activeScreen()
 	c.Fill(r, a.partPanelOr(partLog, uikit.ColPanel)) // per-part tint: the log column can carry its own colour
@@ -352,12 +352,12 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 		if i == numLogTabs-1 {
 			bw = (r.W - volBtnW) - (numLogTabs-1)*tab // last tab takes the remainder before the Vol toggle
 		}
-		if c.Button(sdl.Rect{X: r.X + i*tab, Y: r.Y, W: bw, H: btnH}, docked[i].label) {
+		if c.Button(id.With(docked[i].label).At(int(i)), sdl.Rect{X: r.X + i*tab, Y: r.Y, W: bw, H: btnH}, docked[i].label) {
 			scr.logTab = docked[i].id
 		}
 	}
 	volBtn := sdl.Rect{X: r.X + r.W - volBtnW, Y: r.Y, W: volBtnW, H: btnH}
-	if c.Button(volBtn, "Vol") {
+	if c.Button(id.With("Vol"), volBtn, "Vol") {
 		scr.volStripOn = !scr.volStripOn
 		{
 			pv1 := scr.volStripOn
@@ -392,20 +392,20 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	a.zoomWheel(r, scale, config.MinLogScalePercent, config.MaxLogScalePercent)
 	switch scr.logTab {
 	case logTabMusic:
-		a.drawMusicList(inner, false, false, false)
+		a.drawMusicList(id.With("drawMusicList"), inner, false, false, false)
 		return
 	case logTabAreas:
-		a.drawAreaList(inner, false)
+		a.drawAreaList(id.With("drawAreaList"), inner, false)
 		return
 	case logTabPlayers:
-		a.drawPlayerList(inner)
+		a.drawPlayerList(id.With("drawPlayerList"), inner)
 		return
 	case logTabOOC:
 		// The OOC tab is a complete OOC chat; the bottom OOC bar is a second input sharing the same OOC draft.
 		a.drawOOCPanel(inner, true)
 		return
 	case logTabNotes:
-		a.drawNotesTab(inner)
+		a.drawNotesTab(id.With("drawNotesTab"), inner)
 		return
 	}
 	// IC log tab: search box and Copy/TXT/HTML row, then the colored scrollback. The row height follows the chrome
@@ -415,7 +415,7 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	// Filter toggles the showname/pos filter sub-panel, reserved at the row's left edge.
 	const filterBtnW = int32(48)
 	filterBtn := sdl.Rect{X: inner.X, Y: rowY, W: filterBtnW, H: rowH}
-	if c.Button(filterBtn, "Filter") {
+	if c.Button(id.With("Filter"), filterBtn, "Filter") {
 		scr.logFilterOpen = !scr.logFilterOpen
 	}
 	if scr.logFilterOpen {
@@ -429,16 +429,16 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	if !showExports {
 		searchW = inner.W - (filterBtnW + 4)
 	}
-	scr.logSearch, _ = c.TextField("logsearch", sdl.Rect{X: searchX, Y: rowY, W: searchW, H: rowH}, scr.logSearch, "Search log...")
+	scr.logSearch, _ = c.TextField(uikit.ID("logsearch"), sdl.Rect{X: searchX, Y: rowY, W: searchW, H: rowH}, scr.logSearch, "Search log...")
 	if showExports {
 		bx := searchX + searchW + 4
-		if c.Button(sdl.Rect{X: bx, Y: rowY, W: logExportBtnW, H: rowH}, "Copy") {
+		if c.Button(id.With("Copy"), sdl.Rect{X: bx, Y: rowY, W: logExportBtnW, H: rowH}, "Copy") {
 			a.copyICLog()
 		}
-		if c.Button(sdl.Rect{X: bx + logExportBtnPitch, Y: rowY, W: logExportBtnW, H: rowH}, "TXT") {
+		if c.Button(id.With("TXT"), sdl.Rect{X: bx + logExportBtnPitch, Y: rowY, W: logExportBtnW, H: rowH}, "TXT") {
 			a.exportICLog(false)
 		}
-		if c.Button(sdl.Rect{X: bx + 2*logExportBtnPitch, Y: rowY, W: logExportBtnW, H: rowH}, "HTML") {
+		if c.Button(id.With("HTML"), sdl.Rect{X: bx + 2*logExportBtnPitch, Y: rowY, W: logExportBtnW, H: rowH}, "HTML") {
 			a.exportICLog(true)
 		}
 	}
@@ -447,10 +447,10 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	if scr.logFilterOpen {
 		frH := rowH
 		half := (inner.W - 4) / 2
-		scr.logFilterShowname, _ = c.TextField("logfilter_showname", sdl.Rect{X: inner.X, Y: listY, W: half, H: frH}, scr.logFilterShowname, "Showname…")
-		scr.logFilterPos, _ = c.TextField("logfilter_pos", sdl.Rect{X: inner.X + half + 4, Y: listY, W: inner.W - half - 4, H: frH}, scr.logFilterPos, "Pos (e.g. wit)…")
+		scr.logFilterShowname, _ = c.TextField(uikit.ID("logfilter_showname"), sdl.Rect{X: inner.X, Y: listY, W: half, H: frH}, scr.logFilterShowname, "Showname…")
+		scr.logFilterPos, _ = c.TextField(uikit.ID("logfilter_pos"), sdl.Rect{X: inner.X + half + 4, Y: listY, W: inner.W - half - 4, H: frH}, scr.logFilterPos, "Pos (e.g. wit)…")
 		// Colour filter: narrows to entries using the picked colour (message-level or inline span); "Any color" is off.
-		scr.logFilterColor, _ = c.Dropdown("logfilter_color", sdl.Rect{X: inner.X, Y: listY + frH + logSearchRowGap, W: inner.W, H: frH}, logColorFilterChoices, scr.logFilterColor)
+		scr.logFilterColor, _ = c.Dropdown(uikit.ID("logfilter_color"), sdl.Rect{X: inner.X, Y: listY + frH + logSearchRowGap, W: inner.W, H: frH}, logColorFilterChoices, scr.logFilterColor)
 		listY += 2*frH + 2*logSearchRowGap
 	}
 	// false: the classic docked Log tab sits outside any theme design canvas.
@@ -574,12 +574,12 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		oocPrimary, oocEmoji := a.ctx.ICFieldFonts(a.draftRef().OOC) // #M5: emoji/unicode in the OOC bar too
 		var sendOOC bool
 		field := sdl.Rect{X: oocBar.X, Y: oocRowY, W: oocBar.W, H: fH}
-		a.draftRef().OOC, sendOOC = c.TextFieldEmoji("ooc", field, a.draftRef().OOC, "OOC chat…  (set your OOC name in the OOC tab)", oocPrimary, oocEmoji)
+		a.draftRef().OOC, sendOOC = c.TextFieldEmoji(oocFieldID, field, a.draftRef().OOC, "OOC chat…  (set your OOC name in the OOC tab)", oocPrimary, oocEmoji)
 		if sendOOC {
 			a.submitOOC() // shared OOC send: uses your OOC name (or the server default) + clears
 		}
 		a.recallOOC() // Up/Down recall recently-sent OOC lines when the bar is focused
-		a.noteOOCField("ooc", field)
+		a.noteOOCField(oocFieldID, field)
 		if c.Ctrl() && c.Wheel() != 0 && c.Hovering(field) {
 			a.oocPct = value.Clamp(a.oocPct+int(c.Wheel())*config.ScaleStepPercent,
 				config.MinLogScalePercent, config.MaxLogScalePercent)
@@ -616,7 +616,7 @@ func (a *App) drawICShoutRow(clusterX, y, w, h int32) {
 			}
 			// slotRect once and reuse it: the armed overlay must land on the rect the button actually drew at.
 			shoutRect := a.slotRect(s.key, sdl.Rect{X: x, Y: y, W: shoutW, H: btnH}, w, h)
-			if c.Button(shoutRect, s.label) {
+			if c.Button(uikit.ID("App.drawICShoutRow").With(s.label), shoutRect, s.label) {
 				a.toggleShout(s.mod)
 			}
 			a.drawArmedOverlay(shoutRect, a.draftRef().ICShout == s.mod)
@@ -628,13 +628,13 @@ func (a *App) drawICShoutRow(clusterX, y, w, h int32) {
 			label := a.customShoutLabel()
 			bw := c.TextWidth(label) + 16
 			customRect := sdl.Rect{X: x, Y: y, W: bw, H: btnH}
-			if c.Button(customRect, label) {
+			if c.Button(uikit.ID("App.drawICShoutRow").With(label), customRect, label) {
 				a.toggleShout(protocol.ShoutCustom)
 			}
 			a.drawArmedOverlay(customRect, a.draftRef().ICShout == protocol.ShoutCustom)
 			x += bw + 4
 			if len(a.activeScreen().customShouts) > 0 {
-				if c.Button(sdl.Rect{X: x, Y: y, W: 26, H: btnH}, "▾") {
+				if c.Button(uikit.ID("App.drawICShoutRow/▾"), sdl.Rect{X: x, Y: y, W: 26, H: btnH}, "▾") {
 					// −1 (base) → 0 → … → len−1 → −1
 					a.activeScreen().customIdx++
 					if a.activeScreen().customIdx >= len(a.activeScreen().customShouts) {
@@ -646,19 +646,19 @@ func (a *App) drawICShoutRow(clusterX, y, w, h int32) {
 		}
 	}
 	if !a.panelHidden("ctrl.pair") { // hideable: hiding compacts, like ctrlSlot
-		if a.movableButton("ctrl.pair", sdl.Rect{X: x, Y: y, W: 70, H: btnH}, "Pair...", w, h) {
+		if a.movableButton(uikit.ID("App.drawICShoutRow/movableButton/ctrl.pair"), "ctrl.pair", sdl.Rect{X: x, Y: y, W: 70, H: btnH}, "Pair...", w, h) {
 			a.activeScreen().showPair = !a.activeScreen().showPair
 		}
 		x += 80
 	}
 	if !a.panelHidden(panelKnobs) && !a.d.Prefs.Load().DragLayout { // drag-resize mode hides the +/− knobs
 		if a.d.Prefs.Load().ViewportExactW == 0 { // exact-px sizing shadows vpPct, so the View knob would no-op — hide it (set the size in Settings instead)
-			x = a.scaleControl(x, y, "View", &a.vpPct, config.ViewportStepPercent, config.MinViewportPercent, config.MaxViewportPercent)
+			x = a.scaleControl(uikit.ID("App.drawICShoutRow/scaleControl/View"), x, y, "View", &a.vpPct, config.ViewportStepPercent, config.MinViewportPercent, config.MaxViewportPercent)
 		}
-		x = a.scaleControl(x, y, "Text", &a.chatPct, config.ScaleStepPercent, config.MinChatScalePercent, config.MaxChatScalePercent)
-		x = a.scaleControl(x, y, "MsgBox", &a.boxPct, config.ScaleStepPercent, config.MinChatBoxPercent, config.MaxChatBoxPercent)
-		x = a.scaleControl(x, y, "Log", &a.logPct, config.ScaleStepPercent, config.MinLogScalePercent, config.MaxLogScalePercent)
-		_ = a.scaleControl(x, y, "Input", &a.inputPct, config.ScaleStepPercent, config.MinInputPercent, config.MaxInputPercent)
+		x = a.scaleControl(uikit.ID("App.drawICShoutRow/scaleControl/Text"), x, y, "Text", &a.chatPct, config.ScaleStepPercent, config.MinChatScalePercent, config.MaxChatScalePercent)
+		x = a.scaleControl(uikit.ID("App.drawICShoutRow/scaleControl/MsgBox"), x, y, "MsgBox", &a.boxPct, config.ScaleStepPercent, config.MinChatBoxPercent, config.MaxChatBoxPercent)
+		x = a.scaleControl(uikit.ID("App.drawICShoutRow/scaleControl/Log"), x, y, "Log", &a.logPct, config.ScaleStepPercent, config.MinLogScalePercent, config.MaxLogScalePercent)
+		_ = a.scaleControl(uikit.ID("App.drawICShoutRow/scaleControl/Input"), x, y, "Input", &a.inputPct, config.ScaleStepPercent, config.MinInputPercent, config.MaxInputPercent)
 	}
 }
 
@@ -667,23 +667,23 @@ func (a *App) drawICShoutRow(clusterX, y, w, h int32) {
 func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (int32, bool) {
 	c := a.ctx
 	x := clusterX
-	a.courtWardrobeButton(sdl.Rect{X: x, Y: y2, W: 90, H: btnH})
+	a.courtWardrobeButton(uikit.ID("App.drawICUtilityRowLegacy/courtWardrobeButton"), sdl.Rect{X: x, Y: y2, W: 90, H: btnH})
 	x += 96
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 100, H: btnH}, "Background") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Background"), sdl.Rect{X: x, Y: y2, W: 100, H: btnH}, "Background") {
 		a.openBgPicker()
 	}
 	x += 106
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 90, H: btnH}, "Settings") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Settings"), sdl.Rect{X: x, Y: y2, W: 90, H: btnH}, "Settings") {
 		a.prevScreen = ScreenCourtroom
 		a.screen = ScreenSettings
 	}
 	x += 96
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "About") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/About"), sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "About") {
 		a.prevScreen = ScreenCourtroom
 		a.screen = ScreenAbout
 	}
 	x += 86
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 110, H: btnH}, "Disconnect") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Disconnect"), sdl.Rect{X: x, Y: y2, W: 110, H: btnH}, "Disconnect") {
 		a.requestDisconnect() // confirm first unless instant-disconnect is set
 		return y2, true
 	}
@@ -692,15 +692,15 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 	if a.draftRef().EvidencePresent {
 		evLabel = "Evidence ●" // armed: next IC message presents it
 	}
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 100, H: btnH}, evLabel) {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy").With(evLabel), sdl.Rect{X: x, Y: y2, W: 100, H: btnH}, evLabel) {
 		a.toggleEvidence()
 	}
 	x += 106
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "Mods...") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Mods..."), sdl.Rect{X: x, Y: y2, W: 80, H: btnH}, "Mods...") {
 		a.activeScreen().showModcall = true
 	}
 	x += 86
-	if c.Button(sdl.Rect{X: x, Y: y2, W: 70, H: btnH}, "Login...") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Login..."), sdl.Rect{X: x, Y: y2, W: 70, H: btnH}, "Login...") {
 		a.openLoginDialog()
 	}
 	x += 76
@@ -713,13 +713,13 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 		x = clusterX
 	}
 	keysR := sdl.Rect{X: x, Y: y2, W: keysW, H: btnH}
-	if c.Button(keysR, "Hotkeys") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Hotkeys"), keysR, "Hotkeys") {
 		a.openHotkeyCheatSheet()
 	}
 	c.Tooltip(keysR, "Show all your hotkeys & custom binds (also F1)")
 	x += keysW + btnGap
 	styleR := sdl.Rect{X: x, Y: y2, W: styleW, H: btnH}
-	if c.Button(styleR, "Restyle") {
+	if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Restyle"), styleR, "Restyle") {
 		a.openSpriteStyle()
 	}
 	c.Tooltip(styleR, "Recolour / glow your character on the fly — other AsyncAO players see it")
@@ -740,7 +740,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 	}
 	if modW > 0 {
 		mR := sdl.Rect{X: x, Y: y2, W: modW, H: btnH}
-		if c.Button(mR, "Mod") {
+		if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Mod"), mR, "Mod") {
 			a.toggleModDash()
 		}
 		c.Border(mR, uikit.ColDanger)
@@ -749,7 +749,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 	}
 	if cmW > 0 {
 		cR := sdl.Rect{X: x, Y: y2, W: cmW, H: btnH}
-		if c.Button(cR, "CM") {
+		if c.Button(uikit.ID("App.drawICUtilityRowLegacy/CM"), cR, "CM") {
 			a.toggleCMPanel()
 		}
 		c.Border(cR, chipCMColor)
@@ -764,7 +764,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 			x = clusterX
 		}
 		gcR := sdl.Rect{X: x, Y: y2, W: gcW, H: btnH}
-		if c.Button(gcR, "Group Chat") {
+		if c.Button(uikit.ID("App.drawICUtilityRowLegacy/Group Chat"), gcR, "Group Chat") {
 			a.toggleMessages()
 		}
 		c.Border(gcR, uikit.ColAccent)
@@ -787,22 +787,22 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	}
 	// Character: each button is hideable and hidden ones compact away.
 	if r, ok := a.ctrlSlot(&x, y2, 90, 96, w, h, "ctrl.wardrobe"); ok {
-		a.courtWardrobeButton(r)
+		a.courtWardrobeButton(uikit.ID("App.drawICUtilityRowGrouped/courtWardrobeButton"), r)
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 84, 84+gGap, w, h, "ctrl.restyle"); ok {
-		if c.Button(r, "Restyle") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Restyle"), r, "Restyle") {
 			a.openSpriteStyle()
 		}
 		c.Tooltip(r, "Recolour / glow your character on the fly — other AsyncAO players see it")
 	}
 	// — Scene —
 	if r, ok := a.ctrlSlot(&x, y2, 100, 106, w, h, "ctrl.background"); ok {
-		if c.Button(r, "Background") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Background"), r, "Background") {
 			a.openBgPicker()
 		}
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 100, 106, w, h, "ctrl.evidence"); ok {
-		if c.Button(r, evLabel) {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped").With(evLabel), r, evLabel) {
 			a.toggleEvidence()
 		}
 	}
@@ -810,13 +810,13 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	x += gGap
 	// — Moderation —
 	if r, ok := a.ctrlSlot(&x, y2, 80, 86, w, h, "ctrl.mods"); ok {
-		if c.Button(r, "Mods...") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Mods..."), r, "Mods...") {
 			a.activeScreen().showModcall = true
 		}
 	}
 	if a.amIMod() {
 		mR := a.slotRect("ctrl.mod", sdl.Rect{X: x, Y: y2, W: 54, H: btnH}, w, h)
-		if c.Button(mR, "Mod") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Mod"), mR, "Mod") {
 			a.toggleModDash()
 		}
 		c.Border(mR, uikit.ColDanger)
@@ -825,7 +825,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 	}
 	if a.activeState().amICMNow {
 		cR := a.slotRect("ctrl.cm", sdl.Rect{X: x, Y: y2, W: 46, H: btnH}, w, h)
-		if c.Button(cR, "CM") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/CM"), cR, "CM") {
 			a.toggleCMPanel()
 		}
 		c.Border(cR, chipCMColor)
@@ -839,19 +839,19 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 		x = clusterX
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 90, 96, w, h, "ctrl.settings"); ok {
-		if c.Button(r, "Settings") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Settings"), r, "Settings") {
 			a.prevScreen = ScreenCourtroom
 			a.screen = ScreenSettings
 		}
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 90, 96, w, h, "ctrl.hotkeys"); ok {
-		if c.Button(r, "Hotkeys") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Hotkeys"), r, "Hotkeys") {
 			a.openHotkeyCheatSheet()
 		}
 		c.Tooltip(r, "Show all your hotkeys & custom binds (also F1)")
 	}
 	if r, ok := a.ctrlSlot(&x, y2, 80, 86, w, h, "ctrl.about"); ok {
-		if c.Button(r, "About") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/About"), r, "About") {
 			a.prevScreen = ScreenCourtroom
 			a.screen = ScreenAbout
 		}
@@ -864,7 +864,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 		loginLabel, loginW = acct, c.TextWidth(acct)+18
 	}
 	if loginR, ok := a.ctrlSlot(&x, y2, loginW, loginW+6, w, h, "ctrl.login"); ok {
-		if c.Button(loginR, loginLabel) {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped").With(loginLabel), loginR, loginLabel) {
 			if acct != "" {
 				a.activeState().sess.SendOOC(a.oocNameOrDefault(), "/account") // view your profile
 			} else {
@@ -888,7 +888,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 			x = clusterX
 		}
 		gcR := a.slotRect("ctrl.groupchat", sdl.Rect{X: x, Y: y2, W: gcW, H: btnH}, w, h)
-		if c.Button(gcR, "Group Chat") {
+		if c.Button(uikit.ID("App.drawICUtilityRowGrouped/Group Chat"), gcR, "Group Chat") {
 			a.toggleMessages()
 		}
 		c.Border(gcR, uikit.ColAccent)
@@ -902,7 +902,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 		x = clusterX
 	}
 	if !a.panelHidden("ctrl.disconnect") { // hideable: Esc still leaves the server
-		if a.movableButton("ctrl.disconnect", sdl.Rect{X: x, Y: y2, W: 110, H: btnH}, "Disconnect", w, h) {
+		if a.movableButton(uikit.ID("App.drawICUtilityRowGrouped/movableButton/ctrl.disconnect"), "ctrl.disconnect", sdl.Rect{X: x, Y: y2, W: 110, H: btnH}, "Disconnect", w, h) {
 			a.requestDisconnect()
 			return y2, true
 		}
@@ -921,7 +921,7 @@ func (a *App) drawICColorStrip(colorBox sdl.Rect) {
 	c.Fill(swatch, sw)
 	c.Border(swatch, uikit.ColPanelHi)
 	a.activeScreen().icSwatchRect = swatch // the free-hex wheel anchors here
-	if a.draftRef().ICCustomOn && c.ClickedIn(swatch) {
+	if a.draftRef().ICCustomOn && c.Pressable(uikit.ID("App.drawICColorStrip/swatch"), swatch, uikit.PressOpts{}).Clicked {
 		a.activeScreen().showICColorWheel = !a.activeScreen().showICColorWheel // re-open to adjust (re-picking "Custom…" in the dropdown doesn't fire changed)
 	}
 	colorDDW := colorBox.W - 32
@@ -999,8 +999,8 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	if a.draftRef().Showname == "" {
 		snPrimary, snEmoji = a.ctx.ICFieldFonts(namePlaceholder) // route a CJK placeholder too
 	}
-	a.draftRef().Showname, _ = c.TextFieldEmoji("icshownameov", sdl.Rect{X: nameBox.X, Y: nameBox.Y, W: snW, H: nameBox.H}, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
-	if name := a.pickNameDropdown("snpick", sdl.Rect{X: nameBox.X + snW + 2, Y: nameBox.Y, W: snDD, H: nameBox.H}); name != "" {
+	a.draftRef().Showname, _ = c.TextFieldEmoji(shownameFieldID, sdl.Rect{X: nameBox.X, Y: nameBox.Y, W: snW, H: nameBox.H}, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
+	if name := a.pickNameDropdown(uikit.ID("snpick"), sdl.Rect{X: nameBox.X + snW + 2, Y: nameBox.Y, W: snDD, H: nameBox.H}); name != "" {
 		a.draftRef().Showname = name
 	}
 	// Immediate (AO non-interrupting preanim): the preanim plays without holding back the text; session toggle sent via
@@ -1010,7 +1010,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	// freeing it doesn't cascade.
 	immedDef := sdl.Rect{X: immedX, Y: rowY, W: immedW, H: fH}
 	immedBox := a.slotRect(slotICImmediate, immedDef, w, h)
-	a.draftRef().ICImmediate = c.Checkbox(immedBox.X, immedBox.Y+(immedBox.H-16)/2, "Immediate", a.draftRef().ICImmediate)
+	a.draftRef().ICImmediate = c.Checkbox(uikit.ID("App.drawICInputRow/Immediate"), immedBox.X, immedBox.Y+(immedBox.H-16)/2, "Immediate", a.draftRef().ICImmediate)
 	c.Tooltip(immedBox, "Immediate: the preanim plays without holding back the text (non-interrupting preanim)")
 	icX := immedX + immedW + 6 // downstream flows from the DEFAULT position, not the override
 	// Additive (2.8): the next message appends to your last one. Shown only when the server advertises it and the
@@ -1021,7 +1021,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 		addBox := a.slotRect(slotICAdditive, addDef, w, h)
 		// bounceOnToggle: ui_additive -> on_additive_clicked -> focus_ic_input (courtroom.cpp:504, :6572). The
 		// leading-space half is at the send site (AdditiveWantsLeadingSpace).
-		a.draftRef().ICAdditive = a.bounceOnToggle(c.Checkbox(addBox.X, addBox.Y+(addBox.H-16)/2, "Additive", a.draftRef().ICAdditive), a.draftRef().ICAdditive)
+		a.draftRef().ICAdditive = a.bounceOnToggle(c.Checkbox(uikit.ID("App.drawICInputRow/Additive"), addBox.X, addBox.Y+(addBox.H-16)/2, "Additive", a.draftRef().ICAdditive), a.draftRef().ICAdditive)
 		c.Tooltip(addBox, "Additive: this message adds to your last one instead of replacing it (2.8 narration-style RP).")
 		icX += icAddW + 6 // downstream flows from the DEFAULT position, not the override
 	} else {
@@ -1050,7 +1050,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	if icOptionalDraws(preGuardOK, preOv, a.classicEdit, a.panelHidden(slotICPre)) {
 		preBox := a.slotRect(slotICPre, sdl.Rect{X: icX, Y: rowY, W: preW, H: fH}, w, h)
 		// bounceOnToggle: ui_pre is wired straight to focus_ic_input (courtroom.cpp:502).
-		a.draftRef().ICPreanim = a.bounceOnToggle(c.Checkbox(preBox.X, preBox.Y+(preBox.H-16)/2, "Pre", a.draftRef().ICPreanim), a.draftRef().ICPreanim)
+		a.draftRef().ICPreanim = a.bounceOnToggle(c.Checkbox(uikit.ID("App.drawICInputRow/Pre"), preBox.X, preBox.Y+(preBox.H-16)/2, "Pre", a.draftRef().ICPreanim), a.draftRef().ICPreanim)
 		c.Tooltip(preBox, "Pre: play this emote's pre-animation before the line. Follows each emote you pick; uncheck to skip an emote's intro.")
 		icX += preW + 6 // downstream flows from the DEFAULT position, not the override
 	}
@@ -1060,7 +1060,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	_, fxOv := a.classicOv[slotICFx]
 	fxGuardOK := icBarButtonFits(icBar.W, icX-icBar.X, fxBtnW+4, tailReserve)
 	if icOptionalDraws(fxGuardOK, fxOv, a.classicEdit, false) {
-		a.fxButton(a.slotRect(slotICFx, sdl.Rect{X: icX, Y: rowY, W: fxBtnW, H: fH}, w, h))
+		a.fxButton(uikit.ID("App.drawICInputRow/fxButton"), a.slotRect(slotICFx, sdl.Rect{X: icX, Y: rowY, W: fxBtnW, H: fH}, w, h))
 		icX += fxBtnW + 4
 	}
 	// Flip toggle (AO2 ui_flip): mirror your emotes. Shown whenever the server advertises FLIPPING
@@ -1075,7 +1075,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 		flipBox := a.slotRect(slotICFlip, sdl.Rect{X: icX, Y: rowY, W: icFlipW, H: fH}, w, h)
 		// bounceOnToggle: ui_flip -> focus_ic_input (courtroom.cpp:503). Only the IC-bar view bounces; the Pair panel
 		// mirror writes an equal value, so the two views can't bounce each other.
-		a.draftRef().Flip = a.bounceOnToggle(c.Checkbox(flipBox.X, flipBox.Y+(flipBox.H-16)/2, "Flip", a.draftRef().Flip), a.draftRef().Flip)
+		a.draftRef().Flip = a.bounceOnToggle(c.Checkbox(uikit.ID("App.drawICInputRow/Flip"), flipBox.X, flipBox.Y+(flipBox.H-16)/2, "Flip", a.draftRef().Flip), a.draftRef().Flip)
 		c.Tooltip(flipBox, "Flip: mirror your character's emotes. Same setting as the Pair panel's flip toggle.")
 		icX += icFlipW + 6 // downstream flows from the DEFAULT position, not the override
 	}
@@ -1094,11 +1094,11 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	switch {
 	case icOptionalDraws(sfxGuardOK, sfxOv, a.classicEdit, false):
 		sfxRect := a.slotRect(slotICSFX, sdl.Rect{X: icX, Y: rowY, W: sfxDDW, H: fH}, w, h) // movable (#4a)
-		if next, changed := c.Dropdown("sfxdd", sfxRect, a.activeScreen().sfxChoices, a.draftRef().SFXChoice); changed {
+		if next, changed := c.Dropdown(uikit.ID("sfxdd"), sfxRect, a.activeScreen().sfxChoices, a.draftRef().SFXChoice); changed {
 			a.applySFXPick(next) // pick + audition + focus bounce (icsfx.go; courtroom.cpp:5498-5502)
 		}
 		a.sfxRowRightClickPreview() // right-click auditions a row without picking it
-		c.TooltipAfter("sfxdd-tip", sfxRect, "Sound for your NEXT message — 'auto' uses the emote's own sound, or pick one to override. Picking previews it; right-click a row to hear it without picking. Extras → SFX Browser for favourites & any sound by name.")
+		c.TooltipAfter(uikit.ID("sfxdd-tip"), sfxRect, "Sound for your NEXT message — 'auto' uses the emote's own sound, or pick one to override. Picking previews it; right-click a row to hear it without picking. Extras → SFX Browser for favourites & any sound by name.")
 		icX += sfxDDW + 4
 	case sfxCompactGuardOK:
 		// Compact fallback: opens the SFX Browser; a '•' marks an active override.
@@ -1107,10 +1107,10 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 		if a.draftRef().SFXChoice > 0 {
 			label = "SFX•" // an override is active (not the "auto" default)
 		}
-		if c.Button(compactRect, label) {
+		if c.Button(uikit.ID("App.drawICInputRow").With(label), compactRect, label) {
 			a.toggleSfxBrowser()
 		}
-		c.TooltipAfter("sfxcompact-tip", compactRect, "SFX picker (collapsed to fit the bar): opens the SFX Browser to pick the sound for your next message. Widen the window for the inline dropdown.")
+		c.TooltipAfter(uikit.ID("sfxcompact-tip"), compactRect, "SFX picker (collapsed to fit the bar): opens the SFX Browser to pick the sound for your next message. Widen the window for the inline dropdown.")
 		icX += sfxCompactW + 4
 	}
 	// effects_dropdown (AO2 ui_effects_dropdown, courtroom.cpp:968): the screen effect that rides your next message.
@@ -1148,15 +1148,15 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 
 // scaleControl draws one "Name − +" layout knob, stepping *value within [min, max] and saving the layout; returns the
 // next x.
-func (a *App) scaleControl(x, y int32, name string, value *int, step, min, max int) int32 {
+func (a *App) scaleControl(id uikit.WidgetID, x, y int32, name string, value *int, step, min, max int) int32 {
 	c := a.ctx
 	x += c.Label(x, y+6, name, uikit.ColTextDim) + 4
-	if c.Button(sdl.Rect{X: x, Y: y, W: 22, H: btnH}, "-") && *value-step >= min {
+	if c.Button(id.With("-"), sdl.Rect{X: x, Y: y, W: 22, H: btnH}, "-") && *value-step >= min {
 		*value -= step
 		a.saveLayout()
 	}
 	x += 24
-	if c.Button(sdl.Rect{X: x, Y: y, W: 22, H: btnH}, "+") && *value+step <= max {
+	if c.Button(id.With("+"), sdl.Rect{X: x, Y: y, W: 22, H: btnH}, "+") && *value+step <= max {
 		*value += step
 		a.saveLayout()
 	}
