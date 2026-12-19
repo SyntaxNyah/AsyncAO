@@ -84,7 +84,7 @@ func (a *App) drawMsgCharIcon(char, displayName string, cell sdl.Rect) {
 	if char != "" {
 		base := a.activeState().urls.CharIcon(char)
 		if page, ok := a.d.Store.Get(base); ok && len(page.Frames) > 0 {
-			c.copy(page.Frames[0], nil, &cell)
+			c.DrawTexture(page.Frames[0], cell)
 			c.Border(cell, ColPanelHi)
 			return
 		}

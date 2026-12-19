@@ -316,7 +316,7 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	base := a.activeState().urls.Background(name, bgThumbPart)
 	if page, ok := a.cachedPage(&a.activeScreen().bgPick.pages, &a.activeScreen().bgPick.pagesGen, len(a.activeScreen().bgPick.list), idx, base); ok && len(page.Frames) > 0 {
 		// Resident: always draw it and bill its footprint.
-		c.copy(page.Frames[0], nil, &cell)
+		c.DrawTexture(page.Frames[0], cell)
 		b := int64(page.W) * int64(page.H) * 4
 		*budget -= b
 		if b > a.activeScreen().bgPick.thumbMax {

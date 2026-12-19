@@ -185,7 +185,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		rc := sdl.Rect{X: cx, Y: cy, W: evidServerCell, H: evidServerCell}
 		url := a.activeState().urls.Evidence(name)
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
-			c.copy(page.Frames[0], nil, &rc)
+			c.DrawTexture(page.Frames[0], rc)
 		} else {
 			c.Fill(rc, ColPanelHi)
 			a.d.Media.Get(assets.ExactKey(url, assets.AssetTypeMisc), media.Later, 0) // AssetType: Misc (server evidence picker thumbnail)

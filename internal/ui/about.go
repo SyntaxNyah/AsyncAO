@@ -313,11 +313,7 @@ func (a *App) drawMayoPortrait(c *Ctx, tex *sdl.Texture, dst sdl.Rect) {
 			a.NoteAnimating() // the wiggle decays on the wall clock: keep frames coming so it plays out at idle=0
 		}
 	}
-	if angle != 0 {
-		_ = c.Ren.CopyEx(tex, nil, &dst, angle, nil, sdl.FLIP_NONE)
-	} else {
-		c.copy(tex, nil, &dst)
-	}
+	c.DrawTextureRotated(tex, dst, angle)
 
 	// No on-screen guard: the enclosing pushClip makes hovering() ignore hits in the scrolled-out half.
 	if c.hovering(dst) {
@@ -470,7 +466,7 @@ func (a *App) updateAndDrawRoamers(c *Ctx, tex *sdl.Texture, box sdl.Rect) {
 			r.y, r.vy = float64(box.Y+box.H)-sz, -math.Abs(r.vy)
 		}
 		dst := sdl.Rect{X: int32(r.x), Y: int32(r.y), W: r.size, H: r.size}
-		_ = c.Ren.CopyEx(tex, nil, &dst, r.angle, nil, sdl.FLIP_NONE)
+		c.DrawTextureRotated(tex, dst, r.angle)
 	}
 }
 

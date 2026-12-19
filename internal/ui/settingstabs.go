@@ -780,7 +780,7 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 		}
 		clipPrev, clipHad := c.pushClip(box)
 		if page, pok := a.themePage("courtroombackground"); pok {
-			c.copy(a.themeFrame(page), nil, &art)
+			c.DrawTexture(a.themeFrame(page), art)
 		} else {
 			c.Fill(art, ColPanel)
 			c.Border(art, ColAccent)

@@ -429,17 +429,8 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 			w := vp.W * badgeWidthPct / 100
 			h := w * page.H / page.W
 			dst := sdl.Rect{X: vp.X + 6, Y: by, W: w, H: h}
-			// Angle 0 uses Copy, else CopyEx. The badge isn't an editor-hoverable key, so its angle resolves 0 today
-			// and the
-			// branch is only here for later use. Keep the local &dst: this branch is not taken on an unchanged
-			// frame, so it
-			// costs no per-frame allocation; do not promote it to a shared scratch.
 			frame := page.Frames[pageFrameLoop(page, time.Since(a.activeScreen().wtceAt))]
-			if ang := badgeAngle(lay, "testimony"); ang == 0 {
-				c.copy(frame, nil, &dst)
-			} else {
-				_ = c.Ren.CopyEx(frame, nil, &dst, ang, nil, sdl.FLIP_NONE)
-			}
+			c.DrawTextureRotated(frame, dst, badgeAngle(lay, "testimony"))
 		} else {
 			r := sdl.Rect{X: vp.X + 6, Y: by, W: c.TextWidth("● Testimony") + 12, H: 20}
 			c.Fill(r, sdl.Color{R: 120, G: 0, B: 0, A: 200})
@@ -455,12 +446,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 			w := vp.W * evidPopupWidthPct / 100
 			h := w * page.H / page.W
 			dst := sdl.Rect{X: vp.X + vp.W - w - 8, Y: vp.Y + vp.H/4, W: w, H: h}
-			// Angle resolves 0 today (see the testimony badge); the local &dst is kept for the same reason.
-			if ang := badgeAngle(lay, "evidence_display"); ang == 0 {
-				c.copy(page.Frames[0], nil, &dst)
-			} else {
-				_ = c.Ren.CopyEx(page.Frames[0], nil, &dst, ang, nil, sdl.FLIP_NONE)
-			}
+			c.DrawTextureRotated(page.Frames[0], dst, badgeAngle(lay, "evidence_display"))
 			c.Border(dst, ColAccent)
 		}
 	}
@@ -479,12 +465,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 				w := vp.W * splashWidthPct / 100
 				h := w * page.H / page.W
 				dst := sdl.Rect{X: vp.X + (vp.W-w)/2, Y: vp.Y + (vp.H-h)/2, W: w, H: h}
-				// Angle resolves 0 today (see the testimony badge); the local &dst is kept for the same reason.
-				if ang := badgeAngle(lay, "wtce_splash"); ang == 0 {
-					c.copy(page.Frames[idx], nil, &dst)
-				} else {
-					_ = c.Ren.CopyEx(page.Frames[idx], nil, &dst, ang, nil, sdl.FLIP_NONE)
-				}
+				c.DrawTextureRotated(page.Frames[idx], dst, badgeAngle(lay, "wtce_splash"))
 			}
 		} else if elapsed >= splashStaticDuration {
 			a.activeScreen().wtceName = ""
@@ -819,7 +800,7 @@ func (a *App) posThumbDraw(i int, tr sdl.Rect) {
 	base := scenery.Background
 	pn := a.drawingPane()
 	if page, ok := a.cachedPage(&pn.posBgPages, &pn.posBgGen, len(choices), i, base); ok && len(page.Frames) > 0 {
-		c.copy(page.Frames[0], nil, &tr)
+		c.DrawTexture(page.Frames[0], tr)
 	} else {
 		c.Fill(tr, sdl.Color{R: 10, G: 10, B: 14, A: 255})
 		a.demandAsset(&pn.posBgAsk, len(choices), i, base, assets.AssetTypeBackground, scenery.Alts...) // AssetType: Background (pos thumb)
@@ -1115,7 +1096,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		iconR := sdl.Rect{X: row.X + 4, Y: row.Y + (rowH-icon)/2, W: icon, H: icon}
 		url := a.evidURL(item.Image)
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
-			c.copy(page.Frames[0], nil, &iconR)
+			c.DrawTexture(page.Frames[0], iconR)
 		} else {
 			c.Fill(iconR, ColPanelHi)
 			a.demandEvidence(i, url)
@@ -1175,7 +1156,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 		}
 		url := a.evidURL(item.Image)
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
-			c.copy(page.Frames[0], nil, &rc)
+			c.DrawTexture(page.Frames[0], rc)
 		} else {
 			c.Fill(rc, ColPanelHi)
 			a.demandEvidence(i, url)

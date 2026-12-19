@@ -432,7 +432,7 @@ func (a *App) drawPlayerIcon(p *areaPlayer, idx int, cell sdl.Rect, isSpec bool)
 	base := a.activeState().urls.CharIcon(p.name)
 	pn := a.drawingPane()
 	if page, ok := a.cachedPage(&pn.playerIconPages, &pn.playerIconPagesGen, len(a.rosterView()), idx, base); ok && len(page.Frames) > 0 {
-		c.copy(page.Frames[0], nil, &cell)
+		c.DrawTexture(page.Frames[0], cell)
 		return
 	}
 	a.demandAsset(&pn.playerIconAsk, len(a.rosterView()), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon

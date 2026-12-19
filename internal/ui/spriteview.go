@@ -142,10 +142,13 @@ func (v *spriteView) draw(c *Ctx, env spriteEnv, page *render.TexturePage, dst s
 	if alpha != 255 {
 		_ = tex.SetAlphaMod(alpha)
 	}
-	if style.flip {
-		c.copyFlip(tex, style.src, &dst, sdl.FLIP_HORIZONTAL)
-	} else {
-		c.copy(tex, style.src, &dst)
+	switch {
+	case style.flip:
+		c.DrawTextureMirrored(tex, style.src, dst)
+	case style.src != nil:
+		c.DrawTexturePart(tex, *style.src, dst)
+	default:
+		c.DrawTexture(tex, dst)
 	}
 	if alpha != 255 {
 		_ = tex.SetAlphaMod(255)

@@ -450,12 +450,12 @@ func (a *App) drawEmoteImageButton(btn sdl.Rect, me string, i int, selected bool
 	}
 	if ok && len(page.Frames) > 0 {
 		// Fills the cell: AO2 scales button art with Qt::IgnoreAspectRatio (aobutton.cpp AOButton::updateIcon).
-		c.copy(page.Frames[0], nil, &btn)
+		c.DrawTexture(page.Frames[0], btn)
 	} else {
 		// No button art (404 or still streaming): fall back to the character icon, one small image per character.
 		iconBase := a.activeState().urls.CharIcon(me)
 		if ip, iok := a.cachedPage(&pn.emoteIconPages, &pn.emoteIconGen, 1, 0, iconBase); iok && len(ip.Frames) > 0 {
-			c.copy(ip.Frames[0], nil, &btn)
+			c.DrawTexture(ip.Frames[0], btn)
 		} else {
 			pending := a.demandAsset(&pn.emoteIconAsk, 1, 0, iconBase, assets.AssetTypeCharIcon) // AssetType: CharIcon
 			c.Fill(btn, ColPanel)

@@ -330,7 +330,7 @@ func (a *App) drawClientFull(w, h int32, body sdl.Rect, pressed *bool) {
 	a.handleClientZoomPan(view, pressed) // scroll = zoom (cursor-anchored), drag = pan
 	a.clientControlClick(view)           // a plain click on the client = take control of that server
 	src := a.clientViewSrc()             // sub-rect of the texture from zoom + pan
-	c.copy(a.clientTex, &src, &view)
+	c.DrawTexturePart(a.clientTex, src, view)
 	const ctlHint = "▶ Click to control this server (buttons + chat)"
 	hintPill := sdl.Rect{X: view.X, Y: view.Y, W: c.TextWidth(ctlHint) + 12, H: 18}
 	c.Fill(hintPill, sdl.Color{R: 0, G: 0, B: 0, A: 150})

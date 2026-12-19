@@ -423,7 +423,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			pn.stylePrevBgPages, a.activeScreen().stylePrevBgKey = nil, bgBase
 		}
 		if page, ok := a.cachedPage(&pn.stylePrevBgPages, &pn.stylePrevBgGen, 1, 0, bgBase); ok && len(page.Frames) > 0 {
-			c.copy(page.Frames[0], nil, &pv)
+			c.DrawTexture(page.Frames[0], pv)
 		} else {
 			c.Fill(pv, sdl.Color{R: 12, G: 12, B: 16, A: 255})
 			if a.activeState().sess.Background != "" {

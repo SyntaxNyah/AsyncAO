@@ -63,7 +63,7 @@ func (a *App) drawThemePreview(y int32) int32 {
 	prev := sdl.Rect{X: pad, Y: y, W: prevW, H: prevH}
 	skinned := false
 	if page, ok := a.themePage(themeStemChatbox); ok {
-		c.copy(a.themeFrame(page), nil, &prev)
+		c.DrawTexture(a.themeFrame(page), prev)
 		skinned = true
 	}
 	if !skinned {

@@ -2409,6 +2409,12 @@ func (c *Ctx) DrawTextureRotated(tex *sdl.Texture, dst sdl.Rect, deg float64) {
 	_ = c.Ren.CopyEx(tex, nil, &c.cgoRect, deg, nil, sdl.FLIP_NONE)
 }
 
+// DrawTextureMirrored draws the src part of tex, or all of it when src is nil, flipped left to right over dst.
+func (c *Ctx) DrawTextureMirrored(tex *sdl.Texture, src *sdl.Rect, dst sdl.Rect) {
+	c.cgoRect = dst
+	c.copyFlip(tex, src, &c.cgoRect, sdl.FLIP_HORIZONTAL)
+}
+
 // ClipRect is the clip pushClip put in force; c owns it and callers only read it.
 func (c *Ctx) ClipRect() *sdl.Rect { return &c.clipRect }
 
