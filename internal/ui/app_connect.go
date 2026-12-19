@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -196,6 +197,8 @@ func friendlyConnError(wsURL string, err error) string {
 			return "The server refused your connection. It may be whitelisting who can join."
 		case http.StatusServiceUnavailable:
 			return "The server is not accepting connections right now (it may be locked down)."
+		case http.StatusSwitchingProtocols:
+			return "The server's WebSocket handshake was invalid — a proxy or middlebox may be interfering with the connection."
 		default:
 			return "The server refused your connection (" + de.Status + ")."
 		}
@@ -222,7 +225,20 @@ func friendlyConnError(wsURL string, err error) string {
 		return msg
 	case strings.Contains(s, "network is unreachable") || strings.Contains(s, "no route"):
 		return "Network unreachable — check your internet connection."
-	case strings.Contains(s, "bad handshake") || strings.Contains(s, "unexpected") || strings.Contains(s, " status") || strings.Contains(s, "426") || strings.Contains(s, "websocket"):
+	// A connection that died before any HTTP response is a dropped handshake, not evidence the
+	// server is legacy/a non-WebSocket one. coder/websocket wraps every transport failure as
+	// "failed to WebSocket dial: ...", so these must be classified ahead of the bad-handshake arm.
+	case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || strings.Contains(s, "eof"):
+		return "The connection closed during the WebSocket handshake — the server may be restarting, or a proxy or network dropped it. Try again."
+	case strings.Contains(s, "forcibly closed") || strings.Contains(s, "connection reset") || strings.Contains(s, "wsarecv") ||
+		strings.Contains(s, "broken pipe") || strings.Contains(s, "use of closed network connection") ||
+		strings.Contains(s, "server closed idle connection"):
+		return "The connection was reset during the WebSocket handshake — the server may be restarting, or a proxy or network dropped it. Try again."
+	case strings.Contains(s, "context canceled"):
+		return "Connection attempt canceled."
+	case strings.Contains(s, "malformed http") || strings.Contains(s, "invalid header"):
+		return "Something between you and the server answered, but not with a WebSocket handshake — a proxy or the wrong port may be in the way."
+	case strings.Contains(s, "bad handshake") || strings.Contains(s, " status") || strings.Contains(s, "426"):
 		return "The server didn't accept a WebSocket connection — it may not be a WebSocket (AO2 2.11) server. AsyncAO can't use legacy raw-TCP servers."
 	case strings.Contains(s, "unsupported") || strings.Contains(s, "invalid") || strings.Contains(s, "missing") || strings.Contains(s, "parse"):
 		return "That address doesn't look right — use ws:// or wss:// (or host:port)."
