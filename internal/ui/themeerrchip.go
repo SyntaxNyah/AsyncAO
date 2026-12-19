@@ -65,7 +65,7 @@ func (a *App) handleThemeErrChipInput(w int32) {
 		return
 	}
 	c := a.ctx
-	if !c.hovering(r) {
+	if !c.Hovering(r) {
 		return
 	}
 	c.Tooltip(r, a.themeSidecarTip)

@@ -20,18 +20,18 @@ import (
 // Sharp is the default: with it, or before masks are resident, every shaped draw falls through to plain Fill and
 // Border. It has no mask.
 const (
-	shapeSharp   = "sharp"   // flat rect — the byte-identical default (no mask)
-	shapeRounded = "rounded" // rounded-rectangle corners (radius by tier)
-	shapePillKey = "pill"    // full-radius pill: corner = min(w,h)/2 at draw time
+	ShapeSharp   = "sharp"   // flat rect — the byte-identical default (no mask)
+	ShapeRounded = "rounded" // rounded-rectangle corners (radius by tier)
+	ShapePillKey = "pill"    // full-radius pill: corner = min(w,h)/2 at draw time
 )
 
-// shapeRadiusTiers is the number of "rounded" corner-radius classes, a named cap on the mask cache (hard rule 4). It
-// must match config.shapeRadiusTiers.
-const shapeRadiusTiers = 4
+// ShapeRadiusTiers is the number of "rounded" corner-radius classes, a named cap on the mask cache (hard rule 4). It
+// must match config.ShapeRadiusTiers.
+const ShapeRadiusTiers = 4
 
 // shapeTierRadii maps each tier to its corner radius in device px; even the largest fits a stock button without the
 // corners meeting. Pill ignores it.
-var shapeTierRadii = [shapeRadiusTiers]int32{4, 8, 12, 16}
+var shapeTierRadii = [ShapeRadiusTiers]int32{4, 8, 12, 16}
 
 // shapeMaskCenter is the solid center span (px) the 9-slice stretches; tiny, to keep each pinned mask small (side =
 // 2*radius + center).
@@ -59,7 +59,7 @@ func shapeTexKey(kind, role string, tier int) string {
 
 // shapeMaskKinds is the shapes that have masks. It bounds the cache at 16 pinned masks; only the active shape's are
 // built.
-var shapeMaskKinds = []string{shapeRounded, shapePillKey}
+var shapeMaskKinds = []string{ShapeRounded, ShapePillKey}
 
 // rasterFillMask rasters a square rounded-rect silhouette, anti-aliased at the corner arc. RGB stays 255 and only alpha
 // carries the shape, so SetColorMod tints it under BLENDMODE_BLEND.
@@ -145,8 +145,8 @@ func (c *Ctx) FillShaped(r sdl.Rect, col sdl.Color) {
 	c.draw9Slice(c.shape.Fill, r, col)
 }
 
-// borderShaped outlines r in col in the active chrome shape, or exactly c.Border on sharp or before masks are resident.
-func (c *Ctx) borderShaped(r sdl.Rect, col sdl.Color) {
+// BorderShaped outlines r in col in the active chrome shape, or exactly c.Border on sharp or before masks are resident.
+func (c *Ctx) BorderShaped(r sdl.Rect, col sdl.Color) {
 	if !c.shaped() {
 		c.Border(r, col)
 		return
@@ -234,7 +234,7 @@ type ShapeCache struct {
 // Masks returns shape's masks at tier from store, building them when absent; zero (sharp) for Sharp, a nil store, or
 // masks not resident yet.
 func (s *ShapeCache) Masks(store *render.TextureStore, shape string, tier int, now time.Time) ShapeMasks {
-	if shape == shapeSharp || store == nil {
+	if shape == ShapeSharp || store == nil {
 		s.resolvedShape = "" // a later non-sharp pick resolves again
 		return ShapeMasks{}
 	}
@@ -252,11 +252,11 @@ func (s *ShapeCache) Masks(store *render.TextureStore, shape string, tier int, n
 		}
 	}
 	// Pill always uses the largest tier, the highest-resolution corner, and the min(w,h)/2 draw rule.
-	pill := shape == shapePillKey
+	pill := shape == ShapePillKey
 	if pill {
-		tier = shapeRadiusTiers - 1
+		tier = ShapeRadiusTiers - 1
 	}
-	if tier < 0 || tier >= shapeRadiusTiers {
+	if tier < 0 || tier >= ShapeRadiusTiers {
 		tier = 0
 	}
 	gen := store.Generation()
@@ -291,13 +291,13 @@ func (s *ShapeCache) build(store *render.TextureStore, shape string, now time.Ti
 		if kind == shape {
 			continue
 		}
-		for tier := 0; tier < shapeRadiusTiers; tier++ {
+		for tier := 0; tier < ShapeRadiusTiers; tier++ {
 			store.Remove(shapeTexKey(kind, shapeRoleFill, tier))
 			store.Remove(shapeTexKey(kind, shapeRoleStroke, tier))
 		}
 	}
 	ok := true
-	for tier := 0; tier < shapeRadiusTiers; tier++ {
+	for tier := 0; tier < ShapeRadiusTiers; tier++ {
 		radius := shapeTierRadii[tier]
 		side := int(2*radius + shapeMaskCenter)
 		fill := &assets.Decoded{Frames: []*image.RGBA{rasterFillMask(radius)}, Delays: []time.Duration{0}, Width: side, Height: side}

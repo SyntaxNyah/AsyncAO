@@ -97,18 +97,18 @@ func TestTipBoxFallsBackWhenNothingDodges(t *testing.T) {
 func TestUnionRectGroupsTheWholeSurface(t *testing.T) {
 	chip := sdl.Rect{X: 900, Y: 574, W: 22, H: 22}
 	strip := sdl.Rect{X: 818, Y: 574, W: 122, H: 22}
-	got := unionRect(chip, strip)
+	got := UnionRect(chip, strip)
 	if got != strip {
 		t.Errorf("union(chip, strip) = %+v, want the strip %+v", got, strip)
 	}
-	if got := unionRect(chip, sdl.Rect{}); got != chip {
+	if got := UnionRect(chip, sdl.Rect{}); got != chip {
 		t.Errorf("an empty group must leave the anchor alone: %+v", got)
 	}
 }
 
 // TestOnlyOneTooltipIsArmedPerFrame pins the exclusivity the kit already has by
 // construction (one tipText string, cleared every BeginFrame, last writer wins)
-// and that hovering() honours the overlay fence — so of two stacked controls only
+// and that Hovering() honours the overlay fence — so of two stacked controls only
 // the TOPMOST can arm a hint. A future second painter would break this.
 func TestOnlyOneTooltipIsArmedPerFrame(t *testing.T) {
 	c := &Ctx{}
@@ -117,15 +117,15 @@ func TestOnlyOneTooltipIsArmedPerFrame(t *testing.T) {
 	c.mouseX, c.mouseY = 150, 110
 
 	// The overlay ABOVE publishes its fence first, exactly as a courtroom pass does.
-	c.fenceOverlay(over)
+	c.AddOverlay(over)
 	c.Tooltip(under, "the widget underneath")
 	if c.tipText != "" {
 		t.Fatalf("a fenced widget armed a tooltip: %q", c.tipText)
 	}
 	// The overlay's own widgets suspend the fence for themselves.
-	prev := c.pushOverlayOwner(0)
+	prev := c.PushOverlayOwner(0)
 	c.Tooltip(over, "the overlay on top")
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 	if c.tipText != "the overlay on top" {
 		t.Fatalf("tipText = %q, want the topmost widget's hint", c.tipText)
 	}

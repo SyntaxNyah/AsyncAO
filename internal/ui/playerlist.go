@@ -138,7 +138,7 @@ func (a *App) rosterMenuThemed() bool {
 // drawPlayerList renders the area roster, one row per UID, under a one-row header with per-row icon and actions.
 func (a *App) drawPlayerList(r sdl.Rect) {
 	// The user's font for this panel, if set; every control below follows it, so the panel changes as a whole.
-	defer a.ctx.popPanelFont(a.ctx.pushPanelFont(a.elemChromeFont(elemPlayerList, a.playerPct)))
+	defer a.ctx.PopPanelFont(a.ctx.PushPanelFont(a.elemChromeFont(ElemPlayerList, a.playerPct)))
 	c := a.ctx
 	scr := a.activeScreen()
 	if a.playerPct < config.MinLogScalePercent { // uninit / stale → match the log
@@ -201,7 +201,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 
 	// The flat single-area roster has no area header row to carry the ARUP status, so give it one fixed line.
 	if !multiArea {
-		a.drawCurrentAreaStatusStrip(sdl.Rect{X: r.X, Y: r.Y, W: r.W - scrollBarW - 6, H: currentAreaStatusStripH})
+		a.drawCurrentAreaStatusStrip(sdl.Rect{X: r.X, Y: r.Y, W: r.W - ScrollBarW - 6, H: currentAreaStatusStripH})
 		r.Y += currentAreaStatusStripH
 		r.H -= currentAreaStatusStripH
 	}
@@ -217,7 +217,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 				hint += " Run /ga for names."
 			}
 		}
-		c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+4, r.W, hint, ColTextDim, false)
+		c.LabelClippedFont(a.elemFont(ElemPlayerList, a.playerPct), r.X, r.Y+4, r.W, hint, ColTextDim, false)
 		return
 	}
 
@@ -234,16 +234,16 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 		// WheelIn consumes the event, so read the delta once; a plain-wheel scroll disarms the area-jump follow.
 		// Ctrl+wheel is text zoom, which changes row heights, so it does not disarm.
 		if dy := c.WheelIn(r); dy != 0 {
-			scr.playerScroll -= dy * scrollStepPx
+			scr.playerScroll -= dy * ScrollStepPx
 			a.activeScreen().areaJumpFollow = "" // user scrolled — stop pinning
 		}
 	}
-	rowW := r.W - scrollBarW - 6
+	rowW := r.W - ScrollBarW - 6
 	contentH := int32(0)
 	for i := range rows {
 		contentH += a.rowHeight(rows[i])
 	}
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	scr.playerScroll = c.VScrollbar("playerlist", track, scr.playerScroll, contentH, r.H)
 	// Disarm on a thumb drag, not a value change: VScrollbar also clamps with no drag when the roster shrinks,
 	// which would wrongly end the follow on the very reorder frame it must track.
@@ -353,7 +353,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	if bar, ok := rosterBarColor(isMe, isSpeaker); ok {
 		c.Fill(sdl.Rect{X: row.X, Y: row.Y, W: 3, H: row.H}, bar)
 	}
-	if c.hovering(row) {
+	if c.Hovering(row) {
 		c.Border(row, ColPanelHi)
 	}
 
@@ -373,7 +373,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 			c.TakeClick() // the opening click is the menu's, not a later widget's
 		}
 		c.Tooltip(mb, "Actions for this player (Message, Pair, Copy, Ignore…) — right-clicking the row works too")
-		if c.RightClicked() && c.hovering(row) {
+		if c.RightClicked() && c.Hovering(row) {
 			a.openRosterMenu(p, isMe, isSpec, sdl.Point{X: mx, Y: my})
 			c.TakeRightClick()
 		}
@@ -402,9 +402,9 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 		ic = "[" + p.uid + "]  " + display + "  ·  " + p.name
 	}
 	// a.playerPct is the per-panel zoom on top of the per-element font.
-	// labelEmoji, not LabelClippedFont: a server-supplied name may need more than one face, or it renders as tofu.
-	rosterEmoji := a.elemEmoji(elemPlayerList, a.playerPct)
-	a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, ic), rosterEmoji, cx, row.Y+5, textW-(cx-textX), ic, nameCol, false)
+	// LabelEmoji, not LabelClippedFont: a server-supplied name may need more than one face, or it renders as tofu.
+	rosterEmoji := a.elemEmoji(ElemPlayerList, a.playerPct)
+	a.ctx.LabelEmoji(a.elemFontFor(ElemPlayerList, a.playerPct, ic), rosterEmoji, cx, row.Y+5, textW-(cx-textX), ic, nameCol, false)
 	// OOC name, plus IPID for mods; skip OOC when it was promoted to the display name above.
 	sub := ""
 	if p.ooc != "" && p.showname != "" {
@@ -418,7 +418,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	}
 	if sub != "" {
 		// As on the identity line: the OOC name is the player's own text.
-		a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, sub), rosterEmoji, textX, row.Y+row.H-int32(16*a.playerPct/100), textW, sub, ColTextDim, false)
+		a.ctx.LabelEmoji(a.elemFontFor(ElemPlayerList, a.playerPct, sub), rosterEmoji, textX, row.Y+row.H-int32(16*a.playerPct/100), textW, sub, ColTextDim, false)
 	}
 }
 
@@ -724,7 +724,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 		c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: 3, H: r.H}, hi)
 		c.LabelClipped(r.X+r.W-120, r.Y+6, 116, "(current)", hi)
 	case a.activeState().sess != nil && hr.area != "":
-		if c.hovering(r) {
+		if c.Hovering(r) {
 			c.Border(r, ColAccent)
 		}
 		if c.ClickedIn(r) { // press+release in-row, so a drag-in release can't jump areas
@@ -733,7 +733,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 		c.LabelClipped(r.X+r.W-120, r.Y+6, 116, "click to jump →", ColTextDim)
 	}
 	// The header is part of the roster, so it takes the roster's font.
-	font := a.elemFont(elemPlayerList, a.playerPct)
+	font := a.elemFont(ElemPlayerList, a.playerPct)
 	areaID := noAreaID
 	if id, ok := a.areaIDByName(hr.area); ok {
 		areaID = id // live lookup: an FA refresh renumbers the list without rebuilding the roster memo
@@ -753,7 +753,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 			case info.Status != "" && !strings.EqualFold(info.Status, "IDLE"):
 				extraCol = areaStatusColor(info.Status)
 			}
-			if usedW, ok := c.fontTextWidth(font, base, false); ok && usedW < maxW {
+			if usedW, ok := c.FontTextWidth(font, base, false); ok && usedW < maxW {
 				c.LabelClippedFont(font, r.X+8+usedW, r.Y+6, maxW-usedW, extra, extraCol, false)
 			}
 		}
@@ -787,7 +787,7 @@ func (a *App) drawCurrentAreaStatusStrip(r sdl.Rect) {
 	case hasInfo && info.Status != "" && !strings.EqualFold(info.Status, "IDLE"):
 		col = areaStatusColor(info.Status)
 	}
-	c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+3, r.W, line, col, false)
+	c.LabelClippedFont(a.elemFont(ElemPlayerList, a.playerPct), r.X, r.Y+3, r.W, line, col, false)
 }
 
 // jumpToArea transfers us to area by name through the music list (MC#<area name>#<char id>).

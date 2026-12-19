@@ -31,7 +31,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	raster := a.chatRaster()
 	pressed := c.MouseDown() && !a.chatSelPrevDown
 	a.chatSelPrevDown = c.MouseDown()
-	inText := c.hovering(textRect)
+	inText := c.Hovering(textRect)
 	if pressed {
 		if inText {
 			a.chatSelDragging = true
@@ -49,7 +49,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			if raster != nil { // the held drag moves the range's head
 				a.chatSelB = raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 			}
-			if absInt(int(mx-a.chatSelDownX))+absInt(int(my-a.chatSelDownY)) > 3 {
+			if value.Abs(int(mx-a.chatSelDownX))+value.Abs(int(my-a.chatSelDownY)) > 3 {
 				if !a.chatSelActive {
 					a.chatSelActive = true // moved enough → a selection, not a click
 					a.logSelActive = false // …and it owns the highlight now
@@ -74,7 +74,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			c.TakeTripleClick()
 		} else {
 			idx := raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
-			a.chatSelA, a.chatSelB = wordBoundsAt(runes, idx)
+			a.chatSelA, a.chatSelB = WordBoundsAt(runes, idx)
 			c.TakeDoubleClick()
 		}
 		if a.chatSelB > a.chatSelA {
@@ -542,7 +542,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 	// the draft's armed shout.
 	//
 	// Sending is also gated on the notice box: the field reads Ctx.enter directly, which neither the handleHotkeys
-	// guard nor fencePointer covers, so Enter under a modal would send a message the user never saw. The field still
+	// guard nor BlockPointer covers, so Enter under a modal would send a message the user never saw. The field still
 	// takes the keystroke.
 	if a.drawICInputRow(icBar, rowY, w, h, fH) && !a.serverNoticeDlg.open {
 		a.sendIC()
@@ -570,7 +570,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		if oocBar.H > fH {
 			oocRowY = oocBar.Y + (oocBar.H-fH)/2
 		}
-		oocPrimary, oocEmoji := a.ctx.icFieldFonts(a.draftRef().OOC) // #M5: emoji/unicode in the OOC bar too
+		oocPrimary, oocEmoji := a.ctx.ICFieldFonts(a.draftRef().OOC) // #M5: emoji/unicode in the OOC bar too
 		var sendOOC bool
 		field := sdl.Rect{X: oocBar.X, Y: oocRowY, W: oocBar.W, H: fH}
 		a.draftRef().OOC, sendOOC = c.TextFieldEmoji("ooc", field, a.draftRef().OOC, "OOC chat…  (set your OOC name in the OOC tab)", oocPrimary, oocEmoji)
@@ -579,7 +579,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		}
 		a.recallOOC() // Up/Down recall recently-sent OOC lines when the bar is focused
 		a.noteOOCField("ooc", field)
-		if c.Ctrl() && c.Wheel() != 0 && c.hovering(field) {
+		if c.Ctrl() && c.Wheel() != 0 && c.Hovering(field) {
 			a.oocPct = value.Clamp(a.oocPct+int(c.Wheel())*config.ScaleStepPercent,
 				config.MinLogScalePercent, config.MaxLogScalePercent)
 			a.saveLayout()
@@ -871,9 +871,9 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 			}
 		}
 		if acct != "" {
-			if c.RightClicked() && c.hovering(loginR) {
+			if c.RightClicked() && c.Hovering(loginR) {
 				a.openLoginDialog() // re-login / switch account
-			} else if c.hovering(loginR) { // build the hint string only on hover (0-alloc otherwise)
+			} else if c.Hovering(loginR) { // build the hint string only on hover (0-alloc otherwise)
 				c.Tooltip(loginR, "Logged in as "+acct+" — click: view profile (/account) · right-click: log in / switch")
 			}
 		}
@@ -992,11 +992,11 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	if snW < 40 {
 		snW = 40 // floor: never collapse the field into an unclickable sliver
 	}
-	// CJK / non-Latin shownames must render real glyphs while typed (TextFieldEmoji + icFieldFonts, as the IC input
+	// CJK / non-Latin shownames must render real glyphs while typed (TextFieldEmoji + ICFieldFonts, as the IC input
 	// does); ASCII keeps the single-font fast path. The placeholder can itself be CJK.
-	snPrimary, snEmoji := a.ctx.icFieldFonts(a.draftRef().Showname)
+	snPrimary, snEmoji := a.ctx.ICFieldFonts(a.draftRef().Showname)
 	if a.draftRef().Showname == "" {
-		snPrimary, snEmoji = a.ctx.icFieldFonts(namePlaceholder) // route a CJK placeholder too
+		snPrimary, snEmoji = a.ctx.ICFieldFonts(namePlaceholder) // route a CJK placeholder too
 	}
 	a.draftRef().Showname, _ = c.TextFieldEmoji("icshownameov", sdl.Rect{X: nameBox.X, Y: nameBox.Y, W: snW, H: nameBox.H}, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
 	if name := a.pickNameDropdown("snpick", sdl.Rect{X: nameBox.X + snW + 2, Y: nameBox.Y, W: snDD, H: nameBox.H}); name != "" {
@@ -1126,7 +1126,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 	// The IC text input is a movable, resizable slot filling the rest of the bar; the message counter draws inside its
 	// right edge (drawMsgCounter).
 	icBox := a.slotRect(slotICInput, sdl.Rect{X: icX, Y: rowY, W: icW, H: fH}, w, h)
-	icPrimary, icEmoji := a.ctx.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
+	icPrimary, icEmoji := a.ctx.ICFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
 	// Reserve the counter and muted-chip band before the field draws so typed text clips short of them.
 	c.ReserveFieldTail(icFieldID, a.icFieldTailReserve(icCounterOn))
 	a.draftRef().IC, send = c.TextFieldEmoji(icFieldID, icBox, a.draftRef().IC, "Talk in-character here…  (/pair <id>, /unpair, /offset <x> [y], /pos <side>)", icPrimary, icEmoji)

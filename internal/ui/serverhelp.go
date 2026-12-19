@@ -226,15 +226,15 @@ func (a *App) drawServerHelp(w, h int32) {
 	view := sdl.Rect{X: 0, Y: top, W: w, H: h - top - pad}
 
 	// Centered reading column.
-	colW := w - 2*pad - scrollBarW - 2*pad
+	colW := w - 2*pad - ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 320, shMaxColW)
-	x0 := (w - scrollBarW - colW) / 2
+	x0 := (w - ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
 	lineH := int32(c.Font().Height()) + 4
 
-	// PushClip (not a raw clip) makes hovering() honour the clip,
+	// PushClip (not a raw clip) makes Hovering() honour the clip,
 	// so a link scrolled behind the header can't be clicked.
 	clipPrev := c.PushClip(view)
 	defer c.PopClip(clipPrev)
@@ -271,7 +271,7 @@ func (a *App) drawServerHelp(w, h int32) {
 			ch := a.serverCardHeight(p, innerW, lineH)
 			if !measure && y+ch > top && y < top+view.H {
 				card := sdl.Rect{X: cardX, Y: y, W: cardW, H: ch}
-				c.Fill(card, cardColor())
+				c.Fill(card, CardColor())
 				c.Border(card, ColPanelHi)
 				if p.parent != "" {
 					a.drawForkConnector(x0, cardX, y)
@@ -320,10 +320,10 @@ func (a *App) drawServerHelp(w, h int32) {
 	}
 
 	contentH := draw(true)
-	if !c.Ctrl() && c.hovering(view) {
-		a.helpScroll -= c.Wheel() * scrollStepPx
+	if !c.Ctrl() && c.Hovering(view) {
+		a.helpScroll -= c.Wheel() * ScrollStepPx
 	}
-	track := sdl.Rect{X: w - scrollBarW - 4, Y: view.Y, W: scrollBarW, H: view.H}
+	track := sdl.Rect{X: w - ScrollBarW - 4, Y: view.Y, W: ScrollBarW, H: view.H}
 	a.helpScroll = c.VScrollbar("helpscroll", track, a.helpScroll, contentH, view.H)
 	draw(false)
 }
@@ -369,7 +369,7 @@ var serverCapBox = sdl.Color{R: 78, G: 82, B: 96, A: 255}
 func (a *App) drawServerCaps(x, y int32, p *serverProject) {
 	c := a.ctx
 	const icon = 13
-	// cell: label, then a DRAWN tick/cross (not a glyph — see drawCheck), then an
+	// cell: label, then a DRAWN tick/cross (not a glyph — see DrawCheck), then an
 	// optional suffix word ("plugin"). ok picks tick vs cross; okCol tints the tick.
 	cell := func(bx int32, label string, ok bool, okCol sdl.Color, suffix string) int32 {
 		labelW := c.TextWidth(label + " ")
@@ -382,9 +382,9 @@ func (a *App) drawServerCaps(x, y int32, p *serverProject) {
 		c.Label(bx+8, y+2, label, ColText)
 		ix := bx + 8 + labelW
 		if ok {
-			c.drawCheck(ix, y+3, icon, okCol)
+			c.DrawCheck(ix, y+3, icon, okCol)
 		} else {
-			c.drawCrossMark(ix, y+3, icon, ColDanger)
+			c.DrawCrossMark(ix, y+3, icon, ColDanger)
 		}
 		if suffix != "" {
 			c.Label(ix+icon+2, y+2, suffix, okCol)
@@ -413,7 +413,7 @@ func (a *App) linkLabel(x, y, maxW int32, url string) {
 	}
 	hit := sdl.Rect{X: x, Y: y, W: tw, H: 18}
 	c.LabelClipped(x, y, maxW, url, ColAccent)
-	if c.hovering(hit) {
+	if c.Hovering(hit) {
 		c.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, ColAccent) // underline
 		if c.Clicked() {
 			a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time

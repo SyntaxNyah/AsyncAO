@@ -409,7 +409,7 @@ func (a *App) useLocalSetupPath() {
 }
 
 // drawContentPanel draws the modal last in drawSettings, after the caller unblocked input, so its c.Button and
-// c.hovering work.
+// c.Hovering work.
 func (a *App) drawContentPanel(w, h int32) {
 	s := &contentPanel
 	if !s.open {
@@ -553,11 +553,11 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 	contentH := rowCount * cpRowH
 	rowW := inW - 8
 	if contentH > listH {
-		rowW -= scrollBarW + 4 // reserve the scrollbar gutter only when it overflows
+		rowW -= ScrollBarW + 4 // reserve the scrollbar gutter only when it overflows
 	}
 
 	// Wheel scrolls only while hovered.
-	if c.hovering(listRect) && c.Wheel() != 0 {
+	if c.Hovering(listRect) && c.Wheel() != 0 {
 		c.TakeWheel()
 		s.scroll -= c.Wheel() * cpRowH
 	}
@@ -571,7 +571,7 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 		return
 	}
 
-	// PushClip mirrors the clip into hovering(), so a wheel over the list doesn't leak past its edge.
+	// PushClip mirrors the clip into Hovering(), so a wheel over the list doesn't leak past its edge.
 	clipPrev := c.PushClip(listRect)
 	for i := int32(0); i < rowCount; i++ {
 		ry := listTop - s.scroll + i*cpRowH
@@ -601,7 +601,7 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 	c.PopClip(clipPrev)
 
 	if contentH > listH {
-		track := sdl.Rect{X: inX + inW - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
+		track := sdl.Rect{X: inX + inW - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
 		s.scroll = c.VScrollbar("contentlist", track, s.scroll, contentH, listH)
 	}
 }

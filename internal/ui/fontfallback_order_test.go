@@ -10,7 +10,7 @@ import (
 var windowsCJK = platform.FontsFor(platform.Windows, func(string) string { return "" }, "")
 
 // TestCJKHanCandidateOrder pins the Japanese-first Han preference — the root-cause fix.
-// The renderer takes the FIRST loaded face that covers a Han rune (pickFont / coverRunes
+// The renderer takes the FIRST loaded face that covers a Han rune (pickFont / CoverRunes
 // walk the chain in order), so whichever Han face firstReadable returns is the one a
 // Japanese showname resolves to. Given a fake availability set, firstReadableFunc must
 // prefer the modern proportional Japanese face over Microsoft YaHei (the old first-found

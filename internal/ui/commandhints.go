@@ -99,7 +99,7 @@ func (a *App) handleCommandHints() {
 	if !a.updateCommandHints() || h.panel.W == 0 {
 		return
 	}
-	if c.hovering(h.panel) {
+	if c.Hovering(h.panel) {
 		a.logSelPressed = false // a press here must not start a selection in the log underneath
 		if c.Wheel() != 0 {
 			h.scrollTo(h.top - int(c.Wheel())*commandHintWheelRows)
@@ -151,7 +151,7 @@ func (a *App) commandHintListRect() sdl.Rect {
 	h := &a.activeScreen().cmdHints
 	r := sdl.Rect{X: h.panel.X + commandHintPad, Y: h.panel.Y + commandHintPad, W: h.panel.W - 2*commandHintPad, H: int32(h.inView()) * commandHintRowH}
 	if h.inView() < len(h.list) {
-		r.W -= scrollBarW + scrollBarGap
+		r.W -= ScrollBarW + scrollBarGap
 	}
 	return r
 }
@@ -177,7 +177,7 @@ func (a *App) drawCommandHints(w, h int32) {
 
 	list := a.commandHintListRect()
 	if hidden := len(hints.list) - hints.inView(); hidden > 0 {
-		track := sdl.Rect{X: list.X + list.W + scrollBarGap, Y: list.Y, W: scrollBarW, H: list.H}
+		track := sdl.Rect{X: list.X + list.W + scrollBarGap, Y: list.Y, W: ScrollBarW, H: list.H}
 		was := int32(hints.top) * commandHintRowH
 		now := c.VScrollbar(commandHintScrollID, track, was, int32(len(hints.list))*commandHintRowH, list.H)
 		if now != was {
@@ -203,7 +203,7 @@ func (a *App) drawCommandHint(r sdl.Rect, hint courtroom.CommandHint, selected b
 		ink = ColText
 		if selected {
 			c.Fill(r, ColPanelHi)
-		} else if c.hovering(r) {
+		} else if c.Hovering(r) {
 			c.Fill(r, ColPanel)
 		}
 	}

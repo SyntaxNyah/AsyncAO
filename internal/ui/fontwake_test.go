@@ -35,11 +35,11 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 	wakePending.Store(false)
 
 	c := &Ctx{}
-	c.noteScript("★ Saved")
+	c.NoteScript("★ Saved")
 	if !drainWake() {
 		t.Error("a label asking for the fallback faces did not wake the loop")
 	}
-	c.noteScript("「Edgeworth」") // the broad request is already raised; this one is the CJK tier
+	c.NoteScript("「Edgeworth」") // the broad request is already raised; this one is the CJK tier
 	if !drainWake() {
 		t.Error("a label asking for the CJK faces did not wake the loop")
 	}
@@ -79,7 +79,7 @@ func TestPendingFontWorkGetsAFrame(t *testing.T) {
 		t.Fatal("precondition: a static lobby must skip")
 	}
 
-	a.ctx.noteScript("★ Saved")
+	a.ctx.NoteScript("★ Saved")
 	if !asksForFonts() {
 		t.Error("a label's font request did not get a frame to start the load")
 	}
@@ -89,7 +89,7 @@ func TestPendingFontWorkGetsAFrame(t *testing.T) {
 	if asksForFonts() {
 		t.Error("with the request taken, the static lobby must skip again")
 	}
-	a.ctx.noteScript("★ Saved")
+	a.ctx.NoteScript("★ Saved")
 	if asksForFonts() {
 		t.Error("the request was raised a second time — on a machine without the faces the loop would never rest")
 	}

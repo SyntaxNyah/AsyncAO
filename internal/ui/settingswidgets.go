@@ -26,7 +26,7 @@ func (a *App) volumeRow(y int32, name string, value int) int {
 	value = int(c.Slider(name, track, int32(value), 100))
 	// The label+track band owns the wheel so a hover-scroll tunes the value instead of paging the settings list.
 	row := sdl.Rect{X: pad, Y: y, W: track.X + track.W - pad, H: 26}
-	if c.hovering(row) && c.Wheel() != 0 {
+	if c.Hovering(row) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered control owns the wheel — no page scroll
 		value += int(c.Wheel()) * volumeWheelStep
 		value = hvalue.Clamp(value, 0, 100)
@@ -49,7 +49,7 @@ func (a *App) numberRow(y int32, label string, value, step, min, max int, tip ..
 		value += step
 	}
 	row := sdl.Rect{X: pad, Y: y, W: 252, H: 26}
-	if c.hovering(row) && c.Wheel() != 0 {
+	if c.Hovering(row) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered spinbox owns the wheel — no page scroll
 		next := value + int(c.Wheel())*step
 		if next >= min && next <= max {
@@ -77,7 +77,7 @@ func (a *App) sliderRow(y int32, label string, value, step, min, max int, tip ..
 	if span := max - min; span > 0 {
 		value = min + int(c.Slider(label, track, int32(value-min), int32(span)))
 	}
-	if c.hovering(sdl.Rect{X: pad, Y: y, W: 252, H: 26}) && c.Wheel() != 0 {
+	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 252, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered control owns the wheel — no page scroll
 		value += int(c.Wheel()) * step
 	}
@@ -193,7 +193,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 	curM := cur / config.ViewportArtW
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 160, H: 16}
 	newM := int(c.Slider("vpexact", track, int32(curM), int32(maxM)))
-	if c.hovering(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}) && c.Wheel() != 0 {
+	if c.Hovering(sdl.Rect{X: track.X - 6, Y: y, W: track.W + 12, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // hovered control owns the wheel — no page scroll
 		newM = curM + int(c.Wheel())
 	}
@@ -239,7 +239,7 @@ func (a *App) delayRow(y int32, ms int, label, id string, maxMs int) int {
 	if span := maxMs - minMs; span > 0 {
 		ms = minMs + int(c.Slider(id, track, int32(ms-minMs), int32(span)))
 	}
-	if c.hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.Wheel() != 0 {
+	if c.Hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered control owns the wheel — no page scroll
 		ms += int(c.Wheel()) * stepMs
 	}
@@ -276,7 +276,7 @@ func (a *App) pixelSlider(id string, x, y int32, now, most int) int {
 	c := a.ctx
 	track := sdl.Rect{X: x, Y: y + 5, W: 120, H: 16}
 	now = int(c.Slider(id, track, int32(now), int32(most)))
-	if c.hovering(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}) && c.Wheel() != 0 {
+	if c.Hovering(sdl.Rect{X: a.formX, Y: y, W: x + track.W - a.formX, H: 26}) && c.Wheel() != 0 {
 		c.TakeWheel() // a hovered control owns the wheel — no page scroll
 		now += int(c.Wheel())
 	}

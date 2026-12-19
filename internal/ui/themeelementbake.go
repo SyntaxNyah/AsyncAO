@@ -279,7 +279,7 @@ func (a *App) bakeEffectBind(lay *themeLayoutCache, b *theme.EffectBind) (bakeEl
 	}, true
 }
 
-// bakeElementLabel truncates an element's string to its own box once; truncateLabelTo allocates when it shortens, so it
+// bakeElementLabel truncates an element's string to its own box once; TruncateLabelTo allocates when it shortens, so it
 // can't run at draw time (as with themeLayoutCache.toggleLabel).
 func (a *App) bakeElementLabel(text string, availW int32) string {
 	if text == "" {
@@ -289,7 +289,7 @@ func (a *App) bakeElementLabel(text string, availW int32) string {
 	if c == nil {
 		return text // headless construction; the draw path clips anyway
 	}
-	return c.fitLabelToFont(c.chromeFaceFor(text), text, availW, false)
+	return c.FitLabelToFont(c.ChromeFaceFor(text), text, availW, false)
 }
 
 // elemShoutConditions is the `visible_when = shout:<name>` vocabulary. AO2 spells a shout two ways: the design key a
@@ -493,7 +493,7 @@ func snapFullCanvas(r, canvas sdl.Rect) sdl.Rect {
 
 // bakePanes reparents every pane host: the host's entry in lay.r is rewritten to a box inside the pane, and the
 // widget's own draw site, unchanged and called once, paints there. It can't call the draw site twice with two rects:
-// the kit has one drag owner (c.Dragging()) and a single wheel consumer (c.WheelIn), and hovering() would register twice.
+// the kit has one drag owner (c.Dragging()) and a single wheel consumer (c.WheelIn), and Hovering() would register twice.
 //
 // Exactly once per host per rebuild: host sets are disjoint (the reader drops a duplicate claim), so no key is
 // rewritten twice; a second reparent would compose the pane offset onto an already-reparented rect and walk the widget

@@ -175,14 +175,14 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * scrollStepPx
+		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
-	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
+	track := sdl.Rect{X: listR.X + listR.W - ScrollBarW, Y: listR.Y, W: ScrollBarW, H: listR.H}
 	a.activeScreen().debugPktScroll = c.VScrollbar("debugpkts", track, a.activeScreen().debugPktScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
-	rowW := listR.W - scrollBarW - 12
+	rowW := listR.W - ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugPktScroll
 	now := a.now()
 	for i := range a.activeScreen().debugPktBuf {
@@ -483,14 +483,14 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * scrollStepPx
+		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * ScrollStepPx
 	}
 	contentH := int32(len(a.debugLog)) * debugRowH
-	track := sdl.Rect{X: logR.X + logR.W - scrollBarW, Y: logR.Y, W: scrollBarW, H: logR.H}
+	track := sdl.Rect{X: logR.X + logR.W - ScrollBarW, Y: logR.Y, W: ScrollBarW, H: logR.H}
 	a.activeScreen().debugLogScroll = c.VScrollbar("debuglog", track, a.activeScreen().debugLogScroll, contentH, logR.H)
 	clipPrev := c.PushClip(logR)
 	defer c.PopClip(clipPrev)
-	rowW := logR.W - scrollBarW - 12
+	rowW := logR.W - ScrollBarW - 12
 	rowY := logR.Y - a.activeScreen().debugLogScroll
 	for i := len(a.debugLog) - 1; i >= 0; i-- { // newest first
 		if rowY > logR.Y+logR.H {
@@ -551,7 +551,7 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 		themeName = "(none - default AO2 look)"
 	}
 	line("Theme: "+themeName, ColAccent)
-	f := a.themeFonts.e[elemICChatlog]
+	f := a.themeFonts.e[ElemICChatlog]
 	switch {
 	case !f.dressed():
 		line("ic_chatlog: undressed - draws in the client's own font chain", ColTextDim)
@@ -575,14 +575,14 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * scrollStepPx
+		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH
-	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
+	track := sdl.Rect{X: listR.X + listR.W - ScrollBarW, Y: listR.Y, W: ScrollBarW, H: listR.H}
 	a.activeScreen().debugFontScroll = c.VScrollbar("debugfonts", track, a.activeScreen().debugFontScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
-	rowW := listR.W - scrollBarW - 12
+	rowW := listR.W - ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugFontScroll
 	for i := range a.activeScreen().debugFontBuf {
 		if rowY > listR.Y+listR.H {

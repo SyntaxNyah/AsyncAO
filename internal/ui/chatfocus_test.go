@@ -45,7 +45,7 @@ func TestTypingClaimsTheICInputOnTheFIRSTKeystroke(t *testing.T) {
 	// frame 2 it is in the list a pre-screen reader sees. That one-frame lag is the
 	// same one the Tab cycle has always run on.
 	driveFrames(a, 2)
-	if !a.ctx.fieldDrewLastFrame(icFieldID) {
+	if !a.ctx.FieldDrewLastFrame(icFieldID) {
 		t.Fatal("the fixture's courtroom painted no IC input, so nothing below is measuring the claim")
 	}
 	a.ctx.focusID = "" // nothing focused, which is the whole precondition
@@ -80,16 +80,16 @@ func TestBeginDrawPublishesTheDrawnFieldOrder(t *testing.T) {
 	if len(c.fieldSeq) != 0 {
 		t.Fatalf("the new pass started with %d fields already registered — Tab order would double up", len(c.fieldSeq))
 	}
-	if !c.fieldDrewLastFrame(icFieldID) || !c.fieldDrewLastFrame("showname") {
+	if !c.FieldDrewLastFrame(icFieldID) || !c.FieldDrewLastFrame("showname") {
 		t.Fatal("the fields painted last pass are not reported as on screen — every pre-screen reader is blind")
 	}
-	if c.fieldDrewLastFrame("areasearch") {
+	if c.FieldDrewLastFrame("areasearch") {
 		t.Error("a field that never drew is reported as on screen")
 	}
 	// A pass that draws no field publishes an empty list: "on screen" must mean the
 	// last pass, not the last pass that happened to have fields.
 	c.BeginDraw()
-	if c.fieldDrewLastFrame(icFieldID) {
+	if c.FieldDrewLastFrame(icFieldID) {
 		t.Error("a field-less pass still reports the IC box on screen — a hidden IC bar would take focus it cannot show")
 	}
 	// The swap allocates nothing: it runs at the top of every drawn frame, inside

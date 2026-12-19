@@ -95,12 +95,12 @@ func serverSecurityColor(e *network.ServerEntry) sdl.Color {
 func (a *App) serverButton(r sdl.Rect, label string, look serverLook, isBold bool) bool {
 	c := a.ctx
 	fill, edge, ink := look.fill, look.edge, look.ink
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		fill, edge, ink = look.hoverFill, look.hoverEdge, look.hoverInk
 	}
 	c.RoundRect(r, a.wardRad(wardRadSeg), 1, fill, edge)
-	face := c.chromeFace()
-	w, _ := c.fontTextWidth(face, label, isBold)
+	face := c.ChromeFace()
+	w, _ := c.FontTextWidth(face, label, isBold)
 	c.LabelClippedFont(face, r.X+max((r.W-w)/2, 0), r.Y+(r.H-a.wardLineH())/2, r.W, label, ink, isBold)
 	return c.ClickedIn(r)
 }
@@ -137,7 +137,7 @@ func (a *App) serverField(id string, r sdl.Rect, value, hint string, isLocked bo
 func (a *App) serverCheck(x, midY int32, label string, isOn bool, ink sdl.Color) bool {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: serverCheckW(c, label), H: serverBarButtonH}
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		ink = wcText
 	}
 	a.wardCheck(x, midY-wardCheckPx/2, isOn)
@@ -152,7 +152,7 @@ func (a *App) serverLink(x, midY int32, label string, do serverAction) {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: c.TextWidth(label), H: serverBarButtonH}
 	ink := a.ward.accent
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		ink = a.serverPale()
 	}
 	c.Label(x, midY-a.wardLineH()/2, label, ink)
@@ -167,7 +167,7 @@ func (a *App) serverClose(x, midY int32, do serverAction) {
 	c := a.ctx
 	r := sdl.Rect{X: x, Y: midY - serverBarButtonH/2, W: serverBarButtonH, H: serverBarButtonH}
 	ink := lcDim
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		c.FillRound(sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, a.wardRad(wardRadSeg), lcLine)
 		ink = wcText
 	}

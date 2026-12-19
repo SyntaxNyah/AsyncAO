@@ -263,8 +263,8 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 	hoverArea := compactToolboxHoverRect(grip)
 	// The strip is published as an overlay covering the widgets beneath it, so own the pointer or it would blank our
 	// own widgets. lat.mark predates our publication, so an earlier overlay (the menu bar's dropdown) still blanks us.
-	prevOwner := c.pushOverlayOwner(lat.mark)
-	defer c.popOverlayOwner(prevOwner)
+	prevOwner := c.PushOverlayOwner(lat.mark)
+	defer c.PopOverlayOwner(prevOwner)
 	expanded := lat.expanded
 
 	if expanded && !a.d.Prefs.Load().ToolboxSeen {
@@ -324,7 +324,7 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 		cw := compactChipH // square icon chip
 		x -= cw + 4
 		chip := sdl.Rect{X: x, Y: grip.Y + (compactGripH-compactChipH)/2, W: cw, H: compactChipH}
-		hover := c.hovering(chip)
+		hover := c.Hovering(chip)
 		bg := ColPanel
 		if hover {
 			bg = ColPanelHi
@@ -335,7 +335,7 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 		}
 		// The background follows the chrome shape; the icon stays sharp, like a shaped button's text.
 		c.FillShaped(chip, bg)
-		c.borderShaped(chip, ColAccent)
+		c.BorderShaped(chip, ColAccent)
 		iconCol := ColText
 		if !hover {
 			iconCol = ColTextDim
@@ -385,7 +385,7 @@ func compactToolboxHoverRect(grip sdl.Rect) sdl.Rect {
 func (a *App) compactToolboxExpanded(strip, grip sdl.Rect) bool {
 	c := a.ctx
 	return a.classicEdit || a.layoutEdit || a.toolboxPinned ||
-		c.hovering(compactToolboxHoverRect(grip)) || c.hovering(strip)
+		c.Hovering(compactToolboxHoverRect(grip)) || c.Hovering(strip)
 }
 
 // compactToolboxLatch is the one answer blocking and draw share for a frame. Blocking is published at the top of the
@@ -408,7 +408,7 @@ type compactToolboxLatch struct {
 // latchCompactToolbox computes that answer. It must run inside the pass, below the theme dispatch, because
 // a.toolboxThemeRectOn is cleared every frame by drawCourtroom and re-armed only by drawCourtroomThemed.
 func (a *App) latchCompactToolbox(w, h int32) compactToolboxLatch {
-	lat := compactToolboxLatch{set: true, mark: a.ctx.overlayFenceMark()}
+	lat := compactToolboxLatch{set: true, mark: a.ctx.OverlayMark()}
 	if a.panelHidden(panelToolbox) {
 		return lat // drawCompactToolbox early-returns; nothing is painted, so nothing is fenced
 	}
@@ -429,7 +429,7 @@ func (a *App) latchCompactToolbox(w, h int32) compactToolboxLatch {
 // post-courtroom site draws), a return-to-top modal open, hidden, or collapsed, it would eat clicks over empty pixels.
 func (a *App) fenceCompactToolbox(w, h int32) {
 	c := a.ctx
-	a.toolboxFence = compactToolboxLatch{mark: c.overlayFenceMark()}
+	a.toolboxFence = compactToolboxLatch{mark: c.OverlayMark()}
 	if a.classicEdit || a.layoutEdit {
 		return
 	}
@@ -442,7 +442,7 @@ func (a *App) fenceCompactToolbox(w, h int32) {
 	if !a.toolboxFence.expanded {
 		return
 	}
-	c.fenceOverlay(a.toolboxFence.strip)
+	c.AddOverlay(a.toolboxFence.strip)
 }
 
 // compactToolboxStripRect is the strip's footprint (grip + chips), routed through the slotToolbox override.
@@ -646,7 +646,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	}
 	c := a.ctx
 	if !a.ownsMouse(floatID{layer: floatPieces}) {
-		defer c.restorePointer(c.hidePointer())
+		defer c.RestorePointer(c.HidePointer())
 	}
 	panel := a.toolboxPiecesRect(w, h)
 	c.Fill(panel, ColPanel)
@@ -686,13 +686,13 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	needsBar := contentH > body.H
 	barReserve := int32(0)
 	if needsBar {
-		barReserve = scrollBarW + scrollBarGap
+		barReserve = ScrollBarW + scrollBarGap
 	}
 	if !c.Ctrl() {
-		a.toolboxPiecesScroll -= c.WheelIn(body) * scrollStepPx
+		a.toolboxPiecesScroll -= c.WheelIn(body) * ScrollStepPx
 	}
 	if needsBar {
-		track := sdl.Rect{X: body.X + body.W - scrollBarW - pad, Y: body.Y, W: scrollBarW, H: body.H}
+		track := sdl.Rect{X: body.X + body.W - ScrollBarW - pad, Y: body.Y, W: ScrollBarW, H: body.H}
 		a.toolboxPiecesScroll = c.VScrollbar("toolboxpieces", track, a.toolboxPiecesScroll, contentH, body.H)
 	} else {
 		a.toolboxPiecesScroll = 0

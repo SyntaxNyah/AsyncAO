@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -196,12 +197,12 @@ func TestInkReadabilityGuard(t *testing.T) {
 	if lum < 18 || lum > 32 {
 		t.Fatalf("avgSkinLuma = %d, want ≈24 for the flat dark skin", lum)
 	}
-	black := colLuma(sdl.Color{R: 16, G: 16, B: 16, A: 255})
-	white := colLuma(sdl.Color{R: 235, G: 235, B: 235, A: 255})
-	if absInt(black-lum) >= minInkSkinContrast {
+	black := Luma(sdl.Color{R: 16, G: 16, B: 16, A: 255})
+	white := Luma(sdl.Color{R: 235, G: 235, B: 235, A: 255})
+	if value.Abs(black-lum) >= MinInkContrast {
 		t.Error("near-black ink on a dark skin must fall below the contrast floor")
 	}
-	if absInt(white-lum) < minInkSkinContrast {
+	if value.Abs(white-lum) < MinInkContrast {
 		t.Error("white ink on a dark skin must clear the contrast floor")
 	}
 
@@ -217,33 +218,33 @@ func TestInkReadabilityGuard(t *testing.T) {
 // GrayGarden = black on black settings) gets readable ink re-derived from
 // the panel's lightness; switching back restores the stock palette.
 func TestApplyThemePaletteReadabilityFloor(t *testing.T) {
-	defer applyThemePalette(theme.Palette{}) // restore stock for other tests
+	defer ApplyThemePalette(theme.Palette{}) // restore stock for other tests
 	rgb := func(r, g, b uint8) *theme.RGB { return &theme.RGB{R: r, G: g, B: b} }
 
 	// Black-on-black sheet → light ink wins.
-	applyThemePalette(theme.Palette{Text: rgb(10, 10, 10), Panel: rgb(18, 18, 20)})
-	if absInt(colLuma(ColText)-colLuma(ColPanel)) < minInkSkinContrast {
+	ApplyThemePalette(theme.Palette{Text: rgb(10, 10, 10), Panel: rgb(18, 18, 20)})
+	if value.Abs(Luma(ColText)-Luma(ColPanel)) < MinInkContrast {
 		t.Errorf("dark-on-dark sheet kept unreadable ink: text %v panel %v", ColText, ColPanel)
 	}
 
 	// White-on-white sheet → dark ink wins.
-	applyThemePalette(theme.Palette{Text: rgb(245, 245, 245), Panel: rgb(230, 230, 235)})
-	if absInt(colLuma(ColText)-colLuma(ColPanel)) < minInkSkinContrast {
+	ApplyThemePalette(theme.Palette{Text: rgb(245, 245, 245), Panel: rgb(230, 230, 235)})
+	if value.Abs(Luma(ColText)-Luma(ColPanel)) < MinInkContrast {
 		t.Errorf("light-on-light sheet kept unreadable ink: text %v panel %v", ColText, ColPanel)
 	}
-	if colLuma(ColText) >= paletteLightPanelLuma {
+	if Luma(ColText) >= PaletteLightPanelLuma {
 		t.Error("light panels must take dark ink, not light")
 	}
 
 	// A readable sheet passes through untouched.
-	applyThemePalette(theme.Palette{Text: rgb(220, 230, 240), Panel: rgb(27, 39, 53)})
+	ApplyThemePalette(theme.Palette{Text: rgb(220, 230, 240), Panel: rgb(27, 39, 53)})
 	if (ColText != sdl.Color{R: 220, G: 230, B: 240, A: 255}) {
 		t.Errorf("readable sheet text must apply verbatim, got %v", ColText)
 	}
 
 	// Empty palette restores stock exactly.
-	applyThemePalette(theme.Palette{})
-	if ColText != defaultKitColors[4] || ColPanel != defaultKitColors[1] {
+	ApplyThemePalette(theme.Palette{})
+	if ColText != DefaultColors[4] || ColPanel != DefaultColors[1] {
 		t.Error("empty palette must restore the stock kit colors")
 	}
 }

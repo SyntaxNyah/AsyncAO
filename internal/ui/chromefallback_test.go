@@ -31,7 +31,7 @@ func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 	// ASCII must never leave the embedded chrome face — this is the fast path that
 	// ~800 call sites take on every frame.
 	for _, s := range []string{"", "Objection!", "Settings", "1234567890"} {
-		if got := c.chromeFaceFor(s); got != c.font {
+		if got := c.ChromeFaceFor(s); got != c.font {
 			t.Errorf("ASCII %q resolved off the chrome face — the common path must not change", s)
 		}
 	}
@@ -52,7 +52,7 @@ func TestChromeLabelFallsBackForNonLatin(t *testing.T) {
 	// The embedded face has no Tifinagh. Before the fix this drew a box; now it
 	// must resolve to whichever loaded face covers it.
 	const tifinagh = "ⵜⵉⴼ" // ⵜⵉⴼ
-	if got := c.chromeFaceFor(tifinagh); got == c.font {
+	if got := c.ChromeFaceFor(tifinagh); got == c.font {
 		t.Error("a Tifinagh chrome label still resolves to the embedded Latin face — it will draw tofu")
 	}
 
@@ -80,9 +80,9 @@ func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	prev := c.pushPanelFont(c.BigFont())
-	defer c.popPanelFont(prev)
-	if got := c.chromeFaceFor("ⵜⵉⴼ"); got != c.BigFont() {
+	prev := c.PushPanelFont(c.BigFont())
+	defer c.PopPanelFont(prev)
+	if got := c.ChromeFaceFor("ⵜⵉⴼ"); got != c.BigFont() {
 		t.Error("a panel-dressed face was swapped by the chrome fallback")
 	}
 }
@@ -121,7 +121,7 @@ func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
 	// broad tier — precisely the case the census exists for.
 	const hieroglyph = "\U00013000"
 	c.missingN = 0
-	c.chromeFaceFor(hieroglyph)
+	c.ChromeFaceFor(hieroglyph)
 	if c.missingN == 0 {
 		t.Error("an uncoverable chrome label queued nothing — the census will never be asked, so it draws a box forever")
 	}
@@ -129,7 +129,7 @@ func TestUncoveredChromeLabelAsksTheCensus(t *testing.T) {
 	// And the SECOND frame must queue nothing: the pick is memoized, so this must
 	// not become per-frame work.
 	c.missingN = 0
-	c.chromeFaceFor(hieroglyph)
+	c.ChromeFaceFor(hieroglyph)
 	if c.missingN != 0 {
 		t.Errorf("the same label queued %d rune(s) again — the census hand-off leaked onto the per-frame path", c.missingN)
 	}
@@ -149,9 +149,9 @@ func TestChromeFallbackIsFreeForASCII(t *testing.T) {
 	defer c.Destroy()
 
 	const label = "Present Evidence"
-	c.chromeFaceFor(label) // warm anything warmable
+	c.ChromeFaceFor(label) // warm anything warmable
 	if n := testing.AllocsPerRun(500, func() {
-		_ = c.chromeFaceFor(label)
+		_ = c.ChromeFaceFor(label)
 	}); n != 0 {
 		t.Errorf("the ASCII chrome-label gate allocates %v per call, want 0", n)
 	}

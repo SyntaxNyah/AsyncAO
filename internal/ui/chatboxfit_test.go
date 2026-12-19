@@ -225,7 +225,7 @@ func TestShownameAlignZeroValueIsLeft(t *testing.T) {
 func TestClassicChatOverlayInsetValuesUnchanged(t *testing.T) {
 	// chatOverlayBoldNudge is deliberately GONE from this list, and from the client
 	// (F1b): the showname's weight is now rasterized into the glyphs by
-	// labelEmoji instead of drawn a second time one logical pixel to the right.
+	// LabelEmoji instead of drawn a second time one logical pixel to the right.
 	// That offset was the only inset here that was not a layout value — it was a
 	// rendering trick — and at a fractional UI scale it multiplied into a visible
 	// double image. Every remaining inset is unchanged, which is what this test is for.
@@ -392,7 +392,7 @@ func TestCanonFontPctOpensTheSameFaceSize(t *testing.T) {
 // TestCanvasFontFoldDoesNotThrashOnDragResize is the performance contract.
 //
 // Every fontSet keys on the percent, and a rebuild there closes and re-opens the
-// whole chain and then calls purgeTextCache — which destroys every cached label
+// whole chain and then calls PurgeTextCache — which destroys every cached label
 // texture and the entire text atlas. That is priced as a settings action. Folding
 // the canvas scale in means the percent now moves with the WINDOW, and a live
 // drag-resize delivers a new size every frame, so the fold must not ask for a new
@@ -532,10 +532,10 @@ func TestThemeLayoutBakesTheCanvasTextScale(t *testing.T) {
 	if fit.textScalePct() != DefaultScalePct {
 		t.Fatalf("Native at a window larger than the canvas baked textPct %d, want %d", fit.textScalePct(), DefaultScalePct)
 	}
-	if got, want := b.themedChatPct(elemMessage, b.chatPct, fit), b.messagePct(); got != want {
+	if got, want := b.themedChatPct(ElemMessage, b.chatPct, fit), b.messagePct(); got != want {
 		t.Fatalf("themed message scale %d != unfolded %d at 1:1 — the default must not move", got, want)
 	}
-	if got, want := b.themedChatPct(elemShowname, DefaultScalePct, fit), b.elemPct(elemShowname, DefaultScalePct); got != want {
+	if got, want := b.themedChatPct(ElemShowname, DefaultScalePct, fit), b.elemPct(ElemShowname, DefaultScalePct); got != want {
 		t.Fatalf("themed showname scale %d != unfolded %d at 1:1", got, want)
 	}
 }

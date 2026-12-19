@@ -24,7 +24,7 @@ const (
 	// (a 4K char-select grid draws about 1200 labels), so a purge stays rare.
 	textCacheMax = 2048
 
-	scrollStepPx = 32
+	ScrollStepPx = 32
 	caretBlink   = 500 * time.Millisecond
 	// doubleClickWindow/Slop: a second left release within the window and within a few logical px of the first.
 	doubleClickWindow = 400 * time.Millisecond
@@ -37,8 +37,8 @@ const (
 	// fractional scale.
 	fieldCaretWLog = 2
 
-	// scrollBarW is the scrollbar lane beside scrolling lists and text areas.
-	scrollBarW int32 = 12
+	// ScrollBarW is the scrollbar lane beside scrolling lists and text areas.
+	ScrollBarW int32 = 12
 	// scrollThumbMinPx keeps the scrollbar thumb grabbable on long lists.
 	scrollThumbMinPx = 24
 	// scrollGrabSlopPx widens the scrollbar's hit zone so drags don't drop when the cursor drifts.
@@ -82,7 +82,7 @@ const (
 	// tooltipMinW keeps a tooltip readable in a narrow window; tooltipBgAlpha is its backdrop.
 	tooltipMinW    = 40
 	tooltipBgAlpha = 235
-	// clipNowhereAt puts clipNowhere far outside any window.
+	// clipNowhereAt puts ClipNowhere far outside any window.
 	clipNowhereAt = -1 << 14
 )
 
@@ -186,7 +186,7 @@ type Ctx struct {
 	fontDev, fontBigDev *ttf.Font
 
 	// panelFont is the chrome face for the panel being drawn, nil for the client's own; widgets read it via
-	// chromeFace(). An override, never a swap of c.font: every font-lifetime guard compares against c.font, so
+	// ChromeFace(). An override, never a swap of c.font: every font-lifetime guard compares against c.font, so
 	// assigning over it would Close a face still in use. BeginFrame also zeroes it, so a panic can't leave the client
 	// in one panel's font.
 	panelFont *ttf.Font
@@ -194,7 +194,7 @@ type Ctx struct {
 	// face.
 	panelWidth map[panelWidthKey]int32
 	// logDevWidth memoises devTextWidthWeight, the device-face width for log selection; separate from panelWidth, which
-	// holds logical widths for the same key. Keyed by the logical font so purgeTextCache covers it.
+	// holds logical widths for the same key. Keyed by the logical font so PurgeTextCache covers it.
 	logDevWidth map[panelWidthKey]int32
 
 	// User-scaled font sets (chat box, log/OOC lists): the user's chain plus the embedded last resort.
@@ -213,7 +213,7 @@ type Ctx struct {
 	// textDevPct is the device font scale (device px = logical px × textDevPct/100). Normally uiPct; export and
 	// offscreen paths set it to DefaultScalePct so the UI scale can't leak into export resolution.
 	textDevPct int32
-	// fontChain holds the override TTF/TTC bytes in chain order (≤ fontChainCap); they must outlive their fonts,
+	// fontChain holds the override TTF/TTC bytes in chain order (≤ FontChainCap); they must outlive their fonts,
 	// because RWFromMem points straight at them.
 	fontChain    [][]byte
 	fontNames    []string // diagnostics (settings status line)
@@ -223,7 +223,7 @@ type Ctx struct {
 	// pickMemo caches per-line font picks and whether the pick fully covers the line; a coverage scan per rune per row
 	// every frame would be too slow. Cleared on any font rebuild.
 	pickMemo map[pickKey]pickResult
-	// coverHint is the last pick, so the covers() call right after *FontFor is a compare. coversFace is correct on a
+	// coverHint is the last pick, so the covers() call right after *FontFor is a compare. CoversFace is correct on a
 	// miss.
 	coverHintFont *ttf.Font
 	coverHintText string
@@ -257,11 +257,11 @@ type Ctx struct {
 	// last, so they never outrank a curated pick.
 	censusData  [][]byte
 	censusCover []*sfnt.Font
-	// missingRunes records runes nothing could draw, drained once a frame by the App. A fixed array because coverRunes
+	// missingRunes records runes nothing could draw, drained once a frame by the App. A fixed array because CoverRunes
 	// must not allocate; once full it stops recording, and the next frame picks up what is still missing.
-	missingRunes [censusQueueCap]rune
+	missingRunes [CensusQueueCap]rune
 	missingN     int
-	// Per-element theme faces from courtroom_fonts.ini, read off-thread (≤ themeFaceCap). The bytes must outlive the
+	// Per-element theme faces from courtroom_fonts.ini, read off-thread (≤ ThemeFaceCap). The bytes must outlive the
 	// faces, so SetThemeFaces closes the element sets first. themeFaceCover holds the index-aligned sfnt cmap face.
 	themeFaceData  [][]byte
 	themeFaceCover []*sfnt.Font
@@ -270,8 +270,8 @@ type Ctx struct {
 	themeFaceQt []theme.QtRowPitch
 	// One logical and one device set per element, not per face: each pins its own size, or two elements at different
 	// sizes would make buildSet rebuild and purge on every draw. Built on first use.
-	themeElemSets    [themeFontElemCount]fontSet
-	themeElemSetsDev [themeFontElemCount]fontSet
+	themeElemSets    [ThemeFontElemCount]fontSet
+	themeElemSetsDev [ThemeFontElemCount]fontSet
 
 	// uiPct is the global render scale percent; mouse coordinates unproject through it so hit-tests stay exact.
 	uiPct int32
@@ -345,7 +345,7 @@ type Ctx struct {
 	muted   bool
 	dropped string      // SDL_DROPFILE path this frame ("" = none)
 	hotkey  sdl.Keycode // non-clipboard Ctrl chord this frame (0 = none)
-	// clipOn/clipRect mirror the renderer clip so hovering() can refuse hits outside it without a cgo query per hit
+	// clipOn/clipRect mirror the renderer clip so Hovering() can refuse hits outside it without a cgo query per hit
 	// test.
 	clipOn   bool
 	clipRect sdl.Rect
@@ -370,7 +370,7 @@ type Ctx struct {
 	shapeSrcScratch  sdl.Rect // 9-slice source-rect scratch (never &local)
 	shapeDstScratch  sdl.Rect // 9-slice dest-rect scratch (never &local)
 	tipText          string   // hover hint to paint at end-of-frame ("" = none)
-	// tipAnchor is what the armed tip describes, unioned with any group rect; drawTooltip keeps the box off it. Zero =
+	// tipAnchor is what the armed tip describes, unioned with any group rect; DrawTooltip keeps the box off it. Zero =
 	// none.
 	tipAnchor sdl.Rect
 	// tipGroup is a container's claim on a run of child tooltips; one rect, as one tooltip can be armed per frame.
@@ -442,21 +442,21 @@ type Ctx struct {
 	modalRelease bool
 	ddDraws      []ddDraw // deferred overlay draws this frame (0 or 1)
 
-	// Overlay registry (overlayfence.go): rects from chrome painted over other widgets, so hovering() can refuse hits
+	// Overlay registry: rects from chrome painted over other widgets, so Hovering() can refuse hits
 	// under them in a single-pass kit. A fixed array (hard rule 4). overlayOwner suspends the test for the occluder's
 	// own widgets; overlayOwnerMark limits that to its own publication onwards, as registry order is paint order.
-	// Zeroed every BeginFrame, so an unreleased entry can't freeze the UI. overlayFenceDrops counts refusals when full,
+	// Zeroed every BeginFrame, so an unreleased entry can't freeze the UI. overlayDrops counts refusals when full,
 	// which are otherwise silent.
-	overlayFences     [overlayFenceCap]sdl.Rect
-	overlayFenceN     int
-	overlayFenceDrops int
-	overlayOwner      bool
-	overlayOwnerMark  int
+	overlayRects     [overlayCap]sdl.Rect
+	overlayN         int
+	overlayDrops     int
+	overlayOwner     bool
+	overlayOwnerMark int
 
 	// Pointer blocking: the floating panel runs the courtroom pass blind while the cursor is over it, then restores
 	// state.
-	ptrFenced     bool
-	fencedPointer pointerState
+	pointerBlocked bool
+	blockedPointer PointerState
 
 	// hover preview tracking
 	hoverID    string
@@ -475,7 +475,7 @@ type Ctx struct {
 
 	textCache map[textKey]cachedText
 	atlas     []*atlasPage // shared label pages (≤ textAtlasMaxPages)
-	// rowLabelRight is the right edge for chrome row labels, 0 = unset, within pushRowLabelLimit / popRowLabelLimit.
+	// rowLabelRight is the right edge for chrome row labels, 0 = unset, within PushRowLabelLimit / PopRowLabelLimit.
 	// rowLabelMemo holds its truncations.
 	rowLabelRight int32
 	rowLabelMemo  map[rowLabelKey]string
@@ -487,7 +487,7 @@ type Ctx struct {
 	// valid.
 	devWidthCache map[string]int32
 	// emojiCache holds multi-font rasters for labels mixing text with colour emoji. Entries own dedicated textures, are
-	// bounded, and are destroyed on purge (purgeTextCache) and on SetEmojiFont.
+	// bounded, and are destroyed on purge (PurgeTextCache) and on SetEmojiFont.
 	emojiCache map[emojiKey]*render.MessageRaster
 	// markdownCache holds rasterized markdown blocks (markdown.go); markdownLineH is their line height once one is built.
 	markdownCache map[markdownKey]*render.MessageRaster
@@ -524,22 +524,22 @@ type panelWidthKey struct {
 	bold bool
 }
 
-// chromeFace is the panel's face when one is set, else c.font, which keeps the same cache key and atlas position.
-func (c *Ctx) chromeFace() *ttf.Font {
+// ChromeFace is the panel's face when one is set, else c.font, which keeps the same cache key and atlas position.
+func (c *Ctx) ChromeFace() *ttf.Font {
 	if c.panelFont != nil {
 		return c.panelFont
 	}
 	return c.font
 }
 
-// chromeFaceFor is chromeFace for a known string: for non-ASCII, the chrome set's first face, which carries the
+// ChromeFaceFor is ChromeFace for a known string: for non-ASCII, the chrome set's first face, which carries the
 // fallback chain. A panel face is returned as is, being the first face of its element's set.
-func (c *Ctx) chromeFaceFor(text string) *ttf.Font {
-	face := c.chromeFace()
+func (c *Ctx) ChromeFaceFor(text string) *ttf.Font {
+	face := c.ChromeFace()
 	if !hasNonASCII(text) {
 		return face
 	}
-	c.noteScript(text) // latch the off-thread fallback load, exactly as ChatFontFor does
+	c.NoteScript(text) // latch the off-thread fallback load, exactly as ChatFontFor does
 	if c.panelFont != nil {
 		return face
 	}
@@ -560,9 +560,9 @@ func hasNonASCII(s string) bool {
 	return false
 }
 
-// pushPanelFont sets f as the chrome face and returns the previous one: defer c.popPanelFont(c.pushPanelFont(face)). By
+// PushPanelFont sets f as the chrome face and returns the previous one: defer c.PopPanelFont(c.PushPanelFont(face)). By
 // value because a restore closure allocates per call on per-frame draws. A nil face or the chrome face writes nothing.
-func (c *Ctx) pushPanelFont(f *ttf.Font) *ttf.Font {
+func (c *Ctx) PushPanelFont(f *ttf.Font) *ttf.Font {
 	prev := c.panelFont
 	if f != nil && f != c.font {
 		c.panelFont = f
@@ -570,8 +570,8 @@ func (c *Ctx) pushPanelFont(f *ttf.Font) *ttf.Font {
 	return prev
 }
 
-// popPanelFont restores what pushPanelFont returned, always via defer so an early return can't leak the face.
-func (c *Ctx) popPanelFont(prev *ttf.Font) { c.panelFont = prev }
+// PopPanelFont restores what PushPanelFont returned, always via defer so an early return can't leak the face.
+func (c *Ctx) PopPanelFont(prev *ttf.Font) { c.panelFont = prev }
 
 // fontSet is one scaled chain: overrides, embedded, then fallbacks. cover holds each entry's sfnt face, because
 // SDL_ttf's GlyphMetrics returns .notdef metrics without error and can't report coverage.
@@ -589,8 +589,8 @@ type fontSet struct {
 	emoji *ttf.Font
 }
 
-// fontChainCap bounds the override chain (a primary plus a few CJK fallbacks).
-const fontChainCap = 4
+// FontChainCap bounds the override chain (a primary plus a few CJK fallbacks).
+const FontChainCap = 4
 
 // ChatFont returns the IC box primary font at pct percent of the chrome size; ChatFontFor picks per text.
 func (c *Ctx) ChatFont(pct int) *ttf.Font {
@@ -600,7 +600,7 @@ func (c *Ctx) ChatFont(pct int) *ttf.Font {
 // ChatFontFor returns the chat set's first face and records whether it covers text; non-ASCII requests the fallback
 // load.
 func (c *Ctx) ChatFontFor(pct int, text string) *ttf.Font {
-	c.noteScript(text)
+	c.NoteScript(text)
 	return c.pickSet(&c.chatSet, pct, text)
 }
 
@@ -616,19 +616,19 @@ func (c *Ctx) LogFont(pct int) *ttf.Font {
 
 // LogFontFor picks the covering font for one log line (see ChatFontFor).
 func (c *Ctx) LogFontFor(pct int, text string) *ttf.Font {
-	c.noteScript(text)
+	c.NoteScript(text)
 	return c.pickSet(&c.logSet, pct, text)
 }
 
 // ThemeFont returns element el's primary face at pct, from el's own fontSet: the theme's family when face indexes one,
 // else the user's chain.
-func (c *Ctx) ThemeFont(el themeFontElem, face, pct int) *ttf.Font {
+func (c *Ctx) ThemeFont(el ThemeFontElem, face, pct int) *ttf.Font {
 	return c.themeFontsFor(el, face, pct)[0]
 }
 
 // ThemeFontFor is ThemeFont with the per-line coverage pick (see ChatFontFor).
-func (c *Ctx) ThemeFontFor(el themeFontElem, face, pct int, text string) *ttf.Font {
-	c.noteScript(text)
+func (c *Ctx) ThemeFontFor(el ThemeFontElem, face, pct int, text string) *ttf.Font {
+	c.NoteScript(text)
 	s := &c.themeElemSets[el]
 	return c.pickIn(s, c.themeFontsFor(el, face, pct), pct, text)
 }
@@ -636,8 +636,8 @@ func (c *Ctx) ThemeFontFor(el themeFontElem, face, pct int, text string) *ttf.Fo
 // SetThemeFaces installs theme face bytes (nil clears). The element sets alias the outgoing bytes (RWFromMem), so they
 // are closed here before the bytes lose their last reference. Render thread.
 func (c *Ctx) SetThemeFaces(data [][]byte) {
-	if len(data) > themeFaceCap {
-		data = data[:themeFaceCap]
+	if len(data) > ThemeFaceCap {
+		data = data[:ThemeFaceCap]
 	}
 	if len(data) == 0 && c.themeFaceData == nil {
 		return // already clear — the overwhelmingly common no-theme-font case
@@ -653,7 +653,7 @@ func (c *Ctx) SetThemeFaces(data [][]byte) {
 	}
 	c.fontChainGen++ // every fontSet (global AND per-element) rebuilds; wrap caches invalidate
 	// Labels, emoji rasters and line picks key on the old face pointers; a theme apply is a user action.
-	c.purgeTextCache()
+	c.PurgeTextCache()
 	c.pickMemo = nil
 	c.coverHintFont = nil
 }
@@ -683,10 +683,10 @@ func (c *Ctx) dropThemeElemSets() {
 	}
 }
 
-// noteScript raises the load requests the first time a script is seen: broad fallback on any non-ASCII rune, CJK on a
+// NoteScript raises the load requests the first time a script is seen: broad fallback on any non-ASCII rune, CJK on a
 // CJK rune, kept separate so the first European accent can't swallow a later CJK request. Settled, it skips the byte
 // scan.
-func (c *Ctx) noteScript(text string) {
+func (c *Ctx) NoteScript(text string) {
 	needBroad := c.fallbackData == nil && !c.fallbackAsked
 	needCJK := c.cjkData == nil && !c.cjkAsked
 	needEmoji := c.emojiData == nil && !c.emojiAsked && c.emojiLoad != nil
@@ -738,7 +738,7 @@ func (c *Ctx) TakeWantsCJK() bool {
 }
 
 // pickResult is the face chosen for a line's visible runes and whether it covers every rune, invisible ones included:
-// SDL_ttf draws .notdef for any rune the face lacks. covered==false sends coversFace's reader to the per-glyph raster.
+// SDL_ttf draws .notdef for any rune the face lacks. covered==false sends CoversFace's reader to the per-glyph raster.
 type pickResult struct {
 	font    *ttf.Font
 	covered bool
@@ -800,9 +800,9 @@ func (c *Ctx) noteCoverHint(f *ttf.Font, text string, covered bool) {
 	c.coverHintFont, c.coverHintText, c.coverHintOK = f, text, covered
 }
 
-// coversFace reports whether the pick that returned primary covered text. No memo entry means the single-font fast
+// CoversFace reports whether the pick that returned primary covered text. No memo entry means the single-font fast
 // path, which counts as covered. Read after the matching *FontFor in the same frame; primary identifies the set.
-func (c *Ctx) coversFace(primary *ttf.Font, text string) bool {
+func (c *Ctx) CoversFace(primary *ttf.Font, text string) bool {
 	if primary != nil && primary == c.coverHintFont && text == c.coverHintText {
 		return c.coverHintOK
 	}
@@ -815,7 +815,7 @@ func (c *Ctx) coversFace(primary *ttf.Font, text string) bool {
 }
 
 // setPairCount is every (logical, device) pair: chat, log, chrome, list, plus one per theme-dressable element.
-const setPairCount = 4 + int(themeFontElemCount)
+const setPairCount = 4 + int(ThemeFontElemCount)
 
 // setPairs returns every pair in one place, so setOf, setIndexOf, Destroy and SetChromeFont can't miss a set.
 // A fixed array, walked only on raster-build paths and font swaps.
@@ -825,7 +825,7 @@ func (c *Ctx) setPairs() [setPairCount][2]*fontSet {
 	out[1] = [2]*fontSet{&c.logSet, &c.logSetDev}
 	out[2] = [2]*fontSet{&c.chromeSet, &c.chromeSetDev}
 	out[3] = [2]*fontSet{&c.listSet, &c.listSetDev}
-	for i := 0; i < int(themeFontElemCount); i++ {
+	for i := 0; i < int(ThemeFontElemCount); i++ {
 		out[4+i] = [2]*fontSet{&c.themeElemSets[i], &c.themeElemSetsDev[i]}
 	}
 	return out
@@ -844,9 +844,9 @@ func (c *Ctx) setOf(primary *ttf.Font) *fontSet {
 	return nil
 }
 
-// coverRunes returns each rune's face: the first in primary's set whose cmap has it, else primary. Once per raster
+// CoverRunes returns each rune's face: the first in primary's set whose cmap has it, else primary. Once per raster
 // build.
-func (c *Ctx) coverRunes(primary *ttf.Font, runes []rune) []*ttf.Font {
+func (c *Ctx) CoverRunes(primary *ttf.Font, runes []rune) []*ttf.Font {
 	out := make([]*ttf.Font, len(runes))
 	s := c.setOf(primary)
 	if s == nil {
@@ -954,40 +954,40 @@ func (c *Ctx) setIndexOf(primary *ttf.Font) (logical, device *fontSet, idx int) 
 	return nil, nil, -1
 }
 
-// fontSetKind is the face set fontSetOf found a face in.
-type fontSetKind uint8
+// FontSetKind is the face set FontSetOf found a face in.
+type FontSetKind uint8
 
 const (
-	fontSetNone fontSetKind = iota
-	fontSetChat
-	fontSetLog
-	fontSetChrome
-	fontSetList
-	fontSetTheme // elem says which theme element
+	FontSetNone FontSetKind = iota
+	FontSetChat
+	FontSetLog
+	FontSetChrome
+	FontSetList
+	FontSetTheme // elem says which theme element
 	fontSetUnknown
 )
 
-// fontSetOf reports the set a logical face belongs to, its index there and the set's size, for the Fonts debug tab.
+// FontSetOf reports the set a logical face belongs to, its index there and the set's size, for the Fonts debug tab.
 // shared is true for the base face, which every 100% set without a custom chrome font aliases.
-func (c *Ctx) fontSetOf(font *ttf.Font) (kind fontSetKind, elem, slot, slotOf int, shared bool) {
+func (c *Ctx) FontSetOf(font *ttf.Font) (kind FontSetKind, elem, slot, slotOf int, shared bool) {
 	shared = font != nil && (font == c.font || font == c.fontDev)
 	s, _, idx := c.setIndexOf(font)
 	if s == nil {
-		return fontSetNone, -1, -1, 0, shared
+		return FontSetNone, -1, -1, 0, shared
 	}
 	switch s {
 	case &c.chatSet:
-		return fontSetChat, -1, idx, len(s.fonts), shared
+		return FontSetChat, -1, idx, len(s.fonts), shared
 	case &c.logSet:
-		return fontSetLog, -1, idx, len(s.fonts), shared
+		return FontSetLog, -1, idx, len(s.fonts), shared
 	case &c.chromeSet:
-		return fontSetChrome, -1, idx, len(s.fonts), shared
+		return FontSetChrome, -1, idx, len(s.fonts), shared
 	case &c.listSet:
-		return fontSetList, -1, idx, len(s.fonts), shared
+		return FontSetList, -1, idx, len(s.fonts), shared
 	}
 	for i := range c.themeElemSets {
 		if s == &c.themeElemSets[i] {
-			return fontSetTheme, i, idx, len(s.fonts), shared
+			return FontSetTheme, i, idx, len(s.fonts), shared
 		}
 	}
 	return fontSetUnknown, -1, idx, len(s.fonts), shared
@@ -1002,16 +1002,16 @@ func (c *Ctx) ThemeFaceRowPitch(face int, emPx int32) int32 {
 	return c.themeFaceQt[face].Pitch(emPx)
 }
 
-// censusFaceCount is how many faces the machine-font scan has added to the chain.
-func (c *Ctx) censusFaceCount() int { return len(c.censusData) }
+// CensusFaceCount is how many faces the machine-font scan has added to the chain.
+func (c *Ctx) CensusFaceCount() int { return len(c.censusData) }
 
-// deviceCoverRunes is coverRunes over the device set; once per raster build.
+// deviceCoverRunes is CoverRunes over the device set; once per raster build.
 func (c *Ctx) deviceCoverRunes(logicalPrimary *ttf.Font, runes []rune) []*ttf.Font {
 	out := make([]*ttf.Font, len(runes))
 	log, dev, _ := c.setIndexOf(logicalPrimary)
 	if log == nil || c.textDevPct == DefaultScalePct || c.textDevPct == 0 {
 		// 1:1 or unresolved: device faces are the logical faces.
-		return c.coverRunes(logicalPrimary, runes)
+		return c.CoverRunes(logicalPrimary, runes)
 	}
 	df := c.fontsForDev(log, dev, log.pct)
 	devPrimary := logicalPrimary
@@ -1049,8 +1049,8 @@ func allSameFont(fonts []*ttf.Font, f *ttf.Font) bool {
 
 // SetFontChain installs override bytes (chain order; nil clears). They must stay referenced (RWFromMem). Render thread.
 func (c *Ctx) SetFontChain(names []string, data [][]byte) {
-	if len(data) > fontChainCap {
-		names, data = names[:fontChainCap], data[:fontChainCap]
+	if len(data) > FontChainCap {
+		names, data = names[:FontChainCap], data[:FontChainCap]
 	}
 	c.fontNames, c.fontChain = names, data
 	c.chainCover = c.chainCover[:0]
@@ -1172,7 +1172,7 @@ func (c *Ctx) SetChromeFont(data []byte) bool {
 	// At 100% this just re-shares the new logical faces.
 	c.rebuildDeviceChrome()
 	// Labels, widths and line picks key on the old face pointers; a chrome swap is a settings action.
-	c.purgeTextCache()
+	c.PurgeTextCache()
 	clear(c.widthCache)
 	clear(c.devWidthCache) // device-face field memo carries the OLD chrome metrics
 	c.pickMemo = nil
@@ -1187,7 +1187,7 @@ func (c *Ctx) fontsFor(s *fontSet, pct int) []*ttf.Font {
 
 // themeFontsFor builds el's own logical set from the theme's face (face indexes themeFaceData), else the user's chain;
 // still a dedicated set, so an element the theme only sized pins its point size.
-func (c *Ctx) themeFontsFor(el themeFontElem, face, pct int) []*ttf.Font {
+func (c *Ctx) themeFontsFor(el ThemeFontElem, face, pct int) []*ttf.Font {
 	chain, cover := c.fontChain, c.chainCover
 	if face >= 0 && face < len(c.themeFaceData) && face < len(c.themeFaceCover) {
 		chain, cover = c.themeFaceData[face:face+1], c.themeFaceCover[face:face+1]
@@ -1221,7 +1221,7 @@ func (c *Ctx) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, pct,
 	}
 	if !isDevice {
 		// Keys carry the old font pointers, and rebuilds are user actions. A device rebuild skips this.
-		c.purgeTextCache()
+		c.PurgeTextCache()
 		c.pickMemo = nil
 		c.coverHintFont = nil
 	}
@@ -1330,9 +1330,9 @@ func (c *Ctx) TakeMissingRunes(dst []rune) []rune {
 }
 
 // AddCensusFace installs a face found for an undrawable rune. As SetFallbackFonts: the bytes must outlive the faces
-// (RWFromMem), every set rebuilds, and caches purge. A no-op past censusFaceCap. Render thread.
+// (RWFromMem), every set rebuilds, and caches purge. A no-op past CensusFaceCap. Render thread.
 func (c *Ctx) AddCensusFace(data []byte) {
-	if len(data) == 0 || len(c.censusData) >= censusFaceCap {
+	if len(data) == 0 || len(c.censusData) >= CensusFaceCap {
 		return
 	}
 	cover := parseCover(data)
@@ -1401,7 +1401,7 @@ func (c *Ctx) SetCJKFonts(data [][]byte) {
 		c.cjkCover = append(c.cjkCover, parseCover(d))
 	}
 	c.fontChainGen++
-	c.purgeEmojiCache() // same as SetFallbackFonts: baked coverRunes picks are chain-stale
+	c.purgeEmojiCache() // same as SetFallbackFonts: baked CoverRunes picks are chain-stale
 }
 
 // EmojiFont returns the colour-emoji face at pct, built on first use and cached per size, nil when no face is loaded.
@@ -1532,7 +1532,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 	c.ddDraws = c.ddDraws[:0]
 	// Zeroed here rather than trusting each publisher, so a pass that returns early can't freeze the UI the way a
 	// stranded modalOn would. overlayOwner resets too, so a panic can't leave overlay blocking disabled.
-	c.overlayFenceN, c.overlayFenceDrops = 0, 0
+	c.overlayN, c.overlayDrops = 0, 0
 	c.overlayOwner, c.overlayOwnerMark = false, 0
 
 	// prevMouseDown is last frame's state, for the press edge that starts a drag-selection.
@@ -1815,10 +1815,10 @@ func (c *Ctx) RenderScalePct() int32 {
 	return c.uiPct
 }
 
-// beginRenderScaleOverride / endRenderScaleOverride bracket an offscreen pass that sets its own renderer scale.
-func (c *Ctx) beginRenderScaleOverride(pct int32) { c.renderPctOverride = pct }
+// BeginRenderScaleOverride / EndRenderScaleOverride bracket an offscreen pass that sets its own renderer scale.
+func (c *Ctx) BeginRenderScaleOverride(pct int32) { c.renderPctOverride = pct }
 
-func (c *Ctx) endRenderScaleOverride() { c.renderPctOverride = 0 }
+func (c *Ctx) EndRenderScaleOverride() { c.renderPctOverride = 0 }
 
 // SetTextDevScale sets the device font scale and rebuilds device chrome. A no-op when unchanged, so it is safe per
 // frame. Render thread.
@@ -1832,7 +1832,7 @@ func (c *Ctx) SetTextDevScale(pct int) {
 	c.textDevPct = int32(pct)
 	c.rebuildDeviceChrome()
 	// Label and emoji caches carry device-face pointers that just changed; a scale change is a user action.
-	c.purgeTextCache()
+	c.PurgeTextCache()
 	clear(c.widthCache)
 	clear(c.devWidthCache) // device-face field memo carries the OLD device point size
 }
@@ -1882,10 +1882,10 @@ func (c *Ctx) toLogical(v int32) int32 {
 	return v * DefaultScalePct / c.uiPct
 }
 
-// hovering reports whether the mouse is inside r.
-func (c *Ctx) hovering(r sdl.Rect) bool {
+// Hovering reports whether the mouse is inside r.
+func (c *Ctx) Hovering(r sdl.Rect) bool {
 	// While a modal is up every other widget reads as not hovered, even one directly under an open list, so a click
-	// can't fall through. The modal owner uses raw pointIn().
+	// can't fall through. The modal owner uses raw PointIn().
 	if c.modalOn {
 		return false
 	}
@@ -1895,9 +1895,9 @@ func (c *Ctx) hovering(r sdl.Rect) bool {
 		return false
 	}
 	// A later-drawn overlay owns its pixels, and so the input there. This is the only place the registry is consulted,
-	// so raw pointIn() sites still see through unless they call c.overlayFenced. After modalOn and clipOn, which
-	// outrank it. The occluder hit-tests from inside pushOverlayOwner.
-	if c.overlayFenced(c.mouseX, c.mouseY) {
+	// so raw PointIn() sites still see through unless they call c.UnderOverlay. After modalOn and clipOn, which
+	// outrank it. The occluder hit-tests from inside PushOverlayOwner.
+	if c.UnderOverlay(c.mouseX, c.mouseY) {
 		return false
 	}
 	return c.mouseX >= r.X && c.mouseX < r.X+r.W && c.mouseY >= r.Y && c.mouseY < r.Y+r.H
@@ -1906,18 +1906,18 @@ func (c *Ctx) hovering(r sdl.Rect) bool {
 // ClickedIn reports a left-click pressed and released inside r. `c.clicked && hovering(r)` fires on the release alone,
 // so a drag ending over a navigational row would send an area transfer.
 func (c *Ctx) ClickedIn(r sdl.Rect) bool {
-	return c.clicked && c.hovering(r) &&
+	return c.clicked && c.Hovering(r) &&
 		c.downX >= r.X && c.downX < r.X+r.W && c.downY >= r.Y && c.downY < r.Y+r.H
 }
 
-// pointerState is the mouse as one part of the frame sees it.
-type pointerState struct {
+// PointerState is the mouse as one part of the frame sees it.
+type PointerState struct {
 	x, y, wheelY         int32
 	clicked, right, down bool
 }
 
-func (c *Ctx) pointer() pointerState {
-	return pointerState{x: c.mouseX, y: c.mouseY, wheelY: c.wheelY, clicked: c.clicked, right: c.rightClicked, down: c.mouseDown}
+func (c *Ctx) Pointer() PointerState {
+	return PointerState{x: c.mouseX, y: c.mouseY, wheelY: c.wheelY, clicked: c.clicked, right: c.rightClicked, down: c.mouseDown}
 }
 
 // applyCursor shows the cursor shape this frame asked for. A shape the system lacks keeps the one on screen.
@@ -1939,32 +1939,32 @@ func (c *Ctx) applyCursor() {
 	}
 }
 
-// hidePointer makes the next widgets draw as if the mouse were absent and returns the state for restorePointer. The
+// HidePointer makes the next widgets draw as if the mouse were absent and returns the state for RestorePointer. The
 // kit has no z-aware input, so this is how what lies underneath loses the mouse. Pairs nest. Keyboard is untouched.
-func (c *Ctx) hidePointer() pointerState {
-	was := c.pointer()
-	c.restorePointer(pointerState{x: -1, y: -1})
+func (c *Ctx) HidePointer() PointerState {
+	was := c.Pointer()
+	c.RestorePointer(PointerState{x: -1, y: -1})
 	return was
 }
 
-func (c *Ctx) restorePointer(p pointerState) {
+func (c *Ctx) RestorePointer(p PointerState) {
 	c.mouseX, c.mouseY, c.wheelY = p.x, p.y, p.wheelY
 	c.clicked, c.rightClicked, c.mouseDown = p.clicked, p.right, p.down
 }
 
-// fencePointer hides the mouse from everything until unfencePointer, for a dialog that outlasts one draw pass.
+// BlockPointer hides the mouse from everything until UnblockPointer, for a dialog that outlasts one draw pass.
 // Idempotent.
-func (c *Ctx) fencePointer() {
-	if !c.ptrFenced {
-		c.ptrFenced, c.fencedPointer = true, c.hidePointer()
+func (c *Ctx) BlockPointer() {
+	if !c.pointerBlocked {
+		c.pointerBlocked, c.blockedPointer = true, c.HidePointer()
 	}
 }
 
-// unfencePointer gives the mouse back; a no-op when it wasn't hidden.
-func (c *Ctx) unfencePointer() {
-	if c.ptrFenced {
-		c.ptrFenced = false
-		c.restorePointer(c.fencedPointer)
+// UnblockPointer gives the mouse back; a no-op when it wasn't hidden.
+func (c *Ctx) UnblockPointer() {
+	if c.pointerBlocked {
+		c.pointerBlocked = false
+		c.RestorePointer(c.blockedPointer)
 	}
 }
 
@@ -2014,21 +2014,21 @@ func (c *Ctx) Border(r sdl.Rect, col sdl.Color) {
 	_ = c.Ren.DrawRect(&c.cgoRect)
 }
 
-// clipNowhere is a far off-screen 1x1 rect standing in for an empty clip: SDL treats a w<=0 || h<=0 rect as "disable
+// ClipNowhere is a far off-screen 1x1 rect standing in for an empty clip: SDL treats a w<=0 || h<=0 rect as "disable
 // clipping" (SDL_render.c), the opposite of what the caller wants.
-var clipNowhere = sdl.Rect{X: clipNowhereAt, Y: clipNowhereAt, W: 1, H: 1}
+var ClipNowhere = sdl.Rect{X: clipNowhereAt, Y: clipNowhereAt, W: 1, H: 1}
 
-// clipIntersect is PushClip's arithmetic: an inner clip can only narrow; a disjoint result becomes clipNowhere.
+// clipIntersect is PushClip's arithmetic: an inner clip can only narrow; a disjoint result becomes ClipNowhere.
 func clipIntersect(r, prev sdl.Rect, had bool) sdl.Rect {
 	if had {
 		sect, hit := r.Intersect(&prev)
 		if !hit || sect.W <= 0 || sect.H <= 0 {
-			return clipNowhere
+			return ClipNowhere
 		}
 		return sect
 	}
 	if r.W <= 0 || r.H <= 0 {
-		return clipNowhere
+		return ClipNowhere
 	}
 	return r
 }
@@ -2040,7 +2040,7 @@ type ClipToken struct {
 }
 
 // PushClip scissors to r intersected with the clip in force and returns the clip it replaced for PopClip.
-// Intersecting matters: an inner push reaching outside the panel (labelEmoji's raster band on a part-scrolled row) would
+// Intersecting matters: an inner push reaching outside the panel (LabelEmoji's raster band on a part-scrolled row) would
 // otherwise let that row paint over the border. A value token, no closure, so per-frame list draws stay
 // allocation-free.
 func (c *Ctx) PushClip(r sdl.Rect) ClipToken {
@@ -2050,13 +2050,13 @@ func (c *Ctx) PushClip(r sdl.Rect) ClipToken {
 	r = clipIntersect(r, prev.rect, prev.on)
 	c.cgoRect = r // &local would escape through cgo and heap-allocate per call
 	_ = c.Ren.SetClipRect(&c.cgoRect)
-	// Mirrored so hovering() can honour it without a cgo query per hit test.
+	// Mirrored so Hovering() can honour it without a cgo query per hit test.
 	c.clipOn, c.clipRect = true, r
 	return prev
 }
 
-// pushMuted greys out and disarms every Checkbox until popMuted; returns the previous value so the brackets nest.
-func (c *Ctx) pushMuted(on bool) (prev bool) {
+// PushMuted greys out and disarms every Checkbox until PopMuted; returns the previous value so the brackets nest.
+func (c *Ctx) PushMuted(on bool) (prev bool) {
 	prev, c.muted = c.muted, c.muted || on
 	return prev
 }
@@ -2064,8 +2064,8 @@ func (c *Ctx) pushMuted(on bool) (prev bool) {
 // SetBareBox leaves the frame of a closed dropdown, a text area or a scrollbar to the caller until it is set back.
 func (c *Ctx) SetBareBox(on bool) { c.bareBox = on }
 
-// popMuted restores the mute state captured by pushMuted.
-func (c *Ctx) popMuted(prev bool) { c.muted = prev }
+// PopMuted restores the mute state captured by PushMuted.
+func (c *Ctx) PopMuted(prev bool) { c.muted = prev }
 
 // PopClip puts back the clip PushClip replaced.
 func (c *Ctx) PopClip(prev ClipToken) {
@@ -2106,7 +2106,7 @@ func (c *Ctx) textTextureBold(text string, col sdl.Color, font *ttf.Font, bold b
 	}
 	defer surf.Free()
 	if len(c.textCache) >= textCacheMax {
-		c.purgeTextCache()
+		c.PurgeTextCache()
 	}
 	inkTop, inkBottom, _ := inkRows(surf)
 
@@ -2213,7 +2213,7 @@ func (c *Ctx) labelRuns(font *ttf.Font, text string, device bool) []textRun {
 		return nil // no fallback faces to take glyphs from
 	}
 	runes := []rune(text)
-	faces, self, emoji := c.coverRunes(font, runes), font, s.emoji
+	faces, self, emoji := c.CoverRunes(font, runes), font, s.emoji
 	if device {
 		faces, self, emoji = c.deviceCoverRunes(font, runes), c.deviceTextFont(font), c.deviceEmojiFace(font)
 	}
@@ -2339,7 +2339,7 @@ func (c *Ctx) atlasPlace(surf *sdl.Surface) (*sdl.Texture, sdl.Rect, bool) {
 	}
 }
 
-func (c *Ctx) purgeTextCache() {
+func (c *Ctx) PurgeTextCache() {
 	for k, v := range c.textCache {
 		if v.owned && v.tex != nil {
 			_ = v.tex.Destroy()
@@ -2408,7 +2408,7 @@ func (c *Ctx) blitLabel(t cachedText, x, y, wLog int32) {
 
 // LabelRotated draws text in bold, centred on (cx, cy) and turned clockwise by angle degrees.
 func (c *Ctx) LabelRotated(cx, cy int32, text string, col sdl.Color, angle float64) {
-	t, ok := c.textTextureBold(text, col, c.chromeFaceFor(text), true)
+	t, ok := c.textTextureBold(text, col, c.ChromeFaceFor(text), true)
 	if !ok {
 		return
 	}
@@ -2516,7 +2516,7 @@ func (c *Ctx) Label(x, y int32, text string, col sdl.Color) int32 {
 	if shown, fit := c.fitRowLabel(x, text); !fit {
 		text = shown
 	}
-	t, ok := c.textTexture(text, col, c.chromeFaceFor(text))
+	t, ok := c.textTexture(text, col, c.ChromeFaceFor(text))
 	if !ok {
 		return 0
 	}
@@ -2528,7 +2528,7 @@ func (c *Ctx) Label(x, y int32, text string, col sdl.Color) int32 {
 // IconLabel centres a symbol in r by its visible ink rather than the line box: fonts place symbols variously against
 // the baseline, and SDL_ttf places fallback glyphs by their own ascent, so a symbol drawn like text reads low.
 func (c *Ctx) IconLabel(r sdl.Rect, glyph string, col sdl.Color) {
-	t, ok := c.textTexture(glyph, col, c.chromeFaceFor(glyph))
+	t, ok := c.textTexture(glyph, col, c.ChromeFaceFor(glyph))
 	if !ok {
 		return
 	}
@@ -2588,7 +2588,7 @@ func (c *Ctx) LabelClipped(x, y, maxW int32, text string, col sdl.Color) {
 			maxW = avail
 		}
 	}
-	c.LabelClippedFont(c.chromeFaceFor(text), x, y, maxW, text, col, false)
+	c.LabelClippedFont(c.ChromeFaceFor(text), x, y, maxW, text, col, false)
 }
 
 // LabelClippedFont is LabelClipped with an explicit font and weight; maxW is logical px.

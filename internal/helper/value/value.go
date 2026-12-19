@@ -24,3 +24,16 @@ func ClampSet[T integer](v, lo, hi T) T {
 	}
 	return Clamp(v, lo, hi)
 }
+
+// signed is every signed integer type.
+type signed interface {
+	~int | ~int8 | ~int16 | ~int32 | ~int64
+}
+
+// Abs is |v|.
+func Abs[T signed](v T) T {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

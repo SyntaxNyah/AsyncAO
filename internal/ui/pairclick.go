@@ -338,22 +338,22 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	lineH := int32(24) * int32(a.playerPct) / 100
 	a.zoomWheel(r, &a.playerPct, config.MinLogScalePercent, config.MaxLogScalePercent) // Ctrl+wheel zooms text
 	if !c.Ctrl() {
-		scr.pairListScroll -= c.WheelIn(r) * scrollStepPx
+		scr.pairListScroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().areaPlayers)) * lineH
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	scr.pairListScroll = c.VScrollbar("pairlist", track, scr.pairListScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowY := r.Y - scr.pairListScroll
-	rowW := r.W - scrollBarW - 6
+	rowW := r.W - ScrollBarW - 6
 	for _, p := range a.activeScreen().areaPlayers {
 		if rowY > r.Y+r.H {
 			break
 		}
 		if rowY >= r.Y-lineH {
 			row := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: lineH - 3}
-			if c.hovering(row) {
+			if c.Hovering(row) {
 				c.Fill(row, ColPanelHi)
 				if c.Clicked() {
 					a.activeScreen().pairPopupUID = p.uid

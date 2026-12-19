@@ -282,7 +282,7 @@ func (a *App) floatAtCursor(w, h int32) floatID {
 		if l == floatPieces && !live {
 			continue
 		}
-		if id := (floatID{layer: l}); a.floatOpen(id) && pointIn(mx, my, a.floatRect(id, w, h)) {
+		if id := (floatID{layer: l}); a.floatOpen(id) && PointIn(mx, my, a.floatRect(id, w, h)) {
 			return id
 		}
 	}
@@ -290,7 +290,7 @@ func (a *App) floatAtCursor(w, h int32) floatID {
 		return floatID{}
 	}
 	for _, id := range slices.Backward(a.floatZ) {
-		if a.floatOpen(id) && pointIn(mx, my, a.floatRect(id, w, h)) {
+		if a.floatOpen(id) && PointIn(mx, my, a.floatRect(id, w, h)) {
 			return id
 		}
 	}
@@ -322,7 +322,7 @@ func (a *App) findMouseOwner(w, h int32) {
 func (a *App) aboveFloats() bool {
 	c := a.ctx
 	mx, my := c.Mouse()
-	return c.overlayFenced(mx, my) || (c.Modal() && !a.layoutEdit)
+	return c.UnderOverlay(mx, my) || (c.Modal() && !a.layoutEdit)
 }
 
 // ownsMouse reports whether floating window id may react to the mouse; every other one draws with it hidden.

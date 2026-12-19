@@ -8,7 +8,7 @@ import (
 
 // The clip-NESTING contract. Nothing in the tree pinned it before, which is how a
 // themed AO2 chatlog came to paint over its own widget border: every scrollable
-// list wraps its row loop in PushClip, but labelEmoji's per-glyph raster branch
+// list wraps its row loop in PushClip, but LabelEmoji's per-glyph raster branch
 // pushes an INNER clip that is deliberately the row's full height at the row's y —
 // and for a partially scrolled top row that band starts ABOVE the list. PushClip
 // used to REPLACE the outer clip with it, so the panel's own scissor was gone for
@@ -54,7 +54,7 @@ func TestClipIntersectDisjointGoesNowhere(t *testing.T) {
 		{"touching edges only", sdl.Rect{X: 300, Y: 100, W: 50, H: 100}},
 	} {
 		got := clipIntersect(tc.inner, outer, true)
-		if got != clipNowhere {
+		if got != ClipNowhere {
 			t.Errorf("%s: clipIntersect(%+v, %+v) = %+v, want clipNowhere", tc.name, tc.inner, outer, got)
 		}
 		if got.W <= 0 || got.H <= 0 {
@@ -72,12 +72,12 @@ func TestClipIntersectWithoutOuterIsTheRectItself(t *testing.T) {
 	if got := clipIntersect(r, sdl.Rect{}, false); got != r {
 		t.Errorf("no outer clip: got %+v, want %+v", got, r)
 	}
-	if got := clipIntersect(sdl.Rect{X: 5, Y: 5}, sdl.Rect{}, false); got != clipNowhere {
+	if got := clipIntersect(sdl.Rect{X: 5, Y: 5}, sdl.Rect{}, false); got != ClipNowhere {
 		t.Errorf("degenerate rect with no outer clip: got %+v, want clipNowhere", got)
 	}
 	// The settings-index harvest pass clips to the sentinel at the TOP level; it
 	// must survive unchanged, or the pass would draw for real.
-	if got := clipIntersect(clipNowhere, sdl.Rect{}, false); got != clipNowhere {
+	if got := clipIntersect(ClipNowhere, sdl.Rect{}, false); got != ClipNowhere {
 		t.Errorf("the off-screen sentinel must survive a top-level push: %+v", got)
 	}
 }

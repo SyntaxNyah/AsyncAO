@@ -33,7 +33,7 @@ func (a *App) claimTypingForIC() {
 	if a.capturingKey() || a.classicEdit || a.layoutEdit {
 		return
 	}
-	if !c.fieldDrewLastFrame(icFieldID) {
+	if !c.FieldDrewLastFrame(icFieldID) {
 		return
 	}
 	c.Focus(icFieldID)

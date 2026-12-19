@@ -111,7 +111,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 			a.selectEmote(i)
 		}
 		// Full-size preview after a 3 s hover; right-click opens it at once.
-		if c.RightClicked() && c.hovering(btn) {
+		if c.RightClicked() && c.Hovering(btn) {
 			a.pinPreview() // right-click pins the preview open until you close it
 			// Pins this box only; the box's own pin button writes the sticky preference.
 		}
@@ -119,7 +119,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 			a.previewHoveredEmote(me, e)
 		}
 		// Name tooltip, separate from the preview; hovering(btn) first so the id concat runs only for the hovered cell.
-		if hoverNamesOn && c.hovering(btn) {
+		if hoverNamesOn && c.Hovering(btn) {
 			c.TooltipAfterDelay("emotename:"+e.Anim, btn, label, hoverNamesDelay)
 		}
 	}
@@ -204,7 +204,7 @@ type nowPlayingMemo struct {
 // musicIconButton is one square icon control of the Music header; the tooltip is its accessible name.
 func (a *App) musicIconButton(r sdl.Rect, k iconKind, tip string) bool {
 	c := a.ctx
-	hover := c.hovering(r)
+	hover := c.Hovering(r)
 	if hover {
 		c.Fill(r, ColPanelHi)
 	}
@@ -529,10 +529,10 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			matches++
 		}
 	}
-	if c.hovering(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}) {
-		a.activeScreen().pairScroll -= c.Wheel() * scrollStepPx
+	if c.Hovering(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}) {
+		a.activeScreen().pairScroll -= c.Wheel() * ScrollStepPx
 	}
-	track := sdl.Rect{X: r.X + pad + listW - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
+	track := sdl.Rect{X: r.X + pad + listW - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
 	a.activeScreen().pairScroll = c.VScrollbar("pairscroll", track, a.activeScreen().pairScroll, matches*lineH, listH)
 	rowY := listTop - a.activeScreen().pairScroll
 	for i := range a.activeState().sess.Chars {
@@ -546,8 +546,8 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 			break
 		}
 		if rowY >= listTop-lineH {
-			row := sdl.Rect{X: r.X + pad, Y: rowY, W: listW - scrollBarW - scrollBarGap, H: lineH - 2}
-			hover := c.hovering(row)
+			row := sdl.Rect{X: r.X + pad, Y: rowY, W: listW - ScrollBarW - scrollBarGap, H: lineH - 2}
+			hover := c.Hovering(row)
 			if i == a.activeScreen().pairWith {
 				c.Fill(row, ColAccent)
 			} else if hover {
@@ -766,7 +766,7 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 			val = clampOffset(val + offsetStep)
 		}
 		row := sdl.Rect{X: x, Y: y, W: lock.X - x, H: offsetRowH}
-		if c.hovering(row) && c.Wheel() != 0 {
+		if c.Hovering(row) && c.Wheel() != 0 {
 			val = clampOffset(val + int(c.Wheel())*offsetStep)
 		}
 	}
@@ -1249,7 +1249,7 @@ func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, c
 	}
 	m, err := a.ctx.RasterizeText(logFont, pct, sc.MessageText, spans, col, wrapW)
 	// AO2's row advance for the theme's message face in device pixels; 0 with no family or no OS/2 value in the face.
-	return centerRaster(m, err, sc, wrapW, a.themeRowPitchDevice(elemMessage, pct))
+	return centerRaster(m, err, sc, wrapW, a.themeRowPitchDevice(ElemMessage, pct))
 }
 
 // centerRaster applies webAO "~~" centring (Scene.Centered) and the theme's row pitch to a freshly built raster.
@@ -1295,7 +1295,7 @@ func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int)
 	resolve := a.ctx.FontResolver(font, pct, sc.MessageText)
 	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.FontGen())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
-	at.UseRowPitch(a.themeRowPitchLogical(elemMessage, pct))
+	at.UseRowPitch(a.themeRowPitchLogical(ElemMessage, pct))
 	return at, font
 }
 
@@ -1438,7 +1438,7 @@ type icColorSel struct {
 // reaches the field and unfocuses it before the pick lands next frame.
 func (a *App) captureICColorSel() {
 	c := a.ctx
-	if lo, hi, ok := c.selectionFor(icFieldID, a.draftRef().IC); ok {
+	if lo, hi, ok := c.SelectionFor(icFieldID, a.draftRef().IC); ok {
 		a.activeScreen().icColorSel = icColorSel{lo: lo, hi: hi, active: true} // focused + non-empty: track live
 		return
 	}

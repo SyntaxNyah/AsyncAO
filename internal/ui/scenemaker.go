@@ -886,7 +886,7 @@ func (a *App) drawMakerOpenPicker(x, y, w, h int32) {
 		if c.ClickedIn(row) {
 			a.editRecordingInMaker(recs[i].path) // loads + closes the picker (openSceneMaker)
 		}
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.Fill(row, ColPanelHi)
 		}
 		c.LabelClipped(row.X+8, row.Y+4, row.W-16, recs[i].name, ColText)
@@ -913,7 +913,7 @@ func (a *App) drawMakerList(x, y, w, h int32) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	if c.hovering(listRect) && c.Wheel() != 0 {
+	if c.Hovering(listRect) && c.Wheel() != 0 {
 		c.TakeWheel()
 		a.makerScroll -= int32(c.Wheel()) * makerRowH
 	}
@@ -1140,7 +1140,7 @@ func (a *App) drawMakerEditor(x, y, w int32) {
 		m.Emote, _ = c.TextField("mk_emote", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Emote, "sprite stem, e.g. normal or (a)normal")
 		y += 32
 		c.Label(x, y+5, "Showname:", ColText)
-		mkSnP, mkSnE := a.ctx.icFieldFonts(m.Showname) // CJK-safe scene showname (ASCII stays fast path)
+		mkSnP, mkSnE := a.ctx.ICFieldFonts(m.Showname) // CJK-safe scene showname (ASCII stays fast path)
 		m.Showname, _ = c.TextFieldEmoji("mk_show", sdl.Rect{X: fx, Y: y, W: fw, H: fieldH}, m.Showname, "optional display name (blank = character name)", mkSnP, mkSnE)
 		y += 32
 		c.Label(x, y+5, "Text:", ColText)

@@ -165,7 +165,7 @@ func handleGripAt(r sdl.Rect, allowed uint8, mx, my int32) uint8 {
 		if m&(1<<uint(i)) == 0 {
 			continue
 		}
-		if pointIn(mx, my, hnd) {
+		if PointIn(mx, my, hnd) {
 			return handleEdgeMask[i]
 		}
 	}

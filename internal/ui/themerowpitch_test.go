@@ -53,17 +53,17 @@ func TestThemeRowPitchNeedsTheElementToBeDressed(t *testing.T) {
 	c := newPitchCtx()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
-	if got := a.themeRowPitchLogical(elemMessage, DefaultScalePct); got != 0 {
+	if got := a.themeRowPitchLogical(ElemMessage, DefaultScalePct); got != 0 {
 		t.Errorf("an undressed message element = %d, want 0", got)
 	}
 	// face is 1-BASED (0 = undressed), so slot 0 is spelled 1 here.
-	a.themeFonts.e[elemShowname].face = 1
-	if got := a.themeRowPitchLogical(elemMessage, DefaultScalePct); got != 0 {
+	a.themeFonts.e[ElemShowname].face = 1
+	if got := a.themeRowPitchLogical(ElemMessage, DefaultScalePct); got != 0 {
 		t.Errorf("dressing the SHOWNAME moved the message pitch to %d", got)
 	}
-	a.themeFonts.e[elemMessage].face = 1
+	a.themeFonts.e[ElemMessage].face = 1
 	want := c.ThemeFaceRowPitch(0, faceEmPx(DefaultScalePct, DefaultScalePct))
-	if got := a.themeRowPitchLogical(elemMessage, DefaultScalePct); got != want {
+	if got := a.themeRowPitchLogical(ElemMessage, DefaultScalePct); got != want {
 		t.Errorf("a dressed message element = %d, want %d", got, want)
 	}
 	if want == 0 {
@@ -79,12 +79,12 @@ func TestThemeRowPitchDeviceFollowsTheDeviceScale(t *testing.T) {
 	c := newPitchCtx()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
-	a.themeFonts.e[elemMessage].face = 1
+	a.themeFonts.e[ElemMessage].face = 1
 
 	c.textDevPct = DefaultScalePct
-	at100 := a.themeRowPitchDevice(elemMessage, DefaultScalePct)
+	at100 := a.themeRowPitchDevice(ElemMessage, DefaultScalePct)
 	c.textDevPct = 200
-	at200 := a.themeRowPitchDevice(elemMessage, DefaultScalePct)
+	at200 := a.themeRowPitchDevice(ElemMessage, DefaultScalePct)
 	if at100 <= 0 || at200 <= 0 {
 		t.Fatalf("both device pitches must be positive, got %d and %d", at100, at200)
 	}
@@ -93,12 +93,12 @@ func TestThemeRowPitchDeviceFollowsTheDeviceScale(t *testing.T) {
 	}
 	// The LOGICAL figure must NOT move with the device scale: the animated path
 	// lays out on the logical face and would be spaced for a size it never opened.
-	if got, want := a.themeRowPitchLogical(elemMessage, DefaultScalePct), int32(0); got == want {
+	if got, want := a.themeRowPitchLogical(ElemMessage, DefaultScalePct), int32(0); got == want {
 		t.Fatal("fixture produced no logical pitch")
 	}
-	logical200 := a.themeRowPitchLogical(elemMessage, DefaultScalePct)
+	logical200 := a.themeRowPitchLogical(ElemMessage, DefaultScalePct)
 	c.textDevPct = DefaultScalePct
-	if logical100 := a.themeRowPitchLogical(elemMessage, DefaultScalePct); logical100 != logical200 {
+	if logical100 := a.themeRowPitchLogical(ElemMessage, DefaultScalePct); logical100 != logical200 {
 		t.Errorf("the logical pitch moved with the device scale: %d vs %d", logical100, logical200)
 	}
 }
@@ -146,8 +146,8 @@ func TestMessageRowPitchNeverTightensTheFaceMetric(t *testing.T) {
 	// Install a face whose Qt pitch is far larger than the chrome face's metric
 	// and bind it to the message: the answer must move to the larger number.
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
-	a.themeFonts.e[elemMessage].face = 1
-	qt := a.themeRowPitchLogical(elemMessage, DefaultScalePct)
+	a.themeFonts.e[ElemMessage].face = 1
+	qt := a.themeRowPitchLogical(ElemMessage, DefaultScalePct)
 	if qt <= face {
 		t.Skipf("fixture pitch %d does not exceed the face metric %d", qt, face)
 	}

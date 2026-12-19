@@ -98,7 +98,7 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 	mx, my := c.Mouse()
 	if c.Pressed() && !settings.tabLabelDragActive {
 		for pos, id := range order {
-			if c.hovering(rects[pos]) {
+			if c.Hovering(rects[pos]) {
 				settings.tabLabelDragActive = true
 				settings.tabLabelDragID = id
 				settings.tabLabelDragStart = [2]int32{mx, my}
@@ -166,7 +166,7 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 		if settings.tabLabelDragging && id == settings.tabLabelDragID {
 			border = ColTierYellow // the lifted segment
 		}
-		if c.hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
+		if c.Hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
 			c.SetCursor(sdl.CursorResizeWidth)
 		}
 		if c.ButtonCol(rects[pos], seg.label, bg, ColPanelHi, border, fg) {

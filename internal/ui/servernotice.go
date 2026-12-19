@@ -137,11 +137,11 @@ func (a *App) serverNoticeBody(width int32, rows int) ([]string, bool) {
 }
 
 // chromeWrapMeasure measures a row in the face LabelClipped draws it in, not ctx.TextWidth's base chrome font,
-// which may not cover the script. It also triggers the off-thread fallback load (noteScript).
+// which may not cover the script. It also triggers the off-thread fallback load (NoteScript).
 // Built once and kept, because a closure allocates and the wrap cache consults this every frame.
 func (a *App) chromeWrapMeasure() func(string) int32 {
 	if a.chromeMeasure == nil {
-		a.chromeMeasure = func(s string) int32 { return fontWidth(a.ctx.chromeFaceFor(s), s) }
+		a.chromeMeasure = func(s string) int32 { return fontWidth(a.ctx.ChromeFaceFor(s), s) }
 	}
 	return a.chromeMeasure
 }

@@ -74,35 +74,35 @@ func parseCover(data []byte) *sfnt.Font {
 
 // Caps on the faces the kit holds (hard rule 4).
 const (
-	// censusFaceCap bounds faces added to the live chain per session; buildSet opens each in every per-size font set.
-	censusFaceCap = 6
+	// CensusFaceCap bounds faces added to the live chain per session; buildSet opens each in every per-size font set.
+	CensusFaceCap = 6
 
-	// censusQueueCap bounds runes awaiting an answer in a fixed array; past it recording stops until the queue drains.
-	censusQueueCap = 32
+	// CensusQueueCap bounds runes awaiting an answer in a fixed array; past it recording stops until the queue drains.
+	CensusQueueCap = 32
 )
 
-// themeFaceCap bounds the distinct theme-declared face files held at once. Real themes reuse one or two families, so 4
-// (matching fontChainCap) is enough; past it an element keeps the client font (hard rule 4).
-const themeFaceCap = 4
+// ThemeFaceCap bounds the distinct theme-declared face files held at once. Real themes reuse one or two families, so 4
+// (matching FontChainCap) is enough; past it an element keeps the client font (hard rule 4).
+const ThemeFaceCap = 4
 
-// themeFontElem indexes the per-element font table. The order must match theme.FontElements: buildThemeFontTable fills
+// ThemeFontElem indexes the per-element font table. The order must match theme.FontElements: buildThemeFontTable fills
 // slot i from FontElements[i].
-type themeFontElem int
+type ThemeFontElem int
 
 const (
-	elemShowname themeFontElem = iota
-	elemMessage
-	elemICChatlog
-	elemServerChatlog
-	elemMusicList
-	elemMusicName
-	elemAreaList
-	// elemDebugLog dresses the themed debug panel at the ms_chatlog rect; AO2 gives that widget its own identifier
+	ElemShowname ThemeFontElem = iota
+	ElemMessage
+	ElemICChatlog
+	ElemServerChatlog
+	ElemMusicList
+	ElemMusicName
+	ElemAreaList
+	// ElemDebugLog dresses the themed debug panel at the ms_chatlog rect; AO2 gives that widget its own identifier
 	// (courtroom.cpp:1198). Appended, never inserted: the index is the position in theme.FontElements.
-	elemDebugLog
+	ElemDebugLog
 	// AsyncAO's own panels, which AO2 has no identifier for; appended for the same reason.
-	elemPlayerList
-	elemNotes
-	elemWardrobe
-	themeFontElemCount // array size — keep last
+	ElemPlayerList
+	ElemNotes
+	ElemWardrobe
+	ThemeFontElemCount // array size — keep last
 )

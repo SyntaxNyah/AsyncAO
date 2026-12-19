@@ -24,12 +24,12 @@ func faceEmPx(pct, devPct int) int32 {
 // themeRowPitchDevice is el's Qt row pitch in device pixels, because the raster uses the device-scaled face.
 // When a line routes to a fallback face the pitch stays the theme's, as Qt uses the widget's metrics;
 // UseRowPitch only raises the advance, so the worst case is slightly more leading.
-func (a *App) themeRowPitchDevice(el themeFontElem, pct int) int32 {
+func (a *App) themeRowPitchDevice(el ThemeFontElem, pct int) int32 {
 	return a.ctx.ThemeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, int(a.ctx.TextDevPct())))
 }
 
 // themeRowPitchLogical is the same in logical pixels, for the animated per-glyph path, which stays on the logical face.
-func (a *App) themeRowPitchLogical(el themeFontElem, pct int) int32 {
+func (a *App) themeRowPitchLogical(el ThemeFontElem, pct int) int32 {
 	return a.ctx.ThemeFaceRowPitch(a.themeFonts.e[el].faceIdx(), faceEmPx(pct, DefaultScalePct))
 }
 
@@ -37,7 +37,7 @@ func (a *App) themeRowPitchLogical(el themeFontElem, pct int) int32 {
 // pitch. It matches render.UseRowPitch's max(), so the geometry around the raster cannot under-grow the panel.
 func (a *App) messageRowPitchLogical(pct int, f *ttf.Font) int32 {
 	h := render.FontLineSpacing(f)
-	if q := a.themeRowPitchLogical(elemMessage, pct); q > h {
+	if q := a.themeRowPitchLogical(ElemMessage, pct); q > h {
 		return q
 	}
 	return h

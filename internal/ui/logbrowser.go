@@ -395,14 +395,14 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 	c := a.ctx
 	c.Border(r, ColPanelHi)
 	if !c.Ctrl() {
-		*scroll -= c.WheelIn(r) * scrollStepPx
+		*scroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	rowH := logBrowserRowH
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	*scroll = c.VScrollbar(id, track, *scroll, int32(len(labels))*rowH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - scrollBarW - 2
+	rowW := r.W - ScrollBarW - 2
 	rowY := r.Y - *scroll
 	clicked := -1
 	for i, lab := range labels {
@@ -415,10 +415,10 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 			if i == sel {
 				c.Fill(rr, ColPanelHi)
 				col = ColAccent
-			} else if c.hovering(rr) {
+			} else if c.Hovering(rr) {
 				c.Fill(rr, ColPanelHi)
 			}
-			a.ctx.labelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
+			a.ctx.LabelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
 			if c.ClickedIn(rr) {
 				clicked = i
 			}
@@ -443,13 +443,13 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 	}
 	rowH := logBrowserRowH
 	if !c.Ctrl() {
-		lb.scroll -= c.WheelIn(r) * scrollStepPx
+		lb.scroll -= c.WheelIn(r) * ScrollStepPx
 	}
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	lb.scroll = c.VScrollbar("logresults", track, lb.scroll, int32(len(idx))*rowH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - scrollBarW - 4
+	rowW := r.W - ScrollBarW - 4
 
 	var gutter int32 // dim scope prefix width (0 = single session, no prefix)
 	switch {
@@ -467,7 +467,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 		if rowY >= r.Y-rowH {
 			ln := lb.lines[li]
 			rr := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: rowH}
-			if c.hovering(rr) {
+			if c.Hovering(rr) {
 				c.Fill(rr, ColPanelHi)
 				if c.Clicked() {
 					if strings.TrimSpace(lb.query) != "" || lb.charFilter != "" {
@@ -493,7 +493,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 				c.LabelClipped(tx, rr.Y+(rowH-14)/2, gutter-10, prefix, ColTextDim)
 				tx += gutter
 			}
-			a.ctx.labelName(tx, rr.Y+(rowH-14)/2, rr.X+rr.W-tx-4, ln.Text, ColText) // CJK-safe transcript (showname + message)
+			a.ctx.LabelName(tx, rr.Y+(rowH-14)/2, rr.X+rr.W-tx-4, ln.Text, ColText) // CJK-safe transcript (showname + message)
 		}
 		rowY += rowH
 	}

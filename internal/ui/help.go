@@ -177,9 +177,9 @@ func (a *App) drawHelp(w, h int32) {
 	viewH := h - top - pad
 
 	// Centered reading column (mirrors drawChangelog).
-	colW := w - 2*pad - scrollBarW - 2*pad
+	colW := w - 2*pad - ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 200, aboutMaxColW)
-	x0 := (w - scrollBarW - colW) / 2
+	x0 := (w - ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
@@ -194,9 +194,9 @@ func (a *App) drawHelp(w, h int32) {
 		contentH += fl.gap + lineH
 	}
 	contentH += pad
-	a.helpDocScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * scrollStepPx
+	a.helpDocScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * ScrollStepPx
 	// A draggable scrollbar on the right for fast up/down navigation.
-	track := sdl.Rect{X: w - scrollBarW - pad, Y: top, W: scrollBarW, H: viewH}
+	track := sdl.Rect{X: w - ScrollBarW - pad, Y: top, W: ScrollBarW, H: viewH}
 	a.helpDocScroll = c.VScrollbar("helpdocbar", track, a.helpDocScroll, contentH, viewH)
 
 	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}

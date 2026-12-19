@@ -49,7 +49,7 @@ func chatCrawlOffset(m *render.MessageRaster, visible int, availH int32) int32 {
 // chatCrawlClip is the rect a scrolled message may paint in: the chatbox with its top edge raised to the text origin.
 // Only the top moves: AO2 does not confine the text on the other edges (courtroom.cpp:3310), and some themes' message
 // rects overhang their chatbox.
-// An origin at or below the bottom edge answers clipNowhere, never an empty rect, because SDL reads w<=0||h<=0 as
+// An origin at or below the bottom edge answers ClipNowhere, never an empty rect, because SDL reads w<=0||h<=0 as
 // clipping off.
 // anim is the live *render.AnimatedText or nil. Non-nil takes the whole box back: it displaces glyphs off their layout
 // row (shaving the first row's crests) and cannot be scrolled. Taking the painter rather than a bool keeps the
@@ -61,7 +61,7 @@ func chatCrawlClip(box sdl.Rect, textTop int32, anim *render.AnimatedText) sdl.R
 	box.H -= textTop - box.Y
 	box.Y = textTop
 	if box.H <= 0 || box.W <= 0 {
-		return clipNowhere
+		return ClipNowhere
 	}
 	return box
 }

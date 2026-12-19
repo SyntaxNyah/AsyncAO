@@ -35,7 +35,7 @@ func TestOOCLogDrawsHalfVisibleBottomRow(t *testing.T) {
 	for range lineCount {
 		a.pushOOC("MMMMMMMMMMMMMMMM", "", false)
 	}
-	lineH := int32(a.elemFont(elemServerChatlog, a.oocPct).Height()) + logRowGapPx
+	lineH := int32(a.elemFont(ElemServerChatlog, a.oocPct).Height()) + logRowGapPx
 	list := sdl.Rect{X: listX, Y: listY, W: listW, H: visibleRows*lineH + lineH/2}
 	a.activeScreen().oocScroll, a.activeScreen().oocStick = 0, false
 	ctx.mouseX, ctx.mouseY = pointerAway, pointerAway

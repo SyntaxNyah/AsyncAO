@@ -100,15 +100,15 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().cmRosterScroll -= c.WheelIn(r) * scrollStepPx
+		a.activeScreen().cmRosterScroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	contentH := int32(len(roster)) * modRosterRowH
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	a.activeScreen().cmRosterScroll = c.VScrollbar("cmroster", track, a.activeScreen().cmRosterScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowY := r.Y - a.activeScreen().cmRosterScroll
-	rowW := r.W - scrollBarW - 4
+	rowW := r.W - ScrollBarW - 4
 	for i := range roster {
 		p := roster[i]
 		if rowY > r.Y+r.H {
@@ -116,7 +116,7 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 		}
 		if rowY >= r.Y-modRosterRowH {
 			rrow := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: modRosterRowH - 2}
-			if c.hovering(rrow) {
+			if c.Hovering(rrow) {
 				c.Fill(rrow, ColPanelHi)
 			}
 			textW := rowW - 12

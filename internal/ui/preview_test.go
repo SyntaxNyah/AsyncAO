@@ -17,15 +17,15 @@ import (
 func TestUnionRect(t *testing.T) {
 	a := sdl.Rect{X: 10, Y: 20, W: 30, H: 40}   // x[10,40) y[20,60)
 	b := sdl.Rect{X: 100, Y: 200, W: 50, H: 60} // x[100,150) y[200,260)
-	if got, want := unionRect(a, b), (sdl.Rect{X: 10, Y: 20, W: 140, H: 240}); got != want {
+	if got, want := UnionRect(a, b), (sdl.Rect{X: 10, Y: 20, W: 140, H: 240}); got != want {
 		t.Fatalf("unionRect = %+v, want %+v", got, want)
 	}
 	// A zero-area rect contributes nothing (so a preview with no captured trigger
 	// still gets a sane corridor = the box alone).
-	if got := unionRect(sdl.Rect{}, b); got != b {
+	if got := UnionRect(sdl.Rect{}, b); got != b {
 		t.Fatalf("unionRect(zero,b) = %+v, want %+v", got, b)
 	}
-	if got := unionRect(a, sdl.Rect{}); got != a {
+	if got := UnionRect(a, sdl.Rect{}); got != a {
 		t.Fatalf("unionRect(a,zero) = %+v, want %+v", got, a)
 	}
 }
@@ -39,7 +39,7 @@ func TestSpritePreviewTravelCorridor(t *testing.T) {
 	c := a.ctx
 	trigger := sdl.Rect{X: 100, Y: 100, W: 80, H: 80}
 	box := sdl.Rect{X: 600, Y: 500, W: 200, H: 200}
-	// corridor = unionRect(trigger, box) = x[100,800) y[100,700)
+	// corridor = UnionRect(trigger, box) = x[100,800) y[100,700)
 	open := func() {
 		a.previewBase, a.previewEntered = "x", false
 		a.previewFrameRect, a.previewTriggerRect = box, trigger

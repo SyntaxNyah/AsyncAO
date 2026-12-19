@@ -36,7 +36,7 @@ type themeElemFont struct {
 	// color / colorSet are "<id>_color", the element's foreground ink (courtroom.cpp:1300 stamps it as `<class> {
 	// color: rgba(...) }`). colorSet false = none named, so the draw site keeps the kit's colour.
 	//
-	// elemShowname / elemMessage are left unpopulated: their colours already ride a.themeMsgCol / a.themeNameCol behind
+	// ElemShowname / ElemMessage are left unpopulated: their colours already ride a.themeMsgCol / a.themeNameCol behind
 	// the chatbox-skin guard, and filling both would apply one colour through two readability guards.
 	color    sdl.Color
 	colorSet bool
@@ -55,7 +55,7 @@ func (f themeElemFont) faceIdx() int { return f.face - 1 }
 // themeFontTable is the applied theme's font data, a value type copied on apply: no locking or pointer chasing at draw
 // time.
 type themeFontTable struct {
-	e [themeFontElemCount]themeElemFont
+	e [ThemeFontElemCount]themeElemFont
 	// senderInk is the OOC log's name ink per sender, from oocSenderKeys; senderInkSet false keeps the client's.
 	senderInk    [oocSenderCount]sdl.Color
 	senderInkSet [oocSenderCount]bool
@@ -108,7 +108,7 @@ const (
 
 // elemPct is the draw scale for element el: the theme's point size folded with the user's per-panel zoom; an unsized
 // element returns userPct unchanged.
-func (a *App) elemPct(el themeFontElem, userPct int) int {
+func (a *App) elemPct(el ThemeFontElem, userPct int) int {
 	f := a.themeFonts.e[el]
 	if f.pct == 0 {
 		return userPct
@@ -117,13 +117,13 @@ func (a *App) elemPct(el themeFontElem, userPct int) int {
 }
 
 // elemChat reports whether el draws out of the chat font set (showname + message) rather than the log one.
-func elemChat(el themeFontElem) bool { return el == elemShowname || el == elemMessage }
+func elemChat(el ThemeFontElem) bool { return el == ElemShowname || el == ElemMessage }
 
 // Undressed log elements get their own font set too. The IC log, OOC log, music list and area list each have their own
 // Ctrl+wheel zoom and a themed courtroom paints all of them in one frame, so sharing c.logSet would rebuild it (and
-// purgeTextCache) repeatedly every frame. The undressed case therefore routes to themeElemSets[el] with face = -1,
+// PurgeTextCache) repeatedly every frame. The undressed case therefore routes to themeElemSets[el] with face = -1,
 // which makes themeFontsFor use the client's own chain: same metrics, no sharing. The sets are a fixed
-// [themeFontElemCount]fontSet array on Ctx (hard rule 4).
+// [ThemeFontElemCount]fontSet array on Ctx (hard rule 4).
 //
 // The chat pair (showname + message) still routes to c.chatSet: the GIF/comic exports build the message raster at a
 // caller-fitted pct (messageFontFor), and pinning that to an element set would make an export thrash the live chatbox's
@@ -131,13 +131,13 @@ func elemChat(el themeFontElem) bool { return el == elemShowname || el == elemMe
 
 // elemFontFor is the one call an element draw site makes: the covering face for text at el's resolved scale and
 // declared family.
-func (a *App) elemFontFor(el themeFontElem, userPct int, text string) *ttf.Font {
+func (a *App) elemFontFor(el ThemeFontElem, userPct int, text string) *ttf.Font {
 	return a.elemFontAtPct(el, a.elemPct(el, userPct), text)
 }
 
 // elemFontAtPct is elemFontFor with the scale already resolved, for the themed chatbox, which folds the theme canvas
 // scale into the percent first (chatboxfit.go). Routing is identical either way.
-func (a *App) elemFontAtPct(el themeFontElem, pct int, text string) *ttf.Font {
+func (a *App) elemFontAtPct(el ThemeFontElem, pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[el]
 	if !f.dressed() && elemChat(el) {
 		return a.ctx.ChatFontFor(pct, text)
@@ -147,7 +147,7 @@ func (a *App) elemFontAtPct(el themeFontElem, pct int, text string) *ttf.Font {
 
 // elemFont is elemFontFor's metrics twin (line height, column measure): the set's primary face, no per-line coverage
 // pick.
-func (a *App) elemFont(el themeFontElem, userPct int) *ttf.Font {
+func (a *App) elemFont(el ThemeFontElem, userPct int) *ttf.Font {
 	f := a.themeFonts.e[el]
 	pct := a.elemPct(el, userPct)
 	if !f.dressed() && elemChat(el) {
@@ -157,10 +157,10 @@ func (a *App) elemFont(el themeFontElem, userPct int) *ttf.Font {
 }
 
 // elemLabelFont is elemFont for a surface that used the fixed chrome face (the "Now playing" line): an undressed
-// element keeps that face, resolved through chromeFaceFor so symbols and other scripts use the fallback chain.
-func (a *App) elemLabelFont(el themeFontElem, userPct int, text string) *ttf.Font {
+// element keeps that face, resolved through ChromeFaceFor so symbols and other scripts use the fallback chain.
+func (a *App) elemLabelFont(el ThemeFontElem, userPct int, text string) *ttf.Font {
 	if !a.themeFonts.e[el].dressed() {
-		return a.ctx.chromeFaceFor(text)
+		return a.ctx.ChromeFaceFor(text)
 	}
 	return a.elemFont(el, userPct)
 }
@@ -169,31 +169,31 @@ func (a *App) elemLabelFont(el themeFontElem, userPct int, text string) *ttf.Fon
 //
 // The undressed arm still returns the fixed chrome face and ignores pct: a theme that declares nothing for the element
 // must draw like no theme, so an undressed music_name can't shrink with the canvas.
-func (a *App) elemLabelFontAtPct(el themeFontElem, pct int, text string) *ttf.Font {
+func (a *App) elemLabelFontAtPct(el ThemeFontElem, pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[el]
 	if !f.dressed() {
-		return a.ctx.chromeFaceFor(text)
+		return a.ctx.ChromeFaceFor(text)
 	}
 	// Dressed, so this is elemFont's dressed arm with pct handed in.
 	return a.ctx.ThemeFont(el, f.faceIdx(), pct)
 }
 
 // elemEmoji is the colour-emoji face at el's resolved scale; the baseline must match the text face in the same row.
-func (a *App) elemEmoji(el themeFontElem, userPct int) *ttf.Font {
+func (a *App) elemEmoji(el ThemeFontElem, userPct int) *ttf.Font {
 	return a.ctx.EmojiFont(a.elemPct(el, userPct))
 }
 
 // elemBold reports el's "<id>_bold", OR'd into each draw site's existing bold gate.
-func (a *App) elemBold(el themeFontElem) bool { return a.themeFonts.e[el].bold }
+func (a *App) elemBold(el ThemeFontElem) bool { return a.themeFonts.e[el].bold }
 
 // elemChromeFont is the face a panel should dress itself in, or nil to leave the chrome alone; handed to
-// Ctx.pushPanelFont. Armed only when the user picked a font or size for that element, never on a theme's own dressing,
+// Ctx.PushPanelFont. Armed only when the user picked a font or size for that element, never on a theme's own dressing,
 // so with nothing set it returns nil and widgets read the usual chrome pointer.
 //
 // Not a replacement for elemFont/elemFontFor at a row site: those zoom with Ctrl+wheel even when undressed (they route
 // through the element's set); this returns the fixed chrome face then, so a row swapped to it stops following the
 // panel's zoom.
-func (a *App) elemChromeFont(el themeFontElem, userPct int) *ttf.Font {
+func (a *App) elemChromeFont(el ThemeFontElem, userPct int) *ttf.Font {
 	if !a.themeFonts.e[el].userFont {
 		return nil
 	}
@@ -202,7 +202,7 @@ func (a *App) elemChromeFont(el themeFontElem, userPct int) *ttf.Font {
 
 // themeFaceNameFor is the file name of the face element el resolved to, or "" when it uses the client's chain. Settings
 // only: it tells a user what an empty per-panel font box currently gives them.
-func (a *App) themeFaceNameFor(el themeFontElem) string {
+func (a *App) themeFaceNameFor(el ThemeFontElem) string {
 	i := a.themeFonts.e[el].faceIdx()
 	if i < 0 || i >= len(a.themeFaceNames) {
 		return ""
@@ -212,17 +212,17 @@ func (a *App) themeFaceNameFor(el themeFontElem) string {
 
 // messagePct is the chatbox message's resolved draw scale — the theme's
 // "message" point size folded with the Text zoom knob (a.chatPct).
-func (a *App) messagePct() int { return a.elemPct(elemMessage, a.chatPct) }
+func (a *App) messagePct() int { return a.elemPct(ElemMessage, a.chatPct) }
 
 // messageFontFor is the chatbox message face at an already-resolved scale. Separate from elemFontFor because the
 // GIF/comic exports fit their own pct to the capture frame: they take the theme's family but not its point size, so the
 // size fold happens in messagePct, never here.
 func (a *App) messageFontFor(pct int, text string) *ttf.Font {
-	f := a.themeFonts.e[elemMessage]
+	f := a.themeFonts.e[ElemMessage]
 	if !f.dressed() {
 		return a.ctx.ChatFontFor(pct, text)
 	}
-	return a.ctx.ThemeFontFor(elemMessage, f.faceIdx(), pct, text)
+	return a.ctx.ThemeFontFor(ElemMessage, f.faceIdx(), pct, text)
 }
 
 // buildThemeFontTable resolves every courtroom_fonts.ini element of t into the apply result: point size to percent,
@@ -245,7 +245,7 @@ func (res *themeApply) buildThemeFontTable(t *theme.Theme, sysDirs []string) {
 			res.noteMissingFamily(fam)
 		}
 		// "<id>_color"; skipped for the two chatbox elements (see themeElemFont.color).
-		if !elemChat(themeFontElem(i)) {
+		if !elemChat(ThemeFontElem(i)) {
 			slot.color, slot.colorSet = declaredFontInk(spec)
 		}
 	}
@@ -481,14 +481,14 @@ func themeFontWarning(missing []string, anyFontsOnDisk bool, dropDir string) str
 }
 
 // internFace returns the 1-based index of an already-read face path, else reads and appends it. 0 = unreadable,
-// oversized or past themeFaceCap; the element then uses the client's own chain.
+// oversized or past ThemeFaceCap; the element then uses the client's own chain.
 func (res *themeApply) internFace(path string) int {
 	for i, p := range res.facePaths {
 		if p == path {
 			return i + 1
 		}
 	}
-	if len(res.faceData) >= themeFaceCap {
+	if len(res.faceData) >= ThemeFaceCap {
 		return 0
 	}
 	data, err := os.ReadFile(path)
@@ -527,7 +527,7 @@ func (a *App) landThemeFonts(res *themeApply) {
 	// purge the text cache for nothing.
 	a.ctx.SetThemeFaces(facesIfReferenced(&tbl, res.faceData))
 	// Readability guard for the per-element ink: render thread, since it compares against ColPanel, which is final only
-	// after applyThemePalette landed this theme's stylesheet. The pixel sampling already happened off-thread.
+	// after ApplyThemePalette landed this theme's stylesheet. The pixel sampling already happened off-thread.
 	guardThemeInk(res, &tbl)
 	a.themeFonts = tbl
 	// The chatbox message raster bakes its face and scale; re-raster so a theme swap doesn't leave the old size.

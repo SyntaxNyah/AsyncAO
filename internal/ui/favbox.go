@@ -124,7 +124,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 			a.previewHoveredEmote(me, &a.activeScreen().emotes[i])
 		}
 		// Emote-name tooltip as in the grid; gated on hovering(btn) so the id concat runs only for the hovered cell.
-		if hoverNamesOn && c.hovering(btn) {
+		if hoverNamesOn && c.Hovering(btn) {
 			c.TooltipAfterDelay("favemotename:"+a.activeScreen().emotes[i].Anim, btn, label, hoverNamesDelay)
 		}
 	}

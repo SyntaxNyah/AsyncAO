@@ -466,13 +466,13 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		rowCount++ // the "… and N more" tail
 	}
 	contentH := int32(rowCount) * browseRowH
-	trackW := scrollBarW
+	trackW := ScrollBarW
 	rowW := inW - 8
 	if contentH > listH {
 		rowW -= trackW + 4
 	}
 
-	if c.hovering(listRect) && c.Wheel() != 0 {
+	if c.Hovering(listRect) && c.Wheel() != 0 {
 		c.TakeWheel()
 		s.scroll -= c.Wheel() * browseRowH
 	}
@@ -501,7 +501,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 			continue
 		}
 
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.Fill(row, ColPanelHi)
 		}
 

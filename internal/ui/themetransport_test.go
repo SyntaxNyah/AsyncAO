@@ -252,7 +252,7 @@ func TestARefusedBundleSaysWhyAndWritesNothing(t *testing.T) {
 }
 
 // TestOnlyOneBundleJobRunsAtATime — hard rule 4 applied to the transport: the job
-// pointer IS the flag, and a second drop while one runs is refused politely.
+// Pointer IS the flag, and a second drop while one runs is refused politely.
 func TestOnlyOneBundleJobRunsAtATime(t *testing.T) {
 	a, root := dropRig(t)
 	pack := fixtureBundle(t, "paper")

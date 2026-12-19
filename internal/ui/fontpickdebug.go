@@ -30,14 +30,14 @@ type fontPickRow struct {
 	// shared marks the font as the base face, which buildSet aliases across
 	// every 100%-scale set with no custom chrome font, so setIndexOf is ambiguous for it.
 	shared bool
-	// covered is coversFace(font, text); false means this row draws through the per-glyph raster, not the fast path.
+	// covered is CoversFace(font, text); false means this row draws through the per-glyph raster, not the fast path.
 	covered bool
 
 	color    sdl.Color
 	colorSrc string // which branch of the real colour pipeline produced color
 }
 
-// icFontPickRows runs elemFontFor and coversFace, as drawICLogList's row loop does, on the latest IC log entries.
+// icFontPickRows runs elemFontFor and CoversFace, as drawICLogList's row loop does, on the latest IC log entries.
 // It does not reproduce icWrapped's word-wrap: a wrapped message is inspected as the single unwrapped string.
 func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	out = out[:0]
@@ -48,7 +48,7 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	c := a.ctx
 	showStamps := a.d.Prefs != nil && a.d.Prefs.Load().ICTimestamps
 	// True only inside a theme's design canvas, the one case elemInkOr honours the theme's ic_chatlog_color.
-	icInk := a.elemInkOr(elemICChatlog, a.themeLay.valid, ColText)
+	icInk := a.elemInkOr(ElemICChatlog, a.themeLay.valid, ColText)
 	ghost := a.ghostLogSpan(nil) // the rows argument is unused (ghosttext.go) — nil is what a real caller passes too
 	lo := 0
 	if len(ic) > debugFontRowCap {
@@ -60,8 +60,8 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 		if showStamps && e.Stamp != "" {
 			text = e.Stamp + "  " + text
 		}
-		font := a.elemFontFor(elemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
-		covered := c.coversFace(font, text)                  // SAME gate logRowSplit/labelEmoji read
+		font := a.elemFontFor(ElemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
+		covered := c.CoversFace(font, text)                  // SAME gate logRowSplit/LabelEmoji read
 
 		col, src := icInk, "theme ink / default"
 		if e.Color > 0 {
@@ -87,19 +87,19 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 
 // fontSetLabel names the fontSet the kit resolves font to; it makes no pick of its own.
 func fontSetLabel(c *Ctx, font *ttf.Font) (name string, slot, slotOf int, shared bool) {
-	kind, elem, slot, slotOf, shared := c.fontSetOf(font)
+	kind, elem, slot, slotOf, shared := c.FontSetOf(font)
 	switch kind {
-	case fontSetNone:
+	case FontSetNone:
 		name = "(none - chrome/headless)"
-	case fontSetChat:
+	case FontSetChat:
 		name = "chat"
-	case fontSetLog:
+	case FontSetLog:
 		name = "log"
-	case fontSetChrome:
+	case FontSetChrome:
 		name = "chrome"
-	case fontSetList:
+	case FontSetList:
 		name = "list"
-	case fontSetTheme:
+	case FontSetTheme:
 		name = theme.FontElements[elem]
 	default:
 		name = "(unknown set)"

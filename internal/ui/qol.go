@@ -619,14 +619,14 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	}
 	contentH := int32(len(entries)) * hkRowH
 	if !c.Ctrl() {
-		a.hkScroll -= c.WheelIn(body) * scrollStepPx
+		a.hkScroll -= c.WheelIn(body) * ScrollStepPx
 	}
-	track := sdl.Rect{X: r.X + r.W - scrollBarW - 2, Y: body.Y, W: scrollBarW, H: body.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW - 2, Y: body.Y, W: ScrollBarW, H: body.H}
 	a.hkScroll = c.VScrollbar("hkscroll", track, a.hkScroll, contentH, body.H)
 	clipPrev := c.PushClip(body)
 	defer c.PopClip(clipPrev)
 	x := r.X + pad
-	labelW := (r.X + r.W - scrollBarW - 8) - (x + hkKeyGap) // label fills to the scrollbar
+	labelW := (r.X + r.W - ScrollBarW - 8) - (x + hkKeyGap) // label fills to the scrollbar
 	y := body.Y - a.hkScroll
 	for _, e := range entries {
 		if y+hkRowH > body.Y && y < body.Y+body.H { // only draw rows in view
@@ -640,7 +640,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 				// A row naming an action is rebindable here, through the same a.hkCapture as the Settings rows.
 				row := sdl.Rect{X: x, Y: y, W: labelW + hkKeyGap, H: hkRowH}
 				if e.action != "" {
-					if c.hovering(row) {
+					if c.Hovering(row) {
 						c.Fill(row, ColPanelHi)
 						c.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
@@ -648,7 +648,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 						a.hkCapture = e.action // the next keypress binds this action
 						c.Blur()               // the capture owns that keypress
 					}
-					if c.RightClicked() && c.hovering(row) {
+					if c.RightClicked() && c.Hovering(row) {
 						a.d.Prefs.SetHotkey(e.action, "")
 						if a.hkCapture == e.action {
 							a.hkCapture = ""
@@ -1030,8 +1030,8 @@ func (a *App) measureLinkSpans(dst []linkSpan, start int, rows []string, rowBase
 	for k := start; k < len(dst); k++ {
 		s := dst[k]
 		row := rows[int(s.row)-rowBase]
-		font := a.elemFontFor(elemServerChatlog, a.oocPct, row) // memoized; also the pick coversFace() reads
-		if render.NeedsEmojiFallback(row) || !a.ctx.coversFace(font, row) {
+		font := a.elemFontFor(ElemServerChatlog, a.oocPct, row) // memoized; also the pick CoversFace() reads
+		if render.NeedsEmojiFallback(row) || !a.ctx.CoversFace(font, row) {
 			if w > start && dst[w-1].row == s.row {
 				continue // this row already collapsed to a whole-row span
 			}
@@ -1059,7 +1059,7 @@ func (a *App) oocRowLinks(li int) []linkSpan {
 // Cached against log seq, width and font scale.
 func (a *App) oocWrapped(width int32) []string {
 	// Key on the resolved scale, so a theme swap that only changes the point size re-wraps.
-	pct := a.elemPct(elemServerChatlog, a.oocPct)
+	pct := a.elemPct(ElemServerChatlog, a.oocPct)
 	logs := a.logs()
 	seq := logs.OOCSeq()
 	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == seq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
@@ -1078,7 +1078,7 @@ func (a *App) oocWrapped(width int32) []string {
 	for i, line := range logs.OOC() {
 		entry, sp := line.Text, line.Speaker
 		measure := func(s string) int32 {
-			return a.logDrawnWidthNamed(elemServerChatlog, a.oocPct, s, sp, nameOn, boldNames)
+			return a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, s, sp, nameOn, boldNames)
 		}
 		entryFirst := true // the speaker tints only the entry's FIRST display line
 		// The budget is per entry, across all paragraphs. A visible "…" is added only if it runs out.
@@ -1092,7 +1092,7 @@ func (a *App) oocWrapped(width int32) []string {
 			para := rawPara
 			// Trigger the font load off the whole paragraph: per-candidate picks see only rows within budget,
 			// and a script past the cut would otherwise never load its face.
-			a.ctx.noteScript(para)
+			a.ctx.NoteScript(para)
 			trimmed := strings.TrimRight(para, "\r")
 			// Rune-granular wrap for emoji lines: the word-wrap would size emoji as tofu and split mid-rune.
 			// Ask for remaining+1 rows: wrappers cap silently, so the extra row separates an exact fit from overflow.
@@ -1200,7 +1200,7 @@ const icWrapMaxLinesPerEntry = 16
 func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	scr := a.activeScreen()
 	// Key on the resolved scale.
-	pct := a.elemPct(elemICChatlog, a.logPct)
+	pct := a.elemPct(ElemICChatlog, a.logPct)
 	logs := a.logs()
 	seq := logs.ICSeq()
 	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == seq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
@@ -1222,7 +1222,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	for _, i := range a.icLogFiltered() {
 		entry := &ic[i]
 		measure := func(s string) int32 {
-			return a.logDrawnWidthNamed(elemICChatlog, a.logPct, s, entry.Speaker, nameOn, boldNames)
+			return a.logDrawnWidthNamed(ElemICChatlog, a.logPct, s, entry.Speaker, nameOn, boldNames)
 		}
 		text := entry.Text
 		stampRunes := 0
@@ -1242,7 +1242,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		}
 		// Wrap against the drawn width; emoji entries use the rune-granular wrap, as the word-wrap sizes them as tofu.
 		// Trigger the font load off the whole entry first: per-candidate picks see only rows within the cap.
-		a.ctx.noteScript(text)
+		a.ctx.NoteScript(text)
 		var wrapped []string
 		if ef := a.ctx.EmojiFont(pct); ef != nil && render.NeedsEmojiFallback(text) {
 			wrapped = render.WrapMeasured(measure, text, width, icWrapMaxLinesPerEntry)
@@ -1306,20 +1306,20 @@ func fontWidth(font *ttf.Font, s string) int32 {
 
 // logDrawnWidthNamed measures a row with a bold speaker span, as drawLogLineNamed splits it: bold glyphs are wider,
 // and a plain measure would let the last word overflow. speaker == "" or bold == false measures plain.
-func (a *App) logDrawnWidthNamed(el themeFontElem, userPct int, s, speaker string, nameOn, bold bool) int32 {
+func (a *App) logDrawnWidthNamed(el ThemeFontElem, userPct int, s, speaker string, nameOn, bold bool) int32 {
 	c := a.ctx
-	primary := a.elemFontFor(el, userPct, s) // also populates the pick coversFace() reads below
+	primary := a.elemFontFor(el, userPct, s) // also populates the pick CoversFace() reads below
 	if primary == nil {
 		return fontWidth(nil, s) // headless Ctx: the rough per-byte stand-in
 	}
 	ef := a.elemEmoji(el, userPct)
-	if (ef == nil || !render.NeedsEmojiFallback(s)) && c.coversFace(primary, s) {
+	if (ef == nil || !render.NeedsEmojiFallback(s)) && c.CoversFace(primary, s) {
 		if bold {
 			if _, boldEndByte, ok := logRowSplit(c, primary, ef, s, speaker, nameOn, bold); ok {
 				runes := []rune(s)
 				boldEnd := utf8.RuneCountInString(s[:boldEndByte])
-				nameW, nameOK := c.fontTextWidth(primary, string(runes[:boldEnd]), true)
-				restW, restOK := c.fontTextWidth(primary, string(runes[boldEnd:]), false)
+				nameW, nameOK := c.FontTextWidth(primary, string(runes[:boldEnd]), true)
+				restW, restOK := c.FontTextWidth(primary, string(runes[boldEnd:]), false)
 				if nameOK && restOK {
 					return nameW + restW
 				}
@@ -1328,7 +1328,7 @@ func (a *App) logDrawnWidthNamed(el themeFontElem, userPct int, s, speaker strin
 		return fontWidth(primary, s)
 	}
 	runes := []rune(s)
-	return render.MeasureFallbackWidth(c.coverRunes(primary, runes), ef, runes)
+	return render.MeasureFallbackWidth(c.CoverRunes(primary, runes), ef, runes)
 }
 
 func wrapToWidth(pick func(string) *ttf.Font, text string, maxW int32, maxLines int) []string {

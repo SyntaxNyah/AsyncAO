@@ -35,7 +35,7 @@ func TestInputSnapshotOrder(t *testing.T) {
 	if c.mouseX != 40 || c.mouseY != 20 {
 		t.Fatalf("button event must move the cursor snapshot to the release point, got (%d,%d)", c.mouseX, c.mouseY)
 	}
-	if !c.hovering(sdl.Rect{X: 30, Y: 10, W: 20, H: 20}) {
+	if !c.Hovering(sdl.Rect{X: 30, Y: 10, W: 20, H: 20}) {
 		t.Fatal("hovering must hit-test against the release coordinates")
 	}
 	c.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: 3})

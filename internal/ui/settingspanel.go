@@ -169,7 +169,7 @@ func (a *App) drawToolBanner(r sdl.Rect, lead, searchID, search, hint string) (s
 	if name == "" {
 		name = "this server"
 	}
-	c.LabelClippedFont(c.chromeFace(), x, y, box.X-x-setGap, name, wcText, true)
+	c.LabelClippedFont(c.ChromeFace(), x, y, box.X-x-setGap, name, wcText, true)
 	return search, enter
 }
 
@@ -234,7 +234,7 @@ func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawe
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
 	if c.OpenDropdown() == "" {
-		*scroll = max(*scroll-c.WheelIn(r)*scrollStepPx, 0)
+		*scroll = max(*scroll-c.WheelIn(r)*ScrollStepPx, 0)
 	}
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
@@ -258,7 +258,7 @@ func (a *App) drawToolDrawerRow(b drawerRow, r sdl.Rect) bool {
 	case b.isOpen:
 		c.RoundRect(r, a.wardRad(wardRadRow), 1, mixColor(wcDrawer, b.col, wardSelectedTint), mixColor(wcDrawer, b.col, wardSelectedEdge))
 		ink = wcText
-	case c.hovering(r):
+	case c.Hovering(r):
 		c.FillRound(r, a.wardRad(wardRadRow), wcHover)
 	}
 	icon := sdl.Rect{X: r.X + setGap + wardOutline, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}
@@ -430,11 +430,11 @@ func (a *App) drawToolHead(r sdl.Rect, icon Icon, col sdl.Color, title, below st
 func (a *App) toolScroll(id string, r sdl.Rect, scroll, height int32) int32 {
 	c := a.ctx
 	if !c.Ctrl() && c.OpenDropdown() == "" {
-		scroll -= c.WheelIn(r) * scrollStepPx
+		scroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	c.SetBareBox(true)
 	defer c.SetBareBox(false)
-	return c.VScrollbar(id, sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}, scroll, height, r.H)
+	return c.VScrollbar(id, sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}, scroll, height, r.H)
 }
 
 func (a *App) drawSettingTableRow(b *settingBlock, r sdl.Rect) {
@@ -479,8 +479,8 @@ func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 	if controlW > 0 {
 		textW -= controlW + setPad
 	}
-	c.LabelClippedFont(c.chromeFace(), x, y, textW, s.Title, wcText, true)
-	titleW, _ := c.fontTextWidth(c.chromeFace(), s.Title, true)
+	c.LabelClippedFont(c.ChromeFace(), x, y, textW, s.Title, wcText, true)
+	titleW, _ := c.FontTextWidth(c.ChromeFace(), s.Title, true)
 	after := x + titleW + setGap
 	saved, message := a.settingNews(b.item)
 	switch {
@@ -551,6 +551,6 @@ func (a *App) drawSettingBar(r sdl.Rect) {
 			names += ", " + item.s.Title
 		}
 	}
-	c.LabelClippedFont(c.chromeFace(), x, r.Y+r.H/2-lh+wardRowGap, b.X-x-setGap, text, wcText, true)
+	c.LabelClippedFont(c.ChromeFace(), x, r.Y+r.H/2-lh+wardRowGap, b.X-x-setGap, text, wcText, true)
 	c.LabelClipped(x, r.Y+r.H/2+wardRowGap, b.X-x-setGap, names, wcDim)
 }

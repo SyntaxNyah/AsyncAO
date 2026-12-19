@@ -150,7 +150,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	y += fieldH + 10
 
 	grid := sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: m.Y + mh - pad - y}
-	cellW := grid.W - scrollBarW
+	cellW := grid.W - ScrollBarW
 	cols := cellW / (evidServerCell + evidServerCellGap)
 	if cols < 1 {
 		cols = 1
@@ -170,9 +170,9 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	rowPitch := evidServerCell + evidServerCellGap + evidServerNameBand
 	contentH := rows*rowPitch - evidServerCellGap
 	a.activeScreen().evidServerScroll -= c.WheelIn(grid) * rowPitch
-	track := sdl.Rect{X: grid.X + grid.W - scrollBarW, Y: grid.Y, W: scrollBarW, H: grid.H}
+	track := sdl.Rect{X: grid.X + grid.W - ScrollBarW, Y: grid.Y, W: ScrollBarW, H: grid.H}
 	a.activeScreen().evidServerScroll = c.VScrollbar("evidserverpicker", track, a.activeScreen().evidServerScroll, contentH, grid.H)
-	// Clip after the wheel/scrollbar resolve, like the other icon grids: hovering() honours clipOn, and the scrollbar's
+	// Clip after the wheel/scrollbar resolve, like the other icon grids: Hovering() honours clipOn, and the scrollbar's
 	// grab slop extends past the grid's right edge, so an earlier clip leaves the wheel band and thumb un-hoverable.
 	clipPrev := c.PushClip(grid)
 	for i, name := range names {

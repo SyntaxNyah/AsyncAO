@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -280,16 +281,16 @@ func classicEdgeAt(mx, my int32, r sdl.Rect, margin int32) uint8 {
 		return 0
 	}
 	var e uint8
-	if abs32(mx-r.X) <= margin {
+	if value.Abs(mx-r.X) <= margin {
 		e |= edgeL
 	}
-	if abs32(mx-(r.X+r.W)) <= margin {
+	if value.Abs(mx-(r.X+r.W)) <= margin {
 		e |= edgeR
 	}
-	if abs32(my-r.Y) <= margin {
+	if value.Abs(my-r.Y) <= margin {
 		e |= edgeT
 	}
-	if abs32(my-(r.Y+r.H)) <= margin {
+	if value.Abs(my-(r.Y+r.H)) <= margin {
 		e |= edgeB
 	}
 	return e
@@ -744,7 +745,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// A quiet outline on every slot; border, handles and name tag only on the hovered or dragged box.
-	dimEdge := blendCol(ColAccent, ColBackground, 0.6)
+	dimEdge := BlendColor(ColAccent, ColBackground, 0.6)
 	for _, k := range keys {
 		r := a.slotReg[k].cur
 		if a.classicEditDrag != 0 && k == editKey {

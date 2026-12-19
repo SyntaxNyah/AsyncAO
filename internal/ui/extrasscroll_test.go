@@ -147,7 +147,7 @@ func TestExtrasMinHeightFitsItsFurniture(t *testing.T) {
 }
 
 // TestExtrasTearHitRectFollowsTheClip pins what the tear-off hit test is handed:
-// it hit-tests with a raw pointIn that PushClip does not reach, so a cell scrolled
+// it hit-tests with a raw PointIn that PushClip does not reach, so a cell scrolled
 // half under the volume sliders must only be grabbable where it is actually drawn,
 // and one scrolled away entirely must not be grabbable at all.
 func TestExtrasTearHitRectFollowsTheClip(t *testing.T) {
@@ -170,7 +170,7 @@ func TestExtrasTearHitRectFollowsTheClip(t *testing.T) {
 		}
 		// The hidden half must NOT accept a press, or a cell could be torn off by
 		// grabbing pixels the clip never painted.
-		if tc.probe.W > 0 && pointIn(tc.probe.X, tc.probe.Y, hit) {
+		if tc.probe.W > 0 && PointIn(tc.probe.X, tc.probe.Y, hit) {
 			t.Errorf("%s: a point at %d,%d is outside the viewport but still hit the cell", tc.name, tc.probe.X, tc.probe.Y)
 		}
 	}

@@ -209,7 +209,7 @@ func captureElementPaints(t testing.TB, seen *[]*bakedElement) func() {
 
 // captureElementPaintValues is captureElementPaints' twin, and the difference is the
 // whole point: it records a COPY of the element as the painter received it, not the
-// pointer.
+// Pointer.
 //
 // The pointer recorder cannot answer any question about the per-frame effect terms.
 // drawElement applies them, calls the painter, and restores the baked row — so every

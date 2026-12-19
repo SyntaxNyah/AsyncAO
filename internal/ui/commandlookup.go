@@ -263,10 +263,10 @@ func (a *App) drawCommandRow(command *courtroom.Command, r sdl.Rect, isOpen bool
 
 	click := sdl.Rect{X: r.X, Y: r.Y, W: star.X - r.X, H: cmdRowH}
 	x, y, ink := r.X+setCardPad, midY-a.wardLineH()/2, wcText
-	if c.hovering(click) {
+	if c.Hovering(click) {
 		ink = a.ward.accent
 	}
-	c.LabelClippedFont(c.chromeFace(), x, y, cmdNameW, "/"+command.Name, ink, true)
+	c.LabelClippedFont(c.ChromeFace(), x, y, cmdNameW, "/"+command.Name, ink, true)
 	if !isOpen {
 		c.LabelClipped(x+cmdNameW+setGap, y, star.X-x-cmdNameW-2*setGap, command.Description, wcDim)
 	}
@@ -298,7 +298,7 @@ func (a *App) drawCommandStar(command *courtroom.Command, r sdl.Rect) {
 	if isFavourite {
 		ink = wcYellow
 	}
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		c.FillRound(r, a.wardRad(wardRadSeg), wcLine)
 	}
 	c.Icon(IconStar, sdl.Rect{X: r.X + (r.W-wardIconPx)/2, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)

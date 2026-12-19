@@ -35,8 +35,8 @@ func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 	c.Fill(sdl.Rect{X: box.X + box.W/2 - 1, Y: box.Y + 4, W: 2, H: box.H - 8}, ColPanelHi) // crosshair = rest
 	c.Fill(sdl.Rect{X: box.X + 4, Y: box.Y + box.H/2 - 1, W: box.W - 8, H: 2}, ColPanelHi)
 
-	// c.hovering, not raw pointIn, so a box scrolled behind the title band cannot catch a press past the clip edge.
-	inBox := c.hovering(box)
+	// c.Hovering, not raw PointIn, so a box scrolled behind the title band cannot catch a press past the clip edge.
+	inBox := c.Hovering(box)
 	press := c.MouseDown() && !a.pathPrevDown
 	a.pathPrevDown = c.MouseDown()
 	if press && inBox { // begin a stroke
@@ -383,9 +383,9 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	a.activeScreen().styleBoxScroll -= c.WheelIn(bodyRect) * scrollStepPx
+	a.activeScreen().styleBoxScroll -= c.WheelIn(bodyRect) * ScrollStepPx
 	a.activeScreen().styleBoxScroll = value.Clamp(a.activeScreen().styleBoxScroll, 0, maxScroll)
-	// PushClip, not SetClipRect, so hovering() honours the clip. Not deferred: the resize grip must stay unclipped.
+	// PushClip, not SetClipRect, so Hovering() honours the clip. Not deferred: the resize grip must stay unclipped.
 	clipPrev := c.PushClip(bodyRect)
 
 	x := r.X + styleBoxPad
@@ -677,7 +677,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			p.Tint, p.Grayscale = false, false // a Restyle overrides hue paint's grayscale half — exit hue paint cleanly
 		}
 		a.d.Prefs.SetSpriteStyle(p)
-	} else if c.RightClicked() && c.hovering(rsb) {
+	} else if c.RightClicked() && c.Hovering(rsb) {
 		p.Restyle = prevRestyle(p.Restyle)
 		if p.Restyle != 0 && p.Tint && p.Grayscale {
 			p.Tint, p.Grayscale = false, false // the same override exit when moving back
@@ -691,7 +691,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if c.Button(mb, motionName(p.Motion)) {
 		p.Motion = (p.Motion + 1) % scene.MotionCount
 		a.d.Prefs.SetSpriteStyle(p)
-	} else if c.RightClicked() && c.hovering(mb) {
+	} else if c.RightClicked() && c.Hovering(mb) {
 		p.Motion = prevMotion(p.Motion)
 		a.d.Prefs.SetSpriteStyle(p)
 	}
@@ -745,7 +745,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		if c.Button(gb, glitchModeName(p.GlitchMode)) {
 			p.GlitchMode = (p.GlitchMode + 1) % scene.GlitchModeCount
 			a.d.Prefs.SetSpriteStyle(p)
-		} else if c.RightClicked() && c.hovering(gb) {
+		} else if c.RightClicked() && c.Hovering(gb) {
 			p.GlitchMode = prevGlitchMode(p.GlitchMode)
 			a.d.Prefs.SetSpriteStyle(p)
 		}
@@ -813,7 +813,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 
 	// Height stays content-driven. The hit strip is in the right margin, clear of every control.
 	grip := sdl.Rect{X: r.X + r.W - styleGripW, Y: r.Y + extrasTitleH, W: styleGripW, H: r.H - extrasTitleH}
-	if c.hovering(grip) {
+	if c.Hovering(grip) {
 		c.SetCursor(sdl.CursorResizeWidth)
 	}
 	a.handleStyleResize(grip, r, pressed)

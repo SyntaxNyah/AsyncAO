@@ -84,8 +84,8 @@ func TestChromeLabelTakesMissingGlyphsFromTheFallbackFace(t *testing.T) {
 		t.Skip("this SDL_ttf build draws no colour glyphs, so the star cannot be told from a box")
 	}
 
-	face := c.chromeFaceFor(fallbackLabel)
-	if c.coversFace(face, fallbackLabel) {
+	face := c.ChromeFaceFor(fallbackLabel)
+	if c.CoversFace(face, fallbackLabel) {
 		t.Error("the chrome face alone cannot draw the star, but the pick says it covers the label")
 	}
 	surf, err := c.renderLabel(face, face, fallbackLabel, white, false)
@@ -107,7 +107,7 @@ func TestChromeLabelTakesMissingGlyphsFromTheFallbackFace(t *testing.T) {
 func TestFallbackGlyphSitsOnTheLabelBaseline(t *testing.T) {
 	c := newFallbackCtx(t)
 	white := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	face := c.chromeFaceFor(fallbackLabel)
+	face := c.ChromeFaceFor(fallbackLabel)
 	twemoji, err := memFont(twemojiTTF, UIFontSize)
 	if err != nil {
 		t.Fatalf("open the Twemoji face: %v", err)
@@ -213,7 +213,7 @@ func TestPlainLabelDrawsColourEmoji(t *testing.T) {
 	}
 
 	c.SetEmojiFont(twemojiTTF)
-	face := c.chromeFaceFor(label)
+	face := c.ChromeFaceFor(label)
 	surf, err := c.renderLabel(face, face, label, white, false)
 	if err != nil {
 		t.Fatalf("renderLabel: %v", err)
@@ -224,7 +224,7 @@ func TestPlainLabelDrawsColourEmoji(t *testing.T) {
 	}
 	// Layout measures, the label draws: the two must agree or a centred label is
 	// off-centre and a clipped one is cut early.
-	if w, ok := c.fontTextWidth(face, label, false); !ok || w != surf.W {
+	if w, ok := c.FontTextWidth(face, label, false); !ok || w != surf.W {
 		t.Errorf("label measures %d px but draws %d px", w, surf.W)
 	}
 }
@@ -237,12 +237,12 @@ func TestLabelsAskForTheEmojiFaceOnce(t *testing.T) {
 	asked := 0
 	c.emojiLoad = func() { asked++ }
 
-	c.chromeFaceFor("Привет, Phoenix")
+	c.ChromeFaceFor("Привет, Phoenix")
 	if asked != 0 {
 		t.Errorf("a label without emoji asked for the colour face")
 	}
-	c.chromeFaceFor("hi 😀")
-	c.chromeFaceFor("bye 👋")
+	c.ChromeFaceFor("hi 😀")
+	c.ChromeFaceFor("bye 👋")
 	if asked != 1 {
 		t.Errorf("labels with emoji asked %d times, want once", asked)
 	}

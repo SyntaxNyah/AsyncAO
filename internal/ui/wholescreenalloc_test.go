@@ -22,7 +22,7 @@ import (
 // exercises the ALWAYS-DRAWN composite — the viewport/scene at real size, the IC
 // input row / drawICControls decomposition, the log-panel chrome and its PushClip
 // conversions — AND the IC-log raster: 2–3 settled lines are appended through the
-// live pushIC path so drawICLogList's per-line loop (drawLogLineNamed → labelEmoji
+// live pushIC path so drawICLogList's per-line loop (drawLogLineNamed → LabelEmoji
 // → the text-texture cache), the most alloc-prone whole-screen path, is measured
 // rather than skipped on an empty log. It does NOT cover the data-dependent
 // branches that only render with populated live state: the areas filter, the
@@ -112,7 +112,7 @@ func stageSettledCourtroom(t testing.TB) (*App, func()) {
 
 	// Populate the IC scrollback through the SAME append path the live app uses
 	// (pushIC), so drawICLogList's per-line raster loop — drawLogLineNamed /
-	// labelEmoji / the text-texture cache — is actually measured, not skipped on
+	// LabelEmoji / the text-texture cache — is actually measured, not skipped on
 	// an empty log. ASCII only: a non-Latin/emoji line would latch the CJK/emoji
 	// font chain (bumping fontChainGen) and rebuild the wrap cache every frame,
 	// which is a legitimate one-off cost but not a SETTLED frame. A few short
@@ -169,14 +169,14 @@ func TestDrawCourtroomThemeFontsZeroAlloc(t *testing.T) {
 	defer cleanup()
 
 	// Sizes deliberately DIFFER per element: one shared fontSet would rebuild —
-	// and purgeTextCache — every frame, which would read as a huge alloc count.
-	a.themeFonts.e[elemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
-	a.themeFonts.e[elemMessage] = themeElemFont{pct: themeFontPct(13)}
-	a.themeFonts.e[elemICChatlog] = themeElemFont{pct: themeFontPct(11)}
-	a.themeFonts.e[elemServerChatlog] = themeElemFont{pct: themeFontPct(9)}
-	a.themeFonts.e[elemMusicList] = themeElemFont{pct: themeFontPct(8), bold: true}
-	a.themeFonts.e[elemMusicName] = themeElemFont{pct: themeFontPct(10)}
-	a.themeFonts.e[elemAreaList] = themeElemFont{pct: themeFontPct(9)}
+	// and PurgeTextCache — every frame, which would read as a huge alloc count.
+	a.themeFonts.e[ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
+	a.themeFonts.e[ElemMessage] = themeElemFont{pct: themeFontPct(13)}
+	a.themeFonts.e[ElemICChatlog] = themeElemFont{pct: themeFontPct(11)}
+	a.themeFonts.e[ElemServerChatlog] = themeElemFont{pct: themeFontPct(9)}
+	a.themeFonts.e[ElemMusicList] = themeElemFont{pct: themeFontPct(8), bold: true}
+	a.themeFonts.e[ElemMusicName] = themeElemFont{pct: themeFontPct(10)}
+	a.themeFonts.e[ElemAreaList] = themeElemFont{pct: themeFontPct(9)}
 
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
@@ -260,7 +260,7 @@ func TestDrawCourtroomThemedZeroAlloc(t *testing.T) {
 // It exists because equal zooms hid a whole class of bug. The themed frame draws
 // the IC log, the OOC log AND the music list at once; while all three asked for the
 // same percent, one shared fontSet answered all three and never rebuilt. Diverge
-// any of them and that set was rebuilt — with a full purgeTextCache and text-atlas
+// any of them and that set was rebuilt — with a full PurgeTextCache and text-atlas
 // teardown — on EVERY FRAME. The zoom knobs are per panel by design, so "they
 // happen to match" is not an invariant anything may rely on.
 func TestDrawCourtroomThemedDivergentZoomZeroAlloc(t *testing.T) {
@@ -297,7 +297,7 @@ func TestDrawCourtroomThemedDivergentZoomZeroAlloc(t *testing.T) {
 // Left alignment short-circuits before measuring anything (shownameSpanFor), so
 // the gates above never touch the measuring path at all. Centre and right have to
 // know how wide the name is, and the only honest way to get that is through the
-// same caches the draw uses — labelEmojiWidth re-probes textCache / emojiCache
+// same caches the draw uses — LabelEmojiWidth re-probes textCache / emojiCache
 // rather than re-rendering or measuring the wrong face. A rendered measure, or a
 // c.TextWidth call on the chrome face, would show up here immediately.
 func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
@@ -307,7 +307,7 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	a.themeShownameAlign = shownameAlignCenter
 	// A theme-declared showname size too, so the measure runs on the ELEMENT face
 	// (#39) and not on the chrome font that a lazier implementation would reach for.
-	a.themeFonts.e[elemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
+	a.themeFonts.e[ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
 
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
@@ -321,9 +321,9 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	}
 	// And prove the measure it performs returns something, so this gate cannot pass
 	// vacuously on a name that measures 0 and never reaches the caches.
-	snFont := a.elemFontFor(elemShowname, DefaultScalePct, name)
-	snEmoji := a.elemEmoji(elemShowname, DefaultScalePct)
-	if px := a.ctx.labelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= 0 {
+	snFont := a.elemFontFor(ElemShowname, DefaultScalePct, name)
+	snEmoji := a.elemEmoji(ElemShowname, DefaultScalePct)
+	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — the centring path is doing no work", name, px)
 	}
 

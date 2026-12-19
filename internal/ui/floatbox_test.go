@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -174,7 +175,7 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
 	dr := a.detachedBoxRect(0, w, h)
-	if pointIn(dr.X+5, dr.Y+5, a.extrasBoxRect(w, h)) {
+	if PointIn(dr.X+5, dr.Y+5, a.extrasBoxRect(w, h)) {
 		t.Skip("detached box overlaps the main box in this layout")
 	}
 
@@ -212,7 +213,7 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 	// Where the (closed) main box would sit must NOT fence.
 	mainR := a.extrasBoxRect(w, h)
 	a.ctx.mouseX, a.ctx.mouseY = mainR.X+5, mainR.Y+5
-	if pointIn(a.ctx.mouseX, a.ctx.mouseY, dr) {
+	if PointIn(a.ctx.mouseX, a.ctx.mouseY, dr) {
 		t.Skip("main box overlaps the torn-off box in this layout")
 	}
 	if a.boxFencesPointer(w, h) {
@@ -307,16 +308,16 @@ func TestDetachedResize(t *testing.T) {
 // original on unfence — the heart of the non-blocking box's input isolation.
 func TestPointerFence(t *testing.T) {
 	c := &Ctx{mouseX: 100, mouseY: 50, clicked: true, rightClicked: true, mouseDown: true, wheelY: 3}
-	c.fencePointer()
+	c.BlockPointer()
 	if c.mouseX != -1 || c.mouseY != -1 || c.clicked || c.rightClicked || c.mouseDown || c.wheelY != 0 {
 		t.Fatalf("fence must blank the pointer, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
 	}
-	c.fencePointer() // idempotent: must not overwrite the saved real state with the blank
-	c.unfencePointer()
+	c.BlockPointer() // idempotent: must not overwrite the saved real state with the blank
+	c.UnblockPointer()
 	if c.mouseX != 100 || c.mouseY != 50 || !c.clicked || !c.rightClicked || !c.mouseDown || c.wheelY != 3 {
 		t.Fatalf("unfence must restore the original, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
 	}
-	c.unfencePointer() // no-op when not fenced
+	c.UnblockPointer() // no-op when not fenced
 	if c.mouseX != 100 {
 		t.Fatal("double unfence must be a no-op")
 	}
@@ -356,8 +357,8 @@ func TestTornWidgetPersistence(t *testing.T) {
 	}
 	// The frac→px round-trip is resolution-independent but lossy to the pixel (like
 	// every classic slot), so allow ±1px rather than demanding an exact rect.
-	if got := a.detachedBoxRect(0, w, h); abs32(got.X-want.X) > 1 || abs32(got.Y-want.Y) > 1 ||
-		abs32(got.W-want.W) > 1 || abs32(got.H-want.H) > 1 {
+	if got := a.detachedBoxRect(0, w, h); value.Abs(got.X-want.X) > 1 || value.Abs(got.Y-want.Y) > 1 ||
+		value.Abs(got.W-want.W) > 1 || value.Abs(got.H-want.H) > 1 {
 		t.Errorf("re-torn box = %+v, want ≈ %+v", got, want)
 	}
 

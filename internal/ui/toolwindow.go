@@ -279,5 +279,5 @@ func (a *App) paintTool(ctx *Ctx, k *toolKind, w, h int32) {
 	ctx.BeginDraw()
 	k.draw(a, w, h)
 	ctx.FinishFrame()
-	ctx.drawTooltip(w, h)
+	ctx.DrawTooltip(w, h)
 }

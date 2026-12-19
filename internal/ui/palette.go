@@ -215,7 +215,7 @@ func (a *App) drawPalette(w, h int32) {
 		if i == a.paletteSel {
 			c.Fill(r, ColPanelHi)
 			c.Border(r, ColAccent)
-		} else if c.hovering(r) {
+		} else if c.Hovering(r) {
 			c.Fill(r, ColPanel)
 		}
 		labW := c.TextWidth(m.label)

@@ -152,7 +152,7 @@ func TestCharSelectThemedRowNeedsItsThreeEssentials(t *testing.T) {
 // char_search at y=-318, back_to_lobby at y=-323 and spectator at y=1385 on a 1080 px
 // window. All three resolved, so the themed row was taken and the client's own header
 // was suppressed: no search, no Spectate, no way out. The draw pushes lay.clip, so
-// they were painted nowhere and hovering() rejected them.
+// they were painted nowhere and Hovering() rejected them.
 func TestCharSelectThemedRowNeedsItsEssentialsONSCREEN(t *testing.T) {
 	const w, h int32 = 1920, 1080
 	a := stageCharSelect(t, stockCharSelectDesign())
@@ -523,7 +523,7 @@ func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 		t.Fatal("fixture did not start with the AO2 default (checked = show taken)")
 	}
 	a.activeScreen().charScroll, a.activeScreen().charListScroll = 500, 700
-	clickAt(a.ctx, r.X+checkboxBoxPx/2, r.Y+r.H/2)
+	clickAt(a.ctx, r.X+CheckboxBoxPx/2, r.Y+r.H/2)
 	if a.drawCharSelectControls(lay, g) {
 		t.Fatal("the taken checkbox changed the screen")
 	}

@@ -1,7 +1,7 @@
 package ui
 
 // The truncation MARKER (labelellipsis.go) and the arithmetic it feeds
-// (truncateChopFor / truncateLabelToMarker, ui.go).
+// (truncateChopFor / TruncateLabelToMarker, ui.go).
 //
 // Both shipped untested. truncateChopFor's own doc comment named a test that was
 // never written, and the marker ladder shipped INERT: it asked Ctx.setCovers, which
@@ -20,8 +20,8 @@ import (
 // character narrower; truncateChopFor generalises that to any marker, and for AO2's
 // own marker it must still be literally 2.
 func TestTruncateChopMatchesAO2ForTheEllipsis(t *testing.T) {
-	if got := truncateChopFor(truncateEllipsis); got != truncateChopRunes {
-		t.Errorf("truncateChopFor(%q) = %d, want %d — AO2's chop(2)", truncateEllipsis, got, truncateChopRunes)
+	if got := truncateChopFor(TruncateEllipsis); got != truncateChopRunes {
+		t.Errorf("truncateChopFor(%q) = %d, want %d — AO2's chop(2)", TruncateEllipsis, got, truncateChopRunes)
 	}
 	if truncateChopRunes != 2 {
 		t.Errorf("truncateChopRunes = %d, want 2 (courtroom.cpp:6753 chop(2))", truncateChopRunes)
@@ -52,24 +52,24 @@ func TestTruncateChopMatchesAO2ForTheEllipsis(t *testing.T) {
 		avail  int32
 		want   string
 	}{
-		{truncateEllipsis, 10, label},  // fits exactly — AO2's loop condition is >
-		{truncateEllipsis, 5, "ABCD…"}, // 5 runes wide, marker included
-		{truncateEllipsis, 9, "ABCDEFGH…"},
+		{TruncateEllipsis, 10, label},  // fits exactly — AO2's loop condition is >
+		{TruncateEllipsis, 5, "ABCD…"}, // 5 runes wide, marker included
+		{TruncateEllipsis, 9, "ABCDEFGH…"},
 		{truncateEllipsisASCII, 5, "AB..."},
 		{"", 5, "ABCDE"},
 	} {
-		if got := truncateLabelToMarker(label, tc.avail, tc.marker, measure); got != tc.want {
+		if got := TruncateLabelToMarker(label, tc.avail, tc.marker, measure); got != tc.want {
 			t.Errorf("truncateLabelToMarker(%q, %d, %q) = %q, want %q", label, tc.avail, tc.marker, got, tc.want)
 		}
 	}
 	// AO2's safeguard: a chop that would leave nothing but the marker abandons the
 	// truncation and keeps the ORIGINAL (courtroom.cpp:6757-6764).
-	if got := truncateLabelToMarker("AB", 1, truncateEllipsis, measure); got != "AB" {
+	if got := TruncateLabelToMarker("AB", 1, TruncateEllipsis, measure); got != "AB" {
 		t.Errorf("collapsing to the marker alone must keep the original, got %q", got)
 	}
 	// …and with the empty marker the same guard must still terminate rather than
 	// spin: an unsatisfiable width returns the original.
-	if got := truncateLabelToMarker("AB", 0, "", measure); got != "AB" {
+	if got := TruncateLabelToMarker("AB", 0, "", measure); got != "AB" {
 		t.Errorf("avail<=0 must return the label untouched, got %q", got)
 	}
 }
@@ -84,8 +84,8 @@ func TestEllipsisLadderPrefersAO2sMarker(t *testing.T) {
 		want                     string
 		why                      string
 	}{
-		{true, true, truncateEllipsis, "an ordinary text face keeps AO2's marker"},
-		{true, false, truncateEllipsis, "the ellipsis wins even without a full stop"},
+		{true, true, TruncateEllipsis, "an ordinary text face keeps AO2's marker"},
+		{true, false, TruncateEllipsis, "the ellipsis wins even without a full stop"},
 		{false, true, truncateEllipsisASCII, "a display face with punctuation degrades to three periods"},
 		{false, false, "", "a face with neither cuts silently rather than drawing a box"},
 	} {
@@ -123,19 +123,19 @@ func TestEllipsisForAsksTheDrawingFace(t *testing.T) {
 	// No face and a face in no built set (the chrome-only and headless paths) keep
 	// AO2's marker: refusing to guess is what leaves every existing truncation
 	// byte-identical.
-	if got := c.ellipsisFor(nil); got != truncateEllipsis {
-		t.Errorf("nil face = %q, want %q", got, truncateEllipsis)
+	if got := c.EllipsisFor(nil); got != TruncateEllipsis {
+		t.Errorf("nil face = %q, want %q", got, TruncateEllipsis)
 	}
 	if c.setOf(c.font) == nil { // the chrome face belongs to no scaled set
-		if got := c.ellipsisFor(c.font); got != truncateEllipsis {
-			t.Errorf("an unresolvable face = %q, want %q", got, truncateEllipsis)
+		if got := c.EllipsisFor(c.font); got != TruncateEllipsis {
+			t.Errorf("an unresolvable face = %q, want %q", got, TruncateEllipsis)
 		}
 	}
 
 	// A face out of a real scaled set: the embedded text face, which has U+2026.
 	if primary := c.LogFontFor(DefaultScalePct, "probe"); primary != nil && c.setOf(primary) != nil {
-		if got := c.ellipsisFor(primary); got != truncateEllipsis {
-			t.Errorf("the embedded text face = %q, want AO2's %q", got, truncateEllipsis)
+		if got := c.EllipsisFor(primary); got != TruncateEllipsis {
+			t.Errorf("the embedded text face = %q, want AO2's %q", got, TruncateEllipsis)
 		}
 		if c.faceCover(primary) == nil {
 			t.Error("a face out of a built set must resolve its own cover")
@@ -145,7 +145,7 @@ func TestEllipsisForAsksTheDrawingFace(t *testing.T) {
 	// The theme-declared face, installed through the production path.
 	c.SetThemeFaces([][]byte{twemojiTTF})
 	defer c.SetThemeFaces(nil)
-	face := c.ThemeFont(elemMusicName, 0, DefaultScalePct)
+	face := c.ThemeFont(ElemMusicName, 0, DefaultScalePct)
 	if face == nil {
 		t.Skip("the theme face did not open in this environment")
 	}
@@ -161,11 +161,11 @@ func TestEllipsisForAsksTheDrawingFace(t *testing.T) {
 	if cov := c.faceCover(face); cov == nil || coverHasRune(cov, &c.sfntBuf, ellipsisRune) {
 		t.Fatal("the theme FACE covers U+2026 — pick a face that does not, or this proves nothing")
 	}
-	if got := c.ellipsisFor(face); got != "" {
+	if got := c.EllipsisFor(face); got != "" {
 		t.Errorf("a face with neither U+2026 nor '.' returned %q, want the empty marker — the probe is answering for the chain again", got)
 	}
 	// End to end: the shortened label carries no marker the face cannot draw.
-	if shown := c.fitLabelToFont(face, "[Cat] Also Sprach Zarathustra", 40, false); strings.ContainsRune(shown, ellipsisRune) {
+	if shown := c.FitLabelToFont(face, "[Cat] Also Sprach Zarathustra", 40, false); strings.ContainsRune(shown, ellipsisRune) {
 		t.Errorf("fitLabelToFont appended U+2026 in a face that has no glyph for it: %q", shown)
 	}
 }

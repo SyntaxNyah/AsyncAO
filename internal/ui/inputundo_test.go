@@ -292,11 +292,11 @@ func TestWordBoundsAt(t *testing.T) {
 		{99, 16, 23}, // past the end clamps into the last word
 	}
 	for _, tc := range cases {
-		if lo, hi := wordBoundsAt(runes, tc.idx); lo != tc.lo || hi != tc.hi {
+		if lo, hi := WordBoundsAt(runes, tc.idx); lo != tc.lo || hi != tc.hi {
 			t.Errorf("wordBoundsAt(%d) = [%d,%d) want [%d,%d)", tc.idx, lo, hi, tc.lo, tc.hi)
 		}
 	}
-	if lo, hi := wordBoundsAt(nil, 0); lo != 0 || hi != 0 {
+	if lo, hi := WordBoundsAt(nil, 0); lo != 0 || hi != 0 {
 		t.Errorf("empty text = [%d,%d), want [0,0)", lo, hi)
 	}
 }

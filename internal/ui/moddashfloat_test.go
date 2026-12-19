@@ -76,7 +76,7 @@ func TestBanBoxHidesDashboard(t *testing.T) {
 	dr := a.modDashRect(w, h)
 	br := a.banBoxRect(w, h)
 	mx, my := dr.X+4, dr.Y+4
-	if pointIn(mx, my, br) {
+	if PointIn(mx, my, br) {
 		t.Skip("ban box overlaps the probed dashboard corner on this geometry; fence test is ambiguous")
 	}
 	a.ctx.mouseX, a.ctx.mouseY = mx, my

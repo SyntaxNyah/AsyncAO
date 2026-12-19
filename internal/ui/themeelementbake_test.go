@@ -608,7 +608,7 @@ func TestUnknownConditionAxisLeavesTheElementVisible(t *testing.T) {
 // not be a function of how many elements a theme declares. A preset swap re-bakes,
 // and a swap that allocated per element would hitch the frame it landed on.
 //
-// The headroom that is here covers label truncation (truncateLabelTo allocates when
+// The headroom that is here covers label truncation (TruncateLabelTo allocates when
 // it actually shortens a string, which is the one legitimate allocator on this path)
 // and the font-width memo behind it.
 const elemBakeAllocCeil = 8

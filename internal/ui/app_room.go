@@ -190,7 +190,7 @@ func (a *App) clientControlClick(view sdl.Rect) {
 	mx, my := c.Mouse()
 	downX, downY := c.PressPos()
 	if c.Clicked() && !a.clientPanning && c.MouseIn(view) &&
-		absInt(int(mx-downX))+absInt(int(my-downY)) <= clientClickSlop {
+		value.Abs(int(mx-downX))+value.Abs(int(my-downY)) <= clientClickSlop {
 		a.pendingControlSwap = true
 	}
 }
@@ -455,10 +455,10 @@ func (a *App) renderFullClientTexture(w, h int32) {
 			s = 1 // never strand the renderer at scale 0 (UIScale unset)
 		}
 		_ = c.Ren.SetScale(s, s)
-		c.endRenderScaleOverride()
+		c.EndRenderScaleOverride()
 	}()
 	// Without this the chatbox's device-exact blit reads the live UI scale and draws pinned chat text too big.
-	c.beginRenderScaleOverride(DefaultScalePct)
+	c.BeginRenderScaleOverride(DefaultScalePct)
 	_ = c.Ren.SetScale(1, 1)
 	_ = c.Ren.SetDrawColor(0, 0, 0, 255)
 	_ = c.Ren.Clear()
@@ -491,7 +491,7 @@ func (a *App) drawSplitInput(r sdl.Rect) {
 	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, ColPanelHi) // rule above the input
 	box := sdl.Rect{X: r.X + 6, Y: r.Y + 5, W: r.W - 12, H: r.H - 10}
 	s := a.splitTab.state
-	primary, emoji := a.ctx.icFieldFonts(s.draftRef().IC)
+	primary, emoji := a.ctx.ICFieldFonts(s.draftRef().IC)
 	var send bool
 	s.draftRef().IC, send = c.TextFieldEmoji("ic-split", box, s.draftRef().IC, "Chat in the pinned server — click to focus", primary, emoji)
 	// The notice box blocks the pointer for the whole frame, leaving a focused field's Enter able to fire during a ban

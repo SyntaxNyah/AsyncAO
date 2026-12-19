@@ -188,7 +188,7 @@ func (a *App) drawSourceHelp(y int32, title, kind string, mounts []string, mode 
 	r := sdl.Rect{X: x, Y: y + settHeadingBadgeDY, W: settBadgeH, H: settBadgeH}
 	c.Border(r, ColTextDim)
 	c.Label(r.X+(r.W-c.TextWidth("?"))/2, r.Y+settBadgeDY, "?", ColTextDim)
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		summary := mountSummary(mounts, len(a.packagesInUse()), a.d.Folders.Served())
 		c.Tooltip(r, summary+"\n"+mountOrderHint+"\n"+assetModeHint(mode))
 	}
@@ -329,7 +329,7 @@ func (a *App) drawPackagesLine(y int32, mounts []string, on bool) (int32, bool) 
 	}
 	a.hoverRow(y)
 	kindR, _ := a.drawSourceLine(y, line)
-	if c.hovering(kindR) {
+	if c.Hovering(kindR) {
 		c.Tooltip(kindR, "What each package contains")
 		if c.Clicked() {
 			settings.packagesOpen = !settings.packagesOpen
@@ -424,7 +424,7 @@ func (a *App) drawFoldingLine(y int32, pos int, path, kind string, col sdl.Color
 			return scan.suggest
 		}
 	}
-	if line.fold != foldNone && c.hovering(kindR) {
+	if line.fold != foldNone && c.Hovering(kindR) {
 		c.Tooltip(kindR, "What it contains")
 		if c.Clicked() {
 			settings.folderOpen[path] = line.fold == foldClosed
@@ -463,7 +463,7 @@ func (a *App) rowRect(y int32) sdl.Rect {
 // show only then.
 func (a *App) hoverRow(y int32) bool {
 	r := a.rowRect(y)
-	if !a.ctx.hovering(r) {
+	if !a.ctx.Hovering(r) {
 		return false
 	}
 	hl := ColPanelHi
@@ -512,7 +512,7 @@ func (a *App) drawWebDivider(y int32, stream bool) (bool, string) {
 	if key != "" {
 		c.Label(x, y, "for", ColTextDim)
 		x += c.TextWidth("for") + settBtnGap
-		pick := sdl.Rect{X: x, Y: y - (btnH-checkboxBoxPx)/2, W: asrcServerPickW, H: btnH}
+		pick := sdl.Rect{X: x, Y: y - (btnH-CheckboxBoxPx)/2, W: asrcServerPickW, H: btnH}
 		if i, changed := c.Dropdown("assethostsrv", pick, names, slices.Index(keys, key)); changed {
 			settings.assetHostKey = keys[i]
 			key = keys[i]
@@ -520,7 +520,7 @@ func (a *App) drawWebDivider(y int32, stream bool) (bool, string) {
 		x = pick.X + pick.W + settBtnGap
 	}
 	if x < pad+a.formW {
-		c.Fill(sdl.Rect{X: x, Y: y + checkboxBoxPx/2, W: pad + a.formW - x, H: 1}, ColPanelHi)
+		c.Fill(sdl.Rect{X: x, Y: y + CheckboxBoxPx/2, W: pad + a.formW - x, H: 1}, ColPanelHi)
 	}
 	return next, key
 }

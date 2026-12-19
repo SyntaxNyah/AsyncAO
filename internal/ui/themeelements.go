@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -341,11 +342,11 @@ func paintElementShape(a *App, e *bakedElement) {
 
 // elemShapeBridge closes the gap between two bands whose insets differ, on whichever side moved.
 func elemShapeBridge(c *Ctx, e *bakedElement, y int32, pen, prevL, l, prevR, r int32) {
-	if d := abs32(l - prevL); d > pen {
+	if d := value.Abs(l - prevL); d > pen {
 		x := min(l, prevL)
 		c.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
 	}
-	if d := abs32(r - prevR); d > pen {
+	if d := value.Abs(r - prevR); d > pen {
 		x := e.r.W - max(r, prevR)
 		c.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
 	}
@@ -506,7 +507,7 @@ func elemStopByte(x, y uint8, i, n int32) uint8 {
 	return uint8(int32(x) + (int32(y)-int32(x))*i/n)
 }
 
-// elemFontChrome is fontIdx's "no theme face" value, the client's chrome face, outside themeFontElem's range.
+// elemFontChrome is fontIdx's "no theme face" value, the client's chrome face, outside ThemeFontElem's range.
 const elemFontChrome = uint8(255)
 
 // paintElementText draws a baked string, always in the chrome face: `font` and `size` are parsed but not read, because
@@ -517,13 +518,13 @@ func paintElementText(a *App, e *bakedElement) {
 		return
 	}
 	c := a.ctx
-	f := c.chromeFaceFor(e.label)
+	f := c.ChromeFaceFor(e.label)
 	if f == nil {
 		return
 	}
 	x := e.r.X
 	if e.align != uint8(theme.AlignLeft) {
-		if w, ok := c.fontTextWidth(f, e.label, false); ok && w < e.r.W {
+		if w, ok := c.FontTextWidth(f, e.label, false); ok && w < e.r.W {
 			switch theme.TextAlign(e.align) {
 			case theme.AlignCenter:
 				x += (e.r.W - w) / 2

@@ -762,7 +762,7 @@ func (a *App) drawInstantReplayDot(vp sdl.Rect) {
 	c := a.ctx
 	const sz = 18
 	r := sdl.Rect{X: vp.X + vp.W - 6 - sz, Y: vp.Y + 6, W: sz, H: sz}
-	hot := c.hovering(r)
+	hot := c.Hovering(r)
 	backA := uint8(70)
 	if hot {
 		backA = 150

@@ -71,8 +71,8 @@ func TestThemeElemSetsPinTheirOwnScale(t *testing.T) {
 	defer c.Destroy()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	genAfterInstall := c.FontGen()
-	ic := c.ThemeFont(elemICChatlog, 0, themeFontPct(12))
-	oc := c.ThemeFont(elemServerChatlog, 0, themeFontPct(8))
+	ic := c.ThemeFont(ElemICChatlog, 0, themeFontPct(12))
+	oc := c.ThemeFont(ElemServerChatlog, 0, themeFontPct(8))
 	if ic == nil || oc == nil {
 		t.Fatal("both element sets must build a face")
 	}
@@ -81,20 +81,20 @@ func TestThemeElemSetsPinTheirOwnScale(t *testing.T) {
 			ic.Height(), oc.Height())
 	}
 	for i := 0; i < 50; i++ { // the per-frame ask, both elements, interleaved
-		if got := c.ThemeFont(elemICChatlog, 0, themeFontPct(12)); got != ic {
+		if got := c.ThemeFont(ElemICChatlog, 0, themeFontPct(12)); got != ic {
 			t.Fatalf("ic_chatlog set rebuilt on iteration %d — the sets are thrashing", i)
 		}
-		if got := c.ThemeFont(elemServerChatlog, 0, themeFontPct(8)); got != oc {
+		if got := c.ThemeFont(ElemServerChatlog, 0, themeFontPct(8)); got != oc {
 			t.Fatalf("server_chatlog set rebuilt on iteration %d — the sets are thrashing", i)
 		}
 	}
 	if c.FontGen() != genAfterInstall {
 		t.Errorf("drawing must not bump fontChainGen (%d → %d)", genAfterInstall, c.FontGen())
 	}
-	if c.themeElemSets[elemICChatlog].pct != themeFontPct(12) ||
-		c.themeElemSets[elemServerChatlog].pct != themeFontPct(8) {
+	if c.themeElemSets[ElemICChatlog].pct != themeFontPct(12) ||
+		c.themeElemSets[ElemServerChatlog].pct != themeFontPct(8) {
 		t.Errorf("element sets lost their pinned scales: %d / %d",
-			c.themeElemSets[elemICChatlog].pct, c.themeElemSets[elemServerChatlog].pct)
+			c.themeElemSets[ElemICChatlog].pct, c.themeElemSets[ElemServerChatlog].pct)
 	}
 }
 
@@ -114,7 +114,7 @@ func TestSetThemeFacesBumpsGenAndClears(t *testing.T) {
 		t.Fatalf("face bytes and cmap covers must stay index-aligned: %d / %d",
 			len(c.themeFaceData), len(c.themeFaceCover))
 	}
-	themed := c.ThemeFont(elemMessage, 0, DefaultScalePct)
+	themed := c.ThemeFont(ElemMessage, 0, DefaultScalePct)
 	plain := c.ChatFont(DefaultScalePct)
 	if themed == plain {
 		t.Error("a theme-declared face must not resolve to the client's own chain face")
@@ -129,7 +129,7 @@ func TestSetThemeFacesBumpsGenAndClears(t *testing.T) {
 	}
 	// With no theme face, an element set falls back to the client's own chain: a
 	// different set object, but the same face metrics as the global one.
-	fallback := c.ThemeFont(elemMessage, -1, DefaultScalePct)
+	fallback := c.ThemeFont(ElemMessage, -1, DefaultScalePct)
 	if fallback == nil || fallback.Height() != c.ChatFont(DefaultScalePct).Height() {
 		t.Error("a familyless element must render at the same metrics as the client font")
 	}
@@ -142,14 +142,14 @@ func TestSetThemeFacesBumpsGenAndClears(t *testing.T) {
 }
 
 // TestThemeElemSetsCapAndOutOfRangeFace: a face index past what is installed (the
-// themeFaceCap overflow, or a stale table landing before its faces) must degrade
+// ThemeFaceCap overflow, or a stale table landing before its faces) must degrade
 // to the client font, never index out of range.
 func TestThemeElemSetsCapAndOutOfRangeFace(t *testing.T) {
 	c := newFaceCtx(t)
 	defer c.Destroy()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
 	for _, face := range []int{-1, 1, 99} {
-		got := c.ThemeFont(elemAreaList, face, DefaultScalePct)
+		got := c.ThemeFont(ElemAreaList, face, DefaultScalePct)
 		if got == nil {
 			t.Fatalf("face %d resolved to nil", face)
 		}
@@ -158,13 +158,13 @@ func TestThemeElemSetsCapAndOutOfRangeFace(t *testing.T) {
 		}
 	}
 	// SetThemeFaces truncates to the cap rather than growing (hard rule 4).
-	over := make([][]byte, themeFaceCap+3)
+	over := make([][]byte, ThemeFaceCap+3)
 	for i := range over {
 		over[i] = openDyslexicOTF
 	}
 	c.SetThemeFaces(over)
-	if len(c.themeFaceData) != themeFaceCap {
-		t.Errorf("installed %d faces, want the cap %d", len(c.themeFaceData), themeFaceCap)
+	if len(c.themeFaceData) != ThemeFaceCap {
+		t.Errorf("installed %d faces, want the cap %d", len(c.themeFaceData), ThemeFaceCap)
 	}
 }
 
@@ -174,16 +174,16 @@ func TestThemeElemSetsCapAndOutOfRangeFace(t *testing.T) {
 func TestCtxDestroyClosesElementSets(t *testing.T) {
 	c := newFaceCtx(t)
 	// One set that SHARES c.font (100%, no chain) and one that owns its face.
-	shared := c.ThemeFont(elemMusicName, -1, DefaultScalePct)
+	shared := c.ThemeFont(ElemMusicName, -1, DefaultScalePct)
 	if shared != c.font {
 		t.Fatalf("an undressed element set at 100%% must share the chrome face")
 	}
-	own := c.ThemeFont(elemMusicList, -1, themeFontPct(6))
+	own := c.ThemeFont(ElemMusicList, -1, themeFontPct(6))
 	if own == c.font {
 		t.Fatal("a scaled element set must own its own face")
 	}
 	c.Destroy() // must not double-close c.font, and must not leak `own`
-	if c.themeElemSets[elemMusicList].fonts != nil {
+	if c.themeElemSets[ElemMusicList].fonts != nil {
 		t.Error("Destroy must empty the element sets")
 	}
 }

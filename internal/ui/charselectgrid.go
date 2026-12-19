@@ -221,10 +221,10 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 	// Scrollbar lane: in the letterbox bar right of the canvas if there is one, else the right gutter, never left of
 	// the grid's edge.
 	trackX := lay.area.X + lay.area.W + scrollBarGap
-	if maxX := w - pad - scrollBarW; trackX > maxX {
+	if maxX := w - pad - ScrollBarW; trackX > maxX {
 		trackX = maxX
 	}
-	if minX := view.X + view.W - scrollBarW; trackX < minX {
+	if minX := view.X + view.W - ScrollBarW; trackX < minX {
 		trackX = minX
 	}
 	halo := int32(charSelectorHaloDesignPx * cs)
@@ -298,9 +298,9 @@ func (a *App) charGridScroll(id string, g charGridPlan, scroll, matches int32) i
 	contentH := g.contentHeight(matches)
 	// Only the grid's own viewport takes the wheel: the char_list name column shares its Y range, WheelIn is
 	// single-consumer, and the grid draws first, so a full-width band would swallow every notch aimed at the column.
-	// The step is one row: scrollStepPx (32 px) is under half the stock 67 px pitch, so a notch would snap back.
+	// The step is one row: ScrollStepPx (32 px) is under half the stock 67 px pitch, so a notch would snap back.
 	scroll -= c.WheelIn(g.view) * g.pitchY
-	scroll = c.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: scrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
+	scroll = c.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: ScrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
 	return g.snapScroll(scroll, contentH)
 }
 

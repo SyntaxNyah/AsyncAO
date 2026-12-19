@@ -350,7 +350,7 @@ func TestSidecarRefusalChipReachesTheScreenAndTakesItsClick(t *testing.T) {
 	}
 	// Acknowledged: it stops painting, so the dismissal is real.
 	driveFrame(a)
-	a.ctx.purgeTextCache()
+	a.ctx.PurgeTextCache()
 	driveFrame(a)
 	if textCacheHasLabel(a.ctx, themeErrChipLabel) {
 		t.Error("the acknowledged chip is still painting — it cannot be dismissed")

@@ -894,7 +894,7 @@ func (a *App) handleTabBar(w, h int32) {
 	// Right-click a BACKGROUND tab to pin/unpin it as the split's right pane.
 	if c.RightClicked() {
 		for i, r := range rects {
-			if i != a.activeTab && c.hovering(r) {
+			if i != a.activeTab && c.Hovering(r) {
 				a.pinToSplit(a.tabs[i])
 				c.TakeRightClick()
 				return
@@ -907,7 +907,7 @@ func (a *App) handleTabBar(w, h int32) {
 	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch.
 	if c.Shift() {
 		for i, r := range rects {
-			if c.hovering(r) {
+			if c.Hovering(r) {
 				a.openTabRename(i)
 				c.TakeClick()
 				return
@@ -917,14 +917,14 @@ func (a *App) handleTabBar(w, h int32) {
 	// Ctrl+click a chip cycles its colour; consumes the click so it doesn't switch.
 	if c.Ctrl() {
 		for i, r := range rects {
-			if c.hovering(r) {
+			if c.Hovering(r) {
 				a.cycleTabColor(i)
 				c.TakeClick()
 				return
 			}
 		}
 	}
-	if add.W > 0 && c.hovering(add) {
+	if add.W > 0 && c.Hovering(add) {
 		// Park the active session, which keeps running, and show the lobby, where connecting opens the new tab.
 		a.parkActive()
 		a.ensureThemeForSession()
@@ -934,13 +934,13 @@ func (a *App) handleTabBar(w, h int32) {
 		c.TakeClick()
 		return
 	}
-	if c.hovering(a.addPlayerChipRect(add)) {
+	if c.Hovering(a.addPlayerChipRect(add)) {
 		a.requestAddPlayer()
 		c.TakeClick()
 		return
 	}
 	for i, r := range rects {
-		if !c.hovering(r) {
+		if !c.Hovering(r) {
 			continue
 		}
 		// The right end of a chip closes; the rest switches.
@@ -1001,7 +1001,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 	mx, my := c.Mouse()
 	if pressed && a.tabDragFrom < 0 {
 		for i, r := range rects {
-			if c.hovering(r) && mx <= r.X+r.W-16 { // chip body, not the ✕
+			if c.Hovering(r) && mx <= r.X+r.W-16 { // chip body, not the ✕
 				a.tabDragFrom = i
 				a.tabDragStart = [2]int32{mx, my}
 				a.tabDragging = false

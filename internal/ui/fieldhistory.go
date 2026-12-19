@@ -151,9 +151,9 @@ func (c *Ctx) fieldSel(rc int) (int, int) {
 	return lo, hi
 }
 
-// selectionFor returns the [lo,hi) rune selection of field id; ok is false when id isn't focused or nothing is
+// SelectionFor returns the [lo,hi) rune selection of field id; ok is false when id isn't focused or nothing is
 // selected.
-func (c *Ctx) selectionFor(id, value string) (lo, hi int, ok bool) {
+func (c *Ctx) SelectionFor(id, value string) (lo, hi int, ok bool) {
 	if c.focusID != id {
 		return 0, 0, false
 	}
@@ -161,9 +161,9 @@ func (c *Ctx) selectionFor(id, value string) (lo, hi int, ok bool) {
 	return lo, hi, hi > lo
 }
 
-// wordBoundsAt returns the [lo,hi) rune range of the word at idx, a rune index or a caret boundary. A boundary just
+// WordBoundsAt returns the [lo,hi) rune range of the word at idx, a rune index or a caret boundary. A boundary just
 // after a word steps back onto it, so double-clicking the right half of its last letter selects the word, not the gap.
-func wordBoundsAt(runes []rune, idx int) (int, int) {
+func WordBoundsAt(runes []rune, idx int) (int, int) {
 	n := len(runes)
 	if n == 0 {
 		return 0, 0

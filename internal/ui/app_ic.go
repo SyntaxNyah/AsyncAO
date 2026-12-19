@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
@@ -135,11 +136,11 @@ func (a *App) applyThemeAsync() uint64 {
 			if box := res.images[themeStemChatbox]; box != nil && len(box.Frames) > 0 {
 				skin := avgSkinLuma(box.Frames[0], lumaSampleStep)
 				var dropped []string
-				if res.hasMsg && absInt(colLuma(res.msgCol)-skin) < minInkSkinContrast {
+				if res.hasMsg && value.Abs(Luma(res.msgCol)-skin) < MinInkContrast {
 					res.hasMsg = false
 					dropped = append(dropped, "message")
 				}
-				if res.hasName && absInt(colLuma(res.nameCol)-skin) < minInkSkinContrast {
+				if res.hasName && value.Abs(Luma(res.nameCol)-skin) < MinInkContrast {
 					res.hasName = false
 					dropped = append(dropped, "showname")
 				}
@@ -316,8 +317,8 @@ func (a *App) pollThemeApply() {
 	a.applyThemeClocks(res.sidecar)
 	// Label textures are color-keyed, so the text cache is purged to re-rasterize in the new colors.
 	a.themePalette = res.palette // remember it so a chrome-preset change can re-overlay it (#M3)
-	applyThemePalette(res.palette)
-	a.ctx.purgeTextCache()
+	ApplyThemePalette(res.palette)
+	a.ctx.PurgeTextCache()
 	a.pushRealizationToRoom()
 	a.themeMsgCol, a.themeHasMsg = res.msgCol, res.hasMsg
 	a.themeNameCol, a.themeHasName = res.nameCol, res.hasName

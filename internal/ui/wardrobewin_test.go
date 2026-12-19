@@ -396,11 +396,11 @@ func TestWardrobeClickOnlySelectsByDefault(t *testing.T) {
 // shapes keep its rounded corners.
 func TestWardrobeCornersFollowSharp(t *testing.T) {
 	a := wardrobeTestApp(t)
-	for _, shape := range []string{shapeSharp, shapeRounded, shapePillKey} {
+	for _, shape := range []string{ShapeSharp, ShapeRounded, ShapePillKey} {
 		a.d.Prefs.SetChromeShape(shape)
 		a.refreshShapeMasks()
 		want := wardRadRow
-		if shape == shapeSharp {
+		if shape == ShapeSharp {
 			want = 0
 		}
 		if got := a.wardRad(wardRadRow); got != want {

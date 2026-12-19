@@ -25,7 +25,7 @@ package ui
 //   - The device-exact blit (DrawScaled) reaches EVERY live emoji/mixed-script text
 //     surface, not just the chatbox body it started on
 //     (TestMessageRasterDrawIsExportOnly, TestLabelCoveringCenteredDeviceExactAtFractionalScale).
-//     labelEmoji/labelCoveringCentered and the text field's emoji-fallback
+//     LabelEmoji/labelCoveringCentered and the text field's emoji-fallback
 //     branch used to call the plain, non-device-exact Draw — the raster's spans were
 //     already built from device-sibling fonts (emojiRaster/fieldRaster fold
 //     textDevPct), but blitting them through Draw threw that precision away by
@@ -151,8 +151,8 @@ func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 
 	// The measurement twin: the log places the message at name-start + name-WIDTH, so
 	// a bold name measured plain would slide the message onto its last glyph.
-	pw, okp := c.fontTextWidth(c.font, speaker, false)
-	bw, okb := c.fontTextWidth(c.font, speaker, true)
+	pw, okp := c.FontTextWidth(c.font, speaker, false)
+	bw, okb := c.FontTextWidth(c.font, speaker, true)
 	if !okp || !okb {
 		t.Fatalf("weighted measure failed: plain ok=%v bold ok=%v", okp, okb)
 	}
@@ -163,7 +163,7 @@ func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 		t.Errorf("the chrome face was left at style %d after a bold MEASURE", got)
 	}
 	// And the plain call is still byte-identical to what it always was.
-	if again, _ := c.fontTextWidth(c.font, speaker, false); again != pw {
+	if again, _ := c.FontTextWidth(c.font, speaker, false); again != pw {
 		t.Errorf("fontTextWidth disagrees with fontTextWidth(false): %d vs %d", again, pw)
 	}
 }
@@ -229,7 +229,7 @@ func TestLabelCoveringCenteredDeviceExactAtFractionalScale(t *testing.T) {
 			// The exact args labelCoveringCentered itself passes to emojiRaster — same
 			// cache key, so this is the SAME *render.MessageRaster instance, drawn
 			// through the method the call site used to call.
-			face := c.chromeFaceFor(text)
+			face := c.ChromeFaceFor(text)
 			m := c.emojiRaster(text, col, face, c.EmojiFont(DefaultScalePct), false)
 			if m == nil {
 				t.Fatal("emojiRaster returned nil — precondition for this A/B failed")
@@ -262,7 +262,7 @@ func TestLabelCoveringCenteredDeviceExactAtFractionalScale(t *testing.T) {
 }
 
 // F1 continued — "blur is still there" after v1.93.0/12d1965. That fix reached
-// only labelEmoji/labelCoveringCentered's RARE emoji/mixed-script raster branch,
+// only LabelEmoji/labelCoveringCentered's RARE emoji/mixed-script raster branch,
 // the text field's own emoji-fallback branch, and reaction badges. It never
 // touched blitLabel (ui.go), the single choke point every PLAIN Label/Heading/
 // LabelClipped*/Button/Checkbox/Dropdown/Tooltip call in the client draws
@@ -279,7 +279,7 @@ func TestLabelCoveringCenteredDeviceExactAtFractionalScale(t *testing.T) {
 //
 // It drives the REAL production entry point (Ctx.Label) twice against the SAME
 // cached glyph texture: once with blitLabel's device-exact gate telling the
-// truth, once with it LIED to via beginRenderScaleOverride — the exact
+// truth, once with it LIED to via BeginRenderScaleOverride — the exact
 // production knob an offscreen export bracket already uses to decouple
 // Ctx.RenderScalePct from the live ambient ren.SetScale — forcing blitLabel down
 // the pre-generalization blitLabelScaled branch while the renderer's ACTUAL
@@ -333,13 +333,13 @@ func TestLabelDeviceExactAtFractionalScale(t *testing.T) {
 			// excludes DefaultScalePct unconditionally — so blitLabel takes the
 			// OLD blitLabelScaled branch even though the ambient SetScale above
 			// is still fractional. Production knob, not a gate reimplementation:
-			// this is the same beginRenderScaleOverride an offscreen export
+			// this is the same BeginRenderScaleOverride an offscreen export
 			// bracket calls to keep RenderScalePct honest inside its own SetScale.
-			c.beginRenderScaleOverride(DefaultScalePct)
+			c.BeginRenderScaleOverride(DefaultScalePct)
 		}
 		c.Label(4, 4, text, col)
 		if !exact {
-			c.endRenderScaleOverride()
+			c.EndRenderScaleOverride()
 		}
 		_ = ren.SetScale(1, 1)
 

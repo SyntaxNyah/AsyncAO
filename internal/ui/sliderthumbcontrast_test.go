@@ -3,6 +3,7 @@ package ui
 import (
 	"testing"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -12,7 +13,7 @@ import (
 // Ctx.VScrollbar both painted their idle thumb with the raw ColPanelHi
 // against a ColPanel track, and every built-in chrome preset put those two
 // within 28 luma units of each other — under the kit's own 48-unit
-// minInkSkinContrast readability floor (see sliderIdleThumbColor, ui.go).
+// MinInkContrast readability floor (see sliderIdleThumbColor, ui.go).
 // These tests drive the REAL draw path (an actual Ctx.Slider/VScrollbar call
 // into an offscreen render target, with the painted pixel read back) rather
 // than re-checking sliderIdleThumbColor's arithmetic in isolation — a test
@@ -58,8 +59,8 @@ func sliderThumbFixture(t *testing.T) (*App, *render.CaptureTarget, func()) {
 	a := newTestApp(t, bareTestApp, &App{ctx: ctx})
 	return a, ct, func() {
 		ct.Close()
-		activeKitColors = defaultKitColors
-		applyThemePalette(theme.Palette{})
+		ActiveColors = DefaultColors
+		ApplyThemePalette(theme.Palette{})
 		cleanup()
 	}
 }
@@ -123,7 +124,7 @@ func sampleVScrollbarIdleThumb(t *testing.T, a *App, ct *render.CaptureTarget) s
 // TestSliderIdleThumbClearsReadabilityFloor is the encapsulation seam for GH
 // #50: it drives EVERY entry in the real chromePresets table (not a
 // hand-written color list) through the real Ctx.Slider draw path and demands
-// the painted idle-thumb pixel clear minInkSkinContrast against the live
+// the painted idle-thumb pixel clear MinInkContrast against the live
 // ColPanel — so a 7th preset that regresses this, or a callsite that reverts
 // to the raw ColPanelHi, both fail the suite.
 func TestSliderIdleThumbClearsReadabilityFloor(t *testing.T) {
@@ -134,11 +135,11 @@ func TestSliderIdleThumbClearsReadabilityFloor(t *testing.T) {
 		p := &chromePresets[i]
 		t.Run(p.key, func(t *testing.T) {
 			a.applyChromePreset(p.key)
-			trackLuma := colLuma(ColPanel)
+			trackLuma := Luma(ColPanel)
 			got := sampleSliderIdleThumb(t, a, ct)
-			if d := absInt(colLuma(got) - trackLuma); d < minInkSkinContrast {
+			if d := value.Abs(Luma(got) - trackLuma); d < MinInkContrast {
 				t.Errorf("%s: idle slider thumb %+v vs track %+v (ColPanel) contrast %d < floor %d",
-					p.key, got, ColPanel, d, minInkSkinContrast)
+					p.key, got, ColPanel, d, MinInkContrast)
 			}
 		})
 	}
@@ -156,11 +157,11 @@ func TestVScrollbarIdleThumbClearsReadabilityFloor(t *testing.T) {
 		p := &chromePresets[i]
 		t.Run(p.key, func(t *testing.T) {
 			a.applyChromePreset(p.key)
-			trackLuma := colLuma(ColPanel)
+			trackLuma := Luma(ColPanel)
 			got := sampleVScrollbarIdleThumb(t, a, ct)
-			if d := absInt(colLuma(got) - trackLuma); d < minInkSkinContrast {
+			if d := value.Abs(Luma(got) - trackLuma); d < MinInkContrast {
 				t.Errorf("%s: idle scrollbar thumb %+v vs track %+v (ColPanel) contrast %d < floor %d",
-					p.key, got, ColPanel, d, minInkSkinContrast)
+					p.key, got, ColPanel, d, MinInkContrast)
 			}
 		})
 	}
@@ -168,25 +169,25 @@ func TestVScrollbarIdleThumbClearsReadabilityFloor(t *testing.T) {
 
 // TestSliderIdleThumbFloorSurvivesADerivedPanelHi covers the OTHER route to
 // a near-black ColPanelHi: an AO2 theme that sets Panel but not PanelHi,
-// which applyThemePalette derives as Panel×130% (ui.go) — 130% of a
+// which ApplyThemePalette derives as Panel×130% (ui.go) — 130% of a
 // near-black stays near-black, reproducing #50 without touching any
-// chromePreset table entry. Exercises applyThemePalette directly (the AO2
+// chromePreset table entry. Exercises ApplyThemePalette directly (the AO2
 // theme-overlay path), proving the fix isn't scoped to only the six
 // hand-authored presets.
 func TestSliderIdleThumbFloorSurvivesADerivedPanelHi(t *testing.T) {
 	a, ct, cleanup := sliderThumbFixture(t)
 	defer cleanup()
 
-	activeKitColors = defaultKitColors
+	ActiveColors = DefaultColors
 	nearBlack := theme.RGB{R: 10, G: 10, B: 12}
-	applyThemePalette(theme.Palette{Panel: &nearBlack})
+	ApplyThemePalette(theme.Palette{Panel: &nearBlack})
 	a.themePalette = theme.Palette{Panel: &nearBlack}
 
-	trackLuma := colLuma(ColPanel)
+	trackLuma := Luma(ColPanel)
 	got := sampleSliderIdleThumb(t, a, ct)
-	if d := absInt(colLuma(got) - trackLuma); d < minInkSkinContrast {
+	if d := value.Abs(Luma(got) - trackLuma); d < MinInkContrast {
 		t.Errorf("derived near-black PanelHi: idle slider thumb %+v vs track %+v contrast %d < floor %d",
-			got, ColPanel, d, minInkSkinContrast)
+			got, ColPanel, d, MinInkContrast)
 	}
 }
 

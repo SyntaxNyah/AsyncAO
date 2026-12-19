@@ -377,7 +377,7 @@ func (a *App) boxFencesPointer(w, h int32) bool {
 	if a.pinnedPass { // the pinned server's view draws inside a floating window, with the mouse already parked
 		return true
 	}
-	// An open dropdown's list paints above the panels and resolves clicks with raw pointIn, so with the cursor over it
+	// An open dropdown's list paints above the panels and resolves clicks with raw PointIn, so with the cursor over it
 	// the courtroom pass must not run pointer-blind, or the list's rows go dead.
 	if a.ctx.OverOpenDropdown() {
 		return false
@@ -530,8 +530,8 @@ func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 		a.extrasPressX, a.extrasPressY = mx, my
 	}
 	if a.extrasPressing && a.extrasPressID == id && c.MouseDown() &&
-		(absInt(int(mx-a.extrasPressX)) > int(extrasTearPx) ||
-			absInt(int(my-a.extrasPressY)) > int(extrasTearPx)) {
+		(value.Abs(int(mx-a.extrasPressX)) > int(extrasTearPx) ||
+			value.Abs(int(my-a.extrasPressY)) > int(extrasTearPx)) {
 		a.extrasPressing = false
 		a.detachWidget(id, mx, my)
 		return true
@@ -595,7 +595,7 @@ func (a *App) drawFloatingPanels(w, h int32) {
 // drawFloat draws one floating window. pressed is the frame's press edge, which the window that takes it clears.
 func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
 	if c := a.ctx; !a.ownsMouse(id) {
-		defer c.restorePointer(c.hidePointer())
+		defer c.RestorePointer(c.HidePointer())
 	}
 	a.drawnFloat = id.layer
 	defer func() { a.drawnFloat = floatNone }()
@@ -709,7 +709,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	g := extrasGridLayout(r, volY, shown)
 
 	// The wheel is consumed so a sibling surface does not read it too; the fence is footprint-scoped.
-	if c.Wheel() != 0 && g.maxScroll > 0 && c.hovering(g.view) {
+	if c.Wheel() != 0 && g.maxScroll > 0 && c.Hovering(g.view) {
 		a.extrasScroll = value.Clamp(a.extrasScroll-c.Wheel()*extrasScrollStep, 0, g.maxScroll)
 		c.ClearWheel()
 	}
@@ -720,7 +720,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 			a.extrasScroll, g.contentH, g.view.H)
 	}
 
-	// PushClip, not SetClipRect: hovering() honours it, so a half-scrolled cell is not clickable.
+	// PushClip, not SetClipRect: Hovering() honours it, so a half-scrolled cell is not clickable.
 	prevClip := c.PushClip(g.view)
 	slot := int32(0) // visible cells compact past torn-off widgets
 	for id, wd := range widgets {
@@ -732,7 +732,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		if br.Y >= g.view.Y+g.view.H || br.Y+br.H <= g.view.Y {
 			continue // scrolled clean out of the viewport — nothing to draw or hit-test
 		}
-		// Tear-off has priority over the Button. Its cell is clipped to the viewport; it hit-tests with raw pointIn,
+		// Tear-off has priority over the Button. Its cell is clipped to the viewport; it hit-tests with raw PointIn,
 		// which the clip does not reach; a fully clipped cell has zero width and misses.
 		if a.extrasTearDetect(id, intersectRect(br, g.view), pressed) {
 			c.PopClip(prevClip)
@@ -844,7 +844,7 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 // drawResizeGrip paints a bottom-right resize handle: a small plate with accent nicks up the diagonal.
 func (a *App) drawResizeGrip(grip sdl.Rect) {
 	c := a.ctx
-	if c.hovering(grip) {
+	if c.Hovering(grip) {
 		c.SetCursor(sdl.CursorResizeCorner)
 	}
 	c.Fill(grip, ColPanelHi)

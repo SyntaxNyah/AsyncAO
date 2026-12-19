@@ -55,7 +55,7 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 	c.downX, c.downY = c.mouseX, c.mouseY // ClickedIn also needs the press origin
 
 	// Baseline — this is the bug as reported.
-	if !c.hovering(previewTestRow) || !c.ClickedIn(previewTestRow) {
+	if !c.Hovering(previewTestRow) || !c.ClickedIn(previewTestRow) {
 		t.Fatal("test setup: the cursor must start over the buried music row")
 	}
 
@@ -63,7 +63,7 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 	if !a.previewFence.on {
 		t.Fatal("a preview drawn last frame must publish its footprint")
 	}
-	if c.hovering(previewTestRow) {
+	if c.Hovering(previewTestRow) {
 		t.Error("a music row under the preview box must not hover (#37)")
 	}
 	if c.ClickedIn(previewTestRow) {
@@ -72,16 +72,16 @@ func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
 
 	// The box owns its own pixels: its − / + zoom buttons and pinned × must survive
 	// the fence it just published, or the fix trades one dead click for another.
-	prev := c.pushOverlayOwner(a.previewOwnerMark())
-	if !c.hovering(previewTestBox) {
+	prev := c.PushOverlayOwner(a.previewOwnerMark())
+	if !c.Hovering(previewTestBox) {
 		t.Error("inside pushOverlayOwner the box must hit-test its OWN widgets")
 	}
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 
 	// Rect-scoped, not a blanket: the exposed left end of the row is still clickable.
 	c.mouseX, c.mouseY = previewTestRow.X+5, previewTestRow.Y+5
 	c.downX, c.downY = c.mouseX, c.mouseY
-	if !c.hovering(previewTestRow) {
+	if !c.Hovering(previewTestRow) {
 		t.Error("the row where the box does NOT cover it must stay live — a fence covers its rect, not the frame")
 	}
 }
@@ -112,7 +112,7 @@ func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
 			if a.previewFence.on {
 				t.Error("nothing is painted there — publishing a fence would eat live clicks")
 			}
-			if !c.hovering(previewTestRow) {
+			if !c.Hovering(previewTestRow) {
 				t.Error("the row must stay live when no box covers it")
 			}
 		})
@@ -123,14 +123,14 @@ func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
 	c := a.ctx
 	a.previewBase = ""
 	someoneElse := sdl.Rect{X: 0, Y: 0, W: 1280, H: 22} // stand-in for the menu bar strip
-	c.fenceOverlay(someoneElse)
+	c.AddOverlay(someoneElse)
 	a.fenceSpritePreview()
-	prev := c.pushOverlayOwner(a.previewOwnerMark())
+	prev := c.PushOverlayOwner(a.previewOwnerMark())
 	c.mouseX, c.mouseY = 100, 10
-	if c.hovering(someoneElse) {
+	if c.Hovering(someoneElse) {
 		t.Error("a box that published nothing must still yield to what is painted above it")
 	}
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 }
 
 // TestPreviewClickIsConsumed pins the second half of #37: a press-release on the
@@ -217,7 +217,7 @@ func TestPreviewSurvivesItsOwnDrag(t *testing.T) {
 	c := a.ctx
 	a.previewEntered = true
 	a.previewDrag = true
-	c.mouseX, c.mouseY = -1, -1 // exactly what fencePointer leaves behind
+	c.mouseX, c.mouseY = -1, -1 // exactly what BlockPointer leaves behind
 	c.hoverID = ""
 
 	a.closeSpritePreviewOnLeave()

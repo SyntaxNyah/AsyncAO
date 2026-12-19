@@ -42,7 +42,7 @@ func (a *App) pollNotebook() {
 // drawNotesTab renders the wrapped notebook list, per-row delete, the free-form input and a copy-all button.
 func (a *App) drawNotesTab(r sdl.Rect) {
 	// The whole panel follows the user's font pick, or nothing does.
-	defer a.ctx.popPanelFont(a.ctx.pushPanelFont(a.elemChromeFont(elemNotes, a.logPct)))
+	defer a.ctx.PopPanelFont(a.ctx.PushPanelFont(a.elemChromeFont(ElemNotes, a.logPct)))
 	c := a.ctx
 	if a.activeState().notebook == nil {
 		c.Label(r.X+4, r.Y+4, "Notebook loading...", ColTextDim)
@@ -57,13 +57,13 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	}
 	lines := a.activeScreen().noteCache
 	// Resolved through the per-element table so the user's Settings override reaches it.
-	font := a.elemFont(elemNotes, a.logPct)
+	font := a.elemFont(ElemNotes, a.logPct)
 	lineH := int32(font.Height()) + 4
-	wrapW := list.W - scrollBarW - scrollBarGap - 18 // room for the ✕ hit zone
+	wrapW := list.W - ScrollBarW - scrollBarGap - 18 // room for the ✕ hit zone
 	contentH := int32(len(lines)) * lineH
-	track := sdl.Rect{X: list.X + list.W - scrollBarW, Y: list.Y, W: scrollBarW, H: list.H}
+	track := sdl.Rect{X: list.X + list.W - ScrollBarW, Y: list.Y, W: ScrollBarW, H: list.H}
 	if !c.Ctrl() {
-		a.activeScreen().noteScroll -= c.WheelIn(list) * scrollStepPx
+		a.activeScreen().noteScroll -= c.WheelIn(list) * ScrollStepPx
 	}
 	if maxScroll := contentH - list.H; maxScroll > 0 && a.activeScreen().noteScroll >= maxScroll-lineH {
 		a.activeScreen().noteScroll = maxScroll
@@ -82,8 +82,8 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 			break
 		}
 		if y >= list.Y-lineH {
-			row := sdl.Rect{X: list.X, Y: y, W: list.W - scrollBarW, H: lineH}
-			if c.hovering(row) {
+			row := sdl.Rect{X: list.X, Y: y, W: list.W - ScrollBarW, H: lineH}
+			if c.Hovering(row) {
 				c.Fill(row, ColPanelHi)
 				// ✕ on the hovered row only — zero chrome at rest.
 				x := sdl.Rect{X: row.X + row.W - 16, Y: y + 1, W: 14, H: lineH - 2}
@@ -92,7 +92,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 					removeIdx = i
 				}
 			}
-			c.LabelClippedFont(a.elemFontFor(elemNotes, a.logPct, line), list.X+2, y+2, wrapW, line, ColText, false)
+			c.LabelClippedFont(a.elemFontFor(ElemNotes, a.logPct, line), list.X+2, y+2, wrapW, line, ColText, false)
 		}
 		y += lineH
 	}

@@ -18,7 +18,7 @@ import (
 // followed by plain message text, or as one plain-weight run, and where it splits. drawLogLineNamed draws it and
 // logPrefixWidth measures it for selection, and neither may re-derive it, or the selection measures a row at plain
 // weight while the draw puts a bold speaker on it.
-// ok=false means the whole line draws and measures at plain weight via a.labelEmoji: no speaker, name colours and
+// ok=false means the whole line draws and measures at plain weight via a.LabelEmoji: no speaker, name colours and
 // bold both off, speaker not in the line, a line no single face covers (or needing the emoji/mixed-script raster),
 // or either segment's width lookup failing.
 // boldEnd is a byte offset into line (nameStart+len(speaker)); convert with utf8.RuneCountInString for rune offsets.
@@ -38,17 +38,17 @@ func logRowSplit(c *Ctx, font, emojiFont *ttf.Font, line, speaker string, nameOn
 	// An emoji line or a mixed-script line no single face covers skips the per-speaker split and renders whole via
 	// the
 	// raster; coverage wins over the tint and bold.
-	if (emojiFont != nil && render.NeedsEmojiFallback(line)) || !c.coversFace(font, line) {
+	if (emojiFont != nil && render.NeedsEmojiFallback(line)) || !c.CoversFace(font, line) {
 		return 0, 0, false
 	}
 	// Widths come from the memo, never font.SizeUTF8 directly: this runs for every named row every frame, and a raw
 	// SizeUTF8 is a cgo call into SDL_ttf's shaper.
 	if pre := line[:idx]; pre != "" {
-		if _, ok := c.fontTextWidth(font, pre, bold); !ok {
+		if _, ok := c.FontTextWidth(font, pre, bold); !ok {
 			return 0, 0, false
 		}
 	}
-	if _, ok := c.fontTextWidth(font, speaker, bold); !ok {
+	if _, ok := c.FontTextWidth(font, speaker, bold); !ok {
 		return 0, 0, false
 	}
 	return idx, idx + len(speaker), true
@@ -70,19 +70,19 @@ func (a *App) drawLogLineNamed(font, emojiFont *ttf.Font, x, y, wrapW int32, lin
 		// are measured at the same weight, so the message starts where the bold name ends.
 		px, used := x, int32(0)
 		if pre := line[:nameStart]; pre != "" { // timestamp / leading prefix — bold, line colour
-			pw, _ := c.fontTextWidth(font, pre, bold) // logRowSplit already proved this succeeds
+			pw, _ := c.FontTextWidth(font, pre, bold) // logRowSplit already proved this succeeds
 			c.LabelClippedFont(font, px, y, wrapW-used, pre, col, bold)
 			px += pw
 			used += pw
 		}
-		nw, _ := c.fontTextWidth(font, speaker, bold) // logRowSplit already proved this succeeds
+		nw, _ := c.FontTextWidth(font, speaker, bold) // logRowSplit already proved this succeeds
 		c.LabelClippedFont(font, px, y, wrapW-used, speaker, ink.of(speaker, col), bold)
 		used += nw
 		c.LabelClippedFont(font, px+nw, y, wrapW-used, line[boldEnd:], col, false)
 		return
 	}
-	// Default path: labelEmoji is the plain LabelClippedFont for plain text, the cached multi-font raster for emoji.
-	a.ctx.labelEmoji(font, emojiFont, x, y, wrapW, line, col, false)
+	// Default path: LabelEmoji is the plain LabelClippedFont for plain text, the cached multi-font raster for emoji.
+	a.ctx.LabelEmoji(font, emojiFont, x, y, wrapW, line, col, false)
 }
 
 // logNameInk is how a log row colours its speaker's name: a fixed ink, a colour per speaker, or the line's own.
@@ -162,7 +162,7 @@ func (a *App) logLineText(which, i int) string {
 // Used for the two partial-end lines of a selection (interior lines fill the column).
 // Measuring at plain weight under-measures a named row by the bold/plain advance delta, so the mouse had to travel
 // past the last glyph before hitTestRune concluded the line was fully covered.
-// Every partial-row width goes through DrawnTextWidth, not fontTextWidth: the two faces are hinted apart and agree only
+// Every partial-row width goes through DrawnTextWidth, not FontTextWidth: the two faces are hinted apart and agree only
 // at 100% UI scale, and a logical-only measure drifts along a long wrapped row until the highlight and copy land on
 // different runes than the ones drawn.
 func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes []rune, off int) int32 {
@@ -190,18 +190,18 @@ func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes [
 // courtroom_fonts.ini elements with their own sizes and families, so the hit-test asks per log.
 func (a *App) logRowFont(which int, text string) *ttf.Font {
 	if which == logSelIC {
-		return a.elemFontFor(elemICChatlog, a.logPct, text)
+		return a.elemFontFor(ElemICChatlog, a.logPct, text)
 	}
-	return a.elemFontFor(elemServerChatlog, a.oocPct, text)
+	return a.elemFontFor(ElemServerChatlog, a.oocPct, text)
 }
 
 // logRowEmojiFont is logRowFont's emoji twin: the colour-emoji face at the same resolved scale the row's text draws
 // at, so logRowSplit's "needs the per-glyph raster" check matches drawLogLineNamed's.
 func (a *App) logRowEmojiFont(which int) *ttf.Font {
 	if which == logSelIC {
-		return a.elemEmoji(elemICChatlog, a.logPct)
+		return a.elemEmoji(ElemICChatlog, a.logPct)
 	}
-	return a.elemEmoji(elemServerChatlog, a.oocPct)
+	return a.elemEmoji(ElemServerChatlog, a.oocPct)
 }
 
 // logRowBoldPref reports whether log `which` draws speaker names bold: the global BoldNamesOn toggle OR'd with that
@@ -209,9 +209,9 @@ func (a *App) logRowEmojiFont(which int) *ttf.Font {
 // through this one function.
 func (a *App) logRowBoldPref(which int) bool {
 	if which == logSelIC {
-		return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(elemICChatlog)
+		return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(ElemICChatlog)
 	}
-	return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(elemServerChatlog)
+	return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(ElemServerChatlog)
 }
 
 // logRowNameStyle resolves the (speaker, nameOn, bold) triple drawLogLineNamed draws display row li of log `which`
@@ -273,7 +273,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		a.logSelFill = a.highlightFill() // cache once/frame; the per-line draw won't lock
 	}
 	inText := mx >= list.X && mx <= list.X+wrapW // exclude the scrollbar
-	if a.logSelPressed && n > 0 && c.hovering(list) && inText {
+	if a.logSelPressed && n > 0 && c.Hovering(list) && inText {
 		p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		a.logSelWhich = which
 		a.logSelAnchor, a.logSelHead = p, p
@@ -308,13 +308,13 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	// Double-click selects the word under the cursor, triple-click the whole wrapped line; dragging selects any
 	// range.
 	// Event-gated.
-	if c.TripleClicked() && n > 0 && c.hovering(list) && inText {
+	if c.TripleClicked() && n > 0 && c.Hovering(list) && inText {
 		a.selectLogLine(which, list, scroll, lineH)
 		c.TakeClick()       // the line is selected — don't also open a link under it
 		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
 		c.TakeTripleClick() // consume: this triple-click was the log's
 	}
-	if c.DoubleClicked() && n > 0 && c.hovering(list) && inText {
+	if c.DoubleClicked() && n > 0 && c.Hovering(list) && inText {
 		a.selectLogWord(which, list, scroll, lineH)
 		c.TakeClick()       // the word is selected — don't also open a link under it
 		c.Blur()            // unfocus so Ctrl+C / right-click copies the selection
@@ -323,7 +323,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	// Right-click copies. A deliberate selection wins and is consumed (so a link line's copy-URL and the unread pill
 	// don't also fire); otherwise copy the whole line under the cursor without consuming, so an OOC link line still
 	// copies its URL after (last write wins). Pin-to-notes has its own chord (default Ctrl+N).
-	if c.RightClicked() && n > 0 && c.hovering(list) && inText {
+	if c.RightClicked() && n > 0 && c.Hovering(list) && inText {
 		if a.logSelActive && a.logSelWhich == which {
 			lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 			if !lo.equal(hi) {
@@ -358,13 +358,13 @@ func (a *App) selectLogLine(which int, list sdl.Rect, scroll, lineH int32) {
 }
 
 // selectLogWord selects the word under the cursor (double-click): the maximal non-space run around the hit
-// boundary, within one wrapped display line. It shares wordBoundsAt with the text fields and chatbox.
+// boundary, within one wrapped display line. It shares WordBoundsAt with the text fields and chatbox.
 func (a *App) selectLogWord(which int, list sdl.Rect, scroll, lineH int32) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 	runes := []rune(a.logLineText(which, p.entry))
-	lo, hi := wordBoundsAt(runes, p.off)
+	lo, hi := WordBoundsAt(runes, p.off)
 	if hi <= lo {
 		return // empty line — nothing to select
 	}

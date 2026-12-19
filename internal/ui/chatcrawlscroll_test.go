@@ -179,10 +179,10 @@ func TestChatCrawlClipRaisesOnlyTheTop(t *testing.T) {
 	}
 	// An origin at or below the bottom edge has no room at all. It must never
 	// answer an empty rect: SDL reads w<=0||h<=0 as "clipping OFF", which would
-	// hand an overhanging theme the whole window (see clipNowhere).
+	// hand an overhanging theme the whole window (see ClipNowhere).
 	for _, top := range []int32{box.Y + box.H, box.Y + box.H + 40} {
 		got := chatCrawlClip(box, top, nil)
-		if got != clipNowhere {
+		if got != ClipNowhere {
 			t.Errorf("chatCrawlClip(box, %d) = %+v, want clipNowhere", top, got)
 		}
 		if got.W <= 0 || got.H <= 0 {

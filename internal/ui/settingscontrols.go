@@ -70,7 +70,7 @@ func (a *App) settingLowH(item settingItem, w int32) int32 {
 		_, _, h := a.settingTags(listEntries(value), w)
 		return h
 	case item.s.Type == courtroom.SettingLongText && !item.s.Secret:
-		lines := len(a.ctx.layoutTextArea(value, w-2*setTextInset-scrollBarW))
+		lines := len(a.ctx.LayoutTextArea(value, w-2*setTextInset-ScrollBarW))
 		return int32(min(max(lines, setTextMin), setTextMax))*(a.wardLineH()+setTextLead) + 2*setTextInset
 	}
 	return wardFieldH
@@ -123,11 +123,11 @@ func (a *App) settingPillW(s *courtroom.Setting) int32 {
 func (a *App) drawSettingSwitch(item settingItem, isOn bool, r sdl.Rect) {
 	c := a.ctx
 	knob := r.H - 2*setKnobInset
-	x, fill, edge, ink, value := r.X+setKnobInset, wcInset, wcLineHi, wcDim, courtroom.SettingYes
+	x, fill, edge, ink, value := r.X+setKnobInset, wcInset, ColLineHi, wcDim, courtroom.SettingYes
 	if isOn {
 		x, fill, edge, ink, value = r.X+r.W-setKnobInset-knob, a.ward.accent, a.ward.accent, wcAccentInk, courtroom.SettingNo
 	}
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		fill = mixColor(fill, wcText, wardHoverMix)
 	}
 	c.RoundRect(r, r.H/2, 1, fill, edge)
@@ -185,10 +185,10 @@ func (a *App) wardPillsW(labels []string) int32 {
 // wardDropdown is the kit's dropdown with the Wardrobe's rounded look while it is closed.
 func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int) (int, bool) {
 	c := a.ctx
-	fill, edge := wcInset, wcLineHi
+	fill, edge := wcInset, ColLineHi
 	if c.OpenDropdown() == id {
 		edge = a.ward.accent
-	} else if c.hovering(r) {
+	} else if c.Hovering(r) {
 		fill = wcHover
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, edge)
@@ -245,7 +245,7 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 // settingBox is a rounded field of one line.
 func (a *App) settingBox(item settingItem, value, hint string, r sdl.Rect) (next string, enter bool) {
 	c, id := a.ctx, setFieldMark+item.key()
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, wcLineHi))
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, ColLineHi))
 	return c.TextFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
 }
 
@@ -261,12 +261,12 @@ func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
 
 // wardSecretField is wardField with stars for what is typed.
 func (a *App) wardSecretField(id string, r sdl.Rect, value, hint string) (string, bool) {
-	c, edge := a.ctx, wcLineHi
+	c, edge := a.ctx, ColLineHi
 	if c.Focused() == id {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, edge)
-	return c.textField(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint, true, fieldOpts{bare: true})
+	return c.PasswordFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
 }
 
 // takeSettingInput keeps what was typed; Enter saves.
@@ -281,7 +281,7 @@ func (a *App) takeSettingInput(item settingItem, value, next string, enter bool)
 
 func (a *App) drawSettingLongText(item settingItem, value string, r sdl.Rect) {
 	c, id := a.ctx, setFieldMark+item.key()
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, wcLineHi))
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, ColLineHi))
 	c.SetBareBox(true)
 	next := c.TextArea(id, sdl.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 4}, value, "Empty")
 	c.SetBareBox(false)
@@ -307,17 +307,17 @@ func (a *App) settingTags(entries []string, w int32) (tags []sdl.Rect, field sdl
 
 func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 	c, state, id := a.ctx, &a.activeScreen().srvSettings, setFieldMark+item.key()
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, wcLineHi))
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, ColLineHi))
 	entries := listEntries(value)
 	tags, field, _ := a.settingTags(entries, r.W)
 	removed := -1
 	for i, tag := range tags {
 		tag.X, tag.Y = tag.X+r.X, tag.Y+r.Y
-		c.RoundRect(tag, a.wardRad(wardRadSeg), 1, wcHover, wcLineHi)
+		c.RoundRect(tag, a.wardRad(wardRadSeg), 1, wcHover, ColLineHi)
 		c.LabelClipped(tag.X+setTagPad, tag.Y+(tag.H-a.wardLineH())/2, tag.W-3*setTagPad-setTagCross+1, entries[i], wcText)
 		cross := sdl.Rect{X: tag.X + tag.W - 2*setTagPad - setTagCross + setTagPad/2, Y: tag.Y, W: setTagCross + setTagPad + setTagPad/2, H: tag.H}
 		ink := wcDim
-		if c.hovering(cross) {
+		if c.Hovering(cross) {
 			ink = wcDangerSoft
 		}
 		c.Icon(IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
@@ -349,8 +349,8 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 	c, state, rgb := a.ctx, &a.activeScreen().srvSettings, colorValue(value)
 	box := sdl.Rect{X: r.X, Y: r.Y, W: setSwatchW, H: r.H}
-	edge := wcLineHi
-	if c.hovering(box) || state.colorOpen == item.key() {
+	edge := ColLineHi
+	if c.Hovering(box) || state.colorOpen == item.key() {
 		edge = a.ward.accent
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
@@ -397,7 +397,7 @@ func (a *App) drawSettingColors(item settingItem, rgb int, r sdl.Rect) {
 			cell := sdl.Rect{X: r.X + int32(hue)*(setColorCell+setTagGap), Y: r.Y + int32(shade)*setColorCell, W: setColorCell, H: setColorCell - 2*wardOutline}
 			col := settingShade(hue, shade)
 			edge := rgbColor(col)
-			if col == rgb || c.hovering(cell) {
+			if col == rgb || c.Hovering(cell) {
 				edge = wcText
 			}
 			c.RoundRect(cell, a.wardRad(wardRadSeg), 2, rgbColor(col), edge)

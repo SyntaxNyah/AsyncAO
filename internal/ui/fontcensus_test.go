@@ -88,15 +88,15 @@ func TestInvisibleRunesNeverQueueACensusLookup(t *testing.T) {
 // once full — a paragraph of unknown runes needs one answer, not four hundred.
 func TestMissingRuneQueueIsBoundedAndDedupes(t *testing.T) {
 	c := &Ctx{}
-	for i := 0; i < censusQueueCap*4; i++ {
+	for i := 0; i < CensusQueueCap*4; i++ {
 		c.noteUncovered(rune(0x10000 + i))
 	}
-	if c.missingN != censusQueueCap {
-		t.Errorf("queued %d runes, want the cap %d", c.missingN, censusQueueCap)
+	if c.missingN != CensusQueueCap {
+		t.Errorf("queued %d runes, want the cap %d", c.missingN, CensusQueueCap)
 	}
 	got := c.TakeMissingRunes(nil)
-	if len(got) != censusQueueCap {
-		t.Errorf("drained %d runes, want %d", len(got), censusQueueCap)
+	if len(got) != CensusQueueCap {
+		t.Errorf("drained %d runes, want %d", len(got), CensusQueueCap)
 	}
 	if c.missingN != 0 {
 		t.Errorf("the queue must be empty after a drain, got %d", c.missingN)
@@ -110,7 +110,7 @@ func TestMissingRuneQueueIsBoundedAndDedupes(t *testing.T) {
 	}
 
 	// The drain reuses the caller's buffer, so it must not allocate.
-	buf := make([]rune, 0, censusQueueCap)
+	buf := make([]rune, 0, CensusQueueCap)
 	if n := testing.AllocsPerRun(100, func() {
 		c.noteUncovered('ก')
 		buf = c.TakeMissingRunes(buf)

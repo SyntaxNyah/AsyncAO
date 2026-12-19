@@ -28,10 +28,10 @@ func stageMenuBarApp(t *testing.T) *App {
 
 // menuBarFrameFor runs one phase-1 the way App.Frame does — with the per-frame
 // overlay-fence registry cleared first. That clear is BeginFrame's job (ui.go) and
-// these unit fixtures don't run it; without it the BOUNDED registry (overlayFenceCap)
+// these unit fixtures don't run it; without it the BOUNDED registry (overlayCap)
 // fills across successive synthetic frames and later publications are dropped.
 func menuBarFrameFor(a *App, w, h int32) {
-	a.ctx.overlayFenceN, a.ctx.overlayFenceDrops = 0, 0
+	a.ctx.overlayN, a.ctx.overlayDrops = 0, 0
 	a.ctx.overlayOwner, a.ctx.overlayOwnerMark = false, 0
 	a.menuBarFrame(w, h)
 }
@@ -40,7 +40,7 @@ func menuBarFrameFor(a *App, w, h int32) {
 // editors paint a 26 px banner at Y=0 and put their ENTIRE control row at Y=2..24 —
 // Done, Reset all, Snap, Grid/Aspect, Magnet, Profile. drawMenuBar runs AFTER the
 // screen dispatch, so an opaque 22 px strip painted there buries almost all of it; the
-// chips still answer the mouse (both editors hit-test with raw pointIn, which no fence
+// chips still answer the mouse (both editors hit-test with raw PointIn, which no fence
 // covers) but they are invisible, and Done is the editor's primary exit — reachable in
 // one click from the Extras menu's own "Edit layout…" row.
 //
@@ -68,8 +68,8 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			if a.menuBar.draws {
 				t.Error("the editor owns the top band: the strip must not paint over its banner (Done lives at Y=2..24)")
 			}
-			if c.overlayFenceN != 0 {
-				t.Errorf("a strip that paints nothing must fence nothing, got registry depth %d", c.overlayFenceN)
+			if c.overlayN != 0 {
+				t.Errorf("a strip that paints nothing must fence nothing, got registry depth %d", c.overlayN)
 			}
 			if a.menuBarOpen() || c.modalOn || a.menuFenceOn {
 				t.Error("an editor frame must close the pane and release the modal fence")
@@ -128,8 +128,8 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		if a.menuBar.draws {
 			t.Error("the frame our own row armed the editor still latched a paint — the strip lands on the banner")
 		}
-		if c.overlayFenceN != 0 {
-			t.Errorf("the strip published %d fence(s) for pixels it no longer paints", c.overlayFenceN)
+		if c.overlayN != 0 {
+			t.Errorf("the strip published %d fence(s) for pixels it no longer paints", c.overlayN)
 		}
 		if a.menuBarOpen() || a.menuFenceOn {
 			t.Error("the pane must be closed and the modal fence released on the arm frame")
@@ -226,7 +226,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 // TestMenuBarReleaseDoesNotStealASiblingFence pins the SCOPE of the modal-fence
 // release. c.modalOn is one shared flag with several drivers, and the other siblings —
 // the roster menu, the music menu and the What's New modal — all
-// run EARLIER in App.Frame. The bar hit-tests itself with raw pointIn, so a pane can
+// run EARLIER in App.Frame. The bar hit-tests itself with raw PointIn, so a pane can
 // be opened while a sibling already holds the fence; a blind `modalOn = false` on the
 // frame our pane closes then leaves the screen under the sibling live for a frame.
 func TestMenuBarReleaseDoesNotStealASiblingFence(t *testing.T) {
@@ -353,13 +353,13 @@ func TestMenuBarFrameFitsInTheFenceRegistry(t *testing.T) {
 		t.Fatal("fixture: the submenu must be open")
 	}
 	// The last publisher of a real frame: the compact toolbox, from inside the pass.
-	c.fenceOverlay(sdl.Rect{X: 900, Y: 600, W: 160, H: 22})
+	c.AddOverlay(sdl.Rect{X: 900, Y: 600, W: 160, H: 22})
 
-	if c.overlayFenceDrops != 0 {
-		t.Errorf("%d fence publication(s) dropped on an ordinary frame — the LAST publisher (the toolbox) is the one that loses, silently restoring #26's click-through", c.overlayFenceDrops)
+	if c.overlayDrops != 0 {
+		t.Errorf("%d fence publication(s) dropped on an ordinary frame — the LAST publisher (the toolbox) is the one that loses, silently restoring #26's click-through", c.overlayDrops)
 	}
-	if c.overlayFenceN >= overlayFenceCap {
-		t.Errorf("the registry is full at %d/%d on an ordinary frame: no headroom left", c.overlayFenceN, overlayFenceCap)
+	if c.overlayN >= overlayCap {
+		t.Errorf("the registry is full at %d/%d on an ordinary frame: no headroom left", c.overlayN, overlayCap)
 	}
 }
 
@@ -368,7 +368,7 @@ func TestMenuBarFrameFitsInTheFenceRegistry(t *testing.T) {
 // fence registry, because registry order is paint order:
 //
 //   - a widget a screen draws under the strip must be inert, and
-//   - drawCourtroom's `defer c.overlayFenceRelease(mark)` must not take the bar's
+//   - drawCourtroom's `defer c.ReleaseOverlays(mark)` must not take the bar's
 //     fence down with the pass, or the post-courtroom overlays would draw through it.
 func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 	a := stageMenuBarApp(t)
@@ -380,7 +380,7 @@ func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 	c.mouseX, c.mouseY = menuBarUnderRect.X+10, menuBarUnderRect.Y+2
 	c.downX, c.downY = c.mouseX, c.mouseY
 	c.clicked = true
-	if !c.hovering(menuBarUnderRect) || !c.ClickedIn(menuBarUnderRect) {
+	if !c.Hovering(menuBarUnderRect) || !c.ClickedIn(menuBarUnderRect) {
 		t.Fatal("test setup: the cursor must start over the buried widget")
 	}
 	c.clicked = false
@@ -389,31 +389,31 @@ func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 	if !a.menuBar.draws || !a.menuBar.live {
 		t.Fatalf("the bar must draw and be live on a plain lobby frame (draws=%v live=%v)", a.menuBar.draws, a.menuBar.live)
 	}
-	if c.overlayFenceN == 0 {
+	if c.overlayN == 0 {
 		t.Fatal("menuBarFrame must publish the strip's overlay fence")
 	}
-	if c.hovering(menuBarUnderRect) {
+	if c.Hovering(menuBarUnderRect) {
 		t.Error("a widget a screen draws under the menu bar must be inert (#14/#26): the strip paints over it")
 	}
 
 	// Now replay what drawCourtroom does around its own pass.
-	passMark := c.overlayFenceMark()
-	c.fenceOverlay(sdl.Rect{X: 900, Y: 600, W: 120, H: 22}) // the compact toolbox strip
-	c.overlayFenceRelease(passMark)                         // the pass returns
-	if c.hovering(menuBarUnderRect) {
+	passMark := c.OverlayMark()
+	c.AddOverlay(sdl.Rect{X: 900, Y: 600, W: 120, H: 22}) // the compact toolbox strip
+	c.ReleaseOverlays(passMark)                           // the pass returns
+	if c.Hovering(menuBarUnderRect) {
 		t.Error("the pass's release must drop only ITS OWN fences — the App-level menu bar fence has to survive the screen pass")
 	}
 
 	// Outside the strip the frame is untouched: this is a rect fence, not modalOn.
 	below := sdl.Rect{X: 40, Y: menuBarH + 40, W: 120, H: 20}
 	c.mouseX, c.mouseY = below.X+5, below.Y+5
-	if !c.hovering(below) {
+	if !c.Hovering(below) {
 		t.Error("a widget clear of the strip must stay live — the bar fences its rect, not the frame")
 	}
 }
 
 // TestMenuBarPaneOccludesAnOccluder is the composability half of the precondition:
-// the compact toolbox brackets its own draw with pushOverlayOwner, and that suspend
+// the compact toolbox brackets its own draw with PushOverlayOwner, and that suspend
 // is MARK-scoped. An open menu pane published App-level (i.e. EARLIER) must still
 // occlude the toolbox's chips, or the click-through bug #26 fixed reappears one
 // level up with the roles swapped.
@@ -431,18 +431,18 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 
 	// An occluder drawn later whose strip overlaps the open pane.
 	strip := sdl.Rect{X: pane.X + 4, Y: pane.Y + 4, W: 80, H: 20}
-	ownMark := c.overlayFenceMark()
-	c.fenceOverlay(strip)
+	ownMark := c.OverlayMark()
+	c.AddOverlay(strip)
 	c.mouseX, c.mouseY = strip.X+5, strip.Y+5
 
-	prev := c.pushOverlayOwner(ownMark)
-	if c.hovering(strip) {
+	prev := c.PushOverlayOwner(ownMark)
+	if c.Hovering(strip) {
 		t.Error("an occluder that suspends its OWN fence must still yield to the menu bar's earlier pane fence")
 	}
-	if !c.overlayFenced(c.mouseX, c.mouseY) {
+	if !c.UnderOverlay(c.mouseX, c.mouseY) {
 		t.Error("the raw query must agree with hovering(): the pane fence is published earlier, so it is still in force")
 	}
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 }
 
 // TestMenuBarModalFenceHeldAndReleased is the freeze guard: modalOn persists across
@@ -549,7 +549,7 @@ func TestMenuBarDoesNotStealClicksItDidNotConsume(t *testing.T) {
 	}
 
 	// With a pane open, the dismissing click IS ours: it closes the menu and is
-	// swallowed, so the raw-pointIn sites underneath can't also act on it.
+	// swallowed, so the raw-PointIn sites underneath can't also act on it.
 	a.menuOpen = menuBarMenus[0].title
 	c.clicked = true
 	menuBarFrameFor(a, w, h)
@@ -591,7 +591,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	row := menuPaneRowRect(pane, items, si)
 
 	c.mouseX, c.mouseY = row.X+row.W/2, row.Y+row.H/2
-	fencesBefore := c.overlayFenceN
+	fencesBefore := c.overlayN
 	menuBarFrameFor(a, w, h)
 	if a.menuSub != items[si].label {
 		t.Fatalf("hovering a submenu row must open it, got %q", a.menuSub)
@@ -599,7 +599,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	if a.menuBar.sub.W <= 0 || a.menuBar.sub.H <= 0 {
 		t.Fatal("an open submenu must resolve a pane rect")
 	}
-	if c.overlayFenceN <= fencesBefore {
+	if c.overlayN <= fencesBefore {
 		t.Error("the open submenu must publish its own overlay fence — it paints over the screen too")
 	}
 	// The submenu must not sit under the strip or off the window.
@@ -746,15 +746,15 @@ func TestMenuBarPublishesNothingWhilePointerIsFenced(t *testing.T) {
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	c.fencePointer()
+	c.BlockPointer()
 	menuBarFrameFor(a, w, h)
-	if c.overlayFenceN != 0 {
-		t.Errorf("a later overlay already owns the pointer: publish nothing (depth %d)", c.overlayFenceN)
+	if c.overlayN != 0 {
+		t.Errorf("a later overlay already owns the pointer: publish nothing (depth %d)", c.overlayN)
 	}
 	if a.menuBar.live {
 		t.Error("the latch must record that the bar is inert this frame")
 	}
-	c.unfencePointer()
+	c.UnblockPointer()
 }
 
 // TestMenuBarModelWellFormed pins the invariants the content stage must keep when it

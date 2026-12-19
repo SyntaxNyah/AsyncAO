@@ -5,7 +5,7 @@ import "testing"
 // TestEmojiRasterNilResultCached pins the negative-cache contract: while the
 // colour-emoji face hasn't loaded, emojiRaster degrades to nil — and that nil
 // MUST be cached, or every visible emoji label (the IC bar's 🙂 button) re-runs
-// []rune + coverRunes per frame and trips the whole-screen 0-alloc gate (the
+// []rune + CoverRunes per frame and trips the whole-screen 0-alloc gate (the
 // wave-2c catch). The entry self-invalidates when the face lands (the key
 // embeds the emoji-face pointer; SetEmojiFont also purges the cache).
 func TestEmojiRasterNilResultCached(t *testing.T) {

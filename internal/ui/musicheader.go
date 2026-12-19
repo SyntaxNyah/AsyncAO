@@ -398,8 +398,8 @@ func (a *App) musicMenuRect(w, h int32, themed bool) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
-// drawMusicMenu paints the open menu and resolves its input, with raw pointIn because the modal state blanks
-// hovering().
+// drawMusicMenu paints the open menu and resolves its input, with raw PointIn because the modal state blanks
+// Hovering().
 func (a *App) drawMusicMenu(w, h int32) {
 	if !a.activeScreen().musicMenuOpen {
 		return

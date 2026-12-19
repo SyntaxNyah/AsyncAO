@@ -505,8 +505,8 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 
 	const name = "Furiously Long Showname"
 	lay := &themeLayoutCache{valid: true, r: map[string]sdl.Rect{}}
-	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, name)
-	textW := a.ctx.labelEmojiWidth(snFont, snEmoji, name, ColAccent)
+	snFont, snEmoji := a.themedChatFace(ElemShowname, DefaultScalePct, lay, name)
+	textW := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, ColAccent)
 	if textW <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — nothing below would be exercised", name, textW)
 	}
@@ -582,7 +582,7 @@ func TestChatboxSkinLadderProbesNothingPerMessage(t *testing.T) {
 
 	const name = "Furiously Long Showname"
 	lay := &themeLayoutCache{valid: true, shownameExtra: 24, r: map[string]sdl.Rect{}}
-	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, name)
+	snFont, snEmoji := a.themedChatFace(ElemShowname, DefaultScalePct, lay, name)
 	base := pinFlatThemeArt(t, a, themeStemChatbox)
 	box := sdl.Rect{X: 0, Y: 0, W: 4, H: 15} // guaranteed overflow
 
@@ -648,8 +648,8 @@ func TestDrawCourtroomThemedLadderZeroAlloc(t *testing.T) {
 	}
 	name := a.activeState().room.Scene.ShownameText
 	nameBox, _ := chatboxTextRects(mustRect(t, lay, "ao2_chatbox"), lay, 0)
-	snFont, snEmoji := a.themedChatFace(elemShowname, DefaultScalePct, lay, name)
-	if px := a.ctx.labelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= nameBox.W {
+	snFont, snEmoji := a.themedChatFace(ElemShowname, DefaultScalePct, lay, name)
+	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= nameBox.W {
 		t.Fatalf("the staged showname %q measures %d px inside a %d px box — it never overflows, so no rung is taken",
 			name, px, nameBox.W)
 	}

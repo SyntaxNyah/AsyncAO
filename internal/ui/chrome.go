@@ -12,10 +12,10 @@ import (
 )
 
 // AsyncAO chrome themes: user-pickable palettes for the client UI, independent of AO2 courtroom themes.
-// The chosen preset is the base palette (activeKitColors) that applyThemePalette restores to; a server theme's
+// The chosen preset is the base palette (ActiveColors) that ApplyThemePalette restores to; a server theme's
 // stylesheet colours still overlay it.
 
-// chromePreset is one named palette: the 7 base kit colours in defaultKitColors order
+// chromePreset is one named palette: the 7 base kit colours in DefaultColors order
 // (Background, Panel, PanelHi, Accent, Text, TextDim, Danger).
 type chromePreset struct {
 	key    string // persisted id
@@ -25,7 +25,7 @@ type chromePreset struct {
 
 // chromePresets are the built-in chrome palettes; "dark" mirrors the stock look, "soft"/"warm" are lower contrast.
 var chromePresets = []chromePreset{
-	{"dark", "Dark", defaultKitColors},
+	{"dark", "Dark", DefaultColors},
 	{"soft", "Soft Dark", [7]sdl.Color{ // gentle contrast, one calm blue accent, warm-neutral dark
 		{R: 28, G: 30, B: 34, A: 255}, {R: 40, G: 43, B: 49, A: 255}, {R: 55, G: 59, B: 67, A: 255},
 		{R: 122, G: 174, B: 232, A: 255}, {R: 221, G: 223, B: 228, A: 255}, {R: 148, G: 152, B: 160, A: 255},
@@ -70,7 +70,7 @@ func chromePresetIndex(key string) int {
 // customChromeColors builds the Custom palette: each slot is its saved hex colour, or the stock dark colour if
 // blank or unparseable.
 func (a *App) customChromeColors() [7]sdl.Color {
-	out := defaultKitColors
+	out := DefaultColors
 	hex := a.d.Prefs.Load().CustomChromeHex
 	for i := range out {
 		if c, ok := parse.HexColor(hex[i]); ok {
@@ -80,13 +80,13 @@ func (a *App) customChromeColors() [7]sdl.Color {
 	}
 	// Readability floor: a Custom scheme gets no theme overlay, so re-derive Text from the Panel's lightness when
 	// it would vanish into the Panel.
-	if absInt(colLuma(out[4])-colLuma(out[1])) < minInkSkinContrast {
-		if colLuma(out[1]) < paletteLightPanelLuma {
-			out[4] = defaultKitColors[4] // light ink on a dark panel
+	if value.Abs(Luma(out[4])-Luma(out[1])) < MinInkContrast {
+		if Luma(out[1]) < PaletteLightPanelLuma {
+			out[4] = DefaultColors[4] // light ink on a dark panel
 		} else {
-			out[4] = paletteDarkText // dark ink on a light panel
+			out[4] = PaletteDarkText // dark ink on a light panel
 		}
-		out[5] = scaleColor(out[4], paletteDimPct)
+		out[5] = ScaleColor(out[4], PaletteDimPct)
 	}
 	return out
 }
@@ -95,12 +95,12 @@ func (a *App) customChromeColors() [7]sdl.Color {
 // colour-keyed text cache. The "custom" key reads the saved colours.
 func (a *App) applyChromePreset(key string) {
 	if key == chromeCustomKey {
-		activeKitColors = a.customChromeColors()
+		ActiveColors = a.customChromeColors()
 	} else {
-		activeKitColors = chromePresets[chromePresetIndex(key)].colors
+		ActiveColors = chromePresets[chromePresetIndex(key)].colors
 	}
-	applyThemePalette(a.themePalette) // restore the new base, then re-lay the theme over it
-	a.ctx.purgeTextCache()
+	ApplyThemePalette(a.themePalette) // restore the new base, then re-lay the theme over it
+	a.ctx.PurgeTextCache()
 }
 
 // drawChromeSettings draws a swatch and button per preset, applying the pick live and persisting it.
@@ -117,7 +117,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 		a.applyChromePreset(chromeCustomKey)
 		a.chromeEditSlot = 3 // the Accent slot → the wheel below edits it directly
 	}
-	c.LabelClipped(pad+180, y+5, w-pad-180-scrollBarW, "Recolour the whole UI accent — or pick a preset / edit every colour below.", ColTextDim)
+	c.LabelClipped(pad+180, y+5, w-pad-180-ScrollBarW, "Recolour the whole UI accent — or pick a preset / edit every colour below.", ColTextDim)
 	y += btnH + 12
 	x := pad
 	for i := range chromePresets {
@@ -177,9 +177,9 @@ type shapePickerEntry struct {
 
 // shapePickerEntries are the built-in shape presets; sharp leads as the default.
 var shapePickerEntries = []shapePickerEntry{
-	{shapeSharp, "Sharp"},
-	{shapeRounded, "Rounded"},
-	{shapePillKey, "Pill"},
+	{ShapeSharp, "Sharp"},
+	{ShapeRounded, "Rounded"},
+	{ShapePillKey, "Pill"},
 }
 
 // drawShapeSettings draws a button per shape preset, plus a corner-radius slider for "rounded" only.
@@ -213,12 +213,12 @@ func (a *App) drawShapeSettings(y int32) int32 {
 	}
 	y += btnH + 12
 	// Corner-radius tier slider, only for rounded (pill is a full half-radius, sharp has no corners).
-	if cur == shapeRounded {
+	if cur == ShapeRounded {
 		c.Label(pad, y, "Corner radius", ColTextDim)
 		y += 20
 		tier := int32(a.d.Prefs.ChromeShapeTier())
-		// Slider yields a value in [0, shapeRadiusTiers-1]; apply + rebuild on change.
-		if nv := c.Slider("shapeTier", sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, tier, shapeRadiusTiers-1); nv != tier {
+		// Slider yields a value in [0, ShapeRadiusTiers-1]; apply + rebuild on change.
+		if nv := c.Slider("shapeTier", sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, tier, ShapeRadiusTiers-1); nv != tier {
 			a.d.Prefs.SetChromeShapeTier(int(nv))
 			// All tiers' masks are already resident, so a tier change only needs the per-frame resolve.
 			a.refreshShapeMasks()
@@ -241,7 +241,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 			col := sdl.Color(c)
 			return col
 		}
-		return defaultKitColors[i] // stock dark for blank / unparseable
+		return DefaultColors[i] // stock dark for blank / unparseable
 	}
 	apply := func(i int, col sdl.Color) {
 		hex[i] = fmt.Sprintf("%02x%02x%02x", col.R, col.G, col.B)
@@ -308,7 +308,7 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*ss*rad)
 	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
 	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
-	if c.MouseDown() && c.hovering(wheel) {
+	if c.MouseDown() && c.Hovering(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -327,7 +327,7 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	c.Border(slR, ColPanelHi)
 	knobY := slR.Y + int32((1-vv)*float64(slR.H-4))
 	c.Border(sdl.Rect{X: slR.X - 2, Y: knobY, W: slR.W + 4, H: 4}, ColText)
-	if c.MouseDown() && c.hovering(slR) {
+	if c.MouseDown() && c.Hovering(slR) {
 		nv := value.Clamp(1-float64(my-slR.Y)/float64(slR.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
 		apply(sdl.Color{R: nr, G: ng, B: nb, A: 255})
@@ -353,6 +353,6 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 // refreshShapeMasks gives the kit the chrome shape's masks for this frame, building them when the preset changed.
 func (a *App) refreshShapeMasks() {
 	shape := a.d.Prefs.ChromeShape()
-	a.chromeShaped = shape != shapeSharp
+	a.chromeShaped = shape != ShapeSharp
 	a.ctx.SetShapeMasks(a.shapes.Masks(a.d.Store, shape, a.d.Prefs.ChromeShapeTier(), a.now()))
 }

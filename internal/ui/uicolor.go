@@ -1,86 +1,87 @@
 package ui
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 )
 
-// defaultKitColors snapshots the stock palette so a theme switch or picking none restores it exactly.
-var defaultKitColors = [...]sdl.Color{
+// DefaultColors snapshots the stock palette so a theme switch or picking none restores it exactly.
+var DefaultColors = [...]sdl.Color{
 	ColBackground, ColPanel, ColPanelHi, ColAccent, ColText, ColTextDim, ColDanger,
 }
 
-// activeKitColors is the base palette applyThemePalette restores to: stock dark or the user's chrome preset.
+// ActiveColors is the base palette ApplyThemePalette restores to: stock dark or the user's chrome preset.
 // Set on the render thread, so no lock.
-var activeKitColors = defaultKitColors
+var ActiveColors = DefaultColors
 
 // Derivation ratios for colours QSS does not define, keeping the kit's depth cues under theme colours.
 const (
 	paletteBackgroundPct = 70  // background = panel × 70%
 	paletteRaisePct      = 130 // derived PanelHi = panel × 130%
-	paletteDimPct        = 64  // dim text = text × 64%
+	PaletteDimPct        = 64  // dim text = text × 64%
 )
 
-// scaleColor multiplies a color's channels by pct/100, clamped.
-func scaleColor(c sdl.Color, pct int) sdl.Color {
+// ScaleColor multiplies a color's channels by pct/100, clamped.
+func ScaleColor(c sdl.Color, pct int) sdl.Color {
 	mul := func(v uint8) uint8 { return uint8(min(int(v)*pct/percent, alphaOpaque)) }
 	return sdl.Color{R: mul(c.R), G: mul(c.G), B: mul(c.B), A: c.A}
 }
 
-// blendCol linearly mixes two colors (t=0 → a, t=1 → b), alpha from a.
-func blendCol(a, b sdl.Color, t float64) sdl.Color {
+// BlendColor linearly mixes two colors (t=0 → a, t=1 → b), alpha from a.
+func BlendColor(a, b sdl.Color, t float64) sdl.Color {
 	mix := func(x, y uint8) uint8 { return uint8(float64(x) + (float64(y)-float64(x))*t) }
 	return sdl.Color{R: mix(a.R, b.R), G: mix(a.G, b.G), B: mix(a.B, b.B), A: a.A}
 }
 
-// cardColor is the Settings/About card surface, between page background and panel so panel widgets read on it.
-func cardColor() sdl.Color { return blendCol(ColBackground, ColPanel, cardBlend) }
+// CardColor is the Settings/About card surface, between page background and panel so panel widgets read on it.
+func CardColor() sdl.Color { return BlendColor(ColBackground, ColPanel, cardBlend) }
 
 // cardBlend is how far the card surface sits from the page background towards the panel.
 const cardBlend = 0.55
 
-// paletteDarkText is the dark ink the readability floor falls back to on light theme panels.
+// PaletteDarkText is the dark ink the readability floor falls back to on light theme panels.
 //
 //nolint:mnd // a named colour (rule 9)
-var paletteDarkText = sdl.Color{R: 20, G: 20, B: 24, A: 255}
+var PaletteDarkText = sdl.Color{R: 20, G: 20, B: 24, A: 255}
 
-// paletteLightPanelLuma splits dark panels (light text) from light panels (dark text) in the readability floor.
-const paletteLightPanelLuma = 128
+// PaletteLightPanelLuma splits dark panels (light text) from light panels (dark text) in the readability floor.
+const PaletteLightPanelLuma = 128
 
 // sliderIdleThumbColor is the un-hovered thumb fill for Slider and VScrollbar.
-// ColPanelHi fails minInkSkinContrast on ColPanel for every preset, so this uses applyThemePalette's floor and inks.
+// ColPanelHi fails MinInkContrast on ColPanel for every preset, so this uses ApplyThemePalette's floor and inks.
 func sliderIdleThumbColor() sdl.Color {
-	if absInt(colLuma(ColPanelHi)-colLuma(ColPanel)) >= minInkSkinContrast {
+	if value.Abs(Luma(ColPanelHi)-Luma(ColPanel)) >= MinInkContrast {
 		return ColPanelHi // already clears the floor — untouched, today and for any future palette that does too
 	}
-	if colLuma(ColPanel) < paletteLightPanelLuma {
-		return defaultKitColors[4] // stock light ink (ColText's slot), safe on a dark track
+	if Luma(ColPanel) < PaletteLightPanelLuma {
+		return DefaultColors[4] // stock light ink (ColText's slot), safe on a dark track
 	}
-	return paletteDarkText // dark ink, safe on a light track
+	return PaletteDarkText // dark ink, safe on a light track
 }
 
-// applyThemePalette restores the stock palette and lays the theme's courtroom_stylesheets.css colours over it.
+// ApplyThemePalette restores the stock palette and lays the theme's courtroom_stylesheets.css colours over it.
 // Undefined colours keep stock or derive from defined ones, so partial stylesheets stay coherent.
-func applyThemePalette(p theme.Palette) {
+func ApplyThemePalette(p theme.Palette) {
 	ColBackground, ColPanel, ColPanelHi, ColAccent, ColText, ColTextDim, ColDanger =
-		activeKitColors[0], activeKitColors[1], activeKitColors[2],
-		activeKitColors[3], activeKitColors[4], activeKitColors[5],
-		activeKitColors[6]
+		ActiveColors[0], ActiveColors[1], ActiveColors[2],
+		ActiveColors[3], ActiveColors[4], ActiveColors[5],
+		ActiveColors[6]
 	if p.Empty() {
 		return
 	}
 	if p.Panel != nil {
 		ColPanel = opaque(p.Panel)
-		ColBackground = scaleColor(ColPanel, paletteBackgroundPct)
+		ColBackground = ScaleColor(ColPanel, paletteBackgroundPct)
 		// Raised surfaces brighten the panel unless the sheet styles buttons itself.
-		ColPanelHi = scaleColor(ColPanel, paletteRaisePct)
+		ColPanelHi = ScaleColor(ColPanel, paletteRaisePct)
 	}
 	if p.PanelHi != nil {
 		ColPanelHi = opaque(p.PanelHi)
 	}
 	if p.Text != nil {
 		ColText = opaque(p.Text)
-		ColTextDim = scaleColor(ColText, paletteDimPct)
+		ColTextDim = ScaleColor(ColText, PaletteDimPct)
 	}
 	if p.Accent != nil {
 		ColAccent = opaque(p.Accent)
@@ -89,39 +90,31 @@ func applyThemePalette(p theme.Palette) {
 		ColDanger = opaque(p.Danger)
 	}
 	// Readability floor: text must clear contrast on panel and raised surface, else derive ink from panel lightness.
-	textL := colLuma(ColText)
-	if absInt(textL-colLuma(ColPanel)) < minInkSkinContrast ||
-		absInt(textL-colLuma(ColPanelHi)) < minInkSkinContrast {
-		if colLuma(ColPanel) < paletteLightPanelLuma {
-			ColText = defaultKitColors[4] // stock light ink on dark panels
+	textL := Luma(ColText)
+	if value.Abs(textL-Luma(ColPanel)) < MinInkContrast ||
+		value.Abs(textL-Luma(ColPanelHi)) < MinInkContrast {
+		if Luma(ColPanel) < PaletteLightPanelLuma {
+			ColText = DefaultColors[4] // stock light ink on dark panels
 		} else {
-			ColText = paletteDarkText
+			ColText = PaletteDarkText
 		}
-		ColTextDim = scaleColor(ColText, paletteDimPct)
+		ColTextDim = ScaleColor(ColText, PaletteDimPct)
 	}
 }
 
-// minInkSkinContrast is the minimum |ink - skin| luma gap (0..255); below it text is declared unreadable.
-const minInkSkinContrast = 48
+// MinInkContrast is the minimum |ink - skin| luma gap (0..255); below it text is declared unreadable.
+const MinInkContrast = 48
 
-// colLuma is Rec. 601 perceptual luma on the 0..255 scale.
-func colLuma(c sdl.Color) int {
+// Luma is Rec. 601 perceptual luma on the 0..255 scale.
+func Luma(c sdl.Color) int {
 	const red, green, blue, whole = 299, 587, 114, 1000
 	return (red*int(c.R) + green*int(c.G) + blue*int(c.B)) / whole
 }
 
-// absInt is the integer |x|.
-func absInt(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
-
-// wcLineHi is the line colour of the borderless (bare) widgets: a bare scrollbar thumb and the Wardrobe's edges.
+// ColLineHi is the line colour of the borderless (bare) widgets: a bare scrollbar thumb and the Wardrobe's edges.
 //
 //nolint:mnd // a named colour (rule 9)
-var wcLineHi = sdl.Color{R: 68, G: 68, B: 77, A: 255}
+var ColLineHi = sdl.Color{R: 68, G: 68, B: 77, A: 255}
 
 // opaque is a theme colour as an opaque SDL colour.
 func opaque(c *theme.RGB) sdl.Color { return sdl.Color{R: c.R, G: c.G, B: c.B, A: alphaOpaque} }

@@ -19,9 +19,9 @@ const (
 	editAreaDown
 )
 
-// taLine is one laid-out visual line: the text drawn (without the newline) and its [start,end) rune range into the
+// TextAreaLine is one laid-out visual line: the text drawn (without the newline) and its [start,end) rune range into the
 // full value. hard marks a line that ended with an explicit '\n' rather than a soft wrap.
-type taLine struct {
+type TextAreaLine struct {
 	text  string
 	start int
 	end   int
@@ -35,7 +35,7 @@ const textAreaBarID = "ta"
 // Up/Down move between visual lines; long lines soft-wrap and the box scrolls vertically. Returns the new value.
 func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) string {
 	c.fieldSeq = append(c.fieldSeq, id) // Tab-cycle order = draw order
-	hover := c.hovering(r)
+	hover := c.Hovering(r)
 	if hover {
 		c.cursor = sdl.CursorText
 	}
@@ -102,13 +102,13 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	}
 	const lineGap = 4
 	const lineMinH = 14
-	lineH := max(int32(c.chromeFace().Height())+lineGap, lineMinH)
+	lineH := max(int32(c.ChromeFace().Height())+lineGap, lineMinH)
 	innerH := r.H - 2*padY
 	if innerH < lineH {
 		innerH = lineH
 	}
 
-	lines := c.layoutTextArea(value, innerW)
+	lines := c.LayoutTextArea(value, innerW)
 
 	// Mouse: press places the caret and anchors a selection; holding drags the caret end; shift+press extends from
 	// the
@@ -211,10 +211,10 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	}
 
 	// Re-layout after edits so the caret line and scroll track the new text.
-	lines = c.layoutTextArea(value, innerW)
+	lines = c.LayoutTextArea(value, innerW)
 
 	// Wheel scroll and keep the caret line visible, then clamp.
-	scroll -= wheel * scrollStepPx
+	scroll -= wheel * ScrollStepPx
 	contentH := int32(len(lines)) * lineH
 	if focused {
 		cl := c.taCaretLine(lines, c.taCaret)
@@ -280,7 +280,7 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	c.PopClip(clipPrev)
 
 	// Draggable scrollbar on the right.
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	scroll = c.VScrollbar(textAreaBarID+id, track, scroll, contentH, innerH)
 	if c.taScrollField == id || c.dragID == textAreaBarID+id {
 		c.taScrollField, c.taScroll = id, scroll
@@ -309,7 +309,7 @@ func (c *Ctx) taSelRange(rc int) (int, int) {
 
 // taMoveVertical moves the caret one visual line up or down, clamping the column to the target line's length. It
 // returns the unchanged value and sets the caret.
-func (c *Ctx) taMoveVertical(value string, lines []taLine, op editOp) string {
+func (c *Ctx) taMoveVertical(value string, lines []TextAreaLine, op editOp) string {
 	caret := c.taCaret
 	li := c.taCaretLine(lines, caret)
 	col := caret - lines[li].start
@@ -330,7 +330,7 @@ func (c *Ctx) taMoveVertical(value string, lines []taLine, op editOp) string {
 
 // taCaretLine maps a caret rune index to its visual line. A caret at a hard-break boundary belongs to the next
 // line (it renders at that line's start); the end of the value belongs to the last line.
-func (c *Ctx) taCaretLine(lines []taLine, caret int) int {
+func (c *Ctx) taCaretLine(lines []TextAreaLine, caret int) int {
 	for i := range lines {
 		if caret >= lines[i].start && caret < lines[i].end {
 			return i
@@ -348,7 +348,7 @@ func (c *Ctx) taCaretLine(lines []taLine, caret int) int {
 }
 
 // taIndexAt maps a click (visual line ly, x px) to a rune index into the value.
-func (c *Ctx) taIndexAt(lines []taLine, ly int, mx int32) int {
+func (c *Ctx) taIndexAt(lines []TextAreaLine, ly int, mx int32) int {
 	if len(lines) == 0 {
 		return 0
 	}
@@ -368,20 +368,20 @@ func (c *Ctx) taIndexAt(lines []taLine, ly int, mx int32) int {
 	return ln.end
 }
 
-// layoutTextArea lays the value out into visual lines: hard breaks at '\n', then a greedy word wrap at maxW. Each
+// LayoutTextArea lays the value out into visual lines: hard breaks at '\n', then a greedy word wrap at maxW. Each
 // line records its [start,end) rune range so caret, click mapping and selection share coordinates.
-func (c *Ctx) layoutTextArea(value string, maxW int32) []taLine {
+func (c *Ctx) LayoutTextArea(value string, maxW int32) []TextAreaLine {
 	runes := []rune(value)
 	const linesInit = 8
 	const segInit = 32
-	lines := make([]taLine, 0, linesInit)
+	lines := make([]TextAreaLine, 0, linesInit)
 	seg := make([]rune, 0, segInit) // the current hard segment (no '\n')
 	segStart := 0                   // absolute rune index of seg[0]
 
 	flush := func(hard bool) {
 		if len(seg) == 0 {
 			// An empty line (two adjacent newlines, or a trailing newline).
-			lines = append(lines, taLine{text: "", start: segStart, end: segStart, hard: hard})
+			lines = append(lines, TextAreaLine{text: "", start: segStart, end: segStart, hard: hard})
 			return
 		}
 		lo := 0
@@ -402,7 +402,7 @@ func (c *Ctx) layoutTextArea(value string, maxW int32) []taLine {
 			if hi < len(seg) && lastSpace >= lo && lastSpace < hi {
 				hi = lastSpace + 1 // prefer breaking at the last space
 			}
-			lines = append(lines, taLine{text: string(seg[lo:hi]), start: segStart + lo, end: segStart + hi, hard: false})
+			lines = append(lines, TextAreaLine{text: string(seg[lo:hi]), start: segStart + lo, end: segStart + hi, hard: false})
 			lo = hi
 		}
 		if hard {
@@ -422,7 +422,7 @@ func (c *Ctx) layoutTextArea(value string, maxW int32) []taLine {
 	if len(seg) > 0 {
 		flush(false)
 	} else if len(runes) == 0 || runes[len(runes)-1] == '\n' {
-		lines = append(lines, taLine{text: "", start: segStart, end: segStart, hard: false})
+		lines = append(lines, TextAreaLine{text: "", start: segStart, end: segStart, hard: false})
 	}
 	return lines
 }

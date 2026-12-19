@@ -33,14 +33,6 @@ const (
 	makerTLTailMs = 2000.0 // the last event has no successor — assume this on-screen
 )
 
-// abs32 is |v| for the drag-threshold check.
-func abs32(v int32) int32 {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
-
 // makerTLDurations fills durs (reused) with each event's display duration in ms: the OffsetMs gap to the next event,
 // clamped [min,max]. When every gap is <= 0 (no recorded pacing) it falls back to equal widths.
 func makerTLDurations(evs []recEvent, durs []float64) []float64 {
@@ -148,7 +140,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	if scrollMax < 0 {
 		scrollMax = 0
 	}
-	if c.hovering(track) && c.Wheel() != 0 {
+	if c.Hovering(track) && c.Wheel() != 0 {
 		a.makerTLScroll -= int32(c.Wheel()) * makerTLWheelPx
 	}
 	a.makerTLScroll = value.Clamp(a.makerTLScroll, 0, scrollMax)
@@ -177,7 +169,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 		if a.makerDragMoved && i == a.makerDragSeg { // the block being moved dims in place; the caret shows its target slot
 			c.Fill(seg, sdl.Color{R: 0, G: 0, B: 0, A: 110})
 		}
-		if c.hovering(seg) && !a.makerDragMoved { // suppress tooltips mid-drag
+		if c.Hovering(seg) && !a.makerDragMoved { // suppress tooltips mid-drag
 			tag, text := eventSummary(evs[i])
 			if len(text) > 60 {
 				text = text[:60] + "…"
@@ -278,7 +270,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	// Reorder drag: once the armed press travels past a small threshold it is a drag, not a click. A caret marks the
 	// drop gap, an edge nudge auto-scrolls, and release commits the move.
 	if a.makerDragSeg >= 0 && c.MouseDown() {
-		if !a.makerDragMoved && abs32(mx-a.makerDragX) > makerDragThreshPx {
+		if !a.makerDragMoved && value.Abs(mx-a.makerDragX) > makerDragThreshPx {
 			a.makerDragMoved = true
 		}
 		if a.makerDragMoved {

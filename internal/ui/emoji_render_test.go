@@ -59,7 +59,7 @@ func TestRasterizeFallbackBuildsSpans(t *testing.T) {
 	r2.Destroy()
 }
 
-// TestEmojiRasterCacheGate pins labelEmoji's routing + cache (the showname / IC-log
+// TestEmojiRasterCacheGate pins LabelEmoji's routing + cache (the showname / IC-log
 // colour-emoji fix): a plain label never needs the fallback, an emoji label builds
 // a raster and CACHES it (a second call returns the same pointer, not a rebuild), a
 // nil emoji face degrades to nil (the single-font tofu path), and purge frees the

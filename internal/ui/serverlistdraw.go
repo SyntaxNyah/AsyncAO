@@ -33,7 +33,7 @@ func (a *App) drawLobby(w, h int32) {
 	a.pollLobbyFetch()
 	c, list := a.ctx, &a.lobby
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
-	defer c.popPanelFont(c.pushPanelFont(c.ListFont(serverListFontPct)))
+	defer c.PopPanelFont(c.PushPanelFont(c.ListFont(serverListFontPct)))
 	if a.d.Prefs.Load().PlainLobby {
 		c.Fill(sdl.Rect{W: w, H: h}, lcPanel)
 	} else {
@@ -103,7 +103,7 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 	if c.BigFont() != nil {
 		const title = "AsyncAO"
 		c.LabelClippedFont(c.BigFont(), x, midY-int32(c.BigFont().Height())/2, r.W, title, wcText, false)
-		w, _ := c.fontTextWidth(c.BigFont(), title, false)
+		w, _ := c.FontTextWidth(c.BigFont(), title, false)
 		x += w
 	}
 
@@ -162,8 +162,8 @@ func (a *App) drawLastServer(x, right, midY int32, hasLead bool) {
 	case a.tabToGoTo(url) >= 0:
 		label = "Go to tab"
 	}
-	face, textY := c.chromeFace(), midY-a.wardLineH()/2
-	nameW, _ := c.fontTextWidth(face, list.lastName, true)
+	face, textY := c.ChromeFace(), midY-a.wardLineH()/2
+	nameW, _ := c.FontTextWidth(face, list.lastName, true)
 	buttonW := a.serverButtonW(label)
 	if hasLead {
 		leadW := c.TextWidth(lead) + serverGap

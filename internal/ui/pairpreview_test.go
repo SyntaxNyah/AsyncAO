@@ -46,7 +46,7 @@ func containedIn(inner, outer sdl.Rect) bool {
 //     going to show, which is the one job this box has.
 //  2. THE CLIP HOLDS. Driven through clipIntersect, which IS PushClip's own
 //     arithmetic (ui.go), not a copy of it written here: a nested clip may only
-//     ever narrow the region in force, and a disjoint result is clipNowhere.
+//     ever narrow the region in force, and a disjoint result is ClipNowhere.
 //     Replace that rule with a plain "the inner rect wins" and this reddens.
 //
 // What it deliberately does NOT do is assert containment of an intersection with
@@ -79,7 +79,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 					}
 					// PushClip's arithmetic, driven rather than mirrored.
 					painted := clipIntersect(dst, pv, true)
-					if painted == clipNowhere {
+					if painted == ClipNowhere {
 						continue // slid entirely off the stage (±100% does exactly that): nothing lands, which is correct
 					}
 					if !containedIn(painted, pv) {
@@ -241,7 +241,7 @@ func TestTheGripOverlapsTheStage(t *testing.T) {
 	r := sdl.Rect{X: 100, Y: 100, W: 580, H: 560}
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	pv := sdl.Rect{X: r.X + r.W/2 + pad, Y: r.Y + 300, W: r.W/2 - 2*pad, H: r.Y + r.H - pad - (r.Y + 300)}
-	if !pointIn(grip.X, grip.Y, pv) {
+	if !PointIn(grip.X, grip.Y, pv) {
 		t.Fatalf("the grip's top-left %d,%d is outside the stage %+v — this gate's premise is stale",
 			grip.X, grip.Y, pv)
 	}

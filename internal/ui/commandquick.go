@@ -282,7 +282,7 @@ func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quick
 	quick.scroll = a.toolScroll(commandFieldMark+"quick", r, quick.scroll, quick.height)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	x, w := r.X+setGap, r.W-setGap-scrollBarW-wardOutline
+	x, w := r.X+setGap, r.W-setGap-ScrollBarW-wardOutline
 	top := r.Y - quick.scroll
 	y, at := top+wardOutline, 0
 	for i, part := range parts {
@@ -362,7 +362,7 @@ func (a *App) drawQuickAction(right *int32, r sdl.Rect, label, hint string) bool
 	w := c.TextWidth(label) + setGap
 	b, ink := sdl.Rect{X: *right - w, Y: r.Y, W: w, H: r.H}, wcDim
 	*right = b.X
-	if c.hovering(b) {
+	if c.Hovering(b) {
 		ink = wcText
 	}
 	c.Label(b.X+setGap/2, r.Y+setGap, label, ink)
@@ -417,7 +417,7 @@ func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) 
 	c := a.ctx
 	icon, col := quickLook(macro)
 	tint, edge := quickTileTint, mixColor(wcCard, col, quickTileEdge)
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		tint = quickTileOver
 	}
 	if isMarked {
@@ -431,7 +431,7 @@ func (a *App) drawQuickTile(macro *config.MacroSpec, r sdl.Rect, isMarked bool) 
 	}
 	x := r.X + quickPad + wardIconPx + setGap
 	c.LabelClipped(x, r.Y+(r.H-a.wardLineH())/2, r.X+r.W-x-setGap/2, label, wcText)
-	if c.hovering(r) && !a.isPrivateMacro(macro) {
+	if c.Hovering(r) && !a.isPrivateMacro(macro) {
 		label += ": " + strings.Join(macro.Lines, "  ")
 	}
 	c.Tooltip(r, label)
@@ -457,7 +457,7 @@ func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
 	label, enter := c.TextFieldBare(id, sdl.Rect{X: x, Y: r.Y + (r.H-fieldH)/2, W: cross.X - x, H: fieldH}, quick.labels[i], "")
 	quick.labels[i] = cutLabel(label)
 	ink := wcDangerSoft
-	if c.hovering(cross) {
+	if c.Hovering(cross) {
 		ink = wcDanger
 	}
 	c.Icon(IconCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
@@ -471,10 +471,10 @@ func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
 
 func (a *App) drawQuickNew(r sdl.Rect) {
 	c, fill := a.ctx, wcPanel
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		fill = wcHover
 	}
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, wcLineHi)
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, ColLineHi)
 	a.drawQuickIcon(IconPlus, r, wcDim)
 	c.Label(r.X+quickPad+wardIconPx+setGap, r.Y+(r.H-a.wardLineH())/2, "New", wcDim)
 	if !c.ClickedIn(r) {
@@ -500,12 +500,12 @@ func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
 	switch {
 	case isMarked || isOpen:
 		c.RoundRect(whole, a.wardRad(wardRadRow), 1, mixColor(wcPanel, a.ward.accent, wardSelectedTint), mixColor(wcPanel, a.ward.accent, wardSelectedEdge))
-	case c.hovering(r):
+	case c.Hovering(r):
 		c.FillRound(r, a.wardRad(wardRadRow), wcHover)
 	}
 	name, x, y := "/"+command.Name, r.X+quickPad, r.Y+(r.H-a.wardLineH())/2
-	nameW, _ := c.fontTextWidth(c.chromeFace(), name, true)
-	c.LabelClippedFont(c.chromeFace(), x, y, r.W-2*quickPad, name, wcText, true)
+	nameW, _ := c.FontTextWidth(c.ChromeFace(), name, true)
+	c.LabelClippedFont(c.ChromeFace(), x, y, r.W-2*quickPad, name, wcText, true)
 	x += nameW + setGap
 	c.LabelClipped(x, y, r.X+r.W-quickPad-x, command.Description, wcDim)
 	c.Tooltip(r, command.Description)

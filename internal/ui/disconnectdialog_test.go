@@ -230,7 +230,7 @@ func TestDialogCloseAlwaysReleasesFence(t *testing.T) {
 	for name, close := range closers {
 		a := froomApp(t)
 		a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
-		a.ctx.fencePointer() // stand in for the frame-tail fence set while the dialog is up
+		a.ctx.BlockPointer() // stand in for the frame-tail fence set while the dialog is up
 		close(a)
 		if a.activeScreen().disconnectDlg.open {
 			t.Errorf("%s: the dialog must be closed so its fence releases (else a stuck freeze)", name)

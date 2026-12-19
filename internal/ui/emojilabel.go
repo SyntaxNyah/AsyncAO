@@ -1,7 +1,7 @@
 package ui
 
 // Emoji-aware labels for the IC/OOC log lines and shownames. Those draw through the single-font label path, which
-// renders colour emoji as the chat font's tofu. labelEmoji keeps that exact fast path for plain text behind one byte
+// renders colour emoji as the chat font's tofu. LabelEmoji keeps that exact fast path for plain text behind one byte
 // scan (no font work, no allocation), and only a label with emoji the chat font can't draw builds a multi-font
 // render.MessageRaster (RasterizeFallback routes each emoji rune to the colour-emoji face). Rasters are cached, so a
 // steady-state frame just blits.
@@ -26,7 +26,7 @@ const (
 )
 
 // emojiKey keys the raster cache like textKey: the same text, colour and font pointers always give the same raster. An
-// emoji-font swap (SetEmojiFont) or a primary-font rebuild (purgeTextCache) purges the whole cache.
+// emoji-font swap (SetEmojiFont) or a primary-font rebuild (PurgeTextCache) purges the whole cache.
 type emojiKey struct {
 	text  string
 	color sdl.Color
@@ -52,16 +52,16 @@ func (c *Ctx) emojiPctFor(primary *ttf.Font) int {
 }
 
 // labelCoveringCentered draws chrome text that may need a face the fixed chrome font lacks (another script, or colour
-// emoji), vertically centred in a rowH-tall row and clipped to maxW. It is labelEmoji's logic for the widget kit, which
+// emoji), vertically centred in a rowH-tall row and clipped to maxW. It is LabelEmoji's logic for the widget kit, which
 // has no App: widgets showing server-supplied text (showname picker rows, lobby server labels) draw through Ctx alone.
-// chromeFaceFor fixes the script half; only a per-glyph raster fixes a string that needs the emoji face too.
+// ChromeFaceFor fixes the script half; only a per-glyph raster fixes a string that needs the emoji face too.
 //
 // The plain-text branch is the textTexture/blitLabel path the widgets already used, behind the same cheap gate, so
 // ASCII chrome keeps its speed.
 func (c *Ctx) labelCoveringCentered(x, rowY, rowH, maxW int32, text string, col sdl.Color) {
-	face := c.chromeFaceFor(text)
+	face := c.ChromeFaceFor(text)
 	needEmoji := render.NeedsEmojiFallback(text)
-	if face == nil || (!needEmoji && c.coversFace(face, text)) {
+	if face == nil || (!needEmoji && c.CoversFace(face, text)) {
 		c.blitCenteredLabel(face, x, rowY, rowH, maxW, text, col)
 		return
 	}
@@ -76,7 +76,7 @@ func (c *Ctx) labelCoveringCentered(x, rowY, rowH, maxW int32, text string, col 
 	h := m.Height()
 	y := rowY + (rowH-h)/2
 	cp := c.PushClip(sdl.Rect{X: x, Y: y, W: maxW, H: h})
-	// DrawScaled, as in labelEmoji: this raster's spans are device-sibling faces too (emojiRaster shares
+	// DrawScaled, as in LabelEmoji: this raster's spans are device-sibling faces too (emojiRaster shares
 	// emojiRaster).
 	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), &c.clipRect)
 	c.PopClip(cp)
@@ -129,15 +129,15 @@ func (c *Ctx) buildEmojiRaster(text string, col sdl.Color, primary, emoji *ttf.F
 	// crisp at UI scale. Draw divides the device dst back to logical via the raster's devScale, so PushClip (logical)
 	// still fences it. A textDevPct change purges this cache (SetTextDevScale).
 	dev := c.textDevPct
-	textFonts := c.coverRunes(primary, runes) // per-rune covering face (mixed-script) — logical set
-	// The runes no text face covers that the colour face can draw (♥ ✨ ⭐): coverRunes left those on primary (a .notdef
+	textFonts := c.CoverRunes(primary, runes) // per-rune covering face (mixed-script) — logical set
+	// The runes no text face covers that the colour face can draw (♥ ✨ ⭐): CoverRunes left those on primary (a .notdef
 	// box); the mask says which to hand the emoji face. nil on ordinary labels, so no allocation.
 	picto := c.uncoveredPictographMask(primary, runes)
 	// No emoji face AND every rune covered by primary → nothing this raster can add;
 	// No emoji face and every rune covered by primary: there is nothing to add, so degrade to the single-font path. A
 	// mixed-script run still builds. The nil is cached: uncached, every visible emoji label re-ran []rune and
-	// coverRunes per frame while the face was unloaded. Self-invalidating: the key embeds the emoji-face pointer, and
-	// SetEmojiFont/SetFallbackFonts/SetCJKFonts/purgeTextCache purge the cache when faces change.
+	// CoverRunes per frame while the face was unloaded. Self-invalidating: the key embeds the emoji-face pointer, and
+	// SetEmojiFont/SetFallbackFonts/SetCJKFonts/PurgeTextCache purge the cache when faces change.
 	// The pictograph mask is not an escape from this bail: with no colour face there is nothing to promote to, so the
 	// label keeps its box and rebuilds when pollEmojiFont lands one (the key carries the face pointer).
 	if emoji == nil && allSameFont(textFonts, primary) {
@@ -180,14 +180,14 @@ func (c *Ctx) cacheEmojiRaster(key emojiKey, m *render.MessageRaster) *render.Me
 	if c.emojiCache == nil {
 		c.emojiCache = make(map[emojiKey]*render.MessageRaster, emojiCacheInit)
 	} else if len(c.emojiCache) >= emojiRasterMax {
-		c.purgeEmojiCache() // wholesale reset (like purgeTextCache); hot labels repopulate
+		c.purgeEmojiCache() // wholesale reset (like PurgeTextCache); hot labels repopulate
 	}
 	c.emojiCache[key] = m
 	return m
 }
 
 // purgeEmojiCache destroys every cached raster's textures and empties the cache. Render thread only. Called from
-// purgeTextCache (a primary-font rebuild leaves the keys' pointers dead) and SetEmojiFont (an emoji-face swap leaves
+// PurgeTextCache (a primary-font rebuild leaves the keys' pointers dead) and SetEmojiFont (an emoji-face swap leaves
 // the glyphs stale).
 func (c *Ctx) purgeEmojiCache() {
 	for k, m := range c.emojiCache {
@@ -198,15 +198,15 @@ func (c *Ctx) purgeEmojiCache() {
 	}
 }
 
-// labelEmoji draws text that may contain colour emoji, clipped to maxW. Plain text takes the LabelClippedFont fast path
+// LabelEmoji draws text that may contain colour emoji, clipped to maxW. Plain text takes the LabelClippedFont fast path
 // after one scan; an emoji label blits a cached multi-font raster and kicks the one-shot emoji-face load (a showname or
 // log emoji must trigger it too). While the face loads the label shows tofu, then repaints in colour. bold draws the
 // face's real bold cut; a 1 px-offset second pass smeared into a double at a fractional UI scale.
-func (c *Ctx) labelEmoji(primary, emoji *ttf.Font, x, y, maxW int32, text string, col sdl.Color, bold bool) {
+func (c *Ctx) LabelEmoji(primary, emoji *ttf.Font, x, y, maxW int32, text string, col sdl.Color, bold bool) {
 	needEmoji := render.NeedsEmojiFallback(text)
 	// Per-glyph raster only when the label has emoji or mixes scripts no single face covers (covers() reads the
 	// caller's *FontFor pick); plain single-script text stays on the fast path.
-	if primary == nil || (!needEmoji && c.coversFace(primary, text)) {
+	if primary == nil || (!needEmoji && c.CoversFace(primary, text)) {
 		c.LabelClippedFont(primary, x, y, maxW, text, col, bold)
 		return
 	}
@@ -238,48 +238,48 @@ func (c *Ctx) labelEmoji(primary, emoji *ttf.Font, x, y, maxW int32, text string
 	c.PopClip(cp)
 }
 
-// labelEmojiWidth is the logical width labelEmoji would draw text at, measured through the same two paths and caches as
+// LabelEmojiWidth is the logical width LabelEmoji would draw text at, measured through the same two paths and caches as
 // the draw, so a caller aligning a label in a box can't measure on one face and paint with another.
 //
 // Not c.TextWidth: that measures the fixed chrome face, while a showname draws in the theme's family and size.
 // Allocation-free once warm: each branch probes the cache the draw will hit again (textCache on the plain path,
 // emojiCache on the fallback, whose nil result is cached too).
-func (c *Ctx) labelEmojiWidth(primary, emoji *ttf.Font, text string, col sdl.Color) int32 {
+func (c *Ctx) LabelEmojiWidth(primary, emoji *ttf.Font, text string, col sdl.Color) int32 {
 	if primary == nil || text == "" {
 		return 0
 	}
-	// Same gate and order as labelEmoji.
-	if !render.NeedsEmojiFallback(text) && c.coversFace(primary, text) {
+	// Same gate and order as LabelEmoji.
+	if !render.NeedsEmojiFallback(text) && c.CoversFace(primary, text) {
 		return c.labelWidthFont(primary, text, col)
 	}
 	m := c.emojiRaster(text, col, primary, emoji, false)
-	if m == nil { // build failed / nothing to add → labelEmoji falls back too
+	if m == nil { // build failed / nothing to add → LabelEmoji falls back too
 		return c.labelWidthFont(primary, text, col)
 	}
 	return m.PrefixWidth(m.TotalRunes())
 }
 
-// labelName draws a user-authored name (or short user text) at the chrome scale with full CJK / non-Latin / emoji
+// LabelName draws a user-authored name (or short user text) at the chrome scale with full CJK / non-Latin / emoji
 // fallback, clipped to maxW; it replaces c.LabelClipped on name surfaces that would tofu Japanese. Plain ASCII stays on
-// the exact LabelClippedFont path (LogFontFor returns the single-font set and labelEmoji's gate agrees). For non-ASCII,
-// LogFontFor latches the broad/CJK load via noteScript, so the name repaints with real glyphs once the face streams in.
-func (c *Ctx) labelName(x, y, maxW int32, text string, col sdl.Color) {
+// the exact LabelClippedFont path (LogFontFor returns the single-font set and LabelEmoji's gate agrees). For non-ASCII,
+// LogFontFor latches the broad/CJK load via NoteScript, so the name repaints with real glyphs once the face streams in.
+func (c *Ctx) LabelName(x, y, maxW int32, text string, col sdl.Color) {
 	primary := c.LogFontFor(DefaultScalePct, text) // covering face (+ latches the font load)
 	var emoji *ttf.Font
 	if render.NeedsEmojiFallback(text) {
 		c.requestEmoji()
 		emoji = c.EmojiFont(DefaultScalePct)
 	}
-	c.labelEmoji(primary, emoji, x, y, maxW, text, col, false)
+	c.LabelEmoji(primary, emoji, x, y, maxW, text, col, false)
 }
 
-// icFieldFonts returns the fallback faces for an IC / OOC input box, or (nil, nil) for plain ASCII so a normal message
+// ICFieldFonts returns the fallback faces for an IC / OOC input box, or (nil, nil) for plain ASCII so a normal message
 // keeps the field's single-font fast path. For non-ASCII it kicks the colour-emoji load and returns a log-set covering
-// face (LogFontFor also latches the broad / CJK load via noteScript) so typed emoji and non-Latin render real glyphs.
+// face (LogFontFor also latches the broad / CJK load via NoteScript) so typed emoji and non-Latin render real glyphs.
 //
 // Always the chrome size (DefaultScalePct), the size the field's single-font path draws, so typing one non-Latin rune
 // doesn't resize the field.
-func (c *Ctx) icFieldFonts(text string) (primary, emoji *ttf.Font) {
+func (c *Ctx) ICFieldFonts(text string) (primary, emoji *ttf.Font) {
 	if isASCII(text) {
 		return nil, nil
 	}
@@ -289,10 +289,10 @@ func (c *Ctx) icFieldFonts(text string) (primary, emoji *ttf.Font) {
 	return c.LogFontFor(DefaultScalePct, text), c.EmojiFont(DefaultScalePct)
 }
 
-// labelRaster is labelEmoji's text as a raster the caller owns, built by the same rules.
-func (c *Ctx) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, bold bool) *render.MessageRaster {
+// LabelRaster is LabelEmoji's text as a raster the caller owns, built by the same rules.
+func (c *Ctx) LabelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, bold bool) *render.MessageRaster {
 	needEmoji := render.NeedsEmojiFallback(text)
-	if needEmoji || !c.coversFace(primary, text) {
+	if needEmoji || !c.CoversFace(primary, text) {
 		if !needEmoji && c.uncoveredPictograph(primary, text) {
 			needEmoji = true
 			if emoji == nil {
@@ -323,7 +323,7 @@ func (c *Ctx) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, 
 // spans is nil. Text with emoji, or runes font cannot draw, is built glyph by glyph over the font chain.
 func (c *Ctx) RasterizeText(font *ttf.Font, pct int, text string, spans []render.ColorSpan, col sdl.Color, wrapW int32) (*render.MessageRaster, error) {
 	needEmoji := render.NeedsEmojiFallback(text)
-	if needEmoji || !c.coversFace(font, text) {
+	if needEmoji || !c.CoversFace(font, text) {
 		if needEmoji {
 			c.requestEmoji()
 		}
@@ -343,8 +343,8 @@ func (c *Ctx) RasterizeText(font *ttf.Font, pct int, text string, spans []render
 func (c *Ctx) FontResolver(base *ttf.Font, pct int, text string) render.FontResolver {
 	needEmoji := render.NeedsEmojiFallback(text)
 	runes := []rune(text)
-	// Plain single-script text: coverRunes would return base for every rune.
-	if !needEmoji && c.coversFace(base, text) {
+	// Plain single-script text: CoverRunes would return base for every rune.
+	if !needEmoji && c.CoversFace(base, text) {
 		return nil
 	}
 	if needEmoji {
@@ -352,7 +352,7 @@ func (c *Ctx) FontResolver(base *ttf.Font, pct int, text string) render.FontReso
 	}
 	// Logical faces: the animated path draws 1:1 and the renderer's SetScale scales it. SDL_ttf draws a missing rune as
 	// tofu without an error, so every rune is resolved here.
-	textFonts := c.coverRunes(base, runes)
+	textFonts := c.CoverRunes(base, runes)
 	mask := render.AssignEmoji(runes)
 	emojiFont := c.EmojiFont(pct)
 	return func(gi int, _ rune) (*ttf.Font, bool) {

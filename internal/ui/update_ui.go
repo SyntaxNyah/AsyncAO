@@ -253,7 +253,7 @@ func updateModalRects(w, h int32) (panel, notes, getBtn, laterBtn sdl.Rect) {
 	ph := min(max(h-2*updateModalMargin, updateModalH), updateModalMaxH)
 	panel = sdl.Rect{X: (w - pw) / 2, Y: (h - ph) / 2, W: pw, H: ph}
 	inner := panel.W - 2*updateModalInset
-	notes = sdl.Rect{X: panel.X + updateModalInset, Y: panel.Y + updateNotesTop, W: inner - scrollBarW - scrollBarGap,
+	notes = sdl.Rect{X: panel.X + updateModalInset, Y: panel.Y + updateNotesTop, W: inner - ScrollBarW - scrollBarGap,
 		H: panel.H - updateNotesTop - updateButtonsH}
 	btnY := panel.Y + panel.H - updateModalInset - btnH
 	getBtn = sdl.Rect{X: panel.X + updateModalInset, Y: btnY, W: 220, H: btnH}
@@ -262,7 +262,7 @@ func updateModalRects(w, h int32) (panel, notes, getBtn, laterBtn sdl.Rect) {
 }
 
 // handleUpdateInput consumes the modal's clicks before the screens see them.
-// The modal hit-tests with raw pointIn because updateModalFence makes hovering() false everywhere, itself included.
+// The modal hit-tests with raw PointIn because updateModalFence makes Hovering() false everywhere, itself included.
 func (a *App) handleUpdateInput(w, h int32) {
 	if a.updateRel == nil {
 		return
@@ -272,9 +272,9 @@ func (a *App) handleUpdateInput(w, h int32) {
 		return
 	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
-	// Consume the wheel so the list behind the scrim doesn't also scroll; WheelIn is hovering()-based and fenced.
+	// Consume the wheel so the list behind the scrim doesn't also scroll; WheelIn is Hovering()-based and fenced.
 	if c.Wheel() != 0 && c.MouseIn(notes) {
-		a.updateScroll -= c.Wheel() * scrollStepPx
+		a.updateScroll -= c.Wheel() * ScrollStepPx
 		if a.updateScroll < 0 {
 			a.updateScroll = 0
 		}
@@ -335,7 +335,7 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 	// The release notes are the changelog's markdown: headings bold, bullets with a hanging indent, bold runs inline.
 	blocks := a.updateNotesBlocks()
 	contentH := c.MarkdownHeight(blocks, notes.W)
-	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: scrollBarW, H: notes.H}
+	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: ScrollBarW, H: notes.H}
 	a.updateScroll = c.VScrollbar("updatenotesbar", track, a.updateScroll, contentH, notes.H)
 	c.DrawMarkdown(blocks, notes, a.updateScroll)
 
@@ -376,7 +376,7 @@ func (a *App) updateNotesBlocks() []MarkdownBlock {
 	return blocks
 }
 
-// drawUpdateButton paints one modal button; raw pointIn because hovering() is false under the modal fence.
+// drawUpdateButton paints one modal button; raw PointIn because Hovering() is false under the modal fence.
 func (a *App) drawUpdateButton(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := ColPanelHi

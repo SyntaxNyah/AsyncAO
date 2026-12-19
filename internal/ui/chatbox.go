@@ -162,11 +162,11 @@ func (a *App) themedChatboxGeometry(sc *scene.Scene, s chatboxSpec, themeSkin *r
 	// several themes' message rects overhang their chatbox.
 	g.msg.H = g.box.Y + g.box.H - g.msg.Y
 	// The canvas scale folds into the font as into the rects (one themeScalingFactor in AO2).
-	g.nameFont, g.nameEmoji = a.themedChatFace(elemShowname, DefaultScalePct, s.lay, sc.ShownameText)
-	g.nameBold = a.elemBold(elemShowname)
+	g.nameFont, g.nameEmoji = a.themedChatFace(ElemShowname, DefaultScalePct, s.lay, sc.ShownameText)
+	g.nameBold = a.elemBold(ElemShowname)
 	g.align = renderAlign(a.themeShownameAlign)
 	if g.pct == 0 {
-		g.pct = a.themedChatPct(elemMessage, a.chatPct, s.lay)
+		g.pct = a.themedChatPct(ElemMessage, a.chatPct, s.lay)
 	}
 	if charSkin {
 		g.skin = nil
@@ -211,9 +211,9 @@ func (a *App) overlayChatboxGeometry(p *pane, sc *scene.Scene, s chatboxSpec, th
 	// The name row is the strip above the message, inset alike above and below.
 	g.name = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatOverlayNameY, W: wrapW, H: chatBoxTopStrip - 2*chatOverlayNameY}
 	g.msg = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatBoxTopStrip, W: wrapW, H: box.H - chatBoxTopStrip}
-	g.nameFont = a.elemFontFor(elemShowname, DefaultScalePct, sc.ShownameText)
-	g.nameEmoji = a.elemEmoji(elemShowname, DefaultScalePct)
-	g.nameBold = a.d.Prefs.Load().BoldNamesOn() || a.elemBold(elemShowname)
+	g.nameFont = a.elemFontFor(ElemShowname, DefaultScalePct, sc.ShownameText)
+	g.nameEmoji = a.elemEmoji(ElemShowname, DefaultScalePct)
+	g.nameBold = a.d.Prefs.Load().BoldNamesOn() || a.elemBold(ElemShowname)
 	return g
 }
 
@@ -248,7 +248,7 @@ func (a *App) ensureShowname(st *render.Viewport, primary, emoji *ttf.Font, text
 		st.SetShowname(key, nil)
 		return
 	}
-	st.SetShowname(key, a.ctx.labelRaster(primary, emoji, text, col, bold))
+	st.SetShowname(key, a.ctx.LabelRaster(primary, emoji, text, col, bold))
 }
 
 // noteChatDiag records the chatbox geometry for Debug → Session.

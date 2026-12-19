@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
@@ -67,14 +68,14 @@ func TestLogPrefixWidthUsesBoldWeightForNamedOOCRow(t *testing.T) {
 	nameEndRunes := len([]rune(speaker))
 
 	got := a.logPrefixWidth(logSelOOC, 0, line, font, runes, nameEndRunes)
-	wantBold, ok := c.fontTextWidth(font, speaker, true) // the width drawLogLineNamed's bold raster occupies
+	wantBold, ok := c.FontTextWidth(font, speaker, true) // the width drawLogLineNamed's bold raster occupies
 	if !ok {
 		t.Fatal("could not measure the bold speaker width")
 	}
 	if got != wantBold {
 		t.Errorf("logPrefixWidth(off=len(speaker)) = %d, want the BOLD width %d", got, wantBold)
 	}
-	if plain, _ := c.fontTextWidth(font, speaker, false); got == plain {
+	if plain, _ := c.FontTextWidth(font, speaker, false); got == plain {
 		t.Errorf("logPrefixWidth returned the PLAIN width (%d) for a row whose speaker draws BOLD — "+
 			"this is the exact bug: plain undershoots the true glyph width, so a click has to travel "+
 			"past the drawn text into empty space before hitTestRune concludes the row is fully covered", plain)
@@ -102,11 +103,11 @@ func TestLogPrefixWidthCoversTheRowsTrueDrawnWidthAtFullSelection(t *testing.T) 
 
 	// The row's TRUE drawn width: the bold speaker plus the plain remainder — the
 	// exact two segments drawLogLineNamed draws it in.
-	boldW, ok := c.fontTextWidth(font, speaker, true)
+	boldW, ok := c.FontTextWidth(font, speaker, true)
 	if !ok {
 		t.Fatal("could not measure the bold speaker width")
 	}
-	restW, ok := c.fontTextWidth(font, line[len(speaker):], false)
+	restW, ok := c.FontTextWidth(font, line[len(speaker):], false)
 	if !ok {
 		t.Fatal("could not measure the plain remainder width")
 	}
@@ -136,16 +137,16 @@ func TestLogPointAtDoesNotReportFullSelectionBeforeTheRowsTrueRightEdge(t *testi
 	font := a.logRowFont(logSelOOC, line)
 	runes := []rune(line)
 
-	boldW, ok := c.fontTextWidth(font, speaker, true)
+	boldW, ok := c.FontTextWidth(font, speaker, true)
 	if !ok {
 		t.Fatal("could not measure the bold speaker width")
 	}
-	restW, ok := c.fontTextWidth(font, line[len(speaker):], false)
+	restW, ok := c.FontTextWidth(font, line[len(speaker):], false)
 	if !ok {
 		t.Fatal("could not measure the plain remainder width")
 	}
 	trueRight := boldW + restW
-	plainRight, _ := c.fontTextWidth(font, line, false)
+	plainRight, _ := c.FontTextWidth(font, line, false)
 
 	// Fixture sanity: there must be room strictly between the two measurements,
 	// or bold isn't actually wider here and this test can't distinguish the
@@ -199,7 +200,7 @@ func TestLogPrefixWidthUsesBoldWeightForNamedICRow(t *testing.T) {
 	nameEndRunes := len([]rune(speaker))
 
 	got := a.logPrefixWidth(logSelIC, 0, rows[0].text, font, runes, nameEndRunes)
-	want, ok := c.fontTextWidth(font, speaker, true)
+	want, ok := c.FontTextWidth(font, speaker, true)
 	if !ok {
 		t.Fatal("could not measure the bold speaker width")
 	}
@@ -213,7 +214,7 @@ func TestLogPrefixWidthUsesBoldWeightForNamedICRow(t *testing.T) {
 // User report: dragging a selection over a wrapped continuation row highlighted
 // "see fit." but Ctrl+C copied "u see fi" — same length, shifted ~2 characters
 // left. Root cause: logPrefixWidth measured a row's selection width by calling
-// fontTextWidth, which runs SizeUTF8 on the LOGICAL font directly. The row
+// FontTextWidth, which runs SizeUTF8 on the LOGICAL font directly. The row
 // is actually DRAWN on deviceTextFont(font) (textTextureBold), then folded back
 // to logical with uiLogicalFromDevice (cachedText.logicalW(), the same call
 // blitLabel paints from). Those are two independently-hinted FreeType
@@ -226,7 +227,7 @@ func TestLogPrefixWidthUsesBoldWeightForNamedICRow(t *testing.T) {
 //
 // The fix routes logPrefixWidth through DrawnTextWidth — the SAME two steps
 // (device-face SizeUTF8, uiLogicalFromDevice fold) the draw performs — instead of
-// fontTextWidth's logical-only SizeUTF8. At textDevPct==100 the two are
+// FontTextWidth's logical-only SizeUTF8. At textDevPct==100 the two are
 // provably identical (deviceTextFont(font)==font, uiLogicalFromDevice is the
 // identity), which is why every existing test above this comment — none of which
 // sets a fractional UI scale — is untouched evidence that the fix changes
@@ -245,7 +246,7 @@ const motdSelectionFixtureLine = "You may present your evidence to the court whe
 
 // drawnPrefixWidth is the row's TRUE on-screen width for its first n runes,
 // read off the PRODUCTION draw function itself (textTextureBold — the exact
-// call LabelClippedFont/labelEmoji make) rather than any reimplementation
+// call LabelClippedFont/LabelEmoji make) rather than any reimplementation
 // of the width math: cachedText.logicalW() is precisely the quantity blitLabel
 // blits (ui.go:2911-2928's own doc comment).
 func drawnPrefixWidth(t *testing.T, c *Ctx, font *ttf.Font, runes []rune, n int) int32 {
@@ -266,7 +267,7 @@ func drawnPrefixWidth(t *testing.T, c *Ctx, font *ttf.Font, runes []rune, n int)
 // the production draw as ground truth.
 //
 // Deleting the fix (routing logPrefixWidth's width lookups back through
-// fontTextWidth instead of DrawnTextWidth) reproduces the drift this
+// FontTextWidth instead of DrawnTextWidth) reproduces the drift this
 // asserts against — confirmed by running this test against the unfixed tree
 // before adding the fix (see the implementer's report).
 func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScale(t *testing.T) {
@@ -283,7 +284,7 @@ func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScale(t *testing.T) {
 	// live run against the unfixed code measured 2px of drift here too).
 	const shortOff = 8
 	if got, want := a.logPrefixWidth(logSelOOC, 0, motdSelectionFixtureLine, font, runes, shortOff),
-		drawnPrefixWidth(t, c, font, runes, shortOff); abs32(got-want) > 1 {
+		drawnPrefixWidth(t, c, font, runes, shortOff); value.Abs(got-want) > 1 {
 		t.Errorf("logPrefixWidth(off=%d) = %d, want the drawn width %d (±1px)", shortOff, got, want)
 	}
 
@@ -291,7 +292,7 @@ func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScale(t *testing.T) {
 	// character — the assertion that fails on the unfixed code.
 	longOff := len(runes) - 4
 	got, want := a.logPrefixWidth(logSelOOC, 0, motdSelectionFixtureLine, font, runes, longOff), drawnPrefixWidth(t, c, font, runes, longOff)
-	if abs32(got-want) > 1 {
+	if value.Abs(got-want) > 1 {
 		t.Errorf("logPrefixWidth(off=%d) = %d, want the drawn width %d (±1px) at %d%% UI scale — "+
 			"the selection measurement has drifted from the actual glyph raster (the MOTD-selection offset)",
 			longOff, got, want, fractionalScalePct)
@@ -321,7 +322,7 @@ func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScaleIC(t *testing.T) {
 
 	longOff := len(runes) - 4
 	got, want := a.logPrefixWidth(logSelIC, 0, rows[0].text, font, runes, longOff), drawnPrefixWidth(t, c, font, runes, longOff)
-	if abs32(got-want) > 1 {
+	if value.Abs(got-want) > 1 {
 		t.Errorf("IC logPrefixWidth(off=%d) = %d, want the drawn width %d (±1px) at %d%% UI scale",
 			longOff, got, want, fractionalScalePct)
 	}

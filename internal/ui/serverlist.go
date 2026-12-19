@@ -171,7 +171,7 @@ func (a *App) layOutServers(w int32, isNarrow bool) {
 	list := &a.lobby
 	prefs := a.d.Prefs.Load()
 	key := serverListKey{
-		prefs: prefs, count: len(a.servers), order: list.drag.moves, yearDay: a.now().YearDay(), w: w, face: a.ctx.chromeFace(),
+		prefs: prefs, count: len(a.servers), order: list.drag.moves, yearDay: a.now().YearDay(), w: w, face: a.ctx.ChromeFace(),
 		search: list.search, sel: list.sel, editURL: list.editURL, isOpen: list.isOpen, showOld: list.showOld,
 		isLoading: a.serverListIsLoading(), isFailed: a.serverListIsFailed(), isByAddress: list.isByAddress,
 		isListed: len(a.masterEntries) > 0, isNarrow: isNarrow, isDrag: list.drag.isOn,

@@ -188,9 +188,9 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 		t.Fatal("test setup: piece should be re-shown before the fenced case")
 	}
 	clickAt(c, rowX, rowY)
-	c.fencePointer() // what the courtroom pass did over the panel
+	c.BlockPointer() // what the courtroom pass did over the panel
 	a.drawToolboxPieces(w, h)
-	c.unfencePointer()
+	c.UnblockPointer()
 	if a.panelHidden(firstID) {
 		t.Fatalf("a fenced pass must NOT toggle %q (this is the bug the move fixed)", firstID)
 	}
@@ -198,8 +198,8 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 
 // TestToolboxPiecesPanelModalFenced pins the A1 Phase 1 edit-mode contract: while a
 // layout editor is armed its fence sets c.modalOn (classicEditFence/layoutEditFence),
-// and modalOn — unlike ptrFenced — is NOT cleared by the deferred unfencePointer, so
-// hovering() reads false and the pieces panel would draw CLICK-DEAD at the
+// and modalOn — unlike pointerBlocked — is NOT cleared by the deferred UnblockPointer, so
+// Hovering() reads false and the pieces panel would draw CLICK-DEAD at the
 // post-courtroom site. The post-court block in app.go therefore releases modalOn
 // around the toolbox draw while editing, then restores it. This test proves both
 // halves: modalOn blanks the checkbox, and clearing it (as app.go does) revives it.
@@ -227,7 +227,7 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	}
 
 	// Case 1 (the edit-mode fence): modalOn set (as the editor's fence leaves it) —
-	// the checkbox must NOT toggle, because hovering() is blanked. This is exactly
+	// the checkbox must NOT toggle, because Hovering() is blanked. This is exactly
 	// why a naive "just un-suppress the panel in edit" would ship a dead panel.
 	clickAt(c, rowX, rowY)
 	c.modalOn = true

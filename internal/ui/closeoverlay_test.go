@@ -110,7 +110,7 @@ func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 	if c.OpenDropdown() != "" {
 		t.Fatal("Esc must close the dropdown")
 	}
-	if !c.hovering(other) {
+	if !c.Hovering(other) {
 		t.Fatal("after Esc closed the dropdown, the pointer must reach other widgets again")
 	}
 }

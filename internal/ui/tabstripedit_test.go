@@ -614,7 +614,7 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 			// nowhere else, so a fresh cache that holds one is proof the courtroom pass
 			// painted the strip (underneath, per the two assertions above) rather than
 			// dropping it — the other way this gate could go wrong.
-			a.ctx.purgeTextCache()
+			a.ctx.PurgeTextCache()
 			_ = ren.SetDrawColor(0, 0, 0, 255)
 			_ = ren.Clear()
 			a.drawCourtroom(w, h)

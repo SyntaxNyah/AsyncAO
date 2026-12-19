@@ -1078,11 +1078,11 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 	icon := a.activeScreen().evidIconSize
 	rowH := icon + 8
 	contentH := int32(len(a.activeState().sess.Evidence)) * (rowH + 4)
-	a.activeScreen().evidScroll -= c.WheelIn(list) * scrollStepPx
-	track := sdl.Rect{X: list.X + list.W - scrollBarW, Y: list.Y, W: scrollBarW, H: list.H}
+	a.activeScreen().evidScroll -= c.WheelIn(list) * ScrollStepPx
+	track := sdl.Rect{X: list.X + list.W - ScrollBarW, Y: list.Y, W: ScrollBarW, H: list.H}
 	a.activeScreen().evidScroll = c.VScrollbar("evidlist", track, a.activeScreen().evidScroll, contentH, list.H)
 	listClipPrev := c.PushClip(list)
-	rowW := list.W - scrollBarW
+	rowW := list.W - ScrollBarW
 	for i := range a.activeState().sess.Evidence {
 		item := &a.activeState().sess.Evidence[i]
 		cy := list.Y + int32(i)*(rowH+4) - a.activeScreen().evidScroll
@@ -1107,7 +1107,7 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
 		}
-		if c.hovering(row) && c.RightClicked() {
+		if c.Hovering(row) && c.RightClicked() {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
@@ -1128,7 +1128,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	}
 	cell := a.activeScreen().evidIconSize + 32
 	const cellGap = int32(8)
-	cellW := grid.W - scrollBarW
+	cellW := grid.W - ScrollBarW
 	if cellW < cell {
 		cellW = cell // degenerate-width guard (very narrow panel)
 	}
@@ -1138,8 +1138,8 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	}
 	rows := (int32(len(a.activeState().sess.Evidence)) + cols - 1) / cols
 	contentH := rows*(cell+cellGap+evidNameBandH) - cellGap
-	a.activeScreen().evidScroll -= c.WheelIn(grid) * scrollStepPx
-	track := sdl.Rect{X: grid.X + grid.W - scrollBarW, Y: grid.Y, W: scrollBarW, H: grid.H}
+	a.activeScreen().evidScroll -= c.WheelIn(grid) * ScrollStepPx
+	track := sdl.Rect{X: grid.X + grid.W - ScrollBarW, Y: grid.Y, W: ScrollBarW, H: grid.H}
 	a.activeScreen().evidScroll = c.VScrollbar("evidgrid", track, a.activeScreen().evidScroll, contentH, grid.H)
 	clipPrev := c.PushClip(grid)
 	for i := range a.activeState().sess.Evidence {
@@ -1174,7 +1174,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
 		}
-		if c.hovering(rc) && c.RightClicked() {
+		if c.Hovering(rc) && c.RightClicked() {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu, a.activeScreen().evidCtxX, a.activeScreen().evidCtxY = true, mx, my
 		}
@@ -1216,7 +1216,7 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	iy += 22
 
 	// Description viewport: a fixed-height scrollable region, with URLs rendered as clickable links like the OOC log.
-	descTextW := iw - scrollBarW - scrollBarGap
+	descTextW := iw - ScrollBarW - scrollBarGap
 	if descTextW < 40 {
 		descTextW = 40 // degenerate-width guard (very narrow panel)
 	}
@@ -1224,8 +1224,8 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	lines := c.WrapText(sel.Description, descTextW, evidDescWrapMaxLines)
 	descContentH := int32(len(lines)) * evidDescLineH
 	viewport := sdl.Rect{X: ix, Y: iy, W: descTextW, H: viewH}
-	a.activeScreen().evidDescScroll -= c.WheelIn(viewport) * scrollStepPx
-	descTrack := sdl.Rect{X: ix + descTextW, Y: iy, W: scrollBarW, H: viewH}
+	a.activeScreen().evidDescScroll -= c.WheelIn(viewport) * ScrollStepPx
+	descTrack := sdl.Rect{X: ix + descTextW, Y: iy, W: ScrollBarW, H: viewH}
 	a.activeScreen().evidDescScroll = c.VScrollbar("eviddescscroll", descTrack, a.activeScreen().evidDescScroll, descContentH, viewH)
 	clipPrev := c.PushClip(viewport)
 	dy := iy - a.activeScreen().evidDescScroll
@@ -1515,7 +1515,7 @@ func (a *App) drawEvidenceContextMenu() {
 	mw := int32(140)
 	mh := int32(len(items))*btnH + 12
 	menu := sdl.Rect{X: a.activeScreen().evidCtxX, Y: a.activeScreen().evidCtxY, W: mw, H: mh}
-	if c.Clicked() && !c.hovering(menu) {
+	if c.Clicked() && !c.Hovering(menu) {
 		a.activeScreen().evidCtxMenu = false // left-click anywhere outside dismisses
 		return
 	}

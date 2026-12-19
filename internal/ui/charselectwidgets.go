@@ -22,8 +22,8 @@ import (
 const (
 	// charListRowPadPx is the leading added to the font's line height to get one name row.
 	charListRowPadPx int32 = 4
-	// charListRowMinH is the row height when there is no font to measure; checkboxBoxPx is the floor.
-	charListRowMinH = checkboxBoxPx
+	// charListRowMinH is the row height when there is no font to measure; CheckboxBoxPx is the floor.
+	charListRowMinH = CheckboxBoxPx
 	// charListTextInsetPx is the left margin inside a name row.
 	charListTextInsetPx int32 = 4
 )
@@ -142,7 +142,7 @@ func (a *App) charSelectNameListRect(lay *charSelectLayoutCache) (sdl.Rect, bool
 	r = intersectRect(r, lay.clip)
 	rowH := charListRowH(a.fontLineH())
 	// One name, and one line height of text beside the scrollbar.
-	if r.H < rowH || r.W-scrollBarW-scrollBarGap-charListTextInsetPx < rowH {
+	if r.H < rowH || r.W-ScrollBarW-scrollBarGap-charListTextInsetPx < rowH {
 		return sdl.Rect{}, false
 	}
 	if buttons, ok := lay.rect(charSelectButtonsKey); ok {
@@ -178,7 +178,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	if r, ok := lay.rect(charSelectTakenKey); ok {
 		// Centred in the slot but never above it: a slot shorter than the 16 px tick box would push it out of its rect.
 		y := r.Y
-		if gap := (r.H - checkboxBoxPx) / 2; gap > 0 {
+		if gap := (r.H - CheckboxBoxPx) / 2; gap > 0 {
 			y += gap
 		}
 		was := scr.charShowTaken
@@ -187,7 +187,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 			// The filter changed under both views; a stale scroll offset could park either past its end.
 			scr.charScroll, scr.charListScroll = 0, 0
 		}
-		c.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: checkboxBoxPx},
+		c.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: CheckboxBoxPx},
 			"Show characters other players are already using")
 	}
 	// Spectate needs a session; this row draws before the handshake completes, so the button is absent until then.
@@ -278,11 +278,11 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 	matches := rows.matches(query, showTaken)
 	contentH := matches * rowH
 	scroll := scr.charListScroll
-	scroll -= c.WheelIn(body) * scrollStepPx
-	track := sdl.Rect{X: body.X + body.W - scrollBarW, Y: body.Y, W: scrollBarW, H: body.H}
+	scroll -= c.WheelIn(body) * ScrollStepPx
+	track := sdl.Rect{X: body.X + body.W - ScrollBarW, Y: body.Y, W: ScrollBarW, H: body.H}
 	scroll = c.VScrollbar("charlist", track, scroll, contentH, body.H)
 	scr.charListScroll = scroll
-	textW := body.W - scrollBarW - scrollBarGap - charListTextInsetPx
+	textW := body.W - ScrollBarW - scrollBarGap - charListTextInsetPx
 	if textW < 1 {
 		return
 	}
@@ -299,11 +299,11 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 		if y+rowH <= body.Y || y >= body.Y+body.H {
 			continue // culled: a 4000-name column draws one screenful, not 4000 rows
 		}
-		row := sdl.Rect{X: body.X, Y: y, W: body.W - scrollBarW, H: rowH}
+		row := sdl.Rect{X: body.X, Y: y, W: body.W - ScrollBarW, H: rowH}
 		switch {
 		case i == scr.charListSel:
 			c.Fill(row, ColAccent) // the same character the grid outlines
-		case c.hovering(row):
+		case c.Hovering(row):
 			c.Fill(row, ColPanelHi)
 		}
 		// AO2 disables a taken row rather than hiding it while the taken filter is on (charselect.cpp:381-384).
@@ -312,7 +312,7 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 			ink = ColTextDim
 		}
 		c.LabelClipped(row.X+charListTextInsetPx, y+(rowH-a.fontLineH())/2, textW, rows.name(i), ink)
-		if !c.hovering(row) {
+		if !c.Hovering(row) {
 			continue
 		}
 		if c.DoubleClicked() && !rows.taken(i) {

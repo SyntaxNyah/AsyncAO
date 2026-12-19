@@ -227,7 +227,7 @@ func (a *App) drawDMView(rx, top, rw, bottom int32) {
 	hy := top
 	partnerChar := a.rosterCharByName(a.activeScreen().msgSel)
 	a.drawMsgCharIcon(partnerChar, a.activeScreen().msgSel, sdl.Rect{X: rx, Y: hy - 2, W: 22, H: 22})
-	a.ctx.labelName(rx+28, hy, rw-28, a.activeScreen().msgSel, nameColor(a.activeScreen().msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
+	a.ctx.LabelName(rx+28, hy, rw-28, a.activeScreen().msgSel, nameColor(a.activeScreen().msgSel, msgNameSat, msgNameVal)) // CJK-safe DM peer
 	hy += 22
 	composeY := bottom - fieldH
 	sendW := c.TextWidth("Send") + 16
@@ -302,7 +302,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 		if m.uid == a.myUID() {
 			label += "  (you)"
 		}
-		a.ctx.labelName(box.X+8+rowH, y+2, box.W-98-rowH, label, nameColor(m.name, msgNameSat, msgNameVal)) // CJK-safe member
+		a.ctx.LabelName(box.X+8+rowH, y+2, box.W-98-rowH, label, nameColor(m.name, msgNameSat, msgNameVal)) // CJK-safe member
 		if owner && m.uid != a.myUID() {
 			if c.Button(sdl.Rect{X: box.X + box.W - 68, Y: y, W: 62, H: rowH - 2}, "Kick") {
 				a.kickMember(g, m.uid)
@@ -340,7 +340,7 @@ func (a *App) drawGroupManage(g *msgGroup, box sdl.Rect) {
 		if oc := strings.TrimSpace(p.ooc); oc != "" && !strings.EqualFold(oc, disp) {
 			disp += "   ·   OOC: " + oc
 		}
-		a.ctx.labelName(tx, y+2, box.X+box.W-80-tx, disp, ColText) // CJK-safe invite name
+		a.ctx.LabelName(tx, y+2, box.X+box.W-80-tx, disp, ColText) // CJK-safe invite name
 		if c.Button(sdl.Rect{X: box.X + box.W - 80, Y: y, W: 74, H: rowH - 2}, "Invite") {
 			a.inviteToGroup(g, uid, name)
 		}

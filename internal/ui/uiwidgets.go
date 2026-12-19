@@ -6,7 +6,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	hvalue "github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -45,11 +44,11 @@ func (c *Ctx) TextWidth(text string) int32 {
 	if c.panelFont != nil {
 		return c.panelTextWidth(text)
 	}
-	// Non-Latin measures on the face it will draw with (chromeFaceFor); the font-keyed memo carries the face pointer,
+	// Non-Latin measures on the face it will draw with (ChromeFaceFor); the font-keyed memo carries the face pointer,
 	// so a rebuilt chain never leaves a stale width.
 	if hasNonASCII(text) {
-		if f := c.chromeFaceFor(text); f != c.font {
-			w, _ := c.fontTextWidth(f, text, false)
+		if f := c.ChromeFaceFor(text); f != c.font {
+			w, _ := c.FontTextWidth(f, text, false)
 			return w
 		}
 	}
@@ -69,14 +68,14 @@ func (c *Ctx) TextWidth(text string) int32 {
 
 // panelTextWidth is TextWidth on the armed panel face, with the same cap and wholesale reset as widthCache.
 func (c *Ctx) panelTextWidth(text string) int32 {
-	w, _ := c.fontTextWidth(c.panelFont, text, false)
+	w, _ := c.FontTextWidth(c.panelFont, text, false)
 	return w
 }
 
-// fontTextWidth measures text on an explicit face at a weight, memoized by font, text and weight. ok is false when the
+// FontTextWidth measures text on an explicit face at a weight, memoized by font, text and weight. ok is false when the
 // face is nil or SDL_ttf refused. Each SizeUTF8 is a cgo call that shapes the whole string, so per-frame measures must
 // come through here.
-func (c *Ctx) fontTextWidth(f *ttf.Font, text string, bold bool) (int32, bool) {
+func (c *Ctx) FontTextWidth(f *ttf.Font, text string, bold bool) (int32, bool) {
 	if f == nil {
 		return 0, false
 	}
@@ -134,8 +133,8 @@ func (c *Ctx) DrawnTextWidth(f *ttf.Font, text string, bold bool) int32 {
 	return uiLogicalFromDevice(w, c.textDevPct)
 }
 
-// devTextWidthWeight is fontTextWidth on the device face, in device px. Memoized in logDevWidth; it shares
-// panelWidth's purge site (purgeTextCache).
+// devTextWidthWeight is FontTextWidth on the device face, in device px. Memoized in logDevWidth; it shares
+// panelWidth's purge site (PurgeTextCache).
 func (c *Ctx) devTextWidthWeight(f *ttf.Font, text string, bold bool) (int32, bool) {
 	if f == nil {
 		return 0, false
@@ -167,16 +166,16 @@ const pressedShadePct = 75
 
 // pressedIn reports whether the held mouse button went down inside r.
 func (c *Ctx) pressedIn(r sdl.Rect) bool {
-	return c.mouseDown && pointIn(c.downX, c.downY, r)
+	return c.mouseDown && PointIn(c.downX, c.downY, r)
 }
 
 // faceColor is a clickable control's fill: idle, hovered, or held down.
 func (c *Ctx) faceColor(r sdl.Rect, idle, hover sdl.Color) sdl.Color {
 	switch {
-	case !c.hovering(r):
+	case !c.Hovering(r):
 		return idle
 	case c.pressedIn(r):
-		return scaleColor(hover, pressedShadePct)
+		return ScaleColor(hover, pressedShadePct)
 	}
 	return hover
 }
@@ -196,12 +195,12 @@ func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.
 	shaped := c.shaped()
 	if shaped {
 		c.FillShaped(r, col)
-		c.borderShaped(r, border)
+		c.BorderShaped(r, border)
 	} else {
 		c.Fill(r, col)
 		c.Border(r, border)
 	}
-	if t, ok := c.textTexture(label, text, c.chromeFace()); ok {
+	if t, ok := c.textTexture(label, text, c.ChromeFace()); ok {
 		// Clip to the button so tiny themed rects cannot leak the label over neighbours.
 		lw, lh := t.logicalW(), uiLogicalFromDevice(t.h, t.devPct)
 		w, x := lw, r.X+(r.W-lw)/2
@@ -220,12 +219,12 @@ func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.
 	return c.ClickedIn(r)
 }
 
-// Checkbox draws a toggle; returns the (possibly flipped) value. checkboxBoxPx is the tick box side, checkboxLabelGapPx
+// Checkbox draws a toggle; returns the (possibly flipped) value. CheckboxBoxPx is the tick box side, CheckboxLabelGapPx
 // the gap to the label, checkboxTickInsetPx the tick inset. They are named so CheckboxWidth can measure without
 // drawing.
 const (
-	checkboxBoxPx       = int32(16)
-	checkboxLabelGapPx  = int32(6)
+	CheckboxBoxPx       = int32(16)
+	CheckboxLabelGapPx  = int32(6)
 	checkboxTickInsetPx = int32(4)
 )
 
@@ -237,7 +236,7 @@ func (c *Ctx) CheckboxWidth(label string) int32 {
 
 // checkboxWidthFor is CheckboxWidth with the measurement injected, for layout passes without a renderer.
 func checkboxWidthFor(label string, measure func(string) int32) int32 {
-	return checkboxBoxPx + checkboxLabelGapPx + measure(label)
+	return CheckboxBoxPx + CheckboxLabelGapPx + measure(label)
 }
 
 // rowLabelKey keys the truncated-label memo: shortening is a per-rune chop-and-measure loop that allocates, and
@@ -247,17 +246,17 @@ type rowLabelKey struct {
 	avail int32
 }
 
-// pushRowLabelLimit arms a right edge (logical window px) past which a chrome row label must not draw, and returns the
-// previous limit for popRowLabelLimit. 0 disarms. It is a bracket rather than a parameter because the limit belongs to
-// the container (the settings card) and Checkbox has hundreds of call sites. Restore it with defer, as pushPanelFont
+// PushRowLabelLimit arms a right edge (logical window px) past which a chrome row label must not draw, and returns the
+// previous limit for PopRowLabelLimit. 0 disarms. It is a bracket rather than a parameter because the limit belongs to
+// the container (the settings card) and Checkbox has hundreds of call sites. Restore it with defer, as PushPanelFont
 // does.
-func (c *Ctx) pushRowLabelLimit(rightX int32) int32 {
+func (c *Ctx) PushRowLabelLimit(rightX int32) int32 {
 	prev := c.rowLabelRight
 	c.rowLabelRight = rightX
 	return prev
 }
 
-func (c *Ctx) popRowLabelLimit(prev int32) { c.rowLabelRight = prev }
+func (c *Ctx) PopRowLabelLimit(prev int32) { c.rowLabelRight = prev }
 
 // fitRowLabel is the label a row should draw at label-origin x under the armed limit: the label itself when it fits,
 // otherwise AO2's chop-two-append-ellipsis truncation. fit is false when it had to shorten. The ellipsis shows the
@@ -277,7 +276,7 @@ func (c *Ctx) fitRowLabel(x int32, label string) (string, bool) {
 	if s, ok := c.rowLabelMemo[key]; ok {
 		return s, false
 	}
-	s := truncateLabelTo(label, avail, c.TextWidth)
+	s := TruncateLabelTo(label, avail, c.TextWidth)
 	if c.rowLabelMemo == nil {
 		c.rowLabelMemo = make(map[rowLabelKey]string, rowLabelMemoInit)
 	} else if len(c.rowLabelMemo) >= textCacheMax {
@@ -291,17 +290,17 @@ func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
 	if c.onRow != nil {
 		c.onRow(label, y) // settings-search collect pass (#26 gather): record and draw as normal — the FULL label, so search still matches text the row had to shorten
 	}
-	const box = checkboxBoxPx
+	const box = CheckboxBoxPx
 	// A muted row is overruled by a master toggle upstream: draw it dim and return the value untouched.
 	frame, tick, text := ColAccent, ColAccent, ColText
 	if c.muted {
 		frame, tick, text = ColPanelHi, ColPanelHi, ColTextDim
 	}
-	labelX := x + box + checkboxLabelGapPx
+	labelX := x + box + CheckboxLabelGapPx
 	// Honour the container's right edge; unbracketed callers get the label back verbatim.
 	shown, fit := c.fitRowLabel(labelX, label)
 	w := c.Label(labelX, y, shown, text)
-	hit := sdl.Rect{X: x, Y: y, W: box + checkboxLabelGapPx + w, H: box}
+	hit := sdl.Rect{X: x, Y: y, W: box + CheckboxLabelGapPx + w, H: box}
 	r := sdl.Rect{X: x, Y: y, W: box, H: box}
 	face := ColPanel
 	if !c.muted {
@@ -325,25 +324,25 @@ func (c *Ctx) Checkbox(x, y int32, label string, value bool) bool {
 	return value
 }
 
-// truncateChopRunes and truncateEllipsis mirror AO2's truncation: chop two characters, append one ellipsis, netting one
+// truncateChopRunes and TruncateEllipsis mirror AO2's truncation: chop two characters, append one ellipsis, netting one
 // character per pass (courtroom.cpp:6750-6754).
 const (
 	truncateChopRunes = 2
-	truncateEllipsis  = "…"
+	TruncateEllipsis  = "…"
 )
 
-// truncateLabelTo shortens label until it fits avail by chopping two runes and appending "…" (courtroom.cpp:6749-6774
+// TruncateLabelTo shortens label until it fits avail by chopping two runes and appending "…" (courtroom.cpp:6749-6774
 // truncate_label_text). A label that measures exactly avail is left alone, matching AO2's `>` loop condition. If
 // chopping would leave only the ellipsis, the original text is kept; this also ends the loop when the ellipsis is wider
 // than the rect. Pure, with measure injected.
-func truncateLabelTo(label string, avail int32, measure func(string) int32) string {
-	return truncateLabelToMarker(label, avail, truncateEllipsis, measure)
+func TruncateLabelTo(label string, avail int32, measure func(string) int32) string {
+	return TruncateLabelToMarker(label, avail, TruncateEllipsis, measure)
 }
 
-// truncateLabelToMarker is truncateLabelTo with a caller-chosen marker, for themed faces where U+2026 may have no
+// TruncateLabelToMarker is TruncateLabelTo with a caller-chosen marker, for themed faces where U+2026 may have no
 // glyph. Each pass chops truncateChopFor runes, so it nets one original character narrower; with AO2's marker that is
-// two. Exact-fit and lone-marker behave as in truncateLabelTo.
-func truncateLabelToMarker(label string, avail int32, marker string, measure func(string) int32) string {
+// two. Exact-fit and lone-marker behave as in TruncateLabelTo.
+func TruncateLabelToMarker(label string, avail int32, marker string, measure func(string) int32) string {
 	if avail <= 0 || measure(label) <= avail {
 		return label
 	}
@@ -370,13 +369,13 @@ func truncateChopFor(marker string) int {
 	return len([]rune(marker)) + 1
 }
 
-// fitLabelToFont is truncateLabelTo measured in a specific face, for themed surfaces drawn in a theme font. On
-// per-frame paths test the fits case with fontTextWidth first; only an overlong label needs the measure closure. The
-// marker is chosen against the same face (ellipsisFor), so a font without U+2026 gets "..." instead of a missing glyph
+// FitLabelToFont is TruncateLabelTo measured in a specific face, for themed surfaces drawn in a theme font. On
+// per-frame paths test the fits case with FontTextWidth first; only an overlong label needs the measure closure. The
+// marker is chosen against the same face (EllipsisFor), so a font without U+2026 gets "..." instead of a missing glyph
 // box. Bold glyphs are wider, so a bold label is fitted bold.
-func (c *Ctx) fitLabelToFont(f *ttf.Font, label string, avail int32, bold bool) string {
-	return truncateLabelToMarker(label, avail, c.ellipsisFor(f), func(s string) int32 {
-		w, ok := c.fontTextWidth(f, s, bold)
+func (c *Ctx) FitLabelToFont(f *ttf.Font, label string, avail int32, bold bool) string {
+	return TruncateLabelToMarker(label, avail, c.EllipsisFor(f), func(s string) int32 {
+		w, ok := c.FontTextWidth(f, s, bold)
 		if !ok {
 			return 0
 		}
@@ -386,13 +385,13 @@ func (c *Ctx) fitLabelToFont(f *ttf.Font, label string, avail int32, bold bool) 
 
 // CheckboxLabelAvail is the label width inside an AO2 design rect after the tick box and gap.
 func (c *Ctx) CheckboxLabelAvail(r sdl.Rect) int32 {
-	return r.W - checkboxBoxPx - checkboxLabelGapPx
+	return r.W - CheckboxBoxPx - CheckboxLabelGapPx
 }
 
 // checkboxBoxY vertically centres the tick box in a design rect, floored at the rect's top: ThemeFitNative can shrink
 // the rect below the 16 px box.
 func checkboxBoxY(r sdl.Rect) int32 {
-	if off := (r.H - checkboxBoxPx) / 2; off > 0 {
+	if off := (r.H - CheckboxBoxPx) / 2; off > 0 {
 		return r.Y + off
 	}
 	return r.Y
@@ -405,7 +404,7 @@ func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
 	if c.onRow != nil {
 		c.onRow(label, r.Y) // settings-search collect pass, as Checkbox does
 	}
-	box := checkboxBoxPx
+	box := CheckboxBoxPx
 	b := sdl.Rect{X: r.X, Y: checkboxBoxY(r), W: box, H: box}
 	c.Fill(b, c.faceColor(r, ColPanel, ColPanelHi))
 	c.Border(b, ColAccent)
@@ -417,7 +416,7 @@ func (c *Ctx) CheckboxIn(r sdl.Rect, label string, value bool) bool {
 		c.Fill(inner, ColAccent)
 	}
 	if avail := c.CheckboxLabelAvail(r); avail > 0 {
-		c.LabelClipped(r.X+box+checkboxLabelGapPx, b.Y, avail, label, ColText)
+		c.LabelClipped(r.X+box+CheckboxLabelGapPx, b.Y, avail, label, ColText)
 	}
 	// The hit area is the theme's rect, not the ink, so a truncated label does not shrink the click target. The click
 	// is consumed because AO2 design rects can overlap (aceattorney2x guard and additive overlap by 58 px) and
@@ -472,14 +471,14 @@ func (c *Ctx) OpenDropdown() string { return c.ddOpen }
 
 // OverOpenDropdown reports the pointer over the open dropdown's list.
 func (c *Ctx) OverOpenDropdown() bool {
-	return c.ddOpen != "" && pointIn(c.mouseX, c.mouseY, c.ddOpenList)
+	return c.ddOpen != "" && PointIn(c.mouseX, c.mouseY, c.ddOpenList)
 }
 
 // SetCursor asks for the pointer shape this frame.
 func (c *Ctx) SetCursor(shape sdl.SystemCursor) { c.cursor = shape }
 
-// PointerFenced reports the pointer hidden from everything for a dialog that outlasts one draw.
-func (c *Ctx) PointerFenced() bool { return c.ptrFenced }
+// PointerBlocked reports the pointer hidden from everything for a dialog that outlasts one draw.
+func (c *Ctx) PointerBlocked() bool { return c.pointerBlocked }
 
 // HoverPreviewTrigger is the rect of the widget whose hover preview is armed; false when none is.
 func (c *Ctx) HoverPreviewTrigger() (sdl.Rect, bool) { return c.hoverRect, c.hoverID != "" }
@@ -520,19 +519,19 @@ func (c *Ctx) takeFieldTail(id string) int32 {
 // WheelIn returns this frame's wheel ticks when the cursor is inside r and no earlier widget consumed them, else 0. A
 // hit marks the wheel taken, which also blocks every later WheelIn, so stacked surfaces never both scroll. Pre-screen
 // overlay handlers run first and win; later draws that should win blind the passes beneath via the pointer block
-// (fencePointer / boxFencesPointer / modalOn).
+// (BlockPointer / boxFencesPointer / modalOn).
 func (c *Ctx) WheelIn(r sdl.Rect) int32 {
-	if c.wheelTaken || c.wheelY == 0 || !c.hovering(r) {
+	if c.wheelTaken || c.wheelY == 0 || !c.Hovering(r) {
 		return 0
 	}
 	c.wheelTaken = true
 	return c.wheelY
 }
 
-// fieldDrewLastFrame reports whether a TextField with this id was painted on the last frame that drew. It reads
+// FieldDrewLastFrame reports whether a TextField with this id was painted on the last frame that drew. It reads
 // drawnFieldSeq, not fieldSeq: fieldSeq is the list this pass is building and is already emptied by BeginDraw when
 // pre-screen callers run. drawnFieldSeq survives skipped frames, which the Tab cycle needs too.
-func (c *Ctx) fieldDrewLastFrame(id string) bool {
+func (c *Ctx) FieldDrewLastFrame(id string) bool {
 	for _, f := range c.drawnFieldSeq {
 		if f == id {
 			return true
@@ -583,6 +582,11 @@ func (c *Ctx) TextFieldEmoji(id string, r sdl.Rect, value, placeholder string, p
 // clears.
 func (c *Ctx) PasswordField(id string, r sdl.Rect, value string, placeholder string) (string, bool) {
 	return c.textField(id, r, value, placeholder, true, fieldOpts{})
+}
+
+// PasswordFieldBare is PasswordField without its own background and frame, for a field inside a box the caller draws.
+func (c *Ctx) PasswordFieldBare(id string, r sdl.Rect, value string, placeholder string) (string, bool) {
+	return c.textField(id, r, value, placeholder, true, fieldOpts{bare: true})
 }
 
 // editOp is a caret movement or forward-delete a text field applies this frame.
@@ -738,7 +742,7 @@ func editStep(value string, caret int, in editInput) (string, int) {
 
 func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string, mask bool, fb fieldOpts) (string, bool) {
 	c.fieldSeq = append(c.fieldSeq, id) // Tab-cycle order = draw order
-	hover := c.hovering(r)
+	hover := c.Hovering(r)
 	if hover {
 		c.cursor = sdl.CursorText
 	}
@@ -842,7 +846,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 			if mask {
 				c.selAnchor, c.caret = 0, rc
 			} else {
-				lo, hi := wordBoundsAt([]rune(value), c.caret)
+				lo, hi := WordBoundsAt([]rune(value), c.caret)
 				c.selAnchor, c.caret = lo, hi
 			}
 		}
@@ -968,7 +972,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 		show = placeholder
 		col = ColTextDim
 	}
-	textY := r.Y + (r.H-int32(c.chromeFace().Height()))/2
+	textY := r.Y + (r.H-int32(c.ChromeFace().Height()))/2
 	// Horizontal scroll keeps the caret visible once the text overflows; unfocused or fitting fields stay head-aligned.
 	fullW := c.fieldPrefixW(display, fbRaster, utf8.RuneCountInString(display))
 	scroll, caretX := int32(0), int32(0)
@@ -1064,7 +1068,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY int32, show string, col sdl.Color, selX0, selX1 int32, hasSel, caretOn bool) {
 	dev := c.textDevPct
 	// The device clip is the field interior in device px. Set the SDL clip directly, not PushClip: the mirror must keep
-	// reflecting the ambient logical clip for hovering(). The prior clip comes from the mirror.
+	// reflecting the ambient logical clip for Hovering(). The prior clip comes from the mirror.
 	prevClip, prevOn := c.clipRect, c.clipOn
 	clipX := uiDeviceFromLogical(r.X+padX, dev)
 	clipY := uiDeviceFromLogical(r.Y, dev)
@@ -1093,7 +1097,7 @@ func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY in
 
 	// Value texture, blitted 1:1 from its device-sized cache entry at the projected origin, so it cannot shimmer as
 	// scroll advances.
-	if t, ok := c.textTexture(show, col, c.chromeFace()); ok {
+	if t, ok := c.textTexture(show, col, c.ChromeFace()); ok {
 		oy := uiDeviceFromLogical(textY, dev)
 		c.drawSrc = sdl.Rect{X: t.src.X, Y: t.src.Y, W: t.w, H: t.h}
 		c.drawDst = sdl.Rect{X: ox, Y: oy, W: t.w, H: t.h} // device→device 1:1
@@ -1336,7 +1340,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 
 	// Closed control: button chrome with the pick and a chevron.
 	bg := ColPanel
-	if c.hovering(r) || open {
+	if c.Hovering(r) || open {
 		bg = ColPanelHi
 	}
 	if !c.bareBox {
@@ -1353,7 +1357,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	// The pick can be server or user text, so it goes through the covering path; plain ASCII keeps the texture blit.
 	c.labelCoveringCentered(labelX, r.Y, r.H, r.X+r.W-ddArrowLane-labelX, options[cur], ColText)
 	if !c.bareBox {
-		c.Label(r.X+r.W-ddArrowX, r.Y+(r.H-int32(c.chromeFace().Height()))/2, "▾", ColTextDim)
+		c.Label(r.X+r.W-ddArrowX, r.Y+(r.H-int32(c.ChromeFace().Height()))/2, "▾", ColTextDim)
 	}
 
 	if !open {
@@ -1367,7 +1371,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	// Open geometry: as wide as the widest option, below the control, flipped above at the window bottom, shifted left
 	// at the right edge.
 	rowH := r.H
-	rowH = max(rowH, int32(c.chromeFace().Height())+ddRowPad)
+	rowH = max(rowH, int32(c.ChromeFace().Height())+ddRowPad)
 	if rowHWant > rowH { // thumbnail rows want to be taller than the closed control
 		rowH = rowHWant
 	}
@@ -1391,16 +1395,16 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 		}
 	}
 
-	// Modal capture: while open the dropdown owns the pointer until close releases it (next BeginFrame), so hovering()
-	// is blank for every other widget. The dropdown itself uses raw pointIn().
+	// Modal capture: while open the dropdown owns the pointer until close releases it (next BeginFrame), so Hovering()
+	// is blank for every other widget. The dropdown itself uses raw PointIn().
 	c.modalOn = true
 	// Publish the open list rect for boxFencesPointer: the list paints above the floating panels, so input must follow
 	// while the cursor is over it.
 	c.ddOpenList = list
 
-	// Wheel scrolls long lists (raw hit test, since hovering() is fenced while open).
+	// Wheel scrolls long lists (raw hit test, since Hovering() is blocked while open).
 	contentH := int32(len(options)) * rowH
-	if c.wheelY != 0 && pointIn(c.mouseX, c.mouseY, list) {
+	if c.wheelY != 0 && PointIn(c.mouseX, c.mouseY, list) {
 		c.wheelTaken = true
 		c.ddScroll -= c.wheelY * rowH
 	}
@@ -1416,14 +1420,14 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	next, changed := cur, false
 	if c.clicked {
 		switch {
-		case pointIn(c.mouseX, c.mouseY, list): // raw: the dropdown owns the pointer, bypass the fence
+		case PointIn(c.mouseX, c.mouseY, list): // raw: the dropdown owns the pointer, bypass the blocking
 			idx := int((c.mouseY - list.Y + c.ddScroll) / rowH)
 			if idx >= 0 && idx < len(options) {
 				next, changed = idx, idx != cur
 			}
 			c.ddOpen = ""
 			c.modalRelease = true
-		case pointIn(c.mouseX, c.mouseY, r):
+		case PointIn(c.mouseX, c.mouseY, r):
 			// Toggling the control shut.
 			c.ddOpen = ""
 			c.modalRelease = true
@@ -1449,7 +1453,7 @@ func (c *Ctx) DropdownRowRightClicked(id string) (int, bool) {
 	if !c.rightClicked || id == "" || c.ddHitID != id || c.ddOpen != id {
 		return 0, false
 	}
-	if !pointIn(c.mouseX, c.mouseY, c.ddHitList) { // raw hit test: the open list owns the pointer
+	if !PointIn(c.mouseX, c.mouseY, c.ddHitList) { // raw hit test: the open list owns the pointer
 		return 0, false
 	}
 	if c.ddHitRowH <= 0 {
@@ -1464,12 +1468,12 @@ func (c *Ctx) DropdownRowRightClicked(id string) (int, bool) {
 }
 
 // FinishFrame paints deferred overlays (open dropdown lists). Call after every screen draw of the frame. Tooltip arms a
-// one-line hover hint for rect r; drawTooltip paints it near the cursor at end of frame. It is skipped while a dropdown
+// one-line hover hint for rect r; DrawTooltip paints it near the cursor at end of frame. It is skipped while a dropdown
 // owns the pointer.
 func (c *Ctx) Tooltip(r sdl.Rect, text string) {
-	if text != "" && !c.modalOn && c.hovering(r) {
+	if text != "" && !c.modalOn && c.Hovering(r) {
 		c.tipText = text
-		c.tipAnchor = unionRect(r, c.tipGroup)
+		c.tipAnchor = UnionRect(r, c.tipGroup)
 	}
 }
 
@@ -1488,7 +1492,7 @@ func (c *Ctx) TooltipAfter(id string, r sdl.Rect, text string) {
 // TooltipAfterDelay is TooltipAfter with a caller-chosen dwell. One shared timer (tipHoverID/tipHoverSince) backs both;
 // moving off r or to another id resets it.
 func (c *Ctx) TooltipAfterDelay(id string, r sdl.Rect, text string, delay time.Duration) {
-	if text == "" || c.modalOn || !c.hovering(r) {
+	if text == "" || c.modalOn || !c.Hovering(r) {
 		if c.tipHoverID == id {
 			c.tipHoverID = ""
 		}
@@ -1502,7 +1506,7 @@ func (c *Ctx) TooltipAfterDelay(id string, r sdl.Rect, text string, delay time.D
 	}
 	if time.Since(c.tipHoverSince) >= delay {
 		c.tipText = text
-		c.tipAnchor = unionRect(r, c.tipGroup)
+		c.tipAnchor = UnionRect(r, c.tipGroup)
 	}
 }
 
@@ -1585,9 +1589,9 @@ func tipBoxAt(x, y, boxW, boxH, w, h int32) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: boxW, H: boxH}
 }
 
-// drawTooltip paints the armed hover hint near the cursor. Long text word-wraps to a capped width (cached in
+// DrawTooltip paints the armed hover hint near the cursor. Long text word-wraps to a capped width (cached in
 // tipWrapText/W) and the box is clamped on-screen. Called last in the frame.
-func (c *Ctx) drawTooltip(w, h int32) {
+func (c *Ctx) DrawTooltip(w, h int32) {
 	if c.tipText == "" {
 		return
 	}
@@ -1639,7 +1643,7 @@ func (c *Ctx) FinishFrame() {
 			switch {
 			case idx == d.cur:
 				c.Fill(row, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: ddCurrentAlpha})
-			case c.hovering(row):
+			case c.Hovering(row):
 				c.Fill(row, ColPanelHi)
 			}
 			labelX := row.X + ddTextPadX
@@ -1695,7 +1699,7 @@ func (c *Ctx) dragThumb(id string, grab sdl.Rect, value, maxVal int32, d thumbDr
 	if !c.mouseDown || d.span <= 0 {
 		return value
 	}
-	if c.dragID == "" && c.hovering(grab) && c.pressedIn(grab) {
+	if c.dragID == "" && c.Hovering(grab) && c.pressedIn(grab) {
 		c.dragID, c.dragFrom = id, value
 		if at := d.press - d.track - value*d.span/maxVal; at < 0 || at >= d.thumb {
 			c.dragFrom = hvalue.Clamp(d.press-d.track-d.thumb/2, 0, d.span) * maxVal / d.span
@@ -1735,9 +1739,9 @@ func (c *Ctx) VScrollbar(id string, track sdl.Rect, scroll, content, visible int
 	thumbY := track.Y + scroll*span/maxScroll
 	col := sliderIdleThumbColor()
 	if c.bareBox {
-		col = wcLineHi
+		col = ColLineHi
 	}
-	if c.dragID == id || c.hovering(grab) {
+	if c.dragID == id || c.Hovering(grab) {
 		col = ColAccent
 	}
 	c.Fill(sdl.Rect{X: track.X, Y: thumbY, W: track.W, H: thumbH}, col)
@@ -1763,7 +1767,7 @@ func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
 	value = c.dragThumb(id, grab, value, maxVal, thumbDrag{mouse: c.mouseX, press: c.downX, track: track.X, thumb: sliderThumbW, span: span})
 	// Wheel over the track nudges the value by 1/sliderWheelDivisor of the range, at least 1. Claiming the wheel keeps
 	// the page beneath from scrolling.
-	if !c.wheelTaken && c.wheelY != 0 && c.hovering(grab) {
+	if !c.wheelTaken && c.wheelY != 0 && c.Hovering(grab) {
 		c.wheelTaken = true
 		step := maxVal / sliderWheelDivisor
 		if step < 1 {
@@ -1781,7 +1785,7 @@ func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
 		c.Fill(sdl.Rect{X: track.X, Y: track.Y, W: thumbX - track.X, H: track.H}, ColPanelHi)
 	}
 	col := sliderIdleThumbColor()
-	if c.dragID == id || c.hovering(grab) {
+	if c.dragID == id || c.Hovering(grab) {
 		col = ColAccent
 	}
 	c.Fill(sdl.Rect{X: thumbX, Y: track.Y, W: sliderThumbW, H: track.H}, col)
@@ -1791,7 +1795,7 @@ func (c *Ctx) Slider(id string, track sdl.Rect, value, maxVal int32) int32 {
 // HoverPreview tracks dwell time on a widget id and returns true when the full-size preview should show: after the
 // hover dwell, or instantly on right-click. The Settings previews toggle gates only the dwell path.
 func (c *Ctx) HoverPreview(id string, r sdl.Rect) bool {
-	if !c.hovering(r) {
+	if !c.Hovering(r) {
 		if c.hoverID == id {
 			c.hoverID = ""
 		}
@@ -1827,7 +1831,7 @@ func (c *Ctx) Destroy() {
 		cur.Destroy()
 		c.cursors[i] = nil
 	}
-	c.purgeTextCache()
+	c.PurgeTextCache()
 	for _, s := range []*fontSet{&c.chatSet, &c.logSet, &c.listSet} {
 		for _, f := range s.fonts {
 			if f != c.font && f != nil {
@@ -1864,7 +1868,7 @@ func (c *Ctx) Destroy() {
 // insertRunesAt returns s with code spliced in at rune offset at (clamped). Pure, so a test can drive it.
 func insertRunesAt(s string, at int, code string) string {
 	rs := []rune(s)
-	at = value.Clamp(at, 0, len(rs))
+	at = hvalue.Clamp(at, 0, len(rs))
 	out := make([]rune, 0, len(rs)+utf8.RuneCountInString(code))
 	out = append(out, rs[:at]...)
 	out = append(out, []rune(code)...)

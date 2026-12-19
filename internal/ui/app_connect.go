@@ -1193,7 +1193,7 @@ func (a *App) applyFontConfig() {
 }
 
 // loadFontChainAsync reads the override font files off-thread (semicolon- or comma-separated, chain order, at most
-// fontChainCap) and lands them on fontRes. An empty list clears the override immediately.
+// FontChainCap) and lands them on fontRes. An empty list clears the override immediately.
 func (a *App) loadFontChainAsync(raw string) {
 	paths := strings.FieldsFunc(raw, func(r rune) bool { return r == ';' || r == ',' })
 	if len(paths) == 0 {
@@ -1202,8 +1202,8 @@ func (a *App) loadFontChainAsync(raw string) {
 		a.stage().InvalidateChatText() // re-raster the visible message with the embedded font
 		return
 	}
-	if len(paths) > fontChainCap {
-		paths = paths[:fontChainCap]
+	if len(paths) > FontChainCap {
+		paths = paths[:FontChainCap]
 	}
 	ch := a.fontRes
 	go func() {

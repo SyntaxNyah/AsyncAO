@@ -76,7 +76,7 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 	}
 
 	// Zoom: Ctrl+wheel over the stage (outside the chat text band).
-	if c.Ctrl() && !c.WheelTaken() && c.Wheel() != 0 && c.hovering(vp) && !inChatBox {
+	if c.Ctrl() && !c.WheelTaken() && c.Wheel() != 0 && c.Hovering(vp) && !inChatBox {
 		c.TakeWheel()
 		old := a.activeScreen().vpZoom
 		if old < 1 {
@@ -120,7 +120,7 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 	}
 	pressed := c.MouseDown() && !a.activeScreen().zoomPrev
 	a.activeScreen().zoomPrev = c.MouseDown()
-	if pressed && c.Ctrl() && c.hovering(vp) {
+	if pressed && c.Ctrl() && c.Hovering(vp) {
 		a.activeScreen().zoomDrag = true
 		a.activeScreen().zoomStart = [2]int32{mx, my}
 		a.activeScreen().zoomBase = [2]float64{a.activeScreen().vpPanX, a.activeScreen().vpPanY}

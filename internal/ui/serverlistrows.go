@@ -162,7 +162,7 @@ func (a *App) drawServerRow(row *serverRow, p serverPlace) {
 
 func (a *App) drawServerHead(group serverGroup, r sdl.Rect, isNarrow bool) {
 	c, list, midY := a.ctx, &a.lobby, r.Y+r.H/2
-	face, textY, x := c.chromeFace(), midY-a.wardLineH()/2, r.X+serverLineInset
+	face, textY, x := c.ChromeFace(), midY-a.wardLineH()/2, r.X+serverLineInset
 	title, after, ink := "", "", wcSoft
 	switch group {
 	case serverGroupSaved:
@@ -189,7 +189,7 @@ func (a *App) drawServerHead(group serverGroup, r sdl.Rect, isNarrow bool) {
 	}
 	if title != "" {
 		c.LabelClippedFont(face, x, textY, r.W, title, ink, true)
-		w, _ := c.fontTextWidth(face, title, true)
+		w, _ := c.FontTextWidth(face, title, true)
 		x += w + serverGap
 	}
 	c.LabelClipped(x, textY, r.X+r.W-x, after, lcDim)
@@ -222,7 +222,7 @@ func (a *App) cutRow(row *serverRow, cols serverColumns, isNarrow bool) {
 }
 
 func (a *App) drawServer(row *serverRow, p serverPlace) {
-	c, list, face := a.ctx, &a.lobby, a.ctx.chromeFace()
+	c, list, face := a.ctx, &a.lobby, a.ctx.ChromeFace()
 	a.cutRow(row, p.cols, p.isNarrow)
 	// top is the line that every row has; an opened one goes on below it.
 	top := sdl.Rect{X: p.box.X, Y: p.box.Y, W: p.box.W, H: serverRowH(p.isNarrow)}
@@ -232,7 +232,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 	isDragged := list.drag.isOn && list.drag.url == row.entry.SavedAs
 
 	a.drawServerBack(row, p, isMarked, isDragged)
-	if (isDragged || c.hovering(p.box)) && list.canDrag(row) {
+	if (isDragged || c.Hovering(p.box)) && list.canDrag(row) {
 		a.drawServerGrip(p.box.X+serverGripX, midY)
 	}
 
@@ -258,7 +258,7 @@ func (a *App) drawServer(row *serverRow, p serverPlace) {
 		c.LabelClipped(p.cols.about.x, textY, p.cols.about.w, row.about, aboutInk)
 		a.drawFound(p.cols.about.x, textY, row.about, row.aboutHit, false)
 	}
-	playersW, _ := c.fontTextWidth(face, row.players, isBusy)
+	playersW, _ := c.FontTextWidth(face, row.players, isBusy)
 	c.LabelClippedFont(face, p.cols.players.right()-playersW, textY, p.cols.players.w, row.players, playersInk, isBusy)
 
 	isTaken := false // a button of the row took the click
@@ -295,7 +295,7 @@ func (a *App) drawServerBack(row *serverRow, p serverPlace, isMarked, isDragged 
 		p.fill(a, p.box, lcHover)
 	case isMarked:
 		p.fill(a, p.box, mixColor(lcCard, a.ward.accent, serverMixMarked))
-	case c.hovering(p.box):
+	case c.Hovering(p.box):
 		p.fill(a, p.box, lcHover)
 	}
 	p.hasLine = p.hasLine && !isMarked
@@ -329,7 +329,7 @@ func (a *App) drawServerStar(row *serverRow, r sdl.Rect) bool {
 	icon, ink, hint := IconStar, lcStar, "Save, so that it stays on top"
 	if row.entry.SavedAs != "" {
 		icon, ink, hint = IconStarFull, lcGold, "Saved. Click to remove"
-	} else if c.hovering(r) {
+	} else if c.Hovering(r) {
 		ink = lcGold
 	}
 	a.drawServerIcon(icon, r, serverStarIcon, ink)
@@ -343,9 +343,9 @@ func (a *App) drawServerStar(row *serverRow, r sdl.Rect) bool {
 
 func (a *App) drawServerName(row *serverRow, col serverSpan, textY int32, ink sdl.Color, isInTab bool) {
 	const tag = "open"
-	c, face, w := a.ctx, a.ctx.chromeFace(), col.w
+	c, face, w := a.ctx, a.ctx.ChromeFace(), col.w
 	if isInTab {
-		nameW, _ := c.fontTextWidth(face, row.name, row.isBusy())
+		nameW, _ := c.FontTextWidth(face, row.name, row.isBusy())
 		w = min(nameW, col.w-c.TextWidth(tag)-serverGap)
 		c.Label(col.x+w+serverGap, textY, tag, a.serverPale())
 	}
@@ -360,7 +360,7 @@ func (a *App) drawFound(x, y int32, text string, hit textSpan, isBold bool) {
 	}
 	c := a.ctx
 	prev := c.PushClip(sdl.Rect{X: x + hit.x0, Y: y, W: hit.x1 - hit.x0, H: a.wardLineH()})
-	c.LabelClippedFont(c.chromeFace(), x, y, hit.x1, text, a.ward.accent, isBold)
+	c.LabelClippedFont(c.ChromeFace(), x, y, hit.x1, text, a.ward.accent, isBold)
 	c.PopClip(prev)
 }
 
@@ -422,7 +422,7 @@ func (a *App) drawServerTextLine(x, y, maxW, line int32, text string, links []li
 		end := min(link.x1, maxW)
 		a.drawServerTextPart(x, y, maxW, drawn, link.x0, text, wcSoft)
 		a.drawServerTextPart(x, y, maxW, link.x0, end, text, a.ward.accent)
-		if r := (sdl.Rect{X: x + link.x0, Y: y, W: end - link.x0, H: serverTextLineH}); c.hovering(r) {
+		if r := (sdl.Rect{X: x + link.x0, Y: y, W: end - link.x0, H: serverTextLineH}); c.Hovering(r) {
 			c.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 1}, a.ward.accent)
 			c.Tooltip(r, link.url)
 			if c.ClickedIn(r) {
@@ -448,7 +448,7 @@ func (a *App) drawServerTextPart(x, y, maxW, lo, hi int32, text string, ink sdl.
 // drawServerTool draws a row that is not a server but does something.
 func (a *App) drawServerTool(row *serverRow, p serverPlace, icon Icon, title, about string, do serverAction) {
 	c, ink := a.ctx, a.serverPale()
-	if c.hovering(p.box) {
+	if c.Hovering(p.box) {
 		p.fill(a, p.box, lcHover)
 		ink = wcText
 	}
@@ -523,7 +523,7 @@ func (a *App) cutAddressShare(row *serverRow, p serverPlace, half addressShareHa
 	}
 	shareRoom := max(half.shareTextRight-half.shareTextX, 0)
 	row.shareName, _ = cutText(c, title, shareRoom, false)
-	row.shareNameW, _ = c.fontTextWidth(c.chromeFace(), row.shareName, false)
+	row.shareNameW, _ = c.FontTextWidth(c.ChromeFace(), row.shareName, false)
 	row.shareAbout = ""
 	if room := shareRoom - row.shareNameW - serverGap; room >= serverHalfAboutMinW {
 		row.shareAbout, _ = cutText(c, about, room, false)
@@ -540,7 +540,7 @@ func (a *App) drawAddressShareRow(row *serverRow, p serverPlace) {
 		a.cutAddressShare(row, p, half, hasSaved)
 	}
 	ink := a.serverPale()
-	if c.hovering(half.left) {
+	if c.Hovering(half.left) {
 		p.fill(a, half.left, lcHover)
 		ink = wcText
 	}
@@ -685,7 +685,7 @@ func (a *App) drawServerMessage(p serverPlace, title, text, label string, do ser
 	c, midY, lineH := a.ctx, p.box.Y+p.box.H/2, a.wardLineH()
 	x, w := p.box.X+serverBarGap, a.serverButtonW(label)
 	button := sdl.Rect{X: p.box.X + p.box.W - serverBarGap - w, Y: midY - serverFormButtonH/2, W: w, H: serverFormButtonH}
-	c.LabelClippedFont(c.chromeFace(), x, midY-lineH-1, button.X-x, title, wcText, true)
+	c.LabelClippedFont(c.ChromeFace(), x, midY-lineH-1, button.X-x, title, wcText, true)
 	c.LabelClipped(x, midY+1, button.X-serverGap-x, text, lcDim)
 	if a.serverButton(button, label, a.strongLook(), false) {
 		a.lobby.press(do, nil)

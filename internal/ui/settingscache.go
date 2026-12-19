@@ -80,6 +80,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	y = a.drawCacheRow(y, cacheRowArt, "Art in memory", artHolds, a.drawArtMemorySettings)
 
 	files := a.d.Memory.Stats()
+	const percent = 100
 	found := 0
 	if total := files.Hits + files.Misses; total > 0 {
 		found = int(files.Hits * percent / total)

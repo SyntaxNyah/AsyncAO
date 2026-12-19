@@ -55,7 +55,7 @@ func TestUpdateModalFence(t *testing.T) {
 	if !c.modalOn {
 		t.Fatal("open modal must hold the modal fence")
 	}
-	if c.hovering(sdl.Rect{X: -100, Y: -100, W: 10000, H: 10000}) {
+	if c.Hovering(sdl.Rect{X: -100, Y: -100, W: 10000, H: 10000}) {
 		t.Fatal("hovering() must be false everywhere under the modal fence")
 	}
 

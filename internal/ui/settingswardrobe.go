@@ -53,7 +53,7 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 
 	c.Label(pad, y+wardSetLabelY, "Font", ColText)
 	famRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontFamilyW, H: fieldH}
-	next, below := a.fontFamilyField("wardsetfont", famRect, cur.Family, a.panelFontPlaceholder(elemWardrobe))
+	next, below := a.fontFamilyField("wardsetfont", famRect, cur.Family, a.panelFontPlaceholder(ElemWardrobe))
 	if next != cur.Family {
 		cur.Family = next
 		a.d.Prefs.SetPanelFont(wardrobePanelFontID, cur)
@@ -66,7 +66,7 @@ func (a *App) drawWardrobeSettings(y, w int32) int32 {
 	const sizeID = "wardsetsize"
 	sizeRect := sdl.Rect{X: pad + panelFontLabelW, Y: y, W: panelFontSizeW, H: fieldH}
 	shown := a.panelSizeText(sizeID, wardrobePanelFontID, cur.SizePx)
-	if next, _ := c.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(elemWardrobe))); next != shown {
+	if next, _ := c.TextField(sizeID, sizeRect, shown, strconv.Itoa(a.currentPanelSizePx(ElemWardrobe))); next != shown {
 		a.commitPanelSize(sizeID, wardrobePanelFontID, cur, next)
 	}
 	c.Label(sizeRect.X+sizeRect.W+wardSetGap, y+wardSetLabelY, "px", ColTextDim)

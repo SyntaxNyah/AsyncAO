@@ -1081,7 +1081,7 @@ func TestConfirmPendingCloseTabRunsClearSplit(t *testing.T) {
 // TestMoveTab pins the drag-reorder slice math: tabs land in the right order
 // and activeTab keeps pointing at whatever session was active across the move
 // (the two-step remove-then-insert index shift). Slots are identified by
-// pointer, mirroring how the live strip carries each parked session.
+// Pointer, mirroring how the live strip carries each parked session.
 func TestMoveTab(t *testing.T) {
 	cases := []struct {
 		name             string

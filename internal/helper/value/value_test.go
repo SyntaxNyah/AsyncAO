@@ -75,3 +75,16 @@ func TestClampSetKeepsUnset(t *testing.T) {
 		}
 	}
 }
+
+func TestAbs(t *testing.T) {
+	const n = 7
+	if got := value.Abs(-n); got != n {
+		t.Errorf("Abs(-%d) = %d, want %d", n, got, n)
+	}
+	if got := value.Abs(int32(n)); got != n {
+		t.Errorf("Abs(%d) = %d, want %d", n, got, n)
+	}
+	if got := value.Abs(0); got != 0 {
+		t.Errorf("Abs(0) = %d, want 0", got)
+	}
+}

@@ -26,7 +26,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	rowY := sectionY + settCardGap + settCardTopPad + settSectionMid + settSectionBot + tabLabelDescH
 	rects := a.tabLabelButtonRects(rowY, config.ParseTabLabelOrder(a.d.Prefs.Load().TabLabelOrder))
 
-	ctx.purgeTextCache()
+	ctx.PurgeTextCache()
 	a.drawTabLabelSettings(sectionY)
 	if !textCacheHasLabel(ctx, "Server · Phoenix · Lobby") {
 		t.Error("preview with every segment on did not draw the full tab label")
@@ -35,7 +35,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	clickSegment := func(i int) {
 		t.Helper()
 		clickAt(ctx, rects[i].X+rects[i].W/2, rects[i].Y+rects[i].H/2)
-		ctx.purgeTextCache()
+		ctx.PurgeTextCache()
 		a.drawTabLabelSettings(sectionY)
 		ctx.clicked = false
 	}
@@ -115,7 +115,7 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	}
 	ctx.prevMouseDown = true
 	ctx.mouseX, ctx.mouseY = a.formX+a.formW-1, rowY
-	ctx.purgeTextCache()
+	ctx.PurgeTextCache()
 	a.drawTabLabelSettings(sectionY)
 	if got := a.d.Prefs.Load().TabLabelOrder; got != "character,area,server" {
 		t.Fatalf("order after drag = %q, want character,area,server", got)
@@ -124,7 +124,7 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 		t.Error("preview after reorder did not draw Phoenix · Lobby · Server")
 	}
 	ctx.mouseDown, ctx.prevMouseDown, ctx.clicked = false, true, true
-	ctx.purgeTextCache()
+	ctx.PurgeTextCache()
 	a.drawTabLabelSettings(sectionY)
 	if got := a.d.Prefs.Load().TabLabelOrder; got != "character,area,server" {
 		t.Errorf("order after release = %q, want the drag result kept", got)
@@ -143,7 +143,7 @@ func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	a.drawTabLabelSettings(sectionY) // focus frame: the field seeds its caret and selection state
 	ctx.selAnchor, ctx.caret = 0, 999
 	ctx.typed = " | "
-	ctx.purgeTextCache()
+	ctx.PurgeTextCache()
 	a.drawTabLabelSettings(sectionY)
 	ctx.typed = ""
 	if got := a.d.Prefs.Load().TabLabelDelimiter; got != " | " {

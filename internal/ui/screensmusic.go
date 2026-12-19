@@ -213,7 +213,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		a.musicPct = a.logPct
 	}
 	// After the zoom is settled and before the volume-mode return, so the sliders are dressed too.
-	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemMusicList, a.musicPct)))
+	defer c.PopPanelFont(c.PushPanelFont(a.elemChromeFont(ElemMusicList, a.musicPct)))
 	// Here as well as in the classic log panel, so it works on the themed courtroom; in classic the panel already took
 	// the wheel, so no double step.
 	a.zoomWheel(r, &a.musicPct, config.MinLogScalePercent, config.MaxLogScalePercent)
@@ -271,14 +271,14 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	// "music_name" is AO2's id for this line (courtroom.cpp:1201). elemLabelFont keeps the chrome face when the theme
 	// says nothing; real themes set music_name_bold = 1.
 	if br, ok := plan.rect(musicItemNowPlaying); ok {
-		nameFont := a.elemLabelFont(elemMusicName, DefaultScalePct, nowLabel)
+		nameFont := a.elemLabelFont(ElemMusicName, DefaultScalePct, nowLabel)
 		// "music_name_color"; themed is the canvas flag here.
 		nameInk := ColTextDim
 		if now != "" {
-			nameInk = a.elemInkOr(elemMusicName, themed, ColAccent)
+			nameInk = a.elemInkOr(ElemMusicName, themed, ColAccent)
 		}
 		ty := br.Y + (br.H-fontLineH(nameFont))/2
-		c.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(elemMusicName))
+		c.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(ElemMusicName))
 	}
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the
 	// plan then skips this row.
@@ -303,19 +303,19 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	}
 
 	if !c.Ctrl() { // ctrl+wheel resizes text (musicPct), never scrolls
-		scr.musicScroll -= c.WheelIn(r) * scrollStepPx
+		scr.musicScroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	// The theme's "music_list" size and family, folded with the music zoom.
-	font := a.elemFont(elemMusicList, a.musicPct)
-	musicBold := a.elemBold(elemMusicList) // music_list_bold → the row's real bold cut
+	font := a.elemFont(ElemMusicList, a.musicPct)
+	musicBold := a.elemBold(ElemMusicList) // music_list_bold → the row's real bold cut
 	// "music_list_color" is the track rows' ink. Category headers keep ColAccent: the [-]/[+] marker is AsyncAO's, not
 	// one of AO2's tree items.
-	trackInk := a.elemInkOr(elemMusicList, themed, ColText)
+	trackInk := a.elemInkOr(ElemMusicList, themed, ColText)
 	lineH := int32(font.Height()) + 10
 	a.refreshMusicGroups(query) // grouped + (search: auto-expanded) row layout — cached, see screens.go
 	rows := scr.musicRows
 	contentH := int32(len(rows)) * lineH
-	bar := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	bar := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	scr.musicScroll = c.VScrollbar("musicscroll", bar, scr.musicScroll, contentH, r.H)
 	clipPrev := c.PushClip(r) // partial top/bottom row stays inside the panel
 	defer c.PopClip(clipPrev)
@@ -326,8 +326,8 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		}
 		if y >= r.Y-lineH && mr.ti >= 0 && mr.ti < len(a.activeState().sess.Music) {
 			entry := a.activeState().sess.Music[mr.ti]
-			row := sdl.Rect{X: r.X, Y: y, W: r.W - scrollBarW - scrollBarGap, H: lineH - 4}
-			hover := c.hovering(row)
+			row := sdl.Rect{X: r.X, Y: y, W: r.W - ScrollBarW - scrollBarGap, H: lineH - 4}
+			hover := c.Hovering(row)
 			if mr.header {
 				c.Fill(row, ColPanelHi) // section header, like drawJukeGroupHeader (music_history.go)
 				// ASCII fold marker: LogFont's primary face isn't guaranteed to cover Geometric Shapes.
@@ -375,7 +375,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	}
 	// Right-click opens the same menu as the ⋮ button; AO2's entry point is on_music_list_context_menu_requested
 	// (courtroom.cpp:5821).
-	if c.RightClicked() && c.hovering(r) {
+	if c.RightClicked() && c.Hovering(r) {
 		a.openMusicMenu(sdl.Point{X: mx, Y: my}, themed, musicMenuFromMusic)
 		c.TakeRightClick()
 	}

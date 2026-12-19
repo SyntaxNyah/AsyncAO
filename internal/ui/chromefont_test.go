@@ -10,7 +10,7 @@ import (
 
 // TestSetChromeFontSwapAndLastResort pins the whole-UI font swap ("font
 // everywhere"): installing override bytes swaps the chrome faces, purges the
-// pointer-keyed caches, and STOPS the chat/log sets sharing c.font as their
+// Pointer-keyed caches, and STOPS the chat/log sets sharing c.font as their
 // embedded last resort (a custom chrome must never stand in for goregular's
 // coverage — the cover entry in that slot is the embedded cmap). Clearing
 // restores the shared fast path, and re-installing the same slice is a no-op.

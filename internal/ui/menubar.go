@@ -13,11 +13,11 @@ package ui
 //
 // While a pane is open the bar holds the modal and must release it the frame it closes: an unreleased modal freezes
 // the whole UI.
-// The bar hit-tests with raw pointIn because its own modal state blanks hovering(). A click outside the strip and pane
+// The bar hit-tests with raw PointIn because its own modal state blanks Hovering(). A click outside the strip and pane
 // closes it and is swallowed.
 // Escape closes through closeTopOverlay; a popup that skips it lets Esc leave the screen and reappears on return.
 //
-// Colours come from activeKitColors (the user's chrome preset), not the Col* globals an AO2 theme overwrites, so the
+// Colours come from ActiveColors (the user's chrome preset), not the Col* globals an AO2 theme overwrites, so the
 // bar stays readable over any background.
 // The bar draws on every screen, so nothing here may allocate per frame: the tables hold non-capturing function values.
 
@@ -61,7 +61,7 @@ const (
 	menuBarHairlineH = int32(1)
 )
 
-// Named indices into activeKitColors / defaultKitColors (ui.go), a fixed [7]sdl.Color (hard rule 9).
+// Named indices into ActiveColors / DefaultColors (ui.go), a fixed [7]sdl.Color (hard rule 9).
 const (
 	kitColBackground = iota
 	kitColPanel
@@ -84,11 +84,11 @@ type menuBarChrome struct {
 // menuBarColors reads the user's chrome preset, not the Col* globals, which an AO2 theme's stylesheet rewrites.
 func menuBarColors() menuBarChrome {
 	return menuBarChrome{
-		bg:     activeKitColors[kitColPanel],
-		hi:     activeKitColors[kitColPanelHi],
-		border: activeKitColors[kitColAccent],
-		text:   activeKitColors[kitColText],
-		dim:    activeKitColors[kitColTextDim],
+		bg:     ActiveColors[kitColPanel],
+		hi:     ActiveColors[kitColPanelHi],
+		border: ActiveColors[kitColAccent],
+		text:   ActiveColors[kitColText],
+		dim:    ActiveColors[kitColTextDim],
 	}
 }
 
@@ -537,7 +537,7 @@ func (a *App) menuBarTitleAt(x, y int32) int {
 		return -1
 	}
 	for i := range menuBarMenus {
-		if pointIn(x, y, a.menuBarTitleRect(i)) {
+		if PointIn(x, y, a.menuBarTitleRect(i)) {
 			return i
 		}
 	}
@@ -612,7 +612,7 @@ func menuPaneRowFits(pane, row sdl.Rect) bool { return row.Y+row.H <= pane.Y+pan
 
 // menuPaneRowAt returns the row under (x, y), or -1, also for a separator or a row past a clamped pane's bottom.
 func menuPaneRowAt(pane sdl.Rect, items []menuItem, x, y int32) int {
-	if !pointIn(x, y, pane) {
+	if !PointIn(x, y, pane) {
 		return -1
 	}
 	for i := range items {
@@ -623,7 +623,7 @@ func menuPaneRowAt(pane sdl.Rect, items []menuItem, x, y int32) int {
 		if items[i].kind == menuItemSeparator {
 			continue
 		}
-		if pointIn(x, y, row) {
+		if PointIn(x, y, row) {
 			return i
 		}
 	}
@@ -655,7 +655,7 @@ func (a *App) menuSubRect(pane sdl.Rect, items []menuItem, idx int, w, h int32) 
 // menuBarFrame resolves the bar for this frame. It must be called above the screen dispatch; see the top of this file.
 func (a *App) menuBarFrame(w, h int32) {
 	c := a.ctx
-	a.menuBar = newMenuBarLatch(c.overlayFenceMark())
+	a.menuBar = newMenuBarLatch(c.OverlayMark())
 	// menuBarPaints, not menuBarShows: a layout editor owns the band's pixels and input, so the bar stands down whole
 	// while its height stays reserved.
 	if !a.menuBarPaints() {
@@ -673,9 +673,9 @@ func (a *App) menuBarFrame(w, h int32) {
 	// Publishing follows the pixels, input follows ownership. A fenced pointer means a later overlay owns the pointer, and a
 	// rect left in the registry would blank its widgets, so publish nothing. Otherwise the strip is painted over the
 	// band, so screens must not hit-test under it.
-	a.menuBar.live = !c.PointerFenced()
+	a.menuBar.live = !c.PointerBlocked()
 	if a.menuBar.live {
-		c.fenceOverlay(a.menuBar.strip)
+		c.AddOverlay(a.menuBar.strip)
 	}
 	if a.menuBar.live && !a.menuBar.inert {
 		a.menuBarInput(w, h)
@@ -684,7 +684,7 @@ func (a *App) menuBarFrame(w, h int32) {
 	// was published.
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
-		c.overlayFenceRelease(a.menuBar.mark) // a strip that paints nothing fences nothing
+		c.ReleaseOverlays(a.menuBar.mark) // a strip that paints nothing fences nothing
 		a.menuBar = newMenuBarLatch(a.menuBar.mark)
 		a.menuBarStandDown(w)
 		a.menuBarModalFence(c)
@@ -697,13 +697,13 @@ func (a *App) menuBarFrame(w, h int32) {
 		a.menuBar.open = mi
 		a.menuBar.pane = a.menuPaneRect(mi, w, h)
 		if a.menuBar.live {
-			c.fenceOverlay(a.menuBar.pane)
+			c.AddOverlay(a.menuBar.pane)
 		}
 		if si := menuItemIndexOf(items, a.menuSub); si >= 0 && items[si].kind == menuItemSubmenu {
 			a.menuBar.subRow = si
 			a.menuBar.sub = a.menuSubRect(a.menuBar.pane, items, si, w, h)
 			if a.menuBar.live {
-				c.fenceOverlay(a.menuBar.sub)
+				c.AddOverlay(a.menuBar.sub)
 			}
 		} else {
 			a.menuSub = "" // a stale label (the model changed under us) is not a submenu
@@ -748,7 +748,7 @@ func (a *App) otherModalFenceHeld() bool {
 	return a.activeScreen().rosterMenuFenceOn || a.activeScreen().musicMenuFenceOn || a.updateFenceOn
 }
 
-// menuBarInput resolves the bar's own interaction, with raw pointIn because the modal state blanks hovering().
+// menuBarInput resolves the bar's own interaction, with raw PointIn because the modal state blanks Hovering().
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
 	mx, my := c.Mouse()
@@ -799,20 +799,20 @@ func (a *App) menuBarInput(w, h int32) {
 		return
 	}
 	switch {
-	case sub >= 0 && pointIn(mx, my, subPane):
+	case sub >= 0 && PointIn(mx, my, subPane):
 		if r := menuPaneRowAt(subPane, items[sub].sub, mx, my); r >= 0 {
 			a.fireMenuItem(&items[sub].sub[r])
 		}
-	case pointIn(mx, my, pane):
+	case PointIn(mx, my, pane):
 		if row >= 0 {
 			a.fireMenuItem(&items[row])
 		}
-	case pointIn(mx, my, a.menuBar.strip):
+	case PointIn(mx, my, a.menuBar.strip):
 		// The strip's empty stretch: swallow, but a press on the bar's background is not a dismissal.
 	default:
 		a.closeMenuBar()
 	}
-	// Swallow the click: raw pointIn sites (layout editors, an open dropdown's rows) would otherwise see the press
+	// Swallow the click: raw PointIn sites (layout editors, an open dropdown's rows) would otherwise see the press
 	// meant to put the menu away.
 	c.TakeClick()
 	c.TakeRightClick()
@@ -884,7 +884,7 @@ func (a *App) menuBarTextY(rowHeight int32) int32 {
 	return (rowHeight - int32(a.ctx.Font().Height())) / 2
 }
 
-// drawMenuPane paints one pane's background, border and rows, with the same raw pointIn and cursor as the input phase.
+// drawMenuPane paints one pane's background, border and rows, with the same raw PointIn and cursor as the input phase.
 func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 	c := a.ctx
 	c.Fill(pane, col.bg)

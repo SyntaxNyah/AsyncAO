@@ -67,12 +67,12 @@ func (a *App) drawCourtroom(w, h int32) {
 	// While the pointer is over the Extras box, this pass runs pointer-blind so a click can't also land on the scene or
 	// log.
 	if a.boxFencesPointer(w, h) {
-		defer c.restorePointer(c.hidePointer())
+		defer c.RestorePointer(c.HidePointer())
 	}
 	// Rects published during this pass release when it returns, because the post-courtroom overlays paint above the
 	// toolbox and must not inherit them. A mark, not a clear, lets the menu bar outlive this pass.
-	fenceMark := c.overlayFenceMark()
-	defer c.overlayFenceRelease(fenceMark)
+	fenceMark := c.OverlayMark()
+	defer c.ReleaseOverlays(fenceMark)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
 	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic toolbox, which draws
 	// post-court in app.go.
@@ -310,7 +310,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 		return
 	}
 	handle := sdl.Rect{X: vp.X + vp.W - 4, Y: vp.Y, W: 12, H: vp.H}
-	hot := c.hovering(handle)
+	hot := c.Hovering(handle)
 	grip := ColPanelHi
 	if hot {
 		c.SetCursor(sdl.CursorResizeWidth)
@@ -386,9 +386,9 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
 
-	if pressed && c.hovering(vp) && !inChatBox && a.activeScreen().dragName == "" {
+	if pressed && c.Hovering(vp) && !inChatBox && a.activeScreen().dragName == "" {
 		for _, layer := range layers {
-			if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) && layer.Name != "" {
+			if r, ok := a.spriteHitRect(vp, layer); ok && c.Hovering(r) && layer.Name != "" {
 				if _, have := a.activeScreen().spriteOv[strings.ToLower(layer.Name)]; !have && len(a.activeScreen().spriteOv) >= spriteOvCap {
 					break // table full; never unbounded
 				}
@@ -410,9 +410,9 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 
 	// Right-click drops the move override, only when right-click-to-hide is off so the two don't both fire.
-	if c.RightClicked() && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.hovering(vp) && !inChatBox {
+	if c.RightClicked() && !a.d.Prefs.Load().RightClickHideSprite && len(a.activeScreen().spriteOv) > 0 && c.Hovering(vp) && !inChatBox {
 		for _, layer := range layers {
-			if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) {
+			if r, ok := a.spriteHitRect(vp, layer); ok && c.Hovering(r) {
 				delete(a.activeScreen().spriteOv, strings.ToLower(layer.Name))
 				break
 			}
@@ -596,7 +596,7 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 		return // a blocking popup fences the stage
 	}
 	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
-	if !c.hovering(vp) || my >= vp.Y+vp.H-boxH {
+	if !c.Hovering(vp) || my >= vp.Y+vp.H-boxH {
 		return
 	}
 	sc := &a.activeState().room.Scene
@@ -605,7 +605,7 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 		layers[0], layers[1] = &sc.Pair, &sc.Speaker
 	}
 	for _, layer := range layers {
-		if r, ok := a.spriteHitRect(vp, layer); ok && c.hovering(r) && layer.Name != "" {
+		if r, ok := a.spriteHitRect(vp, layer); ok && c.Hovering(r) && layer.Name != "" {
 			a.activeScreen().hidePrompt = layer.Name // open the confirm for this sprite
 			break
 		}

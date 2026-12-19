@@ -380,9 +380,9 @@ func (a *App) drawLoginSettings(y, _ int32) int32 {
 		settings.loginKey, settings.loginLoaded = keys[next], false
 	}
 	if settings.loginKey == a.activeState().serverKey && a.activeState().sess != nil {
-		c.LabelClipped(pad+372, y+4, w-pad-372-scrollBarW, a.loginFlowPreview(), ColAccent)
+		c.LabelClipped(pad+372, y+4, w-pad-372-ScrollBarW, a.loginFlowPreview(), ColAccent)
 	} else {
-		c.LabelClipped(pad+372, y+4, w-pad-372-scrollBarW, "flow auto-detects from the server software when you join", ColTextDim)
+		c.LabelClipped(pad+372, y+4, w-pad-372-ScrollBarW, "flow auto-detects from the server software when you join", ColTextDim)
 	}
 	y += btnH + 8
 

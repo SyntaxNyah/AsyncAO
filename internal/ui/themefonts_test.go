@@ -51,19 +51,19 @@ func writeThemeFonts(t *testing.T, name, fonts string, files map[string]string) 
 // fills slot i from FontElements[i], so a divergence would silently give one
 // element another's family and size.
 func TestThemeFontElemOrder(t *testing.T) {
-	if int(themeFontElemCount) != len(theme.FontElements) {
+	if int(ThemeFontElemCount) != len(theme.FontElements) {
 		t.Fatalf("themeFontElemCount = %d, theme.FontElements has %d entries",
-			themeFontElemCount, len(theme.FontElements))
+			ThemeFontElemCount, len(theme.FontElements))
 	}
-	want := map[themeFontElem]string{
-		elemShowname:      "showname",
-		elemMessage:       "message",
-		elemICChatlog:     "ic_chatlog",
-		elemServerChatlog: "server_chatlog",
-		elemMusicList:     "music_list",
-		elemMusicName:     "music_name",
-		elemAreaList:      "area_list",
-		elemDebugLog:      "debug_log",
+	want := map[ThemeFontElem]string{
+		ElemShowname:      "showname",
+		ElemMessage:       "message",
+		ElemICChatlog:     "ic_chatlog",
+		ElemServerChatlog: "server_chatlog",
+		ElemMusicList:     "music_list",
+		ElemMusicName:     "music_name",
+		ElemAreaList:      "area_list",
+		ElemDebugLog:      "debug_log",
 	}
 	for el, id := range want {
 		if theme.FontElements[el] != id {
@@ -130,16 +130,16 @@ func TestElemPctFolds(t *testing.T) {
 		{"clamped at the floor", 25, 50, themeFontMinPct},
 	} {
 		a.themeFonts = themeFontTable{}
-		a.themeFonts.e[elemMusicList].pct = tc.themePct
-		if got := a.elemPct(elemMusicList, tc.userPct); got != tc.want {
+		a.themeFonts.e[ElemMusicList].pct = tc.themePct
+		if got := a.elemPct(ElemMusicList, tc.userPct); got != tc.want {
 			t.Errorf("%s: elemPct(theme=%d, user=%d) = %d, want %d",
 				tc.name, tc.themePct, tc.userPct, got, tc.want)
 		}
 	}
 	// A dressed element must NOT leak into its neighbours.
 	a.themeFonts = themeFontTable{}
-	a.themeFonts.e[elemICChatlog].pct = 200
-	if got := a.elemPct(elemServerChatlog, 100); got != 100 {
+	a.themeFonts.e[ElemICChatlog].pct = 200
+	if got := a.elemPct(ElemServerChatlog, 100); got != 100 {
 		t.Errorf("server_chatlog picked up ic_chatlog's size: %d", got)
 	}
 }
@@ -154,13 +154,13 @@ func TestElemPctFolds(t *testing.T) {
 func TestMusicNamePctFoldsTheCanvas(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
-	a.themeFonts.e[elemMusicName].pct = 100
+	a.themeFonts.e[ElemMusicName].pct = 100
 
 	full := &themeLayoutCache{textPct: DefaultScalePct} // 1:1 canvas
 	half := &themeLayoutCache{textPct: 50}              // the canvas at half size
 
-	atFull := a.themedChatPct(elemMusicName, DefaultScalePct, full)
-	atHalf := a.themedChatPct(elemMusicName, DefaultScalePct, half)
+	atFull := a.themedChatPct(ElemMusicName, DefaultScalePct, full)
+	atHalf := a.themedChatPct(ElemMusicName, DefaultScalePct, half)
 	if atFull != 100 {
 		t.Errorf("a 1:1 canvas must be the identity, got %d", atFull)
 	}
@@ -178,7 +178,7 @@ func TestElemLabelFontAtPctKeepsTheUndressedContract(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
 	for _, pct := range []int{50, 100, 200} {
-		if got := a.elemLabelFontAtPct(elemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.font {
+		if got := a.elemLabelFontAtPct(ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.font {
 			t.Errorf("undressed at %d%%: got %p, want the chrome face %p", pct, got, a.ctx.font)
 		}
 	}
@@ -209,31 +209,31 @@ area_list = 6
 	if n := len(res.faceData); n != 2 {
 		t.Fatalf("interned %d faces, want 2 (one per DISTINCT family)", n)
 	}
-	if res.fontTable.e[elemShowname].face != res.fontTable.e[elemMusicList].face {
+	if res.fontTable.e[ElemShowname].face != res.fontTable.e[ElemMusicList].face {
 		t.Error("showname and music_list both declare Ace Name — they must share one interned face")
 	}
-	if res.fontTable.e[elemMessage].face == res.fontTable.e[elemShowname].face {
+	if res.fontTable.e[ElemMessage].face == res.fontTable.e[ElemShowname].face {
 		t.Error("message declares a DIFFERENT family than showname; they must not share a face")
 	}
-	if got := res.fontTable.e[elemMessage].pct; got != themeFontPct(24) {
+	if got := res.fontTable.e[ElemMessage].pct; got != themeFontPct(24) {
 		t.Errorf("message pct = %d, want %d", got, themeFontPct(24))
 	}
-	if got := res.fontTable.e[elemMusicList].pct; got != themeFontPct(6) {
+	if got := res.fontTable.e[ElemMusicList].pct; got != themeFontPct(6) {
 		t.Errorf("music_list pct = %d, want %d", got, themeFontPct(6))
 	}
-	if !res.fontTable.e[elemShowname].bold {
+	if !res.fontTable.e[ElemShowname].bold {
 		t.Error("showname_bold = 1 must land on the table")
 	}
-	if res.fontTable.e[elemMessage].bold {
+	if res.fontTable.e[ElemMessage].bold {
 		t.Error("message declares no bold — it must stay false")
 	}
 	// area_list: sized, no family → dressed (its own pinned scale) with no face.
-	al := res.fontTable.e[elemAreaList]
+	al := res.fontTable.e[ElemAreaList]
 	if al.face != 0 || al.pct != themeFontPct(6) || !al.dressed() {
 		t.Errorf("area_list = %+v, want sized-but-familyless", al)
 	}
 	// server_chatlog / music_name: undeclared → the zero (pre-#39) entry.
-	for _, el := range []themeFontElem{elemServerChatlog, elemMusicName} {
+	for _, el := range []ThemeFontElem{ElemServerChatlog, ElemMusicName} {
 		if res.fontTable.e[el].dressed() {
 			t.Errorf("element %d = %+v, want the untouched zero entry", el, res.fontTable.e[el])
 		}
@@ -241,7 +241,7 @@ area_list = 6
 }
 
 // TestBuildThemeFontTableFaceCap pins hard rule 4 on the face cache: past
-// themeFaceCap distinct families the overflow elements keep the client font
+// ThemeFaceCap distinct families the overflow elements keep the client font
 // rather than growing the cache without bound.
 func TestBuildThemeFontTableFaceCap(t *testing.T) {
 	fonts := ""
@@ -258,21 +258,21 @@ func TestBuildThemeFontTableFaceCap(t *testing.T) {
 	th, _ := writeThemeFonts(t, "Many", fonts, files)
 	var res themeApply
 	res.buildThemeFontTable(th, nil)
-	if n := len(res.faceData); n != themeFaceCap {
-		t.Fatalf("interned %d faces, want the cap %d", n, themeFaceCap)
+	if n := len(res.faceData); n != ThemeFaceCap {
+		t.Fatalf("interned %d faces, want the cap %d", n, ThemeFaceCap)
 	}
 	over := 0
 	for _, e := range res.fontTable.e {
 		if e.face == 0 {
 			over++
 		}
-		if e.face > themeFaceCap {
-			t.Fatalf("face slot %d exceeds the cap %d", e.face, themeFaceCap)
+		if e.face > ThemeFaceCap {
+			t.Fatalf("face slot %d exceeds the cap %d", e.face, ThemeFaceCap)
 		}
 	}
-	if over != len(theme.FontElements)-themeFaceCap {
+	if over != len(theme.FontElements)-ThemeFaceCap {
 		t.Errorf("%d elements fell back to the client font, want %d",
-			over, len(theme.FontElements)-themeFaceCap)
+			over, len(theme.FontElements)-ThemeFaceCap)
 	}
 }
 
@@ -318,10 +318,10 @@ func TestThemeFontsSuppressedByUserOverride(t *testing.T) {
 			a := newTestApp(t, fullTestApp, nil)
 			tc.apply(a)
 			res := &themeApply{}
-			res.fontTable.e[elemICChatlog] = themeElemFont{pct: 150, face: 1, bold: true}
+			res.fontTable.e[ElemICChatlog] = themeElemFont{pct: 150, face: 1, bold: true}
 			res.faceData = [][]byte{{0x00}}
 			a.landThemeFonts(res)
-			got := a.themeFonts.e[elemICChatlog]
+			got := a.themeFonts.e[ElemICChatlog]
 			if got.face != 0 {
 				t.Errorf("face = %d, want 0 (the user's font wins the FAMILY)", got.face)
 			}
@@ -348,7 +348,7 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 		res.fontTable.e[i] = themeElemFont{pct: 200, face: 1, bold: true}
 	}
 	a.landThemeFonts(res)
-	for el := themeFontElem(0); el < themeFontElemCount; el++ {
+	for el := ThemeFontElem(0); el < ThemeFontElemCount; el++ {
 		if a.themeFonts.e[el].dressed() {
 			t.Errorf("element %d still dressed with the setting off: %+v", el, a.themeFonts.e[el])
 		}
@@ -388,9 +388,9 @@ func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 	}
 	// A theme lands with its own sizes — nothing else changes (same log seq, same
 	// width, same font generation), so ONLY the resolved pct can invalidate.
-	a.themeFonts.e[elemICChatlog].pct = themeFontPct(18)
-	a.themeFonts.e[elemServerChatlog].pct = themeFontPct(9)
-	a.themeFonts.e[elemAreaList].pct = themeFontPct(6)
+	a.themeFonts.e[ElemICChatlog].pct = themeFontPct(18)
+	a.themeFonts.e[ElemServerChatlog].pct = themeFontPct(9)
+	a.themeFonts.e[ElemAreaList].pct = themeFontPct(6)
 	a.icWrapped(colW, false)
 	a.oocWrapped(colW)
 	a.areaWrapped(nil, colW, "", areaQuerySlotOwn)

@@ -2,7 +2,7 @@ package ui
 
 // The player-row action menu: every single-player action lives in one anchored popup, opened by the row's "…" button or
 // a right-click, so the rows stay two lanes tall at high text zoom.
-// While open it holds the kit's modal fence and hit-tests with raw pointIn; Esc closes it.
+// While open it holds the kit's modal fence and hit-tests with raw PointIn; Esc closes it.
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -125,7 +125,7 @@ func (a *App) rosterMenuRect(w, h int32) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
-// drawRosterMenu paints the open menu with raw pointIn, since the modal fence blanks hovering().
+// drawRosterMenu paints the open menu with raw PointIn, since the modal fence blanks Hovering().
 // An item click acts on the snapshot and closes; a click elsewhere closes.
 func (a *App) drawRosterMenu(w, h int32) {
 	if !a.activeScreen().rosterMenuOpen {

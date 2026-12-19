@@ -27,7 +27,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	// Clip the stage: a sprite is fitted to stage height with its aspect ratio (animationlayer.cpp:229-260), so it can
-	// be wider than this column; AO2's child widgets clip, ours must. PushClip so hovering() honours the same rect.
+	// be wider than this column; AO2's child widgets clip, ours must. PushClip so Hovering() honours the same rect.
 	prevClip := c.PushClip(pv)
 	defer c.PopClip(prevClip)
 	env := a.spriteEnv()
@@ -84,7 +84,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	pressed := c.MouseDown() && !p.prevDown
 	p.prevDown = c.MouseDown()
 	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
-	if pressed && c.hovering(pv) && !c.MouseIn(grip) {
+	if pressed && c.Hovering(pv) && !c.MouseIn(grip) {
 		p.drag = true
 		p.dragStart = [2]int32{mx, my}
 		p.dragBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}

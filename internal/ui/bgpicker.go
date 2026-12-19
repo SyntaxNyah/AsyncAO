@@ -250,7 +250,7 @@ func (a *App) drawBgPanel(w, h int32) {
 
 	// Grid of landscape thumbnails.
 	gridTop := y
-	gridW := panel.W - 2*pad - scrollBarW - scrollBarGap
+	gridW := panel.W - 2*pad - ScrollBarW - scrollBarGap
 	cols := gridW / (bgCellW + bgCellGap)
 	if cols < 1 {
 		cols = 1
@@ -274,8 +274,8 @@ func (a *App) drawBgPanel(w, h int32) {
 	contentH := (matches + cols - 1) / cols * cellStride
 	visibleH := panel.Y + panel.H - gridTop - pad
 
-	a.activeScreen().bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * scrollStepPx
-	track := sdl.Rect{X: panel.X + panel.W - pad - scrollBarW, Y: gridTop, W: scrollBarW, H: visibleH}
+	a.activeScreen().bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * ScrollStepPx
+	track := sdl.Rect{X: panel.X + panel.W - pad - ScrollBarW, Y: gridTop, W: ScrollBarW, H: visibleH}
 	a.activeScreen().bgPick.scroll = c.VScrollbar("bgscroll", track, a.activeScreen().bgPick.scroll, contentH, visibleH)
 
 	// Clip the grid so a partially scrolled row stays inside the panel.

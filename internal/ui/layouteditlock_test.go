@@ -128,7 +128,7 @@ const layoutEditorBannerText = "LAYOUT EDIT — drag = move, arrows = nudge 1 px
 //   - drawLayoutEditor never ran: no banner, no Done chip, and its own Esc handler
 //     never fired;
 //   - layoutEditFence had already set c.modalOn, so the modal's own kit buttons were
-//     hovering()-dead;
+//     Hovering()-dead;
 //   - the server-tab strip stood down for an editor that was not drawing, and so did
 //     the menu bar;
 //   - and the app-level Esc guard had just been widened to swallow Esc whenever an
@@ -153,7 +153,7 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 				t.Fatal("fixture: the modal is not open, so nothing is being tested")
 			}
 
-			a.ctx.purgeTextCache()
+			a.ctx.PurgeTextCache()
 			a.drawCourtroom(w, h)
 			if !a.themeLay.valid {
 				t.Fatal("fixture: the courtroom did not take the THEMED branch")
@@ -212,7 +212,7 @@ func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPas
 	if beforePass != nil {
 		beforePass(a)
 	}
-	a.ctx.purgeTextCache()
+	a.ctx.PurgeTextCache()
 	a.drawCourtroom(w, h)
 	if afterPass != nil {
 		afterPass(a) // e.g. the command palette, which draws AFTER the in-pass site

@@ -643,7 +643,7 @@ func TestTheNoticeBoxFreezesTheTabStrip(t *testing.T) {
 // TestEnterOnTheLobbyCannotRedialTheServerThatRefusedYou drives the first of the two
 // holes the pointer fence structurally cannot cover.
 //
-// fencePointer blanks the MOUSE — clicked, mouseDown, the wheel, and the cursor itself
+// BlockPointer blanks the MOUSE — clicked, mouseDown, the wheel, and the cursor itself
 // (ui.go) — and leaves the keyboard exactly as it was, so every site that reads a key
 // without going through handleHotkeys needs its own guard. The lobby's arrow-key
 // selection is the worst of them: the box is on screen precisely BECAUSE the selected

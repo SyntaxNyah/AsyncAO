@@ -359,23 +359,23 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// A blocking modal owns the pointer, so the screen behind draws click-proof. The notice box can show with no
 	// session, where a click on the lobby's Reconnect would reach the server that just banned you.
 	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen || demoBrowser.open {
-		a.ctx.fencePointer()
+		a.ctx.BlockPointer()
 	} else if a.hkSheetFencesPointer(winW, winH) {
 		// The kit has no z-aware input, so with the cursor on the sheet the screens draw pointer-blind.
 		// The courtroom pass applies the same rule via boxFencesPointer.
-		a.ctx.fencePointer()
+		a.ctx.BlockPointer()
 	}
 
 	// Set or release before any screen draws: modalOn persists across frames, so an unreleased block freezes the UI.
 	a.rosterMenuFence(a.ctx)  // player-row … menu: same discipline (rostermenu.go)
 	a.musicMenuFence(a.ctx)   // music panel ⋮ menu: same discipline (musicheader.go)
-	a.updateModalFence(a.ctx) // What's New modal: modal fence on ANY screen (raw pointIn hit tests inside)
+	a.updateModalFence(a.ctx) // What's New modal: modal fence on ANY screen (raw PointIn hit tests inside)
 
-	// Claimed before the bar publishes its strip block, which covers these rects and blanks hovering() for them.
+	// Claimed before the bar publishes its strip block, which covers these rects and blanks Hovering() for them.
 	a.handleThemeErrChipInput(winW)
 
 	// Must stay above the screen dispatch: drawCourtroom's pointer blocks and the compact toolbox's suspend are scoped
-	// by overlayFenceMark, so one published later cannot cover that pass. The paint half runs after the screens.
+	// by OverlayMark, so one published later cannot cover that pass. The paint half runs after the screens.
 	a.menuBarFrame(winW, winH)
 
 	// Only a courtroom pass decides this; clear on any other frame means the over-everything site paints.
@@ -418,7 +418,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			}
 			// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
 			if editingLayout {
-				// Unblocking does not clear modalOn, so hovering() would be false; restored for later draws.
+				// Unblocking does not clear modalOn, so Hovering() would be false; restored for later draws.
 				modal := a.ctx.SuspendModal()
 				a.drawToolboxPieces(winW, winH)
 				a.ctx.RestoreModal(modal)
@@ -463,7 +463,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	if a.showHotkeys {
 		// Restore the pointer for the sheet's own pass, except under a confirm modal, which owns it.
 		if !a.activeScreen().confirmDisconnect && a.pendingCloseTab == nil && a.tabRename == nil && a.activeScreen().hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.activeScreen().disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.activeScreen().evidDiscardConfirm && !a.activeScreen().evidServerPickerOpen && !demoBrowser.open {
-			a.ctx.unfencePointer()
+			a.ctx.UnblockPointer()
 		}
 		a.drawHotkeyCheatSheet(winW, winH)
 	}
@@ -471,7 +471,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.drawUpdateAvailable(winW, winH)
 	// Restore the pointer for the modal's own buttons, then paint it over everything. One at a time.
 	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
-		a.ctx.unfencePointer()
+		a.ctx.UnblockPointer()
 		switch {
 		case a.makerExportPack > 0:
 			a.drawExportPackConfirm(winW, winH)
@@ -494,27 +494,27 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// Own block, drawn whenever open, so its pointer block is always released here and never left invisible.
 	if a.activeScreen().disconnectDlg.open {
-		a.ctx.unfencePointer()
+		a.ctx.UnblockPointer()
 		a.drawDisconnectDialog(winW, winH)
 	}
 	// Same rule. Below the disconnect dialog, though handleInvoluntaryDrop's branches make the two mutually exclusive.
 	if a.serverNoticeDlg.open {
-		a.ctx.unfencePointer()
+		a.ctx.UnblockPointer()
 		a.drawServerNotice(winW, winH)
 	}
 	// Same rule; last because least urgent, with any disconnect dialog in front.
 	if a.fontWarnDlg.open {
-		a.ctx.unfencePointer()
+		a.ctx.UnblockPointer()
 		a.drawFontWarnDialog(winW, winH)
 	}
 	// Also draws over the courtroom. Same pointer block as the modals above, painted last to top the evidence panel.
 	if demoBrowser.open {
-		a.ctx.unfencePointer()
+		a.ctx.UnblockPointer()
 		a.drawDemoBrowser(winW, winH)
 	}
-	a.ctx.unfencePointer() // whatever hid the mouse may have closed itself this frame
+	a.ctx.UnblockPointer() // whatever hid the mouse may have closed itself this frame
 	a.ctx.FinishFrame()
-	a.ctx.drawTooltip(winW, winH)
+	a.ctx.DrawTooltip(winW, winH)
 }
 
 // themeLoadRoots orders the roots theme.Load searches, dropping the custom root for the stock "default":

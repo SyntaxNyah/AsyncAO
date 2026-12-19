@@ -137,7 +137,7 @@ func (a *App) drawTabContent(id int, inner sdl.Rect) {
 }
 
 // tornTabRect returns a torn panel's screen rect, or ok=false when the tab isn't torn. It writes no slotReg, so the
-// pointer-blocking pass can call it.
+// Pointer-blocking pass can call it.
 func (a *App) tornTabRect(key string, w, h int32) (sdl.Rect, bool) {
 	ov, ok := a.classicOv[key]
 	if !ok {
@@ -225,7 +225,7 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 	// Redock is a right-click on the header; in edit mode the tray chip or right-click-reset does it.
 	if !a.classicEdit {
 		c.TooltipAfter("redock:"+t.key, hdr, "Right-click to redock this panel")
-		if c.RightClicked() && c.hovering(hdr) {
+		if c.RightClicked() && c.Hovering(hdr) {
 			a.clearClassicSlot(t.key)
 			return // redocked — skip its body; other panels still draw
 		}

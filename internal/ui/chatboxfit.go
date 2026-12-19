@@ -207,7 +207,7 @@ func (a *App) chatboxSkinLadder(nameBox sdl.Rect, lay *themeLayoutCache, base *r
 		return nameBox, base
 	}
 	big, hasBig := a.themePage(chatboxRungBig.texStem())
-	rung, w := shownameLadder(nameBox.W, a.ctx.labelEmojiWidth(primary, emoji, text, col), extra, hasMed, hasBig)
+	rung, w := shownameLadder(nameBox.W, a.ctx.LabelEmojiWidth(primary, emoji, text, col), extra, hasMed, hasBig)
 	nameBox.W = w
 	switch rung {
 	case chatboxRungMed:
@@ -267,13 +267,13 @@ func canonFontPct(pct, devPct int) int {
 }
 
 // themedChatPct is element el's draw scale in a themed chatbox: theme point size, user zoom, then canvas scale.
-func (a *App) themedChatPct(el themeFontElem, userPct int, lay *themeLayoutCache) int {
+func (a *App) themedChatPct(el ThemeFontElem, userPct int, lay *themeLayoutCache) int {
 	return foldCanvasFontPct(a.elemPct(el, userPct), lay.textScalePct(), int(a.ctx.TextDevPct()))
 }
 
 // themedChatFace resolves a themed-chatbox child's text and emoji faces from one scale, since they must open at the
 // same percent or the baselines part.
-func (a *App) themedChatFace(el themeFontElem, userPct int, lay *themeLayoutCache, text string) (primary, emoji *ttf.Font) {
+func (a *App) themedChatFace(el ThemeFontElem, userPct int, lay *themeLayoutCache, text string) (primary, emoji *ttf.Font) {
 	pct := a.themedChatPct(el, userPct, lay)
 	return a.elemFontAtPct(el, pct, text), a.ctx.EmojiFont(pct)
 }

@@ -284,13 +284,13 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 			matches++
 		}
 	}
-	if c.hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.Wheel() * scrollStepPx
+	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
+		a.jukeScroll -= c.Wheel() * ScrollStepPx
 	}
-	track := sdl.Rect{X: x + wide - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
+	track := sdl.Rect{X: x + wide - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar("jukescroll", track, a.jukeScroll, int32(matches)*lineH, listH)
 	rowY := listTop - a.jukeScroll
-	rowW := wide - scrollBarW - 6
+	rowW := wide - ScrollBarW - 6
 	for i := range a.jukeCache {
 		pl := &a.jukeCache[i]
 		if query != "" && !strings.Contains(strings.ToLower(pl.Name), query) {
@@ -312,7 +312,7 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
 	c := a.ctx
 	c.Fill(r, ColPanel)
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		c.Border(r, ColAccent)
 	}
 	bx := r.X + r.W - 30
@@ -407,13 +407,13 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	lineH := int32(28)
 	listTop := y
 	listH := bottom - listTop
-	if c.hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.Wheel() * scrollStepPx
+	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
+		a.jukeScroll -= c.Wheel() * ScrollStepPx
 	}
-	track := sdl.Rect{X: x + wide - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
+	track := sdl.Rect{X: x + wide - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar("jukeentscroll", track, a.jukeScroll, int32(rows)*lineH, listH)
 	rowY := listTop - a.jukeScroll
-	rowW := wide - scrollBarW - 6
+	rowW := wide - ScrollBarW - 6
 	for i := 0; i < rows; i++ {
 		if rowY > listTop+listH-lineH {
 			break
@@ -480,7 +480,7 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 		label = e.URL
 	}
 	titleHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
-	if c.hovering(titleHit) {
+	if c.Hovering(titleHit) {
 		c.Border(titleHit, ColPanelHi)
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
@@ -567,7 +567,7 @@ func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	c.Fill(r, ColPanelHi)
 	c.LabelClipped(r.X+4, r.Y+(r.H-14)/2, r.W-6, label, col)
 	c.Tooltip(r, "Bind a key (click, then press a key) — it fires on "+bareBindChordPrefix+"that key. Right-click clears.")
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		if c.Clicked() {
 			a.jukeBindFor = target
 			c.Blur() // the capture owns the next keypress

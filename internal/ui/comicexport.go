@@ -334,7 +334,7 @@ func (a *App) drawComicBubble(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 		}
 		tag := sdl.Rect{X: bubble.X + 6, Y: bubble.Y - comicNameTagH + 1, W: nameW, H: comicNameTagH}
 		c.Fill(tag, comicNameFill)
-		a.ctx.labelEmoji(c.ChatFontFor(DefaultScalePct, sc.ShownameText), c.EmojiFont(DefaultScalePct), tag.X+7, tag.Y+3, tag.W-12, sc.ShownameText, comicNameInk, false)
+		a.ctx.LabelEmoji(c.ChatFontFor(DefaultScalePct, sc.ShownameText), c.EmojiFont(DefaultScalePct), tag.X+7, tag.Y+3, tag.W-12, sc.ShownameText, comicNameInk, false)
 	}
 }
 

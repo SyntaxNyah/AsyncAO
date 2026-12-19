@@ -146,7 +146,7 @@ func (a *App) fontFamilyField(id string, r sdl.Rect, value, placeholder string) 
 	for i := range n {
 		row := sdl.Rect{X: list.X + 1, Y: list.Y + int32(i)*fontPickRowH, W: list.W - 2, H: fontPickRowH}
 		name := fp.names[fp.match[i]]
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.Fill(row, ColPanelHi)
 		}
 		c.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, ColText)

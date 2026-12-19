@@ -243,7 +243,7 @@ func (a *App) openLayoutEditor() {
 // layoutEditFence claims the pointer for the editor before themed widgets draw, so they stay inert.
 func (a *App) layoutEditFence() {
 	if a.layoutEdit {
-		a.ctx.SetModal(true) // hovering() blanks everywhere; the editor uses raw pointIn
+		a.ctx.SetModal(true) // Hovering() blanks everywhere; the editor uses raw PointIn
 	}
 }
 

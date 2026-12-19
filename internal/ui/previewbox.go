@@ -236,10 +236,10 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		p.closeSpritePreview()
 		return
 	}
-	overBox := c.hovering(p.previewFrameRect)
+	overBox := c.Hovering(p.previewFrameRect)
 	// The trigger id goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
 	trigger, armed := c.HoverPreviewTrigger()
-	overTrigger := armed && c.hovering(trigger)
+	overTrigger := armed && c.Hovering(trigger)
 	if overTrigger && !overBox {
 		p.previewEntered = false       // back on a cell → (re)enter the travel phase
 		p.previewTriggerRect = trigger // remember it so the corridor spans cell→box
@@ -252,7 +252,7 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		if !overBox && !overTrigger {
 			p.closeSpritePreview() // used the box, then left it → close
 		}
-	case overTrigger || overBox || c.hovering(unionRect(p.previewTriggerRect, p.previewFrameRect)):
+	case overTrigger || overBox || c.Hovering(UnionRect(p.previewTriggerRect, p.previewFrameRect)):
 		// still on the cell, the box, or the corridor between them → keep it up to travel
 	default:
 		p.closeSpritePreview() // strayed off the travel path → close
@@ -285,24 +285,24 @@ func (p *previewBox) overlayPreviewCloseEdge() {
 	p.overlayPreviewBase = ""
 }
 
-// previewOwnerMark is the mark for pushOverlayOwner: our publication, else the current registry depth, which suspends
+// previewOwnerMark is the mark for PushOverlayOwner: our publication, else the current registry depth, which suspends
 // nothing. A zero mark would suspend every rect in the registry.
 func (p *previewBox) previewOwnerMark() int {
 	if p.previewFence.on {
 		return p.previewFence.mark
 	}
-	return p.owner.ctx.overlayFenceMark()
+	return p.owner.ctx.OverlayMark()
 }
 
 // fenceSpritePreview publishes the box's footprint as an overlay block, so a click on it does not also fire rows
 // beneath. Call after fenceCompactToolbox; the footprint is last frame's rect.
 func (p *previewBox) fenceSpritePreview() {
 	c := p.owner.ctx
-	p.previewFence = previewFenceLatch{mark: c.overlayFenceMark()}
+	p.previewFence = previewFenceLatch{mark: c.OverlayMark()}
 	if p.previewBase == "" || p.previewFrameRect.W <= 0 || p.previewFrameRect.H <= 0 {
 		return
 	}
-	c.fenceOverlay(p.previewFrameRect)
+	c.AddOverlay(p.previewFrameRect)
 	p.previewFence.on = true
 }
 
@@ -316,8 +316,8 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 		return
 	}
 	// fenceSpritePreview would also block this box's own buttons, so suspend it for them.
-	prevOwner := c.pushOverlayOwner(p.previewOwnerMark())
-	defer c.popOverlayOwner(prevOwner)
+	prevOwner := c.PushOverlayOwner(p.previewOwnerMark())
+	defer c.PopOverlayOwner(prevOwner)
 	env := p.env()
 	page, ok := p.view.pageForSource(env)
 	ready := ok && len(page.Frames) > 0
@@ -419,7 +419,7 @@ func (p *previewBox) handlePreviewInput() {
 	c := a.ctx
 	mx, my := c.Mouse()
 	// Clear before any early return, so a pass that publishes nothing can't replay a courtroom frame's stale mark into
-	// pushOverlayOwner.
+	// PushOverlayOwner.
 	p.previewFence = previewFenceLatch{}
 	if p.previewBase == "" {
 		p.previewDrag = false
@@ -452,16 +452,16 @@ func (p *previewBox) handlePreviewInput() {
 		return
 	}
 	// Claim the wheel so the list or grid under the box doesn't also scroll.
-	if c.Wheel() != 0 && c.hovering(box) {
+	if c.Wheel() != 0 && c.Hovering(box) {
 		p.previewZoom = int(value.Clamp(int32(p.previewZoom)+c.Wheel(), 1, previewZoomMax))
 		c.ClearWheel()
 	}
 	// Corner-grip resize: drag vertically to change the height; width follows the art's aspect on the next draw.
 	grip := previewGripRect(box)
-	if c.hovering(grip) {
+	if c.Hovering(grip) {
 		c.SetCursor(sdl.CursorResizeCorner)
 	}
-	if c.MouseDown() && !p.previewResize && !p.previewDrag && c.hovering(grip) {
+	if c.MouseDown() && !p.previewResize && !p.previewDrag && c.Hovering(grip) {
 		p.previewResize = true
 		p.previewResizeFrom = my
 		p.previewResizeBase = p.previewUserH
@@ -485,7 +485,7 @@ func (p *previewBox) handlePreviewInput() {
 		a.movePopup(sdl.Rect{X: body.X, Y: body.Y + chrome, W: body.W, H: body.H - chrome}, &pressed)
 		return
 	}
-	if c.MouseDown() && !p.previewDrag && c.hovering(body) && !c.hovering(detachB) && !c.hovering(pinB) && !c.hovering(closeB) {
+	if c.MouseDown() && !p.previewDrag && c.Hovering(body) && !c.Hovering(detachB) && !c.Hovering(pinB) && !c.Hovering(closeB) {
 		p.previewDrag = true
 		p.previewDragMoved = false
 		p.previewDragStart = [2]int32{mx, my}

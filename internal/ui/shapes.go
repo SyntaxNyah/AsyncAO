@@ -400,8 +400,8 @@ func (c *Ctx) RoundRect(r sdl.Rect, rad, thick int32, fill, border sdl.Color) {
 	c.FillRound(sdl.Rect{X: r.X + thick, Y: r.Y + thick, W: r.W - 2*thick, H: r.H - 2*thick}, max(rad-thick, 0), fill)
 }
 
-// drawCheck / drawCrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
-func (c *Ctx) drawCheck(x, y, s int32, col sdl.Color) {
+// DrawCheck / DrawCrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
+func (c *Ctx) DrawCheck(x, y, s int32, col sdl.Color) {
 	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
 	// The tick's three points, in percent of s.
 	const ax0, ay0, bx0, by0, cx0, cy0 = 15, 55, 40, 80, 85, 20
@@ -414,7 +414,7 @@ func (c *Ctx) drawCheck(x, y, s int32, col sdl.Color) {
 	}
 }
 
-func (c *Ctx) drawCrossMark(x, y, s int32, col sdl.Color) {
+func (c *Ctx) DrawCrossMark(x, y, s int32, col sdl.Color) {
 	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
 	// The cross spans lo..hi percent of s on both axes.
 	const lo, hi = 20, 80
@@ -428,13 +428,13 @@ func (c *Ctx) drawCrossMark(x, y, s int32, col sdl.Color) {
 // strokePasses is how many one-pixel offset passes draw a tick or cross: a readable stroke width.
 const strokePasses = 3
 
-// pointIn is a raw hit test that ignores modal and overlay blocking.
-func pointIn(x, y int32, r sdl.Rect) bool {
+// PointIn is a raw hit test that ignores modal and overlay blocking.
+func PointIn(x, y int32, r sdl.Rect) bool {
 	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
 }
 
-// unionRect is the smallest rect covering both; a zero-area rect contributes nothing.
-func unionRect(a, b sdl.Rect) sdl.Rect {
+// UnionRect is the smallest rect covering both; a zero-area rect contributes nothing.
+func UnionRect(a, b sdl.Rect) sdl.Rect {
 	if a.W <= 0 || a.H <= 0 {
 		return b
 	}

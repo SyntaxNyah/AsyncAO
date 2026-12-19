@@ -160,7 +160,7 @@ func (a *App) drawFxPicker(w, h int32) {
 	y := r.Y + 4
 	for _, e := range fxEffectOrder {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.Fill(row, ColPanelHi)
 			if c.Clicked() {
 				a.draftRef().ICEffect = e
@@ -184,7 +184,7 @@ func (a *App) drawFxPicker(w, h int32) {
 	y += fxPickerRow
 	for _, b := range inlineMarkupButtons {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.Fill(row, ColPanelHi)
 			if c.Clicked() {
 				a.insertICInline(b.code)

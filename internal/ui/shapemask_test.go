@@ -37,7 +37,7 @@ func newShapeTestApp(t *testing.T) (*App, func()) {
 // key-listing API, so we probe the enumerated set the design promises).
 func shapeMasksResidentCount(a *App, kind string) int {
 	n := 0
-	for tier := 0; tier < shapeRadiusTiers; tier++ {
+	for tier := 0; tier < ShapeRadiusTiers; tier++ {
 		for _, role := range []string{shapeRoleFill, shapeRoleStroke} {
 			if page, ok := a.d.Store.Get(shapeTexKey(kind, role, tier)); ok && page != nil {
 				n++
@@ -54,20 +54,20 @@ func TestChromeShapeMaskBuildAndBounded(t *testing.T) {
 	a, done := newShapeTestApp(t)
 	defer done()
 
-	a.d.Prefs.SetChromeShape(shapeRounded)
+	a.d.Prefs.SetChromeShape(ShapeRounded)
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 
-	want := shapeRadiusTiers * 2 // fill + stroke per tier
-	if got := shapeMasksResidentCount(a, shapeRounded); got != want {
+	want := ShapeRadiusTiers * 2 // fill + stroke per tier
+	if got := shapeMasksResidentCount(a, ShapeRounded); got != want {
 		t.Fatalf("rounded masks resident = %d, want %d (tiers×roles)", got, want)
 	}
 	// A tier past the cap must never be uploaded — probing it is a miss.
-	if _, ok := a.d.Store.Get(shapeTexKey(shapeRounded, shapeRoleFill, shapeRadiusTiers)); ok {
-		t.Fatalf("a tier beyond shapeRadiusTiers=%d was uploaded — cache is unbounded", shapeRadiusTiers)
+	if _, ok := a.d.Store.Get(shapeTexKey(ShapeRounded, shapeRoleFill, ShapeRadiusTiers)); ok {
+		t.Fatalf("a tier beyond shapeRadiusTiers=%d was uploaded — cache is unbounded", ShapeRadiusTiers)
 	}
 	// Total distinct shape masks across every kind is bounded by
-	// len(shapeMaskKinds) × shapeRadiusTiers × 2 — the enumerated ceiling.
-	max := len(shapeMaskKinds) * shapeRadiusTiers * 2
+	// len(shapeMaskKinds) × ShapeRadiusTiers × 2 — the enumerated ceiling.
+	max := len(shapeMaskKinds) * ShapeRadiusTiers * 2
 	total := 0
 	for _, k := range shapeMaskKinds {
 		total += shapeMasksResidentCount(a, k)
@@ -84,14 +84,14 @@ func TestBuildShapeMasksIdempotent(t *testing.T) {
 	a, done := newShapeTestApp(t)
 	defer done()
 
-	a.d.Prefs.SetChromeShape(shapePillKey)
+	a.d.Prefs.SetChromeShape(ShapePillKey)
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
-	first := shapeMasksResidentCount(a, shapePillKey)
+	first := shapeMasksResidentCount(a, ShapePillKey)
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
-	second := shapeMasksResidentCount(a, shapePillKey)
-	if first != second || second != shapeRadiusTiers*2 {
-		t.Fatalf("rebuild changed resident count: %d then %d, want %d", first, second, shapeRadiusTiers*2)
+	second := shapeMasksResidentCount(a, ShapePillKey)
+	if first != second || second != ShapeRadiusTiers*2 {
+		t.Fatalf("rebuild changed resident count: %d then %d, want %d", first, second, ShapeRadiusTiers*2)
 	}
 }
 
@@ -104,7 +104,7 @@ func TestSharpDefaultNoShapedPath(t *testing.T) {
 	defer done()
 
 	// Default prefs are "sharp".
-	if got := a.d.Prefs.ChromeShape(); got != shapeSharp {
+	if got := a.d.Prefs.ChromeShape(); got != ShapeSharp {
 		t.Fatalf("default shape = %q, want sharp", got)
 	}
 	a.refreshShapeMasks()
@@ -114,14 +114,14 @@ func TestSharpDefaultNoShapedPath(t *testing.T) {
 	if a.ctx.shape.Fill != nil || a.ctx.shape.Stroke != nil {
 		t.Fatalf("sharp must leave mask pointers nil")
 	}
-	if n := shapeMasksResidentCount(a, shapeRounded) + shapeMasksResidentCount(a, shapePillKey); n != 0 {
+	if n := shapeMasksResidentCount(a, ShapeRounded) + shapeMasksResidentCount(a, ShapePillKey); n != 0 {
 		t.Fatalf("sharp uploaded %d masks, want 0 (sharp has no mask)", n)
 	}
-	// FillShaped/borderShaped on the sharp path must not touch the store or
+	// FillShaped/BorderShaped on the sharp path must not touch the store or
 	// panic — they route straight to Fill/Border. (Draw is a no-op assertion:
 	// it simply must not crash and must not set masks.)
 	a.ctx.FillShaped(sdl.Rect{X: 0, Y: 0, W: 40, H: 20}, ColPanel)
-	a.ctx.borderShaped(sdl.Rect{X: 0, Y: 0, W: 40, H: 20}, ColAccent)
+	a.ctx.BorderShaped(sdl.Rect{X: 0, Y: 0, W: 40, H: 20}, ColAccent)
 	if a.ctx.shaped() {
 		t.Fatalf("sharp FillShaped/borderShaped must not enable the shaped path")
 	}
@@ -133,7 +133,7 @@ func TestChromeShapeActivates(t *testing.T) {
 	a, done := newShapeTestApp(t)
 	defer done()
 
-	a.d.Prefs.SetChromeShape(shapePillKey)
+	a.d.Prefs.SetChromeShape(ShapePillKey)
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.refreshShapeMasks()
 	if !a.ctx.shaped() {
@@ -159,7 +159,7 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 	a, done := newShapeTestApp(t)
 	defer done()
 
-	a.d.Prefs.SetChromeShape(shapePillKey)
+	a.d.Prefs.SetChromeShape(ShapePillKey)
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.refreshShapeMasks()
 	if !a.ctx.shaped() {
@@ -172,7 +172,7 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 		c.ButtonCol(r, "Play", ColPanel, ColPanelHi, ColAccent, ColText)
 		// The raw shaped primitives too (panel-body adoption path).
 		c.FillShaped(r, ColPanel)
-		c.borderShaped(r, ColAccent)
+		c.BorderShaped(r, ColAccent)
 	}
 	draw() // warm the text-texture cache + any lazy renderer state
 	if n := testing.AllocsPerRun(200, draw); n != 0 {
@@ -191,7 +191,7 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	a, done := newShapeTestApp(t)
 	defer done()
 
-	a.d.Prefs.SetChromeShape(shapePillKey)
+	a.d.Prefs.SetChromeShape(ShapePillKey)
 	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.refreshShapeMasks() // prime the resolve memo
 	if !a.ctx.shaped() {

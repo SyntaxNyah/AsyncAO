@@ -196,13 +196,13 @@ func (a *App) startCensus() {
 		return
 	}
 	a.censusStarted = true
-	a.censusReq = make(chan rune, censusQueueCap)
+	a.censusReq = make(chan rune, CensusQueueCap)
 	a.censusRes = make(chan []byte, 2)
 	req, res := a.censusReq, a.censusRes
 	go func() {
 		fc := &fontCensus{}
 		defer fc.close()
-		sent := make(map[string]bool, censusFaceCap) // never hand back the same file twice
+		sent := make(map[string]bool, CensusFaceCap) // never hand back the same file twice
 		delivered := 0
 		for r := range req {
 			path := fc.find(r)
@@ -221,7 +221,7 @@ func (a *App) startCensus() {
 			default:
 				continue // the render thread hasn't drained yet; it will re-ask
 			}
-			if delivered >= censusFaceCap {
+			if delivered >= CensusFaceCap {
 				// The chain is full: release the file handles, since on Windows an open handle blocks replacing a font.
 				// The render side stops asking at the same cap, so no request is stranded.
 				fc.close()
@@ -242,7 +242,7 @@ func (a *App) drainMissingRunes() {
 	if !a.d.Prefs.Load().FontCensus {
 		return
 	}
-	if a.ctx.censusFaceCount() >= censusFaceCap {
+	if a.ctx.CensusFaceCount() >= CensusFaceCap {
 		return // the chain is already at its cap; more faces would be evicted anyway
 	}
 	a.startCensus()

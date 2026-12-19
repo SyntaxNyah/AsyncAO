@@ -77,7 +77,7 @@ func (a *App) drawEmoteFavStar(cell sdl.Rect, realIdx int) bool {
 	if fav {
 		col = ColStar
 	}
-	if fav || c.hovering(cell) {
+	if fav || c.Hovering(cell) {
 		c.Fill(sr, ColPanelHi) // backing for contrast only when it matters
 	}
 	c.IconLabel(sr, "★", col)

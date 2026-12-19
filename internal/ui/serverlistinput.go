@@ -216,7 +216,7 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 		drag.pressed = ""
 		return
 	}
-	if c.Pressed() && c.Dragging() == "" && c.hovering(view) {
+	if c.Pressed() && c.Dragging() == "" && c.Hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
 			_, my := c.Mouse()

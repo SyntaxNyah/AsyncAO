@@ -100,7 +100,7 @@ func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	// minus its padding, and the label starts one tick box + gap in from formX.
 	const formX = int32(200) // any origin; only the WIDTH matters to the arithmetic
 	formW := int32(settMinCardW) - 2*settCardPadX
-	labelX := formX + checkboxBoxPx + checkboxLabelGapPx
+	labelX := formX + CheckboxBoxPx + CheckboxLabelGapPx
 	right := formX + formW
 
 	// Pre-fix state: no limit armed. Count how many labels overrun the card.
@@ -116,8 +116,8 @@ func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	t.Logf("settings rows that overrun a %d px card unbounded: %d of %d", formW, overflowed, len(labels))
 
 	// Armed: nothing may escape.
-	prev := c.pushRowLabelLimit(right)
-	defer c.popRowLabelLimit(prev)
+	prev := c.PushRowLabelLimit(right)
+	defer c.PopRowLabelLimit(prev)
 	for _, s := range labels {
 		shown, fit := c.fitRowLabel(labelX, s)
 		w := c.TextWidth(shown)
@@ -127,7 +127,7 @@ func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 		if fit && shown != s {
 			t.Errorf("fitRowLabel reported a fit but changed the text: %.40q", s)
 		}
-		// (The converse is deliberately not asserted: truncateLabelTo keeps AO2's rule
+		// (The converse is deliberately not asserted: TruncateLabelTo keeps AO2's rule
 		// that a label which would collapse to a lone "…" is returned WHOLE, so
 		// fit=false with the text unchanged is a legal — if never reached at this
 		// width — outcome. The overflow check above is the invariant that matters.)
@@ -198,9 +198,9 @@ func TestCheckboxHonoursTheRowLabelLimit(t *testing.T) {
 	// that a row was shortened) is what we read back.
 	c.mouseX, c.mouseY = x+1, y
 
-	prev := c.pushRowLabelLimit(right)
+	prev := c.PushRowLabelLimit(right)
 	c.Checkbox(x, y, long, false)
-	c.popRowLabelLimit(prev)
+	c.PopRowLabelLimit(prev)
 
 	if sawLabel != long {
 		t.Errorf("onRow received %q, want the FULL label %q — search would stop matching the sentence a row had to shorten", sawLabel, long)
@@ -237,9 +237,9 @@ func TestLabelAndLabelClippedHonourTheRowLabelLimit(t *testing.T) {
 
 	// Label reports the width of what it DREW; under the armed limit that is the
 	// ellipsised text, which fits the card edge.
-	prev := c.pushRowLabelLimit(right)
+	prev := c.PushRowLabelLimit(right)
 	labelW := c.Label(x, y, long, ColText)
-	c.popRowLabelLimit(prev)
+	c.PopRowLabelLimit(prev)
 	if x+labelW > right {
 		t.Errorf("Label drew past the armed row-label limit (%d > %d) — a settings help line would run off the card again (F2)", x+labelW, right)
 	}
@@ -248,10 +248,10 @@ func TestLabelAndLabelClippedHonourTheRowLabelLimit(t *testing.T) {
 	// strictly narrower than unarmed, or it is hard-clipping instead of ellipsising.
 	c.LabelClipped(x, y, maxW, long, ColText)
 	unarmedW := c.drawDst.W
-	prev = c.pushRowLabelLimit(right)
+	prev = c.PushRowLabelLimit(right)
 	c.LabelClipped(x, y, maxW, long, ColText)
 	armedW := c.drawDst.W
-	c.popRowLabelLimit(prev)
+	c.PopRowLabelLimit(prev)
 	if armedW >= unarmedW {
 		t.Errorf("LabelClipped drew the label as wide armed (%d px) as unarmed (%d px) — it did not ellipsise at the card edge (F2)", armedW, unarmedW)
 	}

@@ -389,7 +389,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 		if len([]rune(row)) <= 1 {
 			continue // a lone rune wider than the column can't be split any further
 		}
-		if w := a.logDrawnWidthNamed(elemServerChatlog, a.oocPct, row, "", false, false); w > colW {
+		if w := a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, row, "", false, false); w > colW {
 			t.Errorf("OOC row %d %q draws %d px wide, column is %d — it will overflow", i, row, w, colW)
 		}
 	}
@@ -408,7 +408,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 		if len([]rune(row.text)) <= 1 {
 			continue
 		}
-		if w := a.logDrawnWidthNamed(elemICChatlog, a.logPct, row.text, "", false, false); w > colW {
+		if w := a.logDrawnWidthNamed(ElemICChatlog, a.logPct, row.text, "", false, false); w > colW {
 			t.Errorf("IC row %d %q draws %d px wide, column is %d — it will overflow", i, row.text, w, colW)
 		}
 	}
@@ -438,8 +438,8 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 	// invisible: a bold speaker must measure WIDER than the plain whole-line width.
 	const speaker = "Crystalwarrior"
 	const probe = speaker + ": map"
-	if bold, plain := a.logDrawnWidthNamed(elemServerChatlog, a.oocPct, probe, speaker, false, true),
-		a.logDrawnWidthNamed(elemServerChatlog, a.oocPct, probe, "", false, false); bold <= plain {
+	if bold, plain := a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, probe, speaker, false, true),
+		a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, probe, "", false, false); bold <= plain {
 		t.Fatalf("fixture must show a bold-name delta: bold %d px, plain %d px for %q", bold, plain, probe)
 	}
 
@@ -459,7 +459,7 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 		if i == 0 {
 			sp = speaker
 		}
-		if w := a.logDrawnWidthNamed(elemServerChatlog, a.oocPct, row, sp, false, true); w > colW {
+		if w := a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, row, sp, false, true); w > colW {
 			t.Errorf("OOC row %d %q draws %d px wide (bold speaker), column is %d — it will overflow", i, row, w, colW)
 		}
 	}

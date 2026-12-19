@@ -389,7 +389,7 @@ func (a *App) paintPopup(i int) {
 		}
 	}
 	c.FinishFrame()
-	c.drawTooltip(p.frame.X+p.frame.W, p.frame.Y+p.frame.H)
+	c.DrawTooltip(p.frame.X+p.frame.W, p.frame.Y+p.frame.H)
 	if !k.takesKeys { // a pick puts the caret into the chat field, which the main window has
 		c.PassFocusRequest(main)
 	}
@@ -535,7 +535,7 @@ func (a *App) popupButton(handle sdl.Rect) sdl.Rect {
 func (a *App) drawPopupButton(i int, b sdl.Rect) {
 	c := a.ctx
 	col := ColPanelHi
-	if c.hovering(b) {
+	if c.Hovering(b) {
 		col = ColAccent
 	}
 	c.Fill(b, col)

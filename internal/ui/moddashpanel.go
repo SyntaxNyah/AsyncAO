@@ -638,17 +638,17 @@ func (a *App) drawModDashRoster(r sdl.Rect) {
 	rows := a.playerRosterRows(speaker) // flat for a /ga, area-grouped (with headers) for a /gas
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	if !c.Ctrl() {
-		a.activeScreen().modDashScroll -= c.WheelIn(r) * scrollStepPx
+		a.activeScreen().modDashScroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	contentH := int32(0)
 	for i := range rows {
 		contentH += modRowHeight(rows[i], a.modDashPct)
 	}
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	a.activeScreen().modDashScroll = c.VScrollbar("moddashroster", track, a.activeScreen().modDashScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - scrollBarW - 4
+	rowW := r.W - ScrollBarW - 4
 	rowY := r.Y - a.activeScreen().modDashScroll
 	for i := range rows {
 		rh := modRowHeight(rows[i], a.modDashPct)
@@ -686,7 +686,7 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 		c.Fill(rrow, ColAccent)
 	case checked:
 		c.Fill(rrow, sdl.Color{R: modDashChipOn.R, G: modDashChipOn.G, B: modDashChipOn.B, A: 50}) // subtle "ticked" tint
-	case c.hovering(rrow):
+	case c.Hovering(rrow):
 		c.Fill(rrow, ColPanelHi)
 	}
 
@@ -741,16 +741,16 @@ func (a *App) drawModDashAudit(r sdl.Rect) {
 	}
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	if !c.Ctrl() {
-		a.activeScreen().modAuditScroll -= c.WheelIn(r) * scrollStepPx
+		a.activeScreen().modAuditScroll -= c.WheelIn(r) * ScrollStepPx
 	}
 	font := c.LogFont(a.modDashPct)
 	auditRowH := auditRowHeight(int32(font.Height())) // two-line row, scales with the zoom
 	contentH := int32(len(a.activeScreen().modAudit)) * auditRowH
-	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
 	a.activeScreen().modAuditScroll = c.VScrollbar("moddashaudit", track, a.activeScreen().modAuditScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - scrollBarW - 8
+	rowW := r.W - ScrollBarW - 8
 	subLineY := int32(font.Height()) + modAuditSubLinePad // second line sits one scaled line + slack below the first
 	rowY := r.Y - a.activeScreen().modAuditScroll
 	for i := len(a.activeScreen().modAudit) - 1; i >= 0; i-- { // newest first

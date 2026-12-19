@@ -332,7 +332,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 			a.hkCapture = def.id // arm capture for this action
 			c.Blur()             // the capture owns the next keypress
 		}
-		if c.RightClicked() && c.hovering(br) {
+		if c.RightClicked() && c.Hovering(br) {
 			a.d.Prefs.SetHotkey(def.id, "") // reset to the built-in default
 			if a.hkCapture == def.id {
 				a.hkCapture = ""

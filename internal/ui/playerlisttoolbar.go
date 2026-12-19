@@ -24,7 +24,7 @@ const (
 	// plStripLabelOffY drops a plain text label to the optical centre of a line; the Music header uses it.
 	plStripLabelOffY = int32(5)
 	// plStripMinItemPx is the narrowest line worth placing a control on: a bare tick box plus its label gap.
-	plStripMinItemPx = checkboxBoxPx + checkboxLabelGapPx
+	plStripMinItemPx = CheckboxBoxPx + CheckboxLabelGapPx
 	// plStripMinBodyPx is the roster height kept however many toolbar lines wrap: one area-header row.
 	plStripMinBodyPx = playerHeaderH
 	// plStripMenuPx is the square overflow button, equal to plStripRowH so it shares the row's baseline.

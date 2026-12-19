@@ -145,14 +145,14 @@ func (a *App) drawSfxBrowser(w, h int32) {
 	}
 	c.Border(listR, ColPanelHi)
 	if !c.Ctrl() {
-		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * scrollStepPx
+		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * ScrollStepPx
 	}
 	contentH := int32(len(rows)) * sfxBrowserRowH
-	track := sdl.Rect{X: listR.X + listR.W - scrollBarW, Y: listR.Y, W: scrollBarW, H: listR.H}
+	track := sdl.Rect{X: listR.X + listR.W - ScrollBarW, Y: listR.Y, W: ScrollBarW, H: listR.H}
 	a.activeScreen().sfxBrowserScroll = c.VScrollbar("sfxbrowserlist", track, a.activeScreen().sfxBrowserScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
-	rowW := listR.W - scrollBarW - 4
+	rowW := listR.W - ScrollBarW - 4
 	rowY := listR.Y - a.activeScreen().sfxBrowserScroll
 	for i := range rows {
 		if rowY > listR.Y+listR.H {
@@ -180,7 +180,7 @@ func (a *App) sfxBrowserHasExact(name string) bool {
 // browser. The buttons consume their click so the body Use doesn't also fire. useLabel replaces the name.
 func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 	c := a.ctx
-	if c.hovering(r) {
+	if c.Hovering(r) {
 		c.Fill(r, ColPanelHi)
 	}
 	consumed := false
@@ -208,7 +208,7 @@ func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 	}
 	c.LabelClipped(labelX, r.Y+(r.H-14)/2, r.X+r.W-labelX-4, label, ColText)
 	// Right-click auditions without using, via previewSFX; consumed so it can't reach the backdrop's close-on-click.
-	if c.hovering(r) && c.RightClicked() {
+	if c.Hovering(r) && c.RightClicked() {
 		c.TakeRightClick()
 		a.previewSFX(name)
 		return

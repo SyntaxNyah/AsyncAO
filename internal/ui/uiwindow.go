@@ -97,7 +97,7 @@ func (c *Ctx) MiddleHeld() bool { return c.middleHeld }
 func (c *Ctx) PressPos() (x, y int32) { return c.downX, c.downY }
 
 // PressIn reports that the left button last went down inside r.
-func (c *Ctx) PressIn(r sdl.Rect) bool { return pointIn(c.downX, c.downY, r) }
+func (c *Ctx) PressIn(r sdl.Rect) bool { return PointIn(c.downX, c.downY, r) }
 
 // ForgetPress drops where the button went down, so letting go counts as no click on anything.
 func (c *Ctx) ForgetPress() { c.downX, c.downY = -1, -1 }
@@ -213,7 +213,7 @@ func (c *Ctx) RouteUndoChords() {
 }
 
 // MouseIn reports the pointer inside r, ignoring clips and open modals; hovering is the check that honours them.
-func (c *Ctx) MouseIn(r sdl.Rect) bool { return pointIn(c.mouseX, c.mouseY, r) }
+func (c *Ctx) MouseIn(r sdl.Rect) bool { return PointIn(c.mouseX, c.mouseY, r) }
 
 // WindowFocused reports whether the window has input focus and isn't minimised, to gate desktop toasts to when you're
 // tabbed away. A nil window (headless) reads as focused so tests never toast. Render thread only.

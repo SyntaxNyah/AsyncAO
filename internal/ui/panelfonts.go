@@ -16,24 +16,24 @@ import (
 type panelFontRow struct {
 	// id is the AO2 identifier and the persisted key; a theme.FontElements index could re-point saved overrides.
 	id    string
-	el    themeFontElem
+	el    ThemeFontElem
 	label string
 	hint  string
 }
 
 // panelFontRows is the Settings order: chatbox text first, debug_log last.
 var panelFontRows = [...]panelFontRow{
-	{id: "message", el: elemMessage, label: "Chat message", hint: "what characters say, in the chatbox"},
-	{id: "showname", el: elemShowname, label: "Character name", hint: "the name above the chatbox"},
-	{id: "ic_chatlog", el: elemICChatlog, label: "IC log", hint: "the scrollback of in-character lines"},
-	{id: "server_chatlog", el: elemServerChatlog, label: "OOC log", hint: "server and out-of-character messages"},
-	{id: "music_list", el: elemMusicList, label: "Music list", hint: "track names in the jukebox"},
-	{id: "music_name", el: elemMusicName, label: "Now playing", hint: "the current track's name"},
-	{id: "area_list", el: elemAreaList, label: "Area list", hint: "room names and their details"},
-	{id: "player_list", el: elemPlayerList, label: "Player list", hint: "the roster of who is in the room"},
-	{id: "notes", el: elemNotes, label: "Notes", hint: "your own notes tab"},
-	{id: "wardrobe", el: elemWardrobe, label: "Wardrobe", hint: "names, folders and buttons in the Wardrobe"},
-	{id: "debug_log", el: elemDebugLog, label: "Debug log", hint: "the failure log a theme can show"},
+	{id: "message", el: ElemMessage, label: "Chat message", hint: "what characters say, in the chatbox"},
+	{id: "showname", el: ElemShowname, label: "Character name", hint: "the name above the chatbox"},
+	{id: "ic_chatlog", el: ElemICChatlog, label: "IC log", hint: "the scrollback of in-character lines"},
+	{id: "server_chatlog", el: ElemServerChatlog, label: "OOC log", hint: "server and out-of-character messages"},
+	{id: "music_list", el: ElemMusicList, label: "Music list", hint: "track names in the jukebox"},
+	{id: "music_name", el: ElemMusicName, label: "Now playing", hint: "the current track's name"},
+	{id: "area_list", el: ElemAreaList, label: "Area list", hint: "room names and their details"},
+	{id: "player_list", el: ElemPlayerList, label: "Player list", hint: "the roster of who is in the room"},
+	{id: "notes", el: ElemNotes, label: "Notes", hint: "your own notes tab"},
+	{id: "wardrobe", el: ElemWardrobe, label: "Wardrobe", hint: "names, folders and buttons in the Wardrobe"},
+	{id: "debug_log", el: ElemDebugLog, label: "Debug log", hint: "the failure log a theme can show"},
 }
 
 // The family field is widest because a path can be long.
@@ -49,7 +49,7 @@ func (a *App) applyPanelFontPrefs() {
 }
 
 // currentPanelSizePx is the size the element is drawn at now, shown in the size field when the user has set nothing.
-func (a *App) currentPanelSizePx(el themeFontElem) int {
+func (a *App) currentPanelSizePx(el ThemeFontElem) int {
 	return UIFontSize * a.elemPct(el, DefaultScalePct) / DefaultScalePct
 }
 
@@ -184,7 +184,7 @@ func (a *App) commitPanelSize(fieldID, rowID string, cur config.PanelFont, text 
 }
 
 // panelFontPlaceholder names the font in use now, so an empty box reads as "currently X".
-func (a *App) panelFontPlaceholder(el themeFontElem) string {
+func (a *App) panelFontPlaceholder(el ThemeFontElem) string {
 	if name := a.themeFaceNameFor(el); name != "" {
 		return "theme: " + name
 	}

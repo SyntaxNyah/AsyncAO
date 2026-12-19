@@ -83,9 +83,9 @@ func (a *App) drawChangelog(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
 
 	// One text column; the header row sits on the same margins so the title, the text and Back line up.
-	colW := w - 2*pad - scrollBarW - 2*pad
+	colW := w - 2*pad - ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 200, aboutMaxColW)
-	x0 := (w - scrollBarW - colW) / 2
+	x0 := (w - ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
@@ -112,8 +112,8 @@ func (a *App) drawChangelog(w, h int32) {
 	view := sdl.Rect{X: x0, Y: top, W: colW, H: viewH}
 	contentH := c.MarkdownHeight(a.changelogBlocks, colW) + pad
 
-	a.changelogScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * scrollStepPx
-	track := sdl.Rect{X: w - scrollBarW - pad, Y: top, W: scrollBarW, H: viewH}
+	a.changelogScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * ScrollStepPx
+	track := sdl.Rect{X: w - ScrollBarW - pad, Y: top, W: ScrollBarW, H: viewH}
 	a.changelogScroll = c.VScrollbar("changelogbar", track, a.changelogScroll, contentH, viewH)
 
 	c.DrawMarkdown(a.changelogBlocks, view, a.changelogScroll)

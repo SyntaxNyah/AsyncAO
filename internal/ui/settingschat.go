@@ -358,7 +358,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	if c.Button(sdl.Rect{X: pad + 306, Y: y - 1, W: 64, H: 22}, wheelLbl) {
 		a.activeScreen().showAreaWheel = !a.activeScreen().showAreaWheel
 	}
-	c.LabelClipped(pad+378, y+4, w-pad-378-scrollBarW, "hex like 4ac96c — blank = the stock green; marks the area you're in", ColTextDim)
+	c.LabelClipped(pad+378, y+4, w-pad-378-ScrollBarW, "hex like 4ac96c — blank = the stock green; marks the area you're in", ColTextDim)
 	y += 32
 	if a.activeScreen().showAreaWheel {
 		// The shared inline colour wheel (drawWheelPicker), writing back as hex; the extra button restores green.

@@ -46,13 +46,13 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 	lineH := int32(28)
 	listTop := y
 	listH := bottom - listTop
-	if c.hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeFavScroll -= c.Wheel() * scrollStepPx
+	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
+		a.jukeFavScroll -= c.Wheel() * ScrollStepPx
 	}
-	track := sdl.Rect{X: x + wide - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
+	track := sdl.Rect{X: x + wide - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
 	a.jukeFavScroll = c.VScrollbar("jukefavscroll", track, a.jukeFavScroll, int32(len(a.jukeFavs))*lineH, listH)
 	rowY := listTop - a.jukeFavScroll
-	rowW := wide - scrollBarW - 6
+	rowW := wide - ScrollBarW - 6
 	for _, ref := range a.jukeFavs {
 		if rowY > listTop+listH-lineH {
 			break
@@ -110,7 +110,7 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 	}
 	label += "   ·   " + a.jukeCache[ref.pl].Name // which playlist it lives in
 	titleHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
-	if c.hovering(titleHit) {
+	if c.Hovering(titleHit) {
 		c.Border(titleHit, ColPanelHi)
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}

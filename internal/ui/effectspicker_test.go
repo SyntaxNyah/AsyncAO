@@ -400,7 +400,7 @@ func TestEffectPreviewFiltersTheSoundSentinels(t *testing.T) {
 }
 
 // TestPreviewClearsWhenTheDropdownCloses (spec §1.d) — the preview box is PINNED
-// while the list is open (the modal capture blanks hovering(), so
+// while the list is open (the modal capture blanks Hovering(), so
 // closeSpritePreviewOnLeave would otherwise kill it on the next frame), which
 // means it must be taken down on the close EDGE. Without that the box outlives the
 // dropdown, the message and the rest of the session, with only its own x to close

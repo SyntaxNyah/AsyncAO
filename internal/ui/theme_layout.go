@@ -262,7 +262,7 @@ func (a *App) bakeToggleLabels(lay *themeLayoutCache) {
 		if !ok {
 			continue
 		}
-		short := truncateLabelTo(t.label, a.ctx.CheckboxLabelAvail(r), a.ctx.TextWidth)
+		short := TruncateLabelTo(t.label, a.ctx.CheckboxLabelAvail(r), a.ctx.TextWidth)
 		if short == t.label {
 			continue // fits: leave the key absent so the draw site uses the constant
 		}
@@ -406,7 +406,7 @@ func (a *App) drawThemeButton(key, label string, r sdl.Rect) bool {
 	if page, ok := a.themePage(themeBtnStem(key)); ok {
 		// Only the art rotates: the hover border and hit test stay the un-rotated rect.
 		c.DrawTextureRotated(a.themeFrame(page), r, a.themedRotationDeg(key))
-		hov := c.hovering(r)
+		hov := c.Hovering(r)
 		if hov {
 			c.Border(r, ColAccent)
 		}
@@ -503,7 +503,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	a.renderViewportZoomed(vp)
 	inChat := false
 	if box, ok := lay.rect("ao2_chatbox"); ok {
-		inChat = c.hovering(box)
+		inChat = c.Hovering(box)
 	}
 	a.handleViewportZoom(vp, inChat)
 	if a.activeScreen().vpZoom <= 1 {
@@ -600,7 +600,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			}
 			// Tab-local like the classic OOC box: the saved default is only the Settings field, so a name here can't
 			// follow to other tabs.
-			onP, onE := a.ctx.icFieldFonts(a.draftRef().OOCName) // CJK-safe OOC name (ASCII stays fast path)
+			onP, onE := a.ctx.ICFieldFonts(a.draftRef().OOCName) // CJK-safe OOC name (ASCII stays fast path)
 			a.draftRef().OOCName, _ = c.TextFieldEmoji("oocname", nameR, a.draftRef().OOCName, "OOC name", onP, onE)
 			if name := a.pickNameDropdown("oocpick", sdl.Rect{X: nameR.X + nameR.W + 2, Y: nameR.Y, W: dd, H: nameR.H}); name != "" {
 				a.draftRef().OOCName = name
@@ -669,7 +669,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// (courtroom.cpp:1334).
 	if in, ok := lay.rect("ao2_ic_chat_message"); ok {
 		var send bool
-		icPrimary, icEmoji := a.ctx.icFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
+		icPrimary, icEmoji := a.ctx.ICFieldFonts(a.draftRef().IC) // #M5: show typed emoji/unicode, not tofu
 		// AO2's own placeholder (courtroom.cpp ui_ic_chat_message). The counter band is declared before the field so
 		// text clips short of it.
 		counterOn := a.d.Prefs.Load().MessageCounter
@@ -677,7 +677,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		a.draftRef().IC, send = c.TextFieldEmoji(icFieldID, in, a.draftRef().IC, "Message in-character", icPrimary, icEmoji)
 		a.recallIC() // #8: Up/Down recall recently-sent lines when the IC field is focused
 		a.drawMsgCounter(in, counterOn)
-		// Mirrors the classic send site. fencePointer blanks only the mouse, so this keeps Enter from sending into a
+		// Mirrors the classic send site. BlockPointer blanks only the mouse, so this keeps Enter from sending into a
 		// room the server has already removed the user from.
 		if send && !a.serverNoticeDlg.open {
 			a.sendIC()
@@ -821,9 +821,9 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			nameR.W -= dd + 2
 		}
 		// CJK showname renders as real glyphs while typed; plain ASCII keeps the single-font fast path.
-		snPrimary, snEmoji := a.ctx.icFieldFonts(a.draftRef().Showname)
+		snPrimary, snEmoji := a.ctx.ICFieldFonts(a.draftRef().Showname)
 		if a.draftRef().Showname == "" {
-			snPrimary, snEmoji = a.ctx.icFieldFonts(namePlaceholder) // route a CJK placeholder too
+			snPrimary, snEmoji = a.ctx.ICFieldFonts(namePlaceholder) // route a CJK placeholder too
 		}
 		a.draftRef().Showname, _ = c.TextFieldEmoji("icshownameov", nameR, a.draftRef().Showname, namePlaceholder, snPrimary, snEmoji)
 		if name := a.pickNameDropdown("snpick", sdl.Rect{X: nameR.X + nameR.W + 2, Y: nameR.Y, W: dd, H: nameR.H}); name != "" {
@@ -1136,7 +1136,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 		}
 		// Right-click pins the preview, as the classic emote row does; it sets previewPinned only, never the
 		// preference.
-		if c.RightClicked() && c.hovering(btn) {
+		if c.RightClicked() && c.Hovering(btn) {
 			a.pinPreview()
 		}
 		// Hover preview: the scrubbed preanim when the emote has one, else the talking sprite.
@@ -1144,7 +1144,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 			a.previewHoveredEmote(me, e)
 		}
 		// Gated on hovering(btn) so the id concat runs only for the hovered cell.
-		if hoverNamesOn && c.hovering(btn) {
+		if hoverNamesOn && c.Hovering(btn) {
 			c.TooltipAfterDelay("emotename:"+e.Anim, btn, label, hoverNamesDelay)
 		}
 	}
@@ -1265,11 +1265,11 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	// label blank), so it keeps ColTextDim.
 	label, col := musicNothingPlaying, ColTextDim
 	if now := a.nowPlayingName(); now != "" {
-		label, col = now, a.elemInkOr(elemMusicName, true, ColAccent)
+		label, col = now, a.elemInkOr(ElemMusicName, true, ColAccent)
 	}
 	// The face folds the canvas scale in, as the themed chatbox does: music_name's rect is scaled, so a fixed size
 	// clips early.
-	font := a.elemLabelFontAtPct(elemMusicName, a.themedChatPct(elemMusicName, DefaultScalePct, lay), label)
+	font := a.elemLabelFontAtPct(ElemMusicName, a.themedChatPct(ElemMusicName, DefaultScalePct, lay), label)
 	dst := sdl.Rect{X: md.X + mn.X, Y: md.Y + mn.Y, W: mn.W, H: mn.H}
 	// ScrollText insets by leftMargin on both sides and reserves both in its fit test (scrolltext.cpp:47): see
 	// ao2MusicNameMarginPx.
@@ -1284,18 +1284,18 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	ty := dst.Y + (dst.H-fontLineH(font))/2
 	// Qt clips ui_music_name to its parent ui_music_display.
 	clipPrev := c.PushClip(md)
-	bold := a.elemBold(elemMusicName)
+	bold := a.elemBold(ElemMusicName)
 	// An overlong title marquees, as in ScrollText; a title that fits, or ReduceMotion, takes the ellipsized draw.
 	// Measured at the drawn weight: AO2's fit test uses the widget's font (scrolltext.cpp:45-47), and a title that fits
 	// only plain would otherwise get neither remedy and be cut mid-glyph.
-	w, measured := c.fontTextWidth(font, label, bold)
+	w, measured := c.FontTextWidth(font, label, bold)
 	if measured && marqueeScrolls(w, avail) && !a.d.Prefs.Load().ReduceMotionOn {
 		a.drawMusicMarquee(font, dst, inset, ty, label, col, bold)
 	} else {
 		shown := label
 		if measured && w > avail {
-			// truncateLabelTo ellipsizes so the cut reads as "there is more"; it measures at the drawn weight too.
-			shown = c.fitLabelToFont(font, label, avail, bold)
+			// TruncateLabelTo ellipsizes so the cut reads as "there is more"; it measures at the drawn weight too.
+			shown = c.FitLabelToFont(font, label, avail, bold)
 		}
 		// music_name_bold rides the raster: a 1 px-offset second pass scales with the UI and smears into a double
 		// image.
@@ -1316,7 +1316,7 @@ func (a *App) drawMusicMarquee(font *ttf.Font, dst sdl.Rect, inset, ty int32, la
 	tiled, elapsed := a.musicMarquee.frame(label, a.d.Viewport.AnimClock())
 	// Measured at the drawn weight: AO2's tile width uses the widget's font (scrolltext.cpp:62). A plain width would
 	// cut each tile's separator at the blit and under-step the repeat (scrolltext.cpp:79).
-	wholeW, ok := c.fontTextWidth(font, tiled, bold)
+	wholeW, ok := c.FontTextWidth(font, tiled, bold)
 	if !ok || wholeW <= 0 {
 		return
 	}

@@ -275,7 +275,7 @@ type themeApply struct {
 	fontPath string // the active theme's bundled font file (.ttf/.otf), "" = none (#6)
 
 	// Per-element courtroom_fonts.ini: the resolved size/face/bold table plus the distinct face files it points at
-	// (at most themeFaceCap), read off-thread. facePaths is the dedupe key; faceNames feeds the settings status line.
+	// (at most ThemeFaceCap), read off-thread. facePaths is the dedupe key; faceNames feeds the settings status line.
 	fontTable themeFontTable
 	faceData  [][]byte
 	facePaths []string
@@ -295,15 +295,15 @@ type themeApply struct {
 	userFontsDir string
 	// panelFace / panelPct are the resolved per-panel overrides: a 1-based index into faceData and a percent, both 0
 	// for "no override". Kept apart from fontTable so the precedence ladder lives in landThemeFonts.
-	panelFace [themeFontElemCount]int
-	panelPct  [themeFontElemCount]int
+	panelFace [ThemeFontElemCount]int
+	panelPct  [ThemeFontElemCount]int
 	// backdropLuma is the average luma of the theme's art behind each font element's rect; backdropSampled says
 	// whether there was any art. Filled here because res.images is only reachable on the apply goroutine (hard
 	// rule 2); used by the render-thread ink guard. Two arrays so the zero value means unknown: an int sentinel
 	// would read an unfilled themeApply as a black backdrop, which silently keeps black ink. Unsampled falls back
 	// to ColPanel (theme_layout.go's stage else-branch).
-	backdropLuma    [themeFontElemCount]int
-	backdropSampled [themeFontElemCount]bool
+	backdropLuma    [ThemeFontElemCount]int
+	backdropSampled [ThemeFontElemCount]bool
 }
 
 // themeStemChatbox is the chatbox skin's stem in themeTex / T1.

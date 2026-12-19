@@ -212,13 +212,13 @@ const (
 // wardButton draws a rounded button and reports a click; a disabled one never reports.
 func (a *App) wardButton(r sdl.Rect, label string, look int) bool {
 	c := a.ctx
-	hover := c.hovering(r) && look != wbDisabled
-	fill, edge, ink := wcButton, wcLineHi, wcText
+	hover := c.Hovering(r) && look != wbDisabled
+	fill, edge, ink := wcButton, ColLineHi, wcText
 	switch look {
 	case wbPrimary:
 		fill, edge, ink = a.ward.accent, a.ward.accent, wcAccentInk
 	case wbGhost:
-		fill, edge, ink = wcPanel, wcLineHi, wcSoft
+		fill, edge, ink = wcPanel, ColLineHi, wcSoft
 	case wbDanger:
 		fill, edge, ink = wcPanel, wcDangerLine, wcDangerSoft
 	case wbDangerSolid:
@@ -238,7 +238,7 @@ func (a *App) wardButton(r sdl.Rect, label string, look int) bool {
 
 // wardLineH is the line height of the face the Wardrobe draws with: its own panel font when one is set.
 func (a *App) wardLineH() int32 {
-	if f := a.ctx.chromeFace(); f != nil {
+	if f := a.ctx.ChromeFace(); f != nil {
 		return int32(f.Height())
 	}
 	return a.fontLineH()
@@ -260,7 +260,7 @@ func (a *App) wardSegment(r sdl.Rect, label string, on, enabled bool) bool {
 	case on:
 		c.FillRound(r, a.wardRad(wardRadSeg), a.ward.accent)
 		ink = wcAccentInk
-	case c.hovering(r):
+	case c.Hovering(r):
 		c.FillRound(r, a.wardRad(wardRadSeg), wcLine)
 	}
 	if label != "" {
@@ -277,7 +277,7 @@ func (a *App) wardPillGroup(outer sdl.Rect) {
 // wardField is a rounded text field: the kit's field without its frame, inside a box that turns blue while focused.
 func (a *App) wardField(id string, r sdl.Rect, value, placeholder string) (string, bool) {
 	c := a.ctx
-	edge := wcLineHi
+	edge := ColLineHi
 	if c.Focused() == id {
 		edge = a.ward.accent
 	}
@@ -290,7 +290,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	ward := &a.ward
-	defer c.popPanelFont(c.pushPanelFont(a.elemChromeFont(elemWardrobe, DefaultScalePct)))
+	defer c.PopPanelFont(c.PushPanelFont(a.elemChromeFont(ElemWardrobe, DefaultScalePct)))
 	ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
 	ward.padPx = int32(a.d.Prefs.Load().WardrobePadPx)
 	ward.nameAbove = a.d.Prefs.Load().WardrobeNameAbove
@@ -315,13 +315,13 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	c.Fill(panel, wcPanel)
 	// A dialog or menu on top takes the pointer from everything under it.
 	overlay := ward.addOpen || ward.moveMenu || ward.moreMenu
-	mouse := c.pointer()
+	mouse := c.Pointer()
 	if overlay {
-		c.hidePointer()
+		c.HidePointer()
 	}
 	if a.drawWardrobeBanner(panel) {
 		if overlay {
-			c.restorePointer(mouse)
+			c.RestorePointer(mouse)
 		}
 		return
 	}
@@ -332,7 +332,7 @@ func (a *App) drawWardrobePanel(w, h int32) {
 	content := sdl.Rect{X: body.X + drawerW, Y: body.Y + 1, W: body.W - drawerW, H: body.H - 1}
 	a.drawWardrobeContent(content)
 	if overlay {
-		c.restorePointer(mouse)
+		c.RestorePointer(mouse)
 		switch {
 		case ward.addOpen:
 			a.drawWardrobeAdd(panel)
@@ -416,7 +416,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 	c.LabelClipped(x, textY, right-x, lead, wcDim)
 	x += c.TextWidth(lead) + wardPanelPad
 	if x < right {
-		c.LabelClippedFont(c.chromeFace(), x, textY, right-x, name, wcText, true)
+		c.LabelClippedFont(c.ChromeFace(), x, textY, right-x, name, wcText, true)
 	}
 	return false
 }
@@ -483,7 +483,7 @@ func (a *App) drawWardrobeYou(r sdl.Rect) int32 {
 		if a.wardButton(b, "Take off iniswap", wbPrimary) {
 			a.takeOffIniswap()
 		}
-		if c.hovering(b) {
+		if c.Hovering(b) {
 			c.Tooltip(b, a.takeOffTip(ward.worn))
 		}
 		bottom = b.Y + b.H + wardPanelPad
@@ -510,7 +510,7 @@ func (a *App) courtWardrobeButton(r sdl.Rect) {
 		if c.ButtonCol(offR, "X", ColPanel, ColPanelHi, ColDanger, ColDanger) {
 			a.takeOffIniswap()
 		}
-		if c.hovering(offR) {
+		if c.Hovering(offR) {
 			c.Tooltip(offR, a.takeOffTip(worn))
 		}
 	}
@@ -633,7 +633,7 @@ func (a *App) drawWardrobeDrawer(r sdl.Rect) {
 		footH = 0 // no folders to add to yet
 	}
 	listR := sdl.Rect{X: r.X, Y: listTop, W: r.W - 1, H: r.Y + r.H - footH - listTop}
-	ward.drawerScroll = max(ward.drawerScroll-c.WheelIn(listR)*scrollStepPx, 0)
+	ward.drawerScroll = max(ward.drawerScroll-c.WheelIn(listR)*ScrollStepPx, 0)
 	prev := c.PushClip(listR)
 	y := listR.Y - ward.drawerScroll
 	for _, row := range ward.rows {
@@ -665,7 +665,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 	}
 	col := wardrobeColorOf(f.Color)
 	active := ward.source == row.source && (row.source != wardrobe.SourceUser || ward.folder == f.ID)
-	hover := c.hovering(r)
+	hover := c.Hovering(r)
 	canDrop := (ward.dragKind == wardDragChar && row.dropOK) || (ward.dragKind == wardDragFolder && !row.builtin && ward.dragID != f.ID)
 	dropping := canDrop && a.offerWardrobeDrop(r, wardDragFolder, f.ID)
 	switch {
@@ -752,13 +752,13 @@ func (a *App) drawWardrobeRowTools(f config.WardrobeFolder, r sdl.Rect) bool {
 		return sdl.Rect{X: b.X + (b.W-wardCheckIcon-wardOutline)/2, Y: b.Y + (b.H-wardCheckIcon-wardOutline)/2, W: wardCheckIcon + wardOutline, H: wardCheckIcon + wardOutline}
 	}
 	editFill, delFill := wcButton, wcDangerBg
-	if c.hovering(edit) {
-		editFill = wcLineHi
+	if c.Hovering(edit) {
+		editFill = ColLineHi
 	}
-	if c.hovering(del) {
+	if c.Hovering(del) {
 		delFill = wcDangerLine
 	}
-	c.RoundRect(edit, a.wardRad(wardRadSeg), 1, editFill, wcLineHi)
+	c.RoundRect(edit, a.wardRad(wardRadSeg), 1, editFill, ColLineHi)
 	c.Icon(IconPencil, iconIn(edit), wcSoft)
 	c.Tooltip(edit, "Name, icon and colour")
 	c.RoundRect(del, a.wardRad(wardRadSeg), 1, delFill, wcDangerLine)
@@ -804,7 +804,7 @@ func (a *App) wardNameField(id string, r sdl.Rect, text *string, exceptID, okLab
 func (a *App) drawWardrobeRename(f config.WardrobeFolder, r sdl.Rect) int32 {
 	ward := &a.ward
 	box := sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: wardFieldH + wardBtnH + 3*wardPanelPad}
-	a.ctx.RoundRect(box, a.wardRad(wardRadRow), 1, wcCard, wcLineHi)
+	a.ctx.RoundRect(box, a.wardRad(wardRadRow), 1, wcCard, ColLineHi)
 	bottom, ok, cancel := a.wardNameField("wardrename", sdl.Rect{X: r.X + wardPanelPad, Y: r.Y + wardPanelPad, W: r.W - 2*wardPanelPad}, &ward.renameText, f.ID, "Save")
 	switch {
 	case ok:
@@ -855,7 +855,7 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 	btnH := wardBtnH - wardPanelPad/2
 	h := 3*lh + wardFieldH + wardChoice + wardSwatch + 2*btnH + 9*wardPanelPad
 	box := sdl.Rect{X: r.X + wardRowGap, Y: r.Y, W: r.W - 2*wardRowGap, H: h}
-	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcCard, wcLineHi)
+	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcCard, ColLineHi)
 	in := sdl.Rect{X: box.X + wardPanelPad + wardRowGap, Y: box.Y + wardPanelPad + wardRowGap, W: box.W - 2*wardPanelPad - 2*wardRowGap}
 	y := in.Y
 	c.Label(in.X, y, "NAME", wcDim)
@@ -878,10 +878,10 @@ func (a *App) drawWardrobeLookPanel(f config.WardrobeFolder, r sdl.Rect) int32 {
 		switch {
 		case on:
 			c.RoundRect(b, a.wardRad(wardRadSeg), wardOutline, mixColor(wcCard, fcol, wardSelectedTint), fcol)
-		case c.hovering(b):
-			c.RoundRect(b, a.wardRad(wardRadSeg), 1, wcHover, wcLineHi)
+		case c.Hovering(b):
+			c.RoundRect(b, a.wardRad(wardRadSeg), 1, wcHover, ColLineHi)
 		default:
-			c.RoundRect(b, a.wardRad(wardRadSeg), 1, wcDrawer, wcLineHi)
+			c.RoundRect(b, a.wardRad(wardRadSeg), 1, wcDrawer, ColLineHi)
 		}
 		ink := wcSoft
 		if on {
@@ -942,10 +942,10 @@ func (a *App) drawWardrobeNewFolder(r sdl.Rect) {
 	if !ward.creating {
 		b := sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: wardBtnH}
 		fill := wcDrawer
-		if c.hovering(b) {
+		if c.Hovering(b) {
 			fill = wcHover
 		}
-		c.RoundRect(b, a.wardRad(wardRadRow), 1, fill, wcLineHi)
+		c.RoundRect(b, a.wardRad(wardRadRow), 1, fill, ColLineHi)
 		label := "New folder"
 		lw := c.TextWidth(label)
 		ix := b.X + (b.W-lw-wardIconPx-wardPanelPad)/2
@@ -1060,12 +1060,12 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 		return
 	}
 	fill := wcButton
-	if c.hovering(addR) {
-		fill = wcLineHi
+	if c.Hovering(addR) {
+		fill = ColLineHi
 	}
-	c.RoundRect(addR, a.wardRad(wardRadRow), 1, fill, wcLineHi)
+	c.RoundRect(addR, a.wardRad(wardRadRow), 1, fill, ColLineHi)
 	c.Icon(IconPlus, sdl.Rect{X: addR.X + wardSegPad - wardRowGap, Y: addR.Y + (addR.H-wardCheckIcon-wardOutline)/2, W: wardCheckIcon + wardOutline, H: wardCheckIcon + wardOutline}, wcText)
-	c.LabelClippedFont(c.chromeFace(), addR.X+wardSegPad+wardIconPx-wardRowGap, addR.Y+(addR.H-a.wardLineH())/2, addR.W, label, wcText, true)
+	c.LabelClippedFont(c.ChromeFace(), addR.X+wardSegPad+wardIconPx-wardRowGap, addR.Y+(addR.H-a.wardLineH())/2, addR.W, label, wcText, true)
 	if c.ClickedIn(addR) {
 		a.openWardrobeAdd(ward.source == wardrobe.SourceIniswaps)
 	}
@@ -1076,7 +1076,7 @@ func (a *App) wardCheck(x, y int32, ticked bool) {
 	c := a.ctx
 	box := sdl.Rect{X: x, Y: y, W: wardCheckPx, H: wardCheckPx}
 	if !ticked {
-		c.RoundRect(box, a.wardRad(wardRadBadge), 1, wcInset, wcLineHi)
+		c.RoundRect(box, a.wardRad(wardRadBadge), 1, wcInset, ColLineHi)
 		return
 	}
 	c.FillRound(box, a.wardRad(wardRadBadge), a.ward.accent)
@@ -1221,8 +1221,8 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 		c.LabelClipped(r.X+(r.W-mw)/2, r.Y+wardBannerH/2, r.W, msg, wcDim)
 		return
 	}
-	trackR := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}
-	inner := sdl.Rect{X: r.X, Y: r.Y, W: r.W - scrollBarW - scrollBarGap, H: r.H}
+	trackR := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	inner := sdl.Rect{X: r.X, Y: r.Y, W: r.W - ScrollBarW - scrollBarGap, H: r.H}
 	cardH := a.wardCardH()
 	minCardW, listRowH := a.wardMinCardW(), a.wardListRowH()
 	gap := int32(a.d.Prefs.Load().WardrobeGapPx)
@@ -1241,7 +1241,7 @@ func (a *App) drawWardrobeItems(r sdl.Rect) {
 			contentH += (n + cols - 1) / cols * rowH
 		}
 	}
-	ward.scroll -= c.WheelIn(r) * scrollStepPx
+	ward.scroll -= c.WheelIn(r) * ScrollStepPx
 	ward.scroll = c.VScrollbar("wardscroll", trackR, ward.scroll, contentH, r.H)
 	prev := c.PushClip(r)
 	y := r.Y + wardRowGap - ward.scroll
@@ -1293,7 +1293,7 @@ func (a *App) drawWardrobeItem(idx int, it wardrobe.Item, r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
 	selected := ward.sel == it.Char
-	hover := c.hovering(r) && !ward.dragging
+	hover := c.Hovering(r) && !ward.dragging
 	dropping := a.wardrobeReorderable() && ward.dragKind == wardDragChar && ward.dragID != it.Char && a.offerWardrobeDrop(r, wardDragChar, it.Char)
 	if dropping {
 		c.FillRound(sdl.Rect{X: r.X - wardOutline*2, Y: r.Y - wardOutline*2, W: r.W + 4*wardOutline, H: r.H + 4*wardOutline}, a.wardRad(wardRadCard)+wardOutline, a.ward.accent)
@@ -1412,7 +1412,7 @@ func (a *App) drawWardrobeIconMarks(it wardrobe.Item, r sdl.Rect) {
 func (a *App) wardrobeItemInput(it wardrobe.Item, r sdl.Rect) {
 	c := a.ctx
 	ward := &a.ward
-	if !c.hovering(r) {
+	if !c.Hovering(r) {
 		return
 	}
 	a.warmCharINI(it.Char) // using it is then a memory hit
@@ -1470,7 +1470,7 @@ func (a *App) drawWardrobeCharIcon(pages *[]*render.TexturePage, gen *uint64, as
 	if len(initials) > 2 {
 		initials = initials[:2]
 	}
-	c.LabelClippedFont(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
+	c.LabelClippedFont(c.ChromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
 }
 
 // wardrobeWornLabel is "5 min ago" style text for a last-worn time, "Never" for none.
@@ -1632,7 +1632,7 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 		shown--
 		need -= a.wardButtonW(acts[shown].label) + gap
 	}
-	c.LabelClippedFont(c.chromeFace(), x, r.Y+r.H/2-lh+wardRowGap, nameW, it.Name, wcText, true)
+	c.LabelClippedFont(c.ChromeFace(), x, r.Y+r.H/2-lh+wardRowGap, nameW, it.Name, wcText, true)
 	c.LabelClipped(x, r.Y+r.H/2+wardRowGap, nameW, "characters/"+it.Char, wcDim)
 	x += nameW + 2*wardPanelPad
 	for i, act := range acts[:shown] {
@@ -1669,10 +1669,10 @@ func (a *App) drawWardrobeMoreMenu() {
 	}
 	h := int32(ward.moreN)*wardMenuRowH + wardPanelPad
 	menu := sdl.Rect{X: max(ward.moreAt.X+ward.moreAt.W-wardMenuW, 0), Y: ward.moreAt.Y - h - wardRowGap*2, W: wardMenuW, H: h}
-	c.RoundRect(menu, a.wardRad(wardRadRow), 1, wcCard, wcLineHi)
+	c.RoundRect(menu, a.wardRad(wardRadRow), 1, wcCard, ColLineHi)
 	for i := range ward.moreN {
 		row := sdl.Rect{X: menu.X + wardPanelPad/2, Y: menu.Y + wardPanelPad/2 + int32(i)*wardMenuRowH, W: menu.W - wardPanelPad, H: wardMenuRowH}
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.FillRound(row, a.wardRad(wardRadSeg), wcLine)
 		}
 		ink := wcText
@@ -1685,7 +1685,7 @@ func (a *App) drawWardrobeMoreMenu() {
 			return
 		}
 	}
-	if c.Clicked() && !c.hovering(menu) {
+	if c.Clicked() && !c.Hovering(menu) {
 		ward.moreMenu = false
 	}
 }
@@ -1780,10 +1780,10 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 	h := int32(len(rows))*wardMenuRowH + wardPanelPad
 	menu := sdl.Rect{X: content.X + 2*wardPanelPad + wardFolderColW + 2*wardPanelPad, Y: content.Y + content.H - wardBarH - h - wardRowGap*2, W: wardMenuW, H: h}
 	menu.Y = max(menu.Y, content.Y)
-	c.RoundRect(menu, a.wardRad(wardRadRow), 1, wcCard, wcLineHi)
+	c.RoundRect(menu, a.wardRad(wardRadRow), 1, wcCard, ColLineHi)
 	for i, mr := range rows {
 		row := sdl.Rect{X: menu.X + wardPanelPad/2, Y: menu.Y + wardPanelPad/2 + int32(i)*wardMenuRowH, W: menu.W - wardPanelPad, H: wardMenuRowH}
-		if c.hovering(row) {
+		if c.Hovering(row) {
 			c.FillRound(row, a.wardRad(wardRadSeg), wcLine)
 		}
 		x := row.X + wardPanelPad
@@ -1810,7 +1810,7 @@ func (a *App) drawWardrobeMoveMenu(content sdl.Rect) {
 		}
 		return
 	}
-	if c.Clicked() && !c.hovering(menu) {
+	if c.Clicked() && !c.Hovering(menu) {
 		ward.moveMenu = false
 	}
 }

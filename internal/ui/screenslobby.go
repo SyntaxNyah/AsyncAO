@@ -150,7 +150,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		cell := g.cellAt(n, scr.charScroll)
 		n++
 		if g.visible(cell) { // only rows touching the viewport (no draw/hover through the bar)
-			if c.hovering(cell) {
+			if c.Hovering(cell) {
 				hoverCell = cell
 			}
 			a.drawCharCell(slot, cell, i)
@@ -211,7 +211,7 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 			return
 		}
 	}
-	if c.hovering(cell) {
+	if c.Hovering(cell) {
 		a.warmCharINI(slot.Name) // pick = memory hit, not an RTT
 		if c.Clicked() && !slot.Taken {
 			a.pickCharacter(idx)
@@ -230,7 +230,7 @@ func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
 	}
 	icon := sdl.Rect{X: starR.X + (starR.W-charCellStarIconPx)/2, Y: starR.Y + (starR.H-charCellStarIconPx)/2, W: charCellStarIconPx, H: charCellStarIconPx}
 	c.Icon(IconStar, icon, col)
-	if !c.hovering(starR) {
+	if !c.Hovering(starR) {
 		return false
 	}
 	if saved {

@@ -246,7 +246,7 @@ func (a *App) drawCommandChips(fill *commandFill, argument *courtroom.CommandArg
 		x += w + cmdChipGap
 		isOn := value.Text == current || slices.Contains(given, value.Text)
 		edge, ink := wcLine, wcSoft
-		if isOn || c.hovering(chip) {
+		if isOn || c.Hovering(chip) {
 			edge, ink = a.ward.accent, wcText
 		}
 		c.RoundRect(chip, a.wardRad(wardRadRow), 1, wcInset, edge)

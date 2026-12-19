@@ -43,7 +43,7 @@ func TestTruncateLabelToMatchesAO2(t *testing.T) {
 		// Multi-byte runes must chop by RUNE, not by byte.
 		{"multibyte", "日本語テキスト", 4, "日本語…"},
 	} {
-		if got := truncateLabelTo(tc.label, tc.avail, fixedWidth); got != tc.want {
+		if got := TruncateLabelTo(tc.label, tc.avail, fixedWidth); got != tc.want {
 			t.Errorf("%s: truncateLabelTo(%q, %d) = %q, want %q", tc.name, tc.label, tc.avail, got, tc.want)
 		}
 	}
@@ -55,7 +55,7 @@ func TestTruncateLabelToMatchesAO2(t *testing.T) {
 func TestTruncateLabelToAlwaysFitsOrGivesUp(t *testing.T) {
 	const label = "Preanim (no interrupt)"
 	for avail := int32(-2); avail <= int32(len([]rune(label)))+2; avail++ {
-		got := truncateLabelTo(label, avail, fixedWidth)
+		got := TruncateLabelTo(label, avail, fixedWidth)
 		if fixedWidth(got) <= avail || got == label {
 			continue
 		}
@@ -72,7 +72,7 @@ func TestTruncateLabelToAlwaysFitsOrGivesUp(t *testing.T) {
 // hanging the suite.
 func TestTruncateLabelToTerminatesOnAPathologicalMeasure(t *testing.T) {
 	const label = "a label that never gets narrower"
-	got := truncateLabelTo(label, 4, func(string) int32 { return 999 })
+	got := TruncateLabelTo(label, 4, func(string) int32 { return 999 })
 	if got != label {
 		t.Errorf("a non-shrinking measure must give up and keep the original, got %q", got)
 	}
@@ -85,7 +85,7 @@ func TestCheckboxLabelAvailSubtractsTheBox(t *testing.T) {
 	c := &Ctx{}
 	for _, w := range []int32{51, 60, 80, 200} {
 		r := sdl.Rect{X: 10, Y: 20, W: w, H: 19}
-		if got, want := c.CheckboxLabelAvail(r), w-checkboxBoxPx-checkboxLabelGapPx; got != want {
+		if got, want := c.CheckboxLabelAvail(r), w-CheckboxBoxPx-CheckboxLabelGapPx; got != want {
 			t.Errorf("CheckboxLabelAvail(W=%d) = %d, want %d", w, got, want)
 		}
 	}
@@ -113,8 +113,8 @@ func TestCheckboxBoxYSurvivesADownscaledRect(t *testing.T) {
 			t.Errorf("H=%d: box at y=%d, above its own rect at %d", h, got, r.Y)
 		}
 		// Where there IS room, it must actually centre rather than just clamp.
-		if h > checkboxBoxPx {
-			if want := r.Y + (h-checkboxBoxPx)/2; got != want {
+		if h > CheckboxBoxPx {
+			if want := r.Y + (h-CheckboxBoxPx)/2; got != want {
 				t.Errorf("H=%d: box at y=%d, want it centred at %d", h, got, want)
 			}
 		} else if got != r.Y {
@@ -130,12 +130,12 @@ func TestTruncateLabelToIsAllocFreeWhenItFits(t *testing.T) {
 	labels := []string{"Preanim", "Flip", "Additive", "Guard", "Shownames"}
 	// Sanity FIRST: prove the loop below really exercises the fits branch, or a
 	// zero-alloc result would mean nothing.
-	if got := truncateLabelTo(labels[0], 1000, fixedWidth); got != labels[0] {
+	if got := TruncateLabelTo(labels[0], 1000, fixedWidth); got != labels[0] {
 		t.Fatalf("fixture wrong: %q", got)
 	}
 	n := testing.AllocsPerRun(200, func() {
 		for _, l := range labels {
-			_ = truncateLabelTo(l, 1000, fixedWidth)
+			_ = TruncateLabelTo(l, 1000, fixedWidth)
 		}
 	})
 	if n != 0 {

@@ -125,7 +125,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 			if c.Button(sdl.Rect{X: pad + 282, Y: y, W: 82, H: btnH}, "🖼 Comic") {
 				a.sceneExportFromPath(r.path, exportComic) // single PNG storyboard page (pure Go)
 			}
-			c.LabelClipped(pad+368, y+4, w-pad-368-scrollBarW, r.name, ColText)
+			c.LabelClipped(pad+368, y+4, w-pad-368-ScrollBarW, r.name, ColText)
 			y += 28
 		}
 	}
@@ -319,7 +319,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 		a.d.Prefs.SetThemeFit(fit)
 		a.invalidateThemeCanvases() // both canvases re-fit under the new mode
 	}
-	c.LabelClipped(pad+330, y+4, w-pad-330-scrollBarW, "applies under a theme that drives the courtroom layout (above)", ColTextDim)
+	c.LabelClipped(pad+330, y+4, w-pad-330-ScrollBarW, "applies under a theme that drives the courtroom layout (above)", ColTextDim)
 	y += 30
 	if fit == config.ThemeFitCustom {
 		// Big interactive preview (window-shaped): drag to pan, scroll to zoom.
@@ -489,7 +489,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	y += 26
 	// Mute only the rows the master overrules; the chatbox skin and stage frame are AO2 parity and decor, not effects.
-	unmute := c.pushMuted(noFX)
+	unmute := c.PushMuted(noFX)
 	// Screen effects (AO2 parity, default ON): \s shake and \f flash codes plus field-based shake and realization.
 	seff := a.d.Prefs.Load().ScreenEffects
 	if next := c.Checkbox(pad, y, "Enable screen effects (ON by default): screenshake (\\s) and flash (\\f) typed into messages, plus authored shake / realization. Turn off to keep your screen still.", seff); next != seff {
@@ -600,7 +600,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.PostGrain = next })
 	}
 	y += 26
-	c.popMuted(unmute) // the next two rows are parity/decor, not effects — keep them live
+	c.PopMuted(unmute) // the next two rows are parity/decor, not effects — keep them live
 	// Per-character chatbox skins (char.ini chat=<misc>), default ON; off also stops the misc art fetches.
 	ccb := a.d.Prefs.Load().CharChatbox
 	if next := c.Checkbox(pad, y, "Per-character chatbox skins (ON by default): a speaker with their own chatbox art (char.ini chat=) shows it, like AO2/webAO", ccb); next != ccb {
@@ -625,7 +625,7 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	c.Label(pad+312, y+4, "a decorative border on the stage — pure looks, zero cost when Off", ColTextDim)
 	y += 30
-	defer c.popMuted(c.pushMuted(noFX)) // back under the master for the rest of the section
+	defer c.PopMuted(c.PushMuted(noFX)) // back under the master for the rest of the section
 	ent := a.d.Prefs.Load().AnimateEntrances
 	if next := c.Checkbox(pad, y, "Animate entrances (OFF by default): a new speaker slides in when they take the stage", ent); next != ent {
 		a.d.Prefs.Update(func(
@@ -797,7 +797,7 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 	}
 
 	// Wheel zooms and drag pans via the setters, then invalidate the geometry cache.
-	if c.hovering(box) && c.Wheel() != 0 {
+	if c.Hovering(box) && c.Wheel() != 0 {
 		c.TakeWheel()
 		{
 			pv1 := a.d.Prefs.Load().ThemeZoom() + int(c.Wheel())*5
@@ -807,7 +807,7 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 		}
 		a.invalidateThemeCanvases()
 	}
-	if c.hovering(box) && c.MouseDown() && !a.themeFitDrag {
+	if c.Hovering(box) && c.MouseDown() && !a.themeFitDrag {
 		a.themeFitDrag = true
 		a.themeFitDragStart = [2]int32{mx, my}
 		px, py := a.d.Prefs.Load().ThemePan()
@@ -1016,7 +1016,7 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 		a.d.Prefs.SetBlipTyping(v, onSpaces)
 		a.applyTimingTo(a.activeState().room) // applies from the next message
 	}
-	c.LabelClipped(pad+300, y+4, w-pad-300-scrollBarW, "2 = Ace Attorney style · 1 = every letter", ColTextDim)
+	c.LabelClipped(pad+300, y+4, w-pad-300-ScrollBarW, "2 = Ace Attorney style · 1 = every letter", ColTextDim)
 	y += 30
 	if next := c.Checkbox(pad, y, "Blip on spaces too (off = skip whitespace, like Ace Attorney)", onSpaces); next != onSpaces {
 		a.d.Prefs.SetBlipTyping(rate, next)

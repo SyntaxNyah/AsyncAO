@@ -100,10 +100,10 @@ func TestIsASCII(t *testing.T) {
 // performance guarantee for the common case.
 func TestICFieldFontsASCIIFastPath(t *testing.T) {
 	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
-	if p, e := a.ctx.icFieldFonts("plain ascii message"); p != nil || e != nil {
+	if p, e := a.ctx.ICFieldFonts("plain ascii message"); p != nil || e != nil {
 		t.Errorf("ASCII field got fallback fonts, want nil,nil (fast path)")
 	}
-	if p, e := a.ctx.icFieldFonts(""); p != nil || e != nil {
+	if p, e := a.ctx.ICFieldFonts(""); p != nil || e != nil {
 		t.Errorf("empty field got fallback fonts, want nil,nil")
 	}
 }

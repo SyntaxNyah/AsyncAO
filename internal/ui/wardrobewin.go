@@ -529,9 +529,9 @@ type cutName struct {
 
 // fit returns text on at most maxLines lines of width.
 func (n *cutName) fit(c *Ctx, text string, width int32, maxLines int) [wardNameLines]string {
-	if face := c.chromeFace(); n.text != text || n.width != width || n.face != face {
+	if face := c.ChromeFace(); n.text != text || n.width != width || n.face != face {
 		*n = cutName{text: text, width: width, face: face}
-		cutToLines(n.lines[:maxLines], text, width, c.ellipsisFor(face), c.TextWidth)
+		cutToLines(n.lines[:maxLines], text, width, c.EllipsisFor(face), c.TextWidth)
 	}
 	return n.lines
 }
@@ -545,7 +545,7 @@ func cutToLines(lines []string, text string, width int32, marker string, measure
 			return
 		}
 		if i == len(lines)-1 {
-			lines[i] = truncateLabelToMarker(text, width, marker, measure)
+			lines[i] = TruncateLabelToMarker(text, width, marker, measure)
 			return
 		}
 		at := 0
@@ -746,7 +746,7 @@ func (a *App) updateWardrobeDrag() {
 // offerWardrobeDrop marks r as where the dragged thing would land this frame, when the pointer is over it.
 func (a *App) offerWardrobeDrop(r sdl.Rect, kind int, id string) bool {
 	w := &a.ward
-	if !w.dragging || !a.ctx.hovering(r) {
+	if !w.dragging || !a.ctx.Hovering(r) {
 		return false
 	}
 	w.dropKind, w.dropID, w.dropOver = kind, id, true

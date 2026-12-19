@@ -214,8 +214,8 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	if !ok {
 		t.Fatal("the bold tile did not rasterize")
 	}
-	boldW, okb := c.fontTextWidth(c.font, tiled, true)
-	plainW, okp := c.fontTextWidth(c.font, tiled, false)
+	boldW, okb := c.FontTextWidth(c.font, tiled, true)
+	plainW, okp := c.FontTextWidth(c.font, tiled, false)
 	if !okb || !okp {
 		t.Fatalf("measure failed: bold ok=%v plain ok=%v", okb, okp)
 	}
@@ -236,14 +236,14 @@ func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	}
 	// The separator is the part that gets eaten, so say how much of it the plain
 	// bound would have thrown away.
-	sepW, _ := c.fontTextWidth(c.font, ao2MarqueeSeparator, true)
+	sepW, _ := c.FontTextWidth(c.font, ao2MarqueeSeparator, true)
 	if lost := boldTex.logicalW() - plainW; sepW > 0 && lost <= 0 {
 		t.Errorf("expected the plain bound to be short by some of the %d px separator, lost %d", sepW, lost)
 	}
 }
 
 // TestFitLabelToFontFitsAtTheDrawnWeight pins the third member of the weighted
-// trio from the OUTSIDE: whatever fitLabelToFont returns for bold must actually
+// trio from the OUTSIDE: whatever FitLabelToFont returns for bold must actually
 // measure within avail AT BOLD. A body that accepted the flag and then measured plain
 // (the twin's whole failure mode, and one the theme_layout source gate cannot see
 // because the call site would still read correctly) returns a string that overflows
@@ -258,7 +258,7 @@ func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 	defer c.Destroy()
 
 	const label = "[Cat] Also Sprach Zarathustra (Deluxe Remaster)"
-	full, ok := c.fontTextWidth(c.font, label, true)
+	full, ok := c.FontTextWidth(c.font, label, true)
 	if !ok || full <= 0 {
 		t.Fatalf("measure failed (ok=%v w=%d)", ok, full)
 	}
@@ -266,14 +266,14 @@ func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 	// actually runs, and far from the boundary where a one-rune difference decides it.
 	avail := full * 3 / 4
 
-	shownPlain := c.fitLabelToFont(c.font, label, avail, false)
-	plainAtBold, _ := c.fontTextWidth(c.font, shownPlain, true)
+	shownPlain := c.FitLabelToFont(c.font, label, avail, false)
+	plainAtBold, _ := c.FontTextWidth(c.font, shownPlain, true)
 	if plainAtBold <= avail {
 		t.Skipf("this face emboldens without widening: the plain fit %q already fits %d px at bold", shownPlain, avail)
 	}
 
-	shownBold := c.fitLabelToFont(c.font, label, avail, true)
-	boldAtBold, okb := c.fontTextWidth(c.font, shownBold, true)
+	shownBold := c.FitLabelToFont(c.font, label, avail, true)
+	boldAtBold, okb := c.FontTextWidth(c.font, shownBold, true)
 	if !okb {
 		t.Fatal("measuring the weighted fit failed")
 	}
@@ -286,7 +286,7 @@ func TestFitLabelToFontFitsAtTheDrawnWeight(t *testing.T) {
 			shownPlain, plainAtBold-avail)
 	}
 	// And the unweighted entry point is unchanged: same measure, same result.
-	if again := c.fitLabelToFont(c.font, label, avail, false); again != shownPlain {
+	if again := c.FitLabelToFont(c.font, label, avail, false); again != shownPlain {
 		t.Errorf("fitLabelToFont(%q) = %q but fitLabelToFont(..., false) = %q — the plain path is no longer byte-identical",
 			label, shownPlain, again)
 	}

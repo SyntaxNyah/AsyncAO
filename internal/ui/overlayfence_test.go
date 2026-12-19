@@ -32,32 +32,32 @@ func TestOverlayFenceBlocksWidgetsBeneath(t *testing.T) {
 	c.downX, c.downY = c.mouseX, c.mouseY // ClickedIn also needs the press origin
 
 	// Baseline: this is the bug. Without a fence the buried widget hovers and fires.
-	if !c.hovering(fenceUnderRect) || !c.ClickedIn(fenceUnderRect) {
+	if !c.Hovering(fenceUnderRect) || !c.ClickedIn(fenceUnderRect) {
 		t.Fatal("test setup: the cursor must start over the buried widget")
 	}
 
-	ownMark := c.overlayFenceMark() // the depth our own publication will land at
-	c.fenceOverlay(fenceOverRect)
+	ownMark := c.OverlayMark() // the depth our own publication will land at
+	c.AddOverlay(fenceOverRect)
 
-	if c.hovering(fenceUnderRect) {
+	if c.Hovering(fenceUnderRect) {
 		t.Error("a widget under a published overlay fence must not hover (#26/#37)")
 	}
 	if c.ClickedIn(fenceUnderRect) {
 		t.Error("a widget under a published overlay fence must not fire — ClickedIn routes through hovering()")
 	}
 	// The occluder itself: fenced like everyone else until it claims ownership.
-	if c.hovering(fenceOverRect) {
+	if c.Hovering(fenceOverRect) {
 		t.Error("the fence rect blanks by position, so even the owner reads false until it pushes ownership")
 	}
-	prev := c.pushOverlayOwner(ownMark)
-	if !c.hovering(fenceOverRect) {
+	prev := c.PushOverlayOwner(ownMark)
+	if !c.Hovering(fenceOverRect) {
 		t.Error("inside pushOverlayOwner the occluder must hit-test its OWN widgets (the dropdown's raw-pointIn precedent)")
 	}
-	if !c.hovering(fenceUnderRect) {
+	if !c.Hovering(fenceUnderRect) {
 		t.Error("with only the owner's OWN fence published, suspending it leaves the buried widget live to the owner's own hit tests")
 	}
-	c.popOverlayOwner(prev)
-	if c.hovering(fenceOverRect) {
+	c.PopOverlayOwner(prev)
+	if c.Hovering(fenceOverRect) {
 		t.Error("popOverlayOwner must restore the fence (it was off before the push)")
 	}
 
@@ -65,7 +65,7 @@ func TestOverlayFenceBlocksWidgetsBeneath(t *testing.T) {
 	// still live. This is the whole reason the primitive is not just modalOn.
 	c.mouseX, c.mouseY = fenceUnderRect.X+5, 110
 	c.downX, c.downY = c.mouseX, c.mouseY
-	if !c.hovering(fenceUnderRect) {
+	if !c.Hovering(fenceUnderRect) {
 		t.Error("a point outside every published fence must stay live — the fence covers its rect, not the frame")
 	}
 }
@@ -85,65 +85,65 @@ func TestOverlayFenceOwnerSuspendComposes(t *testing.T) {
 	// LEFT half of where the later occluder will sit, so the two cases (covered by
 	// someone else / covered only by myself) are both reachable in one fixture.
 	earlier := sdl.Rect{X: 100, Y: 80, W: 120, H: 90}
-	c.fenceOverlay(earlier)
+	c.AddOverlay(earlier)
 
 	// The later occluder publishes its own, smaller strip and brackets its draw.
-	ownMark := c.overlayFenceMark()
-	c.fenceOverlay(fenceOverRect)
-	if c.overlayFenceN != 2 {
-		t.Fatalf("test setup: want two published fences, got %d", c.overlayFenceN)
+	ownMark := c.OverlayMark()
+	c.AddOverlay(fenceOverRect)
+	if c.overlayN != 2 {
+		t.Fatalf("test setup: want two published fences, got %d", c.overlayN)
 	}
 
 	// Cursor inside BOTH rects.
 	c.mouseX, c.mouseY = 160, 110
-	prev := c.pushOverlayOwner(ownMark)
-	if c.hovering(fenceOverRect) {
+	prev := c.PushOverlayOwner(ownMark)
+	if c.Hovering(fenceOverRect) {
 		t.Error("an EARLIER fence must still occlude a later owner — that fence paints above it")
 	}
-	if !c.overlayFenced(c.mouseX, c.mouseY) {
+	if !c.UnderOverlay(c.mouseX, c.mouseY) {
 		t.Error("the raw query must agree with hovering(): the earlier fence is still in force")
 	}
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 
 	// Now the same owner where only ITS OWN fence covers the cursor: suspended.
 	c.mouseX, c.mouseY = fenceOverRect.X+fenceOverRect.W-5, fenceOverRect.Y+fenceOverRect.H-5
-	if pointIn(c.mouseX, c.mouseY, earlier) {
+	if PointIn(c.mouseX, c.mouseY, earlier) {
 		t.Fatal("test setup: this corner must be outside the earlier fence")
 	}
-	if c.hovering(fenceOverRect) {
+	if c.Hovering(fenceOverRect) {
 		t.Fatal("test setup: unowned, the occluder's own fence must blank it")
 	}
-	prev = c.pushOverlayOwner(ownMark)
-	if !c.hovering(fenceOverRect) {
+	prev = c.PushOverlayOwner(ownMark)
+	if !c.Hovering(fenceOverRect) {
 		t.Error("an owner must never be fenced by its OWN published rect")
 	}
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 
 	// Nesting: an inner owner draws inside (above) the outer one, so it can only
 	// ever ignore MORE than the outer already does — never fewer. Pushing with a
 	// LATER mark must not resurrect the outer owner's own fence.
 	c.mouseX, c.mouseY = 160, 110
-	outer := c.pushOverlayOwner(0) // outer suspends everything
-	inner := c.pushOverlayOwner(c.overlayFenceN)
-	if !c.hovering(fenceOverRect) {
+	outer := c.PushOverlayOwner(0) // outer suspends everything
+	inner := c.PushOverlayOwner(c.overlayN)
+	if !c.Hovering(fenceOverRect) {
 		t.Error("a nested owner must inherit the outer owner's suspend, not narrow it")
 	}
-	c.popOverlayOwner(inner)
-	if !c.hovering(fenceOverRect) {
+	c.PopOverlayOwner(inner)
+	if !c.Hovering(fenceOverRect) {
 		t.Error("popping the inner owner must restore the OUTER owner's suspend, not clear it")
 	}
-	c.popOverlayOwner(outer)
-	if c.hovering(fenceOverRect) {
+	c.PopOverlayOwner(outer)
+	if c.Hovering(fenceOverRect) {
 		t.Error("popping the outer owner must restore the fences")
 	}
 
 	// An occluder that publishes NOTHING passes the live depth and suspends nothing:
 	// it has no rect of its own, and must still yield to what paints above it.
-	prev = c.pushOverlayOwner(c.overlayFenceMark())
-	if c.hovering(fenceOverRect) {
+	prev = c.PushOverlayOwner(c.OverlayMark())
+	if c.Hovering(fenceOverRect) {
 		t.Error("an owner with no published rect must still be occluded by every live fence")
 	}
-	c.popOverlayOwner(prev)
+	c.PopOverlayOwner(prev)
 }
 
 // TestOverlayFenceResetsPerFrame pins the reset discipline that keeps this from
@@ -156,35 +156,35 @@ func TestOverlayFenceResetsPerFrame(t *testing.T) {
 	c := &Ctx{}
 
 	// Pass scoping: mark → publish → release restores the previous depth exactly.
-	c.fenceOverlay(sdl.Rect{X: 0, Y: 0, W: 10, H: 10}) // an outer publisher (a menu bar, say)
-	mark := c.overlayFenceMark()
-	c.fenceOverlay(fenceOverRect)
-	if c.overlayFenceN != mark+1 {
-		t.Fatalf("fenceOverlay must publish exactly one rect: depth %d, want %d", c.overlayFenceN, mark+1)
+	c.AddOverlay(sdl.Rect{X: 0, Y: 0, W: 10, H: 10}) // an outer publisher (a menu bar, say)
+	mark := c.OverlayMark()
+	c.AddOverlay(fenceOverRect)
+	if c.overlayN != mark+1 {
+		t.Fatalf("fenceOverlay must publish exactly one rect: depth %d, want %d", c.overlayN, mark+1)
 	}
-	c.overlayFenceRelease(mark)
-	if c.overlayFenceN != mark {
-		t.Errorf("overlayFenceRelease(mark) must drop only this pass's fences: depth %d, want %d", c.overlayFenceN, mark)
+	c.ReleaseOverlays(mark)
+	if c.overlayN != mark {
+		t.Errorf("overlayFenceRelease(mark) must drop only this pass's fences: depth %d, want %d", c.overlayN, mark)
 	}
-	c.overlayFenceRelease(mark) // stale/duplicate release: only ever shrinks, never panics
-	if c.overlayFenceN != mark {
-		t.Errorf("a repeated release must be inert: depth %d, want %d", c.overlayFenceN, mark)
+	c.ReleaseOverlays(mark) // stale/duplicate release: only ever shrinks, never panics
+	if c.overlayN != mark {
+		t.Errorf("a repeated release must be inert: depth %d, want %d", c.overlayN, mark)
 	}
 
 	// Cross-frame: a publisher that returns without releasing (the freeze scenario)
 	// must not leak into the next frame.
-	c.fenceOverlay(fenceOverRect)
+	c.AddOverlay(fenceOverRect)
 	c.overlayOwner, c.overlayOwnerMark = true, 0
 	c.BeginFrame(0)
 	c.mouseX, c.mouseY = 160, 110 // BeginFrame reseeds the cursor from SDL; put it back
-	if c.overlayFenceN != 0 {
-		t.Errorf("BeginFrame must zero the fence registry, got depth %d — an unreleased fence would freeze the UI", c.overlayFenceN)
+	if c.overlayN != 0 {
+		t.Errorf("BeginFrame must zero the fence registry, got depth %d — an unreleased fence would freeze the UI", c.overlayN)
 	}
 	if c.overlayOwner || c.overlayOwnerMark != 0 {
 		t.Errorf("BeginFrame must clear the owner suspend (on=%v mark=%d), or a panic mid-draw disables the fence forever",
 			c.overlayOwner, c.overlayOwnerMark)
 	}
-	if !c.hovering(fenceUnderRect) {
+	if !c.Hovering(fenceUnderRect) {
 		t.Error("last frame's fence must not survive into this frame")
 	}
 }
@@ -199,37 +199,37 @@ func TestOverlayFenceHasHeadroomForEveryLivePublisher(t *testing.T) {
 	// The menu bar strip, its open pane, that pane's open submenu, the toolbox strip,
 	// and the sprite-preview box (#37).
 	const livePublishers = 5
-	if overlayFenceCap <= livePublishers {
-		t.Fatalf("overlayFenceCap = %d with %d publishers that can all be up at once — no headroom, and the drop is silent",
-			overlayFenceCap, livePublishers)
+	if overlayCap <= livePublishers {
+		t.Fatalf("overlayCap = %d with %d publishers that can all be up at once — no headroom, and the drop is silent",
+			overlayCap, livePublishers)
 	}
 }
 
 // TestOverlayFenceBounded pins hard rule 4: the registry is a fixed array, so
-// publishing past overlayFenceCap drops the extra rect instead of growing anything.
+// publishing past overlayCap drops the extra rect instead of growing anything.
 // The degraded behaviour is a click leaking through (today's behaviour), never a
 // runaway allocation or a panic.
 func TestOverlayFenceBounded(t *testing.T) {
 	c := &Ctx{}
 	const overshoot = 3
-	for i := 0; i < overlayFenceCap+overshoot; i++ {
-		c.fenceOverlay(sdl.Rect{X: int32(i) * 10, Y: 0, W: 10, H: 10})
+	for i := 0; i < overlayCap+overshoot; i++ {
+		c.AddOverlay(sdl.Rect{X: int32(i) * 10, Y: 0, W: 10, H: 10})
 	}
-	if c.overlayFenceN != overlayFenceCap {
-		t.Errorf("registry depth = %d, want the cap %d — publication must be bounded", c.overlayFenceN, overlayFenceCap)
+	if c.overlayN != overlayCap {
+		t.Errorf("registry depth = %d, want the cap %d — publication must be bounded", c.overlayN, overlayCap)
 	}
 	// The drop must be COUNTED. It is invisible otherwise: the occluder still paints,
 	// only the input protection under it silently disappears.
-	if c.overlayFenceDrops != overshoot {
-		t.Errorf("dropped-publication count = %d, want %d — an overflow that nothing records can never be noticed", c.overlayFenceDrops, overshoot)
+	if c.overlayDrops != overshoot {
+		t.Errorf("dropped-publication count = %d, want %d — an overflow that nothing records can never be noticed", c.overlayDrops, overshoot)
 	}
-	c.overlayFenceDrops = 0
+	c.overlayDrops = 0
 	// An empty rect paints nothing, so fencing it would only eat live clicks.
-	c.overlayFenceN = 0
-	c.fenceOverlay(sdl.Rect{X: 5, Y: 5, W: 0, H: 20})
-	c.fenceOverlay(sdl.Rect{X: 5, Y: 5, W: 20, H: 0})
-	if c.overlayFenceN != 0 {
-		t.Errorf("an empty rect must not be published, got depth %d", c.overlayFenceN)
+	c.overlayN = 0
+	c.AddOverlay(sdl.Rect{X: 5, Y: 5, W: 0, H: 20})
+	c.AddOverlay(sdl.Rect{X: 5, Y: 5, W: 20, H: 0})
+	if c.overlayN != 0 {
+		t.Errorf("an empty rect must not be published, got depth %d", c.overlayN)
 	}
 }
 
@@ -240,13 +240,13 @@ func TestOverlayFenceZeroAlloc(t *testing.T) {
 	c := &Ctx{}
 	c.mouseX, c.mouseY = 160, 110
 	cycle := func() {
-		mark := c.overlayFenceMark()
-		c.fenceOverlay(fenceOverRect)
-		_ = c.hovering(fenceUnderRect)
-		prev := c.pushOverlayOwner(mark)
-		_ = c.hovering(fenceOverRect)
-		c.popOverlayOwner(prev)
-		c.overlayFenceRelease(mark)
+		mark := c.OverlayMark()
+		c.AddOverlay(fenceOverRect)
+		_ = c.Hovering(fenceUnderRect)
+		prev := c.PushOverlayOwner(mark)
+		_ = c.Hovering(fenceOverRect)
+		c.PopOverlayOwner(prev)
+		c.ReleaseOverlays(mark)
 	}
 	cycle()
 	if n := testing.AllocsPerRun(500, cycle); n != 0 {
@@ -280,7 +280,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	if !a.compactToolboxExpanded(strip, grip) {
 		t.Fatal("test setup: a pinned toolbox must read as expanded")
 	}
-	if !c.hovering(themeBtn) {
+	if !c.Hovering(themeBtn) {
 		t.Fatal("test setup: the cursor must start over the buried theme button")
 	}
 
@@ -288,39 +288,39 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	// must publish no fence — there is nothing parked over the theme's buttons to
 	// occlude, and the theme button underneath must stay live.
 	a.fenceCompactToolbox(w, h)
-	if c.overlayFenceN != 0 {
-		t.Fatalf("a retired (normal-play) toolbox must publish no fence, got depth %d", c.overlayFenceN)
+	if c.overlayN != 0 {
+		t.Fatalf("a retired (normal-play) toolbox must publish no fence, got depth %d", c.overlayN)
 	}
 	if a.toolboxFence.draws {
 		t.Errorf("latch must say the strip does NOT paint in normal play: %+v", a.toolboxFence)
 	}
-	if !c.hovering(themeBtn) {
+	if !c.Hovering(themeBtn) {
 		t.Error("the theme button must stay live now the strip is retired")
 	}
 
 	// Collapsed: cursor parked far away, nothing pinned → publish nothing.
-	c.overlayFenceN = 0
+	c.overlayN = 0
 	a.toolboxPinned = false
 	c.mouseX, c.mouseY = 10, 10
 	a.fenceCompactToolbox(w, h)
-	if c.overlayFenceN != 0 {
-		t.Errorf("a collapsed toolbox must publish no fence, got depth %d — it would blank the bottom-right corner", c.overlayFenceN)
+	if c.overlayN != 0 {
+		t.Errorf("a collapsed toolbox must publish no fence, got depth %d — it would blank the bottom-right corner", c.overlayN)
 	}
 
 	// Hidden via panelToolbox: drawCompactToolbox early-returns, so must the fence.
 	a.toolboxPinned = true
 	a.hidden[panelToolbox] = true
 	a.fenceCompactToolbox(w, h)
-	if c.overlayFenceN != 0 {
-		t.Errorf("a hidden toolbox must publish no fence, got depth %d", c.overlayFenceN)
+	if c.overlayN != 0 {
+		t.Errorf("a hidden toolbox must publish no fence, got depth %d", c.overlayN)
 	}
 	// A layout editor owns the pointer itself (modalOn) and the toolbox draws
 	// post-courtroom there, so the in-pass fence must stand down.
 	delete(a.hidden, panelToolbox)
 	a.classicEdit = true
 	a.fenceCompactToolbox(w, h)
-	if c.overlayFenceN != 0 {
-		t.Errorf("no in-pass fence while a layout editor is armed, got depth %d", c.overlayFenceN)
+	if c.overlayN != 0 {
+		t.Errorf("no in-pass fence while a layout editor is armed, got depth %d", c.overlayN)
 	}
 	if a.toolboxFence.set {
 		t.Error("with an editor armed the POST-courtroom site owns the draw — the in-pass latch must stay unset")
@@ -362,9 +362,9 @@ func TestCompactToolboxNoFenceUnderCourtroomModal(t *testing.T) {
 			t.Fatalf("modal %d: the predicate must see the flag it was built from", i)
 		}
 		a.fenceCompactToolbox(w, h)
-		if a.ctx.overlayFenceN != 0 {
+		if a.ctx.overlayN != 0 {
 			t.Errorf("modal %d: the pass returns before the toolbox draws, so it must publish no fence (depth %d)",
-				i, a.ctx.overlayFenceN)
+				i, a.ctx.overlayN)
 		}
 		if a.toolboxFence.draws {
 			t.Errorf("modal %d: the latch must record that the toolbox does NOT paint this frame", i)

@@ -15,7 +15,7 @@ func TestThemeFitPreviewHintOnlyWithADesign(t *testing.T) {
 	box := sdl.Rect{W: boxW, H: boxH}
 
 	delete(a.themeRects, ao2CanvasKey)
-	a.ctx.purgeTextCache()
+	a.ctx.PurgeTextCache()
 	a.drawThemeFitPreview(box)
 	if !textCacheHasLabel(a.ctx, themeFitNoDesignText) {
 		t.Fatal("no notice for a theme without a design")
@@ -25,7 +25,7 @@ func TestThemeFitPreviewHintOnlyWithADesign(t *testing.T) {
 	}
 
 	a.themeRects[ao2CanvasKey] = a.themeRectsOrig[ao2CanvasKey]
-	a.ctx.purgeTextCache()
+	a.ctx.PurgeTextCache()
 	a.drawThemeFitPreview(box)
 	if !textCacheHasLabel(a.ctx, themeFitPreviewHint) {
 		t.Error("the drag-to-pan hint is missing for a theme with a design")
