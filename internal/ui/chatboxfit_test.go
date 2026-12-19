@@ -225,7 +225,7 @@ func TestShownameAlignZeroValueIsLeft(t *testing.T) {
 func TestClassicChatOverlayInsetValuesUnchanged(t *testing.T) {
 	// chatOverlayBoldNudge is deliberately GONE from this list, and from the client
 	// (F1b): the showname's weight is now rasterized into the glyphs by
-	// labelEmojiWeight instead of drawn a second time one logical pixel to the right.
+	// labelEmoji instead of drawn a second time one logical pixel to the right.
 	// That offset was the only inset here that was not a layout value — it was a
 	// rendering trick — and at a fractional UI scale it multiplied into a visible
 	// double image. Every remaining inset is unchanged, which is what this test is for.

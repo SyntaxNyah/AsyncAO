@@ -417,7 +417,7 @@ func (a *App) drawWardrobeBanner(panel sdl.Rect) bool {
 	c.LabelClipped(x, textY, right-x, lead, wcDim)
 	x += c.TextWidth(lead) + wardPanelPad
 	if x < right {
-		c.LabelClippedFontWeight(c.chromeFace(), x, textY, right-x, name, wcText, true)
+		c.LabelClippedFont(c.chromeFace(), x, textY, right-x, name, wcText, true)
 	}
 	return false
 }
@@ -1066,7 +1066,7 @@ func (a *App) drawWardrobeToolbar(r sdl.Rect) {
 	}
 	c.RoundRect(addR, a.wardRad(wardRadRow), 1, fill, wcLineHi)
 	c.Icon(IconPlus, sdl.Rect{X: addR.X + wardSegPad - wardRowGap, Y: addR.Y + (addR.H-wardCheckIcon-wardOutline)/2, W: wardCheckIcon + wardOutline, H: wardCheckIcon + wardOutline}, wcText)
-	c.LabelClippedFontWeight(c.chromeFace(), addR.X+wardSegPad+wardIconPx-wardRowGap, addR.Y+(addR.H-a.wardLineH())/2, addR.W, label, wcText, true)
+	c.LabelClippedFont(c.chromeFace(), addR.X+wardSegPad+wardIconPx-wardRowGap, addR.Y+(addR.H-a.wardLineH())/2, addR.W, label, wcText, true)
 	if c.ClickedIn(addR) {
 		a.openWardrobeAdd(ward.source == wardrobe.SourceIniswaps)
 	}
@@ -1471,7 +1471,7 @@ func (a *App) drawWardrobeCharIcon(pages *[]*render.TexturePage, gen *uint64, as
 	if len(initials) > 2 {
 		initials = initials[:2]
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
+	c.LabelClippedFont(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
 }
 
 // wardrobeWornLabel is "5 min ago" style text for a last-worn time, "Never" for none.
@@ -1633,7 +1633,7 @@ func (a *App) drawWardrobeBar(r sdl.Rect) {
 		shown--
 		need -= a.wardButtonW(acts[shown].label) + gap
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), x, r.Y+r.H/2-lh+wardRowGap, nameW, it.Name, wcText, true)
+	c.LabelClippedFont(c.chromeFace(), x, r.Y+r.H/2-lh+wardRowGap, nameW, it.Name, wcText, true)
 	c.LabelClipped(x, r.Y+r.H/2+wardRowGap, nameW, "characters/"+it.Char, wcDim)
 	x += nameW + 2*wardPanelPad
 	for i, act := range acts[:shown] {

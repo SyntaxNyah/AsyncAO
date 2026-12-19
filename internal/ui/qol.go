@@ -1318,8 +1318,8 @@ func (a *App) logDrawnWidthNamed(el themeFontElem, userPct int, s, speaker strin
 			if _, boldEndByte, ok := logRowSplit(c, primary, ef, s, speaker, nameOn, bold); ok {
 				runes := []rune(s)
 				boldEnd := utf8.RuneCountInString(s[:boldEndByte])
-				nameW, nameOK := c.fontTextWidthWeight(primary, string(runes[:boldEnd]), true)
-				restW, restOK := c.fontTextWidthWeight(primary, string(runes[boldEnd:]), false)
+				nameW, nameOK := c.fontTextWidth(primary, string(runes[:boldEnd]), true)
+				restW, restOK := c.fontTextWidth(primary, string(runes[boldEnd:]), false)
 				if nameOK && restOK {
 					return nameW + restW
 				}

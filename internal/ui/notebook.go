@@ -92,7 +92,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 					removeIdx = i
 				}
 			}
-			c.LabelClippedFont(a.elemFontFor(elemNotes, a.logPct, line), list.X+2, y+2, wrapW, line, ColText)
+			c.LabelClippedFont(a.elemFontFor(elemNotes, a.logPct, line), list.X+2, y+2, wrapW, line, ColText, false)
 		}
 		y += lineH
 	}

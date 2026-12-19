@@ -25,9 +25,9 @@ package ui
 //   - The device-exact blit (DrawScaled) reaches EVERY live emoji/mixed-script text
 //     surface, not just the chatbox body it started on
 //     (TestMessageRasterDrawIsExportOnly, TestLabelCoveringCenteredDeviceExactAtFractionalScale).
-//     labelEmojiWeight/labelCoveringCentered and the text field's emoji-fallback
+//     labelEmoji/labelCoveringCentered and the text field's emoji-fallback
 //     branch used to call the plain, non-device-exact Draw — the raster's spans were
-//     already built from device-sibling fonts (emojiRasterWeight/fieldRaster fold
+//     already built from device-sibling fonts (emojiRaster/fieldRaster fold
 //     textDevPct), but blitting them through Draw threw that precision away by
 //     projecting back to logical BEFORE ren.SetScale multiplied it up again, the
 //     exact rounding mismatch deviceExact's own doc measures for the chatbox crawl.
@@ -151,20 +151,20 @@ func TestBoldLabelIsOneRasterNotTwoDraws(t *testing.T) {
 
 	// The measurement twin: the log places the message at name-start + name-WIDTH, so
 	// a bold name measured plain would slide the message onto its last glyph.
-	pw, okp := c.fontTextWidthWeight(c.font, speaker, false)
-	bw, okb := c.fontTextWidthWeight(c.font, speaker, true)
+	pw, okp := c.fontTextWidth(c.font, speaker, false)
+	bw, okb := c.fontTextWidth(c.font, speaker, true)
 	if !okp || !okb {
 		t.Fatalf("weighted measure failed: plain ok=%v bold ok=%v", okp, okb)
 	}
 	if bw <= pw {
-		t.Errorf("fontTextWidthWeight(bold) = %d <= plain %d — the bold row would be laid out with plain advances", bw, pw)
+		t.Errorf("fontTextWidth(bold) = %d <= plain %d — the bold row would be laid out with plain advances", bw, pw)
 	}
 	if got := c.font.GetStyle(); got != ttf.STYLE_NORMAL {
 		t.Errorf("the chrome face was left at style %d after a bold MEASURE", got)
 	}
 	// And the plain call is still byte-identical to what it always was.
-	if again, _ := c.fontTextWidth(c.font, speaker); again != pw {
-		t.Errorf("fontTextWidth disagrees with fontTextWidthWeight(false): %d vs %d", again, pw)
+	if again, _ := c.fontTextWidth(c.font, speaker, false); again != pw {
+		t.Errorf("fontTextWidth disagrees with fontTextWidth(false): %d vs %d", again, pw)
 	}
 }
 
@@ -230,7 +230,7 @@ func TestLabelCoveringCenteredDeviceExactAtFractionalScale(t *testing.T) {
 			// cache key, so this is the SAME *render.MessageRaster instance, drawn
 			// through the method the call site used to call.
 			face := c.chromeFaceFor(text)
-			m := c.emojiRaster(text, col, face, c.EmojiFont(DefaultScalePct))
+			m := c.emojiRaster(text, col, face, c.EmojiFont(DefaultScalePct), false)
 			if m == nil {
 				t.Fatal("emojiRaster returned nil — precondition for this A/B failed")
 			}

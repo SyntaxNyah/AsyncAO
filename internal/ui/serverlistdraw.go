@@ -102,8 +102,8 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 	x := pad
 	if c.BigFont() != nil {
 		const title = "AsyncAO"
-		c.LabelClippedFont(c.BigFont(), x, midY-int32(c.BigFont().Height())/2, r.W, title, wcText)
-		w, _ := c.fontTextWidth(c.BigFont(), title)
+		c.LabelClippedFont(c.BigFont(), x, midY-int32(c.BigFont().Height())/2, r.W, title, wcText, false)
+		w, _ := c.fontTextWidth(c.BigFont(), title, false)
 		x += w
 	}
 
@@ -163,7 +163,7 @@ func (a *App) drawLastServer(x, right, midY int32, hasLead bool) {
 		label = "Go to tab"
 	}
 	face, textY := c.chromeFace(), midY-a.wardLineH()/2
-	nameW, _ := c.fontTextWidthWeight(face, list.lastName, true)
+	nameW, _ := c.fontTextWidth(face, list.lastName, true)
 	buttonW := a.serverButtonW(label)
 	if hasLead {
 		leadW := c.TextWidth(lead) + serverGap
@@ -176,7 +176,7 @@ func (a *App) drawLastServer(x, right, midY int32, hasLead bool) {
 		x += leadW
 	}
 	nameW = min(nameW, right-x-serverGap-buttonW)
-	c.LabelClippedFontWeight(face, x, textY, nameW, list.lastName, wcText, true)
+	c.LabelClippedFont(face, x, textY, nameW, list.lastName, wcText, true)
 	if a.serverButton(sdl.Rect{X: x + nameW + serverGap, Y: midY - serverBarButtonH/2, W: buttonW, H: serverBarButtonH}, label, look, false) {
 		list.press(serverJoinLast, nil)
 	}

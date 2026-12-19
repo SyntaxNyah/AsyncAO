@@ -61,7 +61,7 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 			text = e.Stamp + "  " + text
 		}
 		font := a.elemFontFor(elemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
-		covered := c.coversFace(font, text)                  // SAME gate logRowSplit/labelEmojiWeight read
+		covered := c.coversFace(font, text)                  // SAME gate logRowSplit/labelEmoji read
 
 		col, src := icInk, "theme ink / default"
 		if e.Color > 0 {

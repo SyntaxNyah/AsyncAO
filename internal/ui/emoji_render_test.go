@@ -91,11 +91,11 @@ func TestEmojiRasterCacheGate(t *testing.T) {
 	}
 
 	// Emoji label builds a raster and caches it (same pointer on the second call).
-	m1 := c.emojiRaster(name, col, textFont, emojiFace)
+	m1 := c.emojiRaster(name, col, textFont, emojiFace, false)
 	if m1 == nil {
 		t.Fatal("emojiRaster returned nil for emoji text with a face")
 	}
-	if m2 := c.emojiRaster(name, col, textFont, emojiFace); m1 != m2 {
+	if m2 := c.emojiRaster(name, col, textFont, emojiFace, false); m1 != m2 {
 		t.Error("emojiRaster did not cache: the second call rebuilt the raster")
 	}
 	if n := len(c.emojiCache); n != 1 {
@@ -106,7 +106,7 @@ func TestEmojiRasterCacheGate(t *testing.T) {
 	// the primary): a CACHE-MISS nil-face call degrades to nil (single-font tofu). A
 	// fresh string, since the face isn't in the cache key — a hit would return the
 	// already-built raster, which is fine but not what this asserts.
-	if m := c.emojiRaster("Fresh 😀", col, textFont, nil); m != nil {
+	if m := c.emojiRaster("Fresh 😀", col, textFont, nil, false); m != nil {
 		t.Error("emojiRaster with a nil face (cache miss, no script fallback) must degrade to nil")
 	}
 

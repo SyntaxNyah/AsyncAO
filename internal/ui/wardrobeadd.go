@@ -68,7 +68,7 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 	d := sdl.Rect{X: panel.X + (panel.W-dw)/2, Y: panel.Y + (panel.H-h)/2, W: dw, H: h}
 	c.RoundRect(d, a.wardRad(wardRadDlg), 1, wcPanel, wcLineHi)
 	head := sdl.Rect{X: d.X + 2*wardPanelPad, Y: d.Y + 2*wardPanelPad, W: d.W - 4*wardPanelPad, H: wardSegH + 2*wardOutline + a.wardRad(wardRadSeg)}
-	c.LabelClippedFontWeight(c.chromeFace(), head.X, head.Y+(head.H-a.wardLineH())/2, head.W/2, "Add characters", wcText, true)
+	c.LabelClippedFont(c.chromeFace(), head.X, head.Y+(head.H-a.wardLineH())/2, head.W/2, "Add characters", wcText, true)
 	// Close.
 	closeR := sdl.Rect{X: head.X + head.W - wardBtnH + wardPanelPad/2, Y: head.Y + (head.H-wardBtnH+wardPanelPad)/2, W: wardBtnH - wardPanelPad/2, H: wardBtnH - wardPanelPad/2}
 	if a.wardButton(closeR, "", wbGhost) {
@@ -199,7 +199,7 @@ func (a *App) drawWardrobeAddIcon(name string, r sdl.Rect) {
 	if len(initials) > 2 {
 		initials = initials[:2]
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
+	c.LabelClippedFont(c.chromeFace(), r.X+(r.W-c.TextWidth(initials))/2, r.Y+(r.H-a.wardLineH())/2, r.W, initials, wcFaint, true)
 	if a.wardrobeSlot(name) < 0 {
 		tag := sdl.Rect{X: r.X + r.W - wardTagPx + wardOutline + 1, Y: r.Y + r.H - wardTagPx + wardOutline + 1, W: wardTagPx, H: wardTagPx}
 		c.FillRound(tag, wardOutline+1, wcYellow)

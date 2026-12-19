@@ -109,7 +109,7 @@ func (a *App) drawColoredLogRow(font, emojiFont *ttf.Font, x, y, wrapW int32, te
 		if len(spans) > 0 {
 			col = spans[0].Color
 		}
-		a.ctx.labelEmoji(font, emojiFont, x, y, wrapW, text, col)
+		a.ctx.labelEmoji(font, emojiFont, x, y, wrapW, text, col, false)
 		return
 	}
 	rs := []rune(text)
@@ -128,7 +128,7 @@ func (a *App) drawColoredLogRow(font, emojiFont *ttf.Font, x, y, wrapW int32, te
 		}
 		seg := string(rs[pos : pos+n])
 		w := fontWidth(font, seg)
-		c.LabelClippedFont(font, px, y, wrapW-used, seg, s.Color)
+		c.LabelClippedFont(font, px, y, wrapW-used, seg, s.Color, false)
 		px += w
 		used += w
 		pos += n

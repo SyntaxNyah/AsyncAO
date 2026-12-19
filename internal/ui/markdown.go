@@ -156,7 +156,7 @@ func (c *Ctx) DrawMarkdown(blocks []MarkdownBlock, r sdl.Rect, scroll int32) {
 		if y+h > r.Y {
 			switch {
 			case b.Level > 0:
-				c.LabelClippedFontWeight(c.font, r.X, y, r.W, b.Text, b.Color, b.Bold)
+				c.LabelClippedFont(c.font, r.X, y, r.W, b.Text, b.Color, b.Bold)
 			case b.Bullet:
 				c.Label(r.X, y, markdownBullet, b.Color)
 				h = c.drawMarkdownText(r.X+indent, y, r.W-indent, b.Text, b.Color)

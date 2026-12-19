@@ -504,8 +504,8 @@ func (a *App) drawQuickCommand(row quickRow, r sdl.Rect, isMarked bool) int32 {
 		c.FillRound(r, a.wardRad(wardRadRow), wcHover)
 	}
 	name, x, y := "/"+command.Name, r.X+quickPad, r.Y+(r.H-a.wardLineH())/2
-	nameW, _ := c.fontTextWidthWeight(c.chromeFace(), name, true)
-	c.LabelClippedFontWeight(c.chromeFace(), x, y, r.W-2*quickPad, name, wcText, true)
+	nameW, _ := c.fontTextWidth(c.chromeFace(), name, true)
+	c.LabelClippedFont(c.chromeFace(), x, y, r.W-2*quickPad, name, wcText, true)
 	x += nameW + setGap
 	c.LabelClipped(x, y, r.X+r.W-quickPad-x, command.Description, wcDim)
 	c.Tooltip(r, command.Description)

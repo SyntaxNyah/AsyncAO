@@ -224,7 +224,7 @@ func TestPlainLabelDrawsColourEmoji(t *testing.T) {
 	}
 	// Layout measures, the label draws: the two must agree or a centred label is
 	// off-centre and a clipped one is cut early.
-	if w, ok := c.fontTextWidth(face, label); !ok || w != surf.W {
+	if w, ok := c.fontTextWidth(face, label, false); !ok || w != surf.W {
 		t.Errorf("label measures %d px but draws %d px", w, surf.W)
 	}
 }

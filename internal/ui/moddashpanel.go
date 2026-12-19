@@ -721,10 +721,10 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 	textW := cb.X - 8 - textX // stop the text short of the tick-box
 	// Zoom-scaled identity: log font at modDashPct and a scaled second-line baseline.
 	ic, sub := rosterIdentityLines(*p)
-	c.LabelClippedFont(c.LogFontFor(a.modDashPct, ic), textX, rrow.Y+5, textW, ic, nameCol)
+	c.LabelClippedFont(c.LogFontFor(a.modDashPct, ic), textX, rrow.Y+5, textW, ic, nameCol, false)
 	if sub != "" {
 		subUp := modRosterSubLineUp * int32(a.modDashPct) / 100 // scale the second-line baseline with the zoom
-		c.LabelClippedFont(c.LogFontFor(a.modDashPct, sub), textX, rrow.Y+rrow.H-subUp, textW, sub, ColTextDim)
+		c.LabelClippedFont(c.LogFontFor(a.modDashPct, sub), textX, rrow.Y+rrow.H-subUp, textW, sub, ColTextDim, false)
 	}
 }
 
@@ -759,8 +759,8 @@ func (a *App) drawModDashAudit(r sdl.Rect) {
 		}
 		if rowY >= r.Y-auditRowH {
 			e := a.activeScreen().modAudit[i]
-			c.LabelClippedFont(font, r.X+6, rowY+3, rowW, e.at.Format("15:04:05")+"   ·   "+e.action+"   ·   "+e.target, ColText)
-			c.LabelClippedFont(font, r.X+6, rowY+subLineY, rowW, e.cmd, ColTextDim)
+			c.LabelClippedFont(font, r.X+6, rowY+3, rowW, e.at.Format("15:04:05")+"   ·   "+e.action+"   ·   "+e.target, ColText, false)
+			c.LabelClippedFont(font, r.X+6, rowY+subLineY, rowW, e.cmd, ColTextDim, false)
 		}
 		rowY += auditRowH
 	}

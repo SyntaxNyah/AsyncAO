@@ -266,7 +266,7 @@ func (a *App) drawCommandRow(command *courtroom.Command, r sdl.Rect, isOpen bool
 	if c.hovering(click) {
 		ink = a.ward.accent
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), x, y, cmdNameW, "/"+command.Name, ink, true)
+	c.LabelClippedFont(c.chromeFace(), x, y, cmdNameW, "/"+command.Name, ink, true)
 	if !isOpen {
 		c.LabelClipped(x+cmdNameW+setGap, y, star.X-x-cmdNameW-2*setGap, command.Description, wcDim)
 	}

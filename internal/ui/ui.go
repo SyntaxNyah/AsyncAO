@@ -2560,16 +2560,11 @@ func (c *Ctx) LabelClipped(x, y, maxW int32, text string, col sdl.Color) {
 			maxW = avail
 		}
 	}
-	c.LabelClippedFont(c.chromeFaceFor(text), x, y, maxW, text, col)
+	c.LabelClippedFont(c.chromeFaceFor(text), x, y, maxW, text, col, false)
 }
 
-// LabelClippedFont is LabelClipped with an explicit font; maxW is logical px.
-func (c *Ctx) LabelClippedFont(font *ttf.Font, x, y, maxW int32, text string, col sdl.Color) {
-	c.LabelClippedFontWeight(font, x, y, maxW, text, col, false)
-}
-
-// LabelClippedFontWeight adds a weight: bold draws the face's bold cut once (textTextureBold).
-func (c *Ctx) LabelClippedFontWeight(font *ttf.Font, x, y, maxW int32, text string, col sdl.Color, bold bool) {
+// LabelClippedFont is LabelClipped with an explicit font and weight; maxW is logical px.
+func (c *Ctx) LabelClippedFont(font *ttf.Font, x, y, maxW int32, text string, col sdl.Color, bold bool) {
 	t, ok := c.textTextureBold(text, col, font, bold)
 	if !ok {
 		return

@@ -853,7 +853,7 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 			c.Border(card, border)
 			ny := card.Y + 3
 			for _, line := range row.nameLines {
-				c.LabelClippedFontWeight(font, card.X+6, ny, card.W-12, line, nameCol, areaBold)
+				c.LabelClippedFont(font, card.X+6, ny, card.W-12, line, nameCol, areaBold)
 				ny += subH
 			}
 			if len(row.nameLines) == 0 { // empty area name (shouldn't happen, but keep the block reserved)
@@ -861,7 +861,7 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 			}
 			dy := ny + 2
 			for _, line := range row.detailLines {
-				c.LabelClippedFontWeight(font, card.X+18, dy, card.W-24, line, areaIdleCol, areaBold)
+				c.LabelClippedFont(font, card.X+18, dy, card.W-24, line, areaIdleCol, areaBold)
 				dy += subH
 			}
 			if c.ClickedIn(card) { // press+release in-card: a drag-in release must not transfer areas

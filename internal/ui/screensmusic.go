@@ -278,7 +278,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 			nameInk = a.elemInkOr(elemMusicName, themed, ColAccent)
 		}
 		ty := br.Y + (br.H-fontLineH(nameFont))/2
-		c.LabelClippedFontWeight(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(elemMusicName))
+		c.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(elemMusicName))
 	}
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the
 	// plan then skips this row.
@@ -336,7 +336,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 					glyph = "[+] " // collapsed
 				}
 				header := glyph + musicCategoryLabel(entry)
-				c.LabelClippedFontWeight(font, r.X+4, y+4, row.W-8, header, ColAccent, musicBold)
+				c.LabelClippedFont(font, r.X+4, y+4, row.W-8, header, ColAccent, musicBold)
 				if c.ClickedIn(row) { // toggle just this category, not a track request
 					if scr.musicCollapsed == nil {
 						scr.musicCollapsed = make(map[int]bool)
@@ -355,7 +355,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 				// AO2's display name (courtroom.MusicDisplayName mirrors Courtroom::list_music). The click sends the
 				// raw entry: the MC packet and URL are built from it.
 				display := courtroom.MusicDisplayName(entry)
-				c.LabelClippedFontWeight(font, r.X+20, y+4, row.W-24, display, trackInk, musicBold) // indented under its category, tree-style
+				c.LabelClippedFont(font, r.X+20, y+4, row.W-24, display, trackInk, musicBold) // indented under its category, tree-style
 				if hover {
 					c.Tooltip(row, entry) // the RAW entry on hover — the full path is still one hover away
 				}

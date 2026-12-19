@@ -44,11 +44,11 @@ func logRowSplit(c *Ctx, font, emojiFont *ttf.Font, line, speaker string, nameOn
 	// Widths come from the memo, never font.SizeUTF8 directly: this runs for every named row every frame, and a raw
 	// SizeUTF8 is a cgo call into SDL_ttf's shaper.
 	if pre := line[:idx]; pre != "" {
-		if _, ok := c.fontTextWidthWeight(font, pre, bold); !ok {
+		if _, ok := c.fontTextWidth(font, pre, bold); !ok {
 			return 0, 0, false
 		}
 	}
-	if _, ok := c.fontTextWidthWeight(font, speaker, bold); !ok {
+	if _, ok := c.fontTextWidth(font, speaker, bold); !ok {
 		return 0, 0, false
 	}
 	return idx, idx + len(speaker), true
@@ -63,26 +63,26 @@ func (a *App) drawLogLineNamed(font, emojiFont *ttf.Font, x, y, wrapW int32, lin
 	// logRowSplit proves both segments will measure before anything is drawn, so there is no partial-draw state to
 	// fall into the plain-weight fallback below.
 	if nameStart, boldEnd, ok := logRowSplit(c, font, emojiFont, line, speaker, nameOn, bold); ok {
-		// The weight rides the raster (LabelClippedFontWeight, SDL_ttf STYLE_BOLD), not a second pass one pixel to
+		// The weight rides the raster (LabelClippedFont, SDL_ttf STYLE_BOLD), not a second pass one pixel to
 		// the
 		// right: at a fractional UI scale two copies land on different sub-pixel phases and the name reads doubled.
 		// Widths
 		// are measured at the same weight, so the message starts where the bold name ends.
 		px, used := x, int32(0)
 		if pre := line[:nameStart]; pre != "" { // timestamp / leading prefix — bold, line colour
-			pw, _ := c.fontTextWidthWeight(font, pre, bold) // logRowSplit already proved this succeeds
-			c.LabelClippedFontWeight(font, px, y, wrapW-used, pre, col, bold)
+			pw, _ := c.fontTextWidth(font, pre, bold) // logRowSplit already proved this succeeds
+			c.LabelClippedFont(font, px, y, wrapW-used, pre, col, bold)
 			px += pw
 			used += pw
 		}
-		nw, _ := c.fontTextWidthWeight(font, speaker, bold) // logRowSplit already proved this succeeds
-		c.LabelClippedFontWeight(font, px, y, wrapW-used, speaker, ink.of(speaker, col), bold)
+		nw, _ := c.fontTextWidth(font, speaker, bold) // logRowSplit already proved this succeeds
+		c.LabelClippedFont(font, px, y, wrapW-used, speaker, ink.of(speaker, col), bold)
 		used += nw
-		c.LabelClippedFont(font, px+nw, y, wrapW-used, line[boldEnd:], col)
+		c.LabelClippedFont(font, px+nw, y, wrapW-used, line[boldEnd:], col, false)
 		return
 	}
 	// Default path: labelEmoji is the plain LabelClippedFont for plain text, the cached multi-font raster for emoji.
-	a.ctx.labelEmoji(font, emojiFont, x, y, wrapW, line, col)
+	a.ctx.labelEmoji(font, emojiFont, x, y, wrapW, line, col, false)
 }
 
 // logNameInk is how a log row colours its speaker's name: a fixed ink, a colour per speaker, or the line's own.
@@ -162,7 +162,7 @@ func (a *App) logLineText(which, i int) string {
 // Used for the two partial-end lines of a selection (interior lines fill the column).
 // Measuring at plain weight under-measures a named row by the bold/plain advance delta, so the mouse had to travel
 // past the last glyph before hitTestRune concluded the line was fully covered.
-// Every partial-row width goes through devTextWidthWeight, not fontTextWidthWeight: it does what the row's draw
+// Every partial-row width goes through devTextWidthWeight, not fontTextWidth: it does what the row's draw
 // does (device-face SizeUTF8, uiLogicalFromDevice fold). The two faces are separately hinted and agree only at
 // textDevPct==100; at a fractional UI scale a logical-only measure drifts, growing along a long wrapped row, until
 // the highlight and copy land on different runes than the ones drawn. Both branches fold with the same

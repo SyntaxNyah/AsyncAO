@@ -1288,18 +1288,18 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	// An overlong title marquees, as in ScrollText; a title that fits, or ReduceMotion, takes the ellipsized draw.
 	// Measured at the drawn weight: AO2's fit test uses the widget's font (scrolltext.cpp:45-47), and a title that fits
 	// only plain would otherwise get neither remedy and be cut mid-glyph.
-	w, measured := c.fontTextWidthWeight(font, label, bold)
+	w, measured := c.fontTextWidth(font, label, bold)
 	if measured && marqueeScrolls(w, avail) && !a.d.Prefs.Load().ReduceMotionOn {
 		a.drawMusicMarquee(font, dst, inset, ty, label, col, bold)
 	} else {
 		shown := label
 		if measured && w > avail {
 			// truncateLabelTo ellipsizes so the cut reads as "there is more"; it measures at the drawn weight too.
-			shown = c.fitLabelToFontWeight(font, label, avail, bold)
+			shown = c.fitLabelToFont(font, label, avail, bold)
 		}
 		// music_name_bold rides the raster: a 1 px-offset second pass scales with the UI and smears into a double
 		// image.
-		c.LabelClippedFontWeight(font, dst.X+inset, ty, avail, shown, col, bold)
+		c.LabelClippedFont(font, dst.X+inset, ty, avail, shown, col, bold)
 	}
 	c.PopClip(clipPrev)
 	return true
@@ -1316,7 +1316,7 @@ func (a *App) drawMusicMarquee(font *ttf.Font, dst sdl.Rect, inset, ty int32, la
 	tiled, elapsed := a.musicMarquee.frame(label, a.d.Viewport.AnimClock())
 	// Measured at the drawn weight: AO2's tile width uses the widget's font (scrolltext.cpp:62). A plain width would
 	// cut each tile's separator at the blit and under-step the repeat (scrolltext.cpp:79).
-	wholeW, ok := c.fontTextWidthWeight(font, tiled, bold)
+	wholeW, ok := c.fontTextWidth(font, tiled, bold)
 	if !ok || wholeW <= 0 {
 		return
 	}
@@ -1330,7 +1330,7 @@ func (a *App) drawMusicMarquee(font *ttf.Font, dst sdl.Rect, inset, ty int32, la
 	for tile := 0; tile < marqueeMaxTiles && x < right; tile++ {
 		// wholeW as the bound: a shrinking one would truncate the last copy's texture instead of letting the scissor
 		// clip it.
-		c.LabelClippedFontWeight(font, x, ty, wholeW, tiled, col, bold)
+		c.LabelClippedFont(font, x, ty, wholeW, tiled, col, bold)
 		x += wholeW
 	}
 	a.NoteAnimating()

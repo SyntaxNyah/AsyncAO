@@ -561,7 +561,7 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 		if y < r.Y-lineH {
 			break
 		}
-		c.LabelClippedFont(font, r.X+4, y, wrapW, rows[ri].text, rows[ri].col)
+		c.LabelClippedFont(font, r.X+4, y, wrapW, rows[ri].text, rows[ri].col, false)
 		y -= lineH
 	}
 	c.PopClip(clipPrev)

@@ -983,7 +983,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	if availW < 0 {
 		availW = 0
 	}
-	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), ColText)
+	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), ColText, false)
 	if c.Button(closeB, "Close") {
 		a.activeScreen().showEvid = false
 		c.PopClip(titleClip)

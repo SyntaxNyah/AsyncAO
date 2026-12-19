@@ -15,10 +15,10 @@ func TestEmojiRasterNilResultCached(t *testing.T) {
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	if m := c.emojiRaster("🙂", ColText, c.font, nil); m != nil {
+	if m := c.emojiRaster("🙂", ColText, c.font, nil, false); m != nil {
 		t.Skip("emoji face unexpectedly available; the degraded path isn't reachable")
 	}
-	if n := testing.AllocsPerRun(100, func() { _ = c.emojiRaster("🙂", ColText, c.font, nil) }); n != 0 {
+	if n := testing.AllocsPerRun(100, func() { _ = c.emojiRaster("🙂", ColText, c.font, nil, false) }); n != 0 {
 		t.Fatalf("repeat emojiRaster with no emoji face allocates %.1f/op, want 0 (nil result must be cached)", n)
 	}
 }

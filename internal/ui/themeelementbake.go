@@ -289,7 +289,7 @@ func (a *App) bakeElementLabel(text string, availW int32) string {
 	if c == nil {
 		return text // headless construction; the draw path clips anyway
 	}
-	return c.fitLabelToFont(c.chromeFaceFor(text), text, availW)
+	return c.fitLabelToFont(c.chromeFaceFor(text), text, availW, false)
 }
 
 // elemShoutConditions is the `visible_when = shout:<name>` vocabulary. AO2 spells a shout two ways: the design key a

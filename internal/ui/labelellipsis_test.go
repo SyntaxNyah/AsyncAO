@@ -165,7 +165,7 @@ func TestEllipsisForAsksTheDrawingFace(t *testing.T) {
 		t.Errorf("a face with neither U+2026 nor '.' returned %q, want the empty marker — the probe is answering for the chain again", got)
 	}
 	// End to end: the shortened label carries no marker the face cannot draw.
-	if shown := c.fitLabelToFont(face, "[Cat] Also Sprach Zarathustra", 40); strings.ContainsRune(shown, ellipsisRune) {
+	if shown := c.fitLabelToFont(face, "[Cat] Also Sprach Zarathustra", 40, false); strings.ContainsRune(shown, ellipsisRune) {
 		t.Errorf("fitLabelToFont appended U+2026 in a face that has no glyph for it: %q", shown)
 	}
 }

@@ -100,8 +100,8 @@ func (a *App) serverButton(r sdl.Rect, label string, look serverLook, isBold boo
 	}
 	c.RoundRect(r, a.wardRad(wardRadSeg), 1, fill, edge)
 	face := c.chromeFace()
-	w, _ := c.fontTextWidthWeight(face, label, isBold)
-	c.LabelClippedFontWeight(face, r.X+max((r.W-w)/2, 0), r.Y+(r.H-a.wardLineH())/2, r.W, label, ink, isBold)
+	w, _ := c.fontTextWidth(face, label, isBold)
+	c.LabelClippedFont(face, r.X+max((r.W-w)/2, 0), r.Y+(r.H-a.wardLineH())/2, r.W, label, ink, isBold)
 	return c.ClickedIn(r)
 }
 

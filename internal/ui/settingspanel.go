@@ -169,7 +169,7 @@ func (a *App) drawToolBanner(r sdl.Rect, lead, searchID, search, hint string) (s
 	if name == "" {
 		name = "this server"
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), x, y, box.X-x-setGap, name, wcText, true)
+	c.LabelClippedFont(c.chromeFace(), x, y, box.X-x-setGap, name, wcText, true)
 	return search, enter
 }
 
@@ -479,8 +479,8 @@ func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 	if controlW > 0 {
 		textW -= controlW + setPad
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), x, y, textW, s.Title, wcText, true)
-	titleW, _ := c.fontTextWidthWeight(c.chromeFace(), s.Title, true)
+	c.LabelClippedFont(c.chromeFace(), x, y, textW, s.Title, wcText, true)
+	titleW, _ := c.fontTextWidth(c.chromeFace(), s.Title, true)
 	after := x + titleW + setGap
 	saved, message := a.settingNews(b.item)
 	switch {
@@ -551,6 +551,6 @@ func (a *App) drawSettingBar(r sdl.Rect) {
 			names += ", " + item.s.Title
 		}
 	}
-	c.LabelClippedFontWeight(c.chromeFace(), x, r.Y+r.H/2-lh+wardRowGap, b.X-x-setGap, text, wcText, true)
+	c.LabelClippedFont(c.chromeFace(), x, r.Y+r.H/2-lh+wardRowGap, b.X-x-setGap, text, wcText, true)
 	c.LabelClipped(x, r.Y+r.H/2+wardRowGap, b.X-x-setGap, names, wcDim)
 }

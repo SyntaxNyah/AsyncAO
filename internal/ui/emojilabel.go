@@ -64,7 +64,7 @@ func (c *Ctx) labelCoveringCentered(x, rowY, rowH, maxW int32, text string, col 
 	if needEmoji && c.emojiLoad != nil {
 		c.emojiLoad() // first emoji on screen may well be a roster/dropdown row
 	}
-	m := c.emojiRaster(text, col, face, c.EmojiFont(DefaultScalePct))
+	m := c.emojiRaster(text, col, face, c.EmojiFont(DefaultScalePct), false)
 	if m == nil { // build failed → the single-face (tofu) path, as before
 		c.blitCenteredLabel(face, x, rowY, rowH, maxW, text, col)
 		return
@@ -72,8 +72,8 @@ func (c *Ctx) labelCoveringCentered(x, rowY, rowH, maxW int32, text string, col 
 	h := m.Height()
 	y := rowY + (rowH-h)/2
 	cp := c.PushClip(sdl.Rect{X: x, Y: y, W: maxW, H: h})
-	// DrawScaled, as in labelEmojiWeight: this raster's spans are device-sibling faces too (emojiRaster shares
-	// emojiRasterWeight).
+	// DrawScaled, as in labelEmoji: this raster's spans are device-sibling faces too (emojiRaster shares
+	// emojiRaster).
 	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), &c.clipRect)
 	c.PopClip(cp)
 }
@@ -103,13 +103,8 @@ func (c *Ctx) labelWidthFont(font *ttf.Font, text string, col sdl.Color) int32 {
 
 // emojiRaster returns (and caches) the multi-font raster for one emoji label, or nil when there is no emoji face yet or
 // the build failed (the caller then uses the single-font path). One ColorSpan covers the label; the build is paid once
-// per (text, colour, font).
-func (c *Ctx) emojiRaster(text string, col sdl.Color, primary, emoji *ttf.Font) *render.MessageRaster {
-	return c.emojiRasterWeight(text, col, primary, emoji, false)
-}
-
-// emojiRasterWeight is emojiRaster at a weight, with the pictograph promotion.
-func (c *Ctx) emojiRasterWeight(text string, col sdl.Color, primary, emoji *ttf.Font, bold bool) *render.MessageRaster {
+// per (text, colour, font). bold draws the face's bold cut; pictographs are promoted.
+func (c *Ctx) emojiRaster(text string, col sdl.Color, primary, emoji *ttf.Font, bold bool) *render.MessageRaster {
 	if primary == nil {
 		return nil
 	}
@@ -201,20 +196,14 @@ func (c *Ctx) purgeEmojiCache() {
 
 // labelEmoji draws text that may contain colour emoji, clipped to maxW. Plain text takes the LabelClippedFont fast path
 // after one scan; an emoji label blits a cached multi-font raster and kicks the one-shot emoji-face load (a showname or
-// log emoji must trigger it too). While the face loads the label shows tofu, then repaints in colour.
-func (c *Ctx) labelEmoji(primary, emoji *ttf.Font, x, y, maxW int32, text string, col sdl.Color) {
-	c.labelEmojiWeight(primary, emoji, x, y, maxW, text, col, false)
-}
-
-// labelEmojiWeight is labelEmoji at a weight. bold draws the face's real bold cut (one texture on the plain path, a
-// bold span on the raster path); a 1 px-offset second pass smeared into a double at a fractional UI scale (see
-// Ctx.textTextureBold).
-func (c *Ctx) labelEmojiWeight(primary, emoji *ttf.Font, x, y, maxW int32, text string, col sdl.Color, bold bool) {
+// log emoji must trigger it too). While the face loads the label shows tofu, then repaints in colour. bold draws the
+// face's real bold cut; a 1 px-offset second pass smeared into a double at a fractional UI scale.
+func (c *Ctx) labelEmoji(primary, emoji *ttf.Font, x, y, maxW int32, text string, col sdl.Color, bold bool) {
 	needEmoji := render.NeedsEmojiFallback(text)
 	// Per-glyph raster only when the label has emoji or mixes scripts no single face covers (covers() reads the
 	// caller's *FontFor pick); plain single-script text stays on the fast path.
 	if primary == nil || (!needEmoji && c.coversFace(primary, text)) {
-		c.LabelClippedFontWeight(primary, x, y, maxW, text, col, bold)
+		c.LabelClippedFont(primary, x, y, maxW, text, col, bold)
 		return
 	}
 	// We are on the raster branch because the whole-line pick failed; for a bare BMP pictograph (♥ ✨ ⭐ ⌛) that means no
@@ -231,13 +220,13 @@ func (c *Ctx) labelEmojiWeight(primary, emoji *ttf.Font, x, y, maxW int32, text 
 	if needEmoji {
 		c.requestEmoji() // colour-emoji face; a mixed-script label alone needs none
 	}
-	m := c.emojiRasterWeight(text, col, primary, emoji, bold)
+	m := c.emojiRaster(text, col, primary, emoji, bold)
 	if m == nil { // build failed → single-font (tofu) path
-		c.LabelClippedFontWeight(primary, x, y, maxW, text, col, bold)
+		c.LabelClippedFont(primary, x, y, maxW, text, col, bold)
 		return
 	}
 	cp := c.PushClip(sdl.Rect{X: x, Y: y, W: maxW, H: m.Height()})
-	// DrawScaled, not Draw: the spans are rasterized at the device sibling faces (emojiRasterWeight folds
+	// DrawScaled, not Draw: the spans are rasterized at the device sibling faces (emojiRaster folds
 	// c.TextDevPct()), so the plain scaled path would divide that device-precise geometry back to logical and let
 	// ren.SetScale multiply it up (the resample MessageRaster.deviceExact documents). c.clipRect is the rect PushClip
 	// just asserted, in logical px; DrawScaled needs it to re-assert the clip in device pixels (see its doc).
@@ -259,7 +248,7 @@ func (c *Ctx) labelEmojiWidth(primary, emoji *ttf.Font, text string, col sdl.Col
 	if !render.NeedsEmojiFallback(text) && c.coversFace(primary, text) {
 		return c.labelWidthFont(primary, text, col)
 	}
-	m := c.emojiRaster(text, col, primary, emoji)
+	m := c.emojiRaster(text, col, primary, emoji, false)
 	if m == nil { // build failed / nothing to add → labelEmoji falls back too
 		return c.labelWidthFont(primary, text, col)
 	}
@@ -277,7 +266,7 @@ func (c *Ctx) labelName(x, y, maxW int32, text string, col sdl.Color) {
 		c.requestEmoji()
 		emoji = c.EmojiFont(DefaultScalePct)
 	}
-	c.labelEmoji(primary, emoji, x, y, maxW, text, col)
+	c.labelEmoji(primary, emoji, x, y, maxW, text, col, false)
 }
 
 // icFieldFonts returns the fallback faces for an IC / OOC input box, or (nil, nil) for plain ASCII so a normal message
@@ -296,7 +285,7 @@ func (c *Ctx) icFieldFonts(text string) (primary, emoji *ttf.Font) {
 	return c.LogFontFor(DefaultScalePct, text), c.EmojiFont(DefaultScalePct)
 }
 
-// labelRaster is labelEmojiWeight's text as a raster the caller owns, built by the same rules.
+// labelRaster is labelEmoji's text as a raster the caller owns, built by the same rules.
 func (c *Ctx) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, bold bool) *render.MessageRaster {
 	needEmoji := render.NeedsEmojiFallback(text)
 	if needEmoji || !c.coversFace(primary, text) {

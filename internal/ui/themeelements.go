@@ -523,7 +523,7 @@ func paintElementText(a *App, e *bakedElement) {
 	}
 	x := e.r.X
 	if e.align != uint8(theme.AlignLeft) {
-		if w, ok := c.fontTextWidth(f, e.label); ok && w < e.r.W {
+		if w, ok := c.fontTextWidth(f, e.label, false); ok && w < e.r.W {
 			switch theme.TextAlign(e.align) {
 			case theme.AlignCenter:
 				x += (e.r.W - w) / 2

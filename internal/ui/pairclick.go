@@ -367,7 +367,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 			if p.showname != "" && !strings.EqualFold(p.showname, p.name) {
 				label = "[" + p.uid + "]  " + p.showname + "  ·  " + p.name // showname first (the IC name)
 			}
-			c.LabelClippedFont(c.LogFontFor(a.playerPct, label), row.X+6, row.Y+4, row.W-12, label, ColText)
+			c.LabelClippedFont(c.LogFontFor(a.playerPct, label), row.X+6, row.Y+4, row.W-12, label, ColText, false)
 		}
 		rowY += lineH
 	}

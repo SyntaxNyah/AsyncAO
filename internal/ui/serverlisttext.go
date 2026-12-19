@@ -163,7 +163,7 @@ func visitedWhen(now, at time.Time) string {
 func cutText(c *Ctx, text string, w int32, isBold bool) (string, bool) {
 	face := c.chromeFace()
 	width := func(s string) int32 {
-		w, _ := c.fontTextWidthWeight(face, s, isBold)
+		w, _ := c.fontTextWidth(face, s, isBold)
 		return w
 	}
 	runes := []rune(text)
@@ -195,7 +195,7 @@ func foundSpan(c *Ctx, text, query string, isBold bool) textSpan {
 	if query == "" || at < 0 || len(lower) != len(text) {
 		return textSpan{}
 	}
-	x0, _ := c.fontTextWidthWeight(c.chromeFace(), text[:at], isBold)
-	x1, _ := c.fontTextWidthWeight(c.chromeFace(), text[:at+len(query)], isBold)
+	x0, _ := c.fontTextWidth(c.chromeFace(), text[:at], isBold)
+	x1, _ := c.fontTextWidth(c.chromeFace(), text[:at+len(query)], isBold)
 	return textSpan{x0, x1}
 }

@@ -18,7 +18,7 @@ import (
 // page, so the alpha is restored inline for the next label. Alpha 255 takes the ordinary path.
 func (c *Ctx) LabelClippedFontAlpha(font *ttf.Font, x, y, maxW int32, text string, col sdl.Color, alpha uint8) {
 	if alpha == 255 {
-		c.LabelClippedFont(font, x, y, maxW, text, col)
+		c.LabelClippedFont(font, x, y, maxW, text, col, false)
 		return
 	}
 	t, ok := c.textTexture(text, col, font)
@@ -49,7 +49,7 @@ func (c *Ctx) TextWidth(text string) int32 {
 	// so a rebuilt chain never leaves a stale width.
 	if hasNonASCII(text) {
 		if f := c.chromeFaceFor(text); f != c.font {
-			w, _ := c.fontTextWidth(f, text)
+			w, _ := c.fontTextWidth(f, text, false)
 			return w
 		}
 	}
@@ -69,19 +69,14 @@ func (c *Ctx) TextWidth(text string) int32 {
 
 // panelTextWidth is TextWidth on the armed panel face, with the same cap and wholesale reset as widthCache.
 func (c *Ctx) panelTextWidth(text string) int32 {
-	w, _ := c.fontTextWidth(c.panelFont, text)
+	w, _ := c.fontTextWidth(c.panelFont, text, false)
 	return w
 }
 
-// fontTextWidth measures text on an explicit face, memoized by font and text. ok is false when the face is nil or
-// SDL_ttf refused. Each SizeUTF8 is a cgo call that shapes the whole string, so per-frame measures must come through
-// here.
-func (c *Ctx) fontTextWidth(f *ttf.Font, text string) (int32, bool) {
-	return c.fontTextWidthWeight(f, text, false)
-}
-
-// fontTextWidthWeight is fontTextWidth measured at a weight; bold==false uses the plain key and measure.
-func (c *Ctx) fontTextWidthWeight(f *ttf.Font, text string, bold bool) (int32, bool) {
+// fontTextWidth measures text on an explicit face at a weight, memoized by font, text and weight. ok is false when the
+// face is nil or SDL_ttf refused. Each SizeUTF8 is a cgo call that shapes the whole string, so per-frame measures must
+// come through here.
+func (c *Ctx) fontTextWidth(f *ttf.Font, text string, bold bool) (int32, bool) {
 	if f == nil {
 		return 0, false
 	}
@@ -131,7 +126,7 @@ func (c *Ctx) devTextWidth(text string) int32 {
 	return int32(w)
 }
 
-// devTextWidthWeight is fontTextWidthWeight on the device face, for log-row selection. It returns raw device px;
+// devTextWidthWeight is fontTextWidth on the device face, for log-row selection. It returns raw device px;
 // callers fold with uiLogicalFromDevice (logPrefixWidth). Measuring the logical face instead drifted from the drawn
 // device texture at every scale but 100%, so selection and the copied runes disagreed. Memoized in logDevWidth; it
 // shares panelWidth's purge site (purgeTextCache).
@@ -372,16 +367,10 @@ func truncateChopFor(marker string) int {
 // fitLabelToFont is truncateLabelTo measured in a specific face, for themed surfaces drawn in a theme font. On
 // per-frame paths test the fits case with fontTextWidth first; only an overlong label needs the measure closure. The
 // marker is chosen against the same face (ellipsisFor), so a font without U+2026 gets "..." instead of a missing glyph
-// box.
-func (c *Ctx) fitLabelToFont(f *ttf.Font, label string, avail int32) string {
-	return c.fitLabelToFontWeight(f, label, avail, false)
-}
-
-// fitLabelToFontWeight is fitLabelToFont measured at a weight; bold glyphs are wider, so a plain fit would overflow.
-// bold==false uses the plain measure and memo key.
-func (c *Ctx) fitLabelToFontWeight(f *ttf.Font, label string, avail int32, bold bool) string {
+// box. Bold glyphs are wider, so a bold label is fitted bold.
+func (c *Ctx) fitLabelToFont(f *ttf.Font, label string, avail int32, bold bool) string {
 	return truncateLabelToMarker(label, avail, c.ellipsisFor(f), func(s string) int32 {
-		w, ok := c.fontTextWidthWeight(f, s, bold)
+		w, ok := c.fontTextWidth(f, s, bold)
 		if !ok {
 			return 0
 		}
@@ -1037,7 +1026,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 	// A non-ASCII placeholder (empty, unfocused) goes through the same raster on an opted-in field (fb.primary != nil),
 	// keyed by the dim colour so value and placeholder rasters never collide.
 	if !drawn && show == placeholder && show != "" && fb.primary != nil && !isASCII(show) {
-		if m := c.emojiRaster(show, col, fb.primary, fb.emoji); m != nil {
+		if m := c.emojiRaster(show, col, fb.primary, fb.emoji, false); m != nil {
 			cp := c.PushClip(sdl.Rect{X: r.X + padX, Y: r.Y, W: avail, H: r.H})
 			m.DrawScaled(c.Ren, m.TotalRunes(), r.X+padX, r.Y+(r.H-m.Height())/2, c.RenderScalePct(), &c.clipRect)
 			c.PopClip(cp)
@@ -1143,7 +1132,7 @@ func (c *Ctx) fieldRaster(fb fieldOpts, mask bool, display string) *render.Messa
 	if fb.primary == nil || mask || display == "" || isASCII(display) {
 		return nil
 	}
-	return c.emojiRaster(display, ColText, fb.primary, fb.emoji)
+	return c.emojiRaster(display, ColText, fb.primary, fb.emoji, false)
 }
 
 // fieldPrefixW is the logical width of display's first n runes as the field draws them: the raster's advances when one

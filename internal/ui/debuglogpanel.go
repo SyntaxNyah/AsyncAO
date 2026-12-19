@@ -66,7 +66,7 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 
 	if len(lines) == 0 {
 		// LabelClippedFont: the row pitch above is measured in the debug_log face.
-		c.LabelClippedFont(font, body.X, body.Y, wrapW, "No failures logged this session.", ColTextDim)
+		c.LabelClippedFont(font, body.X, body.Y, wrapW, "No failures logged this session.", ColTextDim, false)
 		return
 	}
 	// Clip so partly scrolled rows stop at the panel edge.
@@ -77,7 +77,7 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 		if y+lineH > body.Y && y < body.Y+body.H { // skip rows scrolled out of view
 			// One weighted draw: a 1 px logical offset scales with the UI, landing on another sub-pixel phase so the
 			// row reads doubled.
-			c.LabelClippedFontWeight(font, body.X, y, wrapW, ln, ink, bold)
+			c.LabelClippedFont(font, body.X, y, wrapW, ln, ink, bold)
 		}
 		y += lineH
 	}

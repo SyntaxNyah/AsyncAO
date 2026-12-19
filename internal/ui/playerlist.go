@@ -217,7 +217,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 				hint += " Run /ga for names."
 			}
 		}
-		c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+4, r.W, hint, ColTextDim)
+		c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+4, r.W, hint, ColTextDim, false)
 		return
 	}
 
@@ -404,7 +404,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	// a.playerPct is the per-panel zoom on top of the per-element font.
 	// labelEmoji, not LabelClippedFont: a server-supplied name may need more than one face, or it renders as tofu.
 	rosterEmoji := a.elemEmoji(elemPlayerList, a.playerPct)
-	a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, ic), rosterEmoji, cx, row.Y+5, textW-(cx-textX), ic, nameCol)
+	a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, ic), rosterEmoji, cx, row.Y+5, textW-(cx-textX), ic, nameCol, false)
 	// OOC name, plus IPID for mods; skip OOC when it was promoted to the display name above.
 	sub := ""
 	if p.ooc != "" && p.showname != "" {
@@ -418,7 +418,7 @@ func (a *App) drawPlayerRow(idx int, row sdl.Rect, myUID, speaker string, cmSet 
 	}
 	if sub != "" {
 		// As on the identity line: the OOC name is the player's own text.
-		a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, sub), rosterEmoji, textX, row.Y+row.H-int32(16*a.playerPct/100), textW, sub, ColTextDim)
+		a.ctx.labelEmoji(a.elemFontFor(elemPlayerList, a.playerPct, sub), rosterEmoji, textX, row.Y+row.H-int32(16*a.playerPct/100), textW, sub, ColTextDim, false)
 	}
 }
 
@@ -740,7 +740,7 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 	}
 	base := areaHeaderText(hr.area, areaID, hr.count)
 	maxW := r.W - 132
-	c.LabelClippedFont(font, r.X+8, r.Y+6, maxW, base, nameCol)
+	c.LabelClippedFont(font, r.X+8, r.Y+6, maxW, base, nameCol, false)
 
 	// Looked up every frame, never memoized with playerRosterRows: its key misses areaInfoSeq, so an ARUP-only change
 	// such as a lock would leave a stale string. The status text and colours are the Areas tab's.
@@ -753,8 +753,8 @@ func (a *App) drawAreaHeaderRow(hr rosterRow, r sdl.Rect) {
 			case info.Status != "" && !strings.EqualFold(info.Status, "IDLE"):
 				extraCol = areaStatusColor(info.Status)
 			}
-			if usedW, ok := c.fontTextWidth(font, base); ok && usedW < maxW {
-				c.LabelClippedFont(font, r.X+8+usedW, r.Y+6, maxW-usedW, extra, extraCol)
+			if usedW, ok := c.fontTextWidth(font, base, false); ok && usedW < maxW {
+				c.LabelClippedFont(font, r.X+8+usedW, r.Y+6, maxW-usedW, extra, extraCol, false)
 			}
 		}
 	}
@@ -787,7 +787,7 @@ func (a *App) drawCurrentAreaStatusStrip(r sdl.Rect) {
 	case hasInfo && info.Status != "" && !strings.EqualFold(info.Status, "IDLE"):
 		col = areaStatusColor(info.Status)
 	}
-	c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+3, r.W, line, col)
+	c.LabelClippedFont(a.elemFont(elemPlayerList, a.playerPct), r.X, r.Y+3, r.W, line, col, false)
 }
 
 // jumpToArea transfers us to area by name through the music list (MC#<area name>#<char id>).
