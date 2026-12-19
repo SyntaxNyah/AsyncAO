@@ -63,12 +63,12 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		if c.Button(sdl.Rect{X: pad + 96, Y: y, W: 200, H: btnH}, keyLabel) {
 			a.holdKeyArmed = !a.holdKeyArmed
 		}
-		if a.holdKeyArmed && c.keyPressed != 0 {
-			if c.keyPressed != sdl.K_ESCAPE {
-				a.d.Prefs.SetHoldClearKey(sdl.GetKeyName(c.keyPressed))
+		if a.holdKeyArmed && c.Key() != 0 {
+			if c.Key() != sdl.K_ESCAPE {
+				a.d.Prefs.SetHoldClearKey(sdl.GetKeyName(c.Key()))
 			}
 			a.holdKeyArmed = false
-			c.keyPressed = 0 // consume — don't let the captured key act elsewhere
+			c.TakeKey() // consume — don't let the captured key act elsewhere
 		}
 		y += btnH + 6
 		if next := a.sliderRow(y, "  Hold time (ms)", hcMs, 100, config.MinHoldClearMs, config.MaxHoldClearMs); next != hcMs {

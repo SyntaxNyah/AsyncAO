@@ -93,14 +93,14 @@ func (a *App) pollStylePresetBind() {
 		return
 	}
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.stylePresetBindFor = ""
 		return
 	}
-	if c.keyPressed == 0 {
+	if c.Key() == 0 {
 		return
 	}
-	key := strings.ToLower(sdl.GetKeyName(c.keyPressed))
+	key := strings.ToLower(sdl.GetKeyName(c.Key()))
 	for i, pr := range a.d.Prefs.Load().StylePresets() {
 		if pr.Name == a.stylePresetBindFor {
 			a.d.Prefs.SetStylePresetKey(i, key)

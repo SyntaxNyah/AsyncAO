@@ -502,9 +502,9 @@ func (a *App) drawClassicEditor(w, h int32) {
 	pressed := c.MouseDown() && !a.classicEditPrev
 	a.classicEditPrev = c.MouseDown()
 
-	// Undo / redo fire from editorUndoChord: Ctrl chords use c.hotkey, never c.keyPressed.
+	// Undo / redo fire from editorUndoChord: Ctrl chords use c.Hotkey(), never c.Key().
 
-	if c.escPressed || (c.Clicked() && c.MouseIn(doneBtn)) {
+	if c.Esc() || (c.Clicked() && c.MouseIn(doneBtn)) {
 		a.stopClassicEdit()
 		return
 	}
@@ -579,9 +579,9 @@ func (a *App) drawClassicEditor(w, h int32) {
 			if sig := strings.Join(stack, "\x00"); sig != a.classicPickSig {
 				a.classicPickSig, a.classicPickIdx = sig, 0 // a new stack under the cursor
 			}
-			if c.keyPressed == sdl.K_TAB {
+			if c.Key() == sdl.K_TAB {
 				a.classicPickIdx++
-				c.keyPressed = 0
+				c.TakeKey()
 			}
 			a.classicPickIdx %= len(stack)
 			hoverKey = stack[a.classicPickIdx]
@@ -592,16 +592,16 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// A pins the hovered box to a window corner or the centre, keeping its pixel offsets on resize.
 	// Consumed so a char keybind on A can't also fire.
-	if a.classicEditDrag == 0 && hoverKey != "" && c.keyPressed == sdl.K_a {
+	if a.classicEditDrag == 0 && hoverKey != "" && c.Key() == sdl.K_a {
 		a.cycleSlotAnchor(hoverKey, w, h)
-		c.keyPressed = 0
+		c.TakeKey()
 	}
 
 	// R rotates the hovered box's texture-backed chrome (Shift+R: fine step). Not undoable. Consumed like A.
 	// No classic slot is texture-backed today, so cycleSlotRotation reports "n/a".
-	if a.classicEditDrag == 0 && hoverKey != "" && c.keyPressed == sdl.K_r {
+	if a.classicEditDrag == 0 && hoverKey != "" && c.Key() == sdl.K_r {
 		a.cycleSlotRotation(hoverKey, sdl.GetModState()&sdl.KMOD_SHIFT != 0)
-		c.keyPressed = 0
+		c.TakeKey()
 	}
 
 	// Resize takes priority over move, on the hovered box. A drag can begin anywhere except over the editor's own chips

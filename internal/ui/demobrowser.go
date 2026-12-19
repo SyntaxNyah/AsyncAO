@@ -472,9 +472,9 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		rowW -= trackW + 4
 	}
 
-	if c.hovering(listRect) && c.wheelY != 0 {
-		c.wheelTaken = true
-		s.scroll -= c.wheelY * browseRowH
+	if c.hovering(listRect) && c.Wheel() != 0 {
+		c.TakeWheel()
+		s.scroll -= c.Wheel() * browseRowH
 	}
 	maxScroll := contentH - listH
 	if maxScroll < 0 {

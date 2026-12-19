@@ -62,7 +62,7 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	wrapW := list.W - scrollBarW - scrollBarGap - 18 // room for the ✕ hit zone
 	contentH := int32(len(lines)) * lineH
 	track := sdl.Rect{X: list.X + list.W - scrollBarW, Y: list.Y, W: scrollBarW, H: list.H}
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().noteScroll -= c.WheelIn(list) * scrollStepPx
 	}
 	if maxScroll := contentH - list.H; maxScroll > 0 && a.activeScreen().noteScroll >= maxScroll-lineH {

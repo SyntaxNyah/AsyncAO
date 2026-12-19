@@ -26,15 +26,15 @@ type hkEntry struct {
 // invalidates the sheet's cached rows.
 func (a *App) consumeHotkeyCapture() {
 	c := a.ctx
-	if a.hkCapture == "" || c.keyPressed == 0 {
+	if a.hkCapture == "" || c.Key() == 0 {
 		return
 	}
-	if c.keyPressed != sdl.K_ESCAPE {
-		a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.keyPressed)))
+	if c.Key() != sdl.K_ESCAPE {
+		a.d.Prefs.SetHotkey(a.hkCapture, strings.ToLower(sdl.GetKeyName(c.Key())))
 		a.hkCache = nil
 	}
 	a.hkCapture = ""
-	c.keyPressed = 0
+	c.TakeKey()
 }
 
 // hotkeyCheatEntries gathers every binding in display order; map-derived sections are sorted so the list is stable.
@@ -79,8 +79,8 @@ func (a *App) hotkeyCheatEntries() []hkEntry {
 	if macros := a.d.Prefs.Load().Macros(); len(macros) > 0 {
 		out = append(out, hkEntry{label: "Your macros", header: true})
 		for _, m := range macros {
-			// Alt+, not Ctrl+: handleMacroKeys reads c.keyPressed, which a Ctrl chord never reaches
-			// (HandleEvent routes it to c.hotkey), so the real chord is Alt (bareBindKey).
+			// Alt+, not Ctrl+: handleMacroKeys reads c.Key(), which a Ctrl chord never reaches
+			// (HandleEvent routes it to c.Hotkey()), so the real chord is Alt (bareBindKey).
 			out = append(out, hkEntry{key: bareBindLabel(m.Key), label: m.Name, custom: true})
 		}
 	}

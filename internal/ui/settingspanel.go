@@ -111,7 +111,7 @@ func settingSectionColor(s *settingSection) sdl.Color {
 // drawServerSettings draws the whole window.
 func (a *App) drawServerSettings(w, h int32) {
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.leaveServerSettings()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
@@ -429,7 +429,7 @@ func (a *App) drawToolHead(r sdl.Rect, icon int, col sdl.Color, title, below str
 // toolScroll moves the content of r with the wheel and the bar at its right, and returns the new offset.
 func (a *App) toolScroll(id string, r sdl.Rect, scroll, height int32) int32 {
 	c := a.ctx
-	if !c.ctrlHeld && c.ddOpen == "" {
+	if !c.Ctrl() && c.ddOpen == "" {
 		scroll -= c.WheelIn(r) * scrollStepPx
 	}
 	c.SetBareBox(true)

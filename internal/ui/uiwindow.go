@@ -122,6 +122,94 @@ func (c *Ctx) RestoreModal(t ModalToken) { c.modalOn = t.on }
 // CloseDropdown closes the open dropdown and gives the pointer back at the next frame.
 func (c *Ctx) CloseDropdown() { c.ddOpen, c.modalRelease = "", true }
 
+// Wheel is this frame's wheel steps, positive away from the user.
+func (c *Ctx) Wheel() int32 { return c.wheelY }
+
+// WheelTaken reports that a widget has used the wheel this frame.
+func (c *Ctx) WheelTaken() bool { return c.wheelTaken }
+
+// TakeWheel marks the wheel used, so scrolls that check WheelTaken leave it alone.
+func (c *Ctx) TakeWheel() { c.wheelTaken = true }
+
+// ClearWheel uses up the wheel for everything drawn after.
+func (c *Ctx) ClearWheel() { c.wheelY, c.wheelTaken = 0, true }
+
+// Key is this frame's plain key press, 0 for none or once taken; Ctrl chords arrive on Hotkey instead.
+func (c *Ctx) Key() sdl.Keycode { return c.keyPressed }
+
+// TakeKey uses up this frame's key press.
+func (c *Ctx) TakeKey() { c.keyPressed = 0 }
+
+// Hotkey is this frame's Ctrl chord that no field handled, 0 for none.
+func (c *Ctx) Hotkey() sdl.Keycode { return c.hotkey }
+
+// TakeHotkey uses up this frame's chord.
+func (c *Ctx) TakeHotkey() { c.hotkey = 0 }
+
+// Esc reports Escape pressed this frame and not yet taken.
+func (c *Ctx) Esc() bool { return c.escPressed }
+
+// TakeEsc uses up this frame's Escape.
+func (c *Ctx) TakeEsc() { c.escPressed = false }
+
+// Enter reports Enter pressed this frame and not yet taken.
+func (c *Ctx) Enter() bool { return c.enter }
+
+// TakeEnter uses up this frame's Enter.
+func (c *Ctx) TakeEnter() { c.enter = false }
+
+// Tab reports Tab pressed this frame, and whether Shift made it go back.
+func (c *Ctx) Tab() (pressed, back bool) { return c.tabPressed, c.tabShift }
+
+// TakeTab uses up this frame's Tab, so focus stays where it is.
+func (c *Ctx) TakeTab() { c.tabPressed = false }
+
+// CopyRequested reports Ctrl+C this frame that no field took.
+func (c *Ctx) CopyRequested() bool { return c.copyReq }
+
+// TakeCopy uses up this frame's Ctrl+C.
+func (c *Ctx) TakeCopy() { c.copyReq = false }
+
+// Typed is the text typed this frame that no field has taken.
+func (c *Ctx) Typed() string { return c.typed }
+
+// TakeTyped uses up this frame's typed text.
+func (c *Ctx) TakeTyped() { c.typed = "" }
+
+// Dropped is the path of a file dropped on the window this frame, "" for none.
+func (c *Ctx) Dropped() string { return c.dropped }
+
+// TakeDrop uses up this frame's dropped file.
+func (c *Ctx) TakeDrop() { c.dropped = "" }
+
+// Ctrl reports a Ctrl key held.
+func (c *Ctx) Ctrl() bool { return c.ctrlHeld }
+
+// Shift reports a Shift key held.
+func (c *Ctx) Shift() bool { return c.shiftHeld }
+
+// Alt reports an Alt key held.
+func (c *Ctx) Alt() bool { return c.altHeld }
+
+// FullscreenRequested reports the fullscreen key pressed this frame.
+func (c *Ctx) FullscreenRequested() bool { return c.fullscreenReq }
+
+// RouteUndoChords turns this frame's Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y into undo or redo for the focused field, so no
+// later chord handler sees them; without a focused field they stay on Hotkey.
+func (c *Ctx) RouteUndoChords() {
+	if c.focusID == "" {
+		return
+	}
+	switch c.hotkey {
+	case sdl.K_z:
+		c.undoReq, c.redoReq = !c.shiftHeld, c.shiftHeld
+		c.hotkey = 0
+	case sdl.K_y:
+		c.redoReq = true
+		c.hotkey = 0
+	}
+}
+
 // MouseIn reports the pointer inside r, ignoring clips and open modals; hovering is the check that honours them.
 func (c *Ctx) MouseIn(r sdl.Rect) bool { return pointIn(c.mouseX, c.mouseY, r) }
 

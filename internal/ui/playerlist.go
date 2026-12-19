@@ -230,7 +230,7 @@ func (a *App) drawPlayerList(r sdl.Rect) {
 	rows := a.playerRosterRows(speaker) // flat for a /ga, area-grouped for a /gas
 
 	a.zoomWheel(r, &a.playerPct, config.MinLogScalePercent, config.MaxLogScalePercent) // Ctrl+wheel zooms text
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		// WheelIn consumes the event, so read the delta once; a plain-wheel scroll disarms the area-jump follow.
 		// Ctrl+wheel is text zoom, which changes row heights, so it does not disarm.
 		if dy := c.WheelIn(r); dy != 0 {

@@ -905,7 +905,7 @@ func (a *App) handleTabBar(w, h int32) {
 		return
 	}
 	// Shift+click a chip opens its rename modal; consumes the click so it doesn't switch.
-	if c.shiftHeld {
+	if c.Shift() {
 		for i, r := range rects {
 			if c.hovering(r) {
 				a.openTabRename(i)
@@ -915,7 +915,7 @@ func (a *App) handleTabBar(w, h int32) {
 		}
 	}
 	// Ctrl+click a chip cycles its colour; consumes the click so it doesn't switch.
-	if c.ctrlHeld {
+	if c.Ctrl() {
 		for i, r := range rects {
 			if c.hovering(r) {
 				a.cycleTabColor(i)

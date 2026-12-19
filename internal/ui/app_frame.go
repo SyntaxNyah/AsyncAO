@@ -159,29 +159,29 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// HandleEvent sets the chord flag when focused; the kit's text fields check this pref on consumption.
 	a.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
 	// Consumed so plain-key macro or character binds named "f3" can't double-fire.
-	if a.ctx.keyPressed == sdl.K_F3 {
+	if a.ctx.Key() == sdl.K_F3 {
 		a.perfHUD = !a.perfHUD
-		a.ctx.keyPressed = 0
+		a.ctx.TakeKey()
 	}
 	// Consumed so plain-key macro or character binds named "f1" can't double-fire.
-	if a.ctx.keyPressed == sdl.K_F1 {
+	if a.ctx.Key() == sdl.K_F1 {
 		if a.showHotkeys {
 			a.showHotkeys = false
 			a.hkCache = nil
 		} else {
 			a.openHotkeyCheatSheet() // (re)builds the rows so it reflects current bindings
 		}
-		a.ctx.keyPressed = 0
+		a.ctx.TakeKey()
 	}
 	// Consumed so plain-key macro or character binds named "f8" can't double-fire.
-	if a.ctx.keyPressed == sdl.K_F8 {
+	if a.ctx.Key() == sdl.K_F8 {
 		a.toggleDebugPanel()
-		a.ctx.keyPressed = 0
+		a.ctx.TakeKey()
 	}
 	// Esc backs out one layer per press. Test escPressed: HandleEvent maps K_ESCAPE there, not to keyPressed.
 	// No editor guard here: a guard assumes a draw-time handler answers, which fails on frames the editor's draw does
 	// not run, a hard lock. closeTopOverlay owns the editors, so whoever is on top consumes the key.
-	if a.ctx.escPressed && !a.capturingKey() {
+	if a.ctx.Esc() && !a.capturingKey() {
 		// The topmost popup or panel first; only if nothing was open, drop a focused field or leave a full-screen menu.
 		handled := a.closeTopOverlay()
 		if !handled {
@@ -221,11 +221,11 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			}
 		}
 		if handled {
-			a.ctx.escPressed = false // consume it so a draw-time Esc handler can't double-fire
+			a.ctx.TakeEsc() // consume it so a draw-time Esc handler can't double-fire
 		}
 	}
 	// The keyboard way out when a too-big window drags the Settings controls off the monitor.
-	if a.ctx.fullscreenReq {
+	if a.ctx.FullscreenRequested() {
 		a.toggleFullscreen()
 	}
 	// Computed once so both on-screen logs read the same edge; whichever draws first can't steal it.
@@ -233,16 +233,8 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.logSelPrevDown = a.ctx.MouseDown()
 	// Consumed pre-screen so no later chord consumer (dispatcher, quick-connect, hotkey) double-fires.
 	// Layout editors keep their own Ctrl+Z (editorUndoChord).
-	if a.ctx.focusID != "" && !a.classicEdit && !a.layoutEdit {
-		switch a.ctx.hotkey {
-		case sdl.K_z:
-			a.ctx.undoReq = !a.ctx.shiftHeld
-			a.ctx.redoReq = a.ctx.shiftHeld
-			a.ctx.hotkey = 0
-		case sdl.K_y:
-			a.ctx.redoReq = true
-			a.ctx.hotkey = 0
-		}
+	if !a.classicEdit && !a.layoutEdit {
+		a.ctx.RouteUndoChords()
 	}
 	// The two overlay editors keep claiming their chords via handleHotkeys.
 	a.advanceRoom(dt + stalled)
@@ -252,7 +244,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.fireAutoConnect()          // one-shot: auto-connect to the last server on launch (opt-in)
 	// The courtroom hotkey handler never runs in the lobby, so dispatch here while offline.
 	// Not under the notice box: the server just removed us, and a keypress must not reconnect past it.
-	if a.activeState().sess == nil && !a.serverNoticeDlg.open && a.ctx.hotkey != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.hotkey)) == a.hotkeyFor(hotkeyQuickConnect) {
+	if a.activeState().sess == nil && !a.serverNoticeDlg.open && a.ctx.Hotkey() != 0 && strings.ToLower(sdl.GetKeyName(a.ctx.Hotkey())) == a.hotkeyFor(hotkeyQuickConnect) {
 		a.quickConnect()
 	}
 	a.maybeKickUpdateCheck()        // one-shot, off the boot path (fires on frame 1)

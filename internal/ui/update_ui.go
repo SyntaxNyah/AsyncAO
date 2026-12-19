@@ -277,13 +277,12 @@ func (a *App) handleUpdateInput(w, h int32) {
 	}
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
 	// Consume the wheel so the list behind the scrim doesn't also scroll; WheelIn is hovering()-based and fenced.
-	if c.wheelY != 0 && c.MouseIn(notes) {
-		a.updateScroll -= c.wheelY * scrollStepPx
+	if c.Wheel() != 0 && c.MouseIn(notes) {
+		a.updateScroll -= c.Wheel() * scrollStepPx
 		if a.updateScroll < 0 {
 			a.updateScroll = 0
 		}
-		c.wheelY = 0
-		c.wheelTaken = true
+		c.ClearWheel()
 	}
 	// Esc closes via closeTopOverlay.
 	if !c.Clicked() {

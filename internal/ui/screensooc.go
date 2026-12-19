@@ -33,16 +33,16 @@ const logFastZoomMultiple = 5
 // Returns true if it consumed the wheel, so the caller skips scrolling.
 func (a *App) zoomWheel(rect sdl.Rect, pct *int, min, max int) bool {
 	c := a.ctx
-	if c.wheelTaken || c.wheelY == 0 || !c.hovering(rect) || (!c.ctrlHeld && !c.MiddleHeld()) {
+	if c.WheelTaken() || c.Wheel() == 0 || !c.hovering(rect) || (!c.Ctrl() && !c.MiddleHeld()) {
 		return false
 	}
 	step := config.ScaleStepPercent
 	if c.MiddleHeld() {
 		step *= logFastZoomMultiple
 	}
-	*pct = value.Clamp(*pct+int(c.wheelY)*step, min, max)
+	*pct = value.Clamp(*pct+int(c.Wheel())*step, min, max)
 	a.saveLayout()
-	c.wheelTaken = true
+	c.TakeWheel()
 	return true
 }
 
@@ -154,8 +154,8 @@ func (a *App) drawICLogList(list sdl.Rect, canvasInk bool) {
 	// Drag-select / Ctrl+C (before the loop so a real drag swallows the click).
 	a.handleLogSelect(logSelIC, list, visScroll, lineH, wrapW)
 	// Pin-to-notes chord (default Ctrl+N) pins the hovered line; resolved once, handleHotkeys leaves an
-	// unrecognized chord in c.hotkey.
-	pinChord := c.hotkey != 0 && strings.EqualFold(sdl.GetKeyName(c.hotkey), a.hotkeyFor(hotkeyPinNote))
+	// unrecognized chord in c.Hotkey().
+	pinChord := c.Hotkey() != 0 && strings.EqualFold(sdl.GetKeyName(c.Hotkey()), a.hotkeyFor(hotkeyPinNote))
 	// Per-speaker name colours, read once: tint the name prefix on an entry's first wrapped row.
 	nameInk := a.logNameInkPref()
 	boldNames := a.logRowBoldPref(logSelIC) // read once per frame, passed per line (#39: ic_chatlog_bold)
@@ -799,7 +799,7 @@ func (a *App) drawAreaList(r sdl.Rect, canvasInk bool) {
 		r.Y += fieldH + 6
 		r.H -= fieldH + 6
 	}
-	if !c.ctrlHeld { // ctrl+wheel resizes text, never scrolls
+	if !c.Ctrl() { // ctrl+wheel resizes text, never scrolls
 		scr.areaScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	// The theme's area_list size/family, folded with the area zoom.

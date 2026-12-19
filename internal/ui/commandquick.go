@@ -119,7 +119,7 @@ func (a *App) quickParts(macros []config.MacroSpec) []quickPart {
 
 func (a *App) drawQuickCommands(w, h int32) {
 	c, quick := a.ctx, &a.activeScreen().cmdQuick
-	if c.escPressed {
+	if c.Esc() {
 		a.leaveQuickCommands()
 	}
 	a.ward.accent = rgbColor(a.d.Prefs.Load().WardrobeAccentRGB())
@@ -173,7 +173,7 @@ func (a *App) moveQuickMark(count int) {
 	if c.focusID != commandSearchID {
 		return
 	}
-	switch c.keyPressed {
+	switch c.Key() {
 	case sdl.K_DOWN:
 		quick.marked = min(quick.marked+1, max(count-1, 0))
 	case sdl.K_UP:
@@ -181,7 +181,8 @@ func (a *App) moveQuickMark(count int) {
 	default:
 		return
 	}
-	c.keyPressed, quick.reveal = 0, true
+	c.TakeKey()
+	quick.reveal = true
 }
 
 // takeQuickRow runs what can run, and opens what has to be filled in first.

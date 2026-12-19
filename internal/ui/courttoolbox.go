@@ -688,7 +688,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	if needsBar {
 		barReserve = scrollBarW + scrollBarGap
 	}
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.toolboxPiecesScroll -= c.WheelIn(body) * scrollStepPx
 	}
 	if needsBar {

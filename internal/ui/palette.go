@@ -197,17 +197,17 @@ func (a *App) drawPalette(w, h int32) {
 		a.paletteSel = 0 // a new query restarts the selection at the best match
 	}
 	// Keyboard: ↑/↓ steer even while the field has focus (arrows don't type).
-	switch c.keyPressed {
+	switch c.Key() {
 	case sdl.K_DOWN:
 		if a.paletteSel < len(matches)-1 {
 			a.paletteSel++
 		}
-		c.keyPressed = 0
+		c.TakeKey()
 	case sdl.K_UP:
 		if a.paletteSel > 0 {
 			a.paletteSel--
 		}
-		c.keyPressed = 0
+		c.TakeKey()
 	}
 	ry := py + 6 + fieldH + 4
 	for i, m := range matches {

@@ -530,7 +530,7 @@ func (a *App) drawPairPanel(w, h int32, pressed *bool) {
 		}
 	}
 	if c.hovering(sdl.Rect{X: r.X + pad, Y: listTop, W: listW, H: listH}) {
-		a.activeScreen().pairScroll -= c.wheelY * scrollStepPx
+		a.activeScreen().pairScroll -= c.Wheel() * scrollStepPx
 	}
 	track := sdl.Rect{X: r.X + pad + listW - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
 	a.activeScreen().pairScroll = c.VScrollbar("pairscroll", track, a.activeScreen().pairScroll, matches*lineH, listH)
@@ -766,8 +766,8 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 			val = clampOffset(val + offsetStep)
 		}
 		row := sdl.Rect{X: x, Y: y, W: lock.X - x, H: offsetRowH}
-		if c.hovering(row) && c.wheelY != 0 {
-			val = clampOffset(val + int(c.wheelY)*offsetStep)
+		if c.hovering(row) && c.Wheel() != 0 {
+			val = clampOffset(val + int(c.Wheel())*offsetStep)
 		}
 	}
 	if a.offsetLockButton(lock, *isLocked) {
@@ -1136,29 +1136,29 @@ func (s *sessionState) noteOwnICEcho() {
 // recallIC walks the IC sent history on Up/Down when the IC field is focused.
 func (a *App) recallIC() {
 	c := a.ctx
-	if c.focusID != "ic" || (c.keyPressed != sdl.K_UP && c.keyPressed != sdl.K_DOWN) {
+	if c.focusID != "ic" || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
 		return
 	}
-	if a.draftRef().RecallIC(c.keyPressed == sdl.K_UP) {
-		c.keyPressed = 0
+	if a.draftRef().RecallIC(c.Key() == sdl.K_UP) {
+		c.TakeKey()
 	}
 }
 
 // recallOOC walks the OOC sent history on Up/Down when any OOC field is focused.
 func (a *App) recallOOC() {
 	c := a.ctx
-	if !isOOCField(c.focusID) || (c.keyPressed != sdl.K_UP && c.keyPressed != sdl.K_DOWN) {
+	if !isOOCField(c.focusID) || (c.Key() != sdl.K_UP && c.Key() != sdl.K_DOWN) {
 		return
 	}
 	d := a.draftRef()
-	up := c.keyPressed == sdl.K_UP
+	up := c.Key() == sdl.K_UP
 	if up && !a.activeScreen().oocRecalling {
 		a.activeScreen().oocRecallDraft = d.OOC
 	}
 	if !d.RecallOOC(up) {
 		return
 	}
-	c.keyPressed = 0
+	c.TakeKey()
 	if up {
 		a.activeScreen().oocRecalling = true
 	} else if a.activeScreen().oocRecalling && d.OOC == a.activeScreen().oocRecallDraft {

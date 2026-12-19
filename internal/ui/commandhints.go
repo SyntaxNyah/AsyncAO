@@ -101,9 +101,9 @@ func (a *App) handleCommandHints() {
 	}
 	if c.hovering(h.panel) {
 		a.logSelPressed = false // a press here must not start a selection in the log underneath
-		if c.wheelY != 0 {
-			h.scrollTo(h.top - int(c.wheelY)*commandHintWheelRows)
-			c.wheelY, c.wheelTaken = 0, true
+		if c.Wheel() != 0 {
+			h.scrollTo(h.top - int(c.Wheel())*commandHintWheelRows)
+			c.ClearWheel()
 		}
 		if c.Clicked() {
 			c.TakeClick()
@@ -122,17 +122,17 @@ func (a *App) handleCommandHints() {
 	}
 	// While sent lines are being recalled, Up and Down go on doing that.
 	if !a.activeScreen().oocRecalling {
-		switch c.keyPressed {
+		switch c.Key() {
 		case sdl.K_UP:
 			h.selectRow(h.selected - 1)
-			c.keyPressed = 0
+			c.TakeKey()
 		case sdl.K_DOWN:
 			h.selectRow(h.selected + 1)
-			c.keyPressed = 0
+			c.TakeKey()
 		}
 	}
-	if c.tabPressed && !c.tabShift {
-		c.tabPressed = false
+	if pressed, back := c.Tab(); pressed && !back {
+		c.TakeTab()
 		a.takeCommandHint(h.list[h.selected])
 	}
 }

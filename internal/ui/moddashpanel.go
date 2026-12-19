@@ -439,7 +439,7 @@ func (a *App) modDashRect(w, h int32) sdl.Rect {
 
 func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.activeScreen().showModDash = false
 		return
 	}
@@ -637,7 +637,7 @@ func (a *App) drawModDashRoster(r sdl.Rect) {
 	speaker := a.currentSpeakerName()
 	rows := a.playerRosterRows(speaker) // flat for a /ga, area-grouped (with headers) for a /gas
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().modDashScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	contentH := int32(0)
@@ -740,7 +740,7 @@ func (a *App) drawModDashAudit(r sdl.Rect) {
 		return
 	}
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().modAuditScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	font := c.LogFont(a.modDashPct)
@@ -821,7 +821,7 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 			a.activeScreen().banBoxIPID = ip
 		}
 	}
-	if c.escPressed {
+	if c.Esc() {
 		a.activeScreen().banBoxKind = 0
 		return
 	}
@@ -931,7 +931,7 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 // per ready target.
 func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.activeScreen().banBoxKind = 0
 		return
 	}

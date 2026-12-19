@@ -680,9 +680,9 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 	if ward.dragging && ward.dragKind == wardDragFolder && ward.dragID == f.ID {
 		c.FillRound(r, a.wardRad(wardRadRow), sdl.Color{R: wcDrawer.R, G: wcDrawer.G, B: wcDrawer.B, A: wardDimAlpha})
 	}
-	if !row.builtin && hover && c.dropped != "" {
-		a.importWardrobeImage(f.ID, c.dropped)
-		c.dropped = ""
+	if !row.builtin && hover && c.Dropped() != "" {
+		a.importWardrobeImage(f.ID, c.Dropped())
+		c.TakeDrop()
 	}
 	icon := sdl.Rect{X: r.X + wardPanelPad + wardOutline, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}
 	a.drawWardrobeFolderIcon(f, icon)
@@ -714,7 +714,7 @@ func (a *App) drawWardrobeDrawerRow(row wardrobeDrawerRow, r sdl.Rect) int32 {
 	}
 	if hover && !ward.dragging {
 		switch {
-		case !row.builtin && (c.DoubleClicked() || (c.focusID == "" && c.keyPressed == sdl.K_F2)):
+		case !row.builtin && (c.DoubleClicked() || (c.focusID == "" && c.Key() == sdl.K_F2)):
 			ward.renaming, ward.renameText, ward.lookFor, ward.deleting = f.ID, f.Name, "", ""
 			c.FocusField("wardrename")
 		case c.ClickedIn(r):
@@ -798,7 +798,7 @@ func (a *App) wardNameField(id string, r sdl.Rect, text *string, exceptID, okLab
 	}
 	okHit := a.wardButton(sdl.Rect{X: r.X, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, okLabel, look)
 	cancelHit := a.wardButton(sdl.Rect{X: r.X + half + wardRowGap*2, Y: y, W: half, H: wardBtnH - wardPanelPad/2}, "Cancel", wbGhost)
-	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit || (c.escPressed && c.focusID == id)
+	return y + wardBtnH, (okHit || enter) && msg == "", cancelHit || (c.Esc() && c.focusID == id)
 }
 
 // drawWardrobeRename replaces a row with its name field while renaming.
@@ -982,7 +982,7 @@ func (a *App) drawWardrobeContent(r sdl.Rect) {
 	a.drawWardrobeItems(listR)
 	a.drawWardrobeBar(sdl.Rect{X: r.X, Y: r.Y + r.H - wardBarH, W: r.W, H: wardBarH})
 	// Enter on a selection with no field focused does what a double-click does.
-	if ward.sel != "" && c.focusID == "" && c.keyPressed == sdl.K_RETURN && !ward.addOpen {
+	if ward.sel != "" && c.focusID == "" && c.Key() == sdl.K_RETURN && !ward.addOpen {
 		if it, ok := a.wardrobeSelected(); ok {
 			a.wardrobeUse(it)
 		}
@@ -1726,7 +1726,7 @@ func (a *App) drawWardrobeNickname(it wardrobe.Item, r sdl.Rect) {
 	case it.HasNickname && a.wardButton(clearR, "Clear", wbGhost):
 		ward.store.SetNickname(it.Char, "")
 		ward.nickOpen = false
-	case a.wardButton(cancelR, "Cancel", wbNormal) || (c.escPressed && c.focusID == "wardnick"):
+	case a.wardButton(cancelR, "Cancel", wbNormal) || (c.Esc() && c.focusID == "wardnick"):
 		ward.nickOpen = false
 	}
 }

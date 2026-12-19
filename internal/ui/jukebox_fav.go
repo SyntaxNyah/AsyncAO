@@ -47,7 +47,7 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 	listTop := y
 	listH := bottom - listTop
 	if c.hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeFavScroll -= c.wheelY * scrollStepPx
+		a.jukeFavScroll -= c.Wheel() * scrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
 	a.jukeFavScroll = c.VScrollbar("jukefavscroll", track, a.jukeFavScroll, int32(len(a.jukeFavs))*lineH, listH)

@@ -180,10 +180,10 @@ func (a *App) hotkeyConflictKeys() map[string]bool {
 // The bind-capture paths keep reading the plain key: you press "m" to bind m, and it fires as Alt+M.
 func (a *App) bareBindKey() sdl.Keycode {
 	c := a.ctx
-	if c.keyPressed == 0 || !c.altHeld || c.ctrlHeld || a.capturingKey() {
+	if c.Key() == 0 || !c.Alt() || c.Ctrl() || a.capturingKey() {
 		return 0
 	}
-	return c.keyPressed
+	return c.Key()
 }
 
 // handleEmoteKeys picks the emote in number-key position N on Alt+1..9.
@@ -204,27 +204,27 @@ func (a *App) handleEmoteKeys() {
 }
 
 // editorUndoChord routes Ctrl+Z and Ctrl+Y to the armed layout editor ahead of other chords, since HandleEvent puts
-// them in c.hotkey where the overlay editors' own c.keyPressed checks cannot see them. It consumes the chord
+// them in c.Hotkey() where the overlay editors' own c.Key() checks cannot see them. It consumes the chord
 // regardless. Its call site is handleHotkeys, which runs only during the courtroom pass.
 func (a *App) editorUndoChord() bool {
 	c := a.ctx
 	if !a.classicEdit && !a.layoutEdit {
 		return false
 	}
-	if c.hotkey != sdl.K_z && c.hotkey != sdl.K_y {
+	if c.Hotkey() != sdl.K_z && c.Hotkey() != sdl.K_y {
 		return false
 	}
 	switch {
-	case a.classicEdit && c.hotkey == sdl.K_z:
+	case a.classicEdit && c.Hotkey() == sdl.K_z:
 		a.classicEditUndo()
 	case a.classicEdit:
 		a.classicEditRedo()
-	case c.hotkey == sdl.K_z:
+	case c.Hotkey() == sdl.K_z:
 		a.layoutEditUndo()
 	default:
 		a.layoutEditRedo()
 	}
-	c.hotkey = 0
+	c.TakeHotkey()
 	return true
 }
 
@@ -246,7 +246,7 @@ func (a *App) handleHotkeys() {
 	if !a.handleMacroKeys() && !a.handleJukeboxKeys() && !a.handleShownameKeys() && !a.handleICPhraseKeys() && !a.handleStylePresetKeys() {
 		a.handleEmoteKeys()
 	}
-	key := a.ctx.hotkey
+	key := a.ctx.Hotkey()
 	if key == 0 || a.activeState().sess == nil {
 		return
 	}
@@ -618,7 +618,7 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 		return
 	}
 	contentH := int32(len(entries)) * hkRowH
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.hkScroll -= c.WheelIn(body) * scrollStepPx
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW - 2, Y: body.Y, W: scrollBarW, H: body.H}

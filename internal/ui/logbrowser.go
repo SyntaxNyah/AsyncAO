@@ -394,7 +394,7 @@ func (a *App) drawLogStats(box sdl.Rect) {
 func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scroll *int32) int {
 	c := a.ctx
 	c.Border(r, ColPanelHi)
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		*scroll -= c.WheelIn(r) * scrollStepPx
 	}
 	rowH := logBrowserRowH
@@ -442,7 +442,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 		return
 	}
 	rowH := logBrowserRowH
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		lb.scroll -= c.WheelIn(r) * scrollStepPx
 	}
 	track := sdl.Rect{X: r.X + r.W - scrollBarW, Y: r.Y, W: scrollBarW, H: r.H}

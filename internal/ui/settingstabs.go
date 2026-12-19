@@ -797,10 +797,10 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 	}
 
 	// Wheel zooms and drag pans via the setters, then invalidate the geometry cache.
-	if c.hovering(box) && c.wheelY != 0 {
-		c.wheelTaken = true
+	if c.hovering(box) && c.Wheel() != 0 {
+		c.TakeWheel()
 		{
-			pv1 := a.d.Prefs.Load().ThemeZoom() + int(c.wheelY)*5
+			pv1 := a.d.Prefs.Load().ThemeZoom() + int(c.Wheel())*5
 			a.d.Prefs.Update(func(sn *config.Settings) {
 				sn.ThemeFitZoom = pv1
 			})
@@ -857,7 +857,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 // drawResetConfirm is the factory-reset pop-up (settings-only or full wipe); it owns input while open.
 func (a *App) drawResetConfirm(w, h int32) {
 	c := a.ctx
-	if c.escPressed { // ESC cancels the confirm (the safe default), like Cancel
+	if c.Esc() { // ESC cancels the confirm (the safe default), like Cancel
 		a.showReset = false
 		return
 	}

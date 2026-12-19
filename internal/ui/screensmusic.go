@@ -302,7 +302,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		return
 	}
 
-	if !c.ctrlHeld { // ctrl+wheel resizes text (musicPct), never scrolls
+	if !c.Ctrl() { // ctrl+wheel resizes text (musicPct), never scrolls
 		scr.musicScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	// The theme's "music_list" size and family, folded with the music zoom.

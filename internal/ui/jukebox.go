@@ -285,7 +285,7 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 		}
 	}
 	if c.hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.wheelY * scrollStepPx
+		a.jukeScroll -= c.Wheel() * scrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar("jukescroll", track, a.jukeScroll, int32(matches)*lineH, listH)
@@ -408,7 +408,7 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	listTop := y
 	listH := bottom - listTop
 	if c.hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.wheelY * scrollStepPx
+		a.jukeScroll -= c.Wheel() * scrollStepPx
 	}
 	track := sdl.Rect{X: x + wide - scrollBarW, Y: listTop, W: scrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar("jukeentscroll", track, a.jukeScroll, int32(rows)*lineH, listH)
@@ -526,16 +526,16 @@ func (a *App) pollJukeBind() {
 		return
 	}
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.jukeBindFor = ""
 		return
 	}
-	if c.keyPressed == 0 {
+	if c.Key() == 0 {
 		return
 	}
-	a.applyJukeKey(a.jukeBindFor, strings.ToLower(sdl.GetKeyName(c.keyPressed)))
+	a.applyJukeKey(a.jukeBindFor, strings.ToLower(sdl.GetKeyName(c.Key())))
 	a.jukeBindFor = ""
-	c.keyPressed = 0 // consume: don't let the just-bound key also fire this frame
+	c.TakeKey() // consume: don't let the just-bound key also fire this frame
 }
 
 // applyJukeKey sets (or clears, with "") the bind named by target: "p:<i>" is a playlist, "e:<pl>:<i>" a song.

@@ -463,13 +463,13 @@ func (a *App) pollMacroBind() {
 		return
 	}
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.macroBind = -1
 		return
 	}
-	if c.keyPressed == 0 {
+	if c.Key() == 0 {
 		return
 	}
-	settings.macroKey = strings.ToLower(sdl.GetKeyName(c.keyPressed))
+	settings.macroKey = strings.ToLower(sdl.GetKeyName(c.Key()))
 	a.macroBind = -1
 }

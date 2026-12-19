@@ -52,7 +52,7 @@ func (a *App) debugPanelRect(w, h int32) sdl.Rect {
 
 func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.activeScreen().showDebugPanel = false
 		return
 	}
@@ -174,7 +174,7 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No packets recorded yet on this connection.", ColTextDim)
 		return
 	}
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * scrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
@@ -482,7 +482,7 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 		c.LabelClipped(logR.X+6, logR.Y+6, logR.W-12, "No failures logged this session.", ColTextDim)
 		return
 	}
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * scrollStepPx
 	}
 	contentH := int32(len(a.debugLog)) * debugRowH
@@ -574,7 +574,7 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No IC log rows yet.", ColTextDim)
 		return
 	}
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * scrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH

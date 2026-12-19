@@ -148,8 +148,8 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	if scrollMax < 0 {
 		scrollMax = 0
 	}
-	if c.hovering(track) && c.wheelY != 0 {
-		a.makerTLScroll -= int32(c.wheelY) * makerTLWheelPx
+	if c.hovering(track) && c.Wheel() != 0 {
+		a.makerTLScroll -= int32(c.Wheel()) * makerTLWheelPx
 	}
 	a.makerTLScroll = value.Clamp(a.makerTLScroll, 0, scrollMax)
 

@@ -381,7 +381,7 @@ func (a *App) paintPopup(i int) {
 		}
 		p.frame = a.previewFrameRect
 	}
-	if c.escPressed && a.popupShown(i) {
+	if c.Esc() && a.popupShown(i) {
 		if c.ddOpen != "" {
 			c.ddOpen = ""
 		} else {

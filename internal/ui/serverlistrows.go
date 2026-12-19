@@ -609,7 +609,7 @@ func (a *App) drawAddressForm(p serverPlace) {
 	}
 	x += checkW + 2*serverGap
 	if a.serverButton(sdl.Rect{X: x, Y: field.Y, W: connectW, H: field.H}, label, look, false) || enter || enterName {
-		c.enter = false
+		c.TakeEnter()
 		list.press(serverConnect, nil)
 	}
 	x += connectW + serverGap
@@ -649,7 +649,7 @@ func (a *App) drawServerEdit(row *serverRow, p serverPlace) {
 		button.X, button.Y = x, p.box.Y+serverEditNarrowH-serverRowPad-field.H
 	}
 	if a.serverButton(button, save, a.strongLook(), false) || enter || enterName {
-		c.enter = false
+		c.TakeEnter()
 		list.press(serverEditSave, &row.entry)
 	}
 	button.X, button.W = button.X+button.W+serverGap, cancelW

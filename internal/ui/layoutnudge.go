@@ -48,16 +48,16 @@ func nudgeKeyDir(key sdl.Keycode) (dx, dy int, ok bool) {
 	return 0, 0, false
 }
 
-// takeNudgeKey reads and consumes this frame's nudge: Ctrl chords arrive on c.hotkey, plain keys on c.keyPressed.
+// takeNudgeKey reads and consumes this frame's nudge: Ctrl chords arrive on c.Hotkey(), plain keys on c.Key().
 // Consumed even if the nudge is a no-op, so a key an armed editor owns can't reach a hotkey, caret or recall ring.
 // Ctrl means coarser because Shift already means pixel-precise and Alt means force-move in the drag paths.
 func takeNudgeKey(c *Ctx) (dx, dy int, coarse, ok bool) {
-	if dx, dy, ok = nudgeKeyDir(c.hotkey); ok {
-		c.hotkey = 0
+	if dx, dy, ok = nudgeKeyDir(c.Hotkey()); ok {
+		c.TakeHotkey()
 		return dx, dy, true, true
 	}
-	if dx, dy, ok = nudgeKeyDir(c.keyPressed); ok {
-		c.keyPressed = 0
+	if dx, dy, ok = nudgeKeyDir(c.Key()); ok {
+		c.TakeKey()
 		return dx, dy, false, true
 	}
 	return 0, 0, false, false
@@ -97,7 +97,7 @@ func nudgeCoord(v, dir int, coarse bool, phase, grid int) int {
 }
 
 // editorNudgeKeys routes this frame's arrow key to the armed editor, reporting whether one consumed it.
-// It runs pre-screen because the editors draw last, after other code has already spent c.keyPressed.
+// It runs pre-screen because the editors draw last, after other code has already spent c.Key().
 func (a *App) editorNudgeKeys(w, h int32) bool {
 	if !a.editorDrawSiteRuns() || a.keyboardSurfaceOverEditor() {
 		return false // no editor owns the screen: arrows belong to whoever else wants them

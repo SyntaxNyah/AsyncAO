@@ -49,14 +49,14 @@ func (a *App) pollICPhraseBind() {
 		return
 	}
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.icPhraseBindFor = ""
 		return
 	}
-	if c.keyPressed == 0 {
+	if c.Key() == 0 {
 		return
 	}
-	key := strings.ToLower(sdl.GetKeyName(c.keyPressed))
+	key := strings.ToLower(sdl.GetKeyName(c.Key()))
 	a.d.Prefs.SetICPhraseKey(key, a.icPhraseBindFor)
 	a.pushDebug(fmt.Sprintf("key %q now sends IC: %q", key, a.icPhraseBindFor))
 	a.icPhraseBindFor = ""

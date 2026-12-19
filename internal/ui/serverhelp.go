@@ -320,8 +320,8 @@ func (a *App) drawServerHelp(w, h int32) {
 	}
 
 	contentH := draw(true)
-	if !c.ctrlHeld && c.hovering(view) {
-		a.helpScroll -= c.wheelY * scrollStepPx
+	if !c.Ctrl() && c.hovering(view) {
+		a.helpScroll -= c.Wheel() * scrollStepPx
 	}
 	track := sdl.Rect{X: w - scrollBarW - 4, Y: view.Y, W: scrollBarW, H: view.H}
 	a.helpScroll = c.VScrollbar("helpscroll", track, a.helpScroll, contentH, view.H)

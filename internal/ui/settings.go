@@ -408,22 +408,22 @@ func (a *App) drawSettings(w, h int32) {
 	a.pollMountPick()
 	a.pollErrorSpritePick()
 	a.pollMountDrop()
-	if c.dropped != "" {
+	if c.Dropped() != "" {
 		// The classification is shared with HandleFileDrop (dropclaim.go): a recording or bundle must not also repoint
 		// the theme folder at its parent. Anything unclaimed adds a folder on the Assets tab, else points the theme
 		// folder.
-		claim := claimDroppedFile(c.dropped, settings.importArmed)
+		claim := claimDroppedFile(c.Dropped(), settings.importArmed)
 		if settings.tab == tabAssets && claim == dropClaimNone {
-			a.resolveDroppedMount(c.dropped)
+			a.resolveDroppedMount(c.Dropped())
 		} else {
 			switch settingsDropAction(claim) {
 			case settingsDropImportSettings:
 				settings.importArmed = false
-				importSettingsAsync(a.d, c.dropped)
+				importSettingsAsync(a.d, c.Dropped())
 			case settingsDropIgnore:
 				// HandleFileDrop is the single owner of dropped recordings, theme bundles and theme fonts.
 			case settingsDropRepointThemeRoot:
-				resolveDroppedFolder(c.dropped)
+				resolveDroppedFolder(c.Dropped())
 			}
 		}
 	}
@@ -531,8 +531,8 @@ func (a *App) drawSettings(w, h int32) {
 
 	contentH := (y + *scroll) - contentTop + pad
 	// Not under the modal: this wheel consume is unconditional, so the page must not scroll behind the .demo browser.
-	if !c.ctrlHeld && !c.wheelTaken && !c.Modal() {
-		*scroll -= c.wheelY * scrollStepPx
+	if !c.Ctrl() && !c.WheelTaken() && !c.Modal() {
+		*scroll -= c.Wheel() * scrollStepPx
 	}
 	track := sdl.Rect{X: w - scrollBarW - 2, Y: contentTop, W: scrollBarW, H: viewH}
 	*scroll = c.VScrollbar("settscroll", track, *scroll, contentH, viewH)
@@ -1170,9 +1170,9 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	phTrack := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
 	nph := config.MinPreviewHeightPx + int(c.Slider("previewheight", phTrack,
 		int32(ph-config.MinPreviewHeightPx), int32(config.MaxPreviewHeightPx-config.MinPreviewHeightPx)))
-	if c.hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.wheelY != 0 {
-		c.wheelTaken = true // a hovered control owns the wheel — no page scroll
-		nph += int(c.wheelY) * 16
+	if c.hovering(sdl.Rect{X: pad, Y: y, W: 300, H: 26}) && c.Wheel() != 0 {
+		c.TakeWheel() // a hovered control owns the wheel — no page scroll
+		nph += int(c.Wheel()) * 16
 	}
 	nph = value.Clamp(nph, config.MinPreviewHeightPx, config.MaxPreviewHeightPx)
 	c.Label(pad+298, y+4, strconv.Itoa(nph)+" px", ColTextDim)

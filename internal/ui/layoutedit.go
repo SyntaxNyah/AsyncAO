@@ -297,9 +297,9 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	pressed := c.MouseDown() && !a.editPrev
 	a.editPrev = c.MouseDown()
 
-	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.hotkey, never c.keyPressed.
+	// Undo and redo fire from editorUndoChord: Ctrl chords ride c.Hotkey(), never c.Key().
 
-	if c.escPressed || (c.Clicked() && c.MouseIn(doneBtn)) {
+	if c.Esc() || (c.Clicked() && c.MouseIn(doneBtn)) {
 		a.stopLayoutEdit()
 		return
 	}
@@ -355,9 +355,9 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		if sig := strings.Join(stack, "\x00"); sig != a.editPickSig {
 			a.editPickSig, a.editPickIdx = sig, 0 // a new stack under the cursor
 		}
-		if c.keyPressed == sdl.K_TAB {
+		if c.Key() == sdl.K_TAB {
 			a.editPickIdx++
-			c.keyPressed = 0
+			c.TakeKey()
 		}
 		a.editPickIdx %= len(stack)
 		hoverKey = stack[a.editPickIdx]
@@ -367,9 +367,9 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 
 	// R rotates the hovered widget's art 90 degrees, Shift+R by 15, on rotatable keys only.
 	// Not undoable, like the classic rotation; consumed so a char keybind on R can't fire.
-	if a.editDrag == 0 && hoverKey != "" && c.keyPressed == sdl.K_r {
+	if a.editDrag == 0 && hoverKey != "" && c.Key() == sdl.K_r {
 		a.cycleThemeRotation(themeName, hoverKey, sdl.GetModState()&sdl.KMOD_SHIFT != 0)
-		c.keyPressed = 0
+		c.TakeKey()
 	}
 
 	// A press over the compact toolbox must not also grab or reset the box under it.

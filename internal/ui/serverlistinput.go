@@ -114,19 +114,19 @@ func (a *App) handleServerKeys() {
 	if a.serverListIsCovered() || (c.focusID != "" && c.focusID != serverSearchID) {
 		return
 	}
-	if c.focusID == "" && strings.TrimSpace(c.typed) != "" && !list.drag.isOn {
+	if c.focusID == "" && strings.TrimSpace(c.Typed()) != "" && !list.drag.isOn {
 		c.focusID = serverSearchID
-		a.setSearch(list.search + c.typed)
-		c.typed = ""
+		a.setSearch(list.search + c.Typed())
+		c.TakeTyped()
 	}
-	if c.enter {
-		c.enter = false
+	if c.Enter() {
+		c.TakeEnter()
 		if row := list.row(list.sel); row != nil {
 			list.press(serverJoin, &row.entry)
 		}
 	}
 	steps := 0
-	switch c.keyPressed {
+	switch c.Key() {
 	case sdl.K_DOWN:
 		steps = 1
 	case sdl.K_UP:
@@ -137,16 +137,16 @@ func (a *App) handleServerKeys() {
 		steps = -serverPageRows
 	case sdl.K_RIGHT, sdl.K_LEFT:
 		if c.focusID == "" {
-			list.isOpen, list.wantShow = c.keyPressed == sdl.K_RIGHT && list.sel != "", true
-			c.keyPressed = 0
+			list.isOpen, list.wantShow = c.Key() == sdl.K_RIGHT && list.sel != "", true
+			c.TakeKey()
 		}
 		return
 	default:
 		return
 	}
-	c.keyPressed = 0
+	c.TakeKey()
 	list.wantShow = true
-	if c.altHeld {
+	if c.Alt() {
 		a.moveMarkedServer(steps)
 		return
 	}

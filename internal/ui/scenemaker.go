@@ -913,9 +913,9 @@ func (a *App) drawMakerList(x, y, w, h int32) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	if c.hovering(listRect) && c.wheelY != 0 {
-		c.wheelTaken = true
-		a.makerScroll -= int32(c.wheelY) * makerRowH
+	if c.hovering(listRect) && c.Wheel() != 0 {
+		c.TakeWheel()
+		a.makerScroll -= int32(c.Wheel()) * makerRowH
 	}
 	a.makerScroll = value.Clamp(a.makerScroll, 0, maxScroll)
 

@@ -302,14 +302,14 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	}
 	// Ctrl+C copies the active selection when no text field is focused (a focused field's own copy wins). copyReq is
 	// consumed so it fires once.
-	if c.copyReq && c.focusID == "" && a.logSelActive && a.logSelWhich == which {
+	if c.CopyRequested() && c.focusID == "" && a.logSelActive && a.logSelWhich == which {
 		lo, hi := orderSel(a.logSelAnchor, a.logSelHead)
 		if !lo.equal(hi) {
 			_ = sdl.SetClipboardText(selectedText(func(i int) string { return a.logLineText(which, i) }, lo, hi))
 			a.warnLine = "Copied selection to clipboard"
 			a.warnAt = time.Now()
 		}
-		c.copyReq = false
+		c.TakeCopy()
 	}
 	// Double-click selects the word under the cursor, triple-click the whole wrapped line; dragging selects any
 	// range.

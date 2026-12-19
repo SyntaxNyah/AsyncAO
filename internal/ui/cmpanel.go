@@ -31,7 +31,7 @@ const (
 // box that self-closes the moment amICMNow drops.
 func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.escPressed || !a.activeState().amICMNow {
+	if c.Esc() || !a.activeState().amICMNow {
 		a.activeScreen().showCMPanel = false // Esc, or we no longer hold CM
 		return
 	}
@@ -99,7 +99,7 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players in the live list yet.", ColTextDim)
 		return
 	}
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().cmRosterScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	contentH := int32(len(roster)) * modRosterRowH

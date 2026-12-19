@@ -85,11 +85,11 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 		}
 	}
 	if a.chatSelActive && sc.MessageText != "" {
-		if (c.copyReq && c.focusID == "") || (c.RightClicked() && inText) {
+		if (c.CopyRequested() && c.focusID == "") || (c.RightClicked() && inText) {
 			_ = sdl.SetClipboardText(a.chatSelText(sc))
 			a.warnLine = "Copied selection to clipboard"
 			a.warnAt = time.Now()
-			c.copyReq = false
+			c.TakeCopy()
 			if inText {
 				c.TakeRightClick()
 			}
@@ -579,8 +579,8 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		}
 		a.recallOOC() // Up/Down recall recently-sent OOC lines when the bar is focused
 		a.noteOOCField("ooc", field)
-		if c.ctrlHeld && c.wheelY != 0 && c.hovering(field) {
-			a.oocPct = value.Clamp(a.oocPct+int(c.wheelY)*config.ScaleStepPercent,
+		if c.Ctrl() && c.Wheel() != 0 && c.hovering(field) {
+			a.oocPct = value.Clamp(a.oocPct+int(c.Wheel())*config.ScaleStepPercent,
 				config.MinLogScalePercent, config.MaxLogScalePercent)
 			a.saveLayout()
 		}

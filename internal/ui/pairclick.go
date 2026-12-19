@@ -263,7 +263,7 @@ func (a *App) pairPopPanelRect(w, h int32) sdl.Rect {
 // clickable roster. A non-blocking floatWin, so the OOC log and the player to pair with stay visible.
 func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	c := a.ctx
-	if c.escPressed {
+	if c.Esc() {
 		a.activeScreen().pairPopupOpen = false
 		return
 	}
@@ -337,7 +337,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	}
 	lineH := int32(24) * int32(a.playerPct) / 100
 	a.zoomWheel(r, &a.playerPct, config.MinLogScalePercent, config.MaxLogScalePercent) // Ctrl+wheel zooms text
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		scr.pairListScroll -= c.WheelIn(r) * scrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().areaPlayers)) * lineH

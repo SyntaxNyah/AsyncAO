@@ -100,7 +100,7 @@ func (a *App) sfxBrowserRows() []sfxBrowserRow {
 func (a *App) drawSfxBrowser(w, h int32) {
 	c := a.ctx
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
-	if c.escPressed {
+	if c.Esc() {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
@@ -144,7 +144,7 @@ func (a *App) drawSfxBrowser(w, h int32) {
 		return
 	}
 	c.Border(listR, ColPanelHi)
-	if !c.ctrlHeld {
+	if !c.Ctrl() {
 		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * scrollStepPx
 	}
 	contentH := int32(len(rows)) * sfxBrowserRowH

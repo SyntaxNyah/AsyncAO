@@ -17,17 +17,17 @@ package ui
 // volume sliders (dragged, so bounceOnToggle does not fit), emotes.cpp:303/:312 emote page arrows, evidence.cpp:609
 // evidence Present toggle.
 
-// claimTypingForIC is half (a), called pre-screen from App.Frame so the IC field consumes this frame's c.typed. Each
+// claimTypingForIC is half (a), called pre-screen from App.Frame so the IC field consumes this frame's c.Typed(). Each
 // refusal is a place the keystroke belongs elsewhere: not the courtroom; a focused field; no text this frame; Ctrl or
 // Alt chords (AltGr = Ctrl+Alt on Windows and does produce text); an open dropdown, key-bind capture or layout editor.
 // A hidden IC field must not take focus; this asks ctx.drawnFieldSeq, not fieldSeq, which this frame has not filled
 // yet.
 func (a *App) claimTypingForIC() {
 	c := a.ctx
-	if c.focusID != "" || c.typed == "" || a.screen != ScreenCourtroom {
+	if c.focusID != "" || c.Typed() == "" || a.screen != ScreenCourtroom {
 		return
 	}
-	if c.ctrlHeld || c.altHeld || c.Modal() {
+	if c.Ctrl() || c.Alt() || c.Modal() {
 		return
 	}
 	if a.capturingKey() || a.classicEdit || a.layoutEdit {

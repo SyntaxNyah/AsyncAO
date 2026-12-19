@@ -451,10 +451,9 @@ func (p *previewBox) handlePreviewInput() {
 		return
 	}
 	// Claim the wheel so the list or grid under the box doesn't also scroll.
-	if c.wheelY != 0 && c.hovering(box) {
-		p.previewZoom = int(value.Clamp(int32(p.previewZoom)+c.wheelY, 1, previewZoomMax))
-		c.wheelY = 0
-		c.wheelTaken = true
+	if c.Wheel() != 0 && c.hovering(box) {
+		p.previewZoom = int(value.Clamp(int32(p.previewZoom)+c.Wheel(), 1, previewZoomMax))
+		c.ClearWheel()
 	}
 	// Corner-grip resize: drag vertically to change the height; width follows the art's aspect on the next draw.
 	grip := previewGripRect(box)
