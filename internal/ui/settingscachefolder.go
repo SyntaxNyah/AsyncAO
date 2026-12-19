@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/cache"
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -42,9 +43,9 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 	}
 	right := a.formX + a.formW
 	btnsX := right - cacheFolderBtns*cacheActionW - (cacheFolderBtns-1)*mountCtlGap
-	c.Label(a.formX, y+settBadgeDY, "Folder:", ColText)
+	c.Label(a.formX, y+settBadgeDY, "Folder:", uikit.ColText)
 	pathX := a.formX + cacheSliderX
-	c.LabelClipped(pathX, y+settBadgeDY, btnsX-mountCtlGap-pathX, path, ColTextDim)
+	c.LabelClipped(pathX, y+settBadgeDY, btnsX-mountCtlGap-pathX, path, uikit.ColTextDim)
 	c.Tooltip(sdl.Rect{X: pathX, Y: y, W: btnsX - mountCtlGap - pathX, H: mountCtlH}, path)
 
 	// Buttons fill from the right, so a missing one leaves no hole between the path and the rest.
@@ -58,7 +59,7 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 			settings.cacheNewDir, settings.cacheToDefault = "", false
 		}
 		drop := btn(1)
-		if c.ButtonCol(drop, "Delete", ColPanel, ColPanelHi, ColDanger, ColDanger) {
+		if c.ButtonCol(drop, "Delete", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.startCacheMove(settings.cacheNewDir, false)
 		}
 		c.Tooltip(drop, "Delete the files already cached; they are fetched again when needed")
@@ -92,13 +93,13 @@ func (a *App) drawCacheFolderSettings(y int32) int32 {
 
 	switch {
 	case settings.cacheMoving:
-		return a.settingsDesc(a.formX, y, "Moving the cache… you can keep playing; files not moved yet are fetched again.", ColAccent)
+		return a.settingsDesc(a.formX, y, "Moving the cache… you can keep playing; files not moved yet are fetched again.", uikit.ColAccent)
 	case confirming:
-		return a.settingsDesc(a.formX, y, "Move the files already cached there, or delete them?", ColText)
+		return a.settingsDesc(a.formX, y, "Move the files already cached there, or delete them?", uikit.ColText)
 	case settings.cacheStatus != "":
-		col := ColTextDim
+		col := uikit.ColTextDim
 		if settings.cacheStatusBad {
-			col = ColDanger
+			col = uikit.ColDanger
 		}
 		return a.settingsDesc(a.formX, y, settings.cacheStatus, col)
 	}

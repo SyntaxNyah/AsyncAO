@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // SFX Browser: opt-in modal that expands the IC-bar SFX dropdown. A streaming client can't list sounds/general/, so the
@@ -111,12 +112,12 @@ func (a *App) drawSfxBrowser(w, h int32) {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
 	x := panel.X + 16
 	innerW := bw - 32
 
-	c.Heading(x, panel.Y+12, "SFX Browser", ColText)
+	c.Heading(x, panel.Y+12, "SFX Browser", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + bw - 16 - 64, Y: panel.Y + 12, W: 64, H: btnH}, "Close") {
 		a.activeScreen().showSfxBrowser = false
 		return
@@ -134,25 +135,25 @@ func (a *App) drawSfxBrowser(w, h int32) {
 		y += sfxBrowserRowH + 4
 	}
 
-	c.Label(x, y, "Favourites ★ and this character's sounds:", ColTextDim)
+	c.Label(x, y, "Favourites ★ and this character's sounds:", uikit.ColTextDim)
 	y += 20
 
 	listR := sdl.Rect{X: x, Y: y, W: innerW, H: panel.Y + bh - 16 - y}
 	rows := a.sfxBrowserRows()
 	if len(rows) == 0 {
-		c.LabelClipped(listR.X+4, listR.Y+6, listR.W-8, "No matches. Type a sound name above to use it directly.", ColTextDim)
+		c.LabelClipped(listR.X+4, listR.Y+6, listR.W-8, "No matches. Type a sound name above to use it directly.", uikit.ColTextDim)
 		return
 	}
-	c.Border(listR, ColPanelHi)
+	c.Border(listR, uikit.ColPanelHi)
 	if !c.Ctrl() {
-		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * ScrollStepPx
+		a.activeScreen().sfxBrowserScroll -= c.WheelIn(listR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(rows)) * sfxBrowserRowH
-	track := sdl.Rect{X: listR.X + listR.W - ScrollBarW, Y: listR.Y, W: ScrollBarW, H: listR.H}
+	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
 	a.activeScreen().sfxBrowserScroll = c.VScrollbar("sfxbrowserlist", track, a.activeScreen().sfxBrowserScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
-	rowW := listR.W - ScrollBarW - 4
+	rowW := listR.W - uikit.ScrollBarW - 4
 	rowY := listR.Y - a.activeScreen().sfxBrowserScroll
 	for i := range rows {
 		if rowY > listR.Y+listR.H {
@@ -181,7 +182,7 @@ func (a *App) sfxBrowserHasExact(name string) bool {
 func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 	c := a.ctx
 	if c.Hovering(r) {
-		c.Fill(r, ColPanelHi)
+		c.Fill(r, uikit.ColPanelHi)
 	}
 	consumed := false
 
@@ -206,7 +207,7 @@ func (a *App) drawSfxRow(r sdl.Rect, name string, fav bool, useLabel string) {
 	if useLabel != "" {
 		label = useLabel
 	}
-	c.LabelClipped(labelX, r.Y+(r.H-14)/2, r.X+r.W-labelX-4, label, ColText)
+	c.LabelClipped(labelX, r.Y+(r.H-14)/2, r.X+r.W-labelX-4, label, uikit.ColText)
 	// Right-click auditions without using, via previewSFX; consumed so it can't reach the backdrop's close-on-click.
 	if c.Hovering(r) && c.RightClicked() {
 		c.TakeRightClick()

@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Torn-off tabs open in table order, and a click brings one to the front.
@@ -17,7 +18,7 @@ func TestBringTornToFront(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: &uikit.Ctx{}})
 	a.activeState().sess, a.activeState().room = &courtroom.Session{}, &courtroom.Courtroom{} // torn tabs need a live courtroom
 	a.classicOv = map[string][4]float64{
 		"tab:music":   {0.1, 0.1, 0.2, 0.2},

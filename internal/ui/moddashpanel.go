@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // modRosterRowH is the height of a rich (two-line) roster row in the mod / CM panels.
@@ -46,7 +47,7 @@ func (a *App) drawModRosterIdentity(p areaPlayer, x, rowY, textW int32, nameCol 
 	ic, sub := rosterIdentityLines(p)
 	c.LabelClipped(x, rowY+3, textW, ic, nameCol)
 	if sub != "" {
-		c.LabelClipped(x, rowY+21, textW, sub, ColTextDim)
+		c.LabelClipped(x, rowY+21, textW, sub, uikit.ColTextDim)
 	}
 }
 
@@ -118,7 +119,7 @@ func (a *App) drawReasonTemplateChips(x, y, maxW int32, manage bool) int32 {
 			}
 		}
 		if !editing && a.activeScreen().banBoxReason == tpl {
-			c.Border(tr, ColAccent) // outline the active template
+			c.Border(tr, uikit.ColAccent) // outline the active template
 		}
 		tx += tw + 6
 	}
@@ -157,7 +158,7 @@ func (a *App) drawDurationChips(x, y, maxW int32, manage bool) int32 {
 			onClick()
 		}
 		if active {
-			c.Border(br, ColAccent) // outline the chosen duration
+			c.Border(br, uikit.ColAccent) // outline the chosen duration
 		}
 		dx += dw + 6
 	}
@@ -446,19 +447,19 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	wasActive := a.modWin.dragging || a.modWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.modDashRect(w, h)                        // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.modWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W - 84 - modDashIn, H: floatTitleH}, pressed)
 	mgrip := sdl.Rect{X: panel.X + panel.W - floatGripSz, Y: panel.Y + panel.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.modWin, mgrip, panel, modDashMinW, modDashMinH, pressed)
-	a.drawResizeGrip(mgrip)
+	a.ctx.ResizeGrip(mgrip)
 	if wasActive && !a.modWin.dragging && !a.modWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelMod, panel, w, h)
 	}
 	x := panel.X + modDashIn
 
-	c.Heading(x, panel.Y+12, "Moderation — Ban / Kick", ColText)
+	c.Heading(x, panel.Y+12, "Moderation — Ban / Kick", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showModDash = false
 		return
@@ -467,14 +468,14 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	// Server software row; Change cycles the override.
 	sw := a.detectedSoftware()
 	sy := panel.Y + 48
-	c.Label(x, sy+5, "Server:", ColTextDim)
+	c.Label(x, sy+5, "Server:", uikit.ColTextDim)
 	vx := x + c.TextWidth("Server:") + 8
-	c.Label(vx, sy+5, sw.String(), ColText)
+	c.Label(vx, sy+5, sw.String(), uikit.ColText)
 	mode := "auto-detected"
 	if a.activeState().cmSoftwareOverride != courtroom.SoftwareUnknown {
 		mode = "manual override"
 	}
-	c.Label(vx+c.TextWidth(sw.String())+10, sy+5, "("+mode+")", ColTextDim)
+	c.Label(vx+c.TextWidth(sw.String())+10, sy+5, "("+mode+")", uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 90, Y: sy, W: 90, H: btnH}, "Change") {
 		a.cycleModDashSoftware()
 	}
@@ -485,12 +486,12 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	hintW := panel.X + pw - modDashIn - nx - 4
 	switch {
 	case !a.dashSoftwareKnown():
-		c.LabelClipped(nx+4, cy+3, hintW, "Unknown software — pick one with Change to enable commands.", ColDanger)
+		c.LabelClipped(nx+4, cy+3, hintW, "Unknown software — pick one with Change to enable commands.", uikit.ColDanger)
 	case !a.amIMod() && !a.amICM():
-		c.LabelClipped(nx+4, cy+3, hintW, "Neither mod nor CM here — commands stay reference-only.", ColTextDim)
+		c.LabelClipped(nx+4, cy+3, hintW, "Neither mod nor CM here — commands stay reference-only.", uikit.ColTextDim)
 	}
 
-	c.Fill(sdl.Rect{X: x, Y: panel.Y + 108, W: pw - 2*modDashIn, H: 1}, ColPanelHi) // divider
+	c.Fill(sdl.Rect{X: x, Y: panel.Y + 108, W: pw - 2*modDashIn, H: 1}, uikit.ColPanelHi) // divider
 
 	bodyTop := panel.Y + 118
 	bodyBottom := panel.Y + ph - 100 - 14
@@ -508,9 +509,9 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 		a.activeScreen().modDashShowAudit = true
 	}
 	if a.activeScreen().modDashShowAudit {
-		c.Border(auditBtn, ColAccent)
+		c.Border(auditBtn, uikit.ColAccent)
 	} else {
-		c.Border(rosterBtn, ColAccent)
+		c.Border(rosterBtn, uikit.ColAccent)
 	}
 	if a.activeScreen().modDashShowAudit && len(a.activeScreen().modAudit) > 0 { // export the audit log to the clipboard
 		if c.Button(sdl.Rect{X: auditBtn.X + auditBtn.W + 8, Y: bodyTop, W: 60, H: btnH}, "Copy") {
@@ -526,10 +527,10 @@ func (a *App) drawModDashPanel(w, h int32, pressed *bool) {
 	a.drawModDashActions(rightX, bodyTop, rightW)
 
 	fy := bodyBottom + 12
-	c.Label(x, fy, "This server's commands:", ColTextDim)
+	c.Label(x, fy, "This server's commands:", uikit.ColTextDim)
 	fy += 18
 	for _, line := range courtroom.CommandReference(sw) {
-		c.LabelClipped(x, fy, pw-2*modDashIn, line, ColTextDim)
+		c.LabelClipped(x, fy, pw-2*modDashIn, line, uikit.ColTextDim)
 		fy += 15
 	}
 }
@@ -538,9 +539,9 @@ func (a *App) drawModDashChip(x, y int32, label string, on bool) int32 {
 	c := a.ctx
 	cw := c.TextWidth(label) + 16
 	r := sdl.Rect{X: x, Y: y, W: cw, H: 20}
-	col, txt := ColPanelHi, ColTextDim
+	col, txt := uikit.ColPanelHi, uikit.ColTextDim
 	if on {
-		col, txt = modDashChipOn, ColBackground
+		col, txt = modDashChipOn, uikit.ColBackground
 	}
 	c.Fill(r, col)
 	c.Label(x+8, y+3, label, txt)
@@ -553,30 +554,30 @@ func (a *App) drawModDashActions(x, y, w int32) {
 	row, hasTarget := a.rosterByUID(a.activeScreen().modDashTargetUID)
 
 	if hasTarget {
-		c.LabelClipped(x, y, w, "Target: ["+row.uid+"] "+rosterDisplayName(row), ColText)
+		c.LabelClipped(x, y, w, "Target: ["+row.uid+"] "+rosterDisplayName(row), uikit.ColText)
 		y += 18
 		ip := row.ipid
 		if ip == "" {
 			ip = "— (mod-only; fetch in the ban box)"
 		}
-		c.LabelClipped(x, y, w, "IPID: "+ip, ColTextDim)
+		c.LabelClipped(x, y, w, "IPID: "+ip, uikit.ColTextDim)
 		y += 24
 	} else {
-		c.LabelClipped(x, y, w, "Pick a player on the left.", ColTextDim)
+		c.LabelClipped(x, y, w, "Pick a player on the left.", uikit.ColTextDim)
 		y += 26
 	}
 
-	c.Label(x, y, "Moderation", ColAccent)
+	c.Label(x, y, "Moderation", uikit.ColAccent)
 	y += 20
 	switch {
 	case !a.amIMod():
-		c.LabelClipped(x, y, w, "Log in as mod to ban / kick (Extras → Login).", ColTextDim)
+		c.LabelClipped(x, y, w, "Log in as mod to ban / kick (Extras → Login).", uikit.ColTextDim)
 		y += 24
 	case !a.dashSoftwareKnown():
-		c.LabelClipped(x, y, w, "Pick the server software (Change) first.", ColDanger)
+		c.LabelClipped(x, y, w, "Pick the server software (Change) first.", uikit.ColDanger)
 		y += 24
 	case !hasTarget:
-		c.LabelClipped(x, y, w, "Select a player to ban / kick.", ColTextDim)
+		c.LabelClipped(x, y, w, "Select a player to ban / kick.", uikit.ColTextDim)
 		y += 24
 	default:
 		if c.Button(sdl.Rect{X: x, Y: y, W: 110, H: btnH}, "Ban…") {
@@ -605,19 +606,19 @@ func (a *App) drawModDashActions(x, y, w int32) {
 				a.openModBulkBox(4)
 			}
 		} else {
-			c.LabelClipped(x, y, w, "Log in as mod (known software) to bulk-act.", ColTextDim)
+			c.LabelClipped(x, y, w, "Log in as mod (known software) to bulk-act.", uikit.ColTextDim)
 		}
 		y += btnH + 10
 	}
 
 	// CM controls live in their own panel, opened from the corner CM chip.
 	y += 6
-	c.Label(x, y, "Room (CM)", ColAccent)
+	c.Label(x, y, "Room (CM)", uikit.ColAccent)
 	y += 20
 	if a.activeState().amICMNow {
-		c.LabelClipped(x, y, w, "You hold CM — open the CM panel from the corner chip.", ColTextDim)
+		c.LabelClipped(x, y, w, "You hold CM — open the CM panel from the corner chip.", uikit.ColTextDim)
 	} else {
-		c.LabelClipped(x, y, w, "Type /cm to claim CM; its controls open from the corner chip.", ColTextDim)
+		c.LabelClipped(x, y, w, "Type /cm to claim CM; its controls open from the corner chip.", uikit.ColTextDim)
 	}
 }
 
@@ -625,12 +626,12 @@ func (a *App) drawModDashActions(x, y, w int32) {
 // indices). Selecting a row sets modDashTargetUID by UID, never index.
 func (a *App) drawModDashRoster(r sdl.Rect) {
 	c := a.ctx
-	c.Border(r, ColPanelHi)
+	c.Border(r, uikit.ColPanelHi)
 	if a.modDashPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.modDashPct = a.logPct
 	}
 	if len(a.rosterView()) == 0 {
-		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players yet (or no live list on this server).", ColTextDim)
+		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players yet (or no live list on this server).", uikit.ColTextDim)
 		return
 	}
 	// Pass the player list's speaker arg: playerRosterRows memoizes on it, so a mismatch rebuilds the rows every frame.
@@ -638,17 +639,17 @@ func (a *App) drawModDashRoster(r sdl.Rect) {
 	rows := a.playerRosterRows(speaker) // flat for a /ga, area-grouped (with headers) for a /gas
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	if !c.Ctrl() {
-		a.activeScreen().modDashScroll -= c.WheelIn(r) * ScrollStepPx
+		a.activeScreen().modDashScroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	contentH := int32(0)
 	for i := range rows {
 		contentH += modRowHeight(rows[i], a.modDashPct)
 	}
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	a.activeScreen().modDashScroll = c.VScrollbar("moddashroster", track, a.activeScreen().modDashScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - ScrollBarW - 4
+	rowW := r.W - uikit.ScrollBarW - 4
 	rowY := r.Y - a.activeScreen().modDashScroll
 	for i := range rows {
 		rh := modRowHeight(rows[i], a.modDashPct)
@@ -683,11 +684,11 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 	checked := p.uid != "" && a.activeScreen().modDashSelected[p.uid]     // ticked for the bulk batch (green box)
 	switch {
 	case selected:
-		c.Fill(rrow, ColAccent)
+		c.Fill(rrow, uikit.ColAccent)
 	case checked:
 		c.Fill(rrow, sdl.Color{R: modDashChipOn.R, G: modDashChipOn.G, B: modDashChipOn.B, A: 50}) // subtle "ticked" tint
 	case c.Hovering(rrow):
-		c.Fill(rrow, ColPanelHi)
+		c.Fill(rrow, uikit.ColPanelHi)
 	}
 
 	// The tick-box click is consumed so the row select below doesn't also fire.
@@ -695,7 +696,7 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 	cb := sdl.Rect{X: rrow.X + rrow.W - cbSz - 6, Y: rrow.Y + (rrow.H-cbSz)/2, W: cbSz, H: cbSz}
 	clickedCB := false
 	if p.uid != "" {
-		c.Border(cb, ColPanelHi)
+		c.Border(cb, uikit.ColPanelHi)
 		if checked {
 			c.Fill(sdl.Rect{X: cb.X + 4, Y: cb.Y + 4, W: cbSz - 8, H: cbSz - 8}, modDashChipOn)
 		}
@@ -713,9 +714,9 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 	iconSz := rrow.H - modRosterIconInset
 	iconR := sdl.Rect{X: rrow.X + 6, Y: rrow.Y + (rrow.H-iconSz)/2, W: iconSz, H: iconSz}
 	a.drawPlayerIcon(p, idx, iconR, isSpec)
-	nameCol := ColText
+	nameCol := uikit.ColText
 	if selected {
-		nameCol = ColBackground
+		nameCol = uikit.ColBackground
 	}
 	textX := rrow.X + 6 + iconSz + 8
 	textW := cb.X - 8 - textX // stop the text short of the tick-box
@@ -724,33 +725,33 @@ func (a *App) drawModRosterRow(idx int, rrow sdl.Rect) {
 	c.LabelClippedFont(c.LogFontFor(a.modDashPct, ic), textX, rrow.Y+5, textW, ic, nameCol, false)
 	if sub != "" {
 		subUp := modRosterSubLineUp * int32(a.modDashPct) / 100 // scale the second-line baseline with the zoom
-		c.LabelClippedFont(c.LogFontFor(a.modDashPct, sub), textX, rrow.Y+rrow.H-subUp, textW, sub, ColTextDim, false)
+		c.LabelClippedFont(c.LogFontFor(a.modDashPct, sub), textX, rrow.Y+rrow.H-subUp, textW, sub, uikit.ColTextDim, false)
 	}
 }
 
 // drawModDashAudit renders the audit log newest first. Read-only; opt-in, so string building is off the hot path.
 func (a *App) drawModDashAudit(r sdl.Rect) {
 	c := a.ctx
-	c.Border(r, ColPanelHi)
+	c.Border(r, uikit.ColPanelHi)
 	if a.modDashPct < config.MinLogScalePercent { // uninit / stale → match the log
 		a.modDashPct = a.logPct
 	}
 	if len(a.activeScreen().modAudit) == 0 {
-		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No ban / kick actions sent yet this session.", ColTextDim)
+		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No ban / kick actions sent yet this session.", uikit.ColTextDim)
 		return
 	}
 	a.zoomWheel(r, &a.modDashPct, config.MinLogScalePercent, config.MaxLogScalePercent)
 	if !c.Ctrl() {
-		a.activeScreen().modAuditScroll -= c.WheelIn(r) * ScrollStepPx
+		a.activeScreen().modAuditScroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	font := c.LogFont(a.modDashPct)
 	auditRowH := auditRowHeight(int32(font.Height())) // two-line row, scales with the zoom
 	contentH := int32(len(a.activeScreen().modAudit)) * auditRowH
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	a.activeScreen().modAuditScroll = c.VScrollbar("moddashaudit", track, a.activeScreen().modAuditScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - ScrollBarW - 8
+	rowW := r.W - uikit.ScrollBarW - 8
 	subLineY := int32(font.Height()) + modAuditSubLinePad // second line sits one scaled line + slack below the first
 	rowY := r.Y - a.activeScreen().modAuditScroll
 	for i := len(a.activeScreen().modAudit) - 1; i >= 0; i-- { // newest first
@@ -759,8 +760,8 @@ func (a *App) drawModDashAudit(r sdl.Rect) {
 		}
 		if rowY >= r.Y-auditRowH {
 			e := a.activeScreen().modAudit[i]
-			c.LabelClippedFont(font, r.X+6, rowY+3, rowW, e.at.Format("15:04:05")+"   ·   "+e.action+"   ·   "+e.target, ColText, false)
-			c.LabelClippedFont(font, r.X+6, rowY+subLineY, rowW, e.cmd, ColTextDim, false)
+			c.LabelClippedFont(font, r.X+6, rowY+3, rowW, e.at.Format("15:04:05")+"   ·   "+e.action+"   ·   "+e.target, uikit.ColText, false)
+			c.LabelClippedFont(font, r.X+6, rowY+subLineY, rowW, e.cmd, uikit.ColTextDim, false)
 		}
 		rowY += auditRowH
 	}
@@ -830,13 +831,13 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	wasActive := a.banWin.dragging || a.banWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.banBoxRect(w, h)                         // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColDanger)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColDanger)
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.banWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W - 84 - modDashIn, H: floatTitleH}, pressed)
 	bgrip := sdl.Rect{X: panel.X + pw - floatGripSz, Y: panel.Y + ph - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.banWin, bgrip, panel, banBoxMinW, minH, pressed)
-	a.drawResizeGrip(bgrip)
+	a.ctx.ResizeGrip(bgrip)
 	if wasActive && !a.banWin.dragging && !a.banWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelBan, panel, w, h)
 	}
@@ -847,7 +848,7 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	if isBan {
 		title = "Ban"
 	}
-	c.Heading(x, panel.Y+12, title+"  ["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, ColText)
+	c.Heading(x, panel.Y+12, title+"  ["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().banBoxKind = 0
 		return
@@ -857,17 +858,17 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	if ipShown == "" {
 		ipShown = "not fetched yet"
 	}
-	c.LabelClipped(x, y, maxW, "UID "+a.activeScreen().banBoxUID+"    IPID "+ipShown, ColTextDim)
+	c.LabelClipped(x, y, maxW, "UID "+a.activeScreen().banBoxUID+"    IPID "+ipShown, uikit.ColTextDim)
 	y += 24
 
 	sw := a.detectedSoftware()
 	if isBan {
-		c.Label(x, y, "Duration:", ColTextDim)
+		c.Label(x, y, "Duration:", uikit.ColTextDim)
 		y += 20
 		y = a.drawDurationChips(x, y, maxW, true)
 	}
 
-	c.Label(x, y, "Reason:", ColTextDim)
+	c.Label(x, y, "Reason:", uikit.ColTextDim)
 	y += 20
 	reasonHint := "reason (optional)"
 	if !isBan && courtroom.KickRequiresReason(sw) {
@@ -879,7 +880,7 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	y = a.drawReasonTemplateChips(x, y, maxW, true)
 
 	// Summary shown even before the exact command can be built.
-	c.LabelClipped(x, y, maxW, banActionSummary(isBan, "["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, a.banBoxDurLabel(), a.activeScreen().banBoxReason), ColText)
+	c.LabelClipped(x, y, maxW, banActionSummary(isBan, "["+a.activeScreen().banBoxUID+"] "+a.activeScreen().banBoxName, a.banBoxDurLabel(), a.activeScreen().banBoxReason), uikit.ColText)
 	y += 24
 
 	var cmd string
@@ -888,27 +889,27 @@ func (a *App) drawModDashBanBox(w, h int32, pressed *bool) {
 	} else {
 		cmd = courtroom.KickCommand(sw, a.activeScreen().banBoxIPID, a.activeScreen().banBoxUID, a.activeScreen().banBoxReason)
 	}
-	c.Label(x, y, "Will send:", ColTextDim)
+	c.Label(x, y, "Will send:", uikit.ColTextDim)
 	y += 20
 	if cmd != "" {
-		c.LabelClipped(x, y, maxW, cmd, ColAccent)
+		c.LabelClipped(x, y, maxW, cmd, uikit.ColAccent)
 	} else {
 		needIPID := a.activeScreen().banBoxIPID == "" && (sw == courtroom.SoftwareTsuserver || sw == courtroom.SoftwareAkashi || sw == courtroom.SoftwareWitches)
 		switch {
 		case !a.dashSoftwareKnown():
-			c.LabelClipped(x, y, maxW, "Pick the server software first (Close, then Change).", ColDanger)
+			c.LabelClipped(x, y, maxW, "Pick the server software first (Close, then Change).", uikit.ColDanger)
 		case needIPID && sw == courtroom.SoftwareWitches:
 			// WAP streams the IPID live in the player list; nothing to fetch.
-			c.LabelClipped(x, y, maxW, "WAP sends the IPID to mods in the player list. Log in as a server mod (Extras → Login) and it fills in.", ColDanger)
+			c.LabelClipped(x, y, maxW, "WAP sends the IPID to mods in the player list. Log in as a server mod (Extras → Login) and it fills in.", uikit.ColDanger)
 		case needIPID:
-			c.LabelClipped(x, y, maxW, "This server bans by IPID (mod-only). Fetch it, then it fills in:", ColDanger)
+			c.LabelClipped(x, y, maxW, "This server bans by IPID (mod-only). Fetch it, then it fills in:", uikit.ColDanger)
 			if c.Button(sdl.Rect{X: x, Y: y + 22, W: 240, H: btnH}, "Fetch area info (/getareas)") {
 				a.fetchAreaForBan()
 			}
 		case !isBan && courtroom.KickRequiresReason(sw) && strings.TrimSpace(a.activeScreen().banBoxReason) == "":
-			c.LabelClipped(x, y, maxW, "A reason is required to kick on this server.", ColDanger)
+			c.LabelClipped(x, y, maxW, "A reason is required to kick on this server.", uikit.ColDanger)
 		default:
-			c.LabelClipped(x, y, maxW, "Missing the identifier this server needs to "+title+".", ColDanger)
+			c.LabelClipped(x, y, maxW, "Missing the identifier this server needs to "+title+".", uikit.ColDanger)
 		}
 	}
 
@@ -940,13 +941,13 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	wasActive := a.banWin.dragging || a.banWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.banBoxRect(w, h)                         // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColDanger)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColDanger)
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.banWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W - 84 - modDashIn, H: floatTitleH}, pressed)
 	bgrip := sdl.Rect{X: panel.X + pw - floatGripSz, Y: panel.Y + ph - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.banWin, bgrip, panel, banBoxMinW, minH, pressed)
-	a.drawResizeGrip(bgrip)
+	a.ctx.ResizeGrip(bgrip)
 	if wasActive && !a.banWin.dragging && !a.banWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelBan, panel, w, h)
 	}
@@ -958,7 +959,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 		title = "Bulk Ban"
 	}
 	n := len(a.activeScreen().bulkBoxUIDs)
-	c.Heading(x, panel.Y+12, title+"  —  "+strconv.Itoa(n)+" player(s)", ColText)
+	c.Heading(x, panel.Y+12, title+"  —  "+strconv.Itoa(n)+" player(s)", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().banBoxKind = 0
 		return
@@ -969,7 +970,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	const maxListRows = int32(6)
 	listH := maxListRows*16 + 8
 	listR := sdl.Rect{X: x, Y: y, W: maxW, H: listH}
-	c.Border(listR, ColPanelHi)
+	c.Border(listR, uikit.ColPanelHi)
 	clipPrev := c.PushClip(listR)
 	ly := listR.Y + 4
 	shown, more := a.activeScreen().bulkBoxUIDs, 0
@@ -982,22 +983,22 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 		if row, ok := a.rosterByUID(uid); ok {
 			label = "[" + uid + "] " + rosterDisplayName(row)
 		}
-		c.LabelClipped(listR.X+6, ly, maxW-12, label, ColTextDim)
+		c.LabelClipped(listR.X+6, ly, maxW-12, label, uikit.ColTextDim)
 		ly += 16
 	}
 	if more > 0 {
-		c.LabelClipped(listR.X+6, ly, maxW-12, "…and "+strconv.Itoa(more)+" more", ColTextDim)
+		c.LabelClipped(listR.X+6, ly, maxW-12, "…and "+strconv.Itoa(more)+" more", uikit.ColTextDim)
 	}
 	c.PopClip(clipPrev)
 	y += listH + 12
 
 	if isBan {
-		c.Label(x, y, "Duration (applied to all):", ColTextDim)
+		c.Label(x, y, "Duration (applied to all):", uikit.ColTextDim)
 		y += 20
 		y = a.drawDurationChips(x, y, maxW, false) // compact: presets + saved customs, no manage row
 	}
 
-	c.Label(x, y, "Reason (applied to all):", ColTextDim)
+	c.Label(x, y, "Reason (applied to all):", uikit.ColTextDim)
 	y += 20
 	sw := a.detectedSoftware()
 	reasonHint := "reason (optional)"
@@ -1008,7 +1009,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	y += fieldH + 8
 	y = a.drawReasonTemplateChips(x, y, maxW, false) // compact (no manage row) in the busy bulk box
 
-	c.LabelClipped(x, y, maxW, banActionSummary(isBan, strconv.Itoa(n)+" player(s)", a.banBoxDurLabel(), a.activeScreen().banBoxReason), ColText)
+	c.LabelClipped(x, y, maxW, banActionSummary(isBan, strconv.Itoa(n)+" player(s)", a.banBoxDurLabel(), a.activeScreen().banBoxReason), uikit.ColText)
 	y += 22
 
 	// Ready = targets whose command builds now; the rest still need an IPID.
@@ -1020,11 +1021,11 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 	}
 	switch {
 	case !a.dashSoftwareKnown():
-		c.LabelClipped(x, y, maxW, "Pick the server software first (Cancel, then Change).", ColDanger)
+		c.LabelClipped(x, y, maxW, "Pick the server software first (Cancel, then Change).", uikit.ColDanger)
 	case !isBan && courtroom.KickRequiresReason(sw) && strings.TrimSpace(a.activeScreen().banBoxReason) == "":
-		c.LabelClipped(x, y, maxW, "A reason is required to kick on this server.", ColDanger)
+		c.LabelClipped(x, y, maxW, "A reason is required to kick on this server.", uikit.ColDanger)
 	case ready == 0:
-		c.LabelClipped(x, y, maxW, "No targets are ready — this server needs IPIDs (mod-only). Fetch them:", ColDanger)
+		c.LabelClipped(x, y, maxW, "No targets are ready — this server needs IPIDs (mod-only). Fetch them:", uikit.ColDanger)
 		if c.Button(sdl.Rect{X: x, Y: y + 22, W: 210, H: btnH}, "Fetch area info (/getarea)") {
 			a.fetchAreaForBan()
 		}
@@ -1033,7 +1034,7 @@ func (a *App) drawModBulkBox(w, h int32, pressed *bool) {
 		if skipped := n - ready; skipped > 0 {
 			msg += "  " + strconv.Itoa(skipped) + " skipped (no IPID yet)."
 		}
-		c.LabelClipped(x, y, maxW, msg, ColAccent)
+		c.LabelClipped(x, y, maxW, msg, uikit.ColAccent)
 	}
 
 	by := panel.Y + ph - btnH - 14

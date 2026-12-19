@@ -6,6 +6,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Per-axis anchor modes (parsed from config.ClassicAnchor.Mode letters).
@@ -245,6 +246,6 @@ func (a *App) drawAnchorPin(r sdl.Rect, name string) {
 		py = r.Y + r.H - anchorPinDot - 1
 	}
 	dot := sdl.Rect{X: px, Y: py, W: anchorPinDot, H: anchorPinDot}
-	a.ctx.Fill(dot, ColTierGreen)
-	a.ctx.Border(dot, ColBackground)
+	a.ctx.Fill(dot, uikit.ColTierGreen)
+	a.ctx.Border(dot, uikit.ColBackground)
 }

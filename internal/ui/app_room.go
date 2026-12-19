@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // dropRoom lets go of the live courtroom and the sounds it has still to make.
@@ -256,14 +257,14 @@ func (a *App) drawFloatClient(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.clientWin.dragging || a.clientWin.resizing // detect the drag/resize-end frame for slot persistence
 	r := a.clientWinRect(w, h)
-	c.Fill(r, ColBackground)
-	c.Border(r, ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi)
+	c.Fill(r, uikit.ColBackground)
+	c.Border(r, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	if a.clientHdrName != a.splitTab.state.serverName { // memoized: no per-frame concat
 		a.clientHdrName = a.splitTab.state.serverName
 		a.clientHdr = "▣ " + a.clientHdrName
 	}
-	c.LabelClipped(r.X+10, r.Y+8, r.W-102, a.clientHdr, ColAccent)
+	c.LabelClipped(r.X+10, r.Y+8, r.W-102, a.clientHdr, uikit.ColAccent)
 	tgl := sdl.Rect{X: r.X + r.W - 92, Y: r.Y + 5, W: 60, H: floatTitleH - 10}
 	tglLabel := "Full view"
 	if a.clientFull {
@@ -290,7 +291,7 @@ func (a *App) drawFloatClient(w, h int32, pressed *bool) {
 	} else {
 		a.drawClientBody(body)
 	}
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 }
 
 // canRenderFullClient is false in the layout editors: they reskin drawCourtroom globally.
@@ -311,7 +312,7 @@ func (a *App) drawClientBody(r sdl.Rect) {
 	a.clientControlClick(stage) // click the stage → take control of this server
 	logTop := stage.Y + stage.H + 3
 	logRect := sdl.Rect{X: r.X, Y: logTop, W: r.W, H: inputRow.Y - logTop}
-	c.Fill(sdl.Rect{X: logRect.X, Y: logRect.Y - 2, W: logRect.W, H: 1}, ColPanelHi) // rule above the log
+	c.Fill(sdl.Rect{X: logRect.X, Y: logRect.Y - 2, W: logRect.W, H: 1}, uikit.ColPanelHi) // rule above the log
 	a.drawSplitLog(logRect, a.splitTab.state)
 	a.drawSplitInput(inputRow)
 }
@@ -323,7 +324,7 @@ func (a *App) drawClientFull(w, h int32, body sdl.Rect, pressed *bool) {
 	view := sdl.Rect{X: body.X, Y: body.Y, W: body.W, H: body.H - splitInputH}
 	a.renderFullClientTexture(w, h)
 	if a.clientTex == nil {
-		c.LabelClipped(view.X+10, view.Y+10, view.W-20, "Full-theme view unavailable on this renderer.", ColTextDim)
+		c.LabelClipped(view.X+10, view.Y+10, view.W-20, "Full-theme view unavailable on this renderer.", uikit.ColTextDim)
 		a.drawSplitInput(inputRow)
 		return
 	}
@@ -334,7 +335,7 @@ func (a *App) drawClientFull(w, h int32, body sdl.Rect, pressed *bool) {
 	const ctlHint = "▶ Click to control this server (buttons + chat)"
 	hintPill := sdl.Rect{X: view.X, Y: view.Y, W: c.TextWidth(ctlHint) + 12, H: 18}
 	c.Fill(hintPill, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-	c.LabelClipped(hintPill.X+6, hintPill.Y+3, view.W-12, ctlHint, ColAccent)
+	c.LabelClipped(hintPill.X+6, hintPill.Y+3, view.W-12, ctlHint, uikit.ColAccent)
 	// Memoized so the per-frame draw never calls Sprintf.
 	pct := int(a.clientZoom*100 + 0.5)
 	if pct != a.clientZoomLblPct {
@@ -343,7 +344,7 @@ func (a *App) drawClientFull(w, h int32, body sdl.Rect, pressed *bool) {
 	}
 	pill := sdl.Rect{X: view.X, Y: view.Y + view.H - 18, W: c.TextWidth(a.clientZoomLbl) + 12, H: 18}
 	c.Fill(pill, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-	c.LabelClipped(pill.X+6, pill.Y+3, view.W-12, a.clientZoomLbl, ColAccent)
+	c.LabelClipped(pill.X+6, pill.Y+3, view.W-12, a.clientZoomLbl, uikit.ColAccent)
 	a.drawSplitInput(inputRow) // quick-chat strip (sendICSplit) — fire a line without taking control
 }
 
@@ -458,7 +459,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 		c.EndRenderScaleOverride()
 	}()
 	// Without this the chatbox's device-exact blit reads the live UI scale and draws pinned chat text too big.
-	c.BeginRenderScaleOverride(DefaultScalePct)
+	c.BeginRenderScaleOverride(uikit.DefaultScalePct)
 	_ = c.Ren.SetScale(1, 1)
 	_ = c.Ren.SetDrawColor(0, 0, 0, 255)
 	_ = c.Ren.Clear()
@@ -488,7 +489,7 @@ func (a *App) renderFullClientTexture(w, h int32) {
 // drawSplitInput draws the pinned pane's IC field, which edits that tab's own icInput and sends through sendICSplit.
 func (a *App) drawSplitInput(r sdl.Rect) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, ColPanelHi) // rule above the input
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, uikit.ColPanelHi) // rule above the input
 	box := sdl.Rect{X: r.X + 6, Y: r.Y + 5, W: r.W - 12, H: r.H - 10}
 	s := a.splitTab.state
 	primary, emoji := a.ctx.ICFieldFonts(s.draftRef().IC)
@@ -543,7 +544,7 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 		ic := logs.IC()
 		for i := range ic {
 			e := &ic[i]
-			col := ColText
+			col := uikit.ColText
 			if e.Color > 0 {
 				col = render.TextColor(e.Color)
 			}
@@ -852,12 +853,12 @@ func (a *App) loadCharINI() {
 		data, err := assets.Raw(context.Background(), mgr, url)
 		if err != nil {
 			ch <- charINIFetch{key: key, char: name, err: err}
-			PushWake() // wake the event-driven loop so Background drains this at idle=0
+			uikit.PushWake() // wake the event-driven loop so Background drains this at idle=0
 			return
 		}
 		ini, err := courtroom.ParseCharINI(data)
 		ch <- charINIFetch{key: key, char: name, ini: ini, err: err}
-		PushWake() // wake the event-driven loop so Background drains this at idle=0
+		uikit.PushWake() // wake the event-driven loop so Background drains this at idle=0
 	}()
 }
 

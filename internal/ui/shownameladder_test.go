@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // ---------------------------------------------------------------------------
@@ -448,7 +449,7 @@ func TestThemeLayoutBakesShownameExtra(t *testing.T) {
 func ladderHarness(t *testing.T) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
@@ -505,8 +506,8 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 
 	const name = "Furiously Long Showname"
 	lay := &themeLayoutCache{valid: true, r: map[string]sdl.Rect{}}
-	snFont, snEmoji := a.themedChatFace(ElemShowname, DefaultScalePct, lay, name)
-	textW := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, ColAccent)
+	snFont, snEmoji := a.themedChatFace(uikit.ElemShowname, uikit.DefaultScalePct, lay, name)
+	textW := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, uikit.ColAccent)
 	if textW <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — nothing below would be exercised", name, textW)
 	}
@@ -524,7 +525,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 
 	// 1. Neither variant shipped — P5Theme, whose showname_extra_width is the
 	//    corpus maximum at 225 and which AO2 still never widens.
-	got, page := a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, ColAccent)
+	got, page := a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, uikit.ColAccent)
 	if got.W != box.W || page != base {
 		t.Fatalf("with no variant art the box became %d px (want %d) and the skin swapped: %v",
 			got.W, box.W, page != base)
@@ -532,7 +533,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 
 	// 2. med only.
 	med := pinFlatThemeArt(t, a, chatboxRungMed.texStem())
-	got, page = a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, ColAccent)
+	got, page = a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, uikit.ColAccent)
 	if got.W != box.W+rung {
 		t.Fatalf("med rung widened the box to %d px, want %d", got.W, box.W+rung)
 	}
@@ -542,7 +543,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 
 	// 3. med + big: the name still overflows the med box, so the second rung fires.
 	big := pinFlatThemeArt(t, a, chatboxRungBig.texStem())
-	got, page = a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, ColAccent)
+	got, page = a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, uikit.ColAccent)
 	if got.W != box.W+2*rung {
 		t.Fatalf("big rung widened the box to %d px, want %d", got.W, box.W+2*rung)
 	}
@@ -554,7 +555,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 	//    it ships and however long the name is — AO2's own behaviour.
 	off := *lay
 	off.shownameExtra = 0
-	got, page = a.chatboxSkinLadder(box, &off, base, snFont, snEmoji, name, ColAccent)
+	got, page = a.chatboxSkinLadder(box, &off, base, snFont, snEmoji, name, uikit.ColAccent)
 	if got.W != box.W || page != base {
 		t.Fatalf("showname_extra_width = 0 still widened to %d px / swapped the skin (%v)", got.W, page != base)
 	}
@@ -562,7 +563,7 @@ func TestChatboxSkinLadderRidesResidency(t *testing.T) {
 	// ...and a name that FITS never leaves the base rung, whatever is resident.
 	wide := box
 	wide.W = textW + 1
-	got, page = a.chatboxSkinLadder(wide, lay, base, snFont, snEmoji, name, ColAccent)
+	got, page = a.chatboxSkinLadder(wide, lay, base, snFont, snEmoji, name, uikit.ColAccent)
 	if got.W != wide.W || page != base {
 		t.Fatalf("a name that fits took a rung anyway: %d px, swapped=%v", got.W, page != base)
 	}
@@ -582,16 +583,16 @@ func TestChatboxSkinLadderProbesNothingPerMessage(t *testing.T) {
 
 	const name = "Furiously Long Showname"
 	lay := &themeLayoutCache{valid: true, shownameExtra: 24, r: map[string]sdl.Rect{}}
-	snFont, snEmoji := a.themedChatFace(ElemShowname, DefaultScalePct, lay, name)
+	snFont, snEmoji := a.themedChatFace(uikit.ElemShowname, uikit.DefaultScalePct, lay, name)
 	base := pinFlatThemeArt(t, a, themeStemChatbox)
 	box := sdl.Rect{X: 0, Y: 0, W: 4, H: 15} // guaranteed overflow
 
 	// Warm the caches the measure rides, then prove a thousand "messages" cost no
 	// allocation and no store activity.
-	a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, ColAccent)
+	a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, uikit.ColAccent)
 	gen := a.d.Store.Generation()
 	if n := testing.AllocsPerRun(1000, func() {
-		a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, ColAccent)
+		a.chatboxSkinLadder(box, lay, base, snFont, snEmoji, name, uikit.ColAccent)
 	}); n != 0 {
 		t.Fatalf("the ladder allocates %.1f/op on a theme with no variant art, want 0 — "+
 			"a per-message lookup shipped (fix it, do not loosen the gate)", n)
@@ -648,12 +649,12 @@ func TestDrawCourtroomThemedLadderZeroAlloc(t *testing.T) {
 	}
 	name := a.activeState().room.Scene.ShownameText
 	nameBox, _ := chatboxTextRects(mustRect(t, lay, "ao2_chatbox"), lay, 0)
-	snFont, snEmoji := a.themedChatFace(ElemShowname, DefaultScalePct, lay, name)
-	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= nameBox.W {
+	snFont, snEmoji := a.themedChatFace(uikit.ElemShowname, uikit.DefaultScalePct, lay, name)
+	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, uikit.ColAccent); px <= nameBox.W {
 		t.Fatalf("the staged showname %q measures %d px inside a %d px box — it never overflows, so no rung is taken",
 			name, px, nameBox.W)
 	}
-	widened, page := a.chatboxSkinLadder(nameBox, lay, mustPage(t, a, themeStemChatbox), snFont, snEmoji, name, ColAccent)
+	widened, page := a.chatboxSkinLadder(nameBox, lay, mustPage(t, a, themeStemChatbox), snFont, snEmoji, name, uikit.ColAccent)
 	if widened.W <= nameBox.W || page == mustPage(t, a, themeStemChatbox) {
 		t.Fatalf("the ladder did not fire: box %d → %d px, skin swapped %v", nameBox.W, widened.W, page != nil)
 	}

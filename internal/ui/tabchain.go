@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/SyntaxNyah/AsyncAO/internal/uikit"
+
 // Tab order for the chat fields. AO2-Client never calls setTabOrder, so its chain is Qt's widget construction order
 // (courtroom.cpp, lines 187-219): showname, IC, OOC, OOC name, music search. Draw order differs.
 // Ranked by role, not id, because a role's id varies by layout. A role with nothing drawn has no place in the chain,
@@ -23,5 +25,5 @@ func ChatTabRank(id string) int {
 	case "oocname2", "oocname": // default OOC box / themed OOC name
 		return tabRankOOCName
 	}
-	return TabRankNone
+	return uikit.TabRankNone
 }

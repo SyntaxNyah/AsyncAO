@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/SyntaxNyah/AsyncAO/internal/config"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 // drawDiscordSection renders the Settings → Discord section: its header plus the Rich
 // Presence row. Returns the next y.
@@ -24,7 +27,7 @@ func (a *App) drawDiscordRow(y, _ int32) int32 {
 	}
 	y += 26
 	if dp.Enabled {
-		c.Label(pad+20, y+2, "Show:", ColTextDim)
+		c.Label(pad+20, y+2, "Show:", uikit.ColTextDim)
 		x := pad + 70
 		fields := []struct {
 			label string
@@ -48,7 +51,7 @@ func (a *App) drawDiscordRow(y, _ int32) int32 {
 		if a.d.Presence != nil {
 			status = "status: " + a.d.Presence.Status()
 		}
-		c.LabelClipped(pad+20, y+4, w-pad-30, status, ColTextDim)
+		c.LabelClipped(pad+20, y+4, w-pad-30, status, uikit.ColTextDim)
 		y += 28
 	}
 	if changed {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestTabLabelSettingsButtonsAndPreview drives the real Settings section: each segment button flips its own preference
@@ -12,7 +13,7 @@ import (
 func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -87,7 +88,7 @@ func TestTabLabelSettingsButtonsAndPreview(t *testing.T) {
 func TestTabLabelSettingsDragReorderAndDelimiter(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

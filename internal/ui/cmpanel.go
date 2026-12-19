@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The CM (area control) tools live in their own panel, separate from the mod dashboard, shown only while you hold CM.
@@ -39,24 +40,24 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	wasActive := a.cmWin.dragging || a.cmWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.cmPanelRect(w, h)                      // floating box: movable / resizable, non-blocking
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, ColPanel)
-	c.Border(panel, chipCMColor)                                                     // gold = CM
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, chipCMColor)                                                           // gold = CM
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.cmWin, sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W - 84 - modDashIn, H: floatTitleH}, pressed)
 	cgrip := sdl.Rect{X: panel.X + panel.W - floatGripSz, Y: panel.Y + panel.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.cmWin, cgrip, panel, cmPanelMinW, cmPanelMinH, pressed)
-	a.drawResizeGrip(cgrip)
+	a.ctx.ResizeGrip(cgrip)
 	if wasActive && !a.cmWin.dragging && !a.cmWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelCM, panel, w, h)
 	}
 	x := panel.X + modDashIn
 
-	c.Heading(x, panel.Y+12, "CM — Area Control", ColText)
+	c.Heading(x, panel.Y+12, "CM — Area Control", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - modDashIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showCMPanel = false
 		return
 	}
-	c.LabelClipped(x, panel.Y+46, pw-2*modDashIn, "Area: "+a.myAreaName(), ColTextDim)
+	c.LabelClipped(x, panel.Y+46, pw-2*modDashIn, "Area: "+a.myAreaName(), uikit.ColTextDim)
 
 	// Global area controls (no target needed). Flow + wrap.
 	y := panel.Y + 72
@@ -81,34 +82,34 @@ func (a *App) drawCMPanel(w, h int32, pressed *bool) {
 	y += btnH + 14
 
 	// Room roster with a per-row area-kick.
-	c.Label(x, y, "Players in this area:", ColTextDim)
+	c.Label(x, y, "Players in this area:", uikit.ColTextDim)
 	y += 22
 	footerH := int32(36)
 	a.drawCMRoster(sdl.Rect{X: x, Y: y, W: pw - 2*modDashIn, H: panel.Y + ph - footerH - 12 - y}, sw)
 
 	fy := panel.Y + ph - footerH
-	c.LabelClipped(x, fy, pw-2*modDashIn, "Claim / leave CM with /cm · /uncm. Lock seals the area to newcomers.", ColTextDim)
+	c.LabelClipped(x, fy, pw-2*modDashIn, "Claim / leave CM with /cm · /uncm. Lock seals the area to newcomers.", uikit.ColTextDim)
 }
 
 // drawCMRoster lists the area's players with a per-row "Kick" for the detected server software.
 func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 	c := a.ctx
-	c.Border(r, ColPanelHi)
+	c.Border(r, uikit.ColPanelHi)
 	roster := a.rosterView()
 	if len(roster) == 0 {
-		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players in the live list yet.", ColTextDim)
+		c.LabelClipped(r.X+6, r.Y+6, r.W-12, "No players in the live list yet.", uikit.ColTextDim)
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().cmRosterScroll -= c.WheelIn(r) * ScrollStepPx
+		a.activeScreen().cmRosterScroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(roster)) * modRosterRowH
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	a.activeScreen().cmRosterScroll = c.VScrollbar("cmroster", track, a.activeScreen().cmRosterScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowY := r.Y - a.activeScreen().cmRosterScroll
-	rowW := r.W - ScrollBarW - 4
+	rowW := r.W - uikit.ScrollBarW - 4
 	for i := range roster {
 		p := roster[i]
 		if rowY > r.Y+r.H {
@@ -117,7 +118,7 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 		if rowY >= r.Y-modRosterRowH {
 			rrow := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: modRosterRowH - 2}
 			if c.Hovering(rrow) {
-				c.Fill(rrow, ColPanelHi)
+				c.Fill(rrow, uikit.ColPanelHi)
 			}
 			textW := rowW - 12
 			// Per-row area-kick when the software supports it and the row has a UID.
@@ -129,7 +130,7 @@ func (a *App) drawCMRoster(r sdl.Rect, sw courtroom.ServerSoftware) {
 				}
 				textW = rowW - kw - 16
 			}
-			a.drawModRosterIdentity(p, rrow.X+6, rowY, textW, ColText)
+			a.drawModRosterIdentity(p, rrow.X+6, rowY, textW, uikit.ColText)
 		}
 		rowY += modRosterRowH
 	}

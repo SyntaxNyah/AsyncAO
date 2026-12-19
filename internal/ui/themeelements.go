@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // bakedEffect is an element's motion resolved at bake time; resolveElementEffect turns it into per-frame terms.
@@ -341,7 +342,7 @@ func paintElementShape(a *App, e *bakedElement) {
 }
 
 // elemShapeBridge closes the gap between two bands whose insets differ, on whichever side moved.
-func elemShapeBridge(c *Ctx, e *bakedElement, y int32, pen, prevL, l, prevR, r int32) {
+func elemShapeBridge(c *uikit.Ctx, e *bakedElement, y int32, pen, prevL, l, prevR, r int32) {
 	if d := value.Abs(l - prevL); d > pen {
 		x := min(l, prevL)
 		c.Fill(sdl.Rect{X: e.r.X + x, Y: y, W: d, H: pen}, e.stroke)
@@ -468,7 +469,7 @@ func paintElementGradient(a *App, e *bakedElement) {
 
 // paintElementRadial ramps from stop B at the edge to stop A at the centre as concentric rectangles, drawn outside-in;
 // rectangular because a circle needs geometry (`generator = glow` is the circular one).
-func paintElementRadial(c *Ctx, e *bakedElement) {
+func paintElementRadial(c *uikit.Ctx, e *bakedElement) {
 	n := elemGradientBands
 	if half := min(e.r.W, e.r.H) / 2; half > 0 && half < n {
 		n = half
@@ -579,13 +580,13 @@ func paintElementArt(a *App, e *bakedElement) {
 // paintElementBlit is the one place rotation is applied: stretch, contain, cover and tile's over-cap fallback use it.
 // tile and nine draw many rects with their own Ren.Copy and drop it: CopyEx spins each rect about its own centre,
 // so the pieces would come apart.
-func paintElementBlit(c *Ctx, e *bakedElement, tex *sdl.Texture, dst sdl.Rect) {
+func paintElementBlit(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture, dst sdl.Rect) {
 	// The 360/256 angle byte, as ThemeRectRotations.
 	c.DrawTextureRotated(tex, dst, float64(e.ang)*360/float64(theme.AngleCount))
 }
 
 // paintElementTiled repeats the source at native size, clipped to the element so an edge tile is cropped.
-func paintElementTiled(c *Ctx, e *bakedElement, tex *sdl.Texture) {
+func paintElementTiled(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture) {
 	tw, th := e.page.W, e.page.H
 	if tw <= 0 || th <= 0 {
 		return
@@ -607,7 +608,7 @@ func paintElementTiled(c *Ctx, e *bakedElement, tex *sdl.Texture) {
 }
 
 // paintElementFitted is `contain` (letterboxed) and `cover` (cropped), which differ only in which scale wins.
-func paintElementFitted(c *Ctx, e *bakedElement, tex *sdl.Texture) {
+func paintElementFitted(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture) {
 	sw, sh := e.page.W, e.page.H
 	if sw <= 0 || sh <= 0 {
 		return
@@ -637,7 +638,7 @@ func paintElementFitted(c *Ctx, e *bakedElement, tex *sdl.Texture) {
 
 // paintElementNineSlice draws a 9-slice with insets (left, top, right, bottom): corners at source size, edges keeping
 // source thickness and stretching along their axis only, because hairline elements depend on that; centre both ways.
-func paintElementNineSlice(c *Ctx, e *bakedElement, tex *sdl.Texture) {
+func paintElementNineSlice(c *uikit.Ctx, e *bakedElement, tex *sdl.Texture) {
 	sw, sh := e.page.W, e.page.H
 	if sw <= 0 || sh <= 0 {
 		return

@@ -23,6 +23,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Hotkey actions, with persisted overrides in Prefs.Hotkeys; all fire on Ctrl+<key>.
@@ -589,22 +590,22 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	a.hkPrevDown = c.MouseDown()
 	r := a.hkSheetRect(w, h)
 	c.Fill(r, sdl.Color{R: 12, G: 12, B: 18, A: 245})
-	c.Border(r, ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi) // title bar / drag handle
-	c.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", ColText)
+	c.Border(r, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
+	c.Heading(r.X+pad, r.Y+6, "Hotkeys — your shortcuts", uikit.ColText)
 	if c.Button(sdl.Rect{X: r.X + r.W - 28, Y: r.Y + 5, W: 20, H: 20}, "x") {
 		a.showHotkeys = false
 		a.hkCache = nil
 		return
 	}
-	c.Label(r.X+r.W-150, r.Y+10, "F1 to close", ColTextDim)
+	c.Label(r.X+r.W-150, r.Y+10, "F1 to close", uikit.ColTextDim)
 	// The sheet does its own capture, or a rebind started here would wait until Settings opened.
 	a.consumeHotkeyCapture()
 	wasManip := a.hkWin.dragging || a.hkWin.resizing
 	a.floatWinDrag(&a.hkWin, sdl.Rect{X: r.X, Y: r.Y, W: r.W - 160, H: floatTitleH}, &pressed)
 	hgrip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.hkWin, hgrip, r, hkSheetMinW, hkSheetMinH, &pressed)
-	a.drawResizeGrip(hgrip)
+	a.ctx.ResizeGrip(hgrip)
 	if wasManip && !a.hkWin.dragging && !a.hkWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelHK, r, w, h)
 	}
@@ -619,29 +620,29 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	}
 	contentH := int32(len(entries)) * hkRowH
 	if !c.Ctrl() {
-		a.hkScroll -= c.WheelIn(body) * ScrollStepPx
+		a.hkScroll -= c.WheelIn(body) * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW - 2, Y: body.Y, W: ScrollBarW, H: body.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW - 2, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
 	a.hkScroll = c.VScrollbar("hkscroll", track, a.hkScroll, contentH, body.H)
 	clipPrev := c.PushClip(body)
 	defer c.PopClip(clipPrev)
 	x := r.X + pad
-	labelW := (r.X + r.W - ScrollBarW - 8) - (x + hkKeyGap) // label fills to the scrollbar
+	labelW := (r.X + r.W - uikit.ScrollBarW - 8) - (x + hkKeyGap) // label fills to the scrollbar
 	y := body.Y - a.hkScroll
 	for _, e := range entries {
 		if y+hkRowH > body.Y && y < body.Y+body.H { // only draw rows in view
 			if e.header {
-				c.Label(x, y, e.label, ColStar)
+				c.Label(x, y, e.label, uikit.ColStar)
 			} else {
-				keyCol := ColAccent
+				keyCol := uikit.ColAccent
 				if e.custom {
-					keyCol = ColStar // a binding you remapped or created
+					keyCol = uikit.ColStar // a binding you remapped or created
 				}
 				// A row naming an action is rebindable here, through the same a.hkCapture as the Settings rows.
 				row := sdl.Rect{X: x, Y: y, W: labelW + hkKeyGap, H: hkRowH}
 				if e.action != "" {
 					if c.Hovering(row) {
-						c.Fill(row, ColPanelHi)
+						c.Fill(row, uikit.ColPanelHi)
 						c.Tooltip(row, "Click to rebind · right-click to reset to the default")
 					}
 					if c.ClickedIn(row) {
@@ -659,10 +660,10 @@ func (a *App) drawHotkeyCheatSheet(w, h int32) {
 				shown := e.key
 				if e.action != "" && a.hkCapture == e.action {
 					shown = "press a key…"
-					keyCol = ColStar
+					keyCol = uikit.ColStar
 				}
 				c.Label(x, y, shown, keyCol)
-				c.LabelClipped(x+hkKeyGap, y, labelW, e.label, ColText)
+				c.LabelClipped(x+hkKeyGap, y, labelW, e.label, uikit.ColText)
 			}
 		}
 		y += hkRowH
@@ -1030,7 +1031,7 @@ func (a *App) measureLinkSpans(dst []linkSpan, start int, rows []string, rowBase
 	for k := start; k < len(dst); k++ {
 		s := dst[k]
 		row := rows[int(s.row)-rowBase]
-		font := a.elemFontFor(ElemServerChatlog, a.oocPct, row) // memoized; also the pick CoversFace() reads
+		font := a.elemFontFor(uikit.ElemServerChatlog, a.oocPct, row) // memoized; also the pick CoversFace() reads
 		if render.NeedsEmojiFallback(row) || !a.ctx.CoversFace(font, row) {
 			if w > start && dst[w-1].row == s.row {
 				continue // this row already collapsed to a whole-row span
@@ -1059,7 +1060,7 @@ func (a *App) oocRowLinks(li int) []linkSpan {
 // Cached against log seq, width and font scale.
 func (a *App) oocWrapped(width int32) []string {
 	// Key on the resolved scale, so a theme swap that only changes the point size re-wraps.
-	pct := a.elemPct(ElemServerChatlog, a.oocPct)
+	pct := a.elemPct(uikit.ElemServerChatlog, a.oocPct)
 	logs := a.logs()
 	seq := logs.OOCSeq()
 	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == seq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
@@ -1078,7 +1079,7 @@ func (a *App) oocWrapped(width int32) []string {
 	for i, line := range logs.OOC() {
 		entry, sp := line.Text, line.Speaker
 		measure := func(s string) int32 {
-			return a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, s, sp, nameOn, boldNames)
+			return a.logDrawnWidthNamed(uikit.ElemServerChatlog, a.oocPct, s, sp, nameOn, boldNames)
 		}
 		entryFirst := true // the speaker tints only the entry's FIRST display line
 		// The budget is per entry, across all paragraphs. A visible "…" is added only if it runs out.
@@ -1200,7 +1201,7 @@ const icWrapMaxLinesPerEntry = 16
 func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	scr := a.activeScreen()
 	// Key on the resolved scale.
-	pct := a.elemPct(ElemICChatlog, a.logPct)
+	pct := a.elemPct(uikit.ElemICChatlog, a.logPct)
 	logs := a.logs()
 	seq := logs.ICSeq()
 	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == seq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
@@ -1222,7 +1223,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	for _, i := range a.icLogFiltered() {
 		entry := &ic[i]
 		measure := func(s string) int32 {
-			return a.logDrawnWidthNamed(ElemICChatlog, a.logPct, s, entry.Speaker, nameOn, boldNames)
+			return a.logDrawnWidthNamed(uikit.ElemICChatlog, a.logPct, s, entry.Speaker, nameOn, boldNames)
 		}
 		text := entry.Text
 		stampRunes := 0
@@ -1306,7 +1307,7 @@ func fontWidth(font *ttf.Font, s string) int32 {
 
 // logDrawnWidthNamed measures a row with a bold speaker span, as drawLogLineNamed splits it: bold glyphs are wider,
 // and a plain measure would let the last word overflow. speaker == "" or bold == false measures plain.
-func (a *App) logDrawnWidthNamed(el ThemeFontElem, userPct int, s, speaker string, nameOn, bold bool) int32 {
+func (a *App) logDrawnWidthNamed(el uikit.ThemeFontElem, userPct int, s, speaker string, nameOn, bold bool) int32 {
 	c := a.ctx
 	primary := a.elemFontFor(el, userPct, s) // also populates the pick CoversFace() reads below
 	if primary == nil {

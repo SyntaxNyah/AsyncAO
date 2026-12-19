@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -73,7 +74,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// toolbox and must not inherit them. A mark, not a clear, lets the menu bar outlive this pass.
 	fenceMark := c.OverlayMark()
 	defer c.ReleaseOverlays(fenceMark)
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic toolbox, which draws
 	// post-court in app.go.
 	a.toolboxThemeRectOn = false
@@ -116,7 +117,7 @@ func (a *App) drawCourtroom(w, h int32) {
 
 	// The app-chrome band owns the top of the window; the classic courtroom lays out below it.
 	top := a.topChromeH()
-	vpW := w * int32(a.vpPct) / DefaultScalePct
+	vpW := w * int32(a.vpPct) / uikit.DefaultScalePct
 	vpH := vpW * 3 / 4
 	if vpH > h-top-courtBottomFurnitureH {
 		vpH = h - top - courtBottomFurnitureH
@@ -149,7 +150,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	a.drawStageRecordButton(vp)
 	a.handleVpDivider(vp, w) // drag the right edge to resize (claims the press BEFORE zoom/sprite-drag)
 	// Camera input first; sprite drag only at 1×, because zoomed hit rects would be wrong.
-	chatBandH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
+	chatBandH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	a.handleViewportZoom(vp, my >= vp.Y+vp.H-chatBandH)
 	if a.activeScreen().vpZoom <= 1 {
 		a.handleSpriteDrag(vp)
@@ -232,11 +233,11 @@ func (a *App) drawCleanRightColumn(rcol sdl.Rect, vp sdl.Rect, w, h int32) {
 			}
 		}
 	}
-	c.Fill(box, a.partPanelOr(partOOC, ColPanel)) // per-part tint
-	c.Border(box, ColAccent)
+	c.Fill(box, a.partPanelOr(partOOC, uikit.ColPanel)) // per-part tint
+	c.Border(box, uikit.ColAccent)
 	hdr := sdl.Rect{X: box.X + 1, Y: box.Y + 1, W: box.W - 2, H: cleanHeaderH}
-	c.Fill(hdr, ColPanelHi)
-	c.Label(hdr.X+7, hdr.Y+3, "OOC", ColText)
+	c.Fill(hdr, uikit.ColPanelHi)
+	c.Label(hdr.X+7, hdr.Y+3, "OOC", uikit.ColText)
 	a.drawOOCPanel(sdl.Rect{
 		X: box.X + boxBodyInsetPx,
 		Y: box.Y + cleanHeaderH + boxHeaderGapPx,
@@ -311,12 +312,12 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	}
 	handle := sdl.Rect{X: vp.X + vp.W - 4, Y: vp.Y, W: 12, H: vp.H}
 	hot := c.Hovering(handle)
-	grip := ColPanelHi
+	grip := uikit.ColPanelHi
 	if hot {
 		c.SetCursor(sdl.CursorResizeWidth)
 	}
 	if hot || a.activeScreen().dragVpDivider {
-		grip = ColAccent
+		grip = uikit.ColAccent
 	}
 	c.Fill(sdl.Rect{X: vp.X + vp.W - 1, Y: vp.Y + vp.H/2 - 24, W: 3, H: 48}, grip) // a subtle edge grip
 	pressed := c.MouseDown() && !a.activeScreen().dividerPrevDwn
@@ -336,7 +337,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 		if a.d.Prefs.Load().ViewportExactW != 0 {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ViewportExactW = 0 })
 		}
-		pct := int(int64(mx-vp.X) * int64(DefaultScalePct) / int64(w))
+		pct := int(int64(mx-vp.X) * int64(uikit.DefaultScalePct) / int64(w))
 		pct = value.Clamp(pct, config.MinViewportPercent, config.MaxViewportPercent)
 		a.vpPct = pct
 	}
@@ -379,7 +380,7 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 
 	// Front-most first, matching render z-order; the chat box area belongs to the text.
-	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
+	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	inChatBox := my >= vp.Y+vp.H-boxH
 	layers := [2]*scene.SpriteLayer{&sc.Speaker, &sc.Pair}
 	if sc.PairActive && !sc.SpeakerInFront {
@@ -437,14 +438,14 @@ func (a *App) drawDisconnectConfirm(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Disconnect from the server?", uikit.ColText)
 	question := "Yes will disconnect you from the server (you'll return to the lobby)."
 	if a.endsOtherPlayers(a.activeState().conn, a.activeState().playerID) {
 		question = "This also ends your other players on this connection."
 	}
-	c.Label(m.X+pad, m.Y+50, question, ColText)
+	c.Label(m.X+pad, m.Y+50, question, uikit.ColText)
 	// "Don't ask again" ticks the Instant-disconnect pref, which requestDisconnect reads.
 	inst := a.d.Prefs.Load().InstantDisconnect
 	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (disconnect instantly from now on)", inst); next != inst {
@@ -482,21 +483,21 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
 	// The name is variable-length on a fixed-width panel, so clip it.
 	name := t.state.serverName
 	if name == "" {
 		name = "this server"
 	}
-	c.Heading(m.X+pad, m.Y+pad, "Close this tab?", ColText)
+	c.Heading(m.X+pad, m.Y+pad, "Close this tab?", uikit.ColText)
 	question := "Close and disconnect from " + name + "? You'll stay where you are."
 	if names := a.closingTabNames(t); len(names) > 0 {
 		question = "This also closes: " + strings.Join(names, ", ") + "."
 	} else if a.endsOtherPlayers(t.state.conn, t.state.playerID) {
 		question = "This also ends your other players on this connection to " + name + "."
 	}
-	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, ColText)
+	c.LabelClipped(m.X+pad, m.Y+50, mw-2*pad, question, uikit.ColText)
 	// "Don't ask again" ticks the same Instant-disconnect pref as the disconnect modal.
 	inst := a.d.Prefs.Load().InstantDisconnect
 	if next := c.Checkbox(m.X+pad, m.Y+78, "Don't ask again (close/disconnect instantly from now on)", inst); next != inst {
@@ -531,16 +532,16 @@ func (a *App) drawTabRename(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 158
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Rename tab", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Rename tab", uikit.ColText)
 	next, enter := c.TextField(tabRenameFieldID, sdl.Rect{X: m.X + pad, Y: m.Y + 42, W: mw - 2*pad, H: fieldH}, a.tabRenameInput, "Tab name (blank = automatic)")
 	a.tabRenameInput = next
 	if enter {
 		a.confirmTabRename()
 		return
 	}
-	c.LabelClipped(m.X+pad, m.Y+70, mw-2*pad, "Shown before the character and area; leave blank for the server name.", ColTextDim)
+	c.LabelClipped(m.X+pad, m.Y+70, mw-2*pad, "Shown before the character and area; leave blank for the server name.", uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Rename") {
 		a.confirmTabRename()
 		return
@@ -570,10 +571,10 @@ func (a *App) drawQuitConfirm(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Quit AsyncAO?", ColText)
-	c.Label(m.X+pad, m.Y+50, "Close the AsyncAO window?", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Quit AsyncAO?", uikit.ColText)
+	c.Label(m.X+pad, m.Y+50, "Close the AsyncAO window?", uikit.ColText)
 	skip := a.d.Prefs.Load().QuitConfirmSkip
 	if next := c.Checkbox(m.X+pad, m.Y+82, "Don't ask again", skip); next != skip {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.QuitConfirmSkip = next })
@@ -595,7 +596,7 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 	if !c.RightClicked() || a.activeState().room == nil || !a.d.Prefs.Load().RightClickHideSprite || a.courtModalOpen() {
 		return // a blocking popup fences the stage
 	}
-	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
+	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	if !c.Hovering(vp) || my >= vp.Y+vp.H-boxH {
 		return
 	}
@@ -618,11 +619,11 @@ func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Hide this sprite?", ColText)
-	c.Label(m.X+pad, m.Y+50, "Hide \""+a.activeScreen().hidePrompt+"\" from the viewport for this session?", ColText)
-	c.Label(m.X+pad, m.Y+74, "Reshow all with the \"Reshow hidden sprites\" key, or turn this off in Settings → General.", ColTextDim)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Hide this sprite?", uikit.ColText)
+	c.Label(m.X+pad, m.Y+50, "Hide \""+a.activeScreen().hidePrompt+"\" from the viewport for this session?", uikit.ColText)
+	c.Label(m.X+pad, m.Y+74, "Reshow all with the \"Reshow hidden sprites\" key, or turn this off in Settings → General.", uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 150, H: btnH}, "Hide it") {
 		if a.activeScreen().hiddenSprites == nil {
 			a.activeScreen().hiddenSprites = make(map[string]struct{}, 4)

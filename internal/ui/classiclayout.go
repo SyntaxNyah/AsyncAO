@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Slot names are string literals so the render path never formats a key, which would allocate every frame.
@@ -745,7 +746,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 
 	// A quiet outline on every slot; border, handles and name tag only on the hovered or dragged box.
-	dimEdge := BlendColor(ColAccent, ColBackground, 0.6)
+	dimEdge := uikit.BlendColor(uikit.ColAccent, uikit.ColBackground, 0.6)
 	for _, k := range keys {
 		r := a.slotReg[k].cur
 		if a.classicEditDrag != 0 && k == editKey {
@@ -755,13 +756,13 @@ func (a *App) drawClassicEditor(w, h int32) {
 		}
 		switch {
 		case k == editKey:
-			c.Border(r, ColDanger)
-			a.drawSlotHandles(r, k, ColDanger)
-			a.drawSlotTag(r, k, ColDanger)
+			c.Border(r, uikit.ColDanger)
+			a.drawSlotHandles(r, k, uikit.ColDanger)
+			a.drawSlotTag(r, k, uikit.ColDanger)
 		case k == hoverKey:
-			c.Border(r, ColTierYellow)
-			a.drawSlotHandles(r, k, ColTierYellow)
-			a.drawSlotTag(r, k, ColTierYellow)
+			c.Border(r, uikit.ColTierYellow)
+			a.drawSlotHandles(r, k, uikit.ColTierYellow)
+			a.drawSlotTag(r, k, uikit.ColTierYellow)
 		default:
 			c.Border(r, dimEdge) // resting: structure only, no clutter
 		}
@@ -771,9 +772,9 @@ func (a *App) drawClassicEditor(w, h int32) {
 	if a.classicEditDrag != 0 {
 		for _, g := range a.alignGuides {
 			if g.vertical {
-				c.Fill(sdl.Rect{X: g.pos, Y: 0, W: 1, H: h}, ColTierGreen)
+				c.Fill(sdl.Rect{X: g.pos, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
 			} else {
-				c.Fill(sdl.Rect{X: 0, Y: g.pos, W: w, H: 1}, ColTierGreen)
+				c.Fill(sdl.Rect{X: 0, Y: g.pos, W: w, H: 1}, uikit.ColTierGreen)
 			}
 		}
 	}
@@ -781,7 +782,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	// means labels show the state a click just set.
 	a.noteEditorBanner() // the top band is ours this frame, so the menu bar stands down (menubar.go)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: classicBannerH}, sdl.Color{R: 0, G: 0, B: 0, A: 150})
-	c.Label(pad, 6, "Edit Layout", ColTierYellow)
+	c.Label(pad, 6, "Edit Layout", uikit.ColTierYellow)
 	snapLabel := "Snap: off"
 	if a.layoutSnap {
 		snapLabel = "Snap: on"
@@ -801,7 +802,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 	}
 	hintX := pad + c.TextWidth("Edit Layout") + 18
 	// The line clips from the right, so the tail is what a narrow window loses first.
-	c.LabelClipped(hintX, 6, leftmostChipX-hintX-editBannerHintGap, "Drag to move · arrows = nudge 1 px (Ctrl = grid) · edge to resize · green lines = aligned · Alt = move · Shift = precise", ColTextDim)
+	c.LabelClipped(hintX, 6, leftmostChipX-hintX-editBannerHintGap, "Drag to move · arrows = nudge 1 px (Ctrl = grid) · edge to resize · green lines = aligned · Alt = move · Shift = precise", uikit.ColTextDim)
 	a.rawChip(aspectBtn, aspectLabel)
 	a.rawChip(magnetBtn, magnetLabel)
 	if name := a.currentLayoutProfileLabel(); name != "" {
@@ -826,18 +827,18 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	switch { // bottom line: the per-box context (kept off the busy top banner)
 	case editKey != "":
-		c.Label(pad, h-22, "Moving "+classicSlotLabel(editKey)+"  ·  release to save", ColText)
+		c.Label(pad, h-22, "Moving "+classicSlotLabel(editKey)+"  ·  release to save", uikit.ColText)
 	case len(stack) > 1:
 		c.Label(pad, h-22, fmt.Sprintf("%s  ·  %d boxes here — Tab to pick (%d/%d)",
-			classicSlotLabel(hoverKey), len(stack), a.classicPickIdx+1, len(stack)), ColTierYellow)
+			classicSlotLabel(hoverKey), len(stack), a.classicPickIdx+1, len(stack)), uikit.ColTierYellow)
 	case hoverKey != "":
 		hint := classicSlotLabel(hoverKey) + "  ·  drag to move (Alt = always move) · edge to resize · right-click to reset · A = pin · R = rotate"
 		if m := a.slotAnchorMode(hoverKey); m != "" {
 			hint = classicSlotLabel(hoverKey) + "  ·  pinned to the " + anchorModeLabel(m) + " (stays glued when the window resizes) · A = next pin · right-click to reset"
 		}
-		c.Label(pad, h-22, hint, ColTierYellow)
+		c.Label(pad, h-22, hint, uikit.ColTierYellow)
 	case len(keys) > 0:
-		c.Label(pad, h-22, "Hover a box to move or resize it  ·  Ctrl+Z undo  ·  changes save automatically", ColTextDim)
+		c.Label(pad, h-22, "Hover a box to move or resize it  ·  Ctrl+Z undo  ·  changes save automatically", uikit.ColTextDim)
 	}
 }
 

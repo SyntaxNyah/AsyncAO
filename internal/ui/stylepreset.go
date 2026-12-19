@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Custom style presets: named "mood" bundles of your sprite style and text colour (plus an emote, applied by name),
@@ -54,8 +55,8 @@ func (a *App) saveStylePreset(name string) {
 // drawStylePresets paints the presets section near the top of the Sprite Style box: a Save row (name + button) and one
 // row per saved mood (Apply, bind a key, delete). It returns the y below the last row for the sections that follow.
 // styleBoxRect already counts these rows into the box height, and the body scrolls.
-func (a *App) drawStylePresets(c *Ctx, x, y, w int32) int32 {
-	c.LabelClipped(x, y, w, "Saved styles — Save current, click to apply, bind a key:", ColTextDim)
+func (a *App) drawStylePresets(c *uikit.Ctx, x, y, w int32) int32 {
+	c.LabelClipped(x, y, w, "Saved styles — Save current, click to apply, bind a key:", uikit.ColTextDim)
 	y += 20
 	const saveBtnW = int32(70)
 	a.stylePresetNameInput, _ = c.TextField("stylePresetName", sdl.Rect{X: x, Y: y, W: w - saveBtnW - 4, H: 22}, a.stylePresetNameInput, "name this mood")

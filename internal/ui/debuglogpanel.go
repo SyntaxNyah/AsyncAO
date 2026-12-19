@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // AO2's ooc_toggle swaps the server chat panel for the debug log (on_ooc_toggle_clicked, courtroom.cpp:5197).
@@ -40,13 +41,13 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 	}
 	// debug_log, not server_chatlog: AO2 dresses this widget from its own identifier (courtroom.cpp:1198),
 	// and a theme can style them differently, as aceattorney2x does.
-	font := a.elemFont(ElemDebugLog, a.oocPct)
-	bold := a.elemBold(ElemDebugLog)
+	font := a.elemFont(uikit.ElemDebugLog, a.oocPct)
+	bold := a.elemBold(uikit.ElemDebugLog)
 	// This panel only draws inside the theme canvas, so canvasInk is true. AO2's debug_log_error_color family goes
 	// through get_color rather than set_font, and this ring has no severity anyway.
-	ink := a.elemInkOr(ElemDebugLog, true, ColTextDim)
+	ink := a.elemInkOr(uikit.ElemDebugLog, true, uikit.ColTextDim)
 	lineH := int32(font.Height()) + debugPanelLineGap
-	wrapW := body.W - ScrollBarW - scrollBarGap
+	wrapW := body.W - uikit.ScrollBarW - scrollBarGap
 	if wrapW <= 0 {
 		return
 	}
@@ -58,15 +59,15 @@ func (a *App) drawThemedDebugLog(list sdl.Rect) {
 		maxScroll = 0
 	}
 	if d := c.WheelIn(body); d != 0 {
-		scr.debugOOCScroll -= d * ScrollStepPx
+		scr.debugOOCScroll -= d * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: body.X + body.W - ScrollBarW, Y: body.Y, W: ScrollBarW, H: body.H}
+	track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
 	scr.debugOOCScroll = c.VScrollbar("debugoocscroll", track, scr.debugOOCScroll, contentH, body.H)
 	scr.debugOOCScroll = value.Clamp(scr.debugOOCScroll, 0, maxScroll)
 
 	if len(lines) == 0 {
 		// LabelClippedFont: the row pitch above is measured in the debug_log face.
-		c.LabelClippedFont(font, body.X, body.Y, wrapW, "No failures logged this session.", ColTextDim, false)
+		c.LabelClippedFont(font, body.X, body.Y, wrapW, "No failures logged this session.", uikit.ColTextDim, false)
 		return
 	}
 	// Clip so partly scrolled rows stop at the panel edge.

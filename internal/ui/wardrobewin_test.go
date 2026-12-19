@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui/wardrobe"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // wardrobeTestApp is a headless App with an empty Wardrobe store in a temp folder.
@@ -401,11 +402,11 @@ func TestWardrobeClickOnlySelectsByDefault(t *testing.T) {
 // shapes keep its rounded corners.
 func TestWardrobeCornersFollowSharp(t *testing.T) {
 	a := wardrobeTestApp(t)
-	for _, shape := range []string{ShapeSharp, ShapeRounded, ShapePillKey} {
+	for _, shape := range []string{uikit.ShapeSharp, uikit.ShapeRounded, uikit.ShapePillKey} {
 		a.d.Prefs.SetChromeShape(shape)
 		a.refreshShapeMasks()
 		want := wardRadRow
-		if shape == ShapeSharp {
+		if shape == uikit.ShapeSharp {
 			want = 0
 		}
 		if got := a.wardRad(wardRadRow); got != want {

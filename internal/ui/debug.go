@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // drawDebugOverlay paints the bounded failure log plus a one-line session health readout over the active screen.
@@ -27,14 +28,14 @@ func (a *App) drawDebugOverlay(w, h int32) {
 	panel := sdl.Rect{X: 0, Y: h - panelH, W: w * 55 / 100, H: panelH}
 	c.Fill(panel, sdl.Color{R: 0, G: 0, B: 0, A: 200})
 	y := panel.Y + panelPad
-	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugHealthLine(), ColAccent)
+	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugHealthLine(), uikit.ColAccent)
 	y += lineH
-	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugDiagLine(), ColAccent)
+	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugDiagLine(), uikit.ColAccent)
 	y += lineH
-	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugColdLoadLine(), ColAccent)
+	c.LabelClipped(panel.X+6, y, panel.W-12, a.debugColdLoadLine(), uikit.ColAccent)
 	y += lineH
 	for _, e := range lines {
-		c.LabelClipped(panel.X+6, y, panel.W-12, e.text, ColTextDim)
+		c.LabelClipped(panel.X+6, y, panel.W-12, e.text, uikit.ColTextDim)
 		y += lineH
 	}
 }

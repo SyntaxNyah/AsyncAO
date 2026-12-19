@@ -4,6 +4,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The floating Favourite-Emotes box: a small movable on-top panel of the current character's starred emotes as sprite
@@ -61,12 +62,12 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 	c := a.ctx
 	a.refreshEmoteView() // owns its data; never assume the grid ran this frame
 	r := a.favBoxRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColStar)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColStar)
 
 	// Title bar / drag handle + close.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, ColPanelHi)
-	c.Label(r.X+8, r.Y+6, "★ Favourite Emotes", ColStar)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, uikit.ColPanelHi)
+	c.Label(r.X+8, r.Y+6, "★ Favourite Emotes", uikit.ColStar)
 	if c.Button(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
 		a.d.Prefs.Update(func(
 			sn *config.
@@ -85,7 +86,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 
 	if len(a.activeScreen().favBoxList) == 0 {
 		c.LabelClipped(r.X+favBoxPad, r.Y+extrasTitleH+favBoxPad, r.W-2*favBoxPad,
-			"No favourites yet — click the ★ on emotes.", ColTextDim)
+			"No favourites yet — click the ★ on emotes.", uikit.ColTextDim)
 		return
 	}
 
@@ -105,7 +106,7 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 		btn := sdl.Rect{X: gx + col*(favBoxCell+favBoxGap), Y: gy + row*(favBoxCell+favBoxGap), W: favBoxCell, H: favBoxCell}
 		selected := i == a.draftRef().EmoteIdx
 		if selected {
-			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, ColAccent)
+			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
 		}
 		label := a.activeScreen().emotes[i].Comment
 		if label == "" {

@@ -17,13 +17,14 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
 	// charListRowPadPx is the leading added to the font's line height to get one name row.
 	charListRowPadPx int32 = 4
 	// charListRowMinH is the row height when there is no font to measure; CheckboxBoxPx is the floor.
-	charListRowMinH = CheckboxBoxPx
+	charListRowMinH = uikit.CheckboxBoxPx
 	// charListTextInsetPx is the left margin inside a name row.
 	charListTextInsetPx int32 = 4
 )
@@ -142,7 +143,7 @@ func (a *App) charSelectNameListRect(lay *charSelectLayoutCache) (sdl.Rect, bool
 	r = intersectRect(r, lay.clip)
 	rowH := charListRowH(a.fontLineH())
 	// One name, and one line height of text beside the scrollbar.
-	if r.H < rowH || r.W-ScrollBarW-scrollBarGap-charListTextInsetPx < rowH {
+	if r.H < rowH || r.W-uikit.ScrollBarW-scrollBarGap-charListTextInsetPx < rowH {
 		return sdl.Rect{}, false
 	}
 	if buttons, ok := lay.rect(charSelectButtonsKey); ok {
@@ -178,7 +179,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 	if r, ok := lay.rect(charSelectTakenKey); ok {
 		// Centred in the slot but never above it: a slot shorter than the 16 px tick box would push it out of its rect.
 		y := r.Y
-		if gap := (r.H - CheckboxBoxPx) / 2; gap > 0 {
+		if gap := (r.H - uikit.CheckboxBoxPx) / 2; gap > 0 {
 			y += gap
 		}
 		was := scr.charShowTaken
@@ -187,7 +188,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 			// The filter changed under both views; a stale scroll offset could park either past its end.
 			scr.charScroll, scr.charListScroll = 0, 0
 		}
-		c.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: CheckboxBoxPx},
+		c.Tooltip(sdl.Rect{X: r.X, Y: y, W: r.W, H: uikit.CheckboxBoxPx},
 			"Show characters other players are already using")
 	}
 	// Spectate needs a session; this row draws before the handshake completes, so the button is absent until then.
@@ -205,7 +206,7 @@ func (a *App) drawCharSelectControlsIn(lay *charSelectLayoutCache, g charGridPla
 				a.screen = ScreenCourtroom
 				return true
 			}
-		} else if c.ButtonCol(r, "Disconnect", ColPanel, ColPanelHi, ColDanger, ColDanger) {
+		} else if c.ButtonCol(r, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.requestDisconnect() // confirm first unless instant-disconnect is set
 			return true
 		}
@@ -278,11 +279,11 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 	matches := rows.matches(query, showTaken)
 	contentH := matches * rowH
 	scroll := scr.charListScroll
-	scroll -= c.WheelIn(body) * ScrollStepPx
-	track := sdl.Rect{X: body.X + body.W - ScrollBarW, Y: body.Y, W: ScrollBarW, H: body.H}
+	scroll -= c.WheelIn(body) * uikit.ScrollStepPx
+	track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
 	scroll = c.VScrollbar("charlist", track, scroll, contentH, body.H)
 	scr.charListScroll = scroll
-	textW := body.W - ScrollBarW - scrollBarGap - charListTextInsetPx
+	textW := body.W - uikit.ScrollBarW - scrollBarGap - charListTextInsetPx
 	if textW < 1 {
 		return
 	}
@@ -299,17 +300,17 @@ func (a *App) drawCharNameList(lay *charSelectLayoutCache, rows charListRows, qu
 		if y+rowH <= body.Y || y >= body.Y+body.H {
 			continue // culled: a 4000-name column draws one screenful, not 4000 rows
 		}
-		row := sdl.Rect{X: body.X, Y: y, W: body.W - ScrollBarW, H: rowH}
+		row := sdl.Rect{X: body.X, Y: y, W: body.W - uikit.ScrollBarW, H: rowH}
 		switch {
 		case i == scr.charListSel:
-			c.Fill(row, ColAccent) // the same character the grid outlines
+			c.Fill(row, uikit.ColAccent) // the same character the grid outlines
 		case c.Hovering(row):
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 		}
 		// AO2 disables a taken row rather than hiding it while the taken filter is on (charselect.cpp:381-384).
-		ink := ColText
+		ink := uikit.ColText
 		if rows.taken(i) {
-			ink = ColTextDim
+			ink = uikit.ColTextDim
 		}
 		c.LabelClipped(row.X+charListTextInsetPx, y+(rowH-a.fontLineH())/2, textW, rows.name(i), ink)
 		if !c.Hovering(row) {

@@ -19,6 +19,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -411,8 +412,8 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 			w := c.TextWidth(label) + 12
 			r := sdl.Rect{X: tx, Y: vp.Y + 4, W: w, H: 20}
 			c.Fill(r, sdl.Color{R: 0, G: 0, B: 0, A: 185})
-			c.Border(r, ColPanelHi)
-			c.Label(r.X+6, r.Y+3, label, ColText)
+			c.Border(r, uikit.ColPanelHi)
+			c.Label(r.X+6, r.Y+3, label, uikit.ColText)
 			tx += w + 6
 		}
 		a.drawTimerChip(vp) // #97 local alarm countdown — same visibility group as the server clocks
@@ -434,7 +435,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 		} else {
 			r := sdl.Rect{X: vp.X + 6, Y: by, W: c.TextWidth("● Testimony") + 12, H: 20}
 			c.Fill(r, sdl.Color{R: 120, G: 0, B: 0, A: 200})
-			c.Label(r.X+6, r.Y+3, "● Testimony", ColText)
+			c.Label(r.X+6, r.Y+3, "● Testimony", uikit.ColText)
 		}
 	}
 
@@ -447,7 +448,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 			h := w * page.H / page.W
 			dst := sdl.Rect{X: vp.X + vp.W - w - 8, Y: vp.Y + vp.H/4, W: w, H: h}
 			c.DrawTextureRotated(page.Frames[0], dst, badgeAngle(lay, "evidence_display"))
-			c.Border(dst, ColAccent)
+			c.Border(dst, uikit.ColAccent)
 		}
 	}
 
@@ -476,7 +477,7 @@ func (a *App) drawCourtOverlays(vp sdl.Rect, lay *themeLayoutCache) {
 			}
 			banner := sdl.Rect{X: vp.X, Y: vp.Y + vp.H/2 - 24, W: vp.W, H: 48}
 			c.Fill(banner, sdl.Color{R: 0, G: 0, B: 0, A: 210})
-			c.Heading(banner.X+(banner.W-c.TextWidth(text)*2)/2, banner.Y+10, text, ColAccent)
+			c.Heading(banner.X+(banner.W-c.TextWidth(text)*2)/2, banner.Y+10, text, uikit.ColAccent)
 		}
 	}
 }
@@ -547,7 +548,7 @@ func (a *App) drawHPBarRect(bar sdl.Rect, def bool, val int, angleDeg float64) {
 		seg := sdl.Rect{X: bar.X + 1 + int32(i)*segW, Y: bar.Y + 1, W: segW - 1, H: bar.H - 2}
 		c.Fill(seg, fill)
 	}
-	c.Border(bar, ColPanelHi)
+	c.Border(bar, uikit.ColPanelHi)
 }
 
 // Judge controls.
@@ -744,7 +745,7 @@ func (a *App) drawPosSelect(x, y, h int32) int32 {
 		return x // hidden: the row compacts, exactly like ctrlSlot
 	}
 	r := a.slotRect("ctrl.pos", sdl.Rect{X: x, Y: y, W: labelW + ddDefW, H: h}, a.winW, a.winH)
-	c.Label(r.X, r.Y+(r.H-int32(c.Font().Height()))/2, "Pos", ColTextDim)
+	c.Label(r.X, r.Y+(r.H-int32(c.Font().Height()))/2, "Pos", uikit.ColTextDim)
 	ddW := r.W - labelW
 	if ddW < 60 {
 		ddW = 60 // floor: the dropdown stays clickable however small the slot is dragged
@@ -793,7 +794,7 @@ func (a *App) posThumbDraw(i int, tr sdl.Rect) {
 	}
 	if i < 0 || i >= len(choices) || bg == "" {
 		c.Fill(tr, sdl.Color{R: 10, G: 10, B: 14, A: 255})
-		c.Border(tr, ColPanelHi)
+		c.Border(tr, uikit.ColPanelHi)
 		return
 	}
 	scenery := a.activeState().urls.PositionScenery(bg, choices[i], nil)
@@ -805,7 +806,7 @@ func (a *App) posThumbDraw(i int, tr sdl.Rect) {
 		c.Fill(tr, sdl.Color{R: 10, G: 10, B: 14, A: 255})
 		a.demandAsset(&pn.posBgAsk, len(choices), i, base, assets.AssetTypeBackground, scenery.Alts...) // AssetType: Background (pos thumb)
 	}
-	c.Border(tr, ColPanelHi)
+	c.Border(tr, uikit.ColPanelHi)
 }
 
 // Casing.
@@ -967,11 +968,11 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.evidWin.dragging || a.evidWin.resizing // detect the drag/resize-end frame for slot persistence
 	r := a.evidPanelRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
 	// Title bar / drag handle, close, "Add new", "Pop out/in" and the resize grip. The strip is clipped so a narrow
 	// panel can't let a button or the heading escape the window.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	titleClip := c.PushClip(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH})
 	closeB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
 	addB := sdl.Rect{X: closeB.X - 90, Y: r.Y + 3, W: 84, H: btnH}
@@ -983,7 +984,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	if availW < 0 {
 		availW = 0
 	}
-	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), ColText, false)
+	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), uikit.ColText, false)
 	if c.Button(closeB, "Close") {
 		a.activeScreen().showEvid = false
 		c.PopClip(titleClip)
@@ -1012,7 +1013,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	a.floatWinDrag(&a.evidWin, sdl.Rect{X: r.X, Y: r.Y, W: viewB.X - r.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.evidWin, grip, r, evidPanelMinW, evidPanelMinH, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 	if wasActive && !a.evidWin.dragging && !a.evidWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelEvid, r, w, h)
 	}
@@ -1022,18 +1023,18 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	if a.activeScreen().evidIconSize == 0 {
 		a.activeScreen().evidIconSize = evidIconDefault
 	}
-	c.Label(r.X+pad, contentTop+4, "Icon size:", ColTextDim)
+	c.Label(r.X+pad, contentTop+4, "Icon size:", uikit.ColTextDim)
 	a.activeScreen().evidIconSize = evidIconMin + c.Slider("evidiconsize",
 		sdl.Rect{X: r.X + pad + 66, Y: contentTop + 3, W: 120, H: 16},
 		a.activeScreen().evidIconSize-evidIconMin, evidIconMax-evidIconMin)
-	c.Label(r.X+pad+196, contentTop+4, fmt.Sprintf("%d px", a.activeScreen().evidIconSize), ColTextDim)
+	c.Label(r.X+pad+196, contentTop+4, fmt.Sprintf("%d px", a.activeScreen().evidIconSize), uikit.ColTextDim)
 	contentTop += evidIconRowH
 
 	// Evidence image source: local folders by default, one click to stream from the server. evidAsk clears so
 	// thumbnails re-demand against the new source.
 	streamB := sdl.Rect{X: r.X + pad, Y: contentTop + 1, W: 176, H: btnH}
 	if a.activeScreen().evidStream {
-		if c.ButtonCol(streamB, "Streaming from server", ColAccent, ColAccent, ColAccent, ColBackground) {
+		if c.ButtonCol(streamB, "Streaming from server", uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground) {
 			a.activeScreen().evidStream = false
 			a.activeScreen().evidAsk = nil
 		}
@@ -1078,11 +1079,11 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 	icon := a.activeScreen().evidIconSize
 	rowH := icon + 8
 	contentH := int32(len(a.activeState().sess.Evidence)) * (rowH + 4)
-	a.activeScreen().evidScroll -= c.WheelIn(list) * ScrollStepPx
-	track := sdl.Rect{X: list.X + list.W - ScrollBarW, Y: list.Y, W: ScrollBarW, H: list.H}
+	a.activeScreen().evidScroll -= c.WheelIn(list) * uikit.ScrollStepPx
+	track := sdl.Rect{X: list.X + list.W - uikit.ScrollBarW, Y: list.Y, W: uikit.ScrollBarW, H: list.H}
 	a.activeScreen().evidScroll = c.VScrollbar("evidlist", track, a.activeScreen().evidScroll, contentH, list.H)
 	listClipPrev := c.PushClip(list)
-	rowW := list.W - ScrollBarW
+	rowW := list.W - uikit.ScrollBarW
 	for i := range a.activeState().sess.Evidence {
 		item := &a.activeState().sess.Evidence[i]
 		cy := list.Y + int32(i)*(rowH+4) - a.activeScreen().evidScroll
@@ -1091,18 +1092,18 @@ func (a *App) drawEvidenceList(list sdl.Rect) {
 		}
 		row := sdl.Rect{X: list.X, Y: cy, W: rowW, H: rowH}
 		if i == a.activeScreen().evidIdx {
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 		}
 		iconR := sdl.Rect{X: row.X + 4, Y: row.Y + (rowH-icon)/2, W: icon, H: icon}
 		url := a.evidURL(item.Image)
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
 			c.DrawTexture(page.Frames[0], iconR)
 		} else {
-			c.Fill(iconR, ColPanelHi)
+			c.Fill(iconR, uikit.ColPanelHi)
 			a.demandEvidence(i, url)
 		}
-		c.Border(iconR, ColPanelHi)
-		c.LabelClipped(row.X+icon+8, row.Y+(rowH-evidNameLineH)/2, rowW-icon-12, item.Name, ColText)
+		c.Border(iconR, uikit.ColPanelHi)
+		c.LabelClipped(row.X+icon+8, row.Y+(rowH-evidNameLineH)/2, rowW-icon-12, item.Name, uikit.ColText)
 		if c.ClickedIn(row) {
 			a.requestEvidenceSelection(i)
 			a.activeScreen().evidCtxMenu = false
@@ -1128,7 +1129,7 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	}
 	cell := a.activeScreen().evidIconSize + 32
 	const cellGap = int32(8)
-	cellW := grid.W - ScrollBarW
+	cellW := grid.W - uikit.ScrollBarW
 	if cellW < cell {
 		cellW = cell // degenerate-width guard (very narrow panel)
 	}
@@ -1138,8 +1139,8 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 	}
 	rows := (int32(len(a.activeState().sess.Evidence)) + cols - 1) / cols
 	contentH := rows*(cell+cellGap+evidNameBandH) - cellGap
-	a.activeScreen().evidScroll -= c.WheelIn(grid) * ScrollStepPx
-	track := sdl.Rect{X: grid.X + grid.W - ScrollBarW, Y: grid.Y, W: ScrollBarW, H: grid.H}
+	a.activeScreen().evidScroll -= c.WheelIn(grid) * uikit.ScrollStepPx
+	track := sdl.Rect{X: grid.X + grid.W - uikit.ScrollBarW, Y: grid.Y, W: uikit.ScrollBarW, H: grid.H}
 	a.activeScreen().evidScroll = c.VScrollbar("evidgrid", track, a.activeScreen().evidScroll, contentH, grid.H)
 	clipPrev := c.PushClip(grid)
 	for i := range a.activeState().sess.Evidence {
@@ -1152,22 +1153,22 @@ func (a *App) drawEvidenceGrid(grid sdl.Rect) {
 		}
 		rc := sdl.Rect{X: cx, Y: cy, W: cell, H: cell}
 		if i == a.activeScreen().evidIdx {
-			c.Fill(sdl.Rect{X: rc.X - 2, Y: rc.Y - 2, W: rc.W + 4, H: rc.H + 4}, ColAccent)
+			c.Fill(sdl.Rect{X: rc.X - 2, Y: rc.Y - 2, W: rc.W + 4, H: rc.H + 4}, uikit.ColAccent)
 		}
 		url := a.evidURL(item.Image)
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
 			c.DrawTexture(page.Frames[0], rc)
 		} else {
-			c.Fill(rc, ColPanelHi)
+			c.Fill(rc, uikit.ColPanelHi)
 			a.demandEvidence(i, url)
 		}
-		c.Border(rc, ColPanelHi)
+		c.Border(rc, uikit.ColPanelHi)
 		// Name: word-wrapped and centred beneath the cell.
 		nameLines := c.WrapText(item.Name, cell, evidNameMaxLines)
 		ny := cy + cell + 2
 		for _, line := range nameLines {
 			lw := c.TextWidth(line)
-			c.LabelClipped(cx+(cell-lw)/2, ny, cell, line, ColTextDim)
+			c.LabelClipped(cx+(cell-lw)/2, ny, cell, line, uikit.ColTextDim)
 			ny += evidNameLineH
 		}
 		if c.ClickedIn(rc) {
@@ -1205,18 +1206,18 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 
 	iy := rect.Y
 	if a.activeScreen().evidIdx < 0 || a.activeScreen().evidIdx >= len(a.activeState().sess.Evidence) {
-		c.Label(ix, iy, "Select an item.", ColTextDim)
+		c.Label(ix, iy, "Select an item.", uikit.ColTextDim)
 		return
 	}
 	sel := &a.activeState().sess.Evidence[a.activeScreen().evidIdx]
 	if a.activeScreen().evidDescScrollIdx != a.activeScreen().evidIdx { // switched item: don't carry over the old description's scroll offset
 		a.activeScreen().evidDescScroll, a.activeScreen().evidDescScrollIdx = 0, a.activeScreen().evidIdx
 	}
-	c.Label(ix, iy, sel.Name, ColAccent)
+	c.Label(ix, iy, sel.Name, uikit.ColAccent)
 	iy += 22
 
 	// Description viewport: a fixed-height scrollable region, with URLs rendered as clickable links like the OOC log.
-	descTextW := iw - ScrollBarW - scrollBarGap
+	descTextW := iw - uikit.ScrollBarW - scrollBarGap
 	if descTextW < 40 {
 		descTextW = 40 // degenerate-width guard (very narrow panel)
 	}
@@ -1224,8 +1225,8 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	lines := c.WrapText(sel.Description, descTextW, evidDescWrapMaxLines)
 	descContentH := int32(len(lines)) * evidDescLineH
 	viewport := sdl.Rect{X: ix, Y: iy, W: descTextW, H: viewH}
-	a.activeScreen().evidDescScroll -= c.WheelIn(viewport) * ScrollStepPx
-	descTrack := sdl.Rect{X: ix + descTextW, Y: iy, W: ScrollBarW, H: viewH}
+	a.activeScreen().evidDescScroll -= c.WheelIn(viewport) * uikit.ScrollStepPx
+	descTrack := sdl.Rect{X: ix + descTextW, Y: iy, W: uikit.ScrollBarW, H: viewH}
 	a.activeScreen().evidDescScroll = c.VScrollbar("eviddescscroll", descTrack, a.activeScreen().evidDescScroll, descContentH, viewH)
 	clipPrev := c.PushClip(viewport)
 	dy := iy - a.activeScreen().evidDescScroll
@@ -1238,10 +1239,10 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 	c.PopClip(clipPrev)
 	iy += viewH
 
-	c.LabelClipped(ix, iy, iw, "image: "+sel.Image, ColTextDim)
+	c.LabelClipped(ix, iy, iw, "image: "+sel.Image, uikit.ColTextDim)
 	iy += 24
 	// Present-image override: present this picture instead of the evidence's own image.
-	c.Label(ix, iy, "Present image (optional):", ColTextDim)
+	c.Label(ix, iy, "Present image (optional):", uikit.ColTextDim)
 	iy += 16
 	a.draftRef().EvidenceImage, _ = c.TextField("evpresentimg", sdl.Rect{X: ix, Y: iy, W: iw, H: fieldH}, a.draftRef().EvidenceImage, "leave blank to use the evidence's image")
 	iy += fieldH + 8
@@ -1273,10 +1274,10 @@ func (a *App) drawEvidenceInspector(rect sdl.Rect) {
 func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 	c := a.ctx
 	ix, iy, iw := rect.X, rect.Y, rect.W
-	c.Label(ix, iy+4, "Name:", ColText)
+	c.Label(ix, iy+4, "Name:", uikit.ColText)
 	a.activeScreen().evidName, _ = c.TextField("evname", sdl.Rect{X: ix + 60, Y: iy, W: iw - 60, H: fieldH}, a.activeScreen().evidName, "Evidence name")
 	iy += fieldH + 8
-	c.Label(ix, iy, "Description:", ColText)
+	c.Label(ix, iy, "Description:", uikit.ColText)
 	iy += 18
 	descH := rect.Y + rect.H - iy - fieldH - 10 - btnH - 8
 	if descH < 60 {
@@ -1284,7 +1285,7 @@ func (a *App) drawEvidenceEditor(rect sdl.Rect) {
 	}
 	a.activeScreen().evidDesc = c.TextArea("evdesc", sdl.Rect{X: ix, Y: iy, W: iw, H: descH}, a.activeScreen().evidDesc, "What it proves")
 	iy += descH + 8
-	c.Label(ix, iy+4, "Image file:", ColText)
+	c.Label(ix, iy+4, "Image file:", uikit.ColText)
 	// One Browse button opens the merged local asset sources browser; the width goes to the image field, since asset
 	// paths are long.
 	const browseBtnW = 90
@@ -1356,10 +1357,10 @@ func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 180
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Stop editing?", ColText)
-	c.Label(m.X+pad, m.Y+50, "You have an unsaved evidence edit. Switching away will discard it.", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Stop editing?", uikit.ColText)
+	c.Label(m.X+pad, m.Y+50, "You have an unsaved evidence edit. Switching away will discard it.", uikit.ColText)
 	if c.Button(sdl.Rect{X: m.X + pad, Y: m.Y + mh - btnH - pad, W: 120, H: btnH}, "Discard") {
 		a.activeScreen().evidDiscardConfirm = false
 		a.activeScreen().evidEditing = false
@@ -1381,18 +1382,18 @@ func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 func (a *App) drawEvidenceCompare(rect sdl.Rect) {
 	c := a.ctx
 	ix, iy, iw := rect.X, rect.Y, rect.W
-	c.Label(ix, iy, "This evidence changed while you were editing.", ColAccent)
+	c.Label(ix, iy, "This evidence changed while you were editing.", uikit.ColAccent)
 	iy += 22
 	half := (iw - 12) / 2
 	if half < 120 {
 		half = 120
 	}
 	leftX, rightX := ix, ix+half+12
-	c.Label(leftX, iy, "Yours (unsaved):", ColText)
-	c.Label(rightX, iy, "Theirs (incoming):", ColText)
+	c.Label(leftX, iy, "Yours (unsaved):", uikit.ColText)
+	c.Label(rightX, iy, "Theirs (incoming):", uikit.ColText)
 	iy += 20
-	c.LabelClipped(leftX, iy, half, a.activeScreen().evidName, ColTextDim)
-	c.LabelClipped(rightX, iy, half, a.activeScreen().evidIncoming.Name, ColTextDim)
+	c.LabelClipped(leftX, iy, half, a.activeScreen().evidName, uikit.ColTextDim)
+	c.LabelClipped(rightX, iy, half, a.activeScreen().evidIncoming.Name, uikit.ColTextDim)
 	iy += evidDescLineH
 	leftDesc := c.WrapText(a.activeScreen().evidDesc, half, 3)
 	rightDesc := c.WrapText(a.activeScreen().evidIncoming.Description, half, 3)
@@ -1404,12 +1405,12 @@ func (a *App) drawEvidenceCompare(rect sdl.Rect) {
 		if i < len(rightDesc) {
 			r = rightDesc[i]
 		}
-		c.LabelClipped(leftX, iy, half, l, ColTextDim)
-		c.LabelClipped(rightX, iy, half, r, ColTextDim)
+		c.LabelClipped(leftX, iy, half, l, uikit.ColTextDim)
+		c.LabelClipped(rightX, iy, half, r, uikit.ColTextDim)
 		iy += evidDescLineH
 	}
-	c.LabelClipped(leftX, iy, half, "image: "+a.activeScreen().evidImage, ColTextDim)
-	c.LabelClipped(rightX, iy, half, "image: "+a.activeScreen().evidIncoming.Image, ColTextDim)
+	c.LabelClipped(leftX, iy, half, "image: "+a.activeScreen().evidImage, uikit.ColTextDim)
+	c.LabelClipped(rightX, iy, half, "image: "+a.activeScreen().evidIncoming.Image, uikit.ColTextDim)
 	iy += 28
 	if c.Button(sdl.Rect{X: ix, Y: iy, W: 120, H: btnH}, "Keep mine") {
 		a.activeScreen().evidConflict = false
@@ -1425,7 +1426,7 @@ func (a *App) drawEvidenceDescriptionLine(x, y, maxW int32, line string) {
 	c := a.ctx
 	links := extractURLs(line, linksPerParagraphMax)
 	if len(links) == 0 {
-		c.LabelClipped(x, y, maxW, line, ColText)
+		c.LabelClipped(x, y, maxW, line, uikit.ColText)
 		return
 	}
 	cx := x
@@ -1437,7 +1438,7 @@ func (a *App) drawEvidenceDescriptionLine(x, y, maxW int32, line string) {
 		}
 		if idx > 0 {
 			seg := rest[:idx]
-			c.LabelClipped(cx, y, maxW-(cx-x), seg, ColText)
+			c.LabelClipped(cx, y, maxW-(cx-x), seg, uikit.ColText)
 			cx += c.TextWidth(seg)
 		}
 		a.linkLabel(cx, y, maxW-(cx-x), url)
@@ -1445,7 +1446,7 @@ func (a *App) drawEvidenceDescriptionLine(x, y, maxW int32, line string) {
 		rest = rest[idx+len(url):]
 	}
 	if rest != "" {
-		c.LabelClipped(cx, y, maxW-(cx-x), rest, ColText)
+		c.LabelClipped(cx, y, maxW-(cx-x), rest, uikit.ColText)
 	}
 }
 
@@ -1453,14 +1454,14 @@ func (a *App) drawEvidenceDescriptionLine(x, y, maxW int32, line string) {
 func (a *App) drawEvidenceInspectorWindow(w, h int32, pressed *bool) {
 	c := a.ctx
 	r := a.evidInspectorRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
 	title := "Evidence inspector"
 	if a.activeScreen().evidIdx >= 0 && a.activeScreen().evidIdx < len(a.activeState().sess.Evidence) {
 		title = a.activeState().sess.Evidence[a.activeScreen().evidIdx].Name
 	}
-	c.Heading(r.X+pad, r.Y+6, title, ColText)
+	c.Heading(r.X+pad, r.Y+6, title, uikit.ColText)
 	popB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
 	if c.Button(popB, "Pop in") {
 		a.activeScreen().evidInspectorDetached = false
@@ -1469,7 +1470,7 @@ func (a *App) drawEvidenceInspectorWindow(w, h int32, pressed *bool) {
 	a.floatWinDrag(&a.activeScreen().evidInspectorWin, sdl.Rect{X: r.X, Y: r.Y, W: popB.X - r.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.activeScreen().evidInspectorWin, grip, r, evidPanelMinW, evidPanelMinH, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 	contentTop := r.Y + floatTitleH + 8
 	a.drawEvidenceInspector(sdl.Rect{X: r.X + pad, Y: contentTop, W: r.W - 2*pad, H: r.Y + r.H - contentTop - pad})
 }
@@ -1519,8 +1520,8 @@ func (a *App) drawEvidenceContextMenu() {
 		a.activeScreen().evidCtxMenu = false // left-click anywhere outside dismisses
 		return
 	}
-	c.Fill(menu, ColPanel)
-	c.Border(menu, ColAccent)
+	c.Fill(menu, uikit.ColPanel)
+	c.Border(menu, uikit.ColAccent)
 	y := menu.Y + 6
 	for _, it := range items {
 		if c.Button(sdl.Rect{X: menu.X + 6, Y: y, W: mw - 12, H: btnH}, it.label) {
@@ -1559,10 +1560,10 @@ func (a *App) drawModcallPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.modcallWin.dragging || a.modcallWin.resizing // detect the drag/resize-end frame for slot persistence
 	r := a.modcallPanelRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColDanger)
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, ColPanelHi)
-	c.Heading(r.X+pad, r.Y+6, "Call a moderator", ColText)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColDanger)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Heading(r.X+pad, r.Y+6, "Call a moderator", uikit.ColText)
 	closeB := sdl.Rect{X: r.X + r.W - 80 - pad, Y: r.Y + 3, W: 80, H: btnH}
 	if c.Button(closeB, "Close") {
 		a.activeScreen().showModcall, a.activeScreen().modReason = false, ""
@@ -1571,12 +1572,12 @@ func (a *App) drawModcallPanel(w, h int32, pressed *bool) {
 	a.floatWinDrag(&a.modcallWin, sdl.Rect{X: r.X, Y: r.Y, W: closeB.X - r.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.modcallWin, grip, r, modcallPanelMinW, modcallPanelMinH, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 	if wasActive && !a.modcallWin.dragging && !a.modcallWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelModcall, r, w, h)
 	}
 
-	c.Label(r.X+pad, r.Y+floatTitleH+8, "Reason (some servers make it optional):", ColText)
+	c.Label(r.X+pad, r.Y+floatTitleH+8, "Reason (some servers make it optional):", uikit.ColText)
 	a.activeScreen().modReason, _ = c.TextField("modreason", sdl.Rect{X: r.X + pad, Y: r.Y + floatTitleH + 32, W: r.W - 2*pad, H: fieldH}, a.activeScreen().modReason, "What needs attention?")
 	if c.Button(sdl.Rect{X: r.X + pad, Y: r.Y + r.H - btnH - 12, W: 110, H: btnH}, "Call mod") {
 		a.sendModCall(strings.TrimSpace(a.activeScreen().modReason))

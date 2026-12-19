@@ -4,6 +4,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Help while a slash command is typed into an OOC field, from the list the server sent (courtroom.Session.Commands).
@@ -151,7 +152,7 @@ func (a *App) commandHintListRect() sdl.Rect {
 	h := &a.activeScreen().cmdHints
 	r := sdl.Rect{X: h.panel.X + commandHintPad, Y: h.panel.Y + commandHintPad, W: h.panel.W - 2*commandHintPad, H: int32(h.inView()) * commandHintRowH}
 	if h.inView() < len(h.list) {
-		r.W -= ScrollBarW + scrollBarGap
+		r.W -= uikit.ScrollBarW + scrollBarGap
 	}
 	return r
 }
@@ -172,12 +173,12 @@ func (a *App) drawCommandHints(w, h int32) {
 		panel.Y = min(field.Y+field.H+commandHintGap, max(h-panel.H, 0))
 	}
 	hints.panel = panel
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 
 	list := a.commandHintListRect()
 	if hidden := len(hints.list) - hints.inView(); hidden > 0 {
-		track := sdl.Rect{X: list.X + list.W + scrollBarGap, Y: list.Y, W: ScrollBarW, H: list.H}
+		track := sdl.Rect{X: list.X + list.W + scrollBarGap, Y: list.Y, W: uikit.ScrollBarW, H: list.H}
 		was := int32(hints.top) * commandHintRowH
 		now := c.VScrollbar(commandHintScrollID, track, was, int32(len(hints.list))*commandHintRowH, list.H)
 		if now != was {
@@ -198,18 +199,18 @@ func (a *App) drawCommandHints(w, h int32) {
 
 func (a *App) drawCommandHint(r sdl.Rect, hint courtroom.CommandHint, selected bool) {
 	c := a.ctx
-	ink := ColTextDim
+	ink := uikit.ColTextDim
 	if hint.Line != "" {
-		ink = ColText
+		ink = uikit.ColText
 		if selected {
-			c.Fill(r, ColPanelHi)
+			c.Fill(r, uikit.ColPanelHi)
 		} else if c.Hovering(r) {
-			c.Fill(r, ColPanel)
+			c.Fill(r, uikit.ColPanel)
 		}
 	}
 	c.LabelClipped(r.X+commandHintPad, r.Y+commandHintGap, r.W-2*commandHintPad, hint.Text, ink)
 	used := c.TextWidth(hint.Text) + commandHintSepW + 2*commandHintPad
 	if hint.Detail != "" && used < r.W {
-		c.LabelClipped(r.X+used, r.Y+commandHintGap, r.W-used, hint.Detail, ColTextDim)
+		c.LabelClipped(r.X+used, r.Y+commandHintGap, r.W-used, hint.Detail, uikit.ColTextDim)
 	}
 }

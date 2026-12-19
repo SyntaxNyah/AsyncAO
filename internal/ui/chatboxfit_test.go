@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // ---------------------------------------------------------------------------
@@ -268,9 +269,9 @@ func TestClassicChatOverlayInsetValuesUnchanged(t *testing.T) {
 // canonFontPct is that they are never asked for as two different cache keys.
 func faceSizeFor(pct, devPct int) int {
 	if devPct <= 0 {
-		devPct = DefaultScalePct
+		devPct = uikit.DefaultScalePct
 	}
-	return UIFontSize * pct * devPct / (DefaultScalePct * DefaultScalePct)
+	return uikit.UIFontSize * pct * devPct / (uikit.DefaultScalePct * uikit.DefaultScalePct)
 }
 
 // TestCanvasTextScalePctTakesTheTighterAxis pins that the fold rides
@@ -282,7 +283,7 @@ func TestCanvasTextScalePctTakesTheTighterAxis(t *testing.T) {
 		scaleX, scaleY float64
 		want           int
 	}{
-		{"native 1:1 is exactly 100", 1, 1, DefaultScalePct},
+		{"native 1:1 is exactly 100", 1, 1, uikit.DefaultScalePct},
 		// Letterbox/Native/Crop/Custom always hand in equal axes.
 		{"uniform downscale", 0.5, 0.5, 50},
 		{"uniform upscale", 2.5, 2.5, 250},
@@ -316,9 +317,9 @@ func TestCanvasTextScalePctTakesTheTighterAxis(t *testing.T) {
 // to the same number, so that an out-of-the-box themed chatbox is byte-identical
 // to the one before this existed.
 func TestFoldIsIdentityAtOneToOne(t *testing.T) {
-	for _, pct := range []int{themeFontMinPct, 42, 83, DefaultScalePct, 133, 416, themeFontMaxPct, themedCanvasFontMaxPct + 500} {
-		for _, dev := range []int{0, 75, DefaultScalePct, 125, 200} {
-			if got := foldCanvasFontPct(pct, DefaultScalePct, dev); got != pct {
+	for _, pct := range []int{themeFontMinPct, 42, 83, uikit.DefaultScalePct, 133, 416, themeFontMaxPct, themedCanvasFontMaxPct + 500} {
+		for _, dev := range []int{0, 75, uikit.DefaultScalePct, 125, 200} {
+			if got := foldCanvasFontPct(pct, uikit.DefaultScalePct, dev); got != pct {
 				t.Fatalf("foldCanvasFontPct(%d, 100, %d) = %d, want %d unchanged", pct, dev, got, pct)
 			}
 		}
@@ -326,11 +327,11 @@ func TestFoldIsIdentityAtOneToOne(t *testing.T) {
 	// A cache that never carried a canvas reads as 1:1 too: the early return in
 	// themeLayoutIn for a theme with no courtroom/viewport rect leaves textPct at
 	// zero, and so does every hand-built cache in a test.
-	if got := (&themeLayoutCache{}).textScalePct(); got != DefaultScalePct {
-		t.Fatalf("a canvas-less layout reports textScalePct %d, want %d (no fold)", got, DefaultScalePct)
+	if got := (&themeLayoutCache{}).textScalePct(); got != uikit.DefaultScalePct {
+		t.Fatalf("a canvas-less layout reports textScalePct %d, want %d (no fold)", got, uikit.DefaultScalePct)
 	}
-	if got := layWith(stockChatboxRects).textScalePct(); got != DefaultScalePct {
-		t.Fatalf("a rects-only layout reports textScalePct %d, want %d", got, DefaultScalePct)
+	if got := layWith(stockChatboxRects).textScalePct(); got != uikit.DefaultScalePct {
+		t.Fatalf("a rects-only layout reports textScalePct %d, want %d", got, uikit.DefaultScalePct)
 	}
 }
 
@@ -349,19 +350,19 @@ func TestFoldAppliesTheCanvasOutsideTheDeclaredClamp(t *testing.T) {
 	}
 	// ...and the canvas may then take the result ABOVE it. 400% x 250% = 1000%,
 	// which themeFontMaxPct would have thrown away.
-	if got := foldCanvasFontPct(themeFontMaxPct, 250, DefaultScalePct); got <= themeFontMaxPct {
+	if got := foldCanvasFontPct(themeFontMaxPct, 250, uikit.DefaultScalePct); got <= themeFontMaxPct {
 		t.Fatalf("folded scale = %d%%, want more than the declared ceiling %d%% — "+
 			"the canvas factor must apply OUTSIDE the theme-data clamp", got, themeFontMaxPct)
 	}
 	// ...but not without a bound of its own. ThemeFitCustom multiplies the fit by
 	// up to MaxThemeZoom, which on the corpus's smallest canvas asks for >2500%.
-	if got := foldCanvasFontPct(themeFontMaxPct, 2530, DefaultScalePct); got != themedCanvasFontMaxPct {
+	if got := foldCanvasFontPct(themeFontMaxPct, 2530, uikit.DefaultScalePct); got != themedCanvasFontMaxPct {
 		t.Fatalf("folded scale = %d%%, want the %d%% cap — an unbounded font size is an unbounded glyph atlas",
 			got, themedCanvasFontMaxPct)
 	}
 	// The floor survives too: a canvas shrunk to nothing must not produce a
 	// zero-size face.
-	if got := foldCanvasFontPct(themeFontMinPct, 1, DefaultScalePct); got < themeFontMinPct {
+	if got := foldCanvasFontPct(themeFontMinPct, 1, uikit.DefaultScalePct); got < themeFontMinPct {
 		t.Fatalf("folded scale = %d%%, want at least the %d%% floor", got, themeFontMinPct)
 	}
 }
@@ -372,7 +373,7 @@ func TestFoldAppliesTheCanvasOutsideTheDeclaredClamp(t *testing.T) {
 // two neighbouring window widths cannot ask for two cache keys that draw the
 // same thing).
 func TestCanonFontPctOpensTheSameFaceSize(t *testing.T) {
-	for _, dev := range []int{0, 75, DefaultScalePct, 125, 150, 200} {
+	for _, dev := range []int{0, 75, uikit.DefaultScalePct, 125, 150, 200} {
 		for pct := themeFontMinPct; pct <= themedCanvasFontMaxPct; pct++ {
 			canon := canonFontPct(pct, dev)
 			if got, want := faceSizeFor(canon, dev), faceSizeFor(pct, dev); got != want {
@@ -415,10 +416,10 @@ func TestCanvasFontFoldDoesNotThrashOnDragResize(t *testing.T) {
 		h := float64(w) * 3 / 4
 		s := math.Min(float64(w)/designW, h/designH) // Letterbox
 		canvas := canvasTextScalePct(s, s)
-		folded := foldCanvasFontPct(declared, canvas, DefaultScalePct)
+		folded := foldCanvasFontPct(declared, canvas, uikit.DefaultScalePct)
 		pcts[folded] = true
-		sizes[faceSizeFor(folded, DefaultScalePct)] = true
-		rawPcts[value.Clamp(declared*canvas/DefaultScalePct, themeFontMinPct, themedCanvasFontMaxPct)] = true
+		sizes[faceSizeFor(folded, uikit.DefaultScalePct)] = true
+		rawPcts[value.Clamp(declared*canvas/uikit.DefaultScalePct, themeFontMinPct, themedCanvasFontMaxPct)] = true
 	}
 	// One percent per font size, plus AT MOST one. The extra is the exact-1:1 point
 	// the drag passes through: foldCanvasFontPct returns the declared percent
@@ -486,9 +487,9 @@ func TestThemedChatboxScaleParityAcrossTheCorpus(t *testing.T) {
 			// With the reference corrected, AceAttorney2x also stops reading as
 			// "already at parity" — it is divergent, which is what issue #21 says.
 			capAO2 := tc.msgW / float64(themeFontPx(tc.points))
-			capBefore := tc.msgW * scale / float64(faceSizeFor(declared, DefaultScalePct))
-			folded := foldCanvasFontPct(declared, canvasTextScalePct(scale, scale), DefaultScalePct)
-			capAfter := tc.msgW * scale / float64(faceSizeFor(folded, DefaultScalePct))
+			capBefore := tc.msgW * scale / float64(faceSizeFor(declared, uikit.DefaultScalePct))
+			folded := foldCanvasFontPct(declared, canvasTextScalePct(scale, scale), uikit.DefaultScalePct)
+			capAfter := tc.msgW * scale / float64(faceSizeFor(folded, uikit.DefaultScalePct))
 
 			before, after := capBefore/capAO2, capAfter/capAO2
 			if before >= 0.9 && before <= 1.1 {
@@ -520,22 +521,22 @@ func TestThemeLayoutBakesTheCanvasTextScale(t *testing.T) {
 	if want := canvasTextScalePct(lay.scaleX, lay.scaleY); lay.textScalePct() != want {
 		t.Fatalf("baked textPct = %d, want %d (emoteCellScale of the built canvas)", lay.textScalePct(), want)
 	}
-	if lay.textScalePct() >= DefaultScalePct {
-		t.Fatalf("a canvas shrunk to fit reports textPct %d, want below %d", lay.textScalePct(), DefaultScalePct)
+	if lay.textScalePct() >= uikit.DefaultScalePct {
+		t.Fatalf("a canvas shrunk to fit reports textPct %d, want below %d", lay.textScalePct(), uikit.DefaultScalePct)
 	}
 
 	// ...and the Native default on a window that fits the canvas is the identity,
 	// so a stock themed chatbox resolves exactly the scale it always did.
 	b := stageNativeFit(t, 714, 579)
-	b.chatPct = DefaultScalePct
+	b.chatPct = uikit.DefaultScalePct
 	fit := b.themeLayout(1152, 864)
-	if fit.textScalePct() != DefaultScalePct {
-		t.Fatalf("Native at a window larger than the canvas baked textPct %d, want %d", fit.textScalePct(), DefaultScalePct)
+	if fit.textScalePct() != uikit.DefaultScalePct {
+		t.Fatalf("Native at a window larger than the canvas baked textPct %d, want %d", fit.textScalePct(), uikit.DefaultScalePct)
 	}
-	if got, want := b.themedChatPct(ElemMessage, b.chatPct, fit), b.messagePct(); got != want {
+	if got, want := b.themedChatPct(uikit.ElemMessage, b.chatPct, fit), b.messagePct(); got != want {
 		t.Fatalf("themed message scale %d != unfolded %d at 1:1 — the default must not move", got, want)
 	}
-	if got, want := b.themedChatPct(ElemShowname, DefaultScalePct, fit), b.elemPct(ElemShowname, DefaultScalePct); got != want {
+	if got, want := b.themedChatPct(uikit.ElemShowname, uikit.DefaultScalePct, fit), b.elemPct(uikit.ElemShowname, uikit.DefaultScalePct); got != want {
 		t.Fatalf("themed showname scale %d != unfolded %d at 1:1", got, want)
 	}
 }

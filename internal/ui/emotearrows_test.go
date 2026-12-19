@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Issue #61: the page arrows show only where they can move, as AO2's emote_left and emote_right (emotes.cpp:110-147).
@@ -21,7 +22,7 @@ func TestEmotePageArrowsHideAtTheEnds(t *testing.T) {
 	)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

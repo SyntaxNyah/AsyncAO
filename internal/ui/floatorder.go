@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The order of the floating windows, and which of them has the mouse. The kit has no z-order, so every window drawn
@@ -282,7 +283,7 @@ func (a *App) floatAtCursor(w, h int32) floatID {
 		if l == floatPieces && !live {
 			continue
 		}
-		if id := (floatID{layer: l}); a.floatOpen(id) && PointIn(mx, my, a.floatRect(id, w, h)) {
+		if id := (floatID{layer: l}); a.floatOpen(id) && uikit.PointIn(mx, my, a.floatRect(id, w, h)) {
 			return id
 		}
 	}
@@ -290,7 +291,7 @@ func (a *App) floatAtCursor(w, h int32) floatID {
 		return floatID{}
 	}
 	for _, id := range slices.Backward(a.floatZ) {
-		if a.floatOpen(id) && PointIn(mx, my, a.floatRect(id, w, h)) {
+		if a.floatOpen(id) && uikit.PointIn(mx, my, a.floatRect(id, w, h)) {
 			return id
 		}
 	}

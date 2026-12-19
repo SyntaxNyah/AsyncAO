@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The in-app Help screen: an AO glossary and a Privacy section for newcomers, reached from the lobby top bar and the
@@ -103,7 +104,7 @@ var privacySections = []privacySection{
 }
 
 // buildHelpFlat reflows the active section to colW, cached by width; mirrors drawChangelog.
-func (a *App) buildHelpFlat(c *Ctx, colW int32) []aboutFlatLine {
+func (a *App) buildHelpFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 	out := make([]aboutFlatLine, 0, 128)
 	switch a.helpTab {
 	case 1: // Privacy — what a server can see
@@ -112,10 +113,10 @@ func (a *App) buildHelpFlat(c *Ctx, colW int32) []aboutFlatLine {
 			if si == 0 {
 				gap = 0
 			}
-			out = append(out, aboutFlatLine{text: s.heading, col: ColAccent, gap: gap})
+			out = append(out, aboutFlatLine{text: s.heading, col: uikit.ColAccent, gap: gap})
 			for pi, p := range s.body {
 				for i, ln := range c.WrapText(p, colW, 0) {
-					fl := aboutFlatLine{text: ln, col: ColText}
+					fl := aboutFlatLine{text: ln, col: uikit.ColText}
 					if i == 0 && pi > 0 {
 						fl.gap = 8 // space between paragraphs in a section
 					}
@@ -129,9 +130,9 @@ func (a *App) buildHelpFlat(c *Ctx, colW int32) []aboutFlatLine {
 			if i == 0 {
 				gap = 0
 			}
-			out = append(out, aboutFlatLine{text: e.term, col: ColAccent, gap: gap})
+			out = append(out, aboutFlatLine{text: e.term, col: uikit.ColAccent, gap: gap})
 			for _, ln := range c.WrapText(e.def, colW, 0) {
-				out = append(out, aboutFlatLine{text: ln, col: ColText})
+				out = append(out, aboutFlatLine{text: ln, col: uikit.ColText})
 			}
 		}
 	}
@@ -146,11 +147,11 @@ func (a *App) openHelp(tab int) {
 
 func (a *App) drawHelp(w, h int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 	// Content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "Help", ColText)
-	c.Label(pad, hdrY+30, "What the words mean — and what a server can see about you.", ColTextDim)
+	c.Heading(pad, hdrY, "Help", uikit.ColText)
+	c.Label(pad, hdrY+30, "What the words mean — and what a server can see about you.", uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
@@ -167,19 +168,19 @@ func (a *App) drawHelp(w, h int32) {
 				a.helpTab, a.helpFlat, a.helpDocScroll = i, nil, 0
 			}
 			if a.helpTab == i {
-				c.Border(r, ColAccent)
+				c.Border(r, uikit.ColAccent)
 			}
 			tx += bw + 6
 		}
 		top += btnH + 10
 	}
-	c.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, ColPanelHi) // hairline under the header
+	c.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 	viewH := h - top - pad
 
 	// Centered reading column (mirrors drawChangelog).
-	colW := w - 2*pad - ScrollBarW - 2*pad
+	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 200, aboutMaxColW)
-	x0 := (w - ScrollBarW - colW) / 2
+	x0 := (w - uikit.ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
@@ -194,9 +195,9 @@ func (a *App) drawHelp(w, h int32) {
 		contentH += fl.gap + lineH
 	}
 	contentH += pad
-	a.helpDocScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * ScrollStepPx
+	a.helpDocScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
 	// A draggable scrollbar on the right for fast up/down navigation.
-	track := sdl.Rect{X: w - ScrollBarW - pad, Y: top, W: ScrollBarW, H: viewH}
+	track := sdl.Rect{X: w - uikit.ScrollBarW - pad, Y: top, W: uikit.ScrollBarW, H: viewH}
 	a.helpDocScroll = c.VScrollbar("helpdocbar", track, a.helpDocScroll, contentH, viewH)
 
 	clip := sdl.Rect{X: 0, Y: top, W: w, H: viewH}

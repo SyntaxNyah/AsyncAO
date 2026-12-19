@@ -17,6 +17,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestArupStatusTextFormatsARUPFields pins arupStatusText's field order and
@@ -74,7 +75,7 @@ func allBlackPix(img *image.RGBA) bool {
 func arupPixelFixture(t *testing.T, w, h int32) (*App, *render.CaptureTarget, sdl.Rect, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

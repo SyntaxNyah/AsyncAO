@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Involuntary-disconnect dialog. Both drop arms reach it through freezeSessionUnderDialog. An active tab whose
@@ -283,15 +284,15 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 		my = 0 // taller than the window: heading and first reason rows stay on screen
 	}
 	m := sdl.Rect{X: mx, Y: my, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Disconnected from the server", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Disconnected from the server", uikit.ColText)
 
 	// The friendly line (when we could name the cause) in the normal colour, then the raw reason always below it,
 	// dimmer. Both are variable length, so clip to the panel.
 	y := m.Y + discDlgHeadH
 	if friendly != "" {
-		c.LabelClipped(m.X+pad, y, mw-2*pad, friendly, ColText)
+		c.LabelClipped(m.X+pad, y, mw-2*pad, friendly, uikit.ColText)
 		y += friendlyH
 	}
 	bodyLimit := m.Y + mh - btnH - pad - discDlgFooterGap
@@ -299,7 +300,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 		if y+discDlgLineH > bodyLimit {
 			break // the height clamp already told the wrap its budget; belt and braces
 		}
-		c.LabelClipped(m.X+pad, y, mw-2*pad, line, ColTextDim)
+		c.LabelClipped(m.X+pad, y, mw-2*pad, line, uikit.ColTextDim)
 		y += discDlgLineH
 	}
 

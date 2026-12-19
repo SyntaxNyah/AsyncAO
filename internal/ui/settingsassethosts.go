@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // hostServerKey is the server whose mirrors the list shows, defaulting to the connected one; "" when none is known.
@@ -38,7 +39,7 @@ func (a *App) drawHostRows(y int32, key string, first int, on bool) int32 {
 	hovered := a.hoverRow(y)
 	line := sourceLine{pos: first, text: own, kind: "Server", col: col}
 	if own == "" {
-		line.text, line.col = "Known once you join this server", ColTextDim
+		line.text, line.col = "Known once you join this server", uikit.ColTextDim
 	} else {
 		line.note, line.noteCol = hostNote(a.ownHostListState(own), hovered)
 	}
@@ -75,7 +76,7 @@ func (a *App) drawHostRows(y int32, key string, first int, on bool) int32 {
 // hostNote is a host row's format-list note: shown while hovered, and always when reading it failed.
 func hostNote(s media.ManifestState, hovered bool) (string, sdl.Color) {
 	if !hovered && s != media.ManifestFailed {
-		return "", ColTextDim
+		return "", uikit.ColTextDim
 	}
 	return hostListLabel(s)
 }
@@ -112,13 +113,13 @@ func (a *App) setServerHosts(key string, hosts []string) {
 func hostListLabel(s media.ManifestState) (string, sdl.Color) {
 	switch s {
 	case media.ManifestRead:
-		return "format list read", ColAccent
+		return "format list read", uikit.ColAccent
 	case media.ManifestAbsent:
-		return "no format list", ColTextDim
+		return "no format list", uikit.ColTextDim
 	case media.ManifestFailed:
-		return "couldn't read format list", ColDanger
+		return "couldn't read format list", uikit.ColDanger
 	default:
-		return "not checked yet", ColTextDim
+		return "not checked yet", uikit.ColTextDim
 	}
 }
 

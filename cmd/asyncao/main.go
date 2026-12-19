@@ -24,6 +24,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
@@ -143,7 +144,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 
 	// --- SDL (render thread = this thread, forever) ---
 	// Packet arrivals and finished decodes push this event to wake a parked loop.
-	ui.EnsureWakeEvent()
+	uikit.EnsureWakeEvent()
 
 	// Start at the saved windowed size if any, else the default.
 	winW, winH := int32(windowWidth), int32(windowHeight)
@@ -164,7 +165,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		if ub, err := sdl.GetDisplayUsableBounds(di); err == nil {
 			if cw, ch := config.ClampWindowSize(int(winW), int(winH), int(ub.W), int(ub.H)); int32(cw) != winW || int32(ch) != winH {
 				// Use the measured display, or the window lands on one monitor sized for another.
-				pos := ui.CenteredWindowPos(di)
+				pos := uikit.CenteredWindowPos(di)
 				window.SetSize(int32(cw), int32(ch))
 				window.SetPosition(pos, pos)
 			}
@@ -240,7 +241,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	web := assets.NewWeb(client)
 	hosts := assets.NewHosts(web, learnedPath)
 	cached := assets.NewCache(t2, disk)
-	results := assets.NewResults(ui.PushWake)
+	results := assets.NewResults(uikit.PushWake)
 	assetMedia, stopMedia := assets.NewMedia(assets.Parts{
 		Prefs:        prefs,
 		Cache:        cached,
@@ -280,7 +281,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		go logSamples(profiler)
 	}
 
-	uiCtx, err := ui.NewCtx(ren, ui.ChatTabRank)
+	uiCtx, err := uikit.NewCtx(ren, ui.ChatTabRank)
 	if err != nil {
 		return err
 	}
@@ -418,7 +419,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		sawEvent := false
 		sawInput := false // any non-motion event (click, key, wheel, window)
 		handleEv := func(ev sdl.Event) {
-			if ui.IsWakeEvent(ev) {
+			if uikit.IsWakeEvent(ev) {
 				return // a background doorbell (packet/decode), never user input
 			}
 			if mainWindowShouldQuit(ev, mainWindowID) {

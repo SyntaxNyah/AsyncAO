@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // twemojiTTF is the bundled Twemoji colour-emoji face (CC BY 4.0, see fonts/Twemoji-LICENSE.txt), used when the OS
@@ -72,7 +73,7 @@ func (a *App) ensureEmojiFontLoad() {
 		if b := bestEmojiFont(); len(b) > 0 {
 			select {
 			case ch <- b:
-				PushWake() // an idle screen would otherwise keep its emoji boxes until the next input
+				uikit.PushWake() // an idle screen would otherwise keep its emoji boxes until the next input
 			default:
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // autoScaleStepW / autoScaleStepH are the FIRST window size that leaves 100%,
@@ -26,7 +27,7 @@ func scaleTestApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

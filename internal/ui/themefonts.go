@@ -21,6 +21,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // themeElemFont is one resolved courtroom_fonts.ini element.
@@ -55,7 +56,7 @@ func (f themeElemFont) faceIdx() int { return f.face - 1 }
 // themeFontTable is the applied theme's font data, a value type copied on apply: no locking or pointer chasing at draw
 // time.
 type themeFontTable struct {
-	e [ThemeFontElemCount]themeElemFont
+	e [uikit.ThemeFontElemCount]themeElemFont
 	// senderInk is the OOC log's name ink per sender, from oocSenderKeys; senderInkSet false keeps the client's.
 	senderInk    [oocSenderCount]sdl.Color
 	senderInkSet [oocSenderCount]bool
@@ -94,7 +95,7 @@ func themeFontPx(points int) int {
 // 91.67%, and 91% reopens at 10 px while 92% reopens at 11.
 func themeFontPct(points int) int {
 	px := themeFontPx(points)
-	return (px*DefaultScalePct + UIFontSize - 1) / UIFontSize
+	return (px*uikit.DefaultScalePct + uikit.UIFontSize - 1) / uikit.UIFontSize
 }
 
 // themeFontMinPct / themeFontMaxPct bound the folded per-element scale to 3 pt through 48 pt. Deliberately not the
@@ -108,16 +109,18 @@ const (
 
 // elemPct is the draw scale for element el: the theme's point size folded with the user's per-panel zoom; an unsized
 // element returns userPct unchanged.
-func (a *App) elemPct(el ThemeFontElem, userPct int) int {
+func (a *App) elemPct(el uikit.ThemeFontElem, userPct int) int {
 	f := a.themeFonts.e[el]
 	if f.pct == 0 {
 		return userPct
 	}
-	return value.Clamp(f.pct*userPct/DefaultScalePct, themeFontMinPct, themeFontMaxPct)
+	return value.Clamp(f.pct*userPct/uikit.DefaultScalePct, themeFontMinPct, themeFontMaxPct)
 }
 
 // elemChat reports whether el draws out of the chat font set (showname + message) rather than the log one.
-func elemChat(el ThemeFontElem) bool { return el == ElemShowname || el == ElemMessage }
+func elemChat(el uikit.ThemeFontElem) bool {
+	return el == uikit.ElemShowname || el == uikit.ElemMessage
+}
 
 // Undressed log elements get their own font set too. The IC log, OOC log, music list and area list each have their own
 // Ctrl+wheel zoom and a themed courtroom paints all of them in one frame, so sharing c.logSet would rebuild it (and
@@ -131,13 +134,13 @@ func elemChat(el ThemeFontElem) bool { return el == ElemShowname || el == ElemMe
 
 // elemFontFor is the one call an element draw site makes: the covering face for text at el's resolved scale and
 // declared family.
-func (a *App) elemFontFor(el ThemeFontElem, userPct int, text string) *ttf.Font {
+func (a *App) elemFontFor(el uikit.ThemeFontElem, userPct int, text string) *ttf.Font {
 	return a.elemFontAtPct(el, a.elemPct(el, userPct), text)
 }
 
 // elemFontAtPct is elemFontFor with the scale already resolved, for the themed chatbox, which folds the theme canvas
 // scale into the percent first (chatboxfit.go). Routing is identical either way.
-func (a *App) elemFontAtPct(el ThemeFontElem, pct int, text string) *ttf.Font {
+func (a *App) elemFontAtPct(el uikit.ThemeFontElem, pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[el]
 	if !f.dressed() && elemChat(el) {
 		return a.ctx.ChatFontFor(pct, text)
@@ -147,7 +150,7 @@ func (a *App) elemFontAtPct(el ThemeFontElem, pct int, text string) *ttf.Font {
 
 // elemFont is elemFontFor's metrics twin (line height, column measure): the set's primary face, no per-line coverage
 // pick.
-func (a *App) elemFont(el ThemeFontElem, userPct int) *ttf.Font {
+func (a *App) elemFont(el uikit.ThemeFontElem, userPct int) *ttf.Font {
 	f := a.themeFonts.e[el]
 	pct := a.elemPct(el, userPct)
 	if !f.dressed() && elemChat(el) {
@@ -158,7 +161,7 @@ func (a *App) elemFont(el ThemeFontElem, userPct int) *ttf.Font {
 
 // elemLabelFont is elemFont for a surface that used the fixed chrome face (the "Now playing" line): an undressed
 // element keeps that face, resolved through ChromeFaceFor so symbols and other scripts use the fallback chain.
-func (a *App) elemLabelFont(el ThemeFontElem, userPct int, text string) *ttf.Font {
+func (a *App) elemLabelFont(el uikit.ThemeFontElem, userPct int, text string) *ttf.Font {
 	if !a.themeFonts.e[el].dressed() {
 		return a.ctx.ChromeFaceFor(text)
 	}
@@ -169,7 +172,7 @@ func (a *App) elemLabelFont(el ThemeFontElem, userPct int, text string) *ttf.Fon
 //
 // The undressed arm still returns the fixed chrome face and ignores pct: a theme that declares nothing for the element
 // must draw like no theme, so an undressed music_name can't shrink with the canvas.
-func (a *App) elemLabelFontAtPct(el ThemeFontElem, pct int, text string) *ttf.Font {
+func (a *App) elemLabelFontAtPct(el uikit.ThemeFontElem, pct int, text string) *ttf.Font {
 	f := a.themeFonts.e[el]
 	if !f.dressed() {
 		return a.ctx.ChromeFaceFor(text)
@@ -179,12 +182,12 @@ func (a *App) elemLabelFontAtPct(el ThemeFontElem, pct int, text string) *ttf.Fo
 }
 
 // elemEmoji is the colour-emoji face at el's resolved scale; the baseline must match the text face in the same row.
-func (a *App) elemEmoji(el ThemeFontElem, userPct int) *ttf.Font {
+func (a *App) elemEmoji(el uikit.ThemeFontElem, userPct int) *ttf.Font {
 	return a.ctx.EmojiFont(a.elemPct(el, userPct))
 }
 
 // elemBold reports el's "<id>_bold", OR'd into each draw site's existing bold gate.
-func (a *App) elemBold(el ThemeFontElem) bool { return a.themeFonts.e[el].bold }
+func (a *App) elemBold(el uikit.ThemeFontElem) bool { return a.themeFonts.e[el].bold }
 
 // elemChromeFont is the face a panel should dress itself in, or nil to leave the chrome alone; handed to
 // Ctx.PushPanelFont. Armed only when the user picked a font or size for that element, never on a theme's own dressing,
@@ -193,7 +196,7 @@ func (a *App) elemBold(el ThemeFontElem) bool { return a.themeFonts.e[el].bold }
 // Not a replacement for elemFont/elemFontFor at a row site: those zoom with Ctrl+wheel even when undressed (they route
 // through the element's set); this returns the fixed chrome face then, so a row swapped to it stops following the
 // panel's zoom.
-func (a *App) elemChromeFont(el ThemeFontElem, userPct int) *ttf.Font {
+func (a *App) elemChromeFont(el uikit.ThemeFontElem, userPct int) *ttf.Font {
 	if !a.themeFonts.e[el].userFont {
 		return nil
 	}
@@ -202,7 +205,7 @@ func (a *App) elemChromeFont(el ThemeFontElem, userPct int) *ttf.Font {
 
 // themeFaceNameFor is the file name of the face element el resolved to, or "" when it uses the client's chain. Settings
 // only: it tells a user what an empty per-panel font box currently gives them.
-func (a *App) themeFaceNameFor(el ThemeFontElem) string {
+func (a *App) themeFaceNameFor(el uikit.ThemeFontElem) string {
 	i := a.themeFonts.e[el].faceIdx()
 	if i < 0 || i >= len(a.themeFaceNames) {
 		return ""
@@ -212,17 +215,17 @@ func (a *App) themeFaceNameFor(el ThemeFontElem) string {
 
 // messagePct is the chatbox message's resolved draw scale — the theme's
 // "message" point size folded with the Text zoom knob (a.chatPct).
-func (a *App) messagePct() int { return a.elemPct(ElemMessage, a.chatPct) }
+func (a *App) messagePct() int { return a.elemPct(uikit.ElemMessage, a.chatPct) }
 
 // messageFontFor is the chatbox message face at an already-resolved scale. Separate from elemFontFor because the
 // GIF/comic exports fit their own pct to the capture frame: they take the theme's family but not its point size, so the
 // size fold happens in messagePct, never here.
 func (a *App) messageFontFor(pct int, text string) *ttf.Font {
-	f := a.themeFonts.e[ElemMessage]
+	f := a.themeFonts.e[uikit.ElemMessage]
 	if !f.dressed() {
 		return a.ctx.ChatFontFor(pct, text)
 	}
-	return a.ctx.ThemeFontFor(ElemMessage, f.faceIdx(), pct, text)
+	return a.ctx.ThemeFontFor(uikit.ElemMessage, f.faceIdx(), pct, text)
 }
 
 // buildThemeFontTable resolves every courtroom_fonts.ini element of t into the apply result: point size to percent,
@@ -245,7 +248,7 @@ func (res *themeApply) buildThemeFontTable(t *theme.Theme, sysDirs []string) {
 			res.noteMissingFamily(fam)
 		}
 		// "<id>_color"; skipped for the two chatbox elements (see themeElemFont.color).
-		if !elemChat(ThemeFontElem(i)) {
+		if !elemChat(uikit.ThemeFontElem(i)) {
 			slot.color, slot.colorSet = declaredFontInk(spec)
 		}
 	}
@@ -406,7 +409,7 @@ func pxToScalePct(px int) int {
 	if px <= 0 {
 		return 0
 	}
-	return value.Clamp((px*DefaultScalePct+UIFontSize-1)/UIFontSize, themeFontMinPct, themeFontMaxPct)
+	return value.Clamp((px*uikit.DefaultScalePct+uikit.UIFontSize-1)/uikit.UIFontSize, themeFontMinPct, themeFontMaxPct)
 }
 
 // themeMissingFamilyCap bounds the reported list so a corrupt INI can't grow the slice and the warning stays one line
@@ -488,7 +491,7 @@ func (res *themeApply) internFace(path string) int {
 			return i + 1
 		}
 	}
-	if len(res.faceData) >= ThemeFaceCap {
+	if len(res.faceData) >= uikit.ThemeFaceCap {
 		return 0
 	}
 	data, err := os.ReadFile(path)

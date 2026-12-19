@@ -27,6 +27,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
@@ -167,7 +168,7 @@ func (a *App) sockets() *netproxy.Factory {
 // App is the whole client UI state machine. Render thread only.
 type App struct {
 	d   Deps
-	ctx *Ctx
+	ctx *uikit.Ctx
 	// flash asks the desktop for the user's attention.
 	flash func()
 
@@ -494,7 +495,7 @@ type App struct {
 	updateCheckErr  string
 	updateRel       *update.Release
 	// updateNotes is updateNotesFor's notes as markdown blocks, which keep their height estimates between frames.
-	updateNotes    []MarkdownBlock
+	updateNotes    []uikit.MarkdownBlock
 	updateNotesFor *update.Release
 	updateShow     bool
 	updateFenceOn  bool // WE hold the modal fence for the open What's New modal (released on close — see updateModalFence)
@@ -877,7 +878,7 @@ type App struct {
 	themePages    map[string]*render.TexturePage
 	themePagesGen uint64
 	// shapes keeps the chrome shape's masks resident; refreshShapeMasks hands them to the kit once a frame.
-	shapes ShapeCache
+	shapes uikit.ShapeCache
 	// musicMarquee is the scrolling music title's start time and tiled text.
 	musicMarquee marquee
 	// chromeShaped is the chrome shape preference, read once a frame: false is Sharp, the default.
@@ -1102,7 +1103,7 @@ type App struct {
 	aboutFlat  []aboutFlatLine // flattened, wrapped render lines
 	// Changelog: same width-keyed reflow cache as About.
 	changelogScroll int32
-	changelogBlocks []MarkdownBlock
+	changelogBlocks []uikit.MarkdownBlock
 	// Help screen: same width-keyed reflow cache.
 	helpTab       int
 	helpDocScroll int32
@@ -1127,7 +1128,7 @@ type App struct {
 // The room is deliberately not parked with sessionState: background tabs don't animate, and activation rebuilds it.
 
 // NewApp builds the UI over deps.
-func NewApp(ctx *Ctx, d Deps) *App {
+func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a := &App{
 		ctx:                 ctx,
 		flash:               ctx.FlashWindow,
@@ -1158,7 +1159,7 @@ func NewApp(ctx *Ctx, d Deps) *App {
 		tabDragFrom:         -1,
 		macroBind:           -1,
 		themeTex:            map[string]bool{},
-		Scheduler:           platform.FrameScheduler{Wake: PushWake},
+		Scheduler:           platform.FrameScheduler{Wake: uikit.PushWake},
 		themeMediaKeys:      map[string]bool{},
 		themePages:          map[string]*render.TexturePage{},
 		hidden:              map[string]bool{},
@@ -1354,7 +1355,7 @@ func (a *App) saveLayout() {
 }
 
 func (a *App) inputFieldH() int32 {
-	return fieldH * int32(a.inputPct) / DefaultScalePct
+	return fieldH * int32(a.inputPct) / uikit.DefaultScalePct
 }
 
 // ensureCharLower keeps the lowercase name cache in sync with the char list.

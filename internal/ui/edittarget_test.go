@@ -15,6 +15,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // ---------------------------------------------------------------------------
@@ -334,7 +335,7 @@ func designResizeLayout() map[string]theme.Rect {
 // stageDesignResize is the themed editor over designResizeLayout at a window whose
 // canvas scale is exactly 1, so a screen delta IS a design delta and a one-pixel
 // assertion is a one-pixel assertion.
-func stageDesignResize(t *testing.T) (*App, *Ctx, *themeLayoutCache, sdl.Rect, func()) {
+func stageDesignResize(t *testing.T) (*App, *uikit.Ctx, *themeLayoutCache, sdl.Rect, func()) {
 	t.Helper()
 	a, ctx, cleanup := stripEditFixture(t)
 	applyThemeGeometryForTest(a, designResizeLayout())

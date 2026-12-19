@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The look of the server list: its colours, buttons and fields.
@@ -108,7 +109,7 @@ func (a *App) serverButton(r sdl.Rect, label string, look serverLook, isBold boo
 func (a *App) serverButtonW(label string) int32 { return a.ctx.TextWidth(label) + 2*serverButtonPad }
 
 // drawServerIcon draws an icon, size pixels wide, in the middle of r.
-func (a *App) drawServerIcon(icon Icon, r sdl.Rect, size int32, ink sdl.Color) {
+func (a *App) drawServerIcon(icon uikit.Icon, r sdl.Rect, size int32, ink sdl.Color) {
 	a.ctx.Icon(icon, sdl.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, ink)
 }
 
@@ -145,7 +146,9 @@ func (a *App) serverCheck(x, midY int32, label string, isOn bool, ink sdl.Color)
 	return c.ClickedIn(r)
 }
 
-func serverCheckW(c *Ctx, label string) int32 { return wardCheckPx + serverGap + c.TextWidth(label) }
+func serverCheckW(c *uikit.Ctx, label string) int32 {
+	return wardCheckPx + serverGap + c.TextWidth(label)
+}
 
 // serverLink draws a word to click at x.
 func (a *App) serverLink(x, midY int32, label string, do serverAction) {
@@ -171,7 +174,7 @@ func (a *App) serverClose(x, midY int32, do serverAction) {
 		c.FillRound(sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, a.wardRad(wardRadSeg), lcLine)
 		ink = wcText
 	}
-	a.drawServerIcon(IconCross, r, cross, ink)
+	a.drawServerIcon(uikit.IconCross, r, cross, ink)
 	if c.ClickedIn(r) {
 		a.lobby.press(do, nil)
 	}

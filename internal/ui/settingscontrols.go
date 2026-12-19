@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The controls of the server settings form, one per type of setting, in the Wardrobe's look.
@@ -70,7 +71,7 @@ func (a *App) settingLowH(item settingItem, w int32) int32 {
 		_, _, h := a.settingTags(listEntries(value), w)
 		return h
 	case item.s.Type == courtroom.SettingLongText && !item.s.Secret:
-		lines := len(a.ctx.LayoutTextArea(value, w-2*setTextInset-ScrollBarW))
+		lines := len(a.ctx.LayoutTextArea(value, w-2*setTextInset-uikit.ScrollBarW))
 		return int32(min(max(lines, setTextMin), setTextMax))*(a.wardLineH()+setTextLead) + 2*setTextInset
 	}
 	return wardFieldH
@@ -123,7 +124,7 @@ func (a *App) settingPillW(s *courtroom.Setting) int32 {
 func (a *App) drawSettingSwitch(item settingItem, isOn bool, r sdl.Rect) {
 	c := a.ctx
 	knob := r.H - 2*setKnobInset
-	x, fill, edge, ink, value := r.X+setKnobInset, wcInset, ColLineHi, wcDim, courtroom.SettingYes
+	x, fill, edge, ink, value := r.X+setKnobInset, wcInset, uikit.ColLineHi, wcDim, courtroom.SettingYes
 	if isOn {
 		x, fill, edge, ink, value = r.X+r.W-setKnobInset-knob, a.ward.accent, a.ward.accent, wcAccentInk, courtroom.SettingNo
 	}
@@ -185,7 +186,7 @@ func (a *App) wardPillsW(labels []string) int32 {
 // wardDropdown is the kit's dropdown with the Wardrobe's rounded look while it is closed.
 func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int) (int, bool) {
 	c := a.ctx
-	fill, edge := wcInset, ColLineHi
+	fill, edge := wcInset, uikit.ColLineHi
 	if c.OpenDropdown() == id {
 		edge = a.ward.accent
 	} else if c.Hovering(r) {
@@ -193,7 +194,7 @@ func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int)
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, edge)
 	mark := sdl.Rect{X: r.X + r.W - wardCheckIcon - setGap, Y: r.Y + (r.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}
-	c.Icon(IconChevron, mark, wcDim)
+	c.Icon(uikit.IconChevron, mark, wcDim)
 	c.SetBareBox(true)
 	next, changed := c.Dropdown(id, r, options, current)
 	c.SetBareBox(false)
@@ -216,9 +217,9 @@ func (a *App) wardNumber(id string, r sdl.Rect, value, hint string, edge sdl.Col
 	more.X = r.X + r.W - wardOutline - setStepW
 	for _, b := range [...]struct {
 		at        sdl.Rect
-		icon      Icon
+		icon      uikit.Icon
 		direction float64
-	}{{less, IconMinus, -1}, {more, IconPlus, 1}} {
+	}{{less, uikit.IconMinus, -1}, {more, uikit.IconPlus, 1}} {
 		stepped, ink := stepSetting(s, value, b.direction), wcSoft
 		if stepped == value {
 			ink = wcFaint
@@ -245,7 +246,7 @@ func (a *App) settingEdge(item settingItem, value string, plain sdl.Color) sdl.C
 // settingBox is a rounded field of one line.
 func (a *App) settingBox(item settingItem, value, hint string, r sdl.Rect) (next string, enter bool) {
 	c, id := a.ctx, setFieldMark+item.key()
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, ColLineHi))
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	return c.TextFieldBare(id, sdl.Rect{X: r.X + wardRowGap, Y: r.Y + (r.H-fieldH)/2, W: r.W - 2*wardRowGap, H: fieldH}, value, hint)
 }
 
@@ -261,7 +262,7 @@ func (a *App) drawSettingText(item settingItem, value string, r sdl.Rect) {
 
 // wardSecretField is wardField with stars for what is typed.
 func (a *App) wardSecretField(id string, r sdl.Rect, value, hint string) (string, bool) {
-	c, edge := a.ctx, ColLineHi
+	c, edge := a.ctx, uikit.ColLineHi
 	if c.Focused() == id {
 		edge = a.ward.accent
 	}
@@ -281,7 +282,7 @@ func (a *App) takeSettingInput(item settingItem, value, next string, enter bool)
 
 func (a *App) drawSettingLongText(item settingItem, value string, r sdl.Rect) {
 	c, id := a.ctx, setFieldMark+item.key()
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, ColLineHi))
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	c.SetBareBox(true)
 	next := c.TextArea(id, sdl.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 4}, value, "Empty")
 	c.SetBareBox(false)
@@ -307,20 +308,20 @@ func (a *App) settingTags(entries []string, w int32) (tags []sdl.Rect, field sdl
 
 func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 	c, state, id := a.ctx, &a.activeScreen().srvSettings, setFieldMark+item.key()
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, ColLineHi))
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, a.settingEdge(item, value, uikit.ColLineHi))
 	entries := listEntries(value)
 	tags, field, _ := a.settingTags(entries, r.W)
 	removed := -1
 	for i, tag := range tags {
 		tag.X, tag.Y = tag.X+r.X, tag.Y+r.Y
-		c.RoundRect(tag, a.wardRad(wardRadSeg), 1, wcHover, ColLineHi)
+		c.RoundRect(tag, a.wardRad(wardRadSeg), 1, wcHover, uikit.ColLineHi)
 		c.LabelClipped(tag.X+setTagPad, tag.Y+(tag.H-a.wardLineH())/2, tag.W-3*setTagPad-setTagCross+1, entries[i], wcText)
 		cross := sdl.Rect{X: tag.X + tag.W - 2*setTagPad - setTagCross + setTagPad/2, Y: tag.Y, W: setTagCross + setTagPad + setTagPad/2, H: tag.H}
 		ink := wcDim
 		if c.Hovering(cross) {
 			ink = wcDangerSoft
 		}
-		c.Icon(IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
+		c.Icon(uikit.IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
 		if c.ClickedIn(cross) {
 			removed = i
 		}
@@ -349,7 +350,7 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 func (a *App) drawSettingColor(item settingItem, value string, r sdl.Rect) {
 	c, state, rgb := a.ctx, &a.activeScreen().srvSettings, colorValue(value)
 	box := sdl.Rect{X: r.X, Y: r.Y, W: setSwatchW, H: r.H}
-	edge := ColLineHi
+	edge := uikit.ColLineHi
 	if c.Hovering(box) || state.colorOpen == item.key() {
 		edge = a.ward.accent
 	}

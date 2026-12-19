@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // serverHelpOutro closes the catalog.
@@ -215,20 +216,20 @@ func (a *App) drawServerHelp(w, h int32) {
 	a.drawScreenBackdrop(w, h, "lobbybackground")
 	// Content starts below the app-chrome band.
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "For server owners — the AsyncAO-ready ecosystem", ColText)
+	c.Heading(pad, hdrY, "For server owners — the AsyncAO-ready ecosystem", uikit.ColText)
 	// Back returns to prevScreen, like Esc, because the Help menu can open this screen from the courtroom.
 	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
 	top := hdrY + 44
-	c.Fill(sdl.Rect{X: 0, Y: top - 8, W: w, H: 1}, ColPanelHi) // hairline under the header
+	c.Fill(sdl.Rect{X: 0, Y: top - 8, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 	view := sdl.Rect{X: 0, Y: top, W: w, H: h - top - pad}
 
 	// Centered reading column.
-	colW := w - 2*pad - ScrollBarW - 2*pad
+	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 320, shMaxColW)
-	x0 := (w - ScrollBarW - colW) / 2
+	x0 := (w - uikit.ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
@@ -255,10 +256,10 @@ func (a *App) drawServerHelp(w, h int32) {
 				y += lineH / 2
 				continue
 			}
-			para(p, ColText, x0, colW, 10)
+			para(p, uikit.ColText, x0, colW, 10)
 		}
 		y += lineH / 2
-		para(serverHelpLegend, ColTextDim, x0, colW, 10)
+		para(serverHelpLegend, uikit.ColTextDim, x0, colW, 10)
 		y += lineH + 4
 
 		for i := range serverProjects {
@@ -271,8 +272,8 @@ func (a *App) drawServerHelp(w, h int32) {
 			ch := a.serverCardHeight(p, innerW, lineH)
 			if !measure && y+ch > top && y < top+view.H {
 				card := sdl.Rect{X: cardX, Y: y, W: cardW, H: ch}
-				c.Fill(card, CardColor())
-				c.Border(card, ColPanelHi)
+				c.Fill(card, uikit.CardColor())
+				c.Border(card, uikit.ColPanelHi)
 				if p.parent != "" {
 					a.drawForkConnector(x0, cardX, y)
 				}
@@ -281,26 +282,26 @@ func (a *App) drawServerHelp(w, h int32) {
 				if p.parent != "" {
 					header += "  ·  fork of " + p.parent
 				}
-				c.Label(ix, cy, header, ColAccent)
+				c.Label(ix, cy, header, uikit.ColAccent)
 				cy += lineH
 				a.drawServerCaps(ix, cy, p)
 				cy += shCapsH + 8
 				for _, s := range p.desc {
 					for _, ln := range c.WrapText(s, innerW, 8) {
-						c.Label(ix, cy, ln, ColText)
+						c.Label(ix, cy, ln, uikit.ColText)
 						cy += lineH
 					}
 				}
 				if p.warn != "" {
 					for _, ln := range c.WrapText("⚠ "+p.warn, innerW, 6) {
-						c.Label(ix, cy, ln, ColDanger)
+						c.Label(ix, cy, ln, uikit.ColDanger)
 						cy += lineH
 					}
 				}
 				if p.credits != "" {
 					cy += 6
 					for _, ln := range c.WrapText("Credits: "+p.credits, innerW, 10) {
-						c.Label(ix, cy, ln, ColTextDim)
+						c.Label(ix, cy, ln, uikit.ColTextDim)
 						cy += lineH
 					}
 				}
@@ -315,15 +316,15 @@ func (a *App) drawServerHelp(w, h int32) {
 			y += ch + shCardGap
 		}
 		y += lineH / 2
-		para(serverHelpOutro, ColTextDim, x0, colW, 8)
+		para(serverHelpOutro, uikit.ColTextDim, x0, colW, 8)
 		return (y + a.helpScroll) - top // content height
 	}
 
 	contentH := draw(true)
 	if !c.Ctrl() && c.Hovering(view) {
-		a.helpScroll -= c.Wheel() * ScrollStepPx
+		a.helpScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: w - ScrollBarW - 4, Y: view.Y, W: ScrollBarW, H: view.H}
+	track := sdl.Rect{X: w - uikit.ScrollBarW - 4, Y: view.Y, W: uikit.ScrollBarW, H: view.H}
 	a.helpScroll = c.VScrollbar("helpscroll", track, a.helpScroll, contentH, view.H)
 	draw(false)
 }
@@ -355,8 +356,8 @@ func (a *App) drawForkConnector(x0, cardX, y int32) {
 	c := a.ctx
 	railX := x0 + 9
 	headMid := y + shCardPad + 7 // ≈ the header text's vertical middle
-	c.Fill(sdl.Rect{X: railX, Y: y - shCardGap, W: 2, H: headMid - (y - shCardGap)}, ColAccent)
-	c.Fill(sdl.Rect{X: railX, Y: headMid, W: cardX - railX, H: 2}, ColAccent)
+	c.Fill(sdl.Rect{X: railX, Y: y - shCardGap, W: 2, H: headMid - (y - shCardGap)}, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: railX, Y: headMid, W: cardX - railX, H: 2}, uikit.ColAccent)
 }
 
 // serverCapBox is the brighter cell behind each capability tick so it reads against the dark backdrop.
@@ -379,27 +380,27 @@ func (a *App) drawServerCaps(x, y int32, p *serverProject) {
 		}
 		cw := labelW + icon + sufW + 16
 		c.Fill(sdl.Rect{X: bx, Y: y, W: cw, H: 20}, serverCapBox)
-		c.Label(bx+8, y+2, label, ColText)
+		c.Label(bx+8, y+2, label, uikit.ColText)
 		ix := bx + 8 + labelW
 		if ok {
 			c.DrawCheck(ix, y+3, icon, okCol)
 		} else {
-			c.DrawCrossMark(ix, y+3, icon, ColDanger)
+			c.DrawCrossMark(ix, y+3, icon, uikit.ColDanger)
 		}
 		if suffix != "" {
 			c.Label(ix+icon+2, y+2, suffix, okCol)
 		}
 		return bx + cw + 8
 	}
-	bx := cell(x, "WS", true, ColTierYellow, "") // every catalog server speaks WS
-	bx = cell(bx, "WSS", p.wss, ColTierGreen, "")
+	bx := cell(x, "WS", true, uikit.ColTierYellow, "") // every catalog server speaks WS
+	bx = cell(bx, "WSS", p.wss, uikit.ColTierGreen, "")
 	switch {
 	case p.plist:
-		cell(bx, "Players", true, ColTierGreen, "")
+		cell(bx, "Players", true, uikit.ColTierGreen, "")
 	case p.plistPlugin:
-		cell(bx, "Players", true, ColTierYellow, "plugin")
+		cell(bx, "Players", true, uikit.ColTierYellow, "plugin")
 	default:
-		cell(bx, "Players", false, ColDanger, "")
+		cell(bx, "Players", false, uikit.ColDanger, "")
 	}
 }
 
@@ -412,9 +413,9 @@ func (a *App) linkLabel(x, y, maxW int32, url string) {
 		tw = maxW
 	}
 	hit := sdl.Rect{X: x, Y: y, W: tw, H: 18}
-	c.LabelClipped(x, y, maxW, url, ColAccent)
+	c.LabelClipped(x, y, maxW, url, uikit.ColAccent)
 	if c.Hovering(hit) {
-		c.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, ColAccent) // underline
+		c.Fill(sdl.Rect{X: x, Y: y + 15, W: tw, H: 1}, uikit.ColAccent) // underline
 		if c.Clicked() {
 			a.openBrowser(schemeForOpen(url)) // bare "www." link → https:// at open time
 		}

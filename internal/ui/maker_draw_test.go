@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestRebuildBgListOffline pins the edit-maker-offline crash: opening the Scene
@@ -130,7 +131,7 @@ func TestRequestDisconnectConfirms(t *testing.T) {
 func TestMakerDrawNoPanic(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

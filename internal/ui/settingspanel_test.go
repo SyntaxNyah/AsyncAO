@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const settingsTestW, settingsTestH = int32(960), int32(640)
@@ -116,7 +117,7 @@ func TestSettingsWindowGroupsAndSearches(t *testing.T) {
 	if got, want := shown(), []string{"=Music", "song", "jukebox"}; !slices.Equal(got, want) {
 		t.Errorf("shows %q, want %q", got, want)
 	}
-	if icon := settingSectionIcon(&a.activeScreen().srvSettings.sections[0]); icon != IconNote {
+	if icon := settingSectionIcon(&a.activeScreen().srvSettings.sections[0]); icon != uikit.IconNote {
 		t.Errorf("icon %d, want the note", icon)
 	}
 	a.activeScreen().srvSettings.search = " S"

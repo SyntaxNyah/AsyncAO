@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // drawSettingsPowerUser is the advanced card: message sequencing, the frame rate, crossfade and proxy, which can break
@@ -23,12 +24,12 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		a.screen = a.prevScreen // back to the courtroom, where the panel is drawn
 	}
 	y += btnH + 6
-	y = a.settingsDesc(pad, y, "Server software, live packet inspector, performance (frame graph, heap, GC), the three-tier asset cache, and the failure log — one floating panel. Also opens with F8 anywhere, or Extras → Debug.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Server software, live packet inspector, performance (frame graph, heap, GC), the three-tier asset cache, and the failure log — one floating panel. Also opens with F8 anywhere, or Extras → Debug.", uikit.ColTextDim)
 	y += settSectionGap
 	y = a.drawCPURendererSetting(y)
 
 	y = a.settingsSection(y, w, "Power user (advanced)")
-	y = a.settingsDesc(pad, y, "⚠ Everything here is for people who KNOW what their server needs. The wrong value can make characters fetch 0 assets or stop you connecting. If unsure, leave it all at the defaults.", ColDanger)
+	y = a.settingsDesc(pad, y, "⚠ Everything here is for people who KNOW what their server needs. The wrong value can make characters fetch 0 assets or stop you connecting. If unsure, leave it all at the defaults.", uikit.ColDanger)
 	y += 4
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 270, H: btnH}, powerUserToggleLabel(a.showPowerUser)) {
 		a.showPowerUser = !a.showPowerUser
@@ -54,7 +55,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		a.powerNukeArm = !a.powerNukeArm
 	}
 	y += btnH + 6
-	y = a.settingsDesc(pad, y, "Puts every option on this tab back to its default. Image-format probing keeps its own controls below; saved presets and mod chips are untouched.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Puts every option on this tab back to its default. Image-format probing keeps its own controls below; saved presets and mod chips are untouched.", uikit.ColTextDim)
 	y += 10
 
 	// Message sequencing: how each IC message is presented while assets stream and decode. Default (strict) is shipped;
@@ -66,15 +67,15 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		a.applyTimingTo(a.activeState().room) // the wait gate lives on the live room — flip it now
 	}
 	y += btnH + 6
-	y = a.settingsDesc(pad, y, spriteLoadModeDesc(slm), ColTextDim)
+	y = a.settingsDesc(pad, y, spriteLoadModeDesc(slm), uikit.ColTextDim)
 	y += 6
 	if slm == config.SpriteLoadWait {
-		c.Label(pad, y+4, "Max hold per message:", ColText)
+		c.Label(pad, y+4, "Max hold per message:", uikit.ColText)
 		waitMs := a.d.Prefs.Load().SpriteWaitMs()
 		wtrack := sdl.Rect{X: pad + 170, Y: y + 2, W: 260, H: 16}
 		nw := int(value.Clamp(c.Slider("spritewaitms", wtrack, int32(waitMs), config.SpriteWaitMaxMs), config.SpriteWaitMinMs, config.SpriteWaitMaxMs))
 		c.Tooltip(wtrack, "How long one message may wait for its sprite before playing anyway (50 ms – 30 s).")
-		c.Label(pad+170+266, y+4, formatWaitMs(nw), ColTextDim)
+		c.Label(pad+170+266, y+4, formatWaitMs(nw), uikit.ColTextDim)
 		if nw != waitMs {
 			a.d.Prefs.SetSpriteWaitMs(nw)
 			a.applyTimingTo(a.activeState().room)
@@ -94,7 +95,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		y += 26
 	}
 	if slm != config.SpriteLoadBlank { // hold-previous applies in Hold mode AND as Wait's timeout fallback
-		c.Label(pad, y+4, "Keep the previous sprite for:", ColText)
+		c.Label(pad, y+4, "Keep the previous sprite for:", uikit.ColText)
 		ageMs := a.d.Prefs.Load().HoldPrevMaxAgeMsVal
 		atrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
 		na := int(value.Clamp(c.Slider("holdmaxage", atrack, int32(ageMs), config.HoldPrevMaxAgeMaxMs), 0, config.HoldPrevMaxAgeMaxMs))
@@ -106,7 +107,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		if na != 0 {
 			ageLabel = formatWaitMs(na)
 		}
-		c.Label(pad+200+236, y+4, ageLabel, ColTextDim)
+		c.Label(pad+200+236, y+4, ageLabel, uikit.ColTextDim)
 		if na != ageMs {
 			a.d.Prefs.Update(func(
 				sn *config.
@@ -137,7 +138,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		}
 		y += 26
 	}
-	c.Label(pad, y+4, "Speaker-swap crossfade:", ColText)
+	c.Label(pad, y+4, "Speaker-swap crossfade:", uikit.ColText)
 	cfMs := a.d.Prefs.Load().CrossfadeMsVal
 	cftrack := sdl.Rect{X: pad + 200, Y: y + 2, W: 230, H: 16}
 	ncf := int(value.Clamp(c.Slider("crossfadems", cftrack, int32(cfMs), config.CrossfadeMaxMs), 0, config.CrossfadeMaxMs))
@@ -149,7 +150,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if ncf != 0 {
 		cfLabel = formatWaitMs(ncf)
 	}
-	c.Label(pad+200+236, y+4, cfLabel, ColTextDim)
+	c.Label(pad+200+236, y+4, cfLabel, uikit.ColTextDim)
 	if ncf != cfMs {
 		a.d.Prefs.Update(func(
 			sn *config.
@@ -164,7 +165,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "Fades the new sprite in over the old on every character/emote change instead of hard-swapping. Local only; a still-loading sprite starts its fade when it arrives. With a crossfade set, the idle frame-rate cap stands down so fades stay smooth.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Fades the new sprite in over the old on every character/emote change instead of hard-swapping. Local only; a still-loading sprite starts its fade when it arrives. With a crossfade set, the idle frame-rate cap stands down so fades stay smooth.", uikit.ColTextDim)
 	y += 10
 
 	// Shouts: AO2 plays an interjection at once, skipping the queue. Off queues shouts like any message, so under
@@ -176,14 +177,14 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		a.applyTimingTo(a.activeState().room)
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "ON (default): a shout clears the backlog and plays at once, exactly like AO2. OFF: shouts queue in order and, under the Default loading mode, wait for their bubble art and cry like any other message.", ColTextDim)
+	y = a.settingsDesc(pad, y, "ON (default): a shout clears the backlog and plays at once, exactly like AO2. OFF: shouts queue in order and, under the Default loading mode, wait for their bubble art and cry like any other message.", uikit.ColTextDim)
 	y += 10
 
 	// The missing-sprite placeholder controls are on Settings > Assets.
 
 	// Frame rate and GPU: adaptive pacing.
 	y = a.settingsSection(y, w, "Frame rate & GPU")
-	y = a.settingsDesc(pad, y, "AsyncAO renders adaptively: the active rate while you interact or anything animates, the idle rate when nothing needs redrawing, the unfocused rate when another window has focus (minimized draws nothing). Any change returns to the active rate instantly. Each rate takes a typed exact number; 0 on Idle/Unfocused means never redraw in that state (0 GPU when nothing moves), and ∞ removes the cap — for Active that means vsync paces the frames.", ColTextDim)
+	y = a.settingsDesc(pad, y, "AsyncAO renders adaptively: the active rate while you interact or anything animates, the idle rate when nothing needs redrawing, the unfocused rate when another window has focus (minimized draws nothing). Any change returns to the active rate instantly. Each rate takes a typed exact number; 0 on Idle/Unfocused means never redraw in that state (0 GPU when nothing moves), and ∞ removes the cap — for Active that means vsync paces the frames.", uikit.ColTextDim)
 	y += 6
 	y = a.fpsSettingRow(y, "fpscap", "Active frame rate:",
 		config.FPSCapMin, config.FPSCapMax, config.FPSCapUnlimitedOff, config.FPSCapMin,
@@ -216,10 +217,10 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.UnfocusedFullRate = next })
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "On, the client paces an unfocused window exactly like a focused one — the Unfocused frame rate above stops applying, including its 0 = never-redraw setting. For a second monitor, or for capture software recording AsyncAO while you work in another app. Costs power: leave it off unless you can see the window.", ColTextDim)
+	y = a.settingsDesc(pad, y, "On, the client paces an unfocused window exactly like a focused one — the Unfocused frame rate above stops applying, including its 0 = never-redraw setting. For a second monitor, or for capture software recording AsyncAO while you work in another app. Costs power: leave it off unless you can see the window.", uikit.ColTextDim)
 	y += 6
 	// Post-input full-rate hold, in frames: default 1, so the input's own frame shows and the rate then drops to idle.
-	c.Label(pad, y+4, "Input responsiveness:", ColText)
+	c.Label(pad, y+4, "Input responsiveness:", uikit.ColText)
 	ig := a.d.Prefs.Load().InputGraceFrames()
 	igtrack := sdl.Rect{X: pad + 210, Y: y + 2, W: 220, H: 16}
 	nig := int(value.Clamp(c.Slider("inputgrace", igtrack, int32(ig), config.InputGraceFramesMax), 0, config.InputGraceFramesMax))
@@ -231,14 +232,14 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 	if nig == 0 {
 		igLabel = "off"
 	}
-	c.Label(pad+210+226, y+4, igLabel, ColTextDim)
+	c.Label(pad+210+226, y+4, igLabel, uikit.ColTextDim)
 	if nig != ig {
 		a.d.Prefs.SetInputGraceFrames(nig)
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "After a click or keypress the client holds the active rate for this many frames, then falls back to the idle rate. 0 turns the hold off entirely; 1 (the default) is nearly as snappy — the input still shows instantly either way, it just doesn't keep the frame rate up afterward. Mouse movement has its own brief hold and isn't affected.", ColTextDim)
+	y = a.settingsDesc(pad, y, "After a click or keypress the client holds the active rate for this many frames, then falls back to the idle rate. 0 turns the hold off entirely; 1 (the default) is nearly as snappy — the input still shows instantly either way, it just doesn't keep the frame rate up afterward. Mouse movement has its own brief hold and isn't affected.", uikit.ColTextDim)
 	y += 6
-	y = a.settingsDesc(pad, y, "\"Animating\" = messages typing or queued, shouts/preanims, shakes/flashes, replays, the Scene Maker, exports, toasts, the pinned second courtroom, the F3 graph, and any always-moving effect you enable. Sprite loops and theme art run at their own ≤15 fps timings, so the idle default never visibly slows them; raise it if something looks choppy while idle.", ColTextDim)
+	y = a.settingsDesc(pad, y, "\"Animating\" = messages typing or queued, shouts/preanims, shakes/flashes, replays, the Scene Maker, exports, toasts, the pinned second courtroom, the F3 graph, and any always-moving effect you enable. Sprite loops and theme art run at their own ≤15 fps timings, so the idle default never visibly slows them; raise it if something looks choppy while idle.", uikit.ColTextDim)
 	y += 10
 	mrp := a.d.Prefs.Load().MotionRedrawPerEvent
 	if next := c.Checkbox(pad, y, "Redraw once per mouse-move event (less power on cursor motion)", mrp); next != mrp {
@@ -255,7 +256,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "Event-driven renderer only. On (default): each mouse-move event draws a single frame and the renderer parks again — the cursor still tracks, but sweeping it over static UI stops burning frames and power. Off: moving the mouse holds the full frame rate for a moment, so a hover sweep renders at your active cap. Clicks, keys and the scroll wheel keep their normal full-rate response.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Event-driven renderer only. On (default): each mouse-move event draws a single frame and the renderer parks again — the cursor still tracks, but sweeping it over static UI stops burning frames and power. Off: moving the mouse holds the full frame rate for a moment, so a hover sweep renders at your active cap. Clicks, keys and the scroll wheel keep their normal full-rate response.", uikit.ColTextDim)
 	y += 10
 	nolimit := a.d.Prefs.Load().DisableFrameLimiter
 	if next := c.Checkbox(pad, y, "Disable the frame limiter entirely (render every frame — vsync only, HIGH GPU)", nolimit); next != nolimit {
@@ -272,7 +273,7 @@ func (a *App) drawSettingsPowerUser(y, _ int32) int32 {
 
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "Off by default. On = no idle skipping and no pacing at all: the client redraws continuously, paced only by vsync (or a 60 fps floor with -vsync=false). The opposite of everything above — it trades GPU for the last drop of responsiveness. Leave it off unless you have a specific reason.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Off by default. On = no idle skipping and no pacing at all: the client redraws continuously, paced only by vsync (or a 60 fps floor with -vsync=false). The opposite of everything above — it trades GPU for the last drop of responsiveness. Leave it off unless you have a specific reason.", uikit.ColTextDim)
 	y += 10
 
 	y = a.drawProxySettings(y, w)
@@ -296,7 +297,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Hotkeys")
-	y = a.settingsDesc(pad, y, "Click a binding, then press a key (Ctrl + that key triggers it). Esc cancels · right-click resets to default.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Click a binding, then press a key (Ctrl + that key triggers it). Esc cancels · right-click resets to default.", uikit.ColTextDim)
 	y += 8
 	// Hotkeys are opt-in: every Ctrl+key chord is OFF until ticked. Bindings stay editable either way.
 	hk := a.d.Prefs.Load().HotkeysEnabled
@@ -318,7 +319,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 	hkConflicts := a.hotkeyConflictKeys()
 	hx := pad
 	for _, def := range hotkeyDefs {
-		c.LabelClipped(hx, y+4, 190, def.label, ColText)
+		c.LabelClipped(hx, y+4, 190, def.label, uikit.ColText)
 		key := a.hotkeyFor(def.id)
 		lbl := "Ctrl+" + strings.ToUpper(key)
 		switch {
@@ -339,7 +340,7 @@ func (a *App) drawSettingsHotkeys(y, _ int32) int32 {
 			}
 		}
 		if a.hkCapture != def.id && hkConflicts[key] {
-			c.Border(br, ColDanger) // clash: another action shares this key
+			c.Border(br, uikit.ColDanger) // clash: another action shares this key
 			c.Tooltip(br, "Ctrl+"+strings.ToUpper(key)+" is bound to more than one action — only the first fires. Rebind one.")
 		}
 		hx += 340
@@ -381,14 +382,14 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 	w := a.formW2()
 
 	y = a.settingsSection(y, w, "Your settings file")
-	y = a.settingsDesc(pad, y, "Every setting is ONE editable JSON file (asset_preferences.json). Close AsyncAO before hand-editing — it autosaves.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Every setting is ONE editable JSON file (asset_preferences.json). Close AsyncAO before hand-editing — it autosaves.", uikit.ColTextDim)
 	y += 6
-	c.LabelClipped(pad, y, w-pad, configDir(), ColAccent) // the actual path
+	c.LabelClipped(pad, y, w-pad, configDir(), uikit.ColAccent) // the actual path
 	y += 24
 	if config.ConfigIsPortable() {
-		y = a.settingsDesc(pad, y, "Storage: PORTABLE — this folder sits next to AsyncAO, so it travels with a copied install / USB stick.", ColAccent)
+		y = a.settingsDesc(pad, y, "Storage: PORTABLE — this folder sits next to AsyncAO, so it travels with a copied install / USB stick.", uikit.ColAccent)
 	} else {
-		y = a.settingsDesc(pad, y, "Storage: OS config folder. Use \"Make portable\" to keep settings beside AsyncAO (USB stick / copy).", ColTextDim)
+		y = a.settingsDesc(pad, y, "Storage: OS config folder. Use \"Make portable\" to keep settings beside AsyncAO (USB stick / copy).", uikit.ColTextDim)
 	}
 	y += 6
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 180, H: btnH}, "Open config folder") {
@@ -402,12 +403,12 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 		if c.Button(sdl.Rect{X: pad, Y: y, W: 260, H: btnH}, "Make portable (copy beside AsyncAO)") {
 			makePortableAsync(a.d)
 		}
-		c.Label(pad+270, y+6, "Copies settings next to the program; takes effect on restart.", ColTextDim)
+		c.Label(pad+270, y+6, "Copies settings next to the program; takes effect on restart.", uikit.ColTextDim)
 		y += 38
 	}
 
 	y = a.settingsSection(y, w, "Back up / move to another PC")
-	y = a.settingsDesc(pad, y, "Export everything (favourites, layout, hotkeys, wardrobes, learned formats — NOT passwords) to a portable JSON; import it elsewhere.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Export everything (favourites, layout, hotkeys, wardrobes, learned formats — NOT passwords) to a portable JSON; import it elsewhere.", uikit.ColTextDim)
 	y += 6
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 180, H: btnH}, "Export settings") {
 		exportSettingsAsync(a.d)
@@ -426,7 +427,7 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 
 	// Setting presets: named bundles of the whole settings file.
 	y = a.settingsSection(y, w, "Setting presets")
-	y = a.settingsDesc(pad, y, "Save your current settings under a name and switch between bundles. A preset is a full snapshot (passwords excluded); applying one replaces your settings on the next restart, like an import. Save your current setup as its own preset first if you'll want it back.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Save your current settings under a name and switch between bundles. A preset is a full snapshot (passwords excluded); applying one replaces your settings on the next restart, like an import. Save your current setup as its own preset first if you'll want it back.", uikit.ColTextDim)
 	y += 6
 	settings.presetName, _ = c.TextField("presetname", sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, settings.presetName, "preset name (e.g. casing)")
 	if c.Button(sdl.Rect{X: pad + 228, Y: y, W: 170, H: btnH}, "💾 Save as preset") {
@@ -435,7 +436,7 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 	}
 	y += btnH + 8
 	for _, name := range a.d.Prefs.ListPresets() {
-		c.Label(pad, y+4, name, ColText)
+		c.Label(pad, y+4, name, uikit.ColText)
 		if c.Button(sdl.Rect{X: pad + 240, Y: y, W: 150, H: btnH}, "Apply (restart)") {
 			applyPresetAsync(a.d, name)
 		}
@@ -447,8 +448,8 @@ func (a *App) drawSettingsData(y, _ int32) int32 {
 	y += 6
 
 	y = a.settingsSection(y, w, "Other data")
-	y = a.settingsDesc(pad, y, "logs / recordings / screenshots sit next to the AsyncAO program (portable).", ColTextDim)
-	y = a.settingsDesc(pad, y, "The streamed-asset cache is separate — view or clear it under Assets → Cache.", ColTextDim)
+	y = a.settingsDesc(pad, y, "logs / recordings / screenshots sit next to the AsyncAO program (portable).", uikit.ColTextDim)
+	y = a.settingsDesc(pad, y, "The streamed-asset cache is separate — view or clear it under Assets → Cache.", uikit.ColTextDim)
 	y += 8
 	return y
 }

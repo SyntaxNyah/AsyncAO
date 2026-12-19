@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // writeThemeFonts fabricates a theme dir with a courtroom_fonts.ini and returns
@@ -51,19 +52,19 @@ func writeThemeFonts(t *testing.T, name, fonts string, files map[string]string) 
 // fills slot i from FontElements[i], so a divergence would silently give one
 // element another's family and size.
 func TestThemeFontElemOrder(t *testing.T) {
-	if int(ThemeFontElemCount) != len(theme.FontElements) {
+	if int(uikit.ThemeFontElemCount) != len(theme.FontElements) {
 		t.Fatalf("themeFontElemCount = %d, theme.FontElements has %d entries",
-			ThemeFontElemCount, len(theme.FontElements))
+			uikit.ThemeFontElemCount, len(theme.FontElements))
 	}
-	want := map[ThemeFontElem]string{
-		ElemShowname:      "showname",
-		ElemMessage:       "message",
-		ElemICChatlog:     "ic_chatlog",
-		ElemServerChatlog: "server_chatlog",
-		ElemMusicList:     "music_list",
-		ElemMusicName:     "music_name",
-		ElemAreaList:      "area_list",
-		ElemDebugLog:      "debug_log",
+	want := map[uikit.ThemeFontElem]string{
+		uikit.ElemShowname:      "showname",
+		uikit.ElemMessage:       "message",
+		uikit.ElemICChatlog:     "ic_chatlog",
+		uikit.ElemServerChatlog: "server_chatlog",
+		uikit.ElemMusicList:     "music_list",
+		uikit.ElemMusicName:     "music_name",
+		uikit.ElemAreaList:      "area_list",
+		uikit.ElemDebugLog:      "debug_log",
 	}
 	for el, id := range want {
 		if theme.FontElements[el] != id {
@@ -105,7 +106,7 @@ func TestThemeFontPxIsQtsConversion(t *testing.T) {
 func TestThemeFontPctRoundTripsToThePixelSize(t *testing.T) {
 	for points := 6; points <= 32; points++ {
 		pct := themeFontPct(points)
-		reopened := UIFontSize * pct / 100 // exactly what buildSet does
+		reopened := uikit.UIFontSize * pct / 100 // exactly what buildSet does
 		if want := themeFontPx(points); reopened != want {
 			t.Errorf("%d pt → %d%% → reopens at %d px, want %d", points, pct, reopened, want)
 		}
@@ -130,16 +131,16 @@ func TestElemPctFolds(t *testing.T) {
 		{"clamped at the floor", 25, 50, themeFontMinPct},
 	} {
 		a.themeFonts = themeFontTable{}
-		a.themeFonts.e[ElemMusicList].pct = tc.themePct
-		if got := a.elemPct(ElemMusicList, tc.userPct); got != tc.want {
+		a.themeFonts.e[uikit.ElemMusicList].pct = tc.themePct
+		if got := a.elemPct(uikit.ElemMusicList, tc.userPct); got != tc.want {
 			t.Errorf("%s: elemPct(theme=%d, user=%d) = %d, want %d",
 				tc.name, tc.themePct, tc.userPct, got, tc.want)
 		}
 	}
 	// A dressed element must NOT leak into its neighbours.
 	a.themeFonts = themeFontTable{}
-	a.themeFonts.e[ElemICChatlog].pct = 200
-	if got := a.elemPct(ElemServerChatlog, 100); got != 100 {
+	a.themeFonts.e[uikit.ElemICChatlog].pct = 200
+	if got := a.elemPct(uikit.ElemServerChatlog, 100); got != 100 {
 		t.Errorf("server_chatlog picked up ic_chatlog's size: %d", got)
 	}
 }
@@ -154,13 +155,13 @@ func TestElemPctFolds(t *testing.T) {
 func TestMusicNamePctFoldsTheCanvas(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
-	a.themeFonts.e[ElemMusicName].pct = 100
+	a.themeFonts.e[uikit.ElemMusicName].pct = 100
 
-	full := &themeLayoutCache{textPct: DefaultScalePct} // 1:1 canvas
-	half := &themeLayoutCache{textPct: 50}              // the canvas at half size
+	full := &themeLayoutCache{textPct: uikit.DefaultScalePct} // 1:1 canvas
+	half := &themeLayoutCache{textPct: 50}                    // the canvas at half size
 
-	atFull := a.themedChatPct(ElemMusicName, DefaultScalePct, full)
-	atHalf := a.themedChatPct(ElemMusicName, DefaultScalePct, half)
+	atFull := a.themedChatPct(uikit.ElemMusicName, uikit.DefaultScalePct, full)
+	atHalf := a.themedChatPct(uikit.ElemMusicName, uikit.DefaultScalePct, half)
 	if atFull != 100 {
 		t.Errorf("a 1:1 canvas must be the identity, got %d", atFull)
 	}
@@ -178,7 +179,7 @@ func TestElemLabelFontAtPctKeepsTheUndressedContract(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.themeFonts = themeFontTable{}
 	for _, pct := range []int{50, 100, 200} {
-		if got := a.elemLabelFontAtPct(ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.Font() {
+		if got := a.elemLabelFontAtPct(uikit.ElemMusicName, pct, "Trial ~ Allegro 2001"); got != a.ctx.Font() {
 			t.Errorf("undressed at %d%%: got %p, want the chrome face %p", pct, got, a.ctx.Font())
 		}
 	}
@@ -209,31 +210,31 @@ area_list = 6
 	if n := len(res.faceData); n != 2 {
 		t.Fatalf("interned %d faces, want 2 (one per DISTINCT family)", n)
 	}
-	if res.fontTable.e[ElemShowname].face != res.fontTable.e[ElemMusicList].face {
+	if res.fontTable.e[uikit.ElemShowname].face != res.fontTable.e[uikit.ElemMusicList].face {
 		t.Error("showname and music_list both declare Ace Name — they must share one interned face")
 	}
-	if res.fontTable.e[ElemMessage].face == res.fontTable.e[ElemShowname].face {
+	if res.fontTable.e[uikit.ElemMessage].face == res.fontTable.e[uikit.ElemShowname].face {
 		t.Error("message declares a DIFFERENT family than showname; they must not share a face")
 	}
-	if got := res.fontTable.e[ElemMessage].pct; got != themeFontPct(24) {
+	if got := res.fontTable.e[uikit.ElemMessage].pct; got != themeFontPct(24) {
 		t.Errorf("message pct = %d, want %d", got, themeFontPct(24))
 	}
-	if got := res.fontTable.e[ElemMusicList].pct; got != themeFontPct(6) {
+	if got := res.fontTable.e[uikit.ElemMusicList].pct; got != themeFontPct(6) {
 		t.Errorf("music_list pct = %d, want %d", got, themeFontPct(6))
 	}
-	if !res.fontTable.e[ElemShowname].bold {
+	if !res.fontTable.e[uikit.ElemShowname].bold {
 		t.Error("showname_bold = 1 must land on the table")
 	}
-	if res.fontTable.e[ElemMessage].bold {
+	if res.fontTable.e[uikit.ElemMessage].bold {
 		t.Error("message declares no bold — it must stay false")
 	}
 	// area_list: sized, no family → dressed (its own pinned scale) with no face.
-	al := res.fontTable.e[ElemAreaList]
+	al := res.fontTable.e[uikit.ElemAreaList]
 	if al.face != 0 || al.pct != themeFontPct(6) || !al.dressed() {
 		t.Errorf("area_list = %+v, want sized-but-familyless", al)
 	}
 	// server_chatlog / music_name: undeclared → the zero (pre-#39) entry.
-	for _, el := range []ThemeFontElem{ElemServerChatlog, ElemMusicName} {
+	for _, el := range []uikit.ThemeFontElem{uikit.ElemServerChatlog, uikit.ElemMusicName} {
 		if res.fontTable.e[el].dressed() {
 			t.Errorf("element %d = %+v, want the untouched zero entry", el, res.fontTable.e[el])
 		}
@@ -258,21 +259,21 @@ func TestBuildThemeFontTableFaceCap(t *testing.T) {
 	th, _ := writeThemeFonts(t, "Many", fonts, files)
 	var res themeApply
 	res.buildThemeFontTable(th, nil)
-	if n := len(res.faceData); n != ThemeFaceCap {
-		t.Fatalf("interned %d faces, want the cap %d", n, ThemeFaceCap)
+	if n := len(res.faceData); n != uikit.ThemeFaceCap {
+		t.Fatalf("interned %d faces, want the cap %d", n, uikit.ThemeFaceCap)
 	}
 	over := 0
 	for _, e := range res.fontTable.e {
 		if e.face == 0 {
 			over++
 		}
-		if e.face > ThemeFaceCap {
-			t.Fatalf("face slot %d exceeds the cap %d", e.face, ThemeFaceCap)
+		if e.face > uikit.ThemeFaceCap {
+			t.Fatalf("face slot %d exceeds the cap %d", e.face, uikit.ThemeFaceCap)
 		}
 	}
-	if over != len(theme.FontElements)-ThemeFaceCap {
+	if over != len(theme.FontElements)-uikit.ThemeFaceCap {
 		t.Errorf("%d elements fell back to the client font, want %d",
-			over, len(theme.FontElements)-ThemeFaceCap)
+			over, len(theme.FontElements)-uikit.ThemeFaceCap)
 	}
 }
 
@@ -318,10 +319,10 @@ func TestThemeFontsSuppressedByUserOverride(t *testing.T) {
 			a := newTestApp(t, fullTestApp, nil)
 			tc.apply(a)
 			res := &themeApply{}
-			res.fontTable.e[ElemICChatlog] = themeElemFont{pct: 150, face: 1, bold: true}
+			res.fontTable.e[uikit.ElemICChatlog] = themeElemFont{pct: 150, face: 1, bold: true}
 			res.faceData = [][]byte{openDyslexicOTF}
 			a.landThemeFonts(res)
-			got := a.themeFonts.e[ElemICChatlog]
+			got := a.themeFonts.e[uikit.ElemICChatlog]
 			if got.face != 0 {
 				t.Errorf("face = %d, want 0 (the user's font wins the FAMILY)", got.face)
 			}
@@ -348,7 +349,7 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 		res.fontTable.e[i] = themeElemFont{pct: 200, face: 1, bold: true}
 	}
 	a.landThemeFonts(res)
-	for el := ThemeFontElem(0); el < ThemeFontElemCount; el++ {
+	for el := uikit.ThemeFontElem(0); el < uikit.ThemeFontElemCount; el++ {
 		if a.themeFonts.e[el].dressed() {
 			t.Errorf("element %d still dressed with the setting off: %+v", el, a.themeFonts.e[el])
 		}
@@ -371,7 +372,7 @@ func TestThemeFontsOffRestoresDefaults(t *testing.T) {
 // size, drawn in another.
 func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.logPct, a.oocPct, a.areaPct = DefaultScalePct, DefaultScalePct, DefaultScalePct
+	a.logPct, a.oocPct, a.areaPct = uikit.DefaultScalePct, uikit.DefaultScalePct, uikit.DefaultScalePct
 	a.logs().AppendIC(tab.ICLine{Text: "Objection! That contradicts the autopsy report."})
 	a.logs().AppendOOC(tab.OOCLine{Text: "Welcome to the server, please read the rules.", Speaker: "MOTD"})
 	a.activeState().sess = &courtroom.Session{Areas: []string{"Courtroom 1", "Courtroom 2"}}
@@ -381,16 +382,16 @@ func TestWrapCachesKeyOnResolvedPct(t *testing.T) {
 	a.icWrapped(colW, false)
 	a.oocWrapped(colW)
 	a.areaWrapped(nil, colW, "", areaQuerySlotOwn)
-	if a.drawingPane().icWrapPct != DefaultScalePct || a.drawingPane().oocWrapPct != DefaultScalePct ||
-		a.drawingPane().areaWrap[areaQuerySlotOwn].pct != DefaultScalePct {
+	if a.drawingPane().icWrapPct != uikit.DefaultScalePct || a.drawingPane().oocWrapPct != uikit.DefaultScalePct ||
+		a.drawingPane().areaWrap[areaQuerySlotOwn].pct != uikit.DefaultScalePct {
 		t.Fatalf("undressed wrap keys must be the user zoom: ic=%d ooc=%d area=%d",
 			a.drawingPane().icWrapPct, a.drawingPane().oocWrapPct, a.drawingPane().areaWrap[areaQuerySlotOwn].pct)
 	}
 	// A theme lands with its own sizes — nothing else changes (same log seq, same
 	// width, same font generation), so ONLY the resolved pct can invalidate.
-	a.themeFonts.e[ElemICChatlog].pct = themeFontPct(18)
-	a.themeFonts.e[ElemServerChatlog].pct = themeFontPct(9)
-	a.themeFonts.e[ElemAreaList].pct = themeFontPct(6)
+	a.themeFonts.e[uikit.ElemICChatlog].pct = themeFontPct(18)
+	a.themeFonts.e[uikit.ElemServerChatlog].pct = themeFontPct(9)
+	a.themeFonts.e[uikit.ElemAreaList].pct = themeFontPct(6)
 	a.icWrapped(colW, false)
 	a.oocWrapped(colW)
 	a.areaWrapped(nil, colW, "", areaQuerySlotOwn)
@@ -502,7 +503,7 @@ func TestDeclaredFontInkIgnoresTheParserDefault(t *testing.T) {
 }
 
 // themeFaceInstalled reports a theme face in slot 0.
-func themeFaceInstalled(c *Ctx) bool {
+func themeFaceInstalled(c *uikit.Ctx) bool {
 	const em = 24
 	return c.ThemeFaceRowPitch(0, em) != 0
 }

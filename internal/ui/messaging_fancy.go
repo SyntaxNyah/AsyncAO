@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Group-chat visuals: character icons on every message/member/DM surface, a stable per-person name colour, bubbles with
@@ -85,7 +86,7 @@ func (a *App) drawMsgCharIcon(char, displayName string, cell sdl.Rect) {
 		base := a.activeState().urls.CharIcon(char)
 		if page, ok := a.d.Store.Get(base); ok && len(page.Frames) > 0 {
 			c.DrawTexture(page.Frames[0], cell)
-			c.Border(cell, ColPanelHi)
+			c.Border(cell, uikit.ColPanelHi)
 			return
 		}
 		a.demandMsgIcon(base)
@@ -95,9 +96,9 @@ func (a *App) drawMsgCharIcon(char, displayName string, cell sdl.Rect) {
 	c.Fill(cell, col)
 	initial := strings.ToUpper(displayName)
 	if initial != "" {
-		c.LabelClipped(cell.X+5, cell.Y+2, cell.W-6, initial[:1], ColText)
+		c.LabelClipped(cell.X+5, cell.Y+2, cell.W-6, initial[:1], uikit.ColText)
 	}
-	c.Border(cell, ColPanelHi)
+	c.Border(cell, uikit.ColPanelHi)
 }
 
 // groupChipColor is a group's stable accent (hash of its id) for the list chip and header.
@@ -120,7 +121,7 @@ func msgStamp(at time.Time) string {
 func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, string, bool, string, time.Time)) {
 	c := a.ctx
 	if n == 0 {
-		c.LabelClipped(box.X+6, box.Y+6, box.W-12, "No messages yet — say hi below.", ColTextDim)
+		c.LabelClipped(box.X+6, box.Y+6, box.W-12, "No messages yet — say hi below.", uikit.ColTextDim)
 		return
 	}
 	clipPrev := c.PushClip(box)
@@ -152,24 +153,24 @@ func (a *App) drawChatBubbles(box sdl.Rect, n int, lineAt func(i int) (string, s
 		var fill sdl.Color
 		if mine {
 			bubble = sdl.Rect{X: box.X + box.W - 6 - bw, Y: y, W: bw, H: bubbleH}
-			fill = sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 46}
+			fill = sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: 46}
 		} else {
 			bubble = sdl.Rect{X: box.X + 6 + msgBubbleIconPx + 4, Y: y, W: bw, H: bubbleH}
-			fill = sdl.Color{R: ColPanelHi.R, G: ColPanelHi.G, B: ColPanelHi.B, A: 200}
+			fill = sdl.Color{R: uikit.ColPanelHi.R, G: uikit.ColPanelHi.G, B: uikit.ColPanelHi.B, A: 200}
 			a.drawMsgCharIcon(char, from, sdl.Rect{X: box.X + 4, Y: y, W: msgBubbleIconPx, H: msgBubbleIconPx})
 		}
 		c.Fill(bubble, fill)
-		nameCol := ColAccent
+		nameCol := uikit.ColAccent
 		if !mine {
 			nameCol = nameColor(from, msgNameSat, msgNameVal)
 		}
 		a.ctx.LabelName(bubble.X+6, bubble.Y+2, bubble.W-46, from, nameCol) // CJK-safe name
 		if st := msgStamp(at); st != "" {
-			c.Label(bubble.X+bubble.W-c.TextWidth(st)-6, bubble.Y+2, st, ColTextDim)
+			c.Label(bubble.X+bubble.W-c.TextWidth(st)-6, bubble.Y+2, st, uikit.ColTextDim)
 		}
 		ty := bubble.Y + 18
 		for _, ln := range lines {
-			a.ctx.LabelName(bubble.X+6, ty, bubble.W-12, ln, ColText) // CJK-safe message body
+			a.ctx.LabelName(bubble.X+6, ty, bubble.W-12, ln, uikit.ColText) // CJK-safe message body
 			ty += msgBubbleLineH
 		}
 	}

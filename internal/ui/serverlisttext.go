@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The texts of the server list: the description of a server on one line, the search, and the time of a visit.
@@ -160,7 +161,7 @@ func visitedWhen(now, at time.Time) string {
 }
 
 // cutText shortens text to w pixels in the current face and reports whether it had to.
-func cutText(c *Ctx, text string, w int32, isBold bool) (string, bool) {
+func cutText(c *uikit.Ctx, text string, w int32, isBold bool) (string, bool) {
 	face := c.ChromeFace()
 	width := func(s string) int32 {
 		w, _ := c.FontTextWidth(face, s, isBold)
@@ -179,17 +180,17 @@ func cutText(c *Ctx, text string, w int32, isBold bool) (string, bool) {
 	lo, hi := 0, len(runes)
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if width(strings.TrimRight(string(runes[:mid]), " ")+TruncateEllipsis) <= w {
+		if width(strings.TrimRight(string(runes[:mid]), " ")+uikit.TruncateEllipsis) <= w {
 			lo = mid
 		} else {
 			hi = mid - 1
 		}
 	}
-	return strings.TrimRight(string(runes[:lo]), " ") + TruncateEllipsis, true
+	return strings.TrimRight(string(runes[:lo]), " ") + uikit.TruncateEllipsis, true
 }
 
 // foundSpan is where the search is in a drawn text, in pixels; empty when it is not in it.
-func foundSpan(c *Ctx, text, query string, isBold bool) textSpan {
+func foundSpan(c *uikit.Ctx, text, query string, isBold bool) textSpan {
 	lower := strings.ToLower(text)
 	at := strings.Index(lower, query)
 	if query == "" || at < 0 || len(lower) != len(text) {

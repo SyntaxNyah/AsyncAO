@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The server settings window (toolwindow.go), in the Wardrobe's look and with its parts (wardrobedraw.go). What it
@@ -79,22 +80,22 @@ func (a *App) toggleServerSettings() {
 }
 
 // settingIcons are the pictures a server can name for a group.
-var settingIcons = map[string]Icon{
-	"gear": IconGear, "person": IconPerson, "chat": IconChat, "dice": IconDice, "page": IconPage,
-	"lock": IconLock, "shield": IconShield, "list": IconList, "disk": IconDisk, "globe": IconGlobe,
-	"picture": IconPicture, "scales": IconScales, "note": IconNote, "grid": IconGrid,
-	"star": IconStar, "heart": IconHeart, "folder": IconFolder, "home": IconHome,
-	"hammer": IconHammer, "gag": IconGag,
+var settingIcons = map[string]uikit.Icon{
+	"gear": uikit.IconGear, "person": uikit.IconPerson, "chat": uikit.IconChat, "dice": uikit.IconDice, "page": uikit.IconPage,
+	"lock": uikit.IconLock, "shield": uikit.IconShield, "list": uikit.IconList, "disk": uikit.IconDisk, "globe": uikit.IconGlobe,
+	"picture": uikit.IconPicture, "scales": uikit.IconScales, "note": uikit.IconNote, "grid": uikit.IconGrid,
+	"star": uikit.IconStar, "heart": uikit.IconHeart, "folder": uikit.IconFolder, "home": uikit.IconHome,
+	"hammer": uikit.IconHammer, "gag": uikit.IconGag,
 }
 
-func settingSectionIcon(s *settingSection) Icon {
+func settingSectionIcon(s *settingSection) uikit.Icon {
 	if icon, ok := settingIcons[s.icon]; ok {
 		return icon
 	}
 	if strings.HasPrefix(s.page, settingPluginPrefix) {
-		return IconGrid
+		return uikit.IconGrid
 	}
-	return IconGear
+	return uikit.IconGear
 }
 
 // settingSectionColor tells the area, the server and the plugins apart.
@@ -181,7 +182,7 @@ func (a *App) drawToolSearch(box sdl.Rect, id, search, hint string) (next string
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
 	const mark = wardCheckIcon + 2*wardOutline
-	c.Icon(IconSearch, sdl.Rect{X: box.X + setGap + wardOutline, Y: midY - mark/2, W: mark, H: mark}, wcDim)
+	c.Icon(uikit.IconSearch, sdl.Rect{X: box.X + setGap + wardOutline, Y: midY - mark/2, W: mark, H: mark}, wcDim)
 	fieldX := box.X + 3*setGap + wardOutline
 	return c.TextFieldBare(id, sdl.Rect{X: fieldX, Y: midY - fieldH/2, W: box.X + box.W - fieldX - setGap/2, H: fieldH}, search, hint)
 }
@@ -222,7 +223,7 @@ func (a *App) drawSettingDrawer(r sdl.Rect) {
 // drawerRow is an entry of the drawer at the left, below a heading when it has one.
 type drawerRow struct {
 	head, title      string
-	icon             Icon
+	icon             uikit.Icon
 	col              sdl.Color
 	count            int
 	hasDraft, isOpen bool
@@ -234,7 +235,7 @@ func (a *App) drawToolDrawer(r sdl.Rect, scroll *int32, list func(row func(drawe
 	c.Fill(r, wcDrawer)
 	c.Fill(sdl.Rect{X: r.X + r.W - 1, Y: r.Y, W: 1, H: r.H}, wcLine)
 	if c.OpenDropdown() == "" {
-		*scroll = max(*scroll-c.WheelIn(r)*ScrollStepPx, 0)
+		*scroll = max(*scroll-c.WheelIn(r)*uikit.ScrollStepPx, 0)
 	}
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
@@ -402,7 +403,7 @@ func (a *App) drawSettingBlock(b *settingBlock, r sdl.Rect) {
 	case setBlockRow:
 		a.drawSettingRow(b, r)
 	case setBlockLocked:
-		c.Icon(IconLock, sdl.Rect{X: r.X + setCardPad, Y: r.Y + setCardPad - wardOutline, W: wardIconPx, H: wardIconPx}, wcDim)
+		c.Icon(uikit.IconLock, sdl.Rect{X: r.X + setCardPad, Y: r.Y + setCardPad - wardOutline, W: wardIconPx, H: wardIconPx}, wcDim)
 		for i, line := range b.lines {
 			c.Label(r.X+setCardPad+wardIconPx+setGap, r.Y+setCardPad+int32(i)*setLineH, line, wcDim)
 		}
@@ -416,7 +417,7 @@ func (a *App) drawSettingBlock(b *settingBlock, r sdl.Rect) {
 }
 
 // drawToolHead draws the head of a section: its icon, its title and a line below.
-func (a *App) drawToolHead(r sdl.Rect, icon Icon, col sdl.Color, title, below string) {
+func (a *App) drawToolHead(r sdl.Rect, icon uikit.Icon, col sdl.Color, title, below string) {
 	c := a.ctx
 	box := sdl.Rect{X: r.X, Y: r.Y + (r.H-setHeadIcon)/2, W: setHeadIcon, H: setHeadIcon}
 	c.FillRound(box, a.wardRad(wardRadCard), mixColor(wcPanel, col, setHeadTint))
@@ -430,11 +431,11 @@ func (a *App) drawToolHead(r sdl.Rect, icon Icon, col sdl.Color, title, below st
 func (a *App) toolScroll(id string, r sdl.Rect, scroll, height int32) int32 {
 	c := a.ctx
 	if !c.Ctrl() && c.OpenDropdown() == "" {
-		scroll -= c.WheelIn(r) * ScrollStepPx
+		scroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	c.SetBareBox(true)
 	defer c.SetBareBox(false)
-	return c.VScrollbar(id, sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}, scroll, height, r.H)
+	return c.VScrollbar(id, sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}, scroll, height, r.H)
 }
 
 func (a *App) drawSettingTableRow(b *settingBlock, r sdl.Rect) {
@@ -487,7 +488,7 @@ func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 	case saved:
 		badge := sdl.Rect{X: after, Y: y + (lh-setBadge)/2, W: setBadge, H: setBadge}
 		c.FillRound(badge, setBadge/2, mixColor(wcCard, wcGreen, wardSelectedMix))
-		c.Icon(IconCheck, sdl.Rect{X: badge.X + (setBadge-setBadgeMark)/2, Y: badge.Y + (setBadge-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, wcGreen)
+		c.Icon(uikit.IconCheck, sdl.Rect{X: badge.X + (setBadge-setBadgeMark)/2, Y: badge.Y + (setBadge-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, wcGreen)
 		c.LabelClipped(after+setBadge+setGap/2, y, x+textW-after-setBadge, "Saved", wcGreen)
 	case b.tag:
 		c.LabelClipped(after, y, x+textW-after, "after a restart", wcYellow)

@@ -21,6 +21,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestAFittingMessageNeverScrolls is the no-op half, and it is the one that
@@ -182,7 +183,7 @@ func TestChatCrawlClipRaisesOnlyTheTop(t *testing.T) {
 	// hand an overhanging theme the whole window (see ClipNowhere).
 	for _, top := range []int32{box.Y + box.H, box.Y + box.H + 40} {
 		got := chatCrawlClip(box, top, nil)
-		if got != ClipNowhere {
+		if got != uikit.ClipNowhere {
 			t.Errorf("chatCrawlClip(box, %d) = %+v, want clipNowhere", top, got)
 		}
 		if got.W <= 0 || got.H <= 0 {

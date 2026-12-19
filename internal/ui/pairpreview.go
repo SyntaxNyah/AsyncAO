@@ -6,6 +6,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // pairPreview is the Pair menu's sprite presenter: a backdrop, the partner ghost and your own sprite, wrapped in the
@@ -49,7 +50,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 			p.backdrop.show(env, bgSrc, true)
 		}
 	}
-	c.Border(pv, ColPanelHi)
+	c.Border(pv, uikit.ColPanelHi)
 
 	// Partner ghost first (behind), then me.
 	if a.activeScreen().pairWith >= 0 && a.activeScreen().pairWith < len(a.activeState().sess.Chars) {
@@ -78,7 +79,7 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 		alts := a.activeState().urls.EmoteAlts(me, anim, courtroom.EmoteIdle)
 		p.drawSprite(a, &p.self, env, pv, me, base, alts, a.draftRef().PairOffX, a.draftRef().PairOffY, a.draftRef().Flip, 255)
 	}
-	c.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", ColTextDim)
+	c.Label(pv.X+4, pv.Y+2, "drag your sprite to place — arrow keys nudge 1%", uikit.ColTextDim)
 
 	// Drag anywhere in the stage moves your sprite, the only thing being edited.
 	pressed := c.MouseDown() && !p.prevDown
@@ -122,7 +123,7 @@ func (p *pairPreview) drawSprite(a *App, v *spriteView, env spriteEnv, pv sdl.Re
 	page, ok := v.pageForSource(env)
 	if !ok || len(page.Frames) == 0 || page.H == 0 {
 		c := a.ctx
-		c.Label(pv.X+pv.W/2-c.TextWidth(name)/2, pv.Y+pv.H/2, name, ColTextDim)
+		c.Label(pv.X+pv.W/2-c.TextWidth(name)/2, pv.Y+pv.H/2, name, uikit.ColTextDim)
 		v.show(env, src, true)
 		return
 	}

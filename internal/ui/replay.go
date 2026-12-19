@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Scene recording: record the courtroom event stream, not pixels, to a small .aorec file to reopen and replay natively.
@@ -768,8 +769,8 @@ func (a *App) drawInstantReplayDot(vp sdl.Rect) {
 		backA = 150
 	}
 	c.Fill(r, sdl.Color{R: 0, G: 0, B: 0, A: backA}) // subtle backing so the dot reads on any background
-	c.Border(r, ColPanelHi)
-	col := ColAccent
+	c.Border(r, uikit.ColPanelHi)
+	col := uikit.ColAccent
 	if !hot {
 		col.A = 160 // dim until hovered — present but unobtrusive
 	}
@@ -812,7 +813,7 @@ func (a *App) drawReplayOverlay(w, h int32) {
 	a.drawChatbox(&a.replayRoom.Scene, chatboxSpec{vp: stage}) // M16: the spoken text
 	a.pane = savedPane
 	a.drawReplayWarmBanner(stage) // H5: "Loading scene…" + Skip while the FLAT-replay pre-warm runs
-	c.Label(20, 16, "▶ Replaying — "+a.replayName, ColText)
+	c.Label(20, 16, "▶ Replaying — "+a.replayName, uikit.ColText)
 	if c.Button(sdl.Rect{X: w - 136, Y: 12, W: 120, H: 26}, "■ Stop replay") {
 		a.stopReplay()
 	}
@@ -837,12 +838,12 @@ func (a *App) drawReplayWarmBanner(stage sdl.Rect) {
 	} else if total > 0 {
 		line = fmt.Sprintf("Loading scene… %d / %d ready", w.resident, total)
 	}
-	c.Label(strip.X+12, strip.Y+10, line, ColText)
+	c.Label(strip.X+12, strip.Y+10, line, uikit.ColText)
 	bar := sdl.Rect{X: strip.X + 12, Y: strip.Y + 34, W: strip.W - 120, H: 10}
-	c.Fill(bar, ColPanel)
+	c.Fill(bar, uikit.ColPanel)
 	if total > 0 {
 		fillW := int32(w.resident) * bar.W / int32(total)
-		c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, ColAccent)
+		c.Fill(sdl.Rect{X: bar.X, Y: bar.Y, W: fillW, H: bar.H}, uikit.ColAccent)
 	}
 	if c.Button(sdl.Rect{X: strip.X + strip.W - 96, Y: strip.Y + 30, W: 84, H: 24}, "▶ Skip") {
 		a.endReplayWarm() // play now with whatever has loaded; the rest streams on demand
@@ -873,5 +874,5 @@ func (a *App) drawReplayControls(stage sdl.Rect, w int32) {
 	}
 	bx += 160
 	cur, total := a.replayMessagePos()
-	c.Label(bx, y+6, fmt.Sprintf("message %d / %d", cur, total), ColTextDim)
+	c.Label(bx, y+6, fmt.Sprintf("message %d / %d", cur, total), uikit.ColTextDim)
 }

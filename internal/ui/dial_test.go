@@ -16,6 +16,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	uitab "github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // awaitDial finishes the dial in progress, as a frame does once its result has arrived.
@@ -215,7 +216,7 @@ func liveApp(t *testing.T) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	a := newTestApp(t, fullTestApp, nil)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

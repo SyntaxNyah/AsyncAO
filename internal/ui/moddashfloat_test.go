@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestBanActionSummary pins the human-readable ban/kick summary (the "ban someone 6 hours for
@@ -76,7 +77,7 @@ func TestBanBoxHidesDashboard(t *testing.T) {
 	dr := a.modDashRect(w, h)
 	br := a.banBoxRect(w, h)
 	mx, my := dr.X+4, dr.Y+4
-	if PointIn(mx, my, br) {
+	if uikit.PointIn(mx, my, br) {
 		t.Skip("ban box overlaps the probed dashboard corner on this geometry; fence test is ambiguous")
 	}
 	pointAt(a.ctx, mx, my)

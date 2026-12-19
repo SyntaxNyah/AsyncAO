@@ -16,6 +16,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 //go:embed assets/missingno.webp
@@ -177,7 +178,7 @@ func (a *App) drawMissingSpriteSettings(y int32) int32 {
 	y += fieldH + settBtnGap
 
 	if a.errorSpriteErr != "" {
-		y = a.settingsDesc(pad, y, "Couldn't load that image, so the built-in one is shown: "+a.errorSpriteErr, ColDanger)
+		y = a.settingsDesc(pad, y, "Couldn't load that image, so the built-in one is shown: "+a.errorSpriteErr, uikit.ColDanger)
 	}
 	return y + settSectionGap
 }

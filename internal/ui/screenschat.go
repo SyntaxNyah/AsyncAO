@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // noteChatDrawn adds r to the region the chatbox drew into this frame.
@@ -74,7 +75,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 			c.TakeTripleClick()
 		} else {
 			idx := raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
-			a.chatSelA, a.chatSelB = WordBoundsAt(runes, idx)
+			a.chatSelA, a.chatSelB = uikit.WordBoundsAt(runes, idx)
 			c.TakeDoubleClick()
 		}
 		if a.chatSelB > a.chatSelA {
@@ -287,7 +288,7 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 	// Two rows per column: "label NN%" (the label is the click-to-mute) over a full-width slider.
 	cell := func(i int32, id, label, valText, tip string, val, lo, hi int32, mute *bool) int32 {
 		x := r.X + i*colW
-		labelCol := ColTextDim
+		labelCol := uikit.ColTextDim
 		if mute != nil { // #10: the channel label is a click-to-mute toggle (red = muted)
 			lbl := sdl.Rect{X: x, Y: r.Y, W: colW - 6, H: 16}
 			if c.ClickedIn(lbl) {
@@ -296,13 +297,13 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 				a.persistChannelMute(id, *mute) // survives a restart, and Connect/Disconnect (resetSessionState reseeds it)
 			}
 			if *mute {
-				labelCol = ColDanger
+				labelCol = uikit.ColDanger
 				valText = "muted"
 			}
 			c.Tooltip(lbl, "Click to mute / unmute (the slider level is kept)")
 		}
 		c.Label(x, r.Y+2, label, labelCol)
-		c.LabelClipped(x+c.TextWidth(label)+6, r.Y+2, colW-c.TextWidth(label)-12, valText, ColAccent)
+		c.LabelClipped(x+c.TextWidth(label)+6, r.Y+2, colW-c.TextWidth(label)-12, valText, uikit.ColAccent)
 		track := sdl.Rect{X: x, Y: r.Y + 22, W: colW - 8, H: 14}
 		v := value.Clamp(c.Slider("volstrip:"+id, track, val, hi), lo, hi)
 		if tip != "" {
@@ -332,8 +333,8 @@ func (a *App) drawVolumeStrip(r sdl.Rect) {
 func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	c := a.ctx
 	scr := a.activeScreen()
-	c.Fill(r, a.partPanelOr(partLog, ColPanel)) // per-part tint: the log column can carry its own colour
-	c.Border(r, ColAccent)                      // match the rest of the UI (buttons/OOC box/panels all border in the accent) — playtest: the log panel was the lone grey outline
+	c.Fill(r, a.partPanelOr(partLog, uikit.ColPanel)) // per-part tint: the log column can carry its own colour
+	c.Border(r, uikit.ColAccent)                      // match the rest of the UI (buttons/OOC box/panels all border in the accent) — playtest: the log panel was the lone grey outline
 	// A toggle at the right end drops a compact volume strip above the panel content; the tabs share the rest of the
 	// row.
 	const volBtnW = int32(36)
@@ -366,7 +367,7 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 		}
 	}
 	if scr.volStripOn {
-		c.Border(volBtn, ColAccent) // active cue
+		c.Border(volBtn, uikit.ColAccent) // active cue
 	}
 	c.Tooltip(volBtn, "Show/hide volume sliders on screen (chat stays usable)")
 	innerY := r.Y + btnH + logPanelRowGapPx
@@ -418,7 +419,7 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 		scr.logFilterOpen = !scr.logFilterOpen
 	}
 	if scr.logFilterOpen {
-		c.Border(filterBtn, ColAccent) // active cue, matching the Vol toggle
+		c.Border(filterBtn, uikit.ColAccent) // active cue, matching the Vol toggle
 	}
 	c.Tooltip(filterBtn, "Show/hide advanced filters (only showname / position)")
 	searchX := inner.X + filterBtnW + 4
@@ -586,7 +587,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 		}
 	}
 	if a.warnActive() {
-		c.LabelClipped(pad, oocY-20, w-2*pad, a.warnLine, ColDanger)
+		c.LabelClipped(pad, oocY-20, w-2*pad, a.warnLine, uikit.ColDanger)
 	}
 
 }
@@ -742,7 +743,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 		if c.Button(mR, "Mod") {
 			a.toggleModDash()
 		}
-		c.Border(mR, ColDanger)
+		c.Border(mR, uikit.ColDanger)
 		c.Tooltip(mR, "Moderation tools — server-aware ban / kick")
 		x += modW + btnGap
 	}
@@ -766,7 +767,7 @@ func (a *App) drawICUtilityRowLegacy(clusterX, y2, clusterRight, w, h int32) (in
 		if c.Button(gcR, "Group Chat") {
 			a.toggleMessages()
 		}
-		c.Border(gcR, ColAccent)
+		c.Border(gcR, uikit.ColAccent)
 		c.Tooltip(gcR, "Private DMs & group chats with other AsyncAO players (also Extras → Group Chat)")
 		// No cursor advance: this is the row's last block and nothing reads x after it (staticcheck SA4006).
 	}
@@ -818,7 +819,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 		if c.Button(mR, "Mod") {
 			a.toggleModDash()
 		}
-		c.Border(mR, ColDanger)
+		c.Border(mR, uikit.ColDanger)
 		c.Tooltip(mR, "Moderation tools — server-aware ban / kick")
 		x += 60
 	}
@@ -890,7 +891,7 @@ func (a *App) drawICUtilityRowGrouped(clusterX, y2, clusterRight, w, h int32) (i
 		if c.Button(gcR, "Group Chat") {
 			a.toggleMessages()
 		}
-		c.Border(gcR, ColAccent)
+		c.Border(gcR, uikit.ColAccent)
 		c.Tooltip(gcR, "Private DMs & group chats with other AsyncAO players (also Extras → Group Chat)")
 		x += gcW + 6
 	}
@@ -918,7 +919,7 @@ func (a *App) drawICColorStrip(colorBox sdl.Rect) {
 	swatch := sdl.Rect{X: colorBox.X, Y: colorBox.Y, W: 26, H: colorBox.H}
 	icSel, sw := a.icColorSelected()
 	c.Fill(swatch, sw)
-	c.Border(swatch, ColPanelHi)
+	c.Border(swatch, uikit.ColPanelHi)
 	a.activeScreen().icSwatchRect = swatch // the free-hex wheel anchors here
 	if a.draftRef().ICCustomOn && c.ClickedIn(swatch) {
 		a.activeScreen().showICColorWheel = !a.activeScreen().showICColorWheel // re-open to adjust (re-picking "Custom…" in the dropdown doesn't fire changed)
@@ -1139,7 +1140,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 		if chipW < icBox.W {    // only when it fits inside the field
 			chip := sdl.Rect{X: icBox.X + icBox.W - chipW - 2, Y: icBox.Y + 2, W: chipW, H: icBox.H - 4}
 			c.Fill(chip, sdl.Color{R: 120, G: 30, B: 30, A: 210})
-			c.Label(chip.X+6, chip.Y+(chip.H-14)/2, mutedChipLabel, ColDanger)
+			c.Label(chip.X+6, chip.Y+(chip.H-14)/2, mutedChipLabel, uikit.ColDanger)
 		}
 	}
 	return send
@@ -1149,7 +1150,7 @@ func (a *App) drawICInputRow(icBar sdl.Rect, rowY, w, h, fH int32) (send bool) {
 // next x.
 func (a *App) scaleControl(x, y int32, name string, value *int, step, min, max int) int32 {
 	c := a.ctx
-	x += c.Label(x, y+6, name, ColTextDim) + 4
+	x += c.Label(x, y+6, name, uikit.ColTextDim) + 4
 	if c.Button(sdl.Rect{X: x, Y: y, W: 22, H: btnH}, "-") && *value-step >= min {
 		*value -= step
 		a.saveLayout()

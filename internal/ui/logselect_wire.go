@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // logRowSplit decides whether a log row draws as a bold speaker span (the leading prefix plus the speaker name)
@@ -24,7 +25,7 @@ import (
 // boldEnd is a byte offset into line (nameStart+len(speaker)); convert with utf8.RuneCountInString for rune offsets.
 // Both width lookups are proven here before either caller commits, so a failing SizeUTF8 on the speaker can't
 // leave the prefix painted and then the whole line painted over it.
-func logRowSplit(c *Ctx, font, emojiFont *ttf.Font, line, speaker string, nameOn, bold bool) (nameStart, boldEnd int, ok bool) {
+func logRowSplit(c *uikit.Ctx, font, emojiFont *ttf.Font, line, speaker string, nameOn, bold bool) (nameStart, boldEnd int, ok bool) {
 	if speaker == "" || !(nameOn || bold) {
 		return 0, 0, false
 	}
@@ -190,18 +191,18 @@ func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes [
 // courtroom_fonts.ini elements with their own sizes and families, so the hit-test asks per log.
 func (a *App) logRowFont(which int, text string) *ttf.Font {
 	if which == logSelIC {
-		return a.elemFontFor(ElemICChatlog, a.logPct, text)
+		return a.elemFontFor(uikit.ElemICChatlog, a.logPct, text)
 	}
-	return a.elemFontFor(ElemServerChatlog, a.oocPct, text)
+	return a.elemFontFor(uikit.ElemServerChatlog, a.oocPct, text)
 }
 
 // logRowEmojiFont is logRowFont's emoji twin: the colour-emoji face at the same resolved scale the row's text draws
 // at, so logRowSplit's "needs the per-glyph raster" check matches drawLogLineNamed's.
 func (a *App) logRowEmojiFont(which int) *ttf.Font {
 	if which == logSelIC {
-		return a.elemEmoji(ElemICChatlog, a.logPct)
+		return a.elemEmoji(uikit.ElemICChatlog, a.logPct)
 	}
-	return a.elemEmoji(ElemServerChatlog, a.oocPct)
+	return a.elemEmoji(uikit.ElemServerChatlog, a.oocPct)
 }
 
 // logRowBoldPref reports whether log `which` draws speaker names bold: the global BoldNamesOn toggle OR'd with that
@@ -209,9 +210,9 @@ func (a *App) logRowEmojiFont(which int) *ttf.Font {
 // through this one function.
 func (a *App) logRowBoldPref(which int) bool {
 	if which == logSelIC {
-		return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(ElemICChatlog)
+		return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(uikit.ElemICChatlog)
 	}
-	return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(ElemServerChatlog)
+	return a.d.Prefs.Load().BoldNamesOn() || a.elemBold(uikit.ElemServerChatlog)
 }
 
 // logRowNameStyle resolves the (speaker, nameOn, bold) triple drawLogLineNamed draws display row li of log `which`
@@ -364,7 +365,7 @@ func (a *App) selectLogWord(which int, list sdl.Rect, scroll, lineH int32) {
 	mx, my := c.Mouse()
 	p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 	runes := []rune(a.logLineText(which, p.entry))
-	lo, hi := WordBoundsAt(runes, p.off)
+	lo, hi := uikit.WordBoundsAt(runes, p.off)
 	if hi <= lo {
 		return // empty line — nothing to select
 	}

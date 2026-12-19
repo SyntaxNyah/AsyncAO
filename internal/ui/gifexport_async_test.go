@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // refBases lifts the Base of every ref for terse assertions.
@@ -211,7 +212,7 @@ func TestTickGifLoadPendingKeepsOverlay(t *testing.T) {
 func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	// A native-scale bracket that's a no-op (no font-cache rebuild needed headless).
-	a.ctx.SetTextDevScale(DefaultScalePct)
+	a.ctx.SetTextDevScale(uikit.DefaultScalePct)
 
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
@@ -289,7 +290,7 @@ func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 func newWarmHarness(t *testing.T) (*App, *render.TextureStore) {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.ctx.SetTextDevScale(DefaultScalePct)
+	a.ctx.SetTextDevScale(uikit.DefaultScalePct)
 
 	// Drainer stop: registered FIRST so its cleanup runs LAST (t.Cleanup is
 	// LIFO) — pool.Close/decoder.Close must complete while the drainer below

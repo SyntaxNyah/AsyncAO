@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The server list screen around the list: the bar at the top, the red strip below it and the line at the bottom.
@@ -115,7 +116,7 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 	if a.serverButton(reload, "", look, false) && !a.lobbyFetching {
 		list.press(serverReload, nil)
 	}
-	a.drawServerIcon(IconRefresh, reload, serverIcon+2, look.ink)
+	a.drawServerIcon(uikit.IconRefresh, reload, serverIcon+2, look.ink)
 	c.Tooltip(reload, "Load the list again")
 
 	search := sdl.Rect{X: reload.X - serverGap - serverSearchW, Y: reload.Y, W: serverSearchW, H: serverBarButtonH}
@@ -137,7 +138,7 @@ func (a *App) drawServerSearch(r sdl.Rect) {
 		edge = a.ward.accent
 	}
 	c.RoundRect(r, a.wardRad(wardRadSeg), 1, lcInset, edge)
-	a.drawServerIcon(IconSearch, sdl.Rect{X: r.X + serverGap, Y: r.Y, W: serverSmallIcon, H: r.H}, serverSmallIcon, lcDim)
+	a.drawServerIcon(uikit.IconSearch, sdl.Rect{X: r.X + serverGap, Y: r.Y, W: serverSmallIcon, H: r.H}, serverSmallIcon, lcDim)
 	field := sdl.Rect{X: r.X + serverGap + serverSmallIcon + 2, Y: r.Y + 1, W: r.W - 2*serverGap - serverSmallIcon, H: r.H - 2}
 	if list.search != "" {
 		field.W -= serverBarButtonH

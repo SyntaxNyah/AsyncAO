@@ -4,6 +4,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/text"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -146,7 +147,7 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Tab labels")
-	c.LabelClipped(pad, y+tabLabelRowLabelDY, a.formW, "Click a part to show or hide it; drag parts to reorder them. Choose what sits between the shown parts.", ColTextDim)
+	c.LabelClipped(pad, y+tabLabelRowLabelDY, a.formW, "Click a part to show or hide it; drag parts to reorder them. Choose what sits between the shown parts.", uikit.ColTextDim)
 	y += tabLabelDescH
 	prefs := a.d.Prefs.Load()
 	order := config.ParseTabLabelOrder(prefs.TabLabelOrder)
@@ -158,36 +159,36 @@ func (a *App) drawTabLabelSettings(y int32) int32 {
 	for pos, id := range order {
 		seg := tabLabelSegments[id]
 		on := *seg.field(prefs)
-		bg, fg := ColPanel, ColTextDim
+		bg, fg := uikit.ColPanel, uikit.ColTextDim
 		if on {
-			bg, fg = ColAccent, ColBackground
+			bg, fg = uikit.ColAccent, uikit.ColBackground
 		}
-		border := ColAccent
+		border := uikit.ColAccent
 		if settings.tabLabelDragging && id == settings.tabLabelDragID {
-			border = ColTierYellow // the lifted segment
+			border = uikit.ColTierYellow // the lifted segment
 		}
 		if c.Hovering(rects[pos]) || (settings.tabLabelDragging && id == settings.tabLabelDragID) {
 			c.SetCursor(sdl.CursorResizeWidth)
 		}
-		if c.ButtonCol(rects[pos], seg.label, bg, ColPanelHi, border, fg) {
+		if c.ButtonCol(rects[pos], seg.label, bg, uikit.ColPanelHi, border, fg) {
 			a.d.Prefs.Update(func(sn *config.Settings) { *seg.field(sn) = !on })
 		}
 		c.Tooltip(rects[pos], "Click to show or hide · drag to reorder")
 	}
 	y += btnH + tabLabelRowGap
-	c.Label(pad, y+tabLabelRowLabelDY, tabLabelDelimiterLabel, ColText)
+	c.Label(pad, y+tabLabelRowLabelDY, tabLabelDelimiterLabel, uikit.ColText)
 	delim := prefs.TabLabelDelimiter
 	if next, _ := c.TextField(tabLabelDelimiterFieldID, sdl.Rect{X: pad + tabLabelDelimiterX, Y: y, W: tabLabelDelimiterW, H: fieldH}, delim, config.DefaultTabLabelDelimiter); next != delim {
 		delim = text.Truncate(next, config.MaxTabLabelDelimiterRunes)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TabLabelDelimiter = delim })
 	}
 	hintX := tabLabelDelimiterX + tabLabelDelimiterW + tabLabelRowGap
-	c.LabelClipped(pad+hintX, y+tabLabelRowLabelDY, a.formW-hintX, "shown between enabled parts (blank joins them directly)", ColTextDim)
+	c.LabelClipped(pad+hintX, y+tabLabelRowLabelDY, a.formW-hintX, "shown between enabled parts (blank joins them directly)", uikit.ColTextDim)
 	y += fieldH + tabLabelRowGap
-	c.Label(pad, y+tabChipLabelY, "Preview:", ColTextDim)
+	c.Label(pad, y+tabChipLabelY, "Preview:", uikit.ColTextDim)
 	label := a.tabLabelPreview()
 	pr := sdl.Rect{X: pad + tabLabelPreviewX, Y: y, W: c.TextWidth(label) + tabChipTextPadX, H: tabBarH}
-	drawTabChip(c, pr, ColPanelHi, ColPanelHi, sdl.Color{}, false, label, ColText)
+	drawTabChip(c, pr, uikit.ColPanelHi, uikit.ColPanelHi, sdl.Color{}, false, label, uikit.ColText)
 	return y + tabBarH + tabLabelRowGap
 }
 

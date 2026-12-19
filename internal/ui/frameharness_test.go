@@ -57,6 +57,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -532,7 +533,7 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 		return a
 	}
 	if a.ctx == nil {
-		a.ctx = &Ctx{}
+		a.ctx = &uikit.Ctx{}
 	}
 	if a.tabs == nil {
 		a.activeTab = -1

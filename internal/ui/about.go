@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The built-in About page: who made AsyncAO and the original developers it builds on.
@@ -133,14 +134,14 @@ type aboutFlatLine struct {
 }
 
 // buildAboutFlat reflows every prose block to colW; cached by width in drawAbout so it runs only on resize.
-func (a *App) buildAboutFlat(c *Ctx, colW int32) []aboutFlatLine {
+func (a *App) buildAboutFlat(c *uikit.Ctx, colW int32) []aboutFlatLine {
 	out := make([]aboutFlatLine, 0, len(aboutBlocks)*3)
 	bulletIndent := c.TextWidth("•  ")
 	for bi, b := range aboutBlocks {
-		col := ColText
+		col := uikit.ColText
 		switch b.kind {
 		case abTitle, abAccent:
-			col = ColAccent
+			col = uikit.ColAccent
 		}
 		gap := int32(aboutParaGap)
 		if bi == 0 {
@@ -171,31 +172,31 @@ func (a *App) buildAboutFlat(c *Ctx, colW int32) []aboutFlatLine {
 		}
 	}
 	if a.d.GraphicsName != "" {
-		out = append(out, aboutFlatLine{text: "Drawing with " + a.d.GraphicsName, col: ColTextDim, gap: aboutParaGap})
+		out = append(out, aboutFlatLine{text: "Drawing with " + a.d.GraphicsName, col: uikit.ColTextDim, gap: aboutParaGap})
 	}
 	return out
 }
 
 func (a *App) drawAbout(w, h int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 
 	// Header band: content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "About AsyncAO", ColText)
+	c.Heading(pad, hdrY, "About AsyncAO", uikit.ColText)
 	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.mayoRoamers = a.mayoRoamers[:0] // #234: leave the loose Mayos behind
 		a.screen = a.prevScreen
 		return
 	}
 	top := hdrY + 48
-	c.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, ColPanelHi) // hairline under the header
+	c.Fill(sdl.Rect{X: 0, Y: top - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 	viewH := h - top - pad
 
 	// Centered reading column.
-	colW := w - 2*pad - ScrollBarW - 2*pad
+	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 200, aboutMaxColW)
-	x0 := (w - ScrollBarW - colW) / 2
+	x0 := (w - uikit.ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
@@ -232,7 +233,7 @@ func (a *App) drawAbout(w, h int32) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	a.aboutScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * ScrollStepPx
+	a.aboutScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
 	a.aboutScroll = value.Clamp(a.aboutScroll, 0, maxScroll)
 
 	// PushClip, not a raw SetClipRect, so Hovering() honours the clip: a link or the portrait scrolled behind the
@@ -263,11 +264,11 @@ func (a *App) drawAbout(w, h int32) {
 		// Only draw and hit-test a card while any of it is on screen.
 		if y+ch > top && y < top+viewH {
 			card := sdl.Rect{X: x0, Y: y, W: colW, H: ch}
-			c.Fill(card, CardColor())
-			c.Border(card, ColPanelHi)
+			c.Fill(card, uikit.CardColor())
+			c.Border(card, uikit.ColPanelHi)
 			ry := y + aboutCardPad
 			if g.title != "" {
-				c.Label(x0+aboutCardPad, ry, g.title, ColAccent)
+				c.Label(x0+aboutCardPad, ry, g.title, uikit.ColAccent)
 				ry += lineH + aboutTitleGap
 			}
 			for _, it := range g.items {
@@ -300,7 +301,7 @@ const (
 
 // drawMayoPortrait draws the About Mayo portrait and runs the pet easter egg: clicking her bumps a session counter,
 // wiggles the art and floats a caption. It only hit-tests while the portrait is on screen in the scroll viewport.
-func (a *App) drawMayoPortrait(c *Ctx, tex *sdl.Texture, dst sdl.Rect) {
+func (a *App) drawMayoPortrait(c *uikit.Ctx, tex *sdl.Texture, dst sdl.Rect) {
 	if tex == nil {
 		return
 	}
@@ -336,7 +337,7 @@ func (a *App) drawMayoPortrait(c *Ctx, tex *sdl.Texture, dst sdl.Rect) {
 			msg := mayoPetFlavor(a.mayoPets)
 			cx := dst.X + (dst.W-c.TextWidth(msg))/2
 			cy := dst.Y + 4 - int32(float64(mayoCaptionRise)*frac)
-			col := ColAccent
+			col := uikit.ColAccent
 			col.A = uint8(255 * (1 - frac)) // fade out (if the kit honours text alpha)
 			c.Label(cx, cy, msg, col)
 		}
@@ -436,7 +437,7 @@ func (a *App) spawnMayoRoamer(from sdl.Rect) {
 
 // updateAndDrawRoamers advances every loose Mayo and draws it confined to box (the About scroll viewport).
 // dt is clamped so a tab-away doesn't fling them; when none are loose it just re-stamps the clock.
-func (a *App) updateAndDrawRoamers(c *Ctx, tex *sdl.Texture, box sdl.Rect) {
+func (a *App) updateAndDrawRoamers(c *uikit.Ctx, tex *sdl.Texture, box sdl.Rect) {
 	if len(a.mayoRoamers) == 0 || tex == nil {
 		a.mayoRoamAt = a.now()
 		return

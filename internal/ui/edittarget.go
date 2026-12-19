@@ -4,7 +4,10 @@ package ui
 // The space is a separate field, never deduced from the payload: index 0 and the empty key are both legitimate,
 // so a reader could not tell them apart. Payload accessors answer only for their own space.
 
-import "github.com/SyntaxNyah/AsyncAO/internal/sdl"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 // editSpace names a target's coordinate system, store and resize rules; the zero value means nothing is selected.
 type editSpace uint8
@@ -165,7 +168,7 @@ func handleGripAt(r sdl.Rect, allowed uint8, mx, my int32) uint8 {
 		if m&(1<<uint(i)) == 0 {
 			continue
 		}
-		if PointIn(mx, my, hnd) {
+		if uikit.PointIn(mx, my, hnd) {
 			return handleEdgeMask[i]
 		}
 	}

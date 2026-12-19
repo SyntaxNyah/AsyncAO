@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Replay auto-chapters: a loaded replay gets a jump list of its natural beats (background changes, music changes,
@@ -148,19 +149,19 @@ func (a *App) drawReplayChapters(stage sdl.Rect, w int32) {
 	if panel.X < stage.X {
 		panel.X = stage.X
 	}
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 	for i := int32(0); i < n; i++ {
 		ch := a.replayChapters[i]
 		r := sdl.Rect{X: panel.X + 4, Y: panel.Y + 4 + i*rowH, W: panel.W - 8, H: rowH - 2}
 		if c.Hovering(r) {
-			c.Fill(r, ColPanelHi)
+			c.Fill(r, uikit.ColPanelHi)
 		}
 		cur := " "
 		if a.replayIdx > ch.idx {
 			cur = "·" // already passed — a subtle progress tick
 		}
-		a.ctx.LabelName(r.X+4, r.Y+3, r.W-8, cur+" "+ch.label, ColText) // CJK-safe (embeds showname / bg / music names)
+		a.ctx.LabelName(r.X+4, r.Y+3, r.W-8, cur+" "+ch.label, uikit.ColText) // CJK-safe (embeds showname / bg / music names)
 		if c.ClickedIn(r) {
 			a.replayJumpTo(ch.idx)
 			a.replayChaptersOpen = false

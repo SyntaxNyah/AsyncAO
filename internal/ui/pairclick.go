@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // pairPartnersCap bounds the per-tab pair-tracking map (hard rule 4).
@@ -270,10 +271,10 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	wasActive := a.pairPopWin.dragging || a.pairPopWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.pairPopPanelRect(w, h)
 	pw := panel.W
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, ColPanelHi)
-	c.Heading(panel.X+pad, panel.Y+6, "Pair via /pair <UID>", ColText)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Heading(panel.X+pad, panel.Y+6, "Pair via /pair <UID>", uikit.ColText)
 	closeB := sdl.Rect{X: panel.X + pw - 74 - pad, Y: panel.Y + 4, W: 74, H: btnH}
 	if c.Button(closeB, "Close") {
 		a.activeScreen().pairPopupOpen = false
@@ -282,18 +283,18 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	a.floatWinDrag(&a.pairPopWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: panel.X + panel.W - floatGripSz, Y: panel.Y + panel.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.pairPopWin, grip, panel, pairPopPanelMinW, pairPopPanelMinH, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 	if wasActive && !a.pairPopWin.dragging && !a.pairPopWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelPairPop, panel, w, h)
 	}
 	x := panel.X + 18
 	y := panel.Y + floatTitleH + 10
 	if a.activeScreen().pairPopupChar != "" {
-		c.LabelClipped(x, y, pw-36, "Clicked: "+a.activeScreen().pairPopupChar, ColTextDim)
+		c.LabelClipped(x, y, pw-36, "Clicked: "+a.activeScreen().pairPopupChar, uikit.ColTextDim)
 		y += 22
 	}
 	// Reliable core: an editable UID + Send, pre-filled only on a confident match.
-	c.Label(x, y+5, "UID:", ColTextDim)
+	c.Label(x, y+5, "UID:", uikit.ColTextDim)
 	a.activeScreen().pairPopupUID, _ = c.TextField("pairuid", sdl.Rect{X: x + 40, Y: y, W: 150, H: fieldH}, a.activeScreen().pairPopupUID, "client id")
 	uid := strings.TrimSpace(a.activeScreen().pairPopupUID)
 	if c.Button(sdl.Rect{X: x + 200, Y: y, W: 120, H: btnH}, "Send /pair") && uid != "" {
@@ -305,7 +306,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 	}
 	y += fieldH + 10
 	// Fetch the roster; some servers only have the /ga alias, so offer all three. The reply is parsed regardless.
-	c.Label(x, y+5, "Fetch list:", ColTextDim)
+	c.Label(x, y+5, "Fetch list:", uikit.ColTextDim)
 	bx := x + 78
 	for _, cmd := range []string{"/ga", "/gas", "/getarea"} {
 		bw := c.TextWidth(cmd) + 16
@@ -318,7 +319,7 @@ func (a *App) drawPairPopup(w, h int32, pressed *bool) {
 		bx += bw + 6
 	}
 	y += btnH + 10
-	c.LabelClipped(x, y, pw-36, "Players parsed from the area list: "+strconv.Itoa(len(a.activeScreen().areaPlayers)), ColTextDim)
+	c.LabelClipped(x, y, pw-36, "Players parsed from the area list: "+strconv.Itoa(len(a.activeScreen().areaPlayers)), uikit.ColTextDim)
 	y += 20
 	// The roster takes the remaining height, clear of the resize grip.
 	a.drawPairPlayerList(sdl.Rect{X: x, Y: y, W: pw - 36, H: panel.Y + panel.H - y - 20})
@@ -329,7 +330,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	c := a.ctx
 	scr := a.activeScreen()
 	if len(a.activeScreen().areaPlayers) == 0 {
-		c.LabelClipped(r.X+2, r.Y+4, r.W-4, "No area data yet — run /ga, /gas, or hit Refresh; or type the UID above.", ColTextDim)
+		c.LabelClipped(r.X+2, r.Y+4, r.W-4, "No area data yet — run /ga, /gas, or hit Refresh; or type the UID above.", uikit.ColTextDim)
 		return
 	}
 	if a.playerPct < config.MinLogScalePercent { // uninit / stale → match the log
@@ -338,15 +339,15 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 	lineH := int32(24) * int32(a.playerPct) / 100
 	a.zoomWheel(r, &a.playerPct, config.MinLogScalePercent, config.MaxLogScalePercent) // Ctrl+wheel zooms text
 	if !c.Ctrl() {
-		scr.pairListScroll -= c.WheelIn(r) * ScrollStepPx
+		scr.pairListScroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().areaPlayers)) * lineH
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	scr.pairListScroll = c.VScrollbar("pairlist", track, scr.pairListScroll, contentH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
 	rowY := r.Y - scr.pairListScroll
-	rowW := r.W - ScrollBarW - 6
+	rowW := r.W - uikit.ScrollBarW - 6
 	for _, p := range a.activeScreen().areaPlayers {
 		if rowY > r.Y+r.H {
 			break
@@ -354,7 +355,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 		if rowY >= r.Y-lineH {
 			row := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: lineH - 3}
 			if c.Hovering(row) {
-				c.Fill(row, ColPanelHi)
+				c.Fill(row, uikit.ColPanelHi)
 				if c.Clicked() {
 					a.activeScreen().pairPopupUID = p.uid
 					a.activeScreen().pairPopupChar = p.name
@@ -367,7 +368,7 @@ func (a *App) drawPairPlayerList(r sdl.Rect) {
 			if p.showname != "" && !strings.EqualFold(p.showname, p.name) {
 				label = "[" + p.uid + "]  " + p.showname + "  ·  " + p.name // showname first (the IC name)
 			}
-			c.LabelClippedFont(c.LogFontFor(a.playerPct, label), row.X+6, row.Y+4, row.W-12, label, ColText, false)
+			c.LabelClippedFont(c.LogFontFor(a.playerPct, label), row.X+6, row.Y+4, row.W-12, label, uikit.ColText, false)
 		}
 		rowY += lineH
 	}

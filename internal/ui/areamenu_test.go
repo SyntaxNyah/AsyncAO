@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestAreaMenuRowsAreAllReachableActions pins the area kebab's model (areamenu.go):
@@ -11,7 +12,7 @@ import (
 // keeps the menu open, and the two server rows grey out with no session rather than
 // vanishing.
 func TestAreaMenuRowsAreAllReachableActions(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	for _, row := range areaMenuRows {
 		if row.kind == musicMenuSeparator {
 			continue

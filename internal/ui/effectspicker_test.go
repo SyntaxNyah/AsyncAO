@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestEffectsDropdownSlotIsNoLongerInert — themeslots census: the key now has a
@@ -296,7 +297,7 @@ func TestOverlayIconBakeNeedsAnOrigin(t *testing.T) {
 // KFO's `sound = 0` no-sound idiom.
 func effectPreviewApp(t *testing.T) (*App, []string) {
 	t.Helper()
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {
@@ -443,7 +444,7 @@ func drawableEffectsApp(t *testing.T, iconPath string) *App {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -525,7 +526,7 @@ func TestEffectsDropdownClosedIsZeroAlloc(t *testing.T) {
 // change, so two packs of equal size would otherwise wear each other's icons.
 func TestOverlayIconKeysFollowTheRoster(t *testing.T) {
 	const localIcon = "/themes/t/misc/packb/icons/tv on.png"
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey("packa"): {
@@ -579,7 +580,7 @@ func TestOverlayIconKeysFollowTheRoster(t *testing.T) {
 // old theme's effects until something else invalidates the cache. Same class as
 // the v1.81 theme-font stale-gen fix, and the same shape of guard.
 func TestStaleRosterResultIsDropped(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.themeAppliedGen = 7
 	key := a.overlayRosterKey("transitions")
@@ -623,7 +624,7 @@ func TestStaleRosterResultIsDropped(t *testing.T) {
 // the real resolver goroutine with no Manager and therefore no network rung, so
 // the only thing under test is the marker discipline.
 func TestOverlayManifestFetchedOncePerFolderAndMissesAreCached(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	key := a.overlayRosterKey("transitions")
 
@@ -675,7 +676,7 @@ func effectsPickerRoster(t *testing.T, n int) (*App, *int) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -750,7 +751,7 @@ func TestEffectIconRowsDemandOnlyVisibleRows(t *testing.T) {
 // (courtroom.cpp:2299 calls that very accessor), so the wire must carry the
 // character's own sound rather than the pack's default.
 func TestCharINIRealizationOverridesTheEffectSound(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.activeState().sess = &courtroom.Session{Chars: []courtroom.CharacterSlot{{Name: "Phoenix"}}}
 	a.activeState().sess.MyCharID = 0
@@ -819,11 +820,11 @@ const sfxListTop = 50
 func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	newApp := func(c *Ctx) *App {
+	newApp := func(c *uikit.Ctx) *App {
 		a := newTestApp(t, bareTestApp, &App{ctx: c})
 		a.activeScreen().sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}
 		return a
@@ -890,11 +891,11 @@ func TestRightClickSFXRowPreviewsWithoutSelecting(t *testing.T) {
 func TestRightClickSFXRowActuallyPreviews(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
-	reached := func(c *Ctx, hit func(*App)) (fired bool) {
+	reached := func(c *uikit.Ctx, hit func(*App)) (fired bool) {
 		a := newTestApp(t, bareTestApp, &App{ctx: c})
 		a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base") // an origin: previewSFX proceeds
 		a.activeScreen().sfxChoices = []string{"SFX: auto", "sfx-one", "sfx-two"}

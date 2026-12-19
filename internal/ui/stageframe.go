@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/SyntaxNyah/AsyncAO/internal/sdl"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 // Stage frames: a decorative border around the viewport, chosen in Settings > Display (0 = Off draws nothing).
 // Drawn under the chatbox overlay. The style list must match config's stageFrameKindMax.
@@ -51,11 +54,11 @@ func (a *App) drawStageFrame(vp sdl.Rect) {
 	c := a.ctx
 	switch kind {
 	case stageFrameThin:
-		c.Border(vp, ColPanelHi)
+		c.Border(vp, uikit.ColPanelHi)
 		c.Border(insetRect(vp, 1), sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	case stageFrameAccent:
-		c.Border(vp, ColAccent)
-		c.Border(insetRect(vp, 1), ColAccent)
+		c.Border(vp, uikit.ColAccent)
+		c.Border(insetRect(vp, 1), uikit.ColAccent)
 		c.Border(insetRect(vp, 2), sdl.Color{R: 0, G: 0, B: 0, A: 120})
 	case stageFrameBrass:
 		// Courtroom brass: dark bronze band, bright gold keyline, corner studs.
@@ -74,12 +77,12 @@ func (a *App) drawStageFrame(vp sdl.Rect) {
 		}
 	case stageFrameNeon:
 		// Soft inward glow (fading passes) under one crisp accent line.
-		glow := ColAccent
+		glow := uikit.ColAccent
 		for i := int32(1); i <= 3; i++ {
 			glow.A = uint8(90 - 25*i)
 			c.Border(insetRect(vp, i), glow)
 		}
-		c.Border(vp, ColAccent)
+		c.Border(vp, uikit.ColAccent)
 	case stageFrameFilm:
 		// Matte bands top + bottom with sprocket holes — the film-strip look.
 		black := sdl.Color{R: 8, G: 8, B: 10, A: 230}

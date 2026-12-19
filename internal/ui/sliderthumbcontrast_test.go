@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // GH #50 ("default color of BLACK SLIDER BALL is SCARY!!!"): Ctx.Slider and
@@ -46,7 +47,7 @@ const (
 func sliderThumbFixture(t *testing.T) (*App, *render.CaptureTarget, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
@@ -59,8 +60,8 @@ func sliderThumbFixture(t *testing.T) (*App, *render.CaptureTarget, func()) {
 	a := newTestApp(t, bareTestApp, &App{ctx: ctx})
 	return a, ct, func() {
 		ct.Close()
-		ActiveColors = DefaultColors
-		ApplyThemePalette(theme.Palette{})
+		uikit.ActiveColors = uikit.DefaultColors
+		uikit.ApplyThemePalette(theme.Palette{})
 		cleanup()
 	}
 }
@@ -135,11 +136,11 @@ func TestSliderIdleThumbClearsReadabilityFloor(t *testing.T) {
 		p := &chromePresets[i]
 		t.Run(p.key, func(t *testing.T) {
 			a.applyChromePreset(p.key)
-			trackLuma := Luma(ColPanel)
+			trackLuma := uikit.Luma(uikit.ColPanel)
 			got := sampleSliderIdleThumb(t, a, ct)
-			if d := value.Abs(Luma(got) - trackLuma); d < MinInkContrast {
+			if d := value.Abs(uikit.Luma(got) - trackLuma); d < uikit.MinInkContrast {
 				t.Errorf("%s: idle slider thumb %+v vs track %+v (ColPanel) contrast %d < floor %d",
-					p.key, got, ColPanel, d, MinInkContrast)
+					p.key, got, uikit.ColPanel, d, uikit.MinInkContrast)
 			}
 		})
 	}
@@ -157,11 +158,11 @@ func TestVScrollbarIdleThumbClearsReadabilityFloor(t *testing.T) {
 		p := &chromePresets[i]
 		t.Run(p.key, func(t *testing.T) {
 			a.applyChromePreset(p.key)
-			trackLuma := Luma(ColPanel)
+			trackLuma := uikit.Luma(uikit.ColPanel)
 			got := sampleVScrollbarIdleThumb(t, a, ct)
-			if d := value.Abs(Luma(got) - trackLuma); d < MinInkContrast {
+			if d := value.Abs(uikit.Luma(got) - trackLuma); d < uikit.MinInkContrast {
 				t.Errorf("%s: idle scrollbar thumb %+v vs track %+v (ColPanel) contrast %d < floor %d",
-					p.key, got, ColPanel, d, MinInkContrast)
+					p.key, got, uikit.ColPanel, d, uikit.MinInkContrast)
 			}
 		})
 	}
@@ -178,16 +179,16 @@ func TestSliderIdleThumbFloorSurvivesADerivedPanelHi(t *testing.T) {
 	a, ct, cleanup := sliderThumbFixture(t)
 	defer cleanup()
 
-	ActiveColors = DefaultColors
+	uikit.ActiveColors = uikit.DefaultColors
 	nearBlack := theme.RGB{R: 10, G: 10, B: 12}
-	ApplyThemePalette(theme.Palette{Panel: &nearBlack})
+	uikit.ApplyThemePalette(theme.Palette{Panel: &nearBlack})
 	a.themePalette = theme.Palette{Panel: &nearBlack}
 
-	trackLuma := Luma(ColPanel)
+	trackLuma := uikit.Luma(uikit.ColPanel)
 	got := sampleSliderIdleThumb(t, a, ct)
-	if d := value.Abs(Luma(got) - trackLuma); d < MinInkContrast {
+	if d := value.Abs(uikit.Luma(got) - trackLuma); d < uikit.MinInkContrast {
 		t.Errorf("derived near-black PanelHi: idle slider thumb %+v vs track %+v contrast %d < floor %d",
-			got, ColPanel, d, MinInkContrast)
+			got, uikit.ColPanel, d, uikit.MinInkContrast)
 	}
 }
 
@@ -217,7 +218,7 @@ func TestSliderHoverStillFlipsToAccent(t *testing.T) {
 	cy := sliderIdleTrackRect.Y + sliderIdleTrackRect.H/2
 	rc := frame.RGBAAt(int(cx), int(cy))
 	got := sdl.Color{R: rc.R, G: rc.G, B: rc.B, A: rc.A}
-	if got != ColAccent {
-		t.Errorf("hovering the thumb must still paint ColAccent %+v, got %+v", ColAccent, got)
+	if got != uikit.ColAccent {
+		t.Errorf("hovering the thumb must still paint ColAccent %+v, got %+v", uikit.ColAccent, got)
 	}
 }

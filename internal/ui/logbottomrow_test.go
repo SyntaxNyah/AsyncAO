@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Issue #116: a log row the bottom edge cuts in half still draws, as the top edge's half row does.
@@ -19,7 +20,7 @@ func TestOOCLogDrawsHalfVisibleBottomRow(t *testing.T) {
 	)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -31,11 +32,11 @@ func TestOOCLogDrawsHalfVisibleBottomRow(t *testing.T) {
 
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = ctx
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	for range lineCount {
 		a.pushOOC("MMMMMMMMMMMMMMMM", "", false)
 	}
-	lineH := int32(a.elemFont(ElemServerChatlog, a.oocPct).Height()) + logRowGapPx
+	lineH := int32(a.elemFont(uikit.ElemServerChatlog, a.oocPct).Height()) + logRowGapPx
 	list := sdl.Rect{X: listX, Y: listY, W: listW, H: visibleRows*lineH + lineH/2}
 	a.activeScreen().oocScroll, a.activeScreen().oocStick = 0, false
 	pointAt(ctx, pointerAway, pointerAway)

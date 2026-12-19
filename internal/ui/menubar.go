@@ -24,6 +24,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -84,11 +85,11 @@ type menuBarChrome struct {
 // menuBarColors reads the user's chrome preset, not the Col* globals, which an AO2 theme's stylesheet rewrites.
 func menuBarColors() menuBarChrome {
 	return menuBarChrome{
-		bg:     ActiveColors[kitColPanel],
-		hi:     ActiveColors[kitColPanelHi],
-		border: ActiveColors[kitColAccent],
-		text:   ActiveColors[kitColText],
-		dim:    ActiveColors[kitColTextDim],
+		bg:     uikit.ActiveColors[kitColPanel],
+		hi:     uikit.ActiveColors[kitColPanelHi],
+		border: uikit.ActiveColors[kitColAccent],
+		text:   uikit.ActiveColors[kitColText],
+		dim:    uikit.ActiveColors[kitColTextDim],
 	}
 }
 
@@ -537,7 +538,7 @@ func (a *App) menuBarTitleAt(x, y int32) int {
 		return -1
 	}
 	for i := range menuBarMenus {
-		if PointIn(x, y, a.menuBarTitleRect(i)) {
+		if uikit.PointIn(x, y, a.menuBarTitleRect(i)) {
 			return i
 		}
 	}
@@ -612,7 +613,7 @@ func menuPaneRowFits(pane, row sdl.Rect) bool { return row.Y+row.H <= pane.Y+pan
 
 // menuPaneRowAt returns the row under (x, y), or -1, also for a separator or a row past a clamped pane's bottom.
 func menuPaneRowAt(pane sdl.Rect, items []menuItem, x, y int32) int {
-	if !PointIn(x, y, pane) {
+	if !uikit.PointIn(x, y, pane) {
 		return -1
 	}
 	for i := range items {
@@ -623,7 +624,7 @@ func menuPaneRowAt(pane sdl.Rect, items []menuItem, x, y int32) int {
 		if items[i].kind == menuItemSeparator {
 			continue
 		}
-		if PointIn(x, y, row) {
+		if uikit.PointIn(x, y, row) {
 			return i
 		}
 	}
@@ -726,7 +727,7 @@ func (a *App) menuBarStandDown(w int32) {
 // the UI.
 // The modal is shared with sibling popups, so the release stands down if one holds it; otherwise the courtroom under an
 // open roster menu goes live for a frame.
-func (a *App) menuBarModalFence(c *Ctx) {
+func (a *App) menuBarModalFence(c *uikit.Ctx) {
 	if a.menuBarOpen() {
 		c.SetModal(true)
 		a.menuFenceOn = true
@@ -799,15 +800,15 @@ func (a *App) menuBarInput(w, h int32) {
 		return
 	}
 	switch {
-	case sub >= 0 && PointIn(mx, my, subPane):
+	case sub >= 0 && uikit.PointIn(mx, my, subPane):
 		if r := menuPaneRowAt(subPane, items[sub].sub, mx, my); r >= 0 {
 			a.fireMenuItem(&items[sub].sub[r])
 		}
-	case PointIn(mx, my, pane):
+	case uikit.PointIn(mx, my, pane):
 		if row >= 0 {
 			a.fireMenuItem(&items[row])
 		}
-	case PointIn(mx, my, a.menuBar.strip):
+	case uikit.PointIn(mx, my, a.menuBar.strip):
 		// The strip's empty stretch: swallow, but a press on the bar's background is not a dismissal.
 	default:
 		a.closeMenuBar()

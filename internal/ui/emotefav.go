@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Emote favourites: star the emotes you use and optionally filter the grid to them. Keyed per character by the emote's
@@ -73,12 +74,12 @@ func (a *App) drawEmoteFavStar(cell sdl.Rect, realIdx int) bool {
 	c := a.ctx
 	_, fav := a.activeScreen().emoteFavSet[realIdx]
 	sr := sdl.Rect{X: cell.X + cell.W - emoteFavStarPx, Y: cell.Y, W: emoteFavStarPx, H: emoteFavStarPx}
-	col := ColTextDim
+	col := uikit.ColTextDim
 	if fav {
-		col = ColStar
+		col = uikit.ColStar
 	}
 	if fav || c.Hovering(cell) {
-		c.Fill(sr, ColPanelHi) // backing for contrast only when it matters
+		c.Fill(sr, uikit.ColPanelHi) // backing for contrast only when it matters
 	}
 	c.IconLabel(sr, "★", col)
 	if c.ClickedIn(sr) {
@@ -97,7 +98,7 @@ func (a *App) drawEmoteFavToggle(btn sdl.Rect) {
 	c := a.ctx
 	on := a.d.Prefs.Load().EmoteFavOnly
 	if on { // accent ring so it's clearly engaged
-		c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, ColStar)
+		c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColStar)
 	}
 	if c.Button(btn, "★ Favs") {
 		a.d.Prefs.Update(func(

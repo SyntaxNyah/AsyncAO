@@ -10,6 +10,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -217,11 +218,11 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 	if r.W < classicMinPx || r.H < classicMinPx {
 		return
 	}
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
 	hdr := sdl.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: tornTabHeaderH}
-	c.Fill(hdr, ColPanelHi)
-	c.Label(hdr.X+7, hdr.Y+3, t.title, ColText)
+	c.Fill(hdr, uikit.ColPanelHi)
+	c.Label(hdr.X+7, hdr.Y+3, t.title, uikit.ColText)
 	// Redock is a right-click on the header; in edit mode the tray chip or right-click-reset does it.
 	if !a.classicEdit {
 		c.TooltipAfter("redock:"+t.key, hdr, "Right-click to redock this panel")
@@ -250,7 +251,7 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	// A dark backing strip so the tray reads as chrome; the whole strip suppresses slot-move (overTray).
 	trayStrip := sdl.Rect{X: 0, Y: trayY - 4, W: w, H: 40}
 	c.Fill(trayStrip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-	c.Label(pad, trayY-2, "Pop a tab out into its own movable panel (click again to redock):", ColTierYellow)
+	c.Label(pad, trayY-2, "Pop a tab out into its own movable panel (click again to redock):", uikit.ColTierYellow)
 	overTray := c.MouseIn(trayStrip)
 	tx := int32(pad)
 	for i := range tornTabTable {
@@ -258,16 +259,16 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		_, torn := a.classicOv[t.key]
 		cw := c.TextWidth(t.title) + 18
 		chip := sdl.Rect{X: tx, Y: trayY + 14, W: cw, H: 22}
-		bg := ColPanel
+		bg := uikit.ColPanel
 		switch {
 		case torn:
-			bg = ColAccent // already out → highlighted
+			bg = uikit.ColAccent // already out → highlighted
 		case c.MouseIn(chip):
-			bg = ColPanelHi
+			bg = uikit.ColPanelHi
 		}
 		c.Fill(chip, bg)
-		c.Border(chip, ColAccent)
-		c.LabelClipped(chip.X+6, chip.Y+3, chip.W-12, t.title, ColText)
+		c.Border(chip, uikit.ColAccent)
+		c.LabelClipped(chip.X+6, chip.Y+3, chip.W-12, t.title, uikit.ColText)
 		if c.Clicked() && c.MouseIn(chip) {
 			if torn {
 				a.clearClassicSlot(t.key) // redock
@@ -287,15 +288,15 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 		}
 		ow := c.TextWidth(label) + 18
 		ooChip := sdl.Rect{X: tx, Y: trayY + 14, W: ow, H: 22}
-		bg := ColPanel
+		bg := uikit.ColPanel
 		if inTab {
-			bg = ColAccent
+			bg = uikit.ColAccent
 		} else if c.MouseIn(ooChip) {
-			bg = ColPanelHi
+			bg = uikit.ColPanelHi
 		}
 		c.Fill(ooChip, bg)
-		c.Border(ooChip, ColTierYellow)
-		c.LabelClipped(ooChip.X+6, ooChip.Y+3, ooChip.W-12, label, ColText)
+		c.Border(ooChip, uikit.ColTierYellow)
+		c.LabelClipped(ooChip.X+6, ooChip.Y+3, ooChip.W-12, label, uikit.ColText)
 		c.Tooltip(ooChip, "OOC chat: its own box (new) or back as a tab in the log panel (the old way)")
 		if c.Clicked() && c.MouseIn(ooChip) {
 			a.d.Prefs.Update(func(
@@ -318,15 +319,15 @@ func (a *App) drawClassicTabTray(w, h int32) bool {
 	gcLabel := "Group Chat"
 	gw := c.TextWidth(gcLabel) + 18
 	gcChip := sdl.Rect{X: tx, Y: trayY + 14, W: gw, H: 22}
-	bg := ColPanel
+	bg := uikit.ColPanel
 	if gcPlaced {
-		bg = ColAccent // has a home → highlighted
+		bg = uikit.ColAccent // has a home → highlighted
 	} else if c.MouseIn(gcChip) {
-		bg = ColPanelHi
+		bg = uikit.ColPanelHi
 	}
 	c.Fill(gcChip, bg)
-	c.Border(gcChip, ColAccent)
-	c.LabelClipped(gcChip.X+6, gcChip.Y+3, gcChip.W-12, gcLabel, ColText)
+	c.Border(gcChip, uikit.ColAccent)
+	c.LabelClipped(gcChip.X+6, gcChip.Y+3, gcChip.W-12, gcLabel, uikit.ColText)
 	c.Tooltip(gcChip, "Give the Group Chat / DMs panel a fixed home here (then drag it). Open it with Extras → Group Chat.")
 	if c.Clicked() && c.MouseIn(gcChip) {
 		if gcPlaced {

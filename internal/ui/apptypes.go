@@ -17,6 +17,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // activeState returns the state of the pass in progress: an explicit pass override (pinned/editor draw), else the
@@ -295,15 +296,15 @@ type themeApply struct {
 	userFontsDir string
 	// panelFace / panelPct are the resolved per-panel overrides: a 1-based index into faceData and a percent, both 0
 	// for "no override". Kept apart from fontTable so the precedence ladder lives in landThemeFonts.
-	panelFace [ThemeFontElemCount]int
-	panelPct  [ThemeFontElemCount]int
+	panelFace [uikit.ThemeFontElemCount]int
+	panelPct  [uikit.ThemeFontElemCount]int
 	// backdropLuma is the average luma of the theme's art behind each font element's rect; backdropSampled says
 	// whether there was any art. Filled here because res.images is only reachable on the apply goroutine (hard
 	// rule 2); used by the render-thread ink guard. Two arrays so the zero value means unknown: an int sentinel
 	// would read an unfilled themeApply as a black backdrop, which silently keeps black ink. Unsampled falls back
 	// to ColPanel (theme_layout.go's stage else-branch).
-	backdropLuma    [ThemeFontElemCount]int
-	backdropSampled [ThemeFontElemCount]bool
+	backdropLuma    [uikit.ThemeFontElemCount]int
+	backdropSampled [uikit.ThemeFontElemCount]bool
 }
 
 // themeStemChatbox is the chatbox skin's stem in themeTex / T1.

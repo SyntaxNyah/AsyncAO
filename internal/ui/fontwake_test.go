@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // startWakeQueue starts SDL's event queue with the wake event registered and returns a drain that reports a wake.
@@ -17,11 +18,11 @@ func startWakeQueue(t *testing.T) (drainWake func() bool) {
 		t.Skipf("SDL unavailable: %v", err)
 	}
 	t.Cleanup(sdl.Quit)
-	EnsureWakeEvent()
+	uikit.EnsureWakeEvent()
 	return func() bool {
 		woke := false
 		for ev := sdl.PollEvent(); ev != nil; ev = sdl.PollEvent() {
-			if IsWakeEvent(ev) {
+			if uikit.IsWakeEvent(ev) {
 				woke = true
 			}
 		}

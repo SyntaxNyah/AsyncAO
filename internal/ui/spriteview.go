@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // spriteSource is one sprite page to present: its asset base, fallback spellings, asset type for a fetch and the
@@ -114,7 +115,7 @@ func (v *spriteView) pageForSource(env spriteEnv) (*render.TexturePage, bool) {
 
 // draw paints page into dst with alpha/flip and the char.ini scaling filter. animated loops page frames on the
 // per-source clock; false draws frame 0 (a static backdrop).
-func (v *spriteView) draw(c *Ctx, env spriteEnv, page *render.TexturePage, dst sdl.Rect, style spriteStyle) bool {
+func (v *spriteView) draw(c *uikit.Ctx, env spriteEnv, page *render.TexturePage, dst sdl.Rect, style spriteStyle) bool {
 	if c == nil || page == nil || len(page.Frames) == 0 {
 		return false
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // AsyncAO chrome themes: user-pickable palettes for the client UI, independent of AO2 courtroom themes.
@@ -25,7 +26,7 @@ type chromePreset struct {
 
 // chromePresets are the built-in chrome palettes; "dark" mirrors the stock look, "soft"/"warm" are lower contrast.
 var chromePresets = []chromePreset{
-	{"dark", "Dark", DefaultColors},
+	{"dark", "Dark", uikit.DefaultColors},
 	{"soft", "Soft Dark", [7]sdl.Color{ // gentle contrast, one calm blue accent, warm-neutral dark
 		{R: 28, G: 30, B: 34, A: 255}, {R: 40, G: 43, B: 49, A: 255}, {R: 55, G: 59, B: 67, A: 255},
 		{R: 122, G: 174, B: 232, A: 255}, {R: 221, G: 223, B: 228, A: 255}, {R: 148, G: 152, B: 160, A: 255},
@@ -70,7 +71,7 @@ func chromePresetIndex(key string) int {
 // customChromeColors builds the Custom palette: each slot is its saved hex colour, or the stock dark colour if
 // blank or unparseable.
 func (a *App) customChromeColors() [7]sdl.Color {
-	out := DefaultColors
+	out := uikit.DefaultColors
 	hex := a.d.Prefs.Load().CustomChromeHex
 	for i := range out {
 		if c, ok := parse.HexColor(hex[i]); ok {
@@ -80,13 +81,13 @@ func (a *App) customChromeColors() [7]sdl.Color {
 	}
 	// Readability floor: a Custom scheme gets no theme overlay, so re-derive Text from the Panel's lightness when
 	// it would vanish into the Panel.
-	if value.Abs(Luma(out[4])-Luma(out[1])) < MinInkContrast {
-		if Luma(out[1]) < PaletteLightPanelLuma {
-			out[4] = DefaultColors[4] // light ink on a dark panel
+	if value.Abs(uikit.Luma(out[4])-uikit.Luma(out[1])) < uikit.MinInkContrast {
+		if uikit.Luma(out[1]) < uikit.PaletteLightPanelLuma {
+			out[4] = uikit.DefaultColors[4] // light ink on a dark panel
 		} else {
-			out[4] = PaletteDarkText // dark ink on a light panel
+			out[4] = uikit.PaletteDarkText // dark ink on a light panel
 		}
-		out[5] = ScaleColor(out[4], PaletteDimPct)
+		out[5] = uikit.ScaleColor(out[4], uikit.PaletteDimPct)
 	}
 	return out
 }
@@ -95,11 +96,11 @@ func (a *App) customChromeColors() [7]sdl.Color {
 // colour-keyed text cache. The "custom" key reads the saved colours.
 func (a *App) applyChromePreset(key string) {
 	if key == chromeCustomKey {
-		ActiveColors = a.customChromeColors()
+		uikit.ActiveColors = a.customChromeColors()
 	} else {
-		ActiveColors = chromePresets[chromePresetIndex(key)].colors
+		uikit.ActiveColors = chromePresets[chromePresetIndex(key)].colors
 	}
-	ApplyThemePalette(a.themePalette) // restore the new base, then re-lay the theme over it
+	uikit.ApplyThemePalette(a.themePalette) // restore the new base, then re-lay the theme over it
 	a.ctx.PurgeTextCache()
 }
 
@@ -109,7 +110,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	cur := a.d.Prefs.Load().ChromeTheme()
-	c.Label(pad, y, "Client UI colours — AsyncAO's own panels, separate from AO2 courtroom themes.", ColTextDim)
+	c.Label(pad, y, "Client UI colours — AsyncAO's own panels, separate from AO2 courtroom themes.", uikit.ColTextDim)
 	y += 24
 	// Quick accent picker: edits just the accent of the Custom scheme.
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 170, H: btnH}, "Customize accent…") {
@@ -117,7 +118,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 		a.applyChromePreset(chromeCustomKey)
 		a.chromeEditSlot = 3 // the Accent slot → the wheel below edits it directly
 	}
-	c.LabelClipped(pad+180, y+5, w-pad-180-ScrollBarW, "Recolour the whole UI accent — or pick a preset / edit every colour below.", ColTextDim)
+	c.LabelClipped(pad+180, y+5, w-pad-180-uikit.ScrollBarW, "Recolour the whole UI accent — or pick a preset / edit every colour below.", uikit.ColTextDim)
 	y += btnH + 12
 	x := pad
 	for i := range chromePresets {
@@ -125,12 +126,12 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 		sw := sdl.Rect{X: x, Y: y + 3, W: 22, H: 22}
 		c.Fill(sw, p.colors[1])                                         // Panel
 		c.Fill(sdl.Rect{X: x + 14, Y: y + 3, W: 8, H: 22}, p.colors[3]) // Accent stripe
-		c.Border(sw, ColTextDim)
+		c.Border(sw, uikit.ColTextDim)
 		bw := c.TextWidth(p.name) + 18
 		btn := sdl.Rect{X: x + 26, Y: y, W: bw, H: btnH}
 		clicked := c.Button(btn, p.name)
 		if p.key == cur {
-			c.Border(btn, ColAccent) // ring the active preset
+			c.Border(btn, uikit.ColAccent) // ring the active preset
 		}
 		if clicked {
 			{
@@ -152,7 +153,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 	csw := sdl.Rect{X: x, Y: y + 3, W: 22, H: 22}
 	c.Fill(csw, custom[1])                                        // Panel
 	c.Fill(sdl.Rect{X: x + 14, Y: y + 3, W: 8, H: 22}, custom[3]) // Accent stripe
-	c.Border(csw, ColTextDim)
+	c.Border(csw, uikit.ColTextDim)
 	cbw := c.TextWidth("Custom") + 18
 	cbtn := sdl.Rect{X: x + 26, Y: y, W: cbw, H: btnH}
 	if c.Button(cbtn, "Custom") {
@@ -160,7 +161,7 @@ func (a *App) drawChromeSettings(y, _ int32) int32 {
 		a.applyChromePreset(chromeCustomKey)
 	}
 	if cur == chromeCustomKey {
-		c.Border(cbtn, ColAccent) // ring the active scheme
+		c.Border(cbtn, uikit.ColAccent) // ring the active scheme
 	}
 	y += btnH + 10
 	if cur == chromeCustomKey { // edit the colours only when Custom is the active scheme
@@ -177,9 +178,9 @@ type shapePickerEntry struct {
 
 // shapePickerEntries are the built-in shape presets; sharp leads as the default.
 var shapePickerEntries = []shapePickerEntry{
-	{ShapeSharp, "Sharp"},
-	{ShapeRounded, "Rounded"},
-	{ShapePillKey, "Pill"},
+	{uikit.ShapeSharp, "Sharp"},
+	{uikit.ShapeRounded, "Rounded"},
+	{uikit.ShapePillKey, "Pill"},
 }
 
 // drawShapeSettings draws a button per shape preset, plus a corner-radius slider for "rounded" only.
@@ -189,7 +190,7 @@ func (a *App) drawShapeSettings(y int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	cur := a.d.Prefs.ChromeShape()
-	c.Label(pad, y, "Client UI shape — rounds AsyncAO's own buttons & panels; hit areas are unchanged.", ColTextDim)
+	c.Label(pad, y, "Client UI shape — rounds AsyncAO's own buttons & panels; hit areas are unchanged.", uikit.ColTextDim)
 	y += 24
 	x := pad
 	for i := range shapePickerEntries {
@@ -198,7 +199,7 @@ func (a *App) drawShapeSettings(y int32) int32 {
 		btn := sdl.Rect{X: x, Y: y, W: bw, H: btnH}
 		clicked := c.Button(btn, e.name)
 		if e.key == cur {
-			c.Border(btn, ColAccent) // ring the active preset
+			c.Border(btn, uikit.ColAccent) // ring the active preset
 		}
 		if clicked && e.key != cur {
 			a.d.Prefs.SetChromeShape(e.key)
@@ -213,17 +214,17 @@ func (a *App) drawShapeSettings(y int32) int32 {
 	}
 	y += btnH + 12
 	// Corner-radius tier slider, only for rounded (pill is a full half-radius, sharp has no corners).
-	if cur == ShapeRounded {
-		c.Label(pad, y, "Corner radius", ColTextDim)
+	if cur == uikit.ShapeRounded {
+		c.Label(pad, y, "Corner radius", uikit.ColTextDim)
 		y += 20
 		tier := int32(a.d.Prefs.ChromeShapeTier())
 		// Slider yields a value in [0, ShapeRadiusTiers-1]; apply + rebuild on change.
-		if nv := c.Slider("shapeTier", sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, tier, ShapeRadiusTiers-1); nv != tier {
+		if nv := c.Slider("shapeTier", sdl.Rect{X: pad, Y: y, W: 220, H: fieldH}, tier, uikit.ShapeRadiusTiers-1); nv != tier {
 			a.d.Prefs.SetChromeShapeTier(int(nv))
 			// All tiers' masks are already resident, so a tier change only needs the per-frame resolve.
 			a.refreshShapeMasks()
 		}
-		c.Label(pad+230, y+2, "smaller … larger", ColTextDim)
+		c.Label(pad+230, y+2, "smaller … larger", uikit.ColTextDim)
 		y += fieldH + 10
 	}
 	return y + 6
@@ -241,7 +242,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 			col := sdl.Color(c)
 			return col
 		}
-		return DefaultColors[i] // stock dark for blank / unparseable
+		return uikit.DefaultColors[i] // stock dark for blank / unparseable
 	}
 	apply := func(i int, col sdl.Color) {
 		hex[i] = fmt.Sprintf("%02x%02x%02x", col.R, col.G, col.B)
@@ -252,16 +253,16 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 		a.chromeEditSlot = 0
 	}
 
-	c.LabelClipped(pad, y, a.formW, "Pick a colour, then drag the wheel / brightness or type a hex. Untouched slots stay stock dark.", ColTextDim)
+	c.LabelClipped(pad, y, a.formW, "Pick a colour, then drag the wheel / brightness or type a hex. Untouched slots stay stock dark.", uikit.ColTextDim)
 	y += 24
 	// Swatch row — click to choose which kit colour the wheel edits.
 	sx := pad
 	for i := range labels {
 		sw := sdl.Rect{X: sx, Y: y, W: 28, H: 28}
 		c.Fill(sw, colOf(i))
-		ring := ColTextDim
+		ring := uikit.ColTextDim
 		if i == a.chromeEditSlot {
-			ring = ColAccent
+			ring = uikit.ColAccent
 		}
 		c.Border(sw, ring)
 		if c.ClickedIn(sw) {
@@ -272,7 +273,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 	}
 	y += 36
 	sel := a.chromeEditSlot
-	c.Label(pad, y, "Editing: "+labels[sel], ColAccent)
+	c.Label(pad, y, "Editing: "+labels[sel], uikit.ColAccent)
 	y += 22
 
 	y = a.wheelHexEditor(y, "chromehex", &a.chromeHexBuf, colOf(sel), func(col sdl.Color) {
@@ -306,8 +307,8 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	ang := hh * 2 * math.Pi
 	dotX := wheel.X + int32(rad+math.Cos(ang)*ss*rad)
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*ss*rad)
-	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
-	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
+	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
+	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
 	if c.MouseDown() && c.Hovering(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
@@ -324,9 +325,9 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 		rr, gg, bb := hsvToRGB(hh, ss, br)
 		c.Fill(sdl.Rect{X: slR.X, Y: slR.Y + i, W: slR.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
 	}
-	c.Border(slR, ColPanelHi)
+	c.Border(slR, uikit.ColPanelHi)
 	knobY := slR.Y + int32((1-vv)*float64(slR.H-4))
-	c.Border(sdl.Rect{X: slR.X - 2, Y: knobY, W: slR.W + 4, H: 4}, ColText)
+	c.Border(sdl.Rect{X: slR.X - 2, Y: knobY, W: slR.W + 4, H: 4}, uikit.ColText)
 	if c.MouseDown() && c.Hovering(slR) {
 		nv := value.Clamp(1-float64(my-slR.Y)/float64(slR.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
@@ -335,7 +336,7 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	// Live swatch + hex field for the edited colour.
 	hx := slR.X + slR.W + 20
 	c.Fill(sdl.Rect{X: hx, Y: y, W: 90, H: 34}, cur)
-	c.Border(sdl.Rect{X: hx, Y: y, W: 90, H: 34}, ColPanelHi)
+	c.Border(sdl.Rect{X: hx, Y: y, W: 90, H: 34}, uikit.ColPanelHi)
 	if c.Focused() != fieldID {
 		*hexBuf = fmt.Sprintf("%02x%02x%02x", cur.R, cur.G, cur.B) // reflect wheel/slider edits when not typing
 	}
@@ -346,13 +347,13 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 			apply(col)
 		}
 	}
-	c.Label(hx, y+42+fieldH+4, "hex code", ColTextDim)
+	c.Label(hx, y+42+fieldH+4, "hex code", uikit.ColTextDim)
 	return y + diam + 14
 }
 
 // refreshShapeMasks gives the kit the chrome shape's masks for this frame, building them when the preset changed.
 func (a *App) refreshShapeMasks() {
 	shape := a.d.Prefs.ChromeShape()
-	a.chromeShaped = shape != ShapeSharp
+	a.chromeShaped = shape != uikit.ShapeSharp
 	a.ctx.SetShapeMasks(a.shapes.Masks(a.d.Store, shape, a.d.Prefs.ChromeShapeTier(), a.now()))
 }

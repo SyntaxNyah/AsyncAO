@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestThemeFitPreviewHintOnlyWithADesign: a theme without courtroom_design.ini shows its notice alone, not the
@@ -20,7 +21,7 @@ func TestThemeFitPreviewHintOnlyWithADesign(t *testing.T) {
 	defer cleanup()
 	box := sdl.Rect{W: boxW, H: boxH}
 	band := sdl.Rect{X: box.X + 1, Y: box.Y + 1, W: box.W - 2, H: hintBand}
-	notice := sdl.Rect{X: box.X + noticeInset, Y: box.Y + noticeInset, W: box.W - 2*noticeInset, H: UIFontSize}
+	notice := sdl.Rect{X: box.X + noticeInset, Y: box.Y + noticeInset, W: box.W - 2*noticeInset, H: uikit.UIFontSize}
 	clearAndDraw := func() []byte {
 		_ = a.ctx.Ren.SetDrawColor(0, 0, 0, 255)
 		_ = a.ctx.Ren.Clear()

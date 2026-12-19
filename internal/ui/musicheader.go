@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -351,7 +352,7 @@ func (a *App) openMusicMenuFromButton(at sdl.Point, themed bool, from musicMenuS
 
 // musicMenuFence holds and releases the modal for the open menu, and closes it when its surface is gone. A stranded
 // modalOn freezes the UI.
-func (a *App) musicMenuFence(c *Ctx) {
+func (a *App) musicMenuFence(c *uikit.Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == a.activeScreen().musicMenuTab
 	if a.activeScreen().musicMenuOpen && !live {
@@ -407,26 +408,26 @@ func (a *App) drawMusicMenu(w, h int32) {
 	c := a.ctx
 	themed := a.activeScreen().musicMenuThemed
 	panel := a.musicMenuRect(w, h, themed)
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4
 	for i, row := range musicMenuRows {
 		if !a.musicMenuRowDrawn(i, themed) {
 			continue
 		}
 		if row.kind == musicMenuSeparator {
-			c.Fill(sdl.Rect{X: panel.X + musicMenuPadX, Y: y + musicMenuSepH/2, W: panel.W - 2*musicMenuPadX, H: 1}, ColPanelHi)
+			c.Fill(sdl.Rect{X: panel.X + musicMenuPadX, Y: y + musicMenuSepH/2, W: panel.W - 2*musicMenuPadX, H: 1}, uikit.ColPanelHi)
 			y += musicMenuSepH
 			continue
 		}
 		r := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: musicMenuItemH - 2}
 		enabled := a.musicMenuRowEnabled(row.kind)
-		ink := ColText
+		ink := uikit.ColText
 		if !enabled {
-			ink = ColTextDim
+			ink = uikit.ColTextDim
 		}
 		if enabled && c.MouseIn(r) {
-			c.Fill(r, ColPanelHi)
+			c.Fill(r, uikit.ColPanelHi)
 			if c.Clicked() {
 				a.musicMenuAct(row.kind)
 				c.TakeClick()

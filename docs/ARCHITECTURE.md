@@ -494,8 +494,8 @@ so a release hit-tests where it actually happened.
   (`browseForFolder`, a `FolderBrowserDialog` the in-app browser doesn't
   replace today); the in-app browser is the proven escalation path if that
   one ever fails foreground the same way.
-- **Overlay fences make a single-pass kit occlusion-aware**
-  (`overlayfence.go`). Because the pass is immediate-mode, a widget drawn
+- **Overlays make a single-pass kit occlusion-aware**
+  (`internal/uikit/overlays.go`). Because the pass is immediate-mode, a widget drawn
   early cannot know a widget drawn later will paint over it — so chrome
   clicks leaked through to the theme underneath. The fix follows the
   house idiom of *publishing a rect others consult* (`c.modalOn`,

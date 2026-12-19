@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestTabWalksTheChatChainInEveryLayout: Tab from the IC input must reach that layout's OOC field (whichever id it
@@ -107,7 +108,7 @@ func TestTabRankCoversEveryChatFieldID(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"logsearch", "musicsearch", "areasearch", "noteadd", "pmmsg", "ic-split", "palette_q", "pairsearch", ""} {
-		if got := ChatTabRank(id); got != TabRankNone {
+		if got := ChatTabRank(id); got != uikit.TabRankNone {
 			t.Errorf("ChatTabRank(%q) = %d, want TabRankNone", id, got)
 		}
 	}
@@ -127,12 +128,12 @@ func TestInkReadabilityGuard(t *testing.T) {
 	if lum < 18 || lum > 32 {
 		t.Fatalf("avgSkinLuma = %d, want ≈24 for the flat dark skin", lum)
 	}
-	black := Luma(sdl.Color{R: 16, G: 16, B: 16, A: 255})
-	white := Luma(sdl.Color{R: 235, G: 235, B: 235, A: 255})
-	if value.Abs(black-lum) >= MinInkContrast {
+	black := uikit.Luma(sdl.Color{R: 16, G: 16, B: 16, A: 255})
+	white := uikit.Luma(sdl.Color{R: 235, G: 235, B: 235, A: 255})
+	if value.Abs(black-lum) >= uikit.MinInkContrast {
 		t.Error("near-black ink on a dark skin must fall below the contrast floor")
 	}
-	if value.Abs(white-lum) < MinInkContrast {
+	if value.Abs(white-lum) < uikit.MinInkContrast {
 		t.Error("white ink on a dark skin must clear the contrast floor")
 	}
 
@@ -148,33 +149,33 @@ func TestInkReadabilityGuard(t *testing.T) {
 // GrayGarden = black on black settings) gets readable ink re-derived from
 // the panel's lightness; switching back restores the stock palette.
 func TestApplyThemePaletteReadabilityFloor(t *testing.T) {
-	defer ApplyThemePalette(theme.Palette{}) // restore stock for other tests
+	defer uikit.ApplyThemePalette(theme.Palette{}) // restore stock for other tests
 	rgb := func(r, g, b uint8) *theme.RGB { return &theme.RGB{R: r, G: g, B: b} }
 
 	// Black-on-black sheet → light ink wins.
-	ApplyThemePalette(theme.Palette{Text: rgb(10, 10, 10), Panel: rgb(18, 18, 20)})
-	if value.Abs(Luma(ColText)-Luma(ColPanel)) < MinInkContrast {
-		t.Errorf("dark-on-dark sheet kept unreadable ink: text %v panel %v", ColText, ColPanel)
+	uikit.ApplyThemePalette(theme.Palette{Text: rgb(10, 10, 10), Panel: rgb(18, 18, 20)})
+	if value.Abs(uikit.Luma(uikit.ColText)-uikit.Luma(uikit.ColPanel)) < uikit.MinInkContrast {
+		t.Errorf("dark-on-dark sheet kept unreadable ink: text %v panel %v", uikit.ColText, uikit.ColPanel)
 	}
 
 	// White-on-white sheet → dark ink wins.
-	ApplyThemePalette(theme.Palette{Text: rgb(245, 245, 245), Panel: rgb(230, 230, 235)})
-	if value.Abs(Luma(ColText)-Luma(ColPanel)) < MinInkContrast {
-		t.Errorf("light-on-light sheet kept unreadable ink: text %v panel %v", ColText, ColPanel)
+	uikit.ApplyThemePalette(theme.Palette{Text: rgb(245, 245, 245), Panel: rgb(230, 230, 235)})
+	if value.Abs(uikit.Luma(uikit.ColText)-uikit.Luma(uikit.ColPanel)) < uikit.MinInkContrast {
+		t.Errorf("light-on-light sheet kept unreadable ink: text %v panel %v", uikit.ColText, uikit.ColPanel)
 	}
-	if Luma(ColText) >= PaletteLightPanelLuma {
+	if uikit.Luma(uikit.ColText) >= uikit.PaletteLightPanelLuma {
 		t.Error("light panels must take dark ink, not light")
 	}
 
 	// A readable sheet passes through untouched.
-	ApplyThemePalette(theme.Palette{Text: rgb(220, 230, 240), Panel: rgb(27, 39, 53)})
-	if (ColText != sdl.Color{R: 220, G: 230, B: 240, A: 255}) {
-		t.Errorf("readable sheet text must apply verbatim, got %v", ColText)
+	uikit.ApplyThemePalette(theme.Palette{Text: rgb(220, 230, 240), Panel: rgb(27, 39, 53)})
+	if (uikit.ColText != sdl.Color{R: 220, G: 230, B: 240, A: 255}) {
+		t.Errorf("readable sheet text must apply verbatim, got %v", uikit.ColText)
 	}
 
 	// Empty palette restores stock exactly.
-	ApplyThemePalette(theme.Palette{})
-	if ColText != DefaultColors[4] || ColPanel != DefaultColors[1] {
+	uikit.ApplyThemePalette(theme.Palette{})
+	if uikit.ColText != uikit.DefaultColors[4] || uikit.ColPanel != uikit.DefaultColors[1] {
 		t.Error("empty palette must restore the stock kit colors")
 	}
 }
@@ -183,8 +184,8 @@ func TestApplyThemePaletteReadabilityFloor(t *testing.T) {
 // their entry index (color source), and the cache returns the same backing
 // until log/width/query move.
 func TestICWrapped(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
-	a.logPct = DefaultScalePct // share the (nil) chrome font: 8 px/char path
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a.logPct = uikit.DefaultScalePct // share the (nil) chrome font: 8 px/char path
 	a.logs().AppendIC(tab.ICLine{Text: strings.Repeat("word ", 40), Color: 2})
 	a.logs().AppendIC(tab.ICLine{Text: "short", Color: 0})
 
@@ -215,8 +216,8 @@ func TestICWrapped(t *testing.T) {
 // first wrapped row of an entry carries its stamp; toggling rewraps (the stamp
 // is part of the memo key). The stamp is formatted once on append, never here.
 func TestICWrappedTimestamps(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
-	a.logPct = DefaultScalePct
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
+	a.logPct = uikit.DefaultScalePct
 	a.logs().AppendIC(tab.ICLine{Text: "Phoenix: hold it", Color: 2, Stamp: "14:32"})
 
 	off := a.icWrapped(800, false)

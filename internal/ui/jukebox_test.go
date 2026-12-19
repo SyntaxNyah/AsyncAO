@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestJukeBindCaptureConsumesKey pins the capture/fire ordering: pollJukeBind
@@ -25,7 +26,7 @@ func TestJukeBindCaptureConsumesKey(t *testing.T) {
 
 	// macroBind:-1 mirrors NewApp so the macro guard doesn't mask the keypress
 	// guard we're actually testing.
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, juke: j, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, juke: j, macroBind: -1})
 	a.jukeBindFor = "e:0:0"
 	keyDown(a.ctx, sdl.K_a, 0)
 	a.pollJukeBind()

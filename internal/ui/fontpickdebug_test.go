@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestICLogDrawAllocationIsUnaffectedByTheFontDebugReadout is the "zero cost
@@ -40,7 +41,7 @@ func TestICFontPickRowsReadsTheRealCoverageDecisionNotAGuess(t *testing.T) {
 	defer cleanup()
 	c := a.ctx
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
-	a.themeFonts.e[ElemICChatlog] = themeElemFont{face: 1, pct: themeFontPct(11)}
+	a.themeFonts.e[uikit.ElemICChatlog] = themeElemFont{face: 1, pct: themeFontPct(11)}
 	a.themeFaceNames = []string{"OpenDyslexic-Regular.otf"}
 
 	*a.logs() = tab.Logs{}

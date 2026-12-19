@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestEffectIDsMatchRender pins the cross-package contract: courtroom (SDL-free) and render
@@ -84,7 +85,7 @@ func TestAnimColors(t *testing.T) {
 // IC/OOC input boxes keep the exact single-font path (no per-frame font work) — the
 // performance guarantee for the common case.
 func TestICFieldFontsASCIIFastPath(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	if p, e := a.ctx.ICFieldFonts("plain ascii message"); p != nil || e != nil {
 		t.Errorf("ASCII field got fallback fonts, want nil,nil (fast path)")
 	}
@@ -150,10 +151,10 @@ func TestAnimFontResolverEmoji(t *testing.T) {
 	// A fresh kit's chat set is the one embedded face, so the resolver gate is decided purely by the emoji signal —
 	// which is what we're testing.
 	c := drawnCtx(t, nil)
-	base := c.ChatFont(DefaultScalePct)
+	base := c.ChatFont(uikit.DefaultScalePct)
 	a := newTestApp(t, bareTestApp, &App{ctx: c})
 	c.SetEmojiFont(twemojiTTF) // real embedded colour-emoji face, headless-safe
-	emojiFace := c.EmojiFont(DefaultScalePct)
+	emojiFace := c.EmojiFont(uikit.DefaultScalePct)
 	if emojiFace == nil {
 		t.Skip("emoji face unavailable headlessly")
 	}
@@ -161,7 +162,7 @@ func TestAnimFontResolverEmoji(t *testing.T) {
 
 	// "A😀" — ASCII 'A' then a supplementary-plane emoji (2 runes).
 	text := "A\U0001F600"
-	resolve := a.ctx.FontResolver(base, DefaultScalePct, text)
+	resolve := a.ctx.FontResolver(base, uikit.DefaultScalePct, text)
 	if resolve == nil {
 		t.Fatal("emoji text got a nil resolver — the emoji rune would lay out as base-font tofu")
 	}
@@ -174,7 +175,7 @@ func TestAnimFontResolverEmoji(t *testing.T) {
 	}
 
 	// Plain ASCII → no resolver (single-font fast path preserved).
-	if r := a.ctx.FontResolver(base, DefaultScalePct, "plain ascii"); r != nil {
+	if r := a.ctx.FontResolver(base, uikit.DefaultScalePct, "plain ascii"); r != nil {
 		t.Error("plain ASCII got a resolver, want nil (single-font fast path)")
 	}
 }

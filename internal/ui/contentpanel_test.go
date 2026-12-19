@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // resetContentPanel clears the package-level panel state so each test starts
@@ -511,7 +512,7 @@ func TestContentPanelDrawNoPanic(t *testing.T) {
 	resetContentPanel(t)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

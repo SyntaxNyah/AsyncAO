@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The server notice box shows a server's own words verbatim and copyable, on any screen: KK, KB, BD and BB.
@@ -182,18 +183,18 @@ func (a *App) drawServerNotice(w, h int32) {
 	m := sdl.Rect{X: mx, Y: my, W: serverNoticeW, H: mh}
 
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
-	c.Fill(m, ColPanel)
+	c.Fill(m, uikit.ColPanel)
 	// The danger color says "you are out", not "the server has news".
-	border := ColAccent
-	head := ColText
+	border := uikit.ColAccent
+	head := uikit.ColText
 	if d.kind == serverNoticeRemoved {
-		border, head = ColDanger, ColDanger
+		border, head = uikit.ColDanger, uikit.ColDanger
 	}
 	c.Border(m, border)
 	c.Heading(m.X+pad, m.Y+pad, d.title, head)
 
 	if d.server != "" {
-		c.LabelClipped(m.X+pad, m.Y+serverNoticeHeadH, textW, d.server, ColAccent)
+		c.LabelClipped(m.X+pad, m.Y+serverNoticeHeadH, textW, d.server, uikit.ColAccent)
 	}
 
 	y := m.Y + serverNoticeHeadH + serverNoticeMetaH
@@ -202,7 +203,7 @@ func (a *App) drawServerNotice(w, h int32) {
 		if y+serverNoticeLineH > bodyLimit {
 			break // the height clamp above already told the wrap its budget; belt and braces
 		}
-		c.LabelClipped(m.X+pad, y, textW, line, ColTextDim)
+		c.LabelClipped(m.X+pad, y, textW, line, uikit.ColTextDim)
 		y += serverNoticeLineH
 	}
 

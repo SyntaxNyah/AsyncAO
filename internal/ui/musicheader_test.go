@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The Music panel's header used to be unconditional draws interleaved with
@@ -185,7 +186,7 @@ func TestMusicMenuCoversEveryDebloatedControl(t *testing.T) {
 func TestMusicKebabSurvivesItsOwnOpeningClick(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	kit, err := NewCtx(ren, nil)
+	kit, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

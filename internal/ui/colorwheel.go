@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // colorWheelDiam is the picker disc diameter.
@@ -84,17 +85,17 @@ func (a *App) drawNameColorPicker(y, w int32) int32 {
 	}
 	sat, val := a.d.Prefs.Load().NameSat, a.d.Prefs.Load().NameVal
 	ns := a.sliderRow(y, "Name saturation", sat, 5, 0, 100)
-	c.Label(pad+270, y+4, "0 = grey · 100 = vivid", ColTextDim)
+	c.Label(pad+270, y+4, "0 = grey · 100 = vivid", uikit.ColTextDim)
 	y += 30
 	nv := a.sliderRow(y, "Name brightness", val, 5, 50, 100)
-	c.Label(pad+270, y+4, "kept ≥ 50 so names stay readable on the dark panel", ColTextDim)
+	c.Label(pad+270, y+4, "kept ≥ 50 so names stay readable on the dark panel", uikit.ColTextDim)
 	y += 30
 	if ns != sat || nv != val {
 		a.d.Prefs.SetNameColorSatVal(ns, nv)
 	}
 	// Live preview: sample names in their hash colours at the current sliders.
 	fs, fv := float64(a.d.Prefs.Load().NameSat)/100, float64(a.d.Prefs.Load().NameVal)/100
-	c.Label(pad, y+4, "Preview:", ColTextDim)
+	c.Label(pad, y+4, "Preview:", uikit.ColTextDim)
 	px := pad + 70
 	for _, nm := range []string{"Phoenix", "Edgeworth", "Maya", "Franziska", "Klavier", "Apollo"} {
 		c.Label(px, y+4, nm, nameColor(nm, fs, fv))
@@ -241,11 +242,11 @@ func (a *App) drawICColorWheel(w, h int32) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	r := a.icColorWheelRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
 	// Clip to the panel interior (8px margin each side): the panel is sized to the controls, not the caption, so an
 	// unclipped c.Label would paint past the border. LabelClipped shares the same text cache.
-	c.LabelClipped(r.X+8, r.Y+5, r.W-16, icColorWheelCaption, ColTextDim)
+	c.LabelClipped(r.X+8, r.Y+5, r.W-16, icColorWheelCaption, uikit.ColTextDim)
 
 	cur := a.draftRef().ICCustomRGB
 	r8, g8, b8 := uint8(cur>>16), uint8(cur>>8), uint8(cur)
@@ -260,8 +261,8 @@ func (a *App) drawICColorWheel(w, h int32) {
 	ang := hh * 2 * math.Pi
 	dotX := wheel.X + int32(rad+math.Cos(ang)*ss*rad)
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*ss*rad)
-	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
-	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
+	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
+	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
 	// The popup is drawn over a fenced pointer (Hovering() is false under a modal), so it hit-tests raw.
 	if c.MouseDown() && c.MouseIn(wheel) {
 		dx := float64(mx-wheel.X) - rad
@@ -280,9 +281,9 @@ func (a *App) drawICColorWheel(w, h int32) {
 		rr, gg, bb := hsvToRGB(hh, ss, br)
 		c.Fill(sdl.Rect{X: sl.X, Y: sl.Y + i, W: sl.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
 	}
-	c.Border(sl, ColPanelHi)
+	c.Border(sl, uikit.ColPanelHi)
 	knobY := sl.Y + int32((1-vv)*float64(sl.H-4))
-	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, ColText)
+	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
 	if c.MouseDown() && c.MouseIn(sl) {
 		nv := value.Clamp(1-float64(my-sl.Y)/float64(sl.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
@@ -292,7 +293,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 	// Swatch + hex field + Done.
 	hx := sl.X + sl.W + 20
 	c.Fill(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
-	c.Border(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, ColPanelHi)
+	c.Border(sdl.Rect{X: hx, Y: wheel.Y, W: 90, H: 34}, uikit.ColPanelHi)
 	if c.Focused() != "iccustomhex" {
 		a.activeScreen().icColorHexBuf = fmt.Sprintf("%06x", cur) // reflect wheel/slider edits when not typing
 	}
@@ -303,7 +304,7 @@ func (a *App) drawICColorWheel(w, h int32) {
 			a.setICCustomRGB(rgb)
 		}
 	}
-	c.Label(hx, wheel.Y+42+fieldH+4, "hex code", ColTextDim)
+	c.Label(hx, wheel.Y+42+fieldH+4, "hex code", uikit.ColTextDim)
 	done := sdl.Rect{X: hx, Y: wheel.Y + diam - btnH, W: 90, H: btnH}
 	a.rawChip(done, "Done")
 	if c.Clicked() && c.MouseIn(done) {
@@ -331,8 +332,8 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	ang := h * 2 * math.Pi
 	dotX := wheel.X + int32(rad+math.Cos(ang)*s*rad)
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*s*rad)
-	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, ColText)
-	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, ColBackground)
+	c.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
+	c.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
 	if c.MouseDown() && c.Hovering(wheel) {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
@@ -350,9 +351,9 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 		rr, gg, bb := hsvToRGB(h, s, br)
 		c.Fill(sdl.Rect{X: sl.X, Y: sl.Y + i, W: sl.W, H: 1}, sdl.Color{R: rr, G: gg, B: bb, A: 255})
 	}
-	c.Border(sl, ColPanelHi)
+	c.Border(sl, uikit.ColPanelHi)
 	knobY := sl.Y + int32((1-v)*float64(sl.H-4))
-	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, ColText)
+	c.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
 	if c.MouseDown() && c.Hovering(sl) {
 		nv := 1 - float64(my-sl.Y)/float64(sl.H)
 		nv = value.Clamp(nv, 0, 1)
@@ -363,7 +364,7 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	// --- live swatch (the caller's hex/buttons column starts at hexX) ---
 	hexX = sl.X + sl.W + 20
 	c.Fill(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, sdl.Color{R: r8, G: g8, B: b8, A: 255})
-	c.Border(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, ColPanelHi)
+	c.Border(sdl.Rect{X: hexX, Y: y, W: 80, H: 34}, uikit.ColPanelHi)
 	return y + diam + 12, hexX
 }
 
@@ -375,7 +376,7 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 	_ = w
 	cur := a.d.Prefs.Load().HighlightColorRGB()
 
-	c.Label(pad, y, "Log selection highlight colour (drag the wheel, slide brightness, or type a hex code):", ColText)
+	c.Label(pad, y, "Log selection highlight colour (drag the wheel, slide brightness, or type a hex code):", uikit.ColText)
 	wy := y + 22
 	nextY, hx := a.drawWheelPicker(pad, wy, cur, func(rgb int) {
 		a.d.Prefs.Update(func(
@@ -410,6 +411,6 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 
 		}
 	}
-	c.Label(hx, wy+42+fieldH+4, "hex code", ColTextDim)
+	c.Label(hx, wy+42+fieldH+4, "hex code", uikit.ColTextDim)
 	return nextY
 }

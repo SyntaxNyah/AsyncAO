@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // AO2 themes hide elements by placing them past the design bounds (11037 by convention, on either axis).
@@ -262,7 +263,7 @@ func (a *App) bakeToggleLabels(lay *themeLayoutCache) {
 		if !ok {
 			continue
 		}
-		short := TruncateLabelTo(t.label, a.ctx.CheckboxLabelAvail(r), a.ctx.TextWidth)
+		short := uikit.TruncateLabelTo(t.label, a.ctx.CheckboxLabelAvail(r), a.ctx.TextWidth)
 		if short == t.label {
 			continue // fits: leave the key absent so the draw site uses the constant
 		}
@@ -366,7 +367,7 @@ func (l *themeLayoutCache) angle(key string) float64 {
 // canvas.
 func (l *themeLayoutCache) textScalePct() int {
 	if l.textPct <= 0 {
-		return DefaultScalePct
+		return uikit.DefaultScalePct
 	}
 	return l.textPct
 }
@@ -389,14 +390,14 @@ func (a *App) drawScreenBackdrop(w, h int32, stem string) {
 	dst := sdl.Rect{X: 0, Y: 0, W: w, H: h}
 	// A busy AO2 lobbybackground often makes our server list unreadable, so the plain backdrop is the default.
 	if stem == "lobbybackground" && a.d.Prefs.Load().PlainLobby {
-		c.Fill(dst, ColBackground)
+		c.Fill(dst, uikit.ColBackground)
 		return
 	}
 	if page, ok := a.themePage(stem); ok {
 		c.DrawTextureRotated(a.themeFrame(page), dst, a.themedRotationDeg(stem))
 		return
 	}
-	c.Fill(dst, ColBackground)
+	c.Fill(dst, uikit.ColBackground)
 }
 
 // drawThemeButton draws the theme's art when resident (hover = accent border), else the kit's chip button; reports
@@ -408,7 +409,7 @@ func (a *App) drawThemeButton(key, label string, r sdl.Rect) bool {
 		c.DrawTextureRotated(a.themeFrame(page), r, a.themedRotationDeg(key))
 		hov := c.Hovering(r)
 		if hov {
-			c.Border(r, ColAccent)
+			c.Border(r, uikit.ColAccent)
 		}
 		return hov && c.Clicked()
 	}
@@ -485,12 +486,12 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	a.themedExtrasHint() // one-time-per-session: point players at the Extras box
 
 	// Letterbox fill, then the theme's window art over the design area.
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 	court := lay.area
 	if page, ok := a.themePage("courtroombackground"); ok {
 		c.DrawTextureRotated(a.themeFrame(page), court, a.themedRotationDeg("courtroombackground"))
 	} else {
-		c.Fill(court, ColPanel)
+		c.Fill(court, uikit.ColPanel)
 	}
 	// Resolved once for the whole pass: a mid-pass change would make one band's decoration disagree with another's.
 	a.refreshElementConditions(lay)
@@ -689,7 +690,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		icSel, sw := a.icColorSelected()
 		swatch := sdl.Rect{X: r.X, Y: r.Y, W: themedSwatchW, H: r.H}
 		c.Fill(swatch, sw)
-		c.Border(swatch, ColPanelHi)
+		c.Border(swatch, uikit.ColPanelHi)
 		a.activeScreen().icSwatchRect = swatch // the free-hex wheel anchors here (v1.52.0)
 		if a.draftRef().ICCustomOn && c.ClickedIn(swatch) {
 			a.activeScreen().showICColorWheel = !a.activeScreen().showICColorWheel // re-open to adjust (same as the classic row)
@@ -1006,7 +1007,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	a.drawCompactToolboxInPass()
 
 	if a.warnActive() {
-		c.LabelClipped(pad, h-44, w-2*pad, a.warnLine, ColDanger)
+		c.LabelClipped(pad, h-44, w-2*pad, a.warnLine, uikit.ColDanger)
 	}
 
 	// Layout editor overlay: last, above everything it edits. The tab strip paints here while an editor is armed,
@@ -1086,7 +1087,7 @@ func (m emoteGridMetrics) cellRect(r sdl.Rect, n int32) sdl.Rect {
 func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect) {
 	c := a.ctx
 	if a.activeScreen().charINIBusy {
-		c.Label(r.X, r.Y, "Loading emotes...", ColTextDim)
+		c.Label(r.X, r.Y, "Loading emotes...", uikit.ColTextDim)
 		return
 	}
 	a.refreshEmoteView() // favourite set + visible-index list (#77)
@@ -1113,7 +1114,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 		btn := grid.cellRect(r, int32(slot-start))
 		selected := i == a.draftRef().EmoteIdx
 		if selected {
-			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, ColAccent)
+			c.Fill(sdl.Rect{X: btn.X - 2, Y: btn.Y - 2, W: btn.W + 4, H: btn.H + 4}, uikit.ColAccent)
 		}
 		label := e.Comment
 		if label == "" {
@@ -1150,7 +1151,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	}
 	// Favs-only with nothing starred: tell the user how to recover.
 	if len(vis) == 0 && a.d.Prefs.Load().EmoteFavOnly {
-		c.Label(r.X, r.Y+4, "No favourite emotes — turn off \"favourites only\" in Settings, then click an emote's ★.", ColTextDim)
+		c.Label(r.X, r.Y+4, "No favourite emotes — turn off \"favourites only\" in Settings, then click an emote's ★.", uikit.ColTextDim)
 	}
 
 	// AO2's emote_left / emote_right step pages (courtroom.cpp on_emote_left_clicked) and are hidden where they can't
@@ -1214,7 +1215,7 @@ func (a *App) drawThemedVolumeSliders(lay *themeLayoutCache) {
 		{"blip_label", "Blip"},
 	} {
 		if r, ok := lay.rect(l.key); ok {
-			c.LabelClipped(r.X, r.Y, r.W, l.text, ColText)
+			c.LabelClipped(r.X, r.Y, r.W, l.text, uikit.ColText)
 		}
 	}
 
@@ -1263,13 +1264,13 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	}
 	// music_name_color is the ink for the plate underneath. "Nothing playing" is our own placeholder (AO2 leaves the
 	// label blank), so it keeps ColTextDim.
-	label, col := musicNothingPlaying, ColTextDim
+	label, col := musicNothingPlaying, uikit.ColTextDim
 	if now := a.nowPlayingName(); now != "" {
-		label, col = now, a.elemInkOr(ElemMusicName, true, ColAccent)
+		label, col = now, a.elemInkOr(uikit.ElemMusicName, true, uikit.ColAccent)
 	}
 	// The face folds the canvas scale in, as the themed chatbox does: music_name's rect is scaled, so a fixed size
 	// clips early.
-	font := a.elemLabelFontAtPct(ElemMusicName, a.themedChatPct(ElemMusicName, DefaultScalePct, lay), label)
+	font := a.elemLabelFontAtPct(uikit.ElemMusicName, a.themedChatPct(uikit.ElemMusicName, uikit.DefaultScalePct, lay), label)
 	dst := sdl.Rect{X: md.X + mn.X, Y: md.Y + mn.Y, W: mn.W, H: mn.H}
 	// ScrollText insets by leftMargin on both sides and reserves both in its fit test (scrolltext.cpp:47): see
 	// ao2MusicNameMarginPx.
@@ -1284,7 +1285,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	ty := dst.Y + (dst.H-fontLineH(font))/2
 	// Qt clips ui_music_name to its parent ui_music_display.
 	clipPrev := c.PushClip(md)
-	bold := a.elemBold(ElemMusicName)
+	bold := a.elemBold(uikit.ElemMusicName)
 	// An overlong title marquees, as in ScrollText; a title that fits, or ReduceMotion, takes the ellipsized draw.
 	// Measured at the drawn weight: AO2's fit test uses the widget's font (scrolltext.cpp:45-47), and a title that fits
 	// only plain would otherwise get neither remedy and be cut mid-glyph.

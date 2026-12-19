@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Windows of their own beside the main one, like the server settings. Each has its own renderer and its own Ctx; while
@@ -48,7 +49,7 @@ type toolWindow struct {
 	isShown    bool
 	win        *sdl.Window
 	ren        *sdl.Renderer
-	ctx        *Ctx
+	ctx        *uikit.Ctx
 	id         uint32
 	awakeUntil time.Time
 	drawnAt    time.Time
@@ -58,20 +59,20 @@ type toolWindow struct {
 func (a *App) toggleTool(kind int) {
 	t := &a.tools[kind]
 	t.isShown = !t.isShown
-	PushWake()
+	uikit.PushWake()
 }
 
 // openTool opens the OS window of a tool that is shown and has none.
 func (a *App) openTool(kind int) {
 	t, k := &a.tools[kind], &toolKinds[kind]
 	scale := int32(a.UIScale())
-	win, ren, err := a.d.OpenWindow(k.title, k.w*scale/DefaultScalePct, k.h*scale/DefaultScalePct)
+	win, ren, err := a.d.OpenWindow(k.title, k.w*scale/uikit.DefaultScalePct, k.h*scale/uikit.DefaultScalePct)
 	if err != nil {
 		log.Printf("%s: %v", k.title, err)
 		t.isShown = false
 		return
 	}
-	ctx, err := NewCtx(ren, ChatTabRank)
+	ctx, err := uikit.NewCtx(ren, ChatTabRank)
 	id, idErr := win.GetID()
 	if err != nil || idErr != nil {
 		log.Printf("%s: %v %v", k.title, err, idErr)
@@ -253,7 +254,7 @@ func (a *App) DrawToolWindows() {
 func (a *App) drawTool(t *toolWindow, k *toolKind) {
 	a.prepareWindowCtx(t)
 	w, h := t.win.GetSize()
-	scale := float32(a.UIScale()) / DefaultScalePct
+	scale := float32(a.UIScale()) / uikit.DefaultScalePct
 	_ = t.ren.SetScale(scale*a.ctx.DeviceScale(), scale*a.ctx.DeviceScale())
 	_ = t.ren.SetDrawColor(0, 0, 0, 255)
 	_ = t.ren.Clear()
@@ -272,7 +273,7 @@ func (a *App) prepareWindowCtx(t *toolWindow) {
 }
 
 // paintTool draws the content of a window through its Ctx.
-func (a *App) paintTool(ctx *Ctx, k *toolKind, w, h int32) {
+func (a *App) paintTool(ctx *uikit.Ctx, k *toolKind, w, h int32) {
 	main := a.ctx
 	a.ctx = ctx
 	defer func() { a.ctx = main }()

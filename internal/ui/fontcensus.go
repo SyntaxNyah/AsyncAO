@@ -13,6 +13,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Named caps (hard rule 4).
@@ -196,13 +197,13 @@ func (a *App) startCensus() {
 		return
 	}
 	a.censusStarted = true
-	a.censusReq = make(chan rune, CensusQueueCap)
+	a.censusReq = make(chan rune, uikit.CensusQueueCap)
 	a.censusRes = make(chan []byte, 2)
 	req, res := a.censusReq, a.censusRes
 	go func() {
 		fc := &fontCensus{}
 		defer fc.close()
-		sent := make(map[string]bool, CensusFaceCap) // never hand back the same file twice
+		sent := make(map[string]bool, uikit.CensusFaceCap) // never hand back the same file twice
 		delivered := 0
 		for r := range req {
 			path := fc.find(r)
@@ -217,11 +218,11 @@ func (a *App) startCensus() {
 			case res <- data:
 				sent[path] = true
 				delivered++
-				PushWake() // pollCensusFont installs it on the next frame, even on an idle screen
+				uikit.PushWake() // pollCensusFont installs it on the next frame, even on an idle screen
 			default:
 				continue // the render thread hasn't drained yet; it will re-ask
 			}
-			if delivered >= CensusFaceCap {
+			if delivered >= uikit.CensusFaceCap {
 				// The chain is full: release the file handles, since on Windows an open handle blocks replacing a font.
 				// The render side stops asking at the same cap, so no request is stranded.
 				fc.close()
@@ -242,7 +243,7 @@ func (a *App) drainMissingRunes() {
 	if !a.d.Prefs.Load().FontCensus {
 		return
 	}
-	if a.ctx.CensusFaceCount() >= CensusFaceCap {
+	if a.ctx.CensusFaceCount() >= uikit.CensusFaceCap {
 		return // the chain is already at its cap; more faces would be evicted anyway
 	}
 	a.startCensus()

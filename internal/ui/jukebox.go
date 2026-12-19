@@ -13,6 +13,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // jukeFilterKey memoizes the song search so a playlist of thousands isn't re-filtered every frame.
@@ -177,9 +178,9 @@ func (a *App) drawJukeboxPanel(w, h int32) {
 	// Clear of the app-chrome band: the menu bar and tab strip paint after the screens and would cover the panel's top.
 	chromeH := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: chromeH + pad*3, W: w - pad*6, H: h - chromeH - pad*6}
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Heading(panel.X+pad, panel.Y+8, "Jukebox", ColText)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Heading(panel.X+pad, panel.Y+8, "Jukebox", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + panel.W - jukeboxCloseW - pad, Y: panel.Y + 8, W: jukeboxCloseW, H: btnH}, "Close") {
 		a.closeJukebox()
 		return
@@ -199,7 +200,7 @@ func (a *App) closeJukebox() {
 func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 	c := a.ctx
 	if a.juke == nil {
-		c.Label(panel.X+pad, panel.Y+50, "Loading jukebox…", ColTextDim)
+		c.Label(panel.X+pad, panel.Y+50, "Loading jukebox…", uikit.ColTextDim)
 		return
 	}
 	a.refreshJukeCache()
@@ -208,7 +209,7 @@ func (a *App) drawJukeboxBody(panel sdl.Rect, w, h int32) {
 	top := panel.Y + 44
 	bottom := panel.Y + panel.H - pad
 	wide := panel.W - pad*2
-	c.Label(left, top, "Your music library — shared across every server. Play sends /play in OOC (DJ/CM only).", ColTextDim)
+	c.Label(left, top, "Your music library — shared across every server. Play sends /play in OOC (DJ/CM only).", uikit.ColTextDim)
 
 	atTop := a.jukeOpen < 0 || a.jukeOpen >= len(a.jukeCache)
 	// Hidden inside a playlist and inside the Favorites sub-view, which have their own back buttons. Labels are
@@ -262,7 +263,7 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 
 	// Export writes the library beside the exe; Import merges one in.
 	a.jukeSearch, _ = c.TextField("jukesearch", sdl.Rect{X: x, Y: y, W: 240, H: fieldH}, a.jukeSearch, "Search playlists…")
-	c.Label(x+250, y+5, fmt.Sprintf("%d playlists · %d links total", len(a.jukeCache), a.juke.TotalEntries()), ColTextDim)
+	c.Label(x+250, y+5, fmt.Sprintf("%d playlists · %d links total", len(a.jukeCache), a.juke.TotalEntries()), uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: x + wide - 350, Y: y, W: 104, H: btnH}, "Export…") {
 		a.exportJukeboxAsync()
 	}
@@ -285,12 +286,12 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 		}
 	}
 	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.Wheel() * ScrollStepPx
+		a.jukeScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: x + wide - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
+	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar("jukescroll", track, a.jukeScroll, int32(matches)*lineH, listH)
 	rowY := listTop - a.jukeScroll
-	rowW := wide - ScrollBarW - 6
+	rowW := wide - uikit.ScrollBarW - 6
 	for i := range a.jukeCache {
 		pl := &a.jukeCache[i]
 		if query != "" && !strings.Contains(strings.ToLower(pl.Name), query) {
@@ -305,15 +306,15 @@ func (a *App) drawJukeboxPlaylists(x, y, wide, bottom int32) {
 		rowY += lineH
 	}
 	if matches == 0 {
-		c.Label(x, listTop+6, "No playlists yet. Name one above and hit Add.", ColTextDim)
+		c.Label(x, listTop+6, "No playlists yet. Name one above and hit Add.", uikit.ColTextDim)
 	}
 }
 
 func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
 	c := a.ctx
-	c.Fill(r, ColPanel)
+	c.Fill(r, uikit.ColPanel)
 	if c.Hovering(r) {
-		c.Border(r, ColAccent)
+		c.Border(r, uikit.ColAccent)
 	}
 	bx := r.X + r.W - 30
 	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 28, H: r.H}, "×") {
@@ -334,16 +335,16 @@ func (a *App) drawJukePlaylistRow(pl config.Playlist, idx int, r sdl.Rect) {
 	bx -= 50
 	a.drawJukeKeyBadge(sdl.Rect{X: bx, Y: r.Y, W: 46, H: r.H}, pl.Key, fmt.Sprintf("p:%d", idx))
 	nameHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
-	c.LabelClipped(r.X+8, r.Y+6, nameHit.W-12, fmt.Sprintf("%s  (%d)", pl.Name, len(pl.Entries)), ColText)
+	c.LabelClipped(r.X+8, r.Y+6, nameHit.W-12, fmt.Sprintf("%s  (%d)", pl.Name, len(pl.Entries)), uikit.ColText)
 	if c.ClickedIn(nameHit) {
 		a.openJukePlaylist(idx)
 	}
 
 	if a.jukeDelPlaylist == idx {
 		cf := sdl.Rect{X: r.X + r.W - 240, Y: r.Y, W: 240, H: r.H}
-		c.Fill(cf, ColPanelHi)
-		c.Border(cf, ColDanger)
-		c.Label(cf.X+6, cf.Y+6, "Delete this playlist?", ColText)
+		c.Fill(cf, uikit.ColPanelHi)
+		c.Border(cf, uikit.ColDanger)
+		c.Label(cf.X+6, cf.Y+6, "Delete this playlist?", uikit.ColText)
 		if c.Button(sdl.Rect{X: cf.X + 150, Y: cf.Y, W: 40, H: r.H}, "Yes") {
 			a.juke.RemovePlaylist(idx)
 			a.jukeDelPlaylist = -1
@@ -371,7 +372,7 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 		a.jukeSearch = ""
 		return
 	}
-	c.LabelClipped(x+120, y+5, wide-360, fmt.Sprintf("%s  (%d songs)", pl.Name, len(pl.Entries)), ColAccent)
+	c.LabelClipped(x+120, y+5, wide-360, fmt.Sprintf("%s  (%d songs)", pl.Name, len(pl.Entries)), uikit.ColAccent)
 	if c.Button(sdl.Rect{X: x + wide - 130, Y: y, W: 130, H: btnH}, "▶ Shuffle") {
 		if url, ok := a.juke.Shuffle(a.jukeOpen); ok {
 			a.jukePlay(url)
@@ -408,12 +409,12 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 	listTop := y
 	listH := bottom - listTop
 	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeScroll -= c.Wheel() * ScrollStepPx
+		a.jukeScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: x + wide - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
+	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.jukeScroll = c.VScrollbar("jukeentscroll", track, a.jukeScroll, int32(rows)*lineH, listH)
 	rowY := listTop - a.jukeScroll
-	rowW := wide - ScrollBarW - 6
+	rowW := wide - uikit.ScrollBarW - 6
 	for i := 0; i < rows; i++ {
 		if rowY > listTop+listH-lineH {
 			break
@@ -435,14 +436,14 @@ func (a *App) drawJukeboxEntries(x, y, wide, bottom int32) {
 		if query != "" {
 			hint = "No songs match your search."
 		}
-		c.Label(x, listTop+6, hint, ColTextDim)
+		c.Label(x, listTop+6, hint, uikit.ColTextDim)
 	}
 }
 
 // drawJukeEntryRow draws one song: play (button or row click), open, share, remove.
 func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 	c := a.ctx
-	c.Fill(r, ColPanel)
+	c.Fill(r, uikit.ColPanel)
 	bx := r.X + r.W - 28
 	if c.Button(sdl.Rect{X: bx, Y: r.Y, W: 26, H: r.H}, "×") {
 		a.juke.RemoveEntry(a.jukeOpen, idx)
@@ -465,11 +466,11 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 	}
 	bx -= 28
 	sr := sdl.Rect{X: bx, Y: r.Y, W: 26, H: r.H}
-	starCol := ColTextDim
+	starCol := uikit.ColTextDim
 	if e.Fav {
-		starCol = ColStar
+		starCol = uikit.ColStar
 	}
-	c.Fill(sr, ColPanelHi)
+	c.Fill(sr, uikit.ColPanelHi)
 	c.IconLabel(sr, "★", starCol)
 	c.Tooltip(sr, "Favorite this song (★) — find it fast in the Favorites view")
 	if c.ClickedIn(sr) {
@@ -481,10 +482,10 @@ func (a *App) drawJukeEntryRow(e config.JukeboxEntry, idx int, r sdl.Rect) {
 	}
 	titleHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
 	if c.Hovering(titleHit) {
-		c.Border(titleHit, ColPanelHi)
+		c.Border(titleHit, uikit.ColPanelHi)
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
-	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, ColText)
+	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, uikit.ColText)
 	if c.ClickedIn(titleHit) {
 		a.jukePlay(e.URL)
 	}
@@ -560,11 +561,11 @@ func (a *App) applyJukeKey(target, key string) {
 func (a *App) drawJukeKeyBadge(r sdl.Rect, bound, target string) {
 	c := a.ctx
 	armed := a.jukeBindFor == target
-	label, col := bindChipLabel(bound, armed, "press…", "key"), ColAccent
+	label, col := bindChipLabel(bound, armed, "press…", "key"), uikit.ColAccent
 	if bound == "" && !armed {
-		col = ColTextDim // an empty chip is a hint, not a value
+		col = uikit.ColTextDim // an empty chip is a hint, not a value
 	}
-	c.Fill(r, ColPanelHi)
+	c.Fill(r, uikit.ColPanelHi)
 	c.LabelClipped(r.X+4, r.Y+(r.H-14)/2, r.W-6, label, col)
 	c.Tooltip(r, "Bind a key (click, then press a key) — it fires on "+bareBindChordPrefix+"that key. Right-click clears.")
 	if c.Hovering(r) {

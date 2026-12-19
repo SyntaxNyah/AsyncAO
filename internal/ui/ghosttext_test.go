@@ -11,6 +11,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestGhostCrawlTextShipsOn pins the DEFAULT (user-approved ON, no migration
@@ -182,12 +183,12 @@ func TestGhostSpanPromotesWhenTheQueueDrains(t *testing.T) {
 // alpha channel is left alone — the log's text path has no per-draw alpha, which
 // is exactly why this is a blend.
 func TestGhostInkPullsTowardTheSurface(t *testing.T) {
-	white := ColText
-	got := ghostInk(white, ColPanel)
+	white := uikit.ColText
+	got := ghostInk(white, uikit.ColPanel)
 	if got == white {
 		t.Fatal("a ghosted colour must differ from the solid one")
 	}
-	if got == ColPanel {
+	if got == uikit.ColPanel {
 		t.Fatal("a ghosted colour must stay legible — it must not become the background")
 	}
 	if got.A != white.A {

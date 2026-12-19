@@ -23,6 +23,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -1046,7 +1047,7 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 
 // drawTabChip paints one tab chip: its backdrop, the optional colour-coding stripe, border and clipped label, so the
 // tab strip and the Settings preview cannot drift apart.
-func drawTabChip(c *Ctx, r sdl.Rect, bg, border, tint sdl.Color, tinted bool, label string, col sdl.Color) {
+func drawTabChip(c *uikit.Ctx, r sdl.Rect, bg, border, tint sdl.Color, tinted bool, label string, col sdl.Color) {
 	c.Fill(r, sdl.Color{R: bg.R, G: bg.G, B: bg.B, A: tabChipBackdropAlpha})
 	if tinted { // #22: colour-coding stripe along the chip's top
 		c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: tabChipTintH}, tint)
@@ -1069,32 +1070,32 @@ func (a *App) drawTabBar(w, h int32) {
 			ph = clientWinDefH
 		}
 		ghost := sdl.Rect{X: mx - pw/2, Y: my - floatTitleH/2, W: pw, H: ph}
-		c.Fill(ghost, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 40})
-		c.Border(ghost, ColAccent)
-		c.Fill(sdl.Rect{X: ghost.X, Y: ghost.Y, W: ghost.W, H: floatTitleH}, sdl.Color{R: ColPanelHi.R, G: ColPanelHi.G, B: ColPanelHi.B, A: 220})
-		c.LabelClipped(ghost.X+10, ghost.Y+8, ghost.W-20, "▣ "+a.tabName(a.tabDragFrom), ColAccent)
-		c.LabelClipped(ghost.X+10, ghost.Y+floatTitleH+10, ghost.W-20, "Release to pop out as a floating window", ColText)
+		c.Fill(ghost, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: 40})
+		c.Border(ghost, uikit.ColAccent)
+		c.Fill(sdl.Rect{X: ghost.X, Y: ghost.Y, W: ghost.W, H: floatTitleH}, sdl.Color{R: uikit.ColPanelHi.R, G: uikit.ColPanelHi.G, B: uikit.ColPanelHi.B, A: 220})
+		c.LabelClipped(ghost.X+10, ghost.Y+8, ghost.W-20, "▣ "+a.tabName(a.tabDragFrom), uikit.ColAccent)
+		c.LabelClipped(ghost.X+10, ghost.Y+floatTitleH+10, ghost.W-20, "Release to pop out as a floating window", uikit.ColText)
 	}
 	rects, add := a.tabBarRects(w, h)
 	for i, r := range rects {
-		bg := ColPanel
-		col := ColTextDim
+		bg := uikit.ColPanel
+		col := uikit.ColTextDim
 		switch {
 		case i == a.activeTab:
-			bg, col = ColPanelHi, ColText
+			bg, col = uikit.ColPanelHi, uikit.ColText
 		case a.tabs[i].dead:
-			col = ColDanger
+			col = uikit.ColDanger
 		case a.tabs[i].unread > 0:
-			col = ColAccent
+			col = uikit.ColAccent
 		}
-		border := ColPanelHi
+		border := uikit.ColPanelHi
 		if a.tabDragging && i == a.tabDragFrom {
-			border = ColAccent // lifted: this chip is mid-reorder
+			border = uikit.ColAccent // lifted: this chip is mid-reorder
 		}
 		tint, tinted := a.tabChipTint(i)
 		drawTabChip(c, r, bg, border, tint, tinted, a.tabChipLabel(i), col)
 		if i != a.activeTab {
-			c.Label(r.X+r.W-tabChipCloseInset, r.Y+tabChipLabelY, "✕", ColTextDim)
+			c.Label(r.X+r.W-tabChipCloseInset, r.Y+tabChipLabelY, "✕", uikit.ColTextDim)
 		}
 		if !a.tabDragging {
 			hint := "Click to switch  •  drag to reorder (↓ to pop out)  •  Ctrl+click to colour  •  ✕ to close"
@@ -1105,15 +1106,15 @@ func (a *App) drawTabBar(w, h int32) {
 		}
 	}
 	if add.W > 0 {
-		c.Fill(add, sdl.Color{R: ColPanel.R, G: ColPanel.G, B: ColPanel.B, A: 235})
-		c.Border(add, ColAccent)
-		c.Label(add.X+9, add.Y+3, "+", ColAccent)
+		c.Fill(add, sdl.Color{R: uikit.ColPanel.R, G: uikit.ColPanel.G, B: uikit.ColPanel.B, A: 235})
+		c.Border(add, uikit.ColAccent)
+		c.Label(add.X+9, add.Y+3, "+", uikit.ColAccent)
 		c.Tooltip(add, "Open a server in a new tab, also one you are already on")
 	}
 	if r := a.addPlayerChipRect(add); r.W > 0 {
-		c.Fill(r, sdl.Color{R: ColPanel.R, G: ColPanel.G, B: ColPanel.B, A: 235})
-		c.Border(r, ColAccent)
-		c.Label(r.X+6, r.Y+3, addPlayerChipText, ColAccent)
+		c.Fill(r, sdl.Color{R: uikit.ColPanel.R, G: uikit.ColPanel.G, B: uikit.ColPanel.B, A: 235})
+		c.Border(r, uikit.ColAccent)
+		c.Label(r.X+6, r.Y+3, addPlayerChipText, uikit.ColAccent)
 		c.Tooltip(r, "Play another character on this server in its own tab")
 	}
 }

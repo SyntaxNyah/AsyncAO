@@ -25,6 +25,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // w4MediaFixture is the hand-authored media sidecar. Named so a grep for it finds
@@ -297,7 +298,7 @@ func TestExportDrawsTheSameElementBandsAsTheScreen(t *testing.T) {
 		t.Fatal("the live pass painted no elements — the comparison below would be vacuous")
 	}
 
-	j := &gifExportJob{room: newRoomForTest(t), chatPct: DefaultScalePct}
+	j := &gifExportJob{room: newRoomForTest(t), chatPct: uikit.DefaultScalePct}
 	var exported []*bakedElement
 	restore = captureElementPaints(t, &exported)
 	a.drawExportScene(j, &j.room.Scene, sdl.Rect{X: 0, Y: 0, W: w, H: h})
@@ -400,7 +401,7 @@ func TestExportBorrowsTheThemeLayoutCacheWithoutThrashing(t *testing.T) {
 	a.gifExporting = false
 
 	const w, h int32 = 640, 480
-	j := &gifExportJob{room: newRoomForTest(t), chatPct: DefaultScalePct}
+	j := &gifExportJob{room: newRoomForTest(t), chatPct: uikit.DefaultScalePct}
 	dst := sdl.Rect{X: 0, Y: 0, W: w, H: h}
 	a.drawExportScene(j, &j.room.Scene, dst) // the one cold rebuild per job
 	if !a.themeLay.valid || a.themeLay.topOff != 0 {

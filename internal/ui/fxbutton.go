@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Text FX on the IC bar: a picked effect is sticky, and sendIC wraps every message in its markup, so AsyncAO players
@@ -40,12 +41,12 @@ func fxPickerRowCount() int { return len(fxEffectOrder) + 1 + len(inlineMarkupBu
 // fxButton draws the Text FX button, accent-coloured when active; its recorded rect anchors the picker.
 func (a *App) fxButton(r sdl.Rect) {
 	c := a.ctx
-	label, border, txt := "FX", ColTextDim, ColText
+	label, border, txt := "FX", uikit.ColTextDim, uikit.ColText
 	if a.draftRef().ICEffect != courtroom.TextEffectNone {
-		label, border, txt = icEffectLabel(a.draftRef().ICEffect), ColAccent, ColAccent
+		label, border, txt = icEffectLabel(a.draftRef().ICEffect), uikit.ColAccent, uikit.ColAccent
 	}
 	a.activeScreen().fxBtnRect = r
-	if c.ButtonCol(r, label, ColPanel, ColPanelHi, border, txt) {
+	if c.ButtonCol(r, label, uikit.ColPanel, uikit.ColPanelHi, border, txt) {
 		a.activeScreen().showFxPicker = !a.activeScreen().showFxPicker
 	}
 	tip := "Text FX: pick an animation (shake, wave, bounce, rainbow, sparkle…). When set, every message you send animates for other AsyncAO players (AO2/webAO see plain text). Or type [shake]…[/shake] inline."
@@ -155,43 +156,43 @@ func (a *App) drawFxPicker(w, h int32) {
 		return
 	}
 	r := a.fxPickerRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
 	y := r.Y + 4
 	for _, e := range fxEffectOrder {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
 		if c.Hovering(row) {
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 			if c.Clicked() {
 				a.draftRef().ICEffect = e
 				a.activeScreen().showFxPicker = false
 			}
 		}
-		name, col := "Off", ColTextDim
+		name, col := "Off", uikit.ColTextDim
 		if e != courtroom.TextEffectNone {
-			name, col = icEffectLabel(e), ColText
+			name, col = icEffectLabel(e), uikit.ColText
 		}
 		if e == a.draftRef().ICEffect {
-			col = ColAccent // mark the active effect
+			col = uikit.ColAccent // mark the active effect
 		}
 		c.Label(row.X+4, y+3, name, col)
 		y += fxPickerRow
 	}
 	y += 2
-	c.Fill(sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: 1}, ColPanelHi)
+	c.Fill(sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: 1}, uikit.ColPanelHi)
 	y += 5
-	c.Label(r.X+4, y+3, "Type in the middle", ColTextDim)
+	c.Label(r.X+4, y+3, "Type in the middle", uikit.ColTextDim)
 	y += fxPickerRow
 	for _, b := range inlineMarkupButtons {
 		row := sdl.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: fxPickerRow}
 		if c.Hovering(row) {
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 			if c.Clicked() {
 				a.insertICInline(b.code)
 				a.activeScreen().showFxPicker = false
 			}
 		}
-		c.Label(row.X+4, y+3, b.label, ColText)
+		c.Label(row.X+4, y+3, b.label, uikit.ColText)
 		c.Tooltip(row, "Inserts "+b.code+" at the caret in your IC message")
 		y += fxPickerRow
 	}

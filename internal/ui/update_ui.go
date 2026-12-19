@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
@@ -86,7 +87,7 @@ func (a *App) startUpdateCheck() {
 		out := updateCheckResult{prerelease: prerelease}
 		out.rel, out.err = update.Check(context.Background(), client, "", update.Version, match, prerelease)
 		res <- out
-		PushWake() // wake the loop so pollUpdate surfaces the result at idle=0
+		uikit.PushWake() // wake the loop so pollUpdate surfaces the result at idle=0
 	}()
 }
 
@@ -156,7 +157,7 @@ func (a *App) startSelfUpdate() {
 	res := a.updateApplyRes
 	client := a.sockets().Current().Client(netproxy.Web, 0)
 	go func() {
-		defer PushWake() // wake the event-driven loop so pollUpdate surfaces the result (Restart-to-apply / error) at idle=0
+		defer uikit.PushWake() // wake the event-driven loop so pollUpdate surfaces the result (Restart-to-apply / error) at idle=0
 		layout := platform.UpdateLayoutFor(platform.CurrentOS())
 		if layout.Bundle {
 			res <- applyBundleUpdate(client, url, sumsURL, assetName, exe, layout.LibSubdir)
@@ -253,7 +254,7 @@ func updateModalRects(w, h int32) (panel, notes, getBtn, laterBtn sdl.Rect) {
 	ph := min(max(h-2*updateModalMargin, updateModalH), updateModalMaxH)
 	panel = sdl.Rect{X: (w - pw) / 2, Y: (h - ph) / 2, W: pw, H: ph}
 	inner := panel.W - 2*updateModalInset
-	notes = sdl.Rect{X: panel.X + updateModalInset, Y: panel.Y + updateNotesTop, W: inner - ScrollBarW - scrollBarGap,
+	notes = sdl.Rect{X: panel.X + updateModalInset, Y: panel.Y + updateNotesTop, W: inner - uikit.ScrollBarW - scrollBarGap,
 		H: panel.H - updateNotesTop - updateButtonsH}
 	btnY := panel.Y + panel.H - updateModalInset - btnH
 	getBtn = sdl.Rect{X: panel.X + updateModalInset, Y: btnY, W: 220, H: btnH}
@@ -274,7 +275,7 @@ func (a *App) handleUpdateInput(w, h int32) {
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
 	// Consume the wheel so the list behind the scrim doesn't also scroll; WheelIn is Hovering()-based and fenced.
 	if c.Wheel() != 0 && c.MouseIn(notes) {
-		a.updateScroll -= c.Wheel() * ScrollStepPx
+		a.updateScroll -= c.Wheel() * uikit.ScrollStepPx
 		if a.updateScroll < 0 {
 			a.updateScroll = 0
 		}
@@ -301,7 +302,7 @@ func (a *App) handleUpdateInput(w, h int32) {
 
 // updateModalFence sets the kit's modal fence while the modal is up so nothing under the scrim reacts.
 // It is released the frame after the modal closes; a stuck modalOn would freeze the whole UI.
-func (a *App) updateModalFence(c *Ctx) {
+func (a *App) updateModalFence(c *uikit.Ctx) {
 	if a.updateRel != nil && a.updateShow {
 		c.SetModal(true)
 		a.updateFenceOn = true
@@ -324,29 +325,29 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{A: 150}) // scrim
 	c.Fill(panel, sdl.Color{R: 12, G: 12, B: 18, A: 245})
-	c.Border(panel, ColAccent)
+	c.Border(panel, uikit.ColAccent)
 	kind := "Update "
 	if a.updateRel.Prerelease {
 		kind = "Pre-release "
 	}
-	c.Heading(notes.X, panel.Y+updateModalInset, kind+a.updateRel.Version+" available", ColText)
-	c.Label(notes.X, panel.Y+updateModalInset+30, "What's new:", ColAccent)
+	c.Heading(notes.X, panel.Y+updateModalInset, kind+a.updateRel.Version+" available", uikit.ColText)
+	c.Label(notes.X, panel.Y+updateModalInset+30, "What's new:", uikit.ColAccent)
 
 	// The release notes are the changelog's markdown: headings bold, bullets with a hanging indent, bold runs inline.
 	blocks := a.updateNotesBlocks()
 	contentH := c.MarkdownHeight(blocks, notes.W)
-	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: ScrollBarW, H: notes.H}
+	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: uikit.ScrollBarW, H: notes.H}
 	a.updateScroll = c.VScrollbar("updatenotesbar", track, a.updateScroll, contentH, notes.H)
 	c.DrawMarkdown(blocks, notes, a.updateScroll)
 
 	statusY := getBtn.Y - 20
 	switch {
 	case a.updateErr != "":
-		c.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, a.updateErr, ColDanger)
+		c.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, a.updateErr, uikit.ColDanger)
 	case a.updateStaged:
-		c.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, "Installed - restart AsyncAO to finish updating.", ColAccent)
+		c.LabelClipped(notes.X, statusY, panel.W-2*updateModalInset, "Installed - restart AsyncAO to finish updating.", uikit.ColAccent)
 	case a.updateBusy:
-		c.Label(notes.X, statusY, "Downloading and installing...", ColTextDim)
+		c.Label(notes.X, statusY, "Downloading and installing...", uikit.ColTextDim)
 	}
 	getLabel := "Download & Install…"
 	switch {
@@ -361,11 +362,11 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 
 // updateNotesBlocks is the release body as markdown blocks with bold headings, capped at updateNotesMaxBlocks (the rest
 // is on the release page), parsed once per release.
-func (a *App) updateNotesBlocks() []MarkdownBlock {
+func (a *App) updateNotesBlocks() []uikit.MarkdownBlock {
 	if a.updateNotesFor == a.updateRel {
 		return a.updateNotes
 	}
-	blocks := ParseMarkdown(a.updateRel.Notes, ColText)
+	blocks := uikit.ParseMarkdown(a.updateRel.Notes, uikit.ColText)
 	if len(blocks) > updateNotesMaxBlocks {
 		blocks = blocks[:updateNotesMaxBlocks]
 	}
@@ -379,11 +380,11 @@ func (a *App) updateNotesBlocks() []MarkdownBlock {
 // drawUpdateButton paints one modal button; raw PointIn because Hovering() is false under the modal fence.
 func (a *App) drawUpdateButton(r sdl.Rect, label string) {
 	c := a.ctx
-	bg := ColPanelHi
+	bg := uikit.ColPanelHi
 	if c.MouseIn(r) {
-		bg = ColAccent
+		bg = uikit.ColAccent
 	}
 	c.Fill(r, bg)
-	c.Border(r, ColAccent)
-	c.Label(r.X+10, r.Y+(r.H-16)/2, label, ColText)
+	c.Border(r, uikit.ColAccent)
+	c.Label(r.X+10, r.Y+(r.H-16)/2, label, uikit.ColText)
 }

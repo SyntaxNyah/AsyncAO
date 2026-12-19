@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The app-wide menu bar (#14, menubar.go). These pin the four things that make it a
@@ -837,7 +838,7 @@ func TestMenuBarThemeFitSubmenuMirrorsSettings(t *testing.T) {
 func stageMenuBarDrawApp(t *testing.T) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)

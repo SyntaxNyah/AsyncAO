@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -51,7 +52,7 @@ func nudgeKeyDir(key sdl.Keycode) (dx, dy int, ok bool) {
 // takeNudgeKey reads and consumes this frame's nudge: Ctrl chords arrive on c.Hotkey(), plain keys on c.Key().
 // Consumed even if the nudge is a no-op, so a key an armed editor owns can't reach a hotkey, caret or recall ring.
 // Ctrl means coarser because Shift already means pixel-precise and Alt means force-move in the drag paths.
-func takeNudgeKey(c *Ctx) (dx, dy int, coarse, ok bool) {
+func takeNudgeKey(c *uikit.Ctx) (dx, dy int, coarse, ok bool) {
 	if dx, dy, ok = nudgeKeyDir(c.Hotkey()); ok {
 		c.TakeHotkey()
 		return dx, dy, true, true

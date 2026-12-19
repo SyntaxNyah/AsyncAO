@@ -16,6 +16,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -209,9 +210,9 @@ func (a *App) drawBgPanel(w, h int32) {
 	// Kept clear of the app-chrome band (chrometop.go), which paints after the screens.
 	top := a.topChromeH()
 	panel := sdl.Rect{X: pad * 3, Y: top + pad*3, W: w - pad*6, H: h - top - pad*6}
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", ColText)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Heading(panel.X+pad, panel.Y+8, "Backgrounds — preview & change", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + panel.W - 90 - pad, Y: panel.Y + 8, W: 90, H: btnH}, "Close") {
 		a.activeScreen().bgPick.show = false
 		return
@@ -222,7 +223,7 @@ func (a *App) drawBgPanel(w, h int32) {
 	if cur == "" {
 		cur = "(none)"
 	}
-	c.LabelClipped(panel.X+pad, y+4, 300, "Current: "+cur, ColAccent)
+	c.LabelClipped(panel.X+pad, y+4, 300, "Current: "+cur, uikit.ColAccent)
 	if a.activeScreen().bgPick.sel != "" {
 		label := "Change to '" + clampLine(a.activeScreen().bgPick.sel) + "' (/bg)"
 		bw := c.TextWidth(label) + 24
@@ -238,19 +239,19 @@ func (a *App) drawBgPanel(w, h int32) {
 	statusX := panel.X + pad + 380
 	switch {
 	case a.activeScreen().bgPick.busy:
-		c.Label(statusX, y+4, "Fetching background list...", ColTextDim)
+		c.Label(statusX, y+4, "Fetching background list...", uikit.ColTextDim)
 	case a.activeScreen().bgPick.status != "":
-		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.status, ColAccent)
+		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.status, uikit.ColAccent)
 	case a.activeScreen().bgPick.listErr != "":
-		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.listErr, ColTextDim)
+		c.LabelClipped(statusX, y+4, panel.X+panel.W-statusX-pad, a.activeScreen().bgPick.listErr, uikit.ColTextDim)
 	default:
-		c.Label(statusX, y+4, fmt.Sprintf("%d backgrounds — hover to preview, click to select", len(a.activeScreen().bgPick.list)), ColTextDim)
+		c.Label(statusX, y+4, fmt.Sprintf("%d backgrounds — hover to preview, click to select", len(a.activeScreen().bgPick.list)), uikit.ColTextDim)
 	}
 	y += 36
 
 	// Grid of landscape thumbnails.
 	gridTop := y
-	gridW := panel.W - 2*pad - ScrollBarW - scrollBarGap
+	gridW := panel.W - 2*pad - uikit.ScrollBarW - scrollBarGap
 	cols := gridW / (bgCellW + bgCellGap)
 	if cols < 1 {
 		cols = 1
@@ -274,8 +275,8 @@ func (a *App) drawBgPanel(w, h int32) {
 	contentH := (matches + cols - 1) / cols * cellStride
 	visibleH := panel.Y + panel.H - gridTop - pad
 
-	a.activeScreen().bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * ScrollStepPx
-	track := sdl.Rect{X: panel.X + panel.W - pad - ScrollBarW, Y: gridTop, W: ScrollBarW, H: visibleH}
+	a.activeScreen().bgPick.scroll -= c.WheelIn(sdl.Rect{X: panel.X, Y: gridTop, W: panel.W, H: visibleH}) * uikit.ScrollStepPx
+	track := sdl.Rect{X: panel.X + panel.W - pad - uikit.ScrollBarW, Y: gridTop, W: uikit.ScrollBarW, H: visibleH}
 	a.activeScreen().bgPick.scroll = c.VScrollbar("bgscroll", track, a.activeScreen().bgPick.scroll, contentH, visibleH)
 
 	// Clip the grid so a partially scrolled row stays inside the panel.
@@ -312,7 +313,7 @@ func (a *App) drawBgPanel(w, h int32) {
 func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 	c := a.ctx
 	name := a.activeScreen().bgPick.list[idx]
-	c.Fill(cell, ColBackground)
+	c.Fill(cell, uikit.ColBackground)
 	base := a.activeState().urls.Background(name, bgThumbPart)
 	if page, ok := a.cachedPage(&a.activeScreen().bgPick.pages, &a.activeScreen().bgPick.pagesGen, len(a.activeScreen().bgPick.list), idx, base); ok && len(page.Frames) > 0 {
 		// Resident: always draw it and bill its footprint.
@@ -326,31 +327,31 @@ func (a *App) drawBgCell(idx int, cell sdl.Rect, budget *int64) {
 		// Not resident and budget remains: demand it, billing the estimate to avoid over-committing.
 		*budget -= est
 		a.demandAsset(&a.activeScreen().bgPick.ask, len(a.activeScreen().bgPick.list), idx, base, assets.AssetTypeBackground) // AssetType: Background (picker thumb)
-		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, ColTextDim)
+		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, uikit.ColTextDim)
 	} else {
 		// Budget spent: show the name (scrolling brings it into budget) without demanding a texture.
-		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, ColTextDim)
+		c.LabelClipped(cell.X+4, cell.Y+cell.H/2-8, cell.W-8, name, uikit.ColTextDim)
 	}
-	c.Border(cell, ColPanelHi)
+	c.Border(cell, uikit.ColPanelHi)
 
 	// The selected cell gets the accent ring; the live background gets a "current" tag.
 	if strings.EqualFold(name, a.activeScreen().bgPick.sel) {
-		c.Border(sdl.Rect{X: cell.X - 2, Y: cell.Y - 2, W: cell.W + 4, H: cell.H + 4}, ColAccent)
+		c.Border(sdl.Rect{X: cell.X - 2, Y: cell.Y - 2, W: cell.W + 4, H: cell.H + 4}, uikit.ColAccent)
 	}
 	if strings.EqualFold(name, a.activeState().sess.Background) {
 		tag := sdl.Rect{X: cell.X + 1, Y: cell.Y + 1, W: c.TextWidth("current") + 8, H: 16}
 		c.Fill(tag, sdl.Color{R: 0, G: 0, B: 0, A: 190})
-		c.Label(tag.X+4, tag.Y+1, "current", ColAccent)
+		c.Label(tag.X+4, tag.Y+1, "current", uikit.ColAccent)
 	}
-	c.LabelClipped(cell.X, cell.Y+cell.H+1, cell.W, name, ColTextDim)
+	c.LabelClipped(cell.X, cell.Y+cell.H+1, cell.W, name, uikit.ColTextDim)
 
 	// Favorite star: pins this background on this server (persisted); starred ones float to the top.
 	starred := idx < len(a.activeScreen().bgPick.fav) && a.activeScreen().bgPick.fav[idx]
 	star := sdl.Rect{X: cell.X + cell.W - 22, Y: cell.Y + 2, W: 20, H: 18}
 	c.Fill(star, sdl.Color{R: 0, G: 0, B: 0, A: 150}) // backing: the star must read over busy thumbnails
-	starCol := ColTextDim
+	starCol := uikit.ColTextDim
 	if starred {
-		starCol = ColStar
+		starCol = uikit.ColStar
 	}
 	c.IconLabel(star, "★", starCol)
 	c.Tooltip(star, "Favorite this background (saved per server)")

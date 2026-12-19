@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The card's rows, in the order they draw; the values index settings.cacheOpen.
@@ -69,7 +70,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 	if mib := a.d.Prefs.Load().DiskCacheBudgetMiBVal; mib > 0 {
 		limit = "Limit " + diskCacheBudgetLabel(mib)
 	}
-	a.badgeHeading(y, title, limit, ColAccent)
+	a.badgeHeading(y, title, limit, uikit.ColAccent)
 	y += settHeadingH + settDetailGap + settDetailGap
 
 	artHolds := "Not running"
@@ -121,7 +122,7 @@ func (a *App) drawCacheSettings(y int32) int32 {
 		"for "+plural(a.d.Hosts.Learned(), "server"), a.drawLearnedSettings)
 
 	return a.settingsDesc(a.formX, y+settDetailGap,
-		"Clear the disk cache if a server updated its art and you still see the old version.", ColTextDim) + settSectionGap
+		"Clear the disk cache if a server updated its art and you still see the old version.", uikit.ColTextDim) + settSectionGap
 }
 
 // drawCacheAction draws a row's action button, if it has one, before the row itself; true when pressed.
@@ -146,8 +147,8 @@ func (a *App) drawCacheRow(y int32, row int, name, holds string, settingsFn func
 		right = fold.X - mountCtlGap
 	}
 	textY := y + (mountCtlH-settBadgeH)/2 + settBadgeDY
-	c.Label(pad, textY, name, ColText)
-	c.LabelClipped(pad+cacheNameW, textY, right-pad-cacheNameW-mountCtlGap, holds, ColTextDim)
+	c.Label(pad, textY, name, uikit.ColText)
+	c.LabelClipped(pad+cacheNameW, textY, right-pad-cacheNameW-mountCtlGap, holds, uikit.ColTextDim)
 	y += mountRowH
 	if settingsFn != nil && settings.cacheOpen[row] {
 		// The settings draw against the form, so the form is moved in for them.
@@ -164,7 +165,7 @@ func (a *App) drawArtMemorySettings(y int32) int32 {
 	y = a.numSliderRow(y, "texbudget", "Memory for art:", config.TexBudgetMinMiB, config.TexBudgetMaxMiB, cacheTexStepMiB, config.TexBudgetDefaultMiB, func() int { return a.d.Prefs.Load().TexBudgetMiB() }, func(v int) {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.TexBudgetMiBVal = v })
 	}, &settings.texBudgetBuf, " MiB", "Above 128 MiB may stutter on machines with little memory.")
-	return a.settingsDesc(a.formX, y, "Applies after a restart.", ColTextDim)
+	return a.settingsDesc(a.formX, y, "Applies after a restart.", uikit.ColTextDim)
 }
 
 // drawDiskCacheSettings is the disk cache's size limit and folder.
@@ -204,7 +205,7 @@ func (a *App) drawMissingSettings(y int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.NotFoundTTLSecVal = next })
 	}
 	y += settRowH
-	return a.settingsDesc(a.formX, y, "Applies after a restart.", ColTextDim)
+	return a.settingsDesc(a.formX, y, "Applies after a restart.", uikit.ColTextDim)
 }
 
 // drawLearnedSettings is the learned formats' repair.
@@ -248,7 +249,7 @@ func (br *cacheButtonRow) next(label string) sdl.Rect {
 // cacheSlider draws a folded setting's label and slider and returns the value the slider is at.
 func (a *App) cacheSlider(y int32, id, label string, cur, maxVal int, tip string) int {
 	c := a.ctx
-	c.Label(a.formX, y+settBadgeDY, label, ColText)
+	c.Label(a.formX, y+settBadgeDY, label, uikit.ColText)
 	track := sdl.Rect{X: a.formX + cacheSliderX, Y: y + settDetailGap, W: a.cacheSliderWidth(), H: cacheSliderH}
 	c.Tooltip(track, tip)
 	return int(value.Clamp(c.Slider(id, track, int32(cur), int32(maxVal)), 0, int32(maxVal)))
@@ -256,7 +257,7 @@ func (a *App) cacheSlider(y int32, id, label string, cur, maxVal int, tip string
 
 // cacheSliderValue draws the value beside a cacheSlider.
 func (a *App) cacheSliderValue(y int32, text string) {
-	a.ctx.Label(a.formX+cacheSliderX+a.cacheSliderWidth()+cacheValueGap, y+settBadgeDY, text, ColTextDim)
+	a.ctx.Label(a.formX+cacheSliderX+a.cacheSliderWidth()+cacheValueGap, y+settBadgeDY, text, uikit.ColTextDim)
 }
 
 // cacheSliderWidth fits a slider and its value text into the form, up to cacheSliderW.

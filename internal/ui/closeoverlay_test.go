@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestCloseTopOverlay pins Esc's "back out one layer" behaviour: it closes the
@@ -79,7 +80,7 @@ func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 	)
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}

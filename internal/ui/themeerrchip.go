@@ -10,6 +10,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -87,9 +88,9 @@ func (a *App) drawThemeErrChip(w int32) {
 	}
 	c := a.ctx
 	// Filled plate with a danger border.
-	c.Fill(r, ColPanelHi)
-	c.Border(r, ColDanger)
-	c.Label(r.X+themeErrChipPadX, r.Y+a.menuBarTextY(r.H), themeErrChipLabel, ColDanger)
+	c.Fill(r, uikit.ColPanelHi)
+	c.Border(r, uikit.ColDanger)
+	c.Label(r.X+themeErrChipPadX, r.Y+a.menuBarTextY(r.H), themeErrChipLabel, uikit.ColDanger)
 }
 
 // themeAO2OnlyRefusalLine explains why an AO2-only theme folder was not applied.

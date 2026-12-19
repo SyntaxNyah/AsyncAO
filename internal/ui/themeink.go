@@ -17,25 +17,26 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // themeInkRect names the design rect each element's text draws over, indexed by ThemeFontElem;
 // "" falls back to ColPanel.
-var themeInkRect = [ThemeFontElemCount]string{
+var themeInkRect = [uikit.ThemeFontElemCount]string{
 	// Drawn on the chatbox skin, and buildThemeFontTable skips their colours; named so the table is total.
-	ElemShowname: "",
-	ElemMessage:  "",
+	uikit.ElemShowname: "",
+	uikit.ElemMessage:  "",
 
-	ElemICChatlog:     "ic_chatlog",
-	ElemServerChatlog: "server_chatlog",
-	ElemMusicList:     "music_list",
+	uikit.ElemICChatlog:     "ic_chatlog",
+	uikit.ElemServerChatlog: "server_chatlog",
+	uikit.ElemMusicList:     "music_list",
 	// Inside the music panel without a music_display plate; with one, sampleThemeBackdrops measures the plate itself.
-	ElemMusicName: "music_list",
+	uikit.ElemMusicName: "music_list",
 	// Unsampled: each area is an opaque ColPanel card, so "" measures the right thing.
 	// AO2 likewise puts area status in the row background (courtroom.cpp:1851-1882).
-	ElemAreaList: "",
+	uikit.ElemAreaList: "",
 	// AO2's kept-for-compatibility key for ui_debug_log (courtroom.cpp:831).
-	ElemDebugLog: "ms_chatlog",
+	uikit.ElemDebugLog: "ms_chatlog",
 }
 
 // themeStemMusicPlate and themeStemCourtroomBG are the themeImageStems keys this file samples.
@@ -48,12 +49,12 @@ const (
 // where res.images is reachable (hard rule 2);
 // must run after applyAO2DefaultRects, so an element is measured where it draws.
 func (res *themeApply) sampleThemeBackdrops() {
-	sample := func(el ThemeFontElem, luma int) {
+	sample := func(el uikit.ThemeFontElem, luma int) {
 		res.backdropLuma[el], res.backdropSampled[el] = luma, true
 	}
 	// AO2 parents ui_music_name inside the plate (courtroom.cpp:171), so the plate is what the line draws over.
 	if plate := res.images[themeStemMusicPlate]; plate != nil && len(plate.Frames) > 0 {
-		sample(ElemMusicName, avgSkinLuma(plate.Frames[0], lumaSampleStep))
+		sample(uikit.ElemMusicName, avgSkinLuma(plate.Frames[0], lumaSampleStep))
 	}
 	bg := res.images[themeStemCourtroomBG]
 	if bg == nil || len(bg.Frames) == 0 {
@@ -70,7 +71,7 @@ func (res *themeApply) sampleThemeBackdrops() {
 		return
 	}
 	for i, key := range themeInkRect {
-		el := ThemeFontElem(i)
+		el := uikit.ThemeFontElem(i)
 		if key == "" || res.backdropSampled[el] {
 			continue
 		}
@@ -99,23 +100,23 @@ func guardThemeInk(res *themeApply, tbl *themeFontTable) {
 		if !f.colorSet {
 			continue
 		}
-		back := Luma(ColPanel)
+		back := uikit.Luma(uikit.ColPanel)
 		if res.backdropSampled[el] {
 			back = res.backdropLuma[el]
 		}
-		if value.Abs(Luma(f.color)-back) >= MinInkContrast {
+		if value.Abs(uikit.Luma(f.color)-back) >= uikit.MinInkContrast {
 			continue
 		}
 		f.colorSet = false
 		dropped = append(dropped, fmt.Sprintf("%s (on luma %d)", theme.FontElements[el], back))
 	}
 	// The sender names draw on the OOC log, so they are measured against its backdrop.
-	back := Luma(ColPanel)
-	if res.backdropSampled[ElemServerChatlog] {
-		back = res.backdropLuma[ElemServerChatlog]
+	back := uikit.Luma(uikit.ColPanel)
+	if res.backdropSampled[uikit.ElemServerChatlog] {
+		back = res.backdropLuma[uikit.ElemServerChatlog]
 	}
 	for s, set := range tbl.senderInkSet {
-		if set && value.Abs(Luma(tbl.senderInk[s])-back) < MinInkContrast {
+		if set && value.Abs(uikit.Luma(tbl.senderInk[s])-back) < uikit.MinInkContrast {
 			tbl.senderInkSet[s] = false
 			dropped = append(dropped, fmt.Sprintf("%s (on luma %d)", oocSenderKeys[s], back))
 		}
@@ -132,7 +133,7 @@ func guardThemeInk(res *themeApply, tbl *themeFontTable) {
 }
 
 // elemInk is el's theme ink, or ok=false for the draw site's colour; never take it as a method value, which allocates.
-func (a *App) elemInk(el ThemeFontElem, canvasInk bool) (sdl.Color, bool) {
+func (a *App) elemInk(el uikit.ThemeFontElem, canvasInk bool) (sdl.Color, bool) {
 	if !canvasInk {
 		return sdl.Color{}, false
 	}
@@ -141,7 +142,7 @@ func (a *App) elemInk(el ThemeFontElem, canvasInk bool) (sdl.Color, bool) {
 }
 
 // elemInkOr is elemInk with the fallback folded in.
-func (a *App) elemInkOr(el ThemeFontElem, canvasInk bool, fallback sdl.Color) sdl.Color {
+func (a *App) elemInkOr(el uikit.ThemeFontElem, canvasInk bool, fallback sdl.Color) sdl.Color {
 	if ink, ok := a.elemInk(el, canvasInk); ok {
 		return ink
 	}

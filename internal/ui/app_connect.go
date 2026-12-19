@@ -26,6 +26,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 func (a *App) Connect(name, wsURL string) {
@@ -92,7 +93,7 @@ func (a *App) startDialFor(name, wsURL string, timeout time.Duration, target *co
 			AutoReconnect: a.d.Prefs.Load().AutoReconnect, Now: a.now,
 		})
 		d.res <- dialResult{conn: conn, err: err}
-		PushWake()
+		uikit.PushWake()
 	}()
 }
 
@@ -166,7 +167,7 @@ func (a *App) finishTabReconnect(d *pendingDial, r dialResult) {
 	s := t.state
 	oldChar := sessionCharName(s)
 	conn := r.conn
-	conn.SetNotify(PushWake)
+	conn.SetNotify(uikit.PushWake)
 	sess := courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), conn.HDID())
 	behind := t
 	if a.activeTab >= 0 && a.activeTab < len(a.tabs) && a.tabs[a.activeTab] == t {
@@ -256,7 +257,7 @@ func (a *App) attachSession(conn *connection.Connection, sess *courtroom.Session
 	a.activeState().conn = conn
 	a.activeState().playerID = player
 	// Wake the render loop the instant a packet lands (event-driven loop); the wake is never treated as user input.
-	conn.SetNotify(PushWake)
+	conn.SetNotify(uikit.PushWake)
 	a.pkts.reset() // a fresh connection starts a clean packet history
 	a.pktConn = conn
 	a.activeState().sess = sess
@@ -1202,8 +1203,8 @@ func (a *App) loadFontChainAsync(raw string) {
 		a.stage().InvalidateChatText() // re-raster the visible message with the embedded font
 		return
 	}
-	if len(paths) > FontChainCap {
-		paths = paths[:FontChainCap]
+	if len(paths) > uikit.FontChainCap {
+		paths = paths[:uikit.FontChainCap]
 	}
 	ch := a.fontRes
 	go func() {

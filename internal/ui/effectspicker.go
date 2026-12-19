@@ -16,6 +16,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -506,7 +507,7 @@ func (a *App) overlayIconDraw(i int, tr sdl.Rect) {
 	if base == "" {
 		// Row 0 and rows with no art get the empty chip, never a probe.
 		c.Fill(tr, overlayIconChipColor)
-		c.Border(tr, ColPanelHi)
+		c.Border(tr, uikit.ColPanelHi)
 		return
 	}
 	if path != "" {
@@ -522,7 +523,7 @@ func (a *App) overlayIconDraw(i int, tr sdl.Rect) {
 			a.demandAsset(&a.overlayIconAsk, n, i, base, assets.AssetTypeEffect)
 		}
 	}
-	c.Border(tr, ColPanelHi)
+	c.Border(tr, uikit.ColPanelHi)
 }
 
 // previewOverlayRow opens the preview box on one effect's art and plays its sound, leaving the selection alone.

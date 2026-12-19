@@ -12,6 +12,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -221,10 +222,10 @@ func (a *App) charSelectGridPlan(w, gridTop int32, lay *charSelectLayoutCache) c
 	// Scrollbar lane: in the letterbox bar right of the canvas if there is one, else the right gutter, never left of
 	// the grid's edge.
 	trackX := lay.area.X + lay.area.W + scrollBarGap
-	if maxX := w - pad - ScrollBarW; trackX > maxX {
+	if maxX := w - pad - uikit.ScrollBarW; trackX > maxX {
 		trackX = maxX
 	}
-	if minX := view.X + view.W - ScrollBarW; trackX < minX {
+	if minX := view.X + view.W - uikit.ScrollBarW; trackX < minX {
 		trackX = minX
 	}
 	halo := int32(charSelectorHaloDesignPx * cs)
@@ -300,7 +301,7 @@ func (a *App) charGridScroll(id string, g charGridPlan, scroll, matches int32) i
 	// single-consumer, and the grid draws first, so a full-width band would swallow every notch aimed at the column.
 	// The step is one row: ScrollStepPx (32 px) is under half the stock 67 px pitch, so a notch would snap back.
 	scroll -= c.WheelIn(g.view) * g.pitchY
-	scroll = c.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: ScrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
+	scroll = c.VScrollbar(id, sdl.Rect{X: g.trackX, Y: g.view.Y, W: uikit.ScrollBarW, H: g.view.H}, scroll, contentH, g.view.H)
 	return g.snapScroll(scroll, contentH)
 }
 

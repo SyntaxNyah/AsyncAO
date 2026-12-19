@@ -15,6 +15,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The courtroom_design.ini keys AO2's char select reads: rects (charselect.cpp:89-93, plus construct_char_select) and
@@ -273,7 +274,7 @@ func (a *App) drawCharSelectBackdrop(w, h int32, lay *charSelectLayoutCache) {
 		a.drawScreenBackdrop(w, h, themeStemCharSelectBG)
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground) // the bars around the canvas
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground) // the bars around the canvas
 	page, ok := a.themePage(themeStemCharSelectBG)
 	if !ok {
 		return // theme ships no charselect art; the canvas is just empty room

@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The small window for the commands one uses all the time (toolwindow.go): the macros as buttons, the starred commands
@@ -282,7 +283,7 @@ func (a *App) drawQuickList(r sdl.Rect, macros []config.MacroSpec, parts []quick
 	quick.scroll = a.toolScroll(commandFieldMark+"quick", r, quick.scroll, quick.height)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	x, w := r.X+setGap, r.W-setGap-ScrollBarW-wardOutline
+	x, w := r.X+setGap, r.W-setGap-uikit.ScrollBarW-wardOutline
 	top := r.Y - quick.scroll
 	y, at := top+wardOutline, 0
 	for i, part := range parts {
@@ -398,17 +399,17 @@ func (a *App) drawQuickTiles(macros []config.MacroSpec, rows []quickRow, r, view
 	return r.Y + int32((count+1)/2)*(quickTileH+quickTileGap)
 }
 
-func (a *App) drawQuickIcon(icon Icon, r sdl.Rect, col sdl.Color) {
+func (a *App) drawQuickIcon(icon uikit.Icon, r sdl.Rect, col sdl.Color) {
 	a.ctx.Icon(icon, sdl.Rect{X: r.X + quickPad, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, col)
 }
 
-func quickLook(macro *config.MacroSpec) (icon Icon, col sdl.Color) {
+func quickLook(macro *config.MacroSpec) (icon uikit.Icon, col sdl.Color) {
 	name := macro.Color
 	if name == "" {
 		name = commandColor
 	}
 	if macro.Icon == "" {
-		return IconChat, wardrobeColorOf(name)
+		return uikit.IconChat, wardrobeColorOf(name)
 	}
 	return commandIcon(macro.Icon), wardrobeColorOf(name)
 }
@@ -460,7 +461,7 @@ func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
 	if c.Hovering(cross) {
 		ink = wcDanger
 	}
-	c.Icon(IconCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
+	c.Icon(uikit.IconCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
 	c.Tooltip(cross, "Remove")
 	if c.ClickedIn(cross) {
 		a.removeQuick(i)
@@ -474,8 +475,8 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 	if c.Hovering(r) {
 		fill = wcHover
 	}
-	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, ColLineHi)
-	a.drawQuickIcon(IconPlus, r, wcDim)
+	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, uikit.ColLineHi)
+	a.drawQuickIcon(uikit.IconPlus, r, wcDim)
 	c.Label(r.X+quickPad+wardIconPx+setGap, r.Y+(r.H-a.wardLineH())/2, "New", wcDim)
 	if !c.ClickedIn(r) {
 		return

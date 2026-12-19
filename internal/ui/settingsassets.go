@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Asset-source modes. Storage is two independent bools (config.LayeredAssets) so no saved prefs.json changes
@@ -175,7 +176,7 @@ func (a *App) drawAssetSourceSettings(y, _ int32) int32 {
 	}
 	y += settDetailGap + mountRowH
 	if key == "" {
-		y = a.settingsDesc(pad+mountNumW, y, "Refresh the lobby once to see each server's host here.", ColTextDim) + settDetailGap
+		y = a.settingsDesc(pad+mountNumW, y, "Refresh the lobby once to see each server's host here.", uikit.ColTextDim) + settDetailGap
 	}
 	y = a.drawHostRows(y, key, len(searchedFolders(mounts, useFolders))+packageRows(a.packagesInUse()), stream)
 	return a.drawAddSourceRow(y+settDetailGap, key, mounts) + settSectionGap
@@ -186,8 +187,8 @@ func (a *App) drawSourceHelp(y int32, title, kind string, mounts []string, mode 
 	c := a.ctx
 	x := a.formX + a.headingWidth(title) + settBadgeGap + c.TextWidth(kind) + 2*settBadgePadX + settBadgeGap
 	r := sdl.Rect{X: x, Y: y + settHeadingBadgeDY, W: settBadgeH, H: settBadgeH}
-	c.Border(r, ColTextDim)
-	c.Label(r.X+(r.W-c.TextWidth("?"))/2, r.Y+settBadgeDY, "?", ColTextDim)
+	c.Border(r, uikit.ColTextDim)
+	c.Label(r.X+(r.W-c.TextWidth("?"))/2, r.Y+settBadgeDY, "?", uikit.ColTextDim)
 	if c.Hovering(r) {
 		summary := mountSummary(mounts, len(a.packagesInUse()), a.d.Folders.Served())
 		c.Tooltip(r, summary+"\n"+mountOrderHint+"\n"+assetModeHint(mode))
@@ -198,13 +199,13 @@ func (a *App) drawSourceHelp(y int32, title, kind string, mounts []string, mode 
 func assetSourceHeading(mode int, haveMounts bool) (title, kind string, bg sdl.Color) {
 	switch {
 	case mode == assetSrcLocal && haveMounts:
-		return "Your files only", "Local only", ColTierYellow
+		return "Your files only", "Local only", uikit.ColTierYellow
 	case mode == assetSrcLayered && haveMounts:
-		return "Your files, then the web", "Layered", ColAccent
+		return "Your files, then the web", "Layered", uikit.ColAccent
 	case haveMounts:
-		return "Streaming from the web", "Folders off", ColTextDim
+		return "Streaming from the web", "Folders off", uikit.ColTextDim
 	default:
-		return "Streaming from the web", "Stream", ColAccent
+		return "Streaming from the web", "Stream", uikit.ColAccent
 	}
 }
 
@@ -284,7 +285,7 @@ func (a *App) drawMountRows(y int32, mounts []string, on bool) (int32, bool) {
 		y = a.drawFolderContents(y+mountRowH, m)
 	}
 	if len(mounts) == 0 {
-		y = a.settingsDesc(a.formX+mountNumW, y, "No folders or packs yet.", ColTextDim) + settDetailGap
+		y = a.settingsDesc(a.formX+mountNumW, y, "No folders or packs yet.", uikit.ColTextDim) + settDetailGap
 	}
 	return a.drawPackagesLine(y, mounts, on)
 }
@@ -305,7 +306,7 @@ func (a *App) drawPackagesLine(y int32, mounts []string, on bool) (int32, bool) 
 	a.noteSearchRow(asrcPackages, y)
 	y += settRowH
 	if len(a.d.AutoMounts) == 0 {
-		return a.settingsDesc(a.formX+mountNumW, y, "No packages yet: put package folders in a \"packages\" folder next to AsyncAO.", ColTextDim) + settDetailGap, false
+		return a.settingsDesc(a.formX+mountNumW, y, "No packages yet: put package folders in a \"packages\" folder next to AsyncAO.", uikit.ColTextDim) + settDetailGap, false
 	}
 	inUse := len(a.packagesInUse()) > 0
 	line := sourceLine{pos: len(searchedFolders(mounts, on)), kind: "Auto", col: sourceRowColor(inUse), fold: foldClosed}
@@ -325,7 +326,7 @@ func (a *App) drawPackagesLine(y int32, mounts []string, on bool) (int32, bool) 
 	}
 	line.text = "Packages: " + strings.Join(names, ", ")
 	if problems > 0 {
-		line.note, line.noteCol = plural(problems, "package")+" can't be used", ColTierYellow
+		line.note, line.noteCol = plural(problems, "package")+" can't be used", uikit.ColTierYellow
 	}
 	a.hoverRow(y)
 	kindR, _ := a.drawSourceLine(y, line)
@@ -349,18 +350,18 @@ func (a *App) drawPackageContents(y int32) int32 {
 	x := a.formX + mountNumW
 	for _, m := range a.d.AutoMounts {
 		name := filepath.Base(m)
-		c.Label(x, y+settBadgeDY, name, ColTextDim)
+		c.Label(x, y+settBadgeDY, name, uikit.ColTextDim)
 		bx := x + max(c.TextWidth(name)+settBtnGap, packageNameW)
 		scan, ok := settings.folderScans[m]
 		switch {
 		case !ok:
 		case scan.err != "":
-			c.Label(bx, y+settBadgeDY, "Can't read", ColDanger)
+			c.Label(bx, y+settBadgeDY, "Can't read", uikit.ColDanger)
 		case !scan.looksLikeBase():
-			c.Label(bx, y+settBadgeDY, "Not an AO base", ColTierYellow)
+			c.Label(bx, y+settBadgeDY, "Not an AO base", uikit.ColTierYellow)
 		default:
 			for _, badge := range scan.badges {
-				bx += a.settingsBadge(bx, y, badge, ColTextDim) + mountBadgeGap
+				bx += a.settingsBadge(bx, y, badge, uikit.ColTextDim) + mountBadgeGap
 			}
 		}
 		y += mountCheckH
@@ -401,12 +402,12 @@ func (a *App) drawFoldingLine(y int32, pos int, path, kind string, col sdl.Color
 	switch {
 	case !scanned:
 	case scan.err != "":
-		line.note, line.noteCol = "Can't read", ColDanger
+		line.note, line.noteCol = "Can't read", uikit.ColDanger
 		if hovered {
 			c.Tooltip(a.rowRect(y), scan.err)
 		}
 	case !scan.looksLikeBase():
-		line.note, line.noteCol = "Not an AO base", ColTierYellow
+		line.note, line.noteCol = "Not an AO base", uikit.ColTierYellow
 		if fixable && scan.suggest != "" {
 			fixLabel = "Use " + filepath.Base(scan.suggest)
 			line.reserve = c.TextWidth(fixLabel) + labelBtnPadX
@@ -441,7 +442,7 @@ func (a *App) drawFolderContents(y int32, path string) int32 {
 	}
 	x := a.formX + mountNumW
 	for _, badge := range scan.badges {
-		x += a.settingsBadge(x, y, badge, ColTextDim) + mountBadgeGap
+		x += a.settingsBadge(x, y, badge, uikit.ColTextDim) + mountBadgeGap
 	}
 	return y + mountCheckH
 }
@@ -449,9 +450,9 @@ func (a *App) drawFolderContents(y int32, path string) int32 {
 // sourceRowColor is a row's text colour while its half of the list is on or off.
 func sourceRowColor(on bool) sdl.Color {
 	if on {
-		return ColText
+		return uikit.ColText
 	}
-	return ColTextDim
+	return uikit.ColTextDim
 }
 
 // rowRect is the whole row at y, buttons included.
@@ -466,7 +467,7 @@ func (a *App) hoverRow(y int32) bool {
 	if !a.ctx.Hovering(r) {
 		return false
 	}
-	hl := ColPanelHi
+	hl := uikit.ColPanelHi
 	hl.A = asrcHoverAlpha
 	a.ctx.Fill(r, hl)
 	return true
@@ -510,9 +511,9 @@ func (a *App) drawWebDivider(y int32, stream bool) (bool, string) {
 	x := pad + toggleW + settBtnGap
 	key, names, keys := a.hostServerKey()
 	if key != "" {
-		c.Label(x, y, "for", ColTextDim)
+		c.Label(x, y, "for", uikit.ColTextDim)
 		x += c.TextWidth("for") + settBtnGap
-		pick := sdl.Rect{X: x, Y: y - (btnH-CheckboxBoxPx)/2, W: asrcServerPickW, H: btnH}
+		pick := sdl.Rect{X: x, Y: y - (btnH-uikit.CheckboxBoxPx)/2, W: asrcServerPickW, H: btnH}
 		if i, changed := c.Dropdown("assethostsrv", pick, names, slices.Index(keys, key)); changed {
 			settings.assetHostKey = keys[i]
 			key = keys[i]
@@ -520,7 +521,7 @@ func (a *App) drawWebDivider(y int32, stream bool) (bool, string) {
 		x = pick.X + pick.W + settBtnGap
 	}
 	if x < pad+a.formW {
-		c.Fill(sdl.Rect{X: x, Y: y + CheckboxBoxPx/2, W: pad + a.formW - x, H: 1}, ColPanelHi)
+		c.Fill(sdl.Rect{X: x, Y: y + uikit.CheckboxBoxPx/2, W: pad + a.formW - x, H: 1}, uikit.ColPanelHi)
 	}
 	return next, key
 }
@@ -546,7 +547,7 @@ func (a *App) drawSourceLine(y int32, line sourceLine) (kindR, reserved sdl.Rect
 	pathW := a.formW - mountNumW - mountBadgeW - ctlW - settBtnGap
 	textY := y + (mountCtlH-settBadgeH)/2 + settBadgeDY
 	if line.pos != noPosition {
-		c.Label(pad, textY, strconv.Itoa(line.pos+1), ColTextDim)
+		c.Label(pad, textY, strconv.Itoa(line.pos+1), uikit.ColTextDim)
 	}
 	end := pad + mountNumW + pathW
 	reserved = sdl.Rect{X: end - line.reserve, Y: y + (mountCtlH-settBadgeH)/2, W: line.reserve, H: settBadgeH}
@@ -562,16 +563,16 @@ func (a *App) drawSourceLine(y int32, line sourceLine) (kindR, reserved sdl.Rect
 	c.LabelClipped(pad+mountNumW, textY, pathW, line.text, line.col)
 	// One column for every kind, so the labels line up whatever the text or arrow.
 	kindR = sdl.Rect{X: pad + a.formW - ctlW - mountBadgeW, Y: y + (mountCtlH-settBadgeH)/2, W: c.TextWidth(line.kind), H: settBadgeH}
-	c.Label(kindR.X, textY, line.kind, ColTextDim)
+	c.Label(kindR.X, textY, line.kind, uikit.ColTextDim)
 	if line.fold != foldNone {
-		fillArrow(c, kindR.X+kindR.W+foldArrowW/2, kindR.Y+(kindR.H-foldArrowRows)/2, foldArrowRows, line.fold == foldOpen, ColTextDim)
+		fillArrow(c, kindR.X+kindR.W+foldArrowW/2, kindR.Y+(kindR.H-foldArrowRows)/2, foldArrowRows, line.fold == foldOpen, uikit.ColTextDim)
 		kindR.W += foldArrowW
 	}
 	return kindR, reserved
 }
 
 // fillArrow draws a filled triangle rows tall, centred on cx, pointing up or down.
-func fillArrow(c *Ctx, cx, top, rows int32, up bool, col sdl.Color) {
+func fillArrow(c *uikit.Ctx, cx, top, rows int32, up bool, col sdl.Color) {
 	for row := range rows {
 		half := row
 		if !up {
@@ -605,14 +606,14 @@ func (a *App) rowControls(y int32, i, n int) int {
 // moveButton is a square button with a drawn triangle; a disabled one draws muted and never fires.
 func (a *App) moveButton(r sdl.Rect, up, enabled bool) bool {
 	c := a.ctx
-	col := ColText
+	col := uikit.ColText
 	clicked := false
 	if enabled {
 		clicked = c.Button(r, "")
 	} else {
-		c.Fill(r, ColPanel)
-		c.Border(r, ColPanelHi)
-		col = ColPanelHi
+		c.Fill(r, uikit.ColPanel)
+		c.Border(r, uikit.ColPanelHi)
+		col = uikit.ColPanelHi
 	}
 	fillArrow(c, r.X+r.W/2, r.Y+(r.H-mountArrowRows)/2, mountArrowRows, up, col)
 	return clicked
@@ -694,10 +695,10 @@ func isWebAddress(s string) bool {
 func (a *App) drawFolderProblems(y int32) int32 {
 	pad := a.formX
 	if n := a.d.Folders.Unreadable(); n > 0 {
-		y = a.settingsDesc(pad, y, plural(int(n), "file")+" in your folders couldn't be read and are streaming instead.", ColTierYellow)
+		y = a.settingsDesc(pad, y, plural(int(n), "file")+" in your folders couldn't be read and are streaming instead.", uikit.ColTierYellow)
 	}
 	for _, err := range a.d.Folders.Errors() {
-		y = a.settingsDesc(pad, y, "Can't use: "+err.Error(), ColDanger)
+		y = a.settingsDesc(pad, y, "Can't use: "+err.Error(), uikit.ColDanger)
 	}
 	return y
 }

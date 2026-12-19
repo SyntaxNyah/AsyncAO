@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -60,7 +61,7 @@ func TestGifChatboxCompositesAndReveals(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 
-	font := openTestFont(t, goregular.TTF, UIFontSize)
+	font := openTestFont(t, goregular.TTF, uikit.UIFontSize)
 	defer font.Close()
 
 	ct, err := render.NewCaptureTarget(ren, 240, 64)

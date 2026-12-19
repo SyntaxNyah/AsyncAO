@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Command palette (Ctrl+Space): one fuzzy search over every Extras action (the canonical client-action table) plus this
@@ -187,8 +188,8 @@ func (a *App) drawPalette(w, h int32) {
 	px := (w - pw) / 2
 	py := h / 6
 	panel := sdl.Rect{X: px, Y: py, W: pw, H: ph}
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 
 	prev := a.paletteQuery
 	var submit bool
@@ -213,15 +214,15 @@ func (a *App) drawPalette(w, h int32) {
 	for i, m := range matches {
 		r := sdl.Rect{X: px + 4, Y: ry, W: pw - 8, H: paletteRowH - 2}
 		if i == a.paletteSel {
-			c.Fill(r, ColPanelHi)
-			c.Border(r, ColAccent)
+			c.Fill(r, uikit.ColPanelHi)
+			c.Border(r, uikit.ColAccent)
 		} else if c.Hovering(r) {
-			c.Fill(r, ColPanel)
+			c.Fill(r, uikit.ColPanel)
 		}
 		labW := c.TextWidth(m.label)
-		c.LabelClipped(r.X+6, r.Y+3, r.W-12, m.label, ColText)
+		c.LabelClipped(r.X+6, r.Y+3, r.W-12, m.label, uikit.ColText)
 		if hintW := r.W - 12 - labW - 14; hintW > 60 {
-			c.LabelClipped(r.X+6+labW+14, r.Y+3, hintW, m.hint, ColTextDim)
+			c.LabelClipped(r.X+6+labW+14, r.Y+3, hintW, m.hint, uikit.ColTextDim)
 		}
 		if c.ClickedIn(r) {
 			a.runPaletteMatch(m)
@@ -231,7 +232,7 @@ func (a *App) drawPalette(w, h int32) {
 		ry += paletteRowH
 	}
 	if len(matches) == 0 {
-		c.LabelClipped(px+8, ry+2, pw-16, "no matches — try fewer letters", ColTextDim)
+		c.LabelClipped(px+8, ry+2, pw-16, "no matches — try fewer letters", uikit.ColTextDim)
 	}
 	if submit && len(matches) > 0 {
 		a.runPaletteMatch(matches[a.paletteSel])

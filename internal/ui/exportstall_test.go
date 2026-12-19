@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // newExportStallHarness wires a headless App with the FULL export pipeline against
@@ -47,7 +48,7 @@ func newExportStallHarness(t *testing.T) (*App, string) {
 	// A fully-initialized Ctx (embedded font, device faces at 100%) so the capture
 	// phase can rasterize the chatbox text into the offscreen target — the bare
 	// &Ctx{} from newTestApp has no font and the export chatbox would fault on it.
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

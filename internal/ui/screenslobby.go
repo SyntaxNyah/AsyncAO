@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // charSelectPlanned is how character select is laid out this frame.
@@ -62,7 +63,7 @@ func (a *App) drawCharSelect(w, h int32) {
 			return
 		}
 	} else {
-		c.Heading(pad, hdrY, a.charSelectTitle(), ColText)
+		c.Heading(pad, hdrY, a.charSelectTitle(), uikit.ColText)
 
 		// Back takes the consistent top-right spot; Disconnect stays out of it and is danger-tinted.
 		// Buttons lay out right to left.
@@ -78,7 +79,7 @@ func (a *App) drawCharSelect(w, h int32) {
 		}
 		dcW := int32(120)
 		rightX -= dcW
-		if c.ButtonCol(sdl.Rect{X: rightX, Y: hdrY, W: dcW, H: btnH}, "Disconnect", ColPanel, ColPanelHi, ColDanger, ColDanger) {
+		if c.ButtonCol(sdl.Rect{X: rightX, Y: hdrY, W: dcW, H: btnH}, "Disconnect", uikit.ColPanel, uikit.ColPanelHi, uikit.ColDanger, uikit.ColDanger) {
 			a.requestDisconnect() // confirm first unless instant-disconnect is set
 			return
 		}
@@ -96,11 +97,11 @@ func (a *App) drawCharSelect(w, h int32) {
 		}
 	}
 	if a.activeState().sess == nil {
-		c.Label(statusX, statusY, "Loading...", ColTextDim)
+		c.Label(statusX, statusY, "Loading...", uikit.ColTextDim)
 		return
 	}
 	if a.activeState().sess.Phase() != courtroom.PhaseReady {
-		c.Label(statusX, statusY, "Handshaking with server...", ColTextDim)
+		c.Label(statusX, statusY, "Handshaking with server...", uikit.ColTextDim)
 		return
 	}
 
@@ -114,13 +115,13 @@ func (a *App) drawCharSelect(w, h int32) {
 			return
 		}
 		if a.warnActive() {
-			c.LabelClipped(specX+200, hdrY+42, w-specX-200-pad, a.warnLine, ColDanger)
+			c.LabelClipped(specX+200, hdrY+42, w-specX-200-pad, a.warnLine, uikit.ColDanger)
 		}
 	} else if a.warnActive() {
 		// No header row to hang it from, so along the canvas bottom, off clip rather than area: Crop can run the canvas
 		// off-window.
 		c.LabelClipped(csLay.clip.X+pad, csLay.clip.Y+csLay.clip.H-charListRowH(a.fontLineH())-pad,
-			csLay.clip.W-2*pad, a.warnLine, ColDanger)
+			csLay.clip.W-2*pad, a.warnLine, uikit.ColDanger)
 	}
 
 	query := a.activeScreen().charQ.get(scr.charSearch)
@@ -156,7 +157,7 @@ func (a *App) drawCharSelect(w, h int32) {
 			a.drawCharCell(slot, cell, i)
 			if i == scr.charListSel {
 				// The name column's selection, shown on the grid too (charselectwidgets.go).
-				c.Border(cell, ColStar)
+				c.Border(cell, uikit.ColStar)
 			}
 			if c.HoverPreview(a.charHoverID(i), cell) {
 				// Parse the char.ini behind the portrait once per character: "normal" is only a convention, and packs
@@ -180,7 +181,7 @@ func (a *App) drawCharSelect(w, h int32) {
 
 func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int) {
 	c := a.ctx
-	c.Fill(cell, ColPanel)
+	c.Fill(cell, uikit.ColPanel)
 	base := a.activeState().urls.CharIcon(slot.Name)
 	pn := a.drawingPane()
 	if page, ok := a.cachedPage(&pn.iconPages, &pn.iconPagesGen, len(a.activeState().sess.Chars), idx, base); ok && len(page.Frames) > 0 {
@@ -194,13 +195,13 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 		if len(initial) > 2 {
 			initial = initial[:2]
 		}
-		c.Label(cell.X+cell.W/2-8, cell.Y+cell.H/2-8, initial, ColTextDim)
+		c.Label(cell.X+cell.W/2-8, cell.Y+cell.H/2-8, initial, uikit.ColTextDim)
 	}
 	if slot.Taken {
 		// AO2's char_taken is a full-cover child of the button (aocharbutton.cpp:14-17, :31-32); no art gets a scrim.
 		if !a.drawCharOverlayArt(themeStemCharTaken, cell) {
 			c.Fill(sdl.Rect{X: cell.X, Y: cell.Y, W: cell.W, H: cell.H}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
-			c.Label(cell.X+6, cell.Y+cell.H/2-8, "taken", ColDanger)
+			c.Label(cell.X+6, cell.Y+cell.H/2-8, "taken", uikit.ColDanger)
 		}
 	}
 	// No caption on a theme's grid: it would print across the next row. AO2 uses a tooltip (charselect.cpp:304).
@@ -224,12 +225,12 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
 	c := a.ctx
 	c.FillRound(starR, charCellStarRad, sdl.Color{R: 0, G: 0, B: 0, A: charCellStarAlpha})
-	col := ColTextDim
+	col := uikit.ColTextDim
 	if saved {
-		col = ColStar
+		col = uikit.ColStar
 	}
 	icon := sdl.Rect{X: starR.X + (starR.W-charCellStarIconPx)/2, Y: starR.Y + (starR.H-charCellStarIconPx)/2, W: charCellStarIconPx, H: charCellStarIconPx}
-	c.Icon(IconStar, icon, col)
+	c.Icon(uikit.IconStar, icon, col)
 	if !c.Hovering(starR) {
 		return false
 	}

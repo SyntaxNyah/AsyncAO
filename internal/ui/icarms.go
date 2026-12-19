@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // toggleRealization is on_realization_clicked, transcribed. The disarm branch resets the effects pick to "None"
@@ -77,8 +78,8 @@ func (a *App) drawArmedOverlay(r sdl.Rect, armed bool) {
 		return
 	}
 	c := a.ctx
-	c.Fill(r, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: armedOverlayAlpha})
-	c.Border(r, ColAccent)
+	c.Fill(r, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: armedOverlayAlpha})
+	c.Border(r, uikit.ColAccent)
 }
 
 // selectOverlayEffectByName is effects_dropdown_find_and_set (courtroom.cpp:5659-5671): point the effects pick at

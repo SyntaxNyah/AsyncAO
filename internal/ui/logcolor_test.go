@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestInlineSpanAtMapsHeadAndBody pins the per-row span mapping: the head folds
@@ -113,7 +114,7 @@ func TestICLogColorsLandOnTheirLetters(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newTestApp(t, fullTestApp, nil)
-			a.logPct = DefaultScalePct
+			a.logPct = uikit.DefaultScalePct
 			line, speaker, start, styles := icLogEntry(&protocol.ChatMessage{CharName: "Nya", Message: tc.msg}, true, nil)
 			a.logs().AppendIC(tab.ICLine{Text: line, Speaker: speaker, Styles: styles, BodyRuneStart: start, Stamp: "[12:00]"})
 			colored := ""

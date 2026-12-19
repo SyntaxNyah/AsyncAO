@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 // TestFuzzyMatch pins the palette filter: in-order subsequence, case-blind,
 // empty query matches all.
@@ -40,7 +44,7 @@ func TestPaletteCommandForm(t *testing.T) {
 // TestPaletteMatches pins the row builder: offline (sess nil) lists actions
 // only, the query filters, and the result is bounded by paletteMaxN.
 func TestPaletteMatches(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	all := a.paletteMatches("")
 	if len(all) == 0 || len(all) > paletteMaxN {
 		t.Fatalf("unfiltered matches = %d, want (0, %d]", len(all), paletteMaxN)
@@ -60,7 +64,7 @@ func TestPaletteMatches(t *testing.T) {
 // must appear as a runnable row (widget < 0, a non-nil run method value) when
 // searched for by name.
 func TestPaletteExtraActions(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	for _, want := range []string{"Edit Layout", "Hide UI pieces"} {
 		matches := a.paletteMatches(want)
 		var found *paletteMatch

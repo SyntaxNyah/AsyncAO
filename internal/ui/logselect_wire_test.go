@@ -26,6 +26,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // oocRowSelectionFixture builds a headless App with a real font-loaded Ctx (via
@@ -37,7 +38,7 @@ import (
 func oocRowSelectionFixture(t *testing.T, text, speaker string) (a *App, wide int32) {
 	t.Helper()
 	a = scaleTestApp(t)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	a.logs().AppendOOC(tab.OOCLine{Text: text, Speaker: speaker})
 	const fixtureWidth = 4000 // wider than any fixture string can wrap
 	lines := a.oocWrapped(fixtureWidth - logWrapIndentPx)
@@ -173,7 +174,7 @@ func TestLogPointAtDoesNotReportFullSelectionBeforeTheRowsTrueRightEdge(t *testi
 // so this turns it on explicitly rather than relying on BoldNamesOn alone.
 func TestLogPrefixWidthUsesBoldWeightForNamedICRow(t *testing.T) {
 	a := scaleTestApp(t)
-	a.logPct = DefaultScalePct
+	a.logPct = uikit.DefaultScalePct
 	a.d.Prefs.Update(func(
 		sn *config.
 			Settings) {
@@ -245,7 +246,7 @@ const fractionalScalePct = config.MinAutoUIScalePercent + config.UIScaleStepPerc
 const motdSelectionFixtureLine = "You may present your evidence to the court whenever you feel it necessary, and you may use it in any area you see fit."
 
 // drawnPrefixWidth is the row's on-screen width for its first n runes, as the kit's label draw lays it out.
-func drawnPrefixWidth(t *testing.T, c *Ctx, font *ttf.Font, runes []rune, n int) int32 {
+func drawnPrefixWidth(t *testing.T, c *uikit.Ctx, font *ttf.Font, runes []rune, n int) int32 {
 	t.Helper()
 	return c.DrawnTextWidth(font, string(runes[:n]), false)
 }
@@ -299,7 +300,7 @@ func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScale(t *testing.T) {
 // plain-weight path the OOC MOTD line does.
 func TestLogPrefixWidthMatchesTheActualDrawAtFractionalScaleIC(t *testing.T) {
 	a := scaleTestApp(t)
-	a.logPct = DefaultScalePct
+	a.logPct = uikit.DefaultScalePct
 	a.logs().AppendIC(tab.ICLine{Text: motdSelectionFixtureLine, Speaker: "Wright"})
 	const fixtureWidth = 4000
 	rows := a.icWrapped(fixtureWidth-logWrapIndentPx, false)

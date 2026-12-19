@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // pinNote adds one line to the current server's notebook; a no-op before the off-thread load lands.
@@ -42,10 +43,10 @@ func (a *App) pollNotebook() {
 // drawNotesTab renders the wrapped notebook list, per-row delete, the free-form input and a copy-all button.
 func (a *App) drawNotesTab(r sdl.Rect) {
 	// The whole panel follows the user's font pick, or nothing does.
-	defer a.ctx.PopPanelFont(a.ctx.PushPanelFont(a.elemChromeFont(ElemNotes, a.logPct)))
+	defer a.ctx.PopPanelFont(a.ctx.PushPanelFont(a.elemChromeFont(uikit.ElemNotes, a.logPct)))
 	c := a.ctx
 	if a.activeState().notebook == nil {
-		c.Label(r.X+4, r.Y+4, "Notebook loading...", ColTextDim)
+		c.Label(r.X+4, r.Y+4, "Notebook loading...", uikit.ColTextDim)
 		return
 	}
 
@@ -57,13 +58,13 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	}
 	lines := a.activeScreen().noteCache
 	// Resolved through the per-element table so the user's Settings override reaches it.
-	font := a.elemFont(ElemNotes, a.logPct)
+	font := a.elemFont(uikit.ElemNotes, a.logPct)
 	lineH := int32(font.Height()) + 4
-	wrapW := list.W - ScrollBarW - scrollBarGap - 18 // room for the ✕ hit zone
+	wrapW := list.W - uikit.ScrollBarW - scrollBarGap - 18 // room for the ✕ hit zone
 	contentH := int32(len(lines)) * lineH
-	track := sdl.Rect{X: list.X + list.W - ScrollBarW, Y: list.Y, W: ScrollBarW, H: list.H}
+	track := sdl.Rect{X: list.X + list.W - uikit.ScrollBarW, Y: list.Y, W: uikit.ScrollBarW, H: list.H}
 	if !c.Ctrl() {
-		a.activeScreen().noteScroll -= c.WheelIn(list) * ScrollStepPx
+		a.activeScreen().noteScroll -= c.WheelIn(list) * uikit.ScrollStepPx
 	}
 	if maxScroll := contentH - list.H; maxScroll > 0 && a.activeScreen().noteScroll >= maxScroll-lineH {
 		a.activeScreen().noteScroll = maxScroll
@@ -71,8 +72,8 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 	a.activeScreen().noteScroll = c.VScrollbar("notescroll", track, a.activeScreen().noteScroll, contentH, list.H)
 
 	if len(lines) == 0 {
-		c.Label(list.X+4, list.Y+4, "No pins yet — right-click an IC log line,", ColTextDim)
-		c.Label(list.X+4, list.Y+4+lineH, "Pin evidence, or type a note below.", ColTextDim)
+		c.Label(list.X+4, list.Y+4, "No pins yet — right-click an IC log line,", uikit.ColTextDim)
+		c.Label(list.X+4, list.Y+4+lineH, "Pin evidence, or type a note below.", uikit.ColTextDim)
 	}
 	clipPrev := c.PushClip(list) // scrollback only; restored before the input row
 	y := list.Y - a.activeScreen().noteScroll
@@ -82,17 +83,17 @@ func (a *App) drawNotesTab(r sdl.Rect) {
 			break
 		}
 		if y >= list.Y-lineH {
-			row := sdl.Rect{X: list.X, Y: y, W: list.W - ScrollBarW, H: lineH}
+			row := sdl.Rect{X: list.X, Y: y, W: list.W - uikit.ScrollBarW, H: lineH}
 			if c.Hovering(row) {
-				c.Fill(row, ColPanelHi)
+				c.Fill(row, uikit.ColPanelHi)
 				// ✕ on the hovered row only — zero chrome at rest.
 				x := sdl.Rect{X: row.X + row.W - 16, Y: y + 1, W: 14, H: lineH - 2}
-				c.Label(x.X+3, y+2, "✕", ColDanger)
+				c.Label(x.X+3, y+2, "✕", uikit.ColDanger)
 				if c.ClickedIn(x) {
 					removeIdx = i
 				}
 			}
-			c.LabelClippedFont(a.elemFontFor(ElemNotes, a.logPct, line), list.X+2, y+2, wrapW, line, ColText, false)
+			c.LabelClippedFont(a.elemFontFor(uikit.ElemNotes, a.logPct, line), list.X+2, y+2, wrapW, line, uikit.ColText, false)
 		}
 		y += lineH
 	}

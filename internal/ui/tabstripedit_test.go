@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The server-tab strip inside the THEMED layout editor (#14).
@@ -20,10 +21,10 @@ import (
 // stripEditFixture is a themed courtroom with a real Ctx, the themed editor armed and
 // snap off, ready to be driven by cursor coordinates. Snap off is not a convenience:
 // the grid rounds to 8 design px, which would swamp the one-pixel assertions.
-func stripEditFixture(t *testing.T) (*App, *Ctx, func()) {
+func stripEditFixture(t *testing.T) (*App, *uikit.Ctx, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
@@ -48,7 +49,7 @@ const (
 // dragStrip runs a press → move → release on the strip's editor box and returns the
 // box before and after. Every call goes through drawLayoutEditor, so anything the real
 // editor does to the key (grab, snap, clamp, persist) is in the result.
-func dragStrip(t *testing.T, a *App, ctx *Ctx, dx, dy int32) (before, after sdl.Rect) {
+func dragStrip(t *testing.T, a *App, ctx *uikit.Ctx, dx, dy int32) (before, after sdl.Rect) {
 	t.Helper()
 	lay := a.themeWindowLayout(stripEditW, stripEditH)
 	before, ok := lay.rect(themeTabBarKey)
@@ -288,16 +289,16 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 func TestTabStripResetPathsUnparkTheStrip(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		reset func(*App, *Ctx)
+		reset func(*App, *uikit.Ctx)
 	}{
-		{"right-click reset", func(a *App, ctx *Ctx) {
+		{"right-click reset", func(a *App, ctx *uikit.Ctx) {
 			box, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 			pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
 			rightClick(ctx)
 			a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 			ctx.TakeRightClick()
 		}},
-		{"reset all", func(a *App, ctx *Ctx) {
+		{"reset all", func(a *App, ctx *uikit.Ctx) {
 			// The banner's "Reset all" chip, hit the way the editor hit-tests it.
 			pointAt(ctx, stripEditW-70-pad-96+45, 12)
 			click(ctx)

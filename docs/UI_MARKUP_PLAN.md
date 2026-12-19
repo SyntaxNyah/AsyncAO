@@ -60,16 +60,9 @@ differ, this file wins.
 - [ ] Later: UI creator (not planned here)
 
 **Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
-review: 0, V1, U1, and U2's first two parts (App data off `Ctx`, input accessors) plus the
-reductions in U2's notes. Next is U2's third part, the move: export the names U2's notes list as
-"still to export", `git mv` the kit files (U1's "Kit, moving whole" list, with `emojilabel.go`
-and `shapemask.go`) to `internal/uikit`, and move or rewrite the kit tests and the ~40 test
-files that write `Ctx` fields, since `internal/ui` tests can no longer reach them. Before the
-commit that breaks them, convert or delete `srcgate_test.go`, the `allocgate_test.go` list and
-`zerowidthlanes_test.go` (rule 11). Compare pixels before and after any change to drawing (a
-throwaway test that dumps a render target to PNG at both commits); a changed pixel needs a
-reason in the commit message. The frame benchmarks swing about 45% between runs on the dev
-machine, so compare commits in one sitting, several runs each.
+review: 0, V1, U1 and U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`).
+Next is U3. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
 run alongside U. RESTRUCTURING_PLAN step 6 (config typed keys) and step 7 (feature loop) may
@@ -1367,12 +1360,11 @@ move.
   `DrawnTextWidth`); every texture draw goes through `DrawTexture*`, with `DrawTextureMirrored`
   added; `PushClip` returns one `ClipToken`; text functions take `bold` instead of having a
   `Weight` twin.
-- Still to export for the move: the widgets App code calls directly (`textField`,
-  `layoutTextArea`, `selectionFor`, `drawCheck`, `drawCrossMark`, `borderShaped`), the font
-  helpers (`chromeFace`, `chromeFaceFor`, `fontTextWidth`, `fitLabelToFont`, `coversFace`,
-  `labelEmoji` and its kin), `hovering`, the pointer fences, and the push/pop pairs for panel
-  font, muted checkboxes, row label limit and overlay owner. Tests still write `Ctx` fields
-  directly in about 40 files.
+- The move: `internal/ui` tests reach the kit only through its exported API, with input
+  arriving as SDL events through `HandleEvent`; kit tests moved with the kit. Fonts the app
+  bundles (Twemoji, OpenDyslexic) stay in `internal/ui/fonts`, and kit tests read them from
+  there. The resize grip the panels share became the kit's `ResizeGrip`. Bug found on the
+  way: Esc never cancelled a hotkey capture, since the kit reports Esc apart from other keys.
 
 #### U3. Press and release with capture; act-on-press
 

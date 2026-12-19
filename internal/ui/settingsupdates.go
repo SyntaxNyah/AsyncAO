@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
@@ -24,12 +25,12 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Version")
 	if update.IsDev() {
-		c.Heading(pad, y, "Development build", ColText)
+		c.Heading(pad, y, "Development build", uikit.ColText)
 	} else {
 		a.versionHeading(y, build.Version, update.IsPrerelease(build.Version))
 	}
 	y += settHeadingH + settDetailGap
-	y = a.settingsDesc(pad, y, buildDetails(build), ColTextDim)
+	y = a.settingsDesc(pad, y, buildDetails(build), uikit.ColTextDim)
 	if text, col := a.updateStatus(); text != "" {
 		y = a.settingsDesc(pad, y, text, col)
 	}
@@ -52,7 +53,7 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 	y += btnH + settBtnGap
 
 	if rel := a.updateRel; rel != nil && !update.IsDev() {
-		c.Fill(sdl.Rect{X: pad, Y: y, W: a.formW, H: 1}, ColPanelHi)
+		c.Fill(sdl.Rect{X: pad, Y: y, W: a.formW, H: 1}, uikit.ColPanelHi)
 		y += settBtnGap + settDetailGap
 		shown := rel.Tag
 		if shown == "" {
@@ -60,7 +61,7 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 		}
 		a.versionHeading(y, shown, rel.Prerelease)
 		y += settHeadingH + settDetailGap
-		y = a.settingsDesc(pad, y, "New version available", ColTextDim)
+		y = a.settingsDesc(pad, y, "New version available", uikit.ColTextDim)
 		y += settDetailGap
 		if c.Button(sdl.Rect{X: pad, Y: y, W: updBtnW, H: btnH}, "Patch notes & install…") {
 			a.updateShow = true
@@ -86,7 +87,7 @@ func (a *App) drawSettingsUpdates(y, _ int32) int32 {
 		a.startUpdateCheck()
 	}
 	y += settRowH
-	y = a.settingsDesc(pad, y, "Off: stable releases only.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Off: stable releases only.", uikit.ColTextDim)
 	y += settSectionGap
 	return y
 }
@@ -109,9 +110,9 @@ func buildDetails(b update.Build) string {
 
 // versionHeading draws a version in the Heading face with its Release or Pre-release pill.
 func (a *App) versionHeading(y int32, version string, prerelease bool) {
-	kind, bg := "Release", ColAccent
+	kind, bg := "Release", uikit.ColAccent
 	if prerelease {
-		kind, bg = "Pre-release", ColTierYellow
+		kind, bg = "Pre-release", uikit.ColTierYellow
 	}
 	a.badgeHeading(y, version, kind, bg)
 }
@@ -124,17 +125,17 @@ func (a *App) updateStatus() (string, sdl.Color) {
 	}
 	switch {
 	case update.IsDev():
-		return "Development builds don't update.", ColTextDim
+		return "Development builds don't update.", uikit.ColTextDim
 	case a.updateChecking:
-		return "Checking for updates…", ColTextDim
+		return "Checking for updates…", uikit.ColTextDim
 	case a.updateRel != nil:
-		return "", ColTextDim
+		return "", uikit.ColTextDim
 	case a.updateCheckErr != "":
-		return "Check failed: " + a.updateCheckErr, ColDanger
+		return "Check failed: " + a.updateCheckErr, uikit.ColDanger
 	case a.updateCheckedAt.IsZero():
-		return "Not checked yet", ColTextDim
+		return "Not checked yet", uikit.ColTextDim
 	default:
-		return "Up to date" + checked, ColTextDim
+		return "Up to date" + checked, uikit.ColTextDim
 	}
 }
 

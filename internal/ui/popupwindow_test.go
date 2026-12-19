@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/platform/host"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // popupApp is an app in a courtroom whose popups open in windows.
@@ -189,7 +190,7 @@ func newPreviewFeedApp(t testing.TB) *App {
 	const w, h = 40, 30
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -206,7 +207,7 @@ func newPreviewFeedApp(t testing.TB) *App {
 		t.Fatalf("prefs: %v", err)
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
-	a := newTestApp(t, bareTestApp, &App{ctx: ctx, activeTab: -1, uiScalePct: DefaultScalePct})
+	a := newTestApp(t, bareTestApp, &App{ctx: ctx, activeTab: -1, uiScalePct: uikit.DefaultScalePct})
 	a.d.Prefs, a.d.Store = prefs, store
 	a.resetSessionState()
 	a.setSource(spriteSource{base: previewFeedFixtureBase, kind: assets.AssetTypeCharSprite}, "")

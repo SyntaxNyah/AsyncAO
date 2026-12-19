@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // In-app file browser: a native dialog shell-out can't reliably win foreground rights, and this is cross-platform.
@@ -368,14 +369,14 @@ func (a *App) drawDemoBrowser(w, h int32) {
 	px := (w - pw) / 2
 	py := (h - ph) / 2
 	panel := sdl.Rect{X: px, Y: py, W: pw, H: ph}
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 
 	inX := px + 12
 	inW := pw - 24
 	y := py + 10
 
-	c.Label(inX, y, browseTitle(s.purpose), ColText)
+	c.Label(inX, y, browseTitle(s.purpose), uikit.ColText)
 	closeR := sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}
 	if c.Button(closeR, "✕") {
 		s.open = false
@@ -389,18 +390,18 @@ func (a *App) drawDemoBrowser(w, h int32) {
 	if s.merged {
 		const srcLabel = "asset sources ▸"
 		sw := c.TextWidth(srcLabel) + 8
-		c.Label(inX, y, srcLabel, ColTextDim)
+		c.Label(inX, y, srcLabel, uikit.ColTextDim)
 		if s.dir == "" {
-			c.LabelClipped(inX+sw, y, pathW-sw, "(merged root)", ColTextDim)
+			c.LabelClipped(inX+sw, y, pathW-sw, "(merged root)", uikit.ColTextDim)
 		} else {
-			c.LabelClipped(inX+sw, y, pathW-sw, s.dir, ColText)
+			c.LabelClipped(inX+sw, y, pathW-sw, s.dir, uikit.ColText)
 		}
 	} else {
 		pathText := s.dir
 		if s.isDrivesView() {
 			pathText = "This PC (drives)"
 		}
-		c.LabelClipped(inX, y, pathW, pathText, ColTextDim)
+		c.LabelClipped(inX, y, pathW, pathText, uikit.ColTextDim)
 	}
 	y += 22
 
@@ -408,7 +409,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 	// because every one leaves the mounts;
 	// its row says the listing is local only.
 	if s.merged {
-		c.LabelClipped(inX, y+4, inW, mergedBrowseTip, ColAccent)
+		c.LabelClipped(inX, y+4, inW, mergedBrowseTip, uikit.ColAccent)
 		y += btnH + 8
 	} else {
 		qx := inX
@@ -434,7 +435,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 	}
 
 	if s.loading {
-		c.Label(inX, y, "Loading…", ColTextDim)
+		c.Label(inX, y, "Loading…", uikit.ColTextDim)
 		y += 18
 	} else if s.loadErr != "" {
 		// The merged browse's one refusal is the no-sources state, already a sentence,
@@ -443,7 +444,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		if s.merged {
 			note = ""
 		}
-		c.LabelClipped(inX, y, inW, note+s.loadErr, ColDanger)
+		c.LabelClipped(inX, y, inW, note+s.loadErr, uikit.ColDanger)
 		y += 18
 	}
 
@@ -453,7 +454,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		listH = browseRowH
 	}
 	listRect := sdl.Rect{X: inX, Y: listTop, W: inW, H: listH}
-	c.Fill(listRect, ColPanel)
+	c.Fill(listRect, uikit.ColPanel)
 
 	// A leading ".." row, except at the drives view and the merged root,
 	// where the clamp keeps the browser in its mounts.
@@ -466,7 +467,7 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		rowCount++ // the "… and N more" tail
 	}
 	contentH := int32(rowCount) * browseRowH
-	trackW := ScrollBarW
+	trackW := uikit.ScrollBarW
 	rowW := inW - 8
 	if contentH > listH {
 		rowW -= trackW + 4
@@ -497,20 +498,20 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		row := sdl.Rect{X: inX + 4, Y: ry, W: rowW, H: browseRowH - 2}
 
 		if s.more > 0 && i == int32(rowCount)-1 {
-			c.LabelClipped(row.X+8, row.Y+4, row.W-16, browseMoreLabel(s.more), ColTextDim)
+			c.LabelClipped(row.X+8, row.Y+4, row.W-16, browseMoreLabel(s.more), uikit.ColTextDim)
 			continue
 		}
 
 		if c.Hovering(row) {
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 		}
 
 		if showUp && i == 0 {
 			if c.ClickedIn(row) {
 				a.navBrowseTo(s.parentDir())
 			}
-			c.Label(row.X+8, row.Y+4, "⬆", ColText)
-			c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, "..", ColText)
+			c.Label(row.X+8, row.Y+4, "⬆", uikit.ColText)
+			c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, "..", uikit.ColText)
 			continue
 		}
 		e := s.entries[i-upRows]
@@ -526,8 +527,8 @@ func (a *App) drawDemoBrowser(w, h int32) {
 		if e.isDir {
 			icon = "📁"
 		}
-		c.Label(row.X+8, row.Y+4, icon, ColText)
-		c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, e.name, ColText)
+		c.Label(row.X+8, row.Y+4, icon, uikit.ColText)
+		c.LabelClipped(row.X+browseIconColW, row.Y+4, row.W-browseIconColW-8, e.name, uikit.ColText)
 	}
 	c.PopClip(clipPrev)
 

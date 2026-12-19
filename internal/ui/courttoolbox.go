@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The compact bottom-right toolbox and its per-piece hide/show panel draw in normal play and in the layout editor.
@@ -60,7 +61,7 @@ const (
 )
 
 // drawToolIcon paints the glyph for k inside r using only c.Fill rects, so it stays allocation-free.
-func drawToolIcon(c *Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
+func drawToolIcon(c *uikit.Ctx, k iconKind, r sdl.Rect, col sdl.Color) {
 	// The chip rect inset by toolboxIconPad on every side.
 	ix, iy := r.X+toolboxIconPad, r.Y+toolboxIconPad
 	iw, ih := r.W-2*toolboxIconPad, r.H-2*toolboxIconPad
@@ -283,7 +284,7 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 		if !a.d.Prefs.Load().ToolboxSeen {
 			// Static, not a pulse, so it never registers an animating frame and wakes the loop.
 			ring := sdl.Rect{X: grip.X - 1, Y: grip.Y - 1, W: grip.W + 2, H: grip.H + 2}
-			c.Border(ring, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: toolboxRingAlpha})
+			c.Border(ring, sdl.Color{R: uikit.ColAccent.R, G: uikit.ColAccent.G, B: uikit.ColAccent.B, A: toolboxRingAlpha})
 		}
 		c.TooltipAfter(toolboxTipIDCollapsed, hoverArea, "Toolbox — hover or click for Edit layout & Hide UI")
 		return
@@ -292,17 +293,17 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 	// The strip stays sharp-cornered because the grip overlaps its right end and a rounded strip would show corner
 	// nubs.
 	c.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-	c.Border(strip, ColAccent)
+	c.Border(strip, uikit.ColAccent)
 	x := grip.X // chips fan LEFT from the grip's left edge (grip is derived from the strip)
 	// Accent colours show where the strip folds back to and whether it is pinned.
-	gripCol := ColPanelHi
+	gripCol := uikit.ColPanelHi
 	if a.toolboxPinned {
-		gripCol = ColAccent
+		gripCol = uikit.ColAccent
 	}
 	c.Fill(grip, gripCol)
 	for i := int32(0); i < 3; i++ {
 		bar := sdl.Rect{X: grip.X + 4, Y: grip.Y + 5 + i*5, W: grip.W - 8, H: 2}
-		c.Fill(bar, ColText)
+		c.Fill(bar, uikit.ColText)
 	}
 	// Clicking the grip toggles the pin, except while a layout editor is armed: there it is the drag handle, and the
 	// same press already grabbed the toolbox, so a toggle would double-fire.
@@ -325,20 +326,20 @@ func (a *App) drawCompactToolbox(lat compactToolboxLatch) {
 		x -= cw + 4
 		chip := sdl.Rect{X: x, Y: grip.Y + (compactGripH-compactChipH)/2, W: cw, H: compactChipH}
 		hover := c.Hovering(chip)
-		bg := ColPanel
+		bg := uikit.ColPanel
 		if hover {
-			bg = ColPanelHi
+			bg = uikit.ColPanelHi
 		}
 		// The Pin and Hide-UI chips show their state, so both read as toggles.
 		if (ch.icon == iconPin && a.toolboxPinned) || (ch.icon == iconEyeOff && a.toolboxPieces) {
-			bg = ColAccent
+			bg = uikit.ColAccent
 		}
 		// The background follows the chrome shape; the icon stays sharp, like a shaped button's text.
 		c.FillShaped(chip, bg)
-		c.BorderShaped(chip, ColAccent)
-		iconCol := ColText
+		c.BorderShaped(chip, uikit.ColAccent)
+		iconCol := uikit.ColText
 		if !hover {
-			iconCol = ColTextDim
+			iconCol = uikit.ColTextDim
 		}
 		drawToolIcon(c, ch.icon, chip, iconCol)
 		if hover && c.Clicked() {
@@ -649,9 +650,9 @@ func (a *App) drawToolboxPieces(w, h int32) {
 		defer c.RestorePointer(c.HidePointer())
 	}
 	panel := a.toolboxPiecesRect(w, h)
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Heading(panel.X+pad, panel.Y+6, "Hide UI pieces", ColText)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Heading(panel.X+pad, panel.Y+6, "Hide UI pieces", uikit.ColText)
 
 	// The title strip above the filter box is the drag handle, so it can't swallow a filter click. piecesPressed is
 	// this panel's own press edge: it draws over other surfaces and can't share the frame's click.
@@ -686,13 +687,13 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	needsBar := contentH > body.H
 	barReserve := int32(0)
 	if needsBar {
-		barReserve = ScrollBarW + scrollBarGap
+		barReserve = uikit.ScrollBarW + scrollBarGap
 	}
 	if !c.Ctrl() {
-		a.toolboxPiecesScroll -= c.WheelIn(body) * ScrollStepPx
+		a.toolboxPiecesScroll -= c.WheelIn(body) * uikit.ScrollStepPx
 	}
 	if needsBar {
-		track := sdl.Rect{X: body.X + body.W - ScrollBarW - pad, Y: body.Y, W: ScrollBarW, H: body.H}
+		track := sdl.Rect{X: body.X + body.W - uikit.ScrollBarW - pad, Y: body.Y, W: uikit.ScrollBarW, H: body.H}
 		a.toolboxPiecesScroll = c.VScrollbar("toolboxpieces", track, a.toolboxPiecesScroll, contentH, body.H)
 	} else {
 		a.toolboxPiecesScroll = 0
@@ -719,7 +720,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 	if showBtnGrid {
 		// Heading only with a visible row, so a filter leaves no stranded heading.
 		if toolboxButtonsHaveMatch(q) {
-			c.Label(panel.X+pad, y+4, "Control buttons (tick to hide):", ColTextDim)
+			c.Label(panel.X+pad, y+4, "Control buttons (tick to hide):", uikit.ColTextDim)
 			y += toolboxPiecesRowPitch
 			// vis is the visible-row index, keeping the grid gapless under a filter.
 			vis := int32(0)
@@ -739,7 +740,7 @@ func (a *App) drawToolboxPieces(w, h int32) {
 		}
 	}
 	if toolboxRosterHaveMatch(q) {
-		c.Label(panel.X+pad, y+4, "Players-list row actions (tick to hide):", ColTextDim)
+		c.Label(panel.X+pad, y+4, "Players-list row actions (tick to hide):", uikit.ColTextDim)
 		y += toolboxPiecesRowPitch
 		vis := int32(0)
 		for _, b := range hideableRosterButtons {

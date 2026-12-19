@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestHideablePanelsHaveShortLabels pins the editor-toolbox requirement (#27): every
@@ -54,12 +55,12 @@ func TestToolboxIDsUnique(t *testing.T) {
 func TestToolIconAllocFree(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
 	r := sdl.Rect{X: 10, Y: 10, W: compactChipH, H: compactChipH}
-	col := ColText
+	col := uikit.ColText
 	// Every iconKind the chip set uses, drawn in a tight loop, must be 0-alloc.
 	kinds := []iconKind{iconEdit, iconEyeOff, iconPin, iconGrid}
 	draw := func() {
@@ -144,7 +145,7 @@ func TestEditLayoutHotkey(t *testing.T) {
 func TestToolboxPiecesPanelClickable(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -206,7 +207,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

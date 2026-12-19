@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 type settingsState struct {
@@ -379,7 +380,7 @@ func (a *App) drawSettings(w, h int32) {
 		a.drawResetConfirm(w, h)
 		return
 	}
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 
 	if !settings.loaded {
 		settings.themeName, settings.themeDir = a.d.Prefs.Load().Theme()
@@ -435,12 +436,12 @@ func (a *App) drawSettings(w, h int32) {
 
 	// Header band: content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "Settings", ColText)
+	c.Heading(pad, hdrY, "Settings", uikit.ColText)
 	// With a term typed, the page lists every matching setting across tabs; click or Enter jumps to that row.
 	q, committed := c.TextField("settsearch", sdl.Rect{X: pad + 130, Y: hdrY + 2, W: 240, H: fieldH}, settings.search, "Search settings…")
 	settings.search = q
 	if strings.TrimSpace(q) != "" {
-		c.LabelClipped(pad+382, hdrY+6, w-pad-382-110, "showing every match — click one (or Enter for the top hit)", ColTextDim)
+		c.LabelClipped(pad+382, hdrY+6, w-pad-382-110, "showing every match — click one (or Enter for the top hit)", uikit.ColTextDim)
 	}
 	if c.Button(sdl.Rect{X: w - 90 - pad, Y: hdrY, W: 90, H: btnH}, "Back") {
 		a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
@@ -449,7 +450,7 @@ func (a *App) drawSettings(w, h int32) {
 		return
 	}
 	contentTop := hdrY + settContentTop
-	c.Fill(sdl.Rect{X: 0, Y: contentTop - 10, W: w, H: 1}, ColPanelHi) // hairline under the header
+	c.Fill(sdl.Rect{X: 0, Y: contentTop - 10, W: w, H: 1}, uikit.ColPanelHi) // hairline under the header
 
 	// Left sidebar.
 	navY := contentTop + 4
@@ -458,14 +459,14 @@ func (a *App) drawSettings(w, h int32) {
 		active := i == settings.tab
 		switch {
 		case active:
-			c.Fill(r, ColPanelHi)
-			c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: 3, H: r.H}, ColAccent) // selected accent rail
+			c.Fill(r, uikit.ColPanelHi)
+			c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: 3, H: r.H}, uikit.ColAccent) // selected accent rail
 		case c.Hovering(r):
-			c.Fill(r, CardColor())
+			c.Fill(r, uikit.CardColor())
 		}
-		col := ColTextDim
+		col := uikit.ColTextDim
 		if active {
-			col = ColAccent
+			col = uikit.ColAccent
 		}
 		c.LabelClipped(r.X+14, r.Y+8, r.W-20, name, col)
 		if c.ClickedIn(r) {
@@ -476,7 +477,7 @@ func (a *App) drawSettings(w, h int32) {
 
 	// formX and formW define where the section and row helpers draw, so every box lands inside this card.
 	cardX := pad + settSidebarW + settSidebarGap
-	cardW := (w - ScrollBarW - pad) - cardX
+	cardW := (w - uikit.ScrollBarW - pad) - cardX
 	cardW = value.Clamp(cardW, settMinCardW, settMaxCardW)
 	a.formX = cardX + settCardPadX
 	a.formW = cardW - 2*settCardPadX
@@ -491,7 +492,7 @@ func (a *App) drawSettings(w, h int32) {
 
 	// Clip below the header and fill the card surface; settingsSection punches page-coloured gaps between cards.
 	clipPrev := c.PushClip(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH})
-	c.Fill(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH}, CardColor())
+	c.Fill(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH}, uikit.CardColor())
 
 	// With a query, the card becomes a list of matching settings. Skipped while the .demo browser is open: this branch
 	// returns early, past the modal release at the end, which would leave the modal set and freeze the UI.
@@ -511,11 +512,11 @@ func (a *App) drawSettings(w, h int32) {
 	// Pulse a band around the landed row after a search jump.
 	if settings.flashUntil.After(time.Now()) && settings.flashTab == settings.tab {
 		fy := contentTop - *scroll + settings.flashY
-		c.Border(sdl.Rect{X: cardX + 4, Y: fy - 5, W: cardW - 8, H: 30}, ColAccent)
-		c.Border(sdl.Rect{X: cardX + 5, Y: fy - 4, W: cardW - 10, H: 28}, ColAccent)
+		c.Border(sdl.Rect{X: cardX + 4, Y: fy - 5, W: cardW - 8, H: 30}, uikit.ColAccent)
+		c.Border(sdl.Rect{X: cardX + 5, Y: fy - 4, W: cardW - 10, H: 28}, uikit.ColAccent)
 	}
 	if settings.statusLine != "" {
-		c.Label(a.formX, y+6, settings.statusLine, ColAccent)
+		c.Label(a.formX, y+6, settings.statusLine, uikit.ColAccent)
 		y += 28
 	}
 	if y < contentTop+viewH {
@@ -523,7 +524,7 @@ func (a *App) drawSettings(w, h int32) {
 		if fy < contentTop {
 			fy = contentTop
 		}
-		c.Fill(sdl.Rect{X: cardX, Y: fy, W: cardW, H: contentTop + viewH - fy}, ColBackground)
+		c.Fill(sdl.Rect{X: cardX, Y: fy, W: cardW, H: contentTop + viewH - fy}, uikit.ColBackground)
 	}
 	c.PopClip(clipPrev)
 	// Everything below is full-window chrome, so release the card's right edge rather than shorten their labels.
@@ -532,14 +533,14 @@ func (a *App) drawSettings(w, h int32) {
 	contentH := (y + *scroll) - contentTop + pad
 	// Not under the modal: this wheel consume is unconditional, so the page must not scroll behind the .demo browser.
 	if !c.Ctrl() && !c.WheelTaken() && !c.Modal() {
-		*scroll -= c.Wheel() * ScrollStepPx
+		*scroll -= c.Wheel() * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: w - ScrollBarW - 2, Y: contentTop, W: ScrollBarW, H: viewH}
+	track := sdl.Rect{X: w - uikit.ScrollBarW - 2, Y: contentTop, W: uikit.ScrollBarW, H: viewH}
 	*scroll = c.VScrollbar("settscroll", track, *scroll, contentH, viewH)
 	settings.scrollToSection = "" // one-shot: consumed by the matching section this frame, else dropped
 	// Fixed position outside the scrolled clip, so it cannot scroll away.
 	if a.warnActive() {
-		c.LabelClipped(pad, h-24, w-2*pad, a.warnLine, ColDanger)
+		c.LabelClipped(pad, h-24, w-2*pad, a.warnLine, uikit.ColDanger)
 	}
 
 	// These draw last with input released, so their widgets work; the content panel follows the browser,
@@ -643,13 +644,13 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 		}
 		r := sdl.Rect{X: cardX + 6, Y: y, W: cardW - 12, H: rowH - 2}
 		if c.Hovering(r) {
-			c.Fill(r, ColPanelHi)
-			c.Border(r, ColAccent)
+			c.Fill(r, uikit.ColPanelHi)
+			c.Border(r, uikit.ColAccent)
 		}
 		tabName := "[" + settingsTabNames[m.tab] + "]"
 		tw := c.TextWidth(tabName)
-		c.Label(r.X+6, r.Y+4, tabName, ColAccent)
-		c.LabelClipped(r.X+6+tw+10, r.Y+4, r.W-tw-24, m.label, ColText)
+		c.Label(r.X+6, r.Y+4, tabName, uikit.ColAccent)
+		c.LabelClipped(r.X+6+tw+10, r.Y+4, r.W-tw-24, m.label, uikit.ColText)
 		if c.ClickedIn(r) {
 			jump(m)
 			c.TakeClick()
@@ -664,10 +665,10 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 		if mt := settingsSearchMatch(q); mt >= 0 {
 			r := sdl.Rect{X: cardX + 6, Y: y, W: cardW - 12, H: rowH - 2}
 			if c.Hovering(r) {
-				c.Fill(r, ColPanelHi)
-				c.Border(r, ColAccent)
+				c.Fill(r, uikit.ColPanelHi)
+				c.Border(r, uikit.ColAccent)
 			}
-			c.LabelClipped(r.X+6, r.Y+4, r.W-12, "→ the "+settingsTabNames[mt]+" tab covers this — open it", ColAccent)
+			c.LabelClipped(r.X+6, r.Y+4, r.W-12, "→ the "+settingsTabNames[mt]+" tab covers this — open it", uikit.ColAccent)
 			if enter || c.ClickedIn(r) {
 				settings.tab = mt
 				settings.search = ""
@@ -676,9 +677,9 @@ func (a *App) drawSettingsSearchResults(q string, enter bool, cardX, cardW, cont
 			}
 			return
 		}
-		c.LabelClipped(cardX+8, y+4, cardW-16, "No settings match — try a shorter word (matches are by label text).", ColTextDim)
+		c.LabelClipped(cardX+8, y+4, cardW-16, "No settings match — try a shorter word (matches are by label text).", uikit.ColTextDim)
 	case total > shown:
-		c.LabelClipped(cardX+8, y+4, cardW-16, fmt.Sprintf("+ %d more — narrow the search to see the rest.", total-shown), ColTextDim)
+		c.LabelClipped(cardX+8, y+4, cardW-16, fmt.Sprintf("+ %d more — narrow the search to see the rest.", total-shown), uikit.ColTextDim)
 	}
 }
 
@@ -716,24 +717,24 @@ func (a *App) settingsSection(y, w int32, title string) int32 {
 	}
 	cardX := a.formX - settCardPadX
 	cardW := a.formW + 2*settCardPadX
-	c.Fill(sdl.Rect{X: cardX, Y: y, W: cardW, H: settCardGap}, ColBackground)
+	c.Fill(sdl.Rect{X: cardX, Y: y, W: cardW, H: settCardGap}, uikit.ColBackground)
 	y += settCardGap + settCardTopPad
-	c.Label(a.formX, y, strings.ToUpper(title), ColAccent)
+	c.Label(a.formX, y, strings.ToUpper(title), uikit.ColAccent)
 	y += settSectionMid
-	c.Fill(sdl.Rect{X: a.formX, Y: y, W: a.formW, H: 1}, ColPanelHi)
+	c.Fill(sdl.Rect{X: a.formX, Y: y, W: a.formW, H: 1}, uikit.ColPanelHi)
 	y += settSectionBot
 	return y
 }
 
 // formW2 returns the value for a helper's w parameter, so its width math resolves inside the content card.
-func (a *App) formW2() int32 { return a.formX + a.formW + ScrollBarW }
+func (a *App) formW2() int32 { return a.formX + a.formW + uikit.ScrollBarW }
 
 // fpsSettingRow draws a frame-rate row: slider, exact-number entry (Enter applies) and no-limit toggle.
 // zeroValue is what a slider bottom or typed 0 stores: config.FPSOff for Idle and Background, the min cap for Active.
 func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue int, get func() int, set func(int), buf *string, tip string) int32 {
 	c := a.ctx
 	pad := a.formX // settings helpers must shadow the form origin (drawSettings rebase)
-	c.Label(pad, y+4, label, ColText)
+	c.Label(pad, y+4, label, uikit.ColText)
 	cur := get()
 	// Compare against the value passed, so displaying an unlimited pref cannot write a concrete value back.
 	passed := 0
@@ -780,7 +781,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 	// No limit on or off; off returns to the default.
 	ub := sdl.Rect{X: fr.X + fr.W + 6, Y: y, W: 28, H: btnH}
 	if cur == config.FPSUnlimited {
-		c.Fill(sdl.Rect{X: ub.X - 2, Y: ub.Y - 2, W: ub.W + 4, H: ub.H + 4}, ColAccent)
+		c.Fill(sdl.Rect{X: ub.X - 2, Y: ub.Y - 2, W: ub.W + 4, H: ub.H + 4}, uikit.ColAccent)
 	}
 	if c.Button(ub, "∞") {
 		if cur == config.FPSUnlimited {
@@ -802,7 +803,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 	default:
 		lbl = strconv.Itoa(cur) + " fps"
 	}
-	c.Label(ub.X+ub.W+10, y+4, lbl, ColTextDim)
+	c.Label(ub.X+ub.W+10, y+4, lbl, uikit.ColTextDim)
 	return y + 26
 }
 
@@ -810,7 +811,7 @@ func (a *App) fpsSettingRow(y int32, id, label string, min, max, def, zeroValue 
 func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, get func() int, set func(int), buf *string, suffix, tip string) int32 {
 	c := a.ctx
 	pad := a.formX
-	c.Label(pad, y+4, label, ColText)
+	c.Label(pad, y+4, label, uikit.ColText)
 
 	cur := get()
 	track := sdl.Rect{X: pad + 210, Y: y + 2, W: 110, H: 16}
@@ -881,7 +882,7 @@ func (a *App) numSliderRow(y int32, id, label string, min, max, step, def int, g
 	default:
 		lbl = strconv.Itoa(cur) + suffix
 	}
-	c.Label(fr.X+fr.W+8, y+4, lbl, ColTextDim)
+	c.Label(fr.X+fr.W+8, y+4, lbl, uikit.ColTextDim)
 	return y + 26
 }
 
@@ -902,7 +903,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Identity")
 	// Write through to prefs, so a stale copy cannot overwrite names typed in the courtroom.
-	c.Label(pad, y+4, "Showname:", ColText)
+	c.Label(pad, y+4, "Showname:", uikit.ColText)
 	shown := a.d.Prefs.Load().Showname
 	// A non-Latin showname must render as real glyphs while typed; plain ASCII keeps the single-font path.
 	snPrimary, snEmoji := a.ctx.ICFieldFonts(shown)
@@ -910,7 +911,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.Showname = next })
 	}
 	// Seeds every new tab (blank sends a sticky AsyncAO<n>); the courtroom's OOC-name fields are tab-local.
-	c.Label(pad+390, y+4, "OOC name:", ColText)
+	c.Label(pad+390, y+4, "OOC name:", uikit.ColText)
 	savedOOC := a.d.Prefs.Load().OOCName
 	onPrimary, onEmoji := a.ctx.ICFieldFonts(savedOOC) // CJK-safe OOC name (ASCII stays fast path)
 	if next, _ := c.TextFieldEmoji("oocdefault", sdl.Rect{X: pad + 480, Y: y, W: 200, H: fieldH}, savedOOC, "blank = AsyncAO<n>", onPrimary, onEmoji); next != savedOOC {
@@ -920,7 +921,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 38
 
 	// A saved, global list, swapped in-game with keybinds; cleared only by a factory reset.
-	c.Label(pad, y+4, "Presets:", ColText)
+	c.Label(pad, y+4, "Presets:", uikit.ColText)
 	var addNow bool
 	saP, saE := a.ctx.ICFieldFonts(a.activeScreen().shownameAdd) // CJK-safe preset entry (ASCII stays fast path)
 	a.activeScreen().shownameAdd, addNow = c.TextFieldEmoji("shownameadd", sdl.Rect{X: pad + 130, Y: y, W: 240, H: fieldH}, a.activeScreen().shownameAdd, "type a name to save…", saP, saE)
@@ -932,10 +933,10 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	if c.Button(sdl.Rect{X: pad + 444, Y: y, W: 110, H: btnH}, "Save current") {
 		a.d.Prefs.AddShownamePreset(a.effectiveShowname())
 	}
-	c.Label(pad+564, y+4, "global · Ctrl+H random · Ctrl+B cycle · bind a key per preset · resets on a factory wipe", ColTextDim)
+	c.Label(pad+564, y+4, "global · Ctrl+H random · Ctrl+B cycle · bind a key per preset · resets on a factory wipe", uikit.ColTextDim)
 	y += 32
 	if presets := a.d.Prefs.Load().ShownameList(); len(presets) == 0 {
-		c.Label(pad+12, y+2, "(none yet — Save a name above; bind keys to swap them)", ColTextDim)
+		c.Label(pad+12, y+2, "(none yet — Save a name above; bind keys to swap them)", uikit.ColTextDim)
 		y += 24
 	} else {
 		active := a.effectiveShowname()
@@ -961,9 +962,9 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 				a.refreshShownameKeys()
 			}
 			c.Tooltip(kr, "Bind a key to this showname — press "+bareBindChordPrefix+"that key in the courtroom to swap. Right-click to clear.")
-			lbl, col := name, ColText
+			lbl, col := name, uikit.ColText
 			if strings.EqualFold(active, name) {
-				lbl, col = name+"   ← active", ColTierGreen
+				lbl, col = name+"   ← active", uikit.ColTierGreen
 			}
 			a.ctx.LabelName(pad+194, y+1, 280, lbl, col) // CJK-safe saved preset name
 			y += 24
@@ -1159,12 +1160,12 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		if next := a.previewDelayRow(y, ms); next != ms {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.PreviewHoverMs = next })
 		}
-		c.Label(pad+340, y+4, "how long to hover before the preview pops (default 5 s)", ColTextDim)
+		c.Label(pad+340, y+4, "how long to hover before the preview pops (default 5 s)", uikit.ColTextDim)
 		y += 30
 	}
 	// Applies to hover and right-click previews, so it shows regardless of the toggle above.
 	ph := a.d.Prefs.Load().PreviewHeightPx()
-	c.Label(pad, y+4, "Preview box height:", ColText)
+	c.Label(pad, y+4, "Preview box height:", uikit.ColText)
 	phTrack := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
 	nph := config.MinPreviewHeightPx + int(c.Slider("previewheight", phTrack,
 		int32(ph-config.MinPreviewHeightPx), int32(config.MaxPreviewHeightPx-config.MinPreviewHeightPx)))
@@ -1173,8 +1174,8 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		nph += int(c.Wheel()) * 16
 	}
 	nph = value.Clamp(nph, config.MinPreviewHeightPx, config.MaxPreviewHeightPx)
-	c.Label(pad+298, y+4, strconv.Itoa(nph)+" px", ColTextDim)
-	c.Label(pad+360, y+4, "default size of the sprite preview pop-up (384 px default; the corner grip still resizes per session)", ColTextDim)
+	c.Label(pad+298, y+4, strconv.Itoa(nph)+" px", uikit.ColTextDim)
+	c.Label(pad+360, y+4, "default size of the sprite preview pop-up (384 px default; the corner grip still resizes per session)", uikit.ColTextDim)
 	if nph != ph {
 		a.d.Prefs.SetPreviewHeightPx(nph)
 	}
@@ -1237,7 +1238,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			})
 
 		}
-		c.Label(pad+340, y+4, "how long to hover before the name shows (default 5 s)", ColTextDim)
+		c.Label(pad+340, y+4, "how long to hover before the name shows (default 5 s)", uikit.ColTextDim)
 		y += 30
 	}
 	// Drag a character to move them, sticking per character until reset; off by default so a stray click cannot nudge.
@@ -1251,7 +1252,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			clear(a.activeScreen().spriteOv)
 			settings.statusLine = "Cleared every sprite reposition."
 		}
-		c.Label(pad+232, y+5, "drop every drag override back to the server's placement", ColTextDim)
+		c.Label(pad+232, y+5, "drop every drag override back to the server's placement", uikit.ColTextDim)
 		y += 32
 	}
 	// Right-click a sprite to hide it for the session.
@@ -1264,7 +1265,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		if c.Button(sdl.Rect{X: pad + 20, Y: y, W: 200, H: btnH}, "Reshow hidden sprites") {
 			a.reshowSprites()
 		}
-		c.Label(pad+232, y+5, fmt.Sprintf("%d sprite(s) hidden this session — un-hide them all", len(a.activeScreen().hiddenSprites)), ColTextDim)
+		c.Label(pad+232, y+5, fmt.Sprintf("%d sprite(s) hidden this session — un-hide them all", len(a.activeScreen().hiddenSprites)), uikit.ColTextDim)
 		y += 32
 	}
 	hideDesk := a.d.Prefs.Load().HideDesk
@@ -1303,7 +1304,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		"How many servers you can have open at once — each Join opens a tab (up to 99)."); next != tabCap {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.MultiTabCap = next })
 	}
-	c.Label(pad+270, y+4, "servers you can keep open at once — each is a live connection (default 6)", ColTextDim)
+	c.Label(pad+270, y+4, "servers you can keep open at once — each is a live connection (default 6)", uikit.ColTextDim)
 	y += 30
 	restoreTabs := a.d.Prefs.Load().RestoreTabs
 	if next := c.Checkbox(pad, y, "Reopen my server tabs on launch (OFF by default): remembers open servers on exit and reconnects them next time", restoreTabs); next != restoreTabs {
@@ -1312,7 +1313,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 30
 	y = a.drawTabLabelSettings(y)
 	y = a.settingsSection(y, w, "Server list")
-	c.Label(pad, y+4, "Show first:", ColText)
+	c.Label(pad, y+4, "Show first:", uikit.ColText)
 	first := 0
 	if a.d.Prefs.Load().PublicServersFirst {
 		first = 1
@@ -1323,7 +1324,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 34
 	y = a.settingsSection(y, w, "Master list")
 	// Master list override (blank = official). Refresh in the lobby applies.
-	c.Label(pad, y+4, "URL:", ColTextDim)
+	c.Label(pad, y+4, "URL:", uikit.ColTextDim)
 	master := a.d.Prefs.Load().MasterListURL
 	if next, _ := c.TextField("masterurl", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, master, network.DefaultMasterServerURL); next != master {
 		a.d.Prefs.SetMasterList(next)
@@ -1372,7 +1373,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			})
 
 		}
-		c.Label(pad+270, y+4, "only while idle — a message instantly shows the real area background again", ColTextDim)
+		c.Label(pad+270, y+4, "only while idle — a message instantly shows the real area background again", uikit.ColTextDim)
 		y += 30
 	}
 	dragLay := a.d.Prefs.Load().DragLayout
@@ -1398,7 +1399,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		a.d.Store.Purge()
 		// Purge destroyed the pinned shape masks at once; draw sharp until the next frame builds them again.
 		a.shapes.Invalidate()
-		a.ctx.SetShapeMasks(ShapeMasks{})
+		a.ctx.SetShapeMasks(uikit.ShapeMasks{})
 		c.PurgeTextCache()
 		a.applyThemeAsync()
 		// Purge also destroyed the pinned missingno placeholder, so it is reloaded to survive a filtering swap.
@@ -1408,7 +1409,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 26
 	// Separate from the client-wide toggle above; resolved at draw time from the page memo, so it needs no purge.
 	spriteScale := a.d.Prefs.SpriteScalingMode()
-	c.Label(pad, y+4, "Sprite filtering:", ColText)
+	c.Label(pad, y+4, "Sprite filtering:", uikit.ColText)
 	if next, changed := c.Dropdown("spritescale",
 		sdl.Rect{X: pad + spriteScaleDDX, Y: y, W: spriteScaleDDW, H: fieldH},
 		spriteScalingLabels[:], spriteScale); changed {
@@ -1417,7 +1418,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		settings.statusLine = "Sprite filtering: " + spriteScalingLabels[spriteScale]
 	}
 	y += 26
-	c.Label(pad, y+2, spriteScalingHints[spriteScale], ColTextDim)
+	c.Label(pad, y+2, spriteScalingHints[spriteScale], uikit.ColTextDim)
 	y += 24
 	y = a.settingsSection(y, w, "Scale & text size")
 	scaleAuto := a.d.Prefs.Load().UIScaleAutoOn
@@ -1431,7 +1432,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 26
 	if scaleAuto {
-		c.Label(pad, y+4, fmt.Sprintf("UI scale %%:  %d (auto)", a.UIScale()), ColTextDim)
+		c.Label(pad, y+4, fmt.Sprintf("UI scale %%:  %d (auto)", a.UIScale()), uikit.ColTextDim)
 		y += 34
 	} else {
 		y = a.drawManualUIScale(y)
@@ -1498,11 +1499,11 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	}
 	y += 28
 	if a.d.Prefs.Load().WindowFull {
-		c.LabelClipped(pad, y+4, a.formW, "Press F11 or untick Fullscreen to return to a window.", ColTextDim)
+		c.LabelClipped(pad, y+4, a.formW, "Press F11 or untick Fullscreen to return to a window.", uikit.ColTextDim)
 		y += 28
 	} else {
 		cw, ch := a.ctx.WindowSize()
-		c.Label(pad, y+4, fmt.Sprintf("Current: %d×%d", cw, ch), ColTextDim)
+		c.Label(pad, y+4, fmt.Sprintf("Current: %d×%d", cw, ch), uikit.ColTextDim)
 		bx := pad + 150
 		for _, p := range []struct {
 			label string
@@ -1533,10 +1534,10 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 			settings.winWInput, settings.winHInput = strconv.Itoa(sw), strconv.Itoa(sh)
 			settings.winLoaded = true
 		}
-		c.Label(pad+126, y+4, "Custom:", ColTextDim)
+		c.Label(pad+126, y+4, "Custom:", uikit.ColTextDim)
 		var wCommit, hCommit bool
 		settings.winWInput, wCommit = c.TextField("winw", sdl.Rect{X: pad + 190, Y: y, W: 66, H: fieldH}, settings.winWInput, "W")
-		c.Label(pad+262, y+4, "×", ColTextDim)
+		c.Label(pad+262, y+4, "×", uikit.ColTextDim)
 		settings.winHInput, hCommit = c.TextField("winh", sdl.Rect{X: pad + 276, Y: y, W: 66, H: fieldH}, settings.winHInput, "H")
 		if c.Button(sdl.Rect{X: pad + 350, Y: y, W: 70, H: btnH}, "Apply") || wCommit || hCommit {
 			if iw, okW := parse.Int32(settings.winWInput, math.MinInt32, math.MaxInt32); okW {
@@ -1558,9 +1559,9 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 				settings.winLoaded = false
 			}
 			// The label carries the size, so drop the hint rather than draw it into a negative width.
-			if hintW := w - pad - bw - designSizeHintGap - ScrollBarW; hintW > 0 {
+			if hintW := w - pad - bw - designSizeHintGap - uikit.ScrollBarW; hintW > 0 {
 				c.LabelClipped(pad+bw+designSizeHintGap, y+4, hintW,
-					"this theme's canvas plus the menu bar and tab strip above it — the courtroom then draws 1:1, like the stock AO2 client", ColTextDim)
+					"this theme's canvas plus the menu bar and tab strip above it — the courtroom then draws 1:1, like the stock AO2 client", uikit.ColTextDim)
 			}
 			y += btnH + 10
 		}
@@ -1568,22 +1569,22 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Extras box")
 	// Extras box appearance: a hex colour per element (blank is stock), a swatch, and a Background to Gradient fade.
-	c.Label(pad, y+4, "Colours:", ColTextDim)
-	c.LabelClipped(pad+150, y+4, w-pad-150-ScrollBarW, "hex like 78aaff — blank = default · live on the open box", ColTextDim)
+	c.Label(pad, y+4, "Colours:", uikit.ColTextDim)
+	c.LabelClipped(pad+150, y+4, w-pad-150-uikit.ScrollBarW, "hex like 78aaff — blank = default · live on the open box", uikit.ColTextDim)
 	y += 24
 	exBg, exBg2, exBorder, exTitle, exText, exGrad := a.d.Prefs.Load().ExtrasBoxStyle()
 	cur := [5]string{exBg, exBg2, exBorder, exTitle, exText}
 	next := cur
 	for i, label := range [5]string{"Background", "Gradient ↓", "Border", "Title bar", "Text"} {
-		c.Label(pad+16, y+4, label, ColTextDim)
-		swatch := ColPanel
+		c.Label(pad+16, y+4, label, uikit.ColTextDim)
+		swatch := uikit.ColPanel
 		if c, ok := parse.HexColor(next[i]); ok {
 			col := sdl.Color(c)
 			swatch = col
 		}
 		swR := sdl.Rect{X: pad + 120, Y: y + 1, W: 18, H: 18}
 		c.Fill(swR, swatch)
-		c.Border(swR, ColTextDim)
+		c.Border(swR, uikit.ColTextDim)
 		next[i], _ = c.TextField("excol"+strconv.Itoa(i), sdl.Rect{X: pad + 146, Y: y, W: 110, H: fieldH}, next[i], "rrggbb")
 		y += 26
 	}
@@ -1641,7 +1642,7 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 	y += 28
 
 	// A chain of TTF/TTC paths; first covering font per line wins. Saved even while the dyslexia font overrides it.
-	c.Label(pad, y+4, "Custom font:", ColText)
+	c.Label(pad, y+4, "Custom font:", uikit.ColText)
 	if !settings.fontLoaded {
 		settings.fontInput = a.d.Prefs.Load().FontOverridePaths
 		settings.fontLoaded = true
@@ -1661,9 +1662,9 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		}
 	}
 	if dys {
-		c.LabelClipped(pad+620, y+4, w-pad-620-ScrollBarW, "(dyslexia font active — overrides this)", ColTextDim)
+		c.LabelClipped(pad+620, y+4, w-pad-620-uikit.ScrollBarW, "(dyslexia font active — overrides this)", uikit.ColTextDim)
 	} else if names := a.ctx.FontChainNames(); len(names) > 0 {
-		c.LabelClipped(pad+620, y+4, w-pad-620-ScrollBarW, "chain: "+strings.Join(names, " → "), ColTextDim)
+		c.LabelClipped(pad+620, y+4, w-pad-620-uikit.ScrollBarW, "chain: "+strings.Join(names, " → "), uikit.ColTextDim)
 	}
 	y += 34
 
@@ -1711,16 +1712,16 @@ func (a *App) drawContentToolsCallout(y, w int32) int32 {
 	y = a.settingsSection(y, w, "Content report & packaging")
 
 	panelH := int32(96)
-	panel := sdl.Rect{X: pad, Y: y, W: w - pad - ScrollBarW, H: panelH}
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
+	panel := sdl.Rect{X: pad, Y: y, W: w - pad - uikit.ScrollBarW, H: panelH}
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
 
 	iy := y + 8
-	c.Label(pad+12, iy, contentToolsLead, ColText)
+	c.Label(pad+12, iy, contentToolsLead, uikit.ColText)
 	iy += 20
-	c.LabelClipped(pad+12, iy, panel.W-24, contentToolsBody, ColTextDim)
+	c.LabelClipped(pad+12, iy, panel.W-24, contentToolsBody, uikit.ColTextDim)
 	iy += 18
-	c.LabelClipped(pad+12, iy, panel.W-24, contentToolsPkg, ColTextDim)
+	c.LabelClipped(pad+12, iy, panel.W-24, contentToolsPkg, uikit.ColTextDim)
 	iy += 22
 	if c.Button(sdl.Rect{X: pad + 12, Y: iy, W: 184, H: btnH}, "🔍 Check demo content") {
 		a.openDemoBrowserFor(purposeCheck) // pick a recording → probe → report panel

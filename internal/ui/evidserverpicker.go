@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -138,9 +139,9 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 440
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "Choose evidence image — server", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "Choose evidence image — server", uikit.ColText)
 	if c.Button(sdl.Rect{X: m.X + mw - 80 - pad, Y: m.Y + pad - 4, W: 80, H: btnH}, "Close") {
 		a.activeScreen().evidServerPickerOpen = false
 		return
@@ -150,7 +151,7 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 	y += fieldH + 10
 
 	grid := sdl.Rect{X: m.X + pad, Y: y, W: mw - 2*pad, H: m.Y + mh - pad - y}
-	cellW := grid.W - ScrollBarW
+	cellW := grid.W - uikit.ScrollBarW
 	cols := cellW / (evidServerCell + evidServerCellGap)
 	if cols < 1 {
 		cols = 1
@@ -163,14 +164,14 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		}
 	}
 	if len(names) == 0 {
-		c.LabelClipped(grid.X, grid.Y+4, grid.W, serverEvidenceEmptyLabel(a.activeScreen().evidServerBusy, a.activeScreen().evidServerSearch != ""), ColTextDim)
+		c.LabelClipped(grid.X, grid.Y+4, grid.W, serverEvidenceEmptyLabel(a.activeScreen().evidServerBusy, a.activeScreen().evidServerSearch != ""), uikit.ColTextDim)
 		return
 	}
 	rows := (int32(len(names)) + cols - 1) / cols
 	rowPitch := evidServerCell + evidServerCellGap + evidServerNameBand
 	contentH := rows*rowPitch - evidServerCellGap
 	a.activeScreen().evidServerScroll -= c.WheelIn(grid) * rowPitch
-	track := sdl.Rect{X: grid.X + grid.W - ScrollBarW, Y: grid.Y, W: ScrollBarW, H: grid.H}
+	track := sdl.Rect{X: grid.X + grid.W - uikit.ScrollBarW, Y: grid.Y, W: uikit.ScrollBarW, H: grid.H}
 	a.activeScreen().evidServerScroll = c.VScrollbar("evidserverpicker", track, a.activeScreen().evidServerScroll, contentH, grid.H)
 	// Clip after the wheel/scrollbar resolve, like the other icon grids: Hovering() honours clipOn, and the scrollbar's
 	// grab slop extends past the grid's right edge, so an earlier clip leaves the wheel band and thumb un-hoverable.
@@ -187,11 +188,11 @@ func (a *App) drawServerEvidencePicker(w, h int32) {
 		if page, ok := a.d.Store.Get(url); ok && len(page.Frames) > 0 {
 			c.DrawTexture(page.Frames[0], rc)
 		} else {
-			c.Fill(rc, ColPanelHi)
+			c.Fill(rc, uikit.ColPanelHi)
 			a.d.Media.Get(assets.ExactKey(url, assets.AssetTypeMisc), media.Later, 0) // AssetType: Misc (server evidence picker thumbnail)
 		}
-		c.Border(rc, ColPanelHi)
-		c.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, ColTextDim)
+		c.Border(rc, uikit.ColPanelHi)
+		c.LabelClipped(cx, cy+evidServerCell+2, evidServerCell, name, uikit.ColTextDim)
 		if c.ClickedIn(rc) {
 			a.activeScreen().evidImage = name
 			a.activeScreen().evidServerPickerOpen = false

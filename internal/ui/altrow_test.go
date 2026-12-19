@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestDisableAltEmoteRowGatesNumberRow pins the kill-switch: with the pref on, a
@@ -20,7 +21,7 @@ func TestDisableAltEmoteRowGatesNumberRow(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prefs.Close() })
 
-	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}, ctx: &uikit.Ctx{}})
 	a.activeScreen().emotePerPage = 9
 	a.activeScreen().emotes = []courtroom.Emote{{Comment: "normal"}}
 	a.activeScreen().emoteVisible = []int{0}

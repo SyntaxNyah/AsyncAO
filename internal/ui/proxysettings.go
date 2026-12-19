@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The proxy section of the Power-user tab. A proxy blocking CONNECT to the non-443 ports AO servers use looks like a
@@ -113,9 +114,9 @@ func (a *App) drawProxyTest(pad, y, w int32) int32 {
 		"Opens one connection using the setting above, to the server you last joined or else the server list, and says which step failed.")
 	a.noteSearchRow("Test connection", y)
 	if result := a.proxyTestResult.Load(); result != nil && !busy {
-		col := ColDanger
+		col := uikit.ColDanger
 		if result.OK() {
-			col = ColTierGreen
+			col = uikit.ColTierGreen
 		}
 		c.LabelClipped(pad+testBtnW+10, y+4, w-pad-testBtnW-18, result.Message+" ("+result.Elapsed.String()+")", col)
 	}
@@ -151,13 +152,13 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 
 	// Colour repeats the words so "nothing is proxied" and "connections are being blocked" differ at a glance.
 	p := a.sockets().Current()
-	statusCol := ColTextDim
+	statusCol := uikit.ColTextDim
 	if p.Blocked() {
-		statusCol = ColDanger
+		statusCol = uikit.ColDanger
 	} else if p.UsesProxy() {
-		statusCol = ColAccent
+		statusCol = uikit.ColAccent
 	}
-	c.Label(pad, y+4, "In effect:", ColText)
+	c.Label(pad, y+4, "In effect:", uikit.ColText)
 	c.LabelClipped(pad+90, y+4, w-90-8, p.Describe(), statusCol)
 	y += 26
 	y = a.drawProxyTest(pad, y, w)
@@ -171,21 +172,21 @@ func (a *App) drawProxySettings(y, w int32) int32 {
 			"Read this computer's proxy configuration again — after connecting to a VPN, or changing network settings, without restarting.")
 		y += btnH + 6
 	}
-	y = a.settingsDesc(pad, y, "Everything AsyncAO connects to follows this: the server connection, all character and background art, music, the server list, and updates. A change applies to new connections, so reconnect to move a server you're already on. If a proxy can't carry AO traffic — some block the ports community servers use — nothing will load, and \"Don't use a proxy\" is the fix.", ColTextDim)
+	y = a.settingsDesc(pad, y, "Everything AsyncAO connects to follows this: the server connection, all character and background art, music, the server list, and updates. A change applies to new connections, so reconnect to move a server you're already on. If a proxy can't carry AO traffic — some block the ports community servers use — nothing will load, and \"Don't use a proxy\" is the fix.", uikit.ColTextDim)
 	return y + 10
 }
 
 // drawManualProxy is the address and bypass fields, which exist only in manual mode.
 func (a *App) drawManualProxy(pad, y int32) int32 {
 	c := a.ctx
-	c.Label(pad, y+4, "Proxy address:", ColText)
+	c.Label(pad, y+4, "Proxy address:", uikit.ColText)
 	cur := a.d.Prefs.Load().ProxyURL
 	next, addressEntered := c.TextField("proxyurl", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, cur, "http://host:8080")
 	if next != cur {
 		a.d.Prefs.SetProxyURL(next)
 	}
 	y += 24
-	c.Label(pad, y+4, "Skip the proxy for:", ColText)
+	c.Label(pad, y+4, "Skip the proxy for:", uikit.ColText)
 	curBypass := a.d.Prefs.Load().ProxyBypass
 	nextBypass, bypassEntered := c.TextField("proxybypass", sdl.Rect{X: pad + 160, Y: y, W: 340, H: fieldH}, curBypass, "lan.example;192.168.*")
 	if nextBypass != curBypass {
@@ -195,6 +196,6 @@ func (a *App) drawManualProxy(pad, y int32) int32 {
 		a.applyProxyFields()
 	}
 	y += 24
-	y = a.settingsDesc(pad, y, "This computer's proxy settings are ignored. http:// and https:// are understood, and a bare host:port is read as http://. A missing or unreadable address blocks connections, and the line below will say so. Skipped hosts are split by ; or a comma: names cover their subdomains, and 192.168.*, 10.0.0.0/8 and <local> also work.", ColTextDim)
+	y = a.settingsDesc(pad, y, "This computer's proxy settings are ignored. http:// and https:// are understood, and a bare host:port is read as http://. A missing or unreadable address blocks connections, and the line below will say so. Skipped hosts are split by ; or a comma: names cover their subdomains, and 192.168.*, 10.0.0.0/8 and <local> also work.", uikit.ColTextDim)
 	return y + 6
 }

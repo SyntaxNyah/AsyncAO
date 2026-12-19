@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestInsertICInlineAtCaret pins the caret splice: the code lands at the caret and
@@ -33,7 +34,7 @@ func TestInsertICInlineAtCaret(t *testing.T) {
 // TestInsertICInlineAppendsWhenUnfocused pins the fallback: an unfocused field
 // appends, so the button always lands the code.
 func TestInsertICInlineAppendsWhenUnfocused(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.draftRef().IC = "hi"
 	a.ctx.Focus("")
 	a.insertICInline(`\f`)

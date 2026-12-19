@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/SyntaxNyah/AsyncAO/internal/sdl"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 // The layout the Updates and Asset source cards share: a Heading with a pill, dim detail lines, a button row.
 const (
@@ -34,12 +37,12 @@ func (a *App) settingsBadge(x, y int32, text string, bg sdl.Color) int32 {
 	c := a.ctx
 	w := c.TextWidth(text) + 2*settBadgePadX
 	c.Fill(sdl.Rect{X: x, Y: y, W: w, H: settBadgeH}, bg)
-	c.Label(x+settBadgePadX, y+settBadgeDY, text, ColTierBlack)
+	c.Label(x+settBadgePadX, y+settBadgeDY, text, uikit.ColTierBlack)
 	return w
 }
 
 // badgeHeading draws text in the Heading face at the card's left edge with a pill after it.
 func (a *App) badgeHeading(y int32, text, kind string, bg sdl.Color) {
-	a.ctx.Heading(a.formX, y, text, ColText)
+	a.ctx.Heading(a.formX, y, text, uikit.ColText)
 	a.settingsBadge(a.formX+a.headingWidth(text)+settBadgeGap, y+settHeadingBadgeDY, kind, bg)
 }

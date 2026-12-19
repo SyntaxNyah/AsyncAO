@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Popups in windows of their own. A popup looks and works the same inside AsyncAO and in its own window, because the
@@ -176,7 +177,7 @@ func (a *App) switchPopup(i int) {
 	a.d.Prefs.Update(func(s *config.Settings) {
 		s.ChangePopup(popupKinds[i].name, func(p *config.PopupPref) { p.Switched = !p.Switched })
 	})
-	PushWake()
+	uikit.PushWake()
 }
 
 func (a *App) openPopupWindow(p *popupWindow, k *popupKind) {
@@ -192,7 +193,7 @@ func (a *App) openPopupWindow(p *popupWindow, k *popupKind) {
 	}
 	p.win, p.ren = win, ren
 	// The main renderer draws the popup, so the Ctx and its text textures belong to that one.
-	if p.ctx, err = NewCtx(a.ctx.Ren, ChatTabRank); err != nil {
+	if p.ctx, err = uikit.NewCtx(a.ctx.Ren, ChatTabRank); err != nil {
 		fail(err)
 		return
 	}
@@ -224,7 +225,7 @@ func (a *App) popupRoom() (w, h int32) {
 	w, h = a.winW, a.winH
 	if b, err := sdl.GetDisplayUsableBounds(0); err == nil {
 		pct := int32(a.UIScale())
-		w, h = b.W*DefaultScalePct/pct, b.H*DefaultScalePct/pct
+		w, h = b.W*uikit.DefaultScalePct/pct, b.H*uikit.DefaultScalePct/pct
 	}
 	return w, h
 }
@@ -251,7 +252,7 @@ func (a *App) placePopup(p *popupWindow, k *popupKind) {
 	}
 	pct := int32(a.UIScale())
 	x, y := a.ctx.Window().GetPosition()
-	p.firstPlace, p.hasPlace = sdl.Point{X: x + inside.X*pct/DefaultScalePct, Y: y + inside.Y*pct/DefaultScalePct}, true
+	p.firstPlace, p.hasPlace = sdl.Point{X: x + inside.X*pct/uikit.DefaultScalePct, Y: y + inside.Y*pct/uikit.DefaultScalePct}, true
 }
 
 func (p *popupWindow) close() {
@@ -299,7 +300,7 @@ func (a *App) drawPopup(i int, now time.Time) {
 		k.swap(a, &p.geometry)
 		w, h = p.frame.X+p.frame.W, p.frame.Y+p.frame.H
 	}
-	ren, scale := a.ctx.Ren, float32(a.UIScale())/DefaultScalePct*a.ctx.DeviceScale()
+	ren, scale := a.ctx.Ren, float32(a.UIScale())/uikit.DefaultScalePct*a.ctx.DeviceScale()
 	if !a.fitPopupCanvas(int32(float32(w)*scale)+1, int32(float32(h)*scale)+1) {
 		return
 	}
@@ -424,14 +425,14 @@ func (a *App) showPopup(p *popupWindow, scale float32) error {
 	}
 
 	pct := int32(a.UIScale())
-	w, h := max(p.frame.W*pct/DefaultScalePct, 1), max(p.frame.H*pct/DefaultScalePct, 1)
+	w, h := max(p.frame.W*pct/uikit.DefaultScalePct, 1), max(p.frame.H*pct/uikit.DefaultScalePct, 1)
 	if nowW, nowH := p.win.GetSize(); nowW != w || nowH != h {
 		p.win.SetSize(w, h)
 	}
 	if p.systemDrags {
 		area := p.dragArea
-		if err := p.win.SetDragArea(sdl.Rect{X: (area.X - p.frame.X) * pct / DefaultScalePct, Y: (area.Y - p.frame.Y) * pct / DefaultScalePct,
-			W: area.W * pct / DefaultScalePct, H: area.H * pct / DefaultScalePct}); err != nil {
+		if err := p.win.SetDragArea(sdl.Rect{X: (area.X - p.frame.X) * pct / uikit.DefaultScalePct, Y: (area.Y - p.frame.Y) * pct / uikit.DefaultScalePct,
+			W: area.W * pct / uikit.DefaultScalePct, H: area.H * pct / uikit.DefaultScalePct}); err != nil {
 			return err
 		}
 	}
@@ -508,7 +509,7 @@ func (a *App) movePopup(handle sdl.Rect, pressed *bool) {
 		p.isMoving = true
 		pct := int32(a.UIScale())
 		px, py := c.PressInWindow()
-		p.grabX, p.grabY = px*pct/DefaultScalePct, py*pct/DefaultScalePct
+		p.grabX, p.grabY = px*pct/uikit.DefaultScalePct, py*pct/uikit.DefaultScalePct
 	}
 	if !p.isMoving {
 		return
@@ -534,12 +535,12 @@ func (a *App) popupButton(handle sdl.Rect) sdl.Rect {
 
 func (a *App) drawPopupButton(i int, b sdl.Rect) {
 	c := a.ctx
-	col := ColPanelHi
+	col := uikit.ColPanelHi
 	if c.Hovering(b) {
-		col = ColAccent
+		col = uikit.ColAccent
 	}
 	c.Fill(b, col)
-	drawToolIcon(c, iconPopOut, b, ColText)
+	drawToolIcon(c, iconPopOut, b, uikit.ColText)
 	if a.drawnPopup != nil {
 		c.Tooltip(b, "Put it back into the main window")
 	} else {

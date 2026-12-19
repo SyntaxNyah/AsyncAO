@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 // TestSearchMatches pins the case-insensitive find: it returns rune ranges for
 // every occurrence, and a blank query yields nothing.
@@ -26,7 +30,7 @@ func TestSearchMatchesBlankQuery(t *testing.T) {
 
 // TestFocusLogSearch pins that the find hotkey arms the log search field.
 func TestFocusLogSearch(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	a.focusLogSearch()
 	if a.ctx.Focused() != "logsearch" {
 		t.Errorf("focusID = %q, want %q", a.ctx.Focused(), "logsearch")

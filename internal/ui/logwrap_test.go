@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -32,8 +33,8 @@ func stripSpaces(s string) string {
 // time. Nil fonts take the 8 px/char fallback measure, so 160 px ≈ 20 chars.
 func TestLogHangingIndent(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.logPct = DefaultScalePct
-	a.oocPct = DefaultScalePct
+	a.logPct = uikit.DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 
 	// IC: one entry long enough to wrap into several rows.
 	a.logs().AppendIC(tab.ICLine{Text: "this message is long enough to wrap into rows"})
@@ -211,7 +212,7 @@ func TestWrapEmojiAwareBreaksEmojiNames(t *testing.T) {
 // fallback, so a 160 px column holds ~20 chars; ~3000 chars → ~150 rows.
 func TestOOCWrapLongHelpNoLoss(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 
 	// A single paragraph (no '\n'): short single-spaced ASCII words so the wrap
 	// breaks at spaces, never mid-word, and no word exceeds the column.
@@ -285,7 +286,7 @@ func TestPushOOCStoreCapIntact(t *testing.T) {
 // px (≈ 1 char/row under the fallback metric).
 func TestOOCWrapPathologicalMarker(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 
 	// No spaces → the wrap hard-splits it; longer than the budget so it overflows.
 	pathological := strings.Repeat("Z", oocWrapMaxLinesPerEntry+50)
@@ -337,12 +338,12 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 		t.Skipf("SDL_ttf unavailable: %v", err)
 	}
 	defer ttf.Quit()
-	base := openTestFont(t, goregular.TTF, UIFontSize)
+	base := openTestFont(t, goregular.TTF, uikit.UIFontSize)
 	defer base.Close()
 	a := newTestApp(t, fullTestApp, nil)
 	c := drawnCtx(t, nil)
 	a.ctx = c
-	a.oocPct, a.logPct = DefaultScalePct, DefaultScalePct
+	a.oocPct, a.logPct = uikit.DefaultScalePct, uikit.DefaultScalePct
 	c.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // the "theme font" stand-in
 	c.SetEmojiFont(twemojiTTF)                                            // colour emoji, as a real session has
 
@@ -371,7 +372,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 		if len([]rune(row)) <= 1 {
 			continue // a lone rune wider than the column can't be split any further
 		}
-		if w := a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, row, "", false, false); w > colW {
+		if w := a.logDrawnWidthNamed(uikit.ElemServerChatlog, a.oocPct, row, "", false, false); w > colW {
 			t.Errorf("OOC row %d %q draws %d px wide, column is %d — it will overflow", i, row, w, colW)
 		}
 	}
@@ -390,7 +391,7 @@ func TestLogWrapCustomFontRowsFitDrawnWidth(t *testing.T) {
 		if len([]rune(row.text)) <= 1 {
 			continue
 		}
-		if w := a.logDrawnWidthNamed(ElemICChatlog, a.logPct, row.text, "", false, false); w > colW {
+		if w := a.logDrawnWidthNamed(uikit.ElemICChatlog, a.logPct, row.text, "", false, false); w > colW {
 			t.Errorf("IC row %d %q draws %d px wide, column is %d — it will overflow", i, row.text, w, colW)
 		}
 	}
@@ -409,15 +410,15 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 	defer ttf.Quit()
 	a := newTestApp(t, fullTestApp, nil)
 	a.ctx = drawnCtx(t, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	a.d.Prefs.SetBoldNames(true) // bold is the stock default; set it so the fixture can't drift
 
 	// The bold/plain split has to be real, or the desync this test pins is
 	// invisible: a bold speaker must measure WIDER than the plain whole-line width.
 	const speaker = "Crystalwarrior"
 	const probe = speaker + ": map"
-	if bold, plain := a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, probe, speaker, false, true),
-		a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, probe, "", false, false); bold <= plain {
+	if bold, plain := a.logDrawnWidthNamed(uikit.ElemServerChatlog, a.oocPct, probe, speaker, false, true),
+		a.logDrawnWidthNamed(uikit.ElemServerChatlog, a.oocPct, probe, "", false, false); bold <= plain {
 		t.Fatalf("fixture must show a bold-name delta: bold %d px, plain %d px for %q", bold, plain, probe)
 	}
 
@@ -437,7 +438,7 @@ func TestLogWrapBoldSpeakerRowsFitDrawnWidth(t *testing.T) {
 		if i == 0 {
 			sp = speaker
 		}
-		if w := a.logDrawnWidthNamed(ElemServerChatlog, a.oocPct, row, sp, false, true); w > colW {
+		if w := a.logDrawnWidthNamed(uikit.ElemServerChatlog, a.oocPct, row, sp, false, true); w > colW {
 			t.Errorf("OOC row %d %q draws %d px wide (bold speaker), column is %d — it will overflow", i, row, w, colW)
 		}
 	}

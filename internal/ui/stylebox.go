@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // stylePathBox is the side of the draw-a-path square.
@@ -27,13 +28,13 @@ const pathStrokeCap = 256
 func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 	c := a.ctx
 	mx, my := c.Mouse()
-	c.Label(x, y, "Or draw a custom path (drag to sketch · click to add a point · centre = rest):", ColTextDim)
+	c.Label(x, y, "Or draw a custom path (drag to sketch · click to add a point · centre = rest):", uikit.ColTextDim)
 	y += 18
 	box := sdl.Rect{X: x, Y: y, W: stylePathBox, H: stylePathBox}
-	c.Fill(box, ColPanel)
-	c.Border(box, ColAccent)
-	c.Fill(sdl.Rect{X: box.X + box.W/2 - 1, Y: box.Y + 4, W: 2, H: box.H - 8}, ColPanelHi) // crosshair = rest
-	c.Fill(sdl.Rect{X: box.X + 4, Y: box.Y + box.H/2 - 1, W: box.W - 8, H: 2}, ColPanelHi)
+	c.Fill(box, uikit.ColPanel)
+	c.Border(box, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: box.X + box.W/2 - 1, Y: box.Y + 4, W: 2, H: box.H - 8}, uikit.ColPanelHi) // crosshair = rest
+	c.Fill(sdl.Rect{X: box.X + 4, Y: box.Y + box.H/2 - 1, W: box.W - 8, H: 2}, uikit.ColPanelHi)
 
 	// c.Hovering, not raw PointIn, so a box scrolled behind the title band cannot catch a press past the clip edge.
 	inBox := c.Hovering(box)
@@ -65,19 +66,19 @@ func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 	}
 
 	if a.pathDrawing && len(a.pathStroke) > 1 {
-		_ = c.Ren.SetDrawColor(ColTierGreen.R, ColTierGreen.G, ColTierGreen.B, 255)
+		_ = c.Ren.SetDrawColor(uikit.ColTierGreen.R, uikit.ColTierGreen.G, uikit.ColTierGreen.B, 255)
 		for i := 1; i < len(a.pathStroke); i++ {
 			_ = c.Ren.DrawLine(a.pathStroke[i-1].X, a.pathStroke[i-1].Y, a.pathStroke[i].X, a.pathStroke[i].Y)
 		}
 	} else if n := int(p.PathLen); n >= 1 {
-		_ = c.Ren.SetDrawColor(ColAccent.R, ColAccent.G, ColAccent.B, 255)
+		_ = c.Ren.SetDrawColor(uikit.ColAccent.R, uikit.ColAccent.G, uikit.ColAccent.B, 255)
 		for i := 0; i < n; i++ {
 			ax, ay := pathCellCenter(p.Path[i], box)
 			if n >= 2 {
 				bx, by := pathCellCenter(p.Path[(i+1)%n], box)
 				_ = c.Ren.DrawLine(ax, ay, bx, by)
 			}
-			c.Fill(sdl.Rect{X: ax - 3, Y: ay - 3, W: 6, H: 6}, ColTierGreen)
+			c.Fill(sdl.Rect{X: ax - 3, Y: ay - 3, W: 6, H: 6}, uikit.ColTierGreen)
 		}
 	}
 	rx := box.X + box.W + 8
@@ -93,8 +94,8 @@ func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 		}
 	}
 	ly := box.Y + 2*(btnH+6)
-	c.Label(rx, ly, "Up to 16 points;", ColTextDim)
-	c.Label(rx, ly+16, "loops forever.", ColTextDim)
+	c.Label(rx, ly, "Up to 16 points;", uikit.ColTextDim)
+	c.Label(rx, ly+16, "loops forever.", uikit.ColTextDim)
 	return y + stylePathBox + 8
 }
 
@@ -356,12 +357,12 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	c := a.ctx
 	p := a.d.Prefs.Load().MySpriteStyle
 	r, fullH := a.styleBoxRect(w, h)
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
 
 	// Outside the scrolled clip below, so the drag handle and close button never scroll away.
-	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, ColPanelHi)
-	c.Label(r.X+8, r.Y+6, "Sprite Style", ColText)
+	c.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: extrasTitleH}, uikit.ColPanelHi)
+	c.Label(r.X+8, r.Y+6, "Sprite Style", uikit.ColText)
 	// White means no tint.
 	swCol := sdl.Color{R: 255, G: 255, B: 255, A: 255}
 	if p.Tint {
@@ -369,7 +370,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	}
 	sw := sdl.Rect{X: r.X + r.W - 52, Y: r.Y + 5, W: 22, H: extrasTitleH - 10}
 	c.Fill(sw, swCol)
-	c.Border(sw, ColBackground)
+	c.Border(sw, uikit.ColBackground)
 	if c.Button(sdl.Rect{X: r.X + r.W - 24, Y: r.Y + 4, W: 18, H: extrasTitleH - 8}, "x") {
 		a.activeScreen().showStyleBox = false
 		return
@@ -383,7 +384,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	a.activeScreen().styleBoxScroll -= c.WheelIn(bodyRect) * ScrollStepPx
+	a.activeScreen().styleBoxScroll -= c.WheelIn(bodyRect) * uikit.ScrollStepPx
 	a.activeScreen().styleBoxScroll = value.Clamp(a.activeScreen().styleBoxScroll, 0, maxScroll)
 	// PushClip, not SetClipRect, so Hovering() honours the clip. Not deferred: the resize grip must stay unclipped.
 	clipPrev := c.PushClip(bodyRect)
@@ -392,11 +393,11 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	y := r.Y + extrasTitleH + 6 - a.activeScreen().styleBoxScroll
 
 	noteW := r.W - styleBoxPad*2
-	c.LabelClipped(x, y, noteW, "Restyle YOUR own character live.", ColTextDim)
+	c.LabelClipped(x, y, noteW, "Restyle YOUR own character live.", uikit.ColTextDim)
 	y += 16
-	seen, notSeen, col := "Other AsyncAO players see your colours;", "AO2 / webAO see a normal character.", ColTextDim
+	seen, notSeen, col := "Other AsyncAO players see your colours;", "AO2 / webAO see a normal character.", uikit.ColTextDim
 	if a.styleTravelNote() != "" {
-		seen, notSeen, col = "This server has no MEX: others don't see it.", "Settings can hide it in the text instead.", ColAccent
+		seen, notSeen, col = "This server has no MEX: others don't see it.", "Settings can hide it in the text instead.", uikit.ColAccent
 	}
 	c.LabelClipped(x, y, noteW, seen, col)
 	y += 15
@@ -404,7 +405,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	y += 19
 
 	// Live preview: the selected emote over the position background, through the real stage path.
-	c.Label(x, y+1, "Preview", ColTextDim)
+	c.Label(x, y+1, "Preview", uikit.ColTextDim)
 	tgl := "Hide"
 	if a.activeScreen().stylePrevOff {
 		tgl = "Show"
@@ -442,9 +443,9 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			}
 			a.d.Viewport.RenderStylePreview(c.Ren, sbase, styleFromPref(p), pv)
 		} else {
-			c.Label(pv.X+8, pv.Y+pv.H/2-7, "Pick a character to preview", ColTextDim)
+			c.Label(pv.X+8, pv.Y+pv.H/2-7, "Pick a character to preview", uikit.ColTextDim)
 		}
-		c.Border(pv, ColPanelHi)
+		c.Border(pv, uikit.ColPanelHi)
 		y += stylePrevH + 8
 	}
 
@@ -482,9 +483,9 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			sq := sdl.Rect{X: px, Y: y, W: styleSwatchSz, H: styleSwatchSz}
 			c.Fill(sq, sdl.Color{R: pr.r, G: pr.g, B: pr.b, A: 255})
 			if p.R == pr.r && p.G == pr.g && p.B == pr.b {
-				c.Border(sq, ColText) // highlight the active preset
+				c.Border(sq, uikit.ColText) // highlight the active preset
 			} else {
-				c.Border(sq, ColBackground)
+				c.Border(sq, uikit.ColBackground)
 			}
 			if c.ClickedIn(sq) {
 				p.R, p.G, p.B = pr.r, pr.g, pr.b
@@ -505,7 +506,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		// One slider driving R, G and B; with hue paint on it is the painted hue. Derived from stored RGB, h in [0,1].
 		hue, _, _ := rgbToHSV(p.R, p.G, p.B)
 		huePos := value.Clamp(int32(hue*360+0.5), 0, 359)
-		c.Label(x, y, "Hue", ColTextDim)
+		c.Label(x, y, "Hue", uikit.ColTextDim)
 		if n := c.Slider("styleHue", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, huePos, 359); n != huePos {
 			p.R, p.G, p.B = hsvToRGB(float64(n)/360, 1, 1)
 			a.d.Prefs.SetSpriteStyle(p)
@@ -513,13 +514,13 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		y += 20
 		swW := r.W - 24 - styleBoxPad*2
 		nr := c.Slider("styleR", sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.R), 255)
-		c.Label(x, y, "R", ColTextDim)
+		c.Label(x, y, "R", uikit.ColTextDim)
 		y += 20
 		ng := c.Slider("styleG", sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.G), 255)
-		c.Label(x, y, "G", ColTextDim)
+		c.Label(x, y, "G", uikit.ColTextDim)
 		y += 20
 		nb := c.Slider("styleB", sdl.Rect{X: x + 22, Y: y, W: swW, H: 14}, int32(p.B), 255)
-		c.Label(x, y, "B", ColTextDim)
+		c.Label(x, y, "B", uikit.ColTextDim)
 		y += 22
 		if nr != int32(p.R) || ng != int32(p.G) || nb != int32(p.B) {
 			p.R, p.G, p.B = uint8(nr), uint8(ng), uint8(nb)
@@ -545,7 +546,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			y += 20
 			if twoTone {
 				sp := int32(p.PaintSplit)
-				c.Label(x, y, "Split", ColTextDim)
+				c.Label(x, y, "Split", uikit.ColTextDim)
 				if n := c.Slider("paintSplit", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, sp, 99); n != sp {
 					if n < 1 {
 						n = 1 // 0 would mean "no split" on the wire
@@ -556,7 +557,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 				y += 20
 				hueB, _, _ := rgbToHSV(p.Paint2R, p.Paint2G, p.Paint2B)
 				hbPos := value.Clamp(int32(hueB*360+0.5), 0, 359)
-				c.Label(x, y, "Hue B", ColTextDim)
+				c.Label(x, y, "Hue B", uikit.ColTextDim)
 				if n := c.Slider("paintHueB", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 14}, hbPos, 359); n != hbPos {
 					p.Paint2R, p.Paint2G, p.Paint2B = hsvToRGB(float64(n)/360, 1, 1)
 					a.d.Prefs.SetSpriteStyle(p)
@@ -571,7 +572,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if op == 0 {
 		op = 100
 	}
-	c.Label(x, y+2, "Fade", ColTextDim)
+	c.Label(x, y+2, "Fade", uikit.ColTextDim)
 	if nop := c.Slider("styleOpacity", sdl.Rect{X: x + 44, Y: y, W: r.W - 44 - styleBoxPad*2, H: 16}, op, 100); nop != op {
 		switch {
 		case nop >= 100:
@@ -600,7 +601,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if br == 0 {
 		br = 100
 	}
-	c.Label(x, y+1, "Bright", ColTextDim)
+	c.Label(x, y+1, "Bright", uikit.ColTextDim)
 	if n := c.Slider("styleBright", sdl.Rect{X: slX, Y: y, W: slW, H: 14}, br, 200); n != br {
 		if n < 20 {
 			n = 20
@@ -613,7 +614,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	if sc == 0 {
 		sc = 100
 	}
-	c.Label(x, y+1, "Size", ColTextDim)
+	c.Label(x, y+1, "Size", uikit.ColTextDim)
 	if n := c.Slider("styleScale", sdl.Rect{X: slX, Y: y, W: slW, H: 14}, sc, 150); n != sc {
 		if n < 50 {
 			n = 50
@@ -623,7 +624,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	}
 	y += 22
 	tilt := int32(int(p.Rotation) * 360 / 256)
-	c.Label(x, y+1, "Tilt", ColTextDim)
+	c.Label(x, y+1, "Tilt", uikit.ColTextDim)
 	if n := c.Slider("styleTilt", sdl.Rect{X: slX, Y: y, W: slW, H: 14}, tilt, 359); n != tilt {
 		p.Rotation = uint8(n * 256 / 360)
 		a.d.Prefs.SetSpriteStyle(p)
@@ -715,20 +716,20 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			sw = sdl.Color{R: 255, G: 255, B: 255, A: 255}
 		}
 		lblW := c.TextWidth("Outline colour")
-		c.Label(x, y+1, "Outline colour", ColTextDim)
+		c.Label(x, y+1, "Outline colour", uikit.ColTextDim)
 		swR := sdl.Rect{X: x + lblW + 6, Y: y, W: 16, H: 16}
 		c.Fill(swR, sw)
-		c.Border(swR, ColBackground)
+		c.Border(swR, uikit.ColBackground)
 		y += 20
 		osw := r.W - 24 - styleBoxPad*2
 		nr := c.Slider("outlineR", sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineR), 255)
-		c.Label(x, y, "R", ColTextDim)
+		c.Label(x, y, "R", uikit.ColTextDim)
 		y += 20
 		ng := c.Slider("outlineG", sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineG), 255)
-		c.Label(x, y, "G", ColTextDim)
+		c.Label(x, y, "G", uikit.ColTextDim)
 		y += 20
 		nb := c.Slider("outlineB", sdl.Rect{X: x + 22, Y: y, W: osw, H: 14}, int32(p.OutlineB), 255)
-		c.Label(x, y, "B", ColTextDim)
+		c.Label(x, y, "B", uikit.ColTextDim)
 		y += 22
 		if nr != int32(p.OutlineR) || ng != int32(p.OutlineG) || nb != int32(p.OutlineB) {
 			p.OutlineR, p.OutlineG, p.OutlineB = uint8(nr), uint8(ng), uint8(nb)
@@ -751,7 +752,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		}
 		c.Tooltip(gb, "The glitch look — Classic (fringe + jolt), Heavy (wider, harder, oftener), Torn (VHS band tearing), Static (jitter + signal-loss flicker), Echo (far trailing ghosts). Transmitted; an older AsyncAO build shows Classic. Left-click next · right-click back.")
 		y += 30
-		c.Label(x, y+5, "Pair", ColTextDim)
+		c.Label(x, y+5, "Pair", uikit.ColTextDim)
 		px := x + 34
 		for _, pr := range glitchPairPresets {
 			sq := sdl.Rect{X: px, Y: y, W: 24, H: 22}
@@ -761,9 +762,9 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 			active := p.GlitchAR == pr.ar && p.GlitchAG == pr.ag && p.GlitchAB == pr.ab &&
 				p.GlitchBR == pr.br && p.GlitchBG == pr.bg && p.GlitchBB == pr.bb
 			if active {
-				c.Border(sq, ColText)
+				c.Border(sq, uikit.ColText)
 			} else {
-				c.Border(sq, ColBackground)
+				c.Border(sq, uikit.ColBackground)
 			}
 			if c.ClickedIn(sq) {
 				p.GlitchAR, p.GlitchAG, p.GlitchAB = pr.ar, pr.ag, pr.ab
@@ -779,10 +780,10 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 		half := (r.W - styleBoxPad*2 - 8) / 2
 		hexW := half - 30
 		drawHex := func(hx int32, label, id string, buf *string, eff sdl.Color, set func(col sdl.Color)) {
-			c.Label(hx, y+4, label, ColTextDim)
+			c.Label(hx, y+4, label, uikit.ColTextDim)
 			swR := sdl.Rect{X: hx + 10, Y: y + 2, W: 14, H: 14}
 			c.Fill(swR, eff)
-			c.Border(swR, ColBackground)
+			c.Border(swR, uikit.ColBackground)
 			if c.Focused() != id {
 				*buf = fmt.Sprintf("%02x%02x%02x", eff.R, eff.G, eff.B)
 			}
@@ -818,7 +819,7 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 	}
 	a.handleStyleResize(grip, r, pressed)
 	for i := int32(0); i < 3; i++ { // three nubs down the right-edge centre so it reads as draggable
-		c.Fill(sdl.Rect{X: r.X + r.W - 4, Y: r.Y + r.H/2 - 8 + i*8, W: 2, H: 3}, ColAccent)
+		c.Fill(sdl.Rect{X: r.X + r.W - 4, Y: r.Y + r.H/2 - 8 + i*8, W: 2, H: 3}, uikit.ColAccent)
 	}
 	c.Tooltip(grip, "Drag to resize the box width")
 }

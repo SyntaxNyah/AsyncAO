@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Test input for the kit, fed through HandleEvent as SDL would feed it.
@@ -13,7 +14,7 @@ import (
 const pointerFixups = 4
 
 // pointAt moves the pointer to logical (x, y) and returns the window position it used.
-func pointAt(c *Ctx, x, y int32) (devX, devY int32) {
+func pointAt(c *uikit.Ctx, x, y int32) (devX, devY int32) {
 	devX, devY = x, y
 	for range pointerFixups {
 		c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: devX, Y: devY})
@@ -27,7 +28,7 @@ func pointAt(c *Ctx, x, y int32) (devX, devY int32) {
 }
 
 // mouseButton sends one button event at logical (x, y).
-func mouseButton(c *Ctx, x, y int32, button uint8, down bool) {
+func mouseButton(c *uikit.Ctx, x, y int32, button uint8, down bool) {
 	devX, devY := pointAt(c, x, y)
 	ev := &sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: button, X: devX, Y: devY}
 	if down {
@@ -37,16 +38,16 @@ func mouseButton(c *Ctx, x, y int32, button uint8, down bool) {
 }
 
 // pressAt puts the left button down at (x, y).
-func pressAt(c *Ctx, x, y int32) { mouseButton(c, x, y, sdl.BUTTON_LEFT, true) }
+func pressAt(c *uikit.Ctx, x, y int32) { mouseButton(c, x, y, sdl.BUTTON_LEFT, true) }
 
 // releaseAt lets the left button up at (x, y), which is a click.
-func releaseAt(c *Ctx, x, y int32) { mouseButton(c, x, y, sdl.BUTTON_LEFT, false) }
+func releaseAt(c *uikit.Ctx, x, y int32) { mouseButton(c, x, y, sdl.BUTTON_LEFT, false) }
 
 // freshClickAway is how far from its target clickAt first clicks, so the target click starts a new click streak.
 const freshClickAway = 1 << 10
 
 // clickAt presses and releases the left button at (x, y): a single click, never the second of a double click.
-func clickAt(c *Ctx, x, y int32) {
+func clickAt(c *uikit.Ctx, x, y int32) {
 	pressAt(c, x+freshClickAway, y)
 	releaseAt(c, x+freshClickAway, y)
 	pressAt(c, x, y)
@@ -54,69 +55,83 @@ func clickAt(c *Ctx, x, y int32) {
 }
 
 // click presses and releases the left button where the pointer is.
-func click(c *Ctx) {
+func click(c *uikit.Ctx) {
 	x, y := c.Mouse()
 	clickAt(c, x, y)
 }
 
 // press puts the left button down where the pointer is.
-func press(c *Ctx) {
+func press(c *uikit.Ctx) {
 	x, y := c.Mouse()
 	pressAt(c, x, y)
 }
 
 // release lets the left button up where the pointer is.
-func release(c *Ctx) {
+func release(c *uikit.Ctx) {
 	x, y := c.Mouse()
 	releaseAt(c, x, y)
 }
 
+// widgetFrame starts one frame with the pointer at (x, y) and the left button held or not; letting it up is a click.
+func widgetFrame(c *uikit.Ctx, x, y int32, down bool) {
+	was := c.MouseDown()
+	c.BeginFrame(frameHarnessDt)
+	c.BeginDraw()
+	pointAt(c, x, y)
+	switch {
+	case down && !was:
+		pressAt(c, x, y)
+	case !down && was:
+		releaseAt(c, x, y)
+	}
+}
+
 // rightClickAt presses and releases the right button at (x, y).
-func rightClickAt(c *Ctx, x, y int32) {
+func rightClickAt(c *uikit.Ctx, x, y int32) {
 	mouseButton(c, x, y, sdl.BUTTON_RIGHT, true)
 	mouseButton(c, x, y, sdl.BUTTON_RIGHT, false)
 }
 
 // wheelBy scrolls the wheel by steps.
-func wheelBy(c *Ctx, steps int32) {
+func wheelBy(c *uikit.Ctx, steps int32) {
 	c.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: steps})
 }
 
 // keyDown presses key with the modifiers in mod held.
-func keyDown(c *Ctx, key sdl.Keycode, mod uint16) {
+func keyDown(c *uikit.Ctx, key sdl.Keycode, mod uint16) {
 	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYDOWN, State: 1, Keysym: sdl.Keysym{Sym: key, Mod: mod}})
 }
 
 // holdMods holds the modifiers in mod and nothing else, as the release of an unrelated key reports them.
-func holdMods(c *Ctx, mod uint16) {
+func holdMods(c *uikit.Ctx, mod uint16) {
 	c.HandleEvent(&sdl.KeyboardEvent{Type: sdl.KEYUP, Keysym: sdl.Keysym{Mod: mod}})
 }
 
 // typeText commits text as an input method would.
-func typeText(c *Ctx, text string) {
+func typeText(c *uikit.Ctx, text string) {
 	c.HandleEvent(&sdl.TextInputEvent{Type: sdl.TEXTINPUT, Text: text})
 }
 
 // rightClick presses and releases the right button where the pointer is.
-func rightClick(c *Ctx) {
+func rightClick(c *uikit.Ctx) {
 	x, y := c.Mouse()
 	rightClickAt(c, x, y)
 }
 
 // pointerX and pointerY are the pointer's logical position, one axis at a time.
-func pointerX(c *Ctx) int32 {
+func pointerX(c *uikit.Ctx) int32 {
 	x, _ := c.Mouse()
 	return x
 }
 
-func pointerY(c *Ctx) int32 {
+func pointerY(c *uikit.Ctx) int32 {
 	_, y := c.Mouse()
 	return y
 }
 
 // pendingFocus is the field a FocusField request will focus at the next frame, "" for none; it takes the request.
-func pendingFocus(c *Ctx) string {
-	probe := &Ctx{}
+func pendingFocus(c *uikit.Ctx) string {
+	probe := &uikit.Ctx{}
 	c.PassFocusRequest(probe)
 	probe.BeginFrame(0)
 	return probe.Focused()
@@ -124,7 +139,7 @@ func pendingFocus(c *Ctx) string {
 
 // armHoverPreview registers trigger r under id as the open hover preview's, as a right-click on it does, and leaves
 // the pointer where it was.
-func armHoverPreview(c *Ctx, id string, r sdl.Rect) {
+func armHoverPreview(c *uikit.Ctx, id string, r sdl.Rect) {
 	x, y := c.Mouse()
 	rightClickAt(c, r.X+r.W/2, r.Y+r.H/2)
 	c.HoverPreview(id, r)
@@ -133,18 +148,18 @@ func armHoverPreview(c *Ctx, id string, r sdl.Rect) {
 }
 
 // hoverArmed reports a hover preview trigger registered.
-func hoverArmed(c *Ctx) bool {
+func hoverArmed(c *uikit.Ctx) bool {
 	_, armed := c.HoverPreviewTrigger()
 	return armed
 }
 
 // drawnCtx is a kit with a headless renderer and the embedded fonts, for tests that draw widgets; tabRank orders its
 // Tab chain as in NewCtx.
-func drawnCtx(t *testing.T, tabRank func(id string) int) *Ctx {
+func drawnCtx(t *testing.T, tabRank func(id string) int) *uikit.Ctx {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	c, err := NewCtx(ren, tabRank)
+	c, err := uikit.NewCtx(ren, tabRank)
 	if err != nil {
 		t.Skipf("kit unavailable: %v", err)
 	}
@@ -154,7 +169,7 @@ func drawnCtx(t *testing.T, tabRank func(id string) int) *Ctx {
 
 // openDropdownList opens dropdown id over r as a click on it does, and draws it open once so its list takes input;
 // c must come from drawnCtx. The list opens below r, one row per option, each r.H tall when the font fits.
-func openDropdownList(c *Ctx, id string, r sdl.Rect, options []string) {
+func openDropdownList(c *uikit.Ctx, id string, r sdl.Rect, options []string) {
 	x, y := c.Mouse()
 	c.BeginFrame(0)
 	clickAt(c, r.X+r.W/2, r.Y+r.H/2)
@@ -165,13 +180,13 @@ func openDropdownList(c *Ctx, id string, r sdl.Rect, options []string) {
 }
 
 // tabPressed reports a Tab press this frame that nothing has taken.
-func tabPressed(c *Ctx) bool {
+func tabPressed(c *uikit.Ctx) bool {
 	pressed, _ := c.Tab()
 	return pressed
 }
 
 // tabFrom is the field Tab, or Shift+Tab when back, focuses from field from, with fields drawn in seq's order.
-func tabFrom(c *Ctx, seq []string, from string, back bool) string {
+func tabFrom(c *uikit.Ctx, seq []string, from string, back bool) string {
 	c.BeginFrame(0)
 	c.Focus(from)
 	c.BeginDraw()

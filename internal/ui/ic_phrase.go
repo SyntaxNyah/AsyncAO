@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // IC quick-phrases bind a key to a canned IC line. You press the bare letter to bind but it fires as Alt+<key>, which
@@ -69,7 +70,7 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	pad := a.formX
 	_ = w // laid out by formX/formW; w param kept for the call signature
 	binds := a.d.Prefs.Load().ICPhraseBinds()
-	c.Label(pad, y+4, fmt.Sprintf("IC quick-phrases (%d) — a bound key makes your CHARACTER say the line in IC:", len(binds)), ColText)
+	c.Label(pad, y+4, fmt.Sprintf("IC quick-phrases (%d) — a bound key makes your CHARACTER say the line in IC:", len(binds)), uikit.ColText)
 	y += 26
 
 	keys := make([]string, 0, len(binds))
@@ -78,7 +79,7 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	}
 	sort.Strings(keys) // stable display order
 	for _, k := range keys {
-		c.LabelClipped(pad+12, y+3, a.formW-90, clampLine(fmt.Sprintf("[%s]  %s", bareBindLabel(k), binds[k])), ColTextDim)
+		c.LabelClipped(pad+12, y+3, a.formW-90, clampLine(fmt.Sprintf("[%s]  %s", bareBindLabel(k), binds[k])), uikit.ColTextDim)
 		if c.Button(sdl.Rect{X: a.formX + a.formW - 56, Y: y, W: 50, H: 22}, "✕") {
 			a.d.Prefs.SetICPhraseKey(k, "") // empty clears the bind
 			a.refreshICPhraseKeys()
@@ -101,6 +102,6 @@ func (a *App) drawICPhraseSettings(y, w int32) int32 {
 	}
 	y += 30
 	// An Alt chord is never text, so the phrase fires even while a text box has focus.
-	c.Label(pad, y, "Fires on "+bareBindChordPrefix+"<key>, even while you are typing, as your character with your current emote. A /command phrase runs the command.", ColTextDim)
+	c.Label(pad, y, "Fires on "+bareBindChordPrefix+"<key>, even while you are typing, as your character with your current emote. A /command phrase runs the command.", uikit.ColTextDim)
 	return y + 24
 }

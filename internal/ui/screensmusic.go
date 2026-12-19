@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // musicFilterKey memoizes the music filter so a list of thousands isn't re-lowered every frame. Keyed by the query plus
@@ -165,16 +166,16 @@ func (a *App) refreshAreaFilter(query string, slot int) []int {
 // drawMusicVolume is the Music tab's volume view, in place of the track list: Master, the three channels and blip rate.
 func (a *App) drawMusicVolume(r sdl.Rect) {
 	c := a.ctx
-	c.LabelClipped(r.X, r.Y, r.W, "Volume — the IC box stays live below, so adjust and keep chatting.", ColTextDim)
+	c.LabelClipped(r.X, r.Y, r.W, "Volume — the IC box stays live below, so adjust and keep chatting.", uikit.ColTextDim)
 	y := r.Y + 30
 	// Drive the effective (per-server when connected) volumes, like the strip and Settings; a per-server profile
 	// overrides the global prefs, so sliders on those would do nothing.
 	master, music, sfx, blip := a.effectiveVolumes()
 	row := func(id, label string, val int) int {
-		c.Label(r.X, y+6, label, ColText)
+		c.Label(r.X, y+6, label, uikit.ColText)
 		track := sdl.Rect{X: r.X + 80, Y: y + 7, W: r.W - 80 - 56, H: 16}
 		nv := int(c.Slider("musicvol:"+id, track, int32(val), 100))
-		c.Label(r.X+r.W-48, y+6, strconv.Itoa(nv)+"%", ColTextDim)
+		c.Label(r.X+r.W-48, y+6, strconv.Itoa(nv)+"%", uikit.ColTextDim)
 		y += 40
 		return nv
 	}
@@ -192,11 +193,11 @@ func (a *App) drawMusicVolume(r sdl.Rect) {
 	}
 	// Blip rate, the same control as the volume strip's "Rate" column and Settings → Blips; left is faster.
 	rate, onSpaces := a.d.Prefs.Load().BlipTyping()
-	c.Label(r.X, y+6, "Blip rate", ColText)
+	c.Label(r.X, y+6, "Blip rate", uikit.ColText)
 	rtrack := sdl.Rect{X: r.X + 80, Y: y + 7, W: r.W - 80 - 56, H: 16}
 	nr := value.Clamp(c.Slider("musicvol:rate", rtrack, int32(rate), int32(config.MaxBlipRate)), int32(config.MinBlipRate), int32(config.MaxBlipRate))
 	c.Tooltip(rtrack, "Blip cadence: 1 blip every N letters (left = faster)")
-	c.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), ColTextDim)
+	c.Label(r.X+r.W-48, y+6, "1/"+strconv.Itoa(int(nr)), uikit.ColTextDim)
 	if int(nr) != rate {
 		a.d.Prefs.SetBlipTyping(int(nr), onSpaces)
 		a.applyTimingTo(a.activeState().room)
@@ -213,7 +214,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		a.musicPct = a.logPct
 	}
 	// After the zoom is settled and before the volume-mode return, so the sliders are dressed too.
-	defer c.PopPanelFont(c.PushPanelFont(a.elemChromeFont(ElemMusicList, a.musicPct)))
+	defer c.PopPanelFont(c.PushPanelFont(a.elemChromeFont(uikit.ElemMusicList, a.musicPct)))
 	// Here as well as in the classic log panel, so it works on the themed courtroom; in classic the panel already took
 	// the wheel, so no double step.
 	a.zoomWheel(r, &a.musicPct, config.MinLogScalePercent, config.MaxLogScalePercent)
@@ -271,14 +272,14 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	// "music_name" is AO2's id for this line (courtroom.cpp:1201). elemLabelFont keeps the chrome face when the theme
 	// says nothing; real themes set music_name_bold = 1.
 	if br, ok := plan.rect(musicItemNowPlaying); ok {
-		nameFont := a.elemLabelFont(ElemMusicName, DefaultScalePct, nowLabel)
+		nameFont := a.elemLabelFont(uikit.ElemMusicName, uikit.DefaultScalePct, nowLabel)
 		// "music_name_color"; themed is the canvas flag here.
-		nameInk := ColTextDim
+		nameInk := uikit.ColTextDim
 		if now != "" {
-			nameInk = a.elemInkOr(ElemMusicName, themed, ColAccent)
+			nameInk = a.elemInkOr(uikit.ElemMusicName, themed, uikit.ColAccent)
 		}
 		ty := br.Y + (br.H-fontLineH(nameFont))/2
-		c.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(ElemMusicName))
+		c.LabelClippedFont(nameFont, br.X, ty, br.W, nowLabel, nameInk, a.elemBold(uikit.ElemMusicName))
 	}
 	// searchExternal means the theme drew the field in its own rect, outside music_list (courtroom.cpp:219-222); the
 	// plan then skips this row.
@@ -293,7 +294,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		shown = len(scr.musicFiltered)
 	}
 	if br, ok := plan.rect(musicItemCount); ok {
-		c.Label(br.X, br.Y+plStripLabelOffY, scr.musicCount.text(shown, total), ColTextDim)
+		c.Label(br.X, br.Y+plStripLabelOffY, scr.musicCount.text(shown, total), uikit.ColTextDim)
 	}
 	r.Y += plan.h
 	r.H -= plan.h
@@ -303,19 +304,19 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 	}
 
 	if !c.Ctrl() { // ctrl+wheel resizes text (musicPct), never scrolls
-		scr.musicScroll -= c.WheelIn(r) * ScrollStepPx
+		scr.musicScroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	// The theme's "music_list" size and family, folded with the music zoom.
-	font := a.elemFont(ElemMusicList, a.musicPct)
-	musicBold := a.elemBold(ElemMusicList) // music_list_bold → the row's real bold cut
+	font := a.elemFont(uikit.ElemMusicList, a.musicPct)
+	musicBold := a.elemBold(uikit.ElemMusicList) // music_list_bold → the row's real bold cut
 	// "music_list_color" is the track rows' ink. Category headers keep ColAccent: the [-]/[+] marker is AsyncAO's, not
 	// one of AO2's tree items.
-	trackInk := a.elemInkOr(ElemMusicList, themed, ColText)
+	trackInk := a.elemInkOr(uikit.ElemMusicList, themed, uikit.ColText)
 	lineH := int32(font.Height()) + 10
 	a.refreshMusicGroups(query) // grouped + (search: auto-expanded) row layout — cached, see screens.go
 	rows := scr.musicRows
 	contentH := int32(len(rows)) * lineH
-	bar := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	bar := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	scr.musicScroll = c.VScrollbar("musicscroll", bar, scr.musicScroll, contentH, r.H)
 	clipPrev := c.PushClip(r) // partial top/bottom row stays inside the panel
 	defer c.PopClip(clipPrev)
@@ -326,17 +327,17 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		}
 		if y >= r.Y-lineH && mr.ti >= 0 && mr.ti < len(a.activeState().sess.Music) {
 			entry := a.activeState().sess.Music[mr.ti]
-			row := sdl.Rect{X: r.X, Y: y, W: r.W - ScrollBarW - scrollBarGap, H: lineH - 4}
+			row := sdl.Rect{X: r.X, Y: y, W: r.W - uikit.ScrollBarW - scrollBarGap, H: lineH - 4}
 			hover := c.Hovering(row)
 			if mr.header {
-				c.Fill(row, ColPanelHi) // section header, like drawJukeGroupHeader (music_history.go)
+				c.Fill(row, uikit.ColPanelHi) // section header, like drawJukeGroupHeader (music_history.go)
 				// ASCII fold marker: LogFont's primary face isn't guaranteed to cover Geometric Shapes.
 				glyph := "[-] " // expanded
 				if scr.musicCollapsed[mr.ti] {
 					glyph = "[+] " // collapsed
 				}
 				header := glyph + musicCategoryLabel(entry)
-				c.LabelClippedFont(font, r.X+4, y+4, row.W-8, header, ColAccent, musicBold)
+				c.LabelClippedFont(font, r.X+4, y+4, row.W-8, header, uikit.ColAccent, musicBold)
 				if c.ClickedIn(row) { // toggle just this category, not a track request
 					if scr.musicCollapsed == nil {
 						scr.musicCollapsed = make(map[int]bool)
@@ -350,7 +351,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 				}
 			} else {
 				if hover {
-					c.Fill(row, ColPanelHi)
+					c.Fill(row, uikit.ColPanelHi)
 				}
 				// AO2's display name (courtroom.MusicDisplayName mirrors Courtroom::list_music). The click sends the
 				// raw entry: the MC packet and URL are built from it.
@@ -371,7 +372,7 @@ func (a *App) drawMusicList(r sdl.Rect, themed, searchExternal, nowPlayingExtern
 		if query != "" {
 			hint = "No tracks match your search."
 		}
-		c.Label(r.X+4, r.Y+6, hint, ColTextDim)
+		c.Label(r.X+4, r.Y+6, hint, uikit.ColTextDim)
 	}
 	// Right-click opens the same menu as the ⋮ button; AO2's entry point is on_music_list_context_menu_requested
 	// (courtroom.cpp:5821).

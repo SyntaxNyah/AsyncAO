@@ -8,6 +8,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -35,7 +36,7 @@ func (a *App) drawPerfHUD(w, h int32) {
 	graphW := int32(perfHUDFrames * perfHUDBarW)
 	panel := sdl.Rect{X: x0 - 4, Y: y0 - 4, W: graphW + 8, H: perfHUDGraphH + 114}
 	c.Fill(panel, sdl.Color{R: 0, G: 0, B: 0, A: 200})
-	c.Border(panel, ColPanelHi)
+	c.Border(panel, uikit.ColPanelHi)
 
 	// Frame-time graph, oldest to newest left to right: green under the 60 fps budget, amber to 33 ms, red above.
 	var sum, worst float32
@@ -47,19 +48,19 @@ func (a *App) drawPerfHUD(w, h int32) {
 		}
 		hPx := int32(float32(perfHUDGraphH) * dt / perfHUDScaleMs)
 		hPx = value.Clamp(hPx, 1, perfHUDGraphH)
-		col := ColTierGreen
+		col := uikit.ColTierGreen
 		switch {
 		case dt > perfHUDScaleMs:
-			col = ColDanger
+			col = uikit.ColDanger
 		case dt > frameBudgetMs:
-			col = ColTierYellow
+			col = uikit.ColTierYellow
 		}
 		c.Fill(sdl.Rect{X: x0 + int32(i*perfHUDBarW), Y: y0 + perfHUDGraphH - hPx, W: perfHUDBarW, H: hPx}, col)
 	}
 	// The 60 fps line.
 	budgetFrac := float32(frameBudgetMs) / float32(perfHUDScaleMs) // variable: constant conversion would be lossy
 	lineY := y0 + perfHUDGraphH - int32(float32(perfHUDGraphH)*budgetFrac)
-	c.Fill(sdl.Rect{X: x0, Y: lineY, W: graphW, H: 1}, ColTextDim)
+	c.Fill(sdl.Rect{X: x0, Y: lineY, W: graphW, H: 1}, uikit.ColTextDim)
 
 	avg := sum / perfHUDFrames
 	ty := int32(y0 + perfHUDGraphH + 6)
@@ -67,21 +68,21 @@ func (a *App) drawPerfHUD(w, h int32) {
 	if avg > 0 {
 		fps = 1000 / avg
 	}
-	c.Label(x0, ty, fmt.Sprintf("frame %5.2fms avg (%4.0f fps)  worst %5.1fms", avg, fps, worst), ColText)
+	c.Label(x0, ty, fmt.Sprintf("frame %5.2fms avg (%4.0f fps)  worst %5.1fms", avg, fps, worst), uikit.ColText)
 	ty += 18
-	c.Label(x0, ty, a.d.GraphicsName, ColText)
+	c.Label(x0, ty, a.d.GraphicsName, uikit.ColText)
 	ty += 18
 
 	// The 1 Hz sampler's numbers (nil before its first tick / in tests).
 	if a.d.Profiler != nil {
 		if s := a.d.Profiler.Latest(); s != nil {
 			heapMiB := float64(s.HeapBytes) / (1 << 20)
-			c.Label(x0, ty, fmt.Sprintf("heap %5.1f MiB   gc p99 %s", heapMiB, s.GCPauseP99), ColText)
+			c.Label(x0, ty, fmt.Sprintf("heap %5.1f MiB   gc p99 %s", heapMiB, s.GCPauseP99), uikit.ColText)
 			ty += 18
 			c.Label(x0, ty, fmt.Sprintf("cache hit %3.0f%%   probes %d   cached 404s %d",
-				s.CacheHitRate*100, s.Probes, s.Cached404s), ColText)
+				s.CacheHitRate*100, s.Probes, s.Cached404s), uikit.ColText)
 			ty += 18
 		}
 	}
-	c.Label(x0, ty, "F3 hides", ColTextDim)
+	c.Label(x0, ty, "F3 hides", uikit.ColTextDim)
 }

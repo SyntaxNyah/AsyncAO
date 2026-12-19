@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // A command that is being filled in, the part that the two windows with commands share: a field per argument, the
@@ -445,11 +446,11 @@ func (a *App) commandGroupColor(title string) string {
 	return commandColor
 }
 
-func commandIcon(name string) Icon {
+func commandIcon(name string) uikit.Icon {
 	if icon, ok := settingIcons[name]; ok {
 		return icon
 	}
-	return IconGrid
+	return uikit.IconGrid
 }
 
 // matchCommand says how well a command fits a search, 0 best, -1 not at all.

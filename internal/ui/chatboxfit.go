@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -232,7 +233,7 @@ const themedCanvasFontMaxPct = 1600
 // canvasTextScalePct rounds a canvas's scale to a percent for the font fold, using emoteCellScale because AO2 has one
 // scaling factor. Only ThemeFitStretch differs per axis, and the looser axis would size text past its box.
 func canvasTextScalePct(scaleX, scaleY float64) int {
-	pct := int(emoteCellScale(scaleX, scaleY)*float64(DefaultScalePct) + 0.5)
+	pct := int(emoteCellScale(scaleX, scaleY)*float64(uikit.DefaultScalePct) + 0.5)
 	if pct < 1 {
 		pct = 1 // a canvas scaled to nothing still has to name a font size
 	}
@@ -242,10 +243,10 @@ func canvasTextScalePct(scaleX, scaleY float64) int {
 // foldCanvasFontPct folds a canvas scale into an already-resolved element scale, in AO2's order. The theme clamp in
 // elemPct rejects sloppy theme data; the canvas scale is not theme data, so it multiplies outside and gets its own cap.
 func foldCanvasFontPct(pct, canvasPct, devPct int) int {
-	if canvasPct == DefaultScalePct || canvasPct <= 0 {
+	if canvasPct == uikit.DefaultScalePct || canvasPct <= 0 {
 		return pct // 1:1 canvas (the Native default): identity, not arithmetic
 	}
-	return canonFontPct(value.Clamp(pct*canvasPct/DefaultScalePct, themeFontMinPct, themedCanvasFontMaxPct), devPct)
+	return canonFontPct(value.Clamp(pct*canvasPct/uikit.DefaultScalePct, themeFontMinPct, themedCanvasFontMaxPct), devPct)
 }
 
 // canonFontPct snaps a scale to the smallest percent opening the same face size. A fontSet rebuild purges every label
@@ -254,26 +255,26 @@ func foldCanvasFontPct(pct, canvasPct, devPct int) int {
 // so the snap uses device size, or a high-DPI face lands a pixel under ideal.
 func canonFontPct(pct, devPct int) int {
 	if devPct <= 0 {
-		devPct = DefaultScalePct // a Ctx that never had a device scale set
+		devPct = uikit.DefaultScalePct // a Ctx that never had a device scale set
 	}
 	// buildSet: size = UIFontSize * pct * devPct / (DefaultScalePct ^ 2).
-	den := UIFontSize * devPct
-	size := pct * den / (DefaultScalePct * DefaultScalePct)
+	den := uikit.UIFontSize * devPct
+	size := pct * den / (uikit.DefaultScalePct * uikit.DefaultScalePct)
 	if size < 1 {
 		size = 1 // buildSet's own floor; keep the inverse on the same branch
 	}
 	// Ceil: truncating would land one pixel short of `size`.
-	return (size*DefaultScalePct*DefaultScalePct + den - 1) / den
+	return (size*uikit.DefaultScalePct*uikit.DefaultScalePct + den - 1) / den
 }
 
 // themedChatPct is element el's draw scale in a themed chatbox: theme point size, user zoom, then canvas scale.
-func (a *App) themedChatPct(el ThemeFontElem, userPct int, lay *themeLayoutCache) int {
+func (a *App) themedChatPct(el uikit.ThemeFontElem, userPct int, lay *themeLayoutCache) int {
 	return foldCanvasFontPct(a.elemPct(el, userPct), lay.textScalePct(), int(a.ctx.TextDevPct()))
 }
 
 // themedChatFace resolves a themed-chatbox child's text and emoji faces from one scale, since they must open at the
 // same percent or the baselines part.
-func (a *App) themedChatFace(el ThemeFontElem, userPct int, lay *themeLayoutCache, text string) (primary, emoji *ttf.Font) {
+func (a *App) themedChatFace(el uikit.ThemeFontElem, userPct int, lay *themeLayoutCache, text string) (primary, emoji *ttf.Font) {
 	pct := a.themedChatPct(el, userPct, lay)
 	return a.elemFontAtPct(el, pct, text), a.ctx.EmojiFont(pct)
 }

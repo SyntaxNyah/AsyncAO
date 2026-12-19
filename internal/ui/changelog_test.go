@@ -3,6 +3,8 @@ package ui
 import (
 	"strings"
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The embedded changelog must ship non-empty and well-formed enough for the
@@ -37,5 +39,24 @@ func TestChangelogHeaderMatches(t *testing.T) {
 		if got := changelogHeaderMatches(tc.title, tc.cur); got != tc.want {
 			t.Errorf("changelogHeaderMatches(%q, %q) = %v, want %v", tc.title, tc.cur, got, tc.want)
 		}
+	}
+}
+
+// TestShippedChangelog pins what the What's New screen shows: the newest release is the first entry, and no heading
+// keeps markdown markup.
+func TestShippedChangelog(t *testing.T) {
+	const newest = "v2.3.0-rc.5 "
+	blocks := uikit.ParseMarkdown(changelogMD, uikit.ColText)
+	first := ""
+	for _, b := range blocks {
+		if b.Level == uikit.MarkdownSection && first == "" {
+			first = b.Text
+		}
+		if b.Level > 0 && strings.ContainsAny(b.Text, "*`") {
+			t.Errorf("heading %q keeps markup", b.Text)
+		}
+	}
+	if !strings.HasPrefix(first, newest) {
+		t.Errorf("first entry %q, want %s", first, newest)
 	}
 }

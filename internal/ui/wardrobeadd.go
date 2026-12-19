@@ -8,6 +8,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui/wardrobe"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // wardAddIconPx is a name's initials box in the Add list.
@@ -66,7 +67,7 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 	h := min(wardAddH, panel.H-2*pad)
 	dw := min(wardAddW, panel.W-2*pad) // the dialog narrows with a small window
 	d := sdl.Rect{X: panel.X + (panel.W-dw)/2, Y: panel.Y + (panel.H-h)/2, W: dw, H: h}
-	c.RoundRect(d, a.wardRad(wardRadDlg), 1, wcPanel, ColLineHi)
+	c.RoundRect(d, a.wardRad(wardRadDlg), 1, wcPanel, uikit.ColLineHi)
 	head := sdl.Rect{X: d.X + 2*wardPanelPad, Y: d.Y + 2*wardPanelPad, W: d.W - 4*wardPanelPad, H: wardSegH + 2*wardOutline + a.wardRad(wardRadSeg)}
 	c.LabelClippedFont(c.ChromeFace(), head.X, head.Y+(head.H-a.wardLineH())/2, head.W/2, "Add characters", wcText, true)
 	// Close.
@@ -75,7 +76,7 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 		ward.addOpen = false
 		return
 	}
-	c.Icon(IconCross, sdl.Rect{X: closeR.X + (closeR.W-wardCheckIcon)/2, Y: closeR.Y + (closeR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
+	c.Icon(uikit.IconCross, sdl.Rect{X: closeR.X + (closeR.W-wardCheckIcon)/2, Y: closeR.Y + (closeR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
 	// Tabs.
 	newOnServer := 0
 	for _, n := range ward.serverList {
@@ -154,12 +155,12 @@ func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, wcInset, wcLine)
 	in := sdl.Rect{X: r.X + wardPanelPad/2, Y: r.Y + wardPanelPad/2, W: r.W - wardPanelPad, H: r.H - wardPanelPad}
-	ward.addScroll -= c.WheelIn(in) * ScrollStepPx
-	track := sdl.Rect{X: in.X + in.W - ScrollBarW, Y: in.Y, W: ScrollBarW, H: in.H}
+	ward.addScroll -= c.WheelIn(in) * uikit.ScrollStepPx
+	track := sdl.Rect{X: in.X + in.W - uikit.ScrollBarW, Y: in.Y, W: uikit.ScrollBarW, H: in.H}
 	ward.addScroll = c.VScrollbar("wardaddscroll", track, ward.addScroll, int32(len(names))*wardAddRowH, in.H)
 	prev := c.PushClip(in)
 	for i, n := range names {
-		row := sdl.Rect{X: in.X, Y: in.Y + int32(i)*wardAddRowH - ward.addScroll, W: in.W - ScrollBarW - scrollBarGap, H: wardAddRowH - wardRowGap}
+		row := sdl.Rect{X: in.X, Y: in.Y + int32(i)*wardAddRowH - ward.addScroll, W: in.W - uikit.ScrollBarW - scrollBarGap, H: wardAddRowH - wardRowGap}
 		if row.Y+row.H < in.Y || row.Y > in.Y+in.H {
 			continue
 		}
@@ -169,12 +170,12 @@ func (a *App) drawWardrobeAddRows(r sdl.Rect, names []string, ticks bool) {
 		}
 		x := row.X + wardPanelPad
 		if ticks {
-			box := sdl.Rect{X: x, Y: row.Y + (row.H-CheckboxBoxPx)/2, W: CheckboxBoxPx, H: CheckboxBoxPx}
+			box := sdl.Rect{X: x, Y: row.Y + (row.H-uikit.CheckboxBoxPx)/2, W: uikit.CheckboxBoxPx, H: uikit.CheckboxBoxPx}
 			on := saved || ward.addPick[n]
 			if c.CheckboxIn(box, "", on) != on && !saved {
 				ward.addPick[n] = !on
 			}
-			x += CheckboxBoxPx + wardPanelPad
+			x += uikit.CheckboxBoxPx + wardPanelPad
 		}
 		icon := sdl.Rect{X: x, Y: row.Y + (row.H-wardAddIconPx)/2, W: wardAddIconPx, H: wardAddIconPx}
 		a.drawWardrobeAddIcon(n, icon)
@@ -203,7 +204,7 @@ func (a *App) drawWardrobeAddIcon(name string, r sdl.Rect) {
 	if a.wardrobeSlot(name) < 0 {
 		tag := sdl.Rect{X: r.X + r.W - wardTagPx + wardOutline + 1, Y: r.Y + r.H - wardTagPx + wardOutline + 1, W: wardTagPx, H: wardTagPx}
 		c.FillRound(tag, wardOutline+1, wcYellow)
-		c.Icon(IconSwap, sdl.Rect{X: tag.X + (tag.W-wardTagIcon)/2, Y: tag.Y + (tag.H-wardTagIcon)/2, W: wardTagIcon, H: wardTagIcon}, wcYellowInk)
+		c.Icon(uikit.IconSwap, sdl.Rect{X: tag.X + (tag.W-wardTagIcon)/2, Y: tag.Y + (tag.H-wardTagIcon)/2, W: wardTagIcon, H: wardTagIcon}, wcYellowInk)
 	}
 }
 

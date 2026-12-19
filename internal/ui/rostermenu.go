@@ -7,6 +7,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // rosterMenuKind enumerates the single-player actions the menu can carry.
@@ -95,7 +96,7 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 
 // rosterMenuFence holds and releases the modal fence for the open menu, and closes it when its surface is gone.
 // An unreleased modal freezes the UI.
-func (a *App) rosterMenuFence(c *Ctx) {
+func (a *App) rosterMenuFence(c *uikit.Ctx) {
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
 		!a.makerOpen && a.activeTab == a.activeScreen().rosterMenuTab
 	if a.activeScreen().rosterMenuOpen && !live {
@@ -133,14 +134,14 @@ func (a *App) drawRosterMenu(w, h int32) {
 	}
 	c := a.ctx
 	panel := a.rosterMenuRect(w, h)
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4
 	for i := range a.activeScreen().rosterMenuItems {
 		it := &a.activeScreen().rosterMenuItems[i]
 		row := sdl.Rect{X: panel.X + 2, Y: y, W: panel.W - 4, H: rosterMenuItemH - 2}
 		if c.MouseIn(row) {
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 			if c.Clicked() {
 				a.rosterMenuAct(it.kind)
 				a.activeScreen().rosterMenuOpen = false
@@ -148,7 +149,7 @@ func (a *App) drawRosterMenu(w, h int32) {
 				return
 			}
 		}
-		c.LabelClipped(row.X+rosterMenuPadX-2, row.Y+4, row.W-2*rosterMenuPadX+4, it.label, ColText)
+		c.LabelClipped(row.X+rosterMenuPadX-2, row.Y+4, row.W-2*rosterMenuPadX+4, it.label, uikit.ColText)
 		y += rosterMenuItemH
 	}
 	// Click-away (or a fresh right-click) closes; the fence kept the press from reaching anything underneath.

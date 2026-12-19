@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestPanelFontRowsMatchTheElementList is the pin that makes the persisted keys
@@ -27,7 +28,7 @@ func TestPanelFontRowsMatchTheElementList(t *testing.T) {
 			t.Errorf("row %q is not an entry in theme.FontElements — a saved override under that key would never apply", row.id)
 			continue
 		}
-		if ThemeFontElem(idx) != row.el {
+		if uikit.ThemeFontElem(idx) != row.el {
 			t.Errorf("row %q maps to element %d but theme.FontElements has it at %d — the override would dress the WRONG panel",
 				row.id, row.el, idx)
 		}
@@ -53,8 +54,8 @@ func TestPanelFontRowsMatchTheElementList(t *testing.T) {
 func TestPxToScalePctRoundTrips(t *testing.T) {
 	for px := config.PanelFontMinPx; px <= config.PanelFontMaxPx; px++ {
 		pct := pxToScalePct(px)
-		got := UIFontSize * pct / DefaultScalePct
-		want := value.Clamp(px, UIFontSize*themeFontMinPct/DefaultScalePct, UIFontSize*themeFontMaxPct/DefaultScalePct)
+		got := uikit.UIFontSize * pct / uikit.DefaultScalePct
+		want := value.Clamp(px, uikit.UIFontSize*themeFontMinPct/uikit.DefaultScalePct, uikit.UIFontSize*themeFontMaxPct/uikit.DefaultScalePct)
 		if got != want {
 			t.Errorf("%d px -> %d%% -> reopens at %d px, want %d", px, pct, got, want)
 		}
@@ -103,15 +104,15 @@ func TestPanelFontsApplyWithNoThemeLoaded(t *testing.T) {
 
 	awaitThemeApply(t, a)
 
-	if got := a.themeFonts.e[ElemPlayerList].pct; got != pxToScalePct(40) {
+	if got := a.themeFonts.e[uikit.ElemPlayerList].pct; got != pxToScalePct(40) {
 		t.Errorf("player_list pct = %d, want %d — a user's own font must not need a theme to load",
 			got, pxToScalePct(40))
 	}
-	if got := a.themeFonts.e[ElemICChatlog].pct; got != pxToScalePct(30) {
+	if got := a.themeFonts.e[uikit.ElemICChatlog].pct; got != pxToScalePct(30) {
 		t.Errorf("ic_chatlog pct = %d, want %d", got, pxToScalePct(30))
 	}
 	// And it reaches the accessor every draw site actually calls.
-	if got := a.elemPct(ElemPlayerList, DefaultScalePct); got != pxToScalePct(40) {
+	if got := a.elemPct(uikit.ElemPlayerList, uikit.DefaultScalePct); got != pxToScalePct(40) {
 		t.Errorf("elemPct = %d, want the override to reach the draw sites", got)
 	}
 }
@@ -259,7 +260,7 @@ music_list_font = ThemeFace
 
 	var res themeApply
 	res.buildThemeFontTable(th, nil)
-	themeFace := res.fontTable.e[ElemICChatlog].face
+	themeFace := res.fontTable.e[uikit.ElemICChatlog].face
 	if themeFace == 0 {
 		t.Fatal("fixture did not resolve the theme's own face")
 	}
@@ -271,23 +272,23 @@ music_list_font = ThemeFace
 		"music_list": {SizePx: 30},
 	}, []string{userDir}, nil)
 
-	if got := res.panelPct[ElemICChatlog]; got != pxToScalePct(20) {
+	if got := res.panelPct[uikit.ElemICChatlog]; got != pxToScalePct(20) {
 		t.Errorf("ic_chatlog pct = %d, want %d (20 px)", got, pxToScalePct(20))
 	}
-	if res.panelFace[ElemICChatlog] == 0 {
+	if res.panelFace[uikit.ElemICChatlog] == 0 {
 		t.Error("the user's family did not resolve — their pick must beat the theme's")
 	}
-	if res.panelFace[ElemICChatlog] == themeFace {
+	if res.panelFace[uikit.ElemICChatlog] == themeFace {
 		t.Error("the user's family interned to the theme's own face slot")
 	}
-	if got := res.panelPct[ElemMusicList]; got != pxToScalePct(30) {
+	if got := res.panelPct[uikit.ElemMusicList]; got != pxToScalePct(30) {
 		t.Errorf("music_list pct = %d, want %d", got, pxToScalePct(30))
 	}
-	if res.panelFace[ElemMusicList] != 0 {
+	if res.panelFace[uikit.ElemMusicList] != 0 {
 		t.Error("a size-only override recorded a face — size and family must be independent")
 	}
 	// An element the user said nothing about is untouched.
-	if res.panelPct[ElemAreaList] != 0 || res.panelFace[ElemAreaList] != 0 {
+	if res.panelPct[uikit.ElemAreaList] != 0 || res.panelFace[uikit.ElemAreaList] != 0 {
 		t.Error("an element with no override was given one")
 	}
 }
@@ -305,7 +306,7 @@ func TestApplyPanelFontsReportsAMissingFamily(t *testing.T) {
 	if len(res.panelFontsMissing) != 1 {
 		t.Fatalf("missing report = %v, want one entry naming the element and the family", res.panelFontsMissing)
 	}
-	if res.panelFace[ElemICChatlog] != 0 {
+	if res.panelFace[uikit.ElemICChatlog] != 0 {
 		t.Error("an unresolvable family recorded a face")
 	}
 }
@@ -321,11 +322,11 @@ func landWithPanel(t *testing.T, tune func(a *App)) *App {
 	res := &themeApply{}
 	// The theme dressed ic_chatlog; the user overrode its size AND face, and
 	// overrode only the SIZE of music_list.
-	res.fontTable.e[ElemICChatlog] = themeElemFont{pct: 100, face: 1, bold: true}
-	res.fontTable.e[ElemMusicList] = themeElemFont{pct: 100, face: 1}
+	res.fontTable.e[uikit.ElemICChatlog] = themeElemFont{pct: 100, face: 1, bold: true}
+	res.fontTable.e[uikit.ElemMusicList] = themeElemFont{pct: 100, face: 1}
 	res.faceData = [][]byte{{0x00}, {0x01}}
-	res.panelPct[ElemICChatlog], res.panelFace[ElemICChatlog] = 250, 2
-	res.panelPct[ElemMusicList] = 300
+	res.panelPct[uikit.ElemICChatlog], res.panelFace[uikit.ElemICChatlog] = 250, 2
+	res.panelPct[uikit.ElemMusicList] = 300
 	a.landThemeFonts(res)
 	return a
 }
@@ -336,17 +337,17 @@ func landWithPanel(t *testing.T, tune func(a *App)) *App {
 // entirely, and they would have no way to tell which control had done it.
 func TestThemeFontsOffKeepsTheUsersOwnPicks(t *testing.T) {
 	a := landWithPanel(t, func(a *App) { a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeFonts = false }) })
-	if got := a.themeFonts.e[ElemICChatlog]; got.pct != 250 || got.face != 2 {
+	if got := a.themeFonts.e[uikit.ElemICChatlog]; got.pct != 250 || got.face != 2 {
 		t.Errorf("ic_chatlog = %+v, want the USER's pct 250 and face 2 to survive the theme-fonts opt-out", got)
 	}
-	if got := a.themeFonts.e[ElemMusicList]; got.pct != 300 {
+	if got := a.themeFonts.e[uikit.ElemMusicList]; got.pct != 300 {
 		t.Errorf("music_list pct = %d, want the user's 300", got.pct)
 	}
 	// ...but the THEME's own contribution is gone, which is what the box means.
-	if a.themeFonts.e[ElemICChatlog].bold {
+	if a.themeFonts.e[uikit.ElemICChatlog].bold {
 		t.Error("the theme's bold survived the opt-out")
 	}
-	if got := a.themeFonts.e[ElemMusicList].face; got != 0 {
+	if got := a.themeFonts.e[uikit.ElemMusicList].face; got != 0 {
 		t.Errorf("music_list face = %d, want 0 — the user overrode only its SIZE, so the theme's face must go", got)
 	}
 }
@@ -369,10 +370,10 @@ func TestDyslexiaFontBeatsAPerPanelPick(t *testing.T) {
 		})
 
 	})
-	if got := a.themeFonts.e[ElemICChatlog].face; got != 0 {
+	if got := a.themeFonts.e[uikit.ElemICChatlog].face; got != 0 {
 		t.Errorf("ic_chatlog face = %d, want 0 — the dyslexia font must claim every family", got)
 	}
-	if got := a.themeFonts.e[ElemICChatlog].pct; got != 250 {
+	if got := a.themeFonts.e[uikit.ElemICChatlog].pct; got != 250 {
 		t.Errorf("ic_chatlog pct = %d, want the user's 250 — the switch claims families, not sizes", got)
 	}
 }
@@ -384,11 +385,11 @@ func TestPerPanelPickBeatsAGlobalFontPath(t *testing.T) {
 	a := landWithPanel(t, func(a *App) {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.FontOverridePaths = `C:\some\font.ttf` })
 	})
-	if got := a.themeFonts.e[ElemICChatlog].face; got != 2 {
+	if got := a.themeFonts.e[uikit.ElemICChatlog].face; got != 2 {
 		t.Errorf("ic_chatlog face = %d, want the user's per-panel face 2 to beat their global font path", got)
 	}
 	// The element they did NOT name still loses its family to the global override.
-	if got := a.themeFonts.e[ElemMusicList].face; got != 0 {
+	if got := a.themeFonts.e[uikit.ElemMusicList].face; got != 0 {
 		t.Errorf("music_list face = %d, want 0 — no per-panel pick, so the global path claims it", got)
 	}
 }
@@ -399,33 +400,33 @@ func TestPerPanelPickBeatsAGlobalFontPath(t *testing.T) {
 // leaving sizes alone.
 func TestMergePanelFontsIsTheLastWord(t *testing.T) {
 	var res themeApply
-	res.panelPct[ElemICChatlog] = 250
-	res.panelFace[ElemICChatlog] = 2
+	res.panelPct[uikit.ElemICChatlog] = 250
+	res.panelFace[uikit.ElemICChatlog] = 2
 
 	tbl := themeFontTable{}
-	tbl.e[ElemICChatlog] = themeElemFont{pct: 100, face: 1}
+	tbl.e[uikit.ElemICChatlog] = themeElemFont{pct: 100, face: 1}
 	res.mergePanelFonts(&tbl, true)
-	if tbl.e[ElemICChatlog].pct != 250 || tbl.e[ElemICChatlog].face != 2 {
-		t.Errorf("merge left %+v, want the user's pct 250 and face 2", tbl.e[ElemICChatlog])
+	if tbl.e[uikit.ElemICChatlog].pct != 250 || tbl.e[uikit.ElemICChatlog].face != 2 {
+		t.Errorf("merge left %+v, want the user's pct 250 and face 2", tbl.e[uikit.ElemICChatlog])
 	}
 
 	// faces=false is the dyslexia case: the accessibility font claims families,
 	// the user's SIZES still apply.
 	tbl = themeFontTable{}
-	tbl.e[ElemICChatlog] = themeElemFont{pct: 100, face: 0}
+	tbl.e[uikit.ElemICChatlog] = themeElemFont{pct: 100, face: 0}
 	res.mergePanelFonts(&tbl, false)
-	if tbl.e[ElemICChatlog].pct != 250 {
+	if tbl.e[uikit.ElemICChatlog].pct != 250 {
 		t.Error("the dyslexia branch dropped the user's SIZE — only families are claimed")
 	}
-	if tbl.e[ElemICChatlog].face != 0 {
+	if tbl.e[uikit.ElemICChatlog].face != 0 {
 		t.Error("the dyslexia branch let a per-panel FACE through")
 	}
 
 	// An element with no override is untouched by the merge.
 	tbl = themeFontTable{}
-	tbl.e[ElemMusicList] = themeElemFont{pct: 77, face: 3}
+	tbl.e[uikit.ElemMusicList] = themeElemFont{pct: 77, face: 3}
 	res.mergePanelFonts(&tbl, true)
-	if tbl.e[ElemMusicList].pct != 77 || tbl.e[ElemMusicList].face != 3 {
-		t.Errorf("merge disturbed an un-overridden element: %+v", tbl.e[ElemMusicList])
+	if tbl.e[uikit.ElemMusicList].pct != 77 || tbl.e[uikit.ElemMusicList].face != 3 {
+		t.Errorf("merge disturbed an un-overridden element: %+v", tbl.e[uikit.ElemMusicList])
 	}
 }

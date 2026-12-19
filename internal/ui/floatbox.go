@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -148,7 +149,7 @@ type extrasPalette struct {
 // extrasPalette resolves the hex prefs over the stock palette; blank or invalid entries keep the stock colour.
 func (a *App) extrasPalette() extrasPalette {
 	bgH, bg2H, brH, tiH, txH, grad := a.d.Prefs.Load().ExtrasBoxStyle()
-	p := extrasPalette{bg: ColPanel, bg2: ColPanel, border: ColAccent, title: ColPanelHi, text: ColText, gradient: grad}
+	p := extrasPalette{bg: uikit.ColPanel, bg2: uikit.ColPanel, border: uikit.ColAccent, title: uikit.ColPanelHi, text: uikit.ColText, gradient: grad}
 	if c, ok := parse.HexColor(bgH); ok {
 		col := sdl.Color(c)
 		p.bg, p.bg2 = col, col // gradient bottom defaults to the top until set
@@ -671,7 +672,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 	// Handled before the grid so a corner press resizes rather than arming a tear on a cell.
 	grip := sdl.Rect{X: r.X + r.W - extrasGripSz, Y: r.Y + r.H - extrasGripSz, W: extrasGripSz, H: extrasGripSz}
 	a.handleExtrasResize(grip, r, w, h, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 
 	// Master scales the others; each channel is independent.
 	master, music, sfx, blip := a.effectiveVolumes() // per-server when connected, else global
@@ -680,7 +681,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 		c.Label(r.X+10, volY+2, label, pal.text)
 		track := sdl.Rect{X: r.X + 62, Y: volY + 4, W: r.W - 62 - 48, H: 12}
 		nv := int(c.Slider("exvol:"+id, track, int32(val), 100))
-		c.Label(r.X+r.W-42, volY+2, strconv.Itoa(nv)+"%", ColTextDim)
+		c.Label(r.X+r.W-42, volY+2, strconv.Itoa(nv)+"%", uikit.ColTextDim)
 		volY += extrasVolRowH
 		return nv
 	}
@@ -841,19 +842,6 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 	}
 }
 
-// drawResizeGrip paints a bottom-right resize handle: a small plate with accent nicks up the diagonal.
-func (a *App) drawResizeGrip(grip sdl.Rect) {
-	c := a.ctx
-	if c.Hovering(grip) {
-		c.SetCursor(sdl.CursorResizeCorner)
-	}
-	c.Fill(grip, ColPanelHi)
-	for i := int32(0); i < 3; i++ { // dots along the bottom-right diagonal
-		d := 3 + i*4
-		c.Fill(sdl.Rect{X: grip.X + grip.W - d - 2, Y: grip.Y + grip.H - d - 2, W: 2, H: 2}, ColAccent)
-	}
-}
-
 // handleDetachedResize resizes the i-th torn-off box from its grip, pinning the top-left; saved on the end frame.
 func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
@@ -912,6 +900,6 @@ func (a *App) drawTornWidget(i int, w, h int32, pressed *bool) {
 		wd.run()
 		return
 	}
-	a.drawResizeGrip(grip) // over the body's corner, so it's always visible
+	a.ctx.ResizeGrip(grip) // over the body's corner, so it's always visible
 	c.TooltipAfter("fdetach:"+wd.label, body, wd.desc)
 }

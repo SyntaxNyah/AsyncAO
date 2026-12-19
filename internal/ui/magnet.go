@@ -5,6 +5,7 @@ package ui
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -208,9 +209,9 @@ func (a *App) drawPanelAlignGuides(w, h int32) {
 	c := a.ctx
 	for _, g := range a.alignGuides {
 		if g.vertical {
-			c.Fill(sdl.Rect{X: g.pos, Y: 0, W: 1, H: h}, ColTierGreen)
+			c.Fill(sdl.Rect{X: g.pos, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
 		} else {
-			c.Fill(sdl.Rect{X: 0, Y: g.pos, W: w, H: 1}, ColTierGreen)
+			c.Fill(sdl.Rect{X: 0, Y: g.pos, W: w, H: 1}, uikit.ColTierGreen)
 		}
 	}
 }

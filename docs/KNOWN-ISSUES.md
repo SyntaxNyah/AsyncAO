@@ -13,9 +13,9 @@ overlay is added, which is why the client had already grown three ad-hoc answers
 to it (`c.modalOn`, `c.ddOpenList` consulted by the floating-box code, and
 `a.boxFencesPointer` / `c.fencePointer()`).
 
-The generalized primitive now exists: `fenceOverlay` (`internal/ui/overlayfence.go`)
+The generalized primitive now exists: `AddOverlay` (`internal/uikit/overlays.go`)
 publishes an overlay's painted rect into a bounded, frame-scoped registry, and
-`hovering()` (`internal/ui/ui.go`) reads it after the `modalOn` and `clipOn`
+`Hovering()` (`internal/uikit/ui.go`) reads it after the `modalOn` and `clipOn`
 checks, so anything beneath a published rect reads as not-hovered. It nests, it
 cannot strand (it is cleared in `BeginFrame`, unlike `modalOn`), and an occluder's
 own chips stay live because it hit-tests from inside its own ownership scope.

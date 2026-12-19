@@ -83,7 +83,7 @@ else:
     Copy-Item $built $OutFile -Force
     $mb = [math]::Round((Get-Item $OutFile).Length / 1MB, 2)
     Write-Host "==> wrote $OutFile ($mb MB)"
-    Write-Host "==> now run: go test -run 'TestEmoji' -p 1 ./internal/ui/ ./internal/render/"
+    Write-Host "==> now run: go test -run 'TestEmoji' -p 1 ./internal/uikit/ ./internal/render/"
     Write-Host "    (that is what proves COLR is v0, the codepoints are there,"
     Write-Host "     and ZWJ sequences still compose to one glyph)"
 } finally {

@@ -28,6 +28,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // codecRunes is every rune the real encoder emits, gathered by running
@@ -225,8 +226,8 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 func TestTheZeroWidthCodecNeverMovesTheChatFace(t *testing.T) {
 	c := drawnCtx(t, nil)
 	c.SetFontChain([]string{dyslexiaFontName}, [][]byte{openDyslexicOTF}) // a chain face first, the embedded one after
-	plain := c.ChatFontFor(DefaultScalePct, "abc")
-	keepsFace := func(text string) bool { return c.ChatFontFor(DefaultScalePct, text) == plain }
+	plain := c.ChatFontFor(uikit.DefaultScalePct, "abc")
+	keepsFace := func(text string) bool { return c.ChatFontFor(uikit.DefaultScalePct, text) == plain }
 	for _, r := range codecRunes(t) {
 		if !keepsFace("abc" + string(r)) {
 			t.Errorf("codec rune U+%04X moves the chat face", r)

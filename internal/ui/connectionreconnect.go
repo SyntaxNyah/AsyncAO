@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // pendingReconnect is one off-thread dial for a reconnecting connection; its result is picked up on the main thread.
@@ -123,7 +124,7 @@ func (a *App) startReconnectDial(c *connection.Connection) {
 		defer cancel()
 		sock, err := c.Redial(ctx, sockets)
 		p.res <- reconnectDialResult{sock: sock, err: err}
-		PushWake()
+		uikit.PushWake()
 	}()
 }
 
@@ -179,7 +180,7 @@ func (a *App) onConnectionReconnected(c *connection.Connection) {
 		c.Close()
 		return
 	}
-	c.SetNotify(PushWake)
+	c.SetNotify(uikit.PushWake)
 	if a.autoDropConn == c {
 		// the automatic retry landed; the frozen-courtroom drop dialog has done its job.
 		a.autoDropConn = nil

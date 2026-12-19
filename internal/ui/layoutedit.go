@@ -11,6 +11,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -280,7 +281,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	if a.hasLayoutProfiles() {
 		leftmostChipX = profileBtn.X
 	}
-	c.LabelClipped(pad, 5, leftmostChipX-pad-editBannerHintGap, banner, ColTierYellow)
+	c.LabelClipped(pad, 5, leftmostChipX-pad-editBannerHintGap, banner, uikit.ColTierYellow)
 	a.rawChip(doneBtn, "Done")
 	a.rawChip(resetBtn, "Reset all")
 	a.rawChip(snapBtn, snapLabel)
@@ -521,13 +522,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// forty-widget theme doesn't become hundreds of bright squares.
 	for _, k := range keys {
 		r := lay.r[k]
-		col := ColAccent
+		col := uikit.ColAccent
 		active := false
 		switch k {
 		case editKey:
-			col, active = ColDanger, true
+			col, active = uikit.ColDanger, true
 		case hoverKey:
-			col, active = ColTierYellow, true
+			col, active = uikit.ColTierYellow, true
 		}
 		c.Border(r, col)
 		// A move-only key paints no grip: an affordance that does nothing is worse than none.
@@ -554,13 +555,13 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 				if screenGuides {
 					x = g.pos
 				}
-				c.Fill(sdl.Rect{X: x, Y: 0, W: 1, H: h}, ColTierGreen)
+				c.Fill(sdl.Rect{X: x, Y: 0, W: 1, H: h}, uikit.ColTierGreen)
 			} else {
 				y := lay.offY + int32(float64(g.pos)*lay.scaleY)
 				if screenGuides {
 					y = g.pos
 				}
-				c.Fill(sdl.Rect{X: 0, Y: y, W: w, H: 1}, ColTierGreen)
+				c.Fill(sdl.Rect{X: 0, Y: y, W: w, H: 1}, uikit.ColTierGreen)
 			}
 		}
 	}
@@ -571,11 +572,11 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		if editKey == themeTabBarKey {
 			units = "client px from the canvas origin"
 		}
-		c.Label(pad, h-22, fmt.Sprintf("%s: x=%d y=%d w=%d h=%d (%s)", editKey, r.X, r.Y, r.W, r.H, units), ColText)
+		c.Label(pad, h-22, fmt.Sprintf("%s: x=%d y=%d w=%d h=%d (%s)", editKey, r.X, r.Y, r.W, r.H, units), uikit.ColText)
 	}
 	// Stacked-boxes hint: when several boxes overlap under the cursor, surface that Tab cycles them.
 	if a.editDrag == 0 && len(stack) > 1 {
-		c.Label(pad, h-40, fmt.Sprintf("%s — %d boxes stacked here, Tab to cycle (%d/%d)", hoverKey, len(stack), a.editPickIdx+1, len(stack)), ColTierYellow)
+		c.Label(pad, h-40, fmt.Sprintf("%s — %d boxes stacked here, Tab to cycle (%d/%d)", hoverKey, len(stack), a.editPickIdx+1, len(stack)), uikit.ColTierYellow)
 	}
 	// Rotation readout beside the banner chips, shown only when the hovered or selected widget has a nonzero angle.
 	rotKey := hoverKey
@@ -655,13 +656,13 @@ func clampTabStripScreen(r theme.Rect, lay *themeLayoutCache, w, h int32) theme.
 // rawChip draws a chip using a raw hit test, which the editor's input block doesn't affect.
 func (a *App) rawChip(r sdl.Rect, label string) {
 	c := a.ctx
-	bg := ColPanel
+	bg := uikit.ColPanel
 	if c.MouseIn(r) {
-		bg = ColPanelHi
+		bg = uikit.ColPanelHi
 	}
 	c.Fill(r, bg)
-	c.Border(r, ColAccent)
-	c.LabelClipped(r.X+6, r.Y+3, r.W-12, label, ColText)
+	c.Border(r, uikit.ColAccent)
+	c.LabelClipped(r.X+6, r.Y+3, r.W-12, label, uikit.ColText)
 }
 
 // applyRectOverrides lays the active theme's saved edits over a fresh design map after a theme load.

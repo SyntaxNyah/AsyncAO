@@ -11,6 +11,7 @@ import (
 	hvalue "github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // volumeWheelStep is how many percent one wheel tick nudges a volume row.
@@ -21,7 +22,7 @@ func (a *App) volumeRow(y int32, name string, value int) int {
 	c := a.ctx
 	pad := a.formX
 	c.CollectRow(name, y) // gather-search: "master volume" & similar are now findable/flash-jumpable (#52)
-	c.Label(pad, y+4, name+":", ColText)
+	c.Label(pad, y+4, name+":", uikit.ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}
 	value = int(c.Slider(name, track, int32(value), 100))
 	// The label+track band owns the wheel so a hover-scroll tunes the value instead of paging the settings list.
@@ -31,7 +32,7 @@ func (a *App) volumeRow(y int32, name string, value int) int {
 		value += int(c.Wheel()) * volumeWheelStep
 		value = hvalue.Clamp(value, 0, 100)
 	}
-	c.Label(track.X+track.W+12, y+4, fmt.Sprintf("%3d%%", value), ColAccent)
+	c.Label(track.X+track.W+12, y+4, fmt.Sprintf("%3d%%", value), uikit.ColAccent)
 	return value
 }
 
@@ -40,11 +41,11 @@ func (a *App) numberRow(y int32, label string, value, step, min, max int, tip ..
 	c := a.ctx
 	pad := a.formX
 	c.CollectRow(label, y) // gather-search: number rows are findable like sliders/checkboxes (#52)
-	c.Label(pad, y+4, label+":", ColText)
+	c.Label(pad, y+4, label+":", uikit.ColText)
 	if c.Button(sdl.Rect{X: pad + 130, Y: y, W: 24, H: 24}, "-") && value-step >= min {
 		value -= step
 	}
-	c.Label(pad+162, y+4, fmt.Sprintf("%5d", value), ColAccent)
+	c.Label(pad+162, y+4, fmt.Sprintf("%5d", value), uikit.ColAccent)
 	if c.Button(sdl.Rect{X: pad + 224, Y: y, W: 24, H: 24}, "+") && value+step <= max {
 		value += step
 	}
@@ -61,7 +62,7 @@ func (a *App) numberRow(y int32, label string, value, step, min, max int, tip ..
 }
 
 // settingTip shows a value row's tooltip when one was passed.
-func settingTip(c *Ctx, row sdl.Rect, tip []string) {
+func settingTip(c *uikit.Ctx, row sdl.Rect, tip []string) {
 	if len(tip) > 0 && tip[0] != "" {
 		c.Tooltip(row, tip[0])
 	}
@@ -72,7 +73,7 @@ func (a *App) sliderRow(y int32, label string, value, step, min, max int, tip ..
 	c := a.ctx
 	pad := a.formX
 	c.CollectRow(label, y) // gather-search: slider rows are findable like checkboxes
-	c.Label(pad, y+4, label+":", ColText)
+	c.Label(pad, y+4, label+":", uikit.ColText)
 	track := sdl.Rect{X: pad + 130, Y: y + 5, W: 90, H: 16}
 	if span := max - min; span > 0 {
 		value = min + int(c.Slider(label, track, int32(value-min), int32(span)))
@@ -88,7 +89,7 @@ func (a *App) sliderRow(y int32, label string, value, step, min, max int, tip ..
 			value = max
 		}
 	}
-	c.Label(track.X+track.W+8, y+4, fmt.Sprintf("%d", value), ColAccent)
+	c.Label(track.X+track.W+8, y+4, fmt.Sprintf("%d", value), uikit.ColAccent)
 	settingTip(c, sdl.Rect{X: pad, Y: y, W: 252, H: 26}, tip) // #19: optional "what's this" hover explanation
 	return value
 }
@@ -134,7 +135,7 @@ func (a *App) drawManualUIScale(y int32) int32 {
 			a.applyManualUIScale(p)
 		}
 		if a.uiScalePct == p {
-			c.Border(r, ColAccent) // mark the active preset
+			c.Border(r, uikit.ColAccent) // mark the active preset
 		}
 		cx += 52
 	}
@@ -169,7 +170,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 		}
 	}
 
-	c.Label(pad, y+4, "Stage size:", ColText)
+	c.Label(pad, y+4, "Stage size:", uikit.ColText)
 	x := pad + 130
 	chip := func(label string, px int) {
 		bw := c.TextWidth(label) + 16
@@ -178,7 +179,7 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 			set(px)
 		}
 		if cur == px {
-			c.Border(r, ColAccent) // the active size
+			c.Border(r, uikit.ColAccent) // the active size
 		}
 		x += bw + 5
 	}
@@ -214,17 +215,17 @@ func (a *App) drawViewportSizeRow(y int32) int32 {
 
 	rx := box.X + box.W + 12
 	if cur == 0 {
-		c.LabelClipped(rx, y+4, a.formX+a.formW-rx, "Fit window (sized by the View % knob / edge drag)", ColTextDim)
+		c.LabelClipped(rx, y+4, a.formX+a.formW-rx, "Fit window (sized by the View % knob / edge drag)", uikit.ColTextDim)
 	} else {
 		hh := cur * config.ViewportArtH / config.ViewportArtW
 		if cur%config.ViewportArtW == 0 {
-			c.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  %d× — sharp", cur, hh, cur/config.ViewportArtW), ColAccent)
+			c.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  %d× — sharp", cur, hh, cur/config.ViewportArtW), uikit.ColAccent)
 		} else {
-			c.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  off-grid — may blur", cur, hh), ColTierYellow)
+			c.Label(rx, y+4, fmt.Sprintf("%d×%d  ·  off-grid — may blur", cur, hh), uikit.ColTierYellow)
 		}
 	}
 	y += 28
-	c.LabelClipped(pad, y, a.formW, "Integer multiples of 256×192 stay sharp; for pixel-perfect scaling also turn Smooth texture scaling off.", ColTextDim)
+	c.LabelClipped(pad, y, a.formW, "Integer multiples of 256×192 stay sharp; for pixel-perfect scaling also turn Smooth texture scaling off.", uikit.ColTextDim)
 	return y + 20
 }
 
@@ -234,7 +235,7 @@ func (a *App) delayRow(y int32, ms int, label, id string, maxMs int) int {
 	c := a.ctx
 	pad := a.formX
 	const minMs, stepMs = 500, 500 // half-second dwell grid
-	c.Label(pad, y+4, label, ColText)
+	c.Label(pad, y+4, label, uikit.ColText)
 	track := sdl.Rect{X: pad + 170, Y: y + 5, W: 120, H: 16}
 	if span := maxMs - minMs; span > 0 {
 		ms = minMs + int(c.Slider(id, track, int32(ms-minMs), int32(span)))
@@ -248,7 +249,7 @@ func (a *App) delayRow(y int32, ms int, label, id string, maxMs int) int {
 	if ms > maxMs {
 		ms = maxMs
 	}
-	c.Label(track.X+track.W+8, y+4, fmt.Sprintf("%.1f s", float64(ms)/1000), ColAccent)
+	c.Label(track.X+track.W+8, y+4, fmt.Sprintf("%.1f s", float64(ms)/1000), uikit.ColAccent)
 	return ms
 }
 
@@ -267,7 +268,7 @@ func (a *App) emoteNameDelayRow(y int32, ms int) int {
 // and the value is not snapped, because every pixel in range must be reachable.
 func (a *App) emoteGridGapRow(y int32, gap int) int {
 	pad := a.formX
-	a.ctx.Label(pad, y+4, "Emote icon spacing:", ColText)
+	a.ctx.Label(pad, y+4, "Emote icon spacing:", uikit.ColText)
 	return a.pixelSlider("emotegridgap", pad+170, y, gap, config.MaxEmoteGridGapPx)
 }
 
@@ -281,7 +282,7 @@ func (a *App) pixelSlider(id string, x, y int32, now, most int) int {
 		now += int(c.Wheel())
 	}
 	now = hvalue.Clamp(now, 0, most)
-	c.Label(track.X+track.W+8, y+4, strconv.Itoa(now)+" px", ColAccent)
+	c.Label(track.X+track.W+8, y+4, strconv.Itoa(now)+" px", uikit.ColAccent)
 	return now
 }
 

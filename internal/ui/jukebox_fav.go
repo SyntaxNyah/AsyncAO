@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // favRef points at a starred song by (playlist, entry) index into jukeCache.
@@ -40,19 +41,19 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 		a.jukeFavScroll = 0
 		return
 	}
-	c.Label(x+150, y+5, "Your starred songs from every playlist — ★ a song to add it here.", ColTextDim)
+	c.Label(x+150, y+5, "Your starred songs from every playlist — ★ a song to add it here.", uikit.ColTextDim)
 	y += btnH + 10
 
 	lineH := int32(28)
 	listTop := y
 	listH := bottom - listTop
 	if c.Hovering(sdl.Rect{X: x, Y: listTop, W: wide, H: listH}) {
-		a.jukeFavScroll -= c.Wheel() * ScrollStepPx
+		a.jukeFavScroll -= c.Wheel() * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: x + wide - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
+	track := sdl.Rect{X: x + wide - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 	a.jukeFavScroll = c.VScrollbar("jukefavscroll", track, a.jukeFavScroll, int32(len(a.jukeFavs))*lineH, listH)
 	rowY := listTop - a.jukeFavScroll
-	rowW := wide - ScrollBarW - 6
+	rowW := wide - uikit.ScrollBarW - 6
 	for _, ref := range a.jukeFavs {
 		if rowY > listTop+listH-lineH {
 			break
@@ -63,7 +64,7 @@ func (a *App) drawJukeFavorites(x, y, wide, bottom int32) {
 		rowY += lineH
 	}
 	if len(a.jukeFavs) == 0 {
-		c.Label(x, listTop+6, "No favorites yet — open a playlist and click a song's ★.", ColTextDim)
+		c.Label(x, listTop+6, "No favorites yet — open a playlist and click a song's ★.", uikit.ColTextDim)
 	}
 }
 
@@ -78,7 +79,7 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 		return
 	}
 	e := es[ref.e]
-	c.Fill(r, ColPanel)
+	c.Fill(r, uikit.ColPanel)
 	isURL := strings.Contains(e.URL, "://")
 
 	bx := r.X + r.W - 60
@@ -97,8 +98,8 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 	}
 	bx -= 28
 	sr := sdl.Rect{X: bx, Y: r.Y, W: 26, H: r.H}
-	c.Fill(sr, ColPanelHi)
-	c.IconLabel(sr, "★", ColStar)
+	c.Fill(sr, uikit.ColPanelHi)
+	c.IconLabel(sr, "★", uikit.ColStar)
 	c.Tooltip(sr, "Remove from favorites")
 	if c.ClickedIn(sr) {
 		a.juke.SetEntryFav(ref.pl, ref.e, false)
@@ -111,10 +112,10 @@ func (a *App) drawFavSongRow(ref favRef, r sdl.Rect) {
 	label += "   ·   " + a.jukeCache[ref.pl].Name // which playlist it lives in
 	titleHit := sdl.Rect{X: r.X, Y: r.Y, W: bx - r.X - 6, H: r.H}
 	if c.Hovering(titleHit) {
-		c.Border(titleHit, ColPanelHi)
+		c.Border(titleHit, uikit.ColPanelHi)
 		c.Tooltip(titleHit, "Click to /play this song (autoplays for everyone)")
 	}
-	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, ColText)
+	c.LabelClipped(r.X+8, r.Y+5, titleHit.W-12, label, uikit.ColText)
 	if c.ClickedIn(titleHit) {
 		a.jukePlay(e.URL)
 	}

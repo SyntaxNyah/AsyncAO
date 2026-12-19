@@ -21,6 +21,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui/wardrobe"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -528,7 +529,7 @@ type cutName struct {
 }
 
 // fit returns text on at most maxLines lines of width.
-func (n *cutName) fit(c *Ctx, text string, width int32, maxLines int) [wardNameLines]string {
+func (n *cutName) fit(c *uikit.Ctx, text string, width int32, maxLines int) [wardNameLines]string {
 	if face := c.ChromeFace(); n.text != text || n.width != width || n.face != face {
 		*n = cutName{text: text, width: width, face: face}
 		cutToLines(n.lines[:maxLines], text, width, c.EllipsisFor(face), c.TextWidth)
@@ -545,7 +546,7 @@ func cutToLines(lines []string, text string, width int32, marker string, measure
 			return
 		}
 		if i == len(lines)-1 {
-			lines[i] = TruncateLabelToMarker(text, width, marker, measure)
+			lines[i] = uikit.TruncateLabelToMarker(text, width, marker, measure)
 			return
 		}
 		at := 0

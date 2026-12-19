@@ -19,6 +19,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Replay to comic export: one still panel per IC line, in a grid on a PNG page, using the shared export steps.
@@ -334,7 +335,7 @@ func (a *App) drawComicBubble(j *gifExportJob, sc *scene.Scene, vp sdl.Rect) {
 		}
 		tag := sdl.Rect{X: bubble.X + 6, Y: bubble.Y - comicNameTagH + 1, W: nameW, H: comicNameTagH}
 		c.Fill(tag, comicNameFill)
-		a.ctx.LabelEmoji(c.ChatFontFor(DefaultScalePct, sc.ShownameText), c.EmojiFont(DefaultScalePct), tag.X+7, tag.Y+3, tag.W-12, sc.ShownameText, comicNameInk, false)
+		a.ctx.LabelEmoji(c.ChatFontFor(uikit.DefaultScalePct, sc.ShownameText), c.EmojiFont(uikit.DefaultScalePct), tag.X+7, tag.Y+3, tag.W-12, sc.ShownameText, comicNameInk, false)
 	}
 }
 

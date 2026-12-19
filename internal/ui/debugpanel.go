@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Debug panel (Extras > Debug): a sectioned, draggable floating diagnostics window. It reuses the existing readouts
@@ -62,19 +63,19 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 		a.frameDebug, a.frameDebugDrawn = panel, true
 	}
 	pw, ph := panel.W, panel.H
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: pw, H: floatTitleH}, ColPanelHi) // title bar / drag handle
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: pw, H: floatTitleH}, uikit.ColPanelHi) // title bar / drag handle
 	a.floatWinDrag(&a.debugWin, sdl.Rect{X: panel.X, Y: panel.Y, W: pw - 84 - debugPanelIn, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: panel.X + pw - floatGripSz, Y: panel.Y + ph - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.debugWin, grip, panel, debugPanelMinW, debugPanelMinH, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 	if wasActive && !a.debugWin.dragging && !a.debugWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelDebug, panel, w, h)
 	}
 	x := panel.X + debugPanelIn
 
-	c.Heading(x, panel.Y+12, "Debug", ColText)
+	c.Heading(x, panel.Y+12, "Debug", uikit.ColText)
 	if c.Button(sdl.Rect{X: panel.X + pw - debugPanelIn - 74, Y: panel.Y + 12, W: 74, H: btnH}, "Close") {
 		a.activeScreen().showDebugPanel = false
 		return
@@ -90,7 +91,7 @@ func (a *App) drawDebugPanel(w, h int32, pressed *bool) {
 			a.activeScreen().debugSection = i
 		}
 		if a.activeScreen().debugSection == i {
-			c.Border(r, ColAccent)
+			c.Border(r, uikit.ColAccent)
 		}
 		bx += bw + 8
 	}
@@ -124,7 +125,7 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 		y += debugLineH
 	}
 	if a.activeState().sess == nil {
-		line("No session — you're in the lobby.", ColTextDim)
+		line("No session — you're in the lobby.", uikit.ColTextDim)
 		return
 	}
 	sw := a.detectedSoftware()
@@ -132,13 +133,13 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 	if raw == "" {
 		raw = "(unannounced)"
 	}
-	line("Software: "+sw.String()+"   ["+raw+"]", ColAccent)
-	line(a.debugHealthLine(), ColText) // phase · server · wire · last pkt · log fill
-	line(a.debugDiagLine(), ColText)   // tabs · area · queue · ic · ooc · goroutines
+	line("Software: "+sw.String()+"   ["+raw+"]", uikit.ColAccent)
+	line(a.debugHealthLine(), uikit.ColText) // phase · server · wire · last pkt · log fill
+	line(a.debugDiagLine(), uikit.ColText)   // tabs · area · queue · ic · ooc · goroutines
 
 	if a.activeState().conn != nil {
 		st := a.activeState().conn.Stats()
-		line(fmt.Sprintf("Conn packets: %d sent · %d received", st.Sent, st.Received), ColTextDim)
+		line(fmt.Sprintf("Conn packets: %d sent · %d received", st.Sent, st.Received), uikit.ColTextDim)
 	}
 	// Chatbox geometry: "fits" compares the room under the showname strip with the wrapped text's height.
 	// CUT means the box is too short; "fits" with text still missing means the fault is in drawing.
@@ -150,39 +151,39 @@ func (a *App) drawDebugSession(r sdl.Rect) {
 		grew = " GREW"
 	}
 	line(fmt.Sprintf("Chatbox: vp.H=%d box=(y%d h%d)%s text.y=%d wrap=%d",
-		d.vpH, d.boxY, d.boxH, grew, d.textY, d.wrapW), ColTextDim)
-	verdict, col := "fits", ColTierGreen
+		d.vpH, d.boxY, d.boxH, grew, d.textY, d.wrapW), uikit.ColTextDim)
+	verdict, col := "fits", uikit.ColTierGreen
 	if need > room {
-		verdict, col = fmt.Sprintf("CUT by %dpx", need-room), ColAccent
+		verdict, col = fmt.Sprintf("CUT by %dpx", need-room), uikit.ColAccent
 	}
 	line(fmt.Sprintf("  text: %d lines x %dpx = %d need - %d room -> %s",
 		d.lines, d.lineH, need, room, verdict), col)
 	line(fmt.Sprintf("  scale: render=%d%% fontDev=%d%% - revealed %d/%d runes",
-		d.renderPct, d.devScale, d.visible, d.total), ColTextDim)
+		d.renderPct, d.devScale, d.visible, d.total), uikit.ColTextDim)
 }
 
 // drawDebugPackets renders in/out totals and a scrollable newest-first list of recent packets.
 func (a *App) drawDebugPackets(r sdl.Rect) {
 	c := a.ctx
 	c.LabelClipped(r.X, r.Y, r.W, fmt.Sprintf("Active connection — %d in · %d out (%d total)",
-		a.pkts.inTotal, a.pkts.outTotal, a.pkts.total), ColAccent)
+		a.pkts.inTotal, a.pkts.outTotal, a.pkts.total), uikit.ColAccent)
 	listR := sdl.Rect{X: r.X, Y: r.Y + 22, W: r.W, H: r.Y + r.H - (r.Y + 22)}
-	c.Border(listR, ColPanelHi)
+	c.Border(listR, uikit.ColPanelHi)
 
 	a.activeScreen().debugPktBuf = a.pkts.recent(a.activeScreen().debugPktBuf, pktLogCap) // reused slice → alloc-free after warmup
 	if len(a.activeScreen().debugPktBuf) == 0 {
-		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No packets recorded yet on this connection.", ColTextDim)
+		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No packets recorded yet on this connection.", uikit.ColTextDim)
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * ScrollStepPx
+		a.activeScreen().debugPktScroll -= c.WheelIn(listR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugPktBuf)) * debugRowH
-	track := sdl.Rect{X: listR.X + listR.W - ScrollBarW, Y: listR.Y, W: ScrollBarW, H: listR.H}
+	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
 	a.activeScreen().debugPktScroll = c.VScrollbar("debugpkts", track, a.activeScreen().debugPktScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
-	rowW := listR.W - ScrollBarW - 12
+	rowW := listR.W - uikit.ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugPktScroll
 	now := a.now()
 	for i := range a.activeScreen().debugPktBuf {
@@ -191,9 +192,9 @@ func (a *App) drawDebugPackets(r sdl.Rect) {
 		}
 		if rowY >= listR.Y-debugRowH {
 			rec := a.activeScreen().debugPktBuf[i]
-			dir, col := "IN ", ColText
+			dir, col := "IN ", uikit.ColText
 			if rec.out {
-				dir, col = "OUT", ColAccent
+				dir, col = "OUT", uikit.ColAccent
 			}
 			c.LabelClipped(listR.X+6, rowY+1, rowW,
 				fmt.Sprintf("%s  %-4s  %2df  %4dB   %5.1fs", dir, rec.hdr, rec.fields, rec.size, now.Sub(rec.at).Seconds()), col)
@@ -207,45 +208,45 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	c := a.ctx
 	avg, worst, fps := a.frameStats()
 	y := r.Y
-	c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Frame: %.2f ms avg · %.1f ms worst · %.0f fps", avg, worst, fps), ColText)
+	c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Frame: %.2f ms avg · %.1f ms worst · %.0f fps", avg, worst, fps), uikit.ColText)
 	y += debugSectionGap
 	graph := sdl.Rect{X: r.X, Y: y, W: r.W, H: 46}
-	c.Border(graph, ColPanelHi)
+	c.Border(graph, uikit.ColPanelHi)
 	a.drawFrameBars(graph)
 	y += graph.H + 12
 
 	if a.d.Profiler != nil {
 		if s := a.d.Profiler.Latest(); s != nil {
 			heapMiB := float64(s.HeapBytes) / (1 << 20)
-			c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Heap: %.1f MiB   ·   GC pause p99: %s", heapMiB, s.GCPauseP99), ColText)
+			c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Heap: %.1f MiB   ·   GC pause p99: %s", heapMiB, s.GCPauseP99), uikit.ColText)
 			y += debugLineH
 			c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Assets — cache hit %.0f%%   ·   network probes %d   ·   cached 404s %d",
-				s.CacheHitRate*100, s.Probes, s.Cached404s), ColText)
+				s.CacheHitRate*100, s.Probes, s.Cached404s), uikit.ColText)
 			y += debugLineH
 		} else {
-			c.LabelClipped(r.X, y, r.W, "Profiler warming up (first 1 Hz sample)…", ColTextDim)
+			c.LabelClipped(r.X, y, r.W, "Profiler warming up (first 1 Hz sample)…", uikit.ColTextDim)
 			y += debugLineH
 		}
 	}
-	c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Goroutines: %d", runtime.NumGoroutine()), ColTextDim)
+	c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Goroutines: %d", runtime.NumGoroutine()), uikit.ColTextDim)
 	y += debugLineH
 
-	c.LabelClipped(r.X, y, r.W, a.RedrawSummary(), ColTextDim)
+	c.LabelClipped(r.X, y, r.W, a.RedrawSummary(), uikit.ColTextDim)
 	y += debugLineH
 
 	next := "nothing"
 	if a.nextFrameFor != 0 {
 		next = frameReasonLabels[a.nextFrameFor.First()]
 	}
-	c.LabelClipped(r.X, y, r.W, "Next frame for: "+next+focusSuffix(a.ctx.WindowFocused()), ColTextDim)
+	c.LabelClipped(r.X, y, r.W, "Next frame for: "+next+focusSuffix(a.ctx.WindowFocused()), uikit.ColTextDim)
 	y += debugLineH
 
 	// Pump: GPU upload errors and transient network errors; rising uploads mean the texture budget is over-subscribed.
 	if a.d.Pump != nil {
 		ps := a.d.Pump.Stats()
-		col := ColTextDim
+		col := uikit.ColTextDim
 		if ps.UploadErrs > 0 {
-			col = ColTierYellow
+			col = uikit.ColTierYellow
 		}
 		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Pump: %d upload errors · %d failed fetches", ps.UploadErrs, a.d.Results.Failed()), col)
 		y += debugLineH
@@ -255,22 +256,22 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 	// A Current stuck at the cap means the heal isn't landing the real pages.
 	if a.d.Store != nil {
 		hs := a.d.Store.HeldStats()
-		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Held-frame bridge: %d steals · %d releases · %d held now", hs.Steals, hs.Releases, hs.Current), ColTextDim)
+		c.LabelClipped(r.X, y, r.W, fmt.Sprintf("Held-frame bridge: %d steals · %d releases · %d held now", hs.Steals, hs.Releases, hs.Current), uikit.ColTextDim)
 		y += debugLineH
 		// Theme media: user-art bytes spent and remaining, and elements turned into placeholders. Pinned pages are
 		// eviction-exempt, so an accounting bug would otherwise show only as a heavier client.
-		col := ColTextDim
+		col := uikit.ColTextDim
 		if themeArtOverWarnPct(a.d.Store.ThemeMediaBytes(), render.ThemeMediaByteCap(a.d.Prefs.Load().TexBudgetMiB())) {
-			col = ColTierYellow
+			col = uikit.ColTierYellow
 		}
 		c.LabelClipped(r.X, y, r.W, a.themeMediaDebugLine(), col)
 		y += debugLineH
 	}
 	// Element clocks and effects: a theme with live elements holds the frame rate at the animation cadence on purpose,
 	// and past themeFXCap a stateful effect freezes at its first frame.
-	fxCol := ColTextDim
+	fxCol := uikit.ColTextDim
 	if a.themeFXOver {
-		fxCol = ColTierYellow
+		fxCol = uikit.ColTierYellow
 	}
 	c.LabelClipped(r.X, y, r.W, a.themeFXDebugLine(), fxCol)
 }
@@ -310,20 +311,20 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 
 	// Source breakdown: which tier served each demand this session.
 	if a.d.Results != nil {
-		line("Asset sources this session:", ColAccent)
+		line("Asset sources this session:", uikit.ColAccent)
 		// pack is its own column so a local-mount hit isn't mistaken for a network fetch.
 		line(fmt.Sprintf("  T1 %d · T2 %d · disk %d · pack %d · network %d · missing %d",
 			a.d.Results.Uploaded(), a.d.Cache.MemoryHits(), a.d.Cache.DiskHits(), a.d.Folders.Served(),
-			a.d.Web.Fetched(), a.d.Results.Missing()), ColText)
+			a.d.Web.Fetched(), a.d.Results.Missing()), uikit.ColText)
 		if n := a.d.Folders.Unreadable(); n > 0 {
-			line(fmt.Sprintf("  pack files withdrawn after a decode failure: %d", n), ColTierYellow)
+			line(fmt.Sprintf("  pack files withdrawn after a decode failure: %d", n), uikit.ColTierYellow)
 		}
 	}
 	// T1 — decoded textures (render side).
 	if a.d.Store != nil {
-		line("T1 decoded textures — "+memTierLine(a.d.Store.Stats()), ColText)
+		line("T1 decoded textures — "+memTierLine(a.d.Store.Stats()), uikit.ColText)
 		if ob := a.d.Store.OversizedBytes(); ob > 0 {
-			line(fmt.Sprintf("  oversized animations — %.1f MiB (full, above the T1 budget)", float64(ob)/(1<<20)), ColTierYellow)
+			line(fmt.Sprintf("  oversized animations — %.1f MiB (full, above the T1 budget)", float64(ob)/(1<<20)), uikit.ColTierYellow)
 		}
 	}
 	// Speaker sprite animation: kept/source frame count and delay stats.
@@ -331,24 +332,24 @@ func (a *App) drawDebugCache(r sdl.Rect) {
 		if si, ok := a.d.Viewport.SpeakerAnimInfo(); ok {
 			line(fmt.Sprintf("Speaker anim — %s · %d/%d frames · %d/%d/%d ms (min/avg/max)",
 				si.Base, si.Kept, si.Source,
-				si.MinDelay/time.Millisecond, si.AvgDelay/time.Millisecond, si.MaxDelay/time.Millisecond), ColText)
+				si.MinDelay/time.Millisecond, si.AvgDelay/time.Millisecond, si.MaxDelay/time.Millisecond), uikit.ColText)
 		}
 	}
 	if a.d.Memory != nil {
-		line("T2 raw bytes — "+memTierLine(a.d.Memory.Stats()), ColText)
+		line("T2 raw bytes — "+memTierLine(a.d.Memory.Stats()), uikit.ColText)
 	}
 	if a.d.Disk != nil {
 		d := a.d.Disk.Stats()
 		line(fmt.Sprintf("T3 disk cache — hit %d · miss %d · writes %d · dropped %d · errors %d",
-			d.Hits, d.Misses, d.Writes, d.Dropped, d.WriteErrors), ColText)
+			d.Hits, d.Misses, d.Writes, d.Dropped, d.WriteErrors), uikit.ColText)
 	}
 	if a.d.Hosts != nil {
-		line(fmt.Sprintf("Learned formats — %d hosts", a.d.Hosts.Learned()), ColTextDim)
+		line(fmt.Sprintf("Learned formats — %d hosts", a.d.Hosts.Learned()), uikit.ColTextDim)
 	}
 	// Network client — total probes + cached 404s (never re-probed inside TTL).
 	if a.d.Client != nil {
 		ns := a.d.Client.Stats()
-		line(fmt.Sprintf("Network — %d requests · %d cached 404s", ns.Requests, ns.Cached404s), ColTextDim)
+		line(fmt.Sprintf("Network — %d requests · %d cached 404s", ns.Requests, ns.Cached404s), uikit.ColTextDim)
 	}
 }
 
@@ -367,22 +368,22 @@ func (a *App) drawDebugWorkers(r sdl.Rect) {
 		y += debugLineH
 	}
 	decoding, audio, refused := a.d.Decoder.Running(), a.d.Results.Audio(), a.d.Media.Refused()
-	line(fmt.Sprintf("Decode: %d/%d busy", len(decoding), assets.DecodeWorkers()), ColText)
-	line(fmt.Sprintf("Waiting to be loaded: audio %d/%d", len(audio), cap(audio)), ColText)
-	col := ColText
+	line(fmt.Sprintf("Decode: %d/%d busy", len(decoding), assets.DecodeWorkers()), uikit.ColText)
+	line(fmt.Sprintf("Waiting to be loaded: audio %d/%d", len(audio), cap(audio)), uikit.ColText)
+	col := uikit.ColText
 	if refused > 0 {
-		col = ColDanger
+		col = uikit.ColDanger
 	}
 	line(fmt.Sprintf("Requests refused by a full queue: %d", refused), col)
 	y += debugLineH / 2
 	work := func(title string, items []network.WorkItem) {
-		line(fmt.Sprintf("%s now (%d):", title, len(items)), ColAccent)
+		line(fmt.Sprintf("%s now (%d):", title, len(items)), uikit.ColAccent)
 		now := time.Now()
 		for i, it := range items {
 			if i == debugWorkListMax {
 				break
 			}
-			line(fmt.Sprintf("  %v  %s  %s", now.Sub(it.Since).Round(time.Millisecond), it.Kind, it.Name), ColTextDim)
+			line(fmt.Sprintf("  %v  %s  %s", now.Sub(it.Since).Round(time.Millisecond), it.Kind, it.Name), uikit.ColTextDim)
 		}
 	}
 	work("Decoding", decoding)
@@ -416,12 +417,12 @@ func (a *App) drawFrameBars(r sdl.Rect) {
 		dt := a.frameDts[(a.frameDtIdx+i)%perfHUDFrames]
 		hPx := int32(float32(r.H) * dt / perfHUDScaleMs)
 		hPx = value.Clamp(hPx, 1, r.H)
-		col := ColTierGreen
+		col := uikit.ColTierGreen
 		switch {
 		case dt > perfHUDScaleMs:
-			col = ColDanger
+			col = uikit.ColDanger
 		case dt > frameBudgetMs:
-			col = ColTierYellow
+			col = uikit.ColTierYellow
 		}
 		c.Fill(sdl.Rect{X: r.X + int32(i)*barW, Y: r.Y + r.H - hPx, W: barW, H: hPx}, col)
 	}
@@ -477,27 +478,27 @@ func (a *App) drawDebugLogSection(r sdl.Rect) {
 		a.exportDebugLog()
 	}
 	logR := sdl.Rect{X: r.X, Y: r.Y + btnH + 4, W: r.W, H: r.H - btnH - 4}
-	c.Border(logR, ColPanelHi)
+	c.Border(logR, uikit.ColPanelHi)
 	if len(a.debugLog) == 0 {
-		c.LabelClipped(logR.X+6, logR.Y+6, logR.W-12, "No failures logged this session.", ColTextDim)
+		c.LabelClipped(logR.X+6, logR.Y+6, logR.W-12, "No failures logged this session.", uikit.ColTextDim)
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * ScrollStepPx
+		a.activeScreen().debugLogScroll -= c.WheelIn(logR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.debugLog)) * debugRowH
-	track := sdl.Rect{X: logR.X + logR.W - ScrollBarW, Y: logR.Y, W: ScrollBarW, H: logR.H}
+	track := sdl.Rect{X: logR.X + logR.W - uikit.ScrollBarW, Y: logR.Y, W: uikit.ScrollBarW, H: logR.H}
 	a.activeScreen().debugLogScroll = c.VScrollbar("debuglog", track, a.activeScreen().debugLogScroll, contentH, logR.H)
 	clipPrev := c.PushClip(logR)
 	defer c.PopClip(clipPrev)
-	rowW := logR.W - ScrollBarW - 12
+	rowW := logR.W - uikit.ScrollBarW - 12
 	rowY := logR.Y - a.activeScreen().debugLogScroll
 	for i := len(a.debugLog) - 1; i >= 0; i-- { // newest first
 		if rowY > logR.Y+logR.H {
 			break
 		}
 		if rowY >= logR.Y-debugRowH {
-			c.LabelClipped(logR.X+6, rowY+1, rowW, a.debugLog[i].text, ColTextDim)
+			c.LabelClipped(logR.X+6, rowY+1, rowW, a.debugLog[i].text, uikit.ColTextDim)
 		}
 		rowY += debugRowH
 	}
@@ -550,39 +551,39 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 	if themeName == "" {
 		themeName = "(none - default AO2 look)"
 	}
-	line("Theme: "+themeName, ColAccent)
-	f := a.themeFonts.e[ElemICChatlog]
+	line("Theme: "+themeName, uikit.ColAccent)
+	f := a.themeFonts.e[uikit.ElemICChatlog]
 	switch {
 	case !f.dressed():
-		line("ic_chatlog: undressed - draws in the client's own font chain", ColTextDim)
+		line("ic_chatlog: undressed - draws in the client's own font chain", uikit.ColTextDim)
 	case f.face == 0:
-		line("ic_chatlog: theme sizes it but names no family - client's chain, theme's point size", ColTextDim)
+		line("ic_chatlog: theme sizes it but names no family - client's chain, theme's point size", uikit.ColTextDim)
 	default:
 		name := "(unresolved)"
 		if idx := f.faceIdx(); idx >= 0 && idx < len(a.themeFaceNames) {
 			name = a.themeFaceNames[idx]
 		}
-		line("ic_chatlog font file: "+name, ColText)
+		line("ic_chatlog font file: "+name, uikit.ColText)
 	}
 	y += 4
 
 	listR := sdl.Rect{X: r.X, Y: y, W: r.W, H: r.Y + r.H - y}
-	c.Border(listR, ColPanelHi)
+	c.Border(listR, uikit.ColPanelHi)
 
 	a.activeScreen().debugFontBuf = a.icFontPickRows(a.activeScreen().debugFontBuf)
 	if len(a.activeScreen().debugFontBuf) == 0 {
-		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No IC log rows yet.", ColTextDim)
+		c.LabelClipped(listR.X+6, listR.Y+6, listR.W-12, "No IC log rows yet.", uikit.ColTextDim)
 		return
 	}
 	if !c.Ctrl() {
-		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * ScrollStepPx
+		a.activeScreen().debugFontScroll -= c.WheelIn(listR) * uikit.ScrollStepPx
 	}
 	contentH := int32(len(a.activeScreen().debugFontBuf)) * debugRowH
-	track := sdl.Rect{X: listR.X + listR.W - ScrollBarW, Y: listR.Y, W: ScrollBarW, H: listR.H}
+	track := sdl.Rect{X: listR.X + listR.W - uikit.ScrollBarW, Y: listR.Y, W: uikit.ScrollBarW, H: listR.H}
 	a.activeScreen().debugFontScroll = c.VScrollbar("debugfonts", track, a.activeScreen().debugFontScroll, contentH, listR.H)
 	clipPrev := c.PushClip(listR)
 	defer c.PopClip(clipPrev)
-	rowW := listR.W - ScrollBarW - 12
+	rowW := listR.W - uikit.ScrollBarW - 12
 	rowY := listR.Y - a.activeScreen().debugFontScroll
 	for i := range a.activeScreen().debugFontBuf {
 		if rowY > listR.Y+listR.H {
@@ -590,12 +591,12 @@ func (a *App) drawDebugFonts(r sdl.Rect) {
 		}
 		if rowY >= listR.Y-debugRowH {
 			rec := a.activeScreen().debugFontBuf[i]
-			col, flag := ColText, ""
+			col, flag := uikit.ColText, ""
 			switch {
 			case rec.shared && !rec.covered:
-				col, flag = ColDanger, "  <- SHARED EMBEDDED FACE, uncovered"
+				col, flag = uikit.ColDanger, "  <- SHARED EMBEDDED FACE, uncovered"
 			case !rec.covered:
-				col = ColTierYellow
+				col = uikit.ColTierYellow
 			}
 			c.LabelClipped(listR.X+6, rowY+1, rowW,
 				fmt.Sprintf("[%s %d/%d] cov=%-5v col=#%02X%02X%02X (%s) %q%s",

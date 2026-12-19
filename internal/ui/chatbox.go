@@ -5,6 +5,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // chatboxSpec says where one chatbox goes. Without lay it is the overlay at the bottom of vp.
@@ -67,7 +68,7 @@ func (a *App) charChatSkin(sc *scene.Scene) *sdl.Texture {
 func (a *App) chatNameColor(sc *scene.Scene, skinned bool) sdl.Color {
 	prefs := a.d.Prefs.Load()
 	if prefs.NameColors {
-		return nameColor(sc.ShownameText, float64(prefs.NameSat)/DefaultScalePct, float64(prefs.NameVal)/DefaultScalePct)
+		return nameColor(sc.ShownameText, float64(prefs.NameSat)/uikit.DefaultScalePct, float64(prefs.NameVal)/uikit.DefaultScalePct)
 	}
 	switch {
 	case skinned && sc.ChatSkinNameHas:
@@ -75,14 +76,14 @@ func (a *App) chatNameColor(sc *scene.Scene, skinned bool) sdl.Color {
 	case skinned && a.themeHasName:
 		return a.themeNameCol
 	}
-	return ColAccent
+	return uikit.ColAccent
 }
 
 // chatPanelColor is the flat panel's fill: the part tint or the default, a per-character tint, the user's opacity.
 func (a *App) chatPanelColor(showname string) sdl.Color {
 	prefs := a.d.Prefs.Load()
 	bg := a.partPanelOr(partChatbox, chatboxPanelColor)
-	bg.A = uint8(chatboxOpaque * prefs.ChatboxOpacity / DefaultScalePct)
+	bg.A = uint8(chatboxOpaque * prefs.ChatboxOpacity / uikit.DefaultScalePct)
 	if prefs.ChatboxTint && showname != "" {
 		bg = chatboxTintFor(showname, bg)
 	}
@@ -123,7 +124,7 @@ func (a *App) layoutChatbox(p *pane, sc *scene.Scene, s chatboxSpec, cb *render.
 	case g.skin != nil:
 		cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxImage, Rect: g.box, Image: a.themeFrame(g.skin), Angle: g.angle})
 	default:
-		cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxFill, Rect: g.box, Color: a.chatPanelColor(sc.ShownameText), Border: ColAccent})
+		cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxFill, Rect: g.box, Color: a.chatPanelColor(sc.ShownameText), Border: uikit.ColAccent})
 	}
 	a.ensureShowname(p.stage, g.nameFont, g.nameEmoji, sc.ShownameText, nameCol, g.nameBold)
 	cb.Boxes = append(cb.Boxes, render.ChatboxBox{Kind: render.ChatboxShowname, Rect: g.name, Align: g.align, VAlign: chatboxNameVAlign})
@@ -162,11 +163,11 @@ func (a *App) themedChatboxGeometry(sc *scene.Scene, s chatboxSpec, themeSkin *r
 	// several themes' message rects overhang their chatbox.
 	g.msg.H = g.box.Y + g.box.H - g.msg.Y
 	// The canvas scale folds into the font as into the rects (one themeScalingFactor in AO2).
-	g.nameFont, g.nameEmoji = a.themedChatFace(ElemShowname, DefaultScalePct, s.lay, sc.ShownameText)
-	g.nameBold = a.elemBold(ElemShowname)
+	g.nameFont, g.nameEmoji = a.themedChatFace(uikit.ElemShowname, uikit.DefaultScalePct, s.lay, sc.ShownameText)
+	g.nameBold = a.elemBold(uikit.ElemShowname)
 	g.align = renderAlign(a.themeShownameAlign)
 	if g.pct == 0 {
-		g.pct = a.themedChatPct(ElemMessage, a.chatPct, s.lay)
+		g.pct = a.themedChatPct(uikit.ElemMessage, a.chatPct, s.lay)
 	}
 	if charSkin {
 		g.skin = nil
@@ -181,7 +182,7 @@ func (a *App) themedChatboxGeometry(sc *scene.Scene, s chatboxSpec, themeSkin *r
 // overlayChatboxGeometry places the chatbox across the bottom of the stage, a flat panel growing to fit its message.
 func (a *App) overlayChatboxGeometry(p *pane, sc *scene.Scene, s chatboxSpec, themeSkin *render.TexturePage, charSkin, skinned bool) chatboxGeometry {
 	vp := s.vp
-	boxH := vp.H / 4 * int32(a.boxPct) / DefaultScalePct
+	boxH := vp.H / 4 * int32(a.boxPct) / uikit.DefaultScalePct
 	if most := vp.H * 3 / 5; boxH > most {
 		boxH = most
 	}
@@ -211,9 +212,9 @@ func (a *App) overlayChatboxGeometry(p *pane, sc *scene.Scene, s chatboxSpec, th
 	// The name row is the strip above the message, inset alike above and below.
 	g.name = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatOverlayNameY, W: wrapW, H: chatBoxTopStrip - 2*chatOverlayNameY}
 	g.msg = sdl.Rect{X: box.X + chatOverlayPadX, Y: box.Y + chatBoxTopStrip, W: wrapW, H: box.H - chatBoxTopStrip}
-	g.nameFont = a.elemFontFor(ElemShowname, DefaultScalePct, sc.ShownameText)
-	g.nameEmoji = a.elemEmoji(ElemShowname, DefaultScalePct)
-	g.nameBold = a.d.Prefs.Load().BoldNamesOn() || a.elemBold(ElemShowname)
+	g.nameFont = a.elemFontFor(uikit.ElemShowname, uikit.DefaultScalePct, sc.ShownameText)
+	g.nameEmoji = a.elemEmoji(uikit.ElemShowname, uikit.DefaultScalePct)
+	g.nameBold = a.d.Prefs.Load().BoldNamesOn() || a.elemBold(uikit.ElemShowname)
 	return g
 }
 

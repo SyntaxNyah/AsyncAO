@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The themed IC bar is AO2's own (#21, the issue's headline complaint).
@@ -265,7 +266,7 @@ func TestThemedFlipRectIsTightEnoughToTruncate(t *testing.T) {
 	if !ok {
 		t.Fatal("fixture must declare flip")
 	}
-	c := &Ctx{}
+	c := &uikit.Ctx{}
 	if avail := c.CheckboxLabelAvail(r); avail > 40 {
 		t.Errorf("flip leaves %d px for its label — roomy enough that the fixture no longer exercises truncation", avail)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The whole-screen 0-alloc gate (#28). Per-widget AllocsPerRun tests were each
@@ -40,7 +41,7 @@ import (
 func stageSettledCourtroom(t testing.TB) (*App, func()) {
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		cleanup()
 		t.Skipf("Ctx unavailable: %v", err)
@@ -170,13 +171,13 @@ func TestDrawCourtroomThemeFontsZeroAlloc(t *testing.T) {
 
 	// Sizes deliberately DIFFER per element: one shared fontSet would rebuild —
 	// and PurgeTextCache — every frame, which would read as a huge alloc count.
-	a.themeFonts.e[ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
-	a.themeFonts.e[ElemMessage] = themeElemFont{pct: themeFontPct(13)}
-	a.themeFonts.e[ElemICChatlog] = themeElemFont{pct: themeFontPct(11)}
-	a.themeFonts.e[ElemServerChatlog] = themeElemFont{pct: themeFontPct(9)}
-	a.themeFonts.e[ElemMusicList] = themeElemFont{pct: themeFontPct(8), bold: true}
-	a.themeFonts.e[ElemMusicName] = themeElemFont{pct: themeFontPct(10)}
-	a.themeFonts.e[ElemAreaList] = themeElemFont{pct: themeFontPct(9)}
+	a.themeFonts.e[uikit.ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
+	a.themeFonts.e[uikit.ElemMessage] = themeElemFont{pct: themeFontPct(13)}
+	a.themeFonts.e[uikit.ElemICChatlog] = themeElemFont{pct: themeFontPct(11)}
+	a.themeFonts.e[uikit.ElemServerChatlog] = themeElemFont{pct: themeFontPct(9)}
+	a.themeFonts.e[uikit.ElemMusicList] = themeElemFont{pct: themeFontPct(8), bold: true}
+	a.themeFonts.e[uikit.ElemMusicName] = themeElemFont{pct: themeFontPct(10)}
+	a.themeFonts.e[uikit.ElemAreaList] = themeElemFont{pct: themeFontPct(9)}
 
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
@@ -307,7 +308,7 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	a.themeShownameAlign = shownameAlignCenter
 	// A theme-declared showname size too, so the measure runs on the ELEMENT face
 	// (#39) and not on the chrome font that a lazier implementation would reach for.
-	a.themeFonts.e[ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
+	a.themeFonts.e[uikit.ElemShowname] = themeElemFont{pct: themeFontPct(14), bold: true}
 
 	const w, h = 1280, 720
 	draw := func() { a.drawCourtroom(w, h) }
@@ -321,9 +322,9 @@ func TestDrawCourtroomThemedCentredShownameZeroAlloc(t *testing.T) {
 	}
 	// And prove the measure it performs returns something, so this gate cannot pass
 	// vacuously on a name that measures 0 and never reaches the caches.
-	snFont := a.elemFontFor(ElemShowname, DefaultScalePct, name)
-	snEmoji := a.elemEmoji(ElemShowname, DefaultScalePct)
-	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, ColAccent); px <= 0 {
+	snFont := a.elemFontFor(uikit.ElemShowname, uikit.DefaultScalePct, name)
+	snEmoji := a.elemEmoji(uikit.ElemShowname, uikit.DefaultScalePct)
+	if px := a.ctx.LabelEmojiWidth(snFont, snEmoji, name, uikit.ColAccent); px <= 0 {
 		t.Fatalf("the staged showname %q measures %d px — the centring path is doing no work", name, px)
 	}
 
@@ -343,7 +344,7 @@ const divergentZoomStepPct = 20
 func TestDrawLobbyZeroAlloc(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

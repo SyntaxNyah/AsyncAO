@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Group invites are explicit: an incoming invite is queued, not auto-joined, and shown as a top-centre banner with
@@ -93,10 +94,10 @@ func (a *App) drawGroupInviteToast(w, h int32) {
 	inv := a.activeScreen().pendingInvites[len(a.activeScreen().pendingInvites)-1]
 	r := a.inviteToastRect(w)
 	bw, bh := r.W, r.H
-	c.Fill(r, ColPanel)
-	c.Border(r, ColAccent)
-	c.LabelClipped(r.X+10, r.Y+8, bw-20, inv.ownerName+" invited you to a group chat:", ColTextDim)
-	c.LabelClipped(r.X+10, r.Y+28, bw-170, "\""+inv.name+"\"", ColText)
+	c.Fill(r, uikit.ColPanel)
+	c.Border(r, uikit.ColAccent)
+	c.LabelClipped(r.X+10, r.Y+8, bw-20, inv.ownerName+" invited you to a group chat:", uikit.ColTextDim)
+	c.LabelClipped(r.X+10, r.Y+28, bw-170, "\""+inv.name+"\"", uikit.ColText)
 	if c.Button(sdl.Rect{X: r.X + bw - 156, Y: r.Y + bh - 28, W: 72, H: 22}, "Accept") {
 		a.acceptInvite(inv)
 	}

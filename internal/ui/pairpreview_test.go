@@ -27,6 +27,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // containedIn reports whether inner sits entirely inside outer.
@@ -69,7 +70,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 	offsets := []int{-100, -53, 0, 4, 53, 100}
 
 	escaped := 0
-	clips := &Ctx{}
+	clips := &uikit.Ctx{}
 	for _, pv := range stages {
 		for _, sp := range sprites {
 			for _, ox := range offsets {
@@ -82,7 +83,7 @@ func TestTheGhostOverhangsItsStageAndTheClipCatchesIt(t *testing.T) {
 					clips.PushClip(dst)
 					painted := *clips.ClipRect()
 					clips.PopClip(outer)
-					if painted == ClipNowhere {
+					if painted == uikit.ClipNowhere {
 						continue // slid entirely off the stage (±100% does exactly that): nothing lands, which is correct
 					}
 					if !containedIn(painted, pv) {
@@ -244,7 +245,7 @@ func TestTheGripOverlapsTheStage(t *testing.T) {
 	r := sdl.Rect{X: 100, Y: 100, W: 580, H: 560}
 	grip := sdl.Rect{X: r.X + r.W - floatGripSz, Y: r.Y + r.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	pv := sdl.Rect{X: r.X + r.W/2 + pad, Y: r.Y + 300, W: r.W/2 - 2*pad, H: r.Y + r.H - pad - (r.Y + 300)}
-	if !PointIn(grip.X, grip.Y, pv) {
+	if !uikit.PointIn(grip.X, grip.Y, pv) {
 		t.Fatalf("the grip's top-left %d,%d is outside the stage %+v — this gate's premise is stale",
 			grip.X, grip.Y, pv)
 	}

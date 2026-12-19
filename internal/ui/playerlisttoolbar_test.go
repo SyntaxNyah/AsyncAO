@@ -5,6 +5,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The Players tab's toolbar is drawn into three panels of three different widths —
@@ -395,7 +396,7 @@ func TestPlayerToolbarPlanIsAllocFree(t *testing.T) {
 	}); n != 0 {
 		t.Errorf("planPlayerToolbar allocates %.1f/op with a plain measure, want 0", n)
 	}
-	c := &Ctx{} // no font: TextWidth returns 0, which is fine — this measures the CALL, not the text
+	c := &uikit.Ctx{} // no font: TextWidth returns 0, which is fine — this measures the CALL, not the text
 	if n := testing.AllocsPerRun(200, func() {
 		_ = planPlayerToolbar(panel, labels, true, c.TextWidth)
 	}); n != 0 {

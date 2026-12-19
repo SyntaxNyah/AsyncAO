@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The missing-theme-fonts modal. A theme names its fonts and usually doesn't include them (in AO2 they live in the
@@ -61,13 +62,13 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	m := sdl.Rect{X: (w - fontWarnW) / 2, Y: (h - fontWarnH) / 2, W: fontWarnW, H: fontWarnH}
-	c.Fill(m, ColPanel)
-	c.Border(m, ColAccent)
-	c.Heading(m.X+pad, m.Y+pad, "This theme's fonts are missing", ColText)
+	c.Fill(m, uikit.ColPanel)
+	c.Border(m, uikit.ColAccent)
+	c.Heading(m.X+pad, m.Y+pad, "This theme's fonts are missing", uikit.ColText)
 
 	// The families first, in the normal ink: they are what the user has to go and find.
 	y := m.Y + 48
-	c.LabelClipped(m.X+pad, y, fontWarnW-2*pad, strings.Join(a.fontWarnDlg.families, ", "), ColAccent)
+	c.LabelClipped(m.X+pad, y, fontWarnW-2*pad, strings.Join(a.fontWarnDlg.families, ", "), uikit.ColAccent)
 	y += 26
 
 	// Then the explanation, wrapped to the panel so a long font list can't spill past the border.
@@ -75,7 +76,7 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 		if y > m.Y+fontWarnH-btnH-pad-24 {
 			break
 		}
-		c.LabelClipped(m.X+pad, y, fontWarnW-2*pad, line, ColTextDim)
+		c.LabelClipped(m.X+pad, y, fontWarnW-2*pad, line, uikit.ColTextDim)
 		y += 20
 	}
 

@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Broad-Unicode text fallback fonts. The embedded chat font (goregular) covers only Latin-ish ranges, so Cyrillic,
@@ -51,7 +52,7 @@ func loadFontFiles(paths []string, ch chan<- [][]byte) {
 	}
 	select {
 	case ch <- data:
-		PushWake()
+		uikit.PushWake()
 	default:
 	}
 }

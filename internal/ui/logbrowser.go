@@ -15,6 +15,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/logbrowser"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -100,7 +101,7 @@ func (a *App) kickLogScope() {
 		case ch <- out:
 		default:
 		}
-		PushWake() // wake the event-driven loop so Background drains this at idle=0
+		uikit.PushWake() // wake the event-driven loop so Background drains this at idle=0
 	}()
 }
 
@@ -248,7 +249,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 
 	// Content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad
-	c.Heading(pad, hdrY, "Logs — search your saved transcripts", ColText)
+	c.Heading(pad, hdrY, "Logs — search your saved transcripts", uikit.ColText)
 	if c.Button(sdl.Rect{X: w - 110 - pad, Y: hdrY, W: 110, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
@@ -279,7 +280,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 	case len(lb.lines) >= logbrowser.MaxScopeLines:
 		status += fmt.Sprintf(" (showing the first %d — narrow the scope or filter)", maxLogScopeLines)
 	}
-	c.Label(pad, hdrY+30, status, ColTextDim)
+	c.Label(pad, hdrY+30, status, uikit.ColTextDim)
 
 	top := hdrY + 58
 	bottom := h - pad
@@ -292,7 +293,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 
 	// LEFT COLUMN: servers (top) then sessions (bottom).
 	colH := bottom - top
-	c.Label(leftX, top, "Server", ColTextDim)
+	c.Label(leftX, top, "Server", uikit.ColTextDim)
 	srvR := sdl.Rect{X: leftX, Y: top + 20, W: logBrowserColW, H: colH/2 - 30}
 	srvLabels := make([]string, 0, len(lb.servers)+1)
 	srvLabels = append(srvLabels, "All servers")
@@ -306,11 +307,11 @@ func (a *App) drawLogBrowser(w, h int32) {
 	}
 
 	sesLabelY := srvR.Y + srvR.H + 12
-	c.Label(leftX, sesLabelY, "Session", ColTextDim)
+	c.Label(leftX, sesLabelY, "Session", uikit.ColTextDim)
 	sesR := sdl.Rect{X: leftX, Y: sesLabelY + 20, W: logBrowserColW, H: bottom - (sesLabelY + 20)}
 	if lb.selServer < 0 {
-		c.Border(sesR, ColPanelHi)
-		c.LabelClipped(sesR.X+6, sesR.Y+6, sesR.W-12, "Pick a server to list its sessions.", ColTextDim)
+		c.Border(sesR, uikit.ColPanelHi)
+		c.LabelClipped(sesR.X+6, sesR.Y+6, sesR.W-12, "Pick a server to list its sessions.", uikit.ColTextDim)
 	} else {
 		sesLabels := make([]string, 0, len(lb.sessions)+1)
 		sesLabels = append(sesLabels, "All sessions")
@@ -341,7 +342,7 @@ func (a *App) drawLogBrowser(w, h int32) {
 		lb.charFilter = logbrowser.CycleChar(lb.chars, lb.charFilter)
 	}
 	if lb.regexErr {
-		c.LabelClipped(mainX+96+cbW, fy, mainW-96-cbW, "invalid regex — matching as text", ColDanger)
+		c.LabelClipped(mainX+96+cbW, fy, mainW-96-cbW, "invalid regex — matching as text", uikit.ColDanger)
 	}
 	resTop := fy + btnH + 8
 	resBox := sdl.Rect{X: mainX, Y: resTop, W: mainW, H: bottom - resTop}
@@ -356,14 +357,14 @@ func (a *App) drawLogBrowser(w, h int32) {
 func (a *App) drawLogStats(box sdl.Rect) {
 	c := a.ctx
 	lb := &a.logBrowser
-	c.Border(box, ColPanelHi)
+	c.Border(box, uikit.ColPanelHi)
 	if lb.statLines == 0 {
-		c.LabelClipped(box.X+6, box.Y+6, box.W-12, "No lines in this scope.", ColTextDim)
+		c.LabelClipped(box.X+6, box.Y+6, box.W-12, "No lines in this scope.", uikit.ColTextDim)
 		return
 	}
 	y := box.Y + 6
 	c.LabelClipped(box.X+8, y, box.W-16,
-		fmt.Sprintf("%d lines · %d words · %d session(s)", lb.statLines, lb.statWords, lb.statSessions), ColAccent)
+		fmt.Sprintf("%d lines · %d words · %d session(s)", lb.statLines, lb.statWords, lb.statSessions), uikit.ColAccent)
 	y += 22
 	maxLines := 1
 	if len(lb.stats) > 0 && lb.stats[0].Lines > 0 {
@@ -378,13 +379,13 @@ func (a *App) drawLogStats(box sdl.Rect) {
 		if y > box.Y+box.H-rowH {
 			break
 		}
-		c.LabelClipped(box.X+8, y, 158, s.Name, ColText)
+		c.LabelClipped(box.X+8, y, 158, s.Name, uikit.ColText)
 		if barMaxW > 0 {
 			if bw := int32(s.Lines) * barMaxW / int32(maxLines); bw > 0 {
-				c.Fill(sdl.Rect{X: barX, Y: y + 2, W: bw, H: rowH - 6}, ColAccent)
+				c.Fill(sdl.Rect{X: barX, Y: y + 2, W: bw, H: rowH - 6}, uikit.ColAccent)
 			}
 		}
-		c.LabelClipped(box.X+box.W-90, y, 84, fmt.Sprintf("%dL  %dW", s.Lines, s.Words), ColTextDim)
+		c.LabelClipped(box.X+box.W-90, y, 84, fmt.Sprintf("%dL  %dW", s.Lines, s.Words), uikit.ColTextDim)
 		y += rowH
 	}
 }
@@ -393,16 +394,16 @@ func (a *App) drawLogStats(box sdl.Rect) {
 // id namespaces the scrollbar; the caller owns scroll.
 func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scroll *int32) int {
 	c := a.ctx
-	c.Border(r, ColPanelHi)
+	c.Border(r, uikit.ColPanelHi)
 	if !c.Ctrl() {
-		*scroll -= c.WheelIn(r) * ScrollStepPx
+		*scroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
 	rowH := logBrowserRowH
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	*scroll = c.VScrollbar(id, track, *scroll, int32(len(labels))*rowH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - ScrollBarW - 2
+	rowW := r.W - uikit.ScrollBarW - 2
 	rowY := r.Y - *scroll
 	clicked := -1
 	for i, lab := range labels {
@@ -411,12 +412,12 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 		}
 		if rowY >= r.Y-rowH {
 			rr := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: rowH}
-			col := ColText
+			col := uikit.ColText
 			if i == sel {
-				c.Fill(rr, ColPanelHi)
-				col = ColAccent
+				c.Fill(rr, uikit.ColPanelHi)
+				col = uikit.ColAccent
 			} else if c.Hovering(rr) {
-				c.Fill(rr, ColPanelHi)
+				c.Fill(rr, uikit.ColPanelHi)
 			}
 			a.ctx.LabelName(rr.X+6, rr.Y+(rowH-14)/2, rowW-12, lab, col) // CJK-safe (chat-list peer/group names)
 			if c.ClickedIn(rr) {
@@ -432,24 +433,24 @@ func (a *App) drawLogList(id string, r sdl.Rect, labels []string, sel int, scrol
 func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 	c := a.ctx
 	lb := &a.logBrowser
-	c.Border(r, ColPanelHi)
+	c.Border(r, uikit.ColPanelHi)
 	if len(idx) == 0 {
 		msg := "No lines yet — pick a server, or enable detailed logging (Settings → Audio & Chat)."
 		if len(lb.lines) > 0 {
 			msg = "No lines match your filter."
 		}
-		c.LabelClipped(r.X+6, r.Y+6, r.W-12, msg, ColTextDim)
+		c.LabelClipped(r.X+6, r.Y+6, r.W-12, msg, uikit.ColTextDim)
 		return
 	}
 	rowH := logBrowserRowH
 	if !c.Ctrl() {
-		lb.scroll -= c.WheelIn(r) * ScrollStepPx
+		lb.scroll -= c.WheelIn(r) * uikit.ScrollStepPx
 	}
-	track := sdl.Rect{X: r.X + r.W - ScrollBarW, Y: r.Y, W: ScrollBarW, H: r.H}
+	track := sdl.Rect{X: r.X + r.W - uikit.ScrollBarW, Y: r.Y, W: uikit.ScrollBarW, H: r.H}
 	lb.scroll = c.VScrollbar("logresults", track, lb.scroll, int32(len(idx))*rowH, r.H)
 	clipPrev := c.PushClip(r)
 	defer c.PopClip(clipPrev)
-	rowW := r.W - ScrollBarW - 4
+	rowW := r.W - uikit.ScrollBarW - 4
 
 	var gutter int32 // dim scope prefix width (0 = single session, no prefix)
 	switch {
@@ -468,7 +469,7 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 			ln := lb.lines[li]
 			rr := sdl.Rect{X: r.X, Y: rowY, W: rowW, H: rowH}
 			if c.Hovering(rr) {
-				c.Fill(rr, ColPanelHi)
+				c.Fill(rr, uikit.ColPanelHi)
 				if c.Clicked() {
 					if strings.TrimSpace(lb.query) != "" || lb.charFilter != "" {
 						// Jump to context: clear the filter and scroll to this line.
@@ -490,10 +491,10 @@ func (a *App) drawLogResults(r sdl.Rect, idx []int) {
 				if lb.selServer < 0 {
 					prefix = ln.Server + " · " + ln.Session
 				}
-				c.LabelClipped(tx, rr.Y+(rowH-14)/2, gutter-10, prefix, ColTextDim)
+				c.LabelClipped(tx, rr.Y+(rowH-14)/2, gutter-10, prefix, uikit.ColTextDim)
 				tx += gutter
 			}
-			a.ctx.LabelName(tx, rr.Y+(rowH-14)/2, rr.X+rr.W-tx-4, ln.Text, ColText) // CJK-safe transcript (showname + message)
+			a.ctx.LabelName(tx, rr.Y+(rowH-14)/2, rr.X+rr.W-tx-4, ln.Text, uikit.ColText) // CJK-safe transcript (showname + message)
 		}
 		rowY += rowH
 	}

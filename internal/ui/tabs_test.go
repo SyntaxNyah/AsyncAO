@@ -13,6 +13,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestMuteStateSurvivesResetSessionState pins the fix for the connect/
@@ -244,7 +245,7 @@ func TestSeedRoomSkipsAnIgnoredSpeaker(t *testing.T) {
 // plus that the epoch actually advanced across the switch (the fixed seam).
 func TestTabSwitchNoLogCrossover(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.logPct, a.oocPct = DefaultScalePct, DefaultScalePct // nil-font 8 px/char path
+	a.logPct, a.oocPct = uikit.DefaultScalePct, uikit.DefaultScalePct // nil-font 8 px/char path
 
 	// Tab A: distinctive IC + OOC content at seq 1.
 	if !a.allocateTab() {
@@ -541,7 +542,7 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 // we add no per-frame GARBAGE on top of it (the avoidable sin). The default/compact
 // path never runs any of this (gated on clientFull && splitActive).
 func BenchmarkClientInputSnapshot(b *testing.B) {
-	a := newTestApp(b, bareTestApp, &App{ctx: &Ctx{}})
+	a := newTestApp(b, bareTestApp, &App{ctx: &uikit.Ctx{}})
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		in := a.ctx.SuspendInput()

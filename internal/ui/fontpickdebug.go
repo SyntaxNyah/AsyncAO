@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -48,7 +49,7 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	c := a.ctx
 	showStamps := a.d.Prefs != nil && a.d.Prefs.Load().ICTimestamps
 	// True only inside a theme's design canvas, the one case elemInkOr honours the theme's ic_chatlog_color.
-	icInk := a.elemInkOr(ElemICChatlog, a.themeLay.valid, ColText)
+	icInk := a.elemInkOr(uikit.ElemICChatlog, a.themeLay.valid, uikit.ColText)
 	ghost := a.ghostLogSpan(nil) // the rows argument is unused (ghosttext.go) — nil is what a real caller passes too
 	lo := 0
 	if len(ic) > debugFontRowCap {
@@ -60,15 +61,15 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 		if showStamps && e.Stamp != "" {
 			text = e.Stamp + "  " + text
 		}
-		font := a.elemFontFor(ElemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
-		covered := c.CoversFace(font, text)                  // SAME gate logRowSplit/LabelEmoji read
+		font := a.elemFontFor(uikit.ElemICChatlog, a.logPct, text) // SAME call as screens.go's IC row loop
+		covered := c.CoversFace(font, text)                        // SAME gate logRowSplit/LabelEmoji read
 
 		col, src := icInk, "theme ink / default"
 		if e.Color > 0 {
 			col, src = render.TextColor(e.Color), "explicit \\cN"
 		}
 		if ghost.ghosted(0, i) {
-			col, src = ghostInk(col, ColPanel), "ghosted (queued, not yet spoken)"
+			col, src = ghostInk(col, uikit.ColPanel), "ghosted (queued, not yet spoken)"
 		}
 		setName, slot, slotOf, shared := fontSetLabel(c, font)
 		out = append(out, fontPickRow{
@@ -86,20 +87,20 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 }
 
 // fontSetLabel names the fontSet the kit resolves font to; it makes no pick of its own.
-func fontSetLabel(c *Ctx, font *ttf.Font) (name string, slot, slotOf int, shared bool) {
+func fontSetLabel(c *uikit.Ctx, font *ttf.Font) (name string, slot, slotOf int, shared bool) {
 	kind, elem, slot, slotOf, shared := c.FontSetOf(font)
 	switch kind {
-	case FontSetNone:
+	case uikit.FontSetNone:
 		name = "(none - chrome/headless)"
-	case FontSetChat:
+	case uikit.FontSetChat:
 		name = "chat"
-	case FontSetLog:
+	case uikit.FontSetLog:
 		name = "log"
-	case FontSetChrome:
+	case uikit.FontSetChrome:
 		name = "chrome"
-	case FontSetList:
+	case uikit.FontSetList:
 		name = "list"
-	case FontSetTheme:
+	case uikit.FontSetTheme:
 		name = theme.FontElements[elem]
 	default:
 		name = "(unknown set)"

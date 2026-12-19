@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Char select's widgets and its name column (#20, C1/C2/C3). These tests pin the
@@ -412,7 +413,7 @@ func TestCharListRowHNeverCollapses(t *testing.T) {
 func TestThemedGridLeavesTheWheelForTheNameColumn(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -449,7 +450,7 @@ func drawableCharSelect(t *testing.T, w, h int32) (*App, *charSelectLayoutCache,
 	t.Helper()
 	ren, cleanup := newCaptureHarness(t)
 	t.Cleanup(cleanup)
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -522,7 +523,7 @@ func TestCharTakenCheckboxIsTheFilter(t *testing.T) {
 		t.Fatal("fixture did not start with the AO2 default (checked = show taken)")
 	}
 	a.activeScreen().charScroll, a.activeScreen().charListScroll = 500, 700
-	clickAt(a.ctx, r.X+CheckboxBoxPx/2, r.Y+r.H/2)
+	clickAt(a.ctx, r.X+uikit.CheckboxBoxPx/2, r.Y+r.H/2)
 	if a.drawCharSelectControls(lay, g) {
 		t.Fatal("the taken checkbox changed the screen")
 	}

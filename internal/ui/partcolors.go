@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Part indices into the pref array (config.LayoutPartColorCount pins the len).
@@ -52,22 +53,22 @@ func (a *App) partPanelOr(i int, def sdl.Color) sdl.Color {
 func (a *App) drawPartColorSettings(y int32) int32 {
 	c := a.ctx
 	pad := a.formX
-	c.Label(pad, y, "Layout part colours — tint each courtroom panel separately (blank = the chrome colour).", ColTextDim)
+	c.Label(pad, y, "Layout part colours — tint each courtroom panel separately (blank = the chrome colour).", uikit.ColTextDim)
 	y += 24
 
 	for i := range partColorLabels {
 		sw := sdl.Rect{X: pad, Y: y, W: 26, H: 22}
 		cur, on := a.partPanel(i)
 		if !on {
-			cur = ColPanel // preview the chrome default the part would use
+			cur = uikit.ColPanel // preview the chrome default the part would use
 		}
 		c.Fill(sw, cur)
-		ring := ColTextDim
+		ring := uikit.ColTextDim
 		if i == a.partEditSlot {
-			ring = ColAccent
+			ring = uikit.ColAccent
 		}
 		c.Border(sw, ring)
-		c.Label(pad+34, y+3, partColorLabels[i], ColText)
+		c.Label(pad+34, y+3, partColorLabels[i], uikit.ColText)
 		editR := sdl.Rect{X: pad + 220, Y: y, W: 54, H: 22}
 		if c.Button(editR, "Edit") {
 			a.partEditSlot = i
@@ -88,11 +89,11 @@ func (a *App) drawPartColorSettings(y int32) int32 {
 		sel = 0
 		a.partEditSlot = 0
 	}
-	c.Label(pad, y, "Editing: "+partColorLabels[sel], ColAccent)
+	c.Label(pad, y, "Editing: "+partColorLabels[sel], uikit.ColAccent)
 	y += 22
 	cur, on := a.partPanel(sel)
 	if !on {
-		cur = ColPanel
+		cur = uikit.ColPanel
 	}
 	y = a.wheelHexEditor(y, "parthex", &a.partHexBuf, cur, func(col sdl.Color) {
 		a.d.Prefs.SetLayoutPartColor(sel, fmt.Sprintf("%02x%02x%02x", col.R, col.G, col.B))

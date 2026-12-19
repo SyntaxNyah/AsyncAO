@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/SyntaxNyah/AsyncAO/internal/config"
+import (
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
+)
 
 const (
 	cpuRendererLabel = "Draw on the CPU (for graphics drivers that freeze)"
@@ -22,5 +25,5 @@ func (a *App) drawCPURendererSetting(y int32) int32 {
 	}
 	a.noteSearchRow(cpuRendererLabel, y)
 	y += settRowH
-	return a.settingsDesc(a.formX, y, cpuRendererHint, ColTextDim) + settSectionGap
+	return a.settingsDesc(a.formX, y, cpuRendererHint, uikit.ColTextDim) + settSectionGap
 }

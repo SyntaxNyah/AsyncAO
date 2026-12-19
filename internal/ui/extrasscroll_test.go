@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Issue #30, "AsyncAO Extras window lacks a scroll container, resulting in buttons
@@ -170,7 +171,7 @@ func TestExtrasTearHitRectFollowsTheClip(t *testing.T) {
 		}
 		// The hidden half must NOT accept a press, or a cell could be torn off by
 		// grabbing pixels the clip never painted.
-		if tc.probe.W > 0 && PointIn(tc.probe.X, tc.probe.Y, hit) {
+		if tc.probe.W > 0 && uikit.PointIn(tc.probe.X, tc.probe.Y, hit) {
 			t.Errorf("%s: a point at %d,%d is outside the viewport but still hit the cell", tc.name, tc.probe.X, tc.probe.Y)
 		}
 	}

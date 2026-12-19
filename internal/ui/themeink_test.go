@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // solidRGBA is a one-colour test image. Alpha 255 throughout, because the luma
@@ -114,20 +115,20 @@ func TestSampleThemeBackdropsPerElement(t *testing.T) {
 	}, map[string]*image.RGBA{
 		themeStemCourtroomBG: splitRGBA(1888, 1200, 432),
 	})
-	if !res.backdropSampled[ElemICChatlog] || res.backdropLuma[ElemICChatlog] < 250 {
+	if !res.backdropSampled[uikit.ElemICChatlog] || res.backdropLuma[uikit.ElemICChatlog] < 250 {
 		t.Errorf("ic_chatlog backdrop = %d (sampled=%v), want ~255 — the design rect was not scaled into art space",
-			res.backdropLuma[ElemICChatlog], res.backdropSampled[ElemICChatlog])
+			res.backdropLuma[uikit.ElemICChatlog], res.backdropSampled[uikit.ElemICChatlog])
 	}
-	if !res.backdropSampled[ElemServerChatlog] || res.backdropLuma[ElemServerChatlog] > 5 {
+	if !res.backdropSampled[uikit.ElemServerChatlog] || res.backdropLuma[uikit.ElemServerChatlog] > 5 {
 		t.Errorf("server_chatlog backdrop = %d (sampled=%v), want ~0",
-			res.backdropLuma[ElemServerChatlog], res.backdropSampled[ElemServerChatlog])
+			res.backdropLuma[uikit.ElemServerChatlog], res.backdropSampled[uikit.ElemServerChatlog])
 	}
 	// A rect the theme never declared stays unsampled rather than reading 0.
-	if res.backdropSampled[ElemMusicList] {
+	if res.backdropSampled[uikit.ElemMusicList] {
 		t.Error("music_list has no rect in this layout — it must stay unsampled, not read as black")
 	}
 	// area_list is deliberately never sampled: AsyncAO fills its cards opaque.
-	if res.backdropSampled[ElemAreaList] {
+	if res.backdropSampled[uikit.ElemAreaList] {
 		t.Error("area_list draws on opaque cards — sampling the theme art behind them would measure the wrong thing")
 	}
 }
@@ -140,7 +141,7 @@ func TestSampleThemeBackdropsWithoutArt(t *testing.T) {
 		ao2CanvasKey: {X: 0, Y: 0, W: 944, H: 600},
 		"ic_chatlog": {X: 0, Y: 0, W: 216, H: 300},
 	}, nil)
-	for el := ThemeFontElem(0); el < ThemeFontElemCount; el++ {
+	for el := uikit.ThemeFontElem(0); el < uikit.ThemeFontElemCount; el++ {
 		if res.backdropSampled[el] {
 			t.Errorf("element %s sampled with no theme art at all", theme.FontElements[el])
 		}
@@ -148,10 +149,10 @@ func TestSampleThemeBackdropsWithoutArt(t *testing.T) {
 	// And the guard then measures against ColPanel, which is what actually gets
 	// filled in that case.
 	tbl := &themeFontTable{}
-	tbl.e[ElemICChatlog] = themeElemFont{color: sdl.Color{A: 255}, colorSet: true} // black
+	tbl.e[uikit.ElemICChatlog] = themeElemFont{color: sdl.Color{A: 255}, colorSet: true} // black
 	guardThemeInk(res, tbl)
-	if tbl.e[ElemICChatlog].colorSet {
-		t.Errorf("black ink kept against ColPanel (luma %d) — the unsampled fallback is wrong", Luma(ColPanel))
+	if tbl.e[uikit.ElemICChatlog].colorSet {
+		t.Errorf("black ink kept against ColPanel (luma %d) — the unsampled fallback is wrong", uikit.Luma(uikit.ColPanel))
 	}
 }
 
@@ -166,10 +167,10 @@ func TestSampleThemeBackdropsPrefersTheMusicPlate(t *testing.T) {
 		themeStemCourtroomBG: solidRGBA(100, 100, sdl.Color{}),                            // black everywhere
 		themeStemMusicPlate:  solidRGBA(20, 8, sdl.Color{R: 255, G: 255, B: 255, A: 255}), // white plate
 	})
-	if got := res.backdropLuma[ElemMusicName]; !res.backdropSampled[ElemMusicName] || got < 250 {
+	if got := res.backdropLuma[uikit.ElemMusicName]; !res.backdropSampled[uikit.ElemMusicName] || got < 250 {
 		t.Errorf("music_name backdrop = %d, want the PLATE's ~255 — the plate is what the line draws on", got)
 	}
-	if got := res.backdropLuma[ElemMusicList]; !res.backdropSampled[ElemMusicList] || got > 5 {
+	if got := res.backdropLuma[uikit.ElemMusicList]; !res.backdropSampled[uikit.ElemMusicList] || got > 5 {
 		t.Errorf("music_list backdrop = %d, want the background's ~0", got)
 	}
 }
@@ -183,14 +184,14 @@ func TestBuildThemeFontTableCarriesElementInk(t *testing.T) {
 
 	black := sdl.Color{A: 255}
 	for _, tc := range []struct {
-		el   ThemeFontElem
+		el   uikit.ThemeFontElem
 		want sdl.Color
 	}{
-		{ElemServerChatlog, black},
-		{ElemMusicList, black},
-		{ElemAreaList, black},
-		{ElemICChatlog, sdl.Color{R: 255, G: 255, B: 255, A: 255}},
-		{ElemMusicName, sdl.Color{R: 255, G: 255, B: 255, A: 255}},
+		{uikit.ElemServerChatlog, black},
+		{uikit.ElemMusicList, black},
+		{uikit.ElemAreaList, black},
+		{uikit.ElemICChatlog, sdl.Color{R: 255, G: 255, B: 255, A: 255}},
+		{uikit.ElemMusicName, sdl.Color{R: 255, G: 255, B: 255, A: 255}},
 	} {
 		got := res.fontTable.e[tc.el]
 		if !got.colorSet || got.color != tc.want {
@@ -200,7 +201,7 @@ func TestBuildThemeFontTableCarriesElementInk(t *testing.T) {
 	// showname / message ride a.themeMsgCol + a.themeNameCol behind the chatbox
 	// SKIN guard. Filling them here too would run one colour through two different
 	// readability guards.
-	for _, el := range []ThemeFontElem{ElemShowname, ElemMessage} {
+	for _, el := range []uikit.ThemeFontElem{uikit.ElemShowname, uikit.ElemMessage} {
 		if res.fontTable.e[el].colorSet {
 			t.Errorf("%s must NOT carry table ink — its colour belongs to the chatbox path", theme.FontElements[el])
 		}
@@ -208,7 +209,7 @@ func TestBuildThemeFontTableCarriesElementInk(t *testing.T) {
 	// The fixture declares ms_chatlog_color but no debug_log_color, and AO2 reads
 	// this widget's font from "debug_log" (courtroom.cpp:1198). ms_chatlog survives
 	// only as a RECT key, so nothing may leak across.
-	if res.fontTable.e[ElemDebugLog].colorSet {
+	if res.fontTable.e[uikit.ElemDebugLog].colorSet {
 		t.Error("debug_log took a colour the theme never declared — ms_chatlog_color is not its key")
 	}
 }
@@ -220,7 +221,7 @@ func TestElemInkNeedsColorSetNotHasFont(t *testing.T) {
 	th, _ := writeThemeFonts(t, "SizeOnly", "music_list = 8\nmusic_list_bold = 1\n", nil)
 	var res themeApply
 	res.buildThemeFontTable(th, nil)
-	got := res.fontTable.e[ElemMusicList]
+	got := res.fontTable.e[uikit.ElemMusicList]
 	if got.colorSet {
 		t.Errorf("music_list ink = %v with no music_list_color declared — a size key implies no colour", got.color)
 	}
@@ -231,7 +232,7 @@ func TestElemInkNeedsColorSetNotHasFont(t *testing.T) {
 
 // inkApp lands the fixture's font table on a test App with a supplied per-element
 // backdrop, and returns it.
-func inkApp(t *testing.T, backdrop map[ThemeFontElem]int) *App {
+func inkApp(t *testing.T, backdrop map[uikit.ThemeFontElem]int) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
 	th := loadAceAttorney2x(t)
@@ -249,8 +250,8 @@ func inkApp(t *testing.T, backdrop map[ThemeFontElem]int) *App {
 // improvement — black on beige instead of the white we drew before. Pinned apart
 // from the drop case so a guard tweak cannot quietly take it away.
 func TestElemInkGuardKeepsHighContrast(t *testing.T) {
-	a := inkApp(t, map[ThemeFontElem]int{ElemServerChatlog: 139})
-	ink, ok := a.elemInk(ElemServerChatlog, true)
+	a := inkApp(t, map[uikit.ThemeFontElem]int{uikit.ElemServerChatlog: 139})
+	ink, ok := a.elemInk(uikit.ElemServerChatlog, true)
 	if !ok || ink != (sdl.Color{A: 255}) {
 		t.Errorf("server_chatlog ink = %v (ok=%v), want black kept over luma 139", ink, ok)
 	}
@@ -265,9 +266,9 @@ func TestElemInkGuardDropsLowContrast(t *testing.T) {
 	th := loadAceAttorney2x(t)
 	res := &themeApply{}
 	res.buildThemeFontTable(th, nil)
-	res.backdropLuma[ElemMusicList], res.backdropSampled[ElemMusicList] = 44, true
+	res.backdropLuma[uikit.ElemMusicList], res.backdropSampled[uikit.ElemMusicList] = 44, true
 	a.landThemeFonts(res)
-	if _, ok := a.elemInk(ElemMusicList, true); ok {
+	if _, ok := a.elemInk(uikit.ElemMusicList, true); ok {
 		t.Error("black music_list ink survived on luma-44 art — the track list would be unreadable")
 	}
 	if !strings.Contains(res.inkGuard, "music_list") || !strings.Contains(res.inkGuard, "44") {
@@ -279,11 +280,11 @@ func TestElemInkGuardDropsLowContrast(t *testing.T) {
 // their own ColPanel background, so ink authored for the theme's art must not
 // follow them there.
 func TestElemInkOnlyOnCanvas(t *testing.T) {
-	a := inkApp(t, map[ThemeFontElem]int{ElemServerChatlog: 139})
-	if _, ok := a.elemInk(ElemServerChatlog, false); ok {
+	a := inkApp(t, map[uikit.ThemeFontElem]int{uikit.ElemServerChatlog: 139})
+	if _, ok := a.elemInk(uikit.ElemServerChatlog, false); ok {
 		t.Error("canvas ink leaked to an off-canvas caller")
 	}
-	if got := a.elemInkOr(ElemServerChatlog, false, ColText); got != ColText {
+	if got := a.elemInkOr(uikit.ElemServerChatlog, false, uikit.ColText); got != uikit.ColText {
 		t.Errorf("elemInkOr off-canvas = %v, want the caller's own ColText", got)
 	}
 }
@@ -300,7 +301,7 @@ func TestThemeFontsOffClearsInk(t *testing.T) {
 		res.backdropLuma[el], res.backdropSampled[el] = 139, true
 	}
 	a.landThemeFonts(res)
-	for el := ThemeFontElem(0); el < ThemeFontElemCount; el++ {
+	for el := uikit.ThemeFontElem(0); el < uikit.ThemeFontElemCount; el++ {
 		if _, ok := a.elemInk(el, true); ok {
 			t.Errorf("%s still carries theme ink with the setting off", theme.FontElements[el])
 		}
@@ -327,12 +328,12 @@ func TestElemInkSurvivesAUserFontOverride(t *testing.T) {
 	th := loadAceAttorney2x(t)
 	res := &themeApply{}
 	res.buildThemeFontTable(th, nil)
-	res.backdropLuma[ElemServerChatlog], res.backdropSampled[ElemServerChatlog] = 139, true
+	res.backdropLuma[uikit.ElemServerChatlog], res.backdropSampled[uikit.ElemServerChatlog] = 139, true
 	a.landThemeFonts(res)
-	if _, ok := a.elemInk(ElemServerChatlog, true); !ok {
+	if _, ok := a.elemInk(uikit.ElemServerChatlog, true); !ok {
 		t.Error("a user FONT override must not drop the theme's COLOURS")
 	}
-	if a.themeFonts.e[ElemServerChatlog].face != 0 {
+	if a.themeFonts.e[uikit.ElemServerChatlog].face != 0 {
 		t.Error("...but it must still drop the theme's face")
 	}
 }
@@ -341,10 +342,10 @@ func TestElemInkSurvivesAUserFontOverride(t *testing.T) {
 // Pointer return or a captured method value would each cost an allocation on the
 // render path.
 func TestElemInkZeroAlloc(t *testing.T) {
-	a := inkApp(t, map[ThemeFontElem]int{ElemServerChatlog: 139})
+	a := inkApp(t, map[uikit.ThemeFontElem]int{uikit.ElemServerChatlog: 139})
 	if n := testing.AllocsPerRun(1000, func() {
-		_, _ = a.elemInk(ElemICChatlog, true)
-		_ = a.elemInkOr(ElemServerChatlog, true, ColText)
+		_, _ = a.elemInk(uikit.ElemICChatlog, true)
+		_ = a.elemInkOr(uikit.ElemServerChatlog, true, uikit.ColText)
 	}); n != 0 {
 		t.Errorf("elemInk allocated %v per call, want 0", n)
 	}

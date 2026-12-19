@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // focusTestApp is a courtroom App with nothing focused.
 func focusTestApp(t testing.TB) *App {
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
 	a.screen = ScreenCourtroom
 	return a
 }
@@ -264,7 +265,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 		{"a capture owns the key", true, false, true, sdl.K_m, 0},
 		{"no key this frame", true, false, false, 0, 0},
 	} {
-		a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
+		a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
 		var mod uint16
 		if tc.alt {
 			mod |= sdl.KMOD_ALT
@@ -282,7 +283,7 @@ func TestBareBindKeyRequiresAlt(t *testing.T) {
 	}
 	// Focus is deliberately NOT a fence any more: an Alt chord is never text, so a
 	// bind must still fire while the user is in the chat box.
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
 	keyDown(a.ctx, sdl.K_m, sdl.KMOD_ALT)
 	a.ctx.Focus(icFieldID)
 	if a.bareBindKey() != sdl.K_m {

@@ -14,6 +14,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // courtroomModalOpeners is one "open it" function per row of courtroomModals, in the
@@ -111,11 +112,6 @@ func stageThemedEditorFixture(t *testing.T) (*App, int32, int32, func()) {
 	a.layoutEdit, a.layoutSnap = true, false
 	return a, w, h, cleanup
 }
-
-// layoutEditorBannerText mirrors drawLayoutEditor's own banner string. Rasterized
-// nowhere else in the client, so finding it in a freshly purged text cache is proof
-// the editor's overlay drew this frame.
-const layoutEditorBannerText = "LAYOUT EDIT — drag = move, arrows = nudge 1 px (Ctrl = grid), corner grip = resize, Tab = cycle, R = rotate, right-click = reset, Ctrl+Z/Y = undo, Esc = exit"
 
 // TestThemedEditorSurvivesAnOpenCourtroomModal is the BLOCKING regression: the themed
 // courtroom could hard-lock.
@@ -343,7 +339,7 @@ func TestTabStripPaintLatchIsClearOffTheCourtroom(t *testing.T) {
 func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -414,7 +410,7 @@ func TestTabStripDragIsExactAtEveryScale(t *testing.T) {
 func TestTabStripBoxSurvivesADiscardedDrag(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -664,7 +660,7 @@ func TestMagnetSeesTheLiveTabStripNotTheInertSeed(t *testing.T) {
 func TestSnappedTabStripDragStaysOnTheStrip(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}
@@ -741,7 +737,7 @@ const stripGridDragDY = int32(143)
 func TestSnappedTabStripLandsOnTheWindowGrid(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	ctx, err := NewCtx(ren, nil)
+	ctx, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Skipf("Ctx unavailable: %v", err)
 	}

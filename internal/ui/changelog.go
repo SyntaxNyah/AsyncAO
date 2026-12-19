@@ -7,6 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
@@ -28,25 +29,25 @@ const (
 // buildChangelogBlocks styles the embedded changelog's blocks: "## " is a version header (tagged when it names the
 // running build), "### " a sub-header, the "# " title is dropped (the screen shows its own). The file is shipped, not
 // server input, so it needs no cap.
-func buildChangelogBlocks() []MarkdownBlock {
+func buildChangelogBlocks() []uikit.MarkdownBlock {
 	cur := strings.TrimPrefix(strings.TrimSpace(update.Version), "v")
 	markInstalled := !update.IsDev()
-	src := ParseMarkdown(changelogMD, ColText)
-	out := make([]MarkdownBlock, 0, len(src))
+	src := uikit.ParseMarkdown(changelogMD, uikit.ColText)
+	out := make([]uikit.MarkdownBlock, 0, len(src))
 	for _, b := range src {
 		switch b.Level {
-		case MarkdownTitle:
+		case uikit.MarkdownTitle:
 			continue
-		case MarkdownSection:
+		case uikit.MarkdownSection:
 			if markInstalled && changelogHeaderMatches(b.Text, cur) {
 				b.Text += changelogInstalledTag
 			}
-			b.Color, b.Gap = ColAccent, changelogVersionGap
+			b.Color, b.Gap = uikit.ColAccent, changelogVersionGap
 			if len(out) == 0 {
 				b.Gap = 0 // a header opening the screen hugs the top hairline
 			}
-		case MarkdownSub:
-			b.Color = ColTextDim
+		case uikit.MarkdownSub:
+			b.Color = uikit.ColTextDim
 		}
 		out = append(out, b)
 	}
@@ -80,30 +81,30 @@ func (a *App) markChangelogSeen() {
 
 func (a *App) drawChangelog(w, h int32) {
 	c := a.ctx
-	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
+	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 
 	// One text column; the header row sits on the same margins so the title, the text and Back line up.
-	colW := w - 2*pad - ScrollBarW - 2*pad
+	colW := w - 2*pad - uikit.ScrollBarW - 2*pad
 	colW = value.Clamp(colW, 200, aboutMaxColW)
-	x0 := (w - ScrollBarW - colW) / 2
+	x0 := (w - uikit.ScrollBarW - colW) / 2
 	if x0 < pad {
 		x0 = pad
 	}
 
 	// Content starts below the app-chrome band.
 	hdrY := a.topChromeH() + pad
-	c.Heading(x0, hdrY, "What's New — Version History", ColText)
+	c.Heading(x0, hdrY, "What's New — Version History", uikit.ColText)
 	sub := "You're running AsyncAO " + strings.TrimSpace(update.Version)
 	if update.IsDev() {
 		sub = "You're running a development build"
 	}
-	c.Label(x0, hdrY+30, sub, ColTextDim)
+	c.Label(x0, hdrY+30, sub, uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: x0 + colW - changelogBackW, Y: hdrY, W: changelogBackW, H: btnH}, "Back") {
 		a.screen = a.prevScreen
 		return
 	}
 	top := hdrY + 56
-	c.Fill(sdl.Rect{X: x0, Y: top - 10, W: colW, H: 1}, ColPanelHi) // hairline under the header, column wide
+	c.Fill(sdl.Rect{X: x0, Y: top - 10, W: colW, H: 1}, uikit.ColPanelHi) // hairline under the header, column wide
 	viewH := h - top - pad
 
 	if a.changelogBlocks == nil {
@@ -112,8 +113,8 @@ func (a *App) drawChangelog(w, h int32) {
 	view := sdl.Rect{X: x0, Y: top, W: colW, H: viewH}
 	contentH := c.MarkdownHeight(a.changelogBlocks, colW) + pad
 
-	a.changelogScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * ScrollStepPx
-	track := sdl.Rect{X: w - ScrollBarW - pad, Y: top, W: ScrollBarW, H: viewH}
+	a.changelogScroll -= c.WheelIn(sdl.Rect{X: 0, Y: top, W: w, H: viewH}) * uikit.ScrollStepPx
+	track := sdl.Rect{X: w - uikit.ScrollBarW - pad, Y: top, W: uikit.ScrollBarW, H: viewH}
 	a.changelogScroll = c.VScrollbar("changelogbar", track, a.changelogScroll, contentH, viewH)
 
 	c.DrawMarkdown(a.changelogBlocks, view, a.changelogScroll)

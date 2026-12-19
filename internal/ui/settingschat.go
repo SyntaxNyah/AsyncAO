@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // drawSettingsChat: message timing, typing, casing alerts, callwords, and the ignore / mod sections.
@@ -55,7 +56,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	}
 	y += 28
 	if hcOn {
-		c.Label(pad+16, y+4, "Clear key:", ColTextDim)
+		c.Label(pad+16, y+4, "Clear key:", uikit.ColTextDim)
 		keyLabel := hcKey
 		if a.holdKeyArmed {
 			keyLabel = "press a key…  (Esc cancels)"
@@ -74,7 +75,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		if next := a.sliderRow(y, "  Hold time (ms)", hcMs, 100, config.MinHoldClearMs, config.MaxHoldClearMs); next != hcMs {
 			a.d.Prefs.SetHoldClearMs(next)
 		}
-		c.Label(pad+270, y+4, "how long to hold before it clears (default 1.5 s)", ColTextDim)
+		c.Label(pad+270, y+4, "how long to hold before it clears (default 1.5 s)", uikit.ColTextDim)
 		y += 30
 	}
 
@@ -84,21 +85,21 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WordDelete = next })
 	}
 	y += 24
-	c.Label(pad+16, y, "In any text box. Off restores plain-key behavior.", ColTextDim)
+	c.Label(pad+16, y, "In any text box. Off restores plain-key behavior.", uikit.ColTextDim)
 	y += 22
 
 	// Message timing (AO2-Client options.ini parity); applies live.
-	c.Label(pad, y, "Text speed — how the IC chatbox plays messages:", ColTextDim)
+	c.Label(pad, y, "Text speed — how the IC chatbox plays messages:", uikit.ColTextDim)
 	y += 20
 	crawl, stay, rate := a.d.Prefs.Load().Timing()
 	crawl = a.sliderRow(y, "Text crawl ms", crawl, 5, config.MinTextCrawlMs, config.MaxTextCrawlMs)
-	c.Label(pad+270, y+4, "delay between letters (higher = slower, easier to read)", ColTextDim)
+	c.Label(pad+270, y+4, "delay between letters (higher = slower, easier to read)", uikit.ColTextDim)
 	y += 26
 	stay = a.sliderRow(y, "Text stay ms", stay, 100, 0, config.MaxTextStayMs)
-	c.Label(pad+270, y+4, "pause after a message finishes before the next plays", ColTextDim)
+	c.Label(pad+270, y+4, "pause after a message finishes before the next plays", uikit.ColTextDim)
 	y += 26
 	rate = a.sliderRow(y, "Chat limit ms", rate, 100, 0, config.MaxChatRateLimitMs)
-	c.Label(pad+270, y+4, "smallest gap between YOUR sent messages (anti-spam)", ColTextDim)
+	c.Label(pad+270, y+4, "smallest gap between YOUR sent messages (anti-spam)", uikit.ColTextDim)
 	y += 30
 	if c0, s0, r0 := a.d.Prefs.Load().Timing(); c0 != crawl || s0 != stay || r0 != rate {
 		a.d.Prefs.SetTiming(crawl, stay, rate)
@@ -119,13 +120,13 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	c.Tooltip(sdl.Rect{X: pad, Y: y, W: 22 + c.TextWidth(cuLabel), H: 16},
 		"Off (default): the original AO2 client's queue — every IC message plays in full and in order (nothing cut off), but a roomful of webAO users can leave you minutes behind. On: in a packed room, queued messages skip their animations so chat stays at real-time — like webAO. The IC log keeps every line either way.")
 	y += 26
-	c.Label(pad+22, y, "Unchecked (default): the original AO2 client's queue — every message plays out in full and in order, nothing skipped (busy webAO rooms may lag you).", ColTextDim)
+	c.Label(pad+22, y, "Unchecked (default): the original AO2 client's queue — every message plays out in full and in order, nothing skipped (busy webAO rooms may lag you).", uikit.ColTextDim)
 	y += 18
-	c.Label(pad+22, y, "Checked: webAO pacing — in a busy room, backlog messages skip their animation to keep chat current (they can flash past).", ColTextDim)
+	c.Label(pad+22, y, "Checked: webAO pacing — in a busy room, backlog messages skip their animation to keep chat current (they can flash past).", uikit.ColTextDim)
 	y += 22
 	if cuOn {
 		nt := a.numberRow(y, "Catch up after", cuThresh, 1, 1, 50)
-		c.Label(pad+270, y+4, "fast-forward once at least this many messages are waiting (1 = stay on the newest)", ColTextDim)
+		c.Label(pad+270, y+4, "fast-forward once at least this many messages are waiting (1 = stay on the newest)", uikit.ColTextDim)
 		if nt != cuThresh {
 			a.d.Prefs.SetCatchUp(cuOn, nt)
 			a.applyTimingTo(a.activeState().room)
@@ -171,7 +172,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Chat log")
 	// IC log depth: how many IC lines the on-screen log keeps; type a number, or press the infinity button for no cap.
-	c.Label(pad, y+4, "IC log depth:", ColText)
+	c.Label(pad, y+4, "IC log depth:", uikit.ColText)
 	depth := a.d.Prefs.Load().ICLogDepthVal
 	depthFieldID := "iclogdepth"
 	depthField := sdl.Rect{X: pad + 150, Y: y, W: 64, H: fieldH}
@@ -219,7 +220,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	c.Tooltip(depthField, "How many IC lines the on-screen log keeps before the oldest scrolls away. Type an exact number, or press ∞ to never cap it.")
 	depthInf := sdl.Rect{X: depthField.X + depthField.W + 6, Y: y, W: 28, H: btnH}
 	if depth == config.ICLogDepthUnlimited {
-		c.Fill(sdl.Rect{X: depthInf.X - 2, Y: depthInf.Y - 2, W: depthInf.W + 4, H: depthInf.H + 4}, ColAccent)
+		c.Fill(sdl.Rect{X: depthInf.X - 2, Y: depthInf.Y - 2, W: depthInf.W + 4, H: depthInf.H + 4}, uikit.ColAccent)
 	}
 	if c.Button(depthInf, "∞") {
 		if depth == config.ICLogDepthUnlimited {
@@ -256,7 +257,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	} else if depth > 0 {
 		depthLbl = strconv.Itoa(depth) + " lines"
 	}
-	c.Label(depthInf.X+depthInf.W+8, y+4, depthLbl, ColAccent)
+	c.Label(depthInf.X+depthInf.W+8, y+4, depthLbl, uikit.ColAccent)
 	y += 28
 
 	// Per-area IC scrollback (opt-in): each visited area keeps its own log.
@@ -343,11 +344,11 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Area list")
 	// Current-area highlight: the row you are in is coloured in the player list and mod dashboard; blank = green.
-	c.Label(pad, y+4, "Your area's colour:", ColTextDim)
+	c.Label(pad, y+4, "Your area's colour:", uikit.ColTextDim)
 	areaHex := a.d.Prefs.Load().AreaHighlightHex
 	sw := sdl.Rect{X: pad + 160, Y: y + 1, W: 18, H: 18}
 	c.Fill(sw, a.areaHighlightCol())
-	c.Border(sw, ColTextDim)
+	c.Border(sw, uikit.ColTextDim)
 	if next, _ := c.TextField("areahicol", sdl.Rect{X: pad + 186, Y: y, W: 110, H: fieldH}, areaHex, "rrggbb"); next != areaHex {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.AreaHighlightHex = next })
 	}
@@ -358,7 +359,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	if c.Button(sdl.Rect{X: pad + 306, Y: y - 1, W: 64, H: 22}, wheelLbl) {
 		a.activeScreen().showAreaWheel = !a.activeScreen().showAreaWheel
 	}
-	c.LabelClipped(pad+378, y+4, w-pad-378-ScrollBarW, "hex like 4ac96c — blank = the stock green; marks the area you're in", ColTextDim)
+	c.LabelClipped(pad+378, y+4, w-pad-378-uikit.ScrollBarW, "hex like 4ac96c — blank = the stock green; marks the area you're in", uikit.ColTextDim)
 	y += 32
 	if a.activeScreen().showAreaWheel {
 		// The shared inline colour wheel (drawWheelPicker), writing back as hex; the extra button restores green.
@@ -401,7 +402,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	}
 	y += 30
 	// Callwords manager: type a word (or paste "a, b, c") and Add; each shows with a x to remove.
-	c.Label(pad, y+4, "Add word(s):", ColTextDim)
+	c.Label(pad, y+4, "Add word(s):", uikit.ColTextDim)
 	var callCommit bool
 	settings.callAddInput, callCommit = c.TextField("callwordadd", sdl.Rect{X: pad + 130, Y: y, W: 400, H: fieldH}, settings.callAddInput, "your name, nickname… (comma-separates; flash + sound when seen in IC/OOC)")
 	if c.Button(sdl.Rect{X: pad + 540, Y: y, W: 70, H: btnH}, "+ Add") || callCommit {
@@ -414,22 +415,22 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	}
 	y += 26
 	// Whole-word match by default, trailing * for the loose prefix shorthand; one dim line keeps the layout.
-	c.Label(pad+130, y, "Matched as whole words — add a trailing * for a loose prefix (e.g. obj* catches \"objection\").", ColTextDim)
+	c.Label(pad+130, y, "Matched as whole words — add a trailing * for a loose prefix (e.g. obj* catches \"objection\").", uikit.ColTextDim)
 	y += 22
 	if words := a.d.Prefs.Load().CallWords(); len(words) > 0 {
 		for _, w := range words {
 			if c.Button(sdl.Rect{X: pad + 28, Y: y, W: 20, H: 18}, "×") {
 				a.d.Prefs.RemoveCallWord(w)
 			}
-			c.LabelClipped(pad+56, y+1, 320, w, ColText)
+			c.LabelClipped(pad+56, y+1, 320, w, uikit.ColText)
 			y += 24
 		}
 	} else {
-		c.Label(pad+28, y+1, "No callwords yet — add your name to get pinged when it's said.", ColTextDim)
+		c.Label(pad+28, y+1, "No callwords yet — add your name to get pinged when it's said.", uikit.ColTextDim)
 		y += 24
 	}
 	y += 6
-	c.Label(pad, y+4, "Callword sound:", ColTextDim)
+	c.Label(pad, y+4, "Callword sound:", uikit.ColTextDim)
 	if next, _ := c.TextField("cwsound", sdl.Rect{X: pad + 130, Y: y, W: 480, H: fieldH}, a.d.Prefs.Load().CallwordSoundFile, "custom .wav/.ogg/.mp3/.opus path (blank = built-in ping)"); next != a.d.Prefs.Load().CallwordSoundFile {
 		a.d.Prefs.SetCallwordSoundPath(next)
 	}
@@ -442,7 +443,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 			a.d.Audio.PlayAlert()
 		}
 	}
-	c.Label(pad+260, y+6, "play the alert sound now to check it works", ColTextDim)
+	c.Label(pad+260, y+6, "play the alert sound now to check it works", uikit.ColTextDim)
 	y += 34
 	ct := a.d.Prefs.Load().CallwordToast
 	if next := c.Checkbox(pad, y, "Toast when a callword is heard (ON by default): a popup names the word, like the modcall toast.", ct); next != ct {
@@ -494,7 +495,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 	// (courtroom.cpp:2340, :2348, :2356), which clears each pick only when the option is off. AO2 ships them on;
 	// AsyncAO ships them off so picks reset after every send, like the one-shot Screenshake/Realization arms.
 	y = a.settingsSection(y, w, "Sending a message")
-	y = a.settingsDesc(pad, y, "What the IC bar does to itself after you press Enter. These are Attorney Online's own options, shipped with AsyncAO's defaults (reset after every send).", ColTextDim)
+	y = a.settingsDesc(pad, y, "What the IC bar does to itself after you press Enter. These are Attorney Online's own options, shipped with AsyncAO's defaults (reset after every send).", uikit.ColTextDim)
 	y += 6
 	ssnd := a.d.Prefs.Load().StickySounds
 	if next := c.Checkbox(pad, y, "Sticky sounds (OFF by default): keep the SFX dropdown's pick after sending, instead of returning it to Default", ssnd); next != ssnd {
@@ -516,7 +517,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.SFXOnIdle = next })
 	}
 	y += 26
-	y = a.settingsDesc(pad, y, "AO plays a message's sound off its pre-animation stage, so a line sent with Pre unticked is silent at everyone else's client no matter which SFX you picked. On, the message is marked as having a pre-animation with an empty animation name and no delay, which is how the sound gets heard without anything actually playing. This is Attorney Online's own \"Always Send SFX\"; it ships off there too.", ColTextDim)
+	y = a.settingsDesc(pad, y, "AO plays a message's sound off its pre-animation stage, so a line sent with Pre unticked is silent at everyone else's client no matter which SFX you picked. On, the message is marked as having a pre-animation with an empty animation name and no delay, which is how the sound gets heard without anything actually playing. This is Attorney Online's own \"Always Send SFX\"; it ships off there too.", uikit.ColTextDim)
 	y += 10
 
 	y = a.settingsSection(y, w, "Messages & connection")
@@ -622,17 +623,17 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		}
 		y += 30
 	} else {
-		c.Label(pad, y+2, "Per-SFX mute: the last emote sound effect you hear gets a one-click Mute button here.", ColTextDim)
+		c.Label(pad, y+2, "Per-SFX mute: the last emote sound effect you hear gets a one-click Mute button here.", uikit.ColTextDim)
 		y += 26
 	}
 	if list := a.d.Prefs.Load().MutedSFXList(); len(list) > 0 {
-		c.Label(pad, y+2, "Muted sound effects (× to unmute):", ColTextDim)
+		c.Label(pad, y+2, "Muted sound effects (× to unmute):", uikit.ColTextDim)
 		y += 22
 		for _, name := range list {
 			if c.Button(sdl.Rect{X: pad + 12, Y: y, W: 20, H: 18}, "×") {
 				a.d.Prefs.UnmuteSFX(name)
 			}
-			c.LabelClipped(pad+40, y+1, 360, name, ColText)
+			c.LabelClipped(pad+40, y+1, 360, name, uikit.ColText)
 			y += 24
 		}
 		y += 6
@@ -640,7 +641,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	// Per-character blip volume: the scale multiplies the global blip volume (100% = no change). The last speaker
 	// gets a quick slider; adjusted characters are listed below with a x that resets to 100%.
-	c.Label(pad, y+2, "Per-character blip volume (typing-sound loudness, 100% = unchanged):", ColTextDim)
+	c.Label(pad, y+2, "Per-character blip volume (typing-sound loudness, 100% = unchanged):", uikit.ColTextDim)
 	y += 22
 	if a.activeScreen().lastBlipChar != "" {
 		cur := a.d.Prefs.Load().BlipVolumeFor(a.activeScreen().lastBlipChar)
@@ -649,7 +650,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		}
 		y += 28
 	} else {
-		c.Label(pad+12, y+1, "The last character to speak gets a quick slider here.", ColTextDim)
+		c.Label(pad+12, y+1, "The last character to speak gets a quick slider here.", uikit.ColTextDim)
 		y += 24
 	}
 	if vols := a.d.Prefs.Load().BlipVolumes(); len(vols) > 0 {
@@ -662,12 +663,12 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 			if c.Button(sdl.Rect{X: pad + 12, Y: y, W: 20, H: 18}, "×") {
 				a.d.Prefs.SetBlipVolume(name, 100) // reset to default (100% = unchanged)
 			}
-			c.LabelClipped(pad+40, y+1, 124, name, ColText)
+			c.LabelClipped(pad+40, y+1, 124, name, uikit.ColText)
 			track := sdl.Rect{X: pad + 170, Y: y + 1, W: 110, H: 16}
 			if nv := int(c.Slider("blipvol:"+name, track, int32(vols[name]), 100)); nv != vols[name] {
 				a.d.Prefs.SetBlipVolume(name, nv)
 			}
-			c.Label(track.X+track.W+8, y+1, fmt.Sprintf("%3d%%", vols[name]), ColAccent)
+			c.Label(track.X+track.W+8, y+1, fmt.Sprintf("%3d%%", vols[name]), uikit.ColAccent)
 			y += 24
 		}
 		y += 6
@@ -675,10 +676,10 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	y = a.settingsSection(y, w, "Ignored players")
 	if a.activeState().serverKey == "" {
-		c.Label(pad, y+4, "Ignored: connect to a server to manage its ignore list.", ColTextDim)
+		c.Label(pad, y+4, "Ignored: connect to a server to manage its ignore list.", uikit.ColTextDim)
 		y += 30
 	} else {
-		c.Label(pad, y+4, "Ignored:", ColText)
+		c.Label(pad, y+4, "Ignored:", uikit.ColText)
 		if settings.ignoreKey != a.activeState().serverKey { // reload buffer per server
 			settings.ignoreInput = strings.Join(a.d.Prefs.Load().ServerIgnored(a.activeState().serverKey), ", ")
 			settings.ignoreKey = a.activeState().serverKey
@@ -690,7 +691,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 			settings.statusLine = "Ignore list saved for this server."
 		}
 		y += 28
-		c.Label(pad+110, y, "Ignored players' IC + OOC are hidden entirely (no log, no sprite, no blip). Edit here to un-ignore someone who's left. Use the Ignore button on player rows too.", ColTextDim)
+		c.Label(pad+110, y, "Ignored players' IC + OOC are hidden entirely (no log, no sprite, no blip). Edit here to un-ignore someone who's left. Use the Ignore button on player rows too.", uikit.ColTextDim)
 		y += 24
 	}
 
@@ -714,7 +715,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 
 	// Mod-command feedback sounds: fire when your own /ban /kick /mute lands in OOC, on mod actions you can see, and
 	// when you are kicked or banned. Each has a toggle and optional custom file (blank = built-in).
-	c.Label(pad, y, "Mod-command SFX — play a sound when a ban / kick / mute happens (blank file = built-in default):", ColTextDim)
+	c.Label(pad, y, "Mod-command SFX — play a sound when a ban / kick / mute happens (blank file = built-in default):", uikit.ColTextDim)
 	y += 24
 	type modSFXRow struct {
 		label  string

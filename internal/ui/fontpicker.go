@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -135,21 +136,21 @@ func (a *App) fontFamilyField(id string, r sdl.Rect, value, placeholder string) 
 	if n == 0 {
 		fp.listR = sdl.Rect{}
 		if fp.loading {
-			c.Label(r.X, r.Y+r.H+fontPickTextInset/2, "Listing fonts…", ColTextDim)
+			c.Label(r.X, r.Y+r.H+fontPickTextInset/2, "Listing fonts…", uikit.ColTextDim)
 			return next, fontPickRowH
 		}
 		return next, 0
 	}
 	list := sdl.Rect{X: r.X, Y: r.Y + r.H + 2, W: r.W, H: int32(n) * fontPickRowH}
-	c.Fill(list, ColPanel)
-	c.Border(list, ColAccent)
+	c.Fill(list, uikit.ColPanel)
+	c.Border(list, uikit.ColAccent)
 	for i := range n {
 		row := sdl.Rect{X: list.X + 1, Y: list.Y + int32(i)*fontPickRowH, W: list.W - 2, H: fontPickRowH}
 		name := fp.names[fp.match[i]]
 		if c.Hovering(row) {
-			c.Fill(row, ColPanelHi)
+			c.Fill(row, uikit.ColPanelHi)
 		}
-		c.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, ColText)
+		c.LabelClipped(row.X+fontPickTextInset, row.Y+(row.H-a.fontLineH())/2, row.W-2*fontPickTextInset, name, uikit.ColText)
 		if pickedLast && c.ClickedIn(row) {
 			next = name
 			c.Blur()

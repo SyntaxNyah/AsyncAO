@@ -6,6 +6,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestExtrasBoxVisibility pins when the floating Extras box draws: opened, in a
@@ -177,7 +178,7 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
 	dr := a.detachedBoxRect(0, w, h)
-	if PointIn(dr.X+5, dr.Y+5, a.extrasBoxRect(w, h)) {
+	if uikit.PointIn(dr.X+5, dr.Y+5, a.extrasBoxRect(w, h)) {
 		t.Skip("detached box overlaps the main box in this layout")
 	}
 
@@ -215,7 +216,7 @@ func TestExtrasDetachedPersistsClosed(t *testing.T) {
 	// Where the (closed) main box would sit must NOT fence.
 	mainR := a.extrasBoxRect(w, h)
 	pointAt(a.ctx, mainR.X+5, mainR.Y+5)
-	if PointIn(pointerX(a.ctx), pointerY(a.ctx), dr) {
+	if uikit.PointIn(pointerX(a.ctx), pointerY(a.ctx), dr) {
 		t.Skip("main box overlaps the torn-off box in this layout")
 	}
 	if a.boxFencesPointer(w, h) {

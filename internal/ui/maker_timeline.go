@@ -6,6 +6,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Scene-maker timeline: a horizontal strip of the scene's events whose widths are proportional to how long each was on
@@ -126,11 +127,11 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	c := a.ctx
 	mx, _ := c.Mouse()
 	evs := a.makerScene.Events
-	c.Label(x, y, "Timeline — width ∝ pacing · click selects · drag a block reorders · ⟦ ⟧ crop · drag the lane below to SCRUB", ColTextDim)
+	c.Label(x, y, "Timeline — width ∝ pacing · click selects · drag a block reorders · ⟦ ⟧ crop · drag the lane below to SCRUB", uikit.ColTextDim)
 	ty := y + 18
 	track := sdl.Rect{X: x, Y: ty, W: w, H: makerTrackH}
-	c.Fill(track, ColPanel)
-	c.Border(track, ColPanelHi)
+	c.Fill(track, uikit.ColPanel)
+	c.Border(track, uikit.ColPanelHi)
 	if len(evs) == 0 {
 		return
 	}
@@ -164,7 +165,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 		}
 		c.Fill(seg, col)
 		if i == a.makerSel { // playhead = the selected event
-			c.Border(seg, ColText)
+			c.Border(seg, uikit.ColText)
 		}
 		if a.makerDragMoved && i == a.makerDragSeg { // the block being moved dims in place; the caret shows its target slot
 			c.Fill(seg, sdl.Color{R: 0, G: 0, B: 0, A: 110})
@@ -181,13 +182,13 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	// Scrub lane: pressing and dragging along it moves the selection to the segment under the cursor, and the preview
 	// re-plays as ensureMakerPreview rebuilds on any makerSel change. Its own lane, so it can't fight the reorder drag.
 	lane := sdl.Rect{X: x, Y: ty + makerTrackH + 2, W: w, H: makerScrubH}
-	c.Fill(lane, ColBackground)
-	c.Border(lane, ColPanelHi)
+	c.Fill(lane, uikit.ColBackground)
+	c.Border(lane, uikit.ColPanelHi)
 	if a.makerSel >= 0 && a.makerSel < len(a.makerSegX) {
 		px := x + a.makerSegX[a.makerSel] + (a.makerSegW[a.makerSel]-makerSegGap)/2 - a.makerTLScroll
 		if px >= x && px <= x+w {
-			c.Fill(sdl.Rect{X: px - 1, Y: lane.Y + 1, W: 2, H: lane.H - 2}, ColAccent)
-			c.Fill(sdl.Rect{X: px - 3, Y: lane.Y + lane.H/2 - 3, W: 6, H: 6}, ColAccent)
+			c.Fill(sdl.Rect{X: px - 1, Y: lane.Y + 1, W: 2, H: lane.H - 2}, uikit.ColAccent)
+			c.Fill(sdl.Rect{X: px - 3, Y: lane.Y + lane.H/2 - 3, W: 6, H: 6}, uikit.ColAccent)
 		}
 	}
 	if press && c.MouseIn(lane) {
@@ -223,8 +224,8 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 	outX := x + a.makerSegX[e] + a.makerSegW[e] - makerSegGap - a.makerTLScroll
 	inH := sdl.Rect{X: inX - makerHandleW/2, Y: ty - 3, W: makerHandleW, H: makerTrackH + 6}
 	outH := sdl.Rect{X: outX - makerHandleW/2, Y: ty - 3, W: makerHandleW, H: makerTrackH + 6}
-	c.Fill(inH, ColAccent)
-	c.Fill(outH, ColAccent)
+	c.Fill(inH, uikit.ColAccent)
+	c.Fill(outH, uikit.ColAccent)
 
 	// Interaction: grab a crop handle on the press edge, else select the clicked block and arm it for a reorder drag.
 	if press {
@@ -294,7 +295,7 @@ func (a *App) drawMakerTimeline(x, y, w int32, press bool) {
 				caretRel = a.makerSegX[g]
 			}
 			caretX := x + caretRel - a.makerTLScroll
-			c.Fill(sdl.Rect{X: caretX - 1, Y: ty - 3, W: 2, H: makerTrackH + 6}, ColAccent)
+			c.Fill(sdl.Rect{X: caretX - 1, Y: ty - 3, W: 2, H: makerTrackH + 6}, uikit.ColAccent)
 		}
 	}
 	if a.makerDragSeg >= 0 && !c.MouseDown() { // release

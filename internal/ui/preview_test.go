@@ -12,20 +12,21 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 func TestUnionRect(t *testing.T) {
 	a := sdl.Rect{X: 10, Y: 20, W: 30, H: 40}   // x[10,40) y[20,60)
 	b := sdl.Rect{X: 100, Y: 200, W: 50, H: 60} // x[100,150) y[200,260)
-	if got, want := UnionRect(a, b), (sdl.Rect{X: 10, Y: 20, W: 140, H: 240}); got != want {
+	if got, want := uikit.UnionRect(a, b), (sdl.Rect{X: 10, Y: 20, W: 140, H: 240}); got != want {
 		t.Fatalf("unionRect = %+v, want %+v", got, want)
 	}
 	// A zero-area rect contributes nothing (so a preview with no captured trigger
 	// still gets a sane corridor = the box alone).
-	if got := UnionRect(sdl.Rect{}, b); got != b {
+	if got := uikit.UnionRect(sdl.Rect{}, b); got != b {
 		t.Fatalf("unionRect(zero,b) = %+v, want %+v", got, b)
 	}
-	if got := UnionRect(a, sdl.Rect{}); got != a {
+	if got := uikit.UnionRect(a, sdl.Rect{}); got != a {
 		t.Fatalf("unionRect(a,zero) = %+v, want %+v", got, a)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // armsTestApp is an App with an effects roster that CONTAINS a realization row —
@@ -19,7 +20,7 @@ func armsTestApp(t *testing.T, names ...string) *App {
 	t.Helper()
 	// macroBind:-1 mirrors NewApp: the zero value reads as "a macro bind capture is
 	// armed" (capturingKey), which would make every focus bounce a no-op.
-	a := newTestApp(t, bareTestApp, &App{ctx: &Ctx{}, macroBind: -1})
+	a := newTestApp(t, bareTestApp, &App{ctx: &uikit.Ctx{}, macroBind: -1})
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.overlayRosters = map[string]*overlayRoster{
 		a.overlayRosterKey(""): {set: theme.MergeOverlayFX(names)},

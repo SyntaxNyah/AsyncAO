@@ -11,6 +11,8 @@ package ui
 import (
 	"testing"
 	"time"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // TestMarqueeConstantsAreAO2s pins the four numbers the port copied out of
@@ -201,7 +203,7 @@ func TestMarqueeSlotSteadyStateAllocatesNothing(t *testing.T) {
 func TestMarqueeTileWidthIsTheDrawnWidth(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}

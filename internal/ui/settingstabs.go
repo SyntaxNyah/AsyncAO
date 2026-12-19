@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // drawSettingsStudio: the Studio tab (scene recording, recordings library and replay, GIF/WebP/Comic export).
@@ -20,11 +21,11 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	w := a.formW2()
 	y = a.drawContentToolsCallout(y, w)
 	y = a.settingsSection(y, w, "Scene recording")
-	c.Label(pad, y, "Record the courtroom to a tiny .aorec replay file — it stores the scene EVENTS (who spoke,", ColTextDim)
+	c.Label(pad, y, "Record the courtroom to a tiny .aorec replay file — it stores the scene EVENTS (who spoke,", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "emote, text, timing), not video — so it's near-free and replays at perfect quality. All off by default.", ColTextDim)
+	c.Label(pad, y, "emote, text, timing), not video — so it's near-free and replays at perfect quality. All off by default.", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "Record: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyRecordScene))+"   ·   Replay last: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyReplayLast))+"   (rebind in Controls). Files save under recordings\\.", ColTextDim)
+	c.Label(pad, y, "Record: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyRecordScene))+"   ·   Replay last: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyReplayLast))+"   (rebind in Controls). Files save under recordings\\.", uikit.ColTextDim)
 	y += 26
 	srb := a.d.Prefs.Load().ShowRecordButton
 	if next := c.Checkbox(pad, y, "Show a small ● Record button on the courtroom stage (OFF by default)", srb); next != srb {
@@ -39,9 +40,9 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	y += 32
 
 	y = a.settingsSection(y, w, "Instant replay (clip what just happened)")
-	c.Label(pad, y, "Optionally keep a rolling buffer of the recent conversation, so the clip key can save the last minute or", ColTextDim)
+	c.Label(pad, y, "Optionally keep a rolling buffer of the recent conversation, so the clip key can save the last minute or", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "two as a .aorec — WITHOUT starting a recording first. Off by default; nothing is kept until you tick it.", ColTextDim)
+	c.Label(pad, y, "two as a .aorec — WITHOUT starting a recording first. Off by default; nothing is kept until you tick it.", uikit.ColTextDim)
 	y += 24
 	ir := a.d.Prefs.Load().InstantReplay
 	if next := c.Checkbox(pad, y, "Pre-record recent conversation (Instant Replay)", ir); next != ir {
@@ -60,53 +61,53 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	y += 30
 	if ir {
 		secs := a.d.Prefs.Load().InstantReplaySecondsValue()
-		c.Label(pad+16, y+4, "Capture window:", ColTextDim)
+		c.Label(pad+16, y+4, "Capture window:", uikit.ColTextDim)
 		track := sdl.Rect{X: pad + 140, Y: y + 5, W: 240, H: 16}
 		lo, hi := config.InstantReplayMinSeconds, config.InstantReplayMaxSeconds
 		if nv := int(c.Slider("ir_window", track, int32(secs-lo), int32(hi-lo))) + lo; nv != secs {
 			a.d.Prefs.SetInstantReplaySeconds(nv)
 			secs = nv
 		}
-		c.Label(track.X+track.W+10, y+4, formatReplayWindow(time.Duration(secs)*time.Second)+"  (10s … 1 hour)", ColAccent)
+		c.Label(track.X+track.W+10, y+4, formatReplayWindow(time.Duration(secs)*time.Second)+"  (10s … 1 hour)", uikit.ColAccent)
 		y += 26
-		c.Label(pad+16, y, "Clip the last window: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyClipReplay))+"  (rebind in Controls). Saves to recordings\\ — open it in the Scene Maker to trim/export.", ColTextDim)
+		c.Label(pad+16, y, "Clip the last window: Ctrl+"+strings.ToUpper(a.hotkeyFor(hotkeyClipReplay))+"  (rebind in Controls). Saves to recordings\\ — open it in the Scene Maker to trim/export.", uikit.ColTextDim)
 		y += 22
 	}
 	y += 6
 
 	y = a.settingsSection(y, w, "Scene maker")
-	c.Label(pad, y, "Build a scene from scratch — or edit a recording — line by line: pick the character, emote, text,", ColTextDim)
+	c.Label(pad, y, "Build a scene from scratch — or edit a recording — line by line: pick the character, emote, text,", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "background and music, set the Origin/CDN the assets load from, then Preview and Save a .aorec.", ColTextDim)
+	c.Label(pad, y, "background and music, set the Origin/CDN the assets load from, then Preview and Save a .aorec.", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, ".aorec files are plain text (JSON) — you can also open one in any text editor to tweak it by hand.", ColTextDim)
+	c.Label(pad, y, ".aorec files are plain text (JSON) — you can also open one in any text editor to tweak it by hand.", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "The Scene Maker's ⇄ .demo button writes scenes AO2's own demo player can watch (import a .demo above).", ColTextDim)
+	c.Label(pad, y, "The Scene Maker's ⇄ .demo button writes scenes AO2's own demo player can watch (import a .demo above).", uikit.ColTextDim)
 	y += 26
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "🎬 New scene") {
 		a.newScene()
 	}
-	c.Label(pad+162, y+5, "opens the in-app Scene Maker (works offline — no server needed)", ColTextDim)
+	c.Label(pad+162, y+5, "opens the in-app Scene Maker (works offline — no server needed)", uikit.ColTextDim)
 	y += 36
 
 	y = a.settingsSection(y, w, "Recordings")
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 150, H: btnH}, "📁 Open folder") {
 		a.openRecordingsFolder()
 	}
-	c.Label(pad+162, y+5, "the default recordings\\ folder (next to AsyncAO) where .aorec files are saved", ColTextDim)
+	c.Label(pad+162, y+5, "the default recordings\\ folder (next to AsyncAO) where .aorec files are saved", uikit.ColTextDim)
 	y += 32
 	// Settings only, never the render path, so the directory read is fine.
 	recs := listRecordings()
 	if len(recs) == 0 {
-		c.Label(pad, y+4, "No recordings yet — press the Record key (or the on-stage button) during a scene.", ColTextDim)
+		c.Label(pad, y+4, "No recordings yet — press the Record key (or the on-stage button) during a scene.", uikit.ColTextDim)
 		y += 26
 	} else {
-		c.Label(pad, y+4, "Newest first — Play watches it back (it plays over the screen; ■ Stop to end):", ColText)
+		c.Label(pad, y+4, "Newest first — Play watches it back (it plays over the screen; ■ Stop to end):", uikit.ColText)
 		y += 26
 		const maxShow = 12
 		for i, r := range recs {
 			if i >= maxShow {
-				c.Label(pad+16, y+4, "… and "+strconv.Itoa(len(recs)-maxShow)+" more in the recordings\\ folder.", ColTextDim)
+				c.Label(pad+16, y+4, "… and "+strconv.Itoa(len(recs)-maxShow)+" more in the recordings\\ folder.", uikit.ColTextDim)
 				y += 24
 				break
 			}
@@ -125,16 +126,16 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 			if c.Button(sdl.Rect{X: pad + 282, Y: y, W: 82, H: btnH}, "🖼 Comic") {
 				a.sceneExportFromPath(r.path, exportComic) // single PNG storyboard page (pure Go)
 			}
-			c.LabelClipped(pad+368, y+4, w-pad-368-ScrollBarW, r.name, ColText)
+			c.LabelClipped(pad+368, y+4, w-pad-368-uikit.ScrollBarW, r.name, uikit.ColText)
 			y += 28
 		}
 	}
 	y += 10
 
 	y = a.settingsSection(y, w, "Replay playback")
-	c.Label(pad, y, "How fast a replay plays. Lower = slower, so the whole message types out and lingers long enough", ColTextDim)
+	c.Label(pad, y, "How fast a replay plays. Lower = slower, so the whole message types out and lingers long enough", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "to read; higher = a quick recap. 100% is the readable default — adjusts live while a replay runs.", ColTextDim)
+	c.Label(pad, y, "to read; higher = a quick recap. 100% is the readable default — adjusts live while a replay runs.", uikit.ColTextDim)
 	y += 26
 	// Bounds mirror the config clamp.
 	const (
@@ -149,9 +150,9 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	y += 32
 
 	y = a.settingsSection(y, w, "Export to GIF / WebP / Video")
-	c.Label(pad, y, "Turn a recording into a shareable animation. Use 🎞 GIF (works everywhere) or 🎬 WebP (true-colour, smaller)", ColTextDim)
+	c.Label(pad, y, "Turn a recording into a shareable animation. Use 🎞 GIF (works everywhere) or 🎬 WebP (true-colour, smaller)", uikit.ColTextDim)
 	y += 18
-	c.Label(pad, y, "on a recording above, or build one in the Scene Maker. These settings apply to every export:", ColTextDim)
+	c.Label(pad, y, "on a recording above, or build one in the Scene Maker. These settings apply to every export:", uikit.ColTextDim)
 	y += 26
 	y = a.drawExportOptions(a.formX, y, false) // speed lives in the Replay-playback section above
 	return y
@@ -206,7 +207,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	winW := w // real window width, kept for the aspect-true fit preview
 	w = a.formW2()
 	y = a.settingsSection(y, w, "Theme")
-	c.Label(pad, y+4, "Theme:", ColText)
+	c.Label(pad, y+4, "Theme:", uikit.ColText)
 	// Direct-jump dropdown; the < > buttons stay for fine stepping.
 	selIdx := 0
 	for i, n := range settings.themeList {
@@ -230,7 +231,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 			a.themeResizeArmGen = a.applyThemeAsync()
 		}
 	} else {
-		c.Label(pad+60, y+6, settings.themeName, ColAccent)
+		c.Label(pad+60, y+6, settings.themeName, uikit.ColAccent)
 	}
 	if c.Button(sdl.Rect{X: pad + 308, Y: y, W: 26, H: btnH}, "<") {
 		a.cycleTheme(-1)
@@ -239,12 +240,12 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 		a.cycleTheme(1)
 	}
 	if settings.themeBusy {
-		c.Label(pad+372, y+6, "scanning...", ColTextDim)
+		c.Label(pad+372, y+6, "scanning...", uikit.ColTextDim)
 	} else {
-		c.Label(pad+372, y+6, themeFoundText(settings.themeList), ColTextDim)
+		c.Label(pad+372, y+6, themeFoundText(settings.themeList), uikit.ColTextDim)
 	}
 	y += 32
-	c.Label(pad, y+4, "Theme folder:", ColText)
+	c.Label(pad, y+4, "Theme folder:", uikit.ColText)
 	settings.themeDir, _ = c.TextField("themedir", sdl.Rect{X: pad + 130, Y: y, W: 320, H: fieldH}, settings.themeDir, `optional root holding themes\<name> — or drop a folder anywhere`)
 	if c.Button(sdl.Rect{X: pad + 460, Y: y, W: 130, H: btnH}, "Apply & rescan") {
 		a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
@@ -276,7 +277,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 		})
 
 	}
-	c.Label(pad+340, y+4, "gap between emote icons (default 6 px; 0 butts them together). AO2 themes keep their own spacing.", ColTextDim)
+	c.Label(pad+340, y+4, "gap between emote icons (default 6 px; 0 butts them together). AO2 themes keep their own spacing.", uikit.ColTextDim)
 	y += 30
 	// Built-in look is the main layout; "Legacy Developer" restores the old developer layout (OOC in a tab).
 	legacy := a.d.Prefs.Load().LegacyDevTheme
@@ -312,14 +313,14 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	y = a.drawPanelFontSettings(y, w)
 
 	// Theme fit: how the theme's fixed design size fills the window.
-	c.Label(pad, y+4, "Theme fit:", ColText)
+	c.Label(pad, y+4, "Theme fit:", uikit.ColText)
 	fit := a.d.Prefs.Load().ThemeFit
 	if next, changed := c.Dropdown("themefit", sdl.Rect{X: pad + 90, Y: y, W: 230, H: fieldH}, themeFitLabels, themeFitRow(fit)); changed {
 		fit = themeFitModeAt(next) // rows are ordered for the user, modes for the disk
 		a.d.Prefs.SetThemeFit(fit)
 		a.invalidateThemeCanvases() // both canvases re-fit under the new mode
 	}
-	c.LabelClipped(pad+330, y+4, w-pad-330-ScrollBarW, "applies under a theme that drives the courtroom layout (above)", ColTextDim)
+	c.LabelClipped(pad+330, y+4, w-pad-330-uikit.ScrollBarW, "applies under a theme that drives the courtroom layout (above)", uikit.ColTextDim)
 	y += 30
 	if fit == config.ThemeFitCustom {
 		// Big interactive preview (window-shaped): drag to pan, scroll to zoom.
@@ -358,12 +359,12 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	// Layout presets save the default-courtroom arrangement as window fractions; applying takes effect the same frame.
 	y = a.settingsSection(y, w, "Layout profiles")
 	for _, ln := range c.WrapText("Save the WHOLE courtroom layout (the bottom-right toolbox's Edit chip — or Ctrl+Space → Edit Layout — lets you drag every box) under a name and switch between arrangements — a big stage for watching, a wide log for moderating. A profile captures the box positions, their corner anchors, their rotations, which chrome you hid, and the snap-grid step, so loading one restores everything at once. Stored as window fractions, so it looks right at any window size. Profiles cover the default courtroom layout; an AO2 theme's own layout, tilts and the chrome shape are saved separately (per-theme overrides / the chrome shape picker).", a.formW-8, 0) {
-		c.Label(pad, y, ln, ColTextDim)
+		c.Label(pad, y, ln, uikit.ColTextDim)
 		y += 16
 	}
 	y += 8
 	// Stage premades overlay only the stage; other boxes keep their place.
-	c.Label(pad, y+4, "Quick stage:", ColText)
+	c.Label(pad, y+4, "Quick stage:", uikit.ColText)
 	bx := pad + c.TextWidth("Quick stage:") + 12
 	for _, pm := range []struct {
 		label string
@@ -398,7 +399,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 	y += btnH + 12
 
 	// Save the CURRENT arrangement under a name.
-	c.Label(pad, y+4, "Save current as:", ColText)
+	c.Label(pad, y+4, "Save current as:", uikit.ColText)
 	nameX := pad + c.TextWidth("Save current as:") + 10
 	saveW := int32(64)
 	fieldW := int32(200)
@@ -425,7 +426,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 
 	// Saved profiles: load / delete each.
 	if names := a.d.Prefs.Load().LayoutProfileNames(); len(names) == 0 {
-		c.Label(pad, y, "No saved profiles yet — arrange your layout, then Save it above.", ColTextDim)
+		c.Label(pad, y, "No saved profiles yet — arrange your layout, then Save it above.", uikit.ColTextDim)
 		y += 20
 	} else {
 		sort.Strings(names)
@@ -437,7 +438,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 			if c.Button(sdl.Rect{X: pad + 66, Y: y, W: 64, H: btnH}, "Delete") {
 				a.d.Prefs.DeleteLayoutProfile(name)
 			}
-			c.LabelClipped(pad+140, y+4, w-(pad+140)-8, name, ColText)
+			c.LabelClipped(pad+140, y+4, w-(pad+140)-8, name, uikit.ColText)
 			y += btnH + 6
 		}
 	}
@@ -507,20 +508,20 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y += 26
 	if rbs {
 		sp := a.d.Prefs.Load().RainbowSpriteSpeed
-		c.Label(pad+16, y+4, "Speed:", ColTextDim)
+		c.Label(pad+16, y+4, "Speed:", uikit.ColTextDim)
 		if next := int(c.Slider("rbspeed", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(sp), 100)); next != sp {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowSpriteSpeed = next })
 			sp = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", sp), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", sp), uikit.ColAccent)
 		y += 26
 		vv := a.d.Prefs.Load().RainbowSpriteVividness
-		c.Label(pad+16, y+4, "Vividness:", ColTextDim)
+		c.Label(pad+16, y+4, "Vividness:", uikit.ColTextDim)
 		if next := int(c.Slider("rbvivid", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(vv), 100)); next != vv {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.RainbowSpriteVividness = next })
 			vv = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", vv), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", vv), uikit.ColAccent)
 		y += 26
 		dsy := a.d.Prefs.Load().RainbowPairDesync
 		if next := c.Checkbox(pad+16, y, "Desync the pair's colour (the two characters show different hues at once)", dsy); next != dsy {
@@ -539,11 +540,11 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	y += 26
 	if sst {
-		c.Label(pad+16, y+4, "Tint colour:", ColTextDim)
+		c.Label(pad+16, y+4, "Tint colour:", uikit.ColTextDim)
 		cur := a.d.Prefs.Load().SpriteTintColorRGB()
 		sw := sdl.Rect{X: pad + 130, Y: y, W: 28, H: fieldH}
 		c.Fill(sw, sdl.Color{R: uint8(cur >> 16 & 0xFF), G: uint8(cur >> 8 & 0xFF), B: uint8(cur & 0xFF), A: 255})
-		c.Border(sw, ColPanelHi)
+		c.Border(sw, uikit.ColPanelHi)
 		if c.Focused() != "spritetinthex" {
 			a.spriteTintHex = fmt.Sprintf("%06x", cur) // reflect the pref when not typing
 		}
@@ -618,12 +619,12 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	}
 	y += 26
 	// Stage frame: a decorative viewport border, Off by default.
-	c.Label(pad, y+4, "Stage frame:", ColText)
+	c.Label(pad, y+4, "Stage frame:", uikit.ColText)
 	sf := a.d.Prefs.StageFrame()
 	if next, changed := c.Dropdown("stageframe", sdl.Rect{X: pad + 130, Y: y, W: 170, H: fieldH}, stageFrameNames, sf); changed {
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.StageFrameKind = next })
 	}
-	c.Label(pad+312, y+4, "a decorative border on the stage — pure looks, zero cost when Off", ColTextDim)
+	c.Label(pad+312, y+4, "a decorative border on the stage — pure looks, zero cost when Off", uikit.ColTextDim)
 	y += 30
 	defer c.PopMuted(c.PushMuted(noFX)) // back under the master for the rest of the section
 	ent := a.d.Prefs.Load().AnimateEntrances
@@ -665,12 +666,12 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y += 26
 	if spot {
 		lv := a.d.Prefs.Load().SpotlightLevel()
-		c.Label(pad+16, y+4, "Dim:", ColTextDim)
+		c.Label(pad+16, y+4, "Dim:", uikit.ColTextDim)
 		if next := int(c.Slider("spotdim", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(lv), 100)); next != lv {
 			a.d.Prefs.SetSpotlightLevel(next)
 			lv = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", lv), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", lv), uikit.ColAccent)
 		y += 26
 	}
 	// Idle breathing (AsyncAO-only): bob and scale on static sprites; the sliders and toggles show only while on.
@@ -692,20 +693,20 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y += 26
 	if brth {
 		amp := a.d.Prefs.Load().BreathAmp()
-		c.Label(pad+16, y+4, "Amount:", ColTextDim)
+		c.Label(pad+16, y+4, "Amount:", uikit.ColTextDim)
 		if next := int(c.Slider("breathamp", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(amp), 100)); next != amp {
 			a.d.Prefs.SetBreathAmp(next)
 			amp = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", amp), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", amp), uikit.ColAccent)
 		y += 26
 		spd := a.d.Prefs.Load().BreathSpeed()
-		c.Label(pad+16, y+4, "Speed:", ColTextDim)
+		c.Label(pad+16, y+4, "Speed:", uikit.ColTextDim)
 		if next := int(c.Slider("breathspd", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(spd), 100)); next != spd {
 			a.d.Prefs.SetBreathSpeed(next)
 			spd = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", spd), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", spd), uikit.ColAccent)
 		y += 26
 		bob := a.d.Prefs.Load().BreathBobOn()
 		if next := c.Checkbox(pad+16, y, "Vertical bob", bob); next != bob {
@@ -726,29 +727,29 @@ func (a *App) drawSettingsStageFX(y int32) int32 {
 	y += 26
 	if refl {
 		op := a.d.Prefs.Load().ReflectStrength()
-		c.Label(pad+16, y+4, "Opacity:", ColTextDim)
+		c.Label(pad+16, y+4, "Opacity:", uikit.ColTextDim)
 		if next := int(c.Slider("reflop", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(op), 100)); next != op {
 			a.d.Prefs.SetReflectStrength(next)
 			op = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", op), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", op), uikit.ColAccent)
 		y += 26
 	}
 	// Ambient weather: a cycle picker plus an Intensity slider while a weather is on.
 	wk := a.d.Prefs.WeatherType()
-	c.Label(pad, y+4, "Weather (OFF by default):", ColTextDim)
+	c.Label(pad, y+4, "Weather (OFF by default):", uikit.ColTextDim)
 	if c.Button(sdl.Rect{X: pad + 210, Y: y, W: 90, H: 22}, render.WeatherName(render.Weather(wk))) {
 		a.d.Prefs.SetWeatherType((wk + 1) % int(render.WeatherCount))
 	}
 	y += 26
 	if wk != 0 {
 		wi := a.d.Prefs.Load().WeatherIntensity()
-		c.Label(pad+16, y+4, "Intensity:", ColTextDim)
+		c.Label(pad+16, y+4, "Intensity:", uikit.ColTextDim)
 		if next := int(c.Slider("wxint", sdl.Rect{X: pad + 130, Y: y + 5, W: 170, H: 16}, int32(wi), 100)); next != wi {
 			a.d.Prefs.SetWeatherIntensity(next)
 			wi = next
 		}
-		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", wi), ColAccent)
+		c.Label(pad+312, y+4, fmt.Sprintf("%3d%%", wi), uikit.ColAccent)
 		y += 26
 	}
 	return y
@@ -782,18 +783,18 @@ func (a *App) drawThemeFitPreview(box sdl.Rect) {
 		if page, pok := a.themePage("courtroombackground"); pok {
 			c.DrawTexture(a.themeFrame(page), art)
 		} else {
-			c.Fill(art, ColPanel)
-			c.Border(art, ColAccent)
-			c.LabelClipped(art.X+6, art.Y+6, art.W-12, "(theme ships no courtroombackground — this outline is its design area)", ColTextDim)
+			c.Fill(art, uikit.ColPanel)
+			c.Border(art, uikit.ColAccent)
+			c.LabelClipped(art.X+6, art.Y+6, art.W-12, "(theme ships no courtroombackground — this outline is its design area)", uikit.ColTextDim)
 		}
 		c.PopClip(clipPrev)
 	} else {
-		c.LabelClipped(box.X+8, box.Y+8, box.W-16, themeFitNoDesignText, ColTextDim)
+		c.LabelClipped(box.X+8, box.Y+8, box.W-16, themeFitNoDesignText, uikit.ColTextDim)
 	}
-	c.Border(box, ColAccent)
+	c.Border(box, uikit.ColAccent)
 	// Without a design there is nothing to pan, and the hint would sit on the line above.
 	if ok {
-		c.Label(box.X+6, box.Y+4, themeFitPreviewHint, ColTextDim)
+		c.Label(box.X+6, box.Y+4, themeFitPreviewHint, uikit.ColTextDim)
 	}
 
 	// Wheel zooms and drag pans via the setters, then invalidate the geometry cache.
@@ -844,7 +845,7 @@ func (a *App) drawSettingsReset(y, _ int32) int32 {
 	pad := a.formX
 	w := a.formW2()
 	y = a.settingsSection(y, w, "Reset")
-	c.Label(pad, y, "Reset the settings page, or wipe everything (favourites, logins, data, cache).", ColTextDim)
+	c.Label(pad, y, "Reset the settings page, or wipe everything (favourites, logins, data, cache).", uikit.ColTextDim)
 	y += 26
 	// Factory reset: opens a pop-up offering settings-only or a full wipe.
 	if c.Button(sdl.Rect{X: pad, Y: y, W: 220, H: btnH}, "Reset to defaults…") {
@@ -864,26 +865,26 @@ func (a *App) drawResetConfirm(w, h int32) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 235})
 	pw, ph := int32(620), int32(300)
 	panel := sdl.Rect{X: (w - pw) / 2, Y: (h - ph) / 2, W: pw, H: ph}
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
 	x, y := panel.X+24, panel.Y+18
-	c.Heading(x, y, "Reset AsyncAO", ColText)
+	c.Heading(x, y, "Reset AsyncAO", uikit.ColText)
 	y += 40
 
-	c.LabelClipped(x, y, pw-48, "Reset settings — restores the settings page to defaults (scales, volumes,", ColText)
+	c.LabelClipped(x, y, pw-48, "Reset settings — restores the settings page to defaults (scales, volumes,", uikit.ColText)
 	y += 18
-	c.LabelClipped(x, y, pw-48, "theme, hotkeys, colours, toggles). KEEPS favourites, wardrobes, servers &", ColTextDim)
+	c.LabelClipped(x, y, pw-48, "theme, hotkeys, colours, toggles). KEEPS favourites, wardrobes, servers &", uikit.ColTextDim)
 	y += 18
-	c.LabelClipped(x, y, pw-48, "logins, callwords, learned formats, and your disk cache.", ColTextDim)
+	c.LabelClipped(x, y, pw-48, "logins, callwords, learned formats, and your disk cache.", uikit.ColTextDim)
 	y += 26
 	if c.Button(sdl.Rect{X: x, Y: y, W: pw - 48, H: btnH}, "Reset settings (keep my data, logins & cache)") {
 		a.applyFactoryReset(false)
 	}
 	y += 42
 
-	c.LabelClipped(x, y, pw-48, "Wipe everything — a brand-new install: ALSO erases favourites, wardrobes,", ColDanger)
+	c.LabelClipped(x, y, pw-48, "Wipe everything — a brand-new install: ALSO erases favourites, wardrobes,", uikit.ColDanger)
 	y += 18
-	c.LabelClipped(x, y, pw-48, "servers, logins, callwords, jukebox, notes, and the disk cache. No undo.", ColDanger)
+	c.LabelClipped(x, y, pw-48, "servers, logins, callwords, jukebox, notes, and the disk cache. No undo.", uikit.ColDanger)
 	y += 26
 	if c.Button(sdl.Rect{X: x, Y: y, W: pw - 48, H: btnH}, "WIPE EVERYTHING — logins, data, cache (no undo)") {
 		a.applyFactoryReset(true)
@@ -948,7 +949,7 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 	y = a.settingsSection(y, w, "Volume")
 	// Volumes save per server while connected; from the lobby they set the global default for new servers.
 	if a.activeState().serverName != "" {
-		c.Label(pad, y, "Saved for this server ("+a.activeState().serverName+") — each tab keeps its own volumes; a channel you never touch follows the global default.", ColTextDim)
+		c.Label(pad, y, "Saved for this server ("+a.activeState().serverName+") — each tab keeps its own volumes; a channel you never touch follows the global default.", uikit.ColTextDim)
 		y += 22
 	}
 	em, emu, es, eb := a.effectiveVolumes()
@@ -1016,7 +1017,7 @@ func (a *App) drawSettingsAudio(y, _ int32) int32 {
 		a.d.Prefs.SetBlipTyping(v, onSpaces)
 		a.applyTimingTo(a.activeState().room) // applies from the next message
 	}
-	c.LabelClipped(pad+300, y+4, w-pad-300-ScrollBarW, "2 = Ace Attorney style · 1 = every letter", ColTextDim)
+	c.LabelClipped(pad+300, y+4, w-pad-300-uikit.ScrollBarW, "2 = Ace Attorney style · 1 = every letter", uikit.ColTextDim)
 	y += 30
 	if next := c.Checkbox(pad, y, "Blip on spaces too (off = skip whitespace, like Ace Attorney)", onSpaces); next != onSpaces {
 		a.d.Prefs.SetBlipTyping(rate, next)

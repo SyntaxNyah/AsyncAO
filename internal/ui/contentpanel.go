@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -303,11 +304,11 @@ func (s *contentPanelState) contentTitle() string {
 func cpStatusColor(st AssetStatus) sdl.Color {
 	switch st {
 	case StatusFound:
-		return ColAccent
+		return uikit.ColAccent
 	case StatusMissing, StatusUnreachable:
-		return ColDanger
+		return uikit.ColDanger
 	default:
-		return ColTextDim
+		return uikit.ColTextDim
 	}
 }
 
@@ -332,7 +333,7 @@ func cpStatusTag(st AssetStatus) string {
 func (a *App) drawContentSourcePicker(s *contentPanelState, inX, y int32) int32 {
 	c := a.ctx
 	localModeMgr, _ := a.localAssets()
-	c.Label(inX, y+4, "Resolve from:", ColTextDim)
+	c.Label(inX, y+4, "Resolve from:", uikit.ColTextDim)
 	bx := inX + cpSourceLabelW
 	// A disabled segment draws dim and never fires.
 	seg := func(label string, active, enabled bool) bool {
@@ -340,13 +341,13 @@ func (a *App) drawContentSourcePicker(s *contentPanelState, inX, y int32) int32 
 		bx += cpSourceBtnW + 6
 		if active {
 			// Re-selecting the active source still reports a click, but switchContentSource ignores it.
-			return c.ButtonCol(r, label, ColAccent, ColAccent, ColAccent, ColBackground)
+			return c.ButtonCol(r, label, uikit.ColAccent, uikit.ColAccent, uikit.ColAccent, uikit.ColBackground)
 		}
 		if !enabled {
 			// Disabled: draw only, swallowing the click.
-			c.Fill(r, ColPanel)
-			c.Border(r, ColPanelHi)
-			c.LabelClipped(r.X+8, r.Y+cpBtnLabelInset, r.W-12, label, ColTextDim)
+			c.Fill(r, uikit.ColPanel)
+			c.Border(r, uikit.ColPanelHi)
+			c.LabelClipped(r.X+8, r.Y+cpBtnLabelInset, r.W-12, label, uikit.ColTextDim)
 			return false
 		}
 		return c.Button(r, label)
@@ -378,7 +379,7 @@ func (a *App) drawContentSourcePicker(s *contentPanelState, inX, y int32) int32 
 // Settings.
 func (a *App) drawLocalSetupRow(s *contentPanelState, inX, y int32) int32 {
 	c := a.ctx
-	c.Label(inX, y+4, "Local base folder:", ColTextDim)
+	c.Label(inX, y+4, "Local base folder:", uikit.ColTextDim)
 	fx := inX + cpSourceLabelW + cpLocalSetupLabelPad // clears the (wider) label before the field begins
 	s.localSetupInput, _ = c.TextField("contentLocalBase",
 		sdl.Rect{X: fx, Y: y, W: cpLocalSetupFieldW, H: fieldH}, s.localSetupInput,
@@ -443,15 +444,15 @@ func (a *App) drawContentPanel(w, h int32) {
 	px := (w - pw) / 2
 	py := (h - ph) / 2
 	panel := sdl.Rect{X: px, Y: py, W: pw, H: ph}
-	c.Fill(panel, ColBackground)
-	c.Border(panel, ColAccent)
+	c.Fill(panel, uikit.ColBackground)
+	c.Border(panel, uikit.ColAccent)
 
 	inX := px + 12
 	inW := pw - 24
 	y := py + 10
 
 	// Title and close; closing cancels the job.
-	c.LabelClipped(inX, y, inW-32, s.contentTitle(), ColText)
+	c.LabelClipped(inX, y, inW-32, s.contentTitle(), uikit.ColText)
 	if c.Button(sdl.Rect{X: px + pw - 30, Y: py + 8, W: 22, H: 22}, "✕") {
 		a.closeContentPanel()
 		return
@@ -465,20 +466,20 @@ func (a *App) drawContentPanel(w, h int32) {
 	// An origin-missing report shows the no-server notice, not a 100%-missing list.
 	switch {
 	case rep == nil:
-		c.LabelClipped(inX, y, inW, "Enumerating the recording…", ColTextDim)
+		c.LabelClipped(inX, y, inW, "Enumerating the recording…", uikit.ColTextDim)
 		y += 20
 	case rep.OriginMissing:
-		c.LabelClipped(inX, y, inW, "No server recorded for this file — nothing could be checked.", ColDanger)
+		c.LabelClipped(inX, y, inW, "No server recorded for this file — nothing could be checked.", uikit.ColDanger)
 		y += 18
-		c.LabelClipped(inX, y, inW, "Connect to the recording's server, set Origin/CDN in the Scene Maker, or pick Local base and set a local assets folder, then re-run.", ColTextDim)
+		c.LabelClipped(inX, y, inW, "Connect to the recording's server, set Origin/CDN in the Scene Maker, or pick Local base and set a local assets folder, then re-run.", uikit.ColTextDim)
 		y += 20
 	default:
-		c.LabelClipped(inX, y, inW, s.contentOriginLine(rep), ColTextDim)
+		c.LabelClipped(inX, y, inW, s.contentOriginLine(rep), uikit.ColTextDim)
 		y += 18
 		// "probing" is the actual phase, not !ContentReportReady: that is also false during and after packaging, which
 		// would stick "(checking…)".
 		probing := a.content != nil && a.content.phase == phaseProbing
-		c.LabelClipped(inX, y, inW, s.contentStatusLine(rep, probing), ColText)
+		c.LabelClipped(inX, y, inW, s.contentStatusLine(rep, probing), uikit.ColText)
 		y += 20
 	}
 
@@ -523,7 +524,7 @@ func (a *App) drawContentPanel(w, h int32) {
 
 	// Keep the packaged summary visible after the toast fades.
 	if s.doneMsg != "" {
-		c.LabelClipped(inX, y, inW, s.doneMsg, ColAccent)
+		c.LabelClipped(inX, y, inW, s.doneMsg, uikit.ColAccent)
 		y += 20
 	}
 
@@ -538,12 +539,12 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 		listH = cpRowH
 	}
 	listRect := sdl.Rect{X: inX, Y: listTop, W: inW, H: listH}
-	c.Fill(listRect, ColPanel)
+	c.Fill(listRect, uikit.ColPanel)
 
 	// An origin-missing / not-yet-enumerated report has no rows to list.
 	if rep == nil || rep.OriginMissing {
 		if rep != nil && rep.OriginMissing {
-			c.LabelClipped(inX+8, listTop+6, inW-16, "Nothing to list — no assets were checked.", ColTextDim)
+			c.LabelClipped(inX+8, listTop+6, inW-16, "Nothing to list — no assets were checked.", uikit.ColTextDim)
 		}
 		return
 	}
@@ -553,7 +554,7 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 	contentH := rowCount * cpRowH
 	rowW := inW - 8
 	if contentH > listH {
-		rowW -= ScrollBarW + 4 // reserve the scrollbar gutter only when it overflows
+		rowW -= uikit.ScrollBarW + 4 // reserve the scrollbar gutter only when it overflows
 	}
 
 	// Wheel scrolls only while hovered.
@@ -567,7 +568,7 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 	}
 	s.scroll = value.Clamp(s.scroll, 0, maxScroll)
 	if rowCount == 0 {
-		c.LabelClipped(inX+8, listTop+6, inW-16, "No missing content — every referenced asset was found.", ColAccent)
+		c.LabelClipped(inX+8, listTop+6, inW-16, "No missing content — every referenced asset was found.", uikit.ColAccent)
 		return
 	}
 
@@ -582,8 +583,8 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 		if vr.kind == cpRowHeader {
 			// Category header with its pre-built summary.
 			hr := sdl.Rect{X: inX + 4, Y: ry, W: rowW, H: cpRowH - 2}
-			c.Fill(hr, ColPanelHi)
-			c.LabelClipped(hr.X+6, hr.Y+4, hr.W-12, vr.label, ColText)
+			c.Fill(hr, uikit.ColPanelHi)
+			c.LabelClipped(hr.X+6, hr.Y+4, hr.W-12, vr.label, uikit.ColText)
 			continue
 		}
 		it := &rep.Categories[vr.cat].Items[vr.item]
@@ -593,15 +594,15 @@ func (a *App) drawContentList(s *contentPanelState, rep *ContentReport, inX, lis
 		if it.FromPack {
 			// The one fact a recipient needs: this asset came from the sender's folders, so they won't have it.
 			const packTag = "your folders"
-			c.Label(inX+inW-cpPackTagW, ry+4, packTag, ColTierYellow)
+			c.Label(inX+inW-cpPackTagW, ry+4, packTag, uikit.ColTierYellow)
 			nameW -= cpPackTagW
 		}
-		c.LabelClipped(inX+cpStatusColW, ry+4, nameW, it.Name, ColText)
+		c.LabelClipped(inX+cpStatusColW, ry+4, nameW, it.Name, uikit.ColText)
 	}
 	c.PopClip(clipPrev)
 
 	if contentH > listH {
-		track := sdl.Rect{X: inX + inW - ScrollBarW, Y: listTop, W: ScrollBarW, H: listH}
+		track := sdl.Rect{X: inX + inW - uikit.ScrollBarW, Y: listTop, W: uikit.ScrollBarW, H: listH}
 		s.scroll = c.VScrollbar("contentlist", track, s.scroll, contentH, listH)
 	}
 }

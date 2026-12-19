@@ -6,6 +6,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Local alarm/timer: an opt-in personal countdown (Start / Pause / Reset, optionally Repeat) that pings, flashes the
@@ -140,11 +141,11 @@ func (a *App) drawTimerChip(vp sdl.Rect) {
 	w := c.TextWidth(label) + 12
 	r := sdl.Rect{X: vp.X + vp.W - w - 6, Y: vp.Y + 4, W: w, H: 20}
 	c.Fill(r, sdl.Color{R: 0, G: 0, B: 0, A: 185})
-	col := ColAccent
+	col := uikit.ColAccent
 	if a.timerRunning() && rem <= 10*time.Second { // final stretch: blink red for urgency
-		col = ColDanger
+		col = uikit.ColDanger
 		if (time.Now().UnixMilli()/400)%2 == 0 {
-			col = ColText
+			col = uikit.ColText
 		}
 	}
 	c.Border(r, col)
@@ -177,10 +178,10 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	c := a.ctx
 	wasActive := a.timerWin.dragging || a.timerWin.resizing // detect the drag/resize-end frame for slot persistence
 	panel := a.timerPanelRect(w, h)
-	c.Fill(panel, ColPanel)
-	c.Border(panel, ColAccent)
-	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, ColPanelHi)
-	c.Heading(panel.X+pad, panel.Y+6, "Timer", ColText)
+	c.Fill(panel, uikit.ColPanel)
+	c.Border(panel, uikit.ColAccent)
+	c.Fill(sdl.Rect{X: panel.X, Y: panel.Y, W: panel.W, H: floatTitleH}, uikit.ColPanelHi)
+	c.Heading(panel.X+pad, panel.Y+6, "Timer", uikit.ColText)
 	closeB := sdl.Rect{X: panel.X + panel.W - 30, Y: panel.Y + 3, W: 24, H: btnH}
 	if c.Button(closeB, "X") {
 		a.showTimer = false
@@ -189,7 +190,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	a.floatWinDrag(&a.timerWin, sdl.Rect{X: panel.X, Y: panel.Y, W: closeB.X - panel.X - 4, H: floatTitleH}, pressed)
 	grip := sdl.Rect{X: panel.X + panel.W - floatGripSz, Y: panel.Y + panel.H - floatGripSz, W: floatGripSz, H: floatGripSz}
 	a.floatWinResize(&a.timerWin, grip, panel, timerPanelMinW, timerPanelMinH, pressed)
-	a.drawResizeGrip(grip)
+	a.ctx.ResizeGrip(grip)
 	if wasActive && !a.timerWin.dragging && !a.timerWin.resizing { // drag/resize just ended → remember where
 		a.persistPanelSlot(slotPanelTimer, panel, w, h)
 	}
@@ -199,7 +200,7 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 	if a.timerPausedLeft > 0 {
 		read += "  (paused)"
 	}
-	c.Heading(panel.X+pad, panel.Y+44, read, ColAccent)
+	c.Heading(panel.X+pad, panel.Y+44, read, uikit.ColAccent)
 
 	by := panel.Y + panel.H - btnH - 14
 	if a.timerActive() {
@@ -224,13 +225,13 @@ func (a *App) drawTimerPanel(w, h int32, pressed *bool) {
 		trackX := panel.X + pad + 70
 		trackW := panel.W - pad - 70 - timerValueColW
 		ry := panel.Y + 86
-		c.Label(panel.X+pad, ry+3, "Minutes", ColTextDim)
+		c.Label(panel.X+pad, ry+3, "Minutes", uikit.ColTextDim)
 		nm := c.Slider("tmin", sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, mins, 99)
-		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", nm), ColText)
+		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", nm), uikit.ColText)
 		ry += 28
-		c.Label(panel.X+pad, ry+3, "Seconds", ColTextDim)
+		c.Label(panel.X+pad, ry+3, "Seconds", uikit.ColTextDim)
 		ns := c.Slider("tsec", sdl.Rect{X: trackX, Y: ry, W: trackW, H: 18}, secs, 59)
-		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", ns), ColText)
+		c.Label(trackX+trackW+8, ry+3, fmt.Sprintf("%d", ns), uikit.ColText)
 		if nm != mins || ns != secs {
 			a.timerSetSec = int(nm)*60 + int(ns)
 		}

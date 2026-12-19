@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // The #38 suite: "clickable OOC links highlight the entire message rather than
@@ -32,7 +33,7 @@ func spanText(a *App, s linkSpan) string {
 // covers only its characters — instead of one url for the whole paragraph.
 func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	const u1 = "https://aaa.example.com/one"
 	const u2 = "www.bbb.example.org"
 	const u3 = "http://ccc.example.net/three"
@@ -106,7 +107,7 @@ func TestOOCLinkSpansMultiplePerParagraph(t *testing.T) {
 // spans at all, so the draw keeps its single-pass fast path and nothing tints.
 func TestOOCLinkSpansNoURL(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	a.pushOOC("Nyah: no links here, just a colon: and a dot.", "Nyah", false)
 
 	rows := a.oocWrapped(2000)
@@ -129,7 +130,7 @@ func TestOOCLinkSpansNoURL(t *testing.T) {
 // wrapped link" fix bought, and #38 had to keep it while narrowing the tint.
 func TestOOCLinkSpansWrapContiguous(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	const url = "https://example.com/a/very/long/path/that/cannot/fit/one/row/at/all.zip"
 	a.pushOOC("see "+url+" ok", "", false)
 
@@ -180,7 +181,7 @@ func TestOOCLinkSpansWrapContiguous(t *testing.T) {
 // path — they must not touch the heap (hard rule: zero-allocation render loop).
 func TestOOCRowLinksNoAlloc(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	a.oocPct = DefaultScalePct
+	a.oocPct = uikit.DefaultScalePct
 	a.pushOOC("Nyah: see https://example.com/one and https://example.com/two", "Nyah", false)
 	rows := a.oocWrapped(2000)
 	if len(a.drawingPane().oocWrapLink) != 2 {

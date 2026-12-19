@@ -11,6 +11,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // crawlRow is the display row holding the last revealed rune, where AO2 puts its cursor (chat_tick's real_tick_pos).
@@ -61,7 +62,7 @@ func chatCrawlClip(box sdl.Rect, textTop int32, anim *render.AnimatedText) sdl.R
 	box.H -= textTop - box.Y
 	box.Y = textTop
 	if box.H <= 0 || box.W <= 0 {
-		return ClipNowhere
+		return uikit.ClipNowhere
 	}
 	return box
 }

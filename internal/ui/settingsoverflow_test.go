@@ -23,6 +23,8 @@ package ui
 
 import (
 	"testing"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // settingsCheckboxCorpus / settingsHelpCorpus / settingsRowCorpus are a hardcoded,
@@ -65,7 +67,7 @@ const settingsHelpLineRunes = 150
 func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
-	c, err := NewCtx(ren, nil)
+	c, err := uikit.NewCtx(ren, nil)
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
@@ -100,7 +102,7 @@ func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	// minus its padding, and the label starts one tick box + gap in from formX.
 	const formX = int32(200) // any origin; only the WIDTH matters to the arithmetic
 	formW := int32(settMinCardW) - 2*settCardPadX
-	labelX := formX + CheckboxBoxPx + CheckboxLabelGapPx
+	labelX := formX + uikit.CheckboxBoxPx + uikit.CheckboxLabelGapPx
 	right := formX + formW
 
 	// Pre-fix state: no limit armed. Count how many labels overrun the card.
@@ -118,7 +120,7 @@ func TestNoSettingsRowLabelEscapesTheCard(t *testing.T) {
 	// Armed: nothing may escape.
 	// Armed, a row label is truncated to the room left before the limit.
 	for _, s := range labels {
-		w := c.TextWidth(TruncateLabelTo(s, right-labelX, c.TextWidth))
+		w := c.TextWidth(uikit.TruncateLabelTo(s, right-labelX, c.TextWidth))
 		if labelX+w > right {
 			t.Errorf("row label still escapes the card by %d px: %.60q…", labelX+w-right, s)
 		}

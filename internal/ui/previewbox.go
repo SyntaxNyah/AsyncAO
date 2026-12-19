@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // previewBox is the sprite-preview box presenter: it wraps a shared spriteView with the box's own activation
@@ -252,7 +253,7 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		if !overBox && !overTrigger {
 			p.closeSpritePreview() // used the box, then left it → close
 		}
-	case overTrigger || overBox || c.Hovering(UnionRect(p.previewTriggerRect, p.previewFrameRect)):
+	case overTrigger || overBox || c.Hovering(uikit.UnionRect(p.previewTriggerRect, p.previewFrameRect)):
 		// still on the cell, the box, or the corridor between them → keep it up to travel
 	default:
 		p.closeSpritePreview() // strayed off the travel path → close
@@ -360,8 +361,8 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	dst := sdl.Rect{X: value.Clamp(baseX+p.previewOffX, pad, hiX), Y: value.Clamp(baseY+p.previewOffY, pad, hiY), W: pw, H: ph}
 	frame := sdl.Rect{X: dst.X - 4, Y: dst.Y - 4, W: dst.W + 8, H: dst.H + 8 + previewCaptionH}
 	p.previewFrameRect = frame // cached for handlePreviewInput (wheel zoom + drag + resize)
-	c.Fill(frame, ColPanel)
-	c.Border(frame, ColAccent)
+	c.Fill(frame, uikit.ColPanel)
+	c.Border(frame, uikit.ColAccent)
 	if p.previewZoom > 1 {
 		// Magnifier: blit a window of the sprite centred on the cursor, so moving the mouse pans.
 		zw, zh := page.W/int32(p.previewZoom), page.H/int32(p.previewZoom)
@@ -382,8 +383,8 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	// Resize grip at the image's bottom-right, above the caption; handlePreviewInput does the drag.
 	gr := previewGripRect(frame)
 	for i := int32(0); i < 3; i++ {
-		c.Fill(sdl.Rect{X: gr.X + 3 + i*3, Y: gr.Y + gr.H - 3 - i*3, W: 2, H: 2}, ColAccent)
-		c.Fill(sdl.Rect{X: gr.X + gr.W - 3 - i*3, Y: gr.Y + 3 + i*3, W: 2, H: 2}, ColAccent)
+		c.Fill(sdl.Rect{X: gr.X + 3 + i*3, Y: gr.Y + gr.H - 3 - i*3, W: 2, H: 2}, uikit.ColAccent)
+		c.Fill(sdl.Rect{X: gr.X + gr.W - 3 - i*3, Y: gr.Y + 3 + i*3, W: 2, H: 2}, uikit.ColAccent)
 	}
 	c.Tooltip(gr, "Drag to resize the preview")
 	// The chrome paints after the blit, or the sprite would cover buttons that remain clickable.
@@ -391,24 +392,24 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	if name != "" {
 		strip := sdl.Rect{X: frame.X, Y: frame.Y, W: frame.W, H: previewNameStripH}
 		c.Fill(strip, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-		c.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, ColAccent)
+		c.LabelClipped(strip.X+4, strip.Y+3, frame.W-8-previewChromeW, name, uikit.ColAccent)
 	}
 	if a.d.OpenPopup != nil {
 		a.drawPopupButton(popupPreview, previewDetachRect(frame))
 	}
 	// Pin toggle, lit accent while pinned.
 	pinB := previewPinRect(frame)
-	pinBg := ColPanelHi
+	pinBg := uikit.ColPanelHi
 	if p.previewIsPinned() {
-		pinBg = ColAccent
+		pinBg = uikit.ColAccent
 	}
 	c.Fill(pinB, pinBg)
-	drawToolIcon(c, iconPin, pinB, ColText)
+	drawToolIcon(c, iconPin, pinB, uikit.ColText)
 	c.Tooltip(pinB, "Pin the preview open. This also sets it to stay pinned by default — unpin to turn that off.")
 	// Close always draws: unpinned it matches a body click, pinned it is the only exit.
 	closeB := previewCloseRect(frame)
-	c.Fill(closeB, ColPanelHi)
-	c.Label(closeB.X+5, closeB.Y+1, "x", ColText)
+	c.Fill(closeB, uikit.ColPanelHi)
+	c.Label(closeB.X+5, closeB.Y+1, "x", uikit.ColText)
 	c.Tooltip(closeB, "Close the preview")
 }
 
@@ -532,7 +533,7 @@ func (p *previewBox) drawPreviewZoom(frame sdl.Rect, srcW, srcH, shownH int32) {
 		label string
 	}{{minus, "-"}, {lvl, caption}, {plus, "+"}} {
 		c.Fill(b.r, sdl.Color{R: 0, G: 0, B: 0, A: 205})
-		c.LabelClipped(b.r.X+6, b.r.Y+1, b.r.W-8, b.label, ColAccent)
+		c.LabelClipped(b.r.X+6, b.r.Y+1, b.r.W-8, b.label, uikit.ColAccent)
 	}
 	c.Tooltip(minus, "Zoom out (or scroll the wheel over the box)")
 	c.Tooltip(plus, "Zoom in (or scroll the wheel) — at >1× move the mouse to pan. Drag the box to move it.")

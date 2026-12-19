@@ -20,6 +20,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 func (a *App) applyThemeAsync() uint64 {
@@ -136,11 +137,11 @@ func (a *App) applyThemeAsync() uint64 {
 			if box := res.images[themeStemChatbox]; box != nil && len(box.Frames) > 0 {
 				skin := avgSkinLuma(box.Frames[0], lumaSampleStep)
 				var dropped []string
-				if res.hasMsg && value.Abs(Luma(res.msgCol)-skin) < MinInkContrast {
+				if res.hasMsg && value.Abs(uikit.Luma(res.msgCol)-skin) < uikit.MinInkContrast {
 					res.hasMsg = false
 					dropped = append(dropped, "message")
 				}
-				if res.hasName && value.Abs(Luma(res.nameCol)-skin) < MinInkContrast {
+				if res.hasName && value.Abs(uikit.Luma(res.nameCol)-skin) < uikit.MinInkContrast {
 					res.hasName = false
 					dropped = append(dropped, "showname")
 				}
@@ -317,7 +318,7 @@ func (a *App) pollThemeApply() {
 	a.applyThemeClocks(res.sidecar)
 	// Label textures are color-keyed, so the text cache is purged to re-rasterize in the new colors.
 	a.themePalette = res.palette // remember it so a chrome-preset change can re-overlay it (#M3)
-	ApplyThemePalette(res.palette)
+	uikit.ApplyThemePalette(res.palette)
 	a.ctx.PurgeTextCache()
 	a.pushRealizationToRoom()
 	a.themeMsgCol, a.themeHasMsg = res.msgCol, res.hasMsg
