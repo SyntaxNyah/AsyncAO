@@ -1,0 +1,79 @@
+<div class="about-head">
+  <span class="heading">About AsyncAO</span>
+  <button on-click="screen(back)">Back</button>
+</div>
+
+<div class="about-body">
+  <div class="about-scroll">
+    <div class="about-column">
+      <div class="about-title">AsyncAO {about.version}</div>
+      <div>Made by SyntaxNyah.</div>
+      <div>Why this exists: I was tired of people having to download 20 gigabytes of files just to play, of client lookups taking ages, and — let's be honest — the AO2 client being a bit slow. AsyncAO streams exactly the assets it needs, learns what formats your server ships, caches everything, and renders on a zero-allocation hot path. Every millisecond counts.</div>
+      <div>Optional Discord Rich Presence shows what you're playing - on by default, toggle it in Settings -&gt; Discord, and there's no Discord dependency. Don't want it at all? A Discord-free build (no Discord code) is on GitHub Actions.</div>
+
+      <div>All credit to the original Attorney Online developers:</div>
+      <div class="bullets">
+        <div class="bullet"><span>•</span><div>FanatSors — creator of the original Attorney Online</div></div>
+        <div class="bullet"><span>•</span><div>OmniTroid — original AO2-Client developer, and a huge help on the protocol documentation</div></div>
+        <div class="bullet"><span>•</span><div>OmniTroid &amp; SyntaxNyah — the aolib-go library and the JSON wire protocol it implements (created by OmniTroid, co-authored with SyntaxNyah), which AsyncAO now uses for all packet encoding</div></div>
+        <div class="bullet"><span>•</span><div>The AttorneyOnline organization and every AO2-Client contributor — AsyncAO mirrors their protocol and courtroom semantics</div></div>
+        <div class="bullet"><span>•</span><div>The webAO developers — the asset-URL conventions come from their work</div></div>
+        <div class="bullet"><span>•</span><div>The AO-SDL developers — the SDL2 rendering model reference</div></div>
+      </div>
+      <div>Thank you for two decades of courtroom drama. None of this would exist without the things you built and the inspiration they provided.</div>
+
+      <div>Closed-source beta testers — thank you for the bug reports, feature requests and feedback that shaped AsyncAO during development:</div>
+      <div>Cocoa Bean · Lala · Peen · Emerald · Extra7 · Poki · Xocfti · Dag · CherriPop · Nightingale ·</div>
+      <div class="accent">Special thanks to Nightingale — a huge share of AsyncAO's quality-of-life ideas and UI suggestions, from v1.0.x through the releases since, came straight from their relentless, detailed playtesting. Go show them some love.</div>
+      <div class="accent">And to Crystalwarrior and ZeitHeld — whose suggestions, feedback and detailed issue reports drove the whole v1.1.0 release (the IC-bar rework, the floating evidence window and the audio fixes all came from what they asked for). The ideas are theirs; go support them too.</div>
+      <div class="accent">And to Crystalwarrior and the entire KFO (Killing Fever Online) community — for helping direct updates, extensive bug testing and pushing the client to its limits.</div>
+      <div>A special thank-you to Northgate — who backed this project, including financially, and gave me the inspiration to keep going. Without that support AsyncAO wouldn't have come this far this fast. Thank you.</div>
+
+      <img class="mayo" src="../images/mayo.png" title="Pet Mayo" on-click="about.pet_mayo">
+      <div>Mayo — the AsyncAO mascot and app icon. The client was almost named "MayAO" (Maya + AO), but became AsyncAO — we wanted more Maya representation, since the AO2 client only ever showed Phoenix and Edgeworth. So the mascot is Mayo: inspired by Maya Fey from Ace Attorney, with the Go gopher's blue palette (AsyncAO is written in Go).</div>
+      <div>Art commissioned by Nyah and illustrated by hlenbchan — please go support their work! Instagram: @hlenbchan2. Thank you for bringing Mayo to life.</div>
+
+      <div>AsyncAO is FREE SOFTWARE — licensed under the GNU AGPL v3 (the LICENSE file), and free all the way down: EVERY dependency is open-source under an AGPL-v3-compatible licence (MIT / BSD / ISC / zlib / MPL-2.0 / LGPL / public-domain, plus the GCC runtime's linking exception). No proprietary or closed-source pieces anywhere. Each one is linked and credited below — please support them too. Full details: docs/THIRD-PARTY-LICENSES.md in the repo.</div>
+      <div>Copyright (c) 2026 SyntaxNyah and the AsyncAO contributors. Because the whole stack is AGPL-v3-compatible free software, AsyncAO may be freely redistributed — including as binary GitHub releases — in full compliance with the AGPL and every dependency's licence (ship the third-party notices alongside binaries).</div>
+      <div class="accent">Pull requests, bug fixes and feature requests are welcome!</div>
+      <div class="dim" if="about.has_graphics">Drawing with {about.graphics}</div>
+
+      <div class="card">
+        <repeat model="about.links.asyncao" as="link">
+          <button on-click="about.open({link.url})">{link.label}</button>
+        </repeat>
+      </div>
+      <div class="card">
+        <span class="card-title">Attorney Online — the project AsyncAO builds on</span>
+        <repeat model="about.links.ao" as="link">
+          <button on-click="about.open({link.url})">{link.label}</button>
+        </repeat>
+      </div>
+      <div class="card">
+        <span class="card-title">Artwork</span>
+        <repeat model="about.links.art" as="link">
+          <button on-click="about.open({link.url})">{link.label}</button>
+        </repeat>
+      </div>
+      <div class="card">
+        <span class="card-title">Open-source dependencies — Go libraries (all free software)</span>
+        <repeat model="about.links.go" as="link">
+          <button on-click="about.open({link.url})">{link.label}</button>
+        </repeat>
+      </div>
+      <div class="card">
+        <span class="card-title">Native engine — bundled C libraries (all free software)</span>
+        <repeat model="about.links.native" as="link">
+          <button on-click="about.open({link.url})">{link.label}</button>
+        </repeat>
+      </div>
+      <div class="card">
+        <span class="card-title">Font</span>
+        <repeat model="about.links.font" as="link">
+          <button on-click="about.open({link.url})">{link.label}</button>
+        </repeat>
+      </div>
+    </div>
+  </div>
+  <mascot></mascot>
+</div>

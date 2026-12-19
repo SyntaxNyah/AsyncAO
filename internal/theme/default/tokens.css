@@ -1,0 +1,22 @@
+:root {
+  --background: #18181c;
+  --panel: #24242a;
+  --panel-raised: #34343c;
+  --card: #1f1f24;
+  --accent: #78aaff;
+  --text: #ebebeb;
+  --text-dim: #969699;
+
+  --font: "Segoe UI";
+  --font-size: 12px;
+  --heading-size: 18px;
+  --line-height: 16px;
+
+  --unit: 8px;
+  --gap: 12px;
+  --radius: 4px;
+  --button-height: 22px;
+  --column: 760px;
+
+  --fast: 120ms;
+}

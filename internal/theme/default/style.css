@@ -1,0 +1,47 @@
+screen[name="about"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+}
+
+.about-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: var(--unit) var(--unit) 9px;
+  border-bottom: 1px solid var(--panel-raised);
+}
+
+/* The mascot's box is the whole scroll area: the loose Mayos roam across it. */
+.about-body { display: grid; overflow: hidden; }
+.about-body > .about-scroll,
+.about-body > mascot { grid-area: 1 / 1; }
+
+.about-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: auto;
+}
+
+.about-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  width: 100%;
+  max-width: var(--column);
+  padding: 10px 16px var(--unit);
+}
+
+.about-title { color: var(--accent); }
+
+.bullets { display: flex; flex-direction: column; gap: 2px; }
+
+.mayo {
+  align-self: center;
+  width: 200px;
+  height: 200px;
+  object-fit: contain;
+  transition: scale var(--fast) ease-out;
+}
+.mayo:hover { scale: 1.04; }
