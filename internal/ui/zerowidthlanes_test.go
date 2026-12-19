@@ -15,14 +15,12 @@ package ui
 // The rule these gates hold: STRIP wherever a wire body becomes a DISPLAY string,
 // KEEP it wherever it stays a wire record (demofile.go, replay.go, makerSave).
 //
-// The four gates are deliberately different in kind — behavioural for what the
-// user sees, source-structural for the seams a unit test cannot reach (App
-// methods), and one cross-package harvest that keeps the codec alphabet and the
-// font predicate from drifting apart.
+// The codec alphabet is read by running the real encoder, so a rune it starts
+// emitting is checked against the strip and the font predicate at once.
 
 import (
-	"go/ast"
-	"strconv"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -36,115 +34,37 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
-// codecRunes harvests the sidechannel's alphabet FROM ITS OWN SOURCE: the zwStart
-// sentinel and every entry of octalSyms in courtroom/spritestyle.go.
-//
-// Harvested rather than copied on purpose. A literal list here would be a mirror —
-// it would keep passing while the codec grew a tenth rune the font predicate has
-// never heard of, which is exactly the shape of the bug these gates exist for. It
-// fails loudly if either declaration is renamed or restructured, so the harvest can
-// never silently return nothing and pass vacuously.
+// codecRunes is every rune the real encoder emits, gathered by running
+// courtroom.EncodeStyleMarker over a spread of field values. The payload packs three
+// bits per rune, so the spread varies the low-order colour and percent bytes.
 func codecRunes(t *testing.T) []rune {
 	t.Helper()
-	const src = "../courtroom/spritestyle.go"
-	_, f := parsedFile(t, src)
-
-	var out []rune
-	lit := func(e ast.Expr) (rune, bool) {
-		bl, ok := e.(*ast.BasicLit)
-		if !ok {
-			return 0, false
-		}
-		v, err := strconv.ParseInt(bl.Value, 0, 32) // base 0: honours the 0x form the codec is written in
-		if err != nil {
-			return 0, false
-		}
-		return rune(v), true
-	}
-	sentinel := false
-	syms := 0
-	for _, d := range f.Decls {
-		gd, ok := d.(*ast.GenDecl)
-		if !ok {
-			continue
-		}
-		for _, s := range gd.Specs {
-			vs, ok := s.(*ast.ValueSpec)
-			if !ok {
-				continue
-			}
-			for i, name := range vs.Names {
-				if i >= len(vs.Values) {
-					continue
-				}
-				switch name.Name {
-				case "zwStart":
-					r, ok := lit(vs.Values[i])
-					if !ok {
-						t.Fatalf("%s: zwStart is no longer a plain code-point literal — this harvest reads nothing", src)
-					}
-					out = append(out, r)
-					sentinel = true
-				case "octalSyms":
-					cl, ok := vs.Values[i].(*ast.CompositeLit)
-					if !ok {
-						t.Fatalf("%s: octalSyms is no longer a composite literal — this harvest reads nothing", src)
-					}
-					for _, e := range cl.Elts {
-						r, ok := lit(e)
-						if !ok {
-							t.Fatalf("%s: octalSyms holds a non-literal element — this harvest reads nothing", src)
-						}
-						out = append(out, r)
-						syms++
-					}
-				}
-			}
-		}
-	}
-	if !sentinel {
-		t.Fatalf("%s: no zwStart declaration found — it was renamed and this gate now checks nothing", src)
-	}
-	if syms != 8 {
-		t.Fatalf("%s: harvested %d octalSyms entries, want the codec's 8 — the harvest is out of step with the codec", src, syms)
-	}
-	return out
-}
-
-// encoderRunes is codecRunes' BEHAVIOURAL twin: the union of every rune the real
-// encoder actually emits, gathered by running courtroom.SpriteStyle.EncodeMarker over a
-// spread of field values.
-//
-// It exists because the AST harvest has a blind spot it cannot see past. codecRunes
-// matches the declarations named zwStart and octalSyms; add a SECOND sentinel for a new
-// frame type — say zwStartV2 = 0x2065 — and the harvest still finds 1 sentinel and 8
-// symbols, every gate stays green, and U+2065 is genuinely NOT in isInvisibleRune
-// (ui.go covers 0x2060-0x2064 and 0x2066-0x2069; 0x2065 is the hole between them). The
-// original bug would return under a green suite. Only running the encoder sees it.
-//
-// The payload packs THREE bits per rune, so the spread has to vary the low-order colour
-// and percent bytes — flags alone never exercise all eight octal digits.
-func encoderRunes(t *testing.T) map[rune]bool {
-	t.Helper()
+	const byteValues = 256
+	const octalDigits = 8
+	const glitchModes = 4
 	seen := map[rune]bool{}
-	for v := 0; v < 256; v++ {
+	for v := range byteValues {
 		for _, s := range []scene.SpriteStyle{
-			{Tint: true, R: uint8(v), G: uint8(255 - v), B: uint8(v * 3), Opacity: uint8(v), Rotation: uint8(v)},
-			{Glow: true, Grayscale: true, Brightness: uint8(v), Scale: uint8(v), Restyle: uint8(v % 8)},
-			{Outline: true, OutlineR: uint8(v), OutlineG: uint8(255 - v), Glitch: true, GlitchMode: uint8(v % 4)},
+			{Tint: true, R: uint8(v), G: uint8(byteValues - 1 - v), B: uint8(v * 3), Opacity: uint8(v), Rotation: uint8(v)},
+			{Glow: true, Grayscale: true, Brightness: uint8(v), Scale: uint8(v), Restyle: uint8(v % octalDigits)},
+			{Outline: true, OutlineR: uint8(v), OutlineG: uint8(byteValues - 1 - v), Glitch: true, GlitchMode: uint8(v % glitchModes)},
 		} {
 			for _, r := range courtroom.EncodeStyleMarker(s) {
 				seen[r] = true
 			}
 		}
 	}
-	if len(seen) < 9 {
-		t.Fatalf("the spread produced only %d distinct codec runes — it does not exercise the whole alphabet", len(seen))
+	runes := slices.Sorted(maps.Keys(seen))
+	if len(runes) < codecAlphabetSize {
+		t.Fatalf("the spread produced %d distinct runes, want at least the sentinel plus %d data symbols", len(runes), octalDigits)
 	}
-	return seen
+	return runes
 }
 
-// containsAnyRune returns the first harvested codec rune present in s, or -1.
+// codecAlphabetSize is the sentinel plus the eight octal data symbols.
+const codecAlphabetSize = 9
+
+// containsAnyRune returns the first codec rune present in s, or -1.
 func containsAnyRune(s string, runes []rune) rune {
 	for _, r := range runes {
 		if strings.ContainsRune(s, r) {
@@ -172,7 +92,7 @@ func TestDisplayLanesStripTheZeroWidthSidechannel(t *testing.T) {
 		t.Fatal("EncodeMarker returned nothing for an active style — the fixture carries no sidechannel")
 	}
 	if containsAnyRune(marker, runes) < 0 {
-		t.Fatal("the encoded marker holds none of the harvested codec runes — the harvest and the encoder disagree")
+		t.Fatal("the encoded marker holds none of the codec runes")
 	}
 
 	// Deliberately awkward visible text: an ampersand (the wire's escaped character), a
@@ -313,36 +233,7 @@ func TestStoredLinkComesFromTheStoredText(t *testing.T) {
 // isInvisibleRune's ranges, one style-change message silently walks a whole log row
 // onto a stray font again, and no other test in the tree would notice.
 func TestIsInvisibleRuneCoversTheWholeZeroWidthCodec(t *testing.T) {
-	runes := codecRunes(t)
-	if len(runes) != 9 { // the sentinel plus the eight data symbols
-		t.Fatalf("harvested %d codec runes, want 9", len(runes))
-	}
-
-	// Declared set == emitted set. Each direction catches a different drift, which is why
-	// both harvests exist: the AST side fails loudly when a declaration is renamed or the
-	// count changes, and the behavioural side is the only one that notices a rune the
-	// encoder emits from a declaration this harvest does not read by name.
-	emitted := encoderRunes(t)
-	declared := map[rune]bool{}
-	for _, r := range runes {
-		declared[r] = true
-	}
-	for r := range emitted {
-		if !declared[r] {
-			t.Errorf("the encoder emits U+%04X but the declared alphabet does not contain it — codecRunes is reading the wrong declarations", r)
-		}
-	}
-	for r := range declared {
-		if !emitted[r] {
-			t.Errorf("U+%04X is declared but the encoder never emits it — the alphabet and the codec have drifted", r)
-		}
-	}
-
-	// The predicate, over the union, so a rune found by EITHER harvest is checked.
-	for r := range declared {
-		emitted[r] = true
-	}
-	for r := range emitted {
+	for _, r := range codecRunes(t) {
 		if !isInvisibleRune(r) {
 			t.Errorf("codec rune U+%04X is not in isInvisibleRune — a message carrying it will drag the font pick off the primary face", r)
 		}

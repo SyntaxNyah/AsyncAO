@@ -1,14 +1,9 @@
 package ui
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
-	"path/filepath"
 	"runtime"
 	"runtime/pprof"
-	"strings"
 	"testing"
 )
 
@@ -181,127 +176,4 @@ func TestAllocGateHonoursANonZeroBudget(t *testing.T) {
 		t.Fatalf("allocsPerFrame reported %.1f/op against a budget of %d — a draw inside its budget must "+
 			"settle, not burn every window", n, budget)
 	}
-}
-
-// wholeScreenDraws are the draw entry points whose gates must go through
-// allocsPerFrame. Measuring one of these in a bare testing.AllocsPerRun call is
-// the exact shape that flaked: a single window over a screen big enough for a
-// warm-up to hide in.
-var wholeScreenDraws = []string{"drawCourtroom", "drawLobby", "driveFrame"}
-
-// TestWholeScreenGatesGoThroughAllocsPerFrame is the encapsulation gate. The
-// helper only earns its keep while it is the ONE way a whole-screen draw is
-// measured; a new gate written the old way — settle-and-assert, or just a bare
-// window — brings the flake straight back with every test here still green,
-// because they would be exercising a helper that gate does not call.
-//
-// It resolves each bare window's SECOND argument, following a local closure
-// (draw := func() { a.drawCourtroom(w, h) }) to its body, and only complains when
-// a whole-screen draw is what that window actually measures. Judging the enclosing
-// function instead would condemn a file for a neighbouring gate that measures one
-// panel — themereportpanel_test.go does exactly that, legitimately.
-func TestWholeScreenGatesGoThroughAllocsPerFrame(t *testing.T) {
-	files, err := filepath.Glob("*_test.go")
-	if err != nil {
-		t.Fatalf("glob: %v", err)
-	}
-	if len(files) == 0 {
-		t.Fatal("no test files found — this gate is reading the wrong directory")
-	}
-	fset := token.NewFileSet()
-	var offenders []string
-	for _, path := range files {
-		f, perr := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
-		if perr != nil {
-			t.Fatalf("parse %s: %v", path, perr)
-		}
-		for _, d := range f.Decls {
-			fn, ok := d.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
-				continue
-			}
-			closures := drawClosures(fn.Body)
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok || !isAllocsPerRun(call) || len(call.Args) < 2 {
-					return true
-				}
-				if draw := wholeScreenDrawIn(call.Args[1], closures); draw != "" {
-					offenders = append(offenders, fset.Position(call.Pos()).String()+" ("+fn.Name.Name+" measures "+draw+")")
-				}
-				return true
-			})
-		}
-	}
-	if len(offenders) != 0 {
-		t.Errorf("these gates measure a whole-screen draw with a bare testing.AllocsPerRun window:\n  %s\n"+
-			"use allocsPerFrame instead — one window cannot tell a shipped per-frame allocation from a "+
-			"cache warming up, and that ambiguity is what kept CI red",
-			strings.Join(offenders, "\n  "))
-	}
-}
-
-// isAllocsPerRun reports whether call is testing.AllocsPerRun(...).
-func isAllocsPerRun(call *ast.CallExpr) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "AllocsPerRun" {
-		return false
-	}
-	pkg, ok := sel.X.(*ast.Ident)
-	return ok && pkg.Name == "testing"
-}
-
-// drawClosures indexes every `name := func() { ... }` in body, so a window handed
-// a bare identifier can still be traced to what it draws.
-func drawClosures(body *ast.BlockStmt) map[string]*ast.FuncLit {
-	out := map[string]*ast.FuncLit{}
-	ast.Inspect(body, func(n ast.Node) bool {
-		as, ok := n.(*ast.AssignStmt)
-		if !ok {
-			return true
-		}
-		for i, lhs := range as.Lhs {
-			id, ok := lhs.(*ast.Ident)
-			if !ok || i >= len(as.Rhs) {
-				continue
-			}
-			if lit, ok := as.Rhs[i].(*ast.FuncLit); ok {
-				out[id.Name] = lit
-			}
-		}
-		return true
-	})
-	return out
-}
-
-// wholeScreenDrawIn names the whole-screen draw arg reaches, or "" for none. An
-// inline literal is read directly; a bare identifier is resolved through closures.
-func wholeScreenDrawIn(arg ast.Expr, closures map[string]*ast.FuncLit) string {
-	var body ast.Node = arg
-	if id, ok := arg.(*ast.Ident); ok {
-		lit, ok := closures[id.Name]
-		if !ok {
-			return ""
-		}
-		body = lit
-	}
-	found := ""
-	ast.Inspect(body, func(n ast.Node) bool {
-		name := ""
-		switch v := n.(type) {
-		case *ast.SelectorExpr:
-			name = v.Sel.Name
-		case *ast.Ident:
-			name = v.Name
-		default:
-			return true
-		}
-		for _, draw := range wholeScreenDraws {
-			if name == draw {
-				found = draw
-			}
-		}
-		return true
-	})
-	return found
 }

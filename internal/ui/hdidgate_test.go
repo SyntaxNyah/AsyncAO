@@ -2,7 +2,7 @@ package ui
 
 // The wiring gate for the per-server HDID.
 //
-// WHY SOURCE AND NOT BEHAVIOUR (the srcgate_test.go rationale, applied here): the
+// WHY SOURCE AND NOT BEHAVIOUR: the
 // property is "the id we hand a session is the one derived for the server that
 // session is connecting to". A behavioural test can only see the id a session got,
 // and every wrong answer is a well-shaped id too — a constant, a cached one from
@@ -14,8 +14,103 @@ package ui
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 )
+
+var (
+	sourcesOnce sync.Once
+	sourceFiles map[string]*ast.File
+	sourcesErr  error
+)
+
+// parseNonTestSources parses every non-test .go file in this package once per run.
+// An empty result is a failure: a gate that read nothing passes everything.
+func parseNonTestSources(t *testing.T) map[string]*ast.File {
+	t.Helper()
+	sourcesOnce.Do(func() {
+		entries, err := os.ReadDir(".")
+		if err != nil {
+			sourcesErr = err
+			return
+		}
+		fset := token.NewFileSet()
+		sourceFiles = map[string]*ast.File{}
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+				continue
+			}
+			f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+			if err != nil {
+				sourcesErr = err
+				return
+			}
+			sourceFiles[name] = f
+		}
+	})
+	if sourcesErr != nil {
+		t.Fatalf("parse this package: %v", sourcesErr)
+	}
+	if len(sourceFiles) == 0 {
+		t.Fatal("no production sources found: the gate would pass vacuously")
+	}
+	return sourceFiles
+}
+
+// packageFuncs visits every function and method with a body, in file-name order.
+func packageFuncs(t *testing.T, visit func(file, fn string, body *ast.BlockStmt)) {
+	t.Helper()
+	files := parseNonTestSources(t)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		for _, d := range files[name].Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
+				visit(name, fd.Name.Name, fd.Body)
+			}
+		}
+	}
+}
+
+// callsNamed returns every call inside n whose function name is fn, in source order.
+func callsNamed(n ast.Node, fn string) []*ast.CallExpr {
+	var out []*ast.CallExpr
+	ast.Inspect(n, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok && callName(call) == fn {
+			out = append(out, call)
+		}
+		return true
+	})
+	return out
+}
+
+// callName is the selector's last segment for x.F(), the identifier for F(), "" otherwise.
+func callName(call *ast.CallExpr) string {
+	switch fn := call.Fun.(type) {
+	case *ast.SelectorExpr:
+		return fn.Sel.Name
+	case *ast.Ident:
+		return fn.Name
+	}
+	return ""
+}
+
+// mentionsIdent reports whether e reads the identifier name anywhere inside it.
+func mentionsIdent(e ast.Expr, name string) bool {
+	found := false
+	ast.Inspect(e, func(node ast.Node) bool {
+		if id, ok := node.(*ast.Ident); ok && id.Name == name {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
 
 // hdidFuncDecl returns the declaration (not just the body) of the named function, so
 // a gate can read its PARAMETER names as well as its statements. The file argument is
@@ -23,7 +118,7 @@ import (
 // moves the function keeps the gate green.
 func hdidFuncDecl(t *testing.T, file, fn string) *ast.FuncDecl {
 	t.Helper()
-	_, files := parseNonTestSources(t, 0)
+	files := parseNonTestSources(t)
 	check := func(f *ast.File) *ast.FuncDecl {
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok && fd.Name.Name == fn && fd.Body != nil {

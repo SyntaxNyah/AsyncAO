@@ -2051,10 +2051,7 @@ are refused.
    the sidecar reading (`inspect.go`, `provenance.go`). `themereport.go` is replaced by phase
    5's report; `themecatalog.go` and `themeimport.go` are rewritten in phase 5. First move what
    `internal/courtroom` still imports from `internal/theme` (`RGB`, and `OverlayFX`/`OverlayLayer`
-   until phase E deletes them). A legacy
-   source-scan test (`srcgate_test.go`, the `allocgate_test.go` list, `zerowidthlanes_test.go`)
-   that would break is converted to a behavioural test or deleted in the same commit (CLAUDE.md
-   rule 11).
+   until phase E deletes them).
 
 **Tests.** Input tests for every courtroom action through markup; `TestResizeWritesOnlyAfterRelease`
 (no file write while dragging; one write after release, through the saver);

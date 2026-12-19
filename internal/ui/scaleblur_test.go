@@ -409,14 +409,8 @@ func TestLabelDeviceExactAtFractionalScale(t *testing.T) {
 	}
 }
 
-// TestLabelAllocFreeAtFractionalScale closes the coverage gap
-// TestWholeScreenGatesGoThroughAllocsPerFrame's sibling gates leave open: every
-// whole-screen 0-alloc fixture in this package (wholescreenalloc_test.go) is
-// pinned at uiScalePct=100, where uiDeviceExactAt is false by construction and
-// blitLabelExact's new SetScale/SetClipRect bracket never runs at all. Without
-// this gate, a naive implementation of that bracket (a &local rect escaping
-// through cgo, say) could regress the render loop's zero-allocation contract at
-// every fractional scale and nothing already in the suite would notice.
+// TestLabelAllocFreeAtFractionalScale covers labels at a fractional UI scale: the
+// whole-screen 0-alloc fixtures run at 100%, where blitLabelExact never runs.
 func TestLabelAllocFreeAtFractionalScale(t *testing.T) {
 	a := scaleTestApp(t)
 	c := a.ctx
