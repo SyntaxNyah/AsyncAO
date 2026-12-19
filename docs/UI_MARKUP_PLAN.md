@@ -1336,6 +1336,24 @@ new baseline entries; checks pass.
 
 Stop and ask when: a kit function needs a feature's state and cannot take it as an argument.
 
+Notes from building (2026-12-19). Split in three: App data off `Ctx`, input accessors, then the
+move.
+- App data off `Ctx`: the chrome shape arrives as one `ShapeMasks` value; the music marquee is
+  the App's; font state is behind `FontGen`, `BigFont`, `TextDevPct`, `DeviceScale`,
+  `ShareFontsFrom`, `TakeFontRequests`; texture draws go through `DrawTexture`,
+  `DrawTexturePart`, `DrawTextureRotated`; window state through `Window`, `SetWindowID`,
+  `SetOrigin`.
+- Input accessors: App code reaches no `Ctx` field except `Ren`. The plan's single `Mods()` became
+  `Ctrl()`, `Shift()`, `Alt()`, since every caller asks about one modifier. `Hotkey()`/`TakeHotkey()`
+  exist for now, because chord handling still lives in App code; they go when key bindings become
+  the app's key settings. Suspending input for a view-only pass is `SuspendInput`/`ResumeInput`.
+- Bugs found and fixed on the way, each with a test: all text areas shared one scroll offset;
+  Esc closing a dropdown never released the pointer.
+- Still to export for the move (measured): 61 unexported `Ctx` methods, 11 functions, 2 types and
+  74 constants used by App code. 45 of the constants are icon shapes (one `Icon` type), 14 belong
+  to the shape-mask cache, and 11 are colours. Tests still write `Ctx` fields directly in about
+  40 files.
+
 #### U3. Press and release with capture; act-on-press
 
 Work (fixes #86, #113 first, then #87):
