@@ -398,17 +398,17 @@ func (a *App) drawQuickTiles(macros []config.MacroSpec, rows []quickRow, r, view
 	return r.Y + int32((count+1)/2)*(quickTileH+quickTileGap)
 }
 
-func (a *App) drawQuickIcon(icon int, r sdl.Rect, col sdl.Color) {
+func (a *App) drawQuickIcon(icon Icon, r sdl.Rect, col sdl.Color) {
 	a.ctx.Icon(icon, sdl.Rect{X: r.X + quickPad, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, col)
 }
 
-func quickLook(macro *config.MacroSpec) (icon int, col sdl.Color) {
+func quickLook(macro *config.MacroSpec) (icon Icon, col sdl.Color) {
 	name := macro.Color
 	if name == "" {
 		name = commandColor
 	}
 	if macro.Icon == "" {
-		return iconShapeChat, wardrobeColorOf(name)
+		return IconChat, wardrobeColorOf(name)
 	}
 	return commandIcon(macro.Icon), wardrobeColorOf(name)
 }
@@ -460,7 +460,7 @@ func (a *App) drawQuickTileEdit(macro *config.MacroSpec, i int, r sdl.Rect) {
 	if c.hovering(cross) {
 		ink = wcDanger
 	}
-	c.Icon(iconShapeCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
+	c.Icon(IconCross, sdl.Rect{X: cross.X + (cross.W-setBadgeMark)/2, Y: cross.Y + (cross.H-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, ink)
 	c.Tooltip(cross, "Remove")
 	if c.ClickedIn(cross) {
 		a.removeQuick(i)
@@ -475,7 +475,7 @@ func (a *App) drawQuickNew(r sdl.Rect) {
 		fill = wcHover
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, wcLineHi)
-	a.drawQuickIcon(iconShapePlus, r, wcDim)
+	a.drawQuickIcon(IconPlus, r, wcDim)
 	c.Label(r.X+quickPad+wardIconPx+setGap, r.Y+(r.H-a.wardLineH())/2, "New", wcDim)
 	if !c.ClickedIn(r) {
 		return

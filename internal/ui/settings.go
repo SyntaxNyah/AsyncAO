@@ -1396,8 +1396,9 @@ func (a *App) drawSettingsGeneral(y, _ int32) int32 {
 		// The filter applies at texture creation, so purge and let everything re-stream.
 		_ = c.Ren.SetDefaultTextureScaleMode(TextureScaleMode(next))
 		a.d.Store.Purge()
-		// Purge destroyed the pinned shape masks synchronously; drop the Ctx pointers before anything shaped draws.
-		a.invalidateShapeMasks()
+		// Purge destroyed the pinned shape masks at once; draw sharp until the next frame builds them again.
+		a.shapes.Invalidate()
+		a.ctx.SetShapeMasks(ShapeMasks{})
 		c.purgeTextCache()
 		a.applyThemeAsync()
 		// Purge also destroyed the pinned missingno placeholder, so it is reloaded to survive a filtering swap.

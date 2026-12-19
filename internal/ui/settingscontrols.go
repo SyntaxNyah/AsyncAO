@@ -193,7 +193,7 @@ func (a *App) wardDropdown(id string, r sdl.Rect, options []string, current int)
 	}
 	c.RoundRect(r, a.wardRad(wardRadRow), 1, fill, edge)
 	mark := sdl.Rect{X: r.X + r.W - wardCheckIcon - setGap, Y: r.Y + (r.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}
-	c.Icon(iconShapeChevron, mark, wcDim)
+	c.Icon(IconChevron, mark, wcDim)
 	c.SetBareBox(true)
 	next, changed := c.Dropdown(id, r, options, current)
 	c.SetBareBox(false)
@@ -216,9 +216,9 @@ func (a *App) wardNumber(id string, r sdl.Rect, value, hint string, edge sdl.Col
 	more.X = r.X + r.W - wardOutline - setStepW
 	for _, b := range [...]struct {
 		at        sdl.Rect
-		icon      int
+		icon      Icon
 		direction float64
-	}{{less, iconShapeMinus, -1}, {more, iconShapePlus, 1}} {
+	}{{less, IconMinus, -1}, {more, IconPlus, 1}} {
 		stepped, ink := stepSetting(s, value, b.direction), wcSoft
 		if stepped == value {
 			ink = wcFaint
@@ -320,7 +320,7 @@ func (a *App) drawSettingList(item settingItem, value string, r sdl.Rect) {
 		if c.hovering(cross) {
 			ink = wcDangerSoft
 		}
-		c.Icon(iconShapeCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
+		c.Icon(IconCross, sdl.Rect{X: cross.X + (cross.W-setTagCross)/2, Y: cross.Y + (cross.H-setTagCross)/2, W: setTagCross, H: setTagCross}, ink)
 		if c.ClickedIn(cross) {
 			removed = i
 		}

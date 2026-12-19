@@ -202,8 +202,7 @@ func (a *App) drawShapeSettings(y int32) int32 {
 		}
 		if clicked && e.key != cur {
 			a.d.Prefs.SetChromeShape(e.key)
-			// Re-resolve the Ctx mask pointers now: the build can destroy the pages the frame-start resolve points at.
-			a.buildShapeMasks()
+			// Resolve now: building the new preset removes the pages this frame's masks point at.
 			a.refreshShapeMasks()
 		}
 		x += bw + 12
@@ -349,4 +348,11 @@ func (a *App) wheelHexEditor(y int32, fieldID string, hexBuf *string, cur sdl.Co
 	}
 	c.Label(hx, y+42+fieldH+4, "hex code", ColTextDim)
 	return y + diam + 14
+}
+
+// refreshShapeMasks gives the kit the chrome shape's masks for this frame, building them when the preset changed.
+func (a *App) refreshShapeMasks() {
+	shape := a.d.Prefs.ChromeShape()
+	a.chromeShaped = shape != shapeSharp
+	a.ctx.SetShapeMasks(a.shapes.Masks(a.d.Store, shape, a.d.Prefs.ChromeShapeTier(), a.now()))
 }

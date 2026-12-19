@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
@@ -212,4 +214,107 @@ func (c *Ctx) copy9(tex *sdl.Texture, sx, sy, sw, sh, dx, dy, dw, dh int32) {
 	c.shapeSrcScratch = sdl.Rect{X: sx, Y: sy, W: sw, H: sh}
 	c.shapeDstScratch = sdl.Rect{X: dx, Y: dy, W: dw, H: dh}
 	c.copy(tex, &c.shapeSrcScratch, &c.shapeDstScratch)
+}
+
+// ShapeCache keeps the chrome shape's masks resident in a texture store's pinned tier and resolves them once a frame.
+// The zero value has built nothing. Render thread only.
+type ShapeCache struct {
+	built   bool
+	gen     uint64    // the store generation the masks were seen at; a move means an eviction may have dropped them
+	shape   string    // the preset the resident masks were built for
+	builtAt time.Time // last build, to pace rebuilds after an eviction
+	// resolved* remember the last resolve, so a settled frame skips the store lookups and allocates nothing. Every
+	// store change that could free the textures bumps the generation.
+	resolvedShape string
+	resolvedTier  int
+	resolvedGen   uint64
+	resolved      ShapeMasks
+}
+
+// Masks returns shape's masks at tier from store, building them when absent; zero (sharp) for Sharp, a nil store, or
+// masks not resident yet.
+func (s *ShapeCache) Masks(store *render.TextureStore, shape string, tier int, now time.Time) ShapeMasks {
+	if shape == shapeSharp || store == nil {
+		s.resolvedShape = "" // a later non-sharp pick resolves again
+		return ShapeMasks{}
+	}
+	if gen := store.Generation(); s.shape != shape || !s.built || gen != s.gen {
+		stale := s.shape != shape || !s.built
+		switch {
+		case stale:
+			s.build(store, shape, now)
+		case !shapeMaskResident(store, shape):
+			if now.Sub(s.builtAt) > shapeHealPeriod {
+				s.build(store, shape, now)
+			}
+		default:
+			s.gen = gen // still resident; take the new generation
+		}
+	}
+	// Pill always uses the largest tier, the highest-resolution corner, and the min(w,h)/2 draw rule.
+	pill := shape == shapePillKey
+	if pill {
+		tier = shapeRadiusTiers - 1
+	}
+	if tier < 0 || tier >= shapeRadiusTiers {
+		tier = 0
+	}
+	gen := store.Generation()
+	if shape == s.resolvedShape && tier == s.resolvedTier && gen == s.resolvedGen {
+		return s.resolved
+	}
+	fill, fok := store.Get(shapeTexKey(shape, shapeRoleFill, tier))
+	stroke, sok := store.Get(shapeTexKey(shape, shapeRoleStroke, tier))
+	if !fok || !sok || len(fill.Frames) == 0 || len(stroke.Frames) == 0 {
+		s.resolvedShape = "" // not resident yet: sharp this frame, resolve again next frame
+		return ShapeMasks{}
+	}
+	radius := shapeTierRadii[tier]
+	s.resolved = ShapeMasks{Fill: fill.Frames[0], Stroke: stroke.Frames[0], Dim: 2*radius + shapeMaskCenter,
+		Radius: radius, Pill: pill}
+	s.resolvedShape, s.resolvedTier, s.resolvedGen = shape, tier, gen
+	return s.resolved
+}
+
+// Invalidate forgets the masks, so the next Masks builds them again. Call it after the store was purged mid-frame, and
+// draw sharp until then: Purge destroys pinned pages at once.
+func (s *ShapeCache) Invalidate() {
+	s.built = false
+	s.resolvedShape = ""
+}
+
+// build rasters shape's masks for every tier into store's pinned tier, removing the other shapes' masks. Uploading
+// destroys any page it replaces, so building twice is harmless.
+func (s *ShapeCache) build(store *render.TextureStore, shape string, now time.Time) {
+	s.shape, s.builtAt = shape, now
+	for _, kind := range shapeMaskKinds {
+		if kind == shape {
+			continue
+		}
+		for tier := 0; tier < shapeRadiusTiers; tier++ {
+			store.Remove(shapeTexKey(kind, shapeRoleFill, tier))
+			store.Remove(shapeTexKey(kind, shapeRoleStroke, tier))
+		}
+	}
+	ok := true
+	for tier := 0; tier < shapeRadiusTiers; tier++ {
+		radius := shapeTierRadii[tier]
+		side := int(2*radius + shapeMaskCenter)
+		fill := &assets.Decoded{Frames: []*image.RGBA{rasterFillMask(radius)}, Delays: []time.Duration{0}, Width: side, Height: side}
+		stroke := &assets.Decoded{Frames: []*image.RGBA{rasterStrokeMask(radius)}, Delays: []time.Duration{0}, Width: side, Height: side}
+		if err := store.UploadPinned(shapeTexKey(shape, shapeRoleFill, tier), fill); err != nil {
+			ok = false
+		}
+		if err := store.UploadPinned(shapeTexKey(shape, shapeRoleStroke, tier), stroke); err != nil {
+			ok = false
+		}
+	}
+	s.built = ok
+	s.gen = store.Generation()
+}
+
+// shapeMaskResident reports whether shape's tier-0 fill mask is still in store.
+func shapeMaskResident(store *render.TextureStore, shape string) bool {
+	page, ok := store.Get(shapeTexKey(shape, shapeRoleFill, 0))
+	return ok && page != nil && len(page.Frames) > 0
 }

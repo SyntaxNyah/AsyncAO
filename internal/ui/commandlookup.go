@@ -98,7 +98,7 @@ func (a *App) commandGroupIndex(title string) int {
 // commandGroupLook is what a group is called and looks like.
 func (a *App) commandGroupLook(group courtroom.CommandGroup) drawerRow {
 	if group.Title == cmdFavourites {
-		return drawerRow{title: "Favourites", icon: iconShapeStar, col: wardrobeColorOf("yellow")}
+		return drawerRow{title: "Favourites", icon: IconStar, col: wardrobeColorOf("yellow")}
 	}
 	look := drawerRow{title: group.Title, icon: commandIcon(group.Icon), col: wardrobeColorOf(a.commandGroupColor(group.Title))}
 	if look.title == "" {
@@ -252,9 +252,9 @@ func (a *App) drawCommandRow(command *courtroom.Command, r sdl.Rect, isOpen bool
 			return
 		}
 	} else {
-		icon := iconShapeChevron
+		icon := IconChevron
 		if isOpen {
-			icon = iconShapeMinus
+			icon = IconMinus
 		}
 		c.Icon(icon, sdl.Rect{X: end.X + (end.W-wardCheckIcon)/2, Y: midY - wardCheckIcon/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
 	}
@@ -301,7 +301,7 @@ func (a *App) drawCommandStar(command *courtroom.Command, r sdl.Rect) {
 	if c.hovering(r) {
 		c.FillRound(r, a.wardRad(wardRadSeg), wcLine)
 	}
-	c.Icon(iconShapeStar, sdl.Rect{X: r.X + (r.W-wardIconPx)/2, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)
+	c.Icon(IconStar, sdl.Rect{X: r.X + (r.W-wardIconPx)/2, Y: r.Y + (r.H-wardIconPx)/2, W: wardIconPx, H: wardIconPx}, ink)
 	c.Tooltip(r, "Favourite, shows in the quick commands too")
 	if c.ClickedIn(r) {
 		a.starCommand(command.Name, !isFavourite)
@@ -338,7 +338,7 @@ func (a *App) drawOpenCommand(command *courtroom.Command, r sdl.Rect) {
 		box := sdl.Rect{X: x, Y: y, W: w, H: lh + int32(len(answer))*setLineH + 2*setGap}
 		c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, wcLine)
 		mark := sdl.Rect{X: box.X + setGap, Y: box.Y + setGap + (lh-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}
-		c.Icon(iconShapeCheck, mark, wcGreen)
+		c.Icon(IconCheck, mark, wcGreen)
 		c.LabelClipped(mark.X+mark.W+setGap, box.Y+setGap, box.W-4*setGap, "Sent "+look.fill.sent, wcGreen)
 		for i, line := range answer {
 			c.LabelClipped(box.X+setGap, box.Y+setGap+lh+int32(i)*setLineH, box.W-2*setGap, line, wcSoft)

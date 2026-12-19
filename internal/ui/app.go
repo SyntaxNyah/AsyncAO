@@ -871,23 +871,12 @@ type App struct {
 	// themePages is the generation-keyed page cache for theme:// textures, taking no store locks while unchanged.
 	themePages    map[string]*render.TexturePage
 	themePagesGen uint64
-	// Chrome shape masks: resolved once per frame by refreshShapeMasks so widget draws read pointers, never a store
-	// Get. shapeMasksGen mirrors the store generation so an eviction of the pinned pages triggers a paced rebuild.
-	// shapeMaskShape is the preset the resident masks were built for, so a Settings change re-rasters.
-	shapeMasksBuilt bool
-	shapeMasksGen   uint64
-	shapeMaskShape  string
-	shapeMaskAt     time.Time // last (re)build for eviction-heal pacing
-	// shapeResolved* memoize the last mask resolve (shape, adjusted tier, store generation), so settled frames skip the
-	// store Gets and stay 0-alloc. Safe because every store mutation that could invalidate the pointers bumps the
-	// generation.
-	shapeResolvedShape string
+	// shapes keeps the chrome shape's masks resident; refreshShapeMasks hands them to the kit once a frame.
+	shapes ShapeCache
 	// musicMarquee is the scrolling music title's start time and tiled text.
 	musicMarquee marquee
 	// chromeShaped is the chrome shape preference, read once a frame: false is Sharp, the default.
-	chromeShaped      bool
-	shapeResolvedTier int
-	shapeResolvedGen  uint64
+	chromeShaped bool
 	// themeAt anchors the looping clock for animated theme art.
 	themeAt time.Time
 	// themeAppliedName is the last theme that landed, so per-server bindings only load when something changes.

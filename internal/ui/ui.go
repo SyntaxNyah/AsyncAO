@@ -309,7 +309,7 @@ type Ctx struct {
 	cgoRect sdl.Rect
 	// discTex and iconTex are shapes.go's masks, built on first use.
 	discTex *sdl.Texture
-	iconTex [iconShapeCount]*sdl.Texture
+	iconTex [IconCount]*sdl.Texture
 	// cgoSrc is the second scratch rect, for Renderer.Copy with a non-nil source; reusing cgoRect would have the
 	// destination overwrite the source before SDL read it.
 	cgoSrc sdl.Rect

@@ -229,7 +229,7 @@ func (a *App) drawSaveStar(name string, saved bool, starR sdl.Rect) bool {
 		col = ColStar
 	}
 	icon := sdl.Rect{X: starR.X + (starR.W-charCellStarIconPx)/2, Y: starR.Y + (starR.H-charCellStarIconPx)/2, W: charCellStarIconPx, H: charCellStarIconPx}
-	c.Icon(iconShapeStar, icon, col)
+	c.Icon(IconStar, icon, col)
 	if !c.hovering(starR) {
 		return false
 	}

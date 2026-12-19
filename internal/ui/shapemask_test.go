@@ -55,7 +55,7 @@ func TestChromeShapeMaskBuildAndBounded(t *testing.T) {
 	defer done()
 
 	a.d.Prefs.SetChromeShape(shapeRounded)
-	a.buildShapeMasks()
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 
 	want := shapeRadiusTiers * 2 // fill + stroke per tier
 	if got := shapeMasksResidentCount(a, shapeRounded); got != want {
@@ -77,7 +77,7 @@ func TestChromeShapeMaskBuildAndBounded(t *testing.T) {
 	}
 }
 
-// TestBuildShapeMasksIdempotent pins that re-running buildShapeMasks replaces
+// TestBuildShapeMasksIdempotent pins that building twice replaces
 // (never leaks/grows) the pinned pages — UploadPinned destroys the old page for
 // a key, so the resident count is stable across rebuilds.
 func TestBuildShapeMasksIdempotent(t *testing.T) {
@@ -85,10 +85,10 @@ func TestBuildShapeMasksIdempotent(t *testing.T) {
 	defer done()
 
 	a.d.Prefs.SetChromeShape(shapePillKey)
-	a.buildShapeMasks()
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	first := shapeMasksResidentCount(a, shapePillKey)
-	a.buildShapeMasks()
-	a.buildShapeMasks()
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	second := shapeMasksResidentCount(a, shapePillKey)
 	if first != second || second != shapeRadiusTiers*2 {
 		t.Fatalf("rebuild changed resident count: %d then %d, want %d", first, second, shapeRadiusTiers*2)
@@ -134,7 +134,7 @@ func TestChromeShapeActivates(t *testing.T) {
 	defer done()
 
 	a.d.Prefs.SetChromeShape(shapePillKey)
-	a.buildShapeMasks()
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.refreshShapeMasks()
 	if !a.ctx.shaped() {
 		t.Fatalf("pill + built masks must enable the shaped path")
@@ -160,7 +160,7 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 	defer done()
 
 	a.d.Prefs.SetChromeShape(shapePillKey)
-	a.buildShapeMasks()
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.refreshShapeMasks()
 	if !a.ctx.shaped() {
 		t.Skipf("shape masks not resident headlessly; skipping the alloc gate")
@@ -183,7 +183,7 @@ func TestButtonColPillZeroAlloc(t *testing.T) {
 // TestRefreshShapeMasksZeroAlloc pins the PER-FRAME hook itself, which the
 // per-widget gate above never exercises: with a non-sharp preset active and a
 // quiescent store, the once-per-frame refreshShapeMasks must be pure field
-// reads + comparisons — the resolve memo (shapeResolved*) skips the
+// reads + comparisons — the resolve memo (ShapeCache.resolved*) skips the
 // shapeTexKey concat + store Gets until the shape, tier or store generation
 // moves. Without the memo the always-on render loop pays two key-concat map
 // lookups every frame of a shaped config.
@@ -192,7 +192,7 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	defer done()
 
 	a.d.Prefs.SetChromeShape(shapePillKey)
-	a.buildShapeMasks()
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now())
 	a.refreshShapeMasks() // prime the resolve memo
 	if !a.ctx.shaped() {
 		t.Skipf("shape masks not resident headlessly; skipping the alloc gate")
@@ -202,13 +202,13 @@ func TestRefreshShapeMasksZeroAlloc(t *testing.T) {
 	}
 	// The memo must not go stale: a store mutation (generation bump) has to
 	// re-resolve rather than early-return on the old pointers.
-	a.buildShapeMasks() // re-upload = same keys, new pages, new generation
+	a.shapes.build(a.d.Store, a.d.Prefs.ChromeShape(), a.now()) // re-upload = same keys, new pages, new generation
 	a.refreshShapeMasks()
 	if !a.ctx.shaped() || a.ctx.shape.Fill == nil {
 		t.Fatalf("post-rebuild refresh must re-resolve the fresh mask pointers")
 	}
-	if a.shapeResolvedGen != a.shapeStoreGen() {
+	if a.shapes.resolvedGen != a.d.Store.Generation() {
 		t.Fatalf("resolve memo generation = %d, want the store's %d — a stale memo would pin freed pointers",
-			a.shapeResolvedGen, a.shapeStoreGen())
+			a.shapes.resolvedGen, a.d.Store.Generation())
 	}
 }

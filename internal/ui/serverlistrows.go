@@ -148,9 +148,9 @@ func (a *App) drawServerRow(row *serverRow, p serverPlace) {
 		}
 		a.drawAddressShareRow(row, p)
 	case serverRowOwners:
-		a.drawServerTool(row, p, iconShapeHelp, "Is one of these yours?", "How to update your server so that people can join it from here.", serverOwners)
+		a.drawServerTool(row, p, IconHelp, "Is one of these yours?", "How to update your server so that people can join it from here.", serverOwners)
 	case serverRowHidden:
-		a.drawServerTool(row, p, iconShapePlus, "Incompatible servers", row.about, serverShowOld)
+		a.drawServerTool(row, p, IconPlus, "Incompatible servers", row.about, serverShowOld)
 	case serverRowLoading:
 		a.drawServerLoading(p)
 	case serverRowFailed:
@@ -170,7 +170,7 @@ func (a *App) drawServerHead(group serverGroup, r sdl.Rect, isNarrow bool) {
 		if len(a.d.Prefs.Load().Favorites) == 0 {
 			after = "Click the star of a server to keep it here."
 		}
-		a.drawServerIcon(iconShapeStarFull, sdl.Rect{X: x, Y: r.Y, W: serverSmallIcon, H: r.H}, serverSmallIcon, lcGold)
+		a.drawServerIcon(IconStarFull, sdl.Rect{X: x, Y: r.Y, W: serverSmallIcon, H: r.H}, serverSmallIcon, lcGold)
 		x += serverSmallIcon + serverGap - 2
 	case serverGroupPublic:
 		title, ink = "Public", a.ward.accent
@@ -326,9 +326,9 @@ func (a *App) drawServerGrip(x, midY int32) {
 
 func (a *App) drawServerStar(row *serverRow, r sdl.Rect) bool {
 	c := a.ctx
-	icon, ink, hint := iconShapeStar, lcStar, "Save, so that it stays on top"
+	icon, ink, hint := IconStar, lcStar, "Save, so that it stays on top"
 	if row.entry.SavedAs != "" {
-		icon, ink, hint = iconShapeStarFull, lcGold, "Saved. Click to remove"
+		icon, ink, hint = IconStarFull, lcGold, "Saved. Click to remove"
 	} else if c.hovering(r) {
 		ink = lcGold
 	}
@@ -366,12 +366,12 @@ func (a *App) drawFound(x, y int32, text string, hit textSpan, isBold bool) {
 
 func (a *App) drawServerShield(isEncrypted bool, r sdl.Rect) {
 	if !isEncrypted {
-		a.drawServerIcon(iconShapeShield, r, serverIcon, lcYellow)
+		a.drawServerIcon(IconShield, r, serverIcon, lcYellow)
 		a.ctx.Tooltip(r, "The connection is not encrypted. You can still join.")
 		return
 	}
-	a.drawServerIcon(iconShapeShieldFull, r, serverIcon, lcGreen)
-	a.drawServerIcon(iconShapeCheck, r, serverTickIcon, lcPanel)
+	a.drawServerIcon(IconShieldFull, r, serverIcon, lcGreen)
+	a.drawServerIcon(IconCheck, r, serverTickIcon, lcPanel)
 	a.ctx.Tooltip(r, "The connection is encrypted")
 }
 
@@ -446,7 +446,7 @@ func (a *App) drawServerTextPart(x, y, maxW, lo, hi int32, text string, ink sdl.
 }
 
 // drawServerTool draws a row that is not a server but does something.
-func (a *App) drawServerTool(row *serverRow, p serverPlace, icon int, title, about string, do serverAction) {
+func (a *App) drawServerTool(row *serverRow, p serverPlace, icon Icon, title, about string, do serverAction) {
 	c, ink := a.ctx, a.serverPale()
 	if c.hovering(p.box) {
 		p.fill(a, p.box, lcHover)
@@ -458,7 +458,7 @@ func (a *App) drawServerTool(row *serverRow, p serverPlace, icon int, title, abo
 	}
 }
 
-func (a *App) drawServerToolText(row *serverRow, p serverPlace, icon int, title, about string, ink, mark sdl.Color) {
+func (a *App) drawServerToolText(row *serverRow, p serverPlace, icon Icon, title, about string, ink, mark sdl.Color) {
 	if !row.isCut {
 		row.isCut = true
 		row.name, _ = cutText(a.ctx, title, p.cols.name.w, false)
@@ -469,7 +469,7 @@ func (a *App) drawServerToolText(row *serverRow, p serverPlace, icon int, title,
 
 // drawToolFace draws what a row that does something has in its columns: the line above it, the edge, the icon, and its
 // cut name and text.
-func (a *App) drawToolFace(row *serverRow, p serverPlace, icon int, ink, mark sdl.Color) {
+func (a *App) drawToolFace(row *serverRow, p serverPlace, icon Icon, ink, mark sdl.Color) {
 	c, textY := a.ctx, p.box.Y+(p.box.H-a.wardLineH())/2
 	p.line(a)
 	p.edge(a, a.serverCalm())
@@ -544,14 +544,14 @@ func (a *App) drawAddressShareRow(row *serverRow, p serverPlace) {
 		p.fill(a, half.left, lcHover)
 		ink = wcText
 	}
-	a.drawToolFace(row, p, iconShapePlus, ink, a.ward.accent)
+	a.drawToolFace(row, p, IconPlus, ink, a.ward.accent)
 	if c.ClickedIn(half.left) {
 		list.press(serverByAddress, nil)
 	}
 
 	c.Fill(half.divider, lcLine)
 	textY := p.box.Y + (p.box.H-a.wardLineH())/2
-	a.drawServerIcon(iconShapeShare, half.shareIcon, serverIcon, a.ward.accent)
+	a.drawServerIcon(IconShare, half.shareIcon, serverIcon, a.ward.accent)
 	c.LabelClipped(half.shareTextX, textY, half.shareTextRight-half.shareTextX, row.shareName, wcSoft)
 	aboutX := half.shareTextX + row.shareNameW + serverGap
 	c.LabelClipped(aboutX, textY, half.shareTextRight-aboutX, row.shareAbout, lcDim)

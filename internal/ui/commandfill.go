@@ -445,11 +445,11 @@ func (a *App) commandGroupColor(title string) string {
 	return commandColor
 }
 
-func commandIcon(name string) int {
+func commandIcon(name string) Icon {
 	if icon, ok := settingIcons[name]; ok {
 		return icon
 	}
-	return iconShapeGrid
+	return IconGrid
 }
 
 // matchCommand says how well a command fits a search, 0 best, -1 not at all.

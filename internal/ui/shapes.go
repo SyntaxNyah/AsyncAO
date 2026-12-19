@@ -44,45 +44,48 @@ type shapeIcon struct {
 	parts []shapePart
 }
 
-// Icon names for Ctx.Icon.
+// Icon names a line icon Ctx.Icon draws.
+type Icon int
+
+// The icons; IconCount is how many there are.
 const (
-	iconShapeFolder = iota
-	iconShapeStar
-	iconShapeShield
-	iconShapeScales
-	iconShapePerson
-	iconShapeHeart
-	iconShapeGrid
-	iconShapeList
-	iconShapePencil
-	iconShapeCross
-	iconShapePlus
-	iconShapeCheck
-	iconShapeSwap
-	iconShapeSearch
-	iconShapeArrowUp
-	iconShapeArrowDown
-	iconShapeGear
-	iconShapeChat
-	iconShapeNote
-	iconShapeDice
-	iconShapeLock
-	iconShapeUnlock
-	iconShapeGlobe
-	iconShapeDisk
-	iconShapePage
-	iconShapePicture
-	iconShapeMinus
-	iconShapeChevron
-	iconShapeHome
-	iconShapeHammer
-	iconShapeGag
-	iconShapeRefresh
-	iconShapeHelp
-	iconShapeShare
-	iconShapeShieldFull
-	iconShapeStarFull
-	iconShapeCount
+	IconFolder Icon = iota
+	IconStar
+	IconShield
+	IconScales
+	IconPerson
+	IconHeart
+	IconGrid
+	IconList
+	IconPencil
+	IconCross
+	IconPlus
+	IconCheck
+	IconSwap
+	IconSearch
+	IconArrowUp
+	IconArrowDown
+	IconGear
+	IconChat
+	IconNote
+	IconDice
+	IconLock
+	IconUnlock
+	IconGlobe
+	IconDisk
+	IconPage
+	IconPicture
+	IconMinus
+	IconChevron
+	IconHome
+	IconHammer
+	IconGag
+	IconRefresh
+	IconHelp
+	IconShare
+	IconShieldFull
+	IconStarFull
+	IconCount
 )
 
 var (
@@ -96,109 +99,109 @@ var (
 )
 
 // shapeIcons are the mockup's SVG icons as outlines. Curves are flattened when the mask is built.
-var shapeIcons = [iconShapeCount]shapeIcon{
-	iconShapeFolder: {16, []shapePart{{closed: true, pts: []vec2{{1.5, 4.5}, {2.5, 3.5}, {6.1, 3.5}, {7.5, 5.1}, {13.5, 5.1}, {14.5, 6.1}, {14.5, 12.5}, {13.5, 13.5}, {2.5, 13.5}, {1.5, 12.5}}}}},
-	iconShapeStar:   {16, []shapePart{{closed: true, pts: starPts}}},
-	iconShapeShield: {16, []shapePart{{closed: true, pts: shieldPts}}},
-	iconShapeScales: {16, []shapePart{
+var shapeIcons = [IconCount]shapeIcon{
+	IconFolder: {16, []shapePart{{closed: true, pts: []vec2{{1.5, 4.5}, {2.5, 3.5}, {6.1, 3.5}, {7.5, 5.1}, {13.5, 5.1}, {14.5, 6.1}, {14.5, 12.5}, {13.5, 13.5}, {2.5, 13.5}, {1.5, 12.5}}}}},
+	IconStar:   {16, []shapePart{{closed: true, pts: starPts}}},
+	IconShield: {16, []shapePart{{closed: true, pts: shieldPts}}},
+	IconScales: {16, []shapePart{
 		{pts: []vec2{{8, 2.5}, {8, 13.5}}},
 		{pts: []vec2{{5, 13.5}, {11, 13.5}}},
 		{pts: []vec2{{3, 4.5}, {13, 4.5}}},
 		{closed: true, pts: []vec2{{3, 4.5}, {1.3, 8.5}, {4.7, 8.5}}},
 		{closed: true, pts: []vec2{{13, 4.5}, {11.3, 8.5}, {14.7, 8.5}}},
 	}},
-	iconShapePerson: {16, []shapePart{
+	IconPerson: {16, []shapePart{
 		{closed: true, pts: circlePts(vec2{8, 5}, 2.6)},
 		{pts: concatPts(cubicPts(vec2{3, 14}, vec2{3.6, 11.2}, vec2{5.6, 9.8}, vec2{8, 9.8}), cubicPts(vec2{8, 9.8}, vec2{10.4, 9.8}, vec2{12.4, 11.2}, vec2{13, 14}))},
 	}},
-	iconShapeHeart: {16, []shapePart{{closed: true, pts: concatPts(
+	IconHeart: {16, []shapePart{{closed: true, pts: concatPts(
 		cubicPts(vec2{8, 13.6}, vec2{8, 13.6}, vec2{2, 10.2}, vec2{2, 6.1}),
 		arcPts(vec2{5, 5.35}, 3.09, math.Pi+0.24, 2*math.Pi-0.24),
 		arcPts(vec2{11, 5.35}, 3.09, math.Pi+0.24, 2*math.Pi-0.24),
 		cubicPts(vec2{14, 6.1}, vec2{14, 10.2}, vec2{8, 13.6}, vec2{8, 13.6}),
 	)}}},
-	iconShapeGrid: {18, []shapePart{
+	IconGrid: {18, []shapePart{
 		{closed: true, pts: []vec2{{2, 2}, {7.5, 2}, {7.5, 7.5}, {2, 7.5}}},
 		{closed: true, pts: []vec2{{10.5, 2}, {16, 2}, {16, 7.5}, {10.5, 7.5}}},
 		{closed: true, pts: []vec2{{2, 10.5}, {7.5, 10.5}, {7.5, 16}, {2, 16}}},
 		{closed: true, pts: []vec2{{10.5, 10.5}, {16, 10.5}, {16, 16}, {10.5, 16}}},
 	}},
-	iconShapeList: {18, []shapePart{
+	IconList: {18, []shapePart{
 		{pts: []vec2{{6, 4}, {16, 4}}}, {pts: []vec2{{6, 9}, {16, 9}}}, {pts: []vec2{{6, 14}, {16, 14}}},
 		{fill: true, pts: circlePts(vec2{2.6, 4}, 1.1)}, {fill: true, pts: circlePts(vec2{2.6, 9}, 1.1)}, {fill: true, pts: circlePts(vec2{2.6, 14}, 1.1)},
 	}},
-	iconShapePencil:  {12, []shapePart{{closed: true, pts: []vec2{{2, 10}, {2.6, 7.6}, {8, 2.2}, {9.8, 4}, {4.4, 9.4}}}}},
-	iconShapeCross:   {12, []shapePart{{pts: []vec2{{2.5, 2.5}, {9.5, 9.5}}}, {pts: []vec2{{9.5, 2.5}, {2.5, 9.5}}}}},
-	iconShapePlus:    {14, []shapePart{{pts: []vec2{{7, 2}, {7, 12}}}, {pts: []vec2{{2, 7}, {12, 7}}}}},
-	iconShapeCheck:   {10, []shapePart{{pts: []vec2{{2, 5.2}, {4, 7.2}, {8, 2.8}}}}},
-	iconShapeSwap:    {10, []shapePart{{pts: []vec2{{1.5, 3.5}, {8, 3.5}, {6.3, 1.8}}}, {pts: []vec2{{8.5, 6.5}, {2, 6.5}, {3.7, 8.2}}}}},
-	iconShapeSearch:  {14, []shapePart{{closed: true, pts: circlePts(vec2{6, 6}, 4.2)}, {pts: []vec2{{9.2, 9.2}, {12.5, 12.5}}}}},
-	iconShapeArrowUp: {10, []shapePart{{pts: []vec2{{5, 8.5}, {5, 1.5}}}, {pts: []vec2{{2, 4.5}, {5, 1.5}, {8, 4.5}}}}},
-	iconShapeGear: {16, []shapePart{
+	IconPencil:  {12, []shapePart{{closed: true, pts: []vec2{{2, 10}, {2.6, 7.6}, {8, 2.2}, {9.8, 4}, {4.4, 9.4}}}}},
+	IconCross:   {12, []shapePart{{pts: []vec2{{2.5, 2.5}, {9.5, 9.5}}}, {pts: []vec2{{9.5, 2.5}, {2.5, 9.5}}}}},
+	IconPlus:    {14, []shapePart{{pts: []vec2{{7, 2}, {7, 12}}}, {pts: []vec2{{2, 7}, {12, 7}}}}},
+	IconCheck:   {10, []shapePart{{pts: []vec2{{2, 5.2}, {4, 7.2}, {8, 2.8}}}}},
+	IconSwap:    {10, []shapePart{{pts: []vec2{{1.5, 3.5}, {8, 3.5}, {6.3, 1.8}}}, {pts: []vec2{{8.5, 6.5}, {2, 6.5}, {3.7, 8.2}}}}},
+	IconSearch:  {14, []shapePart{{closed: true, pts: circlePts(vec2{6, 6}, 4.2)}, {pts: []vec2{{9.2, 9.2}, {12.5, 12.5}}}}},
+	IconArrowUp: {10, []shapePart{{pts: []vec2{{5, 8.5}, {5, 1.5}}}, {pts: []vec2{{2, 4.5}, {5, 1.5}, {8, 4.5}}}}},
+	IconGear: {16, []shapePart{
 		{closed: true, pts: circlePts(vec2{8, 8}, 4.1)}, {closed: true, pts: circlePts(vec2{8, 8}, 1.4)},
 		{pts: []vec2{{8, 3.9}, {8, 1.8}}}, {pts: []vec2{{8, 12.1}, {8, 14.2}}}, {pts: []vec2{{3.9, 8}, {1.8, 8}}}, {pts: []vec2{{12.1, 8}, {14.2, 8}}},
 		{pts: []vec2{{5.1, 5.1}, {3.6, 3.6}}}, {pts: []vec2{{10.9, 10.9}, {12.4, 12.4}}}, {pts: []vec2{{5.1, 10.9}, {3.6, 12.4}}}, {pts: []vec2{{10.9, 5.1}, {12.4, 3.6}}},
 	}},
-	iconShapeChat: {16, []shapePart{{closed: true, pts: []vec2{{2.5, 3}, {13.5, 3}, {14.2, 3.7}, {14.2, 10.3}, {13.5, 11}, {7.8, 11}, {4.8, 13.8}, {4.8, 11}, {2.5, 11}, {1.8, 10.3}, {1.8, 3.7}}}}},
-	iconShapeNote: {16, []shapePart{
+	IconChat: {16, []shapePart{{closed: true, pts: []vec2{{2.5, 3}, {13.5, 3}, {14.2, 3.7}, {14.2, 10.3}, {13.5, 11}, {7.8, 11}, {4.8, 13.8}, {4.8, 11}, {2.5, 11}, {1.8, 10.3}, {1.8, 3.7}}}}},
+	IconNote: {16, []shapePart{
 		{pts: []vec2{{6, 12}, {6, 3.6}, {13, 2.2}, {13, 10.6}}},
 		{fill: true, pts: circlePts(vec2{4.3, 12}, 1.9)}, {fill: true, pts: circlePts(vec2{11.3, 10.6}, 1.9)},
 	}},
-	iconShapeDice: {16, []shapePart{
+	IconDice: {16, []shapePart{
 		{closed: true, pts: []vec2{{3.2, 2.2}, {12.8, 2.2}, {13.8, 3.2}, {13.8, 12.8}, {12.8, 13.8}, {3.2, 13.8}, {2.2, 12.8}, {2.2, 3.2}}},
 		{fill: true, pts: circlePts(vec2{5.3, 5.3}, 1.1)}, {fill: true, pts: circlePts(vec2{8, 8}, 1.1)}, {fill: true, pts: circlePts(vec2{10.7, 10.7}, 1.1)},
 	}},
-	iconShapeLock: {16, []shapePart{
+	IconLock: {16, []shapePart{
 		{closed: true, pts: []vec2{{3.4, 7.2}, {12.6, 7.2}, {12.6, 13.8}, {3.4, 13.8}}},
 		{pts: concatPts([]vec2{{5.2, 7.2}}, arcPts(vec2{8, 5}, 2.8, math.Pi, 2*math.Pi), []vec2{{10.8, 7.2}})},
 	}},
 	// The lock's body, with the shackle raised so its right end hangs free above the body.
-	iconShapeUnlock: {16, []shapePart{
+	IconUnlock: {16, []shapePart{
 		{closed: true, pts: []vec2{{3.4, 7.2}, {12.6, 7.2}, {12.6, 13.8}, {3.4, 13.8}}},
 		{pts: concatPts([]vec2{{5.2, 7.2}}, arcPts(vec2{8, 3.6}, 2.8, math.Pi, 2*math.Pi))},
 	}},
-	iconShapeGlobe: {16, []shapePart{
+	IconGlobe: {16, []shapePart{
 		{closed: true, pts: circlePts(vec2{8, 8}, 6)}, {pts: []vec2{{2, 8}, {14, 8}}},
 		{pts: concatPts(cubicPts(vec2{8, 2}, vec2{4.6, 5}, vec2{4.6, 11}, vec2{8, 14}), cubicPts(vec2{8, 14}, vec2{11.4, 11}, vec2{11.4, 5}, vec2{8, 2}))},
 	}},
-	iconShapeDisk: {16, []shapePart{
+	IconDisk: {16, []shapePart{
 		{closed: true, pts: concatPts(cubicPts(vec2{2.8, 4}, vec2{2.8, 1.6}, vec2{13.2, 1.6}, vec2{13.2, 4}), cubicPts(vec2{13.2, 4}, vec2{13.2, 6.4}, vec2{2.8, 6.4}, vec2{2.8, 4}))},
 		{pts: concatPts([]vec2{{2.8, 4}}, cubicPts(vec2{2.8, 12}, vec2{2.8, 14.4}, vec2{13.2, 14.4}, vec2{13.2, 12}), []vec2{{13.2, 4}})},
 		{pts: cubicPts(vec2{2.8, 8}, vec2{2.8, 10.4}, vec2{13.2, 10.4}, vec2{13.2, 8})},
 	}},
-	iconShapePage: {16, []shapePart{
+	IconPage: {16, []shapePart{
 		{closed: true, pts: []vec2{{3.5, 1.8}, {9.4, 1.8}, {12.5, 4.9}, {12.5, 14.2}, {3.5, 14.2}}},
 		{pts: []vec2{{6, 8}, {10, 8}}}, {pts: []vec2{{6, 11}, {10, 11}}},
 	}},
-	iconShapePicture: {16, []shapePart{
+	IconPicture: {16, []shapePart{
 		{closed: true, pts: []vec2{{1.8, 2.8}, {14.2, 2.8}, {14.2, 13.2}, {1.8, 13.2}}},
 		{pts: []vec2{{1.8, 11}, {5.6, 7.2}, {8.6, 10.2}, {10.8, 8}, {14.2, 11.4}}}, {closed: true, pts: circlePts(vec2{10.8, 5.6}, 1)},
 	}},
-	iconShapeHome: {16, []shapePart{
+	IconHome: {16, []shapePart{
 		{pts: []vec2{{2, 7.5}, {8, 2.5}, {14, 7.5}}},
 		{pts: []vec2{{3.8, 6.5}, {3.8, 13.5}, {12.2, 13.5}, {12.2, 6.5}}},
 		{pts: []vec2{{6.5, 13.5}, {6.5, 9.5}, {9.5, 9.5}, {9.5, 13.5}}}}},
-	iconShapeHammer: {16, []shapePart{
+	IconHammer: {16, []shapePart{
 		{closed: true, pts: []vec2{{3, 6.5}, {8, 2}, {11, 5}, {6, 9.5}}},
 		{pts: []vec2{{8, 7.5}, {13.5, 13}}}}},
-	iconShapeGag: {16, []shapePart{
+	IconGag: {16, []shapePart{
 		{closed: true, pts: []vec2{{2, 6}, {4.5, 6}, {8, 3}, {8, 13}, {4.5, 10}, {2, 10}}},
 		{pts: []vec2{{10.5, 6}, {14.5, 10}}}, {pts: []vec2{{14.5, 6}, {10.5, 10}}}}},
-	iconShapeRefresh: {16, []shapePart{
+	IconRefresh: {16, []shapePart{
 		{pts: arcPts(vec2{8, 8}, 5, 0.2, 2*math.Pi-0.9)},
 		{pts: []vec2{{13, 1.8}, {13, 5.3}, {9.5, 5.3}}}}},
-	iconShapeHelp: {16, []shapePart{
+	IconHelp: {16, []shapePart{
 		{closed: true, pts: circlePts(vec2{8, 8}, 6)},
 		{pts: concatPts(arcPts(vec2{8, 6.6}, 1.8, math.Pi, 2*math.Pi+0.9), []vec2{{8, 9.3}})},
 		{fill: true, pts: circlePts(vec2{8, 11.4}, 0.8)}}},
-	iconShapeShare: {16, []shapePart{
+	IconShare: {16, []shapePart{
 		{pts: []vec2{{5, 13}, {5, 3}}}, {pts: []vec2{{2.5, 5.5}, {5, 3}, {7.5, 5.5}}},
 		{pts: []vec2{{11, 3}, {11, 13}}}, {pts: []vec2{{8.5, 10.5}, {11, 13}, {13.5, 10.5}}}}},
-	iconShapeShieldFull: {16, []shapePart{{fill: true, pts: shieldPts}, {closed: true, pts: shieldPts}}},
-	iconShapeStarFull:   {16, []shapePart{{fill: true, pts: starPts}, {closed: true, pts: starPts}}},
-	iconShapeChevron:    {10, []shapePart{{pts: []vec2{{2, 3.5}, {5, 6.5}, {8, 3.5}}}}},
-	iconShapeMinus:      {14, []shapePart{{pts: []vec2{{2, 7}, {12, 7}}}}},
-	iconShapeArrowDown:  {10, []shapePart{{pts: []vec2{{5, 1.5}, {5, 8.5}}}, {pts: []vec2{{2, 5.5}, {5, 8.5}, {8, 5.5}}}}},
+	IconShieldFull: {16, []shapePart{{fill: true, pts: shieldPts}, {closed: true, pts: shieldPts}}},
+	IconStarFull:   {16, []shapePart{{fill: true, pts: starPts}, {closed: true, pts: starPts}}},
+	IconChevron:    {10, []shapePart{{pts: []vec2{{2, 3.5}, {5, 6.5}, {8, 3.5}}}}},
+	IconMinus:      {14, []shapePart{{pts: []vec2{{2, 7}, {12, 7}}}}},
+	IconArrowDown:  {10, []shapePart{{pts: []vec2{{5, 1.5}, {5, 8.5}}}, {pts: []vec2{{2, 5.5}, {5, 8.5}, {8, 5.5}}}}},
 }
 
 func concatPts(runs ...[]vec2) []vec2 {
@@ -319,8 +322,8 @@ func (c *Ctx) shapeDisc() *sdl.Texture {
 }
 
 // shapeIconTex is icon k's mask, built on first use.
-func (c *Ctx) shapeIconTex(k int) *sdl.Texture {
-	if k < 0 || k >= iconShapeCount || c.Ren == nil {
+func (c *Ctx) shapeIconTex(k Icon) *sdl.Texture {
+	if k < 0 || k >= IconCount || c.Ren == nil {
 		return nil
 	}
 	if c.iconTex[k] == nil {
@@ -361,7 +364,7 @@ func (c *Ctx) tinted(tex *sdl.Texture, src sdl.Rect, part bool, dst sdl.Rect, co
 }
 
 // Icon draws line icon k in r, coloured col.
-func (c *Ctx) Icon(k int, r sdl.Rect, col sdl.Color) {
+func (c *Ctx) Icon(k Icon, r sdl.Rect, col sdl.Color) {
 	c.tinted(c.shapeIconTex(k), sdl.Rect{}, false, r, col)
 }
 

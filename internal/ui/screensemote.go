@@ -784,10 +784,10 @@ func (a *App) offsetControl(id string, x, y int32, label string, val int, buf *s
 // reports a click.
 func (a *App) offsetLockButton(r sdl.Rect, isLocked bool) bool {
 	c := a.ctx
-	icon, tip := iconShapeUnlock, "Lock this axis: keep it where it is"
+	icon, tip := IconUnlock, "Lock this axis: keep it where it is"
 	bg, hoverBg, border, ink := ColPanel, ColPanelHi, ColAccent, ColText
 	if isLocked {
-		icon, tip = iconShapeLock, "This axis is locked. Click to unlock it"
+		icon, tip = IconLock, "This axis is locked. Click to unlock it"
 		bg, hoverBg, border, ink = ColAccent, ColAccent, ColAccent, ColBackground
 	}
 	clicked := c.ButtonCol(r, "", bg, hoverBg, border, ink)

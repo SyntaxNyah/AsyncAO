@@ -75,7 +75,7 @@ func (a *App) drawWardrobeAdd(panel sdl.Rect) {
 		ward.addOpen = false
 		return
 	}
-	c.Icon(iconShapeCross, sdl.Rect{X: closeR.X + (closeR.W-wardCheckIcon)/2, Y: closeR.Y + (closeR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
+	c.Icon(IconCross, sdl.Rect{X: closeR.X + (closeR.W-wardCheckIcon)/2, Y: closeR.Y + (closeR.H-wardCheckIcon)/2, W: wardCheckIcon, H: wardCheckIcon}, wcDim)
 	// Tabs.
 	newOnServer := 0
 	for _, n := range ward.serverList {
@@ -203,7 +203,7 @@ func (a *App) drawWardrobeAddIcon(name string, r sdl.Rect) {
 	if a.wardrobeSlot(name) < 0 {
 		tag := sdl.Rect{X: r.X + r.W - wardTagPx + wardOutline + 1, Y: r.Y + r.H - wardTagPx + wardOutline + 1, W: wardTagPx, H: wardTagPx}
 		c.FillRound(tag, wardOutline+1, wcYellow)
-		c.Icon(iconShapeSwap, sdl.Rect{X: tag.X + (tag.W-wardTagIcon)/2, Y: tag.Y + (tag.H-wardTagIcon)/2, W: wardTagIcon, H: wardTagIcon}, wcYellowInk)
+		c.Icon(IconSwap, sdl.Rect{X: tag.X + (tag.W-wardTagIcon)/2, Y: tag.Y + (tag.H-wardTagIcon)/2, W: wardTagIcon, H: wardTagIcon}, wcYellowInk)
 	}
 }
 

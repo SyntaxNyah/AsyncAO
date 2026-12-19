@@ -79,22 +79,22 @@ func (a *App) toggleServerSettings() {
 }
 
 // settingIcons are the pictures a server can name for a group.
-var settingIcons = map[string]int{
-	"gear": iconShapeGear, "person": iconShapePerson, "chat": iconShapeChat, "dice": iconShapeDice, "page": iconShapePage,
-	"lock": iconShapeLock, "shield": iconShapeShield, "list": iconShapeList, "disk": iconShapeDisk, "globe": iconShapeGlobe,
-	"picture": iconShapePicture, "scales": iconShapeScales, "note": iconShapeNote, "grid": iconShapeGrid,
-	"star": iconShapeStar, "heart": iconShapeHeart, "folder": iconShapeFolder, "home": iconShapeHome,
-	"hammer": iconShapeHammer, "gag": iconShapeGag,
+var settingIcons = map[string]Icon{
+	"gear": IconGear, "person": IconPerson, "chat": IconChat, "dice": IconDice, "page": IconPage,
+	"lock": IconLock, "shield": IconShield, "list": IconList, "disk": IconDisk, "globe": IconGlobe,
+	"picture": IconPicture, "scales": IconScales, "note": IconNote, "grid": IconGrid,
+	"star": IconStar, "heart": IconHeart, "folder": IconFolder, "home": IconHome,
+	"hammer": IconHammer, "gag": IconGag,
 }
 
-func settingSectionIcon(s *settingSection) int {
+func settingSectionIcon(s *settingSection) Icon {
 	if icon, ok := settingIcons[s.icon]; ok {
 		return icon
 	}
 	if strings.HasPrefix(s.page, settingPluginPrefix) {
-		return iconShapeGrid
+		return IconGrid
 	}
-	return iconShapeGear
+	return IconGear
 }
 
 // settingSectionColor tells the area, the server and the plugins apart.
@@ -181,7 +181,7 @@ func (a *App) drawToolSearch(box sdl.Rect, id, search, hint string) (next string
 	}
 	c.RoundRect(box, a.wardRad(wardRadRow), 1, wcInset, edge)
 	const mark = wardCheckIcon + 2*wardOutline
-	c.Icon(iconShapeSearch, sdl.Rect{X: box.X + setGap + wardOutline, Y: midY - mark/2, W: mark, H: mark}, wcDim)
+	c.Icon(IconSearch, sdl.Rect{X: box.X + setGap + wardOutline, Y: midY - mark/2, W: mark, H: mark}, wcDim)
 	fieldX := box.X + 3*setGap + wardOutline
 	return c.TextFieldBare(id, sdl.Rect{X: fieldX, Y: midY - fieldH/2, W: box.X + box.W - fieldX - setGap/2, H: fieldH}, search, hint)
 }
@@ -222,7 +222,7 @@ func (a *App) drawSettingDrawer(r sdl.Rect) {
 // drawerRow is an entry of the drawer at the left, below a heading when it has one.
 type drawerRow struct {
 	head, title      string
-	icon             int
+	icon             Icon
 	col              sdl.Color
 	count            int
 	hasDraft, isOpen bool
@@ -402,7 +402,7 @@ func (a *App) drawSettingBlock(b *settingBlock, r sdl.Rect) {
 	case setBlockRow:
 		a.drawSettingRow(b, r)
 	case setBlockLocked:
-		c.Icon(iconShapeLock, sdl.Rect{X: r.X + setCardPad, Y: r.Y + setCardPad - wardOutline, W: wardIconPx, H: wardIconPx}, wcDim)
+		c.Icon(IconLock, sdl.Rect{X: r.X + setCardPad, Y: r.Y + setCardPad - wardOutline, W: wardIconPx, H: wardIconPx}, wcDim)
 		for i, line := range b.lines {
 			c.Label(r.X+setCardPad+wardIconPx+setGap, r.Y+setCardPad+int32(i)*setLineH, line, wcDim)
 		}
@@ -416,7 +416,7 @@ func (a *App) drawSettingBlock(b *settingBlock, r sdl.Rect) {
 }
 
 // drawToolHead draws the head of a section: its icon, its title and a line below.
-func (a *App) drawToolHead(r sdl.Rect, icon int, col sdl.Color, title, below string) {
+func (a *App) drawToolHead(r sdl.Rect, icon Icon, col sdl.Color, title, below string) {
 	c := a.ctx
 	box := sdl.Rect{X: r.X, Y: r.Y + (r.H-setHeadIcon)/2, W: setHeadIcon, H: setHeadIcon}
 	c.FillRound(box, a.wardRad(wardRadCard), mixColor(wcPanel, col, setHeadTint))
@@ -487,7 +487,7 @@ func (a *App) drawSettingRow(b *settingBlock, r sdl.Rect) {
 	case saved:
 		badge := sdl.Rect{X: after, Y: y + (lh-setBadge)/2, W: setBadge, H: setBadge}
 		c.FillRound(badge, setBadge/2, mixColor(wcCard, wcGreen, wardSelectedMix))
-		c.Icon(iconShapeCheck, sdl.Rect{X: badge.X + (setBadge-setBadgeMark)/2, Y: badge.Y + (setBadge-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, wcGreen)
+		c.Icon(IconCheck, sdl.Rect{X: badge.X + (setBadge-setBadgeMark)/2, Y: badge.Y + (setBadge-setBadgeMark)/2, W: setBadgeMark, H: setBadgeMark}, wcGreen)
 		c.LabelClipped(after+setBadge+setGap/2, y, x+textW-after-setBadge, "Saved", wcGreen)
 	case b.tag:
 		c.LabelClipped(after, y, x+textW-after, "after a restart", wcYellow)
