@@ -775,7 +775,7 @@ func (a *App) drawPosSelect(x, y, h int32) int32 {
 		return x // hidden: the row compacts, exactly like ctrlSlot
 	}
 	r := a.slotRect("ctrl.pos", sdl.Rect{X: x, Y: y, W: labelW + ddDefW, H: h}, a.winW, a.winH)
-	c.Label(r.X, r.Y+(r.H-int32(c.font.Height()))/2, "Pos", ColTextDim)
+	c.Label(r.X, r.Y+(r.H-int32(c.Font().Height()))/2, "Pos", ColTextDim)
 	ddW := r.W - labelW
 	if ddW < 60 {
 		ddW = 60 // floor: the dropdown stays clickable however small the slot is dragged
@@ -1014,7 +1014,7 @@ func (a *App) drawEvidencePanel(w, h int32, pressed *bool) {
 	if availW < 0 {
 		availW = 0
 	}
-	c.LabelClippedFont(c.fontBig, r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), ColText)
+	c.LabelClippedFont(c.BigFont(), r.X+pad, r.Y+6, availW, fmt.Sprintf("Evidence (%d)", len(a.activeState().sess.Evidence)), ColText)
 	if c.Button(closeB, "Close") {
 		a.activeScreen().showEvid = false
 		c.popClip(titleClip, titleHad)

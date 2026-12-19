@@ -136,7 +136,7 @@ func (a *App) drawChangelog(w, h int32) {
 	if a.changelogBlocks == nil {
 		a.changelogBlocks = buildChangelogBlocks()
 	}
-	lineH := int32(c.font.Height()) + 4
+	lineH := int32(c.Font().Height()) + 4
 	bulletIndent := c.TextWidth(changelogBullet + "  ")
 	blockH := func(b *changelogBlock) int32 {
 		if b.header != "" {

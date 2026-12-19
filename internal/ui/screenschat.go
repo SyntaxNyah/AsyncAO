@@ -175,7 +175,7 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 	// staleAnimChain: an effects line built before a lazily-loaded CJK/emoji font tier landed must re-raster against
 	// the new chain.
 	anim := st.Animated()
-	staleAnimChain := anim != nil && anim.ChainGen() != a.ctx.fontChainGen
+	staleAnimChain := anim != nil && anim.ChainGen() != a.ctx.FontGen()
 	key := render.ChatTextKey{
 		Raw:        sc.MessageRaw,
 		Text:       sc.MessageText,
@@ -187,7 +187,7 @@ func (a *App) ensureChatRaster(sc *scene.Scene, wrapW int32, skinned bool, pct i
 		MsgG:       sc.ChatSkinMsgColor.G,
 		MsgB:       sc.ChatSkinMsgColor.B,
 		MsgColorOn: sc.ChatSkinMsgHas,
-		DevPct:     a.ctx.textDevPct, // #77: a UI-scale change re-rasterizes at the new device size
+		DevPct:     a.ctx.TextDevPct(), // #77: a UI-scale change re-rasterizes at the new device size
 		EffSig:     effSig,
 		Centered:   sc.Centered,
 	}
@@ -409,7 +409,7 @@ func (a *App) drawLogPanel(r sdl.Rect, vp sdl.Rect) {
 	// IC log tab: search box and Copy/TXT/HTML row, then the colored scrollback. The row height follows the chrome
 	// font, since textField centres its text and a taller font would spill onto the first log line.
 	rowY := inner.Y
-	rowH := logSearchRowH(int32(c.font.Height()))
+	rowH := logSearchRowH(int32(c.Font().Height()))
 	// Filter toggles the showname/pos filter sub-panel, reserved at the row's left edge.
 	const filterBtnW = int32(48)
 	filterBtn := sdl.Rect{X: inner.X, Y: rowY, W: filterBtnW, H: rowH}

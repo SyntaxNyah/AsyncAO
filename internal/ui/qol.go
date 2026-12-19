@@ -1063,7 +1063,7 @@ func (a *App) oocWrapped(width int32) []string {
 	logs := a.logs()
 	seq := logs.OOCSeq()
 	if a.drawingPane().oocWrap != nil && a.drawingPane().oocWrapSeq == seq && a.drawingPane().oocWrapEpoch == a.logViewEpoch &&
-		a.drawingPane().oocWrapGen == a.ctx.fontChainGen &&
+		a.drawingPane().oocWrapGen == a.ctx.FontGen() &&
 		a.drawingPane().oocWrapW == width && a.drawingPane().oocWrapPct == pct {
 		return a.drawingPane().oocWrap
 	}
@@ -1157,7 +1157,7 @@ func (a *App) oocWrapped(width int32) []string {
 	a.drawingPane().oocWrapLink, a.drawingPane().oocWrapLinkAt = links, linkAt
 	a.drawingPane().oocWrapSeq, a.drawingPane().oocWrapW, a.drawingPane().oocWrapPct = seq, width, pct
 	a.drawingPane().oocWrapEpoch = a.logViewEpoch
-	a.drawingPane().oocWrapGen = a.ctx.fontChainGen
+	a.drawingPane().oocWrapGen = a.ctx.FontGen()
 	return out
 }
 
@@ -1206,7 +1206,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 	if a.drawingPane().icWrap != nil && a.drawingPane().icWrapSeq == seq && a.drawingPane().icWrapEpoch == a.logViewEpoch &&
 		a.drawingPane().icWrapQuery == scr.logSearch && a.drawingPane().icWrapShowname == scr.logFilterShowname && a.drawingPane().icWrapPos == scr.logFilterPos &&
 		a.drawingPane().icWrapColor == scr.logFilterColor &&
-		a.drawingPane().icWrapW == width && a.drawingPane().icWrapPct == pct && a.drawingPane().icWrapGen == a.ctx.fontChainGen &&
+		a.drawingPane().icWrapW == width && a.drawingPane().icWrapPct == pct && a.drawingPane().icWrapGen == a.ctx.FontGen() &&
 		a.drawingPane().icWrapStamp == showStamps {
 		return a.drawingPane().icWrap
 	}
@@ -1278,7 +1278,7 @@ func (a *App) icWrapped(width int32, showStamps bool) []icWrapLine {
 		out = []icWrapLine{} // non-nil marks the cache as populated
 	}
 	a.drawingPane().icWrap, a.drawingPane().icWrapSeq, a.drawingPane().icWrapQuery, a.drawingPane().icWrapW, a.drawingPane().icWrapPct, a.drawingPane().icWrapGen, a.drawingPane().icWrapStamp =
-		out, seq, scr.logSearch, width, pct, a.ctx.fontChainGen, showStamps
+		out, seq, scr.logSearch, width, pct, a.ctx.FontGen(), showStamps
 	a.drawingPane().icWrapShowname, a.drawingPane().icWrapPos, a.drawingPane().icWrapColor = scr.logFilterShowname, scr.logFilterPos, scr.logFilterColor
 	a.drawingPane().icWrapEpoch = a.logViewEpoch
 	return out

@@ -293,6 +293,8 @@ type Ctx struct {
 	// emojiLoad starts the one-shot colour-emoji read; the App owns it, but a widget can be the first to show an emoji.
 	// nil in tests.
 	emojiLoad func()
+	// sharedFontGen is one more than the FontGen of the Ctx whose faces ShareFontsFrom last took; 0 is none.
+	sharedFontGen int
 	// muted renders Checkbox rows greyed and inert because a master toggle overrules them. They still draw and register
 	// with onRow, so settings search finds them.
 	muted   bool
@@ -905,6 +907,57 @@ func (c *Ctx) setIndexOf(primary *ttf.Font) (logical, device *fontSet, idx int) 
 	return nil, nil, -1
 }
 
+// fontSetKind is the face set fontSetOf found a face in.
+type fontSetKind uint8
+
+const (
+	fontSetNone fontSetKind = iota
+	fontSetChat
+	fontSetLog
+	fontSetChrome
+	fontSetList
+	fontSetTheme // elem says which theme element
+	fontSetUnknown
+)
+
+// fontSetOf reports the set a logical face belongs to, its index there and the set's size, for the Fonts debug tab.
+// shared is true for the base face, which every 100% set without a custom chrome font aliases.
+func (c *Ctx) fontSetOf(font *ttf.Font) (kind fontSetKind, elem, slot, slotOf int, shared bool) {
+	shared = font != nil && (font == c.font || font == c.fontDev)
+	s, _, idx := c.setIndexOf(font)
+	if s == nil {
+		return fontSetNone, -1, -1, 0, shared
+	}
+	switch s {
+	case &c.chatSet:
+		return fontSetChat, -1, idx, len(s.fonts), shared
+	case &c.logSet:
+		return fontSetLog, -1, idx, len(s.fonts), shared
+	case &c.chromeSet:
+		return fontSetChrome, -1, idx, len(s.fonts), shared
+	case &c.listSet:
+		return fontSetList, -1, idx, len(s.fonts), shared
+	}
+	for i := range c.themeElemSets {
+		if s == &c.themeElemSets[i] {
+			return fontSetTheme, i, idx, len(s.fonts), shared
+		}
+	}
+	return fontSetUnknown, -1, idx, len(s.fonts), shared
+}
+
+// ThemeFaceRowPitch is the Qt baseline-to-baseline step of theme face index face at emPx pixels; 0 when face names no
+// theme face or it carried no usable OS/2 metrics.
+func (c *Ctx) ThemeFaceRowPitch(face int, emPx int32) int32 {
+	if face < 0 || face >= len(c.themeFaceQt) {
+		return 0
+	}
+	return c.themeFaceQt[face].Pitch(emPx)
+}
+
+// censusFaceCount is how many faces the machine-font scan has added to the chain.
+func (c *Ctx) censusFaceCount() int { return len(c.censusData) }
+
 // deviceFontFor returns the device-scaled sibling of a logical face picked at pct, or primary when the set can't be
 // resolved. At textDevPct==100 it is the same face. Render thread.
 func (c *Ctx) deviceFontFor(primary *ttf.Font, pct int) *ttf.Font {
@@ -979,6 +1032,41 @@ func (c *Ctx) SetFontChain(names []string, data [][]byte) {
 
 // FontChainNames reports the loaded override names.
 func (c *Ctx) FontChainNames() []string { return c.fontNames }
+
+// FontGen changes whenever the faces do; text measured under another value is stale.
+func (c *Ctx) FontGen() int { return c.fontChainGen }
+
+// BigFont is the heading face.
+func (c *Ctx) BigFont() *ttf.Font { return c.fontBig }
+
+// ShareFontsFrom gives c the faces of from, a Ctx drawing another window, when they changed since the last call.
+func (c *Ctx) ShareFontsFrom(from *Ctx) {
+	if c.sharedFontGen == from.fontChainGen+1 {
+		return
+	}
+	c.sharedFontGen = from.fontChainGen + 1
+	c.SetFontChain(from.fontNames, from.fontChain)
+	c.SetChromeFont(from.chromeData)
+	c.SetFallbackFonts(from.fallbackData)
+	c.SetCJKFonts(from.cjkData)
+	c.SetEmojiFont(from.emojiData)
+}
+
+// TakeFontRequests asks c for the fallback faces a window's Ctx found missing; ShareFontsFrom carries them back.
+func (c *Ctx) TakeFontRequests(from *Ctx) {
+	if from.wantFallback && !c.fallbackAsked {
+		c.wantFallback, c.fallbackAsked = true, true
+	}
+	if from.wantCJK && !c.cjkAsked {
+		c.wantCJK, c.cjkAsked = true, true
+	}
+}
+
+// FontWorkPending reports a face load or a glyph scan the next frame has to start.
+func (c *Ctx) FontWorkPending() bool { return c.wantFallback || c.wantCJK || c.missingN > 0 }
+
+// SetEmojiLoader sets what starts the one-shot colour-emoji read; set once, after the App that owns it is built.
+func (c *Ctx) SetEmojiLoader(load func()) { c.emojiLoad = load }
 
 // SetChromeFont swaps the chrome fonts to a face built from data (nil = embedded); the bytes must stay referenced
 // (RWFromMem). Idempotent on the same slice. Returns false, leaving chrome untouched, if they don't open. Render
@@ -1665,6 +1753,12 @@ func (c *Ctx) SetUIScale(pct int) {
 	c.uiPct = int32(pct)
 	c.SetTextDevScale(int(float32(pct)*c.devScale + 0.5)) // device scale (crisp); mouse stays logical
 }
+
+// DeviceScale is drawable pixels per window point.
+func (c *Ctx) DeviceScale() float32 { return c.devScale }
+
+// TextDevPct is the scale glyphs are rasterised at, in percent of logical pixels.
+func (c *Ctx) TextDevPct() int32 { return c.textDevPct }
 
 // SetDeviceScaleFactor records drawable px per window point. It folds into text raster only, never mouse unprojection:
 // SDL reports the mouse in points on macOS, so the pointer stays on the logical scale.

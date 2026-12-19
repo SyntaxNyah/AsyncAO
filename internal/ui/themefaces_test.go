@@ -70,7 +70,7 @@ func TestThemeElemSetsPinTheirOwnScale(t *testing.T) {
 	c := newFaceCtx(t)
 	defer c.Destroy()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
-	genAfterInstall := c.fontChainGen
+	genAfterInstall := c.FontGen()
 	ic := c.ThemeFont(elemICChatlog, 0, themeFontPct(12))
 	oc := c.ThemeFont(elemServerChatlog, 0, themeFontPct(8))
 	if ic == nil || oc == nil {
@@ -88,8 +88,8 @@ func TestThemeElemSetsPinTheirOwnScale(t *testing.T) {
 			t.Fatalf("server_chatlog set rebuilt on iteration %d — the sets are thrashing", i)
 		}
 	}
-	if c.fontChainGen != genAfterInstall {
-		t.Errorf("drawing must not bump fontChainGen (%d → %d)", genAfterInstall, c.fontChainGen)
+	if c.FontGen() != genAfterInstall {
+		t.Errorf("drawing must not bump fontChainGen (%d → %d)", genAfterInstall, c.FontGen())
 	}
 	if c.themeElemSets[elemICChatlog].pct != themeFontPct(12) ||
 		c.themeElemSets[elemServerChatlog].pct != themeFontPct(8) {
@@ -105,9 +105,9 @@ func TestThemeElemSetsPinTheirOwnScale(t *testing.T) {
 func TestSetThemeFacesBumpsGenAndClears(t *testing.T) {
 	c := newFaceCtx(t)
 	defer c.Destroy()
-	before := c.fontChainGen
+	before := c.FontGen()
 	c.SetThemeFaces([][]byte{openDyslexicOTF})
-	if c.fontChainGen == before {
+	if c.FontGen() == before {
 		t.Fatal("installing theme faces must bump fontChainGen (the wrap caches key on it)")
 	}
 	if len(c.themeFaceData) != 1 || len(c.themeFaceCover) != 1 {
@@ -119,9 +119,9 @@ func TestSetThemeFacesBumpsGenAndClears(t *testing.T) {
 	if themed == plain {
 		t.Error("a theme-declared face must not resolve to the client's own chain face")
 	}
-	mid := c.fontChainGen
+	mid := c.FontGen()
 	c.SetThemeFaces(nil)
-	if c.fontChainGen == mid {
+	if c.FontGen() == mid {
 		t.Fatal("clearing theme faces must bump fontChainGen too")
 	}
 	if c.themeFaceData != nil {
@@ -134,9 +134,9 @@ func TestSetThemeFacesBumpsGenAndClears(t *testing.T) {
 		t.Error("a familyless element must render at the same metrics as the client font")
 	}
 	// Clearing twice is a free no-op (the common no-theme-font path).
-	gen := c.fontChainGen
+	gen := c.FontGen()
 	c.SetThemeFaces(nil)
-	if c.fontChainGen != gen {
+	if c.FontGen() != gen {
 		t.Error("a redundant clear must not bump the generation")
 	}
 }

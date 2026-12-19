@@ -877,10 +877,10 @@ func (a *App) menuBarHot(r sdl.Rect) bool {
 
 // menuBarTextY is the y offset that vertically centres the chrome font in a row of the given height.
 func (a *App) menuBarTextY(rowHeight int32) int32 {
-	if a.ctx.font == nil {
+	if a.ctx.Font() == nil {
 		return 0 // headless test Ctx; the real kit always has the chrome font
 	}
-	return (rowHeight - int32(a.ctx.font.Height())) / 2
+	return (rowHeight - int32(a.ctx.Font().Height())) / 2
 }
 
 // drawMenuPane paints one pane's background, border and rows, with the same raw pointIn and cursor as the input phase.

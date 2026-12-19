@@ -594,7 +594,7 @@ type areaWrapCache struct {
 	query string
 	cardW int32
 	pct   int
-	gen   int // a.ctx.fontChainGen
+	gen   int // a.ctx.FontGen()
 }
 
 // areaWrapRow is one ARUP row's word-wrapped display text, cached so scroll/resize does not re-wrap each frame.
@@ -628,7 +628,7 @@ func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) [
 	// Key on the resolved scale (theme area_list size x area zoom) so a theme swap that changes only size re-wraps.
 	pct := a.elemPct(elemAreaList, a.areaPct)
 	if m.rows != nil && m.seq == a.activeScreen().areaInfoSeq && m.query == query &&
-		m.cardW == cardW && m.pct == pct && m.gen == a.ctx.fontChainGen {
+		m.cardW == cardW && m.pct == pct && m.gen == a.ctx.FontGen() {
 		return m.rows
 	}
 	shown := len(a.activeState().sess.Areas)
@@ -668,7 +668,7 @@ func (a *App) areaWrapped(font *ttf.Font, cardW int32, query string, slot int) [
 			detailLines: wrapToWidth(constFont(font), detail, detailW, areaWrapMaxLines),
 		})
 	}
-	m.rows, m.seq, m.query, m.cardW, m.pct, m.gen = out, a.activeScreen().areaInfoSeq, query, cardW, pct, a.ctx.fontChainGen
+	m.rows, m.seq, m.query, m.cardW, m.pct, m.gen = out, a.activeScreen().areaInfoSeq, query, cardW, pct, a.ctx.FontGen()
 	return m.rows
 }
 

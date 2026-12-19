@@ -46,7 +46,7 @@ func (a *App) labelEmojiWeight(primary, emoji *ttf.Font, x, y, maxW int32, text 
 	}
 	cp, ch := c.pushClip(sdl.Rect{X: x, Y: y, W: maxW, H: m.Height()})
 	// DrawScaled, not Draw: the spans are rasterized at the device sibling faces (emojiRasterWeight folds
-	// c.textDevPct), so the plain scaled path would divide that device-precise geometry back to logical and let
+	// c.TextDevPct()), so the plain scaled path would divide that device-precise geometry back to logical and let
 	// ren.SetScale multiply it up (the resample MessageRaster.deviceExact documents). c.clipRect is the rect pushClip
 	// just asserted, in logical px; DrawScaled needs it to re-assert the clip in device pixels (see its doc).
 	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), &c.clipRect)
@@ -130,7 +130,7 @@ func (a *App) labelRaster(primary, emoji *ttf.Font, text string, col sdl.Color, 
 		return nil
 	}
 	defer surf.Free()
-	m, err := render.LabelRaster(c.Ren, surf, text, c.textDevPct, above, int32(dev.Height()))
+	m, err := render.LabelRaster(c.Ren, surf, text, c.TextDevPct(), above, int32(dev.Height()))
 	if err != nil {
 		return nil
 	}

@@ -25,7 +25,7 @@ const (
 
 // headingWidth measures text in the Heading face.
 func (a *App) headingWidth(text string) int32 {
-	w, _ := a.ctx.fontTextWidth(a.ctx.fontBig, text)
+	w, _ := a.ctx.fontTextWidth(a.ctx.BigFont(), text)
 	return w
 }
 

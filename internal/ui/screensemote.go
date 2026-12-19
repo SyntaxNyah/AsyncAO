@@ -1243,7 +1243,7 @@ func renderRaster(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int, c
 	// The theme's "message" family when declared, else the first covering font; the export passes a frame-fitted size.
 	logFont := a.messageFontFor(pct, sc.MessageText)
 	// Device-scaled face keeps the live chatbox crisp; exports bracket textDevPct to 100, so UI scale cannot leak in.
-	dev := a.ctx.textDevPct
+	dev := a.ctx.TextDevPct()
 	font := a.ctx.deviceFontFor(logFont, pct)
 	// AO2's row advance for the theme's message face in device pixels; 0 with no family or no OS/2 value in the face.
 	pitch := a.themeRowPitchDevice(elemMessage, pct)
@@ -1313,7 +1313,7 @@ func renderAnimated(a *App, sc *scene.Scene, wrapW int32, skinned bool, pct int)
 	font := a.messageFontFor(pct, sc.MessageText) // #39: the theme's "message" family, if it names one
 	// Resolves each rune's face as a plain message does (CJK, emoji); built once per message so Draw stays zero-alloc.
 	resolve := a.animFontResolver(font, pct, sc.MessageText)
-	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.fontChainGen)
+	at := render.RasterizeAnimated(font, sc.MessageText, toRenderEffectSpans(sc.MessageEffects), animColors(sc, col), wrapW, resolve, a.ctx.FontGen())
 	// Same AO2 row advance as the plain raster, in the logical pixels this path lays out in.
 	at.UseRowPitch(a.themeRowPitchLogical(elemMessage, pct))
 	return at, font

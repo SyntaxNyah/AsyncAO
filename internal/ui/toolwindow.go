@@ -48,13 +48,11 @@ var toolKinds = [toolCount]toolKind{
 
 // toolWindow is one of them. Without an opener (tests) it only remembers that it is shown.
 type toolWindow struct {
-	isShown bool
-	win     *sdl.Window
-	ren     *sdl.Renderer
-	ctx     *Ctx
-	id      uint32
-	// fontGen is the main Ctx's fontChainGen that the fonts were taken from.
-	fontGen    int
+	isShown    bool
+	win        *sdl.Window
+	ren        *sdl.Renderer
+	ctx        *Ctx
+	id         uint32
 	awakeUntil time.Time
 	drawnAt    time.Time
 	sawEvent   bool
@@ -94,12 +92,9 @@ func (a *App) openTool(kind int) {
 	ctx.SetWindow(win)
 	ctx.FocusField(k.focus)
 	ctx.winID, ctx.cursorShown = id, noCursor
-	t.win, t.ren, t.ctx, t.id, t.fontGen = win, ren, ctx, id, noFontGen
+	t.win, t.ren, t.ctx, t.id = win, ren, ctx, id
 	t.awakeUntil = time.Now().Add(toolAwakeTime)
 }
-
-// noFontGen is no fontChainGen, so a new window takes the fonts over.
-const noFontGen = -1
 
 func (t *toolWindow) close() {
 	if t.win == nil {
@@ -262,33 +257,21 @@ func (a *App) drawTool(t *toolWindow, k *toolKind) {
 	a.prepareWindowCtx(t)
 	w, h := t.win.GetSize()
 	scale := float32(a.UIScale()) / DefaultScalePct
-	_ = t.ren.SetScale(scale*a.ctx.devScale, scale*a.ctx.devScale)
+	_ = t.ren.SetScale(scale*a.ctx.DeviceScale(), scale*a.ctx.DeviceScale())
 	_ = t.ren.SetDrawColor(0, 0, 0, 255)
 	_ = t.ren.Clear()
 	// What does not fit in a small window is cut off rather than squeezed into itself.
 	a.paintTool(t.ctx, k, max(int32(float32(w)/scale), k.minW), max(int32(float32(h)/scale), k.minH))
 	_ = t.ren.Present()
-	a.askForFonts(t.ctx)
+	a.ctx.TakeFontRequests(t.ctx)
 }
 
 // prepareWindowCtx gives the Ctx of a window the fonts and the settings of the main one.
 func (a *App) prepareWindowCtx(t *toolWindow) {
-	a.shareFonts(t)
-	if pct := a.UIScale(); int(t.ctx.uiPct) != pct {
-		t.ctx.SetUIScale(pct)
-	}
-	t.ctx.SetDeviceScaleFactor(a.ctx.devScale)
+	t.ctx.ShareFontsFrom(a.ctx)
+	t.ctx.SetUIScale(a.UIScale())
+	t.ctx.SetDeviceScaleFactor(a.ctx.DeviceScale())
 	t.ctx.SetWordDelete(a.d.Prefs.Load().WordDelete)
-}
-
-// askForFonts makes the main Ctx load the faces for a script that a window has none for; shareFonts brings them there.
-func (a *App) askForFonts(ctx *Ctx) {
-	if ctx.wantFallback && !a.ctx.fallbackAsked {
-		a.ctx.wantFallback, a.ctx.fallbackAsked = true, true
-	}
-	if ctx.wantCJK && !a.ctx.cjkAsked {
-		a.ctx.wantCJK, a.ctx.cjkAsked = true, true
-	}
 }
 
 // paintTool draws the content of a window through its Ctx.
@@ -300,18 +283,4 @@ func (a *App) paintTool(ctx *Ctx, k *toolKind, w, h int32) {
 	k.draw(a, w, h)
 	ctx.FinishFrame()
 	ctx.drawTooltip(w, h)
-}
-
-// shareFonts gives a window the fonts of the main one.
-func (a *App) shareFonts(t *toolWindow) {
-	from := a.ctx
-	if t.fontGen == from.fontChainGen {
-		return
-	}
-	t.fontGen = from.fontChainGen
-	t.ctx.SetFontChain(from.fontNames, from.fontChain)
-	t.ctx.SetChromeFont(from.chromeData)
-	t.ctx.SetFallbackFonts(from.fallbackData)
-	t.ctx.SetCJKFonts(from.cjkData)
-	t.ctx.SetEmojiFont(from.emojiData)
 }

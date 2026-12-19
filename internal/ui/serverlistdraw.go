@@ -100,10 +100,10 @@ func (a *App) drawServerBar(r sdl.Rect, pad int32, isNarrow bool) {
 	c.Fill(r, mixColor(lcPanel, a.ward.accent, serverMixBar))
 	c.Fill(sdl.Rect{Y: r.Y + r.H - 1, W: r.W, H: 1}, mixColor(lcPanel, a.ward.accent, serverMixBarLine))
 	x := pad
-	if c.fontBig != nil {
+	if c.BigFont() != nil {
 		const title = "AsyncAO"
-		c.LabelClippedFont(c.fontBig, x, midY-int32(c.fontBig.Height())/2, r.W, title, wcText)
-		w, _ := c.fontTextWidth(c.fontBig, title)
+		c.LabelClippedFont(c.BigFont(), x, midY-int32(c.BigFont().Height())/2, r.W, title, wcText)
+		w, _ := c.fontTextWidth(c.BigFont(), title)
 		x += w
 	}
 

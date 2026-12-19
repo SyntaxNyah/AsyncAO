@@ -100,7 +100,7 @@ func (a *App) ensureFallbackFontLoad() {
 // queued for the font scan, or a finished load waiting to be installed. A static screen draws only for a
 // reason, and a wake event alone is not one. Cheap: field reads and channel lengths.
 func (a *App) fontWorkPending() bool {
-	if c := a.ctx; c != nil && (c.wantFallback || c.wantCJK || c.missingN > 0) {
+	if a.ctx != nil && a.ctx.FontWorkPending() {
 		return true
 	}
 	return len(a.fallbackFontRes) > 0 || len(a.cjkFontRes) > 0 || len(a.emojiFontRes) > 0 || len(a.censusRes) > 0

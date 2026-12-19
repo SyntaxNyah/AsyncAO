@@ -376,7 +376,7 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 		if y+h >= notes.Y {
 			switch {
 			case b.level > 0:
-				c.LabelClippedFontWeight(c.font, notes.X, y, notes.W, b.text, ColText, true)
+				c.LabelClippedFontWeight(c.Font(), notes.X, y, notes.W, b.text, ColText, true)
 			case b.bullet:
 				c.Label(notes.X, y, changelogBullet, ColText)
 				h = c.drawMarkdown(notes.X+bulletIndent, y, notes.W-bulletIndent, b.text, ColText)

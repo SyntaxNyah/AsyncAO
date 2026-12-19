@@ -240,7 +240,7 @@ func (a *App) ensureChatText(sc *scene.Scene, wrapW int32, skinned bool, pct int
 // ensureShowname builds the viewport's showname raster when the name, its face or its ink changed.
 func (a *App) ensureShowname(st *render.Viewport, primary, emoji *ttf.Font, text string, col sdl.Color, bold bool) {
 	c := a.ctx
-	key := render.ShownameKey{Text: text, Color: col, Font: primary, Emoji: emoji, Bold: bold, DevPct: c.textDevPct, Gen: c.fontChainGen}
+	key := render.ShownameKey{Text: text, Color: col, Font: primary, Emoji: emoji, Bold: bold, DevPct: c.TextDevPct(), Gen: c.FontGen()}
 	if st.ShownameMatches(key) {
 		return
 	}
@@ -256,7 +256,7 @@ func (a *App) noteChatDiag(p *pane, sc *scene.Scene, vp sdl.Rect, g chatboxGeome
 	d := &p.chatDiag
 	d.vpH, d.boxY, d.boxH = vp.H, g.box.Y, g.box.H
 	d.textY, d.wrapW = g.msg.Y, g.msg.W
-	d.renderPct, d.devScale = a.ctx.RenderScalePct(), a.ctx.textDevPct
+	d.renderPct, d.devScale = a.ctx.RenderScalePct(), a.ctx.TextDevPct()
 	d.visible = int32(sc.VisibleRunes)
 	d.lines, d.lineH, d.total = 0, 0, 0
 	if r := p.stage.Raster(); r != nil {

@@ -232,7 +232,7 @@ func (a *App) drawServerHelp(w, h int32) {
 	if x0 < pad {
 		x0 = pad
 	}
-	lineH := int32(c.font.Height()) + 4
+	lineH := int32(c.Font().Height()) + 4
 
 	// pushClip (not a raw clip) makes hovering() honour the clip,
 	// so a link scrolled behind the header can't be clicked.

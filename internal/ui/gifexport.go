@@ -524,7 +524,7 @@ func (a *App) beginExportScaleBracket() {
 	if a.exportSavedDevScale != 0 {
 		return // already bracketed
 	}
-	a.exportSavedDevScale = int(a.ctx.textDevPct)
+	a.exportSavedDevScale = int(a.ctx.TextDevPct())
 	a.ctx.SetTextDevScale(DefaultScalePct)
 }
 

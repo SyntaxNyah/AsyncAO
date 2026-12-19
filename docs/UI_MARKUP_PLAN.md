@@ -1301,7 +1301,8 @@ Sorted (2026-12-19):
   theme, moved to `labelfaces.go`), `shapemask.go` (the `App`'s mask cache moved to
   `shapemaskcache.go`).
 - Feature, now plain functions taking `*Ctx`: `cutText` and `foundSpan` (`serverlisttext.go`),
-  `themeFaceRowPitch` (`themerowpitch.go`), `logRowSplit` (`logselect_wire.go`).
+  `logRowSplit` (`logselect_wire.go`). `ThemeFaceRowPitch` went back to the kit in U2: it reads
+  only kit state.
 - Test helper: `newTestApp(t, bareTestApp|fullTestApp, fields)` replaced `withSession` and
   `testTabApp`.
 

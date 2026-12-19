@@ -248,7 +248,7 @@ func (a *App) drainMissingRunes() {
 	if !a.d.Prefs.Load().FontCensus {
 		return
 	}
-	if len(a.ctx.censusData) >= censusFaceCap {
+	if a.ctx.censusFaceCount() >= censusFaceCap {
 		return // the chain is already at its cap; more faces would be evicted anyway
 	}
 	a.startCensus()

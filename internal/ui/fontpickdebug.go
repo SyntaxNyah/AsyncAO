@@ -27,7 +27,7 @@ type fontPickRow struct {
 	setName string
 	slot    int
 	slotOf  int
-	// shared marks the font as literally Ctx.font or Ctx.fontDev, which buildSet aliases across
+	// shared marks the font as the base face, which buildSet aliases across
 	// every 100%-scale set with no custom chrome font, so setIndexOf is ambiguous for it.
 	shared bool
 	// covered is coversFace(font, text); false means this row draws through the per-glyph raster, not the fast path.
@@ -70,13 +70,13 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 		if ghost.ghosted(0, i) {
 			col, src = ghostInk(col, ColPanel), "ghosted (queued, not yet spoken)"
 		}
-		setName, slot, slotOf := fontSetLabel(c, font)
+		setName, slot, slotOf, shared := fontSetLabel(c, font)
 		out = append(out, fontPickRow{
 			text:     clampRunes(text, debugFontTextCap),
 			setName:  setName,
 			slot:     slot,
 			slotOf:   slotOf,
-			shared:   font != nil && (font == c.font || font == c.fontDev),
+			shared:   shared,
 			covered:  covered,
 			color:    col,
 			colorSrc: src,
@@ -85,26 +85,24 @@ func (a *App) icFontPickRows(out []fontPickRow) []fontPickRow {
 	return out
 }
 
-// fontSetLabel names the fontSet setIndexOf resolves font to; it makes no pick of its own.
-func fontSetLabel(c *Ctx, font *ttf.Font) (name string, slot, slotOf int) {
-	s, _, idx := c.setIndexOf(font)
-	if s == nil {
-		return "(none - chrome/headless)", -1, 0
+// fontSetLabel names the fontSet the kit resolves font to; it makes no pick of its own.
+func fontSetLabel(c *Ctx, font *ttf.Font) (name string, slot, slotOf int, shared bool) {
+	kind, elem, slot, slotOf, shared := c.fontSetOf(font)
+	switch kind {
+	case fontSetNone:
+		name = "(none - chrome/headless)"
+	case fontSetChat:
+		name = "chat"
+	case fontSetLog:
+		name = "log"
+	case fontSetChrome:
+		name = "chrome"
+	case fontSetList:
+		name = "list"
+	case fontSetTheme:
+		name = theme.FontElements[elem]
+	default:
+		name = "(unknown set)"
 	}
-	switch s {
-	case &c.chatSet:
-		return "chat", idx, len(s.fonts)
-	case &c.logSet:
-		return "log", idx, len(s.fonts)
-	case &c.chromeSet:
-		return "chrome", idx, len(s.fonts)
-	case &c.listSet:
-		return "list", idx, len(s.fonts)
-	}
-	for i := range c.themeElemSets {
-		if s == &c.themeElemSets[i] {
-			return theme.FontElements[i], idx, len(s.fonts)
-		}
-	}
-	return "(unknown set)", idx, len(s.fonts)
+	return name, slot, slotOf, shared
 }

@@ -78,10 +78,10 @@ func charListRowH(fontH int32) int32 {
 
 // fontLineH is the client font's line height, or 0 when there is no font yet.
 func (a *App) fontLineH() int32 {
-	if a.ctx == nil || a.ctx.font == nil {
+	if a.ctx == nil || a.ctx.Font() == nil {
 		return 0
 	}
-	return int32(a.ctx.font.Height())
+	return int32(a.ctx.Font().Height())
 }
 
 // charSelectWidgetsThemed reports whether the theme's canvas can host the char-select controls, so this screen

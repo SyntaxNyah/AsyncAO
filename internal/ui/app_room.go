@@ -594,9 +594,9 @@ func (a *App) drawSplitLog(r sdl.Rect, s *sessionState) {
 	logs := s.logsRef()
 	seq := logs.ICSeq()
 	if wrapW != a.splitPane.splitWrapW || seq != a.splitPane.splitWrapSeq || a.splitPinEpoch != a.splitPane.splitWrapEpoch ||
-		a.logPct != a.splitPane.splitWrapPct || c.fontChainGen != a.splitPane.splitWrapGen {
+		a.logPct != a.splitPane.splitWrapPct || c.FontGen() != a.splitPane.splitWrapGen {
 		a.splitPane.splitWrapW, a.splitPane.splitWrapSeq, a.splitPane.splitWrapEpoch = wrapW, seq, a.splitPinEpoch
-		a.splitPane.splitWrapPct, a.splitPane.splitWrapGen = a.logPct, c.fontChainGen
+		a.splitPane.splitWrapPct, a.splitPane.splitWrapGen = a.logPct, c.FontGen()
 		a.splitPane.splitWrapRows = a.splitPane.splitWrapRows[:0]
 		ic := logs.IC()
 		for i := range ic {

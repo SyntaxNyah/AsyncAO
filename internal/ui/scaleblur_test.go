@@ -79,8 +79,8 @@ func TestAutoScaleStepRerastersTextAtDeviceScale(t *testing.T) {
 		t.Fatalf("window %dx%d detected %d%%, want %d%% — the step moved",
 			autoScaleStepW-1, autoScaleStepH-1, a.detectedScalePct, config.MinAutoUIScalePercent)
 	}
-	if c.textDevPct != int32(config.MinAutoUIScalePercent) {
-		t.Fatalf("textDevPct = %d at 100%% UI scale, want %d", c.textDevPct, config.MinAutoUIScalePercent)
+	if c.TextDevPct() != int32(config.MinAutoUIScalePercent) {
+		t.Fatalf("textDevPct = %d at 100%% UI scale, want %d", c.TextDevPct(), config.MinAutoUIScalePercent)
 	}
 
 	// A label cached at 100%, and a measured width, so we can prove the step really
@@ -99,9 +99,9 @@ func TestAutoScaleStepRerastersTextAtDeviceScale(t *testing.T) {
 	if a.detectedScalePct != want {
 		t.Fatalf("window %dx%d detected %d%%, want %d%%", autoScaleStepW, autoScaleStepH, a.detectedScalePct, want)
 	}
-	if int(c.textDevPct) != a.detectedScalePct {
+	if int(c.TextDevPct()) != a.detectedScalePct {
 		t.Errorf("textDevPct = %d but the frame draws at %d%% — text would rasterize at one scale and blit at another (the #77 wiring is cut)",
-			c.textDevPct, a.detectedScalePct)
+			c.TextDevPct(), a.detectedScalePct)
 	}
 	if _, ok := c.textCache[textKey{text: probe, color: ColText, font: c.font}]; ok {
 		t.Error("the 100% label texture survived the scale step — it would be stretched, not re-rasterized")

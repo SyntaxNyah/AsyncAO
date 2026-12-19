@@ -206,7 +206,7 @@ func (a *App) drawAbout(w, h int32) {
 		a.aboutFlatW = colW
 	}
 
-	lineH := int32(c.font.Height()) + 4
+	lineH := int32(c.Font().Height()) + 4
 	mayoTex, mayoLogW, mayoLogH := a.mayoTexture()
 	hasMayo := mayoTex != nil && mayoLogW > 0 && mayoLogH > 0
 	mayoBlock := int32(0)

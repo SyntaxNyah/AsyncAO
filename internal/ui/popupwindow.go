@@ -190,7 +190,7 @@ func (a *App) openPopupWindow(p *popupWindow, k *popupKind) {
 		fail(err)
 		return
 	}
-	p.win, p.ren, p.fontGen = win, ren, noFontGen
+	p.win, p.ren = win, ren
 	// The main renderer draws the popup, so the Ctx and its text textures belong to that one.
 	if p.ctx, err = NewCtx(a.ctx.Ren); err != nil {
 		fail(err)
@@ -299,7 +299,7 @@ func (a *App) drawPopup(i int, now time.Time) {
 		k.swap(a, &p.geometry)
 		w, h = p.frame.X+p.frame.W, p.frame.Y+p.frame.H
 	}
-	ren, scale := a.ctx.Ren, float32(a.UIScale())/DefaultScalePct*a.ctx.devScale
+	ren, scale := a.ctx.Ren, float32(a.UIScale())/DefaultScalePct*a.ctx.DeviceScale()
 	if !a.fitPopupCanvas(int32(float32(w)*scale)+1, int32(float32(h)*scale)+1) {
 		return
 	}
@@ -320,7 +320,7 @@ func (a *App) drawPopup(i int, now time.Time) {
 		}
 	}
 	_ = ren.SetRenderTarget(before)
-	a.askForFonts(p.ctx)
+	a.ctx.TakeFontRequests(p.ctx)
 
 	if wasHeld && !p.isMoving && !p.geometry.resizing {
 		a.rememberPopup(p, k)

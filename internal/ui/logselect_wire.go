@@ -166,7 +166,7 @@ func (a *App) logLineText(which, i int) string {
 // does (device-face SizeUTF8, uiLogicalFromDevice fold). The two faces are separately hinted and agree only at
 // textDevPct==100; at a fractional UI scale a logical-only measure drifts, growing along a long wrapped row, until
 // the highlight and copy land on different runes than the ones drawn. Both branches fold with the same
-// c.textDevPct, so a bold+plain split sums to one device-exact width.
+// c.TextDevPct(), so a bold+plain split sums to one device-exact width.
 func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes []rune, off int) int32 {
 	c := a.ctx
 	if font == nil || off <= 0 {
@@ -181,15 +181,15 @@ func (a *App) logPrefixWidth(which, li int, text string, font *ttf.Font, runes [
 		boldEnd := utf8.RuneCountInString(text[:boldEndByte])
 		if off <= boldEnd {
 			w, _ := c.devTextWidthWeight(font, string(runes[:off]), bold)
-			return uiLogicalFromDevice(w, c.textDevPct)
+			return uiLogicalFromDevice(w, c.TextDevPct())
 		}
 		boldW, _ := c.devTextWidthWeight(font, string(runes[:boldEnd]), bold)
 		restW, _ := c.devTextWidthWeight(font, string(runes[boldEnd:off]), false)
-		return uiLogicalFromDevice(boldW, c.textDevPct) + uiLogicalFromDevice(restW, c.textDevPct)
+		return uiLogicalFromDevice(boldW, c.TextDevPct()) + uiLogicalFromDevice(restW, c.TextDevPct())
 	}
 	// No split: the whole row drew and is measured at plain weight (such as a MOTD continuation row).
 	w, _ := c.devTextWidthWeight(font, string(runes[:off]), false)
-	return uiLogicalFromDevice(w, c.textDevPct)
+	return uiLogicalFromDevice(w, c.TextDevPct())
 }
 
 // logRowFont is the face one display row of log `which` is drawn in. The IC and OOC logs are separate

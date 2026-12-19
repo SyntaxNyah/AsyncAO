@@ -1176,7 +1176,7 @@ func NewApp(ctx *Ctx, d Deps) *App {
 	}
 	// A dropdown row or lobby label can be the first emoji on screen, so the widget kit must be able to start the face
 	// read.
-	ctx.emojiLoad = a.ensureEmojiFontLoad
+	ctx.SetEmojiLoader(a.ensureEmojiFontLoad)
 	// Held-frame bridge: when the LRU must evict an on-screen stage layer to fit a cap-sized page, the store moves one
 	// frame to its pinned tier and the viewport draws that instead of exposing the black stage fill
 	// (render/textures.go).

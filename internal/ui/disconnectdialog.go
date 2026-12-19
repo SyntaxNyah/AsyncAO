@@ -257,7 +257,7 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	// tail matters (a lockdown puts its access code on the last line). Copy hands over the whole string.
 	textW := int32(discDlgW) - 2*pad
 	rows := discDlgRawRows(h, friendlyH)
-	lines, _ := a.activeScreen().disconnectDlg.wrap.get(a.chromeWrapMeasure(), a.ctx.fontChainGen,
+	lines, _ := a.activeScreen().disconnectDlg.wrap.get(a.chromeWrapMeasure(), a.ctx.FontGen(),
 		raw, textW, rows, serverNoticeTruncMark)
 
 	mh := discDlgChromeH() + friendlyH + int32(len(lines))*discDlgLineH

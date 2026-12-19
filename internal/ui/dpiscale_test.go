@@ -170,7 +170,7 @@ func TestDevTextWidthDivergesAtFractionalScale(t *testing.T) {
 	// logical = the chrome-face layout width; folded = the device-face field metric
 	// folded back to logical (what the caret/selection/click now use).
 	logical := c.TextWidth(probe)
-	folded := uiLogicalFromDevice(c.devTextWidth(probe), c.textDevPct)
+	folded := uiLogicalFromDevice(c.devTextWidth(probe), c.TextDevPct())
 	if logical <= 0 || folded <= 0 {
 		t.Skipf("font measurement unavailable (logical=%d folded=%d)", logical, folded)
 	}

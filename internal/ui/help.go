@@ -188,7 +188,7 @@ func (a *App) drawHelp(w, h int32) {
 		a.helpFlatW = colW
 	}
 
-	lineH := int32(c.font.Height()) + 4
+	lineH := int32(c.Font().Height()) + 4
 	contentH := int32(0)
 	for _, fl := range a.helpFlat {
 		contentH += fl.gap + lineH

@@ -133,7 +133,7 @@ func (a *App) serverNoticeBody(width int32, rows int) ([]string, bool) {
 	if src == "" {
 		src = serverNoticeNoReason
 	}
-	return d.wrap.get(a.chromeWrapMeasure(), a.ctx.fontChainGen, src, width, rows, serverNoticeTruncMark)
+	return d.wrap.get(a.chromeWrapMeasure(), a.ctx.FontGen(), src, width, rows, serverNoticeTruncMark)
 }
 
 // chromeWrapMeasure measures a row in the face LabelClipped draws it in, not ctx.TextWidth's base chrome font,

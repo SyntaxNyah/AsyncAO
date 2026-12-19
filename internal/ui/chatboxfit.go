@@ -268,7 +268,7 @@ func canonFontPct(pct, devPct int) int {
 
 // themedChatPct is element el's draw scale in a themed chatbox: theme point size, user zoom, then canvas scale.
 func (a *App) themedChatPct(el themeFontElem, userPct int, lay *themeLayoutCache) int {
-	return foldCanvasFontPct(a.elemPct(el, userPct), lay.textScalePct(), int(a.ctx.textDevPct))
+	return foldCanvasFontPct(a.elemPct(el, userPct), lay.textScalePct(), int(a.ctx.TextDevPct()))
 }
 
 // themedChatFace resolves a themed-chatbox child's text and emoji faces from one scale, since they must open at the

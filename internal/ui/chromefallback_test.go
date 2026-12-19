@@ -80,9 +80,9 @@ func TestChromeFallbackLeavesPanelFacesAlone(t *testing.T) {
 	}
 	defer c.Destroy()
 
-	prev := c.pushPanelFont(c.fontBig)
+	prev := c.pushPanelFont(c.BigFont())
 	defer c.popPanelFont(prev)
-	if got := c.chromeFaceFor("ⵜⵉⴼ"); got != c.fontBig {
+	if got := c.chromeFaceFor("ⵜⵉⴼ"); got != c.BigFont() {
 		t.Error("a panel-dressed face was swapped by the chrome fallback")
 	}
 }
