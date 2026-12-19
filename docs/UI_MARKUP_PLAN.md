@@ -126,6 +126,9 @@ feature first (step 7's "API first, extract, move"), then give it markup.
 | One-file skins | A skin may be one `chatbox.html` with its own `<style>`. |
 | Skin files | `url()` reaches only the skin's own folder. No other folder, no references elsewhere. |
 | Viewport rework | Part 1 (RESTRUCTURING_PLAN step 3b): one drawer taking a laid-out list of boxes, filled from today's skin data. Part 2 (after phase 1): skin documents. |
+| Markup input (2026-12-19) | A markup screen routes input from its own laid-out tree before it paints, as Qt Quick does: the topmost box under the pointer this frame, with an open `<dialog>` or popover as a node on its layer. The previous-frame layer list stays only for immediate-mode code (Go-drawn insides, hand-drawn chrome). Workarounds that exist because input ran before the tree was known (the pre-screen dialog flags, pre-published floats, latches) are not rebuilt for markup. |
+| Binding changes (2026-12-19) | Each frame, every bound value is read into a table indexed by binding and compared with last frame's; changed values mark their nodes. Style and layout rerun only for marked subtrees; lists change through `Version()`. No change signals. Pinned by a benchmark: an idle screen re-styles and re-lays-out nothing. |
+| Nested handlers (2026-12-19) | The innermost element with a handler for an event gets it; nothing bubbles to its ancestors. |
 
 ### Assumptions to confirm in phase 0
 
@@ -219,6 +222,10 @@ Attributes on any element: `id`, `class`, `style` (custom properties only), `if`
 `class.<name>="{bool binding}"`, `on-click`, `on-right-click`, `on-submit`, `on-wheel`, `bind`
 (inputs only), `disabled="{bool binding}"`, `title` (tooltip). A template instance also takes
 its declared params.
+
+`dialog` also takes `close` (`escape`, `outside`, both, or none). The innermost element with a
+handler for an event gets it; ancestors' handlers for the same event do not run. An open
+`dialog` keeps keyboard focus inside it and gives it back on close; Tab follows document order.
 
 Not allowed: `<script>`, `on*` attributes other than the list above, `href` on anything other
 than `<link>`, any URL with a scheme (`http:`, `file:`, `data:`).
@@ -962,8 +969,9 @@ type GoElement interface {
 	Measure(attrs ElementAttrs, avail layout.Rect) (w, h float32)
 	// Draw draws inside r (device pixels); called every frame the element is visible.
 	Draw(c *Ctx, r sdl.FRect, attrs ElementAttrs)
-	// Input receives the events the layer stack routed to r; it returns true when it consumed one.
-	Input(c *Ctx, r sdl.FRect, attrs ElementAttrs) bool
+	// Input receives only the events routed to r (pointer inside it, presses, scrolling, keys while focused),
+	// never the whole Ctx, so it cannot read past the layers; it returns true when it consumed one.
+	Input(in *ElementInput, r sdl.FRect, attrs ElementAttrs) bool
 	// NextDue reports when it next needs a frame without input (animation), false when idle.
 	NextDue(now time.Time) (time.Time, bool)
 }
@@ -1557,9 +1565,17 @@ Work, each replacing its hand-written copies in one commit:
   their behaviour: input and press, layers, dropdowns, tooltips, text editing, focus. Each
   part is a field of `Ctx` with its own methods; no forwarding methods (rule 12). Do it before
   phase 1 adds the markup kit's state.
+- Close options on layers (Qt's `closePolicy`): `PushLayer` takes close-on-Escape and
+  close-on-outside-press; the kit closes and retires the layer and reports it once. The
+  `EscFor` call sites and hand `RetireLayer` calls go. Markup: `<dialog close="escape outside">`.
+- Focus scopes (Qt's `FocusScope`): a modal layer, and later a `<dialog>`, is a focus scope.
+  Tab order follows draw order (document order in markup); focus stays inside an open modal
+  and returns to the element focused before it opened when it closes.
 
 Tests: `TestAsyncResultTakeOnce`; `TestAsyncResultCancelDropsLateResult`;
-`TestAsyncResultPanicIsRecoveredAndReported`; `TestToastReplacesPrevious`.
+`TestAsyncResultPanicIsRecoveredAndReported`; `TestToastReplacesPrevious`;
+`TestLayerClosesOnEscapeByOption`; `TestOutsidePressClosesWithoutClickThrough`;
+`TestModalKeepsFocusAndReturnsIt`.
 
 #### U7. Logical units
 
