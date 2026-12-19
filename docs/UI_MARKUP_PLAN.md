@@ -711,6 +711,11 @@ Import direction (must hold; the compiler enforces it once written):
 `uikit → uikit/layout → uikit/style → theme`; `render → uikit/layout` (skins only);
 `uikit/style` and `uikit/layout` never import `uikit`, `render`, `sdl`, `ttf` or `ui`.
 
+The binding types (`Value`, `Field`, `RowSource`, `Action` and the value bindings) never
+mention `sdl` types or `*Ctx`, so features describe their state and actions without the
+renderer (a different host, Qt for one, could publish the same registry). `GoElement` is
+the one interface tied to the renderer.
+
 ### 3.2 Pipeline and threads
 
 | Step | Runs | Thread |
