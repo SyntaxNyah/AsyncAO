@@ -1446,6 +1446,34 @@ func (c *Ctx) CloseTop() bool // one Escape step
 Tests: `TestPointerBlockedBelowModal`; `TestEscapeClosesTopLayerOnly`;
 `TestFloatingPanelDrawsAboveDocked`.
 
+Decisions (maintainer, 2026-12-19), from a map of the current code:
+- Hit-testing uses the layer rectangles drawn in the previous frame (as Dear ImGui does), so
+  no layer publishes ahead of the screen beneath it. A layer opened this frame responds inside
+  its own rectangle unless a higher layer drawn last frame covers the point. A press in
+  progress stays with its widget (U3 capture).
+- The layer list replaces every way of blocking the pointer: modal hold (`SetModal`,
+  `SuspendModal`), overlay rectangles (`AddOverlay`, `PushOverlayOwner`), the floating-window
+  fence (`boxFencesPointer`, `floatAtCursor`, `mouseOwner`), `HidePointer`, `BlockPointer`, and
+  the dropdown's `OverOpenDropdown`.
+- Escape closes the visually topmost layer that can close; the fixed list in
+  `closeTopOverlay` is deleted. A layer can close when its owner asks for Escape while drawing
+  it (`EscFor(id)`), so no flag is passed in. Key-bind captures still take Escape first,
+  including the hotkey sheet's (missing from `capturingKey` today). Screen fallbacks (blur,
+  back, quit) run only when no layer took Escape.
+- The five dialogs that ignore Escape today (hide-sprite confirm, evidence discard, server
+  evidence picker, missing-font warning, archive "include your files") cancel on Escape, with
+  the safe answer.
+- Docked panels never overlap the screen, so they stay part of the base layer; `LayerDocked`
+  is not added. Each `Layer` value is added by the sub-step that first uses it (rule 14).
+- Three commits, each deleting what it replaces:
+  - U5a: the kit's layer list; dropdown lists and floating windows use it
+    (`drawFloatingPanels`' fence parts, `boxFencesPointer`, the dropdown modal hold,
+    `OverOpenDropdown`); torn tabs and docked tabs share one tab-content dispatcher
+    (`drawTabContent` deleted).
+  - U5b: dialogs and full-screen modals (`BlockPointer`, `SetModal`, `SuspendModal`).
+  - U5c: menus, popovers and the remaining overlay rectangles; Escape by layer
+    (`closeTopOverlay`, `TakeEsc` fallbacks, the per-panel Escape reads).
+
 #### U6. Shared pieces
 
 Work, each replacing its hand-written copies in one commit:
