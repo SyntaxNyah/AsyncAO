@@ -1,0 +1,16 @@
+-- case --
+name: html, head and body start and end tags may be omitted, as in HTML; they are implied
+read: markup
+-- layout.html --
+<!doctype html>
+<title>Case</title>
+<meta name="format" content="2">
+<screen name="about"></screen>
+-- want --
+<html>
+  <head>
+    <title>
+      "Case"
+    <meta name="format" content="2">
+  <body>
+    <screen name="about">

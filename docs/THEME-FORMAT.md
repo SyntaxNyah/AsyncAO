@@ -154,8 +154,11 @@ Attributes on any element:
 A template instance also takes its declared params (section 5).
 
 **Strict HTML.** Invalid HTML is a load error with its file and line; AsyncAO never repairs it.
-- Every element that is not void needs its end tag, also those HTML lets you leave out
-  (`</option>`, `</head>`, `</body>`). End tags close the innermost open element.
+- What HTML accepts loads; AsyncAO is no stricter and no looser than HTML. Tags HTML lets you
+  leave out may be left out, by HTML's rules: the `<html>`, `<head>` and `<body>` start and end
+  tags (in `layout.html`, the one document; other files are fragments), and `</option>` before
+  another `<option>` or the end of its `<select>`. Every other
+  element that is not void needs its end tag, and end tags close the innermost open element.
 - `/>` is allowed only on void elements: `img`, `input`, `link`, `meta`, `br`, `col`, `area`,
   `hr`, `source`, `wbr`. `<slot/>`, `<module src="x"/>` and `<div/>` are errors; write
   `<slot></slot>`. A self-closed `<textarea/>`, `<style/>` or `<title/>` would, in HTML, start

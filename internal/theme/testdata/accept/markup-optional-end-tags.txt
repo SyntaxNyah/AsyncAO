@@ -1,0 +1,14 @@
+-- case --
+name: end tags HTML lets you omit may be omitted; the tree is the same as with them
+read: markup
+-- m.html --
+<select bind="ic.side">
+  <option>def
+  <option>pro
+</select>
+-- want --
+<select bind="ic.side">
+  <option>
+    "def "
+  <option>
+    "pro "

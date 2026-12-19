@@ -77,7 +77,7 @@ feature first (step 7's "API first, extract, move"), then give it markup.
 | Missing parts | What a theme leaves out is not loaded and does not appear; the theme report lists it. A minimal theme is valid. New themes start as a copy of the default theme. |
 | Theme metadata | In `layout.html`'s `<head>`: `<title>`, and `<meta>` `author`, `license`, `version`, `description`, `format`. A newer major `format` is refused. |
 | Old themes | AO2 themes are refused today. Old AsyncAO themes (`asyncao_theme.ini`) are refused from phase 4 on. No converter. |
-| HTML parsing (strict, 2026-12-19) | Strict HTML: invalid HTML is a load error with file and line, never repaired. Every non-void element needs its end tag, also those HTML lets you leave out (`</option>`, `</body>`); end tags close the innermost open element only; `/>` is allowed only on void elements (`img`, `input`, `link`, `meta`, …). Attribute values need no quotes, as in HTML. Built on `golang.org/x/net/html`'s **tokenizer** with our own tree builder (its full parser repairs everything silently and keeps no line numbers). Unknown tags, attributes, properties or binding names are load errors with file and line. |
+| HTML parsing (strict, 2026-12-19) | Exactly HTML's rules, no stricter and no looser: what HTML accepts loads, invalid HTML is a load error with file and line, never repaired. Tags HTML lets you leave out may be left out: the `<html>`, `<head>` and `<body>` start and end tags, `</option>` (corrected 2026-12-19). Any other element needs its end tag, and end tags close the innermost open element only; `/>` is allowed only on void elements (`img`, `input`, `link`, `meta`, …). Attribute values need no quotes, as in HTML. Built on `golang.org/x/net/html`'s **tokenizer** with our own tree builder (its full parser repairs everything silently and keeps no line numbers). Unknown tags, attributes, properties or binding names are load errors with file and line. |
 | Where code lives | Parsing in `internal/theme` (no SDL, fuzz tested). Selector matching, cascade and layout in SDL-free `internal/uikit/style` and `internal/uikit/layout`. The kit (today's `Ctx` and widgets), bindings, painting and input in `internal/uikit`. No other new packages. |
 | uikit in this plan | RESTRUCTURING_PLAN steps 4 and 5 are done here (phases U and 1), so there is one plan for the kit, its layout engine and the markup on top. Their requirements (issues, input model, export surface, `AsyncResult`) carry over unchanged. |
 | Reuse | Inside each theme: `base.css` → tokens → component tokens → variants → templates → one-offs. `style=` may set only custom properties (`--x`). |
@@ -1456,6 +1456,11 @@ Work:
   }
   ```
 
+  Tags HTML lets you omit are implied by HTML's rules (in our vocabulary: the `html`, `head`
+  and `body` start and end tags, and `</option>` before another `option` or the end of its
+  `select`); the builder inserts the implied elements, so the tree is the same either way.
+  Only `layout.html` is a document (`<!doctype html>`) and gets implied `html`, `head` and
+  `body`; modules, templates, skins and effects are fragments.
   `closeInnermost` closes the innermost open element when the end tag names it. Otherwise it
   is an error: an end tag with no open element of that name is reported where it stands; one
   that names an outer element reports each element it would skip as not closed (at that

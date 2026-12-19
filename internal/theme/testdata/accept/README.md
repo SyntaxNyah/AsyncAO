@@ -23,7 +23,8 @@ header and the next header.
 
 ## `want` for `read: markup`
 
-The tree under the root, one node per line, two spaces of indent per level. An element is
+The tree under the root, implied elements included (`html`, `head` and `body` when a document,
+a file starting with `<!doctype html>`, omits their tags; other files are fragments and get none), one node per line, two spaces of indent per level. An element is
 `<tag attr="value" ...>` with attributes in source order (no closing tags); a text node is its
 text in double quotes, after entities are decoded and whitespace runs are collapsed (not
 trimmed).
