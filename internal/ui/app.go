@@ -498,7 +498,6 @@ type App struct {
 	updateNotes    []uikit.MarkdownBlock
 	updateNotesFor *update.Release
 	updateShow     bool
-	updateFenceOn  bool // WE hold the modal fence for the open What's New modal (released on close — see updateModalFence)
 	updateScroll   int32
 	// Update apply flow: updateBusy while it runs, updateStaged once the new binary is in place, updateErr on failure.
 	updateApplyRes chan error
@@ -858,14 +857,11 @@ type App struct {
 	// over-everything site.
 	tabStripPaint tabStripPaintLatch
 	// App-wide menu bar. menuOpen and menuSub are the title and label of the open menu and submenu: strings, so the
-	// zero App is closed and reordering the model can't change which pane is up. menuFenceOn records that we set
-	// the modal; that flag is shared with sibling popups, so the release must check them too (menuBarModalFence,
-	// otherModalFenceHeld). menuBar is computed by menuBarFrame above the screen dispatch and replayed by drawMenuBar
-	// after the screens.
-	menuOpen    string
-	menuSub     string
-	menuFenceOn bool
-	menuBar     menuBarLatch
+	// zero App is closed and reordering the model can't change which pane is up. menuBar is computed by menuBarFrame
+	// above the screen dispatch and replayed by drawMenuBar after the screens.
+	menuOpen string
+	menuSub  string
+	menuBar  menuBarLatch
 	// editorBannerPainted says a layout editor's banner reached the screen this frame; reset by App.Frame,
 	// read once by drawMenuBar (noteEditorBanner explains why armed flags don't suffice).
 	editorBannerPainted bool

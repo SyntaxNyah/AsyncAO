@@ -238,7 +238,7 @@ func (a *App) closeTopOverlay() bool {
 		a.showReset = false
 	// Layout editors, at the height of their pixels: the modals above paint over the banner, everything below under it.
 	// Answered here: draw-time handling is dead when the editor does not draw.
-	// Each runs its own teardown, which releases the kit's modal fence.
+	// Each runs its own teardown, which disarms its layer on the next pass.
 	case a.layoutEdit:
 		a.stopLayoutEdit()
 	case a.classicEdit:

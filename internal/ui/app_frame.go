@@ -357,19 +357,21 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// Before any screen draws, so it wins the wheel and press over what is under the box.
 	a.handlePreviewInput(uikit.ID("App.Frame/handlePreviewInput"))
 
-	// A blocking modal owns the pointer, so the screen behind draws click-proof. The notice box can show with no
-	// session, where a click on the lobby's Reconnect would reach the server that just banned you.
-	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen || demoBrowser.open {
-		a.ctx.BlockPointer()
-	} else if a.hkSheetFencesPointer(winW, winH) {
-		// The hotkey sheet still uses its own pointer fence.
-		a.ctx.BlockPointer()
+	// Publish full-window modals before any screen input, including on the frame one opens.
+	modalOpen := a.appModalOpen()
+	if modalOpen {
+		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
+		a.ctx.PopLayer()
 	}
-
-	// Set or release before any screen draws: modalOn persists across frames, so an unreleased block freezes the UI.
-	a.rosterMenuFence(a.ctx)  // player-row … menu: same discipline (rostermenu.go)
-	a.musicMenuFence(a.ctx)   // music panel ⋮ menu: same discipline (musicheader.go)
-	a.updateModalFence(a.ctx) // What's New modal: modal fence on ANY screen (raw PointIn hit tests inside)
+	a.rosterMenuFrame(winW, winH)
+	a.musicMenuFrame(winW, winH)
+	a.sfxBrowserFrame(winW, winH)
+	// The hotkey sheet still uses its own pointer fence until U5c.
+	hotkeyHidden := !modalOpen && a.hkSheetFencesPointer(winW, winH)
+	hotkeyPointer := uikit.PointerState{}
+	if hotkeyHidden {
+		hotkeyPointer = a.ctx.HidePointer()
+	}
 
 	// Claimed before the bar publishes its strip block, which covers these rects and blanks Hovering() for them.
 	a.handleThemeErrChipInput(winW)
@@ -407,26 +409,25 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		case ScreenCourtroom:
 			a.drawCourtroom(winW, winH)      // primary always full-screen; the pinned server floats on top
 			a.drawFloatingPanels(winW, winH) // non-blocking Extras + Pair + the floating client window, on top of the live courtroom
-			// The editor block claims the modal for the whole pass, and unblocking leaves it: release it for this draw.
+			// The editor's post-pass tools draw back inside its modal layer.
 			editingLayout := a.classicEdit || a.layoutEdit
 			if editingLayout {
-				modal := a.ctx.SuspendModal()
+				layerID := classicEditLayerID
+				if a.layoutEdit {
+					layerID = layoutEditLayerID
+				}
+				a.ctx.PushLayer(uikit.LayerModal, layerID, sdl.Rect{W: winW, H: winH})
 				a.drawCompactToolboxOverEditor(winW, winH)
-				a.ctx.RestoreModal(modal)
-			}
-			// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
-			if editingLayout {
-				// Unblocking does not clear modalOn, so Hovering() would be false; restored for later draws.
-				modal := a.ctx.SuspendModal()
+				// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
 				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
-				a.ctx.RestoreModal(modal)
+				a.ctx.PopLayer()
 			} else {
 				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 			}
 			a.drawCommandHints(winW, winH)     // help for the slash command being typed, above panels
 			a.drawPalette(winW, winH)          // #39: command palette (Ctrl+Space), above panels, below pickers
-			a.drawRosterMenu(winW, winH)       // player-row … menu (modal-fenced; docked AND torn-off players tabs)
-			a.drawMusicMenu(winW, winH)        // music panel ⋮ menu (modal-fenced; same contract)
+			a.drawRosterMenu(winW, winH)       // player-row … menu (popover layer; docked AND torn-off players tabs)
+			a.drawMusicMenu(winW, winH)        // music panel ⋮ menu (popover layer; same contract)
 			a.drawGroupInviteToast(winW, winH) // group invite Accept/Decline banner (only when one is pending)
 		case ScreenSettings:
 			a.drawSettings(winW, winH)
@@ -458,18 +459,17 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// A dropdown belongs above the F3 graph, so this paints separately from the strip, replaying phase 1's decision.
 	a.drawMenuPanes()
+	if hotkeyHidden {
+		a.ctx.RestorePointer(hotkeyPointer)
+	}
 	if a.showHotkeys {
-		// Restore the pointer for the sheet's own pass, except under a confirm modal, which owns it.
-		if !a.activeScreen().confirmDisconnect && a.pendingCloseTab == nil && a.tabRename == nil && a.activeScreen().hidePrompt == "" && !a.showQuitConfirm && a.makerExportPack == 0 && !a.activeScreen().disconnectDlg.open && !a.serverNoticeDlg.open && !a.fontWarnDlg.open && !a.activeScreen().evidDiscardConfirm && !a.activeScreen().evidServerPickerOpen && !demoBrowser.open {
-			a.ctx.UnblockPointer()
-		}
 		a.drawHotkeyCheatSheet(winW, winH)
 	}
 	// A found update shows a persistent chip and, the first time, the patch-notes modal.
 	a.drawUpdateAvailable(winW, winH)
-	// Restore the pointer for the modal's own buttons, then paint it over everything. One at a time.
+	// Paint the confirm family over everything, one at a time.
 	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen {
-		a.ctx.UnblockPointer()
+		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: winW, H: winH})
 		switch {
 		case a.makerExportPack > 0:
 			a.drawExportPackConfirm(winW, winH)
@@ -489,30 +489,42 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		default:
 			a.drawHideSpriteConfirm(winW, winH)
 		}
+		a.ctx.PopLayer()
 	}
-	// Own block, drawn whenever open, so its pointer block is always released here and never left invisible.
 	if a.activeScreen().disconnectDlg.open {
-		a.ctx.UnblockPointer()
 		a.drawDisconnectDialog(winW, winH)
 	}
-	// Same rule. Below the disconnect dialog, though handleInvoluntaryDrop's branches make the two mutually exclusive.
+	// Below the disconnect dialog, though handleInvoluntaryDrop's branches make the two mutually exclusive.
 	if a.serverNoticeDlg.open {
-		a.ctx.UnblockPointer()
 		a.drawServerNotice(winW, winH)
 	}
-	// Same rule; last because least urgent, with any disconnect dialog in front.
+	// Last because least urgent, with any disconnect dialog in front.
 	if a.fontWarnDlg.open {
-		a.ctx.UnblockPointer()
 		a.drawFontWarnDialog(winW, winH)
 	}
-	// Also draws over the courtroom. Same pointer block as the modals above, painted last to top the evidence panel.
+	// Also draws over the courtroom, painted last to top the evidence panel.
 	if demoBrowser.open {
-		a.ctx.UnblockPointer()
 		a.drawDemoBrowser(uikit.ID("App.Frame/drawDemoBrowser"), winW, winH)
 	}
-	a.ctx.UnblockPointer() // whatever hid the mouse may have closed itself this frame
 	a.ctx.FinishFrame()
 	a.ctx.DrawTooltip(winW, winH)
+}
+
+var appModalLayerID = uikit.ID("App.Frame/modal")
+
+// appModalOpen reports every full-window modal that must publish before the screen draws.
+func (a *App) appModalOpen() bool {
+	s := a.activeScreen()
+	return s.confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || s.hidePrompt != "" ||
+		a.showQuitConfirm || a.makerExportPack > 0 || s.disconnectDlg.open || a.serverNoticeDlg.open ||
+		a.fontWarnDlg.open || s.evidDiscardConfirm || s.evidServerPickerOpen || demoBrowser.open ||
+		contentPanel.open || a.showReset || a.classicEdit || a.layoutEdit || (a.updateRel != nil && a.updateShow)
+}
+
+// appKeyboardCovered reports the live surfaces that own keys, without reading last pass's pointer layers.
+func (a *App) appKeyboardCovered() bool {
+	s := a.activeScreen()
+	return a.appModalOpen() || a.menuBarOpen() || s.rosterMenuOpen || s.musicMenuOpen || s.showSfxBrowser
 }
 
 // themeLoadRoots orders the roots theme.Load searches, dropping the custom root for the stock "default":

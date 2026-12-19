@@ -8,6 +8,7 @@ type Layer uint8
 const (
 	layerBase Layer = iota
 	LayerFloating
+	LayerModal
 	LayerPopover
 )
 
@@ -16,9 +17,10 @@ const layerCap = 64
 
 // layerEntry is one layer rectangle published during a draw pass.
 type layerEntry struct {
-	kind Layer
-	id   WidgetID
-	rect sdl.Rect
+	kind  Layer
+	id    WidgetID
+	rect  sdl.Rect
+	fresh bool
 }
 
 // PushLayer makes what follows belong to id's layer covering r.
@@ -28,7 +30,7 @@ func (c *Ctx) PushLayer(l Layer, id WidgetID, r sdl.Rect) {
 		c.layerOverflow++
 		return
 	}
-	e := layerEntry{kind: l, id: id, rect: r}
+	e := layerEntry{kind: l, id: id, rect: r, fresh: !c.layerDrawn(layerEntry{kind: l, id: id})}
 	c.layerSeq = append(c.layerSeq, e)
 	c.layerStack[c.layerStackN] = e
 	c.layerStackN++
@@ -73,36 +75,137 @@ func (c *Ctx) layerDrawn(want layerEntry) bool {
 	return false
 }
 
-// layerHit reports whether x,y belongs to the current layer under last pass's stacking.
-func (c *Ctx) layerHit(x, y int32) bool {
-	cur := c.currentLayer()
-	if cur.kind == layerBase {
-		for _, e := range c.drawnLayerSeq {
-			if PointIn(x, y, e.rect) {
-				return false
-			}
+// layerIterator walks last pass's entries, then entries first published this pass.
+type layerIterator struct {
+	c       *Ctx
+	index   int
+	current bool
+}
+
+func (c *Ctx) layers() layerIterator { return layerIterator{c: c} }
+
+func (it *layerIterator) next() (layerEntry, bool) {
+	if it.index < len(it.c.drawnLayerSeq) {
+		e := it.c.drawnLayerSeq[it.index]
+		it.index++
+		return e, true
+	}
+	if !it.current {
+		it.current, it.index = true, 0
+	}
+	for it.index < len(it.c.layerSeq) {
+		e := it.c.layerSeq[it.index]
+		it.index++
+		if e.fresh {
+			return e, true
 		}
-		return true
 	}
-	if !PointIn(x, y, cur.rect) {
-		return false
-	}
+	return layerEntry{}, false
+}
+
+// layerTop returns the top layer at x,y, including layers first published this pass after last pass's list.
+func (c *Ctx) layerTop(x, y int32) (layerEntry, bool) {
 	top, covered := layerEntry{}, false
-	for _, e := range c.drawnLayerSeq {
+	it := c.layers()
+	for {
+		e, ok := it.next()
+		if !ok {
+			break
+		}
 		if PointIn(x, y, e.rect) && (!covered || e.kind >= top.kind) {
 			top, covered = e, true
 		}
 	}
+	return top, covered
+}
+
+// layerHit reports whether x,y belongs to the current layer under last pass's stacking.
+func (c *Ctx) layerHit(x, y int32) bool {
+	cur := c.currentLayer()
+	if cur.kind == layerBase {
+		it := c.layers()
+		for {
+			e, ok := it.next()
+			if !ok {
+				return true
+			}
+			if PointIn(x, y, e.rect) {
+				return false
+			}
+		}
+	}
+	if !PointIn(x, y, cur.rect) {
+		return false
+	}
+	top, covered := c.layerTop(x, y)
 	if covered && top.kind == cur.kind && top.id == cur.id {
 		return true
 	}
 	if c.layerDrawn(cur) {
 		return false
 	}
-	for _, e := range c.drawnLayerSeq {
+	it := c.layers()
+	for {
+		e, ok := it.next()
+		if !ok {
+			return true
+		}
 		if e.kind > cur.kind && PointIn(x, y, e.rect) {
 			return false
 		}
 	}
-	return true
+}
+
+// pointerBelowModal reports that raw pointer reads belong below the top modal during a draw pass.
+func (c *Ctx) pointerBelowModal() bool {
+	if !c.drawPassOpen {
+		return false
+	}
+	cur := c.currentLayer()
+	if cur.kind >= LayerPopover {
+		return false
+	}
+	top, covered := layerEntry{}, false
+	it := c.layers()
+	for {
+		e, ok := it.next()
+		if !ok {
+			break
+		}
+		if e.kind == LayerModal && PointIn(c.mouseX, c.mouseY, e.rect) {
+			top, covered = e, true
+		}
+	}
+	if !covered {
+		return false
+	}
+	return cur.kind != LayerModal || cur.id != top.id
+}
+
+// ModalOpen reports whether a modal layer is open in the last or current draw pass.
+func (c *Ctx) ModalOpen() bool {
+	it := c.layers()
+	for {
+		e, ok := it.next()
+		if !ok {
+			return false
+		}
+		if e.kind == LayerModal {
+			return true
+		}
+	}
+}
+
+// ModalOrPopoverUnderPointer reports whether a modal or popover layer covers the real pointer.
+func (c *Ctx) ModalOrPopoverUnderPointer() bool {
+	it := c.layers()
+	for {
+		e, ok := it.next()
+		if !ok {
+			return false
+		}
+		if e.kind >= LayerModal && PointIn(c.mouseX, c.mouseY, e.rect) {
+			return true
+		}
+	}
 }

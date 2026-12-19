@@ -469,7 +469,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx
 	scr := a.activeScreen()
 	// Layout edit mode keeps every widget below inert; the editor overlay paints and interacts at the very end.
-	a.layoutEditFence()
+	a.layoutEditFence(w, h)
 	// A theme's optional "asyncao_toolbox" rect anchors the compact toolbox for the whole pass.
 	// The toolbox draws post-court, so the flag must outlive this function and is cleared in app.go.
 	if tr, ok := lay.rect("asyncao_toolbox"); ok {
@@ -675,8 +675,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 		a.draftRef().IC, send = c.TextFieldEmoji(icFieldID, in, a.draftRef().IC, "Message in-character", icPrimary, icEmoji)
 		a.recallIC() // #8: Up/Down recall recently-sent lines when the IC field is focused
 		a.drawMsgCounter(in, counterOn)
-		// Mirrors the classic send site. BlockPointer blanks only the mouse, so this keeps Enter from sending into a
-		// room the server has already removed the user from.
+		// Mirrors the classic send site: layers block the mouse, so this separately keeps Enter out of a removed room.
 		if send && !a.serverNoticeDlg.open {
 			a.sendIC()
 		}

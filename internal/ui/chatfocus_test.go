@@ -78,7 +78,7 @@ func TestTypingClaimRefusesWhereTheKeyBelongsToSomethingElse(t *testing.T) {
 		{"not in the courtroom", func(a *App) { a.screen = ScreenSettings }},
 		{"a Ctrl chord", func(a *App) { holdMods(a.ctx, sdl.KMOD_CTRL) }},
 		{"an Alt chord (a relocated bind namespace)", func(a *App) { holdMods(a.ctx, sdl.KMOD_ALT) }},
-		{"a modal fence is up", func(a *App) { a.ctx.SetModal(true) }},
+		{"a modal is open", func(a *App) { a.showQuitConfirm = true }},
 		{"a key-bind capture is armed", func(a *App) { a.shownameBindFor = "Judge" }},
 		{"the layout editor owns the keyboard", func(a *App) { a.layoutEdit = true }},
 		{"the classic editor owns the keyboard", func(a *App) { a.classicEdit = true }},

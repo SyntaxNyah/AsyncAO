@@ -338,14 +338,15 @@ func browseFileIcon(p browsePurpose) string {
 	return "🎞"
 }
 
-// drawDemoBrowser draws the modal browser last in drawSettings,
-// with the caller having released the page's modal capture.
+// drawDemoBrowser draws the modal browser last in drawSettings inside its own window layer.
 func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	s := &demoBrowser
 	if !s.open {
 		return
 	}
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, id.With("layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 
 	// A result for a dir other than s.dir is superseded: clear loading but keep the current listing.
 	select {

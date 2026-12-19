@@ -237,7 +237,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 	a.glitchHexA, a.glitchHexB = testHexA, testHexB
 	s0.showFxPicker, s0.fxBtnRect = true, sdl.Rect{X: testX, Y: testY, W: testW, H: testW}
 	s0.showICColorWheel, s0.icSwatchRect, s0.icColorHexBuf = true, sdl.Rect{X: testX, Y: testY}, testHexA
-	s0.showEmojiPicker, s0.emojiFenceOn, s0.emojiBtnRect = true, true, sdl.Rect{X: testX, Y: testY}
+	s0.showEmojiPicker, s0.emojiBtnRect = true, sdl.Rect{X: testX, Y: testY}
 
 	a.activeTab = 1
 	s1 := a.activeScreen()
@@ -258,7 +258,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		s1.stylePrevOff || s1.stylePrevBgKey != "" ||
 		s1.showFxPicker || s1.fxBtnRect != (sdl.Rect{}) || s1.showICColorWheel ||
 		s1.icSwatchRect != (sdl.Rect{}) || s1.icColorHexBuf != "" ||
-		s1.showEmojiPicker || s1.emojiFenceOn || s1.emojiBtnRect != (sdl.Rect{}) {
+		s1.showEmojiPicker || s1.emojiBtnRect != (sdl.Rect{}) {
 		t.Fatalf("second tab inherited first tab's panel view state: %+v", s1)
 	}
 	s1.evidName = testOtherTab
@@ -292,7 +292,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		a.glitchHexA != testHexA || a.glitchHexB != testHexB ||
 		!got.showFxPicker || got.fxBtnRect != (sdl.Rect{X: testX, Y: testY, W: testW, H: testW}) ||
 		!got.showICColorWheel || got.icSwatchRect != (sdl.Rect{X: testX, Y: testY}) ||
-		got.icColorHexBuf != testHexA || !got.showEmojiPicker || !got.emojiFenceOn ||
+		got.icColorHexBuf != testHexA || !got.showEmojiPicker ||
 		got.emojiBtnRect != (sdl.Rect{X: testX, Y: testY}) {
 		t.Fatalf("returning tab lost its panel view state: %+v", got)
 	}
@@ -309,7 +309,7 @@ func TestTabScreenPanelStateIsPerTab(t *testing.T) {
 		got.banBoxKind != 0 || got.modAudit != nil || got.modDashSelected != nil || got.bulkBoxUIDs != nil ||
 		got.modTemplatesEdit || got.modDurEdit || got.modDurInput != "" ||
 		got.favBoxPlaced || got.showStyleBox || got.stylePrevOff ||
-		got.showFxPicker || got.showICColorWheel || got.showEmojiPicker || got.emojiFenceOn {
+		got.showFxPicker || got.showICColorWheel || got.showEmojiPicker {
 		t.Fatalf("fresh session did not reset panel view state: %+v", got)
 	}
 }

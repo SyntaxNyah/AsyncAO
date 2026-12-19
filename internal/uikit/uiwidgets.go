@@ -180,7 +180,7 @@ func (c *Ctx) thumbHover(grab sdl.Rect) bool { return c.capture == NoWidget && c
 
 // pressField gives a text field a new press on it, with the keyboard; a new press elsewhere takes the keyboard away.
 func (c *Ctx) pressField(id WidgetID, r sdl.Rect) bool {
-	if !c.pressFresh {
+	if !c.Pressed() {
 		return false
 	}
 	if c.takePress(id, r) {
@@ -486,9 +486,6 @@ func (c *Ctx) OpenDropdown() WidgetID { return c.ddOpen }
 // SetCursor asks for the pointer shape this frame.
 func (c *Ctx) SetCursor(shape sdl.SystemCursor) { c.cursor = shape }
 
-// PointerBlocked reports the pointer hidden from everything for a dialog that outlasts one draw.
-func (c *Ctx) PointerBlocked() bool { return c.pointerBlocked }
-
 // HoverPreviewTrigger is the rect of the widget whose hover preview is armed; false when none is.
 func (c *Ctx) HoverPreviewTrigger() (sdl.Rect, bool) { return c.hoverRect, c.hoverID != NoWidget }
 
@@ -527,17 +524,15 @@ func (c *Ctx) takeFieldTail(id WidgetID) int32 {
 
 // takeWheel returns this frame's ticks and marks them used when hit and no widget used them yet, else 0.
 func (c *Ctx) takeWheel(hit bool) int32 {
-	if c.wheelTaken || c.wheelY == 0 || !hit {
+	if c.wheelTaken || c.wheelY == 0 || !hit || c.pointerBelowModal() {
 		return 0
 	}
 	c.wheelTaken = true
 	return c.wheelY
 }
 
-// WheelIn returns this frame's wheel ticks when the cursor is inside r and no earlier widget consumed them, else 0. A
-// hit marks the wheel taken, which also blocks every later WheelIn, so stacked surfaces never both scroll. Pre-screen
-// overlay handlers run first and win; later draws that should win blind the passes beneath via the pointer block
-// (BlockPointer / modalOn).
+// WheelIn returns this frame's wheel ticks when the cursor is inside r and no earlier widget consumed them, else 0.
+// A hit marks the wheel taken, so stacked surfaces never both scroll.
 func (c *Ctx) WheelIn(r sdl.Rect) int32 { return c.takeWheel(c.Hovering(r)) }
 
 // FieldDrewLastFrame reports whether a TextField with this id was painted on the last frame that drew. It reads
@@ -816,7 +811,7 @@ func (c *Ctx) textField(id WidgetID, r sdl.Rect, value string, placeholder strin
 		// Mouse: press places the caret and anchors a selection, holding drags the caret end, shift+press extends from
 		// the caret. Measured through fieldRaster, the raster the field draws with, so non-Latin text maps clicks to
 		// the right rune.
-		if press || (c.capture == id && c.mouseDown) {
+		if press || (c.capture == id && c.MouseDown()) {
 			pre := maskOf(value)
 			preRaster := c.fieldRaster(fb, mask, pre)
 			// Use the scroll this field was drawn with last frame, never a re-derived one: re-centring the caret moved
@@ -839,7 +834,7 @@ func (c *Ctx) textField(id WidgetID, r sdl.Rect, value string, placeholder strin
 			c.caret = idx
 		}
 		// Double-click selects the word under the caret, triple-click the whole value; a masked field has no words.
-		if c.dblClick && hover {
+		if c.DoubleClicked() && hover {
 			if mask {
 				c.selAnchor, c.caret = 0, rc
 			} else {
@@ -847,7 +842,7 @@ func (c *Ctx) textField(id WidgetID, r sdl.Rect, value string, placeholder strin
 				c.selAnchor, c.caret = lo, hi
 			}
 		}
-		if c.tripleClick && hover {
+		if c.TripleClicked() && hover {
 			c.selAnchor, c.caret = 0, rc
 		}
 		// Ctrl+Z / Ctrl+Y (routed to undoReq/redoReq pre-screen) step this field's history, consumed even when the
@@ -1406,6 +1401,10 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 		cur = 0
 	}
 	open := c.ddOpen == id
+	if open && c.pointerBelowModal() {
+		c.ddOpen = NoWidget
+		open = false
+	}
 	var control PressResult
 	if !open {
 		control = c.Pressable(id, r, PressOpts{})
@@ -1511,7 +1510,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 	// Interaction resolves now; painting defers. The open list takes every new press, so its release clicks nothing
 	// else. A press on the control or away from the list closes it; a row is picked by a press and release on it.
 	// Raw hit tests keep row selection independent of the other pointer fences.
-	if c.pressFresh && c.capture != id {
+	if c.Pressed() && c.capture != id {
 		c.capture = id
 		c.ddPressRow = ddNoRow
 		if PointIn(c.downX, c.downY, list) {
@@ -1520,7 +1519,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 			c.ddOpen = NoWidget
 		}
 	}
-	if c.clicked && c.capture == id && c.ddOpen == id {
+	if c.clickPending() && c.capture == id && c.ddOpen == id {
 		c.clicked = false
 		idx := int((c.mouseY - list.Y + c.ddScroll) / rowH)
 		if PointIn(c.mouseX, c.mouseY, list) && idx == c.ddPressRow && idx >= 0 && idx < len(options) {
@@ -1540,7 +1539,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 // consumes the click so it cannot leak to a widget under the list. Row hit-testing lives in dropdownEx, so this is the
 // only way to get a per-row secondary action. Call it in the same frame, right after Dropdown/DropdownThumbs.
 func (c *Ctx) DropdownRowRightClicked(id WidgetID) (int, bool) {
-	if !c.rightClicked || id == NoWidget || c.ddHitID != id || c.ddOpen != id {
+	if !c.RightClicked() || id == NoWidget || c.ddHitID != id || c.ddOpen != id {
 		return 0, false
 	}
 	if !PointIn(c.mouseX, c.mouseY, c.ddHitList) { // raw hit test: the open list owns the pointer
@@ -1561,7 +1560,7 @@ func (c *Ctx) DropdownRowRightClicked(id WidgetID) (int, bool) {
 // one-line hover hint for rect r; DrawTooltip paints it near the cursor at end of frame. It is skipped while a dropdown
 // owns the pointer.
 func (c *Ctx) Tooltip(r sdl.Rect, text string) {
-	if text != "" && !c.modalOn && c.Hovering(r) {
+	if text != "" && c.Hovering(r) {
 		c.tipText = text
 		c.tipAnchor = UnionRect(r, c.tipGroup)
 	}
@@ -1582,7 +1581,7 @@ func (c *Ctx) TooltipAfter(id WidgetID, r sdl.Rect, text string) {
 // TooltipAfterDelay is TooltipAfter with a caller-chosen dwell. One shared timer (tipHoverID/tipHoverSince) backs both;
 // moving off r or to another id resets it.
 func (c *Ctx) TooltipAfterDelay(id WidgetID, r sdl.Rect, text string, delay time.Duration) {
-	if text == "" || c.modalOn || !c.Hovering(r) {
+	if text == "" || !c.Hovering(r) {
 		if c.tipHoverID == id {
 			c.tipHoverID = NoWidget
 		}
@@ -1748,6 +1747,7 @@ func (c *Ctx) FinishFrame() {
 		c.PopLayer()
 	}
 	c.ddDraws = c.ddDraws[:0]
+	c.drawPassOpen = false
 }
 
 // WrapText greedily word-wraps s to maxW pixels in the chrome font, capped at maxLines (the last gains an ellipsis).
@@ -1788,7 +1788,7 @@ type thumbDrag struct {
 // dragThumb returns the value after this frame's drag. Only a press that began on the control takes it. A press on the
 // thumb moves it from where it is; one on the bare track brings the thumb's centre there first.
 func (c *Ctx) dragThumb(id WidgetID, grab sdl.Rect, value, maxVal int32, d thumbDrag) int32 {
-	if !c.mouseDown || d.span <= 0 {
+	if !c.MouseDown() || d.span <= 0 {
 		return value
 	}
 	if c.takePress(id, grab) {
@@ -1893,7 +1893,7 @@ func (c *Ctx) HoverPreview(id WidgetID, r sdl.Rect) bool {
 		return false
 	}
 	c.hoverRect = r // remember the hovered trigger's rect for the close-on-leave corridor
-	if c.rightClicked {
+	if c.RightClicked() {
 		c.hoverID = id // pin it so close-on-leave keeps the box up after an instant open
 		return true
 	}

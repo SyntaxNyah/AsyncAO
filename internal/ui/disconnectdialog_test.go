@@ -7,7 +7,9 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // froomApp builds a headless App parked in a courtroom: an offline session
@@ -218,22 +220,28 @@ func TestEscClosesDisconnectDialogToLobby(t *testing.T) {
 	}
 }
 
-// TestDialogCloseAlwaysReleasesFence pins the modal-fence freeze class: EVERY path
-// that closes the dialog must leave it closed, so the frame-tail fence (derived from
-// disconnectDlg.open) is never left set with no dialog to own it.
-func TestDialogCloseAlwaysReleasesFence(t *testing.T) {
+func TestDialogCloseAlwaysReleasesLayer(t *testing.T) {
 	closers := map[string]func(a *App){
 		"back to lobby": (*App).closeDisconnectDialogToLobby,
 		"esc":           func(a *App) { a.closeTopOverlay() },
-		"disconnect":    (*App).Disconnect, // a foreign teardown (e.g. quit) must also clear it
+		"disconnect":    (*App).Disconnect,
 	}
+	const w, h = int32(1280), int32(720)
 	for name, close := range closers {
 		a := froomApp(t)
 		a.openDisconnectDialog("Test Server", "ws://test.example", "connection closed", time.Time{})
-		a.ctx.BlockPointer() // stand in for the frame-tail fence set while the dialog is up
+		a.ctx.BeginDraw()
+		a.ctx.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+		a.ctx.PopLayer()
 		close(a)
 		if a.activeScreen().disconnectDlg.open {
-			t.Errorf("%s: the dialog must be closed so its fence releases (else a stuck freeze)", name)
+			t.Errorf("%s: the dialog must be closed", name)
+		}
+		a.ctx.BeginDraw()
+		a.ctx.BeginDraw()
+		pointAt(a.ctx, 1, 1)
+		if a.ctx.ModalOpen() || !a.ctx.MouseIn(sdl.Rect{W: w, H: h}) {
+			t.Errorf("%s: the closed dialog's layer still blocks the pointer", name)
 		}
 	}
 }

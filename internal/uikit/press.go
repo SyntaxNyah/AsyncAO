@@ -68,11 +68,11 @@ func (c *Ctx) Pressable(id WidgetID, r sdl.Rect, opts PressOpts) PressResult {
 	took := c.takePress(id, r)
 	own := c.capture == id
 	hover := c.Hovering(r) && (own || c.capture == NoWidget)
-	res := PressResult{Hover: hover, Pressed: own && c.mouseDown}
+	res := PressResult{Hover: hover, Pressed: own && c.MouseDown()}
 	switch {
 	case opts.OnPress:
 		res.Clicked = took
-	case own && c.clicked:
+	case own && c.clickPending():
 		// The owner consumes its release even outside its rect. No widget underneath a drag may see that release.
 		res.Clicked = hover
 		c.clicked = false
@@ -84,9 +84,12 @@ func (c *Ctx) Pressable(id WidgetID, r sdl.Rect, opts PressOpts) PressResult {
 	return res
 }
 
+// clickPending reports an unconsumed left click visible to the current layer.
+func (c *Ctx) clickPending() bool { return c.clicked && !c.pointerBelowModal() }
+
 // takePress gives a new press to id when it is the first widget asked that covers the press point.
 func (c *Ctx) takePress(id WidgetID, r sdl.Rect) bool {
-	if id == NoWidget || !c.pressFresh || c.capture != NoWidget || !c.hitAt(c.downX, c.downY, r) {
+	if id == NoWidget || !c.Pressed() || c.capture != NoWidget || !c.hitAt(c.downX, c.downY, r) {
 		return false
 	}
 	c.capture = id
@@ -102,7 +105,7 @@ func (c *Ctx) HasCapture(id WidgetID) bool { return c.capture == id }
 // TakePressOutside reports a new press outside r, so a menu closes on it. A press no widget holds is taken, so its
 // release clicks nothing; a widget that already took it keeps it.
 func (c *Ctx) TakePressOutside(r sdl.Rect) bool {
-	if !c.pressFresh || PointIn(c.downX, c.downY, r) {
+	if !c.Pressed() || PointIn(c.downX, c.downY, r) {
 		return false
 	}
 	if c.capture == NoWidget {
@@ -111,13 +114,8 @@ func (c *Ctx) TakePressOutside(r sdl.Rect) bool {
 	return true
 }
 
-// hitAt is Hovering for any point: it honors modal, clip, overlay and layer blocks.
+// hitAt is Hovering for any point: it honors clip, overlay and layer blocks.
 func (c *Ctx) hitAt(x, y int32, r sdl.Rect) bool {
-	// While a modal is up every other widget reads as not hovered, even one directly under an open list, so a click
-	// can't fall through. The modal owner uses raw PointIn().
-	if c.modalOn {
-		return false
-	}
 	// A clipped widget only exists inside its clip; without this a half-culled list row hit-tests below its panel.
 	if c.clipOn && !PointIn(x, y, c.clipRect) {
 		return false

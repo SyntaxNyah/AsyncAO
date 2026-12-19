@@ -252,8 +252,6 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 // start a slot-move. It sits at the top so it doesn't cover bottom-anchored bars. Edit-only.
 func (a *App) drawClassicTabTray(w, h int32) bool {
 	c := a.ctx
-	modal := c.SuspendModal()
-	defer c.RestoreModal(modal)
 	trayY := int32(classicBannerH + 8)
 	// A dark backing strip so the tray reads as chrome; the whole strip suppresses slot-move (overTray).
 	trayStrip := sdl.Rect{X: 0, Y: trayY - 4, W: w, H: 40}

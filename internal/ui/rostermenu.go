@@ -1,8 +1,7 @@
 package ui
 
 // The player-row action menu: every single-player action lives in one anchored popup, opened by the row's "…" button or
-// a right-click, so the rows stay two lanes tall at high text zoom.
-// While open it holds the kit's modal fence and suspends that fence for its own Pressable input; Esc closes it.
+// a right-click, so the rows stay two lanes tall at high text zoom. Esc closes it.
 
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -96,20 +95,32 @@ func (a *App) openRosterMenu(p *areaPlayer, isMe, isSpec bool, at sdl.Point) {
 	a.activeScreen().rosterMenuOpen = true
 }
 
-// rosterMenuFence holds and releases the modal fence for the open menu, and closes it when its surface is gone.
-// An unreleased modal freezes the UI.
-func (a *App) rosterMenuFence(c *uikit.Ctx) {
+// rosterMenuFrame publishes the open menu before the screen and keeps an outside press from clicking through.
+func (a *App) rosterMenuFrame(w, h int32) {
+	s := a.activeScreen()
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
-		!a.makerOpen && a.activeTab == a.activeScreen().rosterMenuTab
-	if a.activeScreen().rosterMenuOpen && !live {
-		a.activeScreen().rosterMenuOpen = false
+		!a.makerOpen && a.activeTab == s.rosterMenuTab
+	if s.rosterMenuOpen && !live {
+		s.rosterMenuOpen = false
 	}
-	if a.activeScreen().rosterMenuOpen {
-		c.SetModal(true)
-		a.activeScreen().rosterMenuFenceOn = true
-	} else if a.activeScreen().rosterMenuFenceOn {
-		c.SetModal(false) // menu just closed → release the persistent fence
-		a.activeScreen().rosterMenuFenceOn = false
+	if !s.rosterMenuOpen {
+		return
+	}
+	c := a.ctx
+	if c.ModalOpen() {
+		s.rosterMenuOpen = false
+		return
+	}
+	panel := a.rosterMenuRect(w, h)
+	c.PushLayer(uikit.LayerPopover, rosterMenuInputID, panel)
+	c.PopLayer()
+	if c.TakePressOutside(panel) {
+		s.rosterMenuOpen = false
+		c.TakeClick()
+	}
+	if c.RightClicked() && !c.MouseIn(panel) {
+		s.rosterMenuOpen = false
+		c.TakeRightClick()
 	}
 }
 
@@ -128,16 +139,18 @@ func (a *App) rosterMenuRect(w, h int32) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
-// drawRosterMenu paints the open menu. Its modal fence is suspended only for this owner pass.
-// An item click acts on the snapshot and closes; a click elsewhere closes.
+// drawRosterMenu paints the open menu. An item click acts on the snapshot and closes; a click elsewhere closes.
 func (a *App) drawRosterMenu(w, h int32) {
 	if !a.activeScreen().rosterMenuOpen {
 		return
 	}
 	c := a.ctx
-	modal := c.SuspendModal()
-	defer c.RestoreModal(modal)
+	if c.ModalOpen() {
+		return
+	}
 	panel := a.rosterMenuRect(w, h)
+	c.PushLayer(uikit.LayerPopover, rosterMenuInputID, panel)
+	defer c.PopLayer()
 	c.Fill(panel, uikit.ColBackground)
 	c.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4

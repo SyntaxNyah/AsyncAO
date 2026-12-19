@@ -468,17 +468,12 @@ func (a *App) menuBarHeight() int32 {
 
 func (a *App) menuBarOpen() bool { return menuBarIndexOf(a.menuOpen) >= 0 }
 
-// closeMenuBar shuts the pane and any submenu. menuBarModalFence releases modalOn this frame; a caller outside the
-// frame (closeTopOverlay) gets it released next frame.
+// closeMenuBar shuts the pane and any submenu.
 func (a *App) closeMenuBar() { a.menuOpen, a.menuSub = "", "" }
 
-// menuBarSuppressed reports when the strip must be inert though it paints: a blocking modal owns the frame, and the
-// bar's modalOn would blank its buttons.
-// Layout editors stand down earlier, at menuBarPaints; they are included so every caller gets one answer.
+// menuBarSuppressed reports when a full-window modal makes the strip inert though it paints.
 func (a *App) menuBarSuppressed() bool {
-	return a.layoutEditorArmed() ||
-		a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" ||
-		a.showQuitConfirm || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open
+	return a.appModalOpen() || a.ctx.ModalOpen()
 }
 
 // menuBarIndexOf maps a stored menu title to its index, or -1. Stored by title so the &App{} zero value is closed and
@@ -662,19 +657,18 @@ func (a *App) menuBarFrame(w, h int32) {
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
 		a.menuBarStandDown(w)
-		a.menuBarModalFence(c)
 		return
 	}
 	a.menuBar.draws = true
 	a.menuBar.inert = a.menuBarSuppressed()
 	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
 	if a.menuBar.inert {
-		a.closeMenuBar() // never hold modalOn under a modal that owns the frame
+		a.closeMenuBar() // a full-window modal owns input
 	}
 	// Publishing follows the pixels, input follows ownership. A fenced pointer means a later overlay owns the pointer, and a
 	// rect left in the registry would blank its widgets, so publish nothing. Otherwise the strip is painted over the
 	// band, so screens must not hit-test under it.
-	a.menuBar.live = !c.PointerBlocked()
+	a.menuBar.live = !c.ModalOpen()
 	if a.menuBar.live {
 		c.AddOverlay(a.menuBar.strip)
 	}
@@ -688,7 +682,6 @@ func (a *App) menuBarFrame(w, h int32) {
 		c.ReleaseOverlays(a.menuBar.mark) // a strip that paints nothing fences nothing
 		a.menuBar = newMenuBarLatch(a.menuBar.mark)
 		a.menuBarStandDown(w)
-		a.menuBarModalFence(c)
 		return
 	}
 	// Resolve the open pane after the input, which may have opened or closed one, so the published rect is the one
@@ -710,7 +703,6 @@ func (a *App) menuBarFrame(w, h int32) {
 			a.menuSub = "" // a stale label (the model changed under us) is not a submenu
 		}
 	}
-	a.menuBarModalFence(c)
 }
 
 // menuBarStandDown records a stand-down caused by a layout editor, keeping the strip rect for menuBarPaintsNow.
@@ -723,38 +715,9 @@ func (a *App) menuBarStandDown(w int32) {
 	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
 }
 
-// menuBarModalFence holds the modal while a pane is open and releases it the frame it closes; an unreleased one freezes
-// the UI.
-// The modal is shared with sibling popups, so the release stands down if one holds it; otherwise the courtroom under an
-// open roster menu goes live for a frame.
-func (a *App) menuBarModalFence(c *uikit.Ctx) {
-	if a.menuBarOpen() {
-		c.SetModal(true)
-		a.menuFenceOn = true
-		return
-	}
-	if !a.menuFenceOn {
-		return
-	}
-	a.menuFenceOn = false
-	if a.otherModalFenceHeld() {
-		return // not ours to drop this frame — the holder releases it on its own close
-	}
-	c.SetModal(false)
-}
-
-// otherModalFenceHeld reports whether a sibling popup holds the modal. They all run above the bar in App.Frame, so
-// their flags are this frame's answer.
-func (a *App) otherModalFenceHeld() bool {
-	return a.activeScreen().rosterMenuFenceOn || a.activeScreen().musicMenuFenceOn || a.updateFenceOn
-}
-
-// menuBarInput resolves the bar's own interaction. Raw hit tests remain for hover-to-switch and right-click; left
-// actions use capture while this owner pass suspends the bar's modal and overlay fence.
+// menuBarInput resolves the bar's own interaction. Raw hit tests remain for hover-to-switch and right-click.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
-	modal := c.SuspendModal()
-	defer c.RestoreModal(modal)
 	owner := c.PushOverlayOwner(a.menuBar.mark)
 	defer c.PopOverlayOwner(owner)
 	mx, my := c.Mouse()
@@ -811,9 +774,11 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 
 	// The child paints above its parent, so its rows and background ask for the press first.
+	c.PushLayer(uikit.LayerPopover, menuID.With("pane"), pane)
 	subClicked := -1
 	if sub >= 0 {
 		subID := menuID.With("submenu").With(items[sub].label)
+		c.PushLayer(uikit.LayerPopover, subID, subPane)
 		for i := range items[sub].sub {
 			it := &items[sub].sub[i]
 			if it.kind == menuItemSeparator {
@@ -828,6 +793,7 @@ func (a *App) menuBarInput(w, h int32) {
 			}
 		}
 		c.Pressable(subID.With("panel"), subPane, uikit.PressOpts{})
+		c.PopLayer()
 	}
 	rowClicked := -1
 	for i := range items {
@@ -844,6 +810,7 @@ func (a *App) menuBarInput(w, h int32) {
 		}
 	}
 	c.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
+	c.PopLayer()
 	c.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
 
 	acted := false
@@ -932,10 +899,17 @@ func (a *App) drawMenuPanes() {
 	}
 	col := menuBarColors()
 	items := menuBarMenus[a.menuBar.open].items
+	menuID := uikit.ID("App.menuBarInput").With(menuBarMenus[a.menuBar.open].title)
+	c := a.ctx
+	c.PushLayer(uikit.LayerPopover, menuID.With("pane"), a.menuBar.pane)
 	a.drawMenuPane(a.menuBar.pane, items, col)
 	if a.menuBar.subRow >= 0 {
+		subID := menuID.With("submenu").With(items[a.menuBar.subRow].label)
+		c.PushLayer(uikit.LayerPopover, subID, a.menuBar.sub)
 		a.drawMenuPane(a.menuBar.sub, items[a.menuBar.subRow].sub, col)
+		c.PopLayer()
 	}
+	c.PopLayer()
 }
 
 // menuBarHot is the hover rule for titles and rows. It reads phase 1's state: highlighting under a cursor whose click

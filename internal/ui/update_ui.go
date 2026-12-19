@@ -262,6 +262,8 @@ func updateModalRects(w, h int32) (panel, notes, getBtn, laterBtn sdl.Rect) {
 	return panel, notes, getBtn, laterBtn
 }
 
+var updateModalLayerID = uikit.ID("App.updateModal/layer")
+
 // handleUpdateInput consumes the modal's clicks and wheel before the screens see them.
 func (a *App) handleUpdateInput(w, h int32) {
 	if a.updateRel == nil {
@@ -271,9 +273,9 @@ func (a *App) handleUpdateInput(w, h int32) {
 	if !a.updateShow {
 		return
 	}
+	c.PushLayer(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
-	// The persistent fence also covers this input pass, so suspend it only while the modal registers its own widgets.
-	modal := c.SuspendModal()
 	if ticks := c.WheelIn(notes); ticks != 0 {
 		a.updateScroll = max(a.updateScroll-ticks*uikit.ScrollStepPx, 0)
 	}
@@ -282,7 +284,6 @@ func (a *App) handleUpdateInput(w, h int32) {
 	// The buttons win their presses; this registers only the blank panel around them.
 	c.Pressable(uikit.ID("App.handleUpdateInput/panel"), panel, uikit.PressOpts{})
 	outside := c.TakePressOutside(panel)
-	c.RestoreModal(modal)
 	// Esc closes via closeTopOverlay.
 	switch {
 	case getPress.Clicked:
@@ -298,18 +299,6 @@ func (a *App) handleUpdateInput(w, h int32) {
 	}
 }
 
-// updateModalFence sets the kit's modal fence while the modal is up so nothing under the scrim reacts.
-// It is released the frame after the modal closes; a stuck modalOn would freeze the whole UI.
-func (a *App) updateModalFence(c *uikit.Ctx) {
-	if a.updateRel != nil && a.updateShow {
-		c.SetModal(true)
-		a.updateFenceOn = true
-	} else if a.updateFenceOn {
-		c.SetModal(false) // modal just closed → release the persistent fence
-		a.updateFenceOn = false
-	}
-}
-
 // drawUpdateAvailable paints the What's New modal while it is open.
 func (a *App) drawUpdateAvailable(w, h int32) {
 	if a.updateRel == nil {
@@ -319,6 +308,8 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 		return
 	}
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, updateModalLayerID, sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 
 	panel, notes, getBtn, laterBtn := updateModalRects(w, h)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{A: 150}) // scrim
@@ -335,9 +326,7 @@ func (a *App) drawUpdateAvailable(w, h int32) {
 	blocks := a.updateNotesBlocks()
 	contentH := c.MarkdownHeight(blocks, notes.W)
 	track := sdl.Rect{X: notes.X + notes.W + scrollBarGap, Y: notes.Y, W: uikit.ScrollBarW, H: notes.H}
-	modal := c.SuspendModal()
 	a.updateScroll = c.VScrollbar(uikit.ID("updatenotesbar"), track, a.updateScroll, contentH, notes.H)
-	c.RestoreModal(modal)
 	c.DrawMarkdown(blocks, notes, a.updateScroll)
 
 	statusY := getBtn.Y - 20
@@ -377,7 +366,7 @@ func (a *App) updateNotesBlocks() []uikit.MarkdownBlock {
 	return blocks
 }
 
-// drawUpdateButton paints one modal button; raw PointIn because Hovering() is false under the modal fence.
+// drawUpdateButton paints one modal button inside the update layer.
 func (a *App) drawUpdateButton(r sdl.Rect, label string) {
 	c := a.ctx
 	bg := uikit.ColPanelHi

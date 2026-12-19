@@ -180,31 +180,20 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 		t.Fatalf("a click on the first pieces-panel checkbox must hide %q — the panel is blind to input", firstID)
 	}
 
-	// Case 2 (the old bug): the SAME cursor + click, but with the ctx fenced exactly
-	// as the courtroom fence does inside drawCourtroom. Re-show the piece, fence, and
-	// re-click: the fence blanks the pointer, so the checkbox must NOT toggle. This
-	// pins WHY the draw had to move out of the fenced pass.
+	// The same click beneath the editor's window layer must not toggle the piece.
 	a.setPanelHidden(firstID, false)
-	if a.panelHidden(firstID) {
-		t.Fatal("test setup: piece should be re-shown before the fenced case")
-	}
+	a.layoutEdit = true
 	clickAt(c, rowX, rowY)
-	c.BlockPointer() // what the courtroom pass did over the panel
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.PopLayer()
 	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelClickable/drawToolboxPieces"), w, h)
-	c.UnblockPointer()
 	if a.panelHidden(firstID) {
-		t.Fatalf("a fenced pass must NOT toggle %q (this is the bug the move fixed)", firstID)
+		t.Fatalf("a pass beneath the editor layer must NOT toggle %q", firstID)
 	}
 }
 
-// TestToolboxPiecesPanelModalFenced pins the A1 Phase 1 edit-mode contract: while a
-// layout editor is armed its fence sets c.modalOn (classicEditFence/layoutEditFence),
-// and modalOn — unlike pointerBlocked — is NOT cleared by the deferred UnblockPointer, so
-// Hovering() reads false and the pieces panel would draw CLICK-DEAD at the
-// post-courtroom site. The post-court block in app.go therefore releases modalOn
-// around the toolbox draw while editing, then restores it. This test proves both
-// halves: modalOn blanks the checkbox, and clearing it (as app.go does) revives it.
-func TestToolboxPiecesPanelModalFenced(t *testing.T) {
+func TestToolboxPiecesPanelEditorLayer(t *testing.T) {
 	ren, cleanup := newCaptureHarness(t)
 	defer cleanup()
 	c, err := uikit.NewCtx(ren, nil)
@@ -217,35 +206,30 @@ func TestToolboxPiecesPanelModalFenced(t *testing.T) {
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.toolboxPinned, a.toolboxPieces = true, true
+	a.layoutEdit = true
 
 	const w, h = int32(1280), int32(720)
 	panel := a.toolboxPiecesRect(w, h)
 	firstID := hideablePanels[0].id
 	rowX := panel.X + pad + 3
 	rowY := panel.Y + toolboxPiecesHeaderH + 3
+
+	clickAt(c, rowX, rowY)
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.PopLayer()
+	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelEditorLayer/below"), w, h)
 	if a.panelHidden(firstID) {
-		t.Fatalf("test setup: %q should start shown", firstID)
+		t.Fatalf("the panel beneath the editor layer toggled %q", firstID)
 	}
 
-	// Case 1 (the edit-mode fence): modalOn set (as the editor's fence leaves it) —
-	// the checkbox must NOT toggle, because Hovering() is blanked. This is exactly
-	// why a naive "just un-suppress the panel in edit" would ship a dead panel.
 	clickAt(c, rowX, rowY)
-	c.SetModal(true)
-	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelModalFenced/drawToolboxPieces"), w, h)
-	c.SetModal(false)
-	if a.panelHidden(firstID) {
-		t.Fatalf("with modalOn set (editor fence), the panel must be click-dead — got %q hidden", firstID)
-	}
-
-	// Case 2 (app.go's release path): clear modalOn around the draw, as the
-	// post-courtroom edit block does — the same click must now toggle the piece.
-	clickAt(c, rowX, rowY)
-	c.SetModal(false) // app.go saves+clears modalOn while editing, then restores
-	a.findMouseOwner(w, h)
-	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelModalFenced/drawToolboxPieces"), w, h)
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	a.drawToolboxPieces(uikit.ID("TestToolboxPiecesPanelEditorLayer/inside"), w, h)
+	c.PopLayer()
 	if !a.panelHidden(firstID) {
-		t.Fatalf("with modalOn released (app.go edit path), a click must hide %q", firstID)
+		t.Fatalf("the panel inside the editor layer did not hide %q", firstID)
 	}
 }
 

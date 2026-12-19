@@ -367,7 +367,7 @@ func TestThemedEditorResizesFromTheTopLeftHandle(t *testing.T) {
 	pointAt(ctx, hnd.X+hnd.W/2, hnd.Y+hnd.H/2)
 	press(ctx)
 	a.editPrev = false
-	a.drawLayoutEditor(stripEditW, stripEditH, lay)
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, lay)
 	if a.editDrag != 2 {
 		t.Fatalf("a press on the top-left handle started drag=%d, want 2 (resize)", a.editDrag)
 	}
@@ -380,10 +380,10 @@ func TestThemedEditorResizesFromTheTopLeftHandle(t *testing.T) {
 
 	const dx, dy = int32(20), int32(10)
 	pointAt(ctx, pointerX(ctx)+dx, pointerY(ctx)+dy)
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
 	ctx.TakeClick()
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 
 	want := theme.Rect{X: 120, Y: 410, W: 180, H: 110}
 	if got := a.themeRects["emotes"]; got != want {
@@ -408,16 +408,16 @@ func TestThemedResizeHandleReachesTheMagnet(t *testing.T) {
 	pointAt(ctx, hnd.X+hnd.W/2, hnd.Y+hnd.H/2)
 	press(ctx)
 	a.editPrev = false
-	a.drawLayoutEditor(stripEditW, stripEditH, lay)
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, lay)
 	if a.editDrag != 2 || a.editEdges != edgeL {
 		t.Fatalf("a press on the left handle gave drag=%d edges=%04b, want 2 / edgeL", a.editDrag, a.editEdges)
 	}
 
 	pointAt(ctx, pointerX(ctx)+1, pointerY(ctx))
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
 	ctx.TakeClick()
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 
 	// Flush with ic_chatlog's right edge, with the widget's own right edge unmoved.
 	want := theme.Rect{X: 97, Y: 400, W: 203, H: 120}

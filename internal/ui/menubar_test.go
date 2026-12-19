@@ -7,10 +7,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// The app-wide menu bar (#14, menubar.go). These pin the four things that make it a
-// menu bar rather than a painted strip: the fence-ordering precondition, the modal
-// fence's set/RELEASE discipline, the standard menu-bar input grammar, and the
-// per-frame allocation budget it has to share with every screen it floats over.
+// The app-wide menu bar (#14, menubar.go): layer ordering, input grammar and its per-frame allocation budget.
 
 // menuBarUnderRect stands in for a widget a SCREEN draws in the top band — an AO2
 // theme's control button, the tab strip, the lobby's utility row — i.e. something
@@ -27,10 +24,10 @@ func stageMenuBarApp(t *testing.T) *App {
 	return a
 }
 
-// menuBarFrameFor runs one phase-1 the way App.Frame does, with the overlay registry BeginFrame clears released first:
-// these fixtures run no BeginFrame, and the bounded registry would fill across their frames.
+// menuBarFrameFor runs one draw pass, releasing the overlay registry these fixtures do not clear with BeginFrame.
 func menuBarFrameFor(a *App, w, h int32) {
 	a.ctx.ReleaseOverlays(0)
+	a.ctx.BeginDraw()
 	a.menuBarFrame(w, h)
 }
 
@@ -69,8 +66,8 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			if c.OverlayMark() != 0 {
 				t.Errorf("a strip that paints nothing must fence nothing, got registry depth %d", c.OverlayMark())
 			}
-			if a.menuBarOpen() || c.Modal() || a.menuFenceOn {
-				t.Error("an editor frame must close the pane and release the modal fence")
+			if a.menuBarOpen() {
+				t.Error("an editor frame must close the pane")
 			}
 			if got := a.topChromeH(); got != band {
 				t.Errorf("the reserved band became %d (was %d) — the editor would shift the widgets it is placing", got, band)
@@ -129,8 +126,8 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		if c.OverlayMark() != 0 {
 			t.Errorf("the strip published %d fence(s) for pixels it no longer paints", c.OverlayMark())
 		}
-		if a.menuBarOpen() || a.menuFenceOn {
-			t.Error("the pane must be closed and the modal fence released on the arm frame")
+		if a.menuBarOpen() {
+			t.Error("the pane must be closed on the arm frame")
 		}
 		// And the editor's banner, painted by the pass below, keeps it down.
 		a.editorBannerPainted = true
@@ -221,45 +218,19 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 	})
 }
 
-// TestMenuBarReleaseDoesNotStealASiblingFence pins the SCOPE of the modal-fence
-// release. c.modalOn is one shared flag with several drivers, and the other siblings —
-// the roster menu, the music menu and the What's New modal — all
-// run EARLIER in App.Frame. The bar hit-tests itself with raw PointIn, so a pane can
-// be opened while a sibling already holds the fence; a blind `modalOn = false` on the
-// frame our pane closes then leaves the screen under the sibling live for a frame.
-func TestMenuBarReleaseDoesNotStealASiblingFence(t *testing.T) {
+func TestMenuBarPaneBlocksBaseOnFirstFrame(t *testing.T) {
 	a := stageMenuBarApp(t)
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
-
-	// The roster menu is open and holding the shared flag.
-	a.activeScreen().rosterMenuOpen, a.activeScreen().rosterMenuFenceOn = true, true
-	c.SetModal(true)
-
+	const paneInset = int32(2)
 	a.menuOpen = menuBarMenus[0].title
+	pane := a.menuPaneRect(menuBarIndexOf(a.menuOpen), w, h)
+	base := sdl.Rect{X: pane.X + 1, Y: pane.Y + 1, W: pane.W - paneInset, H: pane.H - paneInset}
+	pointAt(c, base.X+1, base.Y+1)
+	click(c)
 	menuBarFrameFor(a, w, h)
-	if !c.Modal() || !a.menuFenceOn {
-		t.Fatal("the open pane must hold the fence too")
-	}
-
-	a.closeMenuBar()
-	menuBarFrameFor(a, w, h)
-	if !c.Modal() {
-		t.Error("closing our pane released the ROSTER MENU's fence: everything under it is live for a frame")
-	}
-	if a.menuFenceOn {
-		t.Error("our own bookkeeping must still clear, or the next close would re-check nothing")
-	}
-
-	// With no sibling holding it, the ordinary release still happens.
-	a.activeScreen().rosterMenuOpen, a.activeScreen().rosterMenuFenceOn = false, false
-	c.SetModal(false)
-	a.menuOpen = menuBarMenus[0].title
-	menuBarFrameFor(a, w, h)
-	a.closeMenuBar()
-	menuBarFrameFor(a, w, h)
-	if c.Modal() || a.menuFenceOn {
-		t.Error("with nobody else holding it, the frame the pane closes must release the fence")
+	if c.Pressable(uikit.ID("menu-bar-first-frame/base"), base, uikit.PressOpts{}).Clicked {
+		t.Fatal("the base widget received the pane's first-frame click")
 	}
 }
 
@@ -405,7 +376,7 @@ func TestMenuBarFenceOutlivesTheScreenPass(t *testing.T) {
 		t.Error("the pass's release must drop only ITS OWN fences — the App-level menu bar fence has to survive the screen pass")
 	}
 
-	// Outside the strip the frame is untouched: this is a rect fence, not modalOn.
+	// Outside the strip the frame is untouched: this is a rect fence, not a window layer.
 	below := sdl.Rect{X: 40, Y: menuBarH + 40, W: 120, H: 20}
 	pointAt(c, below.X+5, below.Y+5)
 	if !c.Hovering(below) {
@@ -446,38 +417,39 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 	c.PopOverlayOwner(prev)
 }
 
-// TestMenuBarModalFenceHeldAndReleased is the freeze guard: modalOn persists across
-// frames, so an open pane must hold it and a closed one must RELEASE it (app.go says
-// an un-released modalOn freezes the whole UI).
-func TestMenuBarModalFenceHeldAndReleased(t *testing.T) {
+func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 	a := stageMenuBarApp(t)
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
+	pointAt(c, 1, 1)
 
 	menuBarFrameFor(a, w, h)
-	if c.Modal() || a.menuFenceOn {
-		t.Fatal("a closed menu bar must not hold the modal fence")
+	if c.ModalOrPopoverUnderPointer() {
+		t.Fatal("a closed menu bar must not publish a popover")
 	}
 
 	a.menuOpen = menuBarMenus[1].title
 	menuBarFrameFor(a, w, h)
-	if !c.Modal() || !a.menuFenceOn {
-		t.Fatal("an open pane must hold the kit's modal fence")
+	pane := a.menuBar.pane
+	pointAt(c, pane.X+1, pane.Y+1)
+	if !c.ModalOrPopoverUnderPointer() || c.ModalOpen() {
+		t.Fatal("an open pane must publish a popover, not a modal")
 	}
 
 	a.closeMenuBar()
 	menuBarFrameFor(a, w, h)
-	if c.Modal() || a.menuFenceOn {
-		t.Fatal("the frame the pane closes must RELEASE the modal fence — an un-released modalOn freezes the UI")
+	menuBarFrameFor(a, w, h)
+	if c.ModalOrPopoverUnderPointer() {
+		t.Fatal("the closed pane left its popover layer behind")
 	}
 
-	// A frame on which the bar is not shown at all still has to release it.
 	a.menuOpen = menuBarMenus[1].title
 	menuBarFrameFor(a, w, h)
 	a.gifExporting = true
 	menuBarFrameFor(a, w, h)
-	if c.Modal() || a.menuFenceOn || a.menuBarOpen() {
-		t.Fatal("hiding the bar (gif export) must close the pane and release the fence")
+	menuBarFrameFor(a, w, h)
+	if c.ModalOrPopoverUnderPointer() || a.menuBarOpen() {
+		t.Fatal("hiding the bar must close the pane and its layer")
 	}
 }
 
@@ -716,9 +688,7 @@ func TestMenuBarHeightIsZeroWhenHidden(t *testing.T) {
 	}
 }
 
-// TestMenuBarSuppressedUnderBlockingModal pins that the bar stands down when a
-// blocking window modal owns the frame: an open pane would otherwise hold modalOn
-// and blank the modal's own buttons.
+// TestMenuBarSuppressedUnderBlockingModal pins that the bar stands down under a full-window modal.
 func TestMenuBarSuppressedUnderBlockingModal(t *testing.T) {
 	a := stageMenuBarApp(t)
 	c := a.ctx
@@ -730,32 +700,29 @@ func TestMenuBarSuppressedUnderBlockingModal(t *testing.T) {
 	if a.menuBarOpen() {
 		t.Error("a blocking modal must force the pane closed")
 	}
-	if c.Modal() || a.menuFenceOn {
-		t.Error("and the bar's modal fence must be released, so the modal's buttons stay live")
+	if c.ModalOpen() || !a.menuBar.inert {
+		t.Error("the bar must not publish a layer or stay interactive under the modal")
 	}
 	if !a.menuBar.draws {
 		t.Error("the strip still PAINTS under a modal — it just goes inert")
 	}
 }
 
-// TestMenuBarPublishesNothingWhilePointerIsFenced pins the draw-vs-fence rule for the
-// overlays that paint ABOVE the bar and unfence the pointer for their own pass (the
-// blocking modals, the hotkey sheet): a fence we left in the registry would blank
-// THEIR widgets over pixels we never painted.
-func TestMenuBarPublishesNothingWhilePointerIsFenced(t *testing.T) {
+func TestMenuBarPublishesNothingUnderModalLayer(t *testing.T) {
 	a := stageMenuBarApp(t)
 	c := a.ctx
 	const w, h = int32(1280), int32(720)
 
-	c.BlockPointer()
+	c.BeginDraw()
+	c.PushLayer(uikit.LayerModal, appModalLayerID, sdl.Rect{W: w, H: h})
+	c.PopLayer()
 	menuBarFrameFor(a, w, h)
 	if c.OverlayMark() != 0 {
-		t.Errorf("a later overlay already owns the pointer: publish nothing (depth %d)", c.OverlayMark())
+		t.Errorf("a modal already owns the pointer: publish nothing (depth %d)", c.OverlayMark())
 	}
 	if a.menuBar.live {
 		t.Error("the latch must record that the bar is inert this frame")
 	}
-	c.UnblockPointer()
 }
 
 // TestMenuBarModelWellFormed pins the invariants the content stage must keep when it

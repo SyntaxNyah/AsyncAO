@@ -67,7 +67,7 @@ func TestCompactToolboxFencesWhatItCovers(t *testing.T) {
 	if c.OverlayMark() != 0 {
 		t.Errorf("a hidden toolbox must publish no fence, got depth %d", c.OverlayMark())
 	}
-	// A layout editor owns the pointer itself (modalOn) and the toolbox draws
+	// A layout editor owns the pointer through its window layer and the toolbox draws
 	// post-courtroom there, so the in-pass fence must stand down.
 	delete(a.hidden, panelToolbox)
 	a.classicEdit = true

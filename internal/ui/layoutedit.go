@@ -2,7 +2,6 @@ package ui
 
 // Live layout editor for themed widgets: edits are design-space overrides saved per theme and applied over
 // courtroom_design.ini on load, so the theme's own file is never touched.
-// While on, modalOn keeps real widgets inert and the editor reads raw cursor coordinates.
 
 import (
 	"fmt"
@@ -197,7 +196,7 @@ func (a *App) restoreLayout(themeName string, snap layoutSnapshot) {
 // drawing.
 func (a *App) startLayoutEdit() {
 	a.layoutEdit = true
-	// The compact toolbox stays as the user set it; it draws after the courtroom pass, with input unblocked.
+	// The compact toolbox stays as the user set it; it draws after the courtroom pass inside the editor's layer.
 	a.closeEditorBlockingOverlays()
 	a.editTgt = noTarget()
 	a.editDrag = 0
@@ -223,13 +222,12 @@ func (a *App) closeEditorBlockingOverlays() {
 	a.ctx.Blur()
 }
 
-// stopLayoutEdit disarms the editor and unblocks input.
+// stopLayoutEdit disarms the editor.
 func (a *App) stopLayoutEdit() {
 	a.layoutEdit = false
 	a.editTgt = noTarget()
 	a.editDrag = 0
 	a.editEdges = 0
-	a.ctx.SetModal(false)
 }
 
 // openLayoutEditor opens from a menu: the theme's design rects on a themed courtroom, otherwise the classic box editor.
@@ -241,16 +239,21 @@ func (a *App) openLayoutEditor() {
 	a.startClassicEdit()
 }
 
-// layoutEditFence claims the pointer for the editor before themed widgets draw, so they stay inert.
-func (a *App) layoutEditFence() {
+var layoutEditLayerID = uikit.ID("App.layoutEditor/layer")
+
+// layoutEditFence publishes the editor's window layer before themed widgets draw.
+func (a *App) layoutEditFence(w, h int32) {
 	if a.layoutEdit {
-		a.ctx.SetModal(true) // Hovering() blanks everywhere; the editor uses raw PointIn
+		a.ctx.PushLayer(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
+		a.ctx.PopLayer()
 	}
 }
 
 // drawLayoutEditor paints the overlay and owns every interaction; called last from the themed courtroom draw.
 func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, layoutEditLayerID, sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	mx, my := c.Mouse()
 	themeName, _ := a.d.Prefs.Load().Theme()
 	if themeName == "" || lay.scaleX <= 0 || lay.scaleY <= 0 {
@@ -299,7 +302,6 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		a.stopLayoutEdit()
 		return
 	}
-	modal := c.SuspendModal()
 	doneClick := c.Pressable(uikit.ID("App.drawLayoutEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
 	resetClick := c.Pressable(uikit.ID("App.drawLayoutEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
 	snapClick := c.Pressable(uikit.ID("App.drawLayoutEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
@@ -308,7 +310,6 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	if a.hasLayoutProfiles() {
 		profileClick = c.Pressable(uikit.ID("App.drawLayoutEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
 	}
-	c.RestoreModal(modal)
 
 	if doneClick {
 		a.stopLayoutEdit()

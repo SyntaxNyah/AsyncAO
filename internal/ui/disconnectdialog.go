@@ -235,7 +235,7 @@ func (a *App) reconnectFromDisconnectDialog() {
 
 // drawDisconnectDialog paints the modal over the frozen courtroom: dimmed backdrop, the friendly line (when
 // known), the raw reason, an optional auto-reconnect countdown, and Reconnect / Back to lobby buttons. Drawn at
-// the frame tail with its family (pointer restored just before, fenced with them). Only while open.
+// the frame tail with its family on the modal layer list. Only while open.
 func (a *App) drawDisconnectDialog(w, h int32) {
 	c := a.ctx
 	if !a.activeScreen().disconnectDlg.open {
@@ -244,6 +244,8 @@ func (a *App) drawDisconnectDialog(w, h int32) {
 	if a.now().Before(a.activeScreen().disconnectDlg.hiddenUntil) {
 		return // still within the grace window — a quick self-heal must stay invisible
 	}
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawDisconnectDialog/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	raw := a.activeScreen().disconnectDlg.reason.raw
 	if raw == "" {
 		raw = "connection ended"

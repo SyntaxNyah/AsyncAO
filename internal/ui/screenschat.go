@@ -527,9 +527,7 @@ func (a *App) drawICControls(w, h int32, vp sdl.Rect) {
 	// freeing one slot never cascades. Enter is the only sender: shouts arm (courtroom.cpp:6048-6127), sendIC reads
 	// the draft's armed shout.
 	//
-	// Sending is also gated on the notice box: the field reads Ctx.enter directly, which neither the handleHotkeys
-	// guard nor BlockPointer covers, so Enter under a modal would send a message the user never saw. The field still
-	// takes the keystroke.
+	// Sending is also gated on the notice box: layers block the mouse, not Enter, so the field still takes the keystroke.
 	if a.drawICInputRow(icBar, rowY, w, h, fH) && !a.serverNoticeDlg.open {
 		a.sendIC()
 	}

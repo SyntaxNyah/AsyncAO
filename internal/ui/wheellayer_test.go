@@ -1,10 +1,6 @@
 package ui
 
-// Layered-input regression tests (playtest: scrolling the What's New modal
-// also scrolled the lobby server list behind it — "mouse events don't
-// differentiate between layers"). Three pins: the wheel is single-consumer
-// per frame, the update modal holds/releases the kit's modal fence, and the
-// floating hotkey sheet fences the screen pass while it owns the cursor.
+// Layered-input regression tests for the update modal and the floating hotkey sheet.
 
 import (
 	"testing"
@@ -13,32 +9,33 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
 )
 
-// TestUpdateModalFence pins the What's New modal's modal-fence lifecycle:
-// modalOn while shown (everything underneath pointer-blind, on any screen),
-// released the frame after it closes — an un-released modalOn freezes the UI.
-func TestUpdateModalFence(t *testing.T) {
+func TestUpdateModalLayerLifetime(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
+	const w, h = int32(1280), int32(720)
 
 	a.updateRel = &update.Release{Version: "9.9.9"}
 	a.updateShow = true
-	a.updateModalFence(c)
-	if !c.Modal() {
-		t.Fatal("open modal must hold the modal fence")
+	pointAt(c, 1, 1)
+	c.BeginDraw()
+	a.handleUpdateInput(w, h)
+	if !c.ModalOpen() {
+		t.Fatal("the open update modal must publish its layer before the screen")
 	}
-	if c.Hovering(sdl.Rect{X: -100, Y: -100, W: 10000, H: 10000}) {
-		t.Fatal("hovering() must be false everywhere under the modal fence")
+	if c.Hovering(sdl.Rect{W: w, H: h}) {
+		t.Fatal("the base layer must not hover beneath the update modal")
 	}
 
-	a.updateShow = false // Close / click-away / Esc
-	a.updateModalFence(c)
-	if c.Modal() {
-		t.Fatal("closing the modal must release the fence")
+	a.updateShow = false
+	c.BeginDraw()
+	a.handleUpdateInput(w, h)
+	c.BeginDraw()
+	if c.ModalOpen() {
+		t.Fatal("the closed update modal left its layer behind")
 	}
-	// And a second pass stays released (no flip-flop).
-	a.updateModalFence(c)
-	if c.Modal() {
-		t.Fatal("fence must stay released while the modal is closed")
+	c.BeginDraw()
+	if c.ModalOpen() {
+		t.Fatal("the update modal's layer must stay closed")
 	}
 }
 

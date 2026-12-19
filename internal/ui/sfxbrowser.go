@@ -99,18 +99,41 @@ func (a *App) sfxBrowserRows() []sfxBrowserRow {
 	return rows
 }
 
+func sfxBrowserRect(w, h int32) sdl.Rect {
+	return sdl.Rect{X: (w - sfxBrowserW) / 2, Y: (h - sfxBrowserH) / 2, W: sfxBrowserW, H: sfxBrowserH}
+}
+
+// sfxBrowserFrame publishes the browser before the screen and keeps an outside press from clicking through.
+func (a *App) sfxBrowserFrame(w, h int32) {
+	if !a.activeScreen().showSfxBrowser {
+		return
+	}
+	c := a.ctx
+	if c.ModalOpen() {
+		a.activeScreen().showSfxBrowser = false
+		return
+	}
+	panel := sfxBrowserRect(w, h)
+	c.PushLayer(uikit.LayerPopover, sfxBrowserInputID, panel)
+	c.PopLayer()
+	if c.TakePressOutside(panel) {
+		a.activeScreen().showSfxBrowser = false
+		c.TakeClick()
+	}
+}
+
 // drawSfxBrowser paints the modal: a search / free-text field, a "use the typed name" row, and a scrollable list.
 func (a *App) drawSfxBrowser(w, h int32) {
 	c := a.ctx
-	modal := c.SuspendModal()
-	defer c.RestoreModal(modal)
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 200}) // backdrop dim
 	if c.Esc() {
 		a.activeScreen().showSfxBrowser = false
 		return
 	}
 	bw, bh := sfxBrowserW, sfxBrowserH
-	panel := sdl.Rect{X: (w - bw) / 2, Y: (h - bh) / 2, W: bw, H: bh}
+	panel := sfxBrowserRect(w, h)
+	c.PushLayer(uikit.LayerPopover, sfxBrowserInputID, panel)
+	defer c.PopLayer()
 	// A press on the dimmed backdrop closes; a press inside is handled by the widgets below.
 	if c.TakePressOutside(panel) {
 		a.activeScreen().showSfxBrowser = false

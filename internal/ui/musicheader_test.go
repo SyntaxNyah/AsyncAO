@@ -162,7 +162,7 @@ func TestMusicMenuCoversEveryDebloatedControl(t *testing.T) {
 			want[row.kind] = true
 		}
 		if row.kind != musicMenuSeparator && row.label == "" {
-			t.Errorf("kind %d has no label — menu rows are self-describing (Ctx.Tooltip no-ops under modalOn)", row.kind)
+			t.Errorf("kind %d has no label — menu rows are self-describing", row.kind)
 		}
 	}
 	for k, present := range want {

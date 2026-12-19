@@ -380,6 +380,16 @@ func (a *App) drawSettings(w, h int32) {
 		a.drawResetConfirm(w, h)
 		return
 	}
+	if demoBrowser.open {
+		id := uikit.ID("App.drawSettings/drawDemoBrowser").With("layer")
+		c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+		c.PopLayer()
+	}
+	if contentPanel.open {
+		id := uikit.ID("App.drawContentPanel/layer")
+		c.PushLayer(uikit.LayerModal, id, sdl.Rect{W: w, H: h})
+		c.PopLayer()
+	}
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, uikit.ColBackground)
 
 	if !settings.loaded {
@@ -395,12 +405,6 @@ func (a *App) drawSettings(w, h int32) {
 	// The window regained focus: one off-thread os.Stat of the write root, rescanning only if its mtime moved.
 	if a.consumeThemeFocusStat() {
 		a.requestThemeCatalog(themeScanOnFocus)
-	}
-
-	// While a blocking modal is open the whole screen behind it takes no clicks. Set before the header widgets draw and
-	// released right before the modals draw, so their own widgets work.
-	if demoBrowser.open || contentPanel.open {
-		c.SetModal(true)
 	}
 
 	// These run regardless of the active tab, so async results land and drops are honored from any tab.
@@ -494,8 +498,7 @@ func (a *App) drawSettings(w, h int32) {
 	clipPrev := c.PushClip(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH})
 	c.Fill(sdl.Rect{X: cardX, Y: contentTop, W: cardW, H: viewH}, uikit.CardColor())
 
-	// With a query, the card becomes a list of matching settings. Skipped while the .demo browser is open: this branch
-	// returns early, past the modal release at the end, which would leave the modal set and freeze the UI.
+	// With a query, the card becomes a list of matching settings. Skipped while the .demo browser is open.
 	if q := strings.ToLower(strings.TrimSpace(settings.search)); q != "" && !demoBrowser.open {
 		if !settings.indexBuilt {
 			a.buildSettingsIndex(w, contentTop)
@@ -532,7 +535,7 @@ func (a *App) drawSettings(w, h int32) {
 
 	contentH := (y + *scroll) - contentTop + pad
 	// Not under the modal: the page must not scroll behind the .demo browser.
-	if !c.Ctrl() && !c.Modal() {
+	if !c.Ctrl() && !c.ModalOpen() {
 		*scroll -= c.WheelIn(sdl.Rect{X: 0, Y: contentTop, W: w, H: viewH}) * uikit.ScrollStepPx
 	}
 	track := sdl.Rect{X: w - uikit.ScrollBarW - 2, Y: contentTop, W: uikit.ScrollBarW, H: viewH}
@@ -543,11 +546,7 @@ func (a *App) drawSettings(w, h int32) {
 		c.LabelClipped(pad, h-24, w-2*pad, a.warnLine, uikit.ColDanger)
 	}
 
-	// These draw last with input released, so their widgets work; the content panel follows the browser,
-	// because a pick closes the browser and opens the panel in the same click.
-	if demoBrowser.open || contentPanel.open {
-		c.SetModal(false)
-	}
+	// The content panel follows the browser, because a pick closes the browser and opens the panel in the same click.
 	a.drawDemoBrowser(uikit.ID("App.drawSettings/drawDemoBrowser"), w, h)
 	a.drawContentPanel(w, h)
 }
@@ -588,8 +587,6 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 	c := a.ctx
 	settings.index = settings.index[:0]
 	in := c.SuspendInput()
-	modal := c.SuspendModal()
-	c.SetModal(true)
 	clipPrev := c.PushClip(sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}) // off-screen: nothing lands
 	curTab := 0
 	c.SetRowCollector(func(label string, y int32) {
@@ -608,7 +605,6 @@ func (a *App) buildSettingsIndex(w, contentTop int32) {
 	}
 	c.SetRowCollector(nil)
 	c.PopClip(clipPrev)
-	c.RestoreModal(modal)
 	c.ResumeInput(in)
 }
 

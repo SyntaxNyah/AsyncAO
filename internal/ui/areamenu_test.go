@@ -21,7 +21,7 @@ func TestAreaMenuRowsAreAllReachableActions(t *testing.T) {
 			t.Errorf("row %q is not in the AREA kind range — musicheader.go would dispatch it to the music block", row.label)
 		}
 		if row.label == "" {
-			t.Errorf("an area row has no label; Ctx.Tooltip no-ops under the menu's modal fence, so the label IS the explanation")
+			t.Errorf("an area row has no label; menu rows are self-describing")
 		}
 	}
 	if a.areaMenuRowEnabled(areaMenuBackground) || a.areaMenuRowEnabled(areaMenuRefresh) {

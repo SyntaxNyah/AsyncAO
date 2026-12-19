@@ -484,8 +484,8 @@ so a release hit-tests where it actually happened.
   in-app after the native dialog's foreground fragility failed live (a
   GUI-subsystem `CREATE_NO_WINDOW` child couldn't reliably win foreground
   rights, so the `OpenFileDialog` opened behind the app or not at all). The
-  browser is a modal overlay drawn last in `drawSettings` behind the same
-  `c.modalOn` fence the roster menu uses; it lists directories + `.demo`/
+  browser is a modal overlay drawn last in `drawSettings` on the kit's layer
+  list; it lists directories + `.demo`/
   `.aorec` files read by **one bounded loader goroutine per navigation**
   (never per-frame `ReadDir` on the render thread), and a pick routes into
   the shared import tail (`importDroppedRecording` →
@@ -498,14 +498,14 @@ so a release hit-tests where it actually happened.
   (`internal/uikit/overlays.go`). Because the pass is immediate-mode, a widget drawn
   early cannot know a widget drawn later will paint over it — so chrome
   clicks leaked through to the theme underneath. The fix follows the
-  house idiom of *publishing a rect others consult* (`c.modalOn`,
-  `c.ddOpenList`, `a.boxFencesPointer`) rather than inventing a paradigm:
-  overlays register the rect they actually paint in a **bounded**
-  fixed-size registry on `Ctx` (§17.4 — no slice growth, no map, no
-  per-frame alloc), and `hovering()` consults it after `modalOn` /
-  `clipOn`. It is **frame-scoped and self-healing** (cleared in
-  `BeginFrame`, so unlike `modalOn` it can never strand and freeze the
-  UI), **pass-scoped** so a later overlay doesn't inherit an earlier
+  house idiom of *publishing a rect others consult* (the layer list and
+  overlay registry) rather than inventing a paradigm: overlays register
+  the rect they actually paint in a **bounded** fixed-size registry on
+  `Ctx` (§17.4 — no slice growth, no map, no per-frame alloc), and
+  `hovering()` consults it alongside the layer and clip checks. It is
+  **frame-scoped and self-healing** (cleared in `BeginFrame`, so it can
+  never strand and freeze the UI), **pass-scoped** so a later overlay
+  doesn't inherit an earlier
   one's fence, and **mark-scoped** for the occluder's own hit tests so
   fences already in force still apply to it — which is what lets the
   registry nest for the menu bar's panes and submenus. An occluder whose

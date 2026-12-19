@@ -59,15 +59,15 @@ func dragStrip(t *testing.T, a *App, ctx *uikit.Ctx, dx, dy int32) (before, afte
 	pointAt(ctx, before.X+before.W/2, before.Y+before.H/2)
 	press(ctx)
 	a.editPrev = false
-	a.drawLayoutEditor(stripEditW, stripEditH, lay)
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, lay)
 	if a.editTgt.designKey() != themeTabBarKey || a.editDrag != 1 {
 		t.Fatalf("a press on the strip's box must grab it for a MOVE, got key=%q drag=%d", a.editTgt.designKey(), a.editDrag)
 	}
 	pointAt(ctx, pointerX(ctx)+dx, pointerY(ctx)+dy)
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
 	ctx.TakeClick()
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	after, ok = a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 	if !ok {
 		t.Fatal("the strip lost its box during the drag")
@@ -260,7 +260,7 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 	pointAt(ctx, box.X+box.W-1, box.Y+box.H-1)
 	press(ctx)
 	a.editPrev = false
-	a.drawLayoutEditor(stripEditW, stripEditH, lay)
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, lay)
 	if a.editDrag == 2 {
 		t.Fatal("the corner grip started a RESIZE on the server-tab strip, which has no authored size")
 	}
@@ -269,10 +269,10 @@ func TestThemedEditorRefusesToResizeTheTabStrip(t *testing.T) {
 	}
 	// And dragging from that corner moves it without changing its size.
 	pointAt(ctx, pointerX(ctx)+30, pointerY(ctx)+120)
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	release(ctx)
 	ctx.TakeClick()
-	a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+	drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 	after, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 	if after.W != box.W || after.H != box.H {
 		t.Fatalf("a drag from the grip resized the strip %dx%d → %dx%d", box.W, box.H, after.W, after.H)
@@ -295,14 +295,14 @@ func TestTabStripResetPathsUnparkTheStrip(t *testing.T) {
 			box, _ := a.themeWindowLayout(stripEditW, stripEditH).rect(themeTabBarKey)
 			pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
 			rightClick(ctx)
-			a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+			drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 			ctx.TakeRightClick()
 		}},
 		{"reset all", func(a *App, ctx *uikit.Ctx) {
 			// The banner's "Reset all" chip, hit the way the editor hit-tests it.
 			pointAt(ctx, stripEditW-70-pad-96+45, 12)
 			click(ctx)
-			a.drawLayoutEditor(stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
+			drawLayoutEditorTestFrame(a, stripEditW, stripEditH, a.themeWindowLayout(stripEditW, stripEditH))
 			ctx.TakeClick()
 		}},
 	} {
@@ -514,7 +514,7 @@ func passRegion(t *testing.T, a *App, w, h int32, r sdl.Rect) []byte {
 	ren := a.ctx.Ren
 	_ = ren.SetDrawColor(0, 0, 0, 255)
 	_ = ren.Clear()
-	a.drawCourtroom(w, h)
+	drawCourtroomTestFrame(a, w, h)
 	return readRegion(t, ren, r)
 }
 
@@ -603,7 +603,7 @@ func TestLayoutEditorBannerSurvivesTheTabStrip(t *testing.T) {
 			render := func(stripOnTop bool) (bannerPix, donePix []byte) {
 				_ = ren.SetDrawColor(0, 0, 0, 255)
 				_ = ren.Clear()
-				a.drawCourtroom(w, h)
+				drawCourtroomTestFrame(a, w, h)
 				if stripOnTop {
 					a.drawTabBar(w, h) // the pre-fix layering: App.Frame's site, after the editor
 				}

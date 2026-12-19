@@ -18,7 +18,7 @@ var underRect = sdl.Rect{X: 100, Y: 100, W: 120, H: 30}
 
 // overlayRect is the overlay: it covers the middle of underRect but leaves
 // its left edge exposed, so the tests can prove the overlay is rect-scoped and not a
-// modalOn-style blanket over the whole frame.
+// full-window-modal-style blanket over the whole frame.
 var overlayRect = sdl.Rect{X: 140, Y: 90, W: 200, H: 60}
 
 // TestOverlayBlocksWidgetsBeneath pins the three halves of the contract: a
@@ -68,7 +68,7 @@ func TestOverlayBlocksWidgetsBeneath(t *testing.T) {
 	}
 
 	// Rect-scoped, not a blanket: the exposed left edge of the buried widget is
-	// still live. This is the whole reason the primitive is not just modalOn.
+	// still live. This is the whole reason the primitive is not just a full-window modal.
 	c.mouseX, c.mouseY = underRect.X+5, 110
 	c.downX, c.downY = c.mouseX, c.mouseY
 	if !c.Hovering(underRect) {
@@ -153,7 +153,7 @@ func TestOverlayOwnerSuspendComposes(t *testing.T) {
 }
 
 // TestOverlayResetsPerFrame pins the reset discipline that keeps this from
-// becoming the stranded-modalOn failure mode (an unreleased overlay FREEZES the UI):
+// becoming the stale-overlay failure mode (an unreleased overlay FREEZES the UI):
 // BeginFrame zeroes the registry unconditionally, and within a frame a pass releases
 // exactly its own publications back to a mark.
 func TestOverlayResetsPerFrame(t *testing.T) {

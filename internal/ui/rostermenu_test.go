@@ -1,8 +1,8 @@
 package ui
 
 // Player-row "…" menu pins: which actions a row offers (and how the UI…
-// hide-prefs and the spectator rule trim them), plus the modal-fence
-// lifecycle — including the forced close on a tab switch, so a menu opened
+// hide-prefs and the spectator rule trim them), plus the popover-layer
+// lifetime — including the forced close on a tab switch, so a menu opened
 // on one server can never act on another tab's session.
 
 import (
@@ -11,6 +11,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // menuKinds flattens the open menu's item kinds for assertion.
@@ -76,46 +77,72 @@ func TestRosterMenuItems(t *testing.T) {
 	}
 }
 
-// TestRosterMenuFence pins the modal-fence latch: held while open on the
-// courtroom, force-closed (and released) when the active tab changes or the
-// screen leaves the courtroom — the snapshot must never act cross-session.
-func TestRosterMenuFence(t *testing.T) {
+func TestRosterMenuLayerLifetime(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	c := a.ctx
 	a.screen = ScreenCourtroom
 	a.activeState().serverKey = "ws://test"
 	p := areaPlayer{uid: "3", name: "Edgeworth"}
 	a.openRosterMenu(&p, false, false, sdl.Point{X: 5, Y: 5})
-	if !a.activeScreen().rosterMenuOpen {
-		t.Fatal("open failed")
+	const w, h = int32(1280), int32(720)
+
+	c.BeginDraw()
+	a.rosterMenuFrame(w, h)
+	panel := a.rosterMenuRect(w, h)
+	pointAt(c, panel.X+1, panel.Y+1)
+	if !a.activeScreen().rosterMenuOpen || !c.ModalOrPopoverUnderPointer() {
+		t.Fatal("the open menu must publish its popover layer")
 	}
 
-	a.rosterMenuFence(c)
-	if !c.Modal() {
-		t.Fatal("open menu must hold the modal fence")
-	}
-
-	a.activeTab = a.activeScreen().rosterMenuTab + 1 // tab switch under an open menu
-	a.rosterMenuFence(c)
+	a.activeTab = a.activeScreen().rosterMenuTab + 1
+	c.BeginDraw()
+	a.rosterMenuFrame(w, h)
 	if a.activeScreen().rosterMenuOpen {
 		t.Fatal("a tab switch must force-close the menu")
 	}
-	if c.Modal() {
-		t.Fatal("the forced close must release the fence")
+	c.BeginDraw()
+	c.BeginDraw()
+	if c.ModalOrPopoverUnderPointer() {
+		t.Fatal("the forced close left its popover layer behind")
 	}
 
-	// Same for leaving the courtroom.
 	a.activeTab = 0
 	a.activeScreen().rosterMenuTab = 0
 	a.activeScreen().rosterMenuOpen = true
-	a.rosterMenuFence(c)
-	if !c.Modal() {
-		t.Fatal("re-open must re-hold the fence")
+	c.BeginDraw()
+	a.rosterMenuFrame(w, h)
+	if !c.ModalOrPopoverUnderPointer() {
+		t.Fatal("re-open must publish the popover again")
 	}
 	a.screen = ScreenLobby
-	a.rosterMenuFence(c)
-	if a.activeScreen().rosterMenuOpen || c.Modal() {
-		t.Fatal("leaving the courtroom must close the menu and release the fence")
+	c.BeginDraw()
+	a.rosterMenuFrame(w, h)
+	c.BeginDraw()
+	c.BeginDraw()
+	if a.activeScreen().rosterMenuOpen || c.ModalOrPopoverUnderPointer() {
+		t.Fatal("leaving the courtroom must close the menu and its layer")
+	}
+}
+
+func TestRosterMenuOutsidePressDoesNotClickThrough(t *testing.T) {
+	a := newTestApp(t, fullTestApp, nil)
+	a.screen = ScreenCourtroom
+	p := areaPlayer{uid: "3", name: "Edgeworth"}
+	a.openRosterMenu(&p, false, false, sdl.Point{})
+	const w, h = int32(1280), int32(720)
+	c := a.ctx
+	c.BeginDraw()
+	a.rosterMenuFrame(w, h)
+
+	const baseX, baseY, baseW, baseH = int32(900), int32(600), int32(120), int32(22)
+	base := sdl.Rect{X: baseX, Y: baseY, W: baseW, H: baseH}
+	pointAt(c, baseX+1, baseY+1)
+	click(c)
+	c.BeginDraw()
+	a.rosterMenuFrame(w, h)
+	clicked := c.Pressable(uikit.ID("roster-menu-outside/base"), base, uikit.PressOpts{}).Clicked
+	if a.activeScreen().rosterMenuOpen || clicked {
+		t.Fatal("the outside press must close the menu without clicking the base widget")
 	}
 }
 

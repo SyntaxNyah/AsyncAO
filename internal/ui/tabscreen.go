@@ -174,14 +174,12 @@ type tabScreen struct {
 	pairPopupUID      string
 	pairAreaReset     bool
 	rosterMenuOpen    bool
-	rosterMenuFenceOn bool
 	rosterMenuMe      bool
 	rosterMenuAt      sdl.Point
 	rosterMenuTab     int
 	rosterMenuP       areaPlayer
 	rosterMenuItems   []rosterMenuItem
 	musicMenuOpen     bool
-	musicMenuFenceOn  bool
 	musicMenuAt       sdl.Point
 	musicMenuTab      int
 	musicMenuThemed   bool
@@ -361,10 +359,8 @@ type tabScreen struct {
 	icSwatchRect     sdl.Rect
 	icColorHexBuf    string
 	fxBtnRect        sdl.Rect // last-drawn FX button rect (the picker anchors above it + the fence finds it)
-	// Emoji picker: emojiBtnRect anchors the overlay; emojiFenceOn tracks that we set the modal fence, so it is
-	// released on close (modalOn persists across frames).
+	// Emoji picker: emojiBtnRect anchors the overlay.
 	showEmojiPicker bool
-	emojiFenceOn    bool
 	emojiBtnRect    sdl.Rect
 }
 

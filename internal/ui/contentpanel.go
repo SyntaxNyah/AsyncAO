@@ -409,14 +409,15 @@ func (a *App) useLocalSetupPath() {
 	a.switchContentSource(true) // re-run the report against the new base
 }
 
-// drawContentPanel draws the modal last in drawSettings, after the caller unblocked input, so its c.Button and
-// c.Hovering work.
+// drawContentPanel draws the modal last in drawSettings inside its own window layer.
 func (a *App) drawContentPanel(w, h int32) {
 	s := &contentPanel
 	if !s.open {
 		return
 	}
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawContentPanel/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 
 	// Keep the last non-nil report: tickContentPackage nils a.content when packaging finishes.
 	if r := a.ContentJobReport(); r != nil {

@@ -527,7 +527,7 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	pointAt(ctx, box.X+box.W/2, box.Y+box.H/2)
 	press(ctx)
 	a.editPrev = false
-	a.drawLayoutEditor(w, h, lay)
+	drawLayoutEditorTestFrame(a, w, h, lay)
 	if a.editTgt.designKey() != themeTabBarKey || a.editDrag != 1 {
 		t.Fatalf("a press on the strip's box must grab it for a MOVE, got key=%q drag=%d", a.editTgt.designKey(), a.editDrag)
 	}
@@ -535,10 +535,10 @@ func TestThemedEditorDragMovesAndPersistsTheTabStrip(t *testing.T) {
 	// Drag it down onto the canvas, then release.
 	const dx, dy = int32(40), int32(300)
 	pointAt(ctx, box.X+box.W/2+dx, box.Y+box.H/2+dy)
-	a.drawLayoutEditor(w, h, a.themeWindowLayout(w, h))
+	drawLayoutEditorTestFrame(a, w, h, a.themeWindowLayout(w, h))
 	release(ctx)
 	ctx.TakeClick()
-	a.drawLayoutEditor(w, h, a.themeWindowLayout(w, h))
+	drawLayoutEditorTestFrame(a, w, h, a.themeWindowLayout(w, h))
 	a.layoutEdit = false
 
 	// The box travelled exactly as far as the cursor did, and did not resize.

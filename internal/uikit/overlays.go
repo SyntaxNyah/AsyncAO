@@ -7,7 +7,7 @@ import (
 
 // Overlay pointer exclusivity. Immediate-mode widgets each ask `c.Hovering(rect) && c.clicked` in a single pass,
 // so a widget drawn early cannot know a later one paints over it: both win the click. An occluder publishes the rect
-// it paints, and Hovering() reads false there, covering only that rect, unlike modalOn which owns the whole frame.
+// it paints, and Hovering() reads false there, covering only that rect, unlike a modal layer which owns the window.
 // Only Hovering() consults this: raw PointIn() sites see through it,
 // and one that should yield must call c.UnderOverlay.
 // BeginFrame zeroes the count, so a publisher that returns early can't strand a rect into the next frame.

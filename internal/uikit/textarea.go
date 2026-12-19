@@ -106,7 +106,7 @@ func (c *Ctx) TextArea(id WidgetID, r sdl.Rect, value string, placeholder string
 	// Mouse: press places the caret and anchors a selection; holding drags the caret end; shift+press extends from
 	// the
 	// current caret (as textField does).
-	if press || (c.capture == id && c.mouseDown) {
+	if press || (c.capture == id && c.MouseDown()) {
 		ly := int((c.mouseY - (r.Y + padY) + scroll) / lineH)
 		idx := c.taIndexAt(lines, ly, c.mouseX-(r.X+padX))
 		if press {

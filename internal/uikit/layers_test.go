@@ -180,6 +180,9 @@ func TestLayerZeroAllocsPerFrame(t *testing.T) {
 		c.BeginDraw()
 		c.PushLayer(LayerFloating, id, r)
 		_ = c.Hovering(r)
+		_, _ = c.Mouse()
+		_ = c.ModalOpen()
+		_ = c.ModalOrPopoverUnderPointer()
 		c.PopLayer()
 	}
 	frame()
@@ -246,5 +249,157 @@ func TestSiblingLayersPastCapDoNotAllocate(t *testing.T) {
 	frame()
 	if n := testing.AllocsPerRun(layerTestAllocRuns, frame); n != 0 {
 		t.Fatalf("sibling layers past the cap allocated %v times per frame", n)
+	}
+}
+
+func TestPointerBlockedBelowModal(t *testing.T) {
+	const (
+		modalTestW     = int32(1000)
+		modalTestH     = int32(800)
+		modalTestWheel = int32(2)
+	)
+	c := &Ctx{}
+	r := layerTestRect()
+	full := sdl.Rect{W: modalTestW, H: modalTestH}
+	baseID, modalID := ID("modal-base"), ID("modal-owner")
+	var baseClicked, modalClicked, baseRaw, modalRaw, baseOffscreen, modalPosition bool
+	var baseWheel, modalWheel int32
+	var baseRight, modalRight bool
+	draw := func() {
+		c.PushLayer(LayerModal, modalID, full)
+		c.PopLayer()
+		baseClicked = c.Pressable(baseID, r, PressOpts{}).Clicked
+		baseRaw = c.MouseIn(r)
+		x, y := c.Mouse()
+		baseOffscreen = x == -1 && y == -1
+		baseRight = c.RightClicked()
+		baseWheel = c.WheelIn(r)
+		c.PushLayer(LayerModal, modalID, full)
+		modalClicked = c.Pressable(modalID, r, PressOpts{}).Clicked
+		modalRaw = c.MouseIn(r)
+		x, y = c.Mouse()
+		modalPosition = x == r.X+1 && y == r.Y+1
+		modalRight = c.RightClicked()
+		modalWheel = c.WheelIn(r)
+		c.PopLayer()
+	}
+	events := append(layerTestClick(r.X+1, r.Y+1),
+		&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_RIGHT, X: r.X + 1, Y: r.Y + 1},
+		&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: modalTestWheel})
+	layerTestFrame(c, draw, events...)
+	if baseClicked || baseRaw || !baseOffscreen || baseRight || baseWheel != 0 {
+		t.Fatal("the base layer saw pointer input beneath a modal on its first frame")
+	}
+	if !modalClicked || !modalRaw || !modalPosition || !modalRight || modalWheel != modalTestWheel {
+		t.Fatal("the top modal did not see its own pointer input")
+	}
+}
+
+func TestMouseRealBetweenPasses(t *testing.T) {
+	c := &Ctx{}
+	r := layerTestRect()
+	id := ID("modal-between-passes")
+	layerTestFrame(c, func() {
+		c.PushLayer(LayerModal, id, r)
+		c.PopLayer()
+	}, layerTestMotion(r.X+1, r.Y+1))
+	c.BeginDraw()
+	if x, y := c.Mouse(); x != -1 || y != -1 {
+		t.Fatal("fixture: the open pass did not hide the pointer beneath its modal")
+	}
+	c.FinishFrame()
+	if x, y := c.Mouse(); x != r.X+1 || y != r.Y+1 {
+		t.Fatalf("between passes Mouse = (%d,%d), want the real (%d,%d)", x, y, r.X+1, r.Y+1)
+	}
+}
+
+func TestSecondModalWins(t *testing.T) {
+	const (
+		secondModalW = int32(1000)
+		secondModalH = int32(800)
+	)
+	c := &Ctx{}
+	r := layerTestRect()
+	full := sdl.Rect{W: secondModalW, H: secondModalH}
+	firstID, secondID := ID("modal-first"), ID("modal-second")
+	firstClicked, secondClicked, firstRaw, secondRaw := false, false, false, false
+	draw := func() {
+		c.PushLayer(LayerModal, firstID, full)
+		firstClicked = c.Pressable(firstID, r, PressOpts{}).Clicked
+		firstRaw = c.MouseIn(r)
+		c.PopLayer()
+		c.PushLayer(LayerModal, secondID, full)
+		secondClicked = c.Pressable(secondID, r, PressOpts{}).Clicked
+		secondRaw = c.MouseIn(r)
+		c.PopLayer()
+	}
+	layerTestFrame(c, draw)
+	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
+	if firstClicked || firstRaw {
+		t.Fatal("the earlier modal saw input beneath the later modal")
+	}
+	if !secondClicked || !secondRaw {
+		t.Fatal("the later modal did not win its overlap")
+	}
+}
+
+func TestLayerOrderPopoverModalFloatingBase(t *testing.T) {
+	c := &Ctx{}
+	r := layerTestRect()
+	baseID := ID("order-base")
+	floatID := ID("order-float")
+	modalID := ID("order-modal")
+	popoverID := ID("order-popover")
+	var clicked [LayerPopover + 1]bool
+	draw := func() {
+		clicked[layerBase] = c.Pressable(baseID, r, PressOpts{}).Clicked
+		for _, e := range []struct {
+			kind Layer
+			id   WidgetID
+		}{{LayerFloating, floatID}, {LayerModal, modalID}, {LayerPopover, popoverID}} {
+			c.PushLayer(e.kind, e.id, r)
+			clicked[e.kind] = c.Pressable(e.id, r, PressOpts{}).Clicked
+			c.PopLayer()
+		}
+	}
+	layerTestFrame(c, draw)
+	layerTestFrame(c, draw, layerTestClick(r.X+1, r.Y+1)...)
+	if clicked[layerBase] || clicked[LayerFloating] || clicked[LayerModal] || !clicked[LayerPopover] {
+		t.Fatalf("layer order is popover > modal > floating > base: %v", clicked)
+	}
+}
+
+func TestDropdownInsideModalIsClickable(t *testing.T) {
+	const (
+		dropdownControlX    = int32(20)
+		dropdownControlY    = int32(20)
+		dropdownControlW    = int32(100)
+		dropdownControlH    = int32(24)
+		dropdownPickedIndex = 1
+	)
+	c := drawnCtx(t)
+	control := sdl.Rect{X: dropdownControlX, Y: dropdownControlY, W: dropdownControlW, H: dropdownControlH}
+	full := sdl.Rect{W: harnessW, H: harnessH}
+	modalID, dropdownID := ID("dropdown-modal"), ID("dropdown-inside-modal")
+	options := []string{"one", "two"}
+	cur := 0
+	draw := func() {
+		c.PushLayer(LayerModal, modalID, full)
+		next, changed := c.Dropdown(dropdownID, control, options, cur)
+		if changed {
+			cur = next
+		}
+		c.PopLayer()
+		c.FinishFrame()
+	}
+	layerTestFrame(c, draw)
+	layerTestFrame(c, draw, layerTestClick(control.X+1, control.Y+1)...)
+	if c.OpenDropdown() != dropdownID {
+		t.Fatal("the dropdown inside the modal did not open")
+	}
+	listY := control.Y + control.H
+	layerTestFrame(c, draw, layerTestClick(control.X+1, listY+control.H+control.H/2)...)
+	if cur != dropdownPickedIndex || c.OpenDropdown() != NoWidget {
+		t.Fatalf("the dropdown row inside the modal did not pick: cur=%d open=%v", cur, c.OpenDropdown() != NoWidget)
 	}
 }

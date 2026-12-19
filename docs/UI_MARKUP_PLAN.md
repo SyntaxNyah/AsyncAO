@@ -63,7 +63,8 @@ differ, this file wins.
 review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`), U3
 (press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
 over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
-dropdown lists on it). Next is U5b (see U5's notes). The frame benchmarks swing about 45% between runs on the dev machine, so compare
+dropdown lists on it) and U5b (dialogs, menus and editors on it). Next is U5c (see U5's
+notes). The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1490,6 +1491,17 @@ of them owns the mouse, and `floatHover` keeps a raw hit test for them; U5c dele
 Torn and docked tabs share `drawTabBody`. Tests: `TestFloatingPanelBlocksTheScreenBeneath`,
 `TestPaletteKeepsTheCourtroomBeneathItDead`, `TestOpenDropdownOutsidePressDoesNotReachFloat`,
 `TestLayer*`, `TestSiblingLayersPastCapDoNotAllocate`.
+
+Notes from building U5b (2026-12-19). `LayerModal` covers the window for every dialog,
+full-screen modal and layout editor; the menu bar pane, roster, music and SFX-browser menus
+are popovers. A layer opened this pass also blocks what draws after it in the same pass.
+Beneath a modal, raw pointer reads (`Mouse`, `MouseIn`, buttons, wheel) report no pointer
+while a draw pass is open, as `BlockPointer` did inside `App.Frame`; between passes they are
+real. `modalOn`, `SetModal`, `SuspendModal`, `BlockPointer` and the menu fences are deleted.
+`appModalOpen` still lists the dialog flags (once now, it was twice), and `HidePointer`
+remains for the hotkey sheet and the four always-on-top kinds: U5c. Tests:
+`TestPointerBlockedBelowModal`, `TestMouseRealBetweenPasses`, `TestDropdownInsideModalIsClickable`,
+`TestSecondModalWins`, `TestRosterMenuOutsidePressDoesNotClickThrough`.
 
 #### U6. Shared pieces
 

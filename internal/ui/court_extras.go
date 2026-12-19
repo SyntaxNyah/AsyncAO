@@ -1350,6 +1350,8 @@ func (a *App) startEvidenceAdd() {
 // drawEvidenceDiscardConfirm is the "Stop editing?" modal, drawn top-level over the courtroom like drawQuitConfirm.
 func (a *App) drawEvidenceDiscardConfirm(w, h int32) {
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawEvidenceDiscardConfirm/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 180
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}

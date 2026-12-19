@@ -230,7 +230,7 @@ func (a *App) drawCompactToolboxInPass() {
 	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxInPass/drawCompactToolbox"), a.toolboxFence)
 }
 
-// drawCompactToolboxOverEditor draws post-courtroom over an armed editor, outside its modal blocking, force-expanded.
+// drawCompactToolboxOverEditor draws post-courtroom over an armed editor, inside its layer, force-expanded.
 // It stands down if the in-pass site already drew: a hotkey can arm the editor mid-pass (handleHotkeys), and drawing
 // twice would hit-test the chips twice on one click, toggling the pin straight back.
 func (a *App) drawCompactToolboxOverEditor(w, h int32) {
@@ -339,8 +339,7 @@ func (a *App) drawCompactToolbox(id uikit.WidgetID, lat compactToolboxLatch) {
 		c.TooltipAfter(toolboxChipTipID.At(i), chip, ch.tip)
 	}
 	c.TooltipGroup(sdl.Rect{}) // the strip's claim ends with its chips
-	// The per-piece panel draws post-courtroom (drawToolboxPieces), where pointer blocking is lifted. That also keeps
-	// it reachable by hotkey when the grip is hidden via panelToolbox.
+	// The per-piece panel draws post-courtroom (drawToolboxPieces), reachable by hotkey when the grip is hidden.
 }
 
 // compactToolboxDefaultWidth is the expanded strip's intrinsic width: the grip plus one spaced square chip per chip.
@@ -636,7 +635,7 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 		return
 	}
 	c := a.ctx
-	if !a.ownsMouse(floatID{layer: floatPieces}) {
+	if !a.ownsMouse(floatID{layer: floatPieces}) && !a.layoutEditorArmed() {
 		defer c.RestorePointer(c.HidePointer())
 	}
 	panel := a.toolboxPiecesRect(w, h)

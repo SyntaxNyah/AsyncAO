@@ -359,7 +359,7 @@ func classicHandles(r sdl.Rect) [handleCount]sdl.Rect {
 func (a *App) startClassicEdit() {
 	a.ensureClassicOv()
 	a.classicEdit = true
-	// The compact toolbox stays up in edit mode, drawn post-courtroom with pointer blocking released.
+	// The compact toolbox stays up in edit mode, drawn post-courtroom inside the editor's layer.
 	a.closeEditorBlockingOverlays() // table-driven, shared with startLayoutEdit (layoutedit.go)
 	a.classicTgt = noTarget()
 	a.classicEditDrag = 0
@@ -375,20 +375,22 @@ func (a *App) startClassicEdit() {
 	a.pushDebug("edit layout (default courtroom): drag to move, edges/corners to resize, Ctrl+Z to undo, Esc to finish")
 }
 
-// stopClassicEdit disarms and releases input blocking.
+// stopClassicEdit disarms the editor.
 func (a *App) stopClassicEdit() {
 	a.classicEdit = false
 	a.classicTgt = noTarget()
 	a.classicEditDrag = 0
 	a.classicEditEdges = 0
 	a.classicUndo, a.classicRedo = nil, nil // free the history (it's edit-session-scoped)
-	a.ctx.SetModal(false)
 }
 
-// classicEditFence claims the pointer before the courtroom's widgets draw, so they stay inert. Mirrors layoutEditFence.
-func (a *App) classicEditFence() {
+var classicEditLayerID = uikit.ID("App.classicEditor/layer")
+
+// classicEditFence publishes the editor's window layer before the courtroom's widgets draw.
+func (a *App) classicEditFence(w, h int32) {
 	if a.classicEdit {
-		a.ctx.SetModal(true)
+		a.ctx.PushLayer(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
+		a.ctx.PopLayer()
 	}
 }
 
@@ -483,6 +485,8 @@ func (a *App) classicEditRedo() {
 // drawClassicEditor paints the overlay and owns input. Called last from drawCourtroom, after every slotRect this frame.
 func (a *App) drawClassicEditor(w, h int32) {
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, classicEditLayerID, sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	mx, my := c.Mouse()
 	if w <= 0 || h <= 0 {
 		a.stopClassicEdit()
@@ -510,7 +514,6 @@ func (a *App) drawClassicEditor(w, h int32) {
 		a.stopClassicEdit()
 		return
 	}
-	modal := c.SuspendModal()
 	doneClick := c.Pressable(uikit.ID("App.drawClassicEditor/done"), doneBtn, uikit.PressOpts{}).Clicked
 	resetClick := c.Pressable(uikit.ID("App.drawClassicEditor/reset"), resetBtn, uikit.PressOpts{}).Clicked
 	snapClick := c.Pressable(uikit.ID("App.drawClassicEditor/snap"), snapBtn, uikit.PressOpts{}).Clicked
@@ -521,7 +524,6 @@ func (a *App) drawClassicEditor(w, h int32) {
 	if a.hasLayoutProfiles() {
 		profileClick = c.Pressable(uikit.ID("App.drawClassicEditor/profile"), profileBtn, uikit.PressOpts{}).Clicked
 	}
-	c.RestoreModal(modal)
 
 	if doneClick {
 		a.stopClassicEdit()

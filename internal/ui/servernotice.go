@@ -181,6 +181,9 @@ func (a *App) drawServerNotice(w, h int32) {
 		mx = 0
 	}
 	m := sdl.Rect{X: mx, Y: my, W: serverNoticeW, H: mh}
+	layerRect := uikit.UnionRect(sdl.Rect{W: w, H: h}, m)
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawServerNotice/layer"), layerRect)
+	defer c.PopLayer()
 
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	c.Fill(m, uikit.ColPanel)

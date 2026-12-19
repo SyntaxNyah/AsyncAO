@@ -290,7 +290,7 @@ func TestPlayerToolbarDegradesToNothingWhenAbsurdlyNarrow(t *testing.T) {
 // They moved into the list panel's ⋮ overflow, which is what this asserts.
 //
 // It goes red if a row is dropped from musicMenuRows, if one loses its self-
-// describing label (Ctx.Tooltip no-ops under modalOn, so the label is the only
+// describing label (hover tooltips are not the menu's documentation, so the label is the only
 // explanation a menu row gets), or if one stops behaving as a toggle.
 func TestRosterDebloatLeftNothingUnreachable(t *testing.T) {
 	seen := map[musicMenuKind]string{}

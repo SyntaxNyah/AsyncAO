@@ -324,11 +324,11 @@ func (a *App) findMouseOwner(w, h int32) {
 	}
 }
 
-// aboveFloats reports whether a legacy menu, modal or open dropdown suppresses raising a window.
+// aboveFloats reports whether a menu, modal or open dropdown suppresses raising a window.
 func (a *App) aboveFloats() bool {
 	c := a.ctx
 	mx, my := c.Mouse()
-	return c.UnderOverlay(mx, my) || c.OpenDropdown() != uikit.NoWidget || (c.Modal() && !a.layoutEdit)
+	return c.UnderOverlay(mx, my) || c.OpenDropdown() != uikit.NoWidget || c.ModalOrPopoverUnderPointer()
 }
 
 // floatHover uses an uncaptured layer hit for drawFloat windows and the legacy raw hit for deferred kinds.

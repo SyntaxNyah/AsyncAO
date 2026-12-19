@@ -198,7 +198,7 @@ var musicMenuRows = append([]musicMenuRow{
 	{musicMenuStop, "Stop current song"},
 	{musicMenuRandom, "Play random song"},
 	{musicMenuSeparator, ""},
-	// Labels must explain themselves: Ctx.Tooltip no-ops under modalOn.
+	// Labels must explain themselves rather than rely on hover tooltips.
 	{musicMenuRosterRefresh, "Refresh roster details"},
 	{musicMenuRosterLegacy, "Legacy roster snapshot"},
 	{musicMenuPairStatus, "Show each player's pair"},
@@ -345,20 +345,32 @@ func (a *App) openMusicMenu(at sdl.Point, themed bool, from musicMenuSource) {
 	a.activeScreen().musicMenuOpen = true
 }
 
-// musicMenuFence holds and releases the modal for the open menu, and closes it when its surface is gone. A stranded
-// modalOn freezes the UI.
-func (a *App) musicMenuFence(c *uikit.Ctx) {
+// musicMenuFrame publishes the open menu before the screen and keeps an outside press from clicking through.
+func (a *App) musicMenuFrame(w, h int32) {
+	s := a.activeScreen()
 	live := a.screen == ScreenCourtroom && !a.gifExporting && !a.replaying &&
-		!a.makerOpen && a.activeTab == a.activeScreen().musicMenuTab
-	if a.activeScreen().musicMenuOpen && !live {
-		a.activeScreen().musicMenuOpen = false
+		!a.makerOpen && a.activeTab == s.musicMenuTab
+	if s.musicMenuOpen && !live {
+		s.musicMenuOpen = false
 	}
-	if a.activeScreen().musicMenuOpen {
-		c.SetModal(true)
-		a.activeScreen().musicMenuFenceOn = true
-	} else if a.activeScreen().musicMenuFenceOn {
-		c.SetModal(false)
-		a.activeScreen().musicMenuFenceOn = false
+	if !s.musicMenuOpen {
+		return
+	}
+	c := a.ctx
+	if c.ModalOpen() {
+		s.musicMenuOpen = false
+		return
+	}
+	panel := a.musicMenuRect(w, h, s.musicMenuThemed)
+	c.PushLayer(uikit.LayerPopover, musicMenuInputID, panel)
+	c.PopLayer()
+	if c.TakePressOutside(panel) {
+		s.musicMenuOpen = false
+		c.TakeClick()
+	}
+	if c.RightClicked() && !c.MouseIn(panel) {
+		s.musicMenuOpen = false
+		c.TakeRightClick()
 	}
 }
 
@@ -394,16 +406,19 @@ func (a *App) musicMenuRect(w, h int32, themed bool) sdl.Rect {
 	return sdl.Rect{X: x, Y: y, W: mw, H: mh}
 }
 
-// drawMusicMenu paints the open menu and resolves its input. Its modal fence is suspended only for this owner pass.
+// drawMusicMenu paints the open menu and resolves its input.
 func (a *App) drawMusicMenu(w, h int32) {
 	if !a.activeScreen().musicMenuOpen {
 		return
 	}
 	c := a.ctx
-	modal := c.SuspendModal()
-	defer c.RestoreModal(modal)
+	if c.ModalOpen() {
+		return
+	}
 	themed := a.activeScreen().musicMenuThemed
 	panel := a.musicMenuRect(w, h, themed)
+	c.PushLayer(uikit.LayerPopover, musicMenuInputID, panel)
+	defer c.PopLayer()
 	c.Fill(panel, uikit.ColBackground)
 	c.Border(panel, uikit.ColAccent)
 	y := panel.Y + 4

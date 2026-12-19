@@ -86,7 +86,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	a.pollBackgroundDesigns()
 	if a.activeState().room == nil || a.activeState().sess == nil {
 		if a.classicEdit {
-			a.stopClassicEdit() // session dropped mid-edit — release the fence so the lobby isn't stuck
+			a.stopClassicEdit() // session dropped mid-edit — disarm it so the lobby isn't stuck
 		}
 		a.screen = ScreenLobby
 		return
@@ -106,7 +106,7 @@ func (a *App) drawCourtroom(w, h int32) {
 		a.stopLayoutEdit()
 	}
 	// Classic editor: block the pointer before any widget draws so clicks reach the editor; its overlay draws last.
-	a.classicEditFence()
+	a.classicEditFence(w, h)
 	// Must sit below the theme dispatch: compactToolboxStripRect consults a.toolboxThemeRectOn, so publishing earlier
 	// would block the default rect under a theme that parks the toolbox elsewhere. drawCompactToolboxInPass replays
 	// this decision.
@@ -431,6 +431,8 @@ func (a *App) requestDisconnect() {
 // drawDisconnectConfirm paints the confirm modal, top-level so it works from any Disconnect button.
 func (a *App) drawDisconnectConfirm(w, h int32) {
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawDisconnectConfirm/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -476,6 +478,8 @@ func (a *App) drawCloseTabConfirm(w, h int32) {
 	if t == nil {
 		return // defensive: the outer guard only draws this while pending
 	}
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawCloseTabConfirm/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 480, 176
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -525,6 +529,8 @@ func (a *App) drawTabRename(w, h int32) {
 	if t == nil {
 		return
 	}
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawTabRename/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 158
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -564,6 +570,8 @@ func (a *App) doQuit() {
 // drawQuitConfirm is the "Quit AsyncAO?" modal, drawn top-level.
 func (a *App) drawQuitConfirm(w, h int32) {
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawQuitConfirm/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 460, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}
@@ -612,6 +620,8 @@ func (a *App) handleSpriteHide(vp sdl.Rect) {
 // drawHideSpriteConfirm paints the hide modal; Yes hides the sprite for the session.
 func (a *App) drawHideSpriteConfirm(w, h int32) {
 	c := a.ctx
+	c.PushLayer(uikit.LayerModal, uikit.ID("App.drawHideSpriteConfirm/layer"), sdl.Rect{W: w, H: h})
+	defer c.PopLayer()
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, sdl.Color{R: 0, G: 0, B: 0, A: 160})
 	const mw, mh = 520, 184
 	m := sdl.Rect{X: (w - mw) / 2, Y: (h - mh) / 2, W: mw, H: mh}

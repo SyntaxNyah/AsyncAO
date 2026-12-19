@@ -9,15 +9,14 @@ knowing that a widget drawn later will paint over it. Left to itself, every piec
 of client chrome that floats above a screen leaks the pointer to whatever is
 underneath: the reported symptom is a button press that also presses the control
 it is covering. This is a bug **class**, not a bug — it recurs every time a new
-overlay is added, which is why the client had already grown three ad-hoc answers
-to it (`c.modalOn`, `c.ddOpenList` consulted by the floating-box code, and
-`a.boxFencesPointer` / `c.fencePointer()`).
+overlay is added, which is why the client grew ad-hoc answers before the shared
+layer list and overlay registry.
 
 The generalized primitive now exists: `AddOverlay` (`internal/uikit/overlays.go`)
 publishes an overlay's painted rect into a bounded, frame-scoped registry, and
-`Hovering()` (`internal/uikit/ui.go`) reads it after the `modalOn` and `clipOn`
+`Hovering()` (`internal/uikit/ui.go`) reads it alongside the layer and `clipOn`
 checks, so anything beneath a published rect reads as not-hovered. It nests, it
-cannot strand (it is cleared in `BeginFrame`, unlike `modalOn`), and an occluder's
+cannot strand (it is cleared in `BeginFrame`), and an occluder's
 own chips stay live because it hit-tests from inside its own ownership scope.
 
 **Two limits keep this open.** First, adoption: only the compact toolbox strip and

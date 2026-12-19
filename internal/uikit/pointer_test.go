@@ -6,23 +6,33 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// TestBlockPointer pins the round trip: it blanks the live pointer, is
-// idempotent (a second block must NOT save the blanked state), and restores the
-// original on unblock — the heart of the non-blocking box's input isolation.
-func TestBlockPointer(t *testing.T) {
-	c := &Ctx{mouseX: 100, mouseY: 50, clicked: true, rightClicked: true, mouseDown: true, wheelY: 3}
-	c.BlockPointer()
-	if c.mouseX != -1 || c.mouseY != -1 || c.clicked || c.RightClicked() || c.MouseDown() || c.wheelY != 0 {
-		t.Fatalf("BlockPointer must blank the pointer, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
+func TestHidePointerRoundTrip(t *testing.T) {
+	const (
+		pointerTestX     = int32(100)
+		pointerTestY     = int32(50)
+		pointerTestWheel = int32(3)
+	)
+	r := sdl.Rect{X: pointerTestX - 1, Y: pointerTestY - 1, W: layerTestW, H: layerTestH}
+	id := ID("hide-pointer-round-trip")
+	c := &Ctx{mouseX: pointerTestX, mouseY: pointerTestY, downX: pointerTestX, downY: pointerTestY,
+		clicked: true, rightClicked: true, mouseDown: true, pressFresh: true, wheelY: pointerTestWheel, capture: id}
+	outer := c.HidePointer()
+	inner := c.HidePointer()
+	c.RestorePointer(inner)
+	x, y := c.Mouse()
+	if x != -1 || y != -1 || c.RightClicked() || c.MouseDown() || c.Pressed() || c.WheelIn(r) != 0 {
+		t.Fatal("a hidden pointer must be absent from every raw read")
 	}
-	c.BlockPointer() // idempotent: must not overwrite the saved real state with the blank
-	c.UnblockPointer()
-	if c.mouseX != 100 || c.mouseY != 50 || !c.clicked || !c.RightClicked() || !c.MouseDown() || c.wheelY != 3 {
-		t.Fatalf("UnblockPointer must restore the original, got x=%d clk=%v wheel=%d", c.mouseX, c.clicked, c.wheelY)
+	if c.Pressable(id, r, PressOpts{}).Clicked {
+		t.Fatal("a hidden pointer clicked a widget")
 	}
-	c.UnblockPointer() // no-op when not blocked
-	if c.mouseX != 100 {
-		t.Fatal("double unblock must be a no-op")
+	c.RestorePointer(outer)
+	x, y = c.Mouse()
+	if x != pointerTestX || y != pointerTestY || !c.RightClicked() || !c.MouseDown() || !c.Pressed() || c.WheelIn(r) != pointerTestWheel {
+		t.Fatal("restoring the pointer must restore every raw read")
+	}
+	if !c.Pressable(id, r, PressOpts{}).Clicked {
+		t.Fatal("the restored click did not reach its widget")
 	}
 }
 

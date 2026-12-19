@@ -52,28 +52,36 @@ func (c *Ctx) WindowID() uint32 { return c.winID }
 func (c *Ctx) SetOrigin(x, y int32) { c.originX, c.originY = x, y }
 
 // PressInWindow is where the button went down, measured from the window's corner.
-func (c *Ctx) PressInWindow() (x, y int32) { return c.downX - c.originX, c.downY - c.originY }
+func (c *Ctx) PressInWindow() (x, y int32) {
+	x, y = c.PressPos()
+	return x - c.originX, y - c.originY
+}
 
 // Mouse is this frame's pointer position in the logical coordinates every hit test uses.
-func (c *Ctx) Mouse() (x, y int32) { return c.mouseX, c.mouseY }
+func (c *Ctx) Mouse() (x, y int32) {
+	if c.pointerBelowModal() {
+		return -1, -1
+	}
+	return c.mouseX, c.mouseY
+}
 
 // TakeClick uses up this frame's left click, so the widgets drawn after see none.
 func (c *Ctx) TakeClick() { c.clicked = false }
 
 // RightClicked reports a right click released this frame that nothing has taken yet.
-func (c *Ctx) RightClicked() bool { return c.rightClicked }
+func (c *Ctx) RightClicked() bool { return c.rightClicked && !c.pointerBelowModal() }
 
 // TakeRightClick uses up this frame's right click.
 func (c *Ctx) TakeRightClick() { c.rightClicked = false }
 
 // DoubleClicked reports that this frame's click was the second in one place.
-func (c *Ctx) DoubleClicked() bool { return c.dblClick }
+func (c *Ctx) DoubleClicked() bool { return c.dblClick && !c.pointerBelowModal() }
 
 // TakeDoubleClick uses up this frame's double click.
 func (c *Ctx) TakeDoubleClick() { c.dblClick = false }
 
 // TripleClicked reports that this frame's click was the third in one place.
-func (c *Ctx) TripleClicked() bool { return c.tripleClick }
+func (c *Ctx) TripleClicked() bool { return c.tripleClick && !c.pointerBelowModal() }
 
 // TakeTripleClick uses up this frame's triple click.
 func (c *Ctx) TakeTripleClick() { c.tripleClick = false }
@@ -82,42 +90,30 @@ func (c *Ctx) TakeTripleClick() { c.tripleClick = false }
 func (c *Ctx) ClickCount() int { return c.clickStreak }
 
 // MouseDown reports the left button held.
-func (c *Ctx) MouseDown() bool { return c.mouseDown }
+func (c *Ctx) MouseDown() bool { return c.mouseDown && !c.pointerBelowModal() }
 
 // Pressed reports a left press no widget has had a frame to take and no click has used; a press and release within one
 // frame count.
-func (c *Ctx) Pressed() bool { return c.pressFresh }
+func (c *Ctx) Pressed() bool { return c.pressFresh && !c.pointerBelowModal() }
 
 // MiddleHeld reports the middle button held.
-func (c *Ctx) MiddleHeld() bool { return c.middleHeld }
+func (c *Ctx) MiddleHeld() bool { return c.middleHeld && !c.pointerBelowModal() }
 
 // PressPos is where the left button last went down.
-func (c *Ctx) PressPos() (x, y int32) { return c.downX, c.downY }
+func (c *Ctx) PressPos() (x, y int32) {
+	if c.pointerBelowModal() {
+		return -1, -1
+	}
+	return c.downX, c.downY
+}
 
 // PressIn reports that the left button last went down inside r.
-func (c *Ctx) PressIn(r sdl.Rect) bool { return PointIn(c.downX, c.downY, r) }
+func (c *Ctx) PressIn(r sdl.Rect) bool {
+	return !c.pointerBelowModal() && PointIn(c.downX, c.downY, r)
+}
 
 // ForgetPress drops where the button went down, so letting go counts as no click on anything.
 func (c *Ctx) ForgetPress() { c.downX, c.downY = -1, -1 }
-
-// Modal reports that a modal owns the pointer: every widget outside it reads as not hovered.
-func (c *Ctx) Modal() bool { return c.modalOn }
-
-// SetModal claims the pointer for a modal, or gives it back.
-func (c *Ctx) SetModal(on bool) { c.modalOn = on }
-
-// ModalToken is the modal state SuspendModal set aside.
-type ModalToken struct{ on bool }
-
-// SuspendModal gives the pointer back for a draw under an open modal; RestoreModal claims it again.
-func (c *Ctx) SuspendModal() ModalToken {
-	t := ModalToken{on: c.modalOn}
-	c.modalOn = false
-	return t
-}
-
-// RestoreModal puts back the modal state SuspendModal set aside.
-func (c *Ctx) RestoreModal(t ModalToken) { c.modalOn = t.on }
 
 // CloseDropdown closes the open dropdown.
 func (c *Ctx) CloseDropdown() { c.ddOpen = NoWidget }
@@ -198,8 +194,10 @@ func (c *Ctx) RouteUndoChords() {
 	}
 }
 
-// MouseIn reports the pointer inside r, ignoring clips and open modals; hovering is the check that honours them.
-func (c *Ctx) MouseIn(r sdl.Rect) bool { return PointIn(c.mouseX, c.mouseY, r) }
+// MouseIn reports the pointer inside r unless a modal covers the current layer.
+func (c *Ctx) MouseIn(r sdl.Rect) bool {
+	return !c.pointerBelowModal() && PointIn(c.mouseX, c.mouseY, r)
+}
 
 // WindowFocused reports whether the window has input focus and isn't minimised, to gate desktop toasts to when you're
 // tabbed away. A nil window (headless) reads as focused so tests never toast. Render thread only.

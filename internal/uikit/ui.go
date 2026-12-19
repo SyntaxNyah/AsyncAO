@@ -429,6 +429,7 @@ type Ctx struct {
 	layerStack    [layerCap]layerEntry
 	layerStackN   int
 	layerOverflow int
+	drawPassOpen  bool // raw pointer reads are layer-filtered only between BeginDraw and FinishFrame
 	tabShift      bool // shift held at the Tab press → cycle backwards
 	// focusNext is a queued FocusField request, applied at the next BeginFrame so it survives this frame's click-away
 	// unfocus.
@@ -445,7 +446,6 @@ type Ctx struct {
 	ddHitRowH   int32
 	ddHitScroll int32
 	ddHitRows   int
-	modalOn     bool
 	ddDraws     []ddDraw // deferred overlay draws this frame (0 or 1)
 	// One active wheel pick and one finished pick waiting for its owner; both are bounded slots.
 	ddPendingPick  dropdownPick
@@ -461,10 +461,6 @@ type Ctx struct {
 	overlayDrops     int
 	overlayOwner     bool
 	overlayOwnerMark int
-
-	// Pointer blocking: a modal or deferred window hides the mouse until its owner restores it.
-	pointerBlocked bool
-	blockedPointer PointerState
 
 	// hover preview tracking
 	hoverID    WidgetID
@@ -1513,6 +1509,7 @@ func coverAt(s []*sfnt.Font, i int) *sfnt.Font {
 // BeginFrame clears the input snapshot, so it must run before this frame's events reach HandleEvent. The GetMouseState
 // seed predates the event pump; mouse events override it.
 func (c *Ctx) BeginFrame(dt time.Duration) {
+	c.drawPassOpen = false
 	// Brackets restore this by defer; zeroed anyway so a panic can't leave the client in one panel's font.
 	c.panelFont = nil
 	// Tab cycling runs on the previous frame's field order.
@@ -1532,8 +1529,8 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 		c.caretAcc = 0
 	}
 	c.ddDraws = c.ddDraws[:0]
-	// Zeroed here rather than trusting each publisher, so a pass that returns early can't freeze the UI the way a
-	// stranded modalOn would. overlayOwner resets too, so a panic can't leave overlay blocking disabled.
+	// Zeroed here rather than trusting each publisher, so a pass that returns early can't leave stale overlay input.
+	// overlayOwner resets too, so a panic can't leave overlay blocking disabled.
 	c.overlayN, c.overlayDrops = 0, 0
 	c.overlayOwner, c.overlayOwnerMark = false, 0
 
@@ -1595,6 +1592,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 // fieldSeq is swapped into drawnFieldSeq, so pre-screen readers of "did this field draw?" have an answer without
 // allocating.
 func (c *Ctx) BeginDraw() {
+	c.drawPassOpen = true
 	c.drawnFieldSeq, c.fieldSeq = c.fieldSeq, c.drawnFieldSeq[:0]
 	c.beginLayerPass()
 	c.cursor = sdl.CursorArrow
@@ -1948,8 +1946,8 @@ func (c *Ctx) applyCursor() {
 	}
 }
 
-// HidePointer makes the next widgets draw as if the mouse were absent and returns the state for RestorePointer. The
-// kit has no z-aware input, so this is how what lies underneath loses the mouse. Pairs nest. Keyboard is untouched.
+// HidePointer makes the next widgets draw as if the mouse were absent and returns the state for RestorePointer.
+// Pairs nest. Keyboard is untouched.
 func (c *Ctx) HidePointer() PointerState {
 	was := c.Pointer()
 	c.RestorePointer(PointerState{x: -1, y: -1})
@@ -1959,22 +1957,6 @@ func (c *Ctx) HidePointer() PointerState {
 func (c *Ctx) RestorePointer(p PointerState) {
 	c.mouseX, c.mouseY, c.wheelY = p.x, p.y, p.wheelY
 	c.clicked, c.rightClicked, c.mouseDown, c.pressFresh = p.clicked, p.right, p.down, p.fresh
-}
-
-// BlockPointer hides the mouse from everything until UnblockPointer, for a dialog that outlasts one draw pass.
-// Idempotent.
-func (c *Ctx) BlockPointer() {
-	if !c.pointerBlocked {
-		c.pointerBlocked, c.blockedPointer = true, c.HidePointer()
-	}
-}
-
-// UnblockPointer gives the mouse back; a no-op when it wasn't hidden.
-func (c *Ctx) UnblockPointer() {
-	if c.pointerBlocked {
-		c.pointerBlocked = false
-		c.RestorePointer(c.blockedPointer)
-	}
 }
 
 // Fill draws a solid rect.

@@ -10,6 +10,18 @@ import (
 
 // Test input for the kit, fed through HandleEvent as SDL would feed it.
 
+func drawCourtroomTestFrame(a *App, w, h int32) {
+	a.ctx.BeginDraw()
+	a.drawCourtroom(w, h)
+	a.ctx.FinishFrame()
+}
+
+func drawLayoutEditorTestFrame(a *App, w, h int32, lay *themeLayoutCache) {
+	a.ctx.BeginDraw()
+	a.drawLayoutEditor(w, h, lay)
+	a.ctx.FinishFrame()
+}
+
 // pointerFixups bounds the steps pointAt takes to land on a logical position at a scaled or offset window.
 const pointerFixups = 4
 
