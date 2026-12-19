@@ -1618,7 +1618,8 @@ Work, each replacing its hand-written copies in one commit:
   runs its cancel or safe answer), `Raise(id)` (a floating window pressed comes to the front).
   While drawing, `Begin(id, r) bool` / `End()` scope widgets to an open layer and update its
   rect; `Begin` on a layer that is not open returns false. Order: kind, then open order, then
-  `Raise`. A modal covers the window, so it blocks from the moment it opens; a floating window
+  `Raise`. A modal covers the window, so it blocks from the moment it opens (its hit rect is the
+  window joined with the rect it last drew, so a panel larger than a small window stays usable); a floating window
   keeps its last rect while closed (capped table), so reopening blocks at once too.
   One owner for "open": the layer list. Dialogs, menus, the palette and dropdown lists delete
   their own open flags and ask `IsOpen`; data a dialog carries (the tab to close, the rename
