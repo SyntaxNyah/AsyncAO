@@ -38,6 +38,7 @@ differ, this file wins.
   - [ ] U3. Press and release with capture; act-on-press opt-in
   - [ ] U4. Scroll routing
   - [ ] U5. Layer stack replacing the four hand-kept panel lists
+  - [ ] U5d. Direct pointer reads through the layer list; paint-order workarounds checked
   - [ ] U6. `AsyncResult[T]`, toast, navigation, key capture, frame state
   - [ ] U7. Logical units: the renderer is never scaled (`SetScale` and the scale overrides deleted)
 - [ ] 1. One screen end to end: About from markup (with the rest of old step 5: layout, nine-slice,
@@ -1503,6 +1504,24 @@ remains for the hotkey sheet and the four always-on-top kinds: U5c. Tests:
 `TestPointerBlockedBelowModal`, `TestMouseRealBetweenPasses`, `TestDropdownInsideModalIsClickable`,
 `TestSecondModalWins`, `TestRosterMenuOutsidePressDoesNotClickThrough`.
 
+#### U5d. Direct pointer reads and paint-order workarounds
+
+Added after U5b's review (2026-12-19): after U5c the layer list should be the one place that
+decides what is on top, but two things still go around it.
+
+Work:
+- About 36 sites read the pointer directly (`MouseIn`, `PointIn` on `Mouse()`); they bypass
+  the layer list, so they still react under floating windows, menus and dropdown lists (under
+  a modal they are blocked since U5b). Each becomes `Hovering`/`Pressable`, or a kit read that
+  respects layers where an owner needs the raw position (a drag in progress keeps capture).
+- `menuBarLatch`, `compactToolboxLatch` and `tabStripPaintLatch` exist because input had to
+  be settled before the screen drew. With hit tests on last pass's layers they may be
+  unnecessary: delete each one whose test still passes without it, and note why any must stay.
+
+Tests: one click-through test per converted family (a press on a floating window, menu or
+open list over the site does not reach it); the latch tests keep passing or are replaced with
+the behaviour they pinned.
+
 #### U6. Shared pieces
 
 Work, each replacing its hand-written copies in one commit:
@@ -1513,6 +1532,14 @@ Work, each replacing its hand-written copies in one commit:
 - Toast: one type; the 283 `warnLine`/`warnAt` assignments become calls.
 - Navigation (screen and previous screen), key capture (`KeyCapture`, for the app's key
   settings), frame state (`FrameState`: frame clock and redraw flags).
+- Frame state also takes the draw-pass lifetime: today three rules grew separately (layers
+  opened this pass, raw pointer hiding only while a pass is open, dropdown scroll picks
+  dropped when their dropdown misses a pass). One draw pass with one start and one end in the
+  kit, and the three rules read it.
+- `Ctx` (about 190 fields, `ui.go` 2,666 lines after U5b) is split into the parts that own
+  their behaviour: input and press, layers, dropdowns, tooltips, text editing, focus. Each
+  part is a field of `Ctx` with its own methods; no forwarding methods (rule 12). Do it before
+  phase 1 adds the markup kit's state.
 
 Tests: `TestAsyncResultTakeOnce`; `TestAsyncResultCancelDropsLateResult`;
 `TestAsyncResultPanicIsRecoveredAndReported`; `TestToastReplacesPrevious`.
