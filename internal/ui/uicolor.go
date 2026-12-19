@@ -23,13 +23,7 @@ const (
 
 // scaleColor multiplies a color's channels by pct/100, clamped.
 func scaleColor(c sdl.Color, pct int) sdl.Color {
-	mul := func(v uint8) uint8 {
-		n := int(v) * pct / 100
-		if n > 255 {
-			n = 255
-		}
-		return uint8(n)
-	}
+	mul := func(v uint8) uint8 { return uint8(min(int(v)*pct/percent, alphaOpaque)) }
 	return sdl.Color{R: mul(c.R), G: mul(c.G), B: mul(c.B), A: c.A}
 }
 
@@ -40,9 +34,14 @@ func blendCol(a, b sdl.Color, t float64) sdl.Color {
 }
 
 // cardColor is the Settings/About card surface, between page background and panel so panel widgets read on it.
-func cardColor() sdl.Color { return blendCol(ColBackground, ColPanel, 0.55) }
+func cardColor() sdl.Color { return blendCol(ColBackground, ColPanel, cardBlend) }
+
+// cardBlend is how far the card surface sits from the page background towards the panel.
+const cardBlend = 0.55
 
 // paletteDarkText is the dark ink the readability floor falls back to on light theme panels.
+//
+//nolint:mnd // a named colour (rule 9)
 var paletteDarkText = sdl.Color{R: 20, G: 20, B: 24, A: 255}
 
 // paletteLightPanelLuma splits dark panels (light text) from light panels (dark text) in the readability floor.
@@ -71,23 +70,23 @@ func applyThemePalette(p theme.Palette) {
 		return
 	}
 	if p.Panel != nil {
-		ColPanel = sdl.Color{R: p.Panel.R, G: p.Panel.G, B: p.Panel.B, A: 255}
+		ColPanel = opaque(p.Panel)
 		ColBackground = scaleColor(ColPanel, paletteBackgroundPct)
 		// Raised surfaces brighten the panel unless the sheet styles buttons itself.
 		ColPanelHi = scaleColor(ColPanel, paletteRaisePct)
 	}
 	if p.PanelHi != nil {
-		ColPanelHi = sdl.Color{R: p.PanelHi.R, G: p.PanelHi.G, B: p.PanelHi.B, A: 255}
+		ColPanelHi = opaque(p.PanelHi)
 	}
 	if p.Text != nil {
-		ColText = sdl.Color{R: p.Text.R, G: p.Text.G, B: p.Text.B, A: 255}
+		ColText = opaque(p.Text)
 		ColTextDim = scaleColor(ColText, paletteDimPct)
 	}
 	if p.Accent != nil {
-		ColAccent = sdl.Color{R: p.Accent.R, G: p.Accent.G, B: p.Accent.B, A: 255}
+		ColAccent = opaque(p.Accent)
 	}
 	if p.Danger != nil {
-		ColDanger = sdl.Color{R: p.Danger.R, G: p.Danger.G, B: p.Danger.B, A: 255}
+		ColDanger = opaque(p.Danger)
 	}
 	// Readability floor: text must clear contrast on panel and raised surface, else derive ink from panel lightness.
 	textL := colLuma(ColText)
@@ -107,7 +106,8 @@ const minInkSkinContrast = 48
 
 // colLuma is Rec. 601 perceptual luma on the 0..255 scale.
 func colLuma(c sdl.Color) int {
-	return (299*int(c.R) + 587*int(c.G) + 114*int(c.B)) / 1000
+	const red, green, blue, whole = 299, 587, 114, 1000
+	return (red*int(c.R) + green*int(c.G) + blue*int(c.B)) / whole
 }
 
 // absInt is the integer |x|.
@@ -119,4 +119,15 @@ func absInt(x int) int {
 }
 
 // wcLineHi is the line colour of the borderless (bare) widgets: a bare scrollbar thumb and the Wardrobe's edges.
+//
+//nolint:mnd // a named colour (rule 9)
 var wcLineHi = sdl.Color{R: 68, G: 68, B: 77, A: 255}
+
+// opaque is a theme colour as an opaque SDL colour.
+func opaque(c *theme.RGB) sdl.Color { return sdl.Color{R: c.R, G: c.G, B: c.B, A: alphaOpaque} }
+
+// selectionColor is the fill behind selected text.
+func selectionColor() sdl.Color {
+	const selectionAlpha = 90
+	return sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: selectionAlpha}
+}

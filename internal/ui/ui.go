@@ -43,9 +43,52 @@ const (
 	scrollThumbMinPx = 24
 	// scrollGrabSlopPx widens the scrollbar's hit zone so drags don't drop when the cursor drifts.
 	scrollGrabSlopPx = 6
+
+	// alphaOpaque is a fully opaque colour's alpha.
+	alphaOpaque = 255
+	// asciiLimit is the first byte that is not 7-bit ASCII: a UTF-8 lead or continuation byte.
+	asciiLimit = 0x80
+	// pixelCentre is the offset from a pixel's corner to its centre.
+	pixelCentre = 0.5
+	// roundHalf rounds a non-negative float to the nearest integer when added before truncation.
+	roundHalf = 0.5
+	// percent is a whole in percent.
+	percent = 100
+	// clickStreakMax is the longest click streak: single, double, triple, then back to single.
+	clickStreakMax = 3
+	// pickMemoInit and emojiFontsInit are first-allocation sizes; the caps are textCacheMax and the size count.
+	pickMemoInit   = 256
+	emojiFontsInit = 4
+	// rowLabelMemoInit is the row-label memo's first allocation; textCacheMax caps it.
+	rowLabelMemoInit = 64
+	// fieldSelInset and fieldCaretInset keep a text field's selection and caret off its top and bottom edges.
+	fieldSelInset   = 3
+	fieldCaretInset = 4
+	// Dropdown geometry: text padding, the arrow's lane and position, row padding, the thumbnail's inset and gaps.
+	ddTextPadX     = 6
+	ddArrowLane    = 16
+	ddArrowX       = 14
+	ddRowPad       = 6
+	ddThumbInset   = 2
+	ddThumbGap     = 4
+	ddListThumbGap = 8
+	// ddCurrentAlpha is the open list's fill behind the current pick.
+	ddCurrentAlpha = 110
+	// Tooltip placement from the pointer: right and below by default, flipped left or above on overflow.
+	tipRightX = 16
+	tipBelowY = 18
+	tipLeftX  = 8
+	tipAboveY = 6
+	// tooltipMinW keeps a tooltip readable in a narrow window; tooltipBgAlpha is its backdrop.
+	tooltipMinW    = 40
+	tooltipBgAlpha = 235
+	// clipNowhereAt puts clipNowhere far outside any window.
+	clipNowhereAt = -1 << 14
 )
 
 // Palette: dark chrome, AO-flavored accents, and the lobby tier colors.
+//
+//nolint:mnd // a named colour table (rule 9)
 var (
 	ColBackground = sdl.Color{R: 24, G: 24, B: 28, A: 255}
 	ColPanel      = sdl.Color{R: 36, G: 36, B: 42, A: 255}
@@ -510,7 +553,7 @@ func (c *Ctx) chromeFaceFor(text string) *ttf.Font {
 // hasNonASCII is the one-byte-pass check in front of every chrome fallback decision.
 func hasNonASCII(s string) bool {
 	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
+		if s[i] >= asciiLimit {
 			return true
 		}
 	}
@@ -731,7 +774,7 @@ func (c *Ctx) pickIn(s *fontSet, fonts []*ttf.Font, pct int, text string) *ttf.F
 		c.noteUncoveredIn(s, text)
 	}
 	if c.pickMemo == nil {
-		c.pickMemo = make(map[pickKey]pickResult, 256)
+		c.pickMemo = make(map[pickKey]pickResult, pickMemoInit)
 	} else if len(c.pickMemo) >= textCacheMax {
 		clear(c.pickMemo) // bounded: wholesale reset, repopulates hot lines
 	}
@@ -874,29 +917,28 @@ func (c *Ctx) setCovers(s *fontSet, r rune) bool {
 // isInvisibleRune reports formatting characters meant to render as nothing (joiners, variation selectors, directional
 // marks, the BOM). They rarely appear in a cmap, so a miss is not a missing font.
 func isInvisibleRune(r rune) bool {
-	switch {
-	case r == 0x00AD: // soft hyphen
-		return true
-	case r == 0x200B, r == 0x200C, r == 0x200D: // ZWSP / ZWNJ / ZWJ
-		return true
-	case r >= 0x200E && r <= 0x200F: // LRM / RLM
-		return true
-	case r >= 0x202A && r <= 0x202E: // bidi embedding / override
-		return true
-	case r >= 0x2060 && r <= 0x2064: // word joiner and invisible operators
-		return true
-	case r >= 0x2066 && r <= 0x2069: // bidi isolates
-		return true
-	case r == 0xFEFF: // BOM / zero-width no-break space
-		return true
-	case r >= 0xFE00 && r <= 0xFE0F: // variation selectors
-		return true
-	case r >= 0xE0000 && r <= 0xE007F: // tag characters (emoji tag sequences)
-		return true
-	case r >= 0xE0100 && r <= 0xE01EF: // variation selectors supplement
-		return true
+	for _, span := range invisibleRunes {
+		if r >= span.lo && r <= span.hi {
+			return true
+		}
 	}
 	return false
+}
+
+// invisibleRunes are the ranges isInvisibleRune reports, inclusive.
+//
+//nolint:mnd // a named range table (rule 9)
+var invisibleRunes = [...]struct{ lo, hi rune }{
+	{0x00AD, 0x00AD},   // soft hyphen
+	{0x200B, 0x200D},   // ZWSP / ZWNJ / ZWJ
+	{0x200E, 0x200F},   // LRM / RLM
+	{0x202A, 0x202E},   // bidi embedding / override
+	{0x2060, 0x2064},   // word joiner and invisible operators
+	{0x2066, 0x2069},   // bidi isolates
+	{0xFEFF, 0xFEFF},   // BOM / zero-width no-break space
+	{0xFE00, 0xFE0F},   // variation selectors
+	{0xE0000, 0xE007F}, // tag characters (emoji tag sequences)
+	{0xE0100, 0xE01EF}, // variation selectors supplement
 }
 
 // setIndexOf resolves a logical face to its set, device sibling and index; (nil, nil, -1) when not in a scaled set.
@@ -1376,7 +1418,7 @@ func (c *Ctx) EmojiFont(pct int) *ttf.Font {
 		return f
 	}
 	if c.emojiFonts == nil {
-		c.emojiFonts = make(map[int]*ttf.Font, 4)
+		c.emojiFonts = make(map[int]*ttf.Font, emojiFontsInit)
 	}
 	f, err := memFont(c.emojiData, size)
 	if err != nil {
@@ -1403,7 +1445,7 @@ func (c *Ctx) emojiDeviceFont(pct int) *ttf.Font {
 		return f
 	}
 	if c.emojiFonts == nil {
-		c.emojiFonts = make(map[int]*ttf.Font, 4)
+		c.emojiFonts = make(map[int]*ttf.Font, emojiFontsInit)
 	}
 	f, err := memFont(c.emojiData, size)
 	if err != nil {
@@ -1626,12 +1668,12 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 				}
 				// Same-spot clicks in the window cycle 1→2→3→1: fields use double for word-select, triple for all.
 				if now.Sub(c.lastClickAt) < doubleClickWindow && dx < doubleClickSlop && dy < doubleClickSlop {
-					c.clickStreak = c.clickStreak%3 + 1
+					c.clickStreak = c.clickStreak%clickStreakMax + 1
 				} else {
 					c.clickStreak = 1
 				}
 				c.dblClick = c.clickStreak == 2
-				c.tripleClick = c.clickStreak == 3
+				c.tripleClick = c.clickStreak == clickStreakMax
 				c.lastClickAt, c.lastClickX, c.lastClickY = now, c.mouseX, c.mouseY
 			case sdl.BUTTON_RIGHT:
 				c.rightClicked = true
@@ -1741,7 +1783,7 @@ func (c *Ctx) SetUIScale(pct int) {
 		pct = DefaultScalePct
 	}
 	c.uiPct = int32(pct)
-	c.SetTextDevScale(int(float32(pct)*c.devScale + 0.5)) // device scale (crisp); mouse stays logical
+	c.SetTextDevScale(int(float32(pct)*c.devScale + roundHalf)) // device scale (crisp); mouse stays logical
 }
 
 // DeviceScale is drawable pixels per window point.
@@ -1760,7 +1802,7 @@ func (c *Ctx) SetDeviceScaleFactor(f float32) {
 		return
 	}
 	c.devScale = f
-	c.SetTextDevScale(int(float32(c.uiPct)*f + 0.5))
+	c.SetTextDevScale(int(float32(c.uiPct)*f + roundHalf))
 }
 
 // RenderScalePct reports the scale Ren is drawing at. The device-exact blit needs this, not textDevPct: the export
@@ -1961,7 +2003,7 @@ func (c *Ctx) FillGradient(r sdl.Rect, top, bottom sdl.Color) {
 	for i := int32(0); i < n; i++ {
 		y0, y1 := r.Y+i*r.H/n, r.Y+(i+1)*r.H/n
 		c.Fill(sdl.Rect{X: r.X, Y: y0, W: r.W, H: y1 - y0},
-			sdl.Color{R: lerp(top.R, bottom.R, i), G: lerp(top.G, bottom.G, i), B: lerp(top.B, bottom.B, i), A: 255})
+			sdl.Color{R: lerp(top.R, bottom.R, i), G: lerp(top.G, bottom.G, i), B: lerp(top.B, bottom.B, i), A: alphaOpaque})
 	}
 }
 
@@ -1974,7 +2016,7 @@ func (c *Ctx) Border(r sdl.Rect, col sdl.Color) {
 
 // clipNowhere is a far off-screen 1x1 rect standing in for an empty clip: SDL treats a w<=0 || h<=0 rect as "disable
 // clipping" (SDL_render.c), the opposite of what the caller wants.
-var clipNowhere = sdl.Rect{X: -1 << 14, Y: -1 << 14, W: 1, H: 1}
+var clipNowhere = sdl.Rect{X: clipNowhereAt, Y: clipNowhereAt, W: 1, H: 1}
 
 // clipIntersect is PushClip's arithmetic: an inner clip can only narrow; a disjoint result becomes clipNowhere.
 func clipIntersect(r, prev sdl.Rect, had bool) sdl.Rect {

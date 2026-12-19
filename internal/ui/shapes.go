@@ -99,6 +99,8 @@ var (
 )
 
 // shapeIcons are the mockup's SVG icons as outlines. Curves are flattened when the mask is built.
+//
+//nolint:mnd // a named outline table (rule 9)
 var shapeIcons = [IconCount]shapeIcon{
 	IconFolder: {16, []shapePart{{closed: true, pts: []vec2{{1.5, 4.5}, {2.5, 3.5}, {6.1, 3.5}, {7.5, 5.1}, {13.5, 5.1}, {14.5, 6.1}, {14.5, 12.5}, {13.5, 13.5}, {2.5, 13.5}, {1.5, 12.5}}}}},
 	IconStar:   {16, []shapePart{{closed: true, pts: starPts}}},
@@ -239,7 +241,8 @@ func circlePts(center vec2, r float64) []vec2 {
 
 // polygon adds a closed outline to z in a fixed winding, so overlapping pieces add up instead of cancelling.
 func polygon(z *vector.Rasterizer, pts []vec2) {
-	if len(pts) < 3 {
+	const polygonMinPts = 3
+	if len(pts) < polygonMinPts {
 		return
 	}
 	area := 0.0
@@ -400,10 +403,12 @@ func (c *Ctx) RoundRect(r sdl.Rect, rad, thick int32, fill, border sdl.Color) {
 // drawCheck / drawCrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
 func (c *Ctx) drawCheck(x, y, s int32, col sdl.Color) {
 	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
-	ax, ay := x+s*15/100, y+s*55/100
-	bx, by := x+s*40/100, y+s*80/100
-	cx, cy := x+s*85/100, y+s*20/100
-	for d := int32(0); d < 3; d++ { // a few offset passes = a readable stroke width
+	// The tick's three points, in percent of s.
+	const ax0, ay0, bx0, by0, cx0, cy0 = 15, 55, 40, 80, 85, 20
+	ax, ay := x+s*ax0/percent, y+s*ay0/percent
+	bx, by := x+s*bx0/percent, y+s*by0/percent
+	cx, cy := x+s*cx0/percent, y+s*cy0/percent
+	for d := int32(0); d < strokePasses; d++ { // a few offset passes = a readable stroke width
 		_ = c.Ren.DrawLine(ax, ay+d, bx, by+d)
 		_ = c.Ren.DrawLine(bx, by+d, cx, cy+d)
 	}
@@ -411,11 +416,17 @@ func (c *Ctx) drawCheck(x, y, s int32, col sdl.Color) {
 
 func (c *Ctx) drawCrossMark(x, y, s int32, col sdl.Color) {
 	_ = c.Ren.SetDrawColor(col.R, col.G, col.B, col.A)
-	for d := int32(0); d < 3; d++ {
-		_ = c.Ren.DrawLine(x+s*2/10, y+s*2/10+d, x+s*8/10, y+s*8/10+d)
-		_ = c.Ren.DrawLine(x+s*8/10, y+s*2/10+d, x+s*2/10, y+s*8/10+d)
+	// The cross spans lo..hi percent of s on both axes.
+	const lo, hi = 20, 80
+	x0, y0, x1, y1 := x+s*lo/percent, y+s*lo/percent, x+s*hi/percent, y+s*hi/percent
+	for d := int32(0); d < strokePasses; d++ {
+		_ = c.Ren.DrawLine(x0, y0+d, x1, y1+d)
+		_ = c.Ren.DrawLine(x1, y0+d, x0, y1+d)
 	}
 }
+
+// strokePasses is how many one-pixel offset passes draw a tick or cross: a readable stroke width.
+const strokePasses = 3
 
 // pointIn is a raw hit test that ignores modal and overlay blocking.
 func pointIn(x, y int32, r sdl.Rect) bool {

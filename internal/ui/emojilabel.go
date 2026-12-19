@@ -21,6 +21,8 @@ const (
 	// emojiNoWrap is the wrap width for a single-line label: a large sentinel so the content never wraps. The cache key
 	// carries no width, so a wrapped raster would desync from the column; the draw clips to maxW instead.
 	emojiNoWrap = 1 << 20
+	// emojiCacheInit is the raster cache's first allocation.
+	emojiCacheInit = 16
 )
 
 // emojiKey keys the raster cache like textKey: the same text, colour and font pointers always give the same raster. An
@@ -176,7 +178,7 @@ func (c *Ctx) buildEmojiRaster(text string, col sdl.Color, primary, emoji *ttf.F
 // degraded label costs a map hit per frame, not a rebuild. purgeEmojiCache nil-guards.
 func (c *Ctx) cacheEmojiRaster(key emojiKey, m *render.MessageRaster) *render.MessageRaster {
 	if c.emojiCache == nil {
-		c.emojiCache = make(map[emojiKey]*render.MessageRaster, 16)
+		c.emojiCache = make(map[emojiKey]*render.MessageRaster, emojiCacheInit)
 	} else if len(c.emojiCache) >= emojiRasterMax {
 		c.purgeEmojiCache() // wholesale reset (like purgeTextCache); hot labels repopulate
 	}

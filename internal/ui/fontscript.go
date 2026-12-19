@@ -2,15 +2,18 @@ package ui
 
 import "golang.org/x/image/font/sfnt"
 
+// cjkLeadByte is the UTF-8 lead byte of U+3000, where the CJK blocks begin.
+const cjkLeadByte = 0xE3
+
 // scanScriptBytes does one byte pass over s: nonASCII is set by any byte >= 0x80; cjkMaybe by any byte >= 0xE3 (the
 // UTF-8 lead bytes of U+3000 and up, where CJK lives; Cyrillic, Greek, Arabic and Indic have lower leads). No rune
 // decode and no allocation, so a pure-ASCII line returns both false. It is coarse on purpose: over-triggering only
 // loads faces once off-thread, and the sfnt pick still chooses the right face.
 func scanScriptBytes(s string) (nonASCII, cjkMaybe bool) {
 	for i := 0; i < len(s); i++ {
-		if b := s[i]; b >= 0x80 {
+		if b := s[i]; b >= asciiLimit {
 			nonASCII = true
-			if b >= 0xE3 {
+			if b >= cjkLeadByte {
 				return true, true
 			}
 		}

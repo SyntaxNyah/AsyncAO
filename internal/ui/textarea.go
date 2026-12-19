@@ -100,10 +100,9 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 	if innerW < 1 {
 		innerW = 1
 	}
-	lineH := int32(c.chromeFace().Height()) + 4
-	if lineH < 14 {
-		lineH = 14
-	}
+	const lineGap = 4
+	const lineMinH = 14
+	lineH := max(int32(c.chromeFace().Height())+lineGap, lineMinH)
 	innerH := r.H - 2*padY
 	if innerH < lineH {
 		innerH = lineH
@@ -259,7 +258,7 @@ func (c *Ctx) TextArea(id string, r sdl.Rect, value string, placeholder string) 
 				x1 := c.TextWidth(string([]rune(ln.text)[:hvalue.Clamp(selHi-ln.start, 0, n)]))
 				if x1 > x0 {
 					c.Fill(sdl.Rect{X: r.X + padX + x0, Y: dy, W: x1 - x0, H: lineH},
-						sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 90})
+						selectionColor())
 				}
 			}
 			c.Label(r.X+padX, dy, ln.text, ColText)
@@ -373,9 +372,11 @@ func (c *Ctx) taIndexAt(lines []taLine, ly int, mx int32) int {
 // line records its [start,end) rune range so caret, click mapping and selection share coordinates.
 func (c *Ctx) layoutTextArea(value string, maxW int32) []taLine {
 	runes := []rune(value)
-	lines := make([]taLine, 0, 8)
-	seg := make([]rune, 0, 32) // the current hard segment (no '\n')
-	segStart := 0              // absolute rune index of seg[0]
+	const linesInit = 8
+	const segInit = 32
+	lines := make([]taLine, 0, linesInit)
+	seg := make([]rune, 0, segInit) // the current hard segment (no '\n')
+	segStart := 0                   // absolute rune index of seg[0]
 
 	flush := func(hard bool) {
 		if len(seg) == 0 {

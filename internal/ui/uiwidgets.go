@@ -17,7 +17,7 @@ import (
 // by darkening the ink would change textKey and rasterise a new texture every frame. The texture is a shared atlas
 // page, so the alpha is restored inline for the next label. Alpha 255 takes the ordinary path.
 func (c *Ctx) LabelClippedFontAlpha(font *ttf.Font, x, y, maxW int32, text string, col sdl.Color, alpha uint8) {
-	if alpha == 255 {
+	if alpha == alphaOpaque {
 		c.LabelClippedFont(font, x, y, maxW, text, col, false)
 		return
 	}
@@ -31,7 +31,7 @@ func (c *Ctx) LabelClippedFontAlpha(font *ttf.Font, x, y, maxW int32, text strin
 	}
 	_ = t.tex.SetAlphaMod(alpha)
 	c.blitLabel(t, x, y, w)
-	_ = t.tex.SetAlphaMod(255)
+	_ = t.tex.SetAlphaMod(alphaOpaque)
 }
 
 // TextWidth measures a label in the chrome font, memoized: each miss is a cgo TTF measure. The memo is purged together
@@ -206,11 +206,11 @@ func (c *Ctx) ButtonCol(r sdl.Rect, label string, bg, hoverBg, border, text sdl.
 		lw, lh := t.logicalW(), uiLogicalFromDevice(t.h, t.devPct)
 		w, x := lw, r.X+(r.W-lw)/2
 		// A shaped button reserves shapeLabelInset extra px on each side.
-		clampMargin := int32(8)
-		edge := int32(4)
+		const labelMargin, labelEdge = 8, 4
+		clampMargin, edge := int32(labelMargin), int32(labelEdge)
 		if shaped {
-			clampMargin = 8 + 2*shapeLabelInset
-			edge = 4 + shapeLabelInset
+			clampMargin = labelMargin + 2*shapeLabelInset
+			edge = labelEdge + shapeLabelInset
 		}
 		if maxW := r.W - clampMargin; w > maxW && maxW > 0 {
 			w, x = maxW, r.X+edge
@@ -279,9 +279,9 @@ func (c *Ctx) fitRowLabel(x int32, label string) (string, bool) {
 	}
 	s := truncateLabelTo(label, avail, c.TextWidth)
 	if c.rowLabelMemo == nil {
-		c.rowLabelMemo = make(map[rowLabelKey]string, 64)
+		c.rowLabelMemo = make(map[rowLabelKey]string, rowLabelMemoInit)
 	} else if len(c.rowLabelMemo) >= textCacheMax {
-		c.rowLabelMemo = make(map[rowLabelKey]string, 64) // wholesale reset, same rule as the width memos
+		c.rowLabelMemo = make(map[rowLabelKey]string, rowLabelMemoInit) // wholesale reset, same rule as the width memos
 	}
 	c.rowLabelMemo[key] = s
 	return s, false
@@ -1003,8 +1003,8 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 			if x1 > x0 {
 				hasSel, selX0, selX1 = true, x0, x1
 				if !devExact {
-					c.Fill(sdl.Rect{X: r.X + padX + x0, Y: r.Y + 3, W: x1 - x0, H: r.H - 6},
-						sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 90})
+					c.Fill(sdl.Rect{X: r.X + padX + x0, Y: r.Y + fieldSelInset, W: x1 - x0, H: r.H - 2*fieldSelInset},
+						selectionColor())
 				}
 			}
 		}
@@ -1050,7 +1050,7 @@ func (c *Ctx) textField(id string, r sdl.Rect, value string, placeholder string,
 		}
 	}
 	if focused && c.caretOn {
-		c.Fill(sdl.Rect{X: r.X + padX + caretX - scroll, Y: r.Y + 4, W: fieldCaretWLog, H: r.H - 8}, ColText)
+		c.Fill(sdl.Rect{X: r.X + padX + caretX - scroll, Y: r.Y + fieldCaretInset, W: fieldCaretWLog, H: r.H - 2*fieldCaretInset}, ColText)
 	}
 	return value, enter
 }
@@ -1081,10 +1081,9 @@ func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY in
 	if hasSel && selX1 > selX0 {
 		sx0 := uiDeviceFromLogical(r.X+padX+selX0, dev)
 		sx1 := uiDeviceFromLogical(r.X+padX+selX1, dev)
-		sTop := uiDeviceFromLogical(r.Y+3, dev)     // +3/-6: the selection inset used by the scaled path
-		sBot := uiDeviceFromLogical(r.Y+r.H-3, dev) // (r.H-6 tall, 3px from each edge)
-		c.Fill(sdl.Rect{X: sx0, Y: sTop, W: sx1 - sx0, H: sBot - sTop},
-			sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 90})
+		sTop := uiDeviceFromLogical(r.Y+fieldSelInset, dev)
+		sBot := uiDeviceFromLogical(r.Y+r.H-fieldSelInset, dev)
+		c.Fill(sdl.Rect{X: sx0, Y: sTop, W: sx1 - sx0, H: sBot - sTop}, selectionColor())
 	}
 
 	// ox is the value texture's device origin. The caret uses the same anchor: both are measured on the device face, so
@@ -1102,11 +1101,11 @@ func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY in
 	}
 
 	// Caret over the text at ox + caretXDev. Its width is fieldCaretWLog projected round half up, a constant integer
-	// per scale. Y/H use the same +4/-8 inset.
+	// per scale. Y/H use the same fieldCaretInset.
 	if caretOn {
 		cx := ox + caretXDev
-		cTop := uiDeviceFromLogical(r.Y+4, dev)
-		cBot := uiDeviceFromLogical(r.Y+r.H-4, dev) // r.H-8 tall, 4px from each edge
+		cTop := uiDeviceFromLogical(r.Y+fieldCaretInset, dev)
+		cBot := uiDeviceFromLogical(r.Y+r.H-fieldCaretInset, dev)
 		cw := uiDeviceFromLogical(fieldCaretWLog, dev)
 		c.Fill(sdl.Rect{X: cx, Y: cTop, W: cw, H: cBot - cTop}, ColText)
 	}
@@ -1125,7 +1124,7 @@ func (c *Ctx) devFieldValue(r sdl.Rect, padX, avail, scroll, caretXDev, textY in
 // isASCII reports whether s is all 7-bit ASCII, which keeps a plain field on the single-font path.
 func isASCII(s string) bool {
 	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
+		if s[i] >= asciiLimit {
 			return false
 		}
 	}
@@ -1344,16 +1343,17 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 		c.Fill(r, bg)
 		c.Border(r, ColAccent)
 	}
-	labelX := r.X + 6
+	labelX := r.X + ddTextPadX
 	if thumbW > 0 && thumb != nil { // a thumbnail of the CURRENT pick on the closed control, sized to its height
-		tw := (r.H - 4) * 4 / 3
-		thumb(cur, sdl.Rect{X: r.X + 2, Y: r.Y + 2, W: tw, H: r.H - 4})
-		labelX = r.X + 2 + tw + 4
+		const aspectW, aspectH = 4, 3
+		tw := (r.H - 2*ddThumbInset) * aspectW / aspectH
+		thumb(cur, sdl.Rect{X: r.X + ddThumbInset, Y: r.Y + ddThumbInset, W: tw, H: r.H - 2*ddThumbInset})
+		labelX = r.X + ddThumbInset + tw + ddThumbGap
 	}
 	// The pick can be server or user text, so it goes through the covering path; plain ASCII keeps the texture blit.
-	c.labelCoveringCentered(labelX, r.Y, r.H, r.X+r.W-16-labelX, options[cur], ColText)
+	c.labelCoveringCentered(labelX, r.Y, r.H, r.X+r.W-ddArrowLane-labelX, options[cur], ColText)
 	if !c.bareBox {
-		c.Label(r.X+r.W-14, r.Y+(r.H-int32(c.chromeFace().Height()))/2, "▾", ColTextDim)
+		c.Label(r.X+r.W-ddArrowX, r.Y+(r.H-int32(c.chromeFace().Height()))/2, "▾", ColTextDim)
 	}
 
 	if !open {
@@ -1367,9 +1367,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	// Open geometry: as wide as the widest option, below the control, flipped above at the window bottom, shifted left
 	// at the right edge.
 	rowH := r.H
-	if rowH < int32(c.chromeFace().Height())+6 {
-		rowH = int32(c.chromeFace().Height()) + 6
-	}
+	rowH = max(rowH, int32(c.chromeFace().Height())+ddRowPad)
 	if rowHWant > rowH { // thumbnail rows want to be taller than the closed control
 		rowH = rowHWant
 	}
@@ -1379,7 +1377,7 @@ func (c *Ctx) dropdownEx(id string, r sdl.Rect, options []string, cur int, rowHW
 	}
 	listW := r.W
 	for _, o := range options {
-		if w := c.TextWidth(o) + 16 + thumbW; w > listW { // leave room for the thumbnail strip
+		if w := c.TextWidth(o) + ddArrowLane + thumbW; w > listW { // leave room for the thumbnail strip
 			listW = w
 		}
 	}
@@ -1532,9 +1530,9 @@ func tipBox(mx, my, boxW, boxH, w, h int32, avoid sdl.Rect) sdl.Rect {
 	// Alternatives in order: the other three cursor corners, then flush above and below avoid. The flush ones serve a
 	// bottom-corner icon strip, where every cursor-relative corner lands on the strip's neighbours.
 	for _, cand := range [...]sdl.Rect{
-		tipBoxAt(mx+16, my-boxH-6, boxW, boxH, w, h),
-		tipBoxAt(mx-boxW-8, my+18, boxW, boxH, w, h),
-		tipBoxAt(mx-boxW-8, my-boxH-6, boxW, boxH, w, h),
+		tipBoxAt(mx+tipRightX, my-boxH-tipAboveY, boxW, boxH, w, h),
+		tipBoxAt(mx-boxW-tipLeftX, my+tipBelowY, boxW, boxH, w, h),
+		tipBoxAt(mx-boxW-tipLeftX, my-boxH-tipAboveY, boxW, boxH, w, h),
 		tipBoxAt(base.X, avoid.Y-boxH-tooltipMargin, boxW, boxH, w, h),
 		tipBoxAt(base.X, avoid.Y+avoid.H+tooltipMargin, boxW, boxH, w, h),
 	} {
@@ -1547,9 +1545,9 @@ func tipBox(mx, my, boxW, boxH, w, h int32, avoid sdl.Rect) sdl.Rect {
 
 // tipBoxDefault is the cursor-relative placement: offset to the lower-right, flip on overflow, then clamp.
 func tipBoxDefault(mx, my, boxW, boxH, w, h int32) sdl.Rect {
-	x := mx + 16
+	x := mx + tipRightX
 	if x+boxW > w-tooltipMargin {
-		x = mx - boxW - 8 // flip left of the pointer
+		x = mx - boxW - tipLeftX // flip left of the pointer
 	}
 	if x+boxW > w-tooltipMargin {
 		x = w - tooltipMargin - boxW // still over (box wider than the flip room): pin to the right edge
@@ -1557,9 +1555,9 @@ func tipBoxDefault(mx, my, boxW, boxH, w, h int32) sdl.Rect {
 	if x < tooltipMargin {
 		x = tooltipMargin
 	}
-	y := my + 18
+	y := my + tipBelowY
 	if y+boxH > h-tooltipMargin {
-		y = my - boxH - 6 // flip above the pointer
+		y = my - boxH - tipAboveY // flip above the pointer
 	}
 	if y+boxH > h-tooltipMargin {
 		y = h - tooltipMargin - boxH
@@ -1598,9 +1596,7 @@ func (c *Ctx) drawTooltip(w, h int32) {
 	if lim := w - 2*tooltipMargin - 2*tooltipPad; maxW > lim {
 		maxW = lim
 	}
-	if maxW < 40 {
-		maxW = 40
-	}
+	maxW = max(maxW, tooltipMinW)
 	if c.tipWrapText != c.tipText || c.tipWrapW != maxW { // re-wrap only when the text or width changed
 		c.tipWrapLn = c.WrapText(c.tipText, maxW, tooltipMaxLn)
 		c.tipWrapText, c.tipWrapW = c.tipText, maxW
@@ -1618,7 +1614,7 @@ func (c *Ctx) drawTooltip(w, h int32) {
 	boxW += 2 * tooltipPad
 	boxH := int32(len(lines))*tooltipLineH + 2*tooltipPad
 	box := tipBox(c.mouseX, c.mouseY, boxW, boxH, w, h, c.tipAnchor)
-	c.Fill(box, sdl.Color{R: 0, G: 0, B: 0, A: 235})
+	c.Fill(box, sdl.Color{A: tooltipBgAlpha})
 	c.Border(box, ColAccent)
 	ty := box.Y + tooltipPad
 	for _, ln := range lines {
@@ -1642,17 +1638,17 @@ func (c *Ctx) FinishFrame() {
 			}
 			switch {
 			case idx == d.cur:
-				c.Fill(row, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: 110})
+				c.Fill(row, sdl.Color{R: ColAccent.R, G: ColAccent.G, B: ColAccent.B, A: ddCurrentAlpha})
 			case c.hovering(row):
 				c.Fill(row, ColPanelHi)
 			}
-			labelX := row.X + 6
+			labelX := row.X + ddTextPadX
 			if d.thumbW > 0 && d.thumb != nil { // thumbnail strip down the left; text shifts past it
-				d.thumb(idx, sdl.Rect{X: row.X + 2, Y: row.Y + 2, W: d.thumbW, H: d.rowH - 4})
-				labelX = row.X + d.thumbW + 8
+				d.thumb(idx, sdl.Rect{X: row.X + ddThumbInset, Y: row.Y + ddThumbInset, W: d.thumbW, H: d.rowH - 2*ddThumbInset})
+				labelX = row.X + d.thumbW + ddListThumbGap
 			}
 			// Same as the closed control: an open row can show a saved showname or server name, so it must not box.
-			c.labelCoveringCentered(labelX, row.Y, d.rowH, row.X+row.W-labelX-6, opt, ColText)
+			c.labelCoveringCentered(labelX, row.Y, d.rowH, row.X+row.W-labelX-ddTextPadX, opt, ColText)
 		}
 	}
 	c.ddDraws = c.ddDraws[:0]

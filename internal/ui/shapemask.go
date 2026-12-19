@@ -69,7 +69,7 @@ func rasterFillMask(radius int32) *image.RGBA {
 	for y := int32(0); y < dim; y++ {
 		for x := int32(0); x < dim; x++ {
 			cov := roundedRectCoverage(x, y, dim, radius)
-			img.SetRGBA(int(x), int(y), color.RGBA{R: 255, G: 255, B: 255, A: uint8(cov * 255)})
+			img.SetRGBA(int(x), int(y), color.RGBA{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: uint8(cov * alphaOpaque)})
 		}
 	}
 	return img
@@ -86,7 +86,7 @@ func rasterStrokeMask(radius int32) *image.RGBA {
 			// 0 is on the outline, positive outside; a ring is |sd| within half the stroke width.
 			sd := roundedRectSignedDist(x, y, dim, radius)
 			cov := 1 - value.Clamp((math.Abs(sd)-half)/shapeMaskAA, 0, 1)
-			img.SetRGBA(int(x), int(y), color.RGBA{R: 255, G: 255, B: 255, A: uint8(cov * 255)})
+			img.SetRGBA(int(x), int(y), color.RGBA{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: uint8(cov * alphaOpaque)})
 		}
 	}
 	return img
@@ -95,8 +95,8 @@ func rasterStrokeMask(radius int32) *image.RGBA {
 // roundedRectSignedDist is the signed distance from pixel (x,y)'s centre to the rounded-rect outline in the dim×dim
 // square; <0 inside, >0 outside.
 func roundedRectSignedDist(x, y, dim, radius int32) float64 {
-	cx := float64(x) + 0.5 - float64(dim)/2
-	cy := float64(y) + 0.5 - float64(dim)/2
+	cx := float64(x) + pixelCentre - float64(dim)/2
+	cy := float64(y) + pixelCentre - float64(dim)/2
 	half := float64(dim) / 2
 	r := float64(radius)
 	// A point's offset beyond the square shrunk by r on each side, minus r for the corner rounding.
@@ -112,7 +112,7 @@ func roundedRectSignedDist(x, y, dim, radius int32) float64 {
 // roundedRectCoverage returns the fill coverage [0,1] of pixel (x,y), anti-aliased across the corner arc.
 func roundedRectCoverage(x, y, dim, radius int32) float64 {
 	sd := roundedRectSignedDist(x, y, dim, radius)
-	return value.Clamp(0.5-sd/shapeMaskAA, 0, 1)
+	return value.Clamp(pixelCentre-sd/shapeMaskAA, 0, 1)
 }
 
 const (

@@ -46,8 +46,6 @@ const (
 	cacheMeasureEvery = time.Minute
 	// cacheSizeResCap: one count runs at a time (settings.cacheMeasuring), so 1 can never block.
 	cacheSizeResCap = 1
-	// percent turns a ratio into a percentage.
-	percent = 100
 	// bytesPerGiB scales byte counts for display, beside themeimport.go's bytesPerMiB and bytesPerKiB.
 	bytesPerGiB = 1 << 30
 )
