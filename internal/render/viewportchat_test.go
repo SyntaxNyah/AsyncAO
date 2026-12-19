@@ -7,13 +7,13 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 )
 
-// TestStageViewChatCache pins the chat-text cache key lifecycle StageView owns for a pane: a matching key keeps
+// TestViewportChatCache pins the chat-text cache key lifecycle the viewport owns for a pane: a matching key keeps
 // the built raster, invalidation forces a rebuild, a failed build arms the fallback until the next attempt, and
 // releasing the chat drops the raster while keeping the bounded glyph cache.
-func TestStageViewChatCache(t *testing.T) {
-	s := NewStageView(nil, false)
+func TestViewportChatCache(t *testing.T) {
+	s := NewViewport(nil, false)
 	if s.ChatReady() || s.ChatMatches(ChatTextKey{}) {
-		t.Fatal("a fresh StageView must hold no chat text")
+		t.Fatal("a fresh viewport must hold no chat text")
 	}
 	key := ChatTextKey{Raw: "raw one", Text: "one", Scale: 100, WrapW: 300, DevPct: 100}
 	raster := &MessageRaster{}
@@ -66,11 +66,11 @@ func TestStageViewChatCache(t *testing.T) {
 	}
 }
 
-// TestStageViewRebindClearsStageState pins the stage-to-stage move contract: no animation base, held-previous sprite,
+// TestViewportRebindClearsStageState pins the stage-to-stage move contract: no animation base, held-previous sprite,
 // sticky scenery, stage-wide effect or chat raster from the old stage may survive, so another tab's picture can never
 // leak through. The bounded glyph cache is content-addressed and may stay with the pane.
-func TestStageViewRebindClearsStageState(t *testing.T) {
-	s := NewStageView(nil, false)
+func TestViewportRebindClearsStageState(t *testing.T) {
+	s := NewViewport(nil, false)
 	old := animState{
 		base: "old/sprite", frame: 3, elapsed: time.Second, finished: true, startReported: true, shownSrc: 2,
 		lastGood: "old/sprite", lastGoodName: "Phoenix", scaleName: "Phoenix", scaleIdleH: 12,

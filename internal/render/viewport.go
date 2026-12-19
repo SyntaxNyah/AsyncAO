@@ -8,6 +8,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 const (
@@ -305,6 +306,13 @@ const (
 // Viewport renders a courtroom.Scene into a destination rect without heap allocations in steady state.
 type Viewport struct {
 	store *TextureStore
+	// The chat message's cached text; a viewport lives on a pane, never on a tab's session state.
+	raster   *MessageRaster
+	anim     *AnimatedText
+	animFont *ttf.Font
+	glyphs   *GlyphCache
+	key      ChatTextKey
+	failed   string
 	// prescale keeps each layer's frame scaled to its size, for SDL's software renderer.
 	prescale bool
 	// flushLayers runs SDL's queued draws after each layer, so a CPU profile shows each layer's cost (-debug).
@@ -738,10 +746,11 @@ func (v *Viewport) syncAnimDesk(deskBase, bgBase string) {
 	}
 }
 
-// Rebind binds the view to a different stage: every layer's animation state, held-previous sprite, sticky scenery
-// and stage-wide effect state is cleared, so a pane that moves to another tab cannot paint the old tab's picture
+// Rebind binds the view to a different stage: the chat raster (not the glyph cache, which is keyed by font and
+// rune), every layer's animation state, held-previous sprite, sticky scenery and stage-wide effect state are cleared, so a pane that moves to another tab cannot paint the old tab's picture
 // for a frame. The next Update binds the new scene's bases; a non-resident background stays blank until it lands.
 func (v *Viewport) Rebind() {
+	v.ReleaseChat()
 	v.speakerAnim.clear()
 	v.pairAnim.clear()
 	v.shoutAnim.clear()

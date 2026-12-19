@@ -6,13 +6,13 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 )
 
-// pane is one visible stage's graphics: its StageView, the chatbox's last-frame diagnostics and the generation-keyed
+// pane is one visible stage's graphics: its Viewport, the chatbox's last-frame diagnostics and the generation-keyed
 // texture pages for emote buttons, character icons and player rows, with the pacing stamps that demand them. App keeps
 // one for the main stage and one for the pinned stage, and replay owns its own; a background tab owns none. The
 // active pane pointer (App.pane) follows the pass that is drawing, so drawing addresses
 // whichever stage is on screen without swapping graphics through sessionState.
 type pane struct {
-	stage    *render.StageView
+	stage    *render.Viewport
 	chatDiag chatDiag
 
 	// iconAsk[i] is when char i's icon was last demanded by the visible grid.
@@ -96,10 +96,10 @@ type chatDiag struct {
 }
 
 func newPane(store *render.TextureStore, flushLayers bool) *pane {
-	return &pane{stage: render.NewStageView(store, flushLayers)}
+	return &pane{stage: render.NewViewport(store, flushLayers)}
 }
 
-func paneForStage(st *render.StageView) *pane {
+func paneForStage(st *render.Viewport) *pane {
 	return &pane{stage: st}
 }
 
@@ -190,8 +190,8 @@ func (p *pane) clearAllPageCaches() {
 	p.stylePrevBgPages = nil
 }
 
-// stage is the drawing pane's StageView — the viewport plus its cached chat text.
-func (a *App) stage() *render.StageView { return a.drawingPane().stage }
+// stage is the drawing pane's viewport, with its cached chat text.
+func (a *App) stage() *render.Viewport { return a.drawingPane().stage }
 
 // chatRaster returns the current pass's cached chat raster, nil when none.
 func (a *App) chatRaster() *render.MessageRaster { return a.stage().Raster() }

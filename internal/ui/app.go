@@ -120,7 +120,7 @@ type Deps struct {
 	// Hosts is what is known about each asset host: its formats, extra hosts and missing files.
 	Hosts    *assets.Hosts
 	Store    *render.TextureStore
-	Viewport *render.StageView
+	Viewport *render.Viewport
 	// FlushLayers makes every viewport the App creates run SDL's queued draws after each layer (-debug).
 	FlushLayers bool
 	Pump        *render.Pump

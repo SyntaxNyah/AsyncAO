@@ -11,21 +11,21 @@ import (
 // the pane pointer brings the main stage back.
 func TestDrawingPaneFollowsThePass(t *testing.T) {
 	a := &App{}
-	mainStage := render.NewStageView(nil, false)
+	mainStage := render.NewViewport(nil, false)
 	a.mainPane = paneForStage(mainStage)
 	if a.stage() != mainStage {
 		t.Fatal("with no pass override, the main pane must be the drawing pane")
 	}
-	otherStage := render.NewStageView(nil, false)
+	otherStage := render.NewViewport(nil, false)
 	other := paneForStage(otherStage)
 	a.pane = other
 	if a.stage() != otherStage {
 		t.Fatal("App.pane must redirect the drawing pane for a pinned/preview/replay pass")
 	}
-	laterStage := render.NewStageView(nil, false)
+	laterStage := render.NewViewport(nil, false)
 	a.pane = paneForStage(laterStage)
 	if a.stage() != laterStage {
-		t.Fatal("switching the pass pane must follow the new StageView")
+		t.Fatal("switching the pass pane must follow the new viewport")
 	}
 	a.pane = nil
 	if a.stage() != mainStage {

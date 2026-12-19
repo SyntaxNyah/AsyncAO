@@ -52,7 +52,7 @@ The table below is the source of truth for where each piece of state lives.
 - **Graphics memory lives on `ui.pane`.** A pane is one visible stage:
   `main`, `pinned`, and one each for replay, the scene maker, exports and the
   theme editor preview while they are open. The pane holds the
-  `render.StageView`, the texture pages of emote buttons, icons and thumbnails,
+  `render.Viewport`, the texture pages of emote buttons, icons and thumbnails,
   and the log wrap caches. A background tab therefore holds no images of its
   own; rebinding a pane to another tab frees or rebuilds its graphics memory.
   The app-wide texture store may still hold a background tab's images until it

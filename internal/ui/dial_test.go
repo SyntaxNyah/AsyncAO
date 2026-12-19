@@ -227,7 +227,7 @@ func liveApp(t *testing.T) *App {
 		t.Skipf("texture store unavailable: %v", err)
 	}
 	a.d.Store = store
-	a.d.Viewport = render.NewStageView(store, false)
+	a.d.Viewport = render.NewViewport(store, false)
 	a.charINIres = make(chan charINIFetch, 4) // production NewApp owns this channel; testTabApp leaves it nil
 	client := network.NewClientNotFoundTTL(0, netproxy.Direct())
 	addAssets(t, a, client)

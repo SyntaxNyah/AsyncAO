@@ -350,7 +350,7 @@ func TestActiveDropWithAutoReconnectFreezesUnderDialog(t *testing.T) {
 	t.Cleanup(conn.Close)
 
 	a := froomApp(t)
-	a.d.Viewport = render.NewStageView(nil, false)
+	a.d.Viewport = render.NewViewport(nil, false)
 	a.activeState().serverName, a.activeState().serverKey = "Test Server", url
 	a.activeState().conn = conn
 	a.activeState().sess = courtroom.NewSession(a.senderFor(conn, connection.FirstPlayerID), "h")

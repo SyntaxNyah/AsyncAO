@@ -75,10 +75,9 @@ internal/render.LogicalFromDevice
 internal/render.MessageRaster.LineRange
 internal/render.MessageRaster.RowPitch
 internal/render.MessageRaster.Text
-internal/render.StageView.ChatKey
+internal/render.Viewport.ChatKey
 internal/render.Viewport.RebindScenery
 internal/render.WrapEmojiAware
-internal/render.WrapStageView
 internal/safepath.WalkFiles
 internal/tab.Alerts.Clear
 internal/tab.Logs.AppendIC

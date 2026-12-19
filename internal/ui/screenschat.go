@@ -364,7 +364,7 @@ func (a *App) chatMsgLines(wrapW int32, sc *scene.Scene) int {
 
 // ensureChatRaster re-rasterizes the message when text, color, zoom, wrap width or skin presence changed. pct is the
 // resolved message scale, passed in because the themed chatbox folds the theme canvas scale into it (chatboxfit.go).
-// The StageView's key remembers what was built, so a change re-rasters exactly once.
+// The viewport's chat key remembers what was built, so a change re-rasters exactly once.
 func (a *App) ensureChatRaster(wrapW int32, skinned bool, pct int) {
 	sc := a.renderScene() // matches drawChatOverlay (live / slideshow / replay scene)
 	st := a.stage()

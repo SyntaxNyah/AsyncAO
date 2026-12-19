@@ -552,12 +552,12 @@ func TestRenderFullClientTextureRestores(t *testing.T) {
 	// Distinctive primary state that must survive the pinned pass untouched.
 	a.activeState().serverName = "PrimaryServer"
 	a.screen = ScreenCourtroom
-	primaryVP := render.NewStageView(nil, false)
+	primaryVP := render.NewViewport(nil, false)
 	a.d.Viewport = primaryVP
 	a.mainPane = paneForStage(primaryVP)
 	// A pinned client whose swapped-in session is nil → the inner drawCourtroom
 	// early-returns (and sets a.screen=lobby, which the snapshot must undo).
-	a.splitPane = paneForStage(render.NewStageView(nil, false))
+	a.splitPane = paneForStage(render.NewViewport(nil, false))
 	a.splitRoom = courtroom.NewCourtroom(courtroom.URLBuilder{}, nil, nil, nil, courtroom.NopAudio{})
 	a.splitTab = &courtTab{state: &sessionState{serverName: "PinnedServer"}} // sess stays nil
 

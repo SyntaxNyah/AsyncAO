@@ -254,7 +254,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 	})
 	defer stopMedia()
 
-	viewport := render.NewStageView(store, debugMode)
+	viewport := render.NewViewport(store, debugMode)
 	mixer, err := rt.Audio.OpenMixer()
 	if err != nil {
 		log.Printf("audio disabled: %v", err)
