@@ -184,10 +184,7 @@ func (a *App) drawCharCell(slot *courtroom.CharacterSlot, cell sdl.Rect, idx int
 	base := a.activeState().urls.CharIcon(slot.Name)
 	pn := a.drawingPane()
 	if page, ok := a.cachedPage(&pn.iconPages, &pn.iconPagesGen, len(a.activeState().sess.Chars), idx, base); ok && len(page.Frames) > 0 {
-		// Shared scratch, since &cell into cgo would heap-allocate per visible cell.
-		// SDL copies the rect and never retains it.
-		c.cgoRect = cell
-		c.copy(page.Frames[0], nil, &c.cgoRect)
+		c.DrawTexture(page.Frames[0], cell)
 	} else {
 		// Not resident: demand it (visible, not speculation) and draw the initials placeholder.
 		a.demandAsset(&pn.iconAsk, len(a.activeState().sess.Chars), idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon

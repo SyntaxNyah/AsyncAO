@@ -546,7 +546,6 @@ func paintElementText(a *App, e *bakedElement) {
 const elemTileCap = 4096
 
 // paintElementArt draws an ElemImage's media page or an ElemGen's tile, the same thing after the bake.
-// Every *sdl.Rect across cgo is a persistent scratch field (cgoRect), since &local would allocate on every blit.
 func paintElementArt(a *App, e *bakedElement) {
 	if e.page == nil || e.r.W <= 0 || e.r.H <= 0 || len(e.page.Frames) == 0 {
 		return
@@ -580,13 +579,8 @@ func paintElementArt(a *App, e *bakedElement) {
 // tile and nine draw many rects with their own Ren.Copy and drop it: CopyEx spins each rect about its own centre,
 // so the pieces would come apart.
 func paintElementBlit(c *Ctx, e *bakedElement, tex *sdl.Texture, dst sdl.Rect) {
-	c.cgoRect = dst
-	if e.ang == 0 {
-		c.copy(tex, nil, &c.cgoRect)
-		return
-	}
 	// The 360/256 angle byte, as ThemeRectRotations.
-	_ = c.Ren.CopyEx(tex, nil, &c.cgoRect, float64(e.ang)*360/float64(theme.AngleCount), nil, sdl.FLIP_NONE)
+	c.DrawTextureRotated(tex, dst, float64(e.ang)*360/float64(theme.AngleCount))
 }
 
 // paintElementTiled repeats the source at native size, clipped to the element so an edge tile is cropped.
@@ -605,8 +599,7 @@ func paintElementTiled(c *Ctx, e *bakedElement, tex *sdl.Texture) {
 	prev, had := c.pushClip(e.r)
 	for row := int32(0); row < rows; row++ {
 		for col := int32(0); col < cols; col++ {
-			c.cgoRect = sdl.Rect{X: e.r.X + col*tw, Y: e.r.Y + row*th, W: tw, H: th}
-			c.copy(tex, nil, &c.cgoRect)
+			c.DrawTexture(tex, sdl.Rect{X: e.r.X + col*tw, Y: e.r.Y + row*th, W: tw, H: th})
 		}
 	}
 	c.popClip(prev, had)
@@ -685,9 +678,8 @@ func paintElementNineSlice(c *Ctx, e *bakedElement, tex *sdl.Texture) {
 			if sWs[col] <= 0 || dWs[col] <= 0 {
 				continue
 			}
-			c.cgoSrc = sdl.Rect{X: sx[col], Y: sy[row], W: sWs[col], H: sHs[row]}
-			c.cgoRect = sdl.Rect{X: dx[col], Y: dy[row], W: dWs[col], H: dHs[row]}
-			c.copy(tex, &c.cgoSrc, &c.cgoRect)
+			c.DrawTexturePart(tex, sdl.Rect{X: sx[col], Y: sy[row], W: sWs[col], H: sHs[row]},
+				sdl.Rect{X: dx[col], Y: dy[row], W: dWs[col], H: dHs[row]})
 		}
 	}
 }

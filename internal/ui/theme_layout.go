@@ -393,15 +393,7 @@ func (a *App) drawScreenBackdrop(w, h int32, stem string) {
 		return
 	}
 	if page, ok := a.themePage(stem); ok {
-		// &dst into cgo would heap-allocate dst every frame, even on the plain-fill paths (escape analysis is static).
-		c.cgoRect = dst
-		// themedRotationDeg reads the baked cache map, never prefs; these backdrops are not editor keys, so this
-		// resolves 0.
-		if ang := a.themedRotationDeg(stem); ang == 0 {
-			c.copy(a.themeFrame(page), nil, &c.cgoRect)
-		} else {
-			_ = c.Ren.CopyEx(a.themeFrame(page), nil, &c.cgoRect, ang, nil, sdl.FLIP_NONE)
-		}
+		c.DrawTextureRotated(a.themeFrame(page), dst, a.themedRotationDeg(stem))
 		return
 	}
 	c.Fill(dst, ColBackground)
@@ -412,14 +404,8 @@ func (a *App) drawScreenBackdrop(w, h int32, stem string) {
 func (a *App) drawThemeButton(key, label string, r sdl.Rect) bool {
 	c := a.ctx
 	if page, ok := a.themePage(themeBtnStem(key)); ok {
-		// &r into cgo would heap-allocate the parameter on every call.
-		c.cgoRect = r
 		// Only the art rotates: the hover border and hit test stay the un-rotated rect.
-		if ang := a.themedRotationDeg(key); ang == 0 {
-			c.copy(a.themeFrame(page), nil, &c.cgoRect)
-		} else {
-			_ = c.Ren.CopyEx(a.themeFrame(page), nil, &c.cgoRect, ang, nil, sdl.FLIP_NONE)
-		}
+		c.DrawTextureRotated(a.themeFrame(page), r, a.themedRotationDeg(key))
 		hov := c.hovering(r)
 		if hov {
 			c.Border(r, ColAccent)
@@ -502,16 +488,7 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	c.Fill(sdl.Rect{X: 0, Y: 0, W: w, H: h}, ColBackground)
 	court := lay.area
 	if page, ok := a.themePage("courtroombackground"); ok {
-		// &court into cgo would heap-allocate court on every themed frame, so use the shared scratch: SDL copies the
-		// rect during the call. Nothing between here and the Copy touches cgoRect.
-		c.cgoRect = court
-		// courtroombackground is a fixed stage frame, so this resolves 0; themedRotationDeg reads the baked map, never
-		// prefs.
-		if ang := a.themedRotationDeg("courtroombackground"); ang == 0 {
-			c.copy(a.themeFrame(page), nil, &c.cgoRect)
-		} else {
-			_ = c.Ren.CopyEx(a.themeFrame(page), nil, &c.cgoRect, ang, nil, sdl.FLIP_NONE)
-		}
+		c.DrawTextureRotated(a.themeFrame(page), court, a.themedRotationDeg("courtroombackground"))
 	} else {
 		c.Fill(court, ColPanel)
 	}
@@ -1276,9 +1253,7 @@ func (a *App) drawThemedMusicPlate(lay *themeLayoutCache) bool {
 	if !resident {
 		return false // art still streaming, or the theme ships none
 	}
-	// &md into cgo would heap-allocate the parameter every frame.
-	c.cgoRect = md
-	c.copy(a.themeFrame(page), nil, &c.cgoRect)
+	c.DrawTexture(a.themeFrame(page), md)
 
 	// music_name is a child rect, offset by the plate's origin.
 	mn, ok := lay.rect("music_name")

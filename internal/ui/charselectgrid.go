@@ -342,10 +342,7 @@ func (a *App) drawCharOverlayArt(stem string, dst sdl.Rect) bool {
 		return false
 	}
 	c := a.ctx
-	// Shared scratch, not &dst: a cgo pointer arg from a parameter heap-allocates per call, and this runs per taken
-	// cell per frame.
-	c.cgoRect = dst
-	c.copy(a.themeFrame(page), nil, &c.cgoRect)
+	c.DrawTexture(a.themeFrame(page), dst)
 	return true
 }
 

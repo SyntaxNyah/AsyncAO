@@ -552,19 +552,7 @@ func (a *App) hpBarStem(def bool, val int) string {
 func (a *App) drawHPBarRect(bar sdl.Rect, def bool, val int, angleDeg float64) {
 	c := a.ctx
 	if page, ok := a.themePage(a.hpBarStem(def, val)); ok {
-		// Passing &bar into cgo would heap-allocate the parameter on every call, even when this branch doesn't run
-		// (escape
-		// analysis is static). The Ctx scratch rect avoids that.
-		c.cgoRect = bar
-		// Angle 0 keeps the plain Copy path (allocation-free); a nonzero angle rotates via CopyEx about the dst-rect
-		// centre. SDL's rotated blit is nearest-neighbour, so a non-90 degree tilt shows jagged edges; the
-		// 0/90/180/270
-		// cycle avoids that.
-		if angleDeg == 0 {
-			c.copy(a.themeFrame(page), nil, &c.cgoRect)
-		} else {
-			_ = c.Ren.CopyEx(a.themeFrame(page), nil, &c.cgoRect, angleDeg, nil, sdl.FLIP_NONE)
-		}
+		c.DrawTextureRotated(a.themeFrame(page), bar, angleDeg)
 		return
 	}
 	// Procedural fallback: pip strip, blue defense / red prosecution.

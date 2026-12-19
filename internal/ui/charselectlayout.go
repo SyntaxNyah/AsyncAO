@@ -278,8 +278,5 @@ func (a *App) drawCharSelectBackdrop(w, h int32, lay *charSelectLayoutCache) {
 	if !ok {
 		return // theme ships no charselect art; the canvas is just empty room
 	}
-	// &lay.area into cgo would allocate per frame, so use the shared scratch; SDL doesn't retain the pointer.
-	// No rotation branch: per-key angles exist only in the courtroom layout cache.
-	c.cgoRect = lay.area
-	c.copy(a.themeFrame(page), nil, &c.cgoRect)
+	c.DrawTexture(a.themeFrame(page), lay.area)
 }

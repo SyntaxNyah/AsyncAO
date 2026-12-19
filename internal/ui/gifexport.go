@@ -830,8 +830,7 @@ func (a *App) drawGifThemedFrame(j *gifExportJob, sc *scene.Scene, dst sdl.Rect,
 	// into.
 	court := lay.area
 	if page, ok := a.themePage("courtroombackground"); ok {
-		c.cgoRect = court
-		c.copy(a.themeFrame(page), nil, &c.cgoRect)
+		c.DrawTexture(a.themeFrame(page), court)
 	} else {
 		c.Fill(court, ColPanel)
 	}

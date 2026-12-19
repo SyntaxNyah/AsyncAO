@@ -570,8 +570,7 @@ func (a *App) wardSortArrow() int {
 func (a *App) drawWardrobeFolderIcon(f config.WardrobeFolder, r sdl.Rect) {
 	c := a.ctx
 	if page, ok := a.wardrobeImagePage(f.Image); ok {
-		c.cgoRect = r
-		c.copy(page.Frames[0], nil, &c.cgoRect)
+		c.DrawTexture(page.Frames[0], r)
 		return
 	}
 	c.Icon(wardrobeIconShape(f.Icon), r, wardrobeColorOf(f.Color))
@@ -1463,8 +1462,7 @@ func (a *App) drawWardrobeCharIcon(pages *[]*render.TexturePage, gen *uint64, as
 	c.FillRound(r, a.wardRad(wardRadBadge), wcInset)
 	base := a.activeState().urls.CharIcon(char)
 	if page, ok := a.cachedPage(pages, gen, n, idx, base); ok && len(page.Frames) > 0 {
-		c.cgoRect = r
-		c.copy(page.Frames[0], nil, &c.cgoRect)
+		c.DrawTexture(page.Frames[0], r)
 		return
 	}
 	a.demandAsset(ask, n, idx, base, assets.AssetTypeCharIcon) // AssetType: CharIcon (wardrobe)

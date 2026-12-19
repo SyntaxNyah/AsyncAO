@@ -49,7 +49,7 @@ func (a *App) labelEmojiWeight(primary, emoji *ttf.Font, x, y, maxW int32, text 
 	// c.TextDevPct()), so the plain scaled path would divide that device-precise geometry back to logical and let
 	// ren.SetScale multiply it up (the resample MessageRaster.deviceExact documents). c.clipRect is the rect pushClip
 	// just asserted, in logical px; DrawScaled needs it to re-assert the clip in device pixels (see its doc).
-	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), &c.clipRect)
+	m.DrawScaled(c.Ren, m.TotalRunes(), x, y, c.RenderScalePct(), c.ClipRect())
 	c.popClip(cp, ch)
 }
 

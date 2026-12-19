@@ -2379,6 +2379,32 @@ func (c *Ctx) LabelRotated(cx, cy int32, text string, col sdl.Color, angle float
 // copy draws src of tex into dst as Ren.Copy does, through the copy cache.
 func (c *Ctx) copy(tex *sdl.Texture, src, dst *sdl.Rect) { _ = c.copies.Copy(c.Ren, tex, src, dst) }
 
+// DrawTexture draws tex stretched over dst. Taking dst by value keeps it off the heap: only c's own rect crosses cgo.
+func (c *Ctx) DrawTexture(tex *sdl.Texture, dst sdl.Rect) {
+	c.cgoRect = dst
+	c.copy(tex, nil, &c.cgoRect)
+}
+
+// DrawTexturePart draws the src part of tex stretched over dst.
+func (c *Ctx) DrawTexturePart(tex *sdl.Texture, src, dst sdl.Rect) {
+	c.cgoSrc, c.cgoRect = src, dst
+	c.copy(tex, &c.cgoSrc, &c.cgoRect)
+}
+
+// DrawTextureRotated draws tex over dst turned deg degrees clockwise about dst's centre. SDL rotates
+// nearest-neighbour, so angles off the quarter turns show jagged edges.
+func (c *Ctx) DrawTextureRotated(tex *sdl.Texture, dst sdl.Rect, deg float64) {
+	if deg == 0 {
+		c.DrawTexture(tex, dst)
+		return
+	}
+	c.cgoRect = dst
+	_ = c.Ren.CopyEx(tex, nil, &c.cgoRect, deg, nil, sdl.FLIP_NONE)
+}
+
+// ClipRect is the clip pushClip put in force; c owns it and callers only read it.
+func (c *Ctx) ClipRect() *sdl.Rect { return &c.clipRect }
+
 // copyFlip is copy mirrored by flip.
 func (c *Ctx) copyFlip(tex *sdl.Texture, src, dst *sdl.Rect, flip sdl.RendererFlip) {
 	_ = c.copies.CopyFlip(c.Ren, tex, src, dst, flip)

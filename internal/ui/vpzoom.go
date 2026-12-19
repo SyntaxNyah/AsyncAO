@@ -53,12 +53,9 @@ func (a *App) renderViewportZoomed(vp sdl.Rect) {
 		a.drawStageFrame(vp)   // #56 decorative frame (Off by default → no-op)
 		return
 	}
-	// &vp into cgo would heap-allocate on every call even at 1x (escape analysis is static);
-	// the Ctx scratch rect avoids it.
-	c.cgoRect = vp
-	_ = c.Ren.SetClipRect(&c.cgoRect)
+	prev, had := c.pushClip(vp)
 	a.d.Viewport.Render(c.Ren, sc, a.zoomDst(vp))
-	_ = c.Ren.SetClipRect(nil)
+	c.popClip(prev, had)
 	// Petals ride the stage rect, not the zoomed scene rect: they are chrome over the stage, like the frame below.
 	a.drawStageEgg(vp, sc)
 	a.drawStageFrame(vp) // frame is chrome — it stays fixed while the camera zooms
