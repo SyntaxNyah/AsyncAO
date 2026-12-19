@@ -1299,8 +1299,10 @@ order: `drawFloatingPanels`, `boxFencesPointer`, `closeTopOverlay`, `drawTabCont
 lines assign the toast fields `warnLine`/`warnAt` by hand. `SetScale` and
 `beginRenderScaleOverride` scale the renderer.
 
-Each sub-step is one or more commits. Move commits are mechanical (`git mv` plus minimal edits)
-so rename detection holds.
+Each sub-step is one or more commits. A move lands in its final shape in the same step: files
+grouped by the type that owns them, names fixed, misplaced code put where it belongs. There are no
+"regroup later" commits, and a smaller or easier-to-review diff is never a reason to keep the old
+shape (decided 2026-12-19).
 
 #### U1. Kit files lose their `App` methods; `newTestApp`
 
@@ -1544,9 +1546,8 @@ Work:
 - `menuBarLatch`, `compactToolboxLatch` and `tabStripPaintLatch` exist because input had to
   be settled before the screen drew. With hit tests on last pass's layers they may be
   unnecessary: delete each one whose test still passes without it, and note why any must stay.
-- Not in U5d (decided 2026-12-19): the dialog flag list at the top of `App.Frame` stays until
-  the dialogs become markup in phase 3, where input from the laid-out tree (Part 1, "Markup
-  input") removes it without extra work. Phase 3 deletes it.
+- Not in U5d: the dialog flag list at the top of `App.Frame`. U6b deletes it with retained
+  layers (decided 2026-12-19, replacing the earlier move to phase 3).
 
 Tests: one click-through test per converted family (a press on a floating window, menu or
 open list over the site does not reach it); the latch tests keep passing or are replaced with
@@ -1565,8 +1566,9 @@ menu bar, toolbox and tab strip become markup (one paint site each). Tests:
 #### U6. Shared pieces
 
 Cut into three commits (2026-12-19): U6a splits `Ctx` (below, last bullet), first, so the
-rest lands in the parts; U6b the kit's behaviour (one draw pass, close options on layers, focus
-scopes); U6c the app-wide pieces (`AsyncResult[T]`, toast, navigation, key capture).
+rest lands in the parts; U6b the kit's behaviour (one draw pass, retained layers with close
+options, focus scopes, one drag API, one per-frame decision record); U6c the app-wide pieces
+(`AsyncResult[T]` everywhere, toast, navigation, key capture and key settings).
 
 Decided for U6a (2026-12-19): every part is named at the call site, drawing included:
 `c.Draw.Fill`, `c.Text.Label`, `c.Input.Hovering`, `c.Layers.Push`. `Ctx` only holds the parts,
@@ -1582,11 +1584,12 @@ Call sites are rewritten by a type-checked tool from a method-to-part table (5,6
 Work, each replacing its hand-written copies in one commit:
 - `AsyncResult[T]` exactly as RESTRUCTURING_PLAN Part 3 specifies (one goroutine, recover to
   the crash log, wake on done, `Take` once, `Cancel` supersedes). Use it for the theme worker
-  in phase 1f. Convert the result patterns the kit itself uses; features convert when step 7
-  extracts them.
+  in phase 1f. Every one of the five result patterns it replaces is converted, kit and features
+  alike, in U6c; none waits for step 7.
 - Toast: one type; the 283 `warnLine`/`warnAt` assignments become calls.
 - Navigation (screen and previous screen), key capture (`KeyCapture`, for the app's key
-  settings), frame state (`FrameState`: frame clock and redraw flags).
+  settings), frame state (`FrameState`: frame clock and redraw flags). Chord handling moves
+  from App code into the key settings map in U6c, and `Hotkey()`/`TakeHotkey()` go.
 - Frame state also takes the draw-pass lifetime: today three rules grew separately (layers
   opened this pass, raw pointer hiding only while a pass is open, dropdown scroll picks
   dropped when their dropdown misses a pass). One draw pass with one start and one end in the
@@ -1595,9 +1598,17 @@ Work, each replacing its hand-written copies in one commit:
   their behaviour: input and press, layers, dropdowns, tooltips, text editing, focus. Each
   part is a field of `Ctx` with its own methods; no forwarding methods (rule 12). Do it before
   phase 1 adds the markup kit's state.
-- Close options on layers (Qt's `closePolicy`): `PushLayer` takes close-on-Escape and
-  close-on-outside-press; the kit closes and retires the layer and reports it once. The
-  `EscFor` call sites and hand `RetireLayer` calls go. Markup: `<dialog close="escape outside">`.
+- Retained layers (Qt's `Popup.open()`/`close()`/`closePolicy`, decided 2026-12-19): a layer
+  exists from `Layers.Open(id, kind, closeOptions)` until `Layers.Close(id)` or a close option
+  fires (Escape, outside press); drawing only updates its rect. A surface opened between frames
+  (a network event) blocks from its first frame. The kit closes on a close option and reports
+  it once. `Push`/`Pop` per pass, `RetireLayer`, the `EscFor` call sites, the pre-published floats
+  and the 17-flag dialog list in `App.Frame` go. Markup: `<dialog close="escape outside">`.
+- One drag API on `Input`: position and movement while an id holds capture. Every drag uses
+  it; `Mouse()` stays only for placing things (menus, tooltips, zoom anchors).
+- One per-frame decision record in `Frame`: a decision made during input and read again at
+  paint is recorded once per frame. `menuBarFrameState`, `compactToolboxFrameState` and
+  `tabStripPaintDecision` become uses of it and their types go.
 - Focus scopes (Qt's `FocusScope`): a modal layer, and later a `<dialog>`, is a focus scope.
   Tab order follows draw order (document order in markup); focus stays inside an open modal
   and returns to the element focused before it opened when it closes.
@@ -1605,7 +1616,9 @@ Work, each replacing its hand-written copies in one commit:
 Tests: `TestAsyncResultTakeOnce`; `TestAsyncResultCancelDropsLateResult`;
 `TestAsyncResultPanicIsRecoveredAndReported`; `TestToastReplacesPrevious`;
 `TestLayerClosesOnEscapeByOption`; `TestOutsidePressClosesWithoutClickThrough`;
-`TestModalKeepsFocusAndReturnsIt`.
+`TestModalKeepsFocusAndReturnsIt`; `TestModalOpenedBetweenFramesBlocksFirstFrame`;
+`TestDragContinuesUnderAnotherLayer`; `TestFrameDecisionReadOnceAtPaint`;
+`TestNoOldAsyncPatternLeft` (behavioural: each converted feature's result arrives through `Take`).
 
 #### U7. Logical units
 
@@ -1628,7 +1641,7 @@ not describe (for example a widget that intentionally acts on press today).
 **Traps.**
 - `Ctx` is used from 133 files; change call sites with mechanical edits (gofmt-clean
   replacements), one concept per commit, never a hand rewrite across the package.
-- Keep move commits free of behaviour changes so review can trust the rename.
+- A behaviour change found while moving code is made in the same step, with a test.
 - Pinned and preview passes read their own screen state (RESTRUCTURING_PLAN 3b, D1): the
   layer stack is per pass, not global.
 
@@ -2119,8 +2132,7 @@ rows. Never call `RowSource` from a goroutine other than the game thread.
 
 ### Phase 3 — Inputs and menus: server list, settings, Wardrobe
 
-Also: the dialogs become markup `<dialog>` nodes, and the 17-flag list at the top of
-`App.Frame` that publishes `appModalLayerID` before the screens is deleted (moved here from U5d).
+Also: the dialogs become markup `<dialog>` nodes on the retained layers from U6b.
 
 **Goal.** Forms and lists as markup.
 
