@@ -480,9 +480,6 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 	// Occlude what the toolbox strip covers before any themed widget draws, because occlusion is read at hit-test time.
 	// drawCompactToolboxInPass replays this frame's decision rather than re-deriving it, so occlusion and pixels agree.
 	a.fenceCompactToolbox(w, h)
-	// After the toolbox on purpose: it paints above the sprite-preview box, so its owner-suspend must cover this
-	// publication.
-	a.fenceSpritePreview()
 	a.themedExtrasHint() // one-time-per-session: point players at the Extras box
 
 	// Letterbox fill, then the theme's window art over the design area.

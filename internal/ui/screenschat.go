@@ -390,22 +390,7 @@ func (a *App) drawLogPanel(id uikit.WidgetID, r sdl.Rect, vp sdl.Rect) {
 		scale = &a.oocPct // the OOC tab resizes OOC text, independent of the IC log
 	}
 	a.zoomWheel(r, scale, config.MinLogScalePercent, config.MaxLogScalePercent)
-	switch scr.logTab {
-	case logTabMusic:
-		a.drawMusicList(id.With("drawMusicList"), inner, false, false, false)
-		return
-	case logTabAreas:
-		a.drawAreaList(id.With("drawAreaList"), inner, false)
-		return
-	case logTabPlayers:
-		a.drawPlayerList(id.With("drawPlayerList"), inner)
-		return
-	case logTabOOC:
-		// The OOC tab is a complete OOC chat; the bottom OOC bar is a second input sharing the same OOC draft.
-		a.drawOOCPanel(inner, true)
-		return
-	case logTabNotes:
-		a.drawNotesTab(id.With("drawNotesTab"), inner)
+	if a.drawTabBody(id, scr.logTab, inner) {
 		return
 	}
 	// IC log tab: search box and Copy/TXT/HTML row, then the colored scrollback. The row height follows the chrome

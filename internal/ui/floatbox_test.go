@@ -9,6 +9,94 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
+const (
+	floatProbeW     = int32(8)
+	floatProbeH     = int32(8)
+	floatProbeInset = int32(5)
+	floatProbeGap   = int32(30)
+)
+
+func floatLayerProbeApp(t *testing.T) *App {
+	t.Helper()
+	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
+	a.screen = ScreenCourtroom
+	a.activeState().sess = courtroom.NewOfflineSession()
+	a.activeState().room = &courtroom.Courtroom{}
+	return a
+}
+
+func floatProbeRect(r sdl.Rect, inside bool) sdl.Rect {
+	if inside {
+		return sdl.Rect{X: r.X + floatProbeInset, Y: r.Y + floatProbeInset, W: floatProbeW, H: floatProbeH}
+	}
+	return sdl.Rect{X: r.X + r.W + floatProbeGap, Y: r.Y + r.H + floatProbeGap, W: floatProbeW, H: floatProbeH}
+}
+
+func floatProbeDraw(a *App, w, h int32, probe sdl.Rect, clicked *bool) func() {
+	return func() {
+		a.findMouseOwner(w, h)
+		*clicked = a.ctx.Pressable(uikit.ID("float-layer-probe"), probe, uikit.PressOpts{}).Clicked
+		a.drawFloatingPanels(w, h)
+		a.ctx.FinishFrame()
+	}
+}
+
+func floatProbeClick(a *App, w, h int32, probe sdl.Rect) bool {
+	clicked := false
+	draw := floatProbeDraw(a, w, h, probe, &clicked)
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	draw()
+	clickOverFrames(a.ctx, probe.X+1, probe.Y+1, draw)
+	return clicked
+}
+
+func TestFloatingPanelBlocksTheScreenBeneath(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	lay := a.themeWindowLayout(frameHarnessW, frameHarnessH)
+	in, ok := lay.rect("ao2_ic_chat_message")
+	if !lay.valid || !ok {
+		t.Fatal("the staged courtroom has no themed IC input")
+	}
+	const closeW = int32(80)
+	closeDX := evidPanelDefW - closeW - pad + closeW/2
+	closeDY := int32(3) + btnH/2
+	a.evidWin = floatWin{
+		x: in.X + in.W/2 - closeDX, y: in.Y + in.H/2 - closeDY,
+		w: evidPanelDefW, h: evidPanelDefH, placed: true,
+	}
+	r := a.evidPanelRect(frameHarnessW, frameHarnessH)
+	x, y := r.X+closeDX, r.Y+closeDY
+	if !uikit.PointIn(x, y, in) {
+		t.Fatalf("the evidence Close button at (%d,%d) does not overlap the IC input %+v", x, y, in)
+	}
+	a.ctx.Focus(uikit.NoWidget)
+	driveClickAt(a, x, y)
+	if a.ctx.Focused() != icFieldID {
+		t.Fatal("test setup: the uncovered IC input did not take the click")
+	}
+	a.activeScreen().showEvid = true
+	a.ctx.BeginFrame(frameHarnessDt)
+	pointAt(a.ctx, x, y)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	a.ctx.Focus(uikit.NoWidget)
+	driveClickAt(a, x, y)
+	if a.activeScreen().showEvid {
+		t.Error("the click did not reach the floating window's Close button")
+	}
+	if a.ctx.Focused() == icFieldID {
+		t.Error("the click also reached the courtroom widget beneath the floating window")
+	}
+	a.ctx.BeginFrame(frameHarnessDt)
+	pointAt(a.ctx, x, y)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	driveClickAt(a, x, y)
+	if a.ctx.Focused() != icFieldID {
+		t.Error("the closed floating window's layer still blocked the courtroom")
+	}
+}
+
 // TestExtrasBoxVisibility pins when the floating Extras box draws: opened, in a
 // live courtroom, and not shadowed by a blocking popup.
 func TestExtrasBoxVisibility(t *testing.T) {
@@ -31,29 +119,21 @@ func TestExtrasBoxVisibility(t *testing.T) {
 	}
 }
 
-// TestBoxFencesPointer pins the input fence: the courtroom runs pointer-blind
-// only while the box is up AND the cursor is over it — so clicks in the box
-// don't leak through, but the courtroom stays live everywhere else.
-func TestBoxFencesPointer(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
+// TestExtrasBoxLayerBlocksOnlyItsFootprint pins click-through protection without a screen-wide fence.
+func TestExtrasBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
+	a := floatLayerProbeApp(t)
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
 	r := a.extrasBoxRect(w, h)
-
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if !a.boxFencesPointer(w, h) {
-		t.Error("pointer over the box must fence the courtroom")
+	if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the widget beneath the Extras box received its click")
 	}
-	pointAt(a.ctx, r.X-20, r.Y-20)
-	if a.boxFencesPointer(w, h) {
-		t.Error("pointer off the box must NOT fence (courtroom stays live)")
+	if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
+		t.Error("the Extras box blocked a widget outside its footprint")
 	}
-	a.showWidgets = false // closed
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if a.boxFencesPointer(w, h) {
-		t.Error("a closed box must never fence")
+	a.showWidgets = false
+	if !floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the closed Extras box still blocked the widget beneath it")
 	}
 }
 
@@ -167,13 +247,9 @@ func TestExtrasReattach(t *testing.T) {
 	}
 }
 
-// TestBoxFencesPointerDetached pins the fence over torn-off boxes: the cursor
-// over a detached box fences even off the main box, an in-flight drag fences
-// regardless of position, and the cursor clear of every box does not.
-func TestBoxFencesPointerDetached(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
+// TestDetachedBoxLayerBlocksOnlyItsFootprint pins torn-off click protection and press capture during a drag.
+func TestDetachedBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
+	a := floatLayerProbeApp(t)
 	a.showWidgets = true
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
@@ -181,46 +257,49 @@ func TestBoxFencesPointerDetached(t *testing.T) {
 	if uikit.PointIn(dr.X+5, dr.Y+5, a.extrasBoxRect(w, h)) {
 		t.Skip("detached box overlaps the main box in this layout")
 	}
+	if floatProbeClick(a, w, h, floatProbeRect(dr, true)) {
+		t.Error("the widget beneath a torn-off box received its click")
+	}
+	outside := sdl.Rect{X: 5, Y: 5, W: floatProbeW, H: floatProbeH}
+	if !floatProbeClick(a, w, h, outside) {
+		t.Error("a torn-off box blocked a widget clear of every box")
+	}
 
-	pointAt(a.ctx, dr.X+5, dr.Y+5)
-	if !a.boxFencesPointer(w, h) {
-		t.Error("cursor over a torn-off box must fence the courtroom")
+	clicked := false
+	draw := floatProbeDraw(a, w, h, outside, &clicked)
+	insideX, insideY := dr.X+floatProbeInset, dr.Y+floatProbeInset
+	widgetFrame(a.ctx, insideX, insideY, false)
+	draw()
+	widgetFrame(a.ctx, insideX, insideY, true)
+	draw()
+	if !a.extrasDetachDragging {
+		t.Fatal("test setup: the title-bar press did not start the torn-off drag")
 	}
-	pointAt(a.ctx, 5, 5)
-	if a.boxFencesPointer(w, h) {
-		t.Error("cursor clear of every box must not fence")
-	}
-	a.extrasDetachDragging = true // a fast drag must hold the fence between frames
-	if !a.boxFencesPointer(w, h) {
-		t.Error("an active drag must hold the fence regardless of cursor position")
+	widgetFrame(a.ctx, outside.X+1, outside.Y+1, true)
+	draw()
+	widgetFrame(a.ctx, outside.X+1, outside.Y+1, false)
+	draw()
+	if clicked {
+		t.Error("the release outside a dragged torn-off box clicked the widget beneath")
 	}
 }
 
-// TestExtrasDetachedPersistsClosed pins that closing the main box does NOT drop
-// the widgets you tore out: with showWidgets=false but a torn-off box present on
-// a live surface, that box still fences the courtroom (clicks can't leak), while
-// the closed main box does not.
+// TestExtrasDetachedPersistsClosed pins that a torn-off layer survives closing the main box.
 func TestExtrasDetachedPersistsClosed(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
+	a := floatLayerProbeApp(t)
 	const w, h = int32(1280), int32(720)
 	a.extrasDetached = []detachedWidget{{id: 1, x: 900, y: 600}}
-	a.showWidgets = false // main box CLOSED
+	a.showWidgets = false
 	dr := a.detachedBoxRect(0, w, h)
-
-	pointAt(a.ctx, dr.X+5, dr.Y+5)
-	if !a.boxFencesPointer(w, h) {
-		t.Error("a torn-off box must keep fencing when the main box is closed")
+	if floatProbeClick(a, w, h, floatProbeRect(dr, true)) {
+		t.Error("a torn-off box stopped blocking input when the main box closed")
 	}
-	// Where the (closed) main box would sit must NOT fence.
 	mainR := a.extrasBoxRect(w, h)
-	pointAt(a.ctx, mainR.X+5, mainR.Y+5)
-	if uikit.PointIn(pointerX(a.ctx), pointerY(a.ctx), dr) {
+	if uikit.PointIn(mainR.X+floatProbeInset, mainR.Y+floatProbeInset, dr) {
 		t.Skip("main box overlaps the torn-off box in this layout")
 	}
-	if a.boxFencesPointer(w, h) {
-		t.Error("a closed main box must not fence")
+	if !floatProbeClick(a, w, h, floatProbeRect(mainR, true)) {
+		t.Error("the closed main box still blocked input")
 	}
 }
 
@@ -373,5 +452,32 @@ func TestTornWidgetPersistence(t *testing.T) {
 	a.reconstructTornWidgets(w, h)
 	if len(a.extrasDetached) != 0 {
 		t.Fatalf("unknown/malformed torn ids must be ignored, got %v", a.extrasDetached)
+	}
+}
+
+// TestPaletteKeepsTheCourtroomBeneathItDead: until U5c moves the palette onto a layer, the courtroom under it must not
+// take a click while it is open.
+func TestPaletteKeepsTheCourtroomBeneathItDead(t *testing.T) {
+	a, cleanup := stageFrameDrivenApp(t)
+	defer cleanup()
+	lay := a.themeWindowLayout(frameHarnessW, frameHarnessH)
+	in, ok := lay.rect("ao2_ic_chat_message")
+	if !lay.valid || !ok {
+		t.Fatal("the staged courtroom has no themed IC input")
+	}
+	x, y := in.X+in.W/2, in.Y+in.H/2
+	a.ctx.Focus(uikit.NoWidget)
+	driveClickAt(a, x, y)
+	if a.ctx.Focused() != icFieldID {
+		t.Fatal("test setup: the IC input did not take the click with the palette closed")
+	}
+	a.ctx.Focus(uikit.NoWidget)
+	a.togglePalette()
+	a.ctx.BeginFrame(frameHarnessDt)
+	pointAt(a.ctx, x, y)
+	a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+	driveClickAt(a, x, y)
+	if a.ctx.Focused() == icFieldID {
+		t.Error("the courtroom beneath the open palette took the click")
 	}
 }

@@ -123,22 +123,27 @@ func (a *App) dockedLogTabs(oocAsTab bool) ([6]dockTab, int32) {
 	return d, n
 }
 
-// drawTabContent renders a tab's body into rect with the renderers the docked strip uses.
-func (a *App) drawTabContent(id int, inner sdl.Rect) {
+// drawTabBody renders a non-log tab body and reports whether id named one.
+func (a *App) drawTabBody(scope uikit.WidgetID, id int, inner sdl.Rect) bool {
 	switch id {
 	case logTabMusic:
-		a.drawMusicList(uikit.ID("App.drawTabContent/drawMusicList"), inner, false, false, false)
+		a.drawMusicList(scope.With("drawMusicList"), inner, false, false, false)
 	case logTabAreas:
-		a.drawAreaList(uikit.ID("App.drawTabContent/drawAreaList"), inner, false)
+		a.drawAreaList(scope.With("drawAreaList"), inner, false)
 	case logTabPlayers:
-		a.drawPlayerList(uikit.ID("App.drawTabContent/drawPlayerList"), inner)
+		a.drawPlayerList(scope.With("drawPlayerList"), inner)
+	case logTabOOC:
+		// The bottom OOC bar shares this tab's draft.
+		a.drawOOCPanel(inner, true)
 	case logTabNotes:
-		a.drawNotesTab(uikit.ID("App.drawTabContent/drawNotesTab"), inner)
+		a.drawNotesTab(scope.With("drawNotesTab"), inner)
+	default:
+		return false
 	}
+	return true
 }
 
-// tornTabRect returns a torn panel's screen rect, or ok=false when the tab isn't torn. It writes no slotReg, so the
-// Pointer-blocking pass can call it.
+// tornTabRect returns a torn panel's screen rect, or ok=false when the tab isn't torn; raising and drawing can call it.
 func (a *App) tornTabRect(key string, w, h int32) (sdl.Rect, bool) {
 	ov, ok := a.classicOv[key]
 	if !ok {
@@ -238,7 +243,7 @@ func (a *App) drawTornTab(idx int, w, h int32) {
 		H: r.H - tornTabHeaderH - boxHeaderGapPx - boxBodyInsetPx,
 	}
 	if inner.W > 8 && inner.H > 8 {
-		a.drawTabContent(t.id, inner)
+		a.drawTabBody(uikit.ID("App.drawTornTab").At(idx), t.id, inner)
 	}
 }
 

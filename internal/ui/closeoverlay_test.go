@@ -71,8 +71,7 @@ func TestCapturingKey(t *testing.T) {
 	}
 }
 
-// TestEscClosedDropdownGivesPointerBack: a dropdown closed by Esc rather than a click must release the pointer it held,
-// or every widget stays unhovered afterwards.
+// TestEscClosedDropdownGivesPointerBack proves Escape removes the list's input layer after the list rebuilds.
 func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 	const (
 		frame  = time.Millisecond
@@ -86,32 +85,44 @@ func TestEscClosedDropdownGivesPointerBack(t *testing.T) {
 	}
 	a := newTestApp(t, fullTestApp, &App{ctx: c})
 	box := sdl.Rect{X: 10, Y: 10, W: 120, H: 24}
-	other := sdl.Rect{X: 300, Y: 300, W: 40, H: 40}
+	other := sdl.Rect{X: box.X + inside, Y: box.Y + box.H + inside, W: 40, H: 20}
 	options := []string{"one", "two"}
+	id := uikit.ID("pick")
 	click := func(x, y int32) {
 		c.BeginFrame(frame)
 		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONDOWN, Button: sdl.BUTTON_LEFT, X: x, Y: y})
 		c.HandleEvent(&sdl.MouseButtonEvent{Type: sdl.MOUSEBUTTONUP, Button: sdl.BUTTON_LEFT, X: x, Y: y})
 		c.BeginDraw()
-		c.Dropdown(uikit.ID("pick"), box, options, 0)
+		c.Dropdown(id, box, options, 0)
+		c.FinishFrame()
+	}
+	drawOpen := func() {
+		c.BeginFrame(frame)
+		c.BeginDraw()
+		c.Dropdown(id, box, options, 0)
 		c.FinishFrame()
 	}
 	click(box.X+inside, box.Y+inside)
-	c.BeginFrame(frame)
-	c.BeginDraw()
-	c.Dropdown(uikit.ID("pick"), box, options, 0)
-	c.FinishFrame()
-	if c.OpenDropdown() != uikit.ID("pick") || !c.Modal() {
-		t.Fatal("a clicked dropdown must open and hold the pointer")
+	drawOpen()
+	if c.OpenDropdown() != id {
+		t.Fatal("a clicked dropdown did not open")
+	}
+	drawOpen()
+	if c.Hovering(other) {
+		t.Fatal("the open list did not block the widget inside its rect")
 	}
 
 	a.closeTopOverlay()
-	c.BeginFrame(frame)
-	c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})
 	if c.OpenDropdown() != uikit.NoWidget {
 		t.Fatal("Esc must close the dropdown")
 	}
+	c.BeginFrame(frame)
+	c.BeginDraw()
+	c.FinishFrame()
+	c.BeginFrame(frame)
+	c.BeginDraw()
+	c.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: other.X + inside, Y: other.Y + inside})
 	if !c.Hovering(other) {
-		t.Fatal("after Esc closed the dropdown, the pointer must reach other widgets again")
+		t.Fatal("after Esc closed the dropdown and the list rebuilt, the widget stayed blocked")
 	}
 }

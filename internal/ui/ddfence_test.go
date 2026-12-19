@@ -3,52 +3,121 @@ package ui
 import (
 	"testing"
 
-	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// TestOpenDropdownPunchesThroughPanelFence pins the custom-layout playtest bug
-// ("the popup is layered beneath some elements — can't select higher than Gray"):
-// an OPEN dropdown's list paints ABOVE the floating panels, so while the cursor is
-// over that list the courtroom pass must NOT be pointer-fenced — even when the
-// cursor is simultaneously inside a floating panel's rect. Closed (or cursor off
-// the list), the panel fence behaves exactly as before.
-func TestOpenDropdownPunchesThroughPanelFence(t *testing.T) {
-	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
-	const w, h = int32(1000), int32(800)
+// TestOpenDropdownLayerStaysAboveFloatingPanel pins row input above a float without a screen-wide modal hold.
+func TestOpenDropdownLayerStaysAboveFloatingPanel(t *testing.T) {
+	a := floatLayerProbeApp(t)
+	a.showWidgets = true
+	const w, h = int32(320), int32(240)
+	r := a.extrasBoxRect(w, h)
+	const volumeRowCount = int32(4)
+	volY := r.Y + extrasTitleH + 4 + volumeRowCount*extrasVolRowH
+	g := extrasGridLayout(r, volY, int32(len(a.extrasWidgets())))
+	cell := g.cellRect(0, a.extrasScroll)
+	const rowH = int32(30)
+	control := sdl.Rect{X: cell.X, Y: cell.Y - rowH, W: cell.W, H: rowH}
+	options := []string{"white", "green", "red"}
+	id := uikit.ID("iccolor")
+	c := a.ctx
+	c.BeginFrame(0)
+	c.BeginDraw()
+	clickAt(c, control.X+control.W/2, control.Y+control.H/2)
+	c.Dropdown(id, control, options, 1)
+	c.FinishFrame()
+	c.BeginFrame(0)
+	c.BeginDraw()
+	c.Dropdown(id, control, options, 1)
+	c.FinishFrame()
 
-	// A floating panel is open and the cursor sits inside it: fenced (baseline).
-	a.activeScreen().showEvid = true
-	r := a.evidPanelRect(w, h)
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if !a.boxFencesPointer(w, h) {
-		t.Fatal("baseline: cursor over the evidence panel must fence the courtroom")
+	cur := 1
+	floatClicked := false
+	a.extrasWidgets()[0].run = func() { floatClicked = true }
+	baseClicked := false
+	probe := sdl.Rect{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2, W: floatProbeW, H: floatProbeH}
+	draw := func() {
+		a.findMouseOwner(w, h)
+		baseClicked = c.Pressable(uikit.ID("dropdown-float-probe"), probe, uikit.PressOpts{}).Clicked
+		next, changed := c.Dropdown(id, control, options, cur)
+		if changed {
+			cur = next
+		}
+		a.drawFloatingPanels(w, h)
+		c.FinishFrame()
 	}
+	c.BeginFrame(0)
+	c.BeginDraw()
+	draw()
+	clickOverFrames(c, probe.X+1, probe.Y+1, draw)
+	if cur != 0 {
+		t.Errorf("the open list over the floating panel selected row %d, want 0", cur)
+	}
+	if floatClicked {
+		t.Error("the list click also ran the Extras button beneath it")
+	}
+	if baseClicked {
+		t.Error("the list click also reached the widget beneath the floating panel")
+	}
+	if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the floating panel stopped blocking input away from the closed list")
+	}
+	a.showWidgets = false
+	if !floatProbeClick(a, w, h, probe) {
+		t.Error("the closed list or panel left a stale input layer behind")
+	}
+}
 
-	// An open dropdown whose flipped-up list covers that same spot: the list is
-	// visually on top, so the fence must stand down (input follows visuals).
-	const listW, rowH = 120, 30
-	openDropdownList(a.ctx, uikit.ID("iccolor"), sdl.Rect{X: r.X, Y: r.Y - rowH, W: listW, H: rowH}, []string{"white", "green", "red"})
-	if a.boxFencesPointer(w, h) {
-		t.Error("an open dropdown list over the panel must punch through the fence (dead-rows bug)")
-	}
+func TestOpenDropdownOutsidePressDoesNotReachFloat(t *testing.T) {
+	a := floatLayerProbeApp(t)
+	a.showWidgets = true
+	const w, h = int32(320), int32(240)
+	r := a.extrasBoxRect(w, h)
+	const volumeRowCount = int32(4)
+	volY := r.Y + extrasTitleH + 4 + volumeRowCount*extrasVolRowH
+	g := extrasGridLayout(r, volY, int32(len(a.extrasWidgets())))
+	cell := g.cellRect(0, a.extrasScroll)
+	control := sdl.Rect{X: 20, Y: 20, W: 100, H: 24}
+	options := []string{"one", "two"}
+	id := uikit.ID("outside-float-dropdown")
+	c := a.ctx
+	c.BeginFrame(0)
+	c.BeginDraw()
+	clickAt(c, control.X+control.W/2, control.Y+control.H/2)
+	c.Dropdown(id, control, options, 0)
+	c.FinishFrame()
+	c.BeginFrame(0)
+	c.BeginDraw()
+	c.Dropdown(id, control, options, 0)
+	c.FinishFrame()
 
-	// Cursor over the panel but OFF the list: the panel fences as usual.
-	pointAt(a.ctx, r.X+200, pointerY(a.ctx))
-	if a.ctx.OverOpenDropdown() {
-		t.Fatal("test geometry: cursor must be off the list")
+	floatClicked := false
+	a.extrasWidgets()[0].run = func() { floatClicked = true }
+	baseClicked := false
+	probe := sdl.Rect{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2, W: floatProbeW, H: floatProbeH}
+	draw := func() {
+		a.findMouseOwner(w, h)
+		baseClicked = c.Pressable(uikit.ID("dropdown-outside-float-probe"), probe, uikit.PressOpts{}).Clicked
+		c.Dropdown(id, control, options, 0)
+		a.drawFloatingPanels(w, h)
+		c.FinishFrame()
 	}
-	if !a.boxFencesPointer(w, h) {
-		t.Error("cursor off the open list must still fence over the panel")
+	c.BeginFrame(0)
+	c.BeginDraw()
+	draw()
+	clickOverFrames(c, probe.X+1, probe.Y+1, draw)
+	if c.OpenDropdown() != uikit.NoWidget {
+		t.Error("the outside press did not close the list")
 	}
-
-	// Dropdown closed: the stale list rect is never consulted.
-	pointAt(a.ctx, r.X+5, pointerY(a.ctx))
-	a.ctx.CloseDropdown()
-	if !a.boxFencesPointer(w, h) {
-		t.Error("a closed dropdown must not punch through (stale ddOpenList consulted?)")
+	if floatClicked || baseClicked {
+		t.Error("the outside press reached a widget beneath the open list")
+	}
+	c.BeginFrame(0)
+	c.BeginDraw()
+	draw()
+	clickOverFrames(c, probe.X+1, probe.Y+1, draw)
+	if !floatClicked {
+		t.Error("the Extras button stayed blocked after the list closed")
 	}
 }

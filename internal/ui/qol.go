@@ -570,7 +570,7 @@ func (a *App) hkSheetRect(w, h int32) sdl.Rect {
 }
 
 // hkSheetFencesPointer reports whether the screen pass should ignore the pointer because the sheet owns it: open and
-// hovered, or mid drag or resize, so a fast drag cannot leak presses beneath. boxFencesPointer covers the courtroom.
+// hovered, or mid drag or resize, so a fast drag cannot leak presses beneath.
 func (a *App) hkSheetFencesPointer(w, h int32) bool {
 	if !a.showHotkeys {
 		return false

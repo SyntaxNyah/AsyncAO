@@ -492,7 +492,7 @@ const (
 )
 
 // toolboxPiecesRect is wherever the user last dragged the panel (a floatWin), or bottom-right the first time.
-// boxFencesPointer and the draw share it, as a mismatch leaks a click through the panel.
+// The courtroom's pointer fence and the draw share it, as a mismatch leaks a click through the panel.
 func (a *App) toolboxPiecesRect(w, h int32) sdl.Rect {
 	panelH := a.toolboxPiecesContentH() + toolboxPiecesHeaderH + toolboxPiecesFooterH
 	if panelH > toolboxPiecesMaxH {
@@ -626,13 +626,12 @@ func (a *App) drawToolboxPieces(id uikit.WidgetID, w, h int32) {
 	if !a.toolboxPinned || !a.toolboxPieces {
 		return
 	}
-	// Must match boxFencesPointer, which returns early on !extrasSurfaceLive, or a blocking modal would leak a click
-	// here.
+	// Must match floatAtCursor, which skips this panel without extrasSurfaceLive, or a blocking modal would leak a click.
 	if !a.extrasSurfaceLive() {
 		return
 	}
 	// The palette draws on top but neither is modal, and this panel polls input first and would eat clicks under the
-	// palette's rows. boxFencesPointer reads the same flag.
+	// palette's rows. floatAtCursor reads the same flag.
 	if a.paletteOpen {
 		return
 	}

@@ -7,32 +7,24 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
-// TestEvidencePanelNonBlocking pins issue #5: the evidence panel is a non-blocking
-// floating box now, so opening it does NOT fence the whole courtroom (you can keep
-// chatting / follow the log) — only the cursor being OVER the panel fences.
-func TestEvidencePanelNonBlocking(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
+// TestEvidencePanelLayerBlocksOnlyItsFootprint pins issue #5 through clicks around the real panel.
+func TestEvidencePanelLayerBlocksOnlyItsFootprint(t *testing.T) {
+	a := floatLayerProbeApp(t)
 	const w, h = int32(1000), int32(800)
-
 	a.activeScreen().showEvid = true
 	if a.courtModalOpen() {
 		t.Error("evidence open must NOT be a blocking modal — chat stays live (#5)")
 	}
 	r := a.evidPanelRect(w, h)
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if !a.boxFencesPointer(w, h) {
-		t.Error("cursor over the evidence panel must fence the courtroom (clicks can't leak)")
+	if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the widget beneath the evidence panel received its click")
 	}
-	pointAt(a.ctx, r.X+r.W+50, r.Y+r.H+50)
-	if a.boxFencesPointer(w, h) {
-		t.Error("cursor clear of the evidence panel must NOT fence — the courtroom stays live")
+	if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
+		t.Error("the evidence panel blocked a widget outside its footprint")
 	}
 	a.activeScreen().showEvid = false
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if a.boxFencesPointer(w, h) {
-		t.Error("a closed evidence panel must never fence")
+	if !floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the closed evidence panel still blocked input")
 	}
 }
 

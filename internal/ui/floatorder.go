@@ -51,6 +51,11 @@ type floatID struct {
 	item  int
 }
 
+// widgetID returns the stable kit id for this floating window.
+func (id floatID) widgetID() uikit.WidgetID {
+	return uikit.ID("floating-window").At(int(id.layer)).At(id.item)
+}
+
 // floatOpen reports whether a panel is open in the main window, even if a full-screen popup hides it for now.
 func (a *App) floatOpen(id floatID) bool { return !a.floatIsOut[id.layer] && a.panelShown(id) }
 
@@ -314,21 +319,37 @@ func (a *App) findMouseOwner(w, h int32) {
 	}
 	// A quick click can arrive pressed and released within one frame.
 	newPress := c.Pressed() && !wasHeld
-	if newPress && !a.aboveFloats() {
+	if newPress && c.HasCapture(uikit.NoWidget) && !a.aboveFloats() {
 		a.raiseFloat(a.mouseOwner)
 	}
 }
 
-// aboveFloats reports whether a menu, picker or open dropdown over the windows takes a press at the cursor.
+// aboveFloats reports whether a legacy menu, modal or open dropdown suppresses raising a window.
 func (a *App) aboveFloats() bool {
 	c := a.ctx
 	mx, my := c.Mouse()
-	return c.UnderOverlay(mx, my) || (c.Modal() && !a.layoutEdit)
+	return c.UnderOverlay(mx, my) || c.OpenDropdown() != uikit.NoWidget || (c.Modal() && !a.layoutEdit)
 }
 
-// ownsMouse reports whether floating window id may react to the mouse; every other one draws with it hidden.
+// floatHover uses an uncaptured layer hit for drawFloat windows and the legacy raw hit for deferred kinds.
+func (a *App) floatHover(r sdl.Rect) bool {
+	if a.drawnFloat != floatNone {
+		return a.ctx.HasCapture(uikit.NoWidget) && a.ctx.Hovering(r)
+	}
+	return a.ctx.MouseIn(r)
+}
+
+// floatDragHover keeps a continuous float drag active after its initial press capture settles.
+func (a *App) floatDragHover(r sdl.Rect) bool {
+	if a.drawnFloat != floatNone {
+		return a.ctx.Hovering(r) && (!a.ctx.Pressed() || a.ctx.HasCapture(uikit.NoWidget))
+	}
+	return a.ctx.MouseIn(r)
+}
+
+// ownsMouse reports whether a deferred always-on-top window may react to the mouse.
 func (a *App) ownsMouse(id floatID) bool {
-	// An open dropdown already blocks every other widget, and its own window must see the click that closes it.
+	// An open dropdown keeps its owner window eligible for the closing click.
 	return a.ctx.OpenDropdown() != uikit.NoWidget || id == a.mouseOwner
 }
 

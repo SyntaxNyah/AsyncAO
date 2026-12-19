@@ -140,7 +140,7 @@ func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.movePopup(handle, pressed)
 		return
 	}
-	if *pressed && c.MouseIn(handle) {
+	if *pressed && a.floatHover(handle) {
 		*pressed = false
 		r := a.favBoxRect(w, h)
 		a.activeScreen().favBoxDragging = true

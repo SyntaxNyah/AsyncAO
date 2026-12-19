@@ -362,8 +362,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	if a.activeScreen().confirmDisconnect || a.pendingCloseTab != nil || a.tabRename != nil || a.activeScreen().hidePrompt != "" || a.showQuitConfirm || a.makerExportPack > 0 || a.activeScreen().disconnectDlg.open || a.serverNoticeDlg.open || a.fontWarnDlg.open || a.activeScreen().evidDiscardConfirm || a.activeScreen().evidServerPickerOpen || demoBrowser.open {
 		a.ctx.BlockPointer()
 	} else if a.hkSheetFencesPointer(winW, winH) {
-		// The kit has no z-aware input, so with the cursor on the sheet the screens draw pointer-blind.
-		// The courtroom pass applies the same rule via boxFencesPointer.
+		// The hotkey sheet still uses its own pointer fence.
 		a.ctx.BlockPointer()
 	}
 
@@ -407,9 +406,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 			a.drawCharSelect(winW, winH)
 		case ScreenCourtroom:
 			a.drawCourtroom(winW, winH)      // primary always full-screen; the pinned server floats on top
-			a.drawFloatingPanels(winW, winH) // non-blocking Extras + Pair + the floating client window, on top of the live courtroom (input already restored)
-			// Here because boxFencesPointer runs the courtroom pass pointer-blind while the cursor is over the panel.
-			// It checks toolboxPinned and toolboxPieces itself, so modals suppress it.
+			a.drawFloatingPanels(winW, winH) // non-blocking Extras + Pair + the floating client window, on top of the live courtroom
 			// The editor block claims the modal for the whole pass, and unblocking leaves it: release it for this draw.
 			editingLayout := a.classicEdit || a.layoutEdit
 			if editingLayout {

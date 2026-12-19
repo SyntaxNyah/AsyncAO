@@ -14,6 +14,7 @@ import (
 const (
 	previewZoomButtonW = int32(22)
 	previewZoomButtonH = int32(18)
+	previewLayerName   = "sprite-preview"
 )
 
 var (
@@ -46,7 +47,6 @@ type previewBox struct {
 	previewDragStart         [2]int32
 	previewDragBase          [2]int32
 	previewFrameRect         sdl.Rect
-	previewFence             previewFenceLatch
 	previewUserH             int32
 	previewResize            bool
 	previewResizeFrom        int32
@@ -258,7 +258,12 @@ func (p *previewBox) closeSpritePreviewOnLeave() {
 		p.closeSpritePreview()
 		return
 	}
-	overBox := c.Hovering(p.previewFrameRect)
+	overBox := false
+	if p.previewFrameRect.W > 0 && p.previewFrameRect.H > 0 {
+		c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), p.previewFrameRect)
+		overBox = c.Hovering(p.previewFrameRect)
+		c.PopLayer()
+	}
 	// The trigger id goes stale when the trigger stops drawing, so a bare id would hold close-on-leave open forever.
 	trigger, armed := c.HoverPreviewTrigger()
 	overTrigger := armed && c.Hovering(trigger)
@@ -307,27 +312,6 @@ func (p *previewBox) overlayPreviewCloseEdge() {
 	p.overlayPreviewBase = ""
 }
 
-// previewOwnerMark is the mark for PushOverlayOwner: our publication, else the current registry depth, which suspends
-// nothing. A zero mark would suspend every rect in the registry.
-func (p *previewBox) previewOwnerMark() int {
-	if p.previewFence.on {
-		return p.previewFence.mark
-	}
-	return p.owner.ctx.OverlayMark()
-}
-
-// fenceSpritePreview publishes the box's footprint as an overlay block, so a click on it does not also fire rows
-// beneath. Call after fenceCompactToolbox; the footprint is last frame's rect.
-func (p *previewBox) fenceSpritePreview() {
-	c := p.owner.ctx
-	p.previewFence = previewFenceLatch{mark: c.OverlayMark()}
-	if p.previewBase == "" || p.previewFrameRect.W <= 0 || p.previewFrameRect.H <= 0 {
-		return
-	}
-	c.AddOverlay(p.previewFrameRect)
-	p.previewFence.on = true
-}
-
 // drawSpritePreview shows the previewed sprite, captioned with name when it is not empty.
 func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	a := p.owner
@@ -337,9 +321,6 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 		p.previewOutName, p.previewFrameRect = name, sdl.Rect{}
 		return
 	}
-	// fenceSpritePreview would also block this box's own buttons, so suspend it for them.
-	prevOwner := c.PushOverlayOwner(p.previewOwnerMark())
-	defer c.PopOverlayOwner(prevOwner)
 	env := p.env()
 	page, ok := p.view.pageForSource(env)
 	ready := ok && len(page.Frames) > 0
@@ -382,6 +363,8 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 	dst := sdl.Rect{X: value.Clamp(baseX+p.previewOffX, pad, hiX), Y: value.Clamp(baseY+p.previewOffY, pad, hiY), W: pw, H: ph}
 	frame := sdl.Rect{X: dst.X - 4, Y: dst.Y - 4, W: dst.W + 8, H: dst.H + 8 + previewCaptionH}
 	p.previewFrameRect = frame // cached for handlePreviewInput (wheel zoom + drag + resize)
+	c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), frame)
+	defer c.PopLayer()
 	c.Fill(frame, uikit.ColPanel)
 	c.Border(frame, uikit.ColAccent)
 	if p.previewZoom > 1 {
@@ -440,17 +423,16 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	a := p.owner
 	c := a.ctx
 	mx, my := c.Mouse()
-	// Clear before any early return, so a pass that publishes nothing can't replay a courtroom frame's stale mark into
-	// PushOverlayOwner.
-	p.previewFence = previewFenceLatch{}
 	if p.previewBase == "" {
 		p.previewDrag = false
 		return
 	}
 	box := p.previewFrameRect
-	if box.W == 0 { // no preview drawn yet
+	if box.W <= 0 || box.H <= 0 { // no preview drawn yet
 		return
 	}
+	c.PushLayer(uikit.LayerFloating, uikit.ID(previewLayerName), box)
+	defer c.PopLayer()
 	// The top-right chrome claims the click before the drag-start below.
 	detachB, pinB, closeB := previewDetachRect(box), previewPinRect(box), previewCloseRect(box)
 	if c.Pressable(previewPopupButtonID.With("b"), detachB, uikit.PressOpts{}).Clicked {
@@ -497,7 +479,7 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	if c.Hovering(grip) {
 		c.SetCursor(sdl.CursorResizeCorner)
 	}
-	if c.MouseDown() && !p.previewResize && !p.previewDrag && c.Hovering(grip) {
+	if c.MouseDown() && c.HasCapture(uikit.NoWidget) && !p.previewResize && !p.previewDrag && c.Hovering(grip) {
 		p.previewResize = true
 		p.previewResizeFrom = my
 		p.previewResizeBase = p.previewUserH
@@ -521,7 +503,7 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 		a.movePopup(sdl.Rect{X: body.X, Y: body.Y + chrome, W: body.W, H: body.H - chrome}, &pressed)
 		return
 	}
-	if c.MouseDown() && !p.previewDrag && c.Hovering(body) && !c.Hovering(detachB) && !c.Hovering(pinB) && !c.Hovering(closeB) {
+	if c.MouseDown() && c.HasCapture(uikit.NoWidget) && !p.previewDrag && c.Hovering(body) && !c.Hovering(detachB) && !c.Hovering(pinB) && !c.Hovering(closeB) {
 		p.previewDrag = true
 		p.previewDragMoved = false
 		p.previewDragStart = [2]int32{mx, my}

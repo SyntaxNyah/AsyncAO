@@ -56,7 +56,7 @@ func TestWheelGoesToTopmostScrollable(t *testing.T) {
 	}
 }
 
-func TestWheelDoesNotFallThroughModal(t *testing.T) {
+func TestWheelFollowsOpenDropdownLayer(t *testing.T) {
 	const (
 		controlX    = int32(20)
 		controlY    = int32(20)
@@ -75,17 +75,10 @@ func TestWheelDoesNotFallThroughModal(t *testing.T) {
 	if got := c.OpenDropdown(); got != id {
 		t.Fatalf("open dropdown = %v, want %v", got, id)
 	}
-	if !c.Modal() {
-		t.Fatal("an open dropdown must hold the modal pointer fence")
-	}
-
 	listX, listY := control.X+listInset, control.Y+control.H+listInset
 	wheelTestFrame(c, wheelTestMotion(listX, listY))
 	wheelTestClick(c, listX, listY, sdl.BUTTON_RIGHT)
 	c.Dropdown(id, control, options, 0)
-	if !c.OverOpenDropdown() {
-		t.Fatal("the test point must be over the open list")
-	}
 	before, ok := c.DropdownRowRightClicked(id)
 	if !ok || before != 0 {
 		t.Fatalf("row before wheel = %d, ok = %v; want row 0, true", before, ok)
@@ -105,10 +98,7 @@ func TestWheelDoesNotFallThroughModal(t *testing.T) {
 	outsideX, outsideY := int32(harnessW-1), int32(harnessH-1)
 	wheelTestFrame(c, wheelTestMotion(outsideX, outsideY), wheelTestWheel(downTicks))
 	c.Dropdown(id, control, options, 0)
-	if c.OverOpenDropdown() {
-		t.Fatal("the outside test point must not be over the open list")
-	}
-	if got := c.WheelIn(under); got != 0 {
-		t.Fatalf("WheelIn beneath the modal outside its list = %d, want 0", got)
+	if got := c.WheelIn(under); got != downTicks {
+		t.Fatalf("WheelIn outside the open list = %d, want %d", got, downTicks)
 	}
 }

@@ -1,8 +1,7 @@
 package ui
 
 // The floating Extras box: a non-blocking panel for AsyncAO features an AO2 theme has no button for.
-// The kit has no z-aware input, so the courtroom pass runs pointer-blind only while the cursor is over a box
-// (boxFencesPointer), then the boxes draw last with real input. Every box shares one per-frame press edge.
+// Floating windows draw last in their kit layers and share one per-frame press edge.
 
 import (
 	"strconv"
@@ -281,7 +280,7 @@ func (a *App) extrasSurfaceLive() bool {
 
 // extrasBoxRect is the main box's rect, clamped on-screen: dragged position once placed, else centred near the top.
 func (a *App) extrasBoxRect(w, h int32) sdl.Rect {
-	// Seed here so boxFencesPointer and the draw agree on frame one.
+	// Seed here so floatRect and the draw agree on frame one.
 	a.seedExtrasFromSlot(w, h)
 	bw, bh := extrasBoxW, extrasBoxH
 	if a.extrasUserW > 0 {
@@ -372,32 +371,12 @@ func (a *App) widgetDetached(id int) bool {
 	return false
 }
 
-// boxFencesPointer reports whether the courtroom pass should run pointer-blind: a box is under the cursor or a drag or
-// resize is in flight. floatorder.go decides which one.
-func (a *App) boxFencesPointer(w, h int32) bool {
-	if a.pinnedPass { // the pinned server's view draws inside a floating window, with the mouse already parked
-		return true
-	}
-	// An open dropdown's list paints above the panels and resolves clicks with raw PointIn, so with the cursor over it
-	// the courtroom pass must not run pointer-blind, or the list's rows go dead.
-	if a.ctx.OverOpenDropdown() {
-		return false
-	}
-	// The sprite preview fences during its gesture, because blanking mouseDown ends a log drag-selection underneath;
-	// not while merely hovered, since it paints inside the courtroom pass and a fence would kill its own zoom buttons.
-	if a.extrasSurfaceLive() && (a.previewDrag || a.previewResize) {
-		return true
-	}
-	a.updateFloatOrder()
-	return a.mouseOwner.layer != floatNone || a.movingFloat().layer != floatNone || a.floatAtCursor(w, h).layer != floatNone
-}
-
 // handleExtrasDrag moves the main box by its title bar; pressed is zeroed when this handle grabs it, one press one box.
 func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	wasDragging := a.extrasDragging
-	if *pressed && c.MouseIn(handle) {
+	if *pressed && a.floatHover(handle) {
 		*pressed = false
 		r := a.extrasBoxRect(w, h)
 		a.extrasDragging = true
@@ -425,7 +404,7 @@ func (a *App) handleDetachedDrag(i int, handle sdl.Rect, w, h int32, pressed *bo
 	c := a.ctx
 	mx, my := c.Mouse()
 	wasDragging := a.extrasDetachDragging && a.extrasDetachIdx == i // detect this box's drag-end frame
-	if *pressed && c.MouseIn(handle) {
+	if *pressed && a.floatHover(handle) {
 		*pressed = false
 		a.extrasDetachDragging = true
 		a.extrasDetachIdx = i
@@ -458,7 +437,6 @@ func (a *App) detachWidget(id int, mx, my int32) {
 	a.extrasDetached = append(a.extrasDetached, detachedWidget{id: id, x: x, y: y})
 	a.extrasDetachDragging = true
 	a.extrasDetachIdx = len(a.extrasDetached) - 1
-	a.mouseOwner = floatID{floatTornWidget, id} // the drag carries on in the new box
 	a.extrasGrabDX, a.extrasGrabDY = mx-x, my-y
 }
 
@@ -491,7 +469,7 @@ func (a *App) reattachWidget(i int) {
 	a.extrasDetachDragging = false
 }
 
-// reconstructTornWidgets re-tears widgets a prior session left torn, once per session, before boxFencesPointer runs.
+// reconstructTornWidgets re-tears widgets a prior session left torn, once per session, before the floats draw.
 // It runs from drawCourtroom because a detachedWidget stores pixels and needs the window size.
 // Unknown ids are ignored, not deleted, so a downgrade round-trips.
 func (a *App) reconstructTornWidgets(w, h int32) {
@@ -524,7 +502,7 @@ func (a *App) reconstructTornWidgets(w, h int32) {
 func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 	c := a.ctx
 	mx, my := c.Mouse()
-	if *pressed && c.MouseIn(cell) {
+	if *pressed && a.floatHover(cell) {
 		*pressed = false
 		a.extrasPressing = true
 		a.extrasPressID = id
@@ -578,11 +556,10 @@ func (a *App) drawFloatingPanels(w, h int32) {
 			c.TakeClick() // a finished drag/resize isn't a click on whatever's now underneath
 		}
 	}
-	// A menu or picker above the windows blocks their widgets, but title bars and grips test the press directly.
-	if a.aboveFloats() {
-		pressed = false
-	}
 	a.updateFloatOrder()
+	if a.mouseOwner.layer >= floatPieces { // Deferred always-on-top kinds still own the legacy pointer fence.
+		defer c.RestorePointer(c.HidePointer())
+	}
 	for i := 0; i < len(a.floatZ); i++ {
 		if a.floatOpen(a.floatZ[i]) { // one drawn before it may have closed it
 			a.drawFloat(a.floatZ[i], w, h, &pressed)
@@ -595,9 +572,9 @@ func (a *App) drawFloatingPanels(w, h int32) {
 
 // drawFloat draws one floating window. pressed is the frame's press edge, which the window that takes it clears.
 func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
-	if c := a.ctx; !a.ownsMouse(id) {
-		defer c.RestorePointer(c.HidePointer())
-	}
+	c := a.ctx
+	c.PushLayer(uikit.LayerFloating, id.widgetID(), a.floatRect(id, w, h))
+	defer c.PopLayer()
 	a.drawnFloat = id.layer
 	defer func() { a.drawnFloat = floatNone }()
 	switch id.layer {
@@ -817,7 +794,7 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
 	mx, my := c.Mouse()
 	wasResizing := a.extrasResizing
-	if *pressed && c.MouseIn(grip) {
+	if *pressed && a.floatHover(grip) {
 		*pressed = false
 		a.extrasResizing = true
 		a.extrasBoxX, a.extrasBoxY = r.X, r.Y // pin the corner so resizing doesn't re-center
@@ -848,7 +825,7 @@ func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed 
 	c := a.ctx
 	mx, my := c.Mouse()
 	wasResizing := a.extrasDetachResizing && a.extrasDetachIdx == i // detect this box's resize-end frame
-	if *pressed && c.MouseIn(grip) {
+	if *pressed && a.floatHover(grip) {
 		*pressed = false
 		a.extrasDetachResizing = true
 		a.extrasDetachIdx = i

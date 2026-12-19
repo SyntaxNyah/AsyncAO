@@ -119,8 +119,8 @@ func (c *Ctx) SuspendModal() ModalToken {
 // RestoreModal puts back the modal state SuspendModal set aside.
 func (c *Ctx) RestoreModal(t ModalToken) { c.modalOn = t.on }
 
-// CloseDropdown closes the open dropdown and gives the pointer back at the next frame.
-func (c *Ctx) CloseDropdown() { c.ddOpen, c.modalRelease = NoWidget, true }
+// CloseDropdown closes the open dropdown.
+func (c *Ctx) CloseDropdown() { c.ddOpen = NoWidget }
 
 // Key is this frame's plain key press, 0 for none or once taken; Ctrl chords arrive on Hotkey instead.
 func (c *Ctx) Key() sdl.Keycode { return c.keyPressed }

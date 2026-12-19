@@ -483,11 +483,6 @@ func (c *Ctx) ResetCaret() { c.caretField = NoWidget }
 // OpenDropdown is the id of the open dropdown, "" for none.
 func (c *Ctx) OpenDropdown() WidgetID { return c.ddOpen }
 
-// OverOpenDropdown reports the pointer over the open dropdown's list.
-func (c *Ctx) OverOpenDropdown() bool {
-	return c.ddOpen != NoWidget && PointIn(c.mouseX, c.mouseY, c.ddOpenList)
-}
-
 // SetCursor asks for the pointer shape this frame.
 func (c *Ctx) SetCursor(shape sdl.SystemCursor) { c.cursor = shape }
 
@@ -1306,6 +1301,7 @@ func (c *Ctx) keyHeld(key sdl.Keycode) bool {
 // ddDraw is one deferred dropdown overlay: geometry resolves at Dropdown call time, FinishFrame only paints, so the
 // list stacks above later widgets.
 type ddDraw struct {
+	id      WidgetID
 	list    sdl.Rect
 	options []string
 	cur     int
@@ -1322,7 +1318,7 @@ const ddMaxVisibleRows = 12
 const ddNoRow = -1
 
 // Dropdown is a click-to-open selector. Closed, it shows the current or pending wheel pick and a chevron; open, the list
-// paints above everything and the pointer is modally captured. Returns the (possibly new) index and whether it changed.
+// paints and hit-tests in the popover layer. Returns the (possibly new) index and whether it changed.
 func (c *Ctx) Dropdown(id WidgetID, r sdl.Rect, options []string, cur int) (int, bool) {
 	return c.dropdownEx(id, r, options, cur, 0, 0, nil)
 }
@@ -1497,14 +1493,10 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 		}
 	}
 
-	// Modal capture: while open the dropdown owns the pointer until close releases it (next BeginFrame), so Hovering()
-	// is blank for every other widget. The dropdown itself uses raw PointIn().
-	c.modalOn = true
-	// Publish the open list rect for the app's floating-panel pointer blocking: the list paints above the floating panels, so input must follow
-	// while the cursor is over it.
-	c.ddOpenList = list
+	c.PushLayer(LayerPopover, id, list)
+	defer c.PopLayer()
 
-	// Wheel scrolls long lists (raw hit test, since Hovering() is blocked while open).
+	// Wheel scrolls long lists; raw hit tests keep the open list's own input independent of other fences.
 	contentH := int32(len(options)) * rowH
 	if ticks := c.takeWheel(PointIn(c.mouseX, c.mouseY, list)); ticks != 0 {
 		c.ddScroll -= ticks * rowH
@@ -1518,7 +1510,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 
 	// Interaction resolves now; painting defers. The open list takes every new press, so its release clicks nothing
 	// else. A press on the control or away from the list closes it; a row is picked by a press and release on it.
-	// Raw hit tests: the dropdown owns the pointer, past the blocking.
+	// Raw hit tests keep row selection independent of the other pointer fences.
 	if c.pressFresh && c.capture != id {
 		c.capture = id
 		c.ddPressRow = ddNoRow
@@ -1526,7 +1518,6 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 			c.ddPressRow = int((c.downY - list.Y + c.ddScroll) / rowH)
 		} else {
 			c.ddOpen = NoWidget
-			c.modalRelease = true
 		}
 	}
 	if c.clicked && c.capture == id && c.ddOpen == id {
@@ -1535,11 +1526,10 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 		if PointIn(c.mouseX, c.mouseY, list) && idx == c.ddPressRow && idx >= 0 && idx < len(options) {
 			next, changed = idx, idx != cur
 			c.ddOpen = NoWidget
-			c.modalRelease = true
 		}
 	}
 	c.ddDraws = append(c.ddDraws, ddDraw{
-		list: list, options: options, cur: next, scroll: c.ddScroll, rowH: rowH,
+		id: id, list: list, options: options, cur: next, scroll: c.ddScroll, rowH: rowH,
 		thumbW: thumbW, thumb: thumb,
 	})
 	c.ddHitID, c.ddHitList, c.ddHitRowH, c.ddHitScroll, c.ddHitRows = id, list, rowH, c.ddScroll, len(options)
@@ -1731,6 +1721,7 @@ func (c *Ctx) FinishFrame() {
 	c.applyCursor()
 	for i := range c.ddDraws {
 		d := &c.ddDraws[i]
+		c.PushLayer(LayerPopover, d.id, d.list)
 		c.Fill(d.list, ColPanel)
 		c.Border(d.list, ColAccent)
 		y := d.list.Y - d.scroll
@@ -1754,6 +1745,7 @@ func (c *Ctx) FinishFrame() {
 			// Same as the closed control: an open row can show a saved showname or server name, so it must not box.
 			c.labelCoveringCentered(labelX, row.Y, d.rowH, row.X+row.W-labelX-ddTextPadX, opt, ColText)
 		}
+		c.PopLayer()
 	}
 	c.ddDraws = c.ddDraws[:0]
 }

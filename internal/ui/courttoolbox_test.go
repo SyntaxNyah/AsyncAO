@@ -135,7 +135,7 @@ func TestEditLayoutHotkey(t *testing.T) {
 // TestToolboxPiecesPanelClickable is the recon-demanded regression for the FIX 1
 // BLOCKER: a click on a checkbox row INSIDE the pinned pieces panel must actually
 // toggle the piece. The bug was that drawToolboxPieces ran inside drawCourtroom's
-// fenced pass — boxFencesPointer blanks the pointer for the WHOLE pass while the
+// fenced pass — the courtroom fence blanks the pointer for the WHOLE pass while the
 // cursor is over the panel, so every checkbox/scrollbar/Close was dead. Moving the
 // draw post-courtroom (app.go, input restored) fixes it. This test drives
 // drawToolboxPieces directly with a real (unfenced) pointer over the first row and
@@ -181,7 +181,7 @@ func TestToolboxPiecesPanelClickable(t *testing.T) {
 	}
 
 	// Case 2 (the old bug): the SAME cursor + click, but with the ctx fenced exactly
-	// as boxFencesPointer did inside drawCourtroom. Re-show the piece, fence, and
+	// as the courtroom fence does inside drawCourtroom. Re-show the piece, fence, and
 	// re-click: the fence blanks the pointer, so the checkbox must NOT toggle. This
 	// pins WHY the draw had to move out of the fenced pass.
 	a.setPanelHidden(firstID, false)

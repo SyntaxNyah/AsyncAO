@@ -8,96 +8,68 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// Issues #37 and #36, both reported against the sprite-preview box.
-//
-// #37 "Buttons over other ui elements do not block mouse input behind them —
-// I keep accidentally playing a song": the hover-preview box floats over the
-// right-hand column, so the music row it covers took the same click that
-// dismissed the box, and the track started playing. The kit is immediate-mode
-// and single-pass, so the row (drawn far earlier) had no way to know the box
-// was coming — that is what the overlay-fence registry is for.
-//
-// #36 "Window Dragging does not prevent other mouse inputs": dragging the box
-// across the IC log ALSO drag-selected the log text underneath, because
-// handleLogSelect keeps a live selection alive on a bare c.mouseDown that
-// nothing had claimed.
+func previewTestBox() sdl.Rect {
+	return sdl.Rect{X: 900, Y: 300, W: 260, H: 300}
+}
 
-// previewTestBox is the box footprint these tests place, and previewTestRow is a
-// music-row-shaped widget drawn EARLY in the same pass that the box lands on top
-// of. The row extends to the LEFT of the box so the tests can prove the fence is
-// rect-scoped rather than a modalOn-style blanket.
-var (
-	previewTestBox = sdl.Rect{X: 900, Y: 300, W: 260, H: 300}
-	previewTestRow = sdl.Rect{X: 700, Y: 320, W: 400, H: 24}
-)
+func previewTestRow() sdl.Rect {
+	return sdl.Rect{X: 700, Y: 320, W: 400, H: 24}
+}
 
-// previewFenceApp is a live courtroom with a preview box already drawn once (the
-// box rect is last frame's latch — the same one handlePreviewInput has always
-// hit-tested against).
-func previewFenceApp(t *testing.T) *App {
+func previewLayerApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
 	a.activeState().sess = courtroom.NewOfflineSession()
 	a.activeState().room = &courtroom.Courtroom{}
 	a.previewBase = "characters/Phoenix/(a)normal"
-	a.previewFrameRect = previewTestBox
+	a.previewFrameRect = previewTestBox()
 	return a
 }
 
-// TestPreviewFenceBlocksRowBeneath is #37's core contract: once the box's
-// footprint is published, the music row it covers neither hovers nor fires, while
-// the part of the row sticking out from under the box stays live.
-func TestPreviewFenceBlocksRowBeneath(t *testing.T) {
-	a := previewFenceApp(t)
-	c := a.ctx
-	// Cursor over the overlap: inside both the row and the box.
-	pointAt(c, previewTestBox.X+20, previewTestRow.Y+5)
-	click(c)
-	press(c) // a click also needs the press origin
-
-	// Baseline — this is the bug as reported.
-	if !c.Hovering(previewTestRow) || !c.Pressable(uikit.ID("TestPreviewFenceBlocksRowBeneath/previewTestRow"), previewTestRow, uikit.PressOpts{}).Clicked {
-		t.Fatal("test setup: the cursor must start over the buried music row")
-	}
-
-	a.fenceSpritePreview()
-	if !a.previewFence.on {
-		t.Fatal("a preview drawn last frame must publish its footprint")
-	}
-	if c.Hovering(previewTestRow) {
-		t.Error("a music row under the preview box must not hover (#37)")
-	}
-	if c.Pressable(uikit.ID("TestPreviewFenceBlocksRowBeneath/previewTestRow"), previewTestRow, uikit.PressOpts{}).Clicked {
-		t.Error("a music row under the preview box must not fire — this is the track that played (#37)")
-	}
-
-	// The box owns its own pixels: its − / + zoom buttons and pinned × must survive
-	// the fence it just published, or the fix trades one dead click for another.
-	prev := c.PushOverlayOwner(a.previewOwnerMark())
-	if !c.Hovering(previewTestBox) {
-		t.Error("inside pushOverlayOwner the box must hit-test its OWN widgets")
-	}
-	c.PopOverlayOwner(prev)
-
-	// Rect-scoped, not a blanket: the exposed left end of the row is still clickable.
-	pointAt(c, previewTestRow.X+5, previewTestRow.Y+5)
-	press(c)
-	if !c.Hovering(previewTestRow) {
-		t.Error("the row where the box does NOT cover it must stay live — a fence covers its rect, not the frame")
+func previewProbeDraw(a *App, row sdl.Rect, clicked *bool) func() {
+	return func() {
+		a.handlePreviewInput(uikit.ID("preview-layer-input"))
+		*clicked = a.ctx.Pressable(uikit.ID("preview-under-row"), row, uikit.PressOpts{}).Clicked
 	}
 }
 
-// TestPreviewFencePublishesNothingWhenNoBox pins the other half of the
-// draw-vs-fence agreement rule: a fence over pixels nothing painted eats clicks,
-// which is the mirror image of the leak being fixed. It also pins the mark
-// fallback — with nothing published, the box's owner-suspend must suspend NOTHING,
-// or a preview drawn on a pass that never fences (char select) would
-// become immune to the menu bar's open pane above it.
-func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
+func previewProbeClick(a *App, draw func(), x, y int32) {
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	draw()
+	clickOverFrames(a.ctx, x, y, draw)
+}
+
+func TestPreviewLayerBlocksRowBeneath(t *testing.T) {
+	a := previewLayerApp(t)
+	a.previewPinned = true
+	box, row := previewTestBox(), previewTestRow()
+	clicked := false
+	draw := previewProbeDraw(a, row, &clicked)
+	previewProbeClick(a, draw, box.X+20, row.Y+5)
+	if clicked {
+		t.Error("the row beneath the preview received its click")
+	}
+	previewProbeClick(a, draw, row.X+5, row.Y+5)
+	if !clicked {
+		t.Error("the preview blocked the exposed part of the row")
+	}
+}
+
+func TestPreviewLayerKeepsOwnControlsClickable(t *testing.T) {
+	a := previewLayerApp(t)
+	a.previewPinned, a.previewZoom = true, 1
+	_, plus, _ := previewZoomRects(previewTestBox())
+	draw := func() { a.handlePreviewInput(uikit.ID("preview-layer-input")) }
+	previewProbeClick(a, draw, plus.X+plus.W/2, plus.Y+plus.H/2)
+	if a.previewZoom != 2 {
+		t.Errorf("the preview's zoom button left the zoom at %d, want 2", a.previewZoom)
+	}
+}
+
+func TestPreviewLayerPublishesNothingWhenNoBox(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		// Takes the subtest's OWN app: a closure over an app built out here would
-		// mutate the wrong one and every case would silently pass.
+		name  string
 		apply func(*App)
 	}{
 		{"no preview up", func(a *App) { a.previewBase = "" }},
@@ -105,128 +77,104 @@ func TestPreviewFencePublishesNothingWhenNoBox(t *testing.T) {
 		{"zero-height rect", func(a *App) { a.previewFrameRect = sdl.Rect{X: 900, Y: 300, W: 260} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := previewFenceApp(t)
-			c := a.ctx
-			pointAt(c, previewTestBox.X+20, previewTestRow.Y+5)
+			a := previewLayerApp(t)
 			tc.apply(a)
-			a.fenceSpritePreview()
-			if a.previewFence.on {
-				t.Error("nothing is painted there — publishing a fence would eat live clicks")
-			}
-			if !c.Hovering(previewTestRow) {
-				t.Error("the row must stay live when no box covers it")
+			box, row := previewTestBox(), previewTestRow()
+			clicked := false
+			draw := previewProbeDraw(a, row, &clicked)
+			previewProbeClick(a, draw, box.X+20, row.Y+5)
+			if !clicked {
+				t.Error("an empty preview blocked the row beneath it")
 			}
 		})
 	}
+}
 
-	// The unpublished mark must not suspend an EARLIER publisher's fence.
-	a := previewFenceApp(t)
-	c := a.ctx
+func TestPreviewWithoutBoxKeepsEarlierOverlayBlocking(t *testing.T) {
+	a := previewLayerApp(t)
 	a.previewBase = ""
-	someoneElse := sdl.Rect{X: 0, Y: 0, W: 1280, H: 22} // stand-in for the menu bar strip
-	c.AddOverlay(someoneElse)
-	a.fenceSpritePreview()
-	prev := c.PushOverlayOwner(a.previewOwnerMark())
-	pointAt(c, 100, 10)
-	if c.Hovering(someoneElse) {
-		t.Error("a box that published nothing must still yield to what is painted above it")
+	menu := sdl.Rect{X: 0, Y: 0, W: 1280, H: 22}
+	probe := sdl.Rect{X: 100, Y: 10, W: floatProbeW, H: floatProbeH}
+	clicked := false
+	draw := func() {
+		a.ctx.AddOverlay(menu)
+		a.handlePreviewInput(uikit.ID("preview-layer-input"))
+		clicked = a.ctx.Pressable(uikit.ID("preview-menu-under"), probe, uikit.PressOpts{}).Clicked
 	}
-	c.PopOverlayOwner(prev)
+	previewProbeClick(a, draw, probe.X+1, probe.Y+1)
+	if clicked {
+		t.Error("an empty preview suspended an earlier overlay")
+	}
 }
 
-// TestPreviewClickIsConsumed pins the second half of #37: a press-release on the
-// box body must not survive as a click for whatever the box floats over. The box
-// still dismisses on that click, which is the behaviour the consume replaces.
 func TestPreviewClickIsConsumed(t *testing.T) {
-	a := previewFenceApp(t)
-	c := a.ctx
-	inBody := func() { pointAt(c, previewTestBox.X+20, previewTestBox.Y+20) }
-
-	inBody()
-	press(c)
-	a.handlePreviewInput(uikit.ID("TestPreviewClickIsConsumed/handlePreviewInput")) // press frame: the box claims the gesture
-	if !a.previewDrag {
-		t.Fatal("a press on the box body must claim the press")
-	}
-
-	inBody()
-	release(c)
-	c.TakeClick()
-	click(c)
-	a.handlePreviewInput(uikit.ID("TestPreviewClickIsConsumed/handlePreviewInput")) // release frame, same pixel: no movement
-	if clickReachesBelow(c) {
-		t.Error("a press-release on the preview box must be consumed — unconsumed it played the track underneath (#37)")
-	}
-	if a.previewBase != "" {
-		t.Error("a plain click on the box must still dismiss it (the pre-fix behaviour the consume replaces)")
-	}
-	if a.previewDrag {
-		t.Error("the gesture must end on release")
+	for _, pinned := range []bool{false, true} {
+		t.Run(map[bool]string{false: "temporary", true: "pinned"}[pinned], func(t *testing.T) {
+			a := previewLayerApp(t)
+			a.previewPinned = pinned
+			box := previewTestBox()
+			row := sdl.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H}
+			clicked := false
+			draw := previewProbeDraw(a, row, &clicked)
+			previewProbeClick(a, draw, box.X+20, box.Y+60)
+			if clicked {
+				t.Error("the preview body click reached the widget beneath")
+			}
+			if pinned && a.previewBase == "" {
+				t.Error("a pinned preview closed on a body click")
+			}
+			if !pinned && a.previewBase != "" {
+				t.Error("a temporary preview did not close on a body click")
+			}
+			if a.previewDrag {
+				t.Error("the preview drag stayed active after release")
+			}
+		})
 	}
 }
 
-// TestPreviewPinnedClickIsConsumedButKeepsBox pins that pinning changes only the
-// dismissal: a pinned box is closed by its ×, never by a body click — but the
-// click is still consumed, or the pinned box would leak every press it swallows.
-func TestPreviewPinnedClickIsConsumedButKeepsBox(t *testing.T) {
-	a := previewFenceApp(t)
-	c := a.ctx
-	a.previewPinned = true
-	// Below the × (top-right, 18px) and above the zoom strip: plain body.
-	pointAt(c, previewTestBox.X+20, previewTestBox.Y+60)
-
-	press(c)
-	a.handlePreviewInput(uikit.ID("TestPreviewPinnedClickIsConsumedButKeepsBox/handlePreviewInput"))
-	release(c)
-	c.TakeClick()
-	click(c)
-	a.handlePreviewInput(uikit.ID("TestPreviewPinnedClickIsConsumedButKeepsBox/handlePreviewInput"))
-
-	if clickReachesBelow(c) {
-		t.Error("a pinned box must consume its own body click too")
-	}
-	if a.previewBase == "" {
-		t.Error("a pinned box closes on its × only, not on a body click")
-	}
-}
-
-// TestPreviewDragFencesTheCourtroom is #36: while the box is being dragged or
-// resized the whole courtroom pass runs pointer-blind, which is what ends the IC
-// log's drag-selection (handleLogSelect keeps it alive on a bare c.mouseDown).
-// A merely HOVERED box must not fence — it paints from inside the courtroom pass,
-// so a footprint fence would kill its own − / + zoom buttons.
-func TestPreviewDragFencesTheCourtroom(t *testing.T) {
-	a := previewFenceApp(t)
-	const w, h = int32(1280), int32(720)
-	pointAt(a.ctx, previewTestBox.X+20, previewTestBox.Y+20)
-
-	if a.boxFencesPointer(w, h) {
-		t.Error("a box merely under the cursor must NOT fence the pass — its own zoom buttons draw inside it")
-	}
-	a.previewDrag = true
-	if !a.boxFencesPointer(w, h) {
-		t.Error("a drag in flight must fence the pass — without it the drag also selected the IC log (#36)")
-	}
-	a.previewDrag = false
-	a.previewResize = true
-	if !a.boxFencesPointer(w, h) {
-		t.Error("a resize in flight must fence the pass too")
+func TestPreviewDragAndResizeKeepPressCapture(t *testing.T) {
+	for _, resize := range []bool{false, true} {
+		t.Run(map[bool]string{false: "drag", true: "resize"}[resize], func(t *testing.T) {
+			a := previewLayerApp(t)
+			a.previewPinned = true
+			box, row := previewTestBox(), previewTestRow()
+			startX, startY := box.X+20, box.Y+60
+			if resize {
+				grip := previewGripRect(box)
+				startX, startY = grip.X+grip.W/2, grip.Y+grip.H/2
+			}
+			clicked := false
+			draw := previewProbeDraw(a, row, &clicked)
+			widgetFrame(a.ctx, startX, startY, false)
+			draw()
+			widgetFrame(a.ctx, startX, startY, true)
+			draw()
+			if resize && !a.previewResize || !resize && !a.previewDrag {
+				t.Fatal("test setup: the preview gesture did not start")
+			}
+			widgetFrame(a.ctx, row.X+5, row.Y+5, true)
+			draw()
+			widgetFrame(a.ctx, row.X+5, row.Y+5, false)
+			draw()
+			if clicked {
+				t.Error("the release outside the preview gesture clicked the row beneath")
+			}
+			if a.previewDrag || a.previewResize {
+				t.Error("the preview gesture stayed active after release")
+			}
+		})
 	}
 }
 
-// TestPreviewSurvivesItsOwnDrag guards the trap the #36 fence opens: the fenced
-// pass blanks the pointer, so close-on-leave sees the cursor over neither the
-// trigger nor the box and would close the box on the gesture's first frame.
 func TestPreviewSurvivesItsOwnDrag(t *testing.T) {
-	a := previewFenceApp(t)
-	c := a.ctx
+	a := previewLayerApp(t)
 	a.previewEntered = true
 	a.previewDrag = true
-	pointAt(c, -1, -1) // exactly what BlockPointer leaves behind
-	c.DisarmHoverPreview()
-
+	pointAt(a.ctx, -1, -1)
+	a.ctx.DisarmHoverPreview()
 	a.closeSpritePreviewOnLeave()
 	if a.previewBase == "" {
-		t.Fatal("a box being dragged must not close under its own pointer fence (#36)")
+		t.Fatal("a box being dragged closed under its own pointer capture")
 	}
 }

@@ -833,7 +833,7 @@ func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 		a.movePopup(handle, pressed)
 		return
 	}
-	if *pressed && c.MouseIn(handle) {
+	if *pressed && a.floatHover(handle) {
 		*pressed = false
 		r, _ := a.styleBoxRect(w, h)
 		a.activeScreen().styleBoxDragging = true
@@ -856,7 +856,7 @@ func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 func (a *App) handleStyleResize(grip, r sdl.Rect, pressed *bool) {
 	c := a.ctx
 	mx, _ := c.Mouse()
-	if *pressed && c.MouseIn(grip) {
+	if *pressed && a.floatHover(grip) {
 		*pressed = false
 		a.activeScreen().styleBoxResizing = true
 		a.activeScreen().styleBoxX, a.activeScreen().styleBoxY = r.X, r.Y // pin the corner so the box doesn't re-default

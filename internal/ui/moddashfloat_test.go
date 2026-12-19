@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
@@ -30,58 +31,40 @@ func TestBanActionSummary(t *testing.T) {
 	}
 }
 
-// TestBanBoxNonBlocking pins that the ban / kick box is a NON-BLOCKING floating box (the user
-// asked for a draggable box that doesn't make chat unusable): opening it does NOT raise a blocking
-// modal, only the cursor being OVER it fences the courtroom, and a closed box never fences. Mirrors
-// TestEvidencePanelNonBlocking (#5) for the moderation box.
-func TestBanBoxNonBlocking(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
+// TestBanBoxLayerBlocksOnlyItsFootprint pins the non-blocking moderation box through real clicks.
+func TestBanBoxLayerBlocksOnlyItsFootprint(t *testing.T) {
+	a := floatLayerProbeApp(t)
 	const w, h = int32(1000), int32(800)
-
-	a.activeScreen().banBoxKind = 1 // a single ban box is open
+	a.activeScreen().banBoxKind = 1
 	if a.courtModalOpen() {
 		t.Error("the ban/kick box must NOT be a blocking modal — the courtroom stays live behind it")
 	}
 	r := a.banBoxRect(w, h)
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if !a.boxFencesPointer(w, h) {
-		t.Error("cursor over the ban box must fence the courtroom (clicks can't leak through)")
+	if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the widget beneath the ban box received its click")
 	}
-	pointAt(a.ctx, r.X+r.W+50, r.Y+r.H+50)
-	if a.boxFencesPointer(w, h) {
-		t.Error("cursor clear of the ban box must NOT fence — the courtroom stays live")
+	if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
+		t.Error("the ban box blocked a widget outside its footprint")
 	}
 	a.activeScreen().banBoxKind = 0
-	pointAt(a.ctx, r.X+5, r.Y+5)
-	if a.boxFencesPointer(w, h) {
-		t.Error("a closed ban box must never fence")
+	if !floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+		t.Error("the closed ban box still blocked input")
 	}
 }
 
-// TestBanBoxHidesDashboard pins that while the ban/kick box is open the dashboard's own pointer
-// fence stands down (it isn't drawn then — the box is drawn in its place), so the only thing
-// fencing the courtroom in that region is the box itself. Guards the banBoxKind==0 gate on the
-// dashboard fence from silently fencing an invisible panel.
+// TestBanBoxHidesDashboard proves the hidden dashboard publishes no input layer while its ban box is open.
 func TestBanBoxHidesDashboard(t *testing.T) {
-	a := newTestApp(t, fullTestApp, nil)
-	a.activeState().sess = courtroom.NewOfflineSession()
-	a.activeState().room = &courtroom.Courtroom{}
+	a := floatLayerProbeApp(t)
 	const w, h = int32(1000), int32(800)
-
 	a.activeScreen().showModDash = true
-	a.activeScreen().banBoxKind = 2 // a kick box is open over the dashboard
-	// A point inside the dashboard rect but clear of the (smaller/elsewhere) ban box must not be
-	// fenced by the now-hidden dashboard.
+	a.activeScreen().banBoxKind = 2
 	dr := a.modDashRect(w, h)
 	br := a.banBoxRect(w, h)
-	mx, my := dr.X+4, dr.Y+4
-	if uikit.PointIn(mx, my, br) {
-		t.Skip("ban box overlaps the probed dashboard corner on this geometry; fence test is ambiguous")
+	probe := sdl.Rect{X: dr.X + 4, Y: dr.Y + 4, W: floatProbeW, H: floatProbeH}
+	if uikit.PointIn(probe.X+1, probe.Y+1, br) {
+		t.Skip("ban box overlaps the probed dashboard corner on this geometry")
 	}
-	pointAt(a.ctx, mx, my)
-	if a.boxFencesPointer(w, h) {
-		t.Error("the dashboard is hidden while its ban box is open — its rect must not fence")
+	if !floatProbeClick(a, w, h, probe) {
+		t.Error("the hidden dashboard still blocked input while its ban box was open")
 	}
 }

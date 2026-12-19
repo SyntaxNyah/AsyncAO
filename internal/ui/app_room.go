@@ -370,7 +370,7 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 	if a.clientZoom < clientZoomMin {
 		a.clientZoom = clientZoomMin
 	}
-	hover := c.MouseIn(view)
+	hover := a.floatHover(view)
 	if ticks := c.WheelIn(view); ticks != 0 { // zoom around the cursor
 		old := a.clientZoom
 		nz := old * clientZoomStep

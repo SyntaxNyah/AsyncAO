@@ -422,28 +422,31 @@ type Ctx struct {
 	// drawnFieldSeq is fieldSeq from the last finished frame, swapped in BeginDraw. fieldSeq is empty for the
 	// pre-screen half of App.Frame, so claimTypingForIC needs this. Swapped, not copied, so it costs no allocation.
 	drawnFieldSeq []WidgetID
+	// Layer lists use fixed backing arrays and swap slice headers in BeginDraw; the stack names the current layer.
+	layerBuffers  [2][layerCap]layerEntry
+	layerSeq      []layerEntry
+	drawnLayerSeq []layerEntry
+	layerStack    [layerCap]layerEntry
+	layerStackN   int
+	layerOverflow int
 	tabShift      bool // shift held at the Tab press → cycle backwards
 	// focusNext is a queued FocusField request, applied at the next BeginFrame so it survives this frame's click-away
 	// unfocus.
 	focusNext WidgetID
 
-	// One dropdown may be open; it owns the pointer, and its list paints in FinishFrame above later widgets. modalOn
-	// persists across frames, so widgets drawn before the dropdown are blocked too, and releases at the BeginFrame
-	// after the close.
+	// One dropdown may be open; its list paints in FinishFrame above later widgets and hit-tests as a popover layer.
 	ddPressRow int // the open list's row the press went down on, ddNoRow for none
 	ddOpen     WidgetID
 	ddScroll   int32
-	ddOpenList sdl.Rect // the OPEN dropdown's list rect (flip-adjusted), stashed each draw — read by the app's floating-panel pointer blocking so a list over a floating panel stays clickable
 	// Row geometry of the open list, stamped by dropdownEx for DropdownRowRightClicked. ddHitID names the owner, so a
 	// stale stamp from a list closed this frame can't answer for another id.
-	ddHitID      WidgetID
-	ddHitList    sdl.Rect
-	ddHitRowH    int32
-	ddHitScroll  int32
-	ddHitRows    int
-	modalOn      bool
-	modalRelease bool
-	ddDraws      []ddDraw // deferred overlay draws this frame (0 or 1)
+	ddHitID     WidgetID
+	ddHitList   sdl.Rect
+	ddHitRowH   int32
+	ddHitScroll int32
+	ddHitRows   int
+	modalOn     bool
+	ddDraws     []ddDraw // deferred overlay draws this frame (0 or 1)
 	// One active wheel pick and one finished pick waiting for its owner; both are bounded slots.
 	ddPendingPick  dropdownPick
 	ddFinishedPick dropdownPick
@@ -459,8 +462,7 @@ type Ctx struct {
 	overlayOwner     bool
 	overlayOwnerMark int
 
-	// Pointer blocking: the floating panel runs the courtroom pass blind while the cursor is over it, then restores
-	// state.
+	// Pointer blocking: a modal or deferred window hides the mouse until its owner restores it.
 	pointerBlocked bool
 	blockedPointer PointerState
 
@@ -1529,12 +1531,6 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 		c.caretOn = true
 		c.caretAcc = 0
 	}
-	// A dropdown closed last frame: blocking held through that frame, so the closing click reached nothing, and lifts
-	// now.
-	if c.modalRelease {
-		c.modalOn = false
-		c.modalRelease = false
-	}
 	c.ddDraws = c.ddDraws[:0]
 	// Zeroed here rather than trusting each publisher, so a pass that returns early can't freeze the UI the way a
 	// stranded modalOn would. overlayOwner resets too, so a panic can't leave overlay blocking disabled.
@@ -1600,6 +1596,7 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 // allocating.
 func (c *Ctx) BeginDraw() {
 	c.drawnFieldSeq, c.fieldSeq = c.fieldSeq, c.drawnFieldSeq[:0]
+	c.beginLayerPass()
 	c.cursor = sdl.CursorArrow
 	c.drewSinceFrame = true
 	c.ddPendingPick.keepIfDrawn()
@@ -1671,6 +1668,10 @@ func (c *Ctx) HandleEvent(ev sdl.Event) {
 				c.mouseDown = true
 				c.downX, c.downY = c.mouseX, c.mouseY
 				c.notePress()
+				if c.ddOpen != NoWidget && c.ddHitID == c.ddOpen {
+					// An open list closes on an outside press without clicking the screen beneath it.
+					c.TakePressOutside(c.ddHitList)
+				}
 			case sdl.BUTTON_MIDDLE:
 				c.middleHeld = true // held = fast log-zoom modifier
 			}

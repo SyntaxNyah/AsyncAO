@@ -62,7 +62,8 @@ differ, this file wins.
 **Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
 review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`), U3
 (press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
-over closed dropdowns and the emote grid). Next is U5. The frame benchmarks swing about 45% between runs on the dev machine, so compare
+over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
+dropdown lists on it). Next is U5b (see U5's notes). The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1473,6 +1474,18 @@ Decisions (maintainer, 2026-12-19), from a map of the current code:
   - U5b: dialogs and full-screen modals (`BlockPointer`, `SetModal`, `SuspendModal`).
   - U5c: menus, popovers and the remaining overlay rectangles; Escape by layer
     (`closeTopOverlay`, `TakeEsc` fallbacks, the per-panel Escape reads).
+
+Notes from building U5a (2026-12-19). `PushLayer`/`PopLayer` with `LayerFloating` and
+`LayerPopover`; the list holds at most `layerCap` layers a pass, past which a layer blocks
+nothing. Every window drawn through `drawFloat`, the pinned client and the sprite preview are
+floating layers; their drag and resize start only on the top window (`floatHover`). An open
+dropdown list is a popover layer, and a press outside it closes it without clicking what is
+beneath (the modal hold did that before). The four always-on-top kinds (pieces, palette,
+invite, hotkey sheet) still use the old fence: the courtroom pass hides the pointer when one
+of them owns the mouse, and `floatHover` keeps a raw hit test for them; U5c deletes both.
+Torn and docked tabs share `drawTabBody`. Tests: `TestFloatingPanelBlocksTheScreenBeneath`,
+`TestPaletteKeepsTheCourtroomBeneathItDead`, `TestOpenDropdownOutsidePressDoesNotReachFloat`,
+`TestLayer*`, `TestSiblingLayersPastCapDoNotAllocate`.
 
 #### U6. Shared pieces
 

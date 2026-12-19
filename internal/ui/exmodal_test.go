@@ -57,26 +57,19 @@ func TestExModalsNoLongerTakeTheScreen(t *testing.T) {
 	}
 }
 
-// TestExModalsFenceTheirFootprint is the other side of the trade. Ending the pass
-// used to stop click-through for free; a floating panel has to fence its own rect
-// instead, or a press on the Timer would also hit the music list behind it.
-func TestExModalsFenceTheirFootprint(t *testing.T) {
+// TestExModalsLayerBlocksOnlyTheirFootprint proves the non-modal panels block clicks only where they draw.
+func TestExModalsLayerBlocksOnlyTheirFootprint(t *testing.T) {
 	const w, h = int32(1280), int32(720)
 	for _, p := range exModalPanels {
 		t.Run(p.name, func(t *testing.T) {
-			a := newTestApp(t, fullTestApp, nil)
-			a.activeState().sess = courtroom.NewOfflineSession()
-			a.activeState().room = &courtroom.Courtroom{}
+			a := floatLayerProbeApp(t)
 			p.open(a)
 			r := p.rect(a, w, h)
-
-			pointAt(a.ctx, r.X+r.W/2, r.Y+r.H/2)
-			if !a.boxFencesPointer(w, h) {
-				t.Error("the pointer over the panel must fence the courtroom pass — else the click lands on the scene behind it too")
+			if floatProbeClick(a, w, h, floatProbeRect(r, true)) {
+				t.Error("the widget beneath the panel received its click")
 			}
-			pointAt(a.ctx, r.X-30, r.Y-30)
-			if a.boxFencesPointer(w, h) {
-				t.Error("off the panel the courtroom must stay live — that is the whole point of not being a modal")
+			if !floatProbeClick(a, w, h, floatProbeRect(r, false)) {
+				t.Error("the panel blocked a widget outside its footprint")
 			}
 		})
 	}

@@ -111,7 +111,7 @@ func (c *Ctx) TakePressOutside(r sdl.Rect) bool {
 	return true
 }
 
-// hitAt is Hovering for any point: blocked by a modal, outside the clip and under an earlier overlay.
+// hitAt is Hovering for any point: it honors modal, clip, overlay and layer blocks.
 func (c *Ctx) hitAt(x, y int32, r sdl.Rect) bool {
 	// While a modal is up every other widget reads as not hovered, even one directly under an open list, so a click
 	// can't fall through. The modal owner uses raw PointIn().
@@ -125,6 +125,9 @@ func (c *Ctx) hitAt(x, y int32, r sdl.Rect) bool {
 	// A later-drawn overlay owns its pixels, and so the input there. Raw PointIn() sites still see through unless they
 	// call c.UnderOverlay. The occluder hit-tests from inside PushOverlayOwner.
 	if c.UnderOverlay(x, y) {
+		return false
+	}
+	if !c.layerHit(x, y) {
 		return false
 	}
 	return PointIn(x, y, r)

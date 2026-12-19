@@ -6,7 +6,7 @@ import (
 )
 
 // floatWin is a movable, resizable, non-blocking floating window; geometry is per-window session state.
-// While the cursor is over one, boxFencesPointer blocks the courtroom's pointer, leaving it usable everywhere else.
+// Its kit layer blocks the courtroom only inside the window rect.
 type floatWin struct {
 	x, y, w, h     int32 // current rect; w/h ≤ 0 = use the caller's default size
 	placed         bool  // dragged/resized at least once (else centered default)
@@ -92,7 +92,7 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 		a.movePopup(handle, pressed)
 		return
 	}
-	if *pressed && c.MouseIn(handle) {
+	if *pressed && a.floatHover(handle) {
 		*pressed = false
 		fw.dragging = true
 		fw.grabDX, fw.grabDY = mx-handle.X, my-handle.Y
@@ -122,7 +122,7 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 func (a *App) floatWinResize(fw *floatWin, grip, r sdl.Rect, minW, minH int32, pressed *bool) {
 	c := a.ctx
 	mx, my := c.Mouse()
-	if *pressed && c.MouseIn(grip) {
+	if *pressed && a.floatHover(grip) {
 		*pressed = false
 		fw.resizing = true
 		fw.x, fw.y, fw.placed = r.X, r.Y, true // pin the corner so resizing doesn't re-center

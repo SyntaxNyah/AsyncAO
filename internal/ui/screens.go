@@ -65,9 +65,8 @@ func (a *App) drawCourtroom(w, h int32) {
 	// set. Both are memoized, so this stays alloc-free.
 	a.ensureClassicOv()
 	a.reconstructTornWidgets(w, h)
-	// While the pointer is over the Extras box, this pass runs pointer-blind so a click can't also land on the scene or
-	// log.
-	if a.boxFencesPointer(w, h) {
+	// The always-on-top kinds (pieces, palette, invite, hotkey sheet) still fence by hiding the pointer until U5c.
+	if a.mouseOwner.layer >= floatPieces {
 		defer c.RestorePointer(c.HidePointer())
 	}
 	// Rects published during this pass release when it returns, because the post-courtroom overlays paint above the
@@ -112,8 +111,6 @@ func (a *App) drawCourtroom(w, h int32) {
 	// would block the default rect under a theme that parks the toolbox elsewhere. drawCompactToolboxInPass replays
 	// this decision.
 	a.fenceCompactToolbox(w, h)
-	// After the toolbox: it paints above the preview box, so its mark-scoped owner-suspend must cover this publication.
-	a.fenceSpritePreview()
 
 	// The app-chrome band owns the top of the window; the classic courtroom lays out below it.
 	top := a.topChromeH()
@@ -184,8 +181,7 @@ func (a *App) drawCourtroom(w, h int32) {
 	// Bottom controls are anchored to the default stage spot so moving the viewport doesn't drag them.
 	a.drawICControls(w, h, vpDef)
 
-	// The pinned per-piece panel can't draw here: boxFencesPointer runs this pass pointer-blind while the cursor is
-	// over it, so it draws post-courtroom in app.go.
+	// The pinned per-piece panel draws post-courtroom so its own pointer fence stays scoped.
 	a.drawCompactToolboxInPass()
 
 	// Torn-off tabs draw here while editing, so slotRect registers them and the editor gives them handles this frame;

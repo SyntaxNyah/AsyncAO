@@ -352,10 +352,3 @@ func (a *App) noteScreenTransition() {
 
 // previewDragBottomReserve keeps the zoom buttons out of the drag-start region.
 const previewDragBottomReserve = 22
-
-// previewFenceLatch is the preview box's per-frame overlay block: the registry depth before publishing its footprint.
-// Stored because it is published at the top of the courtroom pass, while the box paints near the bottom.
-type previewFenceLatch struct {
-	mark int  // registry depth before our publication (0 when nothing was published)
-	on   bool // we published — so the draw must suspend it for its own widgets
-}
