@@ -1,10 +1,6 @@
 package ui
 
-// Gates for the emote grid's scroll position (emotescroll.go). The grid stored a
-// PAGE index and the wheel stepped whole pages, so one notch jumped a screenful
-// and the two rows straddling a page boundary could never be seen together. The
-// stored position is a first-visible ROW now, and every paged answer — the arrows,
-// the "page x/y" readout, the Alt+1..9 row — is derived from it.
+// Gates for the emote grid's scroll position and page-derived readouts.
 
 import "testing"
 
@@ -13,24 +9,6 @@ func gridApp(t testing.TB, cols, rowsPerPage, total int) *App {
 	a := newTestApp(t, bareTestApp, nil)
 	a.setEmoteGridMetrics(cols, rowsPerPage, total)
 	return a
-}
-
-// TestWheelScrollsOneRowNotOnePage is the reported behaviour change.
-func TestWheelScrollsOneRowNotOnePage(t *testing.T) {
-	a := gridApp(t, 5, 3, 100) // 20 rows, 3 on screen
-	if emoteWheelRows != 1 {
-		t.Fatalf("emoteWheelRows = %d — the wheel is supposed to be a SMOOTH per-row scroll", emoteWheelRows)
-	}
-	a.scrollEmoteRows(emoteWheelRows)
-	if a.activeScreen().emoteRow != 1 {
-		t.Errorf("one wheel notch moved to row %d, want 1", a.activeScreen().emoteRow)
-	}
-	// The arrows stay a whole page, which is the split the change is FOR.
-	a.activeScreen().emoteRow = 0
-	a.scrollEmotePages(1)
-	if a.activeScreen().emoteRow != 3 {
-		t.Errorf("one page arrow moved to row %d, want 3 (rowsPerPage)", a.activeScreen().emoteRow)
-	}
 }
 
 // TestScrollStopsWithAFullGrid pins the bottom of the range: scrolling past
@@ -89,9 +67,9 @@ func TestNumberRowFollowsTheVisibleGrid(t *testing.T) {
 	}
 }
 
-// TestPageReadoutStaysPageShaped pins the deliberate asymmetry: the wheel is by
-// row, but "row 37 of 112" is not what a person wants to read off a grid of
-// pictures, so the counter still names the page the TOP row belongs to.
+// TestPageReadoutStaysPageShaped pins the page-shaped counter: "row 37 of 112"
+// is not what a person wants to read off a grid of pictures, so the counter names
+// the page the TOP row belongs to.
 func TestPageReadoutStaysPageShaped(t *testing.T) {
 	a := gridApp(t, 5, 3, 100) // 20 rows → 7 pages
 	if got := a.emotePagesShown(); got != 7 {

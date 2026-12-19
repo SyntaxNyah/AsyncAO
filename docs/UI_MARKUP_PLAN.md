@@ -36,7 +36,7 @@ differ, this file wins.
   - [ ] U1. Kit files lose their `App` methods; `newTestApp` replaces the `&App{…}` test literals
   - [ ] U2. `Ctx` gets its exported API; `git mv` to `internal/uikit`; CLAUDE.md rule 1 and package map
   - [ ] U3. Press and release with capture; act-on-press opt-in
-  - [ ] U4. Wheel routing
+  - [ ] U4. Scroll routing
   - [ ] U5. Layer stack replacing the four hand-kept panel lists
   - [ ] U6. `AsyncResult[T]`, toast, navigation, key capture, frame state
   - [ ] U7. Logical units: the renderer is never scaled (`SetScale` and the scale overrides deleted)
@@ -61,8 +61,8 @@ differ, this file wins.
 
 **Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
 review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`), U3
-(press and release with capture, act-on-press) and U4 part 1 (every wheel read through `WheelIn`).
-Next is U4 part 2 (#60/#100, #103; see U4's notes). The frame benchmarks swing about 45% between runs on the dev machine, so compare
+(press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
+over closed dropdowns and the emote grid). Next is U5. The frame benchmarks swing about 45% between runs on the dev machine, so compare
 commits in one sitting, several runs each.
 
 Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
@@ -1385,26 +1385,34 @@ Tests: `TestClickNeedsPressAndReleaseOnSameWidget`; `TestCaptureKeepsPointerUnti
 `TestActOnPressFiresOnPress`.
 
 Issue review (2026-12-19): #86 and #113 are the same-widget press/release tests; #87 is the act-on-press test;
-#105 keeps a window drag's original press offset through capture. #103 and #60/#100 belong to U4 wheel routing.
+#105 keeps a window drag's original press offset through capture. #103 and #60/#100 belong to U4 scroll routing.
 #34 and #32 are already closed and need no U3 change.
 
-#### U4. Wheel routing
+#### U4. Scroll routing
 
-Work: the wheel goes to the topmost hovered scrollable or adjustable
+Work: scrolling goes to the topmost hovered scrollable or adjustable
 widget and is consumed there; it never falls through.
 
 Tests: `TestWheelGoesToTopmostScrollable`; `TestWheelDoesNotFallThroughModal`.
 
-Notes from building (2026-12-19), part 1. The wheel follows the press model from U3: the first
+Notes from building (2026-12-19), part 1. Scrolling follows the press model from U3: the first
 widget asked that is hovered gets it, and overlays block what lies beneath. `WheelIn(r)` was
 already that; about 30 call sites read `Wheel()` and claimed it with `TakeWheel()`/`ClearWheel()`,
 some without checking whether an earlier widget had used it, so one tick could move two
 things. Every call site now uses `WheelIn`; the kit's dropdown list and `Slider` share its
 `takeWheel(hit)`; `Wheel`, `TakeWheel`, `WheelTaken` and `ClearWheel` are deleted. The update
-modal reads its wheel inside `SuspendModal` instead of with a raw hit test. Part 2, the
-behaviour changes, is still open: wheel over a closed dropdown changes the pick (#60, #100;
-a pick that sends a packet, such as pos, must not send one per tick), and the emote list
-scrolls by emote, turning the page only at its edge (#103).
+modal reads its scrolling inside `SuspendModal` instead of with a raw hit test.
+
+Part 2 (maintainer's decisions, 2026-12-19). Scrolling over any closed dropdown moves the
+shown pick one option per scroll step at once, but the dropdown reports the change only after
+scrolling has stopped for `dropdownWheelSettle` (400ms), so pos sends one `/pos`, a theme
+applies once and a server setting sends one command per scroll (#60, #100). One pending and
+one finished pick are kept; a pick whose dropdown misses a draw pass is dropped, so it never
+applies on a later screen; `NextPickDue` wakes the loop to report it. Scrolling over the emote
+grid selects the next or previous visible emote (as a click does) and turns whole pages only
+when the selection leaves the page (#103). Tests: `TestDropdownWheel*`,
+`TestNextPickDueTracksDropdownWheelSettle`, `TestWheelEmote*`,
+`TestWheelEventOverEmoteGridSelectsWithoutOverflow`.
 
 The input-model issue list (#86, #113, #87, #34, #32, #103, #60/#100, #105) is
 RESTRUCTURING_PLAN's; before U3, read each issue, note in this file which sub-step fixes it,

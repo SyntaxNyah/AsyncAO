@@ -74,6 +74,8 @@ const (
 	ddListThumbGap = 8
 	// ddCurrentAlpha is the open list's fill behind the current pick.
 	ddCurrentAlpha = 110
+	// dropdownWheelSettle is the quiet time after which a closed-dropdown wheel pick is reported.
+	dropdownWheelSettle = 400 * time.Millisecond
 	// Tooltip placement from the pointer: right and below by default, flipped left or above on overflow.
 	tipRightX = 16
 	tipBelowY = 18
@@ -442,6 +444,9 @@ type Ctx struct {
 	modalOn      bool
 	modalRelease bool
 	ddDraws      []ddDraw // deferred overlay draws this frame (0 or 1)
+	// One active wheel pick and one finished pick waiting for its owner; both are bounded slots.
+	ddPendingPick  dropdownPick
+	ddFinishedPick dropdownPick
 
 	// Overlay registry: rects from chrome painted over other widgets, so Hovering() can refuse hits
 	// under them in a single-pass kit. A fixed array (hard rule 4). overlayOwner suspends the test for the occluder's
@@ -1577,6 +1582,9 @@ func (c *Ctx) BeginFrame(dt time.Duration) {
 		c.caretAcc = 0
 		c.caretOn = !c.caretOn
 	}
+	if c.ddPendingPick.id != NoWidget {
+		c.ddPendingPick.elapsed += dt
+	}
 	// Hold-to-clear timer, using holdKey/holdOn stamped last frame. !ctrlHeld: Ctrl+key is a chord, and with Backspace
 	// bound holding Ctrl+Backspace would wipe the field instead of deleting words.
 	if c.holdOn && c.keyHeld(c.holdKey) && !c.ctrlHeld {
@@ -1594,6 +1602,8 @@ func (c *Ctx) BeginDraw() {
 	c.drawnFieldSeq, c.fieldSeq = c.fieldSeq, c.drawnFieldSeq[:0]
 	c.cursor = sdl.CursorArrow
 	c.drewSinceFrame = true
+	c.ddPendingPick.keepIfDrawn()
+	c.ddFinishedPick.keepIfDrawn()
 }
 
 // NextCaretFlip reports the time until the focused caret toggles (ok=false with no focus), so the loop can wake then.
@@ -1606,6 +1616,18 @@ func (c *Ctx) NextCaretFlip() (time.Duration, bool) {
 		d = 0
 	}
 	return d, true
+}
+
+// NextPickDue reports the time until the pending closed-dropdown wheel pick settles, or false when none is pending.
+func (c *Ctx) NextPickDue() (time.Duration, bool) {
+	if c.ddPendingPick.id == NoWidget {
+		return 0, false
+	}
+	due := dropdownWheelSettle - c.ddPendingPick.elapsed
+	if due < 0 {
+		due = 0
+	}
+	return due, true
 }
 
 // CaretVisible reports the blink state; the loop's skip check compares it with the state last drawn.

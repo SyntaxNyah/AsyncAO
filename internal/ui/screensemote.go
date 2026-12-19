@@ -74,11 +74,9 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 	// emotescroll.go derives the scroll range, number-key origin and page readout from this.
 	a.setEmoteGridMetrics(int(cols), int(gridRows(gridH, cellH, gap)), len(vis))
 	perPage := a.activeScreen().emotePerPage
-	// Wheel scrolls by row, up = earlier; WheelIn consumes the scroll so nothing else moves.
-	if a.emoteGridScrolls() {
-		if d := c.WheelIn(r); d != 0 {
-			a.scrollEmoteRows(int(-d) * emoteWheelRows)
-		}
+	// Wheel selects the next/previous visible emote; WheelIn consumes the ticks so nothing else moves.
+	if d := c.WheelIn(r); d != 0 {
+		a.wheelEmote(d)
 	}
 	start := a.emoteFirstSlot()
 
@@ -132,8 +130,7 @@ func (a *App) drawEmoteRow(r sdl.Rect, vp sdl.Rect) {
 		c.Label(r.X, r.Y+4, "No favourite emotes yet — turn off ★ Favs, then click the ★ on an emote.", uikit.ColTextDim)
 	}
 
-	// "<" and ">" move a whole page, and show only where they can, as AO2's emote arrows (emotes.cpp:110-147); the per-row
-	// step belongs to the wheel.
+	// "<" and ">" move a whole page, and show only where they can, as AO2's emote arrows (emotes.cpp:110-147).
 	if a.emoteGridScrolls() {
 		cy := r.Y + r.H - btnH
 		if a.emoteCanScrollUp() && c.Button(uikit.ID("App.drawEmoteRow/<"), sdl.Rect{X: r.X, Y: cy, W: 30, H: btnH}, "<") {

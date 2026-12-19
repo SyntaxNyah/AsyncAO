@@ -1,10 +1,13 @@
 package ui
 
+import (
+	"slices"
+
+	hvalue "github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+)
+
 // The emote grid's scroll position: a first-visible row, shared by the classic and themed grids.
 // Page arrows, counter and number keys are functions of it and stay paged.
-
-// emoteWheelRows is how many grid rows one wheel notch moves.
-const emoteWheelRows = 1
 
 // setEmoteGridMetrics stamps the layout the current grid draw resolved and clamps the stored row into range.
 // totalCells is the length of the visible emote list, favs-only already applied.
@@ -50,6 +53,44 @@ func (a *App) scrollEmoteRows(n int) {
 
 // scrollEmotePages moves the grid by whole pages for "<", ">" and the theme's emote_left and emote_right.
 func (a *App) scrollEmotePages(n int) { a.scrollEmoteRows(n * a.activeScreen().emoteRowsPerPage) }
+
+// wheelEmote moves the selection by SDL wheel ticks (negative is down) and reveals it by whole pages.
+func (a *App) wheelEmote(ticks int32) {
+	if ticks == 0 {
+		return
+	}
+	scr := a.activeScreen()
+	vis := scr.emoteVisible
+	if len(vis) == 0 || scr.emoteCols < 1 || scr.emoteRowsPerPage < 1 || scr.emotePerPage < 1 {
+		return
+	}
+	current, step := slices.Index(vis, a.draftRef().EmoteIdx), -int(ticks)
+	target := current + step
+	if current < 0 && step > 0 {
+		target = step - 1 // nothing visible selected: down starts at the first emote
+	} else if current < 0 {
+		target = len(vis) + step // and up at the last
+	}
+	slot := hvalue.Clamp(target, 0, len(vis)-1)
+	if slot != current {
+		a.selectEmote(vis[slot])
+	}
+	for {
+		first := a.emoteFirstSlot()
+		if slot >= first && slot < first+scr.emotePerPage {
+			return
+		}
+		row := scr.emoteRow
+		if slot < first {
+			a.scrollEmotePages(-1)
+		} else {
+			a.scrollEmotePages(1)
+		}
+		if scr.emoteRow == row {
+			return
+		}
+	}
+}
 
 // emoteCanScrollUp and emoteCanScrollDown control the page arrows, so a grid at an end offers no dead button.
 func (a *App) emoteCanScrollUp() bool   { return a.activeScreen().emoteRow > 0 }

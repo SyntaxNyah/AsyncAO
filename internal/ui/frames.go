@@ -35,6 +35,7 @@ const (
 	reasonIdle                                     // the idle rate
 	reasonMessage                                  // a message playing
 	reasonStage                                    // the stage's animation
+	reasonPick                                     // a closed-dropdown wheel pick about to settle
 	reasonCount
 )
 
@@ -46,6 +47,7 @@ var frameReasonLabels = [reasonCount]string{
 	reasonFonts: "fonts", reasonAnimChrome: "animated UI", reasonDamage: "changes", reasonUpload: "pictures",
 	reasonCaret: "caret", reasonHover: "tooltip", reasonClock: "timer", reasonServers: "server list",
 	reasonLoading: "loading", reasonIdle: "idle rate", reasonMessage: "message", reasonStage: "stage",
+	reasonPick: "dropdown pick",
 }
 
 var (
@@ -185,9 +187,10 @@ func (a *App) limitFrames(prefs *config.Settings, fullGap time.Duration, windowF
 	}
 }
 
-// requestUIClocks asks for the frames whose time is known: the caret, tooltips, timers and countdowns.
+// requestUIClocks asks for the frames whose time is known: the caret, picks, tooltips, timers and countdowns.
 func (a *App) requestUIClocks(ask func(platform.FrameReason, bool, time.Time), now time.Time) {
 	caretAt, hasCaret, hoverAt, hasHover := time.Time{}, false, time.Time{}, false
+	pickAt, hasPick := time.Time{}, false
 	if a.ctx != nil {
 		var due time.Duration
 		if due, hasCaret = a.ctx.NextCaretFlip(); hasCaret {
@@ -198,9 +201,13 @@ func (a *App) requestUIClocks(ask func(platform.FrameReason, bool, time.Time), n
 		}
 		due, hasHover = a.ctx.NextHoverDue()
 		hoverAt = now.Add(due)
+		if due, hasPick = a.ctx.NextPickDue(); hasPick {
+			pickAt = now.Add(due)
+		}
 	}
 	ask(reasonCaret, hasCaret, caretAt)
 	ask(reasonHover, hasHover, hoverAt)
+	ask(reasonPick, hasPick, pickAt)
 
 	second, isTicking := time.Duration(0), false
 	tick := func(left time.Duration) {

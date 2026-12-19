@@ -12,6 +12,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
 	"github.com/SyntaxNyah/AsyncAO/internal/protocol"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
+	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
@@ -239,6 +240,30 @@ func TestTheCaretDrawsAtItsBlink(t *testing.T) {
 	a.ctx.BeginFrame(flip) // the caret blinks off
 	if !isDue(a, true) {
 		t.Error("a blink that is not on screen yet waits")
+	}
+}
+
+func TestPendingDropdownPickAsksForAFrame(t *testing.T) {
+	const (
+		pickRectW     = int32(120)
+		pickRectH     = int32(24)
+		pickWheelDown = int32(-1)
+	)
+	a := newTestApp(t, fullTestApp, &App{ctx: drawnCtx(t, nil)})
+	drawn(a)
+	rect := sdl.Rect{W: pickRectW, H: pickRectH}
+	options := []string{"zero", "one"}
+	a.ctx.BeginFrame(0)
+	a.ctx.BeginDraw()
+	a.ctx.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.W / 2, Y: rect.H / 2})
+	a.ctx.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: pickWheelDown})
+	a.ctx.Dropdown(uikit.ID("frame-pick"), rect, options, 0)
+	if _, ok := a.ctx.NextPickDue(); !ok {
+		t.Fatal("the wheel did not leave a pending pick")
+	}
+	a.RequestFrames(time.Now(), true)
+	if a.Scheduler.Pending()&platform.FrameReasonsOf(reasonPick) == 0 {
+		t.Fatal("a pending dropdown pick asks for no frame")
 	}
 }
 

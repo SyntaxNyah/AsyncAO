@@ -1096,10 +1096,8 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	grid := emoteGridLayout(r, a.themeEmoteCell, a.themeEmoteGap, emoteCellScale(lay.scaleX, lay.scaleY))
 	a.setEmoteGridMetrics(int(grid.cols), int(grid.rows), len(vis))
 	perPage := a.activeScreen().emotePerPage
-	if a.emoteGridScrolls() { // mouse-wheel scrolls BY ROW (parity with the classic row)
-		if d := c.WheelIn(r); d != 0 {
-			a.scrollEmoteRows(int(-d) * emoteWheelRows)
-		}
+	if d := c.WheelIn(r); d != 0 {
+		a.wheelEmote(d)
 	}
 	start := a.emoteFirstSlot()
 
@@ -1159,7 +1157,7 @@ func (a *App) drawEmoteGridThemed(r sdl.Rect, lay *themeLayoutCache, vp sdl.Rect
 	}
 
 	// AO2's emote_left / emote_right step pages (courtroom.cpp on_emote_left_clicked) and are hidden where they can't
-	// (emotes.cpp:110-147); only the wheel is per-row.
+	// (emotes.cpp:110-147).
 	if a.emoteGridScrolls() {
 		if lr, ok := lay.rect("emote_left"); ok && a.emoteCanScrollUp() {
 			if a.drawThemeButton(uikit.ID("App.drawEmoteGridThemed/drawThemeButton/emote_left"), "emote_left", "<", lr) {

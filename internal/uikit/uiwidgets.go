@@ -1321,8 +1321,8 @@ const ddMaxVisibleRows = 12
 // ddNoRow is "the press was not on a row of the open list".
 const ddNoRow = -1
 
-// Dropdown is a click-to-open selector. Closed, it shows options[cur] and a chevron; open, the list paints above
-// everything and the pointer is modally captured. Returns the (possibly new) index and whether it changed.
+// Dropdown is a click-to-open selector. Closed, it shows the current or pending wheel pick and a chevron; open, the list
+// paints above everything and the pointer is modally captured. Returns the (possibly new) index and whether it changed.
 func (c *Ctx) Dropdown(id WidgetID, r sdl.Rect, options []string, cur int) (int, bool) {
 	return c.dropdownEx(id, r, options, cur, 0, 0, nil)
 }
@@ -1334,8 +1334,76 @@ func (c *Ctx) DropdownThumbs(id WidgetID, r sdl.Rect, options []string, cur int,
 	return c.dropdownEx(id, r, options, cur, rowHWant, thumbW, thumb)
 }
 
+// dropdownPick is one closed-dropdown wheel pick; id == NoWidget means the slot is empty.
+type dropdownPick struct {
+	id      WidgetID
+	index   int
+	elapsed time.Duration
+	drawn   bool // its dropdown was drawn this pass
+}
+
+// keepIfDrawn empties the slot when its dropdown missed a whole draw pass, so a pick never applies on a later screen.
+func (p *dropdownPick) keepIfDrawn() {
+	if !p.drawn {
+		*p = dropdownPick{}
+	}
+	p.drawn = false
+}
+
+// takeDropdownPick returns a finished or settled pick for id once, leaving a newer pending pick intact.
+func (c *Ctx) takeDropdownPick(id WidgetID, cur, optionCount int) (int, bool, bool) {
+	if id != NoWidget && c.ddFinishedPick.id == id {
+		next := hvalue.Clamp(c.ddFinishedPick.index, 0, optionCount-1)
+		c.ddFinishedPick = dropdownPick{}
+		return next, next != cur, true
+	}
+	if id != NoWidget && c.ddPendingPick.id == id && c.ddPendingPick.elapsed >= dropdownWheelSettle {
+		next := hvalue.Clamp(c.ddPendingPick.index, 0, optionCount-1)
+		c.ddPendingPick = dropdownPick{}
+		return next, next != cur, true
+	}
+	return cur, false, false
+}
+
+// finishDropdownPick moves the active pick to the single finished slot.
+func (c *Ctx) finishDropdownPick() {
+	if c.ddPendingPick.id == NoWidget {
+		return
+	}
+	c.ddFinishedPick = c.ddPendingPick
+	c.ddFinishedPick.elapsed = 0
+	c.ddFinishedPick.drawn = true // its owner may already have drawn this pass
+	c.ddPendingPick = dropdownPick{}
+}
+
+// wheelDropdownPick applies ticks to a closed dropdown, flushing a different dropdown's active pick first.
+func (c *Ctx) wheelDropdownPick(id WidgetID, base, optionCount int, ticks int32) {
+	if id == NoWidget {
+		return
+	}
+	if c.ddPendingPick.id != NoWidget && c.ddPendingPick.id != id {
+		c.finishDropdownPick()
+	}
+	base = hvalue.Clamp(base, 0, optionCount-1)
+	next := hvalue.Clamp(base-int(ticks), 0, optionCount-1)
+	if c.ddPendingPick.id == id {
+		c.ddPendingPick.index = next
+		c.ddPendingPick.elapsed = 0
+		return
+	}
+	if next != base {
+		c.ddPendingPick = dropdownPick{id: id, index: next, drawn: true}
+	}
+}
+
 func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, rowHWant, thumbW int32, thumb func(idx int, r sdl.Rect)) (int, bool) {
 	if len(options) == 0 {
+		if c.ddPendingPick.id == id {
+			c.ddPendingPick = dropdownPick{}
+		}
+		if c.ddFinishedPick.id == id {
+			c.ddFinishedPick = dropdownPick{}
+		}
 		return cur, false
 	}
 	if cur < 0 || cur >= len(options) {
@@ -1345,6 +1413,31 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 	var control PressResult
 	if !open {
 		control = c.Pressable(id, r, PressOpts{})
+	}
+	next, changed, reported := c.takeDropdownPick(id, cur, len(options))
+	if c.ddPendingPick.id == id {
+		c.ddPendingPick.drawn = true
+	}
+	if c.ddFinishedPick.id == id {
+		c.ddFinishedPick.drawn = true
+	}
+	shown := cur
+	if reported {
+		shown = next
+	}
+	if c.ddPendingPick.id == id {
+		shown = hvalue.Clamp(c.ddPendingPick.index, 0, len(options)-1)
+	}
+	if !open {
+		if ticks := c.takeWheel(c.Hovering(r)); ticks != 0 {
+			c.wheelDropdownPick(id, shown, len(options), ticks)
+			if c.ddPendingPick.id == id {
+				shown = c.ddPendingPick.index
+			}
+		}
+		if control.Clicked && c.ddPendingPick.id == id {
+			c.finishDropdownPick()
+		}
 	}
 
 	// Closed control: button chrome with the pick and a chevron.
@@ -1360,11 +1453,11 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 	if thumbW > 0 && thumb != nil { // a thumbnail of the CURRENT pick on the closed control, sized to its height
 		const aspectW, aspectH = 4, 3
 		tw := (r.H - 2*ddThumbInset) * aspectW / aspectH
-		thumb(cur, sdl.Rect{X: r.X + ddThumbInset, Y: r.Y + ddThumbInset, W: tw, H: r.H - 2*ddThumbInset})
+		thumb(shown, sdl.Rect{X: r.X + ddThumbInset, Y: r.Y + ddThumbInset, W: tw, H: r.H - 2*ddThumbInset})
 		labelX = r.X + ddThumbInset + tw + ddThumbGap
 	}
 	// The pick can be server or user text, so it goes through the covering path; plain ASCII keeps the texture blit.
-	c.labelCoveringCentered(labelX, r.Y, r.H, r.X+r.W-ddArrowLane-labelX, options[cur], ColText)
+	c.labelCoveringCentered(labelX, r.Y, r.H, r.X+r.W-ddArrowLane-labelX, options[shown], ColText)
 	if !c.bareBox {
 		c.Label(r.X+r.W-ddArrowX, r.Y+(r.H-int32(c.ChromeFace().Height()))/2, "▾", ColTextDim)
 	}
@@ -1374,7 +1467,7 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 			c.ddOpen = id
 			c.ddScroll = 0
 		}
-		return cur, false
+		return next, changed
 	}
 
 	// Open geometry: as wide as the widest option, below the control, flipped above at the window bottom, shifted left
@@ -1426,7 +1519,6 @@ func (c *Ctx) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur int, row
 	// Interaction resolves now; painting defers. The open list takes every new press, so its release clicks nothing
 	// else. A press on the control or away from the list closes it; a row is picked by a press and release on it.
 	// Raw hit tests: the dropdown owns the pointer, past the blocking.
-	next, changed := cur, false
 	if c.pressFresh && c.capture != id {
 		c.capture = id
 		c.ddPressRow = ddNoRow
