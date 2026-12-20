@@ -202,7 +202,6 @@ func (f *aboutFeature) init(a *App, openURL func(string) error) {
 	f.mayoAngle = mayoAngleZero
 	f.captionRise = mayoRiseZero
 	f.captionOpacity = mayoOpacityFull
-	f.motion = makeAboutMotionTables()
 	for index := range f.links {
 		f.links[index].rows = aboutLinkData[index]
 	}
@@ -335,6 +334,9 @@ func (f *aboutFeature) updateMotion(now time.Time) {
 		f.captionRise = mayoRiseZero
 		f.captionOpacity = mayoOpacityFull
 		return
+	}
+	if f.motion.angles == nil {
+		f.motion = makeAboutMotionTables() // Most players never pet Mayo, so the sine tables wait for the first pet.
 	}
 	elapsed := now.Sub(f.petAt)
 	if elapsed < 0 {

@@ -85,7 +85,7 @@ func main() {
 	gpuOpts := host.GraphicsOptions{VSync: *flagVsync, ForceSoftware: *flagSoftGPU}
 	app := host.App{Name: windowTitle, Version: update.Version, ID: appID}
 	err := host.Main(app, platform.SystemProbe{}, func(rt *host.Runtime) error {
-		return run(rt, *flagServer, *flagMaster, *flagTheme, gpuOpts, *flagGPURecovery, *flagStalled, *flagDebug)
+		return run(rt, *flagServer, *flagMaster, *flagTheme, gpuOpts, *flagGPURecovery, *flagStalled, *flagDebug, nil)
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -109,7 +109,7 @@ func logSamples(p *metrics.Profiler) {
 	}
 }
 
-func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.GraphicsOptions, gpuRecoveries int, rendererStalled, debugMode bool) error {
+func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.GraphicsOptions, gpuRecoveries int, rendererStalled, debugMode bool, afterFirstFrame func()) error {
 	vsync := gpuOpts.VSync
 	// --- engine singletons (SDL-free) ---
 	prefsPath, err := config.DefaultPath()
@@ -426,6 +426,10 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			app.Frame(dt, lw, lh)
 		}
 		recoverGPU(gpuWatcher.Observe(ren.Present()))
+		if afterFirstFrame != nil {
+			afterFirstFrame()
+			afterFirstFrame = nil
+		}
 		if debugMode && time.Since(lastRedrawLog) >= redrawLogEvery {
 			log.Printf("redraws: %s", app.RedrawSummary())
 			lastRedrawLog = time.Now()
