@@ -19,6 +19,8 @@ const (
 	Cqh
 	Fr
 	Auto
+	MinContent
+	MaxContent
 )
 
 // CalcOp is the operation between the two terms of a calc().
@@ -257,12 +259,30 @@ const (
 	AlignStart
 	AlignCenter
 	AlignEnd
+	AlignAuto
 )
+
+// TrackRepeat is the repetition mode of a grid track.
+type TrackRepeat uint8
+
+const (
+	RepeatNone TrackRepeat = iota
+	RepeatCount
+	RepeatAutoFill
+	RepeatAutoFit
+)
+
+// Track is one grid track. Count is used only by RepeatCount.
+type Track struct {
+	Min, Max Length
+	Repeat   TrackRepeat
+	Count    int32
+}
 
 // GridStyle is an element's resolved grid configuration.
 type GridStyle struct {
-	Columns     []Length
-	Rows        []Length
+	Columns     []Track
+	Rows        []Track
 	Areas       []Value
 	Area        []Value
 	Row         []Value

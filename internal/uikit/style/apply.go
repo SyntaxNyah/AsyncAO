@@ -225,7 +225,7 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 	case "align-items":
 		out.Flex.Align = alignItems(values)
 	case "align-self":
-		out.Flex.AlignSelf = alignItems(values)
+		out.Flex.AlignSelf = alignSelf(values)
 	case "gap":
 		applyLengthPair(values, context, &out.Flex.Gap)
 		out.Grid.Gap = out.Flex.Gap
@@ -770,6 +770,13 @@ func alignItems(values []Value) AlignItems {
 	}
 }
 
+func alignSelf(values []Value) AlignItems {
+	if keyword(values, "auto") {
+		return AlignAuto
+	}
+	return alignItems(values)
+}
+
 func applyFlex(values []Value, context *evalContext, out *Computed) {
 	numbers := 0
 	for _, value := range values {
@@ -786,15 +793,6 @@ func applyFlex(values []Value, context *evalContext, out *Computed) {
 			out.Flex.Basis = length
 		}
 	}
-}
-
-func appendTracks(dst []Length, values []Value, context *evalContext) []Length {
-	for _, value := range values {
-		if length, ok := valueLength(value, context.node, context.fontSize); ok {
-			dst = append(dst, length)
-		}
-	}
-	return dst
 }
 
 func aspectRatio(values []Value) (float32, bool) {

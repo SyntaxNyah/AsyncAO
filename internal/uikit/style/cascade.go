@@ -92,7 +92,7 @@ func initialFor(_ string) Computed {
 			Basis:     Length{Unit: Auto},
 			Justify:   JustifyStart,
 			Align:     AlignStretch,
-			AlignSelf: AlignStretch,
+			AlignSelf: AlignAuto,
 		},
 		Overflow:       OverflowVisible,
 		LineHeight:     Length{Unit: Auto},

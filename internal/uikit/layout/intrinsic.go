@@ -1,0 +1,84 @@
+package layout
+
+import "github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
+
+func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
+	b := &c.tree.Boxes[index]
+	if b.Style == nil || b.Style.Display == style.DisplayNone || b.Style.Position == style.PositionAbsolute {
+		return 0
+	}
+	insets := c.resolveInsets(b.Style, Rect{})
+	if b.Text != "" {
+		return c.paragraphIntrinsic(b, along, minimum) + insets.main(along)
+	}
+	mainAxis := vertical
+	gap := float32(0)
+	if b.Style.Display == style.DisplayFlex {
+		mainAxis, _ = flexAxis(b.Style.Flex.Direction)
+		gap = c.flexGap(b.Style, mainAxis, Rect{}, false)
+	}
+	mainSize := float32(0)
+	crossSize := float32(0)
+	count := 0
+	for _, kid := range b.Kids {
+		if !c.inFlow(kid) {
+			continue
+		}
+		child := c.intrinsicChild(kid, along, minimum)
+		if along == mainAxis {
+			if count > 0 {
+				mainSize += gap
+			}
+			mainSize += child
+		} else {
+			crossSize = max(crossSize, child)
+		}
+		count++
+	}
+	if along == mainAxis {
+		return mainSize + insets.main(along)
+	}
+	return crossSize + insets.main(along)
+}
+
+func (c *context) intrinsicChild(index int32, along axis, minimum bool) float32 {
+	b := &c.tree.Boxes[index]
+	size := c.intrinsic(index, along, minimum)
+	if b.Style == nil {
+		return size
+	}
+	length := b.Style.Width
+	minimumLength, maximumLength := b.Style.MinW, b.Style.MaxW
+	if along == vertical {
+		length = b.Style.Height
+		minimumLength, maximumLength = b.Style.MinH, b.Style.MaxH
+	}
+	if value, ok := c.resolveLength(length, 0, Rect{}, false, b.Style.Font.Size); ok {
+		size = c.clampDimensionValue(minimumLength, maximumLength, along, value, Rect{}, false, b.Style.Font.Size)
+	} else {
+		size = c.clampDimensionValue(minimumLength, maximumLength, along, size, Rect{}, false, b.Style.Font.Size)
+	}
+	insets := c.resolveInsets(b.Style, Rect{})
+	return size + insets.margins(along)
+}
+
+func (c *context) inFlow(index int32) bool {
+	if index < 0 || int(index) >= len(c.tree.Boxes) {
+		return false
+	}
+	b := &c.tree.Boxes[index]
+	return b.Style != nil && b.Style.Display != style.DisplayNone && b.Style.Position != style.PositionAbsolute
+}
+
+func flexAxis(direction style.FlexDirection) (axis, bool) {
+	switch direction {
+	case style.FlexRow:
+		return horizontal, false
+	case style.FlexRowReverse:
+		return horizontal, true
+	case style.FlexColumnReverse:
+		return vertical, true
+	default:
+		return vertical, false
+	}
+}
