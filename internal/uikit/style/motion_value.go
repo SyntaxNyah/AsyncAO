@@ -107,6 +107,12 @@ func AppendPropertyValues(property string, computed *Computed, dst []Value) []Va
 		return length(computed.Inset[leftSide])
 	case "border-radius":
 		return length(Length{Value: computed.Radius, Unit: Px})
+	case "outline-color":
+		return color(computed.OutlineColor)
+	case "outline-width":
+		return length(computed.OutlineWidth)
+	case "outline-offset":
+		return length(computed.OutlineOffset)
 	case "line-height":
 		return length(computed.LineHeight)
 	case "font-size":
@@ -774,7 +780,8 @@ func PropertyChangesLayout(property string) bool {
 		"margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
 		"padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
 		"border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
-		"inset", "top", "right", "bottom", "left", "line-height", "font-size", "flex-grow", "flex-shrink":
+		"inset", "top", "right", "bottom", "left", "line-height", "font-size", "flex-grow", "flex-shrink",
+		"outline-width", "outline-offset":
 		return true
 	default:
 		return false
@@ -788,6 +795,7 @@ func AllAnimatableProperties(dst []string) []string {
 		"caret-color", "accent-color", "opacity", "width", "height", "min-width", "min-height", "max-width", "max-height",
 		"margin", "margin-top", "margin-right", "margin-bottom", "margin-left", "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
 		"border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-radius",
+		"outline-color", "outline-width", "outline-offset",
 		"inset", "top", "right", "bottom", "left", "line-height", "font-size", "translate", "scale", "transform", "transform-origin",
 		"box-shadow", "text-shadow", "background-size", "background-position", "object-position", "flex-grow", "flex-shrink",
 	}

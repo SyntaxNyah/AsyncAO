@@ -15,12 +15,17 @@ const (
 	Rem
 	Vw
 	Vh
+	Vmin
+	Vmax
+	Ch
+	Ex
 	Cqw
 	Cqh
 	Fr
 	Auto
 	MinContent
 	MaxContent
+	UnitNumber
 )
 
 // CalcOp is the operation between the two terms of a calc().
@@ -33,6 +38,8 @@ const (
 	CalcMax
 	CalcClamp
 	CalcInterpolate
+	CalcMultiply
+	CalcDivide
 )
 
 // Calc is an unresolved calculation. Calculations that can be resolved without
@@ -476,6 +483,11 @@ type Computed struct {
 	BorderColors            [boxSides]Color
 	BorderStyles            [boxSides]BorderStyle
 	Radius                  float32
+	OutlineWidth            Length
+	OutlineOffset           Length
+	OutlineColor            Color
+	OutlineCurrentColor     bool
+	OutlineStyle            BorderStyle
 	Background              Background
 	Shadows                 []BoxShadow
 	Content                 []ContentItem
@@ -527,19 +539,22 @@ type Scopes struct {
 // link element siblings, so first-child and last-child need no child counts.
 // State is used for ancestors; Resolve's state argument is used for n itself.
 type NodeInfo struct {
-	Tag          string
-	Pseudo       string
-	ID           string
-	Classes      []string
-	Attrs        []theme.Attr
-	Parent       *NodeInfo
-	Prev, Next   *NodeInfo
-	Scope        ScopeID
-	State        State
-	Root         bool
-	WindowWidth  float32
-	WindowHeight float32
-	RootFontSize float32
+	Tag           string
+	Pseudo        string
+	ID            string
+	Classes       []string
+	Attrs         []theme.Attr
+	Parent        *NodeInfo
+	FirstChild    *NodeInfo
+	Prev, Next    *NodeInfo
+	HasText       bool
+	Scope         ScopeID
+	State         State
+	Root          bool
+	WindowWidth   float32
+	WindowHeight  float32
+	RootFontSize  float32
+	ReducedMotion bool
 	// InlineScope identifies the node's inline custom-property declarations.
 	InlineScope ScopeID
 }

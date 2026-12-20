@@ -9,6 +9,21 @@ const (
 	CombinatorNone Combinator = iota
 	CombinatorDescendant
 	CombinatorChild
+	CombinatorNextSibling
+	CombinatorSubsequentSibling
+)
+
+// AttrOperator is the comparison in an attribute selector.
+type AttrOperator uint8
+
+const (
+	AttrExists AttrOperator = iota
+	AttrEquals
+	AttrIncludes
+	AttrDashMatch
+	AttrPrefix
+	AttrSuffix
+	AttrSubstring
 )
 
 // SelectorItemKind identifies one simple selector in a compound.
@@ -28,11 +43,21 @@ const (
 // SelectorItem is one tag, class, id, attribute, pseudo-class or nesting '&'.
 // Value is the raw attribute value when HasValue is true.
 type SelectorItem struct {
-	Kind     SelectorItemKind
-	Name     string
-	Value    string
-	HasValue bool
-	Pos      Pos
+	Kind      SelectorItemKind
+	Name      string
+	Value     string
+	HasValue  bool
+	Operator  AttrOperator
+	Flag      byte
+	Arguments []Selector
+	Nth       *NthSelector
+	Pos       Pos
+}
+
+// NthSelector is the An+B micro-syntax and its optional of S selector list.
+type NthSelector struct {
+	A, B int32
+	Of   []Selector
 }
 
 // SelectorPart is one compound selector. Combinator relates it to the previous part.
@@ -44,8 +69,9 @@ type SelectorPart struct {
 
 // Selector is a parsed complex selector, in left-to-right source order.
 type Selector struct {
-	Parts []SelectorPart
-	Pos   Pos
+	Parts    []SelectorPart
+	Relative Combinator
+	Pos      Pos
 }
 
 func (p *cssParser) parseSelectorList(tokens []Token, allowAmp bool) ([]Selector, bool) {
@@ -123,11 +149,18 @@ func (p *cssParser) parseSelector(tokens []Token, allowAmp bool) (Selector, bool
 		if tokens[index].SpaceBefore {
 			relation = CombinatorDescendant
 		}
-		if tokens[index].Text == ">" {
+		switch tokens[index].Text {
+		case ">":
 			relation = CombinatorChild
+		case "+":
+			relation = CombinatorNextSibling
+		case "~":
+			relation = CombinatorSubsequentSibling
+		}
+		if relation == CombinatorChild || relation == CombinatorNextSibling || relation == CombinatorSubsequentSibling {
 			index++
 			if index >= len(tokens) {
-				p.report(tokens[index-1].Pos, "selector ends after >")
+				p.report(tokens[index-1].Pos, "selector ends after a combinator")
 				return Selector{}, false
 			}
 		} else if relation == CombinatorNone {
@@ -249,36 +282,7 @@ func (p *cssParser) parseCompound(tokens []Token, index *int, allowAmp bool) (Se
 }
 
 func (p *cssParser) parseSelectorAttr(tokens []Token, index *int) (SelectorItem, bool) {
-	open := tokens[*index]
-	*index++
-	if *index >= len(tokens) || tokens[*index].Kind != TokenIdent {
-		p.report(open.Pos, "attribute selector needs a name")
-		return SelectorItem{}, false
-	}
-	name := tokens[*index]
-	item := SelectorItem{Kind: SelectorItemAttr, Name: name.Text, Pos: open.Pos}
-	*index++
-	if *index < len(tokens) && tokens[*index].Text == "=" {
-		*index++
-		if *index >= len(tokens) {
-			p.report(name.Pos, "attribute selector needs a value")
-			return SelectorItem{}, false
-		}
-		value := tokens[*index]
-		if value.Kind != TokenIdent && value.Kind != TokenString && value.Kind != TokenNumber && value.Kind != TokenHash {
-			p.report(value.Pos, "invalid attribute selector value")
-			return SelectorItem{}, false
-		}
-		item.Value = value.Text
-		item.HasValue = true
-		*index++
-	}
-	if *index >= len(tokens) || tokens[*index].Text != "]" {
-		p.report(open.Pos, "unclosed attribute selector")
-		return SelectorItem{}, false
-	}
-	*index++
-	return item, true
+	return p.parseAttributeSelector(tokens, index)
 }
 
 func (p *cssParser) parsePseudo(tokens []Token, index *int) (SelectorItem, bool) {
@@ -287,6 +291,9 @@ func (p *cssParser) parsePseudo(tokens []Token, index *int) (SelectorItem, bool)
 	double := *index < len(tokens) && tokens[*index].Text == ":"
 	if double {
 		*index++
+	}
+	if !double && *index < len(tokens) && tokens[*index].Kind == TokenFunction {
+		return p.parseFunctionalPseudo(tokens, index, colon.Pos)
 	}
 	if *index >= len(tokens) || tokens[*index].Kind != TokenIdent {
 		p.report(colon.Pos, "pseudo-class needs a name")
@@ -310,7 +317,8 @@ func (p *cssParser) parsePseudo(tokens []Token, index *int) (SelectorItem, bool)
 
 func knownPseudoClass(name string) bool {
 	switch name {
-	case "first-child", "last-child", "hover", "active", "focus", "checked", "disabled", "open", "root":
+	case "first-child", "last-child", "only-child", "first-of-type", "last-of-type", "only-of-type", "empty",
+		"hover", "active", "focus", "checked", "disabled", "open", "root":
 		return true
 	default:
 		return false
@@ -375,7 +383,7 @@ func (p *cssParser) combineSelector(parent, child Selector) (Selector, bool) {
 }
 
 func cloneSelector(selector Selector) Selector {
-	out := Selector{Pos: selector.Pos, Parts: make([]SelectorPart, len(selector.Parts))}
+	out := Selector{Pos: selector.Pos, Relative: selector.Relative, Parts: make([]SelectorPart, len(selector.Parts))}
 	for i, part := range selector.Parts {
 		out.Parts[i] = part
 		out.Parts[i].Items = cloneItems(part.Items)
@@ -384,5 +392,23 @@ func cloneSelector(selector Selector) Selector {
 }
 
 func cloneItems(items []SelectorItem) []SelectorItem {
-	return append([]SelectorItem(nil), items...)
+	out := make([]SelectorItem, len(items))
+	for index, item := range items {
+		out[index] = item
+		out[index].Arguments = cloneSelectors(item.Arguments)
+		if item.Nth != nil {
+			nth := *item.Nth
+			nth.Of = cloneSelectors(nth.Of)
+			out[index].Nth = &nth
+		}
+	}
+	return out
+}
+
+func cloneSelectors(selectors []Selector) []Selector {
+	out := make([]Selector, len(selectors))
+	for index, selector := range selectors {
+		out[index] = cloneSelector(selector)
+	}
+	return out
 }

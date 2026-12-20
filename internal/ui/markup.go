@@ -368,6 +368,16 @@ func (s *MarkupServices) MinContent(font style.FontKey, text string) float32 {
 	return float32(widest)
 }
 
+// GlyphSize returns the ready face's actual glyph bounds for CSS font units.
+func (s *MarkupServices) GlyphSize(font style.FontKey, text string) (float32, float32, bool) {
+	face := s.Face(font, text)
+	if face == nil {
+		return 0, 0, false
+	}
+	width, height, err := face.SizeUTF8(text)
+	return float32(width), float32(height), err == nil && width > 0 && height > 0
+}
+
 // LineHeight returns the ready face's height, or a size-based height while it loads. Render thread.
 func (s *MarkupServices) LineHeight(font style.FontKey) float32 {
 	if s != nil {

@@ -14,18 +14,18 @@ func (c *context) setTransform(b *Box, containing Rect) {
 	s := b.Style
 	matrix := style.IdentityMatrix()
 	for _, function := range s.Transform {
-		matrix = matrix.Multiply(c.transformFunction(function, b.Out, containing, s.Font.Size))
+		matrix = matrix.Multiply(c.transformFunction(function, b.Out, containing, s.Font))
 	}
 	b.Transform = matrix
 	b.TransformOrigin = Point{
-		X: b.Out.X + c.paintLength(s.TransformOrigin[0], b.Out.W, containing, true, s.Font.Size),
-		Y: b.Out.Y + c.paintLength(s.TransformOrigin[1], b.Out.H, containing, true, s.Font.Size),
+		X: b.Out.X + c.paintLength(s.TransformOrigin[0], b.Out.W, containing, true, s.Font),
+		Y: b.Out.Y + c.paintLength(s.TransformOrigin[1], b.Out.H, containing, true, s.Font),
 	}
 }
 
-func (c *context) transformFunction(function style.TransformFunction, out Rect, containing Rect, fontSize float32) style.Matrix {
+func (c *context) transformFunction(function style.TransformFunction, out Rect, containing Rect, font style.FontKey) style.Matrix {
 	length := func(index int, base float32) float32 {
-		return c.paintLength(function.Lengths[index], base, containing, true, fontSize)
+		return c.paintLength(function.Lengths[index], base, containing, true, font)
 	}
 	number := func(index int) float32 { return function.Numbers[index] }
 	switch function.Kind {
@@ -55,8 +55,8 @@ func (c *context) transformFunction(function style.TransformFunction, out Rect, 
 		if function.Mix == nil {
 			return style.IdentityMatrix()
 		}
-		from, fromOK := c.transformMixMatrix(function.Mix.From, function.Mix.SingleFrom, out, containing, fontSize)
-		to, toOK := c.transformMixMatrix(function.Mix.To, function.Mix.SingleTo, out, containing, fontSize)
+		from, fromOK := c.transformMixMatrix(function.Mix.From, function.Mix.SingleFrom, out, containing, font)
+		to, toOK := c.transformMixMatrix(function.Mix.To, function.Mix.SingleTo, out, containing, font)
 		if !fromOK || !toOK {
 			return style.IdentityMatrix()
 		}
@@ -66,16 +66,16 @@ func (c *context) transformFunction(function style.TransformFunction, out Rect, 
 	}
 }
 
-func (c *context) transformMixMatrix(values []style.Value, single *style.TransformFunction, out Rect, containing Rect, fontSize float32) (style.Matrix, bool) {
+func (c *context) transformMixMatrix(values []style.Value, single *style.TransformFunction, out Rect, containing Rect, font style.FontKey) (style.Matrix, bool) {
 	if single != nil {
-		return c.transformFunction(*single, out, containing, fontSize), true
+		return c.transformFunction(*single, out, containing, font), true
 	}
 	matrix := style.IdentityMatrix()
 	for _, value := range values {
 		if value.Kind != style.ValueTransform || value.Transform == nil {
 			return style.Matrix{}, false
 		}
-		matrix = matrix.Multiply(c.transformFunction(*value.Transform, out, containing, fontSize))
+		matrix = matrix.Multiply(c.transformFunction(*value.Transform, out, containing, font))
 	}
 	return matrix, true
 }

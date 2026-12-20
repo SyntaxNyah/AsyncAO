@@ -6,20 +6,21 @@ import (
 
 // Ctx holds the kit's parts and renderer.
 type Ctx struct {
-	Ren       *sdl.Renderer
-	Frame     *Frame
-	Scale     *Scale
-	Window    *Window
-	Fonts     *Fonts
-	Draw      *Draw
-	Text      *Text
-	Input     *Input
-	Layers    *Layers
-	Focus     *Focus
-	Tips      *Tips
-	Fields    *Fields
-	Dropdowns *Dropdowns
-	Widgets   *Widgets
+	Ren           *sdl.Renderer
+	Frame         *Frame
+	Scale         *Scale
+	Window        *Window
+	Fonts         *Fonts
+	Draw          *Draw
+	Text          *Text
+	Input         *Input
+	Layers        *Layers
+	Focus         *Focus
+	Tips          *Tips
+	Fields        *Fields
+	Dropdowns     *Dropdowns
+	Widgets       *Widgets
+	ReducedMotion bool
 }
 
 // Destroy frees cached textures and fonts.

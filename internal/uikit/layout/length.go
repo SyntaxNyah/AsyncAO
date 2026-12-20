@@ -45,9 +45,9 @@ func sideFor(axis axis, before bool) int {
 	return bottomSide
 }
 
-func (c *context) resolveLength(length style.Length, base float32, containing Rect, definite bool, fontSize float32) (float32, bool) {
+func (c *context) resolveLength(length style.Length, base float32, containing Rect, definite bool, font style.FontKey) (float32, bool) {
 	if length.Calc != nil {
-		return c.resolveCalc(length.Calc, base, containing, definite, fontSize)
+		return c.resolveCalc(length.Calc, base, containing, definite, font)
 	}
 	if length.Unit == style.Percent && !definite {
 		return 0, false
@@ -59,24 +59,32 @@ func (c *context) resolveLength(length style.Length, base float32, containing Re
 	case style.Percent:
 		return value * base / percentBase, true
 	case style.Em:
-		return value * fontSize, true
+		return value * font.Size, true
+	case style.Ch, style.Ex:
+		return c.resolveFontRelative(length.Unit, value, font)
 	case style.Rem:
 		return value * c.rootFont, true
 	case style.Vw, style.Cqw:
 		return value * c.viewport.W / percentBase, true
 	case style.Vh, style.Cqh:
 		return value * c.viewport.H / percentBase, true
+	case style.Vmin:
+		return value * min(c.viewport.W, c.viewport.H) / percentBase, true
+	case style.Vmax:
+		return value * max(c.viewport.W, c.viewport.H) / percentBase, true
+	case style.UnitNumber:
+		return value, true
 	default:
 		return 0, false
 	}
 }
 
-func (c *context) resolveCalc(calc *style.Calc, base float32, containing Rect, definite bool, fontSize float32) (float32, bool) {
-	left, ok := c.resolveLength(calc.Left, base, containing, definite, fontSize)
+func (c *context) resolveCalc(calc *style.Calc, base float32, containing Rect, definite bool, font style.FontKey) (float32, bool) {
+	left, ok := c.resolveLength(calc.Left, base, containing, definite, font)
 	if !ok {
 		return 0, false
 	}
-	right, ok := c.resolveLength(calc.Right, base, containing, definite, fontSize)
+	right, ok := c.resolveLength(calc.Right, base, containing, definite, font)
 	if !ok {
 		return 0, false
 	}
@@ -90,13 +98,20 @@ func (c *context) resolveCalc(calc *style.Calc, base float32, containing Rect, d
 	case style.CalcMax:
 		return max(left, right), true
 	case style.CalcClamp:
-		third, ok := c.resolveLength(calc.Third, base, containing, definite, fontSize)
+		third, ok := c.resolveLength(calc.Third, base, containing, definite, font)
 		if !ok {
 			return 0, false
 		}
 		return max(left, min(right, third)), true
 	case style.CalcInterpolate:
 		return left + (right-left)*calc.Progress, true
+	case style.CalcMultiply:
+		return left * right, true
+	case style.CalcDivide:
+		if right == 0 {
+			return 0, false
+		}
+		return left / right, true
 	default:
 		return 0, false
 	}
@@ -115,9 +130,9 @@ func (c *context) resolveInsets(index int32, s *style.Computed, containing Rect)
 		return insets
 	}
 	for side := 0; side < boxSides; side++ {
-		insets.padding[side] = c.resolveSide(s.Padding[side], containing, s.Font.Size)
-		insets.border[side] = c.resolveSide(s.Border[side], containing, s.Font.Size)
-		insets.margin[side] = c.resolveSide(s.Margin[side], containing, s.Font.Size)
+		insets.padding[side] = c.resolveSide(s.Padding[side], containing, s.Font)
+		insets.border[side] = c.resolveSide(s.Border[side], containing, s.Font)
+		insets.margin[side] = c.resolveSide(s.Margin[side], containing, s.Font)
 	}
 	scratch.insetCache = insets
 	scratch.insetCacheBase = containing.W
@@ -125,7 +140,7 @@ func (c *context) resolveInsets(index int32, s *style.Computed, containing Rect)
 	return insets
 }
 
-func (c *context) resolveSide(length style.Length, containing Rect, fontSize float32) float32 {
+func (c *context) resolveSide(length style.Length, containing Rect, font style.FontKey) float32 {
 	if length.Calc == nil {
 		if length.Unit == style.Px {
 			return length.Value
@@ -134,7 +149,7 @@ func (c *context) resolveSide(length style.Length, containing Rect, fontSize flo
 			return 0
 		}
 	}
-	value, ok := c.resolveLength(length, containing.W, containing, true, fontSize)
+	value, ok := c.resolveLength(length, containing.W, containing, true, font)
 	if !ok {
 		return 0
 	}

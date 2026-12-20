@@ -145,13 +145,13 @@ func (c *context) flexBase(index int32, mainAxis axis, containing Rect, definite
 		baseAxis = containing.H
 		definite = definiteH
 	}
-	if value, ok := c.resolveLength(basis, baseAxis, containing, definite, s.Font.Size); ok {
+	if value, ok := c.resolveLength(basis, baseAxis, containing, definite, s.Font); ok {
 		base = value
 	} else {
 		base = c.intrinsic(index, mainAxis, false)
 		automatic = true
 	}
-	base = c.clampDimensionValue(minimum, maximum, mainAxis, base, containing, definiteH, s.Font.Size)
+	base = c.clampDimensionValue(minimum, maximum, mainAxis, base, containing, definiteH, s.Font)
 	return base, automatic
 }
 
@@ -166,11 +166,11 @@ func (c *context) flexLimits(index int32, mainAxis axis, containing Rect, defini
 		definite = definiteH
 	}
 	minimum := float32(0)
-	if value, ok := c.resolveLength(minimumLength, base, containing, definite, b.Style.Font.Size); ok {
+	if value, ok := c.resolveLength(minimumLength, base, containing, definite, b.Style.Font); ok {
 		minimum = value
 	}
 	maximum := float32(math.Inf(1))
-	if value, ok := c.resolveLength(maximumLength, base, containing, definite, b.Style.Font.Size); ok {
+	if value, ok := c.resolveLength(maximumLength, base, containing, definite, b.Style.Font); ok {
 		maximum = value
 	}
 	return minimum, maximum

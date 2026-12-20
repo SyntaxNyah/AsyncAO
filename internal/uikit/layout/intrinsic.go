@@ -115,10 +115,10 @@ func (c *context) intrinsicChild(index int32, along axis, minimum bool) float32 
 		length = b.Style.Height
 		minimumLength, maximumLength = b.Style.MinH, b.Style.MaxH
 	}
-	if value, ok := c.resolveLength(length, 0, Rect{}, false, b.Style.Font.Size); ok {
-		size = c.clampDimensionValue(minimumLength, maximumLength, along, value, Rect{}, false, b.Style.Font.Size)
+	if value, ok := c.resolveLength(length, 0, Rect{}, false, b.Style.Font); ok {
+		size = c.clampDimensionValue(minimumLength, maximumLength, along, value, Rect{}, false, b.Style.Font)
 	} else {
-		size = c.clampDimensionValue(minimumLength, maximumLength, along, size, Rect{}, false, b.Style.Font.Size)
+		size = c.clampDimensionValue(minimumLength, maximumLength, along, size, Rect{}, false, b.Style.Font)
 	}
 	insets := c.resolveInsets(index, b.Style, Rect{})
 	return size + insets.margins(along)

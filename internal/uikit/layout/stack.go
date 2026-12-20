@@ -166,7 +166,7 @@ func (c *context) dimensionAuto(s *style.Computed, along axis, containing Rect, 
 		base = containing.H
 		definite = definiteH
 	}
-	_, ok := c.resolveLength(length, base, containing, definite, s.Font.Size)
+	_, ok := c.resolveLength(length, base, containing, definite, s.Font)
 	return !ok
 }
 
@@ -179,7 +179,7 @@ func (c *context) flexGap(s *style.Computed, along axis, containing Rect, defini
 		base = containing.W
 		definite = true
 	}
-	gap, ok := c.resolveLength(length, base, containing, definite, s.Font.Size)
+	gap, ok := c.resolveLength(length, base, containing, definite, s.Font)
 	if !ok {
 		return 0
 	}

@@ -139,7 +139,6 @@ func TestUnsupportedCSSFormsGiveLoadNotices(t *testing.T) {
 		{`.a { background-image: ` + strings.Repeat("none,", testLayerCap) + `none; }`, "maxBackgroundLayers"},
 		{`.a { transition: flex-basis 100ms; }`, "interpolation for flex-basis is not supported"},
 		{`.a { transition-property: grid-template-columns; }`, "interpolation for grid-template-columns is not supported"},
-		{`.a { transition: all 100ms; }`, "transition: all includes interpolation forms that are not supported"},
 		{`@keyframes glow { from { background: linear-gradient(red, blue); } to { background: linear-gradient(blue, red); } } .a { animation: glow 100ms; }`, "gradient interpolation is not supported"},
 		{`.a { transition: color var(--duration); }`, "transition var() cannot be validated for interpolation"},
 	}
@@ -159,6 +158,13 @@ func TestDiscreteTransitionNeedsNoInterpolationNotice(t *testing.T) {
 	_, _, problems := compileTestSheets(t, `.a { transition: display 100ms; }`)
 	if len(problems) != 0 {
 		t.Fatalf("discrete transition problems = %v, want none", problems)
+	}
+}
+
+func TestTransitionAllNeedsNoInterpolationNotice(t *testing.T) {
+	_, _, problems := compileTestSheets(t, `.a { transition: all 100ms; }`)
+	if len(problems) != 0 {
+		t.Fatalf("transition all problems = %v, want none", problems)
 	}
 }
 

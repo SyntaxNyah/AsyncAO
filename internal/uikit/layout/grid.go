@@ -52,8 +52,8 @@ func (c *context) layoutGrid(index int32, content Rect, definiteH bool) stackRes
 	columnGap := c.flexGap(b.Style, horizontal, content, definiteH)
 	rowGap := c.flexGap(b.Style, vertical, content, definiteH)
 	scratch := &b.scratch
-	scratch.columns = c.expandTracks(scratch.columns[:0], b.Style.Grid.Columns, horizontal, content, definiteH, columnGap, b.Style.Font.Size)
-	scratch.rows = c.expandTracks(scratch.rows[:0], b.Style.Grid.Rows, vertical, content, definiteH, rowGap, b.Style.Font.Size)
+	scratch.columns = c.expandTracks(scratch.columns[:0], b.Style.Grid.Columns, horizontal, content, definiteH, columnGap, b.Style.Font)
+	scratch.rows = c.expandTracks(scratch.rows[:0], b.Style.Grid.Rows, vertical, content, definiteH, rowGap, b.Style.Font)
 	parseAreas(b.Style.Grid.Areas, scratch)
 	scratch.gridItems = scratch.gridItems[:0]
 	scratch.blockers = scratch.blockers[:0]
@@ -89,13 +89,13 @@ func (c *context) layoutGrid(index int32, content Rect, definiteH bool) stackRes
 	for int32(len(scratch.rows)) < rowCount {
 		scratch.rows = append(scratch.rows, implicitTrack(b.Style.Grid.AutoRows))
 	}
-	c.sizeGridTracks(scratch.columns, scratch.gridItems, horizontal, content, definiteH, columnGap)
+	c.sizeGridTracks(scratch.columns, scratch.gridItems, horizontal, content, definiteH, columnGap, b.Style.Font)
 	c.measureGridRows(scratch, origin, childContaining, definiteH, columnGap)
-	c.sizeGridTracks(scratch.rows, scratch.gridItems, vertical, content, definiteH, rowGap)
+	c.sizeGridTracks(scratch.rows, scratch.gridItems, vertical, content, definiteH, rowGap, b.Style.Font)
 	return c.positionGridItems(scratch, origin, childContaining, definiteH, columnGap, rowGap, b.Style.Flex.Align)
 }
 
-func (c *context) expandTracks(dst []gridTrack, tracks []style.Track, along axis, containing Rect, definiteH bool, gap, fontSize float32) []gridTrack {
+func (c *context) expandTracks(dst []gridTrack, tracks []style.Track, along axis, containing Rect, definiteH bool, gap float32, font style.FontKey) []gridTrack {
 	inner := along.size(containing)
 	for _, track := range tracks {
 		count := int32(1)
@@ -103,7 +103,7 @@ func (c *context) expandTracks(dst []gridTrack, tracks []style.Track, along axis
 		case style.RepeatCount:
 			count = track.Count
 		case style.RepeatAutoFill, style.RepeatAutoFit:
-			minimum, ok := c.resolveLength(track.Min, inner, containing, along == horizontal || definiteH, fontSize)
+			minimum, ok := c.resolveLength(track.Min, inner, containing, along == horizontal || definiteH, font)
 			count = 1
 			if ok && minimum > 0 {
 				count = int32((inner + gap) / (minimum + gap))

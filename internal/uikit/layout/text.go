@@ -340,7 +340,7 @@ func (c *context) lineHeight(s *style.Computed) float32 {
 	if s == nil {
 		return 0
 	}
-	if height, ok := c.resolveLength(s.LineHeight, s.Font.Size, Rect{}, true, s.Font.Size); ok {
+	if height, ok := c.resolveLength(s.LineHeight, s.Font.Size, Rect{}, true, s.Font); ok {
 		return height
 	}
 	if c.measurer != nil {

@@ -15,10 +15,14 @@ type specificity struct {
 }
 
 type compiledItem struct {
-	kind     theme.SelectorItemKind
-	name     string
-	value    string
-	hasValue bool
+	kind      theme.SelectorItemKind
+	name      string
+	value     string
+	hasValue  bool
+	operator  theme.AttrOperator
+	flag      byte
+	arguments []compiledSelector
+	nth       *compiledNth
 }
 
 type compiledPart struct {
@@ -30,10 +34,11 @@ type compiledSelector struct {
 	parts       []compiledPart // right to left
 	specificity specificity
 	pseudo      string
+	relative    theme.Combinator
 }
 
 func compileSelector(selector theme.Selector) (compiledSelector, bool) {
-	compiled := compiledSelector{parts: make([]compiledPart, len(selector.Parts))}
+	compiled := compiledSelector{parts: make([]compiledPart, len(selector.Parts)), relative: selector.Relative}
 	for sourceIndex := range selector.Parts {
 		part := selector.Parts[sourceIndex]
 		destination := len(selector.Parts) - 1 - sourceIndex
@@ -51,21 +56,12 @@ func compileSelector(selector theme.Selector) (compiledSelector, bool) {
 				compiled.specificity.tags++
 				continue
 			}
-			value := item.Value
-			if item.Kind == theme.SelectorItemAttr && item.HasValue {
-				value = unquoteCSS(value)
+			compiledItem, itemSpecificity, ok := compileSelectorItem(item)
+			if !ok {
+				return compiledSelector{}, false
 			}
-			compiled.parts[destination].items = append(compiled.parts[destination].items, compiledItem{
-				kind: item.Kind, name: item.Name, value: value, hasValue: item.HasValue,
-			})
-			switch item.Kind {
-			case theme.SelectorItemID:
-				compiled.specificity.ids++
-			case theme.SelectorItemClass, theme.SelectorItemAttr, theme.SelectorItemPseudo:
-				compiled.specificity.classes++
-			case theme.SelectorItemTag:
-				compiled.specificity.tags++
-			}
+			compiled.parts[destination].items = append(compiled.parts[destination].items, compiledItem)
+			compiled.specificity = addSpecificity(compiled.specificity, itemSpecificity)
 		}
 	}
 	return compiled, true
@@ -86,6 +82,7 @@ type selectorMatchMode uint8
 const (
 	matchStatic selectorMatchMode = iota
 	matchDynamic
+	matchFull
 )
 
 func matchSelector(selector *compiledSelector, n *NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
@@ -96,7 +93,7 @@ func matchSelector(selector *compiledSelector, n *NodeInfo, state State, mode se
 }
 
 func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
-	if n == nil || scoped && n.Scope != scope && n.InlineScope != scope || !matchCompound(selector.parts[index].items, *n, state, mode) {
+	if n == nil || scoped && n.Scope != scope && n.InlineScope != scope || !matchCompound(selector.parts[index].items, *n, state, mode, scope, scoped) {
 		return false
 	}
 	if index == len(selector.parts)-1 {
@@ -117,22 +114,30 @@ func matchSelectorPart(selector *compiledSelector, index int, n *NodeInfo, state
 				return true
 			}
 		}
+	case theme.CombinatorNextSibling:
+		return n.Prev != nil && matchSelectorPart(selector, next, n.Prev, n.Prev.State, mode, scope, scoped)
+	case theme.CombinatorSubsequentSibling:
+		for sibling := n.Prev; sibling != nil; sibling = sibling.Prev {
+			if matchSelectorPart(selector, next, sibling, sibling.State, mode, scope, scoped) {
+				return true
+			}
+		}
 	}
 	return false
 }
 
-func matchCompound(items []compiledItem, n NodeInfo, state State, mode selectorMatchMode) bool {
+func matchCompound(items []compiledItem, n NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
 	for _, item := range items {
-		if !matchItem(item, n, state, mode) {
+		if !matchItem(item, n, state, mode, scope, scoped) {
 			return false
 		}
 	}
 	return true
 }
 
-func matchItem(item compiledItem, n NodeInfo, state State, mode selectorMatchMode) bool {
+func matchItem(item compiledItem, n NodeInfo, state State, mode selectorMatchMode, scope ScopeID, scoped bool) bool {
 	if mode == matchDynamic {
-		return matchDynamicItem(item, n, state)
+		return matchDynamicItem(item, n, state, scope, scoped)
 	}
 	switch item.kind {
 	case theme.SelectorItemUniversal:
@@ -143,20 +148,19 @@ func matchItem(item compiledItem, n NodeInfo, state State, mode selectorMatchMod
 		return n.ID == item.name
 	case theme.SelectorItemClass:
 		_, dynamic := dynamicClass(n, item.name)
+		if mode == matchFull {
+			return hasClass(n, item.name) || dynamic && classBinding(n, item.name)
+		}
 		return dynamic || hasClass(n, item.name)
 	case theme.SelectorItemAttr:
-		if item.name == "server" || item.name == "area" {
-			return true
-		}
-		value, ok := attribute(n, item.name)
-		return ok && (!item.hasValue || value == item.value)
+		return matchAttribute(item, n, mode == matchStatic)
 	case theme.SelectorItemPseudo:
-		return matchStaticPseudo(item.name, n)
+		return matchPseudoItem(item, n, state, mode, scope, scoped)
 	}
 	return false
 }
 
-func matchDynamicItem(item compiledItem, n NodeInfo, state State) bool {
+func matchDynamicItem(item compiledItem, n NodeInfo, state State, scope ScopeID, scoped bool) bool {
 	switch item.kind {
 	case theme.SelectorItemClass:
 		_, dynamic := dynamicClass(n, item.name)
@@ -165,14 +169,24 @@ func matchDynamicItem(item compiledItem, n NodeInfo, state State) bool {
 		if item.name != "server" && item.name != "area" {
 			return true
 		}
-		value, ok := attribute(n, item.name)
-		return ok && (!item.hasValue || value == item.value)
+		return matchAttribute(item, n, false)
 	case theme.SelectorItemPseudo:
-		flag, ok := pseudoState(item.name)
-		return !ok || state&flag != 0
+		if item.nth == nil && len(item.arguments) == 0 {
+			if _, ok := pseudoState(item.name); !ok {
+				return true
+			}
+		}
+		return matchPseudoItem(item, n, state, matchDynamic, scope, scoped)
 	default:
 		return true
 	}
+}
+
+func matchPseudo(name string, n NodeInfo, state State, mode selectorMatchMode) bool {
+	if flag, ok := pseudoState(name); ok {
+		return mode == matchStatic || state&flag != 0
+	}
+	return matchStaticPseudo(name, n)
 }
 
 func matchStaticPseudo(name string, n NodeInfo) bool {

@@ -18,6 +18,7 @@ func knownCSSProperty(prop string) bool {
 		"border-left-width", "border-left-style", "border-left-color",
 		"border-radius", "border-top-left-radius", "border-top-right-radius",
 		"border-bottom-left-radius", "border-bottom-right-radius", "aspect-ratio", "box-shadow",
+		"outline", "outline-width", "outline-style", "outline-color", "outline-offset",
 		"box-sizing", "display", "content", "flex-direction", "flex-wrap", "flex", "flex-grow",
 		"flex-shrink", "flex-basis", "justify-content", "align-items", "align-self", "gap",
 		"grid-template-columns", "grid-template-rows", "grid-template-areas", "grid-area",

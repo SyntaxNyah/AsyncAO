@@ -294,61 +294,14 @@ func (c *evalContext) evalSingle(index int32) (Value, bool) {
 			}
 		}
 		return c.evalSingle(node.first)
-	case exprCalc:
-		left, ok := c.evalLength(node.first)
-		if !ok {
+	case exprCalc, exprMin, exprMax, exprClamp:
+		length, ok := c.evalCalculation(index)
+		if !ok || length.Unit == UnitNumber || length.Unit == Auto {
 			return Value{}, false
 		}
-		right, ok := c.evalLength(c.sheet.exprs[node.first].next)
-		if !ok {
-			return Value{}, false
-		}
-		length := foldCalculation(node.op, left, right, nil, c.vars)
-		return Value{Kind: ValueLength, Length: length}, true
-	case exprMin, exprMax:
-		op := CalcMin
-		if node.kind == exprMax {
-			op = CalcMax
-		}
-		child := node.first
-		result, ok := c.evalLength(child)
-		if !ok {
-			return Value{}, false
-		}
-		for child = c.sheet.exprs[child].next; child != noExpr; child = c.sheet.exprs[child].next {
-			next, ok := c.evalLength(child)
-			if !ok {
-				return Value{}, false
-			}
-			result = foldCalculation(op, result, next, nil, c.vars)
-		}
-		return Value{Kind: ValueLength, Length: result}, true
-	case exprClamp:
-		minimum, ok := c.evalLength(node.first)
-		if !ok {
-			return Value{}, false
-		}
-		preferredIndex := c.sheet.exprs[node.first].next
-		preferred, ok := c.evalLength(preferredIndex)
-		if !ok {
-			return Value{}, false
-		}
-		maximum, ok := c.evalLength(c.sheet.exprs[preferredIndex].next)
-		if !ok {
-			return Value{}, false
-		}
-		length := foldCalculation(CalcClamp, minimum, preferred, &maximum, c.vars)
 		return Value{Kind: ValueLength, Length: length}, true
 	}
 	return Value{}, false
-}
-
-func (c *evalContext) evalLength(index int32) (Length, bool) {
-	value, ok := c.evalSingle(index)
-	if !ok {
-		return Length{}, false
-	}
-	return valueLength(value, c.node, c.fontSize)
 }
 
 func (c *evalContext) resolveEntry(entry *varEntry) ([]Value, bool) {

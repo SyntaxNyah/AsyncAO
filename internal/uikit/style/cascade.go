@@ -8,6 +8,7 @@ const (
 	fullOpacity              = 1
 	defaultFlexShrink        = 1
 	defaultObjectPositionPct = 50
+	defaultOutlineWidth      = 3
 )
 
 // Resolve runs the cascade for one node in one state. Vars and out are reused
@@ -101,6 +102,9 @@ func (s *Sheet) Resolve(cands []RuleID, n NodeInfo, st State, parent *Computed, 
 	for _, index := range vars.plainDecls {
 		s.applyDecl(&s.decls[index], &context)
 	}
+	if out.OutlineCurrentColor {
+		out.OutlineColor = out.Color
+	}
 	if n.Pseudo != "" && !out.contentSet {
 		out.Display = DisplayNone
 	}
@@ -114,6 +118,8 @@ func initialFor(out *Computed) {
 	out.MaxH = Length{Unit: Auto}
 	out.Opacity = fullOpacity
 	out.Color = Color{A: opaque}
+	out.OutlineWidth = Length{Value: defaultOutlineWidth, Unit: Px}
+	out.OutlineCurrentColor = true
 	out.Font = FontKey{Family: "sans-serif", Size: defaultFontSize, Weight: defaultFontWeight}
 	out.BorderColor = Color{A: opaque}
 	out.Flex = FlexStyle{

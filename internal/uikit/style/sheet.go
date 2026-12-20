@@ -43,15 +43,18 @@ type compiledRule struct {
 
 // Sheet is the compiled form of every rule that can apply in one screen.
 type Sheet struct {
-	rules          []compiledRule
-	decls          []compiledDecl
-	exprs          []exprNode
-	index          map[selectorKey][]RuleID
-	stateBranches  bool
-	stateLayout    bool
-	pseudoElements bool
-	keyframes      map[string]compiledKeyframes
-	varIDs         map[string]int32
+	rules             []compiledRule
+	decls             []compiledDecl
+	exprs             []exprNode
+	index             map[selectorKey][]RuleID
+	stateBranches     bool
+	stateLayout       bool
+	relativeSelectors bool
+	textSelectors     bool
+	reducedMotion     bool
+	pseudoElements    bool
+	keyframes         map[string]compiledKeyframes
+	varIDs            map[string]int32
 }
 
 func (s *Sheet) variableID(name string) int32 {
@@ -100,8 +103,24 @@ func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
 				problems = appendProblem(problems, theme.Problem{Pos: media.Pos, Msg: "invalid @media query " + media.Query, Kind: theme.ProblemError})
 				continue
 			}
+			if query.reducedMotion {
+				compiled.reducedMotion = true
+			}
 			for _, rule := range media.Rules {
 				sequence = compiled.appendRule(rule, &query, sheetIndex, sequence, scope, scoped, &problems)
+			}
+		}
+		for _, supports := range source.Supports {
+			matches, ok := compileSupports(supports.Query)
+			if !ok {
+				problems = appendProblem(problems, theme.Problem{Pos: supports.Pos, Msg: "invalid @supports condition " + supports.Query, Kind: theme.ProblemError})
+				continue
+			}
+			if !matches {
+				continue
+			}
+			for _, rule := range supports.Rules {
+				sequence = compiled.appendRule(rule, nil, sheetIndex, sequence, scope, scoped, &problems)
 			}
 		}
 		compiled.appendKeyframes(source.Keyframes, &problems)
@@ -140,6 +159,8 @@ func (s *Sheet) compileDeclarations(decls []theme.Decl, problems *[]theme.Proble
 			expr, ok = compiler.compileBoxShadow(decl.Value)
 		case "content":
 			expr, ok = compiler.compileContent(decl.Value)
+		case "outline", "outline-width", "outline-style", "outline-color", "outline-offset":
+			expr, ok = compiler.compileOutline(decl.Prop, decl.Value)
 		case "background", "background-image", "background-repeat", "background-size", "background-position":
 			if len(splitTopLevel(decl.Value, ",")) > maxBackgroundLayers {
 				compiler.notice(decl.Pos, "background supports at most maxBackgroundLayers layers")
@@ -230,10 +251,6 @@ func (c *valueCompiler) validateMotionProperty(pos theme.Pos, property string) {
 	if property == "" || property == "none" {
 		return
 	}
-	if property == "all" {
-		c.notice(pos, "transition: all includes interpolation forms that are not supported")
-		return
-	}
 	if unsupportedInterpolation(canonicalProperty(property)) {
 		c.notice(pos, "interpolation for "+property+" is not supported")
 	}
@@ -320,6 +337,12 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 		if hasAncestorState(compiledSelector) {
 			s.stateBranches = true
 		}
+		if selectorHasRelative(compiledSelector) {
+			s.relativeSelectors = true
+		}
+		if selectorHasPseudo(compiledSelector, "empty") {
+			s.textSelectors = true
+		}
 		s.rules = append(s.rules, compiledRule{
 			selector: compiledSelector,
 			declFrom: from,
@@ -337,14 +360,7 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 }
 
 func hasDynamicState(selector compiledSelector) bool {
-	for _, part := range selector.parts {
-		for _, item := range part.items {
-			if _, ok := pseudoState(item.name); item.kind == theme.SelectorItemPseudo && ok {
-				return true
-			}
-		}
-	}
-	return false
+	return selectorHasDynamicState(selector)
 }
 
 func directPaintDeclarations(decls []compiledDecl) bool {
@@ -364,16 +380,23 @@ func directPaintProperty(name string) bool {
 		"background", "background-color", "background-image", "background-repeat", "background-size", "background-position", "box-shadow",
 		"border-image", "border-image-source", "border-image-slice", "border-image-repeat",
 		"opacity", "color", "caret-color", "accent-color", "object-fit", "object-position", "image-rendering",
-		"text-shadow", "translate", "scale", "transform", "transform-origin":
+		"text-shadow", "translate", "scale", "transform", "transform-origin",
+		"outline", "outline-width", "outline-style", "outline-color", "outline-offset":
 		return true
 	}
 	return false
 }
 
 func hasAncestorState(selector compiledSelector) bool {
+	if selectorHasRelative(selector) && selectorHasDynamicState(selector) {
+		return true
+	}
 	for index := 1; index < len(selector.parts); index++ {
 		for _, item := range selector.parts[index].items {
-			if _, ok := pseudoState(item.name); item.kind == theme.SelectorItemPseudo && ok {
+			if item.kind != theme.SelectorItemPseudo {
+				continue
+			}
+			if _, ok := pseudoState(item.name); ok || itemsHaveDynamicState(item) {
 				return true
 			}
 		}
@@ -386,6 +409,15 @@ func (s *Sheet) HasAncestorStateSelectors() bool { return s.stateBranches }
 
 // HasPseudoElements reports whether the sheet can generate before or after content.
 func (s *Sheet) HasPseudoElements() bool { return s.pseudoElements }
+
+// HasRelativeSelectors reports whether rule matching reads descendants or siblings.
+func (s *Sheet) HasRelativeSelectors() bool { return s.relativeSelectors }
+
+// HasTextSelectors reports whether rule matching reads direct text content.
+func (s *Sheet) HasTextSelectors() bool { return s.textSelectors }
+
+// HasReducedMotionQueries reports whether candidates depend on the motion setting.
+func (s *Sheet) HasReducedMotionQueries() bool { return s.reducedMotion }
 
 // StateChangesLayout reports whether a dynamic-state rule can change layout or resolved box geometry.
 func (s *Sheet) StateChangesLayout() bool { return s.stateLayout }
@@ -558,7 +590,8 @@ func (m *mediaQuery) matches(n NodeInfo) bool {
 }
 
 type mediaQuery struct {
-	conditions []mediaCondition
+	conditions    []mediaCondition
+	reducedMotion bool
 }
 
 type mediaKind uint8
@@ -567,6 +600,8 @@ const (
 	mediaWidth mediaKind = iota
 	mediaHeight
 	mediaAspectRatio
+	mediaOrientation
+	mediaReducedMotion
 )
 
 type mediaComparison uint8
@@ -575,6 +610,10 @@ const (
 	mediaExact mediaComparison = iota
 	mediaMin
 	mediaMax
+	mediaLess
+	mediaGreater
+	mediaLessEqual
+	mediaGreaterEqual
 )
 
 type mediaCondition struct {
@@ -582,58 +621,12 @@ type mediaCondition struct {
 	comparison mediaComparison
 	value      Length
 	ratio      float32
+	keyword    string
+	reduced    bool
 }
 
 func compileMedia(query string) (mediaQuery, bool) {
-	parts := strings.Split(strings.ToLower(strings.TrimSpace(query)), " and ")
-	compiled := mediaQuery{conditions: make([]mediaCondition, 0, len(parts))}
-	for _, part := range parts {
-		part = strings.TrimSpace(part)
-		part = strings.TrimPrefix(part, "(")
-		part = strings.TrimSuffix(part, ")")
-		name, value, ok := strings.Cut(part, ":")
-		if !ok {
-			return mediaQuery{}, false
-		}
-		condition := mediaCondition{comparison: mediaExact}
-		name = strings.TrimSpace(name)
-		if strings.HasPrefix(name, "min-") {
-			condition.comparison = mediaMin
-			name = strings.TrimPrefix(name, "min-")
-		} else if strings.HasPrefix(name, "max-") {
-			condition.comparison = mediaMax
-			name = strings.TrimPrefix(name, "max-")
-		}
-		switch name {
-		case "width":
-			condition.kind = mediaWidth
-		case "height":
-			condition.kind = mediaHeight
-		case "aspect-ratio":
-			condition.kind = mediaAspectRatio
-		default:
-			return mediaQuery{}, false
-		}
-		if condition.kind == mediaAspectRatio {
-			ratio, ok := parseRatio(strings.TrimSpace(value))
-			if !ok {
-				return mediaQuery{}, false
-			}
-			condition.ratio = ratio
-		} else {
-			number, unit, ok := parseNumberUnit(strings.TrimSpace(value))
-			if !ok {
-				return mediaQuery{}, false
-			}
-			lengthUnit, ok := parseUnit(unit)
-			if !ok || unit == "" || lengthUnit == Percent || lengthUnit == Fr || lengthUnit == Auto {
-				return mediaQuery{}, false
-			}
-			condition.value = Length{Value: number, Unit: lengthUnit}
-		}
-		compiled.conditions = append(compiled.conditions, condition)
-	}
-	return compiled, len(compiled.conditions) > 0
+	return parseMediaQuery(query)
 }
 
 func parseRatio(text string) (float32, bool) {
@@ -655,6 +648,13 @@ func (c mediaCondition) matches(n NodeInfo) bool {
 	if windowHeight <= 0 {
 		windowHeight = defaultWindowHeight
 	}
+	if c.kind == mediaReducedMotion {
+		return n.ReducedMotion == c.reduced
+	}
+	if c.kind == mediaOrientation {
+		portrait := windowHeight >= windowWidth
+		return portrait == (c.keyword == "portrait")
+	}
 	actual := windowWidth
 	if c.kind == mediaHeight {
 		actual = windowHeight
@@ -669,10 +669,14 @@ func (c mediaCondition) matches(n NodeInfo) bool {
 
 func compareMedia(actual, expected float32, comparison mediaComparison) bool {
 	switch comparison {
-	case mediaMin:
-		return actual >= expected
-	case mediaMax:
+	case mediaMax, mediaLessEqual:
 		return actual <= expected
+	case mediaLess:
+		return actual < expected
+	case mediaGreater:
+		return actual > expected
+	case mediaGreaterEqual, mediaMin:
+		return actual >= expected
 	default:
 		return actual == expected
 	}

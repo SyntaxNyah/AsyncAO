@@ -310,6 +310,7 @@ func (b *drawBuilder) box(index int32, depth int) {
 	if clipped {
 		b.emit(DrawOp{Kind: DrawPopClip, Node: index})
 	}
+	b.outline(index, box)
 	if s.Opacity < 1 {
 		b.emit(DrawOp{Kind: DrawPopOpacity, Node: index})
 	}

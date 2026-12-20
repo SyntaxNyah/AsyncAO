@@ -151,6 +151,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.refreshShapeMasks()
 	// Read once per frame: themeFrame reads it at theme-chrome sites on screens that never open an element pass.
 	a.themeFXFrozen = a.reduceMotionNow()
+	a.ctx.ReducedMotion = a.themeFXFrozen
 	a.drawnCaretOn = a.ctx.Focus.CaretShown()
 	// The draw sites below set this; it is promoted at frame end so RequestFrames reads what this frame drew.
 	a.frameAnimChrome = false

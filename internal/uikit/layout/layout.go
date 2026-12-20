@@ -42,6 +42,11 @@ type TextMeasurer interface {
 	LineHeight(font style.FontKey) float32
 }
 
+// GlyphMeasurer measures a glyph's actual bounds for font-relative CSS units.
+type GlyphMeasurer interface {
+	GlyphSize(font style.FontKey, text string) (w, h float32, ok bool)
+}
+
 // TextSpan assigns a style to a byte range of a paragraph or one of its lines.
 // Paragraph spans are sorted, non-overlapping ranges in Box.Text.
 type TextSpan struct {
@@ -108,6 +113,8 @@ type Box struct {
 	ObjectPosition    [2]Offset
 	BorderImageWidth  style.Insets
 	BorderImageOutset style.Insets
+	OutlineWidth      float32
+	OutlineOffset     float32
 	Shadows           []ResolvedShadow
 	Backgrounds       []ResolvedBackground
 	normal            Rect
@@ -376,7 +383,7 @@ func (c *context) dimension(s *style.Computed, length style.Length, f frame, axi
 		base = f.containing.H
 		definite = f.definiteH
 	}
-	value, ok := c.resolveLength(length, base, f.containing, definite, s.Font.Size)
+	value, ok := c.resolveLength(length, base, f.containing, definite, s.Font)
 	if !ok {
 		return 0, false
 	}
@@ -384,7 +391,7 @@ func (c *context) dimension(s *style.Computed, length style.Length, f frame, axi
 	if axis == vertical {
 		minimum, maximum = s.MinH, s.MaxH
 	}
-	value = c.clampDimensionValue(minimum, maximum, axis, value, f.containing, f.definiteH, s.Font.Size)
+	value = c.clampDimensionValue(minimum, maximum, axis, value, f.containing, f.definiteH, s.Font)
 	return value, true
 }
 
@@ -393,20 +400,20 @@ func (c *context) clampDimension(s *style.Computed, axis axis, value float32, co
 	if axis == vertical {
 		minimum, maximum = s.MinH, s.MaxH
 	}
-	return c.clampDimensionValue(minimum, maximum, axis, value, containing, definiteH, s.Font.Size)
+	return c.clampDimensionValue(minimum, maximum, axis, value, containing, definiteH, s.Font)
 }
 
-func (c *context) clampDimensionValue(minimum, maximum style.Length, axis axis, value float32, containing Rect, definiteH bool, fontSize float32) float32 {
+func (c *context) clampDimensionValue(minimum, maximum style.Length, axis axis, value float32, containing Rect, definiteH bool, font style.FontKey) float32 {
 	base := containing.W
 	definite := true
 	if axis == vertical {
 		base = containing.H
 		definite = definiteH
 	}
-	if minValue, ok := c.resolveLength(minimum, base, containing, definite, fontSize); ok {
+	if minValue, ok := c.resolveLength(minimum, base, containing, definite, font); ok {
 		value = max(value, minValue)
 	}
-	if maxValue, ok := c.resolveLength(maximum, base, containing, definite, fontSize); ok {
+	if maxValue, ok := c.resolveLength(maximum, base, containing, definite, font); ok {
 		value = min(value, maxValue)
 	}
 	return value
@@ -446,6 +453,8 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]),
 		H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]),
 	}
+	b.OutlineWidth = c.paintLength(b.Style.OutlineWidth, b.Out.W, containing, true, b.Style.Font)
+	b.OutlineOffset = c.paintLength(b.Style.OutlineOffset, b.Out.W, containing, true, b.Style.Font)
 	scratch := &b.scratch
 	scratch.paintContaining = containing
 	key := paintCacheKey{
@@ -461,8 +470,8 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		b.Translate = Point{}
 	} else {
 		b.Translate = Point{
-			X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font.Size),
-			Y: c.paintLength(s.Translate[1], b.Out.H, containing, true, s.Font.Size),
+			X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font),
+			Y: c.paintLength(s.Translate[1], b.Out.H, containing, true, s.Font),
 		}
 	}
 	if len(s.Transform) == 0 && b.Translate == (Point{}) && s.Scale == [2]float32{1, 1} {
@@ -472,16 +481,16 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		c.setTransform(b, containing)
 	}
 	b.ObjectPosition = [2]Offset{
-		c.paintOffset(s.ObjectPosition[0], content.W, containing, true, s.Font.Size),
-		c.paintOffset(s.ObjectPosition[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
+		c.paintOffset(s.ObjectPosition[0], content.W, containing, true, s.Font),
+		c.paintOffset(s.ObjectPosition[1], content.H, containing, b.scratch.heightDefinite, s.Font),
 	}
 	b.Shadows = b.Shadows[:0]
 	for _, shadow := range s.Shadows {
 		b.Shadows = append(b.Shadows, ResolvedShadow{
-			OffsetX: c.paintLength(shadow.OffsetX, b.Out.W, containing, true, s.Font.Size),
-			OffsetY: c.paintLength(shadow.OffsetY, b.Out.H, containing, b.scratch.heightDefinite, s.Font.Size),
-			Blur:    max(0, c.paintLength(shadow.Blur, b.Out.W, containing, true, s.Font.Size)),
-			Spread:  c.paintLength(shadow.Spread, b.Out.W, containing, true, s.Font.Size),
+			OffsetX: c.paintLength(shadow.OffsetX, b.Out.W, containing, true, s.Font),
+			OffsetY: c.paintLength(shadow.OffsetY, b.Out.H, containing, b.scratch.heightDefinite, s.Font),
+			Blur:    max(0, c.paintLength(shadow.Blur, b.Out.W, containing, true, s.Font)),
+			Spread:  c.paintLength(shadow.Spread, b.Out.W, containing, true, s.Font),
 			Color:   shadow.Color, Inset: shadow.Inset,
 		})
 	}
@@ -495,12 +504,12 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		b.Backgrounds = append(b.Backgrounds, ResolvedBackground{
 			Image: layer.Image, Gradient: layer.Gradient, Repeat: layer.Repeat,
 			Size: Point{
-				X: c.paintSize(layer.Size[0], b.Out.W, containing, true, s.Font.Size),
-				Y: c.paintSize(layer.Size[1], b.Out.H, containing, b.scratch.heightDefinite, s.Font.Size),
+				X: c.paintSize(layer.Size[0], b.Out.W, containing, true, s.Font),
+				Y: c.paintSize(layer.Size[1], b.Out.H, containing, b.scratch.heightDefinite, s.Font),
 			},
 			Position: [2]Offset{
-				c.paintOffset(layer.Position[0], b.Out.W, containing, true, s.Font.Size),
-				c.paintOffset(layer.Position[1], b.Out.H, containing, b.scratch.heightDefinite, s.Font.Size),
+				c.paintOffset(layer.Position[0], b.Out.W, containing, true, s.Font),
+				c.paintOffset(layer.Position[1], b.Out.H, containing, b.scratch.heightDefinite, s.Font),
 			},
 		})
 	}
@@ -513,8 +522,8 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 			if side == topSide || side == bottomSide {
 				base = b.Out.H
 			}
-			widths[side] = c.paintSize(s.BorderImage.Width[side], base, containing, true, s.Font.Size)
-			outsets[side] = c.paintLength(s.BorderImage.Outset[side], base, containing, true, s.Font.Size)
+			widths[side] = c.paintSize(s.BorderImage.Width[side], base, containing, true, s.Font)
+			outsets[side] = c.paintLength(s.BorderImage.Outset[side], base, containing, true, s.Font)
 		}
 		b.BorderImageWidth = style.Insets{Top: widths[topSide], Right: widths[rightSide], Bottom: widths[bottomSide], Left: widths[leftSide]}
 		b.BorderImageOutset = style.Insets{Top: outsets[topSide], Right: outsets[rightSide], Bottom: outsets[bottomSide], Left: outsets[leftSide]}
@@ -524,7 +533,7 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 	scratch.paintGeneration = c.generation
 }
 
-func (c *context) paintLength(length style.Length, base float32, containing Rect, definite bool, fontSize float32) float32 {
+func (c *context) paintLength(length style.Length, base float32, containing Rect, definite bool, font style.FontKey) float32 {
 	if length.Calc == nil {
 		if length.Unit == style.Px {
 			return length.Value
@@ -533,25 +542,25 @@ func (c *context) paintLength(length style.Length, base float32, containing Rect
 			return 0
 		}
 	}
-	value, ok := c.resolveLength(length, base, containing, definite, fontSize)
+	value, ok := c.resolveLength(length, base, containing, definite, font)
 	if !ok {
 		return 0
 	}
 	return value
 }
 
-func (c *context) paintSize(length style.Length, base float32, containing Rect, definite bool, fontSize float32) float32 {
+func (c *context) paintSize(length style.Length, base float32, containing Rect, definite bool, font style.FontKey) float32 {
 	if length.Calc == nil && length.Unit == style.Auto {
 		return autoPaintLength
 	}
-	return c.paintLength(length, base, containing, definite, fontSize)
+	return c.paintLength(length, base, containing, definite, font)
 }
 
-func (c *context) paintOffset(length style.Length, base float32, containing Rect, definite bool, fontSize float32) Offset {
+func (c *context) paintOffset(length style.Length, base float32, containing Rect, definite bool, font style.FontKey) Offset {
 	if length.Calc == nil && length.Unit == style.Percent {
 		return Offset{Value: length.Value / percentBase, Fraction: true}
 	}
-	return Offset{Value: c.paintLength(length, base, containing, definite, fontSize)}
+	return Offset{Value: c.paintLength(length, base, containing, definite, font)}
 }
 
 func (c *context) hideBox(index int32) {

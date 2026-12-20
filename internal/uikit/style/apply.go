@@ -115,6 +115,8 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		out.Radius = lengthValue(values, context).Value
 	case "box-shadow":
 		applyBoxShadow(values, context, out)
+	case "outline", "outline-width", "outline-style", "outline-color", "outline-offset":
+		applyOutline(decl.name, values, context)
 	case "aspect-ratio":
 		if ratio, ok := aspectRatio(values); ok {
 			out.AspectRatio = ratio

@@ -75,12 +75,14 @@ type exprNode struct {
 	op          CalcOp
 	first, next int32
 	variable    int32
+	second      int32
 	pos         theme.Pos
 }
 
 type valueCompiler struct {
-	sheet *Sheet
-	probs *[]theme.Problem
+	sheet     *Sheet
+	probs     *[]theme.Problem
+	mathDepth int
 }
 
 func (c *valueCompiler) compile(tokens []theme.Token) (int32, bool) {
@@ -134,9 +136,21 @@ func (c *valueCompiler) compileFunction(tokens []theme.Token) (int32, bool) {
 	case "calc":
 		return c.compileCalc(open, inside)
 	case "min", "max":
-		return c.compileMinMax(open, inside, name == "min")
+		c.mathDepth++
+		node, ok := c.compileMinMax(open, inside, name == "min")
+		if ok {
+			node, ok = c.validateMath(open, node, inside)
+		}
+		c.mathDepth--
+		return node, ok
 	case "clamp":
-		return c.compileClamp(open, inside)
+		c.mathDepth++
+		node, ok := c.compileClamp(open, inside)
+		if ok {
+			node, ok = c.validateMath(open, node, inside)
+		}
+		c.mathDepth--
+		return node, ok
 	case "rgb", "rgba":
 		color, ok := parseRGBColor(name, inside)
 		if !ok {
@@ -204,43 +218,37 @@ func (c *valueCompiler) compileVar(open theme.Token, inside []theme.Token) (int3
 }
 
 func (c *valueCompiler) compileCalc(open theme.Token, inside []theme.Token) (int32, bool) {
-	operator := -1
-	var op CalcOp
-	for index := 0; index < len(inside); index++ {
-		tok := inside[index]
-		if tok.Kind == theme.TokenFunction {
-			index = functionEnd(inside, index) - 1
-			continue
-		}
-		if tok.Text != "+" && tok.Text != "-" {
-			continue
-		}
-		if operator >= 0 {
-			c.error(tok.Pos, "calc() supports exactly two terms")
-			return noExpr, false
-		}
-		operator = index
-		op = CalcAdd
-		if tok.Text == "-" {
-			op = CalcSubtract
-		}
-	}
-	if operator <= 0 || operator >= len(inside)-1 {
-		c.error(open.Pos, "calc() needs two terms and one + or -")
-		return noExpr, false
-	}
-	left, ok := c.compile(inside[:operator])
+	c.mathDepth++
+	defer func() { c.mathDepth-- }()
+	parser := calcParser{compiler: c, tokens: inside, pos: open.Pos}
+	node, ok := parser.parseSum()
 	if !ok {
 		return noExpr, false
 	}
-	right, ok := c.compile(inside[operator+1:])
-	if !ok {
+	if parser.index != len(inside) {
+		c.error(inside[parser.index].Pos, "unexpected token in calc()")
 		return noExpr, false
 	}
-	leftNode := c.sheet.exprs[left]
-	leftNode.next = right
-	c.sheet.exprs[left] = leftNode
-	return c.newExpr(exprNode{kind: exprCalc, op: op, first: left, pos: open.Pos}), true
+	return c.validateMath(open, node, inside)
+}
+
+func (c *valueCompiler) validateMath(open theme.Token, node int32, inside []theme.Token) (int32, bool) {
+	if containsVar(inside) {
+		return node, true
+	}
+	var vars Vars
+	var computed Computed
+	context := evalContext{sheet: c.sheet, vars: &vars, computed: &computed, fontSize: defaultFontSize}
+	length, ok := context.evalCalculation(node)
+	if !ok {
+		c.error(open.Pos, "invalid math function arithmetic")
+		return noExpr, false
+	}
+	if c.mathDepth == 1 && length.Unit == UnitNumber {
+		c.error(open.Pos, "number-only math functions are not supported")
+		return noExpr, false
+	}
+	return node, true
 }
 
 func (c *valueCompiler) compileMinMax(open theme.Token, inside []theme.Token, min bool) (int32, bool) {
@@ -467,6 +475,14 @@ func parseUnit(unit string) (Unit, bool) {
 		return Vw, true
 	case "vh":
 		return Vh, true
+	case "vmin":
+		return Vmin, true
+	case "vmax":
+		return Vmax, true
+	case "ch":
+		return Ch, true
+	case "ex":
+		return Ex, true
 	case "cqw":
 		return Cqw, true
 	case "cqh":
@@ -611,6 +627,12 @@ func absoluteLength(length Length, n NodeInfo, fontSize float32) Length {
 	case Vh, Cqh:
 		length.Value *= windowHeight / percentBase
 		length.Unit = Px
+	case Vmin:
+		length.Value *= min(windowWidth, windowHeight) / percentBase
+		length.Unit = Px
+	case Vmax:
+		length.Value *= max(windowWidth, windowHeight) / percentBase
+		length.Unit = Px
 	}
 	return length
 }
@@ -618,6 +640,9 @@ func absoluteLength(length Length, n NodeInfo, fontSize float32) Length {
 func valueLength(value Value, n NodeInfo, fontSize float32) (Length, bool) {
 	switch value.Kind {
 	case ValueLength:
+		if value.Length.Unit == UnitNumber {
+			return Length{}, false
+		}
 		return absoluteLength(value.Length, n, fontSize), true
 	case ValueNumber:
 		if value.Number == 0 {
@@ -631,10 +656,20 @@ func valueLength(value Value, n NodeInfo, fontSize float32) (Length, bool) {
 	return Length{}, false
 }
 
-func foldCalculation(op CalcOp, left, right Length, third *Length, vars *Vars) Length {
-	mixed := left.Calc != nil || right.Calc != nil || left.Unit != right.Unit
+func foldCalculation(op CalcOp, left, right Length, third *Length, vars *Vars) (Length, bool) {
+	if !validCalculation(op, left, right, third) {
+		return Length{}, false
+	}
+	mixed := left.Calc != nil || right.Calc != nil
+	if op != CalcMultiply && op != CalcDivide {
+		mixed = mixed || left.Unit != right.Unit
+	}
 	if third != nil {
 		mixed = mixed || third.Calc != nil || third.Unit != left.Unit
+	}
+	result := left
+	if op == CalcMultiply && left.Unit == UnitNumber && right.Unit != UnitNumber {
+		result = right
 	}
 	if mixed {
 		calc := vars.newCalc()
@@ -642,9 +677,9 @@ func foldCalculation(op CalcOp, left, right Length, third *Length, vars *Vars) L
 		if third != nil {
 			calc.Third = *third
 		}
-		return Length{Calc: calc}
+		result.Calc = calc
+		return result, true
 	}
-	result := left
 	switch op {
 	case CalcAdd:
 		result.Value = left.Value + right.Value
@@ -656,6 +691,39 @@ func foldCalculation(op CalcOp, left, right Length, third *Length, vars *Vars) L
 		result.Value = max(left.Value, right.Value)
 	case CalcClamp:
 		result.Value = max(left.Value, min(right.Value, third.Value))
+	case CalcMultiply:
+		result.Value = left.Value * right.Value
+	case CalcDivide:
+		result.Value = left.Value / right.Value
 	}
-	return result
+	return result, true
+}
+
+func validCalculation(op CalcOp, left, right Length, third *Length) bool {
+	leftNumber, rightNumber := left.Unit == UnitNumber, right.Unit == UnitNumber
+	switch op {
+	case CalcMultiply:
+		return validCalculationLength(left) && validCalculationLength(right) && (leftNumber || rightNumber)
+	case CalcDivide:
+		return rightNumber && validCalculationLength(left) && validCalculationLength(right) && (right.Calc != nil || right.Value != 0)
+	case CalcAdd, CalcSubtract, CalcMin, CalcMax, CalcClamp:
+		if leftNumber || rightNumber {
+			if !leftNumber || !rightNumber || !validCalculationLength(left) || !validCalculationLength(right) {
+				return false
+			}
+		} else if !validCalculationLength(left) || !validCalculationLength(right) {
+			return false
+		}
+		if third != nil {
+			thirdNumber := third.Unit == UnitNumber
+			return thirdNumber == leftNumber && validCalculationLength(*third)
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func validCalculationLength(length Length) bool {
+	return length.Unit != Auto && length.Unit != MinContent && length.Unit != MaxContent
 }

@@ -8,6 +8,7 @@ type Sheet struct {
 	FontFaces []FontFace
 	Keyframes []Keyframes
 	Media     []MediaBlock
+	Supports  []MediaBlock
 }
 
 // Rule is one style rule and its declarations.
@@ -78,6 +79,7 @@ type cssParser struct {
 	probs   *problemCollector
 	userCSS bool
 	rules   int
+	nesting int
 }
 
 type declContext uint8
@@ -333,6 +335,14 @@ func (p *cssParser) validDeclarationValue(prop string, value []Token) bool {
 				p.report(tok.Pos, "box-sizing is always border-box")
 				return false
 			}
+		case "position":
+			switch strings.ToLower(tok.Text) {
+			case "static", "absolute", "sticky":
+				return true
+			default:
+				p.report(tok.Pos, "unsupported position value "+tok.Text)
+				return false
+			}
 		}
 	}
 	return true
@@ -471,6 +481,8 @@ func (p *cssParser) parseAtRule(sheet *Sheet, parent []Selector, depth int) {
 	switch name {
 	case "media":
 		p.parseMedia(sheet, parent, depth, at, prelude, terminator)
+	case "supports":
+		p.parseSupports(sheet, parent, depth, at, prelude, terminator)
 	case "font-face":
 		p.parseFontFace(sheet, at, prelude, terminator, depth)
 	case "keyframes":

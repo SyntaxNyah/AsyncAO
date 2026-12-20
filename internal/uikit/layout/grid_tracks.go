@@ -2,7 +2,7 @@ package layout
 
 import "github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 
-func (c *context) sizeGridTracks(tracks []gridTrack, items []gridItem, along axis, containing Rect, definiteH bool, gap float32) {
+func (c *context) sizeGridTracks(tracks []gridTrack, items []gridItem, along axis, containing Rect, definiteH bool, gap float32, font style.FontKey) {
 	inner := along.size(containing)
 	definite := along == horizontal || definiteH
 	nonFR := gap * float32(max(0, len(tracks)-1))
@@ -14,8 +14,8 @@ func (c *context) sizeGridTracks(tracks []gridTrack, items []gridItem, along axi
 		track.fr = 0
 		track.fixed = false
 		track.maxContent = track.source.Max.Unit == style.MaxContent
-		minimum, minimumOK := c.resolveLength(track.source.Min, inner, containing, definite, 0)
-		maximum, maximumOK := c.resolveLength(track.source.Max, inner, containing, definite, 0)
+		minimum, minimumOK := c.resolveLength(track.source.Min, inner, containing, definite, font)
+		maximum, maximumOK := c.resolveLength(track.source.Max, inner, containing, definite, font)
 		if track.source.Max.Unit == style.Fr {
 			track.fr = max(0, track.source.Max.Value)
 			if minimumOK {
@@ -114,11 +114,11 @@ func (c *context) gridContribution(item *gridItem, along axis, minimum bool) flo
 	} else {
 		size = c.intrinsic(item.box, along, minimum)
 		length := b.Style.Width
-		value, ok := c.resolveLength(length, 0, Rect{}, false, b.Style.Font.Size)
+		value, ok := c.resolveLength(length, 0, Rect{}, false, b.Style.Font)
 		if ok {
 			size = value
 		}
-		size = c.clampDimensionValue(b.Style.MinW, b.Style.MaxW, along, size, Rect{}, false, b.Style.Font.Size)
+		size = c.clampDimensionValue(b.Style.MinW, b.Style.MaxW, along, size, Rect{}, false, b.Style.Font)
 	}
 	return size + item.margins[sideFor(along, true)] + item.margins[sideFor(along, false)]
 }

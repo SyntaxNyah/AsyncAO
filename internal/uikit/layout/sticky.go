@@ -103,10 +103,10 @@ func (c *context) moveApplied(index int32, delta Point) {
 
 func (c *context) stickyOffset(b *Box, inherited stickyContext) Point {
 	s := b.Style
-	left, hasLeft := c.resolveLength(s.Inset[leftSide], inherited.scrollRect.W, inherited.scrollRect, true, s.Font.Size)
-	right, hasRight := c.resolveLength(s.Inset[rightSide], inherited.scrollRect.W, inherited.scrollRect, true, s.Font.Size)
-	top, hasTop := c.resolveLength(s.Inset[topSide], inherited.scrollRect.H, inherited.scrollRect, true, s.Font.Size)
-	bottom, hasBottom := c.resolveLength(s.Inset[bottomSide], inherited.scrollRect.H, inherited.scrollRect, true, s.Font.Size)
+	left, hasLeft := c.resolveLength(s.Inset[leftSide], inherited.scrollRect.W, inherited.scrollRect, true, s.Font)
+	right, hasRight := c.resolveLength(s.Inset[rightSide], inherited.scrollRect.W, inherited.scrollRect, true, s.Font)
+	top, hasTop := c.resolveLength(s.Inset[topSide], inherited.scrollRect.H, inherited.scrollRect, true, s.Font)
+	bottom, hasBottom := c.resolveLength(s.Inset[bottomSide], inherited.scrollRect.H, inherited.scrollRect, true, s.Font)
 	x := b.Out.X
 	y := b.Out.Y
 	if hasLeft || hasRight {

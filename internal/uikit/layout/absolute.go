@@ -58,10 +58,10 @@ func (c *context) layoutAbsolute(index int32, ancestor absoluteContext) {
 	s := b.Style
 	insets := c.resolveInsets(index, s, ancestor.rect)
 	b.scratch.insets = insets
-	left, leftOK := c.resolveLength(s.Inset[leftSide], ancestor.rect.W, ancestor.rect, true, s.Font.Size)
-	right, rightOK := c.resolveLength(s.Inset[rightSide], ancestor.rect.W, ancestor.rect, true, s.Font.Size)
-	top, topOK := c.resolveLength(s.Inset[topSide], ancestor.rect.H, ancestor.rect, ancestor.definite, s.Font.Size)
-	bottom, bottomOK := c.resolveLength(s.Inset[bottomSide], ancestor.rect.H, ancestor.rect, ancestor.definite, s.Font.Size)
+	left, leftOK := c.resolveLength(s.Inset[leftSide], ancestor.rect.W, ancestor.rect, true, s.Font)
+	right, rightOK := c.resolveLength(s.Inset[rightSide], ancestor.rect.W, ancestor.rect, true, s.Font)
+	top, topOK := c.resolveLength(s.Inset[topSide], ancestor.rect.H, ancestor.rect, ancestor.definite, s.Font)
+	bottom, bottomOK := c.resolveLength(s.Inset[bottomSide], ancestor.rect.H, ancestor.rect, ancestor.definite, s.Font)
 	marginW := insets.margin[leftSide] + insets.margin[rightSide]
 	marginH := insets.margin[topSide] + insets.margin[bottomSide]
 	availableW := ancestor.rect.W - marginW
@@ -71,7 +71,7 @@ func (c *context) layoutAbsolute(index int32, ancestor absoluteContext) {
 	if rightOK {
 		availableW -= right
 	}
-	width, widthDefinite := c.resolveLength(s.Width, ancestor.rect.W, ancestor.rect, true, s.Font.Size)
+	width, widthDefinite := c.resolveLength(s.Width, ancestor.rect.W, ancestor.rect, true, s.Font)
 	if leftOK && rightOK && !widthDefinite {
 		width, widthDefinite = availableW, true
 	} else if !widthDefinite {
@@ -92,7 +92,7 @@ func (c *context) layoutAbsolute(index int32, ancestor absoluteContext) {
 	if bottomOK {
 		availableH -= bottom
 	}
-	height, heightDefinite := c.resolveLength(s.Height, ancestor.rect.H, ancestor.rect, ancestor.definite, s.Font.Size)
+	height, heightDefinite := c.resolveLength(s.Height, ancestor.rect.H, ancestor.rect, ancestor.definite, s.Font)
 	if topOK && bottomOK && !heightDefinite {
 		height, heightDefinite = availableH, true
 	} else if !heightDefinite {

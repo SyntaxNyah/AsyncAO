@@ -162,6 +162,9 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			s.markDirty(s.root)
 		}
 	}
+	if s.template.sheet.HasReducedMotionQueries() {
+		s.syncReducedMotion(c)
+	}
 	s.imagesChanged()
 	s.tickMotion(now)
 	if s.layoutNeeded || s.paintNeeded {
@@ -374,6 +377,7 @@ func captureID(index int32, row *rowContext) WidgetID {
 
 func linkSiblingInfo(parent *instanceNode) {
 	var previous *instanceNode
+	parent.info.FirstChild = nil
 	for _, child := range parent.children {
 		if child.template.tag == "" {
 			continue
@@ -383,6 +387,9 @@ func linkSiblingInfo(parent *instanceNode) {
 			continue
 		}
 		child.info.Prev = nil
+		if parent.info.FirstChild == nil {
+			parent.info.FirstChild = &child.info
+		}
 		if previous != nil {
 			previous.info.Next = &child.info
 			child.info.Prev = &previous.info
@@ -526,6 +533,21 @@ func (s *ScreenInstance) markNodeDirty(node *instanceNode, layout bool) {
 	node.dirty = true
 	for parent := node.parent; parent != nil; parent = parent.parent {
 		parent.childDirty = true
+		if s.template.sheet.HasAncestorStateSelectors() {
+			parent.dirty = true
+		}
+	}
+}
+
+func (s *ScreenInstance) markStructureAncestorsDirty(node *instanceNode) {
+	if !s.template.sheet.HasRelativeSelectors() && !s.template.sheet.HasTextSelectors() {
+		return
+	}
+	s.paintNeeded = true
+	for parent := node.parent; parent != nil; parent = parent.parent {
+		parent.dirty = true
+		parent.childDirty = true
+		parent.candidatesValid = false
 	}
 }
 
@@ -544,6 +566,9 @@ func (s *ScreenInstance) invalidateLayout(node *instanceNode) {
 
 func (s *ScreenInstance) resolveTree(c *Ctx, now time.Time) {
 	s.revision++
+	if s.template.sheet.HasRelativeSelectors() || s.template.sheet.HasTextSelectors() {
+		s.prepareRelativeSelectors(c)
+	}
 	if s.root != nil {
 		s.resolveNode(s.root, nil, c, now)
 	}
@@ -591,9 +616,11 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		if node.info.Attrs[class.attr].Value != value {
 			node.info.Attrs[class.attr].Value = value
 			node.candidatesValid = false
+			s.markStructureAncestorsDirty(node)
 		}
 	}
 	s.updateNodeValues(node)
+	node.info.HasText = s.nodeHasText(node)
 	for _, variable := range template.inlineVars {
 		value := s.evalExpressionValue(variable.expression, node)
 		converted := styleValue(value)
@@ -718,6 +745,7 @@ func (s *ScreenInstance) updatePseudoContent(node *instanceNode) {
 
 func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	template := node.template
+	oldText := node.text
 	if template.pseudo == "" {
 		node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text, &node.textPrevious)
 	}
@@ -747,7 +775,12 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 		if *value != next {
 			*value = next
 			node.candidatesValid = false
+			s.markStructureAncestorsDirty(node)
 		}
+	}
+	if oldText != node.text {
+		node.candidatesValid = false
+		s.markStructureAncestorsDirty(node)
 	}
 }
 
