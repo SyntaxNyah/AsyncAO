@@ -70,11 +70,17 @@ func readWindow(t *testing.T, ren *sdl.Renderer) []byte {
 // renderOnce clears the window and draws scene through v at the render scale.
 func renderOnce(t *testing.T, ren *sdl.Renderer, v *Viewport, sc *scene.Scene, vp sdl.Rect, scale float32) []byte {
 	t.Helper()
+	return renderOnceDt(t, ren, v, sc, vp, scale, 0)
+}
+
+// renderOnceDt is renderOnce with the animation step the draw advances by.
+func renderOnceDt(t *testing.T, ren *sdl.Renderer, v *Viewport, sc *scene.Scene, vp sdl.Rect, scale float32, dt time.Duration) []byte {
+	t.Helper()
 	_ = ren.SetScale(1, 1)
 	_ = ren.SetDrawColor(0, 0, 0, channelMax)
 	_ = ren.Clear()
 	_ = ren.SetScale(scale, scale)
-	v.Update(sc, 0)
+	v.Update(sc, dt)
 	v.Render(ren, sc, vp)
 	_ = ren.SetScale(1, 1)
 	return readWindow(t, ren)
@@ -156,6 +162,56 @@ func TestPrescaledDrawMatchesDirectDraw(t *testing.T) {
 		got := renderOnce(t, ren, cached, sc, st.vp, st.scale)
 		if pct := offPct(got, want); pct > prescaleMaxOffPct {
 			t.Errorf("%s: %d%% of pixels differ from a direct draw", st.name, pct)
+		}
+	}
+}
+
+// TestPrescaledAnimationHistoryMatchesDirectDraw runs past the history cap and around a loop, comparing every picture
+// with SDL's direct draw so a reused entry cannot show another frame's pixels.
+func TestPrescaledAnimationHistoryMatchesDirectDraw(t *testing.T) {
+	ren, cleanup := newHeadlessRenderer(t)
+	defer cleanup()
+	store, err := NewTextureStoreBudget(ren, 0)
+	if err != nil {
+		t.Skipf("texture store unavailable: %v", err)
+	}
+	if !store.software {
+		t.Skip("not SDL's software renderer")
+	}
+	colors := [...]color.RGBA{
+		{R: channelMax, A: channelMax}, {G: channelMax, A: channelMax}, {B: channelMax, A: channelMax},
+		{R: channelMax, G: channelMax, A: channelMax}, {G: channelMax, B: channelMax, A: channelMax},
+		{R: channelMax, B: channelMax, A: channelMax},
+	}
+	const spriteSize = 8
+	const frameDelay = 10 * time.Millisecond
+	d := &assets.Decoded{Width: spriteSize, Height: spriteSize, Animated: true, Opaque: true}
+	for _, c := range colors {
+		img := image.NewRGBA(image.Rect(0, 0, spriteSize, spriteSize))
+		for y := 0; y < spriteSize; y++ {
+			for x := 0; x < spriteSize; x++ {
+				img.SetRGBA(x, y, c)
+			}
+		}
+		d.Frames = append(d.Frames, img)
+		d.Delays = append(d.Delays, frameDelay)
+	}
+	if err := store.Upload("animated", d); err != nil {
+		t.Fatal(err)
+	}
+	cached := NewViewport(store, false)
+	direct := &Viewport{store: store}
+	sc := &scene.Scene{Speaker: scene.SpriteLayer{Active: "animated", Visible: true}}
+	const stageSize = 64
+	stage := sdl.Rect{W: stageSize, H: stageSize}
+	const passes = 2
+	for pass := 0; pass < passes; pass++ {
+		for range colors {
+			want := renderOnceDt(t, ren, direct, sc, stage, 1, frameDelay)
+			got := renderOnceDt(t, ren, cached, sc, stage, 1, frameDelay)
+			if pct := offPct(got, want); pct > prescaleMaxOffPct {
+				t.Fatalf("pass %d: %d%% of pixels differ from a direct draw", pass, pct)
+			}
 		}
 	}
 }

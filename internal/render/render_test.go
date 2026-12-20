@@ -172,6 +172,7 @@ func BenchmarkRenderFrame(b *testing.B) {
 		_ = ren.SetDrawColor(0, 0, 0, 255)
 		_ = ren.Clear()
 		vp.Render(ren, sc, rect)
+		_ = ren.Present() // flush this frame's pixels; otherwise cache hits defer their cost to renderer cleanup.
 	}
 }
 

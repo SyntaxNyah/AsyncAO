@@ -31,6 +31,7 @@ func contains(outer, inner sdl.Rect) bool {
 func TestPartialRedraw(t *testing.T) {
 	a, cleanup := stageFrameDrivenApp(t)
 	defer cleanup()
+	settleFrameBenchmark(t, a) // late font results are damage too; wait for them before asserting that the courtroom is still.
 	const noEvent, sawEvent = false, true
 	// ask moves the clock to the next frame, where the main loop asks for the region.
 	ask := func(event bool) (sdl.Rect, bool) {

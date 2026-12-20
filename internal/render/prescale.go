@@ -10,8 +10,11 @@ import (
 // thread: a layer's frame is scaled, mirrored and tinted once to its size in pixels and then copied 1:1, as AO2
 // scales a frame once when it loads it (animationlayer.cpp:241-262). GPU renderers scale for free and skip this.
 
-// maxScaledFramePixels caps one cached frame (4K); a bigger draw, such as a zoomed sprite, takes the scaled copy.
+// maxScaledFramePixels caps one layer's cached frames (4K in total); a bigger draw takes the scaled copy.
 const maxScaledFramePixels = 3840 * 2160
+
+// scaledFrameCacheCap bounds the pictures kept for one layer, so a short looping animation need not scale them again.
+const scaledFrameCacheCap = 4
 
 // scaledKey is what a cached frame was built from; any change rebuilds it.
 type scaledKey struct {
@@ -28,8 +31,8 @@ type scaledKey struct {
 	alpha uint8
 }
 
-// scaledFrame is one layer's frame at its size in pixels, owned by that layer's animState.
-type scaledFrame struct {
+// scaledFrameEntry is one picture at its size in pixels.
+type scaledFrameEntry struct {
 	tex, mirror      *sdl.Texture
 	texW, texH       int32
 	mirrorW, mirrorH int32
@@ -37,15 +40,48 @@ type scaledFrame struct {
 	built            bool
 }
 
+// scaledFrame is one layer's bounded picture history, owned by that layer's animState.
+type scaledFrame struct {
+	entries [scaledFrameCacheCap]scaledFrameEntry
+	pixels  int64
+}
+
 // release destroys the cached textures; render thread only.
-func (f *scaledFrame) release() {
+func (f *scaledFrameEntry) release() {
 	if f.tex != nil {
 		_ = f.tex.Destroy()
 	}
 	if f.mirror != nil {
 		_ = f.mirror.Destroy()
 	}
+	*f = scaledFrameEntry{}
+}
+
+// release destroys every cached picture; render thread only.
+func (f *scaledFrame) release() {
+	for i := range f.entries {
+		f.entries[i].release()
+	}
 	*f = scaledFrame{}
+}
+
+// makeRoom accounts for the entry being replaced and releases other pictures until key fits the shared pixel budget.
+// The entry keeps its texture: build reuses a same-sized target, as the single-entry cache did.
+func (f *scaledFrame) makeRoom(entry *scaledFrameEntry, key scaledKey) {
+	if entry.built {
+		f.pixels -= int64(entry.key.w) * int64(entry.key.h)
+	}
+	pixels := int64(key.w) * int64(key.h)
+	for i := range f.entries {
+		if f.pixels+pixels <= maxScaledFramePixels {
+			return
+		}
+		e := &f.entries[i]
+		if e != entry && e.built {
+			f.pixels -= int64(e.key.w) * int64(e.key.h)
+			e.release()
+		}
+	}
 }
 
 // fitTarget makes *tex a render target of w×h, recreating it only when the size changes.
@@ -67,7 +103,7 @@ func fitTarget(ren *sdl.Renderer, tex **sdl.Texture, texW, texH *int32, w, h int
 
 // build draws key's frame into the cache. The source keeps its colour mod, which key records; mirroring happens at
 // the source's size first, because SDL's software renderer mirrors a scaled copy through its slow rotation path.
-func (f *scaledFrame) build(ren *sdl.Renderer, key scaledKey, opaque bool) bool {
+func (f *scaledFrameEntry) build(ren *sdl.Renderer, key scaledKey, opaque bool) bool {
 	f.built = false
 	if !fitTarget(ren, &f.tex, &f.texW, &f.texH, key.w, key.h) {
 		return false
@@ -108,6 +144,16 @@ func (f *scaledFrame) build(ren *sdl.Renderer, key scaledKey, opaque bool) bool 
 	return true
 }
 
+// build replaces entry with key, keeping the layer's whole history within maxScaledFramePixels.
+func (f *scaledFrame) build(ren *sdl.Renderer, entry *scaledFrameEntry, key scaledKey, opaque bool) bool {
+	f.makeRoom(entry, key)
+	if !entry.build(ren, key, opaque) {
+		return false
+	}
+	f.pixels += int64(key.w) * int64(key.h)
+	return true
+}
+
 // scaledPixels converts a coordinate in render units to pixels under the render scale s.
 func scaledPixels(n int32, s float32) int32 {
 	return int32(math.Round(float64(n) * float64(s)))
@@ -128,11 +174,12 @@ func (v *Viewport) drawScaled(ren *sdl.Renderer, sf *scaledFrame, page *TextureP
 	}
 	key := scaledKey{page: page, frame: frame, src: src, w: v.scaledDst.W, h: v.scaledDst.H, mode: page.scaleMode, flip: flip,
 		modR: modR, modG: modG, modB: modB, alpha: alpha}
-	if (!sf.built || sf.key != key) && !sf.build(ren, key, page.Opaque) {
+	entry := &sf.entries[frame%scaledFrameCacheCap]
+	if (!entry.built || entry.key != key) && !sf.build(ren, entry, key, page.Opaque) {
 		return false
 	}
 	if sx == 1 && sy == 1 {
-		_ = ren.Copy(sf.tex, nil, &v.scaledDst)
+		_ = ren.Copy(entry.tex, nil, &v.scaledDst)
 		return true
 	}
 	// The copy runs in pixels, so a clip set in render units is converted for it and put back after.
@@ -148,7 +195,7 @@ func (v *Viewport) drawScaled(ren *sdl.Renderer, sf *scaledFrame, page *TextureP
 		_ = ren.SetClipRect(&v.scaledClip)
 		v.scaledClip = logical
 	}
-	_ = ren.Copy(sf.tex, nil, &v.scaledDst)
+	_ = ren.Copy(entry.tex, nil, &v.scaledDst)
 	_ = ren.SetScale(sx, sy)
 	if clipped {
 		_ = ren.SetClipRect(&v.scaledClip)

@@ -8,8 +8,34 @@ import (
 
 const benchBackgroundStep = 16 * time.Millisecond
 
-// BenchmarkFrameIdle is a whole settled frame, every poll and drain included.
+// BenchmarkFrameIdle is a settled main-loop pass with nothing due: input advances, Background runs, and no draw starts.
 func BenchmarkFrameIdle(b *testing.B) {
+	a, cleanup := stageFrameDrivenApp(b)
+	defer cleanup()
+	settleFrameBenchmark(b, a)
+	a.toast.Clear()
+	a.RequestFrames(time.Now(), true)
+	if pending := a.Scheduler.Pending(); pending != 0 {
+		b.Fatalf("the settled fixture still asks for frames: %b", pending)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		now := time.Now()
+		a.BeginToolFrames(frameHarnessDt)
+		a.ctx.Frame.Begin(frameHarnessDt)
+		if a.Scheduler.Due(now) != 0 {
+			a.Frame(frameHarnessDt, frameHarnessW, frameHarnessH)
+		} else {
+			a.Background(frameHarnessDt)
+		}
+		a.DrawToolWindows()
+		a.RequestFrames(now, true)
+	}
+}
+
+// BenchmarkFrameIdleDrawn is the old whole-draw measurement, kept to price a frame that is actually due.
+func BenchmarkFrameIdleDrawn(b *testing.B) {
 	a, cleanup := stageFrameDrivenApp(b)
 	defer cleanup()
 	settleFrameBenchmark(b, a)
