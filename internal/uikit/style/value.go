@@ -33,9 +33,10 @@ const (
 	ValueKeyword
 	ValueString
 	ValueURL
+	ValueTime
 )
 
-// Value is one value in a custom property. Text holds keywords, strings and URLs.
+// Value is one value in a custom property. Text holds keywords, strings, URLs and time units.
 type Value struct {
 	Kind   ValueKind
 	Length Length
@@ -262,6 +263,8 @@ func (c *valueCompiler) compileLiteral(tok theme.Token) (int32, bool) {
 		}
 		if unit == "" {
 			value = Value{Kind: ValueNumber, Number: number}
+		} else if strings.EqualFold(unit, "ms") || strings.EqualFold(unit, "s") {
+			value = Value{Kind: ValueTime, Number: number, Text: strings.ToLower(unit)}
 		} else {
 			lengthUnit, ok := parseUnit(unit)
 			if !ok {

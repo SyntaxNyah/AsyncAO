@@ -31,13 +31,24 @@ type Draw struct {
 	bareBox         bool
 	shapeSrcScratch sdl.Rect // 9-slice source-rect scratch (never &local)
 	shapeDstScratch sdl.Rect // 9-slice dest-rect scratch (never &local)
+	textureState    sdl.TextureState
+	device          bool
+	opacity         float32
 	ren             *sdl.Renderer
 }
 
 func (dr *Draw) cgoScratch() *sdl.Rect { return &dr.cgoRect }
 
 func newDraw(ren *sdl.Renderer) *Draw {
-	return &Draw{ren: ren, copies: render.NewCopyCache(ren)}
+	return &Draw{ren: ren, copies: render.NewCopyCache(ren), opacity: 1}
+}
+
+func (dr *Draw) fade(col sdl.Color) sdl.Color {
+	if dr.opacity == 1 {
+		return col
+	}
+	col.A = uint8(float32(col.A)*dr.opacity + pixelCentre)
+	return col
 }
 
 // clipNowhereAt puts ClipNowhere far outside any window.
@@ -46,6 +57,7 @@ const clipNowhereAt = -1 << 14
 // Fill draws a solid rect.
 func (dr *Draw) Fill(r sdl.Rect, col sdl.Color) {
 	const opaque = 255
+	col = dr.fade(col)
 	_ = dr.ren.SetDrawColor(col.R, col.G, col.B, col.A)
 	dr.cgoRect = r // &local would escape through cgo and heap-allocate per call
 	if col.A != opaque {
@@ -84,6 +96,7 @@ func (dr *Draw) FillGradient(r sdl.Rect, top, bottom sdl.Color) {
 
 // Border outlines a rect.
 func (dr *Draw) Border(r sdl.Rect, col sdl.Color) {
+	col = dr.fade(col)
 	_ = dr.ren.SetDrawColor(col.R, col.G, col.B, col.A)
 	dr.cgoRect = r // &local would escape through cgo and heap-allocate per call
 	_ = dr.ren.DrawRect(&dr.cgoRect)
@@ -154,7 +167,34 @@ func (dr *Draw) PopClip(prev ClipToken) {
 }
 
 // copy draws src of tex into dst as Ren.Copy does, through the copy cache.
-func (dr *Draw) copy(tex *sdl.Texture, src, dst *sdl.Rect) { _ = dr.copies.Copy(dr.ren, tex, src, dst) }
+func (dr *Draw) copy(tex *sdl.Texture, src, dst *sdl.Rect) {
+	if dr.device {
+		dr.copyDevice(tex, src, dst, sdl.FLIP_NONE)
+		return
+	}
+	_ = dr.copies.Copy(dr.ren, tex, src, dst)
+}
+
+func (dr *Draw) copyDevice(tex *sdl.Texture, src, dst *sdl.Rect, flip sdl.RendererFlip) {
+	if tex == nil {
+		return
+	}
+	previous := uint8(alphaOpaque)
+	faded := dr.opacity != 1
+	if faded {
+		tex.State(&dr.textureState)
+		previous = dr.textureState.A
+		_ = tex.SetAlphaMod(uint8(float32(previous)*dr.opacity + pixelCentre))
+	}
+	if flip == sdl.FLIP_NONE {
+		_ = dr.ren.Copy(tex, src, dst)
+	} else {
+		_ = dr.ren.CopyEx(tex, src, dst, 0, nil, flip)
+	}
+	if faded {
+		_ = tex.SetAlphaMod(previous)
+	}
+}
 
 // Texture draws tex stretched over dst. Taking dst by value keeps it off the heap: only c's own rect crosses cgo.
 func (dr *Draw) Texture(tex *sdl.Texture, dst sdl.Rect) {
@@ -190,5 +230,9 @@ func (dr *Draw) ClipRect() *sdl.Rect { return &dr.clipRect }
 
 // copyFlip is copy mirrored by flip.
 func (dr *Draw) copyFlip(tex *sdl.Texture, src, dst *sdl.Rect, flip sdl.RendererFlip) {
+	if dr.device {
+		dr.copyDevice(tex, src, dst, flip)
+		return
+	}
 	_ = dr.copies.CopyFlip(dr.ren, tex, src, dst, flip)
 }

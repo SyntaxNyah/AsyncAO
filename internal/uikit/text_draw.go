@@ -93,6 +93,7 @@ func (tx *Text) textTextureBold(text string, col sdl.Color, font *ttf.Font, bold
 	if text == "" || font == nil {
 		return cachedText{}, false
 	}
+	col = tx.draw.fade(col)
 	// Cached by the logical font, rasterized with its device sibling; cachedText.devPct records the scale.
 	// A textDevPct change purges the whole cache.
 	key := textKey{text: text, color: col, font: font, bold: bold}
@@ -423,6 +424,13 @@ func (tx *Text) blitLabelExact(t cachedText, x, y, wLog int32) {
 	} else {
 		_ = tx.ren.SetClipRect(nil)
 	}
+}
+
+// blitDevice copies a label at its raster size into a device-pixel paint pass.
+func (tx *Text) blitDevice(t cachedText, x, y int32) {
+	tx.drawSrc = sdl.Rect{X: t.src.X, Y: t.src.Y, W: t.w, H: t.h}
+	tx.drawDst = sdl.Rect{X: x, Y: y, W: t.w, H: t.h}
+	_ = tx.ren.Copy(t.tex, &tx.drawSrc, &tx.drawDst)
 }
 
 // Label draws text at (x, y) and returns its logical width. Under a row-label limit it ellipsises at the container's

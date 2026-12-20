@@ -352,6 +352,9 @@ func (dr *Draw) tinted(tex *sdl.Texture, src sdl.Rect, part bool, dst sdl.Rect, 
 	if tex == nil || dst.W <= 0 || dst.H <= 0 {
 		return
 	}
+	if !dr.device {
+		col = dr.fade(col)
+	}
 	_ = tex.SetColorMod(col.R, col.G, col.B)
 	_ = tex.SetAlphaMod(col.A)
 	dr.cgoRect = dst

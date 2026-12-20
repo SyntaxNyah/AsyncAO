@@ -183,11 +183,74 @@ func (c *context) layoutParagraph(index int32, content Rect, autoHeight bool, in
 		b.Out.H = textHeight + insets.vertical()
 		content = contentRect(b.Out, insets)
 	}
+	c.positionParagraph(b, content)
 	width := content.W
 	for _, line := range b.Lines {
 		width = max(width, line.Width)
 	}
 	b.ScrollSize = Point{X: width, Y: max(content.H, textHeight)}
+}
+
+func (c *context) positionParagraph(b *Box, content Rect) {
+	y := content.Y
+	for lineIndex := range b.Lines {
+		line := &b.Lines[lineIndex]
+		x := content.X
+		switch b.Style.TextAlign {
+		case style.TextAlignCenter:
+			x += max(0, (content.W-line.Width)/2)
+		case style.TextAlignRight:
+			x += max(0, content.W-line.Width)
+		}
+		line.Out = Rect{X: x, Y: y, W: line.Width, H: line.Height}
+		c.positionRuns(b, line)
+		y += line.Height
+	}
+}
+
+func (c *context) positionRuns(b *Box, line *Line) {
+	line.Runs = line.Runs[:0]
+	x := line.Out.X
+	for pos := 0; pos < len(line.Text); {
+		absolute := line.start + int32(pos)
+		runStyle := paragraphStyleAt(b, absolute)
+		end := pos
+		for end < len(line.Text) {
+			_, size := utf8.DecodeRuneInString(line.Text[end:])
+			next := end + size
+			if paragraphStyleAt(b, line.start+int32(next)) != runStyle {
+				break
+			}
+			end = next
+		}
+		if end == pos {
+			_, size := utf8.DecodeRuneInString(line.Text[pos:])
+			end = pos + size
+		}
+		width := textWidth(b, line.start+int32(pos), line.start+int32(end))
+		line.Runs = append(line.Runs, TextRun{
+			Text: line.Text[pos:end], Style: runStyle,
+			Out: Rect{X: x, Y: line.Out.Y, W: width, H: line.Height},
+		})
+		x += width
+		pos = end
+	}
+	if line.Ellipsis {
+		width := textWidth(b, line.start, line.start+int32(len(line.Text)))
+		line.Runs = append(line.Runs, TextRun{
+			Text: "…", Style: b.Style,
+			Out: Rect{X: line.Out.X + width, Y: line.Out.Y, W: line.Width - width, H: line.Height},
+		})
+	}
+}
+
+func paragraphStyleAt(b *Box, pos int32) *style.Computed {
+	for _, span := range b.Spans {
+		if span.Start <= pos && pos < span.End {
+			return span.Style
+		}
+	}
+	return b.Style
 }
 
 func (c *context) wrapParagraph(b *Box, width float32) float32 {

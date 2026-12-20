@@ -3,10 +3,11 @@ package style
 import "strings"
 
 const (
-	defaultFontWeight = 400
-	boldFontWeight    = 700
-	fullOpacity       = 1
-	defaultFlexShrink = 1
+	defaultFontWeight        = 400
+	boldFontWeight           = 700
+	fullOpacity              = 1
+	defaultFlexShrink        = 1
+	defaultObjectPositionPct = 50
 )
 
 // Resolve runs the cascade for one node in one state. Vars and out are reused
@@ -86,6 +87,7 @@ func initialFor(_ string) Computed {
 		Color:       Color{A: opaque},
 		Font:        FontKey{Family: "sans-serif", Size: defaultFontSize, Weight: defaultFontWeight},
 		BorderColor: Color{A: opaque},
+		Background:  Background{Size: [2]Length{{Unit: Auto}, {Unit: Auto}}},
 		Flex: FlexStyle{
 			Direction: FlexRow,
 			Shrink:    defaultFlexShrink,
@@ -101,6 +103,7 @@ func initialFor(_ string) Computed {
 		CaretColor:     Color{A: opaque},
 		AccentColor:    Color{A: opaque},
 		ObjectFit:      ObjectFitFill,
+		ObjectPosition: [2]Length{{Value: defaultObjectPositionPct, Unit: Percent}, {Value: defaultObjectPositionPct, Unit: Percent}},
 		ImageRendering: ImageRenderingAuto,
 		Scale:          [2]float32{1, 1},
 	}

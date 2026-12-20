@@ -19,6 +19,7 @@ const (
 	testCalcOffset   = 2
 	testValueCount   = 3
 	testLastValue    = 2
+	testTimeValue    = 120
 )
 
 func TestValueColors(t *testing.T) {
@@ -66,6 +67,21 @@ func TestValueLengthFunctions(t *testing.T) {
 		calculation.Left.Unit != style.Percent || calculation.Left.Value != testPercent ||
 		calculation.Right.Unit != style.Px || calculation.Right.Value != testCalcOffset {
 		t.Errorf("mixed calc = %+v, want 100%% - 2px preserved for layout", got.Margin[0])
+	}
+}
+
+func TestTimeCustomProperty(t *testing.T) {
+	sheet := mustCompile(t, `:root { --fast: 120ms; --slow: 1s; }`)
+	node := style.NodeInfo{Tag: "html", Root: true}
+	var vars style.Vars
+	resolveTestNode(sheet, node, nil, &vars)
+	fast, ok := vars.Lookup("--fast")
+	if !ok || len(fast) != 1 || fast[0].Kind != style.ValueTime || fast[0].Number != testTimeValue || fast[0].Text != "ms" {
+		t.Fatalf("Lookup(--fast) = %+v, %v", fast, ok)
+	}
+	slow, ok := vars.Lookup("--slow")
+	if !ok || len(slow) != 1 || slow[0].Kind != style.ValueTime || slow[0].Text != "s" {
+		t.Fatalf("Lookup(--slow) = %+v, %v", slow, ok)
 	}
 }
 

@@ -8,6 +8,7 @@ const (
 	defaultRootFontSize = 16
 	unwrappedWidth      = -1
 	maxGridTracks       = 256
+	autoPaintLength     = -1
 )
 
 const (
@@ -22,6 +23,12 @@ type Rect struct{ X, Y, W, H float32 }
 
 // Point is a pair of logical distances.
 type Point struct{ X, Y float32 }
+
+// Offset is a resolved length, or a fraction of the space left after image fitting.
+type Offset struct {
+	Value    float32
+	Fraction bool
+}
 
 // Scroll holds each box's scroll offset, indexed by its index in Tree.Boxes.
 type Scroll []Point
@@ -45,10 +52,19 @@ type TextSpan struct {
 type Line struct {
 	Text     string
 	Spans    []TextSpan
+	Runs     []TextRun
+	Out      Rect
 	Width    float32
 	Height   float32
 	Ellipsis bool
 	start    int32
+}
+
+// TextRun is one same-style part of a line, positioned by layout.
+type TextRun struct {
+	Text  string
+	Style *style.Computed
+	Out   Rect
 }
 
 // Box is one laid-out element. Text is paragraph content; paragraph children
@@ -61,7 +77,18 @@ type Box struct {
 	Out        Rect
 	Lines      []Line
 	ScrollSize Point
-	scratch    boxScratch
+	// Content and Clip are the content and padding boxes; Border holds logical edge widths.
+	Content Rect
+	Clip    Rect
+	Border  style.Insets
+	// Paint lengths are resolved here so painting never resolves style again.
+	Translate          Point
+	BackgroundSize     Point
+	BackgroundPosition [2]Offset
+	ObjectPosition     [2]Offset
+	BorderImageWidth   style.Insets
+	BorderImageOutset  style.Insets
+	scratch            boxScratch
 }
 
 // Tree is a flat box tree. Box zero is the screen or viewport root.
@@ -174,6 +201,7 @@ func (c *context) layoutBox(index int32, f frame) {
 	content := contentRect(b.Out, insets)
 	if b.Text != "" {
 		c.layoutParagraph(index, content, autoHeight, insets)
+		c.setPaintGeometry(index, contentRect(b.Out, insets), f.containing, insets)
 		return
 	}
 	b.Lines = b.Lines[:0]
@@ -195,6 +223,7 @@ func (c *context) layoutBox(index int32, f frame) {
 		X: max(content.W, result.width),
 		Y: max(content.H, result.height),
 	}
+	c.setPaintGeometry(index, content, f.containing, insets)
 }
 
 func (c *context) dimension(s *style.Computed, length style.Length, f frame, axis axis) (float32, bool) {
@@ -248,9 +277,76 @@ func contentRect(out Rect, insets boxInsets) Rect {
 	return Rect{X: x, Y: y, W: w, H: h}
 }
 
+func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, insets boxInsets) {
+	b := &c.tree.Boxes[index]
+	b.Content = content
+	b.Border = style.Insets{
+		Top: insets.border[topSide], Right: insets.border[rightSide],
+		Bottom: insets.border[bottomSide], Left: insets.border[leftSide],
+	}
+	b.Clip = Rect{
+		X: b.Out.X + insets.border[leftSide], Y: b.Out.Y + insets.border[topSide],
+		W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]),
+		H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]),
+	}
+	s := b.Style
+	b.Translate = Point{
+		X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font.Size),
+		Y: c.paintLength(s.Translate[1], b.Out.H, containing, true, s.Font.Size),
+	}
+	b.BackgroundSize = Point{
+		X: c.paintSize(s.Background.Size[0], content.W, containing, true, s.Font.Size),
+		Y: c.paintSize(s.Background.Size[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
+	}
+	b.BackgroundPosition = [2]Offset{
+		c.paintOffset(s.Background.Position[0], content.W, containing, true, s.Font.Size),
+		c.paintOffset(s.Background.Position[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
+	}
+	b.ObjectPosition = [2]Offset{
+		c.paintOffset(s.ObjectPosition[0], content.W, containing, true, s.Font.Size),
+		c.paintOffset(s.ObjectPosition[1], content.H, containing, b.scratch.heightDefinite, s.Font.Size),
+	}
+	var widths, outsets [boxSides]float32
+	for side := 0; side < boxSides; side++ {
+		base := b.Out.W
+		if side == topSide || side == bottomSide {
+			base = b.Out.H
+		}
+		widths[side] = c.paintSize(s.BorderImage.Width[side], base, containing, true, s.Font.Size)
+		outsets[side] = c.paintLength(s.BorderImage.Outset[side], base, containing, true, s.Font.Size)
+	}
+	b.BorderImageWidth = style.Insets{Top: widths[topSide], Right: widths[rightSide], Bottom: widths[bottomSide], Left: widths[leftSide]}
+	b.BorderImageOutset = style.Insets{Top: outsets[topSide], Right: outsets[rightSide], Bottom: outsets[bottomSide], Left: outsets[leftSide]}
+}
+
+func (c *context) paintLength(length style.Length, base float32, containing Rect, definite bool, fontSize float32) float32 {
+	value, ok := c.resolveLength(length, base, containing, definite, fontSize)
+	if !ok {
+		return 0
+	}
+	return value
+}
+
+func (c *context) paintSize(length style.Length, base float32, containing Rect, definite bool, fontSize float32) float32 {
+	if length.Calc == nil && length.Unit == style.Auto {
+		return autoPaintLength
+	}
+	return c.paintLength(length, base, containing, definite, fontSize)
+}
+
+func (c *context) paintOffset(length style.Length, base float32, containing Rect, definite bool, fontSize float32) Offset {
+	if length.Calc == nil && length.Unit == style.Percent {
+		return Offset{Value: length.Value / percentBase, Fraction: true}
+	}
+	return Offset{Value: c.paintLength(length, base, containing, definite, fontSize)}
+}
+
 func (c *context) hideBox(index int32) {
 	b := &c.tree.Boxes[index]
 	b.Out = Rect{}
+	b.Content = Rect{}
+	b.Clip = Rect{}
+	b.Border = style.Insets{}
 	b.Lines = b.Lines[:0]
 	b.ScrollSize = Point{}
 	b.scratch.heightDefinite = false
@@ -266,6 +362,19 @@ func (c *context) offsetBox(index int32, dx, dy float32) {
 	b := &c.tree.Boxes[index]
 	b.Out.X += dx
 	b.Out.Y += dy
+	b.Content.X += dx
+	b.Content.Y += dy
+	b.Clip.X += dx
+	b.Clip.Y += dy
+	for lineIndex := range b.Lines {
+		line := &b.Lines[lineIndex]
+		line.Out.X += dx
+		line.Out.Y += dy
+		for runIndex := range line.Runs {
+			line.Runs[runIndex].Out.X += dx
+			line.Runs[runIndex].Out.Y += dy
+		}
+	}
 	b.scratch.staticPos.X += dx
 	b.scratch.staticPos.Y += dy
 	for _, kid := range b.Kids {
