@@ -2,6 +2,7 @@ package ui
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,18 +18,26 @@ import (
 )
 
 const (
-	benchAboutAppWindowW       = int32(1850)
-	benchAboutAppWindowH       = int32(920)
+	benchAboutAppWindowW       = int32(2582)
+	benchAboutAppWindowH       = int32(1390)
 	benchAboutAppScalePct      = 135
 	benchAboutAppScale         = 1.35
-	benchAboutAppLogicalW      = int32(1370)
-	benchAboutAppLogicalH      = int32(681)
+	benchAboutAppLogicalW      = int32(1912)
+	benchAboutAppLogicalH      = int32(1029)
 	benchAboutAppFrames        = 8
 	benchAboutAppWarmSteps     = 4
 	benchAboutAppInitialScroll = 0
 	benchAboutAppWheelDown     = -1
 	benchAboutAppWheelUp       = 1
 	benchAboutAppDirections    = 2
+	benchAboutAppColdFrameCap  = 512
+	benchAboutAppP99           = 99
+	benchAboutAppPercent       = 100
+	benchAboutAppSlowFrame     = 8 * time.Millisecond
+	benchAboutAppSettleCap     = 4096
+	benchAboutAppSettleStable  = 16
+	benchAboutAppSettleGap     = time.Millisecond
+	benchAboutAppSettleWait    = 60 * time.Second
 )
 
 type aboutAppScrollBenchmark struct {
@@ -38,11 +47,22 @@ type aboutAppScrollBenchmark struct {
 	now      time.Time
 	wheels   [benchAboutAppDirections]sdl.MouseWheelEvent
 	pointer  sdl.MouseMotionEvent
+	nextStep int
 	logicalW int32
 	logicalH int32
 }
 
+type aboutAppBenchOptions struct {
+	warmSteps  int
+	layoutOnly bool
+}
+
 func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func()) {
+	b.Helper()
+	return newAboutAppScrollBenchmarkWithOptions(b, aboutAppBenchOptions{warmSteps: benchAboutAppWarmSteps})
+}
+
+func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOptions) (*aboutAppScrollBenchmark, func()) {
 	b.Helper()
 	if err := sdl.Init(sdl.INIT_VIDEO | sdl.INIT_EVENTS); err != nil {
 		b.Fatalf("SDL init: %v", err)
@@ -119,6 +139,7 @@ func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func())
 			break
 		}
 		if time.Now().After(deadline) {
+			services.Close()
 			app.d.Audio.Close()
 			store.Purge()
 			ctx.Destroy()
@@ -141,6 +162,7 @@ func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func())
 	}
 	app.d.now = func() time.Time { return fixture.now }
 	cleanup := func() {
+		services.Close()
 		app.d.Audio.Close()
 		store.Purge()
 		ctx.Destroy()
@@ -149,8 +171,13 @@ func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func())
 		ttf.Quit()
 		sdl.Quit()
 	}
-	fixture.frame(-1)
-	fixture.now = fixture.now.Add(time.Second)
+	if options.layoutOnly {
+		top := app.topChromeH()
+		app.about.begin(layout.Rect{Y: float32(top), W: float32(fixture.logicalW), H: float32(max(0, fixture.logicalH-top))}, fixture.now)
+	} else {
+		fixture.frame(-1)
+		fixture.now = fixture.now.Add(time.Second)
+	}
 	if !app.about.screen.SetScroll(aboutScrollID, layout.Point{Y: benchAboutAppInitialScroll}) {
 		cleanup()
 		b.Fatal("About scroll area missing")
@@ -161,7 +188,7 @@ func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func())
 		b.Fatal("About scroll rectangle missing")
 	}
 	fixture.pointer = sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: rect.X + rect.W/2, Y: rect.Y + rect.H/2}
-	for index := 0; index < benchAboutAppWarmSteps; index++ {
+	for index := 0; index < options.warmSteps; index++ {
 		before, _ := app.about.screen.RectForID(aboutTestTitleID)
 		fixture.frame(index)
 		after, _ := app.about.screen.RectForID(aboutTestTitleID)
@@ -169,6 +196,29 @@ func newAboutAppScrollBenchmark(b testing.TB) (*aboutAppScrollBenchmark, func())
 			cleanup()
 			b.Fatalf("About App scroll step %d did not move from %d", index, before.Y)
 		}
+	}
+	fixture.nextStep = options.warmSteps
+	if !options.layoutOnly {
+		stable := 0
+		deadline := time.Now().Add(benchAboutAppSettleWait)
+		for frame := 0; frame < benchAboutAppSettleCap; frame++ {
+			fixture.frame(fixture.nextStep)
+			fixture.nextStep++
+			if !app.about.screen.Preparing(app.ctx) && app.about.painter.Effects.Misses == 0 {
+				stable++
+			} else {
+				stable = 0
+			}
+			if stable >= benchAboutAppSettleStable {
+				return fixture, cleanup
+			}
+			if time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(benchAboutAppSettleGap)
+		}
+		cleanup()
+		b.Fatal("About App raster work did not settle")
 	}
 	return fixture, cleanup
 }
@@ -199,7 +249,8 @@ func benchmarkAboutAppScroll(b *testing.B, frames int) {
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		for frame := 0; frame < frames; frame++ {
-			step := index*frames + frame
+			step := fixture.nextStep
+			fixture.nextStep++
 			before, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
 			fixture.frame(step)
 			after, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
@@ -241,3 +292,85 @@ func BenchmarkAboutAppScrollStep(b *testing.B) { benchmarkAboutAppScroll(b, 1) }
 
 // BenchmarkAboutAppScrollFrames measures a short alternating scroll sequence through App.Frame.
 func BenchmarkAboutAppScrollFrames(b *testing.B) { benchmarkAboutAppScroll(b, benchAboutAppFrames) }
+
+// BenchmarkAboutAppColdOpen measures the first complete App frame from a cold About draw list.
+func BenchmarkAboutAppColdOpen(b *testing.B) {
+	var total, worst time.Duration
+	b.StopTimer()
+	for run := 0; run < b.N; run++ {
+		fixture, cleanup := newAboutAppScrollBenchmarkWithOptions(b, aboutAppBenchOptions{layoutOnly: true})
+		b.StartTimer()
+		started := time.Now()
+		fixture.frame(-1)
+		elapsed := time.Since(started)
+		b.StopTimer()
+		total += elapsed
+		worst = max(worst, elapsed)
+		cleanup()
+	}
+	b.ReportMetric(float64(total)/float64(b.N)/float64(time.Millisecond), "first-frame-ms")
+	b.ReportMetric(float64(worst)/float64(time.Millisecond), "max-ms")
+}
+
+type aboutAppColdFrame struct {
+	step     int
+	elapsed  time.Duration
+	effects  uikit.EffectStats
+	textures sdl.TextureStats
+}
+
+// BenchmarkAboutAppColdScroll scrolls a fresh About page to its bottom and reports the worst and p99 frame CPU times.
+func BenchmarkAboutAppColdScroll(b *testing.B) {
+	all := make([]time.Duration, 0, b.N*benchAboutAppColdFrameCap)
+	records := make([]aboutAppColdFrame, 0, b.N*benchAboutAppColdFrameCap)
+	b.StopTimer()
+	for run := 0; run < b.N; run++ {
+		fixture, cleanup := newAboutAppScrollBenchmarkWithOptions(b, aboutAppBenchOptions{layoutOnly: true})
+		frames := make([]time.Duration, benchAboutAppColdFrameCap)
+		count := 0
+		fixture.frame(-1) // Cold open is measured separately; scrolling starts with offscreen caches still cold.
+		b.StartTimer()
+		for step := 1; step < benchAboutAppColdFrameCap; step++ {
+			before, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
+			texturesBefore := fixture.renderer.TextureStats
+			fixture.app.about.screen.SetScroll(aboutScrollID, layout.Point{Y: float32(step * uikit.ScrollStepPx)})
+			started := time.Now()
+			fixture.frame(-1)
+			elapsed := time.Since(started)
+			frames[count] = elapsed
+			afterTextures := fixture.renderer.TextureStats
+			records = append(records, aboutAppColdFrame{
+				step: step, elapsed: elapsed, effects: fixture.app.about.painter.Effects,
+				textures: sdl.TextureStats{
+					Created: afterTextures.Created - texturesBefore.Created, Destroyed: afterTextures.Destroyed - texturesBefore.Destroyed,
+					Updated: afterTextures.Updated - texturesBefore.Updated, UploadedBytes: afterTextures.UploadedBytes - texturesBefore.UploadedBytes,
+					TargetSwitches: afterTextures.TargetSwitches - texturesBefore.TargetSwitches,
+				},
+			})
+			count++
+			after, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
+			if step > 0 && after.Y == before.Y {
+				break
+			}
+		}
+		b.StopTimer()
+		all = append(all, frames[:count]...)
+		cleanup()
+		if count == benchAboutAppColdFrameCap {
+			b.Fatal("About cold scroll did not reach the bottom")
+		}
+	}
+	for _, record := range records {
+		if record.elapsed >= benchAboutAppSlowFrame {
+			b.Logf("slow step=%d ms=%.3f effects=%+v textures=%+v", record.step, float64(record.elapsed)/float64(time.Millisecond), record.effects, record.textures)
+		}
+	}
+	slices.Sort(all)
+	if len(all) == 0 {
+		b.Fatal("About cold scroll recorded no frames")
+	}
+	p99 := all[(len(all)*benchAboutAppP99+benchAboutAppPercent-1)/benchAboutAppPercent-1]
+	b.ReportMetric(float64(all[len(all)-1])/float64(time.Millisecond), "max-ms")
+	b.ReportMetric(float64(p99)/float64(time.Millisecond), "p99-ms")
+	b.ReportMetric(float64(len(all)), "frames")
+}

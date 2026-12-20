@@ -125,6 +125,9 @@ func drawnCtx(t *testing.T) *Ctx {
 	if err != nil {
 		t.Fatalf("NewCtx: %v", err)
 	}
+	worker := newSyncRasterWorker()
+	c.SetRasterWorker(worker)
+	t.Cleanup(worker.close)
 	t.Cleanup(c.Destroy)
 	return c
 }

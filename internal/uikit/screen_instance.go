@@ -57,6 +57,9 @@ type ScreenInstance struct {
 	initialized       bool
 	layoutNeeded      bool
 	paintNeeded       bool
+	prepareNeeded     bool
+	prepareText       []int32
+	prepareTextIndex  int
 	boxesNeeded       bool
 	scrollMoved       bool
 	revision          uint64
@@ -147,6 +150,7 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	if s == nil || s.template == nil || s.template.root == nil || s.template.sheet == nil {
 		return
 	}
+	first := !s.initialized
 	s.revision++
 	s.refreshFontMetrics(c)
 	if !s.initialized {
@@ -177,6 +181,7 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		s.scrollMoved = false
 		s.updateHover(c)
 	}
+	prepare := first || s.layoutNeeded
 	if s.layoutNeeded || s.paintNeeded {
 		s.resolveTree(c, now)
 		fullBoxes := s.boxesNeeded
@@ -192,10 +197,16 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		s.layoutNeeded = false
 		s.paintNeeded = false
 		updated := !fullBoxes && s.draw.UpdateBlocks(&s.tree, s.paintNodes, s.changedBoxIndices(), &s.leafDraw)
-		if !updated && !s.draw.Build(&s.tree, s.paintNodes) {
-			s.draw.Ops = s.draw.Ops[:0]
+		if !updated {
+			prepare = true
+			if !s.draw.Build(&s.tree, s.paintNodes) {
+				s.draw.Ops = s.draw.Ops[:0]
+			}
 		}
 		s.clearChangedBoxes()
+	}
+	if prepare {
+		s.prepareNeeded = true
 	}
 }
 
@@ -221,11 +232,32 @@ func (s *ScreenInstance) refreshFontMetrics(c *Ctx) {
 
 // Paint draws the current DrawList through p.
 func (s *ScreenInstance) Paint(p *Painter) {
-	if s == nil || p == nil {
+	if s == nil || p == nil || p.ctx == nil {
 		return
 	}
+	p.beginRasterFrame()
+	if s.prepareNeeded {
+		s.prepareText = p.prepare(&s.draw, s.prepareText)
+		s.prepareTextIndex = 0
+		s.prepareNeeded = false
+	}
+	s.prepareTextIndex = p.prepareText(&s.draw, s.prepareText, s.prepareTextIndex)
 	p.Paint(&s.draw)
 	s.armTooltip(p.ctx)
+}
+
+// Preparing reports whether this screen still has text or effect work queued or waiting for upload.
+func (s *ScreenInstance) Preparing(c *Ctx) bool {
+	if s == nil {
+		return false
+	}
+	if s.prepareNeeded || s.prepareTextIndex < len(s.prepareText) {
+		return true
+	}
+	if c == nil {
+		return false
+	}
+	return c.Text != nil && len(c.Text.pending) != 0 || c.Draw != nil && c.Draw.effects != nil && len(c.Draw.effects.pending) != 0
 }
 
 // RectForID returns the current logical rectangle of the element with id.

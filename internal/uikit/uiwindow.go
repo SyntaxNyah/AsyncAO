@@ -36,7 +36,7 @@ func (c *Ctx) Destroy() {
 	for _, s := range []*fontSet{&c.Fonts.chatSet, &c.Fonts.logSet, &c.Fonts.listSet} {
 		for _, f := range s.fonts {
 			if f != c.Fonts.font && f != nil {
-				f.Close()
+				c.Fonts.closeFont(f)
 			}
 		}
 		s.fonts = nil
@@ -45,7 +45,7 @@ func (c *Ctx) Destroy() {
 	for _, s := range []*fontSet{&c.Fonts.chatSetDev, &c.Fonts.logSetDev, &c.Fonts.listSetDev} {
 		for _, f := range s.fonts {
 			if f != c.Fonts.fontDev && f != nil {
-				f.Close()
+				c.Fonts.closeFont(f)
 			}
 		}
 		s.fonts = nil
@@ -53,17 +53,19 @@ func (c *Ctx) Destroy() {
 	c.Fonts.dropThemeElemSets() // per-element theme sets (#39), same close-guards
 	// Device chrome faces close only when not sharing the logical faces (at 100% they share).
 	if c.Fonts.fontDev != nil && c.Fonts.fontDev != c.Fonts.font {
-		c.Fonts.fontDev.Close()
+		c.Fonts.closeFont(c.Fonts.fontDev)
 	}
 	if c.Fonts.fontBigDev != nil && c.Fonts.fontBigDev != c.Fonts.fontBig {
-		c.Fonts.fontBigDev.Close()
+		c.Fonts.closeFont(c.Fonts.fontBigDev)
 	}
 	if c.Fonts.font != nil {
-		c.Fonts.font.Close()
+		c.Fonts.closeFont(c.Fonts.font)
 	}
 	if c.Fonts.fontBig != nil {
-		c.Fonts.fontBig.Close()
+		c.Fonts.closeFont(c.Fonts.fontBig)
 	}
+	clear(c.Fonts.rasterData)
+	c.Fonts.rasterBytes = 0
 }
 
 // NewCtx loads the embedded Go font and prepares the kit. tabRank orders the fields Tab cycles through; nil keeps
@@ -78,6 +80,8 @@ func NewCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) (*Ctx, error) {
 		return nil, err
 	}
 	c := NewBareCtx(ren, tabRank)
+	c.Fonts.rememberEmbeddedRasterData(font, UIFontSize)
+	c.Fonts.rememberEmbeddedRasterData(fontBig, UIFontSizeBig)
 	c.Fonts.font, c.Fonts.fontBig = font, fontBig
 	// At 100% the device faces share the logical ones; Scale.SetTextDev rebuilds them when the UI scale changes.
 	c.Fonts.fontDev, c.Fonts.fontBigDev = font, fontBig

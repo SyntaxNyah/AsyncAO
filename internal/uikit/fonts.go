@@ -100,6 +100,8 @@ type Fonts struct {
 	sharedFontGen int
 	// deviceFaces maps markup fonts to the device-sized faces their labels rasterize with.
 	deviceFaces map[*ttf.Font]*ttf.Font
+	rasterData  map[*ttf.Font]fontRasterData
+	rasterBytes int
 	scale       *Scale
 	text        *Text
 }
@@ -122,12 +124,74 @@ const pickMemoInit = 256
 
 const emojiFontsInit = 4
 
+const (
+	maxFontRasterData      = 512
+	maxFontRasterDataBytes = 512 << 20
+)
+
+type fontRasterData struct {
+	data []byte
+	size int
+}
+
 func loadEmbeddedFont(size int) (*ttf.Font, error) {
 	rw, err := sdl.RWFromMem(goregular.TTF)
 	if err != nil {
 		return nil, err
 	}
 	return ttf.OpenFontRW(rw, 1, size)
+}
+
+// OpenFont opens a face and retains its immutable bytes for an independent worker-thread raster face.
+func (fo *Fonts) OpenFont(data []byte, size int) (*ttf.Font, error) {
+	face, err := memFont(data, size)
+	if err != nil {
+		return nil, err
+	}
+	fo.rememberRasterData(face, data, size)
+	return face, nil
+}
+
+func (fo *Fonts) openEmbeddedFont(size int) (*ttf.Font, error) {
+	return fo.OpenFont(goregular.TTF, size)
+}
+
+func (fo *Fonts) rememberEmbeddedRasterData(face *ttf.Font, size int) {
+	fo.rememberRasterData(face, goregular.TTF, size)
+}
+
+func (fo *Fonts) rememberRasterData(face *ttf.Font, data []byte, size int) {
+	if face == nil || len(data) == 0 || len(data) > maxFontRasterDataBytes || len(fo.rasterData) >= maxFontRasterData || fo.rasterBytes+len(data) > maxFontRasterDataBytes {
+		return
+	}
+	if fo.rasterData == nil {
+		fo.rasterData = make(map[*ttf.Font]fontRasterData, maxFontRasterData)
+	}
+	fo.rasterData[face] = fontRasterData{data: data, size: size}
+	fo.rasterBytes += len(data)
+}
+
+// ClearFontData releases the worker raster source before a face is closed.
+func (fo *Fonts) ClearFontData(face *ttf.Font) {
+	data, ok := fo.rasterData[face]
+	if !ok {
+		return
+	}
+	delete(fo.rasterData, face)
+	fo.rasterBytes -= len(data.data)
+}
+
+func (fo *Fonts) closeFont(face *ttf.Font) {
+	if face == nil {
+		return
+	}
+	fo.ClearFontData(face)
+	face.Close()
+}
+
+func (fo *Fonts) rasterDataFor(face *ttf.Font) (fontRasterData, bool) {
+	data, ok := fo.rasterData[face]
+	return data, ok
 }
 
 // Base returns the chrome font regardless of which panel is mid-draw.
@@ -283,7 +347,7 @@ func (fo *Fonts) dropThemeElemSets() {
 		s := &fo.themeElemSets[i]
 		for _, f := range s.fonts {
 			if f != nil && f != fo.font {
-				f.Close()
+				fo.closeFont(f)
 			}
 		}
 		s.fonts, s.cover, s.srcChain, s.srcCover = nil, nil, nil, nil
@@ -293,7 +357,7 @@ func (fo *Fonts) dropThemeElemSets() {
 		s := &fo.themeElemSetsDev[i]
 		for _, f := range s.fonts {
 			if f != nil && f != fo.fontDev {
-				f.Close()
+				fo.closeFont(f)
 			}
 		}
 		s.fonts, s.cover, s.srcChain, s.srcCover = nil, nil, nil, nil
@@ -738,18 +802,18 @@ func (fo *Fonts) SetChrome(data []byte) bool {
 	var nf, nfBig *ttf.Font
 	var err, errBig error
 	if data != nil {
-		nf, err = memFont(data, UIFontSize)
-		nfBig, errBig = memFont(data, UIFontSizeBig)
+		nf, err = fo.OpenFont(data, UIFontSize)
+		nfBig, errBig = fo.OpenFont(data, UIFontSizeBig)
 	} else {
-		nf, err = loadEmbeddedFont(UIFontSize)
-		nfBig, errBig = loadEmbeddedFont(UIFontSizeBig)
+		nf, err = fo.openEmbeddedFont(UIFontSize)
+		nfBig, errBig = fo.openEmbeddedFont(UIFontSizeBig)
 	}
 	if err != nil || errBig != nil {
 		if nf != nil {
-			nf.Close()
+			fo.closeFont(nf)
 		}
 		if nfBig != nil {
-			nfBig.Close()
+			fo.closeFont(nfBig)
 		}
 		return false
 	}
@@ -759,7 +823,7 @@ func (fo *Fonts) SetChrome(data []byte) bool {
 	for _, s := range []*fontSet{&fo.chatSet, &fo.logSet, &fo.listSet} {
 		for _, f := range s.fonts {
 			if f != fo.font && f != nil {
-				f.Close()
+				fo.closeFont(f)
 			}
 		}
 		s.fonts, s.cover = nil, nil
@@ -767,7 +831,7 @@ func (fo *Fonts) SetChrome(data []byte) bool {
 	for _, s := range []*fontSet{&fo.chatSetDev, &fo.logSetDev, &fo.listSetDev} {
 		for _, f := range s.fonts {
 			if f != fo.fontDev && f != nil {
-				f.Close()
+				fo.closeFont(f)
 			}
 		}
 		s.fonts, s.cover = nil, nil
@@ -775,20 +839,20 @@ func (fo *Fonts) SetChrome(data []byte) bool {
 	fo.dropThemeElemSets() // the per-element sets (#39) share c.Fonts.font/c.Fonts.fontDev on the same rule
 	// The device chrome faces share or derive from the old pair; rebuildDeviceChrome rebuilds them below.
 	if fo.fontDev != nil && fo.fontDev != fo.font {
-		fo.fontDev.Close()
+		fo.closeFont(fo.fontDev)
 	}
 	if fo.fontBigDev != nil && fo.fontBigDev != fo.fontBig {
-		fo.fontBigDev.Close()
+		fo.closeFont(fo.fontBigDev)
 	}
 	fo.fontDev, fo.fontBigDev = nil, nil
 	old, oldBig := fo.font, fo.fontBig
 	fo.font, fo.fontBig = nf, nfBig
 	fo.chromeData = data
 	if old != nil {
-		old.Close()
+		fo.closeFont(old)
 	}
 	if oldBig != nil {
-		oldBig.Close()
+		fo.closeFont(oldBig)
 	}
 	// At 100% this just re-shares the new logical faces.
 	fo.rebuildDeviceChrome()
@@ -837,7 +901,7 @@ func (fo *Fonts) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, p
 	}
 	for _, f := range s.fonts {
 		if f != chromeShare {
-			f.Close()
+			fo.closeFont(f)
 		}
 	}
 	if !isDevice {
@@ -859,7 +923,7 @@ func (fo *Fonts) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, p
 	// The rendering font (per size) and the sfnt cover (size-independent) append in lockstep, so a skipped face can't
 	// desync them.
 	for i, data := range chain {
-		if f, err := memFont(data, size); err == nil {
+		if f, err := fo.OpenFont(data, size); err == nil {
 			s.fonts = append(s.fonts, f)
 			s.cover = append(s.cover, coverAt(chainCover, i))
 		}
@@ -870,7 +934,7 @@ func (fo *Fonts) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, p
 	hasFallbacks := len(chain) > 0 || len(fo.fallbackData) > 0 || len(fo.cjkData) > 0 || len(fo.discoveredData) > 0 || len(fo.emojiData) > 0
 	if chromeShare == nil || (!hasFallbacks && pct == DefaultScalePct && devPct == DefaultScalePct && fo.chromeData == nil) {
 		s.fonts = append(s.fonts, chromeShare)
-	} else if f, err := loadEmbeddedFont(size); err == nil {
+	} else if f, err := fo.openEmbeddedFont(size); err == nil {
 		s.fonts = append(s.fonts, f)
 	} else {
 		s.fonts = append(s.fonts, chromeShare)
@@ -881,28 +945,28 @@ func (fo *Fonts) buildSet(s *fontSet, chain [][]byte, chainCover []*sfnt.Font, p
 	s.cover = append(s.cover, fo.embeddedCover)
 	// Fallbacks after the embedded font, so Latin keeps its look. Nil for pure-ASCII sessions; a bad face is skipped.
 	for i, data := range fo.fallbackData {
-		if f, err := memFont(data, size); err == nil {
+		if f, err := fo.OpenFont(data, size); err == nil {
 			s.fonts = append(s.fonts, f)
 			s.cover = append(s.cover, coverAt(fo.fallbackCover, i))
 		}
 	}
 	// CJK tier: reached only for runes nothing above covers.
 	for i, data := range fo.cjkData {
-		if f, err := memFont(data, size); err == nil {
+		if f, err := fo.OpenFont(data, size); err == nil {
 			s.fonts = append(s.fonts, f)
 			s.cover = append(s.cover, coverAt(fo.cjkCover, i))
 		}
 	}
 	// Database-discovered faces after that, so they never win a rune a preferred face could have drawn better.
 	for i, data := range fo.discoveredData {
-		if f, err := memFont(data, size); err == nil {
+		if f, err := fo.OpenFont(data, size); err == nil {
 			s.fonts = append(s.fonts, f)
 			s.cover = append(s.cover, coverAt(fo.discoveredCover, i))
 		}
 	}
 	// Colour-emoji last: a text face that has a symbol draws it in the text's style rather than as a picture.
 	if len(fo.emojiData) > 0 {
-		if f, err := memFont(fo.emojiData, size); err == nil {
+		if f, err := fo.OpenFont(fo.emojiData, size); err == nil {
 			s.fonts = append(s.fonts, f)
 			s.cover = append(s.cover, fo.emojiCover)
 			s.emoji = f
@@ -979,7 +1043,7 @@ func memFont(data []byte, size int) (*ttf.Font, error) {
 func (fo *Fonts) SetEmoji(data []byte) {
 	for _, f := range fo.emojiFonts {
 		if f != nil {
-			f.Close()
+			fo.closeFont(f)
 		}
 	}
 	fo.emojiFonts = nil
@@ -1041,7 +1105,7 @@ func (fo *Fonts) Emoji(pct int) *ttf.Font {
 	if fo.emojiFonts == nil {
 		fo.emojiFonts = make(map[int]*ttf.Font, emojiFontsInit)
 	}
-	f, err := memFont(fo.emojiData, size)
+	f, err := fo.OpenFont(fo.emojiData, size)
 	if err != nil {
 		fo.emojiFonts[size] = nil // remember the failure; don't retry per message
 		return nil
@@ -1068,7 +1132,7 @@ func (fo *Fonts) emojiDeviceFont(pct int) *ttf.Font {
 	if fo.emojiFonts == nil {
 		fo.emojiFonts = make(map[int]*ttf.Font, emojiFontsInit)
 	}
-	f, err := memFont(fo.emojiData, size)
+	f, err := fo.OpenFont(fo.emojiData, size)
 	if err != nil {
 		fo.emojiFonts[size] = nil
 		return nil
@@ -1127,10 +1191,10 @@ func coverAt(s []*sfnt.Font, i int) *sfnt.Font {
 // it shares the logical faces. Render thread, on a scale change only.
 func (fo *Fonts) rebuildDeviceChrome() {
 	if fo.fontDev != nil && fo.fontDev != fo.font {
-		fo.fontDev.Close()
+		fo.closeFont(fo.fontDev)
 	}
 	if fo.fontBigDev != nil && fo.fontBigDev != fo.fontBig {
-		fo.fontBigDev.Close()
+		fo.closeFont(fo.fontBigDev)
 	}
 	fo.fontDev, fo.fontBigDev = fo.font, fo.fontBig
 	if fo.scale.textDevPct == DefaultScalePct || fo.scale.textDevPct == 0 {
@@ -1140,18 +1204,18 @@ func (fo *Fonts) rebuildDeviceChrome() {
 	bigSize := UIFontSizeBig * int(fo.scale.textDevPct) / DefaultScalePct
 	// From the same source as the logical faces: the custom bytes if set, else the embedded face.
 	if fo.chromeData != nil {
-		if f, err := memFont(fo.chromeData, size); err == nil {
+		if f, err := fo.OpenFont(fo.chromeData, size); err == nil {
 			fo.fontDev = f
 		}
-		if f, err := memFont(fo.chromeData, bigSize); err == nil {
+		if f, err := fo.OpenFont(fo.chromeData, bigSize); err == nil {
 			fo.fontBigDev = f
 		}
 		return
 	}
-	if f, err := loadEmbeddedFont(size); err == nil {
+	if f, err := fo.openEmbeddedFont(size); err == nil {
 		fo.fontDev = f
 	}
-	if f, err := loadEmbeddedFont(bigSize); err == nil {
+	if f, err := fo.openEmbeddedFont(bigSize); err == nil {
 		fo.fontBigDev = f
 	}
 }

@@ -52,6 +52,7 @@ type Painter struct {
 	opacityStack   [maxPaintDepth]float32
 	opacityDepth   int
 	opacity        float32
+	rasterFrame    bool
 	cull           bool
 	window         layout.Rect
 	vertices       [geometryQuadVertices]sdl.Vertex
@@ -88,20 +89,13 @@ func pushPaintTransform(parent paintTransform, op DrawOp) paintTransform {
 	return paintTransform{matrix: parent.matrix.Multiply(local)}
 }
 
-// Paint draws list at device size, rounding transformed edges rather than sizes. The ambient renderer state is restored.
-func (p *Painter) Paint(list *DrawList) {
-	if p == nil || p.ctx == nil || p.ctx.Ren == nil || list == nil {
-		return
-	}
-	c := p.ctx
-	dr := c.Draw
-	effectsBefore := c.Draw.effects.counters
-	p.scale = float32(c.Scale.RenderPct()) / percent * c.Scale.Device()
+func (p *Painter) setPaintWindow(list *DrawList) {
+	p.scale = float32(p.ctx.Scale.RenderPct()) / percent * p.ctx.Scale.Device()
 	if p.scale <= 0 {
 		p.scale = 1
 	}
 	p.window = list.window
-	if width, height, err := c.Ren.GetOutputSize(); err == nil {
+	if width, height, err := p.ctx.Ren.GetOutputSize(); err == nil {
 		output := layout.Rect{W: float32(width) / p.scale, H: float32(height) / p.scale}
 		if p.window.W > 0 && p.window.H > 0 {
 			p.window = intersectPaintRects(p.window, output)
@@ -109,6 +103,29 @@ func (p *Painter) Paint(list *DrawList) {
 			p.window = output
 		}
 	}
+}
+
+func (p *Painter) beginRasterFrame() {
+	p.ctx.Text.beginRasterFrame()
+	p.ctx.Draw.effects.beginFrame()
+	p.rasterFrame = true
+}
+
+// Paint draws list at device size, rounding transformed edges rather than sizes. The ambient renderer state is restored.
+func (p *Painter) Paint(list *DrawList) {
+	if p == nil || p.ctx == nil || p.ctx.Ren == nil || list == nil {
+		return
+	}
+	c := p.ctx
+	dr := c.Draw
+	if !p.rasterFrame {
+		p.beginRasterFrame()
+	}
+	p.rasterFrame = false
+	c.Text.pollTextResults()
+	effectsBefore := c.Draw.effects.counters
+	c.Draw.effects.pollUploads()
+	p.setPaintWindow(list)
 	previousDevice, previousOpacity := dr.device, dr.opacity
 	previousClip, previousClipOn := dr.clipRect, dr.clipOn
 	_ = c.Ren.SetScale(1, 1)

@@ -186,15 +186,8 @@ func aboutPainterPixels(t *testing.T, fixture *aboutTestFixture, key style.FontK
 		}, Color: style.Color{R: 0xff, G: 0xff, B: 0xff, A: 0xff}}},
 		Texts: []uikit.PaintText{{Text: text, Font: key}},
 	}
-	_ = fixture.ctx.Ren.SetDrawColor(0, 0, 0, 0)
-	_ = fixture.ctx.Ren.Clear()
-	uikit.NewPainter(fixture.ctx, nil, fixture.app.d.Markup).Paint(&list)
-	pixels := make([]byte, markupTestWindowW*markupTestWindowH*markupTestBytesPerPixel)
-	rect := sdl.Rect{W: markupTestWindowW, H: markupTestWindowH}
-	if err := fixture.ctx.Ren.ReadPixels(&rect, uint32(sdl.PIXELFORMAT_ABGR8888), unsafe.Pointer(&pixels[0]), markupTestWindowW*markupTestBytesPerPixel); err != nil {
-		t.Fatalf("ReadPixels: %v", err)
-	}
-	return pixels
+	painter := uikit.NewPainter(fixture.ctx, nil, fixture.app.d.Markup)
+	return paintMarkupTextWhenReady(t, fixture.ctx, painter, &list)
 }
 
 func TestAboutPainterMatchesOldLabelHyphen(t *testing.T) {

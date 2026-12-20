@@ -381,7 +381,7 @@ func (f *aboutFeature) draw(w, h int32) {
 	height := max(0, h-top)
 	f.begin(layout.Rect{Y: float32(top), W: float32(w), H: float32(height)}, f.app.now())
 	f.screen.Paint(f.painter)
-	if f.motionActive || f.mascot.ready {
+	if f.motionActive || f.mascot.ready || f.screen.Preparing(f.app.ctx) {
 		f.app.NoteAnimating()
 	}
 }

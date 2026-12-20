@@ -95,26 +95,69 @@ func (tx *Text) textTextureBold(text string, col sdl.Color, font *ttf.Font, bold
 	if text == "" || font == nil {
 		return cachedText{}, false
 	}
-	return tx.textTextureCached(text, tx.draw.fade(col), font, bold, false)
+	return tx.textTextureCached(text, tx.draw.fade(col), font, bold, false, textRasterSync)
 }
+
+type textRasterMode uint8
+
+const (
+	textRasterSync textRasterMode = iota
+	textRasterAsync
+	textRasterPrepare
+)
 
 // paintTextTexture keeps animated paint values out of the raster cache. tint draws a white label through a colour mod.
 func (tx *Text) paintTextTexture(text string, col sdl.Color, font *ttf.Font, bold, tint bool) (cachedText, bool) {
 	if tint {
 		col = sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
 	}
-	return tx.textTextureCached(text, col, font, bold, tint)
+	return tx.textTextureCached(text, col, font, bold, tint, textRasterAsync)
 }
 
-func (tx *Text) textTextureCached(text string, col sdl.Color, font *ttf.Font, bold, tint bool) (cachedText, bool) {
+func (tx *Text) preparePaintText(text string, col sdl.Color, font *ttf.Font, bold, tint bool) {
+	if tint {
+		col = sdl.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
+	}
+	_, _ = tx.textTextureCached(text, col, font, bold, tint, textRasterPrepare)
+}
+
+func (tx *Text) textTextureCached(text string, col sdl.Color, font *ttf.Font, bold, tint bool, mode textRasterMode) (cachedText, bool) {
 	if text == "" || font == nil {
 		return cachedText{}, false
 	}
 	// Cached by the logical font, rasterized with its device sibling; cachedText.devPct records the scale.
 	// A textDevPct change purges the whole cache.
 	key := textKey{text: text, color: col, font: font, bold: bold, tint: tint}
-	if t, ok := tx.textCache[key]; ok {
-		return t, true
+	if cached, ok := tx.textCache[key]; ok {
+		return cached, true
+	}
+	if mode != textRasterSync && tx.worker != nil {
+		if tx.pending[key] {
+			tx.pollTextResults()
+			cached, ok := tx.textCache[key]
+			return cached, ok
+		}
+		if len(tx.pending) >= maxPendingTextRasters || tx.requests >= maxTextRequestsPerFrame {
+			return cachedText{}, false
+		}
+		tx.requests++
+		if request, ok := tx.newTextRequest(key, bold); ok {
+			if tx.pending == nil {
+				tx.pending = make(map[textKey]bool, maxPendingTextRasters)
+			}
+			tx.pending[key] = true
+			if tx.worker.QueueText(request) {
+				tx.pollTextResults()
+				cached, ready := tx.textCache[key]
+				return cached, ready
+			}
+			delete(tx.pending, key)
+			return cachedText{}, false
+		}
+		return cachedText{}, false
+	}
+	if mode == textRasterPrepare {
+		return cachedText{}, false
 	}
 	dev := tx.fonts.deviceTextFont(font) // chrome/set logical face → device-scaled face
 	surf, err := tx.renderLabel(font, dev, text, col, bold)
@@ -122,13 +165,16 @@ func (tx *Text) textTextureCached(text string, col sdl.Color, font *ttf.Font, bo
 		return cachedText{}, false
 	}
 	defer surf.Free()
+	inkTop, inkBottom, _ := inkRows(surf)
+	return tx.cacheTextSurface(key, surf, tx.scale.textDevPct, inkTop, inkBottom)
+}
+
+func (tx *Text) cacheTextSurface(key textKey, surf *sdl.Surface, devPct, inkTop, inkBottom int32) (cachedText, bool) {
 	if len(tx.textCache) >= textCacheMax {
 		tx.PurgeCache()
 	}
-	inkTop, inkBottom, _ := inkRows(surf)
-
 	if tex, slot, ok := tx.atlasPlace(surf); ok {
-		entry := cachedText{tex: tex, src: slot, w: surf.W, h: surf.H, devPct: tx.scale.textDevPct, inkTop: inkTop, inkBottom: inkBottom}
+		entry := cachedText{tex: tex, src: slot, w: surf.W, h: surf.H, devPct: devPct, inkTop: inkTop, inkBottom: inkBottom}
 		tx.textCache[key] = entry
 		return entry, true
 	}
@@ -138,7 +184,7 @@ func (tx *Text) textTextureCached(text string, col sdl.Color, font *ttf.Font, bo
 	if err != nil {
 		return cachedText{}, false
 	}
-	entry := cachedText{tex: tex, src: sdl.Rect{W: surf.W, H: surf.H}, w: surf.W, h: surf.H, owned: true, devPct: tx.scale.textDevPct, inkTop: inkTop, inkBottom: inkBottom}
+	entry := cachedText{tex: tex, src: sdl.Rect{W: surf.W, H: surf.H}, w: surf.W, h: surf.H, owned: true, devPct: devPct, inkTop: inkTop, inkBottom: inkBottom}
 	tx.textCache[key] = entry
 	return entry, true
 }
@@ -159,6 +205,10 @@ func (tx *Text) renderLabelBox(font, dev *ttf.Font, text string, col sdl.Color, 
 		surf, err := renderStyled(dev, text, col, bold)
 		return surf, 0, err
 	}
+	return renderLabelRuns(dev, runs, col, bold)
+}
+
+func renderLabelRuns(dev *ttf.Font, runs []textRun, col sdl.Color, bold bool) (*sdl.Surface, int32, error) {
 	surfs := make([]*sdl.Surface, 0, len(runs))
 	defer func() {
 		for _, s := range surfs {
@@ -289,6 +339,9 @@ func (tx *Text) atlasPlace(surf *sdl.Surface) (*sdl.Texture, sdl.Rect, bool) {
 		defer conv.Free()
 		up = conv
 	}
+	if up.W > textAtlasPageEdge || up.H > textAtlasPageEdge {
+		return nil, sdl.Rect{}, false
+	}
 	for {
 		// Newest page first; older ones are mostly full.
 		if n := len(tx.atlas); n > 0 {
@@ -317,6 +370,17 @@ func (tx *Text) atlasPlace(surf *sdl.Surface) (*sdl.Texture, sdl.Rect, bool) {
 }
 
 func (tx *Text) PurgeCache() {
+	tx.rasterGeneration++
+	clear(tx.pending)
+	clear(tx.rasterStyles)
+	if tx.hasDeferred {
+		tx.deferred.Release()
+		tx.deferred = TextResult{}
+		tx.hasDeferred = false
+	}
+	tx.uploads = 0
+	tx.uploadBytes = 0
+	tx.requests = 0
 	for k, v := range tx.textCache {
 		if v.owned && v.tex != nil {
 			_ = v.tex.Destroy()
@@ -482,18 +546,21 @@ func (tx *Text) IconLabel(r sdl.Rect, glyph string, col sdl.Color) {
 // inkRows returns the first and last rows of surf with a visible pixel. Other formats than ARGB8888 report full height
 // as inked; a surface with no visible pixel reports full height and inked false.
 func inkRows(surf *sdl.Surface) (top, bottom int32, inked bool) {
+	if surf.Format.Format != uint32(sdl.PIXELFORMAT_ARGB8888) {
+		return 0, surf.H - 1, true
+	}
+	return inkRowsPixels(surf.Pixels(), surf.W, surf.H, surf.Pitch)
+}
+
+func inkRowsPixels(px []byte, w, h, pitch int32) (top, bottom int32, inked bool) {
 	const (
 		bytesPerPixel = 4
 		alphaByte     = 3 // ARGB8888 is B, G, R, A in memory on little-endian hosts
 	)
-	top, bottom = 0, surf.H-1
-	if surf.Format.Format != uint32(sdl.PIXELFORMAT_ARGB8888) {
-		return top, bottom, true
-	}
-	px := surf.Pixels()
+	top, bottom = 0, h-1
 	rowInked := func(y int32) bool {
-		row := px[int(y)*int(surf.Pitch):]
-		for x := int32(0); x < surf.W; x++ {
+		row := px[int(y)*int(pitch):]
+		for x := int32(0); x < w; x++ {
 			if row[int(x)*bytesPerPixel+alphaByte] != 0 {
 				return true
 			}
@@ -507,7 +574,7 @@ func inkRows(surf *sdl.Surface) (top, bottom int32, inked bool) {
 		bottom--
 	}
 	if top > bottom {
-		return 0, surf.H - 1, false
+		return 0, h - 1, false
 	}
 	return top, bottom, true
 }

@@ -66,11 +66,7 @@ func TestMarkupFontSourceMeasuresAndRastersFixtureFont(t *testing.T) {
 		Texts: []uikit.PaintText{{Text: text, Font: key}},
 	}
 	painter := uikit.NewPainter(ctx, nil, services)
-	_ = ctx.Ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
-	_ = ctx.Ren.SetDrawColor(0, 0, 0, 0)
-	_ = ctx.Ren.Clear()
-	painter.Paint(&list)
-	assertMarkupTextPixels(t, ctx.Ren)
+	_ = paintMarkupTextWhenReady(t, ctx, painter, &list)
 
 	if allocs := testing.AllocsPerRun(markupTestAllocRuns, func() { painter.Paint(&list) }); allocs != 0 {
 		t.Errorf("warm markup paint allocated %v times per frame", allocs)
@@ -250,7 +246,7 @@ func drainMarkupWake() bool {
 	return woke
 }
 
-func assertMarkupTextPixels(t *testing.T, ren *sdl.Renderer) {
+func markupTextPixels(t *testing.T, ren *sdl.Renderer) ([]byte, bool) {
 	t.Helper()
 	pixels := make([]byte, markupTestWindowW*markupTestWindowH*markupTestBytesPerPixel)
 	rect := sdl.Rect{W: markupTestWindowW, H: markupTestWindowH}
@@ -259,10 +255,29 @@ func assertMarkupTextPixels(t *testing.T, ren *sdl.Renderer) {
 	}
 	for i := 0; i < len(pixels); i += markupTestBytesPerPixel {
 		if pixels[i] != 0 || pixels[i+1] != 0 || pixels[i+2] != 0 {
-			return
+			return pixels, true
 		}
 	}
-	t.Fatal("markup painter rasterized no text pixels")
+	return pixels, false
+}
+
+func paintMarkupTextWhenReady(t *testing.T, ctx *uikit.Ctx, painter *uikit.Painter, list *uikit.DrawList) []byte {
+	t.Helper()
+	deadline := time.Now().Add(markupTestWait)
+	for {
+		_ = ctx.Ren.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
+		_ = ctx.Ren.SetDrawColor(0, 0, 0, 0)
+		_ = ctx.Ren.Clear()
+		painter.Paint(list)
+		pixels, ok := markupTextPixels(t, ctx.Ren)
+		if ok {
+			return pixels
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("markup painter rasterized no text pixels")
+		}
+		time.Sleep(markupTestPollGap)
+	}
 }
 
 func copyMarkupFont(t *testing.T, destination string) {

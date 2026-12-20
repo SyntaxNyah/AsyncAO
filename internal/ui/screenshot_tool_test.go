@@ -302,14 +302,14 @@ func runScreenshot(t *testing.T, options screenshotOptions) error {
 			if err := setScreenshotScroll(app, screen, scroll); err != nil {
 				return err
 			}
-			if err := draw(size); err != nil {
-				return fmt.Errorf("draw: %w", err)
+			if err := waitScreenshotReady(app, screen, size, draw); err != nil {
+				return err
 			}
 			if options.hover != "" {
 				if err := hoverScreenshotElement(app, screen, options.hover); err != nil {
 					return err
 				}
-				if err := draw(size); err != nil {
+				if err := waitScreenshotReady(app, screen, size, draw); err != nil {
 					return fmt.Errorf("hover draw: %w", err)
 				}
 			}
@@ -388,7 +388,7 @@ func screenshotReady(app *App, screen Screen) bool {
 			return false
 		}
 	}
-	return true
+	return !app.about.screen.Preparing(app.ctx)
 }
 
 func setScreenshotScroll(app *App, screen Screen, scroll int32) error {

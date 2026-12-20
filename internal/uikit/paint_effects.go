@@ -26,6 +26,9 @@ const (
 	shadowSliceCentreWidth    = 1
 	shadowSliceVertexCount    = nineSliceParts * nineSliceParts * geometryQuadVertices
 	shadowSliceIndexCount     = nineSliceParts * nineSliceParts * geometryQuadIndices
+	maxPendingEffects         = 1024
+	maxEffectUploadsPerFrame  = 4
+	maxEffectUploadBytes      = 2 << 20
 )
 
 type effectKey struct {
@@ -40,6 +43,51 @@ type effectKey struct {
 	repeat               style.BackgroundRepeat
 	scale                float32
 	inset                bool
+}
+
+// EffectRequest is one immutable shadow or gradient raster job for the theme worker.
+type EffectRequest struct {
+	key      effectKey
+	gradient *style.Gradient
+	pool     *rasterPixelPool
+}
+
+// EffectResult is one finished effect pixel buffer awaiting a render-thread upload.
+type EffectResult struct {
+	key    effectKey
+	pixels []byte
+	pool   *rasterPixelPool
+	ok     bool
+}
+
+// Release returns the pixel buffer to its bounded pool.
+func (r *EffectResult) Release() {
+	if r == nil {
+		return
+	}
+	r.pool.put(r.pixels)
+	r.pixels = nil
+}
+
+// RasterEffect runs one effect job on the theme worker.
+func RasterEffect(request EffectRequest) EffectResult {
+	result := EffectResult{key: request.key, pool: request.pool}
+	size := int(request.key.w*request.key.h) * effectBytesPerPixel
+	if !validEffectSize(request.key.w, request.key.h) || size <= 0 {
+		return result
+	}
+	result.pixels = request.pool.get(size)
+	switch request.key.kind {
+	case DrawShadow:
+		result.pixels = rasterShadowInto(request.key, result.pixels)
+	case DrawGradient:
+		result.pixels = rasterGradientInto(request.gradient, request.key, result.pixels)
+	default:
+		result.Release()
+		return result
+	}
+	result.ok = len(result.pixels) == size
+	return result
 }
 
 type effectEntry struct {
@@ -66,11 +114,18 @@ type EffectStats struct {
 }
 
 type effectCache struct {
-	ren       *sdl.Renderer
-	gradients effectTextureCache
-	shadows   effectTextureCache
-	clock     uint64
-	counters  EffectStats
+	ren         *sdl.Renderer
+	gradients   effectTextureCache
+	shadows     effectTextureCache
+	clock       uint64
+	counters    EffectStats
+	worker      RasterWorker
+	pending     map[effectKey]bool
+	pool        rasterPixelPool
+	deferred    EffectResult
+	hasDeferred bool
+	uploads     int
+	uploadBytes int
 }
 
 func (s EffectStats) delta(before EffectStats) EffectStats {
@@ -82,6 +137,7 @@ func newEffectCache(ren *sdl.Renderer) *effectCache {
 		ren:       ren,
 		gradients: effectTextureCache{cap: maxGradientTextures, budget: maxGradientCacheBytes},
 		shadows:   effectTextureCache{cap: maxShadowTextures, budget: maxShadowCacheBytes},
+		pending:   make(map[effectKey]bool, maxPendingEffects),
 	}
 }
 
@@ -94,8 +150,107 @@ func (c *effectCache) get(cache *effectTextureCache, key effectKey) *effectEntry
 			return entry
 		}
 	}
-	c.counters.Misses++
 	return nil
+}
+
+func (c *effectCache) setWorker(worker RasterWorker) {
+	if c.worker == worker {
+		return
+	}
+	clear(c.pending)
+	if c.hasDeferred {
+		c.deferred.Release()
+		c.deferred = EffectResult{}
+		c.hasDeferred = false
+	}
+	c.worker = worker
+}
+
+func (c *effectCache) beginFrame() {
+	c.uploads = 0
+	c.uploadBytes = 0
+}
+
+func (c *effectCache) effect(cache *effectTextureCache, key effectKey, gradient *style.Gradient) *effectEntry {
+	if entry := c.get(cache, key); entry != nil {
+		return entry
+	}
+	c.counters.Misses++
+	c.pollUploads()
+	if entry := c.get(cache, key); entry != nil {
+		return entry
+	}
+	c.queue(key, gradient)
+	c.pollUploads()
+	return c.get(cache, key)
+}
+
+func (c *effectCache) prepare(cache *effectTextureCache, key effectKey, gradient *style.Gradient) {
+	if c.get(cache, key) == nil {
+		c.queue(key, gradient)
+	}
+}
+
+func (c *effectCache) queue(key effectKey, gradient *style.Gradient) {
+	if c.worker == nil || c.pending[key] || len(c.pending) >= maxPendingEffects {
+		return
+	}
+	request := EffectRequest{key: key, pool: &c.pool}
+	if gradient != nil {
+		clone := *gradient
+		clone.Stops = append([]style.GradientStop(nil), gradient.Stops...)
+		request.gradient = &clone
+	}
+	if c.worker.QueueEffect(request) {
+		c.pending[key] = true
+	}
+}
+
+func (c *effectCache) pollUploads() {
+	if c.worker == nil {
+		return
+	}
+	for c.uploads < maxEffectUploadsPerFrame {
+		var result EffectResult
+		var ok bool
+		if c.hasDeferred {
+			result = c.deferred
+			c.deferred = EffectResult{}
+			c.hasDeferred = false
+		} else {
+			result, ok = c.worker.TakeEffect()
+			if !ok {
+				return
+			}
+		}
+		if !result.ok || len(result.pixels) == 0 || !c.pending[result.key] {
+			delete(c.pending, result.key)
+			result.Release()
+			continue
+		}
+		size := len(result.pixels)
+		if c.uploads > 0 && c.uploadBytes+size > maxEffectUploadBytes {
+			c.deferred = result
+			c.hasDeferred = true
+			return
+		}
+		cache := &c.gradients
+		if result.key.kind == DrawShadow {
+			cache = &c.shadows
+		}
+		if c.get(cache, result.key) == nil {
+			c.upload(cache, result.key, result.pixels, result.key.w, result.key.h)
+			c.counters.Rasters++
+			c.counters.RasterBytes += uint64(size)
+			c.uploads++
+			c.uploadBytes += size
+		}
+		delete(c.pending, result.key)
+		result.Release()
+		if c.uploadBytes >= maxEffectUploadBytes {
+			return
+		}
+	}
 }
 
 func (c *effectCache) put(cache *effectTextureCache, key effectKey, tex *sdl.Texture, w, h int32) *effectEntry {
@@ -118,6 +273,14 @@ func (c *effectCache) put(cache *effectTextureCache, key effectKey, tex *sdl.Tex
 }
 
 func (c *effectCache) Purge() {
+	clear(c.pending)
+	if c.hasDeferred {
+		c.deferred.Release()
+		c.deferred = EffectResult{}
+		c.hasDeferred = false
+	}
+	c.uploads = 0
+	c.uploadBytes = 0
 	for _, cache := range []*effectTextureCache{&c.gradients, &c.shadows} {
 		for index := range cache.entries {
 			_ = cache.entries[index].tex.Destroy()
@@ -147,11 +310,11 @@ func validEffectSize(w, h int32) bool {
 	return w > 0 && h > 0 && w <= maxEffectTextureDimension && h <= maxEffectTextureDimension
 }
 
-func (p *Painter) uploadEffect(cache *effectTextureCache, key effectKey, pixels []byte, w, h int32) *effectEntry {
+func (c *effectCache) upload(cache *effectTextureCache, key effectKey, pixels []byte, w, h int32) *effectEntry {
 	if !validEffectSize(w, h) || len(pixels) != int(w*h)*effectBytesPerPixel {
 		return nil
 	}
-	tex, err := p.ctx.Ren.CreateTexture(uint32(sdl.PIXELFORMAT_ABGR8888), sdl.TEXTUREACCESS_STATIC, w, h)
+	tex, err := c.ren.CreateTexture(uint32(sdl.PIXELFORMAT_ABGR8888), sdl.TEXTUREACCESS_STATIC, w, h)
 	if err != nil {
 		return nil
 	}
@@ -164,7 +327,7 @@ func (p *Painter) uploadEffect(cache *effectTextureCache, key effectKey, pixels 
 	if bytes > cache.budget {
 		return &effectEntry{key: key, tex: tex, w: w, h: h, bytes: bytes}
 	}
-	return p.ctx.Draw.effects.put(cache, key, tex, w, h)
+	return c.put(cache, key, tex, w, h)
 }
 
 func (p *Painter) drawEffect(entry *effectEntry, dst layout.Rect, color *style.Color) {
@@ -287,17 +450,11 @@ func (p *Painter) shadow(op DrawOp) {
 		key, dst, corner, ok := p.shadowSliceKey(op, p.effectScale())
 		if ok {
 			cache := &p.ctx.Draw.effects.shadows
-			entry := p.ctx.Draw.effects.get(cache, key)
-			if entry == nil {
-				pixels := rasterShadow(key)
-				p.ctx.Draw.effects.counters.Rasters++
-				p.ctx.Draw.effects.counters.RasterBytes += uint64(len(pixels))
-				entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
-			}
+			entry := p.ctx.Draw.effects.effect(cache, key, nil)
 			if entry != nil {
 				p.drawShadowSlices(entry, key, dst, corner, &op.Color)
-				return
 			}
+			return
 		}
 	}
 	p.shadowFull(op)
@@ -376,18 +533,19 @@ func (p *Painter) shadowFull(op DrawOp) {
 	if !ok {
 		return
 	}
-	entry := p.ctx.Draw.effects.get(cache, key)
-	if entry == nil {
-		pixels := rasterShadow(key)
-		p.ctx.Draw.effects.counters.Rasters++
-		p.ctx.Draw.effects.counters.RasterBytes += uint64(len(pixels))
-		entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
-	}
+	entry := p.ctx.Draw.effects.effect(cache, key, nil)
 	p.drawFullShadow(entry, key, op, scale)
 }
 
 func rasterShadow(key effectKey) []byte {
+	return rasterShadowInto(key, make([]byte, int(key.w*key.h)*effectBytesPerPixel))
+}
+
+func rasterShadowInto(key effectKey, pixels []byte) []byte {
 	w, h := int(key.w), int(key.h)
+	if len(pixels) != w*h*effectBytesPerPixel {
+		pixels = make([]byte, w*h*effectBytesPerPixel)
+	}
 	alpha := make([]float32, w*h)
 	extent := key.extent
 	shapeW := float32(key.w - effectKernelSides*extent)
@@ -412,7 +570,6 @@ func rasterShadow(key effectKey) []byte {
 		outside = 1
 	}
 	alpha = blurAlpha(alpha, key.w, key.h, float32(key.blur)/effectBlurSigmaDivisor, outside)
-	pixels := make([]byte, w*h*effectBytesPerPixel)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			index := y*w + x
@@ -506,13 +663,7 @@ func (p *Painter) gradient(op DrawOp) {
 	if p.linearGradientGeometry(op, key) {
 		return
 	}
-	entry := p.ctx.Draw.effects.get(cache, key)
-	if entry == nil {
-		pixels := rasterGradient(op.Gradient, key)
-		p.ctx.Draw.effects.counters.Rasters++
-		p.ctx.Draw.effects.counters.RasterBytes += uint64(len(pixels))
-		entry = p.uploadEffect(cache, key, pixels, key.w, key.h)
-	}
+	entry := p.ctx.Draw.effects.effect(cache, key, op.Gradient)
 	p.drawEffect(entry, op.Rect, nil)
 }
 
@@ -613,8 +764,15 @@ func twoStopGradientColor(gradient *style.Gradient, x, y, w, h, scale float32) (
 }
 
 func rasterGradient(gradient *style.Gradient, key effectKey) []byte {
+	return rasterGradientInto(gradient, key, make([]byte, int(key.w*key.h)*effectBytesPerPixel))
+}
+
+func rasterGradientInto(gradient *style.Gradient, key effectKey, pixels []byte) []byte {
 	w, h := int(key.w), int(key.h)
-	pixels := make([]byte, w*h*effectBytesPerPixel)
+	if len(pixels) != w*h*effectBytesPerPixel {
+		pixels = make([]byte, w*h*effectBytesPerPixel)
+	}
+	clear(pixels)
 	raster := newGradientRaster(gradient)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {

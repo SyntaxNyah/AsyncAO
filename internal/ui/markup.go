@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -34,6 +35,9 @@ const (
 	markupPollScreenCap      = 4
 	markupPollFontCap        = 16
 	markupPollImageCap       = 2
+	markupRasterRequestCap   = 8192
+	markupEffectResultCap    = 64
+	markupTextResultCap      = 64
 	markupDefaultFontSize    = 16
 	markupMaxFontSize        = 512
 	markupMaxDeviceFontSize  = 4096
@@ -60,6 +64,9 @@ type MarkupServices struct {
 	imageResults   chan markupImageResult
 	screenRequests chan markupScreenRequest
 	screenResults  chan markupScreenResult
+	rasterRequests chan markupRasterRequest
+	effectResults  chan uikit.EffectResult
+	textResults    chan uikit.TextResult
 	done           chan struct{}
 	workerDone     chan struct{}
 	closeOnce      sync.Once
@@ -98,6 +105,19 @@ type markupScreenResult struct {
 	problems []theme.Problem
 }
 
+type markupRasterKind uint8
+
+const (
+	markupRasterEffect markupRasterKind = iota
+	markupRasterText
+)
+
+type markupRasterRequest struct {
+	kind   markupRasterKind
+	effect uikit.EffectRequest
+	text   uikit.TextRequest
+}
+
 type markupFont struct {
 	data    []byte
 	logical *ttf.Font
@@ -107,6 +127,7 @@ type markupFont struct {
 var _ uikit.FontSource = (*MarkupServices)(nil)
 var _ layout.TextMeasurer = (*MarkupServices)(nil)
 var _ uikit.ImageMeasurer = (*MarkupServices)(nil)
+var _ uikit.RasterWorker = (*MarkupServices)(nil)
 
 // NewMarkupServices starts the single theme worker. Registration, font reads and image decodes never run on its caller.
 func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.TextureStore, images *uikit.TextureImages, pkg *theme.Package, dir string, texBudgetMiB int, animated bool) *MarkupServices {
@@ -117,6 +138,9 @@ func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.Tex
 		imageResults:   make(chan markupImageResult, markupImageResultCap),
 		screenRequests: make(chan markupScreenRequest, markupScreenRequestCap),
 		screenResults:  make(chan markupScreenResult, markupScreenResultCap),
+		rasterRequests: make(chan markupRasterRequest, markupRasterRequestCap),
+		effectResults:  make(chan uikit.EffectResult, markupEffectResultCap),
+		textResults:    make(chan uikit.TextResult, markupTextResultCap),
 		done:           make(chan struct{}),
 		workerDone:     make(chan struct{}),
 		pending:        make(map[style.FontKey]bool, markupFontRequestCap),
@@ -129,12 +153,19 @@ func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.Tex
 	if ctx != nil && ctx.Scale != nil {
 		s.devicePct = ctx.Scale.TextDevPct()
 	}
+	if ctx != nil {
+		ctx.SetRasterWorker(s)
+	}
 	go s.run()
 	return s
 }
 
 func (s *MarkupServices) run() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	defer close(s.workerDone)
+	rasterizer := uikit.NewTextRasterizer()
+	defer rasterizer.Close()
 	if s.pkg != nil && s.dir != "" && s.db != nil {
 		s.registerThemeFonts()
 	}
@@ -150,6 +181,13 @@ func (s *MarkupServices) run() {
 		select {
 		case key := <-s.requests:
 			s.resolveFont(key)
+			continue
+		default:
+		}
+		select {
+		case request := <-s.rasterRequests:
+			s.raster(request, rasterizer)
+			continue
 		default:
 		}
 		if len(images) > 0 {
@@ -165,6 +203,8 @@ func (s *MarkupServices) run() {
 			s.compileScreen(request)
 		case key := <-s.requests:
 			s.resolveFont(key)
+		case request := <-s.rasterRequests:
+			s.raster(request, rasterizer)
 		}
 	}
 }
@@ -188,6 +228,74 @@ func (s *MarkupServices) compileScreen(request markupScreenRequest) {
 	case s.screenResults <- markupScreenResult{request: request, template: template, problems: problems}:
 		uikit.PushWake()
 	case <-s.done:
+	}
+}
+
+// QueueEffect adds one effect job without blocking the render thread.
+func (s *MarkupServices) QueueEffect(request uikit.EffectRequest) bool {
+	return s.queueRaster(markupRasterRequest{kind: markupRasterEffect, effect: request})
+}
+
+// TakeEffect returns one finished effect buffer, if any.
+func (s *MarkupServices) TakeEffect() (uikit.EffectResult, bool) {
+	if s == nil {
+		return uikit.EffectResult{}, false
+	}
+	select {
+	case result := <-s.effectResults:
+		return result, true
+	default:
+		return uikit.EffectResult{}, false
+	}
+}
+
+// QueueText adds one label job without blocking the render thread.
+func (s *MarkupServices) QueueText(request uikit.TextRequest) bool {
+	return s.queueRaster(markupRasterRequest{kind: markupRasterText, text: request})
+}
+
+// TakeText returns one finished label buffer, if any.
+func (s *MarkupServices) TakeText() (uikit.TextResult, bool) {
+	if s == nil {
+		return uikit.TextResult{}, false
+	}
+	select {
+	case result := <-s.textResults:
+		return result, true
+	default:
+		return uikit.TextResult{}, false
+	}
+}
+
+func (s *MarkupServices) queueRaster(request markupRasterRequest) bool {
+	if s == nil || s.closed {
+		return false
+	}
+	select {
+	case s.rasterRequests <- request:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *MarkupServices) raster(request markupRasterRequest, rasterizer *uikit.TextRasterizer) {
+	if request.kind == markupRasterEffect {
+		result := uikit.RasterEffect(request.effect)
+		select {
+		case s.effectResults <- result:
+			uikit.PushWake()
+		case <-s.done:
+			result.Release()
+		}
+		return
+	}
+	result := rasterizer.RasterText(request.text)
+	select {
+	case s.textResults <- result:
+		uikit.PushWake()
+	case <-s.done:
+		result.Release()
 	}
 }
 
@@ -464,7 +572,7 @@ func (s *MarkupServices) installFont(result markupFontResult) {
 	}
 	entry := &markupFont{data: result.data}
 	if len(result.data) > 0 {
-		logical, err := openMarkupFont(result.data, markupFontPixelSize(result.key.Size, markupPercent, markupMaxFontSize), result.key.Style != style.FontStyleNormal)
+		logical, err := openMarkupFont(s, result.data, markupFontPixelSize(result.key.Size, markupPercent, markupMaxFontSize), result.key.Style != style.FontStyleNormal)
 		if err == nil {
 			entry.logical = logical
 		}
@@ -508,12 +616,18 @@ func (s *MarkupServices) installImage(result markupImageResult) {
 	}
 }
 
-func openMarkupFont(data []byte, size int, italic bool) (*ttf.Font, error) {
-	rw, err := sdl.RWFromMem(data)
-	if err != nil {
-		return nil, err
+func openMarkupFont(s *MarkupServices, data []byte, size int, italic bool) (*ttf.Font, error) {
+	var face *ttf.Font
+	var err error
+	if s.ctx != nil && s.ctx.Fonts != nil {
+		face, err = s.ctx.Fonts.OpenFont(data, size)
+	} else {
+		var rw *sdl.RWops
+		rw, err = sdl.RWFromMem(data)
+		if err == nil {
+			face, err = ttf.OpenFontRW(rw, 1, size)
+		}
 	}
-	face, err := ttf.OpenFontRW(rw, 1, size)
 	if err != nil {
 		return nil, err
 	}
@@ -521,6 +635,16 @@ func openMarkupFont(data []byte, size int, italic bool) (*ttf.Font, error) {
 		face.SetStyle(ttf.STYLE_ITALIC)
 	}
 	return face, nil
+}
+
+func (s *MarkupServices) closeFont(face *ttf.Font) {
+	if face == nil {
+		return
+	}
+	if s.ctx != nil && s.ctx.Fonts != nil {
+		s.ctx.Fonts.ClearFontData(face)
+	}
+	face.Close()
 }
 
 func markupFontPixelSize(size float32, pct int32, limit int) int {
@@ -562,13 +686,13 @@ func (s *MarkupServices) refreshDeviceFace(entry *markupFont, key style.FontKey)
 	}
 	s.ctx.Fonts.ClearDeviceFace(entry.logical)
 	if entry.device != nil {
-		entry.device.Close()
+		s.closeFont(entry.device)
 		entry.device = nil
 	}
 	if s.devicePct <= 0 || s.devicePct == markupPercent {
 		return
 	}
-	device, err := openMarkupFont(entry.data, markupFontPixelSize(key.Size, s.devicePct, markupMaxDeviceFontSize), key.Style != style.FontStyleNormal)
+	device, err := openMarkupFont(s, entry.data, markupFontPixelSize(key.Size, s.devicePct, markupMaxDeviceFontSize), key.Style != style.FontStyleNormal)
 	if err == nil {
 		entry.device = device
 		s.ctx.Fonts.SetDeviceFace(entry.logical, device)
@@ -587,10 +711,10 @@ func (s *MarkupServices) removeFont(key style.FontKey) {
 		s.ctx.Fonts.ClearDeviceFace(entry.logical)
 	}
 	if entry.device != nil {
-		entry.device.Close()
+		s.closeFont(entry.device)
 	}
 	if entry.logical != nil {
-		entry.logical.Close()
+		s.closeFont(entry.logical)
 	}
 	delete(s.fonts, key)
 	delete(s.pending, key)
@@ -624,6 +748,24 @@ func (s *MarkupServices) Close() {
 			}
 		}
 	imagesDrained:
+		for {
+			select {
+			case result := <-s.effectResults:
+				result.Release()
+			default:
+				goto effectsDrained
+			}
+		}
+	effectsDrained:
+		for {
+			select {
+			case result := <-s.textResults:
+				result.Release()
+			default:
+				goto textDrained
+			}
+		}
+	textDrained:
 		for key := range s.fonts {
 			s.removeFont(key)
 		}

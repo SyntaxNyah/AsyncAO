@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	benchAboutScrollWindowW      = int32(1850)
-	benchAboutScrollWindowH      = int32(920)
+	benchAboutScrollWindowW      = int32(2582)
+	benchAboutScrollWindowH      = int32(1390)
 	benchAboutScrollScalePct     = 135
 	benchAboutScrollScale        = 1.35
 	benchAboutScrollFrames       = 8
@@ -25,6 +25,11 @@ const (
 	benchAboutScrollID           = "about-scroll"
 	benchAboutScrollWheelDown    = -1
 	benchAboutScrollWheelUp      = 1
+	benchAboutScrollSettleCap    = 4096
+	benchAboutScrollSettleStable = 16
+	benchAboutScrollSettleGap    = time.Millisecond
+	benchAboutScrollSettleWait   = 60 * time.Second
+	benchAboutScrollHoverWarm    = 8
 )
 
 type aboutBenchMode uint8
@@ -50,6 +55,7 @@ type aboutScrollBenchmark struct {
 	wheels   [benchAboutScrollDirections]sdl.MouseWheelEvent
 	motions  [benchAboutScrollDirections]sdl.MouseMotionEvent
 	pointer  sdl.MouseMotionEvent
+	nextStep int
 	now      time.Time
 }
 
@@ -83,7 +89,10 @@ func newAboutScrollBenchmarkWithOptions(b testing.TB, options aboutBenchOptions)
 		sdl.Quit()
 		b.Fatalf("About benchmark context: %v", err)
 	}
+	worker := newSyncRasterWorker()
+	ctx.SetRasterWorker(worker)
 	cleanup := func() {
+		worker.close()
 		ctx.Destroy()
 		renderer.Destroy()
 		window.Destroy()
@@ -145,6 +154,7 @@ func newAboutScrollBenchmarkWithOptions(b testing.TB, options aboutBenchOptions)
 		cleanup()
 		b.Fatal("About benchmark found fewer than two visible hover targets")
 	}
+	benchmark.nextStep = options.warmSteps
 	return benchmark, cleanup
 }
 
@@ -203,6 +213,44 @@ func (b *aboutScrollBenchmark) hover(index int) {
 	b.instance.Paint(b.painter)
 }
 
+func settleAboutScrollBenchmark(fixture *aboutScrollBenchmark, mode aboutBenchMode) bool {
+	if mode == aboutBenchHover {
+		for frame := 0; frame < benchAboutScrollHoverWarm; frame++ {
+			step := fixture.nextStep
+			fixture.nextStep++
+			fixture.hover(step)
+		}
+		return true
+	}
+	stable := 0
+	deadline := time.Now().Add(benchAboutScrollSettleWait)
+	for frame := 0; frame < benchAboutScrollSettleCap; frame++ {
+		step := fixture.nextStep
+		fixture.nextStep++
+		switch mode {
+		case aboutBenchScroll:
+			fixture.step(step)
+		case aboutBenchEntrance:
+			fixture.frame(-1)
+		case aboutBenchHover:
+			fixture.hover(step)
+		}
+		if !fixture.instance.Preparing(fixture.ctx) && fixture.painter.Effects.Misses == 0 {
+			stable++
+		} else {
+			stable = 0
+		}
+		if stable >= benchAboutScrollSettleStable {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(benchAboutScrollSettleGap)
+	}
+	return false
+}
+
 func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 	options := aboutBenchOptions{
 		start: time.Unix(benchAboutScrollStartSec, 0), warmSteps: benchAboutScrollWarmSteps, initialScroll: benchAboutScrollInitial,
@@ -222,6 +270,9 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 			fixture.frame(-1)
 		}
 	}
+	if !settleAboutScrollBenchmark(fixture, mode) {
+		b.Fatal("About benchmark raster work did not settle")
+	}
 	b.ReportAllocs()
 	callsBefore := fixture.ctx.Ren.Calls()
 	texturesBefore := fixture.ctx.Ren.TextureStats
@@ -229,7 +280,8 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		for frame := 0; frame < frames; frame++ {
-			step := index*frames + frame
+			step := fixture.nextStep
+			fixture.nextStep++
 			switch mode {
 			case aboutBenchScroll:
 				before := fixture.scrollOffset()

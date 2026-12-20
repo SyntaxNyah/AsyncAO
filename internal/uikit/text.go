@@ -3,9 +3,17 @@ package uikit
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 )
 
 // Text owns text measurement, raster and label caches.
+const (
+	maxPendingTextRasters   = 4096
+	maxTextRequestsPerFrame = 32
+	maxTextUploadsPerFrame  = 16
+	maxTextUploadBytes      = 2 << 20
+)
+
 type Text struct {
 	// panelWidth memoises Text.Width for a panel face, keyed by face and string, as widthCache belongs to the chrome
 	// face.
@@ -37,11 +45,25 @@ type Text struct {
 	draw             *Draw
 	fonts            *Fonts
 	scale            *Scale
+	worker           RasterWorker
+	pending          map[textKey]bool
+	rasterPool       *rasterPixelPool
+	rasterGeneration uint64
+	rasterStyles     map[*ttf.Font]int
+	deferred         TextResult
+	hasDeferred      bool
+	uploads          int
+	uploadBytes      int
+	requests         int
 }
 
 func (tx *Text) drawSrcScratch() *sdl.Rect { return &tx.drawSrc }
 func (tx *Text) drawDstScratch() *sdl.Rect { return &tx.drawDst }
 
 func newText(ren *sdl.Renderer, dr *Draw, fo *Fonts, sc *Scale) *Text {
-	return &Text{ren: ren, draw: dr, fonts: fo, scale: sc, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
+	tx := &Text{ren: ren, draw: dr, fonts: fo, scale: sc, textCache: map[textKey]cachedText{}, widthCache: map[string]int32{}}
+	if dr != nil && dr.effects != nil {
+		tx.rasterPool = &dr.effects.pool
+	}
+	return tx
 }
