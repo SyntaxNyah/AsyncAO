@@ -56,7 +56,7 @@ func (c *context) placeAbsolutes(index int32, inherited absoluteContext) {
 func (c *context) layoutAbsolute(index int32, ancestor absoluteContext) {
 	b := &c.tree.Boxes[index]
 	s := b.Style
-	insets := c.resolveInsets(s, ancestor.rect)
+	insets := c.resolveInsets(index, s, ancestor.rect)
 	b.scratch.insets = insets
 	left, leftOK := c.resolveLength(s.Inset[leftSide], ancestor.rect.W, ancestor.rect, true, s.Font.Size)
 	right, rightOK := c.resolveLength(s.Inset[rightSide], ancestor.rect.W, ancestor.rect, true, s.Font.Size)

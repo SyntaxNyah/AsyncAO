@@ -204,10 +204,11 @@ func (c *evalContext) evalTransform(index int32) (Value, bool) {
 	var storage [transformMaxArguments]Value
 	arguments := storage[:0]
 	for child := node.first; child != noExpr; child = c.sheet.exprs[child].next {
-		before := len(arguments)
-		if !c.eval(child, &arguments) || len(arguments) != before+1 {
+		value, ok := c.evalTransformArgument(child)
+		if !ok {
 			return Value{}, false
 		}
+		arguments = append(arguments, value)
 	}
 	if !validTransformArgCount(kind, len(arguments)) {
 		return Value{}, false
@@ -249,6 +250,47 @@ func (c *evalContext) evalTransform(index int32) (Value, bool) {
 		}
 	}
 	return Value{Kind: ValueTransform, Transform: function}, true
+}
+
+func (c *evalContext) evalTransformArgument(index int32) (Value, bool) {
+	if index == noExpr {
+		return Value{}, false
+	}
+	node := &c.sheet.exprs[index]
+	switch node.kind {
+	case exprLiteral:
+		return node.value, true
+	case exprSequence:
+		value := Value{}
+		count := 0
+		for child := node.first; child != noExpr; child = c.sheet.exprs[child].next {
+			childValue, ok := c.evalTransformArgument(child)
+			if !ok {
+				return Value{}, false
+			}
+			value = childValue
+			count++
+			if count > 1 {
+				return Value{}, false
+			}
+		}
+		return value, count == 1
+	case exprVar:
+		entry := c.vars.find(node.name)
+		if entry != nil {
+			values, ok := c.resolveEntry(entry)
+			if ok {
+				if len(values) != 1 {
+					return Value{}, false
+				}
+				return values[0], true
+			}
+		}
+		return c.evalTransformArgument(node.first)
+	case exprCalc, exprMin, exprMax, exprClamp, exprTransform:
+		return c.evalSingle(index)
+	}
+	return Value{}, false
 }
 
 func transformAngle(value Value) (float32, bool) {

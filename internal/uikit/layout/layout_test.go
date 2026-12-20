@@ -28,6 +28,8 @@ const (
 	testAbsoluteWantY      = 50
 	testAbsoluteTextHeight = 40
 	testGridTrackSize      = 50
+	testTranslateInitial   = 10
+	testTranslateChanged   = 20
 )
 
 func testComputed() style.Computed {
@@ -69,16 +71,33 @@ func TestLayoutAllocsSteady(t *testing.T) {
 	styles[2].Flex.Grow = 1
 	tree := layout.Tree{Boxes: []layout.Box{
 		{Style: &styles[0], Kids: []int32{1, 2}},
-		{Style: &styles[1], Text: "hello world"},
+		{Style: &styles[1], Text: "hello world", Spans: []layout.TextSpan{{Start: 0, End: 5, Style: &styles[2]}}},
 		{Style: &styles[2]},
 	}}
 	viewport := layout.Rect{W: testViewportWidth, H: testViewportHigh}
 	layout.Layout(&tree, viewport, testMeasurer{}, nil)
 	allocs := testing.AllocsPerRun(testAllocRuns, func() {
+		viewport.W = testFlexWidth
+		layout.Layout(&tree, viewport, testMeasurer{}, nil)
+		viewport.W = testViewportWidth
 		layout.Layout(&tree, viewport, testMeasurer{}, nil)
 	})
 	if allocs != 0 {
 		t.Fatalf("warm relayout allocated %v times per call", allocs)
+	}
+}
+
+func TestLayoutCopyRestylesSharedBoxes(t *testing.T) {
+	computed := testComputed()
+	computed.Translate[0] = style.Length{Value: testTranslateInitial, Unit: style.Px}
+	tree := layout.Tree{Boxes: []layout.Box{{Style: &computed}}}
+	viewport := layout.Rect{W: testViewportWidth, H: testViewportHigh}
+	layout.Layout(&tree, viewport, testMeasurer{}, nil)
+	copied := tree
+	computed.Translate[0].Value = testTranslateChanged
+	layout.Layout(&copied, viewport, testMeasurer{}, nil)
+	if got := copied.Boxes[0].Translate.X; got != testTranslateChanged {
+		t.Fatalf("copied tree translate X = %v, want %v", got, testTranslateChanged)
 	}
 }
 

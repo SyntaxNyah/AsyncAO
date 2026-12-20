@@ -1,8 +1,10 @@
 package style
 
 import (
+	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
@@ -38,6 +40,12 @@ type Sheet struct {
 	rules []compiledRule
 	decls []compiledDecl
 	exprs []exprNode
+	index map[selectorKey][]RuleID
+}
+
+type selectorKey struct {
+	kind theme.SelectorItemKind
+	name string
 }
 
 // Compile compiles parsed sheets in their cascade order. Scopes assigns scoped
@@ -72,6 +80,10 @@ func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
 		}
 		return lessSourceOrder(left.order, right.order)
 	})
+	compiled.index = make(map[selectorKey][]RuleID)
+	for index := range compiled.rules {
+		compiled.indexRule(RuleID(index))
+	}
 	if pos, name, ok := variableCycle(compiled, compiled.decls); ok {
 		problems = appendProblem(problems, theme.Problem{Pos: pos, Msg: "custom property cycle involving " + name, Kind: theme.ProblemError})
 	}
@@ -155,16 +167,89 @@ func appendProblem(problems []theme.Problem, problem theme.Problem) []theme.Prob
 // when static structure, scope, or the window size changes.
 func (s *Sheet) Candidates(n NodeInfo, dst []RuleID) []RuleID {
 	dst = dst[:0]
-	for index := range s.rules {
-		rule := &s.rules[index]
+	appendKey := func(key selectorKey) {
+		dst = append(dst, s.index[key]...)
+	}
+	if n.Tag != "" {
+		if key, ok := selectorTagKey(n.Tag); ok {
+			appendKey(key)
+		} else {
+			for index := range s.rules {
+				dst = append(dst, RuleID(index))
+			}
+		}
+	}
+	if n.ID != "" {
+		appendKey(selectorKey{kind: theme.SelectorItemID, name: n.ID})
+	}
+	for _, class := range n.Classes {
+		appendKey(selectorKey{kind: theme.SelectorItemClass, name: class})
+	}
+	for _, attr := range n.Attrs {
+		if len(attr.Name) > len(classPrefix) && strings.HasPrefix(attr.Name, classPrefix) {
+			appendKey(selectorKey{kind: theme.SelectorItemClass, name: attr.Name[len(classPrefix):]})
+		}
+	}
+	appendKey(selectorKey{kind: theme.SelectorItemUniversal})
+	slices.Sort(dst)
+	unique := dst[:0]
+	for _, id := range dst {
+		if len(unique) == 0 || unique[len(unique)-1] != id {
+			unique = append(unique, id)
+		}
+	}
+	dst = unique[:0]
+	for _, id := range unique {
+		rule := &s.rules[id]
 		if !rule.media.matches(n) {
 			continue
 		}
 		if matchSelector(&rule.selector, &n, 0, true, rule.scope, rule.scoped) {
-			dst = append(dst, RuleID(index))
+			dst = append(dst, id)
 		}
 	}
 	return dst
+}
+
+func (s *Sheet) indexRule(id RuleID) {
+	rule := &s.rules[id]
+	if len(rule.selector.parts) == 0 {
+		return
+	}
+	keyed := false
+	for _, item := range rule.selector.parts[0].items {
+		switch item.kind {
+		case theme.SelectorItemTag:
+			key, ok := selectorTagKey(item.name)
+			if ok {
+				s.index[key] = append(s.index[key], id)
+				keyed = true
+			}
+		case theme.SelectorItemID, theme.SelectorItemClass:
+			key := selectorKey{kind: item.kind, name: item.name}
+			s.index[key] = append(s.index[key], id)
+			keyed = true
+		}
+	}
+	if !keyed {
+		key := selectorKey{kind: theme.SelectorItemUniversal}
+		s.index[key] = append(s.index[key], id)
+	}
+}
+
+func selectorTagKey(name string) (selectorKey, bool) {
+	lower := name
+	lowered := false
+	for index := 0; index < len(name); index++ {
+		if name[index] >= utf8.RuneSelf {
+			return selectorKey{}, false
+		}
+		if name[index] >= 'A' && name[index] <= 'Z' && !lowered {
+			lower = strings.ToLower(name)
+			lowered = true
+		}
+	}
+	return selectorKey{kind: theme.SelectorItemTag, name: lower}, true
 }
 
 func (r *compiledRule) dynamicMatch(n *NodeInfo, state State) bool {

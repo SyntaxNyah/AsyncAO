@@ -6,7 +6,10 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
-const defaultLineHeight = 1.25
+const (
+	defaultLineHeight = 1.25
+	wrapCacheSize     = 4
+)
 
 type textMetric struct {
 	font         style.FontKey
@@ -15,18 +18,33 @@ type textMetric struct {
 	textOverflow style.TextOverflow
 }
 
+type textStyleRun struct {
+	start, end int32
+	style      *style.Computed
+}
+
+type wrapCacheEntry struct {
+	width  float32
+	height float32
+	lines  []Line
+	used   uint64
+	valid  bool
+}
+
 type textCache struct {
 	text       string
 	metric     textMetric
 	spans      []TextSpan
 	metrics    []textMetric
+	runs       []textStyleRun
+	wraps      [wrapCacheSize]wrapCacheEntry
 	valid      bool
+	generation uint64
+	wrapClock  uint64
 	advances   []float32
+	offsets    []float32
 	maxWidth   float32
 	minWidth   float32
-	wrapValid  bool
-	wrapWidth  float32
-	wrapHeight float32
 }
 
 func metricOf(s *style.Computed) textMetric {
@@ -41,8 +59,19 @@ func metricOf(s *style.Computed) textMetric {
 
 func sameMetric(a, b textMetric) bool { return a == b }
 
+func resizeSlice[T any](values []T, size int) []T {
+	var zero T
+	for len(values) < size {
+		values = append(values, zero)
+	}
+	return values[:size]
+}
+
 func (c *context) ensureText(b *Box) *textCache {
 	cache := &b.scratch.text
+	if cache.valid && cache.generation == c.generation {
+		return cache
+	}
 	metric := metricOf(b.Style)
 	valid := cache.valid && cache.text == b.Text && sameMetric(cache.metric, metric) && len(cache.spans) == len(b.Spans)
 	if valid {
@@ -56,6 +85,7 @@ func (c *context) ensureText(b *Box) *textCache {
 		}
 	}
 	if valid {
+		cache.generation = c.generation
 		return cache
 	}
 	cache.text = b.Text
@@ -66,16 +96,16 @@ func (c *context) ensureText(b *Box) *textCache {
 		cache.metrics = append(cache.metrics, metricOf(span.Style))
 	}
 	cache.valid = true
-	cache.wrapValid = false
-	cache.advances = cache.advances[:0]
-	for len(cache.advances) < len(b.Text) {
-		cache.advances = append(cache.advances, 0)
+	cache.generation = c.generation
+	for index := range cache.wraps {
+		cache.wraps[index].valid = false
 	}
-	cache.advances = cache.advances[:len(b.Text)]
-	for index := range cache.advances {
-		cache.advances[index] = 0
-	}
+	cache.wrapClock = 0
+	cache.advances = resizeSlice(cache.advances, len(b.Text))
+	cache.offsets = resizeSlice(cache.offsets, len(b.Text)+1)
+	cache.runs = cache.runs[:0]
 	cache.maxWidth = 0
+	cache.offsets[0] = 0
 	spanIndex := 0
 	for pos := 0; pos < len(b.Text); {
 		for spanIndex < len(b.Spans) && int(b.Spans[spanIndex].End) <= pos {
@@ -86,10 +116,17 @@ func (c *context) ensureText(b *Box) *textCache {
 			fontStyle = b.Spans[spanIndex].Style
 		}
 		_, size := utf8.DecodeRuneInString(b.Text[pos:])
+		end := int32(pos + size)
+		if len(cache.runs) > 0 && cache.runs[len(cache.runs)-1].style == fontStyle {
+			cache.runs[len(cache.runs)-1].end = end
+		} else {
+			cache.runs = append(cache.runs, textStyleRun{start: int32(pos), end: end, style: fontStyle})
+		}
 		advance := c.measureWidth(fontStyle, b.Text[pos:pos+size])
 		cache.advances[pos] = advance
 		cache.maxWidth += advance
 		pos += size
+		cache.offsets[pos] = cache.maxWidth
 	}
 	cache.minWidth = minimumWordWidth(b, cache)
 	return cache
@@ -210,30 +247,21 @@ func (c *context) positionParagraph(b *Box, content Rect) {
 
 func (c *context) positionRuns(b *Box, line *Line) {
 	line.Runs = line.Runs[:0]
+	cache := &b.scratch.text
 	x := line.Out.X
-	for pos := 0; pos < len(line.Text); {
-		absolute := line.start + int32(pos)
-		runStyle := paragraphStyleAt(b, absolute)
-		end := pos
-		for end < len(line.Text) {
-			_, size := utf8.DecodeRuneInString(line.Text[end:])
-			next := end + size
-			if paragraphStyleAt(b, line.start+int32(next)) != runStyle {
-				break
-			}
-			end = next
+	lineEnd := line.start + int32(len(line.Text))
+	for _, run := range cache.runs {
+		start := max(run.start, line.start)
+		end := min(run.end, lineEnd)
+		if start >= end {
+			continue
 		}
-		if end == pos {
-			_, size := utf8.DecodeRuneInString(line.Text[pos:])
-			end = pos + size
-		}
-		width := textWidth(b, line.start+int32(pos), line.start+int32(end))
+		width := textWidth(b, start, end)
 		line.Runs = append(line.Runs, TextRun{
-			Text: line.Text[pos:end], Style: runStyle,
+			Text: line.Text[start-line.start : end-line.start], Style: run.style,
 			Out: Rect{X: x, Y: line.Out.Y, W: width, H: line.Height},
 		})
 		x += width
-		pos = end
 	}
 	if line.Ellipsis {
 		width := textWidth(b, line.start, line.start+int32(len(line.Text)))
@@ -244,19 +272,33 @@ func (c *context) positionRuns(b *Box, line *Line) {
 	}
 }
 
-func paragraphStyleAt(b *Box, pos int32) *style.Computed {
-	for _, span := range b.Spans {
-		if span.Start <= pos && pos < span.End {
-			return span.Style
-		}
-	}
-	return b.Style
-}
-
 func (c *context) wrapParagraph(b *Box, width float32) float32 {
 	cache := c.ensureText(b)
-	if cache.wrapValid && cache.wrapWidth == width {
-		return cache.wrapHeight
+	cache.wrapClock++
+	hit := -1
+	candidate := -1
+	oldest := 0
+	for index := range cache.wraps {
+		entry := &cache.wraps[index]
+		if entry.valid && entry.width == width {
+			hit = index
+			break
+		}
+		if !entry.valid && candidate < 0 {
+			candidate = index
+		}
+		if entry.used < cache.wraps[oldest].used {
+			oldest = index
+		}
+	}
+	if hit >= 0 {
+		entry := &cache.wraps[hit]
+		entry.used = cache.wrapClock
+		b.Lines = cloneLines(b.Lines, entry.lines)
+		return entry.height
+	}
+	if candidate < 0 {
+		candidate = oldest
 	}
 	b.Lines = b.Lines[:0]
 	nowrap := b.Style.WhiteSpace == style.WhiteSpaceNowrap
@@ -272,10 +314,31 @@ func (c *context) wrapParagraph(b *Box, width float32) float32 {
 	for _, line := range b.Lines {
 		height += line.Height
 	}
-	cache.wrapWidth = width
-	cache.wrapHeight = height
-	cache.wrapValid = true
+	entry := &cache.wraps[candidate]
+	entry.width = width
+	entry.height = height
+	entry.used = cache.wrapClock
+	entry.valid = true
+	entry.lines = cloneLines(entry.lines, b.Lines)
 	return height
+}
+
+func cloneLines(dst, source []Line) []Line {
+	dst = dst[:0]
+	for _, sourceLine := range source {
+		if len(dst) == cap(dst) {
+			dst = append(dst, Line{})
+		} else {
+			dst = dst[:len(dst)+1]
+		}
+		line := &dst[len(dst)-1]
+		spans := line.Spans[:0]
+		runs := line.Runs[:0]
+		*line = sourceLine
+		line.Spans = append(spans, sourceLine.Spans...)
+		line.Runs = runs
+	}
+	return dst
 }
 
 func (c *context) wrapLines(b *Box, cache *textCache, width float32) {
@@ -322,9 +385,15 @@ func (c *context) appendLine(b *Box, start, end int32) *Line {
 	for end > start && isTextSpace(b.Text[end-1]) {
 		end--
 	}
-	b.Lines = append(b.Lines, Line{})
-	line := &b.Lines[len(b.Lines)-1]
+	lineIndex := len(b.Lines)
+	if lineIndex == cap(b.Lines) {
+		b.Lines = append(b.Lines, Line{})
+	} else {
+		b.Lines = b.Lines[:lineIndex+1]
+	}
+	line := &b.Lines[lineIndex]
 	line.Spans = line.Spans[:0]
+	line.Runs = line.Runs[:0]
 	line.Text = b.Text[start:end]
 	line.Width = textWidth(b, start, end)
 	line.Height = c.rangeLineHeight(b, start, end)
@@ -344,14 +413,8 @@ func (c *context) appendLine(b *Box, start, end int32) *Line {
 }
 
 func textWidth(b *Box, start, end int32) float32 {
-	cache := &b.scratch.text
-	width := float32(0)
-	for pos := start; pos < end; {
-		_, size := utf8.DecodeRuneInString(b.Text[pos:end])
-		width += cache.advances[pos]
-		pos += int32(size)
-	}
-	return width
+	offsets := b.scratch.text.offsets
+	return offsets[end] - offsets[start]
 }
 
 func (c *context) ellipsize(b *Box, lineIndex int, width float32) {

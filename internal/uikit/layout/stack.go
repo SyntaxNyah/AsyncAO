@@ -46,7 +46,7 @@ func (c *context) layoutStack(index int32, content Rect, definiteH bool, block b
 		if !c.inFlow(kid) {
 			continue
 		}
-		kidInsets := c.resolveInsets(kidBox.Style, content)
+		kidInsets := c.resolveInsets(kid, kidBox.Style, content)
 		base, automatic := c.flexBase(kid, mainAxis, content, definiteH, block)
 		minimum, maximum := c.flexLimits(kid, mainAxis, content, definiteH)
 		align := effectiveAlign(kidBox.Style, containerAlign)

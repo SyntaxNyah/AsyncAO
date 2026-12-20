@@ -1,16 +1,20 @@
 package ui
 
 import (
+	"bytes"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
 
 const (
@@ -36,6 +40,7 @@ const (
 	aboutTestWideW            = 1200
 	aboutTestNarrowW          = 300
 	aboutTestTinyW            = 180
+	aboutTestFontSize         = 12
 )
 
 type aboutTestFixture struct {
@@ -137,6 +142,86 @@ func (f *aboutTestFixture) escape() {
 
 func (f *aboutTestFixture) paint() {
 	f.feature.screen.Paint(f.feature.painter)
+}
+
+type aboutRecordingFontSource struct {
+	services *MarkupServices
+	texts    []string
+}
+
+func (s *aboutRecordingFontSource) Face(font style.FontKey, text string) *ttf.Font {
+	s.texts = append(s.texts, text)
+	return s.services.Face(font, text)
+}
+
+func TestAboutPaintKeepsASCIIHyphen(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fonts := &aboutRecordingFontSource{services: fixture.app.d.Markup}
+	fixture.feature.painter = uikit.NewPainter(fixture.ctx, nil, fonts)
+	fixture.paint()
+	var painted strings.Builder
+	for _, text := range fonts.texts {
+		painted.WriteString(text)
+		painted.WriteByte('\n')
+	}
+	for _, want := range []string{"2.11.0-asyncao", "zero-allocation", "Discord-free", "AGPL-v3-compatible"} {
+		if !strings.Contains(painted.String(), want) {
+			t.Errorf("About painter did not receive %q", want)
+		}
+	}
+	for _, unwanted := range []string{"2.11.0–asyncao", "zero–allocation", "Discord–free", "AGPL–v3-compatible", "Settings –>"} {
+		if strings.Contains(painted.String(), unwanted) {
+			t.Errorf("About painter received corrupted text %q", unwanted)
+		}
+	}
+}
+
+func aboutPainterPixels(t *testing.T, fixture *aboutTestFixture, key style.FontKey, text string) []byte {
+	t.Helper()
+	list := uikit.DrawList{
+		Ops: []uikit.DrawOp{{Kind: uikit.DrawText, Rect: layout.Rect{
+			X: markupTestTextX, Y: markupTestTextY, W: markupTestTextW, H: markupTestTextH,
+		}, Color: style.Color{R: 0xff, G: 0xff, B: 0xff, A: 0xff}}},
+		Texts: []uikit.PaintText{{Text: text, Font: key}},
+	}
+	_ = fixture.ctx.Ren.SetDrawColor(0, 0, 0, 0)
+	_ = fixture.ctx.Ren.Clear()
+	uikit.NewPainter(fixture.ctx, nil, fixture.app.d.Markup).Paint(&list)
+	pixels := make([]byte, markupTestWindowW*markupTestWindowH*markupTestBytesPerPixel)
+	rect := sdl.Rect{W: markupTestWindowW, H: markupTestWindowH}
+	if err := fixture.ctx.Ren.ReadPixels(&rect, uint32(sdl.PIXELFORMAT_ABGR8888), unsafe.Pointer(&pixels[0]), markupTestWindowW*markupTestBytesPerPixel); err != nil {
+		t.Fatalf("ReadPixels: %v", err)
+	}
+	return pixels
+}
+
+func TestAboutPainterMatchesOldLabelHyphen(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	fixture.app.d.FontDatabase.AddFolder("fonts")
+	fixture.ctx.Scale.SetUI(uikit.DefaultScalePct)
+	fixture.ctx.Scale.SetTextDev(uikit.DefaultScalePct)
+	key := style.FontKey{Family: "OpenDyslexic", Size: aboutTestFontSize}
+	if _, ok := fixture.app.d.FontDatabase.Find("OpenDyslexic", ""); !ok {
+		t.Fatal("OpenDyslexic fixture font is unavailable")
+	}
+	waitMarkupFace(t, fixture.ctx, fixture.app.d.Markup, key, "-")
+	hyphen := aboutPainterPixels(t, fixture, key, "-")
+	enDash := aboutPainterPixels(t, fixture, key, "–")
+	if bytes.Equal(hyphen, enDash) {
+		t.Fatal("markup painter rasterized hyphen and en dash identically")
+	}
+	face := fixture.app.d.Markup.Face(key, "-")
+	_ = fixture.ctx.Ren.SetDrawColor(0, 0, 0, 0)
+	_ = fixture.ctx.Ren.Clear()
+	fixture.ctx.Text.LabelClippedFont(face, markupTestTextX, markupTestTextY, markupTestTextW, "-", sdl.Color{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, false)
+	oldLabel := make([]byte, markupTestWindowW*markupTestWindowH*markupTestBytesPerPixel)
+	rect := sdl.Rect{W: markupTestWindowW, H: markupTestWindowH}
+	if err := fixture.ctx.Ren.ReadPixels(&rect, uint32(sdl.PIXELFORMAT_ABGR8888), unsafe.Pointer(&oldLabel[0]), markupTestWindowW*markupTestBytesPerPixel); err != nil {
+		t.Fatalf("ReadPixels: %v", err)
+	}
+	if !bytes.Equal(hyphen, oldLabel) {
+		t.Fatal("markup painter and old label path rasterized the same hyphen differently")
+	}
 }
 
 func TestAboutTemplateArrivesFromWorker(t *testing.T) {

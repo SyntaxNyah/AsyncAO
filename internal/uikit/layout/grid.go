@@ -64,7 +64,7 @@ func (c *context) layoutGrid(index int32, content Rect, definiteH bool) stackRes
 			continue
 		}
 		item := gridItem{box: kid, rowSpan: 1, colSpan: 1, rowAuto: true, colAuto: true}
-		item.margins = c.resolveInsets(kidBox.Style, content).margin
+		item.margins = c.resolveInsets(kid, kidBox.Style, content).margin
 		placeGridItem(kidBox.Style, &item, scratch.areas)
 		scratch.gridItems = append(scratch.gridItems, item)
 	}

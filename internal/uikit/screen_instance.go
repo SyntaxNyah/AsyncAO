@@ -46,24 +46,27 @@ type ScreenInstance struct {
 }
 
 type instanceNode struct {
-	template   *screenNode
-	parent     *instanceNode
-	children   []*instanceNode
-	info       style.NodeInfo
-	computed   style.Computed
-	vars       style.Vars
-	candidates []style.RuleID
-	box        int32
-	row        *rowContext
-	capture    WidgetID
-	state      style.State
-	dirty      bool
-	text       string
-	image      string
-	imageType  assets.AssetType
-	element    GoElement
-	attrs      ElementAttrs
-	actionArgs [][]Value
+	template     *screenNode
+	parent       *instanceNode
+	children     []*instanceNode
+	info         style.NodeInfo
+	computed     style.Computed
+	vars         style.Vars
+	candidates   []style.RuleID
+	box          int32
+	row          *rowContext
+	capture      WidgetID
+	state        style.State
+	dirty        bool
+	text         string
+	image        string
+	imageType    assets.AssetType
+	element      GoElement
+	attrs        ElementAttrs
+	actionArgs   [][]Value
+	textScratch  []byte
+	imageScratch []byte
+	attrScratch  [][]byte
 }
 
 type rowContext struct {
@@ -247,6 +250,7 @@ func (s *ScreenInstance) buildNode(template *screenNode, parent *instanceNode, r
 		node.attrs.Props = make([]style.Value, len(template.element.spec.Props))
 	}
 	node.actionArgs = make([][]Value, len(template.actions))
+	node.attrScratch = make([][]byte, len(template.attrs))
 	for index, action := range template.actions {
 		node.actionArgs[index] = make([]Value, len(action.action.args))
 	}
@@ -476,8 +480,8 @@ func styleValue(value Value) style.Value {
 
 func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	template := node.template
-	node.text = s.evalExpression(template.text, node)
-	node.image = s.evalExpression(template.image, node)
+	node.text = s.evalExpressionCached(template.text, node, &node.textScratch, node.text)
+	node.image = s.evalExpressionCached(template.image, node, &node.imageScratch, node.image)
 	node.imageType = assets.AssetTypeMisc
 	for _, part := range template.image.parts {
 		if part.binding {
@@ -488,7 +492,8 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 		}
 	}
 	for _, attr := range template.boundAttrs {
-		node.info.Attrs[attr.index].Value = s.evalExpression(attr.expression, node)
+		value := &node.info.Attrs[attr.index].Value
+		*value = s.evalExpressionCached(attr.expression, node, &node.attrScratch[attr.index], *value)
 	}
 }
 
@@ -515,6 +520,21 @@ func (s *ScreenInstance) resolveElementAttrs(node *instanceNode) {
 	}
 }
 
+func (s *ScreenInstance) evalExpressionCached(expression valueExpression, node *instanceNode, scratch *[]byte, current string) string {
+	if len(expression.parts) == 0 {
+		return ""
+	}
+	if len(expression.parts) == 1 && !expression.parts[0].binding {
+		return expression.parts[0].literal
+	}
+	buffer := s.appendExpression((*scratch)[:0], expression, node)
+	*scratch = buffer
+	if string(buffer) == current {
+		return current
+	}
+	return string(buffer)
+}
+
 func (s *ScreenInstance) evalExpression(expression valueExpression, node *instanceNode) string {
 	if len(expression.parts) == 0 {
 		return ""
@@ -522,15 +542,18 @@ func (s *ScreenInstance) evalExpression(expression valueExpression, node *instan
 	if len(expression.parts) == 1 && !expression.parts[0].binding {
 		return expression.parts[0].literal
 	}
-	var text strings.Builder
+	return string(s.appendExpression(nil, expression, node))
+}
+
+func (s *ScreenInstance) appendExpression(dst []byte, expression valueExpression, node *instanceNode) []byte {
 	for _, part := range expression.parts {
 		if part.binding {
-			text.WriteString(valueString(s.evalRef(part.ref, node)))
+			dst = appendValueString(dst, s.evalRef(part.ref, node))
 		} else {
-			text.WriteString(part.literal)
+			dst = append(dst, part.literal...)
 		}
 	}
-	return text.String()
+	return dst
 }
 
 func (s *ScreenInstance) evalExpressionValue(expression valueExpression, node *instanceNode) Value {
@@ -541,18 +564,22 @@ func (s *ScreenInstance) evalExpressionValue(expression valueExpression, node *i
 }
 
 func valueString(value Value) string {
+	return string(appendValueString(nil, value))
+}
+
+func appendValueString(dst []byte, value Value) []byte {
 	switch value.Kind {
 	case ValueText, ValueAsset:
-		return value.Text
+		return append(dst, value.Text...)
 	case ValueInt:
-		return strconv.FormatInt(value.Int, decimalBase)
+		return strconv.AppendInt(dst, value.Int, decimalBase)
 	case ValueBool:
 		if value.Bool {
-			return trueClassValue
+			return append(dst, trueClassValue...)
 		}
-		return falseClassValue
+		return append(dst, falseClassValue...)
 	default:
-		return ""
+		return dst
 	}
 }
 

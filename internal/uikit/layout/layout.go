@@ -100,25 +100,38 @@ type Tree struct {
 }
 
 type boxScratch struct {
-	items          []flexItem
-	lines          []flexLine
-	gridItems      []gridItem
-	columns        []gridTrack
-	rows           []gridTrack
-	areas          []gridArea
-	blockers       []int32
-	text           textCache
-	insets         boxInsets
-	staticPos      Point
-	heightDefinite bool
+	layoutGeneration      uint64
+	items                 []flexItem
+	lines                 []flexLine
+	gridItems             []gridItem
+	columns               []gridTrack
+	rows                  []gridTrack
+	areas                 []gridArea
+	blockers              []int32
+	text                  textCache
+	insets                boxInsets
+	insetCache            boxInsets
+	insetCacheBase        float32
+	insetCacheGeneration  uint64
+	intrinsicGeneration   uint64
+	intrinsicValues       [2][2]float32
+	intrinsicValid        [2][2]bool
+	measureFreeGeneration uint64
+	measureFree           bool
+	paintKey              paintCacheKey
+	paintGeneration       uint64
+	paintOrigin           Point
+	staticPos             Point
+	heightDefinite        bool
 }
 
 type context struct {
-	tree     *Tree
-	measurer TextMeasurer
-	viewport Rect
-	rootFont float32
-	scroll   Scroll
+	tree       *Tree
+	measurer   TextMeasurer
+	viewport   Rect
+	rootFont   float32
+	scroll     Scroll
+	generation uint64
 }
 
 type frame struct {
@@ -138,6 +151,13 @@ type boxInsets struct {
 	margin  [boxSides]float32
 }
 
+type paintCacheKey struct {
+	outW, outH               float32
+	contentW, contentH       float32
+	containingW, containingH float32
+	definiteH                bool
+}
+
 type stackResult struct {
 	width  float32
 	height float32
@@ -153,7 +173,9 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	if root := t.Boxes[0].Style; root != nil && root.Font.Size > 0 {
 		rootFont = root.Font.Size
 	}
-	c := context{tree: t, measurer: m, viewport: viewport, rootFont: rootFont, scroll: sc}
+	t.Boxes[0].scratch.layoutGeneration++
+	generation := t.Boxes[0].scratch.layoutGeneration
+	c := context{tree: t, measurer: m, viewport: viewport, rootFont: rootFont, scroll: sc, generation: generation}
 	root := frame{
 		x: viewport.X, y: viewport.Y,
 		containing: Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: viewport.H},
@@ -170,7 +192,7 @@ func (c *context) layoutBox(index int32, f frame) {
 		c.hideBox(index)
 		return
 	}
-	insets := c.resolveInsets(b.Style, f.containing)
+	insets := c.resolveInsets(index, b.Style, f.containing)
 	b.scratch.insets = insets
 	width, widthDefinite := c.dimension(b.Style, b.Style.Width, f, horizontal)
 	height, heightDefinite := c.dimension(b.Style, b.Style.Height, f, vertical)
@@ -296,6 +318,15 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]),
 		H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]),
 	}
+	scratch := &b.scratch
+	key := paintCacheKey{
+		outW: b.Out.W, outH: b.Out.H, contentW: content.W, contentH: content.H,
+		containingW: containing.W, containingH: containing.H, definiteH: scratch.heightDefinite,
+	}
+	if scratch.paintGeneration == c.generation && scratch.paintKey == key {
+		b.TransformOrigin = Point{X: b.Out.X + scratch.paintOrigin.X, Y: b.Out.Y + scratch.paintOrigin.Y}
+		return
+	}
 	s := b.Style
 	b.Translate = Point{
 		X: c.paintLength(s.Translate[0], b.Out.W, containing, true, s.Font.Size),
@@ -325,9 +356,20 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 	}
 	b.BorderImageWidth = style.Insets{Top: widths[topSide], Right: widths[rightSide], Bottom: widths[bottomSide], Left: widths[leftSide]}
 	b.BorderImageOutset = style.Insets{Top: outsets[topSide], Right: outsets[rightSide], Bottom: outsets[bottomSide], Left: outsets[leftSide]}
+	scratch.paintOrigin = Point{X: b.TransformOrigin.X - b.Out.X, Y: b.TransformOrigin.Y - b.Out.Y}
+	scratch.paintKey = key
+	scratch.paintGeneration = c.generation
 }
 
 func (c *context) paintLength(length style.Length, base float32, containing Rect, definite bool, fontSize float32) float32 {
+	if length.Calc == nil {
+		if length.Unit == style.Px {
+			return length.Value
+		}
+		if length.Unit == style.Auto {
+			return 0
+		}
+	}
 	value, ok := c.resolveLength(length, base, containing, definite, fontSize)
 	if !ok {
 		return 0

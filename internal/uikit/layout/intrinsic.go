@@ -3,11 +3,50 @@ package layout
 import "github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 
 func (c *context) intrinsic(index int32, along axis, minimum bool) float32 {
+	if !c.cacheableIntrinsic(index) {
+		return c.computeIntrinsic(index, along, minimum)
+	}
+	minimumIndex := 0
+	if minimum {
+		minimumIndex = 1
+	}
+	scratch := &c.tree.Boxes[index].scratch
+	if scratch.intrinsicGeneration == c.generation && scratch.intrinsicValid[along][minimumIndex] {
+		return scratch.intrinsicValues[along][minimumIndex]
+	}
+	value := c.computeIntrinsic(index, along, minimum)
+	if scratch.intrinsicGeneration != c.generation {
+		scratch.intrinsicGeneration = c.generation
+		scratch.intrinsicValid = [2][2]bool{}
+	}
+	scratch.intrinsicValues[along][minimumIndex] = value
+	scratch.intrinsicValid[along][minimumIndex] = true
+	return value
+}
+
+func (c *context) cacheableIntrinsic(index int32) bool {
+	b := &c.tree.Boxes[index]
+	scratch := &b.scratch
+	if scratch.measureFreeGeneration == c.generation {
+		return scratch.measureFree
+	}
+	free := b.Style != nil && b.Style.Display != style.DisplayNone && b.Style.Position != style.PositionAbsolute && b.Measure == nil
+	for _, kid := range b.Kids {
+		if kid >= 0 && int(kid) < len(c.tree.Boxes) {
+			free = c.cacheableIntrinsic(kid) && free
+		}
+	}
+	scratch.measureFree = free
+	scratch.measureFreeGeneration = c.generation
+	return free
+}
+
+func (c *context) computeIntrinsic(index int32, along axis, minimum bool) float32 {
 	b := &c.tree.Boxes[index]
 	if b.Style == nil || b.Style.Display == style.DisplayNone || b.Style.Position == style.PositionAbsolute {
 		return 0
 	}
-	insets := c.resolveInsets(b.Style, Rect{})
+	insets := c.resolveInsets(index, b.Style, Rect{})
 	if b.Text != "" {
 		return c.paragraphIntrinsic(b, along, minimum) + insets.main(along)
 	}
@@ -65,7 +104,7 @@ func (c *context) intrinsicChild(index int32, along axis, minimum bool) float32 
 	} else {
 		size = c.clampDimensionValue(minimumLength, maximumLength, along, size, Rect{}, false, b.Style.Font.Size)
 	}
-	insets := c.resolveInsets(b.Style, Rect{})
+	insets := c.resolveInsets(index, b.Style, Rect{})
 	return size + insets.margins(along)
 }
 

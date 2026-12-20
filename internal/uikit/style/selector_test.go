@@ -64,6 +64,18 @@ func TestDynamicClassBinding(t *testing.T) {
 	}
 }
 
+func TestTagCaseFoldWithSelectorIndex(t *testing.T) {
+	asciiRule := mustCompile(t, `k { color: red; }`)
+	nonASCIIRule := mustCompile(t, `K { color: blue; }`)
+	var asciiVars, nonASCIIVars style.Vars
+	if got := resolveTestNode(asciiRule, style.NodeInfo{Tag: "K"}, nil, &asciiVars).Color; got != (style.Color{R: 0xff, A: 0xff}) {
+		t.Errorf("ASCII rule did not match non-ASCII fold: %+v", got)
+	}
+	if got := resolveTestNode(nonASCIIRule, style.NodeInfo{Tag: "k"}, nil, &nonASCIIVars).Color; got != (style.Color{B: 0xff, A: 0xff}) {
+		t.Errorf("non-ASCII rule did not match ASCII fold: %+v", got)
+	}
+}
+
 func TestServerAndAreaSelectors(t *testing.T) {
 	sheet := mustCompile(t, `.side { color: #000; }
 screen[server="Night Court RP"][area="3"] .side { color: #f00; }

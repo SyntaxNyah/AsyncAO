@@ -100,17 +100,32 @@ func (c *context) resolveCalc(calc *style.Calc, base float32, containing Rect, d
 	}
 }
 
-func (c *context) resolveInsets(s *style.Computed, containing Rect) boxInsets {
+func (c *context) resolveInsets(index int32, s *style.Computed, containing Rect) boxInsets {
+	scratch := &c.tree.Boxes[index].scratch
+	if scratch.insetCacheGeneration == c.generation && scratch.insetCacheBase == containing.W {
+		return scratch.insetCache
+	}
 	var insets boxInsets
 	for side := 0; side < boxSides; side++ {
 		insets.padding[side] = c.resolveSide(s.Padding[side], containing, s.Font.Size)
 		insets.border[side] = c.resolveSide(s.Border[side], containing, s.Font.Size)
 		insets.margin[side] = c.resolveSide(s.Margin[side], containing, s.Font.Size)
 	}
+	scratch.insetCache = insets
+	scratch.insetCacheBase = containing.W
+	scratch.insetCacheGeneration = c.generation
 	return insets
 }
 
 func (c *context) resolveSide(length style.Length, containing Rect, fontSize float32) float32 {
+	if length.Calc == nil {
+		if length.Unit == style.Px {
+			return length.Value
+		}
+		if length.Unit == style.Auto {
+			return 0
+		}
+	}
 	value, ok := c.resolveLength(length, containing.W, containing, true, fontSize)
 	if !ok {
 		return 0

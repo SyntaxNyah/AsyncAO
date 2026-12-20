@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/ttf"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 )
@@ -174,6 +175,55 @@ func (h *screenHarness) wheel(y int32) {
 	h.begin()
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: screenTestPointer, Y: screenTestPointer})
 	h.instance.HandleEvent(h.ctx, &sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: y})
+}
+
+func TestScreenMarkupKeepsASCIIHyphen(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><div id="literal">zero-allocation</div><div id="bound">{label}</div></screen>`, `div { white-space: nowrap; }`, nil, paintMeasurer{})
+	h.ctx = drawnCtx(t)
+	h.text = "2.11.0-asyncao"
+	h.begin()
+	wants := map[string]string{"literal": "zero-allocation", "bound": h.text}
+	drawTexts := make(map[string]bool)
+	for _, text := range h.instance.draw.Texts {
+		drawTexts[text.Text] = true
+	}
+	for id, want := range wants {
+		node := h.node(id)
+		if node == nil {
+			t.Fatalf("%s node missing", id)
+		}
+		box := &h.instance.tree.Boxes[node.box]
+		if box.Text != want {
+			t.Errorf("%s layout text = %q, want %q", id, box.Text, want)
+		}
+		runFound := false
+		for _, line := range box.Lines {
+			for _, run := range line.Runs {
+				runFound = runFound || run.Text == want
+			}
+		}
+		if !runFound {
+			t.Errorf("%s layout runs do not contain %q", id, want)
+		}
+		if !drawTexts[want] {
+			t.Errorf("draw list does not contain %q", want)
+		}
+	}
+	var painted []string
+	fonts := fontSourceFunc(func(_ style.FontKey, text string) *ttf.Font {
+		painted = append(painted, text)
+		return h.ctx.Fonts.ChromeFaceFor(text)
+	})
+	h.instance.Paint(NewPainter(h.ctx, nil, fonts))
+	for _, want := range wants {
+		found := false
+		for _, text := range painted {
+			found = found || text == want
+		}
+		if !found {
+			t.Errorf("painter font source did not receive %q; got %q", want, painted)
+		}
+	}
 }
 
 func TestScreenWheelScrollsAndClamps(t *testing.T) {
