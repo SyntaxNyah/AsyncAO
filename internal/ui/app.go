@@ -235,6 +235,7 @@ type App struct {
 	timerLabels          [courtroom.TimerCount]string
 	timerLabelSecs       [courtroom.TimerCount]int
 	hkCache              []hkEntry
+	hkCachePrefs         *config.Settings
 	keyCapture           uikit.KeyCapture
 	keys                 *uikit.Keymap
 	keysPrefs            *config.Settings

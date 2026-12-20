@@ -95,7 +95,7 @@ var keyActions = [...]struct {
 	{hotkeyRecordScene, "Record scene to a replay file (start/stop)", "w"},
 	{hotkeyReplayLast, "Replay the last recording (start/stop)", "i"},
 	{hotkeyLogin, "Server login (saved creds)", "g"},
-	{hotkeyMuteSFX, "Mute sound effects", "{"},
+	{hotkeyMuteSFX, "Mute sound effects", "ctrl+shift+["}, // SDL reports `{` as Shift+[.
 	{hotkeyEmoteCycle, "Cycle emote (next)", "e"},
 	{hotkeyPinNote, "Pin hovered log line to notes", "n"},
 	{hotkeyExtras, "Open the Extras menu (AsyncAO features box)", "x"},
@@ -294,9 +294,9 @@ func (a *App) handleHotkeys() {
 }
 
 // handleQuickConnect dispatches the offline quick-connect action through the same Keymap and enable gate as every
-// other hotkey. The courtroom handler never runs in the lobby.
+// other hotkey. It belongs to the lobby; the courtroom handler never runs there.
 func (a *App) handleQuickConnect() {
-	if a.activeState().sess != nil || a.ctx.Layers.IsOpen(serverNoticeLayerID) || a.tabLayerOpen(disconnectDialogLayerID) || !a.d.Prefs.Load().HotkeysEnabled {
+	if a.Screen() != ScreenLobby || a.activeState().sess != nil || a.ctx.Layers.IsOpen(serverNoticeLayerID) || a.tabLayerOpen(disconnectDialogLayerID) || !a.d.Prefs.Load().HotkeysEnabled {
 		return
 	}
 	chord, ok := a.ctx.Input.Chord()
@@ -602,11 +602,9 @@ const (
 
 // hkSheetRect is the hotkey cheat sheet's movable, resizable floating-window rect, default-sized for its shortcuts.
 func (a *App) hkSheetRect(w, h int32) sdl.Rect {
-	if a.hkCache == nil {
-		a.hkCache = a.hotkeyCheatEntries()
-	}
+	entries := a.cachedHotkeyEntries()
 	// The list scrolls, so the exact fit does not matter and shrinking never drops rows.
-	defH := int32(len(a.hkCache))*hkRowH + floatTitleH + 14
+	defH := int32(len(entries))*hkRowH + floatTitleH + 14
 	if defH > 540 {
 		defH = 540
 	}
@@ -619,10 +617,7 @@ func (a *App) hkSheetRect(w, h int32) sdl.Rect {
 // drawHotkeyCheatSheet overlays every binding in a movable, resizable floating box; rows are cached per open.
 func (a *App) drawHotkeyCheatSheet(w, h int32) {
 	c := a.ctx
-	if a.hkCache == nil { // opened without openHotkeyCheatSheet (defensive)
-		a.hkCache = a.hotkeyCheatEntries()
-	}
-	entries := a.hkCache
+	entries := a.cachedHotkeyEntries()
 	pressed := c.Input.MouseDown() && !a.hkPrevDown // own press edge (drawn over every screen)
 	a.hkPrevDown = c.Input.MouseDown()
 	r := a.hkSheetRect(w, h)

@@ -46,6 +46,22 @@ func (in *Input) setChord() {
 func (in *Input) setKey(code sdl.Keycode) {
 	in.keyPressed = code
 	in.chord = in.captureChord
+	// The field consumes navigation during its draw, after App dispatch. Keep the key for that draw, but do not
+	// expose the same press as a hotkey chord. Up/down belong only to a multiline field.
+	if in.focus.focusID != NoWidget && in.fieldOwnsNavigationKey(code) {
+		in.chord = keySnapshot{}
+	}
+}
+
+func (in *Input) fieldOwnsNavigationKey(code sdl.Keycode) bool {
+	switch code {
+	case sdl.K_LEFT, sdl.K_RIGHT, sdl.K_HOME, sdl.K_END, sdl.K_DELETE:
+		return true
+	case sdl.K_UP, sdl.K_DOWN:
+		return in.focus.fields != nil && in.focus.fields.taCaretField == in.focus.focusID
+	default:
+		return false
+	}
 }
 
 func (in *Input) makeKeySnapshot(code sdl.Keycode, mod uint16) keySnapshot {

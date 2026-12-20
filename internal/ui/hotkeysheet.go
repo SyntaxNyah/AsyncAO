@@ -96,13 +96,25 @@ func appendKeyMapSection(out []hkEntry, header string, binds map[string]string, 
 
 var hotkeyLayerID = floatID{layer: floatHotkeys}.widgetID()
 
+// cachedHotkeyEntries returns the sheet rows, rebuilding them whenever the preferences snapshot changes.
+func (a *App) cachedHotkeyEntries() []hkEntry {
+	prefs := a.d.Prefs.Load()
+	if a.hkCache == nil || a.hkCachePrefs != prefs {
+		a.hkCache = a.hotkeyCheatEntries()
+		a.hkCachePrefs = prefs
+	}
+	return a.hkCache
+}
+
 // openHotkeyCheatSheet shows the sheet and rebuilds its rows; the F1 toggle rebuilds the same way.
 func (a *App) openHotkeyCheatSheet() {
-	a.hkCache = a.hotkeyCheatEntries()
+	a.hkCache = nil
+	a.cachedHotkeyEntries()
 	a.ctx.Layers.Open(hotkeyLayerID, uikit.LayerFloating, uikit.CloseOpts{Escape: true})
 }
 
 func (a *App) closeHotkeyCheatSheet() {
 	a.ctx.Layers.Close(hotkeyLayerID)
 	a.hkCache = nil
+	a.hkCachePrefs = nil
 }

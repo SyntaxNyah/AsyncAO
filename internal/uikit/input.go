@@ -226,7 +226,11 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 					in.setChord()
 				}
 			case sdl.K_c:
+				// Keep the field's copy request, but leave the chord available when no field owns it.
 				in.copyReq = true
+				if in.focus.focusID == NoWidget {
+					in.setChord()
+				}
 			case sdl.K_x:
 				// Only in a focused field; otherwise fall through, so a hotkey bound to "x" still works.
 				if in.focus.focusID != NoWidget {
@@ -236,8 +240,11 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 				}
 			case sdl.K_a:
 				// The focused field converts this into a real whole-value selection; select-all outranks the Ctrl+A
-				// hotkey.
+				// hotkey. Without a field, arm the pending selection and leave the chord available for rebinding.
 				in.selectAll = true
+				if in.focus.focusID == NoWidget {
+					in.setChord()
+				}
 			case sdl.K_BACKSPACE:
 				// Focused only, so an unfocused Ctrl+Backspace reaches the hotkeys. The WordDelete pref is checked in
 				// textField, so with it off this is a consumed no-op that never leaks to a hotkey mid-typing.

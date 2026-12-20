@@ -78,6 +78,15 @@ func (a *App) mergedFavorites() []network.ServerEntry {
 	return entries
 }
 
+// fixedKeyPressed reports an unmodified function-key press. Modified function keys belong to the chord dispatchers.
+func (a *App) fixedKeyPressed(key sdl.Keycode) bool {
+	if a.ctx.Input.Key() != key {
+		return false
+	}
+	chord, ok := a.ctx.Input.Chord()
+	return ok && chordEqual(chord, uikit.Chord{Key: sdl.GetKeyName(key)})
+}
+
 func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	defer a.frameCrashLog() // last-resort: capture the stack of any unrecovered panic before it kills the app
 	if a.Screen() != ScreenSettings {
@@ -161,12 +170,12 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// The one key capture owns the next chord, or Escape to cancel only itself, before any other key consumer or layer.
 	a.handleKeyCapture()
 	// Consumed so plain-key macro or character binds named "f3" can't double-fire.
-	if a.ctx.Input.Key() == sdl.K_F3 {
+	if a.fixedKeyPressed(sdl.K_F3) {
 		a.perfHUD = !a.perfHUD
 		a.ctx.Input.TakeKey()
 	}
 	// Consumed so plain-key macro or character binds named "f1" can't double-fire.
-	if a.ctx.Input.Key() == sdl.K_F1 {
+	if a.fixedKeyPressed(sdl.K_F1) {
 		if a.ctx.Layers.IsOpen(hotkeyLayerID) {
 			a.closeHotkeyCheatSheet()
 		} else {
@@ -175,7 +184,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		a.ctx.Input.TakeKey()
 	}
 	// Consumed so plain-key macro or character binds named "f8" can't double-fire.
-	if a.ctx.Input.Key() == sdl.K_F8 {
+	if a.fixedKeyPressed(sdl.K_F8) {
 		a.toggleDebugPanel()
 		a.ctx.Input.TakeKey()
 	}

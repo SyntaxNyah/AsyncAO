@@ -851,7 +851,7 @@ func (a *App) drawMakerOpenPicker(x, y, w, h int32) {
 	}
 	y += 28
 	if len(recs) == 0 {
-		c.Text.Label(x, y, "No recordings yet — record a scene (Ctrl+W) or build one with 🆕 New scene.", uikit.ColTextDim)
+		c.Text.Label(x, y, "No recordings yet — record a scene ("+a.actionLabel(hotkeyRecordScene)+") or build one with 🆕 New scene.", uikit.ColTextDim)
 		return
 	}
 	panel := sdl.Rect{X: x, Y: y, W: w, H: h - 28}

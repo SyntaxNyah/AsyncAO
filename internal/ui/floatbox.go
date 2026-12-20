@@ -232,6 +232,11 @@ func (a *App) handleKeyCapture() {
 	case captureMacroKind:
 		settings.macroKey = key
 	case captureHoldKind:
+		// Hold-to-clear stores one unmodified key; keep waiting rather than saving a chord its timer cannot fire.
+		if result.Chord.Ctrl || result.Chord.Alt || result.Chord.Shift {
+			a.armKeyCapture(captureHoldKind, value)
+			return
+		}
 		a.d.Prefs.SetHoldClearKey(result.Chord.Key)
 	case captureJukeKind:
 		if a.juke != nil {

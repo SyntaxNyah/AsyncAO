@@ -591,7 +591,7 @@ func (a *App) toggleChromePanel(id, label string) {
 // the same rule in seedHiddenFromPrefs.
 func (a *App) setPanelHiddenGuarded(id string, hide bool) {
 	if hide && a.lastMouseLifeline(id) {
-		a.toast.Show("Kept: that's the last mouse route back to the client's controls. (Ctrl+F reopens this panel.)", time.Now())
+		a.toast.Show("Kept: that's the last mouse route back to the client's controls. ("+a.actionLabel(hotkeyUIChrome)+" reopens this panel.)", time.Now())
 		return
 	}
 	a.setPanelHidden(id, hide)
