@@ -20,6 +20,15 @@ func AtoiOr(s string, fallback int) int {
 	return n
 }
 
+// Float32 reads a finite decimal number.
+func Float32(s string) (float32, bool) {
+	n, err := strconv.ParseFloat(strings.TrimSpace(s), 32)
+	if err != nil || math.IsInf(n, 0) || math.IsNaN(n) {
+		return 0, false
+	}
+	return float32(n), true
+}
+
 // Uint8 reads a decimal clamped to [lo, hi]; ok is false, and the result 0 clamped, when s is not a number.
 func Uint8(s string, lo, hi uint8) (uint8, bool) {
 	n, err := strconv.Atoi(strings.TrimSpace(s))

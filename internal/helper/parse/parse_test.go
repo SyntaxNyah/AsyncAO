@@ -37,6 +37,19 @@ func TestAtoiOr(t *testing.T) {
 	}
 }
 
+func TestFloat32(t *testing.T) {
+	const want = 41.5
+	got, ok := parse.Float32(" 41.5 ")
+	if !ok || got != want {
+		t.Fatalf("Float32() = %v, %v; want %v, true", got, ok, want)
+	}
+	for _, input := range []string{"", "px", "NaN", "Inf", "1.2.3"} {
+		if got, ok := parse.Float32(input); ok {
+			t.Errorf("Float32(%q) = %v, true; want failure", input, got)
+		}
+	}
+}
+
 func TestHexColor(t *testing.T) {
 	opaque := color.NRGBA{R: 0x1c, G: 0x2b, B: 0x3a, A: 0xff}
 	cases := []struct {

@@ -1,0 +1,300 @@
+package style
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+)
+
+const maxProblems = 200
+
+type compiledDecl struct {
+	name string
+	expr int32
+	pos  theme.Pos
+}
+
+type sourceOrder struct {
+	sheet    int
+	line     int
+	column   int
+	sequence int
+}
+
+type compiledRule struct {
+	selector compiledSelector
+	declFrom int32
+	declTo   int32
+	order    sourceOrder
+	scope    ScopeID
+	scoped   bool
+	media    *mediaQuery
+}
+
+// Sheet is the compiled form of every rule that can apply in one screen.
+type Sheet struct {
+	rules []compiledRule
+	decls []compiledDecl
+	exprs []exprNode
+}
+
+// Compile compiles parsed sheets in their cascade order. Scopes assigns scoped
+// style blocks; user.css is simply the last sheet in sheets.
+func Compile(sheets []*theme.Sheet, scopes Scopes) (*Sheet, []theme.Problem) {
+	compiled := &Sheet{}
+	var problems []theme.Problem
+	sequence := 0
+	for sheetIndex, source := range sheets {
+		if source == nil {
+			continue
+		}
+		scope, scoped := sheetScope(source, scopes)
+		for _, rule := range source.Rules {
+			sequence = compiled.appendRule(rule, nil, sheetIndex, sequence, scope, scoped, &problems)
+		}
+		for _, media := range source.Media {
+			query, ok := compileMedia(media.Query)
+			if !ok {
+				problems = appendProblem(problems, theme.Problem{Pos: media.Pos, Msg: "invalid @media query " + media.Query, Kind: theme.ProblemError})
+				continue
+			}
+			for _, rule := range media.Rules {
+				sequence = compiled.appendRule(rule, &query, sheetIndex, sequence, scope, scoped, &problems)
+			}
+		}
+	}
+	sort.SliceStable(compiled.rules, func(a, b int) bool {
+		left, right := compiled.rules[a], compiled.rules[b]
+		if left.selector.specificity != right.selector.specificity {
+			return lessSpecificity(left.selector.specificity, right.selector.specificity)
+		}
+		return lessSourceOrder(left.order, right.order)
+	})
+	if pos, name, ok := variableCycle(compiled, compiled.decls); ok {
+		problems = appendProblem(problems, theme.Problem{Pos: pos, Msg: "custom property cycle involving " + name, Kind: theme.ProblemError})
+	}
+	return compiled, problems
+}
+
+func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, sequence int, scope ScopeID, scoped bool, problems *[]theme.Problem) int {
+	from := int32(len(s.decls))
+	valid := true
+	compiler := valueCompiler{sheet: s, probs: problems}
+	for _, decl := range rule.Decls {
+		expr, ok := compiler.compile(decl.Value)
+		if !ok {
+			valid = false
+			continue
+		}
+		s.decls = append(s.decls, compiledDecl{name: decl.Prop, expr: expr, pos: decl.Pos})
+	}
+	to := int32(len(s.decls))
+	sequence++
+	if !valid || from == to {
+		return sequence
+	}
+	for _, selector := range rule.Selectors {
+		compiledSelector, ok := compileSelector(selector)
+		if !ok {
+			*problems = appendProblem(*problems, theme.Problem{Pos: selector.Pos, Msg: "unexpanded nesting selector", Kind: theme.ProblemError})
+			continue
+		}
+		s.rules = append(s.rules, compiledRule{
+			selector: compiledSelector,
+			declFrom: from,
+			declTo:   to,
+			order: sourceOrder{
+				sheet: sheetIndex, line: rule.Pos.Line, column: rule.Pos.Col, sequence: sequence,
+			},
+			scope:  scope,
+			scoped: scoped,
+			media:  media,
+		})
+	}
+	return sequence
+}
+
+func sheetScope(source *theme.Sheet, scopes Scopes) (ScopeID, bool) {
+	for _, assignment := range scopes.Sheets {
+		if assignment.Sheet == source {
+			return assignment.Scope, true
+		}
+	}
+	return 0, false
+}
+
+func lessSourceOrder(a, b sourceOrder) bool {
+	if a.sheet != b.sheet {
+		return a.sheet < b.sheet
+	}
+	if a.line != b.line {
+		return a.line < b.line
+	}
+	if a.column != b.column {
+		return a.column < b.column
+	}
+	return a.sequence < b.sequence
+}
+
+func appendProblem(problems []theme.Problem, problem theme.Problem) []theme.Problem {
+	if len(problems) >= maxProblems {
+		return problems
+	}
+	return append(problems, problem)
+}
+
+// Candidates lists the rules whose static parts match n, in cascade order.
+// The caller keeps the returned slice and passes it to Resolve. Recompute it
+// when static structure, scope, or the window size changes.
+func (s *Sheet) Candidates(n NodeInfo, dst []RuleID) []RuleID {
+	dst = dst[:0]
+	for index := range s.rules {
+		rule := &s.rules[index]
+		if !rule.media.matches(n) {
+			continue
+		}
+		if matchSelector(&rule.selector, &n, 0, true, rule.scope, rule.scoped) {
+			dst = append(dst, RuleID(index))
+		}
+	}
+	return dst
+}
+
+func (r *compiledRule) dynamicMatch(n *NodeInfo, state State) bool {
+	return r.media.matches(*n) && matchSelector(&r.selector, n, state, false, r.scope, r.scoped)
+}
+
+func (m *mediaQuery) matches(n NodeInfo) bool {
+	if m == nil {
+		return true
+	}
+	for _, condition := range m.conditions {
+		if !condition.matches(n) {
+			return false
+		}
+	}
+	return true
+}
+
+type mediaQuery struct {
+	conditions []mediaCondition
+}
+
+type mediaKind uint8
+
+const (
+	mediaWidth mediaKind = iota
+	mediaHeight
+	mediaAspectRatio
+)
+
+type mediaComparison uint8
+
+const (
+	mediaExact mediaComparison = iota
+	mediaMin
+	mediaMax
+)
+
+type mediaCondition struct {
+	kind       mediaKind
+	comparison mediaComparison
+	value      Length
+	ratio      float32
+}
+
+func compileMedia(query string) (mediaQuery, bool) {
+	parts := strings.Split(strings.ToLower(strings.TrimSpace(query)), " and ")
+	compiled := mediaQuery{conditions: make([]mediaCondition, 0, len(parts))}
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		part = strings.TrimPrefix(part, "(")
+		part = strings.TrimSuffix(part, ")")
+		name, value, ok := strings.Cut(part, ":")
+		if !ok {
+			return mediaQuery{}, false
+		}
+		condition := mediaCondition{comparison: mediaExact}
+		name = strings.TrimSpace(name)
+		if strings.HasPrefix(name, "min-") {
+			condition.comparison = mediaMin
+			name = strings.TrimPrefix(name, "min-")
+		} else if strings.HasPrefix(name, "max-") {
+			condition.comparison = mediaMax
+			name = strings.TrimPrefix(name, "max-")
+		}
+		switch name {
+		case "width":
+			condition.kind = mediaWidth
+		case "height":
+			condition.kind = mediaHeight
+		case "aspect-ratio":
+			condition.kind = mediaAspectRatio
+		default:
+			return mediaQuery{}, false
+		}
+		if condition.kind == mediaAspectRatio {
+			ratio, ok := parseRatio(strings.TrimSpace(value))
+			if !ok {
+				return mediaQuery{}, false
+			}
+			condition.ratio = ratio
+		} else {
+			number, unit, ok := parseNumberUnit(strings.TrimSpace(value))
+			if !ok {
+				return mediaQuery{}, false
+			}
+			lengthUnit, ok := parseUnit(unit)
+			if !ok || unit == "" || lengthUnit == Percent || lengthUnit == Fr || lengthUnit == Auto {
+				return mediaQuery{}, false
+			}
+			condition.value = Length{Value: number, Unit: lengthUnit}
+		}
+		compiled.conditions = append(compiled.conditions, condition)
+	}
+	return compiled, len(compiled.conditions) > 0
+}
+
+func parseRatio(text string) (float32, bool) {
+	left, right, found := strings.Cut(text, "/")
+	if !found {
+		value, ok := parse.Float32(text)
+		return value, ok && value > 0
+	}
+	numerator, okLeft := parse.Float32(strings.TrimSpace(left))
+	denominator, okRight := parse.Float32(strings.TrimSpace(right))
+	return numerator / denominator, okLeft && okRight && denominator > 0 && numerator > 0
+}
+
+func (c mediaCondition) matches(n NodeInfo) bool {
+	windowWidth, windowHeight := n.WindowWidth, n.WindowHeight
+	if windowWidth <= 0 {
+		windowWidth = defaultWindowWidth
+	}
+	if windowHeight <= 0 {
+		windowHeight = defaultWindowHeight
+	}
+	actual := windowWidth
+	if c.kind == mediaHeight {
+		actual = windowHeight
+	}
+	if c.kind == mediaAspectRatio {
+		actual = windowWidth / windowHeight
+		return compareMedia(actual, c.ratio, c.comparison)
+	}
+	expected := absoluteLength(c.value, n, defaultFontSize).Value
+	return compareMedia(actual, expected, c.comparison)
+}
+
+func compareMedia(actual, expected float32, comparison mediaComparison) bool {
+	switch comparison {
+	case mediaMin:
+		return actual >= expected
+	case mediaMax:
+		return actual <= expected
+	default:
+		return actual == expected
+	}
+}
