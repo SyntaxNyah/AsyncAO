@@ -3,6 +3,7 @@ package courtroom
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/parse"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
@@ -147,6 +148,11 @@ func (s *ao2ColorStack) pop() {
 // ao2Match mirrors filter_ic_text's delimiter branch (courtroom.cpp:3646-3703). Start and StripChatMarkup must call it
 // identically, or the chatbox desyncs from the IC log. Toggles nest unless innermost; pairs close only when innermost.
 func ao2Match(r rune, stack *ao2ColorStack) (handled, skip bool) {
+	switch r {
+	case '`', '~', '|', '(', ')', 'º', '№', '√', '[', ']':
+	default:
+		return false, false
+	}
 	for i := range ao2Markups {
 		m := &ao2Markups[i]
 		if m.Start == m.End { // toggle colour (courtroom.cpp:3664-3683)
@@ -252,12 +258,13 @@ func parsePauseDuration(rs []rune, at int) (ms, digits int) {
 
 // Typewriter reveals text at AO cadence and schedules blips; rasterizing and audio live elsewhere.
 type Typewriter struct {
-	runes    []rune
-	delays   []time.Duration  // AO2's msg_delay of each rune, by its speed step
-	waits    []time.Duration  // how long after the rune before each one appears; the first does at once
-	styles   []scene.StyleRun // inline-color runs over runes (partition, in order)
-	effects  []EffectMark     // inline \s/\f screen-effect marks, in reveal order
-	midMarks []MidEmoteMark   // inline <e:...>/<s:...> markers, in reveal order
+	runes      []rune
+	parseRunes []rune           // reusable input scratch; Start retains it like the other parse slices
+	delays     []time.Duration  // AO2's msg_delay of each rune, by its speed step
+	waits      []time.Duration  // how long after the rune before each one appears; the first does at once
+	styles     []scene.StyleRun // inline-color runs over runes (partition, in order)
+	effects    []EffectMark     // inline \s/\f screen-effect marks, in reveal order
+	midMarks   []MidEmoteMark   // inline <e:...>/<s:...> markers, in reveal order
 
 	visible      int
 	accumulator  time.Duration
@@ -334,9 +341,16 @@ func (t *Typewriter) startJoined(prefix, message string) {
 		}
 	}
 
-	rs := []rune(prefix + message)
+	t.parseRunes = t.parseRunes[:0]
+	for _, r := range prefix {
+		t.parseRunes = append(t.parseRunes, r)
+	}
 	// join is where the tail starts; `>=` because i skips whole escapes and can step over it.
-	join := len([]rune(prefix))
+	join := len(t.parseRunes)
+	for _, r := range message {
+		t.parseRunes = append(t.parseRunes, r)
+	}
+	rs := t.parseRunes
 	tailOpen := false
 	for i := 0; i < len(rs); i++ {
 		if !tailOpen && i >= join {
@@ -476,7 +490,7 @@ func (t *Typewriter) addMidMark(m MidMark) {
 func (t *Typewriter) StartAppend(prefix, message string) {
 	t.startJoined(prefix, message)
 	// StripChatMarkup's rune output equals Start's, so this lands exactly at the join.
-	pre := len([]rune(StripChatMarkup(prefix)))
+	pre := utf8.RuneCountInString(StripChatMarkup(prefix))
 	if pre > len(t.runes) {
 		pre = len(t.runes)
 	}
@@ -493,6 +507,10 @@ func (t *Typewriter) StartAppend(prefix, message string) {
 
 // StripChatMarkup returns the display text; every consumption rule must mirror Start.
 func StripChatMarkup(message string) string {
+	const markupChars = "{}\\<`~|()º№√[]"
+	if !strings.ContainsAny(message, markupChars) && utf8.ValidString(message) {
+		return message
+	}
 	rs := []rune(message)
 	out := make([]rune, 0, len(rs))
 	// Run the AO2 stack as Start does, so the skip decision is the same.

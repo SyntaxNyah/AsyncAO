@@ -136,7 +136,7 @@ func FilterLines(lines []Line, query string, useRegex bool, who string) []int {
 		re, _ = regexp.Compile("(?i)" + q)
 	}
 	ql := strings.ToLower(q)
-	idx := make([]int, 0, 64)
+	idx := make([]int, 0, len(lines))
 	for i := range lines {
 		if who != "" && strings.ToLower(lines[i].Who) != who {
 			continue

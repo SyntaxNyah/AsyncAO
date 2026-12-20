@@ -71,7 +71,6 @@ const (
 	charINISoundLSection   = "soundl"
 	charINIBlipsSection    = "blips"
 	charINIShoutsSection   = "shouts"
-	emoteFieldCount        = 4
 
 	// Frame-effect section suffixes (courtroom.cpp:2266-2280); INI sections match case-insensitively, so lowercase.
 	frameScreenshakeSuffix = "_framescreenshake"
@@ -79,6 +78,8 @@ const (
 	frameSFXSuffix         = "_framesfx"
 	// frameEffectFramesCap bounds one emote's FRAME_* pairs (hard rule 4), so a local char.ini can't grow the packet.
 	frameEffectFramesCap = 256
+	// frameTagCacheCap bounds the per-parse section cache and the strings it retains (hard rule 4).
+	frameTagCacheCap = 8
 	// charEmoteScanCap bounds the "number=" scan (hard rule 4): a hostile count would loop billions of times.
 	// Raise it if needed; never remove the clamp.
 	charEmoteScanCap = 8192
@@ -114,26 +115,20 @@ func ParseCharINI(data []byte) (*CharINI, error) {
 	if count > charEmoteScanCap {
 		count = charEmoteScanCap // hostile/garbage "number=" can't drive an unbounded scan (§17.4)
 	}
+	var frameTags frameTagCache
+	if count > 0 {
+		out.Emotes = make([]Emote, 0, count)
+		frameTags = frameTagCache{}
+	}
 	for i := 1; i <= count; i++ {
-		key := fmt.Sprintf("%d", i)
+		key := strconv.Itoa(i)
 		raw, ok := ini.GetSection(charINIEmotionsSection, key)
 		if !ok {
 			continue
 		}
-		parts := strings.Split(raw, "#")
-		if len(parts) < emoteFieldCount {
+		e, ok := parseEmote(raw)
+		if !ok {
 			continue
-		}
-		e := Emote{
-			Comment: parts[0],
-			Preanim: parts[1],
-			Anim:    parts[2],
-			Mod:     parse.AtoiOr(parts[3], 0),
-			// AO2 shows the desk when the emote omits desk_mod (get_desk_mod returns -1), so a 0 default would hide it.
-			DeskMod: protocol.DeskShow,
-		}
-		if len(parts) > emoteFieldCount {
-			e.DeskMod = parse.AtoiOr(parts[4], protocol.DeskShow)
 		}
 		// Per-emote audio (get_sfx_name, get_sfx_delay, get_sfx_looping, get_blipname).
 		e.SFXName, _ = ini.GetSection(charINISoundNSection, key)
@@ -141,9 +136,9 @@ func ParseCharINI(data []byte) (*CharINI, error) {
 		e.SFXLoop = firstSection(ini, charINISoundLSection, key) == "1"
 		e.Blip, _ = ini.GetSection(charINIBlipsSection, key)
 		// Build the FRAME_* wire fields in AO2's send format (courtroom.cpp:2266-2287).
-		e.FrameShake = buildFrameField(ini, e.Preanim, e.Anim, frameScreenshakeSuffix)
-		e.FrameRealize = buildFrameField(ini, e.Preanim, e.Anim, frameRealizationSuffix)
-		e.FrameSFX = buildFrameField(ini, e.Preanim, e.Anim, frameSFXSuffix)
+		e.FrameShake = buildFrameField(ini, e.Preanim, e.Anim, frameScreenshakeSuffix, frameTags)
+		e.FrameRealize = buildFrameField(ini, e.Preanim, e.Anim, frameRealizationSuffix, frameTags)
+		e.FrameSFX = buildFrameField(ini, e.Preanim, e.Anim, frameSFXSuffix, frameTags)
 		out.Emotes = append(out.Emotes, e)
 	}
 
@@ -160,6 +155,34 @@ func ParseCharINI(data []byte) (*CharINI, error) {
 		out.CustomShouts = append(out.CustomShouts, CustomShout{Name: val, File: stem})
 	}
 	return out, nil
+}
+
+// parseEmote reads the four required emote fields and the optional desk field without a split slice.
+func parseEmote(raw string) (Emote, bool) {
+	var e Emote
+	var rest string
+	var found bool
+	e.Comment, rest, found = strings.Cut(raw, "#")
+	if !found {
+		return e, false
+	}
+	e.Preanim, rest, found = strings.Cut(rest, "#")
+	if !found {
+		return e, false
+	}
+	e.Anim, rest, found = strings.Cut(rest, "#")
+	if !found {
+		return e, false
+	}
+	mod, desk, hasDesk := strings.Cut(rest, "#")
+	e.Mod = parse.AtoiOr(mod, 0)
+	// AO2 shows the desk when the emote omits desk_mod (get_desk_mod returns -1), so a 0 default would hide it.
+	e.DeskMod = protocol.DeskShow
+	if hasDesk {
+		desk, _, _ = strings.Cut(desk, "#")
+		e.DeskMod = parse.AtoiOr(desk, protocol.DeskShow)
+	}
+	return e, true
 }
 
 // ShownameOrFolder is get_showname (text_file_functions.cpp:446-473) with p_emote == -1, as display calls pass
@@ -192,15 +215,44 @@ func firstSection(ini *theme.INI, section, key string) string {
 	return v
 }
 
+type framePair struct {
+	frame int
+	value string
+}
+
+type framePart uint8
+
+const (
+	framePartPre framePart = iota
+	framePartTalk
+	framePartIdle
+)
+
+type frameSectionKey struct {
+	pre    string
+	anim   string
+	suffix string
+	part   framePart
+}
+
+// frameTagCache is scoped to one ParseCharINI call; sections often repeat across emotes.
+type frameTagCache map[frameSectionKey][]framePair
+
 // buildFrameField assembles one FRAME_* field as on_chat_return_pressed does (courtroom.cpp:2266-2287); "" if no tags.
-func buildFrameField(ini *theme.INI, pre, anim, suffix string) string {
+func buildFrameField(ini *theme.INI, pre, anim, suffix string, cache frameTagCache) string {
 	emotes := [...]string{pre, "(b)" + anim, "(a)" + anim}
 	var b strings.Builder
 	any := false
 	remaining := frameEffectFramesCap
-	for _, name := range emotes {
+	for part, name := range emotes {
 		b.WriteString(name)
-		if tags := frameSectionTags(ini, name+suffix, &remaining); tags != "" {
+		key := frameSectionKey{suffix: suffix, part: framePart(part)}
+		if key.part == framePartPre {
+			key.pre = pre
+		} else {
+			key.anim = anim
+		}
+		if tags := frameSectionTags(ini, key, &remaining, cache); tags != "" {
 			b.WriteByte('|')
 			b.WriteString(tags)
 			any = true
@@ -215,27 +267,40 @@ func buildFrameField(ini *theme.INI, pre, anim, suffix string) string {
 
 // frameSectionTags renders numeric "<frame>=<value>" entries sorted, as QSettings::allKeys does;
 // remaining bounds pairs across a field's three sections (hard rule 4).
-func frameSectionTags(ini *theme.INI, section string, remaining *int) string {
-	keys := ini.SectionKeys(section)
-	if len(keys) == 0 {
-		return ""
+func frameSectionTags(ini *theme.INI, key frameSectionKey, remaining *int, cache frameTagCache) string {
+	if cache == nil {
+		cache = frameTagCache{}
 	}
-	type pair struct {
-		frame int
-		value string
-	}
-	pairs := make([]pair, 0, len(keys))
-	for k, v := range keys {
-		n, err := strconv.Atoi(strings.TrimSpace(k))
-		if err != nil || n < 0 {
-			continue // non-numeric key: not a frame trigger
+	pairs, ok := cache[key]
+	if !ok {
+		name := key.pre
+		switch key.part {
+		case framePartTalk:
+			name = "(b)" + key.anim
+		case framePartIdle:
+			name = "(a)" + key.anim
 		}
-		pairs = append(pairs, pair{frame: n, value: v})
+		keys := ini.SectionKeys(name + key.suffix)
+		if len(keys) > 0 {
+			pairs = make([]framePair, 0, len(keys))
+		}
+		for k, v := range keys {
+			n, err := strconv.Atoi(strings.TrimSpace(k))
+			if err != nil || n < 0 {
+				continue // non-numeric key: not a frame trigger
+			}
+			pairs = append(pairs, framePair{frame: n, value: v})
+		}
+		if len(pairs) > 1 {
+			sort.Slice(pairs, func(i, j int) bool { return pairs[i].frame < pairs[j].frame })
+		}
+		if len(cache) < frameTagCacheCap {
+			cache[key] = pairs
+		}
 	}
 	if len(pairs) == 0 {
 		return ""
 	}
-	sort.Slice(pairs, func(i, j int) bool { return pairs[i].frame < pairs[j].frame })
 	var b strings.Builder
 	for i, p := range pairs {
 		if *remaining <= 0 {

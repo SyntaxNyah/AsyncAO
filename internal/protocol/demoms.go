@@ -1,9 +1,6 @@
 package protocol
 
-import (
-	"fmt"
-	"strconv"
-)
+import "strconv"
 
 // BuildServerMS serializes a ChatMessage into the server-to-client MS shape of AO2 demo files, inverting ParseMS.
 // Legacy spellings don't round-trip, as ParseMS normalizes them; offsets use "x&y", which AO2's split("&") reads.
@@ -42,8 +39,8 @@ func BuildServerMS(m *ChatMessage) Packet {
 	f[MSOtherCharID] = oc
 	f[MSOtherName] = m.Pair.Name
 	f[MSOtherEmote] = m.Pair.Emote
-	f[MSSelfOffset] = fmt.Sprintf("%d&%d", m.SelfOffsetX, m.SelfOffsetY)
-	f[MSOtherOffset] = fmt.Sprintf("%d&%d", m.Pair.OffsetX, m.Pair.OffsetY)
+	f[MSSelfOffset] = strconv.Itoa(m.SelfOffsetX) + "&" + strconv.Itoa(m.SelfOffsetY)
+	f[MSOtherOffset] = strconv.Itoa(m.Pair.OffsetX) + "&" + strconv.Itoa(m.Pair.OffsetY)
 	f[MSOtherFlip] = b(m.Pair.Flip)
 	f[MSImmediate] = b(m.Immediate)
 	f[MSLoopingSFX] = b(m.LoopingSFX)

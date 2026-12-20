@@ -141,11 +141,13 @@ func ParseMS(fields []string, features FeatureSet, charListSize int) (*ChatMessa
 		return nil, fmt.Errorf("protocol: MS packet has %d fields, minimum %d", len(fields), MSMinimum)
 	}
 
+	hasCCCC := features.Has(FeatureCCCCIC)
+	hasCustomBlips := features.Has(FeatureCustomBlips)
 	get := func(i int) string {
 		if i >= len(fields) {
 			return ""
 		}
-		if i >= MSMinimum && !features.Has(FeatureCCCCIC) {
+		if i >= MSMinimum && !hasCCCC {
 			return "" // vanilla servers can't be trusted past index 14
 		}
 		return fields[i]
@@ -154,7 +156,7 @@ func ParseMS(fields []string, features FeatureSet, charListSize int) (*ChatMessa
 	// getBlips applies AO2-Client's CUSTOM_BLIPS check (courtroom.cpp:4249-4255, serverdata.h:64): KFO-Server
 	// reuses indices 30/31 for third_charid ("-1" when idle) and third_folder, which aren't a blip name or slide.
 	getBlips := func(i int) string {
-		if !features.Has(FeatureCustomBlips) {
+		if !hasCustomBlips {
 			return ""
 		}
 		return get(i)

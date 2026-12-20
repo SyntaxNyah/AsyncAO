@@ -44,6 +44,14 @@ func ParseFeatures(fields []string) FeatureSet {
 
 // Has reports whether the server advertised the feature (case-insensitive).
 func (fs FeatureSet) Has(feature string) bool {
-	_, ok := fs[strings.ToLower(feature)]
+	const nonASCII = 0x80
+	for i := 0; i < len(feature); i++ {
+		c := feature[i]
+		if c >= nonASCII || c >= 'A' && c <= 'Z' {
+			_, ok := fs[strings.ToLower(feature)]
+			return ok
+		}
+	}
+	_, ok := fs[feature]
 	return ok
 }

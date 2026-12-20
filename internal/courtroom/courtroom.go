@@ -832,7 +832,7 @@ func (c *Courtroom) begin(msg *protocol.ChatMessage) {
 		if additiveNeedsJoiner(StripChatMarkup(c.additivePrefix), StripChatMarkup(c.currentText)) {
 			c.additivePrefix += " "
 		}
-		if shift := len([]rune(StripChatMarkup(c.additivePrefix))); shift > 0 {
+		if shift := utf8.RuneCountInString(StripChatMarkup(c.additivePrefix)); shift > 0 {
 			for i := range c.pendingEffects {
 				c.pendingEffects[i].Start += shift // spans ride the appended tail (past prefix + any joiner)
 			}
