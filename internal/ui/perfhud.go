@@ -1,12 +1,14 @@
 package ui
 
-// Perf HUD (F3, any screen): a live frame-time graph plus the 1 Hz sampler's numbers (heap, GC pause p99, cache hit
-// rate, network probes, cached 404s). It is diagnostics, so per-frame allocations here are acceptable.
+// Perf HUD (F3, any screen): a live frame-time graph plus the 1 Hz sampler's heap, cache, network, frame-phase and
+// SDL-call numbers. It is diagnostics, so per-frame allocations here are acceptable.
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
+	"github.com/SyntaxNyah/AsyncAO/internal/metrics"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
@@ -20,8 +22,27 @@ const (
 	perfHUDGraphH  = 48
 	perfHUDScaleMs = 33.0
 	// frameBudgetMs is the 60 fps line drawn across the graph.
-	frameBudgetMs = 16.7
+	frameBudgetMs         = 16.7
+	perfHUDLineH          = 18
+	perfHUDFrameLineCount = 4
+	perfHUDBasePanelH     = 114
 )
+
+// frameMS converts a sampled duration to the milliseconds the HUD prints.
+func frameMS(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
+
+// frameTimingLines formats the sampler window's frame CPU phases and renderer calls for both performance overlays.
+func frameTimingLines(s *metrics.Sample) [perfHUDFrameLineCount]string {
+	f := s.Frame
+	return [perfHUDFrameLineCount]string{
+		fmt.Sprintf("frame CPU ms (p50/p99), frames %d", f.Frames),
+		fmt.Sprintf("input+update %.2f/%.2f  layout/draw %.2f/%.2f",
+			frameMS(f.InputUpdate.P50), frameMS(f.InputUpdate.P99), frameMS(f.LayoutDraw.P50), frameMS(f.LayoutDraw.P99)),
+		fmt.Sprintf("SDL submit %.2f/%.2f  Present %.2f/%.2f",
+			frameMS(f.Submit.P50), frameMS(f.Submit.P99), frameMS(f.Present.P50), frameMS(f.Present.P99)),
+		fmt.Sprintf("SDL calls/frame %d/%d", f.SDLCalls.P50, f.SDLCalls.P99),
+	}
+}
 
 // recordFrameDt feeds the ring (called every Frame with the real dt).
 func (a *App) recordFrameDt(dtMs float32) {
@@ -34,7 +55,8 @@ func (a *App) drawPerfHUD(w, h int32) {
 	c := a.ctx
 	const x0, y0 = 8, 30
 	graphW := int32(perfHUDFrames * perfHUDBarW)
-	panel := sdl.Rect{X: x0 - 4, Y: y0 - 4, W: graphW + 8, H: perfHUDGraphH + 114}
+	panel := sdl.Rect{X: x0 - 4, Y: y0 - 4, W: graphW + 8,
+		H: perfHUDGraphH + perfHUDBasePanelH + perfHUDFrameLineCount*perfHUDLineH}
 	c.Draw.Fill(panel, sdl.Color{R: 0, G: 0, B: 0, A: 200})
 	c.Draw.Border(panel, uikit.ColPanelHi)
 
@@ -69,19 +91,28 @@ func (a *App) drawPerfHUD(w, h int32) {
 		fps = 1000 / avg
 	}
 	c.Text.Label(x0, ty, fmt.Sprintf("frame %5.2fms avg (%4.0f fps)  worst %5.1fms", avg, fps, worst), uikit.ColText)
-	ty += 18
+	ty += perfHUDLineH
 	c.Text.Label(x0, ty, a.d.GraphicsName, uikit.ColText)
-	ty += 18
+	ty += perfHUDLineH
 
 	// The 1 Hz sampler's numbers (nil before its first tick / in tests).
 	if a.d.Profiler != nil {
 		if s := a.d.Profiler.Latest(); s != nil {
 			heapMiB := float64(s.HeapBytes) / (1 << 20)
 			c.Text.Label(x0, ty, fmt.Sprintf("heap %5.1f MiB   gc p99 %s", heapMiB, s.GCPauseP99), uikit.ColText)
-			ty += 18
+			ty += perfHUDLineH
 			c.Text.Label(x0, ty, fmt.Sprintf("cache hit %3.0f%%   probes %d   cached 404s %d",
 				s.CacheHitRate*100, s.Probes, s.Cached404s), uikit.ColText)
-			ty += 18
+			ty += perfHUDLineH
+			if s.Frame.Frames > 0 {
+				for _, line := range frameTimingLines(s) {
+					c.Text.Label(x0, ty, line, uikit.ColText)
+					ty += perfHUDLineH
+				}
+			} else {
+				c.Text.Label(x0, ty, "frame CPU warming up…", uikit.ColTextDim)
+				ty += perfHUDLineH
+			}
 		}
 	}
 	c.Text.Label(x0, ty, "F3 hides", uikit.ColTextDim)

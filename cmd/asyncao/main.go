@@ -288,7 +288,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	defer audio.Close()
 	audio.SetVolumes(prefs.Load().AudioVolumes())
 
-	// 1 Hz sampler: heap, GC pause p99, cache hit rate, probe counts.
+	// 1 Hz sampler: heap, GC pause p99, cache hit rate, probe counts, and drawn-frame phases.
 	profiler := metrics.NewProfiler(metrics.StatsSource{
 		CacheHits: func() (int64, int64) {
 			s := t2.Stats()
@@ -399,7 +399,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		}
 	}
 	var lastRedrawLog time.Time
-	drawFrame := func(dt time.Duration, sawEvent bool) {
+	drawFrame := func(dt time.Duration, sawEvent bool, inputStart, inputEnd time.Time, callsStart uint64) {
+		buildStart := time.Now()
 		// SDL's software renderer keeps the window's pixels, so a frame only the stage's animation or a playing message
 		// asked for redraws that region alone.
 		region, partial := sdl.Rect{}, false
@@ -425,7 +426,20 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 			_ = ren.Clear()
 			app.Frame(dt, lw, lh)
 		}
-		recoverGPU(gpuWatcher.Observe(ren.Present()))
+		buildEnd := time.Now()
+		// Submit flushes the queued work Present would, so handing it to SDL is timed on its own.
+		ren.Submit()
+		submitEnd := time.Now()
+		presentErr := ren.Present()
+		presentEnd := time.Now()
+		recoverGPU(gpuWatcher.Observe(presentErr))
+		profiler.RecordFrame(metrics.FrameSample{
+			InputUpdate: inputEnd.Sub(inputStart),
+			LayoutDraw:  buildEnd.Sub(buildStart),
+			Submit:      submitEnd.Sub(buildEnd),
+			Present:     presentEnd.Sub(submitEnd),
+			SDLCalls:    ren.Calls() - callsStart,
+		})
 		if afterFirstFrame != nil {
 			afterFirstFrame()
 			afterFirstFrame = nil
@@ -450,6 +464,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	}
 	for running {
 		now := time.Now()
+		callsStart := ren.Calls()
 		dt := nextDelta(now)
 
 		// Frame.Begin resets the input snapshot Input.HandleEvent fills, so it must run first.
@@ -526,7 +541,8 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		// An event always draws, whatever the cap: its input is gone with the pass.
 		draws := sawEvent || app.Scheduler.Due(now) != 0
 		if draws {
-			drawFrame(dt, sawEvent)
+			inputEnd := time.Now()
+			drawFrame(dt, sawEvent, now, inputEnd, callsStart)
 			// A click's state change only appears on the next frame, so ask for one.
 			if sawInput {
 				app.NoteInteraction()

@@ -32,6 +32,7 @@ type Sample struct {
 	CacheHitRate float64 // 0..1; NaN-free (0 when no traffic)
 	Probes       int64
 	Cached404s   int64
+	Frame        FrameStats
 }
 
 // Profiler runs the sampler goroutine and formats reports.
@@ -42,6 +43,9 @@ type Profiler struct {
 	stop    chan struct{}
 	done    chan struct{}
 	started atomic.Bool
+
+	frames    *frameHistory
+	frameMark uint64 // sampler-thread-only: the last sequence included in a Sample.
 }
 
 // NewProfiler builds a profiler over the given sources.
@@ -50,6 +54,7 @@ func NewProfiler(source StatsSource) *Profiler {
 		source: source,
 		stop:   make(chan struct{}),
 		done:   make(chan struct{}),
+		frames: newFrameHistory(),
 	}
 }
 
@@ -75,43 +80,57 @@ func (p *Profiler) Latest() *Sample {
 	return p.latest.Load()
 }
 
+// RecordFrame adds one drawn frame to the sampler window. It is called by the frame thread and allocates nothing.
+func (p *Profiler) RecordFrame(s FrameSample) { p.frames.record(s) }
+
 func (p *Profiler) loop() {
 	defer close(p.done)
 	ticker := time.NewTicker(SampleInterval)
 	defer ticker.Stop()
-	samples := []metrics.Sample{
-		{Name: heapBytesMetric},
-		{Name: totalBytesMetric},
-		{Name: gcPausesMetric},
-	}
+	samples := runtimeSampleDescriptions()
 	for {
 		select {
 		case <-p.stop:
 			return
 		case <-ticker.C:
-			metrics.Read(samples)
-			s := &Sample{When: time.Now()}
-			if samples[0].Value.Kind() == metrics.KindUint64 {
-				s.HeapBytes = samples[0].Value.Uint64()
-			}
-			if samples[1].Value.Kind() == metrics.KindUint64 {
-				s.TotalBytes = samples[1].Value.Uint64()
-			}
-			if samples[2].Value.Kind() == metrics.KindFloat64Histogram {
-				s.GCPauseP99 = histogramQuantile(samples[2].Value.Float64Histogram(), p99)
-			}
-			if p.source.CacheHits != nil {
-				hits, misses := p.source.CacheHits()
-				if total := hits + misses; total > 0 {
-					s.CacheHitRate = float64(hits) / float64(total)
-				}
-			}
-			if p.source.NetRequests != nil {
-				s.Probes, s.Cached404s = p.source.NetRequests()
-			}
-			p.latest.Store(s)
+			p.latest.Store(p.sample(samples))
 		}
 	}
+}
+
+func runtimeSampleDescriptions() []metrics.Sample {
+	return []metrics.Sample{
+		{Name: heapBytesMetric},
+		{Name: totalBytesMetric},
+		{Name: gcPausesMetric},
+	}
+}
+
+func (p *Profiler) sample(samples []metrics.Sample) *Sample {
+	metrics.Read(samples)
+	s := &Sample{When: time.Now()}
+	if samples[0].Value.Kind() == metrics.KindUint64 {
+		s.HeapBytes = samples[0].Value.Uint64()
+	}
+	if samples[1].Value.Kind() == metrics.KindUint64 {
+		s.TotalBytes = samples[1].Value.Uint64()
+	}
+	if samples[2].Value.Kind() == metrics.KindFloat64Histogram {
+		s.GCPauseP99 = histogramQuantile(samples[2].Value.Float64Histogram(), p99)
+	}
+	if p.source.CacheHits != nil {
+		hits, misses := p.source.CacheHits()
+		if total := hits + misses; total > 0 {
+			s.CacheHitRate = float64(hits) / float64(total)
+		}
+	}
+	if p.source.NetRequests != nil {
+		s.Probes, s.Cached404s = p.source.NetRequests()
+	}
+	end := p.frames.sequence()
+	s.Frame = p.frames.stats(p.frameMark, end)
+	p.frameMark = end
+	return s
 }
 
 func histogramQuantile(h *metrics.Float64Histogram, q float64) time.Duration {

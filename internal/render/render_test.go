@@ -165,6 +165,7 @@ func BenchmarkRenderFrame(b *testing.B) {
 	rect := sdl.Rect{X: 0, Y: 0, W: 512, H: 384}
 	const frameDt = 16 * time.Millisecond
 
+	callsBefore := ren.Calls()
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -174,6 +175,8 @@ func BenchmarkRenderFrame(b *testing.B) {
 		vp.Render(ren, sc, rect)
 		_ = ren.Present() // flush this frame's pixels; otherwise cache hits defer their cost to renderer cleanup.
 	}
+	b.StopTimer()
+	b.ReportMetric(float64(ren.Calls()-callsBefore)/float64(b.N), "sdl-calls/op")
 }
 
 // TestRenderFrameZeroAllocs enforces the alloc gate in plain go test.

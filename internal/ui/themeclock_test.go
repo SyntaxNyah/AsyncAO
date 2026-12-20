@@ -106,9 +106,8 @@ const fxTestPageSide = 8
 //
 // It uploads a real assets.Decoded through the REAL theme-media tier, which is the
 // pattern seedElementArt (themeelements_test.go) and the render package's own media
-// gates already use. There is no lighter stand-in available: sdl.Texture is an
-// INCOMPLETE cgo type, so `new(sdl.Texture)` does not compile, and elementFrame
-// hands whatever it returns to a painter that blits it.
+// gates already use: elementFrame hands whatever it returns to a painter that blits
+// it, so the texture must be a real one.
 //
 // The frames differ from each other so the page is genuinely an animation rather
 // than n copies of one picture — a page whose frames were identical would make every

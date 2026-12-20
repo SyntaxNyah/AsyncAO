@@ -14,8 +14,6 @@ package sdl
 #cgo nocallback SDL_RenderRect
 #cgo noescape SDL_SetRenderClipRect
 #cgo nocallback SDL_SetRenderClipRect
-#cgo noescape SDL_GetRenderClipRect
-#cgo nocallback SDL_GetRenderClipRect
 #cgo noescape SDL_GetRectIntersection
 #cgo nocallback SDL_GetRectIntersection
 #cgo noescape SDL_GetRenderScale
@@ -36,10 +34,6 @@ package sdl
 #cgo nocallback SDL_WaitEventTimeout
 #cgo noescape SDL_PushEvent
 #cgo nocallback SDL_PushEvent
-#cgo noescape SDL_GetTextureAlphaMod
-#cgo nocallback SDL_GetTextureAlphaMod
-#cgo noescape SDL_GetTextureBlendMode
-#cgo nocallback SDL_GetTextureBlendMode
 #include <stdlib.h>
 #include <SDL3/SDL.h>
 */

@@ -219,6 +219,15 @@ func (a *App) drawDebugPerf(r sdl.Rect) {
 			c.Text.LabelClipped(r.X, y, r.W, fmt.Sprintf("Assets — cache hit %.0f%%   ·   network probes %d   ·   cached 404s %d",
 				s.CacheHitRate*100, s.Probes, s.Cached404s), uikit.ColText)
 			y += debugLineH
+			if s.Frame.Frames > 0 {
+				for _, line := range frameTimingLines(s) {
+					c.Text.LabelClipped(r.X, y, r.W, line, uikit.ColText)
+					y += debugLineH
+				}
+			} else {
+				c.Text.LabelClipped(r.X, y, r.W, "Frame CPU warming up…", uikit.ColTextDim)
+				y += debugLineH
+			}
 		} else {
 			c.Text.LabelClipped(r.X, y, r.W, "Profiler warming up (first 1 Hz sample)…", uikit.ColTextDim)
 			y += debugLineH

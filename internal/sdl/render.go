@@ -124,24 +124,48 @@ static void asyncaoTextureState(SDL_Texture *texture, int *w, int *h, Uint8 *r, 
 	*version = SDL_GetNumberProperty(props, ASYNCAO_TEXTURE_VERSION, 0);
 }
 
-static int asyncaoTextureAccess(SDL_Texture *texture) {
-	return (int)SDL_GetNumberProperty(SDL_GetTextureProperties(texture), SDL_PROP_TEXTURE_ACCESS_NUMBER, -1);
-}
-
 static const SDL_PixelFormat *asyncaoTextureFormats(SDL_Renderer *renderer) {
 	return (const SDL_PixelFormat *)SDL_GetPointerProperty(SDL_GetRendererProperties(renderer),
 		SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, NULL);
+}
+
+// Each target keeps its own draw and clip state. Read it after a target switch so the cache never carries state over
+// from the target that was just left.
+static bool asyncaoRendererState(SDL_Renderer *renderer, Uint8 *r, Uint8 *g, Uint8 *b, Uint8 *a, int *blend,
+	SDL_Rect *clip, int *clipOn) {
+	SDL_BlendMode bm;
+	if (!SDL_GetRenderDrawColor(renderer, r, g, b, a) || !SDL_GetRenderDrawBlendMode(renderer, &bm) ||
+		!SDL_GetRenderClipRect(renderer, clip)) {
+		return false;
+	}
+	*blend = (int)bm;
+	*clipOn = SDL_RenderClipEnabled(renderer) ? 1 : 0;
+	return true;
 }
 */
 import "C"
 
 import "unsafe"
 
-// Renderer draws into one window.
-type Renderer C.SDL_Renderer
+// Renderer draws into one window. Its cached state is render-thread-only.
+type Renderer struct {
+	raw *C.SDL_Renderer
 
-// Texture is a GPU image owned by one renderer.
-type Texture C.SDL_Texture
+	calls     uint64
+	drawColor Color
+	drawBlend BlendMode
+	clip      Rect
+	clipOn    bool
+	target    *Texture
+}
+
+// Texture is a GPU image owned by one renderer. Its state changes through this binding, so the cached copy is
+// authoritative and lets draw paths avoid a cgo round trip for every modifier read.
+type Texture struct {
+	raw   *C.SDL_Texture
+	owner *Renderer
+	state TextureState
+}
 
 // BlendMode is how a draw combines with the target.
 type BlendMode uint32
@@ -205,30 +229,81 @@ const SoftwareRendererName = C.SDL_SOFTWARE_RENDERER
 
 // newRenderer wraps a freshly created renderer and applies the flags SDL3 sets
 // after creation.
-func newRenderer(r *C.SDL_Renderer, flags uint32) (*Renderer, error) {
-	if r == nil {
+func newRenderer(raw *C.SDL_Renderer, flags uint32) (*Renderer, error) {
+	if raw == nil {
 		return nil, errorOr(false)
 	}
 	if flags&RENDERER_PRESENTVSYNC != 0 {
-		C.SDL_SetRenderVSync(r, 1)
+		C.SDL_SetRenderVSync(raw, 1)
 	}
-	return (*Renderer)(r), nil
+	r := &Renderer{raw: raw}
+	if err := r.readState(); err != nil {
+		C.SDL_DestroyRenderer(raw)
+		return nil, err
+	}
+	r.calls = 0 // creation and its initial state read are not frame work.
+	return r, nil
 }
 
-func (r *Renderer) c() *C.SDL_Renderer { return (*C.SDL_Renderer)(r) }
+func (r *Renderer) c() *C.SDL_Renderer {
+	if r == nil {
+		return nil
+	}
+	return r.raw
+}
+
+// Calls returns the number of SDL calls made through this renderer and its textures since creation. Repeated state
+// sets served by the cache do not count. It is render-thread-only, like the renderer itself.
+func (r *Renderer) Calls() uint64 {
+	if r == nil {
+		return 0
+	}
+	return r.calls
+}
+
+func (r *Renderer) readState() error {
+	var blend, clipOn C.int
+	r.calls++
+	if !C.asyncaoRendererState(r.c(), (*C.Uint8)(&r.drawColor.R), (*C.Uint8)(&r.drawColor.G),
+		(*C.Uint8)(&r.drawColor.B), (*C.Uint8)(&r.drawColor.A), &blend, r.clip.c(), &clipOn) {
+		return errorOr(false)
+	}
+	r.drawBlend = BlendMode(blend)
+	r.clipOn = clipOn != 0
+	if !r.clipOn {
+		r.clip = Rect{}
+	}
+	return nil
+}
 
 // Destroy frees the renderer and every texture it owns.
 func (r *Renderer) Destroy() error {
+	if r == nil {
+		return nil
+	}
+	r.calls++
 	C.SDL_DestroyRenderer(r.c())
+	r.raw = nil
+	r.target = nil
 	return nil
 }
 
 // Submit sends the renderer's pending work to the graphics card without showing a frame. Direct3D 11 frees destroyed
 // textures and the copies made for uploads only at a flush or a Present, so work done between frames needs one.
-func (r *Renderer) Submit() { C.asyncaoSubmit(r.c()) }
+func (r *Renderer) Submit() {
+	if r == nil {
+		return
+	}
+	r.calls++
+	C.asyncaoSubmit(r.c())
+}
 
 // GetInfo reports the renderer's name and the texture formats it accepts.
 func (r *Renderer) GetInfo() (RendererInfo, error) {
+	if r == nil {
+		return RendererInfo{}, errUnknown
+	}
+	r.calls++
 	name := C.SDL_GetRendererName(r.c())
 	if name == nil {
 		return RendererInfo{}, errorOr(false)
@@ -244,48 +319,91 @@ func (r *Renderer) GetInfo() (RendererInfo, error) {
 
 // SetDefaultTextureScaleMode sets the filter for textures created from now on.
 func (r *Renderer) SetDefaultTextureScaleMode(mode ScaleMode) error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
 	return errorOr(C.SDL_SetDefaultTextureScaleMode(r.c(), C.SDL_ScaleMode(mode)))
+}
+
+func (r *Renderer) wrapTexture(raw *C.SDL_Texture) *Texture {
+	t := &Texture{raw: raw, owner: r}
+	t.readState()
+	return t
 }
 
 // CreateTexture creates a w×h texture. On SDL's software renderer a static texture is made streaming, which SDL
 // doesn't run-length encode.
 func (r *Renderer) CreateTexture(format uint32, access int, w, h int32) (*Texture, error) {
-	t := C.asyncaoCreateTexture(r.c(), C.SDL_PixelFormat(format), C.SDL_TextureAccess(access), C.int(w), C.int(h))
-	if t == nil {
+	if r == nil {
+		return nil, errUnknown
+	}
+	raw := C.asyncaoCreateTexture(r.c(), C.SDL_PixelFormat(format), C.SDL_TextureAccess(access), C.int(w), C.int(h))
+	r.calls++
+	if raw == nil {
 		return nil, errorOr(false)
 	}
-	return (*Texture)(t), nil
+	return r.wrapTexture(raw), nil
 }
 
 // CreateTextureFromSurface uploads a surface into a new texture, streaming on SDL's software renderer as CreateTexture
 // makes it.
 func (r *Renderer) CreateTextureFromSurface(s *Surface) (*Texture, error) {
-	t := C.asyncaoCreateTextureFromSurface(r.c(), s.s)
-	if t == nil {
+	if r == nil {
+		return nil, errUnknown
+	}
+	raw := C.asyncaoCreateTextureFromSurface(r.c(), s.s)
+	r.calls++
+	if raw == nil {
 		return nil, errorOr(false)
 	}
-	return (*Texture)(t), nil
+	return r.wrapTexture(raw), nil
 }
 
 // Clear fills the target with the draw colour.
-func (r *Renderer) Clear() error { return errorOr(C.SDL_RenderClear(r.c())) }
+func (r *Renderer) Clear() error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
+	return errorOr(C.SDL_RenderClear(r.c()))
+}
 
 // Present shows the frame. It fails when the GPU can no longer present, such as
 // after a device loss.
-func (r *Renderer) Present() error { return errorOr(C.SDL_RenderPresent(r.c())) }
+func (r *Renderer) Present() error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
+	return errorOr(C.SDL_RenderPresent(r.c()))
+}
 
 // Flush submits queued draws now.
-func (r *Renderer) Flush() error { return errorOr(C.SDL_FlushRenderer(r.c())) }
+func (r *Renderer) Flush() error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
+	return errorOr(C.SDL_FlushRenderer(r.c()))
+}
 
 // Copy draws src of t into dst; nil means the whole texture or target.
 func (r *Renderer) Copy(t *Texture, src, dst *Rect) error {
+	if r == nil {
+		return errUnknown
+	}
 	var s, d C.SDL_FRect
+	r.calls++
 	return errorOr(C.SDL_RenderTexture(r.c(), t.c(), frect(src, &s), frect(dst, &d)))
 }
 
 // CopyEx is Copy with a rotation (degrees, around center or dst's middle when
 // nil) and a flip.
 func (r *Renderer) CopyEx(t *Texture, src, dst *Rect, angle float64, center *Point, flip RendererFlip) error {
+	if r == nil {
+		return errUnknown
+	}
 	var s, d C.SDL_FRect
 	var cp *C.SDL_FPoint
 	var c C.SDL_FPoint
@@ -293,15 +411,20 @@ func (r *Renderer) CopyEx(t *Texture, src, dst *Rect, angle float64, center *Poi
 		c = C.SDL_FPoint{x: C.float(center.X), y: C.float(center.Y)}
 		cp = &c
 	}
+	r.calls++
 	return errorOr(C.SDL_RenderTextureRotated(r.c(), t.c(), frect(src, &s), frect(dst, &d),
 		C.double(angle), cp, C.SDL_FlipMode(flip)))
 }
 
 // Geometry draws indexed triangles, optionally textured, through SDL_RenderGeometry.
 func (r *Renderer) Geometry(t *Texture, vertices []Vertex, indices []int32) error {
+	if r == nil {
+		return errUnknown
+	}
 	if len(vertices) == 0 || len(indices) == 0 {
 		return nil
 	}
+	r.calls++
 	return errorOr(C.SDL_RenderGeometry(r.c(), t.c(),
 		(*C.SDL_Vertex)(unsafe.Pointer(&vertices[0])), C.int(len(vertices)),
 		(*C.int)(unsafe.Pointer(&indices[0])), C.int(len(indices))))
@@ -309,68 +432,132 @@ func (r *Renderer) Geometry(t *Texture, vertices []Vertex, indices []int32) erro
 
 // SetDrawColor sets the colour for Clear, lines and rectangles.
 func (r *Renderer) SetDrawColor(red, green, blue, alpha uint8) error {
-	return errorOr(C.SDL_SetRenderDrawColor(r.c(), C.Uint8(red), C.Uint8(green), C.Uint8(blue), C.Uint8(alpha)))
+	if r == nil {
+		return errUnknown
+	}
+	col := Color{R: red, G: green, B: blue, A: alpha}
+	if r.drawColor == col {
+		return nil
+	}
+	r.calls++
+	if err := errorOr(C.SDL_SetRenderDrawColor(r.c(), C.Uint8(red), C.Uint8(green), C.Uint8(blue), C.Uint8(alpha))); err != nil {
+		return err
+	}
+	r.drawColor = col
+	return nil
 }
 
 // SetDrawBlendMode sets how lines and rectangles blend.
 func (r *Renderer) SetDrawBlendMode(bm BlendMode) error {
-	return errorOr(C.SDL_SetRenderDrawBlendMode(r.c(), C.SDL_BlendMode(bm)))
+	if r == nil {
+		return errUnknown
+	}
+	if r.drawBlend == bm {
+		return nil
+	}
+	r.calls++
+	if err := errorOr(C.SDL_SetRenderDrawBlendMode(r.c(), C.SDL_BlendMode(bm))); err != nil {
+		return err
+	}
+	r.drawBlend = bm
+	return nil
 }
 
 // DrawLine draws a line between two pixels, both included.
 func (r *Renderer) DrawLine(x1, y1, x2, y2 int32) error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
 	return errorOr(C.SDL_RenderLine(r.c(), C.float(x1), C.float(y1), C.float(x2), C.float(y2)))
 }
 
 // DrawRect outlines rect.
 func (r *Renderer) DrawRect(rect *Rect) error {
+	if r == nil {
+		return errUnknown
+	}
 	var f C.SDL_FRect
+	r.calls++
 	return errorOr(C.SDL_RenderRect(r.c(), frect(rect, &f)))
 }
 
 // FillRect fills rect; nil fills the target.
 func (r *Renderer) FillRect(rect *Rect) error {
+	if r == nil {
+		return errUnknown
+	}
 	var f C.SDL_FRect
+	r.calls++
 	return errorOr(C.SDL_RenderFillRect(r.c(), frect(rect, &f)))
 }
 
 // SetClipRect limits drawing to rect; nil removes the limit.
 func (r *Renderer) SetClipRect(rect *Rect) error {
+	if r == nil {
+		return errUnknown
+	}
+	next := Rect{}
+	on := false
+	if rect != nil && rect.W > 0 && rect.H > 0 {
+		next, on = *rect, true
+	}
+	if r.clipOn == on && (!on || r.clip == next) {
+		return nil
+	}
 	var cr *C.SDL_Rect
 	if rect != nil {
 		cr = rect.c()
 	}
-	return errorOr(C.SDL_SetRenderClipRect(r.c(), cr))
+	r.calls++
+	if err := errorOr(C.SDL_SetRenderClipRect(r.c(), cr)); err != nil {
+		return err
+	}
+	r.clip, r.clipOn = next, on
+	return nil
 }
 
 // GetClipRect returns the clip rectangle (empty when clipping is off).
 func (r *Renderer) GetClipRect() Rect {
-	var rect Rect
-	C.SDL_GetRenderClipRect(r.c(), rect.c())
-	return rect
+	if r == nil {
+		return Rect{}
+	}
+	return r.clip
 }
 
 // IsClipEnabled reports whether a clip rectangle is set.
-func (r *Renderer) IsClipEnabled() bool { return bool(C.SDL_RenderClipEnabled(r.c())) }
+func (r *Renderer) IsClipEnabled() bool { return r != nil && r.clipOn }
 
 // SetScale scales every later draw. A viewport set with SetViewport keeps its origin in pixels.
 func (r *Renderer) SetScale(x, y float32) error {
+	if r == nil {
+		return errUnknown
+	}
+	r.calls++
 	return errorOr(C.asyncaoSetScale(r.c(), C.float(x), C.float(y)))
 }
 
 // SetViewport moves the origin of every later draw to rect's corner and clips drawing to rect, in render units; nil
 // resets it to the whole target. Each render target keeps its own.
 func (r *Renderer) SetViewport(rect *Rect) error {
+	if r == nil {
+		return errUnknown
+	}
 	var cr *C.SDL_Rect
 	if rect != nil {
 		cr = rect.c()
 	}
+	r.calls++
 	return errorOr(C.SDL_SetRenderViewport(r.c(), cr))
 }
 
 // GetScale returns the draw scale.
 func (r *Renderer) GetScale() (x, y float32) {
+	if r == nil {
+		return 0, 0
+	}
 	var cx, cy C.float
+	r.calls++
 	C.SDL_GetRenderScale(r.c(), &cx, &cy)
 	return float32(cx), float32(cy)
 }
@@ -378,36 +565,67 @@ func (r *Renderer) GetScale() (x, y float32) {
 // GetOutputSize returns the window's drawable size in pixels, whatever the
 // current target.
 func (r *Renderer) GetOutputSize() (w, h int32, err error) {
+	if r == nil {
+		return 0, 0, errUnknown
+	}
 	var cw, ch C.int
+	r.calls++
 	err = errorOr(C.SDL_GetRenderOutputSize(r.c(), &cw, &ch))
 	return int32(cw), int32(ch), err
 }
 
 // SetRenderTarget draws into t from now on; nil draws into the window.
 func (r *Renderer) SetRenderTarget(t *Texture) error {
-	return errorOr(C.SDL_SetRenderTarget(r.c(), t.c()))
+	if r == nil {
+		return errUnknown
+	}
+	if r.target == t {
+		return nil
+	}
+	r.calls++
+	if err := errorOr(C.SDL_SetRenderTarget(r.c(), t.c())); err != nil {
+		return err
+	}
+	r.target = t
+	return r.readState()
 }
 
-// GetRenderTarget returns the current target (nil = the window).
-func (r *Renderer) GetRenderTarget() *Texture { return (*Texture)(C.SDL_GetRenderTarget(r.c())) }
+// GetRenderTarget returns the current target (nil = the window). Target changes through this binding keep the same
+// wrapper, so its cached texture state stays attached to the target.
+func (r *Renderer) GetRenderTarget() *Texture {
+	if r == nil {
+		return nil
+	}
+	return r.target
+}
 
 // ReadPixels copies rect of the current target (nil = all of it) into pixels,
 // converted to format, with the given row pitch.
 func (r *Renderer) ReadPixels(rect *Rect, format uint32, pixels unsafe.Pointer, pitch int) error {
+	if r == nil {
+		return errUnknown
+	}
 	var cr *C.SDL_Rect
 	if rect != nil {
 		cr = rect.c()
 	}
+	r.calls++
 	s := C.SDL_RenderReadPixels(r.c(), cr)
 	if s == nil {
 		return errorOr(false)
 	}
 	defer C.SDL_DestroySurface(s)
+	r.calls++
 	return errorOr(C.SDL_ConvertPixels(s.w, s.h, s.format, s.pixels, s.pitch,
 		C.SDL_PixelFormat(format), pixels, C.int(pitch)))
 }
 
-func (t *Texture) c() *C.SDL_Texture { return (*C.SDL_Texture)(t) }
+func (t *Texture) c() *C.SDL_Texture {
+	if t == nil {
+		return nil
+	}
+	return t.raw
+}
 
 // TextureState is what a draw of a texture depends on.
 type TextureState struct {
@@ -422,21 +640,37 @@ type TextureState struct {
 	Version int64
 }
 
-// State fills out with the texture's size, mods, modes, access, ID and version in one call; out is the caller's, so
-// nothing is allocated.
-func (t *Texture) State(out *TextureState) {
-	C.asyncaoTextureState(t.c(), (*C.int)(unsafe.Pointer(&out.W)), (*C.int)(unsafe.Pointer(&out.H)),
-		(*C.Uint8)(&out.R), (*C.Uint8)(&out.G), (*C.Uint8)(&out.B), (*C.Uint8)(&out.A),
-		(*C.int)(unsafe.Pointer(&out.Blend)), (*C.int)(unsafe.Pointer(&out.Scale)),
-		(*C.int)(unsafe.Pointer(&out.Access)), (*C.Uint32)(&out.ID), (*C.Sint64)(&out.Version))
+func (t *Texture) readState() {
+	C.asyncaoTextureState(t.c(), (*C.int)(unsafe.Pointer(&t.state.W)), (*C.int)(unsafe.Pointer(&t.state.H)),
+		(*C.Uint8)(&t.state.R), (*C.Uint8)(&t.state.G), (*C.Uint8)(&t.state.B), (*C.Uint8)(&t.state.A),
+		(*C.int)(unsafe.Pointer(&t.state.Blend)), (*C.int)(unsafe.Pointer(&t.state.Scale)),
+		(*C.int)(unsafe.Pointer(&t.state.Access)), (*C.Uint32)(&t.state.ID), (*C.Sint64)(&t.state.Version))
+	t.owner.calls++
 }
 
+// State fills out with the texture's cached size, mods, modes, access, ID and version in one copy; out is the caller's,
+// so nothing is allocated.
+func (t *Texture) State(out *TextureState) { *out = t.state }
+
 // Access reports how the texture was created: TEXTUREACCESS_STATIC, TEXTUREACCESS_STREAMING or TEXTUREACCESS_TARGET.
-func (t *Texture) Access() int { return int(C.asyncaoTextureAccess(t.c())) }
+func (t *Texture) Access() int { return int(t.state.Access) }
 
 // Destroy frees the texture.
 func (t *Texture) Destroy() error {
+	if t == nil {
+		return nil
+	}
+	owner := t.owner
+	wasTarget := owner != nil && owner.target == t
+	if owner != nil {
+		owner.calls++
+	}
 	C.SDL_DestroyTexture(t.c())
+	t.raw = nil
+	if wasTarget {
+		owner.target = nil
+		_ = owner.readState()
+	}
 	return nil
 }
 
@@ -446,46 +680,71 @@ func (t *Texture) Update(rect *Rect, pixels unsafe.Pointer, pitch int) error {
 	if rect != nil {
 		cr = rect.c()
 	}
-	return errorOr(C.asyncaoUpdateTexture(t.c(), cr, pixels, C.int(pitch)))
+	t.owner.calls++
+	if err := errorOr(C.asyncaoUpdateTexture(t.c(), cr, pixels, C.int(pitch))); err != nil {
+		return err
+	}
+	t.state.Version++
+	return nil
 }
 
 // SetBlendMode sets how the texture blends when drawn.
 func (t *Texture) SetBlendMode(bm BlendMode) error {
-	return errorOr(C.SDL_SetTextureBlendMode(t.c(), C.SDL_BlendMode(bm)))
+	if t.state.Blend == bm {
+		return nil
+	}
+	t.owner.calls++
+	if err := errorOr(C.SDL_SetTextureBlendMode(t.c(), C.SDL_BlendMode(bm))); err != nil {
+		return err
+	}
+	t.state.Blend = bm
+	return nil
 }
 
 // GetBlendMode returns the texture's blend mode.
-func (t *Texture) GetBlendMode() (BlendMode, error) {
-	var bm C.SDL_BlendMode
-	err := errorOr(C.SDL_GetTextureBlendMode(t.c(), &bm))
-	return BlendMode(bm), err
-}
+func (t *Texture) GetBlendMode() (BlendMode, error) { return t.state.Blend, nil }
 
 // SetAlphaMod multiplies the texture's alpha when drawn.
 func (t *Texture) SetAlphaMod(alpha uint8) error {
-	return errorOr(C.SDL_SetTextureAlphaMod(t.c(), C.Uint8(alpha)))
+	if t.state.A == alpha {
+		return nil
+	}
+	t.owner.calls++
+	if err := errorOr(C.SDL_SetTextureAlphaMod(t.c(), C.Uint8(alpha))); err != nil {
+		return err
+	}
+	t.state.A = alpha
+	return nil
 }
 
 // GetAlphaMod returns the alpha multiplier.
-func (t *Texture) GetAlphaMod() (uint8, error) {
-	var a C.Uint8
-	err := errorOr(C.SDL_GetTextureAlphaMod(t.c(), &a))
-	return uint8(a), err
-}
+func (t *Texture) GetAlphaMod() (uint8, error) { return t.state.A, nil }
 
 // SetColorMod multiplies the texture's colour when drawn.
 func (t *Texture) SetColorMod(red, green, blue uint8) error {
-	return errorOr(C.SDL_SetTextureColorMod(t.c(), C.Uint8(red), C.Uint8(green), C.Uint8(blue)))
+	if t.state.R == red && t.state.G == green && t.state.B == blue {
+		return nil
+	}
+	t.owner.calls++
+	if err := errorOr(C.SDL_SetTextureColorMod(t.c(), C.Uint8(red), C.Uint8(green), C.Uint8(blue))); err != nil {
+		return err
+	}
+	t.state.R, t.state.G, t.state.B = red, green, blue
+	return nil
 }
 
 // SetScaleMode sets the texture's filter.
 func (t *Texture) SetScaleMode(mode ScaleMode) error {
-	return errorOr(C.SDL_SetTextureScaleMode(t.c(), C.SDL_ScaleMode(mode)))
+	if t.state.Scale == mode {
+		return nil
+	}
+	t.owner.calls++
+	if err := errorOr(C.SDL_SetTextureScaleMode(t.c(), C.SDL_ScaleMode(mode))); err != nil {
+		return err
+	}
+	t.state.Scale = mode
+	return nil
 }
 
 // GetScaleMode returns the texture's filter.
-func (t *Texture) GetScaleMode() (ScaleMode, error) {
-	var m C.SDL_ScaleMode
-	err := errorOr(C.SDL_GetTextureScaleMode(t.c(), &m))
-	return ScaleMode(m), err
-}
+func (t *Texture) GetScaleMode() (ScaleMode, error) { return t.state.Scale, nil }
