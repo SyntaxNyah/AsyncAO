@@ -162,7 +162,9 @@ type Deps struct {
 	// ThemeImages resolves resident theme and bound images for markup painters.
 	ThemeImages *uikit.TextureImages
 	// Markup resolves markup fonts and lands theme images; nil in tests that do not use markup screens.
-	Markup *MarkupServices
+	Markup  *MarkupServices
+	offline bool
+	now     func() time.Time
 }
 
 // sockets is the factory from Deps; tests that build an App without one get direct connections.
@@ -1155,23 +1157,25 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a.uiScalePct = d.Prefs.Load().UIScalePct
 	ctx.Scale.SetUI(a.uiScalePct)
 	a.applyFontConfig() // dyslexia toggle or manual font path, resolved once
-	a.RefreshServers()
-	// Restore-on-launch: Frame reconnects one tab per frame. Capped so we never queue a connect allocateTab would
-	// reject.
-	if d.Prefs.Load().RestoreTabs || d.RestoreTabs {
-		q := d.Prefs.Load().OpenTabList()
-		if cap := d.Prefs.Load().TabCap(); len(q) > cap {
-			q = q[:cap]
+	if !d.offline {
+		a.RefreshServers()
+		// Restore-on-launch: Frame reconnects one tab per frame. Capped so we never queue a connect allocateTab would
+		// reject.
+		if d.Prefs.Load().RestoreTabs || d.RestoreTabs {
+			q := d.Prefs.Load().OpenTabList()
+			if cap := d.Prefs.Load().TabCap(); len(q) > cap {
+				q = q[:cap]
+			}
+			a.restoreQueue = q
+			if !d.Prefs.Load().RestoreTabs {
+				d.Prefs.SetOpenTabs(nil) // saved only for this relaunch: restore-on-launch is off
+			}
 		}
-		a.restoreQueue = q
-		if !d.Prefs.Load().RestoreTabs {
-			d.Prefs.SetOpenTabs(nil) // saved only for this relaunch: restore-on-launch is off
-		}
-	}
-	// Auto-connect-on-launch dials the last server only if tab restore queued nothing; tab restore wins if both are on.
-	if d.Prefs.Load().AutoConnectOnLaunch && len(a.restoreQueue) == 0 {
-		if _, url := d.Prefs.Load().LastServer(); url != "" {
-			a.autoConnectPending = true
+		// Auto-connect-on-launch dials the last server only if tab restore queued nothing; tab restore wins if both are on.
+		if d.Prefs.Load().AutoConnectOnLaunch && len(a.restoreQueue) == 0 {
+			if _, url := d.Prefs.Load().LastServer(); url != "" {
+				a.autoConnectPending = true
+			}
 		}
 	}
 	a.applyChromePreset(d.Prefs.Load().ChromeTheme()) // #M3: apply the saved client chrome theme at launch

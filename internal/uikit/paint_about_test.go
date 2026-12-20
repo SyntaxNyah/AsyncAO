@@ -68,6 +68,16 @@ func buildAboutPaintFixture(t testing.TB) *aboutPaintFixture {
 	if err != nil {
 		t.Fatalf("load default theme: %v", err)
 	}
+	return buildAboutPaintFixtureWithPackage(t, pkg)
+}
+
+func buildBenchAboutPaintFixture(t testing.TB) *aboutPaintFixture {
+	t.Helper()
+	return buildAboutPaintFixtureWithPackage(t, loadBenchAboutPackage(t))
+}
+
+func buildAboutPaintFixtureWithPackage(t testing.TB, pkg *theme.Package) *aboutPaintFixture {
+	t.Helper()
 	version, graphics := "test", "SDL"
 	hasGraphics := true
 	tooltip, angle, caption := "Pet Mayo!", "0deg", "You petted Mayo!"
@@ -117,7 +127,7 @@ func buildAboutPaintFixture(t testing.TB) *aboutPaintFixture {
 
 // BenchmarkAboutRestyleRelayout measures a complete style and layout pass, not instance construction.
 func BenchmarkAboutRestyleRelayout(b *testing.B) {
-	fixture := buildAboutPaintFixture(b)
+	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
 	b.ResetTimer()
@@ -131,7 +141,7 @@ func BenchmarkAboutRestyleRelayout(b *testing.B) {
 
 // BenchmarkAboutRestyle measures the cascade alone, with every node invalidated.
 func BenchmarkAboutRestyle(b *testing.B) {
-	fixture := buildAboutPaintFixture(b)
+	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
@@ -143,7 +153,7 @@ func BenchmarkAboutRestyle(b *testing.B) {
 
 // BenchmarkAboutRelayout measures layout alone at an unchanged width.
 func BenchmarkAboutRelayout(b *testing.B) {
-	fixture := buildAboutPaintFixture(b)
+	fixture := buildBenchAboutPaintFixture(b)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
@@ -153,7 +163,7 @@ func BenchmarkAboutRelayout(b *testing.B) {
 
 // BenchmarkAboutResizeDrag measures layout alone while the width keeps changing.
 func BenchmarkAboutResizeDrag(b *testing.B) {
-	fixture := buildAboutPaintFixture(b)
+	fixture := buildBenchAboutPaintFixture(b)
 	widths := [...]float32{harnessW, aboutPaintWidthWide, aboutPaintWidthNarrow, aboutPaintWidthWider}
 	viewport := layout.Rect{W: harnessW, H: harnessH}
 	b.ResetTimer()
@@ -165,7 +175,7 @@ func BenchmarkAboutResizeDrag(b *testing.B) {
 
 // BenchmarkAboutBindingChange measures a real frame after an equal-width bound text change.
 func BenchmarkAboutBindingChange(b *testing.B) {
-	fixture := buildAboutPaintFixture(b)
+	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: harnessW, H: harnessH}
 	versions := [...]string{aboutPaintVersionA, aboutPaintVersionB}
@@ -178,7 +188,7 @@ func BenchmarkAboutBindingChange(b *testing.B) {
 
 // BenchmarkAboutHover measures pointer hit-testing, restyle and a real frame as hover moves between cards.
 func BenchmarkAboutHover(b *testing.B) {
-	fixture := buildAboutPaintFixture(b)
+	fixture := buildBenchAboutPaintFixture(b)
 	ctx := NewBareCtx(nil, nil)
 	viewport := layout.Rect{W: harnessW, H: aboutPaintHoverHeight}
 	fixture.instance.BeginFrame(ctx, viewport, time.Unix(0, 0))

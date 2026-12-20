@@ -15,6 +15,18 @@ The package map with roles is in CLAUDE.md. The packages the Step 3b work added:
   the `Music` owner policy; no SDL.
 - `internal/audio` — `SoundChannel` and `MusicChannel` playing off the frame loop; SDL mixer only.
 
+## Screenshots and frozen benchmarks
+
+Render a screen through the production App construction, system font database and software renderer with local-only assets and a temporary data folder:
+
+```bash
+go test -v -tags screenshot -run '^TestScreenshot$' ./internal/ui/ -args -screen=about -size=1280x720 -size=1920x1080 -scroll=0,1500 -out=../../_scratch/shots
+```
+
+Repeat `-size` or separate sizes with commas; `-scroll` accepts comma-separated logical-pixel offsets. Output paths are relative to `internal/ui`, the test binary's working directory. `-hover=<element id>` and `-theme=<folder>` select hover and a custom theme. Captures default to 500ms on the fake clock so entry animations have finished; `-at=150ms` selects an exact offset instead. Element ids and exact scrolling apply to markup screens (currently About).
+
+The `About*` benchmarks load `internal/uikit/testdata/bench/about`, a frozen copy of the default About markup and CSS. Design changes therefore do not move benchmark numbers; replace the copy only with old and new benchmark numbers recorded alongside it. Behavioral About tests continue to use the live theme.
+
 ## Thread model
 
 ```

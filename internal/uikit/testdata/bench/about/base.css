@@ -1,0 +1,53 @@
+screen {
+  display: block;
+  background-color: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+
+button {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--control-padding-inline);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  white-space: normal;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  transition-property: background-color, color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: ease;
+}
+button:hover {
+  background-color: var(--color-control-hover);
+}
+button:focus {
+  background-color: var(--color-control-hover);
+  color: var(--color-accent);
+}
+button:active {
+  background-color: var(--color-accent);
+  color: var(--color-page);
+}
+
+.accent { color: var(--color-accent); }
+.dim { color: var(--color-text-secondary); }
+
+.card-title {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-section);
+}
+
+.bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}

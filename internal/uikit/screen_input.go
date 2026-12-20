@@ -173,15 +173,44 @@ func (s *ScreenInstance) handleWheel(c *Ctx, event *sdl.MouseWheelEvent) bool {
 	next := old
 	next.Y -= float32(ticks * ScrollStepPx)
 	next.Y = min(max(next.Y, 0), max(0, box.ScrollSize.Y-box.Content.H))
-	delta := next.Y - old.Y
-	if delta == 0 {
+	if next == old {
 		return true
 	}
-	s.scroll[scroll.box] = next
-	if !s.draw.OffsetChildren(&s.tree, scroll.box, layout.Point{Y: -delta}) {
-		s.draw.Build(&s.tree, s.paintNodes)
+	if scroll.template.id != "" {
+		s.SetScroll(scroll.template.id, next)
+	} else {
+		s.setScroll(scroll, next)
 	}
 	return true
+}
+
+// SetScroll sets the logical scroll offset of the element with id and reports whether that element exists.
+func (s *ScreenInstance) SetScroll(id string, offset layout.Point) bool {
+	if s == nil {
+		return false
+	}
+	for _, node := range s.nodes {
+		if node.template.pseudo == "" && node.template.id == id && node.box >= 0 && int(node.box) < len(s.scroll) {
+			s.setScroll(node, offset)
+			return true
+		}
+	}
+	return false
+}
+
+func (s *ScreenInstance) setScroll(node *instanceNode, next layout.Point) {
+	box := &s.tree.Boxes[node.box]
+	next.X = min(max(next.X, 0), max(0, box.ScrollSize.X-box.Content.W))
+	next.Y = min(max(next.Y, 0), max(0, box.ScrollSize.Y-box.Content.H))
+	old := s.scroll[node.box]
+	delta := layout.Point{X: next.X - old.X, Y: next.Y - old.Y}
+	if delta == (layout.Point{}) {
+		return
+	}
+	s.scroll[node.box] = next
+	if !s.draw.OffsetChildren(&s.tree, node.box, layout.Point{X: -delta.X, Y: -delta.Y}) {
+		s.draw.Build(&s.tree, s.paintNodes)
+	}
 }
 
 func (s *ScreenInstance) handleKeyboard(c *Ctx, event *sdl.KeyboardEvent) bool {

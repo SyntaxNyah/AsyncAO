@@ -319,11 +319,7 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 	toasts := toast.New(toast.App{ID: appID, Name: windowTitle, Icon: appIcon})
 	defer toasts.Close()
 
-	fontDatabase := uikit.NewFontDatabase()
-	themeImages := uikit.NewTextureImages(store, assetMedia)
-	markup := ui.NewMarkupServices(uiCtx, fontDatabase, store, themeImages, startup.pkg, startup.dir, prefs.Load().TexBudgetMiB(), prefs.Load().PreferAnimated)
-
-	app := ui.NewApp(uiCtx, ui.Deps{
+	app, closeApp := ui.NewAppWithMarkup(uiCtx, ui.Deps{
 		Profiler:         profiler,
 		Prefs:            prefs,
 		Media:            assetMedia,
@@ -355,14 +351,9 @@ func run(rt *host.Runtime, serverURL, masterURL, themeFlag string, gpuOpts host.
 		RendererStalled:  rendererStalled,
 		ConfigQuarantine: configQuarantine,
 		AutoMounts:       autoMounts,
-		FontDatabase:     fontDatabase,
 		ThemePackage:     startup.pkg,
-		ThemeImages:      themeImages,
-		Markup:           markup,
-	})
-	defer app.CloseToolWindows()
-	defer app.CloseFontDatabase()
-	defer markup.Close()
+	}, ui.AppOptions{ThemeDir: startup.dir})
+	defer closeApp()
 	if !vsync {
 		app.Scheduler.MinGap = frameCap
 	}

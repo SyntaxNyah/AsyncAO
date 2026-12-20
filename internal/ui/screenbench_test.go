@@ -193,23 +193,17 @@ func runScreenBenchmark() (screenBenchmarkResult, error) {
 	mixer, _ := (host.AudioDevices{}).OpenMixer()
 	audio := render.NewAudio(mediaManager, results, mixer)
 	defer audio.Close()
-	fontDatabase := uikit.NewFontDatabase()
-	defer fontDatabase.Close()
 	pkg, err := theme.LoadDefaultPackage()
 	if err != nil {
 		return screenBenchmarkResult{}, err
 	}
-	images := uikit.NewTextureImages(store, mediaManager)
-	markup := NewMarkupServices(ctx, fontDatabase, store, images, pkg, "", prefs.Load().TexBudgetMiB(), prefs.Load().PreferAnimated)
-	defer markup.Close()
-	app := NewApp(ctx, Deps{
+	app, closeApp := NewAppWithMarkup(ctx, Deps{
 		Prefs: prefs, Media: mediaManager, Results: results, Cache: cached, Memory: memory, Disk: disk,
 		Decoder: decoder, Folders: folders, RecordingsDir: filepath.Join(dir, "recordings"), Web: web, Hosts: hosts,
 		Store: store, Viewport: render.NewViewport(store, false), Audio: audio, GraphicsName: "dummy",
-		Desktop: host.Desktop{}, MasterURL: os.Getenv(screenBenchmarkMasterEnv), FontDatabase: fontDatabase,
-		ThemePackage: pkg, ThemeImages: images, Markup: markup,
-	})
-	defer app.CloseToolWindows()
+		Desktop: host.Desktop{}, MasterURL: os.Getenv(screenBenchmarkMasterEnv), ThemePackage: pkg,
+	}, AppOptions{})
+	defer closeApp()
 	app.SetPump(render.NewPump(store, results, cached, folders, app.IsLiveBase))
 	app.updateChecked = true
 	app.activeState().presenceInit = true

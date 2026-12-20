@@ -503,6 +503,9 @@ func (a *App) themePage(stem string) (*render.TexturePage, bool) {
 // now is the frame's clock snapshot, or real time outside a frame.
 func (a *App) now() time.Time {
 	if a.frameNow.IsZero() {
+		if a.d.now != nil {
+			return a.d.now()
+		}
 		return time.Now()
 	}
 	return a.frameNow

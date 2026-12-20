@@ -125,6 +125,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		resetTabLabelDrag()
 	}
 	a.frameNow = time.Now()
+	if a.d.now != nil {
+		a.frameNow = a.d.now()
+	}
 	// Before anything is drawn, so a change made during this frame earns the next one.
 	a.Scheduler.Begin(a.frameNow)
 	a.lastFrameDrawn = a.frameNow
