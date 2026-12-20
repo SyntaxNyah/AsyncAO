@@ -437,6 +437,30 @@ func readPaintPixel(t *testing.T, ren *sdl.Renderer, x, y int32) [paintTestBytes
 	return pixel
 }
 
+func TestRoundRectTransparentFillLeavesInterior(t *testing.T) {
+	const (
+		boxSize      = 20
+		boxRadius    = 4
+		borderWidth  = 2
+		borderAlpha  = 128
+		centre       = 10
+		greenChannel = 0xff
+	)
+	c := drawnCtx(t)
+	_ = c.Ren.SetDrawBlendMode(sdl.BLENDMODE_NONE)
+	_ = c.Ren.SetDrawColor(0, greenChannel, 0, alphaOpaque)
+	_ = c.Ren.Clear()
+	c.Draw.RoundRect(sdl.Rect{W: boxSize, H: boxSize}, boxRadius, borderWidth, sdl.Color{},
+		sdl.Color{R: alphaOpaque, A: borderAlpha})
+	pixel := readPaintPixel(t, c.Ren, centre, centre)
+	assertPaintChannel(t, "rounded border interior green", pixel[1], greenChannel)
+	assertPaintChannel(t, "rounded border interior red", pixel[0], 0)
+	edge := readPaintPixel(t, c.Ren, centre, 0)
+	if edge[0] == 0 {
+		t.Error("rounded border edge was not painted")
+	}
+}
+
 func assertPaintChannel(t *testing.T, name string, got byte, want int) {
 	t.Helper()
 	difference := int(got) - want

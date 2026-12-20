@@ -347,13 +347,72 @@ func TestScreenBindingChangeUpdatesOnlyChangedBoxes(t *testing.T) {
 	}
 }
 
+type screenCountingMeasurer struct{ calls int }
+
+func (m *screenCountingMeasurer) Measure(font style.FontKey, text string, wrapW float32) (float32, float32) {
+	m.calls++
+	return paintMeasurer{}.Measure(font, text, wrapW)
+}
+
+func (m *screenCountingMeasurer) MinContent(font style.FontKey, text string) float32 {
+	m.calls++
+	return paintMeasurer{}.MinContent(font, text)
+}
+
+func (m *screenCountingMeasurer) LineHeight(font style.FontKey) float32 {
+	m.calls++
+	return paintMeasurer{}.LineHeight(font)
+}
+
+type screenImageMeasurer struct {
+	screenCountingMeasurer
+	width, height float32
+	key           string
+}
+
+func (m *screenImageMeasurer) MeasureImage(key string) (float32, float32) {
+	m.key = key
+	return m.width, m.height
+}
+
+func TestScreenImageArrivalSizesPercentGridItem(t *testing.T) {
+	const intrinsicSize = 80
+	measurer := &screenImageMeasurer{}
+	h := newScreenHarness(t, `<screen name="about"><div id="grid"><img id="image" src="image.png"></div></screen>`,
+		`#grid { display: grid; width: 160px; height: 160px; } #image { width: 100%; height: 160px; background: #ffffff; }`, nil, measurer)
+	before, ok := h.instance.RectForID("image")
+	if !ok || before.W != 0 {
+		t.Fatalf("image rect before arrival = %+v, present %v; want zero width", before, ok)
+	}
+	measurer.width, measurer.height = intrinsicSize, intrinsicSize
+	h.begin()
+	after, ok := h.instance.RectForID("image")
+	if !ok || after.W != intrinsicSize {
+		t.Fatalf("image rect after arrival = %+v, present %v; want width %d", after, ok, intrinsicSize)
+	}
+}
+
+func TestScreenBoundImageUsesCurrentMeasureKey(t *testing.T) {
+	const imageSize = 80
+	measurer := &screenImageMeasurer{width: imageSize, height: imageSize}
+	h := newScreenHarness(t, `<screen name="about"><div id="grid"><img id="image" src="{label}"></div></screen>`,
+		`#grid { display: grid; width: 160px; } #image { width: 100%; height: 20px; background: #ffffff; }`, nil, measurer)
+	h.text = "blue"
+	h.begin()
+	if measurer.key != "blue" {
+		t.Fatalf("image measurement key = %q, want current binding %q", measurer.key, "blue")
+	}
+}
+
 func TestScreenHoverUpdatesOnlyHoveredButtons(t *testing.T) {
+	measurer := &screenCountingMeasurer{}
 	h := newScreenHarness(t, `<screen name="about"><button id="one">One</button><button id="two">Two</button><div id="other">fixed</div></screen>`,
-		`button { width: 100px; height: 20px; background: #000000; } button:hover { background: #ffffff; } #other { height: 20px; }`, nil, paintMeasurer{})
+		`button { width: 100px; height: 20px; background: #000000; } button:hover { background: #ffffff; } #other { height: 20px; }`, nil, measurer)
 	one := h.node("one")
 	two := h.node("two")
 	other := h.node("other")
 	otherRevision := h.instance.tree.Boxes[other.box].Revision
+	measurer.calls = 0
 	white := style.Color{R: alphaOpaque, G: alphaOpaque, B: alphaOpaque, A: alphaOpaque}
 	black := style.Color{A: alphaOpaque}
 	move := func(node *instanceNode) {
@@ -370,6 +429,9 @@ func TestScreenHoverUpdatesOnlyHoveredButtons(t *testing.T) {
 	if one.computed.Background.Color != black || two.computed.Background.Color != white {
 		t.Fatalf("second hover colours = %v, %v", one.computed.Background.Color, two.computed.Background.Color)
 	}
+	if measurer.calls != 0 {
+		t.Fatalf("paint-only hover ran text measurement %d times", measurer.calls)
+	}
 	if h.instance.tree.Boxes[other.box].Revision != otherRevision {
 		t.Fatal("hover invalidated an unrelated node")
 	}
@@ -381,6 +443,60 @@ func TestScreenHoverUpdatesOnlyHoveredButtons(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("hover did not update the draw colour")
+	}
+}
+
+func TestScreenStateLayoutChangesStillRelayout(t *testing.T) {
+	const hoverWidth = 200
+	tests := []struct {
+		name string
+		css  string
+	}{
+		{"direct width", `button { width: 100px; height: 20px; background: #ffffff; } button:hover { width: 200px; }`},
+		{"custom property", `:root { --button-w: 100px; } button { width: var(--button-w); height: 20px; background: #ffffff; } button:hover { --button-w: 200px; }`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newScreenHarness(t, `<screen name="about"><button id="one">One</button></screen>`, test.css, nil, paintMeasurer{})
+			before, ok := h.instance.RectForID("one")
+			if !ok {
+				t.Fatal("button missing before hover")
+			}
+			h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: before.X + before.W/2, Y: before.Y + before.H/2})
+			h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, 0))
+			after, ok := h.instance.RectForID("one")
+			if !ok || after.W != hoverWidth {
+				t.Fatalf("hovered button rect = %+v, present %v; want width %d", after, ok, hoverWidth)
+			}
+		})
+	}
+}
+
+func TestScreenBoundAttributeRecomputesCandidates(t *testing.T) {
+	h := newScreenHarness(t, `<screen name="about"><div id="tip" title="{label}">Text</div></screen>`,
+		`[title="red"] { color: #ff0000; } [title="blue"] { color: #0000ff; }`, nil, paintMeasurer{})
+	h.text = "blue"
+	h.begin()
+	got := h.node("tip").computed.Color
+	want := style.Color{B: alphaOpaque, A: alphaOpaque}
+	if got != want {
+		t.Fatalf("bound attribute colour = %+v, want %+v", got, want)
+	}
+}
+
+func TestScreenResizeRecomputesCandidates(t *testing.T) {
+	const (
+		narrowWidth = 150
+		narrowBoxW  = 50
+	)
+	h := newScreenHarness(t, `<screen name="about"><div id="box">Text</div></screen>`,
+		`#box { width: 100px; height: 20px; background: #ffffff; } @media (max-width: 200px) { #box { width: 50px; } }`, nil, paintMeasurer{})
+	viewport := screenTestViewport()
+	viewport.W = narrowWidth
+	h.instance.BeginFrame(h.ctx, viewport, time.Unix(0, 0))
+	got, ok := h.instance.RectForID("box")
+	if !ok || got.W != narrowBoxW {
+		t.Fatalf("resized box rect = %+v, present %v; want width %d", got, ok, narrowBoxW)
 	}
 }
 

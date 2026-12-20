@@ -17,12 +17,18 @@ const (
 	falseClassValue       = "false"
 )
 
+// ImageMeasurer returns an image's intrinsic size, or zero while it is unavailable.
+type ImageMeasurer interface {
+	MeasureImage(key string) (width, height float32)
+}
+
 // ScreenInstance is the game-thread state of one compiled screen.
 type ScreenInstance struct {
 	template          *ScreenTemplate
 	bindings          *Bindings
 	navigate          func(string)
 	measurer          layout.TextMeasurer
+	imageMeasurer     ImageMeasurer
 	root              *instanceNode
 	nodes             []*instanceNode
 	bindingNodes      [][]*instanceNode
@@ -49,39 +55,43 @@ type ScreenInstance struct {
 	viewport          layout.Rect
 	initialized       bool
 	layoutNeeded      bool
+	paintNeeded       bool
 	boxesNeeded       bool
 	revision          uint64
 }
 
 type instanceNode struct {
-	template       *screenNode
-	parent         *instanceNode
-	children       []*instanceNode
-	info           style.NodeInfo
-	computed       style.Computed
-	vars           style.Vars
-	candidates     []style.RuleID
-	box            int32
-	row            *rowContext
-	capture        WidgetID
-	state          style.State
-	dirty          bool
-	childDirty     bool
-	paragraphDirty bool
-	layoutRevision uint64
-	text           string
-	image          string
-	imageKey       string
-	imageType      assets.AssetType
-	element        GoElement
-	attrs          ElementAttrs
-	actionArgs     [][]Value
-	textScratch    []byte
-	textPrevious   string
-	imageScratch   []byte
-	imagePrevious  string
-	attrScratch    [][]byte
-	attrPrevious   []string
+	template        *screenNode
+	parent          *instanceNode
+	children        []*instanceNode
+	info            style.NodeInfo
+	computed        style.Computed
+	vars            style.Vars
+	candidates      []style.RuleID
+	candidatesValid bool
+	box             int32
+	row             *rowContext
+	capture         WidgetID
+	state           style.State
+	dirty           bool
+	childDirty      bool
+	paragraphDirty  bool
+	layoutRevision  uint64
+	text            string
+	image           string
+	imageKey        string
+	imageWidth      float32
+	imageHeight     float32
+	imageType       assets.AssetType
+	element         GoElement
+	attrs           ElementAttrs
+	actionArgs      [][]Value
+	textScratch     []byte
+	textPrevious    string
+	imageScratch    []byte
+	imagePrevious   string
+	attrScratch     [][]byte
+	attrPrevious    []string
 }
 
 type rowContext struct {
@@ -104,6 +114,7 @@ func NewScreenInstance(template *ScreenTemplate, bindings *Bindings, navigate fu
 		bindings = &Bindings{byName: map[string]int{}}
 	}
 	instance := &ScreenInstance{template: template, bindings: bindings, navigate: navigate, measurer: measurer}
+	instance.imageMeasurer, _ = measurer.(ImageMeasurer)
 	if template == nil {
 		return instance
 	}
@@ -141,7 +152,8 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			s.markDirty(s.root)
 		}
 	}
-	if s.layoutNeeded {
+	s.imagesChanged()
+	if s.layoutNeeded || s.paintNeeded {
 		s.resolveTree(c)
 		fullBoxes := s.boxesNeeded
 		if fullBoxes {
@@ -149,9 +161,12 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		} else {
 			s.updateChangedBoxes()
 		}
-		layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
-		s.clampScroll()
+		if s.layoutNeeded {
+			layout.Layout(&s.tree, viewport, s.measurer, s.scroll)
+			s.clampScroll()
+		}
 		s.layoutNeeded = false
+		s.paintNeeded = false
 		updated := !fullBoxes && s.draw.UpdateLeaves(&s.tree, s.paintNodes, s.changedBoxIndices(), &s.leafDraw)
 		if !updated && !s.draw.Build(&s.tree, s.paintNodes) {
 			s.draw.Ops = s.draw.Ops[:0]
@@ -380,7 +395,7 @@ func (s *ScreenInstance) readBindings(mark bool) {
 		s.validValues[index] = true
 		if mark {
 			for _, node := range s.bindingNodes[index] {
-				s.markNodeDirty(node)
+				s.markNodeDirty(node, true)
 			}
 		}
 	}
@@ -404,10 +419,28 @@ func (s *ScreenInstance) rememberListVersions() {
 	}
 }
 
+func (s *ScreenInstance) imagesChanged() {
+	if s.imageMeasurer == nil {
+		return
+	}
+	for _, node := range s.nodes {
+		if node.imageKey == "" {
+			continue
+		}
+		width, height := s.imageMeasurer.MeasureImage(node.imageKey)
+		if width == node.imageWidth && height == node.imageHeight {
+			continue
+		}
+		node.imageWidth, node.imageHeight = width, height
+		s.markNodeDirty(node, true)
+	}
+}
+
 func (s *ScreenInstance) setWindowSize(viewport layout.Rect) {
 	for _, node := range s.nodes {
 		node.info.WindowWidth = viewport.W
 		node.info.WindowHeight = viewport.H
+		node.candidatesValid = false
 	}
 }
 
@@ -422,11 +455,14 @@ func (s *ScreenInstance) markDirty(root *instanceNode) {
 	}
 }
 
-func (s *ScreenInstance) markNodeDirty(node *instanceNode) {
+func (s *ScreenInstance) markNodeDirty(node *instanceNode, layout bool) {
 	if node == nil {
 		return
 	}
-	s.layoutNeeded = true
+	s.paintNeeded = true
+	if layout {
+		s.layoutNeeded = true
+	}
 	node.dirty = true
 	for parent := node.parent; parent != nil; parent = parent.parent {
 		parent.childDirty = true
@@ -483,7 +519,10 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		if s.evalCondition(class.condition, class.condition.root, node) {
 			value = trueClassValue
 		}
-		node.info.Attrs[class.attr].Value = value
+		if node.info.Attrs[class.attr].Value != value {
+			node.info.Attrs[class.attr].Value = value
+			node.candidatesValid = false
+		}
 	}
 	s.updateNodeValues(node)
 	for _, variable := range template.inlineVars {
@@ -492,7 +531,10 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 		values := [...]style.Value{converted}
 		node.vars.SetResolved(variable.name, values[:])
 	}
-	node.candidates = s.template.sheet.Candidates(node.info, node.candidates[:0])
+	if !node.candidatesValid {
+		node.candidates = s.template.sheet.Candidates(node.info, node.candidates[:0])
+		node.candidatesValid = true
+	}
 	var parentComputed *style.Computed
 	if parent != nil {
 		parentComputed = &parent.computed
@@ -512,7 +554,9 @@ func (s *ScreenInstance) resolveNode(node *instanceNode, parent *instanceNode, c
 	if template.element != nil {
 		s.resolveElementAttrs(node)
 	}
-	s.invalidateLayout(node)
+	if s.layoutNeeded {
+		s.invalidateLayout(node)
+	}
 	node.dirty = false
 	node.childDirty = false
 	for _, child := range node.children {
@@ -563,7 +607,11 @@ func (s *ScreenInstance) updateNodeValues(node *instanceNode) {
 	}
 	for _, attr := range template.boundAttrs {
 		value := &node.info.Attrs[attr.index].Value
-		*value = s.evalExpressionCached(attr.expression, node, &node.attrScratch[attr.index], *value, &node.attrPrevious[attr.index])
+		next := s.evalExpressionCached(attr.expression, node, &node.attrScratch[attr.index], *value, &node.attrPrevious[attr.index])
+		if *value != next {
+			*value = next
+			node.candidatesValid = false
+		}
 	}
 }
 
@@ -849,8 +897,20 @@ func (s *ScreenInstance) appendBox(node *instanceNode, parent int32, oldBoxes []
 		box.Text = node.text
 	}
 	paint := s.paintNode(node)
-	if node.element != nil && box.Measure == nil {
-		box.Measure = func(avail layout.Rect) (float32, float32) { return node.element.Measure(node.attrs, avail) }
+	if node.element != nil {
+		if box.Measure == nil {
+			box.Measure = func(avail layout.Rect) (float32, float32) { return node.element.Measure(node.attrs, avail) }
+		}
+	} else {
+		box.Measure = nil
+		if paint.Image != "" && s.imageMeasurer != nil {
+			box.Measure = func(layout.Rect) (float32, float32) {
+				if node.imageKey == "" {
+					return 0, 0
+				}
+				return s.imageMeasurer.MeasureImage(node.imageKey)
+			}
+		}
 	}
 	s.tree.Boxes = append(s.tree.Boxes, box)
 	s.paintNodes = append(s.paintNodes, paint)

@@ -36,23 +36,27 @@ func (c *context) sizeGridTracks(tracks []gridTrack, items []gridItem, along axi
 			track.fixed = true
 		}
 	}
+	for itemIndex := range items {
+		item := &items[itemIndex]
+		start, span := item.col, item.colSpan
+		if along == vertical {
+			start, span = item.row, item.rowSpan
+		}
+		if span != 1 || start < 0 || int(start) >= len(tracks) {
+			continue
+		}
+		track := &tracks[start]
+		if track.fixed {
+			continue
+		}
+		contribution := c.gridContribution(item, along, !track.maxContent)
+		track.base = max(track.base, contribution)
+	}
 	for trackIndex := range tracks {
 		track := &tracks[trackIndex]
 		if track.fixed {
 			nonFR += track.size
 			continue
-		}
-		for itemIndex := range items {
-			item := &items[itemIndex]
-			start, span := item.col, item.colSpan
-			if along == vertical {
-				start, span = item.row, item.rowSpan
-			}
-			if start != int32(trackIndex) || span != 1 {
-				continue
-			}
-			contribution := c.gridContribution(item, along, !track.maxContent, containing, definiteH)
-			track.base = max(track.base, contribution)
 		}
 		track.size = track.base
 		if track.fr == 0 {
@@ -102,7 +106,7 @@ func (c *context) sizeGridTracks(tracks []gridTrack, items []gridItem, along axi
 	}
 }
 
-func (c *context) gridContribution(item *gridItem, along axis, minimum bool, containing Rect, definiteH bool) float32 {
+func (c *context) gridContribution(item *gridItem, along axis, minimum bool) float32 {
 	b := &c.tree.Boxes[item.box]
 	var size float32
 	if along == vertical {
@@ -110,9 +114,11 @@ func (c *context) gridContribution(item *gridItem, along axis, minimum bool, con
 	} else {
 		size = c.intrinsic(item.box, along, minimum)
 		length := b.Style.Width
-		if value, ok := c.resolveLength(length, containing.W, containing, true, b.Style.Font.Size); ok {
-			size = c.clampDimension(b.Style, along, value, containing, definiteH)
+		value, ok := c.resolveLength(length, 0, Rect{}, false, b.Style.Font.Size)
+		if ok {
+			size = value
 		}
+		size = c.clampDimensionValue(b.Style.MinW, b.Style.MaxW, along, size, Rect{}, false, b.Style.Font.Size)
 	}
 	return size + item.margins[sideFor(along, true)] + item.margins[sideFor(along, false)]
 }

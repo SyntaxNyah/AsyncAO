@@ -150,10 +150,9 @@ func (c *valueCompiler) compileFunction(tokens []theme.Token) (int32, bool) {
 		if _, ok := transformName(name); ok {
 			return c.compileTransform(open, inside)
 		}
-		// Layout functions such as repeat() and timing functions such as steps()
-		// stay as one compiled keyword. var() inside them is resolved by the
-		// declaration parser when that property is applied.
-		if containsVar(inside) {
+		// Grid track functions stay as one compiled keyword; the track parser
+		// resolves their var() terms before parsing each term.
+		if containsVar(inside) && name != "repeat" && name != "minmax" {
 			c.error(open.Pos, "var() inside "+name+"() is not supported")
 			return noExpr, false
 		}

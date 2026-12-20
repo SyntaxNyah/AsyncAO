@@ -110,6 +110,16 @@ func TestVarCycleIsAnError(t *testing.T) {
 	}
 }
 
+func TestVarCycleInsideRepeatIsAnError(t *testing.T) {
+	_, _, problems := compileTestSheets(t, `:root {
+		--a: repeat(auto-fill, minmax(var(--b), 1fr));
+		--b: var(--a);
+	}`)
+	if len(problems) == 0 || !strings.Contains(problems[len(problems)-1].Msg, "cycle") {
+		t.Fatalf("Compile() problems = %v, want a variable cycle inside repeat()", problems)
+	}
+}
+
 func TestUserCSSOverridesThemeVariable(t *testing.T) {
 	sheet := mustCompile(t,
 		`:root { --accent: #ff0000; }`,
@@ -129,6 +139,43 @@ func TestUserCSSOverridesThemeVariable(t *testing.T) {
 		if class == "a" && got.Background.Color != (style.Color{G: 0xff, A: 0xff}) {
 			t.Errorf("fallback background = %+v, want green", got.Background.Color)
 		}
+	}
+}
+
+func TestVarInsideRepeatTrack(t *testing.T) {
+	sheet := mustCompile(t, `:root {
+		--card-min: 280px;
+		--columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+	}
+	.a { grid-template-columns: var(--columns); }`)
+	node := style.NodeInfo{Tag: "div", Classes: []string{"a"}, Root: true, RootFontSize: testRootFontSize}
+	var vars style.Vars
+	got := resolveTestNode(sheet, node, nil, &vars)
+	if len(got.Grid.Columns) != 1 {
+		t.Fatalf("grid columns = %+v, want one repeated track", got.Grid.Columns)
+	}
+	track := got.Grid.Columns[0]
+	if track.Repeat != style.RepeatAutoFill || track.Min != (style.Length{Value: 280, Unit: style.Px}) ||
+		track.Max != (style.Length{Value: 1, Unit: style.Fr}) {
+		t.Errorf("resolved track = %+v, want auto-fill minmax(280px, 1fr)", track)
+	}
+}
+
+func TestResolveRepeatedVarTrackAllocs(t *testing.T) {
+	sheet := mustCompile(t, `:root {
+		--card-min: 280px;
+		--columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+	}
+	.a { grid-template-columns: var(--columns); }`)
+	node := style.NodeInfo{Tag: "div", Classes: []string{"a"}, Root: true, RootFontSize: testRootFontSize}
+	candidates := sheet.Candidates(node, nil)
+	var vars style.Vars
+	var out style.Computed
+	sheet.Resolve(candidates, node, 0, nil, &vars, &out)
+	if allocs := testing.AllocsPerRun(testAllocRuns, func() {
+		sheet.Resolve(candidates, node, 0, nil, &vars, &out)
+	}); allocs != 0 {
+		t.Fatalf("Resolve with var() in repeat() allocated %v times per call", allocs)
 	}
 }
 

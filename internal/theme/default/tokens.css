@@ -43,7 +43,8 @@
   --hero-copy-basis: 280px;
   --portrait-size: 160px;
   --portrait-transform-origin: 50% 100%;
-  --link-grid-columns: repeat(auto-fill, minmax(280px, 1fr));
+  --link-card-min-width: 280px;
+  --link-grid-columns: repeat(auto-fill, minmax(var(--link-card-min-width), 1fr));
   --link-card-min-height: 64px;
 
   --zero-angle: 0deg;

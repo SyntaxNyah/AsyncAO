@@ -341,7 +341,7 @@ func (s *ScreenInstance) setActive(node *instanceNode, active bool) {
 		node.state &^= style.StateActive
 	}
 	if old != node.state {
-		s.markNodeDirty(node)
+		s.markNodeDirty(node, s.template.sheet.StateChangesLayout())
 	}
 }
 
@@ -360,9 +360,9 @@ func (s *ScreenInstance) setFocus(c *Ctx, node *instanceNode) {
 	old := s.nodeByID(c.Focus.ID())
 	c.Focus.Set(node.capture)
 	if old != nil {
-		s.markNodeDirty(old)
+		s.markNodeDirty(old, s.template.sheet.StateChangesLayout())
 	}
-	s.markNodeDirty(node)
+	s.markNodeDirty(node, s.template.sheet.StateChangesLayout())
 }
 
 func (s *ScreenInstance) moveFocus(c *Ctx, back bool) {
@@ -438,21 +438,21 @@ func (s *ScreenInstance) setHover(hit *instanceNode) {
 	for _, node := range s.hovered {
 		node.state &^= style.StateHover
 		if branches {
-			s.markNodeDirty(node)
+			s.markNodeDirty(node, s.template.sheet.StateChangesLayout())
 		}
 	}
 	for _, node := range next {
 		node.state |= style.StateHover
 		if branches {
-			s.markNodeDirty(node)
+			s.markNodeDirty(node, s.template.sheet.StateChangesLayout())
 		}
 	}
 	if !branches {
 		if len(s.hovered) > 0 {
-			s.markNodeDirty(s.hovered[0])
+			s.markNodeDirty(s.hovered[0], s.template.sheet.StateChangesLayout())
 		}
 		if len(next) > 0 {
-			s.markNodeDirty(next[0])
+			s.markNodeDirty(next[0], s.template.sheet.StateChangesLayout())
 		}
 	}
 	s.hovered, s.hoverScratch = next, s.hovered

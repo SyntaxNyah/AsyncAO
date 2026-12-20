@@ -106,6 +106,7 @@ type markupFont struct {
 
 var _ uikit.FontSource = (*MarkupServices)(nil)
 var _ layout.TextMeasurer = (*MarkupServices)(nil)
+var _ uikit.ImageMeasurer = (*MarkupServices)(nil)
 
 // NewMarkupServices starts the single theme worker. Registration, font reads and image decodes never run on its caller.
 func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.TextureStore, images *uikit.TextureImages, pkg *theme.Package, dir string, texBudgetMiB int, animated bool) *MarkupServices {
@@ -381,6 +382,18 @@ func (s *MarkupServices) LineHeight(font style.FontKey) float32 {
 		size = markupDefaultFontSize
 	}
 	return size * markupFallbackLineHeight
+}
+
+// MeasureImage returns a resident image's intrinsic size, or zero while it is unavailable.
+func (s *MarkupServices) MeasureImage(key string) (float32, float32) {
+	if s == nil || s.store == nil {
+		return 0, 0
+	}
+	page, ok := s.store.Get(key)
+	if !ok || page == nil {
+		return 0, 0
+	}
+	return float32(page.W), float32(page.H)
 }
 
 // Poll opens finished fonts and uploads finished images on the render thread.

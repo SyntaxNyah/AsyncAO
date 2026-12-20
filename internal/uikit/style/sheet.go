@@ -42,6 +42,7 @@ type Sheet struct {
 	exprs         []exprNode
 	index         map[selectorKey][]RuleID
 	stateBranches bool
+	stateLayout   bool
 }
 
 type selectorKey struct {
@@ -119,6 +120,9 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 			*problems = appendProblem(*problems, theme.Problem{Pos: selector.Pos, Msg: "unexpanded nesting selector", Kind: theme.ProblemError})
 			continue
 		}
+		if hasDynamicState(compiledSelector) && !directPaintDeclarations(s.decls[from:to]) {
+			s.stateLayout = true
+		}
 		if hasAncestorState(compiledSelector) {
 			s.stateBranches = true
 		}
@@ -137,6 +141,39 @@ func (s *Sheet) appendRule(rule theme.Rule, media *mediaQuery, sheetIndex, seque
 	return sequence
 }
 
+func hasDynamicState(selector compiledSelector) bool {
+	for _, part := range selector.parts {
+		for _, item := range part.items {
+			if _, ok := pseudoState(item.name); item.kind == theme.SelectorItemPseudo && ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func directPaintDeclarations(decls []compiledDecl) bool {
+	for _, decl := range decls {
+		if !directPaintProperty(decl.name) {
+			return false
+		}
+	}
+	return true
+}
+
+func directPaintProperty(name string) bool {
+	switch name {
+	case "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+		"border-style", "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
+		"border-radius", "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius",
+		"background", "background-color", "background-image", "background-repeat",
+		"border-image", "border-image-source", "border-image-slice", "border-image-repeat",
+		"opacity", "color", "caret-color", "accent-color", "object-fit", "image-rendering":
+		return true
+	}
+	return false
+}
+
 func hasAncestorState(selector compiledSelector) bool {
 	for index := 1; index < len(selector.parts); index++ {
 		for _, item := range selector.parts[index].items {
@@ -150,6 +187,9 @@ func hasAncestorState(selector compiledSelector) bool {
 
 // HasAncestorStateSelectors reports whether a selector reads dynamic state from an ancestor.
 func (s *Sheet) HasAncestorStateSelectors() bool { return s.stateBranches }
+
+// StateChangesLayout reports whether a dynamic-state rule can change layout or resolved box geometry.
+func (s *Sheet) StateChangesLayout() bool { return s.stateLayout }
 
 func sheetScope(source *theme.Sheet, scopes Scopes) (ScopeID, bool) {
 	for _, assignment := range scopes.Sheets {

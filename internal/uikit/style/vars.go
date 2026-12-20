@@ -1,6 +1,11 @@
 package style
 
-import "github.com/SyntaxNyah/AsyncAO/internal/theme"
+import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+)
 
 type varState uint8
 
@@ -278,11 +283,64 @@ func collectVarNames(sheet *Sheet, expr int32, dst map[string]struct{}) {
 		dst[node.name] = struct{}{}
 	}
 	if node.kind == exprLiteral {
+		if node.value.Kind == ValueKeyword {
+			collectRawVarNames(node.value.Text, dst)
+		}
 		return
 	}
 	for child := node.first; child != noExpr; child = sheet.exprs[child].next {
 		collectVarNames(sheet, child, dst)
 	}
+}
+
+func collectRawVarNames(text string, dst map[string]struct{}) {
+	const prefix = "var("
+	for offset := 0; offset < len(text); {
+		relative := strings.Index(text[offset:], prefix)
+		if relative < 0 {
+			return
+		}
+		at := offset + relative
+		if at > 0 && rawVarNameByte(text[at-1]) {
+			offset = at + len(prefix)
+			continue
+		}
+		start := at + len(prefix)
+		end := rawVarEnd(text, start)
+		if end < 0 {
+			return
+		}
+		name, fallback, hasFallback := cutTrackFallback(text[start:end])
+		name = strings.TrimSpace(name)
+		if isCustomProperty(name) {
+			dst[name] = struct{}{}
+		}
+		if hasFallback {
+			collectRawVarNames(fallback, dst)
+		}
+		offset = end + 1
+	}
+}
+
+func rawVarEnd(text string, start int) int {
+	depth := 1
+	for index := start; index < len(text); index++ {
+		switch text[index] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return index
+			}
+		}
+	}
+	return noExpr
+}
+
+func rawVarNameByte(b byte) bool {
+	return b == '-' || b == '_' || b >= utf8.RuneSelf || b >= '0' && b <= '9' ||
+		b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
 
 func variableCycle(sheet *Sheet, decls []compiledDecl) (theme.Pos, string, bool) {

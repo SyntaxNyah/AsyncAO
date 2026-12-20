@@ -284,7 +284,7 @@ func makeDrawBoxState(box *layout.Box) drawBoxState {
 // UpdateLeaves replaces changed leaf ops in place and reports whether a full rebuild is needed.
 func (l *DrawList) UpdateLeaves(tree *layout.Tree, nodes []PaintNode, changed []int32, scratch *DrawList) bool {
 	if l == nil || tree == nil || scratch == nil || len(l.leafOps) != len(tree.Boxes) ||
-		len(l.boxStates) != len(tree.Boxes) || len(l.boxRevisions) != len(tree.Boxes) {
+		len(l.boxStates) != len(tree.Boxes) || len(l.boxRevisions) != len(tree.Boxes) || len(l.Values) != len(tree.Boxes) {
 		return false
 	}
 	l.updateBoxes = l.updateBoxes[:0]
@@ -296,6 +296,7 @@ func (l *DrawList) UpdateLeaves(tree *layout.Tree, nodes []PaintNode, changed []
 		state := l.boxStates[index]
 		oldRevision := l.boxRevisions[index]
 		l.boxRevisions[index] = box.Revision
+		l.Values[index] = PaintValues{}
 		if !state.valid {
 			if box.Style == nil || box.Style.Display == style.DisplayNone || box.Style.Opacity <= 0 {
 				l.boxStates[index] = drawBoxState{}
@@ -311,9 +312,6 @@ func (l *DrawList) UpdateLeaves(tree *layout.Tree, nodes []PaintNode, changed []
 			l.addUpdateBox(int32(index))
 		}
 		l.boxStates[index] = next
-	}
-	for index := range l.Values {
-		l.Values[index] = PaintValues{}
 	}
 	for _, index := range l.updateBoxes {
 		if !l.updateLeaf(tree, nodes, index, scratch) {

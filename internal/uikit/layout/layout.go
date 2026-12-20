@@ -252,6 +252,9 @@ func (c *context) layoutBox(index int32, f frame) {
 	content := contentRect(b.Out, insets)
 	if b.Text != "" {
 		c.layoutParagraph(index, content, autoHeight, insets)
+		if autoHeight {
+			b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
+		}
 		c.setPaintGeometry(index, contentRect(b.Out, insets), f.containing, insets)
 		c.rememberLayout(index, f)
 		return
@@ -269,6 +272,7 @@ func (c *context) layoutBox(index int32, f frame) {
 	if autoHeight {
 		b.Out.H = max(result.height, intrinsicHeight) + insets.border[topSide] + insets.border[bottomSide] +
 			insets.padding[topSide] + insets.padding[bottomSide]
+		b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
 		content = contentRect(b.Out, insets)
 	}
 	b.ScrollSize = Point{

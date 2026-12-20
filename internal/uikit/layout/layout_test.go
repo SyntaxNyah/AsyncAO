@@ -200,6 +200,115 @@ func TestAbsoluteBottomUsesWrappedHeight(t *testing.T) {
 	}
 }
 
+func TestGridRowsIncludeMinHeightWhenMeasuringGaps(t *testing.T) {
+	const (
+		minHeight = 40
+		rowGap    = 10
+		wantRowY  = 50
+	)
+	styles := []style.Computed{testComputed(), testComputed(), testComputed(), testComputed(), testComputed()}
+	styles[0].Display = style.DisplayGrid
+	track := style.Track{
+		Min: style.Length{Value: testGridTrackSize, Unit: style.Px},
+		Max: style.Length{Value: testGridTrackSize, Unit: style.Px}, Count: 1,
+	}
+	styles[0].Grid.Columns = []style.Track{track, track}
+	styles[0].Flex.Gap = [2]style.Length{{Value: rowGap, Unit: style.Px}, {Value: rowGap, Unit: style.Px}}
+	texts := []string{"x", "x", "x\nx\nx", "x\nx\nx"}
+	for index := 1; index < len(styles); index++ {
+		styles[index].MinH = style.Length{Value: minHeight, Unit: style.Px}
+	}
+	tree := layout.Tree{Boxes: []layout.Box{
+		{Style: &styles[0], Kids: []int32{1, 2, 3, 4}},
+		{Style: &styles[1], Text: texts[0]},
+		{Style: &styles[2], Text: texts[1]},
+		{Style: &styles[3], Text: texts[2]},
+		{Style: &styles[4], Text: texts[3]},
+	}}
+	layout.Layout(&tree, layout.Rect{W: testViewportHigh, H: testViewportHigh}, testMeasurer{}, nil)
+	if got := tree.Boxes[1].Out.H; got != minHeight {
+		t.Errorf("short grid item height = %v, want min-height %v", got, minHeight)
+	}
+	if got := tree.Boxes[3].Out.Y; got != wantRowY {
+		t.Errorf("second grid row Y = %v, want %v (row height plus gap)", got, wantRowY)
+	}
+}
+
+func TestGridAlignItemsAndSelfAreStableAcrossRelayout(t *testing.T) {
+	const (
+		itemSize    = 20
+		rowHeight   = 100
+		wantEndY    = 80
+		wantCenterY = 40
+	)
+	styles := []style.Computed{testComputed(), testComputed(), testComputed()}
+	styles[0].Display = style.DisplayGrid
+	styles[0].Flex.Align = style.AlignEnd
+	column := style.Track{
+		Min: style.Length{Value: testGridTrackSize, Unit: style.Px},
+		Max: style.Length{Value: testGridTrackSize, Unit: style.Px}, Count: 1,
+	}
+	row := style.Track{
+		Min: style.Length{Value: rowHeight, Unit: style.Px},
+		Max: style.Length{Value: rowHeight, Unit: style.Px}, Count: 1,
+	}
+	styles[0].Grid.Columns = []style.Track{column, column}
+	styles[0].Grid.Rows = []style.Track{row}
+	for index := 1; index < len(styles); index++ {
+		styles[index].Width = style.Length{Value: itemSize, Unit: style.Px}
+		styles[index].Height = style.Length{Value: itemSize, Unit: style.Px}
+	}
+	styles[2].Flex.AlignSelf = style.AlignCenter
+	tree := layout.Tree{Boxes: []layout.Box{
+		{Style: &styles[0], Kids: []int32{1, 2}},
+		{Style: &styles[1], Revision: 1},
+		{Style: &styles[2], Revision: 1},
+	}}
+	viewport := layout.Rect{W: testViewportHigh, H: rowHeight}
+	for pass := 0; pass < 2; pass++ {
+		layout.Layout(&tree, viewport, testMeasurer{}, nil)
+		if got := tree.Boxes[1].Out.Y; got != wantEndY {
+			t.Errorf("pass %d align-items:end Y = %v, want %v", pass+1, got, wantEndY)
+		}
+		if got := tree.Boxes[2].Out.Y; got != wantCenterY {
+			t.Errorf("pass %d align-self:center Y = %v, want %v", pass+1, got, wantCenterY)
+		}
+	}
+}
+
+func TestGridPercentWidthDoesNotInflateFractionTrack(t *testing.T) {
+	const (
+		trackMinimum   = 50
+		fullWidth      = 100
+		gridWidth      = 200
+		wantTrackWidth = 100
+	)
+	styles := []style.Computed{testComputed(), testComputed(), testComputed()}
+	styles[0].Display = style.DisplayGrid
+	track := style.Track{
+		Min: style.Length{Value: trackMinimum, Unit: style.Px},
+		Max: style.Length{Value: 1, Unit: style.Fr}, Count: 1,
+	}
+	styles[0].Grid.Columns = []style.Track{track, track}
+	for index := 1; index < len(styles); index++ {
+		styles[index].Width = style.Length{Value: fullWidth, Unit: style.Percent}
+	}
+	tree := layout.Tree{Boxes: []layout.Box{
+		{Style: &styles[0], Kids: []int32{1, 2}},
+		{Style: &styles[1], Text: "x"},
+		{Style: &styles[2], Text: "x"},
+	}}
+	layout.Layout(&tree, layout.Rect{W: gridWidth, H: testViewportHigh}, testMeasurer{}, nil)
+	for index := 1; index < len(tree.Boxes); index++ {
+		if got := tree.Boxes[index].Out.W; got != wantTrackWidth {
+			t.Errorf("item %d width = %v, want grid area %v", index, got, wantTrackWidth)
+		}
+	}
+	if got := tree.Boxes[2].Out.X; got != wantTrackWidth {
+		t.Errorf("second item X = %v, want second track at %v", got, wantTrackWidth)
+	}
+}
+
 func TestGridAutoPlacementAvoidsLaterExplicitItem(t *testing.T) {
 	styles := []style.Computed{testComputed(), testComputed(), testComputed()}
 	styles[0].Display = style.DisplayGrid

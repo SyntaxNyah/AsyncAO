@@ -92,7 +92,7 @@ func (c *context) layoutGrid(index int32, content Rect, definiteH bool) stackRes
 	c.sizeGridTracks(scratch.columns, scratch.gridItems, horizontal, content, definiteH, columnGap)
 	c.measureGridRows(scratch, origin, childContaining, definiteH, columnGap)
 	c.sizeGridTracks(scratch.rows, scratch.gridItems, vertical, content, definiteH, rowGap)
-	return c.positionGridItems(scratch, origin, childContaining, definiteH, columnGap, rowGap)
+	return c.positionGridItems(scratch, origin, childContaining, definiteH, columnGap, rowGap, b.Style.Flex.Align)
 }
 
 func (c *context) expandTracks(dst []gridTrack, tracks []style.Track, along axis, containing Rect, definiteH bool, gap, fontSize float32) []gridTrack {
@@ -300,7 +300,7 @@ func (c *context) measureGridRows(scratch *boxScratch, origin, containing Rect, 
 	}
 }
 
-func (c *context) positionGridItems(scratch *boxScratch, origin, containing Rect, definiteH bool, columnGap, rowGap float32) stackResult {
+func (c *context) positionGridItems(scratch *boxScratch, origin, containing Rect, definiteH bool, columnGap, rowGap float32, containerAlign style.AlignItems) stackResult {
 	offsetTracks(scratch.columns, columnGap)
 	offsetTracks(scratch.rows, rowGap)
 	for itemIndex := range scratch.gridItems {
@@ -312,7 +312,7 @@ func (c *context) positionGridItems(scratch *boxScratch, origin, containing Rect
 			W: gridAreaSize(scratch.columns, item.col, item.colSpan, columnGap),
 			H: gridAreaSize(scratch.rows, item.row, item.rowSpan, rowGap),
 		}
-		align := effectiveAlign(child.Style, style.AlignStretch)
+		align := effectiveAlign(child.Style, containerAlign)
 		f := frame{x: area.X + item.margins[leftSide], y: area.Y + item.margins[topSide], containing: area, definiteH: definiteH}
 		if c.dimensionAuto(child.Style, horizontal, area, definiteH) {
 			f.forcedW = max(0, area.W-item.margins[leftSide]-item.margins[rightSide])
@@ -327,7 +327,8 @@ func (c *context) positionGridItems(scratch *boxScratch, origin, containing Rect
 		c.layoutBox(item.box, f)
 		if !stretchH {
 			outerH := child.Out.H + item.margins[topSide] + item.margins[bottomSide]
-			c.offsetBox(item.box, 0, alignOffset(align, area.H, outerH))
+			desiredY := f.y + alignOffset(align, area.H, outerH)
+			c.offsetBox(item.box, 0, desiredY-child.Out.Y)
 		}
 	}
 	return stackResult{width: trackOffset(scratch.columns, int32(len(scratch.columns))), height: trackOffset(scratch.rows, int32(len(scratch.rows)))}

@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"golang.org/x/image/vector"
 	"image"
@@ -287,6 +288,11 @@ func stroke(z *vector.Rasterizer, pts []vec2, closed bool, w float64) {
 func (dr *Draw) maskTexture(z *vector.Rasterizer, size int) *sdl.Texture {
 	alpha := image.NewAlpha(image.Rect(0, 0, size, size))
 	z.Draw(alpha, alpha.Bounds(), image.Opaque, image.Point{})
+	return dr.alphaTexture(alpha)
+}
+
+func (dr *Draw) alphaTexture(alpha *image.Alpha) *sdl.Texture {
+	size := alpha.Bounds().Dx()
 	pix := make([]byte, size*size*shapeBytesPerPixel)
 	for i, a := range alpha.Pix {
 		// ABGR8888 is R, G, B, A in memory: white, with the mask as alpha.
@@ -389,15 +395,92 @@ func (dr *Draw) FillRound(r sdl.Rect, rad int32, col sdl.Color) {
 	dr.Fill(sdl.Rect{X: r.X + rad, Y: r.Y + r.H - rad, W: r.W - 2*rad, H: rad}, col)
 }
 
-// Draw.RoundRect fills r rounded with an outline thick wide in border; a zero-alpha border draws none. The fill is drawn
-// over the outline, so it must be opaque.
+const roundRingCacheSize = 8
+
+type roundRingKey struct {
+	radius, thickness int32
+}
+
+// Draw.RoundRect fills r rounded with an outline thick wide in border; a zero-alpha border draws none.
+// A zero-alpha fill leaves the interior untouched, so the outline is a ring.
 func (dr *Draw) RoundRect(r sdl.Rect, rad, thick int32, fill, border sdl.Color) {
 	if border.A == 0 || thick <= 0 {
-		dr.FillRound(r, rad, fill)
+		if fill.A != 0 {
+			dr.FillRound(r, rad, fill)
+		}
+		return
+	}
+	if fill.A == 0 {
+		dr.strokeRound(r, rad, thick, border)
 		return
 	}
 	dr.FillRound(r, rad, border)
 	dr.FillRound(sdl.Rect{X: r.X + thick, Y: r.Y + thick, W: r.W - 2*thick, H: r.H - 2*thick}, max(rad-thick, 0), fill)
+}
+
+func (dr *Draw) strokeRound(r sdl.Rect, rad, thick int32, col sdl.Color) {
+	rad = min(rad, r.W/2, r.H/2)
+	thick = min(thick, r.W/2, r.H/2)
+	if rad <= 0 || dr.ren == nil {
+		dr.fillBorderRects(r, thick, col)
+		return
+	}
+	ring := dr.roundRing(rad, thick)
+	if ring == nil {
+		dr.fillBorderRects(r, thick, col)
+		return
+	}
+	const q = shapeDiscPx / 2
+	dr.tinted(ring, sdl.Rect{X: 0, Y: 0, W: q, H: q}, true, sdl.Rect{X: r.X, Y: r.Y, W: rad, H: rad}, col)
+	dr.tinted(ring, sdl.Rect{X: q, Y: 0, W: q, H: q}, true, sdl.Rect{X: r.X + r.W - rad, Y: r.Y, W: rad, H: rad}, col)
+	dr.tinted(ring, sdl.Rect{X: 0, Y: q, W: q, H: q}, true, sdl.Rect{X: r.X, Y: r.Y + r.H - rad, W: rad, H: rad}, col)
+	dr.tinted(ring, sdl.Rect{X: q, Y: q, W: q, H: q}, true, sdl.Rect{X: r.X + r.W - rad, Y: r.Y + r.H - rad, W: rad, H: rad}, col)
+	dr.Fill(sdl.Rect{X: r.X + rad, Y: r.Y, W: r.W - 2*rad, H: thick}, col)
+	dr.Fill(sdl.Rect{X: r.X + rad, Y: r.Y + r.H - thick, W: r.W - 2*rad, H: thick}, col)
+	dr.Fill(sdl.Rect{X: r.X, Y: r.Y + rad, W: thick, H: r.H - 2*rad}, col)
+	dr.Fill(sdl.Rect{X: r.X + r.W - thick, Y: r.Y + rad, W: thick, H: r.H - 2*rad}, col)
+}
+
+func (dr *Draw) fillBorderRects(r sdl.Rect, thick int32, col sdl.Color) {
+	dr.Fill(sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: thick}, col)
+	dr.Fill(sdl.Rect{X: r.X, Y: r.Y + r.H - thick, W: r.W, H: thick}, col)
+	dr.Fill(sdl.Rect{X: r.X, Y: r.Y + thick, W: thick, H: r.H - 2*thick}, col)
+	dr.Fill(sdl.Rect{X: r.X + r.W - thick, Y: r.Y + thick, W: thick, H: r.H - 2*thick}, col)
+}
+
+func (dr *Draw) roundRing(rad, thick int32) *sdl.Texture {
+	key := roundRingKey{radius: rad, thickness: thick}
+	for index, candidate := range dr.ringKeys {
+		if candidate == key {
+			return dr.ringTex[index]
+		}
+	}
+	index := dr.ringNext
+	dr.ringNext = (dr.ringNext + 1) % len(dr.ringTex)
+	if dr.ringTex[index] != nil {
+		_ = dr.ringTex[index].Destroy()
+	}
+	dr.ringKeys[index] = key
+	dr.ringTex[index] = dr.makeRoundRing(rad, thick)
+	return dr.ringTex[index]
+}
+
+func (dr *Draw) makeRoundRing(rad, thick int32) *sdl.Texture {
+	alpha := image.NewAlpha(image.Rect(0, 0, shapeDiscPx, shapeDiscPx))
+	outerRadius := float64(shapeDiscPx) / 2
+	innerRadius := outerRadius * float64(max(rad-thick, 0)) / float64(rad)
+	centre := outerRadius
+	for y := 0; y < shapeDiscPx; y++ {
+		for x := 0; x < shapeDiscPx; x++ {
+			dx := float64(x) + pixelCentre - centre
+			dy := float64(y) + pixelCentre - centre
+			distance := math.Hypot(dx, dy)
+			outer := value.Clamp(outerRadius+pixelCentre-distance, 0, 1)
+			inner := value.Clamp(innerRadius+pixelCentre-distance, 0, 1)
+			alpha.Pix[y*alpha.Stride+x] = uint8((outer - inner) * shapeOpaque)
+		}
+	}
+	return dr.alphaTexture(alpha)
 }
 
 // Check / Draw.CrossMark draw a tick / cross as strokes because the embedded font lacks the glyphs.
