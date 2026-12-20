@@ -22,7 +22,9 @@ func NewAppWithMarkup(ctx *uikit.Ctx, d Deps, options AppOptions) (*App, func())
 	fontDatabase := uikit.NewFontDatabase()
 	themeImages := uikit.NewTextureImages(d.Store, d.Media)
 	markup := NewMarkupServices(ctx, fontDatabase, d.Store, themeImages, d.ThemePackage, options.ThemeDir,
-		d.Prefs.Load().TexBudgetMiB(), d.Prefs.Load().PreferAnimated)
+		d.Prefs.Load().TexBudgetMiB(), d.Prefs.Load().PreferAnimated, func() bool {
+			return d.Prefs.Load().WatchThemeFilesOn()
+		})
 	d.FontDatabase = fontDatabase
 	d.ThemeImages = themeImages
 	d.Markup = markup

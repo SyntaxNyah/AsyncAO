@@ -25,6 +25,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/presence"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/themepack"
 	"github.com/SyntaxNyah/AsyncAO/internal/ui"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
@@ -57,6 +58,8 @@ func main() {
 		flagServer      = flag.String("server", "", "skip the lobby and connect to this ws:// or wss:// URL")
 		flagMaster      = flag.String("master", network.DefaultMasterServerURL, "master server list endpoint")
 		flagTheme       = flag.String("theme", "", "use this theme for this run; default uses the embedded default")
+		flagPackTheme   = flag.String("pack-theme", "", "pack this version 2 theme folder as .aotheme and exit")
+		flagPackOut     = flag.String("pack-out", "", "output path for -pack-theme; default is the folder name plus .aotheme")
 		flagDebug       = flag.Bool("debug", false, "expose pprof on "+debugPprofAddr+", draw the stage layer by layer for profiling, and write the log to asyncao-debug.log")
 		flagVsync       = flag.Bool("vsync", true, "use vsync presentation")
 		flagSoftGPU     = flag.Bool("software-gpu", false, "draw on the CPU, for broken GPU drivers")
@@ -70,6 +73,18 @@ func main() {
 
 	if *flagVersion {
 		fmt.Println(update.Version)
+		return
+	}
+	if *flagPackTheme != "" {
+		output := *flagPackOut
+		if output == "" {
+			output = filepath.Clean(*flagPackTheme) + themepack.PackExt
+		}
+		manifest, err := themepack.Pack(filepath.Clean(*flagPackTheme), output)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("Packed %s as %s (%d files)\n", manifest.Name, output, manifest.Files)
 		return
 	}
 

@@ -194,6 +194,8 @@ SetUIScale|neg|UIScalePct=75
 SetUIScale|huge|UIScalePct=200
 SetWardrobeFolder|zero|
 SetWardrobeFolder|valid|ServerWarm=map[v:{  [] [] map[] map[] map[v:v]  [] false <nil> <nil> <nil> <nil> [] []   false }]
+SetWatchThemeFiles|zero|
+SetWatchThemeFiles|valid|WatchThemeFiles=true
 SetWeatherIntensity|zero|WeatherDensity=1
 SetWeatherIntensity|valid|WeatherDensity=1
 SetWeatherIntensity|neg|WeatherDensity=1

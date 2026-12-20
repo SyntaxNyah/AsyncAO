@@ -264,7 +264,7 @@ var settingsSearchKeywords = [numSettingsTabs][]string{
 		// (Assets) nor anything containing "import" or "portable" (Data).
 		"subtheme", "subthemes", "theme variant", "variant",
 		"themes folder", "my themes", "where are my themes", "open themes folder",
-		"reload themes", "find themes", "theme badge",
+		"reload themes", "find themes", "theme badge", "watch theme files",
 		// Anchored on "themes" or a word no later tab claims. A long term containing a later tab's short query
 		// steals it: nothing with "download" (Assets), "source repository" ("source" is Assets') or
 		// "new themes" ("new" is Chat's).

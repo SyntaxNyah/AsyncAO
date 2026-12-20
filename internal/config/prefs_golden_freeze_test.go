@@ -21,8 +21,8 @@ const (
 	malformedCompactSHA  = "a20792b6c36e1dc8730f83d8949d47d84f3dad3d3ea9d608beda113a3f8a1715"
 	defaultPrefsSHA      = "a23f313684c851e0da5c822eaee8c074765843252e05aba1e28a00a72c444164"
 	prefsGoldenSHA256    = "0aee6f1d0bae5875a6a9f6debb7d269bdc4ccf2ec9b776ca2e926a80a6dd2a06"
-	settersGoldenSHA     = "f9ddb882d19829619799535476ec8a7bed326d090b1555eaae94d617b11d6ec9"
-	settersCompactSHA    = "c099ccd9045ec8b63cd88dd04479d748a8e908793e6f80154e0f1a09cf6c6dcc"
+	settersGoldenSHA     = "8578a62610032f835ca200d5655f0efba645251ff7f1b9732ce7b3f49220e04d"
+	settersCompactSHA    = "3137397b4ee037bc95a69e18f22fdf6893696c17716579fb134d544fe0e5735c"
 )
 
 // TestGoldenFilesFrozen pins the four data files the persistence-swap oracle depends on

@@ -1655,6 +1655,14 @@ func (p *AssetPreferences) SetTheme(name, dir string) {
 	})
 }
 
+// WatchThemeFilesOn reports whether the theme worker polls the selected folder.
+func (s *Settings) WatchThemeFilesOn() bool { return s.WatchThemeFiles }
+
+// SetWatchThemeFiles enables or disables reloads when the author saves a file.
+func (p *AssetPreferences) SetWatchThemeFiles(enabled bool) {
+	p.Update(func(sn *Settings) { sn.WatchThemeFiles = enabled })
+}
+
 // SetSubtheme sanitizes as the value joins a path; "" clears, but an invalid name is refused, keeping a good pick.
 func (p *AssetPreferences) SetSubtheme(sub string) {
 	clean := theme.SanitizeSubtheme(sub)

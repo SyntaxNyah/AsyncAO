@@ -100,6 +100,9 @@ func (a *App) drawFontWarnDialog(w, h int32) {
 		if c.Widgets.Button(uikit.ID("App.drawFontWarnDialog/Reload theme"), sdl.Rect{X: m.X + pad + 178, Y: by, W: 140, H: btnH}, "Reload theme") {
 			a.closeFontWarnDialog()
 			a.applyThemeAsync()
+			if a.d.Markup != nil {
+				a.d.Markup.Reload()
+			}
 			return
 		}
 	}

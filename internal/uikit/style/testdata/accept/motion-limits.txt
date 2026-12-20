@@ -1,5 +1,5 @@
 -- case --
-name: layout properties never animate; in a theme only img may scale
+name: length transitions and scale are supported
 -- layout.html --
 <!doctype html>
 <html>
@@ -18,11 +18,11 @@ name: layout properties never animate; in a theme only img may scale
 </body>
 </html>
 -- base.css --
-.a { transition: width 200ms; }
+.a { width: 10px; transition: width 200ms; }
 .a { scale: 2; }
 .i { scale: 2; transition: opacity 200ms, translate 1s; }
 -- i.png --
 x
--- problems --
-base.css:1: error: width
-base.css:2: error: scale
+-- want --
+.a width: 10px
+.i width: auto

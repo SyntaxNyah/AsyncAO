@@ -183,6 +183,7 @@ type Settings struct {
 	ClassicRotations     map[string]uint8             `json:"classicRotations,omitempty"`
 	ThemeName            string                       `json:"themeName"`
 	ThemeDir             string                       `json:"themeDir"`
+	WatchThemeFiles      bool                         `json:"watchThemeFiles,omitempty"`
 	SubthemeName         string                       `json:"subtheme"`
 	OOCName              string                       `json:"oocName"`
 	ViewportPct          int                          `json:"viewportPercent"`

@@ -45,30 +45,15 @@ func (l *packageLoader) readLayoutHead() {
 	if l.pkg.Layout == nil {
 		return
 	}
-	head := findNode(l.pkg.Layout, "head")
-	if head == nil {
-		l.error(l.pkg.Layout.Pos, "layout.html has no head")
-		return
-	}
-	titleSeen, formatSeen := false, false
-	walkNodes(head, func(n *Node) {
-		switch n.Tag {
-		case "title":
-			if !titleSeen {
-				titleSeen = true
-				l.pkg.Info.Title = strings.TrimSpace(nodeText(n))
+	info, problems := readPackageInfo(l.pkg.Layout)
+	l.pkg.Info = info
+	l.addProblems(problems)
+	if head := findNode(l.pkg.Layout, "head"); head != nil {
+		walkNodes(head, func(n *Node) {
+			if n.Tag == "link" {
+				l.readLink(n)
 			}
-		case "meta":
-			l.readMeta(n, &formatSeen)
-		case "link":
-			l.readLink(n)
-		}
-	})
-	if !titleSeen {
-		l.error(head.Pos, "layout.html has no title")
-	}
-	if !formatSeen {
-		l.error(head.Pos, "layout.html has no format metadata")
+		})
 	}
 	walkNodes(l.pkg.Layout, func(n *Node) {
 		if n.Tag != "screen" {
@@ -85,39 +70,83 @@ func (l *packageLoader) readLayoutHead() {
 	})
 }
 
-func (l *packageLoader) readMeta(n *Node, formatSeen *bool) {
+// ReadInfo reads layout.html's metadata without loading the files it references.
+func ReadInfo(file string, src []byte) (Info, []Problem) {
+	layout, problems := ReadMarkup(file, src)
+	info, infoProblems := readPackageInfo(layout)
+	var out problemCollector
+	for _, problem := range append(problems, infoProblems...) {
+		out.add(problem.Pos, problem.Kind, problem.Msg)
+	}
+	return info, out.list
+}
+
+func readPackageInfo(layout *Node) (Info, []Problem) {
+	var info Info
+	var out problemCollector
+	head := findNode(layout, "head")
+	if head == nil {
+		pos := Pos{Line: 1, Col: 1}
+		if layout != nil {
+			pos = layout.Pos
+		}
+		out.error(pos, "layout.html has no head")
+		return info, out.list
+	}
+	titleSeen, formatSeen := false, false
+	walkNodes(head, func(n *Node) {
+		switch n.Tag {
+		case "title":
+			if !titleSeen {
+				titleSeen = true
+				info.Title = strings.TrimSpace(nodeText(n))
+			}
+		case "meta":
+			readInfoMeta(n, &info, &formatSeen, &out)
+		}
+	})
+	if !titleSeen {
+		out.error(head.Pos, "layout.html has no title")
+	}
+	if !formatSeen {
+		out.error(head.Pos, "layout.html has no format metadata")
+	}
+	return info, out.list
+}
+
+func readInfoMeta(n *Node, info *Info, formatSeen *bool, out *problemCollector) {
 	name, ok := markupAttr(n, "name")
 	if !ok {
-		l.error(n.Pos, "meta has no name")
+		out.error(n.Pos, "meta has no name")
 		return
 	}
 	content, ok := markupAttr(n, "content")
 	if !ok {
-		l.error(n.Pos, "meta "+name.Value+" has no content")
+		out.error(n.Pos, "meta "+name.Value+" has no content")
 		return
 	}
 	switch name.Value {
 	case "author":
-		l.pkg.Info.Author = content.Value
+		info.Author = content.Value
 	case "license":
-		l.pkg.Info.License = content.Value
+		info.License = content.Value
 	case "version":
-		l.pkg.Info.Version = content.Value
+		info.Version = content.Value
 	case "description":
-		l.pkg.Info.Description = content.Value
+		info.Description = content.Value
 	case "format":
 		*formatSeen = true
 		format, err := strconv.Atoi(content.Value)
 		if err != nil {
-			l.error(content.Pos, "invalid theme format "+content.Value)
+			out.error(content.Pos, "invalid theme format "+content.Value)
 			return
 		}
-		l.pkg.Info.Format = format
+		info.Format = format
 		if format != themeFormatMajor {
-			l.error(content.Pos, "unsupported theme format "+content.Value)
+			out.error(content.Pos, "unsupported theme format "+content.Value)
 		}
 	default:
-		l.error(name.Pos, "unknown metadata name "+name.Value)
+		out.error(name.Pos, "unknown metadata name "+name.Value)
 	}
 }
 
@@ -161,13 +190,10 @@ func (l *packageLoader) readLink(n *Node) {
 	}
 }
 
+var knownScreenNames = [...]string{"servers", "charselect", "courtroom", "settings", "about", "wardrobe"}
+
 func knownScreenName(name string) bool {
-	switch name {
-	case "servers", "charselect", "courtroom", "settings", "about", "wardrobe":
-		return true
-	default:
-		return false
-	}
+	return slices.Contains(knownScreenNames[:], name)
 }
 
 func knownThemeSound(name string) bool {

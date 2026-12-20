@@ -58,6 +58,7 @@ func (l *packageLoader) scanFiles() error {
 		}
 		l.files++
 		l.sizes[file] = info.Size()
+		l.pkg.versions[file] = fileVersion{ModUnix: info.ModTime().UnixNano(), Size: info.Size()}
 		if isPackageTextFile(file) {
 			if info.Size() > int64(maxThemeFileBytes) {
 				l.error(pos, file+" exceeds maxThemeFileBytes")

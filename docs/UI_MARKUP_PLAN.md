@@ -38,8 +38,15 @@ differ, this file wins.
   - [ ] U3. Press and release with capture; act-on-press opt-in
   - [ ] U4. Scroll routing
   - [ ] U5. Layer stack replacing the four hand-kept panel lists
+    - [ ] U5a. Floating windows and dropdown lists on the layer list
+    - [ ] U5b. Dialogs, menus and editors on the layer list
+    - [ ] U5c. Every remaining surface on the layer list; Escape by layer
   - [ ] U5d. Direct pointer reads through the layer list; paint-order workarounds checked
   - [ ] U6. `AsyncResult[T]`, toast, navigation, key capture, frame state
+    - [ ] U6a. `Ctx` split into named parts
+    - [ ] U6b1. Retained layers, close options and focus scopes
+    - [ ] U6b2. Drag API, frame lifetime and the per-frame decision record
+    - [ ] U6c. Navigation, keys, async results, toast and frame state
   - [ ] U7. Logical units: the renderer is never scaled (`SetScale` and the scale overrides deleted)
 - [ ] 1. One screen end to end: About from markup (with the rest of old step 5: layout, nine-slice,
       scroll container, text layout, font database)
@@ -52,27 +59,85 @@ differ, this file wins.
   - [ ] 1g. Font database
   - [ ] 1h. About screen wired; its hand-placed drawing deleted
 - [ ] V2. Viewport rework part 2: transitions and keyframes, chatbox skin documents and the legacy skin reader
+  - [ ] V2.0. Motion and due-time integration
+  - [ ] V2.1–4. New and legacy skin readers, lookup and golden runners
+  - [ ] V2.5–8. Skin runtime, default chatbox and old converter deletion
 - [ ] E. Effects: self-contained effect folders, configs, stock effects, several at once
 - [ ] 2. Character select: templates, repeat, grid, variants, scrolling only visible rows
+  - [ ] 2.1. Record the Wardrobe roster baseline
+  - [ ] 2.2. Templates, params, slots and scoped styles
+  - [ ] 2.3. Repeat row binding and actions
+  - [ ] 2.4. Grid tracks, areas, spans and auto-placement
+  - [ ] 2.5. Visible-row layout and row reuse
+  - [ ] 2.6–8. Wardrobe bindings, variants, modules and old drawing deletion
 - [ ] 3. Inputs and menus: server list, settings, Wardrobe
+  - [ ] 3.1. Controls and two-way `bind`
+  - [ ] 3.2. Keyboard, focus, IME and select behaviour
+  - [ ] 3.3. Tabs, dialogs and tool windows
+  - [ ] 3.4. Shared widgets
+  - [ ] 3.5. Shared colour palette
+  - [ ] 3.6. Server list, settings and Wardrobe dialogs
 - [ ] 4. Courtroom, module by module; player resizing and `user.css`; old AsyncAO themes refused
+  - [ ] 4.1. Go-drawn elements and courtroom modules
+  - [ ] 4.2. Courtroom controls and bindings
+  - [ ] 4.3. Server/area/subtheme/sound runtime
+  - [ ] 4.4. Resize edges and `user.css`
+  - [ ] 4.5. Generated settings sheet
+  - [ ] 4.6. Edit mode
+  - [ ] 4.7. Old-theme refusal and deletion
 - [ ] 5. Theme authoring: reload on change, the theme report, `.aotheme` for the new format
+  - [ ] 5.1. Version 2 reload
+  - [ ] 5.2. Version 2 theme report
+  - [ ] 5.3. Version 2 `.aotheme` round-trip and callers
 - [ ] 6. Redraw only what changed (was a request inside old step 5)
 - [ ] Later: UI creator (not planned here)
 
-**Where work stopped (2026-12-19, branch `ui-markup`, local, unpushed).** Built and waiting for
-review: 0, V1, U1, U2 (App data off `Ctx`, input accessors, and the move to `internal/uikit`), U3
-(press and release with capture, act-on-press) and U4 (all scroll input through `WheelIn`; scrolling
-over closed dropdowns and the emote grid) and U5a (the layer list; floating windows and
-dropdown lists on it), U5b (dialogs, menus and editors on it) and U5c (every remaining
-surface on it; Escape by layer), U5d (pointer decisions through the layers) U6a (`Ctx`
-split into named parts) and U6b1 (retained layers). Next are U6b2 and U6c. The frame benchmarks swing about 45% between runs on the dev machine, so compare
-commits in one sitting, several runs each.
+**Where work stopped (survey at `a7870fd0`, 2026-12-20; boxes intentionally unticked).** Done in
+code and behavioural tests: 0, V1, U1–U6c (including U5a–d, U6b2 and U6c), 1a–1h, 2.2 templates
+and 2.4 grid; U5's three paint-site decisions intentionally remain until their screens become
+markup, and 1d is complete for About rather than for every later screen. U7 is partly done:
+device-size font raster/cache invalidation exists, but renderer scaling and scale overrides
+remain in main, render, UI, export, popup and partial-frame paths. V2.0 motion is partly done:
+transitions/keyframes, delay/direction/iterations, pause and `NextDue` exist, but the running-
+animation cap and viewport skin/effect due-time integration do not. Repeat (2.3) binds rows but
+instantiates every row up to its cap, with no visible-row pool; 3.2 has document-order focus but
+not the remaining IME/select/submit behaviour; 3.4 has immediate-mode widgets but not the shared
+markup widgets; 4.1 has the generic Go-element host and About mascot only; 4.3 parses root
+attributes and links but has no session/subtheme/sound runtime; 6 has rectangle partial redraw,
+not per-module retained textures, and the whole `App.Frame` still runs. Not started: V2.1–8,
+E, 2.1 and 2.5–8, 3.1, 3.3, 3.5–6, 4.2, 4.4–7 and 5.1–3. U7 and 2.3 D1 are About's release
+leftovers; the next work follows the 2.3 waves below. The survey was read-only; this amendment's
+checks are run separately.
 
-Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6. V1 does not need uikit and may
-run alongside U. RESTRUCTURING_PLAN step 6 (config typed keys) and step 7 (feature loop) may
-interleave with phases 2–4; where a phase moves a screen that step 7 also extracts, extract the
-feature first (step 7's "API first, extract, move"), then give it markup.
+Order: 0 → V1 → U → 1 → (V2, then E, alongside 2) → 2 → 3 → 4 → 5 → 6 is the dependency order,
+not a requirement to serialize file-disjoint jobs. The 2.3 decision below approves parallel
+waves. RESTRUCTURING_PLAN step 6 (config typed keys) and step 7 (feature loop) may interleave
+with phases 2–4; where a phase moves a screen that step 7 also extracts, extract the feature
+first (step 7's "API first, extract, move"), then give it markup.
+
+## 2.3 delivery waves (decided 2026-12-20)
+
+2.3 ships the whole of this plan: U7, V2, E and phases 2–6. 2.3 D2 approves 26 file-disjoint jobs
+in eight waves; the job ids are the work units, and shared default-theme files have one owner in
+a wave. 2.3 D1 makes the written format in `THEME-FORMAT.md` and this plan the contract later jobs
+inherit.
+
+| Wave | Jobs | Result |
+|---|---|---|
+| 1 | J01–J04 | Finish U7; new/legacy skin readers and runners; Wardrobe baseline and visible-row repeat; safe v2 `.aotheme` pack/inspect/extract |
+| 2 | J05–J08 | Skin lookup/runtime/default chatbox; Wardrobe markup; effect/config readers; controls, two-way bind, tabs/dialogs, focus and shared form engine |
+| 3 | J09–J13 | Legacy/new effect model without the picker (2.3 D4 moves that UI to phase 4); server list, settings and Wardrobe dialogs; subtheme/ST/sound/settings-sheet engine |
+| 4 | J14–J16 | Running effects and triggers; phase-3 screen integration; early v2 reload/report engine |
+| 5 | J17–J18 | Courtroom shell, `viewport` and IC/OOC `chat-log`; subtheme picker and generated appearance-settings UI |
+| 6 | J19–J21 | IC controls, emotes/evidence/timers/penalty bars; side-panel logs/music/areas; resize edges, `user.css` and edit mode |
+| 7 | J22–J25 | Reload/report integration; central courtroom wiring; old-theme refusal/deletion; v2 pack import/catalog/picker callers |
+| 8 | J26 | Per-module retained textures and the final redraw integration, replacing or extending rectangle partial redraw |
+
+2.3 D3 requires J01 to remove `SetScale` everywhere, including export, offscreen and partial paths;
+today's rectangle partial redraw stays until J26. 2.3 D5's module-texture memory cap is decided
+when phase 6 measures it. 2.3 D6's conditional approvals (new Go-drawn elements, effect format
+additions, legacy-skin effects outside chatbox UI, or new dependencies) come back to the
+maintainer for the job concerned.
 
 ---
 
@@ -91,12 +156,18 @@ feature first (step 7's "API first, extract, move"), then give it markup.
 | Where code lives | Parsing in `internal/theme` (no SDL, fuzz tested). Selector matching, cascade and layout in SDL-free `internal/uikit/style` and `internal/uikit/layout`. The kit (today's `Ctx` and widgets), bindings, painting and input in `internal/uikit`. No other new packages. |
 | uikit in this plan | RESTRUCTURING_PLAN steps 4 and 5 are done here (phases U and 1), so there is one plan for the kit, its layout engine and the markup on top. Their requirements (issues, input model, export surface, `AsyncResult`) carry over unchanged. |
 | Reuse | Inside each theme: `base.css` → tokens → component tokens → variants → templates → one-offs. `style=` may set only custom properties (`--x`). |
-| Motion | CSS `transition`, `animation`, `@keyframes` on opacity, colours and translate; images may also scale, and so may any element of an effect (effects hold no text). Text never scales. Layout properties change at once. |
+| Motion (2.3 D1, 2026-12-20) | The written format follows the engine: `transition`, `animation`, `@keyframes`, `transition: all`, length transitions, colours, opacity, shadows, `translate`, `scale`, 2D `transform` functions and `transform-origin`. Length changes relayout; transform and shadow changes repaint. Unsupported interpolation and unsupported value forms give positioned load notices, never silent ignoring. See `THEME-FORMAT.md` section 7. |
+| CSS load problems (2.3 D1, 2026-12-20) | Unknown properties, at-rules and bindings, invalid arithmetic, filters, relative/fixed positioning and other unsupported forms are load errors. Unsupported pseudo-elements, unsupported values of otherwise supported properties, cap overflows and unimplemented interpolation are load notices; the affected rule or value is skipped or capped and reported. |
 | Per server (2026-12-18) | `[server]` and `[area]` attribute selectors on the screen root. `server` is the server's name as the tab shows it (the list entry the player connected through: master list, favorite or direct connect), so a renamed favorite no longer matches. `area` is the area's ID: its 0-based position in the server's area list, the number `PU` sends and `ARUP` counts by (AO2 has no other area ID), so it shifts if the server reorders its areas. A server that never sends `PU` area updates
 (`session.go` `puAreaID`) gives no `area` attribute. |
 | Per character | Nothing in the window UI changes with the speaker. No per-character player override. |
 | Player layout | Per theme. Players resize at any time (splitters); moving and hiding modules happens in an edit mode. Saved to `user.css`, which sets only custom properties the theme reads, plus `display: none` for modules the player hid. |
 | Key bindings | Belong to the app, not the theme. No `hotkey` element or attribute, no key parameters. The app's key settings map keys to the same Go actions buttons call. |
+| U6c navigation and keys (2026-12-20) | Generic `uikit.Navigation[S]` holds the current and one previous screen; same-screen navigation is a no-op. App keeps the once-per-frame transition observer. `Chord` is a key plus Ctrl/Shift/Alt and reads saved names unchanged. `Keymap` maps action id to chord, ordered with first win and conflicts reported; App dispatches action ids through its gates, and buttons and keys share those ids. One `KeyCapture` handles Escape before layers and cancels capture only; contextual keys stay local. Quick-connect obeys `HotkeysEnabled` like every hotkey. |
+| U7 scale decisions (separate D1–D7 numbering, 2026-12-20) | D1: display scale is always applied per window; Auto adds window fit on top. D2: float32 geometry scale and raster caches keyed by actual font size. D3: SDL window coordinates, pointer divided by user scale only, display scale applied at paint, each window queried. D4: explicit target scale passed to draw and raster caches, with own `Ctx` per window. D5: render APIs take scale and share one projection helper. D6: int32 logical rects in U7, float32 with the phase-1 draw list. D7: query scale on `DISPLAY_CHANGED` or pixel-size change, and on `MOVED` only after display index change. U7's pre-2.3 internal split: J1 uikit+sdl+host, J2 render+UI text/export, J3 cmd+config+UI app/settings/windows; scale/target API first. |
+| Phase 2 implementation (2026-12-20) | Split Wardrobe drawing into main roster versus dialogs (phase 3 deletes dialogs); pull minimal text-input bind and the reorderable-list control forward; hover preview uses hover/leave actions and a shared overlay. Rows are flattened with identity `{source,group,slot,char}`; asset-valued `img` bindings call `media.Get` with initials/loading fallback. Search scroll resets on every filter change. Wardrobe state stays app-wide and char-select state per tab; Wardrobe settings become CSS custom properties and classes. Split: A engine, B roster model, C screen/theme/input. |
+| About 1h (2026-12-20) | Compile the screen on the theme worker (`uikit.CompileScreen`) and make its instance on the game thread (`NewScreenInstance`). Each frame is `BeginFrame` → events (`HandleEvent`) → paint, hit-testing the current tree without relayout per event. About links are six `RowSource` lists (`about.links.*`); wheel-only scrolling stays. `rotate()` joins the CSS transform subset so Mayo stays markup with a CSS wiggle and bound caption; roamers are the Go-drawn `mascot`. Move/rename `aboutMaxColW`/`aboutFlatLine` for Help/Changelog rather than deleting them; keep `mayoPNG`/`decodeMayoRGBA` for the window icon. |
+| CSS growth (2026-12-20) | Grow toward full CSS. The decision is that supported behaviour follows CSS and anything not yet supported is a positioned load notice, never silently ignored. The current engine still has load-error cases for unknown properties/at-rules and invalid forms; `THEME-FORMAT.md` section 7.2 records that existing distinction. The current engine already includes functional selectors/pseudo-elements, broader math, gradients, box-shadow, outline, sticky, contain, `@supports` and length motion. Remaining priority work includes filters, relative/fixed positioning, full stacking/containment and further CSS forms; each addition updates this written contract first. |
 | Theme escape | `-theme=default` startup flag. Players can also edit the config file. |
 | Theme that fails to load (2026-12-18) | Refused, like any theme with a load error; there is no rescue by the embedded default theme (themes are whole units). At startup AsyncAO shows the theme's problems in a message box and how to start with `-theme=default`. A failed reload while running keeps the last good tree (phase 5). A theme that loads but leaves out a screen, even one the player needs, is valid; the report lists it. |
 | Chatbox | Drawn by the viewport (`render.Viewport`), not by window markup. |
@@ -130,6 +201,11 @@ feature first (step 7's "API first, extract, move"), then give it markup.
 | Markup input (2026-12-19) | A markup screen routes input from its own laid-out tree before it paints, as Qt Quick does: the topmost box under the pointer this frame, with an open `<dialog>` or popover as a node on its layer. The previous-frame layer list stays only for immediate-mode code (Go-drawn insides, hand-drawn chrome). Workarounds that exist because input ran before the tree was known (the pre-screen dialog flags, pre-published floats, latches) are not rebuilt for markup. |
 | Binding changes (2026-12-19) | Each frame, every bound value is read into a table indexed by binding and compared with last frame's; changed values mark their nodes. Style and layout rerun only for marked subtrees; lists change through `Version()`. No change signals. Pinned by a benchmark: an idle screen re-styles and re-lays-out nothing. |
 | Nested handlers (2026-12-19) | The innermost element with a handler for an event gets it; nothing bubbles to its ancestors. |
+| 2.3 scope (2026-12-20) | 2.3 ships the whole of this plan: U7, V2, E and phases 2–6. |
+| 2.3 delivery (2.3 D2, 2026-12-20) | Parallel waves of file-disjoint jobs: 26 jobs in eight waves, using the J01–J26 split in “2.3 delivery waves” above. Shared files have one owner in a wave. |
+| U7 and redraw (2.3 D3, 2026-12-20) | U7 removes `SetScale` everywhere, including export, offscreen and partial paths. Today's rectangle partial redraw stays until phase 6 replaces it with per-module retained textures. |
+| Effect picker (2.3 D4, 2026-12-20) | The effect picker becomes markup in phase 4, not in E. E owns the effect model and runtime; the courtroom phase owns the picker UI. |
+| Phase 6 cap and approvals (2.3 D5–D6, 2026-12-20) | The module-texture memory cap is decided when phase 6 measures it. Conditional approvals come back to the maintainer per job: new Go-drawn elements, effect JSON/element/attribute/CSS additions, legacy-skin keys affecting non-chatbox UI, and dependencies beyond `x/net`. |
 
 ### Assumptions to confirm in phase 0
 
@@ -294,30 +370,36 @@ grid with fixed tracks). A body without a fixed size is laid out whole, up to
 
 ### 2.7 CSS subset
 
+The current engine contract is written in `THEME-FORMAT.md` section 7; this table is the plan's
+short index to it, not a smaller subset for later jobs.
+
 | Area | Supported |
 |---|---|
-| Selectors | tag, `.class`, `#id`, `[attr]`, `[attr=value]`, descendant, child `>`, `:first-child`, `:last-child`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open` (a `select` while its list shows, a `dialog` while shown); `:root` (in a theme the document root above every screen, in a skin `chatbox`, in `effect.css` the effect); `[server=…]`, `[area=…]` on `screen`; nesting with `&` |
-| Box | `width`, `height`, `min-*`, `max-*`, `margin`, `padding`, `border`, `border-*`, `border-radius`, `aspect-ratio`; `box-sizing` is always `border-box` |
-| Layout | `display: block | flex | grid | none` (`block` is the default; to draw children over each other, put them in one grid cell: `grid-area: 1 / 1`); `flex-direction`, `flex-wrap`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `justify-content`, `align-items`, `align-self`, `gap`; `grid-template-columns`, `grid-template-rows`, `grid-template-areas`, `grid-area`, `grid-row`, `grid-column`, `grid-auto-rows`, `repeat()`, `minmax()`, `fr`; `position: absolute`, `inset`, `top/right/bottom/left`, `z-index`; `overflow: hidden | scroll | auto` |
-| Values | `px` (logical), `%`, `em`, `rem`, `vw`, `vh`, `cqw`, `cqh` (the screen root, the viewport in skins and the effect root are size containers without `container-type`); `clamp()`, `min()`, `max()`, `calc()` with `+` and `−` of two lengths; `var(--x, fallback)` |
-| Paint | `background` (colour, `url()`, `repeat-x`, `repeat-y`, `background-size`), `border-image` (nine-slice, `fill`, `stretch | round | repeat`), `object-fit`, `object-position`, `image-rendering: auto | pixelated`, `caret-color`, `accent-color`, `line-height`, `opacity`, `color`, `font`, `font-*`, `@font-face`, `text-align`, `text-overflow: ellipsis`, `white-space: nowrap`, `text-shadow` (one shadow) |
-| Media | `@media` on `width`, `height`, `aspect-ratio` (of the window) |
-| Motion | `transition` (and `transition-property`, `-duration`, `-timing-function`, `-delay`), `animation` (and `animation-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`), `@keyframes`, on `opacity`, colours, `translate`; `scale` on `img`, and on any element in `effect.css` (effects hold no text); timing `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `steps(n)` |
+| Selectors | Universal, tag, class, ID and attribute selectors (all attribute operators and `i`/`s` flags); descendant, child and sibling combinators; structural, state and root pseudo-classes; `:not()`, `:is()`, `:where()`, relative `:has()` and the four nth forms with An+B/`of S`; `::before`/`::after` at selector end; `[server=…]`, `[area=…]` on `screen`; nesting with `&` |
+| Box and paint | Dimensions, margins, padding, borders/radius, aspect ratio and `box-shadow`; backgrounds with images and linear/radial/repeating gradients; border images, object fitting, text, opacity, colours, fonts, `outline` and its longhands, generated `content`, `text-shadow` |
+| Layout | Block/flex/grid, flex and grid properties, absolute and sticky positioning, insets and sibling z-index ordering; overflow and `contain` (`layout`, `paint`, `size`, `inline-size`, `style`, `content`, `strict`) |
+| Values | Logical `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `ch`, `ex`, `cqw`, `cqh`, `fr`; `var()`, `attr()` in generated content, length `min()`/`max()`/`clamp()`, nested mixed-unit `calc()` with all four operators and precedence; colours and `url()` |
+| At-rules | `@font-face`, `@keyframes`; `@media` width/height/aspect-ratio (legacy and range forms), orientation and reduced motion; `@supports` declaration conditions with `not`/`and`/`or` |
+| Motion and transforms | `transition` including `all`, `animation` including play state, `@keyframes`, length and colour interpolation, shadows, `translate`, `scale`, `transform`, `transform-origin`; all listed 2D transform functions, including rotate, skew and matrix; CSS timing functions |
 | Theme-only | `-ao-resize-edge: left|right|top|bottom --var` |
 
-Left out of v1 (a load error, not ignored): JavaScript, key bindings, floats, tables,
-inline-block flow, pseudo-elements, `!important`, scaling text, `rotate`, `skew`, filters,
-animating layout properties, `calc()` beyond two lengths, mixins or `@extend`.
+JavaScript, key bindings, floats, tables, ordinary inline-block flow, `!important`, filters,
+relative/fixed positioning, unsupported functional pseudo-classes, number-only top-level math,
+custom media queries, mixins and `@extend` are load errors. Unsupported pseudo-elements and
+unsupported values or interpolation of otherwise supported properties are positioned load
+notices; section 7.2 of `THEME-FORMAT.md` lists the distinction and the affected-value behaviour.
 
 `display: block` lays children out top to bottom, each as wide as the content box (it is the
 same algorithm as a column flex container with `align-items: stretch` and no growing; use one
 implementation for both). An element whose children are only text and `span` is a paragraph:
-its text wraps to its width, with each `span`'s colour and weight.
+its text wraps to its width, with each `span`'s colour and weight. Generated inline content
+joins the paragraph; generated block content gets a box.
 
 Known differences from a browser, listed in THEME-FORMAT: `display: block` has no margin
 collapsing and no inline flow; `opacity` multiplies each draw's alpha instead of drawing the
 element to a separate layer first, so overlapping children of a translucent element show
-through each other; `transform-origin` is always the centre of the box.
+through each other; transforms have a configurable origin and 2D hit-testing; `contain` bounds
+layout invalidation but does not yet clip paint or create full CSS stacking contexts.
 
 ### 2.8 Chatbox skins
 
@@ -1041,10 +1123,11 @@ frame walks it, applying animated values from a per-node table indexed by `Node`
 come from logical units × (display scale × UI scale), rounding edges, not sizes:
 `x0 = round(x*s)`, `x1 = round((x+w)*s)`, so neighbours never leave gaps.
 
-An element with `translate` or `scale` (set or animated) pushes a transform around itself and
-its children; transforms nest. A negative scale flips the image draws inside it (SDL's flip
-flags), never the text, which has no scale (2.7). There is no rotation, so every box stays
-axis-aligned. Hit-testing maps the pointer through the inverse of the transforms above a node.
+An element with `translate`, `scale` or `transform` (set or animated) pushes a transform around
+itself and its children; transforms nest. The 2D functions include translate, scale, rotate,
+skew and matrix, with a configurable `transform-origin` (2.7). A negative scale flips image
+draws; text keeps its computed-font raster and is transformed at paint time. Hit-testing maps
+the pointer through the inverse of the transforms above a node.
 
 ### 3.5 Caps (rule 4)
 
@@ -1059,10 +1142,16 @@ Starting values; each a named constant in the package that enforces it.
 | `maxTemplateDepth` | 16 | uikit |
 | `maxRules` | 8192 | theme (the CSS reader bounds parsing; style relies on it) |
 | `maxSelectorParts` | 32 | theme (the CSS reader bounds parsing; style relies on it) |
+| `maxSelectorNesting` | 32 | theme |
+| `maxSelectorWalk` (one `:has()` argument) | 20 000 | uikit/style |
+| `maxBackgroundLayers` | 16 (notice) | uikit/style |
+| `maxGradientStops` | 32 (notice) | uikit/style |
+| `maxBoxShadows` | 64 (notice) | uikit/style |
+| `maxAnimationFrames` | 64 (notice; excess frames dropped) | uikit/style |
 | `maxProblems` (reported per load) | 200 | theme |
 | `maxRepeatRowsLaidOut` | 512 | layout |
 | `visibleRowMargin` (rows laid out beyond the view) | 2 | layout |
-| `maxRunningAnimations` | 256 | uikit |
+| `maxRunningAnimations` | 256 (V2 planned; not present in the current engine) | uikit |
 | `maxUserCSSBytes` | 64 KiB | uikit |
 | `maxSkinNodes` | 256 | theme |
 | `maxSkinBytes` | 16 MiB | theme |
@@ -1596,9 +1685,13 @@ Work, each replacing its hand-written copies in one commit:
   in phase 1f. Every one of the five result patterns it replaces is converted, kit and features
   alike, in U6c; none waits for step 7.
 - Toast: one type; the 283 `warnLine`/`warnAt` assignments become calls.
-- Navigation (screen and previous screen), key capture (`KeyCapture`, for the app's key
-  settings), frame state (`FrameState`: frame clock and redraw flags). Chord handling moves
-  from App code into the key settings map in U6c, and `Hotkey()`/`TakeHotkey()` go.
+- Navigation (`uikit.Navigation[S]`: current and one previous, same-screen no-op), key capture
+  (`KeyCapture`), frame state (`FrameState`: frame clock and redraw flags). App keeps the
+  once-per-frame transition observer. `Chord` reads a key plus Ctrl/Shift/Alt with saved names
+  unchanged; `Keymap` maps action id to chord, ordered with first win and conflicts reported.
+  App dispatches action ids through its gates, buttons and keys share ids, one key capture
+  handles Escape before layers and cancels capture only, and contextual keys stay local.
+  Quick-connect obeys `HotkeysEnabled`; `Hotkey()`/`TakeHotkey()` go.
 - Frame state also takes the draw-pass lifetime: today three rules grew separately (layers
   opened this pass, raw pointer hiding only while a pass is open, dropdown scroll picks
   dropped when their dropdown misses a pass). One draw pass with one start and one end in the
@@ -1664,7 +1757,18 @@ Work (old step 5's first bullet; fixes #62, #76, #77, #90, #116, #53, #67, #97 a
 there): all layout in logical units; uikit converts to device pixels at draw time with
 `SDL_GetWindowDisplayScale` × the user's UI scale. Glyphs and nine-slice edges are rasterised
 at device size. The renderer is never scaled: delete `SetScale` and
-`beginRenderScaleOverride`. A display-scale change re-rasterises fonts.
+`beginRenderScaleOverride` everywhere, including export, offscreen and partial paths. A
+display-scale change re-rasterises fonts.
+
+Decided 2026-12-20: display scale is always applied per window, with Auto adding window fit on
+top (D1); geometry scale is float32 and raster caches key by actual font size (D2). SDL window
+coordinates are used, pointer coordinates are divided by user scale only, display scale is
+applied at paint and each window is queried (D3). Draw and raster caches receive an explicit
+target scale and each window has its own `Ctx` (D4); render APIs take scale and share one
+projection helper (D5). U7 uses int32 logical rects, moving to float32 with the phase-1 draw
+list (D6). Query scale on `DISPLAY_CHANGED` or pixel-size change, and on `MOVED` only after the
+display index changes (D7). U7's pre-2.3 internal split is J1 uikit+sdl+host, J2 render+UI
+text/export and J3 cmd+config+UI app/settings/windows, with the scale/target API first.
 
 Tests: `TestLabelCrispAtFractionalScale` (glyph raster size equals device size at 125 %, 150 %);
 `TestDisplayScaleChangeReRasterises`; `BenchmarkLabelAtFractionalScale` not slower.
@@ -1785,11 +1889,12 @@ Traps:
 Work:
 - A tokenizer for the CSS subset (idents, strings, numbers with units, `#hash`, functions,
   delimiters, comments, `@` rules) and a rule reader: style rules with nested `&` rules,
-  `@media`, `@font-face`, `@keyframes`. Each rule and declaration keeps its `Pos`.
-- Selectors are parsed here into `[]Selector` (compound parts and combinators); matching is
-  uikit/style's job.
+  `@media`, `@supports`, `@font-face`, `@keyframes`. Each rule and declaration keeps its `Pos`.
+- Selectors are parsed here into `[]Selector` (compound parts and combinators), including
+  functional pseudo-classes and `::before`/`::after`; matching is uikit/style's job.
 - Unknown properties and at-rules are errors (themes) or skipped-and-reported (user.css); the
-  caller decides via a flag.
+  caller decides via a flag. Unsupported pseudo-elements and unsupported values of supported
+  properties are notices as specified in `THEME-FORMAT.md` section 7.2.
 
 Tests: phase 0 CSS cases; `FuzzReadCSS`.
 
@@ -1799,18 +1904,22 @@ its code. A `;` missing before `}` is valid CSS.
 #### 1c. Values, selectors and cascade (`internal/uikit/style`)
 
 Work:
-- Value parsing after `var()` substitution: lengths, colours (`#rgb`, `#rrggbb`, `#rrggbbaa`,
-  `rgb()`, `rgba()`, named colours from a table), `clamp/min/max`, two-term `calc`. Shared
-  number parsing goes through `internal/helper/parse` (rule 12).
-- Selector compile, right to left. Per node, at load, compute the candidate rule list (rules
-  whose parts that never change already match: tag, id, static classes, static attributes,
-  structure). Dynamic parts (pseudo-classes, `class.x` bindings, `[server]`, `[area]`) are
-  tested in `Resolve`.
+- Value parsing after `var()` substitution: lengths and all current units, colours (`#rgb`,
+  `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, named colours from a table), gradients, shadows,
+  outlines, `clamp/min/max`, and nested mixed-unit `calc()` with parentheses and all four
+  operators. Shared number parsing goes through `internal/helper/parse` (rule 12).
+- Selector compile, right to left, including attribute operators/flags, functional and nth
+  selectors, relative `:has()` invalidation and generated pseudo-elements. Per node, at load,
+  compute the candidate rule list (rules whose parts that never change already match: tag, id,
+  static classes, static attributes, structure). Dynamic parts (pseudo-classes, `class.x`
+  bindings, `[server]`, `[area]`) are tested in `Resolve`.
 - Cascade: specificity (ids, classes/attributes/pseudo-classes, tags), then source order;
-  sheets in `<link>` order, scoped `<style>` blocks after the sheet that loaded their
-  template or module, `user.css` last. Inherited: `color`, `font-*`, `text-align`,
-  `white-space`, and every custom property.
+  `:where()` has zero specificity and functional selectors use their argument specificity.
+  Sheets in `<link>` order, scoped `<style>` blocks after the sheet that loaded their template
+  or module, `user.css` last. Inherited: `color`, `font-*`, `text-align`, `white-space`, and
+  every custom property.
 - `var(--x, fallback)`: resolved per node at computed-value time; a cycle is an error.
+  `@media` and `@supports` conditions are compiled and invalidated with their inputs.
 
 Code hint (resolving with no allocation once warmed up):
 
@@ -1932,12 +2041,18 @@ composing runs on the primary face's baseline until a fixed SDL_ttf ships.
 #### 1h. About wired
 
 Work:
+- Compile on the theme worker with `uikit.CompileScreen`; create the instance on the game thread
+  with `NewScreenInstance`. Each frame runs `BeginFrame` → events (`HandleEvent`) → paint,
+  hit-testing the current tree with no relayout per event.
 - `modules/about.html` in the default theme reproduces today's About: title, paragraphs,
-  bullets, the Mayo portrait (markup; its click goes to the `mascot` Go-drawn element, whose box
-  is the whole scroll area because the roamers move across it), the link
-  cards, the Back button (`on-click="screen(back)"`).
+  bullets, the Mayo portrait (markup with a CSS `rotate()` wiggle and bound caption), the link
+  cards, and the Back button (`on-click="screen(back)"`). The 1h CSS work includes all 2D
+  transform functions and `transform-origin`; the roamers are the Go-drawn `mascot`.
+- About links are six `RowSource` lists (`about.links.*`); wheel-only scrolling remains as today.
 - The About feature registers its bindings (`about.version`, link actions).
-- Delete `drawAbout`, `buildAboutFlat`, the `aboutMaxColW` family and everything only they used.
+- Delete `drawAbout` and `buildAboutFlat`. Move/rename `aboutMaxColW` and `aboutFlatLine` for
+  sharing with Help/Changelog, and delete only code that has no remaining caller. Keep
+  `mayoPNG`/`decodeMayoRGBA` for the window icon.
 
 Tests: an About test driving input through `HandleEvent`/`BeginFrame`: wheel scrolls, Back
 returns to the previous screen, a link card click calls the open-URL action with the right
@@ -1976,15 +2091,16 @@ change.
 **Work.**
 0. Transitions and keyframes (`internal/uikit/style`), first, because skins and effects
    animate: on a computed-value change of an animatable property with a `transition`, start a
-   tween from the current animated value. Colours interpolate per channel, opacity, translate
-   and scale linearly, under the timing function; `animation-delay`, `-direction`,
-   `-fill-mode` and `-iteration-count` as in CSS. An infinite animation pauses while its node
+   tween from the current animated value. The current engine interpolates lengths (with
+   relayout), colours, opacity, transforms and shadows under the CSS timing functions;
+   `animation-delay`, `-direction`, `-fill-mode`, `-iteration-count` and `-play-state` follow
+   CSS. Unsupported interpolation is a load notice. An infinite animation pauses while its node
    is hidden or the window is hidden. The frame loop asks for the next due time (like
-   `render.NextAnimDue`), and `render.Viewport`'s due time includes its running skin and effect
-   animations; with nothing running, the loop waits for events again. At most
-   `maxRunningAnimations`. Tests: `TestTransitionReachesTarget`; `TestNoAnimationNoWake` (an
-   idle screen asks for no wake-up); `TestInfiniteAnimationPausesWhenHidden`;
-   `TestAnimationDelayAndFillMode`.
+   `render.NextAnimDue`), and `render.Viewport`'s due time must include its running skin and
+   effect animations; with nothing running, the loop waits for events again. Add the named
+   `maxRunningAnimations` cap and the viewport integration, which are still open in the survey.
+   Tests: `TestTransitionReachesTarget`; `TestNoAnimationNoWake` (an idle screen asks for no
+   wake-up); `TestInfiniteAnimationPausesWhenHidden`; `TestAnimationDelayAndFillMode`.
 1. `internal/theme/skin.go`: `ReadSkin(files fs.FS) (*Skin, []Problem)`. Accepts
    `chatbox.html`, `chatbox.css` or both. With only CSS, the document is
    `<chatbox><showname></showname><message></message><arrow></arrow></chatbox>`. Checks the skin vocabulary (2.8).
@@ -2071,9 +2187,10 @@ read into one model, drawn by `render.Viewport` on AO2's four layers, several at
    with it `internal/courtroom/overlayfx.go`, `internal/scene/overlayfx.go` (`SceneOverlay` in
    `Scene`), `Viewport.syncOverlay`/`drawOverlay`/`overlayAnimating` and their hook in
    `NextAnimDue`, `OverlayEffectMisc*` in `courtroom/urlbuilder.go`, and the tests that use
-   them (`icarms_test`, `poststickyreset_test`). `internal/ui/effectspicker.go` is replaced by
-   the markup picker (step 6). Frame-triggered realization (`courtroom/frametriggers.go`, char.ini
-   `_framerealization`) starts the `realization` effect at its frame; screenshake is unchanged.
+   them (`icarms_test`, `poststickyreset_test`). `internal/ui/effectspicker.go` stays for phase
+   4; its markup replacement is not E work (2.3 D4). Frame-triggered realization
+   (`courtroom/frametriggers.go`, char.ini `_framerealization`) starts the `realization` effect
+   at its frame; screenshake is unchanged.
 3. Stock effects and the stock config embedded in AsyncAO, with `realization`.
 4. Lookup in `internal/courtroom` through media (`// AssetType: Effect`), names lowercased, in
    2.14's order: `effects/<name>/`, then `themes/default/effects/`, then `misc/<folder>/` (each
@@ -2083,10 +2200,10 @@ read into one model, drawn by `render.Viewport` on AO2's four layers, several at
    effect laid out by `uikit/layout` into boxes at its z-index, re-laid out on viewport size,
    offset or flip (which change the variables); ends as 2.14 says; a new message stops looping
    effects only.
-6. Picker: bindings `effects.config` (the list, with titles and icons) and `ic.effect`; the
-   theme draws the picker as markup. `sticky` becomes an app setting. The picker loads each
-   entry's `effect.json` and icon lazily (`media.Later`), only for rows in view, never the
-   whole config at once.
+6. Picker: deliberately not in E (2.3 D4). Keep `internal/ui/effectspicker.go` and its current
+   behaviour until phase 4. Phase 4 replaces it with markup, including bindings `effects.config`
+   (the list, with titles and icons) and `ic.effect`, lazy `effect.json`/icon loading through
+   `media.Later` only for rows in view, and `sticky` as an app setting.
 7. MS: send `name|folder|sound` per 2.14 (old format: the ini sound or `0`; new format: empty); the realization button
    picks the `realization` effect and sets the field. On receive, load the effect with the
    message's files and start both together (2.14); the realization field plays `realization`
@@ -2123,6 +2240,14 @@ or property outside 2.14 (record which, with the effect).
 
 **Needs.** Phase 1.
 
+Decided 2026-12-20: split Wardrobe drawing into the main roster and its dialogs; phase 3 deletes
+the dialogs. Pull minimal text-input `bind` and the reorderable-list control forward for this
+screen, and use hover/leave actions plus a shared overlay for hover previews. Flattened rows have
+identity `{source,group,slot,char}`. Asset-valued `img` bindings call `media.Get` with
+initials/loading fallback. Search scroll resets on every filter change. Wardrobe state remains
+app-wide, char-select state remains per tab, and Wardrobe settings become CSS custom properties
+and classes. The work split is A engine, B roster model, C screen/theme/input.
+
 **Work.**
 1. First commit: `BenchmarkCharSelectRoster` on **today's** Wardrobe grid (1000 characters, scroll by
    one row per frame, hover moving). Record the numbers; this is the target.
@@ -2149,9 +2274,11 @@ or property outside 2.14 (record which, with the effect).
 6. Variants in the default theme's `base.css`: `primary`, `danger`, `quiet`, `selected`,
    `small`, `icon`. Map today's `ButtonCol` calls to them (four kinds).
 7. The character select feature registers `charselect.*` bindings (3.3 example); icons
-   through `media.Get` (`// AssetType: CharIcon`).
-8. Delete the Wardrobe window's hand-placed drawing (`wardrobedraw.go` and what only it used).
-   The AO2-canvas select (`charselectlayout.go`, `charselectgrid.go`) goes in phase 4.
+   through asset-valued `img` bindings calling `media.Get` (`// AssetType: CharIcon`), with
+   initials/loading fallback. Reset search scroll on every filter change.
+8. Delete the Wardrobe window's hand-placed **main-roster** drawing (`wardrobedraw.go` and what
+   only it used); its add/folders/iniswaps dialogs remain for phase 3. The AO2-canvas select
+   (`charselectlayout.go`, `charselectgrid.go`) goes in phase 4.
 
 **Tests.** Phase 0 grid cases; `TestRepeatLaysOutVisibleRowsOnly` (layout count ≤ visible +
 2×margin rows for 1000 rows); `TestRepeatRowReuse` (scrolling does not allocate new row
@@ -2202,8 +2329,9 @@ Also: the dialogs become markup `<dialog>` nodes on the retained layers from U6b
 **Done when.** The three screens draw from markup; `BenchmarkFrameIdle` unchanged; old code
 deleted; checks pass.
 
-**Traps.** Layout properties never animate; a `transition` on `width` is a load error. Text
-never scales.
+**Traps.** Length transitions, including `width`, relayout as they run; transform and shadow
+transitions repaint without relayout. An interpolation the engine cannot represent is a load
+notice, not a silent no-op. Text keeps its computed-font raster and is transformed at paint time.
 
 ---
 
@@ -2212,7 +2340,7 @@ never scales.
 **Goal.** The courtroom is markup plus Go-drawn elements; players resize it; old AsyncAO themes
 are refused.
 
-**Needs.** Phase 3 and V2.
+**Needs.** Phase 3, V2 and E (the effect picker moves here by 2.3 D4).
 
 **Work.**
 1. Go-drawn elements (Part 2.11): `viewport` (`render.Viewport`) and `chat-log` for IC and OOC. Emote
@@ -2272,6 +2400,10 @@ are refused.
    5's report; `themecatalog.go` and `themeimport.go` are rewritten in phase 5. First move what
    `internal/courtroom` still imports from `internal/theme` (`RGB`, and `OverlayFX`/`OverlayLayer`
    until phase E deletes them).
+8. Effect picker (2.3 D4): replace `internal/ui/effectspicker.go` with markup over `effects.config`
+   (titles and icons) and `ic.effect`. Load each entry's `effect.json` and icon lazily through
+   `media.Later`, only for rows in view, never the whole config at once; `sticky` becomes an app
+   setting. Add picker input and lazy-row tests.
 
 **Tests.** Input tests for every courtroom action through markup; `TestResizeWritesOnlyAfterRelease`
 (no file write while dragging; one write after release, through the saver);

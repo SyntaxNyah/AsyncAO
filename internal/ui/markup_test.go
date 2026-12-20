@@ -193,7 +193,7 @@ func newMarkupTestServices(t testing.TB, ctx *uikit.Ctx, pkg *theme.Package, dir
 	if pkg == nil {
 		db.AddFolder("fonts")
 	}
-	services := NewMarkupServices(ctx, db, store, images, pkg, dir, 0, false)
+	services := NewMarkupServices(ctx, db, store, images, pkg, dir, 0, false, nil)
 	t.Cleanup(func() {
 		services.Close()
 		db.Close()

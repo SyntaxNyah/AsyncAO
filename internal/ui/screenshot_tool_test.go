@@ -383,7 +383,7 @@ func screenshotReady(app *App, screen Screen) bool {
 	if !app.about.ready || app.about.screen == nil || app.about.template == nil {
 		return false
 	}
-	for _, path := range markup.themeImagePaths() {
+	for _, path := range markupThemeImagePaths(markup.pkg) {
 		if _, ok := app.d.Store.Get(uikit.ThemeImageKey(markup.pkg.Name, path)); !ok {
 			return false
 		}

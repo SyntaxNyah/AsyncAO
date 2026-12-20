@@ -19,18 +19,22 @@ type Info struct {
 
 // Package is one loaded theme, read on the worker; never changed after load.
 type Package struct {
-	Name     string
-	Info     Info
-	Layout   *Node
-	Sheets   []*Sheet
-	Modules  map[string]*Node
-	Files    map[string][]byte
-	Problems []Problem
+	Name           string
+	Info           Info
+	Layout         *Node
+	Sheets         []*Sheet
+	Modules        map[string]*Node
+	Files          map[string][]byte
+	Problems       []Problem
+	defaultChatbox bool
+	versions       map[string]fileVersion
 }
 
 var (
-	errNotV2Theme = errors.New("theme: not a version 2 theme (no layout.html)")
-	errThemeLoad  = errors.New("theme: load problems refuse the theme")
+	// ErrNotV2Theme reports a folder without the version 2 top file.
+	ErrNotV2Theme = errors.New("theme: not a version 2 theme (no layout.html)")
+	// ErrThemeLoad reports parse problems that refuse a theme.
+	ErrThemeLoad = errors.New("theme: load problems refuse the theme")
 )
 
 // LoadPackage reads a version 2 theme folder. Parse failures return the partial
@@ -64,7 +68,7 @@ type packageLoader struct {
 func loadPackage(fsys fs.FS, name string) (*Package, error) {
 	l := packageLoader{
 		fsys:    fsys,
-		pkg:     &Package{Name: name, Modules: make(map[string]*Node), Files: make(map[string][]byte)},
+		pkg:     &Package{Name: name, Modules: make(map[string]*Node), Files: make(map[string][]byte), versions: make(map[string]fileVersion)},
 		present: make(map[string]bool),
 		sizes:   make(map[string]int64),
 		blocked: make(map[string]bool),
@@ -79,8 +83,9 @@ func loadPackage(fsys fs.FS, name string) (*Package, error) {
 		if l.hasAO2Files() && !l.present[SidecarFileName] {
 			return nil, ErrNotAsyncAOTheme
 		}
-		return nil, errNotV2Theme
+		return nil, ErrNotV2Theme
 	}
+	l.pkg.defaultChatbox = l.present["chatbox/chatbox.html"] || l.present["chatbox/chatbox.css"]
 
 	l.pkg.Layout = l.loadDocument(LayoutFileName, Pos{})
 	l.readLayoutHead()
@@ -92,7 +97,7 @@ func loadPackage(fsys fs.FS, name string) (*Package, error) {
 	}
 	l.pkg.Problems = l.probs.list
 	if l.failed {
-		return l.pkg, errThemeLoad
+		return l.pkg, ErrThemeLoad
 	}
 	return l.pkg, nil
 }

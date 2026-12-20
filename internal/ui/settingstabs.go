@@ -258,6 +258,11 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 		}
 	}
 	y += 36
+	watch := a.d.Prefs.Load().WatchThemeFilesOn()
+	if next := a.ctx.Widgets.Checkbox(uikit.ID("App.drawSettingsTheme/Watch theme files"), pad, y, "Watch theme files", watch); next != watch {
+		a.d.Prefs.SetWatchThemeFiles(next)
+	}
+	y += 30
 	y = a.drawThemeCatalogRows(y, w)
 	y = a.drawThemeArtBudgetRow(y, w)
 

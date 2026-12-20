@@ -1,6 +1,6 @@
 package themepack
 
-// Inspect reads only the central directory, plus one bounded asyncao_theme.ini after every cap,
+// Inspect reads only the central directory, plus one bounded metadata file after every cap,
 // so the sheet can show a name and licence.
 
 import (
@@ -145,6 +145,11 @@ func inspectReader(zr *zip.Reader, zipBytes int64, fallbackName string) (*Manife
 				sidecarName, rel)
 			rel = canon
 		}
+		if canon, folded := canonicalLayoutRel(rel); folded {
+			m.addWarning("%s is spelled %q in this bundle; it installs under the format's own name so it loads on every filesystem",
+				theme.LayoutFileName, rel)
+			rel = canon
+		}
 		// Refused, not collapsed: two entries that are one file would let the last spelling decide the licence.
 		// Claimed on rel, quoted as the archive spells it.
 		if err := seen.claim(rel, name); err != nil {
@@ -162,7 +167,9 @@ func inspectReader(zr *zip.Reader, zipBytes int64, fallbackName string) (*Manife
 	m.Files = len(entries)
 	m.Bytes = total
 	describeContents(m, entries)
-	readPackSidecar(m, zr, entries)
+	if err := readPackMetadata(m, zr, entries); err != nil {
+		return nil, nil, err
+	}
 	return m, entries, nil
 }
 

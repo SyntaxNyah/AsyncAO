@@ -90,7 +90,7 @@ func runMarkupAppHelper() {
 	pkg := &theme.Package{Name: "fixture"}
 	db := uikit.NewFontDatabase()
 	images := uikit.NewTextureImages(nil, nil)
-	markup := NewMarkupServices(ctx, db, nil, images, pkg, "", 0, false)
+	markup := NewMarkupServices(ctx, db, nil, images, pkg, "", 0, false, nil)
 	app := NewApp(ctx, Deps{
 		Prefs: prefs, MasterURL: markupAppInvalidMaster, FontDatabase: db,
 		ThemePackage: pkg, ThemeImages: images, Markup: markup,

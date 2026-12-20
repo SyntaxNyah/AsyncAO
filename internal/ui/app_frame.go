@@ -301,6 +301,9 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.pollThemeApply()
 	if a.d.Markup != nil {
 		a.d.Markup.Poll()
+		if report := a.d.Markup.TakeReport(); len(report) != 0 {
+			a.noteThemeReport("", report)
+		}
 	}
 	a.pollThemesFolder()
 	a.pollThemeBundle() // lands a finished .aotheme inspect/extract (themeimport.go)

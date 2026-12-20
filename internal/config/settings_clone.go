@@ -881,6 +881,9 @@ func (s *Settings) equal(o *Settings) bool {
 	if s.ThemeDir != o.ThemeDir {
 		return false
 	}
+	if s.WatchThemeFiles != o.WatchThemeFiles {
+		return false
+	}
 	if s.SubthemeName != o.SubthemeName {
 		return false
 	}

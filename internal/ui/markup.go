@@ -1,18 +1,22 @@
 package ui
 
 import (
+	"fmt"
 	"log"
 	"maps"
 	"math"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
+	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/render"
 	"github.com/SyntaxNyah/AsyncAO/internal/safepath"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -32,7 +36,10 @@ const (
 	markupImageCap           = render.ThemeMediaCap
 	markupScreenRequestCap   = 8
 	markupScreenResultCap    = 8
+	markupReloadResultCap    = 1
+	markupReloadRequestCap   = 1
 	markupPollScreenCap      = 4
+	markupPollReloadCap      = 4
 	markupPollFontCap        = 16
 	markupPollImageCap       = 2
 	markupRasterRequestCap   = 8192
@@ -47,23 +54,30 @@ const (
 	markupBoldWeight         = 700
 	markupPercent            = 100
 	markupFallbackLineHeight = 1.25
+	markupUserCSSFile        = "user.css"
 )
 
 // MarkupServices resolves markup fonts and theme images on one worker and lands them on the render thread.
 type MarkupServices struct {
-	ctx      *uikit.Ctx
-	db       *uikit.FontDatabase
-	store    *render.TextureStore
-	images   *uikit.TextureImages
-	pkg      *theme.Package
-	dir      string
-	animated bool
+	ctx         *uikit.Ctx
+	db          *uikit.FontDatabase
+	store       *render.TextureStore
+	images      *uikit.TextureImages
+	pkg         *theme.Package // render thread; workerPkg is the worker's separate pointer.
+	workerPkg   *theme.Package
+	dir         string
+	animated    bool
+	watcher     *theme.Watcher
+	watchTicker *time.Ticker
+	watchTicks  <-chan time.Time
 
 	requests       chan style.FontKey
 	fontResults    chan markupFontResult
 	imageResults   chan markupImageResult
 	screenRequests chan markupScreenRequest
 	screenResults  chan markupScreenResult
+	reloadRequests chan struct{}
+	reloadResults  chan markupReloadResult
 	rasterRequests chan markupRasterRequest
 	effectResults  chan uikit.EffectResult
 	textResults    chan uikit.TextResult
@@ -71,6 +85,14 @@ type MarkupServices struct {
 	workerDone     chan struct{}
 	closeOnce      sync.Once
 	closed         bool
+
+	screens          map[string]markupScreenRequest // worker only.
+	workerGeneration uint64
+	generation       uint64 // render thread.
+	reloadSerial     uint64 // worker only.
+	landedReload     uint64 // render thread.
+	reportLines      []string
+	reportDirty      bool
 
 	pending   map[style.FontKey]bool
 	fonts     map[style.FontKey]*markupFont
@@ -84,13 +106,15 @@ type MarkupServices struct {
 }
 
 type markupFontResult struct {
-	key  style.FontKey
-	data []byte
+	key        style.FontKey
+	data       []byte
+	generation uint64
 }
 
 type markupImageResult struct {
-	path string
-	dec  *assets.Decoded
+	path       string
+	dec        *assets.Decoded
+	generation uint64
 }
 
 type markupScreenRequest struct {
@@ -100,9 +124,17 @@ type markupScreenRequest struct {
 }
 
 type markupScreenResult struct {
-	request  markupScreenRequest
-	template *uikit.ScreenTemplate
-	problems []theme.Problem
+	request    markupScreenRequest
+	template   *uikit.ScreenTemplate
+	problems   []theme.Problem
+	generation uint64
+}
+
+type markupReloadResult struct {
+	serial     uint64
+	generation uint64
+	pkg        *theme.Package
+	report     []theme.Problem
 }
 
 type markupRasterKind uint8
@@ -129,15 +161,17 @@ var _ layout.TextMeasurer = (*MarkupServices)(nil)
 var _ uikit.ImageMeasurer = (*MarkupServices)(nil)
 var _ uikit.RasterWorker = (*MarkupServices)(nil)
 
-// NewMarkupServices starts the single theme worker. Registration, font reads and image decodes never run on its caller.
-func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.TextureStore, images *uikit.TextureImages, pkg *theme.Package, dir string, texBudgetMiB int, animated bool) *MarkupServices {
+// NewMarkupServices starts the single theme worker. Registration, font reads, image decodes and reloads never run on its caller.
+func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.TextureStore, images *uikit.TextureImages, pkg *theme.Package, dir string, texBudgetMiB int, animated bool, watchEnabled func() bool) *MarkupServices {
 	s := &MarkupServices{
-		ctx: ctx, db: db, store: store, images: images, pkg: pkg, dir: dir, animated: animated,
+		ctx: ctx, db: db, store: store, images: images, pkg: pkg, workerPkg: pkg, dir: dir, animated: animated,
 		requests:       make(chan style.FontKey, markupFontRequestCap),
 		fontResults:    make(chan markupFontResult, markupFontResultCap),
 		imageResults:   make(chan markupImageResult, markupImageResultCap),
 		screenRequests: make(chan markupScreenRequest, markupScreenRequestCap),
 		screenResults:  make(chan markupScreenResult, markupScreenResultCap),
+		reloadRequests: make(chan struct{}, markupReloadRequestCap),
+		reloadResults:  make(chan markupReloadResult, markupReloadResultCap),
 		rasterRequests: make(chan markupRasterRequest, markupRasterRequestCap),
 		effectResults:  make(chan uikit.EffectResult, markupEffectResultCap),
 		textResults:    make(chan uikit.TextResult, markupTextResultCap),
@@ -145,11 +179,18 @@ func NewMarkupServices(ctx *uikit.Ctx, db *uikit.FontDatabase, store *render.Tex
 		workerDone:     make(chan struct{}),
 		pending:        make(map[style.FontKey]bool, markupFontRequestCap),
 		fonts:          make(map[style.FontKey]*markupFont, markupFontCacheCap),
+		screens:        make(map[string]markupScreenRequest, markupScreenRequestCap),
 		devicePct:      markupPercent,
 		imageBytes:     make(map[string]int64, markupImageCap),
 		imageByteCap:   render.ThemeMediaByteCap(texBudgetMiB),
 		imageItemCap:   render.ThemeMediaItemByteCap(texBudgetMiB),
 	}
+	if dir != "" {
+		s.watcher = theme.NewWatcher(pkg, dir, theme.WatchInterval, watchEnabled)
+		s.watchTicker = time.NewTicker(theme.WatchInterval)
+		s.watchTicks = s.watchTicker.C
+	}
+	s.setReport(theme.BuildReport(pkg, nil))
 	if ctx != nil && ctx.Scale != nil {
 		s.devicePct = ctx.Scale.TextDevPct()
 	}
@@ -166,11 +207,23 @@ func (s *MarkupServices) run() {
 	defer close(s.workerDone)
 	rasterizer := uikit.NewTextRasterizer()
 	defer rasterizer.Close()
-	if s.pkg != nil && s.dir != "" && s.db != nil {
+	s.sendReload(markupReloadResult{report: s.makeReport(s.workerPkg, nil)})
+	if s.workerPkg != nil && s.dir != "" && s.db != nil {
 		s.registerThemeFonts()
 	}
-	images := s.themeImagePaths()
+	images := markupThemeImagePaths(s.workerPkg)
 	for {
+		select {
+		case <-s.watchTicks:
+			s.pollWatch(&images)
+		default:
+		}
+		select {
+		case <-s.reloadRequests:
+			s.reload(&images)
+			continue
+		default:
+		}
 		// Compilation is the worker's first priority: a screen must not wait behind a theme's image backlog.
 		select {
 		case request := <-s.screenRequests:
@@ -199,6 +252,10 @@ func (s *MarkupServices) run() {
 		select {
 		case <-s.done:
 			return
+		case <-s.watchTicks:
+			s.pollWatch(&images)
+		case <-s.reloadRequests:
+			s.reload(&images)
 		case request := <-s.screenRequests:
 			s.compileScreen(request)
 		case key := <-s.requests:
@@ -207,6 +264,129 @@ func (s *MarkupServices) run() {
 			s.raster(request, rasterizer)
 		}
 	}
+}
+
+// Reload asks the theme worker to load the current folder again without blocking the render thread.
+func (s *MarkupServices) Reload() {
+	if s == nil || s.closed {
+		return
+	}
+	select {
+	case s.reloadRequests <- struct{}{}:
+	default:
+	}
+}
+
+func (s *MarkupServices) pollWatch(images *[]string) {
+	if s.watcher == nil {
+		return
+	}
+	changed, err := s.watcher.Poll(time.Now())
+	if err != nil {
+		s.reloadSerial++
+		s.sendReload(markupReloadResult{serial: s.reloadSerial, generation: s.workerGeneration, report: s.makeReport(s.workerPkg, err)})
+		return
+	}
+	if changed {
+		s.reload(images)
+	}
+}
+
+func (s *MarkupServices) reload(images *[]string) {
+	s.reloadSerial++
+	serial := s.reloadSerial
+	var pkg *theme.Package
+	var err error
+	if s.dir == "" {
+		pkg, err = theme.LoadDefaultPackage()
+	} else {
+		pkg, err = theme.LoadPackage(s.dir)
+	}
+	if err == nil && pkg == nil {
+		err = fmt.Errorf("theme: loader returned an empty package")
+	}
+	result := markupReloadResult{serial: serial, generation: s.workerGeneration, report: s.makeReport(pkg, err)}
+	if err == nil {
+		s.workerPkg = pkg
+		s.workerGeneration++
+		result.generation = s.workerGeneration
+		result.pkg = pkg
+		if s.db != nil && s.dir != "" {
+			s.registerThemeFonts()
+		}
+		*images = markupThemeImagePaths(s.workerPkg)
+	}
+	s.sendReload(result)
+	if result.pkg != nil {
+		for _, request := range s.screens {
+			s.compileScreen(request)
+		}
+	}
+}
+
+func (s *MarkupServices) makeReport(pkg *theme.Package, loadErr error) []theme.Problem {
+	var userCSS []byte
+	if pkg != nil {
+		root := config.UserThemesDir()
+		if root != "" {
+			file := filepath.Join(root, pkg.Name, markupUserCSSFile)
+			data, err := os.ReadFile(file)
+			if err == nil {
+				userCSS = data
+			} else if !os.IsNotExist(err) && loadErr == nil {
+				loadErr = err
+			}
+		}
+	}
+	report := theme.BuildReport(pkg, userCSS)
+	if loadErr != nil {
+		pos := theme.Pos{Line: 1, Col: 1}
+		if pkg != nil && pkg.Layout != nil {
+			pos = pkg.Layout.Pos
+		}
+		report = append(report, theme.Problem{Pos: pos, Msg: loadErr.Error(), Kind: theme.ProblemError})
+	}
+	return report
+}
+
+func (s *MarkupServices) sendReload(result markupReloadResult) {
+	select {
+	case s.reloadResults <- result:
+		uikit.PushWake()
+	case <-s.done:
+	}
+}
+
+func (s *MarkupServices) setReport(problems []theme.Problem) {
+	lines := make([]string, 0, len(problems)+1)
+	if len(problems) == 0 {
+		lines = append(lines, "No theme problems found.")
+	}
+	for _, problem := range problems {
+		kind := "notice"
+		if problem.Kind == theme.ProblemError {
+			kind = "error"
+		}
+		location := problem.Pos.File
+		if problem.Pos.Line != 0 {
+			location = fmt.Sprintf("%s:%d:%d", location, problem.Pos.Line, problem.Pos.Col)
+		}
+		if location == "" {
+			lines = append(lines, kind+": "+problem.Msg)
+		} else {
+			lines = append(lines, location+": "+kind+": "+problem.Msg)
+		}
+	}
+	s.reportLines = lines
+}
+
+// TakeReport returns a completed reload's report once, or nil when no reload report is waiting.
+func (s *MarkupServices) TakeReport() []string {
+	if s == nil || !s.reportDirty {
+		return nil
+	}
+	s.reportDirty = false
+	return s.reportLines
 }
 
 // CompileScreen queues compilation on the theme worker and runs ready from Poll on the game thread without blocking on a full queue.
@@ -223,9 +403,12 @@ func (s *MarkupServices) CompileScreen(name string, bindings *uikit.Bindings, re
 }
 
 func (s *MarkupServices) compileScreen(request markupScreenRequest) {
-	template, problems := uikit.CompileScreen(s.pkg, request.name, request.bindings)
+	if len(s.screens) < markupScreenRequestCap || s.screens[request.name].ready != nil {
+		s.screens[request.name] = request
+	}
+	template, problems := uikit.CompileScreen(s.workerPkg, request.name, request.bindings)
 	select {
-	case s.screenResults <- markupScreenResult{request: request, template: template, problems: problems}:
+	case s.screenResults <- markupScreenResult{request: request, template: template, problems: problems, generation: s.workerGeneration}:
 		uikit.PushWake()
 	case <-s.done:
 	}
@@ -301,7 +484,7 @@ func (s *MarkupServices) raster(request markupRasterRequest, rasterizer *uikit.T
 
 func (s *MarkupServices) registerThemeFonts() {
 	s.db.AddFolder(s.dir)
-	for _, sheet := range s.pkg.Sheets {
+	for _, sheet := range s.workerPkg.Sheets {
 		for _, face := range sheet.FontFaces {
 			family := ""
 			sources := make([]string, 0, markupFontFaceSourceCap)
@@ -354,13 +537,13 @@ func markupPackagePath(raw string) (string, bool) {
 	return file, true
 }
 
-func (s *MarkupServices) themeImagePaths() []string {
-	if s.pkg == nil {
+func markupThemeImagePaths(pkg *theme.Package) []string {
+	if pkg == nil {
 		return nil
 	}
-	paths := make([]string, 0, min(len(s.pkg.Files), markupImageCap))
-	for _, file := range slices.Sorted(maps.Keys(s.pkg.Files)) {
-		data := s.pkg.Files[file]
+	paths := make([]string, 0, min(len(pkg.Files), markupImageCap))
+	for _, file := range slices.Sorted(maps.Keys(pkg.Files)) {
+		data := pkg.Files[file]
 		if len(data) > themeMediaFileByteCap || !assets.Sniff(data).IsImage() {
 			continue
 		}
@@ -373,14 +556,14 @@ func (s *MarkupServices) themeImagePaths() []string {
 }
 
 func (s *MarkupServices) decodeThemeImage(file string) {
-	data := s.pkg.Files[file]
+	data := s.workerPkg.Files[file]
 	dec, err := assets.DecodeImage(data, s.animated)
 	if err != nil {
 		return
 	}
 	dec = downscaleThemeMedia(dec)
 	select {
-	case s.imageResults <- markupImageResult{path: file, dec: dec}:
+	case s.imageResults <- markupImageResult{path: file, dec: dec, generation: s.workerGeneration}:
 		uikit.PushWake()
 	case <-s.done:
 		dec.Release()
@@ -388,7 +571,7 @@ func (s *MarkupServices) decodeThemeImage(file string) {
 }
 
 func (s *MarkupServices) resolveFont(key style.FontKey) {
-	result := markupFontResult{key: key}
+	result := markupFontResult{key: key, generation: s.workerGeneration}
 	if s.db != nil && strings.TrimSpace(key.Family) != "" {
 		var folders []string
 		if s.dir != "" {
@@ -518,6 +701,7 @@ func (s *MarkupServices) Poll() {
 	if s == nil || s.closed {
 		return
 	}
+	s.pollReload()
 	s.rebuildDeviceFaces()
 	s.pollScreens()
 	fonts := 0
@@ -549,11 +733,56 @@ fontsDone:
 	}
 }
 
+func (s *MarkupServices) pollReload() {
+	for count := 0; count < markupPollReloadCap; count++ {
+		select {
+		case result := <-s.reloadResults:
+			if result.serial < s.landedReload {
+				continue
+			}
+			s.landedReload = result.serial
+			s.setReport(result.report)
+			if result.serial != 0 {
+				s.reportDirty = true
+			}
+			if result.pkg != nil && result.generation > s.generation {
+				s.installPackage(result.pkg, result.generation)
+			}
+		default:
+			return
+		}
+	}
+	uikit.PushWake()
+}
+
+func (s *MarkupServices) installPackage(pkg *theme.Package, generation uint64) {
+	if s.store != nil && s.pkg != nil {
+		for file := range s.imageBytes {
+			s.store.Remove(uikit.ThemeImageKey(s.pkg.Name, file))
+		}
+	}
+	clear(s.imageBytes)
+	s.imageTotal = 0
+	for key := range s.fonts {
+		s.removeFont(key)
+	}
+	clear(s.pending)
+	s.fontOrder = nil
+	s.pkg = pkg
+	s.generation = generation
+	if s.images != nil {
+		s.images.ImageArrived()
+	}
+	uikit.PushWake()
+}
+
 func (s *MarkupServices) pollScreens() {
 	for count := 0; count < markupPollScreenCap; count++ {
 		select {
 		case result := <-s.screenResults:
-			result.request.ready(result.template, result.problems)
+			if result.generation == s.generation {
+				result.request.ready(result.template, result.problems)
+			}
 		default:
 			return
 		}
@@ -562,6 +791,9 @@ func (s *MarkupServices) pollScreens() {
 }
 
 func (s *MarkupServices) installFont(result markupFontResult) {
+	if result.generation != s.generation {
+		return
+	}
 	delete(s.pending, result.key)
 	if _, exists := s.fonts[result.key]; exists {
 		return
@@ -594,6 +826,10 @@ func (s *MarkupServices) installImage(result markupImageResult) {
 		return
 	}
 	dec := result.dec
+	if result.generation != s.generation {
+		dec.Release()
+		return
+	}
 	if s.store == nil || s.pkg == nil {
 		dec.Release()
 		return
@@ -727,6 +963,9 @@ func (s *MarkupServices) Close() {
 	}
 	s.closeOnce.Do(func() {
 		s.closed = true
+		if s.watchTicker != nil {
+			s.watchTicker.Stop()
+		}
 		close(s.done)
 		<-s.workerDone
 		for {

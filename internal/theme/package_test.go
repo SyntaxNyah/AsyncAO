@@ -96,7 +96,7 @@ func TestLoadPackageRefusesOldThemes(t *testing.T) {
 	t.Run("old AsyncAO", func(t *testing.T) {
 		dir := t.TempDir()
 		writeThemeFile(t, dir, SidecarFileName, []byte("[theme]\n"))
-		if _, err := LoadPackage(dir); !errors.Is(err, errNotV2Theme) {
+		if _, err := LoadPackage(dir); !errors.Is(err, ErrNotV2Theme) {
 			t.Fatalf("old AsyncAO error = %v", err)
 		}
 	})

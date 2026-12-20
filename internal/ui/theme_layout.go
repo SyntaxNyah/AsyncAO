@@ -965,6 +965,9 @@ func (a *App) drawCourtroomThemed(w, h int32, lay *themeLayoutCache) {
 			// pollThemeApply refreshes the rects and invalidates the canvases, so re-deriving anything here would race
 			// its result.
 			a.applyThemeAsync()
+			if a.d.Markup != nil {
+				a.d.Markup.Reload()
+			}
 		}
 	}
 	if r, ok := lay.rect("settings"); ok {

@@ -92,10 +92,11 @@ type Manifest struct {
 	Fonts []FontEntry
 	// Warnings are named non-fatal problems: a font with no licence, no sidecar, skipped symlinks.
 	Warnings []string
+	v2       bool
 }
 
 // HasSidecar reports a native tier; without one the bundle is a plain AO2 theme, which still imports.
-func (m *Manifest) HasSidecar() bool { return m != nil && m.Format > 0 }
+func (m *Manifest) HasSidecar() bool { return m != nil && !m.v2 && m.Format > 0 }
 
 // addWarning records a non-fatal problem, bounded by PackEntryCap (hard rule 4).
 func (m *Manifest) addWarning(format string, args ...any) {
@@ -201,6 +202,13 @@ func (c *caseSet) claim(rel, spelled string) error {
 func canonicalSidecarRel(rel string) (string, bool) {
 	if rel != sidecarName && strings.EqualFold(rel, sidecarName) {
 		return sidecarName, true
+	}
+	return rel, false
+}
+
+func canonicalLayoutRel(rel string) (string, bool) {
+	if rel != theme.LayoutFileName && strings.EqualFold(rel, theme.LayoutFileName) {
+		return theme.LayoutFileName, true
 	}
 	return rel, false
 }

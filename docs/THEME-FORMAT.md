@@ -258,57 +258,114 @@ size is laid out whole, up to a cap (section 15), and the theme report says it i
 
 | Area | Supported |
 |---|---|
-| Selectors | tag, `.class`, `#id`, `[attr]`, `[attr=value]`, descendant, child `>`, `:first-child`, `:last-child`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open` (a `select` while its list shows, a `dialog` while shown), `:root`, nesting with `&` |
-| Box | `width`, `height`, `min-*`, `max-*`, `margin`, `padding`, `border`, `border-*`, `border-radius`, `aspect-ratio`; `box-sizing` is always `border-box` |
-| Layout | `display: block \| flex \| grid \| none`; `flex-direction`, `flex-wrap`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `justify-content`, `align-items`, `align-self`, `gap`; `grid-template-columns`, `grid-template-rows`, `grid-template-areas`, `grid-area`, `grid-row`, `grid-column`, `grid-auto-rows`, `repeat()` (with a count, `auto-fill` or `auto-fit`), `minmax()`, `fr`; `position: absolute`, `inset`, `top`/`right`/`bottom`/`left`, `z-index`; `overflow: hidden \| scroll \| auto` |
-| Values | `px`, `%`, `em`, `rem`, `vw`, `vh`, `cqw`, `cqh`; `clamp()`, `min()`, `max()`; `calc()` with `+` or `-` of two lengths; `var(--x, fallback)`; colours `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, named colours |
-| Paint | `background` (colour, `url()`, `repeat-x`, `repeat-y`, `background-size`), `border-image` (nine-slice, `fill`, `stretch \| round \| repeat`), `object-fit`, `object-position`, `image-rendering: auto \| pixelated`, `caret-color`, `accent-color`, `line-height`, `opacity`, `color`, `font`, `font-*`, `@font-face`, `text-align`, `text-overflow: ellipsis`, `white-space: nowrap`, `text-shadow` (one shadow) |
-| Media | `@media` on the window's `width`, `height`, `aspect-ratio` |
-| Motion | `transition` (and `-property`, `-duration`, `-timing-function`, `-delay`), `animation` (and `-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`), `@keyframes`; on `opacity`, colours and `translate`; `scale` on `img`, and on any element of an effect; timing `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `steps(n)` |
+| Selectors | `*`, tag, `.class`, `#id`, `[attr]`, `[attr=value]`, `~=`, `\|=`, `^=`, `$=`, `*=` with `i` or `s` flags; descendant, child `>`, next-sibling `+` and subsequent-sibling `~` combinators; `:root`, `:first-child`, `:last-child`, `:only-child`, `:first-of-type`, `:last-of-type`, `:only-of-type`, `:empty`, `:hover`, `:active`, `:focus`, `:checked`, `:disabled`, `:open` (a `select` while its list shows, a `dialog` while shown); nesting with `&` |
+| Functional selectors | `:not()`, `:is()`, `:where()` (zero specificity), relative `:has()` with descendant/child/sibling selectors, and `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()` with An+B, `odd`/`even` and `of S`; `::before` and `::after` at the end of a selector |
+| Box | `width`, `height`, `min-*`, `max-*`, `margin`, `padding`, `border`, `border-*`, `border-radius`, `aspect-ratio`, `box-shadow`; `box-sizing` is always `border-box` |
+| Layout | `display: block \| flex \| grid \| none` (`inline` is used for generated pseudo-element content); `flex-direction`, `flex-wrap`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `justify-content`, `align-items`, `align-self`, `gap`; `grid-template-columns`, `grid-template-rows`, `grid-template-areas`, `grid-area`, `grid-row`, `grid-column`, `grid-auto-rows`, `grid-auto-columns`, `repeat()` (with a count, `auto-fill` or `auto-fit`), `minmax()`, `fr`; `position: static \| absolute \| sticky`, `inset`, `top`/`right`/`bottom`/`left`, `z-index`; `overflow` and `overflow-x`/`overflow-y`: `visible \| hidden \| scroll \| auto`; `contain`: `none`, `layout`, `paint`, `size`, `inline-size`, `style`, `content`, `strict` |
+| Values | `px`, `%`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `ch`, `ex`, `cqw`, `cqh`, `fr`; `var(--x, fallback)`; length `min()`, `max()`, `clamp()` and nested `calc()` with parentheses, `+`, `-`, `*`, `/`, precedence and mixed units; colours `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, named colours; `url()` and `attr()` in generated content |
+| Paint | `background` and its longhands (colour, `url()`, position/size/repeat, layered `linear-gradient()`, `radial-gradient()` and their `repeating-` forms), `border-image` (nine-slice, `fill`, `stretch \| round \| repeat`), `box-shadow` (offset, blur, spread, colour, `inset`, lists), `outline` and its width/style/colour/offset longhands, `object-fit`, `object-position`, `image-rendering: auto \| pixelated`, `caret-color`, `accent-color`, `line-height`, `opacity`, `color`, `font`, `font-*`, `text-align`, `text-overflow: ellipsis`, `white-space: nowrap`, `text-shadow` (one shadow), `content` for `::before`/`::after` |
+| At-rules | `@font-face`, `@keyframes`; `@media` on window `width`, `height`, `aspect-ratio` (legacy and range syntax, chained ranges and `and`), `orientation` and `prefers-reduced-motion`; `@supports` declaration conditions with `not`, `and` and `or` |
+| Motion | `transition` (and `-property`, `-duration`, `-timing-function`, `-delay`), including `transition: all`; `animation` (and `-name`, `-duration`, `-timing-function`, `-delay`, `-iteration-count`, `-direction`, `-fill-mode`, `-play-state`), `@keyframes`; lengths (including `width` and other layout lengths), colours, `opacity`, `translate`, `scale`, `transform`, `transform-origin`, shadows and other properties the engine can interpolate; timing `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier()` and `steps()` |
+| Transforms | `translate`, `scale` and `transform` with `translate()`, `translateX()`, `translateY()`, `scale()`, `scaleX()`, `scaleY()`, `rotate()`, `skew()`, `skewX()`, `skewY()` and `matrix()`; `transform-origin` |
 | Theme only | `-ao-resize-edge: left \| right \| top \| bottom --variable` (section 9) |
 
 **Units.** `px` are logical pixels: AsyncAO multiplies them by the display scale and the
 player's UI scale, and rasterises text and nine-slice edges at the resulting size. `%` is of
 the containing block's content box (a percentage height only when that height is definite).
-`em` is of the element's font size, `rem` of the screen root's. `vw`/`vh` are of the window.
-`cqw`/`cqh` are of the screen root in a theme, the viewport in a chatbox skin and the effect
-root in an effect; no `container-type` is needed.
+`em` is of the element's font size, `rem` of the screen root's. `vw`/`vh`/`vmin`/`vmax` are of
+the window. `ch` uses the `0` advance and `ex` the actual `x` glyph height. `cqw`/`cqh` are of
+the screen root in a theme, the viewport in a chatbox skin and the effect root in an effect; no
+`container-type` is needed. Constant math is checked at load; invalid arithmetic and number-only
+top-level math functions are load errors.
+
+**Functional selectors.** `:is()` and `:not()` take selector lists; `:where()` has zero
+specificity. `:has()` takes relative selectors and is matched again when the tree or descendant
+state changes. The nth selectors accept An+B micro-syntax and an optional `of S` list. Selector
+nesting and each `:has()` walk are capped (section 15). `::before` and `::after` generate real
+boxes from `content` strings and `attr()`; other pseudo-elements and functional forms are not
+supported. A pseudo-element anywhere except at the end of a selector is a load notice.
+
+**Gradients and shadows.** Backgrounds can have up to 16 layers and gradients from two to 32
+colour stops. Gradient stops use static colours and optional `%` or `px` positions; `var()` in a
+gradient, unsupported radial forms and gradient interpolation are notices. `box-shadow` accepts
+up to 64 shadows; static `calc()` in a shadow is a notice. Outline widths accept lengths and
+`thin`/`medium`/`thick`; styles are `none`, `solid`, `dashed`, `dotted` and `double`, with
+`currentColor` and rounded paint supported.
 
 **`:root`** is the document root above every screen in a theme, `chatbox` in a skin, and the
 effect in `effect.css`.
 
 **Cascade.** Specificity (ids, then classes, attributes and pseudo-classes, then tags), then
-source order. Sheets apply in `<link>` order; a module's or template's scoped `<style>` comes
-after the sheet that loaded it; then the subtheme's sheets, then `user.css`, then the settings
-sheet (section 9). Inherited: `color`, `font-*`, `text-align`, `white-space` and every custom
-property. A `var()` cycle is a load error.
+source order. `:where()` contributes no specificity; `:is()`, `:not()` and `:has()` use their
+most specific argument, and nth `of S` adds its most specific argument. Sheets apply in `<link>`
+order; a module's or template's scoped `<style>` comes after the sheet that loaded it; then the
+subtheme's sheets, then `user.css`, then the settings sheet (section 9). Inherited: `color`,
+`font-*`, `text-align`, `white-space` and every custom property. A `var()` cycle is a load error.
 
 **Paragraphs.** An element whose children are only text and `span`s is one paragraph: its text
-wraps to its width, each `span` with its own colour and weight.
+wraps to its width, each `span` with its own colour and weight. Generated inline content joins
+that paragraph; a generated `display: block` gets its own box.
 
 **Stacking.** `display: block` lays children out top to bottom, each as wide as the content
 box. To draw children over each other, put them in one grid cell (`grid-area: 1 / 1`); items in
-the same cell stack by `z-index`, then document order.
+the same cell stack by `z-index`, then document order. This is sibling ordering, not a full CSS
+stacking-context implementation.
 
 **Grid track sizing** is a simplified form of CSS's: fixed tracks take their size; `auto` and
 the minimum of `minmax()` take the largest min-content of the items that span only that track;
 leftover space is shared among `fr` tracks by their factor, and an `fr` track never goes below
 its min-content; rows are sized the same way once the column widths are known.
 
-### 7.2 Left out (a load error, never ignored)
+**Motion and layout.** Length transitions and keyframes change layout as their values change;
+transform and shadow changes repaint without relayout. Transitions also cover outline colour,
+width and offset, and `transition: all` covers every property the engine can interpolate.
+`@keyframes` accepts opacity, colour/background/border/caret/accent colours, box dimensions,
+margins, padding, border widths and radius, insets, line-height, font-size, translate, scale,
+transform and transform-origin, box/text shadows, background size/position, object-position and
+flex-grow/flex-shrink. An unsupported interpolation is a notice. `position: sticky` sticks
+inside the nearest scroll container and is constrained by its parent. `contain` bounds intrinsic
+sizing and layout invalidation at the named boundary; it does not yet provide paint clipping or
+full CSS stacking-context containment.
 
-JavaScript, key bindings, floats, tables, inline-block flow, pseudo-elements, `!important`,
-scaling text, `rotate`, `skew`, filters, animating or transitioning layout properties (a
-`transition` on `width` is an error), `calc()` beyond two lengths, mixins, `@extend`.
+### 7.2 Left out and load problems
+
+JavaScript, key bindings, floats, tables, inline-block flow (apart from generated inline
+content), `!important`, `filter` and `backdrop-filter`, `position: relative` and `fixed`,
+unsupported functional pseudo-classes, number-only top-level math, invalid arithmetic, custom
+media queries, `var()` in a media prelude, mixins and `@extend` are load errors. Unknown
+properties, at-rules and bindings are also load errors. A theme with a load error is refused;
+the problem names its file and line. Unsupported pseudo-elements are notices, as below.
+
+A **load notice** does not refuse the theme. It is positioned with its file and line and goes to
+the theme report; the affected rule or value is skipped, or capped where the format says so.
+Notices cover:
+
+- an unsupported pseudo-element, or a pseudo-element not at the end of a selector;
+- an unsupported gradient, generated-content or static box-shadow value, too many background
+  layers or box shadows, and more keyframe frames than the cap;
+- interpolation that the engine does not implement for a property, gradient interpolation, and
+  a transition containing `var()` whose interpolation cannot be validated;
+- a bad rule or unused custom property in `user.css` (section 9), and the other report-only
+  conditions listed in section 15.
+
+Thus a supported property with an unsupported value is not silently ignored: it produces a
+notice. An unknown property or an unsupported at-rule is an error instead.
 
 ### 7.3 Differences from a browser
 
-- `display: block` has no margin collapsing and no inline flow.
+- `display: block` has no margin collapsing and no inline flow. Ordinary inline-block flow is
+  not implemented; `inline` is for generated pseudo-element content.
 - `opacity` multiplies each draw's alpha; the element is not drawn to a layer of its own
   first, so overlapping children of a translucent element show through each other.
-- `transform-origin` is always the centre of the box. A negative `scale` mirrors images,
-  never text.
+- Transforms are 2D affine transforms with a configurable `transform-origin`; hit-testing
+  follows them. Text is rasterised at its computed font size, not re-rasterised for each
+  transform. A negative `scale` mirrors image draws.
 - `box-sizing` is always `border-box`.
+- `contain` currently bounds layout and intrinsic-size invalidation; paint clipping and full
+  stacking-context containment are not implemented. `z-index` orders siblings, not arbitrary
+  CSS stacking contexts.
+- Gradient and shadow values have the static-form limits in section 7.1; unsupported forms
+  produce notices rather than partial paint.
 
 ## 8. Controls and Go-drawn elements
 
@@ -692,7 +749,7 @@ problems and says to start with `-theme=default`. A reload while running that fa
 last good version. A notice (a missing screen, a property `user.css` sets that the theme does
 not read, a slow `repeat`) only goes to the theme report.
 
-**Limits.** Starting values; going past one is a load error naming it.
+**Limits.** Going past a reader cap is a load error naming it, unless the row says notice.
 
 | Limit | Value |
 |---|---|
@@ -703,8 +760,13 @@ not read, a slow `repeat`) only goes to the theme report.
 | template nesting | 16 |
 | CSS rules in one screen | 8192 |
 | parts of one selector | 32 |
+| functional-selector nesting | 32 |
+| nodes walked by one `:has()` argument | 20 000 |
+| background layers | 16 (notice) |
+| colour stops in one gradient | 32 (notice) |
+| box shadows on one element | 64 (notice) |
+| frames in one `@keyframes` animation | 64 (notice; excess frames are dropped) |
 | `if` condition length | 64 operations |
-| running animations | 256 |
 | `repeat` rows laid out when the body has no fixed size | 512 |
 | `user.css` | 64 KiB |
 | elements in a chatbox skin | 256 |
