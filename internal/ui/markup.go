@@ -334,8 +334,7 @@ func (s *MarkupServices) Measure(font style.FontKey, text string, wrapW float32)
 	}
 	bold := font.Weight >= markupBoldWeight
 	measure := func(value string) int32 {
-		width, _ := s.ctx.Text.FontWidth(face, value, bold)
-		return width
+		return s.ctx.Text.DrawnWidth(face, value, bold)
 	}
 	if wrapW < 0 {
 		return float32(measure(text)), lineHeight
@@ -363,7 +362,7 @@ func (s *MarkupServices) MinContent(font style.FontKey, text string) float32 {
 	bold := font.Weight >= markupBoldWeight
 	widest := int32(0)
 	for _, word := range strings.Fields(text) {
-		width, _ := s.ctx.Text.FontWidth(face, word, bold)
+		width := s.ctx.Text.DrawnWidth(face, word, bold)
 		widest = max(widest, width)
 	}
 	return float32(widest)
@@ -464,6 +463,9 @@ func (s *MarkupServices) installFont(result markupFontResult) {
 	s.fontOrder = append(s.fontOrder, result.key)
 	if entry.logical == nil {
 		return
+	}
+	if s.ctx != nil && s.ctx.Fonts != nil {
+		s.ctx.Fonts.FaceChanged()
 	}
 	s.refreshDeviceFace(entry, result.key)
 	uikit.PushWake()

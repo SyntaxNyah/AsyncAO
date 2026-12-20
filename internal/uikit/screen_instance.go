@@ -58,6 +58,8 @@ type ScreenInstance struct {
 	paintNeeded       bool
 	boxesNeeded       bool
 	revision          uint64
+	fontGeneration    int
+	textScale         int32
 }
 
 type instanceNode struct {
@@ -133,6 +135,7 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 		return
 	}
 	_ = now
+	s.refreshFontMetrics(c)
 	if !s.initialized {
 		s.viewport = viewport
 		s.buildInstanceTree()
@@ -172,6 +175,25 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			s.draw.Ops = s.draw.Ops[:0]
 		}
 		s.clearChangedBoxes()
+	}
+}
+
+func (s *ScreenInstance) refreshFontMetrics(c *Ctx) {
+	generation := 0
+	scale := int32(DefaultScalePct)
+	if c != nil {
+		if c.Fonts != nil {
+			generation = c.Fonts.Generation()
+		}
+		if c.Scale != nil {
+			scale = c.Scale.TextDevPct()
+		}
+	}
+	changed := s.initialized && (generation != s.fontGeneration || scale != s.textScale)
+	s.fontGeneration, s.textScale = generation, scale
+	if changed {
+		s.tree.InvalidateText()
+		s.markDirty(s.root)
 	}
 }
 

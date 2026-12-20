@@ -684,6 +684,9 @@ func (fo *Fonts) ChainNames() []string { return fo.fontNames }
 // Generation changes whenever the faces do; text measured under another value is stale.
 func (fo *Fonts) Generation() int { return fo.fontChainGen }
 
+// FaceChanged marks text measured before an external font source installed a face as stale.
+func (fo *Fonts) FaceChanged() { fo.fontChainGen++ }
+
 // Big is the heading face.
 func (fo *Fonts) Big() *ttf.Font { return fo.fontBig }
 

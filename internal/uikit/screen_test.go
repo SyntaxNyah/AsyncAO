@@ -14,24 +14,24 @@ import (
 )
 
 const (
-	screenTestWidth       = 320
-	screenTestHeight      = 240
-	screenTestScrollH     = 100
-	screenTestRowH        = 40
-	screenTestRowW        = 200
-	screenTestRowCount    = 6
-	screenTestWheelCount  = 20
-	screenTestIdleFrames  = 5
-	screenTestAllocRuns   = 100
-	screenTestElementW    = 40
-	screenTestElementH    = 30
-	screenTestSecondRow   = 1
-	screenTestExpectedID  = 2
-	screenTestWheelStep   = 32
-	screenTestMaxProblems = 3
-	screenTestPointer     = 10
-	screenTestTitleCount  = 2
-	screenTestDueSeconds  = 10
+	screenTestWidth            = 320
+	screenTestHeight           = 240
+	screenTestScrollH          = 100
+	screenTestRowH             = 40
+	screenTestRowW             = 200
+	screenTestRowCount         = 6
+	screenTestWheelCount       = 20
+	screenTestIdleFrames       = 5
+	screenTestAllocRuns        = 100
+	screenTestElementW         = 40
+	screenTestElementH         = 30
+	screenTestSecondRow        = 1
+	screenTestExpectedID       = 2
+	screenTestMaxProblems      = 3
+	screenTestPointer          = 10
+	screenTestTitleCount       = 2
+	screenTestDueSeconds       = 10
+	screenTestChangedFontScale = 2
 )
 
 const (
@@ -238,14 +238,48 @@ func TestScreenWheelScrollsAndClamps(t *testing.T) {
 		t.Fatalf("scroll content height = %v, style = %+v, box = %+v, boxes = %d", maximum, scroll.computed, h.instance.tree.Boxes[scroll.box], len(h.instance.tree.Boxes))
 	}
 	h.wheel(-1)
-	if got := h.instance.scroll[scroll.box].Y; got != screenTestWheelStep {
-		t.Fatalf("scroll after one wheel = %v, want %v", got, screenTestWheelStep)
+	if got := h.instance.scroll[scroll.box].Y; got != ScrollStepPx {
+		t.Fatalf("scroll after one wheel = %v, want %v", got, ScrollStepPx)
 	}
 	for index := 0; index < screenTestWheelCount; index++ {
 		h.wheel(-1)
 	}
 	if got := h.instance.scroll[scroll.box].Y; got != maximum {
 		t.Fatalf("clamped scroll = %v, want %v", got, maximum)
+	}
+}
+
+type screenChangingMeasurer struct {
+	paintMeasurer
+	scale float32
+}
+
+func (m *screenChangingMeasurer) Measure(font style.FontKey, text string, wrap float32) (float32, float32) {
+	width, height := m.paintMeasurer.Measure(font, text, wrap)
+	return width * m.scale, height
+}
+
+func (m *screenChangingMeasurer) MinContent(font style.FontKey, text string) float32 {
+	return m.paintMeasurer.MinContent(font, text) * m.scale
+}
+
+func TestScreenFontChangeInvalidatesLayout(t *testing.T) {
+	measurer := &screenChangingMeasurer{scale: 1}
+	h := newScreenHarness(t, screenTestMarkup, screenTestCSS, nil, measurer)
+	h.begin()
+	before, ok := h.instance.RectForID("bound")
+	if !ok || before.W <= 0 {
+		t.Fatalf("initial bound rect = %+v, %v", before, ok)
+	}
+	measurer.scale = screenTestChangedFontScale
+	h.ctx.Fonts.SetChain(nil, nil)
+	h.begin()
+	after, ok := h.instance.RectForID("bound")
+	if !ok {
+		t.Fatal("bound rect missing after font change")
+	}
+	if want := before.W * screenTestChangedFontScale; after.W != want {
+		t.Fatalf("bound width after font change = %d, want %d (before %d)", after.W, want, before.W)
 	}
 }
 

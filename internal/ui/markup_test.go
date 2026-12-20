@@ -85,6 +85,37 @@ func TestMarkupFontSourceMeasuresAndRastersFixtureFont(t *testing.T) {
 	}
 }
 
+func TestMarkupMeasurementMatchesDrawnWidthAtFractionalScale(t *testing.T) {
+	const fractionalScale = 135
+	ctx := drawnCtx(t, nil)
+	ctx.Scale.SetUI(fractionalScale)
+	services, _ := newMarkupTestServices(t, ctx, nil, "", nil, nil)
+	key := style.FontKey{Family: "OpenDyslexic", Size: markupTestFontSize}
+	const text = "Fixture text"
+	waitMarkupFace(t, ctx, services, key, text)
+	face := services.Face(key, text)
+	want := ctx.Text.DrawnWidth(face, text, false)
+	got, _ := services.Measure(key, text, -1)
+	if got != float32(want) {
+		t.Fatalf("Measure width = %v, drawn width = %d at %d%% scale", got, want, fractionalScale)
+	}
+}
+
+func TestMarkupFontArrivalInvalidatesMeasurements(t *testing.T) {
+	ctx := drawnCtx(t, nil)
+	services, _ := newMarkupTestServices(t, ctx, nil, "", nil, nil)
+	key := style.FontKey{Family: "OpenDyslexic", Size: markupTestFontSize}
+	const text = "Fixture text"
+	waitMarkupFace(t, ctx, services, key, text)
+	next := key
+	next.Size++
+	before := ctx.Fonts.Generation()
+	waitMarkupFace(t, ctx, services, next, text)
+	if after := ctx.Fonts.Generation(); after == before {
+		t.Fatal("installing a markup font did not invalidate measured text")
+	}
+}
+
 func TestMarkupFontFaceFromThemeFolderOnly(t *testing.T) {
 	ctx := drawnCtx(t, nil)
 	root := t.TempDir()

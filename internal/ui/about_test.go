@@ -36,6 +36,8 @@ const (
 	aboutTestAfterMilestone   = 51
 	aboutTestRoamerSpawnCount = maxRoamingMayos + 1
 	aboutTestTitleID          = "about-title"
+	aboutTestHeroID           = "about-hero"
+	aboutTestPageTop          = 32
 	aboutTestReadingMinW      = 200
 	aboutTestWideW            = 1200
 	aboutTestNarrowW          = 300
@@ -265,6 +267,21 @@ func TestAboutReadingColumnClamps(t *testing.T) {
 		if rect.X < pad {
 			t.Errorf("column left margin at window %v = %d, want at least %d", width, rect.X, pad)
 		}
+	}
+}
+
+func TestAboutHeroHasPageTopSpacing(t *testing.T) {
+	fixture := newAboutTestFixture(t)
+	scroll, ok := fixture.feature.screen.RectForID(aboutScrollID)
+	if !ok {
+		t.Fatal("About scroll area missing")
+	}
+	hero, ok := fixture.feature.screen.RectForID(aboutTestHeroID)
+	if !ok {
+		t.Fatal("About hero missing")
+	}
+	if gap := hero.Y - scroll.Y; gap != aboutTestPageTop {
+		t.Fatalf("gap above hero = %d, want %d", gap, aboutTestPageTop)
 	}
 }
 

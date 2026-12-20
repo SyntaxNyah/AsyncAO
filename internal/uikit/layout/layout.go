@@ -102,6 +102,14 @@ type Tree struct {
 	text  sharedTextCache
 }
 
+// InvalidateText drops measurements cached under the previous faces or device scale.
+func (t *Tree) InvalidateText() {
+	t.text = sharedTextCache{}
+	for index := range t.Boxes {
+		t.Boxes[index].scratch.text.valid = false
+	}
+}
+
 type layoutCacheEntry struct {
 	revision uint64
 	frame    frame

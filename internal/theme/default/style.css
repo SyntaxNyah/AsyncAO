@@ -43,7 +43,7 @@
   min-height: 0;
   overflow: auto;
   background-color: var(--color-page);
-  padding: 0 var(--page-padding-inline) var(--page-padding-bottom);
+  padding: var(--page-padding-top) var(--page-padding-inline) var(--page-padding-bottom);
 }
 
 .about-screen .reading-column {

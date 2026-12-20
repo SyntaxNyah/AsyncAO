@@ -5,6 +5,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 )
 
+// ScrollStepPx is one wheel notch for kit and markup scroll areas, in logical pixels.
 const ScrollStepPx = 32
 
 // ScrollBarW is the scrollbar lane beside scrolling lists and text areas.
