@@ -123,13 +123,13 @@ func (in *Input) notePress() {
 // settlePress runs at the start of a frame. A press a finished pass gave to no widget goes to nobody, and the pointer
 // is free again once the button is up.
 func (in *Input) settlePress() {
-	if in.drewSinceFrame {
+	if in.drawnPass != in.settledPass {
 		if in.pressFresh && in.capture == NoWidget {
 			in.capture = pressOnNothing
 		}
 		in.pressFresh = false
+		in.settledPass = in.drawnPass
 	}
-	in.drewSinceFrame = false
 	if !in.mouseDown && !in.pressFresh {
 		in.capture = NoWidget
 	}

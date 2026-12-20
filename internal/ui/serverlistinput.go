@@ -34,6 +34,7 @@ var (
 	serverAddressNameID = uikit.ID("servers.addressname")
 	serverEditNameID    = uikit.ID("servers.editname")
 	serverEditAddressID = uikit.ID("servers.editaddress")
+	serverDragID        = uikit.ID("App.drawServer/top")
 )
 
 // fanatLines are the in-jokes of the Phone Fanat button.
@@ -225,8 +226,9 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 	if c.Input.Pressed() && c.Input.HasCapture(uikit.NoWidget) && c.Input.Hovering(view) {
 		for i := range list.rows {
 			row := &list.rows[i]
-			_, my := c.Input.Mouse()
+			_, my := c.Input.PressPos()
 			if list.canDrag(row) && list.editURL != row.entry.SavedAs && row.holds(my-top) && a.isServerGrip(row, view, top) {
+				c.Input.Capture(serverDragID)
 				drag.pressed, drag.fromY = row.id, my
 			}
 		}
@@ -234,7 +236,10 @@ func (a *App) dragServers(view sdl.Rect, top int32) {
 	if drag.pressed == "" {
 		return
 	}
-	_, my := c.Input.Mouse()
+	_, my, _, _, ok := c.Input.Drag(serverDragID)
+	if !ok {
+		return
+	}
 	if !drag.isOn {
 		if moved := my - drag.fromY; moved < serverDragSlop && moved > -serverDragSlop {
 			return

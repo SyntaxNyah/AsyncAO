@@ -68,8 +68,6 @@ func (a *App) drawCourtroom(w, h int32) {
 	// Only drawCourtroomThemed re-arms this; a stale true would misplace the classic toolbox, which draws
 	// post-court in app.go.
 	a.toolboxThemeRectOn = false
-	// Only fenceCompactToolbox sets this, so a dropped-session or lobby frame can't replay last frame's answer.
-	a.toolboxFence = compactToolboxFrameState{}
 	// Decided once here and replayed by both paint sites (chrometop.go). It must precede anything that arms or disarms
 	// an editor mid-pass, or the strip paints twice or not at all.
 	a.decideTabStripPaint()
@@ -292,7 +290,7 @@ func (a *App) drawCourtroomModals(w, h int32) bool {
 // sprite drag so a grab on the edge wins. Past the height clamp the edge stops tracking the mouse.
 func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	c := a.ctx
-	mx, _ := c.Input.Mouse()
+	dragID := uikit.ID("App.handleVpDivider")
 	if !a.d.Prefs.Load().DragLayout || a.activeScreen().vpZoom > 1 || a.courtModalOpen() || a.viewportOverridden() { // off, zoomed, a blocking popup, or the stage has an editor size override (the divider would change the now-shadowed vpPct)
 		a.activeScreen().dragVpDivider = false
 		a.activeScreen().dividerPrevDwn = c.Input.MouseDown()
@@ -311,6 +309,7 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 	pressed := c.Input.MouseDown() && !a.activeScreen().dividerPrevDwn
 	a.activeScreen().dividerPrevDwn = c.Input.MouseDown()
 	if pressed && hot {
+		c.Input.Capture(dragID)
 		a.activeScreen().dragVpDivider = true
 	}
 	if !c.Input.MouseDown() {
@@ -325,9 +324,12 @@ func (a *App) handleVpDivider(vp sdl.Rect, w int32) {
 		if a.d.Prefs.Load().ViewportExactW != 0 {
 			a.d.Prefs.Update(func(sn *config.Settings) { sn.ViewportExactW = 0 })
 		}
-		pct := int(int64(mx-vp.X) * int64(uikit.DefaultScalePct) / int64(w))
-		pct = value.Clamp(pct, config.MinViewportPercent, config.MaxViewportPercent)
-		a.vpPct = pct
+		x, _, _, _, ok := c.Input.Drag(dragID)
+		if ok {
+			pct := int(int64(x-vp.X) * int64(uikit.DefaultScalePct) / int64(w))
+			pct = value.Clamp(pct, config.MinViewportPercent, config.MaxViewportPercent)
+			a.vpPct = pct
+		}
 	}
 }
 
@@ -359,7 +361,6 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 		return // opt-in (Settings → General); off by default so stray clicks can't nudge sprites
 	}
 	c := a.ctx
-	mx, my := c.Input.Mouse()
 	sc := &a.activeState().room.Scene
 	pressed := c.Input.MouseDown() && !a.activeScreen().prevDown
 	a.activeScreen().prevDown = c.Input.MouseDown()
@@ -382,8 +383,10 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 				if _, have := a.activeScreen().spriteOv[strings.ToLower(layer.Name)]; !have && len(a.activeScreen().spriteOv) >= spriteOvCap {
 					break // table full; never unbounded
 				}
-				a.activeScreen().dragName = strings.ToLower(layer.Name)
-				a.activeScreen().dragStart = [2]int32{mx, my}
+				name := strings.ToLower(layer.Name)
+				dragID := uikit.ID("App.handleSpriteDrag").With(name)
+				c.Input.Capture(dragID)
+				a.activeScreen().dragName = name
 				a.activeScreen().dragBase = [2]int{layer.OffsetX, layer.OffsetY}
 				break
 			}
@@ -391,11 +394,15 @@ func (a *App) handleSpriteDrag(vp sdl.Rect) {
 	}
 
 	if a.activeScreen().dragName != "" && c.Input.MouseDown() && vp.W > 0 && vp.H > 0 {
-		dx := int(mx-a.activeScreen().dragStart[0]) * 100 / int(vp.W)
-		dy := int(my-a.activeScreen().dragStart[1]) * 100 / int(vp.H)
-		a.activeScreen().spriteOv[a.activeScreen().dragName] = [2]int{
-			clampOffset(a.activeScreen().dragBase[0] + dx),
-			clampOffset(a.activeScreen().dragBase[1] + dy),
+		dragID := uikit.ID("App.handleSpriteDrag").With(a.activeScreen().dragName)
+		_, _, dx, dy, ok := c.Input.Drag(dragID)
+		if ok {
+			moveX := int(dx) * 100 / int(vp.W)
+			moveY := int(dy) * 100 / int(vp.H)
+			a.activeScreen().spriteOv[a.activeScreen().dragName] = [2]int{
+				clampOffset(a.activeScreen().dragBase[0] + moveX),
+				clampOffset(a.activeScreen().dragBase[1] + moveY),
+			}
 		}
 	}
 

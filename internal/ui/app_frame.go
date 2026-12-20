@@ -363,14 +363,13 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	// The input half stays above the screen dispatch; the paint half runs after the screens.
 	a.menuBarFrame(winW, winH)
 
-	// Only a courtroom pass decides this; clear on any other frame means the over-everything site paints.
-	a.tabStripPaint = tabStripPaintDecision{}
 	// Editors set this by painting and drawMenuBar reads it, so clear it after phase 1 and before the dispatch.
 	a.editorBannerPainted = false
 	// Pre-screen: editors draw last in their pass, after every other arrow-key consumer has seen the key.
 	// It claims nothing unless an editor's draw reaches the screen.
 	a.editorNudgeKeys(winW, winH)
 
+	floatingPanelsDrawn := false
 	a.findMouseOwner(winW, winH)
 	if a.gifExporting {
 		// Owns the viewport and renders offscreen. Precedence: gif, replay, maker, screen.
@@ -392,6 +391,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 		case ScreenCourtroom:
 			a.drawCourtroom(winW, winH)      // primary always full-screen; the pinned server floats on top
 			a.drawFloatingPanels(winW, winH) // non-blocking Extras + Pair + the floating client window, on top of the live courtroom
+			floatingPanelsDrawn = true
 			// The editor's post-pass tools draw back inside its modal layer.
 			editingLayout := a.classicEdit || a.layoutEdit
 			if editingLayout {
@@ -401,18 +401,13 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 				}
 				if a.ctx.Layers.Begin(layerID, sdl.Rect{W: winW, H: winH}) {
 					a.drawCompactToolboxOverEditor(winW, winH)
-					// After the torn-off tabs: a torn roster must not cover the panel used to rescue a broken layout.
-					a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 					a.ctx.Layers.End()
 				}
-			} else {
-				a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), winW, winH)
 			}
-			a.drawCommandHints(winW, winH)     // help for the slash command being typed, above panels
-			a.drawPalette(winW, winH)          // #39: command palette (Ctrl+Space), above panels, below pickers
-			a.drawRosterMenu(winW, winH)       // player-row … menu (popover layer; docked AND torn-off players tabs)
-			a.drawMusicMenu(winW, winH)        // music panel ⋮ menu (popover layer; same contract)
-			a.drawGroupInviteToast(winW, winH) // group invite Accept/Decline banner (only when one is pending)
+			a.drawCommandHints(winW, winH) // help for the slash command being typed, above panels
+			a.drawPalette(winW, winH)      // #39: command palette (Ctrl+Space), above panels, below pickers
+			a.drawRosterMenu(winW, winH)   // player-row … menu (popover layer; docked AND torn-off players tabs)
+			a.drawMusicMenu(winW, winH)    // music panel ⋮ menu (popover layer; same contract)
 		case ScreenSettings:
 			a.drawSettings(winW, winH)
 		case ScreenAbout:
@@ -443,7 +438,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	}
 	// A dropdown belongs above the F3 graph, so this paints separately from the strip, replaying phase 1's decision.
 	a.drawMenuPanes()
-	if a.ctx.Layers.IsOpen(hotkeyLayerID) {
+	if !floatingPanelsDrawn && a.ctx.Layers.IsOpen(hotkeyLayerID) {
 		a.drawHotkeyCheatSheet(winW, winH)
 	}
 	// A found update shows a persistent chip and, the first time, the patch-notes modal.

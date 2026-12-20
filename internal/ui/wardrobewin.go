@@ -787,26 +787,32 @@ func (a *App) wardrobeChoiceFolder(i int) string {
 	return a.ward.folders[i-1].ID
 }
 
+// wardrobeDragID names the capture for the card or folder currently being dragged.
+func (a *App) wardrobeDragID() uikit.WidgetID {
+	return uikit.ID("App.wardrobeDrag").At(a.ward.dragKind).With(a.ward.dragID)
+}
+
 // startWardrobeDrag arms a press on a card or folder; it becomes a drag past wardrobeDragThreshold.
 func (a *App) startWardrobeDrag(kind int, id string) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
 	w := &a.ward
 	w.dragKind, w.dragID, w.dragging = kind, id, false
+	dragID := a.wardrobeDragID()
+	c.Input.Capture(dragID)
+	mx, my, _, _, _ := c.Input.Drag(dragID)
 	w.pressX, w.pressY = mx, my
 }
 
 // updateWardrobeDrag runs once per frame before drawing: it promotes a press to a drag and clears last frame's target.
 func (a *App) updateWardrobeDrag() {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
 	w := &a.ward
 	w.dropKind, w.dropID, w.dropOver = wardDragNone, "", false
 	if w.dragKind == wardDragNone {
 		return
 	}
-	if !w.dragging && c.Input.MouseDown() {
-		dx, dy := mx-w.pressX, my-w.pressY
+	_, _, dx, dy, ok := c.Input.Drag(a.wardrobeDragID())
+	if !w.dragging && c.Input.MouseDown() && ok {
 		if dx*dx+dy*dy > wardrobeDragThreshold*wardrobeDragThreshold {
 			w.dragging = true
 		}

@@ -8,11 +8,9 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-// The order of the floating windows, and which of them has the mouse. The kit has no z-order, so every window drawn
-// under the cursor would react to the same click; only the topmost one gets the real mouse, and the rest draw as if it
-// were elsewhere.
+// Floating-window ownership and mouse routing. The layer list owns stacking; this file maps its ids to app panels.
 
-// floatLayer is one kind of floating window. Windows that open together stack in this order.
+// floatLayer identifies one kind of floating window; item distinguishes kinds that can be open more than once.
 type floatLayer int
 
 const (
@@ -38,7 +36,7 @@ const (
 	floatBan
 	floatTornTab // item = index in tornTabTable
 
-	// These stay above the windows in floatZ, the later one on top.
+	// These are floating layers too; the layer list owns their order.
 	floatPieces
 	floatPalette
 	floatInvite
@@ -55,6 +53,34 @@ type floatID struct {
 // widgetID returns the stable kit id for this floating window.
 func (id floatID) widgetID() uikit.WidgetID {
 	return uikit.ID("floating-window").At(int(id.layer)).At(id.item)
+}
+
+// floatIDForWidget finds the owner of a floating layer id without keeping a second order table.
+func (a *App) floatIDForWidget(widget uikit.WidgetID) (floatID, bool) {
+	for layer := floatNone + 1; layer < floatLayerCount; layer++ {
+		switch layer {
+		case floatTornWidget:
+			for _, detached := range a.extrasDetached {
+				id := floatID{layer: layer, item: detached.id}
+				if id.widgetID() == widget {
+					return id, true
+				}
+			}
+		case floatTornTab:
+			for i := range tornTabTable {
+				id := floatID{layer: layer, item: i}
+				if id.widgetID() == widget {
+					return id, true
+				}
+			}
+		default:
+			id := floatID{layer: layer}
+			if id.widgetID() == widget {
+				return id, true
+			}
+		}
+	}
+	return floatID{}, false
 }
 
 // floatOpen reports whether a panel is open in the main window, even if a full-screen popup hides it for now.
@@ -284,64 +310,21 @@ func (a *App) tornWidgetIndex(widget int) int {
 	return slices.IndexFunc(a.extrasDetached, func(d detachedWidget) bool { return d.id == widget })
 }
 
-// updateFloatOrder drops closed windows from floatZ and puts newly opened ones on top.
-func (a *App) updateFloatOrder() {
-	a.floatZ = slices.DeleteFunc(a.floatZ, func(id floatID) bool { return !a.floatOpen(id) })
-	a.addOpenedFloats()
-}
-
-func (a *App) addOpenedFloats() {
-	add := func(id floatID) {
-		if a.floatOpen(id) && !slices.Contains(a.floatZ, id) {
-			a.floatZ = append(a.floatZ, id)
-		}
-	}
-	for l := floatNone + 1; l < floatPieces; l++ {
-		switch l {
-		case floatTornWidget:
-			for _, d := range a.extrasDetached {
-				if d.id >= 0 && d.id < len(a.extrasWidgets()) {
-					add(floatID{l, d.id})
-				}
-			}
-		case floatTornTab:
-			for i := range tornTabTable {
-				add(floatID{l, i})
-			}
-		default:
-			add(floatID{layer: l})
-		}
-	}
-}
-
-// raiseFloat brings a window to the front; the always-on-top ones aren't in floatZ and stay where they are.
-func (a *App) raiseFloat(id floatID) {
-	if i := slices.Index(a.floatZ, id); i >= 0 {
-		a.floatZ = append(slices.Delete(a.floatZ, i, i+1), id)
-	}
-	if floatLayerGlobal(id.layer) {
-		a.ctx.Layers.Raise(id.widgetID())
-		return
-	}
-	a.raiseTabLayer(id.widgetID())
-}
-
 // movingFloat returns the window being dragged or resized, else floatNone. A window closed mid-drag keeps its flag, so
 // only open ones count.
 func (a *App) movingFloat() floatID {
-	if a.extrasSurfaceLive() {
-		for _, id := range a.floatZ {
-			if a.floatMoving(id) && a.floatOpen(id) {
-				return id
-			}
+	live := a.extrasSurfaceLive()
+	floating := a.ctx.Layers.Floating()
+	for {
+		widget, _, ok := floating.Next()
+		if !ok {
+			return floatID{}
 		}
-	}
-	for l := floatPieces; l < floatLayerCount; l++ {
-		if id := (floatID{layer: l}); a.floatMoving(id) && a.floatOpen(id) {
+		id, known := a.floatIDForWidget(widget)
+		if known && (live || id.layer >= floatPieces) && a.floatMoving(id) && a.floatOpen(id) {
 			return id
 		}
 	}
-	return floatID{}
 }
 
 // floatHit reports whether id's own layer receives the pointer at its rect.
@@ -360,24 +343,24 @@ func (a *App) floatHit(id floatID, w, h int32) bool {
 
 // floatAtCursor returns the topmost window under the cursor, else floatNone.
 func (a *App) floatAtCursor(w, h int32) floatID {
+	if a.floatHit(floatID{layer: floatPalette}, w, h) {
+		return floatID{layer: floatPalette}
+	}
 	live := a.extrasSurfaceLive()
-	for l := floatLayerCount - 1; l >= floatPieces; l-- {
-		if l == floatPieces && !live {
+	floating := a.ctx.Layers.FloatingReverse()
+	for {
+		widget, _, ok := floating.Next()
+		if !ok {
+			return floatID{}
+		}
+		id, known := a.floatIDForWidget(widget)
+		if !known || (!live && id.layer <= floatPieces) {
 			continue
 		}
-		if id := (floatID{layer: l}); a.floatHit(id, w, h) {
-			return id
-		}
-	}
-	if !live {
-		return floatID{}
-	}
-	for _, id := range slices.Backward(a.floatZ) {
 		if a.floatHit(id, w, h) {
 			return id
 		}
 	}
-	return floatID{}
 }
 
 // findMouseOwner settles which window has the mouse for this frame: the one being moved, else the one a held press
@@ -386,7 +369,6 @@ func (a *App) floatAtCursor(w, h int32) floatID {
 // window can't press that one.
 func (a *App) findMouseOwner(w, h int32) {
 	c := a.ctx
-	a.updateFloatOrder()
 	wasHeld := a.mouseHeld
 	a.mouseHeld = c.Input.MouseDown()
 	if moving := a.movingFloat(); moving.layer != floatNone {
@@ -397,7 +379,12 @@ func (a *App) findMouseOwner(w, h int32) {
 	// A quick click can arrive pressed and released within one frame.
 	newPress := c.Input.Pressed() && !wasHeld
 	if newPress && c.Input.HasCapture(uikit.NoWidget) && !a.aboveFloats() {
-		a.raiseFloat(a.mouseOwner)
+		owner := a.mouseOwner
+		if floatLayerGlobal(owner.layer) {
+			c.Layers.Raise(owner.widgetID())
+		} else {
+			c.Layers.RaiseIn(a.activeLayerScope(), owner.widgetID())
+		}
 	}
 }
 

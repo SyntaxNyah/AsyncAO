@@ -16,17 +16,16 @@ type pairPreview struct {
 	partner  spriteView
 	self     spriteView
 
-	drag      bool
-	prevDown  bool // last frame's mouseDown (edge detect)
-	dragStart [2]int32
-	dragBase  [2]int
+	drag     bool
+	prevDown bool // last frame's mouseDown (edge detect)
+	dragBase [2]int
 }
 
 // draw renders the live offset editor: the partner translucent at their offsets, your idle sprite at yours.
 // grip is the panel's resize corner, which overlaps the stage; a press there must not also start a drag.
 func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.pairPreview/drag")
 	// Clip the stage: a sprite is fitted to stage height with its aspect ratio (animationlayer.cpp:229-260), so it can
 	// be wider than this column; AO2's child widgets clip, ours must. Draw.PushClip so Input.Hovering() honours the same rect.
 	prevClip := c.Draw.PushClip(pv)
@@ -86,19 +85,21 @@ func (p *pairPreview) draw(a *App, pv, grip sdl.Rect) {
 	p.prevDown = c.Input.MouseDown()
 	// Except on the resize corner: floatWinResize already consumed the chrome's pressed flag, so exclude it by rect.
 	if pressed && c.Input.Hovering(pv) && !c.Input.Hovering(grip) {
+		c.Input.Capture(dragID)
 		p.drag = true
-		p.dragStart = [2]int32{mx, my}
 		p.dragBase = [2]int{a.draftRef().PairOffX, a.draftRef().PairOffY}
 	}
 	if a.pairWin.resizing { // a resize that started outside pv must not capture it mid-gesture either
 		p.drag = false
 	}
-	if !c.Input.MouseDown() {
-		p.drag = false
-	}
 	if p.drag && pv.W > 0 && pv.H > 0 {
-		a.setPairOffset(p.dragBase[0]+int(mx-p.dragStart[0])*offsetLimit/int(pv.W), p.dragBase[1]+int(my-p.dragStart[1])*offsetLimit/int(pv.H))
-		a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
+		_, _, dx, dy, ok := c.Input.Drag(dragID)
+		if !ok || !c.Input.MouseDown() {
+			p.drag = false
+		} else {
+			a.setPairOffset(p.dragBase[0]+int(dx)*offsetLimit/int(pv.W), p.dragBase[1]+int(dy)*offsetLimit/int(pv.H))
+			a.refreshPairOffsetBufs() // a focused numeric row must follow the drag live
+		}
 	}
 	// Arrow keys nudge 1%, only with no text field focused (they would move the caret); up lowers Y, matching the drag.
 	if c.Focus.ID() == uikit.NoWidget {

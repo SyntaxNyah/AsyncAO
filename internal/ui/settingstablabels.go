@@ -97,13 +97,16 @@ func resetTabLabelDrag() {
 // the drag threshold lifts it and moves it between slots, and a release without a drag is left for the button click.
 func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [tabLabelSegmentCount]tabLabelSegmentID) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	mx, _, dx, dy, dragging := c.Input.Drag(settings.tabLabelDragCapture)
 	if c.Input.Pressed() && !settings.tabLabelDragActive {
 		for pos, id := range order {
 			if c.Input.Hovering(rects[pos]) {
+				captureID := uikit.ID("App.drawTabLabelSettings").With(tabLabelSegments[id].label).At(pos)
+				settings.tabLabelDragCapture = captureID
+				c.Input.Capture(captureID)
+				mx, _, dx, dy, dragging = c.Input.Drag(captureID)
 				settings.tabLabelDragActive = true
 				settings.tabLabelDragID = id
-				settings.tabLabelDragStart = [2]int32{mx, my}
 				settings.tabLabelDragging = false
 				break
 			}
@@ -122,9 +125,8 @@ func (a *App) handleTabLabelDrag(rects [tabLabelSegmentCount]sdl.Rect, order [ta
 			a.setTabLabelOrder(moveTabLabelSegment(order, cur, target))
 		}
 	}
-	if c.Input.MouseDown() {
+	if c.Input.MouseDown() && dragging {
 		if !settings.tabLabelDragging {
-			dx, dy := mx-settings.tabLabelDragStart[0], my-settings.tabLabelDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
 				settings.tabLabelDragging = true
 			}

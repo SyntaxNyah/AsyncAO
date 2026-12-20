@@ -122,24 +122,27 @@ func (a *App) handleViewportZoom(vp sdl.Rect, inChatBox bool) {
 		a.activeScreen().zoomDrag = false
 		return
 	}
+	panID := uikit.ID("App.handleViewportZoom/pan")
 	pressed := c.Input.MouseDown() && !a.activeScreen().zoomPrev
 	a.activeScreen().zoomPrev = c.Input.MouseDown()
 	if pressed && c.Input.Ctrl() && c.Input.Hovering(vp) {
+		c.Input.Capture(panID)
 		a.activeScreen().zoomDrag = true
-		a.activeScreen().zoomStart = [2]int32{mx, my}
 		a.activeScreen().zoomBase = [2]float64{a.activeScreen().vpPanX, a.activeScreen().vpPanY}
 	}
-	if !c.Input.MouseDown() {
-		a.activeScreen().zoomDrag = false
-	}
 	if a.activeScreen().zoomDrag {
-		overX := float64(vp.W) * (a.activeScreen().vpZoom - 1)
-		overY := float64(vp.H) * (a.activeScreen().vpZoom - 1)
-		if overX > 0 {
-			a.activeScreen().vpPanX = value.Clamp(a.activeScreen().zoomBase[0]-float64(mx-a.activeScreen().zoomStart[0])/overX, 0, 1)
-		}
-		if overY > 0 {
-			a.activeScreen().vpPanY = value.Clamp(a.activeScreen().zoomBase[1]-float64(my-a.activeScreen().zoomStart[1])/overY, 0, 1)
+		_, _, dx, dy, ok := c.Input.Drag(panID)
+		if !ok || !c.Input.MouseDown() {
+			a.activeScreen().zoomDrag = false
+		} else {
+			overX := float64(vp.W) * (a.activeScreen().vpZoom - 1)
+			overY := float64(vp.H) * (a.activeScreen().vpZoom - 1)
+			if overX > 0 {
+				a.activeScreen().vpPanX = value.Clamp(a.activeScreen().zoomBase[0]-float64(dx)/overX, 0, 1)
+			}
+			if overY > 0 {
+				a.activeScreen().vpPanY = value.Clamp(a.activeScreen().zoomBase[1]-float64(dy)/overY, 0, 1)
+			}
 		}
 	}
 }

@@ -148,10 +148,10 @@ type settingsState struct {
 
 	// Tab-label segment drag: the pressed segment (active false = none), its press position and whether the pointer
 	// crossed the drag threshold.
-	tabLabelDragActive bool
-	tabLabelDragID     tabLabelSegmentID
-	tabLabelDragging   bool
-	tabLabelDragStart  [2]int32
+	tabLabelDragActive  bool
+	tabLabelDragID      tabLabelSegmentID
+	tabLabelDragging    bool
+	tabLabelDragCapture uikit.WidgetID
 }
 
 // themeScan is one result: theme names found, the normalized root, and an auto-pick when the path was a single theme.

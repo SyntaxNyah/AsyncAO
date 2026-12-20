@@ -1065,9 +1065,14 @@ func (a *App) handleTabBar(w, h int32) {
 	}
 }
 
+var tabDragID = uikit.ID("App.handleTabDrag")
+
 // tearOffPointerY is the pointer's height, which past tabTearOffY tears a dragged chip off.
 func (a *App) tearOffPointerY() int32 {
-	_, y := a.ctx.Input.Mouse()
+	_, y, _, _, ok := a.ctx.Input.Drag(tabDragID)
+	if !ok {
+		return -1
+	}
 	return y
 }
 
@@ -1103,10 +1108,13 @@ func dragSlotAt(rects []sdl.Rect, x int32, cur int) int {
 // Pressing the ✕ end never arms.
 func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	mx, my, dx, dy, dragging := c.Input.Drag(tabDragID)
+	pressX, _ := c.Input.PressPos()
 	if pressed && a.tabDragFrom < 0 {
 		for i, r := range rects {
-			if c.Input.Hovering(r) && mx < r.X+r.W-tabChipCloseW { // chip body, not the ✕
+			if c.Input.Hovering(r) && pressX < r.X+r.W-tabChipCloseW { // chip body, not the ✕
+				c.Input.Capture(tabDragID)
+				mx, my, dx, dy, dragging = c.Input.Drag(tabDragID)
 				a.tabDragFrom = i
 				a.tabDragStart = [2]int32{mx, my}
 				a.tabDragging = false
@@ -1114,9 +1122,8 @@ func (a *App) handleTabDrag(rects []sdl.Rect, pressed bool) bool {
 			}
 		}
 	}
-	if a.tabDragFrom >= 0 && c.Input.MouseDown() {
+	if a.tabDragFrom >= 0 && c.Input.MouseDown() && dragging {
 		if !a.tabDragging {
-			dx, dy := mx-a.tabDragStart[0], my-a.tabDragStart[1]
 			if dx*dx+dy*dy > tabDragThreshold*tabDragThreshold {
 				a.tabDragging = true
 			}
@@ -1163,7 +1170,7 @@ func drawTabChip(c *uikit.Ctx, r sdl.Rect, bg, border, tint sdl.Color, tinted bo
 // drawTabBar paints the strip (after the screens, before overlays).
 func (a *App) drawTabBar(w, h int32) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	mx, my, _, _, _ := c.Input.Drag(tabDragID)
 	// Tear-off preview: a ghost of the floating window under the cursor, at the size it will appear.
 	if a.tabTearingOff() {
 		pw, ph := a.clientWin.w, a.clientWin.h

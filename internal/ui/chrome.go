@@ -294,7 +294,7 @@ func (a *App) drawCustomChromeEditor(y int32) int32 {
 // apply fires on every change; fieldID keys the hex Fields.TextField; hexBuf is the caller's edit buffer. Returns next y.
 func (a *App) wheelHexEditor(y int32, fieldID uikit.WidgetID, hexBuf *string, cur sdl.Color, apply func(sdl.Color)) int32 {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	wheelID, brightnessID := fieldID.With("wheel"), fieldID.With("brightness")
 	pad := a.formX
 	hh, ss, vv := rgbToHSV(cur.R, cur.G, cur.B)
 	const diam = colorWheelDiam
@@ -308,7 +308,10 @@ func (a *App) wheelHexEditor(y int32, fieldID uikit.WidgetID, hexBuf *string, cu
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*ss*rad)
 	c.Draw.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
 	c.Draw.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
-	if c.Input.MouseDown() && c.Input.Hovering(wheel) {
+	if c.Input.Pressed() && c.Input.Hovering(wheel) {
+		c.Input.Capture(wheelID)
+	}
+	if mx, my, _, _, ok := c.Input.Drag(wheelID); ok && c.Input.MouseDown() {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -327,7 +330,10 @@ func (a *App) wheelHexEditor(y int32, fieldID uikit.WidgetID, hexBuf *string, cu
 	c.Draw.Border(slR, uikit.ColPanelHi)
 	knobY := slR.Y + int32((1-vv)*float64(slR.H-4))
 	c.Draw.Border(sdl.Rect{X: slR.X - 2, Y: knobY, W: slR.W + 4, H: 4}, uikit.ColText)
-	if c.Input.MouseDown() && c.Input.Hovering(slR) {
+	if c.Input.Pressed() && c.Input.Hovering(slR) {
+		c.Input.Capture(brightnessID)
+	}
+	if _, my, _, _, ok := c.Input.Drag(brightnessID); ok && c.Input.MouseDown() {
 		nv := value.Clamp(1-float64(my-slR.Y)/float64(slR.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
 		apply(sdl.Color{R: nr, G: ng, B: nb, A: 255})

@@ -516,8 +516,6 @@ type App struct {
 	chatSelActive   bool
 	chatSelDragging bool
 	chatSelPrevDown bool
-	chatSelDownX    int32
-	chatSelDownY    int32
 	chatSelA        int
 	chatSelB        int
 	// Highlight-colour picker: the hue/sat wheel texture, built once, and the in-progress hex text.
@@ -765,7 +763,6 @@ type App struct {
 	// arithmetic, grid snap and magnet all key off them.
 	editEdges    uint8
 	editPrev     bool
-	editStart    [2]int32
 	editBase     theme.Rect
 	layoutSnap   bool // snap edits to a design-space grid (toggle in the editor)
 	layoutAspect bool // lock the viewport (stage) to 4:3 while resizing it in the editor
@@ -787,8 +784,6 @@ type App struct {
 	classicEdit     bool
 	classicOv       map[string][4]float64
 	classicOvLoaded bool
-	// floatZ is the open floating windows, back to front (floatorder.go).
-	floatZ []floatID
 	// classicAnchor holds per-element window pins: a pinned override rebases to pixel offsets from its window corner or
 	// centre on resize instead of scaling with the fractions.
 	classicAnchor map[string]anchorRef
@@ -798,7 +793,6 @@ type App struct {
 	// classicTgt is the classic editor's selection, in screen pixels and persisted as a window fraction.
 	classicTgt       editTarget
 	classicEditDrag  int // 0 none, 1 move, 2 resize
-	classicEditStart [2]int32
 	classicEditBase  sdl.Rect
 	classicEditEdges uint8 // which edges a resize drags (edgeL/R/T/B bitmask); 0 mid-move
 	classicEditPrev  bool  // press-edge latch (mouse-down rising edge)
@@ -839,17 +833,22 @@ type App struct {
 	// frame.
 	toolboxThemeRect   sdl.Rect
 	toolboxThemeRectOn bool
-	// toolboxFence is this frame's single toolbox decision: set at the top of the courtroom pass and replayed by the
-	// draw at the bottom, so overlay blocking and painted pixels agree even with handleHotkeys and the modal return
-	// between them. Cleared at the top of every drawCourtroom so other frames can't replay a stale one.
-	toolboxFence compactToolboxFrameState
-	// tabStripPaint is this frame's answer to which of the tab strip's two draw sites paints it, so a mid-frame change
-	// can neither paint it twice nor drop it. Reset by App.Frame; a frame with no courtroom pass uses the
-	// over-everything site.
-	tabStripPaint tabStripPaintDecision
-	// App-wide menu bar. menuBar is computed by menuBarFrame above the screen dispatch and replayed by drawMenuBar
-	// after the screens; the retained layers own which panes are open.
-	menuBar menuBarFrameState
+	// The toolbox's draw result is recorded once in Frame and replayed by its two paint sites.
+	toolboxDraws    bool
+	toolboxExpanded bool
+	toolboxStrip    sdl.Rect
+	// tabStripInPass is the tab strip's recorded paint-site choice for this draw pass.
+	tabStripInPass bool
+	// The menu bar's input-phase result, replayed by its paint phase. The retained layers own which panes are open.
+	menuBarDraws      bool
+	menuBarLive       bool
+	menuBarInert      bool
+	menuBarEditorHeld bool
+	menuBarStrip      sdl.Rect
+	menuBarPane       sdl.Rect
+	menuBarSub        sdl.Rect
+	menuBarOpenIndex  int
+	menuBarSubRow     int
 	// editorBannerPainted says a layout editor's banner reached the screen this frame; reset by App.Frame,
 	// read once by drawMenuBar (noteEditorBanner explains why armed flags don't suffice).
 	editorBannerPainted bool
@@ -1022,14 +1021,12 @@ type App struct {
 	clientZoom                     float64
 	clientPanX, clientPanY         float64
 	clientPanning                  bool
-	clientPanGrabX, clientPanGrabY int32
 	clientPanBaseX, clientPanBaseY float64
 	clientZoomLbl                  string
 	clientZoomLblPct               int
 	// Theme-fit Custom preview in Settings: drag to pan.
-	themeFitDrag      bool
-	themeFitDragStart [2]int32
-	themeFitDragBase  [2]int
+	themeFitDrag     bool
+	themeFitDragBase [2]int
 	// Sprite-preview box presenter (preview box state + controls); field names stay promoted on App.
 	previewBox
 	// emoteGridDrewPreview says the sprite-preview box was painted this frame, so drawSpritePreviewFallback can stand

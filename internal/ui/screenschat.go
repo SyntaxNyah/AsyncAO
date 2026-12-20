@@ -28,15 +28,16 @@ func (a *App) noteChatDrawn(r sdl.Rect) {
 // the crawl-follow offset the text is drawn with (chatcrawlscroll.go); rune lookups must measure from it.
 func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.handleChatSelect")
 	raster := a.chatRaster()
 	pressed := c.Input.MouseDown() && !a.chatSelPrevDown
 	a.chatSelPrevDown = c.Input.MouseDown()
 	inText := c.Input.Hovering(textRect)
 	if pressed {
 		if inText {
+			c.Input.Capture(dragID)
+			mx, my, _, _, _ := c.Input.Drag(dragID)
 			a.chatSelDragging = true
-			a.chatSelDownX, a.chatSelDownY = mx, my
 			if raster != nil { // anchor the range at the pressed boundary
 				a.chatSelA = raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 				a.chatSelB = a.chatSelA
@@ -46,17 +47,18 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 		}
 	}
 	if a.chatSelDragging {
-		if c.Input.MouseDown() {
+		mx, my, dx, dy, ok := c.Input.Drag(dragID)
+		if c.Input.MouseDown() && ok {
 			if raster != nil { // the held drag moves the range's head
 				a.chatSelB = raster.RuneAt(mx-textRect.X, my-textRect.Y+scrollY)
 			}
-			if value.Abs(int(mx-a.chatSelDownX))+value.Abs(int(my-a.chatSelDownY)) > 3 {
+			if value.Abs(int(dx))+value.Abs(int(dy)) > 3 {
 				if !a.chatSelActive {
 					a.chatSelActive = true // moved enough → a selection, not a click
 					a.logSelActive = false // …and it owns the highlight now
 				}
 			}
-		} else {
+		} else if !c.Input.MouseDown() {
 			a.chatSelDragging = false
 			switch {
 			case a.chatSelActive && raster != nil && a.chatSelA == a.chatSelB:
@@ -69,6 +71,7 @@ func (a *App) handleChatSelect(textRect sdl.Rect, scrollY int32, sc *scene.Scene
 	}
 	// Double-click: the word under the cursor; triple-click: the whole message.
 	if raster != nil && inText && (c.Input.DoubleClicked() || c.Input.TripleClicked()) && sc.MessageText != "" {
+		mx, my := c.Input.Mouse()
 		runes := []rune(sc.MessageText)
 		if c.Input.TripleClicked() {
 			a.chatSelA, a.chatSelB = 0, len(runes)

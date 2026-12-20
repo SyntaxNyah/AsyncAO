@@ -188,7 +188,7 @@ func TestThemedEditorSurvivesAnOpenCourtroomModal(t *testing.T) {
 // whether the in-pass site painted and whether App.Frame's site still wants to.
 func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPass func(*App)) (inPass, overEverything bool) {
 	t.Helper()
-	a.tabStripPaint = tabStripPaintDecision{} // App.Frame's per-frame reset
+	a.ctx.Frame.ClearDecisions() // App.Frame's per-frame reset
 	if beforePass != nil {
 		beforePass(a)
 	}
@@ -199,12 +199,10 @@ func exactlyOneStripPaint(t *testing.T, a *App, w, h int32, beforePass, afterPas
 	chip := passRegion(t, a, w, h, rects[1])
 	// The same pass, in the state this one left, with the second session closed: the chip's rect differs only if this
 	// pass painted the chip. The frame's decision is the first pass's.
-	decided := a.tabStripPaint
 	tabs := a.tabs
 	a.tabs = tabs[:1]
 	alone := passRegion(t, a, w, h, rects[1])
 	a.tabs = tabs
-	a.tabStripPaint = decided
 	if afterPass != nil {
 		afterPass(a) // e.g. the command palette, which draws AFTER the in-pass site
 	}
@@ -287,12 +285,12 @@ func TestTabStripPaintSiteIsDecidedOncePerFrame(t *testing.T) {
 func TestTabStripPaintDecisionIsClearOffTheCourtroom(t *testing.T) {
 	a, w, h, cleanup := stageThemedEditorFixture(t)
 	defer cleanup()
-	a.tabStripPaint = tabStripPaintDecision{}
+	a.ctx.Frame.ClearDecisions()
 	drawCourtroomTestFrame(a, w, h)
-	if !a.tabStripPaint.inPass {
+	if !a.tabStripInPass {
 		t.Fatal("fixture: the editor's pass did not claim the strip, so the stale decision case is not being tested")
 	}
-	a.tabStripPaint = tabStripPaintDecision{} // App.Frame's reset, on a lobby frame
+	a.ctx.Frame.ClearDecisions() // App.Frame's reset, on a lobby frame
 	if !a.tabStripPaintsOverEverything() {
 		t.Error("a frame with no courtroom pass must fall back to App.Frame's site, or the strip vanishes off the courtroom")
 	}

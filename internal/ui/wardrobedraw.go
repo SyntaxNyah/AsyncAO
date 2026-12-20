@@ -308,7 +308,6 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		}
 		defer c.Layers.End()
 	}
-	mx, my := c.Input.Mouse()
 	defer c.Fonts.PopPanel(c.Fonts.PushPanel(a.elemChromeFont(uikit.ElemWardrobe, uikit.DefaultScalePct)))
 	ward.iconPx = int32(a.d.Prefs.Load().WardrobeIconPx())
 	ward.padPx = int32(a.d.Prefs.Load().WardrobePadPx)
@@ -381,9 +380,12 @@ func (a *App) drawWardrobePanel(w, h int32) {
 		if ward.dragKind == wardDragFolder {
 			label = a.wardrobeFolderName(ward.dragID)
 		}
-		g := sdl.Rect{X: mx + wardGhostOffX, Y: my + wardGhostOffY, W: c.Text.Width(label) + 2*wardPanelPad + wardPanelPad, H: wardMenuRowH}
-		c.Draw.RoundRect(g, a.wardRad(wardRadRow), 1, wcInset, a.ward.accent)
-		c.Text.Label(g.X+wardPanelPad, g.Y+(g.H-a.wardLineH())/2, label, a.ward.accent)
+		x, y, _, _, ok := c.Input.Drag(a.wardrobeDragID())
+		if ok {
+			g := sdl.Rect{X: x + wardGhostOffX, Y: y + wardGhostOffY, W: c.Text.Width(label) + 2*wardPanelPad + wardPanelPad, H: wardMenuRowH}
+			c.Draw.RoundRect(g, a.wardRad(wardRadRow), 1, wcInset, a.ward.accent)
+			c.Text.Label(g.X+wardPanelPad, g.Y+(g.H-a.wardLineH())/2, label, a.ward.accent)
+		}
 	}
 	if a.previewBase != "" {
 		a.drawSpritePreview(w, h, "")

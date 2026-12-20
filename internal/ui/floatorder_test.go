@@ -246,7 +246,18 @@ func styleOverPair(t *testing.T) (a *App, x, y int32) {
 }
 
 // front is the window drawn last, over all the others.
-func front(a *App) floatLayer { return a.floatZ[len(a.floatZ)-1].layer }
+func front(a *App) floatLayer {
+	floating := a.ctx.Layers.FloatingReverse()
+	widget, _, ok := floating.Next()
+	if !ok {
+		return floatNone
+	}
+	id, known := a.floatIDForWidget(widget)
+	if !known {
+		return floatNone
+	}
+	return id.layer
+}
 
 func TestOpenedWindowComesToTheFront(t *testing.T) {
 	a, x, y := styleOverPair(t)
@@ -347,7 +358,7 @@ func TestEscClosesTheFrontWindowFirst(t *testing.T) {
 
 func TestWindowOrderSurvivesAFullScreenPopup(t *testing.T) {
 	a, _, _ := styleOverPair(t)
-	a.raiseFloat(floatID{layer: floatPair})
+	a.ctx.Layers.RaiseIn(a.activeLayerScope(), floatID{layer: floatPair}.widgetID())
 	a.openBgPicker()
 	driveFrame(a)
 	a.closeBgPicker()

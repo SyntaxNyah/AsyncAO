@@ -210,19 +210,11 @@ const (
 	editWordRight
 )
 
-// keepIfDrawn empties the slot when its dropdown missed a whole draw pass, so a pick never applies on a later screen.
-func (p *dropdownPick) keepIfDrawn() {
-	if !p.drawn {
-		*p = dropdownPick{}
-	}
-	p.drawn = false
-}
-
 // thumbDrag is a slider's or scrollbar's geometry along the axis its thumb moves on.
 type thumbDrag struct {
-	mouse, press int32 // the cursor now, and where the button went down
 	track, thumb int32 // the track's start and the thumb's length
 	span         int32 // how far the thumb can travel
+	vertical     bool
 }
 
 // dragThumb returns the value after this frame's drag. Only a press that began on the control takes it. A press on the
@@ -231,16 +223,23 @@ func (wg *Widgets) dragThumb(id WidgetID, grab sdl.Rect, value, maxVal int32, d 
 	if !wg.input.MouseDown() || d.span <= 0 {
 		return value
 	}
-	if wg.input.takePress(id, grab) {
-		wg.dragFrom = value
-		if at := d.press - d.track - value*d.span/maxVal; at < 0 || at >= d.thumb {
-			wg.dragFrom = hvalue.Clamp(d.press-d.track-d.thumb/2, 0, d.span) * maxVal / d.span
-		}
-	}
-	if wg.input.capture != id {
+	took := wg.input.takePress(id, grab)
+	x, y, dx, dy, ok := wg.input.Drag(id)
+	if !ok {
 		return value
 	}
-	return hvalue.Clamp(wg.dragFrom+(d.mouse-d.press)*maxVal/d.span, 0, maxVal)
+	pos, move := x, dx
+	if d.vertical {
+		pos, move = y, dy
+	}
+	press := pos - move
+	if took {
+		wg.dragFrom = value
+		if at := press - d.track - value*d.span/maxVal; at < 0 || at >= d.thumb {
+			wg.dragFrom = hvalue.Clamp(press-d.track-d.thumb/2, 0, d.span) * maxVal / d.span
+		}
+	}
+	return hvalue.Clamp(wg.dragFrom+move*maxVal/d.span, 0, maxVal)
 }
 
 // Widgets.VScrollbar draws a proportional vertical scrollbar and returns the scroll offset, updated by thumb drags: pressing
@@ -263,7 +262,7 @@ func (wg *Widgets) VScrollbar(id WidgetID, track sdl.Rect, scroll, content, visi
 	span := track.H - thumbH
 
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y, W: track.W + 2*scrollGrabSlopPx, H: track.H}
-	scroll = wg.dragThumb(id, grab, scroll, maxScroll, thumbDrag{mouse: wg.input.mouseY, press: wg.input.downY, track: track.Y, thumb: thumbH, span: span})
+	scroll = wg.dragThumb(id, grab, scroll, maxScroll, thumbDrag{track: track.Y, thumb: thumbH, span: span, vertical: true})
 
 	if !wg.draw.bareBox {
 		wg.draw.Fill(track, ColPanel)
@@ -296,7 +295,7 @@ func (wg *Widgets) Slider(id WidgetID, track sdl.Rect, value, maxVal int32) int3
 		span = 0
 	}
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y - scrollGrabSlopPx, W: track.W + 2*scrollGrabSlopPx, H: track.H + 2*scrollGrabSlopPx}
-	value = wg.dragThumb(id, grab, value, maxVal, thumbDrag{mouse: wg.input.mouseX, press: wg.input.downX, track: track.X, thumb: sliderThumbW, span: span})
+	value = wg.dragThumb(id, grab, value, maxVal, thumbDrag{track: track.X, thumb: sliderThumbW, span: span})
 	// Wheel over the track nudges the value by 1/sliderWheelDivisor of the range, at least 1. Claiming the wheel keeps
 	// the page beneath from scrolling.
 	if ticks := wg.input.takeWheel(wg.input.Hovering(grab)); ticks != 0 {

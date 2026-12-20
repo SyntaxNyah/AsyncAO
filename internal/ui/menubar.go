@@ -388,34 +388,6 @@ func menuSetThemeFit(a *App, mode int) {
 	a.invalidateThemeCanvases() // both canvases re-fit under the new mode (the settings.go idiom)
 }
 
-// menuBarFrameState is this frame's single menu-bar decision: phase 1 computes it, phase 2 replays it. A screen draw sits
-// between the two and can change the state they read, and a pointer block that disagrees with the pixels eats clicks
-// over nothing.
-type menuBarFrameState struct {
-	// draws is whether the strip paints at all this frame.
-	draws bool
-	// live means the bar published its pointer blocks and may take input; false while a later overlay owns the pointer,
-	// though the strip still paints.
-	live bool
-	// inert is menuBarSuppressed() as of phase 1: the strip paints but takes no input and offers no hover feedback.
-	inert bool
-	// editorHeld means phase 1 stood down for a layout editor while the band is still the bar's; the strip rect is kept
-	// so menuBarPaintsNow can restore the bar if the editor never painted.
-	editorHeld bool
-	// strip, pane and sub are the exact rects published and painted.
-	strip sdl.Rect
-	pane  sdl.Rect
-	sub   sdl.Rect
-	// open indexes menuBarMenus (-1 closed); subRow indexes that menu's items (-1 none).
-	open   int
-	subRow int
-}
-
-// newMenuBarFrameState is the only way to build one: the zero value's open/subRow would read as menu 0 / row 0 open.
-func newMenuBarFrameState() menuBarFrameState {
-	return menuBarFrameState{open: -1, subRow: -1}
-}
-
 var menuBarStripLayerID = uikit.ID("App.menuBar/strip")
 
 // menuBarShows reports whether the strip reserves its band at all: false for full-window modes, and when the user hid
@@ -442,7 +414,7 @@ func (a *App) menuBarPaintsNow() bool {
 	if a.editorBannerPainted {
 		return false
 	}
-	return a.menuBar.draws || a.menuBar.editorHeld
+	return a.menuBarDraws || a.menuBarEditorHeld
 }
 
 // noteEditorBanner marks the band as painted by a layout editor; called from the statement that fills the banner, never
@@ -684,39 +656,49 @@ func (a *App) menuSubRect(pane sdl.Rect, items []menuItem, idx int, w, h int32) 
 	return sdl.Rect{X: x, Y: y, W: subW, H: subH}
 }
 
+// resetMenuBarFrame clears the owner fields before the input phase records a new answer.
+func (a *App) resetMenuBarFrame() {
+	a.menuBarDraws, a.menuBarLive, a.menuBarInert, a.menuBarEditorHeld = false, false, false, false
+	a.menuBarStrip, a.menuBarPane, a.menuBarSub = sdl.Rect{}, sdl.Rect{}, sdl.Rect{}
+	a.menuBarOpenIndex, a.menuBarSubRow = -1, -1
+}
+
 // menuBarFrame resolves the bar for this frame. It must be called above the screen dispatch; see the top of this file.
 func (a *App) menuBarFrame(w, h int32) {
 	c := a.ctx
-	a.menuBar = newMenuBarFrameState()
+	if !c.Frame.Decide(menuBarStripLayerID) {
+		return
+	}
+	a.resetMenuBarFrame()
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
 		c.Layers.Close(menuBarStripLayerID)
 		a.menuBarStandDown(w)
 		return
 	}
-	a.menuBar.draws = true
-	a.menuBar.inert = a.menuBarSuppressed()
-	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
-	if a.menuBar.inert {
+	a.menuBarDraws = true
+	a.menuBarInert = a.menuBarSuppressed()
+	a.menuBarStrip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
+	if a.menuBarInert {
 		a.closeMenuBar()
 	}
-	a.menuBar.live = !c.Layers.ModalOpen()
-	if a.menuBar.live {
+	a.menuBarLive = !c.Layers.ModalOpen()
+	if a.menuBarLive {
 		c.Layers.Open(menuBarStripLayerID, uikit.LayerFloating, uikit.CloseOpts{})
 	} else {
 		c.Layers.Close(menuBarStripLayerID)
 	}
-	if a.menuBar.live && !a.menuBar.inert {
+	if a.menuBarLive && !a.menuBarInert {
 		a.menuBarInput(w, h)
 	}
 	if !a.menuBarPaints() {
 		a.closeMenuBar()
 		c.Layers.Close(menuBarStripLayerID)
-		a.menuBar = newMenuBarFrameState()
+		a.resetMenuBarFrame()
 		a.menuBarStandDown(w)
 		return
 	}
-	if a.menuBar.live && c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+	if a.menuBarLive && c.Layers.Begin(menuBarStripLayerID, a.menuBarStrip) {
 		c.Layers.End()
 	}
 	for i := range menuBarMenus {
@@ -726,15 +708,15 @@ func (a *App) menuBarFrame(w, h int32) {
 	}
 	if mi := a.openMenuIndex(); mi >= 0 {
 		items := menuBarMenus[mi].items
-		a.menuBar.open = mi
-		a.menuBar.pane = a.menuPaneRect(mi, w, h)
-		if a.menuBar.live && c.Layers.Begin(menuPaneLayerID(mi), a.menuBar.pane) {
+		a.menuBarOpenIndex = mi
+		a.menuBarPane = a.menuPaneRect(mi, w, h)
+		if a.menuBarLive && c.Layers.Begin(menuPaneLayerID(mi), a.menuBarPane) {
 			c.Layers.End()
 		}
 		if si := a.openSubIndex(mi); si >= 0 {
-			a.menuBar.subRow = si
-			a.menuBar.sub = a.menuSubRect(a.menuBar.pane, items, si, w, h)
-			if a.menuBar.live && c.Layers.Begin(menuSubLayerID(mi, si), a.menuBar.sub) {
+			a.menuBarSubRow = si
+			a.menuBarSub = a.menuSubRect(a.menuBarPane, items, si, w, h)
+			if a.menuBarLive && c.Layers.Begin(menuSubLayerID(mi, si), a.menuBarSub) {
 				c.Layers.End()
 			}
 		}
@@ -747,14 +729,14 @@ func (a *App) menuBarStandDown(w int32) {
 	if !a.menuBarShows() {
 		return
 	}
-	a.menuBar.editorHeld = true
-	a.menuBar.strip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
+	a.menuBarEditorHeld = true
+	a.menuBarStrip = sdl.Rect{X: 0, Y: 0, W: w, H: menuBarH}
 }
 
 // menuBarInput resolves the bar's own interaction through the same layers the panes paint in.
 func (a *App) menuBarInput(w, h int32) {
 	c := a.ctx
-	if !c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+	if !c.Layers.Begin(menuBarStripLayerID, a.menuBarStrip) {
 		return
 	}
 	defer c.Layers.End()
@@ -853,8 +835,8 @@ func (a *App) menuBarInput(w, h int32) {
 	}
 	c.Input.Pressable(menuID.With("panel"), pane, uikit.PressOpts{})
 	c.Layers.End()
-	rightStrip := c.Input.RightClicked() && c.Input.Hovering(a.menuBar.strip)
-	c.Input.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBar.strip, uikit.PressOpts{})
+	rightStrip := c.Input.RightClicked() && c.Input.Hovering(a.menuBarStrip)
+	c.Input.Pressable(uikit.ID("App.menuBarInput/strip"), a.menuBarStrip, uikit.PressOpts{})
 
 	acted := false
 	switch {
@@ -909,16 +891,16 @@ func (a *App) drawMenuBar(w, _ int32) {
 		return
 	}
 	c := a.ctx
-	if c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+	if c.Layers.Begin(menuBarStripLayerID, a.menuBarStrip) {
 		defer c.Layers.End()
 	}
 	col := menuBarColors()
-	c.Draw.Fill(a.menuBar.strip, col.bg)
+	c.Draw.Fill(a.menuBarStrip, col.bg)
 	c.Draw.Fill(sdl.Rect{X: 0, Y: menuBarH - menuBarHairlineH, W: w, H: menuBarHairlineH}, col.hi)
 	textY := a.menuBarTextY(menuBarH)
 	for i := range menuBarMenus {
 		r := a.menuBarTitleRect(i)
-		if i == a.menuBar.open || a.menuBarHot(r) {
+		if i == a.menuBarOpenIndex || a.menuBarHot(r) {
 			c.Draw.Fill(r, col.hi)
 		}
 		c.Text.Label(r.X+menuBarTitlePadX, r.Y+textY, menuBarMenus[i].title, col.text)
@@ -930,20 +912,20 @@ func (a *App) drawMenuBar(w, _ int32) {
 // drawMenuPanes paints the open pane and submenu after the diagnostics overlays: the strip belongs under the F3 and
 // debug overlays, a popup above them. Safe to call unconditionally.
 func (a *App) drawMenuPanes() {
-	if !a.menuBarPaintsNow() || a.menuBar.open < 0 {
+	if !a.menuBarPaintsNow() || a.menuBarOpenIndex < 0 {
 		return
 	}
 	col := menuBarColors()
-	items := menuBarMenus[a.menuBar.open].items
+	items := menuBarMenus[a.menuBarOpenIndex].items
 	c := a.ctx
-	mi := a.menuBar.open
-	if !c.Layers.Begin(menuPaneLayerID(mi), a.menuBar.pane) {
+	mi := a.menuBarOpenIndex
+	if !c.Layers.Begin(menuPaneLayerID(mi), a.menuBarPane) {
 		return
 	}
-	a.drawMenuPane(a.menuBar.pane, items, col)
-	if a.menuBar.subRow >= 0 {
-		if c.Layers.Begin(menuSubLayerID(mi, a.menuBar.subRow), a.menuBar.sub) {
-			a.drawMenuPane(a.menuBar.sub, items[a.menuBar.subRow].sub, col)
+	a.drawMenuPane(a.menuBarPane, items, col)
+	if a.menuBarSubRow >= 0 {
+		if c.Layers.Begin(menuSubLayerID(mi, a.menuBarSubRow), a.menuBarSub) {
+			a.drawMenuPane(a.menuBarSub, items[a.menuBarSubRow].sub, col)
 			c.Layers.End()
 		}
 	}
@@ -953,7 +935,7 @@ func (a *App) drawMenuPanes() {
 // menuBarHot is the hover rule for titles and rows. It reads phase 1's state: highlighting under a cursor whose click
 // the bar refused advertises a control that isn't there.
 func (a *App) menuBarHot(r sdl.Rect) bool {
-	return a.menuBar.live && !a.menuBar.inert && a.ctx.Input.Hovering(r)
+	return a.menuBarLive && !a.menuBarInert && a.ctx.Input.Hovering(r)
 }
 
 // menuBarTextY is the y offset that vertically centres the chrome font in a row of the given height.
@@ -990,7 +972,7 @@ func (a *App) drawMenuPane(pane sdl.Rect, items []menuItem, col menuBarChrome) {
 		}
 		// Keep an open submenu's parent lit while the cursor is in the child pane.
 		if (on && a.menuBarHot(row)) ||
-			(it.kind == menuItemSubmenu && a.menuBar.open >= 0 && a.menuBar.subRow == i && c.Layers.IsOpen(menuSubLayerID(a.menuBar.open, i))) {
+			(it.kind == menuItemSubmenu && a.menuBarOpenIndex >= 0 && a.menuBarSubRow == i && c.Layers.IsOpen(menuSubLayerID(a.menuBarOpenIndex, i))) {
 			c.Draw.Fill(row, col.hi)
 		}
 		if it.kind == menuItemCheck && it.checked != nil && it.checked(a, it.arg) {

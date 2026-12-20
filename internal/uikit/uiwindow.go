@@ -106,5 +106,8 @@ func NewBareCtx(ren *sdl.Renderer, tabRank func(id WidgetID) int) *Ctx {
 	fc.fields = fl    // cycle break
 	fc.layers = ly    // cycle break
 	ly.focus = fc     // cycle break
+	in.frame = fr     // cycle break: the parts read the one draw-pass lifetime from Frame
+	ly.frame = fr     // cycle break
+	dd.frame = fr     // cycle break
 	return &Ctx{Ren: ren, Frame: fr, Scale: sc, Window: wn, Fonts: fo, Draw: dr, Text: tx, Input: in, Layers: ly, Focus: fc, Tips: tp, Fields: fl, Dropdowns: dd, Widgets: wg}
 }

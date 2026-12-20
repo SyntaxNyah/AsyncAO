@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // floatWin is a movable, resizable, non-blocking floating window; geometry is per-window session state.
@@ -86,16 +87,22 @@ func (fw *floatWin) snapToEdges() {
 // floatWinDrag moves a window by its handle; pressed is zeroed when grabbed, so one press moves one window.
 func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.floatWinDrag").At(int(a.drawnFloat))
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
 		return
 	}
+	mx, my, _, _, dragging := c.Input.Drag(dragID)
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
+		c.Input.Capture(dragID)
+		mx, my, _, _, dragging = c.Input.Drag(dragID)
 		fw.dragging = true
 		fw.grabDX, fw.grabDY = mx-handle.X, my-handle.Y
+	}
+	if fw.dragging && !dragging && c.Input.MouseDown() {
+		fw.dragging = false
 	}
 	if !c.Input.MouseDown() {
 		if fw.dragging && fw.lastWinW > 0 && fw.lastWinH > 0 {
@@ -121,12 +128,18 @@ func (a *App) floatWinDrag(fw *floatWin, handle sdl.Rect, pressed *bool) {
 // default".
 func (a *App) floatWinResize(fw *floatWin, grip, r sdl.Rect, minW, minH int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	resizeID := uikit.ID("App.floatWinResize").At(int(a.drawnFloat))
+	mx, my, _, _, resizing := c.Input.Drag(resizeID)
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
+		c.Input.Capture(resizeID)
+		mx, my, _, _, resizing = c.Input.Drag(resizeID)
 		fw.resizing = true
 		fw.x, fw.y, fw.placed = r.X, r.Y, true // pin the corner so resizing doesn't re-center
 		fw.grabDX, fw.grabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
+	}
+	if fw.resizing && !resizing && c.Input.MouseDown() {
+		fw.resizing = false
 	}
 	if !c.Input.MouseDown() {
 		fw.resizing = false

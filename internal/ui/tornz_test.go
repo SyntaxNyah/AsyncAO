@@ -27,14 +27,29 @@ func TestBringTornToFront(t *testing.T) {
 	a.classicOv["tab:players"] = [4]float64{0.2, 0.1, 0.2, 0.2}
 	const music, players = 0, 2 // tornTabTable indices
 	a.findMouseOwner(1000, 800)
-	if want := []floatID{{floatTornTab, music}, {floatTornTab, players}}; !slices.Equal(a.floatZ, want) {
-		t.Fatalf("order = %v, want %v", a.floatZ, want)
+	if want := []floatID{{floatTornTab, music}, {floatTornTab, players}}; !slices.Equal(floatingIDs(a), want) {
+		t.Fatalf("order = %v, want %v", floatingIDs(a), want)
 	}
 
 	click(a.ctx)
 	pointAt(a.ctx, 120, 120) // inside Music, left of Players
 	a.findMouseOwner(1000, 800)
-	if got := a.floatZ[len(a.floatZ)-1]; got.item != music {
+	order := floatingIDs(a)
+	if got := order[len(order)-1]; got.item != music {
 		t.Errorf("after clicking Music the front tab is %d, want %d", got.item, music)
+	}
+}
+
+func floatingIDs(a *App) []floatID {
+	var ids []floatID
+	floating := a.ctx.Layers.Floating()
+	for {
+		widget, _, ok := floating.Next()
+		if !ok {
+			return ids
+		}
+		if id, known := a.floatIDForWidget(widget); known {
+			ids = append(ids, id)
+		}
 	}
 }

@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/SyntaxNyah/AsyncAO/internal/uikit"
+
 // The reserved top band of client chrome: the menu bar and, docked beneath it, the server-tab strip.
 // Every screen starts below the band, measured only here; no screen may hardcode menuBarH or tabBarH.
 
@@ -19,30 +21,27 @@ func (a *App) screenDispatchPreempted() bool {
 // True only on frames where an editor's draw site actually runs, or the strip would vanish.
 func (a *App) tabStripPaintsUnderEditor() bool { return a.editorDrawSiteRuns() }
 
-// tabStripPaintDecision records once per frame which of the strip's two draw sites paints it. Re-deriving it at each site
-// could paint twice on the frame an editor is dismissed, or not at all on the frame one is armed.
-// It is taken at the top of the courtroom pass, before anything can change an editor mid-frame.
-type tabStripPaintDecision struct {
-	// set marks that a courtroom pass decided this frame; false means App.Frame's site paints.
-	set bool
-	// inPass means the courtroom pass paints the strip, under a layout editor's overlay.
-	inPass bool
-}
+var tabStripDecisionID = uikit.ID("App.tabStrip/frameDecision")
 
 // decideTabStripPaint records the decision; call once at the top of the courtroom pass.
 func (a *App) decideTabStripPaint() {
-	a.tabStripPaint = tabStripPaintDecision{set: true, inPass: a.tabStripPaintsUnderEditor()}
+	if !a.ctx.Frame.Decide(tabStripDecisionID) {
+		return
+	}
+	a.tabStripInPass = a.tabStripPaintsUnderEditor()
 }
 
 // drawTabBarInPass is the courtroom pass's strip site, using the recorded decision; both passes call it.
 func (a *App) drawTabBarInPass(w, h int32) {
-	if a.tabStripPaint.inPass {
+	if a.ctx.Frame.Decided(tabStripDecisionID) && a.tabStripInPass {
 		a.drawTabBar(w, h)
 	}
 }
 
 // tabStripPaintsOverEverything is App.Frame's site, the exact complement, so exactly one paints per frame.
-func (a *App) tabStripPaintsOverEverything() bool { return !a.tabStripPaint.inPass }
+func (a *App) tabStripPaintsOverEverything() bool {
+	return !a.ctx.Frame.Decided(tabStripDecisionID) || !a.tabStripInPass
+}
 
 // tabStripBandH is the band the docked strip owns: zero with no sessions, or once dragged elsewhere (a slotTabBar
 // override). Deliberately not zeroed for a theme that parks the strip via "asyncao_tabbar": reading a.themeLay while

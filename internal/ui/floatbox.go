@@ -293,13 +293,19 @@ func (a *App) widgetDetached(id int) bool {
 // handleExtrasDrag moves the main box by its title bar; pressed is zeroed when this handle grabs it, one press one box.
 func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.handleExtrasDrag")
+	mx, my, _, _, dragging := c.Input.Drag(dragID)
 	wasDragging := a.extrasDragging
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
+		c.Input.Capture(dragID)
+		mx, my, _, _, dragging = c.Input.Drag(dragID)
 		r := a.extrasBoxRect(w, h)
 		a.extrasDragging = true
 		a.extrasGrabDX, a.extrasGrabDY = mx-r.X, my-r.Y
+	}
+	if a.extrasDragging && !dragging && c.Input.MouseDown() {
+		a.extrasDragging = false
 	}
 	if !c.Input.MouseDown() {
 		a.extrasDragging = false
@@ -321,16 +327,21 @@ func (a *App) handleExtrasDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 // handleDetachedDrag moves the i-th torn-off box by its title bar, sharing the press edge and the single grab offset.
 func (a *App) handleDetachedDrag(i int, handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.handleDetachedDrag").At(a.extrasDetached[i].id)
+	mx, my, _, _, dragging := c.Input.Drag(dragID)
 	wasDragging := a.extrasDetachDragging && a.extrasDetachIdx == i // detect this box's drag-end frame
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
+		c.Input.Capture(dragID)
+		mx, my, _, _, dragging = c.Input.Drag(dragID)
 		a.extrasDetachDragging = true
 		a.extrasDetachIdx = i
 		a.extrasGrabDX, a.extrasGrabDY = mx-a.extrasDetached[i].x, my-a.extrasDetached[i].y
 	}
 	if a.extrasDetachDragging && a.extrasDetachIdx == i {
 		if !c.Input.MouseDown() {
+			a.extrasDetachDragging = false
+		} else if !dragging {
 			a.extrasDetachDragging = false
 		} else {
 			a.extrasDetached[i].x = mx - a.extrasGrabDX
@@ -358,6 +369,7 @@ func (a *App) detachWidget(id int, mx, my int32) {
 	a.extrasDetachDragging = true
 	a.extrasDetachIdx = len(a.extrasDetached) - 1
 	a.extrasGrabDX, a.extrasGrabDY = mx-x, my-y
+	a.ctx.Input.Capture(uikit.ID("App.handleDetachedDrag").At(id))
 }
 
 // tornWidgetSlotKey is the saved key "torn:widget:<id>"; formatted off the hot path only.
@@ -420,19 +432,23 @@ func (a *App) reconstructTornWidgets(w, h int32) {
 	}
 }
 
+func extrasWidgetID(id int) uikit.WidgetID { return uikit.ID("App.extrasTearDetect").At(id) }
+
 // extrasTearDetect starts a tear-off when cell id is dragged past the threshold; on true the caller must stop the grid.
 func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := extrasWidgetID(id)
+	mx, my, _, _, dragging := c.Input.Drag(dragID)
 	if *pressed && a.floatHover(cell) {
 		*pressed = false
+		c.Input.Capture(dragID)
+		mx, my, _, _, dragging = c.Input.Drag(dragID)
 		a.extrasPressing = true
 		a.extrasPressID = id
 		a.extrasPressX, a.extrasPressY = mx, my
 	}
-	if a.extrasPressing && a.extrasPressID == id && c.Input.MouseDown() &&
-		(value.Abs(int(mx-a.extrasPressX)) > int(extrasTearPx) ||
-			value.Abs(int(my-a.extrasPressY)) > int(extrasTearPx)) {
+	if a.extrasPressing && a.extrasPressID == id && c.Input.MouseDown() && dragging &&
+		(value.Abs(int(mx-a.extrasPressX)) > int(extrasTearPx) || value.Abs(int(my-a.extrasPressY)) > int(extrasTearPx)) {
 		a.extrasPressing = false
 		a.detachWidget(id, mx, my)
 		return true
@@ -440,58 +456,82 @@ func (a *App) extrasTearDetect(id int, cell sdl.Rect, pressed *bool) bool {
 	return false
 }
 
-// drawFloatingPanels draws every non-blocking floating panel on the live courtroom, with real input and one shared
-// press edge so exactly one panel grabs a press.
+// drawFloatingPanels draws every floating panel in layer order, with one shared press edge for the ordinary panels.
 func (a *App) drawFloatingPanels(w, h int32) {
-	if !a.extrasSurfaceLive() { // live courtroom, no blocking modal
-		return
-	}
 	c := a.ctx
-	pressed := c.Input.MouseDown() && !a.extrasPrevDown
-	a.extrasPrevDown = c.Input.MouseDown()
-	// Rebuild the magnet list and clear guides before any drag handler reads them; no-ops on a settled frame.
-	a.rebuildPanelMagnetRects(w, h)
-	a.alignGuides = a.alignGuides[:0]
-	// De-overlap: an open never-placed panel is cascaded off any sibling it nearly covers, once per panel.
-	if !a.anyPanelDragging() {
-		seeded := false
-		for i := range panelSlotTable {
-			row := &panelSlotTable[i]
-			fw := row.fw(a)
-			if !row.open(a) || fw.isOut || fw.placed || fw.deSeeded {
-				continue
+	live := a.extrasSurfaceLive()
+	pressed := false
+	if live {
+		pressed = c.Input.MouseDown() && !a.extrasPrevDown
+		a.extrasPrevDown = c.Input.MouseDown()
+		// Rebuild the magnet list and clear guides before any drag handler reads them; no-ops on a settled frame.
+		a.rebuildPanelMagnetRects(w, h)
+		a.alignGuides = a.alignGuides[:0]
+		// De-overlap: an open never-placed panel is cascaded off any sibling it nearly covers, once per panel.
+		if !a.anyPanelDragging() {
+			seeded := false
+			for i := range panelSlotTable {
+				row := &panelSlotTable[i]
+				fw := row.fw(a)
+				if !row.open(a) || fw.isOut || fw.placed || fw.deSeeded {
+					continue
+				}
+				r := fw.rect(row.defW, row.defH, row.minW, row.minH, w, h)
+				if nr := deOverlapRect(r, a.panelDeOverlapCensus(r, w, h), w, h); nr != r {
+					fw.x, fw.y, fw.placed = nr.X, nr.Y, true
+				}
+				fw.deSeeded, seeded = true, true
 			}
-			r := fw.rect(row.defW, row.defH, row.minW, row.minH, w, h)
-			if nr := deOverlapRect(r, a.panelDeOverlapCensus(r, w, h), w, h); nr != r {
-				fw.x, fw.y, fw.placed = nr.X, nr.Y, true
+			if seeded {
+				// Leave the shared buffer empty on settled frames, as rebuildPanelMagnetRects requires.
+				a.panelMagnetRects = a.panelMagnetRects[:0]
 			}
-			fw.deSeeded, seeded = true, true
 		}
-		if seeded {
-			// Leave the shared buffer empty on settled frames, as rebuildPanelMagnetRects requires.
-			a.panelMagnetRects = a.panelMagnetRects[:0]
-		}
-	}
-	if !c.Input.MouseDown() {
-		a.extrasPressing = false // a cell press can't outlive the button
-		if a.movingFloat().layer != floatNone {
-			c.Input.TakeClick() // a finished drag/resize isn't a click on whatever's now underneath
+		if !c.Input.MouseDown() {
+			a.extrasPressing = false // a cell press can't outlive the button
+			if a.movingFloat().layer != floatNone {
+				c.Input.TakeClick() // a finished drag/resize isn't a click on whatever's now underneath
+			}
 		}
 	}
-	a.updateFloatOrder()
-	for i := 0; i < len(a.floatZ); i++ {
-		if a.floatOpen(a.floatZ[i]) { // one drawn before it may have closed it
-			a.drawFloat(a.floatZ[i], w, h, &pressed)
-			a.addOpenedFloats() // a window this one opened shows in the same frame
+	floating := c.Layers.Floating()
+	for {
+		widget, _, ok := floating.Next()
+		if !ok {
+			break
+		}
+		id, known := a.floatIDForWidget(widget)
+		if !known || (!live && id.layer < floatPieces) {
+			continue
+		}
+		if a.floatOpen(id) { // one drawn before it may have closed it
+			a.drawFloat(id, w, h, &pressed)
 		}
 	}
-	// Alignment guides last, over every panel; a no-op on a settled frame.
-	a.drawPanelAlignGuides(w, h)
+	if live {
+		// Alignment guides last, over every ordinary panel; a no-op on a settled frame.
+		a.drawPanelAlignGuides(w, h)
+	}
 }
 
 // drawFloat draws one floating window. pressed is the frame's press edge, which the window that takes it clears.
 func (a *App) drawFloat(id floatID, w, h int32, pressed *bool) {
 	c := a.ctx
+	switch id.layer {
+	case floatPieces, floatInvite, floatHotkeys:
+		// These bodies publish their own layer scope; do not begin it a second time here.
+		a.drawnFloat = id.layer
+		defer func() { a.drawnFloat = floatNone }()
+		switch id.layer {
+		case floatPieces:
+			a.drawToolboxPieces(uikit.ID("App.Frame/drawToolboxPieces"), w, h)
+		case floatInvite:
+			a.drawGroupInviteToast(w, h)
+		case floatHotkeys:
+			a.drawHotkeyCheatSheet(w, h)
+		}
+		return
+	}
 	if a.closeFloat(id) {
 		return
 	}
@@ -640,7 +680,7 @@ func (a *App) drawExtrasMainBox(w, h int32, pressed *bool) {
 			c.Draw.PopClip(prevClip)
 			return // grid changed — stop drawing stale cells this frame
 		}
-		if c.Widgets.ButtonCol(uikit.ID("App.drawExtrasMainBox").With(wd.label).At(id), br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
+		if c.Widgets.ButtonCol(extrasWidgetID(id), br, wd.label, pal.bg, pal.title, pal.border, pal.text) {
 			c.Draw.PopClip(prevClip)
 			wd.run()
 			return // an action can open a sub-panel / switch screen — stop here
@@ -715,14 +755,20 @@ func (g extrasGrid) cellRect(slot, scroll int32) sdl.Rect {
 // handleExtrasResize resizes the main box from its grip, pinning the top-left; extrasBoxRect clamps the result.
 func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	resizeID := uikit.ID("App.handleExtrasResize")
+	mx, my, _, _, resizing := c.Input.Drag(resizeID)
 	wasResizing := a.extrasResizing
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
+		c.Input.Capture(resizeID)
+		mx, my, _, _, resizing = c.Input.Drag(resizeID)
 		a.extrasResizing = true
 		a.extrasBoxX, a.extrasBoxY = r.X, r.Y // pin the corner so resizing doesn't re-center
 		a.extrasPlaced = true
 		a.extrasGrabDX, a.extrasGrabDY = (r.X+r.W)-mx, (r.Y+r.H)-my
+	}
+	if a.extrasResizing && !resizing && c.Input.MouseDown() {
+		a.extrasResizing = false
 	}
 	if !c.Input.MouseDown() {
 		a.extrasResizing = false
@@ -746,10 +792,13 @@ func (a *App) handleExtrasResize(grip, r sdl.Rect, w, h int32, pressed *bool) {
 // handleDetachedResize resizes the i-th torn-off box from its grip, pinning the top-left; saved on the end frame.
 func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	resizeID := uikit.ID("App.handleDetachedResize").At(a.extrasDetached[i].id)
+	mx, my, _, _, resizing := c.Input.Drag(resizeID)
 	wasResizing := a.extrasDetachResizing && a.extrasDetachIdx == i // detect this box's resize-end frame
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
+		c.Input.Capture(resizeID)
+		mx, my, _, _, resizing = c.Input.Drag(resizeID)
 		a.extrasDetachResizing = true
 		a.extrasDetachIdx = i
 		a.extrasDetached[i].x, a.extrasDetached[i].y = r.X, r.Y // pin the corner
@@ -757,6 +806,8 @@ func (a *App) handleDetachedResize(i int, grip, r sdl.Rect, w, h int32, pressed 
 	}
 	if a.extrasDetachResizing && a.extrasDetachIdx == i {
 		if !c.Input.MouseDown() {
+			a.extrasDetachResizing = false
+		} else if !resizing {
 			a.extrasDetachResizing = false
 		} else {
 			nw, nh := (mx+a.extrasGrabDX)-r.X, (my+a.extrasGrabDY)-r.Y

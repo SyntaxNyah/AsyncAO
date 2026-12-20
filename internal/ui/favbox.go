@@ -123,7 +123,8 @@ func (a *App) drawFavEmoteBox(w, h int32, pressed *bool) {
 // handleFavBoxDrag moves the box by its title bar, like handleExtrasDrag; the shared press edge is zeroed on grab.
 func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.handleFavBoxDrag")
+	mx, my, _, _, dragging := c.Input.Drag(dragID)
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
@@ -131,9 +132,14 @@ func (a *App) handleFavBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	}
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
+		c.Input.Capture(dragID)
+		mx, my, _, _, dragging = c.Input.Drag(dragID)
 		r := a.favBoxRect(w, h)
 		a.activeScreen().favBoxDragging = true
 		a.activeScreen().favBoxGrabDX, a.activeScreen().favBoxGrabDY = mx-r.X, my-r.Y
+	}
+	if a.activeScreen().favBoxDragging && !dragging && c.Input.MouseDown() {
+		a.activeScreen().favBoxDragging = false
 	}
 	if !c.Input.MouseDown() {
 		a.activeScreen().favBoxDragging = false

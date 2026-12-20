@@ -30,7 +30,7 @@ type Layers struct {
 	live          [LayerLiveScopeCap]Scope
 	liveSet       bool
 	windowRect    sdl.Rect
-	drawPassOpen  bool // raw pointer reads are layer-filtered only between Frame.BeginDraw and Frame.Finish
+	frame         *Frame
 	input         *Input
 	focus         *Focus
 	ren           *sdl.Renderer
@@ -41,9 +41,7 @@ func newLayers(in *Input, ren *sdl.Renderer, sc *Scale) *Layers {
 	return &Layers{input: in, ren: ren, scale: sc}
 }
 
-func (ly *Layers) beginFrame() { ly.drawPassOpen = false }
-func (ly *Layers) openPass()   { ly.drawPassOpen = true }
-func (ly *Layers) finish()     { ly.drawPassOpen = false; ly.stackN = 0; ly.stackOverflow = 0 }
+func (ly *Layers) finish() { ly.stackN = 0; ly.stackOverflow = 0 }
 
 // Layer is a pointer-input layer above the implicit base screen.
 type Layer uint8
@@ -83,6 +81,7 @@ type layerEntry struct {
 	order        uint64
 	open         bool
 	begun        bool
+	dropdown     bool
 	closedReason CloseReason
 	closePending bool
 }
@@ -141,6 +140,7 @@ func (ly *Layers) OpenIn(scope Scope, id WidgetID, kind Layer, opts CloseOpts) {
 		}
 	}
 	e.kind, e.key, e.opts = kind, key, opts
+	e.dropdown = false
 	e.order = ly.takeOrder()
 	e.open = true
 	e.begun = false
@@ -196,6 +196,29 @@ func (ly *Layers) IsOpen(id WidgetID) bool { return ly.IsOpenIn(GlobalScope, id)
 func (ly *Layers) IsOpenIn(scope Scope, id WidgetID) bool {
 	e := ly.find(layerKey{scope: scope, id: id})
 	return e != nil && e.open
+}
+
+// OpenDropdown opens a dropdown list as a popover and marks its identity for Dropdowns.Open.
+func (ly *Layers) OpenDropdown(id WidgetID, opts CloseOpts) {
+	ly.Open(id, LayerPopover, opts)
+	if e := ly.find(layerKey{scope: GlobalScope, id: id}); e != nil {
+		e.dropdown = true
+	}
+}
+
+// DropdownOpenID returns the top live open dropdown and its scope.
+func (ly *Layers) DropdownOpenID() (WidgetID, Scope, bool) {
+	var top *layerEntry
+	for i := range ly.entries {
+		e := &ly.entries[i]
+		if e.open && e.dropdown && ly.isLive(e.key.scope) && (top == nil || higherLayer(e, top)) {
+			top = e
+		}
+	}
+	if top == nil {
+		return NoWidget, GlobalScope, false
+	}
+	return top.key.id, top.key.scope, true
 }
 
 // TakeClosed returns the option that closed id in GlobalScope once.
@@ -407,7 +430,7 @@ func (ly *Layers) layerHit(x, y int32) bool {
 
 // pointerBelowModal reports that raw pointer reads belong below the top modal during a draw pass.
 func (ly *Layers) pointerBelowModal() bool {
-	if !ly.drawPassOpen {
+	if ly.frame == nil || !ly.frame.DrawPassOpen() {
 		return false
 	}
 	cur := ly.currentLayer()

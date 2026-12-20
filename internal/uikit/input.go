@@ -13,17 +13,18 @@ type Input struct {
 	clicked        bool  // left released this frame
 	// pressFresh: a press no finished draw pass has seen and nothing has clicked on yet; capture: the widget holding the
 	// pointer.
-	pressFresh     bool
-	drewSinceFrame bool
-	capture        WidgetID
-	dblClick       bool      // a double-click landed this frame (doubleClickWindow)
-	tripleClick    bool      // a third click in the same spot/window (cycles 1→2→3→1)
-	clickStreak    int       // consecutive same-spot clicks (double/triple detection)
-	lastClickAt    time.Time // double-click detection state (persists across frames)
-	lastClickX     int32
-	lastClickY     int32
-	ctrlHeld       bool // live modifier state (Ctrl+wheel font sizing)
-	shiftHeld      bool // live modifier state (shift-extend text selection)
+	pressFresh  bool
+	drawnPass   uint64
+	settledPass uint64
+	capture     WidgetID
+	dblClick    bool      // a double-click landed this frame (doubleClickWindow)
+	tripleClick bool      // a third click in the same spot/window (cycles 1→2→3→1)
+	clickStreak int       // consecutive same-spot clicks (double/triple detection)
+	lastClickAt time.Time // double-click detection state (persists across frames)
+	lastClickX  int32
+	lastClickY  int32
+	ctrlHeld    bool // live modifier state (Ctrl+wheel font sizing)
+	shiftHeld   bool // live modifier state (shift-extend text selection)
 	// altHeld is the live Alt state, used by the bare-key binds (bareBindKey). Read with !ctrlHeld, because AltGr on
 	// Windows reports as Ctrl+Alt and produces text: a bare test would eat every accented character on a European
 	// layout.
@@ -65,6 +66,7 @@ type Input struct {
 	layers      *Layers
 	scale       *Scale
 	window      *Window
+	frame       *Frame
 }
 
 func newInput(dr *Draw, fc *Focus, sc *Scale) *Input {
@@ -111,7 +113,7 @@ func (in *Input) sample() {
 	in.altHeld = mods&sdl.KMOD_ALT != 0
 }
 
-func (in *Input) beginDraw() { in.drewSinceFrame = true }
+func (in *Input) beginDraw(pass uint64) { in.drawnPass = pass }
 
 func (in *Input) clearSelectAll()        { in.selectAll = false }
 func (in *Input) clearUndoRedo()         { in.undoReq, in.redoReq = false, false }
@@ -386,6 +388,15 @@ func (in *Input) Mouse() (x, y int32) {
 		return -1, -1
 	}
 	return in.mouseX, in.mouseY
+}
+
+// Drag returns the pointer position and its movement from the press origin while id holds capture. It deliberately
+// reads the raw pointer: a drag keeps its capture when another layer covers the cursor.
+func (in *Input) Drag(id WidgetID) (x, y, dx, dy int32, ok bool) {
+	if id == NoWidget || id == pressOnNothing || in.capture != id {
+		return 0, 0, 0, 0, false
+	}
+	return in.mouseX, in.mouseY, in.mouseX - in.downX, in.mouseY - in.downY, true
 }
 
 // Input.TakeClick uses up this frame's left click, so the widgets drawn after see none.

@@ -93,11 +93,9 @@ type tabScreen struct {
 	zoomPrev            bool
 	dragVpDivider       bool
 	dividerPrevDwn      bool
-	zoomStart           [2]int32
 	zoomBase            [2]float64
 	spriteOv            map[string][2]int
 	dragName            string
-	dragStart           [2]int32
 	dragBase            [2]int
 	prevDown            bool
 	areaJumpFollow      string

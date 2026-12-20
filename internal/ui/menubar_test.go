@@ -59,6 +59,7 @@ func stageMenuBarApp(t *testing.T) *App {
 
 // menuBarFrameFor runs one draw pass.
 func menuBarFrameFor(a *App, w, h int32) {
+	a.ctx.Frame.ClearDecisions()
 	a.ctx.Frame.BeginDraw()
 	a.menuBarFrame(w, h)
 	a.ctx.Frame.Finish()
@@ -94,7 +95,7 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			pointAt(c, menuBarUnderRect.X, menuBarUnderRect.Y)
 			menuBarFrameFor(a, w, h)
 
-			if a.menuBar.draws {
+			if a.menuBarDraws {
 				t.Error("the editor owns the top band: the strip must not paint over its banner (Done lives at Y=2..24)")
 			}
 			if !c.Input.Hovering(menuBarUnderRect) {
@@ -114,7 +115,7 @@ func TestMenuBarStandsDownUnderALayoutEditor(t *testing.T) {
 			a.stopClassicEdit()
 			a.stopLayoutEdit()
 			menuBarFrameFor(a, w, h)
-			if !a.menuBar.draws {
+			if !a.menuBarDraws {
 				t.Error("leaving the editor must bring the strip back")
 			}
 		})
@@ -156,7 +157,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		if !a.layoutEditorArmed() {
 			t.Fatal("fixture: the row did not arm an editor, so nothing is being tested")
 		}
-		if a.menuBar.draws {
+		if a.menuBarDraws {
 			t.Error("the frame our own row armed the editor still recorded a paint — the strip lands on the banner")
 		}
 		pointAt(c, menuBarUnderRect.X, menuBarUnderRect.Y)
@@ -180,7 +181,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 		a := stageMenuBarApp(t)
 		a.screen = ScreenCourtroom
 		menuBarFrameFor(a, w, h)
-		if !a.menuBar.draws {
+		if !a.menuBarDraws {
 			t.Fatal("fixture: the bar must be painting before the editor arms")
 		}
 		a.startClassicEdit()
@@ -217,7 +218,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 				a.stopClassicEdit()
 				a.startLayoutEdit()
 				menuBarFrameFor(a, w, h)
-				if a.menuBar.draws {
+				if a.menuBarDraws {
 					t.Fatal("fixture: phase 1 must have stood the bar down")
 				}
 				a.stopClassicEdit()
@@ -226,8 +227,8 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 				if !a.menuBarPaintsNow() {
 					t.Error("the editor stopped without painting anything, and the top band was left empty for the frame")
 				}
-				if a.menuBar.strip.W != w || a.menuBar.strip.H != menuBarH {
-					t.Errorf("the recovered strip is %+v, want the full-width band %dx%d", a.menuBar.strip, w, menuBarH)
+				if a.menuBarStrip.W != w || a.menuBarStrip.H != menuBarH {
+					t.Errorf("the recovered strip is %+v, want the full-width band %dx%d", a.menuBarStrip, w, menuBarH)
 				}
 				// Recovered INERT: no fence was published and no input was taken for it,
 				// so it must not offer hover feedback either.
@@ -250,7 +251,7 @@ func TestMenuBarPaintDecisionSurvivesAMidFrameEditor(t *testing.T) {
 			a.startClassicEdit()
 			set(a)
 			menuBarFrameFor(a, w, h)
-			if a.menuBar.editorHeld || a.menuBarPaintsNow() {
+			if a.menuBarEditorHeld || a.menuBarPaintsNow() {
 				t.Errorf("%s: the strip has no band there, but it recorded one to recover", name)
 			}
 		}
@@ -373,7 +374,7 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	menuBarFrameFor(a, w, h)
 	c.Frame.BeginDraw()
 	c.Layers.Open(menuBarStripLayerID, uikit.LayerFloating, uikit.CloseOpts{})
-	if !c.Layers.Begin(menuBarStripLayerID, a.menuBar.strip) {
+	if !c.Layers.Begin(menuBarStripLayerID, a.menuBarStrip) {
 		t.Fatal("the menu strip did not open")
 	}
 	hot := a.menuBarHot(title)
@@ -384,6 +385,7 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	}
 
 	a.openQuitConfirm()
+	c.Frame.ClearDecisions()
 	c.Frame.BeginDraw()
 	if !c.Layers.Begin(quitConfirmLayerID, sdl.Rect{W: w, H: h}) {
 		t.Fatal("the quit confirmation did not open")
@@ -391,10 +393,10 @@ func TestMenuBarShowsNoHoverFeedbackWhileInert(t *testing.T) {
 	c.Layers.End()
 	a.menuBarFrame(w, h)
 	c.Frame.Finish()
-	if !a.menuBar.draws {
+	if !a.menuBarDraws {
 		t.Fatal("the strip still paints under a modal — it just goes inert")
 	}
-	if !a.menuBar.inert {
+	if !a.menuBarInert {
 		t.Fatal("the decision must record the inert frame, so phase 2 replays phase 1's answer")
 	}
 	if a.menuBarHot(title) {
@@ -417,7 +419,7 @@ func TestMenuBarFrameLayersAcceptToolboxAndSpare(t *testing.T) {
 		}
 	}
 	menuBarFrameFor(a, w, h)
-	if a.menuBar.subRow < 0 {
+	if a.menuBarSubRow < 0 {
 		t.Fatal("fixture: the submenu must be open")
 	}
 	toolbox := sdl.Rect{X: 900, Y: 600, W: 160, H: 22}
@@ -459,8 +461,8 @@ func TestMenuBarLayerOutlivesTheScreenPass(t *testing.T) {
 	c.Input.TakeClick()
 
 	menuBarFrameFor(a, w, h)
-	if !a.menuBar.draws || !a.menuBar.live {
-		t.Fatalf("the bar must draw and be live on a plain lobby frame (draws=%v live=%v)", a.menuBar.draws, a.menuBar.live)
+	if !a.menuBarDraws || !a.menuBarLive {
+		t.Fatalf("the bar must draw and be live on a plain lobby frame (draws=%v live=%v)", a.menuBarDraws, a.menuBarLive)
 	}
 	if c.Input.Hovering(menuBarUnderRect) {
 		t.Error("a widget a screen draws under the menu bar must be inert (#14/#26): the strip paints over it")
@@ -492,7 +494,7 @@ func TestMenuBarPaneOccludesAnOccluder(t *testing.T) {
 
 	a.openMenuBar(0)
 	menuBarFrameFor(a, w, h)
-	pane := a.menuBar.pane
+	pane := a.menuBarPane
 	if pane.W <= 0 || pane.H <= 0 {
 		t.Fatal("an open menu must resolve a pane rect")
 	}
@@ -522,7 +524,7 @@ func TestMenuBarPopoverLayerHeldAndReleased(t *testing.T) {
 
 	a.openMenuBar(1)
 	menuBarFrameFor(a, w, h)
-	pane := a.menuBar.pane
+	pane := a.menuBarPane
 	pointAt(c, pane.X+1, pane.Y+1)
 	if !c.Layers.ModalOrPopoverUnderPointer() || c.Layers.ModalOpen() {
 		t.Fatal("an open pane must publish a popover, not a modal")
@@ -645,7 +647,7 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 
 	a.openMenuBar(mi)
 	menuBarFrameFor(a, w, h)
-	pane := a.menuBar.pane
+	pane := a.menuBarPane
 	row := menuPaneRowRect(pane, items, si)
 
 	pointAt(c, row.X+row.W/2, row.Y+row.H/2)
@@ -653,16 +655,16 @@ func TestMenuBarSubmenuOpensAndFences(t *testing.T) {
 	if menuSubTitle(a) != items[si].label {
 		t.Fatalf("hovering a submenu row must open it, got %q", menuSubTitle(a))
 	}
-	if a.menuBar.sub.W <= 0 || a.menuBar.sub.H <= 0 {
+	if a.menuBarSub.W <= 0 || a.menuBarSub.H <= 0 {
 		t.Fatal("an open submenu must resolve a pane rect")
 	}
-	pointAt(c, a.menuBar.sub.X+1, a.menuBar.sub.Y+1)
+	pointAt(c, a.menuBarSub.X+1, a.menuBarSub.Y+1)
 	if !c.Layers.ModalOrPopoverUnderPointer() {
 		t.Error("the open submenu did not publish its popover layer")
 	}
 	// The submenu must not sit under the strip or off the window.
-	if a.menuBar.sub.Y < menuBarH || a.menuBar.sub.X+a.menuBar.sub.W > w {
-		t.Errorf("the submenu must stay on-window and below the strip: %+v", a.menuBar.sub)
+	if a.menuBarSub.Y < menuBarH || a.menuBarSub.X+a.menuBarSub.W > w {
+		t.Errorf("the submenu must stay on-window and below the strip: %+v", a.menuBarSub)
 	}
 
 	// Input.Hovering an ordinary row of the parent pane closes the child.
@@ -791,10 +793,10 @@ func TestMenuBarSuppressedUnderBlockingModal(t *testing.T) {
 	if a.menuBarOpen() {
 		t.Error("a blocking modal must force the pane closed")
 	}
-	if !c.Layers.ModalOpen() || !a.menuBar.inert {
+	if !c.Layers.ModalOpen() || !a.menuBarInert {
 		t.Error("the bar did not become inert under the published modal")
 	}
-	if !a.menuBar.draws {
+	if !a.menuBarDraws {
 		t.Error("the strip still PAINTS under a modal — it just goes inert")
 	}
 }
@@ -815,7 +817,7 @@ func TestMenuBarStandsDownUnderModalLayer(t *testing.T) {
 	if !c.Layers.ModalOpen() {
 		t.Fatal("fixture: the modal layer is not published")
 	}
-	if a.menuBar.live {
+	if a.menuBarLive {
 		t.Error("the decision must record that the bar is inert this frame")
 	}
 }
@@ -932,8 +934,8 @@ func TestDrawLobbyWithMenuBarZeroAlloc(t *testing.T) {
 	// hidden strip would make this a duplicate of TestDrawLobbyZeroAlloc and leave
 	// the widget uncovered again.
 	draw()
-	if !a.menuBar.draws || !a.menuBar.live {
-		t.Fatalf("the fixture must draw a live menu bar (draws=%v live=%v)", a.menuBar.draws, a.menuBar.live)
+	if !a.menuBarDraws || !a.menuBarLive {
+		t.Fatalf("the fixture must draw a live menu bar (draws=%v live=%v)", a.menuBarDraws, a.menuBarLive)
 	}
 
 	if n := gateZeroAlloc(draw); n != 0 {
@@ -962,10 +964,10 @@ func TestDrawMenuBarOpenPaneZeroAlloc(t *testing.T) {
 	// hover-switch on the strip, no parent-row hover closing the child) while still
 	// exercising a hovered row's highlight.
 	menuBarFrameFor(a, w, h)
-	if a.menuBar.sub.W <= 0 {
+	if a.menuBarSub.W <= 0 {
 		t.Fatal("the fixture must open a submenu")
 	}
-	pointAt(a.ctx, a.menuBar.sub.X+a.menuBar.sub.W/2, a.menuBar.sub.Y+menuPanePadY+menuPaneRowH/2)
+	pointAt(a.ctx, a.menuBarSub.X+a.menuBarSub.W/2, a.menuBarSub.Y+menuPanePadY+menuPaneRowH/2)
 
 	draw := func() {
 		menuBarFrameFor(a, w, h)
@@ -974,7 +976,7 @@ func TestDrawMenuBarOpenPaneZeroAlloc(t *testing.T) {
 		a.drawMenuBar(w, h)
 	}
 	draw()
-	if !a.menuBarOpen() || a.menuBar.subRow < 0 {
+	if !a.menuBarOpen() || a.menuBarSubRow < 0 {
 		t.Fatal("the fixture must stay open across a drawn frame — a state flip would make the gate measure a different frame")
 	}
 

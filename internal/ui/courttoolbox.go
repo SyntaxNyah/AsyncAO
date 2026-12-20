@@ -238,38 +238,40 @@ func (a *App) compactHideUI() {
 
 // drawCompactToolboxInPass paints what fenceCompactToolbox decided this frame, so blocking and pixels can't disagree.
 func (a *App) drawCompactToolboxInPass() {
-	if !a.toolboxFence.set {
+	if !a.ctx.Frame.Decided(compactToolboxLayerID) {
 		return
 	}
-	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxInPass/drawCompactToolbox"), a.toolboxFence)
+	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxInPass/drawCompactToolbox"))
 }
 
 // drawCompactToolboxOverEditor draws post-courtroom over an armed editor, inside its layer, force-expanded.
 // It stands down if the in-pass site already drew: a hotkey can arm the editor mid-pass (handleHotkeys), and drawing
 // twice would hit-test the chips twice on one click, toggling the pin straight back.
 func (a *App) drawCompactToolboxOverEditor(w, h int32) {
-	if a.toolboxFence.set {
+	c := a.ctx
+	if c.Frame.Decided(compactToolboxLayerID) || !c.Frame.Decide(compactToolboxLayerID) {
 		return
 	}
-	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxOverEditor/drawCompactToolbox"), a.decideCompactToolbox(w, h))
+	a.decideCompactToolbox(w, h)
+	a.drawCompactToolbox(uikit.ID("App.drawCompactToolboxOverEditor/drawCompactToolbox"))
 }
 
-// drawCompactToolbox paints the grip and, while hovered or pinned, the chips, from an already-decided answer. Not drawn
+// drawCompactToolbox paints the grip and, while hovered or pinned, the chips, from the recorded answer. Not drawn
 // when hidden via panelToolbox. While a layout editor is armed it draws post-courtroom.
-func (a *App) drawCompactToolbox(id uikit.WidgetID, state compactToolboxFrameState) {
-	if !state.draws {
+func (a *App) drawCompactToolbox(id uikit.WidgetID) {
+	if !a.toolboxDraws {
 		return
 	}
 	c := a.ctx
-	// From state, not a fresh compactToolboxStripRect call: the blocked rect is the painted rect. A moved toolbox carries
-	// its grip, which derives from the strip.
-	strip := state.strip
+	// From the recorded rect, not a fresh compactToolboxStripRect call: the blocked rect is the painted rect. A moved
+	// toolbox carries its grip, which derives from the strip.
+	strip := a.toolboxStrip
 	grip := compactToolboxGripRect(strip)
 	hoverArea := compactToolboxHoverRect(grip)
 	if !a.layoutEditorArmed() && c.Layers.Begin(compactToolboxLayerID, strip) {
 		defer c.Layers.End()
 	}
-	expanded := state.expanded
+	expanded := a.toolboxExpanded
 
 	if expanded && !a.d.Prefs.Load().ToolboxSeen {
 		// First expand stops the ring. The setter is idempotent, so no per-frame markDirty once seen.
@@ -392,60 +394,43 @@ func (a *App) compactToolboxExpanded(strip, grip sdl.Rect) bool {
 		c.Input.Hovering(compactToolboxHoverRect(grip)) || c.Input.Hovering(strip)
 }
 
-// compactToolboxFrameState is the one answer blocking and draw share for a frame. Blocking is published at the top of the
-// pass and painting happens at the bottom, and handleHotkeys and drawCourtroomModals sit between; disagreeing would eat
-// clicks over pixels nothing painted.
-type compactToolboxFrameState struct {
-	// set means the in-pass site owns the toolbox this frame; false means the post-courtroom site does.
-	set bool
-	// draws is false when hidden via panelToolbox or a modal took the screen before the draw.
-	draws bool
-	// expanded means the chip strip paints, which is also when blocking was published.
-	expanded bool
-	// strip is the one rect published and painted.
-	strip sdl.Rect
-}
-
 var compactToolboxLayerID = uikit.ID("App.compactToolbox/layer")
 
-// decideCompactToolbox computes that answer. It must run inside the pass, below the theme dispatch, because
-// a.toolboxThemeRectOn is cleared every frame by drawCourtroom and re-armed only by drawCourtroomThemed.
-func (a *App) decideCompactToolbox(w, h int32) compactToolboxFrameState {
-	state := compactToolboxFrameState{set: true}
+// decideCompactToolbox records the owner fields for this draw pass. It must run inside the pass, below the theme
+// dispatch, because a.toolboxThemeRectOn is cleared every frame by drawCourtroom and re-armed only by drawCourtroomThemed.
+func (a *App) decideCompactToolbox(w, h int32) {
+	a.toolboxDraws, a.toolboxExpanded, a.toolboxStrip = false, false, sdl.Rect{}
 	if a.panelHidden(panelToolbox) {
-		return state // drawCompactToolbox early-returns; nothing is painted, so nothing is fenced
+		return // drawCompactToolbox early-returns; nothing is painted, so nothing is fenced
 	}
 	// In normal play the commands live on the Extras menu, the palette and the hotkeys; the strip draws only under an
 	// armed layout editor, where the menu bar stands down.
 	if !a.classicEdit && !a.layoutEdit {
-		return state
+		return
 	}
-	state.draws = true
-	state.strip = a.compactToolboxStripRect(w, h)
-	state.expanded = a.compactToolboxExpanded(state.strip, compactToolboxGripRect(state.strip))
-	return state
+	a.toolboxDraws = true
+	a.toolboxStrip = a.compactToolboxStripRect(w, h)
+	a.toolboxExpanded = a.compactToolboxExpanded(a.toolboxStrip, compactToolboxGripRect(a.toolboxStrip))
 }
 
 // fenceCompactToolbox records this frame's answer and publishes the painted strip as an overlay, so a press on a chip
 // doesn't also fire the theme button under it, which drew earlier in the same pass. Called inside the courtroom pass.
-// Publishes nothing unless the expanded strip paints: with an armed editor (the answer stays unset, so the
-// post-courtroom site draws), a return-to-top modal open, hidden, or collapsed, it would eat clicks over empty pixels.
+// Publishes nothing unless the expanded strip paints: with an armed editor (the post-courtroom site decides), a
+// return-to-top modal open, hidden, or collapsed, it would eat clicks over empty pixels.
 func (a *App) fenceCompactToolbox(w, h int32) {
 	c := a.ctx
-	a.toolboxFence = compactToolboxFrameState{}
-	if a.classicEdit || a.layoutEdit {
+	if a.classicEdit || a.layoutEdit || !c.Frame.Decide(compactToolboxLayerID) {
 		return
 	}
+	a.toolboxDraws, a.toolboxExpanded, a.toolboxStrip = false, false, sdl.Rect{}
 	if a.courtroomModalUp() {
-		// set with draws=false: the in-pass site still owns it but never gets there.
-		a.toolboxFence.set = true
+		return // the in-pass site owns the decision but never paints
+	}
+	a.decideCompactToolbox(w, h)
+	if !a.toolboxExpanded {
 		return
 	}
-	a.toolboxFence = a.decideCompactToolbox(w, h)
-	if !a.toolboxFence.expanded {
-		return
-	}
-	if c.Layers.Begin(compactToolboxLayerID, a.toolboxFence.strip) {
+	if c.Layers.Begin(compactToolboxLayerID, a.toolboxStrip) {
 		c.Layers.End()
 	}
 }

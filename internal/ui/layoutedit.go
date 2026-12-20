@@ -268,7 +268,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 		return
 	}
 	defer c.Layers.End()
-	mx, my := c.Input.Mouse()
+	mx, my := c.Input.PressPos()
 	themeName, _ := a.d.Prefs.Load().Theme()
 	if themeName == "" || lay.scaleX <= 0 || lay.scaleY <= 0 {
 		a.stopLayoutEdit()
@@ -424,7 +424,7 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 			editKey = hoverKey
 		}
 		if a.editDrag != 0 {
-			a.editStart = [2]int32{mx, my}
+			c.Input.Capture(uikit.ID("App.drawLayoutEditor").With(editKey))
 			a.editBase = a.editBaseFor(editKey, lay)
 			a.pushLayoutUndo() // snapshot before the move/resize (popped at release if it was a no-op)
 		}
@@ -446,10 +446,14 @@ func (a *App) drawLayoutEditor(w, h int32, lay *themeLayoutCache) {
 	// nothing rounds.
 	if a.editDrag != 0 && c.Input.MouseDown() && editKey != "" {
 		screenDrag := editKey == themeTabBarKey
-		dx, dy := int(mx-a.editStart[0]), int(my-a.editStart[1])
+		_, _, dragDX, dragDY, ok := c.Input.Drag(uikit.ID("App.drawLayoutEditor").With(editKey))
+		dx, dy := int(dragDX), int(dragDY)
+		if !ok {
+			dx, dy = 0, 0
+		}
 		if !screenDrag {
-			dx = int(float64(mx-a.editStart[0]) / lay.scaleX)
-			dy = int(float64(my-a.editStart[1]) / lay.scaleY)
+			dx = int(float64(dragDX) / lay.scaleX)
+			dy = int(float64(dragDY) / lay.scaleY)
 		}
 		r := a.editBase
 		if a.editDrag == 1 {

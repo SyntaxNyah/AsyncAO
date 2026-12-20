@@ -36,8 +36,8 @@ func TestButtonsNeedThePressToStartOnThem(t *testing.T) {
 		"dropdown": func() bool {
 			id := ID("dd")
 			c.Dropdowns.Show(id, widgetRect, []string{"a", "b"}, 0)
-			open := c.Dropdowns.ddOpen != NoWidget
-			c.Dropdowns.ddOpen = NoWidget
+			open := c.Dropdowns.Open() != NoWidget
+			c.Dropdowns.Close()
 			return open
 		},
 	} {

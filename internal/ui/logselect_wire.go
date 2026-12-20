@@ -268,7 +268,7 @@ func (a *App) logPointAt(which int, listX, listY, scroll, lineH, mx, my int32) s
 // also fire). No-op when the cursor isn't in this log and nothing is selected.
 func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int32) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.handleLogSelect").At(which)
 	n := a.logLineCount(which)
 	if a.logSelActive {
 		a.logSelFill = a.highlightFill() // cache once/frame; the per-line draw won't lock
@@ -276,6 +276,8 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	text := sdl.Rect{X: list.X, Y: list.Y, W: wrapW, H: list.H} // exclude the scrollbar
 	inText := c.Input.Hovering(text)
 	if a.logSelPressed && n > 0 && inText {
+		c.Input.Capture(dragID)
+		mx, my, _, _, _ := c.Input.Drag(dragID)
 		p := a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
 		a.logSelWhich = which
 		a.logSelAnchor, a.logSelHead = p, p
@@ -284,9 +286,10 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 		a.chatSelActive = false // the log owns the highlight now (don't double-select with the chatbox)
 	}
 	if a.logSelDragging && a.logSelWhich == which {
-		if c.Input.MouseDown() {
+		mx, my, _, _, ok := c.Input.Drag(dragID)
+		if c.Input.MouseDown() && ok {
 			a.logSelHead = a.logPointAt(which, list.X, list.Y, scroll, lineH, mx, my)
-		} else {
+		} else if !c.Input.MouseDown() {
 			a.logSelDragging = false
 			if a.logSelAnchor.equal(a.logSelHead) {
 				a.logSelActive = false // a plain click clears the selection
@@ -309,6 +312,7 @@ func (a *App) handleLogSelect(which int, list sdl.Rect, scroll, lineH, wrapW int
 	// Double-click selects the word under the cursor, triple-click the whole wrapped line; dragging selects any
 	// range.
 	// Event-gated.
+	mx, my := c.Input.Mouse()
 	if c.Input.TripleClicked() && n > 0 && inText {
 		a.selectLogLine(which, list, scroll, lineH, mx, my)
 		c.Input.TakeClick()       // the line is selected — don't also open a link under it

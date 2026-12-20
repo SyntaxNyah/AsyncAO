@@ -501,7 +501,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 		return
 	}
 	defer c.Layers.End()
-	mx, my := c.Input.Mouse()
+	mx, my := c.Input.PressPos()
 	if w <= 0 || h <= 0 {
 		a.stopClassicEdit()
 		return
@@ -657,7 +657,7 @@ func (a *App) drawClassicEditor(w, h int32) {
 			editKey = hoverKey
 		}
 		if a.classicEditDrag != 0 {
-			a.classicEditStart = [2]int32{mx, my}
+			c.Input.Capture(uikit.ID("App.drawClassicEditor").With(editKey))
 			a.classicEditBase = a.slotReg[editKey].cur
 			a.classicEditMoved = false
 			a.pushClassicUndo() // snapshot before the move/resize (popped at release if it was a no-op)
@@ -674,8 +674,10 @@ func (a *App) drawClassicEditor(w, h int32) {
 
 	// Screen deltas, clamped and snapped, then written to the local override; the widget redraws there next frame.
 	if a.classicEditDrag != 0 && c.Input.MouseDown() && editKey != "" {
-		dx := mx - a.classicEditStart[0]
-		dy := my - a.classicEditStart[1]
+		_, _, dx, dy, ok := c.Input.Drag(uikit.ID("App.drawClassicEditor").With(editKey))
+		if !ok {
+			dx, dy = 0, 0
+		}
 		if dx != 0 || dy != 0 {
 			a.classicEditMoved = true
 		}

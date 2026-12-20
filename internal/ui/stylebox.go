@@ -27,7 +27,7 @@ const pathStrokeCap = 256
 // drawStylePathEditor draws the motion-path box: drag to sketch a loop (up to 16 waypoints), or click to add one.
 func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.drawStylePathEditor")
 	c.Text.Label(x, y, "Or draw a custom path (drag to sketch · click to add a point · centre = rest):", uikit.ColTextDim)
 	y += 18
 	box := sdl.Rect{X: x, Y: y, W: stylePathBox, H: stylePathBox}
@@ -41,21 +41,26 @@ func (a *App) drawStylePathEditor(x, y int32, p config.SpriteStylePref) int32 {
 	press := c.Input.MouseDown() && !a.pathPrevDown
 	a.pathPrevDown = c.Input.MouseDown()
 	if press && inBox { // begin a stroke
+		c.Input.Capture(dragID)
 		a.pathDrawing, a.pathStroke = true, a.pathStroke[:0]
 	}
 	if a.pathDrawing && c.Input.MouseDown() && len(a.pathStroke) < pathStrokeCap {
-		a.pathStroke = append(a.pathStroke, sdl.Point{
-			X: int32(value.Clamp(int(mx), int(box.X), int(box.X+box.W))),
-			Y: int32(value.Clamp(int(my), int(box.Y), int(box.Y+box.H))),
-		})
+		mx, my, _, _, ok := c.Input.Drag(dragID)
+		if ok {
+			a.pathStroke = append(a.pathStroke, sdl.Point{
+				X: int32(value.Clamp(int(mx), int(box.X), int(box.X+box.W))),
+				Y: int32(value.Clamp(int(my), int(box.Y), int(box.Y+box.H))),
+			})
+		}
 	}
 	if a.pathDrawing && !c.Input.MouseDown() { // release: a real drag samples a new path; a tap adds one point
 		a.pathDrawing = false
+		mx, my, _, _, ok := c.Input.Drag(dragID)
 		switch {
 		case strokeMoved(a.pathStroke):
 			p.Path, p.PathLen = samplePathStroke(a.pathStroke, box)
 			a.d.Prefs.SetSpriteStyle(p)
-		case inBox && int(p.PathLen) < len(p.Path):
+		case ok && inBox && int(p.PathLen) < len(p.Path):
 			gx := uint8(value.Clamp(int((mx-box.X)*16/box.W), 0, 15))
 			gy := uint8(value.Clamp(int((my-box.Y)*16/box.H), 0, 15))
 			p.Path[p.PathLen] = gx<<4 | gy
@@ -827,7 +832,8 @@ func (a *App) drawSpriteStyleBox(w, h int32, pressed *bool) {
 // handleStyleBoxDrag moves the box by its title bar, mirroring handleFavBoxDrag.
 func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	dragID := uikit.ID("App.handleStyleBoxDrag")
+	mx, my, _, _, dragging := c.Input.Drag(dragID)
 	handle = a.popupButton(handle)
 	if a.drawnPopup != nil {
 		a.movePopup(handle, pressed)
@@ -835,9 +841,14 @@ func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 	}
 	if *pressed && a.floatHover(handle) {
 		*pressed = false
+		c.Input.Capture(dragID)
+		mx, my, _, _, dragging = c.Input.Drag(dragID)
 		r, _ := a.styleBoxRect(w, h)
 		a.activeScreen().styleBoxDragging = true
 		a.activeScreen().styleBoxGrabDX, a.activeScreen().styleBoxGrabDY = mx-r.X, my-r.Y
+	}
+	if a.activeScreen().styleBoxDragging && !dragging && c.Input.MouseDown() {
+		a.activeScreen().styleBoxDragging = false
 	}
 	if !c.Input.MouseDown() {
 		a.activeScreen().styleBoxDragging = false
@@ -855,13 +866,19 @@ func (a *App) handleStyleBoxDrag(handle sdl.Rect, w, h int32, pressed *bool) {
 // handleStyleResize widens the box from its right-edge grip; styleBoxRect clamps the result.
 func (a *App) handleStyleResize(grip, r sdl.Rect, pressed *bool) {
 	c := a.ctx
-	mx, _ := c.Input.Mouse()
+	resizeID := uikit.ID("App.handleStyleResize")
+	mx, _, _, _, resizing := c.Input.Drag(resizeID)
 	if *pressed && a.floatHover(grip) {
 		*pressed = false
+		c.Input.Capture(resizeID)
+		mx, _, _, _, resizing = c.Input.Drag(resizeID)
 		a.activeScreen().styleBoxResizing = true
 		a.activeScreen().styleBoxX, a.activeScreen().styleBoxY = r.X, r.Y // pin the corner so the box doesn't re-default
 		a.activeScreen().styleBoxPlaced = true
 		a.activeScreen().styleBoxGrabDX = (r.X + r.W) - mx
+	}
+	if a.activeScreen().styleBoxResizing && !resizing && c.Input.MouseDown() {
+		a.activeScreen().styleBoxResizing = false
 	}
 	if !c.Input.MouseDown() {
 		a.activeScreen().styleBoxResizing = false

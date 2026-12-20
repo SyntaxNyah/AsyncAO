@@ -240,7 +240,8 @@ func (a *App) setICCustomRGB(rgb int) {
 // field. A non-blocking floating panel like the FX picker; Esc, Done, or clicking the swatch again closes it.
 func (a *App) drawICColorWheel(w, h int32) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	wheelID := uikit.ID("App.drawICColorWheel/wheel")
+	brightnessID := uikit.ID("App.drawICColorWheel/brightness")
 	r := a.icColorWheelRect(w, h)
 	c.Draw.Fill(r, uikit.ColPanel)
 	c.Draw.Border(r, uikit.ColAccent)
@@ -263,7 +264,10 @@ func (a *App) drawICColorWheel(w, h int32) {
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*ss*rad)
 	c.Draw.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
 	c.Draw.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
-	if c.Input.MouseDown() && a.floatDragHover(wheel) {
+	if c.Input.Pressed() && a.floatDragHover(wheel) {
+		c.Input.Capture(wheelID)
+	}
+	if mx, my, _, _, ok := c.Input.Drag(wheelID); ok && c.Input.MouseDown() {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -283,7 +287,10 @@ func (a *App) drawICColorWheel(w, h int32) {
 	c.Draw.Border(sl, uikit.ColPanelHi)
 	knobY := sl.Y + int32((1-vv)*float64(sl.H-4))
 	c.Draw.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
-	if c.Input.MouseDown() && a.floatDragHover(sl) {
+	if c.Input.Pressed() && a.floatDragHover(sl) {
+		c.Input.Capture(brightnessID)
+	}
+	if _, my, _, _, ok := c.Input.Drag(brightnessID); ok && c.Input.MouseDown() {
 		nv := value.Clamp(1-float64(my-sl.Y)/float64(sl.H), 0, 1)
 		nr, ng, nb := hsvToRGB(hh, ss, nv)
 		a.setICCustomRGB(packRGB(nr, ng, nb))
@@ -314,9 +321,9 @@ func (a *App) drawICColorWheel(w, h int32) {
 // drawWheelPicker draws the settings pickers' shared inline core: the hue/sat disc, the vertical brightness bar
 // and a live swatch, reading cur (packed 0xRRGGBB) and writing every edit through set. The wheel keeps the current
 // brightness (floored so a black pick still shows its hue). Returns the next y and the swatch column's x.
-func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, hexX int32) {
+func (a *App) drawWheelPicker(id uikit.WidgetID, x, y int32, cur int, set func(rgb int)) (nextY, hexX int32) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	wheelID, brightnessID := id.With("wheel"), id.With("brightness")
 	r8, g8, b8 := uint8(cur>>16), uint8(cur>>8), uint8(cur)
 	h, s, v := rgbToHSV(r8, g8, b8)
 
@@ -333,7 +340,10 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	dotY := wheel.Y + int32(rad+math.Sin(ang)*s*rad)
 	c.Draw.Border(sdl.Rect{X: dotX - 5, Y: dotY - 5, W: 10, H: 10}, uikit.ColText)
 	c.Draw.Border(sdl.Rect{X: dotX - 4, Y: dotY - 4, W: 8, H: 8}, uikit.ColBackground)
-	if c.Input.MouseDown() && c.Input.Hovering(wheel) {
+	if c.Input.Pressed() && c.Input.Hovering(wheel) {
+		c.Input.Capture(wheelID)
+	}
+	if mx, my, _, _, ok := c.Input.Drag(wheelID); ok && c.Input.MouseDown() {
 		dx := float64(mx-wheel.X) - rad
 		dy := float64(my-wheel.Y) - rad
 		if dist := math.Hypot(dx, dy); dist <= rad {
@@ -353,7 +363,10 @@ func (a *App) drawWheelPicker(x, y int32, cur int, set func(rgb int)) (nextY, he
 	c.Draw.Border(sl, uikit.ColPanelHi)
 	knobY := sl.Y + int32((1-v)*float64(sl.H-4))
 	c.Draw.Border(sdl.Rect{X: sl.X - 2, Y: knobY, W: sl.W + 4, H: 4}, uikit.ColText)
-	if c.Input.MouseDown() && c.Input.Hovering(sl) {
+	if c.Input.Pressed() && c.Input.Hovering(sl) {
+		c.Input.Capture(brightnessID)
+	}
+	if _, my, _, _, ok := c.Input.Drag(brightnessID); ok && c.Input.MouseDown() {
 		nv := 1 - float64(my-sl.Y)/float64(sl.H)
 		nv = value.Clamp(nv, 0, 1)
 		nr, ng, nb := hsvToRGB(h, s, nv)
@@ -377,7 +390,7 @@ func (a *App) drawHighlightPicker(y, w int32) int32 {
 
 	c.Text.Label(pad, y, "Log selection highlight colour (drag the wheel, slide brightness, or type a hex code):", uikit.ColText)
 	wy := y + 22
-	nextY, hx := a.drawWheelPicker(pad, wy, cur, func(rgb int) {
+	nextY, hx := a.drawWheelPicker(uikit.ID("App.drawHighlightPicker"), pad, wy, cur, func(rgb int) {
 		a.d.Prefs.Update(func(
 			sn *config.
 				Settings) {

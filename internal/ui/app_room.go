@@ -190,11 +190,12 @@ func (a *App) controlPinnedClient() {
 // clientControlClick requests a control swap on a click, deferred so the session never changes mid-render.
 func (a *App) clientControlClick(view sdl.Rect) {
 	c := a.ctx
-	mx, my := c.Input.Mouse()
-	downX, downY := c.Input.PressPos()
-	if c.Input.Pressable(uikit.ID("App.clientControlClick/view"), view, uikit.PressOpts{}).Clicked && !a.clientPanning &&
-		value.Abs(int(mx-downX))+value.Abs(int(my-downY)) <= clientClickSlop {
-		a.pendingControlSwap = true
+	id := uikit.ID("App.clientControlClick/view")
+	if c.Input.Pressable(id, view, uikit.PressOpts{}).Clicked && !a.clientPanning {
+		_, _, dx, dy, ok := c.Input.Drag(id)
+		if ok && value.Abs(int(dx))+value.Abs(int(dy)) <= clientClickSlop {
+			a.pendingControlSwap = true
+		}
 	}
 }
 
@@ -396,21 +397,24 @@ func (a *App) handleClientZoomPan(view sdl.Rect, pressed *bool) {
 		}
 	}
 	if a.clientZoom > clientZoomMin { // drag to pan (only meaningful when zoomed)
+		panID := uikit.ID("App.handleClientZoomPan/pan")
 		if *pressed && hover {
 			*pressed = false
+			c.Input.Capture(panID)
 			a.clientPanning = true
-			a.clientPanGrabX, a.clientPanGrabY = mx, my
 			a.clientPanBaseX, a.clientPanBaseY = a.clientPanX, a.clientPanY
 		}
-		if !c.Input.MouseDown() {
-			a.clientPanning = false
-		}
 		if a.clientPanning {
-			tw, th := float64(a.clientTexW), float64(a.clientTexH)
-			sw, sh := tw/a.clientZoom, th/a.clientZoom
-			a.clientPanX = a.clientPanBaseX - float64(mx-a.clientPanGrabX)/float64(view.W)*sw/tw
-			a.clientPanY = a.clientPanBaseY - float64(my-a.clientPanGrabY)/float64(view.H)*sh/th
-			a.clampClientPan()
+			_, _, dx, dy, ok := c.Input.Drag(panID)
+			if !ok || !c.Input.MouseDown() {
+				a.clientPanning = false
+			} else {
+				tw, th := float64(a.clientTexW), float64(a.clientTexH)
+				sw, sh := tw/a.clientZoom, th/a.clientZoom
+				a.clientPanX = a.clientPanBaseX - float64(dx)/float64(view.W)*sw/tw
+				a.clientPanY = a.clientPanBaseY - float64(dy)/float64(view.H)*sh/th
+				a.clampClientPan()
+			}
 		}
 	} else {
 		a.clientPanning = false

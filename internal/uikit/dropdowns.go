@@ -10,7 +10,6 @@ import (
 type Dropdowns struct {
 	// One dropdown may be open; its list paints in Frame.Finish above later widgets and hit-tests as a popover layer.
 	ddPressRow int // the open list's row the press went down on, ddNoRow for none
-	ddOpen     WidgetID
 	ddScroll   int32
 	// Row geometry of the open list, stamped by dropdownEx for Dropdowns.RowRightClicked. ddHitID names the owner, so a
 	// stale stamp from a list closed this frame can't answer for another id.
@@ -30,6 +29,7 @@ type Dropdowns struct {
 	layers         *Layers
 	scale          *Scale
 	text           *Text
+	frame          *Frame
 }
 
 func newDropdowns(ren *sdl.Renderer, dr *Draw, fo *Fonts, in *Input, ly *Layers, sc *Scale, tx *Text) *Dropdowns {
@@ -44,9 +44,9 @@ func (dd *Dropdowns) advance(dt time.Duration) {
 	}
 }
 
-func (dd *Dropdowns) beginDraw() {
-	dd.ddPendingPick.keepIfDrawn()
-	dd.ddFinishedPick.keepIfDrawn()
+func (dd *Dropdowns) beginDraw(previousPass uint64) {
+	dd.ddPendingPick.keepIfDrawn(previousPass)
+	dd.ddFinishedPick.keepIfDrawn(previousPass)
 }
 
 // Dropdown geometry: text padding, the arrow's lane and position, row padding, the thumbnail's inset and gaps.
@@ -82,12 +82,13 @@ func (dd *Dropdowns) NextPickDue() (time.Duration, bool) {
 	return due, true
 }
 
-// Open is the id of the open dropdown, "" for none.
+// Open is the id of the open dropdown, NoWidget for none. The layer list owns the open state.
 func (dd *Dropdowns) Open() WidgetID {
-	if !dd.layers.IsOpen(dd.ddOpen) {
+	id, _, ok := dd.layers.DropdownOpenID()
+	if !ok {
 		return NoWidget
 	}
-	return dd.ddOpen
+	return id
 }
 
 // ddDraw is one deferred dropdown overlay: geometry resolves at Dropdown call time, Frame.Finish only paints, so the
@@ -158,10 +159,17 @@ func (dd *Dropdowns) ShowThumbs(id WidgetID, r sdl.Rect, options []string, cur i
 
 // dropdownPick is one closed-dropdown wheel pick; id == NoWidget means the slot is empty.
 type dropdownPick struct {
-	id      WidgetID
-	index   int
-	elapsed time.Duration
-	drawn   bool // its dropdown was drawn this pass
+	id        WidgetID
+	index     int
+	elapsed   time.Duration
+	drawnPass uint64 // the draw pass in which its dropdown was drawn
+}
+
+// keepIfDrawn empties the slot when its dropdown missed the last draw pass, so a pick never applies on a later screen.
+func (p *dropdownPick) keepIfDrawn(previousPass uint64) {
+	if p.id != NoWidget && p.drawnPass != previousPass {
+		*p = dropdownPick{}
+	}
 }
 
 // takeDropdownPick returns a finished or settled pick for id once, leaving a newer pending pick intact.
@@ -186,7 +194,7 @@ func (dd *Dropdowns) finishDropdownPick() {
 	}
 	dd.ddFinishedPick = dd.ddPendingPick
 	dd.ddFinishedPick.elapsed = 0
-	dd.ddFinishedPick.drawn = true // its owner may already have drawn this pass
+	dd.ddFinishedPick.drawnPass = dd.frame.drawPass // its owner may already have drawn this pass
 	dd.ddPendingPick = dropdownPick{}
 }
 
@@ -206,7 +214,7 @@ func (dd *Dropdowns) wheelDropdownPick(id WidgetID, base, optionCount int, ticks
 		return
 	}
 	if next != base {
-		dd.ddPendingPick = dropdownPick{id: id, index: next, drawn: true}
+		dd.ddPendingPick = dropdownPick{id: id, index: next, drawnPass: dd.frame.drawPass}
 	}
 }
 
@@ -223,9 +231,7 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 	if cur < 0 || cur >= len(options) {
 		cur = 0
 	}
-	if _, closed := dd.layers.TakeClosed(id); closed && dd.ddOpen == id {
-		dd.ddOpen = NoWidget
-	}
+	dd.layers.TakeClosed(id)
 	open := dd.layers.IsOpen(id)
 	if open && dd.layers.pointerBelowModal() {
 		dd.Close()
@@ -237,10 +243,10 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 	}
 	next, changed, reported := dd.takeDropdownPick(id, cur, len(options))
 	if dd.ddPendingPick.id == id {
-		dd.ddPendingPick.drawn = true
+		dd.ddPendingPick.drawnPass = dd.frame.drawPass
 	}
 	if dd.ddFinishedPick.id == id {
-		dd.ddFinishedPick.drawn = true
+		dd.ddFinishedPick.drawnPass = dd.frame.drawPass
 	}
 	shown := cur
 	if reported {
@@ -319,7 +325,7 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 	}
 
 	if !dd.layers.Begin(id, list) {
-		dd.ddOpen = NoWidget
+		dd.layers.Close(id)
 		return next, changed
 	}
 	defer dd.layers.End()
@@ -348,7 +354,7 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 			dd.Close()
 		}
 	}
-	if dd.input.clickPending() && dd.input.capture == id && dd.ddOpen == id {
+	if dd.input.clickPending() && dd.input.capture == id && dd.Open() == id {
 		dd.input.TakeClick()
 		idx := int((dd.input.mouseY - list.Y + dd.ddScroll) / rowH)
 		if PointIn(dd.input.mouseX, dd.input.mouseY, list) && idx == dd.ddPressRow && idx >= 0 && idx < len(options) {
@@ -368,7 +374,7 @@ func (dd *Dropdowns) dropdownEx(id WidgetID, r sdl.Rect, options []string, cur i
 // consumes the click so it cannot leak to a widget under the list. Row hit-testing lives in dropdownEx, so this is the
 // only way to get a per-row secondary action. Call it in the same frame, right after Dropdown/Dropdowns.ShowThumbs.
 func (dd *Dropdowns) RowRightClicked(id WidgetID) (int, bool) {
-	if !dd.input.RightClicked() || id == NoWidget || dd.ddHitID != id || dd.ddOpen != id {
+	if !dd.input.RightClicked() || id == NoWidget || dd.ddHitID != id || dd.Open() != id {
 		return 0, false
 	}
 	if !PointIn(dd.input.mouseX, dd.input.mouseY, dd.ddHitList) { // raw hit test: the open list owns the pointer
@@ -386,15 +392,15 @@ func (dd *Dropdowns) RowRightClicked(id WidgetID) (int, bool) {
 }
 
 func (dd *Dropdowns) open(id WidgetID) {
-	if dd.ddOpen != NoWidget && dd.ddOpen != id {
-		dd.layers.Close(dd.ddOpen)
+	if openID, scope, ok := dd.layers.DropdownOpenID(); ok && openID != id {
+		dd.layers.CloseIn(scope, openID)
 	}
-	dd.layers.Open(id, LayerPopover, CloseOpts{Escape: true, OutsidePress: true})
-	dd.ddOpen = id
+	dd.layers.OpenDropdown(id, CloseOpts{Escape: true, OutsidePress: true})
 }
 
 // Close closes the open dropdown.
 func (dd *Dropdowns) Close() {
-	dd.layers.Close(dd.ddOpen)
-	dd.ddOpen = NoWidget
+	if id, scope, ok := dd.layers.DropdownOpenID(); ok {
+		dd.layers.CloseIn(scope, id)
+	}
 }

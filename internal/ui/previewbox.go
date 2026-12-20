@@ -45,12 +45,10 @@ type previewBox struct {
 	previewOffX, previewOffY int32
 	previewDrag              bool
 	previewDragMoved         bool
-	previewDragStart         [2]int32
 	previewDragBase          [2]int32
 	previewFrameRect         sdl.Rect
 	previewUserH             int32
 	previewResize            bool
-	previewResizeFrom        int32
 	previewResizeBase        int32
 	previewTriggerRect       sdl.Rect
 	previewEntered           bool
@@ -451,7 +449,7 @@ func (p *previewBox) drawSpritePreview(w, h int32, name string) {
 func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 	a := p.owner
 	c := a.ctx
-	mx, my := c.Input.Mouse()
+	resizeID, dragID := id.With("resize"), id.With("drag")
 	if p.previewBase == "" {
 		p.previewDrag = false
 		return
@@ -515,16 +513,17 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 		c.Window.SetCursor(sdl.CursorResizeCorner)
 	}
 	if c.Input.MouseDown() && c.Input.HasCapture(uikit.NoWidget) && !p.previewResize && !p.previewDrag && c.Input.Hovering(grip) {
+		c.Input.Capture(resizeID)
 		p.previewResize = true
-		p.previewResizeFrom = my
 		p.previewResizeBase = p.previewUserH
 		if p.previewResizeBase == 0 {
 			p.previewResizeBase = int32(a.d.Prefs.Load().PreviewHeightPx())
 		}
 	}
 	if p.previewResize {
-		if c.Input.MouseDown() {
-			p.previewUserH = value.Clamp(p.previewResizeBase+(my-p.previewResizeFrom), previewMinH, previewMaxH)
+		_, _, _, dy, ok := c.Input.Drag(resizeID)
+		if ok && c.Input.MouseDown() {
+			p.previewUserH = value.Clamp(p.previewResizeBase+dy, previewMinH, previewMaxH)
 		} else {
 			p.previewResize = false
 			c.Input.TakeClick() // a finished resize isn't a dismiss/selection
@@ -539,14 +538,14 @@ func (p *previewBox) handlePreviewInput(id uikit.WidgetID) {
 		return
 	}
 	if c.Input.MouseDown() && c.Input.HasCapture(uikit.NoWidget) && !p.previewDrag && c.Input.Hovering(body) && !c.Input.Hovering(detachB) && !c.Input.Hovering(pinB) && !c.Input.Hovering(closeB) {
+		c.Input.Capture(dragID)
 		p.previewDrag = true
 		p.previewDragMoved = false
-		p.previewDragStart = [2]int32{mx, my}
 		p.previewDragBase = [2]int32{p.previewOffX, p.previewOffY}
 	}
 	if p.previewDrag {
-		if c.Input.MouseDown() {
-			dx, dy := mx-p.previewDragStart[0], my-p.previewDragStart[1]
+		_, _, dx, dy, ok := c.Input.Drag(dragID)
+		if ok && c.Input.MouseDown() {
 			if dx != 0 || dy != 0 {
 				p.previewDragMoved = true
 			}

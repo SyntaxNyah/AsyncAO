@@ -6,8 +6,6 @@ package ui
 // Log and OOC are not tear-offable: Log is the fallback tab and OOC is its own box by default.
 
 import (
-	"slices"
-
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
@@ -203,17 +201,28 @@ func (a *App) tearOffTab(id int, w, h int32) {
 // handles; in normal play they are ordinary floating windows. A press still brings one to the front.
 func (a *App) drawTornTabsWhileEditing(w, h int32) {
 	c := a.ctx
-	a.updateFloatOrder()
 	if c.Input.Pressed() && c.Input.HasCapture(uikit.NoWidget) {
-		for _, id := range slices.Backward(a.floatZ) {
-			if id.layer == floatTornTab && c.Input.Hovering(a.floatRect(id, w, h)) {
-				a.raiseFloat(id)
+		floating := c.Layers.FloatingReverse()
+		for {
+			widget, _, ok := floating.Next()
+			if !ok {
+				break
+			}
+			id, known := a.floatIDForWidget(widget)
+			if known && id.layer == floatTornTab && c.Input.Hovering(a.floatRect(id, w, h)) {
+				c.Layers.Raise(id.widgetID())
 				break
 			}
 		}
 	}
-	for _, id := range a.floatZ {
-		if id.layer == floatTornTab {
+	floating := c.Layers.Floating()
+	for {
+		widget, _, ok := floating.Next()
+		if !ok {
+			break
+		}
+		id, known := a.floatIDForWidget(widget)
+		if known && id.layer == floatTornTab {
 			a.drawTornTab(id.item, w, h)
 		}
 	}

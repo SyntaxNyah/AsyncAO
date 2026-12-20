@@ -524,8 +524,10 @@ func passPaintsChip(t *testing.T, a *App, w, h int32, r sdl.Rect) bool {
 	t.Helper()
 	tabs := a.tabs
 	a.tabs = tabs[:1]
+	a.ctx.Frame.ClearDecisions()
 	alone := passRegion(t, a, w, h, r)
 	a.tabs = tabs
+	a.ctx.Frame.ClearDecisions()
 	return !sameRegion(alone, passRegion(t, a, w, h, r))
 }
 

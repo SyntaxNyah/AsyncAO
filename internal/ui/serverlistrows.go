@@ -312,7 +312,7 @@ func (a *App) isServerGrip(row *serverRow, view sdl.Rect, top int32) bool {
 	c, key := a.ctx, &a.lobby.key
 	pad := (view.W - key.w) / 2
 	cols := serverColumnsFor(pad, key.w, key.isNarrow)
-	mx, my := c.Input.Mouse()
+	mx, my := c.Input.PressPos()
 	isOnButton := (mx >= cols.star.x && mx < cols.star.right()) || mx >= cols.button.x
 	return mx >= pad && !isOnButton && my < top+row.y+serverRowH(key.isNarrow)
 }

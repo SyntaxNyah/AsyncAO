@@ -9,7 +9,7 @@ import (
 // stampOpenDropdown fakes what dropdownEx stamps for an OPEN list, so the
 // right-click hit test can be exercised without an SDL renderer.
 func stampOpenDropdown(c *Ctx, id WidgetID, list sdl.Rect, rowH int32, rows int, scroll int32) {
-	c.Dropdowns.ddOpen = id
+	c.Layers.OpenDropdown(id, CloseOpts{})
 	c.Dropdowns.ddHitID, c.Dropdowns.ddHitList, c.Dropdowns.ddHitRowH, c.Dropdowns.ddHitRows, c.Dropdowns.ddHitScroll = id, list, rowH, rows, scroll
 }
 
@@ -47,7 +47,7 @@ func TestDropdownRowRightClicked(t *testing.T) {
 	}
 	// A CLOSED list never answers.
 	pointAt(c, pointerX(c), 260)
-	c.Dropdowns.ddOpen = NoWidget
+	c.Dropdowns.Close()
 	if _, ok := c.Dropdowns.RowRightClicked(effectsID); ok {
 		t.Error("a closed dropdown has no rows to right-click")
 	}

@@ -365,7 +365,7 @@ func (a *App) drawSettingsChat(y, _ int32) int32 {
 		// The shared inline colour wheel (drawWheelPicker), writing back as hex; the extra button restores green.
 		hi := a.areaHighlightCol()
 		wheelY := y
-		ny, hx := a.drawWheelPicker(pad, wheelY, int(hi.R)<<16|int(hi.G)<<8|int(hi.B), func(rgb int) {
+		ny, hx := a.drawWheelPicker(uikit.ID("App.drawSettingsChat/areaWheel"), pad, wheelY, int(hi.R)<<16|int(hi.G)<<8|int(hi.B), func(rgb int) {
 			{
 				pv1 := fmt.Sprintf("%06x", rgb)
 				a.d.Prefs.Update(func(sn *config.Settings) {

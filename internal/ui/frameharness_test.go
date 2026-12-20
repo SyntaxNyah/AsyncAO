@@ -246,7 +246,7 @@ func TestTheFrameHarnessReallyDrivesAFrame(t *testing.T) {
 	if a.lastFrameDrawn.IsZero() {
 		t.Fatal("App.Frame did not stamp lastFrameDrawn — the harness is not driving a frame at all")
 	}
-	if !a.menuBar.draws {
+	if !a.menuBarDraws {
 		t.Fatal("the menu bar's phase-1 state was never taken — menuBarFrame runs above the screen " +
 			"dispatch, so nothing that calls drawCourtroom can reach it")
 	}
