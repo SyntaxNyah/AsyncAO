@@ -28,6 +28,7 @@ import (
 func newExportStallHarness(t *testing.T) (*App, string) {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
+	ensureTestAsyncResult(a, &a.gifResult)
 
 	// Drainer stop registered FIRST so its cleanup runs LAST (t.Cleanup is LIFO) —
 	// pool.Close / decoder.Close must complete while the goroutine below is still
@@ -223,12 +224,11 @@ func TestExportAll404DrivesToCompletionGIF(t *testing.T) {
 	// finishes inside it or the diagnostic Fatal above names the held phase.
 	_ = wallStart
 
-	// The off-thread GIF encode delivers on a.gifResultCh; poll it (bounded) so the
+	// The off-thread GIF encode delivers on a.gifResult; take it (bounded) so the
 	// test proves a real artifact was produced, not just that the loop terminated.
-	var res exportResult
-	select {
-	case res = <-a.gifResultCh:
-	case <-time.After(10 * time.Second):
+	waitTestAsyncResult(t, a.gifResult)
+	res, _, ok := a.gifResult.Take()
+	if !ok {
 		t.Fatal("GIF encode result never arrived — the encode goroutine hung")
 	}
 	// captured>0 art: the encode either wrote a file (success message names it) OR, if

@@ -257,12 +257,7 @@ func TestDropOnTheAssetsTabAddsAFolder(t *testing.T) {
 
 	for _, drop := range []string{folder, pack, file} {
 		a.resolveDroppedMount(drop)
-		select {
-		case path := <-settings.mountDropRes:
-			settings.mountDropRes <- path
-		case <-time.After(folderCheckWait):
-			t.Fatalf("the drop of %s never resolved", drop)
-		}
+		waitTestAsyncResult(t, settings.mountDropRes)
 		a.pollMountDrop()
 	}
 	want := []string{folder, pack, filepath.Dir(file)}

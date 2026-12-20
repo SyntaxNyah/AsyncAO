@@ -480,8 +480,7 @@ func TestAddressShareHalvesFit(t *testing.T) {
 func TestServerListFailed(t *testing.T) {
 	a, cleanup := stageServerList(t, "Home")
 	defer cleanup()
-	a.lobbyResult = make(chan lobbyFetch, 1)
-	a.lobbyResult <- lobbyFetch{err: errors.New("no answer")}
+	completeTestAsyncResult(t, a, &a.lobbyResult, lobbyFetch{err: errors.New("no answer")})
 	a.pollLobbyFetch()
 	wantServers(t, a, "Home", "Alpha", "Beta", "Gamma")
 

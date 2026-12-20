@@ -94,7 +94,7 @@ type wardrobeImageImport struct {
 type wardrobeWindow struct {
 	windowed bool // presentation mode: floating window over a courtroom, or the character-select screen itself
 	store    *config.Wardrobe
-	storeRes chan *config.Wardrobe
+	storeRes *uikit.AsyncResult[*config.Wardrobe]
 
 	source wardrobe.Source
 	sort   wardrobe.Sort
@@ -167,7 +167,7 @@ type wardrobeWindow struct {
 	serverList []string
 	serverBusy bool
 	serverErr  string
-	serverRes  chan wardrobeListFetch
+	serverRes  *uikit.AsyncResult[wardrobeListFetch]
 
 	addServer bool
 	addText   string
@@ -202,29 +202,25 @@ type wardrobeWindow struct {
 	youAsk      []time.Time
 
 	images    map[string]int // image file name → load state
-	imageRes  chan wardrobeImageLoad
-	importRes chan wardrobeImageImport
-	pickRes   chan dialogPick
+	imageRes  map[string]*uikit.AsyncResult[wardrobeImageLoad]
+	importRes *uikit.AsyncResult[wardrobeImageImport]
+	pickRes   *uikit.AsyncResult[dialogPick]
 	pickFor   string // folder a file dialog is open for
 }
 
 // startWardrobeLoad reads wardrobe.json (or migrates the old lists) off the main thread; pollWardrobe lands it.
 func (a *App) startWardrobeLoad() {
 	w := &a.ward
-	w.storeRes = make(chan *config.Wardrobe, 1)
-	w.serverRes = make(chan wardrobeListFetch, 1)
-	w.imageRes = make(chan wardrobeImageLoad, 1)
-	w.importRes = make(chan wardrobeImageImport, 1)
-	w.pickRes = make(chan dialogPick, 1)
+	w.storeRes = uikit.NewAsyncResult[*config.Wardrobe](a.asyncWake)
+	w.serverRes = uikit.NewAsyncResult[wardrobeListFetch](a.asyncWake)
+	w.imageRes = map[string]*uikit.AsyncResult[wardrobeImageLoad]{}
+	w.importRes = uikit.NewAsyncResult[wardrobeImageImport](a.asyncWake)
+	w.pickRes = uikit.NewAsyncResult[dialogPick](a.asyncWake)
 	w.folder = wardrobe.AllFolders
 	old := a.d.Prefs.Load()
-	ch := w.storeRes
-	go func() {
-		if s, err := config.LoadWardrobe(old); err == nil {
-			ch <- s
-			a.Scheduler.Invalidate(reasonDamage)
-		}
-	}()
+	w.storeRes.Start("wardrobe load", func(context.Context) (*config.Wardrobe, error) {
+		return config.LoadWardrobe(old)
+	})
 }
 
 // CloseWardrobe writes any pending change on exit; a no-op until the file has loaded.
@@ -386,14 +382,14 @@ func (a *App) closeWardrobeTop() {
 func (a *App) pollWardrobe() {
 	w := &a.ward
 	if w.store == nil {
-		select {
-		case s := <-w.storeRes:
+		if s, err, ok := w.storeRes.Take(); ok && err == nil {
 			w.store = s
-		default:
 		}
 	}
-	select {
-	case res := <-w.serverRes:
+	if res, err, ok := w.serverRes.Take(); ok {
+		if err != nil {
+			res.err = err
+		}
 		if res.key == a.activeState().serverKey {
 			w.serverBusy = false
 			w.serverList, w.serverErr = res.names, ""
@@ -401,29 +397,33 @@ func (a *App) pollWardrobe() {
 				w.serverErr = res.err.Error()
 			}
 		}
-	default:
 	}
-	select {
-	case res := <-w.imageRes:
+	for name, result := range w.imageRes {
+		res, err, ok := result.Take()
+		if !ok {
+			continue
+		}
+		delete(w.imageRes, name)
+		if err != nil {
+			res.name, res.err = name, err
+		}
 		a.landWardrobeImage(res)
-	default:
 	}
-	select {
-	case res := <-w.importRes:
+	if res, err, ok := w.importRes.Take(); ok {
+		if err != nil {
+			res.err = err
+		}
 		if res.err != nil {
 			a.wardWarn("Couldn't use that image: " + res.err.Error())
 		} else if w.store != nil {
 			w.store.SetFolderImage(res.folder, res.name)
 		}
-	default:
 	}
-	select {
-	case pick := <-w.pickRes:
+	if pick, err, ok := w.pickRes.Take(); ok && err == nil {
 		if pick.err == nil && len(pick.paths) > 0 && w.pickFor != "" {
 			a.importWardrobeImage(w.pickFor, pick.paths[0])
 		}
 		w.pickFor = ""
-	default:
 	}
 }
 
@@ -437,28 +437,21 @@ func (a *App) fetchWardrobeServerList() {
 	if w.serverFor == a.activeState().serverKey || a.activeState().urls.Origin() == "" {
 		return
 	}
-	w.serverFor, w.serverList, w.serverErr, w.serverBusy = a.activeState().serverKey, nil, "", true
+	w.serverFor, w.serverList, w.serverErr = a.activeState().serverKey, nil, ""
 	if w.source == wardrobe.SourceIniswaps {
 		a.showWardrobeDefault() // the last server's list is gone
 	}
-	url, key, mgr, ch := a.activeState().urls.Origin()+wardrobe.ServerListFileName, a.activeState().serverKey, a.d.Media, w.serverRes
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				writeCrashLog("wardrobe list goroutine panic: ", r)
-				ch <- wardrobeListFetch{key: key, err: fmt.Errorf("%v", r)}
-			}
-		}()
-		ctx, cancel := context.WithTimeout(context.Background(), wardrobeListTimeout)
+	url, key, mgr := a.activeState().urls.Origin()+wardrobe.ServerListFileName, a.activeState().serverKey, a.d.Media
+	w.serverRes.Cancel()
+	w.serverBusy = w.serverRes.Start("wardrobe server list", func(ctx context.Context) (wardrobeListFetch, error) {
+		ctx, cancel := context.WithTimeout(ctx, wardrobeListTimeout)
 		defer cancel()
 		data, err := assets.Raw(ctx, mgr, url)
 		if err != nil {
-			ch <- wardrobeListFetch{key: key, err: err}
-		} else {
-			ch <- wardrobeListFetch{key: key, names: wardrobe.ParseServerList(data)}
+			return wardrobeListFetch{key: key, err: err}, nil
 		}
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+		return wardrobeListFetch{key: key, names: wardrobe.ParseServerList(data)}, nil
+	})
 }
 
 // wardrobeHas reports whether a lowercased character folder is saved; Character Select asks it for every cell.
@@ -887,9 +880,16 @@ func (a *App) wardrobeImagePage(name string) (*render.TexturePage, bool) {
 	if len(w.images) >= len(w.folders)+1 {
 		clear(w.images) // bounded by the folder count; an evicted image simply loads again
 	}
+	if w.imageRes == nil {
+		w.imageRes = map[string]*uikit.AsyncResult[wardrobeImageLoad]{}
+	}
+	if _, loading := w.imageRes[name]; loading || len(w.imageRes) >= len(w.folders)+1 {
+		return nil, false
+	}
 	w.images[name] = wardImageLoading
-	ch := w.imageRes
-	go func() {
+	result := uikit.NewAsyncResult[wardrobeImageLoad](a.asyncWake)
+	w.imageRes[name] = result
+	result.Start("wardrobe folder image", func(context.Context) (wardrobeImageLoad, error) {
 		res := wardrobeImageLoad{name: name}
 		dir, err := config.WardrobeImageDir()
 		if err == nil {
@@ -899,9 +899,8 @@ func (a *App) wardrobeImagePage(name string) (*render.TexturePage, bool) {
 			}
 		}
 		res.err = err
-		ch <- res
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+		return res, nil
+	})
 	return nil, false
 }
 
@@ -937,8 +936,11 @@ func (a *App) importWardrobeImage(folder, path string) {
 		a.wardWarn("Folder images must be PNG, WebP or GIF files")
 		return
 	}
-	ch := a.ward.importRes
-	go func() {
+	if a.ward.importRes.Busy() {
+		a.wardWarn("A folder image import is already running.")
+		return
+	}
+	a.ward.importRes.Start("wardrobe image import", func(context.Context) (wardrobeImageImport, error) {
 		res := wardrobeImageImport{folder: folder}
 		res.err = func() error {
 			info, err := os.Stat(path)
@@ -965,9 +967,8 @@ func (a *App) importWardrobeImage(folder, path string) {
 			res.name = folder + "-" + strconv.FormatInt(time.Now().UnixNano(), 36) + strings.ToLower(filepath.Ext(path))
 			return os.WriteFile(filepath.Join(dir, res.name), b, wardrobeImageFilePerm)
 		}()
-		ch <- res
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+		return res, nil
+	})
 }
 
 // browseWardrobeImage opens the file dialog for folder id's image.
@@ -978,14 +979,13 @@ func (a *App) browseWardrobeImage(folder string) {
 		return
 	}
 	w.pickFor = folder
-	ch := w.pickRes
 	a.d.Desktop.PickFiles(sdl.DialogOptions{
 		Window:  a.ctx.Window.Handle(),
 		Title:   "Pick a folder image",
 		Filters: wardrobeImageFilters,
 	}, func(paths []string, err error) {
-		ch <- dialogPick{paths: paths, err: err}
-		a.Scheduler.Invalidate(reasonDamage)
+		pick := dialogPick{paths: paths, err: err}
+		w.pickRes.Start("wardrobe image pick", func(context.Context) (dialogPick, error) { return pick, nil })
 	})
 }
 

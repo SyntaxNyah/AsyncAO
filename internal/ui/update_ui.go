@@ -76,46 +76,40 @@ func (a *App) startUpdateCheck() {
 	if a.updateChecking || a.updateBusy || a.updateStaged {
 		return
 	}
-	a.updateChecking = true
 	a.updateCheckErr = ""
-	res := a.updateRes
 	prerelease := a.d.Prefs.Load().UpdatePrerelease // read on the render thread; the goroutine only captures the bool
 	client := a.sockets().Current().Client(netproxy.Web, 0)
-	go func() {
+	a.updateChecking = a.updateRes.Start("update check", func(ctx context.Context) (updateCheckResult, error) {
 		// assetMatch picks this platform's one swappable binary; a bare GOOS match could grab a .zip bundle.
 		match := update.SelfUpdateAssetMatch(platform.SystemProbe{}.GOOS())
 		out := updateCheckResult{prerelease: prerelease}
-		out.rel, out.err = update.Check(context.Background(), client, "", update.Version, match, prerelease)
-		res <- out
-		uikit.PushWake() // wake the loop so pollUpdate surfaces the result at idle=0
-	}()
+		out.rel, out.err = update.Check(ctx, client, "", update.Version, match, prerelease)
+		return out, nil
+	})
 }
 
 // pollUpdate drains a finished check and opens the modal when a release was found.
 func (a *App) pollUpdate() {
-	select {
-	case out := <-a.updateRes:
+	if out, err, ok := a.updateRes.Take(); ok && err == nil {
 		a.updateChecking = false
 		a.Scheduler.Invalidate(reasonDamage) // the Updates tab or modal changed: force a redraw at idle=0
 		if out.prerelease != a.d.Prefs.Load().UpdatePrerelease {
 			a.startUpdateCheck() // the pre-release choice changed mid-check: ask the one now chosen
-			break
+		} else {
+			a.updateCheckedAt = a.now()
+			if out.err != nil {
+				a.updateCheckErr = out.err.Error() // the launch check stays silent; only the Updates tab shows it
+			} else {
+				a.updateRel = out.rel
+				if out.rel == nil {
+					a.closeUpdateModal()
+				} else {
+					a.openUpdateModal()
+				}
+			}
 		}
-		a.updateCheckedAt = a.now()
-		if out.err != nil {
-			a.updateCheckErr = out.err.Error() // the launch check stays silent; only the Updates tab shows it
-			break
-		}
-		a.updateRel = out.rel
-		if out.rel == nil {
-			a.closeUpdateModal()
-			break
-		}
-		a.openUpdateModal()
-	default:
 	}
-	select {
-	case err := <-a.updateApplyRes:
+	if _, err, ok := a.updateApplyRes.Take(); ok {
 		a.updateBusy = false
 		a.Scheduler.Invalidate(reasonDamage) // download/stage finished ("Restart to apply" or an error): force a redraw so the button updates at idle=0 instead of staying "Downloading…"
 		if err != nil {
@@ -123,7 +117,6 @@ func (a *App) pollUpdate() {
 		} else {
 			a.updateStaged = true // new binary in place; restart to apply
 		}
-	default:
 	}
 }
 
@@ -149,22 +142,18 @@ func (a *App) startSelfUpdate() {
 		a.updateErr = "Can't self-update here (read-only install) — opened the release page."
 		return
 	}
-	a.updateBusy = true
 	a.updateErr = ""
 	url := a.updateRel.AssetURL
 	sumsURL := a.updateRel.SumsURL
 	assetName := a.updateRel.AssetName
-	res := a.updateApplyRes
 	client := a.sockets().Current().Client(netproxy.Web, 0)
-	go func() {
-		defer uikit.PushWake() // wake the event-driven loop so pollUpdate surfaces the result (Restart-to-apply / error) at idle=0
+	a.updateBusy = a.updateApplyRes.Start("update install", func(context.Context) (struct{}, error) {
 		layout := platform.UpdateLayoutFor(platform.CurrentOS())
 		if layout.Bundle {
-			res <- applyBundleUpdate(client, url, sumsURL, assetName, exe, layout.LibSubdir)
-			return
+			return struct{}{}, applyBundleUpdate(client, url, sumsURL, assetName, exe, layout.LibSubdir)
 		}
-		res <- applyBinaryUpdate(client, url, sumsURL, assetName, exe)
-	}()
+		return struct{}{}, applyBinaryUpdate(client, url, sumsURL, assetName, exe)
+	})
 }
 
 // applyBinaryUpdate is the single-binary path (Linux AppImage): download, verify, stage-replace.

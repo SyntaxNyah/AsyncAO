@@ -8,8 +8,7 @@ package ui
 // thread because assets.Resolve and assets.Raw block; a bounded set of workers feeds a bounded result channel that
 // tickContentJob polls once per frame, and contentProbeHardCap ends the phase for a dead origin.
 // Both go through memory, the disk cache, the folders, then the web, so nothing here re-probes.
-// Packaging runs in one generation-checked goroutine with a 1-buffered delivery and writes to disk off the render
-// thread. Cancel is safe at every phase: the job is replaced by generation and every goroutine finishes.
+// Packaging runs in one cancellable goroutine and writes to disk off the render thread. Cancel is safe at every phase.
 
 import (
 	"context"
@@ -27,6 +26,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 	"github.com/SyntaxNyah/AsyncAO/internal/network"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Named caps (hard rule 4).
@@ -42,14 +42,6 @@ const (
 
 	// contentResultBuf buffers the worker to render-thread results: one per worker plus slack, drained every tick.
 	contentResultBuf = contentProbeWorkers * 2
-
-	// contentDoneBuf is the package goroutine's result buffer; it sends once, so a Cancel that drops the job leaves
-	// the send in a buffer nobody polls and the goroutine still ends.
-	contentDoneBuf = 1
-
-	// contentSeedBuf is the same for the seed goroutine, which fetches <origin>/extensions.json and seeds the
-	// learned table.
-	contentSeedBuf = 1
 
 	// contentProbeHardCap is the absolute wall-clock ceiling on the probe phase, from job creation. It is the
 	// backstop
@@ -389,7 +381,6 @@ type contentProbeResult struct {
 // contentJob is the in-flight report/package state, allocated only while a job runs. App holds at most one,
 // guarded by a.contentBusy.
 type contentJob struct {
-	gen    int // generation: a Cancel bumps App.contentGen so late sends are ignored
 	stem   string
 	report *ContentReport
 
@@ -408,17 +399,14 @@ type contentJob struct {
 
 	// Seed phase (one goroutine to render thread). seedItems, hosts, media and folders are snapshotted on the render thread so
 	// startProbePhase can run after the seed lands or immediately.
-	seedDone  chan seedResult
+	seedDone  *uikit.AsyncResult[seedResult]
 	seedItems []contentProbeItem
 	hosts     *assets.Hosts
 	media     *media.Manager
 	folders   *assets.Folders
 
 	// Package phase (one goroutine to render thread).
-	pkgDone chan contentPackageResult
-	// pkgCancel is closed by CancelContentJob so the writer stops early and deletes what it wrote.
-	pkgCancel    chan struct{}
-	pkgCancelled bool // render thread only, guards the single close
+	pkgDone *uikit.AsyncResult[contentPackageResult]
 
 	// Auto-bundle: set when stopRecording's auto-build started this job, not a Studio panel. tickContentJob's
 	// phaseReport case then packages autoRec as soon as the probe settles (no panel drives that transition, so the
@@ -473,9 +461,7 @@ func (a *App) StartContentReport(rec *sceneRecording, stem string) bool {
 	}
 	report := enumerateContent(rec.Origin, rec.StartBg, evs)
 
-	a.contentGen++
 	j := &contentJob{
-		gen:     a.contentGen,
 		stem:    sanitizeStem(stem),
 		report:  report,
 		created: time.Now(),
@@ -549,9 +535,7 @@ func (a *App) startAutoBundle(rec *sceneRecording, stem string) {
 		return // defensive: TrimSpace above already guarded this — nothing to probe
 	}
 
-	a.contentGen++
 	j := &contentJob{
-		gen:     a.contentGen,
 		stem:    sanitizeStem(stem),
 		report:  report,
 		created: time.Now(),
@@ -588,20 +572,17 @@ func (a *App) startAutoBundle(rec *sceneRecording, stem string) {
 	a.startProbePhase(j)
 }
 
-// startContentSeed spawns the one seed goroutine: it reads <origin>/extensions.json into the media system,
-// delivering on the 1-buffered seedDone channel drained by tickContentSeed. A Cancel nils a.content so the send
-// lands in an unpolled buffer and the goroutine ends. Render thread only.
+// startContentSeed reads <origin>/extensions.json into the media system off the render thread.
 func (a *App) startContentSeed(j *contentJob) {
 	j.phase = phaseSeeding
-	j.seedDone = make(chan seedResult, contentSeedBuf)
-	done := j.seedDone
+	j.seedDone = uikit.NewAsyncResult[seedResult](a.asyncWake)
 	hosts := j.hosts
 	origin := j.report.Origin
 	j.probeLive.Add(1)
-	go func() {
+	j.seedDone.Start("content format seed", func(context.Context) (seedResult, error) {
 		defer j.probeLive.Add(-1)
-		done <- seedOriginFormats(hosts, origin) // 1-buffered: always accepts
-	}()
+		return seedOriginFormats(hosts, origin), nil
+	})
 }
 
 // startProbePhase starts the feeder and contentProbeWorkers workers from the job's seedItems. Called directly or
@@ -767,16 +748,14 @@ func (a *App) tickContentJob() {
 	}
 }
 
-// tickContentSeed polls the seed goroutine without blocking; on delivery it notes the outcome on the report and
-// starts the probe phase. A Cancel nils a.content, so a stale generation never
-// reaches here. Render thread only.
+// tickContentSeed polls the seed without blocking; on delivery it notes the outcome and starts the probe phase.
 func (a *App) tickContentSeed(j *contentJob) {
-	select {
-	case res := <-j.seedDone:
+	if res, err, ok := j.seedDone.Take(); ok {
+		if err != nil {
+			res = seedResult{status: seedFailed, err: err}
+		}
 		j.report.Seed = res.status
 		a.startProbePhase(j)
-	default:
-		// Still seeding; the warn line keeps its "Checking … manifest" note.
 	}
 }
 
@@ -858,18 +837,14 @@ func (a *App) ContentJobReport() *ContentReport {
 	return a.content.report
 }
 
-// CancelContentJob drops the running job at any phase: it bumps the generation so late sends are ignored, clears
-// the job and lets the buffered channels and closed workCh drain the workers. Idempotent. Render thread only.
+// CancelContentJob drops the running job at any phase and releases its workers. Idempotent. Render thread only.
 func (a *App) CancelContentJob() {
 	if a.content == nil {
 		return
 	}
-	a.contentGen++           // invalidate the dropped job's generation
-	a.content.releaseProbe() // unblock any probe goroutines so they die (no leak)
-	if c := a.content.pkgCancel; c != nil && !a.content.pkgCancelled {
-		a.content.pkgCancelled = true
-		close(c) // the package writer removes its partial folder and returns
-	}
+	a.content.releaseProbe()
+	a.content.seedDone.Cancel()
+	a.content.pkgDone.Cancel()
 	a.content = nil
 	a.contentBusy = false
 }
@@ -891,7 +866,7 @@ func (a *App) PackageContentBundle(rec *sceneRecording) bool {
 		a.toast.Show("No server recorded — there are no assets to package.", time.Now())
 		return false
 	}
-	dir := recordingsDir()
+	dir := a.d.RecordingsDir
 	if dir == "" {
 		a.toast.Show("No recordings folder — can't write a bundle.", time.Now())
 		return false
@@ -907,16 +882,11 @@ func (a *App) PackageContentBundle(rec *sceneRecording) bool {
 	mgr := a.d.Media
 
 	j.phase = phasePackaging
-	j.pkgDone = make(chan contentPackageResult, contentDoneBuf)
-	j.pkgCancel = make(chan struct{})
-	done := j.pkgDone
-	cancel := j.pkgCancel
+	j.pkgDone = uikit.NewAsyncResult[contentPackageResult](a.asyncWake)
 	stem := j.stem
-	// One goroutine; disk work happens here, never on the render thread. A Cancel closes cancel, so the writer stops
-	// at a file boundary and removes the partial folder; its send still lands in the one-element buffer.
-	go func() {
-		done <- packageWriteBundle(mgr, destDir, stem, &recCopy, urls, reportLines, cancel) // 1-buffered: always accepts
-	}()
+	j.pkgDone.Start("content package", func(ctx context.Context) (contentPackageResult, error) {
+		return packageWriteBundle(mgr, destDir, stem, &recCopy, urls, reportLines, ctx), nil
+	})
 
 	if !j.auto { // an auto-build stays silent until its single completion toast
 		a.toast.Show("Packaging the RP… writing found assets to a self-contained folder.", time.Now())
@@ -938,11 +908,12 @@ func snapshotFoundURLs(r *ContentReport) []string {
 	return out
 }
 
-// tickContentPackage polls the package goroutine without blocking; on delivery it announces the result and clears
-// the job. A Cancel while packaging leaves the send in a buffer nobody reads. Render thread only.
+// tickContentPackage polls the package without blocking; on delivery it announces the result and clears the job.
 func (a *App) tickContentPackage(j *contentJob) {
-	select {
-	case res := <-j.pkgDone:
+	if res, err, ok := j.pkgDone.Take(); ok {
+		if err != nil {
+			res.msg = "Package failed: " + err.Error()
+		}
 		auto := j.auto
 		a.content = nil
 		a.contentBusy = false
@@ -959,7 +930,6 @@ func (a *App) tickContentPackage(j *contentJob) {
 		} else {
 			a.toast.Show(res.msg, time.Now())
 		}
-	default:
 	}
 }
 
@@ -967,20 +937,12 @@ func (a *App) tickContentPackage(j *contentJob) {
 // origin-relative path, a bundled .aorec and the gap list, compatible with archive.ExportAssets /
 // beginBundledReplay. contentPackageMaxBytes aborts honestly; per-file write errors are collected, not fatal.
 func writeContentBundle(mgr *media.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string) contentPackageResult {
-	return writeContentBundleCancel(mgr, destDir, stem, rec, foundURLs, reportLines, nil)
+	return writeContentBundleCancel(mgr, destDir, stem, rec, foundURLs, reportLines, context.Background())
 }
 
-// packageCancelled reports whether the cancel channel is closed; a nil channel never cancels.
-func packageCancelled(cancel <-chan struct{}) bool {
-	if cancel == nil {
-		return false
-	}
-	select {
-	case <-cancel:
-		return true
-	default:
-		return false
-	}
+// packageCancelled reports whether the package context is done; a nil context never cancels.
+func packageCancelled(ctx context.Context) bool {
+	return ctx != nil && ctx.Err() != nil
 }
 
 // removePartial deletes a folder the writer created, and only then: a pre-existing folder may hold the user's files.
@@ -993,9 +955,9 @@ func removePartial(destDir string, created bool) {
 // packageWriteBundle is the writer the package goroutine runs; a test swaps it to observe cancellation.
 var packageWriteBundle = writeContentBundleCancel
 
-// writeContentBundleCancel is writeContentBundle that stops when cancel closes, deleting a folder it created.
-func writeContentBundleCancel(mgr *media.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string, cancel <-chan struct{}) contentPackageResult {
-	if packageCancelled(cancel) {
+// writeContentBundleCancel is writeContentBundle that stops when ctx is done, deleting a folder it created.
+func writeContentBundleCancel(mgr *media.Manager, destDir, stem string, rec *sceneRecording, foundURLs, reportLines []string, ctx context.Context) contentPackageResult {
+	if packageCancelled(ctx) {
 		return contentPackageResult{msg: "Packaging cancelled."}
 	}
 	// Only a folder this writer created may be removed on cancel; a pre-existing one can hold the user's files.
@@ -1014,7 +976,7 @@ func writeContentBundleCancel(mgr *media.Manager, destDir, stem string, rec *sce
 		formats  = make(map[string]string)
 	)
 	for _, url := range foundURLs {
-		if packageCancelled(cancel) {
+		if packageCancelled(ctx) {
 			break
 		}
 		rel, under := strings.CutPrefix(url, origin)
@@ -1058,7 +1020,7 @@ func writeContentBundleCancel(mgr *media.Manager, destDir, stem string, rec *sce
 	// failed write is a hard failure (dir "") rather than a per-file writeErr: a folder that can never replay must
 	// not
 	// be reported as packaged.
-	if packageCancelled(cancel) {
+	if packageCancelled(ctx) {
 		dropPartial()
 		return contentPackageResult{msg: "Packaging cancelled."}
 	}

@@ -20,11 +20,6 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/themepack"
 )
 
-// bundleGateWait bounds every await in this file. Generous rather than tight: the
-// work behind it is a real zip read on a real temp directory, and a timeout flake
-// in a suite about extraction safety reads as a security regression.
-const bundleGateWait = 10 * time.Second
-
 // dropRig is an App a drop can be delivered to, plus a themes root that is a
 // temp directory rather than the developer's real AppData.
 //
@@ -93,26 +88,15 @@ func awaitBundle(t *testing.T, a *App) {
 	if a.themeImp.job == nil {
 		t.Fatal("no bundle job is in flight — the drop started nothing")
 	}
-	select {
-	case res := <-a.themeImp.job.done:
-		a.landThemeBundle(res)
-	case <-time.After(bundleGateWait):
-		t.Fatal("the bundle job never finished")
-	}
+	waitTestAsyncResult(t, a.themeImp.job.done)
+	a.pollThemeBundle()
 }
 
-// drainThemeApply waits for the apply goroutine stamped gen to publish its result, so no off-thread load is still
-// running when the harness tears the renderer down. It does not land the result.
-func drainThemeApply(t *testing.T, a *App, gen uint64) {
+// drainThemeApply waits for the apply job so no off-thread load is still running when the harness tears the renderer
+// down. It does not land the result.
+func drainThemeApply(t *testing.T, a *App, job *themeApplyJob) {
 	t.Helper()
-	deadline := time.Now().Add(bundleGateWait)
-	for time.Now().Before(deadline) {
-		if res := a.themeRes.Load(); res != nil && res.gen >= gen {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("the theme apply at gen %d never published", gen)
+	waitTestAsyncResult(t, job.result)
 }
 
 // TestABundleIsDescribedBeforeAnythingIsWritten is the consent contract. The
@@ -179,11 +163,11 @@ func TestTheSecondDropImports(t *testing.T) {
 	}
 	// LIVE, NOT NEXT LAUNCH: the import kicks an apply itself, which
 	// is the whole "two drops later you are looking at it" experience.
-	if a.themeGen.Load() == 0 {
+	if a.themeRes == nil {
 		t.Error("the import applied no theme — this is deliberately not ImportSettings' " +
 			"freeze-and-apply-next-launch semantics")
 	}
-	drainThemeApply(t, a, a.themeGen.Load())
+	drainThemeApply(t, a, a.themeRes)
 	// AND THE CONSENT IS SPENT. A third drop must describe again rather than
 	// import again — otherwise "drop it twice" quietly becomes "every drop from
 	// now on imports".
@@ -289,7 +273,7 @@ func TestAnImportNeverRepointsTheThemeRoot(t *testing.T) {
 	if _, customRoot := a.d.Prefs.Load().Theme(); customRoot != `C:\somewhere\the\user\chose` {
 		t.Errorf("the import repointed the theme root to %q — that is the W2 bug arriving by the front door", customRoot)
 	}
-	drainThemeApply(t, a, a.themeGen.Load())
+	drainThemeApply(t, a, a.themeRes)
 }
 
 // ---------------------------------------------------------------------------

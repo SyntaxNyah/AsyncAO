@@ -2,8 +2,8 @@ package ui
 
 import "testing"
 
-// withExeDataRoot points every exe-adjacent data path (recordings, logs,
-// screenshots, downloads and the two export files) at a per-test t.TempDir().
+// withExeDataRoot points every exe-adjacent data path (logs, screenshots,
+// downloads and the two export files) at a per-test t.TempDir().
 // `go test` reuses one cached test binary, so two concurrent
 // `go test ./internal/ui` runs would otherwise share os.Executable()'s
 // directory and race on the same files (TestStopRecordingSkipsWhenJobBusy was

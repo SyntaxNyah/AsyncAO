@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"slices"
 	"strconv"
 
@@ -52,17 +53,15 @@ func (a *App) mountPickOpen() bool {
 	return true
 }
 
-// deliverMountPick hands a dialog's answer to pollMountPick; mountPickBusy leaves the channel's one place free, so
-// SDL's callback never blocks here.
+// deliverMountPick hands a dialog's answer to pollMountPick without blocking SDL's callback.
 func (a *App) deliverMountPick(paths []string, err error) {
-	settings.mountPickRes <- dialogPick{paths: paths, err: err}
-	a.Scheduler.Invalidate(reasonDamage)
+	pick := dialogPick{paths: paths, err: err}
+	settings.mountPickRes.Start("asset folder pick", func(context.Context) (dialogPick, error) { return pick, nil })
 }
 
 // pollMountPick adds the chosen folders or packs to the mount list on the render thread.
 func (a *App) pollMountPick() {
-	select {
-	case pick := <-settings.mountPickRes:
+	if pick, err, ok := settings.mountPickRes.Take(); ok && err == nil {
 		settings.mountPickBusy = false
 		if pick.err != nil {
 			settings.statusLine = "Couldn't open the folder picker, so type the path instead."
@@ -81,7 +80,6 @@ func (a *App) pollMountPick() {
 			settings.statusLine = "Added " + strconv.Itoa(added) + " to your folders, but " + strconv.Itoa(refused) +
 				" didn't fit under the limit of " + strconv.Itoa(config.LocalMountCap) + "."
 		}
-	default:
 	}
 }
 

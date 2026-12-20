@@ -1,10 +1,11 @@
 package ui
 
-// The theme catalog: scanned off-thread (hard rule 2) and published as an immutable snapshot behind an atomic.Pointer
-// (hard rule 5). No filesystem watcher: drop, picker open, one os.Stat on focus gain and Refresh are enough, and a
+// The theme catalog: scanned off-thread (hard rule 2) and landed as an immutable snapshot through AsyncResult.
+// No filesystem watcher: drop, picker open, one os.Stat on focus gain and Refresh are enough, and a
 // watcher means a dependency, a goroutine and an unbounded event stream.
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sort"
@@ -134,31 +135,29 @@ const (
 	themeScanAfterDrop
 )
 
-// themeCatalogSnapshot is the only read a draw path may do.
-func (a *App) themeCatalogSnapshot() *themeCatalog { return a.themeCat.Load() }
+// themeCatalogSnapshot lands a finished scan and is the only read a draw path may do.
+func (a *App) themeCatalogSnapshot() *themeCatalog {
+	if next, err, ok := a.themeCatRes.Take(); ok && err == nil && next != nil {
+		a.themeCat = next
+	}
+	return a.themeCat
+}
 
-// requestThemeCatalog starts a scan if the reason allows one. The in-flight flag is atomic because the scanner
-// goroutine clears it on publish.
+// requestThemeCatalog starts a scan if the reason allows one.
 func (a *App) requestThemeCatalog(reason themeScanReason) {
-	if !a.themeCatBusy.CompareAndSwap(false, true) {
+	prev := a.themeCatalogSnapshot()
+	if a.themeCatRes.Busy() {
 		return // a scan is already in flight; its result is the fresher one anyway
 	}
-	prev := a.themeCat.Load()
 	if reason == themeScanOnOpen && prev != nil && time.Since(prev.ScannedAt) < themeScanMinInterval {
-		a.themeCatBusy.Store(false)
 		return
 	}
 	// Snapshotted here: the goroutine must not take the preferences lock.
 	_, customRoot := a.d.Prefs.Load().Theme()
 	statOnly := reason == themeScanOnFocus
-	go func() {
-		defer a.themeCatBusy.Store(false)
-		next := scanThemeCatalog(customRoot, prev, statOnly)
-		if next == nil {
-			return // focus-gain stat found nothing new: keep the snapshot we have
-		}
-		a.themeCat.Store(next)
-	}()
+	a.themeCatRes.Start("theme catalog scan", func(context.Context) (*themeCatalog, error) {
+		return scanThemeCatalog(customRoot, prev, statOnly), nil
+	})
 }
 
 // scanThemeCatalog builds a snapshot; blocking, goroutine only. Returns nil when statOnly found the write root
@@ -379,17 +378,16 @@ func (a *App) openThemesFolder(dir string) {
 	if dir == "" {
 		return
 	}
-	go func() {
+	a.themesDirReady.Start("themes folder creation", func(context.Context) (string, error) {
 		_ = os.MkdirAll(dir, themesDirPerm)
-		a.themesDirReady.Store(&dir)
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+		return dir, nil
+	})
 }
 
 // pollThemesFolder opens the folder openThemesFolder created; SDL_OpenURL belongs on the main thread (hard rule 1).
 func (a *App) pollThemesFolder() {
-	if dir := a.themesDirReady.Swap(nil); dir != nil {
-		a.openInFileManager(*dir)
+	if dir, err, ok := a.themesDirReady.Take(); ok && err == nil {
+		a.openInFileManager(dir)
 	}
 }
 

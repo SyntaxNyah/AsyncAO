@@ -1,10 +1,10 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
@@ -48,24 +48,34 @@ func stageThemeCanvas(a *App, w, h int) {
 	a.themeLay.valid = false
 }
 
-// startThemeApply allocates a generation the way applyThemeAsync does, WITHOUT
-// running the off-thread load. Tests use it to model an apply that is in flight.
-func startThemeApply(a *App) uint64 { return a.themeGen.Add(1) }
+// startThemeApply allocates a job the way applyThemeAsync does, without running the off-thread load. Starting the next
+// job retires the previous one, as the production pipeline does.
+func startThemeApply(a *App) *themeApplyJob {
+	a.themeRes.retire()
+	job := newThemeApplyJob(a.asyncWake)
+	a.themeRes = job
+	return job
+}
 
-// landThemeApplyGen drives ONE real pollThemeApply landing for an already
-// allocated generation, so the one-shot is pinned where it actually runs.
-// Everything else on themeApply is left zero: with no images and no sounds the
-// landing touches neither the (nil) TextureStore nor the (nil) room.
-func landThemeApplyGen(a *App, gen uint64, layout map[string]theme.Rect) {
-	a.themeRes.Store(&themeApply{gen: gen, name: "fixture", layout: layout})
+// landThemeApplyGen drives one real pollThemeApply landing. A retired job has no landing: cancellation already dropped it.
+func landThemeApplyGen(t *testing.T, a *App, job *themeApplyJob, layout map[string]theme.Rect) {
+	t.Helper()
+	if job.retired.Load() {
+		return
+	}
+	res := &themeApply{name: "fixture", layout: layout}
+	job.loaded = res
+	a.themeRes = job
+	startTestAsyncResult(t, job.result, func(context.Context) (*themeApply, error) { return res, nil })
 	a.pollThemeApply()
 }
 
-// landThemeApply is the common case: allocate a generation and land it at once.
-func landThemeApply(a *App, layout map[string]theme.Rect) uint64 {
-	gen := startThemeApply(a)
-	landThemeApplyGen(a, gen, layout)
-	return gen
+// landThemeApply is the common case: allocate a job and land it at once.
+func landThemeApply(t *testing.T, a *App, layout map[string]theme.Rect) *themeApplyJob {
+	t.Helper()
+	job := startThemeApply(a)
+	landThemeApplyGen(t, a, job, layout)
+	return job
 }
 
 // TestThemeDesignWindowSizeReadsTheCourtroomRect pins the target of the resize.
@@ -159,9 +169,9 @@ func TestThemeDesignResizeClampsToTheMinimumWindow(t *testing.T) {
 func TestThemeResizeOneShotFiresOnceThenClears(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	gen := startThemeApply(a)
-	a.themeResizeArmGen = gen
-	landThemeApplyGen(a, gen, designCanvas(714, 579))
-	if a.themeResizeArmGen != 0 {
+	a.themeResizeArm = gen
+	landThemeApplyGen(t, a, gen, designCanvas(714, 579))
+	if a.themeResizeArm != nil {
 		t.Error("the one-shot survived its landing — a later heal would resize again")
 	}
 	// The target is the canvas PLUS the chrome band above it (themeDesignWindowInset,
@@ -172,7 +182,7 @@ func TestThemeResizeOneShotFiresOnceThenClears(t *testing.T) {
 	}
 	// A second theme lands DISARMED — a server binding a theme, a heal, a
 	// filter-purge recovery. The window must not follow it.
-	landThemeApply(a, designCanvas(1280, 720))
+	landThemeApply(t, a, designCanvas(1280, 720))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 714 || h != wantH {
 		t.Errorf("an unarmed landing resized to %dx%d — boot/heal/server binds must never move the window", w, h)
 	}
@@ -195,25 +205,25 @@ func TestThemeResizeArmingIsNotSpentByAnOlderApply(t *testing.T) {
 	stale := startThemeApply(a)
 	// The user then picks a theme: a newer apply, and the arming names IT.
 	picked := startThemeApply(a)
-	a.themeResizeArmGen = picked
+	a.themeResizeArm = picked
 
 	// The stale apply wins the race and lands first.
-	landThemeApplyGen(a, stale, designCanvas(1280, 720))
+	landThemeApplyGen(t, a, stale, designCanvas(1280, 720))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("a stale apply resized to %dx%d — that is the PREVIOUS theme's canvas", w, h)
 	}
-	if a.themeResizeArmGen != picked {
-		t.Fatalf("a stale apply consumed the arming (%d, want %d) — the user's pick would never snap", a.themeResizeArmGen, picked)
+	if a.themeResizeArm != picked {
+		t.Fatalf("a stale apply consumed the arming (%p, want %p) — the user's pick would never snap", a.themeResizeArm, picked)
 	}
 
 	// The armed apply lands second and still snaps, to ITS canvas (plus the chrome
 	// band above it — themeDesignWindowInset, #14).
-	landThemeApplyGen(a, picked, designCanvas(714, 579))
+	landThemeApplyGen(t, a, picked, designCanvas(714, 579))
 	wantH := 579 + int(themeDesignWindowInset)
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 714 || h != wantH {
 		t.Errorf("the armed apply gave window %dx%d, want the picked theme's 714x%d", w, h, wantH)
 	}
-	if a.themeResizeArmGen != 0 {
+	if a.themeResizeArm != nil {
 		t.Error("the arming survived its own landing")
 	}
 }
@@ -226,10 +236,10 @@ func TestThemeResizeArmingIsNotSpentByAnOlderApply(t *testing.T) {
 func TestThemeResizeArmingIgnoresANewerApply(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	picked := startThemeApply(a)
-	a.themeResizeArmGen = picked
+	a.themeResizeArm = picked
 	newer := startThemeApply(a)
 
-	landThemeApplyGen(a, newer, designCanvas(1280, 720))
+	landThemeApplyGen(t, a, newer, designCanvas(1280, 720))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("a newer (unarmed) apply resized to %dx%d", w, h)
 	}
@@ -237,7 +247,7 @@ func TestThemeResizeArmingIgnoresANewerApply(t *testing.T) {
 	// must stay inert rather than latch onto some future landing. Generations only
 	// increase, so a stranded arming can never match again; prove that by landing
 	// another apply and checking the window still has not moved.
-	landThemeApply(a, designCanvas(800, 600))
+	landThemeApply(t, a, designCanvas(800, 600))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("a stranded arming leaked onto a later landing (%dx%d)", w, h)
 	}
@@ -250,7 +260,7 @@ func TestThemeResizeArmingIgnoresANewerApply(t *testing.T) {
 // applied name starts empty and therefore always looks like a change.
 func TestThemeResizeNeverFiresUnarmed(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	landThemeApply(a, designCanvas(714, 579))
+	landThemeApply(t, a, designCanvas(714, 579))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("boot apply persisted window %dx%d, want it untouched (0x0 = never set)", w, h)
 	}
@@ -266,14 +276,14 @@ func TestThemeResizeNeverFiresUnarmed(t *testing.T) {
 func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 	armAndLand := func(a *App, layout map[string]theme.Rect) {
 		gen := startThemeApply(a)
-		a.themeResizeArmGen = gen
-		landThemeApplyGen(a, gen, layout)
+		a.themeResizeArm = gen
+		landThemeApplyGen(t, a, gen, layout)
 	}
 	t.Run("fullscreen", func(t *testing.T) {
 		a := newTestApp(t, fullTestApp, nil)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.WindowFull = true })
 		armAndLand(a, designCanvas(714, 579))
-		if a.themeResizeArmGen != 0 {
+		if a.themeResizeArm != nil {
 			t.Error("the one-shot survived the fullscreen guard")
 		}
 		if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
@@ -287,7 +297,7 @@ func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 		a := newTestApp(t, fullTestApp, nil)
 		a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
 		armAndLand(a, designCanvas(714, 579))
-		if a.themeResizeArmGen != 0 {
+		if a.themeResizeArm != nil {
 			t.Error("the one-shot survived the themed-layout guard")
 		}
 		if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
@@ -297,7 +307,7 @@ func TestThemeResizeGuardsStillConsumeTheOneShot(t *testing.T) {
 	t.Run("theme declares no canvas", func(t *testing.T) {
 		a := newTestApp(t, fullTestApp, nil)
 		armAndLand(a, map[string]theme.Rect{"viewport": {X: 0, Y: 0, W: 256, H: 192}})
-		if a.themeResizeArmGen != 0 {
+		if a.themeResizeArm != nil {
 			t.Error("the one-shot survived a theme with no courtroom rect")
 		}
 		if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
@@ -315,24 +325,24 @@ func TestThemeScanFromUserGatesTheAutoResize(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	t.Cleanup(resetThemeScanState)
 
-	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false})
 	a.pollThemeScan()
-	if a.themeResizeArmGen != 0 {
+	if a.themeResizeArm != nil {
 		t.Error("the Settings screen's automatic first-open scan armed the resize")
 	}
 
-	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: true}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: true})
 	a.pollThemeScan()
-	armed := a.themeResizeArmGen
-	if armed == 0 {
+	armed := a.themeResizeArm
+	if armed == nil {
 		t.Fatal("a user-driven folder pick/drop did NOT arm the resize — real imports would be missed")
 	}
 
 	// Arming must never be undone by an automatic scan that lands afterwards.
-	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false})
 	a.pollThemeScan()
-	if a.themeResizeArmGen != armed {
-		t.Errorf("an automatic scan landing moved the arming (%d → %d) — the user's pick would be lost", armed, a.themeResizeArmGen)
+	if a.themeResizeArm != armed {
+		t.Errorf("an automatic scan landing moved the arming (%p → %p) — the user's pick would be lost", armed, a.themeResizeArm)
 	}
 }
 
@@ -342,10 +352,7 @@ func TestThemeScanFromUserGatesTheAutoResize(t *testing.T) {
 func resetThemeScanState() {
 	settings.themeList, settings.themeDir, settings.themeName = nil, "", ""
 	settings.themeBusy, settings.themeScanUserWant = false, false
-	select {
-	case <-settings.themeRes:
-	default:
-	}
+	settings.themeRes.Cancel()
 }
 
 // TestThemeScanIntentSurvivesABusyScan pins MINOR E: scanThemes single-flights on
@@ -370,9 +377,9 @@ func TestThemeScanIntentSurvivesABusyScan(t *testing.T) {
 	// The automatic scan lands, carrying fromUser=false. The latch must still make
 	// it count as the user's import.
 	settings.themeBusy = false
-	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false})
 	a.pollThemeScan()
-	if a.themeResizeArmGen == 0 {
+	if a.themeResizeArm == nil {
 		t.Error("the latched user intent was not honoured — the auto-snap is lost for that click")
 	}
 	if settings.themeScanUserWant {
@@ -380,31 +387,23 @@ func TestThemeScanIntentSurvivesABusyScan(t *testing.T) {
 	}
 
 	// And it really is one-shot: a following automatic scan must not re-arm.
-	a.themeResizeArmGen = 0
-	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false}
+	a.themeResizeArm = nil
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"fixture"}, root: `C:\themes-root`, fromUser: false})
 	a.pollThemeScan()
-	if a.themeResizeArmGen != 0 {
+	if a.themeResizeArm != nil {
 		t.Error("a later automatic scan armed the resize — the latch is sticky")
 	}
 }
 
-// themeScanWait bounds the wait for a re-issued scan's goroutine to land. Scans
-// stat a couple of directories, so this is orders of magnitude more than needed;
-// it exists only so a broken re-issue fails the test instead of hanging it.
-const themeScanWait = 10 * time.Second
-
-// awaitThemeScan receives the next scan result, failing rather than blocking
-// forever. It DRAINS the channel, so a test that starts a real scan goroutine
-// cannot leave a stray result behind for the next test's pollThemeScan.
+// awaitThemeScan receives the next scan result, failing rather than blocking forever.
 func awaitThemeScan(t *testing.T) themeScan {
 	t.Helper()
-	select {
-	case res := <-settings.themeRes:
-		return res
-	case <-time.After(themeScanWait):
+	waitTestAsyncResult(t, settings.themeRes)
+	res, _, ok := settings.themeRes.Take()
+	if !ok {
 		t.Fatal("no scan result landed — the dropped request was never re-issued")
-		return themeScan{}
 	}
+	return res
 }
 
 // TestThemeScanReIssuesForAStaleFolder is the other half of the single-flight
@@ -430,12 +429,12 @@ func TestThemeScanReIssuesForAStaleFolder(t *testing.T) {
 
 	// The stale scan lands. It must change nothing.
 	settings.themeBusy = false
-	settings.themeRes <- themeScan{names: []string{"stale"}, root: staleRoot, in: staleRoot}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"stale"}, root: staleRoot, in: staleRoot})
 	a.pollThemeScan()
 	if settings.themeDir != pickedRoot {
 		t.Errorf("theme folder = %q, want the folder the user picked (%q) — a stale scan overwrote it", settings.themeDir, pickedRoot)
 	}
-	if a.themeResizeArmGen != 0 {
+	if a.themeResizeArm != nil {
 		t.Error("a stale scan armed the window snap — it would snap to a theme root the user never picked")
 	}
 	if !settings.themeScanUserWant {
@@ -451,9 +450,9 @@ func TestThemeScanReIssuesForAStaleFolder(t *testing.T) {
 	if res.in != pickedRoot {
 		t.Fatalf("the re-issued scan was made for %q, want the picked folder %q", res.in, pickedRoot)
 	}
-	settings.themeRes <- res
+	completeTestAsyncResult(t, a, &settings.themeRes, res)
 	a.pollThemeScan()
-	if a.themeResizeArmGen == 0 {
+	if a.themeResizeArm == nil {
 		t.Error("the re-issued scan's landing did not arm the snap — the user's import produced nothing")
 	}
 	if settings.themeScanUserWant {
@@ -475,9 +474,9 @@ func TestThemeScanIntentSurvivesALandingThatResolvedNothing(t *testing.T) {
 	settings.themeBusy = false
 
 	// It lands having resolved nothing: no custom root, no auto-pick.
-	settings.themeRes <- themeScan{names: []string{"default"}}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"default"}})
 	a.pollThemeScan()
-	if a.themeResizeArmGen != 0 {
+	if a.themeResizeArm != nil {
 		t.Fatal("a landing that resolved no theme root armed a snap")
 	}
 	if !settings.themeScanUserWant {
@@ -485,9 +484,9 @@ func TestThemeScanIntentSurvivesALandingThatResolvedNothing(t *testing.T) {
 	}
 
 	// The next landing that DOES resolve one honours it.
-	settings.themeRes <- themeScan{names: []string{"fixture"}, root: `C:\themes-root`}
+	completeTestAsyncResult(t, a, &settings.themeRes, themeScan{names: []string{"fixture"}, root: `C:\themes-root`})
 	a.pollThemeScan()
-	if a.themeResizeArmGen == 0 {
+	if a.themeResizeArm == nil {
 		t.Error("the surviving intent was not honoured by the landing that acted")
 	}
 	if settings.themeScanUserWant {
@@ -504,20 +503,20 @@ func TestThemeScanIntentSurvivesALandingThatResolvedNothing(t *testing.T) {
 func TestThemeResizeArmingDisarmsWhenOutraced(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	picked := startThemeApply(a)
-	a.themeResizeArmGen = picked
+	a.themeResizeArm = picked
 	newer := startThemeApply(a) // a heal, a purge recovery, or a server bind
 
-	landThemeApplyGen(a, newer, designCanvas(1280, 720))
+	landThemeApplyGen(t, a, newer, designCanvas(1280, 720))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("a newer (unarmed) apply resized to %dx%d", w, h)
 	}
-	if a.themeResizeArmGen != 0 {
-		t.Errorf("the arming survived being outraced (%d) — it can never match again, so it is permanent litter", a.themeResizeArmGen)
+	if a.themeResizeArm != nil {
+		t.Errorf("the arming survived being outraced (%p) — it can never match again, so it is permanent litter", a.themeResizeArm)
 	}
 
 	// The outraced apply publishing late changes nothing: pollThemeApply's
 	// consume-side guard drops it before it can reach the resize at all.
-	landThemeApplyGen(a, picked, designCanvas(714, 579))
+	landThemeApplyGen(t, a, picked, designCanvas(714, 579))
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
 		t.Errorf("the outraced apply still resized to %dx%d", w, h)
 	}
@@ -545,9 +544,9 @@ func TestThemeDesignSizeNeedsAViewportToo(t *testing.T) {
 	// The automatic half must refuse for the same reason, and still spend the
 	// one-shot rather than leave it armed for some later apply.
 	gen := startThemeApply(a)
-	a.themeResizeArmGen = gen
-	landThemeApplyGen(a, gen, courtOnly)
-	if a.themeResizeArmGen != 0 {
+	a.themeResizeArm = gen
+	landThemeApplyGen(t, a, gen, courtOnly)
+	if a.themeResizeArm != nil {
 		t.Error("the one-shot survived a theme with no viewport")
 	}
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 0 || h != 0 {
@@ -583,10 +582,10 @@ func TestThemeFitUpgradeSnapIsArmedOnceAtBoot(t *testing.T) {
 	a.d.Prefs = upgraded
 	gen := startThemeApply(a)
 	a.armBootThemeResize(gen)
-	if a.themeResizeArmGen != gen {
-		t.Fatalf("boot arming = %d, want the boot apply's gen %d", a.themeResizeArmGen, gen)
+	if a.themeResizeArm != gen {
+		t.Fatalf("boot arming = %p, want the boot apply's job %p", a.themeResizeArm, gen)
 	}
-	landThemeApplyGen(a, gen, designCanvas(714, 579))
+	landThemeApplyGen(t, a, gen, designCanvas(714, 579))
 	// Canvas + the chrome band above it (themeDesignWindowInset, #14).
 	wantH := 579 + int(themeDesignWindowInset)
 	if w, h := a.d.Prefs.Load().WindowSize(); w != 714 || h != wantH {
@@ -612,12 +611,12 @@ func TestThemeFitUpgradeSnapIsArmedOnceAtBoot(t *testing.T) {
 		t.Fatalf("the snapped window did not persist: reloaded %dx%d", w, h)
 	}
 	b.armBootThemeResize(startThemeApply(b))
-	if b.themeResizeArmGen != 0 {
+	if b.themeResizeArm != nil {
 		t.Fatal("a second launch armed the upgrade snap again")
 	}
 	// The user has since switched to a theme with a different canvas. Nothing may
 	// follow it: the upgrade snap is spent, and this is an ordinary boot apply.
-	landThemeApply(b, designCanvas(1280, 720))
+	landThemeApply(t, b, designCanvas(1280, 720))
 	if w, h := b.d.Prefs.Load().WindowSize(); w != 714 || h != wantH {
 		t.Errorf("a second launch resized to %dx%d — it must fire once and only once", w, h)
 	}
@@ -647,7 +646,7 @@ func TestThemeFitUpgradeSnapSkipsPreservedPicks(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	a.d.Prefs = prefs
 	a.armBootThemeResize(startThemeApply(a))
-	if a.themeResizeArmGen != 0 {
+	if a.themeResizeArm != nil {
 		t.Error("a preserved pick armed the upgrade snap")
 	}
 }
@@ -678,8 +677,8 @@ func TestThemeDesignSizeRowFollowsTheThemedLayout(t *testing.T) {
 	}
 	// The automatic half already refused there; both must read the same pref.
 	gen := startThemeApply(a)
-	a.themeResizeArmGen = gen
-	landThemeApplyGen(a, gen, designCanvas(714, 579))
+	a.themeResizeArm = gen
+	landThemeApplyGen(t, a, gen, designCanvas(714, 579))
 	if pw, ph := a.d.Prefs.Load().WindowSize(); pw != 0 || ph != 0 {
 		t.Errorf("the automatic half resized to %dx%d with the themed layout off", pw, ph)
 	}

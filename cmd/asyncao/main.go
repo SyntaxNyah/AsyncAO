@@ -8,6 +8,8 @@ import (
 	"log"
 	"net/http"
 	_ "net/http/pprof"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -40,6 +42,15 @@ const (
 	// maxFrameDelta clamps dt after a stall, so that animations don't jump; what is left out goes to NoteStall.
 	maxFrameDelta = 100 * time.Millisecond
 )
+
+// recordingsDir is the default recordings folder beside the executable.
+func recordingsDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(exe), "recordings")
+}
 
 func main() {
 	var (
@@ -306,6 +317,7 @@ func run(rt *host.Runtime, serverURL, masterURL string, gpuOpts host.GraphicsOpt
 		Client:           client,
 		Decoder:          decoder,
 		Folders:          folders,
+		RecordingsDir:    recordingsDir(),
 		Web:              web,
 		Hosts:            hosts,
 		Store:            store,

@@ -88,7 +88,7 @@ type settingsState struct {
 	themeName string
 	themeDir  string
 	themeList []string
-	themeRes  chan themeScan
+	themeRes  *uikit.AsyncResult[themeScan]
 	themeBusy bool
 	// themeScanUserWant remembers a user-asked rescan across a scan in flight, which scanThemes would drop.
 	// Set on every user call, cleared only by the landing that acts on it. Render thread only (hard rules 1 and 8).
@@ -104,13 +104,13 @@ type settingsState struct {
 	themeArt themeArtBarText
 
 	// Theme folder picker: dialog output and resolved drops land here from goroutines, never stat on the render thread.
-	folderRes  chan string
+	folderRes  *uikit.AsyncResult[string]
 	browseBusy bool
 	// mountPickRes carries the Asset source folder dialog's outcome; mountPickBusy keeps it to one dialog (hard rule 4).
-	mountPickRes  chan dialogPick
+	mountPickRes  *uikit.AsyncResult[dialogPick]
 	mountPickBusy bool
 	// errorSpritePickRes carries the custom missing-sprite file dialog's outcome; errorSpritePickBusy keeps it to one.
-	errorSpritePickRes  chan dialogPick
+	errorSpritePickRes  *uikit.AsyncResult[dialogPick]
 	errorSpritePickBusy bool
 	// wardHex is the Wardrobe highlight colour's hex field while it is being typed in.
 	wardHex string
@@ -121,10 +121,10 @@ type settingsState struct {
 	// packagesOpen shows each package under the packages row.
 	packagesOpen      bool
 	folderScanRunning bool
-	folderScanGen     int
-	folderScanRes     chan baseScan
+	folderScanStale   map[string]bool
+	folderScanRes     *uikit.AsyncResult[baseScan]
 	// mountDropRes carries a folder dropped on the Assets tab, resolved off-thread.
-	mountDropRes chan string
+	mountDropRes *uikit.AsyncResult[string]
 
 	// The Cache card: which rows show their settings, and the disk counts with when they were taken.
 	cacheOpen       [cacheRowCount]bool
@@ -134,20 +134,19 @@ type settingsState struct {
 	// The disk cache's folder: a pick in flight, a picked folder (or the default) awaiting the move question, a
 	// move under way, and the last result.
 	cachePickBusy  bool
-	cachePickRes   chan dialogPick
+	cachePickRes   *uikit.AsyncResult[dialogPick]
 	cacheNewDir    string
 	cacheToDefault bool
 	cacheMoving    bool
-	cacheMoveRes   chan cacheMoveResult
+	cacheMoveRes   *uikit.AsyncResult[cacheMoveResult]
 	cacheStatus    string
 	cacheStatusBad bool
-	cacheSizeRes   chan cacheSizes
+	cacheSizeRes   *uikit.AsyncResult[cacheSizes]
 
 	// ioRes carries one-line results of off-thread file ops back to the status line.
-	ioRes chan string
+	ioRes [settingsIOCount]*uikit.AsyncResult[string]
 
-	// Tab-label segment drag: the pressed segment (active false = none), its press position and whether the pointer
-	// crossed the drag threshold.
+	// Tab-label segment drag: the pressed segment (active false = none) and whether the pointer crossed the drag threshold.
 	tabLabelDragActive  bool
 	tabLabelDragID      tabLabelSegmentID
 	tabLabelDragging    bool
@@ -166,21 +165,40 @@ type themeScan struct {
 	fromUser bool
 }
 
-var settings = settingsState{
-	themeRes:     make(chan themeScan, 1),
-	folderRes:    make(chan string, 1),
-	mountPickRes: make(chan dialogPick, 1),
+type settingsIOKind uint8
 
-	errorSpritePickRes: make(chan dialogPick, 1),
-	folderScans:        map[string]baseScan{},
-	folderOpen:         map[string]bool{},
-	folderScanRes:      make(chan baseScan, folderScanResCap),
-	mountDropRes:       make(chan string, mountDropResCap),
-	cacheSizeRes:       make(chan cacheSizes, cacheSizeResCap),
-	cachePickRes:       make(chan dialogPick, 1),
-	cacheMoveRes:       make(chan cacheMoveResult, 1),
-	ioRes:              make(chan string, 1),
+const (
+	settingsIOSavePreset settingsIOKind = iota
+	settingsIOApplyPreset
+	settingsIOMakePortable
+	settingsIOExport
+	settingsIOImport
+	settingsIOExportLog
+	settingsIOCount
+)
+
+func newSettingsState(wake func()) settingsState {
+	s := settingsState{
+		themeRes:           uikit.NewAsyncResult[themeScan](wake),
+		folderRes:          uikit.NewAsyncResult[string](wake),
+		mountPickRes:       uikit.NewAsyncResult[dialogPick](wake),
+		errorSpritePickRes: uikit.NewAsyncResult[dialogPick](wake),
+		folderScans:        map[string]baseScan{},
+		folderOpen:         map[string]bool{},
+		folderScanStale:    map[string]bool{},
+		folderScanRes:      uikit.NewAsyncResult[baseScan](wake),
+		mountDropRes:       uikit.NewAsyncResult[string](wake),
+		cacheSizeRes:       uikit.NewAsyncResult[cacheSizes](wake),
+		cachePickRes:       uikit.NewAsyncResult[dialogPick](wake),
+		cacheMoveRes:       uikit.NewAsyncResult[cacheMoveResult](wake),
+	}
+	for i := range s.ioRes {
+		s.ioRes[i] = uikit.NewAsyncResult[string](wake)
+	}
+	return s
 }
+
+var settings = newSettingsState(uikit.PushWake)
 
 var settingsTabNames = [numSettingsTabs]string{
 	"General", "Theme", "Assets", "Audio", "Chat", "Account", "Hotkeys", "Studio", "Data", "Power user", "Updates", "Reset",
@@ -371,6 +389,15 @@ func diskCacheBudgetLabel(mib int) string {
 	return strconv.Itoa(mib) + " MiB"
 }
 
+// pollSettingsIO lands one-line file-operation results on the status line.
+func (a *App) pollSettingsIO() {
+	for _, result := range settings.ioRes {
+		if line, err, ok := result.Take(); ok && err == nil && line != "" {
+			settings.statusLine = line
+		}
+	}
+}
+
 func (a *App) drawSettings(w, h int32) {
 	c := a.ctx
 	if settings.tab != tabGeneral || strings.TrimSpace(settings.search) != "" {
@@ -422,11 +449,7 @@ func (a *App) drawSettings(w, h int32) {
 			}
 		}
 	}
-	select {
-	case line := <-settings.ioRes:
-		settings.statusLine = line
-	default:
-	}
+	a.pollSettingsIO()
 
 	// Header band: content starts below the app-chrome band (chrometop.go).
 	hdrY := a.topChromeH() + pad

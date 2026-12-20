@@ -37,7 +37,7 @@ func TestLobbyEntryAutoRefresh(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	base := time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)
 	a.frameNow = base // fake clock: a.now() reads the frame snapshot (reconnect.go idiom)
-	a.lobbyResult = make(chan lobbyFetch, 1)
+	ensureTestAsyncResult(a, &a.lobbyResult)
 	a.d.MasterURL = "://no-network" // missing scheme: http.NewRequestWithContext errors before any I/O
 
 	// Entry edge with a cold (zero) stamp: fires immediately, arming the cap.
@@ -49,7 +49,7 @@ func TestLobbyEntryAutoRefresh(t *testing.T) {
 	if !a.lastLobbyRefreshAt.Equal(base) {
 		t.Errorf("RefreshServers must arm the cap stamp: got %v, want %v", a.lastLobbyRefreshAt, base)
 	}
-	<-a.lobbyResult // reap the (instantly failed) fetch so the goroutine is done
+	waitTestAsyncResult(t, a.lobbyResult)
 	a.lobbyFetching = false
 
 	// Sitting on the lobby: however stale the stamp, no transition = no request
@@ -87,7 +87,7 @@ func TestLobbyEntryAutoRefresh(t *testing.T) {
 	if !a.lastLobbyRefreshAt.Equal(a.frameNow) {
 		t.Errorf("the auto fetch must re-arm the cap stamp: got %v, want %v", a.lastLobbyRefreshAt, a.frameNow)
 	}
-	<-a.lobbyResult
+	waitTestAsyncResult(t, a.lobbyResult)
 }
 
 // TestRefreshServersDedupKeepsCapStamp pins the stamp's placement BELOW the
@@ -116,15 +116,15 @@ func TestLobbyEntryDrainsParkedFetch(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	base := time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)
 	a.frameNow = base
-	a.lobbyResult = make(chan lobbyFetch, 1)
+	ensureTestAsyncResult(a, &a.lobbyResult)
 	a.d.MasterURL = "://no-network" // missing scheme: the fetch goroutine errors before any I/O
 
 	// Stage "left the lobby mid-fetch": the latch is up and the completed
 	// result sits parked, un-drained.
 	a.lobbyFetching = true
-	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{
+	completeTestAsyncResult(t, a, &a.lobbyResult, lobbyFetch{entries: []network.ServerEntry{
 		{IP: "a.example", WSPort: 1001, Name: "Alpha", Players: 3},
-	}}
+	}})
 
 	// Re-entry past the cap: the edge must drain the parked result AND fire a
 	// fresh fetch.
@@ -140,14 +140,14 @@ func TestLobbyEntryDrainsParkedFetch(t *testing.T) {
 	if !a.lastLobbyRefreshAt.Equal(base) {
 		t.Errorf("the new fetch must re-arm the cap stamp (proof it passed the dedup gate): got %v, want %v", a.lastLobbyRefreshAt, base)
 	}
-	<-a.lobbyResult // reap the new (instantly failed) fetch so its goroutine is done
+	waitTestAsyncResult(t, a.lobbyResult) // reap the new (instantly failed) fetch so its goroutine is done
 }
 
 // The mark stays on its server when a new list puts it in another place, and goes with a server that is gone.
 func TestNewListKeepsMark(t *testing.T) {
 	a, cleanup := stageServerList(t)
 	defer cleanup()
-	a.lobbyResult = make(chan lobbyFetch, 1)
+	ensureTestAsyncResult(a, &a.lobbyResult)
 	beta := *serverEntry(t, a, "Beta")
 	a.lobby.mark(serverID(&beta))
 	marked := func() string {
@@ -158,12 +158,12 @@ func TestNewListKeepsMark(t *testing.T) {
 		return ""
 	}
 	gamma := network.ServerEntry{IP: "c.example", WSPort: 1003, Name: "Gamma", Players: 20}
-	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{gamma, beta}}
+	completeTestAsyncResult(t, a, &a.lobbyResult, lobbyFetch{entries: []network.ServerEntry{gamma, beta}})
 	a.pollLobbyFetch()
 	if got := marked(); got != "Beta" {
 		t.Errorf("%q is marked after a new list, want Beta", got)
 	}
-	a.lobbyResult <- lobbyFetch{entries: []network.ServerEntry{gamma}}
+	completeTestAsyncResult(t, a, &a.lobbyResult, lobbyFetch{entries: []network.ServerEntry{gamma}})
 	a.pollLobbyFetch()
 	if got := marked(); got != "" {
 		t.Errorf("%q is marked although Beta is gone", got)

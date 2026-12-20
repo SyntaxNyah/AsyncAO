@@ -129,11 +129,11 @@ func TestThemeCatalogIsBoundedAndPublishedAtomically(t *testing.T) {
 	// without going red the day someone uses the folder this wave ships.
 	cat2Len := len(cat2.Entries)
 	a := newTestApp(t, bareTestApp, nil)
-	a.themeCat.Store(cat2)
+	completeTestAsyncResult(t, a, &a.themeCatRes, cat2)
 	if got := a.themeCatalogSnapshot(); got != cat2 {
 		t.Errorf("snapshot read back a different pointer")
 	}
-	a.themeCat.Store(cat)
+	completeTestAsyncResult(t, a, &a.themeCatRes, cat)
 	if got := a.themeCatalogSnapshot(); got != cat || len(cat2.Entries) != cat2Len {
 		t.Errorf("publishing a new catalog disturbed the old one (cat2 held %d entries, now %d)",
 			cat2Len, len(cat2.Entries))
@@ -313,12 +313,13 @@ func TestThemeCatalogTriggerFloorIsOnlyForTheAutomaticOnes(t *testing.T) {
 	t.Cleanup(func() { _ = prefs.Close() })
 
 	a := newTestApp(t, bareTestApp, &App{d: Deps{Prefs: prefs}})
-	a.themeCat.Store(&themeCatalog{ScannedAt: time.Now()}) // "just scanned"
+	completeTestAsyncResult(t, a, &a.themeCatRes, &themeCatalog{ScannedAt: time.Now()}) // "just scanned"
+	a.themeCatalogSnapshot()
 
 	// On-open is floored: it must bail without starting anything.
 	a.requestThemeCatalog(themeScanOnOpen)
 	waitForCatalogScan(t, a)
-	if a.themeCatBusy.Load() {
+	if a.themeCatRes.Busy() {
 		t.Errorf("floored request left the single-flight latched")
 	}
 
@@ -327,7 +328,8 @@ func TestThemeCatalogTriggerFloorIsOnlyForTheAutomaticOnes(t *testing.T) {
 	waitForCatalogScan(t, a)
 
 	// And an aged snapshot lets the automatic trigger through again.
-	a.themeCat.Store(&themeCatalog{ScannedAt: time.Now().Add(-2 * themeScanMinInterval)})
+	completeTestAsyncResult(t, a, &a.themeCatRes, &themeCatalog{ScannedAt: time.Now().Add(-2 * themeScanMinInterval)})
+	a.themeCatalogSnapshot()
 	a.requestThemeCatalog(themeScanOnOpen)
 	waitForCatalogScan(t, a)
 
@@ -345,11 +347,6 @@ func TestThemeCatalogTriggerFloorIsOnlyForTheAutomaticOnes(t *testing.T) {
 // about a settled state (and so -race sees the goroutine finish).
 func waitForCatalogScan(t *testing.T, a *App) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for a.themeCatBusy.Load() {
-		if time.Now().After(deadline) {
-			t.Fatal("theme catalog scan never finished")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	waitTestAsyncResult(t, a.themeCatRes)
+	a.themeCatalogSnapshot()
 }

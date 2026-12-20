@@ -28,9 +28,6 @@ var evidServerPickerLayerID = uikit.ID("App.drawServerEvidencePicker/layer")
 
 // openServerEvidencePicker opens the modal and starts the server-index discovery.
 func (a *App) openServerEvidencePicker() {
-	if a.activeScreen().evidServerRes == nil {
-		a.activeScreen().evidServerRes = make(chan []string, 4)
-	}
 	if a.activeScreen().evidServerNames == nil {
 		// Seed with the case evidence already on hand so the modal is never empty while the index fetch runs.
 		seen := map[string]bool{}
@@ -51,8 +48,11 @@ func (a *App) openServerEvidencePicker() {
 	a.activeScreen().evidServerScroll = 0
 	a.activeScreen().evidServerSearch = ""
 	if !a.activeScreen().evidServerBusy && a.activeState().urls.Origin() != "" {
-		a.activeScreen().evidServerBusy = true
-		go a.fetchServerEvidenceIndex()
+		scr := a.activeScreen()
+		root := a.activeState().urls.EvidenceRoot()
+		scr.evidServerBusy = scr.evidServerRes.Start("server evidence index", func(ctx context.Context) ([]string, error) {
+			return fetchServerEvidenceIndex(ctx, a.d.Media, root)
+		})
 	}
 }
 
@@ -64,18 +64,12 @@ func (a *App) closeServerEvidencePicker() {
 
 // fetchServerEvidenceIndex fetches the server's evidence/ autoindex and extracts image filenames,
 // bounded by evidServerCap.
-func (a *App) fetchServerEvidenceIndex() {
-	defer func() {
-		if r := recover(); r != nil {
-			writeCrashLog("server evidence picker index panic: ", r)
-		}
-	}()
-	ctx, cancel := context.WithTimeout(context.Background(), evidServerFetchTO)
+func fetchServerEvidenceIndex(ctx context.Context, mgr *media.Manager, root string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, evidServerFetchTO)
 	defer cancel()
-	data, err := assets.Raw(ctx, a.d.Media, a.activeState().urls.EvidenceRoot())
+	data, err := assets.Raw(ctx, mgr, root)
 	if err != nil {
-		a.activeScreen().evidServerRes <- nil
-		return
+		return nil, err
 	}
 	entries, _ := media.ParseListing(data, evidServerCap)
 	var out []string
@@ -86,22 +80,14 @@ func (a *App) fetchServerEvidenceIndex() {
 		out = append(out, e.Name)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i]) < strings.ToLower(out[j]) })
-	a.activeScreen().evidServerRes <- out
+	return out, nil
 }
 
 // pollServerEvidencePicker drains a finished index fetch into the name list.
 func (a *App) pollServerEvidencePicker() {
-	if a.activeScreen().evidServerRes == nil {
-		return
-	}
-	for {
-		select {
-		case names := <-a.activeScreen().evidServerRes:
-			a.mergeServerEvidenceNames(names)
-			a.activeScreen().evidServerBusy = false
-		default:
-			return
-		}
+	if names, _, ok := a.activeScreen().evidServerRes.Take(); ok {
+		a.mergeServerEvidenceNames(names)
+		a.activeScreen().evidServerBusy = false
 	}
 }
 

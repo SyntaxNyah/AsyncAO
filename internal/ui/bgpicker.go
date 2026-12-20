@@ -64,7 +64,7 @@ type bgPicker struct {
 	pagesGen uint64
 	thumbMax int64 // largest observed thumbnail footprint (bytes), for the demand budget
 	q        loweredCache
-	res      chan bgFetch
+	res      *uikit.AsyncResult[bgFetch]
 	forKey   string // serverKey the current list belongs to
 }
 
@@ -86,6 +86,8 @@ func (a *App) closeBgPicker() {
 // ensureBgList rebuilds the list from local seeds at once and fetches background/ once via assets.Raw (cached).
 func (a *App) ensureBgList() {
 	if a.activeScreen().bgPick.forKey != a.activeState().serverKey {
+		a.activeScreen().bgPick.res.Cancel()
+		a.activeScreen().bgPick.busy = false
 		// New server: seed from last session's cached discovery, then refresh. Cloned so prefs stay unmutated.
 		a.activeScreen().bgPick.server = append([]string(nil), a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey).Backgrounds...)
 		a.activeScreen().bgPick.fetched = false
@@ -93,42 +95,29 @@ func (a *App) ensureBgList() {
 		a.activeScreen().bgPick.forKey = a.activeState().serverKey
 	}
 	a.rebuildBgList()
-	if a.activeScreen().bgPick.res == nil {
-		a.activeScreen().bgPick.res = make(chan bgFetch, 1)
-	}
 	// Fetch once per server per session, gated on fetched, not on the seeded list.
 	if a.activeScreen().bgPick.fetched || a.activeScreen().bgPick.busy || a.activeState().urls.Origin() == "" {
 		return
 	}
-	a.activeScreen().bgPick.busy = true
 	a.activeScreen().bgPick.listErr = ""
 	listURL := a.activeState().urls.BackgroundsRoot()
 	key := a.activeState().serverKey
-	ch := a.activeScreen().bgPick.res
 	mgr := a.d.Media
-	go func() {
-		// Off the main thread, so no caller recovers a panic here: log it and show no listing.
-		defer func() {
-			if r := recover(); r != nil {
-				writeCrashLog("background list goroutine panic: ", r)
-				ch <- bgFetch{key: key, err: fmt.Errorf("background list failed: %v", r)}
-			}
-		}()
-		ctx, cancel := context.WithTimeout(context.Background(), bgFetchTimeout)
+	picker := &a.activeScreen().bgPick
+	picker.busy = picker.res.Start("background list", func(ctx context.Context) (bgFetch, error) {
+		ctx, cancel := context.WithTimeout(ctx, bgFetchTimeout)
 		defer cancel()
 		data, err := assets.Raw(ctx, mgr, listURL)
 		if err != nil {
-			ch <- bgFetch{key: key, err: err}
-			return
+			return bgFetch{key: key, err: err}, nil
 		}
-		ch <- bgFetch{key: key, names: parseAutoindexDirs(data)}
-	}()
+		return bgFetch{key: key, names: parseAutoindexDirs(data)}, nil
+	})
 }
 
 // pollBgList drains a finished fetch (key-guarded against tab switches), then rebuilds the merged list.
 func (a *App) pollBgList() {
-	select {
-	case res := <-a.activeScreen().bgPick.res:
+	if res, err, ok := a.activeScreen().bgPick.res.Take(); ok && err == nil {
 		if res.key != a.activeState().serverKey {
 			return // landed after a tab switch: not this server's list
 		}
@@ -144,7 +133,6 @@ func (a *App) pollBgList() {
 			a.d.Prefs.RememberServerBackgrounds(a.activeState().serverKey, res.names) // cache for next session
 		}
 		a.rebuildBgList()
-	default:
 	}
 }
 

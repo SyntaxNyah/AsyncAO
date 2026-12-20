@@ -9,6 +9,7 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
 	"github.com/SyntaxNyah/AsyncAO/internal/tabs"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // tabScreen is per-tab view state: plain data that survives tab switches and is never copied into another tab.
@@ -46,7 +47,8 @@ type tabScreen struct {
 	// --- remaining view, modal and asset-heal view state ---
 	icColorSel          icColorSel
 	lastSpeakerDiagBase string
-	evidServerRes       chan []string
+	charINIres          *uikit.AsyncResult[charINIFetch]
+	evidServerRes       *uikit.AsyncResult[[]string]
 	disconnectDlg       disconnectDialog
 	musicDucked         bool
 	bgAskBase           string
@@ -350,6 +352,9 @@ func newTabScreen(a *App) *tabScreen {
 // resetScreen sets scr back to a fresh tab's view state in place; it allocates no screen struct (only the one
 // lazy-free map), so resetting the lobby screen on every tab switch is cheap.
 func resetScreen(scr *tabScreen, a *App) *tabScreen {
+	scr.charINIres.Cancel()
+	scr.evidServerRes.Cancel()
+	scr.bgPick.res.Cancel()
 	*scr = tabScreen{
 		charShowTaken: true, // AO2 seeds char_taken checked on every join (charselect.cpp:99)
 		charListSel:   -1,   // no name-column selection yet
@@ -362,6 +367,11 @@ func resetScreen(scr *tabScreen, a *App) *tabScreen {
 		spriteOv: map[string][2]int{},
 		// Full bars so the first HP packets don't fire penalty sfx.
 		hpPrev: [2]int{courtroom.HPBarMax, courtroom.HPBarMax},
+	}
+	if a != nil {
+		scr.charINIres = uikit.NewAsyncResult[charINIFetch](a.asyncWake)
+		scr.evidServerRes = uikit.NewAsyncResult[[]string](a.asyncWake)
+		scr.bgPick.res = uikit.NewAsyncResult[bgFetch](a.asyncWake)
 	}
 	if a != nil && a.d.Prefs != nil {
 		p := a.d.Prefs.Load()
@@ -462,6 +472,9 @@ func (a *App) dropTabScreen(t *courtTab) {
 		return
 	}
 	if t.scr != nil {
+		t.scr.charINIres.Cancel()
+		t.scr.evidServerRes.Cancel()
+		t.scr.bgPick.res.Cancel()
 		t.scr = nil
 	}
 	if t.ref == nil {

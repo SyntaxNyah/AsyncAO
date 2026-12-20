@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"net/url"
@@ -52,10 +53,9 @@ func (a *App) sceneExportFromPath(path string, kind exportKind) {
 	// loader goroutine must not touch App.
 	origin := a.demoDefaultOrigin()
 	base := filepath.Base(path)
-	loadCh := make(chan gifLoadResult, gifLoadBuf)
 	a.gif = &gifExportJob{
 		loading:  true,
-		loadCh:   loadCh,
+		loadRes:  uikit.NewAsyncResult[gifLoadResult](a.asyncWake),
 		loadName: base,
 		loadPath: path,
 		loadKind: kind,
@@ -63,11 +63,9 @@ func (a *App) sceneExportFromPath(path string, kind exportKind) {
 	a.gifExporting = true
 	// The loading overlay draws at the live UI scale; the export scale bracket is set later in startSceneExport.
 	a.toast.Show("Reading "+base+"…", time.Now())
-	go func() {
-		// One bounded goroutine (hard rule 4) doing only disk work and sending once. The channel buffer (cap 1) always
-		// accepts, so a Cancel that drops this job cannot leave the goroutine blocked on send.
-		loadCh <- loadRecordingForExport(path, origin)
-	}()
+	a.gif.loadRes.Start("scene export load", func(context.Context) (gifLoadResult, error) {
+		return loadRecordingForExport(path, origin), nil
+	})
 }
 
 // finishLoadedExport runs the render-thread tail of an async export once the loader delivers a parsed recording: replay
@@ -123,13 +121,6 @@ const (
 	warmInFlightWindow  = 32 // asked-for refs not yet resident
 	warmPrefetchPerTick = 16 // refs asked for per warm tick
 
-	// gifLoadBuf is the buffer of the disk-load result channel (hard rule 4). One is enough: a single loader sends once
-	// and tickGifExport drains it every frame, and the buffer always accepts, even after a Cancel.
-	gifLoadBuf = 1
-
-	// gifSeedBuf is the buffer of the format-seed result channel (hard rule 4), with the same contract as gifLoadBuf:
-	// tickGifSeed drains it, and a Cancel that nils a.gif leaves the send in an unpolled buffer.
-	gifSeedBuf = 1
 )
 
 // exportResult is one finished export delivered to the UI thread: the toast line plus, on success, the artifact's path
@@ -147,10 +138,6 @@ const (
 	exportWebP                    // animated WebP (libwebp streams + compresses each frame)
 	exportComic                   // a single PNG storyboard: one still panel per IC line (pure Go)
 )
-
-// gifResultBuf is the buffer of the off-thread export result channel (hard rule 4). One is enough: one export runs at a
-// time and pollGifResult drains it every frame. comicexport.go also writes it, for the single in-flight export.
-const gifResultBuf = 1
 
 // Export size and frame-rate dropdown presets (4:3). Bounds mirror the config clamp, so a pick is always in range.
 var (
@@ -325,20 +312,18 @@ type gifExportJob struct {
 	// session connect path does. The warm feeds the render path, which stays zero-fallback, so it must probe the
 	// manifest-declared format. A .demo's recorded origin is never the session origin, so without this the warm walks
 	// [.webp] against a .gif/.png server and captures an empty stage. Gated on the same http(s), auto-detect and
-	// per-origin dedupe as the session path. seedDone (1-buffered) delivers the outcome to tickGifSeed. Where the
+	// per-origin dedupe as the session path. seedDone delivers the outcome to tickGifSeed. Where the
 	// manifest does not answer, the warm keeps its behavior (demand pipeline and missingno): walking the full chain on
 	// the render path would break zero-fallback. A prior content report of the same demo already learned the formats
 	// (probeRef, assets.Resolve).
 	seeding      bool
-	seedDone     chan seedResult
+	seedDone     *uikit.AsyncResult[seedResult]
 	seedOriginTo string // the origin being seeded (for WarmFromPrefs gating + the overlay)
 
-	// Async load phase: the disk read and parse run on one goroutine off the render thread. loadCh
-	// (gifLoadBuf-buffered) delivers the parsed recording; loadName is the file base for the overlay and loadKind the
-	// requested format. On Cancel the job and its channel are dropped, so a late send lands in an unpolled buffer and
-	// the goroutine ends.
+	// Async load phase: the disk read and parse run on one goroutine off the render thread. loadRes delivers the
+	// parsed recording; loadName is the file base for the overlay and loadKind the requested format.
 	loading  bool
-	loadCh   chan gifLoadResult
+	loadRes  *uikit.AsyncResult[gifLoadResult]
 	loadName string
 	loadPath string
 	loadKind exportKind
@@ -427,9 +412,6 @@ func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind)
 	if sc.StartBg != "" {
 		room.HandleEvent(courtroom.Event{Kind: courtroom.EventBackground, Text: sc.StartBg})
 	}
-	if a.gifResultCh == nil {
-		a.gifResultCh = make(chan exportResult, gifResultBuf)
-	}
 
 	// Pre-warm: enumerate every sprite, background and desk the scene needs. Refs are submitted incrementally by
 	// tickGifWarm so a thousands-of-refs import cannot fill the high lane and block the render thread; tickGifWarm then
@@ -491,22 +473,18 @@ func (a *App) startSceneExport(sc *sceneRecording, name string, kind exportKind)
 func (a *App) startExportSeed(j *gifExportJob, origin string) {
 	j.seeding = true
 	j.seedOriginTo = origin
-	j.seedDone = make(chan seedResult, gifSeedBuf)
-	done := j.seedDone
+	j.seedDone = uikit.NewAsyncResult[seedResult](a.asyncWake)
 	hosts := a.d.Hosts
-	go func() {
-		done <- seedOriginFormats(hosts, origin) // 1-buffered: always accepts
-	}()
+	j.seedDone.Start("export format seed", func(context.Context) (seedResult, error) {
+		return seedOriginFormats(hosts, origin), nil
+	})
 }
 
 // tickGifSeed polls the format-seed goroutine without blocking (render thread); on delivery it enters the warm phase. A Cancel that nils a.gif never reaches here (tickGifExport's j==nil guard fires).
 func (a *App) tickGifSeed(j *gifExportJob) {
-	select {
-	case <-j.seedDone:
+	if _, _, ok := j.seedDone.Take(); ok {
 		j.seeding = false
 		a.toast.Show("Loading scene assets…", time.Now())
-	default:
-		// Still seeding; the overlay's "Checking ... manifest" branch keeps drawing.
 	}
 }
 
@@ -616,8 +594,10 @@ func (a *App) tickGifExport() {
 // cleanly; on success finishLoadedExport runs the render-thread tail. The loading shell holds no capture target or
 // encoder, and loading never set the scale bracket, so an error teardown only clears the export flags.
 func (a *App) tickGifLoad(j *gifExportJob) {
-	select {
-	case res := <-j.loadCh:
+	if res, err, ok := j.loadRes.Take(); ok {
+		if err != nil {
+			res.err = err
+		}
 		if res.err != nil {
 			a.gif = nil
 			a.gifExporting = false
@@ -625,8 +605,6 @@ func (a *App) tickGifLoad(j *gifExportJob) {
 			return
 		}
 		a.finishLoadedExport(res)
-	default:
-		// Still loading; the overlay's "Reading ..." branch keeps drawing.
 	}
 }
 
@@ -939,8 +917,10 @@ func (a *App) finishGifExport() {
 	frames := j.frames
 	delayCs, loop := j.delayCs, j.loop
 	a.toast.Show(fmt.Sprintf("Encoding GIF (%d frames)…", len(frames)), time.Now())
-	ch := a.gifResultCh
-	go func() { ch <- encodeAndWriteGIF(frames, stem, delayCs, loop) }()
+	dir := a.d.RecordingsDir
+	a.gifResult.Start("GIF export", func(context.Context) (exportResult, error) {
+		return encodeAndWriteGIF(dir, frames, stem, delayCs, loop), nil
+	})
 }
 
 // finishWebpExport assembles the streamed WebP frames and writes the file off-thread. Per-frame compression already
@@ -955,26 +935,24 @@ func (a *App) finishWebpExport(j *gifExportJob, stem string) {
 		return
 	}
 	enc := j.webp
+	dir := a.d.RecordingsDir
 	a.toast.Show(fmt.Sprintf("Encoding WebP (%d frames)…", j.captured), time.Now())
-	ch := a.gifResultCh
-	go func() {
+	a.gifResult.Start("WebP export", func(context.Context) (exportResult, error) {
 		data, err := enc.Assemble()
 		enc.Close()
 		if err != nil {
-			ch <- exportResult{msg: "WebP export failed: " + err.Error()}
-			return
+			return exportResult{msg: "WebP export failed: " + err.Error()}, nil
 		}
-		ch <- writeWebp(data, stem)
-	}()
+		return writeWebp(dir, data, stem), nil
+	})
 }
 
 // encodeAndWriteGIF (off-thread) encodes the frames and writes recordings\<stem>.gif.
-func encodeAndWriteGIF(frames []*image.Paletted, stem string, delayCs int, loop bool) exportResult {
+func encodeAndWriteGIF(dir string, frames []*image.Paletted, stem string, delayCs int, loop bool) exportResult {
 	data, err := gifenc.EncodeGIF(frames, delayCs, loop)
 	if err != nil {
 		return exportResult{msg: "GIF export failed: " + err.Error()}
 	}
-	dir := recordingsDir()
 	if dir == "" {
 		return exportResult{msg: "GIF export failed: no recordings folder."}
 	}
@@ -990,8 +968,7 @@ func encodeAndWriteGIF(frames []*image.Paletted, stem string, delayCs int, loop 
 }
 
 // writeWebp (off-thread) writes the assembled animated WebP to recordings\<stem>.webp.
-func writeWebp(data []byte, stem string) exportResult {
-	dir := recordingsDir()
+func writeWebp(dir string, data []byte, stem string) exportResult {
 	if dir == "" {
 		return exportResult{msg: "WebP export failed: no recordings folder."}
 	}
@@ -1009,11 +986,10 @@ func writeWebp(data []byte, stem string) exportResult {
 // pollGifExport delivers the off-thread encode result to the UI and, when the clipboard-copy option is on and the
 // export succeeded, puts the finished file on the OS clipboard.
 func (a *App) pollGifExport() {
-	if a.gifResultCh == nil {
+	if a.gifResult == nil {
 		return
 	}
-	select {
-	case res := <-a.gifResultCh:
+	if res, err, ok := a.gifResult.Take(); ok && err == nil {
 		line := res.msg
 		if res.path != "" && a.d.Prefs.Load().Export.CopyToClipboard {
 			if a.d.Desktop.CopyFileToClipboard(a.ctx.Window.Handle(), res.path) {
@@ -1021,7 +997,6 @@ func (a *App) pollGifExport() {
 			}
 		}
 		a.toast.Show(line, time.Now())
-	default:
 	}
 }
 
@@ -1034,8 +1009,7 @@ func (a *App) drawGifProgress(winW, winH int32) {
 	cx := winW / 2
 	cy := winH / 2
 
-	// Loading phase: an always-alive overlay with a Cancel that abandons the pending result. Cancelling drops the job;
-	// the loader's send lands in an unpolled buffer (gifLoadBuf always accepts) and the goroutine ends.
+	// Loading phase: an always-alive overlay with a Cancel that abandons the pending result.
 	if j != nil && j.loading {
 		verb := "demo"
 		if strings.EqualFold(filepath.Ext(j.loadPath), recordingExt) {
@@ -1044,7 +1018,8 @@ func (a *App) drawGifProgress(winW, winH int32) {
 		c.Text.Label(cx-120, cy-30, "📖  Reading "+verb+"…", uikit.ColText)
 		c.Text.LabelClipped(cx-160, cy, 320, j.loadName, uikit.ColTextDim)
 		if c.Widgets.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
-			a.gif = nil // abandon the pending result; the goroutine finishes and dies
+			j.loadRes.Cancel()
+			a.gif = nil
 			a.gifExporting = false
 		}
 		return
@@ -1056,8 +1031,9 @@ func (a *App) drawGifProgress(winW, winH int32) {
 		c.Text.Label(cx-120, cy-30, "🔎  Checking server formats…", uikit.ColText)
 		c.Text.LabelClipped(cx-160, cy, 320, j.seedOriginTo, uikit.ColTextDim)
 		if c.Widgets.Button(uikit.ID("App.drawGifProgress/✕ Cancel"), sdl.Rect{X: cx - 60, Y: cy + 54, W: 120, H: btnH}, "✕ Cancel") {
+			j.seedDone.Cancel()
 			a.releaseExportGraph(j)
-			a.gif = nil // abandon the pending seed; the goroutine finishes and dies
+			a.gif = nil
 			a.gifExporting = false
 			a.endExportScaleBracket() // startSceneExport set the bracket before seeding
 		}

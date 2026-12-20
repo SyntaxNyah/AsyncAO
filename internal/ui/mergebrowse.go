@@ -7,6 +7,7 @@ package ui
 // is no "base folder".
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -88,10 +89,11 @@ func (a *App) startMergedBrowseLoad(dir string, keep func(string) bool) {
 		s.loadErr = mergedBrowseNoSources
 		return
 	}
-	go func(target string, mounts []string, keep func(string) bool) {
-		ents, more, errStr := listMergedMountDir(mounts, target, keep)
-		demoBrowser.res <- browseResult{dir: target, entries: ents, more: more, err: errStr}
-	}(dir, mounts, keep)
+	s := &demoBrowser
+	s.loading = s.res.Start("merged directory list", func(context.Context) (browseResult, error) {
+		ents, more, errStr := listMergedMountDir(mounts, dir, keep)
+		return browseResult{dir: dir, entries: ents, more: more, err: errStr}, nil
+	})
 }
 
 // listMergedMountDir lists one virtual directory across the mount folders, first spelling of a name winning.

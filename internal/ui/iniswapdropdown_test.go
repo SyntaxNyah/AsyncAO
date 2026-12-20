@@ -140,11 +140,12 @@ func TestCharacterChangeClearsTheDeclaredSide(t *testing.T) {
 func TestCharINIReloadKeepsThePosOverride(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
 	wireEmptyPackManager(t, a) // the success path warms the first sprites
-	a.charINIres = make(chan charINIFetch, 1)
+	scr := a.activeScreen()
+	ensureTestAsyncResult(a, &scr.charINIres)
 	a.draftRef().Iniswap = "phoenix" // worn folder, so the active character has a name
 	me := a.activeCharName()
 	land := func(side string) {
-		a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: me, ini: &courtroom.CharINI{Side: side}}
+		completeTestAsyncResult(t, a, &scr.charINIres, charINIFetch{key: a.activeState().serverKey, char: me, ini: &courtroom.CharINI{Side: side}})
 		a.pollCharINI()
 	}
 

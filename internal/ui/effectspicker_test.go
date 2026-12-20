@@ -584,20 +584,19 @@ func TestStaleRosterResultIsDropped(t *testing.T) {
 	a.activeState().urls = courtroom.NewURLBuilder("https://one.test/base")
 	a.themeAppliedGen = 7
 	key := a.overlayRosterKey("transitions")
-	a.overlayRosterRes = make(chan overlayRosterFetch, overlayManifestResCap)
-	a.overlayRosterInFlight = map[string]bool{key: true}
+	a.overlayRosterRes = map[string]*uikit.AsyncResult[overlayRosterFetch]{}
 
 	stale := &overlayRoster{
 		set:  theme.MergeOverlayFX([]string{"old theme fx"}),
 		art:  map[string]string{"old theme fx": "/themes/OLD/effects/x.webp"},
 		icon: map[string]string{},
 	}
-	a.overlayRosterRes <- overlayRosterFetch{key: key, gen: 6, roster: stale} // started a theme ago
+	completeTestOverlayRoster(t, a, key, overlayRosterFetch{key: key, gen: 6, roster: stale}) // started a theme ago
 	a.pollOverlayRosters()
 	if got, ok := a.overlayRosters[key]; ok {
 		t.Fatalf("a resolve from theme gen 6 landed under gen 7: %+v", got)
 	}
-	if a.overlayRosterInFlight[key] {
+	if a.overlayRosterRes[key] != nil {
 		t.Error("the fetch slot must be freed even when the result is dropped, or the folder can never resolve again")
 	}
 
@@ -607,13 +606,12 @@ func TestStaleRosterResultIsDropped(t *testing.T) {
 		art:  map[string]string{},
 		icon: map[string]string{},
 	}
-	a.overlayRosterInFlight[key] = true
-	a.overlayRosterRes <- overlayRosterFetch{key: key, gen: 7, roster: fresh}
+	completeTestOverlayRoster(t, a, key, overlayRosterFetch{key: key, gen: 7, roster: fresh})
 	a.pollOverlayRosters()
 	if a.overlayRosters[key] != fresh {
 		t.Fatalf("the current-gen resolve did not land: %+v", a.overlayRosters[key])
 	}
-	if a.overlayRosterInFlight[key] {
+	if a.overlayRosterRes[key] != nil {
 		t.Error("a landed resolve must free its fetch slot")
 	}
 }
@@ -631,7 +629,7 @@ func TestOverlayManifestFetchedOncePerFolderAndMissesAreCached(t *testing.T) {
 	if r := a.overlayRosterFor("transitions"); r != nil {
 		t.Fatalf("a cold folder must answer nil while it resolves, got %+v", r)
 	}
-	if !a.overlayRosterInFlight[key] {
+	if a.overlayRosterRes[key] == nil {
 		t.Fatal("no resolve was started for a cold folder")
 	}
 	// Ask again (memo dropped, as a landed char.ini or a new speaker would do):
@@ -651,18 +649,16 @@ func TestOverlayManifestFetchedOncePerFolderAndMissesAreCached(t *testing.T) {
 	if a.overlayRosters[key] == nil {
 		t.Fatal("the resolve never landed")
 	}
-	// Exactly ONE goroutine ran: a second would have queued a second result.
-	select {
-	case extra := <-a.overlayRosterRes:
-		t.Fatalf("a second resolve ran for the same folder: %+v", extra)
-	default:
+	// Exactly ONE goroutine ran: the landed result left no second in-flight entry.
+	if len(a.overlayRosterRes) != 0 {
+		t.Fatalf("a second resolve is still in flight: %v", a.overlayRosterRes)
 	}
 	// A MISS caches: the settled (empty) roster answers, and nothing re-resolves.
 	a.overlayInvalidateMemos()
 	if r := a.overlayRosterFor("transitions"); r == nil {
 		t.Fatal("a settled miss must answer from the cache, not re-resolve")
 	}
-	if a.overlayRosterInFlight[key] {
+	if a.overlayRosterRes[key] != nil {
 		t.Error("a settled folder must hold no fetch slot")
 	}
 }

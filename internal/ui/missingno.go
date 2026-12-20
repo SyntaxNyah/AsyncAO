@@ -6,6 +6,7 @@ package ui
 // copied verbatim) is embedded, decoded once at startup and uploaded under render.MissingKey.
 
 import (
+	"context"
 	_ "embed"
 	"fmt"
 	"os"
@@ -73,53 +74,32 @@ func (a *App) reloadErrorSprite() {
 // loadErrorSprite loads the custom placeholder from path off-thread (hard rule 2), landing the result on
 // errorSpriteRes for pollErrorSprite.
 func (a *App) loadErrorSprite(path string) {
-	go func() {
+	if old, _, ok := a.errorSpriteRes.Take(); ok && old.dec != nil {
+		old.dec.Release()
+	}
+	a.errorSpriteRes.Start("custom missing-sprite load", func(context.Context) (errorSpriteLoad, error) {
 		b, err := os.ReadFile(path)
 		if err != nil {
-			a.deliverErrorSprite(errorSpriteLoad{err: err})
-			return
+			return errorSpriteLoad{err: err}, nil
 		}
 		if len(b) == 0 {
-			a.deliverErrorSprite(errorSpriteLoad{err: fmt.Errorf("file is empty")})
-			return
+			return errorSpriteLoad{err: fmt.Errorf("file is empty")}, nil
 		}
 		if len(b) > errorSpriteMaxBytes {
-			a.deliverErrorSprite(errorSpriteLoad{err: fmt.Errorf("file is too large (%d bytes, max %d)", len(b), errorSpriteMaxBytes)})
-			return
+			return errorSpriteLoad{err: fmt.Errorf("file is too large (%d bytes, max %d)", len(b), errorSpriteMaxBytes)}, nil
 		}
 		dec, derr := assets.DecodeImage(b, false) // static: one frame, like the embedded default
 		if derr != nil {
-			a.deliverErrorSprite(errorSpriteLoad{err: derr})
-			return
+			return errorSpriteLoad{err: derr}, nil
 		}
-		a.deliverErrorSprite(errorSpriteLoad{dec: dec})
-	}()
-}
-
-// deliverErrorSprite hands a load result to the render thread. A stale result already in the buffer is dropped and
-// its decoded page released; Release only returns buffers to a sync.Pool, so it is safe off-thread.
-func (a *App) deliverErrorSprite(res errorSpriteLoad) {
-	for {
-		select {
-		case a.errorSpriteRes <- res:
-			return
-		default:
-			select {
-			case old := <-a.errorSpriteRes:
-				if old.dec != nil {
-					old.dec.Release()
-				}
-			default:
-			}
-		}
-	}
+		return errorSpriteLoad{dec: dec}, nil
+	})
 }
 
 // pollErrorSprite installs a landed custom-placeholder load on the render thread. On success it uploads over
 // render.MissingKey; on failure it records the Settings error, pushes a debug line and keeps the current page.
 func (a *App) pollErrorSprite() {
-	select {
-	case res := <-a.errorSpriteRes:
+	if res, err, ok := a.errorSpriteRes.Take(); ok && err == nil {
 		if res.err != nil {
 			a.errorSpriteErr = res.err.Error()
 			a.pushDebug("Custom missing-sprite image failed to load: " + res.err.Error())
@@ -137,7 +117,6 @@ func (a *App) pollErrorSprite() {
 		} else if res.dec != nil {
 			res.dec.Release()
 		}
-	default:
 	}
 }
 
@@ -201,16 +180,14 @@ func (a *App) browseForErrorSprite() {
 		Location: location,
 		Filters:  errorSpriteFilters,
 	}, func(paths []string, err error) {
-		// errorSpritePickBusy leaves the channel's one place free, so SDL's callback never blocks here.
-		settings.errorSpritePickRes <- dialogPick{paths: paths, err: err}
-		a.Scheduler.Invalidate(reasonDamage)
+		pick := dialogPick{paths: paths, err: err}
+		settings.errorSpritePickRes.Start("missing-sprite image pick", func(context.Context) (dialogPick, error) { return pick, nil })
 	})
 }
 
 // pollErrorSpritePick switches the custom image on with the picked file and loads it.
 func (a *App) pollErrorSpritePick() {
-	select {
-	case pick := <-settings.errorSpritePickRes:
+	if pick, err, ok := settings.errorSpritePickRes.Take(); ok && err == nil {
 		settings.errorSpritePickBusy = false
 		switch {
 		case pick.err != nil:
@@ -222,6 +199,5 @@ func (a *App) pollErrorSpritePick() {
 			})
 			a.reloadErrorSprite()
 		}
-	default:
 	}
 }

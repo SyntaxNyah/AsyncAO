@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/config"
 	"github.com/SyntaxNyah/AsyncAO/internal/helper/value"
@@ -141,18 +140,9 @@ func TestPanelFontsCoverEveryPanelRow(t *testing.T) {
 // the render thread would actually be holding.
 func awaitThemeApply(t *testing.T, a *App) {
 	t.Helper()
-	gen := a.applyThemeAsync()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if res := a.themeRes.Load(); res != nil && res.gen >= gen {
-			a.pollThemeApply()
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("theme apply did not publish a result")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	job := a.applyThemeAsync()
+	waitTestAsyncResult(t, job.result)
+	a.pollThemeApply()
 }
 
 // TestPanelSizeAcceptsATwoDigitNumber is the regression pin for the reported

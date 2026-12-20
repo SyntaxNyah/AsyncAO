@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,8 +19,6 @@ import (
 // a network drive would freeze the UI).
 
 const (
-	// browseResCap is 1: single-flight on browse.loading means one result in flight, so the loader never blocks.
-	browseResCap = 1
 	// maxBrowseEntries caps the rows per directory (hard rule 4); past it a single "and N more" row shows the overflow.
 	maxBrowseEntries = 2000
 	// browseRowH is one row's pitch, matching the maker picker's rows.
@@ -69,7 +68,7 @@ type demoBrowserState struct {
 	loadErr string
 	scroll  int32
 	// res carries the loader's result to the render thread; drained in drawDemoBrowser.
-	res chan browseResult
+	res *uikit.AsyncResult[browseResult]
 	// Quick-jump targets, resolved once at open so the draw never touches the filesystem.
 	homeDir, downloadsDir, desktopDir, recDir string
 }
@@ -82,7 +81,11 @@ type browseResult struct {
 	err     string
 }
 
-var demoBrowser = demoBrowserState{res: make(chan browseResult, browseResCap)}
+func newDemoBrowserState(wake func()) demoBrowserState {
+	return demoBrowserState{res: uikit.NewAsyncResult[browseResult](wake)}
+}
+
+var demoBrowser = newDemoBrowserState(uikit.PushWake)
 
 var demoBrowserLayerID = uikit.ID("App.drawDemoBrowser/layer")
 
@@ -102,7 +105,7 @@ func (a *App) openDemoBrowserFor(purpose browsePurpose) {
 	} else {
 		s.downloadsDir, s.desktopDir = "", ""
 	}
-	s.recDir = recordingsDir()
+	s.recDir = a.d.RecordingsDir
 	// Switching path models drops the remembered dir, since neither is meaningful to the other; the filesystem browser
 	// restarts at home, because "" would open the drives view.
 	if merged := purpose == purposeEvidenceImage; s.merged != merged {
@@ -123,6 +126,8 @@ func (a *App) openDemoBrowserFor(purpose browsePurpose) {
 
 func (a *App) closeDemoBrowser() {
 	a.ctx.Layers.Close(demoBrowserLayerID)
+	demoBrowser.res.Cancel()
+	demoBrowser.loading = false
 	demoBrowser.purpose = 0
 	demoBrowser.keep = nil
 }
@@ -136,7 +141,6 @@ func (a *App) navBrowseTo(dir string) {
 	s.dir = dir
 	s.scroll = 0
 	s.loadErr = ""
-	s.loading = true
 	// Captured: the loader must not touch a field the render thread owns.
 	keep := s.keep
 	if keep == nil {
@@ -147,15 +151,14 @@ func (a *App) navBrowseTo(dir string) {
 		a.startMergedBrowseLoad(dir, keep)
 		return
 	}
-	go func(target string, keep func(string) bool) {
-		ents, more, err := loadBrowseDir(target, keep)
+	s.loading = s.res.Start("directory list", func(context.Context) (browseResult, error) {
+		ents, more, err := loadBrowseDir(dir, keep)
 		errStr := ""
 		if err != nil {
 			errStr = err.Error()
 		}
-		// Cap 1 and single-flight: this send can never block.
-		s.res <- browseResult{dir: target, entries: ents, more: more, err: errStr}
-	}(dir, keep)
+		return browseResult{dir: dir, entries: ents, more: more, err: errStr}, nil
+	})
 }
 
 // loadBrowseDir reads one directory off the render thread;
@@ -359,13 +362,11 @@ func (a *App) drawDemoBrowser(id uikit.WidgetID, w, h int32) {
 	defer c.Layers.End()
 
 	// A result for a dir other than s.dir is superseded: clear loading but keep the current listing.
-	select {
-	case r := <-s.res:
+	if r, err, ok := s.res.Take(); ok && err == nil {
 		s.loading = false
 		if r.dir == s.dir {
 			s.entries, s.more, s.loadErr = r.entries, r.more, r.err
 		}
-	default:
 	}
 
 	// Clamped so it never overflows a tiny window.

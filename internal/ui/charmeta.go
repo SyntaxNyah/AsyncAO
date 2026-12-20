@@ -3,12 +3,12 @@ package ui
 import (
 	"context"
 	"strings"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/scene"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Remote-speaker char.ini metadata. The wire carries a blip name only from 2.10.2+ senders and never the chat skin,
@@ -18,11 +18,8 @@ import (
 const (
 	// charMetaCap bounds the cache; past it the map resets and refetching heals.
 	charMetaCap = 256
-	// charMetaResCap sizes the async result channel; senders never block, so a burst beyond it waits.
+	// charMetaResCap bounds the per-URL async results in flight.
 	charMetaResCap = 64
-	// charMetaRefetchAfter is how old an in-flight (done=false) marker must be before charMetaFor re-arms its fetch;
-	// a result dropped on channel overflow would otherwise leave done=false forever.
-	charMetaRefetchAfter = 5 * time.Second
 )
 
 // charMeta is the slice of a remote char.ini the live courtroom needs.
@@ -53,9 +50,6 @@ type charMeta struct {
 	// Empty until the fetch lands or when the ini has no emotes.
 	idle string
 	done bool // fetch settled (hit or miss) — misses cache too (no refetch loop)
-	// stamp is when an in-flight marker (done=false) was armed; charMetaFor re-arms a fetch once it goes stale.
-	// Zero for settled entries.
-	stamp time.Time
 }
 
 type charMetaFetch struct {
@@ -82,18 +76,11 @@ func (a *App) charMetaFor(urls courtroom.URLBuilder, char string) charMeta {
 	}
 	url := urls.CharFolder(char) + charINIFileName
 	if m, ok := a.charMetaCache[url]; ok {
-		// A settled entry is final. A stale in-flight marker lost its result on overflow: re-arm the fetch.
-		if m.done || time.Since(m.stamp) < charMetaRefetchAfter {
-			return m
-		}
+		return m
 	}
-	if a.charMetaCache == nil {
-		a.charMetaCache = make(map[string]charMeta, charMetaCap)
+	if _, loading := a.charMetaRes[url]; loading {
+		return charMeta{}
 	}
-	if len(a.charMetaCache) >= charMetaCap {
-		a.charMetaCache = make(map[string]charMeta, charMetaCap) // reset: it's a cache, refetch heals
-	}
-	a.charMetaCache[url] = charMeta{stamp: time.Now()} // in-flight marker: one fetch per URL
 	a.charMetaFetchOne(url, char)
 	return charMeta{}
 }
@@ -104,18 +91,25 @@ func (a *App) charMetaFor(urls courtroom.URLBuilder, char string) charMeta {
 // finished answer.
 func (a *App) charMetaFetchOne(url, char string) {
 	if a.charMetaRes == nil {
-		a.charMetaRes = make(chan charMetaFetch, charMetaResCap)
+		a.charMetaRes = make(map[string]*uikit.AsyncResult[charMetaFetch], charMetaResCap)
 	}
-	// Capture the media system and result channel before the goroutine: a test or torn-down App has none, and the
+	if _, loading := a.charMetaRes[url]; loading || len(a.charMetaRes) >= charMetaResCap {
+		return
+	}
+	// Capture the media system and URLs before the goroutine: a test or torn-down App has none, and the
 	// goroutine must not read a.d fields that can be nil or reassigned after it starts.
 	mgr := a.d.Media
 	if mgr == nil {
 		return
 	}
 	ub := a.activeState().urls // captured too: the goroutine must not read a.activeState().urls after spawn
-	resCh := a.charMetaRes
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), smallFetchTimeout)
+	if len(a.charMetaCache) >= charMetaCap {
+		a.charMetaCache = make(map[string]charMeta, charMetaCap) // reset: it's a cache, refetch heals
+	}
+	result := uikit.NewAsyncResult[charMetaFetch](a.asyncWake)
+	a.charMetaRes[url] = result
+	result.Start("character metadata", func(ctx context.Context) (charMetaFetch, error) {
+		ctx, cancel := context.WithTimeout(ctx, smallFetchTimeout)
 		defer cancel()
 		res := charMetaFetch{url: url, showname: char} // no ini ⇒ get_showname's unreadable-ini answer
 		// Layered: a user testing their own character from a mounted folder must see the ini they are editing.
@@ -154,36 +148,33 @@ func (a *App) charMetaFetchOne(url, char string) {
 				}
 			}
 		}
-		select {
-		case resCh <- res:
-		default: // burst overflow: drop — the miss marker stays, a later session refetches
-		}
-	}()
+		return res, nil
+	})
 }
 
 // pollCharMeta drains landed char.ini fetches into the cache once per frame.
 func (a *App) pollCharMeta() {
-	if a.charMetaRes == nil {
-		return
-	}
-	for {
-		select {
-		case res := <-a.charMetaRes:
-			if a.charMetaCache == nil {
-				a.charMetaCache = make(map[string]charMeta, charMetaCap)
-			}
-			a.charMetaCache[res.url] = charMeta{
-				blips: res.blips, chat: res.chat, effects: res.effects,
-				realization: res.realization, scaling: res.scaling,
-				showname: res.showname, idle: res.idle, done: true,
-				chatMsgRGB: res.chatMsgRGB, chatMsgHas: res.chatMsgHas,
-				chatNameRGB: res.chatNameRGB, chatNameHas: res.chatNameHas,
-			}
-			// Our own character's effects folder may have just arrived: drop the picker's per-frame memos.
-			a.overlayInvalidateMemos()
-		default:
-			return
+	for url, result := range a.charMetaRes {
+		res, err, ok := result.Take()
+		if !ok {
+			continue
 		}
+		delete(a.charMetaRes, url)
+		if err != nil {
+			res.url = url
+		}
+		if a.charMetaCache == nil || len(a.charMetaCache) >= charMetaCap {
+			a.charMetaCache = make(map[string]charMeta, charMetaCap)
+		}
+		a.charMetaCache[res.url] = charMeta{
+			blips: res.blips, chat: res.chat, effects: res.effects,
+			realization: res.realization, scaling: res.scaling,
+			showname: res.showname, idle: res.idle, done: true,
+			chatMsgRGB: res.chatMsgRGB, chatMsgHas: res.chatMsgHas,
+			chatNameRGB: res.chatNameRGB, chatNameHas: res.chatNameHas,
+		}
+		// Our own character's effects folder may have just arrived: drop the picker's per-frame memos.
+		a.overlayInvalidateMemos()
 	}
 }
 

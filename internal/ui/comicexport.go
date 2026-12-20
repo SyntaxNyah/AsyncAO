@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -118,8 +119,10 @@ func (a *App) finishComicExport(j *gifExportJob) {
 	capped := j.captured >= maxComicPanels && j.idx < len(j.events) // hit the page cap with lines left
 	stem := j.name + "-comic-" + time.Now().Format("20060102-150405")
 	a.toast.Show(fmt.Sprintf("Encoding comic (%d panels)…", len(panels)), time.Now())
-	ch := a.gifResultCh
-	go func() { ch <- composeAndWriteComic(panels, stem, capped) }()
+	dir := a.d.RecordingsDir
+	a.gifResult.Start("comic export", func(context.Context) (exportResult, error) {
+		return composeAndWriteComic(dir, panels, stem, capped), nil
+	})
 }
 
 // paginateComic splits panels into in-order pages of at most perPage, or nil for no panels.
@@ -139,12 +142,11 @@ func paginateComic(panels []*image.RGBA, perPage int) [][]*image.RGBA {
 }
 
 // composeAndWriteComic (off-thread) writes <stem>.png, or <stem>-pN.png per page; returns the result and first path.
-func composeAndWriteComic(panels []*image.RGBA, stem string, capped bool) exportResult {
+func composeAndWriteComic(dir string, panels []*image.RGBA, stem string, capped bool) exportResult {
 	pages := paginateComic(panels, comicPanelsPerPage)
 	if len(pages) == 0 {
 		return exportResult{msg: "Comic export failed: no panels."}
 	}
-	dir := recordingsDir()
 	if dir == "" {
 		return exportResult{msg: "Comic export failed: no recordings folder."}
 	}

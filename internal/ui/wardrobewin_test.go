@@ -336,8 +336,7 @@ func TestWardrobeWearWithNoCharacterTakesAFreeSlotFirst(t *testing.T) {
 	a.draftRef().Iniswap = ""
 	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewViewport(nil, false)
-	const charINILoads = 2 // entering and then wearing each load a char.ini, and nothing polls them here
-	a.charINIres = make(chan charINIFetch, charINILoads)
+	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	a.activeState().sess.Chars[0].Taken = true
 	a.activeState().room, a.screen = nil, ScreenCharSelect
 	if !a.wardrobeWear("Godot") {
@@ -361,12 +360,11 @@ func TestWardrobeWearWithEveryCharacterTakenWearsNothing(t *testing.T) {
 // wardrobeClickTestApp is an offline App whose pointer rests on a Wardrobe card; slot 1 (Maya) is free.
 func wardrobeClickTestApp(t *testing.T, single bool) (*App, sdl.Rect) {
 	t.Helper()
-	const charINILoads = 2
 	a := emotePreviewFollowTestApp(t) // switching enters the courtroom, which fetches the char.ini
 	a.draftRef().Iniswap = ""
 	joinGivingServer(a, "Phoenix", "Maya")
 	a.d.Viewport = render.NewViewport(nil, false)
-	a.charINIres = make(chan charINIFetch, charINILoads)
+	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	a.activeState().room, a.screen = nil, ScreenCharSelect
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.WardrobeSingleClick = single })
 	const side = 100
@@ -435,8 +433,7 @@ func iniswapWearingApp(t *testing.T) *App {
 	t.Cleanup(cleanup)
 	a.activeState().sess = courtroom.NewOfflineSession("Phoenix")
 	a.activeState().sess.MyCharID = 0
-	const charINILoads = 2 // wearing and taking off each load a char.ini, and nothing polls them here
-	a.charINIres = make(chan charINIFetch, charINILoads)
+	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	a.ward.store = config.OpenWardrobe(filepath.Join(t.TempDir(), config.WardrobeFileName), nil)
 	t.Cleanup(func() { _ = a.ward.store.Close() })
 	a.setIniswap("Godot")
@@ -494,8 +491,7 @@ func charSelectApp(t *testing.T) *App {
 	t.Helper()
 	a, cleanup := stageFrameDrivenApp(t)
 	t.Cleanup(cleanup)
-	const charINILoads = 4 // each pick loads a char.ini, and nothing polls them here
-	a.charINIres = make(chan charINIFetch, charINILoads)
+	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.ThemeLayoutOn = false })
 	joinGivingServer(a, "Phoenix", "Maya", "Godot")
 	a.activeState().sess.Chars[1].Taken = true

@@ -37,7 +37,7 @@ func packApp(t *testing.T, files map[string]string) *App {
 
 	a.activeState().urls = courtroom.NewURLBuilder(packAppOrigin)
 	a.activeState().sess = &courtroom.Session{}
-	a.charINIres = make(chan charINIFetch, 1)
+	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	return a
 }
 

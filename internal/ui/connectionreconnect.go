@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/connection"
@@ -13,9 +14,10 @@ import (
 
 // pendingReconnect is one off-thread dial for a reconnecting connection; its result is picked up on the main thread.
 type pendingReconnect struct {
-	conn   *connection.Connection
-	res    chan reconnectDialResult
-	cancel context.CancelFunc
+	conn      *connection.Connection
+	res       *uikit.AsyncResult[reconnectDialResult]
+	cancel    context.CancelFunc
+	cancelled atomic.Bool
 }
 
 type reconnectDialResult struct {
@@ -118,15 +120,20 @@ func (a *App) reconnectDialFor(c *connection.Connection) *pendingReconnect {
 
 func (a *App) startReconnectDial(c *connection.Connection) {
 	ctx, cancel := context.WithTimeout(context.Background(), restoreDialTimeout)
-	p := &pendingReconnect{conn: c, res: make(chan reconnectDialResult, 1), cancel: cancel}
+	p := &pendingReconnect{conn: c, cancel: cancel}
+	p.res = uikit.NewAsyncResult[reconnectDialResult](func() {
+		a.asyncWake()
+		if p.cancelled.Load() {
+			p.closeLateResult()
+		}
+	})
 	a.reconnectDials = append(a.reconnectDials, p)
 	sockets := a.sockets()
-	go func() {
+	p.res.Start("server reconnect", func(context.Context) (reconnectDialResult, error) {
 		defer cancel()
 		sock, err := c.Redial(ctx, sockets)
-		p.res <- reconnectDialResult{sock: sock, err: err}
-		uikit.PushWake()
-	}()
+		return reconnectDialResult{sock: sock, err: err}, nil
+	})
 }
 
 // drainReconnectDials lands any finished retry dial. A failed dial advances the connection's backoff; a successful
@@ -137,8 +144,10 @@ func (a *App) drainReconnectDials() {
 	}
 	remaining := a.reconnectDials[:0]
 	for _, p := range a.reconnectDials {
-		select {
-		case r := <-p.res:
+		if r, err, ok := p.res.Take(); ok {
+			if err != nil {
+				r.err = err
+			}
 			p.cancel()
 			if r.err != nil || r.sock == nil {
 				if p.conn.Status().Phase == connection.Reconnecting {
@@ -162,7 +171,7 @@ func (a *App) drainReconnectDials() {
 			}
 			a.onConnectionReconnected(p.conn)
 			a.dialFinished(p.conn)
-		default:
+		} else {
 			remaining = append(remaining, p)
 		}
 	}
@@ -348,12 +357,16 @@ func (a *App) cancelReconnectDialFor(c *connection.Connection) {
 		}
 		a.reconnectDials = append(a.reconnectDials[:i], a.reconnectDials[i+1:]...)
 		a.dialFinished(c)
+		p.cancelled.Store(true)
 		p.cancel()
-		go func(res chan reconnectDialResult) {
-			if r := <-res; r.sock != nil {
-				r.sock.Close()
-			}
-		}(p.res)
+		p.closeLateResult()
 		return
+	}
+}
+
+// closeLateResult closes a socket that finished after its retry was cancelled.
+func (p *pendingReconnect) closeLateResult() {
+	if r, _, ok := p.res.Take(); ok && r.sock != nil {
+		r.sock.Close()
 	}
 }

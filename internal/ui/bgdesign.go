@@ -7,6 +7,7 @@ import (
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/theme"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 const (
@@ -30,40 +31,39 @@ func (a *App) backgroundDesign(url string) (*theme.INI, bool) {
 	if design, ok := a.bgDesigns[url]; ok {
 		return design, true
 	}
-	if a.bgDesignReading[url] || len(a.bgDesignReading) >= bgDesignReads || a.d.Media == nil {
+	if _, reading := a.bgDesignRes[url]; reading || len(a.bgDesignRes) >= bgDesignReads || a.d.Media == nil {
 		return nil, false
 	}
-	if a.bgDesignReading == nil {
-		a.bgDesignReading = make(map[string]bool, bgDesignReads)
-		a.bgDesignRes = make(chan bgDesignRead, bgDesignReads)
+	if a.bgDesignRes == nil {
+		a.bgDesignRes = make(map[string]*uikit.AsyncResult[bgDesignRead], bgDesignReads)
 	}
-	a.bgDesignReading[url] = true
-	mgr, res := a.d.Media, a.bgDesignRes
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), bgDesignTimeout)
+	mgr := a.d.Media
+	result := uikit.NewAsyncResult[bgDesignRead](a.asyncWake)
+	a.bgDesignRes[url] = result
+	result.Start("background design read", func(ctx context.Context) (bgDesignRead, error) {
+		ctx, cancel := context.WithTimeout(ctx, bgDesignTimeout)
 		defer cancel()
 		var design *theme.INI
 		// Layered: a pack in the user's own folders ships its design.ini beside its art.
 		if data, err := assets.Raw(ctx, mgr, url); err == nil {
 			design, _ = theme.ParseINI(bytes.NewReader(data))
 		}
-		res <- bgDesignRead{url, design}
-	}()
+		return bgDesignRead{url, design}, nil
+	})
 	return nil, false
 }
 
 // pollBackgroundDesigns takes the finished design.ini reads.
 func (a *App) pollBackgroundDesigns() {
-	for {
-		select {
-		case r := <-a.bgDesignRes:
-			delete(a.bgDesignReading, r.url)
-			if a.bgDesigns == nil || len(a.bgDesigns) >= bgDesignCap {
-				a.bgDesigns = make(map[string]*theme.INI, bgDesignCap)
-			}
-			a.bgDesigns[r.url] = r.design
-		default:
-			return
+	for url, result := range a.bgDesignRes {
+		r, _, ok := result.Take()
+		if !ok {
+			continue
 		}
+		delete(a.bgDesignRes, url)
+		if a.bgDesigns == nil || len(a.bgDesigns) >= bgDesignCap {
+			a.bgDesigns = make(map[string]*theme.INI, bgDesignCap)
+		}
+		a.bgDesigns[r.url] = r.design
 	}
 }

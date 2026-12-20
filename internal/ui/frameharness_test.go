@@ -209,15 +209,16 @@ func driveDrawEscape(c *uikit.Ctx, draw func()) {
 // frame.
 func driveUntilThemeApplied(t *testing.T, a *App) {
 	t.Helper()
-	gen := a.applyThemeAsync()
+	before := a.themeAppliedGen
+	a.applyThemeAsync()
 	for i := 0; i < frameHarnessApplyFrames; i++ {
 		driveFrame(a)
-		if a.themeAppliedGen >= gen {
+		if a.themeAppliedGen > before {
 			return
 		}
 	}
-	t.Fatalf("no theme apply landed in %d real frames (generation %d, applied %d) — "+
-		"App.Frame is not draining the apply result", frameHarnessApplyFrames, gen, a.themeAppliedGen)
+	t.Fatalf("no theme apply landed in %d real frames (before %d, applied %d) — "+
+		"App.Frame is not draining the apply result", frameHarnessApplyFrames, before, a.themeAppliedGen)
 }
 
 // ---------------------------------------------------------------------------
@@ -538,6 +539,9 @@ func newTestApp(t testing.TB, kind testAppKind, a *App) *App {
 	t.Helper()
 	if a == nil {
 		a = &App{}
+	}
+	if a.d.RecordingsDir == "" {
+		a.d.RecordingsDir = filepath.Join(t.TempDir(), "recordings")
 	}
 	if a.appState == nil && len(a.tabs) == 0 {
 		a.appState = &sessionState{}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
 
 	"encoding/json"
@@ -408,6 +409,7 @@ func TestContentProbeFoundMissing(t *testing.T) {
 // bytes verbatim.
 func TestPackageBundleLayout(t *testing.T) {
 	withExeDataRoot(t)
+	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	sprite := pngBytes()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Serve the sprite as .webp — the FIRST candidate in the diagnostic full
@@ -423,12 +425,8 @@ func TestPackageBundleLayout(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	// PackageContentBundle writes under recordingsDir() (the test-binary's dir);
-	// register the bundle folder for cleanup so the exe dir isn't polluted.
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
+	// PackageContentBundle writes under the App's injected recordings folder.
+	dir := a.d.RecordingsDir
 	// Clean any stale folder so the pre-computed path matches the one packaging
 	// picks (nextBundleDir is deterministic over the current dir state).
 	base := filepath.Join(dir, "myscene"+contentBundleSuffix)
@@ -436,7 +434,6 @@ func TestPackageBundleLayout(t *testing.T) {
 	bundle := nextBundleDir(dir, "myscene")
 	t.Cleanup(func() { _ = os.RemoveAll(bundle) })
 
-	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	rec := &sceneRecording{
 		Origin:  srv.URL + "/",
 		StartBg: "courtroom",
@@ -488,9 +485,9 @@ func TestPackageBundleLayout(t *testing.T) {
 // closed cancel channel leaves no folder at all and reports that nothing was kept.
 func TestWriteContentBundleCancelRemovesPartial(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "bundle")
-	cancel := make(chan struct{})
-	close(cancel)
-	res := writeContentBundleCancel(nil, dest, "scene", &sceneRecording{}, nil, nil, cancel)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	res := writeContentBundleCancel(nil, dest, "scene", &sceneRecording{}, nil, nil, ctx)
 	if _, err := os.Stat(dest); !os.IsNotExist(err) {
 		t.Errorf("cancelled write must leave no folder; Stat err=%v", err)
 	}
@@ -527,18 +524,14 @@ func TestCancelContentJobStopsPackaging(t *testing.T) {
 	old := packageWriteBundle
 	started := make(chan struct{})
 	sawCancel := make(chan struct{})
-	packageWriteBundle = func(_ *media.Manager, _, _ string, _ *sceneRecording, _, _ []string, cancel <-chan struct{}) contentPackageResult {
+	packageWriteBundle = func(_ *media.Manager, _, _ string, _ *sceneRecording, _, _ []string, ctx context.Context) contentPackageResult {
 		close(started)
-		<-cancel
+		<-ctx.Done()
 		close(sawCancel)
 		return contentPackageResult{msg: "Packaging cancelled."}
 	}
 	t.Cleanup(func() { packageWriteBundle = old })
 
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), true)
 	rec := &sceneRecording{Version: recordingVersion, Origin: "http://example.invalid/", StartBg: "courtroom", Events: []recEvent{msgEvent("Phoenix", "normal", "", "", "")}}
 	if !a.StartContentReport(rec, "cancelslow") {
@@ -726,14 +719,11 @@ func TestCancelMidPackageLeakFree(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
+	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
+	dir := a.d.RecordingsDir
 	cancelBundle := filepath.Join(dir, "cancelpkg"+contentBundleSuffix)
 	_ = os.RemoveAll(cancelBundle)
 	t.Cleanup(func() { _ = os.RemoveAll(cancelBundle) })
-	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
 	rec := &sceneRecording{
 		Origin: srv.URL + "/", StartBg: "courtroom",
 		Events: []recEvent{msgEvent("Phoenix", "normal", "", "", "")},
@@ -819,11 +809,11 @@ func armRecording(a *App, origin string, events []recEvent) {
 	a.recActive = true
 }
 
-// newestAorec returns the newest .aorec filename under recordingsDir() whose stem
+// newestAorec returns the newest .aorec filename under the App's recordings folder whose stem
 // isn't in the `before` set — the file stopRecording just wrote. "" if none.
-func newestAorec(t *testing.T, before map[string]bool) string {
+func newestAorec(t *testing.T, a *App, before map[string]bool) string {
 	t.Helper()
-	dir := recordingsDir()
+	dir := a.d.RecordingsDir
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return ""
@@ -840,18 +830,18 @@ func newestAorec(t *testing.T, before map[string]bool) string {
 }
 
 // waitForNewAorec polls until a new .aorec (not in `before`) appears under
-// recordingsDir(), returning its filename or "" on timeout — the write is async
+// the App's recordings folder, returning its filename or "" on timeout — the write is async
 // (saveSceneRecording defers the WriteFile to a goroutine).
-func waitForNewAorec(t *testing.T, before map[string]bool, d time.Duration) string {
+func waitForNewAorec(t *testing.T, a *App, before map[string]bool, d time.Duration) string {
 	t.Helper()
 	deadline := time.Now().Add(d)
 	for time.Now().Before(deadline) {
-		if name := newestAorec(t, before); name != "" {
+		if name := newestAorec(t, a, before); name != "" {
 			return name
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	return newestAorec(t, before)
+	return newestAorec(t, a, before)
 }
 
 // driveAutoBundleToDone pumps tickContentJob until the auto-build clears the job
@@ -875,18 +865,14 @@ func driveAutoBundleToDone(t *testing.T, a *App) {
 // found asset at its origin-relative path + the bundled .aorec + the gap list.
 func TestStopRecordingAutoBundlesWithAssets(t *testing.T) {
 	withExeDataRoot(t)
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
-	_, origin := autoBundleServer(t)
-
 	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
+	dir := a.d.RecordingsDir
+	_, origin := autoBundleServer(t)
 	if !a.d.Prefs.Load().RecordingsKeepAssets {
 		t.Fatal("pref must default ON for this test")
 	}
 
-	before := existingAorecs(t)
+	before := existingAorecs(t, a)
 	armRecording(a, origin, []recEvent{
 		msgEvent("Phoenix", "normal", "", "", ""),
 		msgEvent("Ghost", "normal", "", "", ""), // 404s — proves partial bundles still land
@@ -895,7 +881,7 @@ func TestStopRecordingAutoBundlesWithAssets(t *testing.T) {
 
 	// The .aorec write is async (saveSceneRecording defers the WriteFile); poll
 	// for the newly-written file to appear so its stem is known.
-	name := waitForNewAorec(t, before, 5*time.Second)
+	name := waitForNewAorec(t, a, before, 5*time.Second)
 	if name == "" {
 		t.Fatal("stopRecording wrote no .aorec")
 	}
@@ -945,23 +931,19 @@ func TestStopRecordingAutoBundlesWithAssets(t *testing.T) {
 // job is started (zero behavior change for anyone who turns it off).
 func TestStopRecordingPrefOffNoBundle(t *testing.T) {
 	withExeDataRoot(t)
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
-	_, origin := autoBundleServer(t)
-
 	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
+	dir := a.d.RecordingsDir
+	_, origin := autoBundleServer(t)
 	a.d.Prefs.Update(func(sn *config.Settings) { sn.RecordingsKeepAssets = false })
 
-	before := existingAorecs(t)
+	before := existingAorecs(t, a)
 	armRecording(a, origin, []recEvent{msgEvent("Phoenix", "normal", "", "", "")})
 	a.stopRecording()
 
 	if a.content != nil {
 		t.Fatal("pref OFF must start NO content job")
 	}
-	name := waitForNewAorec(t, before, 5*time.Second)
+	name := waitForNewAorec(t, a, before, 5*time.Second)
 	if name == "" {
 		t.Fatal("the flat .aorec must still be written with the pref off")
 	}
@@ -982,19 +964,16 @@ func TestStopRecordingPrefOffNoBundle(t *testing.T) {
 // .aorec lands, no job starts, no toast is stomped.
 func TestStopRecordingEmptyOriginNoBundle(t *testing.T) {
 	withExeDataRoot(t)
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
 	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false) // pref default ON
-	before := existingAorecs(t)
+	dir := a.d.RecordingsDir
+	before := existingAorecs(t, a)
 	armRecording(a, "", []recEvent{msgEvent("Phoenix", "normal", "", "", "")}) // no origin
 	a.stopRecording()
 
 	if a.content != nil {
 		t.Fatal("empty-origin recording must start NO content job")
 	}
-	name := waitForNewAorec(t, before, 5*time.Second)
+	name := waitForNewAorec(t, a, before, 5*time.Second)
 	if name == "" {
 		t.Fatal("flat .aorec must still be written for an offline recording")
 	}
@@ -1013,12 +992,9 @@ func TestStopRecordingEmptyOriginNoBundle(t *testing.T) {
 // second job, no queue) and the busy job is untouched.
 func TestStopRecordingSkipsWhenJobBusy(t *testing.T) {
 	withExeDataRoot(t)
-	dir := recordingsDir()
-	if dir == "" {
-		t.Skip("no recordings dir resolvable in this environment")
-	}
-	_, origin := autoBundleServer(t)
 	a := headlessProbeApp(t, network.NewClientNotFoundTTL(0, netproxy.Direct()), false)
+	dir := a.d.RecordingsDir
+	_, origin := autoBundleServer(t)
 
 	// Occupy the single content slot with an origin-missing report (it parks in
 	// phaseReport with contentBusy set — the simplest way to hold the slot).
@@ -1030,7 +1006,7 @@ func TestStopRecordingSkipsWhenJobBusy(t *testing.T) {
 		t.Fatal("holder job should be busy")
 	}
 
-	before := existingAorecs(t)
+	before := existingAorecs(t, a)
 	armRecording(a, origin, []recEvent{msgEvent("Phoenix", "normal", "", "", "")})
 	done := a.stopRecording()
 
@@ -1044,11 +1020,11 @@ func TestStopRecordingSkipsWhenJobBusy(t *testing.T) {
 	// The flat .aorec still lands (auto-build skip is silent, recording save intact).
 	// Wait on the write's own signal, not the filesystem — polling races the
 	// goroutine under the race detector.
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
+	waitTestAsyncResult(t, done)
+	if _, _, ok := done.Take(); !ok {
+		t.Fatal("recording write returned no result")
 	}
-	name := newestAorec(t, before)
+	name := newestAorec(t, a, before)
 	if name == "" {
 		t.Fatal("flat .aorec must still be written even when the auto-build is skipped")
 	}
@@ -1064,12 +1040,12 @@ func TestStopRecordingSkipsWhenJobBusy(t *testing.T) {
 	}
 }
 
-// existingAorecs snapshots the .aorec filenames already under recordingsDir() so a
+// existingAorecs snapshots the .aorec filenames already under the App's recordings folder so a
 // test can tell which file stopRecording newly wrote.
-func existingAorecs(t *testing.T) map[string]bool {
+func existingAorecs(t *testing.T, a *App) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}
-	dir := recordingsDir()
+	dir := a.d.RecordingsDir
 	if dir == "" {
 		return out
 	}

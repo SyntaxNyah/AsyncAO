@@ -22,18 +22,13 @@ import (
 const (
 	// overlayManifestCap bounds the settled roster cache per (origin, misc folder);
 	// past it the map resets and re-resolves.
-	// In-flight resolves live in overlayRosterInFlight so this reset can't spawn a duplicate that races the first.
+	// In-flight resolves live in overlayRosterRes so this reset can't spawn a duplicate that races the first.
 	overlayManifestCap = 16
 	// overlayRosterFetchCap bounds concurrent roster resolves (hard rule 4);
 	// at the cap a folder resolves a frame later.
 	overlayRosterFetchCap = 4
-	// overlayManifestResCap equals overlayRosterFetchCap,
-	// so the non-blocking send can never drop a result and strand a fetch.
-	overlayManifestResCap = overlayRosterFetchCap
 	// themeOverlayLoadCap bounds concurrent theme-tier art reads: a dropdown can ask for a dozen icons in one frame.
 	themeOverlayLoadCap = 2
-	// overlayTexResCap sizes the theme-tier art result channel.
-	overlayTexResCap = 8
 	// overlayNoneRow is the label AO2 prepends and selects (courtroom.cpp:5600-5604); we send "" for it, as webAO does
 	// (client.html:489-494), which every receiver clears on and which can't be a real effect name.
 	overlayNoneRow = "None"
@@ -105,17 +100,13 @@ func (a *App) overlayRosterFor(folder string) *overlayRoster {
 	}
 	key := a.overlayRosterKey(folder)
 	r, cached := a.overlayRosters[key]
-	if !cached && !a.overlayRosterInFlight[key] {
-		// Past the cap the settled cache resets;
-		// the in-flight set is never wiped, or this call could spawn a duplicate.
+	_, loading := a.overlayRosterRes[key]
+	if !cached && !loading {
+		// Past the cap the settled cache resets; the in-flight map is never wiped.
 		if len(a.overlayRosters) >= overlayManifestCap {
 			a.overlayRosters = nil
 		}
-		if len(a.overlayRosterInFlight) < overlayRosterFetchCap {
-			if a.overlayRosterInFlight == nil {
-				a.overlayRosterInFlight = make(map[string]bool, overlayRosterFetchCap)
-			}
-			a.overlayRosterInFlight[key] = true // exactly one resolve per key
+		if len(a.overlayRosterRes) < overlayRosterFetchCap {
 			a.overlayRosterFetchOne(key, folder)
 		}
 		r = nil
@@ -142,7 +133,7 @@ func (a *App) overlayInvalidateMemos() {
 // and is unknown at theme apply; walking every possible folder there would be speculative prefetch.
 func (a *App) overlayRosterFetchOne(key, folder string) {
 	if a.overlayRosterRes == nil {
-		a.overlayRosterRes = make(chan overlayRosterFetch, overlayManifestResCap)
+		a.overlayRosterRes = make(map[string]*uikit.AsyncResult[overlayRosterFetch], overlayRosterFetchCap)
 	}
 	// Snapshot on the render thread: goroutine pref reads race the debounced saver. The theme is the object
 	// pollThemeApply published, not a reload.
@@ -155,8 +146,9 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 	}
 	mgr := a.d.Media
 	// Captured so the worker reads nothing off App (hard rule 8).
-	res := a.overlayRosterRes
-	go func() {
+	result := uikit.NewAsyncResult[overlayRosterFetch](a.asyncWake)
+	a.overlayRosterRes[key] = result
+	result.Start("effect overlay roster", func(ctx context.Context) (overlayRosterFetch, error) {
 		roster := &overlayRoster{
 			art:  map[string]string{},
 			icon: map[string]string{},
@@ -175,7 +167,7 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 		// misc/<folder>/effects.ini, the one origin rung; a miss caches with the roster, so a pack is asked once.
 		var remoteNames []string
 		if manifestURL != "" && mgr != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), overlayFetchTimeout)
+			ctx, cancel := context.WithTimeout(ctx, overlayFetchTimeout)
 			// Layered: a pack in the user's own folders ships its effects.ini beside its art.
 			if data, ferr := assets.Raw(ctx, mgr, manifestURL); ferr == nil {
 				if remote, perr := theme.ParseOverlayFX(bytes.NewReader(data)); perr == nil {
@@ -212,12 +204,8 @@ func (a *App) overlayRosterFetchOne(key, folder string) {
 				}
 			}
 		}
-		select {
-		case res <- overlayRosterFetch{key: key, gen: gen, roster: roster}:
-		default:
-			// Unreachable while the caps are equal; kept so a future cap change cannot deadlock the goroutine.
-		}
-	}()
+		return overlayRosterFetch{key: key, gen: gen, roster: roster}, nil
+	})
 }
 
 // pollOverlayRosters drains landed resolves and theme-tier art, and runs the right-click preview's close edge.
@@ -227,50 +215,39 @@ func (a *App) pollOverlayRosters() {
 	// One sprite-preview box per frame: set by whichever site draws it and cleared here, ahead of every screen draw.
 	a.emoteGridDrewPreview = false
 	a.overlayPreviewCloseEdge()
-	if a.overlayRosterRes != nil {
-		for drained := false; !drained; {
-			select {
-			case res := <-a.overlayRosterRes:
-				// Freed whatever the verdict: a dropped result must still let the key resolve again.
-				delete(a.overlayRosterInFlight, res.key)
-				if res.gen != a.themeAppliedGen {
-					// A theme apply landed in flight, so these paths and names belong to the previous theme;
-					// overlayRosterFor
-					// already dropped the map, so the next ask re-resolves. != says "not the theme on screen" and
-					// survives a counter reset.
-					continue
-				}
-				if a.overlayRosters == nil {
-					a.overlayRosters = make(map[string]*overlayRoster, overlayManifestCap)
-				}
-				a.overlayRosters[res.key] = res.roster
-				a.overlayInvalidateMemos()
-				a.overlayIconPagesReset() // the row count just changed; cachedPage keys by INDEX
-			default:
-				drained = true
-			}
+	for key, result := range a.overlayRosterRes {
+		res, err, ok := result.Take()
+		if !ok {
+			continue
 		}
+		delete(a.overlayRosterRes, key)
+		if err != nil || res.gen != a.themeAppliedGen {
+			// A theme apply landed in flight, so these paths and names belong to the previous theme; the next ask re-resolves.
+			continue
+		}
+		if a.overlayRosters == nil {
+			a.overlayRosters = make(map[string]*overlayRoster, overlayManifestCap)
+		}
+		a.overlayRosters[res.key] = res.roster
+		a.overlayInvalidateMemos()
+		a.overlayIconPagesReset() // the row count just changed; cachedPage keys by INDEX
 	}
-	if a.overlayTexRes == nil {
-		return
-	}
-	for {
-		select {
-		case res := <-a.overlayTexRes:
-			delete(a.overlayTexLoading, res.key)
-			if res.dec == nil {
-				continue
-			}
-			if a.d.Store == nil {
-				res.dec.Release()
-				continue
-			}
-			// Upload, not UploadPinned (see overlayThemeKeyPrefix); an eviction means the next play re-reads the file.
-			if err := a.d.Store.Upload(res.key, res.dec); err != nil {
-				a.pushDebug("effect overlay upload failed: " + err.Error())
-			}
-		default:
-			return
+	for key, result := range a.overlayTexRes {
+		res, _, ok := result.Take()
+		if !ok {
+			continue
+		}
+		delete(a.overlayTexRes, key)
+		if res.dec == nil {
+			continue
+		}
+		if a.d.Store == nil {
+			res.dec.Release()
+			continue
+		}
+		// Upload, not UploadPinned (see overlayThemeKeyPrefix); an eviction means the next play re-reads the file.
+		if err := a.d.Store.Upload(res.key, res.dec); err != nil {
+			a.pushDebug("effect overlay upload failed: " + err.Error())
 		}
 	}
 }
@@ -286,34 +263,25 @@ func (a *App) overlayDemandTheme(path, key string) {
 	if a.d.Store.Contains(key) {
 		return
 	}
-	if a.overlayTexLoading == nil {
-		a.overlayTexLoading = make(map[string]bool, themeOverlayLoadCap)
+	if a.overlayTexRes == nil {
+		a.overlayTexRes = make(map[string]*uikit.AsyncResult[overlayTexLoad], themeOverlayLoadCap)
 	}
-	if a.overlayTexLoading[key] || len(a.overlayTexLoading) >= themeOverlayLoadCap {
+	if _, loading := a.overlayTexRes[key]; loading || len(a.overlayTexRes) >= themeOverlayLoadCap {
 		return
 	}
-	if a.overlayTexRes == nil {
-		a.overlayTexRes = make(chan overlayTexLoad, overlayTexResCap)
-	}
-	a.overlayTexLoading[key] = true
 	anims := a.d.Prefs.Load().PreferAnimated
 	// Captured on the render thread: the worker must read nothing off App (hard rule 8).
-	out := a.overlayTexRes
-	go func() {
+	result := uikit.NewAsyncResult[overlayTexLoad](a.asyncWake)
+	a.overlayTexRes[key] = result
+	result.Start("effect overlay art", func(context.Context) (overlayTexLoad, error) {
 		res := overlayTexLoad{key: key}
 		if data, err := os.ReadFile(path); err == nil {
 			if dec, derr := assets.DecodeImage(data, anims); derr == nil {
 				res.dec = dec
 			}
 		}
-		select {
-		case out <- res:
-		default:
-			if res.dec != nil {
-				res.dec.Release()
-			}
-		}
-	}()
+		return res, nil
+	})
 }
 
 // overlayResolve is the courtroom's OverlayFor hook: an effect name and folder become merged properties and a T1 key.

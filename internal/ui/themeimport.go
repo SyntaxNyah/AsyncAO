@@ -6,6 +6,7 @@ package ui
 // Both stages are disk work on a goroutine (hard rules 2 and 4); the job pointer is the single-flight flag.
 
 import (
+	"context"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -44,11 +45,11 @@ const (
 	themeImportExtract
 )
 
-// themeBundleJob is one in-flight transport operation: buffered channel, pointer as flag.
+// themeBundleJob is one in-flight transport operation.
 type themeBundleJob struct {
 	stage themeImportStage
 	path  string
-	done  chan themeBundleResult
+	done  *uikit.AsyncResult[themeBundleResult]
 }
 
 // themeBundleResult is what the goroutine hands back; the archive is closed before it is sent (hard rule 2).
@@ -180,9 +181,9 @@ func (a *App) bundleDrop(path, root string) {
 // startThemeBundleJob runs one stage off the render thread.
 // The write root is resolved on the render thread: config reads preferences, which the goroutine must not lock.
 func (a *App) startThemeBundleJob(stage themeImportStage, path, root string) {
-	job := &themeBundleJob{stage: stage, path: path, done: make(chan themeBundleResult, 1)}
+	job := &themeBundleJob{stage: stage, path: path, done: uikit.NewAsyncResult[themeBundleResult](a.asyncWake)}
 	a.themeImp.job = job
-	go func() {
+	job.done.Start("theme bundle transport", func(context.Context) (themeBundleResult, error) {
 		var m *themepack.Manifest
 		var err error
 		if stage == themeImportExtract {
@@ -190,8 +191,8 @@ func (a *App) startThemeBundleJob(stage themeImportStage, path, root string) {
 		} else {
 			m, err = themepack.Inspect(path)
 		}
-		job.done <- themeBundleResult{manifest: m, err: err}
-	}()
+		return themeBundleResult{manifest: m, err: err}, nil
+	})
 	if stage == themeImportInspect {
 		a.warnBundle("Reading " + filepath.Base(path) + "…")
 	} else {
@@ -212,10 +213,11 @@ func (a *App) pollThemeBundle() {
 	if a.themeImp.job == nil {
 		return
 	}
-	select {
-	case res := <-a.themeImp.job.done:
+	if res, err, ok := a.themeImp.job.done.Take(); ok {
+		if err != nil {
+			res.err = err
+		}
 		a.landThemeBundle(res)
-	default:
 	}
 }
 
@@ -247,10 +249,10 @@ func (a *App) applyImportedTheme(m *themepack.Manifest) {
 	_, customRoot := a.d.Prefs.Load().Theme()
 	a.d.Prefs.SetTheme(m.Root, customRoot)
 	settings.themeName = m.Root
-	// The gen is armed for the window snap, as a dropdown pick is.
-	a.themeResizeArmGen = a.applyThemeAsync()
+	// The apply job is armed for the window snap, as a dropdown pick is.
+	a.themeResizeArm = a.applyThemeAsync()
 	// The catalog refreshes unconditionally; the dropdown list does not, because scanThemes' result is only drained on
-	// the settings screen and a goroutine started from the courtroom would park on an unread channel.
+	// the settings screen.
 	a.requestThemeCatalog(themeScanAfterDrop)
 	a.warnBundle(themeBundleImportedLine(m))
 }

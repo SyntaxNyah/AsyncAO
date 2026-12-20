@@ -127,6 +127,7 @@ type sessionState struct {
 	// manifestSeeded holds origins whose extensions.json was already fetched and seeded this session, so each is
 	// seeded once. Bounded by the distinct asset origins visited.
 	manifestSeeded map[string]struct{}
+	manifestRes    *uikit.AsyncResult[manifestFetch]
 	// manifestStatus records per asset host how the extensions.json probe ended; Settings → Assets reads it.
 	// Render thread only, same bound as manifestSeeded.
 	manifestStatus map[string]seedStatus
@@ -157,7 +158,8 @@ type sessionState struct {
 	pendingEvShowImg string
 
 	// --- case notebook (per-server pins) ---
-	notebook *config.Notebook
+	notebook    *config.Notebook
+	notebookRes *uikit.AsyncResult[*config.Notebook]
 
 	// --- OOC automation (login flows + macros share the send pipeline) ---
 	oocQueue []oocSend // paced OOC sends (≤ macroQueueCap)
@@ -211,7 +213,6 @@ type manifestFetch struct {
 // themeApply is one off-thread theme load: resident theme textures, courtroom/penalty sound names, message and
 // showname font colours, and the diagnostics for the status line and debug overlay.
 type themeApply struct {
-	gen     uint64                     // themeGen stamp; older never overwrites newer
 	name    string                     // theme that was loaded
 	images  map[string]*assets.Decoded // stem → decoded (themeImageStems keys)
 	sounds  map[string]string          // sound key → streamed sfx name

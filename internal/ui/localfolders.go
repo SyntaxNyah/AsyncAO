@@ -4,6 +4,7 @@ package ui
 // Render-thread code; mounting reads nothing, as the asset workers look at a folder only when it is first needed.
 
 import (
+	"context"
 	"path"
 	"strconv"
 	"strings"
@@ -81,22 +82,18 @@ func (a *App) startFolderChangeCheck() {
 	if a.folderChangeRunning || a.folderChangeRes == nil {
 		return
 	}
-	a.folderChangeRunning = true
 	folders := a.d.Folders
-	go func() {
-		a.folderChangeRes <- folders.ChangedURLs()
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+	a.folderChangeRunning = a.folderChangeRes.Start("folder change check", func(context.Context) ([]string, error) {
+		return folders.ChangedURLs(), nil
+	})
 }
 
 // pollFolderChanges reloads what was drawn from files edited since they were read. Only those textures are dropped,
 // so an alt-tab with nothing edited costs nothing.
 func (a *App) pollFolderChanges() {
-	select {
-	case changed := <-a.folderChangeRes:
+	if changed, err, ok := a.folderChangeRes.Take(); ok && err == nil {
 		a.folderChangeRunning = false
 		a.reloadChangedFiles(changed)
-	default:
 	}
 }
 

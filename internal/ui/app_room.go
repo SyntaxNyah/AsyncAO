@@ -778,18 +778,18 @@ func (a *App) ensurePreviewEmotes(name string) {
 	url := a.charINIURL(name)
 	key := a.activeState().serverKey
 	mgr := a.d.Media
-	ch := a.previewEmoteRes
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), smallFetchTimeout)
+	a.previewEmoteRes.Cancel()
+	a.previewEmoteRes.Start("character emote preview", func(ctx context.Context) (previewEmoteFetch, error) {
+		ctx, cancel := context.WithTimeout(ctx, smallFetchTimeout)
 		defer cancel()
 		// Layered: a character from the user's own pack must show their emotes, not the server's.
 		data, err := assets.Raw(ctx, mgr, url)
 		if err != nil {
-			return
+			return previewEmoteFetch{}, err
 		}
 		ini, err := courtroom.ParseCharINI(data)
 		if err != nil || ini == nil {
-			return
+			return previewEmoteFetch{}, err
 		}
 		anims := make([]string, 0, len(ini.Emotes))
 		for i, e := range ini.Emotes {
@@ -798,15 +798,13 @@ func (a *App) ensurePreviewEmotes(name string) {
 			}
 			anims = append(anims, e.Anim)
 		}
-		ch <- previewEmoteFetch{key: key, char: name, anims: anims}
-	}()
+		return previewEmoteFetch{key: key, char: name, anims: anims}, nil
+	})
 }
 
-// pollPreviewEmotes drains a finished parse. Every screen that can call ensurePreviewEmotes must call this,
-// or the parse goroutine blocks on the one-element channel.
+// pollPreviewEmotes drains a finished parse once.
 func (a *App) pollPreviewEmotes() {
-	select {
-	case res := <-a.previewEmoteRes:
+	if res, err, ok := a.previewEmoteRes.Take(); ok && err == nil {
 		if res.key != a.activeState().serverKey || res.char != a.previewChar {
 			return
 		}
@@ -816,7 +814,6 @@ func (a *App) pollPreviewEmotes() {
 		}
 		// The box outlives the trigger cell, so a late parse must correct it here.
 		a.correctPortraitPreview(res.char)
-	default:
 	}
 }
 
@@ -853,27 +850,24 @@ func (a *App) loadCharINI() {
 	a.activeScreen().charINIBusy = true
 	key := a.activeState().serverKey
 	mgr := a.d.Media
-	ch := a.charINIres
-	go func() {
+	scr := a.activeScreen()
+	scr.charINIres.Cancel()
+	scr.charINIres.Start("char.ini load", func(ctx context.Context) (charINIFetch, error) {
 		// Layered: a character from the user's own folders must bring its own emote list.
-		data, err := assets.Raw(context.Background(), mgr, url)
+		data, err := assets.Raw(ctx, mgr, url)
 		if err != nil {
-			ch <- charINIFetch{key: key, char: name, err: err}
-			uikit.PushWake() // wake the event-driven loop so Background drains this at idle=0
-			return
+			return charINIFetch{key: key, char: name, err: err}, nil
 		}
 		ini, err := courtroom.ParseCharINI(data)
-		ch <- charINIFetch{key: key, char: name, ini: ini, err: err}
-		uikit.PushWake() // wake the event-driven loop so Background drains this at idle=0
-	}()
+		return charINIFetch{key: key, char: name, ini: ini, err: err}, nil
+	})
 }
 
 func (a *App) pollCharINI() {
 	if a.pinnedPass {
 		return // the full-theme pinned render must not drain the primary's char.ini result
 	}
-	select {
-	case res := <-a.charINIres:
+	if res, err, ok := a.activeScreen().charINIres.Take(); ok && err == nil {
 		if res.key != a.activeState().serverKey || res.char != a.activeCharName() {
 			return // another server's or another character's char.ini, landing after a tab switch or a swap
 		}
@@ -923,7 +917,6 @@ func (a *App) pollCharINI() {
 			// A mixed-naming pack may ship this emote unprefixed; one spelling would 404 and flag it missing.
 			a.d.Media.Get(assets.ChainKey(a.activeState().urls.Emote(me, e.Anim, courtroom.EmoteIdle), assets.AssetTypeCharSprite), media.Later, 0, a.activeState().urls.EmoteAlts(me, e.Anim, courtroom.EmoteIdle)...) // AssetType: CharSprite
 		}
-	default:
 	}
 }
 

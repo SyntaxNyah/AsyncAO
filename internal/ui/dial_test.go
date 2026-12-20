@@ -26,7 +26,8 @@ func awaitDial(t *testing.T, a *App) {
 	if d == nil {
 		t.Fatal("no dial in progress")
 	}
-	a.finishDial(d, <-d.res)
+	waitTestAsyncResult(t, d.res)
+	a.pollDial()
 }
 
 // stalledServer answers no WebSocket handshake until the test ends.
@@ -229,7 +230,7 @@ func liveApp(t *testing.T) *App {
 	}
 	a.d.Store = store
 	a.d.Viewport = render.NewViewport(store, false)
-	a.charINIres = make(chan charINIFetch, 4) // production NewApp owns this channel; newTestApp leaves it nil
+	ensureTestAsyncResult(a, &a.activeScreen().charINIres)
 	client := network.NewClientNotFoundTTL(0, netproxy.Direct())
 	addAssets(t, a, client)
 	a.d.Client = client

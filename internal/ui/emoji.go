@@ -1,11 +1,11 @@
 package ui
 
 import (
+	"context"
 	_ "embed"
 	"os"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
-	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // twemojiTTF is the bundled Twemoji colour-emoji face (CC BY 4.0, see fonts/Twemoji-LICENSE.txt), used when the OS
@@ -68,26 +68,17 @@ func (a *App) ensureEmojiFontLoad() {
 		return
 	}
 	a.emojiLoadStarted = true
-	ch := a.emojiFontRes
-	go func() {
-		if b := bestEmojiFont(); len(b) > 0 {
-			select {
-			case ch <- b:
-				uikit.PushWake() // an idle screen would otherwise keep its emoji boxes until the next input
-			default:
-			}
-		}
-	}()
+	a.emojiFontRes.Start("emoji font load", func(context.Context) ([]byte, error) {
+		return bestEmojiFont(), nil
+	})
 }
 
 // pollEmojiFont installs the emoji face on the render thread once its bytes land: it pre-warms the current chat
 // scale so the first emoji doesn't stall a frame, and forces a chat re-raster.
 func (a *App) pollEmojiFont() {
-	select {
-	case data := <-a.emojiFontRes:
+	if data, err, ok := a.emojiFontRes.Take(); ok && err == nil && len(data) > 0 {
 		a.ctx.Fonts.SetEmoji(data)
 		a.ctx.Fonts.Emoji(a.chatPct)   // pre-warm at the chat size
 		a.stage().InvalidateChatText() // re-raster the visible message with the emoji face
-	default:
 	}
 }

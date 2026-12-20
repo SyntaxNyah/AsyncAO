@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -113,6 +114,8 @@ type Deps struct {
 	Decoder *assets.Decoder
 	// Folders are the player's folders and .zip packs.
 	Folders *assets.Folders
+	// RecordingsDir is the folder for saved recordings and exports.
+	RecordingsDir string
 	// Web is how assets leave for the network, with its offline switch and the replay archive.
 	Web *assets.Web
 	// Hosts is what is known about each asset host: its formats, extra hosts and missing files.
@@ -206,7 +209,7 @@ type App struct {
 	masterEntries []network.ServerEntry // raw master list (no favorites)
 	servers       []network.ServerEntry
 	lobbyFetching bool
-	lobbyResult   chan lobbyFetch
+	lobbyResult   *uikit.AsyncResult[lobbyFetch]
 	// lastLobbyRefreshAt is when the last master-list fetch started, stamped in RefreshServers past its dedup check.
 	lastLobbyRefreshAt time.Time
 	lobby              serverList
@@ -334,11 +337,8 @@ type App struct {
 	previewChar  string
 	previewAnims []string
 
-	// Async result channels: payloads carry the serverKey they were fetched for and polls drop mismatches,
-	// so a tab switch can't land another server's data.
-	charINIres chan charINIFetch
 	// previewEmoteRes carries a previewed character's parsed emote list, guarded by key and char.
-	previewEmoteRes chan previewEmoteFetch
+	previewEmoteRes *uikit.AsyncResult[previewEmoteFetch]
 	// logViewEpoch identifies the session promoted into App and is part of every log cache key: ICSeq and OOCSeq
 	// start at 0 in every tab, so tabs would collide on the shared caches. It bumps on every session swap and is
 	// stable within a tab, so steady-frame draws stay 0-alloc. Never key a log cache by seq alone.
@@ -373,11 +373,8 @@ type App struct {
 	// bgDispatchConns is the per-frame scratch list of background connections already pumped, reused to stay alloc-free.
 	bgDispatchConns []*connection.Connection
 
-	// Server format manifest (extensions.json autodetect).
-	manifestRes chan manifestFetch
-
 	// Font override pipeline; file bytes are read off-thread.
-	fontRes chan fontLoad
+	fontRes *uikit.AsyncResult[fontLoad]
 	// themeFontFile is the active theme's bundled font path, used when no manual font or dyslexia toggle is set.
 	themeFontFile string
 	// Settings diagnostics for per-panel fonts: the file each element resolved to, and families that resolved to
@@ -398,14 +395,14 @@ type App struct {
 	panelSizeEdit map[string]string
 	// Color-emoji fallback: the system emoji font is read off-thread the first time a message needs it,
 	// since the file is large and many users never type emoji.
-	emojiFontRes     chan []byte
+	emojiFontRes     *uikit.AsyncResult[[]byte]
 	emojiLoadStarted bool
 	// Broad-Unicode text fallback: system fonts covering scripts the embedded font lacks. Read off-thread on the first
 	// non-ASCII rune, so a pure-ASCII session never loads them and the single-font path stays untouched.
-	fallbackFontRes     chan [][]byte
+	fallbackFontRes     *uikit.AsyncResult[[][]byte]
 	fallbackLoadStarted bool
 	// CJK fonts are 13-35 MB, read only when a CJK rune is drawn; a separate flag so the broad load can't consume it.
-	cjkFontRes     chan [][]byte
+	cjkFontRes     *uikit.AsyncResult[[][]byte]
 	cjkLoadStarted bool
 	// System-font scan, the last resort for a rune nothing in the curated chain covers: the render thread sends it on
 	// censusReq and installs the face from censusRes. The scanning goroutine starts on the first miss.
@@ -417,15 +414,12 @@ type App struct {
 
 	// Custom missing-image placeholder: read and decoded off-thread (hard rule 2), landing on errorSpriteRes.
 	// errorSpriteErr is the inline Settings error after a failed load.
-	errorSpriteRes chan errorSpriteLoad
+	errorSpriteRes *uikit.AsyncResult[errorSpriteLoad]
 	errorSpriteErr string
 
 	// Log browser over saved transcripts; global, not per-session, loaded off-thread.
 	logBrowser    logBrowserState
-	logBrowserRes chan logbrowser.Result
-
-	// Case notebook loads, per-server; the payload routes by key.
-	notebookRes chan notebookLoad
+	logBrowserRes *uikit.AsyncResult[logbrowser.Result]
 
 	// Pair panel's sprite preview presenter (backdrop, partner and self layers, drag state).
 	pairPrev pairPreview
@@ -481,7 +475,7 @@ type App struct {
 
 	// Self-update: the launch probe fires once on the first frame, off the boot path; the Updates tab can run it again.
 	// A newer release lands on updateRes, is stored in updateRel and opens the What's New modal.
-	updateRes       chan updateCheckResult
+	updateRes       *uikit.AsyncResult[updateCheckResult]
 	updateChecked   bool
 	updateChecking  bool      // one check in flight at a time, so updateRes never blocks
 	updateCheckedAt time.Time // zero until a check has finished
@@ -492,7 +486,7 @@ type App struct {
 	updateNotesFor *update.Release
 	updateScroll   int32
 	// Update apply flow: updateBusy while it runs, updateStaged once the new binary is in place, updateErr on failure.
-	updateApplyRes chan error
+	updateApplyRes *uikit.AsyncResult[struct{}]
 	updateBusy     bool
 	updateStaged   bool
 	updateErr      string
@@ -551,9 +545,10 @@ type App struct {
 	lastModSFX [3]time.Time
 
 	// Scene recording: when recActive, the event loop copies scene-mutating events into rec.
-	recActive bool
-	rec       *sceneRecording
-	recStart  time.Time
+	recActive        bool
+	rec              *sceneRecording
+	recStart         time.Time
+	recordingSaveRes *uikit.AsyncResult[struct{}]
 
 	// Instant replay: when enabled, scene events also go into the bounded replayBuf ring, so the clip key can save the
 	// last window without a prior recording. Nilled when the origin changes: a clip must never mix two servers' assets.
@@ -616,19 +611,18 @@ type App struct {
 	// stream from that folder (Manager archive-source override) instead of the origin.
 	replayBundled  bool
 	makerExporting bool
-	makerExportCh  chan makerExportOutcome // archive-export goroutine → UI
+	makerExportRes *uikit.AsyncResult[makerExportOutcome] // archive-export goroutine → UI
 	// Scene GIF export: renders offscreen across several frame-loop ticks, then encodes off-thread.
 	gifExporting bool
 	// exportSavedDevScale holds the live text device scale while an export forces ctx.textDevPct to 100, since the UI
 	// scale must never leak into export pixels. 0 = not exporting; restored and zeroed by every finisher.
 	exportSavedDevScale int
 	gif                 *gifExportJob
-	gifResultCh         chan exportResult // off-thread encode → UI (result line + artifact path)
+	gifResult           *uikit.AsyncResult[exportResult] // off-thread encode → UI (result line + artifact path)
 	// Content report: probe a recording's assets at the origin with bounded workers, then optionally bundle the found
-	// bytes. contentGen invalidates a cancelled job's late sends. Nil unless a job runs.
+	// bytes. Nil unless a job runs.
 	content     *contentJob
 	contentBusy bool
-	contentGen  int
 
 	// Background slideshow: while enabled and the courtroom is idle, slideBG holds the rotation URL ("" = not
 	// overriding). The viewport renders the shallow copy slideScene, so the real scene is never mutated and a message
@@ -638,40 +632,36 @@ type App struct {
 	slideBG    string
 	slideScene scene.Scene
 
-	// Applied theme. themeRes holds the newest off-thread load; themeGen ordering stops a slow stale load overwriting a
-	// fresh one, because loads complete out of order.
-	themeRes atomic.Pointer[themeApply]
-	themeGen atomic.Uint64
-	// themeCat is the off-thread theme catalog as an immutable snapshot: the scan reads directories, the draw path
-	// may not (hard rules 2 and 5).
-	themeCat atomic.Pointer[themeCatalog]
-	// proxyApplyBusy and proxyApplyAgain keep applyProxyPrefs to one goroutine.
-	proxyApplyBusy, proxyApplyAgain atomic.Bool
+	// Applied theme. themeRes holds the newest off-thread load and retires superseded loads.
+	themeRes *themeApplyJob
+	// themeCat is the landed theme catalog; themeCatRes owns the off-thread scan. Draw paths never read directories.
+	themeCat    *themeCatalog
+	themeCatRes *uikit.AsyncResult[*themeCatalog]
+	// proxyApplyRes runs one apply at a time; proxyApplyAgain coalesces changes made during it.
+	proxyApplyRes   *uikit.AsyncResult[struct{}]
+	proxyApplyAgain atomic.Bool
 	// proxyURLApplied and proxyBypassApplied are the manual proxy fields last put in force.
 	proxyURLApplied, proxyBypassApplied string
-	// proxyTestBusy keeps the Settings test to one goroutine; proxyTestResult is its last answer.
-	proxyTestBusy   atomic.Bool
-	proxyTestResult atomic.Pointer[netproxy.CheckResult]
+	// proxyTestRes is the Settings connection test; proxyTestLast is the answer already landed for drawing.
+	proxyTestRes  *uikit.AsyncResult[netproxy.CheckResult]
+	proxyTestLast netproxy.CheckResult
+	proxyTestHave bool
 	// themesDirReady is a themes folder created off-thread and waiting to be opened.
-	themesDirReady atomic.Pointer[string]
-	// themeCatBusy single-flights the scan; atomic because the scanner goroutine clears it.
-	themeCatBusy atomic.Bool
+	themesDirReady *uikit.AsyncResult[string]
 	// themeCatFocusStat records a window focus-gain for Settings to rescan on; render and event thread only, so a plain
 	// bool.
 	themeCatFocusStat bool
 	// lastLocalRecheck rate-limits the focus-gain re-check of the player's folders; render and event thread only.
 	lastLocalRecheck time.Time
 	// folderChangeRes carries which folder files changed on disk; folderChangeRunning keeps it to one check.
-	folderChangeRes     chan []string
+	folderChangeRes     *uikit.AsyncResult[[]string]
 	folderChangeRunning bool
 	// themeReport is the last apply's import report, kept to avoid re-posting an identical report on every apply.
 	// Bounded by themeReportCap and replaced at each landing, never appended to.
 	themeReport []string
 	// themeImp is the .aotheme import state; on App because a drop lands on any screen and must survive leaving it.
 	themeImp themeImport
-	// themeAppliedGen is the newest gen pollThemeApply landed. The publish-time guard only protects an unconsumed
-	// result; comparing here drops an older load published after the Swap, which would revert the theme and clear its
-	// font.
+	// themeAppliedGen versions the landed theme for caches that depend on its paths and metrics.
 	themeAppliedGen uint64
 	themeHealAt     time.Time       // last eviction heal (themeHealPeriod pacing)
 	themeTex        map[string]bool // theme:// stems resident in T1
@@ -747,11 +737,9 @@ type App struct {
 	// tabBarSeeded records that seedTabBarDesignRect synthesized "asyncao_tabbar". tabStripThemeParked needs it: a
 	// theme author's placement must move the strip, a synthesized default must leave it in the client chrome band.
 	tabBarSeeded bool
-	// themeResizeArmGen is the themeGen of the one apply allowed to move the window; 0 = disarmed. It names its apply
-	// because boot, healTheme, the Purge recovery and server theme binding all re-enter the pipeline; a bare flag would
-	// be consumed by a heal already in flight and snap the window to the previous theme's canvas. Armed at
-	// user-initiated sites and once at boot by the ThemeFit move, consumed by maybeResizeToThemeDesign.
-	themeResizeArmGen uint64
+	// themeResizeArm names the one apply allowed to move the window. Boot, healTheme, the Purge recovery and server
+	// theme binding all re-enter the pipeline, so a bare flag could snap to another apply's canvas.
+	themeResizeArm *themeApplyJob
 
 	// Live layout editor for the themed courtroom; overrides persist per theme.
 	layoutEdit bool
@@ -930,19 +918,15 @@ type App struct {
 	msgIconAsk map[string]time.Time // paced char-icon demands for the messaging surfaces (bounded)
 	// Remote-speaker char.ini metadata: URL-keyed, bounded cache plus async results. Per-server by key structure.
 	charMetaCache map[string]charMeta
-	charMetaRes   chan charMetaFetch
+	charMetaRes   map[string]*uikit.AsyncResult[charMetaFetch]
 	// AO2 screen-effect overlays: the per-(origin, misc folder) roster cache, async results, theme-tier art loads and
 	// the dropdown's icon pages. Bounded, and keyed so a server switch can't hand one origin's rosters to another.
 	overlayRosters map[string]*overlayRoster
-	// overlayRosterInFlight is kept separate from the settled cache: its cap reset must never wipe a marker, or the
-	// next request starts a second goroutine whose result races the first; and overlayRosterFetchCap needs a countable
-	// set.
-	overlayRosterInFlight map[string]bool
-	overlayRosterRes      chan overlayRosterFetch
-	// bgDesigns holds each background's design.ini by URL, nil when it has none; bgDesignReading marks reads in flight.
-	bgDesigns       map[string]*theme.INI
-	bgDesignReading map[string]bool
-	bgDesignRes     chan bgDesignRead
+	// overlayRosterRes is kept separate from the settled cache: its cap reset must never drop an in-flight result.
+	overlayRosterRes map[string]*uikit.AsyncResult[overlayRosterFetch]
+	// bgDesigns holds each background's design.ini by URL, nil when it has none; bgDesignRes owns reads in flight.
+	bgDesigns   map[string]*theme.INI
+	bgDesignRes map[string]*uikit.AsyncResult[bgDesignRead]
 	// posList is posChoices' answer for posListBg, kept until the store generation or the design.ini changes.
 	posList          []string
 	posListBg        string
@@ -952,13 +936,12 @@ type App struct {
 	overlayRosterGen uint64
 	// overlayTheme is the applied theme's snapshot, read off-thread by roster resolves instead of re-running
 	// theme.Load. *theme.Theme is read-only after Load, so sharing it with the fetch goroutine is race-free.
-	overlayTheme      *theme.Theme
-	overlayTexRes     chan overlayTexLoad
-	overlayTexLoading map[string]bool
-	overlayIconPages  []*render.TexturePage
-	overlayIconGen    uint64
-	overlayIconAsk    []time.Time
-	overlayThumbFn    func(idx int, r sdl.Rect)
+	overlayTheme     *theme.Theme
+	overlayTexRes    map[string]*uikit.AsyncResult[overlayTexLoad]
+	overlayIconPages []*render.TexturePage
+	overlayIconGen   uint64
+	overlayIconAsk   []time.Time
+	overlayThumbFn   func(idx int, r sdl.Rect)
 	// Per-frame memos: drawICInputRow asks for the roster every frame and must not allocate, so the cache key, char.ini
 	// URL and choice slice are baked on a state change. pollOverlayRosters and pollCharMeta invalidate them.
 	overlayMemoOrigin    string
@@ -1066,10 +1049,10 @@ type App struct {
 
 	// Jukebox: the library is shared across servers and must survive disconnects and tab switches, so not in
 	// sessionState.
-	juke         *config.Jukebox      // global store, loaded off-thread
-	jukeRes      chan *config.Jukebox // off-thread load landing
-	jukeIORes    chan string          // off-thread export/import result → in-app toast
-	jukeCache    []config.Playlist    // rev-keyed Playlists() snapshot for drawing
+	juke         *config.Jukebox                     // global store, loaded off-thread
+	jukeRes      *uikit.AsyncResult[*config.Jukebox] // off-thread load landing
+	jukeIORes    *uikit.AsyncResult[string]          // off-thread export/import result → in-app toast
+	jukeCache    []config.Playlist                   // rev-keyed Playlists() snapshot for drawing
 	jukeCacheRev int64
 	jukeOpen     int    // -1 = playlist list; else the open playlist index
 	jukeSearch   string // filters playlists (top) or songs (inside one)
@@ -1104,6 +1087,9 @@ type App struct {
 
 // The room is deliberately not parked with sessionState: background tabs don't animate, and activation rebuilds it.
 
+// asyncWake schedules the poll that lands a finished background result.
+func (a *App) asyncWake() { a.Scheduler.Invalidate(reasonDamage) }
+
 // NewApp builds the UI over deps.
 func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a := &App{
@@ -1112,24 +1098,8 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		d:                   d,
 		screen:              ScreenLobby,
 		lastDPIDisplayIndex: -1, // #77 Part B: no DPI query yet (SeedDisplayDPIScale sets it)
-		lobbyResult:         make(chan lobbyFetch, 1),
 		proxyURLApplied:     d.Prefs.Load().ProxyURL,
 		proxyBypassApplied:  d.Prefs.Load().ProxyBypass,
-		charINIres:          make(chan charINIFetch, 1),
-		previewEmoteRes:     make(chan previewEmoteFetch, 1),
-		updateRes:           make(chan updateCheckResult, 1),
-		updateApplyRes:      make(chan error, 1),
-		manifestRes:         make(chan manifestFetch, 1),
-		fontRes:             make(chan fontLoad, 1),
-		logBrowserRes:       make(chan logbrowser.Result, 1),
-		emojiFontRes:        make(chan []byte, 1),
-		fallbackFontRes:     make(chan [][]byte, 1),
-		cjkFontRes:          make(chan [][]byte, 1),
-		errorSpriteRes:      make(chan errorSpriteLoad, 1),
-		folderChangeRes:     make(chan []string, 1),
-		notebookRes:         make(chan notebookLoad, 1),
-		jukeRes:             make(chan *config.Jukebox, 1),
-		jukeIORes:           make(chan string, 4),
 		jukeOpen:            -1,
 		jukeDelPlaylist:     -1,
 		activeTab:           -1,
@@ -1141,6 +1111,29 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 		themePages:          map[string]*render.TexturePage{},
 		hidden:              map[string]bool{},
 	}
+	settings = newSettingsState(a.asyncWake)
+	demoBrowser = newDemoBrowserState(a.asyncWake)
+	a.lobbyResult = uikit.NewAsyncResult[lobbyFetch](a.asyncWake)
+	a.previewEmoteRes = uikit.NewAsyncResult[previewEmoteFetch](a.asyncWake)
+	a.fontRes = uikit.NewAsyncResult[fontLoad](a.asyncWake)
+	a.emojiFontRes = uikit.NewAsyncResult[[]byte](a.asyncWake)
+	a.fallbackFontRes = uikit.NewAsyncResult[[][]byte](a.asyncWake)
+	a.cjkFontRes = uikit.NewAsyncResult[[][]byte](a.asyncWake)
+	a.folderChangeRes = uikit.NewAsyncResult[[]string](a.asyncWake)
+	a.logBrowserRes = uikit.NewAsyncResult[logbrowser.Result](a.asyncWake)
+	a.errorSpriteRes = uikit.NewAsyncResult[errorSpriteLoad](a.asyncWake)
+	a.updateRes = uikit.NewAsyncResult[updateCheckResult](a.asyncWake)
+	a.updateApplyRes = uikit.NewAsyncResult[struct{}](a.asyncWake)
+	a.jukeRes = uikit.NewAsyncResult[*config.Jukebox](a.asyncWake)
+	a.jukeIORes = uikit.NewAsyncResult[string](a.asyncWake)
+	a.fontPick.res = uikit.NewAsyncResult[[]string](a.asyncWake)
+	a.proxyTestRes = uikit.NewAsyncResult[netproxy.CheckResult](a.asyncWake)
+	a.proxyApplyRes = uikit.NewAsyncResult[struct{}](a.wakeProxyApply)
+	a.themeCatRes = uikit.NewAsyncResult[*themeCatalog](a.asyncWake)
+	a.themesDirReady = uikit.NewAsyncResult[string](a.asyncWake)
+	a.makerExportRes = uikit.NewAsyncResult[makerExportOutcome](a.asyncWake)
+	a.gifResult = uikit.NewAsyncResult[exportResult](a.asyncWake)
+	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.asyncWake)
 	a.previewBox.owner = a
 	a.resetSessionState()
 	if d.Viewport != nil {
@@ -1161,11 +1154,9 @@ func NewApp(ctx *uikit.Ctx, d Deps) *App {
 	a.seedHiddenFromPrefs()      // hidden-chrome set + the A6 no-strand normalization
 	a.startWardrobeLoad()
 	// The jukebox can be large, so it loads off-thread and lands via pollJukebox.
-	go func() {
-		if j, err := config.LoadJukebox(); err == nil {
-			a.jukeRes <- j
-		}
-	}()
+	a.jukeRes.Start("jukebox load", func(context.Context) (*config.Jukebox, error) {
+		return config.LoadJukebox()
+	})
 	a.armBootThemeResize(a.applyThemeAsync())                                          // chatbox skin + font colors from the saved theme (+ the one-time #29 upgrade snap)
 	a.vpPct, a.chatPct, a.boxPct, a.logPct, a.inputPct = d.Prefs.Load().LayoutScales() // per-session view state (pair, OOC name, volume views) seeds in resetSessionState (above)
 	a.oocPct = d.Prefs.Load().OOCScalePct                                              // OOC log text size, independent of the IC log
@@ -1469,6 +1460,7 @@ func (a *App) Background(dt time.Duration) {
 	a.pollCharINI()    // drain the async char.ini result here too, so the emote list appears at idle=0 (a skipped courtroom frame never reaches the draw-time poll)
 	a.pollLogBrowser() // same for the log browser's off-thread scope load (session list + log area) — else it stays blank at idle=0 until cursor motion
 	a.pollUpdate()     // and the self-update result — else "Downloading…" never flips to "Restart to apply" at idle=0 until cursor motion
+	a.pollRecordingSave()
 	if st.room != nil {
 		// Re-derive the duck here too, or a message finishing while minimized leaves music quiet until restore.
 		a.rederiveMessageDuckFor(st, scr)
@@ -1722,7 +1714,7 @@ func (a *App) keepSceneAssetsWarmFor(st *sessionState) {
 // so behaviour is unchanged.
 func (a *App) frameCrashLog() {
 	if r := recover(); r != nil {
-		writeCrashLog("UNRECOVERED frame panic: ", r)
+		writeCrashLog(a.d.RecordingsDir, "UNRECOVERED frame panic: ", r)
 		panic(r)
 	}
 }

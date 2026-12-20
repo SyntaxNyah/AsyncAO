@@ -2,52 +2,37 @@ package ui
 
 import (
 	"testing"
-	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 )
 
-// TestCharMetaStaleMarkerRefetches pins #69: a char.ini result dropped on channel
-// overflow leaves an in-flight (done=false) marker. Once that marker goes stale,
-// charMetaFor must re-arm the fetch instead of returning the dead marker — a
-// character whose result was dropped would otherwise hold their blips/skin/effects
-// for the whole session.
-func TestCharMetaStaleMarkerRefetches(t *testing.T) {
+// TestCharMetaResultIsSingleFlight pins one result per URL: a repeated miss cannot start a duplicate, and the normal
+// poll lands the result and frees the key for a later fetch.
+func TestCharMetaResultIsSingleFlight(t *testing.T) {
 	a, cleanup := roomFactoryApp(t)
 	defer cleanup()
 	a.activeState().urls = courtroom.NewURLBuilder(gateOrigin)
-	a.charMetaRes = make(chan charMetaFetch, charMetaResCap)
-
 	url := a.charINIURL("Phoenix")
 
-	// First call arms a fetch and records a fresh in-flight marker.
 	_ = a.charMetaFor(a.activeState().urls, "Phoenix")
-	if a.charMetaCache[url].done || a.charMetaCache[url].stamp.IsZero() {
-		t.Fatalf("first miss must arm an in-flight marker: %+v", a.charMetaCache[url])
+	result := a.charMetaRes[url]
+	if result == nil {
+		t.Fatal("first miss did not start a result")
 	}
-
-	// Simulate a result dropped on channel overflow: the marker is left done=false
-	// with a stale stamp.
-	a.charMetaCache[url] = charMeta{}
-
-	// The next call must re-arm (fresh stamp), not hand back the dead marker.
+	if _, settled := a.charMetaCache[url]; settled {
+		t.Fatal("an in-flight fetch was marked settled")
+	}
 	_ = a.charMetaFor(a.activeState().urls, "Phoenix")
-	if a.charMetaCache[url].stamp.IsZero() {
-		t.Fatal("a stale in-flight marker was returned without re-arming the fetch")
-	}
-	if a.charMetaCache[url].done {
-		t.Fatal("a re-armed fetch must still be an in-flight marker, not settled")
+	if len(a.charMetaRes) != 1 || a.charMetaRes[url] != result {
+		t.Fatal("a repeated miss replaced the in-flight result")
 	}
 
-	// Drain the two in-flight fetch results so the goroutines read a.d.Media
-	// BEFORE teardown (a fetch that runs after cleanup reads a torn-down Manager
-	// and panics). Local-mode fetch of a non-http origin settles immediately.
-	deadline := time.After(5 * time.Second)
-	for i := 0; i < 2; i++ {
-		select {
-		case <-a.charMetaRes:
-		case <-deadline:
-			t.Fatal("char.ini fetch goroutine did not settle")
-		}
+	waitTestAsyncResult(t, result)
+	a.pollCharMeta()
+	if !a.charMetaCache[url].done {
+		t.Fatal("the completed result did not land through pollCharMeta")
+	}
+	if _, loading := a.charMetaRes[url]; loading {
+		t.Fatal("the landed result stayed in flight")
 	}
 }

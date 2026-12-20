@@ -329,9 +329,9 @@ func nextRecordingDest(dir, base, ext string) string {
 // importDroppedRecording copies a dropped .aorec/.demo into recordings\ (renaming on collision) so it joins the
 // Studio list, and returns the path to feed downstream. A file already in recordings\ is used in place. A one-off
 // user action, not render-path I/O.
-func importDroppedRecording(path string) string {
+func (a *App) importDroppedRecording(path string) string {
 	ext := strings.ToLower(filepath.Ext(path))
-	dir := recordingsDir()
+	dir := a.d.RecordingsDir
 	if dir == "" || filepath.Dir(path) == dir {
 		return path // no recordings\ dir, or it's already there — use in place
 	}
@@ -352,7 +352,7 @@ func importDroppedRecording(path string) string {
 func (a *App) HandleFileDrop(path string) {
 	switch claimDroppedFile(path, settings.importArmed) {
 	case dropClaimRecording:
-		a.replayFromPath(importDroppedRecording(path))
+		a.replayFromPath(a.importDroppedRecording(path))
 	case dropClaimThemeBundle:
 		a.handleThemeBundleDrop(path)
 	case dropClaimSettingsImport:
@@ -390,8 +390,8 @@ func (a *App) makerExportDemo() {
 		return
 	}
 	name := sanitizeStem(a.makerName) + "-" + time.Now().Format("20060102-150405") + demoExt
+	dir := a.d.RecordingsDir
 	go func() {
-		dir := recordingsDir()
 		if dir == "" {
 			return
 		}

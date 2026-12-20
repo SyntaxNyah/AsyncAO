@@ -1,10 +1,10 @@
 package ui
 
 import (
+	"context"
 	"os"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/platform"
-	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Broad-Unicode text fallback fonts. The embedded chat font (goregular) covers only Latin-ish ranges, so Cyrillic,
@@ -25,46 +25,36 @@ func (a *App) ensureFallbackFontLoad() {
 	if len(cands) == 0 {
 		return
 	}
-	go loadFontFiles(cands, a.fallbackFontRes)
+	a.fallbackFontRes.Start("fallback font load", func(context.Context) ([][]byte, error) {
+		return loadFontFiles(cands), nil
+	})
 }
 
-// fontWorkPending reports font loading the next frame has to act on: a request a label raised while drawing, runes
-// queued for the font scan, or a finished load waiting to be installed. A static screen draws only for a
-// reason, and a wake event alone is not one. Cheap: field reads and channel lengths.
+// fontWorkPending reports font work the next frame has to start. Finished one-shot loads schedule their own poll.
 func (a *App) fontWorkPending() bool {
 	if a.ctx != nil && a.ctx.Fonts.WorkPending() {
 		return true
 	}
-	return len(a.fallbackFontRes) > 0 || len(a.cjkFontRes) > 0 || len(a.emojiFontRes) > 0 || len(a.censusRes) > 0
+	return len(a.censusRes) > 0
 }
 
-// loadFontFiles reads the font files that exist, off the render thread, hands their bytes to ch and wakes the
-// render loop; an idle screen draws no frame of its own, so without the wake the faces would sit in ch until input.
-func loadFontFiles(paths []string, ch chan<- [][]byte) {
+// loadFontFiles reads the font files that exist off the render thread.
+func loadFontFiles(paths []string) [][]byte {
 	var data [][]byte
 	for _, p := range paths {
 		if b, err := os.ReadFile(p); err == nil && len(b) > 0 && len(b) <= fontFileMaxBytes {
 			data = append(data, b)
 		}
 	}
-	if len(data) == 0 {
-		return
-	}
-	select {
-	case ch <- data:
-		uikit.PushWake()
-	default:
-	}
+	return data
 }
 
 // pollFallbackFont installs the broad fallback faces on the render thread once their bytes land, forcing a chat
 // re-raster so a visible message with tofu runes repaints.
 func (a *App) pollFallbackFont() {
-	select {
-	case data := <-a.fallbackFontRes:
+	if data, err, ok := a.fallbackFontRes.Take(); ok && err == nil && len(data) > 0 {
 		a.ctx.Fonts.SetFallbacks(data)
 		a.stage().InvalidateChatText() // re-raster the visible message with the broader coverage
-	default:
 	}
 }
 
@@ -118,16 +108,15 @@ func (a *App) ensureCJKFontLoad() {
 		return
 	}
 	a.cjkLoadStarted = true
-	ch := a.cjkFontRes
-	go func() { loadFontFiles(cjkFontList(), ch) }() // cjkFontList stats files, so it runs off-thread too
+	a.cjkFontRes.Start("CJK font load", func(context.Context) ([][]byte, error) {
+		return loadFontFiles(cjkFontList()), nil // cjkFontList stats files, so it runs off-thread too
+	})
 }
 
 // pollCJKFont installs the CJK faces on the render thread once their bytes land, re-rastering the visible message.
 func (a *App) pollCJKFont() {
-	select {
-	case data := <-a.cjkFontRes:
+	if data, err, ok := a.cjkFontRes.Take(); ok && err == nil && len(data) > 0 {
 		a.ctx.Fonts.SetCJK(data)
 		a.stage().InvalidateChatText()
-	default:
 	}
 }

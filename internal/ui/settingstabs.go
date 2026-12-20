@@ -97,7 +97,7 @@ func (a *App) drawSettingsStudio(y, _ int32) int32 {
 	c.Text.Label(pad+162, y+5, "the default recordings\\ folder (next to AsyncAO) where .aorec files are saved", uikit.ColTextDim)
 	y += 32
 	// Settings only, never the render path, so the directory read is fine.
-	recs := listRecordings()
+	recs := a.listRecordings()
 	if len(recs) == 0 {
 		c.Text.Label(pad, y+4, "No recordings yet — press the Record key (or the on-stage button) during a scene.", uikit.ColTextDim)
 		y += 26
@@ -228,7 +228,7 @@ func (a *App) drawSettingsTheme(y, w, h int32) int32 {
 			settings.themeName = settings.themeList[next]
 			a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
 			// Arm the generation this apply allocated so an in-flight heal cannot spend it on the old canvas.
-			a.themeResizeArmGen = a.applyThemeAsync()
+			a.themeResizeArm = a.applyThemeAsync()
 		}
 	} else {
 		c.Text.Label(pad+60, y+6, settings.themeName, uikit.ColAccent)

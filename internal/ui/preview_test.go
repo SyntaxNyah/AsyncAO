@@ -192,9 +192,8 @@ func portraitTestApp(t *testing.T, emotes ...string) (*App, string) {
 	a := headlessProbeApp(t, local, true)
 	a.activeState().urls = courtroom.NewURLBuilder(local.BaseURL())
 	a.activeState().serverKey = "ws://portrait.test" // pollPreviewEmotes drops results for another tab's key
-	// The real App constructor makes this one-slot result channel; the test App is
-	// built bare, and a nil channel would silently swallow every parse.
-	a.previewEmoteRes = make(chan previewEmoteFetch, 1)
+	// The bare test App needs the same result owner as the real constructor.
+	ensureTestAsyncResult(a, &a.previewEmoteRes)
 	return a, char
 }
 

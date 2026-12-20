@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,36 +12,30 @@ import (
 
 // savePresetAsync snapshots the current settings under presets/<name>.json off-thread.
 func savePresetAsync(d Deps, name string) {
-	go func() {
+	settings.ioRes[settingsIOSavePreset].Start("preset save", func(context.Context) (string, error) {
 		line := "Preset saved — pick it from the list any time."
 		if err := d.Prefs.SavePreset(name); err != nil {
 			line = "Save preset failed: " + err.Error()
 		}
-		select {
-		case settings.ioRes <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }
 
 // applyPresetAsync stages a preset as the live settings off-thread, applied on the next start.
 func applyPresetAsync(d Deps, name string) {
-	go func() {
+	settings.ioRes[settingsIOApplyPreset].Start("preset apply", func(context.Context) (string, error) {
 		line := "Preset \"" + name + "\" staged — RESTART AsyncAO to apply (changes made this session won't save)."
 		if err := d.Prefs.ApplyPreset(name); err != nil {
 			line = "Apply preset failed: " + err.Error()
 		}
-		select {
-		case settings.ioRes <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }
 
 // makePortableAsync copies the config set beside the executable, and themes to <exeDir>/themes, off-thread (hard rule
 // 2). Themes can fail alone (ErrThemesNotMigrated); that is reported as such because the settings did move.
 func makePortableAsync(d Deps) {
-	go func() {
+	settings.ioRes[settingsIOMakePortable].Start("portable config migration", func(context.Context) (string, error) {
 		dest, err := d.Prefs.MigrateToPortable()
 		var line string
 		switch {
@@ -54,16 +49,13 @@ func makePortableAsync(d Deps) {
 		default:
 			line = "Copied your settings to " + dest + " and your themes beside them — restart AsyncAO to start using the portable copy."
 		}
-		select {
-		case settings.ioRes <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }
 
 // exportSettingsAsync writes the settings bundle beside the exe, timestamped so exports never clobber each other.
 func exportSettingsAsync(d Deps) {
-	go func() {
+	settings.ioRes[settingsIOExport].Start("settings export", func(context.Context) (string, error) {
 		var path string
 		exe, err := os.Executable()
 		if err == nil {
@@ -75,23 +67,17 @@ func exportSettingsAsync(d Deps) {
 		if err != nil {
 			line = "Settings export failed: " + err.Error()
 		}
-		select {
-		case settings.ioRes <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }
 
 // importSettingsAsync replaces the preferences file; the saver freezes and it applies on the next start.
 func importSettingsAsync(d Deps, path string) {
-	go func() {
+	settings.ioRes[settingsIOImport].Start("settings import", func(context.Context) (string, error) {
 		line := "Settings imported — RESTART AsyncAO to apply (changes made this session won't save)."
 		if err := d.Prefs.ImportSettings(path); err != nil {
 			line = "Settings import failed: " + err.Error()
 		}
-		select {
-		case settings.ioRes <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }

@@ -166,12 +166,6 @@ func (a *App) tabLabelFormat() tabLabelFormat {
 	}
 }
 
-// notebookLoad routes an off-thread notebook read to the right tab.
-type notebookLoad struct {
-	key string
-	nb  *config.Notebook
-}
-
 func (a *App) tabName(i int) string {
 	if i == a.activeTab {
 		return a.activeState().serverName
@@ -1243,6 +1237,10 @@ func (l *loweredCache) get(src string) string {
 
 // resetSessionState replaces the live session with a pristine one (maps initialized, sentinel ids set).
 func (a *App) resetSessionState() {
+	if old := a.activeState(); old != nil {
+		old.notebookRes.Cancel()
+		old.manifestRes.Cancel()
+	}
 	if a.ctx != nil && a.activeTab >= 0 && a.activeTab < len(a.tabs) {
 		a.ctx.Layers.CloseScope(a.activeLayerScope())
 	}
@@ -1250,7 +1248,9 @@ func (a *App) resetSessionState() {
 	// reused.
 	a.nextLogSession++
 	st := &sessionState{
-		logSession: a.nextLogSession,
+		logSession:  a.nextLogSession,
+		notebookRes: uikit.NewAsyncResult[*config.Notebook](a.asyncWake),
+		manifestRes: uikit.NewAsyncResult[manifestFetch](a.asyncWake),
 		// OOC name is per-tab; fresh tabs start from the saved default. Pre defaults on; SelectEmote then follows
 		// each emote pick (AO2-Client ui_pre).
 		draft: &tab.Draft{OOCName: a.defaultOOCName(), ICPreanim: true},

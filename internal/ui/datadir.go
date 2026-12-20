@@ -6,8 +6,8 @@ import (
 	"sync"
 )
 
-// exeDataMu guards exeDataRoot. Tests set the root while goroutines under test (such as the async .aorec write) are
-// still reading it, so an unguarded package var races under -race.
+// exeDataMu guards exeDataRoot. Tests set the root while goroutines under test are still reading it, so an unguarded
+// package var races under -race.
 var (
 	exeDataMu   sync.RWMutex
 	exeDataRoot string

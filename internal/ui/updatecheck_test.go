@@ -11,7 +11,7 @@ import (
 func newUpdateCheckApp(t *testing.T) *App {
 	t.Helper()
 	a := newTestApp(t, fullTestApp, nil)
-	a.updateRes = make(chan updateCheckResult, 1)
+	ensureTestAsyncResult(a, &a.updateRes)
 	a.updateChecking = true
 	return a
 }
@@ -19,7 +19,7 @@ func newUpdateCheckApp(t *testing.T) *App {
 func TestPollUpdateUpToDateClearsStaleOffer(t *testing.T) {
 	a := newUpdateCheckApp(t)
 	a.updateRel = &update.Release{Version: "9.9.9"}
-	a.updateRes <- updateCheckResult{}
+	completeTestAsyncResult(t, a, &a.updateRes, updateCheckResult{})
 	a.pollUpdate()
 	if a.updateChecking || a.updateCheckedAt.IsZero() {
 		t.Fatalf("checking = %v checkedAt = %v, want a finished check", a.updateChecking, a.updateCheckedAt)
@@ -31,7 +31,7 @@ func TestPollUpdateUpToDateClearsStaleOffer(t *testing.T) {
 
 func TestPollUpdateFoundOpensModal(t *testing.T) {
 	a := newUpdateCheckApp(t)
-	a.updateRes <- updateCheckResult{rel: &update.Release{Version: "9.9.9", Prerelease: true}}
+	completeTestAsyncResult(t, a, &a.updateRes, updateCheckResult{rel: &update.Release{Version: "9.9.9", Prerelease: true}})
 	a.pollUpdate()
 	if a.updateRel == nil || !a.ctx.Layers.IsOpen(updateModalLayerID) {
 		t.Fatal("a found release must be kept and shown")
@@ -42,7 +42,7 @@ func TestPollUpdateErrorKeepsOfferAndRecordsReason(t *testing.T) {
 	a := newUpdateCheckApp(t)
 	offer := &update.Release{Version: "9.9.9"}
 	a.updateRel = offer
-	a.updateRes <- updateCheckResult{err: errors.New("offline")}
+	completeTestAsyncResult(t, a, &a.updateRes, updateCheckResult{err: errors.New("offline")})
 	a.pollUpdate()
 	if a.updateCheckErr != "offline" {
 		t.Fatalf("updateCheckErr = %q", a.updateCheckErr)

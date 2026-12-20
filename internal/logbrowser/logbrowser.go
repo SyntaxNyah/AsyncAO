@@ -50,7 +50,6 @@ type Stat struct {
 }
 
 type Result struct {
-	Gen      int
 	Servers  []string
 	Sessions []Session
 	Lines    []Line
@@ -119,8 +118,8 @@ func ScanSessions(root, server string) []Session {
 	return out
 }
 
-func Load(root, server, session string, gen int) Result {
-	out := Result{Gen: gen}
+func Load(root, server, session string) Result {
+	out := Result{}
 	out.Servers = ScanServers(root)
 	if server != "" {
 		out.Sessions = ScanSessions(root, server)

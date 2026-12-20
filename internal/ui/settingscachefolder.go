@@ -4,6 +4,7 @@ package ui
 // (cache.DiskCache.Relocate); the player picks whether the files already cached come along or are deleted.
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -113,11 +114,9 @@ func (a *App) browseCacheFolder() {
 		return
 	}
 	settings.cachePickBusy = true
-	ch := settings.cachePickRes
 	a.d.Desktop.PickFolders(sdl.DialogOptions{Window: a.ctx.Window.Handle(), Title: "Pick a folder for the cache"}, func(paths []string, err error) {
-		// cachePickBusy keeps the channel's one place free, so SDL's callback never blocks here.
-		ch <- dialogPick{paths: paths, err: err}
-		a.Scheduler.Invalidate(reasonDamage)
+		pick := dialogPick{paths: paths, err: err}
+		settings.cachePickRes.Start("cache folder pick", func(context.Context) (dialogPick, error) { return pick, nil })
 	})
 }
 
@@ -132,26 +131,24 @@ func (a *App) startCacheMove(dir string, move bool) {
 		settings.cacheStatus, settings.cacheStatusBad = "Couldn't find the default cache folder: "+err.Error(), true
 		return
 	}
-	settings.cacheMoving = true
 	settings.cacheStatus = ""
-	disk, ch := a.d.Disk, settings.cacheMoveRes
-	go func() {
+	disk := a.d.Disk
+	settings.cacheMoving = settings.cacheMoveRes.Start("disk cache move", func(context.Context) (cacheMoveResult, error) {
 		err := disk.Relocate(root, move)
-		ch <- cacheMoveResult{dir: dir, moved: disk.Root() == root, err: err}
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+		return cacheMoveResult{dir: dir, moved: disk.Root() == root, err: err}, nil
+	})
 }
 
 // pollCacheFolder lands a folder pick and a finished move. It runs every frame, so a move finishing after Settings
 // closed is still saved.
 func (a *App) pollCacheFolder() {
-	select {
-	case pick := <-settings.cachePickRes:
+	if pick, err, ok := settings.cachePickRes.Take(); ok && err == nil {
 		settings.cachePickBusy = false
 		if pick.err == nil && len(pick.paths) > 0 {
 			settings.cacheNewDir = pick.paths[0]
 		}
-	case res := <-settings.cacheMoveRes:
+	}
+	if res, err, ok := settings.cacheMoveRes.Take(); ok && err == nil {
 		settings.cacheMoving = false
 		if res.moved {
 			dir := res.dir
@@ -168,6 +165,5 @@ func (a *App) pollCacheFolder() {
 		default:
 			settings.cacheStatus, settings.cacheStatusBad = "The cache now lives in "+a.d.Disk.Root(), false
 		}
-	default:
 	}
 }

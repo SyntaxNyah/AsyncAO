@@ -4,6 +4,7 @@ package ui
 // and its settings folded under the row's arrow. Disk sizes are counted off the render thread when the card shows.
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -45,8 +46,6 @@ const (
 	cacheTexStepMiB = 16
 	// cacheMeasureEvery spaces the disk counts; a clear measures again at once.
 	cacheMeasureEvery = time.Minute
-	// cacheSizeResCap: one count runs at a time (settings.cacheMeasuring), so 1 can never block.
-	cacheSizeResCap = 1
 	// bytesPerGiB scales byte counts for display, beside themeimport.go's bytesPerMiB and bytesPerKiB.
 	bytesPerGiB = 1 << 30
 )
@@ -267,24 +266,20 @@ func (a *App) cacheSliderWidth() int32 {
 
 // measureCachesIfDue lands a finished count and starts the next once the last is older than cacheMeasureEvery.
 func (a *App) measureCachesIfDue() {
-	select {
-	case sizes := <-settings.cacheSizeRes:
+	if sizes, err, ok := settings.cacheSizeRes.Take(); ok && err == nil {
 		settings.cacheSizes = sizes
 		settings.cacheMeasuredAt = time.Now()
 		settings.cacheMeasuring = false
-	default:
 	}
 	if settings.cacheMeasuring || (!settings.cacheMeasuredAt.IsZero() && time.Since(settings.cacheMeasuredAt) < cacheMeasureEvery) {
 		return
 	}
-	settings.cacheMeasuring = true
 	root := a.d.Disk.Root()
-	go func() {
+	settings.cacheMeasuring = settings.cacheSizeRes.Start("cache size measurement", func(context.Context) (cacheSizes, error) {
 		var s cacheSizes
 		s.bytes, s.files = folderSize(root)
-		settings.cacheSizeRes <- s
-		a.Scheduler.Invalidate(reasonDamage)
-	}()
+		return s, nil
+	})
 }
 
 // folderSize totals the files under root; "" or an unreadable folder counts as empty.

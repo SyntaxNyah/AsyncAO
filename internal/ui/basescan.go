@@ -59,8 +59,6 @@ type baseScan struct {
 	err string
 	// badges names the kinds of media found, in a fixed order, built once here so the row's draw allocates nothing.
 	badges []string
-	// gen is the staleFolderScans generation the scan started in; an older one is scanned again.
-	gen int
 }
 
 // looksLikeBase reports whether any AO media folder is there; a pack of only backgrounds or only music is a base.

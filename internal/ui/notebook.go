@@ -20,22 +20,22 @@ func (a *App) pinNote(line string) {
 	a.toast.Show("Pinned to notebook (Notes tab)", time.Now())
 }
 
-// pollNotebook lands a load on the session or parked tab whose key matches, so a tab switch cannot cross notebooks.
+// pollNotebook lands each session's load in that session, including parked tabs.
 func (a *App) pollNotebook() {
-	select {
-	case res := <-a.notebookRes:
-		if res.key == a.activeState().serverKey {
-			a.activeState().notebook = res.nb
-			return
+	pollNotebookState(a.activeState())
+	for i, t := range a.tabs {
+		if i != a.activeTab {
+			pollNotebookState(t.state)
 		}
-		for i, t := range a.tabs {
-			if i != a.activeTab && t.state.serverKey == res.key {
-				t.state.notebook = res.nb
-				return
-			}
-		}
-		// The owning tab was closed: drop.
-	default:
+	}
+}
+
+func pollNotebookState(st *sessionState) {
+	if st == nil {
+		return
+	}
+	if nb, err, ok := st.notebookRes.Take(); ok && err == nil {
+		st.notebook = nb
 	}
 }
 

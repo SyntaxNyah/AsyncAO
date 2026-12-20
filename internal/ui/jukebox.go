@@ -4,6 +4,7 @@ package ui
 // Render-thread only; the store does the disk I/O off-thread.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,19 +27,12 @@ type jukeFilterKey struct {
 // pollJukebox lands the off-thread library load once, then drains export/import results onto the toast.
 func (a *App) pollJukebox() {
 	if a.juke == nil {
-		select {
-		case j := <-a.jukeRes:
+		if j, err, ok := a.jukeRes.Take(); ok && err == nil {
 			a.juke = j
-		default:
 		}
 	}
-	for {
-		select {
-		case line := <-a.jukeIORes:
-			a.toast.Show(clampLine(line), time.Now())
-		default:
-			return
-		}
+	if line, err, ok := a.jukeIORes.Take(); ok && err == nil {
+		a.toast.Show(clampLine(line), time.Now())
 	}
 }
 
@@ -55,12 +49,11 @@ func jukeboxExportPath() (string, error) {
 
 // exportJukeboxAsync writes the library off-thread (hard rule 2); the Jukebox is safe to read concurrently.
 func (a *App) exportJukeboxAsync() {
-	juke, res := a.juke, a.jukeIORes
+	juke := a.juke
 	if juke == nil {
 		return
 	}
-	go func() {
-		var line string
+	a.jukeIORes.Start("jukebox export", func(context.Context) (string, error) {
 		path, err := jukeboxExportPath()
 		if err == nil {
 			var data []byte
@@ -68,24 +61,21 @@ func (a *App) exportJukeboxAsync() {
 				err = os.WriteFile(path, data, 0o644)
 			}
 		}
-		line = "Playlists exported to " + path + " — share that file; others Import it to merge."
+		line := "Playlists exported to " + path + " — share that file; others Import it to merge."
 		if err != nil {
 			line = "Jukebox export failed: " + err.Error()
 		}
-		select {
-		case res <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }
 
 // importJukeboxAsync merges a shared export into the library: additive, dedup by URL, your key binds win.
 func (a *App) importJukeboxAsync() {
-	juke, res := a.juke, a.jukeIORes
+	juke := a.juke
 	if juke == nil {
 		return
 	}
-	go func() {
+	a.jukeIORes.Start("jukebox import", func(context.Context) (string, error) {
 		var line string
 		path, err := jukeboxExportPath()
 		if err == nil {
@@ -100,11 +90,8 @@ func (a *App) importJukeboxAsync() {
 		if err != nil {
 			line = "Jukebox import failed (put " + jukeboxExportFileName + " beside the exe): " + err.Error()
 		}
-		select {
-		case res <- line:
-		default:
-		}
-	}()
+		return line, nil
+	})
 }
 
 // CloseJukebox stops the debounce timer and writes any pending change; a no-op until the library has loaded.

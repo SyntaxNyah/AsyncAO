@@ -162,10 +162,9 @@ func TestWarmRoom(t *testing.T) {
 // or encoder yet, so a failed load can't strand the scale bracket or an encoder).
 func TestTickGifLoadErrorTeardown(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	loadCh := make(chan gifLoadResult, gifLoadBuf)
-	a.gif = &gifExportJob{loading: true, loadCh: loadCh, loadName: "broken.demo", loadPath: "broken.demo", loadKind: exportWebP}
+	a.gif = &gifExportJob{loading: true, loadName: "broken.demo", loadPath: "broken.demo", loadKind: exportWebP}
 	a.gifExporting = true
-	loadCh <- gifLoadResult{err: errors.New("bad file")}
+	completeTestAsyncResult(t, a, &a.gif.loadRes, gifLoadResult{err: errors.New("bad file")})
 
 	a.tickGifLoad(a.gif)
 
@@ -189,8 +188,8 @@ func TestTickGifLoadErrorTeardown(t *testing.T) {
 // no frozen window with no screen).
 func TestTickGifLoadPendingKeepsOverlay(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	loadCh := make(chan gifLoadResult, gifLoadBuf) // empty: loader still working
-	a.gif = &gifExportJob{loading: true, loadCh: loadCh, loadName: "big.aorec", loadPath: "big.aorec"}
+	a.gif = &gifExportJob{loading: true, loadName: "big.aorec", loadPath: "big.aorec"}
+	ensureTestAsyncResult(a, &a.gif.loadRes) // empty: loader still working
 	a.gifExporting = true
 
 	a.tickGifLoad(a.gif)
@@ -245,10 +244,9 @@ func TestTickGifLoadTransitionsToWarming(t *testing.T) {
 		}},
 	}
 
-	loadCh := make(chan gifLoadResult, gifLoadBuf)
-	a.gif = &gifExportJob{loading: true, loadCh: loadCh, loadName: "scene.demo", loadPath: "scene.demo", loadKind: exportGIF}
+	a.gif = &gifExportJob{loading: true, loadName: "scene.demo", loadPath: "scene.demo", loadKind: exportGIF}
 	a.gifExporting = true
-	loadCh <- gifLoadResult{rec: rec}
+	completeTestAsyncResult(t, a, &a.gif.loadRes, gifLoadResult{rec: rec})
 
 	a.tickGifLoad(a.gif)
 

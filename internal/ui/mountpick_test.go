@@ -32,7 +32,7 @@ func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
 	t.Cleanup(func() { settings.mountPickBusy = false })
 
 	settings.mountPickBusy = true
-	settings.mountPickRes <- dialogPick{paths: []string{"one", "two"}}
+	completeTestAsyncResult(t, a, &settings.mountPickRes, dialogPick{paths: []string{"one", "two"}})
 	a.pollMountPick()
 	if settings.mountPickBusy {
 		t.Error("the picker still counts as open")
@@ -42,7 +42,7 @@ func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
 	}
 
 	for _, pick := range []dialogPick{{}, {err: errors.New("no portal")}} {
-		settings.mountPickRes <- pick
+		completeTestAsyncResult(t, a, &settings.mountPickRes, pick)
 		a.pollMountPick()
 		if _, got := a.d.Prefs.LocalAssets(); !slices.Equal(got, []string{"one", "two"}) {
 			t.Errorf("%+v changed the mounts to %v", pick, got)
@@ -54,6 +54,7 @@ func TestPollMountPickAddsTheChosenFolders(t *testing.T) {
 // folder-or-pack dialog opens at a time.
 func TestPickedPacksJoinTheList(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
+	settings = newSettingsState(a.asyncWake)
 	a.d.Prefs.SetLocalAssets(false, nil)
 	t.Cleanup(func() { settings.mountPickBusy = false })
 
@@ -66,6 +67,7 @@ func TestPickedPacksJoinTheList(t *testing.T) {
 	packs := []string{`C:\packs\witches.zip`, `C:\packs\music.zip`}
 	drawn(a)
 	a.deliverMountPick(packs, nil)
+	waitTestAsyncResult(t, settings.mountPickRes)
 	if !isDue(a, true) {
 		t.Error("the answer of the dialog waits for the next input to show")
 	}

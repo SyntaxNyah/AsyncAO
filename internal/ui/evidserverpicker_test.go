@@ -28,9 +28,10 @@ func TestServerEvidenceEmptyLabel(t *testing.T) {
 // a timeout or error) re-runs the fetch instead of dead-ending empty forever.
 func TestPollServerEvidencePickerResetsBusy(t *testing.T) {
 	a := newTestApp(t, bareTestApp, nil)
-	a.activeScreen().evidServerRes = make(chan []string, 4)
-	a.activeScreen().evidServerBusy = true
-	a.activeScreen().evidServerRes <- []string{"Knife.png", "Gun.png"}
+	scr := a.activeScreen()
+	ensureTestAsyncResult(a, &scr.evidServerRes)
+	scr.evidServerBusy = true
+	completeTestAsyncResult(t, a, &scr.evidServerRes, []string{"Knife.png", "Gun.png"})
 	a.pollServerEvidencePicker()
 	if a.activeScreen().evidServerBusy {
 		t.Fatal("poll must clear evidServerBusy once the result is consumed")

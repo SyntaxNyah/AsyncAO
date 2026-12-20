@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -42,8 +43,8 @@ type pendingDial struct {
 	label     string
 	startedAt time.Time
 	cancel    context.CancelFunc
-	// res has room for the one result, so the worker never waits on a dial nobody wants.
-	res chan dialResult
+	res       *uikit.AsyncResult[dialResult]
+	cancelled atomic.Bool
 	// target is the tab to reconnect in place; nil for a normal lobby connect.
 	target *courtTab
 	// addedPlayers is the added-player count of a restored tab.
@@ -81,20 +82,25 @@ func (a *App) startDialFor(name, wsURL string, timeout time.Duration, target *co
 	}
 	d := &pendingDial{
 		name: name, url: wsURL, label: label, startedAt: a.now(),
-		cancel: cancel, res: make(chan dialResult, 1), target: target, addedPlayers: addedPlayers,
+		cancel: cancel, target: target, addedPlayers: addedPlayers,
 	}
+	d.res = uikit.NewAsyncResult[dialResult](func() {
+		a.asyncWake()
+		if d.cancelled.Load() {
+			d.closeLateResult()
+		}
+	})
 	a.dial = d
 	a.Scheduler.Invalidate(reasonDamage)
 	sockets := a.sockets()
-	go func() {
+	d.res.Start("server dial", func(context.Context) (dialResult, error) {
 		defer cancel()
 		conn, err := connection.Dial(ctx, sockets, connection.Config{
 			Address: wsURL, Name: name, HDID: hdid(wsURL),
 			AutoReconnect: a.d.Prefs.Load().AutoReconnect, Now: a.now,
 		})
-		d.res <- dialResult{conn: conn, err: err}
-		uikit.PushWake()
-	}()
+		return dialResult{conn: conn, err: err}, nil
+	})
 }
 
 // cancelDial abandons the dial in progress.
@@ -105,13 +111,16 @@ func (a *App) cancelDial() {
 	}
 	a.dial = nil
 	a.Scheduler.Invalidate(reasonDamage)
+	d.cancelled.Store(true)
 	d.cancel()
-	// The dial may have connected just before the cancel. Ends when the dial does, which the cancel makes prompt.
-	go func() {
-		if r := <-d.res; r.conn != nil {
-			r.conn.Close()
-		}
-	}()
+	d.closeLateResult()
+}
+
+// closeLateResult closes a connection that finished after its dial was cancelled.
+func (d *pendingDial) closeLateResult() {
+	if r, _, ok := d.res.Take(); ok && r.conn != nil {
+		r.conn.Close()
+	}
 }
 
 // pollDial finishes a dial whose result has arrived; called from Frame and Background.
@@ -120,10 +129,11 @@ func (a *App) pollDial() {
 	if d == nil {
 		return
 	}
-	select {
-	case r := <-d.res:
+	if r, err, ok := d.res.Take(); ok {
+		if err != nil {
+			r.err = err
+		}
 		a.finishDial(d, r)
-	default:
 	}
 }
 
@@ -240,16 +250,12 @@ func (a *App) loadServerSettings() {
 	a.syncLoginBuffers() // settings/dialog boxes show this server's creds
 	a.activeState().themeBound = a.d.Prefs.Load().ServerWarmInfoFor(a.activeState().serverKey).Theme
 	a.ensureThemeForSession()
-	// Case notebook: per-server pins load off-thread; the payload carries the key so it routes even after a tab switch.
-	ch := a.notebookRes
-	go func(key string) {
-		if nb, err := config.LoadNotebook(key); err == nil {
-			select {
-			case ch <- notebookLoad{key: key, nb: nb}:
-			default:
-			}
-		}
-	}(a.activeState().serverKey)
+	// Case notebook: per-server pins load off-thread into the session that owns them.
+	st := a.activeState()
+	key := st.serverKey
+	st.notebookRes.Start("notebook load", func(context.Context) (*config.Notebook, error) {
+		return config.LoadNotebook(key)
+	})
 }
 
 // attachSession makes a connected session the active tab's, at the character selection.
@@ -431,11 +437,9 @@ func (a *App) disconnectActive(returnToPrevious bool) {
 	}
 	a.lobby.mark("") // Enter must not join a server nobody picked
 	a.closeBgPicker()
-	// Drain in-flight fetches so stale payloads can't land later.
-	select {
-	case <-a.activeScreen().bgPick.res:
-	default:
-	}
+	// Drop in-flight fetches so stale payloads can't land later.
+	a.activeScreen().bgPick.res.Cancel()
+	a.activeScreen().bgPick.busy = false
 	if a.d.Media != nil { // nil only in headless tests
 		a.d.Media.WithdrawIf(func(asset *media.Asset) bool { return !asset.Sticky() }) // queued work for the old server
 	}
@@ -513,27 +517,18 @@ func (a *App) applyThemeDesignWindowSize() bool {
 }
 
 // maybeResizeToThemeDesign is the automatic snap: it consumes the one-shot armed at the user-initiated theme-pick sites
-// and resizes to the new theme's canvas. gen is the themeGen of the apply that just landed.
-//
-// One-shot because pollThemeApply also runs at boot, on healTheme, on the texture-filter Purge recovery and when a
-// server binds a theme, where a jumping window would be worse. Only the apply the arming named may spend it: an older
-// landing carries the previous theme's geometry, a newer one may be a server's own theme. A newer landing also disarms,
-// since the armed apply can then never arrive (themeRes is a single slot and generations only increase).
+// and resizes to the new theme's canvas. Only the named job may spend it; another landing means that job was retired.
 //
 // Skipped under fullscreen, maximized, the themed-layout opt-out, and a no-op resize (Window.Resize recenters).
-func (a *App) maybeResizeToThemeDesign(gen uint64) {
-	if a.themeResizeArmGen == 0 {
+func (a *App) maybeResizeToThemeDesign(job *themeApplyJob) {
+	if a.themeResizeArm == nil {
 		return
 	}
-	if gen != a.themeResizeArmGen {
-		if gen > a.themeResizeArmGen {
-			// Outraced: a later apply landed, so the armed one can never land. Disarm; the snap is lost, which is the
-			// safe failure.
-			a.themeResizeArmGen = 0
-		}
+	if job != a.themeResizeArm {
+		a.themeResizeArm = nil
 		return
 	}
-	a.themeResizeArmGen = 0
+	a.themeResizeArm = nil
 	if a.d.Prefs.Load().WindowFull || a.ctx.Window.Maximized() || !a.d.Prefs.Load().ThemeLayoutOn {
 		return
 	}
@@ -550,16 +545,16 @@ func (a *App) maybeResizeToThemeDesign(gen uint64) {
 	a.applyWindowSize(w, h)
 }
 
-// armBootThemeResize gives the one boot apply named by gen the same window snap as a theme pick, only on the launch
+// armBootThemeResize gives the one boot apply the same window snap as a theme pick, only on the launch
 // where the theme-fit default move (Stretch to Native) ran for this preferences file: Native draws the canvas 1:1 and
 // centred, so without a matching window the upgrade shows a small canvas ringed by bars.
 //
 // It is driven by the stamp being newly written (persisted synchronously on the migrating launch, so a crash inside the
 // saver's debounce can't resurrect it), never by "is this boot". A file with a deliberate Letterbox/Crop/Custom pick
-// reports false. Naming one generation keeps it off healTheme, the purge recovery and server-bound themes.
-func (a *App) armBootThemeResize(gen uint64) {
+// reports false. Naming one job keeps it off healTheme, the purge recovery and server-bound themes.
+func (a *App) armBootThemeResize(job *themeApplyJob) {
 	if a.d.Prefs.ThemeFitDefaultJustMoved() {
-		a.themeResizeArmGen = gen
+		a.themeResizeArm = job
 	}
 }
 
@@ -1038,16 +1033,16 @@ func (a *App) fetchManifestAsync() {
 	if a.originSeeded(origin) || !strings.HasPrefix(origin, "http") {
 		return
 	}
-	a.markOriginSeeded(origin)
 	host := hostOfURL(origin)
 	if a.isOfficialVanilla(host) {
+		a.markOriginSeeded(origin)
 		a.d.Hosts.AllowManifest(origin, []byte(vanillaManifest))
 		a.pushDebug("formats: the vanilla server's built-in list for " + host)
 		return
 	}
 	hosts := a.d.Hosts
-	ch := a.manifestRes
-	go func() {
+	st := a.activeState()
+	started := st.manifestRes.Start("extensions.json manifest", func(context.Context) (manifestFetch, error) {
 		res := seedOriginFormats(hosts, origin)
 		mf := manifestFetch{host: host, seeded: res.seeded, status: res.status, err: res.err}
 		// pollManifest treats a nil err as "seeded". A host with no manifest or an unreadable one is not a seed, so
@@ -1055,12 +1050,11 @@ func (a *App) fetchManifestAsync() {
 		if res.status != seedApplied && mf.err == nil {
 			mf.err = network.ErrAssetNotFound
 		}
-		select {
-		case <-ch:
-		default:
-		}
-		ch <- mf
-	}()
+		return mf, nil
+	})
+	if started {
+		a.markOriginSeeded(origin)
+	}
 }
 
 // originSeeded reports whether origin's extensions.json was already fetched and seeded this session. The empty origin
@@ -1127,30 +1121,40 @@ func seedOriginFormats(hosts *assets.Hosts, origin string) seedResult {
 	return seedResult{status: seedApplied, seeded: len(lists)}
 }
 
-// pollManifest reports a finished extensions.json read on the debug lane.
+// pollManifest reports each session's finished extensions.json read on the debug lane.
 func (a *App) pollManifest() {
-	select {
-	case res := <-a.manifestRes:
-		a.noteManifestStatus(res.host, res.status)
+	pollManifestState(a, a.activeState())
+	for i, t := range a.tabs {
+		if i != a.activeTab {
+			pollManifestState(a, t.state)
+		}
+	}
+}
+
+func pollManifestState(a *App, st *sessionState) {
+	if st == nil {
+		return
+	}
+	if res, err, ok := st.manifestRes.Take(); ok && err == nil {
+		a.noteManifestStatus(st, res.host, res.status)
 		if res.err != nil {
 			a.pushDebug("extensions.json: " + res.err.Error() + " — formats learn per probe instead")
 			return
 		}
 		a.pushDebug(fmt.Sprintf("extensions.json: %d format classes for %s", res.seeded, res.host))
-	default:
 	}
 }
 
 // noteManifestStatus records whether a host published a usable extensions.json, for Settings -> Assets. Render thread
 // only (the map is unsynchronized); bounded by the distinct asset hosts visited in a session.
-func (a *App) noteManifestStatus(host string, st seedStatus) {
+func (a *App) noteManifestStatus(state *sessionState, host string, status seedStatus) {
 	if host == "" {
 		return
 	}
-	if a.activeState().manifestStatus == nil {
-		a.activeState().manifestStatus = map[string]seedStatus{}
+	if state.manifestStatus == nil {
+		state.manifestStatus = map[string]seedStatus{}
 	}
-	a.activeState().manifestStatus[host] = st
+	state.manifestStatus[host] = status
 }
 
 // fontLoad is one font-override read result: file bytes in chain order plus a verdict for the settings status.
@@ -1206,8 +1210,8 @@ func (a *App) loadFontChainAsync(raw string) {
 	if len(paths) > uikit.FontChainCap {
 		paths = paths[:uikit.FontChainCap]
 	}
-	ch := a.fontRes
-	go func() {
+	a.fontRes.Cancel()
+	a.fontRes.Start("font chain load", func(context.Context) (fontLoad, error) {
 		var res fontLoad
 		var failed []string
 		for _, p := range paths {
@@ -1232,17 +1236,13 @@ func (a *App) loadFontChainAsync(raw string) {
 		default:
 			res.note = "Font chain: " + strings.Join(res.names, " → ")
 		}
-		select {
-		case ch <- res:
-		default: // a newer load superseded this one
-		}
-	}()
+		return res, nil
+	})
 }
 
 // pollFontChain lands override font bytes on the render thread: install the chain and force a chat re-raster.
 func (a *App) pollFontChain() {
-	select {
-	case res := <-a.fontRes:
+	if res, err, ok := a.fontRes.Take(); ok && err == nil {
 		// Precedence guard: if the dyslexia toggle flipped on while this chain loaded off-thread, the embedded font
 		// already won.
 		if len(res.data) > 0 && !a.d.Prefs.Load().DyslexiaFont {
@@ -1258,7 +1258,6 @@ func (a *App) pollFontChain() {
 		a.stage().InvalidateChatText()
 		settings.statusLine = clampLine(res.note)
 		a.pushDebug(res.note)
-	default:
 	}
 }
 

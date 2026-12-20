@@ -22,15 +22,16 @@ func TestPollCharINIKeepsTheIniswapsEmotesWhenTheSlotsLandsLater(t *testing.T) {
 	)
 	a := newTestApp(t, fullTestApp, nil)
 	wireEmptyPackManager(t, a) // the success path warms the first sprites
-	a.charINIres = make(chan charINIFetch, 2)
+	scr := a.activeScreen()
+	ensureTestAsyncResult(a, &scr.charINIres)
 	a.draftRef().Iniswap = worn
-	a.activeScreen().charINIBusy = true
+	scr.charINIBusy = true
 	emotesOf := func(anim string) *courtroom.CharINI {
 		return &courtroom.CharINI{Emotes: []courtroom.Emote{{Comment: anim, Anim: anim, Preanim: "-"}}}
 	}
-	a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: worn, ini: emotesOf("worn")}
-	a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: slotChar, ini: emotesOf("slot")}
+	completeTestAsyncResult(t, a, &scr.charINIres, charINIFetch{key: a.activeState().serverKey, char: worn, ini: emotesOf("worn")})
 	a.pollCharINI()
+	completeTestAsyncResult(t, a, &scr.charINIres, charINIFetch{key: a.activeState().serverKey, char: slotChar, ini: emotesOf("slot")})
 	a.pollCharINI()
 	if len(a.activeScreen().emotes) != 1 || a.activeScreen().emotes[0].Anim != "worn" {
 		t.Fatalf("emotes %v: the slot character's char.ini replaced the iniswap's", a.activeScreen().emotes)
@@ -39,11 +40,10 @@ func TestPollCharINIKeepsTheIniswapsEmotesWhenTheSlotsLandsLater(t *testing.T) {
 
 func TestPollCharINIForcesRedraw(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	if a.charINIres == nil {
-		a.charINIres = make(chan charINIFetch, 1)
-	}
-	a.activeScreen().charINIBusy = true
-	a.charINIres <- charINIFetch{key: a.activeState().serverKey, char: a.activeCharName()}
+	scr := a.activeScreen()
+	ensureTestAsyncResult(a, &scr.charINIres)
+	scr.charINIBusy = true
+	completeTestAsyncResult(t, a, &scr.charINIres, charINIFetch{key: a.activeState().serverKey, char: a.activeCharName()})
 	a.pollCharINI()
 	if a.activeScreen().charINIBusy {
 		t.Error("pollCharINI must clear charINIBusy on a matching result")
@@ -59,12 +59,10 @@ func TestPollCharINIForcesRedraw(t *testing.T) {
 // idle=0 instead of waiting for cursor motion.
 func TestPollUpdateForcesRedraw(t *testing.T) {
 	a := newTestApp(t, fullTestApp, nil)
-	if a.updateApplyRes == nil {
-		a.updateApplyRes = make(chan error, 1)
-	}
+	ensureTestAsyncResult(a, &a.updateApplyRes)
 	a.updateBusy = true
 	a.updateStaged = false
-	a.updateApplyRes <- nil // download + stage succeeded
+	completeTestAsyncResult(t, a, &a.updateApplyRes, struct{}{}) // download + stage succeeded
 	a.pollUpdate()
 	if a.updateBusy || !a.updateStaged {
 		t.Errorf("pollUpdate must clear busy and stage on success: busy=%v staged=%v", a.updateBusy, a.updateStaged)

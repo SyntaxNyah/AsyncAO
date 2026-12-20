@@ -1,12 +1,15 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
@@ -23,7 +26,51 @@ import (
 	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
-func (a *App) applyThemeAsync() uint64 {
+// themeApplyJob owns one apply's decoded buffers until the render thread consumes them.
+type themeApplyJob struct {
+	result   *uikit.AsyncResult[*themeApply]
+	loaded   *themeApply
+	retired  atomic.Bool
+	done     atomic.Bool
+	consumed atomic.Bool
+	release  sync.Once
+}
+
+func newThemeApplyJob(wake func()) *themeApplyJob {
+	j := &themeApplyJob{}
+	j.result = uikit.NewAsyncResult[*themeApply](func() {
+		j.done.Store(true)
+		if wake != nil {
+			wake()
+		}
+		if j.retired.Load() && !j.consumed.Load() {
+			j.releaseLoaded()
+		}
+	})
+	return j
+}
+
+// retire drops the apply and releases its buffers after the worker finishes.
+func (j *themeApplyJob) retire() {
+	if j == nil {
+		return
+	}
+	j.retired.Store(true)
+	j.result.Cancel()
+	if j.done.Load() && !j.consumed.Load() {
+		j.releaseLoaded()
+	}
+}
+
+func (j *themeApplyJob) releaseLoaded() {
+	j.release.Do(func() {
+		if j.loaded != nil {
+			j.loaded.releaseDecoded()
+		}
+	})
+}
+
+func (a *App) applyThemeAsync() *themeApplyJob {
 	name, dir := a.d.Prefs.Load().Theme()
 	// A per-server theme binding wins over the global pick; resetSessionState clears it.
 	if a.activeState().themeBound != "" {
@@ -36,15 +83,16 @@ func (a *App) applyThemeAsync() uint64 {
 	panelFonts := a.d.Prefs.Load().PanelFonts()
 	// The theme-media allowance derives from this (render.ThemeMediaByteCap).
 	texBudgetMiB := a.d.Prefs.Load().TexBudgetMiB()
-	gen := a.themeGen.Add(1)
-	themeRes := &a.themeRes
-	go func() {
+	a.themeRes.retire()
+	job := newThemeApplyJob(a.asyncWake)
+	a.themeRes = job
+	job.result.Start("theme apply", func(context.Context) (*themeApply, error) {
 		res := themeApply{
-			gen:    gen,
 			name:   name,
 			images: map[string]*assets.Decoded{},
 			sounds: map[string]string{},
 		}
+		job.loaded = &res
 		// Users persist every shape of path (root, themes folder, one theme, quoted), so every apply normalizes it.
 		root, _ := normalizeThemeRoot(dir)
 		// Must walk the same root strings as the picker and the catalog scan,
@@ -229,40 +277,28 @@ func (a *App) applyThemeAsync() uint64 {
 		}
 		// Built here, after the fonts it reads, because the render thread must never walk the notes (hard rule 2).
 		res.report = buildThemeReport(res.sidecar, res.themeFontsMissing, res.unbound)
-		// Newest-wins publish: never overwrite a higher-gen result.
-		// Both arms hand the dropped apply's pixel buffers back to the decoder's pool (see releaseDecoded).
-		// Ownership is exclusive: res was never published,
-		// and a successful CAS proves the render thread's Swap did not take old.
-		for {
-			old := themeRes.Load()
-			if old != nil && old.gen > gen {
-				res.releaseDecoded() // outraced by a later pick: this load never lands
-				return
-			}
-			if themeRes.CompareAndSwap(old, &res) {
-				if old != nil {
-					old.releaseDecoded() // displaced before the render thread consumed it
-				}
-				return
-			}
-		}
-	}()
-	return gen
+		return &res, nil
+	})
+	return job
 }
 
 // pollThemeApply lands a finished theme apply on the render thread and reports it in the status line and debug log.
 func (a *App) pollThemeApply() {
-	res := a.themeRes.Swap(nil)
-	if res == nil {
+	job := a.themeRes
+	if job == nil {
 		return
 	}
-	// A slower older-gen load can publish after a newer one was consumed; landing it would revert the theme and clear
-	// the chat font, because an older default apply carries an empty fontPath.
-	if res.gen < a.themeAppliedGen {
-		res.releaseDecoded()
+	res, err, ok := job.result.Take()
+	if !ok {
 		return
 	}
-	a.themeAppliedGen = res.gen
+	if err != nil || res == nil {
+		job.retired.Store(true)
+		job.releaseLoaded()
+		return
+	}
+	job.consumed.Store(true)
+	a.themeAppliedGen++
 	// Pinned so theme chrome never loses an eviction fight against streaming sprites;
 	// stems the new theme lacks are dropped.
 	for stem, d := range res.images {
@@ -365,8 +401,8 @@ func (a *App) pollThemeApply() {
 	// Pinned uploads can evict emote-button art from T1; force a fresh demand so the grid heals at once
 	// rather than after demandAsset's retry window (pollCharINI does the same).
 	a.drawingPane().clearEmotePages()
-	// Last: it needs the landed geometry and a resize is disruptive; no-op unless a user pick armed this generation.
-	a.maybeResizeToThemeDesign(res.gen)
+	// Last: it needs the landed geometry and a resize is disruptive; no-op unless a user pick armed this job.
+	a.maybeResizeToThemeDesign(job)
 }
 
 // ensureThemeForSession re-applies the theme when the session's binding disagrees with what is on screen.

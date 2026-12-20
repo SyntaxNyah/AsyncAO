@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -260,7 +261,7 @@ func (a *App) clipInstantReplay() {
 		return
 	}
 	stem := "asyncao-clip-" + now.Format("20060102-150405")
-	name, _, err := saveSceneRecording(clip, stem)
+	name, err := a.saveSceneRecording(clip, stem)
 	if err != nil {
 		a.pushDebug("instant replay: " + err.Error())
 		a.toast.Show("Clip failed: "+err.Error(), time.Now())
@@ -283,9 +284,9 @@ func formatReplayWindow(d time.Duration) string {
 	}
 }
 
-// stopRecording ends capture and writes the .aorec under recordings\ off the render thread (hard rule 2). It returns a
-// channel closed when the write finishes or gives up, or nil if nothing was written.
-func (a *App) stopRecording() <-chan struct{} {
+// stopRecording ends capture and writes the .aorec under recordings\ off the render thread (hard rule 2). It returns
+// the write result, or nil if nothing was written.
+func (a *App) stopRecording() *uikit.AsyncResult[struct{}] {
 	if !a.recActive {
 		return nil
 	}
@@ -298,11 +299,12 @@ func (a *App) stopRecording() <-chan struct{} {
 	}
 	stamp := time.Now().Format("20060102-150405")
 	stem := "asyncao-" + stamp
-	name, done, err := saveSceneRecording(rec, stem)
+	name, err := a.saveSceneRecording(rec, stem)
 	if err != nil {
 		a.pushDebug("recording: " + err.Error())
 		return nil
 	}
+	done := a.recordingSaveRes
 	a.toast.Show("Recording saved ("+strconv.Itoa(len(rec.Events))+" events): recordings\\"+name, time.Now())
 
 	// "Recordings keep their assets" (default on): the scene was rendered live so its assets are warm in the cache;
@@ -317,27 +319,35 @@ func (a *App) stopRecording() <-chan struct{} {
 }
 
 // saveSceneRecording marshals a scene to hand-editable JSON and writes recordings\<stem>.aorec off the render thread
-// (hard rule 2); only the WriteFile is deferred. It returns the filename and a channel closed when the write finishes
-// or gives up. Shared by stopRecording and the scene maker's Save.
-func saveSceneRecording(rec *sceneRecording, stem string) (string, <-chan struct{}, error) {
+// (hard rule 2); only the WriteFile is deferred. Shared by stopRecording and the scene maker's Save.
+func (a *App) saveSceneRecording(rec *sceneRecording, stem string) (string, error) {
+	if a.recordingSaveRes.Busy() {
+		return "", fmt.Errorf("a recording write is already running")
+	}
 	data, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
 	name := stem + recordingExt
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		dir := recordingsDir()
+	dir := a.d.RecordingsDir
+	a.recordingSaveRes = uikit.NewAsyncResult[struct{}](a.asyncWake)
+	a.recordingSaveRes.Start("scene recording write", func(context.Context) (struct{}, error) {
 		if dir == "" {
-			return
+			return struct{}{}, nil
 		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return
+			return struct{}{}, err
 		}
-		_ = os.WriteFile(filepath.Join(dir, name), data, 0o644)
-	}()
-	return name, done, nil
+		return struct{}{}, os.WriteFile(filepath.Join(dir, name), data, 0o644)
+	})
+	return name, nil
+}
+
+// pollRecordingSave reports a finished recording write.
+func (a *App) pollRecordingSave() {
+	if _, err, ok := a.recordingSaveRes.Take(); ok && err != nil {
+		a.pushDebug("recording: " + err.Error())
+	}
 }
 
 // eventFromRec reconstructs the courtroom event a recorded entry stands for.
@@ -375,15 +385,6 @@ func loadRecording(path string) (*sceneRecording, error) {
 	return &rec, nil
 }
 
-// recordingsDir is recordings\ in the exe data dir (created on demand).
-func recordingsDir() string {
-	root, err := exeDataDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(root, "recordings")
-}
-
 // recordingFile is one saved replay in the picker.
 type recordingFile struct {
 	name string
@@ -391,8 +392,8 @@ type recordingFile struct {
 }
 
 // listRecordings returns the .aorec files under recordings\, newest first.
-func listRecordings() []recordingFile {
-	dir := recordingsDir()
+func (a *App) listRecordings() []recordingFile {
+	dir := a.d.RecordingsDir
 	if dir == "" {
 		return nil
 	}
@@ -425,8 +426,8 @@ func listRecordings() []recordingFile {
 }
 
 // latestRecordingPath returns the newest .aorec under recordings\ ("" = none).
-func latestRecordingPath() string {
-	if rs := listRecordings(); len(rs) > 0 {
+func (a *App) latestRecordingPath() string {
+	if rs := a.listRecordings(); len(rs) > 0 {
 		return rs[0].path
 	}
 	return ""
@@ -434,7 +435,7 @@ func latestRecordingPath() string {
 
 // openRecordingsFolder ensures recordings\ exists and opens it in the OS file manager.
 func (a *App) openRecordingsFolder() {
-	dir := recordingsDir()
+	dir := a.d.RecordingsDir
 	if dir == "" {
 		return
 	}
@@ -500,7 +501,7 @@ func (a *App) toggleReplay() {
 		a.toast.Show("Stop recording first, then replay.", time.Now())
 		return
 	}
-	path := latestRecordingPath()
+	path := a.latestRecordingPath()
 	if path == "" {
 		a.toast.Show("No recordings yet — press the Record key to capture a scene first.", time.Now())
 		return

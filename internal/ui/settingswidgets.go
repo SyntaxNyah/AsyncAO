@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -291,11 +292,8 @@ func (a *App) browseForFolder() bool {
 		Title:    "Pick the folder that CONTAINS themes/<name>",
 		Location: settings.themeDir,
 	}, func(paths []string, err error) {
-		// SDL's callback must not block, and a dropped folder may hold folderRes's one place.
-		go func() {
-			settings.folderRes <- folderPickResult(paths, err)
-			a.Scheduler.Invalidate(reasonDamage)
-		}()
+		path := folderPickResult(paths, err)
+		settings.folderRes.Start("theme folder pick", func(context.Context) (string, error) { return path, nil })
 	})
 	return true
 }
@@ -314,22 +312,23 @@ func folderPickResult(paths []string, err error) string {
 
 // resolveDroppedFolder turns an SDL drop path into a directory off-thread (a dropped file means its folder).
 func resolveDroppedFolder(path string) {
-	go func() {
+	if settings.browseBusy {
+		return
+	}
+	settings.browseBusy = settings.folderRes.Start("dropped theme folder", func(context.Context) (string, error) {
 		st, err := os.Stat(path)
 		if err != nil {
-			settings.folderRes <- ""
-			return
+			return "", nil
 		}
 		if !st.IsDir() {
 			path = filepath.Dir(path)
 		}
-		settings.folderRes <- path
-	}()
+		return path, nil
+	})
 }
 
 func (a *App) pollFolderPick() {
-	select {
-	case path := <-settings.folderRes:
+	if path, err, ok := settings.folderRes.Take(); ok && err == nil {
 		settings.browseBusy = false
 		if path == "" {
 			return // user cancelled — silence is correct
@@ -344,7 +343,6 @@ func (a *App) pollFolderPick() {
 		// An import just landed: unconditional, since the rescan floor only stops idle polling.
 		a.requestThemeCatalog(themeScanAfterDrop)
 		settings.statusLine = "Theme folder set: " + path
-	default:
 	}
 }
 

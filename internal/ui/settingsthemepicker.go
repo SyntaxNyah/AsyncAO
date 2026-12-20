@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -155,7 +156,7 @@ func (a *App) cycleTheme(step int) {
 	settings.themeName = list[idx]
 	a.d.Prefs.SetTheme(settings.themeName, strings.TrimSpace(settings.themeDir))
 	// Stepping is a deliberate pick, like the dropdown, so arm the window snap for this apply's generation.
-	a.themeResizeArmGen = a.applyThemeAsync()
+	a.themeResizeArm = a.applyThemeAsync()
 }
 
 // themeDropdownID is the theme picker's widget id, also used by the catalog trigger's open check.
@@ -468,19 +469,17 @@ func (a *App) scanThemes(fromUser bool) {
 	if settings.themeBusy {
 		return
 	}
-	settings.themeBusy = true
 	customRoot := strings.TrimSpace(settings.themeDir)
-	go func() {
+	settings.themeBusy = settings.themeRes.Start("theme folder scan", func(context.Context) (themeScan, error) {
 		root, pick := normalizeThemeRoot(customRoot)
 		// themeLoadRoots drops the custom root only for "default"; the picker must list the folder's other themes.
 		roots := themeSearchRootsNow(root)
-		settings.themeRes <- themeScan{names: scanThemeDirs(roots, pick), root: root, pickName: pick, in: customRoot, fromUser: fromUser}
-	}()
+		return themeScan{names: scanThemeDirs(roots, pick), root: root, pickName: pick, in: customRoot, fromUser: fromUser}, nil
+	})
 }
 
 func (a *App) pollThemeScan() {
-	select {
-	case res := <-settings.themeRes:
+	if res, err, ok := settings.themeRes.Take(); ok && err == nil {
 		settings.themeBusy = false
 		settings.themeList = res.names
 		// A dropped request that changed the folder: this scan's root would overwrite the user's pick, so re-issue.
@@ -503,14 +502,13 @@ func (a *App) pollThemeScan() {
 			a.d.Prefs.SetTheme(settings.themeName, settings.themeDir)
 			// An import landing. pickName is empty for a themes/ parent, so arm explicitly rather than compare names.
 			// Arms, never disarms: an automatic scan must not swallow a pick made while it was in flight.
-			gen := a.applyThemeAsync()
+			job := a.applyThemeAsync()
 			if fromUser {
 				// Clear only here: a landing with no root and no pick takes no action and must not swallow the intent.
 				settings.themeScanUserWant = false
-				a.themeResizeArmGen = gen
+				a.themeResizeArm = job
 			}
 		}
-	default:
 	}
 }
 

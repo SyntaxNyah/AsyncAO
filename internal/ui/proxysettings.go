@@ -19,27 +19,30 @@ import (
 // applyProxyPrefs re-resolves the configuration from saved preferences, off the render thread because it may read the registry
 // or start a process. One goroutine at a time (hard rule 4): a change made meanwhile runs right after it.
 func (a *App) applyProxyPrefs() {
-	if a.proxyApplyBusy.Swap(true) {
+	if a.proxyApplyRes.Busy() {
 		a.proxyApplyAgain.Store(true)
 		return
 	}
 	sockets, prefs := a.sockets(), a.d.Prefs
-	go func() {
-		defer a.Scheduler.Invalidate(reasonDamage)
+	a.proxyApplyRes.Start("proxy apply", func(context.Context) (struct{}, error) {
 		for {
 			a.proxyApplyAgain.Store(false)
 			p := sockets.Apply(netproxy.Mode(prefs.Load().ProxyModeVal), prefs.Load().ProxyURL, prefs.Load().ProxyBypass)
 			log.Printf("proxy: %s", p.Describe())
 			if !a.proxyApplyAgain.Load() {
-				break
+				return struct{}{}, nil
 			}
 		}
-		a.proxyApplyBusy.Store(false)
-		// A change between the last check and clearing busy would otherwise wait for the next one.
-		if a.proxyApplyAgain.Swap(false) {
-			a.applyProxyPrefs()
-		}
-	}()
+	})
+}
+
+// wakeProxyApply schedules the landing and starts a change that arrived while the last apply was finishing.
+func (a *App) wakeProxyApply() {
+	a.proxyApplyRes.Take()
+	a.asyncWake()
+	if a.proxyApplyAgain.Swap(false) {
+		a.applyProxyPrefs()
+	}
 }
 
 // applyProxyFields puts typed manual settings in force once editing has ended; applying per keystroke would send new
@@ -82,27 +85,33 @@ func (a *App) startProxyTest() {
 		master = urls[0]
 	}
 	target := proxyTestTarget(a.lastConnURL, master)
-	if target == "" || a.proxyTestBusy.Swap(true) {
+	if target == "" || a.proxyTestRes.Busy() {
 		return
 	}
-	a.proxyTestResult.Store(nil)
+	a.proxyTestHave = false
 	sockets := a.sockets()
-	go func() {
-		defer a.Scheduler.Invalidate(reasonDamage)
-		defer a.proxyTestBusy.Store(false)
-		ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
+	a.proxyTestRes.Start("proxy connection test", func(ctx context.Context) (netproxy.CheckResult, error) {
+		ctx, cancel := context.WithTimeout(ctx, proxyTestTimeout)
 		defer cancel()
 		result := sockets.Current().Check(ctx, target)
 		log.Printf("proxy test: %s (%s)", result.Message, result.Elapsed)
-		a.proxyTestResult.Store(&result)
-	}()
+		return result, nil
+	})
+}
+
+// pollProxyTest lands a finished connection test for the draw path.
+func (a *App) pollProxyTest() {
+	if result, err, ok := a.proxyTestRes.Take(); ok && err == nil {
+		a.proxyTestLast, a.proxyTestHave = result, true
+	}
 }
 
 // drawProxyTest is the button and its result, naming the step that failed.
 func (a *App) drawProxyTest(pad, y, w int32) int32 {
 	c := a.ctx
 	const testBtnW = 150
-	busy := a.proxyTestBusy.Load()
+	a.pollProxyTest()
+	busy := a.proxyTestRes.Busy()
 	label := "Test connection"
 	if busy {
 		label = "Testing…"
@@ -113,7 +122,8 @@ func (a *App) drawProxyTest(pad, y, w int32) int32 {
 	c.Tips.Tooltip(sdl.Rect{X: pad, Y: y, W: testBtnW, H: btnH},
 		"Opens one connection using the setting above, to the server you last joined or else the server list, and says which step failed.")
 	a.noteSearchRow("Test connection", y)
-	if result := a.proxyTestResult.Load(); result != nil && !busy {
+	if a.proxyTestHave && !busy {
+		result := &a.proxyTestLast
 		col := uikit.ColDanger
 		if result.OK() {
 			col = uikit.ColTierGreen

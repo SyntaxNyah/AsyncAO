@@ -61,6 +61,7 @@ func TestExportPackConfirmBlocksUntilAnswered(t *testing.T) {
 	writeUIPack(t, dir, "characters/witch/(a)normal.png")
 
 	a := headlessProbeApp(t, assets.NewLocalFetcher([]string{t.TempDir()}), false)
+	ensureTestAsyncResult(a, &a.makerExportRes)
 	a.activeState().urls = courtroom.NewURLBuilder(origin)
 	a.setSources(true, true, []string{dir})
 

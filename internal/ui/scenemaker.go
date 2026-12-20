@@ -319,14 +319,13 @@ func (a *App) recoverMaker() {
 func (a *App) logMakerCrash(r any) string {
 	msg := fmt.Sprint(r)
 	a.pushDebug("scene maker panic: " + msg)
-	writeCrashLog("scene maker panic: ", r)
+	writeCrashLog(a.d.RecordingsDir, "scene maker panic: ", r)
 	return "Scene Maker error: " + msg + " — details saved to recordings\\scene-maker-crash.log"
 }
 
 // writeCrashLog best-effort writes a panic and stack to recordings\scene-maker-crash.log. It touches only
 // os/debug, so it is safe from any goroutine (the background bg-list fetch logs here directly).
-func writeCrashLog(header string, r any) {
-	dir := recordingsDir()
+func writeCrashLog(dir, header string, r any) {
 	if dir == "" {
 		return
 	}
@@ -596,7 +595,7 @@ func (a *App) makerSave() {
 		a.makerScene.RecordedAt = time.Now().Format(time.RFC3339)
 	}
 	stem := sanitizeStem(a.makerName) + "-" + time.Now().Format("20060102-150405")
-	name, _, err := saveSceneRecording(a.makerScene, stem)
+	name, err := a.saveSceneRecording(a.makerScene, stem)
 	if err != nil {
 		a.toast.Show("Save failed: "+err.Error(), time.Now())
 		return
@@ -621,22 +620,18 @@ func (a *App) exportSceneArchive(scene *sceneRecording, name string) {
 	a.makerExportScene, a.makerExportName = scene, name
 	snap := cloneScene(scene) // the goroutine must not race the edit buffer
 	stem := sanitizeStem(name) + "-archive-" + time.Now().Format("20060102-150405")
-	if a.makerExportCh == nil {
-		a.makerExportCh = make(chan makerExportOutcome, 1)
-	}
 	a.makerExporting = true
 	a.toast.Show("Exporting self-contained archive… downloading assets (this can take a moment).", time.Now())
 	mgr, folders := a.d.Media, a.d.Folders
-	ch := a.makerExportCh
-	go func() {
+	dir := a.d.RecordingsDir
+	a.makerExportRes.Start("scene archive export", func(context.Context) (makerExportOutcome, error) {
 		if !asked {
 			if n := packContribution(folders, snap); n > 0 {
-				ch <- makerExportOutcome{packFiles: n}
-				return
+				return makerExportOutcome{packFiles: n}, nil
 			}
 		}
-		ch <- makerExportOutcome{msg: runArchiveExport(mgr, snap, stem)}
-	}()
+		return makerExportOutcome{msg: runArchiveExport(dir, mgr, snap, stem)}, nil
+	})
 }
 
 // makerExportOutcome is the export goroutine's answer: a result line, or how many assets come from the player's own
@@ -648,8 +643,7 @@ type makerExportOutcome struct {
 
 // runArchiveExport (off-thread) writes every asset the scene needs into recordings\<stem>\ plus a bundled
 // .aorec, and returns a status line for the UI.
-func runArchiveExport(mgr *media.Manager, scene *sceneRecording, stem string) string {
-	dir := recordingsDir()
+func runArchiveExport(dir string, mgr *media.Manager, scene *sceneRecording, stem string) string {
 	if dir == "" {
 		return "Export failed: no recordings folder."
 	}
@@ -678,11 +672,10 @@ func runArchiveExport(mgr *media.Manager, scene *sceneRecording, stem string) st
 
 // pollMakerExport delivers the archive-export result back to the UI (called each frame from Update).
 func (a *App) pollMakerExport() {
-	if !a.makerExporting || a.makerExportCh == nil {
+	if !a.makerExporting || a.makerExportRes == nil {
 		return
 	}
-	select {
-	case out := <-a.makerExportCh:
+	if out, err, ok := a.makerExportRes.Take(); ok && err == nil {
 		a.makerExporting = false
 		if out.packFiles > 0 {
 			a.openExportPackConfirm(out.packFiles) // opens the "include your own files?" dialog
@@ -690,7 +683,6 @@ func (a *App) pollMakerExport() {
 			return
 		}
 		a.toast.Show(out.msg, time.Now())
-	default:
 	}
 }
 
@@ -851,7 +843,7 @@ func (a *App) drawMakerExportPanel(x, y int32) {
 
 func (a *App) drawMakerOpenPicker(x, y, w, h int32) {
 	c := a.ctx
-	recs := listRecordings()
+	recs := a.listRecordings()
 	c.Text.Label(x, y, fmt.Sprintf("Open a recording to edit (%d found) — click one, or Cancel:", len(recs)), uikit.ColText)
 	if c.Widgets.Button(uikit.ID("App.drawMakerOpenPicker/Cancel"), sdl.Rect{X: x + w - 90, Y: y - 4, W: 90, H: btnH}, "Cancel") {
 		a.makerPickerOpen = false

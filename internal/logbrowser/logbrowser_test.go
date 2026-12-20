@@ -83,7 +83,7 @@ func TestLoadScope(t *testing.T) {
 	mk("other", "2026-06-28_10-00-00.log", "[t] Judge: order\n")
 
 	// One server, all its sessions (the blank line is skipped).
-	one := Load(root, "miku.pizza", "", 0)
+	one := Load(root, "miku.pizza", "")
 	if len(one.Lines) != 2 {
 		t.Fatalf("server scope lines = %d, want 2", len(one.Lines))
 	}
@@ -92,12 +92,12 @@ func TestLoadScope(t *testing.T) {
 	}
 
 	// One specific session file.
-	if got := Load(root, "other", "2026-06-28_10-00-00.log", 0); len(got.Lines) != 1 || got.Lines[0].Server != "other" {
+	if got := Load(root, "other", "2026-06-28_10-00-00.log"); len(got.Lines) != 1 || got.Lines[0].Server != "other" {
 		t.Errorf("single-session scope = %+v", got)
 	}
 
 	// All servers.
-	if got := Load(root, "", "", 0); len(got.Lines) != 3 {
+	if got := Load(root, "", ""); len(got.Lines) != 3 {
 		t.Errorf("all-servers scope lines = %d, want 3", len(got.Lines))
 	}
 }
@@ -121,7 +121,7 @@ func TestLoadStripsTheSidechannel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res := Load(root, "miku.pizza", "", 0)
+	res := Load(root, "miku.pizza", "")
 	if len(res.Lines) != 2 {
 		t.Fatalf("lines = %d, want 2", len(res.Lines))
 	}

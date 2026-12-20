@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/assets"
 	"github.com/SyntaxNyah/AsyncAO/internal/courtroom"
 	"github.com/SyntaxNyah/AsyncAO/internal/media"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 // Replay pre-warm for flat (non-bundled) recordings. A bundled .aorec reads local files, but a flat one streams from
@@ -41,9 +43,9 @@ type replayWarmState struct {
 
 	// Format-seed sub-phase: fetch <origin>/extensions.json and seed learned formats before submitting, so probes use
 	// the manifest format for a .demo whose recorded origin was never the session origin.
-	// seedDone is 1-buffered; nothing is submitted until it lands.
+	// Nothing is submitted until the seed lands.
 	seeding    bool
-	seedDone   chan seedResult
+	seedDone   *uikit.AsyncResult[seedResult]
 	seedOrigin string
 }
 
@@ -51,7 +53,7 @@ type replayWarmState struct {
 // when there is nothing to warm. Scene assets come from SceneAssets (shared with the export warm and archive exporter):
 // textures are submitted incrementally, music refs prefetched once. Render thread only.
 func (a *App) startReplayWarm(rec *sceneRecording) {
-	a.replayWarm = nil
+	a.endReplayWarm()
 	if rec == nil || !strings.HasPrefix(rec.Origin, "http") {
 		return // empty / local origin: nothing to stream, so nothing to warm
 	}
@@ -87,10 +89,11 @@ func (a *App) startReplayWarm(rec *sceneRecording) {
 		a.markOriginSeeded(rec.Origin)
 		w.seeding = true
 		w.seedOrigin = rec.Origin
-		w.seedDone = make(chan seedResult, gifSeedBuf) // 1-buffered: leak-free like the export seed
-		done := w.seedDone
+		w.seedDone = uikit.NewAsyncResult[seedResult](a.asyncWake)
 		hosts := a.d.Hosts
-		go func() { done <- seedOriginFormats(hosts, rec.Origin) }()
+		w.seedDone.Start("replay format seed", func(context.Context) (seedResult, error) {
+			return seedOriginFormats(hosts, rec.Origin), nil
+		})
 	}
 	a.replayWarm = w
 }
@@ -99,7 +102,12 @@ func (a *App) startReplayWarm(rec *sceneRecording) {
 func (a *App) replayWarming() bool { return a.replayWarm != nil }
 
 // endReplayWarm clears the pre-warm phase; idempotent so every teardown path can call it.
-func (a *App) endReplayWarm() { a.replayWarm = nil }
+func (a *App) endReplayWarm() {
+	if a.replayWarm != nil {
+		a.replayWarm.seedDone.Cancel()
+	}
+	a.replayWarm = nil
+}
 
 // tickReplayWarm advances the pre-warm one frame: poll the seed, count settled refs, submit a bounded batch, prefetch
 // music once, and end on all-ready, quiescence, timeout or hard cap. warmSettled counts a conclusive 404 as done.
@@ -112,10 +120,9 @@ func (a *App) tickReplayWarm() {
 
 	// Hold submission until the format seed lands so the first probe sees the manifest format.
 	if w.seeding {
-		select {
-		case <-w.seedDone:
+		if _, _, ok := w.seedDone.Take(); ok {
 			w.seeding = false
-		default:
+		} else {
 			// Still seeding. The hard cap still applies: a dead origin's seed is bounded only by seedOriginFormats'
 			// context.
 			if !w.created.IsZero() && now.Sub(w.created) > gifWarmHardCap {

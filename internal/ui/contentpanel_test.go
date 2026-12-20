@@ -364,7 +364,7 @@ func TestContentPickerSwitchRestarts(t *testing.T) {
 	if !contentPanel.useLocal || contentPanel.rec.Origin != mountOrigin {
 		t.Fatalf("precondition: default should be the local base; useLocal=%v origin=%q", contentPanel.useLocal, contentPanel.rec.Origin)
 	}
-	genBefore := a.contentGen
+	jobBefore := a.content
 
 	// Switch to "This server" (no session → empty server origin). The job restarts
 	// against the empty origin, which short-circuits to an OriginMissing report.
@@ -377,8 +377,8 @@ func TestContentPickerSwitchRestarts(t *testing.T) {
 	if !contentPanel.pickerChosen {
 		t.Error("an explicit switch must latch pickerChosen (sticky per session)")
 	}
-	if a.contentGen <= genBefore {
-		t.Errorf("a switch must bump the generation (cancel + restart): %d → %d", genBefore, a.contentGen)
+	if a.content == jobBefore {
+		t.Error("a switch must cancel the old job and start a fresh one")
 	}
 	if contentPanel.rec.Origin != "" {
 		t.Errorf("rec.Origin after switching to the empty server = %q, want empty", contentPanel.rec.Origin)
@@ -423,14 +423,14 @@ func TestContentPickerSwitchNoMountsNoOp(t *testing.T) {
 	contentPanel.rec = rec
 	contentPanel.originServer = ""
 	contentPanel.originLocal = "" // no mounts
-	genBefore := a.contentGen
+	jobBefore := a.content
 
 	// The direct switch is still a no-op on an empty base (nothing to switch to).
 	if a.switchContentSource(true) {
 		t.Error("switch to local with no mounts must be a no-op (nothing re-runs)")
 	}
-	if a.contentGen != genBefore {
-		t.Error("a no-op switch must NOT bump the generation")
+	if a.content != jobBefore {
+		t.Error("a no-op switch must not replace the job")
 	}
 	if contentPanel.useLocal {
 		t.Error("useLocal must stay false when there is no mount to switch to")
@@ -443,7 +443,7 @@ func TestContentPickerSwitchNoMountsNoOp(t *testing.T) {
 	if !contentPanel.localSetupOpen {
 		t.Error("clicking Local base with no base must expand the inline setup row")
 	}
-	if contentPanel.useLocal || a.contentGen != genBefore {
+	if contentPanel.useLocal || a.content != jobBefore {
 		t.Error("expanding the setup row must not switch source or re-run the report")
 	}
 }

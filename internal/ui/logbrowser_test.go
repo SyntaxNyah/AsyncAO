@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/logbrowser"
 	"github.com/SyntaxNyah/AsyncAO/internal/tab"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit"
 )
 
 func TestBuildModcallClip(t *testing.T) {
@@ -37,24 +39,28 @@ func TestBuildModcallClip(t *testing.T) {
 	}
 }
 
-// TestPollLogBrowserDropsStaleGeneration pins the latest-wins guard on the
-// scope-load funnel: an off-thread result whose generation was superseded by a
-// newer kick must be dropped, never overwriting the newer scope's state.
-func TestPollLogBrowserDropsStaleGeneration(t *testing.T) {
-	a := newTestApp(t, bareTestApp, &App{
-		logBrowserRes: make(chan logbrowser.Result, 1),
-		logBrowser:    logBrowserState{gen: 5, loading: true},
+// TestPollLogBrowserDropsCancelledResult pins latest-wins: a superseded scope load finishes late and cannot replace
+// the newer scope that already landed.
+func TestPollLogBrowserDropsCancelledResult(t *testing.T) {
+	a := newTestApp(t, bareTestApp, nil)
+	wake := make(chan struct{}, 1)
+	a.logBrowserRes = uikit.NewAsyncResult[logbrowser.Result](func() { wake <- struct{}{} })
+	a.logBrowser.loading = true
+	release := make(chan struct{})
+	a.logBrowserRes.Start("stale scope", func(context.Context) (logbrowser.Result, error) {
+		<-release
+		return logbrowser.Result{Servers: []string{"stale"}}, nil
 	})
-	a.logBrowserRes <- logbrowser.Result{Gen: 3, Servers: []string{"stale"}}
+	a.logBrowserRes.Cancel()
+	startTestAsyncResult(t, a.logBrowserRes, func(context.Context) (logbrowser.Result, error) {
+		return logbrowser.Result{Servers: []string{"miku.pizza"}}, nil
+	})
+	waitTestWake(t, wake)
 	a.pollLogBrowser()
-	if a.logBrowser.loading != true || len(a.logBrowser.servers) != 0 {
-		t.Fatalf("stale result landed: loading=%v servers=%v", a.logBrowser.loading, a.logBrowser.servers)
-	}
-
-	// A matching generation lands and clears loading.
-	a.logBrowserRes <- logbrowser.Result{Gen: 5, Servers: []string{"miku.pizza"}}
+	close(release)
+	waitTestWake(t, wake)
 	a.pollLogBrowser()
 	if a.logBrowser.loading || len(a.logBrowser.servers) != 1 || a.logBrowser.servers[0] != "miku.pizza" {
-		t.Fatalf("fresh result did not land: loading=%v servers=%v", a.logBrowser.loading, a.logBrowser.servers)
+		t.Fatalf("cancelled result replaced the fresh scope: loading=%v servers=%v", a.logBrowser.loading, a.logBrowser.servers)
 	}
 }

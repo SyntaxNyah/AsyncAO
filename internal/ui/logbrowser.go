@@ -5,6 +5,7 @@ package ui
 // maxLogScopeLines lines; the text filter runs over that in-memory slice, one pass per query change.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -60,7 +61,6 @@ type logBrowserState struct {
 	filterKey string            // the filter (query + regex + speaker) filtered was built for
 
 	loading bool
-	gen     int // scope-load generation; a stale async result is dropped
 }
 
 // openLogBrowser resets the browser to "all servers" and kicks the first load.
@@ -86,33 +86,17 @@ func (a *App) kickLogScope() {
 			session = lb.sessions[lb.selSession].File
 		}
 	}
-	lb.gen++
 	lb.loading = true
-	gen := lb.gen
-	ch := a.logBrowserRes
-	go func() {
-		out := logbrowser.Load(logbrowser.RootDir(), server, session, gen)
-		// Latest-wins: clear any stale pending result, then post ours.
-		select {
-		case <-ch:
-		default:
-		}
-		select {
-		case ch <- out:
-		default:
-		}
-		uikit.PushWake() // wake the event-driven loop so Background drains this at idle=0
-	}()
+	a.logBrowserRes.Cancel()
+	a.logBrowserRes.Start("log scope load", func(context.Context) (logbrowser.Result, error) {
+		return logbrowser.Load(logbrowser.RootDir(), server, session), nil
+	})
 }
 
 // pollLogBrowser lands an off-thread scope load on the render thread.
 func (a *App) pollLogBrowser() {
-	select {
-	case out := <-a.logBrowserRes:
+	if out, err, ok := a.logBrowserRes.Take(); ok && err == nil {
 		lb := &a.logBrowser
-		if out.Gen != lb.gen {
-			return // a newer request superseded this one
-		}
 		lb.loading = false
 		a.Scheduler.Invalidate(reasonDamage) // the log scope just loaded: force a redraw so the session list + log area appear at idle=0 (not just the chrome)
 		lb.servers = out.Servers
@@ -123,7 +107,6 @@ func (a *App) pollLogBrowser() {
 		lb.charFilter = "" // a new scope resets the speaker filter
 		lb.filtered = nil
 		lb.filterKey = logFilterUnset // force one refilter against the new data
-	default:
 	}
 }
 

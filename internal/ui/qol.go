@@ -4,6 +4,7 @@ package ui
 // Render thread except the explicitly off-thread file writes.
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"image/png"
@@ -1514,14 +1515,14 @@ func (a *App) exportICLog(asHTML bool) {
 		return r
 	}, a.activeState().serverName)
 	stamp := time.Now().Format("20060102-150405")
-	go func() {
+	settings.ioRes[settingsIOExportLog].Start("IC log export", func(context.Context) (string, error) {
 		root, err := exeDataDir()
 		if err != nil {
-			return
+			return "", nil
 		}
 		dir := filepath.Join(root, "logs")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return
+			return "", nil
 		}
 		var b strings.Builder
 		ext := ".txt"
@@ -1542,12 +1543,10 @@ func (a *App) exportICLog(asHTML bool) {
 		}
 		path := filepath.Join(dir, "ic-"+server+"-"+stamp+ext)
 		if err := os.WriteFile(path, []byte(b.String()), 0o644); err == nil {
-			select {
-			case settings.ioRes <- "IC log exported: " + path:
-			default:
-			}
+			return "IC log exported: " + path, nil
 		}
-	}()
+		return "", nil
+	})
 	a.pushDebug("exporting IC log (" + stamp + ")")
 }
 

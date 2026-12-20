@@ -5,6 +5,7 @@ package ui
 // file name is what a family matches. They are listed off-thread once, on first use.
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,7 +31,7 @@ type fontPicker struct {
 	names   []string
 	lower   []string
 	loading bool
-	res     chan []string
+	res     *uikit.AsyncResult[[]string]
 	// open is the field whose list was shown last frame, and listR where: a press there keeps the field's focus.
 	open  uikit.WidgetID
 	listR sdl.Rect
@@ -66,24 +67,16 @@ func listFontNames(dirs []string) []string {
 func (a *App) ensureFontNames() {
 	fp := &a.fontPick
 	if fp.names == nil && !fp.loading {
-		fp.loading = true
-		fp.res = make(chan []string, 1)
-		ch := fp.res
-		go func() {
-			ch <- listFontNames(systemFontDirs())
-			a.Scheduler.Invalidate(reasonDamage)
-		}()
+		fp.loading = fp.res.Start("font name list", func(context.Context) ([]string, error) {
+			return listFontNames(systemFontDirs()), nil
+		})
 	}
-	if fp.loading {
-		select {
-		case names := <-fp.res:
-			fp.loading = false
-			fp.names = names
-			fp.lower = make([]string, len(names))
-			for i, n := range names {
-				fp.lower[i] = strings.ToLower(n)
-			}
-		default:
+	if names, err, ok := fp.res.Take(); ok && err == nil {
+		fp.loading = false
+		fp.names = names
+		fp.lower = make([]string, len(names))
+		for i, n := range names {
+			fp.lower[i] = strings.ToLower(n)
 		}
 	}
 }

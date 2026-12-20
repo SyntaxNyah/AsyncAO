@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -41,9 +42,13 @@ func TestFontLoadingWakesAnIdleScreen(t *testing.T) {
 	if err := os.WriteFile(font, []byte("font bytes"), fileMode); err != nil {
 		t.Fatal(err)
 	}
-	ch := make(chan [][]byte, 1)
-	loadFontFiles([]string{font, filepath.Join(t.TempDir(), "missing.ttf")}, ch)
-	if got := <-ch; len(got) != 1 {
+	woke := make(chan struct{}, 1)
+	result := uikit.NewAsyncResult[[][]byte](func() { uikit.PushWake(); woke <- struct{}{} })
+	result.Start("test font load", func(context.Context) ([][]byte, error) {
+		return loadFontFiles([]string{font, filepath.Join(t.TempDir(), "missing.ttf")}), nil
+	})
+	waitTestWake(t, woke)
+	if got, _, ok := result.Take(); !ok || len(got) != 1 {
 		t.Errorf("loaded %d faces, want the 1 that exists", len(got))
 	}
 	if !drainWake() {
@@ -82,8 +87,12 @@ func TestPendingFontWorkGetsAFrame(t *testing.T) {
 		t.Error("the request was raised a second time — on a machine without the faces the loop would never rest")
 	}
 
-	a.fallbackFontRes = make(chan [][]byte, 1)
-	a.fallbackFontRes <- [][]byte{[]byte("font bytes")}
+	woke := make(chan struct{}, 1)
+	a.fallbackFontRes = uikit.NewAsyncResult[[][]byte](func() { a.asyncWake(); woke <- struct{}{} })
+	startTestAsyncResult(t, a.fallbackFontRes, func(context.Context) ([][]byte, error) {
+		return [][]byte{[]byte("font bytes")}, nil
+	})
+	waitTestWake(t, woke)
 	if !asksForFonts() {
 		t.Error("a finished font load did not get a frame to install it")
 	}

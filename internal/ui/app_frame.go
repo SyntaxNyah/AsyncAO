@@ -23,14 +23,13 @@ func (a *App) RefreshServers() {
 	// refresh fires a second request. Below the dedup check: a coalesced call started nothing.
 	a.lastLobbyRefreshAt = a.now()
 	urls := a.masterListURLs()
-	ch := a.lobbyResult
 	sockets := a.sockets()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), lobbyRefreshTimeout)
+	a.lobbyResult.Start("server list refresh", func(ctx context.Context) (lobbyFetch, error) {
+		ctx, cancel := context.WithTimeout(ctx, lobbyRefreshTimeout)
 		defer cancel()
 		entries, err := network.FetchServerLists(ctx, sockets, urls)
-		ch <- lobbyFetch{entries: entries, err: err}
-	}()
+		return lobbyFetch{entries: entries, err: err}, nil
+	})
 }
 
 // masterListURLs resolves the endpoints to poll: a non-default --master flag, else Settings, else built-in defaults.
@@ -50,8 +49,7 @@ func lobbyAutoRefreshDue(last, now time.Time) bool {
 }
 
 func (a *App) pollLobbyFetch() {
-	select {
-	case res := <-a.lobbyResult:
+	if res, _, ok := a.lobbyResult.Take(); ok {
 		a.lobbyFetching = false
 		if res.err != nil {
 			// A failed fetch keeps the list: a master hiccup with no user action must not erase a joinable list.
@@ -69,7 +67,6 @@ func (a *App) pollLobbyFetch() {
 			a.sayServers("The list is up to date.")
 		}
 		a.lobby.isFailed, a.lobby.isReload = false, false
-	default:
 	}
 }
 
@@ -280,6 +277,7 @@ func (a *App) Frame(dt time.Duration, winW, winH int32) {
 	a.drainMissingRunes() // a rune NOTHING covered → ask the census for an installed face
 	a.pollCensusFont()
 	a.pollErrorSprite() // land an off-thread custom missingno image → UploadPinned over MissingKey
+	a.pollRecordingSave()
 	a.pollFolderChanges()
 	a.pollOverlayRosters() // land resolved effects rosters + theme-tier overlay art (effectspicker.go)
 	a.pollServerEvidencePicker()
