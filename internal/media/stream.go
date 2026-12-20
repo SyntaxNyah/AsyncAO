@@ -234,7 +234,7 @@ func (s *RemoteSource) openDownload(d Downloader, f File) (Stream, error) {
 	if err != nil {
 		release()
 		if errors.Is(err, network.ErrAssetNotFound) {
-			return nil, fmt.Errorf("%w: %w", ErrAbsent, err)
+			return nil, wrapAbsent(err)
 		}
 		return nil, err
 	}

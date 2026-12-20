@@ -191,6 +191,71 @@ func TestHostStartsAtOneWorkerAndAnAnswerUnlocksTheRest(t *testing.T) {
 	waitUntil(t, func() bool { return r.fetch.active.Load() == HostAnsweredWorkers })
 }
 
+func TestRemoteSourceAbsentErrorKeepsBothCausesAndMessage(t *testing.T) {
+	source := NewRemoteSource(context.Background(), perfFetcher(func(context.Context, string) ([]byte, error) {
+		return nil, network.ErrAssetNotFound
+	}), testShortTTL, time.Now)
+	_, err := source.Data("https://assets.example.com/missing.webp")
+	if !IsAbsent(err) || !errors.Is(err, network.ErrAssetNotFound) {
+		t.Fatalf("error causes = %v", err)
+	}
+	if got, want := err.Error(), ErrAbsent.Error()+": "+network.ErrAssetNotFound.Error(); got != want {
+		t.Fatalf("error message = %q, want %q", got, want)
+	}
+}
+
+func TestDiskSourceSessionLookupsAllocateNothing(t *testing.T) {
+	const lookupRuns = 100
+	disk, err := cache.NewDiskCache(t.TempDir(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(disk.Close)
+	source := NewDiskSource(disk)
+	source.Adopt(nil)
+	const url = File("https://assets.example.com/characters/phoenix/(a)normal.webp")
+	var answer Answer
+	if allocs := testing.AllocsPerRun(lookupRuns, func() { answer = source.Has(url) }); allocs != 0 {
+		t.Fatalf("empty scanned miss allocated %v times", allocs)
+	}
+	if answer != No {
+		t.Fatalf("empty scanned miss = %v", answer)
+	}
+	source.Keep(url, []byte("sprite"))
+	if allocs := testing.AllocsPerRun(lookupRuns, func() { answer = source.Has(url) }); allocs != 0 {
+		t.Fatalf("session hit allocated %v times", allocs)
+	}
+	if answer != Yes {
+		t.Fatalf("session hit = %v", answer)
+	}
+	source.Adopt([]string{cache.Key(string(url))})
+	if got := source.Size().Entries; got != 1 {
+		t.Fatalf("same file in both indexes counted %d times", got)
+	}
+}
+
+func TestRemoteSourceHostSupportsCommonAndUnusualURLs(t *testing.T) {
+	source := NewRemoteSource(context.Background(), nil, testShortTTL, time.Now)
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{"https://assets.example.com/a.webp", "assets.example.com"},
+		{"http://user:pass@assets.example.com:8080/a", "assets.example.com:8080"},
+		{"https://assets.example.com/a%20b.webp", "assets.example.com"},
+		{"https://[::1]:8080/a", "[::1]:8080"},
+		{"https://bücher.example/a", "bücher.example"},
+		{"HTTP://ASSETS.EXAMPLE.COM/a", "ASSETS.EXAMPLE.COM"},
+		{"https://exa%mple.com/a", ""},
+		{"://bad", ""},
+	}
+	for _, test := range tests {
+		if got := source.Host(File(test.raw)); got != test.want {
+			t.Errorf("Host(%q) = %q, want %q", test.raw, got, test.want)
+		}
+	}
+}
+
 func TestTransportFailurePutsAHostBackToOneWorker(t *testing.T) {
 	r := newRemoteRig(t, map[string][]byte{})
 	host := hostOf(File(testOrigin))

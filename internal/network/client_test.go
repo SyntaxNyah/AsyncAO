@@ -161,12 +161,22 @@ func TestNotFoundCachedWithinTTL(t *testing.T) {
 	c := NewClientNotFoundTTL(0, netproxy.Direct())
 	url := srv.URL + "/characters/edgeworth/(a)missing.webp"
 
-	if _, err := c.Fetch(context.Background(), url); !errors.Is(err, ErrAssetNotFound) {
-		t.Fatalf("first fetch err = %v, want ErrAssetNotFound", err)
+	_, firstErr := c.Fetch(context.Background(), url)
+	if !errors.Is(firstErr, ErrAssetNotFound) {
+		t.Fatalf("first fetch err = %v, want ErrAssetNotFound", firstErr)
+	}
+	if got, want := firstErr.Error(), ErrAssetNotFound.Error()+": "+url; got != want {
+		t.Fatalf("first fetch message = %q, want %q", got, want)
 	}
 	for i := 0; i < 10; i++ {
-		if _, err := c.Fetch(context.Background(), url); !errors.Is(err, ErrAssetNotFound) {
+		_, err := c.Fetch(context.Background(), url)
+		if !errors.Is(err, ErrAssetNotFound) {
 			t.Fatalf("repeat fetch err = %v, want ErrAssetNotFound", err)
+		}
+		if i == 0 {
+			if got, want := err.Error(), ErrAssetNotFound.Error()+": "+url+" (cached)"; got != want {
+				t.Fatalf("cached fetch message = %q, want %q", got, want)
+			}
 		}
 	}
 	if got := upstream.Load(); got != 1 {

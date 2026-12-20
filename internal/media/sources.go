@@ -3,7 +3,6 @@ package media
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -19,14 +18,15 @@ import (
 // disk.
 type DiskSource struct {
 	disk  *cache.DiskCache
-	index map[string]struct{}
+	index map[string]struct{} // hashes found by the startup scan
+	urls  map[File]struct{}   // full URLs indexed during this session
 	// scanned is set by the first Adopt; before it, a file outside the index may still be on disk.
 	scanned bool
 }
 
 // NewDiskSource starts with an empty index; Adopt fills it from ScanDiskIndex.
 func NewDiskSource(disk *cache.DiskCache) *DiskSource {
-	return &DiskSource{disk: disk, index: map[string]struct{}{}}
+	return &DiskSource{disk: disk, index: map[string]struct{}{}, urls: map[File]struct{}{}}
 }
 
 // ScanDiskIndex lists a cache's entries by walking its folders, so it belongs on a long job.
@@ -58,28 +58,44 @@ func (s *DiskSource) Adopt(keys []string) {
 // Keep queues bytes for the disk writer and indexes them; a dropped write heals through a failed read.
 func (s *DiskSource) Keep(f File, data []byte) {
 	s.disk.Put(string(f), data)
-	s.add(cache.Key(string(f)))
+	s.addURL(f)
 }
 
 // Index adds a file the cache got without Keep, such as an adopted download, on the Manager's goroutine.
-func (s *DiskSource) Index(f File) { s.add(cache.Key(string(f))) }
+func (s *DiskSource) Index(f File) { s.addURL(f) }
 
-// add indexes one entry; past diskIndexCap the index starts over, which only costs repeat requests.
-func (s *DiskSource) add(key string) {
-	if len(s.index) >= diskIndexCap {
+// room starts both indexes over at their shared cap, which only costs repeat requests.
+func (s *DiskSource) room() {
+	if len(s.index)+len(s.urls) >= diskIndexCap {
 		clear(s.index)
+		clear(s.urls)
 	}
+}
+
+func (s *DiskSource) add(key string) {
+	s.room()
 	s.index[key] = struct{}{}
+}
+
+func (s *DiskSource) addURL(f File) {
+	s.room()
+	s.urls[f] = struct{}{}
 }
 
 // Has answers from the index; until the first scan lands, a file outside it is Unknown, so the disk is asked before
 // the web.
 func (s *DiskSource) Has(f File) Answer {
-	if _, ok := s.index[cache.Key(string(f))]; ok {
+	if _, ok := s.urls[f]; ok {
 		return Yes
 	}
 	if !s.scanned {
 		return Unknown
+	}
+	if len(s.index) == 0 {
+		return No
+	}
+	if _, ok := s.index[cache.Key(string(f))]; ok {
+		return Yes
 	}
 	return No
 }
@@ -107,12 +123,25 @@ func (s *DiskSource) Open(f File) (Stream, error) {
 // Observe drops an entry whose read failed, so a stale index heals itself.
 func (s *DiskSource) Observe(f File, _ []byte, err error) {
 	if err != nil {
-		delete(s.index, cache.Key(string(f)))
+		delete(s.urls, f)
+		if len(s.index) > 0 {
+			delete(s.index, cache.Key(string(f)))
+		}
 	}
 }
 
 // Size reports the indexed entries.
-func (s *DiskSource) Size() Contents { return Contents{Name: "disk", Entries: len(s.index)} }
+func (s *DiskSource) Size() Contents {
+	entries := len(s.index) + len(s.urls)
+	if len(s.index) > 0 {
+		for f := range s.urls {
+			if _, ok := s.index[cache.Key(string(f))]; ok {
+				entries-- // a startup-scanned file indexed again this session is still one file
+			}
+		}
+	}
+	return Contents{Name: "disk", Entries: entries}
+}
 
 // Fetcher is what a RemoteSource needs from an HTTP client.
 type Fetcher interface {
@@ -126,7 +155,7 @@ const (
 	HostAnsweredWorkers = 16
 	// remoteIndexCap bounds each table; past it the table starts over, which only costs repeat requests.
 	remoteIndexCap = 1 << 20
-	// diskIndexCap bounds the disk index, which never shrinks when the disk cache evicts.
+	// diskIndexCap bounds the scanned and session disk indexes together; eviction only heals through a failed read.
 	diskIndexCap = 1 << 20
 )
 
@@ -177,7 +206,7 @@ func (s *RemoteSource) Has(f File) Answer {
 func (s *RemoteSource) Data(f File) ([]byte, error) {
 	data, err := s.fetch.Fetch(s.ctx, string(f))
 	if errors.Is(err, network.ErrAssetNotFound) {
-		return nil, fmt.Errorf("%w: %w", ErrAbsent, err)
+		return nil, wrapAbsent(err)
 	}
 	return data, err
 }
@@ -246,7 +275,45 @@ func (s *RemoteSource) Size() Contents {
 }
 
 func hostOf(f File) string {
-	u, err := url.Parse(string(f))
+	raw := string(f)
+	rest, ok := strings.CutPrefix(raw, "https://")
+	if !ok {
+		rest, ok = strings.CutPrefix(raw, "http://")
+	}
+	if !ok {
+		return parseHost(raw)
+	}
+	authority := rest
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		authority = rest[:end]
+	}
+	if !plainHost(authority) {
+		return parseHost(raw)
+	}
+	return authority
+}
+
+// plainHost keeps the common HTTP asset URL on the allocation-free path; unusual or invalid authorities use net/url.
+func plainHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	for i := 0; i < len(host); i++ {
+		c := host[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			continue
+		}
+		switch c {
+		case '.', ':', '-', '_', '[', ']':
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func parseHost(raw string) string {
+	u, err := url.Parse(raw)
 	if err != nil {
 		return ""
 	}

@@ -1,7 +1,6 @@
 package cache
 
 import (
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -44,12 +43,18 @@ const (
 
 // Key hashes a full URL to its on-disk name, so two servers can never serve each other stale files.
 func Key(url string) string {
-	var buf [hashHexLen / 2]byte
+	const (
+		hexadecimal = "0123456789abcdef"
+		nibbleBits  = 4
+		nibbleMask  = 0x0f
+	)
+	var buf [hashHexLen]byte
 	sum := xxhash.Sum64String(url)
 	for i := range buf {
-		buf[i] = byte(sum >> (8 * (len(buf) - 1 - i)))
+		shift := nibbleBits * (len(buf) - 1 - i)
+		buf[i] = hexadecimal[(sum>>shift)&nibbleMask]
 	}
-	return hex.EncodeToString(buf[:])
+	return string(buf[:])
 }
 
 // diskWrite is one queued blob operation: store data, move a finished download from from, or with del remove the blob;

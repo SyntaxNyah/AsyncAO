@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/golang-lru/v2/expirable"
-	"golang.org/x/sync/singleflight"
 
 	"github.com/SyntaxNyah/AsyncAO/internal/netproxy"
 	"github.com/SyntaxNyah/AsyncAO/internal/update"
@@ -70,6 +69,22 @@ var ErrUnexpectedStatus = errors.New("network: unexpected status")
 // ErrHostBackingOff reports that the host is inside its exponential backoff window.
 var ErrHostBackingOff = errors.New("network: host backing off after failures")
 
+// notFoundError formats its URL only when the error is printed.
+type notFoundError struct {
+	url    string
+	cached bool
+}
+
+func (e *notFoundError) Error() string {
+	suffix := ""
+	if e.cached {
+		suffix = " (cached)"
+	}
+	return e.Unwrap().Error() + ": " + e.url + suffix
+}
+
+func (e *notFoundError) Unwrap() error { return ErrAssetNotFound }
+
 // Client is the deduplicating, negatively-caching asset fetcher, safe for concurrent use.
 type Client struct {
 	sockets *netproxy.Factory
@@ -77,7 +92,7 @@ type Client struct {
 	assets atomic.Pointer[assetClient]
 	// tune sizes each asset transport.
 	tune     func(*http.Transport) //nolint:forbidigo // tunes a transport the Factory built; it opens nothing
-	group    singleflight.Group
+	group    flightGroup
 	notFound *expirable.LRU[string, struct{}]
 	dns      *dnsCache
 	backoff  sync.Map // host string → *hostBackoff
@@ -181,26 +196,16 @@ func (c *Client) Fetch(ctx context.Context, url string) ([]byte, error) {
 	if err := c.refuse(url); err != nil {
 		return nil, err
 	}
-	ch := c.group.DoChan(url, func() (any, error) {
+	return c.group.Do(ctx, url, func() ([]byte, error) {
 		return c.fetchOnce(url)
 	})
-	select {
-	case res := <-ch:
-		if res.Err != nil {
-			return nil, res.Err
-		}
-		return res.Val.([]byte), nil
-	case <-ctx.Done():
-		// The shared fetch keeps running for other waiters.
-		return nil, ctx.Err()
-	}
 }
 
 // refuse answers without a request: a 404 cached inside its TTL, or a host inside its backoff window.
 func (c *Client) refuse(url string) error {
 	if _, found := c.notFound.Get(url); found {
 		c.cached404s.Add(1)
-		return fmt.Errorf("%w: %s (cached)", ErrAssetNotFound, url)
+		return &notFoundError{url: url, cached: true}
 	}
 	if host := hostOf(url); host != "" {
 		if until, backing := c.backingOff(host); backing {
@@ -323,7 +328,7 @@ func (c *Client) checkStatus(url, host string, resp *http.Response, want int) er
 		c.notFound.Add(url, struct{}{})
 		c.notFounds.Add(1)
 		c.recordSuccess(host) // the host is healthy; the asset just isn't there
-		return fmt.Errorf("%w: %s", ErrAssetNotFound, url)
+		return &notFoundError{url: url}
 	default:
 		// 5xx means the host is misbehaving, so it counts toward backoff; fetchOnce's retry absorbs one-off hiccups.
 		c.recordFailure(host)
@@ -338,7 +343,7 @@ func (c *Client) newRequest(ctx context.Context, url string) (*http.Request, err
 	if err != nil {
 		return nil, fmt.Errorf("network: building request for %s: %w", url, err)
 	}
-	req.Header.Set("User-Agent", clientUserAgent)
+	req.Header["User-Agent"] = []string{clientUserAgent}
 	return req, nil
 }
 

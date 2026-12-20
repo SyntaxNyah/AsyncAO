@@ -191,6 +191,7 @@ func BenchmarkDecodeWebP_256x192(b *testing.B) {
 // composed then copied out). This is the unit-level probe for the animation
 // cold-load cost — the real-world number needs a larger 60–150 frame fixture.
 func BenchmarkDecodeWebPAnim_256x192_3f(b *testing.B) {
+	quietPerfLogs(b)
 	data := fixture(b, "sprite_anim_256x192.webp")
 	b.ReportAllocs()
 	b.ResetTimer()

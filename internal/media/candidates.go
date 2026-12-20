@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"maps"
 	"slices"
 	"strings"
 
@@ -133,7 +132,14 @@ func defaultOrder(class Class) []string {
 
 // originOf is the key's own origin, or for a key holding a whole URL, the longest origin known to contain it, then its host.
 func (b *CandidateBuilder) originOf(key Key) string {
-	return originAmong(key, maps.Keys(b.origins))
+	if key.Origin != "" {
+		return key.Origin
+	}
+	best := ""
+	for origin := range b.origins {
+		best = betterOrigin(key, best, origin)
+	}
+	return originOrHost(key, best)
 }
 
 // originAmong is originOf over a list of known origins.
@@ -143,12 +149,21 @@ func originAmong(key Key, origins iter.Seq[string]) string {
 	}
 	best := ""
 	for origin := range origins {
-		if len(origin) > len(best) && strings.HasPrefix(key.Path, origin) {
-			best = origin
-		}
+		best = betterOrigin(key, best, origin)
 	}
-	if best != "" {
-		return best
+	return originOrHost(key, best)
+}
+
+func betterOrigin(key Key, best, origin string) string {
+	if len(origin) > len(best) && strings.HasPrefix(key.Path, origin) {
+		return origin
+	}
+	return best
+}
+
+func originOrHost(key Key, origin string) string {
+	if origin != "" {
+		return origin
 	}
 	return hostOf(File(key.Path))
 }
@@ -164,8 +179,11 @@ func (b *CandidateBuilder) order(origin string, class Class) []string {
 	if allowed := h.allowed[class]; len(allowed) > 0 {
 		return allowed
 	}
-	order := slices.Clone(defaults)
 	counts := h.learned[class]
+	if len(counts) == 0 {
+		return defaults
+	}
+	order := slices.Clone(defaults)
 	slices.SortStableFunc(order, func(x, y string) int { return counts[y] - counts[x] })
 	return order
 }

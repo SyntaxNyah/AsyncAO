@@ -748,48 +748,38 @@ func (m *Manager) allowed(r *request) bool {
 func (m *Manager) start(p *Pool, r *request) {
 	r.queued = false
 	p.busy++
+	if r.step == stepData && r.host != "" {
+		m.hostBusy[r.host]++
+	}
+	if r.step == stepDecode {
+		m.claimed += r.claim
+		r.asset.claim.Store(r.claim)
+	}
+	p.jobs <- poolJob{owner: m, request: r}
+}
+
+// runJob is the worker side of one request step; keeping it here avoids a closure allocation for every pool hand-off.
+func (m *Manager) runJob(r *request) {
 	switch r.step {
 	case stepWork:
-		p.jobs <- func() {
-			r.result = r.work()
-			m.report(r)
-		}
+		r.result = r.work()
 	case stepData:
-		if r.host != "" {
-			m.hostBusy[r.host]++
-		}
 		source := m.cfg.Chains[r.asset.key.Place].entries[r.entry].Source
-		file := r.file
 		if r.asset.key.Kind == KindStream {
-			p.jobs <- func() {
-				r.result, r.err = openStream(source, file)
-				m.report(r)
-			}
-			break
-		}
-		p.jobs <- func() {
-			r.bytes, r.err = source.Data(file)
-			m.report(r)
+			r.result, r.err = openStream(source, r.file)
+		} else {
+			r.bytes, r.err = source.Data(r.file)
 		}
 	case stepMeasure:
 		measurer := m.cfg.Formats[r.asset.key.Kind].(Measurer)
-		data := r.bytes
-		p.jobs <- func() {
-			r.claim = measurer.Measure(data)
-			m.report(r)
-		}
+		r.claim = measurer.Measure(r.bytes)
 	case stepDecode:
-		m.claimed += r.claim
-		r.asset.claim.Store(r.claim)
 		format := m.cfg.Formats[r.asset.key.Kind]
-		key, data, asset := r.asset.key, r.bytes, r.asset
-		hit := Hit{File: r.file, Source: m.cfg.Chains[key.Place].entries[r.entry].Source}
-		page := func(v any) { m.deliver(&request{asset: asset, result: v, page: true}) }
-		p.jobs <- func() {
-			r.result, r.err = format.Decode(key, hit, data, page)
-			m.report(r)
-		}
+		hit := Hit{File: r.file, Source: m.cfg.Chains[r.asset.key.Place].entries[r.entry].Source}
+		page := func(v any) { m.deliver(&request{asset: r.asset, result: v, page: true}) }
+		r.result, r.err = format.Decode(r.asset.key, hit, r.bytes, page)
 	}
+	m.report(r)
 }
 
 func (m *Manager) report(r *request) {
@@ -799,6 +789,22 @@ func (m *Manager) report(r *request) {
 
 // ErrAbsent is what a source's Data returns when the file isn't there, as opposed to failing to find out.
 var ErrAbsent = errors.New("media: file absent from this source")
+
+const absentCauseCount = 2
+
+// absentError keeps both causes without eagerly formatting the message or allocating a separate slice.
+type absentError struct{ errs [absentCauseCount]error }
+
+func wrapAbsent(err error) error {
+	return &absentError{errs: [absentCauseCount]error{ErrAbsent, err}}
+}
+
+func (e *absentError) Error() string {
+	errs := e.Unwrap()
+	return errs[0].Error() + ": " + errs[1].Error()
+}
+
+func (e *absentError) Unwrap() []error { return e.errs[:] }
 
 // IsAbsent reports whether err means the file isn't in that source.
 func IsAbsent(err error) bool { return errors.Is(err, ErrAbsent) }
