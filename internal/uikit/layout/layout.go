@@ -4,12 +4,19 @@ package layout
 import "github.com/SyntaxNyah/AsyncAO/internal/uikit/style"
 
 const (
-	boxSides            = 4
-	defaultRootFontSize = 16
-	unwrappedWidth      = -1
-	maxGridTracks       = 256
-	autoPaintLength     = -1
-	layoutCacheWays     = 4
+	boxSides                 = 4
+	defaultRootFontSize      = 16
+	unwrappedWidth           = -1
+	maxGridTracks            = 256
+	autoPaintLength          = -1
+	layoutCacheWays          = 4
+	maxScrollbarLayoutPasses = 3
+)
+
+// ScrollbarWidthPx and ScrollbarThinWidthPx are the classic scrollbar lane widths in logical pixels.
+const (
+	ScrollbarWidthPx     = 12
+	ScrollbarThinWidthPx = 6
 )
 
 const (
@@ -96,13 +103,15 @@ type Box struct {
 	Style    *style.Computed
 	Revision uint64
 	// IntrinsicRevision changes only when the box's size contribution may change.
-	IntrinsicRevision uint64
-	Text              string
-	Spans             []TextSpan
-	Kids              []int32
-	Out               Rect
-	Lines             []Line
-	ScrollSize        Point
+	IntrinsicRevision   uint64
+	Text                string
+	Spans               []TextSpan
+	Kids                []int32
+	Out                 Rect
+	Lines               []Line
+	ScrollSize          Point
+	Scrollbar           Rect
+	HorizontalScrollbar Rect
 	// Content and Clip are the content and padding boxes; Border holds logical edge widths.
 	Content Rect
 	Clip    Rect
@@ -132,6 +141,7 @@ type Tree struct {
 	hasSticky   bool
 	hasAbsolute bool
 	scroll      Scroll
+	scrollbars  []scrollbarReservation
 	viewport    Rect
 	rootFont    float32
 	dirty       []int32
@@ -307,13 +317,27 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	if t == nil || len(t.Boxes) == 0 {
 		return
 	}
+	layoutPass(t, viewport, m, sc, false)
+	for range maxScrollbarLayoutPasses {
+		if !t.updateScrollbarReservations() {
+			return
+		}
+		t.invalidateLayoutCaches()
+		layoutPass(t, viewport, m, sc, true)
+	}
+}
+
+func layoutPass(t *Tree, viewport Rect, m TextMeasurer, sc Scroll, force bool) {
+	if t == nil || len(t.Boxes) == 0 {
+		return
+	}
 	if t.dirty == nil {
 		t.dirty = make([]int32, 0, len(t.Boxes))
 	}
 	hasDirty := len(t.dirty) != 0
 	sameViewport := t.viewport == viewport
 	sameScroll := sameScroll(t.scroll, sc)
-	if !hasDirty && !t.postDirty && sameViewport && sameScroll && t.cleanLayout(viewport, sc) {
+	if !force && !hasDirty && !t.postDirty && sameViewport && sameScroll && t.cleanLayout(viewport, sc) {
 		return
 	}
 	rootFont := float32(defaultRootFontSize)
@@ -322,7 +346,7 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	}
 	t.viewport, t.rootFont = viewport, rootFont
 	t.scroll = append(t.scroll[:0], sc...)
-	postNeeded := !hasDirty || !sameViewport || !sameScroll || t.dirtyNeedsPost()
+	postNeeded := force || !hasDirty || !sameViewport || !sameScroll || t.dirtyNeedsPost()
 	hadSticky := t.hasSticky
 	if hadSticky && postNeeded {
 		restoreNormal(t)
@@ -331,7 +355,7 @@ func Layout(t *Tree, viewport Rect, m TextMeasurer, sc Scroll) {
 	generation := t.Boxes[0].scratch.layoutGeneration
 	c := context{tree: t, measurer: m, viewport: viewport, rootFont: rootFont, scroll: sc, generation: generation}
 	root := rootFrame(viewport)
-	incremental := hasDirty && sameViewport && sameScroll && c.cachedLayout(0, root)
+	incremental := !force && hasDirty && sameViewport && sameScroll && c.cachedLayout(0, root)
 	if incremental {
 		incremental = c.layoutDirtyBoxes()
 	}
@@ -427,7 +451,7 @@ func (c *context) layoutBox(index int32, f frame) {
 	b.Out = Rect{X: f.x, Y: f.y, W: width, H: height}
 	b.scratch.widthDefinite = widthDefinite || f.hasForcedW
 	b.scratch.heightDefinite = heightDefinite || f.hasForcedH
-	content := contentRect(b.Out, insets)
+	content := c.contentRect(index, b.Out, insets)
 	if b.Text != "" {
 		c.layoutParagraph(index, content, autoHeight, insets)
 		if autoHeight {
@@ -437,7 +461,7 @@ func (c *context) layoutBox(index int32, f frame) {
 				b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
 			}
 		}
-		c.setPaintGeometry(index, contentRect(b.Out, insets), f.containing, insets)
+		c.setPaintGeometry(index, c.contentRect(index, b.Out, insets), f.containing, insets)
 		c.rememberLayout(index, f)
 		return
 	}
@@ -460,7 +484,7 @@ func (c *context) layoutBox(index int32, f frame) {
 		b.Out.H = max(result.height, intrinsicHeight) + insets.border[topSide] + insets.border[bottomSide] +
 			insets.padding[topSide] + insets.padding[bottomSide]
 		b.Out.H = c.clampDimension(b.Style, vertical, b.Out.H, f.containing, f.definiteH)
-		content = contentRect(b.Out, insets)
+		content = c.contentRect(index, b.Out, insets)
 	}
 	b.ScrollSize = Point{
 		X: max(content.W, scrollResult.width),
@@ -581,11 +605,13 @@ func (c *context) setPaintGeometry(index int32, content Rect, containing Rect, i
 		Top: insets.border[topSide], Right: insets.border[rightSide],
 		Bottom: insets.border[bottomSide], Left: insets.border[leftSide],
 	}
+	reservation := c.scrollbarReservation(index)
 	b.Clip = Rect{
 		X: b.Out.X + insets.border[leftSide], Y: b.Out.Y + insets.border[topSide],
-		W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]),
-		H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]),
+		W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]-reservation.vertical),
+		H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]-reservation.horizontal),
 	}
+	c.setScrollbarGeometry(index, b, insets)
 	b.OutlineWidth = c.paintLength(b.Style.OutlineWidth, b.Out.W, containing, true, b.Style.Font)
 	b.OutlineOffset = c.paintLength(b.Style.OutlineOffset, b.Out.W, containing, true, b.Style.Font)
 	scratch := &b.scratch
@@ -704,6 +730,8 @@ func (c *context) hideBox(index int32) {
 	b.Border = style.Insets{}
 	b.Lines = b.Lines[:0]
 	b.ScrollSize = Point{}
+	b.Scrollbar = Rect{}
+	b.HorizontalScrollbar = Rect{}
 	b.Transform = style.IdentityMatrix()
 	b.TransformOrigin = Point{}
 	b.scratch.layoutCache = [layoutCacheWays]layoutCacheEntry{}

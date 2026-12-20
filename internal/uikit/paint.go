@@ -48,6 +48,7 @@ const (
 	DrawPopTransform
 	DrawShadow
 	DrawGradient
+	DrawScrollbar
 )
 
 // DrawOp is one paint step. Rect is in logical units; Image and Text index the list's tables.
@@ -74,6 +75,12 @@ type DrawOp struct {
 	Repeat             style.BackgroundRepeat
 	Blur, Spread       float32
 	Inset              bool
+	ScrollOffset       layout.Point
+	ScrollContent      layout.Point
+	ScrollVisible      layout.Point
+	ScrollAlways       bool
+	ScrollVertical     bool
+	ScrollbarColor     style.ScrollbarColors
 }
 
 // ElementDraw paints a Go-drawn element inside its device-pixel box.
@@ -188,18 +195,21 @@ type drawChildOps struct {
 }
 
 type drawBoxState struct {
-	Out               layout.Rect
-	Content           layout.Rect
-	Clip              layout.Rect
-	Border            style.Insets
-	Translate         layout.Point
-	Transform         style.Matrix
-	TransformOrigin   layout.Point
-	ObjectPosition    [2]layout.Offset
-	BorderImageWidth  style.Insets
-	BorderImageOutset style.Insets
-	Lines             int
-	valid             bool
+	Out                 layout.Rect
+	Content             layout.Rect
+	Clip                layout.Rect
+	ScrollSize          layout.Point
+	Scrollbar           layout.Rect
+	HorizontalScrollbar layout.Rect
+	Border              style.Insets
+	Translate           layout.Point
+	Transform           style.Matrix
+	TransformOrigin     layout.Point
+	ObjectPosition      [2]layout.Offset
+	BorderImageWidth    style.Insets
+	BorderImageOutset   style.Insets
+	Lines               int
+	valid               bool
 }
 
 type drawBuilder struct {
@@ -316,6 +326,7 @@ func (b *drawBuilder) box(index int32, depth int) {
 	if clipped {
 		b.emit(DrawOp{Kind: DrawPopClip, Node: index})
 	}
+	b.scrollbars(index, box)
 	b.outline(index, box)
 	if s.Opacity < 1 {
 		b.emit(DrawOp{Kind: DrawPopOpacity, Node: index})
@@ -339,7 +350,8 @@ func (b *drawBuilder) box(index int32, depth int) {
 
 func makeDrawBoxState(box *layout.Box) drawBoxState {
 	return drawBoxState{
-		Out: box.Out, Content: box.Content, Clip: box.Clip, Border: box.Border,
+		Out: box.Out, Content: box.Content, Clip: box.Clip, ScrollSize: box.ScrollSize,
+		Scrollbar: box.Scrollbar, HorizontalScrollbar: box.HorizontalScrollbar, Border: box.Border,
 		Translate: box.Translate, Transform: box.Transform, TransformOrigin: box.TransformOrigin,
 		ObjectPosition: box.ObjectPosition, BorderImageWidth: box.BorderImageWidth,
 		BorderImageOutset: box.BorderImageOutset, Lines: len(box.Lines), valid: true,

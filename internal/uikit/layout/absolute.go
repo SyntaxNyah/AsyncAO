@@ -22,18 +22,19 @@ func (c *context) placeAbsolutes(index int32, inherited absoluteContext) {
 	next := inherited
 	if index == 0 || b.Style.Position == style.PositionAbsolute {
 		insets := b.scratch.insets
+		reservation := c.scrollbarReservation(index)
 		next = absoluteContext{
 			index: index,
 			rect: Rect{
 				X: b.Out.X + insets.border[leftSide], Y: b.Out.Y + insets.border[topSide],
-				W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]),
-				H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]),
+				W: max(0, b.Out.W-insets.border[leftSide]-insets.border[rightSide]-reservation.vertical),
+				H: max(0, b.Out.H-insets.border[topSide]-insets.border[bottomSide]-reservation.horizontal),
 			},
-			content:  contentRect(b.Out, insets),
+			content:  c.contentRect(index, b.Out, insets),
 			definite: b.scratch.heightDefinite,
 			valid:    true,
 		}
-		if b.Style.Overflow != style.OverflowVisible {
+		if hasScrollOffset(b.Style) {
 			next.scroll = c.offset(index)
 			next.rect.X -= next.scroll.X
 			next.rect.Y -= next.scroll.Y

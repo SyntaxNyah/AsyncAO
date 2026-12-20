@@ -292,6 +292,10 @@ func (p *cssParser) parseDeclaration(context declContext) (Decl, bool) {
 		known = knownFontFaceProperty(prop)
 	}
 	if !known {
+		if prop == "scrollbar" || strings.HasPrefix(prop, "scrollbar-") {
+			p.notice(propToken.Pos, "unsupported scrollbar property "+prop)
+			return Decl{}, false
+		}
 		p.report(propToken.Pos, "unknown CSS property "+prop)
 		return Decl{}, false
 	}
@@ -341,6 +345,30 @@ func (p *cssParser) validDeclarationValue(prop string, value []Token) bool {
 				return true
 			default:
 				p.report(tok.Pos, "unsupported position value "+tok.Text)
+				return false
+			}
+		case "scrollbar-width":
+			switch strings.ToLower(tok.Text) {
+			case "auto", "thin", "none":
+				return true
+			default:
+				p.notice(tok.Pos, "unsupported scrollbar-width value "+tok.Text)
+				return false
+			}
+		case "scrollbar-gutter":
+			switch strings.ToLower(tok.Text) {
+			case "auto", "stable":
+				return true
+			default:
+				p.notice(tok.Pos, "unsupported scrollbar-gutter value "+tok.Text)
+				return false
+			}
+		case "scroll-behavior":
+			switch strings.ToLower(tok.Text) {
+			case "auto", "smooth":
+				return true
+			default:
+				p.notice(tok.Pos, "unsupported scroll-behavior value "+tok.Text)
 				return false
 			}
 		}

@@ -396,7 +396,7 @@ func (c *context) layoutParagraph(index int32, content Rect, autoHeight bool, in
 	textHeight := c.wrapParagraph(b, content.W)
 	if autoHeight {
 		b.Out.H = textHeight + insets.vertical()
-		content = contentRect(b.Out, insets)
+		content = c.contentRect(index, b.Out, insets)
 	}
 	c.positionParagraph(b, content)
 	width := content.W

@@ -293,6 +293,7 @@ func TestEnginePerfScrollMoves(t *testing.T) {
 			wheel = enginePerfWheelUp
 		}
 		s.HandleEvent(fixture.ctx, &sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: wheel})
+		s.BeginFrame(fixture.ctx, fixture.viewport, time.Unix(int64(index+1), 0))
 		after := s.scroll[scroll.box].Y
 		if after == before {
 			t.Fatalf("step %d did not scroll: before %v, after %v, content %v, viewport %v, wheel %d", index, before, after, s.tree.Boxes[scroll.box].ScrollSize, s.tree.Boxes[scroll.box].Content, wheel)

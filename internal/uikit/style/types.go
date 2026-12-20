@@ -112,7 +112,39 @@ const (
 	OverflowHidden
 	OverflowScroll
 	OverflowAuto
+	OverflowClip
 )
+
+// ScrollbarWidth is the CSS scrollbar-width keyword.
+type ScrollbarWidth uint8
+
+const (
+	ScrollbarWidthAuto ScrollbarWidth = iota
+	ScrollbarWidthThin
+	ScrollbarWidthNone
+)
+
+// ScrollbarGutter controls whether the vertical scrollbar lane stays reserved.
+type ScrollbarGutter uint8
+
+const (
+	ScrollbarGutterAuto ScrollbarGutter = iota
+	ScrollbarGutterStable
+)
+
+// ScrollBehavior controls programmatic scrolling.
+type ScrollBehavior uint8
+
+const (
+	ScrollBehaviorAuto ScrollBehavior = iota
+	ScrollBehaviorSmooth
+)
+
+// ScrollbarColors is an optional CSS scrollbar-color pair. The booleans distinguish an unset colour from black.
+type ScrollbarColors struct {
+	Thumb, Track       Color
+	ThumbSet, TrackSet bool
+}
 
 // Contain is a set of CSS containment flags.
 type Contain uint8
@@ -518,6 +550,10 @@ type Computed struct {
 	Inset                   [boxSides]Length
 	ZIndex                  int32
 	Overflow                Overflow
+	ScrollbarWidth          ScrollbarWidth
+	ScrollbarColor          ScrollbarColors
+	ScrollbarGutter         ScrollbarGutter
+	ScrollBehavior          ScrollBehavior
 	Contain                 Contain
 	AspectRatio             float32
 	LineHeight              Length

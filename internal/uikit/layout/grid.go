@@ -41,7 +41,7 @@ type gridPosition struct {
 func (c *context) layoutGrid(index int32, content Rect, definiteH bool) stackResult {
 	b := &c.tree.Boxes[index]
 	origin := content
-	if b.Style.Overflow != style.OverflowVisible {
+	if hasScrollOffset(b.Style) {
 		offset := c.offset(index)
 		origin.X -= offset.X
 		origin.Y -= offset.Y

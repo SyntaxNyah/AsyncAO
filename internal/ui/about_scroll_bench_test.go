@@ -38,6 +38,7 @@ const (
 	benchAboutAppSettleStable  = 16
 	benchAboutAppSettleGap     = time.Millisecond
 	benchAboutAppSettleWait    = 60 * time.Second
+	benchAboutAppStillCap      = 16
 )
 
 type aboutAppScrollBenchmark struct {
@@ -202,7 +203,7 @@ func newAboutAppScrollBenchmarkWithOptions(b testing.TB, options aboutAppBenchOp
 		stable := 0
 		deadline := time.Now().Add(benchAboutAppSettleWait)
 		for frame := 0; frame < benchAboutAppSettleCap; frame++ {
-			fixture.frame(fixture.nextStep)
+			fixture.frame(-1) // Settle the last warm-up animation without adding another wheel target.
 			fixture.nextStep++
 			if !app.about.screen.Preparing(app.ctx) && app.about.painter.Effects.Misses == 0 {
 				stable++
@@ -246,6 +247,7 @@ func benchmarkAboutAppScroll(b *testing.B, frames int) {
 	callsBefore := fixture.renderer.Calls()
 	texturesBefore := fixture.renderer.TextureStats
 	var effects uikit.EffectStats
+	still := 0
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		for frame := 0; frame < frames; frame++ {
@@ -255,7 +257,12 @@ func benchmarkAboutAppScroll(b *testing.B, frames int) {
 			fixture.frame(step)
 			after, _ := fixture.app.about.screen.RectForID(aboutTestTitleID)
 			if after.Y == before.Y {
-				b.Fatalf("timed About App scroll step %d did not move from %d", step, before.Y)
+				still++
+				if still >= benchAboutAppStillCap {
+					b.Fatalf("timed About App scroll stalled for %d frames at %d", still, before.Y)
+				}
+			} else {
+				still = 0
 			}
 			effects.Misses += fixture.app.about.painter.Effects.Misses
 			effects.Rasters += fixture.app.about.painter.Effects.Rasters

@@ -16,6 +16,9 @@ func (s *ScreenInstance) HandleEvent(c *Ctx, ev sdl.Event) bool {
 	c.Input.HandleEvent(ev)
 	switch event := ev.(type) {
 	case *sdl.MouseMotionEvent:
+		if s.scrollDrag.active {
+			return s.dragScrollbar(c)
+		}
 		s.updateHover(c)
 		return false
 	case *sdl.MouseButtonEvent:
@@ -78,6 +81,12 @@ func inputPassThrough(node *instanceNode) bool {
 
 func (s *ScreenInstance) handleLeft(c *Ctx, event *sdl.MouseButtonEvent) bool {
 	point := s.pointer(c)
+	if event.Type == sdl.MOUSEBUTTONDOWN && s.beginScrollbarPress(c, point) {
+		return true
+	}
+	if event.Type == sdl.MOUSEBUTTONUP && s.endScrollbarPress(c) {
+		return true
+	}
 	hit := s.hitNode(point)
 	target := routeNode(hit, "click")
 	if event.Type == sdl.MOUSEBUTTONDOWN {
@@ -148,7 +157,8 @@ func (s *ScreenInstance) handleWheel(c *Ctx, event *sdl.MouseWheelEvent) bool {
 	hit := s.hitNode(point)
 	target := routeNode(hit, "wheel")
 	if target != nil {
-		if c.Input.WheelIn(s.nodeRect(target)) == 0 {
+		delta, ok := c.Input.takeWheelDelta(s.nodeRect(target))
+		if !ok || delta.x == 0 && delta.y == 0 {
 			return false
 		}
 		consumed := false
@@ -160,26 +170,27 @@ func (s *ScreenInstance) handleWheel(c *Ctx, event *sdl.MouseWheelEvent) bool {
 		}
 		return consumed
 	}
-	scroll := scrollNode(hit)
+	scroll := s.scrollableNode(hit)
+	if bar, ok := s.scrollbarAt(point); ok {
+		scroll = bar.node
+	}
 	if scroll == nil || scroll.box < 0 || int(scroll.box) >= len(s.scroll) {
 		return false
 	}
-	ticks := c.Input.WheelIn(s.nodeRect(scroll))
-	if ticks == 0 {
+	delta, ok := c.Input.takeWheelDelta(s.nodeRect(scroll))
+	if !ok || delta.x == 0 && delta.y == 0 {
 		return false
 	}
-	box := &s.tree.Boxes[scroll.box]
-	old := s.scroll[scroll.box]
-	next := old
-	next.Y -= float32(ticks * ScrollStepPx)
-	next.Y = min(max(next.Y, 0), max(0, box.ScrollSize.Y-box.Content.H))
-	if next == old {
-		return true
+	next := s.scrollTarget(scroll)
+	if delta.precise {
+		next = s.scroll[scroll.box]
 	}
-	if scroll.template.id != "" {
+	next.X -= delta.x
+	next.Y -= delta.y
+	if !delta.precise && scroll.template.id != "" && scroll.computed.ScrollBehavior == style.ScrollBehaviorSmooth {
 		s.SetScroll(scroll.template.id, next)
 	} else {
-		s.setScroll(scroll, next)
+		s.scrollTo(scroll, next, !delta.precise)
 	}
 	return true
 }
@@ -191,7 +202,7 @@ func (s *ScreenInstance) SetScroll(id string, offset layout.Point) bool {
 	}
 	for _, node := range s.nodes {
 		if node.template.pseudo == "" && node.template.id == id && node.box >= 0 && int(node.box) < len(s.scroll) {
-			s.setScroll(node, offset)
+			s.scrollTo(node, offset, node.computed.ScrollBehavior == style.ScrollBehaviorSmooth)
 			return true
 		}
 	}
@@ -217,6 +228,9 @@ func (s *ScreenInstance) setScroll(node *instanceNode, next layout.Point) {
 func (s *ScreenInstance) handleKeyboard(c *Ctx, event *sdl.KeyboardEvent) bool {
 	if event.Type != sdl.KEYDOWN {
 		return false
+	}
+	if s.handleScrollKey(c, event) {
+		return true
 	}
 	switch event.Keysym.Sym {
 	case sdl.K_TAB:
@@ -263,15 +277,6 @@ func (s *ScreenInstance) handleKeyboard(c *Ctx, event *sdl.KeyboardEvent) bool {
 func routeNode(node *instanceNode, event string) *instanceNode {
 	for current := node; current != nil; current = current.parent {
 		if current.element != nil || hasAction(current, event) {
-			return current
-		}
-	}
-	return nil
-}
-
-func scrollNode(node *instanceNode) *instanceNode {
-	for current := node; current != nil; current = current.parent {
-		if current.computed.Overflow == style.OverflowScroll || current.computed.Overflow == style.OverflowAuto {
 			return current
 		}
 	}
@@ -444,6 +449,9 @@ func focusable(node *instanceNode) bool {
 		return len(node.template.element.spec.Events) > 0
 	}
 	if hasAction(node, "click") || hasAction(node, "submit") {
+		return true
+	}
+	if node.computed.Overflow == style.OverflowScroll || node.computed.Overflow == style.OverflowAuto {
 		return true
 	}
 	switch node.template.tag {

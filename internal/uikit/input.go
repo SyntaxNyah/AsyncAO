@@ -30,7 +30,11 @@ type Input struct {
 	// layout.
 	altHeld       bool
 	rightClicked  bool
+	wheelX        int32
 	wheelY        int32
+	wheelExactX   float32
+	wheelExactY   float32
+	wheelPrecise  bool
 	typed         string
 	backspace     bool
 	enter         bool
@@ -81,7 +85,11 @@ func (in *Input) clearPress() {
 	in.dblClick = false
 	in.tripleClick = false
 	in.rightClicked = false
+	in.wheelX = 0
 	in.wheelY = 0
+	in.wheelExactX = 0
+	in.wheelExactY = 0
+	in.wheelPrecise = false
 	in.wheelTaken = false
 	in.typed = ""
 	in.backspace = false
@@ -199,7 +207,16 @@ func (in *Input) HandleEvent(ev sdl.Event) {
 			}
 		}
 	case *sdl.MouseWheelEvent:
-		in.wheelY += e.Y
+		hasPrecise := e.PreciseX != 0 || e.PreciseY != 0
+		precise := hasPrecise && (e.PreciseX != float32(e.X) || e.PreciseY != float32(e.Y))
+		if precise {
+			in.wheelExactX += e.PreciseX
+			in.wheelExactY += e.PreciseY
+			in.wheelPrecise = true
+		} else {
+			in.wheelX += e.X
+			in.wheelY += e.Y
+		}
 	case *sdl.TextInputEvent:
 		in.typed += e.Text
 	case *sdl.KeyboardEvent:
@@ -316,19 +333,21 @@ func (in *Input) Hovering(r sdl.Rect) bool { return in.hitAt(in.mouseX, in.mouse
 
 // SuspendedInput is a frame's input set aside by Input.Suspend while a view-only pass draws.
 type SuspendedInput struct {
-	mouseX, mouseY, downX, downY, wheelY     int32
-	clicked, dblClick, tripleClick           bool
-	rightClicked                             bool
-	mouseDown, middleHeld                    bool
-	backspace, enter, tabPressed, escPressed bool
-	keyPressed                               sdl.Keycode
-	chord, captureChord                      keySnapshot
-	typed, pasted, pastedRaw, dropped        string
-	pressFresh                               bool
-	capture                                  WidgetID
-	copyReq, cutReq, selectAll, wheelTaken   bool
-	undoReq, redoReq                         bool
-	wordBack                                 bool
+	mouseX, mouseY, downX, downY, wheelX, wheelY int32
+	wheelExactX, wheelExactY                     float32
+	wheelPrecise                                 bool
+	clicked, dblClick, tripleClick               bool
+	rightClicked                                 bool
+	mouseDown, middleHeld                        bool
+	backspace, enter, tabPressed, escPressed     bool
+	keyPressed                                   sdl.Keycode
+	chord, captureChord                          keySnapshot
+	typed, pasted, pastedRaw, dropped            string
+	pressFresh                                   bool
+	capture                                      WidgetID
+	copyReq, cutReq, selectAll, wheelTaken       bool
+	undoReq, redoReq                             bool
+	wordBack                                     bool
 	// tipText and fieldCount are the tooltip and the Tab order's length before the pass.
 	tipText    string
 	fieldCount int
@@ -341,7 +360,8 @@ const parkedPointer = -30000
 // only draws. The tooltip anchor needs no save: with the pointer parked only Tooltip's hover check writes it.
 func (in *Input) Suspend() SuspendedInput {
 	saved := SuspendedInput{
-		mouseX: in.mouseX, mouseY: in.mouseY, downX: in.downX, downY: in.downY, wheelY: in.wheelY,
+		mouseX: in.mouseX, mouseY: in.mouseY, downX: in.downX, downY: in.downY, wheelX: in.wheelX, wheelY: in.wheelY,
+		wheelExactX: in.wheelExactX, wheelExactY: in.wheelExactY, wheelPrecise: in.wheelPrecise,
 		clicked: in.clicked, dblClick: in.dblClick, tripleClick: in.tripleClick, rightClicked: in.rightClicked,
 		mouseDown: in.mouseDown, middleHeld: in.middleHeld,
 		backspace: in.backspace, enter: in.enter, tabPressed: in.tabPressed, escPressed: in.escPressed,
@@ -355,7 +375,8 @@ func (in *Input) Suspend() SuspendedInput {
 		tipText:  in.tipText, fieldCount: len(in.focus.fieldSeq),
 	}
 	in.mouseX, in.mouseY = parkedPointer, parkedPointer
-	in.downX, in.downY, in.wheelY = parkedPointer, parkedPointer, 0
+	in.downX, in.downY, in.wheelX, in.wheelY = parkedPointer, parkedPointer, 0, 0
+	in.wheelExactX, in.wheelExactY, in.wheelPrecise = 0, 0, false
 	in.clicked, in.dblClick, in.tripleClick, in.rightClicked = false, false, false, false
 	in.mouseDown, in.middleHeld = false, false
 	in.backspace, in.enter, in.tabPressed, in.escPressed = false, false, false, false
@@ -371,7 +392,8 @@ func (in *Input) Suspend() SuspendedInput {
 
 // Resume puts back what Input.Suspend set aside and drops the fields the pass added to the Tab order.
 func (in *Input) Resume(saved SuspendedInput) {
-	in.mouseX, in.mouseY, in.downX, in.downY, in.wheelY = saved.mouseX, saved.mouseY, saved.downX, saved.downY, saved.wheelY
+	in.mouseX, in.mouseY, in.downX, in.downY, in.wheelX, in.wheelY = saved.mouseX, saved.mouseY, saved.downX, saved.downY, saved.wheelX, saved.wheelY
+	in.wheelExactX, in.wheelExactY, in.wheelPrecise = saved.wheelExactX, saved.wheelExactY, saved.wheelPrecise
 	in.clicked, in.dblClick, in.tripleClick, in.rightClicked = saved.clicked, saved.dblClick, saved.tripleClick, saved.rightClicked
 	in.mouseDown, in.middleHeld = saved.mouseDown, saved.middleHeld
 	in.backspace, in.enter, in.tabPressed, in.escPressed = saved.backspace, saved.enter, saved.tabPressed, saved.escPressed
@@ -386,13 +408,38 @@ func (in *Input) Resume(saved SuspendedInput) {
 	in.focus.truncateFields(saved.fieldCount)
 }
 
+// wheelDelta is a wheel gesture in logical pixels. precise reports a fractional touchpad delta, which must not be eased.
+type wheelDelta struct {
+	x, y    float32
+	precise bool
+}
+
 // takeWheel returns this frame's ticks and marks them used when hit and no widget used them yet, else 0.
 func (in *Input) takeWheel(hit bool) int32 {
-	if in.wheelTaken || in.wheelY == 0 || !hit || in.layers.pointerBelowModal() {
+	if in.wheelTaken || in.wheelY == 0 && !in.wheelPrecise || !hit || in.layers.pointerBelowModal() {
 		return 0
 	}
 	in.wheelTaken = true
+	if in.wheelPrecise {
+		return int32(in.wheelExactY)
+	}
 	return in.wheelY
+}
+
+// takeWheelDelta returns the unconsumed wheel gesture over r in logical pixels.
+func (in *Input) takeWheelDelta(r sdl.Rect) (wheelDelta, bool) {
+	if in.wheelTaken || !in.Hovering(r) || in.layers.pointerBelowModal() {
+		return wheelDelta{}, false
+	}
+	if in.wheelX == 0 && in.wheelY == 0 && !in.wheelPrecise {
+		return wheelDelta{}, false
+	}
+	in.wheelTaken = true
+	return wheelDelta{
+		x:       (float32(in.wheelX) + in.wheelExactX) * ScrollStepPx,
+		y:       (float32(in.wheelY) + in.wheelExactY) * ScrollStepPx,
+		precise: in.wheelPrecise,
+	}, true
 }
 
 // Input.WheelIn returns this frame's wheel ticks when the cursor is inside r and no earlier widget consumed them, else 0.

@@ -24,6 +24,7 @@ func knownCSSProperty(prop string) bool {
 		"grid-template-columns", "grid-template-rows", "grid-template-areas", "grid-area",
 		"grid-row", "grid-column", "grid-auto-rows", "grid-auto-columns", "position",
 		"inset", "top", "right", "bottom", "left", "z-index", "overflow", "overflow-x", "overflow-y", "contain",
+		"scrollbar-width", "scrollbar-color", "scrollbar-gutter", "scroll-behavior",
 		"background", "background-color", "background-image", "background-repeat", "background-size",
 		"background-position", "border-image", "border-image-source", "border-image-slice",
 		"border-image-width", "border-image-outset", "border-image-repeat", "object-fit",

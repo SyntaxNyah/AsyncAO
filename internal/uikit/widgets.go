@@ -3,13 +3,14 @@ package uikit
 import (
 	hvalue "github.com/SyntaxNyah/AsyncAO/internal/helper/value"
 	"github.com/SyntaxNyah/AsyncAO/internal/sdl"
+	"github.com/SyntaxNyah/AsyncAO/internal/uikit/layout"
 )
 
 // ScrollStepPx is one wheel notch for kit and markup scroll areas, in logical pixels.
 const ScrollStepPx = 32
 
 // ScrollBarW is the scrollbar lane beside scrolling lists and text areas.
-const ScrollBarW int32 = 12
+const ScrollBarW int32 = layout.ScrollbarWidthPx
 
 // scrollThumbMinPx keeps the scrollbar thumb grabbable on long lists.
 const scrollThumbMinPx = 24
@@ -247,20 +248,15 @@ func (wg *Widgets) dragThumb(id WidgetID, grab sdl.Rect, value, maxVal int32, d 
 // the track centres the thumb there. content and visible are pixel heights; the result is clamped to [0,
 // content-visible]. Draws nothing when everything fits.
 func (wg *Widgets) VScrollbar(id WidgetID, track sdl.Rect, scroll, content, visible int32) int32 {
-	// A degenerate panel gives visible <= 0; with empty content maxScroll is positive and thumbH divides by zero. Guard
-	// both: nothing scrolls or draws without content or a viewport.
-	if content <= 0 || visible <= 0 {
+	logicalTrack := layout.Rect{X: float32(track.X), Y: float32(track.Y), W: float32(track.W), H: float32(track.H)}
+	geometry := makeScrollbarGeometry(logicalTrack, float32(scroll), float32(content), float32(visible), false, true)
+	if !geometry.visible {
 		return 0
 	}
-	maxScroll := content - visible
-	if maxScroll <= 0 {
-		return 0
-	}
+	maxScroll := int32(geometry.maxOffset)
 	scroll = hvalue.Clamp(scroll, 0, maxScroll)
-
-	thumbH := track.H * visible / content
-	thumbH = min(max(thumbH, scrollThumbMinPx), track.H) // a track shorter than the minimum thumb: the thumb fills it
-	span := track.H - thumbH
+	thumbH := int32(geometry.thumb.H)
+	span := int32(geometry.span)
 
 	grab := sdl.Rect{X: track.X - scrollGrabSlopPx, Y: track.Y, W: track.W + 2*scrollGrabSlopPx, H: track.H}
 	scroll = wg.dragThumb(id, grab, scroll, maxScroll, thumbDrag{track: track.Y, thumb: thumbH, span: span, vertical: true})
@@ -268,7 +264,7 @@ func (wg *Widgets) VScrollbar(id WidgetID, track sdl.Rect, scroll, content, visi
 	if !wg.draw.bareBox {
 		wg.draw.Fill(track, ColPanel)
 	}
-	thumbY := track.Y + scroll*span/maxScroll
+	geometry = makeScrollbarGeometry(logicalTrack, float32(scroll), float32(content), float32(visible), false, true)
 	col := sliderIdleThumbColor()
 	if wg.draw.bareBox {
 		col = ColLineHi
@@ -276,7 +272,7 @@ func (wg *Widgets) VScrollbar(id WidgetID, track sdl.Rect, scroll, content, visi
 	if wg.input.capture == id || wg.thumbHover(grab) {
 		col = ColAccent
 	}
-	wg.draw.Fill(sdl.Rect{X: track.X, Y: thumbY, W: track.W, H: thumbH}, col)
+	wg.draw.Fill(sdl.Rect{X: track.X, Y: int32(geometry.thumb.Y), W: track.W, H: int32(geometry.thumb.H)}, col)
 	return scroll
 }
 

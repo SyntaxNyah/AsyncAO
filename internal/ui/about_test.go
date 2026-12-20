@@ -134,6 +134,8 @@ func (f *aboutTestFixture) wheel(id string, ticks int32) {
 	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 	f.app.HandleEvent(&sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: x, Y: y})
 	f.app.HandleEvent(&sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: ticks})
+	f.now = f.now.Add(uikit.SmoothScrollDuration)
+	f.begin()
 }
 
 func (f *aboutTestFixture) escape() {
@@ -276,8 +278,12 @@ func TestAboutReadingColumnClamps(t *testing.T) {
 			if rect.X < tc.padding || right < tc.padding {
 				t.Errorf("column margins = %d/%d, want at least %d on both sides", rect.X, right, tc.padding)
 			}
+			// A visible classic scrollbar takes its lane from the right side of the content box.
+			if delta := rect.X - right; delta == -uikit.ScrollBarW {
+				right -= uikit.ScrollBarW
+			}
 			if delta := rect.X - right; delta > 1 || delta < -1 {
-				t.Errorf("column margins = %d/%d, want centred within 1px", rect.X, right)
+				t.Errorf("column margins = %d/%d, want centred within 1px after the scrollbar lane", rect.X, right)
 			}
 		})
 	}
@@ -323,6 +329,7 @@ func TestAboutHeroHasPageTopSpacing(t *testing.T) {
 
 func TestAboutWheelScrollsAndClamps(t *testing.T) {
 	fixture := newAboutTestFixture(t)
+	fixture.now = fixture.now.Add(time.Second) // Let the entrance motion finish before measuring wheel deltas.
 	fixture.viewport.H = aboutTestScrollViewportH
 	fixture.begin()
 	before, ok := fixture.feature.screen.RectForID(aboutTestTitleID)

@@ -55,6 +55,8 @@ type Painter struct {
 	rasterFrame    bool
 	cull           bool
 	window         layout.Rect
+	scroll         *layout.Scroll
+	scrollIDs      []WidgetID
 	vertices       [geometryQuadVertices]sdl.Vertex
 	indices        [geometryQuadIndices]int32
 	shadowVertices [shadowSliceVertexCount]sdl.Vertex
@@ -229,6 +231,8 @@ func (p *Painter) ops(list *DrawList) {
 			p.shadow(op)
 		case DrawGradient:
 			p.gradient(op)
+		case DrawScrollbar:
+			p.scrollbar(op)
 		case DrawText:
 			p.text(list, op, visible)
 		case DrawWidget:
@@ -243,7 +247,7 @@ func (p *Painter) ops(list *DrawList) {
 
 func paintDrawable(kind DrawKind) bool {
 	switch kind {
-	case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget, DrawShadow, DrawGradient:
+	case DrawFill, DrawRoundFill, DrawBorder, DrawImage, DrawNineSlice, DrawTiled, DrawText, DrawWidget, DrawShadow, DrawGradient, DrawScrollbar:
 		return true
 	default:
 		return false

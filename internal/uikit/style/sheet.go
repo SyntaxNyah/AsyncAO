@@ -183,6 +183,8 @@ func (s *Sheet) compileDeclarations(decls []theme.Decl, problems *[]theme.Proble
 		static, staticOK := s.staticDeclarationValues(expr, nil)
 		if !staticOK {
 			static = nil
+		} else if !validScrollbarDeclaration(decl.Prop, static) {
+			compiler.notice(decl.Pos, "unsupported "+decl.Prop+" value")
 		}
 		compiler.validateInterpolation(decl, static, keyframe)
 		s.decls = append(s.decls, compiledDecl{

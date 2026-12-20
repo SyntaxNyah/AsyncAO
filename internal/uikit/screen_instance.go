@@ -42,6 +42,9 @@ type ScreenInstance struct {
 	draw              DrawList
 	leafDraw          DrawList
 	scroll            layout.Scroll
+	scrollAnimations  []scrollMotion
+	scrollFrameNow    time.Time
+	scrollDrag        scrollDragState
 	boxIDs            []WidgetID
 	boxNodes          []*instanceNode
 	hitSkip           []int32
@@ -150,6 +153,7 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 	if s == nil || s.template == nil || s.template.root == nil || s.template.sheet == nil {
 		return
 	}
+	s.scrollFrameNow = now
 	first := !s.initialized
 	s.revision++
 	s.refreshFontMetrics(c)
@@ -172,15 +176,12 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			s.markDirty(s.root)
 		}
 	}
+	s.syncScrollAnimations()
 	if s.template.sheet.HasReducedMotionQueries() {
 		s.syncReducedMotion(c)
 	}
 	s.imagesChanged()
 	s.tickMotion(now)
-	if s.scrollMoved && c != nil && c.Input != nil {
-		s.scrollMoved = false
-		s.updateHover(c)
-	}
 	prepare := first || s.layoutNeeded
 	if s.layoutNeeded || s.paintNeeded {
 		s.resolveTree(c, now)
@@ -204,6 +205,11 @@ func (s *ScreenInstance) BeginFrame(c *Ctx, viewport layout.Rect, now time.Time)
 			}
 		}
 		s.clearChangedBoxes()
+	}
+	s.advanceScroll(now)
+	if s.scrollMoved && c != nil && c.Input != nil {
+		s.scrollMoved = false
+		s.updateHover(c)
 	}
 	if prepare {
 		s.prepareNeeded = true
@@ -236,6 +242,8 @@ func (s *ScreenInstance) Paint(p *Painter) {
 		return
 	}
 	p.beginRasterFrame()
+	p.scroll = &s.scroll
+	p.scrollIDs = s.boxIDs
 	if s.prepareNeeded {
 		s.prepareText = p.prepare(&s.draw, s.prepareText)
 		s.prepareTextIndex = 0
@@ -250,6 +258,9 @@ func (s *ScreenInstance) Paint(p *Painter) {
 func (s *ScreenInstance) Preparing(c *Ctx) bool {
 	if s == nil {
 		return false
+	}
+	if s.scrollAnimating() {
+		return true
 	}
 	if s.prepareNeeded || s.prepareTextIndex < len(s.prepareText) {
 		return true
@@ -311,6 +322,7 @@ func (s *ScreenInstance) buildInstanceTree() {
 	s.registerBindingNodes()
 	s.rebuildBoxes()
 	s.scroll = s.scroll[:0]
+	s.scrollAnimations = s.scrollAnimations[:0]
 	for range s.tree.Boxes {
 		s.scroll = append(s.scroll, layout.Point{})
 	}
@@ -1296,6 +1308,10 @@ func (s *ScreenInstance) clampScroll() {
 		if box.Style == nil || box.Style.Overflow == style.OverflowVisible || int(index) >= len(s.scroll) {
 			continue
 		}
+		if box.Style.Overflow == style.OverflowClip {
+			s.scroll[index] = layout.Point{}
+			continue
+		}
 		maxX := max(0, box.ScrollSize.X-box.Content.W)
 		maxY := max(0, box.ScrollSize.Y-box.Content.H)
 		s.scroll[index].X = min(max(s.scroll[index].X, 0), maxX)
@@ -1307,6 +1323,9 @@ func (s *ScreenInstance) clampScroll() {
 func (s *ScreenInstance) NextDue(now time.Time) (time.Time, bool) {
 	if s == nil {
 		return time.Time{}, false
+	}
+	if s.scrollAnimating() {
+		return now, true
 	}
 	var earliest time.Time
 	found := false

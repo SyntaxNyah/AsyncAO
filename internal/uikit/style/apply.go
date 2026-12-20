@@ -152,6 +152,30 @@ func applyProperty(decl *compiledDecl, values []Value, context *evalContext) {
 		}
 	case "overflow", "overflow-x", "overflow-y":
 		out.Overflow = overflowValue(values)
+	case "scrollbar-width":
+		if validScrollbarDeclaration(name, values) {
+			out.ScrollbarWidth = scrollbarWidthValue(values)
+		}
+	case "scrollbar-color":
+		if validScrollbarDeclaration(name, values) {
+			applyScrollbarColor(values, out)
+		}
+	case "scrollbar-gutter":
+		if validScrollbarDeclaration(name, values) {
+			if keyword(values, "stable") {
+				out.ScrollbarGutter = ScrollbarGutterStable
+			} else {
+				out.ScrollbarGutter = ScrollbarGutterAuto
+			}
+		}
+	case "scroll-behavior":
+		if validScrollbarDeclaration(name, values) {
+			if keyword(values, "smooth") {
+				out.ScrollBehavior = ScrollBehaviorSmooth
+			} else {
+				out.ScrollBehavior = ScrollBehaviorAuto
+			}
+		}
 	case "contain":
 		out.Contain = containValue(values)
 	case "opacity":
@@ -483,9 +507,44 @@ func overflowValue(values []Value) Overflow {
 		return OverflowScroll
 	case keyword(values, "auto"):
 		return OverflowAuto
+	case keyword(values, "clip"):
+		return OverflowClip
 	default:
 		return OverflowVisible
 	}
+}
+
+func scrollbarWidthValue(values []Value) ScrollbarWidth {
+	switch {
+	case keyword(values, "thin"):
+		return ScrollbarWidthThin
+	case keyword(values, "none"):
+		return ScrollbarWidthNone
+	default:
+		return ScrollbarWidthAuto
+	}
+}
+
+func applyScrollbarColor(values []Value, out *Computed) {
+	if len(values) == 1 && keyword(values, "auto") {
+		out.ScrollbarColor = ScrollbarColors{}
+		return
+	}
+	if len(values) < 1 || len(values) > twoValues {
+		return
+	}
+	thumb, ok := valueColor(values[0], out)
+	if !ok {
+		return
+	}
+	track := thumb
+	if len(values) == twoValues {
+		track, ok = valueColor(values[1], out)
+		if !ok {
+			return
+		}
+	}
+	out.ScrollbarColor = ScrollbarColors{Thumb: thumb, Track: track, ThumbSet: true, TrackSet: true}
 }
 
 func containValue(values []Value) Contain {

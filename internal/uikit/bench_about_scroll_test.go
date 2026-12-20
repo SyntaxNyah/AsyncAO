@@ -30,6 +30,7 @@ const (
 	benchAboutScrollSettleGap    = time.Millisecond
 	benchAboutScrollSettleWait   = 60 * time.Second
 	benchAboutScrollHoverWarm    = 8
+	benchAboutScrollStillCap     = 16
 )
 
 type aboutBenchMode uint8
@@ -121,6 +122,14 @@ func newAboutScrollBenchmarkWithOptions(b testing.TB, options aboutBenchOptions)
 	}))
 	ctx.Layers.SetWindowRect(sdl.Rect{W: int32(benchmark.viewport.W), H: int32(benchmark.viewport.H)})
 	benchmark.instance.BeginFrame(ctx, benchmark.viewport, benchmark.now)
+	hasScrollbar := false
+	for _, op := range benchmark.instance.draw.Ops {
+		hasScrollbar = hasScrollbar || op.Kind == DrawScrollbar
+	}
+	if !hasScrollbar {
+		cleanup()
+		b.Fatal("About real-size benchmark has no scrollbar")
+	}
 	if !benchmark.instance.SetScroll(benchAboutScrollID, layout.Point{Y: options.initialScroll}) {
 		cleanup()
 		b.Fatal("About scroll area missing")
@@ -229,7 +238,7 @@ func settleAboutScrollBenchmark(fixture *aboutScrollBenchmark, mode aboutBenchMo
 		fixture.nextStep++
 		switch mode {
 		case aboutBenchScroll:
-			fixture.step(step)
+			fixture.frame(-1) // Let the last warm-up animation finish before measuring animated frames.
 		case aboutBenchEntrance:
 			fixture.frame(-1)
 		case aboutBenchHover:
@@ -277,6 +286,7 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 	callsBefore := fixture.ctx.Ren.Calls()
 	texturesBefore := fixture.ctx.Ren.TextureStats
 	var effects EffectStats
+	still := 0
 	b.ResetTimer()
 	for index := 0; index < b.N; index++ {
 		for frame := 0; frame < frames; frame++ {
@@ -287,7 +297,12 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 				before := fixture.scrollOffset()
 				fixture.step(step)
 				if fixture.scrollOffset() == before {
-					b.Fatalf("timed About scroll step %d did not move from %v", step, before)
+					still++
+					if still >= benchAboutScrollStillCap {
+						b.Fatalf("timed About scroll stalled for %d frames at %v", still, before)
+					}
+				} else {
+					still = 0
 				}
 			case aboutBenchEntrance:
 				fixture.frame(-1)
@@ -327,7 +342,7 @@ func benchmarkAboutScroll(b *testing.B, frames int, mode aboutBenchMode) {
 // BenchmarkAboutScrollStep measures input, frame update and a software paint at the real window and display scale.
 func BenchmarkAboutScrollStep(b *testing.B) { benchmarkAboutScroll(b, 1, aboutBenchScroll) }
 
-// BenchmarkAboutScrollFrames measures a short alternating smooth-scroll sequence; wheel scrolling itself is not animated.
+// BenchmarkAboutScrollFrames measures a short alternating animated-scroll sequence with the scrollbar visible.
 func BenchmarkAboutScrollFrames(b *testing.B) {
 	benchmarkAboutScroll(b, benchAboutScrollFrames, aboutBenchScroll)
 }

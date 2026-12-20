@@ -151,6 +151,7 @@ func inherit(out *Computed, parent *Computed) {
 		return
 	}
 	out.Color = parent.Color
+	out.ScrollbarColor = parent.ScrollbarColor
 	out.Font = parent.Font
 	out.TextAlign = parent.TextAlign
 	out.WhiteSpace = parent.WhiteSpace

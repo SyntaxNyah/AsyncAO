@@ -176,6 +176,7 @@ func (h *screenHarness) wheel(y int32) {
 	h.begin()
 	h.instance.HandleEvent(h.ctx, &sdl.MouseMotionEvent{Type: sdl.MOUSEMOTION, X: screenTestPointer, Y: screenTestPointer})
 	h.instance.HandleEvent(h.ctx, &sdl.MouseWheelEvent{Type: sdl.MOUSEWHEEL, Y: y})
+	h.instance.BeginFrame(h.ctx, screenTestViewport(), time.Unix(0, int64(SmoothScrollDuration)))
 }
 
 func TestScreenMarkupKeepsASCIIHyphen(t *testing.T) {

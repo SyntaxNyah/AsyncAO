@@ -86,7 +86,7 @@ func (c *context) placeSticky(index int32, parentDelta Point, inherited stickyCo
 	next := inherited
 	next.parentContent = b.Content
 	next.hasParent = true
-	if b.Style.Overflow != style.OverflowVisible {
+	if hasScrollOffset(b.Style) {
 		next.scrollRect = b.Clip
 		next.hasScroll = true
 	}
